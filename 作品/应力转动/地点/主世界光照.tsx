@@ -20,9 +20,10 @@ const townClear: [number, number, number, number] = [borderTownPos[0], borderTow
 // 海平面 y 63
 const seaY = 63 - 64;
 
-export const OverworldSky: React.FC<{ active?: boolean }> = ({ active = true }) => (
+// cloudLift：云整体抬高多少米（三层云连同云影一起抬，按云.ts 的 seaY 挪）。主世界各段不给（0）；给了的是地面远高过主世界的测试段（核对-珠峰十马赫）
+export const OverworldSky: React.FC<{ active?: boolean; cloudLift?: number }> = ({ active = true, cloudLift = 0 }) => (
   <>
     <Atmosphere sun={SUN_OW} far={40000} enabled={active} />
-    <PhotonClouds add={[fallCloud]} clear={townClear} seaY={seaY} draw={active} />
+    <PhotonClouds add={[fallCloud]} clear={townClear} seaY={seaY + cloudLift} draw={active} />
   </>
 );

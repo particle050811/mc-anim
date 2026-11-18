@@ -80,6 +80,18 @@ export const debugSwitches = [
     note: '「远」经 trialFarM 落到各镜头：作品/应力转动/地点/边城/6-2-5/飞越主世界.tsx、地点/基地小岛.tsx、地点/暮色新世界/超远景.ts、作品/亚波伦不放水/地点/真下界.tsx 等',
   },
   {
+    name: '云高',
+    kind: 'trial',
+    purpose: 'Photon 云整体抬高多少米（三层云连同云影），盖掉镜头自己定的；出几档云高给用户挑',
+    changesPicture: true,
+    inFingerprint: false,
+    readers: all,
+    format: '{"抬高": 米}',
+    keys: ['抬高'],
+    files: ['作品/应力转动/核对/珠峰十马赫/画面.tsx'],
+    note: '只接了 核对-珠峰十马赫；抬高经 FlightSky 的 cloudLift 落到 PhotonClouds 的 seaY（作品/应力转动/地点/主世界光照.tsx）',
+  },
+  {
     name: '暮色远景',
     kind: 'trial',
     purpose: '暮色超远景：盖掉正式值，或给没开的暮色镜头打开（要多读的包写在「地形」）',
