@@ -34,7 +34,7 @@ const picture: React.FC = () => {
   if (terrain.origin.some((v, i) => v !== packOrigin[i])) throw new Error(`${packName} 的原点是 ${terrain.origin}，航线按 ${packOrigin} 算的`);
   const cam = cameraAt(sec);
   const far = trialFarM(farM);
-  const cloudLift = trialParams<{ 抬高?: number }>('云高')?.抬高 ?? cloudLiftM;
+  const cloudLift = trialParams<Partial<Record<string, number>>>('云高')?.['抬高'] ?? cloudLiftM;
   const ground = coarseHeightAt(terrain.coarse, cam.pos[0]!, cam.pos[1]!);
   return (
     <AbsoluteFill>
