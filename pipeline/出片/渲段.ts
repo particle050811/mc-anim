@@ -28,7 +28,7 @@ import { writeFingerprint, markUsed } from '../渲/母版.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, renderLabel, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
-import { frameTimeoutMs } from '../渲/设置.ts';
+import { encoderArgsOverride, frameTimeoutMs } from '../渲/设置.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 export { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
@@ -130,6 +130,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
                   jpegQuality: p.jpegQuality,
                   scale: p.scale,
                   concurrency: p.concurrency,
+                  ffmpegOverride: encoderArgsOverride(p),
                   timeoutInMilliseconds: frameTimeoutMs,
                   overwrite: true,
                   ...hooks,

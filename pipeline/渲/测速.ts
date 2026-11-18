@@ -20,7 +20,7 @@ import { findComposition } from './渲.ts';
 import { realBackend, type RenderBackend } from './后端.ts';
 import { segPictureParams, segOutputWindow } from './段产物.ts';
 import { shadingEnvName, type ShadingConfig } from './光影试看.ts';
-import { frameTimeoutMs } from './设置.ts';
+import { encoderArgsOverride, frameTimeoutMs } from './设置.ts';
 import { segRenderEnv, segTerrainNow, trialEnv, trialTerrain, shellTrialMode } from './地形注入.ts';
 import { recordMeasuredFrames, waitTerrainUsageWrites } from './地形用量.ts';
 import { waitSolveCacheWrites } from './求解缓存收集.ts';
@@ -110,7 +110,7 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
               // Remotion 在 FFmpeg 探测和浏览器回退之后才确定输入格式；原样返回参数，只记录实际出帧路径，不靠平台或日志级别猜。
               ffmpegOverride: ({ type, args }) => {
                 if (type === 'pre-stitcher') sharedMemory = args.some((arg, k) => arg === '-f' && args[k + 1] === 'remotionshm');
-                return args;
+                return encoderArgsOverride(params)({ args });
               },
               onProgress: (p) => {
                 if (p.renderedFrames === lastFrameCount) return;

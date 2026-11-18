@@ -38,6 +38,10 @@
 # 成片档：4k60（默认，3 倍截图原生出 3840×2160、60 帧）或 1080p60（1.5 倍出 1920×1080）；换档段指纹全变、要整片重渲。环境变量 ANIM_FILM_PROFILE
 # film_profile = "4k60"
 
+# 切片的 x264 线程数：留空（默认）让 x264 按核数自己定，快，但同一份画面压两遍码流不一样（码率上限加帧线程）；
+# 写 1 = 单线程，逐字节确定，慢。设了进指纹、段全部重渲。环境变量 ANIM_X264_THREADS。见 docs/渲染性能.md「同一份画面压两遍，切片不一样」
+# x264_threads = 1
+
 # 无头 Chrome 的 WebGL 后端：angle、swangle、egl、swiftshader、vulkan、angle-egl。环境变量 ANIM_GL。默认 angle
 # gl = "angle"
 
