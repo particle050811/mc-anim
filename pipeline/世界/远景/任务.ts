@@ -14,10 +14,16 @@ export const importRects = (w: WorldDecl): Rect[] =>
     .filter((k) => k.shape === '矩形')
     .map((k) => (k.corners ? k.corners : [k.center![0] - k.halfSide![0], k.center![1] - k.halfSide![1], k.center![0] + k.halfSide![0], k.center![1] + k.halfSide![1]]));
 
+/** 生成远景网格要的三个宽度（世界声明 [远景] 的 outset、midWidth、fineWidth） */
+const farWidths = (w: WorldDecl) => {
+  const f = w.farView;
+  if (f?.outset === undefined || f.midWidth === undefined || f.fineWidth === undefined) throw new Error(`世界 ${w.displayName} 的 [远景] 没写 outset、midWidth、fineWidth，生成不了远景网格`);
+  return { outset: f.outset, midWidth: f.midWidth, fineWidth: f.fineWidth };
+};
+
 export const distantRange = (w: WorldDecl): Rect => {
-  if (!w.farView) throw new Error(`世界 ${w.displayName} 没写 [远景]`);
+  const { outset: outerExpand } = farWidths(w);
   const rs = importRects(w);
-  const outerExpand = w.farView.outset;
   const alignDown = (v: number) => Math.floor(v / coarseTileEdge) * coarseTileEdge, alignUp = (v: number) => Math.ceil(v / coarseTileEdge) * coarseTileEdge;
   return [alignDown(Math.min(...rs.map((r) => r[0])) - outerExpand), alignDown(Math.min(...rs.map((r) => r[1])) - outerExpand), alignUp(Math.max(...rs.map((r) => r[2])) + outerExpand), alignUp(Math.max(...rs.map((r) => r[3])) + outerExpand)];
 };
@@ -39,8 +45,8 @@ export const distantLayers = (w: WorldDecl): DistantLayerTask[] => {
   };
   return [
     { name: '粗', step: 32, tileEdge: coarseTileEdge, tile: tiles(coarseTileEdge, Infinity) },
-    { name: '中', step: 16, tileEdge: 512, tile: tiles(512, w.farView!.midWidth) },
-    { name: '细', step: 8, tileEdge: 256, tile: tiles(256, w.farView!.fineWidth) },
+    { name: '中', step: 16, tileEdge: 512, tile: tiles(512, farWidths(w).midWidth) },
+    { name: '细', step: 8, tileEdge: 256, tile: tiles(256, farWidths(w).fineWidth) },
   ];
 };
 

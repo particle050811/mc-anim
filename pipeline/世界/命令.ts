@@ -92,25 +92,27 @@ const subCommands: Record<string, SubCommand> = {
     },
   },
   'bake-far': {
-    usage: 'bake-far <世界> [--simulate-from 2|3|4|5|outside | --outside copy] [--no-register]',
+    usage: 'bake-far <世界> [--simulate-from 2|3|4|5|outside | --outside copy] [--keep <留表.tsv>] [--no-register]（--keep 照给的留表烘，不算计划：迁新世界时各段的视图还读旧包，先拿旧计划烘一版）',
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--simulate-from', '--outside'], toggles: ['--no-register'] });
-      if (p.位置.length !== 1) throw new UsageError('要给一个暮色世界名');
+      const p = parseArgs(args, { value: ['--simulate-from', '--outside', '--keep'], toggles: ['--no-register'] });
+      if (p.位置.length !== 1) throw new UsageError('要给一个世界名');
       const world = readDecl(p.位置[0]!);
       const pack = world.farView?.sectionPack;
-      if (!pack || !world.farView?.landmarkPack) throw new UsageError('世界缺底包或远地标原料包声明');
+      if (!pack) throw new UsageError('世界声明没写 远景.sectionPack（合成的航线包）');
       const copy = p.value['--outside'] === 'copy';
       if (p.value['--outside'] && (!copy || p.value['--simulate-from'])) throw new UsageError('--outside copy 与 --simulate-from 二选一');
       const policy = copy ? 'copy' : p.value['--simulate-from'] ?? String(simulateFromLevel);
       if (!copy && !['2', '3', '4', '5', 'outside'].includes(policy)) throw new UsageError('--simulate-from 只取 2、3、4、5 或 outside');
       // 留表照各作品的加载计划（旧了当场算）：航线包按世界的完整需求记，不看底包现在烘了哪几级
-      const plan = await packPlan(pack, (s) => console.log(s));
-      const used = new Set(plan.used.keys());
+      const keepFile = p.value['--keep'];
+      const used = keepFile
+        ? new Set(fs.readFileSync(path.resolve(keepFile), 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').join('|')))
+        : new Set((await packPlan(pack, (s) => console.log(s))).used.keys());
       if (!used.size) throw Error('航线留表为空，不登记');
       const register = !p.toggles.has('--no-register');
       if (register && !readTerrainTable().pack[pack] && policy !== 'outside') throw Error('首次登记先烘 outside 保真版');
       const level = copy || policy === 'outside' ? Infinity : Number(policy);
-      const made = (await passGate(() => bakeRoutePacks(world, used, [level], copy ? path.join(draftRoot(),'工作-暮色照抄远景') : undefined,copy)))[policy]!;
+      const made = (await passGate(() => bakeRoutePacks(world, used, [level], copy ? path.join(draftRoot(), `工作-照抄远景-${pack}`) : undefined, copy)))[policy]!;
       if (register) {
         const old = readTerrainTable().pack[pack];
         // 重烘某一档不等于批准改正式画面；正式选择只在版本表一处切换。
@@ -225,8 +227,9 @@ const subCommands: Record<string, SubCommand> = {
       }
       if (action !== 'pack' || !restArgs.length) throw new UsageError('写 far tasks <世界>、far landmarks <世界> <地标.json> 或 far pack <任务.json…>');
       const tasks = restArgs.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')) as DistantTask);
-      const world = listWorlds().map((n) => readDecl(n)).find((w) => w.farView && w.dimension === tasks[0]!.dimension);
-      if (!world?.farView) throw new UsageError(`没有哪个世界声明写了 [远景] 且维度是 ${tasks[0]!.dimension}`);
+      // 只认写了 outset 这几个宽度的：far tasks 只给这样的世界出任务（主世界的 [远景] 只为合包烘焙声明，网格是旧工具生成的）
+      const world = listWorlds().map((n) => readDecl(n)).find((w) => w.farView?.outset !== undefined && w.dimension === tasks[0]!.dimension);
+      if (!world?.farView) throw new UsageError(`没有哪个世界声明在 [远景] 写了 outset 且维度是 ${tasks[0]!.dimension}`);
       const pack = world.farView.pack;
       const r = await passGate(async () => {
         const packed = await packDistant(tasks);
