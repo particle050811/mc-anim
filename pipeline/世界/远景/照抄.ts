@@ -118,8 +118,32 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
 const encodeEntries = (id: SectionId, bottom: number, nz: number, cm: Uint16Array, table: EntryTable) =>
   fromColumnMajor(id,bottom,nz,cm,table.entryState.flatMap((st,n)=>[st,table.entryBiome[n]!]),side*side);
 
-/** 父块连围边按世界坐标找真实子列；不能把一个子块的最外列复制成两列。 */
-export function parentTerrain(lib: FarVoxelLib, table: EntryTable, id: SectionId, read: (id: SectionId) => SectionData) {
+/** 子列的水下部分：最上面一格是水或冰时，往下穿过水（连水草、海带这类不整格的）碰到的第一块整格方块是海底；不是水下的列给 undefined。高度是区段外的全局格号（kBottom 起算） */
+type Seabed = { top: number; floor: number; floorEntry: number; waterEntry: number };
+const seabedOf = (table: EntryTable, dense: Uint16Array, entries: Uint16Array, column: number, nz: number, kBottom: number, stone: number): Seabed | undefined => {
+  let h = nz-1;
+  while (h >= 0 && table.entryAsAir[entries[dense[column*nz+h]!]!]) h--;
+  if (h < 0) return;
+  const kind = (entry: number) => { const name = table.stateList[table.entryState[entry]!]!; return name.startsWith('minecraft:water') ? 1 : /^minecraft:(?:frosted_)?ice(?:\[|$)/.test(name) ? 2 : 0; };
+  const top = h;
+  if (!kind(entries[dense[column*nz+top]!]!)) return;
+  let waterEntry = 0;
+  for (; h >= 0; h--) {
+    const entry = entries[dense[column*nz+h]!]!;
+    if (kind(entry) === 1 && !waterEntry) waterEntry = entry;
+    if (table.entryOpaque[entry] === 15 && !kind(entry)) return { top: kBottom+top, floor: kBottom+h, floorEntry: entry, waterEntry };
+  }
+  return { top: kBottom+top, floor: kBottom-1, floorEntry: stone, waterEntry };
+};
+
+/**
+ * 父块连围边按世界坐标找真实子列；不能把一个子块的最外列复制成两列。每格照 Mipper 从 2×2×2 子格挑。
+ * seabed（主世界，世界声明 farView.coarseSeabed）：四个子列都在水下的列，海底高度和顶上那块照子列定，不照 Mipper。
+ * Mipper 下海底只要子格有一块实心就往上胀，跨海面那格补成水（粗级补色）时又把这格里的沙整个吃掉、露出下面的石头，
+ * 第 3、4 级交界一边沙一边石、深浅差 8 米（用户 11-22 在 6-飞越 第 200 帧看到一块方形的沙）。这里海底面取四个子列海底面的平均，
+ * 落在两档正中时按列的散列二选一（平均下来和子级一样深），最高到海面那格的下一格；顶上那块取子列里最多的海底方块，往上到海面是水。
+ */
+export function parentTerrain(lib: FarVoxelLib, table: EntryTable, id: SectionId, read: (id: SectionId) => SectionData, seabed = false) {
   const children = new Map<number,{data:SectionData; dense:Uint16Array; entries:Uint16Array}>();
   let bottom = Infinity, top = -Infinity;
   for (let yy=-1; yy<=2; yy++) for (let xx=-1; xx<=2; xx++) {
@@ -129,6 +153,7 @@ export function parentTerrain(lib: FarVoxelLib, table: EntryTable, id: SectionId
     bottom = Math.min(bottom,data.kBottom>>1); top=Math.max(top,(data.kBottom+data.nz-1)>>1);
   }
   const nz=top-bottom+1, cm=new Uint16Array(side*side*nz), stone=table.internEntry(table.internState('minecraft:stone'),65535);
+  const beds: Seabed[] = [];
   for (let col=0; col<side*side; col++) {
     const x=2*(col%side-1), y=2*(Math.floor(col/side)-1);
     const {data,dense,entries}=children.get(((y>>6)+1)*4+(x>>6)+1)!;
@@ -143,6 +168,29 @@ export function parentTerrain(lib: FarVoxelLib, table: EntryTable, id: SectionId
         }
       }
       cm[col*nz+k-bottom]=chosen;
+    }
+    if (!seabed) continue;
+    beds.length = 0;
+    for (let dy=0; dy<2; dy++) for (let dx=0; dx<2; dx++) {
+      const bed = seabedOf(table, dense, entries, ((y&63)+dy+1)*side+(x&63)+dx+1, data.nz, data.kBottom, stone);
+      if (bed) beds.push(bed);
+    }
+    if (beds.length < 4) continue;
+    // 子级的格号 → 父级：海面那格 = 子列最高水顶所在的父格；海底面（格的上表面，子级格数）平均后折成父级
+    const waterTop = Math.max(...beds.map(b => b.top)) >> 1;
+    const face = beds.reduce((sum, b) => sum + b.floor + 1, 0) / 8, low = Math.floor(face);
+    const floor = Math.min((face - low > 0.5 || (face - low === 0.5 && lib.hash2(id.i*span+col%side-1, id.j*span+Math.floor(col/side)-1, 71+id.L) < 0.5) ? low + 1 : low) - 1, waterTop - 1);
+    const count = new Map<number, number>();
+    for (const b of beds) count.set(b.floorEntry, (count.get(b.floorEntry) ?? 0) + 1);
+    // 一样多时取后面的子列（东、南），同 Mipper 的位序偏向
+    let floorEntry = beds[3]!.floorEntry;
+    for (const b of beds) if (count.get(b.floorEntry)! > count.get(floorEntry)!) floorEntry = b.floorEntry;
+    const waterEntry = beds.find(b => b.waterEntry)?.waterEntry ?? table.internEntry(table.internState('minecraft:water'), table.entryBiome[floorEntry]!);
+    for (let k=bottom; k<=Math.min(top, waterTop); k++) {
+      const at = col*nz+k-bottom, name = table.stateList[table.entryState[cm[at]!]!]!;
+      if (k < floor) { if (table.entryOpaque[cm[at]!] !== 15) cm[at] = floorEntry; }
+      else if (k === floor) cm[at] = floorEntry;
+      else if (k < waterTop || !/^minecraft:(?:water|(?:frosted_)?ice)(?:\[|$)/.test(name)) cm[at] = waterEntry;
     }
   }
   return encodeEntries(id,bottom,nz,cm,table);

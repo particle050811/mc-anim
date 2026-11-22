@@ -149,7 +149,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
     if (cached) return cached;
     if (!copyLeaf) throw Error('未启用照抄');
     const item = originals.get(key);
-    const fill = () => id.L > 3 ? parentTerrain(lib, table, id, copied) : copyLeaf(id);
+    const fill = () => id.L > 3 ? parentTerrain(lib, table, id, copied, far.coarseSeabed) : copyLeaf(id);
     let data: SectionData;
     if (!item) data = fill();
     else {
@@ -253,7 +253,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       });
       const full = release(pack, stage.folder),
         registered = await registerTerrainEntry(pack, full.version, {
-          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}`,
+          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${copy && far.coarseSeabed ? '；粗级海底照子级' : ''}`,
           license: registry[base]!.license,
           visibility: '发布',
         });

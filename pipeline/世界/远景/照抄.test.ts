@@ -1,4 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { assetJsonTable } from '../../资产/node资产.ts';
 import { intersects, landmarkState, sampleIndex, transformColumn } from './照抄.ts';
 
 describe('真实来源地块', () => {
@@ -25,4 +29,55 @@ describe('真实来源地块', () => {
     expect(intersects(id, origin, [[-6145, 1024, -6145, 1024]])).toBe(true);
     expect(intersects(id, origin, [[-6144, 1024, -6144, 1024], [-6200, 1536, -6200, 1536]])).toBe(false);
   });
+});
+
+// 粗级海底（parentTerrain 的 seabed）：体素库要在 Node 里注册 asset: 钩子，vitest 里起子进程跑；数据根里没有方块表字节（刚 clone）就跳过。
+const hasBytes = (() => {
+  try {
+    const t = assetJsonTable();
+    return !!t['数据/场景/关键帧/方块表'];
+  } catch {
+    return false;
+  }
+})();
+const fileUrl = (relPath: string) => JSON.stringify(pathToFileURL(path.join(import.meta.dirname, relPath)).href);
+// 子级一格 8 米、海面那格是 −1（主世界 oy 64）；每列一样：石头到 floor − 1，floor 是沙，往上到 −1 是水。打出父块每列的 [海底格, 海底方块, 海面那格方块]
+const seabedScript = (floor: number, seabed: boolean) => `
+import { loadFarVoxelLib } from ${fileUrl('../体素库.ts')};
+import { EntryTable } from ${fileUrl('../烘焙/条目.ts')};
+import { fromColumnMajor, toColumnMajor } from ${fileUrl('../烘焙/区段编码.ts')};
+import { parentTerrain } from ${fileUrl('./照抄.ts')};
+const lib = await loadFarVoxelLib(), table = new EntryTable(lib.knowledge);
+const [stone, sand, water] = ['minecraft:stone', 'minecraft:sand', 'minecraft:water'].map((s) => table.internState(s));
+const kBottom = -8, nz = 8, column = Array.from({ length: nz }, (_, h) => (kBottom + h < ${floor} ? 1 : kBottom + h === ${floor} ? 2 : 3));
+const cm = new Uint16Array(66 * 66 * nz).map((_, n) => column[n % nz]);
+const read = (id) => fromColumnMajor(id, kBottom, nz, cm, [0, 65535, stone, 65535, sand, 65535, water, 0], 66 * 66);
+const out = parentTerrain(lib, table, { L: 4, i: 0, j: 0 }, read, ${seabed});
+const dense = toColumnMajor(out), rows = [];
+for (let col = 0; col < 66 * 66; col++) {
+  const at = (k) => table.stateList[out.palette[2 * dense[col * out.nz + k - out.kBottom]]];
+  let k = -1;
+  while (at(k) === 'minecraft:water') k--;
+  rows.push([k, at(k), at(-1)]);
+}
+console.log(JSON.stringify(rows));
+`;
+const runSeabed = (floor: number, seabed: boolean) => {
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', seabedScript(floor, seabed)], { encoding: 'utf8', cwd: path.join(import.meta.dirname, '../../..') });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return JSON.parse(r.stdout.trim().split('\n').at(-1)!) as [number, string, string][];
+};
+
+describe.skipIf(!hasBytes)('粗级海底照子级', () => {
+  it('浅海：Mipper 把沙胀进海面那格；照子级的海底在海面下一格、顶上是沙', () => {
+    expect(new Set(runSeabed(-2, false).map(([, , top]) => top))).toEqual(new Set(['minecraft:sand']));
+    expect(new Set(runSeabed(-2, true).map((row) => row.join()))).toEqual(new Set(['-2,minecraft:sand,minecraft:water']));
+  });
+  it('海底面落在两档正中：Mipper 一律往上胀，照子级的两档各约一半，顶上都是沙', () => {
+    expect(new Set(runSeabed(-4, false).map(([k]) => k))).toEqual(new Set([-2]));
+    const rows = runSeabed(-4, true), deep = rows.filter(([k]) => k === -3).length / rows.length;
+    expect(new Set(rows.map(([k, block]) => `${k},${block}`))).toEqual(new Set(['-2,minecraft:sand', '-3,minecraft:sand']));
+    expect(deep).toBeGreaterThan(0.4);
+    expect(deep).toBeLessThan(0.6);
+  }, 60_000);
 });
