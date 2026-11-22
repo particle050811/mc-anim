@@ -242,9 +242,10 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   const unbuilt = list.filter((q) => !cache.has(sectionKey(q)));
   // 地形用量记画面真用到的：照计划备的不一定是这个世界画的（同一个包的计划是各画布并起来的），备的时候不记
   if (unbuilt.length) source.recordUse?.(unbuilt);
-  // 要建的都留着网格（预取好的）、块数又不多：当场传显存、进缓存，这一次渲染就画上，不绕后台那一圈（拦截图、等一轮定时器、重画一次）。
+  // 要建的都留着网格（照计划备好的）：当场传显存、进缓存，这一次渲染就画上，不绕后台那一圈（拦截图、等一轮定时器、重画一次）。
+  // 不按块数封顶：传显存只是建 three 的容器（穿塔 188 帧切新画布 826 块共 5 ms），后台那一圈要和新画布的初始化抢主线程，同样 826 块要 1.4 秒。
   // 先后和后台建的一样（都按 unbuilt 的顺序），所以画面一样；后台正在建时不插队
-  if (unbuilt.length && unbuilt.length <= prefetchMaxSections && !building.current && delayHandle.current === null) {
+  if (unbuilt.length && !building.current && delayHandle.current === null) {
     const recs = unbuilt.map((q) => kept.get(keptKey(worldKey, q)));
     if (recs.every((rec) => rec)) {
       unbuilt.forEach((q, i) => {
