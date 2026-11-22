@@ -165,3 +165,39 @@ export const prepareFftSea = (gl: THREE.WebGLRenderer, sec: number, windSpeed: n
   sim.update(0);
   return sim;
 };
+
+/** 远处的平均菲涅尔（Bruneton、Neyret、Holzschuch 2010「Real-time Realistic Ocean Lighting using Seamless Transitions from Geometry to BRDF」）：
+ *  一个像素里有一片坡度方差 σ² 的小镜面，菲涅尔按坡度分布平均。照 Scrawk/Brunetons-Ocean 的 Ocean.shader 的 meanFresnel、MeanFresnel
+ *  （Bruneton 原作 Copyright (c) 2009 INRIA，BSD 三条款，许可全文见 engine/light/Bruneton-LICENSE.txt）。
+ *  V 指向镜头、N 平均法线（世界，Y 朝上），s2 世界 x、z 两向的坡度方差；返回 0.02 + 0.98 × 平均（同原作），不再乘 Lagarde 的 F90：两个都是「糙的远处不到 1」，叠用会压两遍 */
+export const seaMeanFresnelGlsl = /* glsl */ `
+float gyMeanFresnel( vec3 V, vec3 N, vec2 s2 ) {
+  vec2 t = V.xz * V.xz / max( 1.0 - V.y * V.y, 1e-6 );
+  float sV = sqrt( dot( t, s2 ) );
+  float c = clamp( dot( V, N ), 0.0, 1.0 );
+  return 0.02 + 0.98 * pow( 1.0 - c, 5.0 * exp( - 2.69 * sV ) ) / ( 1.0 + 22.7 * pow( sV, 1.5 ) );
+}
+`;
+
+/** 太阳光路的碎光（照 Ultra-Water：一个像素里有几个朝着太阳的小镜面按泊松抽，近处碎成点、远处平滑）：同光影那边 着色.ts 里内联的一段
+ *  （那边的源码不动，这里是同一算法的函数版），返回乘在太阳高光上的倍数（期望 1）。D、NoH、VoH 是 GGX 太阳的；p 世界 xz（米）、fw = fwidth(p)
+ *  要在一致的控制流里先求好；dist 离镜头多远（4～30 米渐变进来，近处照旧平滑高光）；t 画面秒数（碎光每秒换三次） */
+export const seaGlintGlsl = /* glsl */ `
+float gyGlint( float D, float NoH, float VoH, vec2 p, vec2 fw, float dist, float t ) {
+  float lf = log2( max( max( fw.x, fw.y ), 1e-3 ) ) + 1.0;
+  float l0 = floor( lf );
+  float lam1 = 2e4 * D * NoH * 6.8e-5 / ( 4.0 * max( VoH, 0.05 ) );
+  float m = 0.0;
+  for ( int j = 0; j < 2; j ++ ) {
+    float l = l0 + float( j ), sz = exp2( l );
+    vec2 cell = floor( p / sz );
+    float lam = lam1 * sz * sz;
+    float u = clamp( gyHash12( cell * 1.31 + floor( t * 3.0 + gyHash12( cell + l * 17.17 ) * 64.0 ) * 3.7 ), 1e-4, 0.9999 );
+    float n;
+    if ( lam > 6.0 ) n = max( 0.0, lam + sqrt( lam ) * log( u / ( 1.0 - u ) ) / 1.702 );
+    else { float pp = exp( - lam ), F = pp; n = 0.0; for ( int k = 0; k < 14; k ++ ) { if ( u <= F ) break; n += 1.0; pp *= lam / n; F += pp; } }
+    m += ( j == 0 ? 1.0 - ( lf - l0 ) : lf - l0 ) * min( n / max( lam, 1e-4 ), 30.0 );
+  }
+  return mix( 1.0, m, smoothstep( 4.0, 30.0, dist ) );
+}
+`;
