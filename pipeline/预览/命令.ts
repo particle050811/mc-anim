@@ -15,6 +15,7 @@ import { fillBytesAndReport } from '../分发/随仓库.ts';
 import { preparePrivateMusic, missingMusicHint } from '../资产/私有配乐.ts';
 import { runCuesBeforeRender } from '../段框架/自动.ts';
 import { fullTableEnv } from '../渲/地形注入.ts';
+import { studioPlanEnv } from '../渲/加载计划.ts';
 
 /** Remotion CLI 的 js 入口：用 node 直接跑，不经 npx（Windows 上 npx 是 .cmd） */
 const remotionEntry = () => {
@@ -62,15 +63,19 @@ export const previewCommands: Record<string, Command> = {
     passThrough: true,
     // remotion.config.ts 在 Remotion CLI 进程里求值，靠 ANIM_WORK 知道是哪部作品（资产锁、求解入口按它取）。
     // 随仓库的字节、私有配乐（缺了换静音）先在这边备好，和 anim film 打包前一样（渲/渲.ts 的 打包）；段框架的段先对齐生成的声音文件（段框架/自动.ts）。
-    // 开着 Studio 时改了 段.ts 的声音不会自动重生成，要手跑 anim cues。一个页面看全部段，地形版本传全表（渲/地形注入.ts），登记了新版本要重开
+    // 开着 Studio 时改了 段.ts 的声音不会自动重生成，要手跑 anim cues。一个页面看全部段，地形版本传全表（渲/地形注入.ts），登记了新版本要重开；
+    // 加载计划也是开之前备的（渲/加载计划.ts 的 studioPlanEnv），开着时改了段的镜头、挑区段的代码，那一段报「计划旧了」，要重开
     跑: async (args) => {
       const workDir = workRoot();
       const missingDirs = missingRegistryDirs(workDir);
       if (missingDirs.length) throw new Error(missingDirs.map((d) => missingDirHint(relativeToCodeRoot(workDir), d)).join('\n'));
       for (const [k, x] of (await runCuesBeforeRender()).failed) console.error(`!! ${k} 的 anim cues 没跑通，Studio 里这段会报错：${x}`);
       fillBytesAndReport(workDir, dataRoot());
-      for (const x of preparePrivateMusic(await loadAllSegments(), readWorkAssetLock(workDir), dataRoot())) console.error(`!! ${missingMusicHint(x)}`);
-      return runForeground([process.execPath, remotionEntry(), 'studio', relativeToCodeRoot(path.join(workDir, 'index.ts')), ...args], { cwd: codeRoot(), env: { ...process.env, ...fullTableEnv(), ANIM_WORK: workName() } });
+      const allSegments = await loadAllSegments();
+      for (const x of preparePrivateMusic(allSegments, readWorkAssetLock(workDir), dataRoot())) console.error(`!! ${missingMusicHint(x)}`);
+      // 体素世界一律照加载计划（用户 11-22 定），Studio 也一样：开之前把各段的备好
+      const planEnv = await studioPlanEnv(allSegments);
+      return runForeground([process.execPath, remotionEntry(), 'studio', relativeToCodeRoot(path.join(workDir, 'index.ts')), ...args], { cwd: codeRoot(), env: { ...process.env, ...fullTableEnv(), ...planEnv, ANIM_WORK: workName() } });
     },
   },
 };
