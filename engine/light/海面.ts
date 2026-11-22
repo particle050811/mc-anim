@@ -40,10 +40,16 @@ float gyPhotonH( vec2 c, float t ) {
 `;
 
 /** FFT 四层坡度（含风带）：要先有 gyP0（世界 xz，米）、gyWq（取样点，像素版吸到格心）、vec2 gySl、gyVar（清零）、gyTime、gyWaveK、
- *  uniform gySlope0～3、gyFftLen，和 seaWaveGlsl；出 gySl（平均坡度）、gyVar（坡度方差） */
-export const seaFftSlopeGlsl = `  vec2 gx = dFdx( gyP0 ), gy = dFdy( gyP0 );
-  vec4 s0 = textureGrad( gySlope0, gyWq / gyFftLen.x, gx / gyFftLen.x, gy / gyFftLen.x );
-  vec4 s1 = textureGrad( gySlope1, gyWq / gyFftLen.y, gx / gyFftLen.y, gy / gyFftLen.y );
+ *  uniform gySlope0～3、gyFftLen，和 seaWaveGlsl；出 gySl（平均坡度）、gyVar（坡度方差）。
+ *  detile：打破大尺度重复（要先有 seaDetileGlsl），光影那边不开，源码和原来一样 */
+const fftSlopeGlsl = (detile: boolean) => `  vec2 gx = dFdx( gyP0 ), gy = dFdy( gyP0 );
+${
+  detile
+    ? `  vec4 s0 = gySlopeDetile( gySlope0, gyWq, gx, gy, gyFftLen.x );
+  vec4 s1 = gySlopeDetile( gySlope1, gyWq, gx, gy, gyFftLen.y );`
+    : `  vec4 s0 = textureGrad( gySlope0, gyWq / gyFftLen.x, gx / gyFftLen.x, gy / gyFftLen.x );
+  vec4 s1 = textureGrad( gySlope1, gyWq / gyFftLen.y, gx / gyFftLen.y, gy / gyFftLen.y );`
+}
   vec4 s2 = textureGrad( gySlope2, gyWq / gyFftLen.z, gx / gyFftLen.z, gy / gyFftLen.z );
   vec4 s3 = textureGrad( gySlope3, gyWq / gyFftLen.w, gx / gyFftLen.w, gy / gyFftLen.w );
   // 风带（表面活性物质压住短浪）：远处分成平、糙的条带，不是一片均匀的噪点
@@ -51,7 +57,34 @@ export const seaFftSlopeGlsl = `  vec2 gx = dFdx( gyP0 ), gy = dFdy( gyP0 );
   float sl2 = mix( 0.75, 1.0, slick ), sl3 = mix( 0.4, 1.0, slick );
   s2.xy *= sl2; s2.zw *= sl2 * sl2; s3.xy *= sl3; s3.zw *= sl3 * sl3;
   gySl = ( s0.xy + s1.xy + s2.xy + s3.xy ) * gyWaveK;
-  gyVar = ( max( s0.zw - s0.xy * s0.xy, 0.0 ) + max( s1.zw - s1.xy * s1.xy, 0.0 ) + max( s2.zw - s2.xy * s2.xy, 0.0 ) + max( s3.zw - s3.xy * s3.xy, 0.0 ) ) * gyWaveK;`;
+  gyVar = ( max( s0.zw - s0.xy * s0.xy, 0.0 ) + max( s1.zw - s1.xy * s1.xy, 0.0 ) + max( s2.zw - s2.xy * s2.xy, 0.0 ) + max( s3.zw - s3.xy * s3.xy, 0.0 ) ) * gyWaveK;${
+    detile
+      ? `
+  // 浪强按几百米一片的噪声起伏（0.7～1.25 倍）：一片片海糙细不同，大尺度上看不出整齐的格子
+  float gyAmp = mix( 0.7, 1.25, gyVnoise( gyP0 * 0.0015 + 31.7 ) );
+  gySl *= gyAmp; gyVar *= gyAmp * gyAmp;`
+      : ''
+  }`;
+export const seaFftSlopeGlsl = fftSlopeGlsl(false);
+/** 同 seaFftSlopeGlsl，加打破重复：最大两层（600、85 米一周期，高空看得出平铺）各取两遍，第二遍转 20° 再错开，按约 300 米一片的噪声混（比最大一层的周期小，一个周期里就换着用），
+ *  混的时候保住坡度的方差（两份不相关的场直接平均会变平）；再按噪声调浪强。要先有 seaWaveGlsl、seaDetileGlsl */
+export const seaFftSlopeDetiledGlsl = fftSlopeGlsl(true);
+/** seaFftSlopeDetiledGlsl 用的取样函数（放在 seaWaveGlsl 后面） */
+export const seaDetileGlsl = /* glsl */ `
+vec4 gySlopeDetile( sampler2D tex, vec2 p, vec2 gx, vec2 gy, float len ) {
+  const mat2 rot = mat2( 0.9396926, 0.3420201, - 0.3420201, 0.9396926 );
+  vec4 a = textureGrad( tex, p / len, gx / len, gy / len );
+  vec4 b = textureGrad( tex, ( rot * p + vec2( 173.0, 291.0 ) ) / len, ( rot * gx ) / len, ( rot * gy ) / len );
+  // 方差在转之前算（转 20° 两个方向的方差差不多，不再换算）；平均坡度的方向转回来，浪还是顺着同一个风向
+  vec2 va = max( a.zw - a.xy * a.xy, 0.0 ), vb = max( b.zw - b.xy * b.xy, 0.0 );
+  vec2 bm = b.xy * rot;
+  float w = smoothstep( 0.25, 0.75, gyVnoise( p * 0.003 + 7.3 ) );
+  float n = inversesqrt( ( 1.0 - w ) * ( 1.0 - w ) + w * w );
+  vec2 m = ( a.xy * ( 1.0 - w ) + bm * w ) * n;
+  vec2 v = va * ( 1.0 - w ) + vb * w;
+  return vec4( m, v + m * m );
+}
+`;
 
 /** 法线、粗糙度（坡度方差 + 法线在屏幕上的变化）、Lagarde 菲涅尔（粗糙的远处不发白）：要先有 gySl、gyVar、gyVv（指向镜头）；
  *  出 gyN、alpha（GGX）、NoV、F90、gyFr。用到导数，要在一致的控制流里 */
