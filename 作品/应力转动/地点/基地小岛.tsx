@@ -1,5 +1,5 @@
 // 基地小岛：李樱的基地和暮色传送门所在的海上小岛（6-1-1 主世界那一半、6-2-1～6-2-4）。
-// 地形是主世界-116（种子 116、史诗地形 + 生成时修整，取材mod/数据包/主世界修整）预生成后导入的区段包，导入范围外用远景兜底（lib/体素/主世界地形.ts）；
+// 地形是主世界-116（种子 116、史诗地形 + 生成时修整，取材mod/数据包/主世界修整）的世界底包（存档 + 存档外照抄，engine/voxel/主世界地形.ts）；
 // 基地工坊（基地工坊.tsx）和花圈水池摆在岛上，摆的地方把导入的方块挖掉。
 // 坐标：游戏 (x, y, z) → 场景 (x − 24576, −4096 − z, y − 64)，原点和 gameToScene 用 主世界116.ts 的那一份；取到地形后核对，对不上直接报错。
 // 岛：中心 (39680, −1216)，东西 310、南北 344 米，平原草地 y 64～72、一圈沙滩，四周是修整出来的海（30°～240° 方向 30 公里内没有陆地）。
@@ -17,7 +17,7 @@ import { cancelRender } from 'remotion';
 import type { V3 } from '@engine/model/parts.tsx';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useOverworldTerrain } from '@engine/voxel/主世界地形.ts';
-import { baseIslandDistantPack, baseIslandPack, baseIslandVoxel } from './基地小岛视图.ts';
+import { baseIslandPack, baseIslandVoxel } from './基地小岛视图.ts';
 import { overworldOrigin, gameToScene } from './主世界116.ts';
 import { basePoolBlock, baseIslandDigBoxes } from './基地小岛挖框.ts';
 import { trialFarM } from '@engine/light/高度雾.ts';
@@ -35,7 +35,7 @@ export const islandToWorld = (p: number[]): V3 => [p[0] + islandOffset[0], p[1] 
 
 // 地形的包和参数见 基地小岛视图.ts
 export const BaseIslandTerrain: React.FC<{ camPos: number[] }> = ({ camPos: camPos }) => {
-  const terrain = useOverworldTerrain(baseIslandPack, baseIslandDistantPack, baseIslandDigBoxes, undefined, '基地小岛');
+  const terrain = useOverworldTerrain(baseIslandPack, baseIslandDigBoxes, undefined, '基地小岛');
   useEffect(() => {
     if (!terrain) return;
     const packOrigin = terrain.位置([0, 0, 0]);

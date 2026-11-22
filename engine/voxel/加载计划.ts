@@ -1,5 +1,5 @@
 // 加载计划：照段的地形视图（地形视图.ts）逐帧挑区段，记下每个区段头一次用到是段内第几帧。
-// 挑区段和体素世界每帧调的是同一个函数（选区段.ts 的 prepareSelection），地形源选级那几样也和页面上共用（导入选级.ts、远景兜底采样.ts 的 fallbackSelection），只是不取区段字节，
+// 挑区段和体素世界每帧调的是同一个函数（选区段.ts 的 prepareSelection），地形源选级那几样也和页面上共用（导入选级.ts），只是不取区段字节，
 // 所以 Node 里几秒算完的就是渲染时会要的，不用开 4K 页面逐帧过（4K 页面每帧光合成就要 100 多毫秒，选级本身不到 1%）。
 // 航线包不按包里现有的级换（不调 resolveSections），记世界的完整需求：裁级、烘航线包要的是这个，不看现在烘了哪几级；光体照 sectionData。
 import * as THREE from 'three';
@@ -7,9 +7,6 @@ import type { DataSource } from '../core/数据读取.ts';
 import { topClock } from '../core/拼段时序.ts';
 import { lightWindows, windowSections } from '../light/光体.ts';
 import { readPackMeta } from './地形元数据.ts';
-import { readDistantGrid } from './远景网格.ts';
-import { readSeam } from './交界修正.ts';
-import { fallbackSelection } from './远景兜底采样.ts';
 import { importedContains, importedSampler, readsByPack } from './导入选级.ts';
 import { resolveRouteSections, type RouteIndex } from './航线区段包.ts';
 import { prepareSelection, type RouteState } from './选区段.ts';
@@ -17,19 +14,6 @@ import { sectionKey, type SectionId } from './区段.ts';
 import type { PlanWorld, TerrainViewDecl, TerrainWorld } from './地形视图.ts';
 
 const keysOf = (qs: SectionId[]) => qs.map(sectionKey);
-
-/** 主世界（主世界地形.ts 的 buildOverworld）：区段包为主，导入范围外用远景网格兜底；远景只兜底，不出区段 */
-export const overworldPlanWorld = (pack: string, distant: string): TerrainWorld => ({
-  key: `主世界:${pack}+${distant}`,
-  open: async (src, dirOf) => {
-    const meta = await readPackMeta(src, dirOf(pack));
-    const distantDir = dirOf(distant);
-    const [grid, seam] = await Promise.all([readDistantGrid(src, distantDir, distant), readSeam(src, distantDir, pack)]);
-    const { source, heightRange } = fallbackSelection(meta.coarse, meta.info.coarsestLevel, meta.heightRange, grid, seam, meta.info.origin);
-    const own = (qs: SectionId[]): [string, string[]][] => [[pack, keysOf(qs.filter(meta.hasSection))]];
-    return { source, heightRange, reads: own, bypassReads: own };
-  },
-});
 
 /** 导入的区段包（导入地形.ts）：普通包按粗高度图认区段；航线包按区段索引，可配作品覆盖层（只记它换掉的那几块） */
 export const importedPlanWorld = (pack: string, overlay?: string): TerrainWorld => ({

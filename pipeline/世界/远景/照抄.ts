@@ -1,6 +1,6 @@
 import type { SectionId } from '../../../engine/voxel/区段.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
-import type { DistantGrid } from '../../../engine/voxel/远景.ts';
+import type { DistantGrid, GroundCorrection } from '../../../engine/voxel/远景.ts';
 import type { FarVoxelLib } from '../体素库.ts';
 import type { EntryTable } from '../烘焙/条目.ts';
 import { fromColumnMajor, toColumnMajor } from '../烘焙/区段编码.ts';
@@ -12,6 +12,9 @@ type Patch = { columns: (Uint16Array | undefined)[]; valid: number[] };
 const side = 66, span = 64, patch = 16;
 const ground = /:(?:grass_block|mycelium|podzol|(?:coarse_|rooted_)?dirt|stone|gravel|clay|sand(?:stone)?|mud|snow_block|ice|(?:weathered_|cracked_)?deadrock)(?:\[|$)/;
 const structure = /(?:castle_(?:brick|door|rune)|towerwood|naga_stone|mazestone|underbrick|stronghold_shield|boss_spawner|trophy_pedestal|aurora_(?:block|pillar)|spawner(?:\[|$))/;
+// 样地的水深和网格对不上（样地深、网格浅）时，样地的东西会顶出海面（粗级一格 32～64 米，远处海平线上一排珊瑚块、浮冰）：
+// 网格说是海的列（waters）海面以上一律不放；别的列去掉只长在水里的。暮色湖面同一条，重烘暮色时湖上露出水面的样地方块会没掉
+const underwaterOnly = /(?:coral|kelp|seagrass|sea_pickle|bubble_column)|waterlogged=true/;
 export const landmarkState = (state: string) => structure.test(state) || /^twilightforest:(?:giant_(?:leaves|log|cobblestone|obsidian)|(?:fluffy|wispy)_cloud)(?:\[|$)/.test(state);
 export const sampleIndex = (count: number, tileX: number, tileY: number, roll: number) => {
   const parity = count > 1 ? (tileX ^ tileY) & 1 : 0;
@@ -28,7 +31,8 @@ export const transformColumn = (x: number, y: number, pose: number) => {
   return y * patch + x;
 };
 
-export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGrid, origin: Origin, rows: Iterable<Row>, exclude: readonly Box[]) {
+// correction：交界修正（主世界，engine/voxel/交界修正.ts），照抄的地面和远景一样加上，挨着存档的那圈不起台阶
+export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGrid, origin: Origin, rows: Iterable<Row>, exclude: readonly Box[], correction?: GroundCorrection) {
   const { hash2, distantPoint } = lib;
   const [ox,oy,oz] = origin, pools = new Map<string, Patch[]>();
   const key = (level: number, biome: string) => `${level}:${biome}`;
@@ -77,7 +81,7 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
     for (let col = 0; col < cols; col++) {
       const x = id.i*span+col%side-1, y = id.j*span+Math.floor(col/side)-1;
       const gx = ox+x*cell, gz = oz-(y+1)*cell, biome = lib.distant.distantBiome(grid,gx+cell/2,gz+cell/2);
-      const height = Math.round(lib.distant.distantAreaTop(grid,gx,gz,gx+cell,gz+cell));
+      const height = Math.round(lib.distant.distantAreaTop(grid,gx,gz,gx+cell,gz+cell) + (correction ? correction(gx+cell/2,gz+cell/2) : 0));
       const base = bases[col] = Math.floor((height-oy)/cell), bi = biomes[col] = table.internBiome(biome);
       const tileX = Math.floor(gx/(patch*cell)), tileY = Math.floor((-gz-cell)/(patch*cell));
       const poolKey = key(id.L,biome), pool = pools.get(poolKey);
@@ -86,8 +90,9 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
         const off = transformColumn(x&15,y&15,Math.floor(hash2(tileX,tileY,37)*8));
         profiles[col] = sample.columns[off] ?? sample.columns[sample.valid[off%sample.valid.length]!];
       } else {
-        const point = distantPoint(grid,gx+cell/2,gz+cell/2);
-        surfaces[col] = point >= 0 ? table.internState(grid.surfaceNames![grid.surface![point]!]!) : stone;
+        // 暮色远景包每个点带地表方块；主世界的没有，按群系定（同 远景.ts）
+        const point = grid.surface ? distantPoint(grid,gx+cell/2,gz+cell/2) : -1;
+        surfaces[col] = table.internState(point >= 0 ? grid.surfaceNames![grid.surface![point]!]! : lib.distant.setupOf(biome).surfaceBlock);
         if (!missing.has(poolKey)) {
           console.warn(`照抄 L${id.L} ${biome} 无同群系来源：只保留网格地表与水位`); missing.add(poolKey);
         }
@@ -102,7 +107,7 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
       for (let k = base; k <= Math.max(base+(profile?.length??1)-1,waters[col] ? sea : -Infinity); k++) {
         let st = profile?.[k-base] ?? (k === base ? surfaces[col]! || stone : 0);
         if (waters[col] && k <= sea && (k>base || k===sea)) st = k===sea ? waters[col]! : water;
-        else if (table.stateList[st]!.startsWith('minecraft:water')) st = k===base ? stone : 0;
+        else if (table.stateList[st]!.startsWith('minecraft:water') || (k > sea && (waters[col] !== 0 || underwaterOnly.test(table.stateList[st]!)))) st = k===base ? stone : 0;
         cm[col*nz+k-bottom] = table.internEntry(st,bi);
       }
     }

@@ -189,7 +189,7 @@ export type ImportedTerrain = {
   heightRange: [number, number]; // 场景 z 的范围（维度下界 ～ 最高的方块顶），给 体素世界 的 高度
   位置: (gamePos: number[]) => V3; // 游戏坐标（连续）→ 场景坐标（摆地标网格：网格放在 位置(origin)）
   origin: [number, number, number]; // 包.json 的原点 [ox, oy, oz]（游戏坐标），换算见 区段包.ts 文件头
-  coarse: CoarseHeightMap; // 粗高度图（16 米一格，−32768 = 这一格没数据，即导入范围外），engine/voxel/主世界地形.ts 拿它认导入范围
+  coarse: CoarseHeightMap; // 粗高度图（16 米一格，−32768 = 这一格没数据，即导入范围外）
   // 旁路读者（光体，engine/light/光体组件.tsx）：取齐这几个区段解好的数据（包里没有的给 null），记进地形用量；不换体素块、不动体素世界的 `ready` 和预取的轮次。
   // 体素块由读者自己的工人按 `voxelContext` 换（同 区段工人.ts，同一份纯函数）
   sectionData: (qs: SectionId[]) => Promise<(SectionData | null)[]>;
@@ -227,7 +227,8 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
       const done = ready.get(k);
       const voxels = done?.voxels ?? importedSectionVoxels(pack.data.get(k)!.d, ctx);
       if (done) ready.delete(k);
-      if (pack.route?.simulated.has(k)) voxels.waterLevel = pack.route.waterLevel;
+      // 主世界合包各级的海面都画齐（网格.ts 的 液顶）；暮色只有模拟的块要
+      if (pack.route && (pack.route.waterLevelEverywhere || pack.route.simulated.has(k))) voxels.waterLevel = pack.route.waterLevel;
       return voxels;
     },
     transferOwnership: true,

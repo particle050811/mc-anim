@@ -1,4 +1,5 @@
-// 世界底包只合并存档、远地标和模拟区段，不读作品登记。
+// 世界底包（一个维度一个包，docs/决策/0018-统一渲染存档格式.md）只合并存档、远地标（暮色）和存档外照抄或模拟的区段，不读作品登记。
+// 主世界另把交界修正带进存档外的地面（farView.seamOf），粗级补水面、海草、地面草（farView.coarseColor，engine/voxel/粗级补色.ts）烘进包里，渲染时不再补。
 import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -18,7 +19,9 @@ import { draftRoot } from '../../环境/配置.ts';
 import { farSectionData } from './区段烘焙.ts';
 import type { WorldDecl } from '../声明.ts';
 import { copyTerrain, parentTerrain } from './照抄.ts';
-import type { SectionData } from '../../../engine/voxel/区段包.ts';
+import type { CoarseHeightMap, SectionData } from '../../../engine/voxel/区段包.ts';
+import type { DistantGrid } from '../../../engine/voxel/远景.ts';
+import type { FarVoxelLib } from '../体素库.ts';
 
 // 看片分界：L3 替换会明显改变两帧望远的林冠；L4 起基本只改地平线。正式保真版不按这道门槛替换。
 export const simulateFromLevel = 4;
@@ -33,11 +36,47 @@ const idFromKey = (key: string): SectionId => {
   return { L, i, j };
 };
 
-export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels: number[], scratch: string = path.join(draftRoot(), '工作-暮色合包'), copy = false) => {
+/**
+ * 粗级补色（engine/voxel/粗级补色.ts）：块解成体素、补上、再编回去；补的方块按（状态、群系）进色板，颜色读包时算。没补上东西的原样返回（存档字节照旧用）。
+ * want 只补这些列
+ */
+const coarseColorizer = (lib: FarVoxelLib, table: EntryTable, coarse: CoarseHeightMap, grid: DistantGrid, origin: [number, number, number]) => {
+  const P = lib.sectionPack, white: [number, number, number] = [255, 255, 255];
+  let value = new Uint16Array(0);
+  const tables = { value, 色: () => white };
+  return (data: SectionData, want?: (c: number) => boolean): SectionData => {
+    if (data.L < 1) return data;
+    if (value.length < table.stateList.length) {
+      const grown = new Uint16Array(table.stateList.length);
+      grown.set(value);
+      for (let s = value.length; s < grown.length; s++) grown[s] = lib.blockTable.voxelFromState(table.stateList[s]!);
+      tables.value = value = grown;
+    }
+    const v = P.sectionToVoxels(data, tables);
+    v.waterLevel = grid.seaLevel - origin[1];
+    const pairs = Array.from(data.palette), added = new Map<string, number>();
+    const add = (state: string, biome: string | null) => {
+      const k = `${state}|${biome}`;
+      let n = added.get(k);
+      if (n === undefined) {
+        n = pairs.length / 2;
+        pairs.push(table.internState(state), biome === null ? P.noBiome : table.internBiome(biome));
+        v.palette.push({ v: lib.blockTable.voxelFromState(state), c: white });
+        added.set(k, n);
+      }
+      return n;
+    };
+    lib.coarseColor.fillCoarseColor(v, coarse, grid, origin, add, want);
+    return added.size ? gridData({ L: data.L, i: data.i, j: data.j }, v, pairs) : data;
+  };
+};
+
+export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels: number[], scratchDir?: string, copy = false) => {
   const far = world.farView!,
     pack = far.sectionPack!,
+    scratch = scratchDir ?? path.join(draftRoot(), `工作-合包-${pack}`),
     base = world.pack[0]!.name,
-    land = far.landmarkPack!;
+    land = far.landmarkPack;
   const lib = await loadFarVoxelLib(),
     P = lib.sectionPack;
   // 并列也给主世界渲染使用，加载方块表的 Node 钩子注册完才能导入。
@@ -46,23 +85,28 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
   const registry = readTerrainTable().pack,
     dir = (n: string) => versionDir(n, registry[n]!.version);
   const info = readPackDoc(lib, dir(base)),
-    lm = readPackDoc(lib, dir(land)),
+    lm = land ? readPackDoc(lib, dir(land)) : undefined,
     model = readPackModel(dir(base));
   const { origin, coarsestLevel } = info,
     [ox, oy, oz] = origin;
-  if (origin.some((v, i) => v !== lm.origin[i]) || coarsestLevel !== lm.coarsestLevel) throw Error('扩展、远地标的原点和最粗级必须相同');
-  const grid = await lib.distant.readDistantGrid(nodeDataSource(), `terrain/${far.pack}/${registry[far.pack]!.version}`, far.pack);
+  if (lm && (origin.some((v, i) => v !== lm.origin[i]) || coarsestLevel !== lm.coarsestLevel)) throw Error('存档包、远地标的原点和最粗级必须相同');
+  const farDir = `terrain/${far.pack}/${registry[far.pack]!.version}`;
+  const grid = await lib.distant.readDistantGrid(nodeDataSource(), farDir, far.pack);
+  const seam = far.seamOf ? await lib.seam.readSeam(nodeDataSource(), farDir, far.seamOf) : null;
+  if (far.seamOf && !seam) throw Error(`${far.pack} 里没有 交界.${far.seamOf}.*（世界声明的 远景.seamOf）`);
+  if (seam && !lib.seam.seamBasisMatches(seam, info.maps.coarse, grid)) console.warn(`交界修正 交界.${far.seamOf} 不是按现在的 ${base}、${far.pack} 算的，交界会有台阶`);
+  const correction = seam ? lib.seam.seamCorrection(seam, origin) : undefined;
   const table = new EntryTable(lib.knowledge);
   info.state.forEach((s) => table.internState(s));
   info.biome.forEach((b) => table.internBiome(b));
-  const stateMap = lm.state.map((s) => table.internState(s)),
-    biomeMap = lm.biome.map((b) => table.internBiome(b));
+  const stateMap = lm ? lm.state.map((s) => table.internState(s)) : [],
+    biomeMap = lm ? lm.biome.map((b) => table.internBiome(b)) : [];
   const cleanContext = (source: typeof info): SectionContext => ({ info: source, tables: P.buildPackTables(source), variesByPos: [], cutBoxes: [], flattenAreas: [] });
-  const baseContext = cleanContext(info), landmarkContext = cleanContext(lm);
+  const baseContext = cleanContext(info), landmarkContext = lm ? cleanContext(lm) : baseContext;
   // 完整版留原来可查的真实区段；存档外只做航线及其所有祖先，另铺全幅最粗一级。不是把整个远景生成 L0。
   type Raw = ReturnType<typeof walkSections> extends Generator<infer T> ? T : never;
   const originals = new Map<string, { row: Raw; base: boolean }>();
-  for (const name of [land, base]) for (const row of walkSections(lib, dir(name))) originals.set(sectionKey(row.id), { row, base: name === base });
+  for (const name of land ? [land, base] : [base]) for (const row of walkSections(lib, dir(name))) originals.set(sectionKey(row.id), { row, base: name === base });
   const keys = new Set([...originals.keys(), ...used]);
   for (const key of keys) {
     const q = idFromKey(key);
@@ -80,7 +124,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
     y0 = Math.floor((oz - grid.z0 - grid.nz * grid.step) / step) * step;
   const nx = Math.ceil((grid.x0 + grid.nx * grid.step - ox - x0) / cell) + 2,
     ny = Math.ceil((oz - grid.z0 + grid.step - y0) / cell) + 2;
-  const fallback = lib.sampler.fallbackSampler({ ...coarse, nx: 0, ny: 0 }, grid, null, origin);
+  const fallback = lib.sampler.fallbackSampler({ ...coarse, nx: 0, ny: 0 }, grid, seam, origin);
   const height = Int16Array.from({ length: nx * ny }, (_, n) => {
     const x = x0 + (n % nx) * cell,
       y = y0 + Math.floor(n / nx) * cell;
@@ -88,7 +132,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
     return v === -Infinity ? fallback(Math.floor(x / step) * step, Math.floor(y / step) * step) : v;
   });
   const max = (h: Int16Array) => h.reduce((a, b) => Math.max(a, b), -Infinity),
-    maxTop = lib.sampler.fallbackHeightRange([-32, max(coarse.height)], grid, origin, 50, max(lm.maps.coarse.height))[1];
+    maxTop = lib.sampler.fallbackHeightRange([-32, max(coarse.height)], grid, origin, far.treeHeight ?? 50, lm ? max(lm.maps.coarse.height) : -Infinity)[1];
   fs.mkdirSync(scratch, { recursive: true });
   const root = fs.mkdtempSync(path.join(scratch, '航线包-')),
     stages = levels.map((L, n) => {
@@ -97,7 +141,8 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       return { L, folder, simulated: [] as string[] };
     });
   const edges: Record<string, BoundaryColumns> = {};
-  const copyLeaf = copy && copyTerrain(lib, table, grid, origin, [...originals.values()].filter(v => v.base).map(v => v.row), world.visible.faithful.map(v => v.boxes));
+  const copyLeaf = copy && copyTerrain(lib, table, grid, origin, [...originals.values()].filter(v => v.base).map(v => v.row), world.visible.faithful.map(v => v.boxes), correction);
+  const colorize = far.coarseColor ? coarseColorizer(lib, table, coarse, grid, origin) : undefined;
   const cache = new Map<string, SectionData>();
   const copied = (id: SectionId): SectionData => {
     const key = sectionKey(id), cached = cache.get(key);
@@ -139,13 +184,13 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
         const key = sectionKey(id),
           original = originals.get(key);
         if (copy) {
-          const data = copied(id);
-          parts[0]!.push({id, bytes: original?.base && !edges[key] ? original.row.bytes : encodeSection(data, model)});
+          const data = copied(id), final = colorize ? colorize(data) : data;
+          parts[0]!.push({id, bytes: final === data && original?.base && !edges[key] ? original.row.bytes : encodeSection(final, model)});
           if (!original) stages[0]!.simulated.push(key);
           continue;
         }
         let realBytes: Uint8Array | undefined, simBytes: Uint8Array | undefined;
-        const sim = (mask?: Uint8Array) => lib.distant.distantSection(grid, origin, id, mask ? (c) => !!mask[c] : undefined);
+        const sim = (mask?: Uint8Array) => lib.distant.distantSection(grid, origin, id, mask ? (c) => !!mask[c] : undefined, correction);
         if (original) {
           const d = original.row.取(),
             ctx = original.base ? baseContext : landmarkContext,
@@ -168,6 +213,8 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
               const merged = mergeColumns(v, sv, mask);
               data = gridData(id, merged, [...palette, ...sd.palette.slice(2), table.internState('minecraft:stone'), P.noBiome]);
             } else if (!original.base) data = { ...d, palette: Uint16Array.from(palette) };
+            // 模拟的列远景自己长了草、画了水，只补存档里的列
+            if (colorize) data = colorize(data, mask ? (c) => !mask[c] : undefined);
             realBytes = data === d && original.base ? original.row.bytes : encodeSection(data, model);
           }
         }
@@ -191,6 +238,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
         outside: fallback(x0 - step, y0 - step),
         maxTop,
         simulateFromLevel: Number.isFinite(stage.L) ? stage.L : null,
+        ...(far.coarseColor ? { waterLevelEverywhere: true } : {}),
       };
       fs.writeFileSync(path.join(stage.folder, routeIndexFile), gzipSync(JSON.stringify(index), { level: 9 }));
       fs.copyFileSync(path.join(dir(base), modelFileName), path.join(stage.folder, modelFileName));
@@ -205,7 +253,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       });
       const full = release(pack, stage.folder),
         registered = await registerTerrainEntry(pack, full.version, {
-          source: `${base}@${registry[base]!.version}、${land}@${registry[land]!.version}、${far.pack}@${registry[far.pack]!.version}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}`,
+          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}`,
           license: registry[base]!.license,
           visibility: '发布',
         });

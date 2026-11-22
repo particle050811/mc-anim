@@ -12,6 +12,8 @@ export type RouteIndex = {
   outside: number;
   maxTop: number;
   simulateFromLevel: number | null;
+  /** 每块都按 waterLevel 画海面（主世界：粗级补了水面，各级要画齐）；不写 = 只有模拟的块 */
+  waterLevelEverywhere?: boolean;
 };
 export const limitToOriginal = (grid: VoxelGrid, edge: BoundaryColumns, simulated: boolean): VoxelGrid => {
   const mask = base64Bytes(edge.empty),

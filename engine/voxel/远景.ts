@@ -1,4 +1,4 @@
-// 远景：导入范围外的主世界地形，用离线算的高度图（工具/选种/远景包.mjs）一列列生成方块，接在导入的地形外面（lib/体素/主世界地形.ts 拼）。
+// 远景：导入范围外的主世界地形，用离线算的高度图（工具/选种/远景包.mjs）一列列生成方块，接在导入的地形外面（暮色在渲染时并列；主世界的烘进合包，pipeline/世界/远景/航线烘焙.ts）。
 // Voxy 在这台 Mac 上用不了，照它的思路自己做（用户 10-04 定）：路线走廊在游戏里生成后导入，遥远地平线只给最远一圈兜底。
 // 游戏里只预生成了航线两侧 1.5 km、岛 2.5 km、边城 3 km，各镜头往外看得更远，外面就是这里。
 // 远景包的格式和查询见 远景网格.ts；群系的地表方块、树种、结冰见 远景群系.ts。
@@ -6,7 +6,7 @@
 // 一列怎么生成（第 L 级一格 s = 2^L 米，一列管 s × s 米）：
 //   地面：这一列范围里最高的地面（四个角的双线性 + 范围里的网格点取最大）：照 Voxy 的 Mipper 粗格子里有一块就算有，和导入的粗级一样高。地面最上一格是群系的地表方块，下面 3 格底土，再往下石头。
 //   水：地面最高实心方块 y ≤ 61 的列，地面上面到 y 62 是水，海平面 63。粗格子里水面和海底挤在同一格时这里画水，不照 Mipper 让海底（不透明度 15）盖过水（1），
-//     否则远处的海全成了沙子和砾石，基地窗外要的是一望无际的海（用户 10-05 定）。导入的粗级区段也照这条补（lib/体素/主世界地形.ts 的 `fillWaterSurface`）。
+//     否则远处的海全成了沙子和砾石，基地窗外要的是一望无际的海（用户 10-05 定）。导入的粗级区段也照这条补（粗级补色.ts 的 `fillWaterSurface`）。
 //     海底最上面那块和第 0 级的水草照导入量出来的分布挑（lib/体素/远景海底.ts），粗级在海底上面那一格放一株；水面结不结冰照原版的温度规则（远景群系.ts 的 `waterFreezes`）。
 //   草、花：露天的地面上照导入量出来的比例长（lib/体素/远景地面草.ts），第 0 级按量到的高度，粗级在地面上面那一格放一株。
 //   树：照 Voxy 把远处的树合进粗格子（Mipper 挑到树冠就是树叶）。一格不到 8 米时一棵棵撒（4 米一格的抖动网格，按群系的郁闭度和冠幅定有没有树），
@@ -25,7 +25,8 @@ export { distantAreaTop, distantBiome, distantTop, readDistantGrid, type Distant
 export { biomeTemperature, waterFreezes } from './远景群系.ts';
 
 // 群系的设定：主世界、暮色各一张表，群系 id 带命名空间，不会撞
-const setupOf = (biome: string) => biomeSetups[biome] ?? twilightBiomeSetups[biome] ?? defaultBiome;
+/** 群系的地表、树等定值（主世界、暮色两张表，都没有的给默认） */
+export const setupOf = (biome: string) => biomeSetups[biome] ?? twilightBiomeSetups[biome] ?? defaultBiome;
 
 // ---------- 树 ----------
 // 细级（一格不到 8 米）一棵棵撒：4 米一格的抖动网格，每格最多一棵，有没有按群系郁闭度定：
@@ -70,7 +71,7 @@ const seaweedBlocks = (plantName: string, height: number): [string, string] =>
       ? ['minecraft:kelp_plant', 'minecraft:kelp']
       : [plantName, plantName];
 
-// 地面修正：游戏坐标处要给离线的地面加多少米（交界的过渡，见 工具/导入/交界.ts、lib/体素/主世界地形.ts），要平滑（只在格子中心取一次）
+// 地面修正：游戏坐标处要给离线的地面加多少米（交界的过渡，见 交界修正.ts），要平滑（只在格子中心取一次）
 export type GroundCorrection = (gx: number, gz: number) => number;
 // 只生成 要[c] 为真的列（c = y·paddedSectionCols + x，含 apron；不给就全生成），结果是一块新的 体素块（不要的列整列空气）
 export const distantSection = (grid: DistantGrid, origin: DistantOrigin, section: SectionId, wantCol?: (colIdx: number) => boolean, correction?: GroundCorrection): VoxelGrid => {
