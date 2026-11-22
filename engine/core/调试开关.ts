@@ -57,7 +57,7 @@ const terrainDebug = <N extends string>(name: N, purpose: string, format: string
   format,
   ...(keys ? { keys } : {}),
   ...(fullTerrain ? { fullTerrain } : {}),
-  files: ['engine/voxel/调试.tsx'],
+  files: ['engine/voxel/调试.tsx', 'engine/voxel/调试选区段.ts'],
   note: '地形调试，docs/地形调试.md',
 });
 // 开着远雾的镜头（公里级飞行，如 6-穿塔斩首领）远雾是替换不是叠加（高度雾.ts 的 fogPart），单关这几项画面逐字节不变
@@ -288,7 +288,7 @@ export const debugSwitches = [
     inFingerprint: false,
     readers: ['still'],
     format: '--tele 的一块矩形（pipeline/渲/望远.ts 算好的 JSON）',
-    files: ['pipeline/渲/望远.ts', 'engine/段/望远.ts'],
+    files: ['pipeline/渲/望远.ts', 'engine/段/望远参数.ts'],
     note: '不并进试看表：要打包时多加一个入口（engine/段/望远.ts），平时的包里没有它；矩形按出图像素算，只有 still 知道',
   },
 ] as const satisfies readonly DebugSwitch[];
@@ -299,7 +299,7 @@ export type OffName = Extract<Row, { kind: 'off' }>['name'];
 export type ChannelName = Extract<Row, { kind: 'channel' }>['name'];
 
 /** REMOTION_ANIM_ 开头、却不是调试开关的页面环境变量（正式渲染要用），check 不要求登记 */
-export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS'] as const;
+export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS', 'REMOTION_ANIM_TERRAIN_PLAN'] as const;
 
 export const findSwitch = (kind: SwitchKind, name: string): DebugSwitch | undefined => (debugSwitches as readonly DebugSwitch[]).find((s) => s.kind === kind && s.name === name);
 
