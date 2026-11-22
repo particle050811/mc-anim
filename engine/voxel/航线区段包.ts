@@ -28,7 +28,7 @@ export const limitToOriginal = (grid: VoxelGrid, edge: BoundaryColumns, simulate
 // 各父块保留整条级链。请求未烘过的子块时，退到包含它的最细祖先；同一祖先只画一次，已由它覆盖的细块不能再叠画。
 export const resolveRouteSections = (present: ReadonlySet<string>, maxLevel: number) => {
   const warned = new Set<string>();
-  return (requests: SectionId[], guessed = false): SectionId[] => {
+  return (requests: SectionId[]): SectionId[] => {
     const ancestors = new Map<string, SectionId>(),
       missing: string[] = [];
     let incomplete = false;
@@ -40,7 +40,7 @@ export const resolveRouteSections = (present: ReadonlySet<string>, maxLevel: num
       while (q.L < maxLevel && !present.has(sectionKey(q))) q = { L: q.L + 1, i: q.i >> 1, j: q.j >> 1 };
       const found = present.has(sectionKey(q));
       if (found) ancestors.set(sectionKey(q), q);
-      if (!guessed && !warned.has(key)) {
+      if (!warned.has(key)) {
         warned.add(key);
         missing.push(`${key}→${found ? sectionKey(q) : '包外'}`);
       }

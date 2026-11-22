@@ -13,10 +13,9 @@
 // 挑区段时视野往背着光的方向多留 300 米：画面外、光源那边的块（树、山）也会把影子投进画面。
 import { useThree } from '@react-three/fiber';
 import React, { useEffect, useRef, useState } from 'react';
-import { cancelRender, continueRender, delayRender, getRemotionEnvironment } from 'remotion';
+import { cancelRender, continueRender, delayRender, getRemotionEnvironment, Internals, useVideoConfig } from 'remotion';
 import { useFrameRate, useSecLeft, useSecSinceStart } from '../段/时间.tsx';
 import * as THREE from 'three';
-import { makeFrustumTest } from './视锥.ts';
 import type { V3 } from '../model/parts.tsx';
 import { pickDirs, faceGroupMesh, releaseVoxelMeshes, voxelMaterial, type VoxelMesh, type MaterialClass } from './材质.ts';
 import { buildBatchItem, releaseBatchItems, clearBatchState, ClassBatch, shadowMaterial, type BatchItem } from './批绘制.ts';
@@ -28,6 +27,7 @@ import { outputScale } from '../core/渲染级别.ts';
 import { sectionKey, sectionBounds, type SectionId } from './区段.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
 import { prepareSelection, routeTrial, statCamera, ownFrustumTest, baselineMaxCellPixels, type RouteState, type Route, type Lookahead } from './选区段.ts';
+import { doneOnPage, loadedPlan, nextPageFrames, outsidePlan, plannedSections, type PagePlan } from './页面计划.ts';
 import { coarsenessStats, switchStats, type FramePick } from './航线定级统计.ts';
 
 // 缓存的总面数上限：超过就丢最久没用的区段（Remotion 每个并发标签页各有一份）。
@@ -39,8 +39,7 @@ const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '�
 // 区段网格（CPU 这边的数组）按世界键跨渲染器留着：拼段的下一截是新的 Canvas、新的 WebGL 上下文，前一截建过的区段不用再取、再换体素块、再建网格，只重新上传。
 // 显存里那份归各上下文（faceGroupMesh 传完不留 CPU 数组），这里留的就是这批数组。总面数有上限（每面 88 字节），超了丢最久没画的。
 // 上限要装得下一整帧（飞越边城一帧约 560 万面），装不下的话切截时只有一部分接得上
-// 猜的：替下一帧预取进来、还没有哪一帧真要过（见「预取下一帧」）
-type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; used: number; guessed?: boolean };
+type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; used: number };
 const kept = new Map<string, Kept>();
 const maxKeptFaces = 7_000_000;
 let keptFaces = 0;
@@ -55,15 +54,18 @@ const keep = (k: string, rec: Kept) => {
   keptFaces += keptCost(rec);
   return rec;
 };
+const dropKept = (k: string, rec: Kept) => {
+  kept.delete(k);
+  keptFaces -= keptCost(rec);
+  // 缓存里的 Entry 还指着这条记录（记最近画过用）：数组不放掉就一直被它钉着，一帧画 1900 万面时 CPU 这边多留一千多兆，上限等于没管住
+  rec.mesh = null;
+  rec.V = null;
+};
 const trimKept = (limit: number) => {
   if (keptFaces <= limit) return;
   for (const [k, rec] of [...kept.entries()].sort((a, b) => a[1].used - b[1].used)) {
     if (keptFaces <= limit * 0.8) break;
-    kept.delete(k);
-    keptFaces -= keptCost(rec);
-    // 缓存里的 Entry 还指着这条记录（记最近画过用）：数组不放掉就一直被它钉着，一帧画 1900 万面时 CPU 这边多留一千多兆，上限等于没管住
-    rec.mesh = null;
-    rec.V = null;
+    dropKept(k, rec);
   }
 };
 
@@ -71,9 +73,8 @@ const trimKept = (limit: number) => {
 // shadowOnly：挡光面那一项（不在 items 里，释放时另放）；water：水类的网格（逐网格画）
 type Entry = { items: [number, BatchItem][]; casters: BatchItem[]; shadowOnly: BatchItem | null; water: VoxelMesh | null; plants: BatchItem | null; box: number[]; faceCount: number; used: number; kept: Kept };
 // batches：各类的代理物体（下标同 materialClasses，水那一格空着）；shadowBatch：只进阴影图的
-// 投、像素角：变焦的镜头（穿塔加速时视角一帧宽 1.4%）细分门槛跟着视角走，不一起外推就猜不中
-type CameraPose = { 位: THREE.Vector3; dirQuat: THREE.Quaternion; 心: number[]; projection: THREE.Matrix4; pixelAngle: number };
-type World = { route?: RouteState; routeStatsPose?: CameraPose; routeScanned?: boolean; prevPrev?: CameraPose; 上?: CameraPose; 本?: CameraPose; prefetchedPose?: CameraPose; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
+// aheadFrom：照计划往后备过的是哪一帧放行以后；routeStatsFrame：航线定级统计打过日志的帧
+type World = { route?: RouteState; routeStatsFrame?: number; routeScanned?: boolean; aheadFrom?: number; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
 // 按渲染器分：three 网格的顶点在显存里，属于这个 WebGL 上下文（容器池.ts），换了上下文（拼段的下一截是新的 Canvas）要重建（区段网格还在 `kept` 里就从那里拿）
 const worlds = new WeakMap<THREE.WebGLRenderer, Map<string, World>>();
 // 还在后台建区段、这一帧画不全的体素世界：屏幕AO 看到不空就跳过这一次绘制（反正截图前建齐了还要再画一次），省掉一整遍画半截场景的 GPU 活
@@ -106,53 +107,40 @@ const meshToEntry = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxe
   return { items, casters, shadowOnly, water, plants, box, faceCount: sectionMesh.faceCount, used: 0, kept: rec };
 };
 
-// ---------- 预取下一帧（用户 11-15 定做）----------
-// 一帧画完放行截图后，显卡还在画、Node 在等截图的两三百毫秒里页面主线程空着；镜头在动时下一帧又要等新进视野的区段取、解、建网格（每帧 40～60 ms）。
-// 所以放行后按前几帧镜头的变化（位置、朝向、细分中心、视角；步长在变时带上二阶）外推下一帧的视野，把那时要的新区段先取、先建好网格放进 `kept`。
-// 只动 `kept`（CPU 这边的数组）：不进 `cache`、不传显存、不挂场景。下一帧照旧自己挑区段、按挑的先后建，要的在 `kept` 里就直接用，不在（猜错、没猜、还没建完）就照旧取、照旧等，
-// 所以画出来的和没预取时一样，跳着渲、单出静帧也一样，只是省不到。猜的区段多取了也不进地形用量（来源的 prefetch 带 猜的，见 生成.ts）。
-const prefetchInFlight = new Map<string, Promise<void>>(); // keptKey → 这一块预取结束（进了 kept，或者失败）
-// 镜头一帧里挪了视距的 `预取最远比` 以上、转了 `预取最大转角` 弧度以上、视角变了 `预取最大变焦` 以上，当成切镜头，不猜（飞越一帧走 17 米，不能按固定米数卡）；
-// 外推出来要新建的块比 `预取最多块` 多也不猜（切镜头后漏过来的；同时压在内存里的体素块也有个数）
-const prefetchMaxFarRatio = 0.25;
-const prefetchMaxTurn = 0.2;
-const prefetchMaxZoom = 0.05;
+// ---------- 照加载计划备区段（用户 11-22 定：照 Node 里提前算好的计划，不再按前几帧外推、按航线往后猜）----------
+// 一帧画完放行截图后，显卡还在画、Node 在等截图的两三百毫秒里页面主线程空着；镜头在动时下一帧又要等新进视野的区段取、解、建网格（飞越俯冲、穿塔加速一帧 100～500 ms）。
+// 所以放行后照计划（页面计划.ts）把这一页往后 1～`aheadFrames` 帧要新用的区段先取、先建好网格放进 `kept`，跨切也照备（计划是整段逐帧的）。
+// 只动 `kept`（CPU 这边的数组）：不进 `cache`、不传显存、不挂场景。每帧照旧自己挑区段、按挑的先后建，要的在 `kept` 里就直接用，
+// 所以画出来的只取决于这一帧自己，跳着渲、单出静帧也一样。
+// 往后几帧：提前两三帧就够把等的藏进前几帧的出图里，再远只是多压内存。块数按 `prefetchMaxSections` 封顶（同时压在内存里的体素块有个数），超了就只备到前一帧；
+// 最近一批不封顶：那一帧到时候反正要取这么多块，早取不多压内存（穿塔 649 帧一下进来 189 块，封顶时这一帧照旧要等近两秒）
+const aheadFrames = 4;
 const prefetchMaxSections = 128;
-// 记下的「最近用过」：按航线备的是往后第 k 帧要的，记成那一帧的时钟（`keptClock + k`），`trimKept` 先挤掉画过的、后挤掉还没轮到的
-const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[], usedStamp = keptClock) => {
+const prefetchInFlight = new Map<string, Promise<void>>(); // keptKey → 这一块备好（进了 kept）
+// 记下的「最近用过」是往后第 k 帧的时钟（`keptClock + k`）：`trimKept` 先挤掉画过的、后挤掉还没轮到的
+const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[], usedStamp: number) => {
   const prefetchPromise = (async () => {
     // 取齐的那一刻同步把体素块都拿出来：再等一轮，来源可能已经把它们丢了（导入地形.ts 的 ready、缓存上限）
-    for (let pending = source.prefetch?.(toPrefetch, true); pending; pending = source.prefetch?.(toPrefetch, true)) await pending;
+    for (let pending = source.prefetch?.(toPrefetch); pending; pending = source.prefetch?.(toPrefetch)) await pending;
     await Promise.all(
       toPrefetch.map(async (q) => {
         const voxels = source.sections(q);
         const V = voxels && { origin: voxels.origin, cell: voxels.cell, nz: voxels.nz };
         const mesh = voxels ? await buildMeshInPool(voxels, q.L >= 1, source.transferOwnership) : null;
-        keep(keptKey(worldKey, q), { mesh, V, used: usedStamp, guessed: true });
+        keep(keptKey(worldKey, q), { mesh, V, used: usedStamp });
       }),
     );
   })()
-    // 失败不报：哪一帧真要到这一块，照旧那一路会再取一遍，错在那里报
-    .catch(() => undefined)
+    // 照计划备的就是计划里会画的，取不到、建不了就是真错，当场停
+    .catch((err) => cancelRender(err))
     .finally(() => {
       for (const q of toPrefetch) prefetchInFlight.delete(keptKey(worldKey, q));
     });
   for (const q of toPrefetch) prefetchInFlight.set(keptKey(worldKey, q), prefetchPromise);
 };
-const predictCamera = new THREE.PerspectiveCamera();
 
-// ---------- 按航线提前备区段（用户 11-16 定做）----------
-// 航线和镜头都是查表算的（各段的 编排.ts），往后几帧要哪些区段事先就算得出来。镜头组件（如 飞行镜头.tsx 的 FlightRig）用 `useLookahead` 登记
-// 航线：这一帧的航线秒 `sec`，和按航线秒摆机位的 `at`（把那一刻的机位摆进给的相机、返回那时的镜头位置（同 `center`），算不出返回 null）。
-// `at` 只许看航线秒：航线定级（航线定级.ts）按固定的航线秒记着算过的结果，哪一帧来问都得是同一个机位。登记了的画布不再按前几帧外推（上面「预取下一帧」），
-// 放行一帧后按航线算往后 1～`aheadFrames` 帧，把那几帧要新建的区段先取、先建好网格放进 `kept`；不越过这一截的末尾（切到下一截是新的画布、新的航线）。
-// 和预取下一帧一样只动 `kept`：每帧画出来的只取决于这一帧自己。
-// 往后看几帧：一帧新进视野的区段取、解、建网格要 100～500 ms（飞越俯冲、穿塔加速），和一帧的出图时间差不多，提前两三帧就够把等的藏进前几帧的出图里；
-// 再远只是多压内存（备好没用上的占着 `kept`）。块数另按 `预取最多块` 封顶（同时压在内存里的体素块有个数），超了就只备到前一帧；
-// 最近一批不封顶：那一帧到时候反正要取这么多块，早取不多压内存（穿塔 649 帧一下进来 189 块，封顶时这一帧照旧要等近两秒）。
-const aheadFrames = 4;
+// 镜头组件（如 飞行镜头.tsx 的 FlightRig）登记的航线：航线定级（选区段.ts）和航线定级统计用。每次渲染都调（不给 route 就撤掉登记），时间从这一层 Sequence 取
 const lookaheads = new WeakMap<THREE.Camera, Lookahead>();
-// 镜头组件每次渲染都调（不给 route 就撤掉登记），时间从这一层 Sequence 取
 export const useLookahead = (camera: THREE.Camera, route: Route | undefined) => {
   const fps = useFrameRate();
   const secLeft = useSecLeft();
@@ -160,10 +148,13 @@ export const useLookahead = (camera: THREE.Camera, route: Route | undefined) => 
   if (route) lookaheads.set(camera, { route, frameSec: 1 / fps, secLeft, secSinceStart });
   else lookaheads.delete(camera);
 };
-const aheadCamera = new THREE.PerspectiveCamera();
-const _position = new THREE.Vector3();
-const _orientation = new THREE.Quaternion();
-const _scale = new THREE.Vector3();
+
+// 这一帧挑出来的要都在计划里：不在就是计划旧了（段的机位、参数改了没重算，或页面上开了计划不知道的试看项），报错，不悄悄多取
+const checkPlan = (plan: PagePlan, source: VoxelSource, picked: SectionId[], frame: number) => {
+  const fix = getRemotionEnvironment().isStudio ? '重开 anim studio（开前重算各段的计划）' : '渲染入口开页前会重算，多半是改挑区段的参数没进计划的指纹（pipeline/渲/加载计划.ts 的 planVariant）';
+  const outside = outsidePlan(plan, source.plan!.pack, source.plan!.keysOf(picked), frame);
+  if (outside.length) cancelRender(new Error(`${plan.segment} 第 ${frame} 帧挑出 ${outside.length} 块加载计划里这一帧没有的区段（${source.plan!.pack}：${outside.slice(0, 5).join('、')}${outside.length > 5 ? '…' : ''}）：计划旧了，${fix}`));
+};
 
 export type VoxelWorldProps = {
   // 缓存用，不同的世界不能重名；不能叫 key：React 不把 key 传进 props（11-16 盘键迁移改成 key 后全片共用一份缓存）
@@ -225,21 +216,20 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   }
   const world = maybeWorld;
   const { cache, group } = world;
+  // 取区段的来源一律照加载计划（导入地形开地形时等过，这里同步拿）；不取区段的（当场生成的）用不着
+  // 段键是合成的 id；帧取整条时间轴上的（Sequence 里 useCurrentFrame 是相对的，计划按整段的帧号）
+  const { id: segment } = useVideoConfig();
+  const frame = Internals.Timeline.useTimelinePosition();
+  const plan = source.prefetch ? loadedPlan(segment) : undefined;
+  if (source.prefetch && (!plan || !source.plan)) cancelRender(new Error(`体素世界（${worldKey}）没有 ${segment} 的加载计划${source.plan ? '' : '（来源没给 plan）'}：开地形时要等 页面计划.ts 的 pagePlan`));
   // 有的镜头组件摆完没更新世界矩阵，不更新就要等下一次画图，挑区段会用上一帧的视野：硬切或隔帧出静帧时缺地形（用户 10-31 定修）
   camera.updateMatrixWorld();
   // 地形调试（试看参数，调试.tsx）：下面挑区段调的 pickSections 是它包过一层的；一项没开时就是 区段.ts 的原函数，别的几项也都是空的
   const debug = useTerrainDebug(source, camera);
   const look = lookaheads.get(camera);
   const selection = prepareSelection({ camera, size, source, splitPixels, farM, heightRange, shadowLightDir, camPos, look, holder: world, pickSections: debug.pickSections, inView: debug.inView });
-  const { drawForceAt, inView, backlit, pixelAngle, featureTop, pickThisFrame, forceAt, routeSpan, statsTrial, scanFrames, splitCssPixels, floorCssPixels, lookSec, hold, gridHz } = selection;
-  let list = selection.list;
-  // 最近三个镜头位姿（预取下一帧用）：同一帧重画几次位姿不变，不算新的
-  camera.matrixWorld.decompose(_position, _orientation, _scale);
-  if (!world.本 || !world.本.位.equals(_position) || !world.本.dirQuat.equals(_orientation) || world.本.心.some((v, i) => v !== camPos[i]) || !world.本.projection.equals(camera.projectionMatrix)) {
-    world.prevPrev = world.上;
-    world.上 = world.本;
-    world.本 = { 位: _position.clone(), dirQuat: _orientation.clone(), 心: [...camPos], projection: camera.projectionMatrix.clone(), pixelAngle: pixelAngle };
-  }
+  const { backlit, pixelAngle, featureTop, pickThisFrame, forceAt, routeSpan, statsTrial, scanFrames, splitCssPixels, floorCssPixels, lookSec, hold, gridHz, list } = selection;
+  if (plan) checkPlan(plan, source, selection.picked, frame);
   debug.logPick(list);
   const putEntry = (section: SectionId, entry: Entry) => {
     const k = sectionKey(section);
@@ -250,14 +240,8 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   // 没建的区段都交给网格池在后台建（见 网格池.ts）：这一帧先不画、用 delayRender 拦住截图，建齐了重画一次再放行。
   // 导入的地形要先从包里取区段（fetch），没取到的等取齐了再建
   const unbuilt = list.filter((q) => !cache.has(sectionKey(q)));
-  // 预取进来的（猜的）这一帧真要了：也告诉来源一声，让它把这几块补记进地形用量
-  const unkept = unbuilt.filter((q) => {
-    const rec = kept.get(keptKey(worldKey, q));
-    if (!rec?.guessed) return !rec;
-    rec.guessed = false;
-    return true;
-  });
-  if (unkept.length) source.prefetch?.(unkept);
+  // 地形用量记画面真用到的：照计划备的不一定是这个世界画的（同一个包的计划是各画布并起来的），备的时候不记
+  if (unbuilt.length) source.recordUse?.(unbuilt);
   // 要建的都留着网格（预取好的）、块数又不多：当场传显存、进缓存，这一次渲染就画上，不绕后台那一圈（拦截图、等一轮定时器、重画一次）。
   // 先后和后台建的一样（都按 unbuilt 的顺序），所以画面一样；后台正在建时不插队
   if (unbuilt.length && unbuilt.length <= prefetchMaxSections && !building.current && delayHandle.current === null) {
@@ -284,9 +268,9 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
         for (;;) {
           const qs = toBuild.current.filter((q) => !cache.has(sectionKey(q)));
           if (!qs.length) break;
-          // 还有预取没结束就等它：要的块多半就在里面，不重复建（建完进 `kept`，下一轮从那里拿）；
-          // 也不让它和这里交错着问来源要区段（来源按「最近谁要过」丢缓存，交错会把这边正要用的丢掉）
-          // 按航线往后备的批也一起等（不只等管着这几块的）：下面一块块取体素块中间有 await，别的批在这时问来源要区段会把这边取好没用的挤掉
+          // 还有照计划备的没结束就等它：要的块多半就在里面，不重复建（建完进 `kept`，下一轮从那里拿）；
+          // 也不让它和这里交错着问来源要区段（来源按「最近谁要过」丢缓存，交错会把这边正要用的丢掉）。
+          // 不只等管着这几块的：下面一块块取体素块中间有 await，别的批在这时问来源要区段会把这边取好没用的挤掉
           if (prefetchInFlight.size) {
             await Promise.all(new Set(prefetchInFlight.values()));
             continue;
@@ -376,6 +360,19 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   // 这一帧用到的块不能被清掉
   let drawnFaces = 0;
   for (const section of list) drawnFaces += cache.get(sectionKey(section))?.faceCount ?? 0;
+  // 照计划这一页往后再也用不到的（最后一次用在这一帧之前）：显存、`kept` 里的都放掉。上限照旧兜着计划不认的键（航线包换上来的祖先）
+  if (plan?.frames && source.plan) {
+    const pack = source.plan.pack;
+    for (const [k, entry] of cache) {
+      if (entry.used > frameClock || !doneOnPage(plan, pack, k, frame - 1)) continue;
+      releaseBatchItems(ctx, [...entry.items.map((x) => x[1]), ...(entry.shadowOnly ? [entry.shadowOnly] : [])]);
+      if (entry.water) releaseVoxelMeshes(ctx, [entry.water]);
+      world.faceCount -= entry.faceCount;
+      cache.delete(k);
+    }
+    const prefix = `${worldKey}|`;
+    for (const [k, rec] of kept) if (k.startsWith(prefix) && !prefetchInFlight.has(k) && doneOnPage(plan, pack, k.slice(prefix.length), frame - 1)) dropKept(k, rec);
+  }
   const cacheLimit = Math.max(maxCachedFaces, drawnFaces * frameSlack.cache);
   if (world.faceCount > cacheLimit) {
     const all = [...cache.entries()].sort((a, b) => a[1].used - b[1].used);
@@ -452,8 +449,8 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
         })}`,
       );
     }
-    if (unbuilt.length === 0 && world.routeStatsPose !== world.本) {
-      world.routeStatsPose = world.本;
+    if (unbuilt.length === 0 && world.routeStatsFrame !== frame) {
+      world.routeStatsFrame = frame;
       let faces = 0;
       const facesByLevel = new Array<number>(source.coarsestLevel + 1).fill(0);
       for (const section of list) {
@@ -491,55 +488,24 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     continueRender(delayHandle.current);
     delayHandle.current = null;
   });
-  // 预取下一帧：这一帧放行以后（排在上面那个 effect 后面，再让出一轮）才开始，不占出这一帧的时间
+  // 照计划往后备：这一帧放行以后（排在上面那个 effect 后面，再让出一轮）才开始，不占出这一帧的时间
   useEffect(() => {
-    const { prevPrev, 上: prevPose, 本: current } = world;
-    if (!allBuilt || !current || world.prefetchedPose === current || !getRemotionEnvironment().isRendering) return;
-    world.prefetchedPose = current;
-    const look = lookaheads.get(camera);
-    if (look) {
-      setTimeout(() => {
-        if (voxelsPending.size) return;
-        let total = 0;
-        for (let k = 1; k <= aheadFrames && k * look.frameSec <= look.secLeft + 1e-9; k++) {
-          const aheadSec = look.route.sec + k * look.frameSec;
-          const center = look.route.at(aheadSec, aheadCamera);
-          if (!center) break;
-          aheadCamera.updateMatrixWorld();
-          const wanted = pickThisFrame(makeFrustumTest(aheadCamera), center, (aheadCamera.fov * Math.PI) / 180 / size.height, drawForceAt?.(aheadSec));
-          const toPrefetch = (source.resolveSections?.(wanted, true) ?? wanted).filter(
-            (q) => !cache.has(sectionKey(q)) && !kept.has(keptKey(worldKey, q)) && !prefetchInFlight.has(keptKey(worldKey, q)),
-          );
-          if (total && total + toPrefetch.length > prefetchMaxSections) break;
-          total += toPrefetch.length;
-          // 一帧一批：近的先取齐先建好（工人按先后排），下一帧要的不用等后面几帧的
-          if (toPrefetch.length) prefetch(worldKey, source, toPrefetch, keptClock + k);
-        }
-      }, 0);
-      return;
-    }
-    if (!prevPose || current.位.distanceTo(prevPose.位) > farM * prefetchMaxFarRatio || current.dirQuat.angleTo(prevPose.dirQuat) > prefetchMaxTurn || Math.abs(current.pixelAngle / prevPose.pixelAngle - 1) > prefetchMaxZoom) return;
+    if (!allBuilt || !plan || world.aheadFrom === frame || !getRemotionEnvironment().isRendering) return;
+    world.aheadFrom = frame;
     setTimeout(() => {
-      // 有体素世界还在建（同一个来源可能两个世界共用）就不猜，理由同上
+      // 有体素世界还在建（同一个来源可能两个世界共用）就先不备：理由同后台建的等预取
       if (voxelsPending.size) return;
-      // 外推：位置、投影矩阵、每像素张角逐项再变一步，朝向再转一步（本 × 上⁻¹ × 本）。
-      // 前两步差不多大（镜头在匀着加速、变焦）时，位置和视角把步长的变化也带上：只照最近一步外推，穿塔加速那段每帧有一两块猜不中，当场建就用不上
-      const spacing = current.位.distanceTo(prevPose.位);
-      const zoomDelta = current.pixelAngle - prevPose.pixelAngle;
-      const secondOrderPose = prevPrev && Math.abs(spacing - prevPose.位.distanceTo(prevPrev.位)) <= spacing / 2 && Math.abs(zoomDelta - (prevPose.pixelAngle - prevPrev.pixelAngle)) <= Math.abs(zoomDelta) / 2 ? prevPrev : null;
-      const extrapolate = (readField: (p: CameraPose) => number) => (secondOrderPose ? 3 * readField(current) - 3 * readField(prevPose) + readField(secondOrderPose) : 2 * readField(current) - readField(prevPose));
-      for (let i = 0; i < 16; i++) predictCamera.projectionMatrix.elements[i] = extrapolate((p) => p.projection.elements[i]!);
-      predictCamera.projectionMatrixInverse.copy(predictCamera.projectionMatrix).invert();
-      predictCamera.position.set(extrapolate((p) => p.位.x), extrapolate((p) => p.位.y), extrapolate((p) => p.位.z));
-      predictCamera.quaternion.copy(current.dirQuat).multiply(_orientation.copy(prevPose.dirQuat).invert()).multiply(current.dirQuat).normalize();
-      predictCamera.updateMatrixWorld();
-      const wanted = pickThisFrame(
-        makeFrustumTest(predictCamera),
-        current.心.map((_, i) => extrapolate((p) => p.心[i]!)),
-        extrapolate((p) => p.pixelAngle),
-      );
-      const toPrefetch = (source.resolveSections?.(wanted, true) ?? wanted).filter((q) => !cache.has(sectionKey(q)) && !kept.has(keptKey(worldKey, q)) && !prefetchInFlight.has(keptKey(worldKey, q)));
-      if (toPrefetch.length && toPrefetch.length <= prefetchMaxSections) prefetch(worldKey, source, toPrefetch);
+      let total = 0;
+      let after = frame;
+      nextPageFrames(plan, frame, aheadFrames).every((f, k) => {
+        const toPrefetch = plannedSections(plan, source, f, after).filter((q) => !cache.has(sectionKey(q)) && !kept.has(keptKey(worldKey, q)) && !prefetchInFlight.has(keptKey(worldKey, q)));
+        after = f;
+        if (total && total + toPrefetch.length > prefetchMaxSections) return false;
+        total += toPrefetch.length;
+        // 一帧一批：近的先取齐先建好（工人按先后排），下一帧要的不用等后面几帧的
+        if (toPrefetch.length) prefetch(worldKey, source, toPrefetch, keptClock + k + 1);
+        return true;
+      });
     }, 0);
   });
   return debug.markers.length ? (

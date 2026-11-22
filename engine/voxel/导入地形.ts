@@ -11,7 +11,7 @@
 //   随位置变的群系色：原版沼泽、暮色魔法森林、黑暗森林中心、幽暗森林的草和树叶随方块坐标变，这里按格子坐标重算（engine/voxel/群系色.ts；
 //     不做群系间混合，用户 10-04 定的颜色规则，和导出网格一致）。粗级按格子最小角那一块算。
 import { useEffect, useRef, useState } from 'react';
-import { cancelRender, continueRender, delayRender } from 'remotion';
+import { cancelRender, continueRender, delayRender, Internals, useVideoConfig } from 'remotion';
 import { dataUrl, fetchGunzip, fetchJson, fetchRange, loadOnce } from '../core/数据源.ts';
 import type { V3 } from '../model/parts.tsx';
 import type { TerrainSampler } from './地表.ts';
@@ -27,6 +27,7 @@ import { variesByPos } from './群系色.ts';
 import { globRegex, importedSectionVoxels, type CutBox, type FlattenArea, type LandmarkCutout, type SectionContext, type SectionPackInfo } from './导入区段.ts';
 import { fetchSectionsInPool, registerSource, registerModel, type SectionResult } from './区段工人池.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
+import { onlyPlanSegment, pagePlan, plannedSections } from './页面计划.ts';
 
 export type { LandmarkCutout, FlattenArea } from './导入区段.ts';
 
@@ -126,7 +127,7 @@ const missingSectionError = (pack: TerrainPack, fileName: string, section: Secti
       : `${pack.dir}/${fileName} 里没有区段 ${sectionKey(section)}（粗高度图说有）`,
   );
 // 取这几个区段：按块文件分组，块里按偏移排好、挨着的并成一次活交给工人；给了来源 `ctx` 的工人顺手换好体素块，放进 `ready`。返回每个区段取齐的 Promise。
-// 包里没有的区段单独失败，不连累同一块里别的区段（猜的预取会要到裁过的包没留的级，别的帧真要的同块区段不能跟着失败）
+// 包里没有的区段单独失败，不连累同一块里别的区段（旁路读者 sectionData 照常取到同一块里在的）
 const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: number, ctx: number | undefined, ready: Map<string, ReadyVoxels>): Map<string, Promise<void>> => {
   const byFile = new Map<string, { storage: TerrainPack; fileName: string; ti: number; tj: number; list: SectionId[] }>();
   for (const section of sections) {
@@ -208,8 +209,6 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
   // 工人那边只要换体素块用的几项，粗高度图不发
   const workerCtx = registerSource({ origin: pack.info.origin, state: pack.info.state, biome: pack.info.biome }, cutBoxes, flattenAreas);
   const ready = new Map<string, ReadyVoxels>();
-  // 替下一帧先取、还没记进地形用量的区段：哪一帧真要到了才记，没用上的不记（用量只记画面真用到的）
-  const unrecorded = new Set<string>();
   const contains = importedContains(pack.coarseHeights, pack.route?.keys);
   const resolve = pack.route ? resolveRouteSections(pack.route.keys, pack.info.coarsestLevel) : undefined;
   const overlayReads = pack.overlay && { pack: pack.overlay.pack.name, keys: pack.overlay.keys };
@@ -233,14 +232,12 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
     },
     transferOwnership: true,
     ...(pack.canSplit ? { canSplit: pack.canSplit } : {}),
-    prefetch: (qs, guessed) => {
+    prefetch: (qs) => {
       const round = ++pack.round;
       const waits = new Set<Promise<void>>();
       const toLoad: SectionId[] = [];
-      const lateRecords: string[] = [];
       for (const section of qs) {
         const k = sectionKey(section);
-        if (!guessed && unrecorded.delete(k)) lateRecords.push(k);
         const done = ready.get(k);
         if (done) done.lastRound = round;
         const cached = pack.data.get(k);
@@ -255,16 +252,12 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
         if (promise) waits.add(promise);
         else toLoad.push(section);
       }
-      if (lateRecords.length) recordReads(lateRecords);
       if (toLoad.length) {
-        if (guessed) for (const section of toLoad) unrecorded.add(sectionKey(section));
-        else recordReads(toLoad.map(sectionKey));
         const loading = loadSections(pack, toLoad, round, workerCtx, ready);
         for (const [k, promise] of loading) {
           pack.inflight.set(k, promise);
-          // 猜的取不到不报错（裁过的包没留猜到的那一级，见 docs/世界.md「裁级」）：撤出在取的表，哪一帧真要到时重取、在那一路报
-          if (guessed) promise.catch(() => pack.inflight.get(k) === promise && pack.inflight.delete(k));
-          else promise.catch((err) => cancelRender(err));
+          // 照计划备的也是计划里要的，取不到（缺级）就是真缺，当场停
+          promise.catch((err) => cancelRender(err));
           waits.add(promise);
         }
       }
@@ -277,6 +270,8 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
       for (const [k, done] of ready) if (done.lastRound < round - 1) ready.delete(k);
       return waits.size ? Promise.all(waits).then(() => undefined) : undefined;
     },
+    recordUse: (qs) => recordReads(qs.filter(contains).map(sectionKey)),
+    plan: { pack: pack.name, keysOf: (picked) => (pack.route ? picked : picked.filter(contains)).map(sectionKey) },
   };
   const sectionData = async (qs: SectionId[]): Promise<(SectionData | null)[]> => {
     const resolved = resolve ? qs.map(q => resolve([q])[0]) : qs;
@@ -348,16 +343,33 @@ export const openImportedTerrain = async (packName: string, cutouts: LandmarkCut
   const [world, layer] = await Promise.all([base, loadPack(packDir(overlayName), overlayName)]);
   return buildTerrain(withOverlay(world, layer), [], []);
 };
+// 渲染页开页就照计划取各包的 包.json、模型、粗图（和大气表、云、页面初始化一起跑）；出错不在这里报，开地形时同一个 Promise 再报
+const planSegment = onlyPlanSegment();
+if (planSegment)
+  pagePlan(planSegment)
+    .then((plan) => {
+      for (const pack of plan.packs.keys()) loadPack(packDir(pack), pack).catch(() => undefined);
+    })
+    .catch(() => undefined);
+
+/** 取到之前返回 null（delayRender 拦着截图）。开地形时一起等这一段的加载计划（体素世界每帧照它），开好就照计划取这一帧要的区段，不等体素世界挂上 */
 export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], flattenAreas: FlattenArea[] = noFlatten, overlayName?: string): ImportedTerrain | null => {
   const [terrain, setTerrain] = useState<ImportedTerrain | null>(null);
   const dir = packDir(packName), overlayDir = overlayName && packDir(overlayName);
   const [handle] = useState(() => delayRender(`导入地形：取 ${dir}/包.json`));
   const released = useRef(false);
+  const segment = useVideoConfig().id;
+  const frame = useRef(0);
+  frame.current = Internals.Timeline.useTimelinePosition();
   useEffect(() => {
-    openImportedTerrain(packName, cutouts, flattenAreas, overlayName)
-      .then(setTerrain)
+    Promise.all([openImportedTerrain(packName, cutouts, flattenAreas, overlayName), pagePlan(segment)])
+      .then(([t, plan]) => {
+        const first = plannedSections(plan, t.source, frame.current);
+        if (first.length) void t.source.prefetch!(first);
+        setTerrain(t);
+      })
       .catch((e) => cancelRender(e));
-  }, [dir, packName, overlayDir, overlayName, cutouts, flattenAreas]);
+  }, [dir, packName, overlayDir, overlayName, cutouts, flattenAreas, segment]);
   // 放行要等用到地形的子组件（体素世界）这一次渲染完、挂上它自己的 delayRender 以后（子组件先渲染，effect 后跑）
   useEffect(() => {
     if (!terrain || released.current) return;

@@ -14,13 +14,16 @@ export type VoxelSource = {
   采样: TerrainSampler; // 只给 `pickSections` 估镜头到区段的距离
   coarsestLevel: number; // 最粗一级，挑区段从这一级往下走（区段包的 coarsestLevel，engine/voxel/区段.ts）
   // 区段：这一块的方块，null = 包里没有（没生成的区块），画成空的；只在 `prefetch` 取齐后调。
-  // 预取：这一帧要用的区段，没取到的开始取，返回取齐的 Promise；都在手上返回 undefined（体素世界据此决定同步建还是先等）。
-  // 猜的 = true：体素世界替下一帧先取的（世界.tsx 的「预取下一帧」），不一定真用上，记用量的来源先不记，等不带 猜的 再要到同一块时补记
+  // 预取：要用的区段（这一帧的，或照加载计划替后几帧备的），没取到的开始取，返回取齐的 Promise；都在手上返回 undefined（体素世界据此决定同步建还是先等）。
+  // 预取不记地形用量：画面真用到的由体素世界另调 `recordUse`（照计划备的不一定是这个世界画的，同一个包的计划是各画布并起来的）
   sections: (section: SectionId) => VoxelGrid | null;
-  prefetch?: (qs: SectionId[], guessed?: boolean) => Promise<void> | undefined;
+  prefetch?: (qs: SectionId[]) => Promise<void> | undefined;
+  recordUse?: (qs: SectionId[]) => void;
   // 转交：`区段` 每次返回新建的体素块、自己不留着，体素世界把它转交给网格工人（不拷贝，交完这边就用不了了）
   transferOwnership?: boolean;
-  resolveSections?: (requests: SectionId[], guessed?: boolean) => SectionId[];
+  resolveSections?: (requests: SectionId[]) => SectionId[];
+  // 加载计划（engine/voxel/页面计划.ts）里记在哪个包下，和挑出来的（换级之前的，选区段.ts 的 picked）记成哪些键（同 加载计划.ts 的 reads）
+  plan?: { pack: string; keysOf: (picked: SectionId[]) => string[] };
   toScene?: (gamePos: number[]) => number[]; // 游戏坐标 → 场景坐标：调试工具按游戏坐标标点、圈区域用（engine/voxel/调试.tsx）
   // 区段 (level, i, j) 能不能再细分：各处最细级不一样的来源才给（engine/voxel/区段包.ts 的 splittable），挑区段时不能分的停在这一级
   canSplit?: (level: number, i: number, j: number) => boolean;

@@ -90,6 +90,7 @@ export type SelectionInput = {
   holder: { route?: RouteState }; // 航线定级表跨帧留着的地方（一个画布一份）
   pickSections?: (params: PickSectionsParams) => SectionId[]; // 地形调试包过一层的，不给用 区段.ts 的
   inView?: ReturnType<typeof makeFrustumTest>;
+  scale?: number; // 输出像素对页面 CSS 像素的倍数，不给照 outputScale()；Node 里算加载计划按出图的 --scale 给（1080p 档 1.5，Node 推不出来）
 };
 
 export const prepareSelection = (p: SelectionInput) => {
@@ -112,7 +113,8 @@ export const prepareSelection = (p: SelectionInput) => {
     (x0: number, y0: number, x1: number, y1: number) =>
       test(Math.min(x0, x0 + sx) - 8, Math.min(y0, y0 + sy) - 8, heightRange[0], Math.max(x1, x1 + sx) + 8, Math.max(y1, y1 + sy) + 8, heightRange[1]);
   // 航线定级的参数：镜头登记航线时给的，试看逐项盖。试看的「门槛」「下限」按输出像素给，换成页面像素（pixelAngle 按页面高算；4K 上 2.25 ÷ 3 正好是画质门槛 0.75）
-  const { splitCssPixels, floorCssPixels, lookSec, hold, gridHz } = resolveRouteLod(look?.route.lod, splitPixels / outputScale(), outputScale);
+  const scale = p.scale ?? outputScale();
+  const { splitCssPixels, floorCssPixels, lookSec, hold, gridHz } = resolveRouteLod(look?.route.lod, splitPixels / scale, () => scale);
   const statsTrial = routeStatsTrial();
   const scanFrames = routeStatsNumber(statsTrial, '扫帧');
   const pickOffsetFrames = routeStatsNumber(statsTrial, '选级偏帧');
@@ -162,6 +164,8 @@ export const prepareSelection = (p: SelectionInput) => {
     const center = look.route.at(sec, statCamera);
     if (center) list = pickThisFrame(inView, center, (statCamera.fov * Math.PI) / 180 / size.height, drawForceAt?.(sec));
   }
+  // picked：按包里现有的级换之前的，加载计划记的就是它（航线包记世界的完整需求），页面拿它对计划
+  const picked = list;
   if (source.resolveSections) list = source.resolveSections(list);
-  return { list, drawForceAt, inView, backlit, pixelAngle, featureTop, pickThisFrame, forceAt, routeSpan, look, statsTrial, scanFrames, splitCssPixels, floorCssPixels, lookSec, hold, gridHz, ownFrustumTest };
+  return { list, picked, drawForceAt, inView, backlit, pixelAngle, featureTop, pickThisFrame, forceAt, routeSpan, look, statsTrial, scanFrames, splitCssPixels, floorCssPixels, lookSec, hold, gridHz, ownFrustumTest };
 };
