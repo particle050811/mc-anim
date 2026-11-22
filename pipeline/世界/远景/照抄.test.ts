@@ -41,29 +41,31 @@ const hasBytes = (() => {
   }
 })();
 const fileUrl = (relPath: string) => JSON.stringify(pathToFileURL(path.join(import.meta.dirname, relPath)).href);
-// 子级一格 8 米、海面那格是 −1（主世界 oy 64）；每列一样：石头到 floor − 1，floor 是沙，往上到 −1 是水。打出父块每列的 [海底格, 海底方块, 海面那格方块]
-const seabedScript = (floor: number, seabed: boolean) => `
+// 子级一格 8 米、海面那格是 −1（主世界 oy 64）；每列一样：石头到 floor − 1，floor 是沙，往上到 −1 是水；ice 时 −1 换成冰（每个 2×2 里冰几列）。打出父块每列的 [海底格, 海底方块, 海面那格方块]
+const seabedScript = (floor: number, seabed: boolean, ice: 0 | 1 | 4) => `
 import { loadFarVoxelLib } from ${fileUrl('../体素库.ts')};
 import { EntryTable } from ${fileUrl('../烘焙/条目.ts')};
 import { fromColumnMajor, toColumnMajor } from ${fileUrl('../烘焙/区段编码.ts')};
 import { parentTerrain } from ${fileUrl('./照抄.ts')};
 const lib = await loadFarVoxelLib(), table = new EntryTable(lib.knowledge);
-const [stone, sand, water] = ['minecraft:stone', 'minecraft:sand', 'minecraft:water'].map((s) => table.internState(s));
+const [stone, sand, water, ice] = ['minecraft:stone', 'minecraft:sand', 'minecraft:water', 'minecraft:ice'].map((s) => table.internState(s));
 const kBottom = -8, nz = 8, column = Array.from({ length: nz }, (_, h) => (kBottom + h < ${floor} ? 1 : kBottom + h === ${floor} ? 2 : 3));
-const cm = new Uint16Array(66 * 66 * nz).map((_, n) => column[n % nz]);
-const read = (id) => fromColumnMajor(id, kBottom, nz, cm, [0, 65535, stone, 65535, sand, 65535, water, 0], 66 * 66);
+// 围边占 1 列，子列 2a、2b（偶数）在数组里是奇数号：每个 2×2 的西北那列
+const iced = (col) => ${ice} === 4 || (${ice} === 1 && col % 66 % 2 === 1 && Math.floor(col / 66) % 2 === 1);
+const cm = new Uint16Array(66 * 66 * nz).map((_, n) => (n % nz === nz - 1 && iced(Math.floor(n / nz)) ? 4 : column[n % nz]));
+const read = (id) => fromColumnMajor(id, kBottom, nz, cm, [0, 65535, stone, 65535, sand, 65535, water, 0, ice, 65535], 66 * 66);
 const out = parentTerrain(lib, table, { L: 4, i: 0, j: 0 }, read, ${seabed});
 const dense = toColumnMajor(out), rows = [];
 for (let col = 0; col < 66 * 66; col++) {
   const at = (k) => table.stateList[out.palette[2 * dense[col * out.nz + k - out.kBottom]]];
   let k = -1;
-  while (at(k) === 'minecraft:water') k--;
+  while (at(k) === 'minecraft:water' || at(k) === 'minecraft:ice') k--;
   rows.push([k, at(k), at(-1)]);
 }
 console.log(JSON.stringify(rows));
 `;
-const runSeabed = (floor: number, seabed: boolean) => {
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', seabedScript(floor, seabed)], { encoding: 'utf8', cwd: path.join(import.meta.dirname, '../../..') });
+const runSeabed = (floor: number, seabed: boolean, ice: 0 | 1 | 4 = 0) => {
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', seabedScript(floor, seabed, ice)], { encoding: 'utf8', cwd: path.join(import.meta.dirname, '../../..') });
   if (r.status !== 0) throw new Error(r.stderr);
   return JSON.parse(r.stdout.trim().split('\n').at(-1)!) as [number, string, string][];
 };
@@ -79,5 +81,10 @@ describe.skipIf(!hasBytes)('粗级海底照子级', () => {
     expect(new Set(rows.map(([k, block]) => `${k},${block}`))).toEqual(new Set(['-2,minecraft:sand', '-3,minecraft:sand']));
     expect(deep).toBeGreaterThan(0.4);
     expect(deep).toBeLessThan(0.6);
+  }, 60_000);
+  it('海面结冰：四子列都是冰留冰，四个里只一列冰的成水', () => {
+    expect(new Set(runSeabed(-2, true, 4).map((row) => row.join()))).toEqual(new Set(['-2,minecraft:sand,minecraft:ice']));
+    const rows = runSeabed(-2, true, 1).filter((_, col) => col % 66 > 0 && col % 66 < 65 && col >= 66 && col < 65 * 66);
+    expect(new Set(rows.map((row) => row.join()))).toEqual(new Set(['-2,minecraft:sand,minecraft:water']));
   }, 60_000);
 });
