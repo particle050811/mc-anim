@@ -58,8 +58,9 @@ describe('方块图集', () => {
     expect(hash(...allLevels(a.original))).toMatchInlineSnapshot(`"ff919fc75bd3c4dda2ee65f59b4017ebe6a8ff0c046eeb8c391eebd3804f5abe"`);
     expect(hash(...allLevels(a.solid))).toMatchInlineSnapshot(`"b1ed730fe126b7192cc3237d81e9dadd2d9bd7e500cb0bd3b19fed2ef5856d1a"`);
     expect(hash(atlas.blockAtlasGlsl())).toMatchInlineSnapshot(`"d6dd78968605f7f960fbd919567955526c7be4add9effbd04c08233b6bc82034"`);
-    // 花草 11-16 改成两面画（网格.ts 文件头），着色器另记；别的四类和以前一样。11-19 五类都加了地形受光倍（光照配比.ts，默认 1 乘出来逐位不变）
-    expect(hash(...(['实心', '镂空', '实心树叶', '水'] as const).map((k) => shaderSource(materialModule, k)))).toMatchInlineSnapshot(`"bd5267cad99e9cfdf58652a8c76edfbb2149e8638ef31fc808306abe43b0ff03"`);
+    // 花草 11-16 改成两面画（网格.ts 文件头），着色器另记；水 11-22 编进主世界海面（水面.ts 的 waterSea），也另记；别的三类和以前一样。11-19 五类都加了地形受光倍（光照配比.ts，默认 1 乘出来逐位不变）
+    expect(hash(...(['实心', '镂空', '实心树叶'] as const).map((k) => shaderSource(materialModule, k)))).toMatchInlineSnapshot(`"a9551cc4f36eb264a5d98d9445429c6e4c4d72cff61fd3b2ccde4492838839ae"`);
+    expect(hash(shaderSource(materialModule, '水'))).toMatchInlineSnapshot(`"c6f6f6ee7cfdb1fe9eb782c04654b63571ff7dacfa058ba05d7c809fb50fd878"`);
     expect(hash(shaderSource(materialModule, '花草'))).toMatchInlineSnapshot(`"2b2f6de4272e16a05ca2e85340414e5aef102006375f160992a43b3df1465bbf"`);
   });
   it.each([2, 4])('格边长 16 × %i：最近邻放大的图集往下缩 log2(倍) 级后和原版图集逐字节一样，着色器按格边长取级别', async (factor) => {

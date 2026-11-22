@@ -4,8 +4,11 @@
 // - 菲涅尔：Schlick（水 F0 = 0.02），正对着几乎透明、越斜越像镜子，封顶按天定（暮色 0.6；主世界不反射，见 `waterSky`.反射上限）；
 // - 天光反射：反射方向上的天色，就是穹顶同一套按仰角的渐变（`SkyDome` 写进 `waterSky`），不用 PMREM 环境图，同走材质色调映射，倒影和天接得上；
 // - 太阳高光：粗糙度压到 0.12，主光高光照着波纹法线落出碎亮点（逆光最明显）。
-// 接口：`水面GLSL`（片元函数）、`patchWaterShader`(shader, 判水) 在 onBeforeCompile 里调；`waterSky` 是共用 uniform。
+// 接口：`水面GLSL`（片元函数）、`patchWaterShader`(shader, 判水, { sea }) 在 onBeforeCompile 里调；`waterSky` 是共用 uniform。
+// 主世界的海（只体素世界的水，sea: true）另走光影那套海面（engine/light/海面.ts），见下面 `waterSea`。
 import * as THREE from 'three';
+import { trialParams } from '../core/试看.ts';
+import { prepareFftSea, seaWaveGlsl, seaFftSlopeGlsl, seaFresnelGlsl, seaThroughGlsl, jerlovIAttenuation } from '../light/海面.ts';
 
 export const skyBandCount = 8;
 // 天色：穹顶按仰角正弦的渐变（线性颜色，同穹顶着色器里的 Color）；时间：秒（帧号 / fps）
@@ -26,6 +29,68 @@ export const resetWaterSky = () => {
   waterSky.elevation.value.splice(0, skyBandCount, ...defaultElevation);
   waterSky.time.value = 0;
   waterSky.reflectionMax.value = defaultReflectionMax;
+  seaWanted = false;
+};
+
+// 主世界海面：用户要把 把回忆拼好给你 2-日落划船 的光影海面（用户 11-05 定的 FFT 海）用在应力转动主世界的海上，
+// 起因是远处平视透出海底一圈圈台阶（原来的水只有贴图那点透明度，主世界反射封顶 0，掠射也不会变不透明）。
+// 照光影的：FFT 坡度出法线和粗糙度、Lagarde 菲涅尔、透水（视线在水里每米按衰减变暗，掠射、深水自然不透明）、散射色当水体。
+// 主世界反射照旧按 waterSky.反射上限 封顶（0，见上面：用户 10-13 嫌远海被地平线的米白冲成灰白），远处不透明靠透水，不靠反射。
+// 没照搬的：涌浪位移（体素的水是合并过的大面，没有光影那张围着镜头的细网格）、浪尖透光（靠位移的浪高）、反射云（要多画一遍朝天的云）、
+// 水下画面按折射挪（这里是混合，拿不到水下那张图）、透过按通道（混合只有一个不透明度，按亮度折成一个）。
+// 只在挂了屏幕 AO（屏幕AO.tsx）的画布上开：要它第 1 遍的场景深度算海底多深；暮色天（反射上限 0.6 那条）、导出网格的水、边城水池都不走这条
+/** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7、散射色），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8（只在反射上限放开时有用） */
+export const overworldSea = { windSpeed: 4, swell: 0.7, scatter: [0.0003, 0.005, 0.046] as const, attenuation: jerlovIAttenuation, reflectivity: 0.8 };
+type SeaTrial = { '开'?: boolean; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '风速'?: number; '涌浪'?: number };
+const seaTrial = (): SeaTrial => trialParams<SeaTrial>('主世界海面') ?? {};
+export const waterSea = {
+  on: { value: 0 },
+  scatterBody: { value: 1 },
+  scatter: { value: new THREE.Color() },
+  attenuation: { value: new THREE.Vector3() },
+  reflectivity: { value: overworldSea.reflectivity },
+  reflectionMax: { value: 0 },
+  depth: { value: null as THREE.Texture | null },
+  logDepth: { value: 0 },
+  logFar: { value: 1 },
+  nearFar: { value: new THREE.Vector2(0.1, 1000) },
+  resolution: { value: new THREE.Vector2(1, 1) },
+  slopes: [{ value: null as THREE.Texture | null }, { value: null as THREE.Texture | null }, { value: null as THREE.Texture | null }, { value: null as THREE.Texture | null }],
+  fftLength: { value: new THREE.Vector4(1, 1, 1, 1) },
+};
+// 这一页的天是不是主世界（天空.tsx 的 useWaterSky 每次渲染写，resetWaterSky 写回 false）
+let seaWanted = false;
+export const wantSea = (on: boolean) => {
+  seaWanted = on;
+};
+/** 屏幕 AO 每帧第 1 遍之前调：主世界就把 FFT 算到这一刻、填好 uniform，返回这帧开不开（开了还要 `bindSeaDepth`）。会改渲染目标，调完自己设回 */
+export const prepareSea = (gl: THREE.WebGLRenderer): boolean => {
+  const trial = seaTrial();
+  if (!seaWanted || trial['开'] === false) return false;
+  const target = gl.getRenderTarget();
+  const sim = prepareFftSea(gl, waterSky.time.value, trial['风速'] ?? overworldSea.windSpeed, trial['涌浪'] ?? overworldSea.swell);
+  gl.setRenderTarget(target);
+  sim.slope.forEach((t, i) => (waterSea.slopes[i]!.value = t));
+  waterSea.fftLength.value.set(sim.lengths[0]!, sim.lengths[1]!, sim.lengths[2]!, sim.lengths[3]!);
+  waterSea.scatterBody.value = trial['水体'] === '原版' ? 0 : 1;
+  const [r, g, b] = trial['散射色'] ?? overworldSea.scatter;
+  waterSea.scatter.value.setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+  waterSea.attenuation.value.set(...(trial['衰减'] ?? overworldSea.attenuation));
+  waterSea.reflectionMax.value = trial['反射'] ?? waterSky.reflectionMax.value;
+  return true;
+};
+/** 第 3 遍（画水）之前：第 1 遍的场景深度（不含水），对数深度时 log2(far + 1)；画完这帧 `endSea` 关掉，没挂屏幕 AO 的画布照原来的水 */
+export const bindSeaDepth = (depth: THREE.Texture, logDepth: boolean, camera: THREE.PerspectiveCamera, width: number, height: number) => {
+  waterSea.depth.value = depth;
+  waterSea.logDepth.value = logDepth ? 1 : 0;
+  waterSea.logFar.value = Math.log2(camera.far + 1);
+  waterSea.nearFar.value.set(camera.near, camera.far);
+  waterSea.resolution.value.set(width, height);
+  waterSea.on.value = 1;
+};
+export const endSea = () => {
+  waterSea.on.value = 0;
+  waterSea.depth.value = null;
 };
 
 const VERT_HEAD = /* glsl */ `
@@ -64,17 +129,108 @@ vec3 waterNormalW() {
   return normalize(vec3(-s.x, 1.0, -s.y));
 }`;
 
-// shader：onBeforeCompile 拿到的；判水：GLSL 布尔表达式（片元里），哪些像素按水画（导出网格按顶点色认：水按群系染成蓝色，冰、玻璃是灰白的）
-export const patchWaterShader = (shader: THREE.WebGLProgramParametersWithUniforms, isWaterExpr = 'true') => {
+const SEA_HEAD = /* glsl */ `
+uniform float waterSeaOn;
+uniform float waterSeaBody;
+uniform vec3 waterSeaScatter;
+uniform vec3 waterSeaAtt;
+uniform float waterSeaRefl;
+uniform float waterSeaReflMax;
+uniform sampler2D waterSeaDepth;
+uniform float waterSeaLog;
+uniform float waterSeaLogFar;
+uniform vec2 waterSeaNearFar;
+uniform vec2 waterSeaRes;
+uniform sampler2D gySlope0;
+uniform sampler2D gySlope1;
+uniform sampler2D gySlope2;
+uniform sampler2D gySlope3;
+uniform vec4 gyFftLen;
+${seaWaveGlsl}`;
+// 主世界海面的法线、粗糙度、菲涅尔（engine/light/海面.ts 的两段，按 uniform 分支，导数照样有效）；水体换成散射色，由场景的灯照亮
+const SEA_NORMAL = /* glsl */ `
+  bool seaTop = false;
+  vec3 seaN = vec3(0.0, 1.0, 0.0);
+  float seaNoV = 1.0, seaFr = 0.0;
+  if (waterSeaOn > 0.5) {
+    vec2 gyP0 = vWaterW.xz;
+    vec2 gyWq = gyP0;
+    vec2 gySl = vec2(0.0);
+    vec2 gyVar = vec2(0.0);
+    float gyTime = waterTime;
+    float gyWaveK = 1.0;
+    vec3 gyVv = normalize(cameraPosition - vWaterW);
+${seaFftSlopeGlsl}
+${seaFresnelGlsl}
+    seaTop = isWater && waterIsTop;
+    seaN = gyN; seaNoV = NoV; seaFr = gyFr;
+    if (seaTop) {
+      normal = normalize((viewMatrix * vec4(gyN, 0.0)).xyz);
+      // three 的粗糙度平方才是 GGX 的 alpha；下限同光影（太阳当小面光源）
+      roughnessFactor = sqrt(max(alpha, 0.015));
+      if (waterSeaBody > 0.5) diffuseColor.rgb = waterSeaScatter;
+    }
+  }`;
+// 合成：照光影 C = 水体 ×（1 − Tv）+ 水下 × Tb，再按菲涅尔混反射、加高光；水下是画面上已经画好的（混合），透过 Tb 按亮度折成一个不透明度。
+// 背后是天（深度 1）= 没打着海底，按深水算
+const SEA_OPAQUE = /* glsl */ `if (seaTop) {
+    vec3 seaSpec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+    vec3 seaBody = max(outgoingLight - seaSpec, vec3(0.0));
+    vec3 seaTv = vec3(0.0), seaTb = vec3(0.0);
+    float seaD = texture2D(waterSeaDepth, gl_FragCoord.xy / waterSeaRes).r;
+    if (seaD < 0.99999) {
+      vec3 vSeaW = vWaterW;
+      vec3 gyV = normalize(vWaterW - cameraPosition);
+      float n = waterSeaNearFar.x, fr = waterSeaNearFar.y;
+      vec4 bg = vec4(0.0, 0.0, 0.0, waterSeaLog > 0.5 ? exp2(seaD * waterSeaLogFar) - 1.0 : n * fr / (fr - seaD * (fr - n)));
+      float dw = vViewPosition.z;
+      float s2w = length(vWaterW - cameraPosition) / dw;
+      float NoV = seaNoV;
+      vec3 gyAtt = waterSeaAtt;
+      vec3 gyLin = vec3(0.0);
+${seaThroughGlsl}
+      seaTv = Tv; seaTb = Tb;
+    }
+    float FW = min(clamp(seaFr * waterSeaRefl / 0.9, 0.0, 1.0), waterSeaReflMax);
+    vec3 R = reflect(normalize(vWaterW - cameraPosition), seaN);
+    float A = 1.0 - (1.0 - FW) * dot(seaTb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 C = (1.0 - FW) * seaBody * (1.0 - seaTv) + FW * waterSkyColor(max(R.y, 0.0)) + seaSpec;
+    outgoingLight = C / max(A, 0.02);
+    diffuseColor.a = A;
+  } else `;
+
+// shader：onBeforeCompile 拿到的；判水：GLSL 布尔表达式（片元里），哪些像素按水画（导出网格按顶点色认：水按群系染成蓝色，冰、玻璃是灰白的）；
+// sea：编进主世界海面（只体素世界的水，见 `waterSea`），不给时着色器源码和原来一样
+export const patchWaterShader = (shader: THREE.WebGLProgramParametersWithUniforms, isWaterExpr = 'true', { sea = false }: { sea?: boolean } = {}) => {
   shader.uniforms.waterSky = waterSky.skyColors;
   shader.uniforms.waterSkyAt = waterSky.elevation;
   shader.uniforms.waterTime = waterSky.time;
   shader.uniforms.waterReflMax = waterSky.reflectionMax;
+  if (sea) {
+    Object.assign(shader.uniforms, {
+      waterSeaOn: waterSea.on,
+      waterSeaBody: waterSea.scatterBody,
+      waterSeaScatter: waterSea.scatter,
+      waterSeaAtt: waterSea.attenuation,
+      waterSeaRefl: waterSea.reflectivity,
+      waterSeaReflMax: waterSea.reflectionMax,
+      waterSeaDepth: waterSea.depth,
+      waterSeaLog: waterSea.logDepth,
+      waterSeaLogFar: waterSea.logFar,
+      waterSeaNearFar: waterSea.nearFar,
+      waterSeaRes: waterSea.resolution,
+      gySlope0: waterSea.slopes[0],
+      gySlope1: waterSea.slopes[1],
+      gySlope2: waterSea.slopes[2],
+      gySlope3: waterSea.slopes[3],
+      gyFftLen: waterSea.fftLength,
+    });
+  }
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_BODY}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+    .replace('#include <common>', `#include <common>\n${FRAG_HEAD}${sea ? SEA_HEAD : ''}`)
     // 法线换成波纹法线（视空间）：只扰动朝上的水面，侧面照旧
     .replace(
       '#include <normal_fragment_begin>',
@@ -82,12 +238,12 @@ export const patchWaterShader = (shader: THREE.WebGLProgramParametersWithUniform
   bool isWater = ${isWaterExpr};
   // 导数要在分支外面求
   vec3 waterNW = waterNormalW();
-  if (isWater && waterIsTop) normal = normalize((viewMatrix * vec4(waterNW, 0.0)).xyz);`,
+  if (isWater && waterIsTop) normal = normalize((viewMatrix * vec4(waterNW, 0.0)).xyz);${sea ? SEA_NORMAL : ''}`,
     )
     // 菲涅尔 + 天光反射：反射方向上的天色按菲涅尔盖上去，掠射处不透明度也跟着升（镜面那部分不再透出水底）
     .replace(
       '#include <opaque_fragment>',
-      `if (isWater && waterIsTop) {
+      `${sea ? SEA_OPAQUE : ''}if (isWater && waterIsTop) {
     vec3 V = normalize(cameraPosition - vWaterW);
     float cosT = clamp(dot(waterNW, V), 0.0, 1.0);
     // 封顶（waterReflMax，见 水天.反射上限）：远处掠射的湖海原样是 1，整片成了地平线的米白色，看着像雪地（6-2-6 第 60 帧）
