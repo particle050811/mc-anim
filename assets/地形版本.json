@@ -354,21 +354,21 @@
       "activePolicy": "copy",
       "policies": {
         "copy": {
-          "version": "ddf19fb0a9c4",
-          "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；存档边外照抄；粗级补色",
+          "version": "2faf12f838fe",
+          "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；存档边外照抄；粗级补色；粗级海底照子级",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 779,
-          "size": 253299053,
-          "manifestSha256": "638b655d4115d303c49987597fdf3f8d84c872255e6a7a3f921ea7f833af2997",
+          "size": 254043784,
+          "manifestSha256": "796c624b1ceafb6cae17d4dc480cd1abafa59bfdedcb25f560ca1fef558585b5",
           "trimmed": {
-            "version": "ac08ce551f25",
-            "from": "ddf19fb0a9c4",
+            "version": "6b509324928b",
+            "from": "2faf12f838fe",
             "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
             "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-            "manifestSha256": "02599e9d1f167e74fa15abefbda667bb20db0451d922d0a74fefbc7188aabbdd",
+            "manifestSha256": "3393c8dd100887d484d03c674e3165a2e9ab4882f09de81f85cca930813ee950",
             "fileCount": 781,
-            "size": 88691034
+            "size": 89433429
           }
         }
       }
