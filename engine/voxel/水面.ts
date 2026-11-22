@@ -8,7 +8,8 @@
 // 主世界的海（只体素世界的水，sea: true）另走光影那套海面（engine/light/海面.ts），见下面 `waterSea`。
 import * as THREE from 'three';
 import { trialParams } from '../core/试看.ts';
-import { prepareFftSea, seaWaveGlsl, seaDetileGlsl, seaFftSlopeGlsl, seaFftSlopeHexGlsl, seaFftSlopePairGlsl, seaFresnelGlsl, seaThroughGlsl, jerlovIAttenuation } from '../light/海面.ts';
+import { prepareFftSea, seaWaveGlsl, seaDetileGlsl, seaFftSlopeGlsl, seaFftSlopeHexGlsl, seaFftSlopePairGlsl, seaFresnelGlsl, seaThroughGlsl, seaMeanFresnelGlsl, seaGlintGlsl, jerlovIAttenuation } from '../light/海面.ts';
+import { atmoOn, atmosphere } from '../light/大气.ts';
 
 export const skyBandCount = 8;
 // 天色：穹顶按仰角正弦的渐变（线性颜色，同穹顶着色器里的 Color）；时间：秒（帧号 / fps）
@@ -37,12 +38,15 @@ export const resetWaterSky = () => {
 // 照光影的：FFT 坡度出法线和粗糙度、Lagarde 菲涅尔、透水（视线在水里每米按衰减变暗，掠射、深水自然不透明）。
 // 水体用原版按群系染的青绿（用户 11-22 看了预览 1122-1028-主世界海面 定「用原版青绿」）；光影的散射色（深蓝）留作试看 水体: '散射'。
 // 主世界反射照旧按 waterSky.反射上限 封顶（0，见上面：用户 10-13 嫌远海被地平线的米白冲成灰白），远处不透明靠透水，不靠反射。
-// 没照搬的：涌浪位移（体素的水是合并过的大面，没有光影那张围着镜头的细网格）、浪尖透光（靠位移的浪高）、反射云（要多画一遍朝天的云）、
+// 反射（上限放开时才有，试看 反射: 0.5 之类；用户 11-22 定先做「路线 A」看对比）：反射源默认是真天图（Photon 天色图，带方位，背阳侧蓝、向阳侧亮）
+// 叠上云全景（大气/云.ts 的 drawCloudPanorama），远处按 Bruneton 2010 平均：天图按坡度方差 textureGrad 取一片、菲涅尔取平均菲涅尔；
+// 当初发灰是因为反射源是 8 条按方位平均的仰角色带、掠射直接取最亮的地平线。旧色带留作试看 反射源: '色带'。太阳光路的碎光（光影那边的泊松碎光）试看 碎光: true。
+// 没照搬的：涌浪位移（体素的水是合并过的大面，没有光影那张围着镜头的细网格）、浪尖透光（靠位移的浪高）、
 // 水下画面按折射挪（这里是混合，拿不到水下那张图）、透过按通道（混合只有一个不透明度，按亮度折成一个）。
 // 只在挂了屏幕 AO（屏幕AO.tsx）的画布上开：要它第 1 遍的场景深度算海底多深；暮色天（反射上限 0.6 那条）、导出网格的水、边城水池都不走这条
 /** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7；散射色只在试看 水体: '散射' 时用），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8（只在反射上限放开时有用） */
 export const overworldSea = { windSpeed: 4, swell: 0.7, scatter: [0.0003, 0.005, 0.046] as const, attenuation: jerlovIAttenuation, reflectivity: 0.8 };
-type SeaTrial = { '开'?: boolean; '去重复'?: boolean | '两份'; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '风速'?: number; '涌浪'?: number };
+type SeaTrial = { '开'?: boolean; '去重复'?: boolean | '两份'; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '反射源'?: '天图' | '色带'; '反射云'?: boolean; '碎光'?: boolean; '风速'?: number; '涌浪'?: number };
 const seaTrial = (): SeaTrial => trialParams<SeaTrial>('主世界海面') ?? {};
 export const waterSea = {
   on: { value: 0 },
@@ -51,6 +55,12 @@ export const waterSea = {
   attenuation: { value: new THREE.Vector3() },
   reflectivity: { value: overworldSea.reflectivity },
   reflectionMax: { value: 0 },
+  /** 反射源是天图（1）还是旧色带（0）；天图（带 mip 的那份，见 skyWithMips）、云全景（预乘、线性）和开关 */
+  skyOn: { value: 0 },
+  skyMap: { value: null as THREE.Texture | null },
+  cloudOn: { value: 0 },
+  cloudMap: { value: null as THREE.Texture | null },
+  glint: { value: 0 },
   depth: { value: null as THREE.Texture | null },
   logDepth: { value: 0 },
   logFar: { value: 1 },
@@ -64,8 +74,31 @@ let seaWanted = false;
 export const wantSea = (on: boolean) => {
   seaWanted = on;
 };
-/** 屏幕 AO 每帧第 1 遍之前调：主世界就把 FFT 算到这一刻、填好 uniform，返回这帧开不开（开了还要 `bindSeaDepth`）。会改渲染目标，调完自己设回 */
-export const prepareSea = (gl: THREE.WebGLRenderer): boolean => {
+// 反射取的天图：大气.ts 那张天色图（同一份像素）另建一张带 mip 的，按坡度方差 textureGrad 取一片平均（原图只有线性过滤，穹顶、云照旧读原图）。天色图换了才重建
+let skyMip: { from: THREE.Texture; tex: THREE.DataTexture } | null = null;
+const skyWithMips = (gl: THREE.WebGLRenderer) => {
+  const from = atmosphere.sky;
+  if (!from) return null;
+  if (skyMip?.from !== from) {
+    skyMip?.tex.dispose();
+    const img = from.image as { data: Uint16Array; width: number; height: number };
+    const tex = new THREE.DataTexture(img.data, img.width, img.height, THREE.RGBAFormat, THREE.HalfFloatType);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    // 掠射时取样范围上下长、左右窄：开各向异性，不按长边把方位也糊掉
+    tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    skyMip = { from, tex };
+  }
+  return skyMip.tex;
+};
+/** 屏幕 AO 每帧第 1 遍之前调：主世界就把 FFT 算到这一刻、填好 uniform，返回这帧开不开（开了还要 `bindSeaDepth`）。会改渲染目标，调完自己设回。
+ *  camera、cloudPanorama（大气/云.ts 的 drawCloudPanorama，从屏幕AO 传进来，免得这里引云那一堆）：反射放开、反射源是天图时画云全景用 */
+export const prepareSea = (gl: THREE.WebGLRenderer, camera?: THREE.Camera, cloudPanorama?: (gl: THREE.WebGLRenderer, cam: THREE.Camera) => THREE.Texture | null): boolean => {
   const trial = seaTrial();
   if (!seaWanted || trial['开'] === false) return false;
   const target = gl.getRenderTarget();
@@ -77,7 +110,16 @@ export const prepareSea = (gl: THREE.WebGLRenderer): boolean => {
   const [r, g, b] = trial['散射色'] ?? overworldSea.scatter;
   waterSea.scatter.value.setRGB(r, g, b, THREE.LinearSRGBColorSpace);
   waterSea.attenuation.value.set(...(trial['衰减'] ?? overworldSea.attenuation));
-  waterSea.reflectionMax.value = trial['反射'] ?? waterSky.reflectionMax.value;
+  const cap = trial['反射'] ?? waterSky.reflectionMax.value;
+  waterSea.reflectionMax.value = cap;
+  // 上限 0 时反射整个不算（着色器里按 uniform 跳过），天图、云全景都不准备
+  const sky = cap > 0 && trial['反射源'] !== '色带' && atmoOn() ? skyWithMips(gl) : null;
+  waterSea.skyOn.value = sky ? 1 : 0;
+  waterSea.skyMap.value = sky;
+  const clouds = sky && camera && cloudPanorama && trial['反射云'] !== false ? cloudPanorama(gl, camera) : null;
+  waterSea.cloudOn.value = clouds ? 1 : 0;
+  waterSea.cloudMap.value = clouds;
+  waterSea.glint.value = trial['碎光'] ? 1 : 0;
   return true;
 };
 /** 第 3 遍（画水）之前：第 1 遍的场景深度（不含水），对数深度时 log2(far + 1)；画完这帧 `endSea` 关掉，没挂屏幕 AO 的画布照原来的水 */
@@ -147,12 +189,51 @@ uniform sampler2D gySlope1;
 uniform sampler2D gySlope2;
 uniform sampler2D gySlope3;
 uniform vec4 gyFftLen;
-${seaWaveGlsl}${seaDetileGlsl}`;
+uniform float waterSeaSkyOn;
+uniform sampler2D waterSeaSkyMap;
+uniform float waterSeaCloudOn;
+uniform sampler2D waterSeaCloudMap;
+uniform float waterSeaGlint;
+${seaWaveGlsl}${seaDetileGlsl}${seaMeanFresnelGlsl}${seaGlintGlsl}
+// 世界方向（Y 朝上）→ 天色图 uv（同 大气.ts 的 atmoSkyAt，场景坐标 (x, −z, y)：u 方位，v = 0.5 + 0.5 √仰角正弦）
+vec2 waterSkyUv(vec3 w) { return vec2(atan(-w.z, w.x) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(w.y) * sqrt(abs(w.y))); }
+vec3 waterSeaR(vec3 I, vec2 sl) { return reflect(I, normalize(vec3(-sl.x, 1.0, -sl.y))); }
+// 远处的平均天光（Bruneton 2010，照 Scrawk/Brunetons-Ocean 的 Ocean.shader 的 MeanSkyRadiance，许可见 engine/light/Bruneton-LICENSE.txt）：
+// 坡度各挪一点看反射方向在天图上挪多少，乘 2σ 当这一片的取样范围交给 textureGrad（原作用的是立体投影的天图，这里换成等距柱状，算法同）。
+// 改动：① 方位那一向乘仰角余弦（天顶附近方位挤成一点，不乘的话一格就取到最粗一级、混进地平线以下）；
+// ② 掠射抬高（自己加的，原作没有）：糙水面反射方向的仰角按 2σ 散开，往下的那半打到别的浪上映不到天，看得到天的那半平均仰角约 2σ·√(2/π) ≈ 1.6σ，
+//    所以中心仰角取 √(y² + (1.6σ)²)，不再贴着最亮的地平线取。V 指向镜头，sl 平均坡度，s2 两向坡度方差；返回线性天光（含云）
+vec3 waterSeaMeanSky(vec3 V, vec2 sl, vec2 s2) {
+  const float eps = 1e-3;
+  vec3 R0 = waterSeaR(-V, sl), Rx = waterSeaR(-V, sl + vec2(eps, 0.0)), Ry = waterSeaR(-V, sl + vec2(0.0, eps));
+  vec2 tv = V.xz * V.xz / max(1.0 - V.y * V.y, 1e-6);
+  float sV = sqrt(dot(tv, s2));
+  float y = sqrt(max(R0.y, 0.0) * max(R0.y, 0.0) + 2.56 * sV * sV);
+  vec3 Rc = normalize(vec3(R0.x, y, R0.z));
+  vec2 uv0 = waterSkyUv(R0);
+  vec2 dx = waterSkyUv(Rx) - uv0, dy = waterSkyUv(Ry) - uv0;
+  dx.x = fract(dx.x + 0.5) - 0.5;
+  dy.x = fract(dy.x + 0.5) - 0.5;
+  float cE = sqrt(max(1.0 - Rc.y * Rc.y, 0.0));
+  vec2 k = vec2(cE, 1.0) * (2.0 / eps);
+  vec2 gx = dx * k * sqrt(s2.x), gy = dy * k * sqrt(s2.y);
+  vec2 uv = waterSkyUv(Rc);
+  vec3 sky = textureGrad(waterSeaSkyMap, uv, gx, gy).rgb;
+  if (waterSeaCloudOn > 0.5) {
+    // 云全景只有上半球：v 从地平线 0 到天顶 1
+    vec4 cl = textureGrad(waterSeaCloudMap, vec2(uv.x, 2.0 * uv.y - 1.0), gx * vec2(1.0, 2.0), gy * vec2(1.0, 2.0));
+    sky = sky * (1.0 - cl.a) + cl.rgb;
+  }
+  return sky;
+}`;
 // 主世界海面的法线、粗糙度、菲涅尔（engine/light/海面.ts 的两段，按 uniform 分支，导数照样有效）；试看换散射色时水体换成它，由场景的灯照亮
 const seaNormal = (detile: SeaTrial['去重复']) => /* glsl */ `
   bool seaTop = false;
   vec3 seaN = vec3(0.0, 1.0, 0.0);
   float seaNoV = 1.0, seaFr = 0.0;
+  // 新反射、碎光用（见 SEA_OPAQUE）：平均坡度、两向坡度方差（含法线在屏幕上的变化，各分一半）、GGX alpha、世界 xz 的屏幕导数
+  vec2 seaSl = vec2(0.0), seaSig2 = vec2(2e-5), seaFw = vec2(0.0);
+  float seaAlpha = 0.015;
   if (waterSeaOn > 0.5) {
     vec2 gyP0 = vWaterW.xz;
     vec2 gyWq = gyP0;
@@ -165,6 +246,7 @@ ${detile === false ? seaFftSlopeGlsl : detile === '两份' ? seaFftSlopePairGlsl
 ${seaFresnelGlsl}
     seaTop = isWater && waterIsTop;
     seaN = gyN; seaNoV = NoV; seaFr = gyFr;
+    seaSl = gySl; seaSig2 = max(gyVar + 0.5 * geoVar, vec2(2e-5)); seaAlpha = max(alpha, 0.015); seaFw = fwidth(gyP0);
     if (seaTop) {
       normal = normalize((viewMatrix * vec4(gyN, 0.0)).xyz);
       // three 的粗糙度平方才是 GGX 的 alpha；下限同光影（太阳当小面光源）
@@ -192,10 +274,32 @@ const SEA_OPAQUE = /* glsl */ `if (seaTop) {
 ${seaThroughGlsl}
       seaTv = Tv; seaTb = Tb;
     }
-    float FW = min(clamp(seaFr * waterSeaRefl / 0.9, 0.0, 1.0), waterSeaReflMax);
-    vec3 R = reflect(normalize(vWaterW - cameraPosition), seaN);
+    // 反射：上限 0（主世界默认）整个跳过；天图（默认）按 Bruneton 平均天光、平均菲涅尔，旧色带（试看 反射源: '色带'）照原来 Lagarde 菲涅尔、按仰角取色带
+    float seaFrR = seaFr;
+    vec3 seaSky = vec3(0.0);
+    if (waterSeaReflMax > 0.0) {
+      vec3 seaV = normalize(cameraPosition - vWaterW);
+      if (waterSeaSkyOn > 0.5) {
+        seaFrR = gyMeanFresnel(seaV, seaN, seaSig2);
+        seaSky = waterSeaMeanSky(seaV, seaSl, seaSig2);
+      } else seaSky = waterSkyColor(max(reflect(-seaV, seaN).y, 0.0));
+    }
+    // 碎光（试看 碎光: true）：太阳高光按泊松抽成碎点（光影那边的做法），乘在主光（第一盏平行光）的镜面上；水体那份上面已经按原高光扣好了
+    #if NUM_DIR_LIGHTS > 0
+    if (waterSeaGlint > 0.5 && dot(reflectedLight.directSpecular, vec3(1.0)) > 1e-5) {
+      vec3 gL = directionalLights[0].direction;
+      vec3 gH = normalize(gL + geometryViewDir);
+      float gNoH = max(dot(normal, gH), 0.0);
+      float ga2 = seaAlpha * seaAlpha;
+      float gdd = gNoH * gNoH * (ga2 - 1.0) + 1.0;
+      float gD = ga2 / (PI * gdd * gdd);
+      float gm = gyGlint(gD, gNoH, max(dot(geometryViewDir, gH), 0.0), vWaterW.xz, seaFw, length(vWaterW - cameraPosition), waterTime);
+      seaSpec = reflectedLight.directSpecular * gm + reflectedLight.indirectSpecular;
+    }
+    #endif
+    float FW = min(clamp(seaFrR * waterSeaRefl / 0.9, 0.0, 1.0), waterSeaReflMax);
     float A = 1.0 - (1.0 - FW) * dot(seaTb, vec3(0.2126, 0.7152, 0.0722));
-    vec3 C = (1.0 - FW) * seaBody * (1.0 - seaTv) + FW * waterSkyColor(max(R.y, 0.0)) + seaSpec;
+    vec3 C = (1.0 - FW) * seaBody * (1.0 - seaTv) + FW * seaSky + seaSpec;
     outgoingLight = C / max(A, 0.02);
     diffuseColor.a = A;
   } else `;
@@ -225,6 +329,11 @@ export const patchWaterShader = (shader: THREE.WebGLProgramParametersWithUniform
       gySlope2: waterSea.slopes[2],
       gySlope3: waterSea.slopes[3],
       gyFftLen: waterSea.fftLength,
+      waterSeaSkyOn: waterSea.skyOn,
+      waterSeaSkyMap: waterSea.skyMap,
+      waterSeaCloudOn: waterSea.cloudOn,
+      waterSeaCloudMap: waterSea.cloudMap,
+      waterSeaGlint: waterSea.glint,
     });
   }
   shader.vertexShader = shader.vertexShader
