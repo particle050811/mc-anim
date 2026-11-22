@@ -384,7 +384,26 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
       cache.delete(k);
     }
   }
-  trimKept(Math.max(maxKeptFaces, drawnFaces * frameSlack.kept));
+  // 照计划这一帧和往后几帧要的（全部，不只新起头的）先护住：记成要用那一帧的时钟，`trimKept` 最后才挤；上限也放大到装得下它们（挤到上限的 0.8，所以除 0.8）。
+  // 切到新画布（拼段的下一截，新的 WebGL 上下文）时这个世界的 `cache` 是空的，整帧的区段都从 `kept` 拿：以前上限只按这一帧画上的面算（新画布上是 0），
+  // 往后备的又记成将来的时钟，正要用的网格先被挤掉，穿塔 188 帧 826 块里 139 块要重取、重建，多等 2～3 秒。
+  // 代价是切画布前后几帧 `kept` 多压一截：穿塔 185～187 帧到 2400 万面（每面 88 字节，约 2.1 GB），平时和这一帧画的差不多
+  let neededFaces = 0;
+  if (plan && getRemotionEnvironment().isRendering) {
+    const counted = new Set<Kept>();
+    const guard = (q: SectionId, stamp: number) => {
+      const rec = kept.get(keptKey(worldKey, q));
+      if (!rec) return;
+      if (rec.used < stamp) rec.used = stamp;
+      if (!counted.has(rec)) {
+        counted.add(rec);
+        neededFaces += keptCost(rec);
+      }
+    };
+    for (const q of list) guard(q, keptStamp);
+    nextPageFrames(plan, frame, aheadFrames).forEach((f, k) => plannedSections(plan, source, f).forEach((q) => guard(q, keptStamp + k + 1)));
+  }
+  trimKept(Math.max(maxKeptFaces, drawnFaces * frameSlack.kept, neededFaces / 0.8));
   // 试看 航线定级统计（只算、只打日志，不动画面）
   if (statsTrial && look) {
     const scale = outputScale();
