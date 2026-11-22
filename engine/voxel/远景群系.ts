@@ -136,7 +136,7 @@ export const defaultBiome = defineBiome(grassBlock, dirt, 0.03, [[oak, 1]]); // 
 // 水面结冰：照原版 1.20.1 的 `Biome.shouldFreeze`，水面那一格（y 62）的温度低于 0.15 才结冰。温度是群系温度（远景.json 的 群系温度，史诗地形覆盖过的），
 // 带 frozen 修正的群系（冻洋、深冻洋）在冻结噪声的「暖区」换成 0.2（`Biome$TemperatureModifier` FROZEN；暖区判法见 lib/体素/群系色.ts 的 `冻结`），别处照原温度。所以：
 // 冻洋（0.0）暖区以外都结冰；深冻洋（0.5）永远不结冰（游戏里只有冰山，这里不做）；冻河（0.0、没有修正）整片结冰；别的群系照温度（雪原、冰刺之地里的水也冻）。
-// 粗格子里冰和水不透明度一样（1）、又在同一层，Mipper 按位序挑东南角那一块，所以看格子东南角那一块方块冻没冻。导入的粗级补水面时也照这条（lib/体素/主世界地形.ts）
+// 粗格子里冰和水不透明度一样（1）、又在同一层，Mipper 按位序挑东南角那一块，所以看格子东南角那一块方块冻没冻。导入的粗级补水面时也照这条（粗级补色.ts）
 const frozenModBiomes = new Set(['minecraft:frozen_ocean', 'minecraft:deep_frozen_ocean']);
 export const biomeTemperature = (W: DistantGrid, biome: string) => W.biomeTemperature[W.biomeNames.indexOf(biome)] ?? 0.8;
 export const waterFreezes = (W: DistantGrid, biome: string, x: number, z: number) => biomeTemperature(W, biome) < 0.15 && (!frozenModBiomes.has(biome) || isFrozenZone(x, z));

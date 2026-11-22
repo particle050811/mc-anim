@@ -353,7 +353,7 @@ export const coarseHeightAt = (heightMap: CoarseHeightMap, x: number, y: number)
   return height === -32768 ? -Infinity : height;
 };
 // 粗高度图的指纹（FNV-1a，范围和每一格的值）：导入范围变了它就变。交界修正（工具/导入/交界.ts）记下算时的指纹，
-// lib/体素/主世界地形.ts 取的时候对不上就提示重跑，免得拿旧范围的修正去修新交界
+// 合包烘焙（pipeline/世界/远景/航线烘焙.ts）取的时候对不上就提示重跑，免得拿旧范围的修正去修新交界
 export const coarseHeightFingerprint = (heightMap: CoarseHeightMap) => {
   let hash = 0x811c9dc5;
   const mix = (value: number) => {
