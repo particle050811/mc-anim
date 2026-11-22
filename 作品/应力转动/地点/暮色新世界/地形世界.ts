@@ -7,6 +7,8 @@ import { coarseHeightAt, hasSection } from '@engine/voxel/区段包.ts';
 import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import type { TerrainCanvasView, TerrainWorld } from '@engine/voxel/地形视图.ts';
 import type { SelectionSource } from '@engine/voxel/选区段.ts';
+import type { SectionId } from '@engine/voxel/区段.ts';
+import type { VoxelSource } from '@engine/voxel/生成.ts';
 import { twilightFrozen } from './地标表.ts';
 import { farViewOf, twilightFarViewM, twilightOverlayPack, twilightSectionPack, type TwilightFarView } from './超远景.ts';
 
@@ -14,17 +16,20 @@ const originalCoarse = frozenCoarse(twilightFrozen);
 const originalTop = originalCoarse.height.reduce((top, height) => Math.max(top, height), -Infinity);
 
 /** 只看原存档范围的选级那几样（不开超远景时）：盖在底包的地形源上 */
-export const archiveSelection = <S extends Pick<SelectionSource, '采样' | 'resolveSections'>>(source: S): S => ({
+const insideArchive = (requests: SectionId[]) => requests.filter((section) => hasSection(originalCoarse, section));
+export const archiveSelection = <S extends Pick<SelectionSource, '采样' | 'resolveSections'> & Pick<VoxelSource, 'plan'>>(source: S): S => ({
   ...source,
   采样: (x, y, sample) => {
     const height = coarseHeightAt(originalCoarse, x, y);
     sample.z = height === -Infinity ? 0 : height;
     sample.crown = 0;
   },
-  resolveSections: (requests, guessed) => {
-    const inside = requests.filter((section) => hasSection(originalCoarse, section));
-    return source.resolveSections?.(inside, guessed) ?? inside;
+  resolveSections: (requests) => {
+    const inside = insideArchive(requests);
+    return source.resolveSections?.(inside) ?? inside;
   },
+  // 加载计划记的是滤到存档以内的（Node 里这一层的 resolveSections 只滤不换级）
+  ...(source.plan ? { plan: { pack: source.plan.pack, keysOf: (picked: SectionId[]) => source.plan!.keysOf(insideArchive(picked)) } } : {}),
 });
 export const archiveHeightRange = (range: readonly [number, number]): [number, number] => [range[0], originalTop];
 
