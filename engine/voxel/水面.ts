@@ -34,18 +34,19 @@ export const resetWaterSky = () => {
 
 // 主世界海面：用户要把 把回忆拼好给你 2-日落划船 的光影海面（用户 11-05 定的 FFT 海）用在应力转动主世界的海上，
 // 起因是远处平视透出海底一圈圈台阶（原来的水只有贴图那点透明度，主世界反射封顶 0，掠射也不会变不透明）。
-// 照光影的：FFT 坡度出法线和粗糙度、Lagarde 菲涅尔、透水（视线在水里每米按衰减变暗，掠射、深水自然不透明）、散射色当水体。
+// 照光影的：FFT 坡度出法线和粗糙度、Lagarde 菲涅尔、透水（视线在水里每米按衰减变暗，掠射、深水自然不透明）。
+// 水体用原版按群系染的青绿（用户 11-22 看了预览 1122-1028-主世界海面 定「用原版青绿」）；光影的散射色（深蓝）留作试看 水体: '散射'。
 // 主世界反射照旧按 waterSky.反射上限 封顶（0，见上面：用户 10-13 嫌远海被地平线的米白冲成灰白），远处不透明靠透水，不靠反射。
 // 没照搬的：涌浪位移（体素的水是合并过的大面，没有光影那张围着镜头的细网格）、浪尖透光（靠位移的浪高）、反射云（要多画一遍朝天的云）、
 // 水下画面按折射挪（这里是混合，拿不到水下那张图）、透过按通道（混合只有一个不透明度，按亮度折成一个）。
 // 只在挂了屏幕 AO（屏幕AO.tsx）的画布上开：要它第 1 遍的场景深度算海底多深；暮色天（反射上限 0.6 那条）、导出网格的水、边城水池都不走这条
-/** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7、散射色），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8（只在反射上限放开时有用） */
+/** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7；散射色只在试看 水体: '散射' 时用），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8（只在反射上限放开时有用） */
 export const overworldSea = { windSpeed: 4, swell: 0.7, scatter: [0.0003, 0.005, 0.046] as const, attenuation: jerlovIAttenuation, reflectivity: 0.8 };
 type SeaTrial = { '开'?: boolean; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '风速'?: number; '涌浪'?: number };
 const seaTrial = (): SeaTrial => trialParams<SeaTrial>('主世界海面') ?? {};
 export const waterSea = {
   on: { value: 0 },
-  scatterBody: { value: 1 },
+  scatterBody: { value: 0 },
   scatter: { value: new THREE.Color() },
   attenuation: { value: new THREE.Vector3() },
   reflectivity: { value: overworldSea.reflectivity },
@@ -72,7 +73,7 @@ export const prepareSea = (gl: THREE.WebGLRenderer): boolean => {
   gl.setRenderTarget(target);
   sim.slope.forEach((t, i) => (waterSea.slopes[i]!.value = t));
   waterSea.fftLength.value.set(sim.lengths[0]!, sim.lengths[1]!, sim.lengths[2]!, sim.lengths[3]!);
-  waterSea.scatterBody.value = trial['水体'] === '原版' ? 0 : 1;
+  waterSea.scatterBody.value = trial['水体'] === '散射' ? 1 : 0;
   const [r, g, b] = trial['散射色'] ?? overworldSea.scatter;
   waterSea.scatter.value.setRGB(r, g, b, THREE.LinearSRGBColorSpace);
   waterSea.attenuation.value.set(...(trial['衰减'] ?? overworldSea.attenuation));
@@ -147,7 +148,7 @@ uniform sampler2D gySlope2;
 uniform sampler2D gySlope3;
 uniform vec4 gyFftLen;
 ${seaWaveGlsl}`;
-// 主世界海面的法线、粗糙度、菲涅尔（engine/light/海面.ts 的两段，按 uniform 分支，导数照样有效）；水体换成散射色，由场景的灯照亮
+// 主世界海面的法线、粗糙度、菲涅尔（engine/light/海面.ts 的两段，按 uniform 分支，导数照样有效）；试看换散射色时水体换成它，由场景的灯照亮
 const SEA_NORMAL = /* glsl */ `
   bool seaTop = false;
   vec3 seaN = vec3(0.0, 1.0, 0.0);

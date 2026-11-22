@@ -145,11 +145,11 @@ export const debugSwitches = [
   {
     name: '主世界海面',
     kind: 'trial',
-    purpose: '主世界的海（光影海面搬到体素世界，engine/voxel/水面.ts 的 waterSea）：关掉回到原来的水、水体用原版贴图色、换散射色、衰减、反射上限、风速、涌浪',
+    purpose: '主世界的海（光影海面搬到体素世界，engine/voxel/水面.ts 的 waterSea）：关掉回到原来的水、水体换成光影的散射色（深蓝，默认是原版青绿）、换散射色、衰减、反射上限、风速、涌浪',
     changesPicture: true,
     inFingerprint: false,
     readers: all,
-    format: '{"开"?: false, "水体"?: "散射"|"原版", "散射色"?: [r,g,b] 线性, "衰减"?: [r,g,b] 每米, "反射"?: 0～1 反射上限（默认按天，主世界 0）, "风速"?: 米/秒, "涌浪"?: 0～1}',
+    format: '{"开"?: false, "水体"?: "原版"|"散射"（默认原版）, "散射色"?: [r,g,b] 线性, "衰减"?: [r,g,b] 每米, "反射"?: 0～1 反射上限（默认按天，主世界 0）, "风速"?: 米/秒, "涌浪"?: 0～1}',
     keys: ['开', '水体', '散射色', '衰减', '反射', '风速', '涌浪'],
     files: ['engine/voxel/水面.ts'],
   },
