@@ -41,35 +41,39 @@ float gyPhotonH( vec2 c, float t ) {
 
 /** FFT 四层坡度（含风带）：要先有 gyP0（世界 xz，米）、gyWq（取样点，像素版吸到格心）、vec2 gySl、gyVar（清零）、gyTime、gyWaveK、
  *  uniform gySlope0～3、gyFftLen，和 seaWaveGlsl；出 gySl（平均坡度）、gyVar（坡度方差）。
- *  detile：打破大尺度重复（要先有 seaDetileGlsl），光影那边不开，源码和原来一样 */
-const fftSlopeGlsl = (detile: boolean) => `  vec2 gx = dFdx( gyP0 ), gy = dFdy( gyP0 );
-${
-  detile
-    ? `  vec4 s0 = gySlopeDetile( gySlope0, gyWq, gx, gy, gyFftLen.x );
-  vec4 s1 = gySlopeDetile( gySlope1, gyWq, gx, gy, gyFftLen.y );`
-    : `  vec4 s0 = textureGrad( gySlope0, gyWq / gyFftLen.x, gx / gyFftLen.x, gy / gyFftLen.x );
-  vec4 s1 = textureGrad( gySlope1, gyWq / gyFftLen.y, gx / gyFftLen.y, gy / gyFftLen.y );`
-}
-  vec4 s2 = textureGrad( gySlope2, gyWq / gyFftLen.z, gx / gyFftLen.z, gy / gyFftLen.z );
-  vec4 s3 = textureGrad( gySlope3, gyWq / gyFftLen.w, gx / gyFftLen.w, gy / gyFftLen.w );
+ *  detile：打破重复（要先有 seaDetileGlsl）。'hex' 四层六边形随机铺，'pair' 旧的最大两层两份混（试看 去重复: '两份' 对比用）；
+ *  光影那边是 'off'，源码和原来一样 */
+type SeaDetile = 'off' | 'hex' | 'pair';
+// 六边形格心距 = 周期 × 系数：比周期小，一格里只露出一小块；四层系数各不同，格子不跟着 600≈7×85≈49×12 对齐
+const hexCell = ['0.37', '0.41', '0.43', '0.47'] as const;
+const hexSeed = ['0.0', '17.31', '41.87', '73.13'] as const;
+const slopeTap = (detile: SeaDetile, i: number) => {
+  const tex = `gySlope${i}`, len = `gyFftLen.${'xyzw'[i]}`;
+  if (detile === 'hex') return `  vec4 s${i} = gySlopeHex( ${tex}, gyWq, gx, gy, ${len}, ${len} * ${hexCell[i]}, ${hexSeed[i]} );`;
+  if (detile === 'pair' && i < 2) return `  vec4 s${i} = gySlopeDetile( ${tex}, gyWq, gx, gy, ${len} );`;
+  return `  vec4 s${i} = textureGrad( ${tex}, gyWq / ${len}, gx / ${len}, gy / ${len} );`;
+};
+const fftSlopeGlsl = (detile: SeaDetile) => `  vec2 gx = dFdx( gyP0 ), gy = dFdy( gyP0 );
+${[0, 1, 2, 3].map((i) => slopeTap(detile, i)).join('\n')}
   // 风带（表面活性物质压住短浪）：远处分成平、糙的条带，不是一片均匀的噪点
   float slick = smoothstep( 0.3, 0.7, gyVnoise( gyP0 * 0.006 + gyTime * 0.01 ) );
   float sl2 = mix( 0.75, 1.0, slick ), sl3 = mix( 0.4, 1.0, slick );
   s2.xy *= sl2; s2.zw *= sl2 * sl2; s3.xy *= sl3; s3.zw *= sl3 * sl3;
   gySl = ( s0.xy + s1.xy + s2.xy + s3.xy ) * gyWaveK;
   gyVar = ( max( s0.zw - s0.xy * s0.xy, 0.0 ) + max( s1.zw - s1.xy * s1.xy, 0.0 ) + max( s2.zw - s2.xy * s2.xy, 0.0 ) + max( s3.zw - s3.xy * s3.xy, 0.0 ) ) * gyWaveK;${
-    detile
+    detile !== 'off'
       ? `
   // 浪强按几百米一片的噪声起伏（0.7～1.25 倍）：一片片海糙细不同，大尺度上看不出整齐的格子
   float gyAmp = mix( 0.7, 1.25, gyVnoise( gyP0 * 0.0015 + 31.7 ) );
   gySl *= gyAmp; gyVar *= gyAmp * gyAmp;`
       : ''
   }`;
-export const seaFftSlopeGlsl = fftSlopeGlsl(false);
-/** 同 seaFftSlopeGlsl，加打破重复：最大两层（600、85 米一周期，高空看得出平铺）各取两遍，第二遍转 20° 再错开，按约 300 米一片的噪声混（比最大一层的周期小，一个周期里就换着用），
- *  混的时候保住坡度的方差（两份不相关的场直接平均会变平）；再按噪声调浪强。要先有 seaWaveGlsl、seaDetileGlsl */
-export const seaFftSlopeDetiledGlsl = fftSlopeGlsl(true);
-/** seaFftSlopeDetiledGlsl 用的取样函数（放在 seaWaveGlsl 后面） */
+export const seaFftSlopeGlsl = fftSlopeGlsl('off');
+/** 同 seaFftSlopeGlsl，四层都按六边形随机铺打破重复（见 seaDetileGlsl 的 gySlopeHex），再按噪声调浪强。要先有 seaWaveGlsl、seaDetileGlsl */
+export const seaFftSlopeHexGlsl = fftSlopeGlsl('hex');
+/** 旧做法（试看 去重复: '两份'）：最大两层各取两遍，第二遍转 20° 再错开，按约 300 米一片的噪声混；12、2.1 米两层不动 */
+export const seaFftSlopePairGlsl = fftSlopeGlsl('pair');
+/** 打破重复用的取样函数（放在 seaWaveGlsl 后面） */
 export const seaDetileGlsl = /* glsl */ `
 vec4 gySlopeDetile( sampler2D tex, vec2 p, vec2 gx, vec2 gy, float len ) {
   const mat2 rot = mat2( 0.9396926, 0.3420201, - 0.3420201, 0.9396926 );
@@ -82,6 +86,42 @@ vec4 gySlopeDetile( sampler2D tex, vec2 p, vec2 gx, vec2 gy, float len ) {
   float n = inversesqrt( ( 1.0 - w ) * ( 1.0 - w ) + w * w );
   vec2 m = ( a.xy * ( 1.0 - w ) + bm * w ) * n;
   vec2 v = va * ( 1.0 - w ) + vb * w;
+  return vec4( m, v + m * m );
+}
+// 六边形随机铺（Mikkelsen 2022 "Practical Real-Time Hex-Tiling"，源自 Heitz & Neyret 2018 "High-Performance By-Example Noise using a Histogram-Preserving Blending Operator"）：
+// 平面铺成六边形格（三角网格的顶点就是格心），每格从贴图里随机挖一块（错开随机、绕格心转 ±15°，浪基本还顺着风向），
+// 每点取所在三角形三个格心那份、按重心权重混。哪一点都不是贴图的平移复制，没有周期；权重连续，格边没有缝。
+// 混三份不相关的坡度会变平，平均坡度除以 √(Σw²) 保住方差（Heitz & Neyret 的保方差混合；FFT 坡度均值是 0，不用先减均值）
+vec3 gyHash32( vec2 p ) {
+  vec3 p3 = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) );
+  p3 += dot( p3, p3.yxz + 33.33 );
+  return fract( ( p3.xxy + p3.yzz ) * p3.zyx );
+}
+// 格心 k（斜坐标的整数格）那份，按权重 w 加进 m（平均坡度，转回世界方向）、v（坡度方差，按转角换算到世界的 x、z）
+void gyHexTap( sampler2D tex, vec2 p, vec2 gx, vec2 gy, float len, float cell, vec2 k, float seed, float w, inout vec2 m, inout vec2 v ) {
+  vec3 r = gyHash32( k + seed );
+  float an = ( r.z - 0.5 ) * 0.5235988;
+  float c = cos( an ), s = sin( an );
+  mat2 rot = mat2( c, s, - s, c );
+  // 绕格心转（离格心近，世界坐标几万米也不丢精度），错开取 [0,1) 个周期
+  vec2 o = vec2( k.x + 0.5 * k.y, 0.8660254 * k.y ) * cell;
+  vec4 t = textureGrad( tex, rot * ( p - o ) / len + r.xy, rot * gx / len, rot * gy / len );
+  vec2 tv = max( t.zw - t.xy * t.xy, 0.0 );
+  m += w * ( t.xy * rot );
+  v += w * vec2( c * c * tv.x + s * s * tv.y, s * s * tv.x + c * c * tv.y );
+}
+vec4 gySlopeHex( sampler2D tex, vec2 p, vec2 gx, vec2 gy, float len, float cell, float seed ) {
+  vec2 q = p / cell;
+  vec2 sk = vec2( q.x - 0.5773503 * q.y, 1.1547005 * q.y );
+  vec2 b = floor( sk ), f = sk - b;
+  float z = 1.0 - f.x - f.y;
+  float up = step( 0.0, - z ), sg = 2.0 * up - 1.0;
+  vec3 w = vec3( - z * sg, up - f.y * sg, up - f.x * sg );
+  vec2 m = vec2( 0.0 ), v = vec2( 0.0 );
+  gyHexTap( tex, p, gx, gy, len, cell, b + vec2( up ), seed, w.x, m, v );
+  gyHexTap( tex, p, gx, gy, len, cell, b + vec2( up, 1.0 - up ), seed, w.y, m, v );
+  gyHexTap( tex, p, gx, gy, len, cell, b + vec2( 1.0 - up, up ), seed, w.z, m, v );
+  m *= inversesqrt( dot( w, w ) );
   return vec4( m, v + m * m );
 }
 `;

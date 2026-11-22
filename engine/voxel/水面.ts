@@ -8,7 +8,7 @@
 // 主世界的海（只体素世界的水，sea: true）另走光影那套海面（engine/light/海面.ts），见下面 `waterSea`。
 import * as THREE from 'three';
 import { trialParams } from '../core/试看.ts';
-import { prepareFftSea, seaWaveGlsl, seaDetileGlsl, seaFftSlopeGlsl, seaFftSlopeDetiledGlsl, seaFresnelGlsl, seaThroughGlsl, jerlovIAttenuation } from '../light/海面.ts';
+import { prepareFftSea, seaWaveGlsl, seaDetileGlsl, seaFftSlopeGlsl, seaFftSlopeHexGlsl, seaFftSlopePairGlsl, seaFresnelGlsl, seaThroughGlsl, jerlovIAttenuation } from '../light/海面.ts';
 
 export const skyBandCount = 8;
 // 天色：穹顶按仰角正弦的渐变（线性颜色，同穹顶着色器里的 Color）；时间：秒（帧号 / fps）
@@ -42,7 +42,7 @@ export const resetWaterSky = () => {
 // 只在挂了屏幕 AO（屏幕AO.tsx）的画布上开：要它第 1 遍的场景深度算海底多深；暮色天（反射上限 0.6 那条）、导出网格的水、边城水池都不走这条
 /** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7；散射色只在试看 水体: '散射' 时用），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8（只在反射上限放开时有用） */
 export const overworldSea = { windSpeed: 4, swell: 0.7, scatter: [0.0003, 0.005, 0.046] as const, attenuation: jerlovIAttenuation, reflectivity: 0.8 };
-type SeaTrial = { '开'?: boolean; '去重复'?: boolean; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '风速'?: number; '涌浪'?: number };
+type SeaTrial = { '开'?: boolean; '去重复'?: boolean | '两份'; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '风速'?: number; '涌浪'?: number };
 const seaTrial = (): SeaTrial => trialParams<SeaTrial>('主世界海面') ?? {};
 export const waterSea = {
   on: { value: 0 },
@@ -149,7 +149,7 @@ uniform sampler2D gySlope3;
 uniform vec4 gyFftLen;
 ${seaWaveGlsl}${seaDetileGlsl}`;
 // 主世界海面的法线、粗糙度、菲涅尔（engine/light/海面.ts 的两段，按 uniform 分支，导数照样有效）；试看换散射色时水体换成它，由场景的灯照亮
-const seaNormal = (detile: boolean) => /* glsl */ `
+const seaNormal = (detile: SeaTrial['去重复']) => /* glsl */ `
   bool seaTop = false;
   vec3 seaN = vec3(0.0, 1.0, 0.0);
   float seaNoV = 1.0, seaFr = 0.0;
@@ -161,7 +161,7 @@ const seaNormal = (detile: boolean) => /* glsl */ `
     float gyTime = waterTime;
     float gyWaveK = 1.0;
     vec3 gyVv = normalize(cameraPosition - vWaterW);
-${detile ? seaFftSlopeDetiledGlsl : seaFftSlopeGlsl}
+${detile === false ? seaFftSlopeGlsl : detile === '两份' ? seaFftSlopePairGlsl : seaFftSlopeHexGlsl}
 ${seaFresnelGlsl}
     seaTop = isWater && waterIsTop;
     seaN = gyN; seaNoV = NoV; seaFr = gyFr;
@@ -239,7 +239,7 @@ export const patchWaterShader = (shader: THREE.WebGLProgramParametersWithUniform
   bool isWater = ${isWaterExpr};
   // 导数要在分支外面求
   vec3 waterNW = waterNormalW();
-  if (isWater && waterIsTop) normal = normalize((viewMatrix * vec4(waterNW, 0.0)).xyz);${sea ? seaNormal(seaTrial()['去重复'] !== false) : ''}`,
+  if (isWater && waterIsTop) normal = normalize((viewMatrix * vec4(waterNW, 0.0)).xyz);${sea ? seaNormal(seaTrial()['去重复']) : ''}`,
     )
     // 菲涅尔 + 天光反射：反射方向上的天色按菲涅尔盖上去，掠射处不透明度也跟着升（镜面那部分不再透出水底）
     .replace(
