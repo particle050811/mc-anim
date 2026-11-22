@@ -2,7 +2,7 @@
 // 11-06 改成秒（docs/决策/0015-原生60帧.md）。11-16 按编排的真时刻重算（用户 11-16 定：1/24 秒格的取整一处不留）：段长落在整帧（1/60 秒）上；cue 的秒、长秒、入点秒照事件的真时刻（扣掉文件头的静音）写到毫秒；逐格增益还是每秒 24 个值，从 cue 起点数，不对齐 1/24 秒格。
 import { defineSeg } from '@engine/段/段定义.ts';
 
-export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 720, terrain: ["主世界-116", "主世界-116-远景"], sound: [
+export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 720, terrain: ["主世界-116"], sound: [
   { sec: 0, asset: '音效/entity.player.splash.high_speed', name: '刘心忠落水', 档: '中 -20', 长秒: 2.098, 入点秒: 1.367924466733821, 速率: 0.7907077842392027, 增益: 0.174582 },
   { sec: 0, asset: '音效/entity.player.splash.high_speed', name: '黄叛落水', 档: '中 -20', 长秒: 1.864, 入点秒: 1.3138954137293637, 速率: 0.9188079816289246, 增益: 0.174582 },
   { sec: 0, asset: '音效/entity.player.splash.high_speed', name: '0 号卫兵落水', 档: '中 -20', 长秒: 2.578, 入点秒: 0.6550524635512746, 速率: 0.920009387563914, 增益: 0.174582 },

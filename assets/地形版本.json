@@ -10,23 +10,14 @@
       "size": 225530329,
       "manifestSha256": "677b0669ed822f59ea8c09399aaf73c1a3c1f72035658b2e8a28d4c2d8e16f1b"
     },
-    "主世界-116": {
+    "主世界-116-存档": {
       "version": "9507da09100d",
-      "source": "手工:取材服务端生成的主世界存档，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 9cd3fdcf8361 转成逐格预测压缩（docs/决策/0011-地形压缩.md）；anim world 转码 从 43b681414058 转成格式 3（每包状态条件模型；docs/决策/0011-地形压缩.md）；anim world 转码 从 5c8a6378419e 过可见变换（只保真看得见的格子；docs/决策/0011-地形压缩.md）；盘键迁移从 4f4ce09adc78 改键名；anim world transcode 从 4f4ce09adc78 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；docs/决策/0011-地形压缩.md）；anim world transcode 从 380a9da31469 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）",
+      "source": "手工:取材服务端生成的主世界存档，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 9cd3fdcf8361 转成逐格预测压缩（docs/决策/0011-地形压缩.md）；anim world 转码 从 43b681414058 转成格式 3（每包状态条件模型；docs/决策/0011-地形压缩.md）；anim world 转码 从 5c8a6378419e 过可见变换（只保真看得见的格子；docs/决策/0011-地形压缩.md）；盘键迁移从 4f4ce09adc78 改键名；anim world transcode 从 4f4ce09adc78 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；docs/决策/0011-地形压缩.md）；anim world transcode 从 380a9da31469 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；11-22 从 主世界-116 改名成 主世界-116-存档（世界名留给合成的底包，docs/决策/0018-统一渲染存档格式.md），字节不变",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 27,
       "size": 219947240,
-      "manifestSha256": "2c5229e7eeb795e43280c983b24af0b3a906a70abb098128a191dd33aed4f40b",
-      "trimmed": {
-        "version": "7cbd6e367b7b",
-        "from": "9507da09100d",
-        "keepSha256": "c07689af7ef36980a67ca6663b74004d193e424501d46182d8bd5dd58734dfc1",
-        "method": "只留用到的：每处留全片用到的最细级和比它粗的级，L3～L6 全留（用户 11-17 定）",
-        "fileCount": 29,
-        "size": 60447437,
-        "manifestSha256": "fe5a2d6e88e95e48329fed0f6c0c0f2793c338a8cbc494b81a87bf1b4ce5598b"
-      }
+      "manifestSha256": "2c5229e7eeb795e43280c983b24af0b3a906a70abb098128a191dd33aed4f40b"
     },
     "主世界-116-远景": {
       "version": "811fc551250c",
@@ -339,6 +330,45 @@
             "manifestSha256": "7da791b7afc9a2b2b521687f2371522f8d0a03108eecf9945307c6a837bd3392",
             "fileCount": 11,
             "size": 1362363
+          }
+        }
+      }
+    },
+    "主世界-116": {
+      "version": "71fc85ebc9b0",
+      "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；模拟起级 outside；粗级补色",
+      "license": "LicenseRef-Minecraft-Derived",
+      "visibility": "发布",
+      "fileCount": 779,
+      "size": 250181112,
+      "manifestSha256": "616e1ddd8c2f42286edd9d69a709cad5b292ece8fb321a9e533d849510bd44d0",
+      "trimmed": {
+        "version": "4e96db0ec0d6",
+        "from": "71fc85ebc9b0",
+        "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
+        "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
+        "manifestSha256": "47e4ed00d652ecbfc216b68290e10ea9f00427b555f6e7cead3b7c0fb7e0f4cb",
+        "fileCount": 781,
+        "size": 85354277
+      },
+      "activePolicy": "copy",
+      "policies": {
+        "copy": {
+          "version": "ddf19fb0a9c4",
+          "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；存档边外照抄；粗级补色",
+          "license": "LicenseRef-Minecraft-Derived",
+          "visibility": "发布",
+          "fileCount": 779,
+          "size": 253299053,
+          "manifestSha256": "638b655d4115d303c49987597fdf3f8d84c872255e6a7a3f921ea7f833af2997",
+          "trimmed": {
+            "version": "ac08ce551f25",
+            "from": "ddf19fb0a9c4",
+            "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
+            "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
+            "manifestSha256": "02599e9d1f167e74fa15abefbda667bb20db0451d922d0a74fefbc7188aabbdd",
+            "fileCount": 781,
+            "size": 88691034
           }
         }
       }
