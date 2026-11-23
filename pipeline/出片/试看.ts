@@ -16,7 +16,7 @@ import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segOutputWindow, segPictureParams, type FilmPiece } from '../渲/段产物.ts';
-import { filmProfile, frameTimeoutMs } from '../渲/设置.ts';
+import { encoderArgsOverride, filmProfile, frameTimeoutMs } from '../渲/设置.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 /** 试看片的耗时另记一个标签，不混进切片的预计耗时（render:…） */
@@ -83,6 +83,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
             jpegQuality: p.jpegQuality,
             scale: p.scale,
             concurrency: p.concurrency,
+            ffmpegOverride: encoderArgsOverride(p),
             timeoutInMilliseconds: frameTimeoutMs,
             overwrite: true,
             ...hooks,

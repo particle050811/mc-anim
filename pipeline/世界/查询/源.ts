@@ -112,7 +112,7 @@ export class PackBlockSource implements BlockSource {
     this.lib = voxelLib;
     this.description = description;
     this.packageInfo = JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as PackageInfo;
-    if (this.packageInfo.version !== voxelLib.sectionPack.formatVersion) throw new Error(`地形包是格式 ${this.packageInfo.version}，只读格式 ${voxelLib.sectionPack.formatVersion}：anim assets pull，或 anim world transcode`);
+    if (!voxelLib.sectionPack.isReadableFormat(this.packageInfo.version)) throw new Error(`地形包是格式 ${this.packageInfo.version}，只读格式 ${voxelLib.sectionPack.formatVersion}、${voxelLib.sectionPack.seabedFormatVersion}：anim assets pull，或 anim world transcode`);
     this.model = readModel(fs.readFileSync(path.join(dir, modelFileName)));
   }
 

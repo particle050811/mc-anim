@@ -12,7 +12,7 @@ import fieryPillarFrames from '../../../粒子帧/goety/fiery_pillar.ts';
 import burningFrames from '../../../粒子帧/goety/burning.ts';
 import rainFrames from '../../../粒子帧/minecraft/rain.ts';
 import frostFlowerFrames from '../../../粒子帧/goety_revelation/frost_flower.ts';
-// 落尘照手抄的 generic_0～7：原版 falling_dust.json 是 7→0（看过的画面为准，没跟定义）
+// 落尘照手抄的 generic_0～7：原版 falling_dust.json 是 7→0（看过的画面为准，没跟定义；用户 11-23 定留现状）
 import sand0Png from 'asset:贴图/特效/粒子/generic_0';
 import sand1Png from 'asset:贴图/特效/粒子/generic_1';
 import sand2Png from 'asset:贴图/特效/粒子/generic_2';

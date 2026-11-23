@@ -8,6 +8,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { entityTexture } from './贴图方盒.tsx';
+import { entityMaterial as sharedEntityMaterial } from './实体材质.ts';
 import type { Png } from './贴图.ts';
 
 export type EntityCube = { uv: number[]; from: number[]; size: number[]; grow: number[]; mirror: boolean };
@@ -18,7 +19,7 @@ export type EntityModelData = { texSize: number[]; root: EntityPart };
 export type PartPose = { rot?: number[]; offset?: number[]; hide?: boolean; scale?: number[] };
 // 叠加的发光层（原版 WardenEmissiveLayer 那种）：同一套模型和姿态再画一遍、换一张贴图，只画 parts 里这些部件**自己的**方盒（子部件不在列表里就不画）。
 // 材质照 RenderType.entityTranslucentEmissive：全亮、不受场景光和亮度图影响，只乘原版实体的方向明暗（`minecraft_mix_light`），
-// 半透明、不写深度、两面都画；贴图 alpha < 0.1 丢掉，再乘层的 alpha，alpha ≤ 0 时不画
+// 半透明、不写深度、两面都画；贴图 alpha < 0.1 丢掉，再乘层的 alpha，alpha ≤ 0 时不画（实体材质.ts 的原版光照 + 叠层）
 export type EntityLayer = { tex: Png; alpha: number; parts: string[] };
 
 // 一个方盒的面：照 ModelPart.Cube 的构造函数（1.20.1）
@@ -150,63 +151,6 @@ const material = (tex: Png, opts: MatOpts) => {
   return mat;
 };
 
-// 原版实体光照的材质：MeshBasicMaterial（不受场景光）+ 着色器里照原版算法上色：
-// 贴图颜色（sRGB 数值）× 方向明暗 `minecraft_mix_light` × 亮度（亮度图），直接在 sRGB 数值上乘（线性空间里乘的话深色贴图偏暗，监守者这种近黑贴图差得明显）。
-// 两种用法：
-// - 发光层（见 `EntityLayer`）：照 entity_translucent_emissive，亮度恒 1，半透明、不写深度；alphaTest 0.1 对的是贴图 alpha，层的 alpha 在其后再乘（和 .fsh 一样）。
-//   polygonOffset：和本体是同一份几何、本体可能是另一套着色器，深度差最后一位会闪，往镜头拉一点。
-// - 本体（`EntityModel` 的 `mcLight`）：照 entity_cutout_no_cull，亮度 = mcLight（1 = 夜视 / 满亮度），alpha < 0.1 镂空。
-const MC_LIGHT0 = new THREE.Vector3(0.2, 1, -0.7).normalize();
-const MC_LIGHT1 = new THREE.Vector3(-0.2, 1, 0.7).normalize();
-const mcMatCache = new Map<string, THREE.Material>();
-const mcMaterial = (tex: Png, opts: { layer: boolean; alpha: number; bright: number; hurt?: number }) => {
-  const map = entityTexture(tex);
-  const alpha = Math.round(opts.alpha * 1000) / 1000;
-  const bright = Math.round(opts.bright * 1000) / 1000;
-  const hurtMix = Math.round((opts.hurt ?? 0) * HURT_MIX * 1000) / 1000;
-  const key = `${map.uuid}|${opts.layer}|${alpha}|${bright}|${hurtMix}`;
-  let mat = mcMatCache.get(key);
-  if (!mat) {
-    const see = opts.layer || alpha < 1;
-    const mm = new THREE.MeshBasicMaterial({
-      map,
-      alphaTest: 0.1,
-      transparent: see,
-      depthWrite: !see,
-      side: THREE.DoubleSide,
-      ...(opts.layer ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
-    });
-    mm.onBeforeCompile = (shader) => {
-      shader.uniforms.mcLight0 = { value: MC_LIGHT0 };
-      shader.uniforms.mcLight1 = { value: MC_LIGHT1 };
-      shader.uniforms.mcAlpha = { value: alpha };
-      shader.uniforms.mcBright = { value: bright };
-      shader.uniforms.mcHurt = { value: hurtMix };
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vMcNormal;')
-        .replace('#include <begin_vertex>', 'vMcNormal = normalize( mat3( modelMatrix ) * normal );\n#include <begin_vertex>');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vMcNormal;\nuniform vec3 mcLight0;\nuniform vec3 mcLight1;\nuniform float mcAlpha;\nuniform float mcBright;\nuniform float mcHurt;')
-        .replace(
-          '#include <opaque_fragment>',
-          [
-            'vec3 mcN = normalize( vMcNormal );',
-            'float mcShade = min( 1.0, ( max( 0.0, dot( mcLight0, mcN ) ) + max( 0.0, dot( mcLight1, mcN ) ) ) * 0.6 + 0.4 ) * mcBright;',
-            // 受伤变红：和原版一样在 sRGB 数值上先往纯红拉（mix(overlay, color, overlay.a)），再乘光照
-            'outgoingLight = sRGBTransferEOTF( vec4( mix( sRGBTransferOETF( vec4( outgoingLight, 1.0 ) ).rgb, vec3( 1.0, 0.0, 0.0 ), mcHurt ) * mcShade, 1.0 ) ).rgb;',
-            'diffuseColor.a *= mcAlpha;',
-            '#include <opaque_fragment>',
-          ].join('\n'),
-        );
-    };
-    // 着色器代码都一样，只是 uniform 不同：材质按 alpha、亮度分开，程序共用
-    mm.customProgramCacheKey = () => 'mc-entity-light';
-    mat = mm;
-    mcMatCache.set(key, mat);
-  }
-  return mat;
-};
-
 // 附魔光泽（用户 10-12 要边城卫兵穿附魔钻石甲），照 1.20.1 客户端 jar 反汇编和着色器原文：
 // - RenderType.armorEntityGlint：贴图 misc/enchanted_glint_entity.png（128×128），线性过滤、重复平铺；深度 EQUAL、不写深度，只叠在盔甲本身画出来的像素上。
 // - 滚动（RenderStateShard.setupGlintTexturing，scale = 0.16）：i = 毫秒 × glintSpeed（默认 0.5）× 8；f = (i mod 110000) / 110000，f1 = (i mod 30000) / 30000；
@@ -286,7 +230,7 @@ const Part: React.FC<{
       {part.cubes.length > 0 && <mesh geometry={geo} material={mat} castShadow receiveShadow />}
       {layers &&
         part.cubes.length > 0 &&
-        layers.map((l, i) => (l.alpha > 0 && l.parts.includes(part.name) ? <mesh key={`layer${i}`} geometry={geo} material={mcMaterial(l.tex, { layer: true, alpha: l.alpha, bright: 1 })} /> : null))}
+        layers.map((l, i) => (l.alpha > 0 && l.parts.includes(part.name) ? <mesh key={`layer${i}`} geometry={geo} material={sharedEntityMaterial(entityTexture(l.tex), { lighting: 1, opacity: l.alpha, overlay: true })} /> : null))}
       {part.children.map((c, i) => (
         <Part key={i} part={c} tex={tex} texSize={texSize} pose={pose} attach={attach} mat={mat} layers={layers} />
       ))}
@@ -300,7 +244,7 @@ export const MODEL_TO_ENTITY = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0
 
 // scale：渲染器里额外的缩放（冰雪女王 1.2 这种），绕脚底缩放，和游戏一致
 // layers：叠加的发光层（见 EntityLayer），按数组顺序画（和游戏里加层的顺序一致）；不给 = 不画
-// mcLight：给了就照原版实体的光照画本体、不受场景光影响（见 `mcMaterial`）：值是亮度图亮度 0～1，1 = 夜视 / 满亮度；这时 emissive、color 不起作用（alphaTest 固定 0.1），受伤 照样起作用。不给 = 用场景光（MeshStandardMaterial）
+// mcLight：给了就照原版实体的光照画本体、不受场景光影响（实体材质.ts 的原版光照，照 entity_cutout_no_cull）：值是亮度图亮度 0～1，1 = 夜视 / 满亮度；这时 emissive、color 不起作用（alphaTest 固定 0.1），受伤 照样起作用。不给 = 用场景光（MeshStandardMaterial）
 // 受伤：原版受伤 / 死亡时的变红，0～1（见 HURT_MIX）
 // 附魔：给了就在本体上叠附魔光泽（见 GLINT）：tex 是 enchanted_glint_entity 贴图，秒 是滚动用的时钟；只在不给 mcLight 时起作用
 export const EntityModel: React.FC<{
@@ -329,7 +273,7 @@ export const EntityModel: React.FC<{
     ? glint.m
     : mcLight === undefined
       ? material(tex, { emissive, opacity, alphaTest, color, hurt })
-      : mcMaterial(tex, { layer: false, alpha: opacity, bright: mcLight, hurt });
+      : sharedEntityMaterial(entityTexture(tex), { lighting: mcLight, opacity, hurt });
   return (
     <group scale={scale}>
       <group position={[0, 0, 1.501]}>

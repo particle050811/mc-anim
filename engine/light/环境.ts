@@ -170,7 +170,7 @@ export const dawnDuskColor = (skyAngle: number): [number, number, number, number
 /** 实际用的游戏时间：维度固定的取固定时刻 */
 export const effectiveGameTime = (e: EnvDescription): number | null => e.dimension.fixedGameTime ?? e.gameTime ?? null;
 
-// 按时刻算灯时太阳贴着地平线淡出、换成月光的那一段（仰角正弦），和月光对日光的比例：暂定，没对过游戏
+// 按时刻算灯时太阳贴着地平线淡出、换成月光的那一段（仰角正弦），和月光对日光的比例：没对过游戏，用户 11-23 定按现在的值
 const horizonFade: [number, number] = [-0.03, 0.1];
 export const moonRatio = 0.1;
 

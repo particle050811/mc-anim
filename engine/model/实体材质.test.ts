@@ -20,6 +20,15 @@ describe('实体材质', () => {
     expect(entityMaterial(dummyTexture, { lighting: 1 }).alphaTest).toBe(0.1);
     const halfOpacityMaterial = entityMaterial(dummyTexture, { opacity: 0.5 });
     expect([halfOpacityMaterial.transparent, halfOpacityMaterial.depthWrite, halfOpacityMaterial.opacity]).toEqual([true, false, 0.5]);
+    // 原版光照：透明度在着色器里镂空之后乘，material.opacity 留 1
+    const vanillaHalf = entityMaterial(dummyTexture, { lighting: 1, opacity: 0.5 });
+    expect([vanillaHalf.transparent, vanillaHalf.depthWrite, vanillaHalf.opacity]).toEqual([true, false, 1]);
+  });
+
+  it('叠层：总是半透明、不写深度、往镜头拉', () => {
+    const layer = entityMaterial(dummyTexture, { lighting: 1, overlay: true });
+    expect(layer).not.toBe(entityMaterial(dummyTexture, { lighting: 1 }));
+    expect([layer.transparent, layer.depthWrite, layer.polygonOffset, layer.polygonOffsetFactor, layer.polygonOffsetUnits]).toEqual([true, false, true, -1, -1]);
   });
 
   it('原版实体光照：顶面满亮、底面 0.4、竖直面约 0.74', () => {

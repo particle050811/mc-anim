@@ -10,18 +10,9 @@ import { GroundDecal } from '../地面贴花.tsx';
 import { faceMaterial, type RgbColor } from '../材质.ts';
 import { sequenceFrame } from '../面片.tsx';
 import type { ParticleSpawn } from '../粒子.tsx';
-import circleExplode1Png from 'asset:贴图/法术/goety/particle/circle_explode1';
-import circleExplode2Png from 'asset:贴图/法术/goety/particle/circle_explode2';
-import circleExplode3Png from 'asset:贴图/法术/goety/particle/circle_explode3';
-import circleExplode4Png from 'asset:贴图/法术/goety/particle/circle_explode4';
-import circleExplode5Png from 'asset:贴图/法术/goety/particle/circle_explode5';
-import circleExplode6Png from 'asset:贴图/法术/goety/particle/circle_explode6';
-import circleExplode7Png from 'asset:贴图/法术/goety/particle/circle_explode7';
-import circleExplode8Png from 'asset:贴图/法术/goety/particle/circle_explode8';
 import fogCloudPng from 'asset:贴图/法术/goety/particle/fog_cloud';
 import { mulberry32 } from '@engine/core/数学.ts';
-
-const ringFrames = [circleExplode1Png, circleExplode2Png, circleExplode3Png, circleExplode4Png, circleExplode5Png, circleExplode6Png, circleExplode7Png, circleExplode8Png].map(png);
+import ringFrames from '../../../../粒子帧/goety/circle_explode.ts';
 
 /** 刻 = 这个粒子出生后的刻（带小数） */
 export const SphereBurst: React.FC<{ 位: Vec3; 刻: number; 色: RgbColor; 尺寸: number; 速?: number }> = ({ 位: pos, 刻: tick, 色: color, 尺寸: size, 速: speed = 1 }) => {

@@ -1,10 +1,11 @@
-// 实体材质：原版实体渲染的四样效果，按选项挑一个（同选项共用一份材质）。给 基岩实体.tsx 用，以后 Java 实体模型也可以换过来。
+// 实体材质：原版实体渲染的四样效果，按选项挑一个（同选项共用一份材质）。基岩实体.tsx、实体模型.tsx（原版光照的本体和发光层）、魔法酒狐.tsx（发光骨骼）用。
 // - 受伤变红：原版 OverlayTexture，贴图颜色（sRGB 数值）往纯红拉 1 − 0xB2/255（见 贴图方盒.tsx 的 HURT_OVERLAY），这里 0～1 按比例给。
 // - 光照 '场景'：MeshStandardMaterial 受场景灯光（和 基岩模型.tsx 自带的材质一样：roughness 0.9、镂空 0.5、双面）。
 // - 光照 数：原版实体光照 minecraft_mix_light（两盏固定方向光，在 sRGB 数值上乘）× 亮度图亮度（1 = 满亮度 / 夜视），不受场景光。
 // - 发光：满亮度、不受光、不过色调映射，画出来就是贴图原色（TLM 的 ysmGlow 骨骼、原版 eyes 层）。
-// - 透明度 < 1：半透明、不写深度（原版 entity_translucent）。
-// 着色器和 实体模型.tsx 的 mcMaterial、魔法酒狐.tsx 的发光材质同一套算法；那两处迁移期不动（改了已有段的指纹会变），以后统一到这里（docs/待办.md）。
+// - 透明度 < 1：半透明、不写深度（原版 entity_translucent）。原版光照时照原版着色器先按贴图 alpha 镂空、再乘透明度（1.20.1 的 .fsh 原文）；
+//   场景光、发光是 three 的 opacity，先乘再比镂空。
+// - 叠层：同一份几何上再画一遍的层（原版 WardenEmissiveLayer 那种），总是半透明、不写深度；本体可能是另一套着色器，深度差最后一位会闪，polygonOffset 往镜头拉一点。
 import * as THREE from 'three';
 
 export type EntityLighting = '场景' | number;
@@ -17,6 +18,8 @@ export type EntityMaterialOptions = {
   glow?: boolean;
   /** 1（默认）= 镂空不透明；< 1 半透明 */
   opacity?: number;
+  /** 叠在同一份几何上的层：半透明、不写深度、polygonOffset（见文件头） */
+  overlay?: boolean;
   /** 贴图 alpha 低于它的像素镂空；默认场景光 0.5（同 基岩模型.tsx）、原版光照和发光 0.1（同原版着色器） */
   镂空?: number;
 };
@@ -37,7 +40,7 @@ const inject = (mat: THREE.Material, uniforms: Record<string, { value: unknown }
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform float mcHurt;\n${vanillaLighting ? 'varying vec3 vMcNormal;\nuniform vec3 mcLight0;\nuniform vec3 mcLight1;\nuniform float mcBright;' : ''}`,
+        `#include <common>\nuniform float mcHurt;\n${vanillaLighting ? 'varying vec3 vMcNormal;\nuniform vec3 mcLight0;\nuniform vec3 mcLight1;\nuniform float mcBright;\nuniform float mcAlpha;' : ''}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -50,6 +53,8 @@ const inject = (mat: THREE.Material, uniforms: Record<string, { value: unknown }
           'vec3 mcN = normalize( vMcNormal );',
           'float mcShade = min( 1.0, ( max( 0.0, dot( mcLight0, mcN ) ) + max( 0.0, dot( mcLight1, mcN ) ) ) * 0.6 + 0.4 ) * mcBright;',
           'outgoingLight = sRGBTransferEOTF( vec4( sRGBTransferOETF( vec4( outgoingLight, 1.0 ) ).rgb * mcShade, 1.0 ) ).rgb;',
+          // 透明度在镂空之后乘（原版 .fsh：贴图 alpha < 0.1 丢掉，再乘顶点色）
+          'diffuseColor.a *= mcAlpha;',
           '#include <opaque_fragment>',
         ].join('\n'),
       );
@@ -111,15 +116,23 @@ export const entityMaterial = (texture: THREE.Texture, options: EntityMaterialOp
   const lighting: EntityLighting = options.glow ? 1 : (options.lighting ?? '场景');
   const sceneLight = lighting === '场景' && !options.glow;
   const cutout = options.镂空 ?? (sceneLight ? 0.5 : 0.1);
-  const cacheKey = [texture.uuid, hurtLevel, opacity, options.glow ? '发光' : lighting === '场景' ? '场景' : roundMilli(lighting), cutout].join('|');
+  const cacheKey = [texture.uuid, hurtLevel, opacity, options.glow ? '发光' : lighting === '场景' ? '场景' : roundMilli(lighting), cutout, options.overlay ? '叠层' : ''].join('|');
   let mat = materialCache.get(cacheKey);
   if (mat) {
     materialCache.delete(cacheKey);
     materialCache.set(cacheKey, mat);
     return mat;
   }
-  const transparent = opacity < 1;
-  const sharedParams = { map: texture, alphaTest: cutout, side: THREE.DoubleSide, transparent: transparent, opacity: opacity, depthWrite: !transparent };
+  const transparent = opacity < 1 || !!options.overlay;
+  const sharedParams = {
+    map: texture,
+    alphaTest: cutout,
+    side: THREE.DoubleSide,
+    transparent: transparent,
+    opacity: opacity,
+    depthWrite: !transparent,
+    ...(options.overlay ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
+  };
   const hurtUniform = { mcHurt: { value: hurtLevel } };
   if (sceneLight) {
     mat = new THREE.MeshStandardMaterial({ ...sharedParams, roughness: 0.9 });
@@ -128,8 +141,9 @@ export const entityMaterial = (texture: THREE.Texture, options: EntityMaterialOp
     mat = new THREE.MeshBasicMaterial({ ...sharedParams, toneMapped: false });
     if (hurtLevel > 0) inject(mat, hurtUniform, false, '实体-发光-受伤');
   } else {
-    mat = new THREE.MeshBasicMaterial(sharedParams);
-    inject(mat, { ...hurtUniform, mcLight0: { value: MC_LIGHT0 }, mcLight1: { value: MC_LIGHT1 }, mcBright: { value: roundMilli(lighting as number) } }, true, '实体-原版光照');
+    // 透明度走 uniform、在镂空之后乘（见文件头），material.opacity 留 1
+    mat = new THREE.MeshBasicMaterial({ ...sharedParams, opacity: 1 });
+    inject(mat, { ...hurtUniform, mcLight0: { value: MC_LIGHT0 }, mcLight1: { value: MC_LIGHT1 }, mcBright: { value: roundMilli(lighting as number) }, mcAlpha: { value: opacity } }, true, '实体-原版光照');
   }
   materialCache.set(cacheKey, mat);
   if (materialCache.size > limit) releaseKey(materialCache.keys().next().value!);

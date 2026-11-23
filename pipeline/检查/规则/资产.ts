@@ -1,5 +1,5 @@
 import { terrainPolicies } from '../../世界/版本.ts';
-import { readModel, modelFileName, sectionFormatVersion } from '../../../engine/voxel/区段模型.ts';
+import { readModel, modelFileName, sectionFormatVersion, seabedFormatVersion, isReadableFormat } from '../../../engine/voxel/区段模型.ts';
 // 资产：资产表字段齐全（许可是 SPDX 表达式）、资产表和资产锁一一对应、可见性私有的在 私有/ 库；
 // 共用表锁（assets/）并上本作品的表锁（<作品>/资产表/、<作品>/资产锁/）：同一个 id 只登记在一侧，锁写在登记它的那一侧；
 // 代码里 asset:、cue、台词表、角色包引用的 id 都已登记；段声明的地形包登记了版本；公开构建（渲染代码，私有作品自己的目录除外）的闭包里没有私有资产。
@@ -26,6 +26,7 @@ import { releaseLockName } from '../../分发/发布锁.ts';
 import { lacksAudioMetadata } from '../../资产/补量.ts';
 import { parseManifest } from '../../取材/清单.ts';
 import { generatedFiles, buildSourceTable, checkParticleFrames } from '../../取材/粒子帧.ts';
+import { checkBlockTableSupersets } from '../方块表超集.ts';
 
 /**
  * 搬来的代码还没改走 cue 的私有资产：import 那一行往上连着的 import 块顶上写一行「// 待迁移（私有资产）：原因」，算待迁移、不算违规。
@@ -246,7 +247,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
   const depGraph = await c.depGraph();
   if (depGraph.errors.length) report.错(`依赖图不全（打包失败 ${depGraph.errors.length} 处，见 结构），打不进包的文件里引的 asset: 和私有资产没查到，修好再跑一遍`);
   const privateWork = c.isWorkPrivate;
-  if (privateWork) report.skipped.push(`${c.workDir} 被 .gitignore 挡住、是私有作品，它目录里 import 私有资产不查（不进公开构建）`);
+  if (privateWork) report.skipped.push(`${c.workDir} ${c.externalWorkRoot ? '是外部作品（不在本仓库）' : '被 .gitignore 挡住'}、是私有作品，它目录里 import 私有资产不查（不进公开构建）`);
   for (const [file, ids] of depGraph.asset) {
     for (const id of ids) {
       const e = findAsset(id, 'asset:', file);
@@ -267,10 +268,13 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     const q = parseManifest(c.读('sourcing/extract.toml'), c.读('sourcing/jars.toml'));
     const dataRoot = c.dataRoot ?? configDataRoot();
     for (const [f, detail] of checkParticleFrames(c.root, c.absPath(c.workDir), sides, buildSourceTable(q, { ...sides.共用, ...sides.作品 }), (e) => fs.readFileSync(bytesPath(e, dataRoot), 'utf8'))) {
-      const relPath = path.relative(c.root, f).split(path.sep).join('/');
+      const relPath = c.相对(f);
       report.错(`${relPath}：${detail}`, relPath);
     }
   }
+
+  // 作品换用的附加方块表是全局表的超集（全局已有的号、状态不变）
+  checkBlockTableSupersets(c, report, lockPair.共用);
 
   // 段声明的地形、cue 里的资产
   const registered = (c.readJson('assets/地形版本.json') ?? {}) as TerrainTable;
@@ -356,7 +360,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     if (chunkFiles.length) {
       try {
         const info = JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { version: number; coarsestLevel?: number; tileHeaderMax?: number };
-        if (info.version !== sectionFormatVersion) throw new Error(`格式 ${info.version} 不是现行格式 ${sectionFormatVersion}：anim world transcode`);
+        if (!isReadableFormat(info.version)) throw new Error(`格式 ${info.version} 不是现行格式 ${sectionFormatVersion}、${seabedFormatVersion}：anim world transcode`);
         if (!Number.isInteger(info.coarsestLevel) || !Number.isInteger(info.tileHeaderMax)) throw new Error('包.json 缺 coarsestLevel 或 tileHeaderMax');
         if (!fs.existsSync(path.join(dir, '粗图.bin.gz'))) throw new Error('没有 粗图.bin.gz');
         readModel(fs.readFileSync(path.join(dir, modelFileName)));
@@ -365,7 +369,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
         for (const f of chunkFiles) {
           const fd = fs.openSync(path.join(dir, f), 'r'), h = Buffer.alloc(24);
           try { fs.readSync(fd, h, 0, 24, 0); } finally { fs.closeSync(fd); }
-          if (h.readUInt32LE(0) !== 0x4b51434d || h.readUInt32LE(4) !== sectionFormatVersion) throw new Error(`${f} 不是格式 ${sectionFormatVersion} 的块文件`);
+          if (h.readUInt32LE(0) !== 0x4b51434d || h.readUInt32LE(4) !== info.version) throw new Error(`${f} 不是格式 ${info.version}（包.json 的格式）的块文件`);
           if (h[20] !== info.coarsestLevel) throw new Error(`${f} 的最粗级 ${h[20]} 和 包.json 的 ${info.coarsestLevel} 不一样`);
           headerMax = Math.max(headerMax, h.readUInt32LE(16));
         }

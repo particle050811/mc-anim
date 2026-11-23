@@ -11,7 +11,7 @@ import path from 'node:path';
 import type { PackageInfo, TrimInfo } from '../../../engine/voxel/区段包.ts';
 import { loadVoxelLib } from '../体素库.ts';
 import { decodeTileFile, readTileIndex } from '../烘焙/读区段.ts';
-import { tileHeaderMaxOf } from '../烘焙/包信息.ts';
+import { tileHeadsOf } from '../烘焙/包信息.ts';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
 import { packManifest, release, newStaging, versionDir, readTerrainTable, terrainTablePath, type TerrainRecord, type TrimmedRecord } from '../版本.ts';
 
@@ -78,12 +78,12 @@ export const writeTrimmed = async (fullDir: string, full: FullRecordFile, table:
     const buf = fs.readFileSync(src), index = decodeTileFile(voxelLib, src, buf);
     // encodeTile 按级、级内项号排，和完整包里的先后一样，挨着的区段还挨着（页面并成一次 Range）
     const kept = [...P.tileSections(index)].filter((s) => want.has(sectionKey(s.id))).map((s) => ({ id: s.id, bytes: buf.subarray(s.off, s.off + s.len) }));
-    fs.writeFileSync(path.join(to, f), Buffer.concat(P.encodeTile(ti, tj, index.coarsestLevel, kept)));
+    fs.writeFileSync(path.join(to, f), Buffer.concat(P.encodeTile(ti, tj, index.coarsestLevel, kept, index.version)));
   }
   const info = JSON.parse(fs.readFileSync(path.join(fullDir, '包.json'), 'utf8')) as PackageInfo;
   if (info.trim) throw new Error(`${fullDir} 已经是裁过的包（从 ${info.trim.from} 裁），要从完整包裁`);
   const trim: TrimInfo = { from: fullVersion, keepSha256, method };
-  fs.writeFileSync(path.join(to, '包.json'), JSON.stringify({ ...info, tileHeaderMax: tileHeaderMaxOf(voxelLib, to), trim }));
+  fs.writeFileSync(path.join(to, '包.json'), JSON.stringify({ ...info, tileHeaderMax: tileHeadsOf(voxelLib, to).max, trim }));
   fs.writeFileSync(path.join(to, keepFileName), text);
   fs.writeFileSync(path.join(to, fullRecordFileName), `${JSON.stringify(full, null, 2)}\n`);
   return keepSha256;
@@ -99,7 +99,7 @@ export const compareTrimmed = async (fullDir: string, trimDir: string): Promise<
   const want = new Set(keepText.split('\n').filter(Boolean).map((l) => l.split('\t').join('|')));
   const info = JSON.parse(fs.readFileSync(path.join(trimDir, '包.json'), 'utf8')) as PackageInfo;
   if (info.trim?.keepSha256 !== sha256(keepText)) problems.push(`包.json 记的留表 sha256 和 ${keepFileName} 对不上`);
-  if (info.tileHeaderMax !== tileHeaderMaxOf(voxelLib, trimDir)) problems.push(`包.json 的 tileHeaderMax ${info.tileHeaderMax} 不是裁过的块头里最长的`);
+  if (info.tileHeaderMax !== tileHeadsOf(voxelLib, trimDir).max) problems.push(`包.json 的 tileHeaderMax ${info.tileHeaderMax} 不是裁过的块头里最长的`);
   const { trim: _trim, tileHeaderMax: _a, ...rest } = info;
   const { tileHeaderMax: _b, ...fullRest } = JSON.parse(fs.readFileSync(path.join(fullDir, '包.json'), 'utf8')) as PackageInfo;
   if (JSON.stringify(rest) !== JSON.stringify(fullRest)) problems.push('包.json 除了 trim、tileHeaderMax 和完整包的不一样');

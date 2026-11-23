@@ -1,16 +1,19 @@
 // 魔法酒狐：照抄车万女仆（TLM）1.5.3 内置的 geckolib 模型 winefox_magical，戴贴图 _3（百花），几何、贴图都是模组里的原样。
 // 来源：取材配方「魔法酒狐模型」从 touhoulittlemaid-1.5.3 jar 导出成 模型/角色/魔法酒狐、贴图/角色/魔法酒狐/百花（去掉了 FOX、gui、molang*）。
 // 动作数值抄同一个 jar 的 geckolib/animation/winefox_magical.main.animation.json：显隐取 pre_parallel0/1，坐姿取 sit，法杖浮动取 pre_parallel1，三个环取 parallel5。
+// 播放器版（核对-基岩动画）像素和这份一样，只差眨眼冲过头那一帧；用户 11-23 定不整只换过去，这份手抄版留着。
 // 大小：TLM 按 maid_model.json 的 render_entity_scale 0.65 缩放（不是九胡 YSM 的 0.7）。
 // 默认状态照隐世之境结构里那只女仆：坐着（Sitting 1）、戴着头盔（所以魔女帽显示、狐耳藏起来）、背后法杖显示。
 // 坐标和 骨架.tsx 的 `Figure` 一致：原点在脚底，Z 朝上，朝向 +Y，右手在 +X。模型自带 0.7、1.48 像素的原点偏移，游戏里也是这样画的，不补。
 // 逐面 UV、负的 uv_size 照 基岩模型.tsx 原样画就和游戏一样（取法和 GeckoLib 逐面相同，坐姿和游戏截图叠在一起也对得上），所以加载时不改写 json。
 // 坑：厚度为 0 的片，基岩模型.tsx 留 up、north 面，游戏里后画的 down、south 盖在上面；这个模型里两面贴图不同的只在平时藏着的魔法阵和手持法杖上。
-import React, { useLayoutEffect, useRef } from 'react';
-import * as THREE from 'three';
+import React from 'react';
 import { sampleV, type VKey } from '../../engine/anim/anim.ts';
 import type { V3 } from '../../engine/model/parts.tsx';
-import { type BedrockBone, type BedrockModel, BedrockModelView, type BonePose } from '../../engine/model/基岩模型.tsx';
+import { type BedrockModel, BedrockModelView, type BonePose } from '../../engine/model/基岩模型.tsx';
+import { splitByGlow, SwapMaterial } from '../../engine/model/基岩实体.tsx';
+import { entityMaterial } from '../../engine/model/实体材质.ts';
+import { entityTexture } from '../../engine/model/贴图方盒.tsx';
 import type { FigurePose } from './骨架.tsx';
 import { png } from '../../engine/model/贴图.ts';
 import { magicalWineFoxMotion, type MagicalWineFoxExpression } from './魔法酒狐动作.ts';
@@ -23,44 +26,19 @@ const MODEL = { ...(raw as unknown as object), texture: png(skin) } as unknown a
 // 发光：TLM 的 GeoBone.glow 是「骨骼名以 ysmGlow 开头」，IGeoRenderer.renderRecursively 只给这根骨骼自己的方块用满亮度
 // LightTexture.pack(15, 15)，画子骨骼时传回原来的光照（javap 反汇编）。所以按骨骼自己的名字拆，不往下传：
 // 眼珠高光 RightEyeDot、LeftEyeDot 和 LongLeftHair 挂在 ysmGlow 骨骼下面，游戏里照常受光。
-// 模型拆成两份、各画一个 BedrockModelView，同一张姿势表：主体去掉 ysmGlow 骨骼的方块，发光那份只留它们（加上祖先骨骼，变换才对）。
-// 不改 engine/model/基岩模型.tsx 的材质：迁移期改了，用到它的应力转动段指纹都会变。旧项目退役以后再把发光并进去（docs/待办.md）。
-const isGlow = (name: string) => name.startsWith('ysmGlow');
-const BODY: BedrockModel = { ...MODEL, bones: MODEL.bones.map((b) => (isGlow(b.name) ? { ...b, cubes: undefined } : b)) };
-const GLOW: BedrockModel = (() => {
-  const parent = new Map(MODEL.bones.map((b) => [b.name, b.parent]));
-  const keep = new Set<string>();
-  for (const b of MODEL.bones) {
-    if (!isGlow(b.name) || !b.cubes?.length) continue;
-    for (let n: string | undefined = b.name; n && !keep.has(n); n = parent.get(n)) keep.add(n);
-  }
-  const bones: BedrockBone[] = MODEL.bones.filter((b) => keep.has(b.name)).map((b) => (isGlow(b.name) ? b : { ...b, cubes: undefined }));
-  return { ...MODEL, bones };
-})();
+// 模型拆成两份（基岩实体.tsx 的 splitByGlow）、各画一个 BedrockModelView，同一张姿势表：主体去掉 ysmGlow 骨骼的方块，发光那份只留它们（加上祖先骨骼，变换才对）。
+// 主体用 基岩模型.tsx 自己的受光材质（不换成 实体材质.ts 的场景光：两者参数一样，换了只多一层）。
+const { bodyPart: BODY, glowModel: GLOW } = splitByGlow(MODEL);
+const TEXTURE = entityTexture(MODEL.texture);
 
-// 发光那份的材质：同一张贴图，不受场景灯光、不过色调映射，画出来就是贴图原色（对应游戏里亮度图拉满）。
+// 发光那份的材质：实体材质.ts 的发光（不受场景灯光、不过色调映射，画出来就是贴图原色，对应游戏里亮度图拉满），镂空照 基岩模型.tsx 的 0.5。
 // 游戏里满亮度的面还乘实体的两盏方向光（minecraft_mix_light），竖直面只剩贴图色的 0.74 左右（游戏截图里眼睛的三种颜色核过）；这里不做，整块按贴图原色画。
-const glowMats = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
-const glowMaterial = (map: THREE.Texture) => {
-  let mat = glowMats.get(map);
-  if (!mat) glowMats.set(map, (mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false })));
-  return mat;
-};
-
-// 套住发光那份：每次提交后把里面的 mesh 换成满亮度材质，关掉发光就换回原来受光的材质。
-// 不写依赖、每次都跑：显隐一变会挂上新的 mesh，它们拿到的还是 基岩模型.tsx 建的受光材质。重复跑结果一样。
-const GlowLayer: React.FC<{ isBright: boolean; children: React.ReactNode }> = ({ isBright, children }) => {
-  const ref = useRef<THREE.Group>(null);
-  useLayoutEffect(() => {
-    ref.current?.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const lit = (mesh.userData.litMaterial ??= mesh.material) as THREE.MeshStandardMaterial;
-      mesh.material = isBright && lit.map ? glowMaterial(lit.map) : lit;
-    });
-  });
-  return <group ref={ref}>{children}</group>;
-};
+// 套住发光那份（基岩实体.tsx 的 SwapMaterial）：每次提交后把里面的 mesh 换成满亮度材质，关掉发光就换回原来受光的材质。魔法酒狐新动作组件.tsx 的叠加模型也用它
+export const WineFoxGlow: React.FC<{ isBright: boolean; children: React.ReactNode }> = ({ isBright, children }) => (
+  <SwapMaterial 贴图={TEXTURE} 取={(original) => (isBright ? entityMaterial(TEXTURE, { glow: true, 镂空: 0.5 }) : original)}>
+    {children}
+  </SwapMaterial>
+);
 
 export const MAGICAL_WINE_FOX = {
   scale: 0.65 / 16, // 一像素是多少格
@@ -232,9 +210,11 @@ export const MagicalWineFox: React.FC<{
           pose={bones}
           attach={rightHand ? { RightHandLocator: rightHand } : undefined}
         />
-        <GlowLayer isBright={glow}>
-          <BedrockModelView model={GLOW} scale={MAGICAL_WINE_FOX.scale} pose={bones} />
-        </GlowLayer>
+        {GLOW && (
+          <WineFoxGlow isBright={glow}>
+            <BedrockModelView model={GLOW} scale={MAGICAL_WINE_FOX.scale} pose={bones} />
+          </WineFoxGlow>
+        )}
       </group>
     </group>
   );

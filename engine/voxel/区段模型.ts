@@ -3,6 +3,10 @@
 // 类数 1、跨度 0 是 16 字节的中性表：初值 1024、未见状态权重 1。小包不必承担完整训练表的固定成本。
 export type SectionModel = { classes: number; stride: number; map: Uint8Array; init: Uint16Array; weights: Uint16Array };
 export const sectionFormatVersion = 5;
+// 格式 6 = 格式 5 + 区段可以带海底层（区段包.ts 文件头「海底层」）：只有带海底层的包（主世界底包，世界声明 farView.coarseSeabed）写 6，别的包照旧写 5。
+// 读的一边 5、6 都认；格式 5 的区段没有这层，网格照旧画格子顶。
+export const seabedFormatVersion = 6;
+export const isReadableFormat = (version: number) => version === sectionFormatVersion || version === seabedFormatVersion;
 export const modelFileName = '模型.bin';
 const magic = 0x4d51434d;
 export const defaultModel = (): SectionModel => ({ classes: 1, stride: 0, map: new Uint8Array(65536), init: new Uint16Array(1371).fill(1024), weights: new Uint16Array(0) });
