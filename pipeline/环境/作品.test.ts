@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { listWorks, parseWorkArg, splitFullName, pickWork } from './作品.ts';
+import { listWorks, parseWorkArg, splitFullName, pickWork, allWorksIfUnspecified, runEachWork, setSpecifiedWork, getSpecifiedWork } from './作品.ts';
 import { deliveryRoot, masterDir } from './作品数据.ts';
 import { readConfig } from './配置.ts';
 
@@ -60,6 +60,17 @@ describe('选作品', () => {
     expect(parseWorkArg(['--work=乙', 'stale'])).toEqual({ work: '乙', rest: ['stale'] });
     expect(parseWorkArg(['studio', '--', '--work', 'x'])).toEqual({ rest: ['studio', '--', '--work', 'x'] });
     expect(() => parseWorkArg(['--work'])).toThrow(/后面要跟作品名/);
+  });
+  it('没指定作品（没 --work、不在作品目录里）才覆盖全部，跑完切回原来的', async () => {
+    setSpecifiedWork(undefined);
+    expect(allWorksIfUnspecified(tempDir, workRoots)).toEqual(['丙', '乙', '甲']);
+    expect(allWorksIfUnspecified(path.join(secondWork, '段'), workRoots)).toBeNull();
+    expect(allWorksIfUnspecified(tempDir, new Map([['甲', firstWork]]))).toBeNull();
+    setSpecifiedWork('甲');
+    expect(allWorksIfUnspecified(tempDir, workRoots)).toBeNull();
+    expect(await runEachWork(['乙', '丙'], async (w) => `${w}:${getSpecifiedWork()}`)).toEqual(['乙:乙', '丙:丙']);
+    expect(getSpecifiedWork()).toBe('甲');
+    setSpecifiedWork(undefined);
   });
   it('段全名 作品/段键', () => {
     expect(splitFullName('乙/7-甲')).toEqual({ work: '乙', key: '7-甲' });

@@ -94,6 +94,29 @@ export const setSpecifiedWork = (name: string | undefined) => {
 /** --work 给的名字（没给是 undefined）：anim cache gc 没给就处理全部作品 */
 export const getSpecifiedWork = () => explicitWork;
 
+/** 没指定作品时的全部作品名（排好序）：没给 --work、当前目录也不在哪部作品里（anim.local.toml 的 work 只是默认，不算指定）、作品不止一部。
+ *  anim stale、anim verify 不给选择器时用它覆盖全部作品（0004）；指定了、或只有一部，是 null，照 currentWork 那一部 */
+export const allWorksIfUnspecified = (cwd = process.cwd(), workRoots = listWorks()): string[] | null => {
+  if (explicitWork !== undefined) return null;
+  if ([...workRoots.values()].some((root) => isInside(cwd, root))) return null;
+  return workRoots.size > 1 ? [...workRoots.keys()].sort() : null;
+};
+
+/** 依次切到每部作品（和给了 --work 一样）跑 fn，跑完切回原来的 */
+export const runEachWork = async <T>(names: readonly string[], fn: (name: string) => Promise<T>): Promise<T[]> => {
+  const prevWork = explicitWork;
+  const results: T[] = [];
+  try {
+    for (const name of names) {
+      setSpecifiedWork(name);
+      results.push(await fn(name));
+    }
+  } finally {
+    setSpecifiedWork(prevWork);
+  }
+  return results;
+};
+
 export const currentWork = (): Work => (current ??= pickWork({ params: explicitWork, 默认: config('默认作品') }));
 /** 作品根：作品的 index.ts、注册.tsx、清单.ts 所在的目录，打包入口和 webpack改写(作品根) 都从它取 */
 export const workRoot = () => currentWork().root;
