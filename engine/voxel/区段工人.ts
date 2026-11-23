@@ -23,12 +23,14 @@ const run = async (msg: Extract<WorkerMessage, { type: '取' }>): Promise<Worker
   for (const part of msg.parts) {
     const data = decodeSection(bytes.subarray(part.off, part.off + part.len), part.id, model);
     transfers.push(data.palette.buffer as ArrayBuffer); // 四个数组同一块缓冲（解区段）
+    if (data.seabed) transfers.push(data.seabed.buffer as ArrayBuffer);
     let voxels: VoxelGrid | null = null;
     const ctx = part.ctx === undefined ? undefined : contexts.get(part.ctx);
     if (ctx) {
       voxels = importedSectionVoxels(data, ctx);
       transfers.push(voxels.vox.buffer as ArrayBuffer);
       if (voxels.carveMask) transfers.push(voxels.carveMask.buffer as ArrayBuffer);
+      if (voxels.floorRaise) transfers.push(voxels.floorRaise.buffer as ArrayBuffer);
     }
     out.push({ data, voxels });
   }

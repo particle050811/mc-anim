@@ -1,4 +1,5 @@
-// 区段包的 包.json、粗图.bin.gz 在 pipeline 里的读写：格式 1～5 都读成同一个样子（PackDoc），写只写现行格式（engine/voxel/区段包.ts 的「包信息」）。
+// 区段包的 包.json、粗图.bin.gz 在 pipeline 里的读写：格式 1～6 都读成同一个样子（PackDoc），写只写现行格式 5、6（engine/voxel/区段包.ts 的「包信息」）。
+// 包.json 的 version 照块文件写：块文件一包只许一个版本（带海底层的包全是 6，别的全是 5）。
 // 格式 4 以前粗高度图、能不能细分的位图是 包.json 里的 base64，最粗级固定 6，没有 coarsestLevel、tileHeaderMax。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,9 +53,9 @@ export const packMapsEqual = (a: PackMaps, b: PackMaps) => {
   });
 };
 
-/** 目录里块头最长的那个（字节）：浏览器第一次取块头取这么多 */
-export const tileHeaderMaxOf = (voxelLib: VoxelLib, dir: string) => {
-  const P = voxelLib.sectionPack, prefix = Buffer.alloc(P.tilePrefixLen);
+/** 目录里块头最长的那个（字节，浏览器第一次取块头取这么多），和块文件的格式（一包只许一个） */
+export const tileHeadsOf = (voxelLib: VoxelLib, dir: string) => {
+  const P = voxelLib.sectionPack, prefix = Buffer.alloc(P.tilePrefixLen), versions = new Set<number>();
   let max = P.tilePrefixLen;
   for (const f of blockFiles(dir)) {
     const fd = fs.openSync(path.join(dir, f), 'r');
@@ -64,15 +65,18 @@ export const tileHeaderMaxOf = (voxelLib: VoxelLib, dir: string) => {
       fs.closeSync(fd);
     }
     max = Math.max(max, P.tileHeaderLength(prefix));
+    versions.add(prefix.readUInt32LE(4));
   }
-  return max;
+  if (versions.size > 1) throw new Error(`${dir} 的块文件格式不一（${[...versions].join('、')}）`);
+  return { max, version: versions.size ? [...versions][0]! : P.formatVersion };
 };
 
-/** 写现行格式的 包.json、粗图.bin.gz；块文件要先写好（tileHeaderMax 从块头量） */
+/** 写 包.json、粗图.bin.gz；块文件要先写好（tileHeaderMax、version 从块头量） */
 export const writePackDoc = (voxelLib: VoxelLib, dir: string, doc: Omit<PackDoc, 'format'>) => {
   const P = voxelLib.sectionPack;
   const { bytes, coarseHeight, splittable } = P.encodePackMaps(doc.maps);
   fs.writeFileSync(path.join(dir, P.packMapsFileName), gzipSync(bytes, { level: 9 }));
-  const info: PackageInfo = { version: P.formatVersion, dimension: doc.dimension, origin: doc.origin, state: doc.state, biome: doc.biome, coarsestLevel: doc.coarsestLevel, tileHeaderMax: tileHeaderMaxOf(voxelLib, dir), coarseHeight, ...(splittable ? { splittable } : {}) };
+  const heads = tileHeadsOf(voxelLib, dir);
+  const info: PackageInfo = { version: heads.version, dimension: doc.dimension, origin: doc.origin, state: doc.state, biome: doc.biome, coarsestLevel: doc.coarsestLevel, tileHeaderMax: heads.max, coarseHeight, ...(splittable ? { splittable } : {}) };
   fs.writeFileSync(path.join(dir, '包.json'), JSON.stringify({ ...info, ...doc.extra }));
 };

@@ -1,7 +1,8 @@
 import { voxelFromState } from './真实方块表.ts';
 import type { VoxelGrid } from './生成.ts';
 
-// 两块同一个区段的体素块按列并起来：`取[c]` 为真的列用 B，其余用 A。竖直范围取并集，原范围以下当实心（体素块的约定），并后多出的格子填石头（地下本来是石头）
+// 两块同一个区段的体素块按列并起来：`取[c]` 为真的列用 B，其余用 A。竖直范围取并集，原范围以下当实心（体素块的约定），并后多出的格子填石头（地下本来是石头）。
+// 海底抬高（海底层）跟着列走
 export const mergeColumns = (gridA: VoxelGrid, gridB: VoxelGrid, pickB: Uint8Array): VoxelGrid => {
   const cellM = gridA.cell;
   const colCount = gridA.nx * gridA.ny;
@@ -26,7 +27,9 @@ export const mergeColumns = (gridA: VoxelGrid, gridB: VoxelGrid, pickB: Uint8Arr
     }
     if (filled) for (let k = 0; k < kb; k++) vox[k * colCount + colIdx] = stonePaletteId;
   }
-  return { nx: gridA.nx, ny: gridA.ny, nz, cell: cellM, origin: [gridA.origin[0], gridA.origin[1], k0 * cellM], vox, palette: palette, waterLevel: gridA.waterLevel };
+  const raiseA = gridA.floorRaise, raiseB = gridB.floorRaise;
+  const floorRaise = raiseA || raiseB ? Uint8Array.from({ length: colCount }, (_, c) => (pickB[c] === 1 ? raiseB : raiseA)?.[c] ?? 0) : undefined;
+  return { nx: gridA.nx, ny: gridA.ny, nz, cell: cellM, origin: [gridA.origin[0], gridA.origin[1], k0 * cellM], vox, palette: palette, waterLevel: gridA.waterLevel, ...(floorRaise ? { floorRaise } : {}) };
 };
 
 export const emptyColumns = (voxels: VoxelGrid) => {

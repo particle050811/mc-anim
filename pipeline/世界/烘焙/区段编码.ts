@@ -202,10 +202,35 @@ export const walkModel = (rc: BitSink, cm: Uint16Array, nz: number, paletteSize:
 };
 
 
-/** 同一模型和格子生成相同的字节；区段之间不共享自适应状态，支持独立 Range 解码。 */
+/**
+ * 海底层（engine/voxel/区段包.ts「海底层」）的编码半边，解码半边是 engine/voxel/区段解码.ts 的 decodeSeabed，两边逐条对应，改一边必须改另一边并升格式版本。
+ * 逐列（y 先 x 后）记 v（0～15）：a = 左边一列（行首取上边，第 0 列取 0），b = 上边一列（第 0 行取 a）。
+ * 先记「v = a」一位，上下文 (a ≠ 0) + 2·(b = a)；不是、且 b ≠ a，再记「v = b」一位，上下文 (a ≠ 0)；都不是，记 v 的 4 位二叉树，上下文 (a ≠ 0)。
+ * 概率 11 位、初值一半、按 1/16 更新，每个区段从头来。陆地一片 0、海里挨着的列常一样，大多只花一位
+ */
+export const encodeSeabed = (values: Uint8Array, side: number): Uint8Array => {
+  if (values.length !== side * side) throw new Error(`海底层 ${values.length} 个，要 ${side}×${side}`);
+  const rc = new RangeEncoder(1024), same = new Uint16Array(4).fill(1024), above = new Uint16Array(2).fill(1024), tree = new Uint16Array(32).fill(1024);
+  for (let c = 0; c < values.length; c++) {
+    const v = values[c]!;
+    if (v > 15) throw new Error(`海底层第 ${c} 列是 ${v}，只能 0～15`);
+    const x = c % side, a = x ? values[c - 1]! : c >= side ? values[c - side]! : 0, b = c >= side ? values[c - side]! : a, nonzero = a ? 1 : 0;
+    if (rc.bit(same, nonzero + (b === a ? 2 : 0), v === a ? 1 : 0, 4)) continue;
+    if (b !== a && rc.bit(above, nonzero, v === b ? 1 : 0, 4)) continue;
+    let node = 1;
+    for (let n = 3; n >= 0; n--) {
+      const bit = (v >> n) & 1;
+      rc.bit(tree, nonzero * 16 + node, bit, 4);
+      node = node * 2 + bit;
+    }
+  }
+  return rc.finish();
+};
+
+/** 同一模型和格子生成相同的字节；区段之间不共享自适应状态，支持独立 Range 解码。带海底层（d.seabed 有不是 0 的）的写成格式 6 的区段（nz 最高位、末尾接海底层） */
 export const encodeSection = (d: SectionData, sectionModel: SectionModel, cm: Uint16Array = toColumnMajor(d)): Uint8Array => {
   const P = d.palette.length / 2;
-  if (d.nz > 0xffff || P < 1 || P > 0xffff || d.kBottom < -0x8000 || d.kBottom > 0x7fff) throw new Error(`区段放不进格式：nz ${d.nz}、色板 ${P} 项、kBottom ${d.kBottom}`);
+  if (d.nz > 0x7fff || P < 1 || P > 0xffff || d.kBottom < -0x8000 || d.kBottom > 0x7fff) throw new Error(`区段放不进格式：nz ${d.nz}、色板 ${P} 项、kBottom ${d.kBottom}`);
   const ps = new Uint16Array(1371), probs = sectionModel.init.slice();
   const { tree, n } = initTree(d.palette, sectionModel), rc = new RangeEncoder(4096);
   walkModel({ bit(p, i, b, s = 0) {
@@ -213,17 +238,23 @@ export const encodeSection = (d: SectionData, sectionModel: SectionModel, cm: Ui
     const idx = lit ? sectionModel.map[d.palette[2 * s]!]! * n + i : (i < 1344 ? sectionModel.map[s]! * 1371 : 0) + i;
     return rc.bit(lit ? tree : probs, idx, b, lit ? 4 : 5);
   } }, cm, d.nz, P, d.L, ps, d.palette, sideOf(d));
-  const encoded = rc.finish(), out = new Uint8Array(6 + d.palette.byteLength + encoded.length), dv = new DataView(out.buffer);
-  dv.setUint16(0, d.nz, true); dv.setInt16(2, d.kBottom, true); dv.setUint16(4, P, true);
+  const encoded = rc.finish(), seabed = d.seabed?.some((v) => v) ? encodeSeabed(d.seabed, sideOf(d)) : undefined;
+  const body = 6 + d.palette.byteLength + encoded.length, out = new Uint8Array(body + (seabed ? seabed.length + 4 : 0)), dv = new DataView(out.buffer);
+  dv.setUint16(0, d.nz | (seabed ? 0x8000 : 0), true); dv.setInt16(2, d.kBottom, true); dv.setUint16(4, P, true);
   out.set(new Uint8Array(d.palette.buffer, d.palette.byteOffset, d.palette.byteLength), 6);
   out.set(encoded, 6 + d.palette.byteLength);
+  if (seabed) {
+    out.set(seabed, body);
+    dv.setUint32(body + seabed.length, seabed.length, true);
+  }
   return out;
 };
 
 export const encodeVerified = (voxelLib: VoxelLib, d: SectionData, sectionModel: SectionModel): Uint8Array => {
   const cm = toColumnMajor(d), packed = encodeSection(d, sectionModel, cm), decoded = voxelLib.sectionDecoder.decodeSection(packed, d, sectionModel);
   const arraysEqual = (a: Uint16Array, b: Uint16Array) => a.length === b.length && Buffer.compare(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) === 0;
-  if (decoded.kBottom !== d.kBottom || decoded.nz !== d.nz || !arraysEqual(decoded.palette, d.palette) || !arraysEqual(toColumnMajor(decoded), cm)) throw new Error(`区段 ${d.L}/${d.i}/${d.j} 压完解回来不一样`);
+  const seabedEqual = (a?: Uint8Array, b?: Uint8Array) => (a?.some((v) => v) ? !!b && Buffer.from(a).equals(Buffer.from(b)) : !b);
+  if (decoded.kBottom !== d.kBottom || decoded.nz !== d.nz || !arraysEqual(decoded.palette, d.palette) || !arraysEqual(toColumnMajor(decoded), cm) || !seabedEqual(d.seabed, decoded.seabed)) throw new Error(`区段 ${d.L}/${d.i}/${d.j} 压完解回来不一样`);
   return packed;
 };
 
@@ -242,10 +273,11 @@ const initTree = (palette: Uint16Array, m: SectionModel) => {
   return { tree, n };
 };
 
-/** 体素按高度排；区段编码按列排。调色板保留来源的状态和群系号。 */
-export const gridData = (id: SectionId, v: VoxelGrid, palette: number[]) => {
+/** 体素按高度排；区段编码按列排。调色板保留来源的状态和群系号。海底抬高（v.floorRaise）原样带成海底层 */
+export const gridData = (id: SectionId, v: VoxelGrid, palette: number[]): SectionData => {
   const cols = v.nx * v.ny,
     cm = new Uint16Array(v.vox.length);
   for (let k = 0; k < v.nz; k++) for (let c = 0; c < cols; c++) cm[c * v.nz + k] = v.vox[k * cols + c]!;
-  return fromColumnMajor(id, v.origin[2] / v.cell, v.nz, cm, palette, cols);
+  const data = fromColumnMajor(id, v.origin[2] / v.cell, v.nz, cm, palette, cols);
+  return v.floorRaise?.some((r) => r) ? { ...data, seabed: v.floorRaise.slice() } : data;
 };

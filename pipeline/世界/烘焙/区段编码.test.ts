@@ -116,6 +116,19 @@ describe('逐格预测压缩', () => {
     expect(() => decodeSection(padded, d)).toThrow(/编码流坏了/);
     expect(() => decodeSection(new Uint8Array(5), d)).toThrow(/读不出/);
   });
+  it('海底层（格式 6）：编了解回来逐列一样；全 0 的不写，字节和不带的一样；坏了报错', () => {
+    const d = terrainSectionData(4, 30), r = rng(5);
+    // 像海底：大片同值、成片 0（陆地、深海），也有零星的跳变
+    const seabed = Uint8Array.from({ length: columnCount }, (_, c) => (c % side < 20 ? 0 : (((c % side) >> 2) + ((c / side) >> 3)) & 15) ^ (r() < 0.05 ? 1 : 0));
+    const withBed = { ...d, seabed }, packed = encodeVerified(voxelLib, withBed, sectionModel), x = decodeSection(packed, d);
+    sameCells(d, x);
+    expect([...x.seabed!]).toEqual([...seabed]);
+    const plain = encodeSection(d);
+    expect(Buffer.compare(Buffer.from(encodeSection({ ...d, seabed: new Uint8Array(columnCount) })), Buffer.from(plain))).toBe(0);
+    expect(decodeSection(plain, d).seabed).toBeUndefined();
+    expect(packed.length - plain.length).toBeLessThan(900);
+    expect(() => decodeSection(packed.subarray(0, packed.length - 1), d)).toThrow();
+  });
   it('放不进格式的区段：报错', () => {
     expect(() => encodeSection({ ...makeNoiseSection(1), kBottom: 40000 })).toThrow(/放不进/);
   });
