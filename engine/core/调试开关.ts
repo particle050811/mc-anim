@@ -57,7 +57,7 @@ const terrainDebug = <N extends string>(name: N, purpose: string, format: string
   format,
   ...(keys ? { keys } : {}),
   ...(fullTerrain ? { fullTerrain } : {}),
-  files: ['engine/voxel/调试.tsx'],
+  files: ['engine/voxel/调试.tsx', 'engine/voxel/调试选区段.ts'],
   note: '地形调试，docs/地形调试.md',
 });
 // 开着远雾的镜头（公里级飞行，如 6-穿塔斩首领）远雾是替换不是叠加（高度雾.ts 的 fogPart），单关这几项画面逐字节不变
@@ -82,7 +82,7 @@ export const debugSwitches = [
   {
     name: '云高',
     kind: 'trial',
-    purpose: 'Photon 云整体抬高多少米（三层云连同云影），盖掉镜头自己定的；出几档云高给用户挑',
+    purpose: 'Photon 云整体抬高多少米（三层云连同云影），盖掉镜头自己定的',
     changesPicture: true,
     inFingerprint: false,
     readers: all,
@@ -90,6 +90,12 @@ export const debugSwitches = [
     keys: ['抬高'],
     files: ['作品/应力转动/核对/珠峰十马赫/画面.tsx'],
     note: '只接了 核对-珠峰十马赫；抬高经 FlightSky 的 cloudLift 落到 PhotonClouds 的 seaY（作品/应力转动/地点/主世界光照.tsx）',
+  },
+  {
+    name: '暮色模拟起级',
+    kind: 'trial', purpose: '比较暮色存档内从哪一级改用模拟',
+    changesPicture: true, inFingerprint: false, readers: all, fullTerrain: true,
+    format: '2、3、4、5 或 "copy"（仅存档外照抄）', files: ['pipeline/渲/地形注入.ts'],
   },
   {
     name: '暮色远景',
@@ -135,18 +141,6 @@ export const debugSwitches = [
     fullTerrain: true,
     format: '数，如 1.5',
     files: ['engine/core/渲染级别.ts'],
-    pending: '细分门槛',
-  },
-  {
-    name: '地形统计',
-    kind: 'trial',
-    purpose: '每帧一行地形统计进浏览器日志（bench --verbose 的 .log），量细分门槛的代价',
-    changesPicture: false,
-    inFingerprint: false,
-    readers: all,
-    format: 'true',
-    files: ['engine/voxel/世界.tsx'],
-    pending: '细分门槛',
   },
   {
     name: '台阶并色',
@@ -159,6 +153,17 @@ export const debugSwitches = [
     keys: ['lodPush', 'off'],
     files: ['engine/voxel/材质.ts'],
     pending: '标签 实验/台阶并色分级',
+  },
+  {
+    name: '主世界海面',
+    kind: 'trial',
+    purpose: '主世界的海（光影海面搬到体素世界，engine/voxel/水面.ts 的 waterSea）：关掉回到原来的水、水体换成光影的散射色（深蓝，默认是原版青绿）、换散射色、衰减、反射上限（默认 1 不封）、反射源（天图 + 云 + Bruneton 平均，或旧色带）、反射里的云、太阳碎光、风速、涌浪',
+    changesPicture: true,
+    inFingerprint: false,
+    readers: all,
+    format: '{"开"?: false, "去重复"?: false（关掉打破波纹重复）|"两份"（换回旧的最大两层两份混，和默认的四层六边形随机铺对比）, "水体"?: "原版"|"散射"（默认原版）, "散射色"?: [r,g,b] 线性, "衰减"?: [r,g,b] 每米, "反射"?: 0～1 反射上限（默认 1 = 不封，用户 11-23 定；0 = 10-13 的不反射）, "反射源"?: "天图"（默认：Photon 天色图 + 云全景、Bruneton 平均天光和平均菲涅尔）|"色带"（旧的 8 条仰角色带 + Lagarde 菲涅尔，10-13 灰白的那种）, "反射云"?: false（反射里不叠云）, "碎光"?: false（关掉太阳光路的泊松碎点，默认开）, "风速"?: 米/秒, "涌浪"?: 0～1}',
+    keys: ['开', '去重复', '水体', '散射色', '衰减', '反射', '反射源', '反射云', '碎光', '风速', '涌浪'],
+    files: ['engine/voxel/水面.ts', 'engine/light/大气/云.ts'],
   },
   {
     name: '分级色调',
@@ -183,7 +188,7 @@ export const debugSwitches = [
     fullTerrain: true,
     format: '{"秒"?: 往后看几秒 | "整段", "门槛"?: 输出像素（画质门槛 2.25）, "留细"?: true|false, "下限"?: 提前细分出来的一格至少几个输出像素, "格"?: 每秒几个格点（2 的幂，默认 16）}',
     keys: ['秒', '门槛', '留细', '下限', '格'],
-    files: ['engine/voxel/世界.tsx'],
+    files: ['engine/voxel/选区段.ts'],
     note: '应力转动的飞行镜头默认：秒 5、留细、门槛 4.5、下限 1.125（作品/应力转动/默认.ts 的 FLIGHT_ROUTE_LOD）；整个关掉用 {"关": ["航线定级"]}。门槛比 6 再粗要把「格」加到 64。做法见 engine/voxel/航线定级.ts',
   },
   {
@@ -196,8 +201,21 @@ export const debugSwitches = [
     fullTerrain: true,
     format: 'true 或 {"扫帧": n} 或 {"选级偏帧": ±n}',
     keys: ['扫帧', '选级偏帧'],
-    files: ['engine/voxel/世界.tsx'],
+    files: ['engine/voxel/选区段.ts', 'engine/voxel/世界.tsx'],
     note: 'true 的那一行用 bench --verbose 的 .log 看；扫帧配 still 出一帧。选级偏帧：同一帧出偏 0 和偏 −30 两张，anim diff 的差就是半秒里切级改掉的像素（只有它改画面）。只有登记了航线的飞行镜头有',
+  },
+  {
+    name: '下界底光',
+    kind: 'trial',
+    purpose: '亚波伦不放水 真下界的底光（方块光 0 级的亮度）整体乘一个倍数，看削弱底光后发光方块照亮周围显不显',
+    changesPicture: true,
+    inFingerprint: false,
+    readers: all,
+    fullTerrain: true,
+    format: '{"倍": 数}：1 = 现状（正片 0.6，原版 0.393 约是 0.65 倍）',
+    keys: ['倍'],
+    files: ['作品/亚波伦不放水/地点/真下界.tsx'],
+    note: '只乘底光，熔岩、火的自发光和光体不变',
   },
   {
     name: '光体',
@@ -207,8 +225,8 @@ export const debugSwitches = [
     inFingerprint: false,
     readers: all,
     fullTerrain: true,
-    format: '{"强"?: 数, "软封顶"?: 数（不封顶写 1e6）}，没给的照地点自己那套；古城没有自己那套，照下界正片（强 1.5、软封顶 1.5）',
-    keys: ['强', '软封顶'],
+    format: '{"强"?: 数, "软封顶"?: 数（不封顶写 1e6）, "方案"?: "现状"|"原版"|"圆洪水"|"圆影", "曲线"?: "原版"|"BSL"|"Complementary"|"Photon", "米每级"?: 数, "p"?: 数}，没给的照地点自己那套；古城没有自己那套，照下界正片（强 1.5、软封顶 1.5）；换了方案时强默认 1、米每级 1、p 4',
+    keys: ['强', '软封顶', '方案', '曲线', '米每级', 'p'],
     files: ['engine/light/光体试看.ts', '作品/应力转动/地点/古城4x/光体试看.tsx', '作品/亚波伦不放水/地点/真下界.tsx', '作品/把回忆拼好给你/地点/隐世之境一楼.tsx'],
     note: '接了三处：应力转动的古城4x（AncientCity4xCanvas 的各段，光源照包 古城放大幽匿-20260930 算，要同时写 "地形": ["古城放大幽匿-20260930"]）；亚波伦不放水的真下界（原版那套没开光体的也会开）；把回忆拼好给你的隐世之境一楼（按「叠」开，点光照旧）',
   },
@@ -255,7 +273,7 @@ export const debugSwitches = [
   off('天色雾', '暮色雾色往视线方向天色靠的那一份（远雾要的色带照旧登记）', ['engine/light/高度雾.ts'], { note: replacedByFarFog }),
   off('天空', '穹顶（暮色色带、Photon 天空）连星星、太阳；露出场景背景色（主世界是黑的），云照旧', ['engine/light/天空.tsx']),
   off('云', 'Photon 云那一遍和原版方块云', ['engine/light/大气/云.ts', 'engine/light/天空.tsx'], { note: '云投在地形上的影子还在（体素材质里，等 engine/voxel 那批）' }),
-  off('航线定级', '登记了航线的飞行镜头不按航线定级，回到每帧按画质门槛现选（用户 11-17 定航线定级之前的做法）', ['engine/voxel/世界.tsx'], { fullTerrain: true }),
+  off('航线定级', '登记了航线的飞行镜头不按航线定级，回到每帧按画质门槛现选（用户 11-17 定航线定级之前的做法）', ['engine/voxel/选区段.ts'], { fullTerrain: true }),
   off('粒子', 'ParticleQuads 画的实例化粒子面片（方块碎屑、粉尘、气流这类）', ['库/特效/粒子面片.tsx'], { note: '振动、尖啸声波这类自己建面片的特效不管' }),
   off('阴影', '地形投影', ['engine/voxel/'], { pending: voxelPending, note: voxelNote }),
   off('AO', '屏幕 AO', ['engine/voxel/屏幕AO.tsx'], { pending: voxelPending, note: voxelNote }),
@@ -293,7 +311,7 @@ export const debugSwitches = [
     inFingerprint: false,
     readers: ['still'],
     format: '--tele 的一块矩形（pipeline/渲/望远.ts 算好的 JSON）',
-    files: ['pipeline/渲/望远.ts', 'engine/段/望远.ts'],
+    files: ['pipeline/渲/望远.ts', 'engine/段/望远参数.ts'],
     note: '不并进试看表：要打包时多加一个入口（engine/段/望远.ts），平时的包里没有它；矩形按出图像素算，只有 still 知道',
   },
 ] as const satisfies readonly DebugSwitch[];
@@ -304,7 +322,7 @@ export type OffName = Extract<Row, { kind: 'off' }>['name'];
 export type ChannelName = Extract<Row, { kind: 'channel' }>['name'];
 
 /** REMOTION_ANIM_ 开头、却不是调试开关的页面环境变量（正式渲染要用），check 不要求登记 */
-export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS'] as const;
+export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS', 'REMOTION_ANIM_TERRAIN_PLAN'] as const;
 
 export const findSwitch = (kind: SwitchKind, name: string): DebugSwitch | undefined => (debugSwitches as readonly DebugSwitch[]).find((s) => s.kind === kind && s.name === name);
 

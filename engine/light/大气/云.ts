@@ -897,6 +897,96 @@ export const drawPhotonClouds = (ctx: MidPassContext) => {
   gl.autoClear = ac;
 };
 
+// ---------- 水面反射用的云全景（engine/voxel/水面.ts 的主世界海面，反射上限放开、反射源是天图时才画） ----------
+// 同 Photon 画进天图（program/d0_sky_map 的 draw_sky 连云一起画进 colortex4，反射取它）：上半球按方位、√仰角正弦展开成一张 1024×256（场景坐标，
+// u 同天色图、v = √z，地平线附近行密），带 mip，水面按坡度方差 textureGrad 取。站在镜头正下方的海平面上看（反射光从海面出发；镜头飞在云上时也映得出脚下的云）。
+// 出色：线性的散射光（乘曝光）、预乘，a = 不透明度；水面 天 ×（1 − a）+ rgb，同穹顶前的合成。
+// 云不随帧动（world_age = 0），图只由这帧的 uniform 定：按全部 uniform 的值记一个键，键一样就沿用上一张（镜头不动的段不重画），
+// 键不一样就重画，所以沿用与否不改画面、乱序出帧照样一样
+const PANO_W = 1024, PANO_H = 256;
+const PANO_MAIN = /* glsl */ `void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float az = ( uv.x - 0.5 ) * 6.2831853;
+  float z = uv.y * uv.y;
+  float ch = sqrt( max( 1.0 - z * z, 0.0 ) );
+  vec3 sd = vec3( ch * cos( az ), ch * sin( az ), z );
+  vec3 wdir = vec3( sd.x, sd.z, - sd.y );
+  const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  ivec2 bq = ivec2( gl_FragCoord.xy ) & 3;
+  float dither = ( BAYER[bq.y * 4 + bq.x] + 0.5 ) / 16.0;
+  float apparent;
+  vec4 c = pcDrawClouds( wdir, atmoSkyAt( atmoSky, sd ), - 1.0, dither, apparent );
+  oCol = vec4( c.rgb * uExposure, 1.0 - c.a );
+}`;
+// 画了 Photon 云的画布（PhotonClouds 登记了云这一遍的）：别的画布没有云的设置，不画全景
+const cloudCanvases = new WeakMap<THREE.WebGLRenderer, number>();
+let panoPass: { mat: THREE.ShaderMaterial; scene: THREE.Scene; eye: THREE.PerspectiveCamera } | null = null;
+const panoTargets = new WeakMap<THREE.WebGLRenderer, { rt: THREE.WebGLRenderTarget; key: string }>();
+const uniformSig = (v: unknown): string => {
+  if (v === null || v === undefined) return '-';
+  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') return String(v);
+  if (v instanceof THREE.Texture) return v.uuid;
+  if (Array.isArray(v)) return v.map(uniformSig).join(',');
+  if (ArrayBuffer.isView(v)) return Array.from(v as Float32Array).join(',');
+  const o = v as { toArray?: () => number[] };
+  if (typeof o.toArray === 'function') return o.toArray().join(',');
+  return Object.values(v as object).map(uniformSig).join(',');
+};
+/** 画（或沿用）这帧水面反射的云全景；这块画布没画 Photon 云、试看关了云时返回 null。cam：主镜头。会改渲染目标，调完自己设回 */
+export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera): THREE.Texture | null => {
+  if (!(cloudCanvases.get(gl) ?? 0) || !photonCloudsOn() || trialOff('云') || !atmosphere.clouds || !atmosphere.sky) return null;
+  if (!panoPass) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { ...atmoUniforms, ...cloudUniforms, uStrip: { value: new THREE.Vector2(-1, 1) }, atmoSky: { value: null }, uSize: { value: new THREE.Vector2(PANO_W, PANO_H) }, uExposure: { value: 1 } },
+      vertexShader: VS,
+      fragmentShader: FS.slice(0, FS.indexOf('void main() {')) + PANO_MAIN,
+      glslVersion: THREE.GLSL3,
+      blending: THREE.NoBlending,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    quad.frustumCulled = false;
+    const scene = new THREE.Scene();
+    scene.add(quad);
+    panoPass = { mat, scene, eye: new THREE.PerspectiveCamera() };
+  }
+  let st = panoTargets.get(gl);
+  if (!st) {
+    const rt = new THREE.WebGLRenderTarget(PANO_W, PANO_H, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping });
+    rt.texture.colorSpace = THREE.NoColorSpace;
+    // 掠射时取样的范围上下长、左右窄，开各向异性，不按长边把方位也糊掉
+    rt.texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    panoTargets.set(gl, (st = { rt, key: '' }));
+  }
+  const { mat, scene, eye } = panoPass;
+  cam.updateWorldMatrix(true, false);
+  camWorld.setFromMatrixPosition(cam.matrixWorld);
+  eye.position.set(camWorld.x, settings.seaY, camWorld.z);
+  eye.updateMatrixWorld(true);
+  updateCloudUniforms(eye);
+  mat.uniforms.atmoSky.value = atmosphere.sky;
+  mat.uniforms.uExposure.value = settings.exposure;
+  const key = Object.entries(mat.uniforms).map(([k, u]) => `${k}=${uniformSig(u.value)}`).join(';');
+  if (st.key === key) return st.rt.texture;
+  const target = gl.getRenderTarget();
+  const ac = gl.autoClear;
+  gl.autoClear = false;
+  gl.setRenderTarget(st.rt);
+  // 两条画完（GPU 看门狗，同上）；mip 只在最后一条画完时生成一次
+  for (let i = 0; i < 2; i++) {
+    st.rt.texture.generateMipmaps = i === 1;
+    (mat.uniforms.uStrip.value as THREE.Vector2).set(-1 + i, i);
+    gl.render(scene, eye);
+  }
+  st.rt.texture.generateMipmaps = true;
+  gl.autoClear = ac;
+  gl.setRenderTarget(target);
+  st.key = key;
+  return st.rt.texture;
+};
+
 // 放进画布里画云（画布要挂 <ScreenAo />，在它第 3 遍的水面之后画）：weather 天气（0～1）；add 加云（场景坐标 [x, y, 半径]，最多 4 朵，方块米）；near 镜头周围去云（[半径, 软边]，方块米）；
 // clear 让开（场景坐标 [x, y, 半径, 软边] 的竖直圆柱，里面的云变薄纱）；seaY 海平面的世界高度；exposure 云的曝光；
 // spread 积云各团云底高低差的倍数（不给 1）；glow 云底被照亮的一块
@@ -947,10 +1037,14 @@ export const PhotonClouds: React.FC<{
         if (photonCloudsOn() && !trialOff('云')) drawPhotonClouds(ctx);
       },
     });
+    cloudCanvases.set(gl, (cloudCanvases.get(gl) ?? 0) + 1);
     // Remotion 的画布只在换帧时重画：登记以后手动再画一次，画完才放行截图
     advance(performance.now());
     release();
-    return off;
+    return () => {
+      off();
+      cloudCanvases.set(gl, (cloudCanvases.get(gl) ?? 1) - 1);
+    };
   }, [gl, advance, release, draw]);
   return null;
 };

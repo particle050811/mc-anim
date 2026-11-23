@@ -17,7 +17,7 @@ import { atmoUniforms, atmosphere } from '../../light/大气.ts';
 import { PhotonSky, prepareSkyColorMap } from '../../light/天/Photon天.ts';
 import { shouldDrawClouds as drawCloudLayer, precompileClouds } from '../../light/云/画云.ts';
 import { png } from '../../model/贴图.ts';
-import { OceanSim, defaultOceanParams } from 'gelatin-game-engine/src/water/OceanSim.js';
+import { prepareFftSea, jerlovIAttenuation, defaultScatterColor } from '../../light/海面.ts';
 import { fullscreenVertex, compositeFragment, brightFrag, logDepthFrag, underwaterFrag, newShadingUniforms, isParticleMaterial, MAX_PARTICLE_LIGHTS, MAX_FILL_LIGHTS, blurFrag, shrinkFrag, patchLit, patchWaterSurface, patchParticleSource, type ShadingUniforms } from './着色.ts';
 import { shadingDrawsCloud, getShadingParams, type ShadingOptions, type TimeOfDay, type DaypartLight, type FillLight } from './预设.ts';
 import { aaSplitFrag, aaPatchFrag, centerFrag, setRayShadow, newRayResources, releaseRay, type RayUniforms } from './光线影子.ts';
@@ -144,22 +144,9 @@ const getWaveMesh = (geometry: THREE.BufferGeometry, farDist: number) => {
   return g;
 };
 
-// FFT 海：Ultra-Water 的模拟（4 层 256² 的谱，按画面秒数直接算到那一刻，不靠上一帧，乱序出帧一样；它的白沫要逐帧累积，这里不用）。
-// 每个渲染器一份，风速变了重算谱
-const fftSims = new WeakMap<THREE.WebGLRenderer, OceanSim>();
+// FFT 海（模拟在 engine/light/海面.ts，体素世界主世界的海共用同一份）：坡度、位移图交给水面着色器
 const prepFftSea = (gl: THREE.WebGLRenderer, u: ShadingUniforms, sec: number, windSpeed: number, swell: number) => {
-  let sim = fftSims.get(gl);
-  if (!sim) {
-    sim = new OceanSim(gl, defaultOceanParams());
-    fftSims.set(gl, sim);
-  }
-  if (sim.params.windSpeed !== windSpeed || sim.params.swellScale !== swell) {
-    sim.params.windSpeed = windSpeed;
-    sim.params.swellScale = swell;
-    sim.dirty = true;
-  }
-  sim.time = sec % 300;
-  sim.update(0);
+  const sim = prepareFftSea(gl, sec, windSpeed, swell);
   u.gySlope0.value = sim.slope[0]!;
   u.gySlope1.value = sim.slope[1]!;
   u.gySlope2.value = sim.slope[2]!;
@@ -686,12 +673,12 @@ export const ShadingRender: React.FC<ShadingRenderProps> = ({ options, tint }) =
     const waterScatter = options.waterScatter;
     u.gyScatOn.value = waterScatter ? 1 : 0;
     if (waterScatter) {
-      u.gyScat.value.setRGB(...(waterScatter.色 ?? [0, 0.05, 0.08]), THREE.LinearSRGBColorSpace);
+      u.gyScat.value.setRGB(...(waterScatter.色 ?? defaultScatterColor), THREE.LinearSRGBColorSpace);
       u.gySSS.value.set(1.6 * (waterScatter.transmission ?? 1), 0.06 * (waterScatter.transmission ?? 1), 0.05 * (waterScatter.transmission ?? 1));
     }
     u.gyThruOn.value = waterScatter && options.seeThrough ? 1 : 0;
     u.gyLinMix.value = options.waterLinearMix ? 1 : 0;
-    if (waterScatter && options.seeThrough) u.gyAtt.value.set(...(options.seeThrough.attenuation ?? [0.46, 0.07, 0.025]));
+    if (waterScatter && options.seeThrough) u.gyAtt.value.set(...(options.seeThrough.attenuation ?? jerlovIAttenuation));
     u.gyFarR.value = options.waterFar?.farDist ?? 0;
     u.gyHaze.value = options.waterFar?.fog ?? 0;
     u.gyEdgeFlat.value = options.waterFar?.edgeFlat ? 1 : 0;

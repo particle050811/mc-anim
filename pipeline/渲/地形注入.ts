@@ -10,7 +10,7 @@ import { parseTrialJson, type TrialTable } from './试看表.ts';
 export const trialEnvName = 'REMOTION_ANIM_TRIAL';
 import { workName } from '../环境/作品.ts';
 import { lightCacheFiles } from './光体缓存收集.ts';
-import { segTerrainVersion, readTerrainVersionTable, readTerrainEntries } from '../指纹/指纹.ts';
+import { segTerrainVersion, readTerrainVersionTable, readTerrainEntries, registeredTerrainEntries } from '../指纹/指纹.ts';
 import { terrainRoot } from '../环境/配置.ts';
 import type { SegInfo } from '../清单/清单.ts';
 
@@ -19,7 +19,7 @@ import type { SegInfo } from '../清单/清单.ts';
  * 指纹在批次开头算，闸按段放，中途 anim world bake 或合并提交改了表，页面要是拿到新版，切片就是名字说 v1、画面是 v2，还查不出来。旧版本目录只增不改，照样读得到
  */
 export const segRenderEnv = (segKey: string, terrainFiles: Record<string, string>, mode: TerrainReadMode = '正式'): Record<string, string> => ({
-  [terrainVersionEnv]: JSON.stringify(readVersions(terrainFiles, mode)),
+  ...terrainOnlyEnv(terrainFiles, mode),
   [terrainUsageSegEnv]: `${workName()}/${segKey}`,
   [lightCacheFilesEnv]: lightCacheFiles(workName()),
 });
@@ -30,22 +30,29 @@ export const segRenderEnv = (segKey: string, terrainFiles: Record<string, string
  * 完整包版本和登记的一样、又登记了裁过的，正式就读裁过的；不一样（表在批次中途改了）照旧读完整包那一版（只增不改，还在）。
  */
 export type TerrainReadMode = '正式' | '完整' | '完整优先';
-const readVersions = (fullVersions: Record<string, string>, mode: TerrainReadMode): Record<string, string> => {
-  const entries = readTerrainEntries();
+export const readVersions = (fullVersions: Record<string, string>, mode: TerrainReadMode): Record<string, string> => {
+  const entries = registeredTerrainEntries();
   return Object.fromEntries(
     Object.entries(fullVersions).map(([pack, version]) => {
-      const entry = entries[pack];
+      // 只按这次传来的完整版本找配套留表，不能把另一种起级（哪怕是正式默认）的裁级包交给试看。
+      const registered = entries[pack];
+      const entry = registered?.version === version ? registered : Object.values(registered?.policies ?? {}).find((v) => v.version === version);
       if (mode === '正式' && entry?.trimmed && entry.version === version) return [pack, entry.trimmed.version];
-      // 完整优先：地形覆盖用，光体冷缓存会取区段，读完整包才不被旧留表卡住；本机只有裁过的就读裁过的
+      // 完整优先：加载计划用，读完整包才不被旧留表卡住；本机只有裁过的就读裁过的
       if (mode === '完整优先' && entry?.trimmed && entry.version === version && !fs.existsSync(path.join(terrainRoot(), pack, version))) return [pack, entry.trimmed.version];
+      if (mode === '完整' && registered?.policies && entry?.trimmed && !fs.existsSync(path.join(terrainRoot(), pack, version)) && fs.existsSync(path.join(terrainRoot(), pack, entry.trimmed.version))) {
+        console.warn(`${pack} 完整版不在本机，读裁级版；缺级时取已有区段，请重算定级、重烘或下载完整包。`);
+        return [pack, entry.trimmed.version];
+      }
       if (mode === '完整' && entry?.trimmed && !fs.existsSync(path.join(terrainRoot(), pack, version)))
         throw new Error(`往细里看要读完整地形包 ${pack}/${version}，本机没有（只有裁过的 ${entry.trimmed.version}）：anim assets pull --full 从 Release 取备份，或从生成它的机器（笔记本）拷到 <数据根>/terrain/${pack}/${version}/`);
       return [pack, version];
     }),
   );
 };
-/** 只有地形版本表这一项（试看 film 不记用量） */
-export const terrainOnlyEnv = (fullVersions: Record<string, string>, mode: TerrainReadMode): Record<string, string> => ({ [terrainVersionEnv]: JSON.stringify(readVersions(fullVersions, mode)) });
+const pageTerrainEnv = (versions: Record<string, string>) => ({ [terrainVersionEnv]: JSON.stringify(versions) });
+/** 只传地形版本和读法（试看 film 不记用量） */
+export const terrainOnlyEnv = (fullVersions: Record<string, string>, mode: TerrainReadMode): Record<string, string> => pageTerrainEnv(readVersions(fullVersions, mode));
 /** shell 里的试看参数要不要读完整包 */
 export const shellTrialMode = (): TerrainReadMode => (trialReadsFullTerrain(shellTrialTable()) ? '完整' : '正式');
 /** 段声明的包现登记的完整包版本（覆盖、still 用；切片走指纹里记的那份） */
@@ -55,7 +62,12 @@ export const trialReadsFullTerrain = (table: TrialTable): boolean =>
   Object.keys(table).some((k) => findSwitch('trial', k)?.fullTerrain) || (Array.isArray(table[trialKey('关')]) && (table[trialKey('关')] as unknown[]).some((x) => typeof x === 'string' && findSwitch('off', x)?.fullTerrain));
 
 /** still、bench 不算指纹、不出切片，当场读表；多读：试看要多读的包（`试看地形`） */
-export const segTerrainNow = (s: Pick<SegInfo, 'key' | 'segment'>, extraReads: readonly string[] = []): Record<string, string> => segTerrainVersion(s.key, [...new Set([...s.segment.terrain, ...extraReads])], readTerrainVersionTable());
+export const segTerrainNow = (s: Pick<SegInfo, 'key' | 'segment'>, extraReads: readonly string[] = [], trial = shellTrialTable()): Record<string, string> => {
+  const level = trial[trialKey('暮色模拟起级')];
+  if (level !== undefined && level !== 'copy' && (typeof level !== 'number' || ![2,3,4,5].includes(level))) throw Error('暮色模拟起级只取 2、3、4、5 或 copy');
+  const versions = level === undefined ? readTerrainVersionTable() : Object.fromEntries(Object.entries(readTerrainEntries(level)).map(([k,v])=>[k,v.version]));
+  return segTerrainVersion(s.key,[...new Set([...s.segment.terrain,...extraReads])],versions);
+};
 
 /** shell 里设了试看参数（engine/core/试看.ts）没有：anim film 设了就只出试看片（出片/试看.ts） */
 export const trialActive = (): boolean => Boolean(process.env[trialEnvName]);
@@ -98,5 +110,5 @@ export const fullTableEnv = (): Record<string, string> => {
       return [pack, v.version];
     }),
   );
-  return { [terrainVersionEnv]: JSON.stringify(table) };
+  return pageTerrainEnv(table);
 };

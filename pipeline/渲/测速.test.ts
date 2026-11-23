@@ -16,6 +16,7 @@ vi.mock('../清单/清单.ts', () => ({ selectSegs: async () => [seg], loadAllSe
 vi.mock('../环境/资源.ts', () => ({ load1Min: () => fake.load, coreCount: () => 10 }));
 vi.mock('./段产物.ts', () => ({ segPictureParams: () => [{ inputProps: {}, gl: 'angle', scale: 1 }], segOutputWindow: () => ({ start: 0, frameCount: 2 }) }));
 vi.mock('./地形注入.ts', () => ({ segRenderEnv: () => ({}), segTerrainNow: () => ({}), trialEnv: () => ({}), trialTerrain: () => [], shellTrialMode: () => '正式' }));
+vi.mock('./加载计划.ts', () => ({ withPagePlan: async (_s: unknown, env: Record<string, string>) => env, wholeSegFrames: () => [] }));
 vi.mock('../运行记录/渲染明细.ts', () => ({ DetailCollector: class {
   frameDone() {}
   async pack<T>(fn: () => Promise<T>) { return fn(); }

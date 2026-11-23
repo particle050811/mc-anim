@@ -2,7 +2,7 @@
 // 11-06 改成秒（docs/决策/0015-原生60帧.md）。11-16 按编排的真时刻重算（用户 11-16 定：1/24 秒格的取整一处不留）：段长落在整帧（1/60 秒）上；cue 的秒、长秒、入点秒照事件的真时刻（扣掉文件头的静音）写到毫秒；逐格增益还是每秒 24 个值，从 cue 起点数，不对齐 1/24 秒格。
 import { defineSeg } from '@engine/段/段定义.ts';
 
-export default defineSeg({ scene: '6-基地谋划', sec: 65.283, width: 1280, height: 720, terrain: ["主世界-116", "主世界-116-远景"], sound: [
+export default defineSeg({ scene: '6-基地谋划', sec: 65.283, width: 1280, height: 720, terrain: ["主世界-116"], sound: [
   { sec: 38.647, lines: '6-李樱-又回到这里' },
   { sec: 42.047, lines: '6-九胡-边城脚下' },
   { sec: 45.897, lines: '6-九胡-怎么下去' },

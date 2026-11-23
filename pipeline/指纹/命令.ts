@@ -27,6 +27,7 @@ import { findRenderSource, commitExists, renderOldFrames, type RenderSource } fr
 import { findComposition, renderFramesSamePage, missingLocalTerrain } from '../渲/渲.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { segRenderEnv } from '../渲/地形注入.ts';
+import { withPagePlan } from '../渲/加载计划.ts';
 import { recordMeasuredFrames } from '../渲/地形用量.ts';
 import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
 import { lazyPassGate } from '../闸/闸.ts';
@@ -173,6 +174,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             const composition = findComposition(h, x.segment, allSegments);
             await waitSolveCacheWrites();
             const label = `认指纹:${work}/${segKey}:${level}`;
+            const env = await withPagePlan(x.segment, segRenderEnv(segKey, x.新.items.terrain), x.artifacts.params, x.frame);
             const queueStartMs = Date.now();
             const frameCompares: FrameCompare[] = [];
             // 字节不同的先留着，出完帧过放行闸再解码比（解码是重活，不占渲染闸）
@@ -186,7 +188,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
                 await detail.pack(() =>
                   renderFramesSamePage({ ...h, params: x.artifacts.params }, composition, x.frame, {
                     withAudio: true,
-                    env: segRenderEnv(segKey, x.新.items.terrain),
+                    env,
                     onFrame: (png, f) => {
                       const oldPng = fs.readFileSync(oldSide.png.get(f)!);
                       if (png.equals(oldPng)) frameCompares.push({ frame: f, verdict: '一样' });

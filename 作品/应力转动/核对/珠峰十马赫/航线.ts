@@ -56,6 +56,9 @@ export const valleyStartSec = 10300 / speed;
 export const valleyEndSec = 21140 / speed;
 /** 段长：飞完整条航线，落在整帧上 */
 export const flightSec = Math.floor((route.length / speed) * segFps) / segFps;
+export const flightSpan = [0, flightSec] as const;
+/** 最远画到 80 公里（用户 11-17 定，见 画面.tsx 文件头）；试看 {"雾曲线": {"远": 米}} 能换 */
+export const terrainFarM = 80000;
 // 镜头看航线前方这么远的那一点：近了转弯、拉起时画面甩得急，远了贴地时看不到脚下
 const lookAheadM = 1500;
 

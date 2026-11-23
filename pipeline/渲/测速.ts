@@ -22,6 +22,7 @@ import { segPictureParams, segOutputWindow } from './段产物.ts';
 import { shadingEnvName, type ShadingConfig } from './光影试看.ts';
 import { frameTimeoutMs } from './设置.ts';
 import { segRenderEnv, segTerrainNow, trialEnv, trialTerrain, shellTrialMode } from './地形注入.ts';
+import { withPagePlan, wholeSegFrames } from './加载计划.ts';
 import { recordMeasuredFrames, waitTerrainUsageWrites } from './地形用量.ts';
 import { waitSolveCacheWrites } from './求解缓存收集.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
@@ -87,6 +88,7 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
         await waitTerrainUsageWrites();
       }
       const composition = findComposition({ compositions }, s, allSegments);
+      const env = await withPagePlan(s, { ...segRenderEnv(s.key, segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv(), ...(opts.shading ? { [shadingEnvName]: opts.shading.value } : {}) }, params, wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
       const rounds: BenchResult['轮'] = [];
       for (let i = 0; i < (opts.count ?? 1); i++) {
         if (opts.keepOutput) fs.mkdirSync(opts.keepOutput, { recursive: true });
@@ -101,7 +103,7 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
           let sharedMemory = false;
           const detail = new DetailCollector(label, frameRange[0]);
           const run = () => backend.renderMedia({
-              serveUrl: h.serveUrl, composition, outputLocation: out, inputProps: params.inputProps, envVariables: { ...segRenderEnv(s.key, segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv(), ...(opts.shading ? { [shadingEnvName]: opts.shading.value } : {}) }, puppeteerInstance: h.browser, chromiumOptions: { gl: params.gl },
+              serveUrl: h.serveUrl, composition, outputLocation: out, inputProps: params.inputProps, envVariables: env, puppeteerInstance: h.browser, chromiumOptions: { gl: params.gl },
               codec: params.codec, muted: params.muted, crf: params.crf, x264Preset: params.x264Preset,
               encodingMaxRate: params.encodingMaxRate, encodingBufferSize: params.encodingBufferSize, colorSpace: params.colorSpace, pixelFormat: params.pixelFormat,
               imageFormat: params.imageFormat, jpegQuality: params.jpegQuality, scale: params.scale, concurrency: params.concurrency,

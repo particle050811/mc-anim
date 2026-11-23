@@ -3,15 +3,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { terrainVersionEnv } from '../../engine/段/地形环境.ts';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), '地形注入-'));
 vi.mock('../环境/配置.ts', async (orig) => ({ ...(await orig<typeof import('../环境/配置.ts')>()), terrainRoot: () => root }));
+vi.mock('../环境/作品.ts', async (orig) => ({ ...(await orig<typeof import('../环境/作品.ts')>()), workName: () => '测试作品' }));
+vi.mock('./光体缓存收集.ts', () => ({ lightCacheFiles: () => '[]' }));
 vi.mock('../指纹/指纹.ts', async (orig) => ({
   ...(await orig<typeof import('../指纹/指纹.ts')>()),
-  readTerrainEntries: () => ({ trimmedPack: { version: 'full1', trimmed: { version: 'trim1' } }, plainPack: { version: 'only1' } }),
+  registeredTerrainEntries: () => ({ route: { version: 'outside', policies: { 4: { version: 'rec', trimmed: { version: 'recTrim' } } } }, trimmedPack: { version: 'full1', trimmed: { version: 'trim1' } }, plainPack: { version: 'only1' } }),
 }));
 const { trialTerrain, terrainOnlyEnv, trialReadsFullTerrain } = await import('./地形注入.ts');
-const read = (versions: Record<string, string>, mode: '正式' | '完整' | '完整优先') => JSON.parse(Object.values(terrainOnlyEnv(versions, mode))[0]!);
+const read = (versions: Record<string, string>, mode: '正式' | '完整' | '完整优先') => JSON.parse(terrainOnlyEnv(versions, mode)[terrainVersionEnv]!);
 
 describe('试看参数的「地形」', () => {
   it('读中文键「地形」；写成 terrain 的报错，不悄悄不生效', () => {
@@ -40,6 +43,11 @@ describe('读哪一版地形包', () => {
     fs.mkdirSync(path.join(root, 'trimmedPack', 'full1'), { recursive: true });
     expect(read({ trimmedPack: 'full1' }, '完整')).toEqual({ trimmedPack: 'full1' });
     expect(read({ trimmedPack: 'full1' }, '完整优先')).toEqual({ trimmedPack: 'full1' });
+  });
+
+  it('本机没有候选完整包，望远取同一策略的裁级包而不换画面口径', () => {
+    fs.mkdirSync(path.join(root, 'route', 'recTrim'), { recursive: true });
+    expect(read({ route: 'rec' }, '完整')).toEqual({ route: 'recTrim' });
   });
 
   it('会挑到正式画面不用的区段的试看读完整包', () => {
