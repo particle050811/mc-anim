@@ -1,5 +1,6 @@
 """翻译器碰到的 Java 库类照语义具体执行（它们不在游戏 jar 里，没字节码可跑）：java.util 的 ArrayList、HashMap、迭代器、Optional，
-Guava 的 ImmutableList、Lists、Maps，java.util.Arrays 的 asList、setAll。
+Guava 的 ImmutableList、Lists、Maps，java.util.Arrays 的 asList、setAll；java.lang 的装箱、isNaN、Objects.requireNonNull，
+java.awt.Color 从十进制串解出的颜色（Goety 的 ColorUtil(int) 写成 Color.decode(String.valueOf(rgb))）。
 用途：构造函数里把部件存进 ImmutableList（监守者）、Arrays.setAll 填部件数组（烈焰人）；关键帧动画定义的静态初始化
 （AnimationDefinition.Builder 往 HashMap 里塞 ArrayList）和 KeyframeAnimations.animate 遍历它们。
 - 内容存在堆里（字段 "$值"，元组），改动就换一个新元组：符号分支两边各改各的，汇合时两边一样才合得起来，不一样报不支持
@@ -19,7 +20,11 @@ view_class = "java/util/$视图"  # entrySet()、keySet()、values() 取的那�
 entry_class = "java/util/$条目"
 iterator_class = "java/util/$迭代器"
 OPTIONAL_CLASS = "java/util/Optional"
-lib_object_classes = {ARRAY_LIST_CLASS, IMMUTABLE_LIST_CLASS, HASH_MAP_CLASS, LINKED_HASH_MAP_CLASS, view_class, entry_class, iterator_class, OPTIONAL_CLASS}
+COLOR_CLASS = "java/awt/Color"
+int_string_class = "java/lang/$十进制串"  # String.valueOf(int) 的结果：只记那个 int，目前只给 Color.decode 解回去
+# 装箱类 → 拆箱方法名、基本类型；valueOf 装、xxxValue 拆，内容就是那个数
+box_classes = {"java/lang/Boolean": ("booleanValue", "Z"), "java/lang/Integer": ("intValue", "I"), "java/lang/Float": ("floatValue", "F"), "java/lang/Double": ("doubleValue", "D")}
+lib_object_classes = {ARRAY_LIST_CLASS, IMMUTABLE_LIST_CLASS, HASH_MAP_CLASS, LINKED_HASH_MAP_CLASS, view_class, entry_class, iterator_class, OPTIONAL_CLASS, COLOR_CLASS, int_string_class, *box_classes}
 _table_classes = {HASH_MAP_CLASS, LINKED_HASH_MAP_CLASS}
 _seq_classes = {ARRAY_LIST_CLASS, IMMUTABLE_LIST_CLASS, view_class}
 
@@ -104,7 +109,7 @@ class LibrarySim:
 
     # ---------- 静态方法、构造 ----------
     def lib_static(self: Any, state: Any, type_name: str, method_name: str, descriptor: str, args: list) -> tuple[bool, Any, Any]:
-        from .执行 import Unsupported, Opaque, split_descriptor, Array, CondRef
+        from .执行 import Unsupported, Opaque, split_descriptor, Array, CondRef, N
 
         ps, _ = split_descriptor(descriptor)
         if type_name in (IMMUTABLE_LIST_CLASS, "java/util/List") and method_name == "of":
@@ -135,6 +140,29 @@ class LibrarySim:
             if method_name == "ofNullable" and isinstance(v, (Opaque, CondRef)):
                 raise Unsupported("Optional.ofNullable 的值说不定是不是 null")
             return True, self.new_library_object(state, OPTIONAL_CLASS, (v is not None, v)), state
+        if type_name in box_classes and method_name == "valueOf" and ps == [box_classes[type_name][1]]:
+            return True, self.new_library_object(state, type_name, (args[0],)), state
+        if type_name in ("java/lang/Double", "java/lang/Float") and method_name == "isNaN" and ps in (["D"], ["F"]):
+            x = self.to_number(args[0]).id
+            g = self.g
+            return True, N(g.select(g.logical_not(g.compare("==", x, x)), g.const_node("i", 1), g.const_node("i", 0)), "i"), state
+        if type_name == "java/lang/Math" and method_name == "toRadians" and descriptor == "(D)D":
+            # JDK 9 起就是乘 DEGREES_TO_RADIANS（JDK 8 是 x / 180 * π，差一位），1.20.1 跑在 17 上；化成一个乘法节点，求值器不另做内建
+            return True, N(self.g.calc("*", "d", self.to_number(args[0]).id, self.g.const_node("d", 0.017453292519943295)), "d"), state
+        if type_name == "java/util/Objects" and method_name == "requireNonNull" and ps == ["Ljava/lang/Object;"]:
+            if args[0] is None:
+                raise Unsupported("Objects.requireNonNull 拿到 null（JVM 抛 NullPointerException）")
+            if isinstance(args[0], CondRef):
+                raise Unsupported("Objects.requireNonNull 的值说不定是不是 null")
+            return True, args[0], state
+        if type_name == "java/lang/String" and method_name == "valueOf" and ps == ["I"]:
+            return True, self.new_library_object(state, int_string_class, (args[0],)), state
+        if type_name == COLOR_CLASS and method_name == "decode" and descriptor == "(Ljava/lang/String;)Ljava/awt/Color;":
+            # Integer.decode(String.valueOf(i)) 就是 i；Color.decode 取低 24 位当 RGB
+            s = args[0]
+            if not (self.is_library_object(s) and s.类 == int_string_class):
+                raise Unsupported(f"Color.decode 的串不是 String.valueOf(int) 来的：{s!r}")
+            return True, self.new_library_object(state, COLOR_CLASS, self.lib_values(state, s)), state
         return False, None, state
 
     def library_construct(self: Any, state: Any, type_name: str, descriptor: str, recv: Any, args: list) -> bool:
@@ -148,7 +176,7 @@ class LibrarySim:
 
     # ---------- 实例方法 ----------
     def lib_method(self: Any, state: Any, method_name: str, descriptor: str, o: Any, args: list) -> tuple[Any, Any]:
-        from .执行 import Unsupported
+        from .执行 import Unsupported, N
 
         g = self.g
         type_name = o.类
@@ -255,4 +283,13 @@ class LibrarySim:
                     return o, state
                 y, state = self.call_closure(state, args[0], [x])
                 return self.new_library_object(state, OPTIONAL_CLASS, (y is not None, y)), state
+        if type_name in box_classes and method_name == box_classes[type_name][0] and not args:
+            return self.lib_values(state, o)[0], state
+        if type_name == COLOR_CLASS and method_name in ("getRed", "getGreen", "getBlue") and not args:
+            (v,) = self.lib_values(state, o)
+            shift = {"getRed": 16, "getGreen": 8, "getBlue": 0}[method_name]
+            x = self.to_number(v).id
+            if shift:
+                x = g.calc("shr", "i", x, g.const_node("i", shift))
+            return N(g.calc("and", "i", x, g.const_node("i", 255)), "i"), state
         raise Unsupported(f"库类 {type_name} 上的 {method_name}{descriptor} 没实现")

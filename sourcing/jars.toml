@@ -73,7 +73,7 @@
 "howToGet" = "java17 -jar forge-1.20.1-47.4.10-installer.jar --installServer <目录>，产物在 <目录>/libraries/de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412-mappings-merged.txt"
 "sha256" = "ea4366a7c3ddf9e1857a3edb1d81887d44efd7c5c0c3d1e321fc85feead857f4"
 "purpose" = "粒子翻译（py/anim_py/动作翻译/粒子.py）的 srg: 映射；翻出来的东西里只有官方名，没有 SRG 名"
-"license" = { "代码" = "LicenseRef-待核-MCPConfig", "资源" = "LicenseRef-待核-MCPConfig", "依据" = "MinecraftForge/MCPConfig 仓库的许可原文没核" }
+"license" = { "代码" = "LicenseRef-MCPConfig-Zlib", "资源" = "LicenseRef-MCPConfig-Zlib", "原文" = "改过的 zlib 许可（Copyright (c) 2018 Forge Development LLC）：任何用途可用、可改、可再分发；不得冒称原作，改过的版本要标明，许可声明不得删；README 另说项目和包的名字保留，衍生的映射要用别的 group 和名字发", "依据" = "MinecraftForge/MCPConfig master 的 LICENSE、README「License」（11-23 用 gh api 核）；比 SPDX 的 Zlib 原文多「and data」几处，所以不写 Zlib。表的右列类名是 Mojang 官方名（1.17 起 MCPConfig 照官方映射），只有 m_/f_ 这类成员 SRG 名是 MCPConfig 自己的" }
 
 [["mods"]]
 "id" = "forge"

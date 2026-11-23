@@ -13,12 +13,14 @@ import { addCurrentFingerprints } from './当前指纹.ts';
 import { referenceFileLookup } from './钉.ts';
 import { findDuplicates, executeDedup, readLedger, writeLedger, canClone, type DedupGroup, type DedupLedger } from '../环境/去重.ts';
 import { ShaCache } from './sha缓存.ts';
+import { collectReleaseRefs, scanReleaseDir, planReleaseFiles } from './发布附件.ts';
+import { releaseDir } from '../分发/发布.ts';
 import {
   KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planTemp, planDrafts, planWebpack, planStaging, scanStaging,
   type WithReasons, type MediaFile, type PlainFile, type DirEntry, type WebpackEntry,
 } from './回收.ts';
 
-export const reclaimKinds = ['母版', '残留', '草稿', '列段', '光体', '逐帧校验', 'webpack', '去重'] as const;
+export const reclaimKinds = ['母版', '残留', '草稿', '列段', '光体', '逐帧校验', 'webpack', '发布', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
@@ -47,6 +49,8 @@ export type ReclaimPlan = {
   /** anim verify frames --save 留的基准图目录（run/逐帧校验/<作品>/<名>/<段键>/） */
   frameCheckImages: WithReasons<DirEntry>[];
   webpack: WebpackRootPlan[];
+  /** 发布附件（cache/发布/*.tar 和打包残留）：各检出各作品的发布锁都不引用的删（发布附件.ts） */
+  release: WithReasons<PlainFile>[];
   /** 地形烘焙中断留下的暂存目录（run/暂存/terrain/<包>），归在「残留」一类 */
   staging: WithReasons<DirEntry>[];
   打包: WithReasons<DirEntry>[];
@@ -93,6 +97,14 @@ export const allCheckouts = (): string[] => {
   return [...r].filter((d) => fs.existsSync(d));
 };
 
+/** 报告里指一个检出：主检出、worktree 目录名；和主检出同名的（别处的 worktree）带上一级目录 */
+const checkoutLabel = (checkout: string) => {
+  const main = path.resolve(mainCheckout());
+  if (path.resolve(checkout) === main) return '主检出';
+  const name = path.basename(checkout);
+  return name === path.basename(main) ? `${path.basename(path.dirname(checkout))}/${name}` : name;
+};
+
 const installedRemotionVersion = (checkout: string): string | null => {
   try {
     return (JSON.parse(fs.readFileSync(path.join(checkout, 'node_modules', 'remotion', 'package.json'), 'utf8')) as { version?: string }).version ?? null;
@@ -129,7 +141,7 @@ export const planFrameCheckImages = (dir: string, o: Pick<ReclaimOptions, 'work'
   );
 
 export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}): Promise<ReclaimPlan> => {
-  const plan: ReclaimPlan = { media: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], lightCache: [], frameCheckImages: [], webpack: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+  const plan: ReclaimPlan = { media: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], lightCache: [], frameCheckImages: [], webpack: [], release: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
   const warn = (s: string) => plan.warnings.push(s);
   const isWanted = (c: ReclaimClass) => o.type.has(c);
 
@@ -180,6 +192,23 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
       plan.webpack.push({ root: webpackCacheDir, currentVersion, entryList: planWebpack(webpackScan.entryList, { currentVersion, now: o.now, days: o.webpackDays, keepPerEnv: listWorks().size }) });
       if (webpackScan.unknownEntries.length) plan.unknownGroups.push({ 位置: webpackCacheDir, entryList: webpackScan.unknownEntries });
     }
+  }
+
+  if (isWanted('发布')) {
+    // 各检出的工作区（没提交的锁也算）各作品；不看 --work（地形 tar 几部作品可能共用）
+    const workRoots = allCheckouts().flatMap((checkout) => {
+      try {
+        return [...listWorks(checkout)].map(([work, workRoot]) => [`${checkoutLabel(checkout)} ${work}`, workRoot] as const);
+      } catch (e) {
+        warn(`读不出 ${checkout} 的作品表（${(e as Error).message}），它的发布锁没算进去`);
+        return [];
+      }
+    });
+    const refs = collectReleaseRefs(workRoots);
+    for (const x of refs.unreadable) warn(`发布锁读不出，发布附件整类都留：${x}`);
+    const scan = scanReleaseDir(releaseDir(dataRoot()));
+    plan.release = planReleaseFiles(scan, refs, { now: o.now, days: o.recentDays });
+    if (scan.unknownFiles.length) plan.unknownGroups.push({ 位置: 'cache/发布', entryList: scan.unknownFiles });
   }
 
   for (const [posDir, purpose] of Object.entries(reportOnlyDirs)) {
@@ -247,6 +276,7 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const d of plan.lightCache) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.lightDays), false);
   for (const d of plan.frameCheckImages) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.frameCheckDays), true);
   for (const w of plan.webpack) for (const e of w.entryList) if (!e.reason.length) removeFile(e.path, e.size, e.hash === null ? () => false : withinDays(o.webpackDays), true);
+  for (const f of plan.release) if (!f.reason.length) removeFile(f.path, f.size, withinDays(f.path.endsWith('.tar') ? o.recentDays : 1), false);
   if (plan.dedupePlan?.canDedupe && plan.dedupePlan.group.length) {
     const shaCache = new ShaCache(shaCacheFile(), dataRoot());
     const dupGroups = await findDuplicates(keptMedia(plan).filter((f) => fs.existsSync(f.path)), plan.dedupePlan.ledger, relativeDataKey, { shaCache: shaCache });

@@ -71,6 +71,9 @@ public final class Builtins {
             case "java/lang/Math.atan2(DD)D" -> d(Math.atan2(D(s[1]), D(s[2])));
             case "java/lang/Math.exp(D)D" -> d(Math.exp(D(s[1])));
             case "java/lang/Math.signum(F)F" -> f(Math.signum(F(s[1])));
+            case "java/lang/Math.round(F)I" -> i(Math.round(F(s[1])));
+            case "java/lang/Math.log10(D)D" -> d(Math.log10(D(s[1])));
+            case "java/lang/Math.floorMod(II)I" -> i(Math.floorMod(I(s[1]), I(s[2])));
             default -> throw new IllegalArgumentException("没有这个内建函数的真值：" + s[0]);
         };
     }

@@ -99,6 +99,13 @@ export const builtins: Record<string, (...a: number[]) => number> = {
   'java/lang/Math.atan2(DD)D': Math.atan2,
   'java/lang/Math.exp(D)D': Math.exp,
   'java/lang/Math.signum(F)F': (x) => (x === 0 || Number.isNaN(x) ? x : Math.sign(x)),
+  // JDK 7 起是数学上的 floor(x + 1/2)；|x| ≥ 2^23 的 float 本身是整数，之内 x + 0.5 在 double 里是准的。NaN → 0，超界饱和
+  'java/lang/Math.round(F)I': (x) => f2i(Math.abs(x) >= 2 ** 23 ? x : Math.floor(x + 0.5)),
+  'java/lang/Math.log10(D)D': Math.log10,
+  'java/lang/Math.floorMod(II)I': (x, y) => {
+    if (y === 0) throw new Error('整数除以 0');
+    return (((x % y) + y) % y) | 0;
+  },
 };
 
 const readConst = (v: unknown, t: string): ConstValue => {
