@@ -18,6 +18,13 @@ import { SpearInHand } from '@库/物品/下界合金长矛.tsx';
 import { ItemPickup, type PickupItem } from '@库/特效/物品拾取.tsx';
 import { TwilightTerrain, twilightLandmark, twilightHeightAboveGround, viewEdgeDistance, type TwilightLandmarkName } from '../../../地点/暮色新世界.tsx';
 import { cruiseFogFar, farViewLighting, type TwilightFarView } from '../../../地点/暮色新世界/超远景.ts';
+import { NagaCourtyard_BIN } from '../../../地点/娜迦庭院.tsx';
+import { FinalCastle_BIN } from '../../../地点/终焉高原城堡.tsx';
+import { LichTower_BIN } from '../../../地点/巫妖怪塔.tsx';
+import { DarkTower_BIN } from '../../../地点/幽冥高塔.tsx';
+import { YetiCave_BIN } from '../../../地点/雪怪洞窟.tsx';
+import { AuroraPalace_BIN } from '../../../地点/极光宫殿.tsx';
+import { CloudCottage_BIN } from '../../../地点/云中小屋.tsx';
 import * as P613 from '../6-1-3/编排.ts';
 import * as castleChoreo from '../6-1-9/编排.ts';
 import { LichScene, lichRiderTweak } from '../6-1-5/戏.tsx';
@@ -179,6 +186,40 @@ const isNear = (landmark: TwilightLandmarkName, camPos: number[], maxDist = 1600
   const origin = twilightLandmark(landmark).origin;
   return Math.hypot(origin[0] - camPos[0], origin[1] - camPos[1]) < maxDist;
 };
+// 雾和投影的级联按镜头离脚下地物多高算（新世界的地面不在 z = 0：终焉高原在 z 96）；
+// 往导入范围的边那边看时，雾的远端压到边以内（lib/暮色光照 的 `clampFogToEdge`）；超远景开着时按它的雾远封顶（暮色新世界/超远景.ts）
+const onerFog = (cam: Cam, far: TwilightFarView | undefined) => {
+  const aboveGround = twilightHeightAboveGround(cam.pos);
+  return { aboveGround, fogFar: cruiseFogFar(Math.max(TWILIGHT_CRUISE_FOG_FAR, twilightFogFar(aboveGround)), () => viewEdgeDistance(cam.pos, cam.tgt), clampFogToEdge, far) };
+};
+// 这一帧挂哪些地标：OnerFrame 照它挂，拼段切进一镜到底前照它先取网格（onerMeshBins）
+const nearLandmarks = (camPos: number[], fogFar: number, far: TwilightFarView | undefined) => ({
+  娜迦庭院: isNear('娜迦庭院', camPos, nagaDrawDist(fogFar, far)),
+  终焉高原城堡: isNear('终焉高原城堡', camPos),
+  巫妖怪塔: isNear('巫妖怪塔', camPos),
+  九头蛇巢穴: isNear('九头蛇巢穴', camPos),
+  幽冥高塔: isNear('幽冥高塔', camPos),
+  雪怪洞窟: isNear('雪怪洞窟', camPos),
+  极光宫殿: isNear('极光宫殿', camPos),
+  云中小屋: isNear('云中小屋', camPos),
+});
+// 各地标挂的方块网格（九头蛇巢穴没有）
+const landmarkBins: Partial<Record<keyof ReturnType<typeof nearLandmarks>, string>> = {
+  娜迦庭院: NagaCourtyard_BIN,
+  终焉高原城堡: FinalCastle_BIN,
+  巫妖怪塔: LichTower_BIN,
+  幽冥高塔: DarkTower_BIN,
+  雪怪洞窟: YetiCave_BIN,
+  极光宫殿: AuroraPalace_BIN,
+  云中小屋: CloudCottage_BIN,
+};
+/** 画面时间 g 那一帧（默认机位）要挂的方块网格的顶点文件：拼段切进一镜到底前先取（6-1/分段.tsx） */
+export const onerMeshBins = (g: number, farView?: TwilightFarView): string[] => {
+  const { cam } = onerShot(g);
+  const { far } = onerTerrain({ farView });
+  const near = nearLandmarks(cam.pos, onerFog(cam, far).fogFar, far);
+  return Object.entries(landmarkBins).flatMap(([name, bin]) => (near[name as keyof typeof near] ? [bin] : []));
+};
 
 // 一帧（画面时间 `g` 秒，0 = 6-1-3 末帧）。机位：给了就用它（核对用的静帧），不给就按 镜头.ts。`ahead`：航线（这一帧的航线秒和按航线秒取机位，体素世界按航线提前备区段用，飞行镜头.tsx 的 `FlightRoute`），不给时没给机位就按 镜头.ts、给了机位就不往后看
 // 级别：见 lib/渲染级别.ts。`像素`、`远`、`dpr`（画布超采样倍数）不给就用这一级的（关键帧级超采样 1，配 --scale=4 出 5120×2880）。
@@ -208,10 +249,8 @@ export const OnerFrame: React.FC<{ g: number; cam?: Cam; ahead?: OnerAhead; leve
   const riders = tweakRiders ? tweakRiders(ridersAt(g, physT)) : ridersAt(g, physT);
   const stow = stowBroom(physT);
   const broomMat = broomMatrix(broom.位置, broom.facing, broom.pitch, broom.roll);
-  // 雾和投影的级联按镜头离脚下地物多高算（新世界的地面不在 z = 0：终焉高原在 z 96）；
-  // 往导入范围的边那边看时，雾的远端压到边以内（lib/暮色光照 的 `clampFogToEdge`）；超远景开着时按它的雾远封顶（暮色新世界/超远景.ts）
-  const aboveGround = twilightHeightAboveGround(cam.pos);
-  const fogFar = cruiseFogFar(Math.max(TWILIGHT_CRUISE_FOG_FAR, twilightFogFar(aboveGround)), () => viewEdgeDistance(cam.pos, cam.tgt), clampFogToEdge, far);
+  const { aboveGround, fogFar } = onerFog(cam, far);
+  const near = nearLandmarks(cam.pos, fogFar, far);
   // 镜头钻进结构里（巫妖的房间、宫殿顶层、小屋、雪怪的洞）时补一盏不投影的点光，免得黑成一片
   const indoorLights: V3[] = [];
   for (const [bossName, halfSpan] of [['巫妖', 0.6], ['冰雪女王', 0.5], ['巨人', 0.5], ['雪怪首领', 0.8]] as const) {
@@ -230,17 +269,17 @@ export const OnerFrame: React.FC<{ g: number; cam?: Cam; ahead?: OnerAhead; leve
           ))}
           <TwilightTerrain
             camPos={cam.pos}
-            landmarks={[...(isNear('娜迦庭院', cam.pos, nagaDrawDist(fogFar, far)) ? ['娜迦庭院' as const] : []), ...(isNear('终焉高原城堡', cam.pos) ? ['终焉高原城堡' as const] : [])]}
+            landmarks={[...(near.娜迦庭院 ? ['娜迦庭院' as const] : []), ...(near.终焉高原城堡 ? ['终焉高原城堡' as const] : [])]}
             t={P613.T612 + P613.beats.last + g}
             clearPlants={P613.CLEAR_PLANTS}
             {...twilight}
           />
-          {isNear('巫妖怪塔', cam.pos) && <LichScene t={route.localTime('巫妖', g)} camPos={cam.pos} />}
-          {isNear('九头蛇巢穴', cam.pos) && <HydraScene t={route.localTime('九头蛇', g)} broom={broom.位置} />}
-          {isNear('幽冥高塔', cam.pos) && <UrGhastScene t={route.localTime('暮初恶魂', g)} broom={broom.位置} />}
-          {isNear('雪怪洞窟', cam.pos) && <AlphaYetiScene t={route.localTime('雪怪首领', g)} camPos={cam.pos} />}
-          {isNear('极光宫殿', cam.pos) && <SnowQueenScene t={route.localTime('冰雪女王', g)} camPos={cam.pos} />}
-          {isNear('云中小屋', cam.pos) && <GiantScene t={route.localTime('巨人', g)} camPos={cam.pos} />}
+          {near.巫妖怪塔 && <LichScene t={route.localTime('巫妖', g)} camPos={cam.pos} />}
+          {near.九头蛇巢穴 && <HydraScene t={route.localTime('九头蛇', g)} broom={broom.位置} />}
+          {near.幽冥高塔 && <UrGhastScene t={route.localTime('暮初恶魂', g)} broom={broom.位置} />}
+          {near.雪怪洞窟 && <AlphaYetiScene t={route.localTime('雪怪首领', g)} camPos={cam.pos} />}
+          {near.极光宫殿 && <SnowQueenScene t={route.localTime('冰雪女王', g)} camPos={cam.pos} />}
+          {near.云中小屋 && <GiantScene t={route.localTime('巨人', g)} camPos={cam.pos} />}
           <RideBroom pos={broom.位置} yaw={broom.facing} pitch={broom.pitch} roll={broom.roll} liYing={riders.liYing} jiuhu={riders.jiuhu} broom={{ appear: riders.broomAppear }} />
           {stow && <ItemPickup items={stow.items} τ={stow.τ} target={stow.target} camPos={cam.pos} />}
           {/* 冲刺击杀时冒出来、被矛打碎的战利品箱，物品被吸到李樱身上（用户 2026-10-02） */}

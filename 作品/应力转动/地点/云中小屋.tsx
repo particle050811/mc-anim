@@ -16,6 +16,8 @@ import bin from 'asset:网格/云中小屋/顶点';
 import atlas from 'asset:网格/云中小屋/图集';
 
 const INFO = raw as unknown as BlockMeshInfo;
+/** 顶点文件地址：拼段切点前先取（engine/voxel/方块网格.tsx 的 preloadBlockMeshes） */
+export const CloudCottage_BIN = bin;
 // hide：这些盒子里的面不画（一镜到底里撞开的洞，见 特效/方块飞溅.tsx）
 // hideBlocks：按方块藏（暮色新世界.tsx 的 地标核心外藏 放这里，不放 hide）；patchEdges：补边，地标默认开（见 lib/方块网格.tsx）
 export const CloudCottage: React.FC<{ hide?: number[][]; hideBlocks?: number[][]; patchEdges?: boolean | number }> = ({ hide, hideBlocks, patchEdges = true }) => (

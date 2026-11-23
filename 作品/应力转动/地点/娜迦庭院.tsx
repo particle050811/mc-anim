@@ -21,6 +21,8 @@ import bin from 'asset:网格/娜迦庭院/顶点';
 import atlas from 'asset:网格/娜迦庭院/图集';
 
 const INFO = raw as unknown as BlockMeshInfo;
+/** 顶点文件地址：拼段切点前先取（engine/voxel/方块网格.tsx 的 preloadBlockMeshes） */
+export const NagaCourtyard_BIN = bin;
 // 挪门：网格里的传送门 2×2 连外圈 4×4 的草方块和花（连下面那层泥土，门坑底是它的顶面）原样平移 `portalShift` 画到东边 33 格（游戏 x 128～131）；那里草地比旧门一带低一格，所以同时往下挪一格。
 // 新位置原来的草面、花草按方块藏掉（`newPortalHide`）；旧门那块藏掉（`oldPortalHide`）后露的洞，抄东边 6 格直道上同样高的平草地补上（`patchSource`）。
 // 网格里同一平面上相邻的面合并成了大面（直道草地顶面是长条），按面心判的 `hide` 会漏藏或连带藏一大片，所以藏、只画某一块都按方块（`hideBlocks`，跨盒子边的大面按格切开）；

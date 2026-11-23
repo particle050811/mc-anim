@@ -9,6 +9,8 @@ import bin from 'asset:网格/极光宫殿/顶点';
 import atlas from 'asset:网格/极光宫殿/图集';
 
 const INFO = raw as unknown as BlockMeshInfo;
+/** 顶点文件地址：拼段切点前先取（engine/voxel/方块网格.tsx 的 preloadBlockMeshes） */
+export const AuroraPalace_BIN = bin;
 // hide：这些盒子里的面不画（镜头里撞开的洞，见 特效/方块飞溅.tsx）；clearPlants：这些矩形里不画花草
 // hideBlocks：按方块藏（暮色新世界.tsx 的 地标核心外藏 放这里，不放 hide）；patchEdges：补边，地标默认开（见 lib/方块网格.tsx）
 export const AuroraPalace: React.FC<{ hide?: number[][]; clearPlants?: number[][]; hideBlocks?: number[][]; patchEdges?: boolean | number }> = ({

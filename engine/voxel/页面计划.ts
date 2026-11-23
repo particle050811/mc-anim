@@ -69,6 +69,12 @@ export const onlyPlanSegment = (): string | null => {
   return env?.frames && segs.length === 1 ? segs[0]! : null;
 };
 
+/** 这一页出不出 frame 这一帧（渲染入口没说出哪几帧的，如 Studio，当作出） */
+export const pageRendersFrame = (frame: number): boolean => {
+  const frames = planEnv()?.frames;
+  return !frames || frames.some(([a, b]) => a <= frame && frame <= b);
+};
+
 /** 自己拿不到计划的组件（导入地形、世界编辑的地形）开地形时一起等：取到之前 delayRender 拦着 */
 export const awaitPlan = (segment: string, label: string): Promise<PagePlan> => {
   const handle = delayRender(`加载计划：取 ${segment}（${label}）`);
