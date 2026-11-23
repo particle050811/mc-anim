@@ -2,7 +2,9 @@
 // 移植自 Photon include/sky/clouds.glsl、clouds/{common,constants,coverage_map,cumulus,altocumulus,cirrus}.glsl、include/weather/clouds.glsl、
 // include/lighting/cloud_shadows.glsl：Photon Shaders License Agreement, Copyright © 2021-2025 Benjamin Stott ("SixthSurge")，许可证全文见 engine/light/大气/Photon-LICENSE.txt。
 // 尺度：云在「云空间」里算，方块世界的位置、高度（离海平面）× CLOUDS_SCALE 进云空间（用户 10-14 定：云照视频，不迁就编排）。
-// 风停住（world_age = 0），云不随帧动：各段首尾帧接得上。积云的局部覆盖图不预先画成图，直接算（同 Photon 不开 CLOUDS_CUMULUS_PRECOMPUTE_LOCAL_COVERAGE 时的写法），
+// 云随风飘（用户 11-23 看了 Photon 原版定「好的 做一下吧」，取代原来的停风 world_age = 0）：各层照 Photon 默认的风速、风向（cloudWind），
+// Photon 的 world_age 换成场钟（engine/段/时间.tsx 的 useSceneClockSec：本段在场里的起秒 + 段顶层的秒），切点前后、同一场首尾相接的段云接得上。
+// 积云的局部覆盖图不预先画成图，直接算（同 Photon 不开 CLOUDS_CUMULUS_PRECOMPUTE_LOCAL_COVERAGE 时的写法），
 // 视距照 Photon 开预计算时的覆盖图范围在云空间 67.5～75 公里外淡掉。浓积云（天气偏热、湿、大风才有）、夜光云、曙暮光、闪电没搬。
 // 接入：engine/light/大气组件.tsx 的 <Atmosphere />（或只开云的 <CloudOnlyAtmosphere />）打开，<PhotonClouds /> 给天气和加云、把这一遍登记进屏幕AO 的中间步骤（lib/体素/中间步骤.ts），屏幕AO 第 2 遍用 `PHOTON_CLOUD_SHADOW_GLSL`。
 import { useThree } from '@react-three/fiber';
@@ -15,6 +17,26 @@ import { registerMidPass, type MidPassContext } from '../../voxel/中间步骤.t
 import { farFogUniforms } from '../高度雾.ts';
 import { clamp01, linearstep, smoothstep, lerp } from '../../core/数学.ts';
 import { trialOff } from '../../core/试看.ts';
+import { useSceneClockSec } from '../../段/时间.tsx';
+
+/**
+ * 各层的风（Photon settings.glsl 的默认值）：速度是云空间里的米/秒，方向是 Photon 的 vec2(cos, sin) 加到世界 (x, z) 上（three 的轴同游戏的轴）。
+ * 云空间是方块 × CLOUDS_SCALE，所以对方块是 速度 ÷ 3 格/秒；云的大小、高度一起放大了，看上去飘得和 Photon 一样快。
+ * 卷积云在卷云那层里，跟卷云的风；浓积云没搬
+ */
+export const cloudWind = {
+  cumulus: { speed: 25, angleDeg: 30 }, // CLOUDS_CUMULUS_WIND_SPEED、_ANGLE
+  altocumulus: { speed: 25, angleDeg: 60 }, // CLOUDS_ALTOCUMULUS_WIND_SPEED、_ANGLE
+  cirrus: { speed: 40, angleDeg: 90 }, // CLOUDS_CIRRUS_WIND_SPEED、_ANGLE
+} as const;
+/** 风在第 sec 秒（Photon 的 world_age）把三层（积云、高积云、卷云）吹走多远：云空间米，世界 (x, z) */
+export const windOffsets = (sec: number): [number, number][] =>
+  [cloudWind.cumulus, cloudWind.altocumulus, cloudWind.cirrus].map(({ speed, angleDeg }) => {
+    const a = (angleDeg * Math.PI) / 180;
+    return [speed * Math.cos(a) * sec, speed * Math.sin(a) * sec];
+  });
+// 试看 {"关": ["云风"]}（anim trial list）：风停住，着色器不带风的那几项，和停风时逐字一样（便于对比）
+const windOn = !trialOff('云风');
 
 // 云高（用户 10-14：世界放大了，云高改合理）：Photon 默认 10 是按原版地形定的，云底离海只有 120 格。我们的史诗地形最高峰 y 435～444，
 // 取 3：积云一团团云底在 y 363～1163（见 cumulusHeightMap），下坠和 6-2-5 俯冲都穿过；高积云 y 1130～1290；
@@ -79,6 +101,7 @@ export const cloudUniforms = {
   pcCuBH: { value: CU_BH }, // 积云各团云底的高低差（云空间米，PC_CU_BH × 高低差倍数，见 pcCuBase）
   pcGlow: { value: v4() }, // 云底被照亮的一块：云空间水平位置 x、z，半径，强（0 = 不亮；按积云那层日光的亮度算，1 = 和日光一样亮）
   pcGlowCol: { value: new THREE.Color() },
+  pcWind: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, // 风吹走的位移（windOffsets）：积云、高积云、卷云
 };
 
 // ---------- GLSL ----------
@@ -105,6 +128,14 @@ uniform vec3 pcLight[3];
 uniform float pcCuBH;
 uniform vec4 pcGlow;
 uniform vec3 pcGlowCol;
+// 风（云随风）：PC_WIND_ADD(v, w) 开风时 v + w，关风时原样 v（关风时着色器和停风时逐字一样）
+#define PC_WIND ${windOn ? 1 : 0}
+#if PC_WIND
+uniform vec2 pcWind[3];
+#define PC_WIND_ADD(v, w) ((v) + (w))
+#else
+#define PC_WIND_ADD(v, w) (v)
+#endif
 #define PC_S ${CLOUDS_SCALE.toFixed(1)}
 #define PC_R 6371e3
 #define PC_EPS 1e-6
@@ -188,8 +219,10 @@ float pcAddBoost(vec2 xz) {
 // 每团的高度存在 pcCuHeight（和覆盖的细噪声同一套纹理坐标），一团里处处一样，云底是平的、不会被拉斜
 // 高低差改过（倍数 ≠ 1）时高度图换成线性过滤的那张：一格 72 米（方块 24 格），从正下方仰看时团和团的交界是一道道横平竖直的断崖（2-拨开阴霾 看出来的），
 // 过渡成斜坡；没改时照原样（最近邻，2-日落划船 等画面逐像素不变：在着色器里分支取样会差几个像素）
-float pcCuBase(vec2 xz) { return PC_CU_R + pcCuBH * texture(pcCuHeight, 0.000027 * xz).r; }
+// 积云的平面轮廓、每团的高度跟风走（coverage_map.glsl 的 clouds_cumulus_local_coverage：pos += wind_velocity * world_age），xz 是世界的水平位置
+float pcCuBase(vec2 xz) { return PC_CU_R + pcCuBH * texture(pcCuHeight, 0.000027 * PC_WIND_ADD(xz, pcWind[0])).r; }
 float pcCuCoverage(vec2 xz) {
+  xz = PC_WIND_ADD(xz, pcWind[0]);
   vec2 n = vec2(texture(pcNoise, 0.000002 * xz).x, texture(pcNoise, 0.000027 * xz).w);
   float cu = 0.0, st = 0.0;
   if (pcL0B.w < 1.0 - PC_EPS) cu = pcLs(1.0 - mix(pcL0A.x, pcL0A.y, n.x), 1.0, n.y);
@@ -215,8 +248,9 @@ float pcCuDensity(vec3 pos, bool detail) {
   d *= smoothstep(0.0, 0.2, af);
   if (d < PC_EPS) return 0.0;
   vec3 wp = vec3(xz.x, pos.y, xz.y);
-  float w0 = detail ? texture(pcWorleyB, wp * 0.0009).x : 0.5;
-  float w1 = detail ? texture(pcWorleyS, wp * 0.005).x : 0.5;
+  // cumulus.glsl：pos.xz 已加了风，两层 Worley 再加 0.2、0.4 倍，合起来 1.2、1.4 倍
+  float w0 = detail ? texture(pcWorleyB, PC_WIND_ADD(wp, 1.2 * vec3(pcWind[0].x, 0.0, pcWind[0].y)) * 0.0009).x : 0.5;
+  float w1 = detail ? texture(pcWorleyS, PC_WIND_ADD(wp, 1.4 * vec3(pcWind[0].x, 0.0, pcWind[0].y)) * 0.005).x : 0.5;
   float fade = 0.20 * smoothstep(0.85, 1.0, 1.0 - af) - 0.35 * smoothstep(0.05, 0.5, af) + 0.6;
   d -= pcL0A.z * pcSqr(w0) * pcDampen(1.0 - d);
   d -= pcL0A.w * pcSqr(w1) * pcDampen(1.0 - d) * fade;
@@ -231,7 +265,9 @@ float pcAcDensity(vec3 pos, bool detail) {
   if (r < PC_AC_R || r > PC_AC_TOP) return 0.0;
   float af = 0.8 * (r - PC_AC_R) / (PC_AC_T * mix(0.5, 1.0, smoothstep(0.4, 0.6, pcL1.y)));
   vec2 xz = pos.xz + pcCamXZ;
-  vec4 n = vec4(texture(pcNoise, 0.000005 * xz + 0.01).x, texture(pcNoise, 0.000047 * xz + 0.3).wx, texture(pcNoise, 0.0001 * xz + 0.6).w);
+  // 形状跟风走（altocumulus.glsl：pos.xz += wind_velocity * world_age），加云的圈、去云、让开钉在世界上，用不加风的 xz
+  vec2 ax = PC_WIND_ADD(xz, pcWind[1]);
+  vec4 n = vec4(texture(pcNoise, 0.000005 * ax + 0.01).x, texture(pcNoise, 0.000047 * ax + 0.3).wx, texture(pcNoise, 0.0001 * ax + 0.6).w);
   float boost = pcAddBoost(xz);
   float added = pcAddN > 0 ? boost / pcAdd[0].w : 0.0; // 加的云在这里的比例
   float ac = max(mix(pcL1.x, pcL1.y, pcDampen(n.x)), boost);
@@ -248,7 +284,8 @@ float pcAcDensity(vec3 pos, bool detail) {
   vec2 keep = pcKeep(pos, xz);
   float d = mix(ac, as_, pcL1.z * (1.0 - added)) * keep.x * max(keep.y, added);
   if (d < PC_EPS) return 0.0;
-  float w = detail ? texture(pcWorleyS, vec3(xz.x, pos.y, xz.y) * 0.003).x : 0.5;
+  // Worley 再加 0.2 倍风，合起来 1.2 倍
+  float w = detail ? texture(pcWorleyS, PC_WIND_ADD(vec3(ax.x, pos.y, ax.y), 0.2 * vec3(pcWind[1].x, 0.0, pcWind[1].y)) * 0.003).x : 0.5;
   d -= 0.3 * pcSqr(w) * pcDampen(1.0 - d) * (1.0 - 0.85 * pcL1.z);
   vec2 e = mix(vec2(3.0, 14.0), vec2(2.0, 7.0), pcL1.z);
   d = max(d, 0.0);
@@ -258,17 +295,20 @@ float pcAcDensity(vec3 pos, bool detail) {
 
 // ---- 卷云、卷积云（平面，coord = 球面上的水平位置） ----
 float pcCiDensity(vec2 coord, float af) {
-  coord += pcCamXZ;
+  // cirrus.glsl：coord += wind_velocity * world_age，细节每一层再多走 0.3 倍
+  coord = PC_WIND_ADD(coord + pcCamXZ, pcWind[2]);
   vec2 curl = pcCurl(0.00002 * coord) * 0.5 + pcCurl(0.00004 * coord) * 0.25 + pcCurl(0.00008 * coord) * 0.125;
   float hs = 1.0 - abs(1.0 - 2.0 * af);
   float ci = 0.7 * texture(pcNoise, 0.000001 * coord + 0.0032 * curl).x + 0.3 * texture(pcNoise, 0.000008 * coord + 0.0064 * curl).x;
   ci = pcLs(0.7 - pcCi.x, 1.0, ci);
   float amp = 0.2, freq = 0.00002, cs = 0.08;
+  vec2 dc = coord;
   for (int i = 0; i < 4; i++) {
-    ci -= texture(pcNoise, coord * freq + curl * cs).x * amp;
+    ci -= texture(pcNoise, dc * freq + curl * cs).x * amp;
     amp *= 0.6;
     freq *= 2.0;
     cs *= 4.0;
+    dc = PC_WIND_ADD(dc, 0.3 * pcWind[2]);
   }
   ci = mix(1.0, 0.75, pcL0C.w) * pow(max(ci, 0.0), 3.0) * pcSqr(hs) * 0.5;
   float cov = 5.0 * pcLs(0.25, 0.9, pcCi.y * texture(pcNoise, 0.0000026 * coord + 0.25).w);
@@ -661,12 +701,14 @@ type Settings = {
   exposure: number;
   spread: number;
   glow: CloudGlow | null;
+  /** 场钟（秒）：Photon 的 world_age */
+  windSec: number;
 };
 // 默认天气：积云 + 高积云 + 卷云三层都有。湿度 0.55（用户 10-14 定；0.6 太密，0.45 时积云几乎没了）
 export const defaultWeather: CloudWeather = { temperature: 0.5, humidity: 0.55, wind: 0.6 };
 // 去云默认镜头 20 米内删掉、再 30 米渐变回来：下坠穿云时四周还看得到云团擦过
 const defaultNear: [number, number] = [20, 30];
-const settings: Settings = { weather: defaultWeather, add: [], near: defaultNear, clear: null, seaY: 0, exposure: 1, spread: 1, glow: null };
+const settings: Settings = { weather: defaultWeather, add: [], near: defaultNear, clear: null, seaY: 0, exposure: 1, spread: 1, glow: null, windSec: 0 };
 const cloudSettingsSlot = newWriteSlot();
 const resetCloudSettings = () => {
   settings.add = [];
@@ -674,6 +716,7 @@ const resetCloudSettings = () => {
   settings.clear = null;
   settings.spread = 1;
   settings.glow = null;
+  settings.windSec = 0;
 };
 
 // 云先画到离屏的两张图（预乘的色、要写的深度），再合成到画布
@@ -843,6 +886,7 @@ export const updateCloudUniforms = (cam: THREE.Camera) => {
   const g = settings.glow;
   u.pcGlow.value.set(g ? S * g.心[0] : 0, g ? -S * g.心[1] : 0, g ? S * g.radius : 1, g ? g.strength : 0);
   if (g) u.pcGlowCol.value.setStyle(g.色, THREE.LinearSRGBColorSpace);
+  windOffsets(windOn ? settings.windSec : 0).forEach(([x, z], i) => u.pcWind.value[i].set(x, z));
   // 三层所在的云空间高度上的日光（light_color.glsl：日光色 × 透过率 × 7）
   [1200, 3200, 6000].forEach((h, i) => u.pcLight.value[i].fromArray(atmoLightAt(h)));
 };
@@ -899,8 +943,8 @@ export const drawPhotonClouds = (ctx: MidPassContext) => {
 // 同 Photon 画进天图（program/d0_sky_map 的 draw_sky 连云一起画进 colortex4，反射取它）：上半球按方位、√仰角正弦展开成一张 1024×256（场景坐标，
 // u 同天色图、v = √z，地平线附近行密），带 mip，水面按坡度方差 textureGrad 取。站在镜头正下方的海平面上看（反射光从海面出发；镜头飞在云上时也映得出脚下的云）。
 // 出色：线性的散射光（乘曝光）、预乘，a = 不透明度；水面 天 ×（1 − a）+ rgb，同穹顶前的合成。
-// 云不随帧动（world_age = 0），图只由这帧的 uniform 定：按全部 uniform 的值记一个键，键一样就沿用上一张（镜头不动的段不重画），
-// 键不一样就重画，所以沿用与否不改画面、乱序出帧照样一样
+// 图只由这帧的 uniform 定：按全部 uniform 的值记一个键，键一样就沿用上一张，键不一样就重画，所以沿用与否不改画面、乱序出帧照样一样。
+// 风的位移（pcWind）在键里：开风时场钟每帧在走，镜头不动的段也每帧重画；关风（试看）时位移恒为 0，镜头不动就沿用
 const PANO_W = 1024, PANO_H = 256;
 const PANO_MAIN = /* glsl */ `void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
@@ -987,7 +1031,7 @@ export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera): T
 
 // 放进画布里画云（画布要挂 <ScreenAo />，在它第 3 遍的水面之后画）：weather 天气（0～1）；add 加云（场景坐标 [x, y, 半径]，最多 4 朵，方块米）；near 镜头周围去云（[半径, 软边]，方块米）；
 // clear 让开（场景坐标 [x, y, 半径, 软边] 的竖直圆柱，里面的云变薄纱）；seaY 海平面的世界高度；exposure 云的曝光；
-// spread 积云各团云底高低差的倍数（不给 1）；glow 云底被照亮的一块
+// spread 积云各团云底高低差的倍数（不给 1）；glow 云底被照亮的一块。风不用传：照 cloudWind、跟场钟走（加云的圈、让开、去云、云底亮的一块钉在世界上不跟风）
 export const PhotonClouds: React.FC<{
   weather?: CloudWeather;
   add?: Circle[];
@@ -1014,6 +1058,7 @@ export const PhotonClouds: React.FC<{
   settings.exposure = exposure;
   settings.spread = spread;
   settings.glow = glow ?? null;
+  settings.windSec = useSceneClockSec();
   const gl = useThree((s) => s.gl);
   const advance = useThree((s) => s.advance);
   const [release] = useState(() => {
