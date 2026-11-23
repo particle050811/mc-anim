@@ -1,6 +1,7 @@
 // 魔法酒狐：照抄车万女仆（TLM）1.5.3 内置的 geckolib 模型 winefox_magical，戴贴图 _3（百花），几何、贴图都是模组里的原样。
 // 来源：取材配方「魔法酒狐模型」从 touhoulittlemaid-1.5.3 jar 导出成 模型/角色/魔法酒狐、贴图/角色/魔法酒狐/百花（去掉了 FOX、gui、molang*）。
 // 动作数值抄同一个 jar 的 geckolib/animation/winefox_magical.main.animation.json：显隐取 pre_parallel0/1，坐姿取 sit，法杖浮动取 pre_parallel1，三个环取 parallel5。
+// 播放器版（核对-基岩动画）像素和这份一样，只差眨眼冲过头那一帧；用户 11-23 定不整只换过去，这份手抄版留着。
 // 大小：TLM 按 maid_model.json 的 render_entity_scale 0.65 缩放（不是九胡 YSM 的 0.7）。
 // 默认状态照隐世之境结构里那只女仆：坐着（Sitting 1）、戴着头盔（所以魔女帽显示、狐耳藏起来）、背后法杖显示。
 // 坐标和 骨架.tsx 的 `Figure` 一致：原点在脚底，Z 朝上，朝向 +Y，右手在 +X。模型自带 0.7、1.48 像素的原点偏移，游戏里也是这样画的，不补。
