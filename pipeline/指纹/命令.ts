@@ -1,6 +1,6 @@
 // anim stale [<选择器…>] [--level …] [--verbose] [--strict]：每段现在的切片分三态：✓ 渲过、切片（mp4 + wav）在；◐ 渲过（有 .指纹.json 或段签）、切片不在，要用时重渲；
 // ✗ 过期（这个画面指纹没渲过），和同一档最近一次渲过的指纹比，说明是哪项变了。切片在、段签缺的另标「缺段签」（verify、认指纹 用到时自动补）。
-// 指纹和 anim film 同一套算法（渲/段产物.ts：带这段的字幕、按成片输出帧率）；所有段一次建图算。默认退出码总是 0；--strict 时有过期段（✗）退出码 1（给脚本、CI 用），◐ 不算过期。
+// 指纹和 anim film 同一套算法（渲/段产物.ts：带这段的字幕、按成片输出帧率）；所有段一次建图算；没给选择器、也没指定作品（--work、当前目录）时各部作品挨个列。默认退出码总是 0；--strict 时有过期段（✗）退出码 1（给脚本、CI 用），◐ 不算过期。
 // ✓ 里 anim reuse 登记的另标「沿用 <旧指纹>」：切片是旧指纹那份的克隆，没真渲过。
 // anim reuse <选择器…> --reason … [--sample <n>] [--dry-run]：过期的段抽帧，新代码和渲出旧切片的旧代码各出一遍无损 PNG，逐像素一样就登记成沿用旧切片（认指纹.ts、旧代码出帧.ts，决策/0013）。
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
 import { fingerprintDiff, stableJson, type SegFingerprint } from './指纹.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import type { RunRecord } from '../运行记录/记录.ts';
-import { workName, workRoot } from '../环境/作品.ts';
+import { workName, workRoot, allWorksIfUnspecified, runEachWork } from '../环境/作品.ts';
 import { commitStatus } from '../环境/路径.ts';
 import { segStampDir } from '../环境/作品数据.ts';
 import { registerCleanup } from '../环境/收尾.ts';
@@ -267,55 +267,69 @@ export const fingerprintCommands: Record<string, Command> = {
   },
   stale: {
     usage: 'stale [<选择器…>] [--level 视频|预览] [--verbose] [--strict]',
-    note: '列出各段指纹和切片是否最新（和 anim film 同一套指纹），过期的说明哪项输入变了、预计重渲多久；--strict 有过期段时退出码 1',
+    note: '列出各段指纹和切片是否最新（和 anim film 同一套指纹），过期的说明哪项输入变了、预计重渲多久；没给选择器、也没用 --work 或在作品目录里跑时列全部作品（anim.local.toml 的 work 不算指定）；--strict 有过期段时退出码 1',
     跑: async (args) => {
       const p = parseArgs(args, { value: ['--level'], toggles: ['--verbose', '--strict'] });
       const level = parseLevel(p.value['--level']);
-      const segments = p.位置.length ? await selectSegs(p.位置) : await loadAllSegments();
-      let staleCount = 0;
-      let masterMissingCount = 0;
-      let estimatedSec = 0;
-      let noRecordCount = 0;
-      const addEstimate = (segKey: string) => {
-        const rawEstimate = estimateTiming(renderLabel(segKey, level));
-        if (rawEstimate === null) noRecordCount++;
-        else estimatedSec += rawEstimate;
-        return rawEstimate;
-      };
-      const outputs = await segmentProducts(await loadAllSegments(), segments, level);
-      for (const r of outputs) {
-        const s = r.segment;
-        const fp = r.pictureFingerprint;
-        const hasOutput = fs.existsSync(r.画面) && fs.existsSync(r.sound);
-        const segStamp = readSegStamp(s.key, fp.fingerprint);
-        const wasRendered = hasOutput || !!segStamp || fs.existsSync(fingerprintFile(s.key, fp.fingerprint));
-        const rowLabel = `${(s.serial ?? '').padEnd(5)} ${s.key}  ${fp.fingerprint.slice(0, 16)}`;
-        if (hasOutput) console.log(`✓ ${rowLabel}${segStamp?.reuse ? `  沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)}（认指纹，没真渲过）` : ''}${segStampComplete(segStamp) ? '' : '  缺段签（verify、认指纹 用到时自动补）'}`);
-        else if (wasRendered) {
-          masterMissingCount++;
-          const estimatedSec = addEstimate(s.key);
-          console.log(`◐ ${rowLabel}  渲过，切片不在${estimatedSec === null ? '' : `（要用时重渲约 ${Math.round(estimatedSec)} 秒）`}`);
-        } else console.log(`✗ ${rowLabel}  过期`);
-        if (p.toggles.has('--verbose')) console.log(JSON.stringify(fp.items, null, 2).replace(/^/gm, '    '));
-        if (wasRendered) continue;
-        staleCount++;
-        addEstimate(s.key);
-        // 和同一档最近渲过的那份比；没有同档的（CRF1 时代的、别的输出帧率的）退到同一级别最近的画面记录
-        const history = fingerprintHistory(s.key);
-        const sameTierEntry = history.find((h) => sameTier(h, fp));
-        const prevRecord = sameTierEntry ?? history.find((h) => isPictureRecord(h) && stableJson((h.items?.renderSettings?.inputProps as { level?: unknown } | undefined)?.level) === stableJson(level));
-        if (!prevRecord) console.log('    没渲过');
-        else {
-          if (!sameTierEntry) console.log(`    同一档没渲过，和别的档的 ${prevRecord.fingerprint.slice(0, 16)} 比`);
-          for (const d of fingerprintDiff(prevRecord, fp).slice(0, 20)) console.log(`    ${d}`);
-        }
-      }
-      const toRender = staleCount + masterMissingCount;
-      console.log(
-        `\n${segments.length} 段，过期 ${staleCount} 段${masterMissingCount ? `，渲过但切片不在 ${masterMissingCount} 段` : ''}` +
-          `${toRender > noRecordCount ? `；按耗时表预计重渲约 ${Math.round(estimatedSec)} 秒` : ''}${noRecordCount ? `；${noRecordCount} 段耗时表里没有记录` : ''}`,
-      );
-      return p.toggles.has('--strict') && staleCount ? 1 : 0;
+      const verbose = p.toggles.has('--verbose');
+      // 没给选择器也没指定作品：各部作品挨个列（0004）
+      const works = p.位置.length ? null : allWorksIfUnspecified();
+      const totals = works
+        ? await runEachWork(works, async (w) => {
+            console.log(`\n=== 作品 ${w}`);
+            return listStale(await loadAllSegments(), level, verbose);
+          })
+        : [await listStale(p.位置.length ? await selectSegs(p.位置) : await loadAllSegments(), level, verbose)];
+      if (works) console.log(`\n${works.length} 部作品共 ${totals.reduce((a, t) => a + t.segCount, 0)} 段，过期 ${totals.reduce((a, t) => a + t.staleCount, 0)} 段（${works.map((w, i) => `${w} ${totals[i]!.staleCount}`).join('、')}）`);
+      return p.toggles.has('--strict') && totals.some((t) => t.staleCount) ? 1 : 0;
     },
   },
+};
+
+/** anim stale 列一部作品的这些段，返回段数和过期（✗）段数 */
+const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boolean) => {
+  let staleCount = 0;
+  let masterMissingCount = 0;
+  let estimatedSec = 0;
+  let noRecordCount = 0;
+  const addEstimate = (segKey: string) => {
+    const rawEstimate = estimateTiming(renderLabel(segKey, level));
+    if (rawEstimate === null) noRecordCount++;
+    else estimatedSec += rawEstimate;
+    return rawEstimate;
+  };
+  const outputs = await segmentProducts(await loadAllSegments(), segments, level);
+  for (const r of outputs) {
+    const s = r.segment;
+    const fp = r.pictureFingerprint;
+    const hasOutput = fs.existsSync(r.画面) && fs.existsSync(r.sound);
+    const segStamp = readSegStamp(s.key, fp.fingerprint);
+    const wasRendered = hasOutput || !!segStamp || fs.existsSync(fingerprintFile(s.key, fp.fingerprint));
+    const rowLabel = `${(s.serial ?? '').padEnd(5)} ${s.key}  ${fp.fingerprint.slice(0, 16)}`;
+    if (hasOutput) console.log(`✓ ${rowLabel}${segStamp?.reuse ? `  沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)}（认指纹，没真渲过）` : ''}${segStampComplete(segStamp) ? '' : '  缺段签（verify、认指纹 用到时自动补）'}`);
+    else if (wasRendered) {
+      masterMissingCount++;
+      const estimatedSec = addEstimate(s.key);
+      console.log(`◐ ${rowLabel}  渲过，切片不在${estimatedSec === null ? '' : `（要用时重渲约 ${Math.round(estimatedSec)} 秒）`}`);
+    } else console.log(`✗ ${rowLabel}  过期`);
+    if (verbose) console.log(JSON.stringify(fp.items, null, 2).replace(/^/gm, '    '));
+    if (wasRendered) continue;
+    staleCount++;
+    addEstimate(s.key);
+    // 和同一档最近渲过的那份比；没有同档的（CRF1 时代的、别的输出帧率的）退到同一级别最近的画面记录
+    const history = fingerprintHistory(s.key);
+    const sameTierEntry = history.find((h) => sameTier(h, fp));
+    const prevRecord = sameTierEntry ?? history.find((h) => isPictureRecord(h) && stableJson((h.items?.renderSettings?.inputProps as { level?: unknown } | undefined)?.level) === stableJson(level));
+    if (!prevRecord) console.log('    没渲过');
+    else {
+      if (!sameTierEntry) console.log(`    同一档没渲过，和别的档的 ${prevRecord.fingerprint.slice(0, 16)} 比`);
+      for (const d of fingerprintDiff(prevRecord, fp).slice(0, 20)) console.log(`    ${d}`);
+    }
+  }
+  const toRender = staleCount + masterMissingCount;
+  console.log(
+    `\n${segments.length} 段，过期 ${staleCount} 段${masterMissingCount ? `，渲过但切片不在 ${masterMissingCount} 段` : ''}` +
+      `${toRender > noRecordCount ? `；按耗时表预计重渲约 ${Math.round(estimatedSec)} 秒` : ''}${noRecordCount ? `；${noRecordCount} 段耗时表里没有记录` : ''}`,
+  );
+  return { segCount: segments.length, staleCount };
 };

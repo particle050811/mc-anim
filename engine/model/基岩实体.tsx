@@ -1,6 +1,6 @@
 // 基岩实体：基岩版几何（基岩模型.tsx 的 BedrockModelView）+ 实体材质（实体材质.ts）+ 基岩动画（engine/anim/基岩动画.ts）拼成一个组件。
-// 新做的 GeckoLib / YSM / Blockbench 生物用它（一般经 库/生物/定义生物.ts 声明）；已有的角色（魔法酒狐.tsx 等）照旧，不迁过来。
-// 发光骨骼（默认名字以 ysmGlow 开头，TLM 的 GeoBone.glow）只给这根骨骼自己的方块满亮度、不往子骨骼传，做法同 魔法酒狐.tsx：
+// 新做的 GeckoLib / YSM / Blockbench 生物用它（一般经 库/生物/定义生物.ts 声明）；已有的角色（魔法酒狐.tsx 等）照旧，不迁过来（只借拆模型、换材质这两样）。
+// 发光骨骼（默认名字以 ysmGlow 开头，TLM 的 GeoBone.glow）只给这根骨骼自己的方块满亮度、不往子骨骼传：
 // 模型拆成主体、发光两份，各画一个 BedrockModelView、共用一张姿势表，提交后把里面的 mesh 换成对应材质。
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type * as THREE from 'three';
@@ -92,22 +92,22 @@ export type BedrockEntityProps = {
 };
 
 /**
- * 把 根 下面这份模型自己的 mesh（原材质的贴图是 贴图 的）换成 取 给的材质。
+ * 把 根 下面这份模型自己的 mesh（原材质的贴图是 贴图 的）换成 取 给的材质；取 拿到的是 基岩模型.tsx 建的原材质，原样返回就是换回去。
  * 挂载进来的东西（手里的物品、别的模型）贴图不一样，不动：它们有自己的材质，有的根本没有贴图
  */
-export const swapModelMaterial = (root: THREE.Object3D, texture: THREE.Texture, makeMaterial: () => THREE.Material) => {
+export const swapModelMaterial = (root: THREE.Object3D, texture: THREE.Texture, makeMaterial: (originalMaterial: THREE.Material) => THREE.Material) => {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const originalMaterial = (mesh.userData.originalMaterial ?? mesh.material) as THREE.MeshStandardMaterial;
     if (originalMaterial.map !== texture) return;
     mesh.userData.originalMaterial = originalMaterial;
-    mesh.material = makeMaterial();
+    mesh.material = makeMaterial(originalMaterial);
   });
 };
 
 // 套住一份模型：每次提交后换材质（显隐一变会挂上新 mesh，所以不写依赖、每次都跑；结果一样）
-const SwapMaterial: React.FC<{ 贴图: THREE.Texture; 取: () => THREE.Material; children: React.ReactNode }> = ({ 贴图: texture, 取: makeMaterial, children }) => {
+export const SwapMaterial: React.FC<{ 贴图: THREE.Texture; 取: (originalMaterial: THREE.Material) => THREE.Material; children: React.ReactNode }> = ({ 贴图: texture, 取: makeMaterial, children }) => {
   const ref = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
     if (ref.current) swapModelMaterial(ref.current, texture, makeMaterial);

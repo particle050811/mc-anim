@@ -20,7 +20,7 @@ import {
   type WithReasons, type MediaFile, type PlainFile, type DirEntry, type WebpackEntry,
 } from './回收.ts';
 
-export const reclaimKinds = ['母版', '残留', '草稿', '列段', '光体', 'webpack', '发布', '去重'] as const;
+export const reclaimKinds = ['母版', '残留', '草稿', '列段', '光体', '逐帧校验', 'webpack', '发布', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
@@ -32,10 +32,11 @@ export type ReclaimOptions = {
   webpackDays: number;
   columnSegDays: number;
   lightDays: number;
+  frameCheckDays: number;
   now: number;
 };
-// 列段重解存档要几分钟到几十分钟，留得比草稿久；光体缓存一个窗口一层几秒就能重算
-export const defaultDays = { recent: 2, draftDays: 14, webpack: 3, columnSeg: 90, light: 14 };
+// 列段重解存档要几分钟到几十分钟，留得比草稿久；光体缓存一个窗口一层几秒就能重算；逐帧校验的基准图 4K 整段一段约 0.5～1 GB，一般存完当天就比
+export const defaultDays = { recent: 2, draftDays: 14, webpack: 3, columnSeg: 90, light: 14, frameCheck: 7 };
 
 export type WebpackRootPlan = { root: string; currentVersion: string | null; entryList: WithReasons<WebpackEntry>[] };
 export type ReclaimPlan = {
@@ -45,6 +46,8 @@ export type ReclaimPlan = {
   columnSegs: WithReasons<DirEntry>[];
   /** 光体缓存（cache/光体/<作品>/<键哈希>.gz），读中时推修改时间，按它算多久没用 */
   lightCache: WithReasons<DirEntry>[];
+  /** anim verify frames --save 留的基准图目录（run/逐帧校验/<作品>/<名>/<段键>/） */
+  frameCheckImages: WithReasons<DirEntry>[];
   webpack: WebpackRootPlan[];
   /** 发布附件（cache/发布/*.tar 和打包残留）：各检出各作品的发布锁都不引用的删（发布附件.ts） */
   release: WithReasons<PlainFile>[];
@@ -124,8 +127,21 @@ export const planLightCache = (dir: string, o: Pick<ReclaimOptions, 'work' | 'no
     { now: o.now, days: o.lightDays },
   );
 
+const subdirNames = (dir: string, keepName: (entryName: string) => boolean = () => true) =>
+  fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && keepName(e.name)).map((e) => path.join(dir, e.name)) : [];
+
+/** anim verify frames --save 留的基准图（run/逐帧校验/<作品>/<名>/<段键>/ 下的 PNG）：超过天数没动的整个目录删；旁边的 <段键>.tsv 留着，
+ *  之后 --compare 照样能比 sha，只是报不了差多少（逐帧校验.ts 认「基准图不在了」）。按作品分目录，给了 --work 只看那几部 */
+export const planFrameCheckImages = (dir: string, o: Pick<ReclaimOptions, 'work' | 'now' | 'frameCheckDays'>) =>
+  planDrafts(
+    subdirNames(dir, (w) => !o.work.length || o.work.includes(w))
+      .flatMap((workDir) => subdirNames(workDir))
+      .flatMap((checkDir) => subdirNames(checkDir).map((p) => ({ path: p, name: path.relative(dir, p).split(path.sep).join('/'), size: dirSize(p), modifiedAt: latestModifiedAt(p, 1) }))),
+    { now: o.now, days: o.frameCheckDays },
+  );
+
 export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}): Promise<ReclaimPlan> => {
-  const plan: ReclaimPlan = { media: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], lightCache: [], webpack: [], release: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+  const plan: ReclaimPlan = { media: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], lightCache: [], frameCheckImages: [], webpack: [], release: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
   const warn = (s: string) => plan.warnings.push(s);
   const isWanted = (c: ReclaimClass) => o.type.has(c);
 
@@ -165,6 +181,7 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
   // 区域源 读时记用过；按区域 sha 寻址，一个文件一个文件算
   if (isWanted('列段')) plan.columnSegs = planDrafts(listDir(dataPath('cache', '列段')).flatMap((d) => listDir(d.path)), { now: o.now, days: o.columnSegDays });
   if (isWanted('光体')) plan.lightCache = planLightCache(lightCacheDir(), o);
+  if (isWanted('逐帧校验')) plan.frameCheckImages = planFrameCheckImages(dataPath('run', '逐帧校验'), o);
 
   if (isWanted('webpack')) {
     for (const checkout of allCheckouts()) {
@@ -219,7 +236,7 @@ export type ExecResult = { deletedCount: number; deletedSize: number; skipped: s
 const dayMs = 24 * 3600 * 1000;
 
 /** 照计划删、克隆。删之前再看一眼：文件这会儿又被改过（近期天数内）就跳过；去重在删完以后按现状重找一遍（sha 用账本里的，不重算） */
-export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'recentDays' | 'draftDays' | 'webpackDays' | 'columnSegDays' | 'lightDays'>, now = Date.now()): Promise<ExecResult> => {
+export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'recentDays' | 'draftDays' | 'webpackDays' | 'columnSegDays' | 'lightDays' | 'frameCheckDays'>, now = Date.now()): Promise<ExecResult> => {
   const r: ExecResult = { deletedCount: 0, deletedSize: 0, skipped: [], failed: [], cloneCount: 0, cloneSavedBytes: 0 };
   const removeFile = (p: string, byteSize: number, isRecent: (modifiedAt: number) => boolean, recursive: boolean) => {
     try {
@@ -257,6 +274,7 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const d of plan.drafts) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.draftDays), true);
   for (const d of plan.columnSegs) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.columnSegDays), false);
   for (const d of plan.lightCache) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.lightDays), false);
+  for (const d of plan.frameCheckImages) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.frameCheckDays), true);
   for (const w of plan.webpack) for (const e of w.entryList) if (!e.reason.length) removeFile(e.path, e.size, e.hash === null ? () => false : withinDays(o.webpackDays), true);
   for (const f of plan.release) if (!f.reason.length) removeFile(f.path, f.size, withinDays(f.path.endsWith('.tar') ? o.recentDays : 1), false);
   if (plan.dedupePlan?.canDedupe && plan.dedupePlan.group.length) {

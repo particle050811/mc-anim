@@ -71,7 +71,7 @@ const modelMaterial = (image: Png, drawMode: ModelDrawMode, color: RgbColor, opa
     const shaded = drawMode !== '加色';
     mm.onBeforeCompile = (shader) => {
       if (shaded) {
-        // 原版实体的方向明暗（minecraft_mix_light：两盏固定方向的灯 × 0.6 + 0.4），在 sRGB 数值上乘，同 @engine/model/实体模型.tsx 的 mcMaterial。
+        // 原版实体的方向明暗（minecraft_mix_light：两盏固定方向的灯 × 0.6 + 0.4），在 sRGB 数值上乘，同 @engine/model/实体材质.ts 的原版光照。
         // 灯的方向是游戏世界坐标里的，这里的法线经 modelMatrix 到了 three 世界（场景再转一次 Y 朝上），和游戏世界同向
         shader.uniforms.mcLight0 = { value: MC_LIGHT0 };
         shader.uniforms.mcLight1 = { value: MC_LIGHT1 };
