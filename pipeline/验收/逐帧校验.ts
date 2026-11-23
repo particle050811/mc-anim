@@ -300,7 +300,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
     const worst = [...diffed].sort((a, b) => worseFirst(a.d, b.d)).slice(0, worstListed);
     console.log([`\n最差的 ${worst.length} 帧（共比了 ${diffed.length} 帧不同的）：`, ...worst.map((w) => `  ${w.segment} 第 ${w.frame} 帧：${frameDiffText(w.d)}`)].join('\n'));
   }
-  if (savedImages) console.log(`基准图 ${savedImages} 张（${savedImageBytes >= 1e9 ? `${(savedImageBytes / 1e9).toFixed(2)} GB` : `${(savedImageBytes / 1e6).toFixed(1)} MB`}）留在 ${frameCheckDir(checkName)}/<段键>/，比的时候报差多少用；cache gc 不删，用完手删（存的时候 --no-images 不留）`);
+  if (savedImages) console.log(`基准图 ${savedImages} 张（${savedImageBytes >= 1e9 ? `${(savedImageBytes / 1e9).toFixed(2)} GB` : `${(savedImageBytes / 1e6).toFixed(1)} MB`}）留在 ${frameCheckDir(checkName)}/<段键>/，比的时候报差多少用；anim cache gc 超过 7 天没动的删（--frame-check-days 改天数，存的时候 --no-images 不留）`);
   if (o.keepDir && kept) console.log(`${checkMode === '比' ? '不同的帧' : 'PNG'}在 ${path.resolve(o.keepDir)}`);
   if (!plans.length && !failed) addError(`一段都没${checkMode}：选中的段本机都没有区段包`);
   const skipText = skipped.length ? `；跳过 ${skipped.join('、')}，没${checkMode}` : '';

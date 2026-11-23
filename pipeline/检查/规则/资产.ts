@@ -26,6 +26,7 @@ import { releaseLockName } from '../../分发/发布锁.ts';
 import { lacksAudioMetadata } from '../../资产/补量.ts';
 import { parseManifest } from '../../取材/清单.ts';
 import { generatedFiles, buildSourceTable, checkParticleFrames } from '../../取材/粒子帧.ts';
+import { checkBlockTableSupersets } from '../方块表超集.ts';
 
 /**
  * 搬来的代码还没改走 cue 的私有资产：import 那一行往上连着的 import 块顶上写一行「// 待迁移（私有资产）：原因」，算待迁移、不算违规。
@@ -246,7 +247,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
   const depGraph = await c.depGraph();
   if (depGraph.errors.length) report.错(`依赖图不全（打包失败 ${depGraph.errors.length} 处，见 结构），打不进包的文件里引的 asset: 和私有资产没查到，修好再跑一遍`);
   const privateWork = c.isWorkPrivate;
-  if (privateWork) report.skipped.push(`${c.workDir} 被 .gitignore 挡住、是私有作品，它目录里 import 私有资产不查（不进公开构建）`);
+  if (privateWork) report.skipped.push(`${c.workDir} ${c.externalWorkRoot ? '是外部作品（不在本仓库）' : '被 .gitignore 挡住'}、是私有作品，它目录里 import 私有资产不查（不进公开构建）`);
   for (const [file, ids] of depGraph.asset) {
     for (const id of ids) {
       const e = findAsset(id, 'asset:', file);
@@ -267,10 +268,13 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     const q = parseManifest(c.读('sourcing/extract.toml'), c.读('sourcing/jars.toml'));
     const dataRoot = c.dataRoot ?? configDataRoot();
     for (const [f, detail] of checkParticleFrames(c.root, c.absPath(c.workDir), sides, buildSourceTable(q, { ...sides.共用, ...sides.作品 }), (e) => fs.readFileSync(bytesPath(e, dataRoot), 'utf8'))) {
-      const relPath = path.relative(c.root, f).split(path.sep).join('/');
+      const relPath = c.相对(f);
       report.错(`${relPath}：${detail}`, relPath);
     }
   }
+
+  // 作品换用的附加方块表是全局表的超集（全局已有的号、状态不变）
+  checkBlockTableSupersets(c, report, lockPair.共用);
 
   // 段声明的地形、cue 里的资产
   const registered = (c.readJson('assets/地形版本.json') ?? {}) as TerrainTable;

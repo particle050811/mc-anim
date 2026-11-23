@@ -1,6 +1,8 @@
 // anim check 各条规则共用的上下文：仓库根下的文件表、esbuild 依赖图、纯模块的执行结果，都只算一次。
 // 根可以是任意目录（测试拿临时目录造一个小仓库），所以这里不调 代码根()，路径一律相对 根、用正斜杠。
 // 一次只查一部作品（作品/<名>/）：别的作品的文件不进依赖图、纯模块、例外扫描，作品自己的表（清单、规矩、台词、旧名）从 作品目录 取。
+// 外部作品（作品/ 以外、anim.local.toml [works] 登记的，0004）也当作 作品/<名>/ 查：给了 外部作品根，作品/<名>/… 的读写都映射到那个目录，
+// 文件表按它自己的根另列；它 import 的 npm 包从本仓库的 node_modules 找（外部目录上面没有 node_modules）。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,14 +120,22 @@ export class CheckContext {
   #tmp?: string;
   #workName?: string;
   #workPrivateCache?: boolean;
+  /** 外部作品的根（realpath）：作品/<名>/… 映射到这里；作品在 作品/ 下时是 undefined */
+  readonly externalWorkRoot: string | undefined;
 
-  constructor(root: string, options: { depthCheck?: boolean; release?: boolean; dataRoot?: string; memoryRoot?: string; work?: string } = {}) {
+  constructor(root: string, options: { depthCheck?: boolean; release?: boolean; dataRoot?: string; memoryRoot?: string; work?: string; externalWorkRoot?: string } = {}) {
     this.root = fs.realpathSync(root);
     this.deep = options.depthCheck ?? false;
     this.release = options.release ?? false;
     this.dataRoot = options.dataRoot;
     this.memoryRoot = options.memoryRoot;
     this.#workName = options.work;
+    if (options.externalWorkRoot !== undefined) {
+      if (options.work === undefined) throw new Error('查外部作品要给作品名');
+      this.externalWorkRoot = fs.realpathSync(options.externalWorkRoot);
+      const r = path.relative(this.root, this.externalWorkRoot);
+      if (!r.startsWith('..') && !path.isAbsolute(r)) throw new WorkSelectError(`外部作品「${options.work}」的目录 ${this.externalWorkRoot} 在仓库里面：要么搬进 作品/${options.work}/，要么放到仓库外`);
+    }
   }
 
   /** 查的是哪部作品：给了就用；没给时 作品/ 下只有一部（有 清单.ts 的目录）就用它，否则报错 */
@@ -148,8 +158,9 @@ export class CheckContext {
   isOtherWork = (p: string) => p.startsWith('作品/') && !p.startsWith(`${this.workDir}/`);
   /** 文件() 去掉别的作品的 */
   workFiles = () => this.file().filter((p) => !this.isOtherWork(p));
-  /** 本作品私有：作品目录被 .gitignore 挡住（0004：作品默认公开，要私有的逐个挡）；根不在 git 里就当公开 */
+  /** 本作品私有：作品目录被 .gitignore 挡住（0004：作品默认公开，要私有的逐个挡）；根不在 git 里就当公开。外部作品不在这个仓库里，不进公开构建，算私有 */
   get isWorkPrivate(): boolean {
+    if (this.externalWorkRoot) return true;
     if (this.#workPrivateCache === undefined) {
       try {
         // 末尾带 /，.gitignore 里只对目录生效的规则（/作品/<名>/、!/作品/<名>/）才对得上
@@ -162,10 +173,18 @@ export class CheckContext {
     return this.#workPrivateCache;
   }
 
-  absPath = (p: string) => path.join(this.root, ...p.split('/'));
+  #inWorkDir = (p: string) => p === this.workDir || p.startsWith(`${this.workDir}/`);
+  absPath = (p: string) =>
+    this.externalWorkRoot && this.#inWorkDir(p) ? path.join(this.externalWorkRoot, ...p.slice(this.workDir.length).split('/').filter(Boolean)) : path.join(this.root, ...p.split('/'));
   exists = (p: string) => fs.existsSync(this.absPath(p));
   读 = (p: string) => fs.readFileSync(this.absPath(p), 'utf8');
-  相对 = (abs: string) => path.relative(this.root, abs).split(path.sep).join('/');
+  相对 = (abs: string) => {
+    if (this.externalWorkRoot) {
+      const r = path.relative(this.externalWorkRoot, abs);
+      if (!r.startsWith('..') && !path.isAbsolute(r)) return [this.workDir, ...r.split(path.sep).filter(Boolean)].join('/');
+    }
+    return path.relative(this.root, abs).split(path.sep).join('/');
+  };
 
   /** dir（相对 根）下 git 跟踪的 + 没被忽略的新文件；dir 不是 git 仓库的根就返回 null */
   #listGitFiles(dir: string): string[] | null {
@@ -214,6 +233,14 @@ export class CheckContext {
         else this.#walk(d, fileList);
       }
     }
+    if (this.externalWorkRoot) {
+      // 仓库里同名的 作品/<名>/ 不算（[works] 登记的优先，环境/作品.ts）
+      const d = this.workDir;
+      fileList = fileList.filter((p) => !this.#inWorkDir(p));
+      const externalFiles = this.#listGitFiles(d);
+      if (externalFiles) fileList.push(...externalFiles);
+      else this.#walk(d, fileList);
+    }
     return (this.#cachedFiles = [...new Set(fileList)].sort());
   }
 
@@ -232,7 +259,7 @@ export class CheckContext {
       const assetRecords = new Map<string, string[]>();
       const runBuild = (entryPoints: string[]) =>
         build({
-          entryPoints: entryPoints,
+          entryPoints: entryPoints.map((p) => this.absPath(p)),
           absWorkingDir: this.root,
           bundle: true,
           write: false,
@@ -247,20 +274,21 @@ export class CheckContext {
           logLevel: 'silent',
         });
       const collectEdges = (inputs: Record<string, { imports: { path: string; external?: boolean }[] }>) => {
+        // metafile 的路径相对 absWorkingDir；外部作品的是 ../ 开头，经 相对 映射回 作品/<名>/
+        const toRel = (p: string) => this.相对(path.resolve(this.root, p));
         for (const [p, info] of Object.entries(inputs)) {
           if (p.includes(':')) continue;
-          const fromFile = p.split(path.sep).join('/');
           depGraph.edges.set(
-            fromFile,
+            toRel(p),
             info.imports
               .filter((i) => !i.path.startsWith('anim-检查-资产:'))
-              .map((i) => (i.external ? { dest: i.path.startsWith('node:') ? i.path : pkgName(i.path), external: true } : { dest: i.path.split(path.sep).join('/'), external: false })),
+              .map((i) => (i.external ? { dest: i.path.startsWith('node:') ? i.path : pkgName(i.path), external: true } : { dest: toRel(i.path), external: false })),
           );
         }
       };
       const recordError = (e: unknown) => {
         const errs = (e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors;
-        const messages = errs?.length ? errs.map((x) => (x.location ? `${x.location.file}:${x.location.line}：${x.text}` : x.text)) : [(e as Error).message];
+        const messages = errs?.length ? errs.map((x) => (x.location ? `${this.相对(path.resolve(this.root, x.location.file))}:${x.location.line}：${x.text}` : x.text)) : [(e as Error).message];
         for (const t of messages) if (!depGraph.errors.includes(t)) depGraph.errors.push(t);
       };
       try {
@@ -294,6 +322,7 @@ export class CheckContext {
             platform: 'node',
             format: 'esm',
             jsx: 'automatic',
+            ...(this.externalWorkRoot ? { nodePaths: [path.join(this.root, 'node_modules')] } : {}),
             loader: { ...nonCodeLoaders, '.json': 'json' },
             plugins: [esbuildAliasPlugin(this.root), looseAssetPlugin()],
             logLevel: 'silent',

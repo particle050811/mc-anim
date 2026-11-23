@@ -239,5 +239,5 @@ const 刃朝外 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0
 [["code"]]
 "oldLocation" = "参考模型库/src/模型/角色/李樱对照.tsx"
 "newLocation" = "作品/应力转动/核对/李樱对照/"
-"state" = "未搬"
-"note" = "Composition「李樱对照」：模型和设定图并排量比例，配 参考模型库/工具/李樱对照.py；其中正面、斜侧两帧已收进 核对-角色包"
+"state" = "已搬"
+"note" = "核对段 核对-李樱对照（一秒一个视图，十个视图同旧 Composition 的十帧）：模型和设定图并排量比例。11-23 从退役包照抄；第 3、6 个视图就是 核对-角色包 里和旧项目逐像素比过的两张。配套的 参考模型库/工具/李樱对照.py（拼图、量比例）没搬，用到时从退役包解出来"
