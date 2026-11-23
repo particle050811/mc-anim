@@ -247,7 +247,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
   const depGraph = await c.depGraph();
   if (depGraph.errors.length) report.错(`依赖图不全（打包失败 ${depGraph.errors.length} 处，见 结构），打不进包的文件里引的 asset: 和私有资产没查到，修好再跑一遍`);
   const privateWork = c.isWorkPrivate;
-  if (privateWork) report.skipped.push(`${c.workDir} 被 .gitignore 挡住、是私有作品，它目录里 import 私有资产不查（不进公开构建）`);
+  if (privateWork) report.skipped.push(`${c.workDir} ${c.externalWorkRoot ? '是外部作品（不在本仓库）' : '被 .gitignore 挡住'}、是私有作品，它目录里 import 私有资产不查（不进公开构建）`);
   for (const [file, ids] of depGraph.asset) {
     for (const id of ids) {
       const e = findAsset(id, 'asset:', file);
@@ -268,7 +268,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     const q = parseManifest(c.读('sourcing/extract.toml'), c.读('sourcing/jars.toml'));
     const dataRoot = c.dataRoot ?? configDataRoot();
     for (const [f, detail] of checkParticleFrames(c.root, c.absPath(c.workDir), sides, buildSourceTable(q, { ...sides.共用, ...sides.作品 }), (e) => fs.readFileSync(bytesPath(e, dataRoot), 'utf8'))) {
-      const relPath = path.relative(c.root, f).split(path.sep).join('/');
+      const relPath = c.相对(f);
       report.错(`${relPath}：${detail}`, relPath);
     }
   }
