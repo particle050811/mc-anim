@@ -18,27 +18,14 @@ import meta, { minePositions, mineDetonateTick, mineSwellTicks } from './散射.
 import scatterMineModelData from 'asset:模型/法术/goety/ScatterMineModel';
 import scatterMinePng from 'asset:贴图/法术/goety/entity/projectiles/scatter_mine';
 import scatterMineGlowPng from 'asset:贴图/法术/goety/entity/projectiles/scatter_mine_glow_spell';
-import minePulse1Png from 'asset:贴图/法术/goety/particle/mine_pulse';
-import minePulse2Png from 'asset:贴图/法术/goety/particle/mine_pulse2';
-import minePulse3Png from 'asset:贴图/法术/goety/particle/mine_pulse3';
-import minePulse4Png from 'asset:贴图/法术/goety/particle/mine_pulse4';
-import bigElectric1Png from 'asset:贴图/法术/goety/particle/big_electric_1';
-import bigElectric2Png from 'asset:贴图/法术/goety/particle/big_electric_2';
-import bigElectric3Png from 'asset:贴图/法术/goety/particle/big_electric_3';
-import generic0Png from 'asset:贴图/特效/粒子/generic_0';
-import generic1Png from 'asset:贴图/特效/粒子/generic_1';
-import generic2Png from 'asset:贴图/特效/粒子/generic_2';
-import generic3Png from 'asset:贴图/特效/粒子/generic_3';
-import generic4Png from 'asset:贴图/特效/粒子/generic_4';
-import generic5Png from 'asset:贴图/特效/粒子/generic_5';
-import generic6Png from 'asset:贴图/特效/粒子/generic_6';
-import generic7Png from 'asset:贴图/特效/粒子/generic_7';
 import { mulberry32 } from '@engine/core/数学.ts';
+import pulseFrames from '../../../粒子帧/goety/mine_pulse.ts';
+import bigElectricFrames from '../../../粒子帧/goety/big_electric.ts';
+import redstoneExplodeFrames from '../../../粒子帧/goety/redstone_explode.ts';
 
 const scatterMineModel = getModel(scatterMineModelData, 'ScatterMineModel');
-const pulseFrames = [minePulse1Png, minePulse2Png, minePulse3Png, minePulse4Png].map(png);
-const sparkParticleClass: ParticleClass = { frame: [bigElectric1Png, bigElectric2Png, bigElectric3Png].map(png), 选帧: '按年龄', blend: '半透明', 摩擦: 0.96, 色: [1, 0.9, 1] };
-const redBurstParticleClass: ParticleClass = { frame: [generic7Png, generic6Png, generic5Png, generic4Png, generic3Png, generic2Png, generic1Png, generic0Png].map(png), 选帧: '随机', 摩擦: 0.96, 色: [0.44, 0.05, 0.02], size: (age, lifetime) => 1 - (age / lifetime) ** 2 * 0.5 };
+const sparkParticleClass: ParticleClass = { frame: bigElectricFrames, 选帧: '按年龄', blend: '半透明', 摩擦: 0.96, 色: [1, 0.9, 1] };
+const redBurstParticleClass: ParticleClass = { frame: redstoneExplodeFrames, 选帧: '随机', 摩擦: 0.96, 色: [0.44, 0.05, 0.02], size: (age, lifetime) => 1 - (age / lifetime) ** 2 * 0.5 };
 
 const scatter: React.FC<SpellPerformanceProps> = ({ sec, from, target, seed, landAt = point => point }) => {
   const tick = sec * 20;

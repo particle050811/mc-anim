@@ -12,26 +12,15 @@
 // 没做：目标身上的寂灭状态效果；灵魂粒子构造时父类加的那点随机初速（× 0.01，小到看不出）。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import { png } from '@engine/model/贴图.ts';
 import { defineSpellPerformance } from '../定义.tsx';
 import type { SpellPerformanceProps, Vec3 } from '../接口.ts';
 import { addVec, sub, scaleVec, vecLength, unitVec } from '../零件/弹道.ts';
 import { scatterServer, TexturedParticles, VanillaParticles, type ParticleSpawn, type ParticleBirth, type ParticleClass } from '../零件/粒子.tsx';
 import meta, { annihilationBeamTicks, annihilateLandPoint } from './凋灵寂灭.元.ts';
-import soul0Png from 'asset:贴图/法术/minecraft/particle/soul_0';
-import soul1Png from 'asset:贴图/法术/minecraft/particle/soul_1';
-import soul2Png from 'asset:贴图/法术/minecraft/particle/soul_2';
-import soul3Png from 'asset:贴图/法术/minecraft/particle/soul_3';
-import soul4Png from 'asset:贴图/法术/minecraft/particle/soul_4';
-import soul5Png from 'asset:贴图/法术/minecraft/particle/soul_5';
-import soul6Png from 'asset:贴图/法术/minecraft/particle/soul_6';
-import soul7Png from 'asset:贴图/法术/minecraft/particle/soul_7';
-import soul8Png from 'asset:贴图/法术/minecraft/particle/soul_8';
-import soul9Png from 'asset:贴图/法术/minecraft/particle/soul_9';
-import soul10Png from 'asset:贴图/法术/minecraft/particle/soul_10';
 import { mulberry32 } from '@engine/core/数学.ts';
+import soulFrames from '../../../粒子帧/minecraft/soul.ts';
 
-const soulParticleClass: ParticleClass = { frame: [soul0Png, soul1Png, soul2Png, soul3Png, soul4Png, soul5Png, soul6Png, soul7Png, soul8Png, soul9Png, soul10Png].map(png), 选帧: '按年龄', 重力: 0, 摩擦: 0.96, blend: '半透明' };
+const soulParticleClass: ParticleClass = { frame: soulFrames, 选帧: '按年龄', 重力: 0, 摩擦: 0.96, blend: '半透明' };
 
 const vertexShaderSource = `
 #include <common>

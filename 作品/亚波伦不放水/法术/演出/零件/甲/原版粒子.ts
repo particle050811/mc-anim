@@ -5,25 +5,18 @@
 import { png } from '@engine/model/贴图.ts';
 import type { Vec3 } from '../../接口.ts';
 import { vanillaParticleInitSpeed, type ParticleBirth, type ParticleClass } from '../粒子.tsx';
-import g0 from 'asset:贴图/特效/粒子/generic_0';
-import g1 from 'asset:贴图/特效/粒子/generic_1';
-import g2 from 'asset:贴图/特效/粒子/generic_2';
-import g3 from 'asset:贴图/特效/粒子/generic_3';
-import g4 from 'asset:贴图/特效/粒子/generic_4';
-import g5 from 'asset:贴图/特效/粒子/generic_5';
-import g6 from 'asset:贴图/特效/粒子/generic_6';
-import g7 from 'asset:贴图/特效/粒子/generic_7';
+import snowflakeFrames from '../../../../粒子帧/minecraft/snowflake.ts';
+import cloudFrames from '../../../../粒子帧/minecraft/cloud.ts';
+import dragonBreathFrames from '../../../../粒子帧/minecraft/dragon_breath.ts';
 import dripFallPng from 'asset:贴图/法术/minecraft/particle/drip_fall';
 
 type Rng = () => number;
-const generalFrames = [g0, g1, g2, g3, g4, g5, g6, g7].map(png);
-const reversedFrames = [...generalFrames].reverse();
 /** Particle 基类的 quadSize：0.1 × (随机 × 0.5 + 0.5) × 2 */
 const baseRadius = (r: Rng) => 0.1 * (r() * 0.5 + 0.5) * 2;
 const growScale = (age: number, lifetime: number) => Math.min(1, Math.max(0, (age / lifetime) * 32));
 
 /** snowflake：重力 0.225，色 (0.923, 0.964, 0.999)，镂空 */
-export const snowflakeClass: ParticleClass = { frame: reversedFrames, 选帧: '按年龄', 重力: 0.225, 摩擦: 0.93, blend: '镂空', 色: [0.923, 0.964, 0.999] };
+export const snowflakeClass: ParticleClass = { frame: snowflakeFrames, 选帧: '按年龄', 重力: 0.225, 摩擦: 0.93, blend: '镂空', 色: [0.923, 0.964, 0.999] };
 export const snowflake = (r: Rng, tick: number, pos: Vec3, speedVec: Vec3 = [0, 0, 0]): ParticleBirth => ({
   刻: tick,
   位: pos,
@@ -34,7 +27,7 @@ export const snowflake = (r: Rng, tick: number, pos: Vec3, speedVec: Vec3 = [0, 
 });
 
 /** cloud（PlayerCloudParticle）：摩擦 0.96，父类随机初速 × 0.1 再加给的速度，灰度 1 − 随机 × 0.3，大小 × 1.875，头 1/32 寿命里长大，半透明 */
-export const cloudClass: ParticleClass = { frame: reversedFrames, 选帧: '按年龄', 摩擦: 0.96, blend: '半透明', size: growScale };
+export const cloudClass: ParticleClass = { frame: cloudFrames, 选帧: '按年龄', 摩擦: 0.96, blend: '半透明', size: growScale };
 export const cloudParticle = (r: Rng, tick: number, pos: Vec3, speedVec: Vec3 = [0, 0, 0]): ParticleBirth => {
   const [vx, vy, vz] = vanillaParticleInitSpeed(r, 0, 0, 0);
   const grayShade = 1 - r() * 0.3;
@@ -50,7 +43,7 @@ export const cloudParticle = (r: Rng, tick: number, pos: Vec3, speedVec: Vec3 = 
 };
 
 /** dragon_breath：摩擦 0.96，速度 = 给的，紫色（红 0.72～0.87、绿 0、蓝 0.82～0.98），大小 × 0.75，镂空；贴图 generic_5 → 7 */
-export const dragonBreathClass: ParticleClass = { frame: [generalFrames[5]!, generalFrames[6]!, generalFrames[7]!], 选帧: '按年龄', 摩擦: 0.96, blend: '镂空', size: growScale };
+export const dragonBreathClass: ParticleClass = { frame: dragonBreathFrames, 选帧: '按年龄', 摩擦: 0.96, blend: '镂空', size: growScale };
 export const dragonBreath = (r: Rng, tick: number, pos: Vec3, speedVec: Vec3 = [0, 0, 0]): ParticleBirth => ({
   刻: tick,
   位: pos,
