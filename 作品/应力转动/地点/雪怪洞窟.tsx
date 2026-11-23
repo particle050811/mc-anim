@@ -10,6 +10,8 @@ import bin from 'asset:网格/雪怪洞窟/顶点';
 import atlas from 'asset:网格/雪怪洞窟/图集';
 
 const INFO = raw as unknown as BlockMeshInfo;
+/** 顶点文件地址：拼段切点前先取（engine/voxel/方块网格.tsx 的 preloadBlockMeshes） */
+export const YetiCave_BIN = bin;
 
 export const YETI_CAVE = {
   spawner: fromGame(INFO.markers['twilightforest:alpha_yeti_boss_spawner'][0]),

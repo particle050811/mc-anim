@@ -10,6 +10,8 @@ import bin from 'asset:网格/终焉高原城堡/顶点';
 import atlas from 'asset:网格/终焉高原城堡/图集';
 
 const INFO = raw as unknown as BlockMeshInfo;
+/** 顶点文件地址：拼段切点前先取（engine/voxel/方块网格.tsx 的 preloadBlockMeshes） */
+export const FinalCastle_BIN = bin;
 
 // 导出时 skip 掉的方块（mcai mesh 的 skip 写法：方块 id 冒号后面的部分，* 通配）。游戏里这些方块都在，网格范围里由导入的地形照样画（模型/场景/地貌导入预览.tsx 的 `留`），重导时改这里，两边跟着变
 // 代码里没人读，留着当导出配方的记录（文件头的导出命令按它拼 skip=）

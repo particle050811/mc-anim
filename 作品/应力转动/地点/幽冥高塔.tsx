@@ -10,6 +10,8 @@ import bin from 'asset:网格/幽冥高塔/顶点';
 import atlas from 'asset:网格/幽冥高塔/图集';
 
 const INFO = raw as unknown as BlockMeshInfo;
+/** 顶点文件地址：拼段切点前先取（engine/voxel/方块网格.tsx 的 preloadBlockMeshes） */
+export const DarkTower_BIN = bin;
 
 export const DARK_TOWER = {
   spawner: fromGame(INFO.markers['twilightforest:ur_ghast_boss_spawner'][0]),
