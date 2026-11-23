@@ -47,6 +47,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '7-回城报告', 章: 7, 集: 1 },
   { key: '7-起疑', 章: 7, 集: 1 },
   { key: '核对-珠峰十马赫', 章: '核对' },
+  { key: '核对-李樱对照', 章: '核对' },
   { key: '核对-魂符', 章: '核对' },
 ];
 
