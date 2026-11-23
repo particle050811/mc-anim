@@ -18,7 +18,14 @@
 //   区段改成 64×64 后少了中间那道，6-穿塔斩首领 1060 的洞壁漏出棋盘格光斑。补回来以后阴影和 32×32 时一样（用户 11-16 定修到和改前一样暗）。
 // - 面朝向亮度不烤进顶点（不照 Voxy 的 computeDirectionalFaceTint）：明暗全交给灯算，和导出网格（lib/方块网格.tsx）一致（用户 10-04 定）。
 // - 环境光遮蔽不在网格里：照 Voxy 用屏幕空间的（lib/体素/屏幕AO.tsx），网格不算顶点 AO，四个角一样亮，合并得更多。
+// - 海底层（体素块的 `海底抬高`，engine/voxel/区段包.ts「海底层」，用户 11-23 定）：粗格子里海底面画在子级平均出来的真实高度，不画在格子边上。
+//   抬的是这列最高那块整格方块（海底）的顶面，往上伸进上面那格（水、水草），抬 r 格（0 < r < 1）：
+//   · 顶面挪到 k + 1 + r，不参加合并（各列 r 不一样）；
+//   · 四个侧面另出一条竖面（台阶）补上 [k + 1, k + 1 + r] 里露出来的那段：邻列那一格（k + 1）是整格的不出，邻列海底在同一格（k）的从它抬到的高度起，
+//     邻列 k 不是整格的（更深）从 k + 1 起（k 那格本身的侧面照常出）；挨着区段边、被邻圈挡住的那段归裙边（另一级的邻居不在画时照样补缝）；
+//   · 上面那格的水草（花草）跟着抬 r，不被海底埋掉；水面照旧在海面高度，透水的深度从深度缓冲来，几何对了就对了。
 import { defaultBlockTable, faceStride, type BlockTable } from './真实方块表.ts';
+import { seabedSteps } from './区段包.ts';
 import type { VoxelGrid } from './生成.ts';
 
 // 一组面（同一种材质）：每个顶点 位置 xyz（相对体素块原点、以格为单位 × 64，Int16）、uv（× 16，Int16）、
@@ -300,6 +307,21 @@ export const sectionMesher = (table: BlockTable) => {
     const corners = new Float64Array(12);
     const uv = new Float64Array(8);
     let hasMergeable = false;
+    // 海底层（见文件头）：每列海底的格号（最高那块整格方块，没有是 −1）、抬多少格（0 = 不抬）；不带这层的体素块不算
+    const raiseByCol = voxels.floorRaise;
+    let floorK: Int32Array | undefined, lift: Float64Array | undefined;
+    if (raiseByCol?.some((r) => r)) {
+      floorK = new Int32Array(sz).fill(-1);
+      lift = new Float64Array(sz);
+      for (let col = 0; col < sz; col++) {
+        if (!raiseByCol[col]) continue;
+        let k = nz - 1;
+        while (k >= 0 && !(vox[k * sz + col] && FULL[PV[vox[k * sz + col]]])) k--;
+        if (k < 0 || k + 1 >= nz) continue;
+        floorK[col] = k;
+        lift[col] = raiseByCol[col] / seabedSteps;
+      }
+    }
     for (let k = 0; k < nz; k++) {
       for (let j = apron; j < ny - apron; j++) {
         for (let i = apron; i < nx - apron; i++) {
@@ -330,6 +352,10 @@ export const sectionMesher = (table: BlockTable) => {
             dx = Math.round((hash3(i + voxels.origin[0], j + voxels.origin[1], 7) - 0.5) * 0.5 * posScale) / posScale;
             dy = Math.round((hash3(i + voxels.origin[0], j + voxels.origin[1], 8) - 0.5) * 0.5 * posScale) / posScale;
           }
+          // 海底层：这格是抬高的海底（只抬顶面）、或海底上面那格的花草（整块跟着抬）
+          const col = j * nx + i;
+          const floorLift = lift && floorK![col] === k ? lift[col] : 0;
+          const plantLift = lift && PLANT[voxel] && floorK![col] === k - 1 ? lift[col] : 0;
           for (let face = 0; face < nf; face++) {
             const faceOff = face * faceStride;
             const dir = faces[faceOff], cullDir = faces[faceOff + 1];
@@ -352,8 +378,9 @@ export const sectionMesher = (table: BlockTable) => {
             // 挡光面只画深度，贴图、染色都不要，并得更大
             const t0 = faceSet === shadowOnly ? 0 : faces[faceOff + 2] + (faces[faceOff + 4] ? 4096 : 0) + (SPIN[voxel] && (dir === 4 || dir === 5) ? 8192 : 0);
             const t1 = faceSet === shadowOnly || faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3];
+            const dz = plantLift || (floorLift && dir === 4 ? floorLift : 0);
             // 能合并的：整格面、不偏移
-            if (faces[faceOff + 29] && !dx && !dy) {
+            if (faces[faceOff + 29] && !dx && !dy && !dz) {
               const uCell = dir < 2 ? j - apron : i - apron;
               const rowInDir = dir < 2 ? (i - apron) * nz + k : dir < 4 ? (j - apron) * nz + k : k * Nj + j - apron;
               const cell = dirBase[dir] + rowInDir * (dir < 2 ? Nj : Ni) + uCell;
@@ -373,13 +400,45 @@ export const sectionMesher = (table: BlockTable) => {
               const srcCorner = 3 - corner;
               corners[corner * 3] = i - apron + dx + faces[faceOff + 6 + srcCorner * 3];
               corners[corner * 3 + 1] = j - apron + dy + faces[faceOff + 7 + srcCorner * 3];
-              corners[corner * 3 + 2] = renderLayer === 3 && dir === 4 ? liquidTop(voxels, k, faces[faceOff + 8 + srcCorner * 3]) : k + faces[faceOff + 8 + srcCorner * 3];
+              corners[corner * 3 + 2] = renderLayer === 3 && dir === 4 ? liquidTop(voxels, k, faces[faceOff + 8 + srcCorner * 3]) : k + dz + faces[faceOff + 8 + srcCorner * 3];
               uv[corner * 2] = faces[faceOff + 18 + srcCorner * 2];
               uv[corner * 2 + 1] = faces[faceOff + 19 + srcCorner * 2];
             }
             if (faceSet === shadowOnly) bufs[shadowOnly][dir].push(corners, uv, 0, 65535, 255, 255, 255, 65535);
             else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(voxel, dir), side);
           }
+          // 抬高的海底：四个侧面另出台阶的竖面（见文件头「海底层」）。侧面本身被邻列挡掉时也要出，所以不放在上面的循环里；
+          // 贴图、染色、材质照这块朝 d 的那张侧面，uv 照这一段在上面那格里的高低截
+          if (floorLift)
+            for (let face = 0; face < nf; face++) {
+              const faceOff = face * faceStride, dir = faces[faceOff];
+              if (dir >= 4 || faces[faceOff + 1] !== dir || !faces[faceOff + 29]) continue;
+              const nbIdx = idx + neighborOffset[dir], nbCol = col + neighborOffset[dir];
+              const top = k + 1 + floorLift;
+              let lo = k + 1;
+              if (FULL[PV[vox[nbIdx + sz]]]) lo = Infinity;
+              else if (FULL[PV[vox[nbIdx]]]) lo = k + 1 + (floorK![nbCol] === k ? lift![nbCol] : 0);
+              const t0 = faces[faceOff + 2] + (faces[faceOff + 4] ? 4096 : 0);
+              const t1 = faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3];
+              for (const [z0, z1, skirt] of [[lo, top, false], [k + 1, Math.min(lo, top), true]] as const) {
+                if (!(z0 < z1) || (skirt && !(edgeDirs & (1 << dir)))) continue;
+                for (let corner = 0; corner < 4; corner++) {
+                  const srcCorner = 3 - corner;
+                  // 侧面四个角两个在格底、两个在格顶；uv 在同一条竖边上的两个角之间按高低插
+                  const cz = faces[faceOff + 8 + srcCorner * 3];
+                  let partner = srcCorner;
+                  for (let other = 0; other < 4; other++)
+                    if (other !== srcCorner && faces[faceOff + 6 + other * 3] === faces[faceOff + 6 + srcCorner * 3] && faces[faceOff + 7 + other * 3] === faces[faceOff + 7 + srcCorner * 3]) partner = other;
+                  const bottomCorner = cz ? partner : srcCorner, topCorner = cz ? srcCorner : partner;
+                  const z = cz ? z1 : z0, t = z - (k + 1);
+                  corners[corner * 3] = i - apron + faces[faceOff + 6 + srcCorner * 3];
+                  corners[corner * 3 + 1] = j - apron + faces[faceOff + 7 + srcCorner * 3];
+                  corners[corner * 3 + 2] = z;
+                  for (let a = 0; a < 2; a++) uv[corner * 2 + a] = faces[faceOff + 18 + bottomCorner * 2 + a] + (faces[faceOff + 18 + topCorner * 2 + a] - faces[faceOff + 18 + bottomCorner * 2 + a]) * t;
+                }
+                bufs[mi][skirt ? skirtGroupStart + dir : dir].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(voxel, dir), 0);
+              }
+            }
         }
       }
     }
