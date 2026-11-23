@@ -62,6 +62,16 @@ describe('区段包', () => {
     expect(() => P.decodeTileHeader(head!)).toThrow(/格式 4.*anim assets pull/);
     expect(() => P.decodeTileHeader(new Uint8Array(P.tilePrefixLen))).toThrow(/不是块文件/);
   });
+  it('格式 6（带海底层的包）：块头只换版本号，读得出版本；别的版本号不写', () => {
+    const given = tileOf(0, 0, 6, (L, k) => L > 3 || k % 211 === 1);
+    const five = P.encodeTile(0, 0, 6, given), six = P.encodeTile(0, 0, 6, given, P.seabedFormatVersion);
+    expect(P.decodeTileHeader(five[0]!).version).toBe(5);
+    expect(P.decodeTileHeader(six[0]!).version).toBe(6);
+    const a = Buffer.concat(five), b = Buffer.concat(six);
+    expect(b.length).toBe(a.length);
+    expect([...b.subarray(8)]).toEqual([...a.subarray(8)]);
+    expect(() => P.encodeTile(0, 0, 6, given, 4)).toThrow(/只写格式 5、6/);
+  });
   it('格式 5 块文件来回一样：各级全有、位图、列表、没有混着；铺满的块头是格式 4 的一半', () => {
     // 第 0 级稀疏（列表）、第 1 级一半（位图）、第 2 级全有、第 3 级没有、往上全有
     const given = tileOf(-1, 2, 6, (L, k) => (L === 0 ? k % 97 === 5 : L === 1 ? k % 2 === 0 : L !== 3));

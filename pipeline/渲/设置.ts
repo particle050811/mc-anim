@@ -31,9 +31,24 @@ export const frameTimeoutMs = 10 * 60 * 1000; // 体素世界第一帧要建几�
 
 const glBackend = () => config('gl') as 'angle' | 'swangle' | 'egl' | 'swiftshader' | 'vulkan' | 'angle-egl';
 
+/**
+ * x264 的线程数（ANIM_X264_THREADS）。空（默认）不传，x264 按核数自己定（10 核开 15 条帧线程）：快，但同一份画面压两遍码流不一样、
+ * 解出来的像素也不一样。原因是码率上限（VBV）加帧线程：规划一帧的大小要读前面还没压完的帧「目前估计多大」
+ * （x264 encoder/ratecontrol.c 的 update_vbv_plan），读到多少看那几条线程跑到哪。1 = 单线程，逐字节确定，慢。
+ * 数字和别的办法见 docs/渲染性能.md「同一份画面压两遍，切片不一样」。设了才进渲染参数（也就进指纹）：线程数不同码流不同。
+ */
+const x264Threads = (): number | undefined => {
+  const text = config('x264_threads');
+  if (!text) return undefined;
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`编码线程 ${text} 不认识，只能是正整数或留空（ANIM_X264_THREADS）`);
+  return n;
+};
+
 /** 段的画面：字幕是这一段的（段字幕.ts），进 inputProps 也就进指纹 */
 export const renderParams = (level: RenderLevel, subtitles: readonly SegSubtitle[] = []) => {
   const filmTier = filmProfile();
+  const threads = x264Threads();
   return {
     inputProps: normalizeSettings({ level: level, outputFps: filmTier.fps, subtitles: subtitles }),
     codec: 'h264' as const,
@@ -49,7 +64,18 @@ export const renderParams = (level: RenderLevel, subtitles: readonly SegSubtitle
     scale: level === '预览' ? 1 : filmTier.renderMultiplier,
     gl: glBackend(),
     concurrency: 1,
+    ...(threads === undefined ? {} : { x264Threads: threads }),
   };
 };
 
 export type RenderParamsTable = ReturnType<typeof renderParams>;
+
+/**
+ * 渲染参数里 Remotion 没有对应选项的编码参数，经 renderMedia 的 ffmpegOverride 接到它起的 ffmpeg 上。出切片、试看片、测速都传这个。
+ * 只动压 x264 的那条命令（边出帧边压的 pre-stitcher）；并行编码时最后封装那条是 -c:v copy，原样返回。
+ */
+export const encoderArgsOverride = (p: { x264Threads?: number }) => ({ args }: { args: string[] }): string[] => {
+  if (p.x264Threads === undefined) return args;
+  const at = args.findIndex((arg, k) => arg === 'libx264' && args[k - 1] === '-c:v');
+  return at < 0 ? args : [...args.slice(0, at + 1), '-threads', String(p.x264Threads), ...args.slice(at + 1)];
+};

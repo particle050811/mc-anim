@@ -37,6 +37,8 @@ const carveOut = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, c
     const [b0, b1] = cellRange(y0, y1, origin[1], 1, ny);
     const [k0, k1] = cellRange(z0, z1, origin[2], 0, nz);
     if (a0 > a1) continue; // 不跳过的话 fill 的终点算出负数，会从数组末尾倒着数、清掉一大片
+    // 挖过的列最高那块整格方块可能不是海底了，海底层不再算
+    if (voxels.floorRaise && k0 <= k1) for (let j = b0; j <= b1; j++) voxels.floorRaise.fill(0, j * nx + a0, j * nx + a1 + 1);
     if (!keepRe) {
       for (let k = k0; k <= k1; k++) for (let j = b0; j <= b1; j++) vox.fill(0, (k * ny + j) * nx + a0, (k * ny + j) * nx + a1 + 1);
       continue;
@@ -110,6 +112,7 @@ const flatten = (voxels: VoxelGrid, info: SectionPackInfo, areas: FlattenArea[],
     for (let column = 0; column < colCount; column++) {
       const maskValue = maskByCol[column];
       if (!maskValue) continue;
+      if (voxels.floorRaise) voxels.floorRaise[column] = 0; // 整平过的列海底不在原处，海底层不再算
       const topK = area.covered?.[maskValue - 1] ? kTopCovered : kTop;
       for (let k = 0; k < voxels.nz; k++) voxels.vox[k * colCount + column] = k < topK ? fillPaletteIdx[maskValue - 1] : 0;
     }

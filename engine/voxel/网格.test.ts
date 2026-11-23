@@ -159,6 +159,72 @@ describe('区段网格', () => {
     expect(groupFaceCount(sunflower, crossGroup)).toBe(2);
     expect(sides(sunflower, crossGroup)).toEqual([0]);
   });
+  it('海底层：顶面抬到真实高度，相邻两列之间、贴着围边的侧面不漏不叠，水草跟着抬，水不动', () => {
+    // 核心 4×4，z 0 是石头，z 1～2 是水；每列（连围边）抬 raise/16 格，各列都不一样
+    const n = 4, nx = n + 2, raise = Uint8Array.from({ length: nx * nx }, (_, c) => (c * 7 + 3) % 16);
+    const grid = makeSectionGrid(n, 3, (x, y, z) => (z === 0 ? 1 : x === 2 && y === 2 && z === 1 ? 6 : 5));
+    grid.palette.push({ v: voxelFromState('test:seagrass')!, c: [255, 255, 255] });
+    grid.floorRaise = raise;
+    const m = buildSectionMesh(grid, false), height = (x: number, y: number) => 1 + raise[y * nx + x]! / 16;
+    const corners = (g: { pos: Int16Array | Float32Array | number[] }, f: number) => [0, 1, 2, 3].map((c) => [0, 1, 2].map((a) => g.pos[f * 12 + c * 3 + a]! / 64));
+    // 顶面：每列一张、正在抬过的高度
+    const tops = new Map<string, number>();
+    for (let f = m.实心.segment[4]!; f < m.实心.segment[5]!; f++) {
+      const c = corners(m.实心, f), z = c[0]![2]!;
+      expect(c.every((p) => p[2] === z)).toBe(true);
+      for (let y = Math.min(...c.map((p) => p[1]!)); y < Math.max(...c.map((p) => p[1]!)); y++)
+        for (let x = Math.min(...c.map((p) => p[0]!)); x < Math.max(...c.map((p) => p[0]!)); x++) {
+          expect(tops.has(`${x},${y}`)).toBe(false);
+          tops.set(`${x},${y}`, z);
+        }
+    }
+    for (let y = 1; y <= n; y++) for (let x = 1; x <= n; x++) expect(tops.get(`${x - 1},${y - 1}`)).toBeCloseTo(height(x, y), 5);
+    // 侧面（连裙边）按竖直的单位边收集 z 区间：两列之间只有高的那列从低的顶面画到自己的顶面；贴着围边的从 0 画到自己的顶面
+    const spans = new Map<string, [number, number][]>();
+    for (const g of [0, 1, 2, 3, 8, 9, 10, 11])
+      for (let f = m.实心.segment[g]!; f < m.实心.segment[g + 1]!; f++) {
+        const c = corners(m.实心, f), alongX = (g & 3) < 2, fixed = c[0]![alongX ? 0 : 1]!, run = c.map((p) => p[alongX ? 1 : 0]!), zs = c.map((p) => p[2]!);
+        for (let u = Math.min(...run); u < Math.max(...run); u++) {
+          const key = `${alongX ? 'x' : 'y'}${fixed},${u}`;
+          spans.set(key, [...(spans.get(key) ?? []), [Math.min(...zs), Math.max(...zs)]]);
+        }
+      }
+    const covered = (key: string) => {
+      const list = (spans.get(key) ?? []).sort((p, q) => p[0] - q[0]);
+      for (let k = 1; k < list.length; k++) expect(list[k]![0]).toBeCloseTo(list[k - 1]![1], 5);
+      return list.length ? [list[0]![0], list.at(-1)![1]] : null;
+    };
+    for (let y = 1; y <= n; y++)
+      for (let x = 1; x <= n + 1; x++) {
+        // x 面：列 (x − 1, y) 和 (x, y) 之间，场景坐标 x − 1
+        const key = `x${x - 1},${y - 1}`, got = covered(key);
+        if (x === 1 || x === n + 1) {
+          expect(got![0]).toBeCloseTo(0, 5);
+          expect(got![1]).toBeCloseTo(height(x === 1 ? 1 : n, y), 5);
+        } else {
+          const [a, b] = [height(x - 1, y), height(x, y)];
+          if (a === b) expect(got).toBeNull();
+          else expect(got!.map((v) => Math.round(v * 64))).toEqual([Math.min(a, b), Math.max(a, b)].map((v) => Math.round(v * 64)));
+        }
+      }
+    for (let x = 1; x <= n; x++)
+      for (let y = 1; y <= n + 1; y++) {
+        const key = `y${y - 1},${x - 1}`, got = covered(key);
+        if (y === 1 || y === n + 1) {
+          expect(got![0]).toBeCloseTo(0, 5);
+          expect(got![1]).toBeCloseTo(height(x, y === 1 ? 1 : n), 5);
+        } else {
+          const [a, b] = [height(x, y - 1), height(x, y)];
+          if (a === b) expect(got).toBeNull();
+          else expect(got!.map((v) => Math.round(v * 64))).toEqual([Math.min(a, b), Math.max(a, b)].map((v) => Math.round(v * 64)));
+        }
+      }
+    // 水草底下贴着抬过的海底；水面还在 z 3
+    const plant = m.花草, plantZ = Array.from({ length: plant.n * 4 }, (_, c) => plant.pos[c * 3 + 2]! / 64);
+    expect(Math.min(...plantZ)).toBeCloseTo(height(2, 2), 5);
+    const waterTop = Array.from({ length: (m.水.segment[5]! - m.水.segment[4]!) * 4 }, (_, c) => m.水.pos[m.水.segment[4]! * 12 + c * 3 + 2]! / 64);
+    expect(new Set(waterTop)).toEqual(new Set([3]));
+  });
   it('一个小区段的网格（金样）', async () => {
     const valueAt = (x: number, y: number, z: number) => {
       if (z === 0) return (x + y) % 3 === 0 ? 2 : 1;
