@@ -31,8 +31,11 @@ export const transformColumn = (x: number, y: number, pose: number) => {
   return y * patch + x;
 };
 
-// correction：交界修正（主世界，engine/voxel/交界修正.ts），照抄的地面和远景一样加上，挨着存档的那圈不起台阶
-export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGrid, origin: Origin, rows: Iterable<Row>, exclude: readonly Box[], correction?: GroundCorrection) {
+// correction：交界修正（主世界，engine/voxel/交界修正.ts），照抄的地面和远景一样加上，挨着存档的那圈不起台阶。
+// rows、poolGrid 只用来挑样本池（rows 的色板要已经换成 table 的号）：池子按区段哈希序在整个存档里挑，存档哪里变了全池都会洗一遍，
+// 存档外每块地分到的样地跟着换（11-23 起点岛重新生成后远处陆地的雪、树全变了样）。世界声明 farView.copyPool 给的是改前那版存档和网格，地方由它们定。
+// 每块地取池里哪一块还按群系号掷（hashBiome）：群系号是 table 的，跟着存档包的群系表走，存档一变也会换；锁池时给改前那版存档包里的号
+export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGrid, origin: Origin, rows: Iterable<Row>, exclude: readonly Box[], correction?: GroundCorrection, poolGrid = grid, hashBiome = (biome: string) => table.internBiome(biome)) {
   const { hash2, distantPoint } = lib;
   const [ox,oy,oz] = origin, pools = new Map<string, Patch[]>();
   const key = (level: number, biome: string) => `${level}:${biome}`;
@@ -45,7 +48,7 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
     let data: SectionData | undefined, dense: Uint16Array | undefined;
     const contributed = new Set<string>();
     for (let py = 0; py < span; py += patch) for (let px = 0; px < span; px += patch) {
-      const biome = lib.distant.distantBiome(grid,bx+(px+patch/2)*cell,bz-(py+patch/2)*cell);
+      const biome = lib.distant.distantBiome(poolGrid,bx+(px+patch/2)*cell,bz-(py+patch/2)*cell);
       const poolKey = key(id.L,biome), pool = pools.get(poolKey) ?? [];
       if (pool.length >= 48 || contributed.has(biome)) continue;
       if (!data) {
@@ -57,7 +60,7 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
       const columns: Patch['columns'] = [], valid: number[] = [];
       for (let off = 0; off < patch*patch; off++) {
         const x = px + off%patch, y = py + (off>>4), gx = bx+x*cell, gz = bz-(y+1)*cell;
-        if (lib.distant.distantBiome(grid,gx+cell/2,gz+cell/2) !== biome) continue;
+        if (lib.distant.distantBiome(poolGrid,gx+cell/2,gz+cell/2) !== biome) continue;
         const start = ((y+1)*side+x+1)*data.nz;
         const stateAt = (k: number) => data!.palette[2*dense![start+k]!]!;
         let top = data.nz-1;
@@ -66,7 +69,7 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
         let base = top;
         while (base >= 0 && !ground.test(table.stateList[stateAt(base)]!)) base--;
         // 粗格的地面可能已经被同格的树干或叶占了；此时用来源网格定位，不把树顶当作地面。
-        if (base < 0) base = Math.min(top, Math.max(0, Math.floor((Math.round(lib.distant.distantAreaTop(grid,gx,gz,gx+cell,gz+cell))-oy)/cell)-data.kBottom));
+        if (base < 0) base = Math.min(top, Math.max(0, Math.floor((Math.round(lib.distant.distantAreaTop(poolGrid,gx,gz,gx+cell,gz+cell))-oy)/cell)-data.kBottom));
         columns[off] = Uint16Array.from({length:top-base+1},(_,k) => stateAt(base+k));
         valid.push(off);
       }
@@ -86,7 +89,7 @@ export function copyTerrain(lib: FarVoxelLib, table: EntryTable, grid: DistantGr
       const tileX = Math.floor(gx/(patch*cell)), tileY = Math.floor((-gz-cell)/(patch*cell));
       const poolKey = key(id.L,biome), pool = pools.get(poolKey);
       if (pool) {
-        const sample = pool[sampleIndex(pool.length,tileX,tileY,hash2(tileX,tileY,bi))]!;
+        const sample = pool[sampleIndex(pool.length,tileX,tileY,hash2(tileX,tileY,hashBiome(biome)))]!;
         const off = transformColumn(x&15,y&15,Math.floor(hash2(tileX,tileY,37)*8));
         profiles[col] = sample.columns[off] ?? sample.columns[sample.valid[off%sample.valid.length]!];
       } else {

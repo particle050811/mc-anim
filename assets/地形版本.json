@@ -11,23 +11,23 @@
       "manifestSha256": "677b0669ed822f59ea8c09399aaf73c1a3c1f72035658b2e8a28d4c2d8e16f1b"
     },
     "主世界-116-存档": {
-      "version": "9507da09100d",
-      "source": "手工:取材服务端生成的主世界存档，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 9cd3fdcf8361 转成逐格预测压缩（docs/决策/0011-地形压缩.md）；anim world 转码 从 43b681414058 转成格式 3（每包状态条件模型；docs/决策/0011-地形压缩.md）；anim world 转码 从 5c8a6378419e 过可见变换（只保真看得见的格子；docs/决策/0011-地形压缩.md）；盘键迁移从 4f4ce09adc78 改键名；anim world transcode 从 4f4ce09adc78 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；docs/决策/0011-地形压缩.md）；anim world transcode 从 380a9da31469 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；11-22 从 主世界-116 改名成 主世界-116-存档（世界名留给合成的底包，docs/决策/0018-统一渲染存档格式.md），字节不变",
+      "version": "dc78cd2b5f0f",
+      "source": "取材服务端-主世界 主世界-116 存档的 RX 11～82、RZ -20～2（岛、边城、航线三批的外接矩形），anim world bake 烘焙",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
-      "fileCount": 27,
-      "size": 219947240,
-      "manifestSha256": "2c5229e7eeb795e43280c983b24af0b3a906a70abb098128a191dd33aed4f40b"
+      "fileCount": 28,
+      "size": 310183421,
+      "manifestSha256": "24d2a51fcc84954aa528c1a8fb6fc3173689fafff13575e5e8e1eb5fbf221034"
     },
     "主世界-116-远景": {
-      "version": "811fc551250c",
-      "oldPath": "数据/渲染/区段包/主世界-116-远景/34cbe415b803",
-      "source": "手工:主世界远景（高度、群系、交界层），经旧项目 工具/导入 远景步骤生成；盘键迁移从 34cbe415b803 改键名",
+      "version": "458f3b1c5245",
+      "source": "手工:主世界远景（高度、群系、交界层），经旧项目 工具/导入 远景步骤生成；盘键迁移从 34cbe415b803 改键名；11-23 起点岛改动区块用 mcai far 补取（远景.json 补取）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 11,
-      "size": 15229728,
-      "manifestSha256": "428b97206dafdd58a735103d14f064a0183cf642c884aa70e1818dc10b9ba09c"
+      "size": 15047348,
+      "manifestSha256": "b7e8017419553db667b725bd32f35ff8c01bf90202f22a477f568df01c8cdc68",
+      "note": "11-23 直海岸：起点岛重新生成的区块里的网格点换成 mcai far 新取样（远景.json 的 补取），交界修正沿用、依据换成新存档包"
     },
     "暮色-远景片场": {
       "version": "d432fe222176",
@@ -354,21 +354,21 @@
       "activePolicy": "copy",
       "policies": {
         "copy": {
-          "version": "dd85e8fad1ca",
-          "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；存档边外照抄；粗级补色；粗级海底照子级、真实高度",
+          "version": "ca2e339f6df6",
+          "source": "主世界-116-存档@dc78cd2b5f0f、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 779,
-          "size": 255786719,
-          "manifestSha256": "b89cd4698f2d365d3c0297bb9f45c585767d3d8ec48575922ee0d10440ae259c",
+          "size": 346321612,
+          "manifestSha256": "89bfd96875b55058a7b2076a653e4c9402f43c1fa7da978adce6096acc6039f6",
           "trimmed": {
-            "version": "aae589f7f80b",
-            "from": "dd85e8fad1ca",
+            "version": "6db1a0853b33",
+            "from": "ca2e339f6df6",
             "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
             "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-            "manifestSha256": "03c6e6de5aa533657e2b010d08fcd53d78691dfb4068d1fe1afcc0af23307c02",
+            "manifestSha256": "5d42b1d8091955e2398169f9d2843813df6d02d900f2834ea384dca3e08a60ea",
             "fileCount": 781,
-            "size": 91175945
+            "size": 124070962
           }
         }
       }

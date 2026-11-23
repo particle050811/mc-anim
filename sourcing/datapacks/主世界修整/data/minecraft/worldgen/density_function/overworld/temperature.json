@@ -14,7 +14,7 @@
       "region": {
         "type": "minecraft:mul",
         "argument1": 30,
-        "argument2": "mcai:region/base_sea"
+        "argument2": "mcai:region/base_sea_trimmed"
       },
       "op": "max",
       "value": -0.44

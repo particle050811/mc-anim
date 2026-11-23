@@ -141,7 +141,30 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       return { L, folder, simulated: [] as string[] };
     });
   const edges: Record<string, BoundaryColumns> = {};
-  const copyLeaf = copy && copyTerrain(lib, table, grid, origin, [...originals.values()].filter(v => v.base).map(v => v.row), world.visible.faithful.map(v => v.boxes), correction);
+  // 照抄样本池按世界声明 farView.copyPool 那一版存档包、远景网格挑；色板换成本次 table 的号
+  const poolDir = () => {
+    const d = versionDir(base, far.copyPool!.save);
+    if (!fs.existsSync(d)) throw Error(`照抄样本池要的 ${base}@${far.copyPool!.save} 不在 ${d}（世界声明 farView.copyPool）`);
+    return d;
+  };
+  const poolGrid = async () => {
+    const d = `terrain/${far.pack}/${far.copyPool!.far}`;
+    if (!fs.existsSync(versionDir(far.pack, far.copyPool!.far))) throw Error(`照抄样本池要的 ${far.pack}@${far.copyPool!.far} 不在（世界声明 farView.copyPool）`);
+    return lib.distant.readDistantGrid(nodeDataSource(), d, far.pack);
+  };
+  const poolDoc = () => readPackDoc(lib, poolDir());
+  const poolRows = () => {
+    const dir = poolDir(), doc = poolDoc();
+    if (doc.origin.some((v, i) => v !== origin[i])) throw Error(`照抄样本池 ${base}@${far.copyPool!.save} 的原点和现在的存档包不同`);
+    const states = doc.state.map((s) => table.internState(s)), biomes = doc.biome.map((b) => table.internBiome(b));
+    return [...walkSections(lib, dir)].map((row) => ({ id: row.id, 取: () => { const data = row.取(); return { ...data, palette: data.palette.map((v, n) => n % 2 ? (v === P.noBiome ? v : biomes[v]!) : states[v]!) }; } }));
+  };
+  // 改前那版存档包的群系表里有的用它的号，新出的群系接在后面
+  const poolBiomeIndex = (names: string[]) => {
+    const index = new Map(names.map((b, n) => [b, n]));
+    return (biome: string) => index.get(biome) ?? names.length + table.internBiome(biome);
+  };
+  const copyLeaf = copy && copyTerrain(lib, table, grid, origin, far.copyPool ? poolRows() : [...originals.values()].filter(v => v.base).map(v => v.row), world.visible.faithful.map(v => v.boxes), correction, far.copyPool ? await poolGrid() : grid, far.copyPool ? poolBiomeIndex(poolDoc().biome) : undefined);
   const colorize = far.coarseColor ? coarseColorizer(lib, table, coarse, grid, origin) : undefined;
   const seabedPack = !!(copy && far.coarseSeabed);
   const cache = new Map<string, SectionData>();
@@ -255,7 +278,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       });
       const full = release(pack, stage.folder),
         registered = await registerTerrainEntry(pack, full.version, {
-          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${seabedPack ? '；粗级海底照子级、真实高度' : ''}`,
+          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${seabedPack ? '；粗级海底照子级、真实高度' : ''}${copy && far.copyPool ? `；照抄样本池按 ${base}@${far.copyPool.save}、${far.pack}@${far.copyPool.far}` : ''}`,
           license: registry[base]!.license,
           visibility: '发布',
         });
