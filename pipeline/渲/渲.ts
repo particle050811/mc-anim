@@ -1,5 +1,6 @@
 // 渲染的共用件：标签、出片计时、找 Composition、静帧（PNG）。会话（打包、开浏览器、读组合）在 会话.ts，碰 Remotion 和闸都经 后端.ts 的 RenderBackend。
 // 分阶段计时和每帧明细见 运行记录/阶段.ts、渲染明细.ts（anim timing 看）。
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -9,7 +10,7 @@ import { telescopeEnvName, type TelescopeConfig } from './望远.ts';
 import { dataRoot } from '../环境/配置.ts';
 import { loadAllSegments, type SegInfo } from '../清单/清单.ts';
 import { verifySegResourcePacks } from '../资产/资产锁.ts';
-import type { RunRecord } from '../运行记录/记录.ts';
+import type { RunRecord, StillRun } from '../运行记录/记录.ts';
 import { frameEncodeTiming, recordPhase, stageSummary, type StageRecord } from '../运行记录/阶段.ts';
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { waitSolveCacheWrites } from './求解缓存收集.ts';
@@ -17,7 +18,8 @@ import { segRenderEnv, segTerrainNow, trialTerrain, trialEnv, trialReadsFullTerr
 import { pagePlanEnv } from './加载计划.ts';
 import { trialSuffix, type TrialGroup } from './试看组.ts';
 import { recordMeasuredFrames } from './地形用量.ts';
-import { segPictureParams, segOutputWindow } from './段产物.ts';
+import { segPictureParams, segOutputWindow, segmentProducts } from './段产物.ts';
+import { stableJson } from '../指纹/指纹.ts';
 import { filmProfile, frameTimeoutMs } from './设置.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
 import type { Composition, RenderSession } from './会话.ts';
@@ -192,6 +194,11 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
   const variants = trialGroups.flatMap((g) =>
     (channelVariants ?? [{ env: {}, suffix: '' }]).map((c) => ({ trial: g, channelEnv: c.env, channelSuffix: c.suffix, suffix: (g ? trialSuffix(g) : '') + c.suffix, fullTerrain: 'fullTerrain' in c && !!c.fullTerrain })),
   );
+  // 段指纹和出图并着算，出完记进运行记录（StillRun）；算不成只记原因，不挡出图
+  const fingerprintOf = runRecord && loadAllSegments().then((all) => segmentProducts(all, [s], level)).then(
+    ([p]): Pick<StillRun, 'fingerprint' | 'note'> => ({ fingerprint: p!.pictureFingerprint.fingerprint }),
+    (e: Error): Pick<StillRun, 'fingerprint' | 'note'> => ({ fingerprint: null, note: `段指纹没算成：${e.message}` }),
+  );
   await backend.withSegResourcePack(workRoot(), s.key, () => backend.openSession(level, async (h) => {
     const allSegments = await loadAllSegments();
     verifySegResourcePacks(workRoot(), s.key);
@@ -232,5 +239,9 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
     // 没有读列表那一页替它先算，缺的求解是出帧的页面自己算的，关页面时才收走写盘；连出（renderFrames）关页面不等，这里等写完再关浏览器
     await waitSolveCacheWrites();
   }, runRecord, { shading: !!o.shading, telescope: !!o.telescope, skipCompositions: true }));
+  if (runRecord && fingerprintOf) {
+    const variantKey = (v: (typeof variants)[number]) => crypto.createHash('sha256').update(stableJson({ trial: v.trial ? v.trial.table : shellTrialTable(), channel: v.channelEnv })).digest('hex').slice(0, 12);
+    runRecord.stills.push({ segment: s.key, level, ...(await fingerprintOf), frames: toEmit, perFrame: !!o.frameByFrame, variants: variants.map((v) => ({ suffix: v.suffix, key: variantKey(v) })) });
+  }
   return variants.flatMap((v) => toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix)));
 };

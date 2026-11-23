@@ -48,6 +48,10 @@ export const estimateTiming = (label: string, timingFile = timingLogPath()): num
   return secLines.length ? secLines[Math.floor(secLines.length / 2)]! : null;
 };
 
+/** still 出的一段：段指纹（算不成是 null，note 写原因）、帧、逐帧还是同页连出、各变体（文件名后缀 + 试看表和光影、望远参数的哈希）。
+ *  攒静帧内容缓存的真命中率用（docs/待办.md「静帧内容缓存」，用户 11-23 定先量再做） */
+export type StillRun = { segment: string; level: string; fingerprint: string | null; note?: string; frames: number[]; perFrame: boolean; variants: { suffix: string; key: string }[] };
+
 export type RunEvent = { time: string; level: '信息' | '警告' | '错误'; text: string; /** 命令抛出的错（cli/路由.ts）：屏幕上不一定打，这里总记 */ stack?: string };
 
 export class RunRecord {
@@ -60,6 +64,8 @@ export class RunRecord {
   artifacts: string[] = [];
   /** still、film 渲段的分阶段耗时（阶段.ts）；没有就不写进记录 */
   stage: StageRecord[] = [];
+  /** still 出的各段（StillRun）；没有就不写进记录 */
+  stills: StillRun[] = [];
 
   constructor(command: string, params: string[]) {
     this.command = command;
@@ -94,6 +100,7 @@ export class RunRecord {
         events: this.events,
         artifacts: this.artifacts,
         ...(this.stage.length ? { stage: this.stage } : {}),
+        ...(this.stills.length ? { stills: this.stills } : {}),
       };
       fs.writeFileSync(path.join(dir, fileName), JSON.stringify(runRecord, null, 2) + '\n', 'utf8');
     } catch (e) {
