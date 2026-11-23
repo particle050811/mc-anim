@@ -1,4 +1,5 @@
 // 起子进程的唯一入口：一律数组参数、不开 shell；Windows 上 .cmd、PATHEXT 交给 cross-spawn。文本输出固定 UTF-8。
+import os from 'node:os';
 import spawn from 'cross-spawn';
 import {registerCleanup} from './收尾.ts';
 import type { SpawnOptions } from 'node:child_process';
@@ -13,8 +14,9 @@ export class SubprocessError extends Error {
   }
 }
 
-/** 降 CPU 优先级（nice 10）跑：渲染、编码占满核时前台不卡。Windows 没有 nice，不降 */
-export const lowPriority = (cmd: readonly string[]): string[] => (isWindows ? [...cmd] : ['nice', '-n', '10', ...cmd]);
+/** 降 CPU 优先级（nice 10）跑：渲染、编码占满核时前台不卡。Windows 没有 nice，不降。
+ *  nice -n 是在当前值上加：anim 入口已经降到 10 时不再加，免得编码落到 20、排在同机渲染后面 */
+export const lowPriority = (cmd: readonly string[]): string[] => (isWindows || os.getPriority() >= 10 ? [...cmd] : ['nice', '-n', '10', ...cmd]);
 
 /** 跑完，返回 stdout（UTF-8 文本）；退出码非 0 抛 子进程失败（带 stderr 末尾） */
 export const runCapture = (cmd: readonly string[], opts: SpawnOptions = {}): string => {

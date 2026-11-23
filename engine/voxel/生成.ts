@@ -35,7 +35,8 @@ export type PaletteEntry = { v: number; c: RGB };
 // z = 0 以下当实心，nz 以上当空气
 // 水面（可选）：海面高度（场景 z，最上一格海水的上表面，主世界 −1）。给了的话，跨着海面那一格的液体顶面画在真实的海面上（见 lib/体素/网格.ts）
 // 挖空（可选）：导入地形挖地标时整列挖空的列（下标 y * nx + x，1 = 挖之前有方块、挖完一块不剩），见 lib/体素/导入地形.ts 的 建地形
-export type VoxelGrid = { nx: number; ny: number; nz: number; cell: number; origin: [number, number, number]; vox: Uint16Array; palette: PaletteEntry[]; waterLevel?: number; carveMask?: Uint8Array };
+// 海底抬高（可选）：区段包的海底层（engine/voxel/区段包.ts「海底层」），下标同 挖空，这列最高那块整格方块的顶面往上抬 值/16 格，网格见 网格.ts
+export type VoxelGrid = { nx: number; ny: number; nz: number; cell: number; origin: [number, number, number]; vox: Uint16Array; palette: PaletteEntry[]; waterLevel?: number; carveMask?: Uint8Array; floorRaise?: Uint8Array };
 
 const { opaque: OPAQ, leaf: LEAF } = blockProps;
 // 位序：一个数的各位隔两位摊开（第 b 位放到第 3b 位），三个轴交错成粗格子里的位序

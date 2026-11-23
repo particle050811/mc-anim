@@ -496,8 +496,10 @@ PcRes pcCirrus(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
   float r = length(o);
   vec2 ds = pcSphere(o, rd, PC_CI_R);
   bool planet = pcSphere(o, rd, min(r - 10.0, PC_R)).y >= 0.0;
-  if (ds.y < 0.0 || planet && r < PC_CI_R || dT >= 0.0 && r < PC_CI_R && dT < ds.y) return pcNone();
   float dsph = r < PC_CI_R ? ds.y : ds.x;
+  // 地形挡在卷云前面就不画。Photon 只判镜头在卷云下面的情况；镜头在卷云上面、地形也高过卷云（珠峰，地面 5000 米、卷云 2000 米）时，
+  // 原样会把地面以下的卷云叠在雪坡上（用户 11-17 看到一道道灰条）
+  if (ds.y < 0.0 || planet && r < PC_CI_R || dT >= 0.0 && dT < dsph) return pcNone();
   vec3 sp = o + rd * dsph;
   vec3 L = atmoSun;
   float c = dot(rd, L);

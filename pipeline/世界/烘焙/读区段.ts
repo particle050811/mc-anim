@@ -95,7 +95,7 @@ export const readTileIndex = (voxelLib: VoxelLib, file: string) => {
 export function* sectionsInBlock(voxelLib: VoxelLib, file: string) {
   const buf = fs.readFileSync(file);
   const formatVersion = blockFormat(buf);
-  if (formatVersion !== voxelLib.sectionPack.formatVersion) throw new Error(`${file} 是格式 ${formatVersion}，这里只读现行的格式 ${voxelLib.sectionPack.formatVersion}（旧格式走 区段源.ts）`);
+  if (!voxelLib.sectionPack.isReadableFormat(formatVersion)) throw new Error(`${file} 是格式 ${formatVersion}，这里只读现行的格式 ${voxelLib.sectionPack.formatVersion}、${voxelLib.sectionPack.seabedFormatVersion}（旧格式走 区段源.ts）`);
   const sectionModel = readPackModel(path.dirname(file));
   for (const { id, off, len } of voxelLib.sectionPack.tileSections(decodeTileFile(voxelLib, file, buf))) {
     const raw = new Uint8Array(buf.buffer, buf.byteOffset + off, len);

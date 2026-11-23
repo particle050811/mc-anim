@@ -44,6 +44,7 @@ const configItems = {
     默认: (v) => path.join(v.数据根!, 'run', 'locks'),
   },
   成片档: { 变量: 'ANIM_FILM_PROFILE', note: '成片档：4k60（默认，3 倍截图原生出 3840×2160、60 帧、码率上限 40 Mbps）或 1080p60（1.5 倍出 1920×1080、15 Mbps）；换档段全部重渲；见 pipeline/渲/设置.ts 的 成片档表', isPath: false, 默认: () => '4k60' },
+  x264_threads: { 变量: 'ANIM_X264_THREADS', note: '切片的 x264 线程数：留空（默认）让 x264 按核数自己定，快，但同一份画面压两遍码流不一样；1 = 单线程，逐字节确定，慢；设了进指纹、段全部重渲；见 pipeline/渲/设置.ts、docs/渲染性能.md「同一份画面压两遍，切片不一样」', isPath: false, 默认: () => '' },
   // Windows 默认 vulkan：11-02 在 4060 笔记本上实测，ANGLE 默认的 D3D11 同一帧渲两遍有 45/86 帧不同，Vulkan 0/86、离 Mac 一样近，OpenGL 有大片黑斑
   // （数据根 archive/预览/1102-0601-跨机画面差异）。用户 11-13 定要别人在 Windows 上从 GitHub 拉下来就能渲出一样的，所以不让人自己去配
   gl: { 变量: 'ANIM_GL', note: '无头 Chrome 的 WebGL 后端（angle 走 GPU，Windows 默认 vulkan；Docker 里没有 GPU 用 swangle）', isPath: false, 默认: () => (process.platform === 'win32' ? 'vulkan' : 'angle') },

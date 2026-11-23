@@ -48,6 +48,7 @@ export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = '
     let got: number;
     try { got = fs.readSync(fd, head, 0, legacyHeaderLen, 0); } finally { fs.closeSync(fd); }
     const f = blockFormat(head);
+    if (f === P.seabedFormatVersion) throw new Error(`${file} 是格式 ${f}（带海底层，主世界底包）：由 anim world bake-far 直接烘，转码、可见变换会丢掉海底层，不走这条路`);
     if (f < 1 || f > libFormat) throw new Error(`${file} 是格式 ${f}，不认`);
     if (format >= 0 && f !== format) throw new Error(`${dir} 里的块文件格式不一（${format}、${f}）`);
     format = f;
