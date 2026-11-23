@@ -24,18 +24,9 @@ import soulBolt1Png from 'asset:贴图/法术/goety/entity/projectiles/soul_bolt
 import soulBolt2Png from 'asset:贴图/法术/goety/entity/projectiles/soul_bolt/soul_bolt_2';
 import soulBolt3Png from 'asset:贴图/法术/goety/entity/projectiles/soul_bolt/soul_bolt_3';
 import trailPng from 'asset:贴图/法术/goety/entity/projectiles/trail';
-import bulletEffect1Png from 'asset:贴图/法术/goety/particle/bullet_effect1';
-import bulletEffect2Png from 'asset:贴图/法术/goety/particle/bullet_effect2';
-import bulletEffect3Png from 'asset:贴图/法术/goety/particle/bullet_effect3';
-import bulletEffect4Png from 'asset:贴图/法术/goety/particle/bullet_effect4';
-import bulletEffect5Png from 'asset:贴图/法术/goety/particle/bullet_effect5';
-import bulletEffect6Png from 'asset:贴图/法术/goety/particle/bullet_effect6';
-import bulletEffect7Png from 'asset:贴图/法术/goety/particle/bullet_effect7';
-import summonTrail0Png from 'asset:贴图/法术/goety/particle/summon_0';
-import summonTrail1Png from 'asset:贴图/法术/goety/particle/summon_1';
-import summonTrail2Png from 'asset:贴图/法术/goety/particle/summon_2';
-import summonTrail3Png from 'asset:贴图/法术/goety/particle/summon_3';
 import { mulberry32 } from '@engine/core/数学.ts';
+import bulletEffectFrames from '../../../粒子帧/goety/bullet_effect.ts';
+import summonTrailFrames from '../../../粒子帧/goety/summon_trail.ts';
 
 const soulBoltModel = getModel(soulBoltModelData, 'SoulBoltModel');
 const projectileFrames = [soulBolt1Png, soulBolt2Png, soulBolt3Png].map(png);
@@ -43,7 +34,7 @@ const trailColor = hexColor(0xdafdff);
 const entityHeight = 0.3125;
 
 // AdditiveSpellParticle（AlphaProvider：alpha 恒 1）：摩擦 0.96、重力 −0.1（往上飘），贴图按年龄换；bullet_effect.json 的顺序是 7 → 1
-const hitParticleClass: ParticleClass = { frame: [bulletEffect7Png, bulletEffect6Png, bulletEffect5Png, bulletEffect4Png, bulletEffect3Png, bulletEffect2Png, bulletEffect1Png].map(png), 选帧: '按年龄', 摩擦: 0.96, 重力: -0.1, blend: '加色' };
+const hitParticleClass: ParticleClass = { frame: bulletEffectFrames, 选帧: '按年龄', 摩擦: 0.96, 重力: -0.1, blend: '加色' };
 
 const hitParticles = (pos: Vec3, tick: number, seed: number): ParticleBirth[] => {
   const r = mulberry32(seed);
@@ -56,7 +47,7 @@ const hitParticles = (pos: Vec3, tick: number, seed: number): ParticleBirth[] =>
 };
 
 // SummonTrailParticle：getQuadSize = 大小 × clamp(年龄 ÷ 寿命 × 32, 0, 1)
-const flightParticleClass: ParticleClass = { frame: [summonTrail0Png, summonTrail1Png, summonTrail2Png, summonTrail3Png].map(png), 选帧: '按年龄', 摩擦: 0.96, blend: '半透明', size: (age, lifetime) => Math.min(1, Math.max(0, (age / lifetime) * 32)) };
+const flightParticleClass: ParticleClass = { frame: summonTrailFrames, 选帧: '按年龄', 摩擦: 0.96, blend: '半透明', size: (age, lifetime) => Math.min(1, Math.max(0, (age / lifetime) * 32)) };
 
 /** 第 1 刻到命中前，每刻在弹后面留一颗 */
 const flightParticles = (trajectory: (n: number) => Vec3, hitTick: number, seed: number): ParticleBirth[] =>
