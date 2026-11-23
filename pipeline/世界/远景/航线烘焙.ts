@@ -19,6 +19,7 @@ import { draftRoot } from '../../环境/配置.ts';
 import { farSectionData } from './区段烘焙.ts';
 import type { WorldDecl } from '../声明.ts';
 import { copyTerrain, parentTerrain } from './照抄.ts';
+import { trueSurface, type Surface } from './真实地面.ts';
 import type { CoarseHeightMap, SectionData } from '../../../engine/voxel/区段包.ts';
 import type { DistantGrid } from '../../../engine/voxel/远景.ts';
 import type { FarVoxelLib } from '../体素库.ts';
@@ -66,7 +67,16 @@ const coarseColorizer = (lib: FarVoxelLib, table: EntryTable, coarse: CoarseHeig
       }
       return n;
     };
+    // 海底层抬的是每列最高的整格方块：补色把那块上面的空格补成水、冰（跨海面那格）时，最高的整格方块换了，这列不再抬
+    const raised = v.floorRaise, full = lib.blockTable.blockProps.full, cols = v.nx * v.ny;
+    const floorOf = (c: number) => {
+      let k = v.nz - 1;
+      while (k >= 0 && !(v.vox[k * cols + c] && full[v.palette[v.vox[k * cols + c]!]!.v])) k--;
+      return k;
+    };
+    const before = raised ? Int32Array.from(raised, (r, c) => (r ? floorOf(c) : -1)) : undefined;
     lib.coarseColor.fillCoarseColor(v, coarse, grid, origin, add, want);
+    if (raised && added.size) raised.forEach((r, c) => { if (r && floorOf(c) !== before![c]) raised[c] = 0; });
     return added.size ? gridData({ L: data.L, i: data.i, j: data.j }, v, pairs) : data;
   };
 };
@@ -166,8 +176,10 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
   };
   const copyLeaf = copy && copyTerrain(lib, table, grid, origin, far.copyPool ? poolRows() : [...originals.values()].filter(v => v.base).map(v => v.row), world.visible.faithful.map(v => v.boxes), correction, far.copyPool ? await poolGrid() : grid, far.copyPool ? poolBiomeIndex(poolDoc().biome) : undefined);
   const colorize = far.coarseColor ? coarseColorizer(lib, table, coarse, grid, origin) : undefined;
-  const seabedPack = !!(copy && far.coarseSeabed);
+  const surfacePack = !!(copy && far.coarseSurface), seabedPack = !!(copy && (far.coarseSeabed || surfacePack));
   const cache = new Map<string, SectionData>();
+  // 存档里修过真实高度的粗级区段（真实地面.ts），编好的字节；masks：存档区段里空着、拿存档外补的列
+  const fixedBytes = new Map<string, Uint8Array>(), masks = new Map<string, Uint8Array>();
   const copied = (id: SectionId): SectionData => {
     const key = sectionKey(id), cached = cache.get(key);
     if (cached) return cached;
@@ -175,13 +187,15 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
     const item = originals.get(key);
     const fill = () => id.L > 3 ? parentTerrain(lib, table, id, copied, far.coarseSeabed) : copyLeaf(id);
     let data: SectionData;
+    const fixed = fixedBytes.get(key);
     if (!item) data = fill();
+    else if (fixed) data = lib.sectionDecoder.decodeSection(fixed, id, model);
     else {
       data = item.row.取();
       const vox = lib.imported.importedSectionVoxels(data,item.base ? baseContext : landmarkContext), mask = emptyColumns(vox);
       if (!item.base) data = { ...data, palette: data.palette.map((v,n) => n%2 ? (v === P.noBiome ? v : biomeMap[v]!) : stateMap[v]!) };
       if (mask) {
-        if (item.base) edges[key] = { bottom: vox.origin[2]/vox.cell,nz:vox.nz,empty:maskText(mask) };
+        if (item.base) { edges[key] = { bottom: vox.origin[2]/vox.cell,nz:vox.nz,empty:maskText(mask) }; masks.set(key, mask); }
         const other = fill();
         const sv = P.sectionToVoxels(other,{value:new Uint16Array(table.stateList.length),色:()=>[255,255,255]});
         data = gridData(id,mergeColumns(vox,sv,mask),[...data.palette,...other.palette.slice(2),table.internState('minecraft:stone'),P.noBiome]);
@@ -191,6 +205,36 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
     cache.set(key,data);
     return data;
   };
+  if (surfacePack) {
+    // 从第 1 级往上一级级修：父级读子级修过的地面。子级的地面只留上一级的（存档里的）和最近用过的（第 0 级、存档外的），一行行往下扫
+    const truth = trueSurface(lib, table, grid.seaLevel - 1 - oy), recent = new Map<string, Surface>();
+    let below = new Map<string, Surface>();
+    const child = (id: SectionId) => {
+      const key = sectionKey(id), known = below.get(key) ?? recent.get(key);
+      if (known) return known;
+      const s = truth.surfaceOf(copied(id));
+      if (recent.size >= 6000) recent.delete(recent.keys().next().value!);
+      recent.set(key, s);
+      return s;
+    };
+    for (let L = 1; L <= coarsestLevel; L++) {
+      const here = new Map<string, Surface>(), ids = [...originals.values()].filter((v) => v.base && v.row.id.L === L).map((v) => v.row.id).sort((a, b) => a.j - b.j || a.i - b.i);
+      let changed = 0;
+      for (const id of ids) {
+        const key = sectionKey(id), raw = copied(id), mask = masks.get(key);
+        const data = truth.fix(id, raw, child, mask ? (c) => !mask[c] : undefined);
+        if (data !== raw) {
+          fixedBytes.set(key, encodeSection(data, model));
+          cache.set(key, data);
+          changed++;
+        }
+        here.set(key, truth.surfaceOf(data));
+      }
+      below = here;
+      recent.clear();
+      console.log(`存档里的粗级照真实高度：L${L} 改了 ${changed}/${ids.length} 个区段`);
+    }
+  }
   const keep = await keepTable(used, keys, coarsestLevel, coarsestLevel),
     tiles = new Map<string, SectionId[]>();
   for (const key of keys) {
@@ -209,7 +253,8 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
           original = originals.get(key);
         if (copy) {
           const data = copied(id), final = colorize ? colorize(data) : data;
-          parts[0]!.push({id, bytes: final === data && original?.base && !edges[key] ? original.row.bytes : encodeSection(final, model)});
+          const unchanged = final === data && original?.base && !edges[key];
+          parts[0]!.push({id, bytes: unchanged ? fixedBytes.get(key) ?? original.row.bytes : encodeSection(final, model)});
           if (!original) stages[0]!.simulated.push(key);
           continue;
         }
@@ -278,7 +323,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       });
       const full = release(pack, stage.folder),
         registered = await registerTerrainEntry(pack, full.version, {
-          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${seabedPack ? '；粗级海底照子级、真实高度' : ''}${copy && far.copyPool ? `；照抄样本池按 ${base}@${far.copyPool.save}、${far.pack}@${far.copyPool.far}` : ''}`,
+          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${far.coarseSeabed && seabedPack ? '；粗级海底照子级、真实高度' : ''}${surfacePack ? '；存档里的粗级地面、海底照子级真实高度' : ''}${copy && far.copyPool ? `；照抄样本池按 ${base}@${far.copyPool.save}、${far.pack}@${far.copyPool.far}` : ''}`,
           license: registry[base]!.license,
           visibility: '发布',
         });

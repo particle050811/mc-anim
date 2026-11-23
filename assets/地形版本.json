@@ -354,21 +354,21 @@
       "activePolicy": "copy",
       "policies": {
         "copy": {
-          "version": "ca2e339f6df6",
-          "source": "主世界-116-存档@dc78cd2b5f0f、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c",
+          "version": "84d061602cf7",
+          "source": "主世界-116-存档@dc78cd2b5f0f、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 779,
-          "size": 346321612,
-          "manifestSha256": "89bfd96875b55058a7b2076a653e4c9402f43c1fa7da978adce6096acc6039f6",
+          "size": 358159610,
+          "manifestSha256": "707138f24d489e3feb6104bfca5c5a5ed64746b54ed97ad52d9d14e13dcecc78",
           "trimmed": {
-            "version": "6db1a0853b33",
-            "from": "ca2e339f6df6",
+            "version": "c6a0d27f7e4b",
+            "from": "84d061602cf7",
             "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
             "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-            "manifestSha256": "5d42b1d8091955e2398169f9d2843813df6d02d900f2834ea384dca3e08a60ea",
+            "manifestSha256": "028d3693d162b39d20bafbbd33a9cb2b2c12777877aa99442253613743d0e578",
             "fileCount": 781,
-            "size": 124070962
+            "size": 131314924
           }
         }
       }
