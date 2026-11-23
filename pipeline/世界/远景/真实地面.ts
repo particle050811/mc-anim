@@ -11,7 +11,9 @@
 // 取子列里多的时，比周围高一截的珊瑚礁、山顶的冰雪在粗级上被沙、石头投掉，零散的珊瑚、雪也被投掉
 //（11-23 第二～四版出图：6-飞越 第 1200 帧浅海、岸边的珊瑚整片没了，第 600 帧冰山、山顶白的少了）。
 // 陆地、水下的子列混着时，陆地有两列以上算陆地（地面取陆地子列的平均），否则算水下（海底取水下子列的平均）；
-// Mipper 下这种列一律是陆地（实心压过水），海岸线会往海里挪半格。
+// Mipper 下这种列一律是陆地（实心压过水），海岸线会往海里挪半格。冰山例外：有一个子列地面是浮冰、蓝冰、雪块就算陆地，
+// 否则冰山边上一格格算成水、凹下去，有的透到海底（11-23 第五版出图：6-飞越 第 600 帧，用户 11-23 定修）。
+// 水下的列同理：有子列的海底是冰山的料（冰山没在水下的部分），海底只取这几列的平均，不和旁边深处的海底平均掉（第六版出图冰山里还剩的坑）。
 // 平均出来的面取整到整米（游戏里方块高度本来就是整米；第 4 级起一档就是 1 米）：按 1/16 格取整时第 2 级一档 0.25 米，平沙滩上每列高低差一点，
 // 整片画满一圈圈细台阶（11-23 第一版出图看到的，6-飞越主世界俯冲边城 第 150 帧东南沙滩、草地）。
 import type { SectionId } from '../../../engine/voxel/区段.ts';
@@ -30,13 +32,13 @@ export type Surface = { kind: Uint8Array; q: Int16Array; entry: Uint16Array; cov
 export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: number) => {
   const steps = lib.sectionPack.seabedSteps, { full, leaf, plant } = lib.blockTable.blockProps;
   const stone = table.internEntry(table.internState('minecraft:stone'), 65535);
-  // 条目的性质：1 = 地面（整格、不透明、不是树叶），2 = 花草，4 = 水，8 = 积雪片，16 = 冰；-1 = 还没算
+  // 条目的性质：1 = 地面（整格、不透明、不是树叶），2 = 花草，4 = 水，8 = 积雪片，16 = 冰，32 = 冰山的料（浮冰、蓝冰、雪块）；-1 = 还没算
   const flags = new Int8Array(entryLimit).fill(-1);
   const flag = (e: number) => {
     if (flags[e]! < 0) {
       const v = table.stateVoxel[table.entryState[e]!]!;
       const name = table.stateList[table.entryState[e]!]!;
-      flags[e] = (table.entryOpaque[e] === 15 && full[v] && !leaf[v] ? 1 : 0) | (plant[v] ? 2 : 0) | (name.startsWith('minecraft:water') ? 4 : 0) | (/^minecraft:snow(?:\[|$)/.test(name) ? 8 : 0) | (/^minecraft:(?:frosted_)?ice(?:\[|$)/.test(name) ? 16 : 0);
+      flags[e] = (table.entryOpaque[e] === 15 && full[v] && !leaf[v] ? 1 : 0) | (plant[v] ? 2 : 0) | (name.startsWith('minecraft:water') ? 4 : 0) | (/^minecraft:snow(?:\[|$)/.test(name) ? 8 : 0) | (/^minecraft:(?:frosted_)?ice(?:\[|$)/.test(name) ? 16 : 0) | (/^minecraft:(?:packed_ice|blue_ice|snow_block)(?:\[|$)/.test(name) ? 32 : 0);
     }
     return flags[e]!;
   };
@@ -90,15 +92,15 @@ export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: numb
       if (want && !want(col)) continue;
       const x = 2 * (col % side - 1), y = 2 * (Math.floor(col / side) - 1), s = kids.get(((y >> 6) + 1) * 4 + (x >> 6) + 1)!;
       picked.length = 0;
-      let lands = 0, skip = false;
+      let lands = 0, icy = 0, skip = false;
       for (let dy = 0; dy < 2 && !skip; dy++) for (let dx = 0; dx < 2; dx++) {
         const o = ((y & 63) + dy) * span + (x & 63) + dx;
         if (!s.kind[o]) { skip = true; break; }
-        if (s.kind[o] === land) lands++;
+        if (s.kind[o] === land) { lands++; if (flag(s.entry[o]!) & 32) icy++; }
         picked.push(o);
       }
       if (skip) continue;
-      if (lands >= 2) {
+      if (lands >= 2 || icy) {
         const os = picked.filter((o) => s.kind[o] === land), top = highest(s, os), cover = coverOf(s, os), snowy = flag(cover) & 8;
         // 盖雪的：网格不抬积雪片，地面取整到整格
         const step = snowy ? steps : quant, mean = Math.round(os.reduce((sum, o) => sum + s.q[o]!, 0) / (2 * os.length) / step) * step;
@@ -111,7 +113,8 @@ export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: numb
         need = Math.max(need, f + 2);
       } else {
         const beds: Seabed[] = picked.filter((o) => s.kind[o] === water).map((o) => ({ top: s.top[o]!, ice: s.ice[o]!, floor: (s.q[o]! >> 4) - 1, floorEntry: s.entry[o]!, waterEntry: s.extra[o]!, raise: s.q[o]! & 15 }));
-        const w = waterParent(lib, table, beds, kB, quant, true);
+        const icyBeds = beds.filter((b) => flag(b.floorEntry) & 32);
+        const w = waterParent(lib, table, icyBeds.length ? icyBeds : beds, kB, quant, true);
         if (w.waterTop < kB || w.waterTop - kB >= nz0) continue;
         writeWater(table, cm, at0 - kB, kB, w.waterTop, w);
         // 三列水一列陆地时，陆地那列露出海面的部分不要（Mipper 下这格是陆地）
