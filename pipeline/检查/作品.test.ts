@@ -1,5 +1,6 @@
 // anim check 一次只查一部作品：第二部作品（没有台词、规矩、旧名表的 2D 短片）查它自己，不被 应力转动 的表和违规误报
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CheckContext } from '../源码/上下文.ts';
@@ -50,6 +51,35 @@ describe('按作品查', () => {
     expect((await runRule('rules', makeRepo(base(), example, stressRotationExceptionFiles), { work: '示例' })).violations).toEqual([]);
     expect((await runRule('structure', makeRepo(base(), example, stressRotationExceptionFiles), { work: '示例' })).violations).toEqual([]);
     expect((await runRule('structure', makeRepo(base(), example, stressRotationExceptionFiles), { work: '应力转动' })).violations.join()).toMatch(/Math\.random/);
+  });
+
+  it('外部作品（作品/ 以外、[works] 登记的）当作 作品/<名>/ 查：文件、依赖图、违规都按 作品/<名>/ 记', async () => {
+    const external = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'anim-外部作品-')));
+    const writeOut = (files: Record<string, string>) => {
+      for (const [p, content] of Object.entries(files)) {
+        const f = path.join(external, ...p.replace('作品/示例/', '').split('/'));
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, content);
+      }
+    };
+    writeOut(example);
+    const root = makeRepo(base());
+    try {
+      const c = new CheckContext(root, { work: '示例', externalWorkRoot: external });
+      expect(c.file()).toContain('作品/示例/段/1-标题/画面.tsx');
+      expect(c.absPath('作品/示例/清单.ts')).toBe(path.join(external, '清单.ts'));
+      expect(c.相对(path.join(external, '段', '1-标题', '段.ts'))).toBe('作品/示例/段/1-标题/段.ts');
+      expect((await c.depGraph()).edges.get('作品/示例/段/1-标题/段.ts')?.map((e) => e.dest)).toContain('engine/段/段定义.ts');
+      const reports = await runChecks(root, { work: '示例', externalWorkRoot: external, 只: ['structure', 'manifest', 'load', 'lines', 'rules'] });
+      expect([...reports].flatMap(([ruleName, r]) => r.violations.map((q) => `${ruleName} ${q.file ?? ''} ${q.text}`))).toEqual([]);
+      writeOut({ '作品/示例/段/1-多余/段.ts': segSource });
+      const again = await runChecks(root, { work: '示例', externalWorkRoot: external, 只: ['manifest'] });
+      expect(again.get('manifest')!.violations.map((q) => q.text).join()).toMatch(/作品\/示例\/段\/1-多余\/ 不在清单里/);
+      expect(() => new CheckContext(root, { work: '示例', externalWorkRoot: path.join(root, 'engine') })).toThrow(/在仓库里面/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(external, { recursive: true, force: true });
+    }
   });
 
   it('不指定作品、有好几部：给一句清楚的错', () => {

@@ -5,6 +5,7 @@
 //   但要逐段点名（一个选择器对上多段就拒，见 认可.ts 的 点名不唯一）。认可文件都写完再从这版的切片抽认可参考。
 // anim verify backfill [<选择器…>]：从认可那版的切片抽出认可参考，之后认可那版删了也能比像素。
 // anim verify frames <选择器…> [--frames …] --save <名> [--no-images] | --compare <名> [--tolerance <级>] [--keep-images <目录>]：每帧 PNG 的 sha 存一份、再渲一次比、报差多少，见 逐帧校验.ts。
+// verify、verify backfill 没给选择器、也没指定作品（--work、当前目录；anim.local.toml 的 work 不算）时各部作品挨个验（0004）。
 // 一律按视频级比；真要抽帧解码时才过放行闸（一次命令只过一次；指纹和认可版一样的段不解码、不等闸，用户 10-30 授权），
 // 缺切片加 --render 时渲染照旧过渲染闸（和 anim film 同一条路，出片/渲段.ts）。指纹一样、但段签说同一指纹重渲过（签名和认可记录不一样，或切片大小改于和段签记的不一样）的照样比：
 // 这时现在的切片不是认可那版，认可那版的像素只取认可参考，或段签证明是认可那版的切片，不拿现在的冒充。
@@ -24,6 +25,7 @@ import { renderSegments } from '../出片/渲段.ts';
 import { lazyPassGate } from '../闸/闸.ts';
 import { newPreviewDir } from '../预览/预览.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
+import { allWorksIfUnspecified, runEachWork } from '../环境/作品.ts';
 import { readThresholds, conversion } from './比较.ts';
 import { platformId, findAmbiguous, readApproval, writeApproval, approvalFile, type ApprovalRecord } from './认可.ts';
 import { scanMaster, scanSegStamp, isChanged, NoSignatureError, MissingMasterError, RefMismatchError, type ScanResult } from './验收.ts';
@@ -84,110 +86,123 @@ const perFrameNote = '只用来查同一份代码走不同路径（单帧、跳�
 
 const verifyCmd: Command = {
   usage: 'verify [<选择器…>] [--render] [--to-preview <主题>]；verify accept <段…> --reason <…> [--render]；verify backfill [<选择器…>]；verify frames <选择器…> [--frames <a-b|帧,帧>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
-  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
+  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
   跑: async (args, runRecord) => {
     if (args[0] === 'motion') return runMotionAudit(args.slice(1));
     if (args[0] === 'accept') return acceptCmd.跑(args.slice(1), runRecord);
     if (args[0] === 'backfill') return backfillRef.跑(args.slice(1), runRecord);
     if (args[0] === 'frames') return perFrameCmd.跑(args.slice(1), runRecord);
     const p = parseArgs(args, { value: ['--to-preview'], toggles: ['--render'] });
-    const segments = p.位置.length ? await selectSegs(p.位置) : await loadAllSegments();
-    const threshold = readThresholds();
-    const slices = await prepSlices(segments, p.toggles.has('--render'), runRecord);
-    const previewOpts = { 目录: null as string | null };
-    const getPreviewDir = () => (previewOpts.目录 ??= newPreviewDir(p.value['--to-preview'] ?? '验收'));
-    const previewItems: Parameters<typeof writePreviewNote>[1] = [];
-    let failed = 0;
-    let glanceCount = 0;
-    const logReport = (segKey: string, comparedWith: string, r: ScanResult) => {
-      const frameChanged = r.frameVerdicts.filter((f) => f.verdict === '变了');
-      const glanceFrames = r.frameVerdicts.filter((f) => f.看一眼);
-      const withinTol = r.frameVerdicts.filter((f) => f.verdict === '容差内').length;
-      if (frameChanged.length || glanceFrames.length) previewItems.push({ key: segKey, comparedWith: `${comparedWith}，${r.compareMethod}`, frame: [...frameChanged, ...glanceFrames].sort((a, b) => a.frame - b.frame).map((f) => ({ frame: f.frame, verdict: f.看一眼 ? '看一眼' : f.verdict, note: f.note })) });
-      if (glanceFrames.length) {
-        glanceCount += glanceFrames.length;
-        console.log(`· ${segKey}：${glanceFrames.map((f) => `第 ${f.frame} 帧`).join('、')} 块平均差在看一眼的档里（不算不过，并排图进预览）`);
-      }
-      if (!isChanged(r)) {
-        console.log(`✓ ${segKey}：和${comparedWith}比在阈值内（${r.compareMethod}${r.pixelSource ? `，像素取自${r.pixelSource}` : ''}；${withinTol} 帧有微小差别；声音${r.audioVerdict}${r.audioNote ? `，${r.audioNote}` : ''}）`);
-        return;
-      }
-      failed++;
-      const itemLines = [r.sizeChanged, ...frameChanged.slice(0, 8).map((f) => `第 ${f.frame} 帧：${f.note ?? '变了'}`), frameChanged.length > 8 ? `另 ${frameChanged.length - 8} 帧` : undefined, r.audioVerdict === '变了' ? `声音：${r.audioNote}` : undefined];
-      runRecord.log('错误', `${segKey}：和${comparedWith}比变了（${r.compareMethod}${r.pixelSource ? `，像素取自${r.pixelSource}` : ''}）\n    ${itemLines.filter(Boolean).join('\n    ')}`);
-    };
-    const waitGate = lazyPassGate();
-    for (const x of slices) {
-      const segKey = x.segment.key;
-      const approval = readApproval(approvalFile(segKey));
-      if (approval?.conversion && approval.conversion !== conversion) console.log(`· ${segKey}：认可时比画面用的换算是「${approval.conversion}」，现在是「${conversion}」`);
-      const fingerprint = x.pictureFingerprint.fingerprint;
-      if (!x.有 && !x.hasSegStamp) {
-        failed++;
-        runRecord.log('错误', `${segKey}：没有现在指纹 ${fingerprint.slice(0, 16)} 的切片和段签（anim film ${segKey}，或加 --render）`);
-        continue;
-      }
-      if (!approval) {
-        failed++;
-        runRecord.log('错误', `${segKey}：还没认可过（看过切片后 anim verify accept ${segKey} --reason …）`);
-        continue;
-      }
-      const legacyRecord = approvalStaleReason(approval, x.outputFrames);
-      if (legacyRecord) {
-        failed++;
-        runRecord.log('错误', `${segKey}：这段没有现行认可，要重新认可（${legacyRecord}）：看过切片后 anim verify accept ${segKey} --reason …`);
-        continue;
-      }
-      const sameFingerprint = approval.fingerprint === fingerprint;
-      if (sameFingerprint) {
-        const reason = sameFingerprintRerender(readSegStamp(segKey, fingerprint), approval, x.画面);
-        if (!reason) {
-          console.log(`✓ ${segKey}：指纹和认可版一样`);
-          continue;
-        }
-        console.log(`· ${segKey}：指纹和认可版一样，但同一指纹重渲过（${reason}），比一次`);
-      }
-      await waitGate();
-      const refFile = referenceFile(approval, platformId());
-      // 参考缺了先备（同指纹重渲过的，找认可母版 认不出现在的切片是认可那版，备不上）；备不上就退回认可那版的切片、块均值
-      if (!fs.existsSync(refFile)) await prepareRef(approval, platformId()).catch((e: Error) => runRecord.log('警告', `${segKey} 的认可参考没备上（${e.message.split('\n')[0]}）`));
-      const oldMaster = fs.existsSync(refFile) ? null : ((await findApprovedMaster(approval))?.file ?? null);
-      const options = { approval, oldMaster, reference: refFile, threshold: threshold, 预览: { 目录: getPreviewDir, filePrefix: segKey } };
-      const segStamp = await fetchSegStamp(x, { waitGate, runRecord });
-      if (!segStamp) {
-        failed++;
-        runRecord.log('错误', `${segKey}：没有段签、切片也没了：要重渲才能验收（anim film ${segKey} --rerender）`);
-        continue;
-      }
-      if (segStamp.reuse) console.log(`· ${segKey}：现在的指纹是 anim reuse 沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)} 的切片，签名、声音都是那一版的；要拿新代码的整段比，先 anim --low-priority film ${segKey} --rerender`);
-      const newMaster = await segStampSlice(segStamp, x);
-      let r: ScanResult;
-      try {
-        try {
-          r = await scanSegStamp({ signature: segStamp.signature, master: newMaster }, options);
-        } catch (e) {
-          // 认可记录的抽样间隔和段签不一样：要的帧签名里没有，解切片重算（签名的哈希就对不上了，都比像素）
-          if (!(e instanceof NoSignatureError)) throw e;
-          if (!newMaster) throw new MissingMasterError(`${e.message}，可现在这个指纹的切片不在`);
-          r = await scanMaster(newMaster, { ...options, sound: x.sound });
-        }
-      } catch (e) {
-        if (!(e instanceof RefMismatchError) && !(e instanceof MissingMasterError)) throw e;
-        failed++;
-        runRecord.log('错误', `${segKey}：${e.message}${e instanceof MissingMasterError ? `：要重渲才能验收（anim film ${segKey} --rerender）` : ''}`);
-        continue;
-      }
-      logReport(segKey, `认可版（${approval.fingerprint.slice(0, 16)}，${approval.approvedAt}）`, r);
-    }
-    if (previewOpts.目录) {
-      writePreviewNote(previewOpts.目录, previewItems);
-      runRecord.artifacts.push(previewOpts.目录);
-      console.log(`变了、要看一眼的帧（旧|新|差 并排）在 ${previewOpts.目录}`);
-    }
-    if (glanceCount) console.log(`${glanceCount} 帧在看一眼的档里，不算不过`);
-    console.log(failed ? `\n${failed} 段没过：缺切片的先渲；旧档的、变了的看过画面、确认是要的改动，再 anim verify accept <段…> --reason …` : `\n${segments.length} 段都过了`);
-    return failed ? 1 : 0;
+    const o = { render: p.toggles.has('--render'), topic: p.value['--to-preview'] };
+    // 没给选择器也没指定作品：各部作品挨个验（0004）
+    const works = p.位置.length ? null : allWorksIfUnspecified();
+    if (!works) return verifySegs(p.位置.length ? await selectSegs(p.位置) : await loadAllSegments(), o, runRecord);
+    const codes = await runEachWork(works, async (w) => {
+      console.log(`\n=== 作品 ${w}`);
+      return verifySegs(await loadAllSegments(), o, runRecord);
+    });
+    console.log(`\n${works.length} 部作品：${works.map((w, i) => `${w} ${codes[i] ? '没过' : '都过了'}`).join('、')}`);
+    return Math.max(...codes);
   },
+};
+
+/** anim verify 验一部作品的这些段：返回退出码 */
+const verifySegs = async (segments: SegInfo[], o: { render: boolean; topic?: string }, runRecord: RunRecord): Promise<number> => {
+  const threshold = readThresholds();
+  const slices = await prepSlices(segments, o.render, runRecord);
+  const previewOpts = { 目录: null as string | null };
+  const getPreviewDir = () => (previewOpts.目录 ??= newPreviewDir(o.topic ?? '验收'));
+  const previewItems: Parameters<typeof writePreviewNote>[1] = [];
+  let failed = 0;
+  let glanceCount = 0;
+  const logReport = (segKey: string, comparedWith: string, r: ScanResult) => {
+    const frameChanged = r.frameVerdicts.filter((f) => f.verdict === '变了');
+    const glanceFrames = r.frameVerdicts.filter((f) => f.看一眼);
+    const withinTol = r.frameVerdicts.filter((f) => f.verdict === '容差内').length;
+    if (frameChanged.length || glanceFrames.length) previewItems.push({ key: segKey, comparedWith: `${comparedWith}，${r.compareMethod}`, frame: [...frameChanged, ...glanceFrames].sort((a, b) => a.frame - b.frame).map((f) => ({ frame: f.frame, verdict: f.看一眼 ? '看一眼' : f.verdict, note: f.note })) });
+    if (glanceFrames.length) {
+      glanceCount += glanceFrames.length;
+      console.log(`· ${segKey}：${glanceFrames.map((f) => `第 ${f.frame} 帧`).join('、')} 块平均差在看一眼的档里（不算不过，并排图进预览）`);
+    }
+    if (!isChanged(r)) {
+      console.log(`✓ ${segKey}：和${comparedWith}比在阈值内（${r.compareMethod}${r.pixelSource ? `，像素取自${r.pixelSource}` : ''}；${withinTol} 帧有微小差别；声音${r.audioVerdict}${r.audioNote ? `，${r.audioNote}` : ''}）`);
+      return;
+    }
+    failed++;
+    const itemLines = [r.sizeChanged, ...frameChanged.slice(0, 8).map((f) => `第 ${f.frame} 帧：${f.note ?? '变了'}`), frameChanged.length > 8 ? `另 ${frameChanged.length - 8} 帧` : undefined, r.audioVerdict === '变了' ? `声音：${r.audioNote}` : undefined];
+    runRecord.log('错误', `${segKey}：和${comparedWith}比变了（${r.compareMethod}${r.pixelSource ? `，像素取自${r.pixelSource}` : ''}）\n    ${itemLines.filter(Boolean).join('\n    ')}`);
+  };
+  const waitGate = lazyPassGate();
+  for (const x of slices) {
+    const segKey = x.segment.key;
+    const approval = readApproval(approvalFile(segKey));
+    if (approval?.conversion && approval.conversion !== conversion) console.log(`· ${segKey}：认可时比画面用的换算是「${approval.conversion}」，现在是「${conversion}」`);
+    const fingerprint = x.pictureFingerprint.fingerprint;
+    if (!x.有 && !x.hasSegStamp) {
+      failed++;
+      runRecord.log('错误', `${segKey}：没有现在指纹 ${fingerprint.slice(0, 16)} 的切片和段签（anim film ${segKey}，或加 --render）`);
+      continue;
+    }
+    if (!approval) {
+      failed++;
+      runRecord.log('错误', `${segKey}：还没认可过（看过切片后 anim verify accept ${segKey} --reason …）`);
+      continue;
+    }
+    const legacyRecord = approvalStaleReason(approval, x.outputFrames);
+    if (legacyRecord) {
+      failed++;
+      runRecord.log('错误', `${segKey}：这段没有现行认可，要重新认可（${legacyRecord}）：看过切片后 anim verify accept ${segKey} --reason …`);
+      continue;
+    }
+    const sameFingerprint = approval.fingerprint === fingerprint;
+    if (sameFingerprint) {
+      const reason = sameFingerprintRerender(readSegStamp(segKey, fingerprint), approval, x.画面);
+      if (!reason) {
+        console.log(`✓ ${segKey}：指纹和认可版一样`);
+        continue;
+      }
+      console.log(`· ${segKey}：指纹和认可版一样，但同一指纹重渲过（${reason}），比一次`);
+    }
+    await waitGate();
+    const refFile = referenceFile(approval, platformId());
+    // 参考缺了先备（同指纹重渲过的，找认可母版 认不出现在的切片是认可那版，备不上）；备不上就退回认可那版的切片、块均值
+    if (!fs.existsSync(refFile)) await prepareRef(approval, platformId()).catch((e: Error) => runRecord.log('警告', `${segKey} 的认可参考没备上（${e.message.split('\n')[0]}）`));
+    const oldMaster = fs.existsSync(refFile) ? null : ((await findApprovedMaster(approval))?.file ?? null);
+    const options = { approval, oldMaster, reference: refFile, threshold: threshold, 预览: { 目录: getPreviewDir, filePrefix: segKey } };
+    const segStamp = await fetchSegStamp(x, { waitGate, runRecord });
+    if (!segStamp) {
+      failed++;
+      runRecord.log('错误', `${segKey}：没有段签、切片也没了：要重渲才能验收（anim film ${segKey} --rerender）`);
+      continue;
+    }
+    if (segStamp.reuse) console.log(`· ${segKey}：现在的指纹是 anim reuse 沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)} 的切片，签名、声音都是那一版的；要拿新代码的整段比，先 anim --low-priority film ${segKey} --rerender`);
+    const newMaster = await segStampSlice(segStamp, x);
+    let r: ScanResult;
+    try {
+      try {
+        r = await scanSegStamp({ signature: segStamp.signature, master: newMaster }, options);
+      } catch (e) {
+        // 认可记录的抽样间隔和段签不一样：要的帧签名里没有，解切片重算（签名的哈希就对不上了，都比像素）
+        if (!(e instanceof NoSignatureError)) throw e;
+        if (!newMaster) throw new MissingMasterError(`${e.message}，可现在这个指纹的切片不在`);
+        r = await scanMaster(newMaster, { ...options, sound: x.sound });
+      }
+    } catch (e) {
+      if (!(e instanceof RefMismatchError) && !(e instanceof MissingMasterError)) throw e;
+      failed++;
+      runRecord.log('错误', `${segKey}：${e.message}${e instanceof MissingMasterError ? `：要重渲才能验收（anim film ${segKey} --rerender）` : ''}`);
+      continue;
+    }
+    logReport(segKey, `认可版（${approval.fingerprint.slice(0, 16)}，${approval.approvedAt}）`, r);
+  }
+  if (previewOpts.目录) {
+    writePreviewNote(previewOpts.目录, previewItems);
+    runRecord.artifacts.push(previewOpts.目录);
+    console.log(`变了、要看一眼的帧（旧|新|差 并排）在 ${previewOpts.目录}`);
+  }
+  if (glanceCount) console.log(`${glanceCount} 帧在看一眼的档里，不算不过`);
+  console.log(failed ? `\n${failed} 段没过：缺切片的先渲；旧档的、变了的看过画面、确认是要的改动，再 anim verify accept <段…> --reason …` : `\n${segments.length} 段都过了`);
+  return failed ? 1 : 0;
 };
 
 const acceptCmd: Command = {
@@ -262,37 +277,47 @@ const backfillRef: Command = {
   note: '给本平台的认可记录备认可参考（认可那版的抽样帧）：从段签证明是认可那版的切片抽，记下各帧 yuv sha 的旁记；不是现行认可的（尺寸和切片对不上）跳过；只新增文件',
   跑: async (args, runRecord) => {
     const p = parseArgs(args, {});
-    const segments = p.位置.length ? await selectSegs(p.位置) : await loadAllSegments();
-    const buckets: Record<ReferenceResult, string[]> = { 已有: [], 从切片: [], 对不上: [], 没有来源: [] };
-    const waitGate = lazyPassGate();
-    let noApproval = 0;
-    let notCurrent = 0;
-    for (const s of segments) {
-      const approval = readApproval(approvalFile(s.key));
-      if (!approval) {
-        noApproval++;
-        continue;
-      }
-      if (approvalStaleReason(approval, null)) {
-        notCurrent++;
-        continue;
-      }
-      const refFile = referenceFile(approval, platformId());
-      if (!fs.existsSync(refFile)) await waitGate();
-      const r = await prepareRef(approval, platformId());
-      buckets[r].push(s.key);
-      if (r === '从切片') {
-        runRecord.artifacts.push(refFile);
-        console.log(`✓ ${s.key}：${r}（${approval.fingerprint.slice(0, 16)}）`);
-      }
-      if (r === '对不上') runRecord.log('警告', `${s.key}：认可那版的切片（${approval.fingerprint.slice(0, 16)}）抽出来帧数、尺寸和认可记录对不上，没收`);
-      if (r === '没有来源') console.log(`· ${s.key}：认可那版（${approval.fingerprint.slice(0, 16)}）的切片不在，或段签证明不了现在的切片是认可那版（同一指纹重渲过），补不了（verify 只能比块均值）`);
-    }
-    console.log(
-      `\n认可参考：新备 ${buckets.从切片.length}，已有 ${buckets.已有.length}，对不上 ${buckets.对不上.length}，没有来源 ${buckets.没有来源.length}${noApproval ? `；${noApproval} 段还没认可过` : ''}${notCurrent ? `；${notCurrent} 段没有现行认可（要重新认可）` : ''}`,
-    );
-    return buckets.对不上.length ? 1 : 0;
+    const works = p.位置.length ? null : allWorksIfUnspecified();
+    if (!works) return backfillSegs(p.位置.length ? await selectSegs(p.位置) : await loadAllSegments(), runRecord);
+    const codes = await runEachWork(works, async (w) => {
+      console.log(`\n=== 作品 ${w}`);
+      return backfillSegs(await loadAllSegments(), runRecord);
+    });
+    return Math.max(...codes);
   },
+};
+
+/** verify backfill 一部作品的这些段：返回退出码 */
+const backfillSegs = async (segments: SegInfo[], runRecord: RunRecord): Promise<number> => {
+  const buckets: Record<ReferenceResult, string[]> = { 已有: [], 从切片: [], 对不上: [], 没有来源: [] };
+  const waitGate = lazyPassGate();
+  let noApproval = 0;
+  let notCurrent = 0;
+  for (const s of segments) {
+    const approval = readApproval(approvalFile(s.key));
+    if (!approval) {
+      noApproval++;
+      continue;
+    }
+    if (approvalStaleReason(approval, null)) {
+      notCurrent++;
+      continue;
+    }
+    const refFile = referenceFile(approval, platformId());
+    if (!fs.existsSync(refFile)) await waitGate();
+    const r = await prepareRef(approval, platformId());
+    buckets[r].push(s.key);
+    if (r === '从切片') {
+      runRecord.artifacts.push(refFile);
+      console.log(`✓ ${s.key}：${r}（${approval.fingerprint.slice(0, 16)}）`);
+    }
+    if (r === '对不上') runRecord.log('警告', `${s.key}：认可那版的切片（${approval.fingerprint.slice(0, 16)}）抽出来帧数、尺寸和认可记录对不上，没收`);
+    if (r === '没有来源') console.log(`· ${s.key}：认可那版（${approval.fingerprint.slice(0, 16)}）的切片不在，或段签证明不了现在的切片是认可那版（同一指纹重渲过），补不了（verify 只能比块均值）`);
+  }
+  console.log(
+    `\n认可参考：新备 ${buckets.从切片.length}，已有 ${buckets.已有.length}，对不上 ${buckets.对不上.length}，没有来源 ${buckets.没有来源.length}${noApproval ? `；${noApproval} 段还没认可过` : ''}${notCurrent ? `；${notCurrent} 段没有现行认可（要重新认可）` : ''}`,
+  );
+  return buckets.对不上.length ? 1 : 0;
 };
 
 const perFrameCmd: Command = {

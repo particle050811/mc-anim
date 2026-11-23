@@ -1,5 +1,6 @@
-// anim [--work <名>] check [<规则…>] [--fast] [--deep] [--release] [--verbose]：合并前必须过。规则名见 规则表；不给就全跑。只查选中的那部作品（环境/作品.ts）。
+// anim [--work <名>] check [<规则…>] [--fast] [--deep] [--release] [--verbose]：合并前必须过。规则名见 规则表；不给就全跑。只查选中的那部作品（环境/作品.ts），外部作品也查。
 // 提示不算违规、不改退出码，结尾单独数出来；--release 是发布前、推送前的严格档：发布锁对不上算违规、查 Release 上附件齐不齐（用户 11-16 定，docs/决策/0006）。
+import fs from 'node:fs';
 import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
@@ -18,12 +19,16 @@ export const checkCommands: Record<string, Command> = {
       const unknownRules = p.位置.filter((x) => !(ruleNames as readonly string[]).includes(x));
       if (unknownRules.length) throw new UsageError(`没有这类规则：${unknownRules.join('、')}（有：${ruleNames.join('、')}）`);
       const work = workName();
-      if (path.relative(path.join(codeRoot(), '作品', work), workRoot()) !== '') {
-        throw new WorkSelectError(`作品「${work}」不在 作品/${work}/（anim.local.toml [works] 指到了别处），anim check 暂时只查 作品/<名>/ 下的作品`);
+      // 作品/ 以外的（anim.local.toml [works] 登记的）当作 作品/<名>/ 查，读写映射到它的目录（源码/上下文.ts）
+      const externalWorkRoot = path.relative(path.join(codeRoot(), '作品', work), workRoot()) === '' ? undefined : workRoot();
+      // [works] 指到另一份检出（主检出）的 作品/<名>/：在 worktree 里跑会查成主检出那份，不查（0004「公开和私有」）
+      const otherCheckout = externalWorkRoot && path.basename(path.dirname(externalWorkRoot)) === '作品' ? path.dirname(path.dirname(externalWorkRoot)) : undefined;
+      if (otherCheckout && fs.existsSync(path.join(otherCheckout, 'engine')) && fs.existsSync(path.join(otherCheckout, 'pipeline'))) {
+        throw new WorkSelectError(`作品「${work}」登记在 anim.local.toml [works]，指到另一份检出的 ${externalWorkRoot}：anim check 只查本检出的作品，到那份检出里跑，或把作品放到仓库外`);
       }
-      console.log(`作品：${work}${p.toggles.has('--release') ? '（--release：发布前的严格档）' : ''}\n`);
+      console.log(`作品：${work}${externalWorkRoot ? `（外部作品，在 ${externalWorkRoot}）` : ''}${p.toggles.has('--release') ? '（--release：发布前的严格档）' : ''}\n`);
       const t0 = performance.now();
-      const reports = await runChecks(codeRoot(), { 只: p.位置 as RuleKind[], 快: p.toggles.has('--fast'), depthCheck: p.toggles.has('--deep'), release: p.toggles.has('--release'), work: work });
+      const reports = await runChecks(codeRoot(), { 只: p.位置 as RuleKind[], 快: p.toggles.has('--fast'), depthCheck: p.toggles.has('--deep'), release: p.toggles.has('--release'), work: work, externalWorkRoot });
       for (const [ruleName, r] of reports) {
         const status = r.violations.length ? `✗ ${r.violations.length} 处违规` : '✓';
         console.log(`${status} ${ruleName}：${ruleTable[ruleName].note}`);
