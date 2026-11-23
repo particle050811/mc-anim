@@ -168,8 +168,8 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * max(selfLight, (1.0 - vCol.a) * blockGlow);')
       // 屏幕 AO 第 1 遍（aoPass = 1）：alpha 输出 AO 减掉的比例（见 远处AO），AO 按 1 − alpha 压（lib/体素/屏幕AO.tsx）
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n  if (aoPass > 0.5) gl_FragColor.a = ${aoAlphaExpr()};`);
-    // 水：波纹、菲涅尔、天光反射，和导出网格的水同一段（lib/水面.ts）
-    if (materialClass === '水') patchWaterShader(sh);
+    // 水：波纹、菲涅尔、天光反射，和导出网格的水同一段（lib/水面.ts）；主世界的海另走光影海面（水面.ts 的 waterSea）
+    if (materialClass === '水') patchWaterShader(sh, 'true', { sea: true });
     // 树叶逆光透出暖色，和导出网格的树叶同一段（lib/树叶透光.ts）；镂空里不染色的（玻璃之类）不算
     if (materialClass === '镂空' || materialClass === '实心树叶') patchLeafShader(sh, tintedLeafExpr('vCol'));
     // 光体（发光方块照亮周围，engine/light/光体着色.ts）：世界开了才编进去；发光的面（vCol.a 是 0）不加

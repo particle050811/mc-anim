@@ -4,6 +4,7 @@
 // 自己写的（用户 11-02 定），没有搬光影包的代码；天色、云用仓库里已经移植的 Photon（engine/light/大气.ts、大气/云.ts，许可证见 engine/light/大气/Photon-LICENSE.txt）。
 import * as THREE from 'three';
 import { ATMO_FN_GLSL, ATMO_PARS_GLSL, atmoUniforms } from '../../light/大气.ts';
+import { seaWaveGlsl, seaFftSlopeGlsl, seaFresnelGlsl, seaThroughGlsl, jerlovIAttenuation, defaultScatterColor } from '../../light/海面.ts';
 import { maxGlowRegions } from '../平涂.tsx';
 import { rayHeader, type RayUniforms } from './光线影子.ts';
 
@@ -53,12 +54,12 @@ export const newShadingUniforms = () => ({
   gyDisp2: { value: null as THREE.Texture | null },
   /** FFT 的水体按散射算（Ultra-Water 的做法）：开 = 1；散射色（线性）；透光 = 浪尖逆光透出来的那层（Ultra-Water uSSS 的 x、y、z） */
   gyScatOn: { value: 0 },
-  gyScat: { value: new THREE.Color(0, 0.05, 0.08) },
+  gyScat: { value: new THREE.Color(...defaultScatterColor) },
   gySSS: { value: new THREE.Vector3(1.6, 0.06, 0.05) },
   /** 透水（用户 11-05「水下是完全看不到吗」）：开 = 1；水下那遍画面（rgb = 主画面的值，a = 视深）；每米衰减（线性 RGB，吸收 + 散射）；画面像素尺寸 */
   gyThruOn: { value: 0 },
   gyUnder: { value: null as THREE.Texture | null },
-  gyAtt: { value: new THREE.Vector3(0.46, 0.07, 0.025) },
+  gyAtt: { value: new THREE.Vector3(...jerlovIAttenuation) },
   gyRes: { value: new THREE.Vector2(1, 1) },
   /** 远处（用户 11-05 看到地平线一排黑浪：海只画到场景视距 192 格，起伏的浪头挡住后面的雾色、又正对着镜头不反光）：
    *  远 = FFT 海改画到多远（格，0 = 照场景视距）；雾 = 大气透视，每多少格淡掉 63%（0 = 不加）；边平 = 1 时浪高到画的边上压平，边缘不留剪影 */
@@ -219,34 +220,8 @@ export const patchLit = (shader: THREE.WebGLProgramParametersWithUniforms, u: Sh
   shader.fragmentShader = f;
 };
 
-const waveFunc = /* glsl */ `
-float gyHash12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
-float gyVnoise( vec2 p ) {
-  vec2 i = floor( p ), f = fract( p );
-  vec2 u = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( gyHash12( i ), gyHash12( i + vec2( 1.0, 0.0 ) ), u.x ), mix( gyHash12( i + vec2( 0.0, 1.0 ) ), gyHash12( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
-}
-// Photon（sixthsurge/photon include/surface/water_normal.glsl）的水面高度：6 道 Gerstner（sin² 尖浪顶），每道相位按噪声挪、方向按黄金角转，大范围浪高再按噪声起伏。
-// 照它的参数自己写的（它的 noisetex 换成值噪声，256 格一周期同它的贴图）
-float gyGer( vec2 c, vec2 dir, float t, float n, float wl ) {
-  float k = 6.2831853 / wl;
-  float x = sqrt( 9.8 * k ) * t - k * ( dot( dir, c ) + n );
-  float s = sin( x ) * 0.5 + 0.5;
-  return s * s;
-}
-float gyPhotonH( vec2 c, float t ) {
-  vec2 dir = vec2( 0.8660254, 0.5 );
-  mat2 rot = mat2( cos( 2.39996 ), sin( 2.39996 ), - sin( 2.39996 ), cos( 2.39996 ) );
-  vec2 nc = ( c + vec2( 0.0, 0.25 * t ) ) * 0.007 * 256.0;
-  float h = 0.0, amp = 1.0, freq = 0.7, wl = 1.0;
-  for ( int i = 0; i < 6; i ++ ) {
-    h += gyGer( c * freq, dir, t, gyVnoise( nc ) * 2.0, wl ) * amp;
-    nc *= 2.5; amp *= 0.5; freq *= 1.7; wl *= 1.5; dir = rot * dir;
-  }
-  float hv = gyVnoise( ( c + vec2( 0.0, 0.1 * t ) ) * 0.001 * 256.0 );
-  return h * max( 0.4, hv * 2.0 - 0.5 ) * ( 0.5 / ( 1.0 - pow( 0.5, 6.0 ) ) );
-}
-`;
+// 噪声和 Photon 式波纹、FFT 坡度、菲涅尔、透水几段和体素世界主世界的海共用，正本在 engine/light/海面.ts
+const waveFunc = seaWaveGlsl;
 
 const waterHeader = /* glsl */ `
 uniform vec3 gySun;
@@ -347,25 +322,9 @@ if ( gyWaterMode < 2.5 ) {
   // Photon 主世界开阔水面 0.04，平视时压平防噪点
   gySl = gyD * 0.04 * gyWaveK * smoothstep( 0.0, 0.15, abs( gyVv.y ) );
 } else {
-  vec2 gx = dFdx( gyP0 ), gy = dFdy( gyP0 );
-  vec4 s0 = textureGrad( gySlope0, gyWq / gyFftLen.x, gx / gyFftLen.x, gy / gyFftLen.x );
-  vec4 s1 = textureGrad( gySlope1, gyWq / gyFftLen.y, gx / gyFftLen.y, gy / gyFftLen.y );
-  vec4 s2 = textureGrad( gySlope2, gyWq / gyFftLen.z, gx / gyFftLen.z, gy / gyFftLen.z );
-  vec4 s3 = textureGrad( gySlope3, gyWq / gyFftLen.w, gx / gyFftLen.w, gy / gyFftLen.w );
-  // 风带（表面活性物质压住短浪）：远处分成平、糙的条带，不是一片均匀的噪点
-  float slick = smoothstep( 0.3, 0.7, gyVnoise( gyP0 * 0.006 + gyTime * 0.01 ) );
-  float sl2 = mix( 0.75, 1.0, slick ), sl3 = mix( 0.4, 1.0, slick );
-  s2.xy *= sl2; s2.zw *= sl2 * sl2; s3.xy *= sl3; s3.zw *= sl3 * sl3;
-  gySl = ( s0.xy + s1.xy + s2.xy + s3.xy ) * gyWaveK;
-  gyVar = ( max( s0.zw - s0.xy * s0.xy, 0.0 ) + max( s1.zw - s1.xy * s1.xy, 0.0 ) + max( s2.zw - s2.xy * s2.xy, 0.0 ) + max( s3.zw - s3.xy * s3.xy, 0.0 ) ) * gyWaveK;
+${seaFftSlopeGlsl}
 }
-vec3 gyN = normalize( vec3( - gySl.x, 1.0, - gySl.y ) );
-vec3 dndx = dFdx( gyN ), dndy = dFdy( gyN );
-float geoVar = min( 0.25 * ( dot( dndx, dndx ) + dot( dndy, dndy ) ), 0.18 );
-float alpha = sqrt( 0.0004 + gyVar.x + gyVar.y + geoVar );
-float NoV = max( dot( gyN, gyVv ), 1e-4 );
-float F90 = max( 1.0 - 0.7 * sqrt( alpha ), 0.02 );
-float gyFr = 0.02 + ( F90 - 0.02 ) * pow( 1.0 - NoV, 5.0 );
+${seaFresnelGlsl}
 vec3 gyV = - gyVv;
 vec3 gyR = reflect( gyV, gyN );
 gyR.y = abs( gyR.y );
@@ -436,13 +395,7 @@ if ( gyScatOn > 0.5 ) {
     // 成了地平线前一条黑带（用户 11-05「上边为什么会变成黑色」）。屏幕上背后是天不等于光穿过了薄浪：迎着眼睛的浪坡折射进水后还是往下走进深水，按深水算
     if ( bg.a < 1e8 ) {
       // 水下那一点在水面下多深按直线视线算；视线进水以后折弯（折射率 1.33），水里实际走 dz / cos(折射角)，比直线短（平视时差两倍）
-      float dz = max( vSeaW.y - ( cameraPosition.y + gyV.y * bg.a * s2w ), 0.0 );
-      float cosT = sqrt( max( 1.0 - ( 1.0 - NoV * NoV ) / 1.769, 1e-4 ) );
-      float L = min( max( bg.a - dw, 0.0 ) * s2w, dz / cosT );
-      vec3 Tv = exp( - gyAtt * min( L, 1e4 ) );
-      vec3 Tb = Tv * exp( - gyAtt * min( dz, 1e4 ) );
-      vec3 under = pow( max( bg.rgb, 0.0 ), vec3( 2.2 ) );
-      gyLin = under * Tb + gyLin * ( 1.0 - Tv );
+${seaThroughGlsl}
     }
   }
   gyBody = pow( gyLin, vec3( 1.0 / 2.2 ) );
