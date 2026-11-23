@@ -143,6 +143,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
   const edges: Record<string, BoundaryColumns> = {};
   const copyLeaf = copy && copyTerrain(lib, table, grid, origin, [...originals.values()].filter(v => v.base).map(v => v.row), world.visible.faithful.map(v => v.boxes), correction);
   const colorize = far.coarseColor ? coarseColorizer(lib, table, coarse, grid, origin) : undefined;
+  const seabedPack = !!(copy && far.coarseSeabed);
   const cache = new Map<string, SectionData>();
   const copied = (id: SectionId): SectionData => {
     const key = sectionKey(id), cached = cache.get(key);
@@ -225,7 +226,8 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
           parts[n]!.push({ id, bytes: (useSim ? simBytes : realBytes)! });
         });
       }
-      for (const [n, stage] of stages.entries()) fs.writeFileSync(path.join(stage.folder, file), Buffer.concat(P.encodeTile(ti, tj, coarsestLevel, parts[n]!)));
+      // 粗级海底照子级的包带海底层，块文件整包写格式 6；别的包照旧格式 5，字节不变
+      for (const [n, stage] of stages.entries()) fs.writeFileSync(path.join(stage.folder, file), Buffer.concat(P.encodeTile(ti, tj, coarsestLevel, parts[n]!, seabedPack ? P.seabedFormatVersion : P.formatVersion)));
     }
     const records: Record<string, TerrainRecord> = {};
     for (const stage of stages) {
@@ -253,7 +255,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
       });
       const full = release(pack, stage.folder),
         registered = await registerTerrainEntry(pack, full.version, {
-          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${copy && far.coarseSeabed ? '；粗级海底照子级' : ''}`,
+          source: `${[base, ...(land ? [land] : []), far.pack].map((n) => `${n}@${registry[n]!.version}`).join('、')}；${copy ? '存档边外照抄' : `模拟起级 ${level}`}${far.coarseColor ? '；粗级补色' : ''}${seabedPack ? '；粗级海底照子级、真实高度' : ''}`,
           license: registry[base]!.license,
           visibility: '发布',
         });
