@@ -508,6 +508,12 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     continueRender(delayHandle.current);
     delayHandle.current = null;
   });
+  // 挂上那一次就从 kept 拿齐了（切新画布的头一帧）不开句柄，上面那次重画不走。这个世界常比画布这一帧的重画晚挂（导入地形取到包才挂它），
+  // 不在这里画一次，截图里就没有地形：11-23 一页连着渲 6-斩娜迦 21～24，切点 23 帧整片地形没画（单出 23 帧有）；穿塔 188 帧靠城堡网格取完 .bin 的那次重画碰巧盖住，
+  // .bin 先取好以后同样露出来
+  useEffect(() => {
+    if (delayHandle.current === null) advance(performance.now());
+  }, []);
   // 照计划往后备：这一帧放行以后（排在上面那个 effect 后面，再让出一轮）才开始，不占出这一帧的时间
   useEffect(() => {
     if (!allBuilt || !plan || world.aheadFrom === frame || !getRemotionEnvironment().isRendering) return;
