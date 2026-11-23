@@ -57,7 +57,7 @@ const terrainDebug = <N extends string>(name: N, purpose: string, format: string
   format,
   ...(keys ? { keys } : {}),
   ...(fullTerrain ? { fullTerrain } : {}),
-  files: ['engine/voxel/调试.tsx'],
+  files: ['engine/voxel/调试.tsx', 'engine/voxel/调试选区段.ts'],
   note: '地形调试，docs/地形调试.md',
 });
 // 开着远雾的镜头（公里级飞行，如 6-穿塔斩首领）远雾是替换不是叠加（高度雾.ts 的 fogPart），单关这几项画面逐字节不变
@@ -145,13 +145,13 @@ export const debugSwitches = [
   {
     name: '主世界海面',
     kind: 'trial',
-    purpose: '主世界的海（光影海面搬到体素世界，engine/voxel/水面.ts 的 waterSea）：关掉回到原来的水、水体换成光影的散射色（深蓝，默认是原版青绿）、换散射色、衰减、反射上限、风速、涌浪',
+    purpose: '主世界的海（光影海面搬到体素世界，engine/voxel/水面.ts 的 waterSea）：关掉回到原来的水、水体换成光影的散射色（深蓝，默认是原版青绿）、换散射色、衰减、反射上限（默认 1 不封）、反射源（天图 + 云 + Bruneton 平均，或旧色带）、反射里的云、太阳碎光、风速、涌浪',
     changesPicture: true,
     inFingerprint: false,
     readers: all,
-    format: '{"开"?: false, "去重复"?: false（关掉打破波纹大尺度重复的那层）, "水体"?: "原版"|"散射"（默认原版）, "散射色"?: [r,g,b] 线性, "衰减"?: [r,g,b] 每米, "反射"?: 0～1 反射上限（默认按天，主世界 0）, "风速"?: 米/秒, "涌浪"?: 0～1}',
-    keys: ['开', '去重复', '水体', '散射色', '衰减', '反射', '风速', '涌浪'],
-    files: ['engine/voxel/水面.ts'],
+    format: '{"开"?: false, "去重复"?: false（关掉打破波纹重复）|"两份"（换回旧的最大两层两份混，和默认的四层六边形随机铺对比）, "水体"?: "原版"|"散射"（默认原版）, "散射色"?: [r,g,b] 线性, "衰减"?: [r,g,b] 每米, "反射"?: 0～1 反射上限（默认 1 = 不封，用户 11-23 定；0 = 10-13 的不反射）, "反射源"?: "天图"（默认：Photon 天色图 + 云全景、Bruneton 平均天光和平均菲涅尔）|"色带"（旧的 8 条仰角色带 + Lagarde 菲涅尔，10-13 灰白的那种）, "反射云"?: false（反射里不叠云）, "碎光"?: false（关掉太阳光路的泊松碎点，默认开）, "风速"?: 米/秒, "涌浪"?: 0～1}',
+    keys: ['开', '去重复', '水体', '散射色', '衰减', '反射', '反射源', '反射云', '碎光', '风速', '涌浪'],
+    files: ['engine/voxel/水面.ts', 'engine/light/大气/云.ts'],
   },
   {
     name: '分级色调',
@@ -299,7 +299,7 @@ export const debugSwitches = [
     inFingerprint: false,
     readers: ['still'],
     format: '--tele 的一块矩形（pipeline/渲/望远.ts 算好的 JSON）',
-    files: ['pipeline/渲/望远.ts', 'engine/段/望远.ts'],
+    files: ['pipeline/渲/望远.ts', 'engine/段/望远参数.ts'],
     note: '不并进试看表：要打包时多加一个入口（engine/段/望远.ts），平时的包里没有它；矩形按出图像素算，只有 still 知道',
   },
 ] as const satisfies readonly DebugSwitch[];
@@ -310,7 +310,7 @@ export type OffName = Extract<Row, { kind: 'off' }>['name'];
 export type ChannelName = Extract<Row, { kind: 'channel' }>['name'];
 
 /** REMOTION_ANIM_ 开头、却不是调试开关的页面环境变量（正式渲染要用），check 不要求登记 */
-export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS'] as const;
+export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS', 'REMOTION_ANIM_TERRAIN_PLAN'] as const;
 
 export const findSwitch = (kind: SwitchKind, name: string): DebugSwitch | undefined => (debugSwitches as readonly DebugSwitch[]).find((s) => s.kind === kind && s.name === name);
 

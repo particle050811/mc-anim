@@ -12,6 +12,7 @@ import type { Command } from '../cli/命令.ts';
 import { renderParams, frameTimeoutMs } from './设置.ts';
 import { selectSegs } from '../清单/清单.ts';
 import { segRenderEnv, segTerrainNow } from './地形注入.ts';
+import { withPagePlan } from './加载计划.ts';
 export const runBatch = async (args: string[], backend: RenderBackend = realBackend) => {
     const p = parseArgs(args, { toggles: ['--keep-browser'], value: ['--coherent'] });
     const [taskFile, outPath] = p.位置;
@@ -59,7 +60,7 @@ export const runBatch = async (args: string[], backend: RenderBackend = realBack
                     const t1 = Date.now();
                     await backend.renderFrames({
                         serveUrl, composition, outputDir: null, frames: frames, inputProps: params.inputProps, puppeteerInstance: browser, chromiumOptions: { gl: params.gl },
-                        envVariables: segRenderEnv(t.segment, segTerrainNow((await selectSegs([t.segment]))[0]!)),
+                        envVariables: await (async () => { const seg = (await selectSegs([t.segment]))[0]!; return withPagePlan(seg, segRenderEnv(t.segment, segTerrainNow(seg)), params, [...frames].sort((a, b) => a - b)); })(),
                         imageFormat: 'png', scale: params.scale, concurrency: 1, timeoutInMilliseconds: frameTimeoutMs, logLevel: 'error',
                         onStart: () => { }, onFrameUpdate: () => { },
                         onBrowserLog: (l) => { if (l.text.startsWith('@'))

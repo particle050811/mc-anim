@@ -6,11 +6,12 @@ import type { DataSource } from '../core/数据读取.ts';
 import type { SeqClock } from '../core/拼段时序.ts';
 import type { V3 } from '../model/parts.tsx';
 import type { SectionId } from './区段.ts';
+import type { VoxelSource } from './生成.ts';
 import type { Lookahead, SelectionSource } from './选区段.ts';
 
 /** 加载计划开的地形：选级要的那份地形源，和挑出来的区段记到哪几个包 */
 export type PlanWorld = {
-  source: SelectionSource;
+  source: SelectionSource & Pick<VoxelSource, 'toScene'>; // toScene：地形调试按游戏坐标给的点（加载视点、定级框）换成场景坐标
   heightRange: [number, number];
   /** 体素世界这一帧挑出来的记到哪几个包（航线包记没换级的完整需求，同 导入地形.ts 的 recordReads 记法） */
   reads: (list: SectionId[]) => [string, string[]][];

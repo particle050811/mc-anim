@@ -36,7 +36,7 @@ import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { DIR_FOG_GLSL, FAR_FOG_ATMO_GLSL, FAR_FOG_GLSL, HEIGHT_FOG_GLSL, SKY_FOG_GLSL, dirFog, farFogUniforms, heightFog, skyFogUniforms } from '../light/高度雾.ts';
 import { ATMO_FN_GLSL, ATMO_PARS_GLSL, atmoOn, atmoUniforms } from '../light/大气.ts';
-import { PHOTON_CLOUD_COMMON_GLSL, PHOTON_CLOUD_SHADOW_GLSL, cloudUniforms, updateCloudUniforms } from '../light/大气/云.ts';
+import { PHOTON_CLOUD_COMMON_GLSL, PHOTON_CLOUD_SHADOW_GLSL, cloudUniforms, updateCloudUniforms, drawCloudPanorama } from '../light/大气/云.ts';
 import { aoPassUniform } from './材质.ts';
 import { aoSkippedForMask } from './调试.tsx';
 import { postFxRenderers } from '../post/后期.tsx';
@@ -423,7 +423,7 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
     }
 
     // 主世界海面（水面.ts 的 waterSea）：FFT 先算到这一刻，第 3 遍画水时读第 1 遍的场景深度
-    const sea = prepareSea(gl);
+    const sea = prepareSea(gl, camera, drawCloudPanorama);
 
     // 收集材质
     saved.length = 0;

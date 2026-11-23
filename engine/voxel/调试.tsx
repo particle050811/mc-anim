@@ -18,19 +18,16 @@ import * as THREE from 'three';
 import { trialParams } from '../core/试看.ts';
 import { sceneToGame } from '../core/坐标.ts';
 import { sceneToThree } from '../core/three换算.ts';
-import { forceLevel, gradeTrial, type LevelBox } from './分级色调.ts';
+import { gradeTrial } from './分级色调.ts';
+import { debugPick, groundZ, loadViewParam, pickLogOn, regionsParam, teleInView, toScene, type Pos } from './调试选区段.ts';
 import type { VoxelSource } from './生成.ts';
-import { pickSections, sectionBounds, sectionKey, type PickSectionsParams, type SectionId } from './区段.ts';
-import { makeFrustumTest } from './视锥.ts';
+import { sectionBounds, sectionKey, type pickSections, type PickSectionsParams, type SectionId } from './区段.ts';
+import type { makeFrustumTest } from './视锥.ts';
 
-type Pos = number[];
 type Marker = { 名: string; 位: Pos; 色?: string; '光柱'?: boolean | number; '场景'?: boolean };
-type Region = { 名: string; '点': Pos[]; 色?: string; '场景'?: boolean };
 type DebugCamera = { 位: Pos; 看: Pos; '场景'?: boolean };
-type LoadView = { 位: Pos; 远?: number; '场景'?: boolean };
 
 const markersParam = () => trialParams<Marker[]>('标记');
-const regionsParam = () => trialParams<Region[]>('区域');
 const maskOn = () => trialParams<boolean>('区域遮罩') === true;
 const levelMaskOn = () => trialParams<boolean>('级别遮罩') === true;
 const materialMaskOn = () => trialParams<boolean>('材质遮罩') === true;
@@ -42,8 +39,6 @@ const levelTint = () => {
 };
 const gridParam = () => trialParams<number>('世界网格') ?? 0;
 const debugCameraParam = () => trialParams<DebugCamera>('调试镜头');
-const loadViewParam = () => trialParams<LoadView>('加载视点');
-const pickLogOn = () => trialParams<boolean>('切级日志') === true;
 
 // 默认的几种颜色（标记、区域没给 色 时轮着用）；按级着色：第 0～10 级，更粗的用最后一色
 const defaultColors = ['#ff3b3b', '#2f8bff', '#ffd400', '#00d68f', '#ff7a00', '#c04bff', '#00e5ff', '#ff4fd8'];
@@ -54,23 +49,6 @@ const srgb = (css: string) => {
   return c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
 };
 const colorOf = (css: string | undefined, i: number) => css ?? defaultColors[i % defaultColors.length]!;
-
-// 游戏坐标 → 场景坐标：[x, y, z] 三个都给；[x, z] 两个给的是水平位置（y 由调用方补）
-const toScene = (source: VoxelSource, p: Pos, isScene?: boolean): number[] | null => {
-  if (isScene) return p.length === 3 ? p : [p[0]!, p[1]!, NaN];
-  if (!source.toScene) {
-    console.warn('[地形调试] 这个体素来源没给 toScene，游戏坐标换不成场景坐标；改写 场景: true 用场景坐标');
-    return null;
-  }
-  if (p.length === 3) return source.toScene(p);
-  const s = source.toScene([p[0]!, 0, p[1]!]);
-  return [s[0], s[1], NaN];
-};
-const probe = { z: 0, crown: 0 };
-const groundZ = (source: VoxelSource, x: number, y: number) => {
-  source.采样(x, y, probe);
-  return probe.z + probe.crown;
-};
 
 // ---------- 着色器：区域、区域遮罩、按级着色（体素材质 onBeforeCompile 里调，材质.ts） ----------
 const maxRegions = 8;
@@ -396,55 +374,10 @@ const buildMarker = (item: MarkerItem) => {
   return group;
 };
 
-// ---------- 挑区段过这一层：加载视点、切级日志，分级色调 的 定级、真几何 ----------
-// 体素世界这一帧每次挑区段（含替后几帧预取的）都走返回的函数；这几项都没开时返回的就是 区段.ts 的 pickSections 本身。
+// ---------- 挑区段过这一层：加载视点、切级日志，分级色调 的 定级、真几何（调试选区段.ts，加载计划在 Node 里走同一个）----------
 // pickedWith：名单 → 挑出它的那次参数，切级日志 照它算距离和俯角
 const pickedWith = new WeakMap<SectionId[], PickSectionsParams>();
-// 真几何：望远（engine/段/望远.ts）把裁剪矩阵、倍数挂在 globalThis 上；没开、这一页不是望远时返回 undefined
-const teleView = () => (gradeTrial()['真几何'] ? (globalThis as { __animTele?: { crop: THREE.Matrix4; zoom: number } }).__animTele : undefined);
-const debugPick = (source: VoxelSource): typeof pickSections => {
-  const loadView = loadViewScene(source);
-  const forced = forcedLevelScene(source);
-  const logOn = pickLogOn();
-  if (!loadView && !forced && !logOn && !gradeTrial()['真几何']) return pickSections;
-  const far = loadViewParam()?.远;
-  return (params) => {
-    const tele = teleView();
-    let used: PickSectionsParams = tele ? { ...params, pixelAngle: params.pixelAngle / tele.zoom } : params;
-    if (loadView) used = { ...used, camPos: loadView, farM: far ?? params.farM, inView: () => true };
-    const picked = pickSections(used);
-    const list = forced ? forceLevel(picked, forced.level, forced.boxes) : picked;
-    if (logOn) pickedWith.set(list, used);
-    return list;
-  };
-};
-// 定级的框换成场景坐标的水平范围（没开返回 null）：定级框 每个框两个对角，没给就拿各个 区域 的外接框
-const forcedLevelScene = (source: VoxelSource): { level: number; boxes: LevelBox[] } | null => {
-  const grade = gradeTrial();
-  const level = grade['定级'];
-  if (level === undefined) return null;
-  const groups = grade['定级框']?.map((corners) => ({ corners: corners as Pos[], isScene: grade['场景'] })) ?? regionsParam()?.map((r) => ({ corners: r['点'], isScene: r['场景'] })) ?? [];
-  const boxes = groups.flatMap(({ corners, isScene }): LevelBox[] => {
-    const pts = corners.map((p) => toScene(source, p, isScene)).filter((p): p is number[] => !!p);
-    if (!pts.length) return [];
-    const xs = pts.map((p) => p[0]!), ys = pts.map((p) => p[1]!);
-    return [[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]];
-  });
-  if (!boxes.length) {
-    console.warn('[分级色调] 定级 要配 定级框 或 区域，这次不定级');
-    return null;
-  }
-  return { level, boxes };
-};
-// 加载视点换成场景坐标（没开返回 null）
-const loadViewScene = (source: VoxelSource): number[] | null => {
-  const v = loadViewParam();
-  if (!v) return null;
-  const p = toScene(source, v.位, v['场景']);
-  if (!p) return null;
-  if (Number.isNaN(p[2])) p[2] = groundZ(source, p[0]!, p[1]!) + 2;
-  return p;
-};
+const notePicked = (list: SectionId[], params: PickSectionsParams) => void pickedWith.set(list, params);
 
 // ---------- 体素世界里挂的调试：没开任何一项时什么都不做 ----------
 const terrainDebugOn = () => levelMaskOn() || materialMaskOn() || pickLogOn() || !!(markersParam()?.length || regionsParam()?.length || debugCameraParam() || levelTint() > 0 || gridParam() > 0 || loadViewParam());
@@ -478,7 +411,7 @@ export const useTerrainDebug = (source: VoxelSource, camera: THREE.Camera): Terr
     return out.map(buildMarker);
   }, [source]);
   useMemo(() => loadRegions(source), [source]);
-  const pick = useMemo(() => debugPick(source), [source]);
+  const pick = useMemo(() => debugPick(source, notePicked), [source]);
   if (terrainDebugOn()) {
     // 段里这一帧镜头的游戏坐标进浏览器日志（still、film 的输出里看得到），定标记、调试镜头的位置用
     const e = camera.matrixWorld.elements;
@@ -489,7 +422,7 @@ export const useTerrainDebug = (source: VoxelSource, camera: THREE.Camera): Terr
     // 用 warn：still、film 只把浏览器的 warn、error 打到终端
     if (text && text !== lastCameraLog) console.warn((lastCameraLog = text));
   }
-  const tele = teleView();
+  const teleTest = teleInView(camera);
   const cam = debugCameraParam();
   if (cam) {
     const p = toScene(source, cam.位, cam['场景']), t = toScene(source, cam.看, cam['场景']);
@@ -507,7 +440,7 @@ export const useTerrainDebug = (source: VoxelSource, camera: THREE.Camera): Terr
       if (params) logPick(source, list, params);
     },
     allFacing: !!cam || !!loadViewParam(),
-    ...(tele ? { inView: makeFrustumTest({ projectionMatrix: tele.crop.clone().multiply(camera.projectionMatrix), matrixWorldInverse: camera.matrixWorldInverse } as THREE.Camera) } : {}),
+    ...(teleTest ? { inView: teleTest } : {}),
     noShadow: gradeTrial()['阴影'] === false,
   };
 };

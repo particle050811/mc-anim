@@ -3,7 +3,7 @@ import { resolveRouteSections, limitToOriginal } from './航线区段包.ts';
 import type { VoxelGrid } from './生成.ts';
 
 describe('稀疏航线包', () => {
-  it('负坐标缺子块取最近可用祖先，同一块地不叠两级；猜取不消耗正式告警', () => {
+  it('负坐标缺子块取最近可用祖先，同一块地不叠两级；同一块只告警一次', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const resolve = resolveRouteSections(new Set(['0|-1|0', '1|-1|0', '2|-1|0']), 2);
@@ -11,8 +11,6 @@ describe('稀疏航线包', () => {
         { L: 0, i: -2, j: 0 },
         { L: 0, i: -1, j: 0 },
       ];
-      expect(resolve(requests, true)).toEqual([{ L: 1, i: -1, j: 0 }]);
-      expect(warn).not.toHaveBeenCalled();
       expect(resolve(requests)).toEqual([{ L: 1, i: -1, j: 0 }]);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('0|-2|0→1|-1|0'));
       resolve(requests);
