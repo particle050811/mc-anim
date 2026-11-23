@@ -4,8 +4,13 @@ import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { codeRoot } from '../环境/路径.ts';
+import { draftRoot } from '../环境/配置.ts';
 import { passGate } from '../闸/闸.ts';
 import { defaultThreads, bakeWorld, loadEdits } from './烘焙/流程.ts';
+import { bakeRoutePacks, simulateFromLevel } from './远景/航线烘焙.ts';
+import { overlayName, bakeWorkOverlay } from './远景/作品覆盖层.ts';
+import { workName } from '../环境/作品.ts';
+import { packPlan } from '../渲/加载计划.ts';
 import { bakeDhWorld } from './dh/流程.ts';
 import { transcodePack } from './烘焙/转码.ts';
 import { buildDecoder } from './区段解码器.ts';
@@ -21,7 +26,7 @@ import { installServer } from './服务端/安装.ts';
 import { buildWorld } from './服务端/建世界.ts';
 import { fetchJar } from '../取材/取jar.ts';
 import { config, dataPath } from '../环境/配置.ts';
-import { release, newStaging, registerTerrain, registerTerrainEntry, readTerrainTable } from './版本.ts';
+import { selectTerrainPolicy, versionDir, release, newStaging, registerTerrain, registerTerrainEntry, readTerrainTable } from './版本.ts';
 import { countChunks, splitTasks, distantRange, type DistantTask } from './远景/任务.ts';
 import { writeToDir, packDistant } from './远景/打包.ts';
 import { distantLandmarks, type Landmark } from './远景/地标.ts';
@@ -86,6 +91,66 @@ const subCommands: Record<string, SubCommand> = {
       }
     },
   },
+  'bake-far': {
+    usage: 'bake-far <世界> [--simulate-from 2|3|4|5|outside | --outside copy] [--keep <留表.tsv>] [--no-register]（--keep 照给的留表烘，不算计划：迁新世界时各段的视图还读旧包，先拿旧计划烘一版）',
+    跑: async (args, runRecord) => {
+      const p = parseArgs(args, { value: ['--simulate-from', '--outside', '--keep'], toggles: ['--no-register'] });
+      if (p.位置.length !== 1) throw new UsageError('要给一个世界名');
+      const world = readDecl(p.位置[0]!);
+      const pack = world.farView?.sectionPack;
+      if (!pack) throw new UsageError('世界声明没写 远景.sectionPack（合成的航线包）');
+      const copy = p.value['--outside'] === 'copy';
+      if (p.value['--outside'] && (!copy || p.value['--simulate-from'])) throw new UsageError('--outside copy 与 --simulate-from 二选一');
+      const policy = copy ? 'copy' : p.value['--simulate-from'] ?? String(simulateFromLevel);
+      if (!copy && !['2', '3', '4', '5', 'outside'].includes(policy)) throw new UsageError('--simulate-from 只取 2、3、4、5 或 outside');
+      // 留表照各作品的加载计划（旧了当场算）：航线包按世界的完整需求记，不看底包现在烘了哪几级
+      const keepFile = p.value['--keep'];
+      const used = keepFile
+        ? new Set(fs.readFileSync(path.resolve(keepFile), 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').join('|')))
+        : new Set((await packPlan(pack, (s) => console.log(s))).used.keys());
+      if (!used.size) throw Error('航线留表为空，不登记');
+      const register = !p.toggles.has('--no-register');
+      if (register && !readTerrainTable().pack[pack] && policy !== 'outside') throw Error('首次登记先烘 outside 保真版');
+      const level = copy || policy === 'outside' ? Infinity : Number(policy);
+      const made = (await passGate(() => bakeRoutePacks(world, used, [level], copy ? path.join(draftRoot(), `工作-照抄远景-${pack}`) : undefined, copy)))[policy]!;
+      if (register) {
+        const old = readTerrainTable().pack[pack];
+        // 重烘某一档不等于批准改正式画面；正式选择只在版本表一处切换。
+        registerTerrain(pack, {
+          ...(policy === 'outside' ? made : old!), activePolicy: old?.activePolicy ?? 'outside',
+          policies: { ...old?.policies, ...(policy === 'outside' ? {} : { [policy]: made }) },
+        });
+      }
+      runRecord.artifacts.push(versionDir(pack, made.version), versionDir(pack, made.trimmed!.version));
+    },
+  },
+  'bake-overlay': {
+    usage: 'bake-overlay <世界> [--simulate-from outside|2|3|4|5|copy] [--no-register]（从底包和当前作品的地形改动烘整块覆盖层）',
+    跑: async (args, runRecord) => {
+      const p = parseArgs(args, { value: ['--simulate-from'], toggles: ['--no-register'] });
+      if (p.位置.length !== 1) throw new UsageError('要给一个世界名');
+      const base = readDecl(p.位置[0]!).farView?.sectionPack;
+      const registry = readTerrainTable().pack;
+      if (!base || !registry[base]) throw Error('没有已登记的世界底包，先 world bake-far');
+      const baseRecord = registry[base];
+      const policy = p.value['--simulate-from'] ?? baseRecord.activePolicy ?? 'outside';
+      if (!['copy','outside', '2', '3', '4', '5'].includes(policy)) throw new UsageError('策略只取 copy、outside、2、3、4、5');
+      const pack = overlayName(base, workName());
+      const register = !p.toggles.has('--no-register');
+      if (register && !registry[pack] && policy !== 'outside') throw Error('首次登记作品覆盖层请先烘 outside');
+      const made = await passGate(() => bakeWorkOverlay(base, selectTerrainPolicy(baseRecord, policy),policy === 'copy' ? path.join(draftRoot(),'工作-暮色照抄远景') : undefined));
+      if (register) {
+        const old = readTerrainTable().pack[pack];
+        registerTerrain(pack, {
+          ...(policy === 'outside' ? made : old!),
+          policyFrom: base,
+          policies: { ...old?.policies, ...(policy === 'outside' ? {} : { [policy]: made }) },
+        });
+      }
+      runRecord.artifacts.push(versionDir(pack, made.version));
+      if (made.trimmed) runRecord.artifacts.push(versionDir(pack, made.trimmed.version));
+    },
+  },
   'bake-dh': {
     usage: 'bake-dh <世界> [--save-dir <世界目录>] [--no-register]',
     跑: async (args, runRecord) => {
@@ -109,7 +174,7 @@ const subCommands: Record<string, SubCommand> = {
         for (const pack of p.位置) {
           const r = await transcodePack(pack, { 从: p.value['--from'], noRegister: p.toggles.has('--no-register'), outRoot: p.value['--to'] ? path.resolve(p.value['--to']) : undefined, threads, log: (s) => console.log(s) });
           runRecord.artifacts.push(r.目录);
-          runRecord.log('信息', `${pack} ${r.oldVersion} → ${r.version}，${r.sections} 个区段、${r.cell} 格逐格核对过`);
+          runRecord.log('信息', `${pack} ${r.oldVersion} → ${r.version}，${r.sections} 个区段${'cell' in r ? `、${r.cell} 格逐格核对过` : '换容器、逐个区段字节核对过'}`);
         }
       });
     },
@@ -162,8 +227,9 @@ const subCommands: Record<string, SubCommand> = {
       }
       if (action !== 'pack' || !restArgs.length) throw new UsageError('写 far tasks <世界>、far landmarks <世界> <地标.json> 或 far pack <任务.json…>');
       const tasks = restArgs.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')) as DistantTask);
-      const world = listWorlds().map((n) => readDecl(n)).find((w) => w.farView && w.dimension === tasks[0]!.dimension);
-      if (!world?.farView) throw new UsageError(`没有哪个世界声明写了 [远景] 且维度是 ${tasks[0]!.dimension}`);
+      // 只认写了 outset 这几个宽度的：far tasks 只给这样的世界出任务（主世界的 [远景] 只为合包烘焙声明，网格是旧工具生成的）
+      const world = listWorlds().map((n) => readDecl(n)).find((w) => w.farView?.outset !== undefined && w.dimension === tasks[0]!.dimension);
+      if (!world?.farView) throw new UsageError(`没有哪个世界声明在 [远景] 写了 outset 且维度是 ${tasks[0]!.dimension}`);
       const pack = world.farView.pack;
       const r = await passGate(async () => {
         const packed = await packDistant(tasks);
@@ -376,7 +442,7 @@ export const worldCommand: Record<string, Command> = {
     usage: `world ${Object.values(subCommands)
       .map((c) => c.usage.split(' ')[0])
       .join('|')} …`,
-    note: '世界：list 列声明；bake 从存档烘区段包（套编辑层，过资源闸）；bake-dh 从存档里 Distant Horizons 的 LOD 库烘各处细度不一的区段包（声明的 [dh]，过资源闸）；transcode 把旧格式的包转成逐格预测压缩、没做可见变换的做上（只写新版本目录，逐格、逐网格核对）；decoder 重编 WASM、核对；edit check|replay 校验编辑、生成游戏里重放的命令；block、heightmap、map、slice 查方块、出图；install-server 装 Forge 服务端、模组、数据包；new 按声明建新存档；pregen 打印或执行预生成（起专用服务端跑 Chunky）；server 起服务端发命令；freeze 冻结粗高度；trim 按全片用到的级裁地形包（--import 登记别的机器裁好的）、cover 量段的地形覆盖。anim world help 看各子命令',
+    note: '世界：list 列声明；bake 从存档烘区段包（套编辑层，过资源闸）；bake-dh 从存档里 Distant Horizons 的 LOD 库烘各处细度不一的区段包（声明的 [dh]，过资源闸）；transcode 把旧格式的包转成现行格式（格式 4 只换容器、区段字节不变）、没做可见变换的做上（只写新版本目录，逐格、逐网格或逐区段字节核对）；decoder 重编 WASM、核对；edit check|replay 校验编辑、生成游戏里重放的命令；block、heightmap、map、slice 查方块、出图；install-server 装 Forge 服务端、模组、数据包；new 按声明建新存档；pregen 打印或执行预生成（起专用服务端跑 Chunky）；server 起服务端发命令；freeze 冻结粗高度；trim 按全片的加载计划裁地形包（--import 登记别的机器裁好的）、plan 照段的地形视图算加载计划（--check 和出片记的地形用量比）。anim world help 看各子命令',
     跑: async (args, runRecord) => {
       const [subcommand, ...rest] = args;
       if (!subcommand || subcommand === 'help' || subcommand === '--help') {

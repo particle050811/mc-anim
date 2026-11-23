@@ -30,7 +30,7 @@ export const farAoKeep = (distM: number) => {
   return 1 - (1 - farAo.keep) * t * t * (3 - 2 * t);
 };
 import type { V3 } from '../model/parts.tsx';
-import { selfLight, blockGlow } from '../light/光照配比.ts';
+import { selfLight, blockGlow, terrainLightGain, terrainLightGainHead, terrainLightGainBody } from '../light/光照配比.ts';
 import { orderInGroup } from '../core/稳定排序.ts';
 import { blockAtlas, blockAtlasGlsl } from './真实方块图集.ts';
 import { posScale, groupCount, skirtGroupStart, type FaceGroup } from './网格.ts';
@@ -41,6 +41,7 @@ import { patchLeafShader, tintedLeafExpr } from '../light/树叶透光.ts';
 import { lightVolumeOn, lightVolumeKey, patchLightVolume, registerLightVolumeMaterial } from '../light/光体着色.ts';
 import { debugShaderOn, patchDebugShader } from './调试.tsx';
 import { gradeTrial } from './分级色调.ts';
+import { patchTextureAnimation, registerTextureAnimationMaterial, textureAnimationKey, textureAnimationOn } from './贴图动画.ts';
 
 const VERT_HEAD = `
 ${displacementDecl}
@@ -51,6 +52,7 @@ const FRAG_HEAD = `
 uniform sampler2D blockAtlas;
 uniform float selfLight;
 uniform float blockGlow;
+${terrainLightGainHead}
 varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vW; varying float vTop;
 float specMask;
 float farK;
@@ -145,6 +147,7 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     sh.uniforms.blockAtlas = { value: tex };
     sh.uniforms.selfLight = selfLight;
     sh.uniforms.blockGlow = blockGlow;
+    sh.uniforms.terrainLightGain = terrainLightGain;
     sh.uniforms.aoPass = aoPassUniform;
     sh.uniforms.uSec = sectionDisplacement;
     // vW：世界坐标里的格（随机转按格算）：缩放（一格 格 米）逐网格画时在 modelMatrix 里、批绘制时在 uSec.w 里，除回去
@@ -157,6 +160,7 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+      .replace('#include <lights_fragment_end>', terrainLightGainBody)
       .replace('#include <map_fragment>', fragMap(materialClass === '镂空' || materialClass === '花草', materialClass === '花草'))
       // 水的高光是倒影（粗糙度 0.1），不压
       .replace('#include <aomap_fragment>', materialClass === '水' ? '#include <aomap_fragment>' : '#include <aomap_fragment>\n  reflectedLight.directSpecular *= specMask;\n  reflectedLight.indirectSpecular *= specMask;')
@@ -164,17 +168,20 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * max(selfLight, (1.0 - vCol.a) * blockGlow);')
       // 屏幕 AO 第 1 遍（aoPass = 1）：alpha 输出 AO 减掉的比例（见 远处AO），AO 按 1 − alpha 压（lib/体素/屏幕AO.tsx）
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n  if (aoPass > 0.5) gl_FragColor.a = ${aoAlphaExpr()};`);
-    // 水：波纹、菲涅尔、天光反射，和导出网格的水同一段（lib/水面.ts）
-    if (materialClass === '水') patchWaterShader(sh);
+    // 水：波纹、菲涅尔、天光反射，和导出网格的水同一段（lib/水面.ts）；主世界的海另走光影海面（水面.ts 的 waterSea）
+    if (materialClass === '水') patchWaterShader(sh, 'true', { sea: true });
     // 树叶逆光透出暖色，和导出网格的树叶同一段（lib/树叶透光.ts）；镂空里不染色的（玻璃之类）不算
     if (materialClass === '镂空' || materialClass === '实心树叶') patchLeafShader(sh, tintedLeafExpr('vCol'));
     // 光体（发光方块照亮周围，engine/light/光体着色.ts）：世界开了才编进去；发光的面（vCol.a 是 0）不加
     if (lightVolumeOn()) patchLightVolume(sh, 'vCol.a');
+    // 会动的方块贴图（火这类，贴图动画.ts）：作品开了才编进去
+    if (textureAnimationOn()) patchTextureAnimation(sh);
     // 地形调试（试看 区域、区域遮罩、级别遮罩、材质遮罩、按级着色、世界网格，调试.tsx）：没开时不改源码
     if (debugShaderOn()) patchDebugShader(sh, materialClass);
   };
-  mat.customProgramCacheKey = () => `体素-${materialClass}${lightVolumeKey()}`;
+  mat.customProgramCacheKey = () => `体素-${materialClass}${lightVolumeKey()}${textureAnimationKey()}`;
   registerLightVolumeMaterial(mat);
+  registerTextureAnimationMaterial(mat);
   // 屏幕空间 AO（lib/体素/屏幕AO.tsx）：方块压暗（同 Voxy 只压 LOD 地形）；花草不挡也不压（游戏平滑光照里花草本来也不挡光）；水半透明，AO 之后再画
   if (materialClass === '花草') mat.userData.screenAo = '不挡';
   else if (materialClass !== '水') {

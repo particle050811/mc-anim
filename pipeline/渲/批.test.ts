@@ -9,6 +9,8 @@ import { fakeBackend } from './假后端.ts';
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-批测试-'));
 process.env.ANIM_DATA = dataRoot;
 vi.mock('../环境/作品.ts', async (actual) => ({ ...(await actual<object>()), workName: () => '测试作品' }));
+// 加载计划要段的地形视图，这里的假段没有：原样返回环境
+vi.mock('./加载计划.ts', () => ({ withPagePlan: async (_s: unknown, env: Record<string, string>) => env }));
 vi.mock('../清单/清单.ts', async (actual) => ({ ...(await actual<object>()), selectSegs: async (keys: string[]) => keys.map((key) => ({ key, segment: { terrain: [] } })) }));
 
 const { runBatch } = await import('./批.ts');

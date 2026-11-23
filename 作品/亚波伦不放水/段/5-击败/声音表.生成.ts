@@ -10,6 +10,12 @@ const soundTable: SoundTable = {
       "loudness": -11,
       "sha": "210a1de4eb5a"
     },
+    "配乐/结算舞/DreamFunk忘情牛肉面": {
+      "duration": 89.071927,
+      "peakDb": 0.2,
+      "loudness": -8.4,
+      "sha": "d63001f27774"
+    },
     "音效/ambient.nether_wastes.mood.1": {
       "duration": 8.809,
       "peakDb": -11.8,
@@ -34,6 +40,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "f6c607669ba7"
     },
+    "音效/entity.lightning_bolt.thunder.1": {
+      "duration": 7,
+      "peakDb": 0.4,
+      "loudness": -17.5,
+      "sha": "a361a1586e1c"
+    },
     "音效/entity.player.death.1": {
       "duration": 0.5,
       "peakDb": 1,
@@ -46,17 +58,29 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "f69421ba0522"
     },
-    "音效/诡厄巫法/goety.cast_spell.2": {
-      "duration": 1.101859,
-      "peakDb": -8,
-      "loudness": -27,
-      "sha": "e824c6f59409"
+    "音效/诡厄巫法/goety.apostle_prepare_spell.1": {
+      "duration": 3.871746,
+      "peakDb": 0.5,
+      "loudness": -10.1,
+      "sha": "29c8a8dd5c2c"
+    },
+    "音效/诡厄巫法/goety.heavy_woosh.1": {
+      "duration": 1.48542,
+      "peakDb": -0.6,
+      "loudness": -15.9,
+      "sha": "08042e1e7a4c"
     },
     "音效/诡厄巫法/goety.heavy_woosh.2": {
       "duration": 1.669456,
       "peakDb": -0.9,
       "loudness": -16.2,
       "sha": "659943d6ed2c"
+    },
+    "音效/诡厄巫法/goety.wind.1": {
+      "duration": 1.945625,
+      "peakDb": -9.7,
+      "loudness": -25.9,
+      "sha": "99dfe31aad93"
     }
   },
   "lines": {}

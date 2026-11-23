@@ -14,6 +14,7 @@ import { frameEncodeTiming, recordPhase, stageSummary, type StageRecord } from '
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { waitSolveCacheWrites } from './求解缓存收集.ts';
 import { segRenderEnv, segTerrainNow, trialTerrain, trialEnv, trialReadsFullTerrain, shellTrialTable } from './地形注入.ts';
+import { pagePlanEnv } from './加载计划.ts';
 import { trialSuffix, type TrialGroup } from './试看组.ts';
 import { recordMeasuredFrames } from './地形用量.ts';
 import { segPictureParams, segOutputWindow } from './段产物.ts';
@@ -130,12 +131,14 @@ export const stillFile = (outDir: string, segKey: string, frame: number, suffix 
  * 多帧默认同页连出（第一帧之后不用从头读地形）；逐帧 = 每帧一个新页面，等于旧做法。两边文件名一样，已有的文件都不覆盖。
  * 用户 10-31 定做连出。同一帧单出和连出已知的例外见 连出提醒（docs/渲染性能.md「同一帧的像素取决于之前渲过哪些帧」）。
  */
-export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; completed: (emitted: number) => void; suffix?: string }, backend: RenderBackend = realBackend) => {
+// planOf：这一页出这几帧的加载计划（加载计划.ts 的 pagePlanEnv），逐帧时每页一份
+export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; planOf?: (pageFrames: readonly number[]) => Promise<Record<string, string>>; completed: (emitted: number) => void; suffix?: string }, backend: RenderBackend = realBackend) => {
+  const pageEnv = async (pageFrames: readonly number[]) => ({ ...o.env, ...(await o.planOf?.(pageFrames)) });
   if (frames.length > 1 && !o.frameByFrame) {
     let emitted = 0;
     await renderFramesSamePage(h, composition, frames, {
       withAudio: false,
-      env: o.env,
+      env: await pageEnv(frames),
       onFrame: (png, f) => {
         fs.writeFileSync(stillFile(outDir, segKey, f, o.suffix), png, { flag: 'wx' });
         o.completed(++emitted);
@@ -150,7 +153,7 @@ export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser'
       output: stillFile(outDir, segKey, f, o.suffix),
       frame: f,
       inputProps: h.params.inputProps,
-      envVariables: o.env,
+      envVariables: await pageEnv([f]),
       puppeteerInstance: h.browser,
       chromiumOptions: { gl: h.params.gl },
       imageFormat: 'png',
@@ -209,14 +212,15 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
       // 读哪一版地形包：试看里会挑到别的区段的项、望远的细一级和真值读完整包，别的照正式出片读裁过的（地形注入.ts）
       const envOf = (g: TrialGroup | undefined, fullTerrain: boolean) => {
         const mode = fullTerrain || trialReadsFullTerrain(g ? g.table : shellTrialTable()) ? '完整' : '正式';
-        return { ...segRenderEnv(s.key, segTerrainNow(s, g ? g.terrain : trialTerrain()), mode), ...(g ? g.env : trialEnv()) };
+        return { ...segRenderEnv(s.key, segTerrainNow(s, g ? g.terrain : trialTerrain(), g?.table), mode), ...(g ? g.env : trialEnv()) };
       };
       await detail.pack(async () => {
         for (const [i, v] of variants.entries()) {
           // 上一组的页面新算的光体缓存先写完，这一组开页时列得到（地形注入.ts 的 segRenderEnv）
           if (i) await waitSolveCacheWrites();
           const variantStartMs = Date.now();
-          await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env: { ...envOf(v.trial, v.fullTerrain), ...v.channelEnv }, suffix: v.suffix, completed: (emitted) => detail.frameDone(i * toEmit.length + emitted) }, backend);
+          const env = { ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };
+          await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env, planOf: (pageFrames) => pagePlanEnv(s, env, subtitled.params, pageFrames), suffix: v.suffix, completed: (emitted) => detail.frameDone(i * toEmit.length + emitted) }, backend);
           o.onVariantDone?.({ suffix: v.suffix, trial: v.trial, channelSuffix: v.channelSuffix, files: toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix)), seconds: (Date.now() - variantStartMs) / 1000 });
         }
       });

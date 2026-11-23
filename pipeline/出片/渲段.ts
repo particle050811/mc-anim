@@ -22,6 +22,7 @@ import { deleteOld, hasOldToDelete } from '../缓存/钉.ts';
 import { deriveSegStamp } from '../验收/段签.ts';
 import { driftHint } from '../验收/取段签.ts';
 import { segRenderEnv } from '../渲/地形注入.ts';
+import { withPagePlan, wholeSegFrames } from '../渲/加载计划.ts';
 import { startWholeMeasure, recordMeasuredFrames } from '../渲/地形用量.ts';
 import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
 import { writeFingerprint, markUsed } from '../渲/母版.ts';
@@ -91,7 +92,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
       const composition = findComposition(h, r.segment, allSegments);
       const label = renderLabel(segKey, level);
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
-      const env = segRenderEnv(segKey, r.pictureFingerprint.items.terrain);
+      const env = await withPagePlan(r.segment, segRenderEnv(segKey, r.pictureFingerprint.items.terrain), r.params, wholeSegFrames(composition.durationInFrames));
       const queueStartMs = Date.now();
       const detail = await backend.passRenderGate(async () => {
         const t0 = Date.now();

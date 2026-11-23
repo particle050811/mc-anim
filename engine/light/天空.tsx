@@ -7,7 +7,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import React, { useEffect, useMemo, useState } from 'react';
 import { cancelRender, continueRender, delayRender } from 'remotion';
 import { useWriter, newWriteSlot } from '../core/写入者.ts';
-import { skyBandCount, waterSky, skyReflMax, resetWaterSky } from '../voxel/水面.ts';
+import { skyBandCount, waterSky, skyReflMax, resetWaterSky, wantSea } from '../voxel/水面.ts';
 import * as THREE from 'three';
 import { overworldMix, brighten, twilightSunDir, twilightDusk } from './光照配比.ts';
 import { ATMO_FN_GLSL, ATMO_PARS_GLSL, atmoOn, atmoUniforms, atmosphere } from './大气.ts';
@@ -161,6 +161,7 @@ const useWaterSky = (bands: [number, string][] | null, specifiedSec?: number) =>
   const currentSec = useCurrentSec();
   waterSky.time.value = specifiedSec ?? currentSec;
   waterSky.reflectionMax.value = skyReflMax(bands !== null);
+  wantSea(bands === null);
   {
     const domeColors = [new THREE.Color(SKY.horizon), new THREE.Color(SKY.top)];
     for (let i = 0; i < skyBandCount; i++) {
