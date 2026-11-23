@@ -11,7 +11,7 @@
 //   这里：每帧挑区段、交给网格池建网格并缓存（每块每级一次，跨帧复用；建好的区段网格另按世界键跨 WebGL 上下文留着，见 `kept`）、挑画哪几组朝向、交给代理物体画。
 // 投影（给了 `shadowLightDir` 时，暮色主光的地形软投影，见 lib/级联阴影.ts）：方块另有一个只进阴影图的代理物体，只画背光面，
 // 挑区段时视野往背着光的方向多留 300 米：画面外、光源那边的块（树、山）也会把影子投进画面。
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import React, { useEffect, useRef, useState } from 'react';
 import { cancelRender, continueRender, delayRender, getRemotionEnvironment, Internals, useVideoConfig } from 'remotion';
 import { useFrameRate, useSecLeft, useSecSinceStart } from '../段/时间.tsx';
@@ -509,10 +509,18 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     delayHandle.current = null;
   });
   // 挂上那一次就从 kept 拿齐了（切新画布的头一帧）不开句柄，上面那次重画不走。这个世界常比画布这一帧的重画晚挂（导入地形取到包才挂它），
-  // 不在这里画一次，截图里就没有地形：11-23 一页连着渲 6-斩娜迦 21～24，切点 23 帧整片地形没画（单出 23 帧有）；穿塔 188 帧靠城堡网格取完 .bin 的那次重画碰巧盖住，
-  // .bin 先取好以后同样露出来
+  // 后面没人再画，截图里就没有地形：11-23 一页连着渲 6-斩娜迦 23、6-战利品古卷出发 1115、2275 切点帧地形缺（单出的有）；穿塔 188 帧靠城堡网格取完 .bin 的那次重画碰巧盖住。
+  // 同一批 effect 里后挂的（云、大气）常会再画一整帧，所以等这批 effect 跑完（微任务）看画布画过没有，没画才自己画：
+  // 6-飞越主世界俯冲边城 2260、2920、3817 照画一次每个切点多 0.3～0.65 秒（11-23 量），画面一样
+  const draws = useRef(0);
+  useFrame(() => void draws.current++);
   useEffect(() => {
-    if (delayHandle.current === null) advance(performance.now());
+    if (delayHandle.current !== null) return;
+    const drawsAtMount = draws.current, handle = delayRender('体素世界：挂上后重画');
+    queueMicrotask(() => {
+      if (draws.current === drawsAtMount) advance(performance.now());
+      continueRender(handle);
+    });
   }, []);
   // 照计划往后备：这一帧放行以后（排在上面那个 effect 后面，再让出一轮）才开始，不占出这一帧的时间
   useEffect(() => {
