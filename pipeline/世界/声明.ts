@@ -65,7 +65,7 @@ export type WorldDecl = {
   pack: PackDecl[];
   /** 远景包（pipeline/世界/远景/）：导入范围（预生成的矩形块）外扩多远、中层（16 米）和细带（8 米）在交界外多宽，米 */
   /** sectionPack：合成的航线包（存档 + 存档外照抄/模拟，anim world bake-far）；landmarkPack：暮色的远地标原料包；seamOf：远景包里交界修正按哪个包名存的（交界.<名>.*）；
-   *  outset、midWidth、fineWidth 只在 anim world far 生成远景网格时要（主世界的远景网格是旧项目生成的，没记）；coarseColor：粗级补水面、海草、地面草（engine/voxel/粗级补色.ts，主世界）；coarseSeabed：照抄合 L4 起的粗级时，水下的列海底高度和顶上那块照子级定（pipeline/世界/远景/照抄.ts 的 parentTerrain，主世界）；treeHeight：竖直范围按最高的树算多高（默认 50 米） */
+   *  outset、midWidth、fineWidth 只在 anim world far 生成远景网格时要（主世界的远景网格是旧项目生成的，没记）；coarseColor：粗级补水面、海草、地面草（engine/voxel/粗级补色.ts，主世界）；coarseSeabed：照抄合 L4 起的粗级时，水下的列海底高度和顶上那块照子级定，海底面画在真实高度（海底层，包写格式 6；pipeline/世界/远景/照抄.ts 的 parentTerrain，主世界）；treeHeight：竖直范围按最高的树算多高（默认 50 米） */
   farView?: { pack: string; sectionPack?: string; landmarkPack?: string; seamOf?: string; coarseColor?: boolean; coarseSeabed?: boolean; treeHeight?: number; outset?: number; midWidth?: number; fineWidth?: number };
   /** 从存档里 Distant Horizons 的 LOD 库烘的包（dh/，anim world bake-dh）：db 是库文件（相对存档目录），extent 是游戏坐标 [x0, z0, x1, z1)，yRange 是高度范围（游戏 y，两端都含） */
   dh?: { db: string; pack: string; origin: [number, number, number]; extent: [number, number, number, number]; yRange: [number, number]; source?: string; license?: string; visibility?: string };
