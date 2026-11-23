@@ -51,12 +51,14 @@ export const OverworldSunLight: React.FC<{ sun?: [number, number, number]; shado
 };
 
 // 主世界的天和灯（lib/主世界光照.tsx）：穹顶跟着镜头走（穹顶半径只有 480），Photon 的天、雾、云（`photon` 给 false 就不开：钻到地下时），灯的配比 `overworldMix`。
-// 日光默认不投影（公里尺度的阴影贴图盖不住），要投影的镜头传 `shadow`（换成 `OverworldSunLight`；`shadowFar` = 投影远端，`aboveGround` = 镜头离地高，米）
-export const FlightSky: React.FC<{ camPos: number[]; sun?: [number, number, number]; shadow?: { shadowFar: number; aboveGround: number }; photon?: boolean }> = ({
+// 日光默认不投影（公里尺度的阴影贴图盖不住），要投影的镜头传 `shadow`（换成 `OverworldSunLight`；`shadowFar` = 投影远端，`aboveGround` = 镜头离地高，米）。
+// cloudLift：云整体抬高多少米（见 主世界光照.tsx 的 OverworldSky），主世界各段不给
+export const FlightSky: React.FC<{ camPos: number[]; sun?: [number, number, number]; shadow?: { shadowFar: number; aboveGround: number }; photon?: boolean; cloudLift?: number }> = ({
   camPos: camPos,
   sun = SUN_OW,
   shadow,
   photon = true,
+  cloudLift,
 }) => {
   const light = useMemo(() => new THREE.DirectionalLight(SKY.sunLight, overworldMix.direct), []);
   const sunOffset = new THREE.Vector3(...sun).normalize().multiplyScalar(1000);
@@ -65,7 +67,7 @@ export const FlightSky: React.FC<{ camPos: number[]; sun?: [number, number, numb
   light.target.updateMatrixWorld();
   return (
     <>
-      {photon && <OverworldSky />}
+      {photon && <OverworldSky cloudLift={cloudLift} />}
       <group position={camPos as [number, number, number]}>
         <SkyDome sun={sun} />
       </group>
