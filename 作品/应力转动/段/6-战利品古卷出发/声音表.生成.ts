@@ -76,6 +76,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "ac49293ab32a"
     },
+    "音效/create.cogs": {
+      "duration": 6.141678,
+      "peakDb": -9.5,
+      "loudness": -26.9,
+      "sha": "35596e32c8a6"
+    },
     "音效/ui.button.click": {
       "duration": 0.279637,
       "peakDb": 0.4,
