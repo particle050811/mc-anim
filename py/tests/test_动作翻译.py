@@ -252,7 +252,7 @@ def test_graph_constant_fold_follows_jvm() -> None:
 
 # ---------- 内建函数：每个都对着 JVM 逐位比（Mth 走照 1.20.1 字节码写的桩，java/lang/Math 走 JDK） ----------
 # JDK 的 Math.sin 这类超越函数规范只保证 1 ulp，各平台、各 JVM 可以差一位；这几个按 1 ulp 比，其余逐位
-transcendental_funcs = {"java/lang/Math.sin(D)D", "java/lang/Math.cos(D)D", "java/lang/Math.pow(DD)D", "java/lang/Math.atan2(DD)D", "java/lang/Math.exp(D)D"}
+transcendental_funcs = {"java/lang/Math.sin(D)D", "java/lang/Math.cos(D)D", "java/lang/Math.pow(DD)D", "java/lang/Math.atan2(DD)D", "java/lang/Math.exp(D)D", "java/lang/Math.log10(D)D"}
 
 
 def _param_types(func_sig: str) -> tuple[str, str]:
@@ -295,7 +295,10 @@ def builtin_samples(samples_per_op: int = 400) -> list[tuple[str, list[str]]]:
     for func_sig in builtin_funcs:
         ps, _ = _param_types(func_sig)
         for _ in range(samples_per_op):
-            out.append((func_sig, [_write_value(t, get_angle(t) if "rotlerprad" in func_sig.lower() else sample_value(t)) for t in ps]))
+            params = [get_angle(t) if "rotlerprad" in func_sig.lower() else sample_value(t) for t in ps]
+            if func_sig == "java/lang/Math.floorMod(II)I" and params[1] == 0:  # 除数是 0 JVM 抛异常，不当样例
+                params[1] = 7
+            out.append((func_sig, [_write_value(t, x) for t, x in zip(ps, params)]))
     return out
 
 
@@ -326,6 +329,12 @@ def test_builtins_bitwise_equal_jvm(compiled: tuple[Path, Path]) -> None:
         data = {"说明": "py/tests/test_动作翻译.py 生成（ANIM_UPDATE_POSE_SAMPLE=1）：内建函数的参数和 JVM 结果（F、D 是十六进制位，I 是十进制）", "超越函数": sorted(transcendental_funcs), "样例": cases}
         p = repo_root / "engine/anim/姿态程序.内建样例.json"
         p.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def test_math_round_float_edges() -> None:
+    # JDK 7 起 Math.round(0.49999997f) 是 0（旧实现先算 x + 0.5f 舍成 1）；-0.5 → 0、-1.5 → -1；NaN → 0；超界饱和
+    f = builtin_funcs["java/lang/Math.round(F)I"][1]
+    assert [f(f32(x)) for x in (0.49999997, 0.5, -0.5, -1.5, 2.5, 8388609.0, math.nan, 3e9, -3e9)] == [0, 1, 0, -1, 3, 8388609, 0, 2**31 - 1, -(2**31)]
 
 
 def test_rotlerp_rad_big_diff_gives_nan() -> None:

@@ -72,6 +72,13 @@ def _floor_div(a: int, b: int) -> int:
     return q if (a >= 0) == (b >= 0) else -q
 
 
+def _floor_mod(a: int, b: int) -> int:
+    # Math.floorMod(II)I：取号跟除数（Python 的 % 正是这样）
+    if b == 0:
+        raise ZeroDivisionError("整数除以 0（JVM 会抛 ArithmeticException）")
+    return a % b
+
+
 def _float_mod(a: float, b: float) -> float:
     if math.isnan(a) or math.isnan(b) or math.isinf(a) or b == 0:
         return math.nan
@@ -192,6 +199,13 @@ def _mth_floor_f(x: float) -> int:
     return i32(i - 1) if x < f32(float(i)) else i
 
 
+def _math_round_f(x: float) -> int:
+    # Math.round(F)I（JDK 7 起）：数学上的 floor(x + 1/2)，不先舍入成 float；NaN → 0，超界饱和。|x| ≥ 2^23 的 float 本身是整数；之内 x + 0.5 在 double 里是准的
+    if math.isnan(x):
+        return 0
+    return _to_int(x if abs(x) >= 2.0**23 else math.floor(x + 0.5), -(2**31), 2**31 - 1)
+
+
 def _wrap_deg_f(x: float) -> float:
     # Mth.wrapDegrees(F)F：f = x % 360；f >= 180 → f - 360；f < -180 → f + 360
     f = f32(_float_mod(x, 360.0))
@@ -289,6 +303,9 @@ builtin_funcs: dict[str, tuple[str, Any]] = {
     "java/lang/Math.atan2(DD)D": ("d", _jvm(math.atan2)),
     "java/lang/Math.exp(D)D": ("d", _jvm(math.exp)),
     "java/lang/Math.signum(F)F": ("f", lambda x: x if x == 0 or math.isnan(x) else math.copysign(1.0, x)),
+    "java/lang/Math.round(F)I": ("i", _math_round_f),
+    "java/lang/Math.log10(D)D": ("d", lambda x: math.nan if math.isnan(x) or x < 0 else -math.inf if x == 0 else math.inf if x == math.inf else math.log10(x)),
+    "java/lang/Math.floorMod(II)I": ("i", _floor_mod),
 }
 
 
