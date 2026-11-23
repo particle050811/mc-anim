@@ -1,0 +1,27 @@
+{
+  "type": "mcai:region",
+  "shape": {
+    "type": "polygon",
+    "points": [[39237, -983], [33608, 2267], [31618, -1180], [37247, -4430]]
+  },
+  "falloff": 120,
+  "edge": {
+    "type": "minecraft:clamp",
+    "input": {
+      "type": "minecraft:add",
+      "argument1": 180,
+      "argument2": {
+        "type": "minecraft:mul",
+        "argument1": 500,
+        "argument2": {
+          "type": "minecraft:noise",
+          "noise": "mcai:start_island_coast_edge",
+          "xz_scale": 1,
+          "y_scale": 0
+        }
+      }
+    },
+    "min": 0,
+    "max": 360
+  }
+}

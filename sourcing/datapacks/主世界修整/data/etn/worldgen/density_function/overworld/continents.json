@@ -27,7 +27,7 @@
     },
     "edits": [
       {
-        "region": "mcai:region/base_sea",
+        "region": "mcai:region/base_sea_trimmed",
         "op": "toward",
         "value": -0.8
       },
