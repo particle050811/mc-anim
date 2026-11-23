@@ -1,0 +1,135 @@
+// 存档里的粗级（第 1 级起）地面、海底照子级的真实高度画（世界声明 farView.coarseSurface，主世界；用户 11-23 定「全片修」）。
+// 存档里的粗级照 Voxy Mipper 合并（烘焙/合并.ts）：粗格里有一块实心整格就实心，地面、海底都往上取到格子顶，相邻两级格子不一样大，
+// 换级交界上露出台阶（6-飞越主世界俯冲边城 第 150 帧东南沙滩 z = −1024 那道竖缝：真实沙滩 y 64～68，第 2 级 68、第 3 级 72）。
+// 做法同存档外粗级海底（照抄.ts parentTerrain）：父列的地面（海底）面取子列地面面（连子列的海底层）的平均，落进哪格，那格是地面方块、往上清掉，
+// 细于一格的那段记进海底层（陆地也用这层：网格抬的是每列最高的整格方块，engine/voxel/网格.ts「海底层」）。子列读已经修过的子级，一级级往上修。
+// 只动地表干净的列：四个子列最上面都是整格不透明方块（上面可以有一格花草、积雪片）或水。有树叶之类盖着的照旧（Mipper）：
+// 网格只抬最高那块整格方块，盖着的列抬的会是树叶，地面也认不准（树干顶和地面分不开）。
+// 积雪片网格不跟着抬（只抬花草），盖雪的列地面取整到整格、不用海底层；不这样做时盖雪的列照旧高出一截，雪原、冰山上露出一片片灰的侧面（11-23 第二版出图看到的，6-飞越 第 600 帧冰山、6-城墙瞭望 第 30 帧雪峰）。
+// 陆地最低到海面那格的顶：粗级的水画满海面那格（顶在 y 64），比它低的海滩会被旁边水格的侧面盖住，像泡在水里（11-23 第二版出图：6-飞越 第 200 帧岛西岸）。
+// 地面（海底）方块取地面最高的那个子列的（一样高取东、南），上面那格的花草、积雪片、珊瑚、海草有一个子列有就放（取有的里面地面最高的），都同 Mipper：
+// 取子列里多的时，比周围高一截的珊瑚礁、山顶的冰雪在粗级上被沙、石头投掉，零散的珊瑚、雪也被投掉
+//（11-23 第二～四版出图：6-飞越 第 1200 帧浅海、岸边的珊瑚整片没了，第 600 帧冰山、山顶白的少了）。
+// 陆地、水下的子列混着时，陆地有两列以上算陆地（地面取陆地子列的平均），否则算水下（海底取水下子列的平均）；
+// Mipper 下这种列一律是陆地（实心压过水），海岸线会往海里挪半格。
+// 平均出来的面取整到整米（游戏里方块高度本来就是整米；第 4 级起一档就是 1 米）：按 1/16 格取整时第 2 级一档 0.25 米，平沙滩上每列高低差一点，
+// 整片画满一圈圈细台阶（11-23 第一版出图看到的，6-飞越主世界俯冲边城 第 150 帧东南沙滩、草地）。
+import type { SectionId } from '../../../engine/voxel/区段.ts';
+import type { SectionData } from '../../../engine/voxel/区段包.ts';
+import type { FarVoxelLib } from '../体素库.ts';
+import { entryLimit, type EntryTable } from '../烘焙/条目.ts';
+import { toColumnMajor } from '../烘焙/区段编码.ts';
+import { encodeEntries, seabedOf, waterParent, writeWater, type Seabed } from './照抄.ts';
+
+const side = 66, span = 64, land = 1, water = 2;
+/** 一个区段 64×64 内列（不含围边）的地面：kind 0 = 不修（空、盖着的），1 陆地，2 水下；q 是地面面的全局格号 ×16（连海底层）；
+ *  entry 是地面（海底）方块，cover 是上面那格的花草、积雪片（水下是珊瑚、海草；0 = 没有）；水下的 extra 是水，top 是最上面那格水（冰）、ice 是那格的冰 */
+export type Surface = { kind: Uint8Array; q: Int16Array; entry: Uint16Array; cover: Uint16Array; extra: Uint16Array; top: Int16Array; ice: Uint16Array };
+
+/** waterTopZ：最上面那块水的场景 z（主世界 −2，同粗级补色） */
+export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: number) => {
+  const steps = lib.sectionPack.seabedSteps, { full, leaf, plant } = lib.blockTable.blockProps;
+  const stone = table.internEntry(table.internState('minecraft:stone'), 65535);
+  // 条目的性质：1 = 地面（整格、不透明、不是树叶），2 = 花草，4 = 水，8 = 积雪片，16 = 冰；-1 = 还没算
+  const flags = new Int8Array(entryLimit).fill(-1);
+  const flag = (e: number) => {
+    if (flags[e]! < 0) {
+      const v = table.stateVoxel[table.entryState[e]!]!;
+      const name = table.stateList[table.entryState[e]!]!;
+      flags[e] = (table.entryOpaque[e] === 15 && full[v] && !leaf[v] ? 1 : 0) | (plant[v] ? 2 : 0) | (name.startsWith('minecraft:water') ? 4 : 0) | (/^minecraft:snow(?:\[|$)/.test(name) ? 8 : 0) | (/^minecraft:(?:frosted_)?ice(?:\[|$)/.test(name) ? 16 : 0);
+    }
+    return flags[e]!;
+  };
+  const entriesOf = (data: SectionData) => Uint16Array.from({ length: data.palette.length / 2 }, (_, n) => table.internEntry(data.palette[n * 2]!, data.palette[n * 2 + 1]!));
+
+  const surfaceOf = (data: SectionData): Surface => {
+    const n = span * span, s: Surface = { kind: new Uint8Array(n), q: new Int16Array(n), entry: new Uint16Array(n), cover: new Uint16Array(n), extra: new Uint16Array(n), top: new Int16Array(n), ice: new Uint16Array(n) };
+    const dense = toColumnMajor(data), entries = entriesOf(data), nz = data.nz;
+    for (let y = 0; y < span; y++) for (let x = 0; x < span; x++) {
+      const column = (y + 1) * side + x + 1, o = y * span + x;
+      const bed = seabedOf(table, dense, entries, column, nz, data.kBottom, stone, data.seabed);
+      if (bed) {
+        s.kind[o] = water; s.q[o] = (bed.floor + 1) * steps + bed.raise; s.entry[o] = bed.floorEntry; s.extra[o] = bed.waterEntry; s.top[o] = bed.top; s.ice[o] = bed.ice;
+        const up = bed.floor + 1 - data.kBottom, e = up < nz && bed.floor + 1 < bed.top ? entries[dense[column * nz + up]!]! : 0;
+        if (e && !table.entryAsAir[e] && !(flag(e) & 21)) s.cover[o] = e;
+        continue;
+      }
+      let h = nz - 1;
+      while (h >= 0 && table.entryAsAir[entries[dense[column * nz + h]!]!]) h--;
+      if (h < 0) continue;
+      let e = entries[dense[column * nz + h]!]!, above = 0;
+      if (flag(e) & 10 && h > 0) { above = e; e = entries[dense[column * nz + --h]!]!; }
+      if (!(flag(e) & 1)) continue;
+      s.kind[o] = land; s.q[o] = (data.kBottom + h + 1) * steps + (data.seabed?.[column] ?? 0); s.entry[o] = e; s.cover[o] = above;
+    }
+    return s;
+  };
+
+  /** 修一个粗级区段（data 的色板是包的状态号、群系号，和 table 的一样）；want 只修这些列（存档里的列）。没改的原样返回 */
+  const fix = (id: SectionId, data: SectionData, child: (id: SectionId) => Surface, want?: (col: number) => boolean): SectionData => {
+    const quant = Math.max(1, steps >> id.L), seaK = Math.floor(waterTopZ / 2 ** id.L), kB = data.kBottom, nz0 = data.nz, nz = nz0 + 1, dense = toColumnMajor(data), entries = entriesOf(data);
+    // 多留一格：网格只抬下面还有一格的（k + 1 < nz），地面落在最高那格时要往上补一层空气
+    const cm = new Uint16Array(side * side * nz);
+    for (let c = 0; c < side * side; c++) for (let k = 0; k < nz0; k++) cm[c * nz + k] = entries[dense[c * nz0 + k]!]!;
+    const kids = new Map<number, Surface>();
+    for (let yy = -1; yy <= 2; yy++) for (let xx = -1; xx <= 2; xx++) kids.set((yy + 1) * 4 + xx + 1, child({ L: id.L - 1, i: id.i * 2 + xx, j: id.j * 2 + yy }));
+    const raise = data.seabed ? data.seabed.slice() : new Uint8Array(side * side);
+    const picked: number[] = [];
+    // 地面最高的子列，一样高取后面的（东、南）
+    const highest = (s: Surface, os: number[]) => os.reduce((a, o) => (s.q[o]! >= s.q[a]! ? o : a));
+    const coverOf = (s: Surface, os: number[]) => {
+      const has = os.filter((o) => s.cover[o]);
+      return has.length ? s.cover[highest(s, has)]! : 0;
+    };
+    let changed = false, need = 0;
+    for (let col = 0; col < side * side; col++) {
+      const at0 = col * nz;
+      let h = nz0 - 1;
+      while (h >= 0 && !cm[at0 + h]) h--;
+      need = Math.max(need, h + 1);
+      if (want && !want(col)) continue;
+      const x = 2 * (col % side - 1), y = 2 * (Math.floor(col / side) - 1), s = kids.get(((y >> 6) + 1) * 4 + (x >> 6) + 1)!;
+      picked.length = 0;
+      let lands = 0, skip = false;
+      for (let dy = 0; dy < 2 && !skip; dy++) for (let dx = 0; dx < 2; dx++) {
+        const o = ((y & 63) + dy) * span + (x & 63) + dx;
+        if (!s.kind[o]) { skip = true; break; }
+        if (s.kind[o] === land) lands++;
+        picked.push(o);
+      }
+      if (skip) continue;
+      if (lands >= 2) {
+        const os = picked.filter((o) => s.kind[o] === land), top = highest(s, os), cover = coverOf(s, os), snowy = flag(cover) & 8;
+        // 盖雪的：网格不抬积雪片，地面取整到整格
+        const step = snowy ? steps : quant, mean = Math.round(os.reduce((sum, o) => sum + s.q[o]!, 0) / (2 * os.length) / step) * step;
+        const q = h + kB >= seaK ? Math.max(mean, (seaK + 1) * steps) : mean, floor = Math.floor(q / steps) - 1, f = floor - kB;
+        if (f < 0 || f > h) continue;
+        for (let k = f + 1; k <= h; k++) if (!(flag(cm[at0 + k]!) & 4)) cm[at0 + k] = 0;
+        cm[at0 + f] = s.entry[top]!;
+        if (cover && !cm[at0 + f + 1]) cm[at0 + f + 1] = cover;
+        raise[col] = q - steps * (floor + 1);
+        need = Math.max(need, f + 2);
+      } else {
+        const beds: Seabed[] = picked.filter((o) => s.kind[o] === water).map((o) => ({ top: s.top[o]!, ice: s.ice[o]!, floor: (s.q[o]! >> 4) - 1, floorEntry: s.entry[o]!, waterEntry: s.extra[o]!, raise: s.q[o]! & 15 }));
+        const w = waterParent(lib, table, beds, kB, quant, true);
+        if (w.waterTop < kB || w.waterTop - kB >= nz0) continue;
+        writeWater(table, cm, at0 - kB, kB, w.waterTop, w);
+        // 三列水一列陆地时，陆地那列露出海面的部分不要（Mipper 下这格是陆地）
+        cm.fill(0, at0 + w.waterTop - kB + 1, at0 + nz);
+        const cover = coverOf(s, picked.filter((o) => s.kind[o] === water));
+        if (cover && w.floor + 1 < w.waterTop && w.floor + 1 >= kB) cm[at0 + w.floor + 1 - kB] = cover;
+        raise[col] = w.raise;
+        need = Math.max(need, w.waterTop - kB + 1);
+      }
+      changed = true;
+    }
+    if (!changed) return data;
+    let out = cm;
+    if (need !== nz) {
+      out = new Uint16Array(side * side * need);
+      for (let c = 0; c < side * side; c++) out.set(cm.subarray(c * nz, c * nz + need), c * need);
+    }
+    return encodeEntries(id, kB, need, out, table, raise);
+  };
+  return { surfaceOf, fix };
+};
