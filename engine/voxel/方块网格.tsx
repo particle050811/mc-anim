@@ -3,17 +3,18 @@
 // 三个文件：.json（说明）、.bin（gzip 顶点，不内联，免得渲染任何镜头都打包全部场景）、.png（用到贴图的小图集），import 后传给 `BlockMesh`。
 // 坐标：导出时减去 origin，这里再从游戏坐标（Y 朝上、南 = +Z）换成参考模型坐标（Z 朝上、南 = -Y），1 = 一格。
 import React, { useEffect, useMemo, useState } from 'react';
-import { cancelRender, continueRender, delayRender } from 'remotion';
+import { cancelRender, continueRender, delayRender, Internals } from 'remotion';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { selfLight } from '../light/光照配比.ts';
 import { placeBehind } from '../core/稳定排序.ts';
 import { type Png, png } from '../model/贴图.ts';
 import type { V3 } from '../model/parts.tsx';
-import { arrangeFaces, type ExtraFaces } from './方块网格补面.ts';
+import { arrangeFaces, type ArrangeFacesParams, type ArrangeFacesResult, type ExtraFaces } from './方块网格补面.ts';
 import type { BlockMeshInfo } from './方块网格信息.ts';
 import { patchWaterShader } from './水面.ts';
 import { gunzip } from '../core/数据源.ts';
+import { pageRendersFrame } from './页面计划.ts';
 import { patchLeafShader, tintedLeafExpr } from '../light/树叶透光.ts';
 
 export type { BlockMeshInfo };
@@ -46,17 +47,59 @@ const tiled = (shader: THREE.WebGLProgramParametersWithUniforms, emissive: boole
   }
 };
 
-// 取过的 .bin 留着：同一个场景在多个镜头、多帧里复用，块出了视野再进来也直接重建，不重复取
+// 取过的 .bin 留着：同一个场景在多个镜头、多帧里复用，块出了视野再进来也直接重建，不重复取。
+// 正在取的也记着：娜迦庭院一页里挂三份同一个 .bin，切点前先取的（preloadBlockMeshes）还没取完时网格挂上来，都等同一次
 const loaded = new Map<string, Uint8Array>();
+const loading = new Map<string, Promise<Uint8Array>>();
 /** 取一份 .bin（文件地址，打包进来的，不在数据根，直接 fetch）：gzip 压过的（开头两个字节 1f 8b）解开，没压过的旧文件原样用。光体（engine/light/光体组件.tsx）也读 */
-export const loadBlockMeshBin = async (bin: string): Promise<Uint8Array> => {
+export const loadBlockMeshBin = (bin: string): Promise<Uint8Array> => {
   const have = loaded.get(bin);
-  if (have) return have;
-  const buf = await (await fetch(bin)).arrayBuffer();
-  const head = new Uint8Array(buf, 0, 2);
-  const bytes = new Uint8Array(head[0] !== 0x1f || head[1] !== 0x8b ? buf : await gunzip(buf));
-  loaded.set(bin, bytes);
-  return bytes;
+  if (have) return Promise.resolve(have);
+  let pending = loading.get(bin);
+  if (!pending) {
+    pending = (async () => {
+      const buf = await (await fetch(bin)).arrayBuffer();
+      const head = new Uint8Array(buf, 0, 2);
+      const bytes = new Uint8Array(head[0] !== 0x1f || head[1] !== 0x8b ? buf : await gunzip(buf));
+      loaded.set(bin, bytes);
+      return bytes;
+    })().finally(() => loading.delete(bin));
+    loading.set(bin, pending);
+  }
+  return pending;
+};
+
+// 藏面、补边的结果（arrangeFaces 的 keep、extra）按 .bin 和它读的四个参数的内容认，同样的网格同样的参数不重算：拼段切到下一截是新画布、新组件，
+// 穿塔 188 帧切进一镜到底，娜迦庭院三份、巫妖怪塔一份和上一截挂的一样，重算要 1.3～1.4 秒。
+// 新画布的子树要等画布建好、导入地形就绪才挂，比上一截卸载晚（188 帧量到晚 0.2～2.4 秒，都在这一帧截图前），所以没人用的不马上放：
+// 留到最后一次有网格渲染的那一帧的下一帧（上一截最后渲的是切点前一帧，新一截在切点那一帧挂），再往后有网格渲染时放。
+// 不另设上限：留着的只是刚卸载的网格本来占着的那份，最多多留一帧
+type Arranged = { faces: ArrangeFacesResult; users: number; idleAt: number };
+const arranged = new Map<string, Arranged>();
+let lastFrame = 0; // 最近一次有网格渲染时页面在第几帧
+const arrangedKey = (bin: string, p: ArrangeFacesParams) => `${bin}|${JSON.stringify([p.clearPlants ?? null, p.hide ?? null, p.hideBlocks ?? null, p.patchEdges ?? null])}`;
+const acquireArranged = (key: string, compute: () => ArrangeFacesResult) => {
+  let entry = arranged.get(key);
+  if (!entry) arranged.set(key, (entry = { faces: compute(), users: 0, idleAt: 0 }));
+  entry.users++;
+  return entry.faces;
+};
+const releaseArranged = (key: string) => {
+  const entry = arranged.get(key)!;
+  if (--entry.users === 0) entry.idleAt = lastFrame;
+};
+const dropIdleArranged = (frame: number) => {
+  for (const [key, entry] of arranged) if (entry.users === 0 && frame !== entry.idleAt && frame !== entry.idleAt + 1) arranged.delete(key);
+  lastFrame = frame;
+};
+
+/**
+ * 拼段切到下一截之前先取这一截头一帧要挂的网格的 .bin（engine/core/拼段.tsx 的 preload）：只取字节、解开进上面的缓存，不建网格、不碰画布，
+ * 画出来和挂上时现取的一样。这一页不出 frame 这一帧（并发分页时切点在别的页）就不取；取不到是真错，当场停
+ */
+export const preloadBlockMeshes = (bins: readonly string[], frame: number) => {
+  if (!pageRendersFrame(frame)) return;
+  for (const bin of bins) if (!loaded.has(bin)) loadBlockMeshBin(bin).catch((e) => cancelRender(e));
 };
 
 const mkTex = (atlas: Png) => {
@@ -123,8 +166,8 @@ const inBox = ([x, y, z]: V3, [x0, y0, z0, x1, y1, z1]: number[]) => x > x0 && x
 
 // 自发光的半透明方块（暮色力场）：模型里 forge_data 亮度 15、shade false，游戏里不受光照、按贴图原色画。受光的话夕阳把紫色照成浅粉、高光一盖更透，
 // 后面露天的地方像墙缺了块（6-1-9b 终焉城堡，用户 10-19 指出）。fullbright 盒子里单面的半透明面走不受光照的材质；双面的是盔甲架这类实体，照常受光
-type FaceOptions ={ clearPlants?: number[][]; hide?: number[][]; hideBlocks?: number[][]; patchEdges?: boolean | number; glow?: number[][]; fullbright?: number[][] };
-const build = (info: BlockMeshInfo, data: Uint8Array, { base: tex }: AtlasTextures, { clearPlants, hide, hideBlocks, patchEdges, glow, fullbright }: FaceOptions) => {
+// faces：arrangeFaces 的结果（clearPlants、hide、hideBlocks、patchEdges 已算进去，按内容共用，见 arranged）
+const build = (info: BlockMeshInfo, data: Uint8Array, { base: tex }: AtlasTextures, { keep: keeps, extra }: ArrangeFacesResult, { glow, fullbright }: { glow?: number[][]; fullbright?: number[][] }) => {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const stride = info.vertexBytes;
   // 一层里挑出来的这些面（null = 整层）加上另加的面（extra：按方块藏切开的大面、补边补的面）做成一个网格；unlit：不受光照（自发光的传送门表面、力场）
@@ -275,8 +318,6 @@ const build = (info: BlockMeshInfo, data: Uint8Array, { base: tex }: AtlasTextur
     return mesh;
   };
   const meshes: THREE.Mesh[] = [];
-  // 要清掉花草范围里 plants 层的面、hide 盒子里的面（任何层，按面心）、hideBlocks 盒子里方块的面不要；`patchEdges` 补的面另加（都在 lib/方块网格补面.ts 里算）
-  const { keep: keeps, extra } = arrangeFaces(info, view, { clearPlants, hide, hideBlocks, patchEdges });
   info.layers.forEach((layer, li) => {
     let keep = keeps[li];
     const ex = extra[li].r.length ? extra[li] : null;
@@ -345,18 +386,26 @@ export const BlockMesh: React.FC<{
       .then(setData)
       .catch((e) => cancelRender(e));
   }, [bin, handle]);
-  const meshes = useMemo(
-    () => (data ? build(info, data, acquireAtlas(atlas), { clearPlants, hide, hideBlocks, patchEdges, glow, fullbright }) : null),
-    [info, data, atlas, clearPlants, hide, hideBlocks, patchEdges, glow, fullbright],
-  );
+  const frame = Internals.Timeline.useTimelinePosition();
+  dropIdleArranged(frame);
+  // 要清掉花草范围里 plants 层的面、hide 盒子里的面（任何层，按面心）、hideBlocks 盒子里方块的面不要；`patchEdges` 补的面另加（都在 方块网格补面.ts 里算）
+  const built = useMemo(() => {
+    if (!data) return null;
+    const params: ArrangeFacesParams = { clearPlants, hide, hideBlocks, patchEdges };
+    const key = arrangedKey(bin, params);
+    const faces = acquireArranged(key, () => arrangeFaces(info, new DataView(data.buffer, data.byteOffset, data.byteLength), params));
+    return { key, meshes: build(info, data, acquireAtlas(atlas), faces, { glow, fullbright }) };
+  }, [info, bin, data, atlas, clearPlants, hide, hideBlocks, patchEdges, glow, fullbright]);
+  const meshes = built?.meshes ?? null;
   // 卸载、重建（块出了视野、换了 hide）时释放这份网格的显存；R3F 不替 primitive 释放
   useEffect(() => {
-    if (!meshes) return;
+    if (!built) return;
     return () => {
-      disposeMeshes(meshes);
+      disposeMeshes(built.meshes);
       releaseAtlas(atlas);
+      releaseArranged(built.key);
     };
-  }, [meshes, atlas]);
+  }, [built, atlas]);
   // Remotion 的画布只在换帧时重画。网格是取回来之后才挂上去的，所以挂上之后要手动再画一次，画完才放行截图
   const advance = useThree((s) => s.advance);
   useEffect(() => {
