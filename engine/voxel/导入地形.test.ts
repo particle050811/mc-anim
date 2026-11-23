@@ -1,11 +1,13 @@
-// 裁过的包缺级（docs/世界.md「裁级」）：这一帧真要的区段包里没有、粗高度图又说有，报「缺级」并停下出片；同一块文件里别的区段照常取到；
-// 猜的预取要到没有的区段不报、不停，哪一帧真要到时重取、在那一路报。取包、Range、工人都换成假的，只走 导入地形.ts 自己的取法。
+// 裁过的包缺级（docs/世界.md「裁级」）：要的区段包里没有、粗高度图又说有，报「缺级」并停下出片（照加载计划备的也一样）；同一块文件里别的区段照常取到。
+// 地形用量只记体素世界报的（recordUse），预取不记。取包、Range、工人都换成假的，只走 导入地形.ts 自己的取法。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cancelRender = vi.fn();
 vi.mock('remotion', () => ({ cancelRender, continueRender: () => {}, delayRender: () => 0 }));
 vi.mock('./区段模型.ts', async (orig) => ({ ...(await orig<typeof import('./区段模型.ts')>()), readModel: () => {} }));
 vi.mock('./冻结粗高度.ts', () => ({ checkFrozenCoarse: () => {} }));
+const recordSectionRead = vi.fn();
+vi.mock('./地形用量.ts', () => ({ recordSectionRead, recordPackRead: () => {} }));
 const fakeData = { fake: true, palette: new Uint16Array(1), runCounts: new Uint16Array(1), paletteIndex: new Uint16Array(1), runLengths: new Uint16Array(1) };
 const fetchSectionsInPool = vi.fn(async (_url: string, _start: number, _len: number, parts: { id: unknown }[]) => parts.map(() => ({ data: fakeData, voxels: null })));
 vi.mock('./区段工人池.ts', () => ({ fetchSectionsInPool, registerSource: () => 1, registerModel: () => {} }));
@@ -63,14 +65,16 @@ describe('裁过的包缺级', () => {
     expect(ranges).toEqual([[0, info.tileHeaderMax]]); // 块头一次取齐（区段走工人，不经 fetchRange）
   });
 
-  it('猜的预取要到缺的区段：不报、不停；之后真要到时重取并报', async () => {
+  it('预取不记地形用量；recordUse 只记包里认的区段，计划键是换级之前的', async () => {
     const t = await openImportedTerrain('测试包', [], []);
-    await t.source.prefetch!([trimmedAway], true)?.catch(() => undefined);
-    await settle();
-    expect(cancelRender).not.toHaveBeenCalled();
-    await expect(t.source.prefetch!([trimmedAway])).rejects.toThrow(/缺级/);
-    await settle();
-    expect(cancelRender).toHaveBeenCalledTimes(1);
+    recordSectionRead.mockClear();
+    await t.source.prefetch!([here]);
+    expect(recordSectionRead).not.toHaveBeenCalled();
+    const outside = { L: 0, i: 5, j: 0 };
+    t.source.recordUse!([here, outside]);
+    expect(recordSectionRead.mock.calls).toEqual([['测试包', ['0|0|0']]]);
+    expect(t.source.plan).toMatchObject({ pack: '测试包' });
+    expect(t.source.plan!.keysOf([here, outside])).toEqual(['0|0|0']);
   });
 });
 

@@ -1,8 +1,9 @@
 // 世界编辑核对用的地形来源：直接按版本取没登记的区段包 测试-修整-岛-编辑示例（anim world bake 测试-修整-编辑示例 烘的，声明里 登记 = false）。
 // 不走 engine/voxel/导入地形.ts：那边只认段声明、登记进 assets/地形版本.json 的包；这个包只是演示，不登记。它也不记地形用量（engine/voxel/地形用量.ts）。
-// 这里是它的精简版（不挖地标、不平整、不并 Range 请求），区段一样交给区段工人取、解、换体素块；版本写在 画面.tsx 里，换了版本本段指纹跟着变。
+// 这里是它的精简版（不挖地标、不平整、不并 Range 请求），区段一样交给区段工人取、解、换体素块；版本写在这里，换了版本本段指纹跟着变。
+// 体素世界照加载计划取区段（engine/voxel/页面计划.ts），计划由 地形视图.ts 按同一个目录算；机位、最远也放这里，画面.tsx 和 地形视图.ts 共用。
 import { useEffect, useRef, useState } from 'react';
-import { cancelRender, continueRender, delayRender } from 'remotion';
+import { cancelRender, continueRender, delayRender, useVideoConfig } from 'remotion';
 import { dataUrl, fetchGunzip, fetchJson, loadOnce } from '@engine/core/数据源.ts';
 import { sectionKey, type SectionId } from '@engine/voxel/区段.ts';
 import { formatVersion, buildPackTables, coarseHeightAt, decodePackMaps, findInTile, hasSection, packMapsFileName, sectionInTile, tileFileName, type PackageInfo, type SectionData, type TileIndex } from '@engine/voxel/区段包.ts';
@@ -12,6 +13,17 @@ import { importedSectionVoxels, type SectionContext } from '@engine/voxel/导入
 import { fetchSectionsInPool, registerSource, registerModel } from '@engine/voxel/区段工人池.ts';
 import { readModel, modelFileName } from '@engine/voxel/区段模型.ts';
 import type { VoxelGrid, VoxelSource } from '@engine/voxel/生成.ts';
+import { pagePlan } from '@engine/voxel/页面计划.ts';
+import type { CamPose } from '../../地点/飞行机位.ts';
+
+export const editPack = '测试-修整-岛-编辑示例';
+const terrainVersion = 'e02fae21f596';
+export const editTerrainDir = `terrain/${editPack}/${terrainVersion}`;
+export const originPos = [38912, 64, -2048];
+const toScene = (x: number, y: number, z: number) => [x - originPos[0]!, originPos[2]! - z, y - originPos[1]!];
+export const cameraRig: CamPose = { pos: toScene(39748, 92, -1176), tgt: toScene(39712, 67, -1226), lens: 24 };
+export const editNear = 0.05;
+export const editFarM = 2000;
 
 export type VersionedTerrain = { key: string; source: VoxelSource; heightRange: [number, number]; origin: [number, number, number] };
 
@@ -79,21 +91,23 @@ const buildSource = async (dir: string): Promise<VersionedTerrain> => {
       }
       return pending.size ? Promise.all(pending).then(() => undefined) : undefined;
     },
+    plan: { pack: editPack, keysOf: (picked) => picked.filter((q) => hasSection(coarse, q)).map(sectionKey) },
   };
   return { key: `按版本:${dir}`, source: source, heightRange: [-64 - info.origin[1], maxTop], origin: info.origin };
 };
 
-/** 包.json 取到之前返回 null，并用 delayRender 拦住截图（同 useImportedTerrain） */
-export const useVersionedTerrain = (pack: string, version: string): VersionedTerrain | null => {
-  const dir = `terrain/${pack}/${version}`;
+/** 包.json 和这一段的加载计划取到之前返回 null，并用 delayRender 拦住截图（同 useImportedTerrain） */
+export const useVersionedTerrain = (): VersionedTerrain | null => {
+  const dir = editTerrainDir;
   const [terrain, setTerrain] = useState<VersionedTerrain | null>(null);
   const [handle] = useState(() => delayRender(`世界编辑核对：取 ${dir}/包.json`));
   const released = useRef(false);
+  const segment = useVideoConfig().id;
   useEffect(() => {
-    loadOnce(dir, () => buildSource(dir))
-      .then(setTerrain)
+    Promise.all([loadOnce(dir, () => buildSource(dir)), pagePlan(segment)])
+      .then(([t]) => setTerrain(t))
       .catch((e) => cancelRender(e));
-  }, [dir]);
+  }, [dir, segment]);
   useEffect(() => {
     if (!terrain || released.current) return;
     released.current = true;

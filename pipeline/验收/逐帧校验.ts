@@ -22,6 +22,7 @@ import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
 import { renderFramesSamePage, findComposition, renderLabel, missingLocalTerrain, stillFile } from '../渲/渲.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { segRenderEnv } from '../渲/地形注入.ts';
+import { withPagePlan } from '../渲/加载计划.ts';
 import { recordMeasuredFrames } from '../渲/地形用量.ts';
 import { segmentProducts } from '../渲/段产物.ts';
 import type { RenderParamsTable } from '../渲/设置.ts';
@@ -211,6 +212,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
         const segKey = x.segment.key;
         const composition = findComposition(h, x.segment, allSegments);
         const label = `逐帧校验:${workName()}/${segKey}`;
+        const env = await withPagePlan(x.segment, segRenderEnv(segKey, x.terrain), x.params, x.frame);
         await waitSolveCacheWrites();
         const queueStartMs = Date.now();
         const current = new Map<number, FrameCheck>();
@@ -221,7 +223,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
           await detail.pack(() =>
             renderFramesSamePage({ ...h, params: x.params }, composition, x.frame, {
               withAudio: true,
-              env: segRenderEnv(segKey, x.terrain),
+              env,
               onFrame: (png, f) => {
                 const sha = crypto.createHash('sha256').update(png).digest('hex');
                 current.set(f, { sha, bytes: png.length });

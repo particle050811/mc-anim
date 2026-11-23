@@ -25,6 +25,8 @@ vi.mock('../渲/段产物.ts', () => ({
   segmentProducts: async (allFlag: unknown, segments: { key: string; segment: { frameCount: number } }[]) => segments.map((s) => ({ segment: s, pictureFingerprint: { segment: s.key, fingerprint: fake.fingerprint, items: { terrain: {} } }, outputFrames: s.segment.frameCount, params: {} })),
 }));
 vi.mock('../清单/清单.ts', async (actual) => ({ ...(await actual<typeof import('../清单/清单.ts')>()), loadAllSegments: async () => [] }));
+// 加载计划要段的地形视图，这里的假段没有：原样返回环境
+vi.mock('../渲/加载计划.ts', () => ({ withPagePlan: async (_s: unknown, env: Record<string, string>) => env }));
 vi.mock('../分发/随仓库.ts', () => ({ fillBytesAndReport: () => {} }));
 vi.mock('../渲/渲.ts', async (actual) => ({
   ...(await actual<typeof import('../渲/渲.ts')>()),
