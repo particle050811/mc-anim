@@ -5,6 +5,7 @@
 // 坐标是地形包 珠峰-真实地球-DH 的场景坐标（X = 游戏 x，Y = −游戏 z，Z = 游戏 y − 64；峰顶在原点，最高 8749）。
 // 控制点每 200 米一个，是照包里的地表算的：水平线取冰面中线（1.5 公里高斯抹平），高度 = 航线左右 40 米里最高的地面 + 30 米再抹平，
 // 镜头的转向不超过 25°/秒、俯仰不超过 45°/秒（1 秒飞 3.4 公里，航点稍密一点就是一帧一抖）。包重烘了地表没变就不用重算。
+import { lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { Route, WIDE_LENS } from '@engine/flight/飞行路径.ts';
 import { segFps } from '@engine/段/段定义.ts';
 import type { CamPose } from '../../地点/飞行镜头.tsx';
@@ -61,6 +62,34 @@ export const terrainFarM = 80000;
 // 镜头看航线前方这么远的那一点：近了转弯、拉起时画面甩得急，远了贴地时看不到脚下
 const lookAheadM = 1500;
 
+// 俯冲转视角（用户 11-17：「这个俯冲 我感觉可以改成转视角 不用锁定 平面视角」）：航线是一条 30° 的直线，只看航线前方的话头 3 秒朝向一动不动。
+// 在看航线前方的俯仰上再加一份，按 (段内秒 ÷ 俯冲秒, 加的俯仰°) 几个点之间 smoothstep 过渡：起头抬着看前方的峰群，扎下去时低头看脚下的河谷，
+// 进河谷前转回来（俯冲的 85% 处加到 0，再往后照航线：和航线本身拉平错开）。
+// 俯仰从 −18° 低到 −49°（第 90 帧）再回到 0；最快 41°/秒，在进河谷拉平那几帧（航线本身拉平，原来就有）
+const diveTurn: [number, number][] = [
+  [0, 12],
+  [0.45, -20],
+  [0.85, 0],
+];
+const diveTurnDeg = (sec: number) => {
+  const u = sec / valleyStartSec;
+  if (u <= 0) return diveTurn[0]![1];
+  for (let i = 1; i < diveTurn.length; i++) {
+    const [u1, d1] = diveTurn[i]!;
+    const [u0, d0] = diveTurn[i - 1]!;
+    if (u <= u1) return lerp(d0, d1, smoothstep(u0, u1, u));
+  }
+  return 0;
+};
+
 export const positionAt = (sec: number) => route.at(sec * speed);
-/** 机位：高速飞行用广角（engine/flight/飞行路径.ts 的 WIDE_LENS，用户 10-14 定），不横滚 */
-export const cameraAt = (sec: number): CamPose => ({ pos: route.at(sec * speed), tgt: route.at(sec * speed + lookAheadM), lens: WIDE_LENS });
+/** 机位：高速飞行用广角（engine/flight/飞行路径.ts 的 WIDE_LENS，用户 10-14 定），不横滚；朝向看航线前方 lookAheadM 那一点，俯冲时再加 diveTurnDeg */
+export const cameraAt = (sec: number): CamPose => {
+  const pos = route.at(sec * speed);
+  const ahead = route.at(sec * speed + lookAheadM);
+  const d = ahead.map((v, i) => v - pos[i]!);
+  const flat = Math.hypot(d[0]!, d[1]!);
+  const pitch = Math.atan2(d[2]!, flat) + rad(diveTurnDeg(sec));
+  const tgt = [pos[0]! + (d[0]! / flat) * Math.cos(pitch) * lookAheadM, pos[1]! + (d[1]! / flat) * Math.cos(pitch) * lookAheadM, pos[2]! + Math.sin(pitch) * lookAheadM];
+  return { pos, tgt, lens: WIDE_LENS };
+};
