@@ -19,11 +19,12 @@
 // 区段的核心（64 × 64 列，不算相邻那圈）里一列数据都没有的不存。
 //
 // 区段（块文件里的一段，小端；L、i、j 由它在块头里的位置定，不存）：
-//   偏移 0  u16 nz          存了几格高；再往上全是空气
+//   偏移 0  u16 nz          存了几格高；再往上全是空气。格式 6 起最高位是「带海底层」，nz 是低 15 位（格式 5 的 nz 本来就不到 32768）
 //        2  i16 k底         存的最低一格的格号（第 L 级一格 2^L 米，场景 z = k底·2^L）；再往下当实心（网格那边下面当石头，不画）
 //        4  u16 P           色板项数，色板[0] 固定是空气
 //        6  色板 u16[2P]    每项 (状态号, 群系号)，下标进 包.json 的 状态、群系；群系号 65535 = 不染色的方块，不记群系
 //        接着区间编码流（逐格预测压缩，见 pipeline/世界/烘焙/区段编码.ts，不包 gzip）
+//        带海底层的区段最后是 [海底层的编码流][u32 海底层的字节数]，解码时先切掉再把前面交给 WASM（engine/voxel/区段解码.ts）
 //   解出来是 SectionData：66 × 66 列 = 核心 64 × 64 列加四周各一列相邻区段的格（同一级），按 (y, x) 排、x 先变（和 体素块 的 vox 一样）。
 //   每列从上往下若干段，每段 号（色板下标）连续 长 格，一列的各段正好盖满 [k底, k底 + nz)；空气也成段，没有数据的列是一整段空气。
 //
@@ -31,10 +32,18 @@
 // 浮空的东西（云岛、空中史莱姆岛）底下的高空当横着连到露天的，地表拉到空当底（见 工具/导入/烘焙.ts 的 `surfaceUnderOverhangs`）。
 // 竖井、洞口、湖底这些从上面看得见的低处会把地表拉低，跟着存下来，不会被封死。
 //
+// ---------- 海底层（格式 6 起，用户 11-23 定）----------
+// 粗格子（第 4 级一格 16 米）里海底面只能落在格子边上，跨海面那格又必须是水，第 4 级的海最浅也有 15 米深，第 3 级 7 米；
+// 水按透过多少米变暗，交界一亮一暗成一条直边（6-飞越主世界俯冲边城 第 200 帧）。海底层记每列海底的真实高度，网格把海底顶面画上去。
+// 每列（66 × 66，同 SectionData）一个 0～15 的数 v：这列最高那块整格不透明方块（海底）的顶面画在格子顶往上 v/16 格（伸进上面那格水里），0 = 照旧。
+// 只给存档外合成的第 4 级以上（pipeline/世界/远景/照抄.ts 的 parentTerrain，子级海底面的平均）；存档里的列、陆地都是 0，全是 0 的区段不带这层。
+// 编码：自适应二进制区间编码，上下文见 pipeline/世界/烘焙/区段编码.ts 的 encodeSeabed（解码 engine/voxel/区段解码.ts 的 decodeSeabed，两边逐条对应）。
+// 网格怎么画（顶面、台阶的竖面、裙边、上面那格水草跟着抬）见 engine/voxel/网格.ts 的「海底层」。
+//
 // 方块状态存字符串（包.json 的 `state` 表），解的时候才用 lib/真实方块表.ts 的 `voxelFromState()` 换成体素值，所以方块表往后加方块、换编号，旧包照样解得对。
 // 群系只给染色的方块记（草、树叶、水……），颜色解的时候按群系取固定色、不做混合（用户 10-04 定，和 mcai mesh 导出的网格一致）。
 // 第 1 级以上的格子是烘焙时照 Voxy Mipper 合并好的（比不透明度，要查方块表），所以方块表改了不透明度、补了缺的方块，要重新烘焙。
-import { sectionFormatVersion } from './区段模型.ts';
+import { sectionFormatVersion, seabedFormatVersion, isReadableFormat } from './区段模型.ts';
 import { defaultBlockTable, type BlockTable } from './真实方块表.ts';
 import { sectionCells, paddedSectionCols, maxCoarsestLevel, type SectionId } from './区段.ts';
 import type { VoxelGrid, PaletteEntry } from './生成.ts';
@@ -42,8 +51,11 @@ import type { VoxelGrid, PaletteEntry } from './生成.ts';
 export { paddedSectionCols };
 // 1：行程 gzip；2：全局初值逐格预测；3：每包模型（模型.bin）、32 类状态条件概率；4：区段从 32×32 改成 64×64（66 列带邻圈）、块从 2048 米改成 4096 米，编码同 3；
 // 5：块头只记有的区段、每包自己定最粗级、粗高度图从 包.json 挪进 粗图.bin.gz，区段编码同 4。
+// 6：格式 5 + 区段可以带海底层（见上面「海底层」）。只有带海底层的包写 6，别的照旧写 5；读的一边 5、6 都认，一个包里的块文件格式一样。
 // 旧格式只有 pipeline 读（转码用）：块头见 pipeline/世界/烘焙/旧块头.ts，区段解码见同目录 格式2解码.ts、格式3解码.ts，包.json 见 包信息.ts。
 export const formatVersion = sectionFormatVersion;
+export { seabedFormatVersion, isReadableFormat };
+export const seabedSteps = 16; // 海底层一格分几档（见文件头「海底层」）
 export const noBiome = 65535;
 
 // ---------- 块文件 ----------
@@ -51,7 +63,7 @@ export const noBiome = 65535;
 // 一块 = 最粗一级的一个区段，边长 64 × 2^最粗级 米（包.json 的 coarsestLevel；现有包都是 6，一块 4096 米）。块里第 L 级一边 n = 2^(最粗级 − L) 个区段，
 // 块内项号 k = sj·n + si（si 先变），区段 (i, j) = (ti·n + si, tj·n + sj)。
 // 文件（格式 5，小端）：
-//   偏移 0  "MCQK" 魔数   4  u32 版本（formatVersion）   8  i32 ti、i32 tj（块号：块的场景范围 [ti·块边长, …) × [tj·块边长, …)）
+//   偏移 0  "MCQK" 魔数   4  u32 版本（formatVersion，带海底层的包 seabedFormatVersion）   8  i32 ti、i32 tj（块号：块的场景范围 [ti·块边长, …) × [tj·块边长, …)）
 //        16 u32 头长 H（整个文件头的字节数，区段数据从 H 起）   20 u8 最粗级（和包.json 的一样）   21 三个 0
 //        24 起 L = 0…最粗级 依次，每级一个 u8 存法，后面跟这一级有哪些项：
 //           0 = 一项都没有；1 = n² 项全有；2 = 位图 ⌈n²/8⌉ 字节（第 k 位 = 第 k 项，字节里从低位起）；3 = 列表：u32 个数 m，再 m 个 u32 项号（升序）
@@ -84,7 +96,7 @@ export const sectionAtLocal = (ti: number, tj: number, coarsestLevel: number, L:
 };
 
 /** 解开的块头：第 L 级的区段是第 levelStart[L] ～ levelStart[L + 1] − 1 个，local 是级内项号（升序），offset 从文件开头算 */
-export type TileIndex = { ti: number; tj: number; coarsestLevel: number; headerLen: number; levelStart: Uint32Array; local: Uint32Array; offset: Uint32Array; length: Uint32Array };
+export type TileIndex = { version: number; ti: number; tj: number; coarsestLevel: number; headerLen: number; levelStart: Uint32Array; local: Uint32Array; offset: Uint32Array; length: Uint32Array };
 
 /** 块里的区段，按文件里的先后 */
 export function* tileSections(index: TileIndex): Generator<{ id: SectionId; off: number; len: number }> {
@@ -104,9 +116,10 @@ export const findInTile = (index: TileIndex, section: SectionId): { off: number;
   return lo < index.levelStart[section.L + 1]! && index.local[lo] === at.local ? { off: index.offset[lo]!, len: index.length[lo]! } : null;
 };
 
-/** 写块文件：给这一块的区段（编好的字节，先后不限），返回按格式排好的 [块头, 各区段]，依次写进文件 */
-export const encodeTile = (ti: number, tj: number, coarsestLevel: number, sections: readonly { id: SectionId; bytes: Uint8Array }[]): Uint8Array[] => {
+/** 写块文件：给这一块的区段（编好的字节，先后不限），返回按格式排好的 [块头, 各区段]，依次写进文件。version：带海底层的包给 seabedFormatVersion */
+export const encodeTile = (ti: number, tj: number, coarsestLevel: number, sections: readonly { id: SectionId; bytes: Uint8Array }[], version = formatVersion): Uint8Array[] => {
   checkCoarsest(coarsestLevel);
+  if (!isReadableFormat(version)) throw new Error(`块文件只写格式 ${formatVersion}、${seabedFormatVersion}，给了 ${version}`);
   const items = sections.map((s) => {
     const at = sectionInTile(s.id, coarsestLevel);
     if (at.ti !== ti || at.tj !== tj) throw new Error(`区段 ${s.id.L}|${s.id.i}|${s.id.j} 不在块 ${ti}.${tj} 里`);
@@ -126,7 +139,7 @@ export const encodeTile = (ti: number, tj: number, coarsestLevel: number, sectio
   headerLen += 4 * items.length;
   const head = new Uint8Array(headerLen), dv = new DataView(head.buffer);
   dv.setUint32(0, tileMagic, true);
-  dv.setUint32(4, formatVersion, true);
+  dv.setUint32(4, version, true);
   dv.setInt32(8, ti, true);
   dv.setInt32(12, tj, true);
   dv.setUint32(16, headerLen, true);
@@ -161,7 +174,7 @@ export const tileHeaderLength = (raw: Uint8Array): number => {
   const dv = new DataView(raw.buffer, raw.byteOffset, tilePrefixLen);
   if (dv.getUint32(0, true) !== tileMagic) throw new Error('不是块文件');
   const version = dv.getUint32(4, true);
-  if (version !== formatVersion) throw new Error(`块文件是格式 ${version}，这版代码只读格式 ${formatVersion}：地形包版本和 assets/地形版本.json 对不上，anim assets pull，或 anim world transcode 转过来`);
+  if (!isReadableFormat(version)) throw new Error(`块文件是格式 ${version}，这版代码只读格式 ${formatVersion}、${seabedFormatVersion}：地形包版本和 assets/地形版本.json 对不上，anim assets pull，或 anim world transcode 转过来`);
   return dv.getUint32(16, true);
 };
 /** 解块头：raw 至少要有整个头（tileHeaderLength 说的长度），多出来的不管 */
@@ -208,7 +221,7 @@ export const decodeTileHeader = (raw: Uint8Array): TileIndex => {
     offset[n] = off;
     off += length[n]!;
   }
-  return { ti: dv.getInt32(8, true), tj: dv.getInt32(12, true), coarsestLevel, headerLen, levelStart, local: Uint32Array.from(locals), offset, length };
+  return { version: dv.getUint32(4, true), ti: dv.getInt32(8, true), tj: dv.getInt32(12, true), coarsestLevel, headerLen, levelStart, local: Uint32Array.from(locals), offset, length };
 };
 
 // ---------- 包信息 ----------
@@ -251,6 +264,7 @@ export type SectionData = {
   runCounts: Uint16Array; // 区段边² 个
   paletteIndex: Uint16Array;
   runLengths: Uint16Array;
+  seabed?: Uint8Array; // 海底层（见文件头）：区段边² 个，0～15；不带这层的区段没有这一项
 };
 
 // 包里的状态号、群系号 → 体素值、染色（每个包建一次）；table 是方块表，单测传小表
@@ -292,7 +306,7 @@ export const sectionToVoxels = (data: SectionData, tables: PackTable): VoxelGrid
       z = z0;
     }
   }
-  return { nx: cols, ny: cols, nz: data.nz, cell: cellM, origin: [data.i * sectionCells * cellM, data.j * sectionCells * cellM, data.kBottom * cellM], vox, palette: palette };
+  return { nx: cols, ny: cols, nz: data.nz, cell: cellM, origin: [data.i * sectionCells * cellM, data.j * sectionCells * cellM, data.kBottom * cellM], vox, palette: palette, ...(data.seabed ? { floorRaise: data.seabed.slice() } : {}) };
 };
 
 // ---------- 粗高度图 ----------

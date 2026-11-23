@@ -34,10 +34,10 @@ export const ruleTable: Record<RuleKind, { note: string; 跑: (c: CheckContext, 
   debug: { note: '试看名、「关」的项、调试环境变量和登记表 engine/core/调试开关.ts 两头对得上：用到的都登记了、登记了的有人用、落点在、占位行被用到就去掉占位', 跑: checkDebugSwitches },
 };
 
-export type CheckOptions = { 只?: readonly RuleKind[]; 快?: boolean; depthCheck?: boolean; release?: boolean; dataRoot?: string; work?: string };
+export type CheckOptions = { 只?: readonly RuleKind[]; 快?: boolean; depthCheck?: boolean; release?: boolean; dataRoot?: string; work?: string; externalWorkRoot?: string };
 
 export const runChecks = async (root: string, options: CheckOptions = {}): Promise<Map<RuleKind, CheckReport>> => {
-  const c = new CheckContext(root, { depthCheck: options.depthCheck, release: options.release, dataRoot: options.dataRoot, work: options.work });
+  const c = new CheckContext(root, { depthCheck: options.depthCheck, release: options.release, dataRoot: options.dataRoot, work: options.work, externalWorkRoot: options.externalWorkRoot });
   const reports = new Map<RuleKind, CheckReport>();
   try {
     for (const ruleName of ruleNames) {

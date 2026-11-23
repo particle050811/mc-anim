@@ -21,19 +21,11 @@ import viciousPikeModelData from 'asset:模型/法术/goety/ViciousPikeModel';
 import viciousToothPng from 'asset:贴图/法术/goety/entity/projectiles/vicious_tooth';
 import viciousPikePng from 'asset:贴图/法术/goety/entity/projectiles/vicious_pike';
 import tuffPng from 'asset:贴图/法术/minecraft/block/tuff';
-import generic0Png from 'asset:贴图/特效/粒子/generic_0';
-import generic1Png from 'asset:贴图/特效/粒子/generic_1';
-import generic2Png from 'asset:贴图/特效/粒子/generic_2';
-import generic3Png from 'asset:贴图/特效/粒子/generic_3';
-import generic4Png from 'asset:贴图/特效/粒子/generic_4';
-import generic5Png from 'asset:贴图/特效/粒子/generic_5';
-import generic6Png from 'asset:贴图/特效/粒子/generic_6';
-import generic7Png from 'asset:贴图/特效/粒子/generic_7';
 import { mulberry32 } from '@engine/core/数学.ts';
+import dustFrames from '../../../粒子帧/goety/fast_dust.ts';
 
 const viciousToothModel = getModel(viciousToothModelData, 'ViciousToothModel');
 const viciousPikeModel = getModel(viciousPikeModelData, 'ViciousPikeModel');
-const dustFrames = [generic7Png, generic6Png, generic5Png, generic4Png, generic3Png, generic2Png, generic1Png, generic0Png].map(png);
 const tuffImg = png(tuffPng);
 
 const GreatFang: React.FC<{ 位: Vec3; 刻: number }> = ({ 位: pos, 刻: tick }) => {

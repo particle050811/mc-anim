@@ -4,14 +4,14 @@
 // 手里的东西照 TLM 1.5.3 的 GeckoLayerMaidHeld.renderArmWithItem（javap 反汇编）：挂在 Right/LeftHandLocator（RenderUtils.prepMatrixForLocator：
 // 链上各骨骼整套变换，握持点只平移、转、缩，不移回 pivot），再平移 (0, −1/16, −0.1) 格、绕 X 转 −90°，
 // 交给 ItemInHandRenderer 按 THIRD_PERSON_RIGHT/LEFT_HAND 套物品的显示变换。整个实体缩 0.65 时手里的东西一起缩。
-import React, { useLayoutEffect, useRef } from 'react';
+import React from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../../engine/model/parts.tsx';
 import { type BedrockBone, type BedrockCube, type BedrockModel, BedrockModelView, type BonePose } from '../../engine/model/基岩模型.tsx';
 import { DISPLAY, ItemDisplay, type ItemTransform } from '../../engine/model/物品贴图.tsx';
 import { png } from '../../engine/model/贴图.ts';
 import type { FigurePose } from './骨架.tsx';
-import { MAGICAL_WINE_FOX, MagicalWineFox, magicalWineFoxHatOffBones, magicalWineFoxHidden, magicalWineFoxSitBones, magicalWineFoxStaffBones } from './魔法酒狐.tsx';
+import { MAGICAL_WINE_FOX, MagicalWineFox, WineFoxGlow, magicalWineFoxHatOffBones, magicalWineFoxHidden, magicalWineFoxSitBones, magicalWineFoxStaffBones } from './魔法酒狐.tsx';
 import { magicalWineFoxExMotion, clampHead, basePose, magicalWineFoxCellSize, type MagicalWineFoxAllExpression, type MagicalWineFoxExPose } from './魔法酒狐新动作.ts';
 import raw from 'asset:模型/角色/魔法酒狐';
 import skin from 'asset:贴图/角色/魔法酒狐/百花';
@@ -193,24 +193,6 @@ const makeOverlay = (glow: boolean): BedrockModel => {
 const overlayLit = makeOverlay(false);
 const overlayGlow = makeOverlay(true);
 
-// 发光那份：同 魔法酒狐.tsx 的 GlowLayer（它没导出），换成不受光、不过色调映射的贴图原色材质
-const fullBrightMaterials = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
-const FullBright: React.FC<{ isBright: boolean; children: React.ReactNode }> = ({ isBright, children }) => {
-  const ref = useRef<THREE.Group>(null);
-  useLayoutEffect(() => {
-    ref.current?.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const lit = (mesh.userData.litMaterial ??= mesh.material) as THREE.MeshStandardMaterial;
-      if (!isBright || !lit.map) return void (mesh.material = lit);
-      let mat = fullBrightMaterials.get(lit.map);
-      if (!mat) fullBrightMaterials.set(lit.map, (mat = new THREE.MeshBasicMaterial({ map: lit.map, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false })));
-      mesh.material = mat;
-    });
-  });
-  return <group ref={ref}>{children}</group>;
-};
-
 const HIDE: BonePose = { scale: 0 };
 
 export type MagicalWineFoxExProps = {
@@ -286,9 +268,9 @@ export const MagicalWineFoxEx: React.FC<MagicalWineFoxExProps> = (p) => {
             pose={boneTable}
             attach={p.leftHand ? { LeftHandLocator: <TlmHeld 物={p.leftHand} isLeft /> } : undefined}
           />
-          <FullBright isBright={glow}>
+          <WineFoxGlow isBright={glow}>
             <BedrockModelView model={overlayGlow} scale={MAGICAL_WINE_FOX.scale} pose={boneTable} />
-          </FullBright>
+          </WineFoxGlow>
         </group>
       </group>
     </>

@@ -92,3 +92,14 @@ def test_big_fire_cloud_is_fire_particle(translate, provider, colored):
         assert (s["rCol"], s["gCol"], s["bCol"]) == (1, 1, 1)
         # 已知差别：ReversibleProvider 出生时随机左右翻转贴图，手抄没做（丁粒子.ts 的注释写了）
         assert p["式"]["构造.reversed"].endswith("nextBoolean()Z")
+
+
+def test_jdk_library_methods_round_and_to_radians(translate):
+    # 补了 JDK 库方法（Math.round、Math.toRadians 等）后翻得出的两类，挑用到这些方法的式子对 Java 语义
+    p = translate("com/Polarice3/Goety/client/particles/GatherSquareParticle$Provider")
+    nf = next(k for k in p["输入"] if "nextFloat" in k and k in p["式"]["构造.lifetime"])
+    # lifetime = Math.round(nextFloat * 3) + 5：0.5 × 3 = 1.5 进成 2；0.16 × 3 = 0.48 舍成 0
+    assert [eval_node(p, p["构造"]["lifetime"], **{nf: x}) for x in (0.5, 0.16)] == [7, 5]
+    p = translate("com/Polarice3/Goety/client/particles/FallingLeavesParticle$Provider")
+    nb = next(k for k in p["输入"] if "nextBoolean" in k and k in p["式"]["构造.rotSpeed"])
+    assert eval_node(p, p["构造"]["rotSpeed"], **{nb: 0}) == f32(30.0 * 0.017453292519943295)

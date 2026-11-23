@@ -69,4 +69,6 @@
 "sectionPack" = "主世界-116"
 "seamOf" = "主世界-116"
 "coarseColor" = true
+# 照抄合 L4 起的粗级时，水下的列海底高度和顶上那块照子级定，不照 Mipper（用户 11-22：浅海第 3、4 级交界一块方形的沙，「修复一下吧」）
+"coarseSeabed" = true
 "treeHeight" = 26

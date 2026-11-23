@@ -14,7 +14,8 @@ import sound8 from "asset:音效/block.wood.step.1";
 import sound9 from "asset:音效/block.wood.step.2";
 import sound10 from "asset:音效/block.wood.step.5";
 import sound11 from "asset:音效/block.wool.place.3";
-import sound12 from "asset:音效/ui.button.click";
+import sound12 from "asset:音效/create.cogs";
+import sound13 from "asset:音效/ui.button.click";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -30,7 +31,8 @@ const soundUrl: SoundUrl = {
     "音效/block.wood.step.2": sound9,
     "音效/block.wood.step.5": sound10,
     "音效/block.wool.place.3": sound11,
-    "音效/ui.button.click": sound12,
+    "音效/create.cogs": sound12,
+    "音效/ui.button.click": sound13,
   },
   表: soundTable,
 };
