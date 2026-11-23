@@ -8,6 +8,8 @@
 //   平台    process.platform-arch（跨平台不要求逐像素一致）
 //   私有配乐 闭包里有 engine/audio/私有配乐.ts 的段（按 cue 现取、不打进包）：本段 cue 里的私有配乐记 sha 或「缺:静音」（资产/私有配乐.ts）；
 //           没有这一项的段不写这个键，指纹和加这项之前一样
+//   场内起秒 闭包里有 engine/light/大气/云.ts 的段（云随风：风按场钟走，engine/段/时间.tsx 的 useSceneClockSec）：本段在场时间线上的起秒
+//           （engine/段/出帧.ts 的 sceneStartSecTable，页面同一个函数算）。前面同一场的段改了长短，这段的云跟着变；没有这一项的段不写这个键
 //   缺字节  闭包里 import 的资产字节不在数据根（公开仓库只带 随仓库.toml 的段要用的）、打进的是占位的（分发/缺字节.ts）：记这些 id；都在就不写这个键
 // 指纹 = 项按键排序后的 JSON 的 sha256；.指纹.json 另存 明细（路径 → 模块哈希、asset id → sha），不进指纹，只给 anim stale 说明是哪个文件变了。
 import crypto from 'node:crypto';
@@ -21,8 +23,9 @@ import { dataRoot } from '../环境/配置.ts';
 import { groupByResourcePackSelection, withResourcePackSelection, readWorkAssetLock } from '../资产/资产锁.ts';
 import { segPrivateMusic, privateMusicModule } from '../资产/私有配乐.ts';
 import { missingBytes } from '../分发/缺字节.ts';
-import type { SegInfo } from '../清单/清单.ts';
+import { loadAllSegments, type SegInfo } from '../清单/清单.ts';
 import { segDurSec } from '../../engine/段/段定义.ts';
+import { sceneStartSecTable } from '../../engine/段/出帧.ts';
 
 export type FingerprintItem = {
   code: { pictureRoot: string; segmentRoot: string; settingsRoot: string; shellRoot: string };
@@ -32,6 +35,7 @@ export type FingerprintItem = {
   bundleRules: Record<string, string>;
   platform: string;
   privateMusic?: Record<string, string>;
+  sceneStartSec?: number;
   缺字节?: string[];
 };
 export type SegFingerprint = { segment: string; fingerprint: string; algorithm: typeof MERKLE_ALGORITHM; items: FingerprintItem; detail: MerkleDetail };
@@ -42,6 +46,8 @@ const keyDependencies = ['remotion', '@remotion/bundler', '@remotion/renderer', 
 /** 外壳入口是所选作品的 index.ts（和 渲.ts 的 entryPoint 同一个） */
 const shellEntry = () => relativeToCodeRoot(path.join(workRoot(), 'index.ts'));
 const bundleRuleFiles = ['pipeline/资产/webpack.ts', 'pipeline/资产/ogg解码.cjs', 'pipeline/资产/媒体字面量.cjs'];
+/** 闭包里有它的段记场内起秒（云随风） */
+export const sceneClockModule = 'engine/light/大气/云.ts';
 
 const sha = (buf: crypto.BinaryLike) => crypto.createHash('sha256').update(buf).digest('hex');
 
@@ -112,8 +118,11 @@ const computeGroupFingerprints = async (tasks: readonly FingerprintTask[]): Prom
   const assetLock = readWorkAssetLock(workRoot());
   // 先把整把锁里缺的挑出来，各段再按自己闭包里的 id 取（和逐段 缺字节(闭包 id) 同一个判据，只是不重复查盘）
   const lockMissing = new Set(missingBytes(Object.keys(assetLock), assetLock, dataRoot()));
-  return tasks.map(({ segment: s, renderSettings: renderSettings }) => {
-    const { root: roots, detail: detail } = merkleTree.取(segEntries(s));
+  const closures = tasks.map(({ segment: s }) => merkleTree.取(segEntries(s)));
+  // 场内起秒要整张清单（前面同一场的段），有段用到云才读
+  const sceneStart = closures.some((c) => sceneClockModule in c.detail.modules) ? sceneStartSecTable(await loadAllSegments()) : null;
+  return tasks.map(({ segment: s, renderSettings: renderSettings }, i) => {
+    const { root: roots, detail: detail } = closures[i]!;
     const fingerprintItems: FingerprintItem = {
       code: { pictureRoot: roots[0]!, segmentRoot: roots[1]!, settingsRoot: roots[2]!, shellRoot: roots[3]! },
       terrain: segTerrainVersion(s.key, s.segment.terrain, versionTable),
@@ -126,6 +135,11 @@ const computeGroupFingerprints = async (tasks: readonly FingerprintTask[]): Prom
     if (privateMusicModule in detail.modules) {
       const music = segPrivateMusic(s.segment, assetLock, dataRoot());
       if (Object.keys(music).length) fingerprintItems.privateMusic = music;
+    }
+    if (sceneClockModule in detail.modules) {
+      const start = sceneStart?.get(s.key);
+      if (start === undefined) throw new Error(`${s.key} 不在这部作品的清单里，算不出场内起秒（云随风要它）`);
+      fingerprintItems.sceneStartSec = start;
     }
     const missing = Object.keys(detail.asset).filter((id) => lockMissing.has(id)).sort();
     if (missing.length) fingerprintItems.缺字节 = missing;
@@ -165,6 +179,7 @@ export const fingerprintDiff = (oldFingerprint: Pick<SegFingerprint, 'items'> & 
   compareTable('打包规则', oldFingerprint.items.bundleRules, newFingerprint.items.bundleRules);
   if (oldFingerprint.items.platform !== newFingerprint.items.platform) diffs.push(`平台 ${oldFingerprint.items.platform} → ${newFingerprint.items.platform}`);
   compareTable('私有配乐', oldFingerprint.items.privateMusic ?? {}, newFingerprint.items.privateMusic ?? {});
+  if (oldFingerprint.items.sceneStartSec !== newFingerprint.items.sceneStartSec) diffs.push(`场内起秒 ${oldFingerprint.items.sceneStartSec ?? '无'} → ${newFingerprint.items.sceneStartSec ?? '无'}`);
   const missingTable = (x?: string[]) => Object.fromEntries((x ?? []).map((id) => [id, '缺字节']));
   compareTable('缺字节', missingTable(oldFingerprint.items.缺字节), missingTable(newFingerprint.items.缺字节));
   return diffs;

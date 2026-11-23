@@ -9,7 +9,8 @@ import { AbsoluteFill, Composition, Img, cancelRender, continueRender, delayRend
 import '../core/稳定排序.ts';
 import { segFrameCount, segFps, type SegmentDef } from './段定义.ts';
 import { SettingsProvider, useSettings, readSettings } from './设置.ts';
-import { useOutputFrame } from './时间.tsx';
+import { SceneStartProvider, useOutputFrame } from './时间.tsx';
+import { sceneStartSecTable } from './出帧.ts';
 import { preloadSegsEnv } from './预载.ts';
 
 /** import.meta.webpackContext 的返回值 */
@@ -76,6 +77,8 @@ export const makeRegistry = ({ manifest, segDir, modules: modules }: RegisterPar
 
   const segments = manifest.map(({ key: segKey }) => ({ key: segKey, segment: loadDef(segKey) }));
   const segByKey = new Map(segments.map((x) => [x.key, x.segment]));
+  // 场钟的起点（时间.tsx 的 useSceneClockSec）：按清单现算，和 pipeline 记进指纹的是同一个函数
+  const sceneStart = sceneStartSecTable(segments);
   const outputFps = settings.outputFps ?? segFps;
 
   // 一段的画面、叠层：一页只求值一次；一个等完再取下一个，求值顺序固定（画面在前，叠层照 段.ts 的顺序），和以前整表求值时这段内部的顺序一样
@@ -96,11 +99,13 @@ export const makeRegistry = ({ manifest, segDir, modules: modules }: RegisterPar
     return p;
   };
 
-  const wrap = (children: React.ReactNode, withSubtitles: boolean): React.FC => {
+  const wrap = (segKey: string, children: React.ReactNode, withSubtitles: boolean): React.FC => {
     const component: React.FC = () => (
       <SettingsProvider settings={settings}>
-        {children}
-        {withSubtitles && <SubtitleLayer />}
+        <SceneStartProvider startSec={sceneStart.get(segKey) ?? 0}>
+          {children}
+          {withSubtitles && <SubtitleLayer />}
+        </SceneStartProvider>
       </SettingsProvider>
     );
     return component;
@@ -123,12 +128,12 @@ export const makeRegistry = ({ manifest, segDir, modules: modules }: RegisterPar
           ))}
         </>
       );
-      return { default: wrap(mainComp, true) };
+      return { default: wrap(segKey, mainComp, true) };
     };
     const overlayOnly = (overlayName: string) => async () => {
       const { overlays } = await loadSeg(segKey);
       const OverlayLayer = overlays.find((o) => o.name === overlayName)!.component;
-      return { default: wrap(<OverlayLayer />, false) };
+      return { default: wrap(segKey, <OverlayLayer />, false) };
     };
     return [
       { id: segKey, lazyComponent: main, segment: seg, frameCount: frameCount },

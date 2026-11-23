@@ -1957,16 +1957,16 @@
 "动作/角色/僵尸" = "src/动作/角色/僵尸.动作.json"
 
 # 地标网格（anim extract --backfill-mesh 按网格头反填，不重导：只记范围，不跑）
+# 九头蛇巢穴、幽冥高塔、极光宫殿、雪怪洞窟 已照巫妖怪塔重导成新格式、去掉了「不重导」：游戏开着「地标片场」跑（见 作品/应力转动/地点/雪怪洞窟.tsx 文件头），merge=0 一格一个面
 
 [["sourcing"]]
 "displayName" = "九头蛇巢穴网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-727.5,80,1288.5", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],
-  ["mcai", "mesh", "from=-778,-8,1238", "to=-678,50,1338", "origin=-727.5,-8,1288.5", "mark=twilightforest:hydra_boss_spawner", "out=src/模型/场景/九头蛇巢穴.网格"],
+  ["mcai", "mesh", "from=-778,-8,1238", "to=-678,50,1338", "origin=-727.5,-8,1288.5", "mark=twilightforest:hydra_boss_spawner", "merge=0", "out=src/模型/场景/九头蛇巢穴.网格"],
 ]
 ["sourcing"."artifacts"]
 "网格/九头蛇巢穴/图集" = "src/模型/场景/九头蛇巢穴.网格.png"
@@ -2347,11 +2347,10 @@
 "displayName" = "幽冥高塔网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=536.5,215,244.5", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],
-  ["mcai", "mesh", "from=481,0,177", "to=591,185,311", "origin=536.5,0,244.5", "mark=twilightforest:ur_ghast_boss_spawner", "out=src/模型/场景/幽冥高塔.网格"],
+  ["mcai", "mesh", "from=481,0,177", "to=591,185,311", "origin=536.5,0,244.5", "mark=twilightforest:ur_ghast_boss_spawner", "merge=0", "out=src/模型/场景/幽冥高塔.网格"],
 ]
 ["sourcing"."artifacts"]
 "网格/幽冥高塔/图集" = "src/模型/场景/幽冥高塔.网格.png"
@@ -2377,11 +2376,10 @@
 "displayName" = "极光宫殿网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-482,226,478.5", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],
-  ["mcai", "mesh", "from=-534,0,436", "to=-431,196,520", "origin=-482,0,478.5", "mark=twilightforest:snow_queen_boss_spawner", "out=src/模型/场景/极光宫殿.网格"],
+  ["mcai", "mesh", "from=-534,0,436", "to=-431,196,520", "origin=-482,0,478.5", "mark=twilightforest:snow_queen_boss_spawner", "merge=0", "out=src/模型/场景/极光宫殿.网格"],
 ]
 ["sourcing"."artifacts"]
 "网格/极光宫殿/图集" = "src/模型/场景/极光宫殿.网格.png"
@@ -2407,11 +2405,10 @@
 "displayName" = "雪怪洞窟网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-199.5,80,552.5", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],
-  ["mcai", "mesh", "from=-250,-8,502", "to=-150,50,602", "origin=-199.5,-8,552.5", "mark=twilightforest:alpha_yeti_boss_spawner", "out=src/模型/场景/雪怪洞窟.网格"],
+  ["mcai", "mesh", "from=-250,-8,502", "to=-150,50,602", "origin=-199.5,-8,552.5", "mark=twilightforest:alpha_yeti_boss_spawner", "merge=0", "out=src/模型/场景/雪怪洞窟.网格"],
 ]
 ["sourcing"."artifacts"]
 "网格/雪怪洞窟/图集" = "src/模型/场景/雪怪洞窟.网格.png"
