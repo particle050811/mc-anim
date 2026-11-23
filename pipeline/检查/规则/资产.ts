@@ -26,6 +26,7 @@ import { releaseLockName } from '../../分发/发布锁.ts';
 import { lacksAudioMetadata } from '../../资产/补量.ts';
 import { parseManifest } from '../../取材/清单.ts';
 import { generatedFiles, buildSourceTable, checkParticleFrames } from '../../取材/粒子帧.ts';
+import { checkBlockTableSupersets } from '../方块表超集.ts';
 
 /**
  * 搬来的代码还没改走 cue 的私有资产：import 那一行往上连着的 import 块顶上写一行「// 待迁移（私有资产）：原因」，算待迁移、不算违规。
@@ -271,6 +272,9 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
       report.错(`${relPath}：${detail}`, relPath);
     }
   }
+
+  // 作品换用的附加方块表是全局表的超集（全局已有的号、状态不变）
+  checkBlockTableSupersets(c, report, lockPair.共用);
 
   // 段声明的地形、cue 里的资产
   const registered = (c.readJson('assets/地形版本.json') ?? {}) as TerrainTable;
