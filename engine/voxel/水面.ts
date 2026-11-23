@@ -1,7 +1,7 @@
 // 水面：导出网格（lib/方块网格.tsx 半透明层里的水）和体素世界（lib/体素/材质.ts 的 水）共用同一段着色器，两条方块管线的水一个样（用户 10-01 要求两条管线颜色、材质一致）。
 // 照光影包的做法（不做平面反射：要多画一遍场景）：
 // - 波纹法线：几道不同方向、波长的正弦叠起来，只扰动朝上的水面；时间取渲染帧号（`waterSky`.时间，由 天空.tsx 的 `SkyDome` 每帧设），Remotion 乱序出帧也一样。坡度很小（最陡约 5°），远看只是细碎纹；
-// - 菲涅尔：Schlick（水 F0 = 0.02），正对着几乎透明、越斜越像镜子，封顶按天定（暮色 0.6；主世界不反射，见 `waterSky`.反射上限）；
+// - 菲涅尔：Schlick（水 F0 = 0.02），正对着几乎透明、越斜越像镜子，封顶按天定（暮色 0.6；主世界不反射，见 `waterSky`.反射上限；主世界海面那条路另算，见下面 overworldSea）；
 // - 天光反射：反射方向上的天色，就是穹顶同一套按仰角的渐变（`SkyDome` 写进 `waterSky`），不用 PMREM 环境图，同走材质色调映射，倒影和天接得上；
 // - 太阳高光：粗糙度压到 0.12，主光高光照着波纹法线落出碎亮点（逆光最明显）。
 // 接口：`水面GLSL`（片元函数）、`patchWaterShader`(shader, 判水, { sea }) 在 onBeforeCompile 里调；`waterSky` 是共用 uniform。
@@ -37,15 +37,15 @@ export const resetWaterSky = () => {
 // 起因是远处平视透出海底一圈圈台阶（原来的水只有贴图那点透明度，主世界反射封顶 0，掠射也不会变不透明）。
 // 照光影的：FFT 坡度出法线和粗糙度、Lagarde 菲涅尔、透水（视线在水里每米按衰减变暗，掠射、深水自然不透明）。
 // 水体用原版按群系染的青绿（用户 11-22 看了预览 1122-1028-主世界海面 定「用原版青绿」）；光影的散射色（深蓝）留作试看 水体: '散射'。
-// 主世界反射照旧按 waterSky.反射上限 封顶（0，见上面：用户 10-13 嫌远海被地平线的米白冲成灰白），远处不透明靠透水，不靠反射。
-// 反射（上限放开时才有，试看 反射: 0.5 之类；用户 11-22 定先做「路线 A」看对比）：反射源默认是真天图（Photon 天色图，带方位，背阳侧蓝、向阳侧亮）
+// 反射不封顶（用户 11-23 看了预览 1122-1353-主世界海面反射 定，取代 10-13 的封顶 0；这条只管海面这条路，别的主世界水照旧按 waterSky.反射上限 0）：
+// 10-13 嫌远海被地平线的米白冲成灰白，病根在反射源，不在反射本身。反射源默认是真天图（Photon 天色图，带方位，背阳侧蓝、向阳侧亮）
 // 叠上云全景（大气/云.ts 的 drawCloudPanorama），远处按 Bruneton 2010 平均：天图按坡度方差 textureGrad 取一片、菲涅尔取平均菲涅尔；
-// 当初发灰是因为反射源是 8 条按方位平均的仰角色带、掠射直接取最亮的地平线。旧色带留作试看 反射源: '色带'。太阳光路的碎光（光影那边的泊松碎光）试看 碎光: true。
+// 当初发灰是因为反射源是 8 条按方位平均的仰角色带、掠射直接取最亮的地平线。旧色带留作试看 反射源: '色带'。太阳光路的碎光（光影那边的泊松碎光）默认开（用户 11-23 定），试看 碎光: false 关；封顶试看 反射: 0～1。
 // 没照搬的：涌浪位移（体素的水是合并过的大面，没有光影那张围着镜头的细网格）、浪尖透光（靠位移的浪高）、
 // 水下画面按折射挪（这里是混合，拿不到水下那张图）、透过按通道（混合只有一个不透明度，按亮度折成一个）。
 // 只在挂了屏幕 AO（屏幕AO.tsx）的画布上开：要它第 1 遍的场景深度算海底多深；暮色天（反射上限 0.6 那条）、导出网格的水、边城水池都不走这条
-/** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7；散射色只在试看 水体: '散射' 时用），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8（只在反射上限放开时有用） */
-export const overworldSea = { windSpeed: 4, swell: 0.7, scatter: [0.0003, 0.005, 0.046] as const, attenuation: jerlovIAttenuation, reflectivity: 0.8 };
+/** 主世界海面的默认值：同 2-日落划船（风速 4、涌浪 0.7；散射色只在试看 水体: '散射' 时用），透水衰减取光影不给时的 Jerlov I；反射率取光影白天的 0.8；反射不封顶、开碎光（用户 11-23 定） */
+export const overworldSea = { windSpeed: 4, swell: 0.7, scatter: [0.0003, 0.005, 0.046] as const, attenuation: jerlovIAttenuation, reflectivity: 0.8, reflectionMax: 1, glint: true };
 type SeaTrial = { '开'?: boolean; '去重复'?: boolean | '两份'; '水体'?: '散射' | '原版'; '散射色'?: [number, number, number]; '衰减'?: [number, number, number]; '反射'?: number; '反射源'?: '天图' | '色带'; '反射云'?: boolean; '碎光'?: boolean; '风速'?: number; '涌浪'?: number };
 const seaTrial = (): SeaTrial => trialParams<SeaTrial>('主世界海面') ?? {};
 export const waterSea = {
@@ -110,7 +110,7 @@ export const prepareSea = (gl: THREE.WebGLRenderer, camera?: THREE.Camera, cloud
   const [r, g, b] = trial['散射色'] ?? overworldSea.scatter;
   waterSea.scatter.value.setRGB(r, g, b, THREE.LinearSRGBColorSpace);
   waterSea.attenuation.value.set(...(trial['衰减'] ?? overworldSea.attenuation));
-  const cap = trial['反射'] ?? waterSky.reflectionMax.value;
+  const cap = trial['反射'] ?? overworldSea.reflectionMax;
   waterSea.reflectionMax.value = cap;
   // 上限 0 时反射整个不算（着色器里按 uniform 跳过），天图、云全景都不准备
   const sky = cap > 0 && trial['反射源'] !== '色带' && atmoOn() ? skyWithMips(gl) : null;
@@ -119,7 +119,7 @@ export const prepareSea = (gl: THREE.WebGLRenderer, camera?: THREE.Camera, cloud
   const clouds = sky && camera && cloudPanorama && trial['反射云'] !== false ? cloudPanorama(gl, camera) : null;
   waterSea.cloudOn.value = clouds ? 1 : 0;
   waterSea.cloudMap.value = clouds;
-  waterSea.glint.value = trial['碎光'] ? 1 : 0;
+  waterSea.glint.value = (trial['碎光'] ?? overworldSea.glint) ? 1 : 0;
   return true;
 };
 /** 第 3 遍（画水）之前：第 1 遍的场景深度（不含水），对数深度时 log2(far + 1)；画完这帧 `endSea` 关掉，没挂屏幕 AO 的画布照原来的水 */
