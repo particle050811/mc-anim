@@ -77,7 +77,7 @@ export const debugSwitches = [
     format: '{"起"?: 0～1, "远"?: 米}',
     keys: ['起', '远'],
     files: ['engine/light/高度雾.ts'],
-    note: '「远」经 trialFarM 落到各镜头：作品/应力转动/地点/边城/6-2-5/飞越主世界.tsx、地点/基地小岛.tsx、地点/暮色新世界/超远景.ts、作品/亚波伦不放水/地点/真下界.tsx 等',
+    note: '「远」经 trialFarM 落到各镜头：作品/应力转动/场/6-基地谋划/6-2-5/飞越主世界.tsx、地点/基地小岛.tsx、地点/暮色新世界/超远景.ts、作品/亚波伦不放水/地点/真下界.tsx 等',
   },
   {
     name: '云高',
@@ -261,7 +261,7 @@ export const debugSwitches = [
     inFingerprint: false,
     readers: all,
     format: 'true（前后各 0.5 秒）或 秒数',
-    files: ['engine/light/级联阴影.ts', '作品/应力转动/地点/边城/6-2-5/飞越主世界.tsx'],
+    files: ['engine/light/级联阴影.ts', '作品/应力转动/场/6-基地谋划/6-2-5/飞越主世界.tsx'],
     pending: '标签 实验/切级跳变',
     note: '修法，没进主线（用户 11-17 定飞行镜头用航线定级）；结论和什么时候值得捡回来见 docs/地形调试.md「切级跳变调查」。标签上只有 6-2-5 飞越主世界 接了；和地形定级无关，可以单独捡',
   },

@@ -22,7 +22,7 @@ import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { BaseWorkshop } from '../../../地点/基地工坊.tsx';
 import { BaseIslandTerrain } from '../../../地点/基地小岛.tsx';
 import { overworldWindowView } from '@engine/voxel/主世界地形.ts';
-import { sheath } from '../../../地点/边城/6-2-5/飞越主世界.tsx';
+import { sheath } from '../../../场/6-基地谋划/6-2-5/飞越主世界.tsx';
 import * as choreo from './编排.ts';
 import { basePlanNear } from '../6-2-1/地形视图.ts';
 import { rad } from '@engine/core/数学.ts';
