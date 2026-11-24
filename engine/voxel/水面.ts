@@ -39,7 +39,7 @@ export const resetWaterSky = () => {
 // 水体用原版按群系染的青绿（用户 11-22 看了预览 1122-1028-主世界海面 定「用原版青绿」）；光影的散射色（深蓝）留作试看 水体: '散射'。
 // 反射不封顶（用户 11-23 看了预览 1122-1353-主世界海面反射 定，取代 10-13 的封顶 0；这条只管海面这条路，别的主世界水照旧按 waterSky.反射上限 0）：
 // 10-13 嫌远海被地平线的米白冲成灰白，病根在反射源，不在反射本身。反射源默认是真天图（Photon 天色图，带方位，背阳侧蓝、向阳侧亮）
-// 叠上云全景（大气/云.ts 的 drawCloudPanorama），远处按 Bruneton 2010 平均：天图按坡度方差 textureGrad 取一片、菲涅尔取平均菲涅尔；
+// （云全景 大气/云.ts 的 drawCloudPanorama 默认不叠，见 prepareSea），远处按 Bruneton 2010 平均：天图按坡度方差 textureGrad 取一片、菲涅尔取平均菲涅尔；
 // 当初发灰是因为反射源是 8 条按方位平均的仰角色带、掠射直接取最亮的地平线。旧色带留作试看 反射源: '色带'。太阳光路的碎光（光影那边的泊松碎光）默认开（用户 11-23 定），试看 碎光: false 关；封顶试看 反射: 0～1。
 // 没照搬的：涌浪位移（体素的水是合并过的大面，没有光影那张围着镜头的细网格）、浪尖透光（靠位移的浪高）、
 // 水下画面按折射挪（这里是混合，拿不到水下那张图）、透过按通道（混合只有一个不透明度，按亮度折成一个）。
@@ -143,7 +143,9 @@ export const prepareSea = (gl: THREE.WebGLRenderer, scene: THREE.Object3D, camer
   const sky = cap > 0 && trial['反射源'] !== '色带' && atmoOn() ? skyWithMips(gl) : null;
   waterSea.skyOn.value = sky ? 1 : 0;
   waterSea.skyMap.value = sky;
-  cloudsWanted = sky !== null && trial['反射云'] !== false;
+  // 反射里的云默认不画（用户 11-24 定）：浪把云平均成水面一点点明暗，四个镜头并排看不出差别，看得见海的帧每帧省约 17 ms；
+  // 要镜子一样平的水映出整块云的镜头再在那一段用试看 反射云: true 打开
+  cloudsWanted = sky !== null && trial['反射云'] === true;
   waterSea.glint.value = (trial['碎光'] ?? overworldSea.glint) ? 1 : 0;
   return true;
 };
