@@ -41,7 +41,7 @@ import { aoPassUniform } from './材质.ts';
 import { aoSkippedForMask } from './调试.tsx';
 import { postFxRenderers } from '../post/后期.tsx';
 import { midPassesOf, sceneDepthNeeded, type MidPassContext } from './中间步骤.ts';
-import { prepareSea, bindSeaDepth, endSea } from './水面.ts';
+import { prepareSea, bindSeaDepth, prepareSeaClouds, endSea } from './水面.ts';
 import { toggleShaderMacro } from '../core/着色宏.ts';
 import { rasterCompatible, toggleRasterMacro, reverseCompare, reverseCoeffs, toReverseProjection, analyticOffset } from '../core/光栅深度.ts';
 
@@ -422,8 +422,8 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       rt.dispose(); // 采样数变了 three 不会自己重建
     }
 
-    // 主世界海面（水面.ts 的 waterSea）：FFT 先算到这一刻，第 3 遍画水时读第 1 遍的场景深度
-    const sea = prepareSea(gl, camera, drawCloudPanorama);
+    // 主世界海面（水面.ts 的 waterSea）：这一帧挑得到海面网格才备，FFT 先算到这一刻，第 3 遍画水时读第 1 遍的场景深度
+    const sea = prepareSea(gl, scene, camera);
 
     // 收集材质
     saved.length = 0;
@@ -642,7 +642,12 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       }
 
       // 第 3 遍：半透明的接着画，不清屏、不重画阴影
-      if (sea) bindSeaDepth(depthTex, gl.capabilities.logarithmicDepthBuffer, cam, width, height);
+      if (sea) {
+        bindSeaDepth(depthTex, gl.capabilities.logarithmicDepthBuffer, cam, width, height);
+        // 反射的云全景按第 1 遍深度判这帧有没有海面像素再画（水面.ts 的 prepareSeaClouds）
+        prepareSeaClouds(gl, scene, camera, saved, drawCloudPanorama);
+        gl.setRenderTarget(target);
+      }
       gl.autoClearColor = gl.autoClearDepth = gl.autoClearStencil = false;
       gl.shadowMap.autoUpdate = false;
       let any = false;

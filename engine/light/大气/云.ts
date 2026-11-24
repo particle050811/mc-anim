@@ -945,10 +945,13 @@ export const drawPhotonClouds = (ctx: MidPassContext) => {
 // 同 Photon 画进天图（program/d0_sky_map 的 draw_sky 连云一起画进 colortex4，反射取它）：上半球按方位、√仰角正弦展开成一张 1024×256（场景坐标，
 // u 同天色图、v = √z，地平线附近行密），带 mip，水面按坡度方差 textureGrad 取。站在镜头正下方的海平面上看（反射光从海面出发；镜头飞在云上时也映得出脚下的云）。
 // 出色：线性的散射光（乘曝光）、预乘，a = 不透明度；水面 天 ×（1 − a）+ rgb，同穹顶前的合成。
-// 图只由这帧的 uniform 定：按全部 uniform 的值记一个键，键一样就沿用上一张，键不一样就重画，所以沿用与否不改画面、乱序出帧照样一样。
-// 风的位移（pcWind）在键里：开风时场钟每帧在走，镜头不动的段也每帧重画；关风（试看）时位移恒为 0，镜头不动就沿用
+// 每帧重画（只由这帧的 uniform 和海面标记定，乱序出帧照样一样）：以前按全部 uniform 记键、键一样沿用上一张，
+// 云随风以后开风时键每帧都变，海面标记又是显卡上的值进不了键，就不留了（只剩试看关风、镜头不动时多画）
 const PANO_W = 1024, PANO_H = 256;
-const PANO_MAIN = /* glsl */ `void main() {
+const PANO_MAIN = /* glsl */ `uniform sampler2D uGate;
+void main() {
+  // 海面标记（水面.ts 的 prepareSeaClouds）：这一帧没有海面像素，这张图没人取，不步进
+  if ( texelFetch( uGate, ivec2( 0 ), 0 ).r < 0.5 ) { oCol = vec4( 0.0 ); return; }
   vec2 uv = gl_FragCoord.xy / uSize;
   float az = ( uv.x - 0.5 ) * 6.2831853;
   float z = uv.y * uv.y;
@@ -965,23 +968,14 @@ const PANO_MAIN = /* glsl */ `void main() {
 // 画了 Photon 云的画布（PhotonClouds 登记了云这一遍的）：别的画布没有云的设置，不画全景
 const cloudCanvases = new WeakMap<THREE.WebGLRenderer, number>();
 let panoPass: { mat: THREE.ShaderMaterial; scene: THREE.Scene; eye: THREE.PerspectiveCamera } | null = null;
-const panoTargets = new WeakMap<THREE.WebGLRenderer, { rt: THREE.WebGLRenderTarget; key: string }>();
-const uniformSig = (v: unknown): string => {
-  if (v === null || v === undefined) return '-';
-  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') return String(v);
-  if (v instanceof THREE.Texture) return v.uuid;
-  if (Array.isArray(v)) return v.map(uniformSig).join(',');
-  if (ArrayBuffer.isView(v)) return Array.from(v as Float32Array).join(',');
-  const o = v as { toArray?: () => number[] };
-  if (typeof o.toArray === 'function') return o.toArray().join(',');
-  return Object.values(v as object).map(uniformSig).join(',');
-};
-/** 画（或沿用）这帧水面反射的云全景；这块画布没画 Photon 云、试看关了云时返回 null。cam：主镜头。会改渲染目标，调完自己设回 */
-export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera): THREE.Texture | null => {
+const panoTargets = new WeakMap<THREE.WebGLRenderer, { rt: THREE.WebGLRenderTarget }>();
+/** 画这帧水面反射的云全景；这块画布没画 Photon 云、试看关了云时返回 null。cam：主镜头；gate：海面标记（1×1，0 = 这帧没有海面像素，全景整张写 0）。
+ *  会改渲染目标，调完自己设回 */
+export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera, gate: THREE.Texture): THREE.Texture | null => {
   if (!(cloudCanvases.get(gl) ?? 0) || !photonCloudsOn() || trialOff('云') || !atmosphere.clouds || !atmosphere.sky) return null;
   if (!panoPass) {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { ...atmoUniforms, ...cloudUniforms, uStrip: { value: new THREE.Vector2(-1, 1) }, atmoSky: { value: null }, uSize: { value: new THREE.Vector2(PANO_W, PANO_H) }, uExposure: { value: 1 } },
+      uniforms: { ...atmoUniforms, ...cloudUniforms, uStrip: { value: new THREE.Vector2(-1, 1) }, atmoSky: { value: null }, uSize: { value: new THREE.Vector2(PANO_W, PANO_H) }, uExposure: { value: 1 }, uGate: { value: null } },
       vertexShader: VS,
       fragmentShader: FS.slice(0, FS.indexOf('void main() {')) + PANO_MAIN,
       glslVersion: THREE.GLSL3,
@@ -1002,7 +996,7 @@ export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera): T
     rt.texture.colorSpace = THREE.NoColorSpace;
     // 掠射时取样的范围上下长、左右窄，开各向异性，不按长边把方位也糊掉
     rt.texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
-    panoTargets.set(gl, (st = { rt, key: '' }));
+    panoTargets.set(gl, (st = { rt }));
   }
   const { mat, scene, eye } = panoPass;
   cam.updateWorldMatrix(true, false);
@@ -1012,8 +1006,7 @@ export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera): T
   updateCloudUniforms(eye);
   mat.uniforms.atmoSky.value = atmosphere.sky;
   mat.uniforms.uExposure.value = settings.exposure;
-  const key = Object.entries(mat.uniforms).map(([k, u]) => `${k}=${uniformSig(u.value)}`).join(';');
-  if (st.key === key) return st.rt.texture;
+  mat.uniforms.uGate.value = gate;
   const target = gl.getRenderTarget();
   const ac = gl.autoClear;
   gl.autoClear = false;
@@ -1027,7 +1020,6 @@ export const drawCloudPanorama = (gl: THREE.WebGLRenderer, cam: THREE.Camera): T
   st.rt.texture.generateMipmaps = true;
   gl.autoClear = ac;
   gl.setRenderTarget(target);
-  st.key = key;
   return st.rt.texture;
 };
 

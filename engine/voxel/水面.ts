@@ -96,11 +96,38 @@ const skyWithMips = (gl: THREE.WebGLRenderer) => {
   }
   return skyMip.tex;
 };
-/** 屏幕 AO 每帧第 1 遍之前调：主世界就把 FFT 算到这一刻、填好 uniform，返回这帧开不开（开了还要 `bindSeaDepth`）。会改渲染目标，调完自己设回。
- *  camera、cloudPanorama（大气/云.ts 的 drawCloudPanorama，从屏幕AO 传进来，免得这里引云那一堆）：反射放开、反射源是天图时画云全景用 */
-export const prepareSea = (gl: THREE.WebGLRenderer, camera?: THREE.Camera, cloudPanorama?: (gl: THREE.WebGLRenderer, cam: THREE.Camera) => THREE.Texture | null): boolean => {
+// 这一帧 three 会不会画到海面：照它每次 render 开头的挑法（物体链可见、层、视锥对包围球）找挂着海面材质（userData.sea，材质.ts 的水）的网格，
+// 一块都挑不到就整个不备海面（FFT、标记、云全景都不做）。被房子、山挡住的还算挑得到，那种由下面 `prepareSeaClouds` 的标记按深度判。
+// 只看这一帧的场景和镜头，跳着渲、单出静帧一样；用的是 Frustum.intersectsObject，不走网格的 intersectsFrustum（那个碰到就传顶点）
+const seaFrustum = new THREE.Frustum();
+const seaProjScreen = new THREE.Matrix4();
+const seaInView = (scene: THREE.Object3D, camera: THREE.Camera) => {
+  // 和 three 的 render 开头一样先更新矩阵（render 里还会再更新一次，结果相同）
+  if ((scene as THREE.Scene).matrixWorldAutoUpdate) scene.updateMatrixWorld();
+  if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
+  seaProjScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  seaFrustum.setFromProjectionMatrix(seaProjScreen, THREE.WebGLCoordinateSystem, camera.reversedDepth);
+  const visit = (obj: THREE.Object3D): boolean => {
+    if (!obj.visible) return false;
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && obj.layers.test(camera.layers)) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (materials.some((m) => m.visible && m.userData.sea) && (!obj.frustumCulled || seaFrustum.intersectsObject(obj))) return true;
+    }
+    return obj.children.some(visit);
+  };
+  return visit(scene);
+};
+// 这一帧反射要不要云（prepareSea 定，prepareSeaClouds 用）
+let cloudsWanted = false;
+/** 屏幕 AO 每帧第 1 遍之前调：主世界、这一帧挑得到海面网格就把 FFT 算到这一刻、填好 uniform，返回这帧开不开（开了还要 `bindSeaDepth`、`prepareSeaClouds`）。
+ *  会改渲染目标，调完自己设回。云全景留到第 3 遍前由 `prepareSeaClouds` 按标记画 */
+export const prepareSea = (gl: THREE.WebGLRenderer, scene: THREE.Object3D, camera: THREE.Camera): boolean => {
   const trial = seaTrial();
-  if (!seaWanted || trial['开'] === false) return false;
+  waterSea.cloudOn.value = 0;
+  waterSea.cloudMap.value = null;
+  cloudsWanted = false;
+  if (!seaWanted || trial['开'] === false || !seaInView(scene, camera)) return false;
   const target = gl.getRenderTarget();
   const sim = prepareFftSea(gl, waterSky.time.value, trial['风速'] ?? overworldSea.windSpeed, trial['涌浪'] ?? overworldSea.swell);
   gl.setRenderTarget(target);
@@ -116,11 +143,150 @@ export const prepareSea = (gl: THREE.WebGLRenderer, camera?: THREE.Camera, cloud
   const sky = cap > 0 && trial['反射源'] !== '色带' && atmoOn() ? skyWithMips(gl) : null;
   waterSea.skyOn.value = sky ? 1 : 0;
   waterSea.skyMap.value = sky;
-  const clouds = sky && camera && cloudPanorama && trial['反射云'] !== false ? cloudPanorama(gl, camera) : null;
-  waterSea.cloudOn.value = clouds ? 1 : 0;
-  waterSea.cloudMap.value = clouds;
+  cloudsWanted = sky !== null && trial['反射云'] !== false;
   waterSea.glint.value = (trial['碎光'] ?? overworldSea.glint) ? 1 : 0;
   return true;
+};
+
+// ---------- 海面标记：这一帧深度测试后还剩不剩海面像素 ----------
+// 云全景（1024×256 的云步进）随云风每帧都要重画，城里、屋里、竖井里海面网格在视野里却全被挡住的帧也画，白花约 17 ms（docs/渲染性能.md「海面按需」，用户 11-23 同意做）。
+// 做法：第 1 遍的场景深度有了以后，把海面网格用一个只比深度的着色器全分辨率画一遍（不写颜色以外的东西），没被挡住的像素写 1，再每 8×8 取大缩到 1×1；
+// 云全景的着色器读这一格，是 0 就整张写 0 不步进（这张图这一帧没人取）。全在显卡上，不读回 CPU，不等显卡。
+// 判得宽：深度留 0.1% + 1 厘米的余量、两面都画、花草这类不进第 1 遍深度的不算遮挡，只会多画全景，不会少画。
+const FLAG_VS = /* glsl */ `
+out float vViewZ;
+void main() {
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewZ = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+// 场景深度的解法同海面着色器（waterSeaDepth 那段）：对数深度时 exp2(d·log2(far+1)) − 1，否则按透视反算；深度 1 是天，算没挡
+const FLAG_FS = /* glsl */ `
+uniform sampler2D waterSeaDepth;
+uniform float waterSeaLog;
+uniform float waterSeaLogFar;
+uniform vec2 waterSeaNearFar;
+uniform vec2 waterSeaRes;
+in float vViewZ;
+out vec4 oFlag;
+void main() {
+  float d = texture(waterSeaDepth, gl_FragCoord.xy / waterSeaRes).r;
+  float n = waterSeaNearFar.x, f = waterSeaNearFar.y;
+  float sceneZ = waterSeaLog > 0.5 ? exp2(d * waterSeaLogFar) - 1.0 : n * f / (f - d * (f - n));
+  if (d < 1.0 && vViewZ > sceneZ * 1.001 + 0.01) discard;
+  oFlag = vec4(1.0);
+}`;
+const REDUCE_VS = /* glsl */ `
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const REDUCE_FS = /* glsl */ `
+uniform sampler2D src;
+uniform ivec2 srcSize;
+out vec4 oFlag;
+void main() {
+  ivec2 base = ivec2(gl_FragCoord.xy) * 8;
+  float m = 0.0;
+  for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+    ivec2 p = base + ivec2(i, j);
+    if (p.x < srcSize.x && p.y < srcSize.y) m = max(m, texelFetch(src, p, 0).r);
+  }
+  oFlag = vec4(m);
+}`;
+type FlagPass = { flagMat: THREE.ShaderMaterial; reduceMat: THREE.ShaderMaterial; quadScene: THREE.Scene; quadCam: THREE.Camera };
+let flagPass: FlagPass | null = null;
+const flagTargets = new WeakMap<THREE.WebGLRenderer, THREE.WebGLRenderTarget[]>();
+const flagTarget = (w: number, h: number) =>
+  new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+const getFlagPass = (): FlagPass => {
+  if (flagPass) return flagPass;
+  const flagMat = new THREE.ShaderMaterial({
+    uniforms: { waterSeaDepth: waterSea.depth, waterSeaLog: waterSea.logDepth, waterSeaLogFar: waterSea.logFar, waterSeaNearFar: waterSea.nearFar, waterSeaRes: waterSea.resolution },
+    vertexShader: FLAG_VS,
+    fragmentShader: FLAG_FS,
+    glslVersion: THREE.GLSL3,
+    side: THREE.DoubleSide,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+    toneMapped: false,
+  });
+  const reduceMat = new THREE.ShaderMaterial({
+    uniforms: { src: { value: null }, srcSize: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: REDUCE_VS,
+    fragmentShader: REDUCE_FS,
+    glslVersion: THREE.GLSL3,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+    toneMapped: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), reduceMat);
+  quad.frustumCulled = false;
+  const quadScene = new THREE.Scene();
+  quadScene.add(quad);
+  return (flagPass = { flagMat, reduceMat, quadScene, quadCam: new THREE.Camera() });
+};
+const clearColor = new THREE.Color();
+// materials：场景里全部材质和这一帧本来的可见（屏幕AO 的 saved）；这期间只留海面材质可见，画完设回
+const drawSeaFlag = (gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, materials: { m: THREE.Material; visible: boolean }[], width: number, height: number): THREE.Texture => {
+  const { flagMat, reduceMat, quadScene, quadCam } = getFlagPass();
+  let chain = flagTargets.get(gl);
+  if (!chain || chain[0]!.width !== width || chain[0]!.height !== height) {
+    chain?.forEach((t) => t.dispose());
+    chain = [flagTarget(width, height)];
+    for (let w = width, h = height; w > 1 || h > 1; ) {
+      w = Math.ceil(w / 8);
+      h = Math.ceil(h / 8);
+      chain.push(flagTarget(w, h));
+    }
+    flagTargets.set(gl, chain);
+  }
+  const target = gl.getRenderTarget();
+  gl.getClearColor(clearColor);
+  const clearAlpha = gl.getClearAlpha();
+  const { background, overrideMaterial } = scene;
+  // 阴影图不能重画：这时只有海面可见，重画出的阴影图缺了地形，第 3 遍的水会照它
+  const shadowAuto = gl.shadowMap.autoUpdate;
+  gl.shadowMap.autoUpdate = false;
+  for (const e of materials) e.m.visible = e.visible && e.m.userData.sea === true;
+  try {
+    gl.setRenderTarget(chain[0]!);
+    gl.setClearColor(0x000000, 0);
+    gl.clear(true, false, false);
+    scene.background = null;
+    scene.overrideMaterial = flagMat;
+    gl.render(scene, camera);
+  } finally {
+    scene.background = background;
+    scene.overrideMaterial = overrideMaterial;
+    for (const e of materials) e.m.visible = e.visible;
+    gl.setClearColor(clearColor, clearAlpha);
+    gl.shadowMap.autoUpdate = shadowAuto;
+  }
+  for (let k = 1; k < chain.length; k++) {
+    reduceMat.uniforms.src!.value = chain[k - 1]!.texture;
+    (reduceMat.uniforms.srcSize!.value as THREE.Vector2).set(chain[k - 1]!.width, chain[k - 1]!.height);
+    gl.setRenderTarget(chain[k]!);
+    gl.render(quadScene, quadCam);
+  }
+  gl.setRenderTarget(target);
+  return chain[chain.length - 1]!.texture;
+};
+
+/** 第 3 遍之前、`bindSeaDepth` 之后调：反射要云时画海面标记，再按标记画云全景（标记是 0 时全景整张写 0）。会改渲染目标，调完自己设回。
+ *  cloudPanorama：大气/云.ts 的 drawCloudPanorama（从屏幕AO 传进来，免得这里引云那一堆）；materials 同 drawSeaFlag */
+export const prepareSeaClouds = (
+  gl: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  materials: { m: THREE.Material; visible: boolean }[],
+  cloudPanorama: (gl: THREE.WebGLRenderer, cam: THREE.Camera, gate: THREE.Texture) => THREE.Texture | null,
+) => {
+  if (!cloudsWanted) return;
+  const res = waterSea.resolution.value;
+  const flag = drawSeaFlag(gl, scene, camera, materials, res.x, res.y);
+  const clouds = cloudPanorama(gl, camera, flag);
+  waterSea.cloudOn.value = clouds ? 1 : 0;
+  waterSea.cloudMap.value = clouds;
 };
 /** 第 3 遍（画水）之前：第 1 遍的场景深度（不含水），对数深度时 log2(far + 1)；画完这帧 `endSea` 关掉，没挂屏幕 AO 的画布照原来的水 */
 export const bindSeaDepth = (depth: THREE.Texture, logDepth: boolean, camera: THREE.PerspectiveCamera, width: number, height: number) => {
