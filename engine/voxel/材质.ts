@@ -187,7 +187,11 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
   else if (materialClass !== '水') {
     mat.userData.screenAo = '压暗';
     mat.userData.aoByAlpha = true;
-  } else mat.userData.waterLevel = true;
+  } else {
+    mat.userData.waterLevel = true;
+    // 编进了主世界海面（patchWaterShader 的 sea）：屏幕AO 按这个查这一帧画不画得到海（水面.ts 的 prepareSea）
+    mat.userData.sea = true;
+  }
   orderInGroup(mat, materialClassGroups, materialClasses.indexOf(materialClass), materialClasses.length);
   mats.set(materialClass, mat);
   return mat;
