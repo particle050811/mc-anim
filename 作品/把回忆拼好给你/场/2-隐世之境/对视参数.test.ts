@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makePerspectiveCamera, projectToPage, zUpToThree } from '@库/界面/投影.ts';
 import { pixelFont } from '../../界面/像素字.ts';
-import { mainHallDoors } from '../../地点/隐世之境主厅门数据.ts';
+import { mainHallDoors } from './隐世之境主厅门数据.ts';
 import { coverBoxFits, coverPointFits, coverChatBox } from './封面.ts';
 import { liYing, headTurnRange, bubbleText } from './参数.ts';
 import { eyeContactFraming, eyeContactBubble, eyeContactFoot, eyeContactFov, coverLine, coverBigText, movieChatWidth, chatAgeTick, type EyeContactVersion } from './对视参数.ts';

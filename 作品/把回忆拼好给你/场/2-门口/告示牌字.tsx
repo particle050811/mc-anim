@@ -6,7 +6,7 @@
 // 先八个方向各偏一个字像素画一遍描边色（黑字用 #F0EBCC，别的颜色是字色 × 0.4），再画字。汉字笔画细，描边会把笔画缝填满（用户 10-24 嫌「字怎么这么脏」）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { signSize } from './告示牌.tsx';
+import { signSize } from '../../地点/告示牌.tsx';
 import { signGlyphTable } from './告示牌字表.ts';
 
 /** 一个字像素几个画布像素 */

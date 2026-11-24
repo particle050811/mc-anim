@@ -9,10 +9,10 @@
 // 东墙外（第 12 句末镜头横移出屋才看得见）只铺最前一排草地，往里接 场/2-门口/林间门口.tsx 的林间背景（同门口身后那片地）。
 import type React from 'react';
 import { BlockAssembly, type PlacedBlock } from '@engine/model/方块拼搭.tsx';
-import { Bed } from '../物品/床.tsx';
-import { MaidBed } from '../物品/女仆床.tsx';
+import { Bed } from '../../物品/床.tsx';
+import { MaidBed } from '../../物品/女仆床.tsx';
 import { bedroom, bedroomWalls, gridOrigin } from './小木屋卧室布局.ts';
-import { entranceBrightness } from './门口小木屋.tsx';
+import { entranceBrightness } from '../../地点/门口小木屋.tsx';
 
 export { bedroom, bedroomWalls, gridOrigin };
 

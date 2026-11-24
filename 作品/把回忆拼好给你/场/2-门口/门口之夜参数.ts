@@ -128,7 +128,7 @@ export const openingSceneShot: ContinuousShot = { N: line8ShotCount, center: lin
 /** 让：种树苗前镜头在 N 16 往左平移多少格。开场那一镜树苗那格（x −5.5～−4.5）有一半在画框外（核查 10-24 嫌树苗在画框边上），
  *  让 1.5 格以后树苗离画框左边 1 格（Agent 暂定） */
 const yieldCells = 1.5;
-/** 牌子特写：N 84（12 的倍数：牌上 unihex 一个点 7 个成片像素，见 地点/告示牌字.tsx），一屏 1.9 × 1.07 格，一个字 112 像素高（手机 390 宽上 17 像素） */
+/** 牌子特写：N 84（12 的倍数：牌上 unihex 一个点 7 个成片像素，见 场/2-门口/告示牌字.tsx），一屏 1.9 × 1.07 格，一个字 112 像素高（手机 390 宽上 17 像素） */
 export const signNearCount = 84;
 /** 跟火箭、看烟花、落回门口都是 N 12：一屏 13.3 × 7.5 格，一朵小球烟花（半径 1.7～2.5 格）放得下，顶上歌词那条让开 */
 export const farCount = 12;

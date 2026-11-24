@@ -2,17 +2,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { signWords } from '../场/2-门口/参数.ts';
+import { signWords } from './参数.ts';
 import { signGlyphTable } from './告示牌字表.ts';
 
-const workRoot = path.resolve(import.meta.dirname, '..');
-const copyText = fs.readFileSync(path.join(workRoot, '地点', '告示牌字文案.txt'), 'utf8');
+const sceneDir = import.meta.dirname;
+const copyText = fs.readFileSync(path.join(sceneDir, '告示牌字文案.txt'), 'utf8');
 const copyChars = new Set([...copyText.split('\n').filter((line) => line.trim() && !line.startsWith('#'))].flatMap((line) => [...line]));
 
 describe('告示牌上的字', () => {
   it('牌上写的词都在 告示牌字文案.txt 里', () => {
     const missing = signWords.flat().flatMap((word) => [...word]).filter((ch) => !copyChars.has(ch));
-    expect(missing, '换了牌上的字要把新字加进 地点/告示牌字文案.txt').toEqual([]);
+    expect(missing, '换了牌上的字要把新字加进 场/2-门口/告示牌字文案.txt').toEqual([]);
   });
 
   it('文案里的字都在字形表里', () => {

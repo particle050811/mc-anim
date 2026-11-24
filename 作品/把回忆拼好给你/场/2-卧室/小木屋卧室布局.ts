@@ -1,8 +1,8 @@
-// 小木屋卧室（地点/小木屋卧室.tsx）的布局：墙、门、床、窗在哪。纯模块，场参数、窗光、测试都从这里取。
+// 小木屋卧室（小木屋卧室.tsx）的布局：墙、门、床、窗在哪。纯模块，场参数、窗光、测试都从这里取。
 // 坐标照场景约定（Z 朝上：x 东、y 北、z 上，单位格）：卧室门那一格的中心 x = 0，地面 z = 0；剖面切在 y = 0。
 // 格 (i, j, k) 占 x ∈ [i − 0.5, i + 0.5]、y ∈ [j, j + 1]、z ∈ [k, k + 1]。
 import type { V3 } from '@engine/model/parts.tsx';
-import type { BedFacing } from '../物品/床尺寸.ts';
+import type { BedFacing } from '../../物品/床尺寸.ts';
 
 /** 方块拼搭 的原点：让格 i 的中心落在 x = i */
 export const gridOrigin: V3 = [-0.5, 0, 0];

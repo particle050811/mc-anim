@@ -1,5 +1,5 @@
 // 卧室这一场的画布：三渲二画布（平涂、正交像素机位带俯角）里放小木屋卧室和窗光，背景就是后窗里、屋外那一小截看得见的天色。
-// 角色放 children（Z 朝上，坐标同 地点/小木屋卧室布局.ts）。整片后期、歌词在段里包。
+// 角色放 children（Z 朝上，坐标同 场/2-卧室/小木屋卧室布局.ts）。整片后期、歌词在段里包。
 // 开光影时窗光不画光斑（窗光.tsx），月光、晨光由光影层从剖掉的南墙那扇窗照进来：南墙只挡光、不上画面（engine/三渲二/光影/只挡光.tsx）。
 // 结尾横移出屋（给 屋外）时，东墙外是早上的天和林间背景（同门口身后那片地，地点/林间背景.tsx）：用户 10-24 问「怎么超平坦背景 合理吗？」，
 //   原来屋外是一整块平涂的日出橙和一大片草地顶面。后窗里那块天色盖在上面、跟着横移淡掉（天亮），淡完和屋外是同一片天。
@@ -11,7 +11,7 @@ import type { Tone } from '@engine/三渲二/调子.ts';
 import { sideRig, sideProjection, type SideFraming } from '../../地点/侧剖面.tsx';
 import { SideSectionSky, type SkyColors } from '../../地点/天空.tsx';
 import { ForestBackdrop } from '../../地点/林间背景.tsx';
-import { eastWallOuterEdge, bedroom, CabinBedroom, outsideZone, doorOutsideZone } from '../../地点/小木屋卧室.tsx';
+import { eastWallOuterEdge, bedroom, CabinBedroom, outsideZone, doorOutsideZone } from './小木屋卧室.tsx';
 import { outline as defaultOutline, pixelCount } from '../../画风.ts';
 import { bedroomRes, bedroomFraming, bedroomTop, type WindowLevel } from './参数.ts';
 import { WindowLight } from './窗光.tsx';

@@ -2,7 +2,7 @@
 // 做法：受光面（后墙、地板、两张床的被面和床脚那面）切成贴图像素格，每格中心顺着光的反方向找回开口所在的那面墙，落在开口里就亮；
 //   路上被床挡住的不亮（床在光斑前面投下的影子）。她不算挡光的（她的轮廓是斜的，方盒子影子反倒假；影子落在她身后，剖面里多半被她自己挡着）。
 // 坐标照场景约定（Z 朝上：x 东、y 北、z 上，单位格）。输出每个受光面一组矩形（同一行相邻的亮格并成一条），给 窗光.tsx 画成叠在面上的薄片。
-import { bedroom, bedroomWalls } from '../../地点/小木屋卧室布局.ts';
+import { bedroom, bedroomWalls } from './小木屋卧室布局.ts';
 import { maidBedHeadboardHeight, maidBedSurfaceHeight, bedSurfaceHeight } from '../../物品/床尺寸.ts';
 
 const texelSize = 1 / 16;
