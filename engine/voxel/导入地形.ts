@@ -378,3 +378,24 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
   }, [terrain, handle]);
   return terrain;
 };
+
+/**
+ * 只给旁路读者（光体）用、画面里不挂体素世界的地形（如古城4x：画网格，光源、挡光照同一份存档烘的包算）：不等加载计划。
+ * 计划管的是体素世界每帧挑哪些区段；这里没有体素世界，区段由读者经 sectionData 现取（照样记进地形用量）
+ */
+export const useBypassTerrain = (packName: string, cutouts: LandmarkCutout[]): ImportedTerrain | null => {
+  const [terrain, setTerrain] = useState<ImportedTerrain | null>(null);
+  const [handle] = useState(() => delayRender(`导入地形（旁路）：取 ${packDir(packName)}/包.json`));
+  const released = useRef(false);
+  useEffect(() => {
+    openImportedTerrain(packName, cutouts)
+      .then(setTerrain)
+      .catch((e) => cancelRender(e));
+  }, [packName, cutouts]);
+  useEffect(() => {
+    if (!terrain || released.current) return;
+    released.current = true;
+    continueRender(handle);
+  }, [terrain, handle]);
+  return terrain;
+};
