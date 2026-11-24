@@ -49,12 +49,7 @@ export const pipelineSlot = (file: string): { layer: string | undefined; unit: s
 /**
  * 已知例外。每条写清为什么留、什么时候删；对应的边或环没了就报「例外过期」，逼着删。
  */
-export const knownCycles: { files: string[]; why: string }[] = [
-  {
-    files: ['作品/应力转动/地点/边城/6-3-2/转场.ts', '作品/应力转动/地点/边城/6-3-下坠/编排/机位.ts'],
-    why: '6-3-2 转场推完的镜头要接上下坠的俯冲跟拍（机位.ts 取 diveCam），转场又用下坠机位的 Cam 类型；这两处属于 场/段 的东西还压在 地点/边城 下面，另有人在改。地点/ 搬回各自的 场/段 目录时把 Cam 类型和共用的镜头算式拆到下层，删掉这一条',
-  },
-];
+export const knownCycles: { files: string[]; why: string }[] = [];
 export const knownCoreEdges: { from: string; to: string; why: string }[] = [
   {
     from: 'engine/core/拼段.tsx',

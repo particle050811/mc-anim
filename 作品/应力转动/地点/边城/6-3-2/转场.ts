@@ -8,14 +8,13 @@
 import * as THREE from 'three';
 import type { V3 } from '@engine/model/parts.tsx';
 import { ponderScreen } from '@库/界面/思索界面.tsx';
-import type { Cam } from '../6-3-下坠/编排/机位.ts';
 import type { PonderPerspective } from '@库/界面/思索场景.tsx';
 import { liYing } from '../6-3-下坠/编排/李樱.ts';
 import { segTable, tick, physicalTime } from '../6-3-下坠/时间线.ts';
 import { cues, figureAt, figureRef, sceneCenter, pixelsPerBlock, viewRotation, toGame, toScene } from './编排.ts';
 import { uiOpen } from './台词.ts';
 import { smoothstep01, lerp } from '@engine/core/数学.ts';
-import { lensToFov } from '@engine/core/机位.ts';
+import { lensToFov, type Cam } from '@engine/core/机位.ts';
 const logLerp = (a: number, b: number, k: number) => Math.exp(lerp(Math.log(a), Math.log(b), k));
 
 export const fadeOutSec = 5 / 12;
