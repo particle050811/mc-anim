@@ -19,7 +19,7 @@ import { MagicalWineFoxEx, type HeldItem } from '@库/角色/魔法酒狐新动�
 import { PortalParticles } from '@库/特效/传送粒子.tsx';
 import { fps, aspect } from '../../分镜/时间.ts';
 import { segmentWindow, events as mainCutEvents } from '../../分镜/正片第13至14句.ts';
-import { SignPixelText } from '../../地点/告示牌字.tsx';
+import { SignPixelText } from './告示牌字.tsx';
 import { photoWallCells, HandHeldMapArt } from '../../地点/照片墙.tsx';
 import { entrance } from '../../地点/门口小木屋.tsx';
 import { groupPhoto } from '../../特效/合照.ts';

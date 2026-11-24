@@ -5,7 +5,7 @@ import { lightTier, lightState, LiYingState, herTone, frameCount, smoothPose, en
 import { serverToneAt } from './场/2-门口/分屏参数.ts';
 import { fps, legacyFrameSec, mainCutEvents, SegmentWindow, lineAt } from './分镜.ts';
 import { sideProjection } from './地点/侧剖面.tsx';
-import { bedroom, bedroomWalls } from './地点/小木屋卧室布局.ts';
+import { bedroom, bedroomWalls } from './场/2-卧室/小木屋卧室布局.ts';
 import * as params from './场/2-卧室/参数.ts';
 import { sitBedEdgeSkeleton, smoothHandPose } from './场/2-卧室/姿势.ts';
 import { lightSpot, bedroomLitSurfaces, bedroomOpenings } from './场/2-卧室/光斑.ts';

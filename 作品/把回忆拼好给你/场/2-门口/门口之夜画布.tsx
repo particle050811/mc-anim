@@ -27,7 +27,7 @@ import { events as mainCutEvents } from '../../分镜/正片第9至11句.ts';
 import { sideRig, sideProjection } from '../../地点/侧剖面.tsx';
 import { SideSectionSky } from '../../地点/天空.tsx';
 import { Signboard } from '../../地点/告示牌.tsx';
-import { SignPixelText } from '../../地点/告示牌字.tsx';
+import { SignPixelText } from './告示牌字.tsx';
 import { cherryTreeBlocks } from '../../地点/樱花树.ts';
 import { photoWallCells } from '../../地点/照片墙格.ts';
 import { BehindHouseVista } from '../../地点/屋后远景.tsx';

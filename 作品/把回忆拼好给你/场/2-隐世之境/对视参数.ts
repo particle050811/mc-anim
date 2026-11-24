@@ -19,7 +19,7 @@ export const eyeContactSec = mainCutEvents.reunionGaze.sec;
 export const chatAgeTick = ((mainCutEvents.reunionGaze.frame - mainCutEvents.rejoinGame.frame) / fps) * 20;
 
 /** 你站在哪（脚底）：参数.ts 门口机位的 y（−10.5），往屋里（东）挪 0.1 格，还在西门门洞那一格里。
- *  玩家碰撞箱 0.6 宽，北沿到 −10.2，碰不到开着的西门门扇（y −10.1875 以北，地点/隐世之境主厅门数据.ts），原版站得到这里 */
+ *  玩家碰撞箱 0.6 宽，北沿到 −10.2，碰不到开着的西门门扇（y −10.1875 以北，场/2-隐世之境/隐世之境主厅门数据.ts），原版站得到这里 */
 export const eyeContactFoot: Vec3 = [6.9, -10.5, 0];
 
 /** 竖直视角（度）：40，比原版默认 70 收窄（原版视角设置能拉到 30～110，游戏里调得出来）。

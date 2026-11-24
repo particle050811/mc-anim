@@ -22,7 +22,7 @@ import { MagicalWineFoxEx } from '@库/角色/魔法酒狐新动作组件.tsx';
 import type { MagicalWineFoxExPose } from '@库/角色/魔法酒狐新动作.ts';
 import { fps, aspect } from '../../分镜/时间.ts';
 import { gridOrigin, entrance } from '../../地点/门口小木屋.tsx';
-import { SignPixelText } from '../../地点/告示牌字.tsx';
+import { SignPixelText } from './告示牌字.tsx';
 import { cherryTreeBlocks } from '../../地点/樱花树.ts';
 import { MoonBellLily } from '../../物品/月铃兰.tsx';
 import { RealCanvas } from '../../现实/画布.tsx';
