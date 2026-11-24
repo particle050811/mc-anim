@@ -11,13 +11,13 @@
       "manifestSha256": "677b0669ed822f59ea8c09399aaf73c1a3c1f72035658b2e8a28d4c2d8e16f1b"
     },
     "主世界-116-存档": {
-      "version": "dc78cd2b5f0f",
+      "version": "6f92a49a7250",
       "source": "取材服务端-主世界 主世界-116 存档的 RX 11～82、RZ -20～2（岛、边城、航线三批的外接矩形），anim world bake 烘焙",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 28,
-      "size": 310183421,
-      "manifestSha256": "24d2a51fcc84954aa528c1a8fb6fc3173689fafff13575e5e8e1eb5fbf221034"
+      "size": 314510054,
+      "manifestSha256": "3a61c1b848c6748d94865ebcb11088e6cd081152405090ad80f8f2462a31e745"
     },
     "主世界-116-远景": {
       "version": "458f3b1c5245",
