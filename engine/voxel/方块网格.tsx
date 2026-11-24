@@ -158,7 +158,7 @@ const disposeMeshes = (meshes: THREE.Mesh[]) => {
 export const fromGame = ([x, y, z]: number[]): V3 => [x, -z, y];
 
 // 工人展开好的顶点数组（方块网格展开.ts）建成 three 网格：材质按层定，unlit 不受光照（自发光的传送门表面、力场），under 垫在自发光表面下面先画
-const toThree = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base: tex }: AtlasTextures) =>
+const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base: tex }: AtlasTextures) =>
   expanded.map(({ layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx }) => {
     const layer = info.layers[li];
     const geom = new THREE.BufferGeometry();
@@ -283,7 +283,7 @@ export const BlockMesh: React.FC<{
     let alive = true;
     buildMeshInPool(info, bin, key, params, glow, fullbright)
       .then((expanded) => {
-        if (alive) setBuilt({ job, meshes: toThree(info, expanded, acquireAtlas(atlas)) });
+        if (alive) setBuilt({ job, meshes: meshesFromArrays(info, expanded, acquireAtlas(atlas)) });
       })
       .catch((e) => cancelRender(e));
     return () => {
