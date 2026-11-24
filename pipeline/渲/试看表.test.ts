@@ -1,7 +1,8 @@
 // 试看表的核对（试看表.ts）、still --trial 的分组（试看组.ts）
 import { describe, expect, it } from 'vitest';
 import { checkTrialTable, trialShortName, formatSwitchTable } from './试看表.ts';
-import { parseTrialGroups, trialSuffix } from './试看组.ts';
+import { parseTrialGroups, splitTrialName, trialParamLine, trialSuffix } from './试看组.ts';
+import { contactTile } from './试看静帧.ts';
 
 describe('试看表', () => {
   it('不认识的键、子键、「关」的项当场报错；占位名只提醒', () => {
@@ -50,5 +51,32 @@ describe('still --trial 分组', () => {
     expect(() => parseTrialGroups(['{"关": ["云"]}', '{"关": ["云"]}'], false, {})).toThrow(/参数一样/);
     expect(() => parseTrialGroups(['{雾曲线'], false, {})).toThrow(/JSON/);
     expect(() => parseTrialGroups(['{"terrain": ["x"]}'], false, {})).toThrow(/没登记/);
+  });
+
+  it('起名：<名字>=<JSON>，以 { 或 [ 开头的整个是 JSON；名字里可以有 = 和空格', () => {
+    expect(splitTrialName('{"关": ["云"]}')).toEqual({ json: '{"关": ["云"]}' });
+    expect(splitTrialName(' [{"关": ["云"]}]')).toEqual({ json: ' [{"关": ["云"]}]' });
+    expect(splitTrialName('旧浪（main 现在）={"主世界海面":{"谱":"旧"}}')).toEqual({ name: '旧浪（main 现在）', json: '{"主世界海面":{"谱":"旧"}}' });
+    expect(splitTrialName('风速=8 m/s = {"关": ["云"]}')).toEqual({ name: '风速=8 m/s', json: ' {"关": ["云"]}' });
+    expect(() => splitTrialName('没有 JSON')).toThrow(/<名字>=<JSON>/);
+    expect(() => splitTrialName(' ={"关": ["云"]}')).toThrow(/名字是空的/);
+  });
+
+  it('起了名：文件名用名字（不安全字符换 _），基准也能起名；没起名的照旧用短名', () => {
+    const g = parseTrialGroups(['旧浪（main 现在）={"雾曲线": {"起": 0.8}}', '{"关": ["云"]}', 'a/b:c={"雾曲线": {"远": 12000}}'], true, {}, '现在');
+    expect(g.map((x) => trialSuffix(x))).toEqual(['-试看0-现在', '-试看1-旧浪（main_现在）', '-试看2-关=云', '-试看3-a_b_c']);
+    expect(g.map((x) => x.name)).toEqual(['现在', '旧浪（main 现在）', undefined, 'a/b:c']);
+    expect(trialParamLine(g[0]!)).toBe('不加 --trial 的参数');
+    expect(trialParamLine(g[1]!)).toBe('雾曲线.起=0.8');
+    // 接触表：起了名两行（名字、参数），没起名一行（组号、短名），和起名以前一样
+    expect(contactTile(g[1]!, 'x.png')).toEqual({ file: 'x.png', name: '1  旧浪（main 现在）', note: '雾曲线.起=0.8' });
+    expect(contactTile(g[2]!, 'y.png')).toEqual({ file: 'y.png', name: '2  关=云' });
+  });
+
+  it('起名的报错：名字重复、起名的值是数组、--baseline-name 空', () => {
+    expect(() => parseTrialGroups(['甲={"关": ["云"]}', '甲={"雾曲线": {"起": 0.8}}'], false, {})).toThrow(/名字一样/);
+    expect(() => parseTrialGroups(['现在={"关": ["云"]}'], true, {}, '现在')).toThrow(/名字一样/);
+    expect(() => parseTrialGroups(['甲=[{"关": ["云"]}]'], false, {})).toThrow(/只能是一个对象/);
+    expect(() => parseTrialGroups(['{"关": ["云"]}'], true, {}, ' ')).toThrow(/--baseline-name 是空的/);
   });
 });

@@ -70,7 +70,7 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
 };
 
 export type LaunchOpts = { gl?: RenderParamsTable['gl']; scale?: number; logLevel?: LogLevel; executable?: string };
-/** 只开 Remotion 的无头浏览器、不打包（批用预先打好的包，接触表截本地 HTML）。executable 不给就用数据根那份（浏览器.ts）；gl、scale 不给就不传 */
+/** 只开 Remotion 的无头浏览器、不打包（批用预先打好的包，拼图截本地 HTML）。executable 不给就用数据根那份（浏览器.ts）；gl、scale 不给就不传 */
 export const launchBrowser = async (o: LaunchOpts = {}): Promise<HeadlessBrowser> =>
   openBrowser('chrome', {
     ...(o.gl !== undefined ? { chromiumOptions: { gl: o.gl } } : {}),
