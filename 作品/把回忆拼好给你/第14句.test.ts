@@ -19,6 +19,7 @@ import {
   fadeStart,
   fadeEnd,
   walkTo,
+  mainHand,
 } from './场/2-门口/归隐参数.ts';
 import { colorBackRange, bell } from './场/2-门口/第15句.ts';
 import { paperSounds } from './场/2-门口/第8句参数.ts';
@@ -149,6 +150,13 @@ describe('她：挂铃 → 走进屋 → 取照 → 传送走', () => {
     expect(liYingAt(events.takePhoto.frame)!.rightHand).toBe('合照');
     expect(liYingAt(events.liYingVanishes.frame - 1)).not.toBeNull();
     for (let f = events.liYingVanishes.frame; f < SegmentWindow('2-归隐').止帧; f++) expect(liYingAt(f), `第 ${f} 帧`).toBeNull();
+  });
+
+  it('打框：打上去的那一下正好占打框那一帧（1/60 秒），帧号带小数时也一样', () => {
+    const punch = events.punchFrame.frame;
+    const rightArm = (f: number) => liYingAt(f)!.skeleton.RightArm!.rot;
+    for (const f of [punch, punch + 0.25, punch + 0.75]) expect(rightArm(f), `第 ${f} 帧`).toEqual(mainHand.打.RightArm!.rot);
+    for (const f of [punch - 1, punch - 0.25, punch + 1]) expect(rightArm(f), `第 ${f} 帧`).not.toEqual(mainHand.打.RightArm!.rot);
   });
 });
 
