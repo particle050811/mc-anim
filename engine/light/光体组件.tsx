@@ -263,11 +263,11 @@ export const LightVolume: React.FC<{ t: ImportedTerrain | null; center: readonly
 /** 方块网格的光体：和 BlockMesh 放在同一个组里（同一套坐标），info、bin 同 BlockMesh；glow 定哪些方块发光、多亮（不给照方块发光表） */
 export const BlockMeshLightVolume: React.FC<{ info: BlockMeshInfo; bin: string; params: LightVolumeParams | undefined; glow?: MeshGlow }> = ({ info, bin, params, glow }) => {
   // 窗口要等网格取回来才知道：键只看 bin 和参数，取回来以后 fetch 填上窗口
-  const want: Want | null = params ? { windows: [{ L: 0, x0: 0, y0: 0, z0: 0, W: 1, H: 1, D: 1 }], keys: [`网格|${bin}|${params.minLight}`] } : null;
+  const want: Want | null = params ? { windows: [{ L: 0, x0: 0, y0: 0, z0: 0, W: 1, H: 1, D: 1 }], keys: [`网格|${bin}|${params.minLight}${params.scheme ? `|${JSON.stringify(params.scheme)}` : ''}`] } : null;
   const anchor = useLightVolume(params, want, async (w) => {
     const layer = meshLightCodes(info, await loadBlockMeshBin(bin), glow);
     w.windows[0] = layer.w;
-    return (await ask({ type: '网格', id: nextId++, layer, minLight: params!.minLight })).layers;
+    return (await ask({ type: '网格', id: nextId++, layer, minLight: params!.minLight, scheme: params!.scheme })).layers;
   });
   return <group ref={anchor} />;
 };

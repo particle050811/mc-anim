@@ -14,7 +14,7 @@ export type LightWorkerMessage =
   | { type: '来源'; ctx: number; info: SectionPackInfo; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] }
   // extra：地形外另摆的方块（光体.ts 的 stampExtra），extraKey 是它的键（空表 = 空串）
   | { type: '建'; id: number; ctx: number; minLight: number; windows: LightWindow[]; need: boolean[]; sections: { data: SectionData }[]; drop: string[]; cacheKeys: (string | null)[]; extra: ExtraCell[]; extraKey: string; scheme?: LightScheme }
-  | { type: '网格'; id: number; layer: LayerCodes; minLight: number };
+  | { type: '网格'; id: number; layer: LayerCodes; minLight: number; scheme?: LightScheme };
 export type { LightLayerData };
 /** cache：要存的层压好的缓存文件（下标同 windows） */
 export type LightWorkerReply = { id: number; layers: (LightLayerData | null)[]; cache?: (Uint8Array | null)[]; err?: string };
@@ -40,13 +40,15 @@ const build = (msg: Extract<LightWorkerMessage, { type: '建' }>): (LightLayerDa
     }
     return lastCodes[n]!.layer;
   });
-  const sc = msg.scheme;
-  return msg.windows.map((w, n) => {
-    if (!msg.need[n]) return null;
-    const occ = occupancy(layers[n]!.codes);
-    if (sc && sc.kind !== '圆影') return { occ, set: emptySet(), field: levelField(layers[n]!, sc.kind === '圆洪水', sc.metersPerLevel) };
-    return { occ, set: buildLightSet(w, layers.slice(0, n + 1), msg.minLight, sc?.kind === '圆影' ? sc.metersPerLevel : undefined) };
-  });
+  return msg.windows.map((w, n) => (msg.need[n] ? layerData(w, layers.slice(0, n + 1), msg.minLight, msg.scheme) : null));
+};
+
+/** 一层（sources 从粗到细，最后一个是这一层）的占用格和光：原版、圆洪水出光照级场，现状、圆影出团表 */
+const layerData = (w: LightWindow, sources: LayerCodes[], minLight: number, sc?: LightScheme): LightLayerData => {
+  const own = sources[sources.length - 1]!;
+  const occ = occupancy(own.codes);
+  if (sc && sc.kind !== '圆影') return { occ, set: emptySet(), field: levelField(own, sc.kind === '圆洪水', sc.metersPerLevel) };
+  return { occ, set: buildLightSet(w, sources, minLight, sc?.kind === '圆影' ? sc.metersPerLevel : undefined) };
 };
 
 const emptySet = () => ({ lights: new Float32Array(16), bricks: new Float32Array(4), index: new Float32Array(1), count: 0 });
@@ -67,7 +69,7 @@ self.onmessage = (event: MessageEvent<LightWorkerMessage>) => {
 
 const handle = async (msg: Exclude<LightWorkerMessage, { type: '来源' }>) => {
   try {
-    const layers = msg.type === '建' ? build(msg) : [{ occ: occupancy(msg.layer.codes), set: buildLightSet(msg.layer.w, [msg.layer], msg.minLight) }];
+    const layers = msg.type === '建' ? build(msg) : [layerData(msg.layer.w, [msg.layer], msg.minLight, msg.scheme)];
     const cache = msg.type === '建' ? await Promise.all(layers.map((l, n) => (l && msg.cacheKeys[n] ? gzipBytes(encodeLayer(msg.cacheKeys[n], l)) : null))) : undefined;
     (self as unknown as Worker).postMessage({ id: msg.id, layers, cache } satisfies LightWorkerReply, [...transfers(layers), ...(cache ?? []).flatMap((c) => (c ? [c.buffer as ArrayBuffer] : []))]);
   } catch (err) {
