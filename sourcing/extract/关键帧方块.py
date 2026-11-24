@@ -8,6 +8,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
     追加哪些：--结构（结构模板 .nbt 的调色板，只收用到的）、--状态表（一行一个方块状态，# 开头是注释）、--存档 里出现、旧表里查不到的状态；
     旧表里没有的方块 id 先补它的默认状态（规则同全量），再补出现过的。给的 jar 里查不到 blockstates 的、方块实体画的（没有元素）打出来，不算错。
     什么都没追加时原样拷旧表（配方的输入是当前的表，重跑得到同一份）。不出群系色。
+    --重判类别：旧表里照现在的规则该是半透明的状态也改过来（只改类，号、图集不动；全局表和附加表要一起换，附加表才还是全局表的超集）。
   全量（不给 --基）：jar 里每个 blockstates 都导，从头排号。重排后贴图号、方块号全变，现用的表不走这条，只有群系色.json 还由它出。
     variants 不超过 4 个的全导，多的只导第一个；multipart 按 when 里的属性取全部组合（补 none 见 CONNECT_VALUES），
     模组（第 3 个 jar 起）组合数超过 --多部件上限（默认 256）的只导不带属性的；再补存档、结构、状态表里出现过的；双格高的下半格导了上半格也导。
@@ -38,7 +39,11 @@ ROOT = Path.cwd()
 JARS = []    # main() 按 --jar 填：资源按这个顺序查，先找到的算（模组没有覆盖原版的资源）
 SAVES = []   # main() 按 --存档 填（只读）；相对路径相对游戏环境目录 ANIM_GAME
 
-TRANSLUCENT = {"minecraft:ice", "minecraft:water", "minecraft:lava"}
+# 半透明层：原版写在代码里（ItemBlockRenderTypes 的静态初始化，照 1.20.1 客户端 jar 反汇编、官方映射对名），水、熔岩是液体另算；
+# 模组方块看 Forge 模型的 render_type（模型和 parent 链上先写的算）。代码里 setRenderLayer 的模组方块读不到，照旧按贴图透明度分镂空、实心
+_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+TRANSLUCENT = {"minecraft:water", "minecraft:lava", "minecraft:ice", "minecraft:nether_portal", "minecraft:slime_block", "minecraft:honey_block",
+               "minecraft:frosted_ice", "minecraft:bubble_column", "minecraft:tinted_glass"} | {f"minecraft:{c}_stained_glass{p}" for c in _COLORS for p in ("", "_pane")}
 # 液体（方块模型里没有元素，游戏用 LiquidBlockRenderer 画）：气泡柱画成水；匠魂史莱姆液用它的流体贴图
 LIQUID = {"minecraft:water": "minecraft:block/water_still", "minecraft:bubble_column": "minecraft:block/water_still", "minecraft:lava": "minecraft:block/lava_still"}
 SLIME_FLUID_RE = re.compile(r"tconstruct:(earth|sky|ender)_slime_fluid$")
@@ -240,7 +245,7 @@ class BlockTable:
         return out
 
     def part(self, mid, rx, ry):
-        """一个部件（模型 + 旋转）→ (面, 有没有整格的元素, 环境光遮蔽设置或 None)；没有可画的面返回 None"""
+        """一个部件（模型 + 旋转）→ (面, 有没有整格的元素, 环境光遮蔽设置或 None, Forge render_type 或 None)；没有可画的面返回 None"""
         k = (mid, rx, ry)
         if k in self.part_cache: return self.part_cache[k]
         j = json.loads(self.rp.read("assets/%s/models/%s.json" % tuple(mid.split(":"))) or "{}")
@@ -248,7 +253,7 @@ class BlockTable:
         if loader == "twilightforest:patch":
             # 暮色森林的苔藓片、三叶草片用自己的模型加载器，没有元素：画成贴地 1 像素高的一层（顶面，按贴图透明度镂空）
             t = self.texture(rid(j["texture"]))
-            if t is not None: out = ([["+z", "", t, -1, 0, 1, 0, 16, 1, 16, 16, 1, 16, 0, 1, 0, 0, 1, 0, 0, 16, 0, 16, 16, 0, 16]], False, None)
+            if t is not None: out = ([["+z", "", t, -1, 0, 1, 0, 16, 1, 16, 16, 1, 16, 0, 1, 0, 0, 1, 0, 0, 16, 0, 16, 16, 0, 16]], False, None, None)
         else:
             if loader == "forge:composite":
                 # 几个子模型叠在一起（暮色城堡符文砖 = 砖 + 发光符文层）：按顺序拼，同位置的染色层并成叠加层
@@ -270,12 +275,12 @@ class BlockTable:
             else:
                 md = self.rp.model(mid)
             if md["elements"]:   # 没有元素的（箱子、告示牌这类方块实体画的）不画
-                ao = None
+                ao, rtype = None, None
                 for m in [mid] + md["parents"]:
                     r = self.rp.read("assets/%s/models/%s.json" % tuple(m.split(":")))
-                    if r and "ambientocclusion" in json.loads(r):
-                        ao = json.loads(r)["ambientocclusion"]
-                        break
+                    r = json.loads(r) if r else {}
+                    if ao is None and "ambientocclusion" in r: ao = r["ambientocclusion"]
+                    if rtype is None and "render_type" in r: rtype = rid(r["render_type"])
                 fs = self.faces(md, rx, ry)
                 # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层
                 merged = []
@@ -285,7 +290,7 @@ class BlockTable:
                         same[3] = f[2]
                         continue
                     merged.append(f)
-                if merged: out = (merged, any(e["from"] == [0, 0, 0] and e["to"] == [16, 16, 16] for e in md["elements"]), ao)
+                if merged: out = (merged, any(e["from"] == [0, 0, 0] and e["to"] == [16, 16, 16] for e in md["elements"]), ao, rtype)
         self.part_cache[k] = out
         return out
 
@@ -300,16 +305,17 @@ class BlockTable:
             face = ["+z", "+z", t, -1, 1 if TINT.get(name) else 0, 1, 0, 16, h, 16, 16, h, 16, 0, h, 0, 0, h, 0, 0, 16, 0, 16, 16, 0, 16]
             return {"类": "liquid", "满": False, "遮": False, "光": True, "转": False, "偏": False, "染": TINT.get(name), "面": [[face]]}
         vs, spin = self.variants(name, props)
-        parts, full, ao = [], False, True
+        parts, full, ao, translucent = [], False, True, name in TRANSLUCENT
         for mid, rx, ry in vs:
             p = self.part(mid, rx, ry)
             if not p: continue
             parts.append(p[0])
             full |= p[1]
             if p[2] is not None: ao = p[2]
+            translucent |= p[3] == "minecraft:translucent"
         if not parts: return None
         alpha = min(self.tex_a[f[2]] for fs in parts for f in fs)
-        cls = "translucent" if name in TRANSLUCENT else "cutout" if alpha < 128 else "solid"
+        cls = "translucent" if translucent else "cutout" if alpha < 128 else "solid"
         return {
             "类": cls,
             "满": full and cls == "solid",
@@ -599,6 +605,22 @@ def write_origin(a, T, files):
     if a.来源: json.dump({str(f): [T.rp.paths[i] for i in sorted(T.rp.used)] for f in files}, open(a.来源, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
+def reclass_translucent(T, blocks):
+    """--重判类别：表里已有、照现在的规则（TRANSLUCENT、render_type）该是半透明却记成镂空、实心的状态，只改标志里的类（满、偏跟着清掉），
+    贴图号、面组号、图集不动。11-24 之前的表把染色玻璃记成了镂空（核对-体素教堂 粉色玻璃只剩边框）。改了的状态返回"""
+    out = []
+    for s, v in blocks.items():
+        if v[0] & 3 >= 2: continue
+        try:
+            b = T.block(s)
+        except Exception:  # 和 add_blocks 一样，解析不了的跳过
+            continue
+        if b and b["类"] == "translucent":
+            v[0] = (v[0] & ~(3 | 4 | 64)) | 2
+            out.append(s)
+    return out
+
+
 def incremental(a):
     """见文件头「增量」"""
     base_json, base_png = (Path(x) for x in a.基)
@@ -624,16 +646,18 @@ def incremental(a):
     states += upper_halves(C, states)
     T.rp.used.clear()   # 到这里只查过 blockstates（旧表已有的方块也查），下面真追加时读到的 jar 才算来源
     added, undrawable = add_blocks(T, states, blocks, groups, gidx)
+    reclassed = reclass_translucent(T, blocks) if a.重判类别 else []
     check_limits(T, blocks)
     outd = Path(a.出)
     outd.mkdir(parents=True, exist_ok=True)
-    if added: write_table(outd, T, groups, blocks)
+    if added or reclassed: write_table(outd, T, groups, blocks)
     else:
         shutil.copyfile(base_json, outd / "方块表.json")
         shutil.copyfile(base_png, outd / "方块表.png")
-    write_origin(a, T, [outd / "方块表.json", outd / "方块表.png"] if added else [])
+    write_origin(a, T, [outd / "方块表.json", outd / "方块表.png"] if added or reclassed else [])
     print(f"增量：旧表 {n_blocks} 种方块状态、{n_groups} 组面、{n_tex} 张贴图；追加 {len(blocks) - n_blocks} 种状态、{len(groups) - n_groups} 组面、{len(T.tex) - n_tex} 张贴图 → {outd / '方块表.json'}", file=sys.stderr)
     for s in added: print(f"  加 {s}", file=sys.stderr)
+    if reclassed: print(f"重判类别：{len(reclassed)} 种旧状态改成半透明（{', '.join(reclassed[:5])}{' 等' if len(reclassed) > 5 else ''}）", file=sys.stderr)
     missing = find_missing(blocks, seen)
     drawn_ids = {s.split("[")[0] for s in blocks}
     print(f"来源里 {len(seen)} 种方块状态；给的 jar 里没有 blockstates 的方块 {len(unknown)} 种，查不到的状态 {len(missing)} 种", file=sys.stderr)
@@ -691,6 +715,7 @@ def main():
     ap.add_argument("--结构", action="append", default=[], help="结构模板 .nbt")
     ap.add_argument("--状态表", action="append", default=[], help="一行一个方块状态的文本")
     ap.add_argument("--基", nargs=2, metavar=("方块表.json", "方块表.png"), help="增量：在这份旧表后面追加")
+    ap.add_argument("--重判类别", action="store_true", help="增量时也把旧表里该是半透明的状态改过来（只改类，号不变；全局表、附加表要一起换，见 reclass_translucent）")
     ap.add_argument("--多部件上限", type=int, default=256, help="模组的多部件方块组合数超过它就只导不带属性的")
     ap.add_argument("--出", default=str(ROOT / "src/模型/场景/关键帧"))
     ap.add_argument("--来源", help="写产物来源 JSON（anim extract 的 {产物来源}）")
