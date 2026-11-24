@@ -18,6 +18,7 @@
 // 整片画满一圈圈细台阶（11-23 第一版出图看到的，6-飞越主世界俯冲边城 第 150 帧东南沙滩、草地）。
 // 修两遍：烘存档包时在可见变换前修一遍（fixSaveSurface），合底包时（航线烘焙.ts）再修一遍。头一遍为的是埋格换石按修后的地面判断埋没埋：
 // 只在合底包时修的话，存档包早把埋着的格换成了石头，冰山顶压低一两格后邻列露出一块块石头侧面（预览 1124-0622-狐狸石像黄线「冰山」，修法 1）。
+// 头一遍修完，压低那一列旁边新露出来的侧面换成那一列的地面方块（dressSides，用户 11-24 定）。
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
@@ -139,7 +140,33 @@ export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: numb
     }
     return encodeEntries(id, kB, need, out, table, raise);
   };
-  return { surfaceOf, fix };
+  /** 压低以后旁边那列新露出来的侧面（before 里四邻都是实心、after 里有一面露着的实心格）换成那一列的地面方块：灰坡露灰的，不露坡面下的泥土。
+   *  这些侧面是压低那一列以后才露出来的，游戏里被挡着看不见，所以不按坡面下的真实方块露（用户 11-24 定；不换时灰色的山坡、雪峰上一道道棕色）。
+   *  地面是这一列最上面的整格方块（上面可以有一格花草、积雪片，水下的取海底）；最上面是树叶这类的列不换（地面认不准，取到的会是树干）。只换内列 */
+  const dressSides = (id: SectionId, before: SectionData, after: SectionData): SectionData => {
+    if (before.kBottom !== after.kBottom) throw Error(`区段 ${id.L}/${id.i}/${id.j}：修地面前后 kBottom 不一样`);
+    const nz = after.nz, nzB = before.nz, a = toColumnMajor(after), b = toColumnMajor(before), ea = entriesOf(after), eb = entriesOf(before);
+    const cm = Uint16Array.from(a, (v) => ea[v]!);
+    const solidA = (c: number, k: number) => k < nz && !!(flag(cm[c * nz + k]!) & 1), solidB = (c: number, k: number) => k < nzB && !!(flag(eb[b[c * nzB + k]!]!) & 1);
+    let changed = false;
+    for (let y = 1; y <= span; y++) for (let x = 1; x <= span; x++) {
+      const c = y * side + x, near = [c - 1, c + 1, c - side, c + side];
+      let g = nz - 1;
+      while (g >= 0 && table.entryAsAir[cm[c * nz + g]!]) g--;
+      // 往下跳过一格花草、积雪片，水下的跳过水、冰、水草
+      if (g > 0 && flag(cm[c * nz + g]!) & 10) g--;
+      while (g >= 0 && flag(cm[c * nz + g]!) & 22 && !(flag(cm[c * nz + g]!) & 1)) g--;
+      if (g < 0 || !solidA(c, g)) continue;
+      const ground = cm[c * nz + g]!;
+      for (let k = 0; k < g; k++) {
+        if (cm[c * nz + k] === ground || !solidA(c, k) || near.every((n) => solidA(n, k)) || !near.every((n) => solidB(n, k))) continue;
+        cm[c * nz + k] = ground;
+        changed = true;
+      }
+    }
+    return changed ? encodeEntries(id, after.kBottom, nz, cm, table, after.seabed) : after;
+  };
+  return { surfaceOf, fix, dressSides };
 };
 
 /** 烘存档包时、可见变换前修粗级地面（见文件头「修两遍」）。dir 是还没训练的暂存包（块文件、中性表），table 是烘焙的条目表（色板的状态、群系号就是它的）。
@@ -166,7 +193,7 @@ export const fixSaveSurface = (lib: FarVoxelLib, table: EntryTable, dir: string,
     const here = new Map<string, Surface>(), ids = [...rows.values()].filter((r) => r.id.L === L).map((r) => r.id).sort((a, b) => a.j - b.j || a.i - b.i);
     let changed = 0;
     for (const id of ids) {
-      const key = sectionKey(id), raw = rows.get(key)!.取(), data = truth.fix(id, raw, child);
+      const key = sectionKey(id), raw = rows.get(key)!.取(), lowered = truth.fix(id, raw, child), data = lowered === raw ? raw : truth.dressSides(id, raw, lowered);
       if (data !== raw) {
         const { seabed: _layer, ...cells } = data;
         fixed.set(key, encodeVerified(lib, cells, model));
