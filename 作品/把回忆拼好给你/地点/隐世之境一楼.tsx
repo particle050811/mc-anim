@@ -47,15 +47,21 @@ export const hallLamps: readonly LampPos[] = [...fetchLamps('minecraft:lantern',
 // hide 之类的数组要各帧同一个（换了会重建网格），由调用的地方放在模块级
 export const HiddenWorldFloor: React.FC<{ hide?: number[][] }> = ({ hide }) => <BlockMesh info={houseInfo} bin={houseBin} atlas={houseAtlas} hide={hide} />;
 
-// 光体（engine/light/光体组件.tsx，灯笼、蜡烛照亮屋里：圆的、按距离平方衰减、墙挡得住）：用户 11-17 要这里也比一比，没定开不开。
-// '关' 照现在（用户看过的）；'叠' 现有的灯不动、再加光体；'换' 光体替掉灯笼、蜡烛的点光，开光影的段里光影层那份灯光（发光区四周一格降一级）也不再要。
-// 强、软封顶是 Agent 暂定。开了的话 '换' 还要在 作品默认值 里把这些段光影的灯光关掉（光影/预设.ts 的 lampLight），现在没有接
-export const firstFloorLightVolume: { mode: '关' | '叠' | '换'; params: LightVolumeParams } = { mode: '关', params: { strength: 0.4, knee: 2, minLight: 0.002 } };
+// 光体（engine/light/光体组件.tsx，灯笼、蜡烛照亮屋里、墙挡得住）：用户 11-17 要这里也比一比，没定开不开。
+// '关' 照 main（用户看过的）；'叠' 现有的灯不动、再加光体；'换' 光体替掉灯笼、蜡烛的点光，开光影的段里光影层那份灯光（发光区四周一格降一级）也不再要。
+// 方案用「圆洪水」（同真下界：用户 11-19 定光体衰减照原版光照等级）；分支上按 '叠' 开着给用户比，强是 Agent 暂定。
+// 开了的话 '换' 还要在 作品默认值 里把这些段光影的灯光关掉（光影/预设.ts 的 lampLight），现在没有接
+export const firstFloorLightVolume: { mode: '关' | '叠' | '换'; params: LightVolumeParams } = {
+  mode: '叠',
+  params: { strength: 0.5, knee: 2, minLight: 0.002, scheme: { kind: '圆洪水', curve: '原版', metersPerLevel: 1, p: 4 } },
+};
+/** 换圆洪水以前的那套（平方反比，11-17 暂定的强 0.4）：试看 {"光体": {"方案": "现状"}} 回到它 */
+const firstFloorLegacy: LightVolumeParams = { strength: 0.4, knee: 2, minLight: 0.002 };
 // 蜡烛原版每根 3 级，三根一组 9 级（方块发光表只收 10 级以上的自发光，这里另给）；没点着的那组不发光
 const firstFloorGlow: MeshGlow = (id, m) => (id === 'minecraft:candle' ? (unlitSpots.some((n) => samePoint(m as number[], n)) ? 0 : 9 / 15) : blockGlow(id));
 /** 一楼的光体：放进和 隐世之境一楼 同一个 Z 朝上的 group；关着时什么都不放。试看「光体」开着时按 '叠' 开（点光照旧） */
 export const FirstFloorLightVolume: React.FC = () => {
-  const params = trialLightVolume(firstFloorLightVolume.params) ?? (firstFloorLightVolume.mode === '关' ? undefined : firstFloorLightVolume.params);
+  const params = trialLightVolume(firstFloorLightVolume.params, firstFloorLegacy) ?? (firstFloorLightVolume.mode === '关' ? undefined : firstFloorLightVolume.params);
   return params ? <BlockMeshLightVolume info={houseInfo} bin={houseBin} params={params} glow={firstFloorGlow} /> : null;
 };
 
