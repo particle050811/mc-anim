@@ -51,20 +51,30 @@ export const parseTrialJson = (raw: string, from: string): TrialTable => {
 const scalarText = (v: unknown): string => (Array.isArray(v) ? v.map(scalarText).join('+') : isPlainObject(v) ? JSON.stringify(v) : String(v));
 const unsafeFileChars = /[<>:"/\\|?*\x00-\x1f\s]/g;
 
-/**
- * 一组参数的短名：雾曲线.起=0.8、关=高度雾+云，几个键用「,」连。能当文件名；太长的截断再带 6 位哈希，几组之间不会撞。
- * 空表（基准那一组）叫「基准」
- */
-export const trialShortName = (delta: TrialTable): string => {
+/** 一组参数逐项写成人看的字：雾曲线.起=0.8、关=高度雾+云；空表是空数组 */
+export const trialParamParts = (delta: TrialTable): string[] => {
   const parts: string[] = [];
   for (const [k, v] of Object.entries(delta)) {
     if (isPlainObject(v) && Object.keys(v).length) for (const [sub, sv] of Object.entries(v)) parts.push(`${k}.${sub}=${scalarText(sv)}`);
     else parts.push(`${k}=${scalarText(v)}`);
   }
-  if (!parts.length) return '基准';
-  const name = parts.join(',').replace(unsafeFileChars, '_');
+  return parts;
+};
+
+/** 任意文字 → 能当文件名的一截：不安全字符、空白换成 _（只用在文件名中间，首尾的点不用管）；太长截断再带 6 位哈希（哈希照 hashOf 算），几组之间不会撞 */
+export const fileSafeName = (text: string, hashOf: string = text): string => {
+  const name = text.replace(unsafeFileChars, '_');
   if (name.length <= 60) return name;
-  return `${name.slice(0, 50)}…${createHash('sha256').update(JSON.stringify(delta)).digest('hex').slice(0, 6)}`;
+  return `${name.slice(0, 50)}…${createHash('sha256').update(hashOf).digest('hex').slice(0, 6)}`;
+};
+
+/**
+ * 一组参数的短名：雾曲线.起=0.8、关=高度雾+云，几个键用「,」连。能当文件名；太长的截断再带 6 位哈希。
+ * 空表（基准那一组）叫「基准」
+ */
+export const trialShortName = (delta: TrialTable): string => {
+  const parts = trialParamParts(delta);
+  return parts.length ? fileSafeName(parts.join(','), JSON.stringify(delta)) : '基准';
 };
 
 const readerText = (s: DebugSwitch) => s.readers.join('、');
@@ -85,6 +95,6 @@ export const formatSwitchTable = (rows: readonly DebugSwitch[] = debugSwitches):
     }
     out.push('');
   }
-  out.push('用法：REMOTION_ANIM_TRIAL=\'{"雾曲线": {"起": 0.8}}\' anim still|bench|film …；still 一次几组：--trial \'<JSON>\' --trial \'<JSON>\' [--baseline] [--contact]');
+  out.push('用法：REMOTION_ANIM_TRIAL=\'{"雾曲线": {"起": 0.8}}\' anim still|bench|film …；still 一次几组：--trial \'[<名字>=]<JSON>\' --trial \'[<名字>=]<JSON>\' [--baseline | --baseline-name <名字>] [--contact]；自定标签拼图用 anim preview grid');
   return out.join('\n');
 };
