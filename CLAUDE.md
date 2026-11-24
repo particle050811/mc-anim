@@ -23,7 +23,8 @@ anim film <选择器…> [--rerender] [--level 视频|预览] [--share] [--name 
 REMOTION_ANIM_TRIAL='{…}' anim film <段> [--frames a-b]   试看片：编码同切片、能和成片比，出到数据根 run/草稿/，不写切片、段签、交付（engine/core/试看.ts）
 anim trial list                                 试看名字、「关」能关的项、调试环境变量的登记表（engine/core/调试开关.ts，新名字先登记）
 anim still <段> <帧…> --to-preview <主题> [--per-frame] [--tele …]   多帧默认同页连出，逐像素比用 --per-frame；看远处细节用 --tele 原生渲，不要裁图放大（docs/望远.md）
-anim still <段> <帧…> --to-preview <主题> --trial '<JSON>' [--trial …] [--baseline] [--contact]   一次会话出几组试看参数，图名带短名，可拼接触表
+anim still <段> <帧…> --to-preview <主题> --trial '[<名字>=]<JSON>' [--trial …] [--baseline | --baseline-name <名字>] [--contact]   一次会话出几组试看参数，图名带名字或短名，可拼接触表
+anim preview grid --out <png> [--title …] [--cols n] <图> '<名字>\n<说明>' … | preview grid --from <清单.toml>   把几张图拼一张、每格写自定标签（渲染和拼图分开，用户 11-24 定）
 anim stale [<选择器>] [--strict]  |  anim bench <段> [--frames a-b]  |  anim timing [<段>] [--last n]
 anim reuse <选择器…> --reason "…" [--sample N] [--dry-run]   过期段抽帧和旧切片比，在压缩噪声内就沿用，不比声音（docs/决策/0013-认指纹.md）
 anim verify [<段>] [--render]  |  verify accept <段…> --reason …  |  verify backfill [<选择器>]
