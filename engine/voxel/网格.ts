@@ -168,6 +168,19 @@ export const sectionMesher = (table: BlockTable) => {
   // 花草两面画（见文件头）：一种方块的每张面出不出、怎么出。-1 = 是别的面的背面，不出；0 = 单面；1、S + 1 = 两面（同顶点里的「两面」）。
   // 配对：都不沿轴或朝向相反，四个角重合、绕向相反，贴图、叠加、染色、远处另一面都一样，都不剔；背面的 v 和正面逐角相同，u 逐角相同或者逐角加起来是同一个数 S。
   // 配不上的（向日葵正反两张贴图、u v 换了轴的）两张照旧各出各的。只配花草：别的材质单面画。
+  // 拼缝跳格用：第 s 位 = 有朝 s 或剔面方向朝 s 的面（拼缝可能要出的），第 4 + s 位 = 有朝 s 但剔面方向不朝 s 的面（邻居挡住也可能出的）
+  const seamKindCache = new Int16Array(FACES.length).fill(-1);
+  const seamKind = (voxel: number) => {
+    if (seamKindCache[voxel] >= 0) return seamKindCache[voxel];
+    const faces = FACES[voxel];
+    let bits = 0;
+    for (let f = 0; f < faces.length / faceStride; f++) {
+      const dir = faces[f * faceStride], cullDir = faces[f * faceStride + 1];
+      if (dir < 4) bits |= (1 << dir) | (cullDir !== dir ? 16 << dir : 0);
+      if (cullDir < 4) bits |= 1 << cullDir;
+    }
+    return (seamKindCache[voxel] = bits);
+  };
   const twoSidedCache: Int32Array[] = [];
   const buildTwoSided = (voxel: number) => {
     const faces = FACES[voxel];
@@ -390,6 +403,11 @@ export const sectionMesher = (table: BlockTable) => {
           const col = j * nx + i;
           const floorLift = lift && floorK![col] === k ? lift[col] : 0;
           const plantLift = lift && PLANT[voxel] && floorK![col] === k - 1 ? lift[col] : 0;
+          // 拼缝：这格没有可能要出的面（或都靠邻居剔、邻居又挡住了）就整格跳过，同一格里谁留下也不用比了
+          if (seam && !floorLift) {
+            const kind = seamKind(voxel);
+            if (!(kind & (1 << seamSide)) || (!(kind & (16 << seamSide)) && occlusionMask[vox[idx + neighborOffset[seamSide]]] & cullMask)) continue;
+          }
           for (let face = 0; face < nf; face++) {
             const faceOff = face * faceStride;
             const dir = faces[faceOff], cullDir = faces[faceOff + 1];
