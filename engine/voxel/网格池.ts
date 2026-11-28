@@ -1,12 +1,14 @@
 // 网格池：几个 Web Worker 并行跑 区段出网格（纯函数，在哪个线程算结果都一样）；建好的网格交回主线程后仍按原先后建 three 网格（见 世界.tsx），画面逐像素不变。
 // 体素块默认拷给工人：来源要是缓存了体素块，转交会把缓存清空；来源声明了 `转交`（生成.ts，`区段` 每次给新的）才转交。建好的网格是工人新建的数组，转交回来。
-import type { SectionMesh } from './网格.ts';
+import type { EdgeStrip, SectionMesh } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
+import type { MeshJob } from './网格工人.ts';
 
 // 工人数：留两个核给主线程和 GPU 进程。Remotion 开几个并发标签页就有几个池，几个池抢同一批核，并发 1（remotion.config.ts）时正合适
 const workerCount = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
 
-type PendingJob = { resolve: (mesh: SectionMesh) => void; reject: (err: unknown) => void };
+type Reply = { m: SectionMesh; e?: EdgeStrip[] };
+type PendingJob = { resolve: (reply: Reply) => void; reject: (err: unknown) => void };
 let workers: Worker[] | null = null;
 const pendingJobs = new Map<number, PendingJob>();
 let nextId = 0;
@@ -16,10 +18,10 @@ const openPool = () => {
   if (workers) return workers;
   workers = Array.from({ length: workerCount }, () => {
     const worker = new Worker(new URL('./网格工人.ts', import.meta.url));
-    worker.onmessage = (event: MessageEvent<{ id: number; m: SectionMesh }>) => {
+    worker.onmessage = (event: MessageEvent<{ id: number } & Reply>) => {
       const job = pendingJobs.get(event.data.id);
       pendingJobs.delete(event.data.id);
-      job?.resolve(event.data.m);
+      job?.resolve(event.data);
     };
     worker.onerror = (err) => {
       for (const job of pendingJobs.values()) job.reject(err);
@@ -31,13 +33,20 @@ const openPool = () => {
 };
 
 // 交给下一个工人（轮流派；区段大小差不多，不按忙闲挑）
-export const buildMeshInPool = (voxels: VoxelGrid, solidLeaves: boolean, transfer = false): Promise<SectionMesh> => {
+const send = (job: MeshJob, transfers: ArrayBuffer[]): Promise<Reply> => {
   const ws = openPool();
-  const id = nextId++;
   const worker = ws[nextWorker++ % ws.length];
   return new Promise((resolve, reject) => {
-    pendingJobs.set(id, { resolve: resolve, reject: reject });
-    const transfers = transfer ? [voxels.vox.buffer as ArrayBuffer, ...[voxels.carveMask, voxels.floorRaise].filter((a) => a).map((a) => a!.buffer as ArrayBuffer)] : [];
-    worker.postMessage({ id, V: voxels, 实心树叶: solidLeaves }, transfers);
+    pendingJobs.set(job.id, { resolve: resolve, reject: reject });
+    worker.postMessage(job, transfers);
   });
 };
+// 区段网格和它的四条边列（拼缝用，网格.ts 文件头）
+export const buildMeshInPool = async (voxels: VoxelGrid, solidLeaves: boolean, transfer = false): Promise<{ mesh: SectionMesh; edges: EdgeStrip[] }> => {
+  const transfers = transfer ? [voxels.vox.buffer as ArrayBuffer, ...[voxels.carveMask, voxels.floorRaise].filter((a) => a).map((a) => a!.buffer as ArrayBuffer)] : [];
+  const reply = await send({ id: nextId++, V: voxels, 实心树叶: solidLeaves }, transfers);
+  return { mesh: reply.m, edges: reply.e! };
+};
+// 拼缝：a 是本段朝 side 的边列，b 是同级邻段朝回来的（边列拷过去，两段的记录里还留着）
+export const buildSeamInPool = async (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean): Promise<SectionMesh> =>
+  (await send({ id: nextId++, seam: { a, b, side }, 实心树叶: solidLeaves }, [])).m;
