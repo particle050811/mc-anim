@@ -8,7 +8,6 @@ import { terrainVersionEnv } from '../../engine/段/地形环境.ts';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), '地形注入-'));
 vi.mock('../环境/配置.ts', async (orig) => ({ ...(await orig<typeof import('../环境/配置.ts')>()), terrainRoot: () => root }));
 vi.mock('../环境/作品.ts', async (orig) => ({ ...(await orig<typeof import('../环境/作品.ts')>()), workName: () => '测试作品' }));
-vi.mock('./光体缓存收集.ts', () => ({ lightCacheFiles: () => '[]' }));
 vi.mock('../指纹/指纹.ts', async (orig) => ({
   ...(await orig<typeof import('../指纹/指纹.ts')>()),
   registeredTerrainEntries: () => ({ route: { version: 'outside', policies: { 4: { version: 'rec', trimmed: { version: 'recTrim' } } } }, trimmedPack: { version: 'full1', trimmed: { version: 'trim1' } }, plainPack: { version: 'only1' } }),

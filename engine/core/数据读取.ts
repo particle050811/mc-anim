@@ -1,8 +1,8 @@
-// 数据源接口：Git 外的大数据（区段包、远景包、求解缓存、光体缓存）按相对 public 目录的路径取，路径写法同 engine/core/数据源.ts。
+// 数据源接口：Git 外的大数据（区段包、远景包、求解缓存）按相对 public 目录的路径取，路径写法同 engine/core/数据源.ts。
 // 三种实现：页面（engine/core/页面数据源.ts，转发给 数据源.ts）、Node（pipeline/世界/node数据源.ts，按链接表读数据根）、内存（engine/core/内存数据源.ts，测试用）。
 // 读数据的纯函数一律把源当第一个参数；只有 React 钩子从 pageDataSource() 取默认源。纯模块，不 import remotion（Node 和测试都要执行它）。
 // 现在只有第一阶段（远景网格、交界修正、包元数据）用到的方法；没调用方的不先留。以后要加：第二阶段 导入地形.ts 改走数据源时加
-// range（块头索引的 Range）、bytes（模型.bin）、url（工人按绝对地址取块文件）；第三阶段 求解缓存、光体缓存改走时加 canReadSync + textSync（模块初始化时同步取）、gunzipIfAny（缓存层可以没有）。
+// range（块头索引的 Range）、bytes（模型.bin）、url（工人按绝对地址取块文件）；第三阶段 求解缓存改走时加 canReadSync + textSync（模块初始化时同步取）、gunzipIfAny（缓存层可以没有）。
 export type DataSource = {
   readonly kind: 'page' | 'node' | 'memory';
   /** 取不到就抛 missingDataError；hint：报错里跟着的提示（怎么生成这份数据） */
