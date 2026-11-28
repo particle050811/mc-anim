@@ -1,9 +1,8 @@
-// 光体组件：放在世界的组里（组的局部坐标 = 场景坐标），备好各层的占用格、团表（光体工人.ts），在显卡上算探针（光体探针.ts），场景里受光的材质都接上（光体着色.ts）。
+// 光体组件：放在世界的组里（组的局部坐标 = 场景坐标），备好各层的光照级场（光体工人.ts），抄成探针图（光体探针.ts），场景里受光的材质都接上（光体着色.ts）。
 // 两种来源：体素地形（`LightVolume`，三层跟着镜头走）和方块网格（`BlockMeshLightVolume`，一层罩住整个网格，光体网格.ts）。
 // 跟着镜头走：各层窗口按镜头位置取整（光体.ts 的 lightWindows），取整后的窗口变了才重建，没变的层不重算；窗口只取决于这一帧的镜头，
 // 所以跳着渲、单出静帧和连着渲画出来一样。要重建的那一帧用 delayRender 拦住截图，建好挂上重画一次再放行。
 // 区段数据经地形的旁路读（导入地形.ts 的 sectionData，记进地形用量），工人那边按区段留着格码，主线程记着它有哪些，超了上限让它丢最久没用的。
-// 体素地形各层的工人结果先查光体缓存（光体缓存读写.ts），读到的层不再让工人算；工人新算的顺手存。
 import { useFrame, useThree } from '@react-three/fiber';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cancelRender, continueRender, delayRender } from 'remotion';
@@ -13,12 +12,11 @@ import type { BlockMeshInfo } from '../voxel/方块网格信息.ts';
 import { loadBlockMeshBin } from '../voxel/方块网格.tsx';
 import { sectionKey, sectionCells } from '../voxel/区段.ts';
 import { hash64 } from '../core/求解缓存.ts';
-import { cascades, extraCells, lightWindows, windowKey, windowSections, cellOf, type ExtraBlock, type ExtraCell, type LightScheme, type LightVolumeParams, type LightWindow, schemeCurves, schemeKinds } from './光体.ts';
+import { cascades, extraCells, lightWindows, windowKey, windowSections, cellOf, type ExtraBlock, type ExtraCell, type LightVolumeParams, type LightWindow } from './光体.ts';
 import { meshLightCodes, type MeshGlow } from './光体网格.ts';
-import { gatherProbes, occupancyTexture, probeTarget } from './光体探针.ts';
+import { probeTarget, writeProbes } from './光体探针.ts';
 import { lightVolumeUniforms, useLightVolumeOn, wrapLightVolume, LIGHT_LAYERS } from './光体着色.ts';
-import { lightCacheSlots, putLightCache, readLightCache } from './光体缓存读写.ts';
-import type { LightLayerData, LightWorkerMessage, LightWorkerReply } from './光体工人.ts';
+import type { LightWorkerMessage, LightWorkerReply } from './光体工人.ts';
 
 // 着色器按三层写死（各层取光时沿法线挪的半格：2、1、0.5 米）
 if (cascades.length !== LIGHT_LAYERS || cascades.some((c, n) => c.L !== LIGHT_LAYERS - 1 - n)) throw new Error('光体：层数、各层的级和 光体着色.ts 对不上');
@@ -66,24 +64,10 @@ const held = new Map<string, { bytes: number; used: number }>();
 let heldBytes = 0;
 let clock = 0;
 
-const terrainLayers = async (t: ImportedTerrain, allWindows: LightWindow[], keys: string[], need: boolean[], minLight: number, extra: { cells: ExtraCell[]; key: string }, scheme?: LightScheme) => {
-  const out: (LightLayerData | null)[] = allWindows.map(() => null);
-  // 试看方案不进光体缓存（缓存只存现状那套团表）
-  const slots = scheme ? null : lightCacheSlots(t, keys);
-  const toBuild = [...need];
-  if (slots) {
-    const got = await Promise.all(need.map((n, i) => (n ? readLightCache(slots[i]!) : null)));
-    got.forEach((d, i) => {
-      if (!d) return;
-      out[i] = d;
-      toBuild[i] = false;
-    });
-    // 一层的结果用到它和比它粗的各层的区段
-    const lastHit = got.findLastIndex((d) => d !== null);
-    if (lastHit >= 0) t.noteSections(allWindows.slice(0, lastHit + 1).flatMap((w) => windowSections(w)));
-  }
-  // 工人只要算到最后一个没读到的层（细层的团表要比它粗的各层，粗层读到了也照样拼它的格码）
-  const last = toBuild.lastIndexOf(true);
+const terrainLayers = async (t: ImportedTerrain, allWindows: LightWindow[], need: boolean[], metersPerLevel: number, extra: { cells: ExtraCell[]; key: string }) => {
+  const out: (Float32Array | null)[] = allWindows.map(() => null);
+  // 工人只要算到最后一个要的层
+  const last = need.lastIndexOf(true);
   if (last < 0) return out;
   const windows = allWindows.slice(0, last + 1);
   const ctx = contextOf(t);
@@ -112,26 +96,22 @@ const terrainLayers = async (t: ImportedTerrain, allWindows: LightWindow[], keys
       heldBytes -= h.bytes;
       drop.push(k);
     }
-  const cacheKeys = windows.map((_, i) => (slots && toBuild[i] ? slots[i]!.key : null));
-  const reply = await ask({ type: '建', id: nextId++, ctx, minLight, windows, need: toBuild.slice(0, last + 1), sections, drop, cacheKeys, extra: extra.cells, extraKey: extra.key, scheme });
+  const reply = await ask({ type: '建', id: nextId++, ctx, metersPerLevel, windows, need: need.slice(0, last + 1), sections, drop, extra: extra.cells, extraKey: extra.key });
   reply.layers.forEach((d, i) => {
     if (d) out[i] = d;
-  });
-  reply.cache?.forEach((gz, i) => {
-    if (gz && slots) putLightCache(slots[i]!.file, gz);
   });
   return out;
 };
 
-// 一层挂着的：键、窗口、占用格、探针图
-type Layer = { key: string; w: LightWindow; occ: THREE.Data3DTexture; probes: THREE.WebGLRenderTarget };
+// 一层挂着的：键、窗口、探针图
+type Layer = { key: string; w: LightWindow; probes: THREE.WebGLRenderTarget };
 type Want = { windows: LightWindow[]; keys: string[] };
 
 /**
- * 两种来源共用：want 是这一帧要的各层（从粗到细，键里带上比它粗的各层），fetch 给出要重建的那几层的数据（可以改 want.windows，网格取回来才知道窗口）。
+ * 两种来源共用：want 是这一帧要的各层（从粗到细），fetch 给出要重建的那几层的级场（可以改 want.windows，网格取回来才知道窗口）。
  * 返回挂光体用的组（放在场景坐标的组里）
  */
-const useLightVolume = (params: LightVolumeParams | undefined, want: Want | null, fetch: (want: Want, need: boolean[]) => Promise<(LightLayerData | null)[]>) => {
+const useLightVolume = (params: LightVolumeParams | undefined, want: Want | null, fetch: (want: Want, need: boolean[]) => Promise<(Float32Array | null)[]>) => {
   useLightVolumeOn(Boolean(params));
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
@@ -160,22 +140,15 @@ const useLightVolume = (params: LightVolumeParams | undefined, want: Want | null
         if (!need.includes(true)) break;
         const data = await fetch(w, need);
         const next = shown.current.slice(0, w.windows.length);
-        // 先换占用格（细层的探针要用粗层的），再从粗到细算探针
         data.forEach((d, n) => {
           if (!d) return;
           const win = w.windows[n]!;
           const old = next[n];
-          old?.occ.dispose();
           const sameSize = old && old.w.W === win.W && old.w.H === win.H && old.w.D === win.D;
           if (old && !sameSize) old.probes.dispose();
-          next[n] = { key: w.keys[n]!, w: win, occ: occupancyTexture(win, d.occ), probes: old && sameSize ? old.probes : probeTarget(win) };
+          next[n] = { key: w.keys[n]!, w: win, probes: old && sameSize ? old.probes : probeTarget(win) };
+          writeProbes(gl, win, d, next[n]!.probes);
         });
-        for (let n = 0; n < data.length; n++) {
-          const d = data[n];
-          if (!d) continue;
-          const occs = next.slice(0, n + 1).reverse().map((l) => ({ w: l!.w, tex: l!.occ }));
-          await gatherProbes(gl, next[n]!.w, occs, d.set, next[n]!.probes, params.minLight, params.scheme, d.field);
-        }
         shown.current = next;
       }
       building.current = false;
@@ -191,10 +164,7 @@ const useLightVolume = (params: LightVolumeParams | undefined, want: Want | null
   });
   useEffect(
     () => () => {
-      for (const l of shown.current) {
-        l?.occ.dispose();
-        l?.probes.dispose();
-      }
+      for (const l of shown.current) l?.probes.dispose();
       if (handle.current !== null) continueRender(handle.current);
     },
     [],
@@ -217,13 +187,11 @@ const useLightVolume = (params: LightVolumeParams | undefined, want: Want | null
     const u = lightVolumeUniforms;
     // 着色器的第 s 槽（0 最细）放第几层：三层的从细到粗；只有一层（方块网格）三槽都放它
     const S = [u.lightVolS0, u.lightVolS1, u.lightVolS2];
-    const V = [u.lightVolV0, u.lightVolV1, u.lightVolV2];
     for (let s = 0; s < LIGHT_LAYERS; s++) {
       const l = layers[Math.max(0, layers.length - 1 - s)]!;
       const cell = cellOf(l.w);
       // 同一个标签页里几块画布共用这份 uniform：每块画布画之前写自己的
-      S[s]!.value = l.probes.textures[0]!;
-      V[s]!.value = l.probes.textures[1]!;
+      S[s]!.value = l.probes.texture;
       u.lightVolMin.value[s]!.set(l.w.x0, l.w.y0, l.w.z0);
       u.lightVolSize.value[s]!.set(l.w.W * cell, l.w.H * cell, l.w.D * cell);
       u.lightVolDims.value[s]!.set(l.w.W, l.w.H, l.w.D);
@@ -231,17 +199,16 @@ const useLightVolume = (params: LightVolumeParams | undefined, want: Want | null
     camera.updateMatrixWorld();
     anchor.current.updateMatrixWorld();
     u.lightVolView.value.copy(anchor.current.matrixWorld).invert().multiply(camera.matrixWorld);
-    k.set(params.strength, params.knee, blendM);
-    const sc = params.scheme;
-    u.lightVolMode.value.set(sc ? schemeKinds.indexOf(sc.kind) : 0, sc ? schemeCurves.indexOf(sc.curve) : 0, 0, 0);
+    k.set(params.strength, 0, blendM);
   });
   return anchor;
 };
 
 const noExtra: readonly ExtraBlock[] = [];
+const mpl = (p: LightVolumeParams) => p.metersPerLevel ?? 1;
 /**
  * 体素地形的光体：t 地形，center 镜头位置（场景坐标），heightRange 场景 z 的范围，params 光体参数（不给 = 不开）；
- * extraBlocks 地形外另摆的方块（模型画的发光、挡光方块，光体.ts 的 ExtraBlock），要是模块级常量。不给时层键、缓存都和没有这一项时一样
+ * extraBlocks 地形外另摆的方块（模型画的发光、挡光方块，光体.ts 的 ExtraBlock），要是模块级常量
  */
 export const LightVolume: React.FC<{ t: ImportedTerrain | null; center: readonly number[]; heightRange: readonly [number, number]; params: LightVolumeParams | undefined; extraBlocks?: readonly ExtraBlock[] }> = ({ t, center, heightRange, params, extraBlocks = noExtra }) => {
   const extra = useMemo(() => {
@@ -250,24 +217,23 @@ export const LightVolume: React.FC<{ t: ImportedTerrain | null; center: readonly
   }, [extraBlocks]);
   let want: Want | null = null;
   if (params && t) {
-    // 层键带上参数、另摆的方块和比它粗的各层（团表、探针要用粗层）
+    // 层键：米每级、另摆的方块、这一层的窗口
     const windows = lightWindows(center, heightRange);
-    let chain = extra.key ? `${params.minLight}|${extra.key}` : `${params.minLight}`;
-    if (params.scheme) chain += `|${JSON.stringify(params.scheme)}`;
-    want = { windows, keys: windows.map((w) => (chain += `|${windowKey(w)}`)) };
+    const head = `${mpl(params)}|${extra.key}`;
+    want = { windows, keys: windows.map((w) => `${head}|${windowKey(w)}`) };
   }
-  const anchor = useLightVolume(params, want, (w, need) => terrainLayers(t!, w.windows, w.keys, need, params!.minLight, extra, params!.scheme));
+  const anchor = useLightVolume(params, want, (w, need) => terrainLayers(t!, w.windows, need, mpl(params!), extra));
   return <group ref={anchor} />;
 };
 
 /** 方块网格的光体：和 BlockMesh 放在同一个组里（同一套坐标），info、bin 同 BlockMesh；glow 定哪些方块发光、多亮（不给照方块发光表） */
 export const BlockMeshLightVolume: React.FC<{ info: BlockMeshInfo; bin: string; params: LightVolumeParams | undefined; glow?: MeshGlow }> = ({ info, bin, params, glow }) => {
   // 窗口要等网格取回来才知道：键只看 bin 和参数，取回来以后 fetch 填上窗口
-  const want: Want | null = params ? { windows: [{ L: 0, x0: 0, y0: 0, z0: 0, W: 1, H: 1, D: 1 }], keys: [`网格|${bin}|${params.minLight}${params.scheme ? `|${JSON.stringify(params.scheme)}` : ''}`] } : null;
+  const want: Want | null = params ? { windows: [{ L: 0, x0: 0, y0: 0, z0: 0, W: 1, H: 1, D: 1 }], keys: [`网格|${bin}|${mpl(params)}`] } : null;
   const anchor = useLightVolume(params, want, async (w) => {
     const layer = meshLightCodes(info, await loadBlockMeshBin(bin), glow);
     w.windows[0] = layer.w;
-    return (await ask({ type: '网格', id: nextId++, layer, minLight: params!.minLight, scheme: params!.scheme })).layers;
+    return (await ask({ type: '网格', id: nextId++, layer, metersPerLevel: mpl(params!) })).layers;
   });
   return <group ref={anchor} />;
 };

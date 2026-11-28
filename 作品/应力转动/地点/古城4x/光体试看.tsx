@@ -16,10 +16,8 @@ const shift = [-1328, 240, 114] as const;
 const heightRange: [number, number] = [-128, -10];
 const noCuts: LandmarkCutout[] = [];
 
-/** 古城的光体：方案用「圆洪水」（同真下界：用户 11-19 定光体衰减照原版光照等级），强是 Agent 暂定 */
-export const ancientCityLightVolume: LightVolumeParams = { strength: 2, knee: 1.5, minLight: 0.004, scheme: { kind: '圆洪水', curve: '原版', metersPerLevel: 1, p: 4 } };
-/** 换圆洪水以前试看用的那套（平方反比，同下界 11-19 前的正片：强 1.5、软封顶 1.5）：试看 {"光体": {"方案": "现状"}} 回到它 */
-const legacy: LightVolumeParams = { strength: 1.5, knee: 1.5, minLight: 0.004 };
+/** 古城试看的光体：强同真下界（预览 1124-0650-光体圆洪水 看过强 2 不过头）；成片不开（用户 11-27 让按建议定：保持用户看过的关） */
+export const ancientCityLightVolume: LightVolumeParams = { strength: 2 };
 
 const Lit: React.FC<{ camPos: readonly number[]; params: LightVolumeParams }> = ({ camPos, params }) => {
   const t = useBypassTerrain(pack, noCuts);
@@ -32,6 +30,6 @@ const Lit: React.FC<{ camPos: readonly number[]; params: LightVolumeParams }> = 
 };
 
 export const AncientCityLightTrial: React.FC<{ camPos: readonly number[] }> = ({ camPos }) => {
-  const params = trialLightVolume(ancientCityLightVolume, legacy);
+  const params = trialLightVolume(ancientCityLightVolume);
   return params ? <Lit camPos={camPos} params={params} /> : null;
 };

@@ -51,17 +51,12 @@ export const HiddenWorldFloor: React.FC<{ hide?: number[][] }> = ({ hide }) => <
 // '关' 照 main（用户看过的）；'叠' 现有的灯不动、再加光体；'换' 光体替掉灯笼、蜡烛的点光，开光影的段里光影层那份灯光（发光区四周一格降一级）也不再要。
 // 用户 11-27 让按建议定：关着（灯太密，开了整屋均匀变暖，看不出一盏灯一圈光，灯笼本体也被照得发飘，预览 1124-0650-光体圆洪水）。试看开时强 0.5（按真下界的 2 开会亮得发白）。
 // 开了的话 '换' 还要在 作品默认值 里把这些段光影的灯光关掉（光影/预设.ts 的 lampLight），现在没有接
-export const firstFloorLightVolume: { mode: '关' | '叠' | '换'; params: LightVolumeParams } = {
-  mode: '关',
-  params: { strength: 0.5, knee: 2, minLight: 0.002, scheme: { kind: '圆洪水', curve: '原版', metersPerLevel: 1, p: 4 } },
-};
-/** 换圆洪水以前的那套（平方反比，11-17 暂定的强 0.4）：试看 {"光体": {"方案": "现状"}} 回到它 */
-const firstFloorLegacy: LightVolumeParams = { strength: 0.4, knee: 2, minLight: 0.002 };
+export const firstFloorLightVolume: { mode: '关' | '叠' | '换'; params: LightVolumeParams } = { mode: '关', params: { strength: 0.5 } };
 // 蜡烛原版每根 3 级，三根一组 9 级（方块发光表只收 10 级以上的自发光，这里另给）；没点着的那组不发光
 const firstFloorGlow: MeshGlow = (id, m) => (id === 'minecraft:candle' ? (unlitSpots.some((n) => samePoint(m as number[], n)) ? 0 : 9 / 15) : blockGlow(id));
 /** 一楼的光体：放进和 隐世之境一楼 同一个 Z 朝上的 group；关着时什么都不放。试看「光体」开着时按 '叠' 开（点光照旧） */
 export const FirstFloorLightVolume: React.FC = () => {
-  const params = trialLightVolume(firstFloorLightVolume.params, firstFloorLegacy) ?? (firstFloorLightVolume.mode === '关' ? undefined : firstFloorLightVolume.params);
+  const params = trialLightVolume(firstFloorLightVolume.params) ?? (firstFloorLightVolume.mode === '关' ? undefined : firstFloorLightVolume.params);
   return params ? <BlockMeshLightVolume info={houseInfo} bin={houseBin} params={params} glow={firstFloorGlow} /> : null;
 };
 

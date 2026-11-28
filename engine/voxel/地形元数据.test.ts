@@ -65,7 +65,7 @@ describe('readPackMeta 和 openImportedTerrain 对照', () => {
     }
     // 导入地形按粗高度图过滤后记进地形用量的，就是它认为包里有的区段
     recorded.length = 0;
-    imported.noteSections(sections);
+    imported.source.recordUse!(sections);
     expect(recorded).toEqual([sections.filter(meta.hasSection).map(sectionKey)]);
     expect(recorded[0]!.length).toBeGreaterThan(0);
     expect(recorded[0]!.length).toBeLessThan(sections.length);
