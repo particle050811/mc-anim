@@ -3,10 +3,12 @@
 import { defaultModel, modelBytes, type SectionModel } from '../../../engine/voxel/区段模型.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import { walkSource, type SectionSource } from './区段源.ts';
-import { toColumnMajor, walkModel, encodeSection, sideOf } from './区段编码.ts';
+import { toColumnMajor, walkModel, encodeSection, sideOf, coreOf } from './区段编码.ts';
 
-export const learnModel = (samples: () => Iterable<SectionData>): SectionModel => {
+/** 样本给 66 列的也行：照编码只学核心（coreOf） */
+export const learnModel = (sampleSource: () => Iterable<SectionData>): SectionModel => {
   const classes = 32, freq = new Map<number, number>();
+  const samples = function* () { for (const d of sampleSource()) yield coreOf(d); };
   let maxState = 0;
   for (const d of samples()) {
     for (let i = 0; i < d.palette.length; i += 2) maxState = Math.max(maxState, d.palette[i]!);

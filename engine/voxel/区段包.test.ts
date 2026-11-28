@@ -62,15 +62,35 @@ describe('区段包', () => {
     expect(() => P.decodeTileHeader(head!)).toThrow(/格式 4.*anim assets pull/);
     expect(() => P.decodeTileHeader(new Uint8Array(P.tilePrefixLen))).toThrow(/不是块文件/);
   });
-  it('格式 6（带海底层的包）：块头只换版本号，读得出版本；别的版本号不写', () => {
+  it('块头格式 5 起没变：放宽版本的读得出格式 5、6 的块头（转码读旧包用），默认只认现行格式', () => {
     const given = tileOf(0, 0, 6, (L, k) => L > 3 || k % 211 === 1);
-    const five = P.encodeTile(0, 0, 6, given), six = P.encodeTile(0, 0, 6, given, P.seabedFormatVersion);
-    expect(P.decodeTileHeader(five[0]!).version).toBe(5);
-    expect(P.decodeTileHeader(six[0]!).version).toBe(6);
-    const a = Buffer.concat(five), b = Buffer.concat(six);
-    expect(b.length).toBe(a.length);
-    expect([...b.subarray(8)]).toEqual([...a.subarray(8)]);
-    expect(() => P.encodeTile(0, 0, 6, given, 4)).toThrow(/只写格式 5、6/);
+    const head = Uint8Array.from(P.encodeTile(0, 0, 6, given)[0]!);
+    expect(P.decodeTileHeader(head).version).toBe(P.formatVersion);
+    new DataView(head.buffer).setUint32(4, 6, true);
+    expect(() => P.decodeTileHeader(head)).toThrow(/格式 6/);
+    expect(P.decodeTileHeader(head, (v) => v >= 5).version).toBe(6);
+  });
+  it('邻圈：解出来补一圈空气，核心原样；色板、行程同一块缓冲', () => {
+    const core = makeSection(9, 0, 6), cols = sectionCells * sectionCells;
+    let runs = 0;
+    for (let c = 0; c < cols; c++) runs += core.runCounts[c]!;
+    const d64 = { ...core, runCounts: core.runCounts.slice(0, cols), paletteIndex: core.paletteIndex.slice(0, runs), runLengths: core.runLengths.slice(0, runs), seabed: Uint8Array.from({ length: cols }, (_, c) => c % 16) };
+    const d = P.padRing(d64), side = P.paddedSectionCols;
+    expect(d.runCounts.length).toBe(side * side);
+    expect(d.palette.buffer).toBe(d.runLengths.buffer);
+    let r = 0, r64 = 0;
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+      const n = d.runCounts[y * side + x]!, ring = x === 0 || y === 0 || x === side - 1 || y === side - 1;
+      if (ring) { expect([n, d.paletteIndex[r], d.runLengths[r]]).toEqual([1, 0, 6]); expect(d.seabed![y * side + x]).toBe(0); }
+      else {
+        const c = (y - 1) * sectionCells + x - 1;
+        expect(n).toBe(d64.runCounts[c]);
+        for (let t = 0; t < n; t++) expect([d.paletteIndex[r + t], d.runLengths[r + t]]).toEqual([d64.paletteIndex[r64 + t], d64.runLengths[r64 + t]]);
+        expect(d.seabed![y * side + x]).toBe(c % 16);
+        r64 += n;
+      }
+      r += n;
+    }
   });
   it('格式 5 块文件来回一样：各级全有、位图、列表、没有混着；铺满的块头是格式 4 的一半', () => {
     // 第 0 级稀疏（列表）、第 1 级一半（位图）、第 2 级全有、第 3 级没有、往上全有

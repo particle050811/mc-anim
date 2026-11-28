@@ -1,4 +1,4 @@
-// 烘焙端到端：小存档 → 套编辑 → 区段包，再用查询的两种来源（存档、包）对每列最高的方块，并核对同样的输入烘两次逐字节一样（版本 = 目录指纹靠这个）；旧格式转码回来也一样，格式 4 换容器成格式 5 也一样。
+// 烘焙端到端：小存档 → 套编辑 → 区段包，再用查询的两种来源（存档、包）对每列最高的方块，并核对同样的输入烘两次逐字节一样（版本 = 目录指纹靠这个）；旧格式转码回来也一样，格式 5（存邻圈）去邻圈转成格式 7 也一样。
 // 可见变换：烘焙时做和烘完再 转码（格式 4 → 4）做逐字节一样，封死的腔填实、埋住的换石头，保真范围碰到的区段原样。
 // 体素库要在 Node 里注册 asset: 钩子才载得进来，vitest 自己转 import 不认，所以起一个子进程跑；数据根里没有方块表字节（刚 clone）就跳过。
 import { spawnSync } from 'node:child_process';
@@ -32,9 +32,9 @@ import { RegionSource } from ${fileUrl('../区域源.ts')};
 import { parseEdits } from ${fileUrl('../编辑/编辑文件.ts')};
 import { EditApplier } from ${fileUrl('../编辑/套用.ts')};
 import { dirFingerprint } from ${fileUrl('../版本.ts')};
-import { blockFiles, sectionsInBlock, encodeFormat1Section } from ${fileUrl('./读区段.ts')};
-import { toColumnMajor, fromColumnMajor } from ${fileUrl('./区段编码.ts')};
-import { transcodeDir, compareDirPerCell, rewrapDir, compareRewrap } from ${fileUrl('./转码.ts')};
+import { blockFiles, sectionsInBlock, encodeFormat1Section, readPackModel } from ${fileUrl('./读区段.ts')};
+import { toColumnMajor, fromColumnMajor, encodeColumns } from ${fileUrl('./区段编码.ts')};
+import { transcodeDir, compareDirPerCell } from ${fileUrl('./转码.ts')};
 import { legacySlotOf, legacyEntryCount, legacyHeaderLen, encodeLegacyTileHeader } from ${fileUrl('./旧块头.ts')};
 import { readPackDoc } from ${fileUrl('./包信息.ts')};
 import { PackBlockSource, SaveBlockSource } from ${fileUrl('../查询/源.ts')};
@@ -114,15 +114,23 @@ const 写旧包信息 = (源, target, version) => {
   const splittable = doc.maps.splittable?.map((s) => (s ? { i0: s.i0, j0: s.j0, ni: s.ni, nj: s.nj, bits: b64(s.bits) } : null));
   fs.writeFileSync(path.join(target, '包.json'), JSON.stringify({ version, dimension: doc.dimension, origin: doc.origin, state: doc.state, biome: doc.biome, coarseHeight: { ...coarse, height: b64(height) }, ...(splittable ? { splittable } : {}), ...doc.extra }));
 };
-// 格式 4：区段字节和格式 5 一样，只有块头、包.json 是旧的
-const 写四包 = (源, target) => {
+// 格式 5：区段存 66 列，那一圈是邻段的抄本；这里故意抄得和邻段对不上（整圈填色板第 1 项），去邻圈后核心照样逐格一样。块头只差版本号
+const 写五包 = (源, target) => {
   fs.mkdirSync(target, { recursive: true });
+  const model = readPackModel(源);
   for (const name of blockFiles(源)) {
-    const 段们 = [...sectionsInBlock(lib, path.join(源, name))].map((s) => ({ ...legacySlotOf(s.id), gz: s.bytes }));
-    写旧块(target, 段们[0].ti, 段们[0].tj, 4, 段们);
+    const 段们 = [...sectionsInBlock(lib, path.join(源, name))].map((s) => {
+      const d = s.取(), cm = toColumnMajor(d), side = 66;
+      for (let c = 0; c < side * side; c++) { const x = c % side, y = (c - x) / side; if (d.palette.length > 2 && (x === 0 || y === 0 || x === side - 1 || y === side - 1)) cm.fill(1, c * d.nz, (c + 1) * d.nz); }
+      return { id: s.id, bytes: encodeColumns(fromColumnMajor(d, d.kBottom, d.nz, cm, d.palette, side * side), model) };
+    });
+    const [ti, tj] = name.split('.').map(Number), parts = lib.sectionPack.encodeTile(ti, tj, readPackDoc(lib, 源).coarsestLevel, 段们);
+    new DataView(parts[0].buffer, parts[0].byteOffset).setUint32(4, 5, true);
+    fs.writeFileSync(path.join(target, name), Buffer.concat(parts));
   }
-  写旧包信息(源, target, 4);
-  for (const f of ['缺失.tsv', '模型.bin']) fs.copyFileSync(path.join(源, f), path.join(target, f));
+  const doc = JSON.parse(fs.readFileSync(path.join(源, '包.json'), 'utf8'));
+  fs.writeFileSync(path.join(target, '包.json'), JSON.stringify({ ...doc, version: 5 }));
+  for (const f of ['缺失.tsv', '模型.bin', lib.sectionPack.packMapsFileName]) fs.copyFileSync(path.join(源, f), path.join(target, f));
 };
 const root = ${JSON.stringify(outDir)};
 写旧包(path.join(root, 'a'), path.join(root, '旧'), false);
@@ -136,16 +144,12 @@ const 模型大小 = fs.statSync(path.join(root, 'a', '模型.bin')).size;
 const 逐格 = await compareDirPerCell(path.join(root, '旧'), path.join(root, '转'), 1);
 写旧包(path.join(root, 'a'), path.join(root, '坏'), true);
 const 比坏 = await compareDirPerCell(path.join(root, '坏'), path.join(root, '转'), 1).then(() => '没报', (e) => e.message);
-写四包(path.join(root, 'a'), path.join(root, '四'));
-fs.mkdirSync(path.join(root, '换容器'));
-await rewrapDir(path.join(root, '四'), path.join(root, '换容器'));
-const 换容器版本 = dirFingerprint(path.join(root, '换容器'));
-const 换容器核对 = await compareRewrap(path.join(root, '四'), path.join(root, '换容器'));
-const 换坏块 = path.join(root, '换容器', blockFiles(path.join(root, '换容器'))[0]), 换坏 = fs.readFileSync(换坏块);
-换坏[换坏.length - 1] ^= 1;
-fs.writeFileSync(换坏块, 换坏);
-const 换容器比坏 = await compareRewrap(path.join(root, '四'), path.join(root, '换容器')).then(() => '没报', (e) => e.message);
-console.log(JSON.stringify({ versions: 版本们, compared: 比了, 不同: 不同.slice(0, 5), glassSample: pack.topBlockAt(5, 5), plankSample: pack.topBlockAt(21, 3), 空: pack.列(70, 3), convertedVersion: 转版本, reconvertedVersion: 重转版本, modelSize: 模型大小, perCellResult: 逐格, mismatchMessage: 比坏, rewrapVersion: 换容器版本, rewrapResult: 换容器核对, rewrapMismatch: 换容器比坏 }));
+写五包(path.join(root, 'a'), path.join(root, '五'));
+fs.mkdirSync(path.join(root, '去邻圈'));
+await transcodeDir(path.join(root, '五'), path.join(root, '去邻圈'), 1);
+const 去邻圈版本 = dirFingerprint(path.join(root, '去邻圈'));
+const 去邻圈核对 = await compareDirPerCell(path.join(root, '五'), path.join(root, '去邻圈'), 1);
+console.log(JSON.stringify({ versions: 版本们, compared: 比了, 不同: 不同.slice(0, 5), glassSample: pack.topBlockAt(5, 5), plankSample: pack.topBlockAt(21, 3), 空: pack.列(70, 3), convertedVersion: 转版本, reconvertedVersion: 重转版本, modelSize: 模型大小, perCellResult: 逐格, mismatchMessage: 比坏, stripVersion: 去邻圈版本, stripResult: 去邻圈核对 }));
 `;
 
 describe.skipIf(!hasBytes)('烘焙（端到端，要数据根里的方块表字节）', () => {
@@ -161,7 +165,7 @@ describe.skipIf(!hasBytes)('烘焙（端到端，要数据根里的方块表字�
     fs.writeFileSync(scriptFile, makeScript(worldDir, path.join(tempDir, '包')));
     const r = spawnSync(process.execPath, [scriptFile], { encoding: 'utf8', cwd: path.join(import.meta.dirname, '..', '..', '..') });
     expect(r.status, r.stderr).toBe(0);
-    const o = JSON.parse(r.stdout.trim().split('\n').at(-1)!) as { versions: string[]; compared: number; 不同: unknown[]; glassSample: { y: number; state: string } | null; plankSample: { y: number; state: string } | null; 空: unknown; convertedVersion: string; reconvertedVersion: string; modelSize: number; perCellResult: { sections: number; cell: number }; mismatchMessage: string; rewrapVersion: string; rewrapResult: { sections: number; bytes: number }; rewrapMismatch: string };
+    const o = JSON.parse(r.stdout.trim().split('\n').at(-1)!) as { versions: string[]; compared: number; 不同: unknown[]; glassSample: { y: number; state: string } | null; plankSample: { y: number; state: string } | null; 空: unknown; convertedVersion: string; reconvertedVersion: string; modelSize: number; perCellResult: { sections: number; cell: number }; mismatchMessage: string; stripVersion: string; stripResult: { sections: number; cell: number } };
     expect(o.versions[0]).toMatch(/^[0-9a-f]{12}$/);
     expect(o.versions[1]).toBe(o.versions[0]);
     expect(o.compared).toBe(512);
@@ -175,10 +179,10 @@ describe.skipIf(!hasBytes)('烘焙（端到端，要数据根里的方块表字�
     expect(o.perCellResult.sections).toBeGreaterThan(0);
     expect(o.perCellResult.cell).toBeGreaterThan(0);
     expect(o.mismatchMessage).toMatch(/格不一样/);
-    // 格式 4 → 5 换容器：和直接烘的格式 5 逐字节一样，逐区段核对查得出改坏的字节
-    expect(o.rewrapVersion).toBe(o.versions[0]);
-    expect(o.rewrapResult.sections).toBeGreaterThan(0);
-    expect(o.rewrapMismatch).not.toBe('没报');
+    // 格式 5 → 7 去邻圈：存的邻圈抄本对不上也不要紧，转出来和直接烘的逐字节一样，核心逐格核过
+    expect(o.stripVersion).toBe(o.versions[0]);
+    expect(o.stripResult.sections).toBe(o.perCellResult.sections);
+    expect(o.stripResult.cell).toBe(o.perCellResult.cell);
   });
 });
 

@@ -1,5 +1,5 @@
-// 转码、训练、可见变换读源包的统一入口：给的永远是现行格式的区段（64×64 核心、66 列带邻圈）和现行块文件名。
-// 格式 4、5 的包区段编码和现行一样，原样读（格式 4 的块头定长，见 旧块头.ts）；格式 1、2、3（32×32 区段、2048 米一块）的包当场把 2×2 个旧区段拼成一个新区段（用户 11-16 定试做 64×64）。
+// 转码、训练、可见变换读源包的统一入口：给的永远是 66 列的区段（64×64 核心加一圈）和现行块文件名。
+// 现行格式 7 的区段只存核心，解出来那圈是空气；格式 4、5、6 用冻结的 格式5解码.ts，那圈是存着的邻圈拷贝（格式 4 的块头定长，见 旧块头.ts）；格式 1、2、3（32×32 区段、2048 米一块）的包当场把 2×2 个旧区段拼成一个新区段（用户 11-16 定试做 64×64）。
 // 拼法：新区段的每一列从盖住它的旧区段取（先取以它为核心的那个，再取把它当邻圈的），各旧区段存的高度范围不一样，
 // 拼成的 k底 取最低、顶取最高；哪个旧区段都没存到的格，在最低存着的一格下面的按那一格是不是空气填（不是空气填 填充，同网格「k底 以下当实心」），其余是空气。
 // 所以从旧包转出来的，k底 以下多出一截填充方块，和拿存档直接烘 64×64 不逐字节一样（直接烘那一截是真方块）；画面上它们都埋着。
@@ -11,7 +11,8 @@ import type { VoxelLib } from '../体素库.ts';
 import { fromColumnMajor, toColumnMajor } from './区段编码.ts';
 import { decodeSectionFormat2 } from './格式2解码.ts';
 import { decodeSectionFormat3 } from './格式3解码.ts';
-import { blockFiles, blockCoordsFromName, blockFormat, readTileIndex, readPackModel, decodeFormat1Section } from './读区段.ts';
+import { decodeSectionFormat5 } from './格式5解码.ts';
+import { blockFiles, blockCoordsFromName, blockFormat, readTileIndex, readPackModel, decodeFormat1Section, sparseHeaderFormat } from './读区段.ts';
 import { legacyEntries, legacyHeaderLen, readLegacyIndex } from './旧块头.ts';
 import { readPackDoc, type PackDoc } from './包信息.ts';
 
@@ -27,7 +28,7 @@ export interface SectionSource {
   取(L: number, i: number, j: number): SectionData | null;
   /** 现行块文件名，按 UTF-8 字节排 */
   tiles(): string[];
-  /** 一个现行块文件里的区段：格式 4、5 的包按文件里的先后，旧包按级、级内项号 */
+  /** 一个现行块文件里的区段：格式 4 起的包按文件里的先后，更旧的按级、级内项号 */
   inTile(fileName: string): Iterable<SourceSection>;
   close(): void;
 }
@@ -48,12 +49,11 @@ export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = '
     let got: number;
     try { got = fs.readSync(fd, head, 0, legacyHeaderLen, 0); } finally { fs.closeSync(fd); }
     const f = blockFormat(head);
-    if (f === P.seabedFormatVersion) throw new Error(`${file} 是格式 ${f}（带海底层，主世界底包）：由 anim world bake-far 直接烘，转码、可见变换会丢掉海底层，不走这条路`);
     if (f < 1 || f > libFormat) throw new Error(`${file} 是格式 ${f}，不认`);
     if (format >= 0 && f !== format) throw new Error(`${dir} 里的块文件格式不一（${format}、${f}）`);
     format = f;
     const [ti, tj] = blockCoordsFromName(fileName);
-    const sections = f === libFormat ? [...P.tileSections(readTileIndex(voxelLib, file))] : [...legacyEntries(ti, tj, readLegacyIndex(head.subarray(0, got)))].map(({ id, off, len }) => ({ id, off, len }));
+    const sections = sparseHeaderFormat(f) ? [...P.tileSections(readTileIndex(voxelLib, file, sparseHeaderFormat))] : [...legacyEntries(ti, tj, readLegacyIndex(head.subarray(0, got)))].map(({ id, off, len }) => ({ id, off, len }));
     tiles.set(`${ti}.${tj}`, { file, sections });
   }
   const readRaw = (t: TileEntry, off: number, len: number) => {
@@ -67,7 +67,7 @@ export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = '
   for (const t of tiles.values()) for (const { id, off, len } of t.sections) at.set(keyOf(id.L, id.i, id.j), { t, off, len });
 
   if (format >= 4 || format < 0) {
-    const decode = (raw: Uint8Array, id: SectionId) => voxelLib.sectionDecoder.decodeSection(raw, id, readPackModel(dir));
+    const decode = (raw: Uint8Array, id: SectionId) => (format === libFormat || format < 0 ? voxelLib.sectionDecoder.decodeSection(raw, id, readPackModel(dir)) : decodeSectionFormat5(voxelLib, raw, id, readPackModel(dir)));
     return {
       dir, info, format: format < 0 ? libFormat : format, coarsestLevel: info.coarsestLevel,
       has: (L, i, j) => at.has(keyOf(L, i, j)),

@@ -1,5 +1,5 @@
-// 区段包的 包.json、粗图.bin.gz 在 pipeline 里的读写：格式 1～6 都读成同一个样子（PackDoc），写只写现行格式 5、6（engine/voxel/区段包.ts 的「包信息」）。
-// 包.json 的 version 照块文件写：块文件一包只许一个版本（带海底层的包全是 6，别的全是 5）。
+// 区段包的 包.json、粗图.bin.gz 在 pipeline 里的读写：格式 1～7 都读成同一个样子（PackDoc），写只写现行格式 7（engine/voxel/区段包.ts 的「包信息」）。
+// 包.json 的 version 照块文件写：块文件一包只许一个版本。
 // 格式 4 以前粗高度图、能不能细分的位图是 包.json 里的 base64，最粗级固定 6，没有 coarsestLevel、tileHeaderMax。
 import fs from 'node:fs';
 import path from 'node:path';

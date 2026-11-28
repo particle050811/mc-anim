@@ -69,23 +69,26 @@ export const readPackModel = (dir: string) => {
   return m;
 };
 
-/** 现行格式的一个块文件（整个读进来的字节）的块头，核对块号和文件名 */
-export const decodeTileFile = (voxelLib: VoxelLib, file: string, buf: Uint8Array) => {
-  const index = voxelLib.sectionPack.decodeTileHeader(buf);
+/** 块头格式 5 起没变：转码读格式 5、6 的旧包时用（区段源.ts） */
+export const sparseHeaderFormat = (version: number) => version >= 5;
+
+/** 现行格式（accept 放宽时也读格式 5、6）的一个块文件（整个读进来的字节）的块头，核对块号和文件名 */
+export const decodeTileFile = (voxelLib: VoxelLib, file: string, buf: Uint8Array, accept?: (version: number) => boolean) => {
+  const index = voxelLib.sectionPack.decodeTileHeader(buf, accept);
   const [ti, tj] = blockCoordsFromName(path.basename(file));
   if (index.ti !== ti || index.tj !== tj) throw new Error(`${file} 的块头写的是块 ${index.ti}.${index.tj}`);
   return index;
 };
 
 /** 现行格式的块文件只读块头（先读开头定长的那段拿到头长，再读整个头） */
-export const readTileIndex = (voxelLib: VoxelLib, file: string) => {
+export const readTileIndex = (voxelLib: VoxelLib, file: string, accept?: (version: number) => boolean) => {
   const P = voxelLib.sectionPack, fd = fs.openSync(file, 'r');
   try {
     const prefix = Buffer.alloc(P.tilePrefixLen);
     if (fs.readSync(fd, prefix, 0, P.tilePrefixLen, 0) !== P.tilePrefixLen) throw new Error(`${file} 不到 ${P.tilePrefixLen} 字节`);
-    const head = Buffer.alloc(P.tileHeaderLength(prefix));
+    const head = Buffer.alloc(P.tileHeaderLength(prefix, accept));
     if (fs.readSync(fd, head, 0, head.length, 0) !== head.length) throw new Error(`${file} 的块头读短了`);
-    return decodeTileFile(voxelLib, file, head);
+    return decodeTileFile(voxelLib, file, head, accept);
   } finally {
     fs.closeSync(fd);
   }
@@ -95,7 +98,7 @@ export const readTileIndex = (voxelLib: VoxelLib, file: string) => {
 export function* sectionsInBlock(voxelLib: VoxelLib, file: string) {
   const buf = fs.readFileSync(file);
   const formatVersion = blockFormat(buf);
-  if (!voxelLib.sectionPack.isReadableFormat(formatVersion)) throw new Error(`${file} 是格式 ${formatVersion}，这里只读现行的格式 ${voxelLib.sectionPack.formatVersion}、${voxelLib.sectionPack.seabedFormatVersion}（旧格式走 区段源.ts）`);
+  if (!voxelLib.sectionPack.isReadableFormat(formatVersion)) throw new Error(`${file} 是格式 ${formatVersion}，这里只读现行的格式 ${voxelLib.sectionPack.formatVersion}（旧格式走 区段源.ts）`);
   const sectionModel = readPackModel(path.dirname(file));
   for (const { id, off, len } of voxelLib.sectionPack.tileSections(decodeTileFile(voxelLib, file, buf))) {
     const raw = new Uint8Array(buf.buffer, buf.byteOffset + off, len);

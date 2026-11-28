@@ -78,7 +78,7 @@ export const writeTrimmed = async (fullDir: string, full: FullRecordFile, table:
     const buf = fs.readFileSync(src), index = decodeTileFile(voxelLib, src, buf);
     // encodeTile 按级、级内项号排，和完整包里的先后一样，挨着的区段还挨着（页面并成一次 Range）
     const kept = [...P.tileSections(index)].filter((s) => want.has(sectionKey(s.id))).map((s) => ({ id: s.id, bytes: buf.subarray(s.off, s.off + s.len) }));
-    fs.writeFileSync(path.join(to, f), Buffer.concat(P.encodeTile(ti, tj, index.coarsestLevel, kept, index.version)));
+    fs.writeFileSync(path.join(to, f), Buffer.concat(P.encodeTile(ti, tj, index.coarsestLevel, kept)));
   }
   const info = JSON.parse(fs.readFileSync(path.join(fullDir, '包.json'), 'utf8')) as PackageInfo;
   if (info.trim) throw new Error(`${fullDir} 已经是裁过的包（从 ${info.trim.from} 裁），要从完整包裁`);
