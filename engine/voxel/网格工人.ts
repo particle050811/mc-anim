@@ -15,6 +15,7 @@ self.onmessage = (event: MessageEvent<MeshJob>) => {
   for (const k of materialKeys) for (const array of [mesh[k].pos, mesh[k].uv, mesh[k].tex, mesh[k].col]) if (array.byteLength) transfers.add(array.buffer as ArrayBuffer);
   for (const e of edges ?? []) {
     transfers.add(e.vox.buffer as ArrayBuffer);
+    transfers.add(e.inner.buffer as ArrayBuffer);
     if (e.raise) transfers.add(e.raise.buffer as ArrayBuffer);
   }
   (self as unknown as Worker).postMessage({ id: job.id, m: mesh, e: edges }, [...transfers]);
