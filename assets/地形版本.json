@@ -335,40 +335,40 @@
       }
     },
     "主世界-116": {
-      "version": "71fc85ebc9b0",
-      "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；模拟起级 outside；粗级补色",
+      "version": "0ed159c39d2d",
+      "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；模拟起级 outside；粗级补色；anim world transcode 从 71fc85ebc9b0 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 779,
-      "size": 250181112,
-      "manifestSha256": "616e1ddd8c2f42286edd9d69a709cad5b292ece8fb321a9e533d849510bd44d0",
+      "size": 236909052,
+      "manifestSha256": "15165801c97f580b81503a8322d485a4a663e8fe0c39654a7d0bd575de08c761",
       "trimmed": {
-        "version": "4e96db0ec0d6",
-        "from": "71fc85ebc9b0",
+        "version": "73f0145592cd",
+        "from": "0ed159c39d2d",
         "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
         "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-        "manifestSha256": "47e4ed00d652ecbfc216b68290e10ea9f00427b555f6e7cead3b7c0fb7e0f4cb",
+        "manifestSha256": "77865289ae5a19c5d6e9a0d121855a88e8a412e8603329cf0b1180e4a2a9fec8",
         "fileCount": 781,
-        "size": 85354277
+        "size": 80528322
       },
       "activePolicy": "copy",
       "policies": {
         "copy": {
-          "version": "fce98e872ae6",
-          "source": "主世界-116-存档@6f92a49a7250、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c",
+          "version": "265f6213e21e",
+          "source": "主世界-116-存档@6f92a49a7250、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；anim world transcode 从 fce98e872ae6 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 779,
-          "size": 355257736,
-          "manifestSha256": "4cea3e938517f6287f55bf4b57557d16193320643b10b985306da62ff91b5f49",
+          "size": 335977675,
+          "manifestSha256": "34c7d0ffa13b9f7f6e4b3f5b61b6fb5294c54c4ba5ed3a3d12bc84b814ee9cce",
           "trimmed": {
-            "version": "1bcf41b611cc",
-            "from": "fce98e872ae6",
+            "version": "caa8f29fb744",
+            "from": "265f6213e21e",
             "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
             "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-            "manifestSha256": "dd07f26273d818d74ca639ddad76ee0b4c34f9fd61abd9b11c91e0a5c49ab1f6",
+            "manifestSha256": "cd79c526cc8a2cc4057664df152507e1281caa0b17981d97f4572f120c681771",
             "fileCount": 781,
-            "size": 129345390
+            "size": 121872350
           }
         }
       }
