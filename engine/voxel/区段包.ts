@@ -323,19 +323,20 @@ export const padRing = (d: SectionData): SectionData => {
   const ab = new ArrayBuffer((2 * P + side * side + 2 * total) * 2), palette = new Uint16Array(ab, 0, 2 * P), runCounts = new Uint16Array(ab, 4 * P, side * side);
   const paletteIndex = new Uint16Array(ab, 4 * P + 2 * side * side, total), runLengths = new Uint16Array(ab, 4 * P + 2 * side * side + 2 * total, total);
   palette.set(d.palette);
+  // 核心一行的列在源里挨着，整行一次拷（逐列拷时每个区段要建八千个 subarray，解码慢一半）
   let r = 0, w = 0;
-  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-    if (x >= 1 && x <= core && y >= 1 && y <= core) {
-      const n = d.runCounts[(y - 1) * core + x - 1]!;
-      paletteIndex.set(d.paletteIndex.subarray(r, r + n), w);
-      runLengths.set(d.runLengths.subarray(r, r + n), w);
-      runCounts[y * side + x] = n;
-      r += n; w += n;
-    } else if (ringRuns) {
-      runLengths[w++] = d.nz; // paletteIndex 已是 0 = 空气
-      runCounts[y * side + x] = 1;
-    }
+  const ring = (c: number) => { if (ringRuns) { runLengths[w++] = d.nz; runCounts[c] = 1; } }; // paletteIndex 已是 0 = 空气
+  for (let x = 0; x < side; x++) ring(x);
+  for (let y = 1; y <= core; y++) {
+    ring(y * side);
+    let n = 0;
+    for (let x = 0; x < core; x++) n += runCounts[y * side + x + 1] = d.runCounts[(y - 1) * core + x]!;
+    paletteIndex.set(d.paletteIndex.subarray(r, r + n), w);
+    runLengths.set(d.runLengths.subarray(r, r + n), w);
+    r += n; w += n;
+    ring(y * side + side - 1);
   }
+  for (let x = 0; x < side; x++) ring((side - 1) * side + x);
   let seabed: Uint8Array | undefined;
   if (d.seabed) {
     seabed = new Uint8Array(side * side);
