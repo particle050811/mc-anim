@@ -10,7 +10,9 @@ import { trainPackModel } from './模型.ts';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { loadVoxelLib } from '../体素库.ts';
-import { release, newStaging, versionDir, registerTerrain, registerTerrainEntry, readTerrainTable } from '../版本.ts';
+import { release, newStaging, versionDir, registerTerrain, readTerrainTable, packManifest, type TerrainRecord, type TrimmedRecord } from '../版本.ts';
+import { compareTrimmed, keepFileName, sha256, writeTrimmed } from '../裁级/裁剪.ts';
+import type { SectionId } from '../../../engine/voxel/区段.ts';
 import { packWorld } from '../声明.ts';
 import { VisibleEnv, toRecord, recordCovers, type VisibleRecord, type VisibleSettings } from './可见.ts';
 import { blockFiles } from './读区段.ts';
@@ -60,6 +62,12 @@ export const readVisibleRecord = (dir: string) => (JSON.parse(fs.readFileSync(pa
 /** 拼旧区段时 k底 以下补的方块：跟可见变换的填充（世界声明），没有声明用石头 */
 const legacyFill = (visible: VisibleSettings | null) => visible?.fillBlock ?? 'minecraft:stone';
 
+/** 原样带过去的文件：烘出来的包有 缺失.tsv，bake-far 的有航线索引（包.json 的 routeIndex），覆盖层两样都没有 */
+const sideFiles = (dir: string) => {
+  const routeIndex = (JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { routeIndex?: string }).routeIndex;
+  return ['缺失.tsv', ...(routeIndex ? [routeIndex] : [])].filter((f) => fs.existsSync(path.join(dir, f)));
+};
+
 /** 旧目录（格式 1～7）→ 新目录（现行格式）：块文件、包.json、粗图、缺失.tsv，区段重编码。给了 可见 就过可见变换，训练也拿变换后的格子学，包.json 记下 可见 */
 export const transcodeDir = async (oldDir: string, newDir: string, threads: number, onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null) => {
   const voxelLib = await loadVoxelLib();
@@ -80,7 +88,7 @@ export const transcodeDir = async (oldDir: string, newDir: string, threads: numb
   const trainSec = (performance.now() - t0) / 1000, t1 = performance.now();
   const result = sumResults(await runWorkers(tileNames.map((fileName) => ({ action: '转' as const, oldDir, 新: newDir, name: fileName, visible, fill: legacyFill(visible) })), threads, onProgress));
   writePackDoc(voxelLib, newDir, { ...doc, coarsestLevel, extra: { ...doc.extra, ...(visible ? { visible: toRecord(visible) } : {}) } });
-  fs.copyFileSync(path.join(oldDir, '缺失.tsv'), path.join(newDir, '缺失.tsv'));
+  for (const f of sideFiles(oldDir)) fs.copyFileSync(path.join(oldDir, f), path.join(newDir, f));
   return { ...training, 训练秒: trainSec, transcodeSec: (performance.now() - t1) / 1000, modelBytesCount: modelTable.length, modelClassCount: sectionModel.classes, transformCounts: result };
 };
 
@@ -93,7 +101,9 @@ const samePackDoc = (a: PackDoc, b: PackDoc, ignore: string[]) => {
 /** 从磁盘上两边各解一遍逐格比，不一样抛错；包信息除版本（和 可见）外也要一样。旧包可以是任何格式（旧格式拼成现行再比），新包是现行格式。
  *  给了 可见：新包要记着这份 可见，旧包的格子重做一遍变换再比，改了的区段另核格和网格 */
 export const compareDirPerCell = async (oldDir: string, newDir: string, threads: number, onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null) => {
-  if (!fs.readFileSync(path.join(oldDir, '缺失.tsv')).equals(fs.readFileSync(path.join(newDir, '缺失.tsv')))) throw new Error('缺失.tsv 不一样');
+  const side = sideFiles(oldDir);
+  if (JSON.stringify(side) !== JSON.stringify(sideFiles(newDir))) throw new Error(`带的文件不一样：${side.join('、')} 对 ${sideFiles(newDir).join('、')}`);
+  for (const f of side) if (!fs.readFileSync(path.join(oldDir, f)).equals(fs.readFileSync(path.join(newDir, f)))) throw new Error(`${f} 不一样`);
   const voxelLib = await loadVoxelLib(), source = openSectionSource(voxelLib, oldDir, legacyFill(visible));
   const blockFileNames = source.tiles();
   source.close();
@@ -106,10 +116,8 @@ export const compareDirPerCell = async (oldDir: string, newDir: string, threads:
 /** outRoot：版本目录放 <outRoot>/<包>/<版本>，不放数据根 terrain/、不登记（试做的包用） */
 export type TranscodeOptions = { 从?: string; noRegister?: boolean; outRoot?: string; threads: number; log: (s: string) => void };
 
-export const transcodePack = async (pack: string, o: TranscodeOptions) => {
-  const terrainTable = readTerrainTable().pack;
-  const oldVersion = o.从 ?? terrainTable[pack]?.version;
-  if (!oldVersion) throw new Error(`地形包 ${pack} 没登记，用 --from <版本> 指定转哪一版`);
+/** 转一个版本：写新版本目录、逐格核对，不登记 */
+const transcodeVersion = async (pack: string, oldVersion: string, o: TranscodeOptions) => {
   const oldDir = versionDir(pack, oldVersion);
   if (!fs.existsSync(oldDir)) throw new Error(`没有 ${oldDir}`);
   const voxelLib = await loadVoxelLib(), libFormat = voxelLib.sectionPack.formatVersion;
@@ -152,13 +160,60 @@ export const transcodePack = async (pack: string, o: TranscodeOptions) => {
   if (visible) o.log(`  改了的 ${result.changedSectionCount} 个区段核过格（只换埋住的、封死的）和网格（${result.meshCheckCount} 个区段原样、改后各建一遍：前八组不变或只少腔壁，裙边只换贴图）`);
   o.log(`  区段字节 ${result.旧字节} → ${result.新字节}（${ratioPct}%），平均解一个区段 ${(result.decodeMs / result.sections).toFixed(3)} 毫秒（工人并行时测的，机器忙时偏大）`);
 
-  const existing = terrainTable[pack];
-  const shouldRegister = !o.noRegister && !o.outRoot && existing !== undefined;
-  if (shouldRegister && existing.version !== version) {
-    const source = `${existing.source}；anim world transcode 从 ${oldVersion} ${formatVersion === libFormat ? '过可见变换（只保真看得见的格子' : stripOnly ? `转成格式 ${libFormat}（去邻圈` : `转成格式 ${libFormat}（64×64 区段、每包状态条件模型${visible ? '，过可见变换' : ''}`}；docs/决策/0011-地形压缩.md）`;
-    const entry = await registerTerrainEntry(pack, version, { source: source, license: existing.license, visibility: existing.visibility, ...(existing.note ? { note: existing.note } : {}) });
-    registerTerrain(pack, entry);
-    o.log('  已登记进 assets/地形版本.json，要随代码提交');
-  } else if (!shouldRegister) o.log(`  没登记（${o.outRoot ? `--to ${o.outRoot}` : o.noRegister ? '--no-register' : '这个包不在 assets/地形版本.json 里'}）`);
-  return { pack: pack, oldVersion, version: version, 目录: dir, 块文件: blockFileNames.length, ...training, ...result, verifySec };
+  const note = `anim world transcode 从 ${oldVersion} ${formatVersion === libFormat ? '过可见变换（只保真看得见的格子' : stripOnly ? `转成格式 ${libFormat}（去邻圈` : `转成格式 ${libFormat}（64×64 区段、每包状态条件模型${visible ? '，过可见变换' : ''}`}；docs/决策/0011-地形压缩.md）`;
+  return { pack: pack, oldVersion, version: version, 目录: dir, existed, note, 块文件: blockFileNames.length, ...training, ...result, verifySec };
+};
+
+const parseKeepTable = (text: string): SectionId[] =>
+  text.split('\n').filter(Boolean).map((l) => {
+    const [L, i, j] = l.split('\t').map(Number) as [number, number, number];
+    return { L, i, j };
+  });
+
+/** 裁过的包跟着完整包换：从转好的完整包照旧留表重裁（留表的区段号转码不变），再逐段比字节。完整包已逐格核过，裁过的包就逐格不变 */
+const retrim = async (pack: string, old: TrimmedRecord, full: TerrainRecord, log: (s: string) => void): Promise<TrimmedRecord> => {
+  const oldDir = versionDir(pack, old.version), fullDir = versionDir(pack, full.version);
+  const keepText = fs.readFileSync(path.join(oldDir, keepFileName), 'utf8');
+  if (sha256(keepText) !== old.keepSha256) throw new Error(`${oldDir} 的 ${keepFileName} 和登记的 keepSha256 对不上`);
+  const { trimmed: _t, policies: _p, activePolicy: _a, policyFrom: _f, ...record } = full;
+  const staging = newStaging(pack);
+  try {
+    const keepSha256 = await writeTrimmed(fullDir, { pack, record }, parseKeepTable(keepText), staging.dir, old.method);
+    const v = release(pack, staging.dir);
+    const check = await compareTrimmed(fullDir, v.目录);
+    if (check.problems.length) throw new Error(`重裁的 ${v.目录} 和完整包逐段比对不一致：\n  ${check.problems.join('\n  ')}`);
+    const m = await packManifest(v.目录);
+    log(`  裁过的 ${old.version} → ${v.version}：从 ${full.version} 照旧留表重裁，逐段核对 ${check.checked} 段一致，${(old.size / 1e6).toFixed(1)} → ${(m.size / 1e6).toFixed(1)} MB`);
+    return { ...old, version: v.version, from: full.version, keepSha256, ...m };
+  } finally {
+    staging.放();
+  }
+};
+
+/** 登记项（完整包、模拟起级的各套、裁过的）整个换成转好的：每个完整版本转码逐格核对，裁过的从转好的完整包重裁 */
+const transcodeRecord = async (pack: string, rec: TerrainRecord, made: Awaited<ReturnType<typeof transcodeVersion>>, o: TranscodeOptions): Promise<TerrainRecord> => {
+  const next: TerrainRecord = { ...rec, version: made.version, source: `${rec.source}；${made.note}`, ...(await packManifest(made.目录)) };
+  if (rec.trimmed) next.trimmed = await retrim(pack, rec.trimmed, next, o.log);
+  if (rec.policies) {
+    const policies: Record<string, TerrainRecord> = {};
+    for (const [name, p] of Object.entries(rec.policies)) {
+      o.log(`${pack}：模拟起级 ${name}`);
+      policies[name] = await transcodeRecord(pack, p, await transcodeVersion(pack, p.version, o), o);
+    }
+    next.policies = policies;
+  }
+  return next;
+};
+
+export const transcodePack = async (pack: string, o: TranscodeOptions) => {
+  const existing = readTerrainTable().pack[pack];
+  const oldVersion = o.从 ?? existing?.version;
+  if (!oldVersion) throw new Error(`地形包 ${pack} 没登记，用 --from <版本> 指定转哪一版`);
+  const made = await transcodeVersion(pack, oldVersion, o);
+  const shouldRegister = !o.noRegister && !o.outRoot && existing !== undefined && oldVersion === existing.version;
+  if (shouldRegister && existing.version !== made.version) {
+    registerTerrain(pack, await transcodeRecord(pack, existing, made, o));
+    o.log('  已登记进 assets/地形版本.json（连同裁过的、各套模拟起级），要随代码提交');
+  } else if (!shouldRegister) o.log(`  没登记（${o.outRoot ? `--to ${o.outRoot}` : o.noRegister ? '--no-register' : existing ? `--from 给的不是登记的版本 ${existing.version}` : '这个包不在 assets/地形版本.json 里'}）；裁过的、各套模拟起级只在登记时跟着转`);
+  return made;
 };
