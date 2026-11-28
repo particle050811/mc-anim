@@ -122,6 +122,9 @@ const transcodeVersion = async (pack: string, oldVersion: string, o: TranscodeOp
   if (!fs.existsSync(oldDir)) throw new Error(`没有 ${oldDir}`);
   const voxelLib = await loadVoxelLib(), libFormat = voxelLib.sectionPack.formatVersion;
   if (!blockFiles(oldDir).length) throw new Error(`${oldDir} 里没有块文件，不是区段格式的包（主世界-116-远景 是整文件的高度、群系网格，不用转）`);
+  // 覆盖层用底包的模型编码、包.json 记着配哪一版底包；单独转会和转好的底包不配套，模型也只能拿几段学
+  const overlayBase = (JSON.parse(fs.readFileSync(path.join(oldDir, '包.json'), 'utf8')) as { overlay?: { base: string } }).overlay?.base;
+  if (overlayBase) throw new Error(`${pack} 是作品覆盖层，跟着底包走：先转 ${overlayBase}，再 anim world bake-overlay ${overlayBase} --simulate-from <每一套> 重烘`);
   const probe = openSectionSource(voxelLib, oldDir), formatVersion = probe.format, blockFileNames = probe.tiles();
   probe.close();
   // 可见变换的设置跟着烘这个包的世界声明走；没有声明的包（旧项目烘的试验包）只换格式。格式 4～6 只去邻圈，不做变换

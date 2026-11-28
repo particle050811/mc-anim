@@ -2,6 +2,7 @@
 // - 计划用到的区段裁过的包里没有：违规，列段、头一次用到的帧、区段和重裁命令（不重裁，出片那一帧会报「缺级」）；
 // - 声明了地形包的段没有地形视图：违规（算不了计划）；要读的包本机没有：提示；
 // - 裁过的包不是从现登记的完整包裁的：违规，重裁。
+// - 作品覆盖层（policyFrom）各套的包.json 记的底包版本不是登记的底包同一套：违规（页面报「不配套」），重烘覆盖层。只查本机有的版本。
 // 要算段指纹，--fast 跳过。
 import fs from 'node:fs';
 import { terrainPolicies } from '../../世界/版本.ts';
@@ -12,11 +13,22 @@ import { loadAllSegments } from '../../清单/清单.ts';
 import { freshPlans, inWork, packsMissingLocally, segsUsingPacks } from '../../渲/加载计划.ts';
 import type { CheckContext, CheckReport } from '../../源码/上下文.ts';
 
-type Entry = { version: string; trimmed?: { version: string; from: string } };
+type Entry = { version: string; trimmed?: { version: string; from: string }; policyFrom?: string; policies?: Record<string, Entry> };
 const tablePath = 'assets/地形版本.json';
 
 export const checkTerrainTrim = async (c: CheckContext, report: CheckReport) => {
   const table = ((c.readJson(tablePath) ?? {}) as { pack?: Record<string, Entry> }).pack ?? {};
+  for (const [pack, v] of Object.entries(table)) {
+    const base = v.policyFrom ? table[v.policyFrom] : undefined;
+    if (!base) continue;
+    for (const [policy, own] of [['outside', v] as const, ...Object.entries(v.policies ?? {})]) {
+      const baseVersion = (policy === 'outside' ? base : base.policies?.[policy])?.version;
+      const f = path.join(c.dataRoot ?? dataPath(), 'terrain', pack, own.version, '包.json');
+      if (!fs.existsSync(f)) continue;
+      const from = (JSON.parse(fs.readFileSync(f, 'utf8')) as { overlay?: { from?: string } }).overlay?.from;
+      if (from !== baseVersion) report.错(`${pack} 的 ${policy} 套 ${own.version} 是按底包 ${v.policyFrom}@${from} 烘的，登记的底包这一套是 ${baseVersion}：anim world bake-overlay ${v.policyFrom} --simulate-from ${policy}`, tablePath);
+    }
+  }
   const trimmed = Object.entries(terrainPolicies(table)).filter(([, v]) => v.trimmed);
   if (!trimmed.length) return;
   // 计划和段指纹都按本仓库算（测试的夹具仓库没有这些）
