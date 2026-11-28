@@ -68,21 +68,21 @@
       "manifestSha256": "7aff732189754513135641251a9803625c4c59f622939c7319ac4556e595e1a4"
     },
     "下界-无结构-1110": {
-      "version": "6ff1215ac1f2",
-      "source": "取材服务端 下界-无结构-1110 存档的下界 RX -1～3、RZ -3～1，套编辑层（场地一带的模组岩层换成下界岩，地形不动），anim world bake 烘焙（全高），套编辑 sourcing/worlds/下界-无结构-1110.编辑.toml（2 条命令，sha256 5969307f3e6f）；anim world transcode 从 a46cc3db62a3 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）",
+      "version": "12f844c93057",
+      "source": "取材服务端 下界-无结构-1110 存档的下界 RX -1～3、RZ -3～1，套编辑层（场地一带的模组岩层换成下界岩，地形不动），anim world bake 烘焙（全高），套编辑 sourcing/worlds/下界-无结构-1110.编辑.toml（2 条命令，sha256 5969307f3e6f）；anim world transcode 从 a46cc3db62a3 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 6ff1215ac1f2 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 8,
-      "size": 16752148,
-      "manifestSha256": "6d7805c9ab2f7010a430797f4258769c67f7bc056b664affc9d36171f66a9c0e",
+      "size": 15826412,
+      "manifestSha256": "48bf362e912c64772c1d21c34b602b22f2cecc7bb982ad1e371108f2c696e13b",
       "trimmed": {
-        "version": "6aa44bc36f98",
-        "from": "6ff1215ac1f2",
+        "version": "c2068dba3966",
+        "from": "12f844c93057",
         "keepSha256": "aaff712fedc131a4f74479675d850e72dc08df0eba91c9b930debbda4d4071c6",
         "method": "只留用到的：每处留全片用到的最细级和比它粗的级，L3～L6 全留（用户 11-17 定）",
         "fileCount": 10,
-        "size": 10338242,
-        "manifestSha256": "985c32c72f7948014908345a908a14ebfac746297abaf05d0ae49366f1295f6a"
+        "size": 9761326,
+        "manifestSha256": "528110b12f68aa930317ae00173f15d0267ca3d037c1f446f77b325d9f500b12"
       }
     },
     "古城放大幽匿-20260930": {
@@ -224,112 +224,112 @@
       }
     },
     "暮色放大-1752-应力转动-覆盖层": {
-      "version": "1834e3c56b55",
-      "source": "暮色放大-1752@a00ed5666c71 + 应力转动/地点/地形改动.ts",
+      "version": "91b90cb2ceaa",
+      "source": "暮色放大-1752@a00ed5666c71 + 应力转动/地点/地形改动.ts；anim world transcode 从 1834e3c56b55 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
       "visibility": "发布",
       "license": "LicenseRef-Minecraft-Derived",
-      "manifestSha256": "55c6f2fad0d953eeaf9f16ac0612212b83efdc56af3284ef2019ca73b6e7fbca",
+      "manifestSha256": "13c69d2e851837fd9ff16d80704fa634a23ee314e27dd386f956a0e94ac000ea",
       "fileCount": 9,
-      "size": 1554977,
+      "size": 1472834,
       "trimmed": {
-        "version": "dbd8b926d6b9",
-        "from": "1834e3c56b55",
+        "version": "ff34c441b25e",
+        "from": "91b90cb2ceaa",
         "method": "作品覆盖层：只留底包正式版保留的受影响区段",
         "keepSha256": "2805075600e455f45444cbca6526b0d95dcf8da3241c0796528615fabfcd0eed",
-        "manifestSha256": "459a999c9381aa58e750400dddeb79841a55c1b7f0a7785eac7f347d725711d0",
+        "manifestSha256": "70e76efab171eee98527369052e0d4f7ff063cf1af65c082f5a5fb1966e7b861",
         "fileCount": 11,
-        "size": 1364742
+        "size": 1256645
       },
       "policyFrom": "暮色放大-1752",
       "policies": {
         "2": {
-          "version": "56e40b79d8f8",
-          "source": "暮色放大-1752@bfb8dec52030 + 应力转动/地点/地形改动.ts",
+          "version": "c9e84bceb76d",
+          "source": "暮色放大-1752@bfb8dec52030 + 应力转动/地点/地形改动.ts；anim world transcode 从 56e40b79d8f8 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "c4df250a1d515d14a1fd3f7efc038db3b106ca6a0927b8ed856836e8371478ba",
+          "manifestSha256": "56d3042fda44ce56ab9d425c113ebab16d463ab23971be78d880505f6caf4af4",
           "fileCount": 9,
-          "size": 1420620,
+          "size": 1316296,
           "trimmed": {
-            "version": "a1fd0d36a629",
-            "from": "56e40b79d8f8",
+            "version": "eacab3384807",
+            "from": "c9e84bceb76d",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "2805075600e455f45444cbca6526b0d95dcf8da3241c0796528615fabfcd0eed",
-            "manifestSha256": "fe2c3721eb91072e0481fbd9524ef289e99c5890786b5e16d5ea711311d8a01d",
+            "manifestSha256": "e56a1d5fd2b4f186d3d7a4163c9f1caff7d200569dd4b1e22af859e72aaeeeba",
             "fileCount": 11,
-            "size": 1230385
+            "size": 1100107
           }
         },
         "3": {
-          "version": "109fe1afdbc2",
-          "source": "暮色放大-1752@343252004c9b + 应力转动/地点/地形改动.ts",
+          "version": "f8e55e9c6475",
+          "source": "暮色放大-1752@343252004c9b + 应力转动/地点/地形改动.ts；anim world transcode 从 109fe1afdbc2 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "fff01abdff60718256a55eacbea15f5222637a8683ea72d373cc5313c8742b55",
+          "manifestSha256": "d911ac10bf3b6be586cb30db5866980fa3de1d29135f470240ba8896835c6591",
           "fileCount": 9,
-          "size": 1484119,
+          "size": 1388544,
           "trimmed": {
-            "version": "a4eb8d169c99",
-            "from": "109fe1afdbc2",
+            "version": "9cb227d50a5b",
+            "from": "f8e55e9c6475",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "2805075600e455f45444cbca6526b0d95dcf8da3241c0796528615fabfcd0eed",
-            "manifestSha256": "24f7b8e2f0e342dc70b045f1e82f3b75c8f735ee8ba1ebbb9ce82c54d0140444",
+            "manifestSha256": "51bf958d137c1b263bff54fdbff9391c3437f68ab9989097792768f8763628bd",
             "fileCount": 11,
-            "size": 1293884
+            "size": 1172355
           }
         },
         "4": {
-          "version": "2fa5a165f5e7",
-          "source": "暮色放大-1752@d3b23568488d + 应力转动/地点/地形改动.ts",
+          "version": "8a2c0513f739",
+          "source": "暮色放大-1752@d3b23568488d + 应力转动/地点/地形改动.ts；anim world transcode 从 2fa5a165f5e7 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "114904da011f60b0e0f62006e969510e5c988a5ad8475e7d1df2be5d440dcfd7",
+          "manifestSha256": "126238ab6c1bd59669d20fdb56ff1a9aa3aa874360828a89f245834e160fe6fd",
           "fileCount": 9,
-          "size": 1526108,
+          "size": 1437483,
           "trimmed": {
-            "version": "b08007309ca8",
-            "from": "2fa5a165f5e7",
+            "version": "1f872a8473ff",
+            "from": "8a2c0513f739",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "2805075600e455f45444cbca6526b0d95dcf8da3241c0796528615fabfcd0eed",
-            "manifestSha256": "1f893173cad2a99816a2e2866136c30094507514ae9881f798b47258a798e007",
+            "manifestSha256": "0879c0d3e0b8a0d077b6a66a7bb854d235cb88fea12cfc8cadb440339d14a9bd",
             "fileCount": 11,
-            "size": 1335873
+            "size": 1221294
           }
         },
         "5": {
-          "version": "6566d8bdf8fe",
-          "source": "暮色放大-1752@0b80392afb23 + 应力转动/地点/地形改动.ts",
+          "version": "3b59cc5e6716",
+          "source": "暮色放大-1752@0b80392afb23 + 应力转动/地点/地形改动.ts；anim world transcode 从 6566d8bdf8fe 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "d8b4b2e27a1a070f571a16a58138b07ef90a720dc043102c27f163954eaf0c50",
+          "manifestSha256": "0c261e5ac498844dcc9ea70e283c8c5fc6680c913f393017085cba925d96a340",
           "fileCount": 9,
-          "size": 1552771,
+          "size": 1468663,
           "trimmed": {
-            "version": "acfbaa87f084",
-            "from": "6566d8bdf8fe",
+            "version": "0ca082cd393f",
+            "from": "3b59cc5e6716",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "2805075600e455f45444cbca6526b0d95dcf8da3241c0796528615fabfcd0eed",
-            "manifestSha256": "56aca9463c23b89a89abe179529d12e310e079461edf45e0a212d6264aff0453",
+            "manifestSha256": "ebfd5e44fc4e098c551d9ff3c0c99c8cfaca4991350845a237336ed8be5f7f11",
             "fileCount": 11,
-            "size": 1362536
+            "size": 1252474
           }
         },
         "copy": {
-          "version": "e595a493da45",
-          "source": "暮色放大-1752@ec24f83d2959 + 应力转动/地点/地形改动.ts",
+          "version": "ebd097f26e0b",
+          "source": "暮色放大-1752@ec24f83d2959 + 应力转动/地点/地形改动.ts；anim world transcode 从 e595a493da45 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "43be9175867fec8f47caedbb592e2409bb10c7e86ef51269a577404ea03b734e",
+          "manifestSha256": "6213047d039930da70f6961f05b7b8e426f72136c00447d3ad9a98051fac2b86",
           "fileCount": 9,
-          "size": 1552598,
+          "size": 1470611,
           "trimmed": {
-            "version": "1b5347d375d8",
-            "from": "e595a493da45",
+            "version": "dfba790c22a9",
+            "from": "ebd097f26e0b",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "2805075600e455f45444cbca6526b0d95dcf8da3241c0796528615fabfcd0eed",
-            "manifestSha256": "7da791b7afc9a2b2b521687f2371522f8d0a03108eecf9945307c6a837bd3392",
+            "manifestSha256": "d708ec27616dde725304ea434d50ceb73fd9b2560feb0a53826bbee51db6856c",
             "fileCount": 11,
-            "size": 1362363
+            "size": 1254422
           }
         }
       }
