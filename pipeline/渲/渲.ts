@@ -216,7 +216,7 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
       };
       await detail.pack(async () => {
         for (const [i, v] of variants.entries()) {
-          // 上一组的页面新算的光体缓存先写完，这一组开页时列得到（地形注入.ts 的 segRenderEnv）
+          // 上一组的页面新算的求解缓存先写完，这一组开页时读得到（求解缓存收集.ts）
           if (i) await waitSolveCacheWrites();
           const variantStartMs = Date.now();
           const env = { ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };

@@ -194,8 +194,6 @@ export type ImportedTerrain = {
   // 旁路读者（光体，engine/light/光体组件.tsx）：取齐这几个区段解好的数据（包里没有的给 null），记进地形用量；不换体素块、不动体素世界的 `ready` 和预取的轮次。
   // 体素块由读者自己的工人按 `voxelContext` 换（同 区段工人.ts，同一份纯函数）
   sectionData: (qs: SectionId[]) => Promise<(SectionData | null)[]>;
-  // 旁路读者用了这几个区段算出的缓存结果（光体缓存）、没真去取：照样记进地形用量（结果依赖它们，地形用量要收窄段的依赖）
-  noteSections: (qs: SectionId[]) => void;
   voxelContext: { info: SectionPackInfo; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] };
 };
 
@@ -301,7 +299,6 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
   return {
     route: pack.route,
     sectionData,
-    noteSections: (qs) => recordReads(qs.filter((q) => contains(q)).map(sectionKey)),
     voxelContext: { info: { origin: pack.info.origin, state: pack.info.state, biome: pack.info.biome }, cutBoxes, flattenAreas },
     key: `导入:${pack.dir}${pack.overlay ? `+${pack.overlay.pack.dir}` : ''}`,
     source: source,
@@ -371,6 +368,27 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
       .catch((e) => cancelRender(e));
   }, [dir, packName, overlayDir, overlayName, cutouts, flattenAreas, segment]);
   // 放行要等用到地形的子组件（体素世界）这一次渲染完、挂上它自己的 delayRender 以后（子组件先渲染，effect 后跑）
+  useEffect(() => {
+    if (!terrain || released.current) return;
+    released.current = true;
+    continueRender(handle);
+  }, [terrain, handle]);
+  return terrain;
+};
+
+/**
+ * 只给旁路读者（光体）用、画面里不挂体素世界的地形（如古城4x：画网格，光源、挡光照同一份存档烘的包算）：不等加载计划。
+ * 计划管的是体素世界每帧挑哪些区段；这里没有体素世界，区段由读者经 sectionData 现取（照样记进地形用量）
+ */
+export const useBypassTerrain = (packName: string, cutouts: LandmarkCutout[]): ImportedTerrain | null => {
+  const [terrain, setTerrain] = useState<ImportedTerrain | null>(null);
+  const [handle] = useState(() => delayRender(`导入地形（旁路）：取 ${packDir(packName)}/包.json`));
+  const released = useRef(false);
+  useEffect(() => {
+    openImportedTerrain(packName, cutouts)
+      .then(setTerrain)
+      .catch((e) => cancelRender(e));
+  }, [packName, cutouts]);
   useEffect(() => {
     if (!terrain || released.current) return;
     released.current = true;

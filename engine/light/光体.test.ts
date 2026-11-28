@@ -1,22 +1,16 @@
-// 光体的纯函数：方块格码、区段拼窗口、另摆的方块、各层窗口的套法、发光格聚团、团分砖、各级的权重、方块网格反推格码。方块格码按数据根里的真方块表。
+// 光体的纯函数：方块格码、区段拼窗口、另摆的方块、各层窗口的套法、光照级场、方块网格反推格码。方块格码按数据根里的真方块表。
 import { describe, expect, it } from 'vitest';
 import { sectionCells } from '../voxel/区段.ts';
 import type { VoxelGrid } from '../voxel/生成.ts';
 import type { BlockMeshInfo } from '../voxel/方块网格信息.ts';
 import { voxelFromState } from '../voxel/真实方块表.ts';
-import { BRICK, buildLightSet, cascades, cellCode, CODE_AIR, CODE_OPAQUE, EMIT_OPAQUE, emitColors, extraCells, fillWindow, KMAX, stampExtra, levelWeight, LIGHT_FLOATS, lightWindows, occupancy, sectionCodes, windowSections, type LightWindow } from './光体.ts';
+import { cascades, cellCode, CODE_AIR, CODE_OPAQUE, EMIT_OPAQUE, emitColors, extraCells, fillWindow, levelField, stampExtra, lightWindows, sectionCodes, windowSections, type LightWindow } from './光体.ts';
 import { meshLightCodes } from './光体网格.ts';
 
 const fire = cellCode[voxelFromState('minecraft:fire')]!;
 const lava = cellCode[voxelFromState('minecraft:lava')]!;
 const win = (W: number, H: number, D: number, L = 0): LightWindow => ({ L, x0: 0, y0: 0, z0: 0, W, H, D });
 const at = (w: LightWindow, x: number, y: number, z: number) => (z * w.H + y) * w.W + x;
-// 团表里第 n 盏的各项
-const light = (lights: Float32Array, n: number) => {
-  const o = n * LIGHT_FLOATS;
-  const f = (i: number) => lights[o + i]!;
-  return { pos: [f(0), f(1), f(2)], k: f(3), iso: [f(4), f(5), f(6)], flags: f(7), dir: [f(8), f(9), f(10)], R: f(11) };
-};
 
 describe('光体', () => {
   it('方块的格码：火、熔岩发光，地狱岩挡光，空气、树叶不挡，菌光体是挡光的光源', () => {
@@ -27,7 +21,6 @@ describe('光体', () => {
     expect(cellCode[voxelFromState('minecraft:shroomlight')]).toBeGreaterThanOrEqual(EMIT_OPAQUE);
     expect(cellCode[0]).toBe(CODE_AIR);
     expect(emitColors[lava - 2]![0]).toBe(1);
-    expect([...occupancy(Uint8Array.from([CODE_AIR, CODE_OPAQUE, fire, EMIT_OPAQUE + 2]))]).toEqual([0, 255, 0, 255]);
   });
 
   it('区段 → 格码：体素块底下当挡光，顶上当空气；拼窗口按全局格号对齐', () => {
@@ -60,71 +53,21 @@ describe('光体', () => {
     }
   });
 
-  it('各级权重：任一距离上加起来是 1，换级处连续', () => {
-    for (let d = 0.05; d < 400; d *= 1.07) {
-      let sum = 0;
-      for (let k = 0; k <= KMAX; k++) sum += levelWeight(d, k, (k === 0 ? 1 : 0) + (k === KMAX ? 2 : 0));
-      expect(sum).toBeCloseTo(1, 6);
-    }
-    // 最细一级从第 2 级起（粗层的格子）：更近的全给它
-    let sum = 0;
-    for (let k = 2; k <= KMAX; k++) sum += levelWeight(1, k, (k === 2 ? 1 : 0) + (k === KMAX ? 2 : 0));
-    expect(sum).toBeCloseTo(1, 6);
-  });
-
-  it('聚团：露 4 面以上的火各向同性，熔岩海只露顶面、朝上发光；埋住的不算；各级团的光加起来等于格子的', () => {
-    const w = win(16, 16, 4);
-    const codes = new Uint8Array(16 * 16 * 4);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) codes[at(w, x, y, 0)] = CODE_OPAQUE;
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) codes[at(w, x, y, 1)] = lava; // 一片熔岩，z = 1，上面是空气
-    codes[at(w, 12, 12, 1)] = fire;
-    codes[at(w, 12, 3, 1)] = EMIT_OPAQUE + (fire - 2) + 2;
-    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]]) codes[at(w, 12 + dx!, 3 + dy!, 1 + dz!)] = CODE_OPAQUE; // 四面一顶全封住
-    const set = buildLightSet(w, [{ w, codes, colors: emitColors }], 1e-3);
-    const all = Array.from({ length: set.count }, (_, n) => light(set.lights, n));
-    const base = all.filter((l) => l.k === 0);
-    // 64 格熔岩 + 1 格火，封住的不算
-    expect(base.length).toBe(65);
-    const fireLight = base.find((l) => l.pos[0] === 12.5 && l.pos[1] === 12.5)!;
-    expect(fireLight.iso[0]).toBeCloseTo((5 * emitColors[fire - 2]![0]) / 4, 6);
-    expect(fireLight.dir).toEqual([0, 0, 0]);
-    const lavaLight = base.find((l) => l.pos[0] === 0.5 && l.pos[1] === 0.5)!;
-    expect(lavaLight.iso).toEqual([0, 0, 0]);
-    expect(lavaLight.dir[2]).toBeGreaterThan(0);
-    expect(lavaLight.flags & 1).toBe(1);
-    // 每一级的朝上发光加起来一样（光只是聚成大团，没多没少）
-    for (let k = 0; k <= KMAX; k++) {
-      const sum = all.filter((l) => l.k === k).reduce((s, l) => s + l.dir[2]!, 0);
-      expect(sum).toBeCloseTo(base.reduce((s, l) => s + l.dir[2]!, 0), 4);
-    }
-    expect(all.filter((l) => l.k === KMAX).every((l) => l.flags & 2)).toBe(true);
-  });
-
-  it('分砖：团只进用得到它那一级的砖', () => {
-    const w = win(64, 8, 8);
-    const codes = new Uint8Array(64 * 8 * 8);
-    codes[at(w, 2, 4, 4)] = fire;
-    const set = buildLightSet(w, [{ w, codes, colors: emitColors }], 1e-5);
-    const brickLights = (b: number) => Array.from(set.index.subarray(set.bricks[b * 4]!, set.bricks[b * 4]! + set.bricks[b * 4 + 1]!), (n) => light(set.lights, n));
-    expect(set.bricks.length / 4).toBe((64 / BRICK) * 1 * 1);
-    // 火所在的砖要最细一级（1 米）的团；最远那块砖（离火五十多米）只要粗级的
-    expect(brickLights(0).some((l) => l.k === 0)).toBe(true);
-    expect(brickLights(7).some((l) => l.k === 0)).toBe(false);
-    expect(brickLights(7).some((l) => l.k >= 4)).toBe(true);
-  });
-
-  it('细层的团表：粗层只取细层窗口外的格，每处的光只算一次', () => {
-    const coarse: LightWindow = { L: 1, x0: 0, y0: 0, z0: 0, W: 32, H: 32, D: 2 };
-    const cc = new Uint8Array(32 * 32 * 2);
-    cc[at(coarse, 2, 16, 0)] = fire; // x 4～6 米，细层窗口外
-    cc[at(coarse, 16, 16, 0)] = fire; // x 32～34 米，细层窗口里（细层自己也有这格火）
-    const fine: LightWindow = { L: 0, x0: 16, y0: 16, z0: 0, W: 32, H: 32, D: 4 };
-    const fc = new Uint8Array(32 * 32 * 4);
-    fc[at(fine, 16, 16, 0)] = fire;
-    const set = buildLightSet(fine, [{ w: coarse, codes: cc, colors: emitColors }, { w: fine, codes: fc, colors: emitColors }], 1e-3);
-    const all = Array.from({ length: set.count }, (_, n) => light(set.lights, n));
-    const finest = all.filter((l) => l.flags & 1);
-    expect(finest.map((l) => [l.k, Math.round(l.pos[0]! * 100) / 100])).toEqual([[0, 32.5], [1, 5]]);
+  it('光照级场：直走一格减一级，斜走按欧氏步长（√2、√3，按 1/32 级取整）；挡光格全 0、不是探针', () => {
+    const w = win(16, 4, 4);
+    const codes = new Uint8Array(16 * 4 * 4);
+    codes[at(w, 1, 1, 1)] = 2;
+    codes[at(w, 1, 1, 3)] = CODE_OPAQUE;
+    const out = levelField({ w, codes, colors: [[1, 1, 1]] });
+    const level = (x: number, y: number, z: number) => out[at(w, x, y, z) * 4]! * 15;
+    expect(level(1, 1, 1)).toBeCloseTo(15, 6);
+    expect(level(5, 1, 1)).toBeCloseTo(11, 6);
+    expect(level(2, 2, 1)).toBeCloseTo(15 - 45 / 32, 6);
+    expect(level(2, 2, 2)).toBeCloseTo(15 - 55 / 32, 6);
+    expect(out[at(w, 5, 1, 1) * 4 + 3]).toBe(1);
+    expect([...out.subarray(at(w, 1, 1, 3) * 4, at(w, 1, 1, 3) * 4 + 4)]).toEqual([0, 0, 0, 0]);
+    // 米每级 2：走两米才减一级
+    expect(levelField({ w, codes, colors: [[1, 1, 1]] }, 2)[at(w, 5, 1, 1) * 4]! * 15).toBeCloseTo(13, 6);
   });
 
   it('方块网格：贴在格面上的实心面反推出挡光格，marker 处发光', () => {
