@@ -3,21 +3,22 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodeSection as decodeReference } from '../../../engine/voxel/区段解码.ts';
+import { decodeSection as decodeReference, decodeSeabed } from '../../../engine/voxel/区段解码.ts';
 import { defaultModel, modelBytes } from '../../../engine/voxel/区段模型.ts';
 import { learnModel } from './模型.ts';
 import { wasmBase64 } from '../../../engine/voxel/区段解码器.生成.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import type { VoxelLib } from '../体素库.ts';
 import { decoderSource, decoderGeneratedFile, decoderSourceStale } from '../区段解码器.ts';
-import { toColumnMajor, encodeSection as encodeReference, encodeVerified, tableLayout } from './区段编码.ts';
+import { toColumnMajor, encodeSection as encodeReference, encodeColumns, encodeVerified, coreOf, tableLayout } from './区段编码.ts';
 import { decodeSectionFormat2 as decodeFormat2Section } from './格式2解码.ts';
 import { decodeSectionFormat3 } from './格式3解码.ts';
+import { decodeSectionFormat5 } from './格式5解码.ts';
 import { encodeFormat1Section, decodeFormat1Section } from './读区段.ts';
 
 const sectionModel = defaultModel();
 const decodeSection = (raw: Uint8Array, id: { L: number; i: number; j: number }) => decodeReference(raw, id, sectionModel);
-const voxelLib = { sectionDecoder: { decodeSection: decodeReference } } as unknown as VoxelLib;
+const voxelLib = { sectionDecoder: { decodeSection: decodeReference, decodeSeabed }, sectionPack: { paddedSectionCols: 66 } } as unknown as VoxelLib;
 const encodeSection = (d: Parameters<typeof encodeReference>[0]) => encodeReference(d, sectionModel);
 const side = 66, columnCount = side * side;
 const legacySide = 34; // 格式 1～3 的区段每边 34 列，转码时读
@@ -57,7 +58,9 @@ const terrainSectionData = (L: number, nz: number, edge = side): SectionData => 
   return { L, i: 0, j: 0, kBottom: 0, nz, palette: Uint16Array.from([0, 65535, 1, 65535, 2, 7]), runCounts, paletteIndex: Uint16Array.from(ids), runLengths: Uint16Array.from(runLengths) };
 };
 
-const sameCells = (a: SectionData, b: SectionData) => {
+/** 核心逐格一样（66 列的先去邻圈：包里不存那一圈，解出来是空气） */
+const sameCells = (x: SectionData, y: SectionData) => {
+  const a = coreOf(x), b = coreOf(y);
   expect([b.L, b.i, b.j, b.kBottom, b.nz]).toEqual([a.L, a.i, a.j, a.kBottom, a.nz]);
   expect([...b.palette]).toEqual([...a.palette]);
   expect(Buffer.compare(Buffer.from(toColumnMajor(a).buffer), Buffer.from(toColumnMajor(b).buffer))).toBe(0);
@@ -74,6 +77,18 @@ describe('逐格预测压缩', () => {
       const packed = encodeVerified(voxelLib, d, sectionModel);
       sameCells(d, decodeSection(packed, d));
       expect(packed.length).toBeLessThan(600); // 整列相同、跳过确实在起作用
+    }
+  });
+  it('只存核心：66 列的和去了邻圈的 64 列编出来字节一样，解出来那圈是空气', () => {
+    const d = makeNoiseSection(8), core = coreOf(d);
+    expect(core.runCounts.length).toBe(64 * 64);
+    expect(Buffer.compare(Buffer.from(encodeSection(d)), Buffer.from(encodeColumns(core, sectionModel)))).toBe(0);
+    const x = decodeSection(encodeSection(d), d);
+    let r = 0;
+    for (let c = 0; c < columnCount; c++) {
+      const cx = c % side, cy = (c - cx) / side;
+      if (cx === 0 || cy === 0 || cx === side - 1 || cy === side - 1) expect([x.runCounts[c], x.paletteIndex[r], x.runLengths[r]]).toEqual([1, 0, d.nz]);
+      r += x.runCounts[c]!;
     }
   });
   it('解出来的行程是规范的：一列的段正好盖满 nz，相邻段不同号，四个数组同一块缓冲', () => {
@@ -122,7 +137,7 @@ describe('逐格预测压缩', () => {
     const seabed = Uint8Array.from({ length: columnCount }, (_, c) => (c % side < 20 ? 0 : (((c % side) >> 2) + ((c / side) >> 3)) & 15) ^ (r() < 0.05 ? 1 : 0));
     const withBed = { ...d, seabed }, packed = encodeVerified(voxelLib, withBed, sectionModel), x = decodeSection(packed, d);
     sameCells(d, x);
-    expect([...x.seabed!]).toEqual([...seabed]);
+    expect([...coreOf(x).seabed!]).toEqual([...coreOf(withBed).seabed!]);
     const plain = encodeSection(d);
     expect(Buffer.compare(Buffer.from(encodeSection({ ...d, seabed: new Uint8Array(columnCount) })), Buffer.from(plain))).toBe(0);
     expect(decodeSection(plain, d).seabed).toBeUndefined();
@@ -162,6 +177,14 @@ describe('逐格预测压缩', () => {
     expect(a.map[65535]).toBe(31);
     for (const m of [a, b, a]) for (const x of [d, makeNoiseSection(3), makeNoiseSection(7, 6, 1, 1)]) sameCells(x, decodeReference(encodeReference(x, m), x, m));
   });
+
+it('格式 5、6 冻结解码器仍能由转码工具读（66 列带邻圈，带海底层的也行）', () => {
+  const d = makeNoiseSection(13, 1, 25, 6), m = learnModel(() => [d]);
+  const x = decodeSectionFormat5(voxelLib, encodeColumns(d, m), d, m);
+  expect(toColumnMajor(x)).toEqual(toColumnMajor(d));
+  const seabed = Uint8Array.from({ length: columnCount }, (_, c) => (c * 7) % 16), y = decodeSectionFormat5(voxelLib, encodeColumns({ ...d, seabed }, m), d, m);
+  expect([...y.seabed!]).toEqual([...seabed]);
+});
 
 it('格式 2 冻结字节、格式 3 冻结解码器仍能由转码工具读（34 列）', () => {
   const { base64 } = JSON.parse(fs.readFileSync(new URL('./金样/格式2区段.json', import.meta.url), 'utf8'));

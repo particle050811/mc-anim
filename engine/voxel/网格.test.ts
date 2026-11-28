@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBiomeColors } from './群系色.ts';
 import { buildBlockTable, type BlockTableData } from './真实方块表.ts';
-import { crossGroup, groupCount, sectionMesher, twoSidedGroup } from './网格.ts';
+import { crossGroup, groupCount, sectionEdges, sectionMesher, skirtGroupStart, twoSidedGroup, type FaceGroup } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 
 const testTable = (() => {
@@ -40,10 +40,22 @@ const testTable = (() => {
     ['', '', a, -1, 0, 0, 15.2, 15.2, 16, 0.8, 0.8, 16, 0.8, 0.8, 0, 15.2, 15.2, 0, ...quadUv],
     ['', '', b, -1, 0, 0, 0.8, 0.8, 16, 15.2, 15.2, 16, 15.2, 15.2, 0, 0.8, 0.8, 0, ...quadUv],
   ];
+  // 里外两层（粉雪那样，不是整格、算花草）：整格六面外加朝 ±x 的两张往里缩 1/16 的面，剔面方向是对面那侧；同一格同一朝向两张整格面合并时只留后一张。
+  // order 排 ±x 四张的先后：[里朝 +x（贴 -x 墙、按 -x 剔）, 外 +x, 外 -x, 里朝 -x（贴 +x 墙、按 +x 剔）] 的下标
+  const shellFaceGroup = (textureIndex: number, order: number[]) => {
+    const outer = blockFaceGroup(textureIndex);
+    const xFaces = [
+      ['+x', '-x', textureIndex, -1, 0, 1, ...faceCorners['+x']!.flatMap(([, y, z]) => [1, y, z]), 0, 0, 16, 0, 16, 16, 0, 16],
+      outer[0]!,
+      outer[1]!,
+      ['-x', '+x', textureIndex, -1, 0, 1, ...faceCorners['-x']!.flatMap(([, y, z]) => [15, y, z]), 0, 0, 16, 0, 16, 16, 0, 16],
+    ];
+    return [...order.map((k) => xFaces[k]!), ...outer.slice(2)];
+  };
   return {
     blockTable: {
       贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back'],
-      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8)],
+      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3])],
       // 标志：类（0 实心 1 镂空 3 液体）+ 4 满 + 8 遮 + 16 光
       方块: {
         'test:stone': [4 + 8 + 16, null, 0],
@@ -57,13 +69,15 @@ const testTable = (() => {
         'test:short_grass': [1, 'grass', 8],
         'test:seagrass': [1, null, 9],
         'test:sunflower': [1, null, 10],
+        'test:shell_a': [16, null, 11],
+        'test:shell_b': [16, null, 12],
       },
     },
     biomeColor: { 群系: { 'minecraft:plains': { 草: '#91bd59', 叶: '#77ab2f', 水: '#3f76e4' } } },
   };
 })();
 const blockTable = buildBlockTable(testTable.blockTable as unknown as BlockTableData, buildBiomeColors(testTable.biomeColor));
-const buildSectionMesh = sectionMesher(blockTable);
+const { buildSectionMesh } = sectionMesher(blockTable);
 const { voxelFromState } = blockTable;
 
 const [stone, dirt, grassBlock, leaf, water] = ['test:stone', 'test:dirt', 'test:grass_block', 'test:oak_leaves', 'test:water'].map((s) => voxelFromState(s));
@@ -224,6 +238,79 @@ describe('区段网格', () => {
     expect(Math.min(...plantZ)).toBeCloseTo(height(2, 2), 5);
     const waterTop = Array.from({ length: (m.水.segment[5]! - m.水.segment[4]!) * 4 }, (_, c) => m.水.pos[m.水.segment[4]! * 12 + c * 3 + 2]! / 64);
     expect(new Set(waterTop)).toEqual(new Set([3]));
+  });
+  it.each(['乱填', '海底'])('拼缝（%s）：区段边上朝外的面全进裙边、不读 apron；本段普通组 + 拼缝 = 两段当一段建时交界上的面（邻段原点高一格、带海底层）', (kind) => {
+    // 一片 2n × n 的地拆成 A（x < n）、B（x ≥ n）两段；B 存的从 z 1 起（以下当石头，整片地里也放石头）。A 的 apron 填乱的，结果不该变。
+    // 乱填：每格随便放（剔面），A 里放 shell_a、B 里放 shell_b（里外两层，见小表）；海底：每列 1～2 格石头、泥土，上面是水（台阶）
+    const n = 10, nz = 5, zb = 1, W = 2 * n + 2, H = n + 2;
+    let seed = 7;
+    const rand = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
+    const pick = [0, 0, 1, 2, 4, 5];
+    const world = new Uint16Array(W * H * nz), raise = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const h = 1 + Math.floor(rand() * 2), ground = rand() < 0.5 ? 1 : 2;
+      const shell = x <= n ? 6 : 7;
+      for (let z = 0; z < nz; z++) world[(z * H + y) * W + x] = x >= n + 1 && z < zb ? 1 : kind === '乱填' ? (rand() < 0.2 ? shell : pick[Math.floor(rand() * pick.length)]!) : z < h ? ground : z < nz - 1 ? 5 : 0;
+    }
+    for (let c = 0; c < W * H; c++) raise[c] = rand() < (kind === '乱填' ? 0.4 : 0.8) ? 1 + Math.floor(rand() * 15) : 0;
+    // 海底层抬的是这列最高的整格方块，烘焙时它总在区段存的范围里；B 这列最高的整格在存的范围以下的不抬（不然整片地里抬了、B 自己看不到）
+    for (let y = 0; y < H; y++) for (let x = n + 1; x < W; x++) {
+      let top = nz - 1;
+      while (top >= 0 && ![1, 2].includes(world[(top * H + y) * W + x]!)) top--;
+      if (top < zb) raise[y * W + x] = 0;
+    }
+    const palette = makeSectionGrid(1, 1, () => 0).palette;
+    palette.push({ v: voxelFromState('test:shell_a')!, c: [255, 255, 255] }, { v: voxelFromState('test:shell_b')!, c: [255, 255, 255] });
+    const whole: VoxelGrid = { nx: W, ny: H, nz, cell: 1, origin: [0, 0, 0], vox: world, palette, floorRaise: raise };
+    const part = (x0: number, z0: number, ring: boolean): VoxelGrid => {
+      const nx = n + 2, vox = new Uint16Array(nx * H * (nz - z0)), fr = new Uint8Array(nx * H);
+      for (let z = z0; z < nz; z++) for (let y = 0; y < H; y++) for (let x = 0; x < nx; x++)
+        vox[((z - z0) * H + y) * nx + x] = ring && (x === 0 || x === nx - 1) ? pick[Math.floor(rand() * pick.length)]! : world[(z * H + y) * W + x0 + x]!;
+      for (let y = 0; y < H; y++) for (let x = 0; x < nx; x++) fr[y * nx + x] = raise[y * W + x0 + x]!;
+      return { nx, ny: H, nz: nz - z0, cell: 1, origin: [x0, 0, z0], vox, palette, floorRaise: fr };
+    };
+    const a = part(0, 0, true), b = part(n, zb, true);
+    // 邻段存的范围以下当 minecraft:stone（同区段最下一层下面），小表里加上它，不然当空气
+    const withStone = { ...testTable.blockTable, 方块: { ...testTable.blockTable.方块, 'minecraft:stone': [4 + 8 + 16, null, 0] } };
+    const { buildSectionMesh: meshOf, buildSeamMesh } = sectionMesher(buildBlockTable(withStone as unknown as BlockTableData, buildBiomeColors(testTable.biomeColor)));
+    // 朝 dir、在 x = plane 那个面上的面，按 y 一格、z 1/16 格记（场景坐标）；同一处出两次也记下来
+    const cover = (m: ReturnType<typeof buildSectionMesh>, groups: number[], dir: number, plane: number, ox: number, oz: number) => {
+      const seen = new Map<string, number>();
+      for (const g of ['实心', '实心树叶', '水', '花草'] as const) for (const group of groups) {
+        const fg: FaceGroup = m[g];
+        for (let f = fg.segment[group]!; f < fg.segment[group + 1]!; f++) {
+          const c = [0, 1, 2, 3].map((k) => [0, 1, 2].map((ax) => fg.pos[f * 12 + k * 3 + ax]! / 64));
+          if (c.some((p) => p[0] !== c[0]![0]) || c[0]![0]! + ox !== plane || (group & 7) !== dir) continue;
+          const ys = c.map((p) => p[1]!), zs = c.map((p) => p[2]! + oz);
+          for (let y = Math.min(...ys); y < Math.max(...ys); y++) for (let z = Math.round(Math.min(...zs) * 16); z < Math.round(Math.max(...zs) * 16); z++) {
+            const key = `${g}${y},${z}`;
+            seen.set(key, (seen.get(key) ?? 0) + 1);
+          }
+        }
+      }
+      return seen;
+    };
+    for (const solidLeaves of [false, true]) {
+      const all = meshOf(whole, solidLeaves), ma = meshOf(a, solidLeaves), mb = meshOf(b, solidLeaves);
+      const ea = sectionEdges(a), eb = sectionEdges(b);
+      const seamA = buildSeamMesh(ea[0]!, eb[1]!, 0, solidLeaves), seamB = buildSeamMesh(eb[1]!, ea[0]!, 1, solidLeaves);
+      for (const [dir, m, seam, ox, oz] of [[0, ma, seamA, 0, 0], [1, mb, seamB, n, zb]] as const) {
+        // 边列上朝 ±x 的几个面：交界面朝外的（裙边那些），外加里外两层的里层、边列靠里那面（同格同向两张谁留下要靠邻段定）
+        const inward = dir === 0 ? -1 : 1;
+        for (const [plane, d] of [[n, dir], [n + inward / 16, dir ^ 1], [n + inward, dir ^ 1], [n + inward * 15 / 16, dir]] as const) {
+          // B 存的范围以下它自己不画（埋着），整片地里那几格的面不算
+          const want = new Map([...cover(all, [d], d, plane, 0, 0)].filter(([k]) => Number(k.split(',')[1]) >= oz * 16));
+          expect([...want.values()].every((v) => v === 1)).toBe(true);
+          if (d === dir && plane === n) expect(cover(m, [d], d, plane, ox, oz).size).toBe(0);
+          const got = cover(seam, [d], d, plane, ox, oz);
+          for (const [k, v] of cover(m, [d], d, plane, ox, oz)) got.set(k, (got.get(k) ?? 0) + v);
+          expect(Object.fromEntries([...got].sort()), `朝 ${d}、x = ${plane}`).toEqual(Object.fromEntries([...want].sort()));
+        }
+        // 邻段不在画时画的裙边盖得住拼缝
+        const got = cover(seam, [dir], dir, n, ox, oz), skirt = cover(m, [skirtGroupStart + dir], dir, n, ox, oz);
+        for (const k of got.keys()) expect(skirt.has(k)).toBe(true);
+      }
+    }
   });
   it('一个小区段的网格（金样）', async () => {
     const valueAt = (x: number, y: number, z: number) => {

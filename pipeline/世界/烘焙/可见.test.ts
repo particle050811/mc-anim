@@ -1,6 +1,6 @@
 // 可见变换的小例子（不读包）：用户 11-14 点名要防的误伤各造一个最小的。整包的格、网格核对在转码时跑（可见核对.ts），端到端在 烘焙.test.ts。
 import { describe, expect, it } from 'vitest';
-import { replaceBuriedWithStone, fillSealedCavity, normalizeNeighborRing, replaceCoreEdgeWithStone, applySafety, makeSection, toGrid, windowEdge as edge, type CellGrid } from './可见.ts';
+import { replaceBuriedWithStone, fillSealedCavity, replaceCoreEdgeWithStone, applySafety, fillRing, neighborEdgeOf, makeSection, toGrid, windowEdge as edge, type CellGrid } from './可见.ts';
 import { toColumnMajor } from './区段编码.ts';
 import { countUnsealed } from './可见核对.ts';
 
@@ -48,7 +48,7 @@ describe('封腔填实', () => {
 });
 
 describe('埋格换石', () => {
-  it('不动核心的边和邻圈、最上一层、贴着腔的格，换完不透明性不变', () => {
+  it('不动核心的边和外面那圈、最上一层、贴着腔的格，换完不透明性不变', () => {
     const g = makeGrid(); carveHole(g);
     const before = g.cm.slice();
     expect(replaceBuriedWithStone(g)).toBeGreaterThan(0);
@@ -62,20 +62,9 @@ describe('埋格换石', () => {
   });
 });
 
-describe('邻圈、核心边', () => {
-  it('邻圈：被埋的整格换，露在地表的那层不换；不挡面的归空，水不动；核心一格不动', () => {
-    const g = makeGrid(); digBox(g, 0, 5, topHeight, 0, 5, topHeight, water); digBox(g, 0, 6, topHeight, 0, 6, topHeight, 4);
-    g.palette.push(4, 65535); g.fullMask = Uint8Array.of(0, 1, 1, 0, 0);
-    const before = g.cm.slice();
-    normalizeNeighborRing(g, Uint8Array.of(0, 0, 0, 0, 1));
-    expect(g.cm[at(0, 9, topHeight - 1)]).toBe(dirt);
-    expect(g.cm[at(0, 9, topHeight - 2)]).toBe(stone);
-    expect(g.cm[at(0, 5, topHeight)]).toBe(water);
-    expect(g.cm[at(0, 6, topHeight)]).toBe(air);
-    for (let i = 0; i < g.cm.length; i++) { const c = Math.floor(i / nz), x = c % edge, y = (c - x) / edge; if (x > 0 && y > 0 && x < edge - 1 && y < edge - 1) expect(g.cm[i]).toBe(before[i]); }
-  });
-  it('核心边：被埋的换；最上一层、贴着露天邻圈格的不换；没有邻段的一侧、粗格挡不住的不换', () => {
-    const g = makeGrid(); digBox(g, 0, 10, 20, 0, 10, topHeight - 1); // 邻圈上一道缝，露出核心边 (1, 10) 的侧面
+describe('核心边', () => {
+  it('核心边：被埋的换；最上一层、贴着隔壁露天格的不换；没有邻段的一侧、粗格挡不住的不换', () => {
+    const g = makeGrid(); digBox(g, 0, 10, 20, 0, 10, topHeight - 1); // 隔壁边上一道缝，露出核心边 (1, 10) 的侧面
     const changed = replaceCoreEdgeWithStone(g, [true, true, true, false], (_x, y, _k, side) => !(side === 1 && y === 25));
     expect(changed.length).toBeGreaterThan(0);
     expect(g.cm[at(1, 20, 5)]).toBe(stone);
@@ -87,9 +76,28 @@ describe('邻圈、核心边', () => {
     expect(g.cm[at(1, 1, 5)]).toBe(dirt); // 角上的格两侧都要有邻段
     expect(g.cm[at(5, 5, 5)]).toBe(dirt); // 核心里面的不归它管
   });
+  it('朝外那格看隔壁的真核心边，不看本段那圈存的；隔壁 k底 以下当实心、顶以上是空气', () => {
+    // 本段那圈是整格土（像旧包存的邻圈抄本），隔壁 −x（第 64 列）在 y = 10、k 20 起是空气：核心边 (1, 10) 只在 k < 20 换
+    const g = makeGrid();
+    const n = makeGrid(); digBox(n, edge - 2, 10, 20, edge - 2, 10, topHeight - 1);
+    const neighbor = neighborEdgeOf(makeSection(n), 1, Uint8Array.of(0, 1, 1, 0));
+    // +x 的隔壁 k底 高 25 格、只存 5 格：本段 k < 25 当实心、k ≥ 30 是空气
+    const high = makeGrid(); high.kBottom = 25; high.nz = 5; high.cm = new Uint16Array(edge * edge * 5).fill(dirt);
+    const highEdge = neighborEdgeOf(makeSection(high), 0, Uint8Array.of(0, 1, 1, 0));
+    fillRing(g, (side) => (side === 1 ? neighbor : side === 0 ? highEdge : neighbor));
+    expect(g.cm[at(0, 10, 20)]).toBe(air);
+    expect(g.cm[at(0, 10, 19)]).toBe(stone);
+    expect(g.cm[at(edge - 1, 30, 24)]).toBe(stone);
+    expect(g.cm[at(edge - 1, 30, 29)]).toBe(stone);
+    expect(g.cm[at(edge - 1, 30, 30)]).toBe(air);
+    replaceCoreEdgeWithStone(g, [true, true, true, true]);
+    expect(g.cm[at(1, 10, 19)]).toBe(stone);
+    expect(g.cm[at(1, 10, 20)]).toBe(dirt);
+    expect(g.cm[at(1, 11, 25)]).toBe(stone);
+  });
   it('粗级不动核心边', () => {
     const g = { ...makeGrid(), id: { L: 1, i: 0, j: 0 } };
-    const { changeRecord } = applySafety(g, Uint8Array.of(0, 1, 1, 4), [true, true, true, true]);
+    const { changeRecord } = applySafety(g, [true, true, true, true]);
     expect(changeRecord.核心边.length).toBe(0);
   });
 });
@@ -102,7 +110,7 @@ describe('格子 ↔ 区段', () => {
     const back = toGrid(d, Uint8Array.of(0, 1, 1, 0), 1);
     expect(toColumnMajor(makeSection(back))).toEqual(toColumnMajor(d));
     expect(makeSection(back).palette).toEqual(d.palette);
-    const { g: changedGrid } = applySafety(back, Uint8Array.of(0, 1, 1, 4), [true, true, true, true]);
+    const { g: changedGrid } = applySafety(back, [true, true, true, true]);
     const d2 = makeSection(changedGrid);
     // 土在最上面先出现，石头（填充）在后
     expect(Array.from(d2.palette)).toEqual([0, 65535, 2, 65535, 1, 65535]);

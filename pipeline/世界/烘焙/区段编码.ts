@@ -2,14 +2,44 @@
 import type { VoxelLib } from '../体素库.ts';
 import type { SectionModel } from '../../../engine/voxel/区段模型.ts';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
+// 内存里区段每边几列，同 engine/voxel/区段.ts 的 paddedSectionCols（pipeline 不静态引 engine 的非纯模块；encodeVerified 对一遍）
+export const paddedSide = 66;
 import type { VoxelGrid } from '../../../engine/voxel/生成.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
-/** 区段每边几列：按 runCounts 的长度算（格式 4 是 66；转码读格式 3 时是 34，编码规则一样，只差列数） */
+/** 区段每边几列：按 runCounts 的长度算（存的是核心 64；内存里 66；转码读格式 3 时是 34，编码规则一样，只差列数） */
 export const sideOf = (d: Pick<SectionData, 'runCounts'>) => {
   const side = Math.round(Math.sqrt(d.runCounts.length));
   if (side * side !== d.runCounts.length) throw new Error(`区段的列数 ${d.runCounts.length} 不是平方数`);
   return side;
 };
+/** 去邻圈：每边去掉最外一列（66 → 64），色板按核心里出现先后重排（列从小到大、列内从上往下），空气固定第 0 项，没用到的丢掉 */
+export const stripRing = (d: SectionData): SectionData => {
+  const side = sideOf(d), core = side - 2;
+  const newIds = new Int32Array(d.palette.length / 2).fill(-1), palette = [d.palette[0]!, d.palette[1]!];
+  newIds[0] = 0;
+  const runCounts = new Uint16Array(core * core), ids: number[] = [], lengths: number[] = [];
+  let r = 0;
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    const n = d.runCounts[y * side + x]!;
+    if (x >= 1 && x <= core && y >= 1 && y <= core) {
+      for (let e = r + n; r < e; r++) {
+        const p = d.paletteIndex[r]!;
+        let q = newIds[p]!;
+        if (q < 0) { q = newIds[p] = palette.length / 2; palette.push(d.palette[2 * p]!, d.palette[2 * p + 1]!); }
+        ids.push(q); lengths.push(d.runLengths[r]!);
+      }
+      runCounts[(y - 1) * core + x - 1] = n;
+    } else r += n;
+  }
+  let seabed: Uint8Array | undefined;
+  if (d.seabed?.some((v) => v)) {
+    seabed = new Uint8Array(core * core);
+    for (let y = 0; y < core; y++) seabed.set(d.seabed.subarray((y + 1) * side + 1, (y + 1) * side + 1 + core), y * core);
+    if (!seabed.some((v) => v)) seabed = undefined;
+  }
+  return { L: d.L, i: d.i, j: d.j, kBottom: d.kBottom, nz: d.nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: Uint16Array.from(ids), runLengths: Uint16Array.from(lengths), ...(seabed ? { seabed } : {}) };
+};
+
 // 模型表的布局（u16 下标）：p1、p2、p3 各 128 × 3 级，跳 64 × 3 级，整列 9 × 3 级
 export const tableLayout = { p1: 0, p2: 384, p3: 768, 跳: 1152, 列: 1344, grandTotal: 1371 } as const;
 export const levelOf = (L: number) => (L === 0 ? 0 : L <= 2 ? 1 : 2);
@@ -111,7 +141,7 @@ export const fromColumnMajor = (id: { L: number; i: number; j: number }, kBottom
 
 let runLengths = new Uint16Array(1 << 20);
 
-/** 边：区段每边几列（解码器 wasm/区段解码.ts 写死 66，34 只给测试、转码核对旧格式用） */
+/** 边：区段每边几列（解码器 wasm/区段解码.ts 写死 64，66、34 只给测试、学模型对旧格式用） */
 export const walkModel = (rc: BitSink, cm: Uint16Array, nz: number, paletteSize: number, L: number, codeTable: Uint16Array, palette: Uint16Array, sectionSide: number) => {
   const columnCount = sectionSide * sectionSide;
   let bits = 1;
@@ -227,8 +257,12 @@ export const encodeSeabed = (values: Uint8Array, side: number): Uint8Array => {
   return rc.finish();
 };
 
-/** 同一模型和格子生成相同的字节；区段之间不共享自适应状态，支持独立 Range 解码。带海底层（d.seabed 有不是 0 的）的写成格式 6 的区段（nz 最高位、末尾接海底层） */
-export const encodeSection = (d: SectionData, sectionModel: SectionModel, cm: Uint16Array = toColumnMajor(d)): Uint8Array => {
+/** 写进包的区段：66 列的先去邻圈，只存核心（engine/voxel/区段包.ts「邻圈」） */
+export const encodeSection = (d: SectionData, sectionModel: SectionModel): Uint8Array => encodeColumns(coreOf(d), sectionModel);
+
+/** 按给的列数原样编（现行只编核心，见 encodeSection；66、34 列只给测试造旧格式）。同一模型和格子生成相同的字节；区段之间不共享自适应状态，支持独立 Range 解码。
+ *  带海底层（d.seabed 有不是 0 的）的 nz 置最高位、末尾接海底层 */
+export const encodeColumns = (d: SectionData, sectionModel: SectionModel, cm: Uint16Array = toColumnMajor(d)): Uint8Array => {
   const P = d.palette.length / 2;
   if (d.nz > 0x7fff || P < 1 || P > 0xffff || d.kBottom < -0x8000 || d.kBottom > 0x7fff) throw new Error(`区段放不进格式：nz ${d.nz}、色板 ${P} 项、kBottom ${d.kBottom}`);
   const ps = new Uint16Array(1371), probs = sectionModel.init.slice();
@@ -250,8 +284,13 @@ export const encodeSection = (d: SectionData, sectionModel: SectionModel, cm: Ui
   return out;
 };
 
-export const encodeVerified = (voxelLib: VoxelLib, d: SectionData, sectionModel: SectionModel): Uint8Array => {
-  const cm = toColumnMajor(d), packed = encodeSection(d, sectionModel, cm), decoded = voxelLib.sectionDecoder.decodeSection(packed, d, sectionModel);
+/** 编码只存核心：66 列的去邻圈，已经是 64 列的原样 */
+export const coreOf = (d: SectionData) => (sideOf(d) === paddedSide ? stripRing(d) : d);
+
+/** 编完马上解回来比：核心格、色板、k底、nz、海底层都要一样（邻圈不存，不比） */
+export const encodeVerified = (voxelLib: VoxelLib, data: SectionData, sectionModel: SectionModel): Uint8Array => {
+  if (voxelLib.sectionPack.paddedSectionCols !== paddedSide) throw new Error(`区段编码.ts 的 paddedSide ${paddedSide} 和 engine 的区段 ${voxelLib.sectionPack.paddedSectionCols} 列对不上`);
+  const d = coreOf(data), cm = toColumnMajor(d), packed = encodeColumns(d, sectionModel, cm), decoded = coreOf(voxelLib.sectionDecoder.decodeSection(packed, d, sectionModel));
   const arraysEqual = (a: Uint16Array, b: Uint16Array) => a.length === b.length && Buffer.compare(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) === 0;
   const seabedEqual = (a?: Uint8Array, b?: Uint8Array) => (a?.some((v) => v) ? !!b && Buffer.from(a).equals(Buffer.from(b)) : !b);
   if (decoded.kBottom !== d.kBottom || decoded.nz !== d.nz || !arraysEqual(decoded.palette, d.palette) || !arraysEqual(toColumnMajor(decoded), cm) || !seabedEqual(d.seabed, decoded.seabed)) throw new Error(`区段 ${d.L}/${d.i}/${d.j} 压完解回来不一样`);

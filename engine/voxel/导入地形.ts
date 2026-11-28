@@ -17,7 +17,7 @@ import type { V3 } from '../model/parts.tsx';
 import type { TerrainSampler } from './地表.ts';
 import { sectionKey, type SectionId } from './区段.ts';
 import { readModel, modelFileName } from './区段模型.ts';
-import { formatVersion, seabedFormatVersion, isReadableFormat, sectionInTile, tileFileName, tilePrefixLen, tileHeaderGuessCap, tileHeaderLength, buildPackTables, hasSection, coarseHeightAt, decodeTileHeader, decodePackMaps, decodeSplittable, findInTile, packMapsFileName, type PackageInfo, type PackTable, type SectionData, type CoarseHeightMap, type TileIndex } from './区段包.ts';
+import { formatVersion, isReadableFormat, sectionInTile, tileFileName, tilePrefixLen, tileHeaderGuessCap, tileHeaderLength, buildPackTables, hasSection, coarseHeightAt, decodeTileHeader, decodePackMaps, decodeSplittable, findInTile, packMapsFileName, type PackageInfo, type PackTable, type SectionData, type CoarseHeightMap, type TileIndex } from './区段包.ts';
 import { resolveRouteSections, type RouteIndex } from './航线区段包.ts';
 import { checkFrozenCoarse } from './冻结粗高度.ts';
 import { importedContains, importedSampler, readsByPack } from './导入选级.ts';
@@ -59,7 +59,7 @@ type TerrainPack = {
 const loadPack = (dir: string, packName: string): Promise<TerrainPack> =>
   loadOnce(dir, async () => {
     const info = await fetchJson<PackageInfo>(`${dir}/包.json`, '本机没有这一版：anim assets pull 取，或 anim world bake 烘焙、anim world trim 裁（docs/世界.md）');
-    if (!isReadableFormat(info.version)) throw new Error(`地形包是格式 ${info.version}，这版代码只读格式 ${formatVersion}、${seabedFormatVersion}：anim assets pull，或 anim world transcode`);
+    if (!isReadableFormat(info.version)) throw new Error(`地形包是格式 ${info.version}，这版代码只读格式 ${formatVersion}：anim assets pull，或 anim world transcode`);
     const url = absoluteUrl(`${dir}/${modelFileName}`), res = await fetch(url);
     if (!res.ok) throw new Error(`取地形模型 ${url}：${res.status}，anim assets pull`);
     const bytes = new Uint8Array(await res.arrayBuffer());

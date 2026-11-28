@@ -42,7 +42,7 @@ export type BakeParams = {
   visible?: VisibleSettings | null;
   /** 最粗一级（包.json 的 coarsestLevel），不给 = defaultCoarsestLevel */
   coarsestLevel?: number;
-  /** 块文件都写进暂存目录后、训练和可见变换前改区段（主世界存档包修粗级地面，流程.ts）；改块文件要照原样用中性表、格式 5 */
+  /** 块文件都写进暂存目录后、训练和可见变换前改区段（主世界存档包修粗级地面，流程.ts）；改块文件要照原样用中性表、现行格式 */
   beforeFinish?: BeforeFinish;
 };
 export type BeforeFinish = (stagedDir: string, table: EntryTable, coarsestLevel: number) => void;
@@ -314,7 +314,7 @@ export const finishPack = async (o: { staged: string; outDir: string; pack: Stag
   for (const st of o.writer.levelStats) st.bytes = 0;
   for (const s of walkSections(o.lib, o.outDir)) o.writer.levelStats[s.id.L]!.bytes += s.bytes.length;
   rmSync(o.staged, { recursive: true });
-  if (o.visible) { const v = training.transformCounts; o.log?.(`可见变换：改了 ${v.changedSectionCount} 个区段（保真范围里原样 ${v.保真段} 个）；封腔填 ${v.filledCount}、埋格换 ${v.buriedCount}、邻圈换 ${v.邻圈}、核心边换 ${v.核心边} 格，填充 ${o.visible.fillBlock}`); }
+  if (o.visible) { const v = training.transformCounts; o.log?.(`可见变换：改了 ${v.changedSectionCount} 个区段（保真范围里原样 ${v.保真段} 个）；封腔填 ${v.filledCount}、埋格换 ${v.buriedCount}、核心边换 ${v.核心边} 格，填充 ${o.visible.fillBlock}`); }
   o.log?.(`模型 ${training.modelClassCount} 类、${training.modelBytesCount} 字节，训练 ${training.样本数} 区段；定稿完成`);
   return { pack: o.pack, missingStates, missingBiomes, 级: o.writer.levelStats, blockFileCount: o.writer.tileFileCount, entryCount: o.entryTable.entryState.length };
 };

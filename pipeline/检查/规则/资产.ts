@@ -1,5 +1,5 @@
 import { terrainPolicies } from '../../世界/版本.ts';
-import { readModel, modelFileName, sectionFormatVersion, seabedFormatVersion, isReadableFormat } from '../../../engine/voxel/区段模型.ts';
+import { readModel, modelFileName, sectionFormatVersion, isReadableFormat } from '../../../engine/voxel/区段模型.ts';
 // 资产：资产表字段齐全（许可是 SPDX 表达式）、资产表和资产锁一一对应、可见性私有的在 私有/ 库；
 // 共用表锁（assets/）并上本作品的表锁（<作品>/资产表/、<作品>/资产锁/）：同一个 id 只登记在一侧，锁写在登记它的那一侧；
 // 代码里 asset:、cue、台词表、角色包引用的 id 都已登记；段声明的地形包登记了版本；公开构建（渲染代码，私有作品自己的目录除外）的闭包里没有私有资产。
@@ -360,7 +360,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     if (chunkFiles.length) {
       try {
         const info = JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { version: number; coarsestLevel?: number; tileHeaderMax?: number };
-        if (!isReadableFormat(info.version)) throw new Error(`格式 ${info.version} 不是现行格式 ${sectionFormatVersion}、${seabedFormatVersion}：anim world transcode`);
+        if (!isReadableFormat(info.version)) throw new Error(`格式 ${info.version} 不是现行格式 ${sectionFormatVersion}：anim world transcode`);
         if (!Number.isInteger(info.coarsestLevel) || !Number.isInteger(info.tileHeaderMax)) throw new Error('包.json 缺 coarsestLevel 或 tileHeaderMax');
         if (!fs.existsSync(path.join(dir, '粗图.bin.gz'))) throw new Error('没有 粗图.bin.gz');
         readModel(fs.readFileSync(path.join(dir, modelFileName)));

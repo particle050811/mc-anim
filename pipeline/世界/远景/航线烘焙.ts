@@ -295,8 +295,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
           parts[n]!.push({ id, bytes: (useSim ? simBytes : realBytes)! });
         });
       }
-      // 粗级海底照子级的包带海底层，块文件整包写格式 6；别的包照旧格式 5，字节不变
-      for (const [n, stage] of stages.entries()) fs.writeFileSync(path.join(stage.folder, file), Buffer.concat(P.encodeTile(ti, tj, coarsestLevel, parts[n]!, seabedPack ? P.seabedFormatVersion : P.formatVersion)));
+      for (const [n, stage] of stages.entries()) fs.writeFileSync(path.join(stage.folder, file), Buffer.concat(P.encodeTile(ti, tj, coarsestLevel, parts[n]!)));
     }
     const records: Record<string, TerrainRecord> = {};
     for (const stage of stages) {

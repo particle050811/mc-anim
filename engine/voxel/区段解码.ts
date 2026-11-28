@@ -1,13 +1,13 @@
-// 格式 4、5（编码同格式 3，区段每边 66 列；格式 5 只换了块文件的容器）：每包一个模型，在每个线程各有一个 WASM 实例；区段之间只复用内存，不复用概率，Range 顺序不影响结果。
-// 格式 3 的冻结解码器在 pipeline/世界/烘焙/格式3解码.ts，只给转码用。
-// 格式 6 的海底层（engine/voxel/区段包.ts「海底层」）不进 WASM：先从区段末尾切下来，用这里的 decodeSeabed 解（JS，几千个数）。
+// 格式 7（编码同格式 3，区段只存 64×64 核心）：每包一个模型，在每个线程各有一个 WASM 实例；区段之间只复用内存，不复用概率，Range 顺序不影响结果。
+// 解出来补成 66 列（区段包.ts 的 padRing，四周空气）再交出去。格式 3、5、6 的冻结解码器在 pipeline/世界/烘焙/格式3解码.ts、格式5解码.ts，只给转码用。
+// 海底层（engine/voxel/区段包.ts「海底层」）不进 WASM：先从区段末尾切下来，用这里的 decodeSeabed 解（JS，几千个数）。
 import { wasmBase64 } from './区段解码器.生成.ts';
-import { paddedSectionCols } from './区段.ts';
+import { sectionCells } from './区段.ts';
 import type { SectionModel } from './区段模型.ts';
-import type { SectionData } from './区段包.ts';
+import { padRing, type SectionData } from './区段包.ts';
 import { base64Bytes } from '../core/base64.ts';
 
-const columnCount = paddedSectionCols * paddedSectionCols; // 要和 wasm/区段解码.ts 的 sectionSide 一致
+const columnCount = sectionCells * sectionCells; // 要和 wasm/区段解码.ts 的 sectionSide 一致
 
 export const sectionHeaderLength = 6;
 type DecodeFn = (inPtr: number, inLength: number, tablePtr: number, workPtr: number, treeOff: number, cm: number, runOffset: number, countsOffset: number, idsOffset: number, runLengthsPtr: number, nz: number, paletteSize: number, L: number, pal: number, map: number, weights: number, scratch: number, classes: number, stride: number) => number;
@@ -64,10 +64,10 @@ const createDecoder = (m: SectionModel): SectionDecoder => {
     const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), nzField = dv.getUint16(0, true), nz = nzField & 0x7fff, kBottom = dv.getInt16(2, true), P = dv.getUint16(4, true);
     let seabed: Uint8Array | undefined;
     if (nzField & 0x8000) {
-      // 带海底层（格式 6）：末尾 u32 是海底层的字节数，海底层在它前面
+      // 带海底层：末尾 u32 是海底层的字节数，海底层在它前面
       const seabedLen = raw.length >= 10 ? dv.getUint32(raw.length - 4, true) : -1;
       if (seabedLen < 0 || raw.length - 4 - seabedLen < 6 + P * 4) throw unreadableError();
-      const decoded = decodeSeabed(raw.subarray(raw.length - 4 - seabedLen, raw.length - 4), paddedSectionCols);
+      const decoded = decodeSeabed(raw.subarray(raw.length - 4 - seabedLen, raw.length - 4), sectionCells);
       if (!decoded) throw new Error(`区段 ${id.L}/${id.i}/${id.j} 的海底层坏了：anim check --deep 核对地形包`);
       seabed = decoded;
       raw = raw.subarray(0, raw.length - 4 - seabedLen);
@@ -82,16 +82,15 @@ const createDecoder = (m: SectionModel): SectionDecoder => {
     mem.fill(0, input + raw.length, input + raw.length + 16);
     const R = decode(input + h, len, T, W, tree, cm, runs, counts, values, lengths, nz, P, id.L, input + 6, M, F, scratch, m.classes, m.stride);
     if (R < 0) throw new Error(`区段 ${id.L}/${id.i}/${id.j} 的编码流坏了（${len} 字节没有正好读完）：anim check --deep 核对地形包`);
-    const ab = new ArrayBuffer((2 * P + columnCount + 2 * R) * 2), palette = new Uint16Array(ab, 0, 2 * P), runCounts = new Uint16Array(ab, 4 * P, columnCount), paletteIndex = new Uint16Array(ab, 4 * P + 2 * columnCount, R), runLengths = new Uint16Array(ab, 4 * P + 2 * columnCount + 2 * R, R);
-    new Uint8Array(ab, 0, 4 * P).set(raw.subarray(6, h));
-    runCounts.set(new Uint16Array(memory.buffer, counts, columnCount));
-    paletteIndex.set(new Uint16Array(memory.buffer, values, R));
-    runLengths.set(new Uint16Array(memory.buffer, lengths, R));
-    return { ...id, kBottom, nz, palette, runCounts, paletteIndex, runLengths, ...(seabed ? { seabed } : {}) };
+    // 色板在 raw 里不一定 2 字节对齐，先拷出来；其余三项直接看 WASM 内存，padRing 拷进新的一块缓冲
+    const palette = new Uint16Array(2 * P);
+    new Uint8Array(palette.buffer).set(raw.subarray(6, h));
+    const core: SectionData = { ...id, kBottom, nz, palette, runCounts: new Uint16Array(memory.buffer, counts, columnCount), paletteIndex: new Uint16Array(memory.buffer, values, R), runLengths: new Uint16Array(memory.buffer, lengths, R), ...(seabed ? { seabed } : {}) };
+    return padRing(core);
   };
 };
 
-/** 返回的四个数组同一块缓冲，可直接转交给主线程；模型必须来自正在读的包，不能偷偷退回全局表。 */
+/** 返回 66 列（四周空气）；色板、行程四个数组同一块缓冲，可直接转交给主线程；模型必须来自正在读的包，不能偷偷退回全局表。 */
 export const decodeSection = (raw: Uint8Array, id: { L: number; i: number; j: number }, sectionModel: SectionModel): SectionData => {
   let decoder = decoderCache.get(sectionModel);
   if (!decoder) { decoder = createDecoder(sectionModel); decoderCache.set(sectionModel, decoder); }

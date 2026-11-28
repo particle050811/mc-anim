@@ -1,5 +1,6 @@
 // 可见变换（可见.ts）的核对，转码时逐区段跑（转码工人.ts 的 比）：
-// - 格：改了的格只许是 整格 → 填充（改完还六面被埋）、封死的非整格 → 填充（封闭 另走一条路复核）、邻圈挡面掩码 0 的 → 空气；
+// - 格：只比核心（那一圈不存）。改了的格只许是 整格 → 填充（改完还六面被埋）、封死的非整格 → 填充（封闭 另走一条路复核）；
+//   核心边朝外那一格看 旧 的第 0、65 列（可见.ts 的 fillRing 填的隔壁真核心边）；
 // - 网格：原样和改后各走一遍渲染那条路（导入区段.ts 换体素块 → 网格.ts 建网格，树叶画法照渲染：第 0 级镂空、粗级实心）。
 //   前八组（六个朝向、不沿轴、两面沿轴）：没填腔的逐字节相同；填了的「只少不改」：新的面按原顺序都逐字节在旧的里，少掉的面都贴着被填的格。
 //   裙边四组：没换核心边的逐字节相同；换了的只许贴图变，盖住的格一格不差。
@@ -111,33 +112,35 @@ export const checkMesh = (oldMesh: SectionMesh, newMesh: SectionMesh, nz: number
   return null;
 };
 
-/** 格的核对（不看 变换 怎么找的）：返回不合规矩的格数和第一处的说明。旧 是原样的格子（色板可能多一项没用到的填充方块），新 是改后的区段 */
+/** 格的核对（不看 变换 怎么找的）：返回不合规矩的格数和第一处的说明。旧 是原样的格子（色板可能多一项没用到的填充方块；第 0、65 列是隔壁），新 是改后的区段（那一圈是空气） */
 export const checkGrid = (oldGrid: CellGrid, newData: SectionData, occlusion: Uint8Array, changeRecord: TransformRecord): { 坏: number; 说: string } => {
   const { nz, cm, fullMask, stone, palette } = oldGrid, rowStride = windowEdge * nz, cx = toColumnMajor(newData);
   if (newData.kBottom !== oldGrid.kBottom || newData.nz !== nz) return { 坏: 1, 说: '区段头变了' };
   const newFullMask = Uint8Array.from({ length: newData.palette.length / 2 }, (_, p) => (p ? occlusion[newData.palette[2 * p]!]! & 1 : 0));
-  const isSolid = (n: number) => newFullMask[cx[n]!] === 1;
+  const ringAt = (n: number) => { const c = Math.floor(n / nz), x = c % windowEdge, y = (c - x) / windowEdge; return x === 0 || y === 0 || x === windowEdge - 1 || y === windowEdge - 1; };
+  const isSolid = (n: number) => (ringAt(n) ? fullMask[cm[n]!] === 1 : newFullMask[cx[n]!] === 1);
   const filledMask = new Uint8Array(cm.length);
   for (const at of changeRecord.filled) filledMask[at] = 1;
   let badCount = 0, message = '';
   const markBad = (at: number, problem: string) => { if (!badCount++) message = `第 ${at} 格：${problem}`; };
   for (let at = 0; at < cm.length; at++) {
+    if (ringAt(at)) continue;
     const p = cm[at]!, q = cx[at]!, oldState = palette[2 * p]!, newState = newData.palette[2 * q]!;
     if (oldState === newState && palette[2 * p + 1] === newData.palette[2 * q + 1]) continue;
-    const c = Math.floor(at / nz), k = at - c * nz, x = c % windowEdge, y = (c - x) / windowEdge, inNeighborRing = x === 0 || y === 0 || x === windowEdge - 1 || y === windowEdge - 1;
-    if (!q) { if (!inNeighborRing || fullMask[p] || occlusion[oldState]! & 7) markBad(at, '换成空气的不是邻圈里挡面掩码为 0 的格'); continue; }
+    const c = Math.floor(at / nz), k = at - c * nz, x = c % windowEdge, y = (c - x) / windowEdge;
+    if (!q) { markBad(at, '格换成了空气'); continue; }
     if (newState !== palette[2 * stone] || newData.palette[2 * q + 1] !== 65535) { markBad(at, '换进去的不是填充方块'); continue; }
     if (!fullMask[p]) { if (!filledMask[at]) markBad(at, '非整格换成了填充方块，却不在被填之列'); continue; }
     // 整格 → 填充：改完还六面被埋（窗口外当整格，最下一层下面当实心，最上一层上面是空气）
     if (k === nz - 1 || (k > 0 && !isSolid(at - 1)) || !isSolid(at + 1) || (x > 0 && !isSolid(at - nz)) || (x < windowEdge - 1 && !isSolid(at + nz)) || (y > 0 && !isSolid(at - rowStride)) || (y < windowEdge - 1 && !isSolid(at + rowStride))) markBad(at, '换掉的整格没有六面被埋');
-    else if (!inNeighborRing && oldGrid.id.L !== 0 && (x === 1 || y === 1 || x === windowEdge - 2 || y === windowEdge - 2)) markBad(at, '粗级的核心边被换了');
+    else if (oldGrid.id.L !== 0 && (x === 1 || y === 1 || x === windowEdge - 2 || y === windowEdge - 2)) markBad(at, '粗级的核心边被换了');
   }
   const unsealedCount = countUnsealed(oldGrid, changeRecord.filled);
   if (unsealedCount && !badCount) message = '被填的格不是封死的';
   return { 坏: badCount + unsealedCount, 说: message };
 };
 
-/** 独立复核被填的格确实封闭：六个邻格原来不是整格的也都在被填之列；被填格不在最上一层、不在核心的边和邻圈。返回不满足的格数 */
+/** 独立复核被填的格确实封闭：六个邻格原来不是整格的也都在被填之列；被填格不在最上一层、不在核心的边和那一圈。返回不满足的格数 */
 export const countUnsealed = (original: CellGrid, filled: Int32Array): number => {
   const { nz, cm, fullMask } = original, rowStride = windowEdge * nz, filledMask = new Uint8Array(cm.length);
   for (const at of filled) filledMask[at] = 1;

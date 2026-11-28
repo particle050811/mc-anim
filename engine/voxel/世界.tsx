@@ -21,8 +21,8 @@ import { pickDirs, faceGroupMesh, releaseVoxelMeshes, voxelMaterial, type VoxelM
 import { buildBatchItem, releaseBatchItems, clearBatchState, ClassBatch, shadowMaterial, type BatchItem } from './批绘制.ts';
 import { clearBufferPool } from './容器池.ts';
 import { useTerrainDebug, TerrainMarkers } from './调试.tsx';
-import { posScale, crossGroup, visibleDirs, type SectionMesh } from './网格.ts';
-import { buildMeshInPool } from './网格池.ts';
+import { posScale, crossGroup, visibleDirs, type EdgeStrip, type SectionMesh } from './网格.ts';
+import { buildMeshInPool, buildSeamInPool } from './网格池.ts';
 import { outputScale } from '../core/渲染级别.ts';
 import { sectionKey, sectionBounds, type SectionId } from './区段.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
@@ -38,15 +38,16 @@ const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '�
 
 // 区段网格（CPU 这边的数组）按世界键跨渲染器留着：拼段的下一截是新的 Canvas、新的 WebGL 上下文，前一截建过的区段不用再取、再换体素块、再建网格，只重新上传。
 // 显存里那份归各上下文（faceGroupMesh 传完不留 CPU 数组），这里留的就是这批数组。总面数有上限（每面 88 字节），超了丢最久没画的。
-// 上限要装得下一整帧（飞越边城一帧约 560 万面），装不下的话切截时只有一部分接得上
-type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; used: number };
+// 上限要装得下一整帧（飞越边城一帧约 560 万面），装不下的话切截时只有一部分接得上。
+// edges：四条边列，seams[d]：朝 d 的拼缝（网格.ts 文件头；同一个世界里邻段不变，拼缝也不变，跟着本段留）
+type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; edges: EdgeStrip[] | null; seams?: (SectionMesh | undefined)[]; used: number };
 const kept = new Map<string, Kept>();
 const maxKeptFaces = 7_000_000;
 let keptFaces = 0;
 let keptClock = 0;
 const keptKey = (worldKey: string, section: SectionId) => `${worldKey}|${sectionKey(section)}`;
 // 空区段也占一条记录（几百字节，按 4 面算），免得只进不出
-const keptCost = (rec: Kept) => (rec.mesh?.faceCount ?? 0) + 4;
+const keptCost = (rec: Kept) => (rec.mesh?.faceCount ?? 0) + (rec.seams?.reduce((n, m) => n + (m?.faceCount ?? 0), 0) ?? 0) + 4;
 const keep = (k: string, rec: Kept) => {
   const old = kept.get(k);
   if (old) return old;
@@ -60,6 +61,13 @@ const dropKept = (k: string, rec: Kept) => {
   // 缓存里的 Entry 还指着这条记录（记最近画过用）：数组不放掉就一直被它钉着，一帧画 1900 万面时 CPU 这边多留一千多兆，上限等于没管住
   rec.mesh = null;
   rec.V = null;
+  rec.edges = null;
+  rec.seams = undefined;
+};
+const keepSeam = (rec: Kept, side: number, mesh: SectionMesh) => {
+  if (!rec.V || rec.seams?.[side]) return;
+  (rec.seams ??= [])[side] = mesh;
+  keptFaces += mesh.faceCount;
 };
 const trimKept = (limit: number) => {
   if (keptFaces <= limit) return;
@@ -71,21 +79,27 @@ const trimKept = (limit: number) => {
 
 // items：水以外各类的面（交给代理物体画），类号是 materialClasses 里的下标；casters：其中投影的（花草不投影），再加只进阴影图的挡光面（网格.ts 文件头）；
 // shadowOnly：挡光面那一项（不在 items 里，释放时另放）；water：水类的网格（逐网格画）
-type Entry = { items: [number, BatchItem][]; casters: BatchItem[]; shadowOnly: BatchItem | null; water: VoxelMesh | null; plants: BatchItem | null; box: number[]; faceCount: number; used: number; kept: Kept };
+// edges：本段的四条边列（记录被挤掉时也还在，拼缝要用）；seams[d]：朝 d 的拼缝（undefined = 还没有，null = 建了是空的），seamWait[d]：在工人那里建着
+type Draws = { items: [number, BatchItem][]; casters: BatchItem[]; shadowOnly: BatchItem | null; water: VoxelMesh | null; plants: BatchItem | null };
+type Entry = Draws & { box: number[]; V: Pick<VoxelGrid, 'origin' | 'cell'> | null; faceCount: number; used: number; kept: Kept; edges: EdgeStrip[] | null; seams: (Draws | null | undefined)[]; seamWait: boolean[] };
 // batches：各类的代理物体（下标同 materialClasses，水那一格空着）；shadowBatch：只进阴影图的
 // aheadFrom：照计划往后备过的是哪一帧放行以后；routeStatsFrame：航线定级统计打过日志的帧
-type World = { route?: RouteState; routeStatsFrame?: number; routeScanned?: boolean; aheadFrom?: number; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
+// seamJobs：在工人那里建着的拼缝条数（都回来了才重画一次，不一条一次）
+type World = { seamJobs: number; route?: RouteState; routeStatsFrame?: number; routeScanned?: boolean; aheadFrom?: number; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
 // 按渲染器分：three 网格的顶点在显存里，属于这个 WebGL 上下文（容器池.ts），换了上下文（拼段的下一截是新的 Canvas）要重建（区段网格还在 `kept` 里就从那里拿）
 const worlds = new WeakMap<THREE.WebGLRenderer, Map<string, World>>();
 // 还在后台建区段、这一帧画不全的体素世界：屏幕AO 看到不空就跳过这一次绘制（反正截图前建齐了还要再画一次），省掉一整遍画半截场景的 GPU 活
 export const voxelsPending = new Set<object>();
 
 // 区段直接用包里解出来的（没有这一块就是空的，见 体素来源.区段）
-const emptyEntry = (rec: Kept): Entry => ({ items: [], casters: [], shadowOnly: null, water: null, plants: null, box: [], faceCount: 0, used: 0, kept: rec });
+const emptyEntry = (rec: Kept): Entry => ({ items: [], casters: [], shadowOnly: null, water: null, plants: null, box: [], V: null, faceCount: 0, used: 0, kept: rec, edges: null, seams: [], seamWait: [] });
 // 树叶：第 0 级照游戏「高品质」镂空，粗级照 Voxy 画成实心（区段出网格 的第二个参数 q.L >= 1）
-const meshToEntry = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'>, section: SectionId, rec: Kept): Entry => {
+const meshToEntry = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'>, section: SectionId, rec: Kept, edges: EdgeStrip[] | null): Entry => {
   const [x0, y0, sizeM] = sectionBounds(section);
   const box = [x0, y0, voxels.origin[2], x0 + sizeM, y0 + sizeM, voxels.origin[2] + voxels.nz * voxels.cell];
+  return { ...meshDraws(ctx, sectionMesh, voxels, box), box, V: voxels, faceCount: sectionMesh.faceCount, used: 0, kept: rec, edges, seams: [], seamWait: [] };
+};
+const meshDraws = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels: Pick<VoxelGrid, 'origin' | 'cell'>, box: number[]): Draws => {
   const items: [number, BatchItem][] = [];
   const casters: BatchItem[] = [];
   let water: VoxelMesh | null = null;
@@ -104,8 +118,23 @@ const meshToEntry = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxe
   });
   const shadowOnly = sectionMesh.shadowPlanes.n ? buildBatchItem(ctx, sectionMesh.shadowPlanes, false, voxels.origin, posScale / voxels.cell, box) : null;
   if (shadowOnly) casters.push(shadowOnly);
-  return { items, casters, shadowOnly, water, plants, box, faceCount: sectionMesh.faceCount, used: 0, kept: rec };
+  return { items, casters, shadowOnly, water, plants };
 };
+const releaseDraws = (ctx: WebGL2RenderingContext, d: Draws) => {
+  releaseBatchItems(ctx, [...d.items.map((x) => x[1]), ...(d.shadowOnly ? [d.shadowOnly] : [])]);
+  if (d.water) releaseVoxelMeshes(ctx, [d.water]);
+};
+const releaseEntry = (ctx: WebGL2RenderingContext, entry: Entry) => {
+  releaseDraws(ctx, entry);
+  for (const seam of entry.seams) if (seam) releaseDraws(ctx, seam);
+};
+// 拼缝挂到本段上（面数记进本段，放掉时一起减）
+const attachSeam = (ctx: WebGL2RenderingContext, world: World, entry: Entry, side: number, mesh: SectionMesh) => {
+  entry.seams[side] = mesh.faceCount && entry.V ? meshDraws(ctx, mesh, entry.V, entry.box) : null;
+  entry.faceCount += mesh.faceCount;
+  world.faceCount += mesh.faceCount;
+};
+const sideStep = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 // ---------- 照加载计划备区段（用户 11-22 定：照 Node 里提前算好的计划，不再按前几帧外推、按航线往后猜）----------
 // 一帧画完放行截图后，显卡还在画、Node 在等截图的两三百毫秒里页面主线程空着；镜头在动时下一帧又要等新进视野的区段取、解、建网格（飞越俯冲、穿塔加速一帧 100～500 ms）。
@@ -126,8 +155,8 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
       toPrefetch.map(async (q) => {
         const voxels = source.sections(q);
         const V = voxels && { origin: voxels.origin, cell: voxels.cell, nz: voxels.nz };
-        const mesh = voxels ? await buildMeshInPool(voxels, q.L >= 1, source.transferOwnership) : null;
-        keep(keptKey(worldKey, q), { mesh, V, used: usedStamp });
+        const built = voxels ? await buildMeshInPool(voxels, q.L >= 1, source.transferOwnership) : null;
+        keep(keptKey(worldKey, q), { mesh: built?.mesh ?? null, V, edges: built?.edges ?? null, used: usedStamp });
       }),
     );
   })()
@@ -212,7 +241,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   let maybeWorld = glWorlds.get(worldKey);
   if (!maybeWorld) {
     const batches = materialClasses.map((materialClass) => (materialClass === '水' ? null : new ClassBatch(voxelMaterial(materialClass), false)));
-    glWorlds.set(worldKey, (maybeWorld = { cache: new Map(), group: new THREE.Group(), clock: 0, faceCount: 0, batches, shadowBatch: new ClassBatch(shadowMaterial, true) }));
+    glWorlds.set(worldKey, (maybeWorld = { seamJobs: 0, cache: new Map(), group: new THREE.Group(), clock: 0, faceCount: 0, batches, shadowBatch: new ClassBatch(shadowMaterial, true) }));
   }
   const world = maybeWorld;
   const { cache, group } = world;
@@ -250,7 +279,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     if (recs.every((rec) => rec)) {
       unbuilt.forEach((q, i) => {
         const rec = recs[i]!;
-        putEntry(q, rec.V && rec.mesh ? meshToEntry(ctx, rec.mesh, rec.V, q, rec) : emptyEntry(rec));
+        putEntry(q, rec.V && rec.mesh ? meshToEntry(ctx, rec.mesh, rec.V, q, rec, rec.edges) : emptyEntry(rec));
       });
       unbuilt.length = 0;
     }
@@ -277,10 +306,10 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
             continue;
           }
           // 留着网格的区段不取；这一轮先把网格拿在手上（被挤掉的记录数组会清掉，不能回头从记录上读），建到一半被挤掉也不用回头取
-          const keptNow = new Map<string, { rec: Kept; mesh: SectionMesh | null; V: Kept['V'] }>();
+          const keptNow = new Map<string, { rec: Kept; mesh: SectionMesh | null; V: Kept['V']; edges: Kept['edges'] }>();
           for (const q of qs) {
             const rec = kept.get(keptKey(worldKey, q));
-            if (rec) keptNow.set(sectionKey(q), { rec, mesh: rec.mesh, V: rec.V });
+            if (rec) keptNow.set(sectionKey(q), { rec, mesh: rec.mesh, V: rec.V, edges: rec.edges });
           }
           const toFetch = keptNow.size ? qs.filter((q) => !keptNow.has(sectionKey(q))) : qs;
           const prefetching = toFetch.length ? source.prefetch?.(toFetch) : undefined;
@@ -291,19 +320,20 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
           // 主线程按 qs 的先后取体素块、交给网格池；建好的按同样的先后建 three 网格、进缓存（three 的物体编号跟着建的先后走，
           // 同一帧深度一样的物体按编号定先后，先后不能变；留着网格的区段也排在同一个队里）。同时在算的最多 窗口 块，不然第一帧几千块的体素块一起压在内存里
           const windowSize = 32;
-          const inFlight: { q: SectionId; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; m: Promise<SectionMesh> | null; rec: Kept | null }[] = [];
+          type Built = { mesh: SectionMesh; edges: EdgeStrip[] | null };
+          const inFlight: { q: SectionId; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; m: Promise<Built> | null; rec: Kept | null }[] = [];
           const collectOne = async () => {
             const x = inFlight.shift()!;
-            const mesh = x.m && (await x.m);
-            const rec = x.rec ?? keep(keptKey(worldKey, x.q), { mesh, V: x.V, used: keptClock });
-            putEntry(x.q, x.V && mesh ? meshToEntry(ctx, mesh, x.V, x.q, rec) : emptyEntry(rec));
+            const built = x.m && (await x.m);
+            const rec = x.rec ?? keep(keptKey(worldKey, x.q), { mesh: built?.mesh ?? null, V: x.V, edges: built?.edges ?? null, used: keptClock });
+            putEntry(x.q, x.V && built ? meshToEntry(ctx, built.mesh, x.V, x.q, rec, built.edges) : emptyEntry(rec));
           };
           const t = performance.now();
           for (const section of qs) {
             if (inFlight.length >= windowSize) await collectOne();
             const had = keptNow.get(sectionKey(section));
             if (had) {
-              inFlight.push({ q: section, V: had.V, m: had.mesh && Promise.resolve(had.mesh), rec: had.rec });
+              inFlight.push({ q: section, V: had.V, m: had.mesh && Promise.resolve({ mesh: had.mesh, edges: had.edges }), rec: had.rec });
               continue;
             }
             const voxels = source.sections(section);
@@ -328,20 +358,44 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   shadowBatch.reset(anchor);
   const frameClock = world.clock;
   const keptStamp = ++keptClock;
-  // 裙边（lib/体素/网格.ts 文件头）：这一侧同一级的邻居这一帧也在画，裙边就藏在它的地面底下，不画
+  // 裙边和拼缝（lib/体素/网格.ts 文件头）：这一侧同一级的邻居这一帧也在画、拼缝建好了，画拼缝、裙边藏在邻居的地面底下不画；
+  // 拼缝还没建好先画裙边（截图前等它建好，见 seamsMissing）；邻居是空区段（全是空气），裙边就是拼缝，照画裙边
   const drawnKeys = new Set(list.map(sectionKey));
-  const skirtFlags = (q: SectionId) => [
-    !drawnKeys.has(sectionKey({ L: q.L, i: q.i + 1, j: q.j })),
-    !drawnKeys.has(sectionKey({ L: q.L, i: q.i - 1, j: q.j })),
-    !drawnKeys.has(sectionKey({ L: q.L, i: q.i, j: q.j + 1 })),
-    !drawnKeys.has(sectionKey({ L: q.L, i: q.i, j: q.j - 1 })),
-  ];
+  let seamsMissing = 0;
+  // 每一侧：undefined = 画裙边；拼缝（null 是建了、空的）= 藏裙边、画它
+  const pickSeams = (q: SectionId, entry: Entry): (Draws | null | undefined)[] =>
+    sideStep.map(([di, dj], side) => {
+      const nbKey = sectionKey({ L: q.L, i: q.i + di, j: q.j + dj });
+      const nb = drawnKeys.has(nbKey) ? cache.get(nbKey) : undefined;
+      if (!nb?.edges || !entry.edges) return undefined;
+      if (entry.seams[side] === undefined) {
+        const kept = entry.kept.seams?.[side];
+        if (kept) attachSeam(ctx, world, entry, side, kept);
+      }
+      if (entry.seams[side] !== undefined) return entry.seams[side];
+      seamsMissing++;
+      if (!entry.seamWait[side]) {
+        entry.seamWait[side] = true;
+        world.seamJobs++;
+        const k = sectionKey(q);
+        buildSeamInPool(entry.edges[side]!, nb.edges[side ^ 1]!, side, q.L >= 1)
+          .then((mesh) => {
+            entry.seamWait[side] = false;
+            keepSeam(entry.kept, side, mesh);
+            if (cache.get(k) === entry) attachSeam(ctx, world, entry, side, mesh);
+            if (--world.seamJobs === 0) forceRedraw((v) => v + 1);
+          })
+          .catch((err) => cancelRender(err));
+      }
+      return undefined;
+    });
   for (const section of list) {
     const entry = cache.get(sectionKey(section));
     if (!entry) continue;
     entry.used = ++world.clock;
     entry.kept.used = keptStamp;
-    const skirts = skirtFlags(section);
+    const seams = pickSeams(section, entry);
+    const skirts = seams.map((x) => x === undefined);
     const facingDirs = debug.allFacing ? [...allDirs, ...skirts] : visibleDirs(entry.box, camPos, skirts);
     const allWithSkirts = [...allDirs, ...skirts]; // 裙边全画时也照邻居挑
     const farPlants = entry.plants !== null && distToBox(entry.box, camPos) > plantFarM;
@@ -349,9 +403,12 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
       const dirs = item.面 > drawAllMaxFaces ? facingDirs : allWithSkirts;
       batches[classNo]!.加(item, farPlants && item === entry.plants ? dirs.map((x, k) => x && k !== crossGroup) : dirs);
     }
-    if (entry.water) {
-      pickDirs(entry.water, entry.water.geometry.drawRange.count / 6 > drawAllMaxFaces ? facingDirs : allWithSkirts);
-      if (entry.water.visible) group.add(entry.water);
+    // 拼缝只有普通朝向组，不进阴影图（阴影照旧画裙边，同网格.ts 文件头）
+    for (const seam of seams) if (seam) for (const [classNo, item] of seam.items) batches[classNo]!.加(item, item.面 > drawAllMaxFaces ? facingDirs : allWithSkirts);
+    for (const water of [entry.water, ...seams.map((x) => x?.water)]) {
+      if (!water) continue;
+      pickDirs(water, water.geometry.drawRange.count / 6 > drawAllMaxFaces ? facingDirs : allWithSkirts);
+      if (water.visible) group.add(water);
     }
     if (backlit) for (const item of entry.casters) shadowBatch.加(item, item.面 > drawAllMaxFaces ? backlit : allDirs);
   }
@@ -366,8 +423,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     const pack = source.plan.pack;
     for (const [k, entry] of cache) {
       if (entry.used > frameClock || !doneOnPage(plan, pack, k, frame - 1)) continue;
-      releaseBatchItems(ctx, [...entry.items.map((x) => x[1]), ...(entry.shadowOnly ? [entry.shadowOnly] : [])]);
-      if (entry.water) releaseVoxelMeshes(ctx, [entry.water]);
+      releaseEntry(ctx, entry);
       world.faceCount -= entry.faceCount;
       cache.delete(k);
     }
@@ -379,8 +435,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     const all = [...cache.entries()].sort((a, b) => a[1].used - b[1].used);
     for (const [k, entry] of all) {
       if (world.faceCount <= cacheLimit * 0.8 || entry.used > frameClock) break;
-      releaseBatchItems(ctx, [...entry.items.map((x) => x[1]), ...(entry.shadowOnly ? [entry.shadowOnly] : [])]);
-      if (entry.water) releaseVoxelMeshes(ctx, [entry.water]);
+      releaseEntry(ctx, entry);
       world.faceCount -= entry.faceCount;
       cache.delete(k);
     }
@@ -499,7 +554,11 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     }
   }
   // 异步建完、这一次全都挂上了：手动再画一次，画完才放行截图
-  const allBuilt = unbuilt.length === 0;
+  if (seamsMissing && delayHandle.current === null) {
+    delayHandle.current = delayRender(`体素世界：还有 ${seamsMissing} 条拼缝`, { timeoutInMilliseconds: 30 * 60 * 1000 });
+    voxelsPending.add(delayHandle);
+  }
+  const allBuilt = unbuilt.length === 0 && seamsMissing === 0;
   useEffect(() => () => void voxelsPending.delete(delayHandle), []);
   useEffect(() => {
     if (!allBuilt || delayHandle.current === null) return;

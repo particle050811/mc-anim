@@ -2,9 +2,12 @@
 // 以格为单位：第 L 级一格 2^L 米，画的时候整块放大，一格还是铺一整张贴图（Voxy 远处也是）。
 // 照 Voxy（voxy/src/main/java/me/cortex/voxy/client/core/rendering/building/RenderDataFactory.java、util/ScanMesher2D.java）做：
 // - 面剔除：贴着整格不透明方块的面不画；同种的水挨着水不画（Voxy 的 cullsSame）。树叶第 0 级照游戏「高品质」（叶子之间的面都画），粗级照 Voxy 画成实心树叶（叶子之间、被叶子挡住的面都剔掉）。
-// - 区段边上（挨着 apron，即相邻区段同一级的格子）按 apron 剔得掉的面（贴着实心的侧面）另放「裙边」四组，别的面照常剔。
-//   裙边画不画每帧按邻居定（lib/体素/世界.tsx）：这一侧同一级的邻居这一帧也在画，裙边就藏在它的地面底下，不画；邻居是另一级或不在画，照旧画，免得交界漏缝。
-//   为什么要藏：裙边是竖墙，从高处往下看几乎侧对镜头；three 的对数深度在片元着色器写 gl_FragDepth，开 MSAA 时一个像素里各采样点共用像素中心的深度，
+// - 区段边（照 MC 原版：一块只按自己建，拼的时候再剔边上的面）：apron 那一圈（体素块 x、y 各多一格）不读，当整格不透明的哨兵，
+//   边列上朝外的单面侧面（含海底台阶朝外那段，剔面方向朝外的当没被剔）一律另放「裙边」四组，剔面方向朝外、朝向不朝外的剔掉。区段包不存邻居那一圈（用户 11-27 定去掉：存一份邻居的副本，两边会对不上），
+//   所以要邻居才知道的面交给拼缝：`buildSeamMesh` 拿本段这一侧的边列（`sectionEdges`）和同级邻段朝回来的那条边列，按真邻居重出这一侧的外向面和剔面方向朝这一侧的面，放普通组；
+//   邻段在画时 普通组 + 拼缝 = 带着邻段那一圈整段建（网格.test.ts 拼缝那条），只差同一格两张同向面一张靠邻居定、一张不靠又排在前面的（两张都出，原来只留后一张）。
+//   每帧按邻居挑（lib/体素/世界.tsx）：这一侧同一级的邻居也在画、拼缝建好了，就画拼缝、藏裙边；邻居是另一级或不在画，画整条裙边，免得交界漏缝。拼缝不进阴影图（阴影照旧画裙边）。
+//   为什么不总画裙边：裙边是竖墙，从高处往下看几乎侧对镜头；three 的对数深度在片元着色器写 gl_FragDepth，开 MSAA 时一个像素里各采样点共用像素中心的深度，
 //   侧对镜头的墙把深度外推到像素中心，会比挡在它前面的地面还近，抢走几个采样点，于是 6-3 从高空往下看时第 1 级区段边上有一条条 1 像素的土色直线（关对数深度、关 MSAA 或不画裙边都没了）。
 // - 贪心合并：同一平面上挨着的整格面，贴图、叠加层、染色、类别、在格子里的深度、面内 UV 映射都一样的，按行扫再往下一行并成长方形（ScanMesher2D），uv 跟着拉长、贴图按格平铺（着色器里取 fract）。
 // - 按朝向分组：+x -x +y -y +z -z、「不沿轴」（花草的十字面）、「两面沿轴」（花草里两面画的沿轴面，见下）八组，再加 +x -x +y -y 四组裙边，
@@ -22,11 +25,11 @@
 //   抬的是这列最高那块整格方块（海底）的顶面，往上伸进上面那格（水、水草），抬 r 格（0 < r < 1）：
 //   · 顶面挪到 k + 1 + r，不参加合并（各列 r 不一样）；
 //   · 四个侧面另出一条竖面（台阶）补上 [k + 1, k + 1 + r] 里露出来的那段：邻列那一格（k + 1）是整格的不出，邻列海底在同一格（k）的从它抬到的高度起，
-//     邻列 k 不是整格的（更深）从 k + 1 起（k 那格本身的侧面照常出）；挨着区段边、被邻圈挡住的那段归裙边（另一级的邻居不在画时照样补缝）；
+//     邻列 k 不是整格的（更深）从 k + 1 起（k 那格本身的侧面照常出）；挨着区段边的整段归裙边，露出来的那段由拼缝按邻段的边列出；
 //   · 上面那格的水草（花草）跟着抬 r，不被海底埋掉；水面照旧在海面高度，透水的深度从深度缓冲来，几何对了就对了。
 import { defaultBlockTable, faceStride, type BlockTable } from './真实方块表.ts';
 import { seabedSteps } from './区段包.ts';
-import type { VoxelGrid } from './生成.ts';
+import type { VoxelGrid, PaletteEntry } from './生成.ts';
 
 // 一组面（同一种材质）：每个顶点 位置 xyz（相对体素块原点、以格为单位 × 64，Int16）、uv（× 16，Int16）、
 // 贴图（底层号 + 4096 × 乘染色 + 8192 × 随机转；叠加层，65535 = 没有；另一面的贴图号 + 4096 × 乘染色：侧面存这块方块的顶面、顶面存它的侧面，65535 = 没有，远处两面按它混成一样的颜色，见 lib/体素/材质.ts 的 台阶并色；
@@ -34,6 +37,34 @@ import type { VoxelGrid } from './生成.ts';
 // 面按朝向排好：段[g]～段[g + 1] 是第 g 组（+x -x +y -y +z -z 不沿轴 两面沿轴，再是 +x -x +y -y 的裙边，见文件头）
 export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[] };
 export type SectionMesh = { 实心: FaceGroup; 镂空: FaceGroup; 实心树叶: FaceGroup; 水: FaceGroup; 花草: FaceGroup; shadowPlanes: FaceGroup; faceCount: number };
+// 区段一侧的边列（拼缝用，见文件头）：vox[k * len + t]，t 沿着边走（朝 ±x 的沿 y，朝 ±y 的沿 x）；at = 这一列在核心里的下标（横着那个轴）。
+// inner 是往里一列（同排法）：边列上「剔面方向朝里」的面要它剔，同一格同一朝向几张面谁留下（见 buildSeamMesh）也要它定。
+// 色板只留这四条边用到的（四条共用一份），raise 是边列的海底层（没有是 null）
+export type EdgeStrip = { origin: [number, number, number]; cell: number; nz: number; len: number; at: number; palette: PaletteEntry[]; vox: Uint16Array; inner: Uint16Array; raise: Uint8Array | null };
+export const sectionEdges = (voxels: VoxelGrid): EdgeStrip[] => {
+  const { nx, ny, nz, vox, floorRaise } = voxels, sz = nx * ny;
+  const remap = new Int32Array(voxels.palette.length).fill(-1), palette: PaletteEntry[] = [voxels.palette[0]!];
+  remap[0] = 0;
+  return [0, 1, 2, 3].map((d) => {
+    const alongX = d >= 2, len = alongX ? nx - 2 : ny - 2, at = d === 0 ? nx - 3 : d === 2 ? ny - 3 : 0;
+    const inward = d === 0 || d === 2 ? -1 : 1;
+    const col = (t: number, c = at) => (alongX ? (c + 1) * nx + t + 1 : (t + 1) * nx + c + 1);
+    const out = new Uint16Array(len * nz), inner = new Uint16Array(len * nz);
+    let raise: Uint8Array | null = null;
+    for (let t = 0; t < len; t++) {
+      const c = col(t), ci = col(t, at + inward);
+      for (let k = 0; k < nz; k++)
+        for (const [src, dst] of [[c, out], [ci, inner]] as const) {
+          const p = vox[k * sz + src]!;
+          if (remap[p]! < 0) remap[p] = palette.push(voxels.palette[p]!) - 1;
+          dst[k * len + t] = remap[p]!;
+        }
+      if (floorRaise?.[c]) (raise ??= new Uint8Array(len))[t] = floorRaise[c]!;
+    }
+    return { origin: voxels.origin, cell: voxels.cell, nz, len, at, palette, vox: out, inner, raise };
+  });
+};
+
 export const posScale = 64;
 export const groupCount = 12;
 export const crossGroup = 6; // 不沿轴（十字面）
@@ -137,6 +168,19 @@ export const sectionMesher = (table: BlockTable) => {
   // 花草两面画（见文件头）：一种方块的每张面出不出、怎么出。-1 = 是别的面的背面，不出；0 = 单面；1、S + 1 = 两面（同顶点里的「两面」）。
   // 配对：都不沿轴或朝向相反，四个角重合、绕向相反，贴图、叠加、染色、远处另一面都一样，都不剔；背面的 v 和正面逐角相同，u 逐角相同或者逐角加起来是同一个数 S。
   // 配不上的（向日葵正反两张贴图、u v 换了轴的）两张照旧各出各的。只配花草：别的材质单面画。
+  // 拼缝跳格用：第 s 位 = 有朝 s 或剔面方向朝 s 的面（拼缝可能要出的），第 4 + s 位 = 有朝 s 但剔面方向不朝 s 的面（邻居挡住也可能出的）
+  const seamKindCache = new Int16Array(FACES.length).fill(-1);
+  const seamKind = (voxel: number) => {
+    if (seamKindCache[voxel] >= 0) return seamKindCache[voxel];
+    const faces = FACES[voxel];
+    let bits = 0;
+    for (let f = 0; f < faces.length / faceStride; f++) {
+      const dir = faces[f * faceStride], cullDir = faces[f * faceStride + 1];
+      if (dir < 4) bits |= (1 << dir) | (cullDir !== dir ? 16 << dir : 0);
+      if (cullDir < 4) bits |= 1 << cullDir;
+    }
+    return (seamKindCache[voxel] = bits);
+  };
   const twoSidedCache: Int32Array[] = [];
   const buildTwoSided = (voxel: number) => {
     const faces = FACES[voxel];
@@ -256,7 +300,8 @@ export const sectionMesher = (table: BlockTable) => {
   };
 
   // 实心树叶：树叶画成实心（粗级）
-  const buildSectionMesh = (voxels: VoxelGrid, solidLeaves: boolean): SectionMesh => {
+  // 拼缝（seam）：buildSeamMesh 拼的 3 列（或 3 行）小格子，只出要邻居才定得了的面（见 buildSeamMesh），坐标、花草偏移按 shift 挪回本区段的位置
+  const meshGrid = (voxels: VoxelGrid, solidLeaves: boolean, seam?: { side: number; shift: [number, number] }): SectionMesh => {
     const { nx, ny, nz, vox, palette: palette } = voxels;
     const sz = nx * ny;
     const paletteSize = palette.length;
@@ -308,6 +353,7 @@ export const sectionMesher = (table: BlockTable) => {
     const uv = new Float64Array(8);
     let hasMergeable = false;
     // 海底层（见文件头）：每列海底的格号（最高那块整格方块，没有是 −1）、抬多少格（0 = 不抬）；不带这层的体素块不算
+    const seamSide = seam ? seam.side : -1, si = seam ? seam.shift[0] : 0, sj = seam ? seam.shift[1] : 0, seamCross = seam ? (seamSide < 2 ? 3 : 12) : 0;
     const raiseByCol = voxels.floorRaise;
     let floorK: Int32Array | undefined, lift: Float64Array | undefined;
     if (raiseByCol?.some((r) => r)) {
@@ -333,7 +379,7 @@ export const sectionMesher = (table: BlockTable) => {
           // 四周都是整格不透明方块的整格方块（地下）直接跳过
           // 挨着挡光线的那几个朝向（同 edgeDirs 的位），见文件头
           const ci = i - apron, cj = j - apron;
-          const planeDirs = ((ci + 1) % shadowPlaneCells === 0 && ci + 1 < Ni ? 1 : 0) | (ci % shadowPlaneCells === 0 && ci > 0 ? 2 : 0) | ((cj + 1) % shadowPlaneCells === 0 && cj + 1 < Nj ? 4 : 0) | (cj % shadowPlaneCells === 0 && cj > 0 ? 8 : 0);
+          const planeDirs = seam ? 0 : ((ci + 1) % shadowPlaneCells === 0 && ci + 1 < Ni ? 1 : 0) | (ci % shadowPlaneCells === 0 && ci > 0 ? 2 : 0) | ((cj + 1) % shadowPlaneCells === 0 && cj + 1 < Nj ? 4 : 0) | (cj % shadowPlaneCells === 0 && cj > 0 ? 8 : 0);
           if (FULL[voxel] && !planeDirs && i > apron && i < nx - apron - 1 && j > apron && j < ny - apron - 1 && k + 1 < nz &&
             (occlusionMask[vox[idx - 1]] & 1) && (occlusionMask[vox[idx + 1]] & 1) && (occlusionMask[vox[idx - nx]] & 1) && (occlusionMask[vox[idx + nx]] & 1) &&
             (occlusionMask[vox[idx + sz]] & 1) && ((k === 0 ? belowMask : occlusionMask[vox[idx - sz]]) & 1)) continue;
@@ -345,32 +391,43 @@ export const sectionMesher = (table: BlockTable) => {
           const renderLayer = CLS[voxel];
           const mi = renderLayer === 3 ? 3 : PLANT[voxel] ? 4 : leaf && solidLeaves ? 2 : renderLayer === 0 ? 0 : 1;
           const cullMask = 1 | (solidLeaves && (leaf || FULL[voxel] === 1) ? 2 : 0) | (renderLayer === 3 ? 4 : 0);
-          const edgeDirs = (i === nx - apron - 1 ? 1 : 0) | (i === apron ? 2 : 0) | (j === ny - apron - 1 ? 4 : 0) | (j === apron ? 8 : 0);
+          // 拼缝的小格子横着只有一列：横向两边是真邻居（邻段边列、本段往里一列），只有沿边两头当哨兵
+          const edgeDirs = ((i === nx - apron - 1 ? 1 : 0) | (i === apron ? 2 : 0) | (j === ny - apron - 1 ? 4 : 0) | (j === apron ? 8 : 0)) & ~seamCross;
           // 花草按位置水平偏移（OffsetType.XZ，±0.25 格）
           let dx = 0, dy = 0;
           if (OFFS[voxel]) {
-            dx = Math.round((hash3(i + voxels.origin[0], j + voxels.origin[1], 7) - 0.5) * 0.5 * posScale) / posScale;
-            dy = Math.round((hash3(i + voxels.origin[0], j + voxels.origin[1], 8) - 0.5) * 0.5 * posScale) / posScale;
+            dx = Math.round((hash3(i + si + voxels.origin[0], j + sj + voxels.origin[1], 7) - 0.5) * 0.5 * posScale) / posScale;
+            dy = Math.round((hash3(i + si + voxels.origin[0], j + sj + voxels.origin[1], 8) - 0.5) * 0.5 * posScale) / posScale;
           }
           // 海底层：这格是抬高的海底（只抬顶面）、或海底上面那格的花草（整块跟着抬）
           const col = j * nx + i;
           const floorLift = lift && floorK![col] === k ? lift[col] : 0;
           const plantLift = lift && PLANT[voxel] && floorK![col] === k - 1 ? lift[col] : 0;
+          // 拼缝：这格没有可能要出的面（或都靠邻居剔、邻居又挡住了）就整格跳过，同一格里谁留下也不用比了
+          if (seam && !floorLift) {
+            const kind = seamKind(voxel);
+            if (!(kind & (1 << seamSide)) || (!(kind & (16 << seamSide)) && occlusionMask[vox[idx + neighborOffset[seamSide]]] & cullMask)) continue;
+          }
           for (let face = 0; face < nf; face++) {
             const faceOff = face * faceStride;
             const dir = faces[faceOff], cullDir = faces[faceOff + 1];
             const side = twoSided[face];
             if (side < 0) continue;
-            // 裙边：朝着 apron、按 apron 剔得掉的侧面（只认朝向和剔面方向一致的，别的照常画）
-            let isSkirt = false;
+            // 区段边（见文件头）：apron 当整格不透明的哨兵，不读它；边上朝外的单面（不管剔面方向）一律进裙边，剔面方向朝外的照哨兵算（朝外的也进裙边，不朝外的剔掉）。上下仍分别当空气、石头。
+            // 两面画的（花草）哪边都看得见，不能进按朝向剔的裙边组，除非它本来就要靠邻居剔。
+            // 拼缝照常建这一列的每张面（同一格同一朝向只留一张，谁留下要大家一起比），只出主网格放进裙边的和剔面方向朝 seamSide 的（要邻居才定得了的），别的记成不出
+            const outward = dir < 4 && (edgeDirs & (1 << dir)) !== 0 && (!side || dir === cullDir);
+            const drop = seam !== undefined && cullDir !== seamSide && (dir !== seamSide || side !== 0);
+            let isSkirt = outward && !seam;
             let faceSet = mi;
             if (cullDir < 6) {
-              const nb = cullDir === 5 && k === 0 ? belowMask : cullDir === 4 && k + 1 === nz ? 0 : occlusionMask[vox[idx + neighborOffset[cullDir]]];
+              const sentinel = (edgeDirs & (1 << cullDir)) !== 0;
+              const nb = sentinel ? cullMask : cullDir === 5 && k === 0 ? belowMask : cullDir === 4 && k + 1 === nz ? 0 : occlusionMask[vox[idx + neighborOffset[cullDir]]];
               if (nb & cullMask) {
-                // apron 不参与剔面；同向的侧面只归裙边，非同向面照常留下。上下仍分别当空气、石头。
-                if (edgeDirs & (1 << cullDir)) isSkirt = dir === cullDir;
-                // 挡光线上被剔的面（裙边和非同向的面都算，同区段边上那样）只进挡光面；水、花草不投影
-                else if (planeDirs & (1 << cullDir) && mi < 3) faceSet = shadowOnly;
+                // 被哨兵挡住的：朝外的留在裙边，不朝外的剔掉
+                if (sentinel) { if (dir !== cullDir || seam) continue; }
+                // 挡光线上被剔的面（区段里的竖线，同区段边上的裙边那样）只进挡光面；水、花草不投影
+                else if (planeDirs & (1 << cullDir) && mi < 3) { faceSet = shadowOnly; isSkirt = false; }
                 else continue;
               }
             }
@@ -390,16 +447,18 @@ export const sectionMesher = (table: BlockTable) => {
               // 键：合并签名、贴图、叠加层、染色、类别、是不是裙边都一样才并（数值放得下 53 位：10 + 14 + 12 + 12 + 3 + 1 + 1）
               const tk = faceSet !== shadowOnly && (faces[faceOff + 4] || t1 !== 65535) && ti >= 0 ? ti : 4095;
               const sig = (mergeSigCache[voxel] || buildMergeSig(voxel))[face];
-              keyGrid[cell] = sig * 2 ** 43 + ((((t0 * 4096 + (t1 === 65535 ? 4095 : t1)) * 4096 + tk) * 8 + faceSet) * 2 + (isSkirt ? 1 : 0)) * 2 + 1;
+              // 拼缝没有裙边，那一位拿来记「不出」
+              keyGrid[cell] = sig * 2 ** 43 + ((((t0 * 4096 + (t1 === 65535 ? 4095 : t1)) * 4096 + tk) * 8 + faceSet) * 2 + (isSkirt || drop ? 1 : 0)) * 2 + 1;
               faceGrid[cell] = voxel * 64 + face;
               hasMergeable = true;
               continue;
             }
+            if (drop) continue;
             // 角的顺序反过来（数据里从外面看是顺时针，three 的正面要逆时针）
             for (let corner = 0; corner < 4; corner++) {
               const srcCorner = 3 - corner;
-              corners[corner * 3] = i - apron + dx + faces[faceOff + 6 + srcCorner * 3];
-              corners[corner * 3 + 1] = j - apron + dy + faces[faceOff + 7 + srcCorner * 3];
+              corners[corner * 3] = i - apron + si + dx + faces[faceOff + 6 + srcCorner * 3];
+              corners[corner * 3 + 1] = j - apron + sj + dy + faces[faceOff + 7 + srcCorner * 3];
               corners[corner * 3 + 2] = renderLayer === 3 && dir === 4 ? liquidTop(voxels, k, faces[faceOff + 8 + srcCorner * 3]) : k + dz + faces[faceOff + 8 + srcCorner * 3];
               uv[corner * 2] = faces[faceOff + 18 + srcCorner * 2];
               uv[corner * 2 + 1] = faces[faceOff + 19 + srcCorner * 2];
@@ -412,16 +471,18 @@ export const sectionMesher = (table: BlockTable) => {
           if (floorLift)
             for (let face = 0; face < nf; face++) {
               const faceOff = face * faceStride, dir = faces[faceOff];
-              if (dir >= 4 || faces[faceOff + 1] !== dir || !faces[faceOff + 29]) continue;
+              if (dir >= 4 || faces[faceOff + 1] !== dir || !faces[faceOff + 29] || (seam && dir !== seamSide)) continue;
               const nbIdx = idx + neighborOffset[dir], nbCol = col + neighborOffset[dir];
               const top = k + 1 + floorLift;
+              // 区段边上朝外那段整段归裙边（同上，apron 当哨兵）；拼缝时按真邻居算，只出露出来的那段
+              const sentinel = (edgeDirs & (1 << dir)) !== 0;
               let lo = k + 1;
-              if (FULL[PV[vox[nbIdx + sz]]]) lo = Infinity;
+              if (sentinel || FULL[PV[vox[nbIdx + sz]]]) lo = Infinity;
               else if (FULL[PV[vox[nbIdx]]]) lo = k + 1 + (floorK![nbCol] === k ? lift![nbCol] : 0);
               const t0 = faces[faceOff + 2] + (faces[faceOff + 4] ? 4096 : 0);
               const t1 = faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3];
               for (const [z0, z1, skirt] of [[lo, top, false], [k + 1, Math.min(lo, top), true]] as const) {
-                if (!(z0 < z1) || (skirt && !(edgeDirs & (1 << dir)))) continue;
+                if (!(z0 < z1) || (skirt && !sentinel)) continue;
                 for (let corner = 0; corner < 4; corner++) {
                   const srcCorner = 3 - corner;
                   // 侧面四个角两个在格底、两个在格顶；uv 在同一条竖边上的两个角之间按高低插
@@ -431,8 +492,8 @@ export const sectionMesher = (table: BlockTable) => {
                     if (other !== srcCorner && faces[faceOff + 6 + other * 3] === faces[faceOff + 6 + srcCorner * 3] && faces[faceOff + 7 + other * 3] === faces[faceOff + 7 + srcCorner * 3]) partner = other;
                   const bottomCorner = cz ? partner : srcCorner, topCorner = cz ? srcCorner : partner;
                   const z = cz ? z1 : z0, t = z - (k + 1);
-                  corners[corner * 3] = i - apron + faces[faceOff + 6 + srcCorner * 3];
-                  corners[corner * 3 + 1] = j - apron + faces[faceOff + 7 + srcCorner * 3];
+                  corners[corner * 3] = i - apron + si + faces[faceOff + 6 + srcCorner * 3];
+                  corners[corner * 3 + 1] = j - apron + sj + faces[faceOff + 7 + srcCorner * 3];
                   corners[corner * 3 + 2] = z;
                   for (let a = 0; a < 2; a++) uv[corner * 2 + a] = faces[faceOff + 18 + bottomCorner * 2 + a] + (faces[faceOff + 18 + topCorner * 2 + a] - faces[faceOff + 18 + bottomCorner * 2 + a]) * t;
                 }
@@ -487,6 +548,8 @@ export const sectionMesher = (table: BlockTable) => {
                 corners[corner * 3 + va] = vv + cv * height;
                 uv[corner * 2] = u0 + du0 * cu * width + dv0 * cv * height;
                 uv[corner * 2 + 1] = v0 + du1 * cu * width + dv1 * cv * height;
+                corners[corner * 3] += si;
+                corners[corner * 3 + 1] += sj;
               }
               // 这些字段全在低 29 位，用无符号位运算解码；高位贴图号仍用除法，不能截成 32 位。
               const lowBits = key >>> 0;
@@ -496,6 +559,7 @@ export const sectionMesher = (table: BlockTable) => {
               const t1k = (lowBits >>> 17) & 4095;
               const t0 = Math.floor(key / (32 * 4096 * 4096)) % 16384;   // 再往上是合并签名
               const tc = tk < 4095 ? tints[tk] : null;
+              if (seam && skirtBit) { uu += width - 1; continue; }
               const side = mi === shadowOnly ? 0 : twoSidedCache[vf >> 6][vf & 63];
               bufs[mi][skirtBit ? skirtGroupStart + dir : side ? twoSidedGroup : dir].push(corners, uv, t0, t1k === 4095 ? 65535 : t1k, tc ? tc[0] : 255, tc ? tc[1] : 255, tc ? tc[2] : 255, mi === shadowOnly ? 65535 : otherFaceTex(vf >> 6, dir), side);
               uu += width - 1;
@@ -506,9 +570,48 @@ export const sectionMesher = (table: BlockTable) => {
     const groups = bufs.map(packFaceGroup);
     return { 实心: groups[0], 镂空: groups[1], 实心树叶: groups[2], 水: groups[3], 花草: groups[4], shadowPlanes: groups[5], faceCount: groups.reduce((s, x) => s + x.n, 0) };
   };
-  return buildSectionMesh;
+  const buildSectionMesh = (voxels: VoxelGrid, solidLeaves: boolean) => meshGrid(voxels, solidLeaves);
+
+  // 拼缝：本段 a 朝 side 那一条边列（和往里一列）、同级邻段 b 朝回来的那一条（b = 邻段的 sectionEdges()[side ^ 1]）拼成 3 列宽的小格子，
+  // 重出边列上要邻段才定得了的面：朝 side 的（裙边那些）和剔面方向朝 side 的，按真邻居剔，放普通组。
+  // 别的面也照建、只是不出：同一格同一朝向的几张整格面（粉雪那样里外两层）合并时只留最后一张，少了它们留下的就和整段一起建时不一样。b 的 k 按它自己的原点换到 a 的：b 存的最下一格以下当石头（同区段最下一层下面当实心），存的顶以上当空气。
+  const buildSeamMesh = (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean): SectionMesh => {
+    const { nz, len } = a, along = len + 2, alongX = side >= 2;
+    const nx = alongX ? along : 3, ny = alongX ? 3 : along, sz = nx * ny;
+    const off = Math.round((a.origin[2] - b.origin[2]) / a.cell);
+    const palette = [...a.palette, ...b.palette.slice(1)];
+    const stone = palette.push({ v: STONE, c: [255, 255, 255] }) - 1;
+    const bShift = a.palette.length - 1;
+    const vox = new Uint16Array(sz * nz), floorRaise = a.raise || b.raise ? new Uint8Array(sz) : undefined;
+    const bAt = side === 0 || side === 2 ? 2 : 0; // 本段那列在中间（1），另一边是本段往里一列
+    const at = (cross: number, t: number) => (alongX ? cross * nx + t + 1 : (t + 1) * nx + cross);
+    for (let t = 0; t < len; t++) {
+      const ca = at(1, t), cb = at(bAt, t), ci = at(2 - bAt, t);
+      for (let k = 0; k < nz; k++) {
+        vox[k * sz + ca] = a.vox[k * len + t]!;
+        vox[k * sz + ci] = a.inner[k * len + t]!;
+        const kb = k + off;
+        const p = kb < 0 ? -1 : kb >= b.nz ? 0 : b.vox[kb * len + t]!;
+        vox[k * sz + cb] = p < 0 ? stone : p ? p + bShift : 0;
+      }
+      if (!floorRaise) continue;
+      if (a.raise) floorRaise[ca] = a.raise[t]!;
+      // 邻段的海底层抬的是它自己那列最高的整格方块；换到 a 的 k 以后不在 a 的范围里（a 的格子里找到的最高整格不是它）就不抬
+      if (b.raise?.[t]) {
+        let kb = b.nz - 1;
+        while (kb >= 0 && !(b.vox[kb * len + t] && FULL[b.palette[b.vox[kb * len + t]!]!.v])) kb--;
+        const k = kb - off;
+        if (kb >= 0 && k >= 0 && k + 1 < nz) floorRaise[cb] = b.raise[t]!;
+      }
+    }
+    const grid: VoxelGrid = { nx, ny, nz, cell: a.cell, origin: a.origin, vox, palette, floorRaise };
+    return meshGrid(grid, solidLeaves, { side, shift: alongX ? [0, a.at] : [a.at, 0] });
+  };
+  return { buildSectionMesh, buildSeamMesh };
 };
-export const buildSectionMesh = sectionMesher(defaultBlockTable);
+const defaultMesher = sectionMesher(defaultBlockTable);
+export const buildSectionMesh = defaultMesher.buildSectionMesh;
+export const buildSeamMesh = defaultMesher.buildSeamMesh;
 
 // 一组面里，从镜头看得到正面的那几组朝向：盒子 [x0, y0, z0, x1, y1, z1] 是这块网格的范围（场景坐标）。
 // 裙边[d]：朝 d（+x -x +y -y）那一侧要不要画裙边（同一级的邻居不在画才要，见文件头）；不给就都画

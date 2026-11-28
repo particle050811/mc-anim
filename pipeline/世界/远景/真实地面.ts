@@ -143,7 +143,7 @@ export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: numb
 };
 
 /** 烘存档包时、可见变换前修粗级地面（见文件头「修两遍」）。dir 是还没训练的暂存包（块文件、中性表），table 是烘焙的条目表（色板的状态、群系号就是它的）。
- *  存档包里只改格子、不写海底层（转码、可见变换不收格式 6）；底包再修一遍格子不变，补上海底层，存档边上拿存档外补了列的也在那时修 */
+ *  存档包里只改格子、不写海底层；底包再修一遍格子不变，补上海底层，存档边上拿存档外补了列的也在那时修 */
 export const fixSaveSurface = (lib: FarVoxelLib, table: EntryTable, dir: string, coarsestLevel: number, waterTopZ: number, log: (s: string) => void = () => {}) => {
   const P = lib.sectionPack, { sectionKey } = lib.sections, model = readPackModel(dir), truth = trueSurface(lib, table, waterTopZ);
   const rows = new Map<string, { id: SectionId; 取: () => SectionData }>();

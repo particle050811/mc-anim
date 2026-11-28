@@ -1,6 +1,6 @@
 // anim world transcode 的工作线程（转码.ts 起）：一次一个块文件。
-//   转：源包（区段源.ts：格式 4、5 原样，格式 1、2、3 拼成 64×64）→ 现行格式，给了 可见 就先过可见变换（可见.ts）；块文件里区段按级、级内项号排（encodeTile），和直接烘焙写出的字节一样。
-//   比：从磁盘上两边各解一遍逐格比（状态、群系）。给了 可见 就拿旧包的格子重做一遍变换再比，改了的区段另核格和网格（可见核对.ts）。
+//   转：源包（区段源.ts：格式 4 起原样，格式 1、2、3 拼成 64×64）→ 现行格式（只存核心），给了 可见 就先过可见变换（可见.ts）；块文件里区段按级、级内项号排（encodeTile），和直接烘焙写出的字节一样。
+//   比：从磁盘上两边各解一遍，核心逐格比（状态、群系），海底层逐列比；旧包存的邻圈新包不存，不比。给了 可见 就拿旧包的格子重做一遍变换再比，改了的区段另核格和网格（可见核对.ts）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parentPort } from 'node:worker_threads';
@@ -9,7 +9,7 @@ import type { SectionId } from '../../../engine/voxel/区段.ts';
 import { loadVoxelLib } from '../体素库.ts';
 import { VisibleEnv, type VisibleSettings } from './可见.ts';
 import { checkGrid, checkMesh, loadMesh } from './可见核对.ts';
-import { toColumnMajor, encodeVerified } from './区段编码.ts';
+import { toColumnMajor, encodeVerified, coreOf } from './区段编码.ts';
 import { blockCoordsFromName, sectionsInBlock, readPackModel } from './读区段.ts';
 import { openSectionSource, type SectionSource } from './区段源.ts';
 
@@ -18,9 +18,9 @@ export type TranscodeJob = { action: '转' | '比'; oldDir: string; 新: string;
 export type TranscodeResult = {
   name: string; sections: number; 旧字节: number; 新字节: number; cell: number; 非空气格: number; decodeMs: number;
   /** 可见变换：改了的区段、保真里原样的区段、各项换掉的格、核过网格的区段 */
-  changedSectionCount: number; 保真段: number; filledCount: number; buriedCount: number; 邻圈: number; 核心边: number; meshCheckCount: number;
+  changedSectionCount: number; 保真段: number; filledCount: number; buriedCount: number; 核心边: number; meshCheckCount: number;
 };
-export const emptyResult = (fileName: string): TranscodeResult => ({ name: fileName, sections: 0, 旧字节: 0, 新字节: 0, cell: 0, 非空气格: 0, decodeMs: 0, changedSectionCount: 0, 保真段: 0, filledCount: 0, buriedCount: 0, 邻圈: 0, 核心边: 0, meshCheckCount: 0 });
+export const emptyResult = (fileName: string): TranscodeResult => ({ name: fileName, sections: 0, 旧字节: 0, 新字节: 0, cell: 0, 非空气格: 0, decodeMs: 0, changedSectionCount: 0, 保真段: 0, filledCount: 0, buriedCount: 0, 核心边: 0, meshCheckCount: 0 });
 
 const voxelLib = await loadVoxelLib();
 
@@ -46,7 +46,7 @@ const getMesh = async (oldDir: string) => {
 };
 const recordTransform = (result: TranscodeResult, changeRecord: ReturnType<VisibleEnv['transform']>['changeRecord']) => {
   if (!changeRecord) { result.保真段++; return; }
-  result.filledCount += changeRecord.filled.length; result.buriedCount += changeRecord.buriedCount; result.邻圈 += changeRecord.邻圈; result.核心边 += changeRecord.核心边.length;
+  result.filledCount += changeRecord.filled.length; result.buriedCount += changeRecord.buriedCount; result.核心边 += changeRecord.核心边.length;
 };
 
 const transcode = ({ oldDir, 新: newDir, name: fileName, visible, fill }: TranscodeJob): TranscodeResult => {
@@ -105,10 +105,13 @@ const compareCells = async ({ oldDir, 新: newDir, name: fileName, visible, fill
       }
     }
     if (a.L !== x.L || a.i !== x.i || a.j !== x.j || a.kBottom !== x.kBottom || a.nz !== x.nz) throw new Error(`${sectionName}：区段头不一样`);
-    const ca = toColumnMajor(a), cx = toColumnMajor(x);
+    a = coreOf(a);
+    const xc = coreOf(x), ca = toColumnMajor(a), cx = toColumnMajor(xc);
+    const sa = a.seabed, sx = xc.seabed;
+    if (!!sa !== !!sx || (sa && !Buffer.from(sa).equals(Buffer.from(sx!)))) throw new Error(`${sectionName}：海底层不一样`);
     for (let k = 0; k < ca.length; k++) {
       const pa = ca[k]!, px = cx[k]!;
-      if (a.palette[2 * pa] !== x.palette[2 * px] || a.palette[2 * pa + 1] !== x.palette[2 * px + 1]) throw new Error(`${sectionName} 第 ${k} 格不一样（状态、群系 ${a.palette[2 * pa]}、${a.palette[2 * pa + 1]} 对 ${x.palette[2 * px]}、${x.palette[2 * px + 1]}）`);
+      if (a.palette[2 * pa] !== xc.palette[2 * px] || a.palette[2 * pa + 1] !== xc.palette[2 * px + 1]) throw new Error(`${sectionName} 核心第 ${k} 格不一样（状态、群系 ${a.palette[2 * pa]}、${a.palette[2 * pa + 1]} 对 ${xc.palette[2 * px]}、${xc.palette[2 * px + 1]}）`);
       if (pa) result.非空气格++;
     }
     result.sections++;

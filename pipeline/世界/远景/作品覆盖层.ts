@@ -48,11 +48,9 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
       const replacements: { id: SectionId; bytes: Uint8Array }[] = [];
       for (const row of sectionsInBlock(lib, path.join(dir, file))) {
         const { id } = row,
-          [x, y, width] = lib.sections.sectionBounds(id),
-          apron = 2 ** id.L;
-        // 邻圈参与网格生成；跨区段边界的改动必须让两侧都重烘。
-        const hits = (left: number, back: number, right: number, front: number) =>
-          left < x + width + apron && right > x - apron && back < y + width + apron && front > y - apron;
+          [x, y, width] = lib.sections.sectionBounds(id);
+        // 只看核心：区段不存邻圈，隔壁看到的是这段的真核心（网格在画的时候拼区段边，engine/voxel/网格.ts「区段边」）
+        const hits = (left: number, back: number, right: number, front: number) => left < x + width && right > x && back < y + width && front > y;
         const cutBoxes = cuts.filter(({ boxes: b }) => hits(b[0]!, b[1]!, b[3]!, b[4]!));
         const flattenAreas = flats.filter((a) => hits(a.x0 - ox, oz - a.z0 - a.nz, a.x0 + a.nx - ox, oz - a.z0));
         if (!cutBoxes.length && !flattenAreas.length) continue;

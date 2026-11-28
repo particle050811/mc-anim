@@ -1,8 +1,9 @@
-// 地形包「只保真看得见的格子」的安全项（用户 11-14 定目标，11-15 定做进管线）：封腔填实、埋格换石、邻圈、第 0 级核心边。
+// 地形包「只保真看得见的格子」的安全项（用户 11-14 定目标，11-15 定做进管线）：封腔填实、埋格换石、第 0 级核心边。
 // 网格不变，或只少掉封死的腔壁；核心边只换裙边的贴图。格式、解码不变，渲染那边不用知道。原型、抽样实测和取舍见 docs/决策/0011-地形压缩.md「只保真看得见的格子」。
 // 烘焙和转码（转码.ts 的 转码目录）都走这里：训练用的样本、写进包的区段都是变换后的。
 //
-// 区段是 66×66 列的窗口（核心 64×64 加一圈相邻区段的格，即邻圈；格式 4 以前是 34、32），cm[c·nz + k]，c = y·66 + x，k 从下往上。
+// 区段是 66×66 列的窗口（核心 64×64 加一圈；格式 4 以前是 34、32），cm[c·nz + k]，c = y·66 + x，k 从下往上。
+// 那一圈包里不存（格式 7 起）：核心边要看隔壁，VisibleEnv 现取同级相邻区段的真核心边填进去（fillRing），只用来判，编码时去掉。
 // 「整格」只看是不是整格不透明（方块表的 full，网格.ts occlusionMask 第 0 位）；树叶、玻璃、水、花草、半砖都不算。
 // 区段最上一层上面当空气，最下一层下面当实心，同 网格.ts。
 import type { SectionData, PackageInfo } from '../../../engine/voxel/区段包.ts';
@@ -49,8 +50,7 @@ export const copyGrid = (g: CellGrid): CellGrid => ({ ...g, cm: g.cm.slice() });
 /** 格子 → SectionData（色板重排见 区段编码.ts 的 fromColumnMajor） */
 export const makeSection = (g: CellGrid): SectionData => fromColumnMajor(g.id, g.kBottom, g.nz, g.cm, g.palette, (g.width ?? windowEdge) ** 2);
 
-/** 埋格换石：整格、六个邻格也都整格的换成填充方块。只动第 2～63 列（第 1、64 列是核心的边，网格给它们出裙边；第 0、65 列是邻圈），
- *  同一格在两个区段里的两份抄本始终一样。邻格都按没换之前判，换完仍是整格，先后无关。返回换了几格 */
+/** 埋格换石：整格、六个邻格也都整格的换成填充方块。只动第 2～63 列（第 1、64 列是核心的边，网格给它们出裙边，另由核心边那一项管；第 0、65 列是隔壁的）。邻格都按没换之前判，换完仍是整格，先后无关。返回换了几格 */
 export const replaceBuriedWithStone = (g: CellGrid): number => {
   const { nz, cm, fullMask, stone } = g, edge = g.width ?? windowEdge, rowStride = edge * nz, changed: number[] = [];
   for (let y = 2; y <= edge - 3; y++) for (let x = 2; x <= edge - 3; x++) {
@@ -89,7 +89,7 @@ export const openAirConnected = (g: CellGrid, seedRing: number): Uint8Array => {
   return openMask;
 };
 
-/** 封腔填实：不和露天连通的非整格填成填充方块。碰到核心的边（第 1、64 列）或邻圈就当连通（跨区段不判，见 0011），所以填的都在第 2～63 列。返回填掉的格（下标） */
+/** 封腔填实：不和露天连通的非整格填成填充方块。碰到核心的边（第 1、64 列）或那一圈就当连通（跨区段不判，见 0011），所以填的都在第 2～63 列。返回填掉的格（下标） */
 export const fillSealedCavity = (g: CellGrid): Int32Array => {
   const { cm, fullMask, stone } = g, openMask = openAirConnected(g, 2), filled: number[] = [];
   for (let at = 0; at < cm.length; at++) if (!fullMask[cm[at]!] && !openMask[at]) filled.push(at);
@@ -97,26 +97,8 @@ export const fillSealedCavity = (g: CellGrid): Int32Array => {
   return Int32Array.from(filled);
 };
 
-/** 邻圈（第 0、65 列）：本段从不出它们的面，网格只拿它的挡面掩码剔核心边的面。所以六面被埋的整格换填充方块（窗口外当整格；露在外面的那层不换，
- *  和旁边核心边那一列长得像，编码上下文更准），挡面掩码是 0 的非空气（归空[p] = 1：花草、火把这类）换成空气。返回换了几格 */
-export const normalizeNeighborRing = (g: CellGrid, toAir: Uint8Array): number => {
-  const { nz, cm, fullMask, stone } = g, edge = g.width ?? windowEdge, rowStride = edge * nz, changed: number[] = [];
-  for (let c = 0; c < edge * edge; c++) {
-    const x = c % edge, y = (c - x) / edge;
-    if (x > 0 && y > 0 && x < edge - 1 && y < edge - 1) continue;
-    for (let k = 0; k < nz; k++) {
-      const at = c * nz + k, p = cm[at]!;
-      if (!fullMask[p]) { if (p !== 0 && toAir[p]) changed.push(at); continue; }
-      if (p === stone) continue;
-      if (k === nz - 1 || !fullMask[cm[at + 1]!] || (k > 0 && !fullMask[cm[at - 1]!]) || (x > 0 && !fullMask[cm[at - nz]!]) || (x < edge - 1 && !fullMask[cm[at + nz]!]) || (y > 0 && !fullMask[cm[at - rowStride]!]) || (y < edge - 1 && !fullMask[cm[at + rowStride]!])) continue;
-      changed.push(at);
-    }
-  }
-  for (const at of changed) cm[at] = fullMask[cm[at]!] ? stone : 0;
-  return changed.length;
-};
-
-/** 核心边（第 1、64 列）上六面被埋的整格换填充方块：网格只给它出朝邻圈的裙边面（邻段这一帧同级在画时不画），换了以后裙边贴图变成填充方块、并得更大。
+/** 核心边（第 1、64 列）上六面被埋的整格换填充方块：网格只给它出朝外的裙边面（邻段这一帧同级在画时不画），换了以后裙边贴图变成填充方块、并得更大。
+ *  朝外那一格看 g 的第 0、65 列，调用方先填上隔壁的真核心边（fillRing）。
  *  有邻 = [+x, −x, +y, −y] 那一侧同一级的区段在不在包里，不在的那一侧（包的边）不动。
  *  可挡(x, y, k, 侧)：邻段换粗一级画时，这块裙边朝着的那一格整个被粗格挡住（见 可见环境.父格挡）；不给 = 都挡（测试用）。返回换掉的格（下标） */
 export const replaceCoreEdgeWithStone = (g: CellGrid, hasNeighbor: readonly boolean[], canBlock?: (x: number, y: number, k: number, side: number) => boolean): Int32Array => {
@@ -137,15 +119,50 @@ export const replaceCoreEdgeWithStone = (g: CellGrid, hasNeighbor: readonly bool
   return Int32Array.from(changed);
 };
 
-export type TransformRecord = { filled: Int32Array; buriedCount: number; 邻圈: number; 核心边: Int32Array };
-/** 四项按这个顺序做（封腔填完的格算整格，再判埋没埋）；原格子不动，返回改后的和记录 */
-export const applySafety = (g0: CellGrid, occlusion: Uint8Array, hasNeighbor: readonly boolean[], canBlock?: (x: number, y: number, k: number, side: number) => boolean) => {
+export type TransformRecord = { filled: Int32Array; buriedCount: number; 核心边: Int32Array };
+/** 三项按这个顺序做（封腔填完的格算整格，再判埋没埋）；原格子不动，返回改后的和记录。g0 的第 0、65 列要先填好隔壁（只有核心边一项看） */
+export const applySafety = (g0: CellGrid, hasNeighbor: readonly boolean[], canBlock?: (x: number, y: number, k: number, side: number) => boolean) => {
   const g = copyGrid(g0);
   const filled = fillSealedCavity(g), buriedCount = replaceBuriedWithStone(g);
-  const toAir = Uint8Array.from({ length: g.palette.length / 2 }, (_, p) => (p && occlusion[g.palette[2 * p]!] === 0 ? 1 : 0));
-  const neighborRingCount = normalizeNeighborRing(g, toAir);
   const coreEdge = g.id.L === 0 ? replaceCoreEdgeWithStone(g, hasNeighbor, canBlock) : new Int32Array(0);
-  return { g, changeRecord: { filled, buriedCount, 邻圈: neighborRingCount, 核心边: coreEdge } satisfies TransformRecord };
+  return { g, changeRecord: { filled, buriedCount, 核心边: coreEdge } satisfies TransformRecord };
+};
+
+/** 同级隔壁区段朝本段那一条核心边（64 列）每格是不是整格；k 按隔壁自己的 k底 */
+export type NeighborEdge = { kBottom: number; nz: number; full: Uint8Array };
+
+/** 隔壁区段 d 朝本段的那条核心边：侧 = 隔壁在本段哪一侧（0 +x：取隔壁第 1 列；1 −x：第 64 列；2 +y、3 −y 同理沿 y）。从行程直接取，不展开整段 */
+export const neighborEdgeOf = (d: SectionData, side: number, stateFullMask: Uint8Array): NeighborEdge => {
+  const nz = d.nz, full = new Uint8Array(sectionCells * nz), fixed = side === 0 || side === 2 ? 1 : sectionCells;
+  let r = 0;
+  for (let c = 0; c < windowEdge * windowEdge; c++) {
+    const x = c % windowEdge, y = (c - x) / windowEdge, n = d.runCounts[c]!;
+    const along = side < 2 ? (x === fixed ? y : -1) : y === fixed ? x : -1;
+    if (along < 1 || along > sectionCells) { r += n; continue; }
+    let z = nz;
+    for (const e = r + n; r < e; r++) {
+      const p = d.paletteIndex[r]!, z0 = z - d.runLengths[r]!;
+      if (p && stateFullMask[d.palette[2 * p]!]) full.fill(1, (along - 1) * nz + z0, (along - 1) * nz + z);
+      z = z0;
+    }
+  }
+  return { kBottom: d.kBottom, nz, full };
+};
+
+/** 把 g 的第 0、65 列（不含四角）换成同级隔壁的真核心边：整格填填充方块、别的填空气；隔壁 k底 以下当实心（同网格），存的顶以上是空气。
+ *  隔壁(侧, Δi, Δj) 给 null（不在包里）的那一侧是空气（核心边那一项本来就不动那一侧） */
+export const fillRing = (g: CellGrid, edgeOf: (side: number, di: number, dj: number) => NeighborEdge | null) => {
+  const { nz, cm, stone } = g, edge = g.width ?? windowEdge, cells = edge - 2;
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b], side) => {
+    const e = edgeOf(side, a!, b!);
+    for (let t = 1; t <= cells; t++) {
+      const x = side === 0 ? edge - 1 : side === 1 ? 0 : t, y = side === 2 ? edge - 1 : side === 3 ? 0 : t, base = (y * edge + x) * nz;
+      for (let k = 0; k < nz; k++) {
+        const k1 = g.kBottom + k - (e?.kBottom ?? 0);
+        cm[base + k] = e && (k1 < 0 || (k1 < e.nz && e.full[(t - 1) * e.nz + k1])) ? stone : 0;
+      }
+    }
+  });
 };
 
 type ParentSection = { kBottom: number; nz: number; occlusion: Uint8Array };
@@ -159,6 +176,7 @@ export class VisibleEnv {
   readonly record: VisibleRecord;
   private faithful = new Set<string>();
   private parentCache = new Map<string, ParentSection | null>();
+  private edgeCache = new Map<string, NeighborEdge | null>();
   private source: SectionSource;
 
   constructor(voxelLib: VoxelLib, source: SectionSource, settings: VisibleSettings) {
@@ -218,13 +236,26 @@ export class VisibleEnv {
     return (p.occlusion[column + Math.max(0, k1)]! & 3) !== 0;
   };
 
-  /** 一个区段的变换。保真范围里的原样；什么都没改也原样（字节不变） */
+  private neighborEdge = (L: number, i: number, j: number, side: number): NeighborEdge | null => {
+    const key = `${L}/${i}/${j}/${side}`;
+    let v = this.edgeCache.get(key);
+    if (v !== undefined) { this.edgeCache.delete(key); this.edgeCache.set(key, v); return v; }
+    const d = this.取(L, i, j);
+    v = d ? neighborEdgeOf(d, side, this.fullMask) : null;
+    if (this.edgeCache.size >= 512) this.edgeCache.delete(this.edgeCache.keys().next().value!);
+    this.edgeCache.set(key, v);
+    return v;
+  };
+
+  /** 一个区段的变换。保真范围里的原样；什么都没改也原样（字节不变）。g0 的第 0、65 列是 fillRing 填的隔壁，改后的区段那一圈不存 */
   transform = (d: SectionData): { d: SectionData; changeRecord: TransformRecord | null; g0?: CellGrid; g?: CellGrid } => {
     if (this.inPreserve(d.L, d.i, d.j)) return { d, changeRecord: null };
     const g0 = toGrid(d, this.fullMask, this.fillId);
+    if (d.L === 0) fillRing(g0, (side, a, b) => this.neighborEdge(d.L, d.i + a, d.j + b, side));
     const hasNeighbor = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => this.hasSection(d.L, d.i + a!, d.j + b!));
-    const { g, changeRecord } = applySafety(g0, this.occlusion, hasNeighbor, (x, y, k, side) => this.parentBlocks(d.i, d.j, d.kBottom, x, y, k, side));
-    if (!changeRecord.filled.length && !changeRecord.buriedCount && !changeRecord.邻圈 && !changeRecord.核心边.length) return { d, changeRecord, g0, g };
-    return { d: makeSection(g), changeRecord, g0, g };
+    const { g, changeRecord } = applySafety(g0, hasNeighbor, (x, y, k, side) => this.parentBlocks(d.i, d.j, d.kBottom, x, y, k, side));
+    if (!changeRecord.filled.length && !changeRecord.buriedCount && !changeRecord.核心边.length) return { d, changeRecord, g0, g };
+    // 海底层只记每列最高那块整格的顶：三项都只把埋着的、封死的换成整格，最高的整格不变，原样带上
+    return { d: { ...makeSection(g), ...(d.seabed ? { seabed: d.seabed } : {}) }, changeRecord, g0, g };
   };
 }

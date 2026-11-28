@@ -33,12 +33,14 @@ export const mergeColumns = (gridA: VoxelGrid, gridB: VoxelGrid, pickB: Uint8Arr
 };
 
 export const emptyColumns = (voxels: VoxelGrid) => {
-  // 没数据的列：整列空气（烘焙时区段的 `k底` 取所有列最低地表，有数据的列在其上一定有方块）；挖地标整列挖空的列（`V.挖空`）也是整列空气但有数据，不补
+  // 没数据的列：整列空气（烘焙时区段的 `k底` 取所有列最低地表，有数据的列在其上一定有方块）；挖地标整列挖空的列（`V.挖空`）也是整列空气但有数据，不补。
+  // 只看核心：四周那圈包里不存、解出来总是空气（区段包.ts「邻圈」），不补
   const colCount = voxels.nx * voxels.ny;
   const emptyCols = new Uint8Array(colCount).fill(1);
   let anyEmpty = false;
   for (let colIdx = 0; colIdx < colCount; colIdx++) {
-    if (voxels.carveMask?.[colIdx]) {
+    const x = colIdx % voxels.nx, y = (colIdx - x) / voxels.nx;
+    if (voxels.carveMask?.[colIdx] || x === 0 || y === 0 || x === voxels.nx - 1 || y === voxels.ny - 1) {
       emptyCols[colIdx] = 0;
       continue;
     }
