@@ -10,9 +10,11 @@ import { RegionSource } from '../区域源.ts';
 import { worldSeed } from '../存档.ts';
 import { saveFormat } from '../存档格式.ts';
 import { regionDir, saveDir, pickPack, editFile, type PackDecl, type WorldDecl } from '../声明.ts';
-import { loadVoxelLib } from '../体素库.ts';
+import { loadFarVoxelLib, loadVoxelLib } from '../体素库.ts';
+import { nodeDataSource } from '../node数据源.ts';
+import { fixSaveSurface } from '../远景/真实地面.ts';
 import { release, newStaging, registerTerrain, registerTerrainEntry, readTerrainTable, type TerrainRecord } from '../版本.ts';
-import { bake } from './烘焙.ts';
+import { bake, type BeforeFinish } from './烘焙.ts';
 import type { CoarseHeightMap } from '../../../engine/voxel/区段包.ts';
 
 export const columnSegmentCacheDir = () => dataPath('cache', '列段');
@@ -57,7 +59,8 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
       const t0 = performance.now();
       // 可见变换总是做（用户 11-15 定「这个要用」）：保真范围外埋住的格换填充方块，见 烘焙/可见.ts
       const visible = { fillBlock: w.visible.fillBlock, faithful: w.visible.faithful.map((x) => x.boxes) };
-      r = await bake({ regions, getRegion: (rx, rz) => regionSource.region(rx, rz), dimension: w.packDimension, origin: b.origin, fullHeight: w.fullHeight, glowFirst: w.glowFirst, output: staging.dir, lib: voxelLib, log: o.log, visible });
+      const beforeFinish = await saveSurfaceFix(w, b, o.log);
+      r = await bake({ regions, getRegion: (rx, rz) => regionSource.region(rx, rz), dimension: w.packDimension, origin: b.origin, fullHeight: w.fullHeight, glowFirst: w.glowFirst, output: staging.dir, lib: voxelLib, log: o.log, visible, ...(beforeFinish ? { beforeFinish } : {}) });
       o.log(`烘焙完，${((performance.now() - t0) / 1000).toFixed(1)} 秒；${r.blockFileCount} 个块文件，${r.pack.state.length} 种状态、${r.pack.biome.length} 种群系、${r.entryCount} 种条目；缺状态 ${r.missingStates.size} 种、群系 ${r.missingBiomes.size} 种（见 缺失.tsv）`);
       ({ version: version, 目录: dir } = release(b.name, staging.dir));
     } finally {
@@ -78,6 +81,19 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
     results.push({ pack: b.name, version: version, 目录: dir, priorVersion: existing?.version, entry, registered: same || shouldRegister, editStepCount: editSet?.step.length ?? 0, editWarnings: [...(editApplier?.warnings ?? [])], missingStateCount: r.missingStates.size, missingBiomeCount: r.missingBiomes.size });
   }
   return results;
+};
+
+// 世界声明 farView.coarseSurface：底包的原料存档包（第一个包）在可见变换前就把粗级地面修好（远景/真实地面.ts 文件头「修两遍」）。最上面那块水的场景 z 照底包，按远景网格的海面算
+const saveSurfaceFix = async (w: WorldDecl, b: PackDecl, log: (s: string) => void): Promise<BeforeFinish | undefined> => {
+  const far = w.farView;
+  if (!far?.coarseSurface || b.name !== w.pack[0]!.name) return;
+  const lib = await loadFarVoxelLib(), version = readTerrainTable().pack[far.pack]?.version;
+  if (!version) throw new Error(`远景网格 ${far.pack} 没登记（世界声明 farView.pack）`);
+  const grid = await lib.distant.readDistantGrid(nodeDataSource(), `terrain/${far.pack}/${version}`, far.pack);
+  return (dir, table, coarsestLevel) => {
+    const t0 = performance.now(), n = fixSaveSurface(lib, table, dir, coarsestLevel, grid.seaLevel - 1 - b.origin[1], log);
+    log(`  粗级地面修了 ${n} 个区段，${((performance.now() - t0) / 1000).toFixed(1)} 秒`);
+  };
 };
 
 // 编排用的是冻结的粗高度（engine/voxel/冻结粗高度.ts、assets/冻结粗高度/）：这个包冻结过、粗高度又变了，提醒一下

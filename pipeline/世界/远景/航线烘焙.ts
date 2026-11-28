@@ -206,6 +206,7 @@ export const bakeRoutePacks = async (world: WorldDecl, used: Set<string>, levels
     return data;
   };
   if (surfacePack) {
+    // 存档包烘的时候已经修过一遍格子（真实地面.ts 文件头「修两遍」），这里再修格子不变，补上海底层和存档边上拿存档外补了列的。
     // 从第 1 级往上一级级修：父级读子级修过的地面。子级的地面只留上一级的（存档里的）和最近用过的（第 0 级、存档外的），一行行往下扫
     const truth = trueSurface(lib, table, grid.seaLevel - 1 - oy), recent = new Map<string, Surface>();
     let below = new Map<string, Surface>();

@@ -42,7 +42,10 @@ export type BakeParams = {
   visible?: VisibleSettings | null;
   /** 最粗一级（包.json 的 coarsestLevel），不给 = defaultCoarsestLevel */
   coarsestLevel?: number;
+  /** 块文件都写进暂存目录后、训练和可见变换前改区段（主世界存档包修粗级地面，流程.ts）；改块文件要照原样用中性表、格式 5 */
+  beforeFinish?: BeforeFinish;
 };
+export type BeforeFinish = (stagedDir: string, table: EntryTable, coarsestLevel: number) => void;
 
 export type BakeResult = { pack: StagedPack; missingStates: Map<string, number>; missingBiomes: Map<string, number>; 级: LevelStats[]; blockFileCount: number; entryCount: number };
 
@@ -294,6 +297,7 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
     coarsestLevel,
     maps: { coarse: { cell: coarseCellMeters, x0: coarseX0, y0: coarseY0, nx: coarseNx, ny: coarseNy, height: coarseHeights } },
   };
+  p.beforeFinish?.(p.output, entryTable, coarsestLevel);
   return finishPack({ staged: p.output, outDir, pack: packInfo, entryTable, writer, lib: voxelLib, visible: p.visible, log: p.log });
 };
 
