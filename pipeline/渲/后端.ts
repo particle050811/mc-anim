@@ -1,4 +1,4 @@
-// 渲染后端：编排代码（出片/渲段、试看出片、静帧、bench、batch、逐帧校验、认指纹、接触表）碰打包、浏览器、Remotion、闸、材质包选用都经这一个对象，
+// 渲染后端：编排代码（出片/渲段、试看出片、静帧、bench、batch、逐帧校验、认指纹、拼图）碰打包、浏览器、Remotion、闸、材质包选用都经这一个对象，
 // 默认是真的（realBackend），作为参数传进去；测试传假的（出片/渲段.test.ts 等），不用一个个 vi.mock 渲染栈的模块。
 // 只放「换掉就不用真渲」的那几样；段产物（指纹、路径）、地形注入、运行记录这些照旧直接引。
 import { getCompositions, renderFrames, renderMedia, renderStill } from './渲染器.ts';

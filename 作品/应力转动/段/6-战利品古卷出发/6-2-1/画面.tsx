@@ -17,7 +17,7 @@ import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { BaseWorkshop } from '../../../地点/基地工坊.tsx';
 import { BaseIslandTerrain } from '../../../地点/基地小岛.tsx';
 import { overworldWindowView } from '@engine/voxel/主世界地形.ts';
-import { sheath } from '../../../地点/边城/6-2-5/飞越主世界.tsx';
+import { sheath } from '../../../场/6-基地谋划/6-2-5/飞越主世界.tsx';
 import { TomeRecipeWindow } from '@库/界面/古卷.tsx';
 import { FuelWindow, MailleWindow } from '@库/界面/匠魂.tsx';
 import { CompassUi } from '@库/界面/结构罗盘.tsx';

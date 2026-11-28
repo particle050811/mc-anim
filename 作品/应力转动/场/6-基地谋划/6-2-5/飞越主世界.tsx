@@ -1,21 +1,21 @@
 // 6-2-5 飞越主世界、6-2-6 边城在望的画面：骑乘套件 + 主世界真实地形（世界底包 主世界-116，engine/voxel/主世界地形.ts）+ 新边城 + 云，
-// 按 编排.ts 的共用时间线组装。声音（配乐 Wasted 从 33.1 接着放、悬停起三小节渐弱）照 6-飞越主世界俯冲边城 段.ts 的 cue 放（11-06 迁成原生段，cue 照基线声音清单转写）。
+// 按 地点/边城/6-2-5/编排.ts 的共用时间线组装。声音（配乐 Wasted 从 33.1 接着放、悬停起三小节渐弱）照 6-飞越主世界俯冲边城 段.ts 的 cue 放（11-06 迁成原生段，cue 照基线声音清单转写）。
 // 首帧是草束盖满画面（6-2-4 末帧），33.1 草束从画面下方抽走、露出基地小岛上空的高空。
 import { ThreeCanvas } from '@remotion/three';
 import React from 'react';
 import { AbsoluteFill, useVideoConfig } from 'remotion';
 import { useCurrentSec } from '@engine/段/时间.tsx';
-import { FlightFog, FlightRig, FlightSky, overworldShadowFar } from '../../飞行镜头.tsx';
+import { FlightFog, FlightRig, FlightSky, overworldShadowFar } from '../../../地点/飞行镜头.tsx';
 import { LevelParams, canvasDpr } from '@engine/core/渲染级别.ts';
 import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { RideBroom } from '@库/角色/骑扫帚.tsx';
 import { JiuhuHandCompass } from '../../../角色/九胡持指南针.tsx';
 import { WornSheath } from '@库/物品/拔刀剑.tsx';
-import { BorderTown } from '../../边城轮廓.tsx';
-import { useFallTerrain } from '../6-3-下坠/地形.ts';
-import { borderTownPos } from '../../主世界116.ts';
-import * as choreo from './编排.ts';
+import { BorderTown } from '../../../地点/边城轮廓.tsx';
+import { useFallTerrain } from '../../../地点/边城/6-3-下坠/地形.ts';
+import { borderTownPos } from '../../../地点/主世界116.ts';
+import * as choreo from '../../../地点/边城/6-2-5/编排.ts';
 import { flyoverNear, flyoverSpan, flyoverVoxel } from './地形视图.ts';
 import { trialFarM } from '@engine/light/高度雾.ts';
 

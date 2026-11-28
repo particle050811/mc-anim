@@ -2,7 +2,7 @@
 import React from 'react';
 import { SegmentStitch } from '@engine/core/拼段.tsx';
 import { definePicture } from '@engine/段/段画面.tsx';
-import { FlyOverworld } from '../../地点/边城/6-2-5/飞越主世界.tsx';
+import { FlyOverworld } from '../../场/6-基地谋划/6-2-5/飞越主世界.tsx';
 import { BorderTownAhead } from './6-2-6/边城在望.tsx';
 import { BackToBorderTown } from './6-3-1/又回到边城.tsx';
 import { RollerPonder } from './6-3-2/思索.tsx';

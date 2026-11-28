@@ -20,7 +20,7 @@ import { fps, aspect } from '../../分镜/时间.ts';
 import { events as lyricEvents } from '../../分镜/歌词.ts';
 import { events as mainCutLine15Events } from '../../分镜/正片第15句.ts';
 import { sideProjection } from '../../地点/侧剖面.tsx';
-import { SignPixelText } from '../../地点/告示牌字.tsx';
+import { SignPixelText } from './告示牌字.tsx';
 import { photoWallCells } from '../../地点/照片墙.tsx';
 import { entrance } from '../../地点/门口小木屋.tsx';
 import { outline as defaultOutline } from '../../画风.ts';

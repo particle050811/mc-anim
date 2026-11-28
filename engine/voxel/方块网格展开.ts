@@ -1,0 +1,152 @@
+// 方块网格展开：把 .bin 里留下的面（arrangeFaces 的结果）展开成每个网格的顶点数组。不依赖 three，在方块网格工人（方块网格工人.ts）里跑，
+// 主线程（方块网格.tsx）只拿这些数组建 BufferGeometry 和材质。算式和先后照原来在主线程上的 build，结果逐位一样。
+import type { ArrangeFacesResult, ExtraFaces } from './方块网格补面.ts';
+import type { BlockMeshInfo } from './方块网格信息.ts';
+
+type V3 = [number, number, number];
+
+/** 一个网格的顶点数组；layer 是 info.layers 的下标，unlit 不受光照，under 是垫在自发光表面下面先画的那层（renderOrder −1） */
+export type ExpandedMesh = {
+  layer: number;
+  unlit: boolean;
+  under: boolean;
+  pos: Float32Array;
+  nor: Float32Array;
+  uv: Float32Array;
+  col: Float32Array;
+  cn: 3 | 4;
+  rect: Float32Array;
+  idx: Uint32Array;
+};
+
+// 顶点色是游戏里乘在贴图上的系数（染色 × 环境光遮蔽），游戏在 sRGB 数值上直接相乘；three 在线性空间里乘，所以先换算
+const LIN = new Float32Array(256).map((_, i) => Math.pow(i / 255, 2.2));
+
+// 自发光的半透明方块（暮色传送门）：亮度 11、露天，按贴图原色画不受光照影响。半透明面游戏里按远近逐面排序，这里同网格的面只按导出顺序画；
+// 传送门方块底下还有一层水色半透明面，按导出顺序会盖到紫色表面上。所以 glow 盒子里的半透明面单独拿出：最上层（表面）不受光照、和别的半透明物一起按远近排序，下面那层先画。只有给了 glow 的场景受影响
+const quadCenter = (view: DataView, at: number, stride: number): V3 => {
+  let cx = 0;
+  let cy = 0;
+  let cz = 0;
+  for (let k = 0; k < 4; k++) {
+    cx += view.getFloat32(at + k * stride, true) / 4;
+    cy -= view.getFloat32(at + k * stride + 8, true) / 4;
+    cz += view.getFloat32(at + k * stride + 4, true) / 4;
+  }
+  return [cx, cy, cz];
+};
+const inBox = ([x, y, z]: V3, [x0, y0, z0, x1, y1, z1]: number[]) => x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1;
+
+export type ExpandInfo = Pick<BlockMeshInfo, 'layers' | 'vertexBytes' | 'rects'>;
+
+// 自发光的半透明方块（暮色力场）：模型里 forge_data 亮度 15、shade false，游戏里不受光照、按贴图原色画。受光的话夕阳把紫色照成浅粉、高光一盖更透，
+// 后面露天的地方像墙缺了块（6-1-9b 终焉城堡，用户 10-19 指出）。fullbright 盒子里单面的半透明面走不受光照的材质；双面的是盔甲架这类实体，照常受光
+// faces：arrangeFaces 的结果（clearPlants、hide、hideBlocks、patchEdges 已算进去）。返回的先后就是网格挂进场景的先后
+export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, extra }: ArrangeFacesResult, { glow, fullbright }: { glow?: number[][]; fullbright?: number[][] }): ExpandedMesh[] => {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const stride = info.vertexBytes;
+  // 一层里挑出来的这些面（null = 整层）加上另加的面（extra：按方块藏切开的大面、补边补的面）做成一个网格
+  const makeMesh = (li: number, keep: number[] | null, ex: ExtraFaces | null, unlit: boolean, under: boolean): ExpandedMesh => {
+    const layer = info.layers[li];
+    const own = keep ? keep.length : layer.quads;
+    const quads = own + (ex ? ex.r.length : 0);
+    const vertCount = quads * 4;
+    const pos = new Float32Array(vertCount * 3);
+    const nor = new Float32Array(vertCount * 3);
+    const uv = new Float32Array(vertCount * 2);
+    // 半透明层带顶点透明度：实体半透明画的（终焉城堡里幽灵似的盔甲架）是 38/255，不读的话画成实心。别的层、整层不透明的不带（不换着色器）
+    let cn: 3 | 4 = 3;
+    if (layer.name === 'translucent')
+      for (let i = 0; i < own * 4 && cn === 3; i++) if (view.getUint8(layer.byteOffset + (keep ? keep[i >> 2] * 4 + (i & 3) : i) * stride + 23) < 255) cn = 4;
+    const col = new Float32Array(vertCount * cn).fill(1);
+    const rect = new Float32Array(vertCount * 4);
+    const idx = new Uint32Array(quads * 6);
+    for (let i = 0; i < own * 4; i++) {
+      const at = layer.byteOffset + (keep ? keep[i >> 2] * 4 + (i & 3) : i) * stride;
+      pos[i * 3] = view.getFloat32(at, true);
+      pos[i * 3 + 1] = -view.getFloat32(at + 8, true);
+      pos[i * 3 + 2] = view.getFloat32(at + 4, true);
+      uv[i * 2] = view.getFloat32(at + 12, true);
+      uv[i * 2 + 1] = view.getFloat32(at + 16, true);
+      col[i * cn] = LIN[view.getUint8(at + 20)];
+      col[i * cn + 1] = LIN[view.getUint8(at + 21)];
+      col[i * cn + 2] = LIN[view.getUint8(at + 22)];
+      if (cn === 4) col[i * cn + 3] = view.getUint8(at + 23) / 255;
+      // 早期导出的是 24 字节一个顶点、没有贴图号（也没有合并出来的面）
+      const rectIdx = stride >= 28 ? view.getUint32(at + 24, true) : 0;
+      if (rectIdx > 0) rect.set(info.rects![rectIdx - 1], i * 4);
+    }
+    // 另加的面：位置是 bin 坐标（游戏坐标减 origin），同样换成参考模型坐标；顶点色是 0～255（切开的大面插值过，不一定是整数）
+    if (ex)
+      for (let j = 0; j < ex.r.length * 4; j++) {
+        const i = own * 4 + j;
+        pos[i * 3] = ex.pos[j * 3];
+        pos[i * 3 + 1] = -ex.pos[j * 3 + 2];
+        pos[i * 3 + 2] = ex.pos[j * 3 + 1];
+        uv[i * 2] = ex.uv[j * 2];
+        uv[i * 2 + 1] = ex.uv[j * 2 + 1];
+        for (let k = 0; k < 3; k++) col[i * cn + k] = Math.pow(ex.col[j * 3 + k] / 255, 2.2);
+        const rectIdx = ex.r[j >> 2];
+        if (rectIdx > 0) rect.set(info.rects![rectIdx - 1], i * 4);
+      }
+    // 面法线 = (v1 − v0) × (v3 − v0) 归一。算式照 THREE.Vector3 的 sub、cross、normalize 写开（结果逐位一样）
+    for (let quad = 0; quad < quads; quad++) {
+      const p = quad * 12;
+      const cx = pos[p], cy = pos[p + 1], cz = pos[p + 2];
+      const ux = pos[p + 3] - cx, uy = pos[p + 4] - cy, uz = pos[p + 5] - cz;
+      const vx = pos[p + 9] - cx, vy = pos[p + 10] - cy, vz = pos[p + 11] - cz;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const inv = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      for (let k = p; k < p + 12; k += 3) {
+        nor[k] = nx * inv;
+        nor[k + 1] = ny * inv;
+        nor[k + 2] = nz * inv;
+      }
+      const firstVert = quad * 4, i6 = quad * 6;
+      idx[i6] = firstVert;
+      idx[i6 + 1] = firstVert + 1;
+      idx[i6 + 2] = firstVert + 2;
+      idx[i6 + 3] = firstVert;
+      idx[i6 + 4] = firstVert + 2;
+      idx[i6 + 5] = firstVert + 3;
+    }
+    return { layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx };
+  };
+  const meshes: ExpandedMesh[] = [];
+  info.layers.forEach((layer, li) => {
+    let keep = keeps[li];
+    const ex = extra[li].r.length ? extra[li] : null;
+    // glow 盒子里的半透明面拿出来：每个盒子里最高的那层是自发光表面，其余的垫在下面先画（见上面 quadCenter 前的说明）
+    const surface: number[] = [];
+    const under: number[] = [];
+    if (glow?.length && layer.name === 'translucent') {
+      const all = keep ?? Array.from({ length: layer.quads }, (_, q) => q);
+      const box = all.map((quad) => {
+        const center = quadCenter(view, layer.byteOffset + quad * 4 * stride, stride);
+        return { q: quad, z: center[2], b: glow.findIndex((g) => inBox(center, g)) };
+      });
+      const top = glow.map((_, i) => Math.max(-Infinity, ...box.filter((e) => e.b === i).map((e) => e.z)));
+      keep = [];
+      for (const entry of box) {
+        if (entry.b < 0) keep.push(entry.q);
+        else if (entry.z > top[entry.b] - 0.01) surface.push(entry.q);
+        else under.push(entry.q);
+      }
+    }
+    // fullbright 盒子里的单面半透明面拿出来，不受光照（见上面 inBox 后的说明）
+    if (fullbright?.length && layer.name === 'translucent' && !layer.doubleSide) {
+      const all = keep ?? Array.from({ length: layer.quads }, (_, q) => q);
+      const inside = (quad: number) => fullbright.some((b) => inBox(quadCenter(view, layer.byteOffset + quad * 4 * stride, stride), b));
+      const bright = all.filter(inside);
+      keep = all.filter((quad) => !inside(quad));
+      if (bright.length) meshes.push(makeMesh(li, bright, null, true, false));
+    }
+    if (!keep || keep.length || ex) meshes.push(makeMesh(li, keep, ex, false, false));
+    if (under.length) meshes.push(makeMesh(li, under, null, false, true));
+    if (surface.length) meshes.push(makeMesh(li, surface, null, true, false));
+  });
+  return meshes;
+};
+
+/** 转交回主线程的缓冲（每个数组一块，互不共用） */
+export const meshTransfers = (meshes: ExpandedMesh[]): ArrayBuffer[] => meshes.flatMap((m) => [m.pos, m.nor, m.uv, m.col, m.rect, m.idx].map((a) => a.buffer as ArrayBuffer));

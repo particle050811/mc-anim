@@ -16,11 +16,16 @@
 // 水下的列同理：有子列的海底是冰山的料（冰山没在水下的部分），海底只取这几列的平均，不和旁边深处的海底平均掉（第六版出图冰山里还剩的坑）。
 // 平均出来的面取整到整米（游戏里方块高度本来就是整米；第 4 级起一档就是 1 米）：按 1/16 格取整时第 2 级一档 0.25 米，平沙滩上每列高低差一点，
 // 整片画满一圈圈细台阶（11-23 第一版出图看到的，6-飞越主世界俯冲边城 第 150 帧东南沙滩、草地）。
+// 修两遍：烘存档包时在可见变换前修一遍（fixSaveSurface），合底包时（航线烘焙.ts）再修一遍。头一遍为的是埋格换石按修后的地面判断埋没埋：
+// 只在合底包时修的话，存档包早把埋着的格换成了石头，冰山顶压低一两格后邻列露出一块块石头侧面（预览 1124-0622-狐狸石像黄线「冰山」，修法 1）。
+import fs from 'node:fs';
+import path from 'node:path';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import type { FarVoxelLib } from '../体素库.ts';
 import { entryLimit, type EntryTable } from '../烘焙/条目.ts';
-import { toColumnMajor } from '../烘焙/区段编码.ts';
+import { encodeVerified, toColumnMajor } from '../烘焙/区段编码.ts';
+import { blockCoordsFromName, blockFiles, readPackModel, sectionsInBlock, walkSections } from '../烘焙/读区段.ts';
 import { encodeEntries, seabedOf, waterParent, writeWater, type Seabed } from './照抄.ts';
 
 const side = 66, span = 64, land = 1, water = 2;
@@ -135,4 +140,50 @@ export const trueSurface = (lib: FarVoxelLib, table: EntryTable, waterTopZ: numb
     return encodeEntries(id, kB, need, out, table, raise);
   };
   return { surfaceOf, fix };
+};
+
+/** 烘存档包时、可见变换前修粗级地面（见文件头「修两遍」）。dir 是还没训练的暂存包（块文件、中性表），table 是烘焙的条目表（色板的状态、群系号就是它的）。
+ *  存档包里只改格子、不写海底层（转码、可见变换不收格式 6）；底包再修一遍格子不变，补上海底层，存档边上拿存档外补了列的也在那时修 */
+export const fixSaveSurface = (lib: FarVoxelLib, table: EntryTable, dir: string, coarsestLevel: number, waterTopZ: number, log: (s: string) => void = () => {}) => {
+  const P = lib.sectionPack, { sectionKey } = lib.sections, model = readPackModel(dir), truth = trueSurface(lib, table, waterTopZ);
+  const rows = new Map<string, { id: SectionId; 取: () => SectionData }>();
+  for (const row of walkSections(lib, dir)) rows.set(sectionKey(row.id), row);
+  const n = span * span, none: Surface = { kind: new Uint8Array(n), q: new Int16Array(n), entry: new Uint16Array(n), cover: new Uint16Array(n), extra: new Uint16Array(n), top: new Int16Array(n), ice: new Uint16Array(n) };
+  const fixed = new Map<string, Uint8Array>(), recent = new Map<string, Surface>();
+  let below = new Map<string, Surface>();
+  // 同 航线烘焙.ts：子级的地面只留上一级的和最近用过的第 0 级，一行行往下扫；包里没有的子区段当空
+  const child = (id: SectionId) => {
+    const key = sectionKey(id), known = below.get(key) ?? recent.get(key);
+    if (known) return known;
+    const row = rows.get(key);
+    if (!row) return none;
+    const s = truth.surfaceOf(row.取());
+    if (recent.size >= 6000) recent.delete(recent.keys().next().value!);
+    recent.set(key, s);
+    return s;
+  };
+  for (let L = 1; L <= coarsestLevel; L++) {
+    const here = new Map<string, Surface>(), ids = [...rows.values()].filter((r) => r.id.L === L).map((r) => r.id).sort((a, b) => a.j - b.j || a.i - b.i);
+    let changed = 0;
+    for (const id of ids) {
+      const key = sectionKey(id), raw = rows.get(key)!.取(), data = truth.fix(id, raw, child);
+      if (data !== raw) {
+        const { seabed: _layer, ...cells } = data;
+        fixed.set(key, encodeVerified(lib, cells, model));
+        changed++;
+      }
+      here.set(key, truth.surfaceOf(data));
+    }
+    below = here;
+    recent.clear();
+    log(`  存档里的粗级照真实高度（可见变换前）：L${L} 改了 ${changed}/${ids.length} 个区段`);
+  }
+  rows.clear();
+  if (!fixed.size) return 0;
+  for (const f of blockFiles(dir)) {
+    const [ti, tj] = blockCoordsFromName(f), file = path.join(dir, f);
+    const parts = [...sectionsInBlock(lib, file)].map((r) => ({ id: r.id, bytes: fixed.get(sectionKey(r.id)) ?? r.bytes, changed: fixed.has(sectionKey(r.id)) }));
+    if (parts.some((p) => p.changed)) fs.writeFileSync(file, Buffer.concat(P.encodeTile(ti, tj, coarsestLevel, parts)));
+  }
+  return fixed.size;
 };

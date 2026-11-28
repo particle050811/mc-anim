@@ -6,9 +6,9 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { standPose, type FigurePose } from '@库/角色/骨架.tsx';
 import { magicalWineFoxLookAt } from '@库/角色/魔法酒狐.tsx';
 import { eyePos } from '../../地点/机位.tsx';
-import { lampBox } from '../../地点/灯盒.ts';
+import { lampBox } from './灯盒.ts';
 import { FirstFloorLighting, FirstFloorLightVolume, hallLamps } from '../../地点/隐世之境一楼.tsx';
-import { mainHall, mainHallDoors, openDoorOpening, HiddenWorldDoors } from '../../地点/隐世之境主厅门.tsx';
+import { mainHall, mainHallDoors, openDoorOpening, HiddenWorldDoors } from './隐世之境主厅门.tsx';
 import { lightDir, DoorLight, type DoorLightParams as DoorLightParams } from '../../特效/门光.tsx';
 import { headTurnRange, liYing, doorOpen, cameraRig, hiddenLandPalette, doorLightParams } from './参数.ts';
 import { OutsideCherryGrove } from './窗外.tsx';
@@ -69,7 +69,7 @@ export const HiddenLandReunionBackdrop: React.FC<{
 /** 封面帧的机位（透视，形状同三渲二的 透视机位参数）：你站在门口往屋里看 */
 export const doorwayRig = { kind: '透视' as const, 眼: doorwayEye, 看: cameraRig.看, fov: cameraRig.fov };
 
-/** 主厅点着的灯笼、蜡烛（[x0, y0, z0, x1, y1, z1]，网格本地，收紧到灯本身，见 地点/灯盒.ts）：三渲二平涂的 发光区 用，里面不乘整体色调 */
+/** 主厅点着的灯笼、蜡烛（[x0, y0, z0, x1, y1, z1]，网格本地，收紧到灯本身，见 场/2-隐世之境/灯盒.ts）：三渲二平涂的 发光区 用，里面不乘整体色调 */
 export const reunionGlowRegions: readonly (readonly number[])[] = hallLamps.filter((l) => l.lit).map(lampBox);
 
 /** 画布背景：归隐之地的天色 */

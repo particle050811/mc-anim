@@ -52,8 +52,9 @@ const mainHandAt = (frame: number): BoneTable => {
   const pressStart = events.handOnPhoto.frame - pressReachSec * fps;
   const retractStart = events.punchFrame.frame - boxFoldSec * fps;
   if (frame >= events.takePhoto.frame) return mainHand.垂;
-  if (frame > events.punchFrame.frame) return lerpBonePose(mainHand.打, mainHand.垂, (frame - events.punchFrame.frame) / (events.takePhoto.frame - events.punchFrame.frame));
-  if (frame === events.punchFrame.frame) return mainHand.打;
+  // 打上去那一下占打框那一帧的整 1/60 秒 [打框, 打框 + 1)：60 帧输出时正好那一帧，换输出帧率（帧号带小数）也不会漏掉或只闪一瞬
+  if (frame >= events.punchFrame.frame + 1) return lerpBonePose(mainHand.打, mainHand.垂, (frame - events.punchFrame.frame) / (events.takePhoto.frame - events.punchFrame.frame));
+  if (frame >= events.punchFrame.frame) return mainHand.打;
   if (frame > retractStart) return lerpBonePose(mainHand.按, mainHand.收, (frame - retractStart) / (boxFoldSec * fps));
   if (frame >= events.handOnPhoto.frame) return mainHand.按;
   if (frame > pressStart) return lerpBonePose(mainHand.静, mainHand.按, progressAt(frame, pressStart, pressReachSec));

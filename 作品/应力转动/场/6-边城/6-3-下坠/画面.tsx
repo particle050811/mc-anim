@@ -28,7 +28,7 @@ import { MechanicalRoller } from '@库/物品/动力压路机.tsx';
 import { BorderTown } from '../../../地点/边城轮廓.tsx';
 import { borderTownPos } from '../../../地点/主世界116.ts';
 import { SKY, SkyDome, OverworldWaterSky } from '@engine/light/天空.tsx';
-import { sheath } from '../../../地点/边城/6-2-5/飞越主世界.tsx';
+import { WornSheath } from '@库/物品/拔刀剑.tsx';
 import { OverworldSky, SUN_OW } from '../../../地点/主世界光照.tsx';
 import { overworldMix } from '@engine/light/光照配比.ts';
 import * as choreo from '../../../地点/边城/6-3-下坠/编排.ts';
@@ -51,6 +51,8 @@ import { segFps } from '@engine/段/段定义.ts';
 const jiuhuRaw = jiuHuModelData as unknown as object;
 
 const JIUHU_MODEL = { ...jiuhuRaw, texture: png(jiuhuSkin) } as unknown as BedrockModel;
+// 李樱腰间的刀鞘，同 场/6-基地谋划/6-2-5/飞越主世界.tsx 的 `sheath`（场不许引别的场，这里另写一份）
+const sheath = <WornSheath />;
 // 望远镜视野（原版 Gui.renderSpyglassOverlay）：misc/spyglass_scope.png 画成边长 = 画面高 × 1.125 的正方形放在正中，四周补黑
 const ScopeOverlay: React.FC<{ k: number; width: number; height: number }> = ({ k, width, height }) => {
   const side = Math.floor(height * 1.125);

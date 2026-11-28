@@ -16,6 +16,7 @@ import { preparePrivateMusic, missingMusicHint } from '../资产/私有配乐.ts
 import { runCuesBeforeRender } from '../段框架/自动.ts';
 import { fullTableEnv } from '../渲/地形注入.ts';
 import { studioPlanEnv } from '../渲/加载计划.ts';
+import { gridTilesFromPairs, readGridManifest, writeGrid, type GridSpec } from '../渲/拼图.ts';
 
 /** Remotion CLI 的 js 入口：用 node 直接跑，不经 npx（Windows 上 npx 是 .cmd） */
 const remotionEntry = () => {
@@ -23,13 +24,81 @@ const remotionEntry = () => {
   return path.join(path.dirname(pkgJsonPath), 'remotion-cli.js');
 };
 
+const gridUsage = 'preview grid --out <png> [--title <标题>] [--cols <每行几张>] [--width <每格宽>] <图> <标签> [<图> <标签>…] | preview grid --from <清单.toml> [--out <png>] [--title …] [--cols …] [--width …]';
+
+const positiveInt = (v: string | undefined, flag: string) => {
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1) throw new UsageError(`${flag} 要是正整数：${v}`);
+  return n;
+};
+
+/** anim preview grid：拼图和渲染分开（用户 11-24 定），图从哪来都行（still、diff、别处的截图） */
+const runGrid = async (args: string[], runRecord: { artifacts: string[] }) => {
+  const p = parseArgs(args, { value: ['--out', '--from', '--title', '--cols', '--width'] });
+  const pairs = p.位置.slice(1);
+  let spec: GridSpec;
+  let out = p.value['--out'];
+  if (p.value['--from']) {
+    if (pairs.length) throw new UsageError('--from 给了清单就不再成对给图和标签');
+    let m;
+    try {
+      m = readGridManifest(p.value['--from']);
+    } catch (e) {
+      throw new UsageError((e as Error).message);
+    }
+    spec = m;
+    out ??= m.out;
+  } else {
+    if (!out) throw new UsageError('成对给图和标签时要 --out <png>');
+    try {
+      spec = { tiles: gridTilesFromPairs(pairs) };
+    } catch (e) {
+      throw new UsageError((e as Error).message);
+    }
+  }
+  if (!/\.png$/i.test(out)) throw new UsageError(`--out 要是 .png：${out}`);
+  const cols = positiveInt(p.value['--cols'], '--cols'), width = positiveInt(p.value['--width'], '--width');
+  spec = { ...spec, ...(p.value['--title'] !== undefined ? { title: p.value['--title'].replaceAll('\\n', '\n') } : {}), ...(cols ? { cols } : {}), ...(width ? { tileWidth: width } : {}) };
+  const resolved = path.resolve(out);
+  const [w, h] = await writeGrid(spec, resolved);
+  runRecord.artifacts.push(resolved);
+  console.log(`${resolved}（${spec.tiles.length} 张，${w}×${h}）`);
+};
+
+const gridHelp = () =>
+  [
+    `用法：anim ${gridUsage}`,
+    '',
+    '把几张图按行列拼成一张 PNG：每格上方写标签（第一行名字，第二行起是说明），整张可加标题。拿渲染用的浏览器排字截图，Mac、Windows 都一样跑，不过资源闸。',
+    '每行几张不给就排成近似方阵（2 张并排、4 张 2×2、5～9 张每行 3 格）；每格宽不给取第一张图的宽、最多 1920。图认 PNG、JPEG、WebP，大小不一样也行（一行里图顶对齐）。',
+    '',
+    '命令行成对给：标签里写 \\n 分两行（单引号里照写），图按当前目录解析：',
+    "  anim preview grid --out 预览/1124-0300-海面/05-对比.png --title '海面：第 200 帧' --cols 2 \\",
+    "    a.png '旧浪（main 现在）\\n谱=旧' b.png '新浪\\n风速 8 m/s'",
+    '',
+    '清单文件（toml，图相对清单所在目录；out 不给就是清单旁边同名 .png；命令行的 --out、--title、--cols、--width 盖过清单）：',
+    '  title = "海面：第 200 帧"',
+    '  cols = 2',
+    '  width = 1600',
+    '  [[tile]]',
+    '  image = "6-进入森林-第0200帧-试看0-旧浪.png"',
+    '  name = "旧浪（main 现在）"',
+    '  note = "谱=旧"',
+    '',
+    '同一帧的几组试看参数直接用 anim still … --trial … --contact（同一套拼法），这个命令用来自定标签、跨帧、跨段、跨检出拼。',
+  ].join('\n');
+
 export const previewCommands: Record<string, Command> = {
   preview: {
-    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}]`,
+    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${gridUsage}`,
     note:
       'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。' +
-      'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、超过 cache gc 草稿天数的。默认只打印',
+      'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、超过 cache gc 草稿天数的。默认只打印。' +
+      'grid：把几张图拼成一张，每格写自定标签（名字 + 说明两行）、可加标题；成对给「图 标签」或 --from 清单 toml，详见 anim help preview',
+    help: () => [`用法：anim preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}]`, '', 'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。', 'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、超过 cache gc 草稿天数的。默认只打印', '', gridHelp()].join('\n'),
     跑: async (args, runRecord) => {
+      if (args[0] === 'grid') return runGrid(args, runRecord);
       const p = parseArgs(args, { toggles: ['--apply'], value: ['--days'] });
       if (p.位置[0] === 'clean' && p.位置.length === 1) {
         const days = p.value['--days'] === undefined ? previewKeepDays : Number(p.value['--days']);
@@ -42,7 +111,7 @@ export const previewCommands: Record<string, Command> = {
         console.log(cleanupSummary(executeCleanup(plan, drafts)));
         return;
       }
-      if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题> 或 anim preview clean [--apply] [--days N]');
+      if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题>、anim preview clean [--apply] [--days N] 或 anim preview grid …');
       // 清理出错不挡建预览
       try {
         const { plan, drafts } = planDefaultCleanup();
