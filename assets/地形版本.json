@@ -11,13 +11,13 @@
       "manifestSha256": "677b0669ed822f59ea8c09399aaf73c1a3c1f72035658b2e8a28d4c2d8e16f1b"
     },
     "主世界-116-存档": {
-      "version": "2c6af8002a7d",
+      "version": "6f92a49a7250",
       "source": "取材服务端-主世界 主世界-116 存档的 RX 11～82、RZ -20～2（岛、边城、航线三批的外接矩形），anim world bake 烘焙",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 28,
-      "size": 314458615,
-      "manifestSha256": "f7be8d46c0fc32740fc3b61e09b52a7c90b0e674371a2bfde64a8a3d811a0e5e"
+      "size": 314510054,
+      "manifestSha256": "3a61c1b848c6748d94865ebcb11088e6cd081152405090ad80f8f2462a31e745"
     },
     "主世界-116-远景": {
       "version": "458f3b1c5245",
@@ -354,21 +354,21 @@
       "activePolicy": "copy",
       "policies": {
         "copy": {
-          "version": "86af4bfc1be0",
-          "source": "主世界-116-存档@2c6af8002a7d、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c",
+          "version": "fce98e872ae6",
+          "source": "主世界-116-存档@6f92a49a7250、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 779,
-          "size": 355215173,
-          "manifestSha256": "0d7913af939b3d8900b4af15f2bf966196a5088c7c4f55d64b4b0fc369225fc3",
+          "size": 355257736,
+          "manifestSha256": "4cea3e938517f6287f55bf4b57557d16193320643b10b985306da62ff91b5f49",
           "trimmed": {
-            "version": "f104d122f2fb",
-            "from": "86af4bfc1be0",
+            "version": "1bcf41b611cc",
+            "from": "fce98e872ae6",
             "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
             "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-            "manifestSha256": "9cb1c12b75b654951dfa95cc14f35075ba2909cdbca1dcb4f284add7e97168d4",
+            "manifestSha256": "dd07f26273d818d74ca639ddad76ee0b4c34f9fd61abd9b11c91e0a5c49ab1f6",
             "fileCount": 781,
-            "size": 129327248
+            "size": 129345390
           }
         }
       }
