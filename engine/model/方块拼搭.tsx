@@ -21,7 +21,8 @@ export type AssemblyOptions = { origin?: V3; biome?: string; frontPlants?: boole
 export const glowBlocks = new Set(['minecraft:torch', 'minecraft:wall_torch', 'minecraft:soul_torch', 'minecraft:soul_wall_torch', 'minecraft:lantern', 'minecraft:soul_lantern', 'minecraft:glowstone']);
 
 type PassKind = '实心' | '镂空' | '半透明' | '发光';
-type MeshBuffer = { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] };
+/** uvClamp：每个顶点一份这张面所在图集格的取色范围（u0, v0, u1, v1），见下面 clampToCell */
+type MeshBuffer = { pos: number[]; nor: number[]; uv: number[]; uvClamp: number[]; col: number[]; idx: number[] };
 /** sRGB 数值 → 线性（three 0.186 不再导出 SRGBToLinear） */
 export const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toLinear = srgbToLinear;
@@ -58,12 +59,15 @@ export const assembleBuffers = (blocks: readonly PlacedBlock[], options: Assembl
     if (occupied.has(k)) throw new Error(`格 ${k} 放了两个方块`);
     occupied.set(k, lookupBlock(b.state));
   }
-  const { rows, cols } = blockAtlas(); // 列数：高倍材质包图集会多于 16 列（真实方块图集.ts）
+  const { rows, cols, cell } = blockAtlas(); // 列数：高倍材质包图集会多于 16 列（真实方块图集.ts）
+  const inset = 0.5 / cell; // 取色夹到格里最外一圈贴图像素的中心
   const buffers: Record<PassKind, MeshBuffer> = { 实心: emptyBuffer(), 镂空: emptyBuffer(), 半透明: emptyBuffer(), 发光: emptyBuffer() };
   const pushFace = (buf: MeshBuffer, corners: number[], uv: number[], tex: number, n: number[], color: number[]) => {
     const base = buf.pos.length / 3;
     const cx = tex % cols, cy = Math.floor(tex / cols);
+    const rect = [(cx + inset) / cols, (cy + inset) / rows, (cx + 1 - inset) / cols, (cy + 1 - inset) / rows];
     for (let c = 0; c < 4; c++) {
+      buf.uvClamp.push(...rect);
       buf.pos.push(corners[c * 3]!, corners[c * 3 + 1]!, corners[c * 3 + 2]!);
       buf.nor.push(n[0]!, n[1]!, n[2]!);
       buf.uv.push((cx + uv[c * 2]!) / cols, (cy + uv[c * 2 + 1]!) / rows);
@@ -117,7 +121,15 @@ export const assembleBuffers = (blocks: readonly PlacedBlock[], options: Assembl
   return buffers;
 };
 
-const emptyBuffer = (): MeshBuffer => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
+const emptyBuffer = (): MeshBuffer => ({ pos: [], nor: [], uv: [], uvClamp: [], col: [], idx: [] });
+
+// 取色夹在面自己那格里：开多重采样时，面边上只盖一部分的像素按像素中心插值，uv 外推到格外，取到图集里相邻贴图的颜色，
+// 方块接缝上一道彩色细线（核对-体素教堂 石英墙；镂空层取到透明像素被丢掉成虚线）。面里头夹了等于没夹，取色、级别都和原来一样，只有边上一圈变
+// （试过 textureGrad 按没夹的 uv 给导数，掠射的面整片换级，不用）
+const clampToCell = (shader: THREE.WebGLProgramParametersWithUniforms) => {
+  shader.vertexShader = 'attribute vec4 uvClamp;\nflat varying vec4 vUvClamp;\n' + shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvUvClamp = uvClamp;');
+  shader.fragmentShader = 'flat varying vec4 vUvClamp;\n' + shader.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, clamp( vMapUv, vUvClamp.xy, vUvClamp.zw ) );');
+};
 
 // 材质各类一份、全模块共用（贴图是同一张图集），不随网格释放
 const materials = new Map<PassKind, THREE.Material>();
@@ -133,9 +145,11 @@ const makeMaterial = (c: PassKind) => {
   // 拼出来的方块算地形（如安息仪式的黑曜石底换掉了一层地面）：和地形一样乘地形受光倍
   if (m instanceof THREE.MeshStandardMaterial)
     m.onBeforeCompile = (sh) => {
+      clampToCell(sh);
       sh.uniforms.terrainLightGain = terrainLightGain;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${terrainLightGainHead}`).replace('#include <lights_fragment_end>', terrainLightGainBody);
     };
+  else m.onBeforeCompile = clampToCell;
   materials.set(c, m);
   return m;
 };
@@ -151,6 +165,7 @@ export const assemblyMeshes = (blocks: readonly PlacedBlock[], options: Assembly
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    g.setAttribute('uvClamp', new THREE.Float32BufferAttribute(b.uvClamp, 4));
     g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
     g.setIndex(b.idx);
     const mesh = new THREE.Mesh(g, makeMaterial(c));
