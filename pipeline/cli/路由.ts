@@ -112,6 +112,13 @@ export const runCommandLine = async (argv: readonly string[], o: RouteOptions): 
   const runRecord = (o.newRecord ?? ((n, a) => new RunRecord(n, a)))(commandName, args);
   const task = !c.noRecord && !o.newRecord && /^(still|bench|verify|film|extract|world|mcai|voice|cache|batch)$/.test(commandName) ? openTask(resolveSchedulerEnv(), {kind:commandName,purpose:process.env.ANIM_PURPOSE??'未声明'}, code=>runRecord.endedAt(code)) : null;
   if(task)runRecord.task=task.info.task;
+  // 捕获未处理的异常或 Promise 拒绝（如子进程/浏览器收尾回调异常）：不改变 Node 默认退出行为，只在 process.on('exit') 落盘前把错误记进运行记录
+  const onUncaught = (err: unknown, origin: string) => {
+    const stack = err instanceof Error ? err.stack : undefined;
+    const message = err instanceof Error ? err.message : String(err);
+    runRecord.events.push({ time: utcTime(), level: '错误', text: `未捕获异常（${origin}）：${message}`, ...(stack ? { stack } : {}) });
+  };
+  process.on('uncaughtExceptionMonitor', onUncaught);
   let code = 1, errorText: string | undefined;
   try {
     code = (await c.跑(args, runRecord)) ?? 0;
@@ -132,6 +139,18 @@ export const runCommandLine = async (argv: readonly string[], o: RouteOptions): 
     if (debug && stack && (e instanceof WorkSelectError || e instanceof UsageError)) sink.error(stack);
     // 上面已打过，不经 记录.记 再打一遍；调用栈总记下
     runRecord.events.push({ time: utcTime(), level: '错误', text: errorMessage, ...(stack ? { stack: stack } : {}) });
+  } finally {
+    process.off('uncaughtExceptionMonitor', onUncaught);
+  }
+  // 命令直接返回非 0 退出码且未自行记错时，补一条兜底错误事件，避免运行记录 exitCode 非 0 却查不到原因
+  if (code !== 0 && code !== 75) {
+    if (!runRecord.events.some((ev) => ev.level === '错误')) {
+      runRecord.events.push({ time: utcTime(), level: '错误', text: `命令 ${commandName} 返回非零退出码 ${code}` });
+    }
+    if (!errorText) {
+      const lastErr = runRecord.events.findLast((ev) => ev.level === '错误');
+      if (lastErr) errorText = lastErr.text.slice(0, 200);
+    }
   }
   if(task)task.endedAt(code,undefined,errorText);
   else if (!c.noRecord) runRecord.endedAt(code);
