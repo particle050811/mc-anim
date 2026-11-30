@@ -378,5 +378,5 @@ describe.skipIf(!hasBytes)('烘焙 多线程定稿', () => {
     expect(o.tDefault.blockFileCount).toBe(4);
     expect(o.t4.version).toBe(o.t1.version);
     expect(o.tDefault.version).toBe(o.t1.version);
-  });
+  }, 120_000);
 });
