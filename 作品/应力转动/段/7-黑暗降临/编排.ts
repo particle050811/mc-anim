@@ -3,9 +3,9 @@
 // 机位：章首硬切（用户 10-19 定：不接 6-4-9 的全景接着推，一个镜头不拆进两个文件）。监守者背后、比它肩高一点越肩看二人：
 //   前景左边是它的肩和头，二人正脸在右半边，起扑也在画里；下一段 7-1-2 开场是北墙大全景，景别拉开。
 import type { V3 } from '@engine/model/parts.tsx';
-import * as timeline from '../../地点/古城4x/7-1/时间线.ts';
-import * as play from '../../地点/古城4x/7-1/戏.ts';
-import { camPoses, type ShotCam } from '../../地点/古城4x/7-1/机位.ts';
+import * as timeline from '../../篇/古城寻卷/古城战局/时间线.ts';
+import * as play from '../../篇/古城寻卷/古城战局/戏.ts';
+import { camPoses, type ShotCam } from '../../篇/古城寻卷/古城战局/机位.ts';
 export const segmentId = '7-1-1' as const;
 export const lastSec = timeline.segmentLastSec(segmentId); // 段内末帧的秒
 export const timeAt = (sec: number) => timeline.tAt(segmentId, sec);

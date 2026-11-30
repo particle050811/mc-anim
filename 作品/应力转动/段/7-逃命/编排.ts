@@ -1,9 +1,9 @@
 // 7-1-4 逃：本段机位。动作全在 ../7-1/戏.ts（见 ../7-1/时间线.ts），本段第 0 帧接 7-1-3 末帧的下一帧。
 // 戏：监守者扑到丘脚，刘心忠正好蹬地一跳 25 米上东墙脊（7 格高，监守者够不着），它脚下不停接着往东追。
 // 一个镜头：监守者来路上贴地，看点在它和丘顶上的刘心忠之间，扑上去和蹬地跳走在同一个画面里（跟在它身后，它在丘脚转身时机位会钻进土丘）。
-import * as play from '../../地点/古城4x/7-1/戏.ts';
-import * as timeline from '../../地点/古城4x/7-1/时间线.ts';
-import { camPoses, type ShotCam } from '../../地点/古城4x/7-1/机位.ts';
+import * as play from '../../篇/古城寻卷/古城战局/戏.ts';
+import * as timeline from '../../篇/古城寻卷/古城战局/时间线.ts';
+import { camPoses, type ShotCam } from '../../篇/古城寻卷/古城战局/机位.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 export const segmentId = '7-1-4' as const;
 export const lastSec = timeline.segmentLastSec(segmentId); // 段内末帧的秒

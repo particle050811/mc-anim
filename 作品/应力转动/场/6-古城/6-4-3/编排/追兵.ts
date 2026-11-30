@@ -3,7 +3,7 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { type FigurePose, standPose } from '@库/角色/骨架姿势.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { bowTextureFor, type BowTexture } from '@库/物品/弓.tsx';
-import { yawTo } from '../../../../地点/古城4x/6-4-1/古城戏.ts';
+import { yawTo } from '../../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import * as geom from '../几何.ts';
 import { add, sub, storySecAt } from './公用.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';

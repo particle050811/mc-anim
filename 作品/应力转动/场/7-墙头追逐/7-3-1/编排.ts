@@ -1,9 +1,9 @@
 // 7-3-1 墙头：本段机位。戏全在 ../7-3/戏.ts（整场一条时间轴，见 ../7-3/时间线.ts），本段第 0 秒 = 7-1-7 末格的下一格（契约 古城4x布局.ts 的 衔接.七三首）。
 //   镜 1 场子里、中央台和北墙之间往西看：墙头的马拨头朝东一跃，墙脚下的它跟着冲；刘心忠在半空回身甩第一炮，炸在它身上。
 //   镜 2 墙外（北边）高处跟着马往东：马落在墙头东段，身后它顺台阶冒上墙头，刘心忠回身甩第二炮，切。
-import * as timeline from '../../../地点/古城4x/7-3/时间线.ts';
-import { camPoses, addOffset, localSecAt, type ShotCam } from '../../../地点/古城4x/7-1/机位.ts';
-import * as play from '../../../地点/古城4x/7-3/戏.ts';
+import * as timeline from '../../../篇/古城寻卷/墙头追逐/时间线.ts';
+import { camPoses, addOffset, localSecAt, type ShotCam } from '../../../篇/古城寻卷/古城战局/机位.ts';
+import * as play from '../../../篇/古城寻卷/墙头追逐/戏.ts';
 import { G4 } from '../../../地点/古城4x坐标.ts';
 import { lerpV } from '@engine/core/数学.ts';
 

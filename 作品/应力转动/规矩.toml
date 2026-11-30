@@ -89,7 +89,7 @@ id = "不放慢"
 "placement" = []
 "exceptions" = [
   { "segment" = "6-挡箭", "value" = "弹开慢动作", "cause" = "用户 10-10 点名要", "provenance" = "M/ancient-city-arrow.md" },
-  { "segment" = "6-城墙瞭望", "value" = "卫兵转身举镜那段子弹时间", "cause" = "用户 10-05 要慢放才看得清，10-19 去慢放时单留这段", "provenance" = "M/border-town-fall.md；作品/应力转动/地点/边城/6-3-下坠/时间线.ts" },
+  { "segment" = "6-城墙瞭望", "value" = "卫兵转身举镜那段子弹时间", "cause" = "用户 10-05 要慢放才看得清，10-19 去慢放时单留这段", "provenance" = "M/border-town-fall.md；作品/应力转动/篇/古城寻卷/边城下坠/时间线.ts" },
 ]
 
 [["rule"]]
@@ -239,7 +239,7 @@ id = "跑速-边城快追"
 "quotes" = ["这边行走速度太慢了 完全看不出快追 按后面的基准 两个精英单位是 40m/s 其他杂兵是 20m/s 吧", "古城里 30 嘛 那就改成 30"]
 "appliesTo" = "6-追进竖井、6-二人登场 上岸后的快追（10-20）"
 "provenance" = ["用户 10-20", "6411a052", "621eeb33"]
-"placement" = ["作品/应力转动/地点/边城/6-3-8/编排/", "作品/应力转动/段/6-追进竖井/"]
+"placement" = ["作品/应力转动/篇/古城寻卷/边城追兵/编排/", "作品/应力转动/段/6-追进竖井/"]
 "exceptions" = []
 
 [["rule"]]
@@ -254,7 +254,7 @@ id = "起停"
 "placement" = ["库/角色/跑步.ts RAMP_SEC"]
 "exceptions" = [
   { "segment" = "6-二人登场", "value" = 0.25, "cause" = "卫兵走道起步；用户 10-21 定按看过的版本，RAMP_SEC 的原话是针对古城说的", "provenance" = "7d077904（c9c7344c 撤回）" },
-  { "scene" = "7-墙头追逐", "value" = 0.15, "cause" = "马落塔顶刹车：塔顶只有 5 格宽，0.3 秒会滑出塔沿；用户 10-21 定照留", "provenance" = "作品/应力转动/地点/古城4x/7-3/追逐.ts towerBrakeSec；c8645c41" },
+  { "scene" = "7-墙头追逐", "value" = 0.15, "cause" = "马落塔顶刹车：塔顶只有 5 格宽，0.3 秒会滑出塔沿；用户 10-21 定照留", "provenance" = "作品/应力转动/篇/古城寻卷/墙头追逐/追逐.ts towerBrakeSec；c8645c41" },
 ]
 
 [["rule"]]
@@ -333,7 +333,7 @@ id = "打击停顿"
 "placement" = ["作品/应力转动/默认.ts HIT_STOP_SEC"]
 "exceptions" = [
   { "segment" = "6-斩娜迦", "value" = 3, "cause" = "刀穿过脖子那帧连放 4 次；用户 10-21 定按看过的版本", "provenance" = "7d077904（62f145c6 撤回）；作品/应力转动/场/6-暮色森林/6-1-2/动作改进.ts nagaHitStop" },
-  { "segment" = "6-举锤砸穿", "value" = 2, "cause" = "锤砸地；用户 10-21 定按看过的版本", "provenance" = "7d077904（0b4b9aac 撤回）；作品/应力转动/地点/边城/6-3-6/落地.ts stopEnd" },
+  { "segment" = "6-举锤砸穿", "value" = 2, "cause" = "锤砸地；用户 10-21 定按看过的版本", "provenance" = "7d077904（0b4b9aac 撤回）；作品/应力转动/篇/古城寻卷/边城砸地/落地.ts stopEnd" },
 ]
 
 [["rule"]]
@@ -353,7 +353,7 @@ id = "打斗节奏"
 "quotes" = []
 "appliesTo" = "10-17 用户嫌打斗僵后 Agent 定的改法；用户评价「比以前好一点」"
 "provenance" = ["用户 10-17", "M/fight-choreography.md"]
-"placement" = ["作品/应力转动/地点/古城4x/7-1/变速.ts", "作品/应力转动/场/6-古城/6-4-3/打斗编排.ts"]
+"placement" = ["作品/应力转动/篇/古城寻卷/古城战局/变速.ts", "作品/应力转动/场/6-古城/6-4-3/打斗编排.ts"]
 "exceptions" = []
 
 [["rule"]]
@@ -384,7 +384,7 @@ id = "监守者血量"
 "quotes" = []
 "appliesTo" = "第 7 章监守者"
 "provenance" = ["原文 7.md:46", "旧 CLAUDE.md 全片通用规矩"]
-"placement" = ["作品/应力转动/地点/古城4x/7-1/戏/伤害.ts wardenMaxHp"]
+"placement" = ["作品/应力转动/篇/古城寻卷/古城战局/戏/伤害.ts wardenMaxHp"]
 "exceptions" = []
 
 [["rule"]]
@@ -394,7 +394,7 @@ id = "伤害可见"
 "quotes" = []
 "appliesTo" = "第 7 章（10-19 定，没留原话）"
 "provenance" = ["用户 10-19", "1987b079", "旧 CLAUDE.md 全片通用规矩"]
-"placement" = ["作品/应力转动/地点/古城4x/7-1/戏/伤害.ts wardenHits、wardenHpAt"]
+"placement" = ["作品/应力转动/篇/古城寻卷/古城战局/戏/伤害.ts wardenHits、wardenHpAt"]
 "exceptions" = []
 
 [["rule"]]
@@ -406,7 +406,7 @@ id = "风矢每箭"
 "provenance" = ["用户 10-19", "1987b079", "4a7e80c8", "旧 CLAUDE.md 全片通用规矩"]
 "placement" = []
 "exceptions" = []
-"remark" = "没有共用开关，各段射箭编排里写（作品/应力转动/地点/古城4x/7-1/戏/黄叛.ts、7-3、7-4-1）"
+"remark" = "没有共用开关，各段射箭编排里写（作品/应力转动/篇/古城寻卷/古城战局/戏/黄叛.ts、墙头追逐、7-4-1）"
 
 [["rule"]]
 id = "尺寸照实物"
@@ -676,7 +676,7 @@ id = "巡航高度"
 "quotes" = []
 "appliesTo" = "暮色、主世界巡航（10-05 定，10-14 比过 30、50 米不变）"
 "provenance" = ["用户 10-05、10-14", "M/flight-segments-previs.md"]
-"placement" = ["作品/应力转动/地点/边城/6-2-5/编排/地面.ts", "engine/flight/真实飞行.ts"]
+"placement" = ["作品/应力转动/篇/古城寻卷/边城出发/编排/地面.ts", "engine/flight/真实飞行.ts"]
 "exceptions" = []
 
 [["rule"]]

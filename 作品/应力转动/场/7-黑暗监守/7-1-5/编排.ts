@@ -6,10 +6,10 @@
 //   离得近框不进两人，所以站远到丘顶。
 import type { V3 } from '@engine/model/parts.tsx';
 import { G4 } from '../../../地点/古城4x坐标.ts';
-import * as play from '../../../地点/古城4x/7-1/戏.ts';
-import * as timeline from '../../../地点/古城4x/7-1/时间线.ts';
-import { buildSpeedRamp } from '../../../地点/古城4x/7-1/变速.ts';
-import { buildCameraRig, type SpeedRampShot } from '../../../地点/古城4x/7-1/变速段.tsx';
+import * as play from '../../../篇/古城寻卷/古城战局/戏.ts';
+import * as timeline from '../../../篇/古城寻卷/古城战局/时间线.ts';
+import { buildSpeedRamp } from '../../../篇/古城寻卷/古城战局/变速.ts';
+import { buildCameraRig, type SpeedRampShot } from '../../../篇/古城寻卷/古城战局/变速段.tsx';
 import { smoothstep01, lerpV } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

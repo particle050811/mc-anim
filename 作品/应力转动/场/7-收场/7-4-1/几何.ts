@@ -6,7 +6,7 @@
 // 高度表（`高度.json`）是 方块.py 沿两条路每 0.5 米取足迹里最高的能站面（rel = 脚底 y + 51），马足迹 1.4 格、监守者 0.9 格，头顶都留 3 格。
 // 7-3-3 → 7-4-1 硬切（马顺大道回城心、从西北角跃上西环道不演，布局的 回城心 末点就在西环道上）。
 import type { V3 } from '@engine/model/parts.tsx';
-import { toScene } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import { toScene } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import { chest742, huangPanPortal741 } from '../../../地点/古城4x/布局.ts';
 import heightsJson from 'asset:数据/镜头/7-4-1/高度';
 import { mod } from '@engine/core/数学.ts';

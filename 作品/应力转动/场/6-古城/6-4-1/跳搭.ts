@@ -13,7 +13,7 @@ import type { V3 } from '@engine/model/parts.tsx';
 import type { FigurePose } from '@库/角色/骨架.tsx';
 import { GUCHENG4X_LANDMARKS } from '../../../地点/古城4x坐标.ts';
 import { allWool, elite, eliteLeap, leapFeetAt, feetOnWool, wool641, wool642, woolLeapApex, chestB, type Jump, type WoolName } from '../../../地点/古城4x/布局.ts';
-import { PLACE_BEFORE, crouchPose, lootPose, mixPose, nearYaw, placeTime, takeoffPose, yawTo } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import { PLACE_BEFORE, crouchPose, lootPose, mixPose, nearYaw, placeTime, takeoffPose, yawTo } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import { smoothstep01, lerp, clamp01 } from '@engine/core/数学.ts';
 
 const bump = (x: number, a: number, b: number) => Math.sin(Math.PI * clamp01((x - a) / (b - a)));

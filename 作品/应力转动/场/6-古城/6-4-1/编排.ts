@@ -9,7 +9,7 @@
 import { sample, sampleV, type Key, type VKey } from '@engine/anim/anim.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { G4 } from '../../../地点/古城4x坐标.ts';
-import type { ChestOpening } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
+import type { ChestOpening } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import { chestB } from '../../../地点/古城4x/布局.ts';
 import * as jumpBuild from './跳搭.ts';
 import { smoothstep01, lerp } from '@engine/core/数学.ts';

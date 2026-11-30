@@ -20,7 +20,7 @@ const secondCam: J.Cam = { pos: [-3, 4, 10], tgt: [0, 0, 0], lens: 60 };
 
 describe('机位正本和旧副本对得上', () => {
   it('aimCamera（应力转动 古城画面）摆出来的相机和 摆相机 一样（远裁剪面 900）', () => {
-    const aim = copyFn('作品/应力转动/地点/古城4x/6-4-1/古城画面.tsx', 'aimCamera', { globals: { THREE }, extra: { rad, lensToFov: J.lensToFov, sceneToThree } });
+    const aim = copyFn('作品/应力转动/篇/古城寻卷/古城戏台/古城画面.tsx', 'aimCamera', { globals: { THREE }, extra: { rad, lensToFov: J.lensToFov, sceneToThree } });
     for (const c of [rigFirst, secondCam, { ...secondCam, roll: 180 }] as J.Cam[]) {
       for (const aspect of [16 / 9, 1]) {
         const prevCam = new THREE.PerspectiveCamera();
@@ -33,7 +33,7 @@ describe('机位正本和旧副本对得上', () => {
     }
   });
   it('6-3-8 的 slerpDir（three 四元数）和 camLerp（球面 + 对数，看点放在视线 100 格处）', () => {
-    const toolSource = fs.readFileSync(path.join(root, '作品/应力转动/地点/边城/6-3-8/编排/工具.ts'), 'utf8');
+    const toolSource = fs.readFileSync(path.join(root, '作品/应力转动/篇/古城寻卷/边城追兵/编排/工具.ts'), 'utf8');
     // slerpDir 要 new THREE.Quaternion，副本识别 不编；照它的三行在这里用真的 three 写一遍
     expect(toolSource).toMatch(/setFromUnitVectors\(va, new THREE\.Vector3\(\.\.\.dirB\)\)[^]*va\.applyQuaternion\(new THREE\.Quaternion\(\)\.slerp\(quat, k\)\)/);
     const slerpDir = (a: number[], b: number[], k: number) => {
@@ -53,7 +53,7 @@ describe('机位正本和旧副本对得上', () => {
       [[0, 0, 1], [0, 0, -1]],
     ];
     for (const [a, b] of pairs) for (const k of [0, 0.2, 0.5, 0.9, 1, 1.3]) expectNear(J.slerpDir(a, b, k), slerpDir(a, b, k), 12);
-    const camLerp = copyFn('作品/应力转动/地点/边城/6-3-8/编排/机位.ts', 'camLerp', {
+    const camLerp = copyFn('作品/应力转动/篇/古城寻卷/边城追兵/编排/机位.ts', 'camLerp', {
       extra: { ...Object.fromEntries(['add', 'sub', 'norm'].map((n) => [n, getFunction('工具.ts', toolSource, n)])), lerp, lerpV, slerpDir },
     });
     for (const k of [0, 0.3, 0.75, 1]) {

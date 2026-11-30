@@ -1,0 +1,15 @@
+// 7-1 戏各部分共用的：缓动、插值、角度小工具，地面高度，场时刻 → 游戏秒。
+import type { V3 } from '@engine/model/parts.tsx';
+import { yawTo } from '../../古城戏台/古城戏.ts';
+import * as K649 from '../../古城钻出/编排.ts';
+import * as geom from '../几何.ts';
+import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';
+
+export const pulseWindow = (t: number, a: number, b: number, rampIn = 0.2, rampOut = 0.2) => smoothstep01((t - a) / rampIn) * (1 - smoothstep01((t - b) / rampOut));
+export const yawFromTo = (from: number[], to: number[]) => yawTo(to[0] - from[0], to[1] - from[1]);
+export const elevationDeg = (from: number[], to: number[]) => (Math.atan2(to[2] - from[2], Math.hypot(to[0] - from[0], to[1] - from[1])) * 180) / Math.PI;
+export const groundZ = geom.floorZ;
+export const gameSec = (t: number) => K649.gameClock(geom.handoffSec649) + t;
+// 6-4-9 末帧以后的场时刻 t 照 6-4-9 接着演的：吼叫动画（吼到一半切过来）、二人的姿势（顶着吼声压低、吼完起来、喘气）
+export const roarAnimSec = (t: number) => K649.roarAnimAt(geom.handoffSec649 + t);
+export const pursuersAfter649 = (t: number) => K649.pursuersAt(geom.handoffSec649 + t);

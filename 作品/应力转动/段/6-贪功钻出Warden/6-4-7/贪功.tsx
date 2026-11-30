@@ -3,7 +3,7 @@ import React from 'react';
 import { PursuerScene } from '../../../场/6-古城/6-4-6/场景.tsx';
 import * as choreo from './编排.ts';
 import { withTalkNod } from '../../../配音/口型.ts';
-import { lipCues } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import { lipCues } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 const cues = lipCues(Object.values(choreo.lines));
 
 // t：本段秒（6-4-7至9 的前一截，见 ../6-4-7至9/）

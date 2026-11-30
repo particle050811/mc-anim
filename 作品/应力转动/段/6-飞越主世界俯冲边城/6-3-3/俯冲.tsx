@@ -4,9 +4,9 @@
 import React from 'react';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { FallSegment } from '../../../场/6-边城/6-3-下坠/画面.tsx';
-import { segSpan } from '../../../地点/边城/6-3-下坠/时间线.ts';
+import { segSpan } from '../../../篇/古城寻卷/边城下坠/时间线.ts';
 import { PonderSegment } from '../6-3-2/思索.tsx';
-import { fadeOutSec } from '../../../地点/边城/6-3-2/转场.ts';
+import { fadeOutSec } from '../../../篇/古城寻卷/边城压路机/转场.ts';
 
 const PonderFade: React.FC = () => {
   const sec = useCurrentSec();

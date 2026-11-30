@@ -9,7 +9,7 @@ import type { V3 } from '@engine/model/parts.tsx';
 import * as geom from '../../场/7-李樱撤离/7-2/几何.ts';
 import * as timeline from '../../场/7-李樱撤离/7-2/时间线.ts';
 import * as play from '../../场/7-李樱撤离/7-2/戏.ts';
-import * as K71 from '../../地点/古城4x/7-1/戏.ts';
+import * as K71 from '../../篇/古城寻卷/古城战局/戏.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

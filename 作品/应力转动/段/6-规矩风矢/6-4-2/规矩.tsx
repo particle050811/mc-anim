@@ -8,7 +8,7 @@ import { SculkSensor } from '@库/特效/幽匿感测体.tsx';
 import { VibrationSignal } from '@库/特效/振动粒子.tsx';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
 import { DarknessEffect } from '@库/特效/黑暗效果.tsx';
-import { AncientCity4xCanvas, LiYingWithBlade } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
+import { AncientCity4xCanvas, LiYingWithBlade } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import * as choreo from './编排.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

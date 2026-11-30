@@ -27,12 +27,12 @@ import {
 } from '@库/界面/思索场景.tsx';
 import { sheath } from '../../../场/6-基地谋划/6-2-5/飞越主世界.tsx';
 import { FallScene } from '../../../场/6-边城/6-3-下坠/画面.tsx';
-import { tick, liYingFall } from '../../../地点/边城/6-3-下坠/时间线.ts';
-import * as LY from '../../../地点/边城/6-3-下坠/编排/李樱.ts';
-import { liYingHip } from '../../../地点/边城/6-3-下坠/编排/金光.ts';
-import * as choreo from '../../../地点/边城/6-3-2/编排.ts';
+import { tick, liYingFall } from '../../../篇/古城寻卷/边城下坠/时间线.ts';
+import * as LY from '../../../篇/古城寻卷/边城下坠/编排/李樱.ts';
+import { liYingHip } from '../../../篇/古城寻卷/边城下坠/编排/金光.ts';
+import * as choreo from '../../../篇/古城寻卷/边城压路机/编排.ts';
 import { ponderLayerAt } from './世界层.ts';
-import { glowCamAt, ponderCamAt, ponderLayerOpacity, tMatch, transitionW } from '../../../地点/边城/6-3-2/转场.ts';
+import { glowCamAt, ponderCamAt, ponderLayerOpacity, tMatch, transitionW } from '../../../篇/古城寻卷/边城压路机/转场.ts';
 import ponderTextAsset from 'asset:数据/镜头/6-3-2/文案';
 import { assetDir } from '@engine/core/资产目录.ts';
 import smoothStoneSlabSidePng from 'asset:贴图/镜头/6-3-2/方块/平滑石台阶侧';

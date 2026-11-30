@@ -26,7 +26,7 @@ import { segmentRange } from '../../../配乐/配乐音轨.tsx';
 import { posToSec } from '@engine/audio/曲目.ts';
 import { roomOrigin, roomHeading } from '../../../地点/基地小岛.tsx';
 import { overworldWindowView } from '@engine/voxel/主世界地形.ts';
-import * as choreo625 from '../../../地点/边城/6-2-5/编排.ts';
+import * as choreo625 from '../../../篇/古城寻卷/边城出发/编排.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';
 
 export const segmentId = '6-2-4';

@@ -10,7 +10,7 @@ import { HIT_STOP_SEC } from '../../../默认.ts';
 import { segFps } from '@engine/段/段定义.ts';
 import * as geom from './几何.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';
-import type { LineAt } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import type { LineAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 
 // g → T 是积分出来的折线，每 1/24 秒（画面）一个点（原来一格一帧，点的疏密照旧，改了会挪画面），点间线性；切点、段界落在输出帧上
 const samplesPerSec = 24;

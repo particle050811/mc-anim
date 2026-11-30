@@ -5,12 +5,12 @@ import { type FigurePose } from '@库/角色/骨架姿势.ts';
 import { warpStoneUseParticles, teleportParticles } from '@库/物品/传送石.tsx';
 import type { ParticleSpawn } from '@库/特效/原版粒子.tsx';
 import { vibrationTravelTicks } from '@库/特效/振动粒子.tsx';
-import { airPose, landPoseSec, mixPose, nearYaw, pivotStep, standAt, takeoffPose, yawTo } from '../../../地点/古城4x/6-4-1/古城戏.ts';
-import { placedWoolThrough, type ChestOpening, type AncientCity4xWool } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
+import { airPose, landPoseSec, mixPose, nearYaw, pivotStep, standAt, takeoffPose, yawTo } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
+import { placedWoolThrough, type ChestOpening, type AncientCity4xWool } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import * as geom from './几何.ts';
 import * as timeline from './时间线.ts';
-import * as K71 from '../../../地点/古城4x/7-1/戏.ts';
-import * as T71 from '../../../地点/古城4x/7-1/时间线.ts';
+import * as K71 from '../../../篇/古城寻卷/古城战局/戏.ts';
+import * as T71 from '../../../篇/古城寻卷/古城战局/时间线.ts';
 import { smoothstep01, lerp } from '@engine/core/数学.ts';
 
 const ramp = (s: number, a: number, b: number) => smoothstep01((s - a) / (b - a));

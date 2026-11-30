@@ -80,16 +80,14 @@ describe('规矩', () => {
     expect(v.filter((x) => x.includes('篇/古城寻卷'))).toEqual([]);
   });
 
-  it('搬家 R2-A 暂放在 作品/应力转动/地点/<地点>/<旧目录>/ 的剧情编排里可以写例外，别的共用代码照拦', async () => {
+  it('r2Temp 退役后，地点/<地点>/<旧目录>/ 也不再允许写例外', async () => {
     const root = makeRepo(
       base(),
       ruleTable('[]', '[{ "segment" = "7-甲", "value" = 2, "cause" = "看过的版本", "provenance" = "用户 10-21" }]'),
-      { '作品/应力转动/地点/边城/6-3-6/落地.ts': "import { exception } from '@engine/core/例外.ts';\nexport const 停 = exception('打击停顿', 2, { segment: '7-甲', cause: '看过的版本' });\n" },
-      { '库/边城轮廓.ts': "import { exception } from '../../engine/core/例外.ts';\nexport const 停 = exception('打击停顿', 2, { segment: '7-甲', cause: '看过的版本' });\n" },
+      { '作品/应力转动/地点/边城/6-3-6/落地.ts': "import { exception } from '@engine/core/例外.ts';\nexport const oldStop = exception('打击停顿', 2, { segment: '7-甲', cause: '看过的版本' });\n" },
     );
-    const v = (await runRule('rules', root)).violations;
-    expect(v.join('\n')).toMatch(/库\/边城轮廓.ts:2 例外 只写在 作品\/应力转动\/段\/、作品\/应力转动\/场\/ 或 作品\/应力转动\/篇\//);
-    expect(v.filter((x) => x.includes('6-3-6'))).toEqual([]);
+    const v = (await runRule('rules', root)).violations.join('\n');
+    expect(v).toMatch(/作品\/应力转动\/地点\/边城\/6-3-6\/落地\.ts:2 例外 只写在 作品\/应力转动\/段\/、作品\/应力转动\/场\/ 或 作品\/应力转动\/篇\//);
   });
 
   it('场里被几段借用的代码，段 写成数组：每段各登记一条，少登记的拦；段目录里不许写数组', async () => {

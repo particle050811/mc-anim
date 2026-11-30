@@ -16,7 +16,7 @@ import { type Key, sample, sampleV, track } from '@engine/anim/anim.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import type { FigurePose } from '@库/角色/骨架.tsx';
 import { G4 } from '../../../地点/古城4x坐标.ts';
-import { PLACE_BEFORE, airPose, groundPose, landPoseSec, mixPose, nearYaw, pivotStep, standAt, takeoffPose, yawTo } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import { PLACE_BEFORE, airPose, groundPose, landPoseSec, mixPose, nearYaw, pivotStep, standAt, takeoffPose, yawTo } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import * as choreo643 from '../6-4-3/编排.ts';
 import * as timeline643 from '../6-4-3/时间线.ts';
 import { allWool, elite, eliteLeap, feetOnWool, withHang, woolBlockAt, wool645, woolLeapApex, liYingDeflectFeet, huangPanArcheryFeet, archery, woolOrder, type WoolName, type Jump } from '../../../地点/古城4x/布局.ts';
@@ -26,7 +26,7 @@ import { sheathConstraint as sheathConstraint, type SheathTiming } from '@库/�
 import { lerp } from '@engine/core/数学.ts';
 import { segFps } from '@engine/段/段定义.ts';
 import type { Cam } from '@engine/core/机位.ts';
-import type { LineAt } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import type { LineAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 
 // 6-4-3c 末帧（主时间线的画面秒）
 export const startGlobalSec = timeline643.totalSec - 1 / segFps;

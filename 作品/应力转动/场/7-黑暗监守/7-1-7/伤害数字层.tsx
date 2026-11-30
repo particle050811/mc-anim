@@ -9,7 +9,7 @@ import { useVideoConfig } from 'remotion';
 import * as THREE from 'three';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { DamageNumberLayer, damageNumberAnchor, makePerspectiveCamera, type DamageNumberItem } from '@库/界面/伤害数字.tsx';
-import * as play from '../../../地点/古城4x/7-1/戏.ts';
+import * as play from '../../../篇/古城寻卷/古城战局/戏.ts';
 import * as choreo from './编排.ts';
 import { sceneToThree } from '@engine/core/three换算.ts';
 

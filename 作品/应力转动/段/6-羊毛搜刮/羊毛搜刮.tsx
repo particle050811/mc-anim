@@ -5,7 +5,7 @@ import { useVideoConfig } from 'remotion';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { bladeInHand } from '@库/角色/骨架.tsx';
 import { MaceInHand } from '@库/物品/重锤.tsx';
-import { AncientCity4xCanvas, LiYingWithBlade } from '../../地点/古城4x/6-4-1/古城画面.tsx';
+import { AncientCity4xCanvas, LiYingWithBlade } from '../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import * as choreo from '../../场/6-古城/6-4-1/编排.ts';
 import * as jumpBuild from '../../场/6-古城/6-4-1/跳搭.ts';
 // 剧情秒 t、成片秒 cutSec 的画面（核对静帧也用）

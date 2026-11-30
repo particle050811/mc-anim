@@ -8,10 +8,10 @@
 // - 第三拍拍碎：监守者身后越肩，刘心忠上马，第二箭钉上，碎的那一下马正好起跳；马一跃上墙：墙头落点旁边往下看，它追到墙脚。
 import type { V3 } from '@engine/model/parts.tsx';
 import { G4 } from '../../../地点/古城4x坐标.ts';
-import * as play from '../../../地点/古城4x/7-1/戏.ts';
-import * as timeline from '../../../地点/古城4x/7-1/时间线.ts';
-import { buildSpeedRamp } from '../../../地点/古城4x/7-1/变速.ts';
-import { buildCameraRig, type SpeedRampShot } from '../../../地点/古城4x/7-1/变速段.tsx';
+import * as play from '../../../篇/古城寻卷/古城战局/戏.ts';
+import * as timeline from '../../../篇/古城寻卷/古城战局/时间线.ts';
+import { buildSpeedRamp } from '../../../篇/古城寻卷/古城战局/变速.ts';
+import { buildCameraRig, type SpeedRampShot } from '../../../篇/古城寻卷/古城战局/变速段.tsx';
 import { smoothstep01, lerpV } from '@engine/core/数学.ts';
 
 export const segmentId = '7-1-7' as const;

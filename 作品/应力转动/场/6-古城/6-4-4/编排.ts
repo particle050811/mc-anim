@@ -13,7 +13,7 @@ import { sample, type Key } from '@engine/anim/anim.ts';
 import { G4 } from '../../../地点/古城4x坐标.ts';
 import * as choreo643 from '../6-4-3/编排.ts';
 import { secFractional } from '../6-4-3/时间线.ts';
-import type { LineAt } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import type { LineAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import type { Cam } from '@engine/core/机位.ts';
 
 // 李樱旁边那个感测体（6-4-3/编排.ts 的 感测体们[0]）激活、尖啸体喷声波的剧情时刻

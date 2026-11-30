@@ -10,7 +10,7 @@
 //     第 6 章他已满 4 级警告，尖啸后 90 刻 `tryRespond` 会再召唤一只监守者（并给 40 格内的人上黑暗）。所以开到东西就走：镜头在回应（尖啸后 4.5 秒）之前切走，回应、黑暗、第二只监守者都不演。
 //   - 看界面、移东西要 2 秒多，关箱（container_close）时三个感测体都已过了 40 刻（激活 30 + 冷却 10），又咔嗒一遍；尖啸体在叫或在 10 秒警告冷却里，不再叫。
 //     开始按住传送石（item_interact_start）时感测体还在第二遍的 40 刻里，不响；用完（item_interact_finish）人已传走。时序由 戏.ts 核对。
-import { sceneFrames } from '../../../地点/古城4x/7-1/段界.ts';
+import { sceneFrames } from '../../../篇/古城寻卷/古城战局/段界.ts';
 import { eliteLeap, feetOnWool, wool722, lookoutFeet } from '../../../地点/古城4x/布局.ts';
 
 const tickSec = 1 / 20;

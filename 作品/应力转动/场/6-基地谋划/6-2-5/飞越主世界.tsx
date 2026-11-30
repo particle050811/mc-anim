@@ -13,9 +13,9 @@ import { RideBroom } from '@库/角色/骑扫帚.tsx';
 import { JiuhuHandCompass } from '../../../角色/九胡持指南针.tsx';
 import { WornSheath } from '@库/物品/拔刀剑.tsx';
 import { BorderTown } from '../../../地点/边城轮廓.tsx';
-import { useFallTerrain } from '../../../地点/边城/6-3-下坠/地形.ts';
+import { useFallTerrain } from '../../../篇/古城寻卷/边城下坠/地形.ts';
 import { borderTownPos } from '../../../地点/主世界116.ts';
-import * as choreo from '../../../地点/边城/6-2-5/编排.ts';
+import * as choreo from '../../../篇/古城寻卷/边城出发/编排.ts';
 import { flyoverNear, flyoverSpan, flyoverVoxel } from './地形视图.ts';
 import { trialFarM } from '@engine/light/高度雾.ts';
 

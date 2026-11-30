@@ -7,7 +7,7 @@
 // - 6-4-3c 挑飞：镜头留在李樱和黄叛这边（用户 10-10 删了追箭仰拍洞顶那镜）。C1 李樱右侧身，C2 黄叛愣住，C3 李樱身后看东边，末帧接 6-4-5。
 // 各部分在 编排/ 下：公用、李樱、追兵（黄叛、刘心忠）、风、箭、碎块、幽匿、机位；本文件转出它们，另给场上已垫的羊毛。
 import type { V3 } from '@engine/model/parts.tsx';
-import { placedWoolThrough } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
+import { placedWoolThrough } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import { allWool, woolBlockAt } from '../../../地点/古城4x/布局.ts';
 import { soundChain } from './编排/幽匿.ts';
 
