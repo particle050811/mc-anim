@@ -3,7 +3,7 @@ import type { VoxelLib } from '../体素库.ts';
 import type { SectionModel } from '../../../engine/voxel/区段模型.ts';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
 // 内存里区段每边几列，同 engine/voxel/区段.ts 的 paddedSectionCols（pipeline 不静态引 engine 的非纯模块；encodeVerified 对一遍）
-export const paddedSide = 66;
+const paddedSide = 66;
 import type { VoxelGrid } from '../../../engine/voxel/生成.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 /** 区段每边几列：按 runCounts 的长度算（存的是核心 64；内存里 66；转码读格式 3 时是 34，编码规则一样，只差列数） */
@@ -13,7 +13,7 @@ export const sideOf = (d: Pick<SectionData, 'runCounts'>) => {
   return side;
 };
 /** 去邻圈：每边去掉最外一列（66 → 64），色板按核心里出现先后重排（列从小到大、列内从上往下），空气固定第 0 项，没用到的丢掉 */
-export const stripRing = (d: SectionData): SectionData => {
+const stripRing = (d: SectionData): SectionData => {
   const side = sideOf(d), core = side - 2;
   const newIds = new Int32Array(d.palette.length / 2).fill(-1), palette = [d.palette[0]!, d.palette[1]!];
   newIds[0] = 0;
@@ -238,7 +238,7 @@ export const walkModel = (rc: BitSink, cm: Uint16Array, nz: number, paletteSize:
  * 先记「v = a」一位，上下文 (a ≠ 0) + 2·(b = a)；不是、且 b ≠ a，再记「v = b」一位，上下文 (a ≠ 0)；都不是，记 v 的 4 位二叉树，上下文 (a ≠ 0)。
  * 概率 11 位、初值一半、按 1/16 更新，每个区段从头来。陆地一片 0、海里挨着的列常一样，大多只花一位
  */
-export const encodeSeabed = (values: Uint8Array, side: number): Uint8Array => {
+const encodeSeabed = (values: Uint8Array, side: number): Uint8Array => {
   if (values.length !== side * side) throw new Error(`海底层 ${values.length} 个，要 ${side}×${side}`);
   const rc = new RangeEncoder(1024), same = new Uint16Array(4).fill(1024), above = new Uint16Array(2).fill(1024), tree = new Uint16Array(32).fill(1024);
   for (let c = 0; c < values.length; c++) {

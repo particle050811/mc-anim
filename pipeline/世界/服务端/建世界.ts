@@ -43,7 +43,7 @@ export const rewriteProps = (raw: string, newProps: { seed: string; worldType: s
 };
 
 /** 开服后核对 /datapack list enabled：要盖住别人的包启用了、排在它盖的包之上 */
-export const checkEnabledPacks = async (s: Server, saveDir: string, overrides: readonly string[]) => {
+const checkEnabledPacks = async (s: Server, saveDir: string, overrides: readonly string[]) => {
   s.发('datapack list enabled');
   const line = await s.waits('data pack(s) enabled', 30);
   const issues = checkOrder(saveDir, overrides, parseEnabledPacks(line ?? ''));

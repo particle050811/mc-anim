@@ -8,7 +8,7 @@ import type { VoxelLib } from '../体素库.ts';
 export type RGB = [number, number, number];
 export const noDataColor: RGB = [40, 40, 44];
 export const skyRgb: RGB = [214, 230, 245];
-export const unknownColor: RGB = [255, 0, 255];
+const unknownColor: RGB = [255, 0, 255];
 
 export class BlockPalette {
   private lib: VoxelLib;

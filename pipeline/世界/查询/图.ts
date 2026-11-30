@@ -9,7 +9,7 @@ const GLYPH_BITMAPS: Record<string, number[]> = {
   '-': [0, 0, 7, 0, 0], x: [0, 5, 2, 5, 0], y: [5, 5, 2, 2, 2], z: [0, 7, 2, 4, 7], '=': [0, 7, 0, 7, 0], '.': [0, 0, 0, 0, 2], ' ': [0, 0, 0, 0, 0],
 };
 
-export class Canvas {
+class Canvas {
   readonly width: number;
   readonly height: number;
   readonly pixels: Uint8Array;

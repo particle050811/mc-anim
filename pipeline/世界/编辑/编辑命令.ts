@@ -49,8 +49,8 @@ const toInt = (t: string | undefined, fieldName: string, raw: string) => {
 };
 const boxOf = (a: number[], b: number[]): Box => ({ x1: Math.min(a[0]!, b[0]!), y1: Math.min(a[1]!, b[1]!), z1: Math.min(a[2]!, b[2]!), x2: Math.max(a[0]!, b[0]!), y2: Math.max(a[1]!, b[1]!), z2: Math.max(a[2]!, b[2]!) });
 export const volume = (b: Box) => (b.x2 - b.x1 + 1) * (b.y2 - b.y1 + 1) * (b.z2 - b.z1 + 1);
-export const intersects = (a: Box, b: Box) => a.x1 <= b.x2 && b.x1 <= a.x2 && a.y1 <= b.y2 && b.y1 <= a.y2 && a.z1 <= b.z2 && b.z1 <= a.z2;
-export const unionBox = (a: Box, b: Box): Box => ({ x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1), z1: Math.min(a.z1, b.z1), x2: Math.max(a.x2, b.x2), y2: Math.max(a.y2, b.y2), z2: Math.max(a.z2, b.z2) });
+const intersects = (a: Box, b: Box) => a.x1 <= b.x2 && b.x1 <= a.x2 && a.y1 <= b.y2 && b.y1 <= a.y2 && a.z1 <= b.z2 && b.z1 <= a.z2;
+const unionBox = (a: Box, b: Box): Box => ({ x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1), z1: Math.min(a.z1, b.z1), x2: Math.max(a.x2, b.x2), y2: Math.max(a.y2, b.y2), z2: Math.max(a.z2, b.z2) });
 
 export type ParseEnv = {
   /** 校验方块状态（方块表），不过就抛 */

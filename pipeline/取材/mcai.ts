@@ -4,7 +4,7 @@ import path from 'node:path';
 import { config, dataPath } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
 
-export const mcaiScript = () => path.join(codeRoot(), 'sourcing', 'mcai', 'mcai.py');
+const mcaiScript = () => path.join(codeRoot(), 'sourcing', 'mcai', 'mcai.py');
 export const mcaiCommand = () => [config('python'), mcaiScript()];
 
 export const mcaiEnv = (): NodeJS.ProcessEnv => ({

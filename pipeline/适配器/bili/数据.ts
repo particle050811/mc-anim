@@ -112,7 +112,7 @@ export const parsePackage = (rawPack: RawBundle): Submission[] =>
 
 // ---------- 数据根里的存放：平台/bilibili/<UTC 月日-时分>/数据.json ----------
 
-export const biliRoot = () => dataPath('平台', 'bilibili');
+const biliRoot = () => dataPath('平台', 'bilibili');
 
 export const importData = (file: string, root = biliRoot()) => importPackage<RawBundle>(file, root, (rawPack) => Array.isArray(rawPack.submissions));
 

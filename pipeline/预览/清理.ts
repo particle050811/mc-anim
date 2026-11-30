@@ -12,7 +12,7 @@ import { defaultDays } from '../缓存/计划.ts';
 
 /** Agent 定的：用户常回头看前一两天的图，留 3 天 */
 export const previewKeepDays = 3;
-export const previewArchiveRoot = () => dataPath('archive', '预览');
+const previewArchiveRoot = () => dataPath('archive', '预览');
 
 const dayMs = 24 * 3600 * 1000;
 const textSuffixes = new Set(['.md', '.txt', '.toml', '.tsv', '.csv', '.json', '.jsonl', '.srt', '.vtt', '.html']);
@@ -42,7 +42,7 @@ export const parseReferences = (text: string): Set<string> =>
   );
 
 /** 主检出里 Git 管的文件按完整路径引用的预览文件 */
-export const referencedPreviewFiles = (root = mainCheckout()): Set<string> => {
+const referencedPreviewFiles = (root = mainCheckout()): Set<string> => {
   const r = spawnSync('git', ['grep', '-ohE', '预览/[^[:space:]`"\'()]+'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
   if (r.status === 1) return new Set(); // 一处都没有
   if (r.status !== 0) throw new Error(`git grep 找预览引用失败，不清理（引用的会被误删）：${r.stderr || r.error?.message}`);

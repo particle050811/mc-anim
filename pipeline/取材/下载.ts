@@ -24,7 +24,7 @@ export const downloadList = (q: SourcingManifest, ids: readonly string[], destPa
   return chosen.map((j) => ({ id: j.id, url: j.download!, dest: destPath(j), sha256: j.sha256!, ...(j.sha1 ? { sha1: j.sha1 } : {}) }));
 };
 
-export const curlDownload = (url: string, destPath: string) => {
+const curlDownload = (url: string, destPath: string) => {
   runCapture(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', '-o', destPath, url]);
 };
 

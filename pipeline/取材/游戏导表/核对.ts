@@ -129,7 +129,7 @@ const withoutUv = (f: Face, textures: string[]) => JSON.stringify([f[1], texture
 const blockFaces = (blockTable: BlockTable, entry: BlockEntry) => (entry.slice(2) as number[]).flatMap((g) => blockTable.面组[g] as Face[]);
 const sameMultiset = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
-export const flagBits = { 类: 3, 满: 4, 遮: 8, 光: 16, 转: 32, 偏: 64 } as const;
+const flagBits = { 类: 3, 满: 4, 遮: 8, 光: 16, 转: 32, 偏: 64 } as const;
 const getFlag = (flags: number, flagName: keyof typeof flagBits) => (flagName === '类' ? ['solid', 'cutout', 'translucent', 'liquid'][flags & 3]! : (flags & flagBits[flagName]) !== 0 ? '是' : '否');
 
 export type BlockReport = {

@@ -78,7 +78,7 @@ export const collectExec = async (segFile: string, root: string): Promise<{ segm
 };
 
 /** cue 里引到的资产 id 和台词 id（按出现顺序去重） */
-export const cueRefs = (seg: Pick<SegmentDef, 'sound'>) => {
+const cueRefs = (seg: Pick<SegmentDef, 'sound'>) => {
   const assets = new Set<string>();
   const lineIds = new Set<string>();
   for (const c of seg.sound ?? []) {
@@ -98,7 +98,7 @@ export type GenerateEnv = {
 };
 
 /** 声音表里记的字节标识：锁里 sha256 的前 12 位 */
-export const shortSha = (entry: LockEntry) => entry.sha256.slice(0, 12);
+const shortSha = (entry: LockEntry) => entry.sha256.slice(0, 12);
 
 /** 盘上声音表里这件的数，字节没换（sha 和锁对得上）才算 */
 const onDiskMeasure = (onDisk: SoundTable | undefined, id: string, entry: LockEntry): AudioInfo | undefined => {
@@ -112,7 +112,7 @@ const onDiskMeasure = (onDisk: SoundTable | undefined, id: string, entry: LockEn
  * 按段的 cue（和收集时要过数的 id）算声音表。一件的数先用锁里的，再用盘上声音表里 sha 对得上的（换机器重跑不重量，
  * 免得 ffmpeg 版本不同量出差 0.01 的数、改了生成的文件），最后才 环境.取数（缓存或现量）。
  */
-export const computeSoundTable = async (seg: SegmentDef, extraAssets: Iterable<string>, env: GenerateEnv, onDisk?: SoundTable): Promise<SoundTable> => {
+const computeSoundTable = async (seg: SegmentDef, extraAssets: Iterable<string>, env: GenerateEnv, onDisk?: SoundTable): Promise<SoundTable> => {
   const { asset: assets, lines: lineIds } = cueRefs(seg);
   const lineById = new Map(env.lineTable.map((t) => [t.id, t]));
   const lineMeta: Record<string, LineTiming> = {};
@@ -158,7 +158,7 @@ export const soundTableText = (soundTable: SoundTable) =>
   `import type { SoundTable } from '@engine/段/声音助手.ts';\n\nconst soundTable: SoundTable = ${JSON.stringify(soundTable, null, 2)};\nexport default soundTable;\n`;
 
 /** 本段要放的文件：资产 cue 的资产、台词的配音 */
-export const requiredFiles = (seg: SegmentDef, soundTable: SoundTable): string[] => {
+const requiredFiles = (seg: SegmentDef, soundTable: SoundTable): string[] => {
   const { asset: assets, lines: lineIds } = cueRefs(seg);
   const s = new Set(assets);
   for (const id of lineIds) {

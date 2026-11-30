@@ -14,7 +14,7 @@ export const legacySlotOf = (section: SectionId) => {
   const ti = Math.floor(section.i / perEdge), tj = Math.floor(section.j / perEdge);
   return { ti, tj, slot: levelStart[section.L]! + (section.j - tj * perEdge) * perEdge + (section.i - ti * perEdge) };
 };
-export const legacySectionAt = (ti: number, tj: number, slot: number): SectionId => {
+const legacySectionAt = (ti: number, tj: number, slot: number): SectionId => {
   let L = 0;
   while (slot >= levelStart[L + 1]!) L++;
   const perEdge = 2 ** (legacyCoarsestLevel - L), k = slot - levelStart[L]!;

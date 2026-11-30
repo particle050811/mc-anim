@@ -42,7 +42,7 @@ export const setLicense = (raw: string, id: string, newLicense: string): string 
 const recipeName = (source: string) => /^提取:([^@]+)@/.exec(source)?.[1];
 
 /** 一条资产按 jar 继承许可：部分取配方的「许可部分」，没写按类别 */
-export const assetInheritLicense = (q: SourcingManifest, e: Pick<AssetEntry, 'source' | 'category'>, licenses = licenseTable(q.jars.values())): InheritResult => {
+const assetInheritLicense = (q: SourcingManifest, e: Pick<AssetEntry, 'source' | 'category'>, licenses = licenseTable(q.jars.values())): InheritResult => {
   const written = q.entryMap.get(recipeName(e.source) ?? '')?.licenseParts;
   const part = Array.isArray(written) ? written : written?.[e.category];
   return inheritLicense(e.source, part ?? defaultParts(e.category), licenses);
@@ -51,7 +51,7 @@ export const assetInheritLicense = (q: SourcingManifest, e: Pick<AssetEntry, 'so
 export type LicenseFillResult = { fillable: { e: AssetEntry; license: string }[]; stillPending: { e: AssetEntry; missing: string[] }[] };
 
 /** jars.toml 没记 sha256 的（资源索引）按本机文件现算前 12 位；文件不在返回 undefined */
-export const localSha12 = (q: SourcingManifest, jarPath: (id: string) => string) => (id: string) => {
+const localSha12 = (q: SourcingManifest, jarPath: (id: string) => string) => (id: string) => {
   const j = q.jars.get(id);
   if (j?.sha256) return j.sha256.slice(0, 12);
   try {
@@ -114,7 +114,7 @@ export const reverseLookupJar = (e: SourcingEntry, jarPath: (id: string) => stri
   });
 
 /** --register 时写进资产表的可见性：配方写了就用；公开版 = 提取 的默认「提取」 */
-export const recipeVisibility = (e: SourcingEntry): Visibility => {
+const recipeVisibility = (e: SourcingEntry): Visibility => {
   if (e.visibility) return e.visibility;
   if (e.publicVersion === '提取') return '提取';
   throw new Error(`「${e.displayName}」公开版不是「提取」，--register 不知道新产物的可见性：在配方里写 "visibility" = "发布" / "私有" / "公开"`);

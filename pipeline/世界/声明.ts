@@ -75,7 +75,7 @@ export type WorldDecl = {
 };
 
 export const worldDir = () => path.join(codeRoot(), 'sourcing', 'worlds');
-export const declFile = (worldName: string) => path.join(worldDir(), `${worldName}.toml`);
+const declFile = (worldName: string) => path.join(worldDir(), `${worldName}.toml`);
 export const editFile = (worldName: string) => path.join(worldDir(), `${worldName}.编辑.toml`);
 
 export const listWorlds = () =>

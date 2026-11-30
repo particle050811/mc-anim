@@ -106,7 +106,7 @@ export class MissingBytePlaceholderPlugin {
 }
 
 /** 数据根里缺了这部作品锁里的字节时，用 anim check 的依赖图挑出要换的段入口；都在就不建图 */
-export const computeMissingBytesEntry = async (assetLock: AssetLock, dataRoot: string): Promise<MissingBytesEntry | undefined> => {
+const computeMissingBytesEntry = async (assetLock: AssetLock, dataRoot: string): Promise<MissingBytesEntry | undefined> => {
   const missing = new Set(missingBytes(Object.keys(assetLock), assetLock, dataRoot));
   if (!missing.size) return undefined;
   const c = new CheckContext(codeRoot(), { work: workName() });

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 const callbacks = new Set<(exitCode: number, signal?: string) => void>();
 let installed = false, cleaned = false;
 export const signalCodes = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const;
-export const finalize = (exitCode: number, signal?: string) => {
+const finalize = (exitCode: number, signal?: string) => {
     if (cleaned)
         return;
     cleaned = true;

@@ -54,7 +54,7 @@ export const formatMinSec = (k: string) => {
   const [m, s] = k.split(':').map(Number);
   return (m ?? 0) * 60 + (s ?? 0);
 };
-export const douyinCurve = (keyValues: KeyValue[] | undefined): RetentionPoint[] => {
+const douyinCurve = (keyValues: KeyValue[] | undefined): RetentionPoint[] => {
   const curvePoints = (keyValues ?? []).filter((d) => d.value >= 0).map((d) => ({ sec: formatMinSec(d.key), retention: d.value })).sort((a, b) => a.sec - b.sec);
   return curvePoints.length && curvePoints[0]!.sec === 0 ? curvePoints : curvePoints.length ? [{ sec: 0, retention: 1 }, ...curvePoints] : [];
 };
@@ -98,6 +98,6 @@ export const parseDouyin = (rawPack: DouyinRawPackage): DouyinWork[] =>
     };
   });
 
-export const douyinRoot = () => dataPath('平台', '抖音');
+const douyinRoot = () => dataPath('平台', '抖音');
 export const importDouyin = (file: string, root = douyinRoot()) => importPackage<DouyinRawPackage>(file, root, (rawPack) => rawPack.platform === '抖音' && Array.isArray(rawPack.work));
 export const latestDouyin = (root = douyinRoot()) => latestPackage<DouyinRawPackage>(root);

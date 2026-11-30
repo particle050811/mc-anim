@@ -6,7 +6,7 @@ import type { SectionData } from '../../../engine/voxel/区段包.ts';
 
 
 const columnCount = 34 * 34;
-export const sectionHeaderLength = 6; // u16 nz、i16 kBottom、u16 色板项
+const sectionHeaderLength = 6; // u16 nz、i16 kBottom、u16 色板项
 
 // 内存布局（字节）：头 64 KB 留给 WASM 模块；后面是初值表、工作拷贝、色板号的概率，再往后按这个区段的 nz 现排
 const tableBase = 1 << 16, workBase = tableBase + 4096, treeBase = workBase + 4096, dynamicBase = treeBase + (2 << 16);

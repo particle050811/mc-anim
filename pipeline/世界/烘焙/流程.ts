@@ -24,7 +24,7 @@ export type BakeOptions = { pack?: string; save?: string; skipEdits?: boolean; n
 export type PackResult = { pack: string; version: string; 目录: string; priorVersion?: string; entry: TerrainRecord; registered: boolean; editStepCount: number; editWarnings: string[]; missingStateCount: number; missingBiomeCount: number };
 
 /** 包在存档里要读的区域文件 */
-export const packRegions = (regionSource: RegionSource, b: PackDecl): [number, number][] => regionSource.regionFiles().filter(([rx, rz]) => !b.region || (rx >= b.region.RX[0] && rx <= b.region.RX[1] && rz >= b.region.RZ[0] && rz <= b.region.RZ[1]));
+const packRegions = (regionSource: RegionSource, b: PackDecl): [number, number][] => regionSource.regionFiles().filter(([rx, rz]) => !b.region || (rx >= b.region.RX[0] && rx <= b.region.RX[1] && rz >= b.region.RZ[0] && rz <= b.region.RZ[1]));
 
 /** 世界的编辑层（没有编辑文件返回 null）；方块状态按方块表校验 */
 export const loadEdits = async (w: WorldDecl): Promise<EditSet | null> => {

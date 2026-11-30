@@ -142,7 +142,7 @@ const existingBytes = (dir: string): Map<string, string> => {
 };
 
 /** 字节/ 里一件该在的相对路径 */
-export const bytesRelPath = (sha: string) => `${sha.slice(0, 2)}/${sha}`;
+const bytesRelPath = (sha: string) => `${sha.slice(0, 2)}/${sha}`;
 
 export type CompareResult = { added: string[]; changed: string[]; removed: string[]; fileCount: number; size: number };
 

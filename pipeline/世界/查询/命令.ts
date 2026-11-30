@@ -40,7 +40,7 @@ const outputPath = (p: ParsedArgs, fileName: string) => {
 };
 
 /** 按选项建方块源；存档源另返回区域源（批量预读用） */
-export const buildSource = async (w: WorldDecl, p: ParsedArgs): Promise<{ 源: BlockSource; save?: SaveBlockSource; region?: RegionSource; 标: string }> => {
+const buildSource = async (w: WorldDecl, p: ParsedArgs): Promise<{ 源: BlockSource; save?: SaveBlockSource; region?: RegionSource; 标: string }> => {
   if (p.value['--pack']) {
     const packName = p.value['--pack'];
     const version = p.value['--version'] ?? readTerrainTable().pack[packName]?.version;

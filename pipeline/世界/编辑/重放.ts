@@ -6,7 +6,7 @@ import { splitWords, volume, type Box, type EditStep } from './编辑命令.ts';
 import type { EditSet } from './编辑文件.ts';
 import { transformPos, transformState, cellIndex } from './结构.ts';
 
-export const commandCellLimit = 32768;
+const commandCellLimit = 32768;
 
 export type Replay = { loads: string[]; command: string[]; unloadCmds: string[]; warnings: string[] };
 

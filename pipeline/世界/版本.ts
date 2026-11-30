@@ -61,7 +61,7 @@ export const dirFingerprint = (dir: string) => {
   return outer.digest('hex').slice(0, 12);
 };
 
-export const stagingDir = (pack: string) => dataPath('run', '暂存', 'terrain', pack);
+const stagingDir = (pack: string) => dataPath('run', '暂存', 'terrain', pack);
 export const versionDir = (pack: string, version: string) => path.join(terrainRoot(), pack, version);
 
 /** 拿写入锁、新开暂存目录（上次中断留下的先删）；返回目录和放锁的函数 */

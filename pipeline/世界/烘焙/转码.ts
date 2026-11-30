@@ -62,7 +62,7 @@ const sumResults = (results: TranscodeResult[]) => {
 };
 
 /** 包.json 的 可见：做过可见变换的包记着按什么做的（可见.ts 的 可见记录）；没有 = 原样。各格式都在 包.json 里 */
-export const readVisibleRecord = (dir: string) => (JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { visible?: VisibleRecord }).visible ?? null;
+const readVisibleRecord = (dir: string) => (JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { visible?: VisibleRecord }).visible ?? null;
 
 /** 拼旧区段时 k底 以下补的方块：跟可见变换的填充（世界声明），没有声明用石头 */
 const legacyFill = (visible: VisibleSettings | null) => visible?.fillBlock ?? 'minecraft:stone';

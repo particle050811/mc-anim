@@ -10,7 +10,7 @@ import { lowPriority, tryRun } from '../环境/子进程.ts';
 import type { LockEntry } from './资产锁.ts';
 
 export const audioExtensions = new Set(['.ogg', '.wav', '.mp3', '.m4a', '.flac', '.aac', '.opus']);
-export const isAudio = (file: string) => audioExtensions.has(path.extname(file).toLowerCase());
+const isAudio = (file: string) => audioExtensions.has(path.extname(file).toLowerCase());
 
 export type AudioMetadata = Pick<LockEntry, 'duration' | 'peakDb' | 'loudness'>;
 
@@ -44,7 +44,7 @@ export const parseEbur128 = (stderr: string, durationText?: string): AudioMetada
 };
 
 /** 量一个音频文件；ffmpeg 失败就抛 */
-export const measureAudioFile = (file: string): AudioMetadata => {
+const measureAudioFile = (file: string): AudioMetadata => {
   const { stderr } = measureEbur128(file);
   const d = tryRun([config('ffprobe'), '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]);
   return parseEbur128(stderr, d.exitCode === 0 ? d.stdout : undefined);

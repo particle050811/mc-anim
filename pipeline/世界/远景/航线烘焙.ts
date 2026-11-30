@@ -26,7 +26,7 @@ import type { FarVoxelLib } from '../体素库.ts';
 
 // 看片分界：L3 替换会明显改变两帧望远的林冠；L4 起基本只改地平线。正式保真版不按这道门槛替换。
 export const simulateFromLevel = 4;
-export const routeIndexFile = '航线.json.gz';
+const routeIndexFile = '航线.json.gz';
 const maskText = (mask: Uint8Array) => {
   const bits = Buffer.alloc(Math.ceil(mask.length / 8));
   mask.forEach((v, c) => (bits[c >> 3]! |= v << (c & 7)));

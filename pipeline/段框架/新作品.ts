@@ -22,7 +22,7 @@ const writeEmptySoundTable = (segDir: string, written: string[]) => {
   writeNewFile(path.join(segDir, soundUrlFile), soundUrlText([], {}), written);
 };
 
-export const manifestTemplate = (firstSeg: string) => `// 段清单：进成片的段按剪辑顺序排，anim film、注册.tsx 都读它（唯一顺序表）。纯数据。
+const manifestTemplate = (firstSeg: string) => `// 段清单：进成片的段按剪辑顺序排，anim film、注册.tsx 都读它（唯一顺序表）。纯数据。
 // 段键是永久身份（<章>-<段名>），目录名、Composition id、母版缓存都用它；核对段（键以 核对- 开头）放 核对/，不进章节编号。
 import type { ManifestEntry } from '@engine/段/清单条目.ts';
 import { manifestTools } from '@engine/段/清单工具.ts';
@@ -59,7 +59,7 @@ export const registration = makeRegistry({
 });
 `;
 
-export const indexTemplate = `import { registerRoot } from 'remotion';
+const indexTemplate = `import { registerRoot } from 'remotion';
 import { registration } from './注册.tsx';
 
 registerRoot(registration);

@@ -176,7 +176,7 @@ export const writeWater = (table: EntryTable, cm: Uint16Array, at0: number, bott
   }
 };
 // 网格抬的是列里最高的整格方块（真实方块表的 full），和认海底用的不透明度不是一回事：两头都是整格才记
-export const fullCube = (lib: FarVoxelLib, table: EntryTable, entry: number) => !!lib.blockTable.blockProps.full[table.stateVoxel[table.entryState[entry]!]!];
+const fullCube = (lib: FarVoxelLib, table: EntryTable, entry: number) => !!lib.blockTable.blockProps.full[table.stateVoxel[table.entryState[entry]!]!];
 
 /**
  * 父块连围边按世界坐标找真实子列；不能把一个子块的最外列复制成两列。每格照 Mipper 从 2×2×2 子格挑。

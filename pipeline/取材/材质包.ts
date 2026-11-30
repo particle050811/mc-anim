@@ -165,7 +165,7 @@ const runImageRender = (request: object, outDir: string): RenderResult => {
 };
 
 /** OptiFine、models、blockstates、shaders 这些兼容层不认的东西，按包列成警告 */
-export const warnings = (checks: HealthCheck[]) =>
+const warnings = (checks: HealthCheck[]) =>
   checks.flatMap((t) => {
     const w: string[] = [];
     if (t.pack_format != null && t.pack_format !== 15 && !/\b15\b/.test(JSON.stringify(t.supported_formats ?? ''))) w.push(`${t.name}：pack_format ${String(t.pack_format)}，不是 1.20.1 的 15，个别贴图可能改过名`);

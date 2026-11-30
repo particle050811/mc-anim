@@ -42,7 +42,7 @@ export class CheckReport {
 export const codeExtRegex = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 export const isTestOrDecl = (p: string) => /\.test\.[cm]?[jt]sx?$/.test(p) || /\.d\.[cm]?ts$/.test(p);
 /** 渲染代码所在的层（打进 Remotion 包的） */
-export const renderLayerPrefixes = ['engine/', '库/', '作品/'];
+const renderLayerPrefixes = ['engine/', '库/', '作品/'];
 export const isRenderCode = (p: string) => renderLayerPrefixes.some((x) => p.startsWith(x)) && codeExtRegex.test(p) && !isTestOrDecl(p);
 
 /**

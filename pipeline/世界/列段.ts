@@ -88,7 +88,7 @@ export const decodeColumnSegments = (gz: Uint8Array): UnpackedColumnSegmentRegio
 export const columnIndex = (rx: number, rz: number, x: number, z: number) => (z - 512 * rz) * 512 + (x - 512 * rx);
 
 /** 一列里 y 处的段下标；列没有数据或 y 出界返回 −1 */
-export const segAt = (r: UnpackedColumnSegmentRegion, col: number, y: number) => {
+const segAt = (r: UnpackedColumnSegmentRegion, col: number, y: number) => {
   const s = r.runStarts[col]!, e = r.runStarts[col + 1]!;
   if (s === e || y < r.yBottom || y > r.yTop) return -1;
   for (let k = s; k < e; k++) if (r.bottom[k]! <= y) return k;

@@ -21,7 +21,7 @@ const getGlyph = (ch: string): Glyph => {
   if (!g) throw new Error(`像素字（资产 字体/像素字）里没有「${ch}」：字幕用到的字要先取进点阵`);
   return g;
 };
-export const textWidth = (text: string) => [...text].reduce((a, ch) => a + getGlyph(ch).adv, 0);
+const textWidth = (text: string) => [...text].reduce((a, ch) => a + getGlyph(ch).adv, 0);
 
 // ---------- 样式 ----------
 const uiPictureHeightPx = 90;
@@ -35,10 +35,10 @@ const thinkButtonTop = (240 - 20 - 31 - 3) / 240;
 const baseColor: Rgba = [0, 0, 0, 0.5];
 const textColor: Rgba = [255, 255, 255, 1];
 
-export const subtitleScale = (pictureHeight: number) => pictureHeight / uiPictureHeightPx;
-export const maxScreenWidth = (aspectRatio = 16 / 9) => Math.floor(maxWidthRatio * uiPictureHeightPx * aspectRatio) - 1;
+const subtitleScale = (pictureHeight: number) => pictureHeight / uiPictureHeightPx;
+const maxScreenWidth = (aspectRatio = 16 / 9) => Math.floor(maxWidthRatio * uiPictureHeightPx * aspectRatio) - 1;
 
-export const subtitleBox = (text: string, subtitlePos: SubtitlePosition, pictureWidth: number, pictureHeight: number) => {
+const subtitleBox = (text: string, subtitlePos: SubtitlePosition, pictureWidth: number, pictureHeight: number) => {
   const s = subtitleScale(pictureHeight);
   const w = Math.round((margin + textWidth(text)) * s);
   const h = Math.round(boxHeight * s);
@@ -132,7 +132,7 @@ const pngChunk = (chunkType: string, payload: Buffer) => {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 };
-export const encodePng = (width: number, height: number, rgba: Buffer) => {
+const encodePng = (width: number, height: number, rgba: Buffer) => {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
@@ -156,20 +156,20 @@ const structParticles = new Set(['的', '地', '得']);
 const alphanumRe = /[A-Za-z0-9]/;
 const hanRe = /[㐀-鿿豈-﫿]/;
 
-export const syllableCount = (text: string) => {
+const syllableCount = (text: string) => {
   let n = 0;
   for (const ch of text) if (hanRe.test(ch)) n++;
   for (const word of text.match(/[A-Za-z]+/g) ?? []) n += (word.match(/[aeiouy]+/gi) ?? []).length || word.length;
   return n;
 };
 
-export const isPunctBreak = (text: string) => {
+const isPunctBreak = (text: string) => {
   const t = [...text];
   const last = t[t.length - 1]!;
   return last === ' ' || sentenceEndPunct.has(last) || midSentencePunct.has(last);
 };
 
-export const splitClauses = (text: string) => {
+const splitClauses = (text: string) => {
   const cs = [...text];
   const out: string[] = [];
   let cur = '';

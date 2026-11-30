@@ -23,7 +23,7 @@ export const releaseTableName = '随发布.toml';
 export type ReleaseManifest = { repo: string; label: string; segment: string[] };
 
 /** GitHub 一个 Release 附件要小于 2 GiB */
-export const attachmentLimitBytes = 2 * 1024 ** 3;
+const attachmentLimitBytes = 2 * 1024 ** 3;
 
 /** 随发布.toml：仓库 = "<owner>/<repo>"，标签 = "<tag>"，段 = [段键或章, …]（章写成字符串） */
 export const readReleaseManifest = (text: string): ReleaseManifest => {
@@ -179,7 +179,7 @@ export const packRelease = async (c: CheckContext, releaseTable: ReleaseManifest
 };
 
 /** Release 上已有的附件名；还没建这个 Release 是 null。gh 没装、没登录、连不上抛错 */
-export const listRemoteAttachments = (releaseLock: Pick<ReleaseLock, 'repo' | 'label'>): Set<string> | null => {
+const listRemoteAttachments = (releaseLock: Pick<ReleaseLock, 'repo' | 'label'>): Set<string> | null => {
   const viewResult = tryRun(['gh', 'release', 'view', releaseLock.label, '--repo', releaseLock.repo, '--json', 'assets', '--jq', '.assets[].name']);
   if (viewResult.exitCode === 0) return new Set(viewResult.stdout.split('\n').filter(Boolean));
   if (/release not found/i.test(viewResult.stderr)) return null;

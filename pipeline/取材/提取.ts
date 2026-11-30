@@ -32,10 +32,10 @@ export const jarPath = (q: SourcingManifest, id: string) => {
 };
 
 /** 产物清单、产物来源文件放在暂存目录外面，不混进「没登记成产物的文件」 */
-export const artifactManifestPath = (name: string) => dataPath('run', 'extract', '.产物清单', `${name}.json`);
-export const artifactSourcePath = (name: string) => dataPath('run', 'extract', '.产物来源', `${name}.json`);
+const artifactManifestPath = (name: string) => dataPath('run', 'extract', '.产物清单', `${name}.json`);
+const artifactSourcePath = (name: string) => dataPath('run', 'extract', '.产物来源', `${name}.json`);
 
-export const localExpand = (q: SourcingManifest, name?: string): ExpandEnv => ({
+const localExpand = (q: SourcingManifest, name?: string): ExpandEnv => ({
   ...(name ? { 产物清单: artifactManifestPath(name), 产物来源: artifactSourcePath(name) } : {}),
   jarPath: (id) => jarPath(q, id),
   prismData: config('prism数据'),
@@ -209,7 +209,7 @@ export const checkArtifacts = (q: SourcingManifest, es: SourcingEntry[], dir: st
 };
 
 /** 脚本写的产物来源（这条和它的前置），{暂存目录里的文件: [jar 路径…]}；没写的配方不在里面 */
-export const readArtifactSources = (q: SourcingManifest, e: SourcingEntry, seen = new Set<string>()): Record<string, string[]> => {
+const readArtifactSources = (q: SourcingManifest, e: SourcingEntry, seen = new Set<string>()): Record<string, string[]> => {
   if (seen.has(e.displayName)) return {};
   seen.add(e.displayName);
   const f = artifactSourcePath(e.displayName);

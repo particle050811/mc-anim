@@ -29,7 +29,7 @@ export type EditSet = {
 export class EditFileError extends Error {}
 
 /** 结构名 → 字节：asset:<id> 按资产锁取数据根；否则是相对 基目录 的路径 */
-export const structureBytes = (structNameOrPath: string, baseDir: string): Buffer => {
+const structureBytes = (structNameOrPath: string, baseDir: string): Buffer => {
   if (structNameOrPath.startsWith('asset:')) return fs.readFileSync(resolveAsset(structNameOrPath.slice(6), readAssetLock()).file);
   const f = path.resolve(baseDir, structNameOrPath);
   if (!fs.existsSync(f)) throw new EditFileError(`结构文件不存在：${f}`);

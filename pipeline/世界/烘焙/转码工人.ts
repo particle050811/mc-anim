@@ -20,7 +20,7 @@ export type TranscodeResult = {
   /** 可见变换：改了的区段、保真里原样的区段、各项换掉的格、核过网格的区段 */
   changedSectionCount: number; 保真段: number; filledCount: number; buriedCount: number; 核心边: number; meshCheckCount: number;
 };
-export const emptyResult = (fileName: string): TranscodeResult => ({ name: fileName, sections: 0, 旧字节: 0, 新字节: 0, cell: 0, 非空气格: 0, decodeMs: 0, changedSectionCount: 0, 保真段: 0, filledCount: 0, buriedCount: 0, 核心边: 0, meshCheckCount: 0 });
+const emptyResult = (fileName: string): TranscodeResult => ({ name: fileName, sections: 0, 旧字节: 0, 新字节: 0, cell: 0, 非空气格: 0, decodeMs: 0, changedSectionCount: 0, 保真段: 0, filledCount: 0, buriedCount: 0, 核心边: 0, meshCheckCount: 0 });
 
 const voxelLib = await loadVoxelLib();
 

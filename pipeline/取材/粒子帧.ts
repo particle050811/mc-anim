@@ -24,8 +24,8 @@ export const parseParticleName = (s: string): Particle => {
   return { namespaceName: a, name: b };
 };
 
-export const definitionPath = (p: Particle) => `assets/${p.namespaceName}/particles/${p.name}.json`;
-export const texturePath = (p: Particle) => `assets/${p.namespaceName}/textures/particle/${p.name}.png`;
+const definitionPath = (p: Particle) => `assets/${p.namespaceName}/particles/${p.name}.json`;
+const texturePath = (p: Particle) => `assets/${p.namespaceName}/textures/particle/${p.name}.png`;
 
 const globToRegExp = (s: string) => new RegExp(`^${s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')}$`);
 
@@ -97,12 +97,12 @@ export const listParticles = (sourceTable: SourceTable): string[] =>
   }).sort();
 
 /** 生成的文件放哪：定义在作品锁 → <作品根>/粒子帧/，在共用锁 → 库/粒子帧/ */
-export const particleFrameFile = (p: Particle, side: '共用' | '作品', codeRoot: string, workRoot: string) =>
+const particleFrameFile = (p: Particle, side: '共用' | '作品', codeRoot: string, workRoot: string) =>
   path.join(side === '作品' ? workRoot : path.join(codeRoot, '库'), '粒子帧', p.namespaceName, ...`${p.name}.ts`.split('/'));
 
-export const generatedHeader = '// anim extract --particle-frames 生成，别手改';
+const generatedHeader = '// anim extract --particle-frames 生成，别手改';
 
-export const particleFrameText = (particleName: string, definitionId: string, definitionSha: string, frames: string[]): string => {
+const particleFrameText = (particleName: string, definitionId: string, definitionSha: string, frames: string[]): string => {
   const unique = [...new Set(frames)];
   const importNames = new Map(unique.map((id, i) => [id, `frame${i}`]));
   return [
@@ -125,7 +125,7 @@ export const readGeneratedHeader = (text: string): { definition: string; sha: st
 };
 
 /** 定义 json 的 textures */
-export const readTextures = (bytesText: string, definitionId: string): string[] => {
+const readTextures = (bytesText: string, definitionId: string): string[] => {
   const j = JSON.parse(bytesText) as { textures?: unknown };
   if (!Array.isArray(j.textures) || !j.textures.length || !j.textures.every((t) => typeof t === 'string')) throw new Error(`${definitionId} 没有 textures（Provider 里程序画的粒子，没有贴图帧）`);
   return j.textures as string[];

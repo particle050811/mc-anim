@@ -84,7 +84,7 @@ export const dropPer10s = (curve: RetentionPoint[], startSec: number, endSec: nu
 };
 
 /** 留存曲线相邻两档的间隔（中位） */
-export const binWidth = (curve: RetentionPoint[]) => {
+const binWidth = (curve: RetentionPoint[]) => {
   const gaps = curve.slice(1).map((p, i) => p.sec - curve[i]!.sec).sort((a, b) => a - b);
   return gaps.length ? gaps[Math.floor(gaps.length / 2)]! : 0;
 };

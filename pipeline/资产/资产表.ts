@@ -6,7 +6,7 @@ import { parse } from 'smol-toml';
 import { codeRoot } from '../环境/路径.ts';
 import { isValidId, type AssetStorage } from './资产锁.ts';
 
-export const visibilityValues = ['公开', '提取', '发布', '私有'] as const;
+const visibilityValues = ['公开', '提取', '发布', '私有'] as const;
 export type Visibility = (typeof visibilityValues)[number];
 
 /** 登记在哪一侧：共用 = assets/registry/，作品 = <作品根>/资产表/ */

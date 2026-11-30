@@ -4,7 +4,7 @@ import type { VoxelLib } from '../体素库.ts';
 import type { SectionModel } from '../../../engine/voxel/区段模型.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 
-export const format5Side = 66;
+const format5Side = 66;
 const columnCount = format5Side * format5Side;
 type DecodeFn = (inPtr: number, inLength: number, tablePtr: number, workPtr: number, treeOff: number, cm: number, runOffset: number, countsOffset: number, idsOffset: number, runLengthsPtr: number, nz: number, paletteSize: number, L: number, pal: number, map: number, weights: number, scratch: number, classes: number, stride: number) => number;
 type SectionDecoder = (raw: Uint8Array, id: { L: number; i: number; j: number }) => SectionData;
