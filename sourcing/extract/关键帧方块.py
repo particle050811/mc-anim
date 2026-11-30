@@ -145,11 +145,22 @@ class TrackedPack(ResourcePack):
         return None
 
 
+def _alpha_info(im):
+    """贴图 alpha 统计：(最小 alpha, 是否存在 0 < alpha < 255 的真半透明像素)"""
+    raw = im.getchannel("A").tobytes()
+    return min(raw), any(0 < a < 255 for a in raw)
+
+
+def _face_corners(face):
+    """面四角坐标的无序集合，用于识别同位叠加面（如不透明主体表面贴一层半透明发光层）"""
+    return frozenset((face[6 + i], face[7 + i], face[8 + i]) for i in range(0, 12, 3))
+
+
 class BlockTable:
     def __init__(self, base=None):
         """base：(旧方块表 dict, 旧图集 Image)，增量时旧贴图照旧图集里的像素、旧号"""
         self.rp = TrackedPack([str(j) for j in JARS])
-        self.tex, self.tex_idx, self.tex_a = [], {}, []
+        self.tex, self.tex_idx, self.tex_a, self.tex_semi = [], {}, [], []
         self.part_cache = {}
         if base:
             table, strip = base
@@ -158,7 +169,9 @@ class BlockTable:
                 im = strip.crop((0, 16 * i, 16, 16 * i + 16))
                 self.tex_idx[key] = i
                 self.tex.append((key, im))
-                self.tex_a.append(im.getchannel("A").getextrema()[0])
+                min_a, has_semi = _alpha_info(im)
+                self.tex_a.append(min_a)
+                self.tex_semi.append(has_semi)
         g = Image.open(io.BytesIO(self.rp.read("assets/minecraft/textures/colormap/grass.png"))).convert("RGBA")
         self.colors = {"默认草": hexc(colormap_color(g, 0.5, 1.0)), "史莱姆": slime_colors(self.rp)}
         self.rp.used.clear()   # 上面读色图不算「用到」
@@ -173,7 +186,9 @@ class BlockTable:
         if im.width != 16: im = im.resize((16, 16), Image.BOX)
         self.tex_idx[key] = len(self.tex)
         self.tex.append((key, im))
-        self.tex_a.append(im.getchannel("A").getextrema()[0])
+        min_a, has_semi = _alpha_info(im)
+        self.tex_a.append(min_a)
+        self.tex_semi.append(has_semi)
         return self.tex_idx[key]
 
     def blockstate(self, name):
@@ -314,7 +329,19 @@ class BlockTable:
             if p[2] is not None: ao = p[2]
             translucent |= p[3] == "minecraft:translucent"
         if not parts: return None
-        alpha = min(self.tex_a[f[2]] for fs in parts for f in fs)
+        all_faces = [f for fs in parts for f in fs]
+        if translucent:
+            # 半透明层关闭 depthWrite 且双面绘制（engine/model/方块拼搭.tsx），整个方块只能进同一个渲染层。
+            # 部分模组方块写了 render_type = translucent，但贴图不含任何半透明像素（暮色沃土 uberous_soil、
+            # 未激活战利品台 trophy_pedestal[active=false]、匠魂魂玻璃板默认柱子），或只是在完全不透明主体上
+            # 同位叠了一层半透明发光花纹（暮色分解台 uncrafting_table、激活战利品台 trophy_pedestal[active=true]）；
+            # 若整块判成半透明，不透明主体不写深度会自身背面穿帮、后方半透明物直接透到脸上，因此留回原类别。
+            # 像匠魂灵液史莱姆块（ichor_slime）是半透明外壳包着不透明内芯，半透明面不与不透明面重合，不受此拦截。
+            semi_faces = [f for f in all_faces if self.tex_semi[f[2]]]
+            opaque_corners = {_face_corners(f) for f in all_faces if self.tex_a[f[2]] == 255}
+            if not semi_faces or (opaque_corners and all(_face_corners(f) in opaque_corners for f in semi_faces)):
+                translucent = False
+        alpha = min(self.tex_a[f[2]] for f in all_faces)
         cls = "translucent" if translucent else "cutout" if alpha < 128 else "solid"
         return {
             "类": cls,
@@ -606,8 +633,9 @@ def write_origin(a, T, files):
 
 
 def reclass_translucent(T, blocks):
-    """--重判类别：表里已有、照现在的规则（TRANSLUCENT、render_type）该是半透明却记成镂空、实心的状态，只改标志里的类（满、偏跟着清掉），
-    贴图号、面组号、图集不动。11-24 之前的表把染色玻璃记成了镂空（核对-体素教堂 粉色玻璃只剩边框）。改了的状态返回"""
+    """--重判类别：表里已有、照现在的规则（TRANSLUCENT、render_type，且不含半透明像素或仅在不透明主体同位叠层的不判）
+    该是半透明却记成镂空、实心的状态，只改标志里的类（满、偏跟着清掉），贴图号、面组号、图集不动。
+    11-24 之前的表把染色玻璃记成了镂空（核对-体素教堂 粉色玻璃只剩边框）。改了的状态返回"""
     out = []
     for s, v in blocks.items():
         if v[0] & 3 >= 2: continue
