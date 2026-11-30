@@ -1,6 +1,6 @@
 {
-  "lib": "私有",
-  "sha256": "623d259d573645515c1d442ce6c7c4415572d289b5ca82626ad3ddea458feaa2",
+  "lib": "store",
+  "sha256": "db6c346b54af26e029591de851b97aef9c3c3fc11610981bf19d9b10a63b8082",
   "size": 5805262,
   "suffix": ".json"
 }

@@ -899,18 +899,20 @@
 "贴图/物品/动力钻头" = "src/模型/物品/动力钻头.模型.png"
 
 # 体素世界的全局方块表（engine/voxel/真实方块表.ts 读的那份）。只增不改：输入是当前的表，旧方块的贴图号、面组号、顺序和图集像素原样留着，
-# 在后面追加 --状态表 / --结构 / --存档 里出现、表里还查不到的状态；没有可加的就原样拷出（现在就是这样，和锁一样）。
-# 全局表现在不加东西：图集多出一行，atlasUv 的分母跟着变，旧方块的 UV 浮点值不一样，4K 静帧有几百个像素不同（11-10 实测），
-# 所以各作品要的模组方块先走下面按作品的附加表；通用模组的方块攒一批再换进全局表（用户 11-10 定，docs/待办.md「方块表兼容任意模组」）。
+# 在后面追加 --状态表 / --结构 / --存档 里出现、表里还查不到的状态；没有可加的就原样拷出（重跑和锁逐字节一致）。
+# 通用模组（资源许可允许再分发：Goety、Alex 的洞穴、BOMD、星月核心等）和原版新状态按批并进全局表（11-30 已并第一批并 --重判类别，
+# 334 种真半透明方块改判半透明，7 种不透明主体误标 translucent 的留回原类）；作品专用、保留所有权益的方块留在按作品的附加表。
 # 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 docs/世界.md「给方块表加模组方块」
 [["sourcing"]]
 "displayName" = "关键帧方块"
-"requires" = ["client-1.20.1", "twilightforest", "iceandfire", "tconstruct", "mantle", "create", "quark", "zeta"]
+"requires" = ["client-1.20.1", "twilightforest", "iceandfire", "tconstruct", "mantle", "create", "quark", "zeta", "goety", "alexscaves", "bosses_of_mass_destruction", "celestial_core"]
 "publicVersion" = "不提取"  # 方块表.json 随仓库发（公开版.toml 第三方「体素方块表」），方块表.png 走「网格图集」
 "steps" = [
   ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/关键帧方块.py",
-    "--jar", "{jar:client-1.20.1,twilightforest,iceandfire,tconstruct,mantle,create,quark,zeta}",
+    "--jar", "{jar:client-1.20.1,twilightforest,iceandfire,tconstruct,mantle,create,quark,zeta,goety,alexscaves,bosses_of_mass_destruction,celestial_core}",
     "--基", "基/方块表.json", "基/方块表.png",
+    "--状态表", "{脚本}/../方块状态/通用模组.txt",
+    "--重判类别",
     "--来源", "{产物来源}"],
 ]
 ["sourcing"."input"]
@@ -934,8 +936,9 @@
 ["sourcing"."artifacts"]
 "数据/场景/关键帧/群系色" = "src/模型/场景/关键帧/群系色.json"
 
-# 作品 亚波伦不放水 的附加方块表：全局表 + 粉色教堂地上结构用到、全局表查不到的方块（Goety、Alex 的洞穴、BOMD、天体核心、灾变、妖怪归家、Prefab 和原版樱花系）。
-# 登记在作品资产表。灾变、妖怪归家、Prefab 的资源保留所有权益，原先按私有登记；用户 11-13 定全部公开，可见性改发布、随 Release 发（字节仍在 私有/ 库）。作品的 换用.toml 让本作品把全局表的两个 id
+# 作品 亚波伦不放水 的附加方块表：全局表 + 粉色教堂地上结构用到、保留所有权益的模组方块（灾变、妖怪归家、Prefab；
+# Goety、Alex 的洞穴、BOMD、星月核心和原版樱花系已在 11-30 并入全局表）。
+# 登记在作品资产表。灾变、妖怪归家、Prefab 的资源保留所有权益，原先按私有登记；用户 11-13 定全部公开，可见性改发布、随 Release 发。作品的 换用.toml 让本作品把全局表的两个 id
 # 换成这两件（pipeline/资产/资产锁.ts 套换用），别的作品还用全局表。输入是全局表：全局表换了要重跑，再 anim assets add … --replace
 [["sourcing"]]
 "displayName" = "方块附加-亚波伦不放水"
@@ -948,6 +951,7 @@
     "--jar", "{jar:client-1.20.1,twilightforest,iceandfire,tconstruct,mantle,create,quark,zeta,goety,alexscaves,bosses_of_mass_destruction,celestial_core,cataclysm,youkaishomecoming,prefab}",
     "--基", "基/方块表.json", "基/方块表.png",
     "--状态表", "{脚本}/../方块状态/粉色教堂-地上.txt",
+    "--重判类别",
     "--出", "附加",
     "--来源", "{产物来源}"],
 ]
