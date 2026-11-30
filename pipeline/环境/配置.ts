@@ -155,8 +155,6 @@ export const terrainRoot = () => dataPath('terrain');
 export const solveCacheDir = () => dataPath('cache', '求解');
 /** Remotion 的 public 目录：里面只放指向 terrain/、cache/求解/ 等的链接（见 pipeline/渲/public目录.ts） */
 export const publicDir = () => dataPath('run', 'public');
-/** manifest 里数据根下的路径：相对数据根的、绝对的都认 */
-export const underDataRoot = (p: string) => (path.isAbsolute(p) ? p : path.join(dataRoot(), ...p.split('/')));
 export const runDir = () => dataPath('run');
 /** Agent 的中间稿：run/草稿/<UTC 月日-时分>-工作-<主题>/（见 pipeline/预览/预览.ts） */
 export const draftRoot = () => dataPath('run', '草稿');

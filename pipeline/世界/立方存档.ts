@@ -20,7 +20,6 @@ const FULL_STATUS = 5;
 /** 地表以下没存的 cube 填什么 */
 const UNDERGROUND_FILL = 'minecraft:stone';
 
-export const cubicRegionFileName = (X: number, Y: number, Z: number) => `r.${X}.${Y}.${Z}.mcr3d`;
 export const parseCubicRegionFileName = (f: string) => {
   const m = /^r\.(-?\d+)\.(-?\d+)\.(-?\d+)\.mcr3d$/.exec(f);
   return m ? ([Number(m[1]), Number(m[2]), Number(m[3])] as const) : null;
