@@ -27,7 +27,7 @@ import { bossDeathOpacity } from '@库/特效/战利品箱碎裂.tsx';
 import { SPEAR_FIT } from '@库/物品/动力钻头.tsx';
 import { closeupBreakClockScale } from '@库/特效/方块破坏粒子.tsx';
 import type { SpearTube } from '@库/特效/方块飞溅.tsx';
-import { twilightLandmark } from '../../../地点/暮色新世界.tsx';
+import { twilightLandmark } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import debrisRaw from 'asset:碎块/镜头/6-1-5/碎块';
 import { toppleDuration, deathToFlatRatio, knockbackOffsetAt } from '@库/特效/生物死亡.tsx';
 

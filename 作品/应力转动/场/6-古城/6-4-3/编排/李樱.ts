@@ -1,9 +1,9 @@
 // 6-4-3 李樱：翻箱子 → 听到「哄」转身拔刀、居合挑箭 → 举刀戒备、抬头看碎石。
 import { type Key, sample, track } from '@engine/anim/anim.ts';
 import type { FigurePose } from '@库/角色/骨架.tsx';
-import { lootPose, yawTo } from '../../../../地点/古城4x/6-4-1/古城戏.ts';
+import { lootPose, yawTo } from '../../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import { chestArchery } from '../../../../地点/古城4x/布局.ts';
-import type { ChestOpening } from '../../../../地点/古城4x/6-4-1/古城画面.tsx';
+import type { ChestOpening } from '../../../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import * as geom from '../几何.ts';
 import { storySecAt } from './公用.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';

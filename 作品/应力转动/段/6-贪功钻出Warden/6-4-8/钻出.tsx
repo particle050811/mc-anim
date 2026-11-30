@@ -5,8 +5,8 @@ import { Warden } from '@库/生物/监守者.tsx';
 import { HuangPan, LiuXinzhong } from '../../../角色/追兵.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
-import { AncientCity4xCanvas } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
-import * as choreo from '../../../地点/古城4x/6-4-8/编排.ts';
+import { AncientCity4xCanvas } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
+import * as choreo from '../../../篇/古城寻卷/古城对峙/编排.ts';
 import { rad } from '@engine/core/数学.ts';
 
 // segSec：本段秒（6-4-7至9 的中间一截，见 ../6-4-7至9/）

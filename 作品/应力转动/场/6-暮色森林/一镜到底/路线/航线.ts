@@ -1,6 +1,6 @@
 // 规划航线：逐程求解（带求解缓存）、拼成整条按时间采样的航线，按路程查位置、速度、物理时刻，各处贯穿时刻。
 import { makeSolver, type LegSolution, type EndState } from '../航线求解.ts';
-import { isInTwilightLandmark, twilightTerrainKey, cruiseClearanceM, canopySurface } from '../../../../地点/暮色新世界.tsx';
+import { isInTwilightLandmark, twilightTerrainKey, cruiseClearanceM, canopySurface } from '../../../../地点/暮色新世界/暮色新世界.tsx';
 import { hash64, solverFingerprint, cachedSolve } from '@engine/core/求解缓存.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import * as castleChoreo from '../../6-1-9/编排.ts';

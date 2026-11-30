@@ -2,7 +2,7 @@
 import React from 'react';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { FlightView } from '../../../场/6-基地谋划/6-2-5/飞越主世界.tsx';
-import { segmentTable } from '../../../地点/边城/6-2-5/编排.ts';
+import { segmentTable } from '../../../篇/古城寻卷/边城出发/编排.ts';
 
 export const BorderTownAhead: React.FC = () => {
   const sec = useCurrentSec();

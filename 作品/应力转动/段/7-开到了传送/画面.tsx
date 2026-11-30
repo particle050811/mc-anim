@@ -10,7 +10,7 @@ import { useCurrentSec } from '@engine/段/时间.tsx';
 import { mouthAt } from '../../配音/口型.ts';
 import { ScenePicture } from '../../场/7-李樱撤离/7-2/画面.tsx';
 import { ChestScreen, chestWindowOverLid } from '@库/界面/箱子界面.tsx';
-import { G4 } from '../../地点/古城4x.tsx';
+import { G4 } from '../../地点/古城4x/古城4x.tsx';
 import { chest722 } from '../../地点/古城4x/布局.ts';
 import { CHEST } from '@库/物品/箱子.tsx';
 import { slotPos } from '@库/界面/箱子格子.ts';

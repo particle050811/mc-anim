@@ -10,7 +10,7 @@ import { DeflectView } from '../../../场/6-古城/6-4-3/画面.tsx';
 import { camera as camera643 } from '../../../场/6-古城/6-4-3/编排.ts';
 import { segTable, secFractional, cuts } from '../../../场/6-古城/6-4-3/时间线.ts';
 import { ChestScreen, chestWindowOverLid } from '@库/界面/箱子界面.tsx';
-import { G4 } from '../../../地点/古城4x.tsx';
+import { G4 } from '../../../地点/古城4x/古城4x.tsx';
 import { CHEST } from '@库/物品/箱子.tsx';
 import { chestArchery } from '../../../地点/古城4x/布局.ts';
 import { partStartSec } from './时间线.ts';

@@ -2,7 +2,7 @@
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import { defineTerrainView, type TerrainWorld } from '@engine/voxel/地形视图.ts';
-import { flightTerrainView } from '../../地点/飞行机位.ts';
+import { flightTerrainView } from '../../地点/主世界/飞行机位.ts';
 import { cameraRig, editNear, editPack, editTerrainDir, editFarM } from './地形.ts';
 import seg from './段.ts';
 

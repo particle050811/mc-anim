@@ -11,10 +11,10 @@ import { MagicShield } from '@库/特效/护盾术.tsx';
 import { Blastwave, CreeperHead, mortarTrailSmoke, mortarBlastParticles } from '@库/特效/苦力怕迫击炮.tsx';
 import { sonicBoomParticles } from '@库/特效/监守者音波.tsx';
 import { VanillaParticles, serverSendParticles, type ParticleSpawn } from '@库/特效/原版粒子.tsx';
-import { AncientCity4xCanvas, placedWoolThrough } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
-import { BowFans } from '../../../地点/古城4x/7-1/弓前风扇.tsx';
-import * as play from '../../../地点/古城4x/7-3/戏.ts';
-import * as timeline from '../../../地点/古城4x/7-3/时间线.ts';
+import { AncientCity4xCanvas, placedWoolThrough } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
+import { BowFans } from '../../../篇/古城寻卷/古城战局/弓前风扇.tsx';
+import * as play from '../../../篇/古城寻卷/墙头追逐/戏.ts';
+import * as timeline from '../../../篇/古城寻卷/墙头追逐/时间线.ts';
 import { rad } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

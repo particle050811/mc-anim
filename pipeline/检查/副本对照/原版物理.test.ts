@@ -13,7 +13,7 @@ const fallHeights = [0.3, 1, 2.5, 5, 23, 80];
 
 describe('原版下落正本和旧副本对得上', () => {
   it('6-3-2 的 fallTime（秒）= 落地刻 / 20', () => {
-    const fallTime = copyFn('作品/应力转动/地点/边城/6-3-2/编排.ts', 'fallTime', { tickSec: 1 / ticksPerSec }) as (h: number) => number;
+    const fallTime = copyFn('作品/应力转动/篇/古城寻卷/边城压路机/编排.ts', 'fallTime', { tickSec: 1 / ticksPerSec }) as (h: number) => number;
     for (const h of fallHeights) expect(fallTime(h)).toBeCloseTo(landTick(h) / 20, 12);
   });
   it('2-末地 的 原版下落（掉了多少格）= −下落高度', () => {

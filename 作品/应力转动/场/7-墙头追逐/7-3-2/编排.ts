@@ -1,10 +1,10 @@
 // 7-3-2 上塔：本段机位。戏全在 ../7-3/戏.ts（见 ../7-3/时间线.ts），从 7-3-1 第二炮出手切过来。
 //   镜 1 墙外（北边）高处往南看：第二炮炸在刚冒上墙头、站定蓄音爆的它身上，马再一跃上塔，它站着跟着马转。
 //   镜 2 它身后（西边）高处往东看：马落上塔顶，刘心忠回身甩第三炮，它边蓄边沿墙头冲向塔脚，切（7-3-3 从塔顶那头接着看它冲过来）。
-import * as timeline from '../../../地点/古城4x/7-3/时间线.ts';
-import { camPoses, addOffset, localSecAt, type ShotCam } from '../../../地点/古城4x/7-1/机位.ts';
-import * as play from '../../../地点/古城4x/7-3/戏.ts';
-import { G4 } from '../../../地点/古城4x坐标.ts';
+import * as timeline from '../../../篇/古城寻卷/墙头追逐/时间线.ts';
+import { camPoses, addOffset, localSecAt, type ShotCam } from '../../../篇/古城寻卷/古城战局/机位.ts';
+import * as play from '../../../篇/古城寻卷/墙头追逐/戏.ts';
+import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { lerpV } from '@engine/core/数学.ts';
 
 export const segmentId = '7-3-2' as const;

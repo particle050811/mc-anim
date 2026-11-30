@@ -9,15 +9,15 @@
 import { type Key, type VKey, sample, sampleV, track } from '@engine/anim/anim.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import type { FigurePose } from '@库/角色/骨架.tsx';
-import { G4 } from '../../../地点/古城4x坐标.ts';
-import { mixPose } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
+import { mixPose } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import { handoffs } from '../../../地点/古城4x/布局.ts';
 import { lookToward } from '../../../场/6-古城/6-4-6/走位.ts';
 import { τ647, durationSec647, huangPanPose, liuXinzhongPose, liuStompJump, huangFollowJump, fourthShriek, startSec647 } from '../../../场/6-古城/6-4-6/追兵.ts';
-import * as K648 from '../../../地点/古城4x/6-4-8/编排.ts';
+import * as K648 from '../../../篇/古城寻卷/古城对峙/编排.ts';
 import { lineTable } from '../../../配音/台词表.ts';
 import type { Cam } from '@engine/core/机位.ts';
-import type { LineAt } from '../../../地点/古城4x/6-4-1/古城戏.ts';
+import type { LineAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 
 export const durationSec = durationSec647;
 const lastSec = durationSec - 1 / 60; // 末帧（原来按 1/24 秒一格算，用户 11-16 定不留 1/24 秒的格）

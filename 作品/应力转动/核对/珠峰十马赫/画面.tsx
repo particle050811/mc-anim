@@ -13,8 +13,8 @@ import { coarseHeightAt } from '@engine/voxel/区段包.ts';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
-import { FlightFog, FlightRig, FlightSky, overworldShadowFar } from '../../地点/飞行镜头.tsx';
-import { SUN_OW_DIR } from '../../地点/主世界光照.tsx';
+import { FlightFog, FlightRig, FlightSky, overworldShadowFar } from '../../地点/主世界/飞行镜头.tsx';
+import { SUN_OW_DIR } from '../../地点/主世界/主世界光照.tsx';
 import { cameraAt, flightSpan, packName, packOrigin, terrainFarM } from './航线.ts';
 import { everestNear } from './地形视图.ts';
 

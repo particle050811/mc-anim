@@ -5,10 +5,10 @@
 //   拍 4 监守者东北贴地，它边走边拍，南台顶上的黄叛在后面放箭；拍 5 刘心忠身后，最后一只在远处被拍飞；收在刘心忠侧面，他喊、监守者朝他扑过来。
 // 打中定住 1 帧（用户 10-18「一帧差不多了吧」），不慢放（用户 10-18「我没有要求就别放慢」）。
 import type { V3 } from '@engine/model/parts.tsx';
-import * as play from '../../地点/古城4x/7-1/戏.ts';
-import * as timeline from '../../地点/古城4x/7-1/时间线.ts';
-import { buildSpeedRamp } from '../../地点/古城4x/7-1/变速.ts';
-import { buildCameraRig, type SpeedRampShot } from '../../地点/古城4x/7-1/变速段.tsx';
+import * as play from '../../篇/古城寻卷/古城战局/戏.ts';
+import * as timeline from '../../篇/古城寻卷/古城战局/时间线.ts';
+import { buildSpeedRamp } from '../../篇/古城寻卷/古城战局/变速.ts';
+import { buildCameraRig, type SpeedRampShot } from '../../篇/古城寻卷/古城战局/变速段.tsx';
 import { smoothstep01, lerpV } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

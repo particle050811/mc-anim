@@ -3,7 +3,7 @@ import React from 'react';
 import { useVideoConfig } from 'remotion';
 import { definePicture } from '@engine/段/段画面.tsx';
 import { useCurrentSec } from '@engine/段/时间.tsx';
-import { ScenePicture } from '../../地点/古城4x/7-1/画面.tsx';
+import { ScenePicture } from '../../篇/古城寻卷/古城战局/画面.tsx';
 import * as choreo from './编排.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';

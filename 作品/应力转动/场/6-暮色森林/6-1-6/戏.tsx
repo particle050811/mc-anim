@@ -3,7 +3,7 @@
 import React from 'react';
 import type { V3 } from '@engine/model/parts.tsx';
 import { Hydra, HYDRA, hydraParts } from '@库/生物/九头蛇.tsx';
-import { LandmarkPlacement } from '../../../地点/暮色新世界.tsx';
+import { LandmarkPlacement } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { ExplosionBurst, PoofBurst } from '@库/特效/生物死亡.tsx';
 import { Debris } from '@库/特效/烟尘.tsx';
 import * as choreo from './编排.ts';

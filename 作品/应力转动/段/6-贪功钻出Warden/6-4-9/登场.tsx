@@ -5,9 +5,9 @@ import React from 'react';
 import { useVideoConfig } from 'remotion';
 import { Warden } from '@库/生物/监守者.tsx';
 import { HuangPan, LiuXinzhong } from '../../../角色/追兵.tsx';
-import { AncientCity4xCanvas } from '../../../地点/古城4x/6-4-1/古城画面.tsx';
-import * as K648 from '../../../地点/古城4x/6-4-8/编排.ts';
-import * as choreo from '../../../地点/古城4x/6-4-9/编排.ts';
+import { AncientCity4xCanvas } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
+import * as K648 from '../../../篇/古城寻卷/古城对峙/编排.ts';
+import * as choreo from '../../../篇/古城寻卷/古城钻出/编排.ts';
 import { rad } from '@engine/core/数学.ts';
 
 // t：本段秒（6-4-7至9 的后一截，见 ../6-4-7至9/）

@@ -3,10 +3,10 @@ import type { SeqClock } from '@engine/core/拼段时序.ts';
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { overworldFarM } from '@engine/voxel/主世界地形.ts';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
-import { flightTerrainView } from '../../../地点/飞行机位.ts';
-import { SUN_OW_DIR } from '../../../地点/主世界日向.ts';
-import { fallTerrainWorld } from '../../../地点/边城/6-3-下坠/地形世界.ts';
-import * as choreo from '../../../地点/边城/6-2-5/编排.ts';
+import { flightTerrainView } from '../../../地点/主世界/飞行机位.ts';
+import { SUN_OW_DIR } from '../../../地点/主世界/主世界日向.ts';
+import { fallTerrainWorld } from '../../../篇/古城寻卷/边城下坠/地形世界.ts';
+import * as choreo from '../../../篇/古城寻卷/边城出发/编排.ts';
 
 export const flyoverNear = 0.02;
 // 6-2-5、6-2-6 是同一条航线上接着的两截

@@ -1,5 +1,5 @@
 // 站位（房间本地坐标）：桌子、桌上的东西、手里东西的握持点、接 6-4 首帧的人和指南针，以及走路的路线和距离曲线。
-import { BASE } from '../../../../地点/基地工坊.tsx';
+import { BASE } from '../../../../地点/基地/基地工坊.tsx';
 import * as K624 from '../../6-2-4/编排.ts';
 import { WalkPath } from '../动作.ts';
 import { cues } from './时间线.ts';

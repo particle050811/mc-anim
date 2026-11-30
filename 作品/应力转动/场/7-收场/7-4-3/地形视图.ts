@@ -1,7 +1,7 @@
 // 7-4-3 报告的地形视图（engine/voxel/地形视图.ts）：只有镜头 1 坑口挂地形（PursuerScene 停在 6-3-10 末帧、机位换成 坑口.ts 的），屋里那几镜窗外的边城是网格，不挂体素世界
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
-import { pursuerTerrainView } from '../../../地点/边城/6-3-8/地形视图.ts';
-import { lastSec as lastSec6 } from '../../../地点/边城/6-3-8/编排.ts';
+import { pursuerTerrainView } from '../../../篇/古城寻卷/边城追兵/地形视图.ts';
+import { lastSec as lastSec6 } from '../../../篇/古城寻卷/边城追兵/编排.ts';
 import * as choreo from './编排.ts';
 import * as pit from './坑口.ts';
 

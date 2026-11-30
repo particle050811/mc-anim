@@ -3,7 +3,7 @@ import { LevelParams, type RenderLevel } from '@engine/core/渲染级别.ts';
 import { twilightSunDir } from '@engine/light/光照配比.ts';
 import type { SeqClock } from '@engine/core/拼段时序.ts';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
-import { flightTerrainView } from '../../../地点/飞行机位.ts';
+import { flightTerrainView } from '../../../地点/主世界/飞行机位.ts';
 import { twilightViewParts } from '../../../地点/暮色新世界/地形世界.ts';
 import { farViewOf, twilightFarViewM, TWILIGHT_FAR_VIEW, type TwilightFarView } from '../../../地点/暮色新世界/超远景.ts';
 import { cameraAt, type Cam } from './镜头.ts';

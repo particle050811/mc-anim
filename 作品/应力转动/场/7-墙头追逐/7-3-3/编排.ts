@@ -5,12 +5,12 @@
 //   镜 2 塔顶东南、顺着击退的方向（音爆线在马后面）：马被冲得横滑到镜头跟前，他稳住、拨马朝东北一跃。
 //   镜 3 墙外大道南沿、落点西南（切在跃到半空）：马落到大道，从镜头跟前往东冲走，切。
 import type { V3 } from '@engine/model/parts.tsx';
-import { addOffset } from '../../../地点/古城4x/7-1/机位.ts';
-import { buildSpeedRamp } from '../../../地点/古城4x/7-1/变速.ts';
-import { buildCameraRig } from '../../../地点/古城4x/7-1/变速段.tsx';
-import * as play from '../../../地点/古城4x/7-3/戏.ts';
-import * as timeline from '../../../地点/古城4x/7-3/时间线.ts';
-import { G4 } from '../../../地点/古城4x坐标.ts';
+import { addOffset } from '../../../篇/古城寻卷/古城战局/机位.ts';
+import { buildSpeedRamp } from '../../../篇/古城寻卷/古城战局/变速.ts';
+import { buildCameraRig } from '../../../篇/古城寻卷/古城战局/变速段.tsx';
+import * as play from '../../../篇/古城寻卷/墙头追逐/戏.ts';
+import * as timeline from '../../../篇/古城寻卷/墙头追逐/时间线.ts';
+import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { smoothstep01, lerpV } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

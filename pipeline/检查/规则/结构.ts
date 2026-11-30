@@ -1,4 +1,4 @@
-// 结构：分层方向（engine ← 库 ← 作品公共 ← 场 ← 段 ← 注册.tsx）、作品不互引、段不互引、场只接上一场的 末态.ts、不许引 核对/、
+// 结构：分层方向（engine ← 库 ← 作品公共 ← 篇 ← 场 ← 段 ← 注册.tsx）、作品不互引、篇之间不许互引、段不互引、场只接上一场的 末态.ts、不许引 核对/、
 // pipeline 只 import 纯模块、渲染器取值只走统一入口、纯模块闭包无 react/three/remotion、getInputProps 只在 engine/段/设置.ts、渲染代码里不许有
 // Math.random、Date.now、相对路径引的资产、写死的路径或主机名；不许 import 地形版本表、不许读时刻的 依据。依赖边取自 esbuild metafile（真实打包用到的），不用文本 grep。
 // engine、库、作品下的测试不许引 pipeline（测试不在打包图里，单独解析源码查）。
@@ -11,17 +11,17 @@ import { dotPath, lineNo, parseSource, walk, ts } from '../语法.ts';
 import { basisKey } from '../../指纹/去依据.ts';
 import type * as assetDirModule from '../../../engine/core/资产目录.ts';
 
-type LayerName = 'engine' | '库' | '作品公共' | '场' | '段' | '注册' | '核对' | 'pipeline' | '其他';
+type LayerName = 'engine' | '库' | '作品公共' | '篇' | '场' | '段' | '注册' | '核对' | 'pipeline' | '其他';
 type PathLayer = { name: LayerName; key?: string };
 
 /** 级数小的在左边：只能往级数小（或相等）的方向 import */
-const layerRank: Partial<Record<LayerName, number>> = { engine: 0, 库: 1, 作品公共: 2, 场: 3, 段: 4, 注册: 5 };
+const layerRank: Partial<Record<LayerName, number>> = { engine: 0, 库: 1, 作品公共: 2, '篇': 3, 场: 4, 段: 5, 注册: 6 };
 
 export const layerOf = (p: string): PathLayer => {
   if (p.startsWith('engine/')) return { name: 'engine' };
   if (p.startsWith('库/')) return { name: '库' };
-  const m = /^作品\/[^/]+\/(场|段|核对)\/([^/]+)\//.exec(p);
-  if (m) return { name: m[1] as '场' | '段' | '核对', key: m[2] };
+  const m = /^作品\/[^/]+\/(篇|场|段|核对)\/([^/]+)\//.exec(p);
+  if (m) return { name: m[1] as '篇' | '场' | '段' | '核对', key: m[2] };
   if (/^作品\/[^/]+\/(注册\.tsx|index\.ts|动作体检\.ts)$/.test(p)) return { name: '注册' };
   if (p.startsWith('作品/')) return { name: '作品公共' };
   if (p.startsWith('pipeline/')) return { name: 'pipeline' };
@@ -37,7 +37,7 @@ const displayName = (l: PathLayer) => (l.key ? `${l.name}/${l.key}` : l.name);
 const ownerWork = (p: string) => /^作品\/([^/]+)\//.exec(p)?.[1];
 
 /**
- * 一条依赖边违反了哪条渲染层规则（作品不互引、不引核对、pipeline 只引纯模块、分层方向、段不互引、场只接上一场的末态），没有返回 null。
+ * 一条依赖边违反了哪条渲染层规则（作品不互引、不引核对、pipeline 只引纯模块、分层方向、篇不互引、段不互引、场只接上一场的末态），没有返回 null。
  * 结构规则拿 esbuild 的边（值导入）查；分层规则（分层.ts）拿只有类型的边再查一遍。typeOnly：pipeline 引 engine、库 的类型不算违规（类型不进 Node 执行的闭包），引作品的仍只许纯模块。
  */
 export const edgeIssue = (c: CheckContext, fromFile: string, target: string, sceneOrder: readonly string[] | null, typeOnly = false): string | null => {
@@ -61,13 +61,15 @@ export const edgeIssue = (c: CheckContext, fromFile: string, target: string, sce
   }
   if (b.name === 'pipeline' || (b.name === '其他' && codeExtRegex.test(target))) return `渲染代码不许 import 管线和工具代码：${fromFile} → ${target}`;
   if (a.name === '核对' || b.name === '其他') return null; // 核对可以引任何东西；其他 是进 Git 的数据文件（json）
-  if (a.name === '段' && b.name === '段' && a.key !== b.key) return `段不许引用别的段：${fromFile} → ${target}（两段共用的东西往下放到场或作品公共目录）`;
+  // 跨篇隔离：面向多集连载，不同篇的跨场剧情编排各自独立，跨篇共用的布景与资产必须下沉到作品公共/地点/或库/
+  if (a.name === '篇' && b.name === '篇' && a.key !== b.key) return `篇之间不许互引：${fromFile} → ${target}（跨篇共用请下沉到 作品公共/地点/ 或 库/）`;
+  if (a.name === '段' && b.name === '段' && a.key !== b.key) return `段不许引用别的段：${fromFile} → ${target}（两段共用的东西往下放到场、篇或作品公共目录）`;
   if (a.name === '场' && b.name === '场' && a.key !== b.key) {
     const prevScene = sceneOrder && a.key ? sceneOrder[sceneOrder.indexOf(a.key) - 1] : undefined;
     if (target === c.workPath(`场/${b.key}/末态.ts`) && prevScene === b.key) return null;
     return `场只许引用上一场的 末态.ts：${fromFile} → ${target}${prevScene ? `（上一场是 ${prevScene}）` : '（清单里排不出上一场）'}`;
   }
-  if (layerRank[b.name]! > layerRank[a.name]!) return `分层方向反了：${displayName(a)} 不能引用 ${displayName(b)}（${fromFile} → ${target}；只能 engine ← 库 ← 作品公共 ← 场 ← 段 ← 注册）`;
+  if (layerRank[b.name]! > layerRank[a.name]!) return `分层方向反了：${displayName(a)} 不能引用 ${displayName(b)}（${fromFile} → ${target}；只能 engine ← 库 ← 作品公共 ← 篇 ← 场 ← 段 ← 注册）`;
   return null;
 };
 
