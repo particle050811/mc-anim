@@ -92,7 +92,7 @@ export type MediaFile = {
 };
 export type WithReasons<T> = T & { reason: KeepReason[] };
 
-/** 渲染中途崩掉留下的临时文件（渲.ts 的 .渲染中-<pid>、母版.ts 原子写 的 .写入中-<pid>）；渲/母版占用.ts 的 .占用 和锁协议的旁文件（.占用.<pid>.主机 等）同样算：活着的挡住这个指纹，崩掉留下的超 1 天 gc 删 */
+/** 渲染中途崩掉留下的临时文件（渲.ts 的 .渲染中-<pid>、母版.ts 原子写 的 .写入中-<pid>）；.占用 锁残留同样算：活着的挡住这个指纹，崩掉留下的超 1 天 gc 删 */
 export const isTempName = (fileName: string) => /\.(渲染中|写入中|转码中)-\d+|\.占用(\.|$)/.test(fileName);
 const mediaNamePattern = /^([0-9a-f]{16})\.(mp4|wav)$/;
 /** 已退役 CRF1 时代旧母版（11-06 决策/0014 前）：只认 16 位指纹前缀的 .mkv / .x264.mkv */
@@ -392,7 +392,7 @@ export const isLockHeld = (lockPath: string, localHost: string): boolean => {
   if (!fs.existsSync(lockPath)) return false;
   const pid = holderPid(lockPath);
   if (pid === null) return true;
-  const host = holderHost(lockPath, pid);
+  const host = holderHost(lockPath);
   return (host !== null && host !== localHost) || processAlive(pid);
 };
 

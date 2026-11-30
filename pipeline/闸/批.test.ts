@@ -12,7 +12,7 @@ it('批短项不逐项交棒，120秒有等待者交棒；连贯不让，指令�
     const gate=openGateBatch({itemCount:2,...(coherent?{连贯:{why:'核对加载历史'}}:{})},e);
     let ticket='';
     await gate.runTask({},async()=>{now+=60_000;ticket=JSON.parse(fs.readFileSync(path.join(dir,'渲染.lock.信息.json'),'utf8')).ticket;});expect(fs.existsSync(path.join(dir,'渲染.lock'))).toBe(true);
-    const name=`${Date.now()+1}-${os.hostname().replace(/[^A-Za-z0-9._-]/g,'_')}-${process.ppid}`;const file=path.join(dir,'渲染.排队',name);fs.writeFileSync(file,String(process.ppid));
+    const name=`${Date.now()+1}-${os.hostname().replace(/[^A-Za-z0-9._-]/g,'_')}-${process.ppid}`;const file=path.join(dir,'渲染.排队',name);fs.writeFileSync(file,JSON.stringify({v:1,task:'wait',start:Date.now(),heartbeat:Date.now(),initiator:{pid:process.ppid},decl:{}}));
     await gate.runTask({},async()=>{now+=60_000;});expect(fs.existsSync(path.join(dir,'渲染.lock'))).toBe(coherent);fs.rmSync(file);gate.endedAt();return ticket;
   };
   await run(false);await run(true);

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { queueAcquire, passGate, passRenderGate, gateHeartbeat, ancestorLockEnv, type GateEnv } from './闸.ts';
 import { readSchedulerEvents } from './调度日志.ts';
 import { setOrder } from './票.ts';
+import { formatLock } from './锁.ts';
 let dir: string;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-底线-')); });
 afterEach(() => { fs.rmSync(dir, {recursive:true, force:true}); delete process.env[ancestorLockEnv]; });
@@ -53,7 +54,7 @@ const baseEnv = (): Partial<GateEnv> => ({ lockDir: dir, localHost: os.hostname(
 
 it('死锁 + 低内存 + 队首：不看准入就回收并清孤儿，3 秒内', async () => {
   const deadPid = spawnSync(process.execPath, ['-e', '0']).pid!;
-  fs.writeFileSync(lockPath(), `${deadPid}\n`);
+  fs.writeFileSync(lockPath(), formatLock(deadPid, os.hostname()));
   let cleanCount = 0, free = 10, firstRoundSec = -1;
   const startMs = performance.now(), hints: string[] = [];
   await passRenderGate(async () => {}, s => hints.push(s), { ...baseEnv(), readMemory: () => makeMemory(free), clearOrphans: () => { cleanCount++; return []; }, sleep: async () => {
@@ -70,10 +71,10 @@ it('死锁 + 低内存 + 队首：不看准入就回收并清孤儿，3 秒内',
 });
 
 it('排在后面的等待者也回收死锁，不靠队首', async () => {
-  fs.writeFileSync(lockPath(), `${spawnSync(process.execPath, ['-e', '0']).pid!}\n`);
+  fs.writeFileSync(lockPath(), formatLock(spawnSync(process.execPath, ['-e', '0']).pid!, os.hostname()));
   fs.mkdirSync(path.join(dir, '渲染.排队'));
   const frontTicketFile = path.join(dir, '渲染.排队', `000000000000001-${os.hostname().replace(/[^A-Za-z0-9._-]/g, '_')}-${process.ppid}`);
-  fs.writeFileSync(frontTicketFile, String(process.ppid));
+  fs.writeFileSync(frontTicketFile, JSON.stringify({ v: 1, task: 'front', start: Date.now(), heartbeat: Date.now(), initiator: { pid: process.ppid }, decl: {} }));
   let cleanCount = 0;
   await passRenderGate(async () => {}, () => {}, { ...baseEnv(), clearOrphans: () => { cleanCount++; return []; }, sleep: async () => {
     expect(fs.existsSync(lockPath())).toBe(false);
@@ -83,7 +84,7 @@ it('排在后面的等待者也回收死锁，不靠队首', async () => {
 });
 
 it('锁在活进程手里不算等内存：票不写字段、不告警；锁空才起算，再被占就结束', async () => {
-  fs.writeFileSync(lockPath(), `${process.ppid}\n`);
+  fs.writeFileSync(lockPath(), formatLock(process.ppid, os.hostname()));
   let now = Date.now(), loopCount = 0, free = 10;
   const hints: string[] = [], hasAlarm = () => hints.some(x => x.startsWith('告警'));
   await passRenderGate(async () => {}, s => hints.push(s), { ...baseEnv(), readMemory: () => makeMemory(free), nowMs: () => now, sleep: async () => {
@@ -99,7 +100,7 @@ it('锁在活进程手里不算等内存：票不写字段、不告警；锁空�
     if (loopCount === 6) {
       expect(c.等内存起).toBe(now);
       expect(c.stuckOn).toBe('内存');
-      fs.writeFileSync(lockPath(), `${process.ppid}\n`);
+      fs.writeFileSync(lockPath(), formatLock(process.ppid, os.hostname()));
     }
     if (loopCount === 7) {
       expect(c.等内存起).toBeUndefined();
@@ -123,7 +124,7 @@ it('票被旧内容盖掉，票主人下一轮补回；旧内容写回的残留�
   await passRenderGate(async () => {}, () => {}, { ...baseEnv(), readMemory: () => makeMemory(free), sleep: async () => {
     loopCount++;
     if (loopCount === 1) { startMs = readTicketContent().等内存起; expect(startMs).toBeGreaterThan(0); editTicket(c => { delete c.等内存起; delete c.stuckOn; }); }
-    if (loopCount === 2) { expect(readTicketContent()).toMatchObject({ 等内存起: startMs, stuckOn: '内存' }); fs.writeFileSync(lockPath(), `${process.ppid}\n`); }
+    if (loopCount === 2) { expect(readTicketContent()).toMatchObject({ 等内存起: startMs, stuckOn: '内存' }); fs.writeFileSync(lockPath(), formatLock(process.ppid, os.hostname())); }
     if (loopCount === 3) { expect(readTicketContent().stuckOn).toBeUndefined(); editTicket(c => { c.等内存起 = 1; c.stuckOn = '内存'; }); }
     if (loopCount === 4) { expect(readTicketContent().stuckOn).toBeUndefined(); expect(readTicketContent().等内存起).toBeUndefined(); fs.rmSync(lockPath()); free = 80; }
   } }, { kind: 'still' });

@@ -10,6 +10,8 @@ export type TicketContent = {
     task: string;
     /** 这一轮等待的起点；暂缓结束时重新起算，否则一恢复就按等了半小时告警。 */
     start: number;
+    /** 票主人最近一次刷新心跳的真实墙上时刻（毫秒），替代已退役的票文件 mtime 判活。 */
+    heartbeat?: number;
     initiator: Caller;
     decl: TaskDecl;
     原序?: string;
@@ -38,28 +40,29 @@ let seqIndex = 0;
 const lowPriorityBase = 800000000000000;
 export const isLowPriorityTicket = (t: Pick<Ticket, 'time'>) => t.time >= lowPriorityBase && t.time < 900000000000000;
 const isNormalTicket = (x: Ticket) => !x.name.startsWith('9') && !isLowPriorityTicket(x);
+/** 等待循环刷新票心跳的间隔（异机 60 秒判死，15 秒一刷留 4 倍余量，避免每秒原子重写） */
+export const ticketHeartbeatIntervalMs = 15_000;
 export const claimTicket = (dir: string, localHost: string, task: TaskInfo, now: number): Ticket => {
     fs.mkdirSync(dir, { recursive: true });
     seqIndex = Math.max(Date.now(), seqIndex + 1);
     const ticketName = `${String(task.decl.lowPriority ? lowPriorityBase + seqIndex : seqIndex).padStart(15, '0')}-${hostSlug(localHost)}-${process.pid}`;
-    const ticketContent: TicketContent = { v: 1, task: task.task, start: now, initiator: task.initiator, decl: task.decl };
+    const ticketContent: TicketContent = { v: 1, task: task.task, start: now, heartbeat: Date.now(), initiator: task.initiator, decl: task.decl };
     const file = path.join(dir, ticketName);
     writeJson(file, ticketContent);
     return { name: ticketName, file: file, content: ticketContent, pid: process.pid, host: hostSlug(localHost), time: Number(ticketName.split('-')[0]) };
 };
+/** 票存活判断：基于结构化 JSON 内容中的 heartbeat（旧协议的票文件 mtime 与纯 pid 票兼容已退役）；无效内容按死票清理。 */
 export const ticketAlive = (t: Ticket, localHost: string) => {
-    if (t.host === hostSlug(localHost))
-        return processAlive(t.pid) && (()=>{try{const m=fs.statSync(t.file).mtimeMs;return m>=Date.now()-os.uptime()*1000&&!pidReplaced(t.pid,m);}catch{return false;}})();
-    try {
-        return Date.now() - fs.statSync(t.file).mtimeMs < 60000;
-    }
-    catch {
+    if (!t.content)
         return false;
-    }
+    const beat = t.content.heartbeat ?? t.content.start;
+    if (t.host === hostSlug(localHost))
+        return processAlive(t.pid) && beat >= Date.now() - os.uptime() * 1000 && !pidReplaced(t.pid, beat);
+    return Date.now() - beat < 60_000;
 };
 export const setOrder = (t: Ticket, seqIndex: string) => {
     if (!t.content)
-        throw Error('旧票拒绝改名：旧代码不能重新找票；只能等或取消');
+        throw Error('票内容无效，拒绝改名');
     const newTicketName = `${seqIndex.padStart(15, '0')}-${t.host}-${t.pid}`, file = path.join(path.dirname(t.file), newTicketName);
     fs.renameSync(t.file, file);
     return { ...t, name: newTicketName, file: file, time: Number(seqIndex) };

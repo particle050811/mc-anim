@@ -8,7 +8,7 @@ import { enoughMemory, readMemory, readPressure, readingNote, coreCount, load1Mi
 import { holderPid, tryAcquire, releaseLock, processAlive, reclaimDeadLock, lockHeld } from './锁.ts';
 import { registerCleanup } from '../环境/收尾.ts';
 import { resolveSchedulerEnv, openTask, hasTask, cleanCrashed, type SchedulerEnv, type TaskDecl } from './任务.ts';
-import { claimTicket, listTickets, ticketAlive, type Ticket, requeueTail, setOrder, writeTicket, clearTaskTickets, recordOvertaken, isLowPriorityTicket } from './票.ts';
+import { claimTicket, listTickets, ticketAlive, ticketHeartbeatIntervalMs, type Ticket, requeueTail, setOrder, writeTicket, clearTaskTickets, recordOvertaken, isLowPriorityTicket } from './票.ts';
 import { writeJson, readJson, promptOnly } from './文件.ts';
 import { clearOrphans } from './孤儿.ts';
 import { readState, readOccupancy, waitAhead, queueOccupancy } from './看.ts';
@@ -202,12 +202,14 @@ export const queueAcquire = async (lockName: string, opts: QueueOptions = {}): P
                 writeTicketState(t);
                 logEvent('恢复', { cause: '暂缓到期回队尾' });
             }
-            try {
-                fs.utimesSync(t.file, new Date(), new Date());
-            }
-            catch {
+            if (!fs.existsSync(t.file)) {
                 await pause();
                 continue;
+            }
+            const realNow = Date.now();
+            if (realNow - (t.content!.heartbeat ?? 0) >= ticketHeartbeatIntervalMs) {
+                t.content!.heartbeat = realNow;
+                writeTicketState(t);
             }
             const liveTickets: Ticket[] = [];
             for (const q of listTickets(dir)) {

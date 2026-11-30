@@ -13,17 +13,18 @@ import {waitUntil} from './等.ts';
 import {openGateBatch,passGate,passRenderGate} from './闸.ts';
 import {judgeAlerts} from './告警.ts';
 import {writeDirective,routeYield,directiveFile,orderFile} from './指令.ts';
+import {formatLock} from './锁.ts';
 import {spawn,spawnSync} from 'node:child_process';
 let dir:string;beforeEach(()=>{dir=fs.mkdtempSync(path.join(os.tmpdir(),'anim-指令-'));});afterEach(()=>fs.rmSync(dir,{recursive:true,force:true}));
 const fakeMachine=()=>({load:0,cores:10,gate:10,pressure:1,free:0,compressed:0,swap:0,swapOut:0,GPU:0,thermal:0,disk:1e10,orphans:0,processes:''});
 const parseParams=(xs:string[]=[])=>parseArgs(xs,{value:['--why','--minutes','--pid','--file','--memory','--max-sec','--yield'],toggles:['--force','--orig-order','--kill-holder','--gate-empty','--undo']});
 const setup=()=>{const e=resolveSchedulerEnv({lockDir:dir});const task={task:'task',start:Date.now(),heartbeat:Date.now(),host:e.localHost,initiator:readCaller({},[],dir,false),decl:{kind:'still'}};const t=claimTicket(path.join(dir,'渲染.排队'),e.localHost,task,Date.now());return {e,t};};
-it('先后恢复放行取消都写决定+快照，缺原因用法错；旧票拒绝改名',()=>{
+it('先后恢复放行取消都写决定+快照，缺原因用法错；损坏票按死票拒绝改名',()=>{
   const {e,t}=setup(),o={state:()=>readState(e,fakeMachine,false),output:()=>{},kill:()=>{}};
   expect(()=>changeScheduler('first',t.name,parseParams(),e,o)).toThrow('必须带');
   for(const cmd of ['last','resume','first','release','cancel']){const name=listTickets(path.join(dir,'渲染.排队'))[0]!.name;const startMs=performance.now();changeScheduler(cmd,name,parseParams(['--why','测试']),e,o);expect(performance.now()-startMs).toBeLessThan(3000);}
   const rows=readSchedulerEvents(e.logDir).filter(x=>x.event==='决定');expect(rows).toHaveLength(5);expect(rows.every(x=>x.observed&&x.machine&&x.who)).toBe(true);
-  const q=listTickets(path.join(dir,'渲染.排队'))[0]!;fs.writeFileSync(q.file,String(process.pid));expect(()=>changeScheduler('first',q.name,parseParams(['--why','旧票']),e,o)).toThrow('旧票拒绝');
+  const q=listTickets(path.join(dir,'渲染.排队'))[0]!;fs.writeFileSync(q.file,String(process.pid));expect(()=>changeScheduler('first',q.name,parseParams(['--why','损坏票']),e,o)).toThrow('进程已不在');
 });
 it('放行只这一张越队且不删除前面的真活票',async()=>{
   const {e,t}=setup();const old=t.name.replace(/-\d+$/,`-${process.ppid}`);fs.renameSync(t.file,path.join(path.dirname(t.file),old));
@@ -76,8 +77,8 @@ it('后 先改名再写内容；写票不复活旧路径',()=>{
 
 const queue=()=>path.join(dir,'渲染.排队');
 const makeMemory=(n:number)=>({grandTotal:100,free:n,freePercent:n,swapTotal:0,swapUsed:0});
-const leaveTicket=(e:ReturnType<typeof resolveSchedulerEnv>,pid:number,task='别人的')=>{fs.mkdirSync(queue(),{recursive:true});const ticketName=`${String(Date.now()).padStart(15,'0')}-${hostSlug(e.localHost)}-${pid}`;fs.writeFileSync(path.join(queue(),ticketName),JSON.stringify({v:1,task: task,start:Date.now(),initiator:readCaller({},[],dir,false),decl:{kind:'still',segment:'甲段'}}));return ticketName;};
-const releaseLock=(pid:number,acquiredAt=Date.now())=>{fs.writeFileSync(path.join(dir,'渲染.lock'),`${pid}\n`);fs.writeFileSync(path.join(dir,'渲染.lock.信息.json'),JSON.stringify({pid,ticket:'锁票',task:'持锁的',initiator:{...readCaller({},[],dir,false),pid},decl:{kind:'render',segment:'乙段'},lockAcquiredAt: acquiredAt,heartbeat:Date.now(),frameTime:Date.now(),framesDone:0}));};
+const leaveTicket=(e:ReturnType<typeof resolveSchedulerEnv>,pid:number,task='别人的')=>{fs.mkdirSync(queue(),{recursive:true});const ticketName=`${String(Date.now()).padStart(15,'0')}-${hostSlug(e.localHost)}-${pid}`;fs.writeFileSync(path.join(queue(),ticketName),JSON.stringify({v:1,task: task,start:Date.now(),heartbeat:Date.now(),initiator:readCaller({},[],dir,false),decl:{kind:'still',segment:'甲段'}}));return ticketName;};
+const releaseLock=(pid:number,acquiredAt=Date.now(),lockTime=Date.now(),host=os.hostname())=>{fs.writeFileSync(path.join(dir,'渲染.lock'),formatLock(pid,host,lockTime));fs.writeFileSync(path.join(dir,'渲染.lock.信息.json'),JSON.stringify({pid,ticket:'锁票',task:'持锁的',initiator:{...readCaller({},[],dir,false),pid},decl:{kind:'render',segment:'乙段'},lockAcquiredAt: acquiredAt,heartbeat:Date.now(),frameTime:Date.now(),framesDone:0}));};
 const deadPid=99999997;
 const listDecisions=(e:ReturnType<typeof resolveSchedulerEnv>)=>readSchedulerEvents(e.logDir).filter(x=>x.event==='决定');
 const cancelEvents=(e:ReturnType<typeof resolveSchedulerEnv>)=>readSchedulerEvents(e.logDir).filter(x=>x.event==='取消');
@@ -148,7 +149,7 @@ it.skipIf(process.platform==='win32')('取消：pid 已换人（真进程，启�
     expect(killSpy).not.toHaveBeenCalled();expect(listDecisions(e).every(x=>String(x.result).includes('已换人'))).toBe(true);expect(listDecisions(e)).toHaveLength(2);expect(cancelEvents(e)).toHaveLength(0);
     fs.rmSync(f);
     // 锁也老了：算死，排队的下一个回收；复用它的进程不受影响。
-    releaseLock(c.pid!,Date.now()-3600_000);const oldDate=new Date(Date.now()-3600_000);fs.utimesSync(path.join(dir,'渲染.lock'),oldDate,oldDate);
+    releaseLock(c.pid!,Date.now()-3600_000,Date.now()-3600_000);
     expect(readState(e,fakeMachine,false).lockHolders[0]!.死).toBe(true);
     changeScheduler('cancel',`#${c.pid}`,parseParams(['--why','超时了','--kill-holder']),e,o);expect(lines.at(-1)).toContain('进程已不在');
     await passRenderGate(async()=>{},()=>{},{...e,readMemory:()=>null,readPressure:()=>1,readMachine:fakeMachine,clearOrphans:()=>[]},{kind:'still'});
@@ -220,7 +221,7 @@ it('读路径：死票死锁单独标记、不算占用、不当排队告警；�
   const alarmKinds=judgeAlerts(s,s.timestamp+3600_000).map(x=>x.type);expect(alarmKinds).toContain('持锁者死');expect(alarmKinds).not.toContain('排队长');expect(alarmKinds).not.toContain('小任务等待');
   let now=0;const schedClock=resolveSchedulerEnv({lockDir:dir,nowMs:()=>now}),hint=vi.fn();
   expect(await waitUntil(parseParams(['--gate-empty','--max-sec','90']),schedClock,{sleep:async ms=>{now+=ms;},提示: hint})).toBe(0);expect(now).toBe(30_000);expect(hint).not.toHaveBeenCalled();
-  fs.writeFileSync(path.join(dir,`渲染.lock.${deadPid+1}.主机`),'另一台\n');
+  fs.writeFileSync(path.join(dir,'渲染.lock'),formatLock(deadPid+1,'另一台'));
   expect(readState(e,fakeMachine,false).lockHolders[0]!.死).toBe(false);
 });
 it('等闸空到点说卡在谁',async()=>{
@@ -283,7 +284,7 @@ it('领票打印前面几张和约几分；没人挡不打印；暂缓提示带�
   const hints:string[]=[];
   await passRenderGate(async()=>{},s=>hints.push(s),{...schedEnv,sleep:async()=>{fs.rmSync(path.join(queue,newTicketName),{force:true});}});
   expect(hints[0]).toBe('渲染排队（前面 1 张，约1.5 分）');
-  const deferred:string[]=[];let loopCount=0;fs.writeFileSync(path.join(queue,newTicketName),'{}');
+  const deferred:string[]=[];let loopCount=0;fs.writeFileSync(path.join(queue,newTicketName),JSON.stringify({v:1,task:'前2',start:Date.now(),heartbeat:Date.now(),initiator:readCaller({},[],dir,false),decl:{kind:'still'}}));
   await passRenderGate(async()=>{},s=>deferred.push(s),{...schedEnv,sleep:async()=>{if(++loopCount===1){changeScheduler('last',listTickets(queue).find(x=>x.pid===process.pid)!.name,parseParams(['--why','让产出先走','--minutes','0.001']),e,{state:()=>readState(e,fakeMachine,false),output:()=>{}});fs.rmSync(path.join(queue,newTicketName));}await new Promise(r=>setTimeout(r,20));}});
   expect(deferred.some(x=>/暂缓至 \S+：让产出先走/.test(x))).toBe(true);
 });

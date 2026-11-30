@@ -49,7 +49,7 @@ it('低优先的批：有普通票在等，项间马上让开（不等满 120 �
     });
     expect(ticket.startsWith('8')).toBe(true);
     const file = path.join(dir, '渲染.排队', waitingTicket);
-    fs.writeFileSync(file, String(process.ppid));
+    fs.writeFileSync(file, JSON.stringify({ v: 1, task: 'wait', start: Date.now(), heartbeat: Date.now(), initiator: { pid: process.ppid }, decl: {} }));
     await gate.runTask({}, async () => {
       now += 10_000;
     });

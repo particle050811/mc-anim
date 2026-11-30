@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fingerprintHistory } from '../渲/母版.ts';
+import { formatLock } from '../闸/锁.ts';
 import { sampleKey, approvalText, readApproval, type ApprovalRecord } from '../验收/认可.ts';
 import { addCurrentFingerprints } from './当前指纹.ts';
 import { runReclaim, defaultDays, cacheKnownNames, runKnownNames, reportOnlyDirs, planFrameCheckImages, type ReclaimPlan } from './计划.ts';
@@ -344,10 +345,10 @@ describe('地形暂存', () => {
   it('锁有活着的持有者的留；1 天内动过的留；别的（烘焙中断留下的）删；.lock 文件不算目录', () => {
     writeFile('run/暂存/terrain/甲/a.bin', 'x', now - 3 * dayMs);
     writeFile('run/暂存/terrain/乙/a.bin', 'x', now - 3 * dayMs);
-    writeFile('run/暂存/terrain/乙.写入.lock', `${process.pid}\n`);
+    writeFile('run/暂存/terrain/乙.写入.lock', formatLock(process.pid, '本机'));
     writeFile('run/暂存/terrain/丙/a.bin', 'x', now - 3600 * 1000);
     writeFile('run/暂存/terrain/丁/a.bin', 'x', now - 3 * dayMs);
-    writeFile('run/暂存/terrain/丁.写入.lock', '999999999\n');
+    writeFile('run/暂存/terrain/丁.写入.lock', formatLock(999999999, '本机'));
     const r = planStaging(scanStaging(path.join(root, 'run', '暂存', 'terrain'), '本机'), now);
     const reasonsByName = Object.fromEntries(r.map((e) => [e.name, e.reason.map((x) => x.type).join(',')]));
     expect(reasonsByName).toEqual({ 甲: '', 乙: '在用', 丙: '近期', 丁: '' });
