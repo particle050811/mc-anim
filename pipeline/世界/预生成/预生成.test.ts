@@ -14,12 +14,13 @@ describe('预生成范围', () => {
     expect(rectChunkBox({ name: 'a', shape: '矩形', center: [-1, 17.5], halfSide: [1, 17] })).toEqual({ cx0: -2, cx1: 0, cz0: -1, cz1: 3 });
   });
 
-  it('主世界-116 三块：岛、边城的区块数，航线走廊的区块列表和旧项目 主世界范围.py csv 逐字节一样', () => {
+  it('主世界-116 四块：岛、边城、起点岛（区块表）的区块数，航线走廊的区块列表和旧项目 主世界范围.py csv 逐字节一样', () => {
     const ps = pregenPlans(readDecl('主世界-116'));
     expect(ps.map((p) => [p.tile.name, p.chunkCount])).toEqual([
       ['岛', 321 * 321],
       ['边城', 385 * 385],
       ['航线', 318710],
+      ['起点岛', 29169],
     ]);
     const plan = ps[2]!;
     // 旧项目 game/取材服务端-主世界/config/chunky/mcai-d56cda699c.csv（10-05 预生成航线用的那份）的 sha256
@@ -27,6 +28,9 @@ describe('预生成范围', () => {
     // 选区和旧任务文件 config/chunky/tasks/minecraft/overworld.properties 记的一样
     expect(plan.selection).toEqual({ shape: 'square', center: [24648, -5336], halfSide: [12608, 12608] });
     expect(enclosingSquare(plan.chunks!)).toEqual({ center: [24648, -5336], halfSide: 12608 });
+    const startIsland = ps[3]!;
+    expect(startIsland.pattern).toBe('csv');
+    expect(startIsland.chunks).toHaveLength(29169);
   });
 });
 
