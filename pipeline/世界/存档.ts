@@ -33,7 +33,7 @@ export const parseRegionFileName = (f: string) => {
 };
 
 /** 区域文件里的区块：[区域里的 cx、cz（0～31）, 区块 NBT]，只读偏移表里登记了的；只要 给了就只解这几个（下标 cz·32 + cx） */
-export function* iterChunks(data: Buffer, file: string, wanted?: ReadonlySet<number>) {
+function* iterChunks(data: Buffer, file: string, wanted?: ReadonlySet<number>) {
   if (data.length < 8192) return; // 游戏刚建出来还没写入的空区域文件
   for (let i = 0; i < 1024; i++) {
     if (wanted && !wanted.has(i)) continue;

@@ -23,7 +23,7 @@ export const comparisonRows = (a: MatchedRow, b: MatchedRow): ComparisonRow[] =>
 };
 export const pickBothDropped = (rows: ComparisonRow[], n = 5) => rows.filter((r) => r.比[0] > 1 && r.比[1] > 1).sort((p, q) => Math.min(...q.比) - Math.min(...p.比)).slice(0, n);
 export const pickBothRetained = (rows: ComparisonRow[], n = 5) => rows.filter((r) => r.比[0] < 1 && r.比[1] < 1).sort((p, q) => Math.max(...p.比) - Math.max(...q.比)).slice(0, n);
-export const inconsistent = (rows: ComparisonRow[], n = 5) => rows.filter((r) => (r.比[0] - 1) * (r.比[1] - 1) < 0).sort((p, q) => Math.abs(q.比[0] - q.比[1]) - Math.abs(p.比[0] - p.比[1])).slice(0, n);
+const inconsistent = (rows: ComparisonRow[], n = 5) => rows.filter((r) => (r.比[0] - 1) * (r.比[1] - 1) < 0).sort((p, q) => Math.abs(q.比[0] - q.比[1]) - Math.abs(p.比[0] - p.比[1])).slice(0, n);
 
 const rowText = (r: ComparisonRow, platformNames: [string, string]) => `${r.segment.serial} ${r.segment.name}（${platformNames[0]} ${percent(r.value[0])}、平均的 ${r.比[0].toFixed(1)} 倍${r.unitNames[0] ? `，按 ${r.unitNames[0]} 合组` : ''}；${platformNames[1]} ${percent(r.value[1])}、${r.比[1].toFixed(1)} 倍）`;
 

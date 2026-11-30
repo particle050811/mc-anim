@@ -16,7 +16,7 @@ import { loadWorkSource } from './作品源.ts';
 /** manifest.json 里用到的几项（拼成片.ts 写的 v4） */
 export type FilmManifest = { work: string; name: string; fps: number; totalFrameCount: number; code: { commit: string; dirty: boolean } | null; trial?: unknown; frames?: unknown; segment: { key: string; frameCount: number; filmStartFrame: number }[]; file: { film: string } };
 
-export const readManifest = (dir: string): FilmManifest | null => {
+const readManifest = (dir: string): FilmManifest | null => {
   const f = path.join(dir, 'manifest.json');
   return fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as FilmManifest) : null;
 };
@@ -51,7 +51,7 @@ const sampleHash = (file: string) => {
 };
 
 /** 发布夹的 mp4 出自哪个交付夹：交付/<作品>/ 下字节一样的成片 */
-export const findSourceDelivery = (video: string, work: string): string | null => {
+const findSourceDelivery = (video: string, work: string): string | null => {
   const root = deliveryRoot(work);
   if (!fs.existsSync(root)) return null;
   const size = fs.statSync(video).size;

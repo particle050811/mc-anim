@@ -10,7 +10,7 @@ import { expandArtifacts, type SourcingManifest, type Step } from './清单.ts';
 type Vec3 = [number, number, number];
 export type MeshHeader = { dim: string; from: Vec3; to: Vec3; origin: Vec3; markers?: Record<string, unknown>; 取材?: { 参数?: Record<string, unknown> } };
 
-export const noReExtractReason =
+const noReExtractReason =
   '步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）';
 
 /** 一块网格：基 id（网格/<名>）、头、产物（id → 暂存目录里的文件）、属于哪一侧的锁 */
@@ -19,7 +19,7 @@ export type PendingMesh = { meshName: string; 头: MeshHeader; artifacts: Record
 const headIdPattern = /^(网格\/.+)\/头$/;
 
 /** 配方里已经产出的 id（通配按锁展开） */
-export const recipeOutputIds = (q: SourcingManifest, assetLock: AssetLock) => new Set([...q.entryMap.values()].flatMap((e) => expandArtifacts(e.artifacts, assetLock).对.map(([id]) => id)));
+const recipeOutputIds = (q: SourcingManifest, assetLock: AssetLock) => new Set([...q.entryMap.values()].flatMap((e) => expandArtifacts(e.artifacts, assetLock).对.map(([id]) => id)));
 
 /** mcai mesh 的 out（不带扩展名）：照资产表 旧路径（参考模型库/<out>.json）；没有就 src/模型/场景/<名，/ 换 ->.网格 */
 export const meshOutput = (meshName: string, oldPath?: string) => {
@@ -94,7 +94,7 @@ export const groupMeshes = (meshes: readonly PendingMesh[], existingNames: Reado
 const quote = (s: string) => JSON.stringify(s);
 
 /** 一条配方的 TOML 文本（和 extract.toml 里手写的同一种写法） */
-export const meshRecipeText = (groupName: string, meshes: readonly PendingMesh[]) => {
+const meshRecipeText = (groupName: string, meshes: readonly PendingMesh[]) => {
   const work = meshes[0]?.work;
   const lines = [
     '[["sourcing"]]',

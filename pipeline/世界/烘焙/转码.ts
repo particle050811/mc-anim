@@ -5,6 +5,7 @@
 //   现行格式的包转出来和拿同一个存档重新 anim world bake 字节相同（区段先后、包.json 的写法都一样）；
 //   格式 1～3 的旧包（32×32 区段）由 区段源.ts 拼成 64×64，k底 以下多一截填充方块，和直接烘不逐字节一样，但格子在旧区段存到的范围里逐格相同。
 import fs from 'node:fs';
+import os from 'node:os';
 import { modelBytes, modelFileName } from '../../../engine/voxel/区段模型.ts';
 import { trainPackModel } from './模型.ts';
 import path from 'node:path';
@@ -20,11 +21,15 @@ import { openSectionSource } from './区段源.ts';
 import { packMapsEqual, readPackDoc, writePackDoc, type PackDoc } from './包信息.ts';
 import type { TranscodeJob, TranscodeResult } from './转码工人.ts';
 
+/** 默认工作线程数：留 2 核给系统和交互，最少 1 线程（烘焙预读、定稿转码、anim world transcode 共用） */
+export const defaultThreads = () => Math.max(1, os.availableParallelism() - 2);
+
 const runWorkers = async (jobs: TranscodeJob[], threads: number, onProgress: (done: number, total: number) => void) => {
   const remaining = [...jobs], results: TranscodeResult[] = [], workers: Worker[] = [];
+  const workerCount = Math.min(Math.max(1, Math.trunc(threads)), jobs.length);
   try {
     await Promise.all(
-      Array.from({ length: Math.min(threads, jobs.length) }, () =>
+      Array.from({ length: workerCount }, () =>
         new Promise<void>((resolve, reject) => {
           const w = new Worker(new URL('./转码工人.ts', import.meta.url));
           workers.push(w);
@@ -57,7 +62,7 @@ const sumResults = (results: TranscodeResult[]) => {
 };
 
 /** 包.json 的 可见：做过可见变换的包记着按什么做的（可见.ts 的 可见记录）；没有 = 原样。各格式都在 包.json 里 */
-export const readVisibleRecord = (dir: string) => (JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { visible?: VisibleRecord }).visible ?? null;
+const readVisibleRecord = (dir: string) => (JSON.parse(fs.readFileSync(path.join(dir, '包.json'), 'utf8')) as { visible?: VisibleRecord }).visible ?? null;
 
 /** 拼旧区段时 k底 以下补的方块：跟可见变换的填充（世界声明），没有声明用石头 */
 const legacyFill = (visible: VisibleSettings | null) => visible?.fillBlock ?? 'minecraft:stone';
@@ -69,7 +74,7 @@ const sideFiles = (dir: string) => {
 };
 
 /** 旧目录（格式 1～7）→ 新目录（现行格式）：块文件、包.json、粗图、缺失.tsv，区段重编码。给了 可见 就过可见变换，训练也拿变换后的格子学，包.json 记下 可见 */
-export const transcodeDir = async (oldDir: string, newDir: string, threads: number, onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null) => {
+export const transcodeDir = async (oldDir: string, newDir: string, threads: number = defaultThreads(), onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null) => {
   const voxelLib = await loadVoxelLib();
   const t0 = performance.now();
   const source = openSectionSource(voxelLib, oldDir, legacyFill(visible));

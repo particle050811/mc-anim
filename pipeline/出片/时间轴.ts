@@ -10,8 +10,8 @@ import { segPlayPlan } from '../../engine/段/放法.ts';
 import { endGain, seamSegOf, seamStatus } from '../段框架/声音接缝.ts';
 import type { SourceSeg, WorkSource } from './作品源.ts';
 
-export const timelineFormat = 'mc-anim-timeline';
-export const timelineVersion = 1;
+const timelineFormat = 'mc-anim-timeline';
+const timelineVersion = 1;
 /** 成片 mp4 旁边的时间轴文件名：去掉扩展名 + .时间轴.json */
 export const timelineFileName = (video: string) => `${video.replace(/\.[^./\\]+$/, '')}.时间轴.json`;
 
@@ -63,11 +63,11 @@ export type FilmTimeline = {
 
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
 const toDb = (g: number) => (g > 0 ? Math.round(20 * Math.log10(g) * 1e3) / 1e3 : null);
-export const audioKind = (asset: string, line: boolean): AudioKind => (line ? '台词' : asset.startsWith('配乐/') ? '配乐' : '音效');
+const audioKind = (asset: string, line: boolean): AudioKind => (line ? '台词' : asset.startsWith('配乐/') ? '配乐' : '音效');
 
 /** 段里哪几条 cue 是场声音切进来的：按场时间线的 声音 名单和段的声音表重切一遍，对上起秒、长秒的就是（不往 cue 上加字段：engine 进段指纹，加了全片过期）。
  *  声音表里缺这件的（不该有），退回只按名、资产认 */
-export const sceneSoundCues = (seg: SourceSeg, timeline: WorkSource['timelines'][string] | undefined): Map<AssetCue, string> => {
+const sceneSoundCues = (seg: SourceSeg, timeline: WorkSource['timelines'][string] | undefined): Map<AssetCue, string> => {
   const out = new Map<AssetCue, string>();
   const window = seg.def.sceneWindow;
   if (!window || !timeline?.sound?.length) return out;
@@ -101,8 +101,8 @@ const linePlays = (def: SegmentDef, table: SoundTable | null) => {
 };
 
 /** 认「接着放」的余量：成片起点差（秒保留 6 位、段长整帧，差不到 1 毫秒）、文件位置差（入点 + 长 × 速率的取整误差） */
-export const joinGapSec = 1e-3;
-export const joinFileTolSec = 2e-3;
+const joinGapSec = 1e-3;
+const joinFileTolSec = 2e-3;
 
 /** 一截放完停在文件第几秒：入点 + 长 × 速率；循环的、知道文件长的绕回去 */
 const fileEnd = (a: TimelineAudio) => {

@@ -24,7 +24,7 @@ export const checkLegacySegStartSec = (legacySegs: readonly { key: string; start
 export const usesContinueOldSeg = (source: string) => /\bcontinueOldSeg\(/.test(source);
 
 /** continueOldSeg 做的场时间线（场/<场键>/时间线.ts）：抄的老段段长、场、画幅要和老段的 段.ts 对得上（老段不改，对不上多半是手改了时间线），起秒不重叠 */
-export const checkLegacySegContinuity = async (c: CheckContext, report: CheckReport, segments: readonly SegItem[]) => {
+const checkLegacySegContinuity = async (c: CheckContext, report: CheckReport, segments: readonly SegItem[]) => {
   const timelineFiles = c.workFiles().filter((p) => p.startsWith(c.workPath('场/')) && /\/场\/[^/]+\/时间线\.ts$/.test(p) && usesContinueOldSeg(c.读(p)));
   for (const p of timelineFiles) {
     const r = await c.loadModule(p);

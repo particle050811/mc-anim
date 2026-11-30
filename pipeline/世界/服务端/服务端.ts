@@ -14,10 +14,10 @@ import { config, isMac, isWindows } from '../../环境/配置.ts';
 import { processAlive } from '../../闸/锁.ts';
 
 /** 日志里出现这些就是数据包没读进来（专用服务端读数据包出错会自己退出，这里把原因摆出来） */
-export const FATAL_LINES = ['Failed to load datapacks', 'Registry loading errors', 'Failed to load registries', 'Errors in element', 'Unknown registry key in', 'Safe mode active'];
+const FATAL_LINES = ['Failed to load datapacks', 'Registry loading errors', 'Failed to load registries', 'Errors in element', 'Unknown registry key in', 'Safe mode active'];
 const CRASH_LINE = 'This crash report has been saved to';
 const STOP_ERROR_LINE = 'Exception stopping the server';
-export const STOP_TIMEOUT_SEC = 300;
+const STOP_TIMEOUT_SEC = 300;
 
 /**
  * 中文 Windows 上 JVM 默认编码是 GBK：管道里的中文（数据包名、模组的话）这边按 UTF-8 解成乱码，核对启用包、核对启动日志都对不上；
@@ -45,7 +45,7 @@ export const startArgs = (serverDir: string, loaderVersion?: string): string[] =
   throw new Error(`${serverDir} 认不出是什么服务端（没有 Forge、NeoForge 的 libraries，也没有 server.jar）`);
 };
 
-export const freePort = () =>
+const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const s = net.createServer();
     s.unref();

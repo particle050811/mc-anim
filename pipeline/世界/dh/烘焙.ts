@@ -32,6 +32,8 @@ export type DhBakeParams = {
   visible?: VisibleSettings | null;
   /** 最粗一级（包.json 的 coarsestLevel），不给 = defaultCoarsestLevel */
   coarsestLevel?: number;
+  /** 定稿转码的工作线程数；不给按 CPU 核数并发 */
+  threads?: number;
 };
 
 const coarseCellMeters = 64; // 粗高度图一格 = 第 0 级一个区段：各级区段有没有数据都能从它判
@@ -286,5 +288,5 @@ export const bakeDh = async (p: DhBakeParams): Promise<BakeResult & { sectionCou
     coarsestLevel,
     maps: { coarse: { cell: coarseCellMeters, x0: coarseX0, y0: coarseY0, nx: coarseNx, ny: coarseNy, height: coarseHeights }, splittable: splittableInfo },
   };
-  return { ...(await finishPack({ staged, outDir, pack, entryTable, writer, lib: voxelLib, visible: p.visible, log: p.log })), sectionCounts };
+  return { ...(await finishPack({ staged, outDir, pack, entryTable, writer, lib: voxelLib, visible: p.visible, threads: p.threads, log: p.log })), sectionCounts };
 };

@@ -38,7 +38,7 @@ const truePeakLimit = -1;
 const sampleRate = 48000;
 
 /** 试看片的草稿夹：Agent 自己看、也拿来给用户比的中间稿，不进 交付/（CLAUDE.md：工作- 开头写到 run/草稿/） */
-export const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
+const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
 
 /** trial：试看出片（出片/试看.ts），frames 是段内输出帧号的闭区间、只配一段；backend 默认真的（渲/后端.ts），测试传假的 */
 export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLevel; name: string; bounds: string[]; rerender?: boolean; shareVersion?: boolean; trial?: { frames?: [number, number] }; runRecord: RunRecord; backend?: RenderBackend }) => {

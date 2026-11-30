@@ -29,7 +29,7 @@ export const recordCovers = (a: VisibleRecord, b: VisibleRecord) => a.fill === b
 export type CellGrid = { id: { L: number; i: number; j: number }; kBottom: number; nz: number; cm: Uint16Array; palette: number[]; fullMask: Uint8Array; stone: number; width?: number };
 
 /** 状态号 → 整格（满）、挡面掩码（罩：1 整格、2 树叶、4 水这一层，网格.ts 只拿它剔核心边的面） */
-export const stateTable = (voxelLib: VoxelLib, info: Pick<PackageInfo, 'state' | 'biome'>) => {
+const stateTable = (voxelLib: VoxelLib, info: Pick<PackageInfo, 'state' | 'biome'>) => {
   const value = voxelLib.sectionPack.buildPackTables(info).value, { full, leaf, layer } = voxelLib.blockTable.blockProps;
   const fullMask = Uint8Array.from(info.state, (_, s) => full[value[s]!]!);
   const occlusion = Uint8Array.from(info.state, (_, s) => { const v = value[s]!; return full[v]! | (leaf[v]! << 1) | (layer[v] === 3 ? 4 : 0); });

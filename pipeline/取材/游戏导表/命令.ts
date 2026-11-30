@@ -15,13 +15,13 @@ import { readAssetLock, resolveAsset } from '../../资产/资产锁.ts';
 import { mcaiCommand, mcaiEnv } from '../mcai.ts';
 import { reportText, checkBlocks, checkBiomes, type BlockTable, type ColorRule, type BiomeTable } from './核对.ts';
 
-export const handWrittenBiomeColorAsset = '数据/场景/关键帧/群系色';
-export const handWrittenBlockTableAsset = '数据/场景/关键帧/方块表';
+const handWrittenBiomeColorAsset = '数据/场景/关键帧/群系色';
+const handWrittenBlockTableAsset = '数据/场景/关键帧/方块表';
 
 const readJson = <T,>(file: string) => JSON.parse(fs.readFileSync(file, 'utf8')) as T;
 
 /** 现行规则 engine/voxel/群系色.ts 喂指定的群系表（它 import 的 asset: 换成这张表），打包到临时文件再 import */
-export const loadCurrentColorRule = async (biomeTable: BiomeTable): Promise<ColorRule> => {
+const loadCurrentColorRule = async (biomeTable: BiomeTable): Promise<ColorRule> => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-群系色-'));
   try {
     const out = path.join(tmp, '群系色.mjs');
@@ -52,7 +52,7 @@ export const loadCurrentColorRule = async (biomeTable: BiomeTable): Promise<Colo
   }
 };
 
-export const checkDir = async (dir: string) => {
+const checkDir = async (dir: string) => {
   const assetLock = readAssetLock();
   const biomeFile = path.join(dir, '群系色.json'), blockFile = path.join(dir, '方块表.json');
   const hasBiomes = fs.existsSync(biomeFile), hasBlockFile = fs.existsSync(blockFile);

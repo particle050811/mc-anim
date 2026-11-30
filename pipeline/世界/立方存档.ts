@@ -20,8 +20,7 @@ const FULL_STATUS = 5;
 /** 地表以下没存的 cube 填什么 */
 const UNDERGROUND_FILL = 'minecraft:stone';
 
-export const cubicRegionFileName = (X: number, Y: number, Z: number) => `r.${X}.${Y}.${Z}.mcr3d`;
-export const parseCubicRegionFileName = (f: string) => {
+const parseCubicRegionFileName = (f: string) => {
   const m = /^r\.(-?\d+)\.(-?\d+)\.(-?\d+)\.mcr3d$/.exec(f);
   return m ? ([Number(m[1]), Number(m[2]), Number(m[3])] as const) : null;
 };
@@ -59,7 +58,7 @@ export const lz4Block = (src: Uint8Array, outLen: number): Buffer => {
 };
 
 /** 文件里第 index 个 cube 的 NBT；偏移表里没有返回 null */
-export const readCube = (data: Buffer, index: number, file: string): Compound | null => {
+const readCube = (data: Buffer, index: number, file: string): Compound | null => {
   const loc = data.readUInt32BE(4 * index);
   if (!loc) return null;
   const off = (loc >>> 8) * SECTOR_BYTES;

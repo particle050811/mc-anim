@@ -20,7 +20,7 @@ import { encoderArgsOverride, filmProfile, frameTimeoutMs } from '../渲/设置.
 import { videoInfo } from '../渲/探测.ts';
 
 /** 试看片的耗时另记一个标签，不混进切片的预计耗时（render:…） */
-export const trialLabel = (segKey: string, level: RenderLevel) => `试看:${workName()}/${segKey}:${level}`;
+const trialLabel = (segKey: string, level: RenderLevel) => `试看:${workName()}/${segKey}:${level}`;
 
 /**
  * 各段出到 工作目录/<段键>.mp4、.wav，返回接成片要的样子（没有指纹）。frames：段内输出帧号的闭区间，只给一段时用。

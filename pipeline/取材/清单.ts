@@ -36,7 +36,7 @@ export type SourcingEntry = {
  * 数据 = 数据根（ANIM_DATA；官方映射这类不许再分发、本机按「下载」自取的放 cache/映射/，anim extract --download 取）。
  * 也认：「到」没有时依次再找的位置，写成「<根>:<相对路径>」（早先放在游戏目录里的照样认）
  */
-export const jarRootValues = ['游戏', 'mc资源', '数据'] as const;
+const jarRootValues = ['游戏', 'mc资源', '数据'] as const;
 export type JarRoot = (typeof jarRootValues)[number];
 export type JarRecord = { id: string; dest: string; sha256?: string; sha1?: string; download?: string; root?: JarRoot; alsoAccept?: string[]; license?: JarLicense; oldSha256Prefixes?: string[] };
 

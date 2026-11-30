@@ -22,7 +22,7 @@ export type MatchedRow<T extends CurveDraft = CurveDraft> = { curve: T; delivery
 export const percent = (v: number | null | undefined, digits = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : `${(v * 100).toFixed(digits)}%`);
 export const fmtSecClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** 只算了段的一部分时注明 */
-export const isPartial = (s: { start: number; end: number; countStart: number; countEnd: number }) => (s.countStart > s.start || s.countEnd < s.end ? `（只算 ${fmtSecClock(s.countStart)}–${fmtSecClock(s.countEnd)}）` : '');
+const isPartial = (s: { start: number; end: number; countStart: number; countEnd: number }) => (s.countStart > s.start || s.countEnd < s.end ? `（只算 ${fmtSecClock(s.countStart)}–${fmtSecClock(s.countEnd)}）` : '');
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** 拖沓候选：开头窗后、结尾窗前，在场每 10 秒流失高于全片（同一范围）平均、最高的几段 */

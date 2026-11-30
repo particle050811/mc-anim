@@ -10,8 +10,8 @@ import { lowPriority, runCaptureBytes } from '../环境/子进程.ts';
 import { bytesPath, type LockEntry } from '../资产/资产锁.ts';
 import type { TimelineAudio, TimelineWaveform } from './时间轴.ts';
 
-export const waveformPerSec = 100;
-export const waveformFloorDb = -60;
+const waveformPerSec = 100;
+const waveformFloorDb = -60;
 const sampleRate = 48000;
 /** 缓存文件的量法版本：量法、perSec、floorDb 改了就加一，旧缓存自然不认 */
 const cacheVersion = 1;

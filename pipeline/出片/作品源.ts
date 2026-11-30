@@ -36,7 +36,7 @@ export type WorkSource = {
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string; segmentCode: (segKey: string) => string | null };
 
 /** 采样动作：先按 auditMotion 跑（cuts 用它的）；它因为配置问题抛错（旧检出的轨表对不上之类）就只逐帧采样、自己按镜头名变化切 */
-export const sampleMotion = (profile: MotionProfile): { motion: MotionFrames; error?: string } => {
+const sampleMotion = (profile: MotionProfile): { motion: MotionFrames; error?: string } => {
   const samples: MotionFrames['samples'] = [];
   const keep = (s: MotionSample) => ({ shot: s.shot, points: Object.fromEntries(Object.entries(s.points).map(([k, p]) => [k, [p[0], p[1], p[2]] as const])) });
   try {

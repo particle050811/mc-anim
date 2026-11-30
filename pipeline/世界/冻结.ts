@@ -8,8 +8,8 @@ import { loadVoxelLib } from './体素库.ts';
 import { versionDir, readTerrainTable } from './版本.ts';
 import { readPackDoc } from './烘焙/包信息.ts';
 
-export const freezeDir = () => path.join(codeRoot(), 'assets', '冻结粗高度');
-export const frozenPacks = () => (fs.existsSync(freezeDir()) ? fs.readdirSync(freezeDir()).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length)).sort() : []);
+const freezeDir = () => path.join(codeRoot(), 'assets', '冻结粗高度');
+const frozenPacks = () => (fs.existsSync(freezeDir()) ? fs.readdirSync(freezeDir()).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length)).sort() : []);
 
 export type FreezeResult = { pack: string; version: string; fingerprint: string; 原: { version: string; fingerprint: string } | null; same: boolean; written: boolean; file: string };
 

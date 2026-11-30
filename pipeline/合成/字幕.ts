@@ -4,7 +4,7 @@
 // 接上段的落点（上一段说过来的后半截）不出字幕，字幕表末尾照旧另列一行，写它和开口那段差几帧。
 import type { SubtitlePosition, SubtitleCard } from './字幕卡.ts';
 
-export const sampleRate = 48000;
+const sampleRate = 48000;
 const leadSec = 0.15;
 const holdSec = 0.4;
 const screenLeadSec = 0.15;
@@ -55,7 +55,7 @@ export const voicedSegments = (x: Float32Array): [number, number][] => {
 };
 
 /** 10 毫秒一格、按 窗 × 10 毫秒平滑的响度（dB），平滑同 numpy convolve 'same' */
-export const smoothLoudness = (x: Float32Array, windowLen: number): Float64Array => {
+const smoothLoudness = (x: Float32Array, windowLen: number): Float64Array => {
   const hop = sampleRate / 100;
   const n = Math.floor(x.length / hop);
   const p = new Float64Array(n);
@@ -81,7 +81,7 @@ const median = (xs: number[]) => {
 };
 
 /** 一句切成几屏时，第 2、3…屏从文件第几秒换上（字幕.py 的 screen_switch_times：在响度的谷里找停顿当锚点，没有就按音节比例） */
-export const screenTimes = (screens: SubtitleCard[], x: Float32Array, voicedSpans: [number, number][]): [number, string][] => {
+const screenTimes = (screens: SubtitleCard[], x: Float32Array, voicedSpans: [number, number][]): [number, string][] => {
   const clauses = screens.flatMap((p, k) => p.分句.map((c) => ({ 屏: k, ...c })));
   const screenStartClause = screens.map((_, k) => clauses.findIndex((c) => c.屏 === k));
   const syllables = clauses.map((c) => Math.max(c.音节, 0));

@@ -48,7 +48,7 @@ export type TomlValue = string | number | boolean | readonly TomlValue[] | { rea
 // 盘上台词.toml 的键一律带引号（id 除外），写回跟着写，免得值没变的行也因引号出 diff
 const keyText = (k: string) => JSON.stringify(k);
 /** 单行 TOML 值。数是整数的写成 x.0（开口这类秒数和现有写法一致） */
-export const tomlValue = (v: TomlValue): string => {
+const tomlValue = (v: TomlValue): string => {
   if (typeof v === 'string') return JSON.stringify(v);
   if (typeof v === 'number') {
     if (!Number.isFinite(v)) throw new Error(`TOML 写不了 ${v}`);

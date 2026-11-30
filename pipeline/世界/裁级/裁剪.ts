@@ -16,9 +16,9 @@ import type { SectionId } from '../../../engine/voxel/区段.ts';
 import { packManifest, release, newStaging, versionDir, readTerrainTable, terrainTablePath, type TerrainRecord, type TrimmedRecord } from '../版本.ts';
 
 /** 写进包.json 的裁法 */
-export const trimMethod = '只留用到的：每处留全片用到的最细级和比它粗的级，L3～L6 全留（用户 11-17 定）';
+const trimMethod = '只留用到的：每处留全片用到的最细级和比它粗的级，L3～L6 全留（用户 11-17 定）';
 /** 这一级及更粗的整包全留 */
-export const keepAllFromLevel = 3;
+const keepAllFromLevel = 3;
 export const routeTrimMethod = '航线：各处最细请求及其整条祖先链，另铺全域最粗级';
 export const keepFileName = '留表.tsv';
 /** 裁过的包里带一份完整包的登记（包名和登记项）：笔记本生成的世界只传裁过的包回来，本机没有完整包也能登记（trim --import） */

@@ -11,7 +11,7 @@ import { transformPos, transformState, cellIndex } from './结构.ts';
 
 const unresolved = 0xffffffff;
 /** 一步 clone 的源快照最多这么多格（游戏 clone 上限 32768，这里放宽到 6400 万，免得一次吃光内存） */
-export const snapshotLimit = 64 * 1024 * 1024;
+const snapshotLimit = 64 * 1024 * 1024;
 
 const coversColumn = (b: Box, x: number, z: number) => x >= b.x1 && x <= b.x2 && z >= b.z1 && z <= b.z2;
 const coversRegion = (b: Box, rx: number, rz: number) => b.x2 >= rx * 512 && b.x1 <= rx * 512 + 511 && b.z2 >= rz * 512 && b.z1 <= rz * 512 + 511;

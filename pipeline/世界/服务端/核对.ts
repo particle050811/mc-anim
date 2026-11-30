@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ReadOnlyZip } from './zip.ts';
 
 /** 数据包 data/ 下的文件：相对路径（data/…）→ 读内容 */
-export const packEntries = (src: string): Map<string, () => Buffer> => {
+const packEntries = (src: string): Map<string, () => Buffer> => {
   const o = new Map<string, () => Buffer>();
   if (fs.statSync(src).isDirectory()) {
     const walk = (d: string) => {
@@ -24,7 +24,7 @@ export const packEntries = (src: string): Map<string, () => Buffer> => {
 };
 
 /** 世界 datapacks/ 里的数据包（zip，或带 pack.mcmeta 的目录），按名字排（服务端也按 id 排序加载） */
-export const worldDatapacks = (saveDir: string) => {
+const worldDatapacks = (saveDir: string) => {
   const d = path.join(saveDir, 'datapacks');
   if (!fs.existsSync(d)) return [];
   return fs
@@ -48,7 +48,7 @@ export type ModRequirement = {
   startupLogs?: { 行: string; condition?: (entryMap: Map<string, () => Buffer>) => boolean }[];
 };
 
-export const MOD_REQUIREMENTS: ModRequirement[] = [
+const MOD_REQUIREMENTS: ModRequirement[] = [
   {
     name: '生成时修整',
     applies: (e) => [...e].some(([k, r]) => /^data\/[^/]+\/worldgen\/density_function\/.+\.json$/.test(k) && /"mcai:(edit|region)"/.test(r().toString('utf8'))),

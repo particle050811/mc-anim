@@ -13,7 +13,7 @@ const fallback: Record<LicensePart, LicensePart[]> = { 代码: ['代码'], 资�
 export const defaultParts = (category: string): LicensePart[] => (category === '音效' ? ['声音'] : category === '模型' ? ['模型'] : ['资源']);
 
 export const pendingLicense = 'LicenseRef-待定';
-export const undetermined = (spdx: string | undefined) => !spdx || spdx === pendingLicense || spdx.startsWith('LicenseRef-待核');
+const undetermined = (spdx: string | undefined) => !spdx || spdx === pendingLicense || spdx.startsWith('LicenseRef-待核');
 
 /** jars.toml 的「许可」：结构化表；旧写法（一句话）当成没定，原文留着给人看 */
 export const readJarLicense = (raw: unknown): JarLicense => {
@@ -25,7 +25,7 @@ export const readJarLicense = (raw: unknown): JarLicense => {
   return o as JarLicense;
 };
 
-export const getPart = (l: JarLicense, part: LicensePart): string | undefined => {
+const getPart = (l: JarLicense, part: LicensePart): string | undefined => {
   for (const p of fallback[part]) if (l[p]) return l[p];
   return undefined;
 };

@@ -33,7 +33,7 @@ const installedVersion = (pkg: string): string | null => {
   }
 };
 
-export const healthCheck = (): CheckResult[] => {
+const healthCheck = (): CheckResult[] => {
   const r: CheckResult[] = [];
   const addCheck = (checkItem: string, ok: boolean, note: string, required = true) => r.push({ items: checkItem, 过: ok, required, note: note });
 

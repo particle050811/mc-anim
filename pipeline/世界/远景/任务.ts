@@ -7,7 +7,7 @@ import type { WorldDecl } from '../声明.ts';
 type Rect = [number, number, number, number]; // 方块 [x0, z0, x1, z1]
 export type DistantLayerTask = { name: '粗' | '中' | '细'; step: number; tileEdge: number; tile: [number, number][] };
 export type DistantTask = { dimension: string; threads: number; 出: string; layers: DistantLayerTask[] };
-export const coarseTileEdge = 2048;
+const coarseTileEdge = 2048;
 
 export const importRects = (w: WorldDecl): Rect[] =>
   w.pregen.tile
@@ -30,7 +30,7 @@ export const distantRange = (w: WorldDecl): Rect => {
 
 const distToRect = (x0: number, z0: number, x1: number, z1: number, r: Rect) => Math.hypot(Math.max(r[0] - x1, x0 - r[2], 0), Math.max(r[1] - z1, z0 - r[3], 0));
 
-export const distantLayers = (w: WorldDecl): DistantLayerTask[] => {
+const distantLayers = (w: WorldDecl): DistantLayerTask[] => {
   const [X0, Z0, X1, Z1] = distantRange(w);
   const rs = importRects(w);
   const tiles = (step: number, width: number) => {

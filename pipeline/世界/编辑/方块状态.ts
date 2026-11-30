@@ -8,7 +8,7 @@ export type BlockState = { 方块: string; properties: Record<string, string> };
 
 /** 方块表里没有、但存档里常见的属性：不影响外观，所以表里不导 */
 const inertProps = new Set(['waterlogged', 'distance', 'persistent', 'level', 'power', 'powered', 'triggered', 'enabled', 'locked', 'conditional', 'has_record', 'in_wall', 'occupied', 'signal_fire', 'bottom', 'disarmed', 'attached', 'hanging', 'drag', 'unstable', 'note', 'instrument', 'delay', 'mode', 'inverted', 'moisture', 'stage', 'honey_level', 'hatch', 'eggs', 'pickles', 'charges', 'bites', 'candles', 'lit', 'extended', 'short']);
-export const airIds = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
+const airIds = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
 
 export class StateSyntaxError extends Error {}
 
@@ -33,7 +33,7 @@ export const parseState = (text: string): BlockState => {
 export const canonicalState = (s: BlockState) => stateString(s.方块, Object.keys(s.properties).length ? s.properties : undefined);
 
 /** 存档里的状态串拆回 方块 + 属性 */
-export const splitStateString = (s: string): BlockState => {
+const splitStateString = (s: string): BlockState => {
   const i = s.indexOf('[');
   if (i < 0) return { 方块: s, properties: {} };
   return { 方块: s.slice(0, i), properties: Object.fromEntries(s.slice(i + 1, -1).split(',').map((kv) => kv.split('=') as [string, string])) };
