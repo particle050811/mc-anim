@@ -18,7 +18,7 @@ vi.mock('./时间轴文件.ts', () => ({ buildFilmTimeline: async () => { throw 
 vi.mock('../清单/清单.ts', async (actual) => ({ ...(await actual<object>()), loadAllSegments: async () => fake.segments }));
 vi.mock('../环境/作品.ts', async (actual) => ({ ...(await actual<object>()), workName: () => '测试' }));
 
-const { assembleFilm } = await import('./拼成片.ts');
+const { assembleFilm, resolveFilmTarget } = await import('./拼成片.ts');
 const { videoInfo } = await import('../渲/探测.ts');
 const { codeRoot } = await import('../环境/路径.ts');
 
@@ -95,5 +95,25 @@ describe.skipIf(!hasFfmpeg)('拼成片', () => {
     expect(videoInfo(f)).toMatchObject({ width: 1920, height: 1080 });
     expect(manifest.shareVersion?.videoKbps).toBe(2750);
     expect(manifest.shareVersion?.truePeakDbtp).toBeLessThanOrEqual(-1);
+  });
+
+  it('--draft 与「工作-」前缀：成片直出 run/草稿/，不落 交付/；显式 delivery 强制进交付', async () => {
+    expect(resolveFilmTarget('正式版')).toBe('delivery');
+    expect(resolveFilmTarget('工作-临时看')).toBe('draft');
+    expect(resolveFilmTarget('工作-临时看', 'delivery')).toBe('delivery');
+    expect(resolveFilmTarget('普通名', 'draft')).toBe('draft');
+
+    const r1 = await assembleFilm(fake.segments as SegInfo[], { level: '预览', name: '草稿直出', bounds: [], target: 'draft', runRecord: makeRunRecord() });
+    expect(r1.dir.startsWith(path.join(dataRoot, 'run', '草稿'))).toBe(true);
+    expect(path.basename(r1.dir)).toMatch(/^\d{4}-\d{4}-工作-草稿直出$/);
+    expect(fs.existsSync(r1.film)).toBe(true);
+
+    const r2 = await assembleFilm(fake.segments as SegInfo[], { level: '预览', name: '工作-自带前缀', bounds: [], runRecord: makeRunRecord() });
+    expect(r2.dir.startsWith(path.join(dataRoot, 'run', '草稿'))).toBe(true);
+    expect(path.basename(r2.dir)).toMatch(/^\d{4}-\d{4}-工作-自带前缀$/);
+    expect(path.basename(r2.dir)).not.toContain('工作-工作-');
+
+    const r3 = await assembleFilm(fake.segments as SegInfo[], { level: '预览', name: '工作-强进交付', bounds: [], target: 'delivery', runRecord: makeRunRecord() });
+    expect(r3.dir.startsWith(path.join(dataRoot, '交付', '测试'))).toBe(true);
   });
 });

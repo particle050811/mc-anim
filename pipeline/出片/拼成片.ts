@@ -40,11 +40,20 @@ const sampleRate = 48000;
 /** 试看片的草稿夹：Agent 自己看、也拿来给用户比的中间稿，不进 交付/（CLAUDE.md：工作- 开头写到 run/草稿/） */
 const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
 
-/** trial：试看出片（出片/试看.ts），frames 是段内输出帧号的闭区间、只配一段；backend 默认真的（渲/后端.ts），测试传假的 */
-export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLevel; name: string; bounds: string[]; rerender?: boolean; shareVersion?: boolean; trial?: { frames?: [number, number] }; runRecord: RunRecord; backend?: RenderBackend }) => {
+/** 普通出片直出到草稿夹（用户 11-30 定：直接指定落到交付或草稿，不写两份不复制；复用切片缓存，4 天随 cache gc 回收） */
+const draftFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-${name.startsWith('工作-') ? name : `工作-${name}`}`);
+
+export type FilmOutputTarget = 'delivery' | 'draft';
+
+/** 解析非试看出片的落点：显式 target 优先；否则 --name 以「工作-」开头默认进草稿，其余进交付 */
+export const resolveFilmTarget = (name: string, target?: FilmOutputTarget): FilmOutputTarget => target ?? (name.startsWith('工作-') ? 'draft' : 'delivery');
+
+/** trial：试看出片（出片/试看.ts），frames 是段内输出帧号的闭区间、只配一段；target 指定成片直出到交付或草稿；backend 默认真的（渲/后端.ts），测试传假的 */
+export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLevel; name: string; bounds: string[]; rerender?: boolean; shareVersion?: boolean; target?: FilmOutputTarget; trial?: { frames?: [number, number] }; runRecord: RunRecord; backend?: RenderBackend }) => {
   const startMs = Date.now();
   const allSegments = await loadAllSegments();
   const trial = opts.trial;
+  const outputTarget: FilmOutputTarget = trial ? 'draft' : resolveFilmTarget(opts.name, opts.target);
   const mainCut = allSegments.filter(segment => segment.章 !== '核对');
   if (!trial && segments.length === mainCut.length && segments.every((segment, index) => segment.key === mainCut[index]?.key)) await verifyWorkMotion();
   const timer = stageTiming(opts.runRecord.stage, `${trial ? 'film试看' : 'film'}:${workName()}/${opts.name}:${opts.level}`);
@@ -56,7 +65,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
     outputs = await renderTrialSegments(allSegments, segments, opts.level, { frames: trial.frames, workDir: path.join(dir, '_工作'), runRecord: opts.runRecord, backend: opts.backend });
   } else {
     outputs = await renderSegments(allSegments, segments, opts.level, { rerender: opts.rerender, runRecord: opts.runRecord, backend: opts.backend });
-    dir = path.join(deliveryRoot(), `${utcMonthDayTime(startMs)}-${opts.name}`);
+    dir = outputTarget === 'draft' ? draftFilmDir(startMs, opts.name) : path.join(deliveryRoot(), `${utcMonthDayTime(startMs)}-${opts.name}`);
   }
   timer('渲段');
   const skipped = segments.filter((s) => !outputs.some((r) => r.segment === s));
@@ -175,5 +184,6 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   opts.runRecord.artifacts.push(filmPath);
   console.log(`成片 ${filmPath}：${manifest.durationSec.toFixed(2)} 秒，${totalFrames} 帧，${finalSound.lufs.toFixed(1)} LUFS`);
   if (trial) console.log(`试看片（草稿，没进切片缓存、交付）在 ${dir}`);
+  else if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付，按草稿天数自动回收）在 ${dir}`);
   return { dir, film: filmPath, manifest };
 };
