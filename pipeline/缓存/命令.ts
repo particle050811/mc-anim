@@ -31,6 +31,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
   let total = 0;
   const masterFiles = plan.media;
   if (masterFiles.length) total += printSubtotal('母版', masterFiles, '个');
+  if (plan.legacyMedia.length) total += printSubtotal('旧母版', plan.legacyMedia, '个');
   if (plan.tempFiles.length) total += printSubtotal('残留', plan.tempFiles, '个');
   if (plan.打包.length) total += printSubtotal('系统打包', plan.打包, '个目录');
   if (plan.staging.length) total += printSubtotal('地形暂存', plan.staging, '个目录');
@@ -74,6 +75,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
     };
     console.log('\n明细：');
     colReport('母版', masterFiles);
+    colReport('旧母版', plan.legacyMedia);
     colReport('残留', plan.tempFiles);
     colReport('系统打包', plan.打包);
     colReport('地形暂存', plan.staging);
@@ -90,9 +92,9 @@ export const cacheCommands: Record<string, Command> = {
     usage: `cache gc [--apply] [--only <类>[,<类>…]] [--recent-days ${defaultDays.recent}] [--draft-days ${defaultDays.draftDays}] [--webpack-days ${defaultDays.webpack}] [--list-days ${defaultDays.columnSeg}] [--frame-check-days ${defaultDays.frameCheck}] [--verbose]（类：${reclaimKinds.join('、')}）`,
     note:
       '缓存回收，默认只打印要删什么、能省多少，--apply 才删。母版（切片 mp4、声音 wav）只删旧指纹的媒体文件（.指纹.json 留着），当前指纹不删；留还没有认可参考的认可那版、还没自足的交付引用的、每段每级别画面声音各最近一份、近期渲的、近 2 小时用过的、别的还在的检出用过的；' +
-      'CRF1 时代的 .mkv、.x264.mkv 不认，只当不认识报告；' +
+      '旧母版是 11-06 退役的 CRF1 时代 .mkv、.x264.mkv（只删媒体文件，不碰 .指纹.json 和现行 mp4、wav）；' +
       '留下的内容相同的克隆成共享块（Mac，sha 按路径、大小、修改时间缓存在 cache/sha缓存.json）；草稿超过天数的删；地形烘焙中断留下的暂存删；系统临时打包超过 24 小时且能确认无进程使用才删（归残留）；webpack 缓存旧 Remotion 版本的整个删、超过天数没用的删；列段缓存超过天数没读过的删；anim verify frames --save 留的基准图（run/逐帧校验/<作品>/<名>/<段键>/）超过天数没动的删、.tsv 留着（之后只能比 sha）；发布附件（cache/发布/*.tar）各检出各作品的发布锁都不引用、又不是近期打的删（不看 --work）；' +
-      '音频数等只报大小，run/、cache/ 下不认识的只报告。--apply 过渲染闸。--work 只限定母版、逐帧校验、去重。',
+      '音频数等只报大小，run/、cache/ 下不认识的只报告。--apply 过渲染闸。--work 只限定母版、旧母版、逐帧校验、去重。',
     跑: async (args, runRecord) => {
       const p = parseArgs(args, { toggles: ['--apply', '--verbose'], value: ['--recent-days', '--draft-days', '--webpack-days', '--list-days', '--frame-check-days'], multiValue: ['--only'] });
       if (p.位置[0] !== 'gc' || p.位置.length !== 1) {

@@ -16,15 +16,15 @@ import { ShaCache } from './sha缓存.ts';
 import { collectReleaseRefs, scanReleaseDir, planReleaseFiles } from './发布附件.ts';
 import { releaseDir } from '../分发/发布.ts';
 import {
-  KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planTemp, planDrafts, planWebpack, planStaging, scanStaging,
-  type WithReasons, type MediaFile, type PlainFile, type DirEntry, type WebpackEntry,
+  KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planLegacyMedia, planTemp, planDrafts, planWebpack, planStaging, scanStaging,
+  type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type WebpackEntry,
 } from './回收.ts';
 
-export const reclaimKinds = ['母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '去重'] as const;
+export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
-  /** 母版、去重只看这几部作品；空是全部（cache/ 下有、代码里没有的作品整个留着） */
+  /** 母版、旧母版、逐帧校验、去重只看这几部作品；空是全部（cache/ 下有、代码里没有的作品整个留着） */
   work: string[];
   type: ReadonlySet<ReclaimClass>;
   recentDays: number;
@@ -34,12 +34,15 @@ export type ReclaimOptions = {
   frameCheckDays: number;
   now: number;
 };
-// 列段重解存档要几分钟到几十分钟，留得比草稿久；逐帧校验的基准图 4K 整段一段约 0.5～1 GB，一般存完当天就比
-export const defaultDays = { recent: 2, draftDays: 14, webpack: 3, columnSeg: 90, frameCheck: 7 };
+// 草稿默认留 4 天（用户 11-30 定收紧到 3～5 天）；列段重解存档只要几分钟，不长期屯（用户 11-30 定收紧到 14 天）；
+// 逐帧校验的基准图 4K 整段一段约 0.5～1 GB，一般存完当天就比
+export const defaultDays = { recent: 2, draftDays: 4, webpack: 3, columnSeg: 14, frameCheck: 7 };
 
 export type WebpackRootPlan = { root: string; currentVersion: string | null; entryList: WithReasons<WebpackEntry>[] };
 export type ReclaimPlan = {
   media: WithReasons<MediaFile>[];
+  /** 已退役 CRF1 时代旧母版（.mkv / .x264.mkv，11-06 决策/0014 后不再使用） */
+  legacyMedia: WithReasons<LegacyMediaFile>[];
   tempFiles: WithReasons<PlainFile>[];
   drafts: WithReasons<DirEntry>[];
   columnSegs: WithReasons<DirEntry>[];
@@ -65,15 +68,25 @@ export type ReclaimPlan = {
 export const reportOnlyDirs: Record<string, string> = {
   'cache/temperature': '芯片温度探针及失败冷却标记（按架构和源码 sha 命名，删了下次重编）',
   'cache/音频数': '音频时长、峰值、响度（按 sha 寻址，anim cues 用）',
+  'cache/波形': '音频包络波形缓存（按 sha 寻址，pipeline/出片/波形.ts，删了下次重算）',
   'cache/核对': '迁移时新旧画面的对照图（人看的，不自动删）',
   'cache/映射': '官方映射等本机自取、不许再分发的文件（anim extract 用，删了下次按 jars.toml 重下）',
   'cache/动作翻译映射': '动作翻译早先临时下的官方映射（新的进 cache/映射/，1.21.11 的还靠这份）',
+  'cache/材质包': 'ANIM_PACKS 试样材质包生成的覆盖层资产锁（pipeline/资产/资产锁.ts，删了下次试样重算）',
+  'cache/加载计划': '各段地形区段加载计划与页面快照（pipeline/渲/加载计划.ts，快照写新时顺手清 3 天旧的；删了下次渲染现算）',
+  'cache/叠层': '已退役的旧叠层缓存（11-06 决策/0014 起不再使用，无代码读写，可确认后手动删除）',
+  'cache/地形覆盖': '已退役的地形覆盖记录（11-22 已由 cache/加载计划 取代，无代码读写，可确认后手动删除）',
   'cache/浏览器': '渲染用的 chrome-headless-shell，按 Remotion 期望版本一个目录（现用那版渲染都用，删了下次渲染从 node_modules 克隆或重下）；旧版留给 anim bench --browser 做对照',
   'cache/着色器': '浏览器编过的着色器程序（Chrome 的 GPUCache），按浏览器版本和 gl 后端一个目录、里面留最新两份（pipeline/渲/着色器缓存.ts；删了下次首帧现编）',
+  'run/沙盒': '世界服务端沙盒目录（anim world --sandbox 克隆出的临时服务端与存档，试验留档不自动删）',
+  'run/预生成': '世界区块预生成看守的断点状态与日志（anim world pregen 续跑用，不自动删）',
 };
 
 /** 数据根 run/、cache/ 下 anim 认得的条目（别的只报告） */
-export const runKnownNames = ['草稿', '运行记录', 'logs', 'locks', 'queue', 'public', 'extract', '暂存', '地形用量', '逐帧校验', '调度'];
+export const runKnownNames = [
+  '草稿', '运行记录', 'logs', 'locks', 'queue', 'public', 'extract', '暂存', '地形用量', '逐帧校验', '调度',
+  ...Object.keys(reportOnlyDirs).filter((k) => k.startsWith('run/')).map((k) => k.slice('run/'.length)),
+];
 export const cacheKnownNames = [
   '母版', '求解', '私有配乐', '剪映解密', '发布', '缺字节', '接缝.json', '去重账.json', 'sha缓存.json', '列段',
   ...Object.keys(reportOnlyDirs).filter((k) => k.startsWith('cache/')).map((k) => k.slice('cache/'.length)),
@@ -131,19 +144,20 @@ export const planFrameCheckImages = (dir: string, o: Pick<ReclaimOptions, 'work'
   );
 
 export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}): Promise<ReclaimPlan> => {
-  const plan: ReclaimPlan = { media: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
   const warn = (s: string) => plan.warnings.push(s);
   const isWanted = (c: ReclaimClass) => o.type.has(c);
 
-  if (isWanted('母版') || isWanted('残留') || isWanted('去重')) {
+  if (isWanted('母版') || isWanted('旧母版') || isWanted('残留') || isWanted('去重')) {
     const knownWorks = listWorks();
     // 只认目录：Finder 会在这里留 .DS_Store
     const masterRoot = dataPath('cache', '母版');
     const cacheEntries = new Set(fs.existsSync(masterRoot) ? fs.readdirSync(masterRoot, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : []);
     const targetWorks = o.work.length ? o.work : [...new Set([...knownWorks.keys(), ...cacheEntries])].sort();
     const keep = new KeepSet();
+    const needMasterKeep = isWanted('母版') || isWanted('去重');
     // 自足的交付、有认可参考的认可不再钉（用户 10-30 定「这个未来用不到的就删」）
-    addDelivery(keep, dataPath('交付'), dataRoot(), warn, { unpin: true });
+    if (needMasterKeep) addDelivery(keep, dataPath('交付'), dataRoot(), warn, { unpin: true });
     for (const work of targetWorks) {
       if (!cacheEntries.has(work)) continue;
       const workRoot = knownWorks.get(work);
@@ -152,12 +166,15 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
         keep.addDir(dataPath('cache', '母版', work), { type: '算不出', note: '代码里没有这部作品' });
         continue;
       }
-      addApprovals(keep, workRoot, (segKey) => masterDir(segKey, work), warn, { unpin: true, referenceFile: referenceFileLookup(work) });
-      if (isWanted('母版') || isWanted('去重')) await addCurrentFingerprints(keep, work, warn, onProgress);
+      if (needMasterKeep) {
+        addApprovals(keep, workRoot, (segKey) => masterDir(segKey, work), warn, { unpin: true, referenceFile: referenceFileLookup(work) });
+        await addCurrentFingerprints(keep, work, warn, onProgress);
+      }
     }
     for (const work of targetWorks) {
       const mediaScan = scanMedia(dataPath('cache', '母版', work), '母版', work, { now: o.now });
-      if (isWanted('母版') || isWanted('去重')) plan.media.push(...planMedia(mediaScan.media, keep, { now: o.now, recentDays: o.recentDays }));
+      if (needMasterKeep) plan.media.push(...planMedia(mediaScan.media, keep, { now: o.now, recentDays: o.recentDays }));
+      if (isWanted('旧母版')) plan.legacyMedia.push(...planLegacyMedia(mediaScan.legacyMedia, keep, { now: o.now, recentDays: o.recentDays }));
       if (isWanted('残留')) plan.tempFiles.push(...planTemp(mediaScan.tempFiles, o.now));
       if (mediaScan.unknownFiles.length) plan.unknownGroups.push({ 位置: `cache/母版/${work}`, entryList: mediaScan.unknownFiles.map((f) => ({ ...f, name: path.relative(dataPath('cache', '母版', work), f.path) })) });
     }
@@ -244,6 +261,7 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   };
   const withinDays = (days: number) => (modifiedAt: number) => now - modifiedAt < days * dayMs;
   for (const f of plan.media) if (!f.reason.length) removeFile(f.path, f.size, withinDays(o.recentDays), false);
+  for (const f of plan.legacyMedia) if (!f.reason.length) removeFile(f.path, f.size, withinDays(o.recentDays), false);
   const psOutput = plan.打包.some(d => !d.reason.length) ? 读进程() : '';
   for (const d of plan.打包) if (!d.reason.length) {
     try {
