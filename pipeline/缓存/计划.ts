@@ -15,17 +15,19 @@ import { findDuplicates, executeDedup, readLedger, writeLedger, canClone, type D
 import { ShaCache } from './sha缓存.ts';
 import { collectReleaseRefs, scanReleaseDir, planReleaseFiles } from './发布附件.ts';
 import { collectTerrainRefs, scanTerrainDir, planTerrainVersions, type TerrainCheckoutSource, type TerrainVersionEntry } from './旧地形.ts';
+import { defaultDeliveryKeep, scanDeliveriesDir, planDeliveries, type DeliveryEntry } from './旧交付.ts';
 import { releaseDir } from '../分发/发布.ts';
 import {
   KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planLegacyMedia, planTemp, planDrafts, planWebpack, planStaging, scanStaging,
   type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type WebpackEntry,
 } from './回收.ts';
 
-export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '旧地形', '去重'] as const;
+export { defaultDeliveryKeep };
+export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '旧地形', '旧交付', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
-  /** 母版、旧母版、逐帧校验、去重只看这几部作品；空是全部（cache/ 下有、代码里没有的作品整个留着） */
+  /** 母版、旧母版、旧交付、逐帧校验、去重只看这几部作品；空是全部（cache/、交付/ 下有、代码里没有的作品整个留着） */
   work: string[];
   type: ReadonlySet<ReclaimClass>;
   recentDays: number;
@@ -33,6 +35,7 @@ export type ReclaimOptions = {
   webpackDays: number;
   columnSegDays: number;
   frameCheckDays: number;
+  deliveryKeep: number;
   now: number;
 };
 // 草稿默认留 4 天（用户 11-30 定收紧到 3～5 天）；列段重解存档只要几分钟，不长期屯（用户 11-30 定收紧到 14 天）；
@@ -54,6 +57,8 @@ export type ReclaimPlan = {
   release: WithReasons<PlainFile>[];
   /** 旧地形版本目录（terrain/<包>/<版本>/）：各检出 地形版本.json 与各作品发布锁都不引用、且非近期的删（旧地形.ts） */
   oldTerrain: WithReasons<TerrainVersionEntry>[];
+  /** 历史过程交付目录（交付/<作品>/<目录>/）：保留每部作品最新 N 份、含定稿、未自足、近期及异常目录（旧交付.ts；绝不碰 发布/） */
+  deliveries: WithReasons<DeliveryEntry>[];
   /** 地形烘焙中断留下的暂存目录（run/暂存/terrain/<包>），归在「残留」一类 */
   staging: WithReasons<DirEntry>[];
   打包: WithReasons<DirEntry>[];
@@ -168,7 +173,7 @@ export const planFrameCheckImages = (dir: string, o: Pick<ReclaimOptions, 'work'
   );
 
 export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}): Promise<ReclaimPlan> => {
-  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
   const warn = (s: string) => plan.warnings.push(s);
   const isWanted = (c: ReclaimClass) => o.type.has(c);
 
@@ -262,6 +267,15 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
     if (scan.unknownEntries.length) plan.unknownGroups.push({ 位置: 'terrain', entryList: scan.unknownEntries });
   }
 
+  if (isWanted('旧交付')) {
+    const knownWorks = new Set(listWorks().keys());
+    const scan = scanDeliveriesDir(dataPath('交付'), o.work);
+    const unknownWorks = [...new Set(scan.deliveries.map((d) => d.work).filter((w) => !knownWorks.has(w)))].sort();
+    for (const w of unknownWorks) warn(`交付/ 下有作品「${w}」，代码里没有这部作品（私有的没登记、或在别的分支上），它的交付夹整个留着`);
+    plan.deliveries = planDeliveries(scan.deliveries, knownWorks, { now: o.now, recentDays: o.recentDays, deliveryKeep: o.deliveryKeep });
+    if (scan.unknownEntries.length) plan.unknownGroups.push({ 位置: '交付', entryList: scan.unknownEntries });
+  }
+
   for (const [posDir, purpose] of Object.entries(reportOnlyDirs)) {
     const p = path.join(dataRoot(), ...posDir.split('/'));
     if (fs.existsSync(p)) plan.reportOnly.push({ 位置: posDir, purpose: purpose, size: dirSize(p) });
@@ -329,6 +343,7 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const w of plan.webpack) for (const e of w.entryList) if (!e.reason.length) removeFile(e.path, e.size, e.hash === null ? () => false : withinDays(o.webpackDays), true);
   for (const f of plan.release) if (!f.reason.length) removeFile(f.path, f.size, withinDays(f.path.endsWith('.tar') ? o.recentDays : 1), false);
   for (const d of plan.oldTerrain) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.recentDays), true);
+  for (const d of plan.deliveries) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.recentDays), true);
   if (plan.dedupePlan?.canDedupe && plan.dedupePlan.group.length) {
     const shaCache = new ShaCache(shaCacheFile(), dataRoot());
     const dupGroups = await findDuplicates(keptMedia(plan).filter((f) => fs.existsSync(f.path)), plan.dedupePlan.ledger, relativeDataKey, { shaCache: shaCache });

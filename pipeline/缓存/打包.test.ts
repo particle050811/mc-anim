@@ -17,7 +17,7 @@ const makeBundle = (dirName = 'remotion-webpack-bundle-旧') => {
   for (const p of [path.join(bundleDir, 'bundle.js'), path.join(bundleDir, 'public'), bundleDir]) fs.utimesSync(p, oldTime / 1000, oldTime / 1000);
   return bundleDir;
 };
-const makePlan = (bundleDirs: ReclaimPlan['打包']): ReclaimPlan => ({ media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: bundleDirs, drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] });
+const makePlan = (bundleDirs: ReclaimPlan['打包']): ReclaimPlan => ({ media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: bundleDirs, drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] });
 const options = { recentDays: 2, draftDays: 4, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7 };
 
 test('超过 24 小时且空闲的才列入可删；新包、链接和无关目录不删', () => {
