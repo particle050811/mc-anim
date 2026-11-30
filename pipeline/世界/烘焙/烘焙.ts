@@ -7,7 +7,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { defaultModel, modelBytes, modelFileName } from '../../../engine/voxel/区段模型.ts';
-import { transcodeDir } from './转码.ts';
+import { defaultThreads, transcodeDir } from './转码.ts';
 import type { VisibleSettings } from './可见.ts';
 import { walkSections } from './读区段.ts';
 import { writePackDoc, type PackDoc } from './包信息.ts';
@@ -44,6 +44,8 @@ export type BakeParams = {
   coarsestLevel?: number;
   /** 块文件都写进暂存目录后、训练和可见变换前改区段（主世界存档包修粗级地面，流程.ts）；改块文件要照原样用中性表、现行格式 */
   beforeFinish?: BeforeFinish;
+  /** 定稿转码的工作线程数；不给按 CPU 核数并发（同 anim world transcode 的 defaultThreads） */
+  threads?: number;
 };
 export type BeforeFinish = (stagedDir: string, table: EntryTable, coarsestLevel: number) => void;
 
@@ -298,11 +300,11 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
     maps: { coarse: { cell: coarseCellMeters, x0: coarseX0, y0: coarseY0, nx: coarseNx, ny: coarseNy, height: coarseHeights } },
   };
   p.beforeFinish?.(p.output, entryTable, coarsestLevel);
-  return finishPack({ staged: p.output, outDir, pack: packInfo, entryTable, writer, lib: voxelLib, visible: p.visible, log: p.log });
+  return finishPack({ staged: p.output, outDir, pack: packInfo, entryTable, writer, lib: voxelLib, visible: p.visible, threads: p.threads, log: p.log });
 };
 
 /** 定稿（各种烘法共用）：暂存目录里的块文件配上 包.json、缺失.tsv，学模型、做可见变换转成成品写进 outDir，暂存目录删掉 */
-export const finishPack = async (o: { staged: string; outDir: string; pack: StagedPack; entryTable: EntryTable; writer: SectionWriter; lib: VoxelLib; visible?: VisibleSettings | null; log?: (s: string) => void }): Promise<BakeResult> => {
+export const finishPack = async (o: { staged: string; outDir: string; pack: StagedPack; entryTable: EntryTable; writer: SectionWriter; lib: VoxelLib; visible?: VisibleSettings | null; threads?: number; log?: (s: string) => void }): Promise<BakeResult> => {
   const { missingStates, missingBiomes } = o.entryTable;
   writePackDoc(o.lib, o.staged, { ...o.pack, extra: {} });
   const missingRows = [
@@ -310,7 +312,8 @@ export const finishPack = async (o: { staged: string; outDir: string; pack: Stag
     ...[...missingBiomes].sort((a, b) => b[1] - a[1]).map(([k, count]) => `群系\t${k}\t${count}`),
   ];
   writeFileSync(path.join(o.staged, '缺失.tsv'), ['类\t名\t第0级格数', ...missingRows].join('\n') + '\n');
-  const training = await transcodeDir(o.staged, o.outDir, 1, undefined, o.visible);
+  // 各块文件独立转码、结果按固定块序汇总，多线程定稿与单线程逐字节一致
+  const training = await transcodeDir(o.staged, o.outDir, o.threads ?? defaultThreads(), undefined, o.visible);
   for (const st of o.writer.levelStats) st.bytes = 0;
   for (const s of walkSections(o.lib, o.outDir)) o.writer.levelStats[s.id.L]!.bytes += s.bytes.length;
   rmSync(o.staged, { recursive: true });

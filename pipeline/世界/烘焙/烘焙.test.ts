@@ -321,3 +321,62 @@ describe.skipIf(!hasBytes)('烘焙 可见变换', () => {
     expect(o.settingMismatch).toMatch(/可见/);
   });
 });
+
+// 多块并发定稿：4 个 4096 米块分别用 1 线程、4 线程、默认线程（defaultThreads）烘焙，目录指纹逐字节一致
+const multiThreadScript = (worldDir: string, outDir: string) => `
+import { loadVoxelLib } from ${fileUrl('../体素库.ts')};
+import { bake } from ${fileUrl('./烘焙.ts')};
+import { RegionSource } from ${fileUrl('../区域源.ts')};
+import { dirFingerprint } from ${fileUrl('../版本.ts')};
+import fs from 'node:fs';
+import path from 'node:path';
+const lib = await loadVoxelLib();
+const regionDir = path.join(${JSON.stringify(worldDir)}, 'region');
+const root = ${JSON.stringify(outDir)};
+const regions = [[0, 0], [8, 0], [0, -8], [8, -8]];
+const visible = { fillBlock: 'minecraft:stone', faithful: [] };
+const results = {};
+for (const [label, threads] of [['t1', 1], ['t4', 4], ['tDefault', undefined]]) {
+  const dir = path.join(root, label);
+  fs.mkdirSync(dir, { recursive: true });
+  const src = new RegionSource(regionDir, '42', null);
+  const res = await bake({ regions, getRegion: (rx, rz) => src.region(rx, rz), dimension: '主世界', origin: [0, 64, 0], output: dir, lib, visible, ...(threads === undefined ? {} : { threads }) });
+  results[label] = { version: dirFingerprint(dir), blockFileCount: res.blockFileCount };
+}
+console.log(JSON.stringify(results));
+`;
+
+describe.skipIf(!hasBytes)('烘焙 多线程定稿', () => {
+  it('多块包 1 线程、4 线程、默认并发烘出产物逐字节一致', () => {
+    const worldDir = path.join(tempDir, '多块');
+    const chunks: [number, number, (x: number, y: number, z: number) => string][] = [];
+    // 4 个不同 4096 米块内的区域（每块 8 个区域宽），各放 2 个区块，带地表起伏与地下封腔
+    for (const [rx, rz] of [[0, 0], [8, 0], [0, -8], [8, -8]] as const) {
+      for (let cx = 0; cx < 2; cx++) {
+        chunks.push([
+          rx * 32 + cx,
+          rz * 32,
+          (x, y, z) => {
+            const h = 60 + ((x + z + rx + rz) & 3);
+            if (y > h) return 'minecraft:air';
+            if (y === h) return 'minecraft:grass_block[snowy=false]';
+            if (y >= 57 && y <= 58 && (x & 15) >= 4 && (x & 15) <= 6 && (z & 15) >= 4 && (z & 15) <= 6) return 'minecraft:air';
+            if (y >= 56) return 'minecraft:dirt';
+            return 'minecraft:stone';
+          },
+        ]);
+      }
+    }
+    makeWorld(worldDir, 42n, chunks);
+    const scriptFile = path.join(tempDir, '跑多线程.mjs');
+    fs.writeFileSync(scriptFile, multiThreadScript(worldDir, path.join(tempDir, '多块包')));
+    const r = spawnSync(process.execPath, [scriptFile], { encoding: 'utf8', cwd: path.join(import.meta.dirname, '..', '..', '..') });
+    expect(r.status, r.stderr).toBe(0);
+    const o = JSON.parse(r.stdout.trim().split('\n').at(-1)!) as Record<'t1' | 't4' | 'tDefault', { version: string; blockFileCount: number }>;
+    expect(o.t1.blockFileCount).toBe(4);
+    expect(o.t4.blockFileCount).toBe(4);
+    expect(o.tDefault.blockFileCount).toBe(4);
+    expect(o.t4.version).toBe(o.t1.version);
+    expect(o.tDefault.version).toBe(o.t1.version);
+  });
+});

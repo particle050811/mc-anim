@@ -1,6 +1,5 @@
 // anim world bake 的流程：世界声明 → 读存档（列段缓存）→ 套编辑 → 烘焙 → 发布版本 → 登记。命令.ts 外面套资源闸。
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { dataPath } from '../../环境/配置.ts';
 import { codeRoot } from '../../环境/路径.ts';
@@ -15,10 +14,11 @@ import { nodeDataSource } from '../node数据源.ts';
 import { fixSaveSurface } from '../远景/真实地面.ts';
 import { release, newStaging, registerTerrain, registerTerrainEntry, readTerrainTable, type TerrainRecord } from '../版本.ts';
 import { bake, type BeforeFinish } from './烘焙.ts';
+import { defaultThreads } from './转码.ts';
 import type { CoarseHeightMap } from '../../../engine/voxel/区段包.ts';
 
 export const columnSegmentCacheDir = () => dataPath('cache', '列段');
-export const defaultThreads = () => Math.max(1, os.availableParallelism() - 2);
+export { defaultThreads };
 
 export type BakeOptions = { pack?: string; save?: string; skipEdits?: boolean; noRegister?: boolean; threads?: number; log: (s: string) => void };
 export type PackResult = { pack: string; version: string; 目录: string; priorVersion?: string; entry: TerrainRecord; registered: boolean; editStepCount: number; editWarnings: string[]; missingStateCount: number; missingBiomeCount: number };
@@ -49,7 +49,8 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
     const regionSource = new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), editApplier ? (r) => editApplier.applyEdits(r) : null, format);
     const regionFiles = packRegions(regionSource, b);
     if (!regionFiles.length) throw new Error(`包 ${b.name}：${regionSource.regionDir} 里没有范围内的区域文件`);
-    const regions = await regionSource.preRead(regionFiles, o.threads ?? defaultThreads(), o.log);
+    const threads = o.threads ?? defaultThreads();
+    const regions = await regionSource.preRead(regionFiles, threads, o.log);
     if (!regions.length) throw new Error(`包 ${b.name}：范围内 ${regionFiles.length} 个区域文件里没有生成完的区块`);
     if (editSet) o.log(`套编辑 ${path.relative(codeRoot(), editSet.file)}：${editSet.step.length} 条命令`);
     const staging = newStaging(b.name);
@@ -60,7 +61,7 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
       // 可见变换总是做（用户 11-15 定「这个要用」）：保真范围外埋住的格换填充方块，见 烘焙/可见.ts
       const visible = { fillBlock: w.visible.fillBlock, faithful: w.visible.faithful.map((x) => x.boxes) };
       const beforeFinish = await saveSurfaceFix(w, b, o.log);
-      r = await bake({ regions, getRegion: (rx, rz) => regionSource.region(rx, rz), dimension: w.packDimension, origin: b.origin, fullHeight: w.fullHeight, glowFirst: w.glowFirst, output: staging.dir, lib: voxelLib, log: o.log, visible, ...(beforeFinish ? { beforeFinish } : {}) });
+      r = await bake({ regions, getRegion: (rx, rz) => regionSource.region(rx, rz), dimension: w.packDimension, origin: b.origin, fullHeight: w.fullHeight, glowFirst: w.glowFirst, output: staging.dir, lib: voxelLib, log: o.log, visible, threads, ...(beforeFinish ? { beforeFinish } : {}) });
       o.log(`烘焙完，${((performance.now() - t0) / 1000).toFixed(1)} 秒；${r.blockFileCount} 个块文件，${r.pack.state.length} 种状态、${r.pack.biome.length} 种群系、${r.entryCount} 种条目；缺状态 ${r.missingStates.size} 种、群系 ${r.missingBiomes.size} 种（见 缺失.tsv）`);
       ({ version: version, 目录: dir } = release(b.name, staging.dir));
     } finally {
