@@ -32,7 +32,7 @@ export const pinnedSet = (warn: (s: string) => void = () => {}): KeepSet => {
 };
 
 export const scanKey = (cacheKind: CacheKind, segKey: string, work = workName()): MediaScan => {
-  const r: MediaScan = { media: [], tempFiles: [], unknownFiles: [] };
+  const r: MediaScan = { media: [], legacyMedia: [], tempFiles: [], unknownFiles: [] };
   const dir = masterDir(segKey, work);
   if (fs.existsSync(dir)) scanKeyDir(dir, cacheKind, work, segKey, r);
   return r;

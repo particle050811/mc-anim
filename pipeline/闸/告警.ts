@@ -77,7 +77,7 @@ const judgeConditions = (s: SchedulerState, now: number, thresholds: typeof defa
     const normal = waiting.filter(t => !t.content?.decl?.lowPriority);
     for (const t of normal) {
         const c = t.content, waitSec = (now - (c?.start ?? t.time)) / 1000, d = c?.decl, estimatedSec = d?.estimatedSec ?? null;
-        // 改序会换票名，对象用任务 id（旧票不能改序，没有任务 id）。
+        // 改序会换票名，对象用任务 id。
         const target = c?.task ?? t.name, extra = { pid: t.pid, segment: d?.segment, ticket: t.name, session: c?.initiator.session };
         if (c?.等内存起 !== undefined)
             addAlert('等内存', target, (now - c.等内存起) / 1000, thresholds.memory, extra);

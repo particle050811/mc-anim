@@ -8,7 +8,7 @@ export const readJson = <T>(file: string): T | null => { try {
 catch {
     return null;
 } };
-/** 临时文件不放票目录：旧轮询会把不认识的名字当死票删除。 */
+/** 临时文件不放票目录，避免排队列目录里混入无关临时文件名。 */
 export const writeJson = (file: string, value: unknown) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = path.join(path.dirname(path.dirname(file)), `.anim-${process.pid}-${randomUUID()}.tmp`);

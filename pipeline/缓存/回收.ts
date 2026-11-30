@@ -2,7 +2,7 @@
 // 母版（cache/母版/<作品>/<键>/<指纹前 16 位>.{mp4,wav}，切片的画面、声音；决策/0014）：只删媒体文件，旁边的 .指纹.json、.用过 一律留（stale 拿它说明哪项变了）。
 //   留：各渲染级别的当前指纹（画面、声音各一份）、还没有认可参考的认可那版（accept 后补参考从它抽）、还没自足的交付 manifest 引用的、
 //   每段每级别画面、声音各最近渲的一份、近 N 天渲的、近 2 小时用过的（.用过）、别的还在的检出用过的（.检出-*，它的当前指纹这边算不出来）、这段当前指纹算不出时整个目录。
-// CRF1 时代的 .mkv、.x264.mkv 和 cache/叠层/ 不认（用户 11-06「旧的不用兼容」），母版目录里剩下的归「不认识」只报告。
+// CRF1 时代的 .mkv、.x264.mkv 单独归「旧母版」类可回收（不进现行母版与删旧，旁边 .指纹.json 留着）；cache/叠层/ 归只报大小；母版目录里其余不认识的只报告。
 // 草稿（run/草稿/<目录>）超过 N 天删；webpack 缓存（<检出>/node_modules/.cache/webpack/remotion-<环境>-<版本>/<哈希>/）换了 Remotion 版本的整个删，
 // 同版本的每个环境留最近用的一份，其余超过 N 天没用的删。地形烘焙的暂存目录（run/暂存/terrain/<包>）写入锁没人拿、1 天没动的删。
 // 列段、音频数这类认得但不自动删的只报大小（计划.ts 的 只报目录）；不认识的目录只报告。
@@ -92,13 +92,16 @@ export type MediaFile = {
 };
 export type WithReasons<T> = T & { reason: KeepReason[] };
 
-/** 渲染中途崩掉留下的临时文件（渲.ts 的 .渲染中-<pid>、母版.ts 原子写 的 .写入中-<pid>）；渲/母版占用.ts 的 .占用 和锁协议的旁文件（.占用.<pid>.主机 等）同样算：活着的挡住这个指纹，崩掉留下的超 1 天 gc 删 */
+/** 渲染中途崩掉留下的临时文件（渲.ts 的 .渲染中-<pid>、母版.ts 原子写 的 .写入中-<pid>）；.占用 锁残留同样算：活着的挡住这个指纹，崩掉留下的超 1 天 gc 删 */
 export const isTempName = (fileName: string) => /\.(渲染中|写入中|转码中)-\d+|\.占用(\.|$)/.test(fileName);
 const mediaNamePattern = /^([0-9a-f]{16})\.(mp4|wav)$/;
+/** 已退役 CRF1 时代旧母版（11-06 决策/0014 前）：只认 16 位指纹前缀的 .mkv / .x264.mkv */
+const legacyMediaNamePattern = /^([0-9a-f]{16})\.(?:x264\.)?mkv$/;
 const usedMarkPattern = /^[0-9a-f]{16}\.用过$/;
 const checkoutMarkPattern = /^[0-9a-f]{16}\.检出-[0-9a-f]{8}$/;
 
 export type PlainFile = { path: string; size: number; modifiedAt: number };
+export type LegacyMediaFile = PlainFile & { work: string; key: string; fingerprint: string; beingWritten: boolean };
 
 /** 列目录和 stat 之间文件没了算没看见：别的进程在闸外清临时文件、删旧；只吞 ENOENT */
 const readOrNull = <T>(read: () => T): T | null => {
@@ -110,7 +113,7 @@ const readOrNull = <T>(read: () => T): T | null => {
   }
 };
 
-export type MediaScan = { media: MediaFile[]; tempFiles: PlainFile[]; unknownFiles: PlainFile[] };
+export type MediaScan = { media: MediaFile[]; legacyMedia: LegacyMediaFile[]; tempFiles: PlainFile[]; unknownFiles: PlainFile[] };
 
 /** 读 .指纹.json 里的渲染级别；文件可能是旧算法的，只认 项.渲染设置.inputProps.级别 */
 export const readLevel = (jsonFile: string): string | null => {
@@ -162,14 +165,18 @@ export const scanKeyDir = (dir: string, cacheKind: CacheKind, work: string, segK
         level: hasJson ? readLevel(json) : null, inode: `${st.dev}-${st.ino}`, linkCount: st.nlink,
         storeKind: m[2] === 'mp4' ? '切片' : '声音', usedAt, beingWritten: writingNames.has(m[1]!), otherCheckouts: otherCheckouts.get(m[1]!) ?? [],
       });
-    } else if (isTempName(fileName)) r.tempFiles.push({ path: f, size: st.size, modifiedAt: st.mtimeMs });
-    else if (!fileName.endsWith('.指纹.json') && !usedMarkPattern.test(fileName) && !checkoutMarkPattern.test(fileName)) r.unknownFiles.push({ path: f, size: st.size, modifiedAt: st.mtimeMs });
+    } else {
+      const legacyMatch = legacyMediaNamePattern.exec(fileName);
+      if (legacyMatch) r.legacyMedia.push({ path: f, size: st.size, modifiedAt: st.mtimeMs, work, key: segKey, fingerprint: legacyMatch[1]!, beingWritten: writingNames.has(legacyMatch[1]!) });
+      else if (isTempName(fileName)) r.tempFiles.push({ path: f, size: st.size, modifiedAt: st.mtimeMs });
+      else if (!fileName.endsWith('.指纹.json') && !usedMarkPattern.test(fileName) && !checkoutMarkPattern.test(fileName)) r.unknownFiles.push({ path: f, size: st.size, modifiedAt: st.mtimeMs });
+    }
   }
 };
 
 /** 扫 cache/<种>/<作品>/ 下各键目录 */
 export const scanMedia = (workDir: string, cacheKind: CacheKind, work: string, o: ScanOptions = {}): MediaScan => {
-  const r: MediaScan = { media: [], tempFiles: [], unknownFiles: [] };
+  const r: MediaScan = { media: [], legacyMedia: [], tempFiles: [], unknownFiles: [] };
   if (!fs.existsSync(workDir)) return r;
   for (const segKey of fs.readdirSync(workDir)) {
     const dir = path.join(workDir, segKey);
@@ -211,6 +218,18 @@ export const planMedia = (mediaFiles: readonly MediaFile[], keep: KeepSet, o: { 
     return { ...f, reason: reasons };
   });
 };
+
+/**
+ * 已退役 CRF1 时代旧母版（.mkv / .x264.mkv，11-06 决策/0014 后不再使用）：
+ * 未知作品（由 keep.addDir 标出）、正在写、近期刚改过的保守留着，其余可回收。
+ */
+export const planLegacyMedia = (files: readonly LegacyMediaFile[], keep: KeepSet, o: { now: number; recentDays: number }): WithReasons<LegacyMediaFile>[] =>
+  files.map((f) => {
+    const reasons = keep.reasonsFor(f.path);
+    if (f.beingWritten) reasons.push({ type: '在用', note: '这个指纹正在写' });
+    if (o.now - f.modifiedAt < o.recentDays * dayMs) reasons.push({ type: '近期', note: `${o.recentDays} 天内` });
+    return { ...f, reason: reasons };
+  });
 
 /** 临时残留：超过 1 天还在的就是崩掉留下的（正在渲的那份改于一直在更新） */
 export const planTemp = (tempFiles: readonly PlainFile[], now: number): WithReasons<PlainFile>[] =>
@@ -373,7 +392,7 @@ export const isLockHeld = (lockPath: string, localHost: string): boolean => {
   if (!fs.existsSync(lockPath)) return false;
   const pid = holderPid(lockPath);
   if (pid === null) return true;
-  const host = holderHost(lockPath, pid);
+  const host = holderHost(lockPath);
   return (host !== null && host !== localHost) || processAlive(pid);
 };
 

@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { readHolder } from './锁.ts';
 import { readJson, listFiles } from './文件.ts';
@@ -19,7 +18,6 @@ export type LockRecord = {
     framesDone: number;
     totalFrames?: number;
     死?: boolean;
-    旧?: boolean;
     lock?: string;
 };
 export type SchedulerState = {
@@ -37,16 +35,12 @@ export const readOccupancy = (e: SchedulerEnv): Pick<SchedulerState, 'lockHolder
         const file = path.join(e.lockDir, name + '.lock'), holder = readHolder(file, e.localHost);
         if (!holder)
             continue;
-        const { pid, 死: dead } = holder, info = readJson<LockRecord>(file + '.信息.json');
+        const { pid, time: startMs, 死: dead } = holder, info = readJson<LockRecord>(file + '.信息.json');
         if (info?.pid === pid)
             lockHolders.push({ ...info, 死: dead, lock: name });
         else {
-            let startMs = e.nowMs();
-            try {
-                startMs = fs.statSync(file).mtimeMs;
-            }
-            catch { /* 正在放锁 */ }
-            lockHolders.push({ pid, ticket: `#${pid}`, task: `旧-${pid}`, initiator: { pid, workspace: '旧闸，无信息' } as Caller, decl: { kind: name }, lockAcquiredAt: startMs, heartbeat: 0, frameTime: startMs, framesDone: 0, 旧: true, 死: dead, lock: name });
+            // 刚拿锁信息文件还没落盘，或信息文件写失败时的兜底记录
+            lockHolders.push({ pid, ticket: `#${pid}`, task: `无信息-${pid}`, initiator: { pid, workspace: '无信息文件' } as Caller, decl: { kind: name }, lockAcquiredAt: startMs, heartbeat: 0, frameTime: startMs, framesDone: 0, 死: dead, lock: name });
         }
     }
     return { lockHolders: lockHolders, ticket: ['渲染', '放行'].flatMap(n => listTickets(path.join(e.lockDir, n + '.排队'))).map(t => ({ ...t, 死: !ticketAlive(t, e.localHost) })) };
@@ -54,7 +48,7 @@ export const readOccupancy = (e: SchedulerEnv): Pick<SchedulerState, 'lockHolder
 /** 活的占用，一处一条。 */
 export const whoHolds = ({ lockHolders: lockHolders, ticket: tickets }: Pick<SchedulerState, 'lockHolders' | 'ticket'>) => [
     ...lockHolders.filter(x => !x.死).map(x => `持锁 #${x.pid} ${x.decl.kind ?? '脚本'} ${x.decl.segment ?? ''} ${x.initiator.lane || x.initiator.workspace}`),
-    ...tickets.filter(t => !t.死).map(t => `排队 #${t.pid} ${t.content?.decl.kind ?? '旧票'} ${t.content?.decl.segment ?? ''} ${t.content?.initiator.lane ?? ''}`),
+    ...tickets.filter(t => !t.死).map(t => `排队 #${t.pid} ${t.content?.decl.kind ?? '未知'} ${t.content?.decl.segment ?? ''} ${t.content?.initiator.lane ?? ''}`),
 ].map(x => x.replace(/\s+/g, ' ').trim());
 export const readState = (e: SchedulerEnv, readMachine = readMachineSnapshot, reclaim = true): SchedulerState => {
     if (reclaim)
@@ -87,7 +81,7 @@ export const renderView = (s: SchedulerState): string => {
     const cpu = s.在跑.filter(t => !s.lockHolders.some(x => x.task === t.task) && !s.ticket.some(x => x.content?.task === t.task));
     lines.push(`CPU/准备 ${[...cpu.slice(0, 3).map(x => `#${x.initiator.pid} ${x.decl.kind} ${x.initiator.lane || x.initiator.workspace}`)].join('；') || '无登记'}；孤儿Chrome ${m.orphans ?? '?'}`);
     for (const x of s.lockHolders.slice(0, 2))
-        lines.push(`持锁 #${x.pid}${x.死 ? ' 死' : ''} ${x.decl.kind ?? '脚本'} ${x.decl.segment ?? ''} ${x.framesDone}/${x.totalFrames ?? '?'}帧 ${x.initiator.workspace}/${x.initiator.lane || '?'} ${x.decl.purpose ?? '?'} 已占${formatMinutes((s.timestamp - x.lockAcquiredAt) / 1000)}/预计${x.decl.estimatedSec ? formatMinutes(x.decl.estimatedSec) : '?'} 心跳${x.heartbeat ? Math.round((s.timestamp - x.heartbeat) / 1000) + '秒' : '无，旧闸'}`);
+        lines.push(`持锁 #${x.pid}${x.死 ? ' 死' : ''} ${x.decl.kind ?? '脚本'} ${x.decl.segment ?? ''} ${x.framesDone}/${x.totalFrames ?? '?'}帧 ${x.initiator.workspace}/${x.initiator.lane || '?'} ${x.decl.purpose ?? '?'} 已占${formatMinutes((s.timestamp - x.lockAcquiredAt) / 1000)}/预计${x.decl.estimatedSec ? formatMinutes(x.decl.estimatedSec) : '?'} 心跳${x.heartbeat ? Math.round((s.timestamp - x.heartbeat) / 1000) + '秒' : '无'}`);
     const seen = new Map<string, number>();
     s.ticket.slice(0, 3).forEach((t, i) => {
         const c = t.content, d = c?.decl, key = JSON.stringify([d?.kind, d?.work, d?.segment, d?.level, d?.frame, d?.frameCount]), alive = c && !t.死;
@@ -95,7 +89,7 @@ export const renderView = (s: SchedulerState): string => {
         if (alive)
             seen.set(key, t.pid);
         // 标记放前面：超预算时只截段和路名，「约 0 分后」后面的 等内存 不能被截掉。
-        lines.push(`排队${i + 1} #${t.pid}${t.死 ? ' 死' : ''}${dupOf ? ' 重复#' + dupOf : ''}${c?.stuckOn ? ' 等' + c.stuckOn : ''}${c?.暂缓至 ? ' 暂缓' : ''} 等${formatMinutes((s.timestamp - (c?.start ?? t.time)) / 1000)} 预计${d?.estimatedSec ? formatMinutes(d.estimatedSec) : '?'} 约${unresolved ? '≥' : ''}${formatMinutes(waitSec)}后 ${d?.kind ?? '旧票'} ${d?.segment ?? ''} ${c?.initiator.lane ?? ''}`);
+        lines.push(`排队${i + 1} #${t.pid}${t.死 ? ' 死' : ''}${dupOf ? ' 重复#' + dupOf : ''}${c?.stuckOn ? ' 等' + c.stuckOn : ''}${c?.暂缓至 ? ' 暂缓' : ''} 等${formatMinutes((s.timestamp - (c?.start ?? t.time)) / 1000)} 预计${d?.estimatedSec ? formatMinutes(d.estimatedSec) : '?'} 约${unresolved ? '≥' : ''}${formatMinutes(waitSec)}后 ${d?.kind ?? '未知'} ${d?.segment ?? ''} ${c?.initiator.lane ?? ''}`);
     });
     if (s.ticket.length > 3)
         lines.push(`另${s.ticket.length - 3}张（--json 看全队）`);

@@ -50,7 +50,7 @@ export const changeScheduler = (cmd: string, target: string | undefined, p: Pars
         throw new UsageError('不能从本机改另一主机的票');
     if (h && h.initiator.pid !== pid)
         throw new UsageError('锁信息与 pid 不符，请重看调度');
-    if(h){for(const n of ['渲染','放行']){const file=path.join(e.lockDir,n+'.lock');if(holderPid(file)===pid){const host=holderHost(file,pid);if(host&&host!==e.localHost)throw new UsageError('不能从本机操作另一主机的持锁者');}}}
+    if(h){for(const n of ['渲染','放行']){const file=path.join(e.lockDir,n+'.lock');if(holderPid(file)===pid){const host=holderHost(file);if(host&&host!==e.localHost)throw new UsageError('不能从本机操作另一主机的持锁者');}}}
     if (cmd !== 'cancel' && (t?.死 || h?.死))
         throw new UsageError(`#${pid} 的进程已不在，${cmd} 没有意义；留下的票或锁由下一个等待者回收`);
     const minutes = Number(p.value['--minutes'] ?? 30);
@@ -97,7 +97,7 @@ export const changeScheduler = (cmd: string, target: string | undefined, p: Pars
         logEvent(`已发 ${sig}`);
         recordSchedulerEvent(e.logDir, '取消', { task: task, ticket: t?.name ?? h?.ticket, target: pid, signal: sig, why: why, who: e.caller }, e.nowMs());
         // Windows 上 process.kill 是无条件终止，退出钩子不跑。
-        output(`已请求 ${sig} #${pid}；${o.Windows ?? isWindows ? `Windows 上是立即终止：目标不放锁、不写日志、不打印原因，${lockOrTicket}等下一个等待者回收，它的 Chrome 查不到，要手动看` : t && !t.content || h?.旧 ? '旧代码不能打印取消原因' : '不要原样重发'}`);
+        output(`已请求 ${sig} #${pid}；${o.Windows ?? isWindows ? `Windows 上是立即终止：目标不放锁、不写日志、不打印原因，${lockOrTicket}等下一个等待者回收，它的 Chrome 查不到，要手动看` : '不要原样重发'}`);
         return;
     }
     if (cmd === 'yield') {
@@ -112,7 +112,7 @@ export const changeScheduler = (cmd: string, target: string | undefined, p: Pars
     if (!t)
         throw new UsageError(`${cmd} 只能操作排队票`);
     if (!t.content)
-        throw new UsageError('旧票拒绝改名或放行：旧代码不认指令，只能等或取消');
+        throw new UsageError('票内容无效，拒绝改名或放行');
     if (cmd === 'release') {
         writeDirective(e, task!, { 动作: '放行', why: why, strength: p.toggles.has('--force'), timestamp: e.nowMs(), 至: untilMs, ticket: t.name, task: task });
         // 快照之后票主人可能已拿锁、用掉放行，这条指令就没人删了，同任务下一段会继承。票主人删票在先、用掉在后：写完还看得到这张票，就一定会被用掉。
