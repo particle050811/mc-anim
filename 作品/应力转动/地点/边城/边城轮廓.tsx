@@ -5,11 +5,11 @@
 // 画法见 边城/渲染.ts 和 边城/蓝图.ts。占地、城墙高度、墙垛和城门位置不变（见 边城/布局.ts 文件头），悬停点、竖井口、卫兵站位照旧。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import { BORDER_TOWN, innerBounds, buildTown } from './边城/布局.ts';
-import { mergeToCuboids, blockIndex, cuboidMesh } from './边城/渲染.ts';
-import type { Cuboid } from './边城/体素.ts';
-import { mergeHouses, houseMesh } from './边城/蓝图.ts';
-import { PoolWater } from './边城/水池.tsx';
+import { BORDER_TOWN, innerBounds, buildTown } from './布局.ts';
+import { mergeToCuboids, blockIndex, cuboidMesh } from './渲染.ts';
+import type { Cuboid } from './体素.ts';
+import { mergeHouses, houseMesh } from './蓝图.ts';
+import { PoolWater } from './水池.tsx';
 
 export { BORDER_TOWN };
 

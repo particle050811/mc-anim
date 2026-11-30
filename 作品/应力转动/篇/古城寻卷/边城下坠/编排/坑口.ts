@@ -1,6 +1,6 @@
 // 砸出的坑和竖井的摆放：井心取整到格心，城的地面挖掉竖井网格那一块。
 import type { V3 } from '@engine/model/parts.tsx';
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import shaftHeadMesh from 'asset:网格/竖井4x/头';
 import { groundZ } from './地面.ts';
 import { liYingShaft } from './李樱.ts';

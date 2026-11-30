@@ -2,8 +2,8 @@
 // 编排见 编排.ts；成片段是 ../6-4-2至3a/，声音照那段 段.ts 的 cue 放。首帧接 6-4-1（中间四跳不演），末帧的下一帧是 6-4-3a 首帧（../古城4x布局.ts 的 六四二末帧），两段合成 6-4-2至3a（../6-4-2至3a/）。跳切（编排.ts）的成片秒用 toStorySec() 换。
 import React from 'react';
 import { useVideoConfig } from 'remotion';
-import { FOG_4X } from '../../../地点/古城4x.tsx';
-import { G4 } from '../../../地点/古城4x.tsx';
+import { FOG_4X } from '../../../地点/古城4x/古城4x.tsx';
+import { G4 } from '../../../地点/古城4x/古城4x.tsx';
 import { SculkSensor } from '@库/特效/幽匿感测体.tsx';
 import { VibrationSignal } from '@库/特效/振动粒子.tsx';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';

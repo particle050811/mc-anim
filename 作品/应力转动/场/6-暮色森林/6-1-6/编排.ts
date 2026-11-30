@@ -12,7 +12,7 @@
 // 东侧壁这一截在 暮色新世界.tsx 九头蛇巢穴那一行挖成斜隧道，出口喷石块、土（戏.tsx）。隧道一直开着：出口在土丘背着来向的那面，镜头在西北边高处看不到。
 import type { V3 } from '@engine/model/parts.tsx';
 import { HYDRA, type HydraHead } from '@库/生物/九头蛇.tsx';
-import { cruiseHeight, twilightLandmark } from '../../../地点/暮色新世界.tsx';
+import { cruiseHeight, twilightLandmark } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { integrateProfile, profileLookup, descendTo, pierceProfileLimits } from '@engine/flight/平顺航迹.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';
 

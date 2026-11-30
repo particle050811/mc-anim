@@ -8,7 +8,7 @@
 import { lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { Route, WIDE_LENS } from '@engine/flight/飞行路径.ts';
 import { segFps } from '@engine/段/段定义.ts';
-import type { CamPose } from '../../地点/飞行镜头.tsx';
+import type { CamPose } from '../../地点/主世界/飞行镜头.tsx';
 
 export const packName = '珠峰-真实地球-DH';
 export const packOrigin = [0, 64, 0] as const;

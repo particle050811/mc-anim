@@ -1,7 +1,7 @@
 // 北城墙东段的 9 个卫兵：瞭望 → 听见回头 → 看见金光举镜（6-3-4），以及望远镜视野用的右眼位置。
 import type { V3 } from '@engine/model/parts.tsx';
-import { BORDER_TOWN } from '../../../../地点/边城轮廓.tsx';
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { BORDER_TOWN } from '../../../../地点/边城/边城轮廓.tsx';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { cityDefense, physicalTime } from '../时间线.ts';
 import { add, sub, D2R } from './工具.ts';
 import { liYing, maceHeadPos } from './李樱.ts';

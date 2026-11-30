@@ -6,9 +6,9 @@
 // 两处穿刺方向都按来向解（进穿刺线前那个弯是 0），数见 归档/参考模型库/工具/一镜到底/直航设计.ts 打印的。
 // 朝向口径：度，0 = 本地 +Y（北），往左（逆时针）为正，等于 −方位；水平单位向量都是 (−sin 朝向, cos 朝向)。
 import type { V3 } from '@engine/model/parts.tsx';
-import { cruiseHeight, twilightLandmark } from '../../../地点/暮色新世界.tsx';
-import { DARK_TOWER } from '../../../地点/幽冥高塔.tsx';
-import { YETI_CAVE } from '../../../地点/雪怪洞窟.tsx';
+import { cruiseHeight, twilightLandmark } from '../../../地点/暮色新世界/暮色新世界.tsx';
+import { DARK_TOWER } from '../../../地点/暮色新世界/幽冥高塔.tsx';
+import { YETI_CAVE } from '../../../地点/暮色新世界/雪怪洞窟.tsx';
 import { UR_GHAST } from '@库/生物/暮初恶魂.tsx';
 import { ALPHA_YETI } from '@库/生物/雪怪首领.tsx';
 import { SPEAR_FIT } from '@库/物品/动力钻头.tsx';

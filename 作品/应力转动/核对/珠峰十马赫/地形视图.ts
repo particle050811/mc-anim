@@ -3,8 +3,8 @@ import { LevelParams } from '@engine/core/渲染级别.ts';
 import { trialFarM } from '@engine/light/高度雾.ts';
 import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import { defineTerrainView } from '@engine/voxel/地形视图.ts';
-import { flightTerrainView } from '../../地点/飞行机位.ts';
-import { SUN_OW_DIR } from '../../地点/主世界日向.ts';
+import { flightTerrainView } from '../../地点/主世界/飞行机位.ts';
+import { SUN_OW_DIR } from '../../地点/主世界/主世界日向.ts';
 import { cameraAt, flightSpan, packName, terrainFarM } from './航线.ts';
 import seg from './段.ts';
 

@@ -2,10 +2,10 @@
 // 两块画布：海岛（主世界-116 的基地小岛）和暮色（娜迦庭院），按 编排.ts 的 world 换
 import type * as THREE from 'three';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
-import { islandToWorld } from '../../../地点/基地小岛.tsx';
-import { baseIslandVoxel, baseIslandWorld } from '../../../地点/基地小岛视图.ts';
+import { islandToWorld } from '../../../地点/基地/基地小岛.tsx';
+import { baseIslandVoxel, baseIslandWorld } from '../../../地点/基地/基地小岛视图.ts';
 import { twilightViewParts } from '../../../地点/暮色新世界/地形世界.ts';
-import { placeFlightCamera } from '../../../地点/飞行机位.ts';
+import { placeFlightCamera } from '../../../地点/主世界/飞行机位.ts';
 import { courtyardLightDir, courtyardToWorld } from '../6-1-2/机位.ts';
 import * as choreo from './编排.ts';
 

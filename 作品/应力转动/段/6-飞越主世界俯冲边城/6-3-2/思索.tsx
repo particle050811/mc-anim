@@ -12,7 +12,7 @@ import { useCurrentSec } from '@engine/段/时间.tsx';
 import * as THREE from 'three';
 import type { V3 } from '@engine/model/parts.tsx';
 import { pngDir, type Png } from '@engine/model/贴图.ts';
-import { SUN_OW } from '../../../地点/主世界光照.tsx';
+import { SUN_OW } from '../../../地点/主世界/主世界光照.tsx';
 import { overworldMix } from '@engine/light/光照配比.ts';
 import { LiYing } from '@库/角色/李樱.tsx';
 import { bladeInHand } from '@库/角色/骨架.tsx';

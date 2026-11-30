@@ -13,7 +13,7 @@ import { VibrationSignal } from '@库/特效/振动粒子.tsx';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
 import { VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { AncientCity4xCanvas } from '../../../篇/古城寻卷/古城戏台/古城画面.tsx';
-import { G4 } from '../../../地点/古城4x.tsx';
+import { G4 } from '../../../地点/古城4x/古城4x.tsx';
 import { SceneActors } from '../../../篇/古城寻卷/古城战局/画面.tsx';
 import * as geom from './几何.ts';
 import * as play from './戏.ts';

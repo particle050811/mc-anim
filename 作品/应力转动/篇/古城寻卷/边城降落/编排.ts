@@ -4,8 +4,8 @@
 // 悬停在边城正上方 1300 米（城中心往北 120 米），面朝正南往下看城的全景，接 6-3-1。航线、速度、云、机位的理由都在 6-2-5/编排.ts。
 // 第 3 场接的是这一段的末帧（6-3-下坠/时间线.ts 的 起点：末帧的扫帚、镜头、骑手、能见度）。
 import * as choreo625 from '../边城出发/编排.ts';
-import { BORDER_TOWN } from '../../../地点/边城轮廓.tsx';
-import { borderTownPos } from '../../../地点/主世界116.ts';
+import { BORDER_TOWN } from '../../../地点/边城/边城轮廓.tsx';
+import { borderTownPos } from '../../../地点/主世界/主世界116.ts';
 
 export const segmentId = '6-2-6';
 const T0 = choreo625.segmentTable['6-2-6'].start;

@@ -16,17 +16,17 @@ import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { NagaCourtyard } from './娜迦庭院.tsx';
 import { FinalCastle } from './终焉高原城堡.tsx';
-import type { TwilightLandmarkName } from './暮色新世界/地标表.ts';
-import { frameByName, landmarkHideOutsideCore, castleMeshHide } from './暮色新世界/摆放.ts';
-import { twilightOverlayPack, twilightSectionPack, type TwilightFarView } from './暮色新世界/超远景.ts';
-import { archiveHeightRange, archiveSelection, twilightTerrainParams } from './暮色新世界/地形世界.ts';
+import type { TwilightLandmarkName } from './地标表.ts';
+import { frameByName, landmarkHideOutsideCore, castleMeshHide } from './摆放.ts';
+import { twilightOverlayPack, twilightSectionPack, type TwilightFarView } from './超远景.ts';
+import { archiveHeightRange, archiveSelection, twilightTerrainParams } from './地形世界.ts';
 
-export { twilightPackName, twilightFrozen, type TwilightLandmarkName } from './暮色新世界/地标表.ts';
+export { twilightPackName, twilightFrozen, type TwilightLandmarkName } from './地标表.ts';
 export {
   twilightLandmark,
   landmarkHideOutsideCore,
   castleMeshHide
-} from './暮色新世界/摆放.ts';
+} from './摆放.ts';
 export {
   twilightCellTop,
   isInTwilightLandmark,
@@ -36,7 +36,7 @@ export {
   twilightTerrainKey,
   viewEdgeDistance,
   twilightHeightAboveGround,
-} from './暮色新世界/高度.ts';
+} from './高度.ts';
 
 // ---------- 地形组件 ----------
 // 镜头：镜头的世界坐标；地标：要画哪几座的网格（boss 那几座由各段的 戏.tsx 自己画，这里一般只给 娜迦庭院、终焉高原城堡）；

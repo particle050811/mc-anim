@@ -4,7 +4,7 @@
 import * as timeline from '../../../篇/古城寻卷/墙头追逐/时间线.ts';
 import { camPoses, addOffset, localSecAt, type ShotCam } from '../../../篇/古城寻卷/古城战局/机位.ts';
 import * as play from '../../../篇/古城寻卷/墙头追逐/戏.ts';
-import { G4 } from '../../../地点/古城4x坐标.ts';
+import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { lerpV } from '@engine/core/数学.ts';
 
 export const segmentId = '7-3-2' as const;

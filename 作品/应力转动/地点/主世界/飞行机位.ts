@@ -7,7 +7,7 @@ import { lensToFov } from '@engine/core/机位.ts';
 import type { SeqClock } from '@engine/core/拼段时序.ts';
 import type { Lookahead, Route } from '@engine/voxel/选区段.ts';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
-import { FLIGHT_ROUTE_LOD } from '../默认.ts';
+import { FLIGHT_ROUTE_LOD } from '../../默认.ts';
 export type CamPose = { pos: number[]; tgt: number[]; lens: number; roll?: number };
 export const placeFlightCamera = (cam: THREE.PerspectiveCamera, camPose: CamPose, aspect: number, near: number, far: number) => {
   cam.fov = lensToFov(camPose.lens, aspect);

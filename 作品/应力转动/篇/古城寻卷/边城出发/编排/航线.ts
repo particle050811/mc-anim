@@ -2,7 +2,7 @@
 import type { V3 } from '@engine/model/parts.tsx';
 import { Route } from '@engine/flight/飞行路径.ts';
 import { terrainFollow } from '@engine/flight/地形跟随.ts';
-import { routeGameXz, gameXzToScene, borderTownPos } from '../../../../地点/主世界116.ts';
+import { routeGameXz, gameXzToScene, borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { featureTop, featureSurface } from './地面.ts';
 
 // ---------- 航线（场景坐标，米） ----------

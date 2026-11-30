@@ -18,7 +18,7 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useOverworldTerrain } from '@engine/voxel/主世界地形.ts';
 import { baseIslandPack, baseIslandVoxel } from './基地小岛视图.ts';
-import { overworldOrigin, gameToScene } from './主世界116.ts';
+import { overworldOrigin, gameToScene } from '../主世界/主世界116.ts';
 import { basePoolBlock, baseIslandDigBoxes } from './基地小岛挖框.ts';
 import { trialFarM } from '@engine/light/高度雾.ts';
 

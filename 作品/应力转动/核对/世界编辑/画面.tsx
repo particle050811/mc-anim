@@ -7,7 +7,7 @@ import { CheckCanvas, ZUp } from '@engine/段/核对画面.tsx';
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
-import { FlightFog, FlightRig, FlightSky } from '../../地点/飞行镜头.tsx';
+import { FlightFog, FlightRig, FlightSky } from '../../地点/主世界/飞行镜头.tsx';
 import { cameraRig, editFarM, editNear, editTerrainDir, originPos, useVersionedTerrain } from './地形.ts';
 
 const Terrain: React.FC = () => {

@@ -11,7 +11,7 @@ import type { FigurePose } from '@库/角色/骨架.tsx';
 import { liYingFinalPose, type RideLiYing } from '@库/角色/骑扫帚.tsx';
 import { twilightFogFar, twilightFogNear, clampFogToEdge, TWILIGHT_CRUISE_FOG_FAR } from '@engine/light/暮色光照.tsx';
 import { VIEW_DISTANCE } from '@engine/voxel/视距.ts';
-import { cruiseHeight, twilightLandmark, twilightHeightAboveGround, viewEdgeDistance } from '../../../地点/暮色新世界.tsx';
+import { cruiseHeight, twilightLandmark, twilightHeightAboveGround, viewEdgeDistance } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { cruiseFogFar, farViewOf, TWILIGHT_FAR_VIEW } from '../../../地点/暮色新世界/超远景.ts';
 import * as choreo612 from '../6-1-2/编排.ts';
 // 6-1-2 的正式版（段长、台词开口都含打击停顿；末帧的李樱是收刀后站定带呼吸微动的样子）

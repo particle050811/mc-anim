@@ -1,5 +1,5 @@
 // 一镜到底航线的输入：全局上限和各程单给的参数，起点（接 6-1-3 末帧），各处 boss 的穿刺线。调航线改这里。
-import { twilightLandmark } from '../../../../地点/暮色新世界.tsx';
+import { twilightLandmark } from '../../../../地点/暮色新世界/暮色新世界.tsx';
 import type { V3 } from '@engine/model/parts.tsx';
 import { broomFromTip } from '../../../../角色/骑扫帚持矛.tsx';
 import * as P613 from '../../6-1-3/编排.ts';

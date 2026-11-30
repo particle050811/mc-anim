@@ -5,7 +5,7 @@ import { sunDirFromAngles } from '@engine/light/光照配比.ts';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
 import { twilightLandmark } from '../../../地点/暮色新世界/摆放.ts';
 import { twilightViewParts } from '../../../地点/暮色新世界/地形世界.ts';
-import { placeFlightCamera } from '../../../地点/飞行机位.ts';
+import { placeFlightCamera } from '../../../地点/主世界/飞行机位.ts';
 import * as choreo from './编排.ts';
 import * as motion from './动作改进.ts';
 import { onTick } from '../时刻.ts';

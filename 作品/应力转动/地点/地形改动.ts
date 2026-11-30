@@ -3,9 +3,9 @@
 // 这里只汇总，不让渲染代码引它（免得每段都打包进全部地点）：各处数组还在原处定义，新加一处挖框、整平要来这里补一行。
 // 边城的竖井、古城挖框要算 6-3 的物理轨迹（打包要拖进角色、贴图），这里只登记整平罩，6-3-下坠/地形.ts 加载时核挖框落在整平罩的外框里。
 import type { LandmarkCutout, FlattenArea } from '@engine/voxel/导入地形.ts';
-import { baseIslandDigBoxes } from './基地小岛挖框.ts';
-import { borderTownFlatten } from './边城地基.ts';
-import { overworldPackName } from './主世界116.ts';
+import { baseIslandDigBoxes } from './基地/基地小岛挖框.ts';
+import { borderTownFlatten } from './边城/边城地基.ts';
+import { overworldPackName } from './主世界/主世界116.ts';
 import { allCutouts, allFlattens } from './暮色新世界/摆放.ts';
 
 export const terrainEdits: { name: string; pack: string; digBoxes: LandmarkCutout[]; flattenAreas: FlattenArea[] }[] = [

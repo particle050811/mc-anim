@@ -10,7 +10,7 @@ import { flightPose, landPoseSec, mixPose, nearYaw, standAt } from '../../../篇
 import { shaftCellCenter } from '../../../篇/古城寻卷/边城下坠/编排.ts';
 import pitSurfaceTable from 'asset:数据/镜头/6-3-下坠/竖井4x.坑面';
 import { guardPoseAt, lastSec as lastSec6, guardPositions, type GuardPose } from '../../../篇/古城寻卷/边城追兵/编排.ts';
-import { borderTownPos } from '../../../地点/主世界116.ts';
+import { borderTownPos } from '../../../地点/主世界/主世界116.ts';
 import { smoothstep01, lerp } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

@@ -5,7 +5,7 @@
 //   镜 2 土丘顶上往东北（监守者后背斜对着）：风矢钉上（定 1 帧），墙脊上刘心忠蹬地扑回来、从它头顶上越过去，
 //   离得近框不进两人，所以站远到丘顶。
 import type { V3 } from '@engine/model/parts.tsx';
-import { G4 } from '../../../地点/古城4x坐标.ts';
+import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import * as play from '../../../篇/古城寻卷/古城战局/戏.ts';
 import * as timeline from '../../../篇/古城寻卷/古城战局/时间线.ts';
 import { buildSpeedRamp } from '../../../篇/古城寻卷/古城战局/变速.ts';

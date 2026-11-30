@@ -3,8 +3,8 @@
 // 各段用同一份改动（同一个缓存键）：竖井那一块在砸穿以前盖在城的石半砖地面下面，看不见，不必分砸没砸穿。
 // 挖掉、平整 在模块加载时算一次（导入地形要各帧同一个数组）；竖井中心是 6-3 物理轨迹的撞击点所在那一格。
 import { useOverworldTerrain } from '@engine/voxel/主世界地形.ts';
-import { borderTownFlatten, shaftCutouts } from '../../../地点/边城地基.ts';
-import { overworldPackName, gameToScene } from '../../../地点/主世界116.ts';
+import { borderTownFlatten, shaftCutouts } from '../../../地点/边城/边城地基.ts';
+import { overworldPackName, gameToScene } from '../../../地点/主世界/主世界116.ts';
 import { shaftCellCenter, shaftHalfWidth } from './编排.ts';
 import { fallPack } from './地形世界.ts';
 

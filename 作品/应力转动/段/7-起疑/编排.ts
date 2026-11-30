@@ -16,8 +16,8 @@ import * as THREE from 'three';
 import { standPose, handMatrix, type FigurePose } from '@库/角色/骨架.tsx';
 import { reachFigure } from '@库/角色/手臂逆解.ts';
 import { qiaoLeifuHeight } from '../../角色/乔雷夫.tsx';
-import { lordStudy, toTownPoint } from '../../地点/边城室内.tsx';
-import { borderTownPos } from '../../地点/主世界116.ts';
+import { lordStudy, toTownPoint } from '../../地点/边城/边城室内.tsx';
+import { borderTownPos } from '../../地点/主世界/主世界116.ts';
 import { guiPixel, lineY, pageHeight, pageWidth } from '@库/物品/书.tsx';
 import type { Cam } from '@engine/core/机位.ts';
 

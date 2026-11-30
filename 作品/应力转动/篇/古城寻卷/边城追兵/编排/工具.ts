@@ -1,7 +1,7 @@
 // 6-3-8 编排共用的小工具：插值、方向、城的局部坐标。
 import * as THREE from 'three';
 import type { V3 } from '@engine/model/parts.tsx';
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';
 
 export const D2R = Math.PI / 180;

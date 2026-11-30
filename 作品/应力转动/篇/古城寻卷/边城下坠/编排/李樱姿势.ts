@@ -8,7 +8,7 @@ import type { FigurePose } from '@库/角色/骨架.tsx';
 import { BROOM } from '@库/物品/扫帚尺寸.ts';
 import { MACE } from '@库/物品/重锤尺寸.ts';
 import { ROLLER } from '@库/物品/动力压路机尺寸.ts';
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { tick, start } from '../基准.ts';
 import { releasePose } from '../../边城下落攻击/下落攻击.ts';
 import { add, D2R } from './工具.ts';

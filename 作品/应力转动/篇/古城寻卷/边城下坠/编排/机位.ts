@@ -1,8 +1,8 @@
 // 6-3-3～6-3-6 的机位：俯冲跟拍、城防各拍、举锤跟拍、砸穿后追进竖井落进古城。
 import * as THREE from 'three';
 import type { V3 } from '@engine/model/parts.tsx';
-import { BORDER_TOWN } from '../../../../地点/边城轮廓.tsx';
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { BORDER_TOWN } from '../../../../地点/边城/边城轮廓.tsx';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { cityDefense, impactSegSec, segTable, physicalTime, start, yawVec, boundaryFrameSec } from '../时间线.ts';
 import { add, sub } from './工具.ts';
 import { groundZ, caveCeilingZ, ancientCityFloorZ } from './地面.ts';

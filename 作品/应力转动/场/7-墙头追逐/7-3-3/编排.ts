@@ -10,7 +10,7 @@ import { buildSpeedRamp } from '../../../篇/古城寻卷/古城战局/变速.ts
 import { buildCameraRig } from '../../../篇/古城寻卷/古城战局/变速段.tsx';
 import * as play from '../../../篇/古城寻卷/墙头追逐/戏.ts';
 import * as timeline from '../../../篇/古城寻卷/墙头追逐/时间线.ts';
-import { G4 } from '../../../地点/古城4x坐标.ts';
+import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { smoothstep01, lerpV } from '@engine/core/数学.ts';
 import type { Cam } from '@engine/core/机位.ts';
 

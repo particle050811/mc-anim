@@ -13,7 +13,7 @@
 import type { V3 } from '@engine/model/parts.tsx';
 import { iceShieldCenters, SNOW_QUEEN } from '@库/生物/冰雪女王.tsx';
 import { broomFromTip, TIP_LOCAL } from '../../../角色/骑扫帚持矛.tsx';
-import { twilightLandmark } from '../../../地点/暮色新世界.tsx';
+import { twilightLandmark } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { SPEAR_FIT } from '@库/物品/动力钻头.tsx';
 import { closeupBreakClockScale } from '@库/特效/方块破坏粒子.tsx';
 import { bossDeathOpacity } from '@库/特效/战利品箱碎裂.tsx';

@@ -23,7 +23,7 @@ import { ExplosionBurst, PoofBurst } from '@库/特效/生物死亡.tsx';
 import { BladeTrail, type BladePos, NightfallHit, NightfallBloom, liYingTrailPts } from '@库/特效/夜幕刀光.tsx';
 import { shadowFarFor, TwilightClouds, TwilightSunLight, useTwilightFog } from '@engine/light/暮色光照.tsx';
 import { VIEW_FOG } from '@engine/voxel/视距.ts';
-import { LandmarkPlacement, TwilightTerrain } from '../../../地点/暮色新世界.tsx';
+import { LandmarkPlacement, TwilightTerrain } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { courtyardToWorld, nagaLight, nagaShotCam, placeNagaCamera, type CamPose, type NagaShotProps } from './机位.ts';
 import * as choreo from './编排.ts';
 import * as motion from './动作改进.ts';

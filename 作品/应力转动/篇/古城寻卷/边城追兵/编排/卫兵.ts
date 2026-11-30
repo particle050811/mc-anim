@@ -1,7 +1,7 @@
 // 6-3-8、6-3-10 的卫兵：城墙上放镜、低头、探身，出发从内沿跳进墙脚的落水池、上岸往西跑，坑口散开围住往下看。
 import { exception } from '@engine/core/例外.ts';
 import type { V3 } from '@engine/model/parts.tsx';
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import pitSurfaceTable from 'asset:数据/镜头/6-3-下坠/竖井4x.坑面'; // 古城4x 那一份（坑口形状和老片场那份一样，同一个种子）
 import { guardPositions, groundZ } from '../../边城下坠/编排.ts';
 import { LIMB_SWING_PER_CYCLE, RAMP_SEC, runLean, speedProfile } from '@库/角色/跑步.ts';

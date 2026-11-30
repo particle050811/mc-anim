@@ -14,7 +14,7 @@ import { fetchSectionsInPool, registerSource, registerModel } from '@engine/voxe
 import { readModel, modelFileName } from '@engine/voxel/区段模型.ts';
 import type { VoxelGrid, VoxelSource } from '@engine/voxel/生成.ts';
 import { pagePlan } from '@engine/voxel/页面计划.ts';
-import type { CamPose } from '../../地点/飞行机位.ts';
+import type { CamPose } from '../../地点/主世界/飞行机位.ts';
 
 export const editPack = '测试-修整-岛-编辑示例';
 const terrainVersion = 'e02fae21f596';

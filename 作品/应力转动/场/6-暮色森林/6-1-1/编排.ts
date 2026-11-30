@@ -8,8 +8,8 @@
 import { type Key, type VKey, sample, sampleV, track } from '@engine/anim/anim.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { type FigurePose, standPose } from '@库/角色/骨架姿势.ts';
-import { PORTAL_ISLAND } from '../../../地点/传送门海岛.tsx';
-import { NAGA_COURTYARD } from '../../../地点/娜迦庭院.tsx';
+import { PORTAL_ISLAND } from '../../../地点/基地/传送门海岛.tsx';
+import { NAGA_COURTYARD } from '../../../地点/暮色新世界/娜迦庭院.tsx';
 import * as choreo612 from '../6-1-2/编排.ts';
 import { pickTier } from '@engine/段/按时取值.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';

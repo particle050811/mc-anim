@@ -24,7 +24,7 @@ import { jiuhuStandBones } from '@库/角色/九胡.tsx';
 import { COMPASS_SCALE, jiuhuCompassMatrix } from '../../../角色/九胡持指南针.tsx';
 import { segmentRange } from '../../../配乐/配乐音轨.tsx';
 import { posToSec } from '@engine/audio/曲目.ts';
-import { roomOrigin, roomHeading } from '../../../地点/基地小岛.tsx';
+import { roomOrigin, roomHeading } from '../../../地点/基地/基地小岛.tsx';
 import { overworldWindowView } from '@engine/voxel/主世界地形.ts';
 import * as choreo625 from '../../../篇/古城寻卷/边城出发/编排.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';

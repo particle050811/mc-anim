@@ -6,7 +6,7 @@
 import React from 'react';
 import type { V3 } from '@engine/model/parts.tsx';
 import { png, pngDir } from '@engine/model/贴图.ts';
-import { G4, GUCHENG4X } from '../../../地点/古城4x.tsx';
+import { G4, GUCHENG4X } from '../../../地点/古城4x/古城4x.tsx';
 import ancientCity4xMidAtlas from 'asset:网格/古城4x/中/图集';
 import type { DebrisData } from '@库/特效/方块飞溅.tsx';
 import { CataclysmQuake, quakeHideBlocks, type QuakeBoost } from '@库/特效/灾变震地.tsx';

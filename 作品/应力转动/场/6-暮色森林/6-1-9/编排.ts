@@ -4,7 +4,7 @@
 // 降落点：主楼顶上屋顶平台（x 320～367、y 6～53 一整片平顶，站立面 z=176，四周一圈 3 格高城垛；正中是紫色半透明力场方块 x 333～354、y 19～40，到 z 187），落在力场南边那条（x 336～350、y 8～17），由南往北飞来，越过城垛后收起扫帚和长矛，两人冲到屋顶上（见 `dismount`）。
 // 降落航线是降落点正南那条线（直航定稿不变）：巨人那一处瞄 345°，穿出小屋 110 米右转 15° 对正这条线，然后一路往北（弯在 一镜到底/路线.ts 里排）。
 import type { V3 } from '@engine/model/parts.tsx';
-import { twilightLandmark } from '../../../地点/暮色新世界.tsx';
+import { twilightLandmark } from '../../../地点/暮色新世界/暮色新世界.tsx';
 
 export const castleOrigin = twilightLandmark('终焉高原城堡').origin;
 export const ROOF_Z = 176; // 平台站立面（顶层方块 z 175～176）

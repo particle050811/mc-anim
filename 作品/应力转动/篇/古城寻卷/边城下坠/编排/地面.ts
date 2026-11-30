@@ -1,5 +1,5 @@
 // 边城地面和古城的高度（竖井从城的地面打到古城洞顶，再落到古城地面）。
-import { borderTownPos } from '../../../../地点/主世界116.ts';
+import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { shaftLayout as shaftLayout } from '../../../../地点/古城4x/布局.ts';
 
 // ---------- 地面、古城 ----------

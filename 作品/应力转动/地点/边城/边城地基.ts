@@ -5,8 +5,8 @@
 // 竖井（井心 ±11 格整块网格，镜头/6-3-下坠/竖井.tsx）整根挖掉，古城按五块网格合起来的范围挖。导入区段只存地表往下几格（区段包.ts 的 `kBottom`），古城挖不到东西，只是把范围写全；
 // 镜头在地面以下时本来就不画导入地形（6-3-下坠/画面.tsx）。
 import type { LandmarkCutout, FlattenArea } from '@engine/voxel/导入地形.ts';
-import { innerBounds, buildTown } from './边城/布局.ts';
-import { overworldOrigin, routeGameXz, borderTownGroundY } from './主世界116.ts';
+import { innerBounds, buildTown } from './布局.ts';
+import { overworldOrigin, routeGameXz, borderTownGroundY } from '../主世界/主世界116.ts';
 
 const fillBlocks = ['minecraft:dirt', 'minecraft:cobblestone'];
 const townCenter = routeGameXz.borderTown;

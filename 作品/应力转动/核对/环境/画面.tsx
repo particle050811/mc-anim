@@ -15,8 +15,8 @@ import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { VIEW_DISTANCE } from '@engine/voxel/视距.ts';
 import { LiYing } from '@库/角色/李樱.tsx';
 import { standPose } from '@库/角色/骨架.tsx';
-import { FlightFog, FlightRig, FlightSky, overworldShadowFar, type CamPose } from '../../地点/飞行镜头.tsx';
-import { overworldEnv } from '../../地点/主世界环境.ts';
+import { FlightFog, FlightRig, FlightSky, overworldShadowFar, type CamPose } from '../../地点/主世界/飞行镜头.tsx';
+import { overworldEnv } from '../../地点/主世界/主世界环境.ts';
 import envTrack from './环境.ts';
 import { viewFps, views, visibility } from './视图.ts';
 

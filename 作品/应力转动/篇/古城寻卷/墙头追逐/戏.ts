@@ -18,7 +18,7 @@ import { WARDEN, pinToWardenBody, wardenBodyHit, wardenBodyPinAt, wardenBodyPoin
 import { airPose, landPoseSec, nearYaw, takeoffPose, yawTo } from '../古城戏台/古城戏.ts';
 import { bowPointWorld, BOW_ARROW_TIP, bowTextureFor } from '@库/物品/弓.tsx';
 import { arena, eliteLeap, leapFeetAt, type Jump } from '../../../地点/古城4x/布局.ts';
-import { G4, toGame4 } from '../../../地点/古城4x坐标.ts';
+import { G4, toGame4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import * as X71 from '../古城战局/戏.ts';
 import { breathe } from '../古城战局/戏/跳.ts';
 import type { BowWindFan } from '../古城战局/弓前风扇.tsx';

@@ -3,7 +3,7 @@
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { overworldFarM } from '@engine/voxel/主世界地形.ts';
-import { placeFlightCamera } from '../../../地点/飞行机位.ts';
+import { placeFlightCamera } from '../../../地点/主世界/飞行机位.ts';
 import { fallTerrainWorld } from '../边城下坠/地形世界.ts';
 import * as fallChoreo from '../边城下坠/编排.ts';
 import { camPose, type Cam } from './编排.ts';

@@ -11,7 +11,7 @@ import { Arrow } from '@库/物品/箭.tsx';
 import { TorchArrow, TorchBlock, torchFlamePos, torchParticles, torchArrowFlames } from '@库/物品/火把箭.tsx';
 import { MagicShield } from '@库/特效/护盾术.tsx';
 import { DarknessEffect } from '@库/特效/黑暗效果.tsx';
-import { FOG_4X } from '../../../地点/古城4x.tsx';
+import { FOG_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { VanillaParticles, deathPoof, type ParticleSpawn } from '@库/特效/原版粒子.tsx';
 import { AncientCity4xCanvas } from '../古城戏台/古城画面.tsx';
 import { BowFans } from './弓前风扇.tsx';
