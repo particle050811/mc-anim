@@ -1,6 +1,6 @@
 // 6-2-5至6-3-3 飞越主世界俯冲边城：照 截表.ts 把旧段组件按 [从, 到) 拼起来；声音照 段.ts 的 cue 和 声音地址.生成.ts（anim cues 生成）同一遍出。
 import React from 'react';
-import { SegmentStitch } from '@engine/core/拼段.tsx';
+import { SegmentStitch } from '@engine/段/拼段.tsx';
 import { definePicture } from '@engine/段/段画面.tsx';
 import { FlyOverworld } from '../../场/6-基地谋划/6-2-5/飞越主世界.tsx';
 import { BorderTownAhead } from './6-2-6/边城在望.tsx';

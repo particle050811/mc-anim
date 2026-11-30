@@ -50,13 +50,7 @@ export const pipelineSlot = (file: string): { layer: string | undefined; unit: s
  * 已知例外。每条写清为什么留、什么时候删；对应的边或环没了就报「例外过期」，逼着删。
  */
 export const knownCycles: { files: string[]; why: string }[] = [];
-export const knownCoreEdges: { from: string; to: string; why: string }[] = [
-  {
-    from: 'engine/core/拼段.tsx',
-    to: 'engine/段/时间.tsx',
-    why: '拼段要按秒换帧，用的是段框架的 useFrameRate，按职责该放 engine/段/；引它的 5 个段和 6-1 的 分段.tsx 正在别的分支上改第 6、7 章，等那边合并后把 拼段.tsx 搬进 engine/段/、改掉这几处 import，删掉这一条',
-  },
-];
+export const knownCoreEdges: { from: string; to: string; why: string }[] = [];
 
 export const checkLayering = async (c: CheckContext, report: CheckReport) => {
   const graph = buildRefGraph(c);

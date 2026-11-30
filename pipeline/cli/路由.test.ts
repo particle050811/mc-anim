@@ -128,4 +128,50 @@ describe('跑命令行', () => {
     expect((await run(['--debug', '业务'], commandTable)).error).toMatch(/^Error: 母版不在\n\s+at /);
     expect((await run(['业务'], commandTable, { ANIM_DEBUG: '1' })).error).toMatch(/^Error: 母版不在\n\s+at /);
   });
+
+  it('命令直接返回非零退出码且未自记错误时，路由补记兜底错误事件；已记错误时不重复补', async () => {
+    const table: Record<string, Command> = {
+      ...commandTable,
+      selfLogged: {
+        usage: 'selfLogged',
+        note: '记过错再退 1',
+        跑: async (_a, r) => {
+          r.events.push({ time: 't', level: '错误', text: '已有具体错误' });
+          return 1;
+        },
+      },
+    };
+    const fallbackRun = await run(['三'], table);
+    expect(fallbackRun.code).toBe(3);
+    expect(fallbackRun.records[0]!.events).toHaveLength(1);
+    expect(fallbackRun.records[0]!.events[0]).toMatchObject({ level: '错误', text: '命令 三 返回非零退出码 3' });
+
+    const selfLoggedRun = await run(['selfLogged'], table);
+    expect(selfLoggedRun.code).toBe(1);
+    expect(selfLoggedRun.records[0]!.events).toHaveLength(1);
+    expect(selfLoggedRun.records[0]!.events[0]).toMatchObject({ level: '错误', text: '已有具体错误' });
+  });
+
+  it('命令运行期间触发 uncaughtExceptionMonitor 时记下错误与栈，结束后移除监听', async () => {
+    const beforeListeners = process.listenerCount('uncaughtExceptionMonitor');
+    const table: Record<string, Command> = {
+      asyncErr: {
+        usage: 'asyncErr',
+        note: '模拟未捕获异常监听触发',
+        跑: async () => {
+          (process as NodeJS.EventEmitter).emit('uncaughtExceptionMonitor', new Error('浏览器收尾断开'), 'unhandledRejection');
+          return 1;
+        },
+      },
+    };
+    const r = await run(['asyncErr'], table);
+    expect(process.listenerCount('uncaughtExceptionMonitor')).toBe(beforeListeners);
+    expect(r.code).toBe(1);
+    expect(r.records[0]!.events).toHaveLength(1);
+    expect(r.records[0]!.events[0]).toMatchObject({
+      level: '错误',
+      text: '未捕获异常（unhandledRejection）：浏览器收尾断开',
+      stack: expect.stringContaining('浏览器收尾断开'),
+    });
+  });
 });

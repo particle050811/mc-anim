@@ -18,10 +18,31 @@ import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.t
 import { segFrameCount } from '../../engine/段/段定义.ts';
 import { filmProfile } from './设置.ts';
 import { workName } from '../环境/作品.ts';
+import { utcTime, type RunRecord } from '../运行记录/记录.ts';
 import { readThresholds } from '../验收/比较.ts';
 import { planDiff } from '../验收/对比配对.ts';
-import { runDiff } from '../验收/对比报告.ts';
+import { runDiff, type PairResult } from '../验收/对比报告.ts';
 import { resolveCheckout, runStillThere, selfLabel } from '../验收/对方检出.ts';
+
+/** anim still --vs 对比未通过（返回非 0）时，往运行记录补记错误事件，避免 exitCode: 1 却查不到原因 */
+export const recordVsDiffFailure = (
+  runRecord: RunRecord,
+  info: { vs: string; outDir: string; code: number; results: readonly Pick<PairResult, 'pair' | 'verdict' | 'error'>[] },
+) => {
+  if (info.code === 0) return;
+  const changed = info.results.filter((r) => r.verdict === '变了');
+  const errored = info.results.filter((r) => r.error);
+  const parts = [
+    changed.length ? `${changed.length} 对变了（${changed.slice(0, 5).map((r) => r.pair.label).join('、')}${changed.length > 5 ? '…' : ''}）` : '',
+    errored.length ? `${errored.length} 对出错（${errored.slice(0, 3).map((r) => `${r.pair.label}：${r.error}`).join('；')}${errored.length > 3 ? '…' : ''}）` : '',
+  ].filter(Boolean);
+  // 屏幕上 runDiff 已经打过对比汇总，这里直接进运行记录，不再重复刷屏
+  runRecord.events.push({
+    time: utcTime(),
+    level: '错误',
+    text: `--vs ${info.vs} 对比未通过（${parts.join('；') || `退出码 ${info.code}`}），报告在 ${info.outDir}`,
+  });
+};
 
 export const stillFrameList = (params: string[], segKey: string, totalFrames: number) => {
   const frames = new Set<number>();
@@ -91,9 +112,10 @@ export const renderCommands: Record<string, Command> = {
         console.log(`== --vs：再在这边出（${self} 的代码）`);
         runRecord.artifacts.push(...(await renderStillFrames(seg, frames, level, selfDir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope })));
         const outDir = newPreviewDir(topic);
-        const { code } = await runDiff(planDiff(otherDir, selfDir), { outDir, threshold: readThresholds(), aName: other.label, bName: self, vsTarget: vs, recheckTopic: `工作-${base}-复查` });
+        const { code, results } = await runDiff(planDiff(otherDir, selfDir), { outDir, threshold: readThresholds(), aName: other.label, bName: self, vsTarget: vs, recheckTopic: `工作-${base}-复查` });
         runRecord.artifacts.push(outDir);
         console.log(`原图：${other.label} 的在 ${otherDir}，${self} 的在 ${selfDir}`);
+        recordVsDiffFailure(runRecord, { vs, outDir, code, results });
         return code;
       }
       const trial = trialStillPlan(p);

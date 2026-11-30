@@ -3,10 +3,10 @@
 // 每秒：从、到 以 1/每秒 秒为一格（截表直接写秒的给 1），按 Composition 帧率换算，可以落在两帧之间。
 import React, { useEffect } from 'react';
 import { Sequence } from 'remotion';
-import { useFrameRate, useOutputFrame } from '../段/时间.tsx';
-import { stitchSpans, type Clip, type ClipSpan } from './拼段时序.ts';
+import { useFrameRate, useOutputFrame } from './时间.tsx';
+import { stitchSpans, type Clip, type ClipSpan } from '../core/拼段时序.ts';
 
-export type { Clip } from './拼段时序.ts';
+export type { Clip } from '../core/拼段时序.ts';
 /**
  * picture：这一截的画面组件。preload：切到这一截之前先取它头一帧要的东西（只取不画，取的东西进各自的模块缓存，见 方块网格.tsx 的 preloadBlockMeshes），
  * 参数是这一截露出的头一个输出帧（段里的帧号，拼段在段的最外层）；可以调好几次，要自己去重

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { base, runRule, makeRepo } from './测试夹具.ts';
-import { pipelineSlot } from './规则/分层.ts';
+import { knownCoreEdges, pipelineSlot } from './规则/分层.ts';
 
 describe('分层', () => {
   it('合规样例放行：上层引下层、同层不同目录单向引、pipeline 引 engine 的类型', async () => {
@@ -62,9 +62,15 @@ describe('分层', () => {
     expect((await runRule('layers', root)).violations.join('\n')).toMatch(/engine\/core 是最底层.*engine\/core\/甲\.ts:1 → engine\/段\/段定义\.ts/);
   });
 
-  it('已知例外的边没了报例外过期', async () => {
-    const root = makeRepo(base(), { 'engine/core/拼段.tsx': 'export const a = 1;\n', 'engine/段/时间.tsx': 'export const b = 1;\n' });
-    expect((await runRule('layers', root)).violations.join('\n')).toMatch(/例外过期：engine\/core\/拼段\.tsx 已经不引 engine\/段\/时间\.tsx/);
+  it('已知例外的边没了报例外过期（且仓库当前无残留 core 例外）', async () => {
+    expect(knownCoreEdges).toEqual([]);
+    knownCoreEdges.push({ from: 'engine/core/例.ts', to: 'engine/段/时间.tsx', why: '测试例外过期' });
+    try {
+      const root = makeRepo(base(), { 'engine/core/例.ts': 'export const a = 1;\n', 'engine/段/时间.tsx': 'export const b = 1;\n' });
+      expect((await runRule('layers', root)).violations.join('\n')).toMatch(/例外过期：engine\/core\/例\.ts 已经不引 engine\/段\/时间\.tsx/);
+    } finally {
+      knownCoreEdges.pop();
+    }
   });
 
   it('只引类型的边也守渲染分层：engine 引作品的类型报错', async () => {
