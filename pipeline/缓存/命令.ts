@@ -38,6 +38,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
   if (plan.drafts.length) total += printSubtotal('草稿', plan.drafts, '个目录');
   if (plan.columnSegs.length) total += printSubtotal('列段', plan.columnSegs, '个');
   if (plan.release.length) total += printSubtotal('发布附件', plan.release, '个');
+  if (plan.oldTerrain.length) total += printSubtotal('旧地形', plan.oldTerrain, '个版本');
   if (plan.frameCheckImages.length) total += printSubtotal('逐帧校验', plan.frameCheckImages, '个目录');
   for (const w of plan.webpack) {
     console.log(`webpack  ${w.root}（装的 Remotion ${w.currentVersion ?? '不知道'}）`);
@@ -83,6 +84,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
     colReport('列段', plan.columnSegs);
     for (const w of plan.webpack) colReport('webpack', w.entryList);
     colReport('发布附件', plan.release);
+    colReport('旧地形', plan.oldTerrain);
     for (const g of plan.dedupePlan?.group ?? []) for (const p of g.toClone) console.log(`  克隆 ${p} ← ${g.源} ${sizeText(g.size)}`);
   }
 };
@@ -93,7 +95,7 @@ export const cacheCommands: Record<string, Command> = {
     note:
       '缓存回收，默认只打印要删什么、能省多少，--apply 才删。母版（切片 mp4、声音 wav）只删旧指纹的媒体文件（.指纹.json 留着），当前指纹不删；留还没有认可参考的认可那版、还没自足的交付引用的、每段每级别画面声音各最近一份、近期渲的、近 2 小时用过的、别的还在的检出用过的；' +
       '旧母版是 11-06 退役的 CRF1 时代 .mkv、.x264.mkv（只删媒体文件，不碰 .指纹.json 和现行 mp4、wav）；' +
-      '留下的内容相同的克隆成共享块（Mac，sha 按路径、大小、修改时间缓存在 cache/sha缓存.json）；草稿超过天数的删；地形烘焙中断留下的暂存删；系统临时打包超过 24 小时且能确认无进程使用才删（归残留）；webpack 缓存旧 Remotion 版本的整个删、超过天数没用的删；列段缓存超过天数没读过的删；anim verify frames --save 留的基准图（run/逐帧校验/<作品>/<名>/<段键>/）超过天数没动的删、.tsv 留着（之后只能比 sha）；发布附件（cache/发布/*.tar）各检出各作品的发布锁都不引用、又不是近期打的删（不看 --work）；' +
+      '留下的内容相同的克隆成共享块（Mac，sha 按路径、大小、修改时间缓存在 cache/sha缓存.json）；草稿超过天数的删；地形烘焙中断留下的暂存删；系统临时打包超过 24 小时且能确认无进程使用才删（归残留）；webpack 缓存旧 Remotion 版本的整个删、超过天数没用的删；列段缓存超过天数没读过的删；anim verify frames --save 留的基准图（run/逐帧校验/<作品>/<名>/<段键>/）超过天数没动的删、.tsv 留着（之后只能比 sha）；发布附件（cache/发布/*.tar）各检出各作品的发布锁都不引用、又不是近期打的删（不看 --work）；旧地形（terrain/<包>/<版本>/）各检出 assets/地形版本.json 与各作品发布锁都不引用、且非近期改动的删，任一检出或锁读不出就整类留着（不看 --work）；' +
       '音频数等只报大小，run/、cache/ 下不认识的只报告。--apply 过渲染闸。--work 只限定母版、旧母版、逐帧校验、去重。',
     跑: async (args, runRecord) => {
       const p = parseArgs(args, { toggles: ['--apply', '--verbose'], value: ['--recent-days', '--draft-days', '--webpack-days', '--list-days', '--frame-check-days'], multiValue: ['--only'] });

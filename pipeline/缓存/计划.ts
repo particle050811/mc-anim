@@ -4,7 +4,7 @@ import path from 'node:path';
 import { codeRoot, mainCheckout } from '../环境/路径.ts';
 import { listWorks } from '../环境/作品.ts';
 import { masterDir } from '../环境/作品数据.ts';
-import { config, dataRoot, dataPath, draftRoot, runDir } from '../环境/配置.ts';
+import { config, dataRoot, dataPath, draftRoot, runDir, terrainRoot } from '../环境/配置.ts';
 import { runCapture } from '../环境/子进程.ts';
 import { scanBundles, bundleKeepReasons } from './打包.ts';
 import { 读进程 } from '../闸/孤儿.ts';
@@ -14,13 +14,14 @@ import { referenceFileLookup } from './钉.ts';
 import { findDuplicates, executeDedup, readLedger, writeLedger, canClone, type DedupGroup, type DedupLedger } from '../环境/去重.ts';
 import { ShaCache } from './sha缓存.ts';
 import { collectReleaseRefs, scanReleaseDir, planReleaseFiles } from './发布附件.ts';
+import { collectTerrainRefs, scanTerrainDir, planTerrainVersions, type TerrainCheckoutSource, type TerrainVersionEntry } from './旧地形.ts';
 import { releaseDir } from '../分发/发布.ts';
 import {
   KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planLegacyMedia, planTemp, planDrafts, planWebpack, planStaging, scanStaging,
   type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type WebpackEntry,
 } from './回收.ts';
 
-export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '去重'] as const;
+export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '旧地形', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
@@ -51,6 +52,8 @@ export type ReclaimPlan = {
   webpack: WebpackRootPlan[];
   /** 发布附件（cache/发布/*.tar 和打包残留）：各检出各作品的发布锁都不引用的删（发布附件.ts） */
   release: WithReasons<PlainFile>[];
+  /** 旧地形版本目录（terrain/<包>/<版本>/）：各检出 地形版本.json 与各作品发布锁都不引用、且非近期的删（旧地形.ts） */
+  oldTerrain: WithReasons<TerrainVersionEntry>[];
   /** 地形烘焙中断留下的暂存目录（run/暂存/terrain/<包>），归在「残留」一类 */
   staging: WithReasons<DirEntry>[];
   打包: WithReasons<DirEntry>[];
@@ -107,6 +110,27 @@ export const allCheckouts = (): string[] => {
   return [...r].filter((d) => fs.existsSync(d));
 };
 
+/** 严格收集所有检出（旧地形用）：git worktree list 失败或任一 worktree 路径不存在时记入 unreadable，整类跳过保留 */
+const discoverCheckoutsStrict = (): { checkouts: string[]; unreadable: string[] } => {
+  const found = new Set([path.resolve(codeRoot()), path.resolve(mainCheckout())]);
+  const unreadable: string[] = [];
+  if (fs.existsSync(path.join(codeRoot(), '.git'))) {
+    try {
+      for (const l of runCapture(['git', '-C', codeRoot(), 'worktree', 'list', '--porcelain']).split('\n')) {
+        if (l.startsWith('worktree ')) found.add(path.resolve(l.slice('worktree '.length).trim()));
+      }
+    } catch (e) {
+      unreadable.push(`git worktree list 失败（${(e as Error).message}）`);
+    }
+  }
+  const checkouts: string[] = [];
+  for (const d of found) {
+    if (fs.existsSync(d)) checkouts.push(d);
+    else unreadable.push(`worktree 目录不存在（${d}；若已废弃请先 git worktree prune）`);
+  }
+  return { checkouts, unreadable };
+};
+
 /** 报告里指一个检出：主检出、worktree 目录名；和主检出同名的（别处的 worktree）带上一级目录 */
 const checkoutLabel = (checkout: string) => {
   const main = path.resolve(mainCheckout());
@@ -144,7 +168,7 @@ export const planFrameCheckImages = (dir: string, o: Pick<ReclaimOptions, 'work'
   );
 
 export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}): Promise<ReclaimPlan> => {
-  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
   const warn = (s: string) => plan.warnings.push(s);
   const isWanted = (c: ReclaimClass) => o.type.has(c);
 
@@ -217,6 +241,27 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
     if (scan.unknownFiles.length) plan.unknownGroups.push({ 位置: 'cache/发布', entryList: scan.unknownFiles });
   }
 
+  if (isWanted('旧地形')) {
+    // 收集主检出与所有 worktree 的地形版本表与作品发布锁；任一处读不出就整类留着，不看 --work
+    const discovered = discoverCheckoutsStrict();
+    const unreadable = [...discovered.unreadable];
+    const sources: TerrainCheckoutSource[] = discovered.checkouts.map((checkout) => {
+      const label = checkoutLabel(checkout);
+      let workRoots: (readonly [string, string])[] = [];
+      try {
+        workRoots = [...listWorks(checkout)].map(([work, workRoot]) => [`${label} ${work}`, workRoot] as const);
+      } catch (e) {
+        unreadable.push(`${label} 的作品表读不出（${(e as Error).message}）`);
+      }
+      return { label, checkoutRoot: checkout, workRoots };
+    });
+    const refs = collectTerrainRefs(sources, unreadable);
+    for (const x of refs.unreadable) warn(`地形版本表或发布锁读不出，旧地形整类都留：${x}`);
+    const scan = scanTerrainDir(terrainRoot());
+    plan.oldTerrain = planTerrainVersions(scan, refs, { now: o.now, days: o.recentDays });
+    if (scan.unknownEntries.length) plan.unknownGroups.push({ 位置: 'terrain', entryList: scan.unknownEntries });
+  }
+
   for (const [posDir, purpose] of Object.entries(reportOnlyDirs)) {
     const p = path.join(dataRoot(), ...posDir.split('/'));
     if (fs.existsSync(p)) plan.reportOnly.push({ 位置: posDir, purpose: purpose, size: dirSize(p) });
@@ -283,6 +328,7 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const d of plan.frameCheckImages) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.frameCheckDays), true);
   for (const w of plan.webpack) for (const e of w.entryList) if (!e.reason.length) removeFile(e.path, e.size, e.hash === null ? () => false : withinDays(o.webpackDays), true);
   for (const f of plan.release) if (!f.reason.length) removeFile(f.path, f.size, withinDays(f.path.endsWith('.tar') ? o.recentDays : 1), false);
+  for (const d of plan.oldTerrain) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.recentDays), true);
   if (plan.dedupePlan?.canDedupe && plan.dedupePlan.group.length) {
     const shaCache = new ShaCache(shaCacheFile(), dataRoot());
     const dupGroups = await findDuplicates(keptMedia(plan).filter((f) => fs.existsSync(f.path)), plan.dedupePlan.ledger, relativeDataKey, { shaCache: shaCache });
