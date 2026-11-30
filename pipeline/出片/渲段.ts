@@ -52,10 +52,13 @@ const writeTo = async (file: string, segKey: string, fingerprint: string, render
   }
 };
 
+/** 低优先批量渲染默认按 2×核数（与 告警.ts 整机过载线一致）守段间准入；显式传 --load-limit 0 可关、>0 可覆盖 */
+const resolveFilmLoadLimit = (explicit?: number) => explicit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
+
 /**
  * 缺的（或 重渲）就渲；返回各段产物（本机没有区段包、跳过的段不在里面）。全部 = 整部作品的段（排字幕、算全片位置）
  */
-export const renderSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { rerender?: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<SegArtifact[]> => {
+export const renderSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { rerender?: boolean; loadLimit?: number; runRecord: RunRecord; backend?: RenderBackend }): Promise<SegArtifact[]> => {
   const backend = opts.backend ?? realBackend;
   const segments = selected.filter((s) => {
     const pack = missingLocalTerrain(s);
@@ -94,6 +97,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
       const env = await withPagePlan(r.segment, segRenderEnv(segKey, r.pictureFingerprint.items.terrain), r.params, wholeSegFrames(composition.durationInFrames));
       const queueStartMs = Date.now();
+      const loadLimit = resolveFilmLoadLimit(opts.loadLimit);
       const detail = await backend.passRenderGate(async () => {
         const t0 = Date.now();
         recordPhase(opts.runRecord.stage, label, '等闸', queueStartMs, (t0 - queueStartMs) / 1000);
@@ -163,7 +167,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
         recordPhase(opts.runRecord.stage, label, '段签', segStampStartMs, (Date.now() - segStampStartMs) / 1000);
         deleteOld('母版', segKey, level, currentFingerprints(r), { runRecord: opts.runRecord });
         return holder.detail;
-      }, undefined, {}, { kind: 'render', work: workName(), segment: segKey, level: level, frameCount: r.outputFrames, itemCount: toRender.length, canYield: toRender.length > 1, purpose: process.env.ANIM_PURPOSE ?? '产出' });
+      }, undefined, {}, { kind: 'render', work: workName(), segment: segKey, level: level, frameCount: r.outputFrames, itemCount: toRender.length, canYield: toRender.length > 1, ...(loadLimit > 0 ? { needsLoad: true, loadLimit } : {}), purpose: process.env.ANIM_PURPOSE ?? '产出' });
       await detail?.writeOut(opts.runRecord.stage, { fingerprint: r.pictureFingerprint.fingerprint.slice(0, 16) });
       opts.runRecord.artifacts.push(r.画面, r.sound);
     }

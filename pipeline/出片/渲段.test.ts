@@ -154,4 +154,27 @@ describe.skipIf(!hasFfmpeg)('渲段', () => {
     expect(outputs.map((r) => r.segment.key)).toEqual(['乙']);
     expect(f.tickets.map((t) => t.decl.segment)).toEqual(['乙']);
   });
+
+  it('段间高负载门限：--low-priority 默认 2×核数，显式 --load-limit 覆盖或 0 关闭', async () => {
+    const prevPriority = process.env.ANIM_PRIORITY;
+    try {
+      process.env.ANIM_PRIORITY = 'low';
+      const f1 = setup();
+      await renderSegments(segs, [segs[0]!], '视频', { rerender: true, runRecord: makeRunRecord(), backend: f1.backend });
+      expect(f1.tickets[0]!.decl).toMatchObject({ needsLoad: true, loadLimit: 2 });
+
+      const f2 = setup();
+      await renderSegments(segs, [segs[0]!], '视频', { rerender: true, loadLimit: 0, runRecord: makeRunRecord(), backend: f2.backend });
+      expect(f2.tickets[0]!.decl.needsLoad).toBeUndefined();
+      expect(f2.tickets[0]!.decl.loadLimit).toBeUndefined();
+
+      delete process.env.ANIM_PRIORITY;
+      const f3 = setup();
+      await renderSegments(segs, [segs[0]!], '视频', { rerender: true, loadLimit: 1.5, runRecord: makeRunRecord(), backend: f3.backend });
+      expect(f3.tickets[0]!.decl).toMatchObject({ needsLoad: true, loadLimit: 1.5 });
+    } finally {
+      if (prevPriority === undefined) delete process.env.ANIM_PRIORITY;
+      else process.env.ANIM_PRIORITY = prevPriority;
+    }
+  });
 });

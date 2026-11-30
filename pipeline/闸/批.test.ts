@@ -37,3 +37,8 @@ it('测速的负载门槛更严：核数×0.6，负载 7/10 也要等',async()=>
   await passRenderGate(async()=>{expect(load).toBe(5);},x=>msg.push(x),{lockDir:dir,readMemory:()=>null,readPressure:()=>1,coreCount:()=>10,load1Min:()=>load,sleep:async()=>{load=5;}},{kind:'bench',needsLoad:true,loadLimit:0.6});
   expect(msg.some(x=>x.includes('等负载')&&x.includes('×0.6'))).toBe(true);
 });
+it('渲染等负载满 3 分钟发告警提示',async()=>{
+  const {passRenderGate}=await import('./闸.ts');let now=1_000_000,load=30;const msg:string[]=[];
+  await passRenderGate(async()=>{},x=>msg.push(x),{lockDir:dir,nowMs:()=>now,readMemory:()=>null,readPressure:()=>1,coreCount:()=>10,load1Min:()=>load,queueIntervalMs:60_000,sleep:async(ms)=>{now+=ms;if(now-1_000_000>=240_000)load=10;}},{kind:'render',needsLoad:true,loadLimit:2});
+  expect(msg.filter(x=>x.includes('告警：等负载已满 3 分钟'))).toHaveLength(1);
+});

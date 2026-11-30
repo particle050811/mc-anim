@@ -126,12 +126,20 @@ export const queueAcquire = async (lockName: string, opts: QueueOptions = {}): P
         let origWait = '', lastMonitor = 0;
         const logEvent = (eventName: string, fields: Record<string, unknown> = {}) => task.logEvent(eventName, { ticket: t.name, lock: lockName, decl: taskDecl, ...fields });
         const monitorDue = () => e.nowMs() - lastMonitor >= 3000;
-        const monitor = (machine?: MachineSnapshot) => { if (!monitorDue())
+        const monitor = (machine?: MachineSnapshot, includeMachineAlerts = false) => { if (!monitorDue())
             return; lastMonitor = e.nowMs(); promptOnly('监测', () => {
-            // 说的是自己的告警当场打到 stderr：调用方（子 Agent）不挂 盯 也看得到自己卡住了
+            // 说的是自己的告警当场打到 stderr；持锁渲染期间也把机器级告警（负载、内存压力、发热等）打出来，不挂 盯 也看得到
             for (const a of monitorRound(e, readState(e, () => machine ?? e.readMachine(), false)))
-                if (a.pid === process.pid)
-                    console.error(`!! 告警 ${a.type} ${a.subject}：${Math.round(a.value)} ≥ ${Math.round(a.threshold)}（第 ${a.attempts} 次）。${a.type === '无帧' ? '这么久没出新帧，多半卡住了；别原样重跑，先缩小范围查是哪样东西卡' : ''}`);
+                if (a.pid === process.pid || (includeMachineAlerts && a.subject === '机器')) {
+                    const advice = a.type === '无帧'
+                        ? '这么久没出新帧，多半卡住了；别原样重跑，先缩小范围查是哪样东西卡'
+                        : a.type === '负载'
+                            ? '整机负载持续超 2×核数，如不急可 anim sched yield 暂缓下一段或等外部任务结束'
+                            : a.type === '内存压力' || a.type === 'swap增长'
+                                ? '内存吃紧，留意整机卡顿或按需 anim sched yield'
+                                : '';
+                    console.error(`!! 告警 ${a.type} ${a.subject}：${Math.round(a.value)} ≥ ${Math.round(a.threshold)}（第 ${a.attempts} 次）。${advice}`);
+                }
         }); };
         const cleanOrphans = () => promptOnly('清孤儿', () => { for (const p of e.clearOrphans())
             logEvent('清孤儿', { processes: p }); });
@@ -272,7 +280,7 @@ export const queueAcquire = async (lockName: string, opts: QueueOptions = {}): P
         const timeLimit = Number(process.env.ANIM_TIME_LIMIT);
         const limitTimer = lockName === '渲染' && timeLimit > 0 ? setTimeout(() => { logEvent('限时杀', { 限时: timeLimit, elapsedSec: (e.nowMs() - task.info.start) / 1000 }); process.exit(124); }, timeLimit * 1000) : undefined;
         limitTimer?.unref();
-        const timer = setInterval(() => { heartbeat(); monitor(); }, 30000);
+        const timer = setInterval(() => { heartbeat(); monitor(undefined, true); }, 30000);
         timer.unref();
         const unregisterExit = registerCleanup((_, sig) => release(sig ? '被杀' : '退出'));
         const release = (outcome = '成') => {
@@ -354,8 +362,10 @@ const takeRenderGate = async (hint: (s: string) => void, env: Partial<GateEnv>, 
                 }
             }
             checkTicket(t);
-            if (stuckOn === '内存' && !alarmed && e.nowMs() - stuckStartMs >= 180000) {
-                hint(`告警：等内存已满 3 分钟，票 ${t.name}；锁未占用，请主 Agent 决定`);
+            if ((stuckOn === '内存' || stuckOn === '负载') && !alarmed && e.nowMs() - stuckStartMs >= 180000) {
+                hint(stuckOn === '内存'
+                    ? `告警：等内存已满 3 分钟，票 ${t.name}；锁未占用，请主 Agent 决定`
+                    : `告警：等负载已满 3 分钟，票 ${t.name}；锁未占用，可等外部负载回落或 anim sched release 放行`);
                 alarmed = true;
             }
             if (!blockReason && grant)

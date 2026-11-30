@@ -52,11 +52,20 @@ export const matchSelector = (segments: readonly SegInfo[], selector: string): S
   return exactMatches.length ? exactMatches : segments.filter((s) => inChapterRange(s, segKey));
 };
 
-export const selectSegs = async (selectors: readonly string[]): Promise<SegInfo[]> => {
+/** 逐段点名用（如 anim verify accept）：段键与场键重名时，精确匹配该段键只返回对应那 1 段，避免把同场其他段卷进来或死循环报歧义；其余仍照 matchSelector 返回供校验拦下。 */
+export const matchAcceptSelector = (segments: readonly SegInfo[], selector: string): SegInfo[] => {
+  const matched = matchSelector(segments, selector);
+  if (matched.length <= 1) return matched;
+  const segKey = splitFullName(selector).key;
+  const exact = matched.find((s) => s.key === segKey);
+  return exact ? [exact] : matched;
+};
+
+export const selectSegs = async (selectors: readonly string[], matcher: (segments: readonly SegInfo[], selector: string) => SegInfo[] = matchSelector): Promise<SegInfo[]> => {
   const allSegments = await loadAllSegments();
   const otherWorks = selectors.filter(isOtherWork);
   if (otherWorks.length) throw new Error(`${otherWorks.join('、')} 不是现在选的作品「${workName()}」的段（一次只处理一部作品，换作品用 --work）`);
-  const perSelector = selectors.map((x) => matchSelector(allSegments, x));
+  const perSelector = selectors.map((x) => matcher(allSegments, x));
   const unmatched = selectors.filter((_, i) => !perSelector[i]!.length);
   if (unmatched.length) throw new Error(`选择器没对上任何段：${unmatched.join('、')}（能用段键、段名、编号、场键、章或 6-7 这样的章范围；清单里有：${allSegments.map((s) => s.key).join('、')}）`);
   const wanted = new Set(perSelector.flat());

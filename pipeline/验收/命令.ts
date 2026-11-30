@@ -16,7 +16,7 @@ import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { commitStatus } from '../环境/路径.ts';
-import { loadAllSegments, matchSelector, selectSegs, type SegInfo } from '../清单/清单.ts';
+import { loadAllSegments, matchAcceptSelector, selectSegs, type SegInfo } from '../清单/清单.ts';
 import { markUsed } from '../渲/母版.ts';
 import { masterDir } from '../环境/作品数据.ts';
 import { masterSize } from '../渲/设置.ts';
@@ -213,8 +213,8 @@ const acceptCmd: Command = {
     if (!p.位置.length) throw new UsageError('要给段：anim verify accept <段…> --reason …');
     const reason = p.value['--reason']?.trim();
     if (!reason) throw new UsageError('要写 --reason（这次画面为什么变、谁看过）');
-    const segments = await selectSegs(p.位置);
-    const ambiguous = findAmbiguous(p.位置, segments, matchSelector);
+    const segments = await selectSegs(p.位置, matchAcceptSelector);
+    const ambiguous = findAmbiguous(p.位置, segments, matchAcceptSelector);
     if (ambiguous.length) {
       throw new UsageError(`认可要逐段点名：${ambiguous.map((y) => `「${y.selector}」对上了 ${y.segment.length} 段`).join('、')}；都看过的话写 anim verify accept ${[...new Set(ambiguous.flatMap((y) => y.segment))].join(' ')} --reason …`);
     }

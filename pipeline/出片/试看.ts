@@ -26,7 +26,7 @@ const trialLabel = (segKey: string, level: RenderLevel) => `试看:${workName()}
  * 各段出到 工作目录/<段键>.mp4、.wav，返回接成片要的样子（没有指纹）。frames：段内输出帧号的闭区间，只给一段时用。
  * 页面只拿 地形版本表 和试看参数：不给地形用量的段名，页面就不记用量
  */
-export const renderTrialSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { frames?: [number, number]; workDir: string; runRecord: RunRecord; backend?: RenderBackend }): Promise<FilmPiece[]> => {
+export const renderTrialSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { frames?: [number, number]; loadLimit?: number; workDir: string; runRecord: RunRecord; backend?: RenderBackend }): Promise<FilmPiece[]> => {
   const backend = opts.backend ?? realBackend;
   if (opts.frames && selected.length !== 1) throw new Error('试看的 --frames 只能配一段');
   for (const s of selected) {
@@ -53,6 +53,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
       const env = await withPagePlan(s, { ...terrainOnlyEnv(segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv() }, p, whole ? wholeSegFrames(composition.durationInFrames) : wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
       const queueStartMs = Date.now();
+      const loadLimit = opts.loadLimit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
       const detail = await backend.passRenderGate(async () => {
         const t0 = Date.now();
         recordPhase(opts.runRecord.stage, label, '等闸', queueStartMs, (t0 - queueStartMs) / 1000);
@@ -98,7 +99,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
           if (code === 0) console.log(`   ${s.key}：${elapsedSec.toFixed(0)} 秒（${(elapsedSec / piece.outputFrames).toFixed(2)} 秒/帧）`);
         }
         return holder.detail;
-      }, undefined, {}, { kind: 'render', work: workName(), segment: s.key, level, frameCount: piece.outputFrames, frame: `${frameRange[0]}-${frameRange[1]}`, itemCount: pieces.length, canYield: pieces.length > 1, purpose: process.env.ANIM_PURPOSE ?? '试看' });
+      }, undefined, {}, { kind: 'render', work: workName(), segment: s.key, level, frameCount: piece.outputFrames, frame: `${frameRange[0]}-${frameRange[1]}`, itemCount: pieces.length, canYield: pieces.length > 1, ...(loadLimit > 0 ? { needsLoad: true, loadLimit } : {}), purpose: process.env.ANIM_PURPOSE ?? '试看' });
       await detail?.writeOut(opts.runRecord.stage, trialEnv());
     }
   }, opts.runRecord, { preload: group.map((x) => x.piece.segment.key) }));

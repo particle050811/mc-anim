@@ -1,4 +1,4 @@
-// anim film <选择器…> [--name <名>] [--level 视频|预览] [--rerender] [--share] [--draft|--delivery] [--frames a-b]：唯一的出片路（anim render 用户 11-06 定删掉，决策/0014），
+// anim film <选择器…> [--name <名>] [--level 视频|预览] [--rerender] [--share] [--draft|--delivery] [--load-limit <倍数>] [--frames a-b]：唯一的出片路（anim render 用户 11-06 定删掉，决策/0014），
 //   选择器同 选段（段键、段名、编号、场键、章、章范围），一段也行；缺的段当场渲，再接成片。
 //   --draft 直接出到 run/草稿/（--name 以「工作-」开头也默认进草稿，除非加 --delivery），不写进 交付/、绝不重复存两份（用户 11-30 定）。
 // anim film timeline <交付夹|成片 mp4>：给已有成片按当前代码补 <片名>.时间轴.json（出片/时间轴文件.ts），发布夹的 mp4 也行。
@@ -16,8 +16,8 @@ import path from 'node:path';
 
 export const composeCommands: Record<string, Command> = {
   film: {
-    usage: 'film <选择器…> [--name <名>] [--level 视频|预览] [--rerender] [--share] [--draft|--delivery] [--frames <起>-<止>（只在试看）]；film timeline <交付夹|成片 mp4>',
-    note: '出片的唯一入口。选择器：段键、段名、编号、场键、章、章范围（6-7），一段也行。按清单顺序取各段（缺的当场渲成切片：画面 mp4 已带叠层、字幕、按成片参数压好，声音另出 wav，渲完派生段签、主检出删同段旧切片；--rerender 全部重渲），画面直接接、声音接起来拉响度，默认出到 交付/<UTC>-<名>/（带 SRT、字幕表、未拉响度的 FLAC、manifest.json）；加 --draft（或 --name 以「工作-」开头）直接出到 <数据根>/run/草稿/<UTC>-工作-<名>/（复用切片缓存，不写 交付/、不复制两份，按草稿天数自动回收，用户 11-30 定；--delivery 强制出到 交付/）；--share 另压一份 1080p60 AV1 约 2.75 Mbps（照 B 站给观众的档，<名>-分享版1080p60.mp4），只在要分享版时加（用户 11-03）。试看：shell 里设了 REMOTION_ANIM_TRIAL（engine/core/试看.ts）就把它原样转给页面、「地形」列的包并进地形版本表，各段照切片的编码当场渲（不读也不写切片缓存，不派生段签、不碰认可、不删旧切片），接成的片出到 <数据根>/run/草稿/<UTC>-工作-试看-<名>/，不进 交付/，能直接和成片对比（用户 11-17 定）；--frames 起-止 只出这段的一截（段内输出帧号、闭区间），只在试看、只选一段时能用。正式出片顺手在交付夹写 <名>.时间轴.json（段、镜头、场时间线事件、每一截声音的成片秒，给 image-flow 播放器画时间轴，格式见 docs/时间轴.md）。film timeline <交付夹|成片 mp4>：给已有成片按当前代码补时间轴，写在 mp4 旁边；发布/<作品>/<夹>/ 里的 mp4 按字节在 交付/<作品>/ 找出处；manifest.json 记的代码和当前 HEAD 不同就标 stale: true 并提示',
+    usage: 'film <选择器…> [--name <名>] [--level 视频|预览] [--rerender] [--share] [--draft|--delivery] [--load-limit <倍数>] [--frames <起>-<止>（只在试看）]；film timeline <交付夹|成片 mp4>',
+    note: '出片的唯一入口。选择器：段键、段名、编号、场键、章、章范围（6-7），一段也行。按清单顺序取各段（缺的当场渲成切片：画面 mp4 已带叠层、字幕、按成片参数压好，声音另出 wav，渲完派生段签、主检出删同段旧切片；--rerender 全部重渲），画面直接接、声音接起来拉响度，默认出到 交付/<UTC>-<名>/（带 SRT、字幕表、未拉响度的 FLAC、manifest.json）；加 --draft（或 --name 以「工作-」开头）直接出到 <数据根>/run/草稿/<UTC>-工作-<名>/（复用切片缓存，不写 交付/、不复制两份，按草稿天数自动回收，用户 11-30 定；--delivery 强制出到 交付/）；--load-limit <倍数> 设段间拿渲染锁的 1 分钟负载上限（核数×倍数，0 关闭；--low-priority 默认 2，与整机过载告警线一致）；--share 另压一份 1080p60 AV1 约 2.75 Mbps（照 B 站给观众的档，<名>-分享版1080p60.mp4），只在要分享版时加（用户 11-03）。试看：shell 里设了 REMOTION_ANIM_TRIAL（engine/core/试看.ts）就把它原样转给页面、「地形」列的包并进地形版本表，各段照切片的编码当场渲（不读也不写切片缓存，不派生段签、不碰认可、不删旧切片），接成的片出到 <数据根>/run/草稿/<UTC>-工作-试看-<名>/，不进 交付/，能直接和成片对比（用户 11-17 定）；--frames 起-止 只出这段的一截（段内输出帧号、闭区间），只在试看、只选一段时能用。正式出片顺手在交付夹写 <名>.时间轴.json（段、镜头、场时间线事件、每一截声音的成片秒，给 image-flow 播放器画时间轴，格式见 docs/时间轴.md）。film timeline <交付夹|成片 mp4>：给已有成片按当前代码补时间轴，写在 mp4 旁边；发布/<作品>/<夹>/ 里的 mp4 按字节在 交付/<作品>/ 找出处；manifest.json 记的代码和当前 HEAD 不同就标 stale: true 并提示',
     跑: async (args, runRecord) => {
       if (args[0] === 'timeline') {
         if (args.length !== 2) throw new UsageError('film timeline <交付夹|成片 mp4>');
@@ -27,9 +27,12 @@ export const composeCommands: Record<string, Command> = {
         console.log(`时间轴 ${r.file}：${r.doc.segments.length} 段、${r.doc.shots.length} 镜、${r.doc.markers.length} 个事件、${r.doc.audio.length} 截声音（跨段 ${groups.size} 组，段尾截断 ${r.doc.audio.filter((x) => x.cutAtSegEnd).length} 截）${r.doc.stale ? '，stale' : ''}`);
         return;
       }
-      const p = parseArgs(args, { value: ['--name', '--level', '--frames'], toggles: ['--rerender', '--share', '--draft', '--delivery'] });
+      const p = parseArgs(args, { value: ['--name', '--level', '--frames', '--load-limit'], toggles: ['--rerender', '--share', '--draft', '--delivery'] });
       if (!p.位置.length) throw new UsageError('要给选择器（段键、段名、编号、场键、章、6-7 这样的章范围）');
       if (p.toggles.has('--draft') && p.toggles.has('--delivery')) throw new UsageError('--draft 和 --delivery 不能一起用');
+      const loadLimitRaw = p.value['--load-limit'];
+      const loadLimit = loadLimitRaw === undefined ? undefined : Number(loadLimitRaw);
+      if (loadLimit !== undefined && (!Number.isFinite(loadLimit) || loadLimit < 0)) throw new UsageError(`--load-limit 要给非负数（核数倍数，如 2；0 表示不限负载）：${loadLimitRaw}`);
       const level = (p.value['--level'] ?? '视频') as RenderLevel;
       if (!renderLevels.includes(level)) throw new UsageError(`--level 只能是 ${renderLevels.join('、')}`);
       const trial = trialActive();
@@ -53,7 +56,7 @@ export const composeCommands: Record<string, Command> = {
       if (codeRoot().includes(`${path.sep}mc-anim-wt${path.sep}`) && process.env.ANIM_PRIORITY !== 'low')
         console.error('== 提醒：在 worktree 里出片。子 Agent 看效果用 anim still；整段渲染留给主 Agent 合并后用 anim --low-priority film 排（CLAUDE.md 工作纪律）');
       // 段缺的当场渲（每段就是成片的一截，出片/渲段.ts）；--rerender 全部重渲
-      await assembleFilm(segments, { level: level, name: filmName, bounds: p.位置, rerender: p.toggles.has('--rerender'), shareVersion: p.toggles.has('--share'), target, ...(trial ? { trial: { frames } } : {}), runRecord });
+      await assembleFilm(segments, { level: level, name: filmName, bounds: p.位置, rerender: p.toggles.has('--rerender'), shareVersion: p.toggles.has('--share'), target, loadLimit, ...(trial ? { trial: { frames } } : {}), runRecord });
     },
   },
 };
