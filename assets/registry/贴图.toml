@@ -4,11 +4,11 @@
 [["asset"]]
 id = "贴图/场景/关键帧/方块表"
 "category" = "贴图"
-"source" = "提取:网格图集@0bdc89263616+1473c9489ac5+2b80245fc9b7+474bb3e14646+56b71336d2b4+6fbb910c367d+c90b96f049d9"
-"license" = "CC-BY-NC-SA-4.0 AND LicenseRef-Minecraft-EULA AND LicenseRef-LGPL-Unversioned AND MIT AND LicenseRef-All-Rights-Reserved AND CC-BY-NC-SA-3.0"
+"source" = "提取:网格图集@0bdc89263616+131e205ce3ee+1473c9489ac5+154ae1f767f8+2b80245fc9b7+474bb3e14646+56b71336d2b4+6fbb910c367d+9d064557007f+b288fdb5fba0+c90b96f049d9"
+"license" = "CC-BY-NC-SA-4.0 AND LicenseRef-LGPL-Unversioned AND LicenseRef-Minecraft-EULA AND MIT AND LicenseRef-All-Rights-Reserved AND LGPL-2.1-only AND CC-BY-NC-SA-3.0"
 "visibility" = "提取"
 "oldPath" = "参考模型库/src/模型/场景/关键帧/方块表.png"
-"note" = "图集按 网格 的 UV 排布，图集配方.py 能从 jar 重建"
+"note" = "体素全局方块表贴图竖条（2501 张，16×16 竖排；11-30 并入 Goety、Alex 的洞穴、BOMD、星月核心与原版樱花系），可由配方「关键帧方块」从 jar 重建"
 
 [["asset"]]
 id = "贴图/场景/基地工坊"

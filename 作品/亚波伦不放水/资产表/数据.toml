@@ -695,7 +695,7 @@ id = "数据/方块附加/方块表"
 "source" = "提取:方块附加-亚波伦不放水@56b71336d2b4+0bdc89263616+c90b96f049d9+154ae1f767f8+131e205ce3ee+9d064557007f+b288fdb5fba0+c29dcf940168+1395903ba21c+4f63c3d80378"
 "license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-SA-4.0 AND CC-BY-NC-SA-3.0 AND MIT AND LicenseRef-LGPL-Unversioned AND LGPL-2.1-only AND LicenseRef-All-Rights-Reserved"
 "visibility" = "发布"
-"note" = "本作品的体素方块表：全局表（数据/场景/关键帧/方块表）原样 + 粉色教堂地上结构用到的模组方块和原版樱花系状态；换用.toml 让本作品用它顶替全局表。含灾变、妖怪归家、Prefab 的方块，私有"
+"note" = "本作品的体素方块表：全局表（数据/场景/关键帧/方块表，11-30 已并入通用模组并重判半透明）原样 + 灾变、妖怪归家、Prefab 的方块状态；换用.toml 让本作品用它顶替全局表。0017 全部公开后可见性为发布"
 
 [["asset"]]
 id = "数据/场景/粉色教堂/体素方块"

@@ -5031,7 +5031,7 @@ id = "贴图/方块附加/方块表"
 "source" = "提取:方块附加-亚波伦不放水@56b71336d2b4+0bdc89263616+c90b96f049d9+154ae1f767f8+131e205ce3ee+9d064557007f+b288fdb5fba0+c29dcf940168+1395903ba21c+4f63c3d80378"
 "license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-SA-4.0 AND CC-BY-NC-SA-3.0 AND MIT AND LicenseRef-LGPL-Unversioned AND LGPL-2.1-only AND LicenseRef-All-Rights-Reserved"
 "visibility" = "发布"
-"note" = "本作品体素方块表的贴图竖条（16 宽、一格一张）：全局图集原样 + 追加的 24 张模组贴图；换用.toml 让本作品用它顶替全局图集。私有"
+"note" = "本作品体素方块表的贴图竖条（16 宽、一格一张）：全局图集（2501 张）原样 + 追加 1 张妖怪归家贴图（共 2502 张）；换用.toml 让本作品用它顶替全局图集。0017 全部公开后可见性为发布"
 
 [["asset"]]
 id = "贴图/物品/断曜流光"
