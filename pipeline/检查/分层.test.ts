@@ -73,12 +73,18 @@ describe('分层', () => {
     }
   });
 
-  it('只引类型的边也守渲染分层：engine 引作品的类型报错', async () => {
+  it('只引类型的边也守渲染分层：engine 引作品的类型、跨篇引类型、作品公共反向引篇的类型都报错', async () => {
     const root = makeRepo(base(), {
       'engine/段/甲.ts': "import type { X } from '../../作品/应力转动/场/7-场一/乙.ts';\nexport const a = (x: X) => x;\n",
       '作品/应力转动/场/7-场一/乙.ts': 'export type X = number;\n',
+      '作品/应力转动/篇/甲篇/甲.ts': "import type { B } from '../乙篇/乙.ts';\nexport const fromA = (b: B) => b;\n",
+      '作品/应力转动/篇/乙篇/乙.ts': 'export type B = string;\n',
+      '作品/应力转动/地点/布景.ts': "import type { B } from '../篇/乙篇/乙.ts';\nexport const prop = (b: B) => b;\n",
     });
-    expect((await runRule('layers', root)).violations.join('\n')).toMatch(/只引类型也算：分层方向反了：engine 不能引用/);
+    const text = (await runRule('layers', root)).violations.join('\n');
+    expect(text).toMatch(/只引类型也算：分层方向反了：engine 不能引用/);
+    expect(text).toMatch(/只引类型也算：篇之间不许互引：作品\/应力转动\/篇\/甲篇\/甲\.ts → 作品\/应力转动\/篇\/乙篇\/乙\.ts/);
+    expect(text).toMatch(/只引类型也算：分层方向反了：作品公共 不能引用 篇\/乙篇/);
   });
 
   it('命令.ts 是入口层，cli/命令.ts 不是', () => {

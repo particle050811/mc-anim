@@ -184,6 +184,7 @@ describe('结构', () => {
 
   it('分层按路径前缀；写死判断', () => {
     expect(layerOf('作品/应力转动/段/6-斩娜迦/画面.tsx')).toEqual({ name: '段', key: '6-斩娜迦' });
+    expect(layerOf('作品/应力转动/篇/古城寻卷/边城下坠/编排.ts')).toEqual({ name: '篇', key: '古城寻卷' });
     expect(layerOf('engine/段/设置.ts')).toEqual({ name: 'engine' });
     expect(layerOf('作品/应力转动/默认.ts')).toEqual({ name: '作品公共' });
     expect(layerOf('作品/应力转动/注册.tsx')).toEqual({ name: '注册' });
@@ -193,6 +194,31 @@ describe('结构', () => {
     expect(hardcodedProblem('./a.png', 'host')).toBe('相对路径的资产');
     expect(hardcodedProblem('暮色放大-1752-扩展', 'host')).toBeNull();
     expect(hardcodedProblem('my-laptop-01.local', 'my-laptop-01')).toBe('写死的本机名');
+  });
+
+  it('篇层方向合规放行：段/场可引篇，篇可引同篇与作品公共', async () => {
+    const root = makeRepo(base(), twoScenes, {
+      '作品/应力转动/地点/边城/纯布景.ts': 'export const sceneProp = 1;\n',
+      '作品/应力转动/篇/古城寻卷/共用.ts': "import { sceneProp } from '../../地点/边城/纯布景.ts';\nexport const arcShared = sceneProp + 1;\n",
+      '作品/应力转动/篇/古城寻卷/边城下坠/编排.ts': "import { arcShared } from '../共用.ts';\nexport const arcChoreo = arcShared + 1;\n",
+      '作品/应力转动/场/7-场一/布局.ts': "import { arcChoreo } from '../../篇/古城寻卷/边城下坠/编排.ts';\nexport const layoutVal = arcChoreo;\n",
+      '作品/应力转动/段/7-乙/画面.tsx': "import { arcChoreo } from '../../篇/古城寻卷/边城下坠/编排.ts';\nexport default () => <div>{arcChoreo}</div>;\n",
+    });
+    expect((await runRule('structure', root)).violations).toEqual([]);
+  });
+
+  it('篇之间不许互引，作品公共不许反向引篇，篇不许反向引场或段', async () => {
+    const root = makeRepo(base(), twoScenes, {
+      '作品/应力转动/篇/甲篇/甲.ts': "import { b } from '../乙篇/乙.ts';\nimport { layoutVal } from '../../场/7-场一/布局.ts';\nexport const a = b + layoutVal;\n",
+      '作品/应力转动/篇/乙篇/乙.ts': "import seg from '../../段/7-乙/画面.tsx';\nexport const b = seg ? 1 : 0;\n",
+      '作品/应力转动/地点/边城/布景.ts': "import { b } from '../../篇/乙篇/乙.ts';\nexport const prop = b;\n",
+      '作品/应力转动/场/7-场一/布局.ts': 'export const layoutVal = 1;\n',
+    });
+    const v = (await runRule('structure', root)).violations.join('\n');
+    expect(v).toMatch(/篇之间不许互引：作品\/应力转动\/篇\/甲篇\/甲\.ts → 作品\/应力转动\/篇\/乙篇\/乙\.ts/);
+    expect(v).toMatch(/分层方向反了：篇\/甲篇 不能引用 场\/7-场一/);
+    expect(v).toMatch(/分层方向反了：篇\/乙篇 不能引用 段\/7-乙/);
+    expect(v).toMatch(/分层方向反了：作品公共 不能引用 篇\/乙篇/);
   });
 });
 

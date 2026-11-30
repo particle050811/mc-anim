@@ -66,8 +66,8 @@ export const isPureModule = (p: string) =>
   /^作品\/[^/]+\/场\/[^/]+\/(时间线|末态)\.ts$/.test(p) ||
   isEnvDecl(p);
 
-/** 段、场、核对目录下的 环境.ts：<环境> 的描述或环境轨（engine/light/环境.ts），纯数据，anim check 照 环境声明.ts 查 */
-export const isEnvDecl = (p: string) => /^作品\/[^/]+\/(段|核对|场)\/[^/]+\/环境\.ts$/.test(p);
+/** 段、场、篇、核对目录下的 环境.ts：<环境> 的描述或环境轨（engine/light/环境.ts），纯数据，anim check 照 环境声明.ts 查 */
+export const isEnvDecl = (p: string) => /^作品\/[^/]+\/(段|核对|场|篇)\/[^/]+\/环境\.ts$/.test(p);
 
 export type Edge = { dest: string; external: boolean };
 export type DepGraph = {

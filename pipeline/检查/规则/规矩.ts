@@ -95,9 +95,9 @@ export const findCodeExceptions = (c: CheckContext, report: CheckReport): CodeEx
         report.错(`例外 要写成 ${exceptionName}('规矩id', 值, { segment: '<段键>'（或段键数组）或 scene: '<场键>', cause: '…' })，规矩 id、段/场、原因都用字面量`, p, line);
         return;
       }
-      const match = /^作品\/[^/]+\/(段|场)\/([^/]+)\//.exec(p);
+      const match = /^作品\/[^/]+\/(段|场|篇)\/([^/]+)\//.exec(p);
       if (!match) {
-        if (!r2Temp.test(p)) report.错(`例外 只写在 ${c.workPath('段/')} 或 ${c.workPath('场/')} 里（共用代码不为某一段开口子）`, p, line);
+        if (!r2Temp.test(p)) report.错(`例外 只写在 ${c.workPath('段/')}、${c.workPath('场/')} 或 ${c.workPath('篇/')} 里（共用代码不为某一段开口子）`, p, line);
       }
       else if (match[1] === '段' && (segmentIsArray || basis.segment !== match[2])) report.错(`${c.workPath(`段/${match[2]}`)}/ 里的例外要写 segment: '${match[2]}'`, p, line);
       else if (match[1] === '场' && typeof basis.scene === 'string' && basis.scene !== match[2]) report.错(`${c.workPath(`场/${match[2]}`)}/ 里的例外写的是 scene: '${basis.scene}'`, p, line);
