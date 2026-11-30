@@ -19,7 +19,7 @@ import { lowPriority, runCmd } from '../环境/子进程.ts';
 import { registerTempFile } from '../环境/收尾.ts';
 import { atomicWrite } from '../渲/母版.ts';
 import { audioStream } from './帧流.ts';
-import { compareBlockMeans, readThresholds } from './比较.ts';
+import { compareBlockMeans, readThresholds, type BlockVerdict } from './比较.ts';
 import { scanMaster } from './验收.ts';
 import type { Signature } from './认可.ts';
 import { stageTiming, type StageRecord } from '../运行记录/阶段.ts';
@@ -56,8 +56,48 @@ export type SegStamp = {
   reuse?: ReuseRecord;
 };
 
-/** 自：直接沿用的那个指纹；原渲：真渲出这份母版的指纹（连着认过几次也指到头）；帧：比过的帧；比法：哪种比法、哪套门槛 */
-export type ReuseRecord = { reusedFrom: string; origRender: string; reason: string; frame: number[]; compareMethod: string; at: string; commit: string };
+/** 认指纹分档放行档位（决策/0013，用户 2026-11-30 拍板）：精确一致（一样/像素同）、微差（≤2 级且块差容差内）、阈值内（超 2 级但在块差门槛内，经 --accept-within-threshold 放行） */
+export type ReuseTier = '一样' | '像素同' | '微差' | '阈值内';
+
+/** 认指纹非精确放行（微差 / 阈值内）时记下的差值统计，供审计 */
+export type ReuseDiffSummary = {
+  /** 存在像素差（maxDiff > 0）的抽样帧数 */
+  diffFrameCount: number;
+  /** 最差帧帧号（先按档位严重度，再按 帧差.ts 的 worseFirst 排序） */
+  worstFrame: number;
+  /** 最差帧的逐像素最大通道差（级，0–255） */
+  maxDiff: number;
+  /** 所有抽样帧里的最大逐像素通道差（可能与最差帧不同帧） */
+  overallMaxDiff: number;
+  /** 最差帧差像素（任一通道差 >0）占比（0–1） */
+  over0Ratio: number;
+  /** 最差帧差像素（任一通道差 >8）占比（0–1） */
+  over8Ratio: number;
+  /** 最差帧差像素（任一通道差 >32）占比（0–1） */
+  over32Ratio: number;
+  /** 最差帧 16×16 块平均差 */
+  block16: number;
+  /** 最差帧 64×64 块平均差 */
+  block64: number;
+  /** 最差帧 8×8 块平均差 */
+  block8: number;
+  /** 最差帧按 verify/阈值.toml 的块平均差结论 */
+  blockVerdict: BlockVerdict;
+};
+
+/** 自：直接沿用的那个指纹；原渲：真渲出这份母版的指纹（连着认过几次也指到头）；帧：比过的帧；比法：哪种比法、哪套门槛；tier/acceptedWithinThreshold/diff 为 2026-11-30 分档放行新增，可选以兼容旧段签 */
+export type ReuseRecord = {
+  reusedFrom: string;
+  origRender: string;
+  reason: string;
+  frame: number[];
+  compareMethod: string;
+  at: string;
+  commit: string;
+  tier?: ReuseTier;
+  acceptedWithinThreshold?: boolean;
+  diff?: ReuseDiffSummary;
+};
 
 export type MasterSnapshot = { byteSha: string; size: number; modifiedAt: number };
 

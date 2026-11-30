@@ -2,7 +2,8 @@
 // ✗ 过期（这个画面指纹没渲过），和同一档最近一次渲过的指纹比，说明是哪项变了。切片在、段签缺的另标「缺段签」（verify、认指纹 用到时自动补）。
 // 指纹和 anim film 同一套算法（渲/段产物.ts：带这段的字幕、按成片输出帧率）；所有段一次建图算；没给选择器、也没指定作品（--work、当前目录）时各部作品挨个列。默认退出码总是 0；--strict 时有过期段（✗）退出码 1（给脚本、CI 用），◐ 不算过期。
 // ✓ 里 anim reuse 登记的另标「沿用 <旧指纹>」：切片是旧指纹那份的克隆，没真渲过。
-// anim reuse <选择器…> --reason … [--sample <n>] [--dry-run]：过期的段抽帧，新代码和渲出旧切片的旧代码各出一遍无损 PNG，逐像素一样就登记成沿用旧切片（认指纹.ts、旧代码出帧.ts，决策/0013）。
+// anim reuse <选择器…> --reason … [--sample <n>] [--accept-within-threshold] [--dry-run]：过期的段抽帧，新代码和渲出旧切片的旧代码各出一遍无损 PNG，
+// 按四档判定（一样/像素同、微差 ≤2 级自动放行并记数，块差阈值内默认待确认、加 --accept-within-threshold 放行，超阈值一律拒认；认指纹.ts、旧代码出帧.ts，决策/0013）。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,7 +37,7 @@ import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { readThresholds } from '../验收/比较.ts';
 import { frameNumText } from '../验收/逐帧校验.ts';
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
-import { DEFAULT_SAMPLE_COUNT, pickFrames, findOldVersion, hasNewFingerprint, comparePng, registerReuse, stillCannotProve, type FrameCompare, type OldVersion } from '../验收/认指纹.ts';
+import { DEFAULT_SAMPLE_COUNT, MICRO_DIFF_MAX, pickFrames, findOldVersion, hasNewFingerprint, comparePng, evaluateReuseFrames, recheckCommand, registerReuse, stillCannotProve, type FrameCompare, type OldVersion, type SegReuseEvaluation } from '../验收/认指纹.ts';
 
 const parseLevel = (v: string | undefined): RenderLevel => {
   const level = (v ?? '视频') as RenderLevel;
@@ -53,9 +54,123 @@ const level: RenderLevel = '视频';
 type SegPlan = { segment: SegInfo; artifacts: SegArtifact; 新: SegFingerprint; oldVersion: OldVersion; source: RenderSource; frame: number[] };
 type OldSide = { png: Map<number, string>; sec: number };
 
-/** anim reuse：见 认指纹.ts 文件头。返回退出码：选中的过期段有没认下来的（不同、没有旧切片、找不到旧提交、旧代码出不了帧、静帧证明不了）是 1 */
-export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { reason: string; sampleCount: number; viewOnly: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<number> => {
+export type ReuseVerdictInput = {
+  segKey: string;
+  frames: readonly number[];
+  frameCompares: readonly FrameCompare[];
+  oldVersion: OldVersion;
+  artifacts: Pick<SegArtifact, 'pictureFingerprint' | 'soundFingerprint'>;
+  sourceCommit: string;
+  commit: string;
+  reason: string;
+  level: RenderLevel;
+  acceptWithinThreshold: boolean;
+  timeNote: string;
+  work?: string;
+};
+
+export type ReuseVerdictOutcome =
+  | { status: 'accepted'; evaluation: SegReuseEvaluation; master: string; sound: string; copyHow: string; message: string }
+  | { status: 'pending_confirm' | 'rejected'; evaluation: SegReuseEvaluation; message: string };
+
+const formatDiffFrameLines = (frames: readonly FrameCompare[], worstFrame: FrameCompare | null): string[] => {
+  if (!frames.length) return [];
+  const head = worstFrame ?? frames[0]!;
+  const rest = frames.filter((f) => f !== head);
+  const lines = [`最差第 ${head.frame} 帧：${head.note ?? head.verdict}`, ...rest.slice(0, maxListedDiffFrames - 1).map((f) => `第 ${f.frame} 帧：${f.note ?? f.verdict}`)];
+  if (frames.length > maxListedDiffFrames) lines.push(`另 ${frames.length - maxListedDiffFrames} 帧`);
+  return lines;
+};
+
+const withinThresholdDetail = (evaluation: SegReuseEvaluation): string => {
+  const total = evaluation.withinThresholdFrames.length;
+  if (evaluation.glanceCount === 0) return '块差均为「容差内」';
+  if (evaluation.glanceCount === total) return '块差均为「看一眼」';
+  return `含 ${evaluation.glanceCount} 帧「看一眼」、${total - evaluation.glanceCount} 帧「容差内」`;
+};
+
+/**
+ * 单段四档裁决与登记（决策/0013，2026-11-30 拍板）：
+ * - 档 1（一样/像素同）：自动放行登记；
+ * - 档 2（微差，≤2 级且块差容差内）：自动放行登记，打印详细差值并写入段签 reuse；
+ * - 档 3（阈值内）：默认待确认（报最差帧、--vs 复查命令和批量确认提示），带 --accept-within-threshold 时登记并记数；
+ * - 档 4（不同）：任何参数下一律拒认，报最差帧与 --vs 复查命令。
+ */
+export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome => {
+  const { segKey, frames, oldVersion, artifacts, sourceCommit, commit, reason, level: segLevel, acceptWithinThreshold, timeNote, work } = input;
+  const evaluation = evaluateReuseFrames(input.frameCompares, { acceptWithinThreshold });
+  const newShort = artifacts.pictureFingerprint.fingerprint.slice(0, 16);
+  const oldShort = oldVersion.fingerprint.slice(0, 16);
+
+  if (evaluation.tier === '不同') {
+    const worst = evaluation.worstFrame!;
+    const rejectedNums = evaluation.rejectedFrames.map((f) => f.frame).sort((a, b) => a - b);
+    const extraWithin = evaluation.withinThresholdFrames.length ? `（另 ${evaluation.withinThresholdFrames.length} 帧在块差阈值内）` : '';
+    const lines = [
+      `${segKey}：${frames.length} 帧里 ${evaluation.rejectedFrames.length} 帧超块差阈值（${frameNumText(rejectedNums)}）${extraWithin}，一律拒认，照常过期；${timeNote}`,
+      ...formatDiffFrameLines(evaluation.rejectedFrames, worst),
+      `复查：${recheckCommand(segKey, worst.frame, sourceCommit)}`,
+    ];
+    return { status: 'rejected', evaluation, message: lines.join('\n    ') };
+  }
+
+  if (evaluation.tier === '阈值内' && !evaluation.accepted) {
+    const worst = evaluation.worstFrame!;
+    const summary = evaluation.diffSummary!;
+    const withinNums = evaluation.withinThresholdFrames.map((f) => f.frame).sort((a, b) => a - b);
+    const maxDiffText = summary.overallMaxDiff > MICRO_DIFF_MAX ? `最大差 ${summary.overallMaxDiff} 级 > ${MICRO_DIFF_MAX}` : `最大差 ${summary.overallMaxDiff} 级`;
+    const lines = [
+      `${segKey}：${frames.length} 帧里 ${evaluation.withinThresholdFrames.length} 帧在块差阈值内（可批量确认；帧 ${frameNumText(withinNums)}，${maxDiffText}，${withinThresholdDetail(evaluation)}），默认不自动登记；${timeNote}`,
+      ...formatDiffFrameLines(evaluation.withinThresholdFrames, worst),
+      `复查：${recheckCommand(segKey, worst.frame, sourceCommit)}`,
+      '确认无误后加 --accept-within-threshold 可批量认下',
+    ];
+    return { status: 'pending_confirm', evaluation, message: lines.join('\n    ') };
+  }
+
+  const r = registerReuse(
+    segKey,
+    oldVersion,
+    artifacts,
+    {
+      reason,
+      frame: [...frames],
+      commit,
+      sourceCommit,
+      level: segLevel,
+      tier: evaluation.tier,
+      ...(evaluation.tier === '阈值内' ? { acceptedWithinThreshold: true } : {}),
+      ...(evaluation.diffSummary ? { diff: evaluation.diffSummary } : {}),
+    },
+    work,
+  );
+
+  if (evaluation.tier === '微差') {
+    const summary = evaluation.diffSummary!;
+    const lines = [
+      `✓ ${segKey}：${frames.length} 帧里 ${evaluation.microDiffFrames.length} 帧有微差（最大差 ${summary.overallMaxDiff} 级 ≤ ${MICRO_DIFF_MAX}，块平均差容差内），自动放行并记数，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${timeNote}`,
+      ...formatDiffFrameLines(evaluation.microDiffFrames, evaluation.worstFrame),
+    ];
+    return { status: 'accepted', evaluation, master: r.master, sound: r.sound, copyHow: r.copyHow, message: lines.join('\n    ') };
+  }
+
+  if (evaluation.tier === '阈值内') {
+    const summary = evaluation.diffSummary!;
+    const lines = [
+      `✓ ${segKey}：${frames.length} 帧里 ${evaluation.withinThresholdFrames.length} 帧在块差阈值内（最大差 ${summary.overallMaxDiff} 级，${withinThresholdDetail(evaluation)}），经 --accept-within-threshold 放行并记数，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${timeNote}`,
+      ...formatDiffFrameLines(evaluation.withinThresholdFrames, evaluation.worstFrame),
+    ];
+    return { status: 'accepted', evaluation, master: r.master, sound: r.sound, copyHow: r.copyHow, message: lines.join('\n    ') };
+  }
+
+  const message = `✓ ${segKey}：${frames.length} 帧和旧代码出的逐像素一样${evaluation.pixelSameCount ? `（${evaluation.pixelSameCount} 帧 PNG 字节不同、像素一样）` : '（PNG 逐字节一样）'}，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${timeNote}`;
+  return { status: 'accepted', evaluation, master: r.master, sound: r.sound, copyHow: r.copyHow, message };
+};
+
+/** anim reuse：见 认指纹.ts 文件头。返回退出码：选中的过期段有没认下来的（超阈值不同、阈值内待确认、没有旧切片、找不到旧提交、旧代码出不了帧、静帧证明不了）是 1 */
+export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { reason: string; sampleCount: number; viewOnly: boolean; acceptWithinThreshold?: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<number> => {
   const backend = o.backend ?? realBackend;
+  const acceptWithinThreshold = Boolean(o.acceptWithinThreshold);
   const { runRecord } = o;
   const work = workName();
   let notAcceptedCount = 0;
@@ -68,6 +183,9 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
   const plans: SegPlan[] = [];
   let alreadyFreshCount = 0;
   let acceptedCount = 0;
+  let microAcceptedCount = 0;
+  let withinAcceptedCount = 0;
+  const withinThresholdPendingSegs: string[] = [];
   // 旧切片缺段签时 找旧版 要当场派生（解码），比图解码也过放行闸，一条命令只过一次
   const waitGate = lazyPassGate(backend.passGate);
   for (const [i, s] of segments.entries()) {
@@ -215,18 +333,30 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
               reject(`${segKey}：只出了 ${frameCompares.length}/${x.frame.length} 帧，不认`);
               continue;
             }
-            const mismatches = frameCompares.filter((b) => b.verdict === '不同').sort((a, b) => a.frame - b.frame);
-            if (mismatches.length) {
-              reject(
-                [`${segKey}：${x.frame.length} 帧里 ${mismatches.length} 帧和旧代码（${x.source.commit.slice(0, 12)}）出的不同（${frameNumText(mismatches.map((b) => b.frame))}），不认，照常过期；${timeNote}`, ...mismatches.slice(0, maxListedDiffFrames).map((b) => `第 ${b.frame} 帧：${b.note}`)].join('\n    '),
-              );
+            const outcome = applyReuseVerdict({
+              segKey,
+              frames: x.frame,
+              frameCompares,
+              oldVersion: x.oldVersion,
+              artifacts: x.artifacts,
+              sourceCommit: x.source.commit,
+              commit,
+              reason: o.reason,
+              level,
+              acceptWithinThreshold,
+              timeNote,
+              work,
+            });
+            if (outcome.status !== 'accepted') {
+              if (outcome.status === 'pending_confirm') withinThresholdPendingSegs.push(segKey);
+              reject(outcome.message);
               continue;
             }
-            const r = registerReuse(segKey, x.oldVersion, x.artifacts, { reason: o.reason, frame: x.frame, commit, sourceCommit: x.source.commit, level });
             acceptedCount++;
-            runRecord.artifacts.push(segStampDir(segKey, x.新.fingerprint), r.master, r.sound);
-            const pixelSame = frameCompares.filter((b) => b.verdict === '像素同').length;
-            console.log(`✓ ${segKey}：${x.frame.length} 帧和旧代码出的逐像素一样${pixelSame ? `（${pixelSame} 帧 PNG 字节不同、像素一样）` : '（PNG 逐字节一样）'}，${x.新.fingerprint.slice(0, 16)} 沿用 ${x.oldVersion.fingerprint.slice(0, 16)} 的切片（${r.copyHow}）；${timeNote}`);
+            if (outcome.evaluation.tier === '微差') microAcceptedCount++;
+            else if (outcome.evaluation.tier === '阈值内') withinAcceptedCount++;
+            runRecord.artifacts.push(segStampDir(segKey, x.新.fingerprint), outcome.master, outcome.sound);
+            console.log(outcome.message);
           }
         }, runRecord, { preload: group.map((x) => x.segment.key) }),
       );
@@ -235,8 +365,12 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
       undoImageRoot();
     }
   }
+  const acceptedDetail = [microAcceptedCount ? `微差自动放行 ${microAcceptedCount} 段` : '', withinAcceptedCount ? `阈值内确认放行 ${withinAcceptedCount} 段` : ''].filter(Boolean).join('、');
   if (o.viewOnly) console.log(`\n--dry-run：${plans.length} 段能比，没出帧、没登记${notAcceptedCount ? `；${notAcceptedCount} 段认不了` : ''}`);
-  else console.log(`\n${segments.length} 段：认了 ${acceptedCount} 段${notAcceptedCount ? `，${notAcceptedCount} 段没认（照常过期，要重渲）` : ''}${alreadyFreshCount ? `，${alreadyFreshCount} 段本来不过期` : ''}`);
+  else console.log(`\n${segments.length} 段：认了 ${acceptedCount} 段${acceptedDetail ? `（含 ${acceptedDetail}）` : ''}${notAcceptedCount ? `，${notAcceptedCount} 段没认（照常过期）` : ''}${alreadyFreshCount ? `，${alreadyFreshCount} 段本来不过期` : ''}`);
+  if (!o.viewOnly && withinThresholdPendingSegs.length) {
+    console.log(`其中 ${withinThresholdPendingSegs.length} 段在块差阈值内待确认（${withinThresholdPendingSegs.join('、')}）：复查静帧无误后加 --accept-within-threshold 可批量认下`);
+  }
   if (!o.viewOnly && acceptedCount) console.log('认了的段没真渲过：没抽到的帧和声音没比。要补整段比对：anim --low-priority film <段> --rerender（同指纹重渲，段签自查会比签名和声音）');
   return notAcceptedCount ? 1 : 0;
 };
@@ -250,10 +384,10 @@ const groupBy = <T>(xs: readonly T[], key: (x: T) => string) => {
 
 export const fingerprintCommands: Record<string, Command> = {
   reuse: {
-    usage: 'reuse <选择器…> --reason <…> [--sample <n>] [--dry-run]',
-    note: `过期的段抽 n 帧（默认 ${DEFAULT_SAMPLE_COUNT}，含首尾；按输出帧），新代码出一遍、渲出旧切片的那个提交在临时检出里用旧代码出一遍，都是无损 PNG，逐像素一样才把新指纹登记成沿用旧切片、不重渲；有一帧不同就不认、报是哪几帧差多少。找不到旧提交（.指纹.json 没记、运行记录里也没有）、提交不在仓库、旧代码出帧失败或算出的指纹不是旧切片那份，都不认、照常过期。只认视频档。--dry-run 只列要比什么、旧帧用哪个提交出`,
+    usage: 'reuse <选择器…> --reason <…> [--sample <n>] [--accept-within-threshold] [--dry-run]',
+    note: `过期的段抽 n 帧（默认 ${DEFAULT_SAMPLE_COUNT}，含首尾；按输出帧），新代码出一遍、渲出旧切片的那个提交在临时检出里用旧代码出一遍，无损 PNG 按四档判定：档 1（一样/像素同）和档 2（微差：逐像素最大差 ≤${MICRO_DIFF_MAX} 级且块平均差在 verify/阈值.toml「容差内」）自动放行并把差值记进段签；档 3（块差阈值内：超 ${MICRO_DIFF_MAX} 级但块平均差未判「变了」）默认不登记并给出最差帧差值与 anim still --vs 复查命令，确认后加 --accept-within-threshold 批量放行；档 4（块平均差判「变了」或解码出错）任何参数下一律拒认。找不到旧提交、提交不在仓库、旧代码出帧失败或算出的指纹不是旧切片那份，都不认、照常过期。只认视频档。--dry-run 只列要比什么、旧帧用哪个提交出`,
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--reason', '--sample'], toggles: ['--dry-run'] });
+      const p = parseArgs(args, { value: ['--reason', '--sample'], toggles: ['--dry-run', '--accept-within-threshold'] });
       if (!p.位置.length) throw new UsageError('要给选择器（段键、段名、编号、场键、章）');
       const reason = p.value['--reason']?.trim();
       if (!reason) throw new UsageError('要写 --reason（为什么认为画面没变，比如「three 0.186.1 → 0.186.2」「搬函数」），记进段签');
@@ -262,7 +396,13 @@ export const fingerprintCommands: Record<string, Command> = {
       const cues = await runCuesBeforeRender();
       const segments = await selectSegs(p.位置);
       checkSelectedSegCues(cues, segments);
-      return runFingerprintAccept(segments, { reason, sampleCount, viewOnly: p.toggles.has('--dry-run'), runRecord });
+      return runFingerprintAccept(segments, {
+        reason,
+        sampleCount,
+        viewOnly: p.toggles.has('--dry-run'),
+        acceptWithinThreshold: p.toggles.has('--accept-within-threshold'),
+        runRecord,
+      });
     },
   },
   stale: {
@@ -306,7 +446,8 @@ const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boole
     const segStamp = readSegStamp(s.key, fp.fingerprint);
     const wasRendered = hasOutput || !!segStamp || fs.existsSync(fingerprintFile(s.key, fp.fingerprint));
     const rowLabel = `${(s.serial ?? '').padEnd(5)} ${s.key}  ${fp.fingerprint.slice(0, 16)}`;
-    if (hasOutput) console.log(`✓ ${rowLabel}${segStamp?.reuse ? `  沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)}（认指纹，没真渲过）` : ''}${segStampComplete(segStamp) ? '' : '  缺段签（verify、认指纹 用到时自动补）'}`);
+    const reuseTierTag = segStamp?.reuse?.tier === '微差' || segStamp?.reuse?.tier === '阈值内' ? `·${segStamp.reuse.tier}` : '';
+    if (hasOutput) console.log(`✓ ${rowLabel}${segStamp?.reuse ? `  沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)}（认指纹${reuseTierTag}，没真渲过）` : ''}${segStampComplete(segStamp) ? '' : '  缺段签（verify、认指纹 用到时自动补）'}`);
     else if (wasRendered) {
       masterMissingCount++;
       const estimatedSec = addEstimate(s.key);
