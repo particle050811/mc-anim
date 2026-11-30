@@ -30,7 +30,7 @@
     "@remotion/three": "4.0.537",
     "cross-spawn": "7.0.6",
     "esbuild": "0.28.1",
-    "fast-png": "^8.0.0",
+    "fast-png": "8.0.0",
     "gelatin-game-engine": "github:Humpalumps/Ultra-Water#30ea65ecb0a66b137aa200d099965634bdd84d51",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -43,11 +43,11 @@
   "devDependencies": {
     "@types/cross-spawn": "6.0.6",
     "@types/node": "24.19.0",
-    "@types/react": "^19",
+    "@types/react": "19.3.0",
     "@types/three": "0.186.0",
     "assemblyscript": "0.28.20",
     "pyright": "1.1.414",
-    "typescript": "^5",
+    "typescript": "5.9.3",
     "vitest": "5.0.3"
   }
 }
