@@ -4,6 +4,7 @@
 // 起冲前先往反方向收一下（打戏「蓄—斩—停—收」的蓄）；每次出手往后坐一下。
 // 弹簧只吃加速度、转速和出手：悬停、匀速时输入是 0，停稳半秒就回到 0。
 // 从 起 秒按固定步长往后积分、表懒着往后长：Remotion 多进程乱序取帧，哪个进程先要哪一秒算出来都一样。
+import { smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 
 export type MomentumSettings = {
@@ -52,7 +53,6 @@ const coilSec = 0.16, releaseSec = 0.07;
 
 const soft = (x: number, limit: number) => limit * Math.tanh(x / limit);
 const wrap180 = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 type Launch = { sec: number; dir: V3; strength: number };
 type Coil = { pitch: number; bank: number; lower: number; bow: number; arm: number; loc: V3 };
@@ -118,7 +118,7 @@ export const defineMomentum = (settings: MomentumSettings, lean: MomentumLean | 
     const loc: V3 = [0, 0, 0];
     for (const { sec: t0, dir, strength } of launches) {
       if (sec < t0 - coilSec || sec > t0 + releaseSec) continue;
-      const e = strength * (sec < t0 - 0.03 ? smooth((sec - (t0 - coilSec)) / (coilSec - 0.03)) : 1 - smooth((sec - (t0 - 0.03)) / (releaseSec + 0.03)));
+      const e = strength * (sec < t0 - 0.03 ? smoothstep01((sec - (t0 - coilSec)) / (coilSec - 0.03)) : 1 - smoothstep01((sec - (t0 - 0.03)) / (releaseSec + 0.03)));
       const [forward, right, up] = dir;
       pitch += -9 * forward * e;
       bank += -7 * right * e;
@@ -182,7 +182,7 @@ export const defineMomentum = (settings: MomentumSettings, lean: MomentumLean | 
 
   /** 这一刻要盖上去的转角增量（度）和脚底位移；下身、腿、袍摆那几路（lowerBodyBones）落地站着时由演出按 悬浮 权重收掉 */
   const at = (sec: number): MomentumPose => {
-    const hold = settings.settle ? 1 - smooth((sec - settings.settle[0]) / (settings.settle[1] - settings.settle[0])) : 1;
+    const hold = settings.settle ? 1 - smoothstep01((sec - settings.settle[0]) / (settings.settle[1] - settings.settle[0])) : 1;
     if (hold <= 0) return { bones: {}, loc: [0, 0, 0] };
     const s = springsAt(sec);
     const get = (name: SpringName) => s[slot[name]]! * hold;
