@@ -9,7 +9,6 @@ import { expectedVersion, prepareBrowser } from './浏览器.ts';
 import { withShaderCache } from './着色器缓存.ts';
 import { openBrowserWithWatchdog } from './页面崩溃.ts';
 import { getCompositions, openBrowser, type HeadlessBrowser, type LogLevel } from './渲染器.ts';
-import { withRenderPort } from './渲染端口.ts';
 import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { webpackOverride } from '../资产/webpack.ts';
@@ -148,17 +147,14 @@ const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promis
     const b = browser;
     const readCompositions = () =>
       watchdog.pack(() =>
-        withRenderPort((port) =>
-          getCompositions(serveUrl, {
-            inputProps: params.inputProps,
-            envVariables: preloadEnv(preload),
-            puppeteerInstance: b,
-            chromiumOptions: { gl: params.gl },
-            timeoutInMilliseconds: frameTimeoutMs,
-            logLevel,
-            port,
-          }),
-        ),
+        getCompositions(serveUrl, {
+          inputProps: params.inputProps,
+          envVariables: preloadEnv(preload),
+          puppeteerInstance: b,
+          chromiumOptions: { gl: params.gl },
+          timeoutInMilliseconds: frameTimeoutMs,
+          logLevel,
+        }),
       );
     const compositions = skipCompositions ? [] : await timed('compositions', '读组合', readCompositions);
     if (records) console.log(`会话就绪：${stageSummary(records.slice(startIndex))}`);

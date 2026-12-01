@@ -261,7 +261,7 @@ export const yaBoLunFacing = (t: number): number => {
 /** 现身后闭着眼，0.5～0.8 秒睁开 */
 const eyeClose = (t: number) => (t < 0 ? 0 : 1 - smoothstep01((t - 0.5) / 0.3));
 /** 身子跟着动作倾。六版 {2.2, 0.45, 30} 飞出来那一下前倾到 30 度，像趴着飞（用户 11-11「这样飞行姿势非常诡异」）；她「站着飞」（用户 11-10），这里只倾一点。Agent 取的 */
-const lean: TiltSettings = { perSpeed: 0.62, perAccel: 0.023, limit: 18, 窗: 0.1, bankAwayFromMotion: true };
+const lean: TiltSettings = { perSpeed: 0.62, perAccel: 0.023, limit: 18, 窗: 0.1 };
 
 /** 开盘前定好右臂；拉升、侧身和转腕共用同一握姿。第 4 幕从侧身定杖接着排。 */
 export const openingTimeline: readonly PerformanceBar[] = [
