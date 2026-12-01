@@ -21,6 +21,7 @@ import { standPose } from '@库/角色/骨架.tsx';
 import type { StevePose } from '@库/角色/史蒂夫.tsx';
 import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
 import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
+import { defineRobeCloth } from '../../角色/袍子布料.ts';
 import { settlementAct, settlementRig } from '../../角色/结算舞姿势.ts';
 import { EquippedSteve } from '../../角色/史蒂夫装备.tsx';
 import seg from './段.ts';
@@ -34,6 +35,14 @@ const addVec = (a: readonly number[], b: readonly number[]): V3 => [a[0]! + b[0]
 // 她从跳舞位往南（往镜头）挪 1.5 米；机位在教堂中轴线上正对祭坛，水平离她约 2.2 米，只微微低头 8 度（用户在平视、低 8 度两档里选了低 8 度：完全平视时躺着的史蒂夫被压扁）。
 // 头顶的眼形法阵出画不管（用户 11-19「没有必要把头上的那个光环露出来」）。要拍全心形地毯就得退到长椅中间或抬高俯拍、她会比原来还小，用户 11-19 定先保证她是画面主体。
 const dancePos = addVec(church.dancePos, [0, -1.5, 0]);
+/** 袍子照舞步甩（角色/袍子布料.ts），钟是舞的秒（起跳 = 0） */
+const danceRobe = defineRobeCloth({
+  start: 0,
+  bodyAt: (danceSec) => {
+    const rig = settlementRig(danceSec);
+    return { pose: { loc: dancePos, yaw: 180 }, sec: rig.sec, act: settlementAct, bonePose: rig.bonePose };
+  },
+});
 const naveRig: Cam = { pos: addVec(church.dancePos, [0, -3.72, 1.5]), tgt: addVec(church.dancePos, [0, -1.0, 1.1]), lens: 18 };
 
 /** 他躺在哪：脚底中心（场景坐标），在她身后约 1 米、往右 2.2 米（用户 11-19 先说「可以挪到后面一点」，看过又要「再近一点」）；她转身时翅膀扫过他用户说没关系；脚冲着机位、头朝里，镜头看过去脸是正的 */
@@ -93,7 +102,6 @@ const PlaceRig: React.FC<{ cameraRig: Cam }> = ({ cameraRig }) => {
 
 export default definePicture(seg, soundUrl, () => {
   const { sec: sec, events: events } = useSeg(seg);
-  const rig = settlementRig(sec - events.danceStart);
   return (
     <AbsoluteFill style={{ background: skyColor }}>
       <ThreeCanvas width={aspect.width} height={aspect.height} gl={{ antialias: true }} dpr={canvasDpr(1)}>
@@ -102,7 +110,7 @@ export default definePicture(seg, soundUrl, () => {
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <ChurchLighting />
           <PinkChurch />
-          <GirlYaBoLun pose={{ loc: dancePos, yaw: 180 }} sec={rig.sec} act={settlementAct} bonePose={rig.bonePose} />
+          <GirlYaBoLun {...danceRobe.dress(sec - events.danceStart)} />
           <LyingSteve sec={sec} />
         </group>
       </ThreeCanvas>

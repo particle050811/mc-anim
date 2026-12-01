@@ -16,7 +16,7 @@ import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { FirstPersonCanvas, FirstPersonHand, viewAngles } from '@库/角色/第一人称.tsx';
 import { ItemActivate } from '@库/界面/物品激活.tsx';
 import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { withCastingHem } from '../../角色/空中施法袍摆.ts';
+import { fightGirlAt } from '../../场/1-台地/打斗袍子.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { ascensionHaloIcon } from '../../角色/史蒂夫掉落.tsx';
 import { BattleUi, guiScale } from '../../界面/战斗界面.tsx';
@@ -70,7 +70,6 @@ const SceneFirstPersonHand: React.FC<{ actSec: number }> = ({ actSec }) => {
 export default definePicture(seg, soundUrl, () => {
   const { sec: sec } = useSeg(seg);
   const t = actStart + sec;
-  const yaBoLunState = perform.在(t);
   const wheel = wheelParams(t);
   const { shot, cameraRig } = volleyShotAt(sec);
   const isFirstPerson = shot.name === '第一人称';
@@ -95,7 +94,7 @@ export default definePicture(seg, soundUrl, () => {
         <group position={altar}>
           <RestRitualPerformance sec={t + timeline.events.yaBoLunAppears.sec - timeline.events.placeRing.sec} plan={summonPlans.短} />
         </group>
-        <GirlYaBoLun {...yaBoLunState.props} bonePose={withCastingHem(yaBoLunState.props)} holdWand />
+        <GirlYaBoLun {...fightGirlAt(t)} holdWand />
         {wheel && <WandTipWheel 杖={perform.杖(t)} {...wheelPlace} params={wheel} cellsPerPixel={cellsPerPixel} />}
         <RevelationCagePerformance sec={t - throwSec} settings={cageSetup} />
         <CastLaunches 表={throwsByShot[shot.name]!} sec={t} sceneCtx={sceneCtx} />
