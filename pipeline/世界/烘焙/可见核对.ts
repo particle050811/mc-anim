@@ -16,7 +16,7 @@ import { registerAssetHook, type VoxelLib } from '../体素库.ts';
 import { windowEdge, type CellGrid, type TransformRecord } from './可见.ts';
 import { toColumnMajor } from './区段编码.ts';
 
-const materials = ['实心', '镂空', '实心树叶', '水', '花草'] as const;
+const materials = ['实心', '镂空', '实心树叶', '水', '花草', '半透明'] as const;
 // 网格.ts 的分组（裙边从第几组起、一共几组）：它要等资产钩子注册后才 import 得了，在 loadMesh 里填
 let skirtGroupStart = 0, groupCount = 0;
 const bytesOf = (a: ArrayBufferView, start = 0, length = a.byteLength) => Buffer.from(a.buffer, a.byteOffset + start, length);

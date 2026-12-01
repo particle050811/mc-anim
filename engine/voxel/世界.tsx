@@ -34,7 +34,7 @@ import { coarsenessStats, switchStats, type FramePick } from './航线定级统�
 // 下面两个上限都至少放大到装得下这一帧要画的面（`frameSlack` 倍）：照一帧 560 万面定的，穿塔一帧已过千万面，定死的话每帧都在挤
 const maxCachedFaces = 6_000_000;
 const frameSlack = { cache: 1.25, kept: 1.5 };
-const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '水', '花草'];
+const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '水', '花草', '半透明'];
 
 // 区段网格（CPU 这边的数组）按世界键跨渲染器留着：拼段的下一截是新的 Canvas、新的 WebGL 上下文，前一截建过的区段不用再取、再换体素块、再建网格，只重新上传。
 // 显存里那份归各上下文（faceGroupMesh 传完不留 CPU 数组），这里留的就是这批数组。总面数有上限（每面 88 字节），超了丢最久没画的。
@@ -78,9 +78,9 @@ const trimKept = (limit: number) => {
 };
 
 // items：水以外各类的面（交给代理物体画），类号是 materialClasses 里的下标；casters：其中投影的（花草不投影），再加只进阴影图的挡光面（网格.ts 文件头）；
-// shadowOnly：挡光面那一项（不在 items 里，释放时另放）；water：水类的网格（逐网格画）
+// shadowOnly：挡光面那一项（不在 items 里，释放时另放）；water、translucent：水、半透明的网格（逐网格画，和别的半透明物体按远近排）
 // edges：本段的四条边列（记录被挤掉时也还在，拼缝要用）；seams[d]：朝 d 的拼缝（undefined = 还没有，null = 建了是空的），seamWait[d]：在工人那里建着
-type Draws = { items: [number, BatchItem][]; casters: BatchItem[]; shadowOnly: BatchItem | null; water: VoxelMesh | null; plants: BatchItem | null };
+type Draws = { items: [number, BatchItem][]; casters: BatchItem[]; shadowOnly: BatchItem | null; water: VoxelMesh | null; translucent: VoxelMesh | null; plants: BatchItem | null };
 type Entry = Draws & { box: number[]; V: Pick<VoxelGrid, 'origin' | 'cell'> | null; faceCount: number; used: number; kept: Kept; edges: EdgeStrip[] | null; seams: (Draws | null | undefined)[]; seamWait: boolean[] };
 // batches：各类的代理物体（下标同 materialClasses，水那一格空着）；shadowBatch：只进阴影图的
 // aheadFrom：照计划往后备过的是哪一帧放行以后；routeStatsFrame：航线定级统计打过日志的帧
@@ -92,7 +92,7 @@ const worlds = new WeakMap<THREE.WebGLRenderer, Map<string, World>>();
 export const voxelsPending = new Set<object>();
 
 // 区段直接用包里解出来的（没有这一块就是空的，见 体素来源.区段）
-const emptyEntry = (rec: Kept): Entry => ({ items: [], casters: [], shadowOnly: null, water: null, plants: null, box: [], V: null, faceCount: 0, used: 0, kept: rec, edges: null, seams: [], seamWait: [] });
+const emptyEntry = (rec: Kept): Entry => ({ items: [], casters: [], shadowOnly: null, water: null, translucent: null, plants: null, box: [], V: null, faceCount: 0, used: 0, kept: rec, edges: null, seams: [], seamWait: [] });
 // 树叶：第 0 级照游戏「高品质」镂空，粗级照 Voxy 画成实心（区段出网格 的第二个参数 q.L >= 1）
 const meshToEntry = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'>, section: SectionId, rec: Kept, edges: EdgeStrip[] | null): Entry => {
   const [x0, y0, sizeM] = sectionBounds(section);
@@ -103,12 +103,18 @@ const meshDraws = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels
   const items: [number, BatchItem][] = [];
   const casters: BatchItem[] = [];
   let water: VoxelMesh | null = null;
+  let translucent: VoxelMesh | null = null;
   let plants: BatchItem | null = null;
   materialClasses.forEach((materialClass, classNo) => {
     const faces = sectionMesh[materialClass];
     if (!faces.n) return;
     if (materialClass === '水') {
       water = faceGroupMesh(ctx, faces, materialClass, voxels.origin, voxels.cell, box);
+      return;
+    }
+    // 半透明不投影（游戏里冰、玻璃、力场的影子不是一整块）
+    if (materialClass === '半透明') {
+      translucent = faceGroupMesh(ctx, faces, materialClass, voxels.origin, voxels.cell, box);
       return;
     }
     const item = buildBatchItem(ctx, faces, materialClass === '花草', voxels.origin, posScale / voxels.cell, box);
@@ -118,11 +124,12 @@ const meshDraws = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels
   });
   const shadowOnly = sectionMesh.shadowPlanes.n ? buildBatchItem(ctx, sectionMesh.shadowPlanes, false, voxels.origin, posScale / voxels.cell, box) : null;
   if (shadowOnly) casters.push(shadowOnly);
-  return { items, casters, shadowOnly, water, plants };
+  return { items, casters, shadowOnly, water, translucent, plants };
 };
 const releaseDraws = (ctx: WebGL2RenderingContext, d: Draws) => {
   releaseBatchItems(ctx, [...d.items.map((x) => x[1]), ...(d.shadowOnly ? [d.shadowOnly] : [])]);
   if (d.water) releaseVoxelMeshes(ctx, [d.water]);
+  if (d.translucent) releaseVoxelMeshes(ctx, [d.translucent]);
 };
 const releaseEntry = (ctx: WebGL2RenderingContext, entry: Entry) => {
   releaseDraws(ctx, entry);
@@ -240,7 +247,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   }
   let maybeWorld = glWorlds.get(worldKey);
   if (!maybeWorld) {
-    const batches = materialClasses.map((materialClass) => (materialClass === '水' ? null : new ClassBatch(voxelMaterial(materialClass), false)));
+    const batches = materialClasses.map((materialClass) => (materialClass === '水' || materialClass === '半透明' ? null : new ClassBatch(voxelMaterial(materialClass), false)));
     glWorlds.set(worldKey, (maybeWorld = { seamJobs: 0, cache: new Map(), group: new THREE.Group(), clock: 0, faceCount: 0, batches, shadowBatch: new ClassBatch(shadowMaterial, true) }));
   }
   const world = maybeWorld;
@@ -405,7 +412,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     }
     // 拼缝只有普通朝向组，不进阴影图（阴影照旧画裙边，同网格.ts 文件头）
     for (const seam of seams) if (seam) for (const [classNo, item] of seam.items) batches[classNo]!.加(item, item.面 > drawAllMaxFaces ? facingDirs : allWithSkirts);
-    for (const water of [entry.water, ...seams.map((x) => x?.water)]) {
+    for (const water of [entry.water, ...seams.map((x) => x?.water), entry.translucent, ...seams.map((x) => x?.translucent)]) {
       if (!water) continue;
       pickDirs(water, water.geometry.drawRange.count / 6 > drawAllMaxFaces ? facingDirs : allWithSkirts);
       if (water.visible) group.add(water);
