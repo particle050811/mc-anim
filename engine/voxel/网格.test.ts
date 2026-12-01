@@ -52,10 +52,16 @@ const testTable = (() => {
     ];
     return [...order.map((k) => xFaces[k]!), ...outer.slice(2)];
   };
+  // 暮色力场（条件面，见 网格.ts 文件头、关键帧方块.py 的 FF_EXTRA）：只取东西两条板的端面和端帽；明暗 = 2（满亮）+ 4 × (1 + 2 × 方向号 + if)，西 4、东 5
+  const ffShade = (dir: number, ifTrue: boolean) => 2 + 4 * (1 + 2 * dir + (ifTrue ? 1 : 0));
+  const xFace = (d: '+x' | '-x', x: number, cull: string, shade: number) => [d, cull, 11, -1, 0, shade, ...faceCorners[d]!.flatMap(([, y, z]) => [x, y, z]), 0, 0, 16, 0, 16, 16, 0, 16];
+  // 连着东：东板端面（贴格子东边、按东剔）+ 西端帽；连着西反过来
+  const ffEast = [xFace('+x', 16, '+x', ffShade(5, true)), xFace('-x', 7, '', ffShade(4, false))];
+  const ffWest = [xFace('-x', 0, '-x', ffShade(4, true)), xFace('+x', 9, '', ffShade(5, false))];
   return {
     blockTable: {
-      贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back', 'test:block/ice', 'test:block/glass'],
-      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3]), blockFaceGroup(9), blockFaceGroup(10)],
+      贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back', 'test:block/ice', 'test:block/glass', 'test:block/force_field'],
+      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3]), blockFaceGroup(9), blockFaceGroup(10), ffEast, ffWest],
       // 标志：类（0 实心 1 镂空 2 半透明 3 液体）+ 4 满 + 8 遮 + 16 光
       方块: {
         'test:stone': [4 + 8 + 16, null, 0],
@@ -74,6 +80,8 @@ const testTable = (() => {
         // 半透明（渲染层 2）：玻璃不是整格、标了花草（真表里染色玻璃板、力场就是这样）
         'test:ice': [2 + 8 + 16, null, 13],
         'test:glass': [2 + 8, null, 14],
+        'test:force_field[east=true,west=false]': [2, null, 15],
+        'test:force_field[east=false,west=true]': [2, null, 16],
       },
     },
     biomeColor: { 群系: { 'minecraft:plains': { 草: '#91bd59', 叶: '#77ab2f', 水: '#3f76e4' } } },
@@ -103,6 +111,22 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
+  it('暮色力场：相连的两块之间的板端互相剔掉、只剩外侧端帽；同种不连回来的照画；面都满亮', () => {
+    const [east, west] = ['test:force_field[east=true,west=false]', 'test:force_field[east=false,west=true]'].map((s) => voxelFromState(s)!);
+    // 石头地面上 x 2、3 两块（核心 1～4，都不贴区段边）；b 是 x 3 那块
+    const build = (b: number) => {
+      const grid = makeSectionGrid(4, 2, (x, y, z) => (z === 0 ? 1 : y === 2 && x === 2 ? 6 : y === 2 && x === 3 ? 7 : 0));
+      grid.palette.push({ v: east, c: [255, 255, 255] }, { v: b, c: [255, 255, 255] });
+      return buildSectionMesh(grid, false).半透明;
+    };
+    // 连回来：x 2 的东板端、x 3 的西板端都剔掉，剩 x 2 的西端帽（-x）、x 3 的东端帽（+x）
+    const joined = build(west);
+    expect([groupFaceCount(joined, 0), groupFaceCount(joined, 1)]).toEqual([1, 1]);
+    for (let v = 0; v < joined.n * 4; v++) expect(joined.tex[v * 4 + 3]).toBe(1);
+    // x 3 也只连东（不连回来）：x 2 的东板端照画（力场不吃同种半透明剔面），x 3 的东板端、西端帽也在
+    const apart = build(east);
+    expect([groupFaceCount(apart, 0), groupFaceCount(apart, 1)]).toEqual([2, 2]);
+  });
   it('半透明（渲染层 2）进半透明组、不进花草；同种挨着的面剔掉，不同种的半透明之间照画', () => {
     // 石头地面上一排：冰、冰、玻璃（核心 x 1～3），x 4 是空气
     const grid = makeSectionGrid(4, 2, (x, y, z) => (z === 0 ? 1 : y === 2 && x >= 1 && x <= 3 ? (x === 3 ? 7 : 6) : 0));
