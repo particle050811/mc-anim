@@ -3,9 +3,9 @@ import { onePassSec } from './忘情牛肉面时长.ts';
 import { leftDancerTrack } from './草地舞采样.ts';
 import { grassArmFrames, type ArmFrame } from './草地手臂逐帧.ts';
 import { grassTurn, leftStep, rightStep } from './草地舞步.ts';
+import { directionTrack, naturalSpline } from './舞轨平滑.ts';
 import * as THREE from 'three';
 import { lerpV as mixDir } from '@engine/core/数学.ts';
-import { sample, type Key } from '@engine/anim/anim.ts';
 import type { MolangEnv } from '@engine/anim/Molang.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 
@@ -89,8 +89,13 @@ const smoothMix = (sec: number, start: number, end: number) => {
   const progress = Math.max(0, Math.min(1, (sec - start) / (end - start)));
   return progress * progress * (3 - 2 * progress);
 };
-const poseAtSample = ([frame, lateral, crouch, lean]: typeof leftDancerTrack[number]): DancePose => {
-  const sec = frame / 30;
+// 胯的横移、下沉和侧倒是每 3 原帧一个的跟踪样本：过自然样条按真实时刻取（样本时刻上和原来一样）。
+// 原来整套姿势先在样本时刻算好再用 sample() 插：它在每个极值、每个平台把速度压成 0，动作每 0.1 秒顿一下。
+// 收腿、回头这些按秒写的窗现在也按真实时刻算，不再被 3 帧一采磨成折线。
+const sampleSecs = leftDancerTrack.map(([frame]) => frame / 30);
+const [lateralAt, crouchAt, leanAt] = [1, 2, 3].map(column => naturalSpline(sampleSecs, leftDancerTrack.map(row => row[column]!)));
+const bodyAt = (sec: number): DancePose => {
+  const lateral = lateralAt!(sec), crouch = crouchAt!(sec), lean = leanAt!(sec);
   const yaw = grassTurn(sec);
   const spinning = smoothMix(sec, 11.21, 11.43);
   const highTuck = smoothMix(sec, 3.16, 3.44) * (1 - smoothMix(sec, 3.51, 3.84));
@@ -100,20 +105,11 @@ const poseAtSample = ([frame, lateral, crouch, lean]: typeof leftDancerTrack[num
     gazeDip: 17 * highTuck + 8 * lowTuck, 头: [(spinning + smoothMix(sec, 7.05, 7.32) * (1 - smoothMix(sec, 10.70, 11.0))) * yaw * lookBackMix - 23 * highTuck + 12 * lowTuck, -lean * 0.18],
   };
 };
-const bodyKeys = leftDancerTrack.map(row => [row[0] / 30, poseAtSample(row)] as const);
-const poseChannels = ['hip', 'hipTilt', 'bodyTilt', 'bodyTwist', 'forwardBend', 'gazeDip', '头'] as const;
-const flattenPose = (pose: DancePose) => poseChannels.flatMap(channel => Array.isArray(pose[channel]) ? pose[channel] as number[] : [pose[channel] as number]);
-const samples = bodyKeys.map(([sec, pose]) => [sec, flattenPose(pose)] as const);
-const tracks: Key[][] = flattenPose(neutralPose).map((_, axis) => samples.map(([sec, values]) => [sec, values[axis]!]));
+const lastSampleSec = sampleSecs.at(-1)!;
 
 export function danceAt(sec: number): DancePose {
-  const values = tracks.map(track => sample(track, sec));
-  let offset = 0;
-  const pose = { ...neutralPose };
-  for (const channel of poseChannels) {
-    const base = neutralPose[channel];
-    Object.assign(pose, { [channel]: typeof base === 'number' ? values[offset++] : values.slice(offset, offset += base.length) });
-  }
+  // 舞前、舞后定在首末样本
+  const pose = bodyAt(Math.min(Math.max(sec, 0), lastSampleSec));
   const left = leftStep(sec);
   const right = rightStep(sec);
   const yaw = grassTurn(sec);
@@ -194,22 +190,19 @@ const armInShot = (row: ArmFrame, axis: number) => {
   return new THREE.Vector3(-across - 0.08 * depth, up + 0.14 * depth, -depth + 0.08 * across + 0.14 * up).normalize();
 };
 
-const armDirectionTracks = [0, 2, 4, 6].map(axis => {
-  const directions = grassArmFrames.map(row => armInShot(row, axis));
-  return (['x', 'y', 'z'] as const).map(coord => directions.map((direction, frame): Key => [frame, direction[coord]]));
-});
+// 逐帧手臂表里有 47 行和上一行一字不差，多是连着两三行：跟踪没更新，原片里手并没停，当缺测补，不然成片里手走走停停。
+// 开头 0–3 行是真的站着没动，留着；第 24 行只比上一行差 1 度，原片第 22–24 帧画面相同，也当缺测（接着第 25 帧那一下快甩）。
+const staleArmRows = grassArmFrames.map((row, frame) =>
+  frame === 24 || (frame > 3 && row.every((value, column) => value === grassArmFrames[frame - 1]![column])));
+// 平滑宽度（原帧）：前后 2 帧内单帧转角 ≤ 4 度（定住、慢漂）用 1.2，抹掉跟踪抖；≥ 20 度（甩手、点拍）用 0.4，峰速留九成以上
+const armSmoothing = { slowWidth: 1.2, fastWidth: 0.4, slowDeg: 4, fastDeg: 20, reach: 2 };
+const armTracks = [0, 2, 4, 6].map(axis => directionTrack(grassArmFrames.map(row => armInShot(row, axis).toArray()), staleArmRows, armSmoothing));
 
 const applyArmTrack = (pose: DancePose, sec: number) => {
   const frame = THREE.MathUtils.clamp(sec * 30, 0, grassArmFrames.length - 1);
-  const index = Math.floor(frame), row = grassArmFrames[index]!, next = grassArmFrames[Math.min(index + 1, grassArmFrames.length - 1)]!;
-  // 收肘展开在真人键之间接速度；不改起手的快甩或后面的舞步，过渡两端仍照原轨。
-  const continuous = smoothMix(frame, 98, 104) * (1 - smoothMix(frame, 152, 158));
   const inverse = torsoFacing(pose).invert();
   const local = (axis: number): DirVec3 => {
-    const [across, up, depth] = armDirectionTracks[axis / 2]!;
-    const dir = armInShot(row, axis).lerp(armInShot(next, axis), frame - index).normalize();
-    if (continuous) dir.lerp(new THREE.Vector3(sample(across!, frame), sample(up!, frame), sample(depth!, frame)).normalize(), continuous).normalize();
-    dir.applyQuaternion(inverse);
+    const dir = new THREE.Vector3(...armTracks[axis / 2]!(frame)).applyQuaternion(inverse);
     return [-dir.x, dir.y, -dir.z];
   };
   const turn = smoothMix(frame, 338, 342) * (1 - smoothMix(frame, 355, 359));
