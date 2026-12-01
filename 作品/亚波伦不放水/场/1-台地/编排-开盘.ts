@@ -275,7 +275,7 @@ export const openingTimeline: readonly PerformanceBar[] = [
   { start: act(beats.takeoff + 0.05), dest: act(beats.takeoff + 0.16), pose: '飞行' },
   { start: act(beats.smokeStart), dest: act(beats.smokeStart + 0.12), pose: '瞬移收' },
   { start: teleportTick, dest: act(beats.移 + 0.08), pose: '飞行' },
-  { start: act(beats.移 + 0.16), dest: act(beats.移 + 0.4), pose: '悬停' },
+  { start: act(beats.移 + 0.2), dest: act(beats.移 + 0.45), pose: '悬停' },
   { start: act(beats.sinkSec), dest: act(beats.liftStart), pose: '起飞' },
   { start: act(beats.liftStart), dest: act(beats.liftStart + 0.08), pose: '升空' },
   { start: act(beats.staffExtend[0]), dest: act(beats.staffExtend[1]), pose: '升指' },
