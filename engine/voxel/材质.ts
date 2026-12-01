@@ -159,6 +159,11 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vSide;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSide = tex.w;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vSide;');
     }
+    // 半透明里标了满亮的面（暮色力场，模型 forge_data block_light 15，网格.ts 记在顶点「两面」那格）：不受光照，贴图 × 染色原样出，同导出网格的 unlit（方块网格.tsx 的 MeshBasicMaterial）
+    if (materialClass === '半透明') {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vUnlit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vUnlit = tex.w;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vUnlit;');
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <lights_fragment_end>', terrainLightGainBody)
@@ -169,6 +174,7 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * max(selfLight, (1.0 - vCol.a) * blockGlow);')
       // 屏幕 AO 第 1 遍（aoPass = 1）：alpha 输出 AO 减掉的比例（见 远处AO），AO 按 1 − alpha 压（lib/体素/屏幕AO.tsx）
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n  if (aoPass > 0.5) gl_FragColor.a = ${aoAlphaExpr()};`);
+    if (materialClass === '半透明') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'if (vUnlit > 0.5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
     // 水：波纹、菲涅尔、天光反射，和导出网格的水同一段（lib/水面.ts）；主世界的海另走光影海面（水面.ts 的 waterSea）
     if (materialClass === '水') patchWaterShader(sh, 'true', { sea: true });
     // 树叶逆光透出暖色，和导出网格的树叶同一段（lib/树叶透光.ts）；镂空里不染色的（玻璃之类）不算

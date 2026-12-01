@@ -9,6 +9,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
     旧表里没有的方块 id 先补它的默认状态（规则同全量），再补出现过的。给的 jar 里查不到 blockstates 的、方块实体画的（没有元素）打出来，不算错。
     什么都没追加时原样拷旧表（配方的输入是当前的表，重跑得到同一份）。不出群系色。
     --重判类别：旧表里照现在的规则该是半透明的状态也改过来（只改类，号、图集不动；全局表和附加表要一起换，附加表才还是全局表的超集）。
+    --重导 <方块 id 通配>：旧表里对上的状态照现在的规则重导，原位换键、换面组（体素号不变），这个方块其余的状态补在表尾（见 redo_blocks）。
   全量（不给 --基）：jar 里每个 blockstates 都导，从头排号。重排后贴图号、方块号全变，现用的表不走这条，只有群系色.json 还由它出。
     variants 不超过 4 个的全导，多的只导第一个；multipart 按 when 里的属性取全部组合（补 none 见 CONNECT_VALUES），
     模组（第 3 个 jar 起）组合数超过 --多部件上限（默认 256）的只导不带属性的；再补存档、结构、状态表里出现过的；双格高的下半格导了上半格也导。
@@ -20,6 +21,8 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
   方块表.png：每张贴图 16×16 竖排；方块表.json：贴图 [id]（序号 < 4096，engine/voxel/网格.ts 把贴图号和染色、随机转并进 16 位数）、面组 [[面...]]（一个部件按一种旋转摆好的全部面，状态间共用）、
     方块 {状态: [标志, 染, 面组号...]}，标志 = 类(0 solid/1 cutout/2 translucent/3 liquid) + 4 满(整格不透明) + 8 遮(整格碰撞箱) + 16 光(环境光遮蔽) + 32 转(4 个差 y 旋转的变体，贴图随机转) + 64 偏(花草 ±0.25 格随机偏)；
     每个面 [朝向, 剔除方向, 贴图, 叠加贴图(-1 无), 染, 明暗, 四角 xyz, 四角 uv]：朝向 +x -x +y -y +z -z（场景坐标，北 = +y、上 = +z）或空串，坐标和 uv 以 1/16 格为单位。
+    明暗 = shade（0/1）+ 2 × 满亮（面的 forge_data block_light 15，游戏里不受光照）+ 4 × 条件（暮色力场的元素：1 + 2 × 方向号 + (if 为真 ? 1 : 0)，
+    方向号是 FF_EXTRA 里的下标；0 = 无条件），engine/voxel/网格.ts 照它当场取舍（见 FF_EXTRA 前的说明）。
   群系色.json（只全量）：{群系: {草, 叶, 水, 草修饰?, 叶修饰?}}（#rrggbb），规则见 biome_colors()。
   --来源 <json>：写 {输出文件: [新追加的内容取自哪些 jar]}（anim extract 的 {产物来源}，--register 照它记来源）。
 
@@ -50,6 +53,13 @@ SLIME_FLUID_RE = re.compile(r"tconstruct:(earth|sky|ender)_slime_fluid$")
 # OffsetType.XZ 的花草（BlockBehaviour.Properties.offsetType）
 OFFSET_WORDS = ("grass", "fern", "tulip", "orchid", "allium", "bluet", "daisy", "poppy", "dandelion", "cornflower", "lily_of_the_valley", "mayapple", "fiddlehead")
 DIRS = {(1, 0, 0): "+x", (-1, 0, 0): "-x", (0, 1, 0): "+y", (0, -1, 0): "-y", (0, 0, 1): "+z", (0, 0, -1): "-z"}
+# 暮色力场（twilightforest:force_field 加载器，暮色 4.3.2508 的 ForceFieldModel / ForceFieldBlock，反编译核过）：方块状态带 6 个方向的连接属性，
+# 模型的 48 个元素各带 condition（方向、if、parents）。6 条板、6 个端帽只看状态，导出时就按状态取舍；12 块斜角板要不要（cornerConnects）、
+# 相邻力场之间的面剔不剔（skipRender 里 directions 那张表）都要看邻居，导出时编进面的明暗字段（见文件头），engine/voxel/网格.ts 当场算。
+# 方向号照暮色 ForceFieldModel.ExtraDirection 的顺序
+FORCE_FIELD_LOADER = "twilightforest:force_field"
+FF_PRIMARY = ("down", "up", "north", "south", "west", "east")
+FF_EXTRA = FF_PRIMARY + ("down_north", "down_south", "down_west", "down_east", "up_north", "up_south", "up_west", "up_east", "north_west", "north_east", "south_west", "south_east")
 
 f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]   # Java 的 float
 
@@ -162,6 +172,7 @@ class BlockTable:
         self.rp = TrackedPack([str(j) for j in JARS])
         self.tex, self.tex_idx, self.tex_a, self.tex_semi = [], {}, [], []
         self.part_cache = {}
+        self.ff_cache = {}
         if base:
             table, strip = base
             if strip.width != 16 or strip.height != 16 * len(table["贴图"]): sys.exit(f"旧图集 {strip.size} 和旧表的贴图数 {len(table['贴图'])} 对不上（要 16×16 竖排的原版分辨率图集，不是材质包换过的）")
@@ -195,6 +206,19 @@ class BlockTable:
         ns, n = name.split(":")
         raw = self.rp.read(f"assets/{ns}/blockstates/{n}.json")
         return json.loads(raw) if raw else None
+
+    def force_field_model(self, name):
+        """方块的模型走暮色力场加载器的，返回模型 id（见 FF_EXTRA 前的说明），别的返回 None"""
+        if name not in self.ff_cache:
+            j, mid = self.blockstate(name), None
+            v = next(iter(j["variants"].values()), None) if j and "variants" in j else None
+            v = v[0] if isinstance(v, list) else v
+            if v and "model" in v:
+                m = rid(v["model"])
+                raw = self.rp.read("assets/%s/models/%s.json" % tuple(m.split(":")))
+                if raw and json.loads(raw).get("loader") == FORCE_FIELD_LOADER: mid = m
+            self.ff_cache[name] = mid
+        return self.ff_cache[name]
 
     def variants(self, name, props):
         """[(模型 id, rx, ry), ...]：多部件的方块返回全部满足条件的部件；普通方块返回第一个变体，
@@ -255,7 +279,11 @@ class BlockTable:
                 nn = white(rot(turn(n, er, vector=True), rx, ry))
                 dirn = DIRS.get(tuple(round(v) for v in nn), "") if not er or abs(er["angle"]) < 1e-6 else ""
                 cull = DIRS[white(rot(VEC[f["cullface"]], rx, ry))] if f.get("cullface") in VEC else ""   # 原版脚手架写了个 "bottom"，游戏当没写
-                out.append([dirn, cull, ti, -1, 1 if "tintindex" in f else 0, 1 if el.get("shade", True) else 0] + pos +
+                fd = f.get("forge_data") or el.get("forge_data") or {}
+                cond = el.get("condition")
+                code = 1 + 2 * FF_EXTRA.index(cond["direction"]) + (1 if cond["if"] else 0) if cond else 0
+                shade = (1 if el.get("shade", True) else 0) + (2 if fd.get("block_light", 0) >= 15 else 0) + 4 * code
+                out.append([dirn, cull, ti, -1, 1 if "tintindex" in f else 0, shade] + pos +
                            [q(v) for a, b in uv for v in (a, b)])
         return out
 
@@ -319,6 +347,19 @@ class BlockTable:
             h = q(16 * 8 / 9)
             face = ["+z", "+z", t, -1, 1 if TINT.get(name) else 0, 1, 0, 16, h, 16, 16, h, 16, 0, h, 0, 0, h, 0, 0, 16, 0, 16, 16, 0, 16]
             return {"类": "liquid", "满": False, "遮": False, "光": True, "转": False, "偏": False, "染": TINT.get(name), "面": [[face]]}
+        ff = self.force_field_model(name)
+        if ff:
+            # 暮色力场（见 FF_EXTRA 前的说明）：端帽、板照状态取舍（skipRender 的 hasKey != supposedToBe），斜角板只留 parents 都连着的，连不连斜角留给网格当场算
+            md = self.rp.model(ff)
+            conn = {d for d in FF_PRIMARY if props.get(d) == "true"}
+            def keep(el):
+                c = el.get("condition")
+                if not c: return True
+                if c["direction"] in FF_PRIMARY: return (c["direction"] in conn) == c["if"]
+                return all(p in conn for p in c["parents"])
+            fs = self.faces({**md, "elements": [el for el in md["elements"] or [] if keep(el)]}, 0, 0)
+            # 模型 render_type translucent、ambientocclusion false；碰撞箱不是整格
+            return {"类": "translucent", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": tint_route(name, props, self.colors), "面": [fs]} if fs else None
         vs, spin = self.variants(name, props)
         parts, full, ao, translucent = [], False, True, name in TRANSLUCENT
         for mid, rx, ry in vs:
@@ -540,6 +581,8 @@ class Chooser:
 
     def defaults(self, name, all_combos):
         """只给方块 id 时导哪些状态。all_combos：多部件不看上限、全部组合都导（原版和暮色）"""
+        # 暮色力场：64 种连接都导，「都不连」排第一（只给 id 查时取到它）
+        if self.T.force_field_model(name): return [state_name(name, dict(zip(FF_PRIMARY, c))) for c in itertools.product(("false", "true"), repeat=6)]
         kind, d = self.info(name)
         if kind == "variants": return [f"{name}[{k}]" if k else name for k in (d if len(d) <= 4 else d[:1])]
         if kind == "multipart":
@@ -551,6 +594,8 @@ class Chooser:
         """来源里的一个状态（带全部属性）在表里的键：变体的是对上的那个变体，多部件的只记 when 里的属性；这些 jar 里没有这个方块返回 None"""
         kind, d = self.info(name)
         pd = dict(props)
+        # 暮色力场：键带 6 个连接属性（不带 waterlogged，游戏里画法和它无关）
+        if self.T.force_field_model(name): return state_name(name, {k: pd.get(k, "false") for k in FF_PRIMARY})
         if kind == "variants":
             k = next((k for k in d if all(pd.get(a) == b for a, b in (c.split("=") for c in k.split(",") if c))), None)
             return None if k is None else f"{name}[{k}]" if k else name
@@ -649,6 +694,35 @@ def reclass_translucent(T, blocks):
     return out
 
 
+def redo_blocks(T, C, blocks, groups, gidx, patterns):
+    """--重导：旧表里方块 id 对上 patterns（fnmatch 通配）的状态照现在的规则重导：键按 Chooser.key 重算（暮色力场从不带属性改成带 6 个连接属性），
+    面组追加新的，在原位替换（方块顺序就是体素号，不动）。返回 [(旧键, 新键)] 和这些方块要补在表尾的其余状态（Chooser.defaults）"""
+    import fnmatch
+    redone, extra, out = [], [], {}
+    for s, v in blocks.items():
+        n, p = parse(s)
+        if not any(fnmatch.fnmatch(n, pat) for pat in patterns):
+            out[s] = v
+            continue
+        k = C.key(n, tuple(p.items())) or s
+        b = T.block(k)
+        if not b: sys.exit(f"--重导 {s} → {k} 画不出来")
+        if k in out or k in blocks and k != s: sys.exit(f"--重导 {s} → {k} 和表里已有的键撞了，体素号会错位")
+        ids = []
+        for fs in b["面"]:
+            g = json.dumps(fs)
+            if g not in gidx:
+                gidx[g] = len(groups)
+                groups.append(fs)
+            ids.append(gidx[g])
+        out[k] = [["solid", "cutout", "translucent", "liquid"].index(b["类"]) + 4 * b["满"] + 8 * b["遮"] + 16 * b["光"] + 32 * b["转"] + 64 * b["偏"], b["染"]] + ids
+        redone.append((s, k))
+        extra += C.defaults(n, True)
+    blocks.clear()
+    blocks.update(out)
+    return redone, extra
+
+
 def incremental(a):
     """见文件头「增量」"""
     base_json, base_png = (Path(x) for x in a.基)
@@ -672,19 +746,21 @@ def incremental(a):
             states += C.defaults(n, False)
         states.append(s)
     states += upper_halves(C, states)
-    T.rp.used.clear()   # 到这里只查过 blockstates（旧表已有的方块也查），下面真追加时读到的 jar 才算来源
-    added, undrawable = add_blocks(T, states, blocks, groups, gidx)
+    T.rp.used.clear()   # 到这里只查过 blockstates（旧表已有的方块也查），下面真追加、重导时读到的 jar 才算来源
+    redone, extra = redo_blocks(T, C, blocks, groups, gidx, a.重导) if a.重导 else ([], [])
+    added, undrawable = add_blocks(T, states + extra, blocks, groups, gidx)
     reclassed = reclass_translucent(T, blocks) if a.重判类别 else []
     check_limits(T, blocks)
     outd = Path(a.出)
     outd.mkdir(parents=True, exist_ok=True)
-    if added or reclassed: write_table(outd, T, groups, blocks)
+    if added or reclassed or redone: write_table(outd, T, groups, blocks)
     else:
         shutil.copyfile(base_json, outd / "方块表.json")
         shutil.copyfile(base_png, outd / "方块表.png")
-    write_origin(a, T, [outd / "方块表.json", outd / "方块表.png"] if added or reclassed else [])
+    write_origin(a, T, [outd / "方块表.json", outd / "方块表.png"] if added or reclassed or redone else [])
     print(f"增量：旧表 {n_blocks} 种方块状态、{n_groups} 组面、{n_tex} 张贴图；追加 {len(blocks) - n_blocks} 种状态、{len(groups) - n_groups} 组面、{len(T.tex) - n_tex} 张贴图 → {outd / '方块表.json'}", file=sys.stderr)
     for s in added: print(f"  加 {s}", file=sys.stderr)
+    for s, k in redone: print(f"  重导 {s} → {k}", file=sys.stderr)
     if reclassed: print(f"重判类别：{len(reclassed)} 种旧状态改成半透明（{', '.join(reclassed[:5])}{' 等' if len(reclassed) > 5 else ''}）", file=sys.stderr)
     missing = find_missing(blocks, seen)
     drawn_ids = {s.split("[")[0] for s in blocks}
@@ -744,6 +820,7 @@ def main():
     ap.add_argument("--状态表", action="append", default=[], help="一行一个方块状态的文本")
     ap.add_argument("--基", nargs=2, metavar=("方块表.json", "方块表.png"), help="增量：在这份旧表后面追加")
     ap.add_argument("--重判类别", action="store_true", help="增量时也把旧表里该是半透明的状态改过来（只改类，号不变；全局表、附加表要一起换，见 reclass_translucent）")
+    ap.add_argument("--重导", action="append", default=[], help="增量时把旧表里方块 id 对上这个通配的状态照现在的规则重导（原位换键、换面组，体素号不变，见 redo_blocks）")
     ap.add_argument("--多部件上限", type=int, default=256, help="模组的多部件方块组合数超过它就只导不带属性的")
     ap.add_argument("--出", default=str(ROOT / "src/模型/场景/关键帧"))
     ap.add_argument("--来源", help="写产物来源 JSON（anim extract 的 {产物来源}）")
