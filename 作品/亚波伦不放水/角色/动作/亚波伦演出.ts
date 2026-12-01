@@ -206,11 +206,11 @@ export type PerformanceSettings = {
 };
 
 /** 倾：前倾、侧倾（度）= 速度（格/秒）× 每速 + 加速度（格/秒²）× 每加速，各自夹在 ±上限；加速度在前后 窗 秒里取三角加权平均，免得关键点上一顿。
- *  侧倾往飞、往加速的那边倒（MAllBody 的 z 正是往她左边倒，盖上去取负）。侧倾朝反 = 往右飞身子往左歪（第 2 幕原来就这样，2-03 是用户认可过的镜头，没点名不改，12-01 在预览里提了） */
-export type TiltSettings = { perSpeed: number; perAccel: number; limit: number; 窗: number; 侧倾朝反?: true };
+ *  侧倾往飞、往加速的那边倒（MAllBody 的 z 正是往她左边倒，盖上去取负）。bankAwayFromMotion：往右飞身子往左歪（第 2 幕原来就这样，2-03 是用户认可过的镜头，没点名不改，12-01 在预览里提了） */
+export type TiltSettings = { perSpeed: number; perAccel: number; limit: number; 窗: number; bankAwayFromMotion?: true };
 /** 拖：袍摆往后拖（度）= 水平速度 × 每速 + 水平加速度 × 每加速；往上飞时下摆往里收（度）= 竖直速度 × 每速 + 竖直加速度 × 每加速（刹住时反过来往外甩）；
  *  各自夹在 ±上限；再叠一层抖（幅度 = 速度 × 每速抖，夹在 抖上限，频率 抖频 次/秒，走演出的钟，慢放里跟着慢）。窗 同 倾设定 */
-export type DragSettings = { perSpeed: number; perAccel: number; limit: number; jitterPerSpeed: number; shakeMax: number; shakeFreq: number; 窗: number; 只拖披风?: true };
+export type DragSettings = { perSpeed: number; perAccel: number; limit: number; jitterPerSpeed: number; shakeMax: number; shakeFreq: number; 窗: number; capeOnly?: true };
 
 export type PerformanceSnapshot = {
   /** 直接摊给 <娘化亚波伦 {...属性} 持杖 /> */
@@ -333,7 +333,7 @@ export const dragAngles = (settings: DragSettings, posAt: (sec: number) => V3, y
     pfh1: { rot: [1.2 * backAngle - 0.5 * dragAmount + jitter(2.3), 0, 0] },
     pfh2: { rot: [1.2 * backAngle - 0.5 * dragAmount + jitter(5.2), 0, 0] },
   };
-  if (settings.只拖披风) return cape;
+  if (settings.capeOnly) return cape;
   return {
     ...cape,
     FrontSkirt: { rot: [backAngle + dragAmount + jitter(0), 0, 0] },
@@ -401,7 +401,7 @@ export const definePerformance = (settings: PerformanceSettings) => {
     }
     if (settings.lean) {
       const [pitch, bank] = tiltAt(settings.lean, posAt, pose.yaw, sec, settings.breakpoints);
-      const roll = settings.lean.侧倾朝反 ? bank : -bank;
+      const roll = settings.lean.bankAwayFromMotion ? bank : -bank;
       blended.MAllBody = { rot: [pitch, 0, roll] };
       if (floatWeight > 0) {
         const breakpoints = settings.breakpoints ?? [];

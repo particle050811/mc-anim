@@ -73,7 +73,7 @@ const swingTimes = shakeTimes.map((s) => secAt(yaBoLunClock(s - actStart)));
 // 第 2 幕末定格收住了动势，这幕从静止起算。披风照第 2 幕拖（原来这幕不拖，冲到 70 格/秒披风纹丝不动）；
 // 袍子下摆不拖：这幕往后飘得快，下摆往里一收就碰腿（施法裙体检）
 const performBase = definePerformance({
-  timeline, 位: (τ) => yaBoLunLocalPos(τ - actStart), yaw: castFacing, target: () => steveEye, swingTimes, lean, dragSettings: { ...dragSettings, 只拖披风: true }, animLead: act1TrimSec,
+  timeline, 位: (τ) => yaBoLunLocalPos(τ - actStart), yaw: castFacing, target: () => steveEye, swingTimes, lean, dragSettings: { ...dragSettings, capeOnly: true }, animLead: act1TrimSec,
   momentum: { start: actStart, recoilTimes: swingTimes },
 });
 /** 她的演出（编排的钟）：换到她的局部钟再取，索命那 16 帧连头发、身子一起定住 */
