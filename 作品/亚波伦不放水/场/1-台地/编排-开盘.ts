@@ -261,7 +261,7 @@ export const yaBoLunFacing = (t: number): number => {
 /** 现身后闭着眼，0.5～0.8 秒睁开 */
 const eyeClose = (t: number) => (t < 0 ? 0 : 1 - smoothstep01((t - 0.5) / 0.3));
 /** 身子跟着动作倾。六版 {2.2, 0.45, 30} 飞出来那一下前倾到 30 度，像趴着飞（用户 11-11「这样飞行姿势非常诡异」）；她「站着飞」（用户 11-10），这里只倾一点。Agent 取的 */
-const lean: TiltSettings = { perSpeed: 0.62, perAccel: 0.023, limit: 18, 窗: 0.1 };
+const lean: TiltSettings = { perSpeed: 0.62, perAccel: 0.023, limit: 18, 窗: 0.1, 侧倾朝反: true };
 
 /** 开盘前定好右臂；拉升、侧身和转腕共用同一握姿。第 4 幕从侧身定杖接着排。 */
 export const openingTimeline: readonly PerformanceBar[] = [
@@ -282,8 +282,8 @@ export const openingTimeline: readonly PerformanceBar[] = [
   { start: act(beats.finishStanceSec[0]), dest: act(beats.finishStanceSec[1]), pose: '侧身定杖' },
 ];
 /** 袍摆、身后披风跟着飞拖（用户 11-11「飞行姿势很诡异」：八版衣服一动不动，像挂着的人偶）：27 格/秒往上蹿下摆往里收约 16 度、20 格/秒平飞往后拖约 12 度，
- *  刹住反着甩一下，飞得快时叠一点抖。第 2 幕末她停住了，这些都回到 0（第 4 幕不拖，一帧接上）。Agent 取的 */
-const dragSettings: DragSettings = { perSpeed: 0.6, perAccel: 0.02, limit: 22, jitterPerSpeed: 0.2, shakeMax: 4, shakeFreq: 3, 窗: 0.1 };
+ *  刹住反着甩一下，飞得快时叠一点抖。第 2 幕末她停住了，这些都回到 0（第 4 幕只拖披风，从 0 接上）。Agent 取的 */
+export const dragSettings: DragSettings = { perSpeed: 0.6, perAccel: 0.02, limit: 22, jitterPerSpeed: 0.2, shakeMax: 4, shakeFreq: 3, 窗: 0.1 };
 const staffSweepTarget = (time: number): V3 => {
   const eye = steveEye(time);
   const world = time - actStart;
@@ -294,7 +294,9 @@ const staffSweepTarget = (time: number): V3 => {
   const angle = 1.12 * sweep;
   return [body[0] + east * Math.cos(angle) - north * Math.sin(angle), body[1] + north * Math.cos(angle) + east * Math.sin(angle), lerp(eye[2], body[2] + 1.4 + Math.hypot(east, north) * 0.60, sweep)];
 };
-export const perform = definePerformance({ timeline: openingTimeline, 位: yaBoLunPos, target: staffSweepTarget, yaw: yaBoLunFacing, lean, dragSettings, breakpoints: [teleportTick], eyeClose, animLead: act1TrimSec });
+// 动势从第 2 幕开头起算（第 1 幕她站在祭坛上，起飞前的蹲由 起飞 姿势管）；拉到祭坛上空刹住后 0.15 秒收住，幕末定格和用户看过的一样
+const momentum = { start: actStart, settle: [act(beats.peakSec), act(beats.peakSec + 0.15)] } as const;
+export const perform = definePerformance({ timeline: openingTimeline, 位: yaBoLunPos, target: staffSweepTarget, yaw: yaBoLunFacing, lean, dragSettings, breakpoints: [teleportTick], eyeClose, animLead: act1TrimSec, momentum });
 
 // ── 轮盘：第 2 幕拉升里从杖尖张开（用户 11-11「飞行的时候伸出法杖 圆环缓缓张开」），第 4、5 幕接着用 ──
 /** 杖尖开盘和离杖前五帧是同一只盘，场景半径用格，不随绕拍机位变。 */

@@ -39,5 +39,6 @@ const timeline: readonly PerformanceBar[] = [
   { start: stop - 0.16, dest: stop + 0.15, pose: '低头' },
 ];
 const lean: TiltSettings = { perSpeed: 1.0, perAccel: 0.03, limit: 25, 窗: 0.08 };
-const performBase = definePerformance({ timeline, 位: (sec) => positionAtElapsed(sec - v6Start), target: () => steveEye, lean });
+// 这幕的袍摆会让腿（袍摆让腿.ts），腿能单独甩
+const performBase = definePerformance({ timeline, 位: (sec) => positionAtElapsed(sec - v6Start), target: () => steveEye, lean, momentum: { start: v6Start, freeLegs: true } });
 export const performAt = (worldSec: number) => absorbLanding(performBase.在(performanceClock(worldSec)), worldSec - landSec, positionAtElapsed(worldSec - actStart)[2]);

@@ -6,6 +6,7 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { withCastingLegs } from './施法飞行腿姿.ts';
+import { defineMomentum, lowerBodyBones, type MomentumSettings } from './动势.ts';
 import { animSkeletonTable, defineAct, holdWandPose, raisedPose, aimStaff, type YaBoLunAct, type WandPose } from '../娘化亚波伦.tsx';
 
 export type PoseName = '站立' | '起飞' | '悬停' | '指向' | '开盘' | '侧身定杖' | '侧身离杖' | '连射' | '收盘' | '落地' | '蓄势' | '回拉' | DodgePoseName;
@@ -200,13 +201,16 @@ export type PerformanceSettings = {
   eyeClose?: (sec: number) => number;
   /** 动画、浮动、袍摆抖的钟比编排的钟快几秒（不给 = 0）：编排前面剪短了，后面的动画相位照剪之前的走，看过的画面不变 */
   animLead?: number;
+  /** 冲、刹、转身带出来的预备、甩开、收势（见 动势.ts）；不给 = 没有 */
+  momentum?: MomentumSettings;
 };
 
-/** 倾：前倾、侧倾（度）= 速度（格/秒）× 每速 + 加速度（格/秒²）× 每加速，各自夹在 ±上限；加速度在前后 窗 秒里取三角加权平均，免得关键点上一顿 */
-export type TiltSettings = { perSpeed: number; perAccel: number; limit: number; 窗: number };
+/** 倾：前倾、侧倾（度）= 速度（格/秒）× 每速 + 加速度（格/秒²）× 每加速，各自夹在 ±上限；加速度在前后 窗 秒里取三角加权平均，免得关键点上一顿。
+ *  侧倾往飞、往加速的那边倒（MAllBody 的 z 正是往她左边倒，盖上去取负）。侧倾朝反 = 往右飞身子往左歪（第 2 幕原来就这样，2-03 是用户认可过的镜头，没点名不改，12-01 在预览里提了） */
+export type TiltSettings = { perSpeed: number; perAccel: number; limit: number; 窗: number; 侧倾朝反?: true };
 /** 拖：袍摆往后拖（度）= 水平速度 × 每速 + 水平加速度 × 每加速；往上飞时下摆往里收（度）= 竖直速度 × 每速 + 竖直加速度 × 每加速（刹住时反过来往外甩）；
  *  各自夹在 ±上限；再叠一层抖（幅度 = 速度 × 每速抖，夹在 抖上限，频率 抖频 次/秒，走演出的钟，慢放里跟着慢）。窗 同 倾设定 */
-export type DragSettings = { perSpeed: number; perAccel: number; limit: number; jitterPerSpeed: number; shakeMax: number; shakeFreq: number; 窗: number };
+export type DragSettings = { perSpeed: number; perAccel: number; limit: number; jitterPerSpeed: number; shakeMax: number; shakeFreq: number; 窗: number; 只拖披风?: true };
 
 export type PerformanceSnapshot = {
   /** 直接摊给 <娘化亚波伦 {...属性} 持杖 /> */
@@ -325,13 +329,17 @@ export const dragAngles = (settings: DragSettings, posAt: (sec: number) => V3, y
   const dragAmount = clampLimit(measure(0, 0, 1));
   const shakeAmp = Math.min(settings.shakeMax, settings.jitterPerSpeed * Math.hypot(...speedVec));
   const jitter = (phase: number) => shakeAmp * Math.sin(2 * Math.PI * settings.shakeFreq * shakeSec + phase);
+  const cape = {
+    pfh1: { rot: [1.2 * backAngle - 0.5 * dragAmount + jitter(2.3), 0, 0] },
+    pfh2: { rot: [1.2 * backAngle - 0.5 * dragAmount + jitter(5.2), 0, 0] },
+  };
+  if (settings.只拖披风) return cape;
   return {
+    ...cape,
     FrontSkirt: { rot: [backAngle + dragAmount + jitter(0), 0, 0] },
     BackSkirt: { rot: [backAngle - dragAmount + jitter(1.7), 0, 0] },
     LeftSkirt: { rot: [0, 0, 0.6 * dragAmount - sideLean + 0.6 * jitter(3.1)] },
     RightSkirt: { rot: [0, 0, -0.6 * dragAmount - sideLean + 0.6 * jitter(4.4)] },
-    pfh1: { rot: [1.2 * backAngle - 0.5 * dragAmount + jitter(2.3), 0, 0] },
-    pfh2: { rot: [1.2 * backAngle - 0.5 * dragAmount + jitter(5.2), 0, 0] },
   };
 };
 
@@ -352,6 +360,7 @@ export const definePerformance = (settings: PerformanceSettings) => {
   };
   const h = 1 / 120;
   const lead = settings.animLead ?? 0;
+  const momentum = settings.momentum ? defineMomentum(settings.momentum, settings.lean, posAt, yaw, settings.breakpoints ?? []) : undefined;
   const act = defineAct({
     主: (sec) => {
       const w = flyWeight(sec);
@@ -378,7 +387,10 @@ export const definePerformance = (settings: PerformanceSettings) => {
     const floatWeight = lerp(fromPose.hover, toPose.hover, k);
     const animSec = sec + lead;
     const [basePos, floatOffset] = [posAt(sec), floatOffsetAt(animSec)];
-    const pose = { loc: [basePos[0] + floatOffset[0] * floatWeight, basePos[1] + floatOffset[1] * floatWeight, basePos[2] + floatOffset[2] * floatWeight] as V3, yaw: yaw(sec) };
+    const motion = momentum?.at(sec);
+    // 起冲前退一点、沉一点（动势的 预备）；落地站着时不挪
+    const coilShift = motion ? motion.loc.map((d) => d * floatWeight) : [0, 0, 0];
+    const pose = { loc: [0, 1, 2].map((j) => basePos[j]! + floatOffset[j]! * floatWeight + coilShift[j]!) as V3, yaw: yaw(sec) };
     // 手摆的转角在两个姿势间插；一边没摆的骨骼，从动画这一刻的转角插过去
     const animPose = animSkeletonTable(animSec, act);
     const blended: Record<string, BonePose> = {};
@@ -389,7 +401,8 @@ export const definePerformance = (settings: PerformanceSettings) => {
     }
     if (settings.lean) {
       const [pitch, bank] = tiltAt(settings.lean, posAt, pose.yaw, sec, settings.breakpoints);
-      blended.MAllBody = { rot: [pitch, 0, bank] };
+      const roll = settings.lean.侧倾朝反 ? bank : -bank;
+      blended.MAllBody = { rot: [pitch, 0, roll] };
       if (floatWeight > 0) {
         const breakpoints = settings.breakpoints ?? [];
         const followSec = noCross(breakpoints, sec - 0.08, sec) ? sec - 0.08 : sec;
@@ -405,9 +418,25 @@ export const definePerformance = (settings: PerformanceSettings) => {
         offset('RightLowerLeg', (16 * drive + 10 * lift) * legWeight, 0, 0);
         offset('LeftLeg', (10 * drive + 14 * lift) * legWeight, 0, 3 * drive * legWeight);
         offset('LeftLowerLeg', (15 * drive + 9 * lift) * legWeight, 0, 0);
-        offset('UpBody', 4 * drive, -8 * drive, -0.16 * bank);
-        offset('Head', -0.38 * pitch, 5 * drive, -0.42 * bank);
-        offset('LeftArm', 9 * lift, -4 * drive, -0.45 * bank);
+        offset('UpBody', 4 * drive, -8 * drive, -0.16 * roll);
+        offset('Head', -0.38 * pitch, 5 * drive, -0.42 * roll);
+        offset('LeftArm', 9 * lift, -4 * drive, -0.45 * roll);
+      }
+    }
+    if (motion) {
+      for (const [boneName, delta] of Object.entries(motion.bones)) {
+        const weight = lowerBodyBones.has(boneName) ? floatWeight : 1;
+        const base = blended[boneName]?.rot ?? animPose[boneName]?.rot ?? [0, 0, 0];
+        const rot = [0, 1, 2].map((j) => base[j]! + delta[j]! * weight);
+        // 膝盖只往弯里加，不反着折过去
+        if (boneName.endsWith('LowerLeg')) rot[0] = Math.max(Math.min(base[0]!, 2), rot[0]!);
+        blended[boneName] = { rot };
+      }
+      if (settings.lean) {
+        // 往前最多倒到 倾 的上限（用户 11-11 嫌前倾 30 度「像趴着飞」），往后、侧倒多留一点给收势
+        const { limit } = settings.lean;
+        const [x, y, z] = blended.MAllBody!.rot!;
+        blended.MAllBody = { rot: [Math.max(-(limit + 8), Math.min(limit, x!)), y!, Math.max(-(limit + 6), Math.min(limit + 6, z!))] };
       }
     }
     const aimPose = (aimMode: '目标' | '上') => aimStaff({ pose, sec: animSec, act, bonePose: blended, aim: aimMode === '目标' ? { points: targetAt(sec) } : { dir: [0, 0, 1] } });
