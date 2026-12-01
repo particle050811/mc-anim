@@ -16,7 +16,7 @@ import type { Launch, SceneCtx } from './出手表.ts';
 import { castCharge } from './聚晶蓄光.ts';
 import { act2EndSteveSec } from './开盘拍.ts';
 import { act1TrimSec } from './开盘时刻.ts';
-import { perform as openingPerformance, yaBoLunPos as openingPos, stevePos as openingStevePos, openingTimeline, hoverHeight, altarPoint } from './编排-开盘.ts';
+import { perform as openingPerformance, yaBoLunPos as openingPos, stevePos as openingStevePos, openingTimeline, hoverHeight, altarPoint, dragSettings } from './编排-开盘.ts';
 import {
   yaBoLunLocalPos,
   yaBoLunPos,
@@ -69,7 +69,13 @@ const castFacing = (time: number) => {
   const pos = yaBoLunLocalPos(sec);
   return Math.atan2(pos[0] - steveEye[0], steveEye[1] - pos[1]) * 180 / Math.PI;
 };
-const performBase = definePerformance({ timeline, 位: (τ) => yaBoLunLocalPos(τ - actStart), yaw: castFacing, target: () => steveEye, swingTimes: shakeTimes.map((s) => secAt(yaBoLunClock(s - actStart))), lean, animLead: act1TrimSec });
+const swingTimes = shakeTimes.map((s) => secAt(yaBoLunClock(s - actStart)));
+// 第 2 幕末定格收住了动势，这幕从静止起算。披风照第 2 幕拖（原来这幕不拖，冲到 70 格/秒披风纹丝不动）；
+// 袍子下摆不拖：这幕往后飘得快，下摆往里一收就碰腿（施法裙体检）
+const performBase = definePerformance({
+  timeline, 位: (τ) => yaBoLunLocalPos(τ - actStart), yaw: castFacing, target: () => steveEye, swingTimes, lean, dragSettings: { ...dragSettings, capeOnly: true }, animLead: act1TrimSec,
+  momentum: { start: actStart, recoilTimes: swingTimes },
+});
 /** 她的演出（编排的钟）：换到她的局部钟再取，索命那 16 帧连头发、身子一起定住 */
 export const perform = { ...performBase, 在: (t: number) => t <= actStart ? openingPerformance.在(t) : performBase.在(yaBoLunArrange(t - actStart)), 杖: (t: number) => t <= actStart ? openingPerformance.杖(t) : performBase.杖(yaBoLunArrange(t - actStart)) };
 
