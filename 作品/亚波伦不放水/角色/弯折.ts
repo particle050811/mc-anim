@@ -1,15 +1,13 @@
-// 弯折：把挂在一根肢体上的面（皮肤方盒、外层、盔甲网格）在关节处折一个角，给史蒂夫的肘和膝用。纯计算、不碰 three。
-// 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版（原版玩家模型手臂、腿各是一整根方盒）。
-// 坐标是部件里的模型像素（y 朝下 = 顺着肢体往手、脚去，z 朝后）。铰链是一条平行 x 轴的线，过 (y = 切, z = 铰z)；
-// 角（弧度）按绕 +x 的右手方向：正 = 下半节往 +z（后）折（膝），负 = 往 −z（前）折（肘）。
-// 做法：
-// - 上半节 = 原来的面留下 y ≤ 切、又在角平分面上侧的部分；下半节 = y ≥ 切、又在角平分面下侧的部分，再绕铰链转过去。
-//   折的内侧两节本来会互相吃进去，各让到角平分面（斜接），不重叠，侧面不会两层贴在一起闪。
-// - 折的外侧张开一个楔形的口：把切面上那一圈切线绕铰链从 0 扫到 角，补一圈弧面（桥）。桥的贴图坐标沿扫的方向不变：
-//   前一半用切线上方一点点那一行，后一半用下方一点点那一行（正好取在两行贴图像素的边上会抖）。
-// - 角 = 0 时原样返回，一个三角都不动。
-// 只认真正跨过切面的三角：有一条边正好躺在切面上的（模型本来就在这里分了块）不出桥。
-import { lerpV } from '@engine/core/数学.ts';
+// 弯折：把挂在一根肢体上的面（皮肤方盒、外层、盔甲网格）在关节处连续地弯过去，给史蒂夫的肘和膝用。纯计算、不碰 three。
+// 用户 11-10 定史蒂夫加关节；用户 12-01 定关节要连续（「不应该弄成分格的方块……就像 Blender 里面那样应该是可以自然弯曲的」），原来上下两节斜接、外侧补弧面的折法换成这里的弯法。
+// 坐标是部件里的模型像素（y 朝下 = 顺着肢体往手、脚去，z 朝后）。铰链平行 x 轴，过 (y = 切, z = 铰z)；角（弧度）绕 +x 右手：正 = 下段往 +z（后）弯（膝），负 = 往 −z（前）弯（肘）。
+// - 弯曲区 y ∈ 切 ± 半宽：面先沿肢体切成薄片，每个截面整片转 角 × smoothstep，排在一条弯过去的中轴上（像弯一根管子）。区外上段不动，下段整块绕铰链转满角：
+//   和 弯肢 的下节插槽、史蒂夫关节.ts 的脚底算法是同一个变换。中轴的 z 按角现算，让区尾正好接上下段。
+// - 不让顶点直接绕铰链转 角 × w：那样点到铰链的距离不变，外侧在弯曲区两头鼓出一块、内侧凹进去（Agent 12-01 画侧面轮廓比过）。
+// - 角大时内侧的料互相吃进去（侧面是平的，两层叠在一起会闪）：上段（原来 y ≤ 切 的面）只留角平分面这一侧，下段只留另一侧。切面弯过去正好落在角平分面上、
+//   上下两段关于它镜像，裁出来的口对得上；内侧不挤时一个三角也不裁。
+// - 贴图坐标照插值带过去（贴图跟着弯），法线跟截面一起转（明暗连续）。角 = 0 时原样返回，一个三角都不动。
+import { lerpV, smoothstep01 } from '@engine/core/数学.ts';
 
 export type Vertex = { p: readonly number[]; uv: readonly number[]; n: readonly number[] };
 export type Triangle = readonly [Vertex, Vertex, Vertex];
@@ -58,103 +56,146 @@ export const clipByPlane = (triangles: readonly Triangle[], face: Face, keepSide
   return kept;
 };
 
-const rotatePoint = (p: readonly number[], cut: number, hingeZ: number, cos: number, sin: number): number[] => {
-  const [dy, dz] = [p[1]! - cut, p[2]! - hingeZ];
-  return [p[0]!, cut + dy * cos - dz * sin, hingeZ + dy * sin + dz * cos];
-};
-const rotateNormal = (n: readonly number[], cos: number, sin: number): number[] => [n[0]!, n[1]! * cos - n[2]! * sin, n[1]! * sin + n[2]! * cos];
-
-// (q − p) × (r − p)
-const crossPoints = (p: readonly number[], q: readonly number[], r: readonly number[]): number[] => {
-  const [ux, uy, uz, wx, wy, wz] = [q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!, r[0]! - p[0]!, r[1]! - p[1]!, r[2]! - p[2]!];
-  return [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
-};
-const addVec = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + b[i]!);
-
-type OpenPoint = { p: readonly number[]; n: readonly number[]; uvUpper: readonly number[]; uvLower: readonly number[] };
-/** 贴图坐标往切线两边各让多少像素取（切线正好在两行贴图像素的边上） */
-const stepTotal = 0.02;
-
-// 三角和切面 y = 切 的交线（两个端点）；不跨过切面的没有
-const cutTangent = (triangle: Triangle, cut: number): [OpenPoint, OpenPoint] | null => {
-  const face = { ny: 1, nz: 0, d: cut };
-  const f = [sideOf(face, triangle[0]), sideOf(face, triangle[1]), sideOf(face, triangle[2])];
-  if (!(f.some((v) => v < 0) && f.some((v) => v > 0))) return null;
-  const points: OpenPoint[] = [];
-  for (let i = 0; i < 3; i++) {
-    const j = (i + 1) % 3;
-    if (f[i] === 0) points.push({ p: triangle[i]!.p, n: triangle[i]!.n, uvUpper: triangle[i]!.uv, uvLower: triangle[i]!.uv });
+/** 凸多边形按面切成负侧、正侧两块，顶点照原来的顺序（交点同 clipByPlane 的算法，两块共用同一个数）；整块躺在面上的只归负侧，免得两边各留一份叠在一起 */
+const splitPolygon = (polygon: readonly Vertex[], face: Face): { negative: Vertex[]; positive: Vertex[] } => {
+  const f = polygon.map((v) => sideOf(face, v));
+  if (f.every((v) => v <= 0)) return { negative: [...polygon], positive: [] };
+  if (f.every((v) => v >= 0)) return { negative: [], positive: [...polygon] };
+  const [negative, positive]: [Vertex[], Vertex[]] = [[], []];
+  for (let i = 0; i < polygon.length; i++) {
+    const j = (i + 1) % polygon.length;
+    if (f[i]! <= 0) negative.push(polygon[i]!);
+    if (f[i]! >= 0) positive.push(polygon[i]!);
     if (f[i]! * f[j]! < 0) {
-      const [upperVertex, lowerVert, fUpper, fLower] = f[i]! < 0 ? [triangle[i]!, triangle[j]!, f[i]!, f[j]!] : [triangle[j]!, triangle[i]!, f[j]!, f[i]!];
-      const t = fUpper / (fUpper - fLower);
-      const epsilon = stepTotal / (fLower - fUpper);
-      const crossVert = intersect(upperVertex, fUpper, lowerVert, fLower);
-      points.push({ p: crossVert.p, n: crossVert.n, uvUpper: lerpV(upperVertex.uv, lowerVert.uv, Math.max(0, t - epsilon)), uvLower: lerpV(upperVertex.uv, lowerVert.uv, Math.min(1, t + epsilon)) });
+      const crossing = intersect(polygon[i]!, f[i]!, polygon[j]!, f[j]!);
+      negative.push(crossing);
+      positive.push(crossing);
     }
   }
-  return points.length === 2 ? [points[0]!, points[1]!] : null;
+  return { negative, positive };
 };
+const fan = (polygon: readonly Vertex[]): Triangle[] => Array.from({ length: Math.max(0, polygon.length - 2) }, (_, i): Triangle => [polygon[0]!, polygon[i + 1]!, polygon[i + 2]!]);
 
-export type BendParams = {
-  /** 关节在肢体上的位置（部件里的 y，像素） */
+export type BendJoint = {
+  /** 关节在肢体上的位置（部件里的 y，像素）：弯曲区的正中 */
   cut: number;
-  /** 铰链的 z（像素）：比它更靠折的内侧的料两节各让到角平分面，外侧的张口补弧面 */
+  /** 铰链的 z（像素）：弯曲区以下那段整块绕它转满角 */
   hingeZ: number;
-  /** 弧度，正 = 下半节往 +z 折 */
+  /** 弯曲区往上、往下各多长（像素） */
+  halfWidth: number;
+};
+export type BendParams = BendJoint & {
+  /** 弧度，正 = 下段往 +z 弯；在 ±180 度以内 */
   angle: number;
-  /** 弧面每多少弧度分一段（默认 15 度）；段数取偶数，至少 2 */
-  每段?: number;
+  /** 弯曲区里沿肢体每多少像素切一刀，不给 = 0.25（半宽 2 像素、角 120 度时一片最多转 11 度，轮廓看不出棱） */
+  sliceStep?: number;
 };
 
-/** 上半节、转过去的下半节、外侧的桥，都在部件坐标里（下半节已经转好，直接和上半节放一起画） */
-export const bend = (triangles: readonly Triangle[], bendParams: BendParams): { 上: Triangle[]; 下: Triangle[]; bridge: Triangle[] } => {
-  const { cut, hingeZ, angle: bendAngle } = bendParams;
-  if (bendAngle === 0) return { 上: [...triangles], 下: [], bridge: [] };
-  const cutPlane = { ny: 1, nz: 0, d: cut };
-  const [halfCos, halfSin] = [Math.cos(bendAngle / 2), Math.sin(bendAngle / 2)];
-  // 角平分面过铰链，法线 = ŷ 绕 x 转半个角；下半节在自己没转的坐标里是往回转半个角的那一面
-  const upper = clipByPlane(clipByPlane(triangles, cutPlane, -1), { ny: halfCos, nz: halfSin, d: halfCos * cut + halfSin * hingeZ }, -1);
-  const lowerOrig = clipByPlane(clipByPlane(triangles, cutPlane, 1), { ny: halfCos, nz: -halfSin, d: halfCos * cut - halfSin * hingeZ }, 1);
-  const [cos, sin] = [Math.cos(bendAngle), Math.sin(bendAngle)];
-  const rotateVertex = (v: Vertex): Vertex => ({ p: rotatePoint(v.p, cut, hingeZ, cos, sin), uv: v.uv, n: rotateNormal(v.n, cos, sin) });
-  const lower = lowerOrig.map((triangle): Triangle => [rotateVertex(triangle[0]), rotateVertex(triangle[1]), rotateVertex(triangle[2])]);
+// 5 点 Gauss–Legendre（[−1, 1] 上的节点和权）
+const gaussNodes = [-0.906179845938664, -0.5384693101056831, 0, 0.5384693101056831, 0.906179845938664];
+const gaussWeights = [0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891];
 
-  const segCount = Math.max(2, 2 * Math.ceil(Math.abs(bendAngle) / (bendParams.每段 ?? Math.PI / 12) / 2));
-  const sign = Math.sign(bendAngle);
-  const bridge: Triangle[] = [];
+/** 中轴从区头走到 s 处（顺肢体量，像素）挪了多少：∫(cos 转角 − 1, sin 转角)，转角 = 角 × smoothstep(s ÷ 区长)。y 减掉走过的长度再积，角很小时不丢精度 */
+const axisShift = (angle: number, zoneLength: number, s: number): [number, number] => {
+  const panelCount = 4;
+  const panelWidth = s / panelCount;
+  let [dy, dz] = [0, 0];
+  for (let k = 0; k < panelCount; k++)
+    for (let j = 0; j < gaussNodes.length; j++) {
+      const turn = angle * smoothstep01(((k + 0.5 + 0.5 * gaussNodes[j]!) * panelWidth) / zoneLength);
+      const weight = 0.5 * panelWidth * gaussWeights[j]!;
+      dy -= weight * 2 * Math.sin(turn / 2) ** 2;
+      dz += weight * Math.sin(turn);
+    }
+  return [dy, dz];
+};
+
+const rotateYZ = (v: readonly number[], cos: number, sin: number): number[] => [v[0]!, v[1]! * cos - v[2]! * sin, v[1]! * sin + v[2]! * cos];
+
+type Section = { y: number; z: number; cos: number; sin: number };
+
+// 弯法本身：区里每个截面在哪、转多少，顶点怎么挪，截面上到哪为止弯过去还在角平分面这一侧
+const makeBender = ({ cut, hingeZ, halfWidth, angle }: BendParams) => {
+  const [zoneStart, zoneEnd, zoneLength] = [cut - halfWidth, cut + halfWidth, 2 * halfWidth];
+  const [midDy, midDz] = axisShift(angle, zoneLength, halfWidth);
+  // 中轴的 z：让区正中（切面）的截面弯过去以后过铰链。这一截面转了半个角，于是落在角平分面上，上下两半关于它镜像，区尾的截面就是下段绕铰链转满角的样子
+  const axisZ = hingeZ - midDz - midDy / Math.tan(angle / 2);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const [halfCos, halfSin] = [Math.cos(angle / 2), Math.sin(angle / 2)];
+  // 区里同一个 y 的顶点在同一个截面上（薄片的切线上一排一排的），截面只算一次
+  const sections = new Map<number, Section>();
+  const sectionAt = (y: number): Section => {
+    let section = sections.get(y);
+    if (!section) {
+      const s = y - zoneStart;
+      const turn = angle * smoothstep01(s / zoneLength);
+      const [dy, dz] = axisShift(angle, zoneLength, s);
+      sections.set(y, (section = { y: y + dy, z: axisZ + dz, cos: Math.cos(turn), sin: Math.sin(turn) }));
+    }
+    return section;
+  };
+  const place = (v: Vertex, section: Section, offset: number): Vertex => ({ p: [v.p[0]!, section.y - offset * section.sin, section.z + offset * section.cos], uv: v.uv, n: rotateYZ(v.n, section.cos, section.sin) });
+  const map = (v: Vertex): Vertex => {
+    const [y, z] = [v.p[1]!, v.p[2]!];
+    if (y <= zoneStart) return v;
+    if (y >= zoneEnd) return { p: [v.p[0]!, cut + (y - cut) * cos - (z - hingeZ) * sin, hingeZ + (y - cut) * sin + (z - hingeZ) * cos], uv: v.uv, n: rotateYZ(v.n, cos, sin) };
+    return place(v, sectionAt(y), z - axisZ);
+  };
+  /** 区里 y 处的截面上，离中轴多远（沿截面量、带正负，在弯的内侧）的那一点弯过去正好落在角平分面上；再往内侧的料会吃进另一半。
+   *  上半区：截面所在的直线和角平分面的交点；正中那一截面就是角平分面，取极限（曲率半径）。下半区照镜像取 2·切 − y 那一截面的 */
+  const limitOffset = (y: number): number => {
+    const mirrored = Math.min(y, 2 * cut - y);
+    if (mirrored >= cut - 1e-9) return zoneLength / (1.5 * angle);
+    const section = sectionAt(mirrored);
+    return -(halfCos * (section.y - cut) + halfSin * (section.z - hingeZ)) / (halfSin * section.cos - halfCos * section.sin);
+  };
+  /** 裁到界线上的顶点：放到它那一截面上正好落在角平分面的那一点（上下两半裁出来的口落在同一处，不裂） */
+  const snapToBisector = (v: Vertex): Vertex => place(v, sectionAt(v.p[1]!), limitOffset(v.p[1]!));
+  return { axisZ, halfCos, halfSin, map, limitOffset, snapToBisector };
+};
+
+/** 一个顶点弯过去以后在哪、法线朝哪（x 不动）：区头以上原样，区里按截面现算，区尾以下绕铰链转满角。不管内侧裁不裁；测试、算脚底用 */
+export const bendVertex = (bendParams: BendParams): ((v: Vertex) => Vertex) => (bendParams.angle === 0 ? (v) => v : makeBender(bendParams).map);
+
+/** 上段（原来 y ≤ 切 的面）、下段（y ≥ 切），都已经弯好、在部件坐标里，直接放一起画 */
+export const bend = (triangles: readonly Triangle[], bendParams: BendParams): { upper: Triangle[]; lower: Triangle[] } => {
+  const { cut, hingeZ, halfWidth, angle } = bendParams;
+  if (angle === 0) return { upper: [...triangles], lower: [] };
+  const bender = makeBender(bendParams);
+  // 切薄片：区头以上一份，区里每片一份，区尾以下一份；切面 y = 切 是其中一刀，上段、下段从这里分开
+  const sliceCount = Math.max(1, Math.round(halfWidth / (bendParams.sliceStep ?? 0.25)));
+  const planeY = (k: number) => cut + (halfWidth * k) / sliceCount;
+  // 每个三角从上往下一刀一刀切，剩下的一块留成一个多边形接着切（每刀都拆回三角再切的话，三角数一路翻倍）
+  const pieces: Triangle[][] = Array.from({ length: 2 * sliceCount + 2 }, () => []);
   for (const triangle of triangles) {
-    const tangent = cutTangent(triangle, cut);
-    if (!tangent) continue;
-    // 只扫张口那一侧（角为正时是 z < 铰z）：跨过铰链的切线截到铰链上
-    let [a, b] = tangent;
-    const [ga, gb] = [sign * (a.p[2]! - hingeZ), sign * (b.p[2]! - hingeZ)];
-    if (ga >= -tolerance && gb >= -tolerance) continue;
-    if (ga > tolerance || gb > tolerance) {
-      const t = ga / (ga - gb);
-      const clipVert: OpenPoint = { p: lerpV(a.p, b.p, t), n: lerpV(a.n, b.n, t), uvUpper: lerpV(a.uvUpper, b.uvUpper, t), uvLower: lerpV(a.uvLower, b.uvLower, t) };
-      if (ga > 0) a = clipVert;
-      else b = clipVert;
+    let rest: readonly Vertex[] = triangle;
+    for (let k = -sliceCount; k <= sliceCount && rest.length >= 3; k++) {
+      const { negative, positive } = splitPolygon(rest, { ny: 1, nz: 0, d: planeY(k) });
+      pieces[k + sliceCount]!.push(...fan(negative));
+      rest = positive;
     }
-    for (let i = 0; i < segCount; i++) {
-      const [α0, α1] = [(bendAngle * i) / segCount, i + 1 === segCount ? bendAngle : (bendAngle * (i + 1)) / segCount];
-      const [c0, s0, c1, s1] = [Math.cos(α0), Math.sin(α0), Math.cos(α1), Math.sin(α1)];
-      const uv = (q: OpenPoint) => (i < segCount / 2 ? q.uvUpper : q.uvLower);
-      const bendPoint = (q: OpenPoint, c: number, s: number): Vertex => ({ p: rotatePoint(q.p, cut, hingeZ, c, s), uv: uv(q), n: rotateNormal(q.n, c, s) });
-      // 第一圈原样用切线上的点（和上半节的切口是同一个数），最后一圈和下半节用同一个 cos、sin
-      const startVertex = (q: OpenPoint): Vertex => (i === 0 ? { p: q.p, uv: uv(q), n: q.n } : bendPoint(q, c0, s0));
-      const [a0, b0, a1, b1] = [startVertex(a), startVertex(b), bendPoint(a, c1, s1), bendPoint(b, c1, s1)];
-      // 绕向和法线对上（材质两面都画，背面的法线会被翻过来算光照）；一头在铰链上时有一个三角是退化的，两个三角的法向加起来看
-      const normal = addVec(crossPoints(a0.p, b0.p, b1.p), crossPoints(a0.p, b1.p, a1.p));
-      const aligned = normal[0]! * a0.n[0]! + normal[1]! * a0.n[1]! + normal[2]! * a0.n[2]! >= 0;
-      if (aligned) bridge.push([a0, b0, b1], [a0, b1, a1]);
-      else bridge.push([a0, b1, b0], [a0, a1, b1]);
-    }
+    pieces[2 * sliceCount + 1]!.push(...fan(rest));
   }
-  return { 上: upper, 下: lower, bridge };
+  // 内侧裁掉会吃进另一半的料：在原来的坐标里裁，再弯（先弯再裁的话，伸进折叠处的平三角整个翻过来，裁不干净）。
+  // 区外两段的界线是角平分面（下段按转回去的位置）；区里每片的界线取两刀上界线点的连线，裁出来的顶点再放到角平分面上
+  const { halfCos, halfSin } = bender;
+  const bent = (list: readonly Triangle[], mapVertex: (v: Vertex) => Vertex) => list.map((triangle): Triangle => [mapVertex(triangle[0]), mapVertex(triangle[1]), mapVertex(triangle[2])]);
+  const bentPieces = pieces.map((piece, i): Triangle[] => {
+    if (i === 0) return bent(clipByPlane(piece, { ny: halfCos, nz: halfSin, d: halfCos * cut + halfSin * hingeZ }, -1), bender.map);
+    if (i === pieces.length - 1) return bent(clipByPlane(piece, { ny: halfCos, nz: -halfSin, d: halfCos * cut - halfSin * hingeZ }, 1), bender.map);
+    const [topY, bottomY] = [planeY(i - 1 - sliceCount), planeY(i - sliceCount)];
+    const [topZ, bottomZ] = [bender.axisZ + bender.limitOffset(topY), bender.axisZ + bender.limitOffset(bottomY)];
+    const chordLength = Math.hypot(bottomY - topY, bottomZ - topZ);
+    const [ny, nz] = [-(bottomZ - topZ) / chordLength, (bottomY - topY) / chordLength];
+    const limitLine = { ny, nz, d: ny * topY + nz * topZ };
+    const axisSide = ny * (topY + bottomY) * 0.5 + nz * bender.axisZ - limitLine.d < 0 ? -1 : 1;
+    return bent(clipByPlane(piece, limitLine, axisSide), (v) => (sideOf(limitLine, v) === 0 ? bender.snapToBisector(v) : bender.map(v)));
+  });
+  return { upper: bentPieces.slice(0, sliceCount + 1).flat(), lower: bentPieces.slice(sliceCount + 1).flat() };
 };
 
 /** 三角 → 不带索引的顶点数组（位置、法线、贴图坐标），法线归一 */
-export const trianglesToArrays = (triGroups: readonly (readonly Triangle[])[]): { 位置: Float32Array; normals: Float32Array; uv: Float32Array } => {
+export const trianglesToArrays = (triGroups: readonly (readonly Triangle[])[]): { positions: Float32Array; normals: Float32Array; uv: Float32Array } => {
   const count = triGroups.reduce((sum, triangles) => sum + triangles.length, 0) * 3;
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
@@ -169,5 +210,5 @@ export const trianglesToArrays = (triGroups: readonly (readonly Triangle[])[]): 
         uv.set(v.uv, k * 2);
         k++;
       }
-  return { 位置: positions, normals, uv };
+  return { positions, normals, uv };
 };
