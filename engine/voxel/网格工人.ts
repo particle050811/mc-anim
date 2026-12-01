@@ -2,7 +2,7 @@
 import { buildSectionMesh, buildSeamMesh, sectionEdges, type EdgeStrip, type SectionMesh } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 
-const materialKeys = ['实心', '镂空', '实心树叶', '水', '花草', 'shadowPlanes'] as const;
+const materialKeys = ['实心', '镂空', '实心树叶', '水', '花草', '半透明', 'shadowPlanes'] as const;
 
 export type MeshJob = { id: number; V: VoxelGrid; 实心树叶: boolean } | { id: number; seam: { a: EdgeStrip; b: EdgeStrip; side: number }; 实心树叶: boolean };
 

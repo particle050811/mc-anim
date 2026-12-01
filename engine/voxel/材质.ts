@@ -2,8 +2,8 @@
 // 材质、灯和导出网格（lib/方块网格.tsx）一样（用户 10-01：程序填充颜色必须和导出网格一致）：MeshStandardMaterial、粗糙度 0.95、贴图 × 染色 × 同一套灯，加自身颜色 × 自发光系数打底（见 lib/光照配比.ts）。
 //
 // 接口：
-//   `voxelMaterial`(类)：实心 / 镂空 / 实心树叶 / 水 / 花草 五种材质（共用一份）
-//   `faceGroupMesh`(面组, 类, 原点, 格)：一组面 → three 网格（一格 格 米）；`挑朝向`(网格, 看得见) 每帧只画朝着镜头的几组朝向。只有水类还逐网格画，
+//   `voxelMaterial`(类)：实心 / 镂空 / 实心树叶 / 水 / 花草 / 半透明 六种材质（共用一份）
+//   `faceGroupMesh`(面组, 类, 原点, 格)：一组面 → three 网格（一格 格 米）；`挑朝向`(网格, 看得见) 每帧只画朝着镜头的几组朝向。只有水、半透明两类还逐网格画（和别的半透明物体按远近排），
 //   其余四类和阴影由 批绘制.ts 的代理物体一次画完（顶点着色器里的 `uSec` 是它给每个区段设的平移缩放，逐网格画时是 (0,0,0,1)）；`背光朝向`(光向) 是阴影要画的几组
 // 顶点里带：位置（以格为单位 × 64 的整数）、uv（× 16，以格为单位）、贴图号（+ 4096 × 乘染色 + 8192 × 随机转）和叠加贴图号、染色 rgb（sRGB 字节）。
 //
@@ -123,10 +123,10 @@ const aoAlphaExpr = () => {
   return `smoothstep(${farAo.start.toFixed(1)}, ${farAo.full.toFixed(1)}, length(vViewPosition)) * ${(1 - farAo.keep).toFixed(3)}`;
 };
 
-export type MaterialClass = '实心' | '镂空' | '实心树叶' | '水' | '花草';
+export type MaterialClass = '实心' | '镂空' | '实心树叶' | '水' | '花草' | '半透明';
 const mats = new Map<MaterialClass, THREE.Material>();
-// 五类的绘制先后固定（engine/core/稳定排序.ts）：地标网格和导入的地形有深度一样的地方，谁盖谁不能随这一帧挑到的区段变
-const materialClasses = ['实心', '镂空', '实心树叶', '水', '花草'];
+// 各类的绘制先后固定（engine/core/稳定排序.ts）：地标网格和导入的地形有深度一样的地方，谁盖谁不能随这一帧挑到的区段变。半透明加在最后，前五类的相对先后不变
+const materialClasses = ['实心', '镂空', '实心树叶', '水', '花草', '半透明'];
 const materialClassGroups = {};
 export const voxelMaterial = (materialClass: MaterialClass) => {
   let cached = mats.get(materialClass);
@@ -137,8 +137,9 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     metalness: 0,
     flatShading: true,
     emissive: '#ffffff',
-    transparent: materialClass === '水',
-    depthWrite: materialClass !== '水',
+    // 半透明（冰、染色玻璃、力场，渲染层 2）照贴图透明度混，不写深度，和水一样排在屏幕 AO 之后画（屏幕AO.tsx 的 drawLater）
+    transparent: materialClass === '水' || materialClass === '半透明',
+    depthWrite: materialClass !== '水' && materialClass !== '半透明',
     // 花草两面画（网格.ts 文件头）：成对的正反面只出一张；平面着色的法线按屏幕导数算，背面不用翻
     side: materialClass === '花草' ? THREE.DoubleSide : THREE.FrontSide,
   });
@@ -184,7 +185,9 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
   registerTextureAnimationMaterial(mat);
   // 屏幕空间 AO（lib/体素/屏幕AO.tsx）：方块压暗（同 Voxy 只压 LOD 地形）；花草不挡也不压（游戏平滑光照里花草本来也不挡光）；水半透明，AO 之后再画
   if (materialClass === '花草') mat.userData.screenAo = '不挡';
-  else if (materialClass !== '水') {
+  else if (materialClass === '半透明') {
+    // 透明的本来就在 AO 之后画、不挡不压；不是水，不进水那一下写深度
+  } else if (materialClass !== '水') {
     mat.userData.screenAo = '压暗';
     mat.userData.aoByAlpha = true;
   } else {

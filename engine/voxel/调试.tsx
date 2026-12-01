@@ -32,7 +32,7 @@ const maskOn = () => trialParams<boolean>('区域遮罩') === true;
 const levelMaskOn = () => trialParams<boolean>('级别遮罩') === true;
 const materialMaskOn = () => trialParams<boolean>('材质遮罩') === true;
 // 材质遮罩的颜色：树叶（第 0 级的镂空、粗级的实心树叶）绿，实心（地面、原木、石头）棕，花草黄，水蓝
-const materialMaskColors: Record<string, string> = { 镂空: 'vec3(0.0, 1.0, 0.0)', 实心树叶: 'vec3(0.0, 1.0, 0.0)', 实心: 'vec3(0.5, 0.25, 0.0)', 花草: 'vec3(1.0, 1.0, 0.0)', 水: 'vec3(0.0, 0.0, 1.0)' };
+const materialMaskColors: Record<string, string> = { 镂空: 'vec3(0.0, 1.0, 0.0)', 实心树叶: 'vec3(0.0, 1.0, 0.0)', 实心: 'vec3(0.5, 0.25, 0.0)', 花草: 'vec3(1.0, 1.0, 0.0)', 水: 'vec3(0.0, 0.0, 1.0)', 半透明: 'vec3(0.0, 1.0, 1.0)' };
 const levelTint = () => {
   const v = trialParams<boolean | number>('按级着色');
   return v === true ? 0.45 : typeof v === 'number' ? v : 0;

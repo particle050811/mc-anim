@@ -54,9 +54,9 @@ const testTable = (() => {
   };
   return {
     blockTable: {
-      贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back'],
-      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3])],
-      // 标志：类（0 实心 1 镂空 3 液体）+ 4 满 + 8 遮 + 16 光
+      贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back', 'test:block/ice', 'test:block/glass'],
+      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3]), blockFaceGroup(9), blockFaceGroup(10)],
+      // 标志：类（0 实心 1 镂空 2 半透明 3 液体）+ 4 满 + 8 遮 + 16 光
       方块: {
         'test:stone': [4 + 8 + 16, null, 0],
         'test:dirt': [4 + 8 + 16, null, 1],
@@ -71,6 +71,9 @@ const testTable = (() => {
         'test:sunflower': [1, null, 10],
         'test:shell_a': [16, null, 11],
         'test:shell_b': [16, null, 12],
+        // 半透明（渲染层 2）：玻璃不是整格、标了花草（真表里染色玻璃板、力场就是这样）
+        'test:ice': [2 + 8 + 16, null, 13],
+        'test:glass': [2 + 8, null, 14],
       },
     },
     biomeColor: { 群系: { 'minecraft:plains': { 草: '#91bd59', 叶: '#77ab2f', 水: '#3f76e4' } } },
@@ -100,6 +103,20 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
+  it('半透明（渲染层 2）进半透明组、不进花草；同种挨着的面剔掉，不同种的半透明之间照画', () => {
+    // 石头地面上一排：冰、冰、玻璃（核心 x 1～3），x 4 是空气
+    const grid = makeSectionGrid(4, 2, (x, y, z) => (z === 0 ? 1 : y === 2 && x >= 1 && x <= 3 ? (x === 3 ? 7 : 6) : 0));
+    grid.palette.push({ v: voxelFromState('test:ice')!, c: [255, 255, 255] }, { v: voxelFromState('test:glass')!, c: [255, 255, 255] });
+    const m = buildSectionMesh(grid, false);
+    expect(m.花草.n + m.镂空.n).toBe(0);
+    // 朝 +x：第二块冰（挨着玻璃）、玻璃（挨着空气）；第一块冰挨着冰，剔掉
+    expect(groupFaceCount(m.半透明, 0)).toBe(2);
+    // 朝 -x：玻璃（挨着冰）；第二块冰挨着冰剔掉；第一块冰贴着区段边，进裙边
+    expect(groupFaceCount(m.半透明, 1)).toBe(1);
+    expect(groupFaceCount(m.半透明, skirtGroupStart + 1)).toBe(1);
+    // 底面压在石头上，剔掉
+    expect(groupFaceCount(m.半透明, 5)).toBe(0);
+  });
   it('一整层石头（apron 也是）：顶面并成一块，侧面贴着 apron 的进裙边（四组各并成一块）', () => {
     const m = buildSectionMesh(makeSectionGrid(8, 2, (_x, _y, z) => (z === 0 ? 1 : 0)), false);
     expect(groupFaceCount(m.实心, 4)).toBe(1);
