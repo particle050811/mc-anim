@@ -1,4 +1,4 @@
-// anim world block | heightmap | map | slice：查方块、出图。来源默认是存档（套编辑层），--raw 不套编辑，--pack <名> 读地形包（数据根 terrain/）。
+// anim world block | heightmap | map | slice：查方块、出图；structure：导出一块方块成 .schem（导出结构.ts）。来源默认是存档（套编辑层），--raw 不套编辑，--pack <名> 读地形包（数据根 terrain/）。
 // 范围里要从存档解的区域超过 2 个就过资源闸，并行读进列段缓存再画。出图默认写到 <数据根>/run/草稿/<UTC>-工作-世界/。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,9 @@ import { RegionSource } from '../区域源.ts';
 import { worldSeed } from '../存档.ts';
 import { saveFormat } from '../存档格式.ts';
 import { regionDir, saveDir, readDecl, type WorldDecl } from '../声明.ts';
-import { loadVoxelLib } from '../体素库.ts';
+import { loadVoxelLib, loadImportedVoxelLib } from '../体素库.ts';
+import { writeSponge } from '../编辑/结构.ts';
+import { exportStructure, type BlockBox } from './导出结构.ts';
 import { versionDir, readTerrainTable } from '../版本.ts';
 import { drawTopView, drawCrossSection, drawHeight } from './出图.ts';
 import { segmentAt, PackBlockSource, SaveBlockSource, normalizeRange, type BlockSource, type QueryRect } from './源.ts';
@@ -162,6 +164,33 @@ export const QUERY_COMMANDS: Record<string, SubCommand> = {
       const f = outputPath(p, `${w.displayName}-切面-${axis}${planePos}-${Math.min(a1, a2)}_${Math.max(a1, a2)}-y${g.y1}_${g.y2}-${s.标}.png`);
       fs.writeFileSync(f, g.png);
       console.log(`来源：${s.源.description}\n${f}（${g.width}×${g.height}，一格 ${g.pixel} 像素，${axis === 'x' ? '从西往东看，右边是南' : '从南往北看，右边是东'}；y ${g.y1}～${g.y2}）`);
+      runRecord.artifacts.push(f);
+    },
+  },
+  structure: {
+    usage: `structure <世界> <x1> <y1> <z1> <x2> <y2> <z2> --to <文件.schem> [--skip <名,…>] [--hide <x1,y1,z1,x2,y2,z2>]… ${sourceUsage}`,
+    跑: async (args, runRecord) => {
+      const usage = QUERY_COMMANDS.structure!.usage;
+      const p = parseArgs(args, { value: [...sourceOptions.value, '--skip'], toggles: sourceOptions.toggles, multiValue: ['--hide'] });
+      if (p.位置.length !== 7) throw new UsageError(`用法：anim world ${usage}`);
+      if (!p.value['--to']) throw new UsageError('--to 写导出的 .schem 放哪');
+      const w = readDecl(p.位置[0]!);
+      const c = [1, 2, 3, 4, 5, 6].map((i) => toInt(p.位置[i], ['x1', 'y1', 'z1', 'x2', 'y2', 'z2'][i - 1]!));
+      const box: BlockBox = [Math.min(c[0]!, c[3]!), Math.min(c[1]!, c[4]!), Math.min(c[2]!, c[5]!), Math.max(c[0]!, c[3]!), Math.max(c[1]!, c[4]!), Math.max(c[2]!, c[5]!)];
+      const hide = (p.multiValue['--hide'] ?? []).map((h) => {
+        const v = h.split(',').map((n) => toInt(n.trim(), '--hide'));
+        if (v.length !== 6) throw new UsageError(`--hide 写 x1,y1,z1,x2,y2,z2（两端都含），写的是 ${h}`);
+        return [Math.min(v[0]!, v[3]!), Math.min(v[1]!, v[4]!), Math.min(v[2]!, v[5]!), Math.max(v[0]!, v[3]!), Math.max(v[1]!, v[4]!), Math.max(v[2]!, v[5]!)] as BlockBox;
+      });
+      const skipList = (p.value['--skip'] ?? '').split(',').filter(Boolean);
+      const skip = skipList.length ? (await loadImportedVoxelLib()).imported.globRegex(skipList) : null;
+      const s = await buildSource(w, p);
+      const e = await prepare(s, normalizeRange(box[0], box[2], box[3], box[5]), () => exportStructure(s.源, box, skip, hide));
+      const f = outputPath(p, '');
+      fs.writeFileSync(f, writeSponge(e.structure));
+      const [sx, sy, sz] = e.structure.size;
+      console.log(`来源：${s.源.description}\n${f}（${fs.statSync(f).size} B）`);
+      console.log(`最小角（游戏坐标）${e.min.join(', ')}，大小 ${sx}×${sy}×${sz}，方块 ${e.blockCount}，状态 ${e.states.size} 种${e.missingColumns ? `，没数据的列 ${e.missingColumns}` : ''}`);
       runRecord.artifacts.push(f);
     },
   },

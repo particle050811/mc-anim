@@ -6,7 +6,9 @@ import { build } from 'esbuild';
 import { esbuildAliasPlugin, nonCodeLoaders } from '../资产/esbuild插件.ts';
 import { workAssetLockPath, bytesPath, readAssetLock } from '../资产/资产锁.ts';
 import type { LandmarkCutout, FlattenArea } from '../../engine/voxel/导入区段.ts';
-export type TerrainChange = { name: string; pack: string; digBoxes: LandmarkCutout[]; flattenAreas: FlattenArea[] };
+import type { StructurePaste } from './远景/贴结构.ts';
+/** structures：贴进作品覆盖层的结构（只有离线烘覆盖层的包认，远景/贴结构.ts） */
+export type TerrainChange = { name: string; pack: string; digBoxes: LandmarkCutout[]; flattenAreas: FlattenArea[]; structures?: StructurePaste[] };
 
 /** 打包执行登记文件：asset: 换成数据根里的 JSON；缺字节返回 null（错误照抛） */
 export const readTerrainEdits = async (root: string, work: string, dataRoot: string): Promise<TerrainChange[] | null> => {

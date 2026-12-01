@@ -1,0 +1,160 @@
+// 作品覆盖层贴结构：把 anim world structure 导出的 .schem 原样摆进覆盖层（终焉高原城堡从叠画的方块网格改成世界里的方块，用户 12-01 选的做法）。
+// 第 0 级逐格写；第 1 级起只重算脚下有格子变了的粗格，照烘焙一级级合并的规矩（烘焙/合并.ts：Voxy Mipper，2×2×2 子格先比不透明度再比位序，不做发光优先，暮色不开），
+// 子格取覆盖层最终的上一级（挖、整平、贴过、重算过的），没变的粗格原样。结构空位不动原来的方块。
+// 区段只存地表附近：贴到存的最高一格以上就把这个区段往上扩；区段 k底 以下（当实心、没存）的格子不知道是什么，碰到就报错（第 0 级）或留原样不重算（粗级，打个数）。
+import type { SectionId } from '../../../engine/voxel/区段.ts';
+import type { VoxelGrid } from '../../../engine/voxel/生成.ts';
+import type { CompactStructure } from '../编辑/结构.ts';
+import type { EntryTable } from '../烘焙/条目.ts';
+import type { VoxelLib } from '../体素库.ts';
+
+/** 地形改动里登记的一处：file 是 asset:<id>（.schem），at 是结构最小角摆到的游戏坐标 */
+export type StructurePaste = { name: string; file: string; at: [number, number, number] };
+/** 拿在手里、等贴完再编码的区段：palette 是 (状态号, 群系号) 交替，号是作品表的（底包的号是它的前缀），grid.vox 存的是 palette 的下标 */
+export type HeldSection = { id: SectionId; grid: VoxelGrid; palette: number[] };
+
+const unknown = 0xffff; // 区段 k底 以下或这一级没有区段
+const cells = 64; // engine/voxel/区段.ts 的 sectionCells
+
+/** 场景格范围（第 0 级、半开）：结构摆进包坐标后的外包盒 */
+export const pasteBounds = (s: Pick<CompactStructure, 'size'>, at: [number, number, number], origin: [number, number, number]) => {
+  const [ox, oy, oz] = origin, [w, h, l] = s.size;
+  return { x0: at[0] - ox, x1: at[0] - ox + w, y0: oz - at[2] - l, y1: oz - at[2], z0: at[1] - oy, z1: at[1] - oy + h };
+};
+export type PasteBounds = ReturnType<typeof pasteBounds>;
+/** 第 L 级的区段 (i, j) 的核心碰不碰得到外包盒 */
+export const sectionHitsBounds = (id: SectionId, b: PasteBounds) => {
+  const w = cells * 2 ** id.L;
+  return id.i * w < b.x1 && (id.i + 1) * w > b.x0 && id.j * w < b.y1 && (id.j + 1) * w > b.y0;
+};
+
+/** sections：有格子变了的区段键（区段.ts 的 sectionKey） */
+export type PasteReport = { blocks: number; changed: number[]; keptUnknown: number; grown: number; sections: string[] };
+
+/** 贴一处结构；held 里各级碰到外包盒的区段原地改（扩高、加色板项），返回每级变了几格 */
+export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: number, origin: [number, number, number], s: CompactStructure, at: [number, number, number], held: Map<string, HeldSection>): PasteReport => {
+  const b = pasteBounds(s, at, origin);
+  const unit = 2 ** coarsest;
+  const lo = (v: number) => Math.floor(v / unit) * unit, hi = (v: number) => Math.ceil(v / unit) * unit;
+  // 对齐到最粗一格：每一级的范围都是整格，粗格的 8 个子格都在范围里
+  const R = { x0: lo(b.x0), x1: hi(b.x1), y0: lo(b.y0), y1: hi(b.y1), z0: lo(b.z0), z1: hi(b.z1) };
+  const sections = [...held.values()];
+  const entryOf = (st: number, bi: number) => table.internEntry(st, bi);
+  const report: PasteReport = { blocks: 0, changed: [], keptUnknown: 0, grown: 0, sections: [] };
+  let prev: { v: Uint16Array; dirty: Uint8Array; nx: number; ny: number; nz: number } | null = null;
+  for (let L = 0; L <= coarsest; L++) {
+    const c = 2 ** L, nx = (R.x1 - R.x0) / c, ny = (R.y1 - R.y0) / c, nz = (R.z1 - R.z0) / c;
+    const rx = R.x0 / c, ry = R.y0 / c, rz = R.z0 / c;
+    const v = new Uint16Array(nx * ny * nz).fill(unknown), dirty = new Uint8Array(v.length);
+    const at3 = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
+    const level = sections.filter((h) => h.id.L === L);
+    // 覆盖层眼下的样子（挖过、整平过）
+    for (const h of level) {
+      const g = h.grid, k0 = g.origin[2] / c, entries = Array.from({ length: h.palette.length / 2 }, (_, p) => entryOf(h.palette[2 * p]!, h.palette[2 * p + 1]!));
+      for (let y = 1; y <= cells; y++) {
+        const j = h.id.j * cells + y - 1 - ry;
+        if (j < 0 || j >= ny) continue;
+        for (let x = 1; x <= cells; x++) {
+          const i = h.id.i * cells + x - 1 - rx;
+          if (i < 0 || i >= nx) continue;
+          for (let k = 0; k < nz; k++) {
+            const kk = k + rz - k0;
+            v[at3(i, j, k)] = kk < 0 ? unknown : kk >= g.nz ? 0 : entries[g.vox[(kk * g.ny + y) * g.nx + x]!]!;
+          }
+        }
+      }
+    }
+    if (L === 0) {
+      const [w, hgt, l] = s.size;
+      const cache = new Map<number, number>();
+      for (let sy = 0; sy < hgt; sy++)
+        for (let sz = 0; sz < l; sz++)
+          for (let sx = 0; sx < w; sx++) {
+            const n = (sy * l + sz) * w + sx, id = s.ids[n]!, st = s.palette[id];
+            if (st === null || st === undefined) continue;
+            const bId = s.biomeIds?.[n] ?? -1, key = id * 65536 + bId + 1;
+            let e = cache.get(key);
+            if (e === undefined) cache.set(key, (e = entryOf(table.internState(st), bId >= 0 ? table.internBiome(s.biomePalette![bId]!) : 65535)));
+            const a = at3(b.x0 + sx - rx, b.y1 - 1 - sz - ry, b.z0 + sy - rz);
+            if (v[a] === unknown) throw new Error(`结构第 (${sx}, ${sy}, ${sz}) 格落在没存的地方（区段 k底 以下或底包没有这个区段）`);
+            report.blocks++;
+            if (v[a] !== e) (v[a] = e), (dirty[a] = 1);
+          }
+    } else {
+      // 只看子格有变的粗格；子格先比不透明度、再按位序（东 > 上 > 南），同 合并.ts 的 mergeLevel
+      const p = prev!, { entryAsAir, entryOpaque } = table, mergeKey = lib.knowledge.mergeKey;
+      const todo = new Set<number>();
+      for (let n = 0; n < p.dirty.length; n++) {
+        if (!p.dirty[n]) continue;
+        const i = n % p.nx, j = Math.floor(n / p.nx) % p.ny, k = Math.floor(n / (p.nx * p.ny));
+        todo.add(at3(i >> 1, j >> 1, k >> 1));
+      }
+      for (const a of todo) {
+        const i = a % nx, j = Math.floor(a / nx) % ny, k = Math.floor(a / (nx * ny));
+        if (v[a] === unknown) { report.keptUnknown++; continue; }
+        let best = 0, pick = 0, blind = false;
+        for (let dz = 0; dz < 2; dz++)
+          for (let dy = 0; dy < 2; dy++)
+            for (let dx = 0; dx < 2; dx++) {
+              const e = p.v[((2 * k + dz) * p.ny + 2 * j + dy) * p.nx + 2 * i + dx]!;
+              if (e === unknown) blind = true;
+              else if (!entryAsAir[e]) {
+                const key = mergeKey(entryOpaque[e]!, 1, dx, dy, dz, 0);
+                if (key > best) (best = key), (pick = e);
+              }
+            }
+        if (blind) { report.keptUnknown++; continue; }
+        if (v[a] !== pick) (v[a] = pick), (dirty[a] = 1);
+      }
+    }
+    // 写回这一级的区段
+    let changed = 0;
+    for (const h of level) {
+      const g0 = h.grid, k0 = g0.origin[2] / c;
+      const index = new Map<number, number>();
+      for (let p = 0; p < h.palette.length / 2; p++) index.set(h.palette[2 * p]! * 65536 + h.palette[2 * p + 1]!, p);
+      const paletteOf = (e: number) => {
+        const key = table.entryState[e]! * 65536 + table.entryBiome[e]!;
+        let p = index.get(key);
+        if (p === undefined) index.set(key, (p = h.palette.push(table.entryState[e]!, table.entryBiome[e]!) / 2 - 1));
+        return p;
+      };
+      const writes: [number, number, number, number][] = [];
+      let top = g0.nz;
+      for (let y = 1; y <= cells; y++) {
+        const j = h.id.j * cells + y - 1 - ry;
+        if (j < 0 || j >= ny) continue;
+        for (let x = 1; x <= cells; x++) {
+          const i = h.id.i * cells + x - 1 - rx;
+          if (i < 0 || i >= nx) continue;
+          for (let k = 0; k < nz; k++) {
+            const a = at3(i, j, k);
+            if (!dirty[a]) continue;
+            const kk = k + rz - k0;
+            writes.push([x, y, kk, v[a]!]);
+            if (v[a]) top = Math.max(top, kk + 1);
+          }
+        }
+      }
+      if (!writes.length) continue;
+      if (top > g0.nz) {
+        const vox = new Uint16Array(g0.nx * g0.ny * top);
+        vox.set(g0.vox);
+        h.grid = { ...g0, nz: top, vox };
+        report.grown++;
+      }
+      const g = h.grid;
+      for (const [x, y, kk, e] of writes) {
+        if (kk >= g.nz) continue; // 存的范围以上本来就是空气
+        g.vox[(kk * g.ny + y) * g.nx + x] = paletteOf(e);
+        // 列里最高的整格方块可能换了，海底层不再算（同 导入区段.ts 挖框）
+        if (g.floorRaise) g.floorRaise[y * g.nx + x] = 0;
+      }
+      changed += writes.length;
+      report.sections.push(lib.sections.sectionKey(h.id));
+    }
+    report.changed.push(changed);
+    prev = { v, dirty, nx, ny, nz };
+  }
+  return report;
+};

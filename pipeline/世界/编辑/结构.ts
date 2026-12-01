@@ -1,7 +1,8 @@
 // 摆结构用的结构文件：原版结构方块存的 .nbt（gzip NBT：size、palette 或 palettes、blocks），Sponge / WorldEdit 的 .schem（版本 2、3）。
 // 读成统一的 结构：大小 + 逐格状态（null = 不动原来的方块：原版结构里没列出的格，即结构空位）。方块实体、实体丢掉（烘焙不画），读时记个数。
 // 坐标：结构里 (x, y, z) 是相对最小角的偏移；.schem 的 Offset 只是 WorldEdit 粘贴时的参考点，这里不用（摆放位置 = 最小角，和 place template 一样）。
-import { decompressNbt, readNbtNamed, type Compound, type NbtValue } from '../nbt.ts';
+import { gzipSync } from 'node:zlib';
+import { decompressNbt, readNbtNamed, writeNbt, type Compound, type NbtLabel, type NbtValue } from '../nbt.ts';
 import { stateString } from '../存档.ts';
 
 export type Structure = { size: [number, number, number]; cell: (string | null)[]; blockEntityCount: number; 格式: 'nbt' | 'schem2' | 'schem3' };
@@ -49,7 +50,9 @@ const splitNotation = (s: string) => {
   return i < 0 ? stateString(s) : stateString(s.slice(0, i), Object.fromEntries(s.slice(i + 1, -1).split(',').filter(Boolean).map((kv) => kv.split('=') as [string, string])));
 };
 
-const readSponge = (sch: Compound): Structure => {
+/** Sponge 读成调色表 + 每格下标（下标同 cellIndex）；群系只有版本 3 有，没有就不带。几千万格时比逐格存状态串省内存（作品覆盖层贴结构用） */
+export type CompactStructure = { size: [number, number, number]; palette: (string | null)[]; ids: Int32Array; biomePalette?: string[]; biomeIds?: Int32Array; blockEntityCount: number; 格式: 'schem2' | 'schem3' };
+const readSpongeCompact = (sch: Compound): CompactStructure => {
   const schematicVersion = nbtNum(sch.Version, 'Version');
   const size: [number, number, number] = [nbtNum(sch.Width, 'Width') & 0xffff, nbtNum(sch.Height, 'Height') & 0xffff, nbtNum(sch.Length, 'Length') & 0xffff];
   const schemBlocks = schematicVersion >= 3 ? (sch.Blocks as Compound | undefined) : sch;
@@ -57,14 +60,68 @@ const readSponge = (sch: Compound): Structure => {
   const pal = schemBlocks.Palette as Record<string, number> | undefined;
   const data = (schematicVersion >= 3 ? schemBlocks.Data : schemBlocks.BlockData) as Buffer | undefined;
   if (!pal || !data) throw new Error('.schem 缺 Palette 或方块数据');
-  const blockStates: (string | null)[] = [];
-  for (const [k, i] of Object.entries(pal)) blockStates[i] = k === 'minecraft:structure_void' ? null : splitNotation(k);
+  const palette: (string | null)[] = [];
+  for (const [k, i] of Object.entries(pal)) palette[i] = k === 'minecraft:structure_void' ? null : splitNotation(k);
   const n = size[0] * size[1] * size[2];
-  const ids = readVarLen(data, n);
-  const s: Structure = { size: size, cell: new Array(n), blockEntityCount: ((schematicVersion >= 3 ? schemBlocks.BlockEntities : sch.BlockEntities) as unknown[] | undefined)?.length ?? 0, 格式: schematicVersion >= 3 ? 'schem3' : 'schem2' };
+  const out: CompactStructure = { size, palette, ids: readVarLen(data, n), blockEntityCount: ((schematicVersion >= 3 ? schemBlocks.BlockEntities : sch.BlockEntities) as unknown[] | undefined)?.length ?? 0, 格式: schematicVersion >= 3 ? 'schem3' : 'schem2' };
+  const biomes = schematicVersion >= 3 ? (sch.Biomes as Compound | undefined) : undefined;
+  if (biomes?.Palette && biomes.Data) {
+    out.biomePalette = [];
+    for (const [k, i] of Object.entries(biomes.Palette as Record<string, number>)) out.biomePalette[i] = k;
+    out.biomeIds = readVarLen(biomes.Data as Buffer, n);
+  }
+  return out;
+};
+const readSponge = (sch: Compound): Structure => {
+  const c = readSpongeCompact(sch);
   // Sponge 的下标 x + z·宽 + y·宽·长 正好就是 格下标 的 (y·长 + z)·宽 + x
-  for (let i = 0; i < n; i++) s.cell[i] = blockStates[ids[i]!] ?? null;
-  return s;
+  return { size: c.size, cell: Array.from(c.ids, (id) => c.palette[id] ?? null), blockEntityCount: c.blockEntityCount, 格式: c.格式 };
+};
+const spongeRoot = (buf: Buffer, displayName: string): Compound => {
+  const { name: rootName, value } = readNbtNamed(decompressNbt(buf));
+  if (rootName === 'Schematic' && value.Version !== undefined) return value;
+  if (value.Schematic && typeof value.Schematic === 'object') return value.Schematic as Compound;
+  throw new Error(`${displayName}：不是 Sponge .schem`);
+};
+/** Sponge .schem 读成紧凑的结构（原版 .nbt 不收：贴结构的源都是 anim world structure 导的 .schem） */
+export const readStructureCompact = (buf: Buffer, displayName = '结构'): CompactStructure => {
+  try {
+    return readSpongeCompact(spongeRoot(buf, displayName));
+  } catch (e) {
+    throw new Error(`${displayName}：${(e as Error).message}`);
+  }
+};
+
+const writeVarLen = (ids: ArrayLike<number>) => {
+  const out = new Uint8Array(ids.length * 5);
+  let pos = 0;
+  for (let i = 0; i < ids.length; i++) {
+    let v = ids[i]!;
+    while (v >= 0x80) {
+      out[pos++] = (v & 0x7f) | 0x80;
+      v >>>= 7;
+    }
+    out[pos++] = v;
+  }
+  return out.subarray(0, pos);
+};
+const paletteTag = (names: readonly (string | null)[]): NbtLabel => ({ t: 'compound', v: Object.fromEntries(names.map((k, i) => [k ?? 'minecraft:structure_void', { t: 'int', v: i }])) });
+/** 写 Sponge .schem 版本 3（gzip）：null = 结构空位，写成 minecraft:structure_void（本仓库读回来还是空位）。DataVersion 3465 = 1.20.1 */
+export const writeSponge = (s: Omit<CompactStructure, 'blockEntityCount' | '格式'>): Buffer => {
+  const [w, h, l] = s.size;
+  if (Math.max(w, h, l) > 0xffff) throw new Error(`结构 ${w}×${h}×${l} 超过 .schem 一边 65535 格`);
+  const short = (v: number): NbtLabel => ({ t: 'short', v: v > 0x7fff ? v - 0x10000 : v });
+  const body: Record<string, NbtLabel> = {
+    Version: { t: 'int', v: 3 },
+    DataVersion: { t: 'int', v: 3465 },
+    Width: short(w),
+    Height: short(h),
+    Length: short(l),
+    Offset: { t: 'intArray', v: [0, 0, 0] },
+    Blocks: { t: 'compound', v: { Palette: paletteTag(s.palette), Data: { t: 'byteArray', v: writeVarLen(s.ids) } } },
+  };
+  if (s.biomePalette && s.biomeIds) body.Biomes = { t: 'compound', v: { Palette: paletteTag(s.biomePalette), Data: { t: 'byteArray', v: writeVarLen(s.biomeIds) } } };
+  return gzipSync(writeNbt({ Schematic: { t: 'compound', v: body } }), { level: 9 });
 };
 
 export const readStructure = (buf: Buffer, displayName = '结构'): Structure => {

@@ -1,4 +1,5 @@
 // 覆盖层只读世界底包和本作品的改动；不重新生成远景，也不把底包的粗高度图抄一份。
+// 改动三样：挖框、整平（逐个区段各级各自做），贴结构（贴结构.ts：第 0 级贴、粗级照 Mipper 从上一级重算，碰到的区段先拿着，全贴完再编码）。
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
@@ -7,6 +8,9 @@ import { codeRoot } from '../../环境/路径.ts';
 import { workRoot, workName } from '../../环境/作品.ts';
 import { dataRoot, draftRoot } from '../../环境/配置.ts';
 import { readTerrainEdits } from '../作品地形改动.ts';
+import { readAssetLock, resolveAsset } from '../../资产/资产锁.ts';
+import { readStructureCompact } from '../编辑/结构.ts';
+import { pasteBounds, pasteStructure, sectionHitsBounds, type HeldSection } from './贴结构.ts';
 import { loadImportedVoxelLib } from '../体素库.ts';
 import { readPackDoc, writePackDoc } from '../烘焙/包信息.ts';
 import { blockFiles, sectionsInBlock, readPackModel } from '../烘焙/读区段.ts';
@@ -33,6 +37,12 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
     })),
   );
   const flats = edits.flatMap((edit) => edit.flattenAreas);
+  const assetLock = readAssetLock();
+  const structures = edits.flatMap((edit) => edit.structures ?? []).map((p) => {
+    if (!p.file.startsWith('asset:')) throw Error(`${p.name}：结构文件要写 asset:<id>`);
+    const s = readStructureCompact(fs.readFileSync(resolveAsset(p.file.slice('asset:'.length), assetLock).file), p.name);
+    return { ...p, s, bounds: pasteBounds(s, p.at, info.origin) };
+  });
   const table = new EntryTable(lib.knowledge);
   // 底包区段和覆盖区段共享底包的编号前缀；新填方状态只追加到作品表。
   info.state.forEach((s) => table.internState(s));
@@ -44,8 +54,11 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
     folder = path.join(root, '完整');
   fs.mkdirSync(folder);
   try {
+    // 贴结构碰到的区段先拿着（held），别的当场编码；按块文件里的先后记，最后一起写
+    const held = new Map<string, HeldSection>();
+    const perFile: { file: string; items: ({ id: SectionId; bytes: Uint8Array } | { id: SectionId; heldKey: string; edited: boolean })[] }[] = [];
     for (const file of blockFiles(dir)) {
-      const replacements: { id: SectionId; bytes: Uint8Array }[] = [];
+      const items: (typeof perFile)[number]['items'] = [];
       for (const row of sectionsInBlock(lib, path.join(dir, file))) {
         const { id } = row,
           [x, y, width] = lib.sections.sectionBounds(id);
@@ -53,14 +66,36 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
         const hits = (left: number, back: number, right: number, front: number) => left < x + width && right > x && back < y + width && front > y;
         const cutBoxes = cuts.filter(({ boxes: b }) => hits(b[0]!, b[1]!, b[3]!, b[4]!));
         const flattenAreas = flats.filter((a) => hits(a.x0 - ox, oz - a.z0 - a.nz, a.x0 + a.nx - ox, oz - a.z0));
-        if (!cutBoxes.length && !flattenAreas.length) continue;
+        const pasted = structures.some((p) => sectionHitsBounds(id, p.bounds));
+        if (!cutBoxes.length && !flattenAreas.length && !pasted) continue;
         const data = row.取();
         const grid = lib.imported.importedSectionVoxels(data, { info, tables, variesByPos: [], cutBoxes, flattenAreas });
         const palette = Array.from(data.palette);
         for (let n = palette.length / 2; n < grid.palette.length; n++)
           palette.push(table.internState(lib.blockTable.blockNames[grid.palette[n]!.v - 1]!), P.noBiome);
-        replacements.push({ id, bytes: encodeSection(gridData(id, grid, palette), model) });
-        ids.push(id);
+        if (pasted) {
+          const heldKey = lib.sections.sectionKey(id);
+          held.set(heldKey, { id, grid, palette });
+          items.push({ id, heldKey, edited: cutBoxes.length + flattenAreas.length > 0 });
+        } else items.push({ id, bytes: encodeSection(gridData(id, grid, palette), model) });
+      }
+      if (items.length) perFile.push({ file, items });
+    }
+    const pastedKeys = new Set<string>();
+    for (const p of structures) {
+      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held);
+      r.sections.forEach((k) => pastedKeys.add(k));
+      console.log(`贴结构 ${p.name}：${r.blocks} 块，各级变了 ${r.changed.join('、')} 格，${r.sections.length} 个区段（${r.grown} 个往上扩）${r.keptUnknown ? `；${r.keptUnknown} 个粗格的子格有没存的，留原样` : ''}`);
+    }
+    for (const { file, items } of perFile) {
+      const replacements: { id: SectionId; bytes: Uint8Array }[] = [];
+      for (const it of items) {
+        if ('bytes' in it) replacements.push(it);
+        else if (it.edited || pastedKeys.has(it.heldKey)) {
+          const h = held.get(it.heldKey)!;
+          replacements.push({ id: h.id, bytes: encodeSection(gridData(h.id, h.grid, h.palette), model) });
+        } else continue;
+        ids.push(it.id);
       }
       if (replacements.length) {
         const { ti, tj } = P.sectionInTile(replacements[0]!.id, info.coarsestLevel);
