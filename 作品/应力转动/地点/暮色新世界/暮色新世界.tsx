@@ -15,9 +15,8 @@ import type { VoxelSource } from '@engine/voxel/生成.ts';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { NagaCourtyard } from './娜迦庭院.tsx';
-import { FinalCastle } from './终焉高原城堡.tsx';
 import type { TwilightLandmarkName } from './地标表.ts';
-import { frameByName, landmarkHideOutsideCore, castleMeshHide } from './摆放.ts';
+import { frameByName, landmarkHideOutsideCore } from './摆放.ts';
 import { twilightOverlayPack, twilightSectionPack, type TwilightFarView } from './超远景.ts';
 import { archiveHeightRange, archiveSelection, twilightTerrainParams } from './地形世界.ts';
 
@@ -25,7 +24,6 @@ export { twilightPackName, twilightFrozen, type TwilightLandmarkName } from './�
 export {
   twilightLandmark,
   landmarkHideOutsideCore,
-  castleMeshHide
 } from './摆放.ts';
 export {
   twilightCellTop,
@@ -39,7 +37,7 @@ export {
 } from './高度.ts';
 
 // ---------- 地形组件 ----------
-// 镜头：镜头的世界坐标；地标：要画哪几座的网格（boss 那几座由各段的 戏.tsx 自己画，这里一般只给 娜迦庭院、终焉高原城堡）；
+// 镜头：镜头的世界坐标；地标：要画哪几座的网格（boss 那几座由各段的 戏.tsx 自己画，这里只画娜迦庭院；终焉高原城堡的方块贴进了作品覆盖层，见 地点/地形改动.ts）；
 // `t`、`清草`：娜迦庭院的火焰时间、不画花草的矩形（庭院本地坐标）；像素、远：体素世界的精度和最远距离（远不给：开着超远景是 超远景.ts 的 `twilightFarViewM`，没开是级别的）；`投影光向`：同 `TwilightZones`；
 // 超远景：这一镜的正式超远景（暮色新世界/超远景.ts，不给 = 不开，试看能盖掉）
 type TerrainProps = { camPos: number[]; landmarks?: TwilightLandmarkName[]; t?: number; clearPlants?: number[][]; pixel?: number; far?: number; shadowLightDir?: V3; farView?: TwilightFarView };
@@ -101,12 +99,6 @@ const LandmarkMesh: React.FC<{ name: TwilightLandmarkName; t: number; clearPlant
     return (
       <LandmarkPlacement name={name}>
         <NagaCourtyard t={t} clearPlants={clearPlants} hideBlocks={landmarkHideOutsideCore.娜迦庭院} />
-      </LandmarkPlacement>
-    );
-  if (name === '终焉高原城堡')
-    return (
-      <LandmarkPlacement name={name}>
-        <FinalCastle hide={castleMeshHide} />
       </LandmarkPlacement>
     );
   throw new Error(`暮色地形：${name} 由各段的 戏.tsx 画`);

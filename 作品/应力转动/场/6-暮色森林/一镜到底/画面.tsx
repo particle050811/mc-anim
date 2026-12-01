@@ -19,7 +19,6 @@ import { ItemPickup, type PickupItem } from '@库/特效/物品拾取.tsx';
 import { TwilightTerrain, twilightLandmark, twilightHeightAboveGround, viewEdgeDistance, type TwilightLandmarkName } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { cruiseFogFar, farViewLighting, type TwilightFarView } from '../../../地点/暮色新世界/超远景.ts';
 import { NagaCourtyard_BIN } from '../../../地点/暮色新世界/娜迦庭院.tsx';
-import { FinalCastle_BIN } from '../../../地点/暮色新世界/终焉高原城堡.tsx';
 import { LichTower_BIN } from '../../../地点/暮色新世界/巫妖怪塔.tsx';
 import { DarkTower_BIN } from '../../../地点/暮色新世界/幽冥高塔.tsx';
 import { YetiCave_BIN } from '../../../地点/暮色新世界/雪怪洞窟.tsx';
@@ -195,7 +194,6 @@ const onerFog = (cam: Cam, far: TwilightFarView | undefined) => {
 // 这一帧挂哪些地标：OnerFrame 照它挂，拼段切进一镜到底前照它先取网格（onerMeshBins）
 const nearLandmarks = (camPos: number[], fogFar: number, far: TwilightFarView | undefined) => ({
   娜迦庭院: isNear('娜迦庭院', camPos, nagaDrawDist(fogFar, far)),
-  终焉高原城堡: isNear('终焉高原城堡', camPos),
   巫妖怪塔: isNear('巫妖怪塔', camPos),
   九头蛇巢穴: isNear('九头蛇巢穴', camPos),
   幽冥高塔: isNear('幽冥高塔', camPos),
@@ -206,7 +204,6 @@ const nearLandmarks = (camPos: number[], fogFar: number, far: TwilightFarView | 
 // 各地标挂的方块网格（九头蛇巢穴没有）
 const landmarkBins: Partial<Record<keyof ReturnType<typeof nearLandmarks>, string>> = {
   娜迦庭院: NagaCourtyard_BIN,
-  终焉高原城堡: FinalCastle_BIN,
   巫妖怪塔: LichTower_BIN,
   幽冥高塔: DarkTower_BIN,
   雪怪洞窟: YetiCave_BIN,
@@ -269,7 +266,7 @@ export const OnerFrame: React.FC<{ g: number; cam?: Cam; ahead?: OnerAhead; leve
           ))}
           <TwilightTerrain
             camPos={cam.pos}
-            landmarks={[...(near.娜迦庭院 ? ['娜迦庭院' as const] : []), ...(near.终焉高原城堡 ? ['终焉高原城堡' as const] : [])]}
+            landmarks={near.娜迦庭院 ? ['娜迦庭院'] : []}
             t={P613.T612 + P613.beats.last + g}
             clearPlants={P613.CLEAR_PLANTS}
             {...twilight}

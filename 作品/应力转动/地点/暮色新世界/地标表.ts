@@ -4,7 +4,7 @@
 //   转：网格绕原点转 90° 的整数倍（逆时针度数；别的角方块会和地形格子斜着错开）。能只平移的只平移，穿刺方向在结构里重瞄（航线是相邻地标间的直线，用户 10-05 直航）；
 //     只有极光宫殿（−90）、巫妖怪塔（90）只能从一面进，转了；穿刺线、碎块、镜头绕圈跟着转。各处的数见 工具/一镜到底/诊断.ts，方向理由见 归档/参考模型库/工具/一镜到底/直航设计.ts 和下面各行。
 //   新结构比旧网格高的（幽冥高塔新的到 y 225，旧网格只到 185）：挖框一律往上挖到世界顶。
-//   终焉城堡另算：旧网格西半边是旧世界低地，整块挖掉会挖出 40 多米的坑；两边台地顶都是 y 96，所以只挖 y ≥ 96 的城堡方块，占地整平到台地面，旧网格只画台地面以上，西边旧巨魔云也藏掉。
+//   终焉城堡另算：旧网格西半边是旧世界低地，整块挖掉会挖出 40 多米的坑；两边台地顶都是 y 96，所以只挖 y ≥ 96 的城堡方块，占地整平到台地面，旧城堡只取台地面以上、西边旧巨魔云不要，方块贴进作品覆盖层（地点/地形改动.ts，用户 12-01 从叠画网格改的）。
 // 周边对不上的一律用新世界的（用户 10-06「就按照新世界的来」），只留编排离不开的结构本体：九头蛇巢穴用新世界自己那座（不摆网格），巫妖怪塔四周换稀树草原，娜迦庭院东南角、雪怪洞窟、极光宫殿缩核心，终焉城堡只压平占地。
 import type { V3 } from '@engine/model/parts.tsx';
 import type { LandmarkCutout, FlattenArea } from '@engine/voxel/导入地形.ts';
@@ -107,7 +107,9 @@ export const yetiCore: Rect = [-31.5, -31.5, 31.5, 31.5];
 // 巫妖怪塔四周补挖里留着的天然方块：只挖新世界那座塔伸到网格外的残翼，稀树草原的地面、花草、树照新世界的留着
 const lichOuterKeep = [...understoryKeep, '*_log', '*_wood'];
 // 新世界的城堡：新原点按主楼对位（旧主楼中心游戏 (256.5, −511.5)，见 镜头/6-1-9/编排.ts；新世界主楼在地标中心 (−3127, 2120)）
-const castleNewOrigin: V3 = [castleMesh.origin[0] - 3384, castleMesh.origin[1], castleMesh.origin[2] + 2632];
+// 片场存档 → 新世界只平移不转（游戏坐标）；城堡的方块照它贴进作品覆盖层（地点/地形改动.ts）
+export const castleShift: V3 = [-3384, 0, 2632];
+const castleNewOrigin: V3 = [castleMesh.origin[0] + castleShift[0], castleMesh.origin[1], castleMesh.origin[2] + castleShift[2]];
 export const landmarkDefs: Record<TwilightLandmarkName, LandmarkDef> = {
   // 核心：围墙外沿（±47.5）再留 3 米庭院，加西边 6-1-2 的林道和两边林子；东边、北边（本地 x > 50.5、y > 50.5）换新世界的林子：
   // - 东边、东北角旧网格是黑暗森林和一条比新地形低几米的河，从 6-1-3 起飞的空中看是大块黑斑、河岸露土墙；
@@ -284,7 +286,7 @@ export const landmarkDefs: Record<TwilightLandmarkName, LandmarkDef> = {
     newOrigin: castleNewOrigin,
     转: 0,
     ground: plateauTopY,
-    cutouts: [{ from: [castleMesh.from[0] - 3384, plateauTopY, castleMesh.from[2] + 2632], to: [castleMesh.to[0] - 3384, 400, castleMesh.to[2] + 2632], 留: plateauKeep }],
+    cutouts: [{ from: [castleMesh.from[0] + castleShift[0], plateauTopY, castleMesh.from[2] + castleShift[2]], to: [castleMesh.to[0] + castleShift[0], 400, castleMesh.to[2] + castleShift[2]], 留: plateauKeep }],
     flattens: [castleFlatten],
   },
   // 新世界的巨魔云在终焉高原南边 1.9 公里（新小屋 游戏 x −2944～−2929、z 3200～3215，云顶 y 168，同旧的），新云整片挖掉（比旧网格宽）。
