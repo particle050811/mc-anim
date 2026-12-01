@@ -1,7 +1,8 @@
 // 本片的史蒂夫（用户 11-10 定）：穿附魔的神灵金全套、右手拿断曜流光、头后戴晋升之环。模型、皮肤、姿势的算法用 库/角色/史蒂夫.tsx 的原版史蒂夫，
 // 这里照 Steve 组件的写法把装备挂到各部件上（Steve 不收 attach，所以外面那层根矩阵 + EntityModel 在这里重写了一遍）。
 // 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版（「连关节都没有，导致动作僵硬」）。两臂加肘、两腿加膝：
-//   四肢的方盒（连外层的袖子、裤子）从模型里拿掉，改由 弯肢（角色/弯肢.tsx）在各自的部件上画，穿在腿上的甲、靴子跟着折，手里的东西跟前臂走；
+//   四肢的方盒（连外层的袖子、裤子）从模型里拿掉，改由 弯肢（角色/弯肢.tsx）在各自的部件上画，穿在腿上的甲、靴子跟着弯，手里的东西跟前臂走；
+//   用户 12-01 定肘、膝连续地弯（不是折成两块），弯法见 角色/弯折.ts；
 //   角度是 pose 的 elbowR / elbowL / kneeR / kneeL（度，约定见 角色/史蒂夫关节.ts），都是 0 时和原版一模一样；髋高换成认膝的 关节根矩阵。
 // 各件的出处见 物品/神灵金盔甲.tsx、物品/断曜流光.tsx、物品/晋升之环.tsx。姿势用 stevePose / steveLookAt，手里有剑时传 holdR: true。
 // 神灵金套和剑默认用旧版外观（用户 11-10 定「用旧版本的，新版本建模很丑」；两套的来历见 物品/装备外观.ts），新版留着，传 外观: '新版' 切回；晋升之环只有一套。
@@ -33,7 +34,7 @@ const Wrist: React.FC<{ angleDeg: number; children: React.ReactNode }> = ({ angl
     </group>
   );
 
-// 四肢：本体部件、外层部件、关节、角度取 pose 的哪个字段。弯折的角绕部件的 +x：膝往后折是正，肘往前折是负
+// 四肢：本体部件、外层部件、关节、角度取 pose 的哪个字段。弯的角绕部件的 +x：膝往后弯是正，肘往前弯是负
 const limbs = [
   { partName: 'right_arm', outerLayer: 'right_sleeve', joint: joints.elbow, sign: -1, angle: 'elbowR' },
   { partName: 'left_arm', outerLayer: 'left_sleeve', joint: joints.elbow, sign: -1, angle: 'elbowL' },
@@ -115,8 +116,7 @@ export const EquippedSteve: React.FC<{
     const armorLayers: BendLayer[] = [{ key: '皮', triangles: skinTriangles[limb.partName], material: skinMaterial }, ...limbMeshes.filter((b) => b.节 === '弯').map((b) => ({ key: b.m.key, triangles: armorTriangles(b.m.顶点), material: armorMaterial }))];
     attach[limb.partName] = (
       <BendLimb
-        cut={limb.joint.cut}
-        hingeZ={limb.joint.hingeZ}
+        joint={limb.joint}
         angle={(limb.sign * (pose[limb.angle] ?? 0) * Math.PI) / 180}
         layers={armorLayers}
         upperPart={limbMeshes.filter((b) => b.节 === '上').map((b) => armorMesh(b.m))}
