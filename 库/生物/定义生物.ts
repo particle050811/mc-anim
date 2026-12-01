@@ -8,6 +8,7 @@ import type { MolangEnv } from '../../engine/anim/Molang.ts';
 import { parseAnimationFile, type Convention, type BedrockAnimation } from '../../engine/anim/基岩动画.ts';
 import { BedrockEntity, type AnimationLayerSetting } from '../../engine/model/基岩实体.tsx';
 import type { BedrockModel, BonePose } from '../../engine/model/基岩模型.tsx';
+import type { BendChain } from '../../engine/model/连续弯曲.ts';
 import type { EntityLighting } from '../../engine/model/实体材质.ts';
 import { png, type Png } from '../../engine/model/贴图.ts';
 import { overlayTextures } from '../../engine/model/贴图合成.ts';
@@ -30,6 +31,8 @@ export type CreatureDef<V extends VariantTable> = {
   /** 一像素是多少格，默认 1/16（再乘模组自己的渲染缩放，如 TLM 的 render_entity_scale） */
   scale?: number;
   isGlowSkeleton?: (boneName: string) => boolean;
+  /** 关节处连续弯的链（engine/model/连续弯曲.ts）：不给就照模型原样按刚体画 */
+  bendChains?: readonly BendChain[];
 };
 
 export type CreatureProps<V extends VariantTable> = {
@@ -111,6 +114,7 @@ export const defineCreature = <const V extends VariantTable = Record<never, neve
         opacity: p.opacity,
         glow: p.glow,
         isGlowSkeleton: definition.isGlowSkeleton,
+        bendChains: definition.bendChains,
         attach: p.attach,
       }),
     );
