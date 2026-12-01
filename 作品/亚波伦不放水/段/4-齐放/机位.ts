@@ -1,7 +1,7 @@
 // 第 4 幕 齐放的镜头表（纯模块）：画面.tsx 照它摆镜头，地形视图.ts 拿它给加载计划，两边同一份。
 import * as THREE from 'three';
 import { deg, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
-import { rigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
+import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { pickShot, type Shot } from '../../场/1-台地/台地机位.ts';
 import { releaseRig } from '../../场/1-台地/绕拍.ts';
@@ -10,13 +10,11 @@ import { yaBoLunPos, steveViewAt, steveFoot, secAt, cameraStart } from '../../�
 import seg from './段.ts';
 
 const addVec = (a: readonly number[], b: readonly number[], k = 1): V3 => [a[0]! + b[0]! * k, a[1]! + b[1]! * k, a[2]! + b[2]! * k];
-const mixVec = (a: readonly number[], b: readonly number[], u: number): V3 => [lerp(a[0]!, b[0]!, u), lerp(a[1]!, b[1]!, u), lerp(a[2]!, b[2]!, u)];
 const atHeight = (z: number): V3 => [0, 0, z];
 const S = steveFoot;
 /** 她在幕内第 s 秒的脚底、胸口 */
 const yaBoLunAt = (s: number) => yaBoLunPos(secAt(s));
 const chestAt = (s: number) => addVec(yaBoLunAt(s), atHeight(1.1));
-const openingSpread = Math.hypot(...chestAt(0).map((coord, index) => coord - S[index]!));
 /** 水平单位向量 a → b；侧 = 它往右转 90 度 */
 const dirBetween = (a: readonly number[], b: readonly number[]): V3 => {
   const [x, y] = [b[0]! - a[0]!, b[1]! - a[1]!];
@@ -24,12 +22,6 @@ const dirBetween = (a: readonly number[], b: readonly number[]): V3 => {
   return [x / vecLength, y / vecLength, 0];
 };
 const perpendicular = (v: V3): V3 => [v[1], -v[0], 0];
-const keyframe = (s: number, pos: V3, tgt: V3, lens: number): SplineKey => [s, { pos, tgt, lens }];
-const linspace = (startSec: number, end: number, n: number) => Array.from({ length: n + 1 }, (_, i) => startSec + ((end - startSec) * i) / n);
-/** 跟拍：从 起 到 止 每 步 秒放一个关键机位（她一下冲 0.3～0.55 秒、峰值 24～29 格/秒，关键隔得稀样条就跟不上） */
-const follow = (startSec: number, end: number, cameraRig: (s: number) => [V3, V3, number], stepSec = 0.1): SplineKey[] =>
-  linspace(startSec, end, Math.max(1, Math.ceil((end - startSec) / stepSec - 1e-9))).map((s) => keyframe(s, ...cameraRig(s)));
-const makeShot = (name: string, startSec: number, keyframes: readonly SplineKey[]): Shot => ({ name: name, start: startSec, cameraRig: (_u, shotSec): Cam => rigSpline(keyframes, startSec + shotSec) });
 
 /** 原版默认 fov 70（竖直）的焦距，同第 5 幕 */
 const firstPersonLensMm = 14.46;
@@ -53,18 +45,35 @@ const firstPersonRig = (actSec: number): Cam => {
   const roll = deg(Math.atan2(-newUp.dot(rightVec), newUp.dot(rightVec.clone().cross(newForward))));
   return { pos: eye, tgt: addVec(eye, [newForward.x, newForward.y, newForward.z], vecLength), lens: firstPersonLensMm, roll };
 };
-const sideWideStart = 7 / 60;
+const sideStart = 7 / 60;
+/** 她胸口的临界阻尼平滑（冲激响应 ω²τe^(−ωτ)，往回积 6/ω 秒）：机位、看点都跟它，她冲出去镜头晚一点追上，机位加速度守得住体检 */
+const smoothedChest = (s: number, omega: number): V3 => {
+  const dt = 1 / 240, n = Math.ceil(6 / omega / dt);
+  let sum: V3 = [0, 0, 0], weight = 0;
+  for (let i = 0; i <= n; i++) {
+    const tau = i * dt, k = omega * omega * tau * Math.exp(-omega * tau);
+    sum = addVec(sum, chestAt(Math.max(s - tau, 0)), k);
+    weight += k;
+  }
+  return [sum[0] / weight, sum[1] / weight, sum[2] / weight];
+};
+/**
+ * 侧：从她侧面高处往下拍的中景（用户 12-01「都按你的想法来」；原来离她 62 格的远景里她只占画高 3.5%）。
+ * 平拍不行：绕身的环横穿她身子、护盾和光束把她挡住；从高 6 格往下看，环成了套着她的椭圆，底下的岩浆衬出她深色的袍子。
+ * 离她 17 格慢推到 15.5 格、32mm，她占画高约 15%，放在左三分之一，法术往右下打向他。
+ * 整机只平移不转：她 70 格/秒往后下方一冲，出画约 0.1 秒，镜头再追上。距离、高度、焦距、ω 是 Agent 取的
+ */
+const sideRig = (s: number): Cam => {
+  const anchor = smoothedChest(s, 13);
+  const towardSteve = dirBetween(yaBoLunAt(sideStart), S);
+  const distance = lerp(17, 15.5, smoothstep01((s - sideStart) / (cameraStart.firstPerson - sideStart)));
+  return { pos: addVec(addVec(anchor, perpendicular(towardSteve), distance), atHeight(6)), tgt: addVec(addVec(anchor, towardSteve, 3), atHeight(-1.5)), lens: 32 };
+};
 
 /** 镜头表（幕内秒） */
 const shotTable: readonly Shot[] = [
-  // 侧镜按首发斜距留出弹道，上缘避开血条。
   { name: '离杖', start: cameraStart.side, cameraRig: (_progress, sec) => releaseRig(sec) },
-  makeShot('侧', sideWideStart, follow(sideWideStart, cameraStart.firstPerson, (s) => {
-    const u = smoothstep01(s / cameraStart.firstPerson);
-    const centerPos = mixVec(yaBoLunAt(s), S, lerp(0.5, 0.56, u));
-    const right = dirBetween(yaBoLunAt(0), S);
-    return [addVec(addVec(addVec(centerPos, perpendicular(right), Math.max(20, openingSpread * 1.18) + 2 * (1 - u)), right, lerp(-1, 1, u)), atHeight(lerp(-1.5, -0.8, u))), addVec(centerPos, atHeight(lerp(3.1, 2.7, u))), 20];
-  }, 0.25)),
+  { name: '侧', start: sideStart, cameraRig: (_u, shotSec) => sideRig(sideStart + shotSec) },
   { name: '第一人称', start: cameraStart.firstPerson, cameraRig: (_u, shotSec) => firstPersonRig(cameraStart.firstPerson + shotSec) },
 ];
 export const volleyShots = shotTable;
