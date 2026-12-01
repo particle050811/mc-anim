@@ -74,12 +74,12 @@ export default {
   tracks: {
     // 横冲起步一两帧就到速：2-01 977、2-03 1591、侧 2100、第一人称 2549 格/秒²（一帧跳 0.5 格约 1800）。第一人称里她一下下冲、到位前急刹再冲（齐放拍.ts），骤降再起放行
     '角色根': { maxSpeed: 65, shotSpeed: { '2-03': 90, '侧': 90, '第一人称': 90 }, maxAccel: 1200, shotAccel: { '2-03': 1800, '侧': 2400, '第一人称': 2800 }, dip: { minSpeed: 8, maxDepth: 0.6 }, shotDipDepth: { '第一人称': 1 } },
-    // 现状：2-02 F545 跟拍的 max() 换支 1378；2-03 开头接拉升 1129；5-03 跟她落地 913
-    '机位': { maxSpeed: 100, maxAccel: 500, shotAccel: { '2-02': 1400, '2-03': 1200, '5-03': 950 }, dip: { minSpeed: 8, maxDepth: 0.6 } },
+    // 现状：2-03 开头接拉升 1129；5-03 跟她落地 913
+    '机位': { maxSpeed: 100, maxAccel: 500, shotAccel: { '2-03': 1200, '5-03': 950 }, dip: { minSpeed: 8, maxDepth: 0.6 } },
     // 第一人称是原版 bobHurt 受伤晃动（20 Hz，用户 11-11 看过「焚烧也会抖」）加索命劈中定住 16 帧，三条都放行。
-    // 现状：2-02 F544 朝向 28→1.9→19 度/秒（一帧顿住，同 F545 那一折）；2-03 F576 起绕 895；5-03 F1459 跟她落地 48→13→34、F1469 一折、F1517 急刹 1086
-    '机位朝向': { maxSpeed: 180, shotSpeed: { '第一人称': 480 }, maxAccel: 600, shotAccel: { '2-02': 1050, '2-03': 950, '5-03': 1150, '第一人称': 30000 },
-      dip: { minSpeed: 20, maxDepth: 0.6 }, shotDipDepth: { '2-02': 0.95, '5-03': 0.7, '第一人称': 1 } },
+    // 现状：2-03 F576 起绕 895；5-03 F1459 跟她落地 48→13→34、F1469 一折、F1517 急刹 1086
+    '机位朝向': { maxSpeed: 180, shotSpeed: { '第一人称': 480 }, maxAccel: 600, shotAccel: { '2-03': 950, '5-03': 1150, '第一人称': 30000 },
+      dip: { minSpeed: 20, maxDepth: 0.6 }, shotDipDepth: { '5-03': 0.7, '第一人称': 1 } },
     // 掌、脚来回摆，骤降再起不适用；加速度只拦一帧跳位（掌：舞 885、第一人称打击停顿 704；脚：第一人称 347）
     '右掌': { maxSpeed: 15, maxAccel: 1000, checkAlternation: true, shotHoldSec: { '教堂原舞': 0.2 } }, '左掌': { maxSpeed: 15, maxAccel: 1000, checkAlternation: true, shotHoldSec: { '教堂原舞': 0.2 } },
     '右脚': { maxSpeed: 15, maxAccel: 600 }, '左脚': { maxSpeed: 15, maxAccel: 600 },

@@ -153,11 +153,13 @@ const yaBoLunPointsFirst: readonly TrackPoint[] = [
   [beats.takeoff + 0.10, [0, -3.8, 2.8], [0, -55, 0]],
   [beats.arriveSec, hoverFirst, [0, 0, 0]],
 ];
-// 瞬移出来带着一点往东南的冲势，0.16 秒刹住，悬着转向他；沉：往下一沉（预备）
-const dashExit = [1.2, -1.6, 0] as const;
+// 瞬移出来带着往东南的冲势（18 格/秒，原来 2 格/秒、0.16 秒就停住，出来以后原地转身像平移：用户 12-01「感觉人物就像平移一样」）：
+// 0.2 秒刹住、冲过悬二 1 格（略抬一点），再飘回悬二，沉：往下一沉（预备）。悬二、沉、各拍都没动
+const exitDir = [0.6, -0.8, 0] as const;
+const exitSpeed = 18, exitBrakeSec = 0.2, exitOvershoot = 1.0;
 const yaBoLunPointsSecond: readonly TrackPoint[] = [
-  [beats.移, addVec(hoverSecond, dashExit, -0.08), dashExit],
-  [beats.移 + 0.16, hoverSecond, [0, 0, 0]],
+  [beats.移, addVec(hoverSecond, exitDir, exitOvershoot - (exitSpeed * exitBrakeSec) / 2), addVec([0, 0, 0], exitDir, exitSpeed)],
+  [beats.移 + exitBrakeSec, addVec(addVec(hoverSecond, exitDir, exitOvershoot), [0, 0, 0.15]), [0, 0, 0]],
   [beats.sinkSec, hoverSecond, [0, 0, 0]],
   [beats.liftStart, [hoverSecond[0], hoverSecond[1], sinkDepth], [0, 0, 0]],
 ];
