@@ -320,3 +320,8 @@ minecraft:magenta_bed[facing=north,occupied=false,part=foot]
 minecraft:blue_bed[facing=north,occupied=false,part=foot]
 minecraft:purple_bed[facing=north,occupied=false,part=foot]
 minecraft:lime_bed[facing=north,occupied=false,part=foot]
+# 地形包里有、代码早就认的箱子（chest_textures）：夸克的远古木、绯红木箱子，冰火的幽灵箱子，Goety 的高脚箱；一种写一个状态，四个朝向 × 单个、左右半都导（12-02 加）
+quark:ancient_chest[facing=north,type=single,waterlogged=false]
+quark:crimson_chest[facing=north,type=single,waterlogged=false]
+iceandfire:ghost_chest[facing=north,type=single,waterlogged=false]
+goety:lofty_chest[facing=north,type=single,waterlogged=false]
