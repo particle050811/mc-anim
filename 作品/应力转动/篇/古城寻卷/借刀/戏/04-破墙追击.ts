@@ -8,7 +8,7 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
-import { add3, arcMoveTimed, dist3, lerpV, mixJoints, nearAngle, norm3, poseTrack, scale3, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, arcMoveTimed, dist3, lerpV, mixJoints, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { dollyShot, trackShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
@@ -170,18 +170,21 @@ export const beat: Beat = {
     // 她：黄叛眼里看下去（长焦），20 米外高台前沿，她站在一块羊毛上抬头看着他们
     { name: '她', t0: hpStopA + 0.3, t1: hpStopA + 1.55, cam: (t) => {
       const k = smoothstep01(win(t, hpStopA + 0.3, hpStopA + 1.55));
+      // 机位放在他脸前 0.6 米（放在眼睛那一点就在头模里面）
+      const tgt = add3(liFeet, [0, 0, 0.95]);
       const eye = add3(hpStopAt, [0, 0, 1.62]);
-      return { pos: eye, tgt: add3(liFeet, [0, 0, 0.95]), lens: lerp(85, 110, k) };
+      return { pos: add3(eye, scale3(norm3(sub3(tgt, eye)), 0.6)), tgt, lens: lerp(85, 110, k) };
     } },
     // 近她：她正面近景，平静地抬眼（刘心忠这时跟上来）
     { name: '近她', t0: hpStopA + 1.55, t1: castT0 + 0.25, cam: dollyShot(hpStopA + 1.55, castT0 + 0.25, { pos: add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 2.5)), [0, 0, 1.25]), tgt: add3(liFeet, [0, 0, 1.55]), lens: 40 }, { pos: add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 2.2)), [0, 0, 1.3]), tgt: add3(liFeet, [0, 0, 1.6]), lens: 44 }) },
     // 召：墙顶外侧半空、比他低一点往上看，他举杖，五只恼鬼一只只冒出来
     { name: '召', t0: castT0 + 0.25, t1: chargeT + 0.55, cam: dollyShot(castT0 + 0.25, chargeT + 0.55, { pos: add3(add3(liuFeetEnd, scale3(dHer, 3.0)), add3(scale3(rHer, -1.2), [0, 0, 0.5])), tgt: add3(liuEye, [0, 0, 0.6]), lens: 22 }, { pos: add3(add3(liuFeetEnd, scale3(dHer, 3.4)), add3(scale3(rHer, -1.4), [0, 0, 0.3])), tgt: add3(liuEye, [0, 0, 0.9]), lens: 21 }) },
-    // 扑：侧面半空看五只恼鬼从墙头扑下来，前面高台上的她抬头看着
+    // 扑：她右肩后往上看，五只恼鬼举着剑从墙头扑下来、越来越大
     { name: '扑', t0: chargeT + 0.55, t1: crouchT + 0.1, cam: (t) => {
       const swarm = scale3(vexSpawn.reduce((acc, _, i) => add3(acc, vexPathAt(i, t)), [0, 0, 0] as V3), 1 / VEX_N);
-      const mid = lerpV(vexSpawn[2].p, liFeet, 0.55) as V3;
-      return { pos: add3(add3(mid, scale3(rHer, -8.5)), [0, 0, 0.6]), tgt: lerpV(swarm, liChest, 0.45) as V3, lens: 22 };
+      const away = norm3([liFeet[0] - pursuers[0], liFeet[1] - pursuers[1], 0]);
+      const right: V3 = [away[1], -away[0], 0];
+      return { pos: add3(add3(liFeet, scale3(away, 1.3)), add3(scale3(right, -0.45), [0, 0, 1.55])), tgt: lerpV(swarm, add3(liFeet, [0, 0, 1.6]), 0.2) as V3, lens: 26 };
     } },
     // 迎：她身后贴着台面往上看，她压腿、一跃冲进扑下来的恼鬼堆，镜头跟着往上抬
     { name: '迎', t0: crouchT + 0.1, t1: 99, cam: (t) => {

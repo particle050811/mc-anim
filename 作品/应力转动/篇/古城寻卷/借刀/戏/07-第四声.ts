@@ -126,7 +126,6 @@ const bowFans = (a: number) => {
 
 export const times = { relA, hitA, stuckA, sensorOn, shriekA, shriek4Story, lineA, stepT0, endA };
 
-const hpHead = add3(hpFeet, [0, 0, 1.62]);
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -141,9 +140,7 @@ export const beat: Beat = {
     // 扇：弓前侧面近景，鼓风机虚影越转越快
     { name: '扇', t0: 0.75, t1: 1.3, cam: dollyShot(0.75, 1.3, { pos: add3(add3(tip, scale3(inDir, 0.5)), add3(scale3([inDir[1], -inDir[0], 0], 1.2), [0, 0, 0.15])), tgt: add3(tip, scale3(inDir, 0.25)), lens: 30 }, { pos: add3(add3(tip, scale3(inDir, 0.45)), add3(scale3([inDir[1], -inDir[0], 0], 1.05), [0, 0, 0.12])), tgt: add3(tip, scale3(inDir, 0.25)), lens: 34 }) },
     // 手：她腰间特写，手指扣住刀柄
-    { name: '手', t0: 1.3, t1: 1.85, cam: dollyShot(1.3, 1.85, { pos: add3(add3(P4, scale3(toHim, 1.2)), add3(scale3([toHim[1], -toHim[0], 0], 0.6), [0, 0, 0.9])), tgt: add3(P4, [0, 0, 0.95]), lens: 50 }, { pos: add3(add3(P4, scale3(toHim, 1.05)), add3(scale3([toHim[1], -toHim[0], 0], 0.55), [0, 0, 0.92])), tgt: add3(P4, [0, 0, 0.95]), lens: 56 }) },
-    // 眼：他眯眼
-    { name: '眼', t0: 1.85, t1: relA, cam: dollyShot(1.85, relA, { pos: add3(hpHead, add3(scale3(norm3(sub3(P4, hpFeet)), 1.1), [0, 0, -0.05])), tgt: hpHead, lens: 60 }, { pos: add3(hpHead, add3(scale3(norm3(sub3(P4, hpFeet)), 1.0), [0, 0, -0.05])), tgt: hpHead, lens: 64 }) },
+    { name: '手', t0: 1.3, t1: relA, cam: dollyShot(1.3, relA, { pos: add3(add3(P4, scale3(toHim, 1.2)), add3(scale3([toHim[1], -toHim[0], 0], 0.6), [0, 0, 0.9])), tgt: add3(P4, [0, 0, 0.95]), lens: 50 }, { pos: add3(add3(P4, scale3(toHim, 1.05)), add3(scale3([toHim[1], -toHim[0], 0], 0.55), [0, 0, 0.92])), tgt: add3(P4, [0, 0, 0.95]), lens: 56 }) },
     // 放：两人中间侧面看，箭一出手她就出刀往下一压，磕回去扎在他们脚边（停 6 帧）
     { name: '放', t0: relA, t1: stuckA + 0.08, cam: (a) => {
       const mid = lerpV(P4, hpFeet, 0.45) as V3;
