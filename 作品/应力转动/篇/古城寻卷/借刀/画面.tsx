@@ -15,7 +15,7 @@ import { Vex } from '@库/生物/恼鬼.tsx';
 import { Arrow } from '@库/物品/箭.tsx';
 import { bowTextureFor } from '@库/物品/弓.tsx';
 import { MaceInHand } from '@库/物品/重锤.tsx';
-import { HeldWarpStone } from '@库/物品/传送石.tsx';
+import { HeldWarpStone, teleportParticles, WARP, warpStoneUseParticles } from '@库/物品/传送石.tsx';
 import { CreeperHead } from '@库/特效/苦力怕迫击炮.tsx';
 import { MagicShield } from '@库/特效/护盾术.tsx';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
@@ -47,7 +47,7 @@ import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, t
 import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
 import { maceAngleOf } from './动作/姿势库.ts';
-import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
+import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { DamageNumberLayer, makePerspectiveCamera } from '@库/界面/伤害数字.tsx';
@@ -145,6 +145,16 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) 
 const allPoofs = allDeaths.flatMap((d, i) => deathPoof(d.at, d.width, d.height, d.story * 20, 77 + i).map((p) => ({ ...p, story: d.story })));
 const Poofs: React.FC<{ t: number }> = ({ t }) => {
   const spawns = allPoofs.filter((p) => p.story <= t && t < p.story + 3);
+  return spawns.length ? <VanillaParticles spawns={spawns} sec={t} /> : null;
+};
+
+// 传送石：按住 32 刻里手边、身边的粒子，按满那一刻脚下那一格放 128 个 portal（库/物品/传送石.tsx）。按故事刻放，前后 3 秒里的才算
+const allWarpSpawns = allWarps.flatMap((w) => {
+  const t0 = w.story * 20;
+  return [...warpStoneUseParticles(() => w.feet, w.look, t0, w.seed), ...teleportParticles(w.feet, t0 + WARP.holdTicks, w.seed + 1)];
+});
+const WarpParticles: React.FC<{ t: number }> = ({ t }) => {
+  const spawns = allWarpSpawns.filter((p) => p.刻 / 20 <= t && t < p.刻 / 20 + 3);
   return spawns.length ? <VanillaParticles spawns={spawns} sec={t} /> : null;
 };
 
@@ -293,6 +303,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
         <HitLayer t={t} fx={fx} />
         <Poofs t={t} />
+        <WarpParticles t={t} />
         <Crumbs t={t} />
         {/* 刀光、招架闪光的泛光（夜幕的 bloom 管线）由它画场景；扭曲在它画完以后扭（冲击扭曲.tsx 的挂法） */}
         <NightfallBloom />

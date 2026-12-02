@@ -16,6 +16,7 @@ import { beat as b09 } from './09-借刀.ts';
 import { beat as b10 } from './10-碎盾.ts';
 import { beat as b11 } from './11-羊毛罩.ts';
 import { beat as b12 } from './12-一锤.ts';
+import { beat as b13 } from './13-报丧.ts';
 
 // 还没排的段先放一个空镜（不进成片前都会换掉）
 const placeholder = (key: SegKey): Beat => {
@@ -29,7 +30,7 @@ const placeholder = (key: SegKey): Beat => {
   };
 };
 
-const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03, [b04.key]: b04, [b05.key]: b05, [b06.key]: b06, [b07.key]: b07, [b08.key]: b08, [b09.key]: b09, [b10.key]: b10, [b11.key]: b11, [b12.key]: b12 };
+const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03, [b04.key]: b04, [b05.key]: b05, [b06.key]: b06, [b07.key]: b07, [b08.key]: b08, [b09.key]: b09, [b10.key]: b10, [b11.key]: b11, [b12.key]: b12, [b13.key]: b13 };
 export const beats: Readonly<Record<SegKey, Beat>> = Object.fromEntries(segmentPlan.map((s) => [s.key, authored[s.key] ?? placeholder(s.key)])) as Record<SegKey, Beat>;
 for (const s of segmentPlan) if (beats[s.key].key !== s.key) throw new Error(`段 ${s.key} 挂的戏是 ${beats[s.key].key}`);
 
@@ -51,6 +52,7 @@ export const allPulses: Placed<PulseDef>[] = collect((b) => b.pulses);
 export const allDeaths = collect((b) => b.deaths);
 export const allCrumbs = collect((b) => b.crumbs);
 export const allDamage = collect((b) => b.damage);
+export const allWarps = collect((b) => b.warps);
 /** 音爆：蓄力开始、出手、打断都换成故事秒 */
 export const allBooms: (Placed<BoomDef> & { fireStory: number; cutStory?: number })[] = segmentPlan.flatMap((s) =>
   (beats[s.key].booms ?? []).map((b) => ({ ...b, story: storyOf(s.key, b.t), fireStory: storyOf(s.key, b.fire ?? b.t + 1.7), cutStory: b.cut === undefined ? undefined : storyOf(s.key, b.cut), seg: s.key as SegKey })),

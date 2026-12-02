@@ -70,6 +70,9 @@ export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
 /** 音爆：t 蓄力开始（动作秒，监守者的 音爆 动作从这一刻播）、fire 出手（默认 +1.7 = 原版第 34 刻）、origin 出手时胸口（场景坐标，定线的方向）、target 打到的点；
  *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手 */
 export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number };
+/** 用传送石（Waystones）：t 开始按住（动作秒），按满 32 刻传走（人从那一刻起画 hidden）；feet 脚底、look 视线方向（场景坐标）。
+ *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx */
+export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
 export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
 /** 黄叛弓前的鼓风机虚影（画面换成 古城战局/弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
@@ -110,6 +113,7 @@ export type Beat = {
   /** 生物死了：原版死后 1 秒（20 刻）在碰撞箱里冒 20 个 poof（at 脚底，宽高是碰撞箱） */
   deaths?: readonly { t: number; at: V3; width: number; height: number }[];
   booms?: readonly BoomDef[];
+  warps?: readonly WarpDef[];
   /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久 */
   crumbs?: readonly { t: number; at: V3; durationSec: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
