@@ -186,6 +186,10 @@ describe('区段网格', () => {
     expect(blockProps.full[picked]).toBe(1);
     expect(faceTable[picked]!.length).toBe(faceTable[random]!.length);
   });
+  it('查方块状态：属性值按小写对（DH 的 LOD 库把枚举写成大写），表里没有的属性不看', () => {
+    expect(voxelFromState('test:slab[type=TOP,waterlogged=false]')).toBe(voxelFromState('test:slab[type=top]'));
+    expect(voxelFromState('test:slab[type=top]')).not.toBe(voxelFromState('test:slab[type=bottom]'));
+  });
   it('写死候选：pinState 照给的坐标挑好写成「状态#n」，读回来是那个候选，网格照它画、不再按新位置挑', () => {
     const random = voxelFromState('test:random')!;
     for (const [x, y, z] of [[-87, 96, -482], [1, 2, 3], [5, 7, 9], [-3, 0, 11]] as const) {

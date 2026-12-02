@@ -75,10 +75,68 @@ GIANT_LOADER = "twilightforest:giant_block"
 GIANT_MAGIC = {"down": (0, 0, 2), "north": (0, 1, 0), "south": (0, 1, 0), "west": (0, 1, -1), "east": (0, 1, -1), "up": (0, 0, -1)}
 FACE_ORDINAL = {"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 # 方块实体渲染器（BER）画的方块：blockstates 里只有粒子贴图、没有元素。面照游戏录的（录方块实体面.py → 方块实体面.json），不按 ModelPart 自己推；
-# 贴图是实体贴图，每张面用到的那块抠成一张 16×16（texture_crop）。现在有箱子一族（ChestRenderer：原版、陷阱箱、暮色八种木箱、夸克各木种，几何一样只换贴图）
+# 贴图是实体贴图，每张面用到的那块抠成一张 16×16（texture_crop）。现在有箱子一族（ChestRenderer：原版、陷阱箱、暮色八种木箱、夸克各木种，几何一样只换贴图），
+# 和逐个状态录的告示牌、旗帜、头颅、床、暮色的蝉（只录了一种木头、一种颜色、骷髅头，见 录方块实体面.py 的 placements）
 BER_FACES = Path(__file__).with_name("方块实体面.json")
 HFACING = ("north", "east", "south", "west")   # 录的面绕 y 轴转一次 (x, z) → (16 − z, x)，facing 照这个顺序往后挪一个
 TF_CHEST_DIRS = {"twilight_oak": "twilight", "canopy": "canopy", "mangrove": "mangrove", "dark": "darkwood", "time": "time", "transformation": "trans", "mining": "mining", "sorting": "sort"}
+
+
+# 逐个状态录的（方块实体面.json 的 状态）：表里的键只带画法有关的属性，不带 waterlogged、occupied（床有没有人睡），网格照属性对得上（真实方块表.ts 的 voxelFromState）
+BER_IGNORED_PROPS = ("waterlogged", "occupied")
+
+
+def ber_key_props(props):
+    return {k: v for k, v in props.items() if k not in BER_IGNORED_PROPS}
+
+
+# 逐个状态的只录了一种（橡木告示牌、红床、骷髅头）：别的木头、颜色、头颅几何一样，只换实体贴图。僵尸头多一层帽子、猪灵头、龙头模型不一样，不套
+SIGN_WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
+BED_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+SKULL_TEXTURES = {"skeleton": "minecraft:entity/skeleton/skeleton", "wither_skeleton": "minecraft:entity/skeleton/wither_skeleton", "creeper": "minecraft:entity/creeper/creeper"}
+# 旗帜：游戏先画 banner_base，旗面再盖一层乘了底色的 banner/base（BannerRenderer.renderPatterns，底色是方块 id 里的颜色，图案在方块实体数据里、不画）。
+# 两张图旗面那块（u < 42、v < 41；杆、横梁在外面）像素一样，所以录的白旗帜的旗面标成染色、染成底色就和游戏一样。颜色是 DyeColor 的 textureDiffuseColor（1.20.1 反编译核过）
+BANNER_DYES = {"white": "#f9fffe", "orange": "#f9801d", "magenta": "#c74ebd", "light_blue": "#3ab3da", "yellow": "#fed83d", "lime": "#80c71f", "pink": "#f38baa", "gray": "#474f52",
+               "light_gray": "#9d9d97", "cyan": "#169c9c", "purple": "#8932b8", "blue": "#3c44aa", "brown": "#835432", "green": "#5e7c16", "red": "#b02e26", "black": "#1d1d21"}
+BANNER_FLAG = ("minecraft:entity/banner_base", 42, 41)
+
+
+def ber_template(name):
+    """方块 id → (录了的那个方块 id, {录的贴图: 换成的贴图})；本身就录了的、套不上的返回 (name, {})"""
+    ns, n = name.split(":")
+    if ns != "minecraft": return name, {}
+    m = re.fullmatch(r"(\w+?)_(wall_)?sign", n)
+    if m and m.group(1) in SIGN_WOODS: return f"minecraft:oak_{m.group(2) or ''}sign", {"minecraft:entity/signs/oak": f"minecraft:entity/signs/{m.group(1)}"}
+    m = re.fullmatch(r"(\w+)_bed", n)
+    if m and m.group(1) in BED_COLORS: return "minecraft:red_bed", {"minecraft:entity/bed/red": f"minecraft:entity/bed/{m.group(1)}"}
+    m = re.fullmatch(r"(\w+?)_(wall_)?(skull|head)", n)
+    if m and m.group(1) in SKULL_TEXTURES: return f"minecraft:skeleton_{m.group(2) or ''}skull", {SKULL_TEXTURES["skeleton"]: SKULL_TEXTURES[m.group(1)]}
+    m = re.fullmatch(r"(\w+?)_(wall_)?banner", n)
+    if m and m.group(1) in BANNER_DYES: return f"minecraft:white_{m.group(2) or ''}banner", {}
+    return name, {}
+
+
+def ber_tint(name):
+    """BER 方块的定值染色和哪些面染：(颜色, 面是否染(贴图, 面)) ；不染返回 None。现在只有旗帜的旗面（见 BANNER_DYES）"""
+    ns, n = name.split(":")
+    m = re.fullmatch(r"(\w+?)_(wall_)?banner", n) if ns == "minecraft" else None
+    if not (m and m.group(1) in BANNER_DYES): return None
+    tex, u1, v1 = BANNER_FLAG
+    return BANNER_DYES[m.group(1)], lambda t, quad: t == tex and max(v[3] for v in quad) <= u1 + 1e-6 and max(v[4] for v in quad) <= v1 + 1e-6
+
+
+def ber_state_of(states, name, props):
+    """来源里的一个状态对上录的哪一个（画法有关的属性都一样；没录这个方块的照 ber_template 套录了的、换贴图）：[(贴图, 贴图尺寸, 面)…]，没有返回 None"""
+    want = ber_key_props(props)
+    base, swap = ber_template(name)
+    for st, rec in states.items():
+        n, p = parse(st)
+        if n == base and ber_key_props(p) == want: return [[swap.get(t, t), size, q] for t, size, q in rec]   # 换上的贴图原版和录的那张一样大，texture_crop 照样核
+    return None
+
+
+def ber_recorded_ids(states):
+    return {parse(st)[0] for st in states}
 
 
 def chest_textures(name):
@@ -273,6 +331,7 @@ class BlockTable:
         self.part_cache = {}
         self.ff_cache = {}
         self.ber = None
+        self.crop_px = None   # 抠出来的实体贴图块：像素 → 贴图号（texture_crop）
         if base:
             table, strip = base
             if strip.width != 16 or strip.height != 16 * len(table["贴图"]): sys.exit(f"旧图集 {strip.size} 和旧表的贴图数 {len(table['贴图'])} 对不上（要 16×16 竖排的原版分辨率图集，不是材质包换过的）")
@@ -303,7 +362,8 @@ class BlockTable:
         return self.tex_idx[key]
 
     def texture_crop(self, key, box, size):
-        """实体贴图 key 里 box = (u0, v0, 宽, 高)（贴图像素，按录的时候的贴图尺寸 size）那块抠成一张 16×16：放左上角，右边、下边照最外一行一列补满（远处取 mip 不混进别的像素）"""
+        """实体贴图 key 里 box = (u0, v0, 宽, 高)（贴图像素，按录的时候的贴图尺寸 size；None = 独立贴图，就是 jar 里的原图）那块抠成一张 16×16：
+        放左上角，右边、下边照最外一行一列补满（远处取 mip 不混进别的像素）"""
         u0, v0, w, h = box
         ck = f"{key}@{u0},{v0},{w},{h}"
         if ck in self.tex_idx: return self.tex_idx[ck]
@@ -311,12 +371,19 @@ class BlockTable:
         raw = self.rp.read(f"assets/{ns}/textures/{path}.png")
         if raw is None: return None
         im = Image.open(io.BytesIO(raw)).convert("RGBA")
-        if list(im.size) != list(size): sys.exit(f"{key} 是 {im.size}，方块实体面.json 录的时候是 {size}（换了分辨率的实体贴图还没做）")
+        if size is not None and list(im.size) != list(size): sys.exit(f"{key} 是 {im.size}，方块实体面.json 录的时候是 {size}（换了分辨率的实体贴图还没做）")
         if w > 16 or h > 16: sys.exit(f"{key} 的一张面用了 {w}×{h} 像素，超过一格贴图")
         tile = Image.new("RGBA", (16, 16))
         tile.paste(im.crop((u0, v0, u0 + w, v0 + h)), (0, 0))
         for x in range(w, 16): tile.paste(tile.crop((w - 1, 0, w, h)), (x, 0))
         for y in range(h, 16): tile.paste(tile.crop((0, h - 1, 16, h)), (0, y))
+        # 像素一样的块共用一张：换贴图的一族（床的腿、木架、枕头各色一样）不重复占图集（贴图号只有 12 位）
+        if self.crop_px is None: self.crop_px = {im.tobytes(): i for i, (k, im) in enumerate(self.tex) if "@" in k}
+        px = tile.tobytes()
+        if px in self.crop_px:
+            self.tex_idx[ck] = self.crop_px[px]
+            return self.tex_idx[ck]
+        self.crop_px[px] = len(self.tex)
         self.tex_idx[ck] = len(self.tex)
         self.tex.append((ck, tile))
         min_a, has_semi = _alpha_info(tile)
@@ -324,35 +391,70 @@ class BlockTable:
         self.tex_semi.append(has_semi)
         return self.tex_idx[ck]
 
+    def ber_data(self):
+        if self.ber is None: self.ber = json.loads(BER_FACES.read_text(encoding="utf-8"))
+        return self.ber
+
+    def ber_quad_faces(self, tex, size, quad, turns=0, tinted=False):
+        """录的一张面（游戏坐标、实体贴图像素，见 录方块实体面.py）→ 表里的面：绕 y 轴转 turns 次，用到的贴图那块抠成一格。
+        一格贴图只有 16 像素：跨得更宽的（告示牌板子 24、旗面 20 × 40）在面内按格切成几张，每张取自己那块"""
+        pts = [(v[0], v[1], v[2]) for v in quad]
+        for _ in range(turns): pts = [(16 - z, y, x) for x, y, z in pts]
+        uvs = [(v[3], v[4]) for v in quad]
+        span = lambda a, b: (abs(uvs[b][0] - uvs[a][0]), abs(uvs[b][1] - uvs[a][1]))
+        es, et = span(0, 1), span(0, 3)   # 沿四角 0→1、0→3 两个方向 uv 各跨多少
+        ns = nt = 1
+        while es[0] / ns + et[0] / nt > 16 + 1e-6 or es[1] / ns + et[1] / nt > 16 + 1e-6:
+            if max(es) / ns >= max(et) / nt: ns += 1
+            else: nt += 1
+        lerp = lambda a, b, k: tuple(x + (y - x) * k for x, y in zip(a, b))
+        def at(vals, u, w):   # 四角双线性：0 (0,0) 1 (1,0) 2 (1,1) 3 (0,1)
+            return lerp(lerp(vals[0], vals[1], u), lerp(vals[3], vals[2], u), w)
+        out, alpha = [], 255
+        for a in range(ns):
+            for b in range(nt):
+                cs = [(a / ns, b / nt), ((a + 1) / ns, b / nt), ((a + 1) / ns, (b + 1) / nt), (a / ns, (b + 1) / nt)]
+                sp = [at(pts, u, w) for u, w in cs]
+                suv = [at(uvs, u, w) for u, w in cs]
+                u0, v0 = math.floor(min(x for x, _ in suv) + 1e-6), math.floor(min(y for _, y in suv) + 1e-6)
+                u1, v1 = math.ceil(max(x for x, _ in suv) - 1e-6), math.ceil(max(y for _, y in suv) - 1e-6)
+                ti = self.texture_crop(tex, (u0, v0, u1 - u0, v1 - v0), size)
+                if ti is None: return None, 0
+                alpha = min(alpha, self.tex_a[ti])
+                # 场景坐标（x 东、y 北、z 上）；四角倒过来：游戏从外面看逆时针，表里是顺时针（网格.ts 再倒回来）
+                sc = [(x, 16 - z, y) for x, y, z in reversed(sp)]
+                uv = [(x - u0, y - v0) for x, y in reversed(suv)]
+                d1 = [sc[1][k] - sc[0][k] for k in range(3)]
+                d2 = [sc[2][k] - sc[0][k] for k in range(3)]
+                n = (-(d1[1] * d2[2] - d1[2] * d2[1]), -(d1[2] * d2[0] - d1[0] * d2[2]), -(d1[0] * d2[1] - d1[1] * d2[0]))   # 顺时针，叉积朝里，取反
+                ln = math.sqrt(sum(c * c for c in n)) or 1
+                dirn = DIRS.get(tuple(round(c / ln) for c in n), "") if max(abs(c) / ln for c in n) > 0.999 else ""
+                # 明暗 0：BER 的面游戏里不按方块的朝向压暗（顶点色是白的，和导出网格里录的一样）
+                out.append([dirn, "", ti, -1, 1 if tinted else 0, 0] + [q(c) for p in sc for c in p] + [q(c) for p in uv for c in p])
+        return out, alpha
+
     def ber_block(self, name, props):
-        """BER 画的方块（见 BER_FACES 前的说明）：照录的面出 block() 那样的条目；不是这类返回 None"""
+        """BER 画的方块（见 BER_FACES 前的说明）：照录的面出 block() 那样的条目；不是这类返回 None。
+        箱子一族按 facing 转、换各模组的贴图；别的（方块实体面.json 的 状态）照录的那个状态出，套录的换贴图（ber_template），旗帜的旗面染底色（ber_tint）"""
         tex = chest_textures(name)
-        if not tex: return None
-        if self.ber is None: self.ber = json.loads(BER_FACES.read_text(encoding="utf-8"))["模型"]
-        kind = props.get("type", "single")
-        model = self.ber["箱子"][kind]
-        k = (HFACING.index(props.get("facing", "north")) - HFACING.index(model["朝向"])) % 4
+        if tex:
+            kind = props.get("type", "single")
+            model = self.ber_data()["模型"]["箱子"][kind]
+            k = (HFACING.index(props.get("facing", "north")) - HFACING.index(model["朝向"])) % 4
+            quads = [(tex[kind], model["贴图尺寸"], quad) for quad in model["面"]]
+        else:
+            rec = ber_state_of(self.ber_data()["状态"], name, props)
+            if rec is None: return None
+            k, quads = 0, rec
+        tint = ber_tint(name)
         faces, alpha = [], 255
-        for quad in model["面"]:
-            pts = [(v[0], v[1], v[2]) for v in quad]
-            for _ in range(k): pts = [(16 - z, y, x) for x, y, z in pts]
-            us, vs = [v[3] for v in quad], [v[4] for v in quad]
-            u0, v0 = math.floor(min(us)), math.floor(min(vs))
-            ti = self.texture_crop(tex[kind], (u0, v0, math.ceil(max(us)) - u0, math.ceil(max(vs)) - v0), model["贴图尺寸"])
-            if ti is None: return None
-            alpha = min(alpha, self.tex_a[ti])
-            # 场景坐标（x 东、y 北、z 上）；四角倒过来：游戏从外面看逆时针，表里是顺时针（网格.ts 再倒回来）
-            sc = [(x, 16 - z, y) for x, y, z in reversed(pts)]
-            uv = [(v[3] - u0, v[4] - v0) for v in reversed(quad)]
-            a = [sc[1][i] - sc[0][i] for i in range(3)]
-            b = [sc[2][i] - sc[0][i] for i in range(3)]
-            n = (-(a[1] * b[2] - a[2] * b[1]), -(a[2] * b[0] - a[0] * b[2]), -(a[0] * b[1] - a[1] * b[0]))   # 顺时针，叉积朝里，取反
-            ln = math.sqrt(sum(c * c for c in n)) or 1
-            dirn = DIRS.get(tuple(round(c / ln) for c in n), "") if max(abs(c) / ln for c in n) > 0.999 else ""
-            # 明暗 0：BER 的面游戏里不按方块的朝向压暗（顶点色是白的，和导出网格里录的一样）
-            faces.append([dirn, "", ti, -1, 0, 0] + [q(c) for p in sc for c in p] + [q(c) for p in uv for c in p])
-        # 不是整格、碰撞箱也不是整格；游戏里 BER 不做环境光遮蔽
-        return {"类": "solid" if alpha == 255 else "cutout", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": None, "面": [faces], "变体": None, "uvlock": False}
+        for t, size, quad in quads:
+            fs, a = self.ber_quad_faces(t, size, quad, k, bool(tint and tint[1](t, quad)))
+            if fs is None: return None
+            faces += fs
+            alpha = min(alpha, a)
+        # 不是整格、碰撞箱也不是整格；游戏里 BER 不做环境光遮蔽。类别同 block()：最透的一张贴图有透明到一半以下的就镂空
+        return {"类": "cutout" if alpha < 128 else "solid", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": tint[0] if tint else None, "面": [faces], "变体": None, "uvlock": False}
 
     def blockstate(self, name):
         ns, n = name.split(":")
@@ -837,6 +939,10 @@ class Chooser:
         if self.T.force_field_model(name): return [state_name(name, dict(zip(FF_PRIMARY, c))) for c in itertools.product(("false", "true"), repeat=6)]
         # 箱子一族（BER 画的，blockstates 里没有变体）：四个朝向 × 单个、左半、右半都导，朝北的单个排第一
         if chest_textures(name): return [state_name(name, {"facing": f, "type": t}) for f in HFACING for t in ("single", "left", "right")]
+        # 逐个状态录的 BER 方块（和套它换贴图的）：录了的状态都导，照录的先后
+        base = ber_template(name)[0]
+        recorded = [state_name(name, ber_key_props(p)) for n, p in (parse(st) for st in self.T.ber_data()["状态"]) if n == base]
+        if recorded: return recorded
         kind, d = self.info(name)
         if kind == "variants": return [f"{name}[{k}]" if k else name for k in (d if len(d) <= 4 else d[:1])]
         if kind == "multipart":
@@ -852,6 +958,7 @@ class Chooser:
         if self.T.force_field_model(name): return state_name(name, {k: pd.get(k, "false") for k in FF_PRIMARY})
         # 箱子一族：键带 facing、type（不带 waterlogged），engine/voxel/真实方块表.ts 的 voxelFromState 照属性对得上
         if chest_textures(name): return state_name(name, {"facing": pd.get("facing", "north"), "type": pd.get("type", "single")})
+        if ber_template(name)[0] in ber_recorded_ids(self.T.ber_data()["状态"]): return state_name(name, ber_key_props(pd))
         if kind == "variants":
             k = next((k for k in d if all(pd.get(a) == b for a, b in (c.split("=") for c in k.split(",") if c))), None)
             return None if k is None else f"{name}[{k}]" if k else name

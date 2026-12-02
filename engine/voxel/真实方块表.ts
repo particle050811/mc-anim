@@ -76,7 +76,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     const cand = statesById.get(id);
     voxel = 0;
     if (cand) {
-      const want = parseProps(state);
+      // 属性值按小写对：DH 的 LOD 库把有的枚举写成大写（type=SINGLE、face=WALL、attachment=FLOOR），游戏的键都是小写
+      const want = parseProps(state).map(([propKey, propValue]) => [propKey, propValue.toLowerCase()] as [string, string]);
       const hit = cand.find((i) => {
         const have = new Map(parseProps(blockNames[i]));
         return want.every(([propKey, propValue]) => !have.has(propKey) || have.get(propKey) === propValue);
