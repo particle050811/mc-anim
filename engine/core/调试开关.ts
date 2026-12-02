@@ -276,6 +276,7 @@ export const debugSwitches = [
   off('云风', 'Photon 云（应力转动的 engine/light/大气/云.ts）的风：停住回到 11-23 以前的 world_age = 0，云、云影、水面倒影里的云都不随时间动；着色器和停风时逐字一样', ['engine/light/大气/云.ts']),
   off('航线定级', '登记了航线的飞行镜头不按航线定级，回到每帧按画质门槛现选（用户 11-17 定航线定级之前的做法）', ['engine/voxel/选区段.ts'], { fullTerrain: true }),
   off('粒子', 'ParticleQuads 画的实例化粒子面片（方块碎屑、粉尘、气流这类）', ['库/特效/粒子面片.tsx'], { note: '振动、尖啸声波这类自己建面片的特效不管' }),
+  off('冲击扭曲', 'ShockDistortion 的屏幕空间扭曲（冲击球、冲击环、音爆的空气管子）：场景照画，不扭', ['库/特效/冲击扭曲.tsx']),
   off('阴影', '地形投影', ['engine/voxel/'], { pending: voxelPending, note: voxelNote }),
   off('AO', '屏幕 AO', ['engine/voxel/屏幕AO.tsx'], { pending: voxelPending, note: voxelNote }),
   off('台阶并色', '台阶并色', ['engine/voxel/材质.ts'], { pending: voxelPending, note: voxelNote }),
