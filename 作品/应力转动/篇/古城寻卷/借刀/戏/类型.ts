@@ -74,7 +74,8 @@ export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘�
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
 export type HudState = {
   tomeTip?: { text: string; visibility: number };
-  jade?: { hp: number; maxHp: number; visibility: number };
+  /** Jade 看监守者的信息框（屏幕顶边正中）：引线从 anchor（场景坐标，一般是胸口）连上去，line 是引线长出来的进度 0～1 */
+  jade?: { hp: number; maxHp: number; visibility: number; anchor: V3; line: number };
 };
 
 export type Beat = {

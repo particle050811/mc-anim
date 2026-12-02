@@ -42,9 +42,12 @@ import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState } from './戏/类型.ts';
 import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
-import { allCrumbs, allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
+import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
+import { DamageNumberLayer, makePerspectiveCamera } from '@库/界面/伤害数字.tsx';
+import { JadeLeaderLine, JadeTooltip, jadeBoxHeight, jadeLineScalePerWidth, jadeScalePerWidth } from '@库/界面/Jade.tsx';
+import { sceneToThree } from '@engine/core/three换算.ts';
 import { chestUiAt } from './界面.ts';
 
 /** 这一段、动作秒 a 用哪一镜 */
@@ -208,6 +211,31 @@ const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: numbe
   );
 };
 
+// 画面上的字：伤害数字（汇流来世，定在世界里，30 刻）、Jade 信息框（屏幕顶边正中，引线从监守者身上连上去）。用画布同一个机位（含震屏）投
+const HudLayer: React.FC<{ beat: Beat; a: number; t: number; cam: Cam; width: number; height: number }> = ({ beat, a, t, cam, width, height }) => {
+  const nums = allDamage.filter((d) => t >= d.story && t < d.story + 1.5);
+  const jade = beat.hud?.(a)?.jade;
+  if (!nums.length && !(jade && jade.visibility > 0)) return null;
+  const camera = makePerspectiveCamera(cam.lens, sceneToThree(cam.pos), sceneToThree(cam.tgt), width, height);
+  const s = jadeScalePerWidth * width;
+  let from: [number, number] | undefined;
+  if (jade) {
+    const ndc = sceneToThree(jade.anchor).project(camera);
+    from = [((ndc.x + 1) / 2) * width, ((1 - ndc.y) / 2) * height];
+  }
+  return (
+    <AbsoluteFill style={{ pointerEvents: 'none' }}>
+      {nums.length > 0 && <DamageNumberLayer camera={camera} width={width} height={height} numbers={nums.map((d) => ({ damage: d.amount, crit: d.crit ?? false, anchor: sceneToThree(d.at), ticks: (t - d.story) * 20 }))} />}
+      {jade && from && jade.visibility > 0 && (
+        <div style={{ opacity: jade.visibility }}>
+          <JadeLeaderLine from={from} toY={jadeBoxHeight * s} s={jadeLineScalePerWidth * width} progress={jade.line} />
+          <JadeTooltip entity={{ name: '监守者', health: jade.hp, maxHealth: jade.maxHp, mod: 'Minecraft' }} s={s} cx={width / 2} visibility={1} />
+        </div>
+      )}
+    </AbsoluteFill>
+  );
+};
+
 export const StoryPicture: React.FC<{ t: number; width: number; height: number }> = ({ t, width, height }) => {
   const { key, local } = segmentAt(t);
   const beat = beats[key];
@@ -243,6 +271,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         <ShockDistortion sec={t} shocks={fx.flatMap((f) => f.shocks)} drawsScene={false} />
       </AncientCity4xCanvas>
       <ChestUiLayer t={t} cam={cam} width={width} height={height} />
+      <HudLayer beat={beat} a={a} t={t} cam={cam} width={width} height={height} />
     </AbsoluteFill>
   );
 };
