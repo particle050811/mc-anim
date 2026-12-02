@@ -214,13 +214,54 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       }
   }
   const textureGlow = textureGlowMax.map((g, t) => (textureVanillaDark[t] ? 0 : g));
+  // 着色器里挑的随机模型（材质.ts 的 exactVariantGlsl）：整块实心、各候选的面只差贴图和 uv 的转法（石头正反、地狱岩朝向、暮色木板换贴图……），
+  // 网格照第一个候选建、照常合并，片元按格子的游戏坐标挑候选换贴图、转 uv；每个候选一套另建面会把合并打散，第 0 级面数 ×3、建网格 ×3～4（12-01 量的）。
+  // 别的（巨型方块、非整块、镂空）还是网格逐块挑。shaderSet[真方块号] = 套号 + 1（0 = 不走着色器）；
+  // shaderRows：一套一行，第 0 格 (模式, 个数, 0, 0)，候选 n 占第 1 + 2n、2 + 2n 格 (累计权重, d0, d1, d2) (d3, d4, d5, 0)，d朝向 = 贴图号 + 4096 × 转法
+  const shaderSet = new Int32Array(tableSize);
+  const shaderRows: number[][] = [];
+  const shaderRowIds = new Map<string, number>();
+  const shaderMaxCount = 16;
+  const shaderRowWidth = 1 + 2 * shaderMaxCount;
+  for (let voxel = 1; voxel < tableSize; voxel++) {
+    const count = variantCount[voxel]!;
+    if (!count || count > shaderMaxCount || variantMode[voxel] === 2 || CLS[voxel] !== 0 || PLANT[voxel] || LEAF[voxel]) continue;
+    const from = variantFrom[voxel]!;
+    const perDir = faceDirTable(FACES[voxel]!);
+    if (!perDir) continue;
+    const row = [variantMode[voxel]!, count, 0, 0];
+    let ok = true;
+    for (let n = 0; n < count && ok; n++) {
+      const cand = FACES[tableSize + from + n]!;
+      const candDir = faceDirTable(cand);
+      const d = [0, 0, 0, 0, 0, 0];
+      if (!candDir || cand.length !== FACES[voxel]!.length) { ok = false; break; }
+      for (let dir = 0; dir < 6 && ok; dir++) {
+        const b = perDir[dir]!, c = candDir[dir]!;
+        if ((b < 0) !== (c < 0)) ok = false;
+        if (b < 0 || !ok) continue;
+        const code = sameFaceUpToUv(FACES[voxel]!, b, cand, c);
+        if (code < 0 || textureGlow[FACES[voxel]![b + 2]!] !== textureGlow[cand[c + 2]!]) ok = false;
+        else d[dir] = cand[c + 2]! + 4096 * code;
+      }
+      row.push(variantWeightEnd[from + n]!, d[0]!, d[1]!, d[2]!, d[3]!, d[4]!, d[5]!, 0);
+    }
+    if (!ok) continue;
+    const rowKey = row.join(',');
+    let id = shaderRowIds.get(rowKey);
+    if (id === undefined) shaderRowIds.set(rowKey, (id = shaderRows.push(row) - 1));
+    shaderSet[voxel] = id + 1;
+  }
+  const shaderData = new Float32Array(Math.max(1, shaderRows.length) * shaderRowWidth * 4);
+  shaderRows.forEach((row, r) => shaderData.set(row, r * shaderRowWidth * 4));
+  const variantShader = { data: shaderData, width: shaderRowWidth, height: Math.max(1, shaderRows.length) };
   const blockProps = { full: FULL, occlusion: OCC, leaf: LEAF, 光: AO, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT, cross: CROSS, opaque: OPAQ, glow: GLOW };
   const voxelCount = tableSize;
   const faceTable: readonly Float32Array[] = FACES;
   const textureNames: readonly string[] = DATA.贴图;
   const isLeaves = (v: number) => LEAF[v] === 1;
   const isFullCube = (v: number) => FULL[v] === 1;
-  const variants = { base: variantBase, count: variantCount };
+  const variants = { base: variantBase, count: variantCount, shaderSet };
 
   // ---------- 群系染色 ----------
   const biomeNames = biomeIds;
@@ -250,7 +291,47 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     const leafColor = foliageColor(biome, x, z);
     return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
   };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant };
+  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader };
+};
+
+// 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null
+const faceDirTable = (faces: Float32Array) => {
+  const at = [-1, -1, -1, -1, -1, -1];
+  for (let base = 0; base < faces.length; base += faceStride) {
+    const dir = faces[base]!;
+    if (dir >= 6 || !faces[base + 29] || at[dir]! >= 0) return null;
+    for (let t = 18; t < 26; t++) if (faces[base + t] !== 0 && faces[base + t] !== 1) return null;
+    at[dir] = base;
+  }
+  return at;
+};
+// 转法：g = f；1 位交换 xy，2 位 x 翻成 1 − x，4 位 y 翻成 1 − y（材质.ts 照这个转）
+const turnUv = (u: number, v: number, code: number) => {
+  let x = code & 1 ? v : u, y = code & 1 ? u : v;
+  if (code & 2) x = 1 - x;
+  if (code & 4) y = 1 - y;
+  return [x, y] as const;
+};
+// 两张面除了贴图号和 uv 都一样（剔面、叠加层、染不染、明暗、四个角的位置），候选的 uv 是第一个候选的转过来 → 转法 0～7，否则 −1
+const sameFaceUpToUv = (a: Float32Array, ai: number, b: Float32Array, bi: number) => {
+  for (const t of [1, 3, 4, 5]) if (a[ai + t] !== b[bi + t]) return -1;
+  const match: number[] = [];
+  for (let p = 0; p < 4; p++) {
+    let hit = -1;
+    for (let q = 0; q < 4; q++)
+      if (a[ai + 6 + p * 3] === b[bi + 6 + q * 3] && a[ai + 7 + p * 3] === b[bi + 7 + q * 3] && a[ai + 8 + p * 3] === b[bi + 8 + q * 3]) hit = q;
+    if (hit < 0) return -1;
+    match.push(hit);
+  }
+  for (let code = 0; code < 8; code++) {
+    let ok = true;
+    for (let p = 0; p < 4 && ok; p++) {
+      const [x, y] = turnUv(a[ai + 18 + p * 2]!, a[ai + 19 + p * 2]!, code);
+      if (x !== b[bi + 18 + match[p]! * 2] || y !== b[bi + 19 + match[p]! * 2]) ok = false;
+    }
+    if (ok) return code;
+  }
+  return -1;
 };
 export type BlockTable = ReturnType<typeof buildBlockTable>;
 export const defaultBlockTable = buildBlockTable(raw as unknown as BlockTableData);

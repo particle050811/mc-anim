@@ -35,7 +35,8 @@ import { orderInGroup } from '../core/稳定排序.ts';
 import { blockAtlas, blockAtlasGlsl } from './真实方块图集.ts';
 import { posScale, groupCount, skirtGroupStart, type FaceGroup } from './网格.ts';
 import { uploadVertices, vertexAttribute, returnBuffer, type VertexArray } from './容器池.ts';
-import { sectionDisplacement, displacementDecl, displaceVertex, quadIndices } from './批绘制.ts';
+import { sectionDisplacement, sectionGame, displacementDecl, displaceVertex, quadIndices } from './批绘制.ts';
+import { defaultBlockTable } from './真实方块表.ts';
 import { patchWaterShader } from './水面.ts';
 import { patchLeafShader, tintedLeafExpr } from '../light/树叶透光.ts';
 import { lightVolumeOn, lightVolumeKey, patchLightVolume, registerLightVolumeMaterial } from '../light/光体着色.ts';
@@ -62,7 +63,8 @@ ${blockAtlasGlsl()}`;
 // 多级纹理级别按图集的格边长算（原版 16 → 0～4 级；材质包 32x 的高清图集 32 → 0～5 级），最粗一级是 1×1 的平均色。
 // 模板里「第 4 级」的说明是 16 时的：模板里的字会进着色器源码，改了默认画面的着色器就和以前不是同一份
 // 两面（只花草）：背面单面的丢掉（同原来剔背面），两面的按顶点里记的 S 把 u 翻回背面原来的贴图（网格.ts 的 两面）
-const fragMap = (cutout: boolean, twoSided: boolean, cell = blockAtlas().cell, top = Math.log2(cell)) => `
+// 随机模型（只实心）：顶点里标了的面按这一格的游戏坐标挑候选，换贴图、转 uv（exactVariantGlsl）
+const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, cell = blockAtlas().cell, top = Math.log2(cell)) => `
   {
     float fl = floor(vTex.x / 4096.0 + 0.001);
     float layer = vTex.x - fl * 4096.0;
@@ -84,7 +86,7 @@ const fragMap = (cutout: boolean, twoSided: boolean, cell = blockAtlas().cell, t
       vec2 c = f - 0.5;
       c = h < 0.25 ? c : h < 0.5 ? vec2(-c.y, c.x) : h < 0.75 ? -c : vec2(c.y, -c.x);
       f = clamp(c + 0.5, 0.0, 0.9999);
-    }
+    }${exact ? '\n    if (vVar > 0.5) exactVariant(layer, f);' : ''}
     vec2 auv = atlasUv(layer, f);
     vec4 t = textureLod(blockAtlas, auv, lod);
     // 高光按贴图花纹压（见 高光随贴图）：这一点的亮度 ÷ 整张贴图的平均亮度（多级纹理第 4 级 1×1 就是平均），平均下来还是 1
@@ -114,6 +116,84 @@ const fragMap = (cutout: boolean, twoSided: boolean, cell = blockAtlas().cell, t
     diffuseColor.rgb *= t.rgb;
     diffuseColor.a *= t.a;
   }`;
+
+// 随机模型在着色器里挑（真实方块表.ts 的 shaderSet、网格.ts 文件头）：照 1.20.1 的 Mth.getSeed、LegacyRandomSource（方块随机.ts，那边有和游戏对过的单测），
+// 64 位乘法拆成 32 × 32 → 64 位（每段 16 位）用 uint 算，48 位随机源状态存成 uvec2(高 16 位, 低 32 位)。
+// 格子：顶点位置（区段里、格 × 64）照面的朝向往里退半格取整，加区段的游戏原点（uGame，批绘制逐区段设）就是游戏方块坐标
+const exactVariantGlsl = `
+uniform highp ivec3 uGame;
+uniform highp sampler2D uVariants;
+flat varying float vVar;
+varying vec3 vLoc;
+highp uvec2 vrMulFull(highp uint a, highp uint b) {
+  highp uint a0 = a & 0xffffu, a1 = a >> 16u, b0 = b & 0xffffu, b1 = b >> 16u;
+  highp uint p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+  highp uint mid = (p00 >> 16u) + (p01 & 0xffffu) + (p10 & 0xffffu);
+  return uvec2(p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u), (mid << 16u) | (p00 & 0xffffu));
+}
+highp uvec2 vrMul(highp uvec2 a, highp uvec2 b) { highp uvec2 p = vrMulFull(a.y, b.y); return uvec2(p.x + a.x * b.y + a.y * b.x, p.y); }
+highp uvec2 vrAdd(highp uvec2 a, highp uvec2 b) { highp uint lo = a.y + b.y; return uvec2(a.x + b.x + (lo < a.y ? 1u : 0u), lo); }
+highp uvec2 vrSext(highp uint v) { return uvec2((v & 0x80000000u) != 0u ? 0xffffffffu : 0u, v); }
+highp uvec2 vrState;
+void vrSeed(highp uvec2 s) { vrState = uvec2((s.x ^ 0x5u) & 0xffffu, s.y ^ 0xdeece66du); }
+highp uint vrNext() {
+  highp uvec2 p = vrAdd(vrMul(vrState, uvec2(0x5u, 0xdeece66du)), uvec2(0u, 0xbu));
+  vrState = uvec2(p.x & 0xffffu, p.y);
+  return (vrState.x << 16u) | (vrState.y >> 16u);
+}
+// (int) nextLong()：模式 0 是 随机源(种子) 的，模式 1（多部件）是 随机源(随机源(种子).nextLong()) 的
+highp uint vrRoll(highp ivec3 g, float mode) {
+  highp uvec2 l = vrSext(uint(g.x) * 3129871u) ^ vrMul(vrSext(uint(g.z)), uvec2(0u, 116129781u)) ^ vrSext(uint(g.y));
+  l = vrAdd(vrMul(vrMul(l, l), uvec2(0u, 42317861u)), vrMul(l, uvec2(0u, 11u)));
+  vrSeed(uvec2(l.x >> 16u, (l.x << 16u) | (l.y >> 16u)));
+  if (mode > 0.5) {
+    highp uint i = vrNext(), j = vrNext();
+    highp uvec2 k = vrAdd(uvec2(i, 0u), vrSext(j));
+    vrSeed(k);
+  }
+  vrNext();
+  return vrNext();
+}
+void exactVariant(inout float layer, inout vec2 f) {
+  float tag = vVar - 1.0;
+  float dirF = mod(tag, 8.0);
+  int row = int((tag - dirF) / 8.0 + 0.5), dir = int(dirF + 0.5);
+  vec3 n = dir == 0 ? vec3(1.0, 0.0, 0.0) : dir == 1 ? vec3(-1.0, 0.0, 0.0) : dir == 2 ? vec3(0.0, 1.0, 0.0) : dir == 3 ? vec3(0.0, -1.0, 0.0) : dir == 4 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -1.0);
+  highp ivec3 c = ivec3(floor(vLoc / 64.0 - 0.5 * n));
+  highp ivec3 g = uGame + ivec3(c.x, c.z, -c.y);
+  vec4 head = texelFetch(uVariants, ivec2(0, row), 0);
+  int count = int(head.y + 0.5);
+  highp uint roll = vrRoll(g, head.x);
+  int pick = 0;
+  // Math.abs(Integer.MIN_VALUE) 还是负的，getWeightedItem 落在第一项
+  if (roll != 0x80000000u) {
+    highp uint mag = (roll & 0x80000000u) != 0u ? ~roll + 1u : roll;
+    float index = float(mag % uint(texelFetch(uVariants, ivec2(2 * count - 1, row), 0).x + 0.5));
+    for (int m = 0; m < 16; m++) { // 一套最多 16 个候选（真实方块表.ts 的 shaderMaxCount）
+      if (m >= count) break;
+      if (index < texelFetch(uVariants, ivec2(1 + 2 * m, row), 0).x) { pick = m; break; }
+    }
+  }
+  vec4 a = texelFetch(uVariants, ivec2(1 + 2 * pick, row), 0), b = texelFetch(uVariants, ivec2(2 + 2 * pick, row), 0);
+  float d = dir == 0 ? a.y : dir == 1 ? a.z : dir == 2 ? a.w : dir == 3 ? b.x : dir == 4 ? b.y : b.z;
+  float turn = floor(d / 4096.0 + 0.001);
+  layer = d - turn * 4096.0;
+  int t = int(turn + 0.5);
+  vec2 q = (t & 1) != 0 ? f.yx : f;
+  if ((t & 2) != 0) q.x = 1.0 - q.x;
+  if ((t & 4) != 0) q.y = 1.0 - q.y;
+  f = clamp(q, 0.0, 0.9999);
+}`;
+let variantTexture: THREE.DataTexture | null = null;
+const variantUniform = () => {
+  if (!variantTexture) {
+    const { data, width, height } = defaultBlockTable.variantShader;
+    variantTexture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
+    variantTexture.minFilter = variantTexture.magFilter = THREE.NearestFilter;
+    variantTexture.needsUpdate = true;
+  }
+  return { value: variantTexture };
+};
 
 // 屏幕 AO 第 1 遍的 alpha（AO 减掉的比例，见 远处AO）；试看 分级色调 的 AO：'关' 全减掉、'满' 不按距离减（分级色调.ts）
 const aoAlphaExpr = () => {
@@ -155,6 +235,13 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  ${displaceVertex}\n  vBUv = uv / 16.0; vTex = tex.xy; vTop = tex.z; vCol = col; vW = (modelMatrix * vec4(transformed, 1.0)).xyz / max(length(modelMatrix[0].xyz) * uSec.w * 64.0, 1e-6);`);
+    // 随机模型（见 exactVariantGlsl）：位置取平移缩放之前的（区段里的格 × 64）
+    if (materialClass === '实心') {
+      sh.uniforms.uGame = sectionGame;
+      sh.uniforms.uVariants = variantUniform();
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vVar; varying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVar = tex.w; vLoc = transformed;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${exactVariantGlsl}`);
+    }
     if (materialClass === '花草') {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vSide;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSide = tex.w;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vSide;');
@@ -168,7 +255,7 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <lights_fragment_end>', terrainLightGainBody)
-      .replace('#include <map_fragment>', fragMap(materialClass === '镂空' || materialClass === '花草', materialClass === '花草'))
+      .replace('#include <map_fragment>', fragMap(materialClass === '镂空' || materialClass === '花草', materialClass === '花草', materialClass === '实心'))
       // 水的高光是倒影（粗糙度 0.1），不压
       .replace('#include <aomap_fragment>', materialClass === '水' ? '#include <aomap_fragment>' : '#include <aomap_fragment>\n  reflectedLight.directSpecular *= specMask;\n  reflectedLight.indirectSpecular *= specMask;')
       // 发光方块：顶点色第 4 个字节是 255 − 贴图发光（网格.ts），乘发光倍数（光照配比.ts 的 blockGlow，默认 0），和全片的自发光取大的

@@ -117,7 +117,7 @@ const meshDraws = (ctx: WebGL2RenderingContext, sectionMesh: SectionMesh, voxels
       translucent = faceGroupMesh(ctx, faces, materialClass, voxels.origin, voxels.cell, box);
       return;
     }
-    const item = buildBatchItem(ctx, faces, materialClass === '花草', voxels.origin, posScale / voxels.cell, box);
+    const item = buildBatchItem(ctx, faces, materialClass === '花草', voxels.origin, posScale / voxels.cell, box, materialClass === '实心' ? sectionMesh.game : undefined);
     items.push([classNo, item]);
     if (materialClass === '花草') plants = item;
     else casters.push(item);

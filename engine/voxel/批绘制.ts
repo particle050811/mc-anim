@@ -10,7 +10,7 @@
 // - 视锥剔除、第一次碰到才传顶点，照原来 `uploadWhenHit` 的算法（包围球对六个面），挪到画的时候做：主画面的视锥照 three 每次 render 开头的算法从镜头重算，
 //   不存 three 挑物体时给的那个（挑物体和画之间隔着整个阴影遍，存下来的状态会被中间别的 render 盖掉）；阴影遍只认级联阴影的视锥，three 挑完紧接着就画，用它给的。
 // - 顶点数组对象（VAO）按「区段 × 属性位置的组合」留着（主画面和阴影深度两种程序的属性位置不同），区段释放时删。
-// - 画完把 `区段位移` 改回 (0,0,0,1)、VAO 绑回 three 的那个：three 记着它自己设过的值，不知道这里动过。
+// - 画完把 `区段位移` 改回 (0,0,0,1)（实心的 `uGame` 改回 0）、VAO 绑回 three 的那个：three 记着它自己设过的值，不知道这里动过。
 import * as THREE from 'three';
 import { shadowFrustums } from '../light/级联阴影.ts';
 import { groupCount, skirtGroupStart, type FaceGroup } from './网格.ts';
@@ -20,6 +20,8 @@ import { uploadVertices, vertexAttribute, returnBuffer, type VertexArray } from 
 export const sectionDisplacement = { value: new THREE.Vector4(0, 0, 0, 1) };
 export const displacementDecl = 'uniform vec4 uSec;';
 export const displaceVertex = 'transformed = transformed * uSec.w + uSec.xyz;';
+/** 区段的游戏原点（网格.ts 的 SectionMesh.game，着色器挑随机模型用，材质.ts）：实心材质的 uniform，批绘制逐区段设，画完改回 0 */
+export const sectionGame = { value: [0, 0, 0] };
 
 // 花草小面组用 16 位索引（WebGL2 保留 65535 作图元重启，不能画满第 16384 个四边形）
 export const plantShortFaceLimit = 16383;
@@ -39,11 +41,12 @@ export type BatchItem = {
   scale: number; // 顶点整数 → 米
   boundingSphere: THREE.Sphere; // 包围球（世界组里的坐标）
   vao: (WebGLVertexArrayObject | undefined)[]; // 按属性布局号
+  game: [number, number, number] | undefined; // 区段的游戏原点（见 sectionGame）
 };
 
 const _matrix = new THREE.Matrix4();
 const identityQuat = new THREE.Quaternion();
-export const buildBatchItem = (ctx: WebGL2RenderingContext, group: FaceGroup, isPlant: boolean, origin: number[], k: number, box: number[]): BatchItem => {
+export const buildBatchItem = (ctx: WebGL2RenderingContext, group: FaceGroup, isPlant: boolean, origin: number[], k: number, box: number[], game?: [number, number, number]): BatchItem => {
   const attributeArrays: VertexArray[] = [group.pos, group.uv, group.tex, group.col];
   const attributes = [vertexAttribute(ctx, group.pos, 3), vertexAttribute(ctx, group.uv, 2), vertexAttribute(ctx, group.tex, 4), vertexAttribute(ctx, group.col, 4, true)];
   // 包围球照原来网格的算法算（先按顶点整数单位给，再乘模型矩阵），z 排序、视锥剔除的数和原来逐位一样
@@ -67,6 +70,7 @@ export const buildBatchItem = (ctx: WebGL2RenderingContext, group: FaceGroup, is
     scale: 1 / k,
     boundingSphere,
     vao: [],
+    game,
   };
 };
 /** 释放：顶点容器还回池，指着它们的 VAO 同一轮删掉（容器会被别的区段拿去用） */
@@ -102,7 +106,7 @@ const bindIndex = (gl: WebGL2RenderingContext, batchItem: BatchItem) => {
 
 // ---- 程序：`区段位移` 的位置和四个属性的位置。属性位置的组合编成布局号，VAO 按它分 ----
 type GlProgram = { program: WebGLProgram; getAttributes: () => Record<string, { location: number } | undefined> };
-type ProgramLocation = { displacement: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
+type ProgramLocation = { displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
 const programLocations = new WeakMap<object, ProgramLocation>();
 const layoutIndex = new Map<string, number>();
 const attrNames = ['position', 'uv', 'tex', 'col'];
@@ -114,7 +118,7 @@ const getProgramLocation = (gl: WebGL2RenderingContext, program: GlProgram) => {
   const posKey = glPosList.join(',');
   let layoutId = layoutIndex.get(posKey);
   if (layoutId === undefined) layoutIndex.set(posKey, (layoutId = layoutIndex.size));
-  programLocations.set(program, (programLocs = { displacement: gl.getUniformLocation(program.program, 'uSec'), layoutId, 位置: glPosList }));
+  programLocations.set(program, (programLocs = { displacement: gl.getUniformLocation(program.program, 'uSec'), game: gl.getUniformLocation(program.program, 'uGame'), layoutId, 位置: glPosList }));
   return programLocs;
 };
 const buildVao = (gl: WebGL2RenderingContext, batchItem: BatchItem, programLocs: ProgramLocation) => {
@@ -289,11 +293,16 @@ export class ClassBatch extends THREE.Mesh {
       const batchItem = items[k]!;
       gl.bindVertexArray(batchItem.vao[programLocs.layoutId] ?? (batchItem.vao[programLocs.layoutId] = buildVao(gl, batchItem, programLocs)));
       gl.uniform4f(programLocs.displacement, batchItem.origin[0]! - R.x, batchItem.origin[1]! - R.y, batchItem.origin[2]! - R.z, batchItem.scale);
+      if (programLocs.game) {
+        const g = batchItem.game;
+        gl.uniform3i(programLocs.game, g ? g[0] : 0, g ? g[1] : 0, g ? g[2] : 0);
+      }
       const indexType = batchItem.shortIndex ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
       const indexWidth = batchItem.shortIndex ? 2 : 4;
       for (let j = drawRangeStarts[k]!, endIndex = drawRangeStarts[k + 1]!; j < endIndex; j += 2) gl.drawElements(gl.TRIANGLES, faceGroupStarts[j + 1]!, indexType, faceGroupStarts[j]! * indexWidth);
     }
     gl.uniform4f(programLocs.displacement, 0, 0, 0, 1);
+    if (programLocs.game) gl.uniform3i(programLocs.game, 0, 0, 0);
     gl.bindVertexArray(origVao);
   }
 }

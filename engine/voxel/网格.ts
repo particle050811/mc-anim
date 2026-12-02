@@ -27,8 +27,11 @@
 // - 挡光面（`shadowPlanes`，只进阴影图）：区段里每隔 `shadowPlaneCells` 格一道竖线，线两边按裙边的规矩出被剔掉的侧面。阴影图只画背光面，
 //   受光的台阶面离挡它的背光面不到一个偏移（级联阴影.ts 往光源挪两个阴影像素）就漏光；32×32 时这些线就是区段边，裙边在阴影图里多挡一层，
 //   区段改成 64×64 后少了中间那道，6-穿塔斩首领 1060 的洞壁漏出棋盘格光斑。补回来以后阴影和 32×32 时一样（用户 11-16 定修到和改前一样暗）。
-// - 随机模型（方块表的 变体，真实方块表.ts、方块随机.ts）：第 0 级、体素块带了游戏原点的（区段包导入的地形），每块方块照游戏按方块坐标挑候选，面取候选的，
-//   剔面、材质、染色照它的方块（候选属性一样）；候选之间 uv 不一样，合并签名不同，并不到一起。粗级一格不是一块方块，照旧画第一个（草方块这类顶面还按 转 随机转）。
+// - 随机模型（方块表的 变体，真实方块表.ts、方块随机.ts）：第 0 级、体素块带了游戏原点的（区段包导入的地形）才照游戏按方块坐标挑候选。
+//   只差贴图和 uv 转法的整块实心（石头、地狱岩、深板岩、木板……，真实方块表.ts 的 shaderSet）网格照第一个候选建、照常合并，
+//   顶点「两面」那格记 1 + 朝向 + 8 × 套号，片元按格子的游戏坐标挑（材质.ts 的 exactVariantGlsl，区段的游戏原点是 `game`）；合并签名带套号，不和别的方块并。
+//   别的（台阶、栅栏、火、巨型方块……）网格逐块挑，面取候选的，剔面、材质、染色照它的方块（候选属性一样）；候选之间 uv 不一样，并不到一起。
+//   粗级一格不是一块方块，照旧画第一个（草方块这类顶面还按 转 随机转）。
 // - 面朝向亮度不烤进顶点（不照 Voxy 的 computeDirectionalFaceTint）：明暗全交给灯算，和导出网格（lib/方块网格.tsx）一致（用户 10-04 定）。
 // - 环境光遮蔽不在网格里：照 Voxy 用屏幕空间的（lib/体素/屏幕AO.tsx），网格不算顶点 AO，四个角一样亮，合并得更多。
 // - 海底层（体素块的 `海底抬高`，engine/voxel/区段包.ts「海底层」，用户 11-23 定）：粗格子里海底面画在子级平均出来的真实高度，不画在格子边上。存档里粗级的陆地也用这层（抬的同样是每列最高的整格方块）。
@@ -43,10 +46,11 @@ import type { VoxelGrid, PaletteEntry } from './生成.ts';
 
 // 一组面（同一种材质）：每个顶点 位置 xyz（相对体素块原点、以格为单位 × 64，Int16）、uv（× 16，Int16）、
 // 贴图（底层号 + 4096 × 乘染色 + 8192 × 随机转；叠加层，65535 = 没有；另一面的贴图号 + 4096 × 乘染色：侧面存这块方块的顶面、顶面存它的侧面，65535 = 没有，远处两面按它混成一样的颜色，见 lib/体素/材质.ts 的 台阶并色；
-// 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
+// 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用；实心里这格是着色器挑随机模型的标记，见文件头；半透明、镂空里是满亮）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
 // 面按朝向排好：段[g]～段[g + 1] 是第 g 组（+x -x +y -y +z -z 不沿轴 两面沿轴，再是 +x -x +y -y 的裙边，见文件头）
 export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[] };
-export type SectionMesh = { 实心: FaceGroup; 镂空: FaceGroup; 实心树叶: FaceGroup; 水: FaceGroup; 花草: FaceGroup; 半透明: FaceGroup; shadowPlanes: FaceGroup; faceCount: number };
+// game：着色器挑随机模型用的区段游戏原点：顶点位置（格）(x, y, z) 那格是游戏方块 (game[0] + x, game[1] + z, game[2] − y)；不挑的（粗级、不带游戏原点）没有
+export type SectionMesh = { 实心: FaceGroup; 镂空: FaceGroup; 实心树叶: FaceGroup; 水: FaceGroup; 花草: FaceGroup; 半透明: FaceGroup; shadowPlanes: FaceGroup; faceCount: number; game?: [number, number, number] };
 // 区段一侧的边列（拼缝用，见文件头）：vox[k * len + t]，t 沿着边走（朝 ±x 的沿 y，朝 ±y 的沿 x）；at = 这一列在核心里的下标（横着那个轴）。
 // inner 是往里一列（同排法）：边列上「剔面方向朝里」的面要它剔，同一格同一朝向几张面谁留下（见 buildSeamMesh）也要它定。
 // 色板只留这四条边用到的（四条共用一份），raise 是边列的海底层（没有是 null），gameOrigin 同 体素块 的（挑随机模型用）
@@ -307,7 +311,9 @@ export const sectionMesher = (table: BlockTable) => {
   const mergeSigBits = 10;
   const mergeSigCache: Int32Array[] = [];
   const mergeSigIds = new Map<string, number>();
-  const buildMergeSig = (voxel: number) => {
+  // 着色器挑随机模型的（见文件头）另一套签名，带套号
+  const mergeSigExactCache: Int32Array[] = [];
+  const buildMergeSig = (voxel: number, exactSet = 0) => {
     const faces = FACES[voxel];
     const uvTable = mergedUvCache[voxel] || buildMergedUv(voxel);
     const twoSided = twoSidedCache[voxel] || buildTwoSided(voxel);
@@ -316,7 +322,7 @@ export const sectionMesher = (table: BlockTable) => {
       if (!faces[faceOff + 29]) continue;
       const at = faceOff / faceStride;
       const depth = faces[faceOff + 6 + (faces[faceOff] >> 1)];
-      const text = `${depth},${Array.from(uvTable.subarray(at * 6, at * 6 + 6)).join(',')}${twoSided[at] ? `,${twoSided[at]}` : ''}`;
+      const text = `${depth},${Array.from(uvTable.subarray(at * 6, at * 6 + 6)).join(',')}${twoSided[at] ? `,${twoSided[at]}` : ''}${exactSet ? `,s${exactSet}` : ''}`;
       let id = mergeSigIds.get(text);
       if (id === undefined) {
         id = mergeSigIds.size;
@@ -325,7 +331,7 @@ export const sectionMesher = (table: BlockTable) => {
       }
       sig[at] = id;
     }
-    mergeSigCache[voxel] = sig;
+    (exactSet ? mergeSigExactCache : mergeSigCache)[voxel] = sig;
     return sig;
   };
   const hash3 = (x: number, y: number, z: number) => {
@@ -441,6 +447,9 @@ export const sectionMesher = (table: BlockTable) => {
     // 随机模型（见文件头）：第 0 级、知道游戏坐标的才挑；场景格 (X, Y, Z) 是游戏方块 (X + ox, Z + oy, oz − 1 − Y)（区段包.ts 文件头）
     const game = voxels.cell === 1 ? voxels.gameOrigin : undefined;
     const gx0 = game ? game[0] + voxels.origin[0] + si - apron : 0, gy0 = game ? game[1] + voxels.origin[2] : 0, gz0 = game ? game[2] - 1 - voxels.origin[1] - sj + apron : 0;
+    const shaderSet = variants.shaderSet;
+    // 着色器挑的那格记进顶点的值（见文件头），只有实心材质认
+    const exactTag = (voxel: number, dir: number, mi: number) => (game && mi === 0 && shaderSet[voxel] ? 1 + dir + 8 * (shaderSet[voxel]! - 1) : 0);
     const raiseByCol = voxels.floorRaise;
     let floorK: Int32Array | undefined, lift: Float64Array | undefined;
     if (raiseByCol?.some((r) => r)) {
@@ -471,7 +480,8 @@ export const sectionMesher = (table: BlockTable) => {
             (occlusionMask[vox[idx - 1]] & 1) && (occlusionMask[vox[idx + 1]] & 1) && (occlusionMask[vox[idx - nx]] & 1) && (occlusionMask[vox[idx + nx]] & 1) &&
             (occlusionMask[vox[idx + sz]] & 1) && ((k === 0 ? belowMask : occlusionMask[vox[idx - sz]]) & 1)) continue;
           // 面从挑到的候选取（属性和方块一样，见 真实方块表.ts）
-          const fv = game && variants.count[voxel] ? pickVariant(voxel, gx0 + i, gy0 + k, gz0 - j) : voxel;
+          const exactSet = game ? shaderSet[voxel]! : 0;
+          const fv = game && variants.count[voxel] && !exactSet ? pickVariant(voxel, gx0 + i, gy0 + k, gz0 - j) : voxel;
           const faces = FACES[fv];
           const nf = faces.length / faceStride;
           const twoSided = twoSidedCache[fv] || buildTwoSided(fv);
@@ -555,7 +565,7 @@ export const sectionMesher = (table: BlockTable) => {
             }
             const group = isSkirt ? skirtGroupStart + dir : side && dir < 6 ? twoSidedGroup : dir;
             // 挡光面只画深度，贴图、染色都不要，并得更大
-            const t0 = faceSet === shadowOnly ? 0 : faces[faceOff + 2] + (faces[faceOff + 4] ? 4096 : 0) + (SPIN[fv] && (dir === 4 || dir === 5) ? 8192 : 0);
+            const t0 = faceSet === shadowOnly ? 0 : faces[faceOff + 2] + (faces[faceOff + 4] ? 4096 : 0) + (SPIN[fv] && !exactSet && (dir === 4 || dir === 5) ? 8192 : 0);
             const t1 = faceSet === shadowOnly || faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3];
             const dz = plantLift || (floorLift && dir === 4 ? floorLift : 0);
             // 能合并的：整格面、不偏移
@@ -568,7 +578,7 @@ export const sectionMesher = (table: BlockTable) => {
               if (uCell >= rowEnd[row]) rowEnd[row] = uCell + 1;
               // 键：合并签名、贴图、叠加层、染色、类别、是不是裙边都一样才并（数值放得下 53 位：10 + 14 + 12 + 12 + 3 + 1 + 1）
               const tk = faceSet !== shadowOnly && (faces[faceOff + 4] || t1 !== 65535) && ti >= 0 ? ti : 4095;
-              const sig = (mergeSigCache[fv] || buildMergeSig(fv))[face];
+              const sig = (exactSet ? mergeSigExactCache[fv] || buildMergeSig(fv, exactSet) : mergeSigCache[fv] || buildMergeSig(fv))[face];
               // 拼缝没有裙边，那一位拿来记「不出」
               keyGrid[cell] = sig * 2 ** 43 + ((((t0 * 4096 + (t1 === 65535 ? 4095 : t1)) * 4096 + tk) * 8 + faceSet) * 2 + (isSkirt || drop ? 1 : 0)) * 2 + 1;
               faceGrid[cell] = fv * 64 + face;
@@ -586,7 +596,7 @@ export const sectionMesher = (table: BlockTable) => {
               uv[corner * 2 + 1] = faces[faceOff + 19 + srcCorner * 2];
             }
             if (faceSet === shadowOnly) bufs[shadowOnly][dir].push(corners, uv, 0, 65535, 255, 255, 255, 65535);
-            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? unlit : side);
+            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? unlit : mi === 0 && exactSet && !dx && !dy && !dz && dir < 6 ? exactTag(fv, dir, mi) : side);
           }
           // 抬高的海底：四个侧面另出台阶的竖面（见文件头「海底层」）。侧面本身被邻列挡掉时也要出，所以不放在上面的循环里；
           // 贴图、染色、材质照这块朝 d 的那张侧面，uv 照这一段在上面那格里的高低截
@@ -683,14 +693,15 @@ export const sectionMesher = (table: BlockTable) => {
               const tc = tk < 4095 ? tints[tk] : null;
               if (seam && skirtBit) { uu += width - 1; continue; }
               const side = mi === shadowOnly ? 0 : twoSidedCache[vf >> 6][vf & 63];
-              bufs[mi][skirtBit ? skirtGroupStart + dir : side ? twoSidedGroup : dir].push(corners, uv, t0, t1k === 4095 ? 65535 : t1k, tc ? tc[0] : 255, tc ? tc[1] : 255, tc ? tc[2] : 255, mi === shadowOnly ? 65535 : otherFaceTex(vf >> 6, dir), side);
+              bufs[mi][skirtBit ? skirtGroupStart + dir : side ? twoSidedGroup : dir].push(corners, uv, t0, t1k === 4095 ? 65535 : t1k, tc ? tc[0] : 255, tc ? tc[1] : 255, tc ? tc[2] : 255, mi === shadowOnly ? 65535 : otherFaceTex(vf >> 6, dir), exactTag(vf >> 6, dir, mi) || side);
               uu += width - 1;
             }
           }
         }
       }
     const groups = bufs.map(packFaceGroup);
-    return { 实心: groups[0], 镂空: groups[1], 实心树叶: groups[2], 水: groups[3], 花草: groups[4], 半透明: groups[6], shadowPlanes: groups[5], faceCount: groups.reduce((s, x) => s + x.n, 0) };
+    const sectionGame: [number, number, number] | undefined = game ? [game[0] + voxels.origin[0], game[1] + voxels.origin[2], game[2] - 1 - voxels.origin[1]] : undefined;
+    return { 实心: groups[0], 镂空: groups[1], 实心树叶: groups[2], 水: groups[3], 花草: groups[4], 半透明: groups[6], shadowPlanes: groups[5], faceCount: groups.reduce((s, x) => s + x.n, 0), ...(sectionGame ? { game: sectionGame } : {}) };
   };
   const buildSectionMesh = (voxels: VoxelGrid, solidLeaves: boolean) => meshGrid(voxels, solidLeaves);
 

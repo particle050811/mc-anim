@@ -86,11 +86,12 @@ const testTable = (() => {
         'test:glass': [2 + 8, null, 14],
         'test:force_field[east=true,west=false]': [2, null, 15],
         'test:force_field[east=false,west=true]': [2, null, 16],
-        // 随机模型（变体表）：两个候选，第一个是石头的面、第二个是泥土的面，权重 1：3
+        // 随机模型（变体表）：两个候选，第一个是石头的面、第二个是泥土的面，权重 1：3（只差贴图，着色器挑）；下半砖、上半砖两个候选（不是整块，网格挑）
         'test:random': [4 + 8 + 16, null, 0],
+        'test:random_slab': [8 + 16, null, 5],
         'twilightforest:pink_castle_door': [1 + 8 + 16, null, 17],
       },
-      '变体': { 'test:random': [0, [1, 0], [3, 1]] },
+      '变体': { 'test:random': [0, [1, 0], [3, 1]], 'test:random_slab': [0, [1, 5], [3, 6]] },
     },
     biomeColor: { 群系: { 'minecraft:plains': { 草: '#91bd59', 叶: '#77ab2f', 水: '#3f76e4' } } },
   };
@@ -119,41 +120,64 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
-  it('随机模型：第 0 级、给了游戏原点的照游戏按方块坐标挑候选；没给原点、粗级的画第一个', () => {
-    const random = voxelFromState('test:random')!;
-    // 一整层（核心 4×4）放随机方块，看顶面贴图：石头 0、泥土 1
-    const topTextures = (grid: VoxelGrid) => {
-      const top = buildSectionMesh(grid, false).实心;
-      const area = [0, 0];
-      for (let f = top.segment[4]!; f < top.segment[5]!; f++) {
-        const p = top.pos.subarray(f * 12, f * 12 + 12), t = top.tex[f * 16]! & 4095;
-        const xs = [p[0]!, p[3]!, p[6]!, p[9]!], ys = [p[1]!, p[4]!, p[7]!, p[10]!];
-        area[t]! += ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / 64 / 64;
-      }
-      return area;
-    };
-    const layer = () => {
+  it('随机模型：第 0 级、给了游戏原点的照游戏按方块坐标挑候选，只差贴图的交给着色器（顶点标套号、区段带游戏原点），别的网格逐块挑；没给原点、粗级的画第一个', () => {
+    // 一整层（核心 4×4）放随机方块
+    const layer = (v: number) => {
       const grid = makeSectionGrid(4, 1, (x, y) => (x >= 1 && x <= 4 && y >= 1 && y <= 4 ? 6 : 0));
-      grid.palette.push({ v: random, c: [255, 255, 255] });
+      grid.palette.push({ v, c: [255, 255, 255] });
       return grid;
     };
     const origin: [number, number, number] = [-87, 96, -482];
-    const g = layer();
-    g.gameOrigin = origin;
-    g.origin = [8, 4, 2];
-    // 场景格 (X, Y, Z) 是游戏方块 (X + ox, Z + oy, oz − 1 − Y)
-    let want = 0;
-    for (let cj = 0; cj < 4; cj++) for (let ci = 0; ci < 4; ci++) want += pickWeighted(origin[0] + 8 + ci, origin[1] + 2, origin[2] - 1 - (4 + cj), 0, [1, 4], 0, 2);
-    const got = topTextures(g);
-    expect(got[1]).toBe(want);
-    expect(got[0]! + got[1]!).toBe(16);
-    expect(want).toBeGreaterThan(0);
-    expect(want).toBeLessThan(16);
-    expect(topTextures(layer())).toEqual([16, 0]);
-    const coarse = layer();
-    coarse.gameOrigin = origin;
-    coarse.cell = 2;
-    expect(topTextures(coarse)).toEqual([16, 0]);
+    const placed = (v: number, cell = 1) => {
+      const g = layer(v);
+      g.gameOrigin = origin;
+      g.origin = [8, 4, 2];
+      g.cell = cell;
+      return g;
+    };
+    // 场景格 (X, Y, Z) 是游戏方块 (X + ox, Z + oy, oz − 1 − Y)；区段的 game 换到顶点位置（格）上：(game[0] + x, game[1] + z, game[2] − y)
+    const sectionGame = [origin[0] + 8, origin[1] + 2, origin[2] - 1 - 4];
+    // 网格挑：下半砖、上半砖，顶面在格子中间还是格子顶；每格挑的和照 game 算的一样（着色器同一个式子）
+    const slab = voxelFromState('test:random_slab')!;
+    const slabMesh = buildSectionMesh(placed(slab), false);
+    expect(slabMesh.game).toEqual(sectionGame);
+    const top = slabMesh.实心;
+    let upper = 0, cells = 0;
+    for (let f = top.segment[4]!; f < top.segment[5]!; f++) {
+      const p = top.pos.subarray(f * 12, f * 12 + 12), z = p[2]! / 64;
+      const xs = [p[0]!, p[3]!, p[6]!, p[9]!].map((v) => v / 64), ys = [p[1]!, p[4]!, p[7]!, p[10]!].map((v) => v / 64);
+      for (let x = Math.min(...xs); x < Math.max(...xs); x++)
+        for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+          const want = pickWeighted(sectionGame[0]! + x, sectionGame[1]! + Math.floor(z - 0.25), sectionGame[2]! - y, 0, [1, 4], 0, 2);
+          expect(z).toBe(want ? 1 : 0.5);
+          upper += want;
+          cells++;
+        }
+    }
+    expect(cells).toBe(16);
+    expect(upper).toBeGreaterThan(0);
+    expect(upper).toBeLessThan(16);
+    // 着色器挑：顶面照第一个候选（石头）并成一张，顶点标 1 + 朝向 + 8 × 套号；套那行是 (模式, 个数) 和每个候选的 (累计权重, 各朝向的贴图号 + 4096 × 转法)
+    const random = voxelFromState('test:random')!;
+    const set = blockTable.variants.shaderSet[random]!;
+    expect(set).toBeGreaterThan(0);
+    expect(blockTable.variants.shaderSet[slab]).toBe(0);
+    const { data, width } = blockTable.variantShader;
+    expect(Array.from(data.subarray((set - 1) * width * 4, (set - 1) * width * 4 + 20))).toEqual([0, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4, 1, 1, 1, 1, 1, 1, 0]);
+    const tops = (mesh: { 实心: FaceGroup }) => {
+      const m = mesh.实心;
+      const out: [number, number][] = [];
+      for (let f = m.segment[4]!; f < m.segment[5]!; f++) out.push([m.tex[f * 16]! & 4095, m.tex[f * 16 + 3]!]);
+      return out;
+    };
+    const exact = buildSectionMesh(placed(random), false);
+    expect(exact.game).toEqual(sectionGame);
+    expect(tops(exact)).toEqual([[0, 1 + 4 + 8 * (set - 1)]]);
+    // 没给原点、粗级：画第一个、不标
+    expect(tops(buildSectionMesh(layer(random), false))).toEqual([[0, 0]]);
+    const coarse = buildSectionMesh(placed(random, 2), false);
+    expect(tops(coarse)).toEqual([[0, 0]]);
+    expect(coarse.game).toBeUndefined();
     // 候选的属性照它的方块抄
     const { variants, blockProps, faceTable } = blockTable;
     const picked = blockTable.pickVariant(random, 0, 0, 0);
