@@ -3,7 +3,7 @@
 //   变体写成列表的（模式 0）：下标 = |(int) 随机源(种子).nextLong()| % 总权重，再按权重落到哪一项（WeightedRandom.getWeightedItem）；
 //   多部件（模式 1）：k = 随机源(种子).nextLong()，每个部件各用 随机源(k) 照上面挑，所以权重表一样的部件挑同一个下标。
 // (int) nextLong() 就是第二次 next(32)；Math.abs(Integer.MIN_VALUE) 还是负的，取到它时 getWeightedItem 落在第一项。
-// 64 位乘法拆成 16 位一段算、48 位的随机源状态拆成两个 24 位（JS 数在 2^53 以内是准的），比 BigInt 快得多；单测拿 BigInt 逐个对。
+// 64 位乘法拆成 32 × 32 → 64（16 位一段）算、48 位的随机源状态拆成两个 24 位（JS 数在 2^53 以内是准的），都不分配，比 BigInt 快得多；单测拿 BigInt 逐个对。
 
 const M_LO = 0xece66d; // 0x5DEECE66D 的低 24 位
 const M_HI = 0x5de; // 高 11 位
@@ -27,53 +27,53 @@ const next32 = () => {
   return (stateHi * 256 + Math.floor(stateLo / 65536)) | 0;
 };
 
-// 64 位整数按 16 位分四段（低位在前），乘法取模 2^64
-const mul64 = (a: number[], b: number[]): number[] => {
-  const out = [0, 0, 0, 0];
-  for (let i = 0; i < 4; i++) {
-    let carry = 0;
-    for (let j = 0; i + j < 4; j++) {
-      const t = out[i + j]! + a[i]! * b[j]! + carry;
-      out[i + j] = t % 65536;
-      carry = Math.floor(t / 65536);
-    }
-  }
-  return out;
+// 64 位整数存成 (高 32 位, 低 32 位) 两个无符号数，结果放模块变量里（不分配）；算法和着色器（材质.ts 的 exactVariantGlsl）一句对一句
+let outHi = 0;
+let outLo = 0;
+// 32 × 32 → 64 位：拆成 16 位一段，每段乘积 < 2^32，double 算得准
+const mulFull = (a: number, b: number) => {
+  const a0 = a & 0xffff, a1 = a >>> 16, b0 = b & 0xffff, b1 = b >>> 16;
+  const p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+  const mid = (p00 >>> 16) + (p01 & 0xffff) + (p10 & 0xffff);
+  outLo = (((mid & 0xffff) << 16) | (p00 & 0xffff)) >>> 0;
+  outHi = (p11 + (p01 >>> 16) + (p10 >>> 16) + (mid >>> 16)) >>> 0;
 };
-const add64 = (a: number[], b: number[]): number[] => {
-  const out = [0, 0, 0, 0];
-  let carry = 0;
-  for (let i = 0; i < 4; i++) {
-    const t = a[i]! + b[i]! + carry;
-    out[i] = t % 65536;
-    carry = t >= 65536 ? 1 : 0;
-  }
-  return out;
+// 乘法取模 2^64
+const mul64 = (aHi: number, aLo: number, bHi: number, bLo: number) => {
+  mulFull(aLo, bLo);
+  outHi = (outHi + Math.imul(aHi, bLo) + Math.imul(aLo, bHi)) >>> 0;
 };
-// 有符号整数（|v| < 2^53）→ 四段补码
-const limbs = (v: number): number[] => {
-  let lo = v % 4294967296;
-  if (lo < 0) lo += 4294967296;
-  const hi = Math.floor(v / 4294967296) >>> 0;
-  return [lo & 0xffff, lo >>> 16, hi & 0xffff, hi >>> 16];
-};
-const MUL_42317861 = limbs(42317861);
-const MUL_11 = limbs(11);
+// 有符号 32 位整数 → 64 位补码的高 32 位
+const signHi = (v: number) => (v < 0 ? 0xffffffff : 0);
 
 /** Mth.getSeed(x, y, z) 的低 48 位，拆成 [高 24 位, 低 24 位]（随机源只用这么多） */
 export const blockSeed48 = (x: number, y: number, z: number): [number, number] => {
+  seedInto(x, y, z);
+  return [seedHi, seedLo];
+};
+let seedHi = 0;
+let seedLo = 0;
+const seedInto = (x: number, y: number, z: number) => {
   // (long)(x * 3129871) ^ (long)z * 116129781L ^ (long)y；x * 3129871 是 int 乘法（会溢出）
-  const a = limbs(Math.imul(x, 3129871)), b = limbs(z * 116129781), c = limbs(y);
-  const l = [a[0]! ^ b[0]! ^ c[0]!, a[1]! ^ b[1]! ^ c[1]!, a[2]! ^ b[2]! ^ c[2]!, a[3]! ^ b[3]! ^ c[3]!];
+  const xm = Math.imul(x, 3129871);
+  mul64(signHi(z), z >>> 0, 0, 116129781);
+  const lHi = (signHi(xm) ^ outHi ^ signHi(y)) >>> 0, lLo = ((xm >>> 0) ^ outLo ^ (y >>> 0)) >>> 0;
   // l = l * l * 42317861 + l * 11，再 >> 16：结果的低 48 位是 l 的第 16～63 位
-  const r = add64(mul64(mul64(l, l), MUL_42317861), mul64(l, MUL_11));
-  return [(r[2]! >>> 8) | (r[3]! << 8), r[1]! | ((r[2]! & 0xff) << 16)];
+  mul64(lHi, lLo, lHi, lLo);
+  mul64(outHi, outLo, 0, 42317861);
+  const sqHi = outHi, sqLo = outLo;
+  mul64(lHi, lLo, 0, 11);
+  const lo = (sqLo + outLo) >>> 0;
+  const hi = (sqHi + outHi + (lo < sqLo ? 1 : 0)) >>> 0;
+  // 第 16～63 位拆成 24 + 24：高 24 位是 hi 的第 8～31 位，低 24 位是 hi 的低 8 位接 lo 的高 16 位
+  seedHi = hi >>> 8;
+  seedLo = ((hi & 0xff) << 16) | (lo >>> 16);
 };
 
 /** (int) nextLong()：模式 0 是 随机源(种子) 的，模式 1 是 随机源(随机源(种子).nextLong()) 的（见文件头） */
 export const variantRoll = (x: number, y: number, z: number, mode: number): number => {
-  const [hi, lo] = blockSeed48(x, y, z);
-  setSeed(hi, lo);
+  seedInto(x, y, z);
+  setSeed(seedHi, seedLo);
   if (mode === 1) {
     // k = nextLong() = ((long) i << 32) + j（有符号）；新随机源只要 k 的低 48 位：低 32 位是 j，第 32～47 位是 i 加上 j 为负时借的 −1
     const i = next32(), j = next32();
