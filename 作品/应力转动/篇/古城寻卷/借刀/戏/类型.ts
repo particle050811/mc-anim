@@ -16,6 +16,8 @@ export type LiYingState = {
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
+  /** 重锤在手里的方向（骨架.tsx bladeInHand 的身体坐标角：0 上、90 后、180 下、270 前）；不给 = 顺着前臂往外伸（姿势库 maceAngleOf） */
+  maceAngle?: number;
   hidden?: boolean;
   /** 画冲刺残影 */
   afterimage?: boolean;
@@ -65,6 +67,9 @@ export type BreakDef = BreakLook &
   );
 /** 感测体收到振动亮起（叫不叫尖啸看 8 格内有没有尖啸体，另记 ShriekDef）：t = 感测体亮的那一刻，振动从 source（场景坐标）按 floor(距离) 刻飞过来 */
 export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
+/** 音爆：t 蓄力开始（动作秒，监守者的 音爆 动作从这一刻播）、fire 出手（默认 +1.7 = 原版第 34 刻）、origin 出手时胸口（场景坐标，定线的方向）、target 打到的点；
+ *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手 */
+export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
 export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
 /** 黄叛弓前的鼓风机虚影（画面换成 古城战局/弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
@@ -104,6 +109,7 @@ export type Beat = {
   hud?: (t: number) => HudState;
   /** 生物死了：原版死后 1 秒（20 刻）在碰撞箱里冒 20 个 poof（at 脚底，宽高是碰撞箱） */
   deaths?: readonly { t: number; at: V3; width: number; height: number }[];
+  booms?: readonly BoomDef[];
   /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久 */
   crumbs?: readonly { t: number; at: V3; durationSec: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */

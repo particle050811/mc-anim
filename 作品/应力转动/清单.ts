@@ -63,6 +63,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '7-借刀', 章: 7 },
   { key: '7-碎盾', 章: 7 },
   { key: '7-羊毛罩', 章: 7 },
+  { key: '7-一锤', 章: 7 },
 ];
 
 /** 求解缓存的入口（名 → 相对本目录的模块）：打包时按它们的依赖闭包算代码层指纹（pipeline/指纹/求解指纹.ts、engine/core/求解缓存.ts） */

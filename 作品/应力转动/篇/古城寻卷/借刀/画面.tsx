@@ -36,12 +36,17 @@ import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
+import { boomFxAt } from './音爆.ts';
+import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
+import { sonicBoomShocksAt } from '@库/特效/监守者音爆过程计划.ts';
+import type { WardenFrame } from '@库/生物/监守者.tsx';
 import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
-import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState } from './戏/类型.ts';
+import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
 import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
+import { maceAngleOf } from './动作/姿势库.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
@@ -60,14 +65,20 @@ export const camAt = (t: number): Cam => {
   return shotAt(beat, a).cam(a);
 };
 
-const handItem = (item: HandItem | undefined, sec: number) => {
-  if (item === 'mace') return <MaceInHand />;
+// 重锤的锤头在握持点坐标里沿 +Z（顺着手臂指回肩膀），要用 bladeInHand 转成顺着前臂往外伸（重锤.tsx 文件头的约定）
+const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['pose'], maceAngle?: number) => {
+  if (item === 'mace')
+    return (
+      <group quaternion={bladeInHand(pose, maceAngle ?? maceAngleOf(pose))}>
+        <MaceInHand />
+      </group>
+    );
   if (item === 'warp') return <HeldWarpStone sec={sec} />;
   return undefined;
 };
 
 const LiYingFigure: React.FC<{ st: LiYingState; t: number }> = ({ st, t }) => (
-  <LiYingWithBlade pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t)} />
+  <LiYingWithBlade pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} />
 );
 const HuangPanFigure: React.FC<{ st: HuangPanState }> = ({ st }) => <HuangPan pose={st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} />;
 const LiuFigure: React.FC<{ st: LiuState }> = ({ st }) => <LiuXinzhong pose={st.pose} staffSide={st.staffSide} hurt={st.hurt} />;
@@ -236,12 +247,29 @@ const HudLayer: React.FC<{ beat: Beat; a: number; t: number; cam: Cam; width: nu
   );
 };
 
+// 监守者这一刻的身子（给音爆跟着胸口走）
+const wardenFrameOf = (w: WardenState): WardenFrame => ({
+  p: w.p,
+  entityYaw: w.yaw,
+  forwardLean: w.lean ?? 0,
+  props: { sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks },
+});
+/** 音爆：蓄力的光和往里收的环跟着胸口走；被打断的到那一刻收掉、不出手 */
+const boomLayersAt = (t: number, warden: WardenState | undefined) =>
+  boomFxAt(t).map((f) => {
+    const chest = warden ? wardenChest(wardenFrameOf(warden)) : f.plan.origin;
+    const cut = f.boom.cutStory;
+    const shocks = sonicBoomShocksAt(f.plan, chest).filter((s) => cut === undefined || s.sec < cut);
+    return { f, chest, shocks, tubes: cut === undefined ? [f.plan.tube] : [], impacts: cut === undefined ? f.plan.impacts : [] };
+  });
+
 export const StoryPicture: React.FC<{ t: number; width: number; height: number }> = ({ t, width, height }) => {
   const { key, local } = segmentAt(t);
   const beat = beats[key];
   const a = actionTime(local, beat.stops);
   const fx = hitFxAt(t);
-  const cam = shakeCam(shotAt(beat, a).cam(a), t, fx.flatMap((f) => f.impacts), width / height);
+  const booms = boomLayersAt(t, beat.warden?.(a));
+  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts)], width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
@@ -268,7 +296,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         <Crumbs t={t} />
         {/* 刀光、招架闪光的泛光（夜幕的 bloom 管线）由它画场景；扭曲在它画完以后扭（冲击扭曲.tsx 的挂法） */}
         <NightfallBloom />
-        <ShockDistortion sec={t} shocks={fx.flatMap((f) => f.shocks)} drawsScene={false} />
+        {booms.map((b, i) => (
+          <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
+        ))}
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks)]} tubes={booms.flatMap((b) => b.tubes)} drawsScene={false} />
       </AncientCity4xCanvas>
       <ChestUiLayer t={t} cam={cam} width={width} height={height} />
       <HudLayer beat={beat} a={a} t={t} cam={cam} width={width} height={height} />

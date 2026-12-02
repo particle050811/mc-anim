@@ -57,8 +57,8 @@ export const poses = {
   // ---- 重锤 ----
   /** 双手抡锤过顶（空中）：背往后弓 */
   hammerOverhead: { pitch: 22, headPitch: 6, armR: 196, armRRoll: 8, elbowR: 48, armL: 192, armLRoll: 22, elbowL: 52, legR: 62, kneeR: 96, legL: 18, kneeL: 64, ground: 0, twist: 0 },
-  /** 砸下去：身子对折、锤到身前下方 */
-  hammerSmash: { pitch: -52, headPitch: 40, armR: 34, armRRoll: 10, elbowR: 4, armL: 34, armLRoll: 24, elbowL: 6, legR: 74, kneeR: 112, legL: 30, kneeL: 92, ground: 1, twist: 0 },
+  /** 砸下去（空中）：身子往前折，双臂往前下方伸直（世界里约前下 45°），锤头顺着前臂砸到身前下方 */
+  hammerSmash: { pitch: -38, headPitch: 34, armR: 84, armRRoll: 10, elbowR: 6, armL: 82, armLRoll: 24, elbowL: 8, legR: 74, kneeR: 104, legL: 34, kneeL: 92, ground: 0, twist: 0 },
   /** 锤扛在肩上 */
   hammerShoulder: { pitch: -2, headPitch: 4, armR: 150, armRRoll: 30, elbowR: 130, armL: 10, armLRoll: 4, elbowL: 30, legR: 10, legL: -8, kneeR: 10, kneeL: 8, twist: -6 },
   // ---- 法杖（刘心忠） ----
@@ -183,6 +183,9 @@ export const roundhouseKick = (t0: number, { chamber = f(6), strike = f(4), hold
   ];
   return { keys, contact: c - strike * 0.3, end: c + f(holdFrames) + f(12) };
 };
+
+/** 重锤在手里的方向（骨架.tsx bladeInHand 的身体坐标角：0 上、90 后、180 下、270 前）：顺着前臂往外伸，同 边城下坠 的 maceAngleOf */
+export const maceAngleOf = (p: { armR?: number; elbowR?: number }) => (p.armR ?? 0) + (p.elbowR ?? 0) + 180;
 
 /** 重锤空中下砸：举过头 → 砸下（锤头碰到的那一刻是 contact） */
 export const hammerSlam = (t0: number, { wind = f(14), strike = f(5), holdFrames = 24 } = {}): MoveKeys => {
