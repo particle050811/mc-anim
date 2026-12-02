@@ -16,7 +16,7 @@ import { storyAt } from '../时钟.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { standWool } from './01-古城无声.ts';
 import { hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
-import { chasePose, hpChase, hpLeapStart, liuChase, plazaLand, WALL_HOLD, wallImpact } from './追逐.ts';
+import { chasePose, hpChase, hpLeapStart, liuChase, platformLand, plazaLand, WALL_HOLD, wallImpact } from './追逐.ts';
 import { firstShot } from './风矢.ts';
 import { type ArrowState, type Beat, type HuangPanState, type LiuState, type LiYingState } from './类型.ts';
 
@@ -165,6 +165,10 @@ const shriekT = sensorOn + Math.floor(dist3(cellMid(wallSensor), cellMid(wallShr
 export const times = { release, hitT, deflectHitT, iai: iai.t0, cutT0, leap: leap.t0, hpStunned, hpCrouch: hpCrouchT, hpLeap: hpLeapA, impactA, sensorOn, shriekT };
 const hpLandA = local(hpChase.landT) - PARRY_HOLD;
 const runStartA = local(hpChase.runStart) - PARRY_HOLD;
+// 落上高台：落在幽匿块上，3 格外的感测体 (−802, −44, 213) 收到、触角抖（冷却里，尖啸体不叫）
+const platformA = local(hpChase.leaps[1].land) - PARRY_HOLD;
+const platformSensor: [number, number, number] = [-802, -44, 213];
+const platformPulseFrom = add3(platformLand, [0, 0, 0.5]);
 
 const eye = add3(beamFeet, [0, 0, 1.6]);
 export const beat: Beat = {
@@ -205,22 +209,23 @@ export const beat: Beat = {
     } },
     // 愣：墙顶上的黄叛正面，放下弓、咬牙、压腿要跳
     { name: '愣', t0: leap.t0 + 0.45, t1: hpLeapA + 0.35, cam: dollyShot(leap.t0 + 0.45, hpLeapA, { pos: G4(-722.2, -32.3, 236.4), tgt: G4(-719.6, -32.5, 235.5), lens: 32 }, { pos: G4(-722.4, -32.6, 236.1), tgt: G4(-719.6, -33.0, 235.4), lens: 28 }) },
-    // 跃：墙顶上他身后高处，看他压腿蹬出去、底下 16 米的广场
-    { name: '跃', t0: hpLeapA + 0.35, t1: hpLeapA + 0.85, cam: (t) => {
-      const back = norm3([beamFeet[0] - plazaLand[0], beamFeet[1] - plazaLand[1], 0]);
+    // 落：广场里落点边上贴地仰拍，他从墙顶跳下、砸在镜头前，地砖砸碎。焦距跟着距离缩（3.7 × 米，18～70），人在画面里一直约两成高，
+    //   背景从长焦压扁的城变成广角，最后一下砸到眼前（从墙顶后面拍会被传送门框的柱子挡住）
+    { name: '落', t0: hpLeapA + 0.35, t1: runStartA + 0.25, cam: (t) => {
+      const pos = G4(-728.6, -49.1, 210.9);
       const p = huangPanAt(t).pose.loc as V3;
-      return { pos: add3(add3(beamFeet, scale3(back, 2.4)), [0, 0, 2.6]), tgt: lerpV(add3(p, [0, 0, 0.6]), add3(plazaLand, [0, 0, 1]), 0.35) as V3, lens: 24 };
-    } },
-    // 落：广场里落点边上贴地仰拍，他从天上砸下来正落在镜头前，地砖砸碎；焦距从长到短，人越落越大
-    { name: '落', t0: hpLeapA + 0.85, t1: runStartA + 0.25, cam: (t) => {
-      const p = huangPanAt(t).pose.loc as V3;
+      const chest = add3(p, [0, 0, 1.0]);
       const k = smoothstep01(win(t, hpLandA - 0.35, hpLandA));
-      return { pos: G4(-728.6, -49.1, 210.9), tgt: lerpV(add3(p, [0, 0, 1.0]), add3(plazaLand, [0, 0, 0.7]), k) as V3, lens: lerp(34, 18, smoothstep01(win(t, hpLeapA + 0.85, hpLandA))) };
+      return { pos, tgt: lerpV(chest, add3(plazaLand, [0, 0, 0.7]), k) as V3, lens: Math.min(70, Math.max(18, 3.7 * dist3(pos, chest))) };
     } },
-    // 冲：贴着他左侧跟（侧面看得出快、残影往后拖），往西冲、肩膀顶墙；撞上那一刻切到墙那边
-    { name: '冲', t0: runStartA + 0.25, t1: impactA, cam: trackShot((t) => hpChase.at(sOf(t)), [0.9, -3.3, 0.9], [-3.0, 0, 0.9], 22, 0.05) },
+    // 冲：贴着他左侧跟（侧面看得出快、残影往后拖），往西冲、肩膀顶墙；停的那几帧就在这一镜（东墙面炸开），穿进去一点再切到墙那边。机位不进墙（墙东面 x −743）
+    { name: '冲', t0: runStartA + 0.25, t1: impactA + 0.12, cam: (t) => {
+      const c = trackShot((x) => hpChase.at(sOf(x)), [0.9, -3.3, 0.9], [-3.0, 0, 0.9], 22, 0.05)(t);
+      const minX = G4(-742.6, 0, 0)[0];
+      return { ...c, pos: [Math.max(minX, c.pos[0]), c.pos[1], c.pos[2]] };
+    } },
     // 穿墙：墙西边贴地、偏北一点迎着他：停的那几帧墙正在炸开，他从洞里冲出来、擦着镜头南边腾起来；看点跟着他
-    { name: '穿墙', t0: impactA, t1: shriekT - 0.05, cam: (t) => {
+    { name: '穿墙', t0: impactA + 0.12, t1: shriekT - 0.05, cam: (t) => {
       const base = dollyShot(impactA, shriekT, { pos: G4(-751.4, -48.5, 210.3), tgt: G4(-745.5, -48.8, 212.4), lens: 22 }, { pos: G4(-751.7, -48.3, 210.1), tgt: G4(-747.5, -48.4, 212.3), lens: 22 })(t);
       const k = smoothstep01(win(t, impactA + 0.08, impactA + 0.3));
       return { ...base, tgt: lerpV(base.tgt, add3(hpChase.at(sOf(t)), [0, 0, 1.0]), k * 0.7) as V3 };
@@ -233,11 +238,15 @@ export const beat: Beat = {
     { t: hitT, at: contact, kind: 'parry', strength: 2.2, dir: arrowDir },
     { t: hpLandA, at: plazaLand, kind: 'land', strength: 1.5, dir: [0, 0, -1] },
     { t: impactA, at: wallHit, kind: 'wall', strength: 2.6, dir: [-1, 0, 0.1] },
+    { t: platformA, at: platformLand, kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   ],
   breaks: [
-    { t: hpLandA, kind: 'sphere', center: [plazaLand[0], plazaLand[1], plazaLand[2] - 0.5], radius: 1.4, seed: 31 },
-    { t: impactA, kind: 'capsule', from: G4(-743.2, -49.0, 212.5), to: G4(-747.2, -49.0, 212.5), t1: impactA + 0.12, radius: 1.25, height: 2.6, push: [-1, 0, 0.25], seed: 32 },
+    { t: hpLandA, kind: 'sphere', center: [plazaLand[0], plazaLand[1], plazaLand[2] - 0.5], radius: 1.1, seed: 31, smoke: 0.35, maxDebris: 10 },
+    { t: impactA, kind: 'capsule', from: G4(-743.2, -48.6, 212.5), to: G4(-747.6, -48.6, 212.0), t1: impactA + 0.23, radius: 1.25, height: 2.6, push: [-1, 0, 0.25], seed: 32 },
   ],
-  pulses: [{ t: sensorOn, sensor: wallSensor, source: wallPulseFrom }],
+  pulses: [
+    { t: sensorOn, sensor: wallSensor, source: wallPulseFrom },
+    { t: platformA + Math.floor(dist3(platformPulseFrom, cellMid(platformSensor))) / 20, sensor: platformSensor, source: platformPulseFrom },
+  ],
   shrieks: [{ t: shriekT, shrieker: wallShrieker, warning: 2 }],
 };

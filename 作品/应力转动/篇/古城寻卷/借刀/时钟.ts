@@ -10,7 +10,7 @@ export const segmentPlan = [
   { key: '6-古城无声', scene: scenes.first, sec: 8.5 },
   { key: '6-追兵落城', scene: scenes.first, sec: 9 },
   { key: '6-风矢借道', scene: scenes.first, sec: 9 },
-  { key: '6-破墙追击', scene: scenes.first, sec: 9 },
+  { key: '6-破墙追击', scene: scenes.first, sec: 8.5 },
   { key: '6-拆恼鬼', scene: scenes.first, sec: 7 },
   { key: '6-迫击炮', scene: scenes.first, sec: 8 },
   { key: '6-第四声', scene: scenes.first, sec: 7 },

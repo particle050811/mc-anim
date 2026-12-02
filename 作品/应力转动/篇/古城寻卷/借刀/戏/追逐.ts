@@ -1,7 +1,8 @@
 // 两个追兵从门框墙顶追到场子东北角（6-风矢借道 后半 → 6-破墙追击 前半）的路线，按故事秒写，两段共用一份，切镜前后位置接得上。纯函数。
-// 路线沿 z ≈ 211.5 往西（片场存档逐格量过落脚面）：广场（脚底 −50）→ 广场西墙 x −746～−744（黄叛一肩撞穿）→ 一跃 47 米上 x −794～−811 的高台（−45）
-//   → 跑下 x −812～−832 的低一截（−49）→ x −833～−839 的柱子堆（高到 −39，黄叛不绕，撞穿）→ 跳上场子北墙顶（−45）→ 刹在 x −858。
-// 强者不绕方块（用户 12-01）：挡路的墙、柱子都是撞穿的；刘心忠跟在后面走黄叛撞出来的洞。
+// 路线沿 z ≈ 211.5 往西（片场存档逐格量过，剖面见 6-破墙追击 文件头）：广场（脚底 −50）→ 广场西墙 x −746～−744（黄叛一肩撞穿）
+//   → 一跃 52 米上 x −811～−793 的高台（脚底 −45，落在一块幽匿块上，旁边 (−797, −45, 211) 的感测体收到）→ 高台西头跳过 x −820～−812 那道没顶的豁口
+//   → 落上北墙顶（脚底 −45，墙顶铺羊毛，墙肚子里是一条 −49 的走廊）→ x −840～−834 墙顶上那座深板岩拱门不绕，从拱脚和两根柱子中间撞穿 → 沿墙顶刹在 x −858.5。
+// 强者不绕方块（用户 12-01）：挡路的墙、拱门都是撞穿的；刘心忠跟在后面走黄叛撞出来的洞。
 // 这里的秒是「追逐的钟」：撞墙以前就是故事秒；撞墙那一下画面停 WALL_HOLD 秒（6-风矢借道 的 stops），之后的故事秒要先减掉它再来查，
 //   不然停完人会往前跳一截。6-破墙追击 自己的停顿只冻它的动作秒，不影响这里。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -40,30 +41,31 @@ export const wallImpact = plazaRun.end;
 /** 撞墙那一下画面停的秒数 */
 export const WALL_HOLD = 0.07;
 const throughWall = runSeg(wallFace, G4(-747.6, -50, 212.0), wallImpact, 20, 20, 0.01);
-const platformLand = G4(-795.5, -45, 211.5);
+/** 落上高台那一点（落在幽匿块上：西边两格是灯笼、感测体，落在东边会踩进去） */
+export const platformLand = G4(-799.5, -45, 211.5);
 const leap2 = arcMove(G4(-747.6, -50, 212.0), platformLand, throughWall.end, 5);
-const platformRun = runSeg(platformLand, G4(-811.2, -45, 211.5), leap2.land, 8, 25);
-const dropLand = G4(-815.5, -49, 211.5);
-const drop = arcMove(G4(-811.2, -45, 211.5), dropLand, platformRun.end, 0.6);
-const pillarFace = G4(-832.8, -49, 211.5);
-const dipRun = runSeg(dropLand, pillarFace, drop.land, 18, 25, 0.2);
-/** 撞上柱子堆（追逐的钟） */
-export const pillarImpact = dipRun.end;
-const throughPillar = runSeg(pillarFace, G4(-840.2, -49, 211.5), pillarImpact, 16, 16, 0.01);
-const wallTop = G4(-844.0, -45, 211.5);
-const hopUp = arcMove(G4(-840.2, -49, 211.5), wallTop, throughPillar.end, 0.8);
+const platformEdge = G4(-810.6, -45, 211.5);
+const platformRun = runSeg(platformLand, platformEdge, leap2.land, 8, 25);
+const roofLand = G4(-823.6, -45, 211.5); // 落在墙顶羊毛上（x −823 那格只有幽匿脉络，是个洞）
+const gapLeap = arcMove(platformEdge, roofLand, platformRun.end, 1.8);
+const archFace = G4(-833.5, -45, 211.5);
+const roofRun = runSeg(roofLand, archFace, gapLeap.land, 16, 24, 0.2);
+/** 撞上拱门（追逐的钟） */
+export const archImpact = roofRun.end;
+const archOut = G4(-841.2, -45, 211.5);
+const throughArch = runSeg(archFace, archOut, archImpact, 18, 18, 0.01);
 export const hpStopAt = G4(-858.5, -45, 211.8);
 // 墙顶走道（脚底 −45）只有 z 208、211～212 两条是空的（z 210 一排隔一格一块磨制、錾制深板岩），沿 z 211.5～211.8 跑；最后 1.5 米刹住
 const brakeFrom = G4(-857.0, -45, 211.8);
-const topRun = runSeg(wallTop, brakeFrom, hopUp.land, 14, 14, 0.01);
-const brake = runSeg(brakeFrom, hpStopAt, topRun.end, 14, 0, (2 * 1.5) / 14);
+const topRun = runSeg(archOut, brakeFrom, throughArch.end, 16, 16, 0.01);
+const brake = runSeg(brakeFrom, hpStopAt, topRun.end, 16, 0, (2 * 1.5) / 16);
 /** 刹住（追逐的钟） */
 export const hpStop = brake.end;
 
-const hpSegs: MoveSeg[] = [leap1, plazaRun, throughWall, leap2, platformRun, drop, dipRun, throughPillar, hopUp, topRun, brake];
+const hpSegs: MoveSeg[] = [leap1, plazaRun, throughWall, leap2, platformRun, gapLeap, roofRun, throughArch, topRun, brake];
 const hpTrack = moveTrack(hpSegs);
 /** 腾空的几段（姿势用） */
-const hpAir = [leap1, leap2, drop, hopUp];
+const hpAir = [leap1, leap2, gapLeap];
 /** 一个人在追逐路线上：位置、空中进度（不在空中 = −1）、速度、朝向，都按追逐的钟 */
 export type ChaseTrack = { at: (s: number) => V3; air: (s: number) => number; speed: (s: number) => number; yaw: (s: number) => number };
 export const hpChase = {
@@ -82,9 +84,9 @@ export const hpChase = {
 
 // ---------- 刘心忠 ----------
 // 他从通道北口出来，沿广场跟在黄叛后面，到墙洞以后走同一条路、晚 LAG 秒，偏南 1.1 格（并排看得见两个人）；
-//   最后停在黄叛身后 1.3 米（停在同一个 x 就踩进墙顶 x −859、z 212 那一格空缺）
+//   最后停在黄叛身后 3 米左右（停在同一个 x 就踩进墙顶 x −859、z 212 那一格空缺；太近会挡住从黄叛肩后看她的那一镜）
 const LAG = 0.85;
-const liuStopS = hpStop - 0.15;
+const liuStopS = hpStop - 0.36;
 export const liuChase = {
   at: (s: number): V3 => {
     const p = hpTrack.at(Math.min(s - LAG, liuStopS));
@@ -99,7 +101,7 @@ export const liuChase = {
   joinT: wallImpact + LAG,
 };
 
-/** 追逐路线上的姿势：空中收腿再舒展，地上按速度跑，impacts 那几刻肩膀顶出去（撞墙、撞柱子） */
+/** 追逐路线上的姿势：空中收腿再舒展，地上按速度跑，impacts 那几刻肩膀顶出去（撞墙、撞拱门） */
 export const chasePose = (track: ChaseTrack, s: number, impacts: readonly number[], phase0: number): FigurePose => {
   const p = track.at(s);
   const yaw = track.yaw(s);
