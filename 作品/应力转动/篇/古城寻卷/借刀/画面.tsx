@@ -44,7 +44,7 @@ import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
-import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
+import { BowFans, type BowWindFan } from './弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
 import { maceAngleOf } from './动作/姿势库.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt } from './戏/全场.ts';

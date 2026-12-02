@@ -400,97 +400,8 @@ id = "6-黄叛-又出现了"
 "lip" = { "finishedSha" = "3e49dd7324dd" }
 
 [["lines"]]
-id = "6-黄叛-纳命来"
-"character" = "黄叛"
-"text" = "贼子，拿命来！"
-"voice" = "配音/6-黄叛-纳命来"
-"mouthOpen" = 0.0
-"textHash" = "df4338241a21"
-"finishedSha" = "bc5b515d32d1"
-"lip" = { "finishedSha" = "bc5b515d32d1" }
-
-["lines"."synth"]
-"backend" = "image-flow"
-"toneRef" = "配音/原件/6-黄叛-纳命来-语气录音"
-"intensity" = 0.6
-
-[["lines"]]
-id = "6-李樱-烦死了"
-"character" = "李樱"
-"text" = "烦死了！"
-"voice" = "配音/6-李樱-烦死了"
-"mouthOpen" = 0.03
-"textHash" = "417bbf881a84"
-"finishedSha" = "9cd68b856272"
-"lip" = { "finishedSha" = "9cd68b856272" }
-
-[["lines"]]
-id = "6-李樱-会会你们"
-"character" = "李樱"
-"text" = "到时候召唤出监守者了，有你们好受的。"
-"tone" = "躲在暗处坏笑，压低声音自言自语，阴险又得意，像在憋笑"
-"voice" = "配音/6-李樱-会会你们"
-"mouthOpen" = 0.03
-"textHash" = "3731efe9d73c"
-"finishedSha" = "e507340eced4"
-"lip" = { "finishedSha" = "e507340eced4" }
-
-[["lines"]]
-id = "6-刘心忠-怕了我们"
-"character" = "刘心忠"
-"text" = "那家伙果然是怕了我们，居然逃了！"
-"tone" = "跳着追过去，得意洋洋地嘲笑，傲慢自负，以为对方是被自己吓跑的，「居然逃了」带着轻蔑的笑"
-"voice" = "配音/6-刘心忠-怕了我们"
-"mouthOpen" = 0.03
-"textHash" = "6a9c994397de"
-"finishedSha" = "6683edb67616"
-"lip" = { "finishedSha" = "6683edb67616" }
-
-[["lines"]]
-id = "6-黄叛-结构奇怪"
-"character" = "黄叛"
-"text" = "等一下刘兄，你不觉得这个结构……有些奇怪吗？"
-"voice" = "配音/6-黄叛-结构奇怪"
-"mouthOpen" = 0.03
-"textHash" = "acf6f099ba03"
-"finishedSha" = "57224b78986f"
-"lip" = { "finishedSha" = "57224b78986f" }
-
-[["lines"]]
-id = "6-刘心忠-贵族生活"
-"character" = "刘心忠"
-"text" = "管他的，只要拿下这个家伙，就能回环卫城过贵族生活了！"
-"tone" = "贪功心切、得意洋洋，一挥手满不在乎地说「管他的」，后半句美滋滋地畅想，带着傲慢的笑意"
-"voice" = "配音/6-刘心忠-贵族生活"
-"mouthOpen" = 0.03
-"textHash" = "0bda0706c6a5"
-"finishedSha" = "fe84daa1d74b"
-"lip" = { "finishedSha" = "fe84daa1d74b" }
-
-[["lines"]]
-id = "7-刘心忠-怎么回事"
-"character" = "刘心忠"
-"text" = "这是怎么回事？"
-"tone" = "四周一下子黑透了，吓了一跳，惊慌地左右张望，声音发紧、有点抖，问句尾音往上挑，透着不安"
-"voice" = "配音/7-刘心忠-怎么回事"
-"mouthOpen" = 0.03
-"textHash" = "08e545989257"
-"finishedSha" = "a17c283108d1"
-"lip" = { "finishedSha" = "a17c283108d1" }
-
-[["lines"]]
-id = "7-刘心忠-不可能"
-"character" = "刘心忠"
-"text" = "一百级的恼鬼……就这么没了？！"
-"tone" = "眼睁睁看着自己召出的五只恼鬼被一下一下拍死，难以置信、心态崩了：「一百级的恼鬼……」声音发颤、越说越虚，尾音拖住；停一下，「就这么没了？！」猛地拔高、近乎嘶喊，带哭腔"
-"voice" = "配音/7-刘心忠-不可能"
-"mouthOpen" = 0.03
-"textHash" = "4a6a209376f4"
-"finishedSha" = "e60ae48f1663"
-"lip" = { "finishedSha" = "e60ae48f1663" }
-
-[["lines"]]
 id = "7-黄叛-受死"
+"未用" = true
 "character" = "黄叛"
 "text" = "怪物受死！"
 "tone" = "拉满弓、放出风矢之箭时的怒喝，咬着牙发狠，气势十足，短促有力、斩钉截铁"
@@ -501,34 +412,8 @@ id = "7-黄叛-受死"
 "lip" = { "finishedSha" = "ac93750e337f" }
 
 [["lines"]]
-id = "7-李樱-五万血"
-"character" = "李樱"
-"text" = "五万血？！这我打个集贸啊！"
-"tone" = "远远看清监守者的血量，先倒吸一口凉气、震惊地惊呼「五万血？！」，再哭笑不得地吐槽后半句，带点痞气和无奈，像在跟自己发牢骚"
-"voice" = "配音/7-李樱-五万血"
-"mouthOpen" = 0.0
-"textHash" = "2af3a9c569ee"
-"finishedSha" = "08eae572c6c6"
-"lip" = { "finishedSha" = "08eae572c6c6" }
-
-["lines"."lipManual"]
-"finishedSha" = "08eae572c6c6"
-"annotation" = "模型大体对，但「五」从 0.08 秒开始（0.14 秒以前是倒吸气）、「贸」拖到 2.08 秒、「啊」长度为零；按包络和过零率（x、j 的擦音）重标（10-18 手标）"
-"char" = [
-  ["五", 0.14, 0.28],
-  ["万", 0.28, 0.41],
-  ["血", 0.42, 0.78],
-  ["这", 1.11, 1.2],
-  ["我", 1.2, 1.27],
-  ["打", 1.28, 1.4],
-  ["个", 1.41, 1.5],
-  ["集", 1.53, 1.66],
-  ["贸", 1.67, 1.9],
-  ["啊", 1.9, 2.1],
-]
-
-[["lines"]]
 id = "7-李樱-溜了"
+"未用" = true
 "character" = "李樱"
 "text" = "溜了溜了。"
 "tone" = "吐槽完五万血，转身就跑，果断又随意，像打游戏打不过时顺嘴说的「溜了溜了」，轻快、语速快、不拖音"
@@ -538,24 +423,3 @@ id = "7-李樱-溜了"
 "finishedSha" = "cfeb568789c0"
 "lip" = { "finishedSha" = "cfeb568789c0" }
 
-[["lines"]]
-id = "7-李樱-开到了"
-"character" = "李樱"
-"text" = "开到了！"
-"tone" = "从箱子里摸出泛着光的古卷，喜出望外、得意地脱口而出，憋不住的兴奋，语调上扬，带着笑"
-"voice" = "配音/7-李樱-开到了"
-"mouthOpen" = 0.0
-"textHash" = "4ad8ea2a3292"
-"finishedSha" = "54af6f426546"
-"lip" = { "finishedSha" = "54af6f426546" }
-
-[["lines"]]
-id = "7-刘心忠-风筝"
-"character" = "刘心忠"
-"text" = "我是一名机技境法师，现在有一个五万血的怪物想抓我，但我丝毫不慌，因为它的脚步没我的魔力化马来得快。"
-"tone" = "骑着魔法马绕圈遛怪的内心独白，得意洋洋、悠哉游哉，像在跟观众炫耀：开头拿腔拿调地自报身份，「但我丝毫不慌」带着轻蔑的笑，最后一句慢悠悠、扬扬得意"
-"voice" = "配音/7-刘心忠-风筝"
-"mouthOpen" = 0.03
-"textHash" = "7f1228de8636"
-"finishedSha" = "f8fc02cd4727"
-"lip" = { "finishedSha" = "f8fc02cd4727" }

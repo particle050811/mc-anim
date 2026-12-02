@@ -75,7 +75,7 @@ export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: 
 export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
 export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
-/** 黄叛弓前的鼓风机虚影（画面换成 古城战局/弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
+/** 黄叛弓前的鼓风机虚影（画面换成 弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };

@@ -1,5 +1,5 @@
-// 黄叛弓前的鼓风机虚影和它吹出的风道（6-4-3a 风矢同款：模型/物品/鼓风机.tsx 的 EncasedFan ghost、模型/特效/气流.tsx 的 散花风道），第 1 场、第 3 场共用。
-// 每支箭一个：位置、朝向、显隐由各场的戏给（7-1/戏/黄叛.ts 的 fansAt、7-3/戏.ts 的 fansAt），风开多大（转速、快放）跟着那一箭。
+// 黄叛弓前的鼓风机虚影和它吹出的风道（风矢：机械动力鼓风机的 EncasedFan ghost、散花风道）。
+// 每支箭一个：位置、朝向、显隐由各拍的 bowFans 给（戏/类型.ts 的 BowFanSpec，画面.tsx 换成这里的 BowWindFan），风开多大（转速、快放）跟着那一箭。
 import React from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/model/parts.tsx';

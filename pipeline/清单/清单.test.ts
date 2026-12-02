@@ -30,7 +30,7 @@ describe('选择器', () => {
     expect((await selectSegs(['6-01'])).map((s) => s.key)).toEqual(['6-进入森林']);
     expect(await selectSegs(['7-08'])).toHaveLength(1);
     expect((await selectSegs(['6-7'])).map((s) => s.key)).toEqual(allSegments.filter((s) => s.章 === 6 || s.章 === 7).map((s) => s.key));
-    expect((await selectSegs(['7-08', '7-五万血'])).map((s) => s.key)).toEqual(['7-五万血']);
+    expect((await selectSegs(['7-08', '7-回城报告'])).map((s) => s.key)).toEqual(['7-回城报告']);
   });
 
   it('清单里的段都能读到段.ts，核对段在前、没有编号；对不上的选择器报错', async () => {
