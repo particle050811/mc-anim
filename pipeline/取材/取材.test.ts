@@ -84,6 +84,9 @@ describe('取材清单', () => {
 
   it('展开简称、占位符和 {输出}', () => {
     expect(fillTemplate('{jar:a,b}|{prism数据}/x|{脚本}/y.py|{作品根}/z', v)).toBe('/游戏/a.jar,/游戏/b.jar|/prism/x|/仓库/sourcing/extract/y.py|/仓库/作品/乙作/z');
+    // {游戏}：游戏环境目录（读片场存档的步骤用）；没给就报错，不留成字面量
+    expect(fillTemplate('{游戏}/实例/存档', { ...v, gameDir: '/数据/game' })).toBe('/数据/game/实例/存档');
+    expect(() => fillTemplate('{游戏}/实例', v)).toThrow('{游戏}');
     expect(expandSteps(q, q.entryMap.get('甲')!.steps[0]!, v)).toEqual([
       'uv',
       'run',

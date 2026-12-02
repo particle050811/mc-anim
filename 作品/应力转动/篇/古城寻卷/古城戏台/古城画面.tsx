@@ -16,6 +16,7 @@ import { GuchengLight } from '../../../地点/古城4x/古城.tsx';
 import { FOG_4X, Gucheng4x, partAt, tilesInView, VIEW_DISTANCE_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { SlamGround, slamHideBlocks } from '../边城砸地/震地.tsx';
 import { AncientCityLightTrial } from '../../../地点/古城4x/光体试看.tsx';
+import { BlockBreaks, cellBrokenAt, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
 import chestTable4x from 'asset:数据/场景/古城4x箱子';
 import { allWool, woolBlockAt, woolOrder, openedBefore, checkChestEvent, type BlockPos, type WoolName, type AncientCitySegment } from '../../../地点/古城4x/布局.ts';
 import { rad } from '@engine/core/数学.ts';
@@ -110,6 +111,7 @@ export const placedWoolThrough = (last: WoolName): WoolName[] => woolOrder.slice
 // 段：剧情走到哪一段（../古城4x布局/箱子.ts 的 古城段序），这一段以前开过的箱子画已开贴图。
 // 开箱：这一段里开关的那只箱子，号 + 几秒开、几秒关、这一帧几秒（模型/物品/箱子.tsx 的 开关），开度和已开贴图都按它算。
 // hide / hideBlocks：镜头自己要藏的（参考模型坐标的盒子，同 BlockMesh），城里全部箱子的藏匿盒已经自动加在前面。
+// breaks：方块崩碎（库/特效/方块崩碎计划.ts 的 planBreaks 算的计划 + 同一个钟的这一刻）：碎格并进网格的按方块藏（只给碰到的块）、碎掉的箱子不画、画洞壁碎块粒子烟尘。不给就和原来一样。
 export const AncientCity4xCanvas: React.FC<{
   cam: Cam;
   width: number;
@@ -122,8 +124,9 @@ export const AncientCity4xCanvas: React.FC<{
   hideBlocks?: number[][];
   /** 开过的箱子号（给了就不按 段 查老的开箱账本，也不核对 开箱 登没登记：古城借刀那几段自己记账，见 篇/古城寻卷/借刀/戏/全场.ts） */
   openedChests?: readonly number[];
+  breaks?: { plan: BreakPlan; sec: number };
   children?: React.ReactNode;
-}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, children }) => {
+}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, children }) => {
   // 每帧按视锥重挑；块名没变就用同一个数组（Gucheng4x 不重挂网格）
   const inView = tilesInView(viewCamera(cam, width / height)).join();
   const drawParts = useMemo(() => inView.split(','), [inView]);
@@ -143,11 +146,11 @@ export const AncientCity4xCanvas: React.FC<{
       <Rig c={cam} far={VIEW_DISTANCE_4X} />
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <GuchengLight />
-        <Gucheng4x parts={drawParts} hide={hideBoxes} hideBlocks={hideBlockBoxes} />
+        <Gucheng4x parts={drawParts} hide={hideBoxes} hideBlocks={hideBlockBoxes} extraHideBlocks={breaks && hideBoxesAt(breaks.plan, breaks.sec)} />
         <AncientCityLightTrial camPos={cam.pos} />
         {slamShown && <SlamGround />}
         {chests4x
-          .filter((c) => drawnSet.has(c.tile))
+          .filter((c) => drawnSet.has(c.tile) && !(breaks && cellBrokenAt(breaks.plan, c.block, breaks.sec)))
           .map((c) => {
             const mine = own?.chestId === c.chestId ? own : undefined;
             return (
@@ -162,6 +165,7 @@ export const AncientCity4xCanvas: React.FC<{
             );
           })}
         <PlacedWool blocks={woolPositions4x} popping={growingWool.map(({ w: woolId, k }) => ({ p: woolBlockAt(woolCell(woolId)), k }))} />
+        {breaks && <BlockBreaks plan={breaks.plan} sec={breaks.sec} />}
         {children}
       </group>
     </ThreeCanvas>

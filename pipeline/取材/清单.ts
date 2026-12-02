@@ -143,7 +143,7 @@ export const selectEntries = (q: SourcingManifest, names: readonly string[], all
  * 产物清单：这条配方按资产锁展开的产物（[{id, 文件}] 的 JSON 文件；--new 要的 id 也在里面），给按锁反推要导什么的脚本用（导出音效.py --按产物）。
  * 产物来源：脚本写的 JSON {文件: [用到的 jar 路径…]}（文件相对暂存目录），--register 照它给每件产物记真正用到的 jar；不写就记配方「需要」的全部 jar
  */
-export type ExpandEnv = { jarPath: (id: string) => string; prismData: string; scriptDir: string; workRoot: string; python: string; mcai: string[]; 产物清单?: string; 产物来源?: string };
+export type ExpandEnv = { jarPath: (id: string) => string; prismData: string; scriptDir: string; workRoot: string; python: string; mcai: string[]; gameDir?: string; 产物清单?: string; 产物来源?: string };
 
 const runOnlyValue = (fieldName: '产物清单' | '产物来源', v: ExpandEnv) => {
   const f = v[fieldName];
@@ -151,7 +151,7 @@ const runOnlyValue = (fieldName: '产物清单' | '产物来源', v: ExpandEnv) 
   return f.split(path.sep).join('/');
 };
 
-/** 参数里的 {jar:a,b}、{prism数据}、{脚本}、{作品根}、{产物清单}、{产物来源} 换成本机路径 */
+/** 参数里的 {jar:a,b}、{prism数据}、{脚本}、{作品根}、{游戏}、{产物清单}、{产物来源} 换成本机路径 */
 export const fillTemplate = (a: string, v: ExpandEnv) =>
   a
     .replace(/\{产物清单\}/g, () => runOnlyValue('产物清单', v))
@@ -159,7 +159,11 @@ export const fillTemplate = (a: string, v: ExpandEnv) =>
     .replace(/\{jar:([^}]+)\}/g, (_, ids: string) => ids.split(',').map((i) => v.jarPath(i).split(path.sep).join('/')).join(','))
     .replaceAll('{prism数据}', v.prismData.split(path.sep).join('/'))
     .replaceAll('{脚本}', v.scriptDir.split(path.sep).join('/'))
-    .replaceAll('{作品根}', v.workRoot.split(path.sep).join('/'));
+    .replaceAll('{作品根}', v.workRoot.split(path.sep).join('/'))
+    .replace(/\{游戏\}/g, () => {
+      if (!v.gameDir) throw new Error('步骤用了 {游戏}，这里没有游戏环境目录（anim extract 跑条目时按配置 游戏 / ANIM_GAME 给）');
+      return v.gameDir.split(path.sep).join('/');
+    });
 
 /** 一步 → 参数（简称、python、mcai 换成真的命令；ts 是旧项目的工具，还没搬） */
 export const expandSteps = (q: SourcingManifest, step: Step, v: ExpandEnv): Step => {
