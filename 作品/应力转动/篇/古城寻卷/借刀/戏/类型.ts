@@ -40,6 +40,7 @@ export type WardenState = {
   heartbeatTicks?: number;
   hidden?: boolean;
 };
+/** yaw 是实体朝向（同 监守者.tsx 的 entityYaw，= 面朝的 yaw + 180：恼鬼模型面朝 −Y） */
 export type VexState = { p: V3; yaw: number; charging: boolean; secSinceDeath?: number; hurt?: number; headPitch?: number };
 export type ArrowState = { p: V3; dir: V3; spin?: number };
 export type MortarState = { at: V3; vel: V3 };
@@ -54,10 +55,14 @@ export type HitEvent = { t: number; at: V3; kind: HitKind; strength: number; dir
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
-export type BreakDef =
-  | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }
-  | { t: number; kind: 'capsule'; from: V3; to: V3; t1: number; radius: number; height?: number; push?: V3; seed: number }
-  | { t: number; kind: 'cone'; apex: V3; to: V3; r0: number; r1: number; t1: number; seed: number };
+/** smoke、maxDebris 照传给方块崩碎（烟尘倍数、最多几块整块飞） */
+type BreakLook = { smoke?: number; maxDebris?: number };
+export type BreakDef = BreakLook &
+  (
+    | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }
+    | { t: number; kind: 'capsule'; from: V3; to: V3; t1: number; radius: number; height?: number; push?: V3; seed: number }
+    | { t: number; kind: 'cone'; apex: V3; to: V3; r0: number; r1: number; t1: number; seed: number }
+  );
 /** 感测体收到振动亮起（叫不叫尖啸看 8 格内有没有尖啸体，另记 ShriekDef）：t = 感测体亮的那一刻，振动从 source（场景坐标）按 floor(距离) 刻飞过来 */
 export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
@@ -96,6 +101,8 @@ export type Beat = {
   chests?: readonly { chestId: number; open: number; close?: number }[];
   lines?: readonly LineCue[];
   hud?: (t: number) => HudState;
+  /** 生物死了：原版死后 1 秒（20 刻）在碰撞箱里冒 20 个 poof（at 脚底，宽高是碰撞箱） */
+  deaths?: readonly { t: number; at: V3; width: number; height: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
 };

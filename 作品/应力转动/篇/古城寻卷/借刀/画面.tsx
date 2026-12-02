@@ -36,12 +36,14 @@ import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
+import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState } from './戏/类型.ts';
 import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
-import { allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
+import { allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
+import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { chestUiAt } from './界面.ts';
 
 /** 这一段、动作秒 a 用哪一镜 */
@@ -121,6 +123,13 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) 
       })()}
     </>
   );
+};
+
+// 生物死后 1 秒冒白烟（原版 makePoofParticles）：按故事秒的刻放，前后 3 秒里的才算
+const allPoofs = allDeaths.flatMap((d, i) => deathPoof(d.at, d.width, d.height, d.story * 20, 77 + i).map((p) => ({ ...p, story: d.story })));
+const Poofs: React.FC<{ t: number }> = ({ t }) => {
+  const spawns = allPoofs.filter((p) => p.story <= t && t < p.story + 3);
+  return spawns.length ? <VanillaParticles spawns={spawns} sec={t} /> : null;
 };
 
 /** 打中效果：扭曲（画布最后一遍）、火花、爆炸、刀磕上那一下的夜幕招架闪光 */
@@ -211,12 +220,14 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         wool={wool.placed}
         growingWool={wool.growing}
         openedChests={chests.opened}
+        breaks={{ plan: storyBreakPlan, sec: t }}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         <Actors beat={beat} a={a} t={t} />
         <Shrieks t={t} sensors={sensors} />
         {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
         <HitLayer t={t} fx={fx} />
+        <Poofs t={t} />
         {/* 刀光、招架闪光的泛光（夜幕的 bloom 管线）由它画场景；扭曲在它画完以后扭（冲击扭曲.tsx 的挂法） */}
         <NightfallBloom />
         <ShockDistortion sec={t} shocks={fx.flatMap((f) => f.shocks)} drawsScene={false} />
