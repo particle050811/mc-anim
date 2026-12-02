@@ -58,10 +58,10 @@ describe('方块图集', () => {
     expect(hash(...allLevels(a.original))).toMatchInlineSnapshot(`"ff919fc75bd3c4dda2ee65f59b4017ebe6a8ff0c046eeb8c391eebd3804f5abe"`);
     expect(hash(...allLevels(a.solid))).toMatchInlineSnapshot(`"b1ed730fe126b7192cc3237d81e9dadd2d9bd7e500cb0bd3b19fed2ef5856d1a"`);
     expect(hash(atlas.blockAtlasGlsl())).toMatchInlineSnapshot(`"d6dd78968605f7f960fbd919567955526c7be4add9effbd04c08233b6bc82034"`);
-    // 花草 11-16 改成两面画（网格.ts 文件头），着色器另记；水 11-22 编进主世界海面（水面.ts 的 waterSea），同日又加了反射上限放开时的天图反射、碎光（默认上限 0 跳过），也另记；别的三类和以前一样。11-19 五类都加了地形受光倍（光照配比.ts，默认 1 乘出来逐位不变）；12-02 镂空认满亮（城堡门的符文层，材质.ts）、实心加了着色器挑随机模型（exactVariantGlsl），这三类另记；花草 12-02 加了按矩形清草（plantClearVertex），另记
-    expect(hash(...(['实心', '镂空', '实心树叶'] as const).map((k) => shaderSource(materialModule, k)))).toMatchInlineSnapshot(`"4fd4b4b1356276a90fb8b13f00c23e06d2e5fc36ce2102d8cc2f04440a6140f1"`);
-    expect(hash(shaderSource(materialModule, '水'))).toMatchInlineSnapshot(`"3d3bc60139c1d023cd9f8be266f0bb4ab69e72da29e620870b956eccacce19a6"`);
-    expect(hash(shaderSource(materialModule, '花草'))).toMatchInlineSnapshot(`"9c890752e8a846ad13de39ef207876e2238f758d62c08d80844a1d0b04d498d1"`);
+    // 花草 11-16 改成两面画（网格.ts 文件头），着色器另记；水 11-22 编进主世界海面（水面.ts 的 waterSea），同日又加了反射上限放开时的天图反射、碎光（默认上限 0 跳过），也另记；别的三类和以前一样。11-19 五类都加了地形受光倍（光照配比.ts，默认 1 乘出来逐位不变）；12-02 镂空认满亮（城堡门的符文层，材质.ts）、实心加了着色器挑随机模型（exactVariantGlsl），这三类另记；花草 12-02 加了按矩形清草（plantClearVertex），另记；12-02 叠加层能标满亮（暮色城堡符文砖的符文，材质.ts 的 glowK），六类都改了，没有满亮叠加层的面画面不变
+    expect(hash(...(['实心', '镂空', '实心树叶'] as const).map((k) => shaderSource(materialModule, k)))).toMatchInlineSnapshot(`"32e2d20f5b77ffc38e080c4754dfdab17b3e48eb1da18f856ea8b71e2f0fb283"`);
+    expect(hash(shaderSource(materialModule, '水'))).toMatchInlineSnapshot(`"4e07be4dcbf6dfc2b13fcc98d248636b70fc22b50086701029addb56980d8ba7"`);
+    expect(hash(shaderSource(materialModule, '花草'))).toMatchInlineSnapshot(`"02b89aafc4a4925d373a0852dc029c3afd0fda18eb22d35b846b48db69a617f1"`);
   });
   it.each([2, 4])('格边长 16 × %i：最近邻放大的图集往下缩 log2(倍) 级后和原版图集逐字节一样，着色器按格边长取级别', async (factor) => {
     // 没有全透明像素的贴图（全透明的颜色按最近不透明像素补，放大后先后不同，补出来不一样）

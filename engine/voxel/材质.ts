@@ -57,6 +57,9 @@ ${terrainLightGainHead}
 varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vW; varying float vTop;
 float specMask;
 float farK;
+// 标了满亮的叠加层（暮色城堡符文砖的符文，游戏里 block_light 15）这一点盖了多少（fragMap 里设）：照叠画网格时画（用户 12-02 要符文和以前一致），
+// 那时符文是单独一层镂空面、顶点色是饱和的黄，方块网格.tsx 的镂空层把它当树叶加了逆光暖色；这里同样受光、加同一段透光（下面 patchLeafShader），不按游戏的不受光照画
+float glowK = 0.0;
 uniform float aoPass;
 ${blockAtlasGlsl()}`;
 // 镂空：按第 0 级的透明度丢像素（Voxy quads.frag）；随机转：草方块、泥土这类方块的顶面按这一格在世界里的位置转 0/90/180/270°
@@ -99,9 +102,12 @@ const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, cell = bloc
     vec3 tint = pow(vCol.rgb, vec3(2.2));
     if (tinted) t.rgb *= tint;
     if (vTex.y < 65000.0) {
-      vec2 ouv = atlasUv(vTex.y, f);
+      bool glow = vTex.y > 4095.5;
+      vec2 ouv = atlasUv(glow ? vTex.y - 4096.0 : vTex.y, f);
       vec4 o = textureLod(blockAtlas, ouv, lod);
-      t.rgb = mix(t.rgb, o.rgb * tint, mix(step(0.5, textureLod(blockAtlas, ouv, 0.0).a), o.a, farK));
+      float ok = mix(step(0.5, textureLod(blockAtlas, ouv, 0.0).a), o.a, farK);
+      t.rgb = mix(t.rgb, o.rgb * tint, ok);
+      if (glow) glowK = ok;
     }
     // 台阶并色（见文件头）：一格在画面上小了，顶面、侧面都往两面各一半的颜色混
     {
@@ -283,6 +289,8 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     if (materialClass === '水') patchWaterShader(sh, 'true', { sea: true });
     // 树叶逆光透出暖色，和导出网格的树叶同一段（lib/树叶透光.ts）；镂空里不染色的（玻璃之类）不算
     if (materialClass === '镂空' || materialClass === '实心树叶') patchLeafShader(sh, tintedLeafExpr('vCol'));
+    // 实心里只有标了满亮的叠加层（城堡符文，见 glowK）照导出网格当树叶透光
+    if (materialClass === '实心') patchLeafShader(sh, 'glowK > 0.5');
     // 光体（发光方块照亮周围，engine/light/光体着色.ts）：世界开了才编进去；发光的面（vCol.a 是 0）不加
     if (lightVolumeOn()) patchLightVolume(sh, 'vCol.a');
     // 会动的方块贴图（火这类，贴图动画.ts）：作品开了才编进去

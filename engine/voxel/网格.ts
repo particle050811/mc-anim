@@ -45,7 +45,7 @@ import { seabedSteps } from './区段包.ts';
 import type { VoxelGrid, PaletteEntry } from './生成.ts';
 
 // 一组面（同一种材质）：每个顶点 位置 xyz（相对体素块原点、以格为单位 × 64，Int16）、uv（× 16，Int16）、
-// 贴图（底层号 + 4096 × 乘染色 + 8192 × 随机转；叠加层，65535 = 没有；另一面的贴图号 + 4096 × 乘染色：侧面存这块方块的顶面、顶面存它的侧面，65535 = 没有，远处两面按它混成一样的颜色，见 lib/体素/材质.ts 的 台阶并色；
+// 贴图（底层号 + 4096 × 乘染色 + 8192 × 随机转；叠加层 + 4096 × 叠加层满亮，65535 = 没有；另一面的贴图号 + 4096 × 乘染色：侧面存这块方块的顶面、顶面存它的侧面，65535 = 没有，远处两面按它混成一样的颜色，见 lib/体素/材质.ts 的 台阶并色；
 // 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用，花草再加 32 × 朝面心的方向（`markTowardCenter`）；实心里这格是着色器挑随机模型的标记，见文件头；半透明、镂空里是满亮）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
 // 面按朝向排好：段[g]～段[g + 1] 是第 g 组（+x -x +y -y +z -z 不沿轴 两面沿轴，再是 +x -x +y -y 的裙边，见文件头）
 export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[] };
@@ -582,7 +582,9 @@ export const sectionMesher = (table: BlockTable) => {
             const group = isSkirt ? skirtGroupStart + dir : side && dir < 6 ? twoSidedGroup : dir;
             // 挡光面只画深度，贴图、染色都不要，并得更大
             const t0 = faceSet === shadowOnly ? 0 : faces[faceOff + 2] + (faces[faceOff + 4] ? 4096 : 0) + (SPIN[fv] && !exactSet && (dir === 4 || dir === 5) ? 8192 : 0);
-            const t1 = faceSet === shadowOnly || faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3];
+            // 有叠加层又标了满亮的面（暮色城堡符文砖）：满亮的是叠加层，叠加层号 + 4096 带给着色器（怎么画见 材质.ts 的 glowK）；这种面不并（满亮的都不并）
+            const overlayGlow = unlit && faces[faceOff + 3] >= 0;
+            const t1 = faceSet === shadowOnly || faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3] + (overlayGlow ? 4096 : 0);
             const dz = plantLift || (floorLift && dir === 4 ? floorLift : 0);
             // 能合并的：整格面、不偏移
             if (faces[faceOff + 29] && !dx && !dy && !dz && faces[faceOff + 5] < 2) {
@@ -613,7 +615,7 @@ export const sectionMesher = (table: BlockTable) => {
             }
             if (faceSet === shadowOnly) bufs[shadowOnly][dir].push(corners, uv, 0, 65535, 255, 255, 255, 65535);
             else {
-              bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? unlit : mi === 0 && exactSet && !dx && !dy && !dz && dir < 6 ? exactTag(fv, dir, mi) : side);
+              bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? (overlayGlow ? 0 : unlit) : mi === 0 && exactSet && !dx && !dy && !dz && dir < 6 ? exactTag(fv, dir, mi) : side);
               if (mi === plantSet) bufs[mi][group].markTowardCenter();
             }
           }

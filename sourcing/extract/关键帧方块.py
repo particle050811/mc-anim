@@ -22,7 +22,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
   方块表.png：每张贴图 16×16 竖排；方块表.json：贴图 [id]（序号 < 4096，engine/voxel/网格.ts 把贴图号和染色、随机转并进 16 位数）、面组 [[面...]]（一个部件按一种旋转摆好的全部面，状态间共用）、
     方块 {状态: [标志, 染, 面组号...]}，标志 = 类(0 solid/1 cutout/2 translucent/3 liquid) + 4 满(整格不透明) + 8 遮(整格碰撞箱) + 16 光(环境光遮蔽) + 32 转(4 个差 y 旋转的变体，贴图随机转) + 64 偏(花草 ±0.25 格随机偏)；
     每个面 [朝向, 剔除方向, 贴图, 叠加贴图(-1 无), 染, 明暗, 四角 xyz, 四角 uv]：朝向 +x -x +y -y +z -z（场景坐标，北 = +y、上 = +z）或空串，坐标和 uv 以 1/16 格为单位。
-    明暗 = shade（0/1）+ 2 × 满亮（面的 forge_data block_light 15，游戏里不受光照）+ 4 × 条件（暮色力场的元素：1 + 2 × 方向号 + (if 为真 ? 1 : 0)，
+    明暗 = shade（0/1）+ 2 × 满亮（面的 forge_data block_light 15，游戏里不受光照；有叠加层的面是叠加层满亮、底层照常）+ 4 × 条件（暮色力场的元素：1 + 2 × 方向号 + (if 为真 ? 1 : 0)，
     方向号是 FF_EXTRA 里的下标；0 = 无条件），engine/voxel/网格.ts 照它当场取舍（见 FF_EXTRA 前的说明）。
     变体 {状态: [模式, [权重, 面组号...], ...]}：随机模型的全部候选（第一项就是 方块 里那条），模式和挑法见 random_variants、engine/voxel/方块随机.ts。
     blockstates 写了 uvlock 的照原版重算 uv（uvlock_uv）。
@@ -563,12 +563,14 @@ class BlockTable:
                     if ao is None and "ambientocclusion" in r: ao = r["ambientocclusion"]
                     if rtype is None and "render_type" in r: rtype = rid(r["render_type"])
                 fs = self.faces(md, rx, ry, uvlock)
-                # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层；带条件的面（城堡门的符文层）要当场取舍，不并
+                # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层；带条件的面（城堡门的符文层）要当场取舍，不并。
+                # 叠加层满亮的（暮色城堡符文砖的符文层，forge_data block_light 15）把满亮记到并成的面上：有叠加层的面，满亮指叠加层（底层照常受光）
                 merged = []
                 for f in fs:
                     same = next((g for g in merged if g[6:18] == f[6:18] and g[3] < 0), None)
                     if same is not None and f[4] == 1 and same[4] == 0 and f[5] < 4:
                         same[3] = f[2]
+                        same[5] |= f[5] & 2
                         continue
                     merged.append(f)
                 if merged: out = (merged, any(e["from"] == [0, 0, 0] and e["to"] == [16, 16, 16] for e in md["elements"]), ao, rtype)
