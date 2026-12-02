@@ -15,7 +15,7 @@ import { shockLensesAt, tubeLensAt, type Shock, type ShockLens, type ShockTube, 
 
 const MAX_SHOCKS = 8;
 const MAX_TUBES = 2;
-const BLUR_TAPS = 12;
+const BLUR_TAPS = 16;
 
 const VS = /* glsl */ `
 void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -79,18 +79,17 @@ void main() {
     gl_FragColor = here;
     return;
   }
-  vec3 c = vec3(0.0);
-  int taps = blurred ? ${BLUR_TAPS} : 1;
-  // 模糊的取样点按像素错开（交错梯度噪声，只看像素坐标，每帧一样）：糊得长时取样点之间不出一道道台阶
-  float jitter = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-  for (int j = 0; j < ${BLUR_TAPS}; j++) {
-    if (j >= taps) break;
-    vec2 bo = blurred ? blurV * ((float(j) + jitter) / ${BLUR_TAPS.toFixed(1)}) : vec2(0.0);
-    c.r += texture2D(tScreen, (p + offR + bo) / uSize).r;
-    c.g += texture2D(tScreen, (p + offG + bo) / uSize).g;
-    c.b += texture2D(tScreen, (p + offB + bo) / uSize).b;
+  vec3 g = texture2D(tScreen, (p + offG) / uSize).rgb;
+  // 色散：红、蓝通道各按自己的偏移取
+  vec3 c = vec3(texture2D(tScreen, (p + offR) / uSize).r, g.g, texture2D(tScreen, (p + offB) / uSize).b);
+  if (blurred) {
+    // 径向模糊每个取样点只取一次三通道（按绿通道的偏移），色散照不糊那一点的加回去；取样点按像素错开（交错梯度噪声，只看像素坐标，每帧一样），糊得长时不出一道道台阶
+    float jitter = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    vec3 sum = vec3(0.0);
+    for (int j = 0; j < ${BLUR_TAPS}; j++) sum += texture2D(tScreen, (p + offG + blurV * ((float(j) + jitter) / ${BLUR_TAPS.toFixed(1)})) / uSize).rgb;
+    c += sum / ${BLUR_TAPS.toFixed(1)} - g;
   }
-  gl_FragColor = vec4(c / float(taps), here.a);
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), here.a);
 }`;
 
 type Lenses = { shocks: ShockLens[]; tubes: TubeLens[] };
