@@ -94,6 +94,11 @@ def ber_key_props(props):
 SIGN_WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
 BED_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
 SKULL_TEXTURES = {"skeleton": "minecraft:entity/skeleton/skeleton", "wither_skeleton": "minecraft:entity/skeleton/wither_skeleton", "creeper": "minecraft:entity/creeper/creeper"}
+# 旗帜：游戏先画 banner_base，旗面再盖一层乘了底色的 banner/base（BannerRenderer.renderPatterns，底色是方块 id 里的颜色，图案在方块实体数据里、不画）。
+# 两张图旗面那块（u < 42、v < 41；杆、横梁在外面）像素一样，所以录的白旗帜的旗面标成染色、染成底色就和游戏一样。颜色是 DyeColor 的 textureDiffuseColor（1.20.1 反编译核过）
+BANNER_DYES = {"white": "#f9fffe", "orange": "#f9801d", "magenta": "#c74ebd", "light_blue": "#3ab3da", "yellow": "#fed83d", "lime": "#80c71f", "pink": "#f38baa", "gray": "#474f52",
+               "light_gray": "#9d9d97", "cyan": "#169c9c", "purple": "#8932b8", "blue": "#3c44aa", "brown": "#835432", "green": "#5e7c16", "red": "#b02e26", "black": "#1d1d21"}
+BANNER_FLAG = ("minecraft:entity/banner_base", 42, 41)
 
 
 def ber_template(name):
@@ -106,7 +111,18 @@ def ber_template(name):
     if m and m.group(1) in BED_COLORS: return "minecraft:red_bed", {"minecraft:entity/bed/red": f"minecraft:entity/bed/{m.group(1)}"}
     m = re.fullmatch(r"(\w+?)_(wall_)?(skull|head)", n)
     if m and m.group(1) in SKULL_TEXTURES: return f"minecraft:skeleton_{m.group(2) or ''}skull", {SKULL_TEXTURES["skeleton"]: SKULL_TEXTURES[m.group(1)]}
+    m = re.fullmatch(r"(\w+?)_(wall_)?banner", n)
+    if m and m.group(1) in BANNER_DYES: return f"minecraft:white_{m.group(2) or ''}banner", {}
     return name, {}
+
+
+def ber_tint(name):
+    """BER 方块的定值染色和哪些面染：(颜色, 面是否染(贴图, 面)) ；不染返回 None。现在只有旗帜的旗面（见 BANNER_DYES）"""
+    ns, n = name.split(":")
+    m = re.fullmatch(r"(\w+?)_(wall_)?banner", n) if ns == "minecraft" else None
+    if not (m and m.group(1) in BANNER_DYES): return None
+    tex, u1, v1 = BANNER_FLAG
+    return BANNER_DYES[m.group(1)], lambda t, quad: t == tex and max(v[3] for v in quad) <= u1 + 1e-6 and max(v[4] for v in quad) <= v1 + 1e-6
 
 
 def ber_state_of(states, name, props):
@@ -379,7 +395,7 @@ class BlockTable:
         if self.ber is None: self.ber = json.loads(BER_FACES.read_text(encoding="utf-8"))
         return self.ber
 
-    def ber_quad_faces(self, tex, size, quad, turns=0):
+    def ber_quad_faces(self, tex, size, quad, turns=0, tinted=False):
         """录的一张面（游戏坐标、实体贴图像素，见 录方块实体面.py）→ 表里的面：绕 y 轴转 turns 次，用到的贴图那块抠成一格。
         一格贴图只有 16 像素：跨得更宽的（告示牌板子 24、旗面 20 × 40）在面内按格切成几张，每张取自己那块"""
         pts = [(v[0], v[1], v[2]) for v in quad]
@@ -414,12 +430,12 @@ class BlockTable:
                 ln = math.sqrt(sum(c * c for c in n)) or 1
                 dirn = DIRS.get(tuple(round(c / ln) for c in n), "") if max(abs(c) / ln for c in n) > 0.999 else ""
                 # 明暗 0：BER 的面游戏里不按方块的朝向压暗（顶点色是白的，和导出网格里录的一样）
-                out.append([dirn, "", ti, -1, 0, 0] + [q(c) for p in sc for c in p] + [q(c) for p in uv for c in p])
+                out.append([dirn, "", ti, -1, 1 if tinted else 0, 0] + [q(c) for p in sc for c in p] + [q(c) for p in uv for c in p])
         return out, alpha
 
     def ber_block(self, name, props):
         """BER 画的方块（见 BER_FACES 前的说明）：照录的面出 block() 那样的条目；不是这类返回 None。
-        箱子一族按 facing 转、换各模组的贴图；别的（方块实体面.json 的 状态）照录的那个状态原样出"""
+        箱子一族按 facing 转、换各模组的贴图；别的（方块实体面.json 的 状态）照录的那个状态出，套录的换贴图（ber_template），旗帜的旗面染底色（ber_tint）"""
         tex = chest_textures(name)
         if tex:
             kind = props.get("type", "single")
@@ -430,14 +446,15 @@ class BlockTable:
             rec = ber_state_of(self.ber_data()["状态"], name, props)
             if rec is None: return None
             k, quads = 0, rec
+        tint = ber_tint(name)
         faces, alpha = [], 255
         for t, size, quad in quads:
-            fs, a = self.ber_quad_faces(t, size, quad, k)
+            fs, a = self.ber_quad_faces(t, size, quad, k, bool(tint and tint[1](t, quad)))
             if fs is None: return None
             faces += fs
             alpha = min(alpha, a)
         # 不是整格、碰撞箱也不是整格；游戏里 BER 不做环境光遮蔽。类别同 block()：最透的一张贴图有透明到一半以下的就镂空
-        return {"类": "cutout" if alpha < 128 else "solid", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": None, "面": [faces], "变体": None, "uvlock": False}
+        return {"类": "cutout" if alpha < 128 else "solid", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": tint[0] if tint else None, "面": [faces], "变体": None, "uvlock": False}
 
     def blockstate(self, name):
         ns, n = name.split(":")
