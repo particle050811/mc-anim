@@ -54,8 +54,8 @@ export const times = {
   povOut: 5.85,
   nock: 5.85, // 搭箭，慢慢拉（拉满在 黄叛开口 前）
   fullDraw: 8.2,
-  liuLine: 6.05, // 「别乱射！叫满四声，底下那东西就上来了！」开口
-  hpLine: 8.45, // 「上来正好，一起收拾！」开口（抢着回，压着刘心忠的尾巴）
+  liuLine: 5.9, // 「别乱射！叫满四声，底下那东西就上来了！」开口（刚搭上箭；配音 3.0 秒）
+  hpLine: 8.85, // 「上来正好，一起收拾！」开口（抢着回，压着刘心忠的尾巴；配音 1.8 秒，说完段就完，放箭在下一段）
 };
 const hpJump = arcMove(hpFeet, beamFeet, times.hpJump, 1.5);
 export const hpOnBeam = { feet: beamFeet, landT: hpJump.land };
