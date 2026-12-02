@@ -16,7 +16,7 @@ export const segmentPlan = [
   { key: '6-第四声', scene: scenes.first, sec: 7 },
   { key: '7-监守者钻出', scene: scenes.second, sec: 8 },
   { key: '7-借刀', scene: scenes.second, sec: 8 },
-  { key: '7-碎盾', scene: scenes.second, sec: 10 },
+  { key: '7-碎盾', scene: scenes.second, sec: 7.5 },
   { key: '7-羊毛罩', scene: scenes.second, sec: 7 },
   { key: '7-一锤', scene: scenes.second, sec: 7 },
   { key: '7-报丧', scene: scenes.second, sec: 9 },

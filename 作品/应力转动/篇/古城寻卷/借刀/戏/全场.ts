@@ -13,6 +13,7 @@ import { beat as b06 } from './06-迫击炮.ts';
 import { beat as b07 } from './07-第四声.ts';
 import { beat as b08 } from './08-监守者钻出.ts';
 import { beat as b09 } from './09-借刀.ts';
+import { beat as b10 } from './10-碎盾.ts';
 
 // 还没排的段先放一个空镜（不进成片前都会换掉）
 const placeholder = (key: SegKey): Beat => {
@@ -26,7 +27,7 @@ const placeholder = (key: SegKey): Beat => {
   };
 };
 
-const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03, [b04.key]: b04, [b05.key]: b05, [b06.key]: b06, [b07.key]: b07, [b08.key]: b08, [b09.key]: b09 };
+const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03, [b04.key]: b04, [b05.key]: b05, [b06.key]: b06, [b07.key]: b07, [b08.key]: b08, [b09.key]: b09, [b10.key]: b10 };
 export const beats: Readonly<Record<SegKey, Beat>> = Object.fromEntries(segmentPlan.map((s) => [s.key, authored[s.key] ?? placeholder(s.key)])) as Record<SegKey, Beat>;
 for (const s of segmentPlan) if (beats[s.key].key !== s.key) throw new Error(`段 ${s.key} 挂的戏是 ${beats[s.key].key}`);
 
