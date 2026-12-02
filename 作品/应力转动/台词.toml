@@ -510,8 +510,8 @@ id = "7-黄叛-死了"
 "voice" = "配音/7-黄叛-死了"
 "mouthOpen" = 0.0
 "textHash" = "66aef33b446e"
-"finishedSha" = "affe14a94824"
-"lip" = { "finishedSha" = "affe14a94824" }
+"finishedSha" = "f3d1f1baf68a"
+"lip" = { "finishedSha" = "f3d1f1baf68a" }
 
 [["lines"]]
 id = "7-刘心忠-渣都不剩"
@@ -521,8 +521,8 @@ id = "7-刘心忠-渣都不剩"
 "voice" = "配音/7-刘心忠-渣都不剩"
 "mouthOpen" = 0.0
 "textHash" = "de21f3a90068"
-"finishedSha" = "f220d7eca4eb"
-"lip" = { "finishedSha" = "f220d7eca4eb" }
+"finishedSha" = "b903c4b116f8"
+"lip" = { "finishedSha" = "b903c4b116f8" }
 
 [["lines"]]
 id = "7-刘心忠-走"

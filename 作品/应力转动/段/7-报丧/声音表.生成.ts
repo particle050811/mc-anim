@@ -6,9 +6,9 @@ const soundTable: SoundTable = {
   "asset": {
     "配音/7-刘心忠-渣都不剩": {
       "duration": 1.973708,
-      "peakDb": -1.5,
-      "loudness": -18.2,
-      "sha": "f220d7eca4eb"
+      "peakDb": -3.9,
+      "loudness": -18,
+      "sha": "b903c4b116f8"
     },
     "配音/7-李樱-报丧": {
       "duration": 2.054979,
@@ -18,9 +18,9 @@ const soundTable: SoundTable = {
     },
     "配音/7-黄叛-死了": {
       "duration": 0.568896,
-      "peakDb": -1.5,
-      "loudness": -18.9,
-      "sha": "affe14a94824"
+      "peakDb": -3.7,
+      "loudness": -18,
+      "sha": "f3d1f1baf68a"
     },
     "音效/ambient.cave.15": {
       "duration": 7.573333,
