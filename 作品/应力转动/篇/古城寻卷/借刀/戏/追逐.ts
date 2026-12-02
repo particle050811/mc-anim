@@ -53,11 +53,14 @@ const throughPillar = runSeg(pillarFace, G4(-840.2, -49, 211.5), pillarImpact, 1
 const wallTop = G4(-844.0, -45, 211.5);
 const hopUp = arcMove(G4(-840.2, -49, 211.5), wallTop, throughPillar.end, 0.8);
 export const hpStopAt = G4(-858.5, -45, 211.8);
-const topRun = runSeg(wallTop, hpStopAt, hopUp.land, 14, 14, 0.01);
-// 最后 1.2 米刹住（原版起步、刹车 0.3 秒，跑步.ts 的 RAMP_SEC）
-export const hpStop = topRun.end;
+// 墙顶走道（脚底 −45）只有 z 208、211～212 两条是空的（z 210 一排隔一格一块磨制、錾制深板岩），沿 z 211.5～211.8 跑；最后 1.5 米刹住
+const brakeFrom = G4(-857.0, -45, 211.8);
+const topRun = runSeg(wallTop, brakeFrom, hopUp.land, 14, 14, 0.01);
+const brake = runSeg(brakeFrom, hpStopAt, topRun.end, 14, 0, (2 * 1.5) / 14);
+/** 刹住（追逐的钟） */
+export const hpStop = brake.end;
 
-const hpSegs: MoveSeg[] = [leap1, plazaRun, throughWall, leap2, platformRun, drop, dipRun, throughPillar, hopUp, topRun];
+const hpSegs: MoveSeg[] = [leap1, plazaRun, throughWall, leap2, platformRun, drop, dipRun, throughPillar, hopUp, topRun, brake];
 const hpTrack = moveTrack(hpSegs);
 /** 腾空的几段（姿势用） */
 const hpAir = [leap1, leap2, drop, hopUp];
@@ -78,16 +81,20 @@ export const hpChase = {
 };
 
 // ---------- 刘心忠 ----------
-// 他从通道北口出来，沿广场跟在黄叛后面，到墙洞以后走同一条路、晚 LAG 秒，偏南 1.1 格（并排看得见两个人）
+// 他从通道北口出来，沿广场跟在黄叛后面，到墙洞以后走同一条路、晚 LAG 秒，偏南 1.1 格（并排看得见两个人）；
+//   最后停在黄叛身后 1.3 米（停在同一个 x 就踩进墙顶 x −859、z 212 那一格空缺）
 const LAG = 0.85;
+const liuStopS = hpStop - 0.15;
 export const liuChase = {
   at: (s: number): V3 => {
-    const p = hpTrack.at(s - LAG);
+    const p = hpTrack.at(Math.min(s - LAG, liuStopS));
     return [p[0], p[1] - 1.1, p[2]];
   },
   air: (s: number) => hpChase.air(s - LAG),
-  speed: (s: number) => hpChase.speed(s - LAG),
-  yaw: (s: number) => hpChase.yaw(s - LAG),
+  speed: (s: number) => (s - LAG >= liuStopS ? 0 : hpChase.speed(s - LAG)),
+  yaw: (s: number) => hpChase.yaw(Math.min(s - LAG, liuStopS - 0.05)),
+  /** 停住（追逐的钟） */
+  stop: liuStopS + LAG,
   /** 从这一刻起走黄叛那条路（之前是 6-风矢借道 里从通道出来的那一截） */
   joinT: wallImpact + LAG,
 };

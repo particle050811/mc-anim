@@ -1,6 +1,8 @@
 // 古城借刀 14 段共用的画面：故事秒 t 这一刻，照那一段的戏（戏/<段>.ts）在古城4x 画布上摆人、怪、投射物、羊毛、箱子，镜头取那一段当下的镜，
-// 再叠画面上的字（箱子界面、古卷提示）。各段的 画面.tsx 只传故事秒进来。
+// 再叠打中效果（扭曲、火花、震屏、爆炸、刀光、残影）和画面上的字（箱子界面、古卷提示）。各段的 画面.tsx 只传故事秒进来。
+// 时钟：人、镜头、刀光、残影按动作秒（打击停顿里不走）；扭曲、火花、震屏、粒子按故事秒（停顿那几帧照走，定格里看得见冲击在扩）。
 import React, { useMemo } from 'react';
+import * as THREE from 'three';
 import { AbsoluteFill } from 'remotion';
 import { definePicture, useSeg, type SoundUrl } from '@engine/段/段画面.tsx';
 import type { SegmentDef } from '@engine/段/段定义.ts';
@@ -23,10 +25,20 @@ import { ChestScreen, chestWindowOverLid } from '@库/界面/箱子界面.tsx';
 import { PonderCallout } from '@库/界面/思索.tsx';
 import { slotPos } from '@库/界面/箱子格子.ts';
 import { CHEST } from '@库/物品/箱子.tsx';
+import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
+import { HitSparks } from '@库/特效/命中火花.tsx';
+import { ExplosionFx } from '@库/特效/爆炸.tsx';
+import { Afterimage } from '@库/特效/残影.tsx';
+import { BladeTrail, NightfallBloom, NightfallParry, liYingTrailPts, type BladePos } from '@库/特效/夜幕刀光.tsx';
+import { shakeCam } from '@库/特效/震屏.ts';
+import { bladeInHand, handMatrix } from '@库/角色/骨架.tsx';
+import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
+import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
+import { hitFxAt } from './打击.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
-import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem } from './戏/类型.ts';
+import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState } from './戏/类型.ts';
 import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
 import { allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
@@ -48,6 +60,33 @@ const handItem = (item: HandItem | undefined, sec: number) => {
   return undefined;
 };
 
+const LiYingFigure: React.FC<{ st: LiYingState; t: number }> = ({ st, t }) => (
+  <LiYingWithBlade pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t)} />
+);
+const HuangPanFigure: React.FC<{ st: HuangPanState }> = ({ st }) => <HuangPan pose={st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} />;
+const LiuFigure: React.FC<{ st: LiuState }> = ({ st }) => <LiuXinzhong pose={st.pose} staffSide={st.staffSide} hurt={st.hurt} />;
+const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
+// 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人
+const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32 };
+
+// 刀上两点（刀光的根、尖）在动作秒 x 的场景坐标，同 6-4-3 的算法（握持点 → 出鞘的刀身）；按段的戏各建一个，BladeTrail 按函数缓存
+const bladeAtCache = new WeakMap<Beat, (x: number) => BladePos>();
+const bladeAtFor = (beat: Beat) => {
+  const hit = bladeAtCache.get(beat);
+  if (hit) return hit;
+  const fn = (x: number): BladePos => {
+    const st = beat.liYing(x);
+    const m = handMatrix(st.pose, 1.875, 'R').multiply(new THREE.Matrix4().makeRotationFromQuaternion(bladeInHand(st.pose, st.blade.angle, st.blade.side)));
+    const at = (z: number): V3 => {
+      const q = new THREE.Vector3(0, bladeCenterY(z), z).applyMatrix4(m);
+      return [q.x, q.y, q.z];
+    };
+    return { root: at(liYingTrailPts.root), tip: at(liYingTrailPts.tip) };
+  };
+  bladeAtCache.set(beat, fn);
+  return fn;
+};
+
 const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) => {
   const ly = beat.liYing(a);
   const hp = beat.huangPan(a);
@@ -55,9 +94,13 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) 
   const warden = beat.warden?.(a);
   return (
     <>
-      {!ly.hidden && <LiYingWithBlade pose={ly.pose} bladeOn={ly.blade.drawn} blade={ly.blade.angle} bladeSide={ly.blade.side} handR={ly.blade.drawn ? undefined : handItem(ly.handR, t)} />}
-      {!hp.hidden && <HuangPan pose={hp.pose} bow={bowTextureFor((hp.bowPull ?? 0) > 0, hp.bowPull ?? 0)} />}
-      {!liu.hidden && <LiuXinzhong pose={liu.pose} staffSide={liu.staffSide} hurt={liu.hurt} />}
+      {!ly.hidden && <LiYingFigure st={ly} t={t} />}
+      {!ly.hidden && ly.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liYing(x))} render={(x) => <LiYingFigure st={beat.liYing(x)} t={t} />} />}
+      {!ly.hidden && ly.trail?.map((w, i) => <BladeTrail key={`trail${i}`} bladeAt={bladeAtFor(beat)} startSec={w.start} endSec={w.end} sec={a} />)}
+      {!hp.hidden && <HuangPanFigure st={hp} />}
+      {!hp.hidden && hp.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.huangPan(x))} render={(x) => <HuangPanFigure st={beat.huangPan(x)} />} />}
+      {!liu.hidden && <LiuFigure st={liu} />}
+      {!liu.hidden && liu.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
       {warden && !warden.hidden && (
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
           <group rotation={[rad(-(warden.lean ?? 0)), 0, 0]}>
@@ -79,6 +122,15 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) 
     </>
   );
 };
+
+/** 打中效果：扭曲（画布最后一遍）、火花、爆炸、刀磕上那一下的夜幕招架闪光 */
+const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt> }> = ({ t, fx }) => (
+  <>
+    <HitSparks sparks={fx.flatMap((f) => f.sparks)} sec={t} />
+    {fx.map((f, i) => (f.explosion ? <ExplosionFx key={`x${i}`} plan={f.explosion} sec={t} /> : null))}
+    {fx.map((f, i) => (f.hit.kind === 'parry' ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} /> : null))}
+  </>
+);
 
 // 感测体收到振动后亮触角、冒粉尘（库/特效/幽匿感测体.tsx 按 secSinceActive 走原版时序）。网格里原来那块整段藏掉、整段改画这只活的，
 // 免得两块叠着闪；藏的格同一段里不变，网格不用每帧重建。一格只画一只，按这一刻之前最近一次亮起算。
@@ -142,7 +194,8 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
   const { key, local } = segmentAt(t);
   const beat = beats[key];
   const a = actionTime(local, beat.stops);
-  const cam = shotAt(beat, a).cam(a);
+  const fx = hitFxAt(t);
+  const cam = shakeCam(shotAt(beat, a).cam(a), t, fx.flatMap((f) => f.impacts), width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
@@ -163,6 +216,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         <Actors beat={beat} a={a} t={t} />
         <Shrieks t={t} sensors={sensors} />
         {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
+        <HitLayer t={t} fx={fx} />
+        {/* 刀光、招架闪光的泛光（夜幕的 bloom 管线）由它画场景；扭曲在它画完以后扭（冲击扭曲.tsx 的挂法） */}
+        <NightfallBloom />
+        <ShockDistortion sec={t} shocks={fx.flatMap((f) => f.shocks)} drawsScene={false} />
       </AncientCity4xCanvas>
       <ChestUiLayer t={t} cam={cam} width={width} height={height} />
     </AbsoluteFill>

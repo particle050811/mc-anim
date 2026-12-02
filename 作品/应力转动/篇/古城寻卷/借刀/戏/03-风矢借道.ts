@@ -197,20 +197,34 @@ export const beat: Beat = {
     { name: '磕', t0: hitT - 0.05, t1: hitT + 0.35, cam: () => ({ pos: G4(-1087.0, -44.7, 198.2), tgt: G4(-1087.2, -44.75, 195.3), lens: 28 }) },
     // 收：兵营西北角中景，她举着刀收势、甩刀，转身朝东
     { name: '收', t0: hitT + 0.35, t1: leap.t0 - 0.35, cam: dollyShot(hitT + 0.35, leap.t0 - 0.35, { pos: G4(-1090.3, -44.9, 193.6), tgt: G4(-1087.5, -45.0, 195.5), lens: 30 }, { pos: G4(-1090.0, -45.0, 193.8), tgt: G4(-1087.4, -45.2, 195.5), lens: 32 }) },
-    // 出：兵营西头往东看，她甩刀转身、跃过东墙
-    { name: '出', t0: leap.t0 - 0.35, t1: leap.t0 + 0.45, cam: dollyShot(leap.t0 - 0.35, leap.t0 + 0.45, { pos: G4(-1093.2, -44.2, 196.9), tgt: G4(-1087.5, -45.0, 195.6), lens: 26 }, { pos: G4(-1093.0, -44.0, 196.8), tgt: G4(-1084.0, -45.0, 196.4), lens: 24 }) },
+    // 出：兵营西头往东看，她甩刀转身、跃过东墙；起跳以后看点跟着她走（不让她从画面顶上飞出去）
+    { name: '出', t0: leap.t0 - 0.35, t1: leap.t0 + 0.45, cam: (t) => {
+      const base = dollyShot(leap.t0 - 0.35, leap.t0 + 0.45, { pos: G4(-1093.2, -44.2, 196.9), tgt: G4(-1087.5, -45.0, 195.6), lens: 26 }, { pos: G4(-1093.0, -44.0, 196.8), tgt: G4(-1084.0, -45.0, 196.4), lens: 24 })(t);
+      const k = smoothstep01(win(t, leap.t0 - 0.05, leap.t0 + 0.2));
+      return { ...base, tgt: lerpV(base.tgt, add3(liYingAt(t - 0.04).pose.loc as V3, [0, 0, 1.0]), k) as V3 };
+    } },
     // 愣：墙顶上的黄叛正面，放下弓、咬牙、压腿要跳
     { name: '愣', t0: leap.t0 + 0.45, t1: hpLeapA + 0.35, cam: dollyShot(leap.t0 + 0.45, hpLeapA, { pos: G4(-722.2, -32.3, 236.4), tgt: G4(-719.6, -32.5, 235.5), lens: 32 }, { pos: G4(-722.4, -32.6, 236.1), tgt: G4(-719.6, -33.0, 235.4), lens: 28 }) },
-    // 跃下：广场里落点边上贴地仰拍，他越过门框那片楼砸下来，正落在镜头前，地砖砸碎
-    { name: '跃下', t0: hpLeapA + 0.35, t1: runStartA + 0.25, cam: (t) => {
+    // 跃：墙顶上他身后高处，看他压腿蹬出去、底下 16 米的广场
+    { name: '跃', t0: hpLeapA + 0.35, t1: hpLeapA + 0.85, cam: (t) => {
+      const back = norm3([beamFeet[0] - plazaLand[0], beamFeet[1] - plazaLand[1], 0]);
+      const p = huangPanAt(t).pose.loc as V3;
+      return { pos: add3(add3(beamFeet, scale3(back, 2.4)), [0, 0, 2.6]), tgt: lerpV(add3(p, [0, 0, 0.6]), add3(plazaLand, [0, 0, 1]), 0.35) as V3, lens: 24 };
+    } },
+    // 落：广场里落点边上贴地仰拍，他从天上砸下来正落在镜头前，地砖砸碎；焦距从长到短，人越落越大
+    { name: '落', t0: hpLeapA + 0.85, t1: runStartA + 0.25, cam: (t) => {
       const p = huangPanAt(t).pose.loc as V3;
       const k = smoothstep01(win(t, hpLandA - 0.35, hpLandA));
-      return { pos: G4(-728.6, -49.1, 210.9), tgt: lerpV(add3(p, [0, 0, 1.0]), add3(plazaLand, [0, 0, 0.7]), k) as V3, lens: 18 };
+      return { pos: G4(-728.6, -49.1, 210.9), tgt: lerpV(add3(p, [0, 0, 1.0]), add3(plazaLand, [0, 0, 0.7]), k) as V3, lens: lerp(34, 18, smoothstep01(win(t, hpLeapA + 0.85, hpLandA))) };
     } },
-    // 冲：贴着他右后方跟，往西冲、肩膀顶墙
-    { name: '冲', t0: runStartA + 0.25, t1: impactA + 0.02, cam: trackShot((t) => hpChase.at(sOf(t)), [2.6, -2.2, 1.0], [-3.0, 0, 0.9], 22, 0.06) },
-    // 穿墙：墙西边的半空里迎着他，墙炸开、他从烟尘里冲出来
-    { name: '穿墙', t0: impactA + 0.02, t1: shriekT - 0.05, cam: dollyShot(impactA, shriekT, { pos: G4(-751.0, -47.6, 211.4), tgt: G4(-745.0, -48.8, 212.5), lens: 24 }, { pos: G4(-751.6, -47.4, 211.2), tgt: G4(-747.0, -48.6, 212.5), lens: 24 }) },
+    // 冲：贴着他左侧跟（侧面看得出快、残影往后拖），往西冲、肩膀顶墙；撞上那一刻切到墙那边
+    { name: '冲', t0: runStartA + 0.25, t1: impactA, cam: trackShot((t) => hpChase.at(sOf(t)), [0.9, -3.3, 0.9], [-3.0, 0, 0.9], 22, 0.05) },
+    // 穿墙：墙西边贴地、偏北一点迎着他：停的那几帧墙正在炸开，他从洞里冲出来、擦着镜头南边腾起来；看点跟着他
+    { name: '穿墙', t0: impactA, t1: shriekT - 0.05, cam: (t) => {
+      const base = dollyShot(impactA, shriekT, { pos: G4(-751.4, -48.5, 210.3), tgt: G4(-745.5, -48.8, 212.4), lens: 22 }, { pos: G4(-751.7, -48.3, 210.1), tgt: G4(-747.5, -48.4, 212.3), lens: 22 })(t);
+      const k = smoothstep01(win(t, impactA + 0.08, impactA + 0.3));
+      return { ...base, tgt: lerpV(base.tgt, add3(hpChase.at(sOf(t)), [0, 0, 1.0]), k * 0.7) as V3 };
+    } },
     // 第二声：尖啸体那头往北看，尖啸体叫，墙洞那边刘心忠也冲过来
     { name: '第二声', t0: shriekT - 0.05, t1: 99, cam: dollyShot(shriekT, shriekT + 1.4, { pos: G4(-748.2, -49.9, 225.3), tgt: G4(-746.8, -48.6, 214.0), lens: 22 }, { pos: G4(-748.4, -49.7, 225.6), tgt: G4(-746.5, -48.3, 213.5), lens: 22 }) },
   ],

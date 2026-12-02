@@ -5,6 +5,7 @@ import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import type { BlockPos } from '../../../../地点/古城4x/布局/换算.ts';
 import type { SegKey } from '../时钟.ts';
 import type { BladeAim } from '../动作/姿势库.ts';
+import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -99,23 +100,16 @@ export type Beat = {
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
 };
 
+// 停顿的换算用 库/特效/震屏.ts 那一份（它按墙上时间给停顿，这里按动作秒给，先换过去）
+const wallStops = (stops: readonly HitStop[]) => {
+  let lost = 0;
+  return stops.map((s) => {
+    const sec = s.t + lost;
+    lost += s.hold;
+    return { sec, holdSec: s.hold };
+  });
+};
 /** 画面秒 → 动作秒：停顿那几帧动作秒不走，之后接上。Beat 里的时刻（人、镜头、事件）都写动作秒，停顿也按动作秒给（打中那一刻） */
-export const actionTime = (r: number, stops: readonly HitStop[] = []) => {
-  let shift = 0;
-  for (const s of stops) {
-    const start = s.t + shift; // 这次停顿在画面上从第几秒起
-    if (r < start) break;
-    if (r < start + s.hold) return s.t;
-    shift += s.hold;
-  }
-  return r - shift;
-};
+export const actionTime = (r: number, stops: readonly HitStop[] = []) => (stops.length ? hitStop(r, wallStops(stops)) : r);
 /** 动作秒 → 画面秒（打中那一刻 = 停顿开始那一帧） */
-export const screenTime = (a: number, stops: readonly HitStop[] = []) => {
-  let shift = 0;
-  for (const s of stops) {
-    if (a <= s.t) break;
-    shift += s.hold;
-  }
-  return a + shift;
-};
+export const screenTime = (a: number, stops: readonly HitStop[] = []) => (stops.length ? actionToWallSec(a, wallStops(stops)) : a);
