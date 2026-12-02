@@ -18,7 +18,7 @@ import { useFrameRate, useSecLeft, useSecSinceStart } from '../段/时间.tsx';
 import * as THREE from 'three';
 import type { V3 } from '../model/parts.tsx';
 import { pickDirs, faceGroupMesh, releaseVoxelMeshes, voxelMaterial, type VoxelMesh, type MaterialClass } from './材质.ts';
-import { buildBatchItem, releaseBatchItems, clearBatchState, ClassBatch, shadowMaterial, type BatchItem } from './批绘制.ts';
+import { buildBatchItem, releaseBatchItems, clearBatchState, ClassBatch, shadowMaterial, plantClearMax, type BatchItem } from './批绘制.ts';
 import { clearBufferPool } from './容器池.ts';
 import { useTerrainDebug, TerrainMarkers } from './调试.tsx';
 import { posScale, crossGroup, visibleDirs, type EdgeStrip, type SectionMesh } from './网格.ts';
@@ -201,6 +201,8 @@ export type VoxelWorldProps = {
   far: number; // 最远画到多远（米）
   heightRange?: [number, number]; // 地面和树最低、最高大概在哪（米），判断区段在不在视野里用
   shadowLightDir?: V3; // 地形投影的光向（指向光源）：给了才建投影网格
+  // 这些矩形 [x0, y0, x1, y1]（场景坐标）里的花草不画（角色跑位上一格高的草挡腿），最多 plantClearMax 个；每帧可换，不重建网格（着色器里丢，材质.ts 的 plantClearVertex）
+  clearPlants?: number[][];
 };
 export { resolveRouteLod, type Route, type RouteLod } from './选区段.ts';
 // 小网格八组朝向全画、交给 GPU 背面剔除（一次 draw call，顶点多算一倍），大网格在 CPU 上挑朝着镜头 / 背着光的几组（多次 draw call）。
@@ -214,7 +216,8 @@ const plantFarM = 256;
 const distToBox = (b: number[], p: number[]) =>
   Math.hypot(Math.max(b[0] - p[0], 0, p[0] - b[3]), Math.max(b[1] - p[1], 0, p[1] - b[4]), Math.max(b[2] - p[2], 0, p[2] - b[5]));
 
-export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center: camPos, pixel: splitPixels, far: farM, heightRange: heightRange = [-30, 140], shadowLightDir }) => {
+export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center: camPos, pixel: splitPixels, far: farM, heightRange: heightRange = [-30, 140], shadowLightDir, clearPlants }) => {
+  if (clearPlants && clearPlants.length > plantClearMax) throw new Error(`体素世界（${worldKey}）：清草矩形最多 ${plantClearMax} 个，给了 ${clearPlants.length} 个`);
   const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera;
   const size = useThree((st) => st.size);
   const advance = useThree((st) => st.advance);
@@ -362,6 +365,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   const { batches, shadowBatch } = world;
   const anchor = [Math.round(camPos[0]), Math.round(camPos[1]), Math.round(camPos[2])];
   for (const batch of batches) batch?.reset(anchor);
+  batches[materialClasses.indexOf('花草')]!.plantClear = clearPlants ?? null;
   shadowBatch.reset(anchor);
   const frameClock = world.clock;
   const keptStamp = ++keptClock;

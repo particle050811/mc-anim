@@ -35,7 +35,7 @@ import { orderInGroup } from '../core/稳定排序.ts';
 import { blockAtlas, blockAtlasGlsl } from './真实方块图集.ts';
 import { posScale, groupCount, skirtGroupStart, type FaceGroup } from './网格.ts';
 import { uploadVertices, vertexAttribute, returnBuffer, type VertexArray } from './容器池.ts';
-import { sectionDisplacement, sectionGame, displacementDecl, displaceVertex, quadIndices } from './批绘制.ts';
+import { sectionDisplacement, sectionGame, displacementDecl, displaceVertex, quadIndices, plantClearMax } from './批绘制.ts';
 import { defaultBlockTable } from './真实方块表.ts';
 import { patchWaterShader } from './水面.ts';
 import { patchLeafShader, tintedLeafExpr } from '../light/树叶透光.ts';
@@ -203,6 +203,20 @@ const aoAlphaExpr = () => {
   return `smoothstep(${farAo.start.toFixed(1)}, ${farAo.full.toFixed(1)}, length(vViewPosition)) * ${(1 - farAo.keep).toFixed(3)}`;
 };
 
+// 清草（VoxelWorld 的 clearPlants，矩形由批绘制按代理物体的位置减好传进来）：顶点往面心挪 0.4 格（网格.ts 的 markTowardCenter）落在矩形里就丢。
+// 插在位移之前（实心那段要位移前的位置），这里自己算位移后的位置。十字面四个顶点落同一格，整张一起清；合并过的沿轴大面（雪层、地毯）跨矩形边时按顶点插值从中间切开
+const plantClearVertexHead = `uniform vec4 uPlantClear[${plantClearMax}]; uniform int uPlantClearN; varying float vClear;`;
+const plantClearVertex = `  {
+    float toward = floor(tex.w / 32.0);
+    vec2 at = (transformed.xy + (vec2(mod(toward, 3.0), floor(toward / 3.0)) - 1.0) * 25.6) * uSec.w + uSec.xy;
+    vClear = 0.0;
+    for (int i = 0; i < ${plantClearMax}; i++) {
+      if (i >= uPlantClearN) break;
+      vec4 r = uPlantClear[i];
+      if (at.x > r.x && at.y > r.y && at.x < r.z && at.y < r.w) vClear = 1.0;
+    }
+  }`;
+
 export type MaterialClass = '实心' | '镂空' | '实心树叶' | '水' | '花草' | '半透明';
 const mats = new Map<MaterialClass, THREE.Material>();
 // 各类的绘制先后固定（engine/core/稳定排序.ts）：地标网格和导入的地形有深度一样的地方，谁盖谁不能随这一帧挑到的区段变。半透明加在最后，前五类的相对先后不变
@@ -243,8 +257,10 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${exactVariantGlsl}`);
     }
     if (materialClass === '花草') {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vSide;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSide = tex.w;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vSide;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nflat varying float vSide;\n${plantClearVertexHead}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n  vSide = mod(tex.w, 32.0);\n${plantClearVertex}`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nflat varying float vSide; varying float vClear;')
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vClear > 0.5) discard;');
     }
     // 半透明、镂空里标了满亮的面（暮色力场、城堡门的符文层，模型 forge_data block_light 15，网格.ts 记在顶点「两面」那格）：不受光照，贴图 × 染色原样出，同导出网格的 unlit（方块网格.tsx 的 MeshBasicMaterial）
     const unlitFlag = materialClass === '半透明' || materialClass === '镂空';

@@ -315,7 +315,7 @@ describe('区段网格', () => {
     };
     const sides = (g: { tex: Uint16Array; segment: number[] }, group: number) => {
       const out: number[] = [];
-      for (let f = g.segment[group]!; f < g.segment[group + 1]!; f++) for (let c = 0; c < 4; c++) out.push(g.tex[(f * 4 + c) * 4 + 3]!);
+      for (let f = g.segment[group]!; f < g.segment[group + 1]!; f++) for (let c = 0; c < 4; c++) out.push(g.tex[(f * 4 + c) * 4 + 3]! & 31);
       return [...new Set(out)];
     };
     // 草：两片十字面，背面 u = 16 − u
@@ -323,6 +323,15 @@ describe('区段网格', () => {
     expect(grass.n).toBe(2);
     expect(groupFaceCount(grass, crossGroup)).toBe(2);
     expect(sides(grass, crossGroup)).toEqual([17]);
+    // 清草（材质.ts 的 plantClearVertex）：每个顶点往面心挪 0.4 格都落回草这一格（面心所在的格）
+    for (let f = grass.segment[crossGroup]!; f < grass.segment[crossGroup + 1]!; f++) {
+      const at = (v: number, a: number) => grass.pos[v * 3 + a]! / 64;
+      const cell = [0, 1].map((a) => Math.floor([0, 1, 2, 3].reduce((s, c) => s + at(f * 4 + c, a), 0) / 4));
+      for (let v = f * 4; v < f * 4 + 4; v++) {
+        const toward = grass.tex[v * 4 + 3]! >> 5;
+        expect([Math.floor(at(v, 0) + ((toward % 3) - 1) * 0.4), Math.floor(at(v, 1) + (Math.floor(toward / 3) - 1) * 0.4)]).toEqual(cell);
+      }
+    }
     // 海草：沿轴的面进「两面沿轴」组；沿 x 挨着的两格，朝 ±y 那片并成一张，朝 ±x 的各一张
     const seagrass = plantMesh('test:seagrass', [[1, 1], [2, 1]]);
     for (let g = 0; g < 6; g++) expect(groupFaceCount(seagrass, g)).toBe(0);

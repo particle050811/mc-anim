@@ -46,7 +46,7 @@ import type { VoxelGrid, PaletteEntry } from './生成.ts';
 
 // 一组面（同一种材质）：每个顶点 位置 xyz（相对体素块原点、以格为单位 × 64，Int16）、uv（× 16，Int16）、
 // 贴图（底层号 + 4096 × 乘染色 + 8192 × 随机转；叠加层，65535 = 没有；另一面的贴图号 + 4096 × 乘染色：侧面存这块方块的顶面、顶面存它的侧面，65535 = 没有，远处两面按它混成一样的颜色，见 lib/体素/材质.ts 的 台阶并色；
-// 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用；实心里这格是着色器挑随机模型的标记，见文件头；半透明、镂空里是满亮）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
+// 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用，花草再加 32 × 朝面心的方向（`markTowardCenter`）；实心里这格是着色器挑随机模型的标记，见文件头；半透明、镂空里是满亮）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
 // 面按朝向排好：段[g]～段[g + 1] 是第 g 组（+x -x +y -y +z -z 不沿轴 两面沿轴，再是 +x -x +y -y 的裙边，见文件头）
 export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[] };
 // game：着色器挑随机模型用的区段游戏原点：顶点位置（格）(x, y, z) 那格是游戏方块 (game[0] + x, game[1] + z, game[2] − y)；不挑的（粗级、不带游戏原点）没有
@@ -88,6 +88,7 @@ export const uvScale = 16;
 export const shadowPlaneCells = 32; // 挡光面的间隔（格），见文件头
 const shadowOnly = 5; // 挡光面在第几套面组（前五套是五种材质）
 const translucentSet = 6; // 半透明在第几套（排在挡光面后面，前六套的号不动）
+const plantSet = 4; // 花草在第几套
 // 暮色力场的方向（照 ExtraDirection 的顺序：下 上 北 南 西 东，再是 12 个斜角），见文件头
 // 六个基本方向在格子里的步子：[di, dj, dk]（场景 +y 是北）；斜角 = 哪两个基本方向；镜像[轴][方向]（轴 0 X 西东、1 Y 下上、2 Z 北南）
 const ffStep = [[0, 0, -1], [0, 0, 1], [0, 1, 0], [0, -1, 0], [-1, 0, 0], [1, 0, 0]] as const;
@@ -149,6 +150,16 @@ class FaceBuffer {
       this.col[colorAt + 3] = 255 - this.glow[t0 & 4095];
     }
     this.n++;
+  }
+  // 花草（清草用，材质.ts 的 plantClearVertex）：刚放进来的面每个顶点记朝面心的方向，x、y 各 0 / 1 / 2（往负 / 不动 / 往正），编成 32 × (x + 3y) 加进「两面」那格。
+  // 着色器把顶点往面心挪 0.4 格再判在不在清草矩形里：十字面四个顶点（各离面心 0.45 格，按位置偏移最多再偏 0.25 格）都落回自己那格，整张面一起清或一起留
+  markTowardCenter() {
+    const v = (this.n - 1) * 4, pos = this.pos;
+    const cx = pos[v * 3]! + pos[v * 3 + 3]! + pos[v * 3 + 6]! + pos[v * 3 + 9]!, cy = pos[v * 3 + 1]! + pos[v * 3 + 4]! + pos[v * 3 + 7]! + pos[v * 3 + 10]!;
+    for (let k = 0; k < 4; k++) {
+      const x = pos[(v + k) * 3]! * 4, y = pos[(v + k) * 3 + 1]! * 4;
+      this.tex[(v + k) * 4 + 3] += 32 * ((cx > x ? 2 : cx < x ? 0 : 1) + 3 * (cy > y ? 2 : cy < y ? 0 : 1));
+    }
   }
 }
 const packFaceGroup = (bs: FaceBuffer[]): FaceGroup => {
@@ -601,7 +612,10 @@ export const sectionMesher = (table: BlockTable) => {
               uv[corner * 2 + 1] = faces[faceOff + 19 + srcCorner * 2];
             }
             if (faceSet === shadowOnly) bufs[shadowOnly][dir].push(corners, uv, 0, 65535, 255, 255, 255, 65535);
-            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? unlit : mi === 0 && exactSet && !dx && !dy && !dz && dir < 6 ? exactTag(fv, dir, mi) : side);
+            else {
+              bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? unlit : mi === 0 && exactSet && !dx && !dy && !dz && dir < 6 ? exactTag(fv, dir, mi) : side);
+              if (mi === plantSet) bufs[mi][group].markTowardCenter();
+            }
           }
           // 抬高的海底：四个侧面另出台阶的竖面（见文件头「海底层」）。侧面本身被邻列挡掉时也要出，所以不放在上面的循环里；
           // 贴图、染色、材质照这块朝 d 的那张侧面，uv 照这一段在上面那格里的高低截
@@ -698,7 +712,9 @@ export const sectionMesher = (table: BlockTable) => {
               const tc = tk < 4095 ? tints[tk] : null;
               if (seam && skirtBit) { uu += width - 1; continue; }
               const side = mi === shadowOnly ? 0 : twoSidedCache[vf >> 6][vf & 63];
-              bufs[mi][skirtBit ? skirtGroupStart + dir : side ? twoSidedGroup : dir].push(corners, uv, t0, t1k === 4095 ? 65535 : t1k, tc ? tc[0] : 255, tc ? tc[1] : 255, tc ? tc[2] : 255, mi === shadowOnly ? 65535 : otherFaceTex(vf >> 6, dir), exactTag(vf >> 6, dir, mi) || side);
+              const buf = bufs[mi][skirtBit ? skirtGroupStart + dir : side ? twoSidedGroup : dir];
+              buf.push(corners, uv, t0, t1k === 4095 ? 65535 : t1k, tc ? tc[0] : 255, tc ? tc[1] : 255, tc ? tc[2] : 255, mi === shadowOnly ? 65535 : otherFaceTex(vf >> 6, dir), exactTag(vf >> 6, dir, mi) || side);
+              if (mi === plantSet) buf.markTowardCenter();
               uu += width - 1;
             }
           }
