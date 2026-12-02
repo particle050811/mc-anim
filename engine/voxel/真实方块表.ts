@@ -108,7 +108,12 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const OPAQ = new Uint8Array(totalSize);
   const FACES: Float32Array[] = [new Float32Array(0)];
   const dirIndex = (s: string) => Math.max(-1, ['+x', '-x', '+y', '-y', '+z', '-z'].indexOf(s));
+  // 面组号一样的（随机模型的第一个候选和它的方块、各朝向共用部件的）共用一份：面表只读，各处按体素号的缓存不受影响；建表在主线程和每个工人里各跑一遍，省一半时间
+  const facesByGroups = new Map<string, Float32Array>();
   const buildFaces = (groupIds: number[]) => {
+    const groupKey = groupIds.join(',');
+    const cached = facesByGroups.get(groupKey);
+    if (cached) return cached;
     const faces = groupIds.flatMap((g) => DATA.面组[g]!); // 多部件的方块一个部件一组，拼起来
     const faceBuf = new Float32Array(faces.length * faceStride);
     faces.forEach((face, k) => {
@@ -142,7 +147,12 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       }
       faceBuf[base + 29] = full;
     });
+    facesByGroups.set(groupKey, faceBuf);
     return faceBuf;
+  };
+  const hasCrossFace = (faceBuf: Float32Array) => {
+    for (let base = 0; base < faceBuf.length; base += faceStride) if (faceBuf[base] === 6) return 1;
+    return 0;
   };
   blockNames.forEach((stateName, i) => {
     const [flags, tintSpec, ...groupIds] = DATA.方块[stateName];
@@ -157,7 +167,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     OFFS[voxel] = flags & 64 ? 1 : 0;
     PLANT[voxel] = !OCC[voxel] && CLS[voxel] !== 3 ? 1 : 0;
     FACES[voxel] = buildFaces(groupIds as number[]);
-    CROSS[voxel] = FACES[voxel].some((_, k) => k % faceStride === 0 && FACES[voxel][k] === 6) ? 1 : 0;
+    CROSS[voxel] = hasCrossFace(FACES[voxel]);
     OPAQ[voxel] = FULL[voxel] || LEAF[voxel] ? 15 : CLS[voxel] >= 2 ? 1 : 0;
   });
   // 随机模型：真方块号 → 候选从第几个起（体素号 = 真方块数 + 它）、几个、模式；累加权重；每个号（含候选）是哪个真方块
@@ -182,7 +192,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       variantWeightEnd[nextVariant++] = weightSum;
       for (const props of [FULL, OCC, LEAF, AO, CLS, TINT, OFFS, PLANT, OPAQ]) props[v] = props[voxel]!;
       FACES[v] = buildFaces(groupIds);
-      CROSS[v] = FACES[v].some((_, k) => k % faceStride === 0 && FACES[v][k] === 6) ? 1 : 0;
+      CROSS[v] = hasCrossFace(FACES[v]);
       variantBase[v] = voxel;
     }
   }
