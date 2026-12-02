@@ -14,7 +14,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
   全量（不给 --基）：jar 里每个 blockstates 都导，从头排号。重排后贴图号、方块号全变，现用的表不走这条，只有群系色.json 还由它出。
     variants 不超过 4 个的全导，多的只导第一个；multipart 按 when 里的属性取全部组合（补 none 见 CONNECT_VALUES），
     模组（第 3 个 jar 起）组合数超过 --多部件上限（默认 256）的只导不带属性的；再补存档、结构、状态表里出现过的；双格高的下半格导了上半格也导。
-最后核对来源里每个状态都查得到（查法同 engine/voxel/真实方块表.ts 的 voxelFromState），查不到的打出来（箱子、告示牌、头颅这类方块实体画的不画）。
+最后核对来源里每个状态都查得到（查法同 engine/voxel/真实方块表.ts 的 voxelFromState），查不到的打出来（告示牌、头颅这类方块实体画的不画；箱子一族照游戏录的面画，见 BER_FACES）。
 染色分几路（见 tint_route）：grass / foliage / water 按群系取色，canopy / mangrove 是暮色的树叶算法，"#rrggbb" 是定值；按位置变色的方块取近似。
 新模组有染色的方块要在 TINT 里逐个补（照它的 BlockColors 注册）。
 
@@ -74,6 +74,28 @@ DOOR_LOGIC = ((0, 0, 16, 16), (0, 0, 8, 8), (0, 8, 8, 16), (8, 0, 16, 8), (8, 8,
 GIANT_LOADER = "twilightforest:giant_block"
 GIANT_MAGIC = {"down": (0, 0, 2), "north": (0, 1, 0), "south": (0, 1, 0), "west": (0, 1, -1), "east": (0, 1, -1), "up": (0, 0, -1)}
 FACE_ORDINAL = {"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
+# 方块实体渲染器（BER）画的方块：blockstates 里只有粒子贴图、没有元素。面照游戏录的（录方块实体面.py → 方块实体面.json），不按 ModelPart 自己推；
+# 贴图是实体贴图，每张面用到的那块抠成一张 16×16（texture_crop）。现在有箱子一族（ChestRenderer：原版、陷阱箱、暮色八种木箱、夸克各木种，几何一样只换贴图）
+BER_FACES = Path(__file__).with_name("方块实体面.json")
+HFACING = ("north", "east", "south", "west")   # 录的面绕 y 轴转一次 (x, z) → (16 − z, x)，facing 照这个顺序往后挪一个
+TF_CHEST_DIRS = {"twilight_oak": "twilight", "canopy": "canopy", "mangrove": "mangrove", "dark": "darkwood", "time": "time", "transformation": "trans", "mining": "mining", "sorting": "sort"}
+
+
+def chest_textures(name):
+    """箱子一族：方块 id → {single, left, right: 实体贴图 id}（各模组 ChestRenderer 子类的贴图路径）；不是箱子返回 None。夸克的 lootr_ 系不算（装了 Lootr 才有）"""
+    ns, n = name.split(":")
+    if ns == "minecraft" and n in ("chest", "trapped_chest"):
+        b = "normal" if n == "chest" else "trapped"
+        return {"single": f"minecraft:entity/chest/{b}", "left": f"minecraft:entity/chest/{b}_left", "right": f"minecraft:entity/chest/{b}_right"}
+    if ns == "twilightforest" and n.endswith("_chest") and n[:-6] in TF_CHEST_DIRS:
+        d = TF_CHEST_DIRS[n[:-6]]
+        return {"single": f"twilightforest:model/chest/{d}/{d}", "left": f"twilightforest:model/chest/{d}/left", "right": f"twilightforest:model/chest/{d}/right"}
+    m = re.fullmatch(r"(\w+?)_(trapped_)?chest", n)
+    if ns == "quark" and m and not n.startswith("lootr_"):
+        d, single = f"quark:quark_variant_chests/{m.group(1)}", "trap" if m.group(2) else "normal"
+        pre = "trap_" if m.group(2) else ""
+        return {"single": f"{d}/{single}", "left": f"{d}/{pre}left", "right": f"{d}/{pre}right"}
+    return None
 
 f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]   # Java 的 float
 
@@ -250,6 +272,7 @@ class BlockTable:
         self.tex, self.tex_idx, self.tex_a, self.tex_semi = [], {}, [], []
         self.part_cache = {}
         self.ff_cache = {}
+        self.ber = None
         if base:
             table, strip = base
             if strip.width != 16 or strip.height != 16 * len(table["贴图"]): sys.exit(f"旧图集 {strip.size} 和旧表的贴图数 {len(table['贴图'])} 对不上（要 16×16 竖排的原版分辨率图集，不是材质包换过的）")
@@ -278,6 +301,58 @@ class BlockTable:
         self.tex_a.append(min_a)
         self.tex_semi.append(has_semi)
         return self.tex_idx[key]
+
+    def texture_crop(self, key, box, size):
+        """实体贴图 key 里 box = (u0, v0, 宽, 高)（贴图像素，按录的时候的贴图尺寸 size）那块抠成一张 16×16：放左上角，右边、下边照最外一行一列补满（远处取 mip 不混进别的像素）"""
+        u0, v0, w, h = box
+        ck = f"{key}@{u0},{v0},{w},{h}"
+        if ck in self.tex_idx: return self.tex_idx[ck]
+        ns, path = key.split(":")
+        raw = self.rp.read(f"assets/{ns}/textures/{path}.png")
+        if raw is None: return None
+        im = Image.open(io.BytesIO(raw)).convert("RGBA")
+        if list(im.size) != list(size): sys.exit(f"{key} 是 {im.size}，方块实体面.json 录的时候是 {size}（换了分辨率的实体贴图还没做）")
+        if w > 16 or h > 16: sys.exit(f"{key} 的一张面用了 {w}×{h} 像素，超过一格贴图")
+        tile = Image.new("RGBA", (16, 16))
+        tile.paste(im.crop((u0, v0, u0 + w, v0 + h)), (0, 0))
+        for x in range(w, 16): tile.paste(tile.crop((w - 1, 0, w, h)), (x, 0))
+        for y in range(h, 16): tile.paste(tile.crop((0, h - 1, 16, h)), (0, y))
+        self.tex_idx[ck] = len(self.tex)
+        self.tex.append((ck, tile))
+        min_a, has_semi = _alpha_info(tile)
+        self.tex_a.append(min_a)
+        self.tex_semi.append(has_semi)
+        return self.tex_idx[ck]
+
+    def ber_block(self, name, props):
+        """BER 画的方块（见 BER_FACES 前的说明）：照录的面出 block() 那样的条目；不是这类返回 None"""
+        tex = chest_textures(name)
+        if not tex: return None
+        if self.ber is None: self.ber = json.loads(BER_FACES.read_text(encoding="utf-8"))["模型"]
+        kind = props.get("type", "single")
+        model = self.ber["箱子"][kind]
+        k = (HFACING.index(props.get("facing", "north")) - HFACING.index(model["朝向"])) % 4
+        faces, alpha = [], 255
+        for quad in model["面"]:
+            pts = [(v[0], v[1], v[2]) for v in quad]
+            for _ in range(k): pts = [(16 - z, y, x) for x, y, z in pts]
+            us, vs = [v[3] for v in quad], [v[4] for v in quad]
+            u0, v0 = math.floor(min(us)), math.floor(min(vs))
+            ti = self.texture_crop(tex[kind], (u0, v0, math.ceil(max(us)) - u0, math.ceil(max(vs)) - v0), model["贴图尺寸"])
+            if ti is None: return None
+            alpha = min(alpha, self.tex_a[ti])
+            # 场景坐标（x 东、y 北、z 上）；四角倒过来：游戏从外面看逆时针，表里是顺时针（网格.ts 再倒回来）
+            sc = [(x, 16 - z, y) for x, y, z in reversed(pts)]
+            uv = [(v[3] - u0, v[4] - v0) for v in reversed(quad)]
+            a = [sc[1][i] - sc[0][i] for i in range(3)]
+            b = [sc[2][i] - sc[0][i] for i in range(3)]
+            n = (-(a[1] * b[2] - a[2] * b[1]), -(a[2] * b[0] - a[0] * b[2]), -(a[0] * b[1] - a[1] * b[0]))   # 顺时针，叉积朝里，取反
+            ln = math.sqrt(sum(c * c for c in n)) or 1
+            dirn = DIRS.get(tuple(round(c / ln) for c in n), "") if max(abs(c) / ln for c in n) > 0.999 else ""
+            # 明暗 0：BER 的面游戏里不按方块的朝向压暗（顶点色是白的，和导出网格里录的一样）
+            faces.append([dirn, "", ti, -1, 0, 0] + [q(c) for p in sc for c in p] + [q(c) for p in uv for c in p])
+        # 不是整格、碰撞箱也不是整格；游戏里 BER 不做环境光遮蔽
+        return {"类": "solid" if alpha == 255 else "cutout", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": None, "面": [faces], "变体": None, "uvlock": False}
 
     def blockstate(self, name):
         ns, n = name.split(":")
@@ -510,6 +585,8 @@ class BlockTable:
             h = q(16 * 8 / 9)
             face = ["+z", "+z", t, -1, 1 if TINT.get(name) else 0, 1, 0, 16, h, 16, 16, h, 16, 0, h, 0, 0, h, 0, 0, 16, 0, 16, 16, 0, 16]
             return {"类": "liquid", "满": False, "遮": False, "光": True, "转": False, "偏": False, "染": TINT.get(name), "面": [[face]]}
+        ber = self.ber_block(name, props)
+        if ber: return ber
         ff = self.force_field_model(name)
         if ff:
             # 暮色力场（见 FF_EXTRA 前的说明）：端帽、板照状态取舍（skipRender 的 hasKey != supposedToBe），斜角板只留 parents 都连着的，连不连斜角留给网格当场算
@@ -756,6 +833,8 @@ class Chooser:
         """只给方块 id 时导哪些状态。all_combos：多部件不看上限、全部组合都导（原版和暮色）"""
         # 暮色力场：64 种连接都导，「都不连」排第一（只给 id 查时取到它）
         if self.T.force_field_model(name): return [state_name(name, dict(zip(FF_PRIMARY, c))) for c in itertools.product(("false", "true"), repeat=6)]
+        # 箱子一族（BER 画的，blockstates 里没有变体）：四个朝向 × 单个、左半、右半都导，朝北的单个排第一
+        if chest_textures(name): return [state_name(name, {"facing": f, "type": t}) for f in HFACING for t in ("single", "left", "right")]
         kind, d = self.info(name)
         if kind == "variants": return [f"{name}[{k}]" if k else name for k in (d if len(d) <= 4 else d[:1])]
         if kind == "multipart":
@@ -769,6 +848,8 @@ class Chooser:
         pd = dict(props)
         # 暮色力场：键带 6 个连接属性（不带 waterlogged，游戏里画法和它无关）
         if self.T.force_field_model(name): return state_name(name, {k: pd.get(k, "false") for k in FF_PRIMARY})
+        # 箱子一族：键带 facing、type（不带 waterlogged），engine/voxel/真实方块表.ts 的 voxelFromState 照属性对得上
+        if chest_textures(name): return state_name(name, {"facing": pd.get("facing", "north"), "type": pd.get("type", "single")})
         if kind == "variants":
             k = next((k for k in d if all(pd.get(a) == b for a, b in (c.split("=") for c in k.split(",") if c))), None)
             return None if k is None else f"{name}[{k}]" if k else name
