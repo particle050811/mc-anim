@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBiomeColors } from './群系色.ts';
 import { buildBlockTable, type BlockTableData } from './真实方块表.ts';
+import { pickWeighted } from './方块随机.ts';
 import { crossGroup, groupCount, sectionEdges, sectionMesher, skirtGroupStart, twoSidedGroup, type FaceGroup } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 
@@ -58,10 +59,13 @@ const testTable = (() => {
   // 连着东：东板端面（贴格子东边、按东剔）+ 西端帽；连着西反过来
   const ffEast = [xFace('+x', 16, '+x', ffShade(5, true)), xFace('-x', 7, '', ffShade(4, false))];
   const ffWest = [xFace('-x', 0, '-x', ffShade(4, true)), xFace('+x', 9, '', ffShade(5, false))];
+  // 城堡门（条件面，网格.ts 的 doorCodeBase）：整格底色，加顶面第 0 象限（y 轴：先北后东）的五种连法各一张，贴图 12 + 连法；明暗 = 2（满亮）+ 4 × 条件
+  const doorCode = (type: number) => 64 + (1 * 4 + 0) * 5 + type;
+  const doorFaceGroup = [...blockFaceGroup(1), ...[0, 1, 2, 3, 4].map((t) => ['+z', '+z', 12 + t, -1, 1, 2 + 4 * doorCode(t), 8, 16, 16, 16, 16, 16, 16, 8, 16, 8, 8, 16, 0, 0, 16, 0, 16, 16, 0, 16])];
   return {
     blockTable: {
-      贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back', 'test:block/ice', 'test:block/glass', 'test:block/force_field'],
-      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3]), blockFaceGroup(9), blockFaceGroup(10), ffEast, ffWest],
+      贴图: ['test:block/stone', 'test:block/dirt', 'test:block/grass', 'test:block/leaves', 'test:block/water', 'test:block/short_grass', 'test:block/seagrass', 'test:block/sun_front', 'test:block/sun_back', 'test:block/ice', 'test:block/glass', 'test:block/force_field', 'test:block/door_0', 'test:block/door_1', 'test:block/door_2', 'test:block/door_3', 'test:block/door_4'],
+      面组: [blockFaceGroup(0), blockFaceGroup(1), blockFaceGroup(2, 1), blockFaceGroup(3, 1), blockFaceGroup(4, 1), slabFaceGroup(0, 0, 8), slabFaceGroup(0, 8, 16), turnedTopFaceGroup(1), crossFaceGroup(5), seagrassFaceGroup(6), twoTextureFaceGroup(7, 8), shellFaceGroup(1, [3, 2, 1, 0]), shellFaceGroup(1, [0, 1, 2, 3]), blockFaceGroup(9), blockFaceGroup(10), ffEast, ffWest, doorFaceGroup],
       // 标志：类（0 实心 1 镂空 2 半透明 3 液体）+ 4 满 + 8 遮 + 16 光
       方块: {
         'test:stone': [4 + 8 + 16, null, 0],
@@ -82,7 +86,12 @@ const testTable = (() => {
         'test:glass': [2 + 8, null, 14],
         'test:force_field[east=true,west=false]': [2, null, 15],
         'test:force_field[east=false,west=true]': [2, null, 16],
+        // 随机模型（变体表）：两个候选，第一个是石头的面、第二个是泥土的面，权重 1：3（只差贴图，着色器挑）；下半砖、上半砖两个候选（不是整块，网格挑）
+        'test:random': [4 + 8 + 16, null, 0],
+        'test:random_slab': [8 + 16, null, 5],
+        'twilightforest:pink_castle_door': [1 + 8 + 16, null, 17],
       },
+      '变体': { 'test:random': [0, [1, 0], [3, 1]], 'test:random_slab': [0, [1, 5], [3, 6]] },
     },
     biomeColor: { 群系: { 'minecraft:plains': { 草: '#91bd59', 叶: '#77ab2f', 水: '#3f76e4' } } },
   };
@@ -111,6 +120,95 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
+  it('随机模型：第 0 级、给了游戏原点的照游戏按方块坐标挑候选，只差贴图的交给着色器（顶点标套号、区段带游戏原点），别的网格逐块挑；没给原点、粗级的画第一个', () => {
+    // 一整层（核心 4×4）放随机方块
+    const layer = (v: number) => {
+      const grid = makeSectionGrid(4, 1, (x, y) => (x >= 1 && x <= 4 && y >= 1 && y <= 4 ? 6 : 0));
+      grid.palette.push({ v, c: [255, 255, 255] });
+      return grid;
+    };
+    const origin: [number, number, number] = [-87, 96, -482];
+    const placed = (v: number, cell = 1) => {
+      const g = layer(v);
+      g.gameOrigin = origin;
+      g.origin = [8, 4, 2];
+      g.cell = cell;
+      return g;
+    };
+    // 场景格 (X, Y, Z) 是游戏方块 (X + ox, Z + oy, oz − 1 − Y)；区段的 game 换到顶点位置（格）上：(game[0] + x, game[1] + z, game[2] − y)
+    const sectionGame = [origin[0] + 8, origin[1] + 2, origin[2] - 1 - 4];
+    // 网格挑：下半砖、上半砖，顶面在格子中间还是格子顶；每格挑的和照 game 算的一样（着色器同一个式子）
+    const slab = voxelFromState('test:random_slab')!;
+    const slabMesh = buildSectionMesh(placed(slab), false);
+    expect(slabMesh.game).toEqual(sectionGame);
+    const top = slabMesh.实心;
+    let upper = 0, cells = 0;
+    for (let f = top.segment[4]!; f < top.segment[5]!; f++) {
+      const p = top.pos.subarray(f * 12, f * 12 + 12), z = p[2]! / 64;
+      const xs = [p[0]!, p[3]!, p[6]!, p[9]!].map((v) => v / 64), ys = [p[1]!, p[4]!, p[7]!, p[10]!].map((v) => v / 64);
+      for (let x = Math.min(...xs); x < Math.max(...xs); x++)
+        for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+          const want = pickWeighted(sectionGame[0]! + x, sectionGame[1]! + Math.floor(z - 0.25), sectionGame[2]! - y, 0, [1, 4], 0, 2);
+          expect(z).toBe(want ? 1 : 0.5);
+          upper += want;
+          cells++;
+        }
+    }
+    expect(cells).toBe(16);
+    expect(upper).toBeGreaterThan(0);
+    expect(upper).toBeLessThan(16);
+    // 着色器挑：顶面照第一个候选（石头）并成一张，顶点标 1 + 朝向 + 8 × 套号；套那行是 (模式, 个数) 和每个候选的 (累计权重, 各朝向的贴图号 + 4096 × 转法)
+    const random = voxelFromState('test:random')!;
+    const set = blockTable.variants.shaderSet[random]!;
+    expect(set).toBeGreaterThan(0);
+    expect(blockTable.variants.shaderSet[slab]).toBe(0);
+    const { data, width } = blockTable.variantShader;
+    expect(Array.from(data.subarray((set - 1) * width * 4, (set - 1) * width * 4 + 20))).toEqual([0, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4, 1, 1, 1, 1, 1, 1, 0]);
+    const tops = (mesh: { 实心: FaceGroup }) => {
+      const m = mesh.实心;
+      const out: [number, number][] = [];
+      for (let f = m.segment[4]!; f < m.segment[5]!; f++) out.push([m.tex[f * 16]! & 4095, m.tex[f * 16 + 3]!]);
+      return out;
+    };
+    const exact = buildSectionMesh(placed(random), false);
+    expect(exact.game).toEqual(sectionGame);
+    expect(tops(exact)).toEqual([[0, 1 + 4 + 8 * (set - 1)]]);
+    // 没给原点、粗级：画第一个、不标
+    expect(tops(buildSectionMesh(layer(random), false))).toEqual([[0, 0]]);
+    const coarse = buildSectionMesh(placed(random, 2), false);
+    expect(tops(coarse)).toEqual([[0, 0]]);
+    expect(coarse.game).toBeUndefined();
+    // 候选的属性照它的方块抄
+    const { variants, blockProps, faceTable } = blockTable;
+    const picked = blockTable.pickVariant(random, 0, 0, 0);
+    expect(picked).toBeGreaterThanOrEqual(blockTable.voxelCount);
+    expect(variants.base[picked]).toBe(random);
+    expect(blockProps.full[picked]).toBe(1);
+    expect(faceTable[picked]!.length).toBe(faceTable[random]!.length);
+  });
+  it('城堡门：照邻居是不是门挑顶面象限的连法（单独 NONE、北边有门 HORIZONTAL、北东都有没斜角 CORNER、斜角也有 CORNERLESS），符文层满亮', () => {
+    const door = voxelFromState('twilightforest:pink_castle_door')!;
+    // 核心 4×4，(2, 2) 那块看它的顶面第 0 象限；others 是另外放门的格（含 apron 的下标）
+    const overlayAt = (others: [number, number][]) => {
+      const grid = makeSectionGrid(4, 1, (x, y) => (x === 2 && y === 2 ? 6 : others.some(([a, b]) => a === x && b === y) ? 6 : 0));
+      grid.palette.push({ v: door, c: [255, 0, 255] });
+      const m = buildSectionMesh(grid, false).镂空;
+      // 顶面里贴图 12～16 的、落在 (2, 2) 那格的
+      const out: number[] = [];
+      for (let f = m.segment[4]!; f < m.segment[5]!; f++) {
+        const t = m.tex[f * 16]! & 4095;
+        if (t >= 12 && Math.floor(m.pos[f * 12]! / 64) === 1 && Math.floor(m.pos[f * 12 + 1]! / 64) === 1) {
+          out.push(t - 12);
+          expect(m.tex[f * 16 + 3]).toBe(1);
+        }
+      }
+      return out;
+    };
+    expect(overlayAt([])).toEqual([0]);
+    expect(overlayAt([[2, 3]])).toEqual([3]);
+    expect(overlayAt([[2, 3], [3, 2]])).toEqual([4]);
+    expect(overlayAt([[2, 3], [3, 2], [3, 3]])).toEqual([1]);
+  });
   it('暮色力场：相连的两块之间的板端互相剔掉、只剩外侧端帽；同种不连回来的照画；面都满亮', () => {
     const [east, west] = ['test:force_field[east=true,west=false]', 'test:force_field[east=false,west=true]'].map((s) => voxelFromState(s)!);
     // 石头地面上 x 2、3 两块（核心 1～4，都不贴区段边）；b 是 x 3 那块

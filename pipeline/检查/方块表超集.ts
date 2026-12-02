@@ -10,7 +10,7 @@ import { dataRoot as configDataRoot } from '../环境/配置.ts';
 /** 全局方块表的两件：表（json）和贴图竖条（png，16 像素宽、一张贴图 16 行） */
 export const blockTableIds = { table: '数据/场景/关键帧/方块表', atlas: '贴图/场景/关键帧/方块表' } as const;
 
-export type BlockTable = { '贴图': unknown[]; '面组': unknown[]; '方块': Record<string, unknown> };
+export type BlockTable = { '贴图': unknown[]; '面组': unknown[]; '方块': Record<string, unknown>; '变体'?: Record<string, unknown> };
 export type Atlas = { width: number; height: number; channels: number; data: ArrayLike<number> };
 
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -36,6 +36,10 @@ export const supersetIssues = (base: { table: BlockTable; atlas: Atlas }, ext: {
   if (missing.length) issues.push(`少了全局表的方块状态 ${listedSome(missing)}`);
   const changedStates = baseStates.filter((s) => s in (ext.table['方块'] ?? {}) && !sameValue(base.table['方块'][s], ext.table['方块'][s]));
   if (changedStates.length) issues.push(`方块状态 ${listedSome(changedStates)} 的面组、贴图和全局表不一样`);
+  // 随机模型的候选（变体）：全局表有的，附加表要一模一样（候选的体素号排在真方块后面，网格按坐标挑的时候用）
+  const baseVariants = base.table['变体'] ?? {}, extVariants = ext.table['变体'] ?? {};
+  const changedVariants = Object.keys(baseVariants).filter((s) => !sameValue(baseVariants[s], extVariants[s]));
+  if (changedVariants.length) issues.push(`方块状态 ${listedSome(changedVariants)} 的随机模型候选和全局表不一样`);
   const moved = baseStates.filter((s, i) => extStates[i] !== s);
   if (!missing.length && moved.length) issues.push(`方块状态的顺序变了（方块号跟着变）：${listedSome(moved)}`);
   if (ext.atlas.width !== base.atlas.width) issues.push(`图集宽 ${ext.atlas.width}，全局的是 ${base.atlas.width}`);
