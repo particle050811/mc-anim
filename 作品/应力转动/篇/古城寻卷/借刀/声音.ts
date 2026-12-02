@@ -35,8 +35,11 @@ const camPosAt = (story: number): V3 => {
 /** 离镜头多远：0～4 格不压，到 50 格压 6 dB */
 const distanceDb = (d: number) => -6 * Math.min(1, Math.max(0, (d - 4) / 46));
 // 按响度拉的单条声音，放出来的采样峰值按档封顶：段母版是 16 位 PCM，混音过 0 dBFS 就削波；箭中、吼、尖啸这类峰值高的短促声按响度拉会冲到 +4～+11 dBFS，
-// 心跳这种低频闷响拉到 −26 LUFS 峰值也有 −6 dBFS。重的封 −4，中的 −8，轻的 −12，叠在一起（加上台词）的整段峰值用离线预混量过，压在 −1 dBFS 以下
-const PEAK_CEILING_DB: Record<Cue['tier'], number> = { 重: -4, 中: -8, 脚步: -12 };
+// 心跳这种低频闷响（峰值因数近 20 dB）拉到 −26 LUFS 峰值也有 −6 dBFS。重的封 −4，中的 −8，轻的 −15，叠在一起（加上台词）的整段峰值用离线预混量过，压在 −1 dBFS 以下
+const PEAK_CEILING_DB: Record<Cue['tier'], number> = { 重: -4, 中: -8, 脚步: -15 };
+// 两场的音效整体再小 3 dB（响度、峰值、封顶、打击预设一起）：打斗声叠得密，照 cue 表离线预混（单声道按浏览器的放法原样进左右声道）量出几段整段峰值过 0 dBFS；
+// 台词还是 −18 LUFS，成片最后统一拉到 −16 LUFS，等于台词比打斗声相对响 3 dB
+const SFX_TRIM_DB = -3;
 const AUDIBLE = 48;
 
 // ---------- 变体：同一刻同一种声挑同一个 ----------
@@ -45,7 +48,7 @@ const variant = (base: string, n: number, story: number) => `${base}.${1 + Math.
 // ---------- 事件表 ----------
 const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
   const d = dist(camPosAt(h.story), h.at);
-  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i };
+  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB };
 };
 /** 打中：预设在场秒 at 上；punch 是箭扎进监守者脸上，放箭中声（监守者受伤声由抽样补） */
 const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
@@ -96,8 +99,8 @@ const eventCues = (): Cue[] => [
   // 传送石：开始按住放 portal.trigger（原版音高 2）、传走那一刻 portal.travel
   ...allWarps.flatMap((w): Cue[] => [
     { story: w.story, asset: '音效/block.portal.trigger', lufs: -24, rate: 2, at: w.feet, label: '按住传送石', tier: '中' },
-    // 传送门那声 9.5 秒长：只要他消失那一下接上音爆，「死了？」时淡掉，「渣都不剩」开口前收住（不然一路压过后面三句台词）
-    { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重', len: 2.4, fade: 0.9 },
+    // 传送门那声 9.5 秒长：只要他消失那一下接上音爆，「死了？」说到一半收干净（不然一路压过后面三句台词，和台词叠出削波）
+    { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重', len: 1.8, fade: 0.6 },
   ]),
   ...punchCues(),
 ];
@@ -171,7 +174,7 @@ const sampledCues = (): Cue[] => {
         const beatTick = Math.round(w.sec * 20);
         if (beatTick % ticks === 0 && beatTick !== lastBeat) {
           lastBeat = beatTick;
-          out.push({ story, asset: variant('音效/entity.warden.heartbeat', 4, story), lufs: -26, at: head, label: '心跳', tier: '脚步' });
+          out.push({ story, asset: variant('音效/entity.warden.heartbeat', 4, story), lufs: -26, at: head, label: '心跳', tier: '脚步' }); // 发怒时半秒一下、每下 1.1～1.4 秒，总有三下叠着：实际是轻档的峰值上限在管它
         }
         if (cur.stepIdx !== prev.stepIdx && w.walkCycle) out.push({ story, asset: variant('音效/entity.warden.step', 4, story), lufs: -20, at: w.p, label: '监守者脚步', tier: '中' });
         if (cur.hurt > 0.8 && prev.hurt < 0.5) out.push({ story, asset: variant('音效/entity.warden.hurt', 4, story), lufs: -15, at: head, label: '监守者受伤', tier: '中' }); // 中档：受伤和打中同一刻，打中那套预设扛分量，受伤的哼声峰值让开（封 −8）
@@ -215,10 +218,10 @@ const sampledCues = (): Cue[] => {
 // ---------- 换成场声音 ----------
 const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): Sfx[] => {
   const d = c.at ? dist(camPosAt(c.story), c.at) : 0;
-  if (c.takeoff !== undefined) return jumpTakeoff(at, { strength: c.takeoff, distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `起跳${i}@${round3(c.story)}`, seed: 3000 + i });
+  if (c.takeoff !== undefined) return jumpTakeoff(at, { strength: c.takeoff, distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `起跳${i}@${round3(c.story)}`, seed: 3000 + i, gainDb: SFX_TRIM_DB });
   if (d > AUDIBLE) return [];
-  const near = distanceDb(d);
-  const level = c.peak !== undefined ? { peakDb: round1(c.peak + near) } : c.lufs !== undefined ? { loudness: round1(c.lufs + near), peakCeilingDb: PEAK_CEILING_DB[c.tier] } : undefined;
+  const near = distanceDb(d) + SFX_TRIM_DB;
+  const level = c.peak !== undefined ? { peakDb: round1(c.peak + near) } : c.lufs !== undefined ? { loudness: round1(c.lufs + near), peakCeilingDb: PEAK_CEILING_DB[c.tier] + SFX_TRIM_DB } : undefined;
   if (!level) throw new Error(`古城借刀的「${c.label}」没给响度也没给峰值`);
   return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, ...level, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(inSec > 0 ? { 入点秒: round3(inSec * (c.rate ?? 1)) } : {}), ...(c.len !== undefined ? { end: { 长秒: round3(c.len - inSec) }, fadeOutSec: c.fade ?? 0.5 } : {}) }];
 };
@@ -288,7 +291,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
       // 被打断：只放蓄力，截在打断那一刻、淡 0.06 秒；打断以后才起的层不放
       if (!c || c.inSec > 0) return;
       const cutAt = round3(b.cutStory - sceneSpans[scene].start);
-      for (const layer of sonicCharge(c.at, { prefix: `音爆${i}`, seed: 2000 + i })) {
+      for (const layer of sonicCharge(c.at, { prefix: `音爆${i}`, seed: 2000 + i, gainDb: SFX_TRIM_DB })) {
         const at = (layer.在 as { sec: number }).sec;
         if (at >= cutAt - 0.05) continue;
         const ownEnd = layer.end && '长秒' in layer.end ? at + layer.end.长秒 : Infinity;
@@ -296,7 +299,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
       }
       return;
     }
-    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec: 0.14, wall: true }));
+    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec: 0.14, wall: true, gainDb: SFX_TRIM_DB }));
   });
   allCues().forEach((c, i) => {
     const p = place(scene, c.story);
