@@ -7,6 +7,7 @@ import { smoothstep01 } from '@engine/core/数学.ts';
 import { spots } from './地点.ts';
 import { storyAt } from './时钟.ts';
 import { times as t01 } from './戏/01-古城无声.ts';
+import { times as t11 } from './戏/11-羊毛罩.ts';
 import type { BlockPos } from './戏/类型.ts';
 
 const slots = (fill: Record<number, Stack>): (Stack | null)[] => Array.from({ length: 27 }, (_, i) => fill[i] ?? null);
@@ -23,6 +24,16 @@ const defs: ChestUiDef[] = [
     uiIn: storyAt('6-古城无声', t01.uiIn),
     hover: storyAt('6-古城无声', t01.hoverTome),
     uiOut: storyAt('6-古城无声', t01.uiOut),
+  },
+  {
+    block: spots.tomeChest.chest,
+    tomeSlot: 11,
+    items: slots({ 3: { item: '骨头', count: 2 }, 7: { item: '回响碎片' }, 11: { item: '古卷' }, 16: { item: '蜡烛', count: 3 }, 22: { item: '煤炭', count: 4 } }),
+    callout: tomeTip('+I 保护（最高为V）'),
+    anchorX: 0.36,
+    uiIn: storyAt('7-羊毛罩', t11.uiIn),
+    hover: storyAt('7-羊毛罩', t11.hoverTome),
+    uiOut: storyAt('7-羊毛罩', t11.uiOut),
   },
 ];
 
