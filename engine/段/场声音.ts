@@ -12,6 +12,8 @@ export type SceneSoundOptions = {
   /** 目标采样峰值 dBFS、目标积分响度 LUFS、直接给的增益倍数：三选一，都不给 = 原样（同 声音助手.ts 的 放） */
   peakDb?: number;
   loudness?: number;
+  /** 只和 loudness 一起给：按响度拉，但放出来的采样峰值不超过它（dBFS）。段母版是 16 位 PCM，混音过 0 dBFS 就削波，峰值高的短促声按响度拉会冲过去 */
+  peakCeilingDb?: number;
   增益?: number;
   /** 文件从第几秒放起 */
   入点秒?: number;
@@ -53,13 +55,19 @@ export const sceneSoundPosition = (sceneSound: ResolvedSceneSound, audioFile: Au
 const baseGain = (sceneSound: ResolvedSceneSound, audioFile: AudioInfo): number => {
   const givenCount = [sceneSound.增益, sceneSound.peakDb, sceneSound.loudness].filter((x) => x !== undefined).length;
   if (givenCount > 1) throw new Error(`场声音「${sceneSound.name}」：峰值、响度、增益只能给一个`);
+  if (sceneSound.peakCeilingDb !== undefined && sceneSound.loudness === undefined) throw new Error(`场声音「${sceneSound.name}」：peakCeilingDb 只和 loudness 一起给`);
   if (sceneSound.peakDb !== undefined) {
     if (audioFile.peakDb === undefined) throw new Error(`场声音「${sceneSound.name}」：${sceneSound.asset} 量不出峰值（静音？），直接给 增益`);
     return round6(10 ** ((sceneSound.peakDb - audioFile.peakDb) / 20));
   }
   if (sceneSound.loudness !== undefined) {
     if (audioFile.loudness === undefined) throw new Error(`场声音「${sceneSound.name}」：${sceneSound.asset} 没有响度数，按峰值给或直接给 增益`);
-    return round6(10 ** ((sceneSound.loudness - audioFile.loudness) / 20));
+    // ebur128 的积分响度下限是 −70：文件不到 0.4 秒（一个门限块）或太轻就量成这个数，照它拉会拉出几十上百倍的增益（Remotion 超过 100 倍报错，没超的削波）
+    if (audioFile.loudness <= -70) throw new Error(`场声音「${sceneSound.name}」：${sceneSound.asset} 量不出积分响度（不到 0.4 秒或太轻，记成 −70 LUFS），按峰值给或直接给 增益`);
+    const gainDb = sceneSound.loudness - audioFile.loudness;
+    if (sceneSound.peakCeilingDb === undefined) return round6(10 ** (gainDb / 20));
+    if (audioFile.peakDb === undefined) throw new Error(`场声音「${sceneSound.name}」：${sceneSound.asset} 量不出峰值，给不了 peakCeilingDb`);
+    return round6(10 ** (Math.min(gainDb, sceneSound.peakCeilingDb - audioFile.peakDb) / 20));
   }
   return sceneSound.增益 ?? 1;
 };
