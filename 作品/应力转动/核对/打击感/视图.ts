@@ -30,7 +30,8 @@ const blastCam: Cam = { pos: [-131, 22, 2], tgt: [-140, 14, 0], lens: 24 };
 const dashCam: Cam = { pos: [-148, 25.4, 0.4], tgt: [-149, 19.5, -0.1], lens: 22 };
 
 export const views: readonly View[] = [
-  { name: '轻击', note: '史蒂夫一拳打在李樱胸口：0.6 格冲击、白火花、轻震 3 帧', kind: 'lightHit', length: 1, key: 0.4, cam: { pos: [-138.6, 7.6, 0.45], tgt: [-141, 11, 0.1], lens: 32 } },
+  // 轻击从史蒂夫右肩后面看（东南边看接触点被李樱的左臂挡住）
+  { name: '轻击', note: '史蒂夫一拳打在李樱胸口：0.6 格冲击、白火花、轻震 3 帧', kind: 'lightHit', length: 1, key: 0.4, cam: { pos: [-143.2, 8.9, 0.65], tgt: [-140.4, 11.1, 0.25], lens: 32 } },
   { name: '重击', note: '李樱一脚踢在史蒂夫身上：3 格冲击 + 径向模糊、暖白火花、重震 0.4 秒、打击停顿 3 帧', kind: 'heavyHit', length: 1, key: 0.4, cam: { pos: [-145.6, 13.5, 0.8], tgt: [-145.6, 19.5, 0.0], lens: 26 } },
   { name: '爆炸', note: '威力 4：闪光、原版 explosion 火球、poof 烟、橙火花、8 格冲击环、blastwave 地面环、震屏', kind: 'explosion', length: 1.2, key: 0.3, cam: blastCam },
   { name: '音爆-近', note: '监守者蓄 1.7 秒：胸口光、往里收的环；出手炸开、音爆环沿线飞（120 格/秒）', kind: 'sonicBoom', length: 3, key: boomFireSec, keyLabel: '出手', cam: sonicNear },
