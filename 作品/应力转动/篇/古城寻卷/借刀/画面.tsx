@@ -42,8 +42,9 @@ import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState } from './戏/类型.ts';
 import { BowFans, type BowWindFan } from '../古城战局/弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
-import { allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
+import { allCrumbs, allDeaths, allPulses, allShrieks, beats, chestsAt, woolAt } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
+import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { chestUiAt } from './界面.ts';
 
 /** 这一段、动作秒 a 用哪一镜 */
@@ -105,7 +106,8 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) 
       {!liu.hidden && liu.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
       {warden && !warden.hidden && (
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
-          <group rotation={[rad(-(warden.lean ?? 0)), 0, 0]}>
+          {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽 */}
+          <group rotation={[rad(warden.lean ?? 0), 0, 0]}>
             <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} />
           </group>
         </group>
@@ -131,6 +133,13 @@ const Poofs: React.FC<{ t: number }> = ({ t }) => {
   const spawns = allPoofs.filter((p) => p.story <= t && t < p.story + 3);
   return spawns.length ? <VanillaParticles spawns={spawns} sec={t} /> : null;
 };
+
+// 监守者钻出的碎屑：粒子最长活 40 刻，冒完 2 秒后就没了。近景每刻 15 个（游戏 30 个糊成一片）
+const Crumbs: React.FC<{ t: number }> = ({ t }) => (
+  <>
+    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={15} durationSec={c.durationSec} seed={31 + i} /> : null))}
+  </>
+);
 
 /** 打中效果：扭曲（画布最后一遍）、火花、爆炸、刀磕上那一下的夜幕招架闪光 */
 const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt> }> = ({ t, fx }) => (
@@ -228,6 +237,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
         <HitLayer t={t} fx={fx} />
         <Poofs t={t} />
+        <Crumbs t={t} />
         {/* 刀光、招架闪光的泛光（夜幕的 bloom 管线）由它画场景；扭曲在它画完以后扭（冲击扭曲.tsx 的挂法） */}
         <NightfallBloom />
         <ShockDistortion sec={t} shocks={fx.flatMap((f) => f.shocks)} drawsScene={false} />

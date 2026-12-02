@@ -103,6 +103,8 @@ export type Beat = {
   hud?: (t: number) => HudState;
   /** 生物死了：原版死后 1 秒（20 刻）在碰撞箱里冒 20 个 poof（at 脚底，宽高是碰撞箱） */
   deaths?: readonly { t: number; at: V3; width: number; height: number }[];
+  /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久 */
+  crumbs?: readonly { t: number; at: V3; durationSec: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
 };
