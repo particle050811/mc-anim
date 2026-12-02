@@ -14,7 +14,7 @@ const assetLock = readAssetLock(assetLockPath());
 const hasOldTable = ['数据/配音/台词表', '数据/配音/口型'].every((id) => assetLock[id] && fs.existsSync(bytesPath(assetLock[id]!)));
 
 describe.skipIf(!hasOldTable || !listSentenceModules(workRoot).length)('句口型和旧 做口型 逐帧一样', () => {
-  it('应力转动 32 句：嘴的开合宽窄、点头', () => {
+  it('应力转动旧表里有的句：嘴的开合宽窄、点头', () => {
     const oldTable = readOldVoiceTable(workRoot, assetLock);
     const lipTable: Record<string, unknown> = {};
     const lineTable: Record<string, unknown> = {};
@@ -24,7 +24,10 @@ describe.skipIf(!hasOldTable || !listSentenceModules(workRoot).length)('句口�
     }
     const legacyLip = buildLipData(lipTable, lineTable);
     let compared = 0;
-    for (const id of listSentenceModules(workRoot)) {
+    // 只比旧表里有的句：旧项目搬来以后新写的句（如古城重做的）只走句模块，没有旧版可比
+    const legacyIds = listSentenceModules(workRoot).filter((id) => oldTable.has(id));
+    expect(legacyIds.length).toBeGreaterThan(0);
+    for (const id of legacyIds) {
       const sentence = readSentenceModule(sentencePath(workRoot, id))!;
       const oldId = oldTable.get(id)!.oldId;
       const startFrame = 12.5;
