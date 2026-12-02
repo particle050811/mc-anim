@@ -17,10 +17,11 @@ import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKe
 
 type Sfx = SceneSoundDef<never, never>;
 /** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
-type Cue = { story: number; asset: string; lufs: number; at?: V3; rate?: number; label: string; tier: '重' | '中' | '脚步'; /** 人起跳：力度 0～1，走 jumpTakeoff 预设 */ takeoff?: number; /** 文件至少这么长（秒）：跨过场界的在下一场接着放 */ durSec?: number };
+type Cue = { story: number; asset: string; /** 积分响度目标（LUFS） */ lufs?: number; /** 给了就按采样峰值（dBFS）放：不到 0.4 秒、量不出积分响度的（羊毛放下、炸开那几声） */ peak?: number; at?: V3; rate?: number; label: string; tier: '重' | '中' | '脚步'; /** 人起跳：力度 0～1，走 jumpTakeoff 预设 */ takeoff?: number; /** 文件至少这么长（秒）：跨过场界的在下一场接着放 */ durSec?: number; /** 只放这么久（秒）、最后 fade 秒淡出：长文件只要开头那一下的 */ len?: number; fade?: number };
 
 const TICK = 1 / 20;
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
+const round1 = (x: number) => Math.round(x * 10) / 10;
 const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // ---------- 那一刻的机位（同 画面.tsx 的 shotAt） ----------
@@ -33,6 +34,9 @@ const camPosAt = (story: number): V3 => {
 };
 /** 离镜头多远：0～4 格不压，到 50 格压 6 dB */
 const distanceDb = (d: number) => -6 * Math.min(1, Math.max(0, (d - 4) / 46));
+// 按响度拉的单条声音，放出来的采样峰值按档封顶：段母版是 16 位 PCM，混音过 0 dBFS 就削波；箭中、吼、尖啸这类峰值高的短促声按响度拉会冲到 +4～+11 dBFS，
+// 心跳这种低频闷响拉到 −26 LUFS 峰值也有 −6 dBFS。重的封 −4，中的 −8，轻的 −12，叠在一起（加上台词）的整段峰值用离线预混量过，压在 −1 dBFS 以下
+const PEAK_CEILING_DB: Record<Cue['tier'], number> = { 重: -4, 中: -8, 脚步: -12 };
 const AUDIBLE = 48;
 
 // ---------- 变体：同一刻同一种声挑同一个 ----------
@@ -80,8 +84,8 @@ const eventCues = (): Cue[] => [
   // 码墙那种一秒十几块的，隔一块放一声（一块一声糊成一片）
   ...allWool
     .filter((w, i, all) => i === 0 || w.story - all[i - 1].story > 0.09 || i % 2 === 0)
-    .map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.place', 4, w.story), lufs: -25, at: cellMid(w.cell), label: '放羊毛', tier: '中' })),
-  ...allWoolGone.map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.break', 4, w.story), lufs: -22, at: cellMid(w.cell), label: '羊毛炸开', tier: '中' })),
+    .map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.place', 4, w.story), peak: -15, at: cellMid(w.cell), label: '放羊毛', tier: '中' })),
+  ...allWoolGone.map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.break', 4, w.story), peak: -12, at: cellMid(w.cell), label: '羊毛炸开', tier: '中' })),
   ...allChests.flatMap((c): Cue[] => {
     const at = cellMid(chestCell[c.chestId]);
     return [
@@ -92,7 +96,8 @@ const eventCues = (): Cue[] => [
   // 传送石：开始按住放 portal.trigger（原版音高 2）、传走那一刻 portal.travel
   ...allWarps.flatMap((w): Cue[] => [
     { story: w.story, asset: '音效/block.portal.trigger', lufs: -24, rate: 2, at: w.feet, label: '按住传送石', tier: '中' },
-    { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重' },
+    // 传送门那声 9.5 秒长：只要他消失那一下接上音爆，「死了？」时淡掉，「渣都不剩」开口前收住（不然一路压过后面三句台词）
+    { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重', len: 2.4, fade: 0.9 },
   ]),
   ...punchCues(),
 ];
@@ -169,7 +174,7 @@ const sampledCues = (): Cue[] => {
           out.push({ story, asset: variant('音效/entity.warden.heartbeat', 4, story), lufs: -26, at: head, label: '心跳', tier: '脚步' });
         }
         if (cur.stepIdx !== prev.stepIdx && w.walkCycle) out.push({ story, asset: variant('音效/entity.warden.step', 4, story), lufs: -20, at: w.p, label: '监守者脚步', tier: '中' });
-        if (cur.hurt > 0.8 && prev.hurt < 0.5) out.push({ story, asset: variant('音效/entity.warden.hurt', 4, story), lufs: -15, at: head, label: '监守者受伤', tier: '重' });
+        if (cur.hurt > 0.8 && prev.hurt < 0.5) out.push({ story, asset: variant('音效/entity.warden.hurt', 4, story), lufs: -15, at: head, label: '监守者受伤', tier: '中' }); // 中档：受伤和打中同一刻，打中那套预设扛分量，受伤的哼声峰值让开（封 −8）
         if (cur.tendril > 0.3 && prev.tendril <= 0.3) out.push({ story, asset: variant('音效/entity.warden.tendril_clicks', 6, story), lufs: -23, at: head, label: '触须', tier: '中' });
         // 隔一阵低吼：没在放别的动作、离上一声 5 秒以上、前后 1 秒没人说话
         const busy = Object.values(cur.anims).some((x) => x !== undefined) || allLines.some((l) => Math.abs(l.story - story) < 1.2);
@@ -198,7 +203,7 @@ const sampledCues = (): Cue[] => {
           if (!f || !pf || f.hidden || pf.hidden) continue;
           const vz = (f.z - pf.z) / TICK;
           const loc = figs[who as keyof typeof figs].pose.loc as V3;
-          if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story)) out.push({ story, asset: '', lufs: 0, at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
+          if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story)) out.push({ story, asset: '', at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
         }
       }
       prev = cur;
@@ -212,8 +217,10 @@ const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): 
   const d = c.at ? dist(camPosAt(c.story), c.at) : 0;
   if (c.takeoff !== undefined) return jumpTakeoff(at, { strength: c.takeoff, distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `起跳${i}@${round3(c.story)}`, seed: 3000 + i });
   if (d > AUDIBLE) return [];
-  const lufs = Math.round((c.lufs + distanceDb(d)) * 10) / 10;
-  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, loudness: lufs, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(inSec > 0 ? { 入点秒: round3(inSec * (c.rate ?? 1)) } : {}) }];
+  const near = distanceDb(d);
+  const level = c.peak !== undefined ? { peakDb: round1(c.peak + near) } : c.lufs !== undefined ? { loudness: round1(c.lufs + near), peakCeilingDb: PEAK_CEILING_DB[c.tier] } : undefined;
+  if (!level) throw new Error(`古城借刀的「${c.label}」没给响度也没给峰值`);
+  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, ...level, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(inSec > 0 ? { 入点秒: round3(inSec * (c.rate ?? 1)) } : {}), ...(c.len !== undefined ? { end: { 长秒: round3(c.len - inSec) }, fadeOutSec: c.fade ?? 0.5 } : {}) }];
 };
 /** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
 const lastScene = segmentPlan[segmentPlan.length - 1].scene;
