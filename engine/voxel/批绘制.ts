@@ -22,6 +22,9 @@ export const displacementDecl = 'uniform vec4 uSec;';
 export const displaceVertex = 'transformed = transformed * uSec.w + uSec.xyz;';
 /** 区段的游戏原点（网格.ts 的 SectionMesh.game，着色器挑随机模型用，材质.ts）：实心材质的 uniform，批绘制逐区段设，画完改回 0 */
 export const sectionGame = { value: [0, 0, 0] };
+/** 清草矩形最多几个（花草材质的 uPlantClear，见 ClassBatch 的 plantClear）。这两个 uniform 不登记进材质，three 不传，平时是 GL 的默认值 0 */
+export const plantClearMax = 4;
+const plantClearData = new Float32Array(plantClearMax * 4);
 
 // 花草小面组用 16 位索引（WebGL2 保留 65535 作图元重启，不能画满第 16384 个四边形）
 export const plantShortFaceLimit = 16383;
@@ -106,7 +109,7 @@ const bindIndex = (gl: WebGL2RenderingContext, batchItem: BatchItem) => {
 
 // ---- 程序：`区段位移` 的位置和四个属性的位置。属性位置的组合编成布局号，VAO 按它分 ----
 type GlProgram = { program: WebGLProgram; getAttributes: () => Record<string, { location: number } | undefined> };
-type ProgramLocation = { displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
+type ProgramLocation = { displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; plantClear: WebGLUniformLocation | null; plantClearN: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
 const programLocations = new WeakMap<object, ProgramLocation>();
 const layoutIndex = new Map<string, number>();
 const attrNames = ['position', 'uv', 'tex', 'col'];
@@ -118,7 +121,17 @@ const getProgramLocation = (gl: WebGL2RenderingContext, program: GlProgram) => {
   const posKey = glPosList.join(',');
   let layoutId = layoutIndex.get(posKey);
   if (layoutId === undefined) layoutIndex.set(posKey, (layoutId = layoutIndex.size));
-  programLocations.set(program, (programLocs = { displacement: gl.getUniformLocation(program.program, 'uSec'), game: gl.getUniformLocation(program.program, 'uGame'), layoutId, 位置: glPosList }));
+  programLocations.set(
+    program,
+    (programLocs = {
+      displacement: gl.getUniformLocation(program.program, 'uSec'),
+      game: gl.getUniformLocation(program.program, 'uGame'),
+      plantClear: gl.getUniformLocation(program.program, 'uPlantClear'),
+      plantClearN: gl.getUniformLocation(program.program, 'uPlantClearN'),
+      layoutId,
+      位置: glPosList,
+    }),
+  );
   return programLocs;
 };
 const buildVao = (gl: WebGL2RenderingContext, batchItem: BatchItem, programLocs: ProgramLocation) => {
@@ -166,6 +179,8 @@ export class ClassBatch extends THREE.Mesh {
   private 见 = new Int32Array(1024); // 这一遍在视锥里的项号
   private farDepths = new Float64Array(1024); // 排序用：各项离镜头的纵深
   private shadowFrustum: THREE.Frustum | null = null;
+  /** 花草这一类：这些矩形 [x0, y0, x1, y1]（世界组里的坐标）里的花草不画（VoxelWorld 的 clearPlants），每帧设 */
+  plantClear: number[][] | null = null;
 
   readonly shadow: boolean;
 
@@ -288,6 +303,13 @@ export class ClassBatch extends THREE.Mesh {
     const { 见: visible, items: items, drawRangeStarts, segment: faceGroupStarts } = this;
     const R = this.position;
     const origVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null;
+    // 清草矩形照位移一样减掉代理物体的位置（着色器里的顶点是相对它的）
+    const clear = programLocs.plantClear ? (this.plantClear ?? []) : [];
+    if (programLocs.plantClear) {
+      clear.forEach((r, i) => plantClearData.set([r[0]! - R.x, r[1]! - R.y, r[2]! - R.x, r[3]! - R.y], i * 4));
+      gl.uniform4fv(programLocs.plantClear, plantClearData);
+      gl.uniform1i(programLocs.plantClearN, clear.length);
+    }
     for (let i = 0; i < n; i++) {
       const k = visible[i]!;
       const batchItem = items[k]!;
@@ -303,6 +325,7 @@ export class ClassBatch extends THREE.Mesh {
     }
     gl.uniform4f(programLocs.displacement, 0, 0, 0, 1);
     if (programLocs.game) gl.uniform3i(programLocs.game, 0, 0, 0);
+    if (clear.length) gl.uniform1i(programLocs.plantClearN, 0);
     gl.bindVertexArray(origVao);
   }
 }

@@ -66,6 +66,20 @@ id = "数据/场景/终焉高原城堡/平整罩"
 "oldPath" = "参考模型库/src/模型/场景/终焉高原城堡.平整罩.json"
 
 [["asset"]]
+id = "数据/场景/终焉高原城堡/方块"
+"category" = "数据"
+"source" = "手工:anim world structure 从取材客户端片场存档导出（命令见 作品/应力转动/地点/地形改动.ts），贴进作品覆盖层用"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+
+[["asset"]]
+id = "数据/场景/娜迦庭院/方块"
+"category" = "数据"
+"source" = "手工:anim world structure 从取材客户端片场存档导出（命令见 作品/应力转动/地点/地形改动.ts），贴进作品覆盖层用"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+
+[["asset"]]
 id = "数据/场景/边城/方块贴图"
 "category" = "数据"
 "source" = "提取:边城贴图@56b71336d2b4"

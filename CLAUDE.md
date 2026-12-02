@@ -37,7 +37,7 @@ anim preview new <主题> | preview clean [--apply]   anim cache gc [--apply]
 anim new work <作品> | new seg <段键> [--scene <场键>]   anim cues [--check]   段框架（docs/新段.md）
 anim wt new <名> [--from <分支>]          开 worktree 并备好依赖
 anim voice list|check|gen|review|use|lip|backends   配音链（台词.toml 一句一处）
-anim world list|bake|transcode|far|decoder|edit|pregen|server|install-server|new|freeze|block|heightmap|map|slice   世界（docs/世界.md）
+anim world list|bake|transcode|far|decoder|edit|pregen|server|install-server|new|freeze|block|heightmap|map|slice|structure   世界（docs/世界.md）
 anim mcai <动作…>  |  anim gamedata export|verify    取材 mod 的命令行、从游戏导群系色和方块表
 anim platform import <json>  |  anim platform analyze     B 站、抖音创作中心数据
 ```

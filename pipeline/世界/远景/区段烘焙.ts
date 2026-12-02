@@ -8,7 +8,7 @@ import { fromColumnMajor } from '../烘焙/区段编码.ts';
 // 染色按列选群系，不把 RGB 反查成群系号（同色的两个群系在别的位置不一定同色）。群系取中心，解码时按最小角重新染色，和 distantSection 一致。
 export const farSectionData = (lib: FarVoxelLib, table: EntryTable, grid: DistantGrid, origin: number[], id: SectionId, v: VoxelGrid) => {
   const cols = v.nx * v.ny, cm = new Uint16Array(cols * v.nz), palette = [0, lib.sectionPack.noBiome];
-  const states = v.palette.map(p => p.v ? table.internState(lib.blockTable.blockNames[p.v - 1]!) : 0);
+  const states = v.palette.map(p => p.v ? table.internState(lib.blockTable.stateName(p.v)) : 0);
   const local = new Map<number, number>();
   for (let c = 0; c < cols; c++) {
     const x = v.origin[0] + ((c % v.nx) - 0.5) * v.cell + origin[0]!;

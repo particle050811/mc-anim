@@ -1,9 +1,7 @@
 // 地标在新世界里怎么摆：每座的世界变换（`twilightLandmark`）、导入地形要挖的框和整平、按核心藏网格的方块。
 import type { V3 } from '@engine/model/parts.tsx';
 import type { LandmarkCutout, FlattenArea } from '@engine/voxel/导入地形.ts';
-import castleMeshAsset from 'asset:网格/终焉高原城堡/头';
-import { POX, POY, POZ, gameToWorld, plateauTopY, landmarkDefs, twilightLandmarkNames, type Rect, type CutoutEntry, type TwilightLandmarkName } from './地标表.ts';
-const castleMesh = castleMeshAsset as unknown as { origin: number[] };
+import { POX, POY, POZ, gameToWorld, landmarkDefs, twilightLandmarkNames, type Rect, type CutoutEntry, type TwilightLandmarkName } from './地标表.ts';
 
 // ---------- 摆放 ----------
 const rot = (deg: number, point: number[]): V3 => {
@@ -206,10 +204,3 @@ export const landmarkHideOutsideCore = Object.fromEntries(
     return [name, boxes.flatMap(([x0, y0, x1, y1, intervals]) => intervals.map(([lo, hi]) => [x0, y0, lo, x1, y1, hi]))];
   }),
 ) as Record<TwilightLandmarkName, number[][]>;
-// 终焉城堡的旧网格：台地面以下的面不画（新地形台地面留着），西边旧世界的巨魔云（网格本地 x 75～175、y −34～58）也不画。
-// 云最西边占本地 x 75～78，藏的范围从 74 起（从 78 起的话面心在 75～77 的 5 个面藏不掉，6-1-9 开头森林上空会浮白点）；本地 x 40～200、游戏 y 96 以上核过只有这 5 个面，不会多藏城堡
-const castleOriginY = castleMesh.origin[1];
-export const castleMeshHide: number[][] = [
-  [-2000, -2000, -100, 2000, 2000, plateauTopY - castleOriginY + 0.01],
-  [74, -35, plateauTopY - castleOriginY, 176, 59, 300],
-];

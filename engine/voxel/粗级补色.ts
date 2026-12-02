@@ -2,7 +2,7 @@
 // 这里把它们补回：水面那格补成水（结冰的补冰），海底补水草，地面补草花，比例照第 0 级量的（远景海底.ts、远景地面草.ts），和远景同一规则。
 // 主世界合包烘焙时用（pipeline/世界/远景/航线烘焙.ts），烘进包里，渲染时不再补、也不再读远景网格。纯模块，Node 里跑。
 // 加的方块经 add 进色板：给方块状态和定颜色的群系（null = 不染色），返回色板号；颜色由读包时按群系算。
-import { blockNames, blockProps, voxelFromState } from './真实方块表.ts';
+import { blockProps, stateName, voxelFromState } from './真实方块表.ts';
 import { coarseHeightAt, type CoarseHeightMap } from './区段包.ts';
 import type { VoxelGrid } from './生成.ts';
 import { waterFreezes, distantBiome, distantTop, type DistantGrid } from './远景.ts';
@@ -88,7 +88,7 @@ const fillGroundPlants = (voxels: VoxelGrid, grid: DistantGrid, origin: readonly
     if (k < 0) continue;
     const voxel = voxels.palette[voxels.vox[k * colCount + colIdx]].v;
     if (!FULL[voxel] || LEAF[voxel]) continue;
-    const surfaceName = blockNames[voxel - 1];
+    const surfaceName = stateName(voxel);
     if (surfaceName.includes('snowy=true')) continue;
     const X0 = voxels.origin[0] + ((colIdx % voxels.nx) - 1) * cellM;
     const Y0 = voxels.origin[1] + (Math.floor(colIdx / voxels.nx) - 1) * cellM;

@@ -1,7 +1,7 @@
 // 光体：发光方块照亮周围（用户 11-17 定「用光体更加真实」；11-19 定光体衰减照原版光照等级，做法「圆洪水」，出处见 预览/1119-1415-光源方案调研）。纯函数，光体工人（光体工人.ts）里跑，测试直接调。
 // 做法：镜头四周按级读成几层 3D 格子（`cascades`，粗的在外、细的在里），每层从发光格往外做光照级洪水填充：26 邻按欧氏步长（1、√2、√3 格 × 格宽）每米减一级，
 // 几路取最大，光斑近似圆；墙挡光、会绕过拐角，没有影子（原版光照本来也不投影）。显卡上只把这张级场抄进探针图（光体探针.ts），着色时过原版亮度曲线（光体着色.ts）。
-import { blockNames, blockProps, voxelCount, voxelFromState } from '../voxel/真实方块表.ts';
+import { blockNames, blockProps, defaultBlockTable, faceTable, voxelCount, voxelFromState } from '../voxel/真实方块表.ts';
 import { sectionCells } from '../voxel/区段.ts';
 import type { VoxelGrid } from '../voxel/生成.ts';
 
@@ -61,7 +61,7 @@ export const EMIT_OPAQUE = 128;
 export const isBlocking = (code: number) => code === CODE_OPAQUE || code >= EMIT_OPAQUE;
 const emitIndex = new Map<string, number>();
 export const emitColors: [number, number, number][] = [];
-export const cellCode = new Uint8Array(voxelCount);
+export const cellCode = new Uint8Array(faceTable.length);
 for (let v = 1; v < voxelCount; v++) {
   const glow = blockProps.glow[v]! / 255;
   if (glow) {
@@ -72,6 +72,8 @@ for (let v = 1; v < voxelCount; v++) {
     cellCode[v] = idx + 2 + (blockProps.opaque[v]! >= 15 && !blockProps.leaf[v] ? EMIT_OPAQUE : 0);
   } else if (blockProps.opaque[v]! >= 15 && !blockProps.leaf[v]) cellCode[v] = CODE_OPAQUE;
 }
+// 随机模型的候选（写死了候选的「状态#n」，真实方块表.ts 的 pinState）照它的方块
+for (let v = voxelCount; v < faceTable.length; v++) cellCode[v] = cellCode[defaultBlockTable.variants.base[v]!]!;
 if (emitColors.length > EMIT_OPAQUE - 2) throw new Error('光体：发光色超过 126 种，一格一个字节放不下');
 
 /** 一个区段（体素块，带一圈相邻格）→ 核心 64 × 64 列的格码，竖直按 [z0, z0 + D·格) 排（下标 (z·64 + y)·64 + x）：体素块底下当挡光（区段只存地表附近，再往下是实心），顶上当空气 */

@@ -58,11 +58,19 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const legacyIds: Record<string, string> = { 'minecraft:short_grass': 'minecraft:grass' };
   const parseProps = (s: string): [string, string][] => (s.includes('[') ? s.slice(s.indexOf('[') + 1, -1).split(',').filter(Boolean).map((kv) => kv.split('=') as [string, string]) : []);
   const lookupCache = new Map<string, number>();
-  const voxelFromState = (state: string) => {
+  const voxelFromState = (state: string): number => {
     const k = indexByState.get(state);
     if (k !== undefined) return k + 1;
     let voxel = lookupCache.get(state);
     if (voxel !== undefined) return voxel;
+    // 写死了候选的「状态#n」（pinState）：那个方块的第 n 个候选；不是随机模型或 n 超了取方块本身
+    const hashAt = state.indexOf('#');
+    if (hashAt >= 0) {
+      const base = voxelFromState(state.slice(0, hashAt)), n = Number(state.slice(hashAt + 1));
+      voxel = base && Number.isInteger(n) && n >= 0 && n < variantCount[base]! ? tableSize + variantFrom[base]! + n : base;
+      lookupCache.set(state, voxel);
+      return voxel;
+    }
     let id = state.split('[')[0];
     id = legacyIds[id] ?? id;
     const cand = statesById.get(id);
@@ -205,6 +213,14 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     const from = variantFrom[voxel]!, mode = variantMode[voxel]!;
     return tableSize + from + (mode === 2 ? ((x & 3) * 4 + (y & 3)) * 4 + (z & 3) : pickWeighted(x, y, z, mode, variantWeightEnd, from, count));
   };
+  /** 体素号 → 方块状态字符串；随机模型的候选写成「状态#n」（voxelFromState 认得回来） */
+  const stateName = (voxel: number) => (voxel < tableSize ? blockNames[voxel - 1]! : `${blockNames[variantBase[voxel]! - 1]!}#${voxel - tableSize - variantFrom[variantBase[voxel]!]!}`);
+  /** 照游戏坐标 (x, y, z) 挑好候选、写死成「状态#n」：搬了家的结构（作品覆盖层贴结构）照原处的坐标挑，和在原处看到的一样；不是随机模型的原样返回 */
+  const pinState = (state: string, x: number, y: number, z: number) => {
+    const voxel = voxelFromState(state);
+    if (!voxel || voxel >= tableSize || !variantCount[voxel]) return state;
+    return `${state}#${pickVariant(voxel, x, y, z) - tableSize - variantFrom[voxel]!}`;
+  };
   // 自发光（方块发光.ts）：每种方块 0～255；按贴图再取一份（贴图发光）：用到这张贴图的发光方块里最亮的，但原版有不发光的方块也用它就算不亮
   // （南瓜灯的侧面和南瓜共用，不亮；只有刻脸那面亮）。模组方块借原版贴图的不算（匠魂的 ichor_slime 借了熔岩贴图，不能因此让熔岩不亮）。
   // 网格把贴图发光写进顶点（网格.ts），合并键里本来就有贴图号，同一张贴图发光一样，合并不用另加键。随机模型的候选照它的方块算
@@ -301,7 +317,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     const leafColor = foliageColor(biome, x, z);
     return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
   };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader };
+  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
 };
 
 // 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null
@@ -345,4 +361,4 @@ const sameFaceUpToUv = (a: Float32Array, ai: number, b: Float32Array, bi: number
 };
 export type BlockTable = ReturnType<typeof buildBlockTable>;
 export const defaultBlockTable = buildBlockTable(raw as unknown as BlockTableData);
-export const { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint } = defaultBlockTable;
+export const { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, stateName, pinState } = defaultBlockTable;
