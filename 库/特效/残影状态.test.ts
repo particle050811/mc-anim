@@ -14,8 +14,8 @@ describe('残影', () => {
     for (let i = 1; i < fast.length; i++) expect(fast[i]!.alpha).toBeLessThan(fast[i - 1]!.alpha);
   });
   it('离本体不到 minGap 格的不画', () => {
-    // 6 格/秒：前 2/60 秒离本体 0.2 格（不画），前 4/60 秒 0.4 格（画）
+    // 6 格/秒：前 2/60、4/60 秒离本体 0.2、0.4 格（不画），前 6/60 秒 0.6 格（画）
     const slots = afterimageSlots({ sec: 1, position: running(6), minSpeed: 1, fullSpeed: 2 });
-    expect(slots.map((s) => s.slot)).toEqual([1, 2, 3, 4]);
+    expect(slots.map((s) => s.slot)).toEqual([2, 3, 4]);
   });
 });

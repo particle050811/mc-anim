@@ -14,7 +14,7 @@ export type AfterimageOptions = {
   fullSpeed?: number;
   /** 最新那个残影的不透明度，默认 0.45 */
   opacity?: number;
-  /** 格，默认 0.3 */
+  /** 格，默认 0.5（约一个身子宽：再近就叠在身上，停下来那一下像穿模） */
   minGap?: number;
 };
 /** slot 是 lags 里的序号（0 = 最新），t 是那个残影的时刻 */
@@ -32,7 +32,7 @@ export const afterimageSlots = (o: AfterimageOptions): AfterimageSlot[] => {
   const lags = o.lags ?? defaultAfterimageLags;
   const opacity = o.opacity ?? 0.45;
   const [lo, hi] = [o.minSpeed ?? 8, o.fullSpeed ?? 16];
-  const minGap = o.minGap ?? 0.3;
+  const minGap = o.minGap ?? 0.5;
   const now = o.position?.(o.sec);
   const out: AfterimageSlot[] = [];
   lags.forEach((lag, slot) => {
