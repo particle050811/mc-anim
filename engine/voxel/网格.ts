@@ -381,6 +381,22 @@ export const sectionMesher = (table: BlockTable) => {
       const pi = vox[(k * ny + j) * nx + i];
       return pi ? ffInfo(PV[pi]) : 1;
     };
+    // 城堡门（见 doorCodeBase）：(i, j, k) 那格这一象限两边、斜角的邻居是不是门，定五种连法里画哪张（CastleDoorModel.getModelData），对得上这张面的条件才画。
+    // 放在主循环外：循环里的闭包捕获了 i、j、k，V8 每一格都要新建一份上下文，没有门的区段也跟着慢（12-02 量：浏览器里建网格多七成、首帧多 3～4 秒）
+    // 主循环里别再写箭头函数
+    const doorAt = (i: number, j: number, k: number) => {
+      if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return false;
+      const p = vox[(k * ny + j) * nx + i]!;
+      return p !== 0 && isDoor(PV[p]!);
+    };
+    const doorQuadrantShown = (i: number, j: number, k: number, fcode: number) => {
+      const dc = fcode - doorCodeBase, type = dc % 5, aq = (dc - type) / 5, q = aq & 3, plane = doorPlane[aq >> 2]!;
+      const a = ffStep[plane[q]!]!, b = ffStep[plane[(q + 1) & 3]!]!;
+      const s1 = doorAt(i + a[0], j + a[1], k + a[2]), s2 = doorAt(i + b[0], j + b[1], k + b[2]);
+      const corner = s1 && s2 && doorAt(i + a[0] + b[0], j + a[1] + b[1], k + a[2] + b[2]);
+      const h = q % 2 === 0 ? s1 : s2, v = q % 2 === 0 ? s2 : s1;
+      return (corner ? 1 : h ? (v ? 4 : 3) : v ? 2 : 0) === type;
+    };
     const ffExtra = (i: number, j: number, k: number) => {
       const info = ffAt(i, j, k);
       if (info < 2) return -1;
@@ -518,18 +534,7 @@ export const sectionMesher = (table: BlockTable) => {
             // 暮色力场的条件面（见文件头）：斜角板看连没连；连着的那块朝 dir 的面，邻居力场连回来就不画
             const fcode = faces[faceOff + 5] >> 2;
             if (fcode >= doorCodeBase) {
-              // 城堡门（见 doorCodeBase）：这一象限两边、斜角的邻居是不是门，定五种连法里画哪张（CastleDoorModel.getModelData）
-              const dc = fcode - doorCodeBase, type = dc % 5, aq = (dc - type) / 5, q = aq & 3, plane = doorPlane[aq >> 2]!;
-              const [ai, aj, ak] = ffStep[plane[q]!]!, [bi, bj, bk] = ffStep[plane[(q + 1) & 3]!]!;
-              const doorAt = (di: number, dj: number, dk: number) => {
-                const ni = i + di, nj = j + dj, nk = k + dk;
-                if (ni < 0 || nj < 0 || nk < 0 || ni >= nx || nj >= ny || nk >= nz) return false;
-                const p = vox[(nk * ny + nj) * nx + ni];
-                return p !== 0 && isDoor(PV[p]!);
-              };
-              const s1 = doorAt(ai, aj, ak), s2 = doorAt(bi, bj, bk), corner = s1 && s2 && doorAt(ai + bi, aj + bj, ak + bk);
-              const [h, v] = q % 2 === 0 ? [s1, s2] : [s2, s1];
-              if ((corner ? 1 : h ? (v ? 4 : 3) : v ? 2 : 0) !== type) continue;
+              if (!doorQuadrantShown(i, j, k, fcode)) continue;
             } else if (fcode) {
               if (cellExtra < 0) cellExtra = Math.max(0, ffExtra(i, j, k));
               const ed = (fcode - 1) >> 1, has = (cellExtra >> ed) & 1;
