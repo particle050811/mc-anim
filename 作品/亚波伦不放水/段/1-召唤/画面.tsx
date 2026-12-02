@@ -11,7 +11,8 @@ import { guiScale, YaBoLunHealthBar } from '../../界面/战斗界面.tsx';
 import { RestRitualPerformance } from '../../特效/安息仪式.tsx';
 import { summonPlans, game } from '../../特效/安息仪式时序.ts';
 import { altar } from '../../场/1-台地/布局.ts';
-import { steveRightHand, steveLook, steveCharge, steveSwingSec, steveMove, steveChargeMove, steveWalk, perform } from '../../场/1-台地/编排-开盘.ts';
+import { steveRightHand, steveLook, steveCharge, steveSwingSec, steveMove, steveChargeMove, steveWalk } from '../../场/1-台地/编排-开盘.ts';
+import { fightGirlAt } from '../../场/1-台地/打斗袍子.ts';
 import { TerraceCanvas, aspect } from '../../场/1-台地/台地场.tsx';
 import seg from './段.ts';
 import { clock, summonShotAt } from './机位.ts';
@@ -53,7 +54,7 @@ export default definePicture(seg, soundUrl, () => {
       <group position={altar}>
         <RestRitualPerformance sec={ritualSec} plan={plan} />
       </group>
-      {t >= 0 && <GirlYaBoLun {...perform.在(t).props} holdWand />}
+      {t >= 0 && <GirlYaBoLun {...fightGirlAt(t)} holdWand />}
       <ReactingSteve state={{ ...steveWalk.在(t), 看: steveLook(t), sec: sec, rightHand: steveRightHand(t), leftHand: '空', swingSec: steveSwingSec(t), move: steveMove(t), chargeMove: steveChargeMove(t), charge: steveCharge(t) }} />
     </TerraceCanvas>
   );

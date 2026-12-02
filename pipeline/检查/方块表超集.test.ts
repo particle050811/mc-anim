@@ -33,6 +33,14 @@ describe('附加方块表是全局表的超集', () => {
     expect(supersetIssues(base, { table: globalTable, atlas: atlas(1) }).join('\n')).toMatch(/图集高 16，比全局的 32 矮/);
   });
 
+  it('全局表的随机模型候选，附加表要一模一样', () => {
+    const withVariants = { ...globalTable, '变体': { 'a:石': [0, [1, 0], [1, 1]] } };
+    const b2 = { table: withVariants, atlas: atlas(2) };
+    expect(supersetIssues(b2, b2)).toEqual([]);
+    expect(supersetIssues(b2, { table: globalTable, atlas: atlas(2) }).join('\n')).toMatch(/方块状态 a:石 的随机模型候选和全局表不一样/);
+    expect(supersetIssues(b2, { table: { ...globalTable, '变体': { 'a:石': [0, [2, 0], [1, 1]] } }, atlas: atlas(2) }).join('\n')).toMatch(/随机模型候选/);
+  });
+
   it('全局那几行以外的像素随便', () => {
     expect(supersetIssues(base, { table: globalTable, atlas: atlas(3, { row: 40 }) })).toEqual([]);
   });

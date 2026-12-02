@@ -41,6 +41,7 @@ import skin5Texture from 'asset:贴图/角色/娘化亚波伦/5default';
 import defaultSkinTexture from 'asset:贴图/角色/娘化亚波伦/default';
 import { rad } from '@engine/core/数学.ts';
 import { productionGeometry, productionSkin } from './D版外观.ts';
+import { girlBendChains } from './连续关节.ts';
 import blink from './YSM原生/亚波伦眨眼.animation.json';
 
 const skinTextures = { default: defaultSkinTexture, '2default': skin2Texture, '3default': skin3Texture, '4default': skin4Texture, '5default': skin5Texture } as const;
@@ -170,6 +171,7 @@ export const GirlYaBoLunCreature = defineCreature({
   animation: { ...packCreature.definition.animation!, file: { animations: { ...animationFiles.animations, ...blink.animations } } },
   model: productionGeometry(packCreature.definition.model as UntexturedModel),
   贴图: variant => [productionSkin(packCreature.getModel(variant).texture)],
+  bendChains: girlBendChains,
 });
 
 // 低优先级并行（主动画盖它）：0 头发的弹簧，1 眨眼（4 秒一遍，0.083～0.208 秒闭着），2 把拔刀剑的两个定位骨骼缩没。3～7 是空的

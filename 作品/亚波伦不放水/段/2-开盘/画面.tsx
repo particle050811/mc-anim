@@ -7,7 +7,6 @@ import React from 'react';
 import { smoothstep01 } from '@engine/core/数学.ts';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { withCastingHem } from '../../角色/空中施法袍摆.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { guiScale, YaBoLunHealthBar } from '../../界面/战斗界面.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
@@ -20,6 +19,7 @@ import { beats } from '../../场/1-台地/开盘时刻.ts';
 import { toWorldSec, toClipSec } from '../../场/1-台地/开盘拍.ts';
 import timeline from '../../场/1-台地/时间线.ts';
 import { steveStateAt, actStart, perform, teleports, act2WheelParams, wheelPlace, cellsPerPixel } from '../../场/1-台地/编排-开盘.ts';
+import { fightGirlAt } from '../../场/1-台地/打斗袍子.ts';
 import seg from './段.ts';
 import { actTwoShotAt } from './机位.ts';
 import soundUrl from './声音地址.生成.ts';
@@ -30,9 +30,8 @@ export default definePicture(seg, soundUrl, () => {
   const { sec: sec } = useSeg(seg);
   const w = toWorldSec(sec);
   const t = actStart + w;
-  const yaBoLun = perform.在(t);
-  // 飞的时候两腿一前一后错开（角色/动作/亚波伦演出.ts 的 飞行、升空、升指），腿从袍子里戳出来的地方袍摆让开（同 6-结算舞）；腿收着时不改
-  const yaBoLunPose = withCastingHem(yaBoLun.props);
+  // 飞的时候两腿一前一后错开（角色/动作/亚波伦演出.ts 的 飞行、升空、升指），腿从袍子里戳出来的地方袍摆让开（同 6-结算舞），袍子照惯性甩：场/1-台地/打斗袍子.ts
+  const yaBoLun = fightGirlAt(t);
   const { cameraRig } = actTwoShotAt(sec);
   const disc = act2WheelParams(t);
   const wand = disc && perform.杖(t);
@@ -42,7 +41,7 @@ export default definePicture(seg, soundUrl, () => {
       <group position={altar}>
         <RestRitualPerformance sec={timeline.events.summonDone.sec - timeline.events.placeRing.sec + w} plan={summonPlans.短} />
       </group>
-      <GirlYaBoLun {...yaBoLun.props} bonePose={yaBoLunPose} holdWand />
+      <GirlYaBoLun {...yaBoLun} holdWand />
       {disc && wand && <>
         <pointLight position={wand.tip} color="#ffdfc2" intensity={6 * smoothstep01(disc.刻 / 5) * smoothstep01((beats.endSec - w) / 0.18)} distance={3.5} decay={2} />
         <WandTipWheel 杖={wand} {...wheelPlace} params={disc} cellsPerPixel={cellsPerPixel} />

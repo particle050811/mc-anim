@@ -8,8 +8,8 @@
   "resolution": 64,
   "overrides": {
     "贴图/场景/关键帧/方块表": {
-      "sha256": "b17131a6171801995b0db4c565878060065ff19c5978b5e22653b7d7919d620a",
-      "size": 2201249,
+      "sha256": "2c06bdf49f6fca738dc649caeff3ec961784121e8c7fc9502f62b774fe19c39a",
+      "size": 2230993,
       "lib": "store",
       "suffix": ".png"
     },
@@ -1415,9 +1415,9 @@
       "blockAtlasCell": 64
     },
     "blockAtlas": {
-      "replaced": 842,
-      "total": 2501,
-      "notInPack": 1659,
+      "replaced": 844,
+      "total": 2562,
+      "notInPack": 1718,
       "mismatched": 0
     },
     "singleTextures": {
@@ -1432,7 +1432,7 @@
       "mismatched": []
     },
     "scale": {
-      "包 4 倍 → 出 4 倍（原样）": 1046,
+      "包 4 倍 → 出 4 倍（原样）": 1048,
       "包 4 倍 → 出 4 倍（原样（动画 32 帧→32 帧））": 3,
       "包 4 倍 → 出 4 倍（原样（动画 16 帧→16 帧））": 2,
       "包 4 倍 → 出 4 倍（原样（动画 7 帧→7 帧））": 1,
@@ -1440,7 +1440,7 @@
       "包 2 倍 → 出 4 倍（2倍放）": 18
     },
     "perPackContribution": {
-      "faithful-64x-1201": 1071
+      "faithful-64x-1201": 1073
     },
     "biomeColor": null,
     "warnings": [

@@ -10,6 +10,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
     什么都没追加时原样拷旧表（配方的输入是当前的表，重跑得到同一份）。不出群系色。
     --重判类别：旧表里照现在的规则该是半透明的状态也改过来（只改类，号、图集不动；全局表和附加表要一起换，附加表才还是全局表的超集）。
     --重导 <方块 id 通配>：旧表里对上的状态照现在的规则重导，原位换键、换面组（体素号不变），这个方块其余的状态补在表尾（见 redo_blocks）。
+    --变体：旧表里的状态补随机模型的候选（变体），用了 uvlock 的状态照现在的规则原位重导（见 fill_variants）。
   全量（不给 --基）：jar 里每个 blockstates 都导，从头排号。重排后贴图号、方块号全变，现用的表不走这条，只有群系色.json 还由它出。
     variants 不超过 4 个的全导，多的只导第一个；multipart 按 when 里的属性取全部组合（补 none 见 CONNECT_VALUES），
     模组（第 3 个 jar 起）组合数超过 --多部件上限（默认 256）的只导不带属性的；再补存档、结构、状态表里出现过的；双格高的下半格导了上半格也导。
@@ -23,13 +24,15 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
     每个面 [朝向, 剔除方向, 贴图, 叠加贴图(-1 无), 染, 明暗, 四角 xyz, 四角 uv]：朝向 +x -x +y -y +z -z（场景坐标，北 = +y、上 = +z）或空串，坐标和 uv 以 1/16 格为单位。
     明暗 = shade（0/1）+ 2 × 满亮（面的 forge_data block_light 15，游戏里不受光照）+ 4 × 条件（暮色力场的元素：1 + 2 × 方向号 + (if 为真 ? 1 : 0)，
     方向号是 FF_EXTRA 里的下标；0 = 无条件），engine/voxel/网格.ts 照它当场取舍（见 FF_EXTRA 前的说明）。
+    变体 {状态: [模式, [权重, 面组号...], ...]}：随机模型的全部候选（第一项就是 方块 里那条），模式和挑法见 random_variants、engine/voxel/方块随机.ts。
+    blockstates 写了 uvlock 的照原版重算 uv（uvlock_uv）。
   群系色.json（只全量）：{群系: {草, 叶, 水, 草修饰?, 叶修饰?}}（#rrggbb），规则见 biome_colors()。
   --来源 <json>：写 {输出文件: [新追加的内容取自哪些 jar]}（anim extract 的 {产物来源}，--register 照它记来源）。
 
 用法：anim extract 关键帧方块（全局表，增量）、anim extract 关键帧方块-全量；按作品的附加表见 docs/世界.md「给方块表加模组方块」。
   关键帧方块.py --列状态 <结构.nbt>…：只把结构里用到的方块状态按字典序打出来（做 --状态表 用），不读 jar。
 """
-import argparse, gzip, io, itertools, json, os, re, shutil, struct, sys, zipfile
+import argparse, gzip, io, itertools, json, math, os, re, shutil, struct, sys, zipfile
 from collections import defaultdict
 from pathlib import Path
 from PIL import Image
@@ -60,8 +63,82 @@ DIRS = {(1, 0, 0): "+x", (-1, 0, 0): "-x", (0, 1, 0): "+y", (0, -1, 0): "-y", (0
 FORCE_FIELD_LOADER = "twilightforest:force_field"
 FF_PRIMARY = ("down", "up", "north", "south", "west", "east")
 FF_EXTRA = FF_PRIMARY + ("down_north", "down_south", "down_west", "down_east", "up_north", "up_south", "up_west", "up_east", "north_west", "north_east", "south_west", "south_east")
+# 暮色城堡门（twilightforest:castle_door 加载器，暮色 4.3.2508 的 UnbakedCastleDoorModel / CastleDoorModel / ConnectionLogic，反编译核过）：每个面分四个象限，
+# 底色每象限一张；符文层每象限按邻居挑五种连法之一（NONE 用 overlay 贴图，其余用 overlay_connected 的四分之一），满亮、按门的颜色染。
+# 连法要看邻居，导出时五种都导，编进面的明暗字段：条件 = 64 + (轴 × 4 + 象限) × 5 + 连法（轴 0 x、1 y、2 z，照 AXIS_PLANE_DIRECTIONS），engine/voxel/网格.ts 当场挑
+DOOR_LOADER = "twilightforest:castle_door"
+DOOR_PLANE = {"x": ("up", "north", "down", "south"), "y": ("north", "east", "south", "west"), "z": ("up", "east", "down", "west")}
+DOOR_LOGIC = ((0, 0, 16, 16), (0, 0, 8, 8), (0, 8, 8, 16), (8, 0, 16, 8), (8, 8, 16, 16))   # NONE CORNERLESS VERTICAL HORIZONTAL CORNER 的 u0 v0 u1 v1
+# 暮色巨型方块（twilightforest:giant_block，GiantBlockModel）：4×4×4 一组，每面只取贴图里 4×4 像素的一块，取哪块看方块坐标（calculateOffset，先加 magicOffsetFromDir）；
+# 同一组里挨着的面不画。只和坐标除以 4 的余数有关，导成 64 个候选（随机模型的模式 2，下标 = (x % 4 × 4 + y % 4) × 4 + z % 4）
+GIANT_LOADER = "twilightforest:giant_block"
+GIANT_MAGIC = {"down": (0, 0, 2), "north": (0, 1, 0), "south": (0, 1, 0), "west": (0, 1, -1), "east": (0, 1, -1), "up": (0, 0, -1)}
+FACE_ORDINAL = {"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 
 f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]   # Java 的 float
+
+
+# ---------- uvlock ----------
+# blockstates 的 uvlock：照原版 1.20.1 FaceBakery.recomputeUVs 和 BlockMath.getUVLockTransform（反编译核过）重算面的 uv 和贴图转角，
+# 方块转了贴图不跟着转（楼梯、墙、栅栏转向后木纹、砖缝还是朝世界的方向）。矩阵都是 4×4，按列向量乘
+def _rot_x(a):
+    c, s = math.cos(a), math.sin(a)
+    return [[1, 0, 0, 0], [0, c, -s, 0], [0, s, c, 0], [0, 0, 0, 1]]
+
+
+def _rot_y(a):
+    c, s = math.cos(a), math.sin(a)
+    return [[c, 0, s, 0], [0, 1, 0, 0], [-s, 0, c, 0], [0, 0, 0, 1]]
+
+
+def _mul(a, b): return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
+
+
+def _inv_rot(a):
+    """纯旋转的逆（转置左上 3×3）"""
+    return [[a[j][i] for j in range(3)] + [0] for i in range(3)] + [[0, 0, 0, 1]]
+
+
+def _apply(m, v): return [sum(m[i][k] * v[k] for k in range(4)) for i in range(4)]
+
+
+_FACE_DIRS = ("down", "up", "north", "south", "west", "east")
+# BlockMath.VANILLA_UV_TRANSFORM_LOCAL_TO_GLOBAL
+_UV_L2G = {"south": _rot_y(0), "east": _rot_y(math.pi / 2), "west": _rot_y(-math.pi / 2), "north": _rot_y(math.pi), "up": _rot_x(-math.pi / 2), "down": _rot_x(math.pi / 2)}
+_UV_G2L = {d: _inv_rot(m) for d, m in _UV_L2G.items()}
+
+
+def _nearest_dir(v):
+    """Direction.getNearest：点积最大的方向（同分取先列的）"""
+    best, out = -1e9, None
+    for d in _FACE_DIRS:
+        dot = sum(v[i] * VEC[d][i] for i in range(3))
+        if dot > best: best, out = dot, d
+    return out
+
+
+def uvlock_uv(uv4, rotation, face_dir, rx, ry):
+    """原版 recomputeUVs：(u1, v1, u2, v2)（1/16 格）、贴图转角、面的方向（模型里的）、blockstates 的转角（几个 90°）→ 新的 (u1, v1, u2, v2) 和转角"""
+    r = _mul(_rot_y(-ry * math.pi / 2), _rot_x(-rx * math.pi / 2))   # BlockModelRotation：rotateYXZ(-y, -x, 0)
+    to_dir = _nearest_dir(_apply(r, list(VEC[face_dir]) + [0])[:3])
+    t = _mul(_mul(_UV_G2L[face_dir], _inv_rot(r)), _UV_L2G[to_dir])
+    m = _mul(_mul([[1, 0, 0, .5], [0, 1, 0, .5], [0, 0, 1, .5], [0, 0, 0, 1]], t), [[1, 0, 0, -.5], [0, 1, 0, -.5], [0, 0, 1, -.5], [0, 0, 0, 1]])
+    u1, v1, u2, v2 = uv4
+    a, b = _apply(m, [u1 / 16, v1 / 16, 0, 1]), _apply(m, [u2 / 16, v2 / 16, 0, 1])
+    f2, f3, f6, f7 = 16 * a[0], 16 * a[1], 16 * b[0], 16 * b[1]
+    sign = lambda x: (x > 1e-6) - (x < -1e-6)
+    nu1, nu2 = (f2, f6) if sign(u2 - u1) == sign(f6 - f2) else (f6, f2)
+    nv1, nv2 = (f3, f7) if sign(v2 - v1) == sign(f7 - f3) else (f7, f3)
+    ang = math.radians(rotation)
+    w = _apply(m, [math.cos(ang), math.sin(ang), 0, 0])
+    rot_out = (-round(math.degrees(math.atan2(w[1], w[0])) / 90) * 90) % 360
+    return [nu1, nv1, nu2, nv2], rot_out
+
+
+def uvs_by_face(d, F, T):
+    """原版 BlockElement.uvsByFace：模型面没写 uv 时按元素边界取"""
+    return {"down": [F[0], 16 - T[2], T[0], 16 - F[2]], "up": [F[0], F[2], T[0], T[2]], "north": [16 - T[0], 16 - T[1], 16 - F[0], 16 - F[1]],
+            "south": [F[0], 16 - T[1], T[0], 16 - F[1]], "west": [F[2], 16 - T[1], T[2], 16 - F[1]], "east": [16 - T[2], 16 - T[1], 16 - F[2], 16 - F[1]]}[d]
 
 
 def hexc(v): return "#%06x" % (v & 0xFFFFFF)
@@ -220,8 +297,12 @@ class BlockTable:
             self.ff_cache[name] = mid
         return self.ff_cache[name]
 
+    @staticmethod
+    def _entry(a):
+        return (rid(a["model"]), a.get("x", 0) // 90 % 4, a.get("y", 0) // 90 % 4, bool(a.get("uvlock", False)))
+
     def variants(self, name, props):
-        """[(模型 id, rx, ry), ...]：多部件的方块返回全部满足条件的部件；普通方块返回第一个变体，
+        """[(模型 id, rx, ry, uvlock), ...]：多部件的方块返回全部满足条件的部件（列表写法的取第一个）；普通方块返回第一个变体，
         另外返回这个状态是不是"几个只差 y 旋转的同一模型"（草方块、泥土）"""
         j = self.blockstate(name)
         if not j: return [], False
@@ -232,19 +313,51 @@ class BlockTable:
                     vs = v if isinstance(v, list) else [v]
                     if "model" not in vs[0]: return [], False
                     spin = len(vs) == 4 and len({x["model"] for x in vs}) == 1 and len({x.get("y", 0) for x in vs}) == 4
-                    p = vs[0]
-                    return [(rid(p["model"]), p.get("x", 0) // 90 % 4, p.get("y", 0) // 90 % 4)], spin
+                    return [self._entry(vs[0])], spin
             return [], False
         out = []
         for part in j.get("multipart", []):
             if "when" not in part or when_ok(part["when"], props):
                 a = part["apply"]
-                a = a[0] if isinstance(a, list) else a
-                out.append((rid(a["model"]), a.get("x", 0) // 90 % 4, a.get("y", 0) // 90 % 4))
+                out.append(self._entry(a[0] if isinstance(a, list) else a))
         return out, False
 
-    def faces(self, md, rx, ry):
-        """模型的每个元素的每个面 → [朝向, 剔除方向, 贴图, -1, 染, 明暗, 四个角 xyz, 四个角 uv]（照 资源包.quads 的算法，多记 tintindex 和 cullface）"""
+    def random_variants(self, name, props):
+        """随机模型（照原版 1.20.1 WeightedBakedModel、MultiPartBakedModel，反编译核过）：(模式, [(权重, [(模型 id, rx, ry, uvlock), ...]), ...])，
+        不是随机的返回 None。第一项就是 variants() 给的那个。
+        模式 0：变体写成列表的；游戏里 种子 = Mth.getSeed(方块坐标)，取 |(int) LegacyRandomSource(种子).nextLong()| % 总权重 按权重挑。
+        模式 1：多部件里有部件写成列表的；游戏里先从种子取一个 nextLong 当新种子，每个部件各用一个新的随机源（同一个新种子）照模式 0 挑，
+        所以权重表一样的部件挑到同一个下标；不一样的见下面按格摆"""
+        j = self.blockstate(name)
+        if not j: return None
+        if "variants" in j:
+            for key, v in j["variants"].items():
+                conds = [c.split("=") for c in key.split(",") if c]
+                if all(props.get(k) == val for k, val in conds):
+                    vs = v if isinstance(v, list) else [v]
+                    if len(vs) < 2 or "model" not in vs[0]: return None
+                    return 0, [(x.get("weight", 1), [self._entry(x)]) for x in vs]
+            return None
+        parts = [part["apply"] for part in j.get("multipart", []) if "when" not in part or when_ok(part["when"], props)]
+        weighted = [a for a in parts if isinstance(a, list) and len(a) > 1]
+        if not weighted: return None
+        one = lambda a: a[0] if isinstance(a, list) else a
+        weights = [x.get("weight", 1) for x in weighted[0]]
+        if all([x.get("weight", 1) for x in a] == weights for a in weighted):
+            return 1, [(w, [self._entry(a[i] if isinstance(a, list) and len(a) > 1 else one(a)) for a in parts]) for i, w in enumerate(weights)]
+        # 各部件权重表不一样（火、紫颂植株）：随机数对各部件总权重取余，所以按总权重的最小公倍数 L 摆 L 格、每格权重 1，第 s 格各部件取 getWeightedItem(表, s % 总权重)
+        def item(a, s):
+            if not (isinstance(a, list) and len(a) > 1): return one(a)
+            s %= sum(x.get("weight", 1) for x in a)
+            for x in a:
+                s -= x.get("weight", 1)
+                if s < 0: return x
+        slots = math.lcm(*(sum(x.get("weight", 1) for x in a) for a in weighted))
+        return 1, [(1, [self._entry(item(a, s)) for a in parts]) for s in range(slots)]
+
+    def faces(self, md, rx, ry, uvlock=False):
+        """模型的每个元素的每个面 → [朝向, 剔除方向, 贴图, -1, 染, 明暗, 四个角 xyz, 四个角 uv]（照 资源包.quads 的算法，多记 tintindex 和 cullface）；
+        uvlock 照原版重算 uv 和贴图转角（见 uvlock_uv）"""
         out = []
         for el in md["elements"] or []:
             F, T, er = el["from"], el["to"], el.get("rotation")
@@ -263,13 +376,18 @@ class BlockTable:
                             if a[ax]: pt[ax] = F[ax] + sf * (T[ax] - F[ax]) if a[ax] > 0 else T[ax] - sf * (T[ax] - F[ax])
                     return pt
                 cs = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)]
-                if "uv" in f:
+                face_rot = f.get("rotation", 0)
+                if uvlock:
+                    # 没写 uv 的照原版先按元素边界取（和下面的自动取法逐角一样），再重算。不转的也重算（原版这时把 90°、270° 的贴图转角对调）
+                    (u1, v1, u2, v2), face_rot = uvlock_uv(f["uv"] if "uv" in f else uvs_by_face(d, F, T), face_rot, d, rx, ry)
+                    uv = [(u1, v1), (u2, v1), (u2, v2), (u1, v2)]
+                elif "uv" in f:
                     u1, v1, u2, v2 = f["uv"]
                     uv = [(u1, v1), (u2, v1), (u2, v2), (u1, v2)]
                 else:
                     def auto(pt, a): return sum(pt[i] * a[i] for i in range(3)) if sum(a) > 0 else 16 + sum(pt[i] * a[i] for i in range(3))
                     uv = [(auto(c, ua), auto(c, va)) for c in cs]
-                k = f.get("rotation", 0) // 90
+                k = face_rot // 90
                 uv = uv[-k:] + uv[:-k] if k else uv
                 pos = []
                 for c in cs:
@@ -281,15 +399,63 @@ class BlockTable:
                 cull = DIRS[white(rot(VEC[f["cullface"]], rx, ry))] if f.get("cullface") in VEC else ""   # 原版脚手架写了个 "bottom"，游戏当没写
                 fd = f.get("forge_data") or el.get("forge_data") or {}
                 cond = el.get("condition")
-                code = 1 + 2 * FF_EXTRA.index(cond["direction"]) + (1 if cond["if"] else 0) if cond else 0
+                code = 1 + 2 * FF_EXTRA.index(cond["direction"]) + (1 if cond["if"] else 0) if cond else el.get("门条件", 0)
                 shade = (1 if el.get("shade", True) else 0) + (2 if fd.get("block_light", 0) >= 15 else 0) + 4 * code
                 out.append([dirn, cull, ti, -1, 1 if "tintindex" in f else 0, shade] + pos +
                            [q(v) for a, b in uv for v in (a, b)])
         return out
 
-    def part(self, mid, rx, ry):
-        """一个部件（模型 + 旋转）→ (面, 有没有整格的元素, 环境光遮蔽设置或 None, Forge render_type 或 None)；没有可画的面返回 None"""
-        k = (mid, rx, ry)
+    def model_loader(self, mid):
+        raw = self.rp.read("assets/%s/models/%s.json" % tuple(mid.split(":")))
+        return json.loads(raw).get("loader") if raw else None
+
+    def door_model(self, j):
+        """城堡门（见 DOOR_LOADER 前的说明）：底色四象限在前、符文层 4 × 5 张在后（同一位置后画的盖住先画的，网格里顶点一样、深度一样）"""
+        base, over = [], []
+        for d in _FACE_DIRS:
+            n = VEC[d]
+            axis = "xyz"[[i for i in range(3) if n[i]][0]]
+            plane = DOOR_PLANE[axis]
+            for q in range(4):
+                a, b = VEC[plane[q]], VEC[plane[(q + 1) % 4]]
+                corner = [(n[i] + a[i] + b[i] + 1) * 8 for i in range(3)]
+                F, T = [min(8, c) for c in corner], [max(8, c) for c in corner]
+                uv = uvs_by_face(d, F, T)
+                base.append({"from": F, "to": T, "faces": {d: {"uv": uv, "texture": "#base", "cullface": d}}})
+                for t, (u0, v0, u1, v1) in enumerate(DOOR_LOGIC):
+                    remap = [u0 + (u1 - u0) * uv[0] / 16, v0 + (v1 - v0) * uv[1] / 16, u0 + (u1 - u0) * uv[2] / 16, v0 + (v1 - v0) * uv[3] / 16]
+                    over.append({"from": F, "to": T, "门条件": 64 + ("xyz".index(axis) * 4 + q) * 5 + t, "faces": {d: {
+                        "uv": remap, "texture": "#overlay" if t == 0 else "#overlay_connected", "cullface": d, "tintindex": 0, "forge_data": {"block_light": 15}}}})
+        return {"textures": dict(j["textures"]), "elements": base + over, "parents": []}
+
+    def giant_variants(self, mid):
+        """巨型方块的 64 个候选（见 GIANT_LOADER 前的说明）：每个 [面]，同一组里挨着的面不出"""
+        j = json.loads(self.rp.read("assets/%s/models/%s.json" % tuple(mid.split(":"))) or "{}")
+        tex = {**self.rp.model("minecraft:block/cube_all" if "all" in j["textures"] else "minecraft:block/cube")["textures"], **j["textures"]}
+        jmod = lambda a, b: int(math.fmod(a, b))   # Java 的 %：余数跟被除数的号
+        def offset(side, x, y, z):
+            if side in ("up", "down"): ox, oy = jmod(x, 4), jmod((1 if side == "up" else -1) * z + 1, 4)
+            elif side in ("north", "south"): ox, oy = jmod(x, 4), jmod(-y, 4)
+            else: ox, oy = jmod(z + 1, 4), jmod(-y, 4)
+            if side in ("north", "east"): ox = jmod(4 - ox - 1, 4)
+            if ox < 0: ox += 16
+            if oy < 0: oy += 16
+            return ox % 4 * 4, oy % 4 * 4
+        out = []
+        for gx, gy, gz in itertools.product(range(4), range(4), range(4)):
+            faces = {}
+            for side in _FACE_DIRS:
+                n = VEC[side]
+                if all(0 <= p + dn < 4 for p, dn in zip((gx, gy, gz), n)): continue
+                m = GIANT_MAGIC[side]
+                u, v = offset(side, gx + m[0], gy + m[1], gz + m[2])
+                faces[side] = {"uv": [u, v, u + 4, v + 4], "texture": "#all" if "all" in tex else "#" + side, "cullface": side, "tintindex": FACE_ORDINAL[side]}
+            out.append(self.faces({"textures": tex, "elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": faces}]}, 0, 0))
+        return out
+
+    def part(self, mid, rx, ry, uvlock=False):
+        """一个部件（模型 + 旋转 + uvlock）→ (面, 有没有整格的元素, 环境光遮蔽设置或 None, Forge render_type 或 None)；没有可画的面返回 None"""
+        k = (mid, rx, ry, uvlock)
         if k in self.part_cache: return self.part_cache[k]
         j = json.loads(self.rp.read("assets/%s/models/%s.json" % tuple(mid.split(":"))) or "{}")
         out, loader = None, j.get("loader")
@@ -306,15 +472,12 @@ class BlockTable:
                     tx = {**sub["textures"], **c.get("textures", {})}
                     for el in c.get("elements", sub["elements"]) or []:
                         md["elements"].append({**el, "faces": {d: {**f, "texture": self.rp.resolve(f["texture"], tx) or f["texture"]} for d, f in el["faces"].items()}})
-            elif loader == "twilightforest:giant_block":
-                # 暮色巨人城堡的巨型方块：游戏里一张贴图铺满 4×4×4 格，这里每格铺一整张
+            elif loader == GIANT_LOADER:
+                # 暮色巨人城堡的巨型方块：粗级、只给 id 查时每格铺一整张；第 0 级照游戏按坐标取 4×4 像素那块（giant_variants）
                 md = self.rp.model("minecraft:block/cube_all" if "all" in j["textures"] else "minecraft:block/cube")
                 md = {**md, "textures": {**md["textures"], **j["textures"]}}
-            elif loader == "twilightforest:castle_door":
-                # 暮色城堡门：底色贴图 + 按门颜色染的符文角（游戏里连着的门拼成大图案，这里每格只画角）
-                cube = self.rp.model("minecraft:block/cube_all")
-                over = [{**el, "faces": {d: {**f, "texture": "#overlay", "tintindex": 0} for d, f in el["faces"].items()}} for el in cube["elements"]]
-                md = {**cube, "textures": {**cube["textures"], "all": j["textures"]["base"], "overlay": j["textures"]["overlay"]}, "elements": cube["elements"] + over}
+            elif loader == DOOR_LOADER:
+                md = self.door_model(j)
             else:
                 md = self.rp.model(mid)
             if md["elements"]:   # 没有元素的（箱子、告示牌这类方块实体画的）不画
@@ -324,12 +487,12 @@ class BlockTable:
                     r = json.loads(r) if r else {}
                     if ao is None and "ambientocclusion" in r: ao = r["ambientocclusion"]
                     if rtype is None and "render_type" in r: rtype = rid(r["render_type"])
-                fs = self.faces(md, rx, ry)
-                # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层
+                fs = self.faces(md, rx, ry, uvlock)
+                # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层；带条件的面（城堡门的符文层）要当场取舍，不并
                 merged = []
                 for f in fs:
                     same = next((g for g in merged if g[6:18] == f[6:18] and g[3] < 0), None)
-                    if same is not None and f[4] == 1 and same[4] == 0:
+                    if same is not None and f[4] == 1 and same[4] == 0 and f[5] < 4:
                         same[3] = f[2]
                         continue
                     merged.append(f)
@@ -362,8 +525,8 @@ class BlockTable:
             return {"类": "translucent", "满": False, "遮": False, "光": False, "转": False, "偏": False, "染": tint_route(name, props, self.colors), "面": [fs]} if fs else None
         vs, spin = self.variants(name, props)
         parts, full, ao, translucent = [], False, True, name in TRANSLUCENT
-        for mid, rx, ry in vs:
-            p = self.part(mid, rx, ry)
+        for mid, rx, ry, ul in vs:
+            p = self.part(mid, rx, ry, ul)
             if not p: continue
             parts.append(p[0])
             full |= p[1]
@@ -384,6 +547,14 @@ class BlockTable:
                 translucent = False
         alpha = min(self.tex_a[f[2]] for f in all_faces)
         cls = "translucent" if translucent else "cutout" if alpha < 128 else "solid"
+        # 随机模型的全部候选（见 random_variants）：每项 (权重, 各部件的面)；类别、满、遮这些照第一项算，候选之间只差模型和转向
+        rv = self.random_variants(name, props)
+        alts = None
+        if rv:
+            alts = (rv[0], [(w, [p[0] for p in (self.part(*e) for e in entries) if p]) for w, entries in rv[1]])
+            if alts[1][0][1] != parts: sys.exit(f"{state} 随机模型的第一项和 variants() 给的不一样")
+        elif len(vs) == 1 and self.model_loader(vs[0][0]) == GIANT_LOADER:
+            alts = (2, [(1, [fs]) for fs in self.giant_variants(vs[0][0])])
         return {
             "类": cls,
             "满": full and cls == "solid",
@@ -393,6 +564,8 @@ class BlockTable:
             "偏": cls == "cutout" and not full and any(w in name for w in OFFSET_WORDS),
             "染": tint_route(name, props, self.colors),
             "面": parts,
+            "变体": alts,
+            "uvlock": any(e[3] for e in vs),
         }
 
 
@@ -616,8 +789,29 @@ def upper_halves(C, states):
     return out
 
 
-def add_blocks(T, states, blocks, groups, gidx):
-    """states 里表里还没有的逐个解析、追加进 blocks / groups；返回 (追加了的, 画不出来的)"""
+def intern_groups(parts, groups, gidx):
+    """各部件的面 → 面组号（同样的面组共用，新的追加在后面，旧号不动）"""
+    ids = []
+    for fs in parts:
+        k = json.dumps(fs)
+        if k not in gidx:
+            gidx[k] = len(groups)
+            groups.append(fs)
+        ids.append(gidx[k])
+    return ids
+
+
+def block_flags(b): return ["solid", "cutout", "translucent", "liquid"].index(b["类"]) + 4 * b["满"] + 8 * b["遮"] + 16 * b["光"] + 32 * b["转"] + 64 * b["偏"]
+
+
+def variant_entry(b, groups, gidx):
+    """变体表的一条：[模式, [权重, 面组号...], ...]（见文件头）"""
+    mode, items = b["变体"]
+    return [mode] + [[w] + intern_groups(fs, groups, gidx) for w, fs in items]
+
+
+def add_blocks(T, states, blocks, groups, gidx, variants):
+    """states 里表里还没有的逐个解析、追加进 blocks / groups（随机模型的候选进 variants）；返回 (追加了的, 画不出来的)"""
     added, undrawable = [], []
     for s in dict.fromkeys(states):
         if s in blocks: continue
@@ -630,16 +824,36 @@ def add_blocks(T, states, blocks, groups, gidx):
         if not b:
             undrawable.append(s)
             continue
-        ids = []
-        for fs in b["面"]:
-            k = json.dumps(fs)
-            if k not in gidx:
-                gidx[k] = len(groups)
-                groups.append(fs)
-            ids.append(gidx[k])
-        blocks[s] = [["solid", "cutout", "translucent", "liquid"].index(b["类"]) + 4 * b["满"] + 8 * b["遮"] + 16 * b["光"] + 32 * b["转"] + 64 * b["偏"], b["染"]] + ids
+        blocks[s] = [block_flags(b), b["染"]] + intern_groups(b["面"], groups, gidx)
+        if b.get("变体"): variants[s] = variant_entry(b, groups, gidx)
         added.append(s)
     return added, undrawable
+
+
+def fill_variants(T, blocks, groups, gidx, variants):
+    """--变体：表里已有的状态照现在的规则补随机模型的候选；用了 uvlock 的状态面组按现在的规则（照原版重算 uv）原位重导，体素号不变。
+    别的状态现规则算出来的面组和表里不一样的不改（改了就是另一回事），打出来；这些状态也不补候选，免得第一项和粗级画的不一样。
+    返回 (补了候选的状态数, uvlock 重导了的, 不一样没改的)"""
+    filled, relocked, differs = 0, [], []
+    for s, v in blocks.items():
+        try:
+            b = T.block(s)
+        except Exception:  # 和 add_blocks 一样，解析不了的跳过
+            continue
+        if not b: continue
+        ids = intern_groups(b["面"], groups, gidx)
+        if ids != v[2:]:
+            if not b.get("uvlock"):
+                differs.append(s)
+                continue
+            v[2:] = ids
+            relocked.append(s)
+        if b.get("变体"):
+            entry = variant_entry(b, groups, gidx)
+            if variants.get(s) != entry:
+                variants[s] = entry
+                filled += 1
+    return filled, relocked, differs
 
 
 def check_limits(T, blocks):
@@ -664,12 +878,13 @@ def find_missing(blocks, seen):
 NOTE = "sourcing/extract/关键帧方块.py 从原版和模组 jar 里查出来的方块模型和贴图（哪些 jar 见 sourcing/extract.toml 的配方），不要手改"
 
 
-def write_table(outd, T, groups, blocks):
+def write_table(outd, T, groups, blocks, variants):
     strip = Image.new("RGBA", (16, 16 * len(T.tex)))
     for i, (_, im) in enumerate(T.tex): strip.paste(im, (0, 16 * i))
     outd.mkdir(parents=True, exist_ok=True)
     strip.save(outd / "方块表.png")
     out = {"说明": NOTE, "贴图": [k for k, _ in T.tex], "面组": groups, "方块": blocks}
+    if variants: out["变体"] = {k: variants[k] for k in blocks if k in variants}   # 照方块的顺序
     json.dump(out, open(outd / "方块表.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
 
@@ -694,7 +909,7 @@ def reclass_translucent(T, blocks):
     return out
 
 
-def redo_blocks(T, C, blocks, groups, gidx, patterns):
+def redo_blocks(T, C, blocks, groups, gidx, patterns, variants):
     """--重导：旧表里方块 id 对上 patterns（fnmatch 通配）的状态照现在的规则重导：键按 Chooser.key 重算（暮色力场从不带属性改成带 6 个连接属性），
     面组追加新的，在原位替换（方块顺序就是体素号，不动）。返回 [(旧键, 新键)] 和这些方块要补在表尾的其余状态（Chooser.defaults）"""
     import fnmatch
@@ -708,14 +923,9 @@ def redo_blocks(T, C, blocks, groups, gidx, patterns):
         b = T.block(k)
         if not b: sys.exit(f"--重导 {s} → {k} 画不出来")
         if k in out or k in blocks and k != s: sys.exit(f"--重导 {s} → {k} 和表里已有的键撞了，体素号会错位")
-        ids = []
-        for fs in b["面"]:
-            g = json.dumps(fs)
-            if g not in gidx:
-                gidx[g] = len(groups)
-                groups.append(fs)
-            ids.append(gidx[g])
-        out[k] = [["solid", "cutout", "translucent", "liquid"].index(b["类"]) + 4 * b["满"] + 8 * b["遮"] + 16 * b["光"] + 32 * b["转"] + 64 * b["偏"], b["染"]] + ids
+        out[k] = [block_flags(b), b["染"]] + intern_groups(b["面"], groups, gidx)
+        variants.pop(s, None)
+        if b.get("变体"): variants[k] = variant_entry(b, groups, gidx)
         redone.append((s, k))
         extra += C.defaults(n, True)
     blocks.clear()
@@ -728,7 +938,7 @@ def incremental(a):
     base_json, base_png = (Path(x) for x in a.基)
     table = json.loads(base_json.read_text(encoding="utf-8"))
     T = BlockTable((table, Image.open(base_png).convert("RGBA")))
-    groups, blocks = table["面组"], table["方块"]
+    groups, blocks, variants = table["面组"], table["方块"], table.get("变体", {})
     gidx = {json.dumps(fs): i for i, fs in enumerate(groups)}
     n_tex, n_groups, n_blocks = len(T.tex), len(groups), len(blocks)
     seen, _ = collect_sources(a)
@@ -747,21 +957,26 @@ def incremental(a):
         states.append(s)
     states += upper_halves(C, states)
     T.rp.used.clear()   # 到这里只查过 blockstates（旧表已有的方块也查），下面真追加、重导时读到的 jar 才算来源
-    redone, extra = redo_blocks(T, C, blocks, groups, gidx, a.重导) if a.重导 else ([], [])
-    added, undrawable = add_blocks(T, states + extra, blocks, groups, gidx)
+    redone, extra = redo_blocks(T, C, blocks, groups, gidx, a.重导, variants) if a.重导 else ([], [])
+    added, undrawable = add_blocks(T, states + extra, blocks, groups, gidx, variants)
     reclassed = reclass_translucent(T, blocks) if a.重判类别 else []
+    filled, relocked, differs = fill_variants(T, blocks, groups, gidx, variants) if a.变体 else (0, [], [])
     check_limits(T, blocks)
     outd = Path(a.出)
     outd.mkdir(parents=True, exist_ok=True)
-    if added or reclassed or redone: write_table(outd, T, groups, blocks)
+    changed = added or reclassed or redone or filled or relocked
+    if changed: write_table(outd, T, groups, blocks, variants)
     else:
         shutil.copyfile(base_json, outd / "方块表.json")
         shutil.copyfile(base_png, outd / "方块表.png")
-    write_origin(a, T, [outd / "方块表.json", outd / "方块表.png"] if added or reclassed or redone else [])
+    write_origin(a, T, [outd / "方块表.json", outd / "方块表.png"] if changed else [])
     print(f"增量：旧表 {n_blocks} 种方块状态、{n_groups} 组面、{n_tex} 张贴图；追加 {len(blocks) - n_blocks} 种状态、{len(groups) - n_groups} 组面、{len(T.tex) - n_tex} 张贴图 → {outd / '方块表.json'}", file=sys.stderr)
     for s in added: print(f"  加 {s}", file=sys.stderr)
     for s, k in redone: print(f"  重导 {s} → {k}", file=sys.stderr)
     if reclassed: print(f"重判类别：{len(reclassed)} 种旧状态改成半透明（{', '.join(reclassed[:5])}{' 等' if len(reclassed) > 5 else ''}）", file=sys.stderr)
+    if a.变体:
+        print(f"变体：{len(variants)} 种状态有随机模型（这次新补 {filled} 种）；uvlock 原位重导 {len(relocked)} 种（{', '.join(relocked[:5])}{' 等' if len(relocked) > 5 else ''}）", file=sys.stderr)
+        if differs: print(f"  现在的规则算出来和表里不一样、没改的 {len(differs)} 种（{', '.join(differs[:8])}{' 等' if len(differs) > 8 else ''}）", file=sys.stderr)
     missing = find_missing(blocks, seen)
     drawn_ids = {s.split("[")[0] for s in blocks}
     print(f"来源里 {len(seen)} 种方块状态；给的 jar 里没有 blockstates 的方块 {len(unknown)} 种，查不到的状态 {len(missing)} 种", file=sys.stderr)
@@ -796,14 +1011,14 @@ def full(a):
             have.add(s)
             states.append(s)
     states += upper_halves(C, states)
-    blocks, groups, gidx = {}, [], {}
-    add_blocks(T, states, blocks, groups, gidx)
+    blocks, groups, gidx, variants = {}, [], {}, {}
+    add_blocks(T, states, blocks, groups, gidx, variants)
     check_limits(T, blocks)
     missing = find_missing(blocks, seen)
     biomes = biome_colors(T.rp)
     missing_biomes = sorted(b for b in saved_biomes if b not in biomes)
     outd = Path(a.出)
-    write_table(outd, T, groups, blocks)
+    write_table(outd, T, groups, blocks, variants)
     json.dump({"说明": "工具/游戏取材/关键帧方块.py 从各 jar 的群系 JSON 算出来的草、树叶、水色，规则见 lib/体素/群系色.ts，不要手改", "群系": biomes},
               open(outd / "群系色.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     write_origin(a, T, [outd / "方块表.json", outd / "方块表.png", outd / "群系色.json"])
@@ -821,6 +1036,7 @@ def main():
     ap.add_argument("--基", nargs=2, metavar=("方块表.json", "方块表.png"), help="增量：在这份旧表后面追加")
     ap.add_argument("--重判类别", action="store_true", help="增量时也把旧表里该是半透明的状态改过来（只改类，号不变；全局表、附加表要一起换，见 reclass_translucent）")
     ap.add_argument("--重导", action="append", default=[], help="增量时把旧表里方块 id 对上这个通配的状态照现在的规则重导（原位换键、换面组，体素号不变，见 redo_blocks）")
+    ap.add_argument("--变体", action="store_true", help="增量时给旧表里的状态补随机模型的候选，用了 uvlock 的状态原位重导（见 fill_variants）")
     ap.add_argument("--多部件上限", type=int, default=256, help="模组的多部件方块组合数超过它就只导不带属性的")
     ap.add_argument("--出", default=str(ROOT / "src/模型/场景/关键帧"))
     ap.add_argument("--来源", help="写产物来源 JSON（anim extract 的 {产物来源}）")

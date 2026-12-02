@@ -4,7 +4,6 @@ import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { DeathScreen, deathButtonDelayTicks, deathButtonAt, uiSize, type DeathButtonState } from '@库/界面/死亡界面.tsx';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { withCastingHem } from '../../角色/空中施法袍摆.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { steveDrops, steveDropCount, DeathDrop, deathDropTrack } from '../../角色/史蒂夫掉落.tsx';
 import { yaBoLunName, yaBoLunTitle, BattleUi, guiScale } from '../../界面/战斗界面.tsx';
@@ -18,7 +17,8 @@ import { altar } from '../../场/1-台地/布局.ts';
 import { TerraceCanvas, aspect } from '../../场/1-台地/台地场.tsx';
 import timeline from '../../场/1-台地/时间线.ts';
 import { totemSec } from '../../场/1-台地/编排-齐放.ts';
-import { steveFoot, deathMsgTemplate, afterDeathSec, defeatedSteveAt, inGameUi, performAt } from '../../场/1-台地/编排-击败.ts';
+import { steveFoot, deathMsgTemplate, afterDeathSec, defeatedSteveAt, inGameUi } from '../../场/1-台地/编排-击败.ts';
+import { defeatGirlAt } from '../../场/1-台地/打斗袍子.ts';
 import { cursorMove, cursorAt, actStart, dropSeed } from '../../场/1-台地/击败拍.ts';
 import seg from './段.ts';
 import { actFiveShotAt } from './机位.ts';
@@ -35,7 +35,6 @@ const deathText = deathMsgTemplate.replace('%1$s', 'Steve').replace('%2$s', deat
 export default definePicture(seg, soundUrl, () => {
   const { sec: sec } = useSeg(seg);
   const t = actStart + sec;
-  const yaBoLun = performAt(t);
   const sinceDeath = afterDeathSec(t);
   const volley = useMemo(remainingVolley, []);
   const cage = cageTailAt(t);
@@ -64,7 +63,7 @@ export default definePicture(seg, soundUrl, () => {
       <group position={altar}>
         <RestRitualPerformance sec={t + timeline.events.yaBoLunAppears.sec - timeline.events.placeRing.sec} plan={summonPlans.短} />
       </group>
-      <GirlYaBoLun {...yaBoLun.props} bonePose={yaBoLun.transition.从 === '指向' || yaBoLun.transition.dest === '指向' ? withCastingHem(yaBoLun.props) : yaBoLun.props.bonePose} holdWand />
+      <GirlYaBoLun {...defeatGirlAt(t)} holdWand />
       <nearFadeContext.Provider value={shot.name === '5-02' ? [1.5, 3.5] : [1, 3]}>
         <CastLaunches 表={volley} sec={t} sceneCtx={tailSceneCtx} />
       </nearFadeContext.Provider>
