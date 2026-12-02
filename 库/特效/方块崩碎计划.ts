@@ -918,7 +918,8 @@ const particleAt = (p0: V3, v0: V3, n: number, out: number[]) => {
 };
 /** 破坏粒子在 sec 那一刻的样子：位置（场景）、半边长、贴图号和取的那一小块、颜色；画的时候照游戏在上一刻和这一刻之间插值 */
 export type BreakParticleState = { p: V3; half: number; tex: number; uo: number; vo: number; color: [number, number, number] };
-export const breakParticlesAt = (plan: BreakPlan, sec: number, out: BreakParticleState[] = []): BreakParticleState[] => {
+export const breakParticlesAt = (plan: BreakPlan, sec: number): BreakParticleState[] => {
+  const out: BreakParticleState[] = [];
   const a = [0, 0, 0], b = [0, 0, 0];
   for (const ps of plan.particles) {
     const tau = (sec - ps.sec) * 20;
