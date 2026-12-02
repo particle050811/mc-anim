@@ -6,7 +6,7 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, bump, dist3, lerpV, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { blade, parryFlick, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
-import { dollyShot } from '../动作/镜头.ts';
+import { chaseShot, dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b7 from './07-第四声.ts';
 import * as b8 from './08-监守者钻出.ts';
@@ -41,7 +41,9 @@ const hitA = relA + dist3(tip, contact) / 250;
 // 扎进去的那一点：它弯着腰（胸口往黄叛那边探出半格多），身上朝他那一面
 const wardenHitP = add3(add3(W, scale3(toHp, 0.55)), add3(scale3(toLi, 0.42), [0, 0, 1.75]));
 const outDir = norm3(sub3(wardenHitP, contact));
-const impactA = hitA + dist3(contact, wardenHitP) / 120;
+// 弹回去那一箭放慢到 30 米/秒（约 0.4 秒到）：按 120 米/秒不到 0.1 秒就扎上，镜头里看不出箭是被他弹回去扎进监守者的，「回」一镜要跟得上
+const RETURN_SPEED = 30;
+const impactA = hitA + dist3(contact, wardenHitP) / RETURN_SPEED;
 const PARRY_HOLD = 0.08;
 const IMPACT_HOLD = 0.1;
 const stops: HitStop[] = [
@@ -221,10 +223,13 @@ export const beat: Beat = {
     { name: '抬', t0: 0.95, t1: 1.9, cam: dollyShot(0.95, 1.9, { pos: add3(hpFeet, add3(scale3(toHim, 1.5), add3(scale3(sideOfHp, 0.65), [0, 0, 1.75]))), tgt: lerpV(hpHead, liChest, 0.65) as V3, lens: 30 }, { pos: add3(hpFeet, add3(scale3(toHim, 1.3), add3(scale3(sideOfHp, 0.62), [0, 0, 1.72]))), tgt: lerpV(hpHead, liChest, 0.7) as V3, lens: 34 }) },
     // 李樱：李樱脸前近景，看着黄叛拉满，身子往下一沉、手按刀柄
     { name: '李樱', t0: 1.9, t1: 2.3, cam: dollyShot(1.9, 2.3, { pos: add3(liFeet, add3(scale3(toHim, 2.0), add3(scale3(liSide, 0.6), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.5]), lens: 38 }, { pos: add3(liFeet, add3(scale3(toHim, 1.85), add3(scale3(liSide, 0.6), [0, 0, 1.35]))), tgt: add3(liFeet, [0, 0, 1.35]), lens: 40 }) },
-    // 弹：他侧面中景，一挑，箭掉头飞回去
-    { name: '弹', t0: 2.3, t1: impactA - 0.04, cam: dollyShot(2.3, impactA, { pos: add3(liChest, add3(scale3(liSide, -2.6), add3(scale3(toHim, 0.9), [0, 0, 0.1]))), tgt: lerpV(liChest, contact, 0.6) as V3, lens: 24 }, { pos: add3(liChest, add3(scale3(liSide, -2.5), add3(scale3(toHim, 0.9), [0, 0, 0.1]))), tgt: lerpV(liChest, contact, 0.6) as V3, lens: 24 }) },
+    // 弹：他侧面中景，一挑，箭掉头
+    { name: '弹', t0: 2.3, t1: hitA + 0.06, cam: dollyShot(2.3, hitA + 0.06, { pos: add3(liChest, add3(scale3(liSide, -2.6), add3(scale3(toHim, 0.9), [0, 0, 0.1]))), tgt: lerpV(liChest, contact, 0.6) as V3, lens: 24 }, { pos: add3(liChest, add3(scale3(liSide, -2.5), add3(scale3(toHim, 0.9), [0, 0, 0.1]))), tgt: lerpV(liChest, contact, 0.6) as V3, lens: 24 }) },
+    // 回：跟箭（同 6-风矢借道 的「跟箭」）：机位贴着弹回去的箭尾飞，它在前面越来越大，箭扎进去前一刻切（看得出是他弹回去的，不是它自己撞上的）。
+    //   不从他肩后拍：他的头正好挡住它，箭背着镜头飞只剩一个点；机位偏左走，离刘心忠的盾远一点
+    { name: '回', t0: hitA + 0.06, t1: impactA - 0.03, cam: (a) => chaseShot(lerpV(contact, wardenHitP, (a - hitA) / (impactA - hitA)) as V3, outDir, 0.9, 0.3, -0.4, 8, 28) },
     // 中：它身上，箭扎进去、一圈扭曲，冒出 1527；Jade 框 48473 / 50000
-    { name: '中', t0: impactA - 0.04, t1: roarA + 0.35, cam: dollyShot(impactA - 0.04, roarA + 0.35, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(liSide, -1.3), [0, 0, 1.3]))), tgt: add3(W, [0, 0, 2.35]), lens: 22 }, { pos: add3(W, add3(scale3(toLi, 4.9), add3(scale3(liSide, -1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 2.45]), lens: 22 }) },
+    { name: '中', t0: impactA - 0.03, t1: roarA + 0.35, cam: dollyShot(impactA - 0.04, roarA + 0.35, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(liSide, -1.3), [0, 0, 1.3]))), tgt: add3(W, [0, 0, 2.35]), lens: 22 }, { pos: add3(W, add3(scale3(toLi, 4.9), add3(scale3(liSide, -1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 2.45]), lens: 22 }) },
     // 吼：黄叛身后贴地仰拍，它冲他的脸吼
     { name: '吼', t0: roarA + 0.35, t1: 5.2, cam: dollyShot(roarA + 0.35, 5.2, { pos: add3(hpFeet, add3(scale3(toHp, 1.6), add3(scale3(perpHp, 1.3), [0, 0, 0.9]))), tgt: add3(W, [0, 0, 2.3]), lens: 21 }, { pos: add3(hpFeet, add3(scale3(toHp, 1.8), add3(scale3(perpHp, 1.35), [0, 0, 0.8]))), tgt: add3(W, [0, 0, 2.4]), lens: 21 }) },
     // 骂：两个追兵隔着它对骂，它在中间吼完
