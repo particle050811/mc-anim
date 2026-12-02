@@ -186,6 +186,27 @@ describe('区段网格', () => {
     expect(blockProps.full[picked]).toBe(1);
     expect(faceTable[picked]!.length).toBe(faceTable[random]!.length);
   });
+  it('写死候选：pinState 照给的坐标挑好写成「状态#n」，读回来是那个候选，网格照它画、不再按新位置挑', () => {
+    const random = voxelFromState('test:random')!;
+    for (const [x, y, z] of [[-87, 96, -482], [1, 2, 3], [5, 7, 9], [-3, 0, 11]] as const) {
+      const pinned = blockTable.pinState('test:random', x, y, z);
+      const want = blockTable.pickVariant(random, x, y, z);
+      expect(pinned).toBe(`test:random#${want - blockTable.voxelCount}`);
+      expect(voxelFromState(pinned)).toBe(want);
+      expect(blockTable.stateName(want)).toBe(pinned);
+    }
+    // 不是随机模型、n 超了：原样 / 取方块本身
+    expect(blockTable.pinState('test:stone', 0, 0, 0)).toBe('test:stone');
+    expect(voxelFromState('test:random#9')).toBe(random);
+    // 写死的候选（第 2 个，泥土）放进带游戏原点的第 0 级：顶面是泥土、不标着色器挑
+    const grid = makeSectionGrid(4, 1, (x, y) => (x >= 1 && x <= 4 && y >= 1 && y <= 4 ? 6 : 0));
+    grid.palette.push({ v: voxelFromState('test:random#1'), c: [255, 255, 255] });
+    grid.gameOrigin = [0, 0, 0];
+    const top = buildSectionMesh(grid, false).实心;
+    const faces: [number, number][] = [];
+    for (let f = top.segment[4]!; f < top.segment[5]!; f++) faces.push([top.tex[f * 16]! & 4095, top.tex[f * 16 + 3]!]);
+    expect(faces).toEqual([[1, 0]]);
+  });
   it('城堡门：照邻居是不是门挑顶面象限的连法（单独 NONE、北边有门 HORIZONTAL、北东都有没斜角 CORNER、斜角也有 CORNERLESS），符文层满亮', () => {
     const door = voxelFromState('twilightforest:pink_castle_door')!;
     // 核心 4×4，(2, 2) 那块看它的顶面第 0 象限；others 是另外放门的格（含 apron 的下标）
