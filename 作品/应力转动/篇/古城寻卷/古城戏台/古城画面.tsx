@@ -120,8 +120,10 @@ export const AncientCity4xCanvas: React.FC<{
   chestOpening?: ChestOpening;
   hide?: number[][];
   hideBlocks?: number[][];
+  /** 开过的箱子号（给了就不按 段 查老的开箱账本，也不核对 开箱 登没登记：古城借刀那几段自己记账，见 篇/古城寻卷/借刀/戏/全场.ts） */
+  openedChests?: readonly number[];
   children?: React.ReactNode;
-}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, children }) => {
+}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, children }) => {
   // 每帧按视锥重挑；块名没变就用同一个数组（Gucheng4x 不重挂网格）
   const inView = tilesInView(viewCamera(cam, width / height)).join();
   const drawParts = useMemo(() => inView.split(','), [inView]);
@@ -130,8 +132,8 @@ export const AncientCity4xCanvas: React.FC<{
   // 6-3-6 砸地震飞的方块是真挪走的（../6-3-6/震地.tsx）：画到「中」块就藏掉原位、画落定后的坑、落块和裂纹
   const slamShown = drawnSet.has('中');
   const hideBlockBoxes = useMemo(() => (slamShown ? [...slamHideBlocks, ...(hideBlocks ?? [])] : hideBlocks), [slamShown, hideBlocks]);
-  if (chestOpening) checkChestEvent(segment, chestOpening.chestId);
-  const openedIds = openedBefore(segment);
+  if (chestOpening && !openedChests) checkChestEvent(segment, chestOpening.chestId);
+  const openedIds = openedChests ?? openedBefore(segment);
   const own = chestOpening && { chestId: chestOpening.chestId, ...chestState(chestOpening) };
   const woolPositions4x = wool.map((w) => woolBlockAt(woolCell(w)));
   return (
