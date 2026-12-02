@@ -39,6 +39,7 @@ const localExpand = (q: SourcingManifest, name?: string): ExpandEnv => ({
   ...(name ? { 产物清单: artifactManifestPath(name), 产物来源: artifactSourcePath(name) } : {}),
   jarPath: (id) => jarPath(q, id),
   prismData: config('prism数据'),
+  gameDir: config('游戏'),
   scriptDir: scriptDir(),
   workRoot: workRoot(),
   python: config('python'),

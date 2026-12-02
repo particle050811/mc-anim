@@ -42,6 +42,14 @@ id = "数据/场景/古城4x箱子"
 "oldPath" = "参考模型库/src/模型/场景/古城4x箱子.json"
 
 [["asset"]]
+id = "数据/古城4x/动作区方块"
+"category" = "数据"
+"source" = "派生:片场存档 片场-古城4x幽匿（取材客户端，古城4x 网格导出用的那份）+anim world structure 古城放大幽匿-20260930 -1110 -58 170 -690 -25 270 --save-dir <游戏环境>/实例/取材客户端/.minecraft/saves/片场-古城4x幽匿，再 sourcing/extract/方块格.py 转成方块格 JSON；anim extract 古城4x动作区方块 重跑"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "古城4x 打斗区 x −1110～−690、y −58～−25、z 170～270 每格的方块状态，方块崩碎用（作品/应力转动/地点/古城4x/动作区方块.ts）"
+
+[["asset"]]
 id = "数据/场景/娜迦庭院/归边"
 "category" = "数据"
 "source" = "手工:旧项目 工具/地标巡检/归边.ts 生成"

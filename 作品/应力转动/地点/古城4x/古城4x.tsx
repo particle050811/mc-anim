@@ -226,15 +226,39 @@ export const GUCHENG4X = {
   sculkSensor: marks(['minecraft:sculk_sensor']),
 };
 
+// 另加的按方块藏（方块崩碎的碎格，库/特效/方块崩碎计划.ts 的 hideBoxesAt）按块分：只并进碰到的块。藏格一变那块网格就要在工人里重建，
+// 碰不到的块照旧拿原来那个 hideBlocks 数组，不跟着重建。同一组输入返回同一个数组对象（网格按数组认，换了对象就重建）
+const tileExtraCache = new WeakMap<number[][], Map<string, number[][] | null>>();
+const combinedCache = new WeakMap<number[][], WeakMap<object, number[][]>>();
+const noBase = {};
+const tileHideBlocks = (tile: string, base: number[][] | undefined, extra: number[][]) => {
+  let perTile = tileExtraCache.get(extra);
+  if (!perTile) tileExtraCache.set(extra, (perTile = new Map()));
+  let mine = perTile.get(tile);
+  if (mine === undefined) {
+    const b = BLOCKS[tile];
+    // 盒子是参考模型坐标：x → 游戏 x + 720，y → 游戏 240 − z，z → 游戏 y − 50；和这块的范围（两端都含的格）有交集就算碰到
+    const hits = b ? extra.filter(([x0, y0, z0, x1, y1, z1]) => x1 + ORIGIN[0] > b.x[0] && x0 + ORIGIN[0] < b.x[1] + 1 && ORIGIN[2] - y0 > b.z[0] && ORIGIN[2] - y1 < b.z[1] + 1 && z1 + ORIGIN[1] > b.y[0] && z0 + ORIGIN[1] < b.y[1] + 1) : [];
+    mine = hits.length ? hits : null;
+    perTile.set(tile, mine);
+  }
+  if (!mine) return base;
+  let byBase = combinedCache.get(mine);
+  if (!byBase) combinedCache.set(mine, (byBase = new WeakMap()));
+  let combined = byBase.get(base ?? noBase);
+  if (!combined) byBase.set(base ?? noBase, (combined = base?.length ? [...base, ...mine] : mine));
+  return combined;
+};
+
 // 块：画哪几块（默认只画「中」）；范围：游戏 [x0, z0, x1, z1]，画碰到这个矩形的块（和 块 一起给就取并集）；
-// hide / hideBlocks 同 BlockMesh（参考模型坐标的盒子），每块都传
-export const Gucheng4x: React.FC<{ parts?: string[]; gameRect?: number[]; hide?: number[][]; hideBlocks?: number[][] }> = ({ parts: parts, gameRect: gameRect, hide, hideBlocks }) => {
+// hide / hideBlocks 同 BlockMesh（参考模型坐标的盒子），每块都传；extraHideBlocks：另加的按方块藏，只给碰到的块（见上面 tileHideBlocks）
+export const Gucheng4x: React.FC<{ parts?: string[]; gameRect?: number[]; hide?: number[][]; hideBlocks?: number[][]; extraHideBlocks?: number[][] }> = ({ parts: parts, gameRect: gameRect, hide, hideBlocks, extraHideBlocks }) => {
   const ks = new Set(parts ?? (gameRect ? [] : ['中']));
   if (gameRect) for (const k of partsAround((gameRect[0] + gameRect[2]) / 2, (gameRect[1] + gameRect[3]) / 2, Math.max(gameRect[2] - gameRect[0], gameRect[3] - gameRect[1]) / 2)) ks.add(k);
   return (
     <group>
       {[...ks].filter((k) => BLOCKS[k]).map((k) => (
-        <BlockMesh key={k} info={BLOCKS[k].info} bin={BLOCKS[k].bin} atlas={BLOCKS[k].atlas} hide={hide} hideBlocks={hideBlocks} />
+        <BlockMesh key={k} info={BLOCKS[k].info} bin={BLOCKS[k].bin} atlas={BLOCKS[k].atlas} hide={hide} hideBlocks={extraHideBlocks?.length ? tileHideBlocks(k, hideBlocks, extraHideBlocks) : hideBlocks} />
       ))}
     </group>
   );
