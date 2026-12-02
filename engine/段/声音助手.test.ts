@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { dbToGain, makeSoundHelper, startCollect, endCollect, MissingSoundError, type SoundTable } from './声音助手.ts';
 
 const soundTable: SoundTable = {
-  asset: { '音效/炸': { duration: 1.5, peakDb: -2, loudness: -20 }, '音效/静': { duration: 1 } },
+  asset: { '音效/炸': { duration: 1.5, peakDb: -2, loudness: -20 }, '音效/静': { duration: 1 }, '音效/短': { duration: 0.2, peakDb: -12, loudness: -70 } },
   lines: {},
 };
 const { 放: play, 说: say, continueLine } = makeSoundHelper({ sec: 2, 表: soundTable, segmentName: '测试段' });
@@ -25,11 +25,17 @@ describe('放：一条音效 cue 只写一次，时长、峰值取声音表', ()
     expect(play('音效/炸', 0, { 循环: true }).长秒).toBe(2);
     expect('增益' in play('音效/炸', 0)).toBe(false);
   });
-  it('表里没有：报错说跑 anim cues；量不出峰值、峰值增益同时给都报错', () => {
+  it('表里没有：报错说跑 anim cues；量不出峰值、量不出积分响度还按响度给、峰值增益同时给都报错', () => {
     expect(() => play('音效/没有', 0)).toThrow(MissingSoundError);
     expect(() => play('音效/没有', 0)).toThrow(/测试段 的声音表里没有「音效\/没有」.*anim cues/);
     expect(() => play('音效/静', 0, -10)).toThrow(/量不出峰值/);
     expect(() => play('音效/炸', 0, { peakDb: -1, 增益: 1 })).toThrow(/只能给一个/);
+    expect(() => play('音效/短', 0, { loudness: -25 })).toThrow(/量不出积分响度/);
+    expect(play('音效/短', 0, -15).增益).toBe(dbToGain(-3));
+    // 峰值封顶：炸 峰值 −2、响度 −20；拉到 −10 LUFS 要 +10 dB，封在 −3 dBFS 只许 −1 dB；封得比响度宽就照响度
+    expect(play('音效/炸', 0, { loudness: -10, peakCeilingDb: -3 }).增益).toBe(dbToGain(-1));
+    expect(play('音效/炸', 0, { loudness: -26, peakCeilingDb: -3 }).增益).toBe(dbToGain(-6));
+    expect(() => play('音效/炸', 0, { peakDb: -6, peakCeilingDb: -3 })).toThrow(/只和 loudness 一起给/);
   });
   it('收集模式：要过的 id 都记下来（表里有的也记，免得生成的表来回翻），缺的给很短的占位，不报错', () => {
     const collected = startCollect();

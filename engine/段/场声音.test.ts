@@ -96,6 +96,15 @@ describe('场声音那截：上段起、下段接着放，每一刻和一口气�
     expect(() => sceneSoundSlice({ ...windSound, 增益: 2 }, { startSec: 0, endSec: 3 }, windAudio)).toThrow(/只能给一个/);
     expect(() => sceneSoundSlice({ ...windSound, 入点秒: 3 }, { startSec: 0, endSec: 3 }, windAudio)).toThrow(/文件尾/);
   });
+  it('响度：量不出积分响度（−70）报错；峰值封顶取响度、封顶两个增益里小的；封顶只和响度一起给', () => {
+    const loud = { asset: '音效/箭', name: '箭', startSec: 0, loudness: -10 } satisfies ResolvedSceneSound;
+    const arrowAudio = { duration: 0.5, peakDb: -2, loudness: -20 };
+    const gainOf = (s: ResolvedSceneSound, info: typeof arrowAudio) => sceneSoundSlice(s, { startSec: 0, endSec: 1 }, info)[0]!.增益;
+    expect(() => gainOf(loud, { ...arrowAudio, loudness: -70 })).toThrow(/量不出积分响度/);
+    expect(gainOf({ ...loud, peakCeilingDb: -3 }, arrowAudio)).toBeCloseTo(10 ** (-1 / 20), 6);
+    expect(gainOf({ ...loud, loudness: -26, peakCeilingDb: -3 }, arrowAudio)).toBeCloseTo(10 ** (-6 / 20), 6);
+    expect(() => gainOf({ asset: '音效/箭', name: '箭', startSec: 0, peakDb: -6, peakCeilingDb: -3 }, arrowAudio)).toThrow(/只和 loudness 一起给/);
+  });
 });
 
 describe('场时间线的 声音 + 窗口段', () => {

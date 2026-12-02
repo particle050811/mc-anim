@@ -160,12 +160,6 @@ const soundTable: SoundTable = {
       "loudness": -30,
       "sha": "b16d2256cc8b"
     },
-    "音效/block.portal.travel": {
-      "duration": 9.5,
-      "peakDb": -0.7,
-      "loudness": -13,
-      "sha": "2a78858744fa"
-    },
     "音效/block.portal.trigger": {
       "duration": 4,
       "peakDb": -1.5,

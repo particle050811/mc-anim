@@ -30,6 +30,8 @@ export type PlayOptions = {
   peakDb?: number;
   /** 目标积分响度 LUFS：增益 = 10^((目标 − 文件响度) / 20)。锁里、表里要有 响度 */
   loudness?: number;
+  /** 只和 loudness 一起给：按响度拉，但放出来的采样峰值不超过它（dBFS）。段母版是 16 位 PCM，混音过 0 dBFS 就削波 */
+  peakCeilingDb?: number;
   /** 直接给增益（常数或逐格增益），不按峰值、响度算 */
   增益?: number | PerCellGain;
   name?: string;
@@ -91,13 +93,18 @@ export const makeSoundHelper = (o: { sec: number; 表?: SoundTable; segmentName?
     let gain: number | PerCellGain | undefined = s.增益;
     const givenCount = [s.增益 !== undefined, s.peakDb !== undefined, s.loudness !== undefined].filter(Boolean).length;
     if (givenCount > 1) throw new Error(`放「${name}」：峰值、响度、增益只能给一个`);
+    if (s.peakCeilingDb !== undefined && s.loudness === undefined) throw new Error(`放「${name}」：peakCeilingDb 只和 loudness 一起给`);
     if (s.peakDb !== undefined) {
       if (audioFile.peakDb === undefined) throw new Error(`放「${name}」：${asset} 量不出峰值（静音？），直接给 增益`);
       gain = dbToGain(s.peakDb - audioFile.peakDb);
     }
     if (s.loudness !== undefined) {
       if (audioFile.loudness === undefined) throw new Error(`放「${name}」：${asset} 没有响度数，按峰值给或直接给 增益`);
-      gain = dbToGain(s.loudness - audioFile.loudness);
+      // ebur128 的积分响度下限是 −70：文件不到 0.4 秒（一个门限块）或太轻就量成这个数，照它拉会拉出几十上百倍的增益（Remotion 超过 100 倍报错，没超的削波）
+      if (audioFile.loudness <= -70) throw new Error(`放「${name}」：${asset} 量不出积分响度（不到 0.4 秒或太轻，记成 −70 LUFS），按峰值给或直接给 增益`);
+      const gainDb = s.loudness - audioFile.loudness;
+      if (s.peakCeilingDb !== undefined && audioFile.peakDb === undefined) throw new Error(`放「${name}」：${asset} 量不出峰值，给不了 peakCeilingDb`);
+      gain = dbToGain(s.peakCeilingDb === undefined ? gainDb : Math.min(gainDb, s.peakCeilingDb - audioFile.peakDb!));
     }
     const cue: AssetCue = {
       sec: sec,
