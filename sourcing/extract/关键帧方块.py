@@ -140,7 +140,8 @@ def ber_recorded_ids(states):
 
 
 def chest_textures(name):
-    """箱子一族：方块 id → {single, left, right: 实体贴图 id}（各模组 ChestRenderer 子类的贴图路径）；不是箱子返回 None。夸克的 lootr_ 系不算（装了 Lootr 才有）"""
+    """箱子一族：方块 id → {single, left, right: 实体贴图 id}（各模组 ChestRenderer 子类的贴图路径；只有 single 的不分左右半，连成一对也各画单个）；
+    不是箱子返回 None。夸克的 lootr_ 系不算（装了 Lootr 才有）"""
     ns, n = name.split(":")
     if ns == "minecraft" and n in ("chest", "trapped_chest"):
         b = "normal" if n == "chest" else "trapped"
@@ -153,6 +154,12 @@ def chest_textures(name):
         d, single = f"quark:quark_variant_chests/{m.group(1)}", "trap" if m.group(2) else "normal"
         pre = "trap_" if m.group(2) else ""
         return {"single": f"{d}/{single}", "left": f"{d}/{pre}left", "right": f"{d}/{pre}right"}
+    # 冰火的幽灵箱子：RenderGhostChest 就是原版 ChestRenderer，贴图换成 IafClientSetup.GHOST_CHEST_*_LOCATION（反编译核过）
+    if name == "iceandfire:ghost_chest":
+        d = "iceandfire:models/ghost/ghost_chest"
+        return {"single": d, "left": f"{d}_left", "right": f"{d}_right"}
+    # Goety 的高脚箱：LoftyChestRenderer 自己建模，箱体、盖子、锁扣和原版单个箱子逐项一样，朝向转法也一样；不认 ChestType，总画单个（反编译核过）
+    if name == "goety:lofty_chest": return {"single": "goety:entity/chest/lofty_chest"}
     return None
 
 f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]   # Java 的 float
@@ -439,6 +446,7 @@ class BlockTable:
         tex = chest_textures(name)
         if tex:
             kind = props.get("type", "single")
+            if kind not in tex: kind = "single"
             model = self.ber_data()["模型"]["箱子"][kind]
             k = (HFACING.index(props.get("facing", "north")) - HFACING.index(model["朝向"])) % 4
             quads = [(tex[kind], model["贴图尺寸"], quad) for quad in model["面"]]
