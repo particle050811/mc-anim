@@ -10,21 +10,21 @@ import sound4 from "asset:音效/block.deepslate_bricks.break.4";
 import sound5 from "asset:音效/block.deepslate_bricks.break.6";
 import sound6 from "asset:音效/block.gravel.break.1";
 import sound7 from "asset:音效/block.pointed_dripstone.land.3";
-import sound8 from "asset:音效/block.sculk_sensor.clicking.4";
+import sound8 from "asset:音效/block.sculk_sensor.clicking.5";
 import sound9 from "asset:音效/block.sculk_sensor.clicking_stop.2";
-import sound10 from "asset:音效/block.sculk_sensor.clicking_stop.4";
-import sound11 from "asset:音效/block.sculk_shrieker.shriek.4";
-import sound12 from "asset:音效/block.stone.break.2";
-import sound13 from "asset:音效/block.wool.place.2";
-import sound14 from "asset:音效/cataclysm.ignis_impact.3";
-import sound15 from "asset:音效/cataclysm.monstrosityland";
-import sound16 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound17 from "asset:音效/efn.whoosh_heavy_3";
-import sound18 from "asset:音效/entity.evoker.prepare_summon";
-import sound19 from "asset:音效/entity.generic.big_fall";
-import sound20 from "asset:音效/entity.generic.explode.3";
-import sound21 from "asset:音效/entity.vex.charge.1";
-import sound22 from "asset:音效/entity.vex.charge.2";
+import sound10 from "asset:音效/block.sculk_sensor.clicking_stop.3";
+import sound11 from "asset:音效/block.sculk_sensor.clicking_stop.5";
+import sound12 from "asset:音效/block.sculk_shrieker.shriek.3";
+import sound13 from "asset:音效/block.stone.break.2";
+import sound14 from "asset:音效/block.wool.place.2";
+import sound15 from "asset:音效/cataclysm.ignis_impact.3";
+import sound16 from "asset:音效/cataclysm.monstrosityland";
+import sound17 from "asset:音效/cataclysm.remnant_tail_slam_3";
+import sound18 from "asset:音效/efn.whoosh_heavy_3";
+import sound19 from "asset:音效/entity.evoker.prepare_summon";
+import sound20 from "asset:音效/entity.generic.big_fall";
+import sound21 from "asset:音效/entity.generic.explode.3";
+import sound22 from "asset:音效/entity.vex.charge.1";
 import sound23 from "asset:音效/entity.vex.charge.3";
 import sound24 from "asset:音效/epicfight.sfx.slam_light";
 import sound25 from "asset:音效/epicfight.skill.rocket_jump";
@@ -40,21 +40,21 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.break.6": sound5,
     "音效/block.gravel.break.1": sound6,
     "音效/block.pointed_dripstone.land.3": sound7,
-    "音效/block.sculk_sensor.clicking.4": sound8,
+    "音效/block.sculk_sensor.clicking.5": sound8,
     "音效/block.sculk_sensor.clicking_stop.2": sound9,
-    "音效/block.sculk_sensor.clicking_stop.4": sound10,
-    "音效/block.sculk_shrieker.shriek.4": sound11,
-    "音效/block.stone.break.2": sound12,
-    "音效/block.wool.place.2": sound13,
-    "音效/cataclysm.ignis_impact.3": sound14,
-    "音效/cataclysm.monstrosityland": sound15,
-    "音效/cataclysm.remnant_tail_slam_3": sound16,
-    "音效/efn.whoosh_heavy_3": sound17,
-    "音效/entity.evoker.prepare_summon": sound18,
-    "音效/entity.generic.big_fall": sound19,
-    "音效/entity.generic.explode.3": sound20,
-    "音效/entity.vex.charge.1": sound21,
-    "音效/entity.vex.charge.2": sound22,
+    "音效/block.sculk_sensor.clicking_stop.3": sound10,
+    "音效/block.sculk_sensor.clicking_stop.5": sound11,
+    "音效/block.sculk_shrieker.shriek.3": sound12,
+    "音效/block.stone.break.2": sound13,
+    "音效/block.wool.place.2": sound14,
+    "音效/cataclysm.ignis_impact.3": sound15,
+    "音效/cataclysm.monstrosityland": sound16,
+    "音效/cataclysm.remnant_tail_slam_3": sound17,
+    "音效/efn.whoosh_heavy_3": sound18,
+    "音效/entity.evoker.prepare_summon": sound19,
+    "音效/entity.generic.big_fall": sound20,
+    "音效/entity.generic.explode.3": sound21,
+    "音效/entity.vex.charge.1": sound22,
     "音效/entity.vex.charge.3": sound23,
     "音效/epicfight.sfx.slam_light": sound24,
     "音效/epicfight.skill.rocket_jump": sound25,

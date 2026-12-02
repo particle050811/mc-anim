@@ -142,11 +142,11 @@ const soundTable: SoundTable = {
       "loudness": -30,
       "sha": "b16d2256cc8b"
     },
-    "音效/block.sculk_sensor.clicking.4": {
-      "duration": 1.791625,
-      "peakDb": -0.5,
-      "loudness": -17.9,
-      "sha": "1cc999aeaa9f"
+    "音效/block.sculk_sensor.clicking.1": {
+      "duration": 1.295333,
+      "peakDb": -3.2,
+      "loudness": -23,
+      "sha": "0cf5bf9d988f"
     },
     "音效/block.sculk_sensor.clicking.5": {
       "duration": 1.223583,
@@ -154,17 +154,17 @@ const soundTable: SoundTable = {
       "loudness": -24,
       "sha": "59efe9756a0d"
     },
-    "音效/block.sculk_sensor.clicking.6": {
-      "duration": 1.024104,
-      "peakDb": -2,
-      "loudness": -24.9,
-      "sha": "f568609506ab"
-    },
     "音效/block.sculk_sensor.clicking_stop.2": {
       "duration": 1.54,
       "peakDb": -13.1,
       "loudness": -36.3,
       "sha": "f8eeca8f9244"
+    },
+    "音效/block.sculk_sensor.clicking_stop.3": {
+      "duration": 1.424104,
+      "peakDb": -16.6,
+      "loudness": -35.6,
+      "sha": "5f91031b56a7"
     },
     "音效/block.sculk_sensor.clicking_stop.4": {
       "duration": 1.768896,
@@ -172,17 +172,23 @@ const soundTable: SoundTable = {
       "loudness": -35.1,
       "sha": "ee565be33545"
     },
+    "音效/block.sculk_sensor.clicking_stop.5": {
+      "duration": 1.295875,
+      "peakDb": -16.4,
+      "loudness": -35.2,
+      "sha": "0c9fd5463340"
+    },
     "音效/block.sculk_shrieker.shriek.2": {
       "duration": 6.484146,
       "peakDb": -4.7,
       "loudness": -18.9,
       "sha": "64ee42b79b75"
     },
-    "音效/block.sculk_shrieker.shriek.4": {
-      "duration": 6.493375,
-      "peakDb": -2.3,
-      "loudness": -16.8,
-      "sha": "38828b02caa7"
+    "音效/block.sculk_shrieker.shriek.3": {
+      "duration": 6.484146,
+      "peakDb": -1.1,
+      "loudness": -15.6,
+      "sha": "1eeecb1c8939"
     },
     "音效/block.stone.break.2": {
       "duration": 0.5,
@@ -297,12 +303,6 @@ const soundTable: SoundTable = {
       "peakDb": -13.3,
       "loudness": -27.8,
       "sha": "8f627f058f18"
-    },
-    "音效/entity.vex.charge.2": {
-      "duration": 2.037333,
-      "peakDb": -13.8,
-      "loudness": -29.1,
-      "sha": "6df5c659a4db"
     },
     "音效/entity.vex.charge.3": {
       "duration": 2.405333,

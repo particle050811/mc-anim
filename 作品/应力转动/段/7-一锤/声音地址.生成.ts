@@ -11,22 +11,21 @@ import sound5 from "asset:音效/block.tuff.break.1";
 import sound6 from "asset:音效/cataclysm.heavy_smash";
 import sound7 from "asset:音效/cataclysm.monstrosityland";
 import sound8 from "asset:音效/cataclysm.sword_stomp";
-import sound9 from "asset:音效/efn.whoosh_heavy_2";
-import sound10 from "asset:音效/entity.generic.big_fall";
-import sound11 from "asset:音效/entity.lightning_bolt.thunder.1";
-import sound12 from "asset:音效/entity.player.attack.crit.3";
-import sound13 from "asset:音效/entity.warden.angry.1";
-import sound14 from "asset:音效/entity.warden.angry.2";
-import sound15 from "asset:音效/entity.warden.heartbeat.1";
-import sound16 from "asset:音效/entity.warden.heartbeat.2";
-import sound17 from "asset:音效/entity.warden.heartbeat.3";
-import sound18 from "asset:音效/entity.warden.hurt.3";
-import sound19 from "asset:音效/entity.warden.sonic_charge.4";
-import sound20 from "asset:音效/entity.warden.step.1";
-import sound21 from "asset:音效/entity.zombie.attack_iron_door.1";
-import sound22 from "asset:音效/epicfight.sfx.slam_light";
-import sound23 from "asset:音效/epicfight.skill.rocket_jump";
-import sound24 from "asset:音效/irons_spellbooks.entity.dead_king.attack_slam";
+import sound9 from "asset:音效/entity.generic.big_fall";
+import sound10 from "asset:音效/entity.lightning_bolt.thunder.1";
+import sound11 from "asset:音效/entity.player.attack.crit.3";
+import sound12 from "asset:音效/entity.warden.angry.5";
+import sound13 from "asset:音效/entity.warden.angry.6";
+import sound14 from "asset:音效/entity.warden.heartbeat.1";
+import sound15 from "asset:音效/entity.warden.heartbeat.2";
+import sound16 from "asset:音效/entity.warden.heartbeat.3";
+import sound17 from "asset:音效/entity.warden.hurt.2";
+import sound18 from "asset:音效/entity.warden.sonic_charge.4";
+import sound19 from "asset:音效/entity.warden.step.3";
+import sound20 from "asset:音效/entity.zombie.attack_iron_door.1";
+import sound21 from "asset:音效/epicfight.sfx.slam_light";
+import sound22 from "asset:音效/epicfight.skill.rocket_jump";
+import sound23 from "asset:音效/irons_spellbooks.entity.dead_king.attack_slam";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -39,22 +38,21 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.heavy_smash": sound6,
     "音效/cataclysm.monstrosityland": sound7,
     "音效/cataclysm.sword_stomp": sound8,
-    "音效/efn.whoosh_heavy_2": sound9,
-    "音效/entity.generic.big_fall": sound10,
-    "音效/entity.lightning_bolt.thunder.1": sound11,
-    "音效/entity.player.attack.crit.3": sound12,
-    "音效/entity.warden.angry.1": sound13,
-    "音效/entity.warden.angry.2": sound14,
-    "音效/entity.warden.heartbeat.1": sound15,
-    "音效/entity.warden.heartbeat.2": sound16,
-    "音效/entity.warden.heartbeat.3": sound17,
-    "音效/entity.warden.hurt.3": sound18,
-    "音效/entity.warden.sonic_charge.4": sound19,
-    "音效/entity.warden.step.1": sound20,
-    "音效/entity.zombie.attack_iron_door.1": sound21,
-    "音效/epicfight.sfx.slam_light": sound22,
-    "音效/epicfight.skill.rocket_jump": sound23,
-    "音效/irons_spellbooks.entity.dead_king.attack_slam": sound24,
+    "音效/entity.generic.big_fall": sound9,
+    "音效/entity.lightning_bolt.thunder.1": sound10,
+    "音效/entity.player.attack.crit.3": sound11,
+    "音效/entity.warden.angry.5": sound12,
+    "音效/entity.warden.angry.6": sound13,
+    "音效/entity.warden.heartbeat.1": sound14,
+    "音效/entity.warden.heartbeat.2": sound15,
+    "音效/entity.warden.heartbeat.3": sound16,
+    "音效/entity.warden.hurt.2": sound17,
+    "音效/entity.warden.sonic_charge.4": sound18,
+    "音效/entity.warden.step.3": sound19,
+    "音效/entity.zombie.attack_iron_door.1": sound20,
+    "音效/epicfight.sfx.slam_light": sound21,
+    "音效/epicfight.skill.rocket_jump": sound22,
+    "音效/irons_spellbooks.entity.dead_king.attack_slam": sound23,
   },
   表: soundTable,
 };

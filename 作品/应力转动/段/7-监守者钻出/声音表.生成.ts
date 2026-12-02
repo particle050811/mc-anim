@@ -4,11 +4,11 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/block.sculk_shrieker.shriek.4": {
-      "duration": 6.493375,
-      "peakDb": -2.3,
-      "loudness": -16.8,
-      "sha": "38828b02caa7"
+    "音效/block.sculk_shrieker.shriek.1": {
+      "duration": 6.484146,
+      "peakDb": -1.7,
+      "loudness": -17.9,
+      "sha": "c37d06dbd69b"
     },
     "音效/entity.warden.emerge": {
       "duration": 8.526063,
@@ -27,12 +27,6 @@ const soundTable: SoundTable = {
       "peakDb": -2.1,
       "loudness": -20.1,
       "sha": "90d28738336c"
-    },
-    "音效/entity.warden.heartbeat.3": {
-      "duration": 1.271417,
-      "peakDb": -1.1,
-      "loudness": -19.9,
-      "sha": "ef4f0afb84ae"
     },
     "音效/entity.warden.heartbeat.4": {
       "duration": 1.099167,

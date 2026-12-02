@@ -2,7 +2,7 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/ambient.cave.9";
+import sound0 from "asset:音效/ambient.cave.11";
 import sound1 from "asset:音效/block.deepslate.fall.1";
 import sound2 from "asset:音效/block.deepslate.fall.3";
 import sound3 from "asset:音效/block.deepslate.fall.4";
@@ -15,34 +15,35 @@ import sound9 from "asset:音效/block.gravel.break.2";
 import sound10 from "asset:音效/block.gravel.break.3";
 import sound11 from "asset:音效/block.pointed_dripstone.land.1";
 import sound12 from "asset:音效/block.pointed_dripstone.land.4";
-import sound13 from "asset:音效/block.sculk_sensor.clicking.1";
-import sound14 from "asset:音效/block.sculk_sensor.clicking.3";
-import sound15 from "asset:音效/block.sculk_sensor.clicking_stop.3";
+import sound13 from "asset:音效/block.sculk_sensor.clicking.4";
+import sound14 from "asset:音效/block.sculk_sensor.clicking.6";
+import sound15 from "asset:音效/block.sculk_sensor.clicking_stop.2";
 import sound16 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound17 from "asset:音效/block.sculk_shrieker.shriek.2";
+import sound17 from "asset:音效/block.sculk_shrieker.shriek.5";
 import sound18 from "asset:音效/block.stone.break.3";
 import sound19 from "asset:音效/block.stone.break.4";
 import sound20 from "asset:音效/block.tuff.break.2";
 import sound21 from "asset:音效/block.tuff.break.3";
 import sound22 from "asset:音效/block.tuff.break.4";
-import sound23 from "asset:音效/block.wool.break.1";
-import sound24 from "asset:音效/block.wool.place.1";
+import sound23 from "asset:音效/block.wool.break.2";
+import sound24 from "asset:音效/block.wool.break.3";
 import sound25 from "asset:音效/block.wool.place.2";
-import sound26 from "asset:音效/cataclysm.monstrosityland";
-import sound27 from "asset:音效/cataclysm.remnant_stomp";
-import sound28 from "asset:音效/entity.evoker.cast_spell.1";
-import sound29 from "asset:音效/entity.firework_rocket.large_blast";
-import sound30 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound31 from "asset:音效/entity.generic.big_fall";
-import sound32 from "asset:音效/entity.generic.explode.1";
-import sound33 from "asset:音效/entity.generic.explode.2";
-import sound34 from "asset:音效/entity.generic.explode.3";
-import sound35 from "asset:音效/entity.illusioner.prepare_mirror";
-import sound36 from "asset:音效/epicfight.sfx.slam_light";
+import sound26 from "asset:音效/block.wool.place.3";
+import sound27 from "asset:音效/cataclysm.monstrosityland";
+import sound28 from "asset:音效/cataclysm.remnant_stomp";
+import sound29 from "asset:音效/entity.evoker.cast_spell.1";
+import sound30 from "asset:音效/entity.firework_rocket.large_blast";
+import sound31 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound32 from "asset:音效/entity.generic.big_fall";
+import sound33 from "asset:音效/entity.generic.explode.1";
+import sound34 from "asset:音效/entity.generic.explode.2";
+import sound35 from "asset:音效/entity.generic.explode.3";
+import sound36 from "asset:音效/entity.illusioner.prepare_mirror";
+import sound37 from "asset:音效/epicfight.sfx.slam_light";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/ambient.cave.9": sound0,
+    "音效/ambient.cave.11": sound0,
     "音效/block.deepslate.fall.1": sound1,
     "音效/block.deepslate.fall.3": sound2,
     "音效/block.deepslate.fall.4": sound3,
@@ -55,30 +56,31 @@ const soundUrl: SoundUrl = {
     "音效/block.gravel.break.3": sound10,
     "音效/block.pointed_dripstone.land.1": sound11,
     "音效/block.pointed_dripstone.land.4": sound12,
-    "音效/block.sculk_sensor.clicking.1": sound13,
-    "音效/block.sculk_sensor.clicking.3": sound14,
-    "音效/block.sculk_sensor.clicking_stop.3": sound15,
+    "音效/block.sculk_sensor.clicking.4": sound13,
+    "音效/block.sculk_sensor.clicking.6": sound14,
+    "音效/block.sculk_sensor.clicking_stop.2": sound15,
     "音效/block.sculk_sensor.clicking_stop.5": sound16,
-    "音效/block.sculk_shrieker.shriek.2": sound17,
+    "音效/block.sculk_shrieker.shriek.5": sound17,
     "音效/block.stone.break.3": sound18,
     "音效/block.stone.break.4": sound19,
     "音效/block.tuff.break.2": sound20,
     "音效/block.tuff.break.3": sound21,
     "音效/block.tuff.break.4": sound22,
-    "音效/block.wool.break.1": sound23,
-    "音效/block.wool.place.1": sound24,
+    "音效/block.wool.break.2": sound23,
+    "音效/block.wool.break.3": sound24,
     "音效/block.wool.place.2": sound25,
-    "音效/cataclysm.monstrosityland": sound26,
-    "音效/cataclysm.remnant_stomp": sound27,
-    "音效/entity.evoker.cast_spell.1": sound28,
-    "音效/entity.firework_rocket.large_blast": sound29,
-    "音效/entity.firework_rocket.large_blast_far": sound30,
-    "音效/entity.generic.big_fall": sound31,
-    "音效/entity.generic.explode.1": sound32,
-    "音效/entity.generic.explode.2": sound33,
-    "音效/entity.generic.explode.3": sound34,
-    "音效/entity.illusioner.prepare_mirror": sound35,
-    "音效/epicfight.sfx.slam_light": sound36,
+    "音效/block.wool.place.3": sound26,
+    "音效/cataclysm.monstrosityland": sound27,
+    "音效/cataclysm.remnant_stomp": sound28,
+    "音效/entity.evoker.cast_spell.1": sound29,
+    "音效/entity.firework_rocket.large_blast": sound30,
+    "音效/entity.firework_rocket.large_blast_far": sound31,
+    "音效/entity.generic.big_fall": sound32,
+    "音效/entity.generic.explode.1": sound33,
+    "音效/entity.generic.explode.2": sound34,
+    "音效/entity.generic.explode.3": sound35,
+    "音效/entity.illusioner.prepare_mirror": sound36,
+    "音效/epicfight.sfx.slam_light": sound37,
   },
   表: soundTable,
 };

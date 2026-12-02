@@ -10,6 +10,8 @@ import type { Cam } from '@engine/core/机位.ts';
 import { rad } from '@engine/core/数学.ts';
 import { AncientCity4xCanvas, LiYingWithBlade } from '../古城戏台/古城画面.tsx';
 import { HuangPan, LiuXinzhong } from '../../../角色/追兵.tsx';
+import { sentenceLip, sentenceNod } from '@库/角色/句口型.ts';
+import type { LineCue as SentenceCue, LineSentence } from '@engine/audio/台词句.ts';
 import { Warden } from '@库/生物/监守者.tsx';
 import { Vex } from '@库/生物/恼鬼.tsx';
 import { Arrow } from '@库/物品/箭.tsx';
@@ -47,7 +49,7 @@ import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, t
 import { BowFans, type BowWindFan } from './弓前风扇.tsx';
 import { add3, scale3 } from './动作/关键帧.ts';
 import { maceAngleOf } from './动作/姿势库.ts';
-import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt } from './戏/全场.ts';
+import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { DamageNumberLayer, makePerspectiveCamera } from '@库/界面/伤害数字.tsx';
@@ -77,11 +79,15 @@ const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['po
   return undefined;
 };
 
-const LiYingFigure: React.FC<{ st: LiYingState; t: number }> = ({ st, t }) => (
-  <LiYingWithBlade pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} />
+/** 这一段说的几句（各段 画面.tsx 只引自己那几句的句模块，换一句配音只让那一段过期）：开口帧 = 故事秒 × 24（句口型.ts 的帧是 1/24 秒一格；声音由 段.ts 的 说 在同一个开口秒放） */
+const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
+const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
+
+const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
+  <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} />
 );
-const HuangPanFigure: React.FC<{ st: HuangPanState }> = ({ st }) => <HuangPan pose={st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} />;
-const LiuFigure: React.FC<{ st: LiuState }> = ({ st }) => <LiuXinzhong pose={st.pose} staffSide={st.staffSide} hurt={st.hurt} />;
+const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} />;
+const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <LiuXinzhong pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '刘心忠', t * 24, 24) : st.pose} staffSide={st.staffSide} hurt={st.hurt} />;
 const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
 // 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人
 const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32 };
@@ -104,19 +110,19 @@ const bladeAtFor = (beat: Beat) => {
   return fn;
 };
 
-const Actors: React.FC<{ beat: Beat; a: number; t: number }> = ({ beat, a, t }) => {
+const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly SentenceCue[] }> = ({ beat, a, t, talk }) => {
   const ly = beat.liYing(a);
   const hp = beat.huangPan(a);
   const liu = beat.liuXinzhong(a);
   const warden = beat.warden?.(a);
   return (
     <>
-      {!ly.hidden && <LiYingFigure st={ly} t={t} />}
+      {!ly.hidden && <LiYingFigure st={ly} t={t} talk={talk} />}
       {!ly.hidden && ly.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liYing(x))} render={(x) => <LiYingFigure st={beat.liYing(x)} t={t} />} />}
       {!ly.hidden && ly.trail?.map((w, i) => <BladeTrail key={`trail${i}`} bladeAt={bladeAtFor(beat)} startSec={w.start} endSec={w.end} sec={a} />)}
-      {!hp.hidden && <HuangPanFigure st={hp} />}
+      {!hp.hidden && <HuangPanFigure st={hp} t={t} talk={talk} />}
       {!hp.hidden && hp.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.huangPan(x))} render={(x) => <HuangPanFigure st={beat.huangPan(x)} />} />}
-      {!liu.hidden && <LiuFigure st={liu} />}
+      {!liu.hidden && <LiuFigure st={liu} t={t} talk={talk} />}
       {!liu.hidden && liu.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
       {warden && !warden.hidden && (
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
@@ -273,7 +279,7 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
     return { f, chest, shocks, tubes: cut === undefined ? [f.plan.tube] : [], impacts: cut === undefined ? f.plan.impacts : [] };
   });
 
-export const StoryPicture: React.FC<{ t: number; width: number; height: number }> = ({ t, width, height }) => {
+export const StoryPicture: React.FC<{ t: number; width: number; height: number; talk?: readonly SentenceCue[] }> = ({ t, width, height, talk = [] }) => {
   const { key, local } = segmentAt(t);
   const beat = beats[key];
   const a = actionTime(local, beat.stops);
@@ -298,7 +304,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
         breaks={{ plan: storyBreakPlan, sec: t }}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
-        <Actors beat={beat} a={a} t={t} />
+        <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
         {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
         <HitLayer t={t} fx={fx} />
@@ -319,8 +325,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number }
 };
 
 /** 各段 画面.tsx 用：段内秒换成故事秒交给 StoryPicture（14 段的画面都是这一份） */
-export const storySegPicture = (key: SegKey, seg: SegmentDef, soundUrl: SoundUrl) =>
-  definePicture(seg, soundUrl, () => {
+export const storySegPicture = (key: SegKey, seg: SegmentDef, soundUrl: SoundUrl, sentences: readonly LineSentence[] = []) => {
+  const talk = talkCues(sentences);
+  return definePicture(seg, soundUrl, () => {
     const { sec } = useSeg(seg);
-    return <StoryPicture t={storyAt(key, sec)} width={seg.width} height={seg.height} />;
+    return <StoryPicture t={storyAt(key, sec)} width={seg.width} height={seg.height} talk={talk} />;
   });
+};

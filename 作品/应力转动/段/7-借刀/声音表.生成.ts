@@ -4,11 +4,29 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/block.sculk_shrieker.shriek.4": {
-      "duration": 6.493375,
-      "peakDb": -2.3,
-      "loudness": -16.8,
-      "sha": "38828b02caa7"
+    "配音/7-刘心忠-你射它干什么": {
+      "duration": 1.068,
+      "peakDb": -2.9,
+      "loudness": -18,
+      "sha": "86627ce311e0"
+    },
+    "配音/7-黄叛-先拿下他": {
+      "duration": 1.068,
+      "peakDb": -4.8,
+      "loudness": -18,
+      "sha": "8dd5ce68685f"
+    },
+    "配音/7-黄叛-我射的是他": {
+      "duration": 1.056521,
+      "peakDb": -4.4,
+      "loudness": -18,
+      "sha": "dbca2c309a6e"
+    },
+    "音效/block.sculk_shrieker.shriek.1": {
+      "duration": 6.484146,
+      "peakDb": -1.7,
+      "loudness": -17.9,
+      "sha": "c37d06dbd69b"
     },
     "音效/efn.parry.1": {
       "duration": 0.874667,
@@ -16,11 +34,11 @@ const soundTable: SoundTable = {
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
-    "音效/entity.arrow.hit.4": {
-      "duration": 1,
-      "peakDb": 0.9,
-      "loudness": -22.9,
-      "sha": "1f5dfd0b9a20"
+    "音效/entity.arrow.hit.2": {
+      "duration": 0.75,
+      "peakDb": -0.1,
+      "loudness": -26.2,
+      "sha": "fa7acce9893c"
     },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
@@ -58,17 +76,17 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.hurt.1": {
-      "duration": 3,
-      "peakDb": -1.8,
-      "loudness": -16.5,
-      "sha": "3b5c72ff37d8"
+    "音效/entity.warden.hurt.4": {
+      "duration": 2.441104,
+      "peakDb": -1.7,
+      "loudness": -18.7,
+      "sha": "3bd28143b3ad"
     },
-    "音效/entity.warden.roar.2": {
+    "音效/entity.warden.roar.4": {
       "duration": 3.274729,
       "peakDb": -0.3,
-      "loudness": -16.9,
-      "sha": "93cdf2bb795d"
+      "loudness": -15.9,
+      "sha": "c8f11ff17248"
     },
     "音效/entity.warden.sniff.1": {
       "duration": 2.891979,
@@ -101,6 +119,22 @@ const soundTable: SoundTable = {
       "sha": "49819c09493e"
     }
   },
-  "lines": {}
+  "lines": {
+    "7-刘心忠-你射它干什么": {
+      "voice": "配音/7-刘心忠-你射它干什么",
+      "mouthOpen": 0,
+      "duration": 1.068
+    },
+    "7-黄叛-先拿下他": {
+      "voice": "配音/7-黄叛-先拿下他",
+      "mouthOpen": 0,
+      "duration": 1.068
+    },
+    "7-黄叛-我射的是他": {
+      "voice": "配音/7-黄叛-我射的是他",
+      "mouthOpen": 0,
+      "duration": 1.056521
+    }
+  }
 };
 export default soundTable;

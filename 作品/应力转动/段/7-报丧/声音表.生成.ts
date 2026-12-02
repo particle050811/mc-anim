@@ -4,11 +4,29 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/ambient.cave.12": {
-      "duration": 2.4,
-      "peakDb": -5.4,
-      "loudness": -20.4,
-      "sha": "255f98ac90fc"
+    "配音/7-刘心忠-渣都不剩": {
+      "duration": 1.973708,
+      "peakDb": -1.5,
+      "loudness": -18.2,
+      "sha": "f220d7eca4eb"
+    },
+    "配音/7-李樱-报丧": {
+      "duration": 2.054979,
+      "peakDb": -5.7,
+      "loudness": -18,
+      "sha": "0d6a7b7bf361"
+    },
+    "配音/7-黄叛-死了": {
+      "duration": 0.568896,
+      "peakDb": -1.5,
+      "loudness": -18.9,
+      "sha": "affe14a94824"
+    },
+    "音效/ambient.cave.15": {
+      "duration": 7.573333,
+      "peakDb": -4.8,
+      "loudness": -21.2,
+      "sha": "35a5b629f718"
     },
     "音效/block.amethyst_block.break.1": {
       "duration": 1.237729,
@@ -34,11 +52,11 @@ const soundTable: SoundTable = {
       "loudness": -24.3,
       "sha": "fdf089a3962c"
     },
-    "音效/block.chest.close.2": {
-      "duration": 0.631375,
+    "音效/block.chest.close.3": {
+      "duration": 0.623667,
       "peakDb": 0,
-      "loudness": -16.5,
-      "sha": "08c2e383401f"
+      "loudness": -18.4,
+      "sha": "b54ef7661015"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -166,11 +184,11 @@ const soundTable: SoundTable = {
       "loudness": -17.7,
       "sha": "58ec8b9d6c81"
     },
-    "音效/block.sculk_shrieker.shriek.4": {
-      "duration": 6.493375,
-      "peakDb": -2.3,
-      "loudness": -16.8,
-      "sha": "38828b02caa7"
+    "音效/block.sculk_shrieker.shriek.1": {
+      "duration": 6.484146,
+      "peakDb": -1.7,
+      "loudness": -17.9,
+      "sha": "c37d06dbd69b"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -268,17 +286,17 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
-    "音效/efn.whoosh_heavy_2": {
-      "duration": 1.3,
-      "peakDb": -7.8,
-      "loudness": -23.8,
-      "sha": "1207a2cc64fa"
+    "音效/efn.whoosh_heavy_3": {
+      "duration": 0.8,
+      "peakDb": -7.9,
+      "loudness": -26,
+      "sha": "c280a0b86fdb"
     },
-    "音效/entity.arrow.hit.4": {
-      "duration": 1,
-      "peakDb": 0.9,
-      "loudness": -22.9,
-      "sha": "1f5dfd0b9a20"
+    "音效/entity.arrow.hit.2": {
+      "duration": 0.75,
+      "peakDb": -0.1,
+      "loudness": -26.2,
+      "sha": "fa7acce9893c"
     },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
@@ -328,29 +346,23 @@ const soundTable: SoundTable = {
       "loudness": -15.2,
       "sha": "475c1c2a986a"
     },
-    "音效/entity.warden.angry.1": {
-      "duration": 3.883458,
-      "peakDb": -6.5,
+    "音效/entity.warden.angry.5": {
+      "duration": 4.106042,
+      "peakDb": -6.7,
       "loudness": -21.7,
-      "sha": "6fff5dbd6bb8"
+      "sha": "6d6a95c28b7c"
     },
-    "音效/entity.warden.angry.2": {
-      "duration": 4.065854,
-      "peakDb": -7.2,
-      "loudness": -23.5,
-      "sha": "b3f615b54fb0"
+    "音效/entity.warden.angry.6": {
+      "duration": 4.351958,
+      "peakDb": -8.1,
+      "loudness": -22.5,
+      "sha": "e37b35e400b2"
     },
     "音效/entity.warden.attack_impact.1": {
       "duration": 0.906604,
       "peakDb": -5.5,
       "loudness": -22.5,
       "sha": "e67f8b6cacb4"
-    },
-    "音效/entity.warden.attack_impact.2": {
-      "duration": 1.067125,
-      "peakDb": 0.2,
-      "loudness": -23.2,
-      "sha": "dbc24cf14297"
     },
     "音效/entity.warden.emerge": {
       "duration": 8.526063,
@@ -382,23 +394,23 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.hurt.1": {
-      "duration": 3,
-      "peakDb": -1.8,
-      "loudness": -16.5,
-      "sha": "3b5c72ff37d8"
+    "音效/entity.warden.hurt.2": {
+      "duration": 2.534958,
+      "peakDb": -1.3,
+      "loudness": -17.4,
+      "sha": "3626ff733503"
     },
-    "音效/entity.warden.hurt.3": {
-      "duration": 2.763063,
-      "peakDb": -1.8,
-      "loudness": -16.6,
-      "sha": "8da114446a8c"
+    "音效/entity.warden.hurt.4": {
+      "duration": 2.441104,
+      "peakDb": -1.7,
+      "loudness": -18.7,
+      "sha": "3bd28143b3ad"
     },
-    "音效/entity.warden.roar.2": {
+    "音效/entity.warden.roar.4": {
       "duration": 3.274729,
       "peakDb": -0.3,
-      "loudness": -16.9,
-      "sha": "93cdf2bb795d"
+      "loudness": -15.9,
+      "sha": "c8f11ff17248"
     },
     "音效/entity.warden.sniff.1": {
       "duration": 2.891979,
@@ -430,6 +442,12 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "08ce7a4aca9b"
     },
+    "音效/entity.warden.step.2": {
+      "duration": 1.069875,
+      "peakDb": -11.9,
+      "loudness": -33.7,
+      "sha": "506a76d8cf0d"
+    },
     "音效/entity.warden.step.3": {
       "duration": 1.353188,
       "peakDb": -13.1,
@@ -442,11 +460,11 @@ const soundTable: SoundTable = {
       "loudness": -32.4,
       "sha": "0eb725480f14"
     },
-    "音效/entity.warden.tendril_clicks.2": {
-      "duration": 1.448896,
-      "peakDb": -3.5,
-      "loudness": -19.4,
-      "sha": "cd05b445dea7"
+    "音效/entity.warden.tendril_clicks.3": {
+      "duration": 0.943896,
+      "peakDb": -1.6,
+      "loudness": -17.8,
+      "sha": "3003e277b377"
     },
     "音效/entity.zombie.attack_iron_door.1": {
       "duration": 0.75,
@@ -503,6 +521,22 @@ const soundTable: SoundTable = {
       "sha": "49819c09493e"
     }
   },
-  "lines": {}
+  "lines": {
+    "7-刘心忠-渣都不剩": {
+      "voice": "配音/7-刘心忠-渣都不剩",
+      "mouthOpen": 0,
+      "duration": 1.973708
+    },
+    "7-李樱-报丧": {
+      "voice": "配音/7-李樱-报丧",
+      "mouthOpen": 0,
+      "duration": 2.054979
+    },
+    "7-黄叛-死了": {
+      "voice": "配音/7-黄叛-死了",
+      "mouthOpen": 0,
+      "duration": 0.568896
+    }
+  }
 };
 export default soundTable;

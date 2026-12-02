@@ -38,14 +38,14 @@ import sound32 from "asset:音效/entity.generic.explode.2";
 import sound33 from "asset:音效/entity.illusioner.prepare_mirror";
 import sound34 from "asset:音效/entity.lightning_bolt.thunder.3";
 import sound35 from "asset:音效/entity.player.attack.crit.3";
-import sound36 from "asset:音效/entity.warden.attack_impact.1";
-import sound37 from "asset:音效/entity.warden.attack_impact.2";
+import sound36 from "asset:音效/entity.warden.angry.5";
+import sound37 from "asset:音效/entity.warden.attack_impact.1";
 import sound38 from "asset:音效/entity.warden.heartbeat.1";
 import sound39 from "asset:音效/entity.warden.heartbeat.2";
 import sound40 from "asset:音效/entity.warden.heartbeat.3";
 import sound41 from "asset:音效/entity.warden.heartbeat.4";
 import sound42 from "asset:音效/entity.warden.step.1";
-import sound43 from "asset:音效/entity.warden.step.3";
+import sound43 from "asset:音效/entity.warden.step.2";
 import sound44 from "asset:音效/entity.warden.step.4";
 import sound45 from "asset:音效/entity.zombie.attack_iron_door.1";
 import sound46 from "asset:音效/epicfight.sfx.slam_light";
@@ -91,14 +91,14 @@ const soundUrl: SoundUrl = {
     "音效/entity.illusioner.prepare_mirror": sound33,
     "音效/entity.lightning_bolt.thunder.3": sound34,
     "音效/entity.player.attack.crit.3": sound35,
-    "音效/entity.warden.attack_impact.1": sound36,
-    "音效/entity.warden.attack_impact.2": sound37,
+    "音效/entity.warden.angry.5": sound36,
+    "音效/entity.warden.attack_impact.1": sound37,
     "音效/entity.warden.heartbeat.1": sound38,
     "音效/entity.warden.heartbeat.2": sound39,
     "音效/entity.warden.heartbeat.3": sound40,
     "音效/entity.warden.heartbeat.4": sound41,
     "音效/entity.warden.step.1": sound42,
-    "音效/entity.warden.step.3": sound43,
+    "音效/entity.warden.step.2": sound43,
     "音效/entity.warden.step.4": sound44,
     "音效/entity.zombie.attack_iron_door.1": sound45,
     "音效/epicfight.sfx.slam_light": sound46,

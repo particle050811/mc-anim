@@ -4,6 +4,12 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "配音/6-李樱-不是保护": {
+      "duration": 0.92,
+      "peakDb": -5.3,
+      "loudness": -18,
+      "sha": "0a4f45550258"
+    },
     "音效/ambient.cave.2": {
       "duration": 6.97585,
       "peakDb": -8.6,
@@ -59,6 +65,12 @@ const soundTable: SoundTable = {
       "sha": "0f51f0fd6647"
     }
   },
-  "lines": {}
+  "lines": {
+    "6-李樱-不是保护": {
+      "voice": "配音/6-李樱-不是保护",
+      "mouthOpen": 0,
+      "duration": 0.92
+    }
+  }
 };
 export default soundTable;

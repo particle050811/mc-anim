@@ -4,6 +4,18 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "配音/6-刘心忠-别乱射": {
+      "duration": 2.995,
+      "peakDb": -2.4,
+      "loudness": -18,
+      "sha": "3366631e07a1"
+    },
+    "配音/6-黄叛-上来正好": {
+      "duration": 1.811,
+      "peakDb": -2.9,
+      "loudness": -18,
+      "sha": "bee4e0e9bcbf"
+    },
     "音效/ambient.cave.10": {
       "duration": 2.5,
       "peakDb": -14.6,
@@ -155,6 +167,17 @@ const soundTable: SoundTable = {
       "sha": "01ac7273dbd1"
     }
   },
-  "lines": {}
+  "lines": {
+    "6-刘心忠-别乱射": {
+      "voice": "配音/6-刘心忠-别乱射",
+      "mouthOpen": 0,
+      "duration": 2.995
+    },
+    "6-黄叛-上来正好": {
+      "voice": "配音/6-黄叛-上来正好",
+      "mouthOpen": 0,
+      "duration": 1.811
+    }
+  }
 };
 export default soundTable;

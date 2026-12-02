@@ -21,3 +21,5 @@ export const sceneEvents = (scene: SceneKey): Record<string, EventDef> => {
   return out;
 };
 export const sceneDuration = (scene: SceneKey) => round6(sceneSpans[scene].end - sceneSpans[scene].start);
+/** 在这一段开口的台词 id（段.ts 的声音回调拿去 说）；台词都说在段里，不跨段 */
+export const segLines = (key: string) => allLines.filter((l) => l.seg === key).map((l) => l.id);
