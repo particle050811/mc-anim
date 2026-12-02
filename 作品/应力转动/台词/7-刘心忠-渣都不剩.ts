@@ -1,4 +1,4 @@
-// 由 anim voice 生成（校验 c68cefdcce2e），别手改：改 作品的 台词.toml 后跑 anim voice lip 7-刘心忠-渣都不剩（换配音跑 anim voice use）。
+// 由 anim voice 生成（校验 0b4005e0cf10），别手改：改 作品的 台词.toml 后跑 anim voice lip 7-刘心忠-渣都不剩（换配音跑 anim voice use）。
 import type { LineSentence } from '@engine/audio/台词句.ts';
 
 const sentence: LineSentence = {
@@ -6,7 +6,7 @@ const sentence: LineSentence = {
   "character": "刘心忠",
   "spoken": "正面吃了那一下，渣都不剩。",
   "voice": "配音/7-刘心忠-渣都不剩",
-  "finishedSha": "f220d7eca4eb",
+  "finishedSha": "b903c4b116f8",
   "mouthOpen": 0,
   "有声长": 1.974,
   "duration": 1.974,

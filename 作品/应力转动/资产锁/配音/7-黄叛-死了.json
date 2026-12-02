@@ -1,9 +1,9 @@
 {
   "duration": 0.568896,
   "lib": "store",
-  "loudness": -18.9,
-  "peakDb": -1.5,
-  "sha256": "affe14a948246973e8c3485b2c9bc9d1c150014f5cacd500aa976dd913a2e70d",
+  "loudness": -18,
+  "peakDb": -3.7,
+  "sha256": "f3d1f1baf68ab8d513617958250e5582f2d71cd245c730667c33173247049f92",
   "size": 54692,
   "suffix": ".wav"
 }
