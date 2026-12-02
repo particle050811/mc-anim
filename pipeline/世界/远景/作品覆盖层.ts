@@ -8,6 +8,7 @@ import { codeRoot } from '../../环境/路径.ts';
 import { workRoot, workName } from '../../环境/作品.ts';
 import { dataRoot, draftRoot } from '../../环境/配置.ts';
 import { readTerrainEdits } from '../作品地形改动.ts';
+import { packWorld } from '../声明.ts';
 import { readAssetLock, resolveAsset } from '../../资产/资产锁.ts';
 import { readStructureCompact } from '../编辑/结构.ts';
 import { pasteBounds, pasteStructure, sectionHitsBounds, type HeldSection } from './贴结构.ts';
@@ -83,9 +84,9 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
     }
     const pastedKeys = new Set<string>();
     for (const p of structures) {
-      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held, p);
+      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held, packWorld(base)?.visible.fillBlock ?? 'minecraft:stone', p);
       r.sections.forEach((k) => pastedKeys.add(k));
-      console.log(`贴结构 ${p.name}：${r.blocks} 块，各级变了 ${r.changed.join('、')} 格，${r.sections.length} 个区段（${r.grown} 个往上扩）${r.keptUnknown ? `；${r.keptUnknown} 个粗格的子格有没存的，留原样` : ''}`);
+      console.log(`贴结构 ${p.name}：${r.blocks} 块${r.buried ? `（${r.buried} 块整格不透明的埋在区段 k底 以下，跳过）` : ''}，各级变了 ${r.changed.join('、')} 格，${r.sections.length} 个区段（${r.grown} 个往上扩${r.lowered ? `、${r.lowered} 个往下扩` : ''}）${r.keptUnknown ? `；${r.keptUnknown} 个粗格的子格有没存的，留原样` : ''}`);
     }
     for (const { file, items } of perFile) {
       const replacements: { id: SectionId; bytes: Uint8Array }[] = [];
