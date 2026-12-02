@@ -32,7 +32,9 @@ const openPool = () => {
   return workers;
 };
 
-// 交给下一个工人（轮流派；区段大小差不多，不按忙闲挑）
+/** 先把工人开起来：每个工人开头要载方块表（约 1 秒），等第一件区段到了再开，区段要干等这 1 秒 */
+export const warmMeshPool = () => void openPool();
+// 交给下一个工人（轮流派，不按忙闲挑：12-02 试过主线程排队、谁闲给谁，2-开盘、6-斩娜迦 的首帧交替各测四轮没有稳定差别，首帧卡在区段和建 three 网格上）
 const send = (job: MeshJob, transfers: ArrayBuffer[]): Promise<Reply> => {
   const ws = openPool();
   const worker = ws[nextWorker++ % ws.length];
