@@ -7,6 +7,10 @@ import { screenTime, type Beat, type BlockPos, type BreakDef, type HitEvent, typ
 import { beat as b01 } from './01-古城无声.ts';
 import { beat as b02 } from './02-追兵落城.ts';
 import { beat as b03 } from './03-风矢借道.ts';
+import { beat as b04 } from './04-破墙追击.ts';
+import { beat as b05 } from './05-拆恼鬼.ts';
+import { beat as b06 } from './06-迫击炮.ts';
+import { beat as b07 } from './07-第四声.ts';
 
 // 还没排的段先放一个空镜（不进成片前都会换掉）
 const placeholder = (key: SegKey): Beat => {
@@ -20,7 +24,7 @@ const placeholder = (key: SegKey): Beat => {
   };
 };
 
-const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03 };
+const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03, [b04.key]: b04, [b05.key]: b05, [b06.key]: b06, [b07.key]: b07 };
 export const beats: Readonly<Record<SegKey, Beat>> = Object.fromEntries(segmentPlan.map((s) => [s.key, authored[s.key] ?? placeholder(s.key)])) as Record<SegKey, Beat>;
 for (const s of segmentPlan) if (beats[s.key].key !== s.key) throw new Error(`段 ${s.key} 挂的戏是 ${beats[s.key].key}`);
 
@@ -39,6 +43,7 @@ export const allHits: Placed<HitEvent>[] = collect((b) => b.hits);
 export const allBreaks: Placed<BreakDef>[] = collect((b) => b.breaks);
 export const allShrieks: Placed<ShriekDef>[] = collect((b) => b.shrieks);
 export const allPulses: Placed<PulseDef>[] = collect((b) => b.pulses);
+export const allDeaths = collect((b) => b.deaths);
 export const allChests = segmentPlan.flatMap((s) =>
   (beats[s.key].chests ?? []).map((c) => ({ chestId: c.chestId, open: storyOf(s.key, c.open), close: c.close === undefined ? undefined : storyOf(s.key, c.close), seg: s.key as SegKey })),
 );
