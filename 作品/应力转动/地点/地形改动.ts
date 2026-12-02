@@ -23,7 +23,7 @@ export const terrainEdits: {
   pack: string;
   digBoxes: LandmarkCutout[];
   flattenAreas: FlattenArea[];
-  structures?: { name: string; file: string; at: [number, number, number] }[];
+  structures?: { name: string; file: string; at: [number, number, number]; seedAt?: [number, number, number] }[];
 }[] = [
   { name: '基地小岛', pack: overworldPackName, digBoxes: baseIslandDigBoxes, flattenAreas: [] },
   { name: '边城（竖井、古城挖框在整平罩里，见上）', pack: overworldPackName, digBoxes: [], flattenAreas: borderTownFlatten() },
@@ -32,6 +32,7 @@ export const terrainEdits: {
     pack: '暮色放大-1752',
     digBoxes: allCutouts,
     flattenAreas: allFlattens,
-    structures: [{ name: '终焉高原城堡', file: 'asset:数据/场景/终焉高原城堡/方块', at: [castleBlocksMin[0] + castleShift[0], castleBlocksMin[1] + castleShift[1], castleBlocksMin[2] + castleShift[2]] }],
+    // seedAt：随机模型（符文砖、屋顶瓦……）照片场存档里的原坐标挑，和叠画网格时看到的一样（用户看过的为准）
+    structures: [{ name: '终焉高原城堡', file: 'asset:数据/场景/终焉高原城堡/方块', at: [castleBlocksMin[0] + castleShift[0], castleBlocksMin[1] + castleShift[1], castleBlocksMin[2] + castleShift[2]], seedAt: [...castleBlocksMin] }],
   },
 ];

@@ -224,112 +224,112 @@
       }
     },
     "暮色放大-1752-应力转动-覆盖层": {
-      "version": "eb66f084c5d7",
+      "version": "7f20fe3e7403",
       "source": "暮色放大-1752@876f8af20059 + 应力转动/地点/地形改动.ts",
       "visibility": "发布",
       "license": "LicenseRef-Minecraft-Derived",
-      "manifestSha256": "e0ca7d0788a39f9c495e1047558d4e60fa6830107bc483178d54b51f671f9619",
+      "manifestSha256": "b1877ec02052ac2f3ef80ae32d5c6ff8f2212f747a982d3f5eced7065dd1f921",
       "fileCount": 9,
-      "size": 1533958,
+      "size": 1581580,
       "trimmed": {
-        "version": "5360fdfef9a5",
-        "from": "eb66f084c5d7",
+        "version": "dab4f573f6a8",
+        "from": "7f20fe3e7403",
         "method": "作品覆盖层：只留底包正式版保留的受影响区段",
         "keepSha256": "666a17164524d7df116cf0e7ebc0752ecfee51815cf5e0a676d13f0a99311566",
-        "manifestSha256": "8dfa11187e9be5e8b02910da1127c0dc095b0c2ae18959b0720adb3784b53382",
+        "manifestSha256": "a31a7ccb03a3f5b5fe5924feb3ae60d352183582142148b35198d571df2fb3d1",
         "fileCount": 11,
-        "size": 1351195
+        "size": 1398817
       },
       "policyFrom": "暮色放大-1752",
       "policies": {
         "2": {
-          "version": "092e396064ce",
+          "version": "06528e7c7e0b",
           "source": "暮色放大-1752@8d2b7cbb6341 + 应力转动/地点/地形改动.ts",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "d47743476f478d4d4cc6bc63918c6e78e195011a832149f209b85888dedb7bf4",
+          "manifestSha256": "ec2bf43e85a1e0697e02c040c04b5ae3742ad47b47bc8a55e863d1a3bbee2f80",
           "fileCount": 9,
-          "size": 1399878,
+          "size": 1447449,
           "trimmed": {
-            "version": "c0ac6cd4533e",
-            "from": "092e396064ce",
+            "version": "db9ef6bcb0e0",
+            "from": "06528e7c7e0b",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "666a17164524d7df116cf0e7ebc0752ecfee51815cf5e0a676d13f0a99311566",
-            "manifestSha256": "fa6c1a7f75f62413d25d95929203483c099891827882aea016a8e13271b95a8a",
+            "manifestSha256": "206e66b1b4cf6a6b13dc5390fb0efd18d29e9ff14ab255ec3d893fee419fa591",
             "fileCount": 11,
-            "size": 1217133
+            "size": 1264704
           }
         },
         "3": {
-          "version": "629733dbaa0b",
+          "version": "abca8c56a389",
           "source": "暮色放大-1752@9097e2939726 + 应力转动/地点/地形改动.ts",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "1444c75d52bd0746e643091c8eff244c832d57eda8fc5d1e60e7520f95ae1136",
+          "manifestSha256": "b26ffacb04357d30e8969b6ed5fa60cb26253e11e9ce0ac719c181840f2b08d9",
           "fileCount": 9,
-          "size": 1461596,
+          "size": 1509204,
           "trimmed": {
-            "version": "719c5739a621",
-            "from": "629733dbaa0b",
+            "version": "dd9655a6416e",
+            "from": "abca8c56a389",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "666a17164524d7df116cf0e7ebc0752ecfee51815cf5e0a676d13f0a99311566",
-            "manifestSha256": "9a6d636e3d5c81d0c72e6998045c9e339a1c5e87a65277d88027a174f8032bf2",
+            "manifestSha256": "210b36c0ff0cf6025f5e624a4d7b9c647719c24c94712104dba6c0487737bfb4",
             "fileCount": 11,
-            "size": 1278858
+            "size": 1326466
           }
         },
         "4": {
-          "version": "ea7a83f7de89",
+          "version": "e907c09d71cb",
           "source": "暮色放大-1752@b9a705f4e1c8 + 应力转动/地点/地形改动.ts",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "aac26ec4f09b32ea1870ad657132df54f55418ab7d166468d9bdb1889c8c17a0",
+          "manifestSha256": "19ec19a414d003dd678ecfa3cac4f1c52b9321d4ce9c3306f4dcc50e4d3ef45f",
           "fileCount": 9,
-          "size": 1504088,
+          "size": 1551726,
           "trimmed": {
-            "version": "958ac0a6cd35",
-            "from": "ea7a83f7de89",
+            "version": "2a56bcd693f3",
+            "from": "e907c09d71cb",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "666a17164524d7df116cf0e7ebc0752ecfee51815cf5e0a676d13f0a99311566",
-            "manifestSha256": "eef70ea005719673d887b5827e7b9a2ebfbb71fd0b0121764c5534db6b52bfb9",
+            "manifestSha256": "83d91198d0c0623d8b9eac05ee46bc4fbb493014e25fc2b96d77640b69052192",
             "fileCount": 11,
-            "size": 1320845
+            "size": 1368483
           }
         },
         "5": {
-          "version": "8aa510516364",
+          "version": "08378ae3c5e9",
           "source": "暮色放大-1752@141e23256512 + 应力转动/地点/地形改动.ts",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "5281f5f1621a80f6336eb6d8bc05e199b6640cf951cb3fb1f58e407fd37c9418",
+          "manifestSha256": "571f10d98a2677d4110f8c4c80d9ee67091736f4e58cf3afb4a179325bd52435",
           "fileCount": 9,
-          "size": 1531490,
+          "size": 1579138,
           "trimmed": {
-            "version": "b202df7e1c25",
-            "from": "8aa510516364",
+            "version": "7045c33689f7",
+            "from": "08378ae3c5e9",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "666a17164524d7df116cf0e7ebc0752ecfee51815cf5e0a676d13f0a99311566",
-            "manifestSha256": "aec3c1d0599926e0b168411e9b8e4fa45ff812cd9d829f72197f40375cbaa040",
+            "manifestSha256": "32c9cd31ccd09892c50ab8652e8db3ab29a94270279055a5f2c9e598be5e2161",
             "fileCount": 11,
-            "size": 1348245
+            "size": 1395893
           }
         },
         "copy": {
-          "version": "a00c922276d9",
+          "version": "6ddf1654b8ed",
           "source": "暮色放大-1752@e4ced76a1264 + 应力转动/地点/地形改动.ts",
           "visibility": "发布",
           "license": "LicenseRef-Minecraft-Derived",
-          "manifestSha256": "6a820ee2331006a715dfbb36718989d26be94073cbaaf2f81e7ff80e20ab3a9d",
+          "manifestSha256": "75ef37a064d4aa920528841b2ad66d807eef02bc25dcae0679e90eb9e8d226e6",
           "fileCount": 9,
-          "size": 1525269,
+          "size": 1572856,
           "trimmed": {
-            "version": "cec0d5dc1f13",
-            "from": "a00c922276d9",
+            "version": "141dacd88fd3",
+            "from": "6ddf1654b8ed",
             "method": "作品覆盖层：只留底包正式版保留的受影响区段",
             "keepSha256": "666a17164524d7df116cf0e7ebc0752ecfee51815cf5e0a676d13f0a99311566",
-            "manifestSha256": "24dcc38d1076f86f0d9088884c230c09f6e1728c1c3448d1bab5006525c6a218",
+            "manifestSha256": "41e565de08a1a29fd815e9538ac0793bcf66b1d84869528a4a6edd55f70b1550",
             "fileCount": 11,
-            "size": 1342677
+            "size": 1390264
           }
         }
       }
