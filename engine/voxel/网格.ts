@@ -12,7 +12,13 @@
 // - 贪心合并：同一平面上挨着的整格面，贴图、叠加层、染色、类别、在格子里的深度、面内 UV 映射都一样的，按行扫再往下一行并成长方形（ScanMesher2D），uv 跟着拉长、贴图按格平铺（着色器里取 fract）。
 // - 按朝向分组：+x -x +y -y +z -z、「不沿轴」（花草的十字面）、「两面沿轴」（花草里两面画的沿轴面，见下）八组，再加 +x -x +y -y 四组裙边，
 //   画的时候背对镜头的整组不画（Voxy 按区段、按朝向剔除）；后两组哪边都看得见，总画。
-// - 按材质分：实心、镂空（第 0 级的树叶等）、实心树叶（粗级）、水、花草（不挡光的小东西，屏幕 AO 里不挡也不压，见 lib/体素/材质.ts）。
+// - 按材质分：实心、镂空（第 0 级的树叶等）、实心树叶（粗级）、水、花草（不挡光的小东西，屏幕 AO 里不挡也不压，见 lib/体素/材质.ts）、半透明（渲染层 2：冰、染色玻璃、暮色力场，
+//   照水逐网格画、不写深度；同种的挨着不画，照游戏 HalfTransparentBlock 的 skipRendering：只比方块、不比属性，不同种的半透明方块之间照画）。
+//   面表的明暗字段标了满亮的（模型 forge_data block_light 15）不受光照，顶点「两面」那格记 1（只有半透明材质认，lib/体素/材质.ts）。
+// - 暮色力场（条件面，sourcing/extract/关键帧方块.py 的 FF_EXTRA）：板、端帽导表时按状态定好；斜角板要不要、相邻力场之间的面剔不剔照暮色
+//   ForceFieldModel 当场算：斜角连着 = 两个方向都连 且 cornerConnects（任一边的邻居是整格方块或同向连着的力场，整格不透明当 isFaceSturdy）；
+//   连着的那块（板、斜角）朝 s 的面，s 那边的邻居是力场、且它连着这块按 s 的轴镜像过去的方向，就不画（skipRender）。
+//   力场之间不用上面的同种剔面（ForceFieldBlock 直接继承 Block）。邻居的连接要再往外看一格，区段边上看不到的当没有。
 // - 花草两面画（用户 11-16 定做，照 Linker「Blender 精简」的「植被 · 双面」）：方块模型里同一张面片正反各一张面（草的十字面、海草的四片），
 //   只出一张，花草材质两面都画（`twoSidedTable`）。背面贴图原来多半是左右镜像的，顶点里记着，着色器在背面把 u 翻回去；
 //   没配对的面照旧单面，着色器在背面丢掉。法线、光照、阴影不用另管：体素材质平面着色、法线按屏幕导数算，总朝镜头；花草不投影。
@@ -36,7 +42,7 @@ import type { VoxelGrid, PaletteEntry } from './生成.ts';
 // 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
 // 面按朝向排好：段[g]～段[g + 1] 是第 g 组（+x -x +y -y +z -z 不沿轴 两面沿轴，再是 +x -x +y -y 的裙边，见文件头）
 export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[] };
-export type SectionMesh = { 实心: FaceGroup; 镂空: FaceGroup; 实心树叶: FaceGroup; 水: FaceGroup; 花草: FaceGroup; shadowPlanes: FaceGroup; faceCount: number };
+export type SectionMesh = { 实心: FaceGroup; 镂空: FaceGroup; 实心树叶: FaceGroup; 水: FaceGroup; 花草: FaceGroup; 半透明: FaceGroup; shadowPlanes: FaceGroup; faceCount: number };
 // 区段一侧的边列（拼缝用，见文件头）：vox[k * len + t]，t 沿着边走（朝 ±x 的沿 y，朝 ±y 的沿 x）；at = 这一列在核心里的下标（横着那个轴）。
 // inner 是往里一列（同排法）：边列上「剔面方向朝里」的面要它剔，同一格同一朝向几张面谁留下（见 buildSeamMesh）也要它定。
 // 色板只留这四条边用到的（四条共用一份），raise 是边列的海底层（没有是 null）
@@ -73,6 +79,18 @@ export const skirtGroupStart = 8; // 第 裙边起 + d 组是朝 d（0～3：+x 
 export const uvScale = 16;
 export const shadowPlaneCells = 32; // 挡光面的间隔（格），见文件头
 const shadowOnly = 5; // 挡光面在第几套面组（前五套是五种材质）
+const translucentSet = 6; // 半透明在第几套（排在挡光面后面，前六套的号不动）
+// 暮色力场的方向（照 ExtraDirection 的顺序：下 上 北 南 西 东，再是 12 个斜角），见文件头
+// 六个基本方向在格子里的步子：[di, dj, dk]（场景 +y 是北）；斜角 = 哪两个基本方向；镜像[轴][方向]（轴 0 X 西东、1 Y 下上、2 Z 北南）
+const ffStep = [[0, 0, -1], [0, 0, 1], [0, 1, 0], [0, -1, 0], [-1, 0, 0], [1, 0, 0]] as const;
+const ffCornerDirs = [[0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3], [1, 4], [1, 5], [2, 4], [2, 5], [3, 4], [3, 5]] as const;
+const ffMirror = [
+  [0, 1, 2, 3, 5, 4, 6, 7, 9, 8, 10, 11, 13, 12, 15, 14, 17, 16],
+  [1, 0, 2, 3, 4, 5, 10, 11, 12, 13, 6, 7, 8, 9, 14, 15, 16, 17],
+  [0, 1, 3, 2, 4, 5, 7, 6, 8, 9, 11, 10, 12, 13, 16, 17, 14, 15],
+] as const;
+const ffAxis = [1, 1, 2, 2, 0, 0]; // 基本方向在哪个轴
+const sceneDirToFf = [5, 4, 2, 3, 1, 0]; // 场景朝向（+x -x +y -y +z -z）→ 基本方向号
 
 class FaceBuffer {
   // 贴图发光（方块表的 textureGlow），写进第 4 个颜色字节
@@ -141,11 +159,35 @@ const packFaceGroup = (bs: FaceBuffer[]): FaceGroup => {
 
 // 按一张方块表建出网格函数（单测传小表）；下面这些按体素值记的缓存跟着表走。模块导出的 buildSectionMesh 用默认方块表
 export const sectionMesher = (table: BlockTable) => {
-  const { voxelFromState, faceTable: FACES, textureGlow } = table;
+  const { voxelFromState, faceTable: FACES, textureGlow, blockNames } = table;
   const { full: FULL, leaf: LEAF, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT } = table.blockProps;
 
   // 和 `keyGrid` 一样只作同步调用的暂存区；合组仍复制到独立数组，后续区段不会覆盖已返回的网格。保留各组的容量，省掉每个区段重新分配的开销。
-  const bufferSets = Array.from({ length: 6 }, () => Array.from({ length: groupCount }, () => new FaceBuffer(textureGlow)));
+  const bufferSets = Array.from({ length: 7 }, () => Array.from({ length: groupCount }, () => new FaceBuffer(textureGlow)));
+  // 半透明的同种剔面（见文件头）：体素值 → 方块（名字去掉属性）的号，0 = 还没算
+  const baseIds = new Map<string, number>();
+  const blockBaseCache = new Int32Array(FACES.length);
+  // 力场（条件面）：0 = 还没看，1 = 不是，2 + 连着的基本方向（6 位）= 是（板的面在 = 那个方向连着）
+  const ffCache = new Int16Array(FACES.length);
+  const ffInfo = (voxel: number) => {
+    if (ffCache[voxel]) return ffCache[voxel];
+    const faces = FACES[voxel];
+    let conditional = false, primary = 0;
+    for (let faceOff = 0; faceOff < faces.length; faceOff += faceStride) {
+      const code = faces[faceOff + 5] >> 2;
+      if (!code) continue;
+      conditional = true;
+      if ((code - 1) >> 1 < 6 && (code - 1) & 1) primary |= 1 << ((code - 1) >> 1);
+    }
+    return (ffCache[voxel] = conditional ? 2 + (primary << 1) : 1);
+  };
+  const blockBase = (voxel: number) => {
+    if (blockBaseCache[voxel]) return blockBaseCache[voxel];
+    const name = (blockNames[voxel - 1] ?? '').split('[')[0]!;
+    let id = baseIds.get(name);
+    if (id === undefined) baseIds.set(name, (id = baseIds.size + 1));
+    return (blockBaseCache[voxel] = id);
+  };
 
   // 台阶并色用的「另一面」（见 面组 的贴图）：朝 d 的面配的贴图号 + 4096 × 乘染色。侧面（d 0～3）配顶面，顶面（d 4）配第一个侧面，别的 65535
   // 体素号连续且方块表不变，用定长表替代每个输出面的 Map 查找；0 留给未计算，实际贴图号加一保存。
@@ -310,8 +352,37 @@ export const sectionMesher = (table: BlockTable) => {
     for (let i = 0; i < paletteSize; i++) {
       PV[i] = palette[i].v;
       const voxel = PV[i];
-      occlusionMask[i] = FULL[voxel] | (LEAF[voxel] << 1) | (CLS[voxel] === 3 ? 4 : 0);
+      occlusionMask[i] = FULL[voxel] | (LEAF[voxel] << 1) | (CLS[voxel] === 3 ? 4 : 0) | (CLS[voxel] === 2 ? 8 : 0);
     }
+    // 半透明只被同种的挡（遮挡掩码第 3 位只说「是半透明」，挡没挡再比方块）
+    const otherTranslucent = (nPi: number, voxel: number) => (occlusionMask[nPi] & 8) !== 0 && (ffInfo(voxel) > 1 || ffInfo(PV[nPi]) > 1 || blockBase(PV[nPi]) !== blockBase(voxel));
+    // 暮色力场（见文件头）：(i, j, k) 那格连着的方向（18 位，同 ExtraDirection）；不是力场或在格子外返回 -1
+    const ffAt = (i: number, j: number, k: number) => {
+      if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return -1;
+      const pi = vox[(k * ny + j) * nx + i];
+      return pi ? ffInfo(PV[pi]) : 1;
+    };
+    const ffExtra = (i: number, j: number, k: number) => {
+      const info = ffAt(i, j, k);
+      if (info < 2) return -1;
+      const primary = (info - 2) >> 1;
+      let m = primary;
+      // 斜角：两个方向都连，且 cornerConnects（任一边的邻居整格不透明，或是同向连着的力场）
+      const similar = (rel: number, sim: number) => {
+        const [di, dj, dk] = ffStep[rel]!;
+        const ni = i + di, nj = j + dj, nk = k + dk;
+        if (ni < 0 || nj < 0 || nk < 0 || ni >= nx || nj >= ny || nk >= nz) return false;
+        const pi = vox[(nk * ny + nj) * nx + ni];
+        if (!pi) return false;
+        const v = PV[pi], nInfo = ffInfo(v);
+        return FULL[v] === 1 || (nInfo > 1 && ((((nInfo - 2) >> 1) >> sim) & 1) === 1);
+      };
+      for (let c = 0; c < 12; c++) {
+        const [a, b] = ffCornerDirs[c]!;
+        if ((primary >> a) & 1 && (primary >> b) & 1 && (similar(a, b) || similar(b, a))) m |= 1 << (6 + c);
+      }
+      return m;
+    };
     // 这一块里用到的染色编号（合并的键里放编号，不放整个颜色）
     const tintIdx = new Int32Array(paletteSize).fill(-1);
     const tints: number[][] = [];
@@ -386,11 +457,13 @@ export const sectionMesher = (table: BlockTable) => {
           const faces = FACES[voxel];
           const nf = faces.length / faceStride;
           const twoSided = twoSidedCache[voxel] || buildTwoSided(voxel);
+          let cellExtra = -1; // 力场这一格连着的方向，用到才算
           const ti = tintIdx[pi];
           const cr = ti >= 0 ? palette[pi].c[0] : 255, cg = ti >= 0 ? palette[pi].c[1] : 255, cb = ti >= 0 ? palette[pi].c[2] : 255;
           const renderLayer = CLS[voxel];
-          const mi = renderLayer === 3 ? 3 : PLANT[voxel] ? 4 : leaf && solidLeaves ? 2 : renderLayer === 0 ? 0 : 1;
-          const cullMask = 1 | (solidLeaves && (leaf || FULL[voxel] === 1) ? 2 : 0) | (renderLayer === 3 ? 4 : 0);
+          // 半透明排在花草前面：染色玻璃板、力场不是整格、不挡光，也标了花草，照游戏仍是半透明层
+          const mi = renderLayer === 3 ? 3 : renderLayer === 2 ? translucentSet : PLANT[voxel] ? 4 : leaf && solidLeaves ? 2 : renderLayer === 0 ? 0 : 1;
+          const cullMask = 1 | (solidLeaves && (leaf || FULL[voxel] === 1) ? 2 : 0) | (renderLayer === 3 ? 4 : 0) | (renderLayer === 2 ? 8 : 0);
           // 拼缝的小格子横着只有一列：横向两边是真邻居（邻段边列、本段往里一列），只有沿边两头当哨兵
           const edgeDirs = ((i === nx - apron - 1 ? 1 : 0) | (i === apron ? 2 : 0) | (j === ny - apron - 1 ? 4 : 0) | (j === apron ? 8 : 0)) & ~seamCross;
           // 花草按位置水平偏移（OffsetType.XZ，±0.25 格）
@@ -406,13 +479,30 @@ export const sectionMesher = (table: BlockTable) => {
           // 拼缝：这格没有可能要出的面（或都靠邻居剔、邻居又挡住了）就整格跳过，同一格里谁留下也不用比了
           if (seam && !floorLift) {
             const kind = seamKind(voxel);
-            if (!(kind & (1 << seamSide)) || (!(kind & (16 << seamSide)) && occlusionMask[vox[idx + neighborOffset[seamSide]]] & cullMask)) continue;
+            const seamNb = vox[idx + neighborOffset[seamSide]];
+            if (!(kind & (1 << seamSide)) || (!(kind & (16 << seamSide)) && occlusionMask[seamNb] & cullMask && !((occlusionMask[seamNb] & cullMask) === 8 && otherTranslucent(seamNb, voxel)))) continue;
           }
           for (let face = 0; face < nf; face++) {
             const faceOff = face * faceStride;
             const dir = faces[faceOff], cullDir = faces[faceOff + 1];
             const side = twoSided[face];
             if (side < 0) continue;
+            // 暮色力场的条件面（见文件头）：斜角板看连没连；连着的那块朝 dir 的面，邻居力场连回来就不画
+            const fcode = faces[faceOff + 5] >> 2;
+            if (fcode) {
+              if (cellExtra < 0) cellExtra = Math.max(0, ffExtra(i, j, k));
+              const ed = (fcode - 1) >> 1, has = (cellExtra >> ed) & 1;
+              if (ed >= 6 && has !== ((fcode - 1) & 1)) continue;
+              if (has && dir < 6) {
+                const s0 = sceneDirToFf[dir]!, m = ffMirror[ffAxis[s0]!]![ed]!;
+                const [di, dj, dk] = ffStep[s0]!;
+                if (m !== ed) {
+                  const nExtra = ffExtra(i + di, j + dj, k + dk);
+                  if (nExtra >= 0 && (nExtra >> m) & 1) continue;
+                }
+              }
+            }
+            const unlit = (faces[faceOff + 5] >> 1) & 1;
             // 区段边（见文件头）：apron 当整格不透明的哨兵，不读它；边上朝外的单面（不管剔面方向）一律进裙边，剔面方向朝外的照哨兵算（朝外的也进裙边，不朝外的剔掉）。上下仍分别当空气、石头。
             // 两面画的（花草）哪边都看得见，不能进按朝向剔的裙边组，除非它本来就要靠邻居剔。
             // 拼缝照常建这一列的每张面（同一格同一朝向只留一张，谁留下要大家一起比），只出主网格放进裙边的和剔面方向朝 seamSide 的（要邻居才定得了的），别的记成不出
@@ -422,8 +512,9 @@ export const sectionMesher = (table: BlockTable) => {
             let faceSet = mi;
             if (cullDir < 6) {
               const sentinel = (edgeDirs & (1 << cullDir)) !== 0;
-              const nb = sentinel ? cullMask : cullDir === 5 && k === 0 ? belowMask : cullDir === 4 && k + 1 === nz ? 0 : occlusionMask[vox[idx + neighborOffset[cullDir]]];
-              if (nb & cullMask) {
+              const inside = !sentinel && !(cullDir === 5 && k === 0) && !(cullDir === 4 && k + 1 === nz);
+              const nb = sentinel ? cullMask : !inside ? (cullDir === 5 ? belowMask : 0) : occlusionMask[vox[idx + neighborOffset[cullDir]]];
+              if (nb & cullMask && !(inside && (nb & cullMask) === 8 && otherTranslucent(vox[idx + neighborOffset[cullDir]], voxel))) {
                 // 被哨兵挡住的：朝外的留在裙边，不朝外的剔掉
                 if (sentinel) { if (dir !== cullDir || seam) continue; }
                 // 挡光线上被剔的面（区段里的竖线，同区段边上的裙边那样）只进挡光面；水、花草不投影
@@ -437,7 +528,7 @@ export const sectionMesher = (table: BlockTable) => {
             const t1 = faceSet === shadowOnly || faces[faceOff + 3] < 0 ? 65535 : faces[faceOff + 3];
             const dz = plantLift || (floorLift && dir === 4 ? floorLift : 0);
             // 能合并的：整格面、不偏移
-            if (faces[faceOff + 29] && !dx && !dy && !dz) {
+            if (faces[faceOff + 29] && !dx && !dy && !dz && faces[faceOff + 5] < 2) {
               const uCell = dir < 2 ? j - apron : i - apron;
               const rowInDir = dir < 2 ? (i - apron) * nz + k : dir < 4 ? (j - apron) * nz + k : k * Nj + j - apron;
               const cell = dirBase[dir] + rowInDir * (dir < 2 ? Nj : Ni) + uCell;
@@ -464,7 +555,7 @@ export const sectionMesher = (table: BlockTable) => {
               uv[corner * 2 + 1] = faces[faceOff + 19 + srcCorner * 2];
             }
             if (faceSet === shadowOnly) bufs[shadowOnly][dir].push(corners, uv, 0, 65535, 255, 255, 255, 65535);
-            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(voxel, dir), side);
+            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(voxel, dir), mi === translucentSet ? unlit : side);
           }
           // 抬高的海底：四个侧面另出台阶的竖面（见文件头「海底层」）。侧面本身被邻列挡掉时也要出，所以不放在上面的循环里；
           // 贴图、染色、材质照这块朝 d 的那张侧面，uv 照这一段在上面那格里的高低截
@@ -568,7 +659,7 @@ export const sectionMesher = (table: BlockTable) => {
         }
       }
     const groups = bufs.map(packFaceGroup);
-    return { 实心: groups[0], 镂空: groups[1], 实心树叶: groups[2], 水: groups[3], 花草: groups[4], shadowPlanes: groups[5], faceCount: groups.reduce((s, x) => s + x.n, 0) };
+    return { 实心: groups[0], 镂空: groups[1], 实心树叶: groups[2], 水: groups[3], 花草: groups[4], 半透明: groups[6], shadowPlanes: groups[5], faceCount: groups.reduce((s, x) => s + x.n, 0) };
   };
   const buildSectionMesh = (voxels: VoxelGrid, solidLeaves: boolean) => meshGrid(voxels, solidLeaves);
 
