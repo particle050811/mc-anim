@@ -400,97 +400,144 @@ id = "6-黄叛-又出现了"
 "lip" = { "finishedSha" = "3e49dd7324dd" }
 
 [["lines"]]
-id = "6-黄叛-纳命来"
-"character" = "黄叛"
-"text" = "贼子，拿命来！"
-"voice" = "配音/6-黄叛-纳命来"
+id = "6-李樱-不是保护"
+"character" = "李樱"
+"text" = "……不是保护。"
+"spoken" = "不是保护。"
+"tone" = "古城兵营里压着声音翻箱子，掏出一卷古卷看了一眼是「效率」，自言自语，有点失望但不着急：「……不是保护。」很轻、近乎气声，像怕吵醒什么，尾音往下收"
+"voice" = "配音/6-李樱-不是保护"
 "mouthOpen" = 0.0
-"textHash" = "df4338241a21"
-"finishedSha" = "bc5b515d32d1"
-"lip" = { "finishedSha" = "bc5b515d32d1" }
-
-["lines"."synth"]
-"backend" = "image-flow"
-"toneRef" = "配音/原件/6-黄叛-纳命来-语气录音"
-"intensity" = 0.6
+"textHash" = "d2590da7a67c"
+"finishedSha" = "0a4f45550258"
+"lip" = { "finishedSha" = "0a4f45550258" }
 
 [["lines"]]
-id = "6-李樱-烦死了"
-"character" = "李樱"
-"text" = "烦死了！"
-"voice" = "配音/6-李樱-烦死了"
-"mouthOpen" = 0.03
-"textHash" = "417bbf881a84"
-"finishedSha" = "9cd68b856272"
-"lip" = { "finishedSha" = "9cd68b856272" }
-
-[["lines"]]
-id = "6-李樱-会会你们"
-"character" = "李樱"
-"text" = "到时候召唤出监守者了，有你们好受的。"
-"tone" = "躲在暗处坏笑，压低声音自言自语，阴险又得意，像在憋笑"
-"voice" = "配音/6-李樱-会会你们"
-"mouthOpen" = 0.03
-"textHash" = "3731efe9d73c"
-"finishedSha" = "e507340eced4"
-"lip" = { "finishedSha" = "e507340eced4" }
-
-[["lines"]]
-id = "6-刘心忠-怕了我们"
+id = "6-刘心忠-别乱射"
 "character" = "刘心忠"
-"text" = "那家伙果然是怕了我们，居然逃了！"
-"tone" = "跳着追过去，得意洋洋地嘲笑，傲慢自负，以为对方是被自己吓跑的，「居然逃了」带着轻蔑的笑"
-"voice" = "配音/6-刘心忠-怕了我们"
-"mouthOpen" = 0.03
-"textHash" = "6a9c994397de"
-"finishedSha" = "6683edb67616"
-"lip" = { "finishedSha" = "6683edb67616" }
+"text" = "别乱射！叫满四声，底下那东西就上来了！"
+"tone" = "黄叛刚拉开弓，他一把按住、压着嗓子急喝「别乱射！」，后半句又快又紧：「叫满四声，底下那东西就上来了！」怕惊动地底的东西，声音压低但很急，带点怕"
+"voice" = "配音/6-刘心忠-别乱射"
+"mouthOpen" = 0.0
+"textHash" = "5a32793adbaa"
+"finishedSha" = "3366631e07a1"
+"lip" = { "finishedSha" = "3366631e07a1" }
 
 [["lines"]]
-id = "6-黄叛-结构奇怪"
+id = "6-黄叛-上来正好"
 "character" = "黄叛"
-"text" = "等一下刘兄，你不觉得这个结构……有些奇怪吗？"
-"voice" = "配音/6-黄叛-结构奇怪"
-"mouthOpen" = 0.03
-"textHash" = "acf6f099ba03"
-"finishedSha" = "57224b78986f"
-"lip" = { "finishedSha" = "57224b78986f" }
+"text" = "上来正好，一起收拾！"
+"tone" = "不服气、冲动，满不在乎地顶回去，拉满弓就要放：「上来正好，一起收拾！」嗓门大、豪横、带点狂，句尾发狠"
+"voice" = "配音/6-黄叛-上来正好"
+"mouthOpen" = 0.0
+"textHash" = "f293eca82966"
+"finishedSha" = "bee4e0e9bcbf"
+"lip" = { "finishedSha" = "bee4e0e9bcbf" }
 
 [["lines"]]
-id = "6-刘心忠-贵族生活"
+id = "6-刘心忠-故意的"
 "character" = "刘心忠"
-"text" = "管他的，只要拿下这个家伙，就能回环卫城过贵族生活了！"
-"tone" = "贪功心切、得意洋洋，一挥手满不在乎地说「管他的」，后半句美滋滋地畅想，带着傲慢的笑意"
-"voice" = "配音/6-刘心忠-贵族生活"
-"mouthOpen" = 0.03
-"textHash" = "0bda0706c6a5"
-"finishedSha" = "fe84daa1d74b"
-"lip" = { "finishedSha" = "fe84daa1d74b" }
+"text" = "……他是故意的。"
+"spoken" = "他是故意的。"
+"tone" = "第四声尖啸刚响完，他愣住、一下子反应过来，低声、发冷：「……他是故意的。」前面一顿，说得慢，带着后怕"
+"voice" = "配音/6-刘心忠-故意的"
+"mouthOpen" = 0.0
+"textHash" = "154b8027f61e"
+"finishedSha" = "5658372356a6"
+"lip" = { "finishedSha" = "5658372356a6" }
 
 [["lines"]]
-id = "7-刘心忠-怎么回事"
-"character" = "刘心忠"
-"text" = "这是怎么回事？"
-"tone" = "四周一下子黑透了，吓了一跳，惊慌地左右张望，声音发紧、有点抖，问句尾音往上挑，透着不安"
-"voice" = "配音/7-刘心忠-怎么回事"
-"mouthOpen" = 0.03
-"textHash" = "08e545989257"
-"finishedSha" = "a17c283108d1"
-"lip" = { "finishedSha" = "a17c283108d1" }
+id = "7-黄叛-先拿下他"
+"character" = "黄叛"
+"text" = "先拿下他……"
+"tone" = "监守者刚从地里钻出来还在嗅，他咬着牙拉弓、瞄的是李樱，压低声音、发狠：「先拿下他……」尾音拖着、憋着劲"
+"voice" = "配音/7-黄叛-先拿下他"
+"mouthOpen" = 0.0
+"textHash" = "1cd6f50b9b09"
+"finishedSha" = "8dd5ce68685f"
+"lip" = { "finishedSha" = "8dd5ce68685f" }
 
 [["lines"]]
-id = "7-刘心忠-不可能"
+id = "7-刘心忠-你射它干什么"
 "character" = "刘心忠"
-"text" = "一百级的恼鬼……就这么没了？！"
-"tone" = "眼睁睁看着自己召出的五只恼鬼被一下一下拍死，难以置信、心态崩了：「一百级的恼鬼……」声音发颤、越说越虚，尾音拖住；停一下，「就这么没了？！」猛地拔高、近乎嘶喊，带哭腔"
-"voice" = "配音/7-刘心忠-不可能"
-"mouthOpen" = 0.03
-"textHash" = "4a6a209376f4"
-"finishedSha" = "e60ae48f1663"
-"lip" = { "finishedSha" = "e60ae48f1663" }
+"text" = "你射它干什么！"
+"tone" = "箭被李樱弹进监守者脸上，监守者冲着他们吼，他又惊又气、冲黄叛吼：「你射它干什么！」急、快、近乎破音"
+"voice" = "配音/7-刘心忠-你射它干什么"
+"mouthOpen" = 0.0
+"textHash" = "7404fbe02e34"
+"finishedSha" = "86627ce311e0"
+"lip" = { "finishedSha" = "86627ce311e0" }
+
+[["lines"]]
+id = "7-黄叛-我射的是他"
+"character" = "黄叛"
+"text" = "我射的是他！"
+"tone" = "冤枉、急着辩解，嗓门比对方还大：「我射的是他！」委屈又气急败坏"
+"voice" = "配音/7-黄叛-我射的是他"
+"mouthOpen" = 0.0
+"textHash" = "37fb5303752b"
+"finishedSha" = "dbca2c309a6e"
+"lip" = { "finishedSha" = "dbca2c309a6e" }
+
+[["lines"]]
+id = "7-李樱-找到了"
+"character" = "李樱"
+"text" = "保护……找到了。"
+"tone" = "躲在羊毛罩里打开箱子，看清古卷，轻声、松一口气、带点笑意：「保护……」顿一下，「找到了。」满意、轻快"
+"voice" = "配音/7-李樱-找到了"
+"mouthOpen" = 0.0
+"textHash" = "3c9540c8ef3f"
+"finishedSha" = "fb03cfc44fb5"
+"lip" = { "finishedSha" = "fb03cfc44fb5" }
+
+[["lines"]]
+id = "7-李樱-报丧"
+"character" = "李樱"
+"text" = "回去替我报个丧吧。"
+"spoken" = "回去替我报个桑吧。"
+"tone" = "监守者对着李樱蓄音爆，他不躲，举着传送石抬头冲墙头两个人说，从容、带点戏谑的笑：「回去替我报个丧吧。」轻快、不慌，像在开玩笑"
+"voice" = "配音/7-李樱-报丧"
+"mouthOpen" = 0.0
+"textHash" = "18ab28b26278"
+"finishedSha" = "0d6a7b7bf361"
+"lip" = { "finishedSha" = "0d6a7b7bf361" }
+
+[["lines"]]
+id = "7-黄叛-死了"
+"character" = "黄叛"
+"text" = "……死了？"
+"spoken" = "死了？"
+"tone" = "趴在墙沿看着冒烟的沟，愣住、不敢相信，小声：「……死了？」发虚，尾音往上挑"
+"voice" = "配音/7-黄叛-死了"
+"mouthOpen" = 0.0
+"textHash" = "66aef33b446e"
+"finishedSha" = "affe14a94824"
+"lip" = { "finishedSha" = "affe14a94824" }
+
+[["lines"]]
+id = "7-刘心忠-渣都不剩"
+"character" = "刘心忠"
+"text" = "正面吃了那一下，渣都不剩。"
+"tone" = "盯着那条沟，低沉、笃定、心有余悸：「正面吃了那一下，」顿一下，「渣都不剩。」压着嗓子"
+"voice" = "配音/7-刘心忠-渣都不剩"
+"mouthOpen" = 0.0
+"textHash" = "de21f3a90068"
+"finishedSha" = "f220d7eca4eb"
+"lip" = { "finishedSha" = "f220d7eca4eb" }
+
+[["lines"]]
+id = "7-刘心忠-走"
+"character" = "刘心忠"
+"text" = "走！"
+"tone" = "监守者转过头朝墙头嗅过来，他一把拽住黄叛，短促急喝：「走！」压低声音但爆发"
+"voice" = "配音/7-刘心忠-走"
+"mouthOpen" = 0.0
+"textHash" = "acb3b2730d78"
+"finishedSha" = "206ae0536401"
+"lip" = { "finishedSha" = "206ae0536401" }
 
 [["lines"]]
 id = "7-黄叛-受死"
+"未用" = true
 "character" = "黄叛"
 "text" = "怪物受死！"
 "tone" = "拉满弓、放出风矢之箭时的怒喝，咬着牙发狠，气势十足，短促有力、斩钉截铁"
@@ -501,34 +548,8 @@ id = "7-黄叛-受死"
 "lip" = { "finishedSha" = "ac93750e337f" }
 
 [["lines"]]
-id = "7-李樱-五万血"
-"character" = "李樱"
-"text" = "五万血？！这我打个集贸啊！"
-"tone" = "远远看清监守者的血量，先倒吸一口凉气、震惊地惊呼「五万血？！」，再哭笑不得地吐槽后半句，带点痞气和无奈，像在跟自己发牢骚"
-"voice" = "配音/7-李樱-五万血"
-"mouthOpen" = 0.0
-"textHash" = "2af3a9c569ee"
-"finishedSha" = "08eae572c6c6"
-"lip" = { "finishedSha" = "08eae572c6c6" }
-
-["lines"."lipManual"]
-"finishedSha" = "08eae572c6c6"
-"annotation" = "模型大体对，但「五」从 0.08 秒开始（0.14 秒以前是倒吸气）、「贸」拖到 2.08 秒、「啊」长度为零；按包络和过零率（x、j 的擦音）重标（10-18 手标）"
-"char" = [
-  ["五", 0.14, 0.28],
-  ["万", 0.28, 0.41],
-  ["血", 0.42, 0.78],
-  ["这", 1.11, 1.2],
-  ["我", 1.2, 1.27],
-  ["打", 1.28, 1.4],
-  ["个", 1.41, 1.5],
-  ["集", 1.53, 1.66],
-  ["贸", 1.67, 1.9],
-  ["啊", 1.9, 2.1],
-]
-
-[["lines"]]
 id = "7-李樱-溜了"
+"未用" = true
 "character" = "李樱"
 "text" = "溜了溜了。"
 "tone" = "吐槽完五万血，转身就跑，果断又随意，像打游戏打不过时顺嘴说的「溜了溜了」，轻快、语速快、不拖音"
@@ -538,24 +559,3 @@ id = "7-李樱-溜了"
 "finishedSha" = "cfeb568789c0"
 "lip" = { "finishedSha" = "cfeb568789c0" }
 
-[["lines"]]
-id = "7-李樱-开到了"
-"character" = "李樱"
-"text" = "开到了！"
-"tone" = "从箱子里摸出泛着光的古卷，喜出望外、得意地脱口而出，憋不住的兴奋，语调上扬，带着笑"
-"voice" = "配音/7-李樱-开到了"
-"mouthOpen" = 0.0
-"textHash" = "4ad8ea2a3292"
-"finishedSha" = "54af6f426546"
-"lip" = { "finishedSha" = "54af6f426546" }
-
-[["lines"]]
-id = "7-刘心忠-风筝"
-"character" = "刘心忠"
-"text" = "我是一名机技境法师，现在有一个五万血的怪物想抓我，但我丝毫不慌，因为它的脚步没我的魔力化马来得快。"
-"tone" = "骑着魔法马绕圈遛怪的内心独白，得意洋洋、悠哉游哉，像在跟观众炫耀：开头拿腔拿调地自报身份，「但我丝毫不慌」带着轻蔑的笑，最后一句慢悠悠、扬扬得意"
-"voice" = "配音/7-刘心忠-风筝"
-"mouthOpen" = 0.03
-"textHash" = "7f1228de8636"
-"finishedSha" = "f8fc02cd4727"
-"lip" = { "finishedSha" = "f8fc02cd4727" }

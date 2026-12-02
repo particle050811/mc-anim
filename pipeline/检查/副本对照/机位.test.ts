@@ -64,17 +64,15 @@ describe('机位正本和旧副本对得上', () => {
       expect(prevCam.lens).toBeCloseTo(nextCam.lens, 12);
     }
   });
-  it('lerpCam（7-起疑、6-4-3）和 2-新世界 的 插机位 = 线性 插机位', () => {
+  it('lerpCam（7-起疑）和 2-新世界 的 插机位 = 线性 插机位', () => {
     const doubtLerpCam = copyFn('作品/应力转动/段/7-起疑/编排.ts', 'lerpCam');
-    const ancientCityLerp = copyFn('作品/应力转动/场/6-古城/6-4-3/编排/机位.ts', 'lerpCam', { extra: { lerpV } });
     const newWorldInsertRig = copyFn('作品/把回忆拼好给你/场/2-新世界/编排.ts', 'lerpRig', { extra: { lerp } });
     for (const k of [0, 0.3, 0.5, 1, 1.2]) {
       const nextCam = J.lerpRig(rigFirst, secondCam, k);
-      for (const prevCam of [doubtLerpCam(rigFirst, secondCam, k), ancientCityLerp(rigFirst, secondCam, k)] as J.Cam[]) {
-        expectNear(prevCam.pos, nextCam.pos);
-        expectNear(prevCam.tgt, nextCam.tgt);
-        expect(prevCam.lens).toBeCloseTo(nextCam.lens, 12);
-      }
+      const prevCam = doubtLerpCam(rigFirst, secondCam, k) as J.Cam;
+      expectNear(prevCam.pos, nextCam.pos);
+      expectNear(prevCam.tgt, nextCam.tgt);
+      expect(prevCam.lens).toBeCloseTo(nextCam.lens, 12);
       const pose = newWorldInsertRig({ 眼: rigFirst.pos, 看: rigFirst.tgt, fov: rigFirst.lens }, { 眼: secondCam.pos, 看: secondCam.tgt, fov: secondCam.lens }, k) as { 眼: number[]; 看: number[]; fov: number };
       expectNear(pose.眼, nextCam.pos);
       expectNear(pose.看, nextCam.tgt);

@@ -35,9 +35,12 @@ describe('台词句轨', () => {
     expect(() => renderToStaticMarkup(createElement(lineCueTrack, { lineCues: [{ 句: sentence, frame: 0 }], sound: {} }))).toThrow(/没给 7-李樱-溜了 的声音/);
   });
 
-  it.skipIf(!hasOldTable || !listSentenceModules(workRoot).length)('应力转动 32 句：交给 做台词轨 的开口、时长、有声长、角色、cue 和旧表一样', () => {
+  it.skipIf(!hasOldTable || !listSentenceModules(workRoot).length)('应力转动旧表里有的句：交给 做台词轨 的开口、时长、有声长、角色、cue 和旧表一样', () => {
     const oldTable = readOldVoiceTable(workRoot, assetLock);
-    for (const id of listSentenceModules(workRoot)) {
+    // 只比旧表里有的句：旧项目搬来以后新写的句（如古城重做的）只走句模块，没有旧版可比
+    const legacyIds = listSentenceModules(workRoot).filter((id) => oldTable.has(id));
+    expect(legacyIds.length).toBeGreaterThan(0);
+    for (const id of legacyIds) {
       const sentence = readSentenceModule(sentencePath(workRoot, id))!;
       const legacyLine = oldTable.get(id)!.lines;
       renderToStaticMarkup(createElement(lineCueTrack, { lineCues: [{ 句: sentence, frame: 12.5 }, { 句: sentence, frame: 40, 音量: 0.5 }], sound: { [id]: `blob:${id}` } }));

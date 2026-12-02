@@ -21,6 +21,8 @@ export type SceneSoundOptions = {
   /** 整个声音最后几秒线性淡到 0（落在哪段就由哪段的那截带上） */
   fadeOutSec?: number;
   档?: string;
+  /** 场的最后一段放到段尾还没完、下一段（别的场）也不接时，写明为什么故意截（同 声音助手.ts 的 放选项，声音接缝检查要它） */
+  cutReason?: string;
 };
 
 /** 解出来的场声音：起秒、止秒是场时间线的秒（止秒不给 = 放到文件完） */
@@ -90,6 +92,7 @@ export const sceneSoundSlice = (sceneSound: ResolvedSceneSound, span: { startSec
     name: sceneSound.name,
     长秒: y - x,
     ...(sceneSound.档 !== undefined ? { 档: sceneSound.档 } : {}),
+    ...(sceneSound.cutReason !== undefined ? { cutReason: sceneSound.cutReason } : {}),
     ...(inSec > 1e-9 ? { 入点秒: inSec } : {}),
     ...(rate !== 1 ? { 速率: rate } : {}),
     ...(loop ? { 循环: true as const } : {}),

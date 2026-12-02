@@ -1,0 +1,135 @@
+// 古城借刀各段戏的形状：每段一个 Beat，按段内秒给人、怪、投射物的状态，镜头，打中、碎方块、尖啸、羊毛、开箱这些事件。纯类型 + 两个小工具。
+import type { V3 } from '@engine/core/坐标.ts';
+import type { Cam } from '@engine/core/机位.ts';
+import type { FigurePose } from '@库/角色/骨架姿势.ts';
+import type { BlockPos } from '../../../../地点/古城4x/布局/换算.ts';
+import type { SegKey } from '../时钟.ts';
+import type { BladeAim } from '../动作/姿势库.ts';
+import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
+
+export type { BlockPos };
+export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
+
+export type LiYingState = {
+  pose: FigurePose;
+  blade: BladeAim;
+  /** 刀没出鞘时右手拿的 */
+  handR?: HandItem;
+  handL?: HandItem;
+  /** 重锤在手里的方向（骨架.tsx bladeInHand 的身体坐标角：0 上、90 后、180 下、270 前）；不给 = 顺着前臂往外伸（姿势库 maceAngleOf） */
+  maceAngle?: number;
+  hidden?: boolean;
+  /** 画冲刺残影 */
+  afterimage?: boolean;
+  /** 刀光拖尾的窗口（段内秒，给了就在这段时间里画） */
+  trail?: readonly { start: number; end: number }[];
+};
+export type HuangPanState = { pose: FigurePose; /** 拉弓到几成（0～1，没给或 0 = 没拉；画面按 库/物品/弓.tsx 的 bowTextureFor 换贴图） */ bowPull?: number; hidden?: boolean; hurt?: boolean; afterimage?: boolean };
+export type LiuState = { pose: FigurePose; hidden?: boolean; hurt?: boolean; afterimage?: boolean; staffSide?: number };
+export type WardenAnims = { 钻出?: number; 吼叫?: number; 嗅?: number; 攻击?: number; 音爆?: number; 挖地?: number };
+export type WardenState = {
+  p: V3;
+  yaw: number; // 实体朝向（度，同 监守者.tsx 的 entityYaw）
+  sec: number; // 游戏秒（待机晃动、心跳）
+  anims: WardenAnims;
+  walkCycle?: { legPhase: number; amplitude: number };
+  headYaw?: number;
+  headPitch?: number;
+  tendril?: number;
+  hurt?: number;
+  /** 往前栽（扑、冲撞），度 */
+  lean?: number;
+  heartbeatTicks?: number;
+  hidden?: boolean;
+};
+/** yaw 是实体朝向（同 监守者.tsx 的 entityYaw，= 面朝的 yaw + 180：恼鬼模型面朝 −Y） */
+export type VexState = { p: V3; yaw: number; charging: boolean; secSinceDeath?: number; hurt?: number; headPitch?: number };
+export type ArrowState = { p: V3; dir: V3; spin?: number };
+export type MortarState = { at: V3; vel: V3 };
+export type ShieldState = { at: V3; dir: V3; sec: number; fade: number };
+
+/** 一个镜头：段内 [t0, t1) 秒，机位是段内秒的函数 */
+export type ShotDef = { name: string; t0: number; t1: number; cam: (t: number) => Cam };
+
+/** 打中：接触点、强度（0.3 轻击～3 爆炸、音爆）、冲击方向（震屏往哪边推）；种类给声音和火花挑样子 */
+export type HitKind = 'parry' | 'slash' | 'kick' | 'punch' | 'shield' | 'wall' | 'explosion' | 'hammer' | 'boom' | 'land';
+export type HitEvent = { t: number; at: V3; kind: HitKind; strength: number; dir?: V3 };
+/** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
+export type HitStop = { t: number; hold: number };
+/** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
+/** smoke、maxDebris 照传给方块崩碎（烟尘倍数、最多几块整块飞） */
+type BreakLook = { smoke?: number; maxDebris?: number };
+export type BreakDef = BreakLook &
+  (
+    | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }
+    | { t: number; kind: 'capsule'; from: V3; to: V3; t1: number; radius: number; height?: number; push?: V3; seed: number }
+    | { t: number; kind: 'cone'; apex: V3; to: V3; r0: number; r1: number; t1: number; seed: number }
+  );
+/** 感测体收到振动亮起（叫不叫尖啸看 8 格内有没有尖啸体，另记 ShriekDef）：t = 感测体亮的那一刻，振动从 source（场景坐标）按 floor(距离) 刻飞过来 */
+export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
+/** 音爆：t 蓄力开始（动作秒，监守者的 音爆 动作从这一刻播）、fire 出手（默认 +1.7 = 原版第 34 刻）、origin 出手时胸口（场景坐标，定线的方向）、target 打到的点；
+ *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手 */
+export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number };
+/** 用传送石（Waystones）：t 开始按住（动作秒），按满 32 刻传走（人从那一刻起画 hidden）；feet 脚底、look 视线方向（场景坐标）。
+ *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx */
+export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
+/** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
+export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
+/** 黄叛弓前的鼓风机虚影（画面换成 弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
+export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number };
+/** 台词开口（段内秒） */
+export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
+/** 画面上的字：古卷提示、Jade 血条、伤害数字 */
+export type HudState = {
+  tomeTip?: { text: string; visibility: number };
+  /** Jade 看监守者的信息框（屏幕顶边正中）：引线从 anchor（场景坐标，一般是胸口）连上去，line 是引线长出来的进度 0～1 */
+  jade?: { hp: number; maxHp: number; visibility: number; anchor: V3; line: number };
+};
+
+export type Beat = {
+  key: SegKey;
+  liYing: (t: number) => LiYingState;
+  huangPan: (t: number) => HuangPanState;
+  liuXinzhong: (t: number) => LiuState;
+  warden?: (t: number) => WardenState;
+  vexes?: (t: number) => VexState[];
+  arrows?: (t: number) => ArrowState[];
+  mortars?: (t: number) => MortarState[];
+  shield?: (t: number) => ShieldState | undefined;
+  shots: readonly ShotDef[];
+  stops?: readonly HitStop[];
+  hits?: readonly HitEvent[];
+  breaks?: readonly BreakDef[];
+  pulses?: readonly PulseDef[];
+  shrieks?: readonly ShriekDef[];
+  bowFans?: (t: number) => readonly BowFanSpec[];
+  /** 这段里放下的羊毛（羊毛条目：[x, 站立面 y, z]） */
+  wool?: readonly { t: number; cell: BlockPos }[];
+  /** 这段里拆掉的羊毛（羊毛罩炸开） */
+  woolGone?: readonly { t: number; cell: BlockPos }[];
+  chests?: readonly { chestId: number; open: number; close?: number }[];
+  lines?: readonly LineCue[];
+  hud?: (t: number) => HudState;
+  /** 生物死了：原版死后 1 秒（20 刻）在碰撞箱里冒 20 个 poof（at 脚底，宽高是碰撞箱） */
+  deaths?: readonly { t: number; at: V3; width: number; height: number }[];
+  booms?: readonly BoomDef[];
+  warps?: readonly WarpDef[];
+  /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久 */
+  crumbs?: readonly { t: number; at: V3; durationSec: number }[];
+  /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
+  damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
+};
+
+// 停顿的换算用 库/特效/震屏.ts 那一份（它按墙上时间给停顿，这里按动作秒给，先换过去）
+const wallStops = (stops: readonly HitStop[]) => {
+  let lost = 0;
+  return stops.map((s) => {
+    const sec = s.t + lost;
+    lost += s.hold;
+    return { sec, holdSec: s.hold };
+  });
+};
+/** 画面秒 → 动作秒：停顿那几帧动作秒不走，之后接上。Beat 里的时刻（人、镜头、事件）都写动作秒，停顿也按动作秒给（打中那一刻） */
+export const actionTime = (r: number, stops: readonly HitStop[] = []) => (stops.length ? hitStop(r, wallStops(stops)) : r);
+/** 动作秒 → 画面秒（打中那一刻 = 停顿开始那一帧） */
+export const screenTime = (a: number, stops: readonly HitStop[] = []) => (stops.length ? actionToWallSec(a, wallStops(stops)) : a);

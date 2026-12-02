@@ -88,7 +88,6 @@ id = "不放慢"
 "provenance" = ["用户 10-18、10-19", "f7840574", "6df6a626", "M/fight-choreography.md"]
 "placement" = []
 "exceptions" = [
-  { "segment" = "6-挡箭", "value" = "弹开慢动作", "cause" = "用户 10-10 点名要", "provenance" = "M/ancient-city-arrow.md" },
   { "segment" = "6-城墙瞭望", "value" = "卫兵转身举镜那段子弹时间", "cause" = "用户 10-05 要慢放才看得清，10-19 去慢放时单留这段", "provenance" = "M/border-town-fall.md；作品/应力转动/篇/古城寻卷/边城下坠/时间线.ts" },
 ]
 
@@ -206,8 +205,9 @@ id = "等待警惕"
 "quotes" = ["应该要警惕 看周围 防止被打断", "有点太夸张了 不用这么夸张"]
 "appliesTo" = "7-2-2 等传送（10-19）；同一处收幅度（10-20）"
 "provenance" = ["用户 10-19、10-20", "7fcbdeb0", "bbbeb583"]
-"placement" = ["作品/应力转动/场/7-李樱撤离/7-2/戏.ts（警惕张望，无共用符号）"]
+"placement" = []
 "exceptions" = []
+"remark" = "落点 7-2 等传送随 12-02 古城重做删了；新版 7-报丧 她按传送石时故意不躲、从容对墙头说话，不是这条说的等"
 
 [["rule"]]
 id = "待机小动作"
@@ -229,7 +229,7 @@ id = "跑速-古城"
 "provenance" = ["用户 10-18", "44622a99", "34ef466f", "旧 CLAUDE.md 全片通用规矩"]
 "placement" = []
 "exceptions" = []
-"remark" = "没有共用符号，各段编排里写（如 作品/应力转动/场/7-收场/7-4-1/、作品/应力转动/段/7-风筝/）"
+"remark" = "没有共用符号，各段编排里写。12-02 古城重做（篇/古城寻卷/借刀/，6-古城无声 到 7-撤）不按这条：用户 12-01 把古城整段交给 Agent 重做，说「以前的规矩不用管了」"
 
 [["rule"]]
 id = "跑速-边城快追"
@@ -254,8 +254,8 @@ id = "起停"
 "placement" = ["库/角色/跑步.ts RAMP_SEC"]
 "exceptions" = [
   { "segment" = "6-二人登场", "value" = 0.25, "cause" = "卫兵走道起步；用户 10-21 定按看过的版本，RAMP_SEC 的原话是针对古城说的", "provenance" = "7d077904（c9c7344c 撤回）" },
-  { "scene" = "7-墙头追逐", "value" = 0.15, "cause" = "马落塔顶刹车：塔顶只有 5 格宽，0.3 秒会滑出塔沿；用户 10-21 定照留", "provenance" = "作品/应力转动/篇/古城寻卷/墙头追逐/追逐.ts towerBrakeSec；c8645c41" },
 ]
+"remark" = "12-02 古城重做（篇/古城寻卷/借刀/，6-古城无声 到 7-撤）不按这条：用户 12-01 把古城整段交给 Agent 重做，说「以前的规矩不用管了」"
 
 [["rule"]]
 id = "步态"
@@ -353,7 +353,7 @@ id = "打斗节奏"
 "quotes" = []
 "appliesTo" = "10-17 用户嫌打斗僵后 Agent 定的改法；用户评价「比以前好一点」"
 "provenance" = ["用户 10-17", "M/fight-choreography.md"]
-"placement" = ["作品/应力转动/篇/古城寻卷/古城战局/变速.ts", "作品/应力转动/场/6-古城/6-4-3/打斗编排.ts"]
+"placement" = []
 "exceptions" = []
 
 [["rule"]]
@@ -373,7 +373,7 @@ id = "监守者攻击"
 "quotes" = []
 "appliesTo" = "第 7 章监守者（10-19 定，没留原话）"
 "provenance" = ["用户 10-19", "953f9664", "旧 CLAUDE.md 全片通用规矩"]
-"placement" = ["作品/应力转动/段/7-秒杀/伤害数字层.tsx", "作品/应力转动/场/7-墙头追逐/7-3/伤害数字层.tsx"]
+"placement" = []
 "exceptions" = []
 
 [["rule"]]
@@ -384,7 +384,7 @@ id = "监守者血量"
 "quotes" = []
 "appliesTo" = "第 7 章监守者"
 "provenance" = ["原文 7.md:46", "旧 CLAUDE.md 全片通用规矩"]
-"placement" = ["作品/应力转动/篇/古城寻卷/古城战局/戏/伤害.ts wardenMaxHp"]
+"placement" = ["作品/应力转动/篇/古城寻卷/借刀/戏/09-借刀.ts wardenMaxHp"]
 "exceptions" = []
 
 [["rule"]]
@@ -394,7 +394,7 @@ id = "伤害可见"
 "quotes" = []
 "appliesTo" = "第 7 章（10-19 定，没留原话）"
 "provenance" = ["用户 10-19", "1987b079", "旧 CLAUDE.md 全片通用规矩"]
-"placement" = ["作品/应力转动/篇/古城寻卷/古城战局/戏/伤害.ts wardenHits、wardenHpAt"]
+"placement" = ["作品/应力转动/篇/古城寻卷/借刀/戏/类型.ts Beat.damage（各拍打中的伤害数字，全场.ts 汇成 allDamage）"]
 "exceptions" = []
 
 [["rule"]]

@@ -1,0 +1,169 @@
+# 作品资产表：配音成品和原件（anim voice use 补的条目，可手改 来源、许可、说明）。字段见 assets/README.md。
+
+[["asset"]]
+id = "配音/原件/6-刘心忠-别乱射"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 惧0.5 怒0.3 惊讶0.2、封顶 0.4；音色参考压短了句间停顿；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/6-刘心忠-别乱射"
+"category" = "配音"
+"source" = "派生:配音/原件/6-刘心忠-别乱射+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/6-刘心忠-故意的"
+"category" = "配音"
+"source" = "手工:IndexTTS2（anim voice gen 走 image-flow 的默认出法：不传情绪向量，情绪跟音色参考走）；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/6-刘心忠-故意的"
+"category" = "配音"
+"source" = "派生:配音/原件/6-刘心忠-故意的+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/6-黄叛-上来正好"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 怒0.55 喜0.3 厌恶0.15、封顶 0.25；音色参考压短了句间停顿；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/6-黄叛-上来正好"
+"category" = "配音"
+"source" = "派生:配音/原件/6-黄叛-上来正好+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-刘心忠-你射它干什么"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 怒0.55 惧0.3 惊讶0.15、封顶 0.4；音色参考压短了句间停顿；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-刘心忠-你射它干什么"
+"category" = "配音"
+"source" = "派生:配音/原件/7-刘心忠-你射它干什么+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-刘心忠-渣都不剩"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 平静0.4 低落0.3 惧0.3、封顶 0.45；音色参考压短了句间停顿；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-刘心忠-渣都不剩"
+"category" = "配音"
+"source" = "派生:配音/原件/7-刘心忠-渣都不剩+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-刘心忠-走"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 惧0.6 怒0.25 惊讶0.15、封顶 0.25；音色参考压短了句间停顿；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-刘心忠-走"
+"category" = "配音"
+"source" = "派生:配音/原件/7-刘心忠-走+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-黄叛-我射的是他"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 怒0.55 哀0.2 惊讶0.15 厌恶0.1、封顶 0.4；音色参考压短了句间停顿；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-黄叛-我射的是他"
+"category" = "配音"
+"source" = "派生:配音/原件/7-黄叛-我射的是他+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-李樱-报丧"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 喜0.65 平静0.3 惊讶0.05、封顶 0.5；音色参考去了低频底噪；念法文本把「丧」写成「桑」（不然念成 sàng）；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-李樱-报丧"
+"category" = "配音"
+"source" = "派生:配音/原件/7-李樱-报丧+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/6-李樱-不是保护"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 平静0.55 低落0.35 哀0.1、封顶 0.45；出来后过两道 90 Hz 高通去低频底噪，裁掉开口前 0.29 秒和收尾的底噪（淡入 15 毫秒、淡出 100 毫秒）；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/6-李樱-不是保护"
+"category" = "配音"
+"source" = "派生:配音/原件/6-李樱-不是保护+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-李樱-找到了"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 喜0.6 平静0.35 惊讶0.05、封顶 0.35；音色参考去了低频底噪；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-李樱-找到了"
+"category" = "配音"
+"source" = "派生:配音/原件/7-李樱-找到了+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-黄叛-先拿下他"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪向量 怒0.3 平静0.3 惧0.15 厌恶0.15 低落0.1、封顶 0.25；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-黄叛-先拿下他"
+"category" = "配音"
+"source" = "派生:配音/原件/7-黄叛-先拿下他+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-黄叛-死了"
+"category" = "配音"
+"source" = "手工:IndexTTS2（RunningHub 工作流 1965717630348886018）情绪参考音频用刘心忠「他是故意的」的向量候选 c0.3-1（低声那条，没定稿；情绪强度 0.7），不传向量；Gemini 4 Neon 盲听挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-黄叛-死了"
+"category" = "配音"
+"source" = "派生:配音/原件/7-黄叛-死了+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
