@@ -14,9 +14,9 @@ import { limitToOriginal } from '@engine/voxel/航线区段包.ts';
 import type { VoxelSource } from '@engine/voxel/生成.ts';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { LevelParams } from '@engine/core/渲染级别.ts';
-import { NagaCourtyard } from './娜迦庭院.tsx';
+import { NagaCourtyardFires } from './娜迦庭院.tsx';
 import type { TwilightLandmarkName } from './地标表.ts';
-import { frameByName, landmarkHideOutsideCore } from './摆放.ts';
+import { frameByName } from './摆放.ts';
 import { twilightOverlayPack, twilightSectionPack, type TwilightFarView } from './超远景.ts';
 import { archiveHeightRange, archiveSelection, twilightTerrainParams } from './地形世界.ts';
 
@@ -37,8 +37,8 @@ export {
 } from './高度.ts';
 
 // ---------- 地形组件 ----------
-// 镜头：镜头的世界坐标；地标：要画哪几座的网格（boss 那几座由各段的 戏.tsx 自己画，这里只画娜迦庭院；终焉高原城堡的方块贴进了作品覆盖层，见 地点/地形改动.ts）；
-// `t`、`清草`：娜迦庭院的火焰时间、不画花草的矩形（庭院本地坐标）；像素、远：体素世界的精度和最远距离（远不给：开着超远景是 超远景.ts 的 `twilightFarViewM`，没开是级别的）；`投影光向`：同 `TwilightZones`；
+// 镜头：镜头的世界坐标；地标：要画哪几座（boss 那几座由各段的 戏.tsx 自己画；娜迦庭院、终焉高原城堡的方块贴进了作品覆盖层，见 地点/地形改动.ts，娜迦庭院这里只画火）；
+// `t`、`清草`：娜迦庭院的火焰时间、不画花草的矩形（庭院本地坐标，地形里的花草按它清）；像素、远：体素世界的精度和最远距离（远不给：开着超远景是 超远景.ts 的 `twilightFarViewM`，没开是级别的）；`投影光向`：同 `TwilightZones`；
 // 超远景：这一镜的正式超远景（暮色新世界/超远景.ts，不给 = 不开，试看能盖掉）
 type TerrainProps = { camPos: number[]; landmarks?: TwilightLandmarkName[]; t?: number; clearPlants?: number[][]; pixel?: number; far?: number; shadowLightDir?: V3; farView?: TwilightFarView };
 const noCutouts: [] = [];
@@ -78,12 +78,20 @@ const TerrainView: React.FC<TerrainProps & { terrain: { key: string; source: Vox
   shadowLightDir,
 }) => (
   <group>
-    <VoxelWorld worldKey={terrain.key} source={terrain.source} center={cameraPos} pixel={splitPixels} far={farM} heightRange={terrain.heightRange} shadowLightDir={shadowLightDir} />
+    <VoxelWorld worldKey={terrain.key} source={terrain.source} center={cameraPos} pixel={splitPixels} far={farM} heightRange={terrain.heightRange} shadowLightDir={shadowLightDir} clearPlants={useCourtyardRects(clearPlants)} />
     {landmarks.map((name) => (
-      <LandmarkMesh key={name} name={name} t={t} clearPlants={clearPlants} />
+      <LandmarkMesh key={name} name={name} t={t} />
     ))}
   </group>
 );
+// 清草矩形：庭院本地 → 场景坐标（庭院不转）
+const useCourtyardRects = (rects: number[][] | undefined) =>
+  useMemo(() => {
+    if (!rects) return undefined;
+    const { origin, 转 } = frameByName.娜迦庭院;
+    if (转) throw new Error('暮色地形：清草矩形只会换算不转的娜迦庭院');
+    return rects.map(([x0, y0, x1, y1]) => [x0! + origin[0]!, y0! + origin[1]!, x1! + origin[0]!, y1! + origin[1]!]);
+  }, [rects]);
 
 // boss 那几座的 戏.tsx 用同样的变换包自己的场景
 export const LandmarkPlacement: React.FC<{ name: TwilightLandmarkName; children: React.ReactNode }> = ({ name: name, children }) => {
@@ -94,11 +102,11 @@ export const LandmarkPlacement: React.FC<{ name: TwilightLandmarkName; children:
     </group>
   );
 };
-const LandmarkMesh: React.FC<{ name: TwilightLandmarkName; t: number; clearPlants?: number[][] }> = ({ name: name, t, clearPlants }) => {
+const LandmarkMesh: React.FC<{ name: TwilightLandmarkName; t: number }> = ({ name: name, t }) => {
   if (name === '娜迦庭院')
     return (
       <LandmarkPlacement name={name}>
-        <NagaCourtyard t={t} clearPlants={clearPlants} hideBlocks={landmarkHideOutsideCore.娜迦庭院} />
+        <NagaCourtyardFires t={t} />
       </LandmarkPlacement>
     );
   throw new Error(`暮色地形：${name} 由各段的 戏.tsx 画`);

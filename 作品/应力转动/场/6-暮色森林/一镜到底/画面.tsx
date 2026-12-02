@@ -18,7 +18,6 @@ import { SpearInHand } from '@库/物品/下界合金长矛.tsx';
 import { ItemPickup, type PickupItem } from '@库/特效/物品拾取.tsx';
 import { TwilightTerrain, twilightLandmark, twilightHeightAboveGround, viewEdgeDistance, type TwilightLandmarkName } from '../../../地点/暮色新世界/暮色新世界.tsx';
 import { cruiseFogFar, farViewLighting, type TwilightFarView } from '../../../地点/暮色新世界/超远景.ts';
-import { NagaCourtyard_BIN } from '../../../地点/暮色新世界/娜迦庭院.tsx';
 import { LichTower_BIN } from '../../../地点/暮色新世界/巫妖怪塔.tsx';
 import { DarkTower_BIN } from '../../../地点/暮色新世界/幽冥高塔.tsx';
 import { YetiCave_BIN } from '../../../地点/暮色新世界/雪怪洞窟.tsx';
@@ -201,9 +200,8 @@ const nearLandmarks = (camPos: number[], fogFar: number, far: TwilightFarView | 
   极光宫殿: isNear('极光宫殿', camPos),
   云中小屋: isNear('云中小屋', camPos),
 });
-// 各地标挂的方块网格（九头蛇巢穴没有）
+// 各地标挂的方块网格（九头蛇巢穴没有；娜迦庭院的方块在作品覆盖层里）
 const landmarkBins: Partial<Record<keyof ReturnType<typeof nearLandmarks>, string>> = {
-  娜迦庭院: NagaCourtyard_BIN,
   巫妖怪塔: LichTower_BIN,
   幽冥高塔: DarkTower_BIN,
   雪怪洞窟: YetiCave_BIN,
