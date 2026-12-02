@@ -8,7 +8,7 @@ type CamFn = (t: number) => Cam;
 const mix = (a: V3, b: V3, k: number) => lerpV(a, b, k) as V3;
 
 /** 两点推拉：[t0, t1] 里机位、看点、焦距从头一组平滑走到后一组 */
-export const dollyShot = (t0: number, t1: number, from: { pos: V3; tgt: V3; lens: number }, to: { pos: V3; tgt: V3; lens?: number }): CamFn => (t) => {
+export const dollyShot = (t0: number, t1: number, from: Cam, to: Omit<Cam, 'lens'> & { lens?: number }): CamFn => (t) => {
   const k = smoothstep01(win(t, t0, t1));
   return { pos: mix(from.pos, to.pos, k), tgt: mix(from.tgt, to.tgt, k), lens: lerp(from.lens, to.lens ?? from.lens, k) };
 };

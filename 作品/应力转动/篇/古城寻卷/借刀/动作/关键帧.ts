@@ -3,7 +3,7 @@
 // 关键帧之间用缓动；出手那一段用 linear 或 snap（快进慢停），接触帧直接进定格，余势再慢慢停，不用自动平滑把接触糊成漂移。
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, easeOutQuad, lerp, smoothstep01 } from '@engine/core/数学.ts';
 export { lerpV } from '@engine/core/数学.ts';
 
 /** 关节角（不含位置）：FigurePose 去掉 loc */
@@ -25,7 +25,7 @@ export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'snap' | 'hold' | 'back';
 const easeFns: Record<Ease, (x: number) => number> = {
   linear: (x) => x,
   in: (x) => x * x,
-  out: (x) => 1 - (1 - x) * (1 - x),
+  out: easeOutQuad,
   inOut: smoothstep01,
   snap: (x) => 1 - (1 - x) ** 4,
   hold: (x) => (x < 1 ? 0 : 1),
