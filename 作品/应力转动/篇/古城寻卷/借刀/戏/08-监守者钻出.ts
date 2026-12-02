@@ -85,8 +85,8 @@ export const liYingAt = (a: number): LiYingState => ({
 
 export const times = { emergeA, sniffA, endA: SEC };
 const wHead = (h: number) => add3(wardenSpawn, [0, 0, h]);
-const toHer = norm3([liFeet[0] - wardenSpawn[0], liFeet[1] - wardenSpawn[1], 0]);
-const side: V3 = [toHer[1], -toHer[0], 0];
+const toLi = norm3([liFeet[0] - wardenSpawn[0], liFeet[1] - wardenSpawn[1], 0]);
+const side: V3 = [toLi[1], -toLi[0], 0];
 const toHp = norm3([hpFeet[0] - wardenSpawn[0], hpFeet[1] - wardenSpawn[1], 0]);
 const hpSide: V3 = [toHp[1], -toHp[0], 0];
 // 两颗头中间：它弯腰后头往黄叛那边探出约 1.1 格
@@ -102,7 +102,7 @@ export const beat: Beat = {
   crumbs: [{ t: emergeA, at: wardenSpawn, durationSec: 4.5 }],
   shots: [
     // 裂：西边贴地，前景是刚叫完第四声的尖啸体，后面两人脚中间的地面冒碎屑、两只手扒出来
-    { name: '裂', t0: 0, t1: 1.6, cam: dollyShot(0, 1.6, { pos: add3(add3(wardenSpawn, scale3(toHer, 5.2)), [0, 0, 0.6]), tgt: add3(wardenSpawn, [0, 0, 0.5]), lens: 24 }, { pos: add3(add3(wardenSpawn, scale3(toHer, 4.9)), [0, 0, 0.55]), tgt: add3(wardenSpawn, [0, 0, 0.7]), lens: 25 }) },
+    { name: '裂', t0: 0, t1: 1.6, cam: dollyShot(0, 1.6, { pos: add3(add3(wardenSpawn, scale3(toLi, 5.2)), [0, 0, 0.6]), tgt: add3(wardenSpawn, [0, 0, 0.5]), lens: 24 }, { pos: add3(add3(wardenSpawn, scale3(toLi, 4.9)), [0, 0, 0.55]), tgt: add3(wardenSpawn, [0, 0, 0.7]), lens: 25 }) },
     // 定：刘心忠侧脸近景，眼睛往下盯着它从地里冒出来的头，一动不敢动
     { name: '定', t0: 1.6, t1: 2.5, cam: (a) => {
       const k = win(a, 1.6, 2.5);
@@ -113,8 +113,8 @@ export const beat: Beat = {
       const across = lerpV(head, wardenSpawn, 0.3) as V3;
       return { pos: add3(head, add3(scale3(perp, lerp(2.0, 1.85, k)), [0, 0, -0.05])), tgt: [across[0], across[1], head[2] - 0.12], lens: 32 };
     } },
-    // 她：她脸前近景，站在羊毛上，手搭着刀柄，眼睛跟着它的头往上抬
-    { name: '她', t0: 2.5, t1: 3.3, cam: dollyShot(2.5, 3.3, { pos: add3(liFeet, add3(scale3(toHer, -2.2), add3(scale3(side, -0.7), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.5]), lens: 36 }, { pos: add3(liFeet, add3(scale3(toHer, -2.0), add3(scale3(side, -0.7), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.55]), lens: 40 }) },
+    // 他：他脸前近景，站在羊毛上，手搭着刀柄，眼睛跟着它的头往上抬
+    { name: '李樱', t0: 2.5, t1: 3.3, cam: dollyShot(2.5, 3.3, { pos: add3(liFeet, add3(scale3(toLi, -2.2), add3(scale3(side, -0.7), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.5]), lens: 36 }, { pos: add3(liFeet, add3(scale3(toLi, -2.0), add3(scale3(side, -0.7), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.55]), lens: 40 }) },
     // 升：东边贴地仰拍，头、肩膀、半个身子从地里升起来；三个人都在画里
     { name: '升', t0: 3.3, t1: 5.4, cam: (a) => {
       const k = smoothstep01(win(a, 3.3, 5.4));

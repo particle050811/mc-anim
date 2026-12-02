@@ -1,6 +1,6 @@
 // 6-破墙追击（起 4）：黄叛跑过高台、跳过西头没顶的豁口落上北墙顶，墙顶上那座深板岩拱门不绕、一肩撞穿，沿墙顶刹住；刘心忠晚一步跟上来。
 //   场子中央高台前沿，李樱站在自己垫的一块羊毛上（放羊毛、站着、起跳都不出振动：原版 DAMPENS_VIBRATIONS），抬头看着他们。
-//   黄叛搭箭；刘心忠举杖召出五只恼鬼（铁魔法召唤恼鬼：施法者眼睛 + (±2, +1, ±2) 处冒出来），恼鬼举剑扑下去，她压腿一跃迎上去（接 6-拆恼鬼）。
+//   黄叛搭箭；刘心忠举杖召出五只恼鬼（铁魔法召唤恼鬼：施法者眼睛 + (±2, +1, ±2) 处冒出来），恼鬼举剑扑下去，他压腿一跃迎上去（接 6-拆恼鬼）。
 //   撞拱门那一下墙肚子走廊里两只感测体收到、触角抖，8 格里没有尖啸体；第二声以后的 10 秒警告冷却要到故事秒 34.78 才过，这一段一声都不会叫。
 //   墙顶剖面（z 211，片场存档）：脚下 y −46 一层羊毛（x −865～−821），拱门 x −840～−834 是 y −45 一层拱脚 + 两根柱子 + −41～−39 的拱顶。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -31,14 +31,14 @@ const liuStopA = aOf(liuChase.stop);
 const hpLeaps = hpChase.leaps.map((l) => ({ t0: aOf(l.t0), land: aOf(l.land) }));
 
 // ---------- 李樱：高台前沿的羊毛上 ----------
-/** 她垫脚的羊毛（高台前沿砖面 y −45，羊毛放在 −44 上） */
+/** 他垫脚的羊毛（高台前沿砖面 y −45，羊毛放在 −44 上） */
 export const platWool: BlockPos = [-877, -44, 223];
 const liFeet = feetOnWool(platWool);
 const liuFeetEnd = liuChase.at(liuChase.stop);
 const pursuers = lerpV(hpStopAt, liuFeetEnd, 0.5) as V3;
 const toThemYaw = yawFromTo(liFeet, pursuers);
 const liChest = add3(liFeet, [0, 0, 1.3]);
-/** 恼鬼、她在半空碰上的那一点（她脚下 4 米多高、往他们那边 5 米） */
+/** 恼鬼、他在半空碰上的那一点（他脚下 4 米多高、往他们那边 5 米） */
 export const meetPoint = add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 5.2)), [0, 0, 4.2]);
 /** 碰上的那一刻（本段动作秒；在段尾之后一点，6-拆恼鬼 开头第一刀） */
 export const meetA = endA + 0.12;
@@ -73,7 +73,7 @@ export const huangPanAt = (t: number): HuangPanState => {
     const skidPose = { ...pose, pitch: lerp(pose.pitch ?? 0, 16, skid), legR: lerp(pose.legR ?? 0, 46, skid), kneeR: lerp(pose.kneeR ?? 0, 10, skid), legL: lerp(pose.legL ?? 0, -24, skid), kneeL: lerp(pose.kneeL ?? 0, 50, skid) };
     return { pose: skidPose, afterimage: hpChase.speed(s) > 9 };
   }
-  // 刹住、转过来看她，搭箭拉满
+  // 刹住、转过来看他，搭箭拉满
   const turn = smoothstep01(win(t, hpStopA, hpStopA + 0.35));
   const yaw = lerp(hpChase.yaw(cOf(hpStopA) - 0.05), nearAngle(hpChase.yaw(cOf(hpStopA) - 0.05), aimYaw), turn);
   const draw = smoothstep01(win(t, drawT0, drawT1));
@@ -84,7 +84,7 @@ export const huangPanAt = (t: number): HuangPanState => {
 // ---------- 刘心忠：跟上来、召恼鬼 ----------
 const castT0 = liuStopA + 0.45;
 const summonT = castT0 + 0.5;
-// 召出来先悬着、剑尖对着她（停一拍），再扑
+// 召出来先悬着、剑尖对着他（停一拍），再扑
 const chargeT = summonT + 1.5;
 const liuFace = yawFromTo(liuFeetEnd, liFeet);
 const liuTrack = poseTrack([
@@ -117,7 +117,7 @@ export const vexSpawn = Array.from({ length: VEX_N }, (_, i): { p: V3; t: number
   const fwd = 0.9 - 0.18 * Math.abs(i - 2);
   return { p: add3(add3(add3(liuEye, scale3(rHer, lat)), scale3(dHer, fwd)), [0, 0, 1 + 0.22 * (2 - Math.abs(i - 2)) - 0.15 * (i % 2)]), t: summonT + spawnOrder.indexOf(i) * 0.06 };
 });
-// 扑下去：二次贝塞尔（出生点 → 侧上方的控制点 → 她跳上来碰头的那一点，五只错开），加速到 14 米/秒左右
+// 扑下去：二次贝塞尔（出生点 → 侧上方的控制点 → 他跳上来碰头的那一点，五只错开），加速到 14 米/秒左右
 const vexTarget = (i: number): V3 => add3(add3(meetPoint, scale3(rHer, (i - 2) * 0.55)), [0, 0, (i % 2) * 0.5 - 0.2 + (i === 2 ? 0.3 : 0)]);
 const vexCharge0 = (i: number) => chargeT + spawnOrder.indexOf(i) * 0.07;
 const vexArrive = (i: number) => meetA + 0.05 + Math.abs(i - 2) * 0.12;
@@ -167,26 +167,26 @@ export const beat: Beat = {
     { name: '穿拱', t0: archA + 0.16, t1: archA + 0.62, cam: dollyShot(archA + 0.16, archA + 0.62, { pos: G4(-848.8, -42.4, 212.7), tgt: G4(-838.8, -43.6, 211.5), lens: 24 }, { pos: G4(-849.0, -42.5, 212.75), tgt: G4(-844.8, -43.5, 211.6), lens: 24 }) },
     // 墙顶：走道西头迎着他，他沿墙顶冲过来、刹住，转头往场子里看
     { name: '墙顶', t0: archA + 0.62, t1: hpStopA + 0.3, cam: dollyShot(archA + 0.62, hpStopA + 0.3, { pos: G4(-862.3, -43.7, 211.4), tgt: G4(-846.0, -44.0, 211.6), lens: 26 }, { pos: G4(-862.0, -43.8, 211.5), tgt: G4(-858.6, -43.6, 211.8), lens: 30 }) },
-    // 她：黄叛眼里看下去（长焦），20 米外高台前沿，她站在一块羊毛上抬头看着他们
-    { name: '她', t0: hpStopA + 0.3, t1: hpStopA + 1.55, cam: (t) => {
+    // 他：黄叛眼里看下去（长焦），20 米外高台前沿，他站在一块羊毛上抬头看着他们
+    { name: '李樱', t0: hpStopA + 0.3, t1: hpStopA + 1.55, cam: (t) => {
       const k = smoothstep01(win(t, hpStopA + 0.3, hpStopA + 1.55));
       // 机位放在他脸前 0.6 米（放在眼睛那一点就在头模里面）
       const tgt = add3(liFeet, [0, 0, 0.95]);
       const eye = add3(hpStopAt, [0, 0, 1.62]);
       return { pos: add3(eye, scale3(norm3(sub3(tgt, eye)), 0.6)), tgt, lens: lerp(85, 110, k) };
     } },
-    // 近她：她正面近景，平静地抬眼（刘心忠这时跟上来）
-    { name: '近她', t0: hpStopA + 1.55, t1: castT0 + 0.25, cam: dollyShot(hpStopA + 1.55, castT0 + 0.25, { pos: add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 2.5)), [0, 0, 1.25]), tgt: add3(liFeet, [0, 0, 1.55]), lens: 40 }, { pos: add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 2.2)), [0, 0, 1.3]), tgt: add3(liFeet, [0, 0, 1.6]), lens: 44 }) },
+    // 近他：他正面近景，平静地抬眼（刘心忠这时跟上来）
+    { name: '近李樱', t0: hpStopA + 1.55, t1: castT0 + 0.25, cam: dollyShot(hpStopA + 1.55, castT0 + 0.25, { pos: add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 2.5)), [0, 0, 1.25]), tgt: add3(liFeet, [0, 0, 1.55]), lens: 40 }, { pos: add3(add3(liFeet, scale3(norm3([pursuers[0] - liFeet[0], pursuers[1] - liFeet[1], 0]), 2.2)), [0, 0, 1.3]), tgt: add3(liFeet, [0, 0, 1.6]), lens: 44 }) },
     // 召：墙顶外侧半空、比他低一点往上看，他举杖，五只恼鬼一只只冒出来
     { name: '召', t0: castT0 + 0.25, t1: chargeT + 0.55, cam: dollyShot(castT0 + 0.25, chargeT + 0.55, { pos: add3(add3(liuFeetEnd, scale3(dHer, 3.0)), add3(scale3(rHer, -1.2), [0, 0, 0.5])), tgt: add3(liuEye, [0, 0, 0.6]), lens: 22 }, { pos: add3(add3(liuFeetEnd, scale3(dHer, 3.4)), add3(scale3(rHer, -1.4), [0, 0, 0.3])), tgt: add3(liuEye, [0, 0, 0.9]), lens: 21 }) },
-    // 扑：她右肩后往上看，五只恼鬼举着剑从墙头扑下来、越来越大
+    // 扑：他右肩后往上看，五只恼鬼举着剑从墙头扑下来、越来越大
     { name: '扑', t0: chargeT + 0.55, t1: crouchT + 0.1, cam: (t) => {
       const swarm = scale3(vexSpawn.reduce((acc, _, i) => add3(acc, vexPathAt(i, t)), [0, 0, 0] as V3), 1 / VEX_N);
       const away = norm3([liFeet[0] - pursuers[0], liFeet[1] - pursuers[1], 0]);
       const right: V3 = [away[1], -away[0], 0];
       return { pos: add3(add3(liFeet, scale3(away, 1.3)), add3(scale3(right, -0.45), [0, 0, 1.55])), tgt: lerpV(swarm, add3(liFeet, [0, 0, 1.6]), 0.2) as V3, lens: 26 };
     } },
-    // 迎：她身后贴着台面往上看，她压腿、一跃冲进扑下来的恼鬼堆，镜头跟着往上抬
+    // 迎：他身后贴着台面往上看，他压腿、一跃冲进扑下来的恼鬼堆，镜头跟着往上抬
     { name: '迎', t0: crouchT + 0.1, t1: 99, cam: (t) => {
       const away = norm3([liFeet[0] - pursuers[0], liFeet[1] - pursuers[1], 0]);
       const me = add3(liYingAt(t - 0.05).pose.loc as V3, [0, 0, 1.2]);

@@ -1,7 +1,7 @@
-// 6-第四声（承 3）：黄叛隔着刘心忠的护盾拉满风矢（弓前鼓风机转起来），她手按刀柄等。放箭——她出刀往下一压，把箭斜着磕进他们脚边：
+// 6-第四声（承 3）：黄叛隔着刘心忠的护盾拉满风矢（弓前鼓风机转起来），他手按刀柄等。放箭——他出刀往下一压，把箭斜着磕进他们脚边：
 //   箭扎在第四声那只感测体 (−868, −51, 218) 旁边的地上，振动当刻就到，旁边的尖啸体叫第四声（第三声的 10 秒冷却刚过）。
 //   箭是黄叛的，警告记在他头上（原版 SculkShriekerBlockEntity.tryGetPlayer：投射物的主人）。满四声：尖啸体叫完 90 刻（4.5 秒）后叫出监守者（接 7-监守者钻出）。
-//   刘心忠看着她：「……她是故意的。」她往后退一步、退到另一块羊毛上，收刀。纯函数。
+//   刘心忠看着他：「……他是故意的。」他往后退一步、退到另一块羊毛上，收刀。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
@@ -135,13 +135,13 @@ export const beat: Beat = {
   shield: shieldAt,
   bowFans,
   shots: [
-    // 拉：他右肩后，隔着盾的边看她（风扇转起来）
+    // 拉：他右肩后，隔着盾的边看李樱（风扇转起来）
     { name: '拉', t0: 0, t1: 0.75, cam: dollyShot(0, 0.75, { pos: add3(add3(hpFeet, scale3(toHim, 1.3)), add3(scale3([toHim[1], -toHim[0], 0], -0.45), [0, 0, 1.75])), tgt: add3(P4, [0, 0, 1.2]), lens: 40 }, { pos: add3(add3(hpFeet, scale3(toHim, 1.2)), add3(scale3([toHim[1], -toHim[0], 0], -0.42), [0, 0, 1.74])), tgt: add3(P4, [0, 0, 1.25]), lens: 46 }) },
     // 扇：弓前侧面近景，鼓风机虚影越转越快
     { name: '扇', t0: 0.75, t1: 1.3, cam: dollyShot(0.75, 1.3, { pos: add3(add3(tip, scale3(inDir, 0.5)), add3(scale3([inDir[1], -inDir[0], 0], 1.2), [0, 0, 0.15])), tgt: add3(tip, scale3(inDir, 0.25)), lens: 30 }, { pos: add3(add3(tip, scale3(inDir, 0.45)), add3(scale3([inDir[1], -inDir[0], 0], 1.05), [0, 0, 0.12])), tgt: add3(tip, scale3(inDir, 0.25)), lens: 34 }) },
-    // 手：她腰间特写，手指扣住刀柄
+    // 手：他腰间特写，手指扣住刀柄
     { name: '手', t0: 1.3, t1: relA, cam: dollyShot(1.3, relA, { pos: add3(add3(P4, scale3(toHim, 1.2)), add3(scale3([toHim[1], -toHim[0], 0], 0.6), [0, 0, 0.9])), tgt: add3(P4, [0, 0, 0.95]), lens: 50 }, { pos: add3(add3(P4, scale3(toHim, 1.05)), add3(scale3([toHim[1], -toHim[0], 0], 0.55), [0, 0, 0.92])), tgt: add3(P4, [0, 0, 0.95]), lens: 56 }) },
-    // 放：两人中间侧面看，箭一出手她就出刀往下一压，磕回去扎在他们脚边（停 6 帧）
+    // 放：两人中间侧面看，箭一出手他就出刀往下一压，磕回去扎在他们脚边（停 6 帧）
     { name: '放', t0: relA, t1: stuckA + 0.08, cam: (a) => {
       const mid = lerpV(P4, hpFeet, 0.45) as V3;
       const side: V3 = [toHim[1], -toHim[0], 0];
@@ -154,7 +154,7 @@ export const beat: Beat = {
     { name: '第四声', t0: shriekA + 0.55, t1: lineA - 0.15, cam: dollyShot(shriekA + 0.55, lineA, { pos: G4(-866.0, -43.6, 225.8), tgt: G4(-868.0, -50.0, 217.2), lens: 24 }, { pos: G4(-866.4, -44.0, 225.2), tgt: G4(-868.0, -50.0, 217.4), lens: 26 }) },
     // 故意：刘心忠正面近景
     { name: '故意', t0: lineA - 0.15, t1: stepT0 + 0.1, cam: dollyShot(lineA - 0.15, stepT0, { pos: add3(liuFeet, add3(scale3(norm3(sub3(P4, liuFeet)), 1.6), [0, 0, 1.55])), tgt: add3(liuFeet, [0, 0, 1.6]), lens: 40 }, { pos: add3(liuFeet, add3(scale3(norm3(sub3(P4, liuFeet)), 1.45), [0, 0, 1.56])), tgt: add3(liuFeet, [0, 0, 1.62]), lens: 44 }) },
-    // 退：她身后低处，她往后一跳落在另一块羊毛上、收刀；那边两人脚下的地开始震
+    // 退：他身后低处，他往后一跳落在另一块羊毛上、收刀；那边两人脚下的地开始震
     { name: '退', t0: stepT0 + 0.1, t1: 99, cam: dollyShot(stepT0, endA, { pos: add3(add3(P5, scale3(toHim, -2.6)), add3(scale3([toHim[1], -toHim[0], 0], -1.0), [0, 0, 0.8])), tgt: add3(lerpV(P4, liuFeet, 0.5) as V3, [0, 0, 0.8]), lens: 22 }, { pos: add3(add3(P5, scale3(toHim, -2.8)), add3(scale3([toHim[1], -toHim[0], 0], -1.1), [0, 0, 0.7])), tgt: add3(lerpV(P4, liuFeet, 0.6) as V3, [0, 0, 0.6]), lens: 22 }) },
   ],
   stops,

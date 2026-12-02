@@ -1,7 +1,7 @@
 // 6-迫击炮（承 2）：炮坑里的振动叫出第三声（6-拆恼鬼 记的）。黄叛等不及，从墙头跳进场子；刘心忠拿迫击炮炸自己脚下，借爆炸把自己崩进场子
 //   （铁魔法迫击炮炸到施法者自己也推人：用户 12-01 要的「用迫击炮炸自己推动自己」）。他落在第四声那对感测体、尖啸体旁边，感测体触角一抖，
-//   尖啸体不叫（第三声的 10 秒警告冷却还没过）。落地就连抛两发炮追着她炸，她一块羊毛一块羊毛地跳开（羊毛不出振动），反倒往他们那边逼过去；
-//   炸出来的坑、碎石照样有振动，冷却里一声都没叫。刘心忠竖起护盾，黄叛拉满弓对着她，她手按刀柄（接 6-第四声）。
+//   尖啸体不叫（第三声的 10 秒警告冷却还没过）。落地就连抛两发炮追着他炸，他一块羊毛一块羊毛地跳开（羊毛不出振动），反倒往他们那边逼过去；
+//   炸出来的坑、碎石照样有振动，冷却里一声都没叫。刘心忠竖起护盾，黄叛拉满弓对着他，他手按刀柄（接 6-第四声）。
 //   场子地面 y −52 一层，脚底 −51；北墙顶脚底 −45（墙顶铺羊毛）。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
@@ -26,7 +26,7 @@ const liuTop = liuChase.at(liuChase.stop);
 export const liuLand = G4(-865.6, -51, 219.3);
 /** 黄叛落点 */
 export const hpLand = G4(-862.6, -51, 216.4);
-const W2 = b5.dodgeWool; // 她开场站的那块（6-拆恼鬼 跳过去的）
+const W2 = b5.dodgeWool; // 他开场站的那块（6-拆恼鬼 跳过去的）
 export const wool3: BlockPos = [-878, -51, 216];
 const P2 = cell(W2);
 const P3 = cell(wool3);
@@ -182,7 +182,7 @@ export const beat: Beat = {
   mortars: mortarsAt,
   shield: shieldAt,
   shots: [
-    // 第三声：尖啸体边上贴地，往炮坑、她那边看，尖啸体喷出声波环
+    // 第三声：尖啸体边上贴地，往炮坑、他那边看，尖啸体喷出声波环
     { name: '第三声', t0: 0, t1: 1.0, cam: dollyShot(0, 1.0, { pos: G4(-864.6, -49.3, 215.2), tgt: G4(-870.4, -50.0, 219.4), lens: 22 }, { pos: G4(-864.9, -49.2, 215.4), tgt: G4(-871.0, -49.6, 219.4), lens: 24 }) },
     // 墙顶：走道西头侧面，黄叛一咬牙跳下去，刘心忠杖头朝下对着自己脚下
     { name: '墙顶', t0: 1.0, t1: rocketT - 0.05, cam: dollyShot(1.0, rocketT, { pos: G4(-862.6, -43.2, 211.2), tgt: add3(lerpV(liuTop, hpStopAt, 0.5) as V3, [0, 0, 1.2]), lens: 26 }, { pos: G4(-862.3, -43.3, 211.4), tgt: add3(liuTop, [0, 0, 0.9]), lens: 30 }) },
@@ -190,17 +190,17 @@ export const beat: Beat = {
     { name: '炸自己', t0: rocketT - 0.05, t1: rocketT + 0.45, cam: dollyShot(rocketT - 0.05, rocketT + 0.45, { pos: G4(-856.4, -49.4, 223.2), tgt: G4(-856.6, -43.6, 213.4), lens: 20 }, { pos: G4(-856.8, -49.5, 223.4), tgt: G4(-858.8, -44.6, 215.0), lens: 20 }) },
     // 飞：侧面跟着他飞进场子，落在感测体旁边，感测体一抖
     { name: '飞', t0: rocketT + 0.45, t1: liuLandT + 0.3, cam: trackShot((a) => (a < liuFly.t1 ? liuFly.at(a) : liuLand), [-2.0, -4.6, 0.6], [0, 0, 0.6], 22, 0.08) },
-    // 炮二：他身后，看他一落地就抛炮，她跳开
+    // 炮二：他身后，看他一落地就抛炮，李樱跳开
     { name: '炮二', t0: liuLandT + 0.3, t1: m2Hit + 0.12, cam: (a) => {
       const back = norm3([liuLand[0] - P2[0], liuLand[1] - P2[1], 0]);
       return { pos: add3(add3(liuLand, scale3(back, 2.4)), add3(scale3([back[1], -back[0], 0], 0.9), [0, 0, 1.9])), tgt: lerpV(add3(liuLand, [0, 0, 1.4]), liChest(a), 0.75) as V3, lens: 26 };
     } },
-    // 炮三：高台上侧面看全场，两发炮追着她炸、坑一个接一个
+    // 炮三：高台上侧面看全场，两发炮追着他炸、坑一个接一个
     { name: '炮三', t0: m2Hit + 0.12, t1: m3Hit + 0.3, cam: dollyShot(m2Hit, m3Hit + 0.3, { pos: G4(-880.6, -42.4, 222.6), tgt: G4(-873.0, -49.0, 216.8), lens: 24 }, { pos: G4(-880.2, -42.6, 222.2), tgt: G4(-872.0, -49.2, 215.6), lens: 24 }) },
     // 盾：他竖起护盾，黄叛在盾边拉满弓
     { name: '盾', t0: m3Hit + 0.3, t1: drawT + 1.0, cam: dollyShot(m3Hit + 0.3, drawT + 1.0, { pos: G4(-866.2, -49.4, 214.0), tgt: lerpV(add3(hpLand, [0, 0, 1.4]), shieldAt(m3Hit + 1)!.at, 0.45) as V3, lens: 24 }, { pos: G4(-866.0, -49.35, 214.2), tgt: lerpV(add3(hpLand, [0, 0, 1.5]), shieldAt(m3Hit + 1)!.at, 0.35) as V3, lens: 26 }) },
-    // 她：正面近景，收刀、手按刀柄，眼睛盯着箭尖
-    { name: '她', t0: drawT + 1.0, t1: 99, cam: dollyShot(drawT + 1.0, endA, { pos: add3(add3(P4, scale3(norm3([hpLand[0] - P4[0], hpLand[1] - P4[1], 0]), 2.3)), [0, 0, 1.3]), tgt: add3(P4, [0, 0, 1.5]), lens: 38 }, { pos: add3(add3(P4, scale3(norm3([hpLand[0] - P4[0], hpLand[1] - P4[1], 0]), 2.0)), [0, 0, 1.35]), tgt: add3(P4, [0, 0, 1.55]), lens: 44 }) },
+    // 他：正面近景，收刀、手按刀柄，眼睛盯着箭尖
+    { name: '李樱', t0: drawT + 1.0, t1: 99, cam: dollyShot(drawT + 1.0, endA, { pos: add3(add3(P4, scale3(norm3([hpLand[0] - P4[0], hpLand[1] - P4[1], 0]), 2.3)), [0, 0, 1.3]), tgt: add3(P4, [0, 0, 1.5]), lens: 38 }, { pos: add3(add3(P4, scale3(norm3([hpLand[0] - P4[0], hpLand[1] - P4[1], 0]), 2.0)), [0, 0, 1.35]), tgt: add3(P4, [0, 0, 1.55]), lens: 44 }) },
   ],
   stops,
   hits: [
@@ -223,7 +223,7 @@ export const beat: Beat = {
     { t: m2Hit, cell: W2 },
     { t: m3Hit, cell: wool3 },
   ],
-  // 一只感测体收到一下就要亮 1.5 秒：第四声那只先收到黄叛落地，刘心忠落地、第二发炮都赶上它亮着；第三发炮旁边那只（她脚边）抖一下
+  // 一只感测体收到一下就要亮 1.5 秒：第四声那只先收到黄叛落地，刘心忠落地、第二发炮都赶上它亮着；第三发炮旁边那只（他脚边）抖一下
   pulses: [
     pulseAt(hpJump.t1, hpLand, sensor4),
     pulseAt(m3Hit, m3To, [-875, -51, 214]),

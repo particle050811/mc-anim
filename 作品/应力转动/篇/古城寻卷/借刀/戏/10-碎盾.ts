@@ -287,7 +287,7 @@ export const beat: Beat = {
     { name: '砸', t0: slamA, t1: chargeT0 + 0.05, cam: dollyShot(slamA, chargeT0, { pos: G4(-865.4, -48.5, 225.6), tgt: add3(WL, [0, 0, 0.7]), lens: 24 }, { pos: G4(-865.5, -48.4, 226.0), tgt: add3(WL, [0, 0, 0.9]), lens: 24 }) },
     // 撞：东边顺着墙脚往西看（侧面），它从左边冲过来，黄叛往远处滚开，它一头扎进右边的墙里
     { name: '撞', t0: chargeT0 + 0.05, t1: pullT0, cam: dollyShot(chargeT0, pullT0, { pos: G4(-859.4, -49.0, 216.0), tgt: G4(-865.8, -49.4, 215.4), lens: 25 }, { pos: G4(-859.6, -49.05, 215.9), tgt: G4(-865.6, -49.3, 214.4), lens: 25 }) },
-    // 走：她从羊毛上跳下来，压低身子从镜头边上往西蹿过去（没人看她）
+    // 走：他从羊毛上跳下来，压低身子从镜头边上往西蹿过去（没人看他）
     { name: '走', t0: pullT0, t1: 3.38, cam: (a) => ({ pos: G4(-880.6, -49.6, 217.6), tgt: add3(liMove.at(a), [0, 0, 0.9]), lens: 26 }) },
     // 盾：刘心忠身后，新立的盾挡在前面；它从墙里拔出来，一拳把盾打碎
     { name: '盾', t0: 3.38, t1: mortarA - 0.08, cam: dollyShot(3.38, mortarA, { pos: add3(L4, add3(scale3(shieldBack, 3.6), add3(scale3(shieldSide, 1.1), [0, 0, 2.0]))), tgt: add3(WP, [0, 0, 1.6]), lens: 25 }, { pos: add3(L4, add3(scale3(shieldBack, 3.8), add3(scale3(shieldSide, 1.15), [0, 0, 1.95]))), tgt: add3(WP, [0, 0, 1.5]), lens: 25 }) },

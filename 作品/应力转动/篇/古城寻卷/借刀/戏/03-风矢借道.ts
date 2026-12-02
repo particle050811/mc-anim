@@ -1,5 +1,5 @@
-// 6-风矢借道（起 3）：黄叛「一起收拾！」放风矢，370 米外的李樱站在羊毛上一刀上撩，把箭磕上 40 米高的洞顶（她脚下是羊毛，出刀不出振动；
-//   箭扎进洞顶，离哪只感测体都远）。她甩刀、跃出兵营往东去。黄叛愣了一下，从门框墙顶一跳砸进北边广场，往西追；
+// 6-风矢借道（起 3）：黄叛「一起收拾！」放风矢，370 米外的李樱站在羊毛上一刀上撩，把箭磕上 40 米高的洞顶（他脚下是羊毛，出刀不出振动；
+//   箭扎进洞顶，离哪只感测体都远）。他甩刀、跃出兵营往东去。黄叛愣了一下，从门框墙顶一跳砸进北边广场，往西追；
 //   广场西头那道墙（x −746～−744，4～6 格高）他不绕，一肩撞穿——碎墙的振动 5 刻到墙南 5 格的感测体 (−747, −51, 217)，
 //   它再 5 格的尖啸体 (−747, −51, 222) 叫了第二声（离第一声 14 秒，过了 10 秒的警告冷却；警告记在撞墙的黄叛头上）。
 // 两人从墙顶跳下以后的路线在 追逐.ts（按故事秒，6-破墙追击 接着用）；这里的动作秒要先换成故事秒再去查（磕箭、撞墙各停了几帧）。纯函数。
@@ -26,19 +26,19 @@ const liFeet = feetOnWool(standWool);
 const beamFeet = hpOnBeam.feet;
 const toShooterYaw = yawFromTo(liFeet, beamFeet);
 const dH = norm3([beamFeet[0] - liFeet[0], beamFeet[1] - liFeet[1], 0]);
-const herRight: V3 = [dH[1], -dH[0], 0];
-const herLeft: V3 = [-dH[1], dH[0], 0];
-/** 刀和箭碰上的那一点：她胸前偏右 */
-const contact = add3(add3(liFeet, [0, 0, 1.3]), add3(scale3(dH, 0.62), scale3(herRight, 0.12)));
+const liRight: V3 = [dH[1], -dH[0], 0];
+const liLeft: V3 = [-dH[1], dH[0], 0];
+/** 刀和箭碰上的那一点：他胸前偏右 */
+const contact = add3(add3(liFeet, [0, 0, 1.3]), add3(scale3(dH, 0.62), scale3(liRight, 0.12)));
 const arrowDir = norm3(sub3(contact, nockedTip));
 const release = local(firstShot.release);
 const hitT = release + dist3(nockedTip, contact) / firstShot.speed;
-/** 磕飞以后：往她左后上方，120 米/秒，扎进洞顶 */
-const deflectDir = norm3(add3(add3(scale3(dH, -0.32), scale3(herLeft, 0.42)), [0, 0, 0.85]));
+/** 磕飞以后：往他左后上方，120 米/秒，扎进洞顶 */
+const deflectDir = norm3(add3(add3(scale3(dH, -0.32), scale3(liLeft, 0.42)), [0, 0, 0.85]));
 const ceilingZ = G4(0, -6, 0)[2];
 const deflectHitT = hitT + (ceilingZ - contact[2]) / (deflectDir[2] * 120);
 
-// 她的出刀：上撩接在箭到之前，碰上那一刻 = hitT
+// 他的出刀：上撩接在箭到之前，碰上那一刻 = hitT
 const cut = slashRising(0);
 const cutT0 = hitT - cut.contact;
 const cutMove = slashRising(cutT0);
@@ -73,7 +73,7 @@ const bladeAt = (t: number): BladeAim => {
   if (t < flick.t1) return { drawn: true, angle: lerp(20, 150, smoothstep01(win(t, flick.t0, flick.t1))), side: lerp(36, 10, smoothstep01(win(t, flick.t0, flick.t1))) };
   return blade.low;
 };
-// 转向：出刀时朝着箭来的方向；甩完刀转向东边（她要去的方向，城心那头）
+// 转向：出刀时朝着箭来的方向；甩完刀转向东边（他要去的方向，城心那头）
 const eastYaw = nearAngle(toShooterYaw, yawToward(1, -0.05));
 export const liYingAt = (t: number): LiYingState => {
   if (t < leap.t0) {
@@ -195,13 +195,13 @@ export const beat: Beat = {
       const p = arrowsAt(t)[0]?.p ?? contact;
       return chaseShot(p, arrowDir, 1.7, 0.32, 0.28, 8, 26);
     } },
-    // 眼：她正面特写，看见那一点光过来，手压上刀柄
+    // 眼：他正面特写，看见那一点光过来，手压上刀柄
     { name: '眼', t0: hitT - 0.38, t1: hitT - 0.05, cam: dollyShot(hitT - 0.38, hitT, { pos: G4(-1085.4, -44.35, 195.6), tgt: G4(-1087.5, -44.55, 195.5), lens: 42 }, { pos: G4(-1085.6, -44.4, 195.55), tgt: G4(-1087.5, -44.6, 195.5), lens: 46 }) },
     // 磕：南边侧面，上撩碰上箭，火星、冲击，定格几帧
     { name: '磕', t0: hitT - 0.05, t1: hitT + 0.35, cam: () => ({ pos: G4(-1087.0, -44.7, 198.2), tgt: G4(-1087.2, -44.75, 195.3), lens: 28 }) },
-    // 收：兵营西北角中景，她举着刀收势、甩刀，转身朝东
+    // 收：兵营西北角中景，他举着刀收势、甩刀，转身朝东
     { name: '收', t0: hitT + 0.35, t1: leap.t0 - 0.35, cam: dollyShot(hitT + 0.35, leap.t0 - 0.35, { pos: G4(-1090.3, -44.9, 193.6), tgt: G4(-1087.5, -45.0, 195.5), lens: 30 }, { pos: G4(-1090.0, -45.0, 193.8), tgt: G4(-1087.4, -45.2, 195.5), lens: 32 }) },
-    // 出：兵营西头往东看，她甩刀转身、跃过东墙；起跳以后看点跟着她走（不让她从画面顶上飞出去）
+    // 出：兵营西头往东看，他甩刀转身、跃过东墙；起跳以后看点跟着他走（不让他从画面顶上飞出去）
     { name: '出', t0: leap.t0 - 0.35, t1: leap.t0 + 0.45, cam: (t) => {
       const base = dollyShot(leap.t0 - 0.35, leap.t0 + 0.45, { pos: G4(-1093.2, -44.2, 196.9), tgt: G4(-1087.5, -45.0, 195.6), lens: 26 }, { pos: G4(-1093.0, -44.0, 196.8), tgt: G4(-1084.0, -45.0, 196.4), lens: 24 })(t);
       const k = smoothstep01(win(t, leap.t0 - 0.05, leap.t0 + 0.2));

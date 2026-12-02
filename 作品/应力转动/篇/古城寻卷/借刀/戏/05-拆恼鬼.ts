@@ -1,6 +1,6 @@
-// 6-拆恼鬼（承 1）：她在半空迎上五只恼鬼：拔刀一斩劈开正中那只，拧身一圈带走左右两只，踩着第四只的背再蹿一次、上撩劈开最后一只；
+// 6-拆恼鬼（承 1）：他在半空迎上五只恼鬼：拔刀一斩劈开正中那只，拧身一圈带走左右两只，踩着第四只的背再蹿一次、上撩劈开最后一只；
 //   落下前往脚下甩一块羊毛，落在羊毛上（不出振动）。恼鬼都死在离地 11 米以上，死的振动够不着地上的感测体（8 格）。
-//   墙头上刘心忠一秒里没了五只恼鬼，咬牙换迫击炮，一发苦力怕头抛过来砸她脚下那块羊毛；她先一步跳开，落到另一块羊毛上。
+//   墙头上刘心忠一秒里没了五只恼鬼，咬牙换迫击炮，一发苦力怕头抛过来砸他脚下那块羊毛；他先一步跳开，落到另一块羊毛上。
 //   砸中那一下（段尾）炸出坑，振动传到 4 格外的感测体 (−868, −51, 218)，旁边的尖啸体叫第三声（在 6-迫击炮 开头，警告算在刘心忠头上）。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
@@ -24,7 +24,7 @@ const dT = norm3([pursuers[0] - liFeet0[0], pursuers[1] - liFeet0[1], 0]);
 const rT: V3 = [dT[1], -dT[0], 0];
 const toThemYaw = yawFromTo(liFeet0, pursuers);
 
-// ---------- 她在半空的路线 ----------
+// ---------- 他在半空的路线 ----------
 const meet = b4.meetPoint;
 const t0 = b4.meetA - b4.endA; // 碰头（本段动作秒）
 // 第一刀（拔刀横斩）碰上正中那只
@@ -138,7 +138,7 @@ const vexPlans: VexPlan[] = [
   // 2：拔刀第一斩
   { killT: cut1T0 + cut1.contact, knock: add3(scale3(dT, 6), [0, 0, 0.5]) },
   { killT: spinT0 + 0.19, knock: add3(scale3(rT, 5), [0, 0, 1]) },
-  // 4：被她踩着背蹬下去（往墙那边斜下飞，死在半空）
+  // 4：被他踩着背蹬下去（往墙那边斜下飞，死在半空）
   { killT: kickT, via: { t: kickT, p: add3(P2, [0, 0, -0.95]) }, knock: add3(scale3(dT, 7), [0, 0, -4]) },
 ];
 const vexAlive = (i: number, a: number): V3 => {
@@ -170,8 +170,8 @@ const vexesAt = (a: number): VexState[] =>
 // ---------- 墙头上：刘心忠换迫击炮，黄叛举着弓找不到空当 ----------
 const liuFeet = liuChase.at(liuChase.stop);
 const liuYaw = yawFromTo(liuFeet, L);
-/** 墙头往她那边的水平方向 */
-const toHer = norm3([L[0] - liuFeet[0], L[1] - liuFeet[1], 0]);
+/** 墙头往他那边的水平方向 */
+const toLi = norm3([L[0] - liuFeet[0], L[1] - liuFeet[1], 0]);
 const lob = lobCast(mortarLaunch - 0.32);
 const liuTrack = poseTrack([
   { t: 0, pose: { ...poses.castForward, pitch: -8, armR: 70 } },
@@ -185,7 +185,7 @@ const liuTrack = poseTrack([
 export const liuAt = (a: number): LiuState => ({ pose: placePose(liuTrack(a), liuFeet, liuYaw) });
 const hpAimYaw = yawFromTo(hpStopAt, posAt(0));
 export const huangPanAt = (a: number): HuangPanState => {
-  // 拉满了一直跟着她转，她在恼鬼堆里，不敢放
+  // 拉满了一直跟着他转，他在恼鬼堆里，不敢放
   const p = posAt(a);
   const yaw = yawFromTo(hpStopAt, p);
   const pitch = (Math.atan2(p[2] + 1.2 - (hpStopAt[2] + 1.6), Math.hypot(p[0] - hpStopAt[0], p[1] - hpStopAt[1])) * 180) / Math.PI;
@@ -193,7 +193,7 @@ export const huangPanAt = (a: number): HuangPanState => {
 };
 
 // ---------- 迫击炮：苦力怕头抛过去 ----------
-const mortarFrom = add3(liuFeet, add3(scale3(toHer, 0.6), [0, 0, 2.1]));
+const mortarFrom = add3(liuFeet, add3(scale3(toLi, 0.6), [0, 0, 2.1]));
 const mortarTo = add3(L, [0, 0, -0.5]);
 const mortarArc = arcMoveTimed(mortarFrom, mortarTo, mortarLaunch, mortarHitT, 4.5);
 const mortarsAt = (a: number): MortarState[] => {
@@ -230,35 +230,35 @@ export const beat: Beat = {
   mortars: mortarsAt,
   arrows: (): ArrowState[] => [],
   shots: [
-    // 一刀：她侧面半空、略低往上看，拔刀横斩劈开正中那只（停 4 帧）
+    // 一刀：他侧面半空、略低往上看，拔刀横斩劈开正中那只（停 4 帧）
     { name: '一刀', t0: 0, t1: spinT0, cam: dollyShot(0, spinT0, { pos: add3(add3(meet, scale3(rT, -3.4)), add3(scale3(dT, 0.4), [0, 0, -0.7])), tgt: add3(meet, [0, 0, 1.0]), lens: 22 }, { pos: add3(add3(meet, scale3(rT, -3.3)), add3(scale3(dT, 0.6), [0, 0, -0.6])), tgt: add3(meet, [0, 0, 1.1]), lens: 22 }) },
-    // 回旋：绕着她转 70 度，她拧身一圈带走左右两只
+    // 回旋：绕着他转 70 度，他拧身一圈带走左右两只
     { name: '回旋', t0: spinT0, t1: kickT - 0.04, cam: orbitShot(spinT0, kickT, (a) => meAt(a), [3.6, 3.4], [0.4, 0.2], [200, 270], 20, 0) },
-    // 踩：她脚边下方往上看，一脚蹬在恼鬼背上、恼鬼往下飞、她往上蹿（机位跟着往上抬一截）
+    // 踩：他脚边下方往上看，一脚蹬在恼鬼背上、恼鬼往下飞、他往上蹿（机位跟着往上抬一截）
     { name: '踩', t0: kickT - 0.04, t1: cut5Hit - 0.12, cam: (a) => {
       const me = meAt(a);
       const base = add3(add3(P2, scale3(rT, 1.9)), [0, 0, -1.5 + 0.55 * Math.max(0, me[2] - P2[2] - 1.1)]);
       return { pos: base, tgt: lerpV(add3(P2, [0, 0, 0.6]), me, 0.7) as V3, lens: 22 };
     } },
-    // 上撩：最后那只恼鬼身后，看她从下面蹿上来一刀上撩（停 5 帧）
+    // 上撩：最后那只恼鬼身后，看他从下面蹿上来一刀上撩（停 5 帧）
     { name: '上撩', t0: cut5Hit - 0.12, t1: cut5Hit + 0.2, cam: (a) => {
       const vex = vexPlans[0].via!.p;
       return { pos: add3(add3(vex, scale3(dT, 1.6)), add3(scale3(rT, 0.7), [0, 0, 0.9])), tgt: lerpV(meAt(a), vex, 0.25) as V3, lens: 24 };
     } },
-    // 落：场子地上远一点，她从半空落下（看点跟着她往下走），甩一块羊毛、落在上面；头顶上恼鬼的白烟
+    // 落：场子地上远一点，他从半空落下（看点跟着他往下走），甩一块羊毛、落在上面；头顶上恼鬼的白烟
     { name: '落', t0: cut5Hit + 0.2, t1: landT + 0.85, cam: (a) => {
       const pos = add3(add3(L, scale3(rT, -5.8)), add3(scale3(dT, -2.2), [0, 0, 0.7]));
       const k = smoothstep01(win(a, landT, landT + 0.6));
       return { pos, tgt: lerpV(lerpV(add3(L, [0, 0, 1]), meAt(a), 0.85) as V3, add3(L, [0, 0, 1.0]), k) as V3, lens: lerp(20, 24, k) };
     } },
-    // 墙上：墙顶走道西头、比人高一点，侧面看两人：刘心忠一僵，咬牙换迫击炮；黄叛拉满弓跟着她转（从场子里看会被垛口挡掉半个画面）
+    // 墙上：墙顶走道西头、比人高一点，侧面看两人：刘心忠一僵，咬牙换迫击炮；黄叛拉满弓跟着他转（从场子里看会被垛口挡掉半个画面）
     { name: '墙上', t0: landT + 0.85, t1: mortarLaunch + 0.45, cam: dollyShot(landT + 0.85, mortarLaunch + 0.45, { pos: G4(-862.6, -43.2, 211.2), tgt: add3(lerpV(liuFeet, hpStopAt, 0.5) as V3, [0, 0, 1.4]), lens: 28 }, { pos: G4(-862.2, -43.3, 211.4), tgt: add3(liuFeet, [0, 0, 1.55]), lens: 32 }) },
-    // 炮：跟着苦力怕头飞过去，前面是她
+    // 炮：跟着苦力怕头飞过去，前面是他
     { name: '炮', t0: mortarLaunch + 0.45, t1: dodgeT0 - 0.05, cam: (a) => {
       const c = trackShot((x) => mortarArc.at(x), add3(scale3(rT, -2.4), [0, 0, 0.8]), [0, 0, -0.3], 24, 0.08)(a);
       return { ...c, tgt: lerpV(c.tgt, add3(L, [0, 0, 1]), 0.45) as V3 };
     } },
-    // 跳开：她身后低处，她一蹬跳开，苦力怕头砸在她刚站的那块羊毛上（段尾那一下炸开）
+    // 跳开：他身后低处，他一蹬跳开，苦力怕头砸在他刚站的那块羊毛上（段尾那一下炸开）
     { name: '跳开', t0: dodgeT0 - 0.05, t1: 99, cam: dollyShot(dodgeT0, endA, { pos: add3(add3(L2, scale3(rT, -3.2)), add3(scale3(dT, -2.6), [0, 0, 0.6])), tgt: add3(L, [0, 0, 0.8]), lens: 22 }, { pos: add3(add3(L2, scale3(rT, -3.4)), add3(scale3(dT, -2.8), [0, 0, 0.5])), tgt: add3(lerpV(L, L2, 0.4) as V3, [0, 0, 0.8]), lens: 21 }) },
   ],
   stops,
