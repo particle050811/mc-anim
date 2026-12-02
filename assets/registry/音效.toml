@@ -7482,3 +7482,371 @@ id = "音效/item.trident.riptide_1"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/音效/item.trident.riptide_1.ogg）"
+
+[["asset"]]
+id = "音效/block.anvil.land"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/block.anvil.land.ogg）"
+
+[["asset"]]
+id = "音效/block.pointed_dripstone.land.1"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/block.pointed_dripstone.land.1.ogg）"
+
+[["asset"]]
+id = "音效/block.pointed_dripstone.land.2"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/block.pointed_dripstone.land.2.ogg）"
+
+[["asset"]]
+id = "音效/block.pointed_dripstone.land.3"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/block.pointed_dripstone.land.3.ogg）"
+
+[["asset"]]
+id = "音效/block.pointed_dripstone.land.4"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/block.pointed_dripstone.land.4.ogg）"
+
+[["asset"]]
+id = "音效/block.pointed_dripstone.land.5"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/block.pointed_dripstone.land.5.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.ignis_impact.1"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.ignis_impact.1.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.ignis_impact.2"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.ignis_impact.2.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.ignis_impact.3"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.ignis_impact.3.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.ignis_shield_break.1"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.ignis_shield_break.1.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.ignis_shield_break.2"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.ignis_shield_break.2.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.ignis_shield_break.3"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.ignis_shield_break.3.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.monstrosityland"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.monstrosityland.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.remnant_shockwave"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.remnant_shockwave.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.remnant_stomp"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.remnant_stomp.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.remnant_tail_slam_3"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.remnant_tail_slam_3.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.strongswingattack.1"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.strongswingattack.1.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.strongswingattack.2"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.strongswingattack.2.ogg）"
+
+[["asset"]]
+id = "音效/cataclysm.sword_stomp"
+"category" = "音效"
+"source" = "提取:音效@c29dcf940168"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/cataclysm.sword_stomp.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_heavy_1"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_heavy_1.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_heavy_2"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_heavy_2.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_heavy_3"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_heavy_3.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_heavy_4"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_heavy_4.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_light_2"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_light_2.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_light_3"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_light_3.ogg）"
+
+[["asset"]]
+id = "音效/efn.whoosh_light_4"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.whoosh_light_4.ogg）"
+
+[["asset"]]
+id = "音效/entity.firework_rocket.large_blast"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.firework_rocket.large_blast.ogg）"
+
+[["asset"]]
+id = "音效/entity.firework_rocket.large_blast_far"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.firework_rocket.large_blast_far.ogg）"
+
+[["asset"]]
+id = "音效/entity.zombie.attack_iron_door.1"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.zombie.attack_iron_door.1.ogg）"
+
+[["asset"]]
+id = "音效/entity.zombie.attack_iron_door.2"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.zombie.attack_iron_door.2.ogg）"
+
+[["asset"]]
+id = "音效/entity.zombie.attack_iron_door.3"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.zombie.attack_iron_door.3.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.entity.hit.blunt.1"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.entity.hit.blunt.1.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.entity.hit.blunt.2"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.entity.hit.blunt.2.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.entity.hit.blunt.3"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.entity.hit.blunt.3.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.entity.hit.clash"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.entity.hit.clash.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.entity.weapon.whoosh_sharp"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.entity.weapon.whoosh_sharp.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.sfx.entity_move"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.sfx.entity_move.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.sfx.slam_light"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.sfx.slam_light.ogg）"
+
+[["asset"]]
+id = "音效/epicfight.skill.rocket_jump"
+"category" = "音效"
+"source" = "提取:音效@69566cf70ae2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/epicfight.skill.rocket_jump.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.entity.dead_king.attack_slam"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.entity.dead_king.attack_slam.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.spell.shockwave.cast"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.spell.shockwave.cast.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.spell.sonic_boom.cast"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.spell.sonic_boom.cast.ogg）"
+
+[["asset"]]
+id = "音效/item.shield.break"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.shield.break.ogg）"
