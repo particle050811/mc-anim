@@ -209,14 +209,17 @@ export const beat: Beat = {
     } },
     // 愣：墙顶上的黄叛正面，放下弓、咬牙、压腿要跳
     { name: '愣', t0: leap.t0 + 0.45, t1: hpLeapA + 0.35, cam: dollyShot(leap.t0 + 0.45, hpLeapA, { pos: G4(-722.2, -32.3, 236.4), tgt: G4(-719.6, -32.5, 235.5), lens: 32 }, { pos: G4(-722.4, -32.6, 236.1), tgt: G4(-719.6, -33.0, 235.4), lens: 28 }) },
-    // 落：广场里落点边上贴地仰拍，他从墙顶跳下、砸在镜头前，地砖砸碎。焦距跟着距离缩（3.7 × 米，18～70），人在画面里一直约两成高，
-    //   背景从长焦压扁的城变成广角，最后一下砸到眼前（从墙顶后面拍会被传送门框的柱子挡住）
+    // 落：落点西南 5.7 米贴地仰拍，他从墙顶跳下、砸在画面中间，地砖砸碎；站起来往西（画左）冲，看点跟过去。
+    //   焦距跟着距离缩（4.5 × 米，24～70），人在画面里约三成高，背景从长焦压扁的城变成广角（从墙顶后面拍会被传送门框的柱子挡住）。
+    //   机位不贴着落点：贴着拍，砸飞的地砖和烟尘扑满镜头、落地那一下看不清，他还会直冲进镜头里；和下一镜「冲」同在他跑的路线南边，不越轴
     { name: '落', t0: hpLeapA + 0.35, t1: runStartA + 0.25, cam: (t) => {
-      const pos = G4(-728.6, -49.1, 210.9);
+      const pos = G4(-730.5, -49.3, 216.5);
       const p = huangPanAt(t).pose.loc as V3;
       const chest = add3(p, [0, 0, 1.0]);
       const k = smoothstep01(win(t, hpLandA - 0.35, hpLandA));
-      return { pos, tgt: lerpV(chest, add3(plazaLand, [0, 0, 0.7]), k) as V3, lens: Math.min(70, Math.max(18, 3.7 * dist3(pos, chest))) };
+      const follow = 0.7 * smoothstep01(win(t, runStartA - 0.1, runStartA + 0.25));
+      const tgt = lerpV(lerpV(chest, add3(plazaLand, [0, 0, 0.7]), k) as V3, chest, follow) as V3;
+      return { pos, tgt, lens: Math.min(70, Math.max(24, 4.5 * dist3(pos, chest))) };
     } },
     // 冲：贴着他左侧跟（侧面看得出快、残影往后拖），往西冲、肩膀顶墙；停的那几帧就在这一镜（东墙面炸开），穿进去一点再切到墙那边。机位不进墙（墙东面 x −743）
     { name: '冲', t0: runStartA + 0.25, t1: impactA + 0.12, cam: (t) => {
@@ -241,7 +244,8 @@ export const beat: Beat = {
     { t: platformA, at: platformLand, kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   ],
   breaks: [
-    { t: hpLandA, kind: 'sphere', center: [plazaLand[0], plazaLand[1], plazaLand[2] - 0.5], radius: 1.1, seed: 31, smoke: 0.35, maxDebris: 10 },
+    // 落地砸碎地砖不冒烟：sphere 的烟尘是原版爆炸那团（每片最大 4 格宽、全亮），给炮弹用的；人落地出它，满屏一整块白片把人盖住
+    { t: hpLandA, kind: 'sphere', center: [plazaLand[0], plazaLand[1], plazaLand[2] - 0.5], radius: 1.1, seed: 31, smoke: 0, maxDebris: 10 },
     { t: impactA, kind: 'capsule', from: G4(-743.2, -48.6, 212.5), to: G4(-747.6, -48.6, 212.0), t1: impactA + 0.23, radius: 1.25, height: 2.6, push: [-1, 0, 0.25], seed: 32 },
   ],
   pulses: [

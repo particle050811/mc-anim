@@ -6,14 +6,14 @@ import sound0 from "asset:配音/7-刘心忠-你射它干什么";
 import sound1 from "asset:配音/7-黄叛-先拿下他";
 import sound2 from "asset:配音/7-黄叛-我射的是他";
 import sound3 from "asset:音效/efn.parry.1";
-import sound4 from "asset:音效/entity.arrow.hit.2";
+import sound4 from "asset:音效/entity.arrow.hit.3";
 import sound5 from "asset:音效/entity.arrow.shoot";
 import sound6 from "asset:音效/entity.warden.emerge";
 import sound7 from "asset:音效/entity.warden.heartbeat.1";
 import sound8 from "asset:音效/entity.warden.heartbeat.2";
 import sound9 from "asset:音效/entity.warden.heartbeat.3";
 import sound10 from "asset:音效/entity.warden.hurt.4";
-import sound11 from "asset:音效/entity.warden.roar.4";
+import sound11 from "asset:音效/entity.warden.roar.2";
 import sound12 from "asset:音效/entity.warden.sniff.1";
 import sound13 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound14 from "asset:音效/epicfight.entity.hit.clash";
@@ -26,14 +26,14 @@ const soundUrl: SoundUrl = {
     "配音/7-黄叛-先拿下他": sound1,
     "配音/7-黄叛-我射的是他": sound2,
     "音效/efn.parry.1": sound3,
-    "音效/entity.arrow.hit.2": sound4,
+    "音效/entity.arrow.hit.3": sound4,
     "音效/entity.arrow.shoot": sound5,
     "音效/entity.warden.emerge": sound6,
     "音效/entity.warden.heartbeat.1": sound7,
     "音效/entity.warden.heartbeat.2": sound8,
     "音效/entity.warden.heartbeat.3": sound9,
     "音效/entity.warden.hurt.4": sound10,
-    "音效/entity.warden.roar.4": sound11,
+    "音效/entity.warden.roar.2": sound11,
     "音效/entity.warden.sniff.1": sound12,
     "音效/epicfight.entity.hit.blunt.1": sound13,
     "音效/epicfight.entity.hit.clash": sound14,
