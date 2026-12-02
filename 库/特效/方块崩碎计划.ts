@@ -838,8 +838,9 @@ const buildStaticFaces = (ctx: FaceCtx): StaticFaces => {
       const nOccludes = nIdx < 0 || occludesFace(grid, faces, f, nVoxel, cull ^ 1);
       const nOpen = breakOf(nIdx); // 邻格碎掉的时刻（没碎是 Infinity）
       if (broken) {
-        // 还没碎到的格：挨着挡它的邻格这面要等邻格碎了才露出来
-        emitFace(gx, gy, gz, voxel, f, nOccludes ? Math.max(myHide, nOpen) : myHide, myBreak);
+        // 还没碎到的格：挨着挡它的邻格这面要等邻格碎了才露出来。邻格是更早的事件碎的（前一个坑的坑壁、这一格后来又被别的事件碎掉），
+        // 从邻格碎到这格藏起来之间网格照原样画这格、这面是剔掉的，也得补：从邻格碎的那一刻起一直画到这格碎
+        emitFace(gx, gy, gz, voxel, f, nOccludes ? nOpen : myHide, myBreak);
       } else if (nOccludes && Number.isFinite(nOpen)) {
         // 洞壁：游戏剔掉了（邻格挡着），邻格碎了以后露出来，一直画
         emitFace(gx, gy, gz, voxel, f, nOpen, farTime);
