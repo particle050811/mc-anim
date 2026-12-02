@@ -188,11 +188,12 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   }
   for (let v = FACES.length; v < totalSize; v++) FACES[v] = new Float32Array(0); // 变体表里有、方块表里没有的状态（不该有），留空
   /** 游戏坐标 (x, y, z) 那块方块该画哪个候选（体素号）；不是随机模型的原样返回 */
+  // 模式 2（暮色巨型方块，4×4×4 一组）：按坐标除以 4 的余数挑，下标 = (x % 4 × 4 + y % 4) × 4 + z % 4（关键帧方块.py 的 giant_variants）
   const pickVariant = (voxel: number, x: number, y: number, z: number) => {
     const count = voxel < tableSize ? variantCount[voxel]! : 0;
     if (!count) return voxel;
-    const from = variantFrom[voxel]!;
-    return tableSize + from + pickWeighted(x, y, z, variantMode[voxel]!, variantWeightEnd, from, count);
+    const from = variantFrom[voxel]!, mode = variantMode[voxel]!;
+    return tableSize + from + (mode === 2 ? ((x & 3) * 4 + (y & 3)) * 4 + (z & 3) : pickWeighted(x, y, z, mode, variantWeightEnd, from, count));
   };
   // 自发光（方块发光.ts）：每种方块 0～255；按贴图再取一份（贴图发光）：用到这张贴图的发光方块里最亮的，但原版有不发光的方块也用它就算不亮
   // （南瓜灯的侧面和南瓜共用，不亮；只有刻脸那面亮）。模组方块借原版贴图的不算（匠魂的 ichor_slime 借了熔岩贴图，不能因此让熔岩不亮）。

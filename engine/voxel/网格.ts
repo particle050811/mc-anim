@@ -14,7 +14,9 @@
 //   画的时候背对镜头的整组不画（Voxy 按区段、按朝向剔除）；后两组哪边都看得见，总画。
 // - 按材质分：实心、镂空（第 0 级的树叶等）、实心树叶（粗级）、水、花草（不挡光的小东西，屏幕 AO 里不挡也不压，见 lib/体素/材质.ts）、半透明（渲染层 2：冰、染色玻璃、暮色力场，
 //   照水逐网格画、不写深度；同种的挨着不画，照游戏 HalfTransparentBlock 的 skipRendering：只比方块、不比属性，不同种的半透明方块之间照画）。
-//   面表的明暗字段标了满亮的（模型 forge_data block_light 15）不受光照，顶点「两面」那格记 1（只有半透明材质认，lib/体素/材质.ts）。
+//   面表的明暗字段标了满亮的（模型 forge_data block_light 15）不受光照，顶点「两面」那格记 1（半透明、镂空两种材质认，lib/体素/材质.ts）。
+// - 暮色城堡门（条件面，关键帧方块.py 的 DOOR_LOADER）：每面四个象限，符文层五种连法都导了，照 CastleDoorModel 看这一象限两边和斜角的邻居是不是门，只画对上的那张；
+//   底色象限在前、符文在后，顶点一样，后画的盖住先画的。区段边上看不到的邻居当不是门。
 // - 暮色力场（条件面，sourcing/extract/关键帧方块.py 的 FF_EXTRA）：板、端帽导表时按状态定好；斜角板要不要、相邻力场之间的面剔不剔照暮色
 //   ForceFieldModel 当场算：斜角连着 = 两个方向都连 且 cornerConnects（任一边的邻居是整格方块或同向连着的力场，整格不透明当 isFaceSturdy）；
 //   连着的那块（板、斜角）朝 s 的面，s 那边的邻居是力场、且它连着这块按 s 的轴镜像过去的方向，就不画（skipRender）。
@@ -93,6 +95,9 @@ const ffMirror = [
 ] as const;
 const ffAxis = [1, 1, 2, 2, 0, 0]; // 基本方向在哪个轴
 const sceneDirToFf = [5, 4, 2, 3, 1, 0]; // 场景朝向（+x -x +y -y +z -z）→ 基本方向号
+// 暮色城堡门（条件面，关键帧方块.py 的 DOOR_LOADER）：条件 = 64 + (轴 × 4 + 象限) × 5 + 连法；各轴面内的四个方向（ConnectionLogic.AXIS_PLANE_DIRECTIONS，号同 ffStep）
+const doorCodeBase = 64;
+const doorPlane = [[1, 2, 0, 3], [2, 5, 3, 4], [1, 5, 0, 4]] as const; // x：上 北 下 南；y：北 东 南 西；z：上 东 下 西
 
 class FaceBuffer {
   // 贴图发光（方块表的 textureGlow），写进第 4 个颜色字节
@@ -177,7 +182,7 @@ export const sectionMesher = (table: BlockTable) => {
     let conditional = false, primary = 0;
     for (let faceOff = 0; faceOff < faces.length; faceOff += faceStride) {
       const code = faces[faceOff + 5] >> 2;
-      if (!code) continue;
+      if (!code || code >= doorCodeBase) continue;
       conditional = true;
       if ((code - 1) >> 1 < 6 && (code - 1) & 1) primary |= 1 << ((code - 1) >> 1);
     }
@@ -191,6 +196,12 @@ export const sectionMesher = (table: BlockTable) => {
     return (blockBaseCache[voxel] = id);
   };
 
+  // 城堡门：哪些体素号是（四种颜色都算，ConnectionLogic 认 validConnectors）
+  const doorCache = new Int8Array(FACES.length).fill(-1);
+  const isDoor = (voxel: number) => {
+    if (doorCache[voxel] < 0) doorCache[voxel] = /^twilightforest:(pink|yellow|blue|violet)_castle_door(\[|$)/.test(blockNames[variants.base[voxel]! - 1] ?? '') ? 1 : 0;
+    return doorCache[voxel] === 1;
+  };
   // 台阶并色用的「另一面」（见 面组 的贴图）：朝 d 的面配的贴图号 + 4096 × 乘染色。侧面（d 0～3）配顶面，顶面（d 4）配第一个侧面，别的 65535
   // 体素号连续且方块表不变，用定长表替代每个输出面的 Map 查找；0 留给未计算，实际贴图号加一保存。
   const otherFaceCache = new Uint32Array(FACES.length * 2);
@@ -496,7 +507,20 @@ export const sectionMesher = (table: BlockTable) => {
             if (side < 0) continue;
             // 暮色力场的条件面（见文件头）：斜角板看连没连；连着的那块朝 dir 的面，邻居力场连回来就不画
             const fcode = faces[faceOff + 5] >> 2;
-            if (fcode) {
+            if (fcode >= doorCodeBase) {
+              // 城堡门（见 doorCodeBase）：这一象限两边、斜角的邻居是不是门，定五种连法里画哪张（CastleDoorModel.getModelData）
+              const dc = fcode - doorCodeBase, type = dc % 5, aq = (dc - type) / 5, q = aq & 3, plane = doorPlane[aq >> 2]!;
+              const [ai, aj, ak] = ffStep[plane[q]!]!, [bi, bj, bk] = ffStep[plane[(q + 1) & 3]!]!;
+              const doorAt = (di: number, dj: number, dk: number) => {
+                const ni = i + di, nj = j + dj, nk = k + dk;
+                if (ni < 0 || nj < 0 || nk < 0 || ni >= nx || nj >= ny || nk >= nz) return false;
+                const p = vox[(nk * ny + nj) * nx + ni];
+                return p !== 0 && isDoor(PV[p]!);
+              };
+              const s1 = doorAt(ai, aj, ak), s2 = doorAt(bi, bj, bk), corner = s1 && s2 && doorAt(ai + bi, aj + bj, ak + bk);
+              const [h, v] = q % 2 === 0 ? [s1, s2] : [s2, s1];
+              if ((corner ? 1 : h ? (v ? 4 : 3) : v ? 2 : 0) !== type) continue;
+            } else if (fcode) {
               if (cellExtra < 0) cellExtra = Math.max(0, ffExtra(i, j, k));
               const ed = (fcode - 1) >> 1, has = (cellExtra >> ed) & 1;
               if (ed >= 6 && has !== ((fcode - 1) & 1)) continue;
@@ -562,7 +586,7 @@ export const sectionMesher = (table: BlockTable) => {
               uv[corner * 2 + 1] = faces[faceOff + 19 + srcCorner * 2];
             }
             if (faceSet === shadowOnly) bufs[shadowOnly][dir].push(corners, uv, 0, 65535, 255, 255, 255, 65535);
-            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet ? unlit : side);
+            else bufs[mi][group].push(corners, uv, t0, t1, cr, cg, cb, otherFaceTex(fv, dir), mi === translucentSet || mi === 1 ? unlit : side);
           }
           // 抬高的海底：四个侧面另出台阶的竖面（见文件头「海底层」）。侧面本身被邻列挡掉时也要出，所以不放在上面的循环里；
           // 贴图、染色、材质照这块朝 d 的那张侧面，uv 照这一段在上面那格里的高低截
