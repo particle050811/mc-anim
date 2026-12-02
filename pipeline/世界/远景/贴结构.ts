@@ -7,11 +7,15 @@ import type { VoxelGrid } from '../../../engine/voxel/生成.ts';
 import type { CompactStructure } from '../编辑/结构.ts';
 import type { EntryTable } from '../烘焙/条目.ts';
 import type { VoxelLib } from '../体素库.ts';
+import type { BlockBox } from '../查询/导出结构.ts';
 
 /** 地形改动里登记的一处：file 是 asset:<id>（.schem），at 是结构最小角摆到的游戏坐标；
  *  seedAt 是导出时最小角在原存档里的游戏坐标：随机模型（石头正反、符文砖……）照原处的坐标挑好、写死成「状态#n」（真实方块表.ts 的 pinState），
  *  搬了家的结构和在原处（叠画网格时）看到的一样；不给就照新位置挑 */
-export type StructurePaste = { name: string; file: string; at: [number, number, number]; seedAt?: [number, number, number] };
+//  only、hide（原存档的游戏坐标，两端都含，要给 seedAt）：只贴 only 盒里的格、hide 盒里的格不贴——叠画网格时按方块藏掉的（核心外、归边）、
+//  只拿网格的一块搬去别处画的（娜迦庭院挪门），照样做；hide 可以几千个盒子，先铺成结构那么大的掩码
+export type PasteOptions = { seedAt?: [number, number, number]; only?: BlockBox; hide?: BlockBox[] };
+export type StructurePaste = { name: string; file: string; at: [number, number, number] } & PasteOptions;
 /** 拿在手里、等贴完再编码的区段：palette 是 (状态号, 群系号) 交替，号是作品表的（底包的号是它的前缀），grid.vox 存的是 palette 的下标 */
 export type HeldSection = { id: SectionId; grid: VoxelGrid; palette: number[] };
 
@@ -34,7 +38,23 @@ export const sectionHitsBounds = (id: SectionId, b: PasteBounds) => {
 export type PasteReport = { blocks: number; changed: number[]; keptUnknown: number; grown: number; sections: string[] };
 
 /** 贴一处结构；held 里各级碰到外包盒的区段原地改（扩高、加色板项），返回每级变了几格 */
-export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: number, origin: [number, number, number], s: CompactStructure, at: [number, number, number], held: Map<string, HeldSection>, seedAt?: [number, number, number]): PasteReport => {
+export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: number, origin: [number, number, number], s: CompactStructure, at: [number, number, number], held: Map<string, HeldSection>, opts: PasteOptions = {}): PasteReport => {
+  const { seedAt, only, hide } = opts;
+  if ((only || hide?.length) && !seedAt) throw new Error('贴结构：only、hide 是原存档的坐标，要同时给 seedAt');
+  const [sw, sh, sl] = s.size;
+  let skipMask: Uint8Array | null = null;
+  if (hide?.length) {
+    skipMask = new Uint8Array(sw * sh * sl);
+    for (const [x1, y1, z1, x2, y2, z2] of hide)
+      for (let sy = Math.max(0, y1 - seedAt![1]); sy <= Math.min(sh - 1, y2 - seedAt![1]); sy++)
+        for (let sz = Math.max(0, z1 - seedAt![2]); sz <= Math.min(sl - 1, z2 - seedAt![2]); sz++)
+          skipMask.fill(1, (sy * sl + sz) * sw + Math.max(0, x1 - seedAt![0]), (sy * sl + sz) * sw + Math.min(sw - 1, x2 - seedAt![0]) + 1);
+  }
+  const outsideOnly = (sx: number, sy: number, sz: number) => {
+    if (!only) return false;
+    const x = seedAt![0] + sx, y = seedAt![1] + sy, z = seedAt![2] + sz;
+    return x < only[0] || x > only[3] || y < only[1] || y > only[4] || z < only[2] || z > only[5];
+  };
   const b = pasteBounds(s, at, origin);
   const unit = 2 ** coarsest;
   const lo = (v: number) => Math.floor(v / unit) * unit, hi = (v: number) => Math.ceil(v / unit) * unit;
@@ -73,7 +93,7 @@ export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: numbe
         for (let sz = 0; sz < l; sz++)
           for (let sx = 0; sx < w; sx++) {
             const n = (sy * l + sz) * w + sx, id = s.ids[n]!, raw = s.palette[id];
-            if (raw === null || raw === undefined) continue;
+            if (raw === null || raw === undefined || skipMask?.[n] || outsideOnly(sx, sy, sz)) continue;
             const st = seedAt ? lib.blockTable.pinState(raw, seedAt[0] + sx, seedAt[1] + sy, seedAt[2] + sz) : raw;
             const bId = s.biomeIds?.[n] ?? -1, key = `${st}|${bId}`;
             let e = cache.get(key);

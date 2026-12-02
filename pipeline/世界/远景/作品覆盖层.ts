@@ -83,7 +83,7 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
     }
     const pastedKeys = new Set<string>();
     for (const p of structures) {
-      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held, p.seedAt);
+      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held, p);
       r.sections.forEach((k) => pastedKeys.add(k));
       console.log(`贴结构 ${p.name}：${r.blocks} 块，各级变了 ${r.changed.join('、')} 格，${r.sections.length} 个区段（${r.grown} 个往上扩）${r.keptUnknown ? `；${r.keptUnknown} 个粗格的子格有没存的，留原样` : ''}`);
     }
