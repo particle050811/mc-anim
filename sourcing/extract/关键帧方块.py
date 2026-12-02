@@ -63,6 +63,17 @@ DIRS = {(1, 0, 0): "+x", (-1, 0, 0): "-x", (0, 1, 0): "+y", (0, -1, 0): "-y", (0
 FORCE_FIELD_LOADER = "twilightforest:force_field"
 FF_PRIMARY = ("down", "up", "north", "south", "west", "east")
 FF_EXTRA = FF_PRIMARY + ("down_north", "down_south", "down_west", "down_east", "up_north", "up_south", "up_west", "up_east", "north_west", "north_east", "south_west", "south_east")
+# 暮色城堡门（twilightforest:castle_door 加载器，暮色 4.3.2508 的 UnbakedCastleDoorModel / CastleDoorModel / ConnectionLogic，反编译核过）：每个面分四个象限，
+# 底色每象限一张；符文层每象限按邻居挑五种连法之一（NONE 用 overlay 贴图，其余用 overlay_connected 的四分之一），满亮、按门的颜色染。
+# 连法要看邻居，导出时五种都导，编进面的明暗字段：条件 = 64 + (轴 × 4 + 象限) × 5 + 连法（轴 0 x、1 y、2 z，照 AXIS_PLANE_DIRECTIONS），engine/voxel/网格.ts 当场挑
+DOOR_LOADER = "twilightforest:castle_door"
+DOOR_PLANE = {"x": ("up", "north", "down", "south"), "y": ("north", "east", "south", "west"), "z": ("up", "east", "down", "west")}
+DOOR_LOGIC = ((0, 0, 16, 16), (0, 0, 8, 8), (0, 8, 8, 16), (8, 0, 16, 8), (8, 8, 16, 16))   # NONE CORNERLESS VERTICAL HORIZONTAL CORNER 的 u0 v0 u1 v1
+# 暮色巨型方块（twilightforest:giant_block，GiantBlockModel）：4×4×4 一组，每面只取贴图里 4×4 像素的一块，取哪块看方块坐标（calculateOffset，先加 magicOffsetFromDir）；
+# 同一组里挨着的面不画。只和坐标除以 4 的余数有关，导成 64 个候选（随机模型的模式 2，下标 = (x % 4 × 4 + y % 4) × 4 + z % 4）
+GIANT_LOADER = "twilightforest:giant_block"
+GIANT_MAGIC = {"down": (0, 0, 2), "north": (0, 1, 0), "south": (0, 1, 0), "west": (0, 1, -1), "east": (0, 1, -1), "up": (0, 0, -1)}
+FACE_ORDINAL = {"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 
 f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]   # Java 的 float
 
@@ -388,10 +399,58 @@ class BlockTable:
                 cull = DIRS[white(rot(VEC[f["cullface"]], rx, ry))] if f.get("cullface") in VEC else ""   # 原版脚手架写了个 "bottom"，游戏当没写
                 fd = f.get("forge_data") or el.get("forge_data") or {}
                 cond = el.get("condition")
-                code = 1 + 2 * FF_EXTRA.index(cond["direction"]) + (1 if cond["if"] else 0) if cond else 0
+                code = 1 + 2 * FF_EXTRA.index(cond["direction"]) + (1 if cond["if"] else 0) if cond else el.get("门条件", 0)
                 shade = (1 if el.get("shade", True) else 0) + (2 if fd.get("block_light", 0) >= 15 else 0) + 4 * code
                 out.append([dirn, cull, ti, -1, 1 if "tintindex" in f else 0, shade] + pos +
                            [q(v) for a, b in uv for v in (a, b)])
+        return out
+
+    def model_loader(self, mid):
+        raw = self.rp.read("assets/%s/models/%s.json" % tuple(mid.split(":")))
+        return json.loads(raw).get("loader") if raw else None
+
+    def door_model(self, j):
+        """城堡门（见 DOOR_LOADER 前的说明）：底色四象限在前、符文层 4 × 5 张在后（同一位置后画的盖住先画的，网格里顶点一样、深度一样）"""
+        base, over = [], []
+        for d in _FACE_DIRS:
+            n = VEC[d]
+            axis = "xyz"[[i for i in range(3) if n[i]][0]]
+            plane = DOOR_PLANE[axis]
+            for q in range(4):
+                a, b = VEC[plane[q]], VEC[plane[(q + 1) % 4]]
+                corner = [(n[i] + a[i] + b[i] + 1) * 8 for i in range(3)]
+                F, T = [min(8, c) for c in corner], [max(8, c) for c in corner]
+                uv = uvs_by_face(d, F, T)
+                base.append({"from": F, "to": T, "faces": {d: {"uv": uv, "texture": "#base", "cullface": d}}})
+                for t, (u0, v0, u1, v1) in enumerate(DOOR_LOGIC):
+                    remap = [u0 + (u1 - u0) * uv[0] / 16, v0 + (v1 - v0) * uv[1] / 16, u0 + (u1 - u0) * uv[2] / 16, v0 + (v1 - v0) * uv[3] / 16]
+                    over.append({"from": F, "to": T, "门条件": 64 + ("xyz".index(axis) * 4 + q) * 5 + t, "faces": {d: {
+                        "uv": remap, "texture": "#overlay" if t == 0 else "#overlay_connected", "cullface": d, "tintindex": 0, "forge_data": {"block_light": 15}}}})
+        return {"textures": dict(j["textures"]), "elements": base + over, "parents": []}
+
+    def giant_variants(self, mid):
+        """巨型方块的 64 个候选（见 GIANT_LOADER 前的说明）：每个 [面]，同一组里挨着的面不出"""
+        j = json.loads(self.rp.read("assets/%s/models/%s.json" % tuple(mid.split(":"))) or "{}")
+        tex = {**self.rp.model("minecraft:block/cube_all" if "all" in j["textures"] else "minecraft:block/cube")["textures"], **j["textures"]}
+        jmod = lambda a, b: int(math.fmod(a, b))   # Java 的 %：余数跟被除数的号
+        def offset(side, x, y, z):
+            if side in ("up", "down"): ox, oy = jmod(x, 4), jmod((1 if side == "up" else -1) * z + 1, 4)
+            elif side in ("north", "south"): ox, oy = jmod(x, 4), jmod(-y, 4)
+            else: ox, oy = jmod(z + 1, 4), jmod(-y, 4)
+            if side in ("north", "east"): ox = jmod(4 - ox - 1, 4)
+            if ox < 0: ox += 16
+            if oy < 0: oy += 16
+            return ox % 4 * 4, oy % 4 * 4
+        out = []
+        for gx, gy, gz in itertools.product(range(4), range(4), range(4)):
+            faces = {}
+            for side in _FACE_DIRS:
+                n = VEC[side]
+                if all(0 <= p + dn < 4 for p, dn in zip((gx, gy, gz), n)): continue
+                m = GIANT_MAGIC[side]
+                u, v = offset(side, gx + m[0], gy + m[1], gz + m[2])
+                faces[side] = {"uv": [u, v, u + 4, v + 4], "texture": "#all" if "all" in tex else "#" + side, "cullface": side, "tintindex": FACE_ORDINAL[side]}
+            out.append(self.faces({"textures": tex, "elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": faces}]}, 0, 0))
         return out
 
     def part(self, mid, rx, ry, uvlock=False):
@@ -413,15 +472,12 @@ class BlockTable:
                     tx = {**sub["textures"], **c.get("textures", {})}
                     for el in c.get("elements", sub["elements"]) or []:
                         md["elements"].append({**el, "faces": {d: {**f, "texture": self.rp.resolve(f["texture"], tx) or f["texture"]} for d, f in el["faces"].items()}})
-            elif loader == "twilightforest:giant_block":
-                # 暮色巨人城堡的巨型方块：游戏里一张贴图铺满 4×4×4 格，这里每格铺一整张
+            elif loader == GIANT_LOADER:
+                # 暮色巨人城堡的巨型方块：粗级、只给 id 查时每格铺一整张；第 0 级照游戏按坐标取 4×4 像素那块（giant_variants）
                 md = self.rp.model("minecraft:block/cube_all" if "all" in j["textures"] else "minecraft:block/cube")
                 md = {**md, "textures": {**md["textures"], **j["textures"]}}
-            elif loader == "twilightforest:castle_door":
-                # 暮色城堡门：底色贴图 + 按门颜色染的符文角（游戏里连着的门拼成大图案，这里每格只画角）
-                cube = self.rp.model("minecraft:block/cube_all")
-                over = [{**el, "faces": {d: {**f, "texture": "#overlay", "tintindex": 0} for d, f in el["faces"].items()}} for el in cube["elements"]]
-                md = {**cube, "textures": {**cube["textures"], "all": j["textures"]["base"], "overlay": j["textures"]["overlay"]}, "elements": cube["elements"] + over}
+            elif loader == DOOR_LOADER:
+                md = self.door_model(j)
             else:
                 md = self.rp.model(mid)
             if md["elements"]:   # 没有元素的（箱子、告示牌这类方块实体画的）不画
@@ -432,11 +488,11 @@ class BlockTable:
                     if ao is None and "ambientocclusion" in r: ao = r["ambientocclusion"]
                     if rtype is None and "render_type" in r: rtype = rid(r["render_type"])
                 fs = self.faces(md, rx, ry, uvlock)
-                # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层
+                # 草方块：同一个位置上的第二个面（带 tintindex 的那层边）并成第一个面的叠加层；带条件的面（城堡门的符文层）要当场取舍，不并
                 merged = []
                 for f in fs:
                     same = next((g for g in merged if g[6:18] == f[6:18] and g[3] < 0), None)
-                    if same is not None and f[4] == 1 and same[4] == 0:
+                    if same is not None and f[4] == 1 and same[4] == 0 and f[5] < 4:
                         same[3] = f[2]
                         continue
                     merged.append(f)
@@ -497,6 +553,8 @@ class BlockTable:
         if rv:
             alts = (rv[0], [(w, [p[0] for p in (self.part(*e) for e in entries) if p]) for w, entries in rv[1]])
             if alts[1][0][1] != parts: sys.exit(f"{state} 随机模型的第一项和 variants() 给的不一样")
+        elif len(vs) == 1 and self.model_loader(vs[0][0]) == GIANT_LOADER:
+            alts = (2, [(1, [fs]) for fs in self.giant_variants(vs[0][0])])
         return {
             "类": cls,
             "满": full and cls == "solid",
