@@ -1,11 +1,12 @@
 // 字幕卡：一屏字幕画成整帧大小的透明底 PNG，段字幕.ts 把它交给段画在切片里。
 // 字幕的样式和断屏以这里为准（原样照搬旧项目的字幕组件）：
-// 黑底 0.5 不透明的框 + 白色游戏像素字，1 个界面像素 = 画面高 / 90，下方居中、框底离画面底 6 个界面像素；思索界面开着时挪到思索按钮上沿以上。
+// 黑底 0.5 不透明的框 + 白色游戏像素字，1 个界面像素 = 画面高 / 90，下方居中、框底离画面底 6 个界面像素（框位的数在 engine/段/字幕框.ts，画面上的界面躲字幕也读它）；思索界面开着时挪到思索按钮上沿以上。
 // 用户 10-10 要的样式，参考资产 设定图/界面/字幕样式参考（量法的细节见 git 里已删的 库/界面/字幕.tsx 文件头）。一屏只放一行，最宽 0.86 × 画面宽，不缩字、不折行。
 // 旧项目在 Chrome 的 canvas 上画（字幕卡 Composition），这里用只会 fillRect 的小画布在 Node 里画：字幕只用整像素的 fillRect，结果一样。
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { readAssetLock, resolveAsset } from '../资产/资产锁.ts';
+import { subtitleBoxHeightUi, subtitleBoxMarginUi, subtitleBoxTopPx, subtitleUiPerPictureHeight } from '../../engine/段/字幕框.ts';
 
 export type SubtitlePosition = '下' | '思索上';
 
@@ -24,11 +25,9 @@ const getGlyph = (ch: string): Glyph => {
 const textWidth = (text: string) => [...text].reduce((a, ch) => a + getGlyph(ch).adv, 0);
 
 // ---------- 样式 ----------
-const uiPictureHeightPx = 90;
-const margin = 1;
-const charHeight = 8;
-const boxHeight = charHeight + 2 * margin;
-const bottomMarginUi = 6;
+const uiPictureHeightPx = subtitleUiPerPictureHeight;
+const margin = subtitleBoxMarginUi;
+const boxHeight = subtitleBoxHeightUi;
 const maxWidthRatio = 0.86;
 // 思索的按钮上沿在思索界面像素 高 − 54 处（思索界面高 240）
 const thinkButtonTop = (240 - 20 - 31 - 3) / 240;
@@ -43,8 +42,8 @@ const subtitleBox = (text: string, subtitlePos: SubtitlePosition, pictureWidth: 
   const w = Math.round((margin + textWidth(text)) * s);
   const h = Math.round(boxHeight * s);
   const x = Math.round((pictureWidth - w) / 2);
-  const boxBottom = subtitlePos === '思索上' ? Math.floor(thinkButtonTop * pictureHeight - s) : Math.round(pictureHeight - bottomMarginUi * s);
-  return { x, y: boxBottom - h, w, h, s };
+  const y = subtitlePos === '思索上' ? Math.floor(thinkButtonTop * pictureHeight - s) - h : subtitleBoxTopPx(pictureHeight);
+  return { x, y, w, h, s };
 };
 
 // ---------- 小画布：只有 fillRect（source-over），够画字幕 ----------

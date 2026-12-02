@@ -115,8 +115,9 @@ export const ChestScreen: React.FC<ChestScreenProps> = ({ s, x, y, title, visibi
 export const CHEST_UI_SCALE = 2.4 / 1280;
 // 场景坐标 (x, y, z) Z 朝上 → three.js (x, z, -y)，同 6-4-1/古城画面.tsx
 // 窗口下沿贴着翻开的箱盖上沿（`lidTop`：场景坐标，取 模型/物品/箱子.tsx 的 CHEST.开满盖沿高），像从箱子里弹出来（用户 10-19 定），跟着箱子投到画面上的位置走；
-// 箱盖中点落在窗口宽度的 `anchorX` 处（0.5 是正中），按镜头里人在哪边让开他。出了画面就往里收。返回窗口左上角（画面像素）
-export const chestWindowOverLid = (lidTop: number[], cam: Cam, anchorX: number, width: number, height: number) => {
+// 箱盖中点落在窗口宽度的 `anchorX` 处（0.5 是正中），按镜头里人在哪边让开他。出了画面就往里收；给了 `bottomLimit`（画面 y，像素）窗口底边也不越过它，
+// 用来让开下方字幕框（箱盖投得低时窗口不压字幕）。返回窗口左上角（画面像素）
+export const chestWindowOverLid = (lidTop: number[], cam: Cam, anchorX: number, width: number, height: number, bottomLimit = height) => {
   const s = CHEST_UI_SCALE * width;
   const ndc = sceneToThree(lidTop).project(makePerspectiveCamera(cam.lens, sceneToThree(cam.pos), sceneToThree(cam.tgt), width, height));
   const [ax, ay] = [((ndc.x + 1) / 2) * width, ((1 - ndc.y) / 2) * height];
@@ -124,6 +125,6 @@ export const chestWindowOverLid = (lidTop: number[], cam: Cam, anchorX: number, 
   return {
     s,
     x: clamp(ax - chestScreenSize.width * anchorX * s, margin, width - chestScreenSize.width * s - margin),
-    y: clamp(ay - (chestScreenSize.height + 4) * s, margin, height - chestScreenSize.height * s - margin),
+    y: clamp(ay - (chestScreenSize.height + 4) * s, margin, Math.min(bottomLimit, height) - chestScreenSize.height * s - margin),
   };
 };

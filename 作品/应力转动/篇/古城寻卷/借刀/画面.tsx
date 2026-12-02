@@ -24,6 +24,7 @@ import { ShriekRings } from '@库/特效/尖啸声波.tsx';
 import { VibrationSignal, vibrationTravelTicks } from '@库/特效/振动粒子.tsx';
 import { SculkSensor } from '@库/特效/幽匿感测体.tsx';
 import { ChestScreen, chestWindowOverLid } from '@库/界面/箱子界面.tsx';
+import { subtitleBoxTopPx } from '@engine/段/字幕框.ts';
 import { PonderCallout } from '@库/界面/思索.tsx';
 import { slotPos } from '@库/界面/箱子格子.ts';
 import { CHEST } from '@库/物品/箱子.tsx';
@@ -224,7 +225,8 @@ const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: numbe
   const ui = chestUiAt(t);
   if (!ui || ui.visibility <= 0) return null;
   const lidTop = G4(ui.block[0] + 0.5, ui.block[1] + CHEST.lidOpenRimHeight, ui.block[2] + 0.5);
-  const win = chestWindowOverLid(lidTop, cam, ui.anchorX, width, height);
+  // 开箱那句台词（「……不是保护。」「保护……找到了。」）说的时候窗口还开着：窗口底边不进字幕框
+  const win = chestWindowOverLid(lidTop, cam, ui.anchorX, width, height, subtitleBoxTopPx(height));
   const s = win.s;
   const [tx, ty] = slotPos(ui.tomeSlot);
   const lineStart: [number, number] = [win.x + (tx + 8) * s, win.y + (ty - 1) * s];
