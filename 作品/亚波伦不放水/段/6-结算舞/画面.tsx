@@ -21,7 +21,7 @@ import { standPose } from '@库/角色/骨架.tsx';
 import type { StevePose } from '@库/角色/史蒂夫.tsx';
 import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
 import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { settlementAct, settlementRig } from '../../角色/结算舞姿势.ts';
+import { dressedDance } from '../../角色/结算舞姿势.ts';
 import { EquippedSteve } from '../../角色/史蒂夫装备.tsx';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
@@ -93,7 +93,6 @@ const PlaceRig: React.FC<{ cameraRig: Cam }> = ({ cameraRig }) => {
 
 export default definePicture(seg, soundUrl, () => {
   const { sec: sec, events: events } = useSeg(seg);
-  const rig = settlementRig(sec - events.danceStart);
   return (
     <AbsoluteFill style={{ background: skyColor }}>
       <ThreeCanvas width={aspect.width} height={aspect.height} gl={{ antialias: true }} dpr={canvasDpr(1)}>
@@ -102,7 +101,7 @@ export default definePicture(seg, soundUrl, () => {
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <ChurchLighting />
           <PinkChurch />
-          <GirlYaBoLun pose={{ loc: dancePos, yaw: 180 }} sec={rig.sec} act={settlementAct} bonePose={rig.bonePose} />
+          <GirlYaBoLun pose={{ loc: dancePos, yaw: 180 }} {...dressedDance(sec - events.danceStart)} />
           <LyingSteve sec={sec} />
         </group>
       </ThreeCanvas>

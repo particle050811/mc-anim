@@ -17,13 +17,12 @@ import timeline from './场/1-台地/时间线.ts';
 import churchClock from './场/2-教堂/时间线.ts';
 import * as opened from './场/1-台地/编排-开盘.ts';
 import * as fired from './场/1-台地/编排-齐放.ts';
-import * as defeated from './场/1-台地/编排-击败.ts';
 import { toWorldSec } from './场/1-台地/开盘拍.ts';
 import { secAt as defeatTime } from './场/1-台地/击败拍.ts';
 import { animSkeletonTable, GirlYaBoLunCreature } from './角色/娘化亚波伦.tsx';
 import { castingSkirtProbe } from './角色/施法裙体检.ts';
-import { withCastingHem } from './角色/空中施法袍摆.ts';
-import { composeDanceLayers, settlementRig } from './角色/结算舞姿势.ts';
+import { composeDanceLayers, dressedDance } from './角色/结算舞姿势.ts';
+import { defeatGirlAt, fightGirlAt } from './场/1-台地/打斗袍子.ts';
 
 const segments = [summon, opening, volley, defeat, dance];
 const lengths = segments.map(segment => segFrameCount(segment, segFps));
@@ -41,8 +40,8 @@ const sample = (frame: number): MotionSample => {
   const points: Record<string, MotionPoint> = {}, directions: Record<string, MotionPoint> = {}, clearances: Record<string, number> = {};
   let pose: Record<string, BonePose>, shot: string;
   if (segment === 4) {
-    const rig = settlementRig(sec - churchClock.events.danceStart.sec);
-    pose = composeDanceLayers(rig.animation, rig.bonePose); shot = '教堂原舞';
+    const girl = dressedDance(sec - churchClock.events.danceStart.sec);
+    pose = composeDanceLayers(animSkeletonTable(girl.sec, girl.act), girl.bonePose); shot = '教堂原舞';
   } else {
     const selected = pickShot(tables[segment]!, sec, segments[segment]!.sec);
     shot = selected.shot.name === '离杖' ? '2-03' : selected.shot.name;
@@ -51,11 +50,10 @@ const sample = (frame: number): MotionSample => {
     directions['机位朝向'] = [tgt[0] - pos[0], tgt[1] - pos[1], tgt[2] - pos[2]];
     const time = segment === 0 ? opened.afterAppear(timeline.events.开始.sec + sec) : segment === 1 ? opened.actStart + toWorldSec(sec) : segment === 2 ? fired.secAt(sec) : defeatTime(sec);
     if (segment === 0 && time < 0) return { shot, points, directions };
-    const snap = segment < 2 ? opened.perform.在(time) : segment === 2 ? fired.perform.在(time) : defeated.performAt(time);
-    const { props } = snap;
-    points['角色根'] = props.pose.loc;
-    const hem = segment === 1 || segment === 2 || segment === 3 && (snap.transition.从 === '指向' || snap.transition.dest === '指向');
-    pose = composeDanceLayers(animSkeletonTable(props.sec, props.act), hem ? withCastingHem(props) : props.bonePose);
+    // 和段画面同一份：袍摆让腿、袍子布料都盖好了的（场/1-台地/打斗袍子.ts）
+    const girl = segment === 3 ? defeatGirlAt(time) : fightGirlAt(time);
+    points['角色根'] = girl.pose.loc;
+    pose = composeDanceLayers(animSkeletonTable(girl.sec, girl.act), girl.bonePose);
     if (segment === 1 || segment === 2) clearances['施法裙与双腿'] = skirt(pose).exposure;
   }
   for (const [name, [bone, offset]] of Object.entries(probes)) {

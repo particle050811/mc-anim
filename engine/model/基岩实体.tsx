@@ -8,6 +8,7 @@ import { animWeight, sampleAnim, blendLayers, defaultProfile, type Convention, t
 import type { MolangEnv } from '../anim/Molang.ts';
 import type { ControllerPlayer } from '../anim/动画控制器.ts';
 import { type BedrockBone, type BedrockModel, BedrockModelView, type BonePose } from './基岩模型.tsx';
+import type { BendChain } from './连续弯曲.ts';
 import { entityMaterial, holdEntityTexture, type EntityLighting } from './实体材质.ts';
 import { entityTexture } from './贴图方盒.tsx';
 
@@ -89,6 +90,8 @@ export type BedrockEntityProps = {
   glow?: boolean;
   isGlowSkeleton?: (boneName: string) => boolean;
   attach?: Record<string, React.ReactNode>;
+  /** 关节处连续弯的链（连续弯曲.ts），只画在主体那份上 */
+  bendChains?: readonly BendChain[];
 };
 
 /**
@@ -116,7 +119,7 @@ export const SwapMaterial: React.FC<{ 贴图: THREE.Texture; 取: (originalMater
 };
 
 export const BedrockEntity: React.FC<BedrockEntityProps> = ({
-  model: model, scale: scale = 1 / 16, animation: animSpec, sec: sec = 0, bonePose, hurt = 0, lighting = '场景', opacity = 1, glow = true, isGlowSkeleton = defaultIsGlowSkeleton, attach,
+  model: model, scale: scale = 1 / 16, animation: animSpec, sec: sec = 0, bonePose, hurt = 0, lighting = '场景', opacity = 1, glow = true, isGlowSkeleton = defaultIsGlowSkeleton, attach, bendChains,
 }) => {
   const { bodyPart, glowModel: glowPart } = useMemo(() => splitByGlow(model, isGlowSkeleton), [model, isGlowSkeleton]);
   const animSkeleton = animSpec ? animationPose(animSpec, sec) : {};
@@ -129,7 +132,7 @@ export const BedrockEntity: React.FC<BedrockEntityProps> = ({
   return (
     <>
       <SwapMaterial 贴图={texture} 取={() => entityMaterial(texture, { hurt, lighting, opacity })}>
-        <BedrockModelView model={bodyPart} scale={scale} pose={pose} attach={attach} />
+        <BedrockModelView model={bodyPart} scale={scale} pose={pose} attach={attach} bendChains={bendChains} />
       </SwapMaterial>
       {glowPart && (
         <SwapMaterial 贴图={texture} 取={() => entityMaterial(texture, glow ? { glow: true, hurt, opacity } : { hurt, lighting, opacity })}>

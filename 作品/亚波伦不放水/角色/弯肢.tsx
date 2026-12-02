@@ -1,11 +1,11 @@
-// 弯肢：画一根会在关节处折的肢体（史蒂夫的手臂、腿）。挂在 EntityModel 的 attach 上，坐标是那个部件里的模型像素。
-// 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版。折的算法在 角色/弯折.ts，关节的位置和角度约定在 角色/史蒂夫关节.ts。
-// 每层（皮肤、盔甲各一种材质）一个网格：上半节、转过去的下半节、外侧的弧面都按这一帧的角度现算进同一份几何（顶点在 CPU 上转，接缝处是同一个数，不裂）。
-// 不折的东西（整块跟上半节的肩甲、跟前臂走的剑）走 上节、下节 两个插槽，下节 放在绕铰链转的组里。
+// 弯肢：画一根会在关节处弯的肢体（史蒂夫的手臂、腿）。挂在 EntityModel 的 attach 上，坐标是那个部件里的模型像素。
+// 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版；用户 12-01 定关节连续地弯。弯法在 角色/弯折.ts，关节的位置和角度约定在 角色/史蒂夫关节.ts。
+// 每层（皮肤、盔甲各一种材质）一个网格：上段、弯曲区、下段都按这一帧的角度现算进同一份几何（顶点在 CPU 上算，接缝处是同一个数，不裂）。
+// 不弯的东西（整块跟上段的肩甲、跟前臂走的剑）走 上节、下节 两个插槽：下节 放在绕铰链转满角的组里，和弯曲区以下那段肢体是同一个变换。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { type EntityCube, entityCubeFaces } from '@engine/model/实体模型.tsx';
-import { trianglesToArrays, bend, type Triangle, type Vertex } from './弯折.ts';
+import { type BendJoint, trianglesToArrays, bend, type Triangle, type Vertex } from './弯折.ts';
 
 export type BendLayer = { key: string; triangles: readonly Triangle[]; material: THREE.Material };
 
@@ -22,30 +22,38 @@ export const boxTriangles = (boxCubes: readonly EntityCube[], textureWidth: numb
   return triangles;
 };
 
-const LimbLayer: React.FC<{ triangles: readonly Triangle[]; material: THREE.Material; cut: number; hingeZ: number; angle: number }> = ({ triangles, material, cut, hingeZ, angle: bendAngle }) => {
+const LimbLayer: React.FC<{ triangles: readonly Triangle[]; material: THREE.Material; joint: BendJoint; angle: number }> = ({ triangles, material, joint, angle: bendAngle }) => {
+  const { cut, hingeZ, halfWidth } = joint;
   const geometry = useMemo(() => {
-    const { 上: upper, 下: lower, bridge } = bend(triangles, { cut, hingeZ, angle: bendAngle });
-    const { 位置: positions, normals, uv } = trianglesToArrays([upper, lower, bridge]);
+    const { upper, lower } = bend(triangles, { cut, hingeZ, halfWidth, angle: bendAngle });
+    const { positions, normals, uv } = trianglesToArrays([upper, lower]);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     return g;
-  }, [triangles, cut, hingeZ, bendAngle]);
+  }, [triangles, cut, hingeZ, halfWidth, bendAngle]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh geometry={geometry} material={material} castShadow receiveShadow />;
 };
 
-/** 切、铰z、角：见 弯折.ts（角是弧度，正 = 下半节往 +z 折）。层：要折的面；上节、下节：不折、整块跟着上半节或下半节走的东西 */
-export const BendLimb: React.FC<{ cut: number; hingeZ: number; angle: number; layers: readonly BendLayer[]; upperPart?: React.ReactNode; lowerPart?: React.ReactNode }> = ({ cut, hingeZ, angle: bendAngle, layers: layers, upperPart, lowerPart }) => (
+/** 下节插槽的变换：绕铰链转满角，和弯曲区以下那段肢体（弯折.ts 的 bendVertex）是同一个变换，手里的剑和手对得上 */
+export const lowerPartMatrix = (joint: BendJoint, angle: number) =>
+  new THREE.Matrix4()
+    .makeTranslation(0, joint.cut, joint.hingeZ)
+    .multiply(new THREE.Matrix4().makeRotationX(angle))
+    .multiply(new THREE.Matrix4().makeTranslation(0, -joint.cut, -joint.hingeZ));
+
+/** 关节（切、铰z、弯曲区半宽）、角：见 弯折.ts（角是弧度，正 = 下段往 +z 弯）。层：要弯的面；上节、下节：不弯、整块跟着上段或下段走的东西 */
+export const BendLimb: React.FC<{ joint: BendJoint; angle: number; layers: readonly BendLayer[]; upperPart?: React.ReactNode; lowerPart?: React.ReactNode }> = ({ joint, angle: bendAngle, layers, upperPart, lowerPart }) => (
   <>
     {layers.map((l) => (
-      <LimbLayer key={l.key} triangles={l.triangles} material={l.material} cut={cut} hingeZ={hingeZ} angle={bendAngle} />
+      <LimbLayer key={l.key} triangles={l.triangles} material={l.material} joint={joint} angle={bendAngle} />
     ))}
     {upperPart}
     {lowerPart && (
-      <group position={[0, cut, hingeZ]} rotation={[bendAngle, 0, 0]}>
-        <group position={[0, -cut, -hingeZ]}>{lowerPart}</group>
+      <group matrix={lowerPartMatrix(joint, bendAngle)} matrixAutoUpdate={false}>
+        {lowerPart}
       </group>
     )}
   </>
