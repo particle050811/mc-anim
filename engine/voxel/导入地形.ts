@@ -26,6 +26,7 @@ import { recordSectionRead } from './地形用量.ts';
 import { variesByPos } from './群系色.ts';
 import { globRegex, importedSectionVoxels, type CutBox, type FlattenArea, type LandmarkCutout, type SectionContext, type SectionPackInfo } from './导入区段.ts';
 import { fetchSectionsInPool, registerSource, registerModel, type SectionResult } from './区段工人池.ts';
+import { warmMeshPool } from './网格池.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
 import { onlyPlanSegment, pagePlan, plannedSections } from './页面计划.ts';
 
@@ -359,6 +360,7 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
   const frame = useRef(0);
   frame.current = Internals.Timeline.useTimelinePosition();
   useEffect(() => {
+    warmMeshPool(); // 和取区段一起开网格工人（体素世界才走这里；旁路读者不建网格，不开）
     Promise.all([openImportedTerrain(packName, cutouts, flattenAreas, overlayName), pagePlan(segment)])
       .then(([t, plan]) => {
         const first = plannedSections(plan, t.source, frame.current);
