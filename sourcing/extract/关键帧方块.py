@@ -90,13 +90,37 @@ def ber_key_props(props):
     return {k: v for k, v in props.items() if k not in BER_IGNORED_PROPS}
 
 
+# 逐个状态的只录了一种（橡木告示牌、红床、骷髅头）：别的木头、颜色、头颅几何一样，只换实体贴图。僵尸头多一层帽子、猪灵头、龙头模型不一样，不套
+SIGN_WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped")
+BED_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+SKULL_TEXTURES = {"skeleton": "minecraft:entity/skeleton/skeleton", "wither_skeleton": "minecraft:entity/skeleton/wither_skeleton", "creeper": "minecraft:entity/creeper/creeper"}
+
+
+def ber_template(name):
+    """方块 id → (录了的那个方块 id, {录的贴图: 换成的贴图})；本身就录了的、套不上的返回 (name, {})"""
+    ns, n = name.split(":")
+    if ns != "minecraft": return name, {}
+    m = re.fullmatch(r"(\w+?)_(wall_)?sign", n)
+    if m and m.group(1) in SIGN_WOODS: return f"minecraft:oak_{m.group(2) or ''}sign", {"minecraft:entity/signs/oak": f"minecraft:entity/signs/{m.group(1)}"}
+    m = re.fullmatch(r"(\w+)_bed", n)
+    if m and m.group(1) in BED_COLORS: return "minecraft:red_bed", {"minecraft:entity/bed/red": f"minecraft:entity/bed/{m.group(1)}"}
+    m = re.fullmatch(r"(\w+?)_(wall_)?(skull|head)", n)
+    if m and m.group(1) in SKULL_TEXTURES: return f"minecraft:skeleton_{m.group(2) or ''}skull", {SKULL_TEXTURES["skeleton"]: SKULL_TEXTURES[m.group(1)]}
+    return name, {}
+
+
 def ber_state_of(states, name, props):
-    """来源里的一个状态对上录的哪一个：画法有关的属性都一样的；没录过返回 None"""
+    """来源里的一个状态对上录的哪一个（画法有关的属性都一样；没录这个方块的照 ber_template 套录了的、换贴图）：[(贴图, 贴图尺寸, 面)…]，没有返回 None"""
     want = ber_key_props(props)
+    base, swap = ber_template(name)
     for st, rec in states.items():
         n, p = parse(st)
-        if n == name and ber_key_props(p) == want: return rec
+        if n == base and ber_key_props(p) == want: return [[swap.get(t, t), size, q] for t, size, q in rec]   # 换上的贴图原版和录的那张一样大，texture_crop 照样核
     return None
+
+
+def ber_recorded_ids(states):
+    return {parse(st)[0] for st in states}
 
 
 def chest_textures(name):
@@ -291,6 +315,7 @@ class BlockTable:
         self.part_cache = {}
         self.ff_cache = {}
         self.ber = None
+        self.crop_px = None   # 抠出来的实体贴图块：像素 → 贴图号（texture_crop）
         if base:
             table, strip = base
             if strip.width != 16 or strip.height != 16 * len(table["贴图"]): sys.exit(f"旧图集 {strip.size} 和旧表的贴图数 {len(table['贴图'])} 对不上（要 16×16 竖排的原版分辨率图集，不是材质包换过的）")
@@ -336,6 +361,13 @@ class BlockTable:
         tile.paste(im.crop((u0, v0, u0 + w, v0 + h)), (0, 0))
         for x in range(w, 16): tile.paste(tile.crop((w - 1, 0, w, h)), (x, 0))
         for y in range(h, 16): tile.paste(tile.crop((0, h - 1, 16, h)), (0, y))
+        # 像素一样的块共用一张：换贴图的一族（床的腿、木架、枕头各色一样）不重复占图集（贴图号只有 12 位）
+        if self.crop_px is None: self.crop_px = {im.tobytes(): i for i, (k, im) in enumerate(self.tex) if "@" in k}
+        px = tile.tobytes()
+        if px in self.crop_px:
+            self.tex_idx[ck] = self.crop_px[px]
+            return self.tex_idx[ck]
+        self.crop_px[px] = len(self.tex)
         self.tex_idx[ck] = len(self.tex)
         self.tex.append((ck, tile))
         min_a, has_semi = _alpha_info(tile)
@@ -890,8 +922,9 @@ class Chooser:
         if self.T.force_field_model(name): return [state_name(name, dict(zip(FF_PRIMARY, c))) for c in itertools.product(("false", "true"), repeat=6)]
         # 箱子一族（BER 画的，blockstates 里没有变体）：四个朝向 × 单个、左半、右半都导，朝北的单个排第一
         if chest_textures(name): return [state_name(name, {"facing": f, "type": t}) for f in HFACING for t in ("single", "left", "right")]
-        # 逐个状态录的 BER 方块：录了的都导，照录的先后
-        recorded = [state_name(n, ber_key_props(p)) for n, p in (parse(st) for st in self.T.ber_data()["状态"]) if n == name]
+        # 逐个状态录的 BER 方块（和套它换贴图的）：录了的状态都导，照录的先后
+        base = ber_template(name)[0]
+        recorded = [state_name(name, ber_key_props(p)) for n, p in (parse(st) for st in self.T.ber_data()["状态"]) if n == base]
         if recorded: return recorded
         kind, d = self.info(name)
         if kind == "variants": return [f"{name}[{k}]" if k else name for k in (d if len(d) <= 4 else d[:1])]
@@ -908,7 +941,7 @@ class Chooser:
         if self.T.force_field_model(name): return state_name(name, {k: pd.get(k, "false") for k in FF_PRIMARY})
         # 箱子一族：键带 facing、type（不带 waterlogged），engine/voxel/真实方块表.ts 的 voxelFromState 照属性对得上
         if chest_textures(name): return state_name(name, {"facing": pd.get("facing", "north"), "type": pd.get("type", "single")})
-        if any(parse(st)[0] == name for st in self.T.ber_data()["状态"]): return state_name(name, ber_key_props(pd))
+        if ber_template(name)[0] in ber_recorded_ids(self.T.ber_data()["状态"]): return state_name(name, ber_key_props(pd))
         if kind == "variants":
             k = next((k for k in d if all(pd.get(a) == b for a, b in (c.split("=") for c in k.split(",") if c))), None)
             return None if k is None else f"{name}[{k}]" if k else name
