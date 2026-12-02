@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBiomeColors } from './群系色.ts';
 import { buildBlockTable, type BlockTableData } from './真实方块表.ts';
+import { pickWeighted } from './方块随机.ts';
 import { crossGroup, groupCount, sectionEdges, sectionMesher, skirtGroupStart, twoSidedGroup, type FaceGroup } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 
@@ -82,7 +83,10 @@ const testTable = (() => {
         'test:glass': [2 + 8, null, 14],
         'test:force_field[east=true,west=false]': [2, null, 15],
         'test:force_field[east=false,west=true]': [2, null, 16],
+        // 随机模型（变体表）：两个候选，第一个是石头的面、第二个是泥土的面，权重 1：3
+        'test:random': [4 + 8 + 16, null, 0],
       },
+      '变体': { 'test:random': [0, [1, 0], [3, 1]] },
     },
     biomeColor: { 群系: { 'minecraft:plains': { 草: '#91bd59', 叶: '#77ab2f', 水: '#3f76e4' } } },
   };
@@ -111,6 +115,49 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
+  it('随机模型：第 0 级、给了游戏原点的照游戏按方块坐标挑候选；没给原点、粗级的画第一个', () => {
+    const random = voxelFromState('test:random')!;
+    // 一整层（核心 4×4）放随机方块，看顶面贴图：石头 0、泥土 1
+    const topTextures = (grid: VoxelGrid) => {
+      const top = buildSectionMesh(grid, false).实心;
+      const area = [0, 0];
+      for (let f = top.segment[4]!; f < top.segment[5]!; f++) {
+        const p = top.pos.subarray(f * 12, f * 12 + 12), t = top.tex[f * 16]! & 4095;
+        const xs = [p[0]!, p[3]!, p[6]!, p[9]!], ys = [p[1]!, p[4]!, p[7]!, p[10]!];
+        area[t]! += ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / 64 / 64;
+      }
+      return area;
+    };
+    const layer = () => {
+      const grid = makeSectionGrid(4, 1, (x, y) => (x >= 1 && x <= 4 && y >= 1 && y <= 4 ? 6 : 0));
+      grid.palette.push({ v: random, c: [255, 255, 255] });
+      return grid;
+    };
+    const origin: [number, number, number] = [-87, 96, -482];
+    const g = layer();
+    g.gameOrigin = origin;
+    g.origin = [8, 4, 2];
+    // 场景格 (X, Y, Z) 是游戏方块 (X + ox, Z + oy, oz − 1 − Y)
+    let want = 0;
+    for (let cj = 0; cj < 4; cj++) for (let ci = 0; ci < 4; ci++) want += pickWeighted(origin[0] + 8 + ci, origin[1] + 2, origin[2] - 1 - (4 + cj), 0, [1, 4], 0, 2);
+    const got = topTextures(g);
+    expect(got[1]).toBe(want);
+    expect(got[0]! + got[1]!).toBe(16);
+    expect(want).toBeGreaterThan(0);
+    expect(want).toBeLessThan(16);
+    expect(topTextures(layer())).toEqual([16, 0]);
+    const coarse = layer();
+    coarse.gameOrigin = origin;
+    coarse.cell = 2;
+    expect(topTextures(coarse)).toEqual([16, 0]);
+    // 候选的属性照它的方块抄
+    const { variants, blockProps, faceTable } = blockTable;
+    const picked = blockTable.pickVariant(random, 0, 0, 0);
+    expect(picked).toBeGreaterThanOrEqual(blockTable.voxelCount);
+    expect(variants.base[picked]).toBe(random);
+    expect(blockProps.full[picked]).toBe(1);
+    expect(faceTable[picked]!.length).toBe(faceTable[random]!.length);
+  });
   it('暮色力场：相连的两块之间的板端互相剔掉、只剩外侧端帽；同种不连回来的照画；面都满亮', () => {
     const [east, west] = ['test:force_field[east=true,west=false]', 'test:force_field[east=false,west=true]'].map((s) => voxelFromState(s)!);
     // 石头地面上 x 2、3 两块（核心 1～4，都不贴区段边）；b 是 x 3 那块

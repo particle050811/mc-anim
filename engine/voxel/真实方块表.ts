@@ -1,6 +1,8 @@
 // 真实方块的注册表（方块状态 → 各面贴图、染色、渲染层、遮挡），体素世界（lib/体素/）视频级、关键帧级共用，全照 jar 里的模型：
-// 模型/场景/关键帧/方块表.json 由 工具/游戏取材/关键帧方块.py 从各 jar 导出，贴图是同目录的 方块表.png。jar 里的方块都导了（变体多的导第一个和存档里出现过的），
+// 模型/场景/关键帧/方块表.json 由 sourcing/extract/关键帧方块.py 从各 jar 导出，贴图是同目录的 方块表.png。jar 里的方块都导了（变体多的导第一个和存档里出现过的），
 // 所以新加的方块不用改这里（用户 10-03）；只有箱子、告示牌这类方块实体画的查不到。
+// 随机模型（石头正反、暮色木板四种、地狱岩 16 个朝向……）的全部候选在表的 变体 里，每个候选另占一个体素号（排在真方块后面，属性照它的方块），
+// 挑候选(体素值, x, y, z) 照游戏按方块坐标挑（方块随机.ts），网格第 0 级用；区段包、色板里只有真方块的号。
 //
 // 接口：
 //   体素值(状态)：方块 id 或方块状态字符串（"minecraft:poppy"、"minecraft:grass_block[snowy=false]"、"twilightforest:canopy_log[axis=y]"）
@@ -9,7 +11,7 @@
 //     不透明 远处合并（lib/体素/生成.ts 照 Voxy Mipper）比的不透明度：整格不透明的和树叶 15、水和冰这类挡光的 1、花草等不挡光的 0（游戏的 getLightDampening）
 //     满 整格不透明（挡住贴着它的面）、遮 整格碰撞箱（环境光遮蔽里算挡光，树叶也算）、叶 树叶（整格、镂空）、
 //     光 模型要不要环境光遮蔽（花草是 false）、层 渲染层 0 实心 / 1 镂空 / 2 半透明（冰） / 3 液体、染 染色路（见 染色路名）、
-//     转 顶面随机转（草方块、泥土：方块状态里 4 个只差 y 旋转的变体）、偏 花草按位置水平偏移（OffsetType.XZ）、草 不挡光的小东西（花草）、
+//     转 顶面随机转（草方块、泥土：方块状态里 4 个只差 y 旋转的变体；第 0 级按坐标挑了候选就不用它，粗级还用）、偏 花草按位置水平偏移（OffsetType.XZ）、草 不挡光的小东西（花草）、
 //     十字 有不沿轴的面（花草的十字模型）、发光 自发光 0～255（方块发光.ts）
 //   面表[体素值]：这种方块的全部面，每面 面长 个数：
 //     [朝向 0～5（+x -x +y -y +z -z，场景坐标）或 6 = 不沿轴, 剔除方向 0～5 或 6 = 不剔, 贴图号, 叠加贴图号（草方块侧面的草边，-1 = 没有）,
@@ -22,12 +24,15 @@
 import raw from 'asset:数据/场景/关键帧/方块表';
 import { defaultBiomeColors, type BiomeColors } from './群系色.ts';
 import { blockGlow } from './方块发光.ts';
+import { pickWeighted } from './方块随机.ts';
 
 type FaceData = (string | number)[];
 // 一条方块：[标志, 染色路, 面组号...]，标志 = 类（0 实心 1 镂空 2 半透明 3 液体）+ 4 满 + 8 遮 + 16 光 + 32 转 + 64 偏（见 关键帧方块.py）
 type BlockData = [number, string | null, ...number[]];
+// 随机模型的候选：[模式, [权重, 面组号...], ...]（模式、挑法见 方块随机.ts），第一项就是 方块 里那条的面组
+type VariantData = [number, ...[number, ...number[]][]];
 /** 方块表.json 的形状（关键帧方块.py 导出） */
-export type BlockTableData = { 贴图: string[]; 面组: FaceData[][]; 方块: Record<string, BlockData> };
+export type BlockTableData = { 贴图: string[]; 面组: FaceData[][]; 方块: Record<string, BlockData>; '变体'?: Record<string, VariantData> };
 
 export const tintPathNames = ['', 'grass', 'foliage', 'canopy', 'mangrove', 'water'];
 export const faceStride = 30;
@@ -75,6 +80,12 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   };
 
   const tableSize = blockNames.length + 1;
+  // 随机模型（方块表的 变体）：每个候选另占一个体素号，排在真方块后面，属性照它的方块抄、只有面不一样，「转」不要（候选自己就转好了）。
+  // 区段包、色板里不会出现这些号，只有网格按方块坐标挑模型时换上（网格.ts），体素数 照旧只数真方块
+  const variantData = DATA['变体'] ?? {};
+  let variantVoxels = 0;
+  for (const stateName in variantData) variantVoxels += variantData[stateName]!.length - 1;
+  const totalSize = tableSize + variantVoxels;
   const fixedColors: string[] = [];
   const tintPathIdx = (tintSpec: string | null): number => {
     if (!tintSpec) return 0;
@@ -84,34 +95,21 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     if (i < 0) i = fixedColors.push(tintSpec) - 1;
     return 6 + i;
   };
-  const FULL = new Uint8Array(tableSize);
-  const OCC = new Uint8Array(tableSize);
-  const LEAF = new Uint8Array(tableSize);
-  const AO = new Uint8Array(tableSize);
-  const CLS = new Uint8Array(tableSize);
-  const TINT = new Uint8Array(tableSize);
-  const SPIN = new Uint8Array(tableSize);
-  const OFFS = new Uint8Array(tableSize);
-  const PLANT = new Uint8Array(tableSize);
-  const CROSS = new Uint8Array(tableSize);
-  const OPAQ = new Uint8Array(tableSize);
+  const FULL = new Uint8Array(totalSize);
+  const OCC = new Uint8Array(totalSize);
+  const LEAF = new Uint8Array(totalSize);
+  const AO = new Uint8Array(totalSize);
+  const CLS = new Uint8Array(totalSize);
+  const TINT = new Uint8Array(totalSize);
+  const SPIN = new Uint8Array(totalSize);
+  const OFFS = new Uint8Array(totalSize);
+  const PLANT = new Uint8Array(totalSize);
+  const CROSS = new Uint8Array(totalSize);
+  const OPAQ = new Uint8Array(totalSize);
   const FACES: Float32Array[] = [new Float32Array(0)];
   const dirIndex = (s: string) => Math.max(-1, ['+x', '-x', '+y', '-y', '+z', '-z'].indexOf(s));
-  blockNames.forEach((stateName, i) => {
-    const [flags, tintSpec, ...groupIds] = DATA.方块[stateName];
-    const voxel = i + 1;
-    FULL[voxel] = flags & 4 ? 1 : 0;
-    OCC[voxel] = flags & 8 ? 1 : 0;
-    CLS[voxel] = flags & 3;
-    LEAF[voxel] = OCC[voxel] && !FULL[voxel] && CLS[voxel] === 1 && stateName.split('[')[0].endsWith('leaves') ? 1 : 0; // 玻璃这类整格镂空的不算树叶
-    AO[voxel] = flags & 16 ? 1 : 0;
-    TINT[voxel] = tintPathIdx(tintSpec);
-    SPIN[voxel] = flags & 32 ? 1 : 0;
-    OFFS[voxel] = flags & 64 ? 1 : 0;
-    PLANT[voxel] = !OCC[voxel] && CLS[voxel] !== 3 ? 1 : 0;
-    const faces = groupIds.flatMap((g) => DATA.面组[g]); // 多部件的方块一个部件一组，拼起来
-    CROSS[voxel] = faces.some((q) => !q[0]) ? 1 : 0;
-    OPAQ[voxel] = FULL[voxel] || LEAF[voxel] ? 15 : CLS[voxel] >= 2 ? 1 : 0;
+  const buildFaces = (groupIds: number[]) => {
+    const faces = groupIds.flatMap((g) => DATA.面组[g]!); // 多部件的方块一个部件一组，拼起来
     const faceBuf = new Float32Array(faces.length * faceStride);
     faces.forEach((face, k) => {
       const base = k * faceStride;
@@ -144,16 +142,66 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       }
       faceBuf[base + 29] = full;
     });
-    FACES[voxel] = faceBuf;
+    return faceBuf;
+  };
+  blockNames.forEach((stateName, i) => {
+    const [flags, tintSpec, ...groupIds] = DATA.方块[stateName];
+    const voxel = i + 1;
+    FULL[voxel] = flags & 4 ? 1 : 0;
+    OCC[voxel] = flags & 8 ? 1 : 0;
+    CLS[voxel] = flags & 3;
+    LEAF[voxel] = OCC[voxel] && !FULL[voxel] && CLS[voxel] === 1 && stateName.split('[')[0].endsWith('leaves') ? 1 : 0; // 玻璃这类整格镂空的不算树叶
+    AO[voxel] = flags & 16 ? 1 : 0;
+    TINT[voxel] = tintPathIdx(tintSpec);
+    SPIN[voxel] = flags & 32 ? 1 : 0;
+    OFFS[voxel] = flags & 64 ? 1 : 0;
+    PLANT[voxel] = !OCC[voxel] && CLS[voxel] !== 3 ? 1 : 0;
+    FACES[voxel] = buildFaces(groupIds as number[]);
+    CROSS[voxel] = FACES[voxel].some((_, k) => k % faceStride === 0 && FACES[voxel][k] === 6) ? 1 : 0;
+    OPAQ[voxel] = FULL[voxel] || LEAF[voxel] ? 15 : CLS[voxel] >= 2 ? 1 : 0;
   });
+  // 随机模型：真方块号 → 候选从第几个起（体素号 = 真方块数 + 它）、几个、模式；累加权重；每个号（含候选）是哪个真方块
+  const variantFrom = new Int32Array(tableSize);
+  const variantCount = new Uint8Array(tableSize);
+  const variantMode = new Uint8Array(tableSize);
+  const variantWeightEnd = new Int32Array(variantVoxels);
+  const variantBase = Int32Array.from({ length: totalSize }, (_, v) => v);
+  let nextVariant = 0;
+  for (const stateName in variantData) {
+    const base = indexByState.get(stateName);
+    if (base === undefined) continue;
+    const voxel = base + 1;
+    const [mode, ...items] = variantData[stateName]!;
+    variantFrom[voxel] = nextVariant;
+    variantCount[voxel] = items.length;
+    variantMode[voxel] = mode;
+    let weightSum = 0;
+    for (const [weight, ...groupIds] of items) {
+      const v = tableSize + nextVariant;
+      weightSum += weight;
+      variantWeightEnd[nextVariant++] = weightSum;
+      for (const props of [FULL, OCC, LEAF, AO, CLS, TINT, OFFS, PLANT, OPAQ]) props[v] = props[voxel]!;
+      FACES[v] = buildFaces(groupIds);
+      CROSS[v] = FACES[v].some((_, k) => k % faceStride === 0 && FACES[v][k] === 6) ? 1 : 0;
+      variantBase[v] = voxel;
+    }
+  }
+  for (let v = FACES.length; v < totalSize; v++) FACES[v] = new Float32Array(0); // 变体表里有、方块表里没有的状态（不该有），留空
+  /** 游戏坐标 (x, y, z) 那块方块该画哪个候选（体素号）；不是随机模型的原样返回 */
+  const pickVariant = (voxel: number, x: number, y: number, z: number) => {
+    const count = voxel < tableSize ? variantCount[voxel]! : 0;
+    if (!count) return voxel;
+    const from = variantFrom[voxel]!;
+    return tableSize + from + pickWeighted(x, y, z, variantMode[voxel]!, variantWeightEnd, from, count);
+  };
   // 自发光（方块发光.ts）：每种方块 0～255；按贴图再取一份（贴图发光）：用到这张贴图的发光方块里最亮的，但原版有不发光的方块也用它就算不亮
   // （南瓜灯的侧面和南瓜共用，不亮；只有刻脸那面亮）。模组方块借原版贴图的不算（匠魂的 ichor_slime 借了熔岩贴图，不能因此让熔岩不亮）。
-  // 网格把贴图发光写进顶点（网格.ts），合并键里本来就有贴图号，同一张贴图发光一样，合并不用另加键
-  const GLOW = new Uint8Array(tableSize);
+  // 网格把贴图发光写进顶点（网格.ts），合并键里本来就有贴图号，同一张贴图发光一样，合并不用另加键。随机模型的候选照它的方块算
+  const GLOW = new Uint8Array(totalSize);
   const textureGlowMax = new Uint8Array(DATA.贴图.length);
   const textureVanillaDark = new Uint8Array(DATA.贴图.length);
-  blockNames.forEach((stateName, i) => {
-    const voxel = i + 1;
+  for (let voxel = 1; voxel < totalSize; voxel++) {
+    const stateName = blockNames[variantBase[voxel]! - 1]!;
     GLOW[voxel] = Math.round(blockGlow(stateName) * 255);
     const vanilla = stateName.startsWith('minecraft:');
     const faceBuf = FACES[voxel];
@@ -163,7 +211,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
         if (GLOW[voxel]) textureGlowMax[t] = Math.max(textureGlowMax[t], GLOW[voxel]);
         else if (vanilla) textureVanillaDark[t] = 1;
       }
-  });
+  }
   const textureGlow = textureGlowMax.map((g, t) => (textureVanillaDark[t] ? 0 : g));
   const blockProps = { full: FULL, occlusion: OCC, leaf: LEAF, 光: AO, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT, cross: CROSS, opaque: OPAQ, glow: GLOW };
   const voxelCount = tableSize;
@@ -171,6 +219,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const textureNames: readonly string[] = DATA.贴图;
   const isLeaves = (v: number) => LEAF[v] === 1;
   const isFullCube = (v: number) => FULL[v] === 1;
+  const variants = { base: variantBase, count: variantCount };
 
   // ---------- 群系染色 ----------
   const biomeNames = biomeIds;
@@ -200,7 +249,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     const leafColor = foliageColor(biome, x, z);
     return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
   };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint };
+  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant };
 };
 export type BlockTable = ReturnType<typeof buildBlockTable>;
 export const defaultBlockTable = buildBlockTable(raw as unknown as BlockTableData);

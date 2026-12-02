@@ -174,5 +174,6 @@ export const importedSectionVoxels = (data: SectionData, ctx: SectionContext, ta
     if (carvedCols.includes(1)) voxels.carveMask = carvedCols;
   }
   tintByPosition(voxels, data, info, ctx.variesByPos, table);
+  voxels.gameOrigin = info.origin;
   return voxels;
 };
