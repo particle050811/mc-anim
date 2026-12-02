@@ -1740,3 +1740,19 @@ id = "网格/雪怪洞窟/顶点"
 "license" = "LicenseRef-Minecraft-Derived"
 "visibility" = "发布"
 "oldPath" = "参考模型库/src/模型/场景/雪怪洞窟.网格.bin"
+
+[["asset"]]
+id = "网格/方块实体片场/头"
+"category" = "网格"
+"source" = "手工:取材客户端「方块实体片场」（取材服务端 world 的副本）里照 sourcing/extract/录方块实体面.py 的 placements 摆好方块实体，按它 --摆 打出的命令 anim mcai mesh 导出"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "只给 录方块实体面.py 抠方块实体渲染器的面用（方块实体面.json），不进画面；图集没登记（抠的时候从 jar 读原贴图）"
+
+[["asset"]]
+id = "网格/方块实体片场/顶点"
+"category" = "网格"
+"source" = "手工:取材客户端「方块实体片场」（取材服务端 world 的副本）里照 sourcing/extract/录方块实体面.py 的 placements 摆好方块实体，按它 --摆 打出的命令 anim mcai mesh 导出"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "只给 录方块实体面.py 抠方块实体渲染器的面用（方块实体面.json），不进画面"
