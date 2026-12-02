@@ -1,0 +1,35 @@
+// 古城借刀画面上的字：开箱时弹出的原版箱子界面（库/界面/箱子界面.tsx）和古卷那格的说明（同 6-战利品古卷出发 的古卷标注写法）。
+// #210 开到的是效率古卷（不是她要的），#240 是保护古卷。箱子里别的东西照原版古城的战利品表挑了几样（骨头、煤炭、回响碎片、蜡烛、附魔之瓶）。
+import { chatColors, type TooltipLine } from '@库/界面/基础.tsx';
+import type { Stack } from '@库/界面/箱子界面.tsx';
+import { win } from './动作/关键帧.ts';
+import { smoothstep01 } from '@engine/core/数学.ts';
+import { spots } from './地点.ts';
+import { storyAt } from './时钟.ts';
+import { times as t01 } from './戏/01-古城无声.ts';
+import type { BlockPos } from './戏/类型.ts';
+
+const slots = (fill: Record<number, Stack>): (Stack | null)[] => Array.from({ length: 27 }, (_, i) => fill[i] ?? null);
+const tomeTip = (enchant: string): TooltipLine[] => [{ text: '古卷', color: chatColors.yellow }, { text: enchant, color: chatColors.gray }];
+
+type ChestUiDef = { block: BlockPos; tomeSlot: number; items: (Stack | null)[]; callout: TooltipLine[]; anchorX: number; uiIn: number; hover: number; uiOut: number };
+const defs: ChestUiDef[] = [
+  {
+    block: spots.barracks.chest,
+    tomeSlot: 13,
+    items: slots({ 2: { item: '骨头', count: 3 }, 6: { item: '煤炭', count: 5 }, 13: { item: '古卷' }, 19: { item: '回响碎片' }, 24: { item: '蜡烛', count: 2 } }),
+    callout: tomeTip('+I 效率（最高为VI）'),
+    anchorX: 0.32,
+    uiIn: storyAt('6-古城无声', t01.uiIn),
+    hover: storyAt('6-古城无声', t01.hoverTome),
+    uiOut: storyAt('6-古城无声', t01.uiOut),
+  },
+];
+
+/** 故事秒 t 弹着的箱子界面（没有就是 undefined） */
+export const chestUiAt = (t: number) => {
+  const d = defs.find((x) => t >= x.uiIn - 0.01 && t <= x.uiOut + 0.2);
+  if (!d) return undefined;
+  const visibility = Math.min(smoothstep01(win(t, d.uiIn, d.uiIn + 0.15)), 1 - smoothstep01(win(t, d.uiOut, d.uiOut + 0.15)));
+  return { ...d, visibility, hovered: t >= d.hover ? d.tomeSlot : undefined, calloutProgress: win(t, d.hover + 0.1, d.hover + 0.9) };
+};

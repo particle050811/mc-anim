@@ -1,0 +1,65 @@
+// 古城借刀 14 段的戏汇总：按段键取 Beat，并把各段的事件（羊毛、开箱、台词、打中、碎方块、尖啸）换成故事秒排成全场的表，画面、声音、场时间线都读这里。纯函数。
+import type { V3 } from '@engine/core/坐标.ts';
+import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
+import { segmentPlan, segmentSpans, storyAt, type SegKey } from '../时钟.ts';
+import { placePose, poses, sheathed } from '../动作/姿势库.ts';
+import { screenTime, type Beat, type BlockPos, type BreakDef, type HitEvent, type LineCue, type PulseDef, type ShriekDef } from './类型.ts';
+import { beat as b01 } from './01-古城无声.ts';
+import { beat as b02 } from './02-追兵落城.ts';
+import { beat as b03 } from './03-风矢借道.ts';
+
+// 还没排的段先放一个空镜（不进成片前都会换掉）
+const placeholder = (key: SegKey): Beat => {
+  const at: V3 = G4(-875.5, -50, 230.5);
+  return {
+    key,
+    liYing: () => ({ pose: placePose(poses.guard, at, 0), blade: sheathed }),
+    huangPan: () => ({ pose: placePose(poses.rest, at), hidden: true }),
+    liuXinzhong: () => ({ pose: placePose(poses.rest, at), hidden: true }),
+    shots: [{ name: '待排', t0: 0, t1: 1e9, cam: () => ({ pos: G4(-880, -46, 238), tgt: G4(-875.5, -49, 230.5), lens: 24 }) }],
+  };
+};
+
+const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03 };
+export const beats: Readonly<Record<SegKey, Beat>> = Object.fromEntries(segmentPlan.map((s) => [s.key, authored[s.key] ?? placeholder(s.key)])) as Record<SegKey, Beat>;
+for (const s of segmentPlan) if (beats[s.key].key !== s.key) throw new Error(`段 ${s.key} 挂的戏是 ${beats[s.key].key}`);
+
+/** 段内动作秒 → 故事秒（画面上那一刻） */
+export const storyOf = (key: SegKey, a: number) => storyAt(key, screenTime(a, beats[key].stops));
+
+// ---------- 全场的事件表（故事秒） ----------
+export type Placed<T> = T & { story: number; seg: SegKey };
+const collect = <T extends { t: number }>(pick: (b: Beat) => readonly T[] | undefined): Placed<T>[] =>
+  segmentPlan.flatMap((s) => (pick(beats[s.key]) ?? []).map((e) => ({ ...e, story: storyOf(s.key, e.t), seg: s.key as SegKey }))).sort((a, b) => a.story - b.story);
+
+export const allWool = collect((b) => b.wool);
+export const allWoolGone = collect((b) => b.woolGone);
+export const allLines: Placed<LineCue>[] = collect((b) => b.lines);
+export const allHits: Placed<HitEvent>[] = collect((b) => b.hits);
+export const allBreaks: Placed<BreakDef>[] = collect((b) => b.breaks);
+export const allShrieks: Placed<ShriekDef>[] = collect((b) => b.shrieks);
+export const allPulses: Placed<PulseDef>[] = collect((b) => b.pulses);
+export const allChests = segmentPlan.flatMap((s) =>
+  (beats[s.key].chests ?? []).map((c) => ({ chestId: c.chestId, open: storyOf(s.key, c.open), close: c.close === undefined ? undefined : storyOf(s.key, c.close), seg: s.key as SegKey })),
+);
+
+/** 故事秒 t 时地上有的羊毛（放下的、还没拆的），正在长的那几块带进度 */
+export const woolAt = (t: number, growSec = 0.1) => {
+  const placed: BlockPos[] = [];
+  const growing: { w: BlockPos; k: number }[] = [];
+  for (const w of allWool) {
+    if (w.story > t) continue;
+    if (allWoolGone.some((g) => g.story <= t && g.cell.every((v, i) => v === w.cell[i]))) continue;
+    const k = (t - w.story) / growSec;
+    if (k < 1) growing.push({ w: w.cell, k });
+    else placed.push(w.cell);
+  }
+  return { placed, growing };
+};
+/** 故事秒 t 时开过的箱子号，和正开着的那一只 */
+export const chestsAt = (t: number) => {
+  const opened = allChests.filter((c) => c.open < t).map((c) => c.chestId);
+  const current = allChests.find((c) => c.open - 0.6 <= t && (c.close === undefined || t <= c.close + 0.6));
+  return { opened, current };
+};
+export const segStart = (key: SegKey) => segmentSpans[key].start;

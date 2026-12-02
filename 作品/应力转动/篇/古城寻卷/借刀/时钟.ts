@@ -1,0 +1,62 @@
+// 古城借刀（古城打斗段重做，用户 12-01 整段交给 Agent）的故事时钟：两场 14 段排在一条「故事秒」上，0 = 6-古城无声 第一帧。纯模块。
+// 每段的长度和开头在这里定，段里的戏（戏/<段>.ts）都按段内秒写；场时间线的秒 = 故事秒 − 场起点（场表.ts 换算）。
+// 段长都对齐到 1/60 秒（段框架要求窗口起止落在输出帧上）。长度是 Agent 按戏定的（记忆 segment-length-decoupled：段长按戏定）。
+
+export const scenes = { first: '6-古城借刀', second: '7-监守者之怒' } as const;
+export type SceneKey = (typeof scenes)[keyof typeof scenes];
+
+/** 段键、所属场、段长（秒）。顺序就是成片顺序（清单.ts 照这个排） */
+export const segmentPlan = [
+  { key: '6-古城无声', scene: scenes.first, sec: 8.5 },
+  { key: '6-追兵落城', scene: scenes.first, sec: 9 },
+  { key: '6-风矢借道', scene: scenes.first, sec: 9 },
+  { key: '6-破墙追击', scene: scenes.first, sec: 9 },
+  { key: '6-拆恼鬼', scene: scenes.first, sec: 7 },
+  { key: '6-迫击炮', scene: scenes.first, sec: 8 },
+  { key: '6-第四声', scene: scenes.first, sec: 7 },
+  { key: '7-监守者钻出', scene: scenes.second, sec: 8 },
+  { key: '7-借刀', scene: scenes.second, sec: 8 },
+  { key: '7-碎盾', scene: scenes.second, sec: 10 },
+  { key: '7-羊毛罩', scene: scenes.second, sec: 7 },
+  { key: '7-一锤', scene: scenes.second, sec: 7 },
+  { key: '7-报丧', scene: scenes.second, sec: 9 },
+  { key: '7-撤', scene: scenes.second, sec: 8 },
+] as const satisfies readonly { key: string; scene: SceneKey; sec: number }[];
+export type SegKey = (typeof segmentPlan)[number]['key'];
+
+const snap60 = (x: number) => Math.round(x * 60) / 60;
+for (const s of segmentPlan) if (Math.abs(snap60(s.sec) - s.sec) > 1e-9) throw new Error(`段 ${s.key} 的长度 ${s.sec} 秒没对齐到 1/60 秒`);
+
+/** 每段在故事上的 [起, 止) 秒 */
+export const segmentSpans: Readonly<Record<SegKey, { start: number; end: number; scene: SceneKey }>> = (() => {
+  const out = {} as Record<SegKey, { start: number; end: number; scene: SceneKey }>;
+  let t = 0;
+  for (const s of segmentPlan) {
+    out[s.key] = { start: snap60(t), end: snap60(t + s.sec), scene: s.scene };
+    t += s.sec;
+  }
+  return out;
+})();
+export const storyEnd = snap60(segmentPlan.reduce((a, s) => a + s.sec, 0));
+
+/** 两场在故事上的起点、长度 */
+export const sceneSpans: Readonly<Record<SceneKey, { start: number; end: number }>> = (() => {
+  const out = {} as Record<SceneKey, { start: number; end: number }>;
+  for (const s of segmentPlan) {
+    const span = segmentSpans[s.key];
+    const cur = out[s.scene];
+    out[s.scene] = cur ? { start: Math.min(cur.start, span.start), end: Math.max(cur.end, span.end) } : { start: span.start, end: span.end };
+  }
+  return out;
+})();
+
+/** 段内秒 → 故事秒 */
+export const storyAt = (seg: SegKey, localSec: number) => segmentSpans[seg].start + localSec;
+/** 故事秒落在哪一段、段内第几秒（落在段缝上算后一段；超出两头夹到首尾段） */
+export const segmentAt = (t: number): { key: SegKey; local: number } => {
+  for (let i = segmentPlan.length - 1; i >= 0; i--) {
+    const k = segmentPlan[i].key;
+    if (t >= segmentSpans[k].start - 1e-9 || i === 0) return { key: k, local: t - segmentSpans[k].start };
+  }
+  return { key: segmentPlan[0].key, local: t };
+};
