@@ -1,0 +1,301 @@
+// 古城借刀两场的音效（场声音）：从各段戏的事件表（全场.ts）和逐刻抽样的状态换成场时间线上的声音。纯模块，场/*/时间线.ts 引。
+// - 事件表：打中走 库/音效/打击音效.ts 的分层预设（远近按那一刻机位离打中点多远）；音爆走 sonicAttack（被打断的只放蓄力，截在打断那一刻）；
+//   尖啸、感测体咔嗒、放羊毛、羊毛炸开、开关箱子、传送石照原版的声。
+// - 逐刻抽样（每刻 1/20 秒，跟着段的打击停顿换成动作秒）：监守者各动作开头（钻出、嗅、吼、攻击）、心跳（照原版按 heartbeatTicks 一下）、
+//   走路的脚步、受伤、触须咔嗒、隔一阵的低吼；恼鬼召唤、冲锋、受伤、死；射箭（箭多一支）、出炮（炮多一发）、护盾出来；人起跳、落地（打中表里没记的）。
+// 响度按积分响度（LUFS）手定：重 −11～−14（尖啸、吼、钻出）、中 −18～−22、轻 −24～−27（羊毛、心跳、脚步）；远近最多压 6 dB（48 格外不放，照原版听不见）。
+// 环境只垫几声原版洞穴氛围（深暗之域没有别的环境声）。台词不在这里（各段 段.ts 的 说）。
+import type { V3 } from '@engine/core/坐标.ts';
+import type { BlockPos } from '../../../地点/古城4x/布局/换算.ts';
+import { mulberry32 } from '@engine/core/数学.ts';
+import type { SceneSoundDef } from '@engine/段/窗口段.ts';
+import { bladeHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
+import { cellMid, spots } from './地点.ts';
+import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, type Placed } from './戏/全场.ts';
+import { actionTime, type Beat, type HitEvent } from './戏/类型.ts';
+import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey } from './时钟.ts';
+
+type Sfx = SceneSoundDef<never, never>;
+/** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
+type Cue = { story: number; asset: string; lufs: number; at?: V3; rate?: number; label: string; tier: '重' | '中' | '脚步'; /** 人起跳：力度 0～1，走 jumpTakeoff 预设 */ takeoff?: number; /** 文件至少这么长（秒）：跨过场界的在下一场接着放 */ durSec?: number };
+
+const TICK = 1 / 20;
+const round3 = (x: number) => Math.round(x * 1000) / 1000;
+const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// ---------- 那一刻的机位（同 画面.tsx 的 shotAt） ----------
+const shotOf = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1];
+const camPosAt = (story: number): V3 => {
+  const { key, local } = segmentAt(story);
+  const beat = beats[key];
+  const a = actionTime(local, beat.stops);
+  return shotOf(beat, a).cam(a).pos as V3;
+};
+/** 离镜头多远：0～4 格不压，到 50 格压 6 dB */
+const distanceDb = (d: number) => -6 * Math.min(1, Math.max(0, (d - 4) / 46));
+const AUDIBLE = 48;
+
+// ---------- 变体：同一刻同一种声挑同一个 ----------
+const variant = (base: string, n: number, story: number) => `${base}.${1 + Math.floor(mulberry32(Math.round(story * 1000) + n * 7919)() * n)}`;
+
+// ---------- 事件表 ----------
+const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
+  const d = dist(camPosAt(h.story), h.at);
+  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i };
+};
+/** 打中：预设在场秒 at 上；punch 是箭扎进监守者脸上，放箭中声（监守者受伤声由抽样补） */
+const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
+  const o = hitOpts(h, i);
+  switch (h.kind) {
+    case 'parry':
+      return parryHit(at, o);
+    case 'slash':
+      return bladeHit(at, o);
+    case 'kick':
+      return kickHit(at, o);
+    case 'shield':
+      return shieldShatter(at, o);
+    case 'wall':
+      return wallSmash(at, o);
+    case 'explosion':
+      return mortarBlast(at, o);
+    case 'hammer':
+      return hammerSmash(at, o);
+    case 'land':
+      return jumpLanding(at, o);
+    case 'punch':
+    case 'boom':
+      return [];
+  }
+};
+const punchCues = (): Cue[] => allHits.filter((h) => h.kind === 'punch').map((h) => ({ story: h.story, asset: variant('音效/entity.arrow.hit', 4, h.story), lufs: -15, at: h.at, label: '箭中', tier: '重' }));
+
+const chestCell: Record<number, BlockPos> = { [spots.barracks.chestId]: spots.barracks.chest, [spots.tomeChest.chestId]: spots.tomeChest.chest };
+const eventCues = (): Cue[] => [
+  ...allShrieks.map((s): Cue => ({ story: s.story, asset: variant('音效/block.sculk_shrieker.shriek', 5, s.story), lufs: -12, at: cellMid(s.shrieker), label: '尖啸', tier: '重', durSec: 6.48 })),
+  ...allPulses.flatMap((p): Cue[] => [
+    { story: p.story, asset: variant('音效/block.sculk_sensor.clicking', 6, p.story), lufs: -21, at: cellMid(p.sensor), label: '感测体', tier: '中' },
+    { story: p.story + 1.5, asset: variant('音效/block.sculk_sensor.clicking_stop', 5, p.story), lufs: -27, at: cellMid(p.sensor), label: '感测体停', tier: '中' },
+  ]),
+  // 码墙那种一秒十几块的，隔一块放一声（一块一声糊成一片）
+  ...allWool
+    .filter((w, i, all) => i === 0 || w.story - all[i - 1].story > 0.09 || i % 2 === 0)
+    .map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.place', 4, w.story), lufs: -25, at: cellMid(w.cell), label: '放羊毛', tier: '中' })),
+  ...allWoolGone.map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.break', 4, w.story), lufs: -22, at: cellMid(w.cell), label: '羊毛炸开', tier: '中' })),
+  ...allChests.flatMap((c): Cue[] => {
+    const at = cellMid(chestCell[c.chestId]);
+    return [
+      { story: c.open, asset: '音效/block.chest.open', lufs: -19, at, label: '开箱', tier: '中' },
+      ...(c.close !== undefined ? [{ story: c.close, asset: variant('音效/block.chest.close', 3, c.close), lufs: -20, at, label: '关箱', tier: '中' as const }] : []),
+    ];
+  }),
+  // 传送石：开始按住放 portal.trigger（原版音高 2）、传走那一刻 portal.travel
+  ...allWarps.flatMap((w): Cue[] => [
+    { story: w.story, asset: '音效/block.portal.trigger', lufs: -24, rate: 2, at: w.feet, label: '按住传送石', tier: '中' },
+    { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重' },
+  ]),
+  ...punchCues(),
+];
+
+// ---------- 逐刻抽样 ----------
+type Prev = {
+  anims: Record<string, number | undefined>;
+  hurt: number;
+  tendril: number;
+  stepIdx: number;
+  vexN: number;
+  vex: { charging: boolean; dead: boolean; hurt: number }[];
+  arrows: number;
+  mortars: number;
+  shield: boolean;
+  figures: Record<string, { z: number; ground: number; hidden: boolean } | undefined>;
+};
+const WARDEN_ANIM_SOUND: Record<string, { base: string; n: number; lufs: number; label: string } | undefined> = {
+  钻出: { base: '音效/entity.warden.emerge', n: 0, lufs: -13, label: '钻出' },
+  嗅: { base: '音效/entity.warden.sniff', n: 4, lufs: -19, label: '嗅' },
+  吼叫: { base: '音效/entity.warden.roar', n: 5, lufs: -11, label: '吼' },
+  攻击: { base: '音效/entity.warden.attack_impact', n: 2, lufs: -13, label: '攻击' },
+};
+const FIG_NAME = { liYing: '李樱', huangPan: '黄叛', liu: '刘心忠' } as const;
+const sampledCues = (): Cue[] => {
+  const out: Cue[] = [];
+  const landHits = allHits.filter((h) => h.kind === 'land' || h.kind === 'explosion').map((h) => h.story);
+  const nearHit = (t: number) => landHits.some((s) => Math.abs(s - t) < 0.2);
+  let prev: Prev | undefined;
+  let lastGrowl = -1e9;
+  let lastBeat = -1;
+  for (const s of segmentPlan) {
+    const beat = beats[s.key];
+    const span = segmentSpans[s.key];
+    for (let r = 0; r < span.end - span.start - 1e-9; r += TICK) {
+      const story = span.start + r;
+      const a = actionTime(r, beat.stops);
+      const w = beat.warden?.(a);
+      const vexes = beat.vexes?.(a) ?? [];
+      const arrows = beat.arrows?.(a) ?? [];
+      const mortars = beat.mortars?.(a) ?? [];
+      const shield = beat.shield?.(a);
+      const figs = { liYing: beat.liYing(a), huangPan: beat.huangPan(a), liu: beat.liuXinzhong(a) };
+      const cur: Prev = {
+        anims: w ? { ...w.anims } : {},
+        hurt: w?.hurt ?? 0,
+        tendril: w?.tendril ?? 0,
+        // 原版 WardenModel 摆腿相位 = limbSwing × 0.8662，腿摆到头（相位过 π 的整数倍）落一步
+        stepIdx: w?.walkCycle ? Math.floor((w.walkCycle.legPhase * 0.8662) / Math.PI) : (prev?.stepIdx ?? 0),
+        vexN: vexes.length,
+        vex: vexes.map((v) => ({ charging: v.charging, dead: v.secSinceDeath !== undefined && v.secSinceDeath >= 0, hurt: v.hurt ?? 0 })),
+        arrows: arrows.length,
+        mortars: mortars.length,
+        shield: shield !== undefined && shield.fade > 0.05,
+        figures: Object.fromEntries(Object.entries(figs).map(([k, f]) => [k, { z: f.pose.loc[2], ground: f.pose.ground ?? 1, hidden: f.hidden === true }])),
+      };
+      if (prev && w) {
+        const head: V3 = [w.p[0], w.p[1], w.p[2] + 2.6];
+        // 动作开头（接着上一段放的不算）
+        for (const [name, t] of Object.entries(cur.anims)) {
+          const snd = WARDEN_ANIM_SOUND[name];
+          if (!snd || t === undefined) continue;
+          const was = prev.anims[name];
+          if (was !== undefined && t >= was) continue;
+          // 钻出在段首前一点就开始了：照动画已放的秒往前推出开头
+          const start = story - Math.max(0, t);
+          out.push({ story: start, asset: snd.n ? variant(snd.base, snd.n, start) : snd.base, lufs: snd.lufs, at: head, label: snd.label, tier: snd.lufs <= -14 ? '重' : '中' });
+        }
+        // 心跳：原版每 heartbeatTicks 刻一下（Warden.tick：tickCount % 间隔 == 0）
+        const ticks = w.heartbeatTicks ?? 40;
+        const beatTick = Math.round(w.sec * 20);
+        if (beatTick % ticks === 0 && beatTick !== lastBeat) {
+          lastBeat = beatTick;
+          out.push({ story, asset: variant('音效/entity.warden.heartbeat', 4, story), lufs: -26, at: head, label: '心跳', tier: '脚步' });
+        }
+        if (cur.stepIdx !== prev.stepIdx && w.walkCycle) out.push({ story, asset: variant('音效/entity.warden.step', 4, story), lufs: -20, at: w.p, label: '监守者脚步', tier: '中' });
+        if (cur.hurt > 0.8 && prev.hurt < 0.5) out.push({ story, asset: variant('音效/entity.warden.hurt', 4, story), lufs: -15, at: head, label: '监守者受伤', tier: '重' });
+        if (cur.tendril > 0.3 && prev.tendril <= 0.3) out.push({ story, asset: variant('音效/entity.warden.tendril_clicks', 6, story), lufs: -23, at: head, label: '触须', tier: '中' });
+        // 隔一阵低吼：没在放别的动作、离上一声 5 秒以上、前后 1 秒没人说话
+        const busy = Object.values(cur.anims).some((x) => x !== undefined) || allLines.some((l) => Math.abs(l.story - story) < 1.2);
+        if (!busy && story - lastGrowl > 5 + mulberry32(Math.round(story * 20))() * 2) {
+          lastGrowl = story;
+          out.push({ story, asset: variant(story < segmentSpans['7-借刀'].start ? '音效/entity.warden.agitated' : '音效/entity.warden.angry', 6, story), lufs: -21, at: head, label: '低吼', tier: '中' });
+        }
+      }
+      if (prev) {
+        // 恼鬼：一齐冒出来算一次召唤；冲锋、受伤、死照各只
+        if (cur.vexN > prev.vexN) out.push({ story, asset: '音效/entity.evoker.prepare_summon', lufs: -18, at: vexes[vexes.length - 1].p, label: '召唤恼鬼', tier: '中' });
+        cur.vex.forEach((v, i) => {
+          const pv = prev!.vex[i];
+          if (!pv) return;
+          const p = vexes[i].p;
+          if (v.charging && !pv.charging) out.push({ story, asset: variant('音效/entity.vex.charge', 3, story + i), lufs: -21, at: p, label: '恼鬼冲', tier: '中' });
+          if (v.hurt > 0.5 && pv.hurt <= 0.5 && !v.dead) out.push({ story, asset: variant('音效/entity.vex.hurt', 2, story + i), lufs: -20, at: p, label: '恼鬼伤', tier: '中' });
+          if (v.dead && !pv.dead) out.push({ story, asset: variant('音效/entity.vex.death', 2, story + i), lufs: -18, at: p, label: '恼鬼死', tier: '中' });
+        });
+        if (cur.arrows > prev.arrows) out.push({ story, asset: '音效/entity.arrow.shoot', lufs: -17, at: arrows[arrows.length - 1].p, label: '放箭', tier: '中' });
+        if (cur.mortars > prev.mortars) out.push({ story, asset: variant('音效/entity.evoker.cast_spell', 2, story), lufs: -19, at: mortars[mortars.length - 1].at, label: '出炮', tier: '中' });
+        if (cur.shield && !prev.shield && shield) out.push({ story, asset: '音效/entity.illusioner.prepare_mirror', lufs: -19, at: shield.at, label: '护盾', tier: '中' });
+        // 人起跳、落地：打中表里没记、不是被炸飞的
+        for (const [who, f] of Object.entries(cur.figures)) {
+          const pf = prev.figures[who];
+          if (!f || !pf || f.hidden || pf.hidden) continue;
+          const vz = (f.z - pf.z) / TICK;
+          const loc = figs[who as keyof typeof figs].pose.loc as V3;
+          if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story)) out.push({ story, asset: '', lufs: 0, at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
+        }
+      }
+      prev = cur;
+    }
+  }
+  return out;
+};
+
+// ---------- 换成场声音 ----------
+const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): Sfx[] => {
+  const d = c.at ? dist(camPosAt(c.story), c.at) : 0;
+  if (c.takeoff !== undefined) return jumpTakeoff(at, { strength: c.takeoff, distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `起跳${i}@${round3(c.story)}`, seed: 3000 + i });
+  if (d > AUDIBLE) return [];
+  const lufs = Math.round((c.lufs + distanceDb(d)) * 10) / 10;
+  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, loudness: lufs, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(inSec > 0 ? { 入点秒: round3(inSec * (c.rate ?? 1)) } : {}) }];
+};
+/** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
+const lastScene = segmentPlan[segmentPlan.length - 1].scene;
+const place = (scene: SceneKey, story: number): { at: number; inSec: number } | undefined => {
+  const { start, end } = sceneSpans[scene];
+  const handOff = scene !== lastScene && story >= end - 0.5;
+  if (story >= start && story < end && !handOff) return { at: round3(story - start), inSec: 0 };
+  if (story < start && story >= start - 0.5) return { at: 0, inSec: start - story };
+  return undefined;
+};
+/** 上一场里起、文件比剩下的长的（第四声尖啸在 6-第四声 末尾还响着），在这一场开头从文件的对应位置接着放 */
+const sceneOrder = [...new Set(segmentPlan.map((s) => s.scene))];
+const carryInSec = (scene: SceneKey, c: Cue): number | undefined => {
+  const prev = sceneOrder[sceneOrder.indexOf(scene) - 1];
+  if (!prev || c.durSec === undefined) return undefined;
+  const p = place(prev, c.story);
+  const cut = sceneSpans[prev].end - c.story;
+  return p && p.inSec === 0 && c.durSec > cut + 0.05 ? cut : undefined;
+};
+/** 整段戏的最后一场：段尾还没放完的收 0.25 秒淡出（下一段 7-回城报告 已经回到边城），段尾前 0.6 秒才起的不放 */
+const END_FADE = 0.25;
+const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
+  if (scene !== lastScene) return list;
+  const dur = round3(sceneSpans[scene].end - sceneSpans[scene].start);
+  return list.flatMap((x) => {
+    const at = (x.在 as { sec: number }).sec;
+    if (at >= dur - 0.6) return [];
+    const ownEnd = x.end && '长秒' in x.end ? at + x.end.长秒 : Infinity;
+    if (ownEnd < dur - END_FADE) return [x];
+    return [{ ...x, end: { sec: dur }, fadeOutSec: Math.min(END_FADE, x.fadeOutSec ?? END_FADE), cutReason: '古城这场戏到此为止，下一段 7-回城报告 切回边城，古城的声收在段尾' }];
+  });
+};
+
+// ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
+const AMBIENT_AT = [storyAt('6-古城无声', 0.3), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-报丧', 5.4)];
+const ambientCues = (): Cue[] => AMBIENT_AT.map((t) => ({ story: t, asset: variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
+
+/** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放 */
+const VOCAL = new Set(['钻出', '嗅', '吼', '攻击', '监守者受伤', '触须']);
+const declutter = (cues: Cue[]): Cue[] => {
+  const kept: Cue[] = [];
+  for (const c of cues) {
+    const same = kept.filter((k) => k.label === c.label);
+    if (c.label === '召唤恼鬼' && same.some((k) => c.story - k.story < 1.5)) continue;
+    if (c.label === '恼鬼冲' && (same.some((k) => c.story - k.story < 0.12) || same.filter((k) => c.story - k.story < 1).length >= 3)) continue;
+    if (c.label === '低吼' && cues.some((k) => VOCAL.has(k.label) && Math.abs(k.story - c.story) < 1.5)) continue;
+    kept.push(c);
+  }
+  return kept;
+};
+
+let cached: { cues: Cue[] } | undefined;
+const allCues = () => (cached ??= { cues: declutter([...eventCues(), ...sampledCues(), ...ambientCues()].sort((p, q) => p.story - q.story)) }).cues;
+
+export const sceneSounds = (scene: SceneKey): Sfx[] => {
+  const out: Sfx[] = [];
+  allHits.forEach((h, i) => {
+    const p = place(scene, h.story);
+    if (p && p.inSec === 0) out.push(...hitSounds(p.at, h, i));
+  });
+  allBooms.forEach((b, i) => {
+    const p = place(scene, b.fireStory);
+    const c = place(scene, b.story);
+    if (b.cutStory !== undefined) {
+      // 被打断：只放蓄力，截在打断那一刻、淡 0.06 秒；打断以后才起的层不放
+      if (!c || c.inSec > 0) return;
+      const cutAt = round3(b.cutStory - sceneSpans[scene].start);
+      for (const layer of sonicCharge(c.at, { prefix: `音爆${i}`, seed: 2000 + i })) {
+        const at = (layer.在 as { sec: number }).sec;
+        if (at >= cutAt - 0.05) continue;
+        const ownEnd = layer.end && '长秒' in layer.end ? at + layer.end.长秒 : Infinity;
+        out.push(ownEnd <= cutAt ? layer : { ...layer, end: { sec: cutAt }, fadeOutSec: 0.06 });
+      }
+      return;
+    }
+    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec: 0.14, wall: true }));
+  });
+  allCues().forEach((c, i) => {
+    const p = place(scene, c.story);
+    if (p) out.push(...cueToSfx(c, p.at, p.inSec, i));
+    const carry = carryInSec(scene, c);
+    if (carry !== undefined) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
+  });
+  return endCut(scene, out);
+};

@@ -3,7 +3,104 @@
 import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
-  "asset": {},
+  "asset": {
+    "音效/block.sculk_shrieker.shriek.4": {
+      "duration": 6.493375,
+      "peakDb": -2.3,
+      "loudness": -16.8,
+      "sha": "38828b02caa7"
+    },
+    "音效/efn.parry.1": {
+      "duration": 0.874667,
+      "peakDb": 0.2,
+      "loudness": -5.4,
+      "sha": "f05c2516737f"
+    },
+    "音效/entity.arrow.hit.4": {
+      "duration": 1,
+      "peakDb": 0.9,
+      "loudness": -22.9,
+      "sha": "1f5dfd0b9a20"
+    },
+    "音效/entity.arrow.shoot": {
+      "duration": 0.455102,
+      "peakDb": -0.1,
+      "loudness": -21.4,
+      "sha": "9492b5233938"
+    },
+    "音效/entity.warden.emerge": {
+      "duration": 8.526063,
+      "peakDb": -0.1,
+      "loudness": -12.7,
+      "sha": "db6fdfe8d155"
+    },
+    "音效/entity.warden.heartbeat.1": {
+      "duration": 1.26225,
+      "peakDb": -1.2,
+      "loudness": -20.9,
+      "sha": "f920fe98e871"
+    },
+    "音效/entity.warden.heartbeat.2": {
+      "duration": 1.381146,
+      "peakDb": -2.1,
+      "loudness": -20.1,
+      "sha": "90d28738336c"
+    },
+    "音效/entity.warden.heartbeat.3": {
+      "duration": 1.271417,
+      "peakDb": -1.1,
+      "loudness": -19.9,
+      "sha": "ef4f0afb84ae"
+    },
+    "音效/entity.warden.heartbeat.4": {
+      "duration": 1.099167,
+      "peakDb": -1.2,
+      "loudness": -19.8,
+      "sha": "0b4e5b512905"
+    },
+    "音效/entity.warden.hurt.1": {
+      "duration": 3,
+      "peakDb": -1.8,
+      "loudness": -16.5,
+      "sha": "3b5c72ff37d8"
+    },
+    "音效/entity.warden.roar.2": {
+      "duration": 3.274729,
+      "peakDb": -0.3,
+      "loudness": -16.9,
+      "sha": "93cdf2bb795d"
+    },
+    "音效/entity.warden.sniff.1": {
+      "duration": 2.891979,
+      "peakDb": -6.6,
+      "loudness": -21.5,
+      "sha": "5e3b76231804"
+    },
+    "音效/epicfight.entity.hit.blunt.1": {
+      "duration": 0.583855,
+      "peakDb": -2.9,
+      "loudness": -18.5,
+      "sha": "fc5deda1b3fe"
+    },
+    "音效/epicfight.entity.hit.clash": {
+      "duration": 0.7978,
+      "peakDb": 5.3,
+      "loudness": -10,
+      "sha": "1dd02876a9a1"
+    },
+    "音效/epicfight.entity.weapon.whoosh_sharp": {
+      "duration": 1.295011,
+      "peakDb": 2.7,
+      "loudness": -11.3,
+      "sha": "9e60e547474f"
+    },
+    "音效/item.trident.hit.2": {
+      "duration": 0.437,
+      "peakDb": 0,
+      "loudness": -21.8,
+      "sha": "49819c09493e"
+    }
+  },
   "lines": {}
 };
 export default soundTable;
