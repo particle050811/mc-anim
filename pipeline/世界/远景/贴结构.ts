@@ -8,8 +8,10 @@ import type { CompactStructure } from '../编辑/结构.ts';
 import type { EntryTable } from '../烘焙/条目.ts';
 import type { VoxelLib } from '../体素库.ts';
 
-/** 地形改动里登记的一处：file 是 asset:<id>（.schem），at 是结构最小角摆到的游戏坐标 */
-export type StructurePaste = { name: string; file: string; at: [number, number, number] };
+/** 地形改动里登记的一处：file 是 asset:<id>（.schem），at 是结构最小角摆到的游戏坐标；
+ *  seedAt 是导出时最小角在原存档里的游戏坐标：随机模型（石头正反、符文砖……）照原处的坐标挑好、写死成「状态#n」（真实方块表.ts 的 pinState），
+ *  搬了家的结构和在原处（叠画网格时）看到的一样；不给就照新位置挑 */
+export type StructurePaste = { name: string; file: string; at: [number, number, number]; seedAt?: [number, number, number] };
 /** 拿在手里、等贴完再编码的区段：palette 是 (状态号, 群系号) 交替，号是作品表的（底包的号是它的前缀），grid.vox 存的是 palette 的下标 */
 export type HeldSection = { id: SectionId; grid: VoxelGrid; palette: number[] };
 
@@ -32,7 +34,7 @@ export const sectionHitsBounds = (id: SectionId, b: PasteBounds) => {
 export type PasteReport = { blocks: number; changed: number[]; keptUnknown: number; grown: number; sections: string[] };
 
 /** 贴一处结构；held 里各级碰到外包盒的区段原地改（扩高、加色板项），返回每级变了几格 */
-export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: number, origin: [number, number, number], s: CompactStructure, at: [number, number, number], held: Map<string, HeldSection>): PasteReport => {
+export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: number, origin: [number, number, number], s: CompactStructure, at: [number, number, number], held: Map<string, HeldSection>, seedAt?: [number, number, number]): PasteReport => {
   const b = pasteBounds(s, at, origin);
   const unit = 2 ** coarsest;
   const lo = (v: number) => Math.floor(v / unit) * unit, hi = (v: number) => Math.ceil(v / unit) * unit;
@@ -66,13 +68,14 @@ export const pasteStructure = (lib: VoxelLib, table: EntryTable, coarsest: numbe
     }
     if (L === 0) {
       const [w, hgt, l] = s.size;
-      const cache = new Map<number, number>();
+      const cache = new Map<string, number>();
       for (let sy = 0; sy < hgt; sy++)
         for (let sz = 0; sz < l; sz++)
           for (let sx = 0; sx < w; sx++) {
-            const n = (sy * l + sz) * w + sx, id = s.ids[n]!, st = s.palette[id];
-            if (st === null || st === undefined) continue;
-            const bId = s.biomeIds?.[n] ?? -1, key = id * 65536 + bId + 1;
+            const n = (sy * l + sz) * w + sx, id = s.ids[n]!, raw = s.palette[id];
+            if (raw === null || raw === undefined) continue;
+            const st = seedAt ? lib.blockTable.pinState(raw, seedAt[0] + sx, seedAt[1] + sy, seedAt[2] + sz) : raw;
+            const bId = s.biomeIds?.[n] ?? -1, key = `${st}|${bId}`;
             let e = cache.get(key);
             if (e === undefined) cache.set(key, (e = entryOf(table.internState(st), bId >= 0 ? table.internBiome(s.biomePalette![bId]!) : 65535)));
             const a = at3(b.x0 + sx - rx, b.y1 - 1 - sz - ry, b.z0 + sy - rz);

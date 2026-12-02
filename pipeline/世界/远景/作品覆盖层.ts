@@ -72,7 +72,7 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
         const grid = lib.imported.importedSectionVoxels(data, { info, tables, variesByPos: [], cutBoxes, flattenAreas });
         const palette = Array.from(data.palette);
         for (let n = palette.length / 2; n < grid.palette.length; n++)
-          palette.push(table.internState(lib.blockTable.blockNames[grid.palette[n]!.v - 1]!), P.noBiome);
+          palette.push(table.internState(lib.blockTable.stateName(grid.palette[n]!.v)), P.noBiome);
         if (pasted) {
           const heldKey = lib.sections.sectionKey(id);
           held.set(heldKey, { id, grid, palette });
@@ -83,7 +83,7 @@ export const bakeWorkOverlay = async (base: string, record: TerrainRecord, scrat
     }
     const pastedKeys = new Set<string>();
     for (const p of structures) {
-      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held);
+      const r = pasteStructure(lib, table, info.coarsestLevel, info.origin, p.s, p.at, held, p.seedAt);
       r.sections.forEach((k) => pastedKeys.add(k));
       console.log(`贴结构 ${p.name}：${r.blocks} 块，各级变了 ${r.changed.join('、')} 格，${r.sections.length} 个区段（${r.grown} 个往上扩）${r.keptUnknown ? `；${r.keptUnknown} 个粗格的子格有没存的，留原样` : ''}`);
     }
