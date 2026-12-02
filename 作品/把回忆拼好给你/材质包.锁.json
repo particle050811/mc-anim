@@ -8,8 +8,8 @@
   "resolution": 64,
   "overrides": {
     "贴图/场景/关键帧/方块表": {
-      "sha256": "f2fb21d7c895864217fb75eca6bbaca97c905bae06e47cefa9282c9bc9e3601d",
-      "size": 2293416,
+      "sha256": "d3e0fbaf7b669cdfe4d1745534e91d91818988c8797f6c6fd29e7db80b398be1",
+      "size": 2315733,
       "lib": "store",
       "suffix": ".png"
     },
@@ -1416,8 +1416,8 @@
     },
     "blockAtlas": {
       "replaced": 844,
-      "total": 2854,
-      "notInPack": 2010,
+      "total": 2938,
+      "notInPack": 2094,
       "mismatched": 0
     },
     "singleTextures": {
