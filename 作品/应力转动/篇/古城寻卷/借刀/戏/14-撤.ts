@@ -24,10 +24,11 @@ import * as b13 from './13-假死.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
+import { screenTime } from './类型.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, PulseDef, ScreenFx, WardenState } from './类型.ts';
 
 const key = '7-撤';
-const SEC = 7;
 const f = (n: number) => n / 60;
 const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 
@@ -45,26 +46,37 @@ const liuTop: V3 = [liu13.loc[0]!, liu13.loc[1]!, DECK_Z];
 const topMid = lerpV(hpTop, liuTop, 0.5) as V3;
 
 // ---------- 时刻（动作秒） ----------
-// 它一转过来嗅两人就跑：从段头到拔腿 1.2 秒（不站着干等），「走！」是拽着黄叛转身时喊的；它吼完（吼的那一下在 2.8）才追
+// 剧本的先后：嗅 → 刘心忠「走！」拽上黄叛 → 两人沿墙顶疾跑 → 它吼一声沿墙下追。
+// 三轮（听音）：原来吼 1.25 起、两人 1.6 起跳，「走！」（1.05～1.39）被吼和起跳的声盖住：起跳挪到 1.87（说完 0.48 秒），吼挪到 1.95（吼的声从 1.9 起）
 const turnA = 0.1;
 const sniffA = 0.35;
 const grabA = 0.95;
 const goA = 1.05; // 「走！」
-const liuRunA = 1.2;
-const hpRunA = 1.26;
-const roarA = 1.3;
-const wGoA = 2.85;
-/** 切「追」：它拔腿前 0.3 秒（看片丁：原来 1.75 就切过来，它在暗处原地吼 1.4 秒）；吼的前半截在「走」那一镜的背景里 */
-const CHASE_A = wGoA - 0.3;
+const liuRunA = 1.5;
+const hpRunA = 1.55;
+/** 两人起跑那 0.3 秒加到全速 */
+const RUN_ACCEL = 0.3;
+const roarA = 1.95;
+/** 吼到最响（原版吼叫第 1.3～1.5 秒肋骨张开、吼出来）才拔腿 */
+const wGoA = roarA + 1.6;
 /** 刘心忠往西凑到黄叛身边那几步 */
 const LIU_STEP = [0.42, 0.88] as const;
+/** 吼挪晚了 0.7 秒，后面整段跟着往后挪（段长 7 → 7.7） */
+const LATE = wGoA - 2.85;
+const SEC = Math.round((7 + LATE) * 60) / 60;
 /** 剪到竖井底 */
-const cutA = 4.0;
-const castA = 4.14;
-const blastA = 4.42;
-/** 它冲进井底刹住、仰头吼（吼的那一下在 6.7，段尾前） */
-const wInA = 5.0;
-const wRoarA = 5.2;
+const cutA = 4.0 + LATE;
+const castA = cutA + 0.14;
+const blastA = cutA + 0.42;
+/** 它冲进井底刹住、仰头吼（吼的那一下在段尾前） */
+const wInA = cutA + 1.0;
+const wRoarA = cutA + 1.2;
+/** 「井」切「俯吼」：它冲进来、刹住前 0.05 秒 */
+const SHOT_LOOKDOWN = wInA - 0.05;
+// 镜头：嗅 → 走（墙头拽、喊、转身起跑）→ 跑（跟着两人沿墙顶飞跑、跃过砖垛）→ 吼（它在沟头仰身吼）→ 追（拔腿前 0.1 秒切进来）
+const SHOT_RUN = 2.0;
+const SHOT_ROAR = roarA + 0.95;
+const CHASE_A = wGoA - 0.1;
 const stops: HitStop[] = [{ t: blastA, hold: f(4) }];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 export const times = { sniffA, goA, roarA, cutA, blastA, endA };
@@ -80,7 +92,7 @@ const liuStep = moveTrack([holdAt(liuTop, 0, LIU_STEP[0]), lineMove(liuTop, liuG
 // ---------- 墙顶往东跑：跃过交汇处的砖垛 → 西段走道 → 黄叛跳过缺口、刘心忠炸自己过去 ----------
 const liuRocketA = { edge: G4(WEST_DECK_EAST_EDGE - 0.35, DECK_FEET, WALK_Z - 0.1) };
 const liuRun = parkour(liuGrab, liuRunA, [
-  { kind: 'run', to: G4(JUNCTION_WEST - 0.1, DECK_FEET, WALK_Z - 0.1), v: 27, accel: 0.25 },
+  { kind: 'run', to: G4(JUNCTION_WEST - 0.1, DECK_FEET, WALK_Z - 0.1), v: 27, accel: RUN_ACCEL },
   { kind: 'leap', to: G4(JUNCTION_EAST + 0.2, DECK_FEET, WALK_Z - 0.1), v: 27, apex: JUNCTION_APEX + 0.1 },
   { kind: 'run', to: G4(SENSOR_HOP.west, DECK_FEET, WALK_Z - 0.1), v: 28 },
   { kind: 'leap', to: G4(SENSOR_HOP.east, DECK_FEET, WALK_Z - 0.1), v: 28, apex: SENSOR_HOP.apex },
@@ -90,7 +102,7 @@ const liuRun = parkour(liuGrab, liuRunA, [
   { kind: 'run', to: G4(-826, DECK_FEET, WALK_Z - 0.1), v: 28 },
 ]);
 const hpRun = parkour(hpTop, hpRunA, [
-  { kind: 'run', to: G4(JUNCTION_WEST - 0.1, DECK_FEET, WALK_Z), v: 30, accel: 0.25 },
+  { kind: 'run', to: G4(JUNCTION_WEST - 0.1, DECK_FEET, WALK_Z), v: 30, accel: RUN_ACCEL },
   { kind: 'leap', to: G4(JUNCTION_EAST + 0.2, DECK_FEET, WALK_Z), v: 30, apex: JUNCTION_APEX },
   { kind: 'run', to: G4(SENSOR_HOP.west, DECK_FEET, WALK_Z), v: 30 },
   { kind: 'leap', to: G4(SENSOR_HOP.east, DECK_FEET, WALK_Z), v: 30, apex: SENSOR_HOP.apex },
@@ -329,7 +341,14 @@ const env: EnvDef[] = [
 
 // ---------- 镜头 ----------
 // 沟还冒着烟（剧本）：7-假死 那条沟里留到这一段的几缕细烟（故事秒的烟尘团，只在本段画就得本段自己挂上）
-const fx = (t: number): ScreenFx => ({ puffs: b13.trenchSmoke.filter((p) => t >= p.sec - 1e-6 && t < p.sec + p.life) });
+// 「仰吼」那一镜它脸前补一盏冷光（复看丁：暗场里它的脸看不清、读不出在吼）：它胸口那种幽匿青，跟着吼的那几秒亮起来
+const roarLight = (t: number): FxLight[] => {
+  const s0 = storyAt(key, screenTime(SHOT_ROAR, stops)), s1 = storyAt(key, screenTime(CHASE_A + 0.2, stops));
+  if (t < s0 - 0.1 || t > s1) return [];
+  const k = smoothstep01((t - (s0 - 0.1)) / 0.2) * (1 - smoothstep01((t - (s1 - 0.25)) / 0.25));
+  return [{ at: add3(up(W, 2.4), [0.4, 1.3, -0.3]), color: '#7fe9ff', intensity: 3.2 * k, distance: 4, decay: 1.6 }];
+};
+const fx = (t: number): ScreenFx => ({ puffs: b13.trenchSmoke.filter((p) => t >= p.sec - 1e-6 && t < p.sec + p.life), lights: roarLight(t) });
 const wHead = up(W, 2.7);
 const eyes = up(topMid, 1.4);
 const runMid = (a: number) => lerpV(hpRun.at(a), liuRun.at(a), 0.5) as V3;
@@ -351,29 +370,35 @@ export const beat: Beat = {
     // 嗅：它西南边贴地往上看：它直起身子，头慢慢转向墙头，朝两个人那边嗅；墙头两个人在画面上方僵着
     //   （它在 7-假死 走到沟头上，往南 2.4 格就是巷子南边那排房子的北墙，镜头贴着墙根）
     { name: '嗅', t0: 0, t1: grabA - 0.06, cam: dollyShot(0, grabA, { pos: add3(W, [-1.4, -2.4, 0.5]), tgt: lerpV(wHead, eyes, 0.42) as V3, lens: 18 }, { pos: add3(W, [-1.3, -2.3, 0.5]), tgt: lerpV(wHead, eyes, 0.5) as V3, lens: 19 }) },
-    // 走：拱墙墙头上空、两人东南边高过走道 1 格往西看：画右上墙头刘心忠凑过去一把攥住黄叛「走！」，两人转身往东（画右）冲，从镜头前四米擦过去；
-    //   画左下它在沟头上直起身子、仰头吼（吼的前半截在这一镜的背景里，看片丁）。镜头先跟着两人往右摇一点，人跑出画以后落回它身上
-    { name: '走', t0: grabA - 0.06, t1: CHASE_A, cam: (a) => {
+    // 走：拱墙墙头上空、两人东南边高过走道 1 格往西看：画右上墙头刘心忠凑过去一把攥住黄叛「走！」，两人转身往东（画右）冲；画左下它在沟头上直起身子嗅。
+    //   镜头跟着两人往右摇一点
+    { name: '走', t0: grabA - 0.06, t1: SHOT_RUN, cam: (a) => {
       const follow = 0.5 * smoothstep01(win(a, liuRunA, liuRunA + 0.3));
-      const back = 0.65 * smoothstep01(win(a, liuRunA + 0.45, CHASE_A - 0.1));
       const people = lerpV(up(lerpV(hpTop, liuGrab, 0.5) as V3, 1.1), up(runMid(a), 1.1), follow) as V3;
-      return { pos: G4(-915.5, -44.0, 218.8), tgt: lerpV(lerpV(people, up(W, 0.6), 0.32) as V3, up(W, 2.2), back) as V3, lens: 18 };
+      // 复看丁：画左远处羊毛罩剩下那几块（x −955，35 格外）是这一镜最亮的：机位降 1 格，让画左近处那栋房子的顶挡住它
+      return { pos: G4(-915.5, -45.0, 218.8), tgt: lerpV(people, up(W, 0.6), 0.32) as V3, lens: 18 };
     } },
+    // 跑：跟着两人飞（三轮问题单：机位跟着人走）：走道南边半空、比走道高一人、落后一格往东跟，两人沿墙顶疾跑、跃过感测体（残影这一镜不出：贴着镜头糊成灰雾）
+    { name: '跑', t0: SHOT_RUN, t1: SHOT_ROAR, cam: trackShot((a) => runMid(a), [-1.2, -4.2, 0.9], [4.5, 0.6, 1.0], 20, 0.05) },
+    // 仰吼：它北边（墙那边）贴地往上看：它在沟头仰起身、肋骨张开冲墙头吼，脸冲着镜头，胸口和脸给它自己的冷光照着
+    { name: '仰吼', t0: SHOT_ROAR, t1: CHASE_A, cam: dollyShot(SHOT_ROAR, CHASE_A, { pos: add3(W, [0.9, 3.0, 0.45]), tgt: up(W, 2.5), lens: 20 }, { pos: add3(W, [0.95, 3.1, 0.42]), tgt: up(W, 2.65), lens: 21 }) },
     // 追：它西南边侧跟（离地 2.6 格，镜头一直在巷子里：再往南是那排房子，墙挡在镜头跟前）：它吼完往前冲，压肩撞上拱墙西面；北墙走道上两个人在它前上方跑
-    { name: '追', t0: CHASE_A, t1: BREAK_OUT_SHOT, cam: trackShot((a) => wTrack.at(a), [-2.0, -2.6, 2.6], [4.5, 2.0, 1.8], 18, 0.06) },
+    //   （复看丁：横距 2.6 时它甩起来的胳膊单帧贴到镜头上，挪到 3.2）
+    { name: '追', t0: CHASE_A, t1: BREAK_OUT_SHOT, cam: trackShot((a) => wTrack.at(a), [-2.0, -3.2, 2.6], [4.5, 2.0, 1.8], 18, 0.06) },
     // 破墙：拱墙东面外的场子里、出口东南边 5 米：拱墙东面朝镜头炸开，它从碎块里钻出来、从镜头左边冲过去（跟拍的镜头穿着破口走，碎块全糊在镜头前）
     { name: '破墙', t0: BREAK_OUT_SHOT, t1: cutA, cam: (a) => {
       const k = smoothstep01(win(a, archOutA, cutA));
       return { pos: G4(-902.5, -49.0, 220.6), tgt: lerpV(G4(-908.2, -49.3, ARCH_Z), up(wTrack.at(a), 1.7), k) as V3, lens: 18 };
     } },
     // 井：城心东院竖井底，南边往北看：两人从北边一跃落地，刘心忠杖头朝下一砸，炸开，两人被崩上竖井，镜头往上甩跟着；井边感测体亮了
-    { name: '井', t0: cutA, t1: wInA - 0.05, cam: (a) => {
+    { name: '井', t0: cutA, t1: SHOT_LOOKDOWN, cam: (a) => {
       const whip = smoothstep01(win(a, blastA + 0.05, blastA + 0.5));
       return { pos: G4(-710.2, -48.6, 245.0), tgt: G4(lerp(-709.2, -709.4, whip), lerp(-49.0, -22, whip), lerp(239.6, 240.2, whip)), lens: 18 };
     } },
-    // 吼：井底东南墙根、高 1.3 格往上看（离炸点 3.3 格、在它侧后方；再低，井边那两只亮着的感测体贴在镜头跟前）：它从北边冲进来刹住，仰着头冲井口吼；井口上方两个黑点已经没了。
-    //   看片丁：原来机位在炸点南边 1.9 格，头 1 秒满屏橙红烟和光点、看不见它冲进来；挪到南边 6 格那团烟正好挡在镜头和它中间（爆炸已是最小一档），
-    //   挪到东边墙根往西北看，烟在镜头身后
-    { name: '吼', t0: wInA - 0.05, t1: 99, cam: dollyShot(wInA, SEC, { pos: G4(-706.3, -48.7, 238.3), tgt: G4(-708.6, -47.4, 233.6), lens: 18 }, { pos: G4(-706.35, -48.75, 238.5), tgt: G4(-708.5, -46.8, 233.8), lens: 18 }) },
+    // 俯吼：从两人往上飞的半空往下反打（复看丁：收尾看不到脸和井口）：它从画面上方（北边）冲进来，刹在镜头底下，仰起脸冲镜头吼，两臂张开、肋骨张开。
+    //   机位在它刹住的地方往南 2.7 格、高 7.7 格（俯 71°；炸点在镜头身后底下，烟和飘着的发光点都在画外），慢慢往下压。
+    //   仰头、举手、后仰那 1.1 秒脸冲着镜头；往前吼那一下（末 0.4 秒）它整个往前弓、两臂冲镜头张开，脸转到下面去了（俯 47° 也一样，还多拍进北边地上一块白羊毛）。
+    //   原来这里是井底东南墙根往上看的「吼」：离炸点 3.3 格，炸完飘着的发光点离镜头一两格，画左四成暖色大光球（复看丁），往北转 12° 也躲不开，删掉
+    { name: '俯吼', t0: SHOT_LOOKDOWN, t1: 99, cam: dollyShot(SHOT_LOOKDOWN, SEC, { pos: G4(-708.2, -39.5, 237.0), tgt: G4(-708.4, -47.4, 234.3), lens: 35 }, { pos: G4(-708.25, -40.6, 236.7), tgt: G4(-708.4, -47.2, 234.3), lens: 37 }) },
   ],
 };
