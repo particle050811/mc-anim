@@ -8,7 +8,8 @@
 // 碎块重力 32 格/秒²（玩家），撞墙反弹、落地弹几下再摆正、停 linger 秒后缩没；破坏粒子照原版 TerrainParticle（方块破坏粒子.tsx 文件头），按 maxParticles 封顶减密度。
 // 量级（用户 12-02：「我们差的不是有没有，是量级」，标尺是《设身处地10》0:48 炸开那一下的几百上千块）：一格不是整块飞，按离冲击点多近碎成整块、几块半块、一把小碎渣，
 // 碎块带这一格真实贴图的一小块；重的碎块落地砸得快就再碎成几块小渣（shatter）、扬一小股尘；尘是 烟尘计划.ts 的烟尘团（受灯），原版 poof 默认不出了（smoke）。
-// 飞溅（spray）不碎格，只从方块表面崩出碎渣：踩地、落地、砸地的一圈、墙面挨了一下。
+// 飞溅（spray）不碎格，只从方块表面崩出碎渣：踩地、落地、砸地的一圈、墙面挨了一下。吸（suck）也不碎格：地上的碎块被吸起来、成串地打着旋卷进一点（音爆蓄力，原片 0:47.2 的一串方块）。
+// 第二遍（主 Agent 12-03）：碎法大小混着（少量整块、半块、四分之一块、大量小碎渣），球形往上一个锥面飞开；trails 让一部分碎渣飞起来以后拖一阵发光亮线（原片 0:48.6～49.4 的金色亮线；长的贴着弯路画，吸进胸口的串、音爆的沟也用）。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { mulberry32 } from '../../engine/core/数学.ts';
 import type { BlockGrid } from '../../engine/voxel/方块格.ts';
@@ -16,6 +17,7 @@ import { faceStride } from '../../engine/voxel/真实方块表.ts';
 import { serverSendParticles, type ParticleSpawn } from './原版粒子状态.ts';
 import { particleInitVel } from './粒子物理.ts';
 import { dustColors, dustJet, dustWalls, planeAxes, type Puff, type Rgb } from './烟尘计划.ts';
+import { Glow } from './光片项.ts';
 
 // ======================= 输入 =======================
 /** 路径上的一点：场景坐标、这一刻（秒） */
@@ -45,6 +47,13 @@ type EventCommon = {
   linger?: number;
   /** 边长 ≥ 0.33 的碎块落地时速度超过它（格/秒）就再碎成几块小渣，默认见各形状；0 = 不碎 */
   shatter?: number;
+  /** 小碎渣边长范围（格），默认球 0.05～0.2、其余 0.07～0.24（小的那头多） */
+  chipSize?: readonly [number, number];
+  /** 拖发光亮线的碎渣：从碎渣里均匀挑 count 颗，飞起来以后头 dur 秒（默认 0.3）拖一条亮线（颜色 sRGB，默认金黄；宽默认 0.05 格），画在 方块崩碎.tsx。
+   *  len：线有多长（碎渣身后多少秒走过的路，默认 0.05～0.08，越晚越短；超过 0.09 秒画成折线贴着弯路）；fall：dur 里怎么褪（(1 − 进度)^fall，默认 1.3） */
+  trails?: { count: number; dur?: number; color?: Rgb; width?: number; len?: number; fall?: number };
+  /** 碎格冒的尘晚几秒起（默认 0）：音爆的沟先看得见碎块翻起来的弧，尘再起来 */
+  dustDelay?: number;
 };
 /** 炸坑：中心、半径（格），边缘按种子抖（低频起伏 + 逐格小抖）；从中心往外 spreadSpeed 格/秒依次碎（默认 60，几乎同时） */
 export type SphereBreak = EventCommon & { kind: 'sphere'; sec: number; center: V3; radius: number; spreadSpeed?: number };
@@ -69,17 +78,21 @@ export type SprayBreak = EventCommon & {
   size?: readonly [number, number];
   kick?: V3;
 };
-export type BreakEvent = SphereBreak | CapsuleBreak | ConeBreak | SprayBreak;
+/** 吸：不碎格。[sec0, sec1) 里，to 周围 radius 格的地上（ground 是地面的场景 z）陆续有碎块被吸起来，分成 streams 串（默认 6），
+ *  同一串一颗接一颗（起点挨着、隔 0.035 秒），离地以后打着旋（swirl 圈，默认 1.1）越来越快地卷进 to、到了缩没；count 一共几颗，size 边长范围（默认 0.08～0.26），贴图取起点脚下那格 */
+export type SuckBreak = EventCommon & { kind: 'suck'; sec0: number; sec1: number; to: V3; radius: number; ground: number; count: number; streams?: number; size?: readonly [number, number]; swirl?: number };
+export type BreakEvent = SphereBreak | CapsuleBreak | ConeBreak | SprayBreak | SuckBreak;
 
 /** 场景：方块格、场景原点（游戏坐标）、群系（染色用）、重力（格/秒²） */
 export type BreakWorld = { grid: BlockGrid; origin: readonly [number, number, number]; biome?: string; gravity?: number };
 
 // 各形状的默认量级：球（爆炸）推得最快、碎得最细；胶囊（人、怪撞穿）往前推；锥（音爆）往前推、往两边翻
 const defaults = {
-  sphere: { push: 22, spread: 6, lift: 8, jitter: 0.6, maxDebris: 900, chipsPer: 1.4, maxChips: 2600, maxParticles: 3600, shatter: 11 },
+  sphere: { push: 22, spread: 6, lift: 8, jitter: 0.6, maxDebris: 900, chipsPer: 3, maxChips: 3200, maxParticles: 3600, shatter: 11 },
   capsule: { push: 13, spread: 6, lift: 3, jitter: 0.5, maxDebris: 300, chipsPer: 1.4, maxChips: 1000, maxParticles: 2400, shatter: 12 },
   cone: { push: 18, spread: 10, lift: 5, jitter: 0.4, maxDebris: 500, chipsPer: 1.4, maxChips: 1600, maxParticles: 3000, shatter: 12 },
   spray: { push: 6, spread: 2, lift: 3, jitter: 0, maxDebris: 0, chipsPer: 0, maxChips: 600, maxParticles: 600, shatter: 0 },
+  suck: { push: 0, spread: 0, lift: 0, jitter: 0, maxDebris: 0, chipsPer: 0, maxChips: 400, maxParticles: 0, shatter: 0 },
 };
 const playerGravity = 32; // 1.20.1 玩家：0.08 格/刻²
 const stepSec = 1 / 120; // 碎块逐步算碰撞的步长
@@ -98,7 +111,9 @@ export type BrokenCell = { game: V3; center: V3; state: string; sec: number; eve
 type Segment =
   | { kind: 'fly'; t0: number; p0: V3; v0: V3; g: number; q0: Quat; axis: V3; spin: number }
   | { kind: 'hop'; t0: number; dur: number; p0: V3; p1: V3; h: number; q0: Quat; q1: Quat }
-  | { kind: 'rest'; t0: number; p: V3; q: Quat };
+  | { kind: 'rest'; t0: number; p: V3; q: Quat }
+  // 吸：从 p0 打着旋卷进 to（t0 到 t1，越来越快），离地时先往上抬 lift 格
+  | { kind: 'spiral'; t0: number; t1: number; p0: V3; to: V3; swirl: number; lift: number; axis: V3; spin: number };
 /** 一块会飞的碎块（整块或小碎渣）：size 是场景三个轴上的大小，tex 是 +x −x +y −y +z −z 六面的贴图号（真实方块表），
  *  tintMask 第 d 位 = 第 d 面乘染色，tint 染色（sRGB 0～1）；uvRect 是碎渣在贴图里取的那一块 [u0, v0, 边长]（整块 [0, 0, 1]） */
 export type DebrisPiece = {
@@ -147,8 +162,13 @@ export type BreakPlan = {
   hideGroups: { sec: number; boxes: number[][] }[];
   /** 方块格下标 → 碎的时刻（没碎的不在里面） */
   breakSecOf: Map<number, number>;
+  /** 拖发光亮线的碎渣（breakTrailGlows 画） */
+  trails: BreakTrail[];
   stats: { cells: number; debris: number; chips: number; particles: number; faces: number; dust: number; ms: number };
 };
+
+/** 一颗拖亮线的碎渣：debris 下标、开始拖的时刻、拖几秒、颜色（sRGB）、宽（格）、线长（秒，0 = 默认 0.05～0.08）、褪法指数 */
+export type BreakTrail = { piece: number; sec: number; dur: number; color: Rgb; width: number; len: number; fall: number };
 
 // ======================= 小工具 =======================
 type Quat = [number, number, number, number]; // x, y, z, w
@@ -304,7 +324,7 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
   };
   events.forEach((ev, e) => {
     const seed = ev.seed ?? 9173 + e * 101;
-    if (ev.kind === 'spray') return; // 飞溅不碎格
+    if (ev.kind === 'spray' || ev.kind === 'suck') return; // 飞溅、吸不碎格
     if (ev.kind === 'sphere') {
       const jit = ev.jitter ?? defaults.sphere.jitter;
       const spreadSpeed = ev.spreadSpeed ?? 60;
@@ -565,6 +585,7 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
   };
 
   const particles: BreakParticleSpec[] = [];
+  const trails: BreakTrail[] = [];
   const floorUnder = (gx: number, gy: number, gz: number, t: number) => {
     for (let y = gy - 1; y >= gy0; y--) if (solidAt(gx, y, gz, t)) return y + 1 - oy;
     return gy0 - oy;
@@ -573,16 +594,37 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
   const pushParticle = (sec: number, p0: V3, v0: V3, tex: number, color: [number, number, number], floor: number, pr: () => number) =>
     particles.push({ sec, p0, v0, life: Math.floor(4 / (pr() * 0.9 + 0.1)), half: (0.1 * (pr() * 0.5 + 0.5) * 2) / 2, tex, uo: pr() * 3, vo: pr() * 3, color, floor });
   const shadeOf = (tint: [number, number, number]): [number, number, number] => [particleShade * tint[0], particleShade * tint[1], particleShade * tint[2]];
-  // 一格（整格不透明的方块）碎成几块：near 0～1 越靠近冲击点碎得越细；边上的多是整块，近的碎成 2～4 块半块（0.36～0.6）
+  // 一格（整格不透明的方块）碎成几块（主 Agent 12-03：少量整块、半块、四分之一块、大量小碎渣）：near 0～1 越靠近冲击点碎得越细；
+  // 离得远的偶尔整块掀起来，再是对半的两块、四块四分之一，其余碎成 3～5 块小的（0.24～0.42）；剩下的料当小碎渣（chips）飞
   type Frag = { size: V3; off: V3; uv: [number, number, number] };
   const fragmentsOf = (near: number, r2: () => number): Frag[] => {
-    if (r2() < 0.08 + 0.5 * (1 - near) ** 2) {
+    const x = r2();
+    const pWhole = 0.04 + 0.16 * (1 - near) ** 2;
+    if (x < pWhole) {
       const s = 0.86 + 0.14 * r2();
       return [{ size: [s, s, s], off: [0, 0, 0], uv: [0, 0, 1] }];
     }
-    const n = 2 + Math.floor(r2() * (near > 0.6 ? 2 : 3));
+    if (x < pWhole + 0.2 * (1 - 0.5 * near)) {
+      const ax = Math.floor(r2() * 3);
+      return [-1, 1].map((side) => {
+        const size: V3 = [0.9, 0.9, 0.9];
+        size[ax] = 0.44;
+        const off: V3 = [0, 0, 0];
+        off[ax] = side * 0.25;
+        return { size, off, uv: [r2() * 0.3, r2() * 0.3, 0.7] };
+      });
+    }
+    if (x < pWhole + 0.5) {
+      return Array.from({ length: 4 }, () => {
+        const s = 0.42 + 0.1 * r2();
+        const size: V3 = [s * (0.9 + 0.2 * r2()), s * (0.9 + 0.2 * r2()), s * (0.9 + 0.2 * r2())];
+        const off: V3 = [0, 1, 2].map((k) => (r2() < 0.5 ? -1 : 1) * 0.5 * (1 - size[k]!)) as V3;
+        return { size, off, uv: [r2() * (1 - s), r2() * (1 - s), s] };
+      });
+    }
+    const n = 3 + Math.floor(r2() * 3);
     return Array.from({ length: n }, () => {
-      const s = 0.36 + 0.24 * r2();
+      const s = 0.24 + 0.18 * r2();
       const size: V3 = [s * (0.85 + 0.3 * r2()), s * (0.85 + 0.3 * r2()), s * (0.85 + 0.3 * r2())];
       const off: V3 = [0, 1, 2].map((k) => (r2() - 0.5) * (1 - size[k]!)) as V3;
       return { size, off, uv: [r2() * (1 - s), r2() * (1 - s), s] };
@@ -599,6 +641,17 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
       if (v > 0 && cubeInfo(v).chunky) return { v, gx, gz };
     }
     return null;
+  };
+  // 拖亮线的碎渣：从这批碎渣里均匀挑 trails.count 颗
+  const addTrails = (ev: BreakEvent, chips: readonly number[], seed: number) => {
+    if (!ev.trails || !chips.length) return;
+    const n = Math.min(ev.trails.count, chips.length);
+    const step = chips.length / n;
+    const tr = mulberry32(seed * 5303 + 11);
+    for (let i = 0; i < n; i++) {
+      const di = chips[Math.floor(i * step)]!;
+      trails.push({ piece: di, sec: debris[di]!.startSec, dur: (ev.trails.dur ?? 0.3) * (0.6 + 0.7 * tr()), color: ev.trails.color ?? [1, 0.8, 0.36], width: (ev.trails.width ?? 0.05) * (0.7 + 0.6 * tr()), len: ev.trails.len ?? 0, fall: ev.trails.fall ?? 1.3 });
+    }
   };
   const eventParticles = new Map<number, number>();
   events.forEach((ev, e) => {
@@ -658,6 +711,68 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
       }
       return;
     }
+    if (ev.kind === 'suck') {
+      // ---- 吸：地上的碎块成串地被吸起来、打着旋卷进 to ----
+      // 一串里的碎块走同一条螺旋（同样的圈数、抬高、飞行时长），只是一颗跟一颗晚 gap 秒起、起点沿地面挪一点：看上去是一条串着方块的带子（原片 0:47.2）
+      const streams = Math.max(1, ev.streams ?? 6);
+      const [smin, smax] = ev.size ?? [0.08, 0.26];
+      const swirl = ev.swirl ?? 1.1;
+      const span = Math.max(1e-3, ev.sec1 - ev.sec0);
+      const count = Math.min(d.maxChips, ev.count);
+      const per = Math.ceil(count / streams);
+      // 一串的方块在 0.35 秒里陆续离地（串长），每颗飞 flight 秒；越晚起的串飞得越快，各串收完的时刻从头一串收完排到 sec1：
+      // 蓄力中间一直有几串在卷，到出手全收进去（不压缩飞行时长，压缩了末尾会绞成一团）
+      const gap = Math.min(0.03, Math.min(0.35, span * 0.3) / per);
+      const len = per * gap;
+      const f0 = Math.min(0.6 * span, 0.95), f1 = Math.min(f0, 0.55);
+      const end0 = Math.min(ev.sec1, ev.sec0 + len + f0);
+      const sr = mulberry32(seed * 4211 + 9);
+      for (let j = 0; j < streams; j++) {
+        const a0 = (j / streams) * Math.PI * 2 + (sr() - 0.5) * 0.7;
+        const rr = ev.radius * (0.6 + 0.4 * sr());
+        const q = streams > 1 ? j / (streams - 1) : 1;
+        const flight = (f0 + (f1 - f0) * q) * (0.95 + 0.1 * sr());
+        const born = Math.max(ev.sec0, end0 + (ev.sec1 - end0) * q - len - flight);
+        const turn = (sr() < 0.5 ? -1 : 1) * swirl * (0.85 + 0.3 * sr());
+        const lift = 0.5 + 0.6 * sr();
+        const step = (0.05 + 0.04 * sr()) * -Math.sign(turn);
+        for (let i = 0; i < per && j * per + i < count; i++) {
+          const r2 = mulberry32(seed * 7001 + (j * per + i) * 13 + 5);
+          const ang = a0 + (r2() - 0.5) * 0.06 + i * step;
+          const rad = rr * (0.95 + 0.1 * r2());
+          const pos: V3 = [ev.to[0] + Math.cos(ang) * rad, ev.to[1] + Math.sin(ang) * rad, ev.ground];
+          const t0 = born + i * gap;
+          const t1 = Math.min(ev.sec1, t0 + flight);
+          if (t1 <= t0 + 0.08) continue;
+          const surf = surfaceVoxel(pos, [0, 0, 1], t0);
+          if (!surf) continue;
+          const info = cubeInfo(surf.v);
+          const sz = smin + (smax - smin) * r2() * r2();
+          const start: V3 = [pos[0], pos[1], ev.ground + 0.5 * sz + 0.02];
+          const axis = randUnit(r2);
+          const spin = 6 + 10 * r2();
+          debris.push({
+            cell: -1,
+            startSec: t0,
+            size: [sz, sz, sz],
+            tex: info.tex,
+            tintMask: info.tinted,
+            tint: tintOf(surf.v, surf.gx, surf.gz),
+            uvRect: [r2() * (1 - sz), r2() * (1 - sz), sz],
+            v0: [0, 0, 0],
+            axis,
+            spin,
+            restSec: t1,
+            goneSec: t1,
+            shrink: 0,
+            segs: [{ kind: 'spiral', t0, t1, p0: start, to: ev.to, swirl: turn, lift: lift + 0.15 * (r2() - 0.5), axis, spin }],
+          });
+          pe.chips.push(debris.length - 1);
+        }
+      }
+      addTrails(ev, pe.chips, seed);
+      return;
+    }
     if (!pe.cells.length) return;
     const rand = mulberry32(seed * 31 + 17);
     // 会成块的格，按种子打乱（大碎块按这个顺序装，装满了剩下的格只出碎渣和粒子）
@@ -678,12 +793,15 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
     };
     const kick = (h: Hit, q: V3, scale: number, r2: () => number): V3 => {
       if (ev.kind === 'sphere') {
-        // 从炸点往外，偏上（地里的格也往坑外飞），离炸点近的快
+        // 从炸点往外、往上一个锥面（地里的格也往坑外飞，仰角五十度上下），离炸点近的快
         const away: V3 = [q[0] - ev.center[0], q[1] - ev.center[1], q[2] - ev.center[2]];
         const dist = Math.hypot(away[0], away[1], away[2]);
-        const dir = norm([away[0], away[1], away[2] + 0.9 * Math.max(0.5, dist)]);
+        const dir = norm([away[0], away[1], away[2] + 1.25 * Math.max(0.5, dist)]);
         const k = push * (0.55 + 0.6 * r2()) * (1.3 - 0.7 * Math.min(1, dist / ev.radius)) * scale;
-        return [dir[0] * k + (r2() - 0.5) * spread, dir[1] * k + (r2() - 0.5) * spread, dir[2] * k + lift * (0.5 + 0.7 * r2()) * scale];
+        const v: V3 = [dir[0] * k + (r2() - 0.5) * spread, dir[1] * k + (r2() - 0.5) * spread, dir[2] * k + lift * (0.5 + 0.7 * r2()) * scale];
+        // 封顶 1.45 × push（默认 32 格/秒）：往上一个锥面飞出去 10～25 格就落，不飞到几十格高、几秒还落不下来
+        const sp = Math.hypot(v[0], v[1], v[2]), vmax = 1.45 * push;
+        return sp > vmax ? [(v[0] * vmax) / sp, (v[1] * vmax) / sp, (v[2] * vmax) / sp] : v;
       }
       // capsule、cone：沿冲击方向推 + 离开路径轴往外散
       const rad: V3 = [q[0] - h.from[0], q[1] - h.from[1], q[2] - h.from[2]];
@@ -717,7 +835,8 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
         pe.debris.push(di);
       }
     }
-    // 小碎渣：从碎了的会成块的格里随机取，边长 0.07～0.24（偏小），飞得快、停得短
+    // 小碎渣：从碎了的会成块的格里随机取，边长 chipSize（默认球 0.05～0.2、其余 0.07～0.24，偏小），飞得快、停得短
+    const [cmin, cmax] = ev.chipSize ?? (ev.kind === 'sphere' ? [0.05, 0.2] : [0.07, 0.24]);
     const chipCount = chunkyCells.length ? Math.min(d.maxChips, ev.chips ?? Math.round(Math.max(pe.debris.length, chunkyCells.length) * d.chipsPer)) : 0;
     for (let k = 0; k < chipCount; k++) {
       const r2 = mulberry32(seed * 7001 + k * 13 + 1);
@@ -725,7 +844,7 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
       const h = hits[ci]!;
       const v = voxelOf(h.index);
       const info = cubeInfo(v);
-      const s = 0.07 + 0.17 * r2() * r2();
+      const s = cmin + (cmax - cmin) * r2() * r2();
       const center = cellCenter(h.gx, h.gy, h.gz);
       const start: V3 = [center[0] + (r2() - 0.5) * 0.8, center[1] + (r2() - 0.5) * 0.8, center[2] + (r2() - 0.5) * 0.8];
       const di = simulate(
@@ -735,6 +854,7 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
       );
       pe.chips.push(di);
     }
+    addTrails(ev, pe.chips, seed);
     // 破坏粒子：原版每格每轴 4 份（64 颗）；超了预算每轴少分（最少 2 份），再超了按种子抽预算装得下的那么多格出
     const budget = ev.maxParticles ?? d.maxParticles;
     const withTex = pe.cells.filter((ci) => voxelOf(hits[ci]!.index) > 0);
@@ -807,12 +927,13 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
         }
       }
     }
-    // 烟尘团：球从坑里往上冒一股；胶囊沿撞过的格往前喷；锥沿隧道往两边翻成两道尘墙
+    // 烟尘团：球从坑里往上冒一股；胶囊沿撞过的格往前喷；锥沿隧道往两边翻成两道尘墙（dustDelay 秒以后）
     if (dustK > 0) {
       const sr = mulberry32(seed * 5011 + 23);
+      const late = ev.dustDelay ?? 0;
       if (ev.kind === 'sphere') {
         const floor = sceneFloorUnder([ev.center[0], ev.center[1], ev.center[2] + 1], ev.sec + 3);
-        pe.dust.push(...dustJet({ sec: ev.sec, at: ev.center, dir: [0, 0, 1], speed: 4 + 1.5 * ev.radius, count: Math.round((8 + ev.radius * ev.radius * 2.5) * dustK), cone: 1.0, size: 0.5 + 0.3 * ev.radius, life: 2.4, color: dustColor, floor, seed: seed * 7 + 2, spreadSec: 0.12 }));
+        pe.dust.push(...dustJet({ sec: ev.sec + late, at: ev.center, dir: [0, 0, 1], speed: 4 + 1.5 * ev.radius, count: Math.round((8 + ev.radius * ev.radius * 2.5) * dustK), cone: 1.0, size: 0.5 + 0.3 * ev.radius, life: 2.4, color: dustColor, floor, seed: seed * 7 + 2, spreadSec: 0.12 }));
       } else if (ev.kind === 'capsule') {
         const n = Math.round(Math.min(40, 4 + pe.cells.length * 0.35) * dustK);
         for (let k = 0; k < n; k++) {
@@ -820,13 +941,13 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
           const c = cells[ci]!;
           const h = hits[ci]!;
           const floor = sceneFloorUnder(c.center, c.sec + 2);
-          pe.dust.push(...dustJet({ sec: c.sec, at: c.center, dir: [h.push[0], h.push[1], h.push[2] + 0.25], speed: push * 0.45, count: 1, cone: 0.7, size: 0.55 + 0.3 * sr(), life: 1.8, color: dustColor, floor, seed: seed * 29 + k }));
+          pe.dust.push(...dustJet({ sec: c.sec + late, at: c.center, dir: [h.push[0], h.push[1], h.push[2] + 0.25], speed: push * 0.45, count: 1, cone: 0.7, size: 0.55 + 0.3 * sr(), life: 1.8, color: dustColor, floor, seed: seed * 29 + k }));
         }
       } else {
         const len = Math.hypot(ev.to[0] - ev.from[0], ev.to[1] - ev.from[1], ev.to[2] - ev.from[2]);
         const lowFrom: V3 = [ev.from[0], ev.from[1], ev.from[2] - ev.r0 * 0.6], lowTo: V3 = [ev.to[0], ev.to[1], ev.to[2] - ev.r1 * 0.6];
         const floor = sceneFloorUnder([ev.to[0], ev.to[1], ev.to[2]], ev.sec + 3);
-        pe.dust.push(...dustWalls({ sec: ev.sec, from: lowFrom, to: lowTo, speed: ev.speed ?? 80, side: 1.6 * ev.r1, height: 1.1 * ev.r1, count: Math.round(Math.min(110, 10 + len * 2.5) * dustK), color: dustColor, floor, seed: seed * 11 + 5 }));
+        pe.dust.push(...dustWalls({ sec: ev.sec + late, from: lowFrom, to: lowTo, speed: ev.speed ?? 80, side: 1.6 * ev.r1, height: 1.1 * ev.r1, count: Math.round(Math.min(110, 10 + len * 2.5) * dustK), color: dustColor, floor, seed: seed * 11 + 5 }));
       }
     }
   }
@@ -896,6 +1017,7 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
     faces,
     hideGroups,
     breakSecOf,
+    trails,
     stats: { cells: cells.length, debris: debris.length - chipsTotal, chips: chipsTotal, particles: particles.length, faces: faces.faceCount, dust: dust.length, ms: performance.now() - t0ms },
   };
 };
@@ -1112,6 +1234,19 @@ export const debrisPoseAt = (piece: DebrisPiece, sec: number): { p: V3; q: Quat;
   let seg = piece.segs[0]!;
   for (const s of piece.segs) if (s.t0 <= sec) seg = s;
   let p: V3, q: Quat;
+  if (seg.kind === 'spiral') {
+    // 越来越快（进度 u^1.8）；水平绕 to 转 swirl 圈、半径缩到 0；离地先抬起来，高度按 (1 − u)^1.4 升到 to（半径还有一半就已经升到七成，像一个漏斗）；最后一成缩没
+    const u = Math.min(1, (sec - seg.t0) / Math.max(1e-6, seg.t1 - seg.t0));
+    const k = u ** 1.8;
+    const ang = seg.swirl * 2 * Math.PI * k;
+    const c = Math.cos(ang), sn = Math.sin(ang);
+    const dx = seg.p0[0] - seg.to[0], dy = seg.p0[1] - seg.to[1], dz = seg.p0[2] - seg.to[2];
+    const shrinkR = 1 - k;
+    p = [seg.to[0] + (dx * c - dy * sn) * shrinkR, seg.to[1] + (dx * sn + dy * c) * shrinkR, seg.to[2] + dz * (1 - u) ** 1.4 + seg.lift * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - k)];
+    q = qAxisAngle(seg.axis, seg.spin * (sec - seg.t0));
+    const e = Math.min(1, Math.max(0, (u - 0.88) / 0.12));
+    return { p, q, scale: 1 - e * e * (3 - 2 * e) };
+  }
   if (seg.kind === 'fly') {
     const t = sec - seg.t0;
     p = [seg.p0[0] + seg.v0[0] * t, seg.p0[1] + seg.v0[1] * t, seg.p0[2] + seg.v0[2] * t - 0.5 * seg.g * t * t];
@@ -1128,6 +1263,34 @@ export const debrisPoseAt = (piece: DebrisPiece, sec: number): { p: V3; q: Quat;
   const shrinkFrom = piece.goneSec - piece.shrink;
   const k = sec <= shrinkFrom || piece.shrink <= 0 ? 1 : Math.max(0, 1 - (sec - shrinkFrom) / piece.shrink);
   return { p, q, scale: k * k * (3 - 2 * k) };
+};
+
+/** 这一刻拖亮线的碎渣：主画面的亮线（头上亮、往后淡）和泛光层的一圈柔光（BloomGlowQuads 画）。亮线长 = 碎渣身后 len 秒走过的路（默认 0.05～0.08），长的分四截贴着弯路 */
+export const breakTrailGlows = (plan: BreakPlan, sec: number): { glows: Glow[]; bloom: Glow[] } => {
+  const glows: Glow[] = [], bloom: Glow[] = [];
+  for (const tr of plan.trails) {
+    const t = sec - tr.sec;
+    if (t < 0 || t >= tr.dur) continue;
+    const piece = plan.debris[tr.piece]!;
+    const head = debrisPoseAt(piece, sec);
+    if (!head || head.scale <= 0) continue;
+    const u = t / tr.dur;
+    // 碎块缩没的时候线跟着淡（吸进胸口的那一下不绞成一团亮）
+    const a = Math.min(1, t / 0.04) * (1 - u) ** tr.fall * head.scale;
+    const len = tr.len > 0 ? tr.len : 0.05 + 0.03 * (1 - u);
+    const n = tr.len > 0.09 ? 4 : 1;
+    let prev = head.p;
+    for (let j = 1; j <= n; j++) {
+      const q = debrisPoseAt(piece, Math.max(piece.startSec, sec - (len * j) / n));
+      if (!q) break;
+      // 越往后越细越淡
+      const f = 1 - (j - 1) / n;
+      glows.push(new Glow(q.p, prev, tr.width * (1 - 0.4 * u) * (0.5 + 0.5 * f), tr.color, a * f, 0.85 * (1 - u) * f));
+      if (j === 1) bloom.push(new Glow(q.p, prev, tr.width * 3, tr.color, 0.2 * a, 0.2));
+      prev = q.p;
+    }
+  }
+  return { glows, bloom };
 };
 
 // 原版粒子（Particle.tick：先 v.y −= 0.04 × 重力，再挪，再 ×摩擦）走 n 刻的位置，闭式：p_n = p0 + v0 (1 − fⁿ)/(1 − f) − a (n − f (1 − fⁿ)/(1 − f)) / (1 − f)
