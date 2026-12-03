@@ -40,6 +40,8 @@ import { scrapeMarksAt, slideFx, type SlideFx } from '@库/特效/受击位移.t
 import { ScrapeMarks } from '@库/特效/擦痕.tsx';
 import { sparksGlows } from '@库/特效/火星.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
+import { BloomGlowQuads } from '@库/特效/泛光光片.tsx';
+import { DustPuffs } from '@库/特效/烟尘团.tsx';
 import { InvertFlash } from '@库/特效/反色帧.tsx';
 import { ScreenCracks } from '@库/特效/屏幕裂纹叠层.tsx';
 import type { FxLight } from '@库/特效/动态光.tsx';
@@ -71,7 +73,7 @@ import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
 import { BlockBreaks } from '@库/特效/方块崩碎.tsx';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
-import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
+import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './戏/类型.ts';
 import { BowFans, bowFanLights, bowFanShocks } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines, storyOf } from './戏/全场.ts';
@@ -187,7 +189,7 @@ const Poofs: React.FC<{ t: number }> = ({ t }) => {
 // 传送石：按住 32 刻里手边、身边的粒子，按满那一刻脚下那一格放 128 个 portal（库/物品/传送石.tsx）。按故事刻放，前后 3 秒里的才算
 const allWarpSpawns = allWarps.flatMap((w) => {
   const t0 = w.story * 20;
-  return [...warpStoneUseParticles(() => w.feet, w.look, t0, w.seed), ...teleportParticles(w.feet, t0 + WARP.holdTicks, w.seed + 1)];
+  return [...warpStoneUseParticles(() => w.feet, w.look, t0, w.seed, WARP.holdTicks, { show: w.useParticles }), ...teleportParticles(w.feet, t0 + WARP.holdTicks, w.seed + 1)];
 });
 const WarpParticles: React.FC<{ t: number }> = ({ t }) => {
   const spawns = allWarpSpawns.filter((p) => p.刻 / 20 <= t && t < p.刻 / 20 + 3);
@@ -338,7 +340,8 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
   });
 
 /** 特效照亮周围的灯：打中、爆炸、音爆、弓前风矢各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
-const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[], shields: ReturnType<typeof shieldFxAt>, sword: SwordArtFrame): FxLight[] => [
+const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[], shields: ReturnType<typeof shieldFxAt>, sword: SwordArtFrame, own: ScreenFx | undefined): FxLight[] => [
+  ...(own?.lights ?? []),
   ...sword.lights,
   ...bowFanLights(fans, t),
   ...shields.flatMap((s) => shieldDamageLights(s.plan, t)),
@@ -361,6 +364,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
   const dark = darknessAt(t);
   const sword = swordArtFrame(allSwordArts, t);
+  const own = beat.fx?.(t);
   const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
   const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)], width / height);
   const wool = woolAt(t);
@@ -379,7 +383,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
-        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword)}
+        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword, own)}
         lightLevel={darkLight ? darkLight.light : 1}
         particleNearFade={PARTICLE_NEAR_FADE}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
@@ -402,6 +406,9 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         <Poofs t={t} />
         <WarpParticles t={t} />
         <Crumbs t={t} />
+        {own?.puffs && own.puffs.length > 0 && <DustPuffs puffs={own.puffs} sec={t} />}
+        {own?.glows && own.glows.length > 0 && <GlowQuads items={own.glows} />}
+        {own?.bloom && own.bloom.length > 0 && <BloomGlowQuads items={own.bloom} />}
         {/* 刀光、招架闪光的泛光（夜幕的 bloom 管线）由它画场景；扭曲在它画完以后扭（冲击扭曲.tsx 的挂法） */}
         <NightfallBloom />
         {booms.map((b, i) => (

@@ -352,6 +352,12 @@ const soundTable: SoundTable = {
       "loudness": -11.9,
       "sha": "2d4d0c1fbd94"
     },
+    "音效/cataclysm.sword_stomp": {
+      "duration": 4.532146,
+      "peakDb": -0.5,
+      "loudness": -17.3,
+      "sha": "69af77045253"
+    },
     "音效/efn.dmc5_jc0": {
       "duration": 1.759615,
       "peakDb": -6.3,
@@ -508,6 +514,12 @@ const soundTable: SoundTable = {
       "loudness": -25.5,
       "sha": "0c5191a18513"
     },
+    "音效/entity.lightning_bolt.thunder.2": {
+      "duration": 7.25,
+      "peakDb": -0.4,
+      "loudness": -22.4,
+      "sha": "c6618caf8747"
+    },
     "音效/entity.player.attack.crit.1": {
       "duration": 0.496,
       "peakDb": 0.7,
@@ -549,6 +561,12 @@ const soundTable: SoundTable = {
       "peakDb": -5.5,
       "loudness": -22.5,
       "sha": "e67f8b6cacb4"
+    },
+    "音效/entity.warden.attack_impact.2": {
+      "duration": 1.067125,
+      "peakDb": 0.2,
+      "loudness": -23.2,
+      "sha": "dbc24cf14297"
     },
     "音效/entity.warden.emerge": {
       "duration": 8.526063,
@@ -609,12 +627,6 @@ const soundTable: SoundTable = {
       "peakDb": -0.3,
       "loudness": -15.5,
       "sha": "91c99a664d85"
-    },
-    "音效/entity.warden.roar.4": {
-      "duration": 3.274729,
-      "peakDb": -0.3,
-      "loudness": -15.9,
-      "sha": "c8f11ff17248"
     },
     "音效/entity.warden.sonic_boom.4": {
       "duration": 4,

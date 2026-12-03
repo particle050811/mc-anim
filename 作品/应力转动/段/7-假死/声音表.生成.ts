@@ -352,6 +352,12 @@ const soundTable: SoundTable = {
       "loudness": -20.6,
       "sha": "3cbada2fb676"
     },
+    "音效/cataclysm.monstrosityland": {
+      "duration": 3.3161,
+      "peakDb": 0.5,
+      "loudness": -12.6,
+      "sha": "ebd5a257ed23"
+    },
     "音效/cataclysm.remnant_shockwave": {
       "duration": 0.576916,
       "peakDb": -4,
@@ -369,6 +375,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.1,
       "loudness": -11.9,
       "sha": "2d4d0c1fbd94"
+    },
+    "音效/cataclysm.sword_stomp": {
+      "duration": 4.532146,
+      "peakDb": -0.5,
+      "loudness": -17.3,
+      "sha": "69af77045253"
     },
     "音效/efn.dmc5_jc2": {
       "duration": 1.793265,
@@ -514,6 +526,12 @@ const soundTable: SoundTable = {
       "loudness": -25.5,
       "sha": "0c5191a18513"
     },
+    "音效/entity.lightning_bolt.thunder.2": {
+      "duration": 7.25,
+      "peakDb": -0.4,
+      "loudness": -22.4,
+      "sha": "c6618caf8747"
+    },
     "音效/entity.player.attack.crit.1": {
       "duration": 0.496,
       "peakDb": 0.7,
@@ -555,6 +573,12 @@ const soundTable: SoundTable = {
       "peakDb": -5.5,
       "loudness": -22.5,
       "sha": "e67f8b6cacb4"
+    },
+    "音效/entity.warden.attack_impact.2": {
+      "duration": 1.067125,
+      "peakDb": 0.2,
+      "loudness": -23.2,
+      "sha": "dbc24cf14297"
     },
     "音效/entity.warden.emerge": {
       "duration": 8.526063,
@@ -616,17 +640,11 @@ const soundTable: SoundTable = {
       "loudness": -15.5,
       "sha": "91c99a664d85"
     },
-    "音效/entity.warden.roar.4": {
-      "duration": 3.274729,
-      "peakDb": -0.3,
-      "loudness": -15.9,
-      "sha": "c8f11ff17248"
-    },
-    "音效/entity.warden.sniff.4": {
-      "duration": 2.286896,
-      "peakDb": -5,
-      "loudness": -20.1,
-      "sha": "aa35d2dec21d"
+    "音效/entity.warden.sniff.3": {
+      "duration": 2.464583,
+      "peakDb": -4.8,
+      "loudness": -21.3,
+      "sha": "d308a1456cbe"
     },
     "音效/entity.warden.sonic_boom.1": {
       "duration": 4,
@@ -657,6 +675,12 @@ const soundTable: SoundTable = {
       "peakDb": -7.3,
       "loudness": -29.8,
       "sha": "08ce7a4aca9b"
+    },
+    "音效/entity.warden.step.2": {
+      "duration": 1.069875,
+      "peakDb": -11.9,
+      "loudness": -33.7,
+      "sha": "506a76d8cf0d"
     },
     "音效/entity.warden.step.3": {
       "duration": 1.353188,
@@ -759,6 +783,12 @@ const soundTable: SoundTable = {
       "peakDb": 5.3,
       "loudness": -10,
       "sha": "1dd02876a9a1"
+    },
+    "音效/epicfight.sfx.slam_light": {
+      "duration": 2.238617,
+      "peakDb": 1.9,
+      "loudness": -18.3,
+      "sha": "01ac7273dbd1"
     },
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": {
       "duration": 0.761338,
