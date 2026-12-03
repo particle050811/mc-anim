@@ -27,6 +27,11 @@ export const vRotate = (v: V3, axis: V3, ang: number): V3 => {
   const d = vDot(axis, v) * (1 - c);
   return [v[0] * c + k[0] * s + axis[0] * d, v[1] * c + k[1] * s + axis[1] * d, v[2] * c + k[2] * s + axis[2] * d];
 };
+/** 冲过头再回来的缓动（撑开、弹出用）：0 → 1，中途冲到约 1.1 */
+export const easeOutBack = (x: number) => {
+  const t = clamp01(x) - 1;
+  return 1 + t * t * (2.70158 * t + 1.70158);
+};
 /** 和单位向量 n 垂直的一对单位向量（n、e1、e2 右手） */
 export const basisOf = (n: V3): [V3, V3] => {
   const up: V3 = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
