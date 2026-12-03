@@ -2,6 +2,8 @@
 import type { V3 } from '@engine/model/parts.tsx';
 import { standPose, type FigurePose } from '@库/角色/骨架姿势.ts';
 import { RAMP_SEC, runPoseAt as runPose, runStride, speedProfile } from '@库/角色/跑步.ts';
+import { sprintPose } from '@库/角色/疾跑.ts';
+import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import { chaseSpeed } from '../../../../地点/古城4x/布局/强者.ts';
 import { groundZ } from '../../边城下坠/编排.ts';
 import { D2R, sub, town } from './工具.ts';
@@ -135,21 +137,31 @@ const sprintLeap = (sec: number) => {
   const frac = k - i;
   return { x: lerp(sprintLeapTable[i].x, sprintLeapTable[i + 1].x, frac), z: lerp(sprintLeapTable[i].z, sprintLeapTable[i + 1].z, frac) };
 };
+// 坑口这一截用 库/角色/疾跑.ts 的冲刺跑（用户 12-02 看成片第 27 帧：「移动方式还是竞走？」）：弯膝、肘弯着大摆臂、前倾、腾空；
+// 步频、周期数照旧（runCadence 积出来的），脚步声的时刻不变。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
+const heightOf = (who: '刘' | '黄') => (who === '刘' ? liuHeight : 1.875);
 const atPit = (who: '刘' | '黄', t: number): { pose: FigurePose; present: boolean } => {
   const { start: start, takeoffSec: takeoffSec } = pitRun(who);
   const yaw = 180; // 朝南跑
   const sinceTakeoff = t - takeoffSec;
+  const height = heightOf(who);
   if (sinceTakeoff < 0) {
     // 起跳以前：在大街上往南跑，起跳那一刻到坑沿
     const run = pitApproach(-sinceTakeoff);
     const loc: V3 = [start[0], start[1] + run.dist, start[2]];
-    return { pose: runPose(loc, yaw, -run.cycles, run.speed), present: true };
+    return { pose: sprintPose(loc, yaw, -run.cycles, run.speed, { height }), present: true };
   }
+  // 起跳以后：照着疾跑的腿接着摆、整个人按疾跑起跳的弧线往上走，0.3 秒里收成腾空的样子（腿一前一后弯着），之后两臂往上甩
   const j = sprintLeap(sinceTakeoff);
-  const loc: V3 = [start[0], start[1] - j.x, start[2] + j.z];
-  const basePose = runPose(loc, yaw, j.x / runStride(takeoffSpeed), takeoffSpeed);
+  const run = sprintPose([start[0], start[1] - j.x, start[2]], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height });
+  const loc: V3 = [run.loc[0]!, run.loc[1]!, run.loc[2]! + j.z];
   const k = smoothstep01(sinceTakeoff / 0.3);
-  const pose: FigurePose = { ...basePose, ground: 0, pitch: lerp(-10, -4, k), legR: lerp(basePose.legR, 34, k), legL: lerp(basePose.legL, -20, k), armR: lerp(basePose.armR, 160, smoothstep01((sinceTakeoff - 0.3) / 0.35)), armL: lerp(basePose.armL, 160, smoothstep01((sinceTakeoff - 0.3) / 0.35)) };
+  const up = smoothstep01((sinceTakeoff - 0.3) / 0.35);
+  const pose: FigurePose = {
+    ...run, loc, ground: 0,
+    pitch: lerp(run.pitch, -4, k), legR: lerp(run.legR, 34, k), kneeR: lerp(run.kneeR ?? 0, 50, k), legL: lerp(run.legL, -20, k), kneeL: lerp(run.kneeL ?? 0, 70, k),
+    armR: lerp(run.armR, 160, up), elbowR: lerp(run.elbowR ?? 0, 20, up), armL: lerp(run.armL, 160, up), elbowL: lerp(run.elbowL ?? 0, 20, up),
+  };
   // 掉到井口下面 4 米就不画了（镜头看不到，也省得穿出古城）
   return { pose, present: loc[2] > groundZ - 30 };
 };

@@ -1,11 +1,11 @@
 // 弯肢：画一根会在关节处弯的肢体（史蒂夫的手臂、腿）。挂在 EntityModel 的 attach 上，坐标是那个部件里的模型像素。
-// 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版；用户 12-01 定关节连续地弯。弯法在 角色/弯折.ts，关节的位置和角度约定在 角色/史蒂夫关节.ts。
+// 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版；用户 12-01 定关节连续地弯。弯法在 库/角色/弯折.ts，关节的位置和角度约定在 角色/史蒂夫关节.ts。
 // 每层（皮肤、盔甲各一种材质）一个网格：上段、弯曲区、下段都按这一帧的角度现算进同一份几何（顶点在 CPU 上算，接缝处是同一个数，不裂）。
 // 不弯的东西（整块跟上段的肩甲、跟前臂走的剑）走 上节、下节 两个插槽：下节 放在绕铰链转满角的组里，和弯曲区以下那段肢体是同一个变换。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { type EntityCube, entityCubeFaces } from '@engine/model/实体模型.tsx';
-import { type BendJoint, trianglesToArrays, bend, type Triangle, type Vertex } from './弯折.ts';
+import { type BendJoint, trianglesToArrays, bend, type Triangle, type Vertex } from '@库/角色/弯折.ts';
 
 export type BendLayer = { key: string; triangles: readonly Triangle[]; material: THREE.Material };
 
