@@ -1,5 +1,5 @@
 // 李樱的招式（拔刀剑，用户 12-02「明明一直都用拔刀剑战斗来着」：古城里不用重锤）：居合拔刀斩、三连斩（横、撩、劈）、腾空上撩、空中旋身斩、下落劈、
-// 迅冲斩（120 米/秒穿过去）、刀鞘击、踢（前蹬、转身后踢）、磕箭（往上挑、往下斜磕进地、往回弹）、收刀。每招返回 招式.ts 的 Move：关键帧、接触、能接下一招、刀的方向、自带位移。
+// 迅冲斩（120 米/秒穿过去）、刀鞘击、踢（前蹬、转身后踢、腾空回旋踢）、磕箭（往上挑、往下斜磕进地、往回弹）、收刀。每招返回 招式.ts 的 Move：关键帧、接触、能接下一招、刀的方向、自带位移。
 // 刀的方向是身体坐标（骨架.tsx bladeInHand：angle 0 上、90 后、180 下、270 前；side 正 = 刀尖往右）：横斩 side 从 +104 扫到 −104；劈从背后（90）过头顶往前下（−150 = 210）
 //   是 angle 往小里走（姿势库.ts 旧的 slashDown 往大里走、从身后下面兜过来，第三版不用它）。
 // 节奏照 Linker skill：预备 6～8 帧（连招里 4 帧）、出手 4 帧、接触在出手中段（刀扫过正前方那一帧）、定 5～24 帧、收 18～24 帧；出手后 8～18 帧能接下一招。
@@ -233,6 +233,37 @@ export const spinKick = (t0: number): Move => {
     ],
     hits: [w + f(9) * 0.75], cancel: s + f(6), end: e,
     root: (t) => ({ fwd: 0, side: 0, up: 0, spin: scalarTrack([[w, 0], [s, 360, 0]])(t) }),
+  });
+};
+
+/**
+ * 腾空回旋踢（540°）：蹲 6 帧一蹬，腾空里身子往左歪 35°（root.bank）、绕竖轴转一圈半（root.spin，18 帧），右腿横着蹬直、左腿收着，
+ * 转到 450°（右腿扫过正前方）那一刻接触；26 帧落地、蹲住。照原片 0:44 那几下空中回旋踢的量级（参考/原片-0041）。root.up 给建议的弧（顶 1.6 米）
+ */
+export const airSpinKick = (t0: number, o: { rise?: number } = {}): Move => {
+  const launch = t0 + f(6);
+  const [s0, s1] = [launch + f(2), launch + f(20)];
+  const land = launch + f(26);
+  const rise = o.rise ?? 1.6;
+  const spin = scalarTrack([[s0, 0], [s1, 540, 0], [land, 560, 2]]);
+  return move({
+    name: '腾空回旋踢', t0,
+    keys: [
+      { t: t0, pose: { ...poses.guard }, ease: 'out' },
+      { t: launch, pose: { ...legsTo(-26, [2.5, 8], [-2.5, 8.2]), armR: -20, armRRoll: -10, elbowR: 20, armL: -30, armLRoll: -10, elbowL: 30, twist: 30, headYaw: -20, headPitch: 20, ground: 1 }, ease: 'inOut' },
+      { t: s0, pose: { pitch: -4, legR: 40, kneeR: 90, legL: 70, kneeL: 110, armR: 60, armRRoll: -50, elbowR: 10, armL: 90, armLRoll: -60, elbowL: 20, twist: -20, headYaw: 10, headPitch: 6, ground: 0 }, ease: 'snap' },
+      { t: s0 + f(5), pose: { pitch: 6, legR: 72, kneeR: 4, legRRoll: -72, legL: 96, kneeL: 126, armR: 96, armRRoll: -70, elbowR: 6, armL: 110, armLRoll: -70, elbowL: 16, twist: -6, headYaw: 0 }, ease: 'snap' },
+      { t: s1, pose: { pitch: 8, legR: 74, kneeR: 4, legRRoll: -74, legL: 100, kneeL: 128 }, ease: 'linear' },
+      { t: land - f(3), pose: { ...legsTo(-10, [2.5, 11], [-2.5, 11.2]), legRRoll: -10, armR: 70, armRRoll: -40, armL: 80, armLRoll: -50 }, ease: 'inOut' },
+      { t: land + f(5), pose: { ...legsTo(-30, [2.5, 8.4], [-2.5, 8.6]), legRRoll: -8, armR: 50, armL: 50, headPitch: 28, ground: 1 }, ease: 'snap' },
+      { t: land + f(24), pose: { ...poses.guard }, ease: 'inOut' },
+    ],
+    hits: [s0 + (s1 - s0) * (450 / 540)], cancel: land + f(8), end: land + f(24), air: [launch, land],
+    root: (t) => ({
+      fwd: scalarTrack([[launch, 0], [land, 0.8, 0]])(t), side: 0,
+      up: t < launch || t > land ? 0 : rise * 4 * ((t - launch) / (land - launch)) * (1 - (t - launch) / (land - launch)),
+      spin: spin(t), bank: scalarTrack([[launch, 0], [s0 + f(4), 35, 2], [s1, 30], [land, 0]])(t),
+    }),
   });
 };
 
