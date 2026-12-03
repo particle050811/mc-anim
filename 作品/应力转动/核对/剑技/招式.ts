@@ -118,9 +118,10 @@ const jcCenter = (w: V3): V3 => [w[0], w[1], w[2] + 1.6];
 const scenes: Partial<Record<ViewKey, () => Scene>> = {
   slash: () => ({ actor: chain(slashFoot, faceEast, [horizontal(0.3)]), arts: [] }),
   combo: () => {
+    // 一刀收完 3 帧就起下一刀（快招），前一道弧还没淡完，三道叠着
     const a = horizontal(0.25, 1);
-    const b = rising(a.strikeTo + f(10), 0.75);
-    const c = down(b.strikeTo + f(10), 0.55);
+    const b = rising(a.strikeTo + f(3), 0.75);
+    const c = down(b.strikeTo + f(3), 0.55);
     return { actor: chain(slashFoot, faceEast, [a, b, c]), arts: [] };
   },
   drive: () => ({ actor: chain(driveFoot, faceNorth, [driveStrike]), arts: [{ kind: 'drive', drive: driveSpec }] }),
