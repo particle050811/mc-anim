@@ -6,6 +6,7 @@ import { impactDurationSec, type Impact } from '@库/特效/震屏.ts';
 import { segmentPlan, type SegKey } from './时钟.ts';
 import { beats, storyOf } from './戏/全场.ts';
 import type { EnvDef } from './戏/类型.ts';
+import type { V3 } from '@engine/core/坐标.ts';
 
 const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
   const sec = storyOf(seg, e.t);
@@ -22,6 +23,19 @@ const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
 };
 
 export const allEnvFx: EnvFx = mergeEnvFx(...segmentPlan.flatMap((s) => (beats[s.key].env ?? []).map((e) => fxOf(s.key, e))));
+
+// 给声音：落地、砸地、撞墙配打中那套分层预设（力度按 strength，撞墙按撞上的速度折），踩地每一步放一声原版脚步
+export type EnvImpact = { kind: 'landing' | 'smash' | 'wall'; story: number; at: V3; strength: number };
+export const envImpacts: readonly EnvImpact[] = segmentPlan
+  .flatMap((s) =>
+    (beats[s.key].env ?? []).flatMap((e): EnvImpact[] =>
+      e.kind === 'steps' ? [] : [{ kind: e.kind, story: storyOf(s.key, e.t), at: e.at, strength: e.kind === 'wall' ? Math.hypot(...e.velocity) / 12 : (e.strength ?? 1) }],
+    ),
+  )
+  .sort((x, y) => x.story - y.story);
+export const envFootsteps: readonly { story: number; at: V3; strong: boolean; warden: boolean }[] = segmentPlan
+  .flatMap((s) => (beats[s.key].env ?? []).flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ story: storyOf(s.key, st.t), at: st.at, strong: e.strong ?? false, warden: e.by === '监守者' })) : [])))
+  .sort((x, y) => x.story - y.story);
 
 /** 故事秒 t 还在演的扭曲、震屏（提前 1 帧取，同 hitFxAt） */
 export const envShocksAt = (t: number): Shock[] => allEnvFx.shocks.filter((s) => s.sec <= t + 1 / 120 && t < shockEndSec(s));

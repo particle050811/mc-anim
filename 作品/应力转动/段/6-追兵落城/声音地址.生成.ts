@@ -21,7 +21,8 @@ import sound15 from "asset:音效/block.stone.break.4";
 import sound16 from "asset:音效/block.tuff.break.2";
 import sound17 from "asset:音效/cataclysm.monstrosityland";
 import sound18 from "asset:音效/entity.generic.big_fall";
-import sound19 from "asset:音效/epicfight.sfx.slam_light";
+import sound19 from "asset:音效/entity.warden.nearby_close.4";
+import sound20 from "asset:音效/epicfight.sfx.slam_light";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -44,7 +45,8 @@ const soundUrl: SoundUrl = {
     "音效/block.tuff.break.2": sound16,
     "音效/cataclysm.monstrosityland": sound17,
     "音效/entity.generic.big_fall": sound18,
-    "音效/epicfight.sfx.slam_light": sound19,
+    "音效/entity.warden.nearby_close.4": sound19,
+    "音效/epicfight.sfx.slam_light": sound20,
   },
   表: soundTable,
 };

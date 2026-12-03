@@ -10,6 +10,7 @@ import type { KnockbackPath } from '@库/特效/受击位移.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -115,7 +116,7 @@ export type KnockbackDef = { path: KnockbackPath; seed: number };
  *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
 export type EnvDef =
   | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
-  | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; seed: number }
+  | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
   | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number }
   | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
 /** 台词开口（段内秒） */
@@ -141,6 +142,9 @@ export type Beat = {
   homingMortars?: readonly HomingVolleyDef[];
   knockbacks?: readonly KnockbackDef[];
   env?: readonly EnvDef[];
+  /** 拔刀剑剑技（库/特效/拔刀剑剑技/剑技.ts）：斩击弧（arcFromPoints，刀尖三点用 刀位.ts 的 bladePoints 取）、迅冲斩、幻影剑、次元斩（李樱用乙）。
+   *  各招的 sec 写段内动作秒，剑技.ts（借刀）换成故事秒画；碎方块、扭曲、灯画面都接了。刀气切墙要另一份崩碎计划，还没接 */
+  swordArts?: readonly SwordArt[];
   shots: readonly ShotDef[];
   stops?: readonly HitStop[];
   hits?: readonly HitEvent[];

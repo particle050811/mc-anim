@@ -9,7 +9,7 @@ import sound3 from "asset:音效/block.deepslate.fall.4";
 import sound4 from "asset:音效/block.deepslate.fall.6";
 import sound5 from "asset:音效/block.deepslate_bricks.break.1";
 import sound6 from "asset:音效/block.deepslate_bricks.break.2";
-import sound7 from "asset:音效/block.deepslate_bricks.break.5";
+import sound7 from "asset:音效/block.deepslate_bricks.break.4";
 import sound8 from "asset:音效/block.deepslate_bricks.break.6";
 import sound9 from "asset:音效/block.gravel.break.1";
 import sound10 from "asset:音效/block.gravel.break.2";
@@ -24,20 +24,19 @@ import sound18 from "asset:音效/cataclysm.ignis_impact.3";
 import sound19 from "asset:音效/cataclysm.monstrosityland";
 import sound20 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound21 from "asset:音效/efn.parry.2";
-import sound22 from "asset:音效/efn.whoosh_heavy_1";
-import sound23 from "asset:音效/efn.whoosh_heavy_2";
-import sound24 from "asset:音效/efn.whoosh_heavy_3";
-import sound25 from "asset:音效/efn.whoosh_heavy_4";
-import sound26 from "asset:音效/entity.arrow.shoot";
-import sound27 from "asset:音效/entity.generic.big_fall";
-import sound28 from "asset:音效/entity.generic.explode.1";
-import sound29 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound30 from "asset:音效/epicfight.entity.hit.clash";
-import sound31 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound32 from "asset:音效/epicfight.sfx.slam_light";
-import sound33 from "asset:音效/epicfight.skill.rocket_jump";
-import sound34 from "asset:音效/item.elytra.flying";
-import sound35 from "asset:音效/item.trident.hit.1";
+import sound22 from "asset:音效/efn.whoosh_heavy_3";
+import sound23 from "asset:音效/efn.whoosh_heavy_4";
+import sound24 from "asset:音效/entity.arrow.shoot";
+import sound25 from "asset:音效/entity.generic.big_fall";
+import sound26 from "asset:音效/entity.generic.explode.1";
+import sound27 from "asset:音效/entity.warden.nearby_close.4";
+import sound28 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound29 from "asset:音效/epicfight.entity.hit.clash";
+import sound30 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound31 from "asset:音效/epicfight.sfx.slam_light";
+import sound32 from "asset:音效/epicfight.skill.rocket_jump";
+import sound33 from "asset:音效/item.elytra.flying";
+import sound34 from "asset:音效/item.trident.hit.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -48,7 +47,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.6": sound4,
     "音效/block.deepslate_bricks.break.1": sound5,
     "音效/block.deepslate_bricks.break.2": sound6,
-    "音效/block.deepslate_bricks.break.5": sound7,
+    "音效/block.deepslate_bricks.break.4": sound7,
     "音效/block.deepslate_bricks.break.6": sound8,
     "音效/block.gravel.break.1": sound9,
     "音效/block.gravel.break.2": sound10,
@@ -63,20 +62,19 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound19,
     "音效/cataclysm.remnant_tail_slam_3": sound20,
     "音效/efn.parry.2": sound21,
-    "音效/efn.whoosh_heavy_1": sound22,
-    "音效/efn.whoosh_heavy_2": sound23,
-    "音效/efn.whoosh_heavy_3": sound24,
-    "音效/efn.whoosh_heavy_4": sound25,
-    "音效/entity.arrow.shoot": sound26,
-    "音效/entity.generic.big_fall": sound27,
-    "音效/entity.generic.explode.1": sound28,
-    "音效/epicfight.entity.hit.blunt.2": sound29,
-    "音效/epicfight.entity.hit.clash": sound30,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound31,
-    "音效/epicfight.sfx.slam_light": sound32,
-    "音效/epicfight.skill.rocket_jump": sound33,
-    "音效/item.elytra.flying": sound34,
-    "音效/item.trident.hit.1": sound35,
+    "音效/efn.whoosh_heavy_3": sound22,
+    "音效/efn.whoosh_heavy_4": sound23,
+    "音效/entity.arrow.shoot": sound24,
+    "音效/entity.generic.big_fall": sound25,
+    "音效/entity.generic.explode.1": sound26,
+    "音效/entity.warden.nearby_close.4": sound27,
+    "音效/epicfight.entity.hit.blunt.2": sound28,
+    "音效/epicfight.entity.hit.clash": sound29,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound30,
+    "音效/epicfight.sfx.slam_light": sound31,
+    "音效/epicfight.skill.rocket_jump": sound32,
+    "音效/item.elytra.flying": sound33,
+    "音效/item.trident.hit.1": sound34,
   },
   表: soundTable,
 };

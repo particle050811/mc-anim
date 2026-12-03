@@ -1,6 +1,7 @@
 // 古城借刀两场的音效（场声音）：从各段戏的事件表（全场.ts）和逐刻抽样的状态换成场时间线上的声音。纯模块，场/*/时间线.ts 引。
 // - 事件表：打中走 库/音效/打击音效.ts 的分层预设（远近按那一刻机位离打中点多远）；音爆走 sonicAttack（被打断的只放蓄力，截在打断那一刻）；
-//   尖啸、感测体咔嗒、放羊毛、羊毛炸开、开关箱子、传送石照原版的声。
+//   尖啸、监守者的地底回应（叫完 4.5 秒，一声比一声近）、感测体咔嗒、放羊毛、羊毛炸开、开关箱子、传送石照原版的声；
+//   剑技照拔刀剑、夜幕 jar 里各招放的声；环境交互的落地、砸地、撞墙走打中那套分层预设，踩地每步一声脚步；追踪炮一轮一声施法、每发一声出膛。
 // - 逐刻抽样（每刻 1/20 秒，跟着段的打击停顿换成动作秒）：监守者各动作开头（钻出、嗅、吼、攻击）、心跳（照原版按 heartbeatTicks 一下）、
 //   走路的脚步、受伤、触须咔嗒、隔一阵的低吼；恼鬼召唤、冲锋、受伤、死；射箭（箭多一支）、出炮（炮多一发）、护盾出来；人起跳、落地（打中表里没记的）。
 // 响度按积分响度（LUFS）手定：重 −11～−14（尖啸、吼、钻出）、中 −18～−22、轻 −24～−27（羊毛、心跳、脚步）；远近最多压 6 dB（48 格外不放，照原版听不见）。
@@ -11,9 +12,11 @@ import { mulberry32 } from '@engine/core/数学.ts';
 import type { SceneSoundDef } from '@engine/段/窗口段.ts';
 import { bladeHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
 import { cellMid, spots } from './地点.ts';
-import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, type Placed } from './戏/全场.ts';
+import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, storyOf, type Placed } from './戏/全场.ts';
 import { actionTime, type Beat, type HitEvent } from './戏/类型.ts';
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey } from './时钟.ts';
+import { envFootsteps, envImpacts } from './环境.ts';
+import { allSwordArtEvents } from './剑技.ts';
 
 type Sfx = SceneSoundDef<never, never>;
 /** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
@@ -81,8 +84,87 @@ const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
 const punchCues = (): Cue[] => allHits.filter((h) => h.kind === 'impale').map((h) => ({ story: h.story, asset: variant('音效/entity.arrow.hit', 4, h.story), lufs: -15, at: h.at, label: '箭中', tier: '重' }));
 
 const chestCell: Record<number, BlockPos> = { [spots.barracks.chestId]: spots.barracks.chest, [spots.tomeChest.chestId]: spots.tomeChest.chest };
+// 监守者的回应：能召唤的尖啸体叫完 90 刻（SculkShriekerBlockEntity.tryRespond，同黑暗压下来那一刻），还没满 4 声就在尖啸体附近放一声地底低吼
+// （playWardenReplySound：第 1、2、3 声警告各配 nearby_close、closer、closest，音量 5、离尖啸体 ±10 格；这里放在尖啸体正下方 8 格，从地底传上来）
+const REPLY_DELAY_SEC = 90 / 20;
+const REPLY = [
+  { base: '音效/entity.warden.nearby_close', n: 4 },
+  { base: '音效/entity.warden.nearby_closer', n: 3 },
+  { base: '音效/entity.warden.nearby_closest', n: 3 },
+];
+const replyCues = (): Cue[] =>
+  allShrieks.flatMap((s): Cue[] => {
+    const r = REPLY[s.warning - 1];
+    if (!r) return [];
+    const story = s.story + REPLY_DELAY_SEC;
+    const at = cellMid(s.shrieker);
+    return [{ story, asset: variant(r.base, r.n, story), lufs: -15, at: [at[0], at[1], at[2] - 8], label: '地底回应', tier: '重' }];
+  });
+
+// 拔刀剑剑技（照 jar 里各招放的声，剑技那一路读字节码核过）：斩击弧扫完 item.trident.throw（音高 0.625～0.725）；迅冲斩起步 item.armor.equip_iron，
+// 到位模组没有声、补一声夜幕的重挥空，斩痕一处处炸开是我们加的、配原版暴击声、最后一处重击声；幻影剑扎上 item.trident.hit、炸开 block.glass.break（音高 1.09～1.33）；
+// 次元斩乙照夜幕维吉尔·绝：攒线 dmc5_jc0、咔 jc1、后炸 jc2（咔到后炸压成了 0.4 秒，jc1 有 3.13 秒长，截到后炸前淡掉）；甲收刀 block.chain.hit
+const pitchIn = (lo: number, hi: number, story: number) => round3(lo + (hi - lo) * mulberry32(Math.round(story * 1000) + 17)());
+const numbered = (base: string, n: number, story: number) => `${base}_${1 + Math.floor(mulberry32(Math.round(story * 1000) + n * 7919)() * n)}`;
+const swordArtCues = (): Cue[] =>
+  allSwordArtEvents.flatMap((e): Cue[] => {
+    const s = e.sec;
+    switch (e.what) {
+      case '斩击弧扫完':
+        return [{ story: s, asset: variant('音效/item.trident.throw', 2, s), lufs: -20, rate: pitchIn(0.625, 0.725, s), at: e.at, label: '刀光', tier: '中' }];
+      case '迅冲斩起步':
+        return [{ story: s, asset: variant('音效/item.armor.equip_iron', 6, s), lufs: -19, at: e.at, label: '迅冲斩起步', tier: '中' }];
+      case '迅冲斩到位':
+        return [{ story: s, asset: numbered('音效/efn.whoosh_heavy', 4, s), lufs: -16, at: e.at, label: '迅冲斩到位', tier: '重' }];
+      case '斩痕炸开':
+        return [{ story: s, asset: variant('音效/entity.player.attack.crit', 3, s), lufs: -21, rate: pitchIn(0.95, 1.15, s), at: e.at, label: '斩痕炸开', tier: '中' }];
+      case '斩痕最后一处炸开':
+        return [{ story: s, asset: variant('音效/entity.player.attack.strong', 6, s), lufs: -14, at: e.at, label: '斩痕炸完', tier: '重' }];
+      case '幻影剑扎上':
+        return [{ story: s, asset: variant('音效/item.trident.hit', 3, s), lufs: -20, rate: pitchIn(1.09, 1.33, s), at: e.at, label: '幻影剑扎上', tier: '中' }];
+      case '幻影剑炸开':
+        return [{ story: s, asset: variant('音效/block.glass.break', 3, s), lufs: -20, rate: pitchIn(1.09, 1.33, s), at: e.at, label: '幻影剑炸开', tier: '中' }];
+      case '收刀咔·反色碎裂':
+        return [
+          { story: s - 0.85, asset: '音效/efn.dmc5_jc0', lufs: -17, at: e.at, label: '次元斩攒线', tier: '中', len: 0.95, fade: 0.12 },
+          { story: s, asset: '音效/efn.dmc5_jc1', lufs: -11, at: e.at, label: '次元斩咔', tier: '重', len: 0.55, fade: 0.15 },
+        ];
+      case '碎片散开·后炸':
+        return [{ story: s, asset: '音效/efn.dmc5_jc2', lufs: -11, at: e.at, label: '次元斩后炸', tier: '重' }];
+      case '收刀咔·全部斩开':
+        return [{ story: s, asset: variant('音效/block.chain.hit', 6, s), lufs: -15, at: e.at, label: '收刀', tier: '重' }];
+      default:
+        return [];
+    }
+  });
+
+// 踩地：人每一步一声原版深板岩砖脚步（古城地面），强者重踩响一些；监守者的配原版 warden.step（同逐刻抽样里 walkCycle 出的那一声）
+const footstepCues = (): Cue[] =>
+  envFootsteps.map((f): Cue =>
+    f.warden
+      ? { story: f.story, asset: variant('音效/entity.warden.step', 4, f.story), lufs: -20, at: f.at, label: '监守者脚步', tier: '中' }
+      : { story: f.story, asset: variant('音效/block.deepslate_bricks.step', 5, f.story), lufs: f.strong ? -21 : -28, at: f.at, label: f.strong ? '重踩' : '脚步', tier: '脚步' },
+  );
+
+// 追踪迫击炮：铁魔法苦力怕迫击炮施法完成放 entity.creeper.hurt（LobCreeperSpell），一轮只放一声；每发出膛再带一声轻挥空
+const mortarCues = (): Cue[] =>
+  segmentPlan.flatMap((seg) =>
+    (beats[seg.key].homingMortars ?? []).flatMap((v): Cue[] => {
+      if (!v.paths.length) return [];
+      const first = storyOf(seg.key, Math.min(...v.paths.map((p) => p.launchSec)));
+      return [
+        { story: first, asset: variant('音效/entity.creeper.hurt', 4, first), lufs: -19, at: v.paths[0]!.samples[0]?.p, label: '出炮', tier: '中' },
+        ...v.paths.map((p): Cue => {
+          const story = storyOf(seg.key, p.launchSec);
+          return { story, asset: numbered('音效/efn.whoosh_light', 4, story), lufs: -25, at: p.samples[0]?.p, label: '炮出膛', tier: '中' };
+        }),
+      ];
+    }),
+  );
+
 const eventCues = (): Cue[] => [
   ...allShrieks.map((s): Cue => ({ story: s.story, asset: variant('音效/block.sculk_shrieker.shriek', 5, s.story), lufs: -12, at: cellMid(s.shrieker), label: '尖啸', tier: '重', durSec: 6.48 })),
+  ...replyCues(),
   ...allPulses.flatMap((p): Cue[] => [
     { story: p.story, asset: variant('音效/block.sculk_sensor.clicking', 6, p.story), lufs: -21, at: cellMid(p.sensor), label: '感测体', tier: '中' },
     { story: p.story + 1.5, asset: variant('音效/block.sculk_sensor.clicking_stop', 5, p.story), lufs: -27, at: cellMid(p.sensor), label: '感测体停', tier: '中' },
@@ -106,6 +188,9 @@ const eventCues = (): Cue[] => [
     { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重', len: 1.8, fade: 0.6 },
   ]),
   ...punchCues(),
+  ...swordArtCues(),
+  ...footstepCues(),
+  ...mortarCues(),
 ];
 
 // ---------- 逐刻抽样 ----------
@@ -264,7 +349,7 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 const AMBIENT_AT = [storyAt('6-古城无声', 0.3), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
 const ambientCues = (): Cue[] => AMBIENT_AT.map((t) => ({ story: t, asset: variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
 
-/** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放 */
+/** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放；脚步 0.07 秒内只放一声 */
 const VOCAL = new Set(['钻出', '嗅', '吼', '攻击', '监守者受伤', '触须']);
 const declutter = (cues: Cue[]): Cue[] => {
   const kept: Cue[] = [];
@@ -273,6 +358,8 @@ const declutter = (cues: Cue[]): Cue[] => {
     if (c.label === '召唤恼鬼' && same.some((k) => c.story - k.story < 1.5)) continue;
     if (c.label === '恼鬼冲' && (same.some((k) => c.story - k.story < 0.12) || same.filter((k) => c.story - k.story < 1).length >= 3)) continue;
     if (c.label === '低吼' && cues.some((k) => VOCAL.has(k.label) && Math.abs(k.story - c.story) < 1.5)) continue;
+    // 疾跑一秒七八步，挨得比 0.07 秒还近的（两人同时跑）只放一声
+    if (c.label === '脚步' && same.some((k) => c.story - k.story < 0.07)) continue;
     kept.push(c);
   }
   return kept;
@@ -286,6 +373,13 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
   allHits.forEach((h, i) => {
     const p = place(scene, h.story);
     if (p && p.inSec === 0) out.push(...hitSounds(p.at, h, i));
+  });
+  envImpacts.forEach((e, i) => {
+    const p = place(scene, e.story);
+    if (!p || p.inSec > 0) return;
+    const d = dist(camPosAt(e.story), e.at);
+    const o: HitOptions = { strength: Math.min(1, Math.max(0.35, e.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${e.kind}环境${i}@${round3(e.story)}`, seed: 5000 + i, gainDb: SFX_TRIM_DB };
+    out.push(...(e.kind === 'landing' ? jumpLanding(p.at, o) : e.kind === 'smash' ? hammerSmash(p.at, o) : wallSmash(p.at, o)));
   });
   allBooms.forEach((b, i) => {
     const p = place(scene, b.fireStory);
