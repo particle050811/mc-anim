@@ -1,9 +1,10 @@
 // 方块崩碎的画（计划、坐标、时间见 方块崩碎计划.ts 文件头）：`<BlockBreaks plan sec />` 放进场景坐标（Z 朝上）的组里，和方块网格同一套坐标。
-// 画五样，都合批：
+// 画六样，都合批：
 // - 洞壁和还没碎到的格：计划算好的面（`plan.faces`）一个网格，每面带 [from, until) 时间窗，顶点着色器按 sec 把窗外的面收掉，每帧只改一个 uniform；
 // - 整块碎块和小碎渣：一个 InstancedMesh，单位方盒每面按实例取贴图号（真实方块表），每帧只写实例矩阵（缩没了的写 0 缩放）；
 // - 破坏粒子：方块破坏粒子.tsx 的 `BreakParticleQuads`（受场景光，颜色见计划里的 particleShade）；
-// - 烟尘：烟尘团.tsx 的 `DustPuffs`（计划里的 dust：碎格冒的尘、碎块落地再碎扬的尘，受灯）；原版 explosion、poof（smoke，默认不出）照旧用 `VanillaParticles`。
+// - 烟尘：烟尘团.tsx 的 `DustPuffs`（计划里的 dust：碎格冒的尘、碎块落地再碎扬的尘，受灯）；原版 explosion、poof（smoke，默认不出）照旧用 `VanillaParticles`；
+// - 拖亮线的碎渣（计划里的 trails）：光片.tsx 的亮线 + 泛光光片.tsx 的柔光（画布挂着 NightfallBloom 才有柔光）。
 // 材质照方块网格.tsx 的实心层：MeshStandardMaterial（粗糙 0.95）、贴图 × 顶点色，自发光 = 同一个颜色 × selfLight（光照配比.ts 那个 uniform，跟着画布的灯走），
 // 不烤面朝向的明暗（导出网格也不烤，见 方块网格补面.ts 量的顶点色），洞壁的面带原版平滑光照的环境光遮蔽（计划里算）。
 // 贴图是真实方块图集（真实方块图集.ts，原版贴图、自己生成的多级纹理），贴图级别照 体素/材质.ts 按每像素盖几个贴图像素在着色器里算、封顶到 1×1 那级。
@@ -14,7 +15,9 @@ import { blockAtlas, blockAtlasGlsl } from '../../engine/voxel/真实方块图�
 import { BreakParticleQuads } from './方块破坏粒子.tsx';
 import { VanillaParticles } from './原版粒子.tsx';
 import { DustPuffs } from './烟尘团.tsx';
-import { breakParticlesAt, debrisPoseAt, type BreakPlan } from './方块崩碎计划.ts';
+import { GlowQuads } from './光片.tsx';
+import { BloomGlowQuads } from './泛光光片.tsx';
+import { breakParticlesAt, breakTrailGlows, debrisPoseAt, type BreakPlan } from './方块崩碎计划.ts';
 import type { Particle } from './粒子物理.ts';
 
 export { cellBrokenAt, hideBoxesAt, planBreaks, type BreakEvent, type BreakPlan, type BreakWorld } from './方块崩碎计划.ts';
@@ -262,6 +265,7 @@ export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: n
     // 原版 TerrainParticle：贴图里随机取 1/4 见方的一块，左右倒过来（方块破坏粒子轨迹.ts 同）
     items.push(new BreakQuad(s.p, s.half, [u0 + du * (s.uo + 1), v0 + dv * s.vo, u0 + du * s.uo, v0 + dv * (s.vo + 1)], s.color));
   }
+  const trails = plan.trails.length ? breakTrailGlows(plan, sec) : null;
   return (
     <>
       {built.walls && <primitive object={built.walls} />}
@@ -269,6 +273,8 @@ export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: n
       {items.length > 0 && <BreakParticleQuads tex={atlas.original} items={items} lit />}
       {plan.dust.length > 0 && <DustPuffs puffs={plan.dust} sec={sec} />}
       {plan.perEvent.map((pe, i) => (pe.smoke.length ? <VanillaParticles key={i} spawns={pe.smoke} sec={sec} size={smokeSize} /> : null))}
+      {trails && trails.glows.length > 0 && <GlowQuads items={trails.glows} />}
+      {trails && trails.bloom.length > 0 && <BloomGlowQuads items={trails.bloom} />}
     </>
   );
 };
