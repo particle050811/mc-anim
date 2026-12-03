@@ -51,52 +51,53 @@ import sound45 from "asset:音效/efn.dmc5_jc1";
 import sound46 from "asset:音效/efn.dmc5_jc2";
 import sound47 from "asset:音效/efn.parry.2";
 import sound48 from "asset:音效/efn.whoosh_heavy_3";
-import sound49 from "asset:音效/efn.whoosh_light_1";
-import sound50 from "asset:音效/entity.creeper.hurt.1";
-import sound51 from "asset:音效/entity.firework_rocket.large_blast";
-import sound52 from "asset:音效/entity.generic.big_fall";
-import sound53 from "asset:音效/entity.generic.explode.2";
-import sound54 from "asset:音效/entity.generic.explode.3";
-import sound55 from "asset:音效/entity.generic.explode.4";
-import sound56 from "asset:音效/entity.lightning_bolt.thunder.3";
-import sound57 from "asset:音效/entity.player.attack.crit.3";
-import sound58 from "asset:音效/entity.player.attack.strong.1";
-import sound59 from "asset:音效/entity.player.attack.strong.2";
-import sound60 from "asset:音效/entity.player.attack.strong.3";
-import sound61 from "asset:音效/entity.player.attack.strong.5";
-import sound62 from "asset:音效/entity.warden.attack_impact.1";
-import sound63 from "asset:音效/entity.warden.heartbeat.1";
-import sound64 from "asset:音效/entity.warden.heartbeat.2";
-import sound65 from "asset:音效/entity.warden.heartbeat.3";
-import sound66 from "asset:音效/entity.warden.heartbeat.4";
-import sound67 from "asset:音效/entity.warden.hurt.3";
-import sound68 from "asset:音效/entity.warden.hurt.4";
-import sound69 from "asset:音效/entity.warden.roar.1";
-import sound70 from "asset:音效/entity.warden.sonic_charge.1";
-import sound71 from "asset:音效/entity.warden.step.2";
-import sound72 from "asset:音效/entity.warden.step.4";
-import sound73 from "asset:音效/entity.warden.tendril_clicks.1";
-import sound74 from "asset:音效/entity.warden.tendril_clicks.3";
-import sound75 from "asset:音效/entity.warden.tendril_clicks.4";
-import sound76 from "asset:音效/entity.warden.tendril_clicks.5";
-import sound77 from "asset:音效/entity.zombie.attack_iron_door.2";
-import sound78 from "asset:音效/epicfight.entity.hit.blade.1";
-import sound79 from "asset:音效/epicfight.entity.hit.blade.2";
-import sound80 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound81 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound82 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound83 from "asset:音效/epicfight.entity.hit.clash";
-import sound84 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound85 from "asset:音效/epicfight.sfx.slam_light";
-import sound86 from "asset:音效/epicfight.skill.rocket_jump";
-import sound87 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
-import sound88 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
-import sound89 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
-import sound90 from "asset:音效/irons_spellbooks.entity.dead_king.attack_slam";
-import sound91 from "asset:音效/item.elytra.flying";
-import sound92 from "asset:音效/item.trident.hit.1";
-import sound93 from "asset:音效/item.trident.throw.1";
-import sound94 from "asset:音效/item.trident.throw.2";
+import sound49 from "asset:音效/efn.whoosh_heavy_4";
+import sound50 from "asset:音效/efn.whoosh_light_1";
+import sound51 from "asset:音效/entity.creeper.hurt.1";
+import sound52 from "asset:音效/entity.firework_rocket.large_blast";
+import sound53 from "asset:音效/entity.generic.big_fall";
+import sound54 from "asset:音效/entity.generic.explode.2";
+import sound55 from "asset:音效/entity.generic.explode.3";
+import sound56 from "asset:音效/entity.generic.explode.4";
+import sound57 from "asset:音效/entity.lightning_bolt.thunder.3";
+import sound58 from "asset:音效/entity.player.attack.crit.3";
+import sound59 from "asset:音效/entity.player.attack.strong.1";
+import sound60 from "asset:音效/entity.player.attack.strong.2";
+import sound61 from "asset:音效/entity.player.attack.strong.3";
+import sound62 from "asset:音效/entity.player.attack.strong.5";
+import sound63 from "asset:音效/entity.warden.attack_impact.1";
+import sound64 from "asset:音效/entity.warden.heartbeat.1";
+import sound65 from "asset:音效/entity.warden.heartbeat.2";
+import sound66 from "asset:音效/entity.warden.heartbeat.3";
+import sound67 from "asset:音效/entity.warden.heartbeat.4";
+import sound68 from "asset:音效/entity.warden.hurt.3";
+import sound69 from "asset:音效/entity.warden.hurt.4";
+import sound70 from "asset:音效/entity.warden.roar.1";
+import sound71 from "asset:音效/entity.warden.sonic_charge.1";
+import sound72 from "asset:音效/entity.warden.step.2";
+import sound73 from "asset:音效/entity.warden.step.4";
+import sound74 from "asset:音效/entity.warden.tendril_clicks.1";
+import sound75 from "asset:音效/entity.warden.tendril_clicks.3";
+import sound76 from "asset:音效/entity.warden.tendril_clicks.4";
+import sound77 from "asset:音效/entity.warden.tendril_clicks.5";
+import sound78 from "asset:音效/entity.zombie.attack_iron_door.2";
+import sound79 from "asset:音效/epicfight.entity.hit.blade.1";
+import sound80 from "asset:音效/epicfight.entity.hit.blade.2";
+import sound81 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound82 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound83 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound84 from "asset:音效/epicfight.entity.hit.clash";
+import sound85 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound86 from "asset:音效/epicfight.sfx.slam_light";
+import sound87 from "asset:音效/epicfight.skill.rocket_jump";
+import sound88 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
+import sound89 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
+import sound90 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
+import sound91 from "asset:音效/irons_spellbooks.entity.dead_king.attack_slam";
+import sound92 from "asset:音效/item.elytra.flying";
+import sound93 from "asset:音效/item.trident.hit.1";
+import sound94 from "asset:音效/item.trident.throw.1";
+import sound95 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -149,52 +150,53 @@ const soundUrl: SoundUrl = {
     "音效/efn.dmc5_jc2": sound46,
     "音效/efn.parry.2": sound47,
     "音效/efn.whoosh_heavy_3": sound48,
-    "音效/efn.whoosh_light_1": sound49,
-    "音效/entity.creeper.hurt.1": sound50,
-    "音效/entity.firework_rocket.large_blast": sound51,
-    "音效/entity.generic.big_fall": sound52,
-    "音效/entity.generic.explode.2": sound53,
-    "音效/entity.generic.explode.3": sound54,
-    "音效/entity.generic.explode.4": sound55,
-    "音效/entity.lightning_bolt.thunder.3": sound56,
-    "音效/entity.player.attack.crit.3": sound57,
-    "音效/entity.player.attack.strong.1": sound58,
-    "音效/entity.player.attack.strong.2": sound59,
-    "音效/entity.player.attack.strong.3": sound60,
-    "音效/entity.player.attack.strong.5": sound61,
-    "音效/entity.warden.attack_impact.1": sound62,
-    "音效/entity.warden.heartbeat.1": sound63,
-    "音效/entity.warden.heartbeat.2": sound64,
-    "音效/entity.warden.heartbeat.3": sound65,
-    "音效/entity.warden.heartbeat.4": sound66,
-    "音效/entity.warden.hurt.3": sound67,
-    "音效/entity.warden.hurt.4": sound68,
-    "音效/entity.warden.roar.1": sound69,
-    "音效/entity.warden.sonic_charge.1": sound70,
-    "音效/entity.warden.step.2": sound71,
-    "音效/entity.warden.step.4": sound72,
-    "音效/entity.warden.tendril_clicks.1": sound73,
-    "音效/entity.warden.tendril_clicks.3": sound74,
-    "音效/entity.warden.tendril_clicks.4": sound75,
-    "音效/entity.warden.tendril_clicks.5": sound76,
-    "音效/entity.zombie.attack_iron_door.2": sound77,
-    "音效/epicfight.entity.hit.blade.1": sound78,
-    "音效/epicfight.entity.hit.blade.2": sound79,
-    "音效/epicfight.entity.hit.blunt.1": sound80,
-    "音效/epicfight.entity.hit.blunt.2": sound81,
-    "音效/epicfight.entity.hit.blunt.3": sound82,
-    "音效/epicfight.entity.hit.clash": sound83,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound84,
-    "音效/epicfight.sfx.slam_light": sound85,
-    "音效/epicfight.skill.rocket_jump": sound86,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound87,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound88,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound89,
-    "音效/irons_spellbooks.entity.dead_king.attack_slam": sound90,
-    "音效/item.elytra.flying": sound91,
-    "音效/item.trident.hit.1": sound92,
-    "音效/item.trident.throw.1": sound93,
-    "音效/item.trident.throw.2": sound94,
+    "音效/efn.whoosh_heavy_4": sound49,
+    "音效/efn.whoosh_light_1": sound50,
+    "音效/entity.creeper.hurt.1": sound51,
+    "音效/entity.firework_rocket.large_blast": sound52,
+    "音效/entity.generic.big_fall": sound53,
+    "音效/entity.generic.explode.2": sound54,
+    "音效/entity.generic.explode.3": sound55,
+    "音效/entity.generic.explode.4": sound56,
+    "音效/entity.lightning_bolt.thunder.3": sound57,
+    "音效/entity.player.attack.crit.3": sound58,
+    "音效/entity.player.attack.strong.1": sound59,
+    "音效/entity.player.attack.strong.2": sound60,
+    "音效/entity.player.attack.strong.3": sound61,
+    "音效/entity.player.attack.strong.5": sound62,
+    "音效/entity.warden.attack_impact.1": sound63,
+    "音效/entity.warden.heartbeat.1": sound64,
+    "音效/entity.warden.heartbeat.2": sound65,
+    "音效/entity.warden.heartbeat.3": sound66,
+    "音效/entity.warden.heartbeat.4": sound67,
+    "音效/entity.warden.hurt.3": sound68,
+    "音效/entity.warden.hurt.4": sound69,
+    "音效/entity.warden.roar.1": sound70,
+    "音效/entity.warden.sonic_charge.1": sound71,
+    "音效/entity.warden.step.2": sound72,
+    "音效/entity.warden.step.4": sound73,
+    "音效/entity.warden.tendril_clicks.1": sound74,
+    "音效/entity.warden.tendril_clicks.3": sound75,
+    "音效/entity.warden.tendril_clicks.4": sound76,
+    "音效/entity.warden.tendril_clicks.5": sound77,
+    "音效/entity.zombie.attack_iron_door.2": sound78,
+    "音效/epicfight.entity.hit.blade.1": sound79,
+    "音效/epicfight.entity.hit.blade.2": sound80,
+    "音效/epicfight.entity.hit.blunt.1": sound81,
+    "音效/epicfight.entity.hit.blunt.2": sound82,
+    "音效/epicfight.entity.hit.blunt.3": sound83,
+    "音效/epicfight.entity.hit.clash": sound84,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound85,
+    "音效/epicfight.sfx.slam_light": sound86,
+    "音效/epicfight.skill.rocket_jump": sound87,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound88,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound89,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound90,
+    "音效/irons_spellbooks.entity.dead_king.attack_slam": sound91,
+    "音效/item.elytra.flying": sound92,
+    "音效/item.trident.hit.1": sound93,
+    "音效/item.trident.throw.1": sound94,
+    "音效/item.trident.throw.2": sound95,
   },
   表: soundTable,
 };
