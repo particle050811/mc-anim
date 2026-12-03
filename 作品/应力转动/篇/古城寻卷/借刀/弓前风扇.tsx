@@ -1,49 +1,47 @@
-// 黄叛弓前的鼓风机虚影和它吹出的风道（风矢：机械动力鼓风机的 EncasedFan ghost、散花风道）。
-// 每支箭一个：位置、朝向、显隐由各拍的 bowFans 给（戏/类型.ts 的 BowFanSpec，画面.tsx 换成这里的 BowWindFan），风开多大（转速、快放）跟着那一箭。
+// 黄叛弓前的鼓风机和风矢（库/特效/风矢.tsx 的 WindArrowFx，计划见 库/特效/风矢计划.ts）：起转、吸气、压缩光环、放箭的气流锥和冲击。
+// 每支箭一个：位置、朝向、显隐由各拍的 bowFans 给（戏/类型.ts 的 BowFanSpec 直接能传）；各拍都把 windStop 排在放箭后 0.25 秒，放箭按它倒推。
+// 箭由各拍的 arrows 画，这里不画箭。飞行那一截（螺旋风痕、尾迹、风套、贴地火花）给了 hitAt 才画：箭半路会被刀弹开，按直线画会穿过去。
+// 扭曲 bowFanShocks、动态光 bowFanLights 挂到画布上的 ShockDistortion、FxLightPool；打中事件 bowFanImpacts（给了 hitAt 的）交给打击反馈。
 import React from 'react';
-import * as THREE from 'three';
-import type { V3 } from '@engine/model/parts.tsx';
-import { EncasedFan } from '@库/物品/鼓风机.tsx';
-import { scatterDuct, AirFlowQuads, ductLength } from '@库/特效/气流.tsx';
+import type { V3 } from '@engine/core/坐标.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import type { Shock, ShockTube } from '@库/特效/冲击扭曲状态.ts';
+import { WindArrowFx, type WindFanLook } from '@库/特效/风矢.tsx';
+import { windArrowImpact, windArrowLights, windArrowPlan, windArrowShocks, windArrowTubes, type WindArrowPlan } from '@库/特效/风矢计划.ts';
+import type { ImpactEvent } from '@库/特效/追踪弹道.ts';
 
 export type BowWindFan = {
-  visibility: number; // 0～1
-  dir: V3; // 风向（= 箭的方向）
-  心: V3;
-  mouth: V3; // 出风口
-  sideLength: number;
-  spinStart: number; // 开始转的场时刻
-  windStop: number; // 不再出新风的场时刻
-  rotSpeedRpm: number; // rpm（风道长度照 ductLength 按边长缩）
-  fastForward: number;
+  tip: V3;
+  dir: V3;
+  spinStart: number;
+  windStop: number;
   seed: number;
+  visibility: number;
+  /** 箭打到哪（场景坐标）：给了才画飞行那一截 */
+  hitAt?: V3;
+  /** 箭速（格/秒），默认 300（同 戏/风矢.ts 的 firstShot.speed） */
+  arrowSpeed?: number;
+  /** 地面高度（场景 z）：给了时箭贴地飞一路溅火花扬尘 */
+  groundZ?: number;
+  /** 鼓风机外观，默认 hybrid（实体 + 细发光轮廓 + 叶尖光环） */
+  look?: WindFanLook;
 };
-const fanQuat = (d: V3) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(d[0], d[1], d[2]));
 
-export const BowFans: React.FC<{ t: number; fans: BowWindFan[] }> = ({ t, fans }) => {
-  const airflow = fans.flatMap((fan) =>
-    scatterDuct({
-      seed: fan.seed,
-      storyTime: t,
-      sideLength: fan.sideLength,
-      outlet: fan.mouth,
-      windDir: fan.dir,
-      rotSpeedRpm: fan.rotSpeedRpm,
-      maxDist: ductLength(fan.rotSpeedRpm) * fan.sideLength,
-      fastForward: fan.fastForward,
-      spawnDist: [0, 0.5 * fan.sideLength],
-      start: fan.spinStart + 0.05,
-      end: fan.windStop,
-    }),
-  );
-  return (
-    <>
-      {fans.map((fan) => (
-        <group key={fan.seed} position={fan.心} quaternion={fanQuat(fan.dir)} scale={fan.sideLength}>
-          <EncasedFan spin={(t - fan.spinStart) * 720 * (fan.rotSpeedRpm / 256)} thickBlades ghost opacity={0.55 * fan.visibility} />
-        </group>
-      ))}
-      {airflow.length > 0 && <AirFlowQuads items={airflow} />}
-    </>
-  );
-};
+const WIND_AFTER_RELEASE = 0.25;
+export const bowFanPlan = (f: BowWindFan): WindArrowPlan =>
+  windArrowPlan({ tip: f.tip, dir: f.dir, hitAt: f.hitAt, spinStart: f.spinStart, release: f.windStop - WIND_AFTER_RELEASE, arrowSpeed: f.arrowSpeed, groundZ: f.groundZ, flight: f.hitAt !== undefined, seed: f.seed });
+
+export const BowFans: React.FC<{ t: number; fans: readonly BowWindFan[] }> = ({ t, fans }) => (
+  <>
+    {fans.map((f) => (
+      <WindArrowFx key={f.seed} plan={bowFanPlan(f)} sec={t} look={f.look} arrow={false} visibility={f.visibility} />
+    ))}
+  </>
+);
+
+export const bowFanLights = (fans: readonly BowWindFan[], t: number): FxLight[] => fans.flatMap((f) => windArrowLights(bowFanPlan(f), t).map((l) => ({ ...l, intensity: l.intensity * f.visibility })));
+export const bowFanShocks = (fans: readonly BowWindFan[]): { shocks: Shock[]; tubes: ShockTube[] } => ({
+  shocks: fans.flatMap((f) => windArrowShocks(bowFanPlan(f))),
+  tubes: fans.flatMap((f) => windArrowTubes(bowFanPlan(f))),
+});
+export const bowFanImpacts = (fans: readonly BowWindFan[]): ImpactEvent[] => fans.filter((f) => f.hitAt).map((f) => windArrowImpact(bowFanPlan(f)));
