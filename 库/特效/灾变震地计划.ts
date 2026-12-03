@@ -114,35 +114,10 @@ const buildHops = (data: DebrisData, center: V3, rand: () => number, boost: Quak
 };
 
 // ---------- 真挪 ----------
-// 整格：网格碎块.py 只给贴地薄片记 size，楼梯、半砖、幽匿感测体（侧面只有半张贴图）也记成整格；幽匿脉这类贴在方块面上的薄片，
-// 朝下那面按面心归到上面一格，成了只有一面的「整格」。真挪把它们当整格蹦、在原位画成整块，和网格里留下的面叠着闪（古城借刀 6-追兵落城 墙脚，12-03 查）。
-// 所以整格还要：每面都是整张贴图（图集里 16 像素一张）；不和邻格互相都有朝对方的面（两块整格不透明的方块挨着，朝对方的面游戏都剔掉了，
-// 两边都留着说明至少一边不挡：薄片、半格，两格都不算）。数据里没写图集尺寸（测试的假数据）就不比贴图大小
-const solidCache = new WeakMap<DebrisData, Set<QuakeCell>>();
-const faceStep: Record<string, V3> = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] };
-const opposite: Record<string, string> = { '+x': '-x', '-x': '+x', '+y': '-y', '-y': '+y', '+z': '-z', '-z': '+z' };
-export const solidCellsOf = (data: DebrisData): Set<QuakeCell> => {
-  let solid = solidCache.get(data);
-  if (solid) return solid;
-  const [aw, ah] = data.atlas;
-  const fullTile = (f: DebrisFace) => (!aw || Math.abs(f[2] - f[0]) >= (0.9 * 16) / aw) && (!ah || Math.abs(f[3] - f[1]) >= (0.9 * 16) / ah);
-  const at = new Map<string, QuakeCell>();
-  for (const c of data.cells) if (!c.size) at.set(c.p.join(','), c);
-  const neighbor = (c: QuakeCell, d: string) => at.get(c.p.map((v, i) => v + faceStep[d][i]).join(','));
-  solid = new Set();
-  for (const c of at.values()) {
-    if (!Object.values(c.faces).every(fullTile)) continue;
-    if (Object.keys(c.faces).some((d) => neighbor(c, d)?.faces[opposite[d]])) continue;
-    solid.add(c);
-  }
-  solidCache.set(data, solid);
-  return solid;
-};
 // 竖列：ground = 地面那一格（不高过地面一格的最高整格；墙是墙脚那格），top = 实心的顶（场景 z，数据外、只有薄片的列当无穷高），
-// open = 能蹦、能落：最高的整格就是 ground、不低于地面两格、上面没有不算整格的（薄片、楼梯半砖、挂在墙上的东西）
+// open = 能蹦、能落：最高的整格就是 ground、不低于地面两格、上面没有薄片（幽匿脉、挂在墙上的东西）
 type Column = { cells: QuakeCell[]; ground: QuakeCell | null; top: number; open: boolean };
 const columnsOf = (data: DebrisData, groundZ: number) => {
-  const solid = solidCellsOf(data);
   const byCol = new Map<string, QuakeCell[]>();
   for (const cell of data.cells) {
     const k = `${Math.floor(cell.p[0])},${Math.floor(cell.p[1])}`;
@@ -150,10 +125,10 @@ const columnsOf = (data: DebrisData, groundZ: number) => {
   }
   const cols = new Map<string, Column>();
   for (const [k, list] of byCol) {
-    const full = list.filter((c) => solid.has(c)).sort((a, b) => b.p[2] - a.p[2]);
+    const full = list.filter((c) => !c.size).sort((a, b) => b.p[2] - a.p[2]);
     const ground = full.find((c) => c.p[2] < groundZ + 1) ?? null;
     const highest = full[0];
-    const open = !!highest && highest === ground && highest.p[2] > groundZ - 2 && !list.some((c) => !solid.has(c) && c.p[2] > highest.p[2]);
+    const open = !!highest && highest === ground && highest.p[2] > groundZ - 2 && !list.some((c) => c.size && c.p[2] > highest.p[2]);
     cols.set(k, { cells: list, ground, top: highest ? highest.p[2] + 0.5 : Infinity, open });
   }
   return cols;
@@ -335,7 +310,6 @@ export const quakeHideBlocks = (data: DebrisData, center: V3, boost: QuakeBoost,
 // 还没蹦、不蹦的在原位画着整块，蹦走以后空着或落进来一块：落块都自己画这一面
 export const holeFaces = (d: Displaced, data: DebrisData, T: number): FaceBuffer => {
   const tint = tintsOf(data);
-  const solid = solidCellsOf(data);
   const dim = (f: DebrisFace, k: number) => [...f.slice(0, 4), ...f.slice(4, 7).map((v) => v * k)];
   const buf = newBuf();
   const key = (ix: number, iy: number) => `${ix},${iy}`;
@@ -354,7 +328,7 @@ export const holeFaces = (d: Displaced, data: DebrisData, T: number): FaceBuffer
     const [ix, iy] = m.col;
     if (heightAt(ix, iy) >= m.top) continue; // 又落进来一块，填平了
     const col = d.cols.get(key(ix, iy))!;
-    const sameLevel = (c: QuakeCell, z: number) => solid.has(c) && Math.abs(c.p[2] - z) < 0.01;
+    const sameLevel = (c: QuakeCell, z: number) => !c.size && Math.abs(c.p[2] - z) < 0.01;
     const under = col.cells.find((c) => sameLevel(c, m.cell.p[2] - 1));
     if (!under?.faces['+z']) face(buf, [ix + 0.5, iy + 0.5, m.top - 1.5], 0.5, '+z', dim(fullFaces((under ?? m.cell).faces, tint)['+z'], 0.45), true);
     for (const [dir, dx, dy] of sides) {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { V3 } from '../../engine/core/坐标.ts';
 import type { DebrisData, DebrisFace } from './方块碎块面.ts';
-import { cracksAt, eventsDoneAt, gameQuake, holeFaces, hopBlocksAt, moverPose, planQuake, quakeHideBlocks, quakeParticlesAt, ringAt, solidCellsOf, type QuakeBoost } from './灾变震地计划.ts';
+import { cracksAt, eventsDoneAt, gameQuake, holeFaces, hopBlocksAt, moverPose, planQuake, quakeHideBlocks, quakeParticlesAt, ringAt, type QuakeBoost } from './灾变震地计划.ts';
 
 const dirt: DebrisFace = [0, 0, 0.5, 0.5, 120, 90, 60];
 // 一块 31×31 的平地：两层整格，顶面 z = 0。照导出的网格只记露在外面的面：上层只有顶面，下层只有底面（底下是空的）
@@ -94,29 +94,6 @@ describe('灾变震地计划', () => {
       expect(box![a]).toBeGreaterThan(p[a]! - 0.51);
       expect(box![a + 3]).toBeLessThan(p[a]! + 0.51);
     }
-  });
-  it('不算整格：半张贴图的面（楼梯、半砖、感测体）、和邻格互相都有朝对方的面（贴在地上的幽匿脉）；这几列不蹦也不落', () => {
-    const tile = (u: number, v: number, h = 1): DebrisFace => [u, v, u + 0.0625, v + 0.0625 * h, 200, 200, 200];
-    const data = flat();
-    data.atlas = [256, 256];
-    for (const c of data.cells) c.faces = Object.fromEntries(Object.keys(c.faces).map((k) => [k, tile(0, 0)]));
-    // 地面上一格：楼梯（侧面半张贴图）、幽匿脉（只有朝下那面，底下那格地面的顶面还在）、真整格（只露顶面）
-    const at = (x: number, y: number) => data.cells.find((c) => c.p[0] === x && c.p[1] === y && c.p[2] === -0.5)!;
-    const stairs = { box: 0, p: [3.5, 0.5, 0.5], faces: { '+z': tile(0, 0), '+x': tile(0, 0, 0.5) } };
-    const vein = { box: 0, p: [0.5, 3.5, 0.5], faces: { '-z': tile(0.0625, 0) } };
-    const block = { box: 0, p: [-3.5, 0.5, 0.5], faces: { '+z': tile(0, 0) } };
-    data.cells.push(stairs, vein, block);
-    const solid = solidCellsOf(data);
-    expect(solid.has(stairs)).toBe(false);
-    expect(solid.has(vein)).toBe(false);
-    expect(solid.has(at(0.5, 3.5))).toBe(false); // 幽匿脉底下那格：两格互相都有朝对方的面，都不算
-    expect(solid.has(block)).toBe(true);
-    expect(solid.has(at(5.5, 5.5))).toBe(true);
-    const d = planQuake(data, center, 8631, realMove).displaced!;
-    const cols = (m: { col: number[] }) => m.col.join(',');
-    expect(d.movers.map(cols)).not.toContain('3,0');
-    expect(d.movers.map(cols)).not.toContain('0,3');
-    expect(d.movers.filter((m) => m.to).map((m) => `${Math.floor(m.to![0])},${Math.floor(m.to![1])}`)).not.toContain('3,0');
   });
   it('坑面：数据里那格已经有的面（蹦走的方块没挡住、网格照画）不补', () => {
     const data = flat();
