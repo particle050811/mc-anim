@@ -87,10 +87,10 @@ type TierParams = {
 };
 // 每档：火星颗数、核心闪光半宽（格）和停几帧、光晕、灯（three 点光源亮度、照多远、褪多快）、冲击环、火星速度和寿命、碎块、poof、建议的震屏和打击停顿（Linker 打戏 skill：轻 4～6、中 8～12、重 15～20 帧，这里取偏短的一头）
 export const TIERS: Record<HitTier, TierParams> = {
-  light: { sparks: 120, flash: 0.13, flashFrames: 1, halo: 0.55, haloSec: 0.12, light: 40, lightDist: 8, lightDecay: 0.07, shock: 1.4, shockStrength: 1.35, rim: 0.22, speed: [6, 26], life: [0.2, 0.55], debris: 10, smoke: 3, shake: 0.003, shakeSec: 0.06, stopFrames: 3 },
-  medium: { sparks: 260, flash: 0.2, flashFrames: 2, halo: 0.85, haloSec: 0.16, light: 90, lightDist: 11, lightDecay: 0.1, shock: 2.4, shockStrength: 1.5, rim: 0.3, speed: [7, 34], life: [0.25, 0.75], debris: 22, smoke: 6, shake: 0.006, shakeSec: 0.12, stopFrames: 6 },
-  heavy: { sparks: 450, flash: 0.3, flashFrames: 2, halo: 1.3, haloSec: 0.2, light: 190, lightDist: 15, lightDecay: 0.14, shock: 3.8, shockStrength: 1.65, rim: 0.38, speed: [8, 42], life: [0.3, 0.95], debris: 36, smoke: 10, shake: 0.012, shakeSec: 0.3, stopFrames: 10 },
-  finisher: { sparks: 800, flash: 0.48, flashFrames: 3, halo: 2.1, haloSec: 0.28, light: 420, lightDist: 24, lightDecay: 0.2, shock: 6.8, shockStrength: 1.75, rim: 0.5, speed: [10, 55], life: [0.35, 1.2], debris: 60, smoke: 18, shake: 0.022, shakeSec: 0.5, stopFrames: 16 },
+  light: { sparks: 120, flash: 0.13, flashFrames: 1, halo: 0.55, haloSec: 0.12, light: 40, lightDist: 8, lightDecay: 0.07, shock: 1.4, shockStrength: 1.2, rim: 0.22, speed: [6, 26], life: [0.2, 0.55], debris: 10, smoke: 3, shake: 0.003, shakeSec: 0.06, stopFrames: 3 },
+  medium: { sparks: 260, flash: 0.2, flashFrames: 2, halo: 0.85, haloSec: 0.16, light: 90, lightDist: 11, lightDecay: 0.1, shock: 2.4, shockStrength: 1.3, rim: 0.3, speed: [7, 34], life: [0.25, 0.75], debris: 22, smoke: 6, shake: 0.006, shakeSec: 0.12, stopFrames: 6 },
+  heavy: { sparks: 450, flash: 0.3, flashFrames: 2, halo: 1.3, haloSec: 0.2, light: 190, lightDist: 15, lightDecay: 0.14, shock: 3.8, shockStrength: 1.45, rim: 0.38, speed: [8, 42], life: [0.3, 0.95], debris: 36, smoke: 10, shake: 0.012, shakeSec: 0.3, stopFrames: 10 },
+  finisher: { sparks: 800, flash: 0.48, flashFrames: 3, halo: 2.1, haloSec: 0.28, light: 420, lightDist: 24, lightDecay: 0.2, shock: 6.8, shockStrength: 1.6, rim: 0.5, speed: [10, 55], life: [0.35, 1.2], debris: 60, smoke: 18, shake: 0.022, shakeSec: 0.5, stopFrames: 16 },
 };
 
 export const tierOf = (strength: number): HitTier => (strength < 0.8 ? 'light' : strength < 1.5 ? 'medium' : strength < 2.5 ? 'heavy' : 'finisher');
@@ -241,7 +241,7 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
       sphereSec: (T.flashFrames + 1) / 60,
       sphereFrac: 0.4,
       ringFrac: 0.2,
-      chroma: tier === 'light' ? 0.18 : 0.26,
+      chroma: tier === 'light' ? 0.14 : tier === 'medium' ? 0.17 : 0.21,
       blur: tier === 'light' ? 0.03 : tier === 'medium' ? 0.05 : 0.08,
       rim: T.rim,
       rimColor: halo,
