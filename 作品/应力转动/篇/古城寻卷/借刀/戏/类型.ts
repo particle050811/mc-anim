@@ -94,12 +94,16 @@ export type HitEvent = {
     invertFrames?: readonly ('invert' | 'threshold')[];
     cracksSec?: number;
     debris?: boolean;
-    /** 这一下的灯：亮度倍数、照多远、褪多快（同 打中计划.ts） */
+    /** 这一下的灯：亮度倍数、照多远、褪多快（同 打中计划.ts）；parry 也认，explosion 只认亮度倍数（爆炸计划.ts 的 light） */
     light?: { scale?: number; distance?: number; decaySec?: number };
     /** 闪光整组大小倍数（同 打中计划.ts）；不给照种类：落地、撞墙、砸地 0.4（打击.ts 的 IMPACT_FLASH，灯也压一半），别的 1 */
     flash?: number;
     /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */
     smoke?: boolean;
+    /** explosion：爆炸威力（爆炸计划.ts 的 size，原版 TNT 4、苦力怕 3；不给按强度 × 1.4、夹在 2～6）。只改火、烟、火星、扭曲、震屏的大小，炸坑照强度算的不变 */
+    size?: number;
+    /** explosion：拖金色亮线的碎渣有几成（爆炸计划.ts 的 trails，默认 1） */
+    trails?: number;
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     ring?: { radius?: number; rim?: number };
   };
