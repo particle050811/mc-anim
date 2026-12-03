@@ -17,11 +17,11 @@ import sound11 from "asset:音效/block.pointed_dripstone.land.2";
 import sound12 from "asset:音效/block.pointed_dripstone.land.4";
 import sound13 from "asset:音效/block.pointed_dripstone.land.5";
 import sound14 from "asset:音效/block.sculk_sensor.clicking.1";
-import sound15 from "asset:音效/block.sculk_sensor.clicking.2";
-import sound16 from "asset:音效/block.sculk_sensor.clicking.6";
-import sound17 from "asset:音效/block.sculk_sensor.clicking_stop.3";
-import sound18 from "asset:音效/block.sculk_sensor.clicking_stop.4";
-import sound19 from "asset:音效/block.sculk_sensor.clicking_stop.5";
+import sound15 from "asset:音效/block.sculk_sensor.clicking.6";
+import sound16 from "asset:音效/block.sculk_sensor.clicking_stop.1";
+import sound17 from "asset:音效/block.sculk_sensor.clicking_stop.2";
+import sound18 from "asset:音效/block.sculk_sensor.clicking_stop.3";
+import sound19 from "asset:音效/block.sculk_sensor.clicking_stop.4";
 import sound20 from "asset:音效/block.sculk_shrieker.shriek.5";
 import sound21 from "asset:音效/block.stone.break.2";
 import sound22 from "asset:音效/block.stone.break.3";
@@ -69,11 +69,11 @@ const soundUrl: SoundUrl = {
     "音效/block.pointed_dripstone.land.4": sound12,
     "音效/block.pointed_dripstone.land.5": sound13,
     "音效/block.sculk_sensor.clicking.1": sound14,
-    "音效/block.sculk_sensor.clicking.2": sound15,
-    "音效/block.sculk_sensor.clicking.6": sound16,
-    "音效/block.sculk_sensor.clicking_stop.3": sound17,
-    "音效/block.sculk_sensor.clicking_stop.4": sound18,
-    "音效/block.sculk_sensor.clicking_stop.5": sound19,
+    "音效/block.sculk_sensor.clicking.6": sound15,
+    "音效/block.sculk_sensor.clicking_stop.1": sound16,
+    "音效/block.sculk_sensor.clicking_stop.2": sound17,
+    "音效/block.sculk_sensor.clicking_stop.3": sound18,
+    "音效/block.sculk_sensor.clicking_stop.4": sound19,
     "音效/block.sculk_shrieker.shriek.5": sound20,
     "音效/block.stone.break.2": sound21,
     "音效/block.stone.break.3": sound22,
