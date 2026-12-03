@@ -54,9 +54,13 @@ const chestHideBox = ([x, y, z]: number[]) => [x + 720 + 0.02, 239 - z + 0.02, y
 export const PlacedWool: React.FC<{ blocks: V3[]; popping?: { p: V3; k: number }[] }> = ({ blocks, popping = [] }) => (
   <>
     {blocks.length > 0 && <WoolBlocks blocks={blocks} />}
+    {/* 绕方块中心长：WoolBlocks 只认整格（底面中心 x、y 是 .5、z 是整数），画 (0,0,0) 那一格再挪回半格。原来写 [0, 0, −0.5]，取整落到 (0,0,0)，
+        长的那 0.1 秒整块往东、北、上各偏半格，长满才跳回原位（12-03 起组查的，看片甲 #10 垫羊毛那一下白片闪 2 帧） */}
     {popping.map((b, i) => (
       <group key={i} position={[b.p[0], b.p[1], b.p[2] + 0.5]} scale={Math.max(0.01, b.k)}>
-        <WoolBlocks blocks={[[0, 0, -0.5]]} />
+        <group position={[-0.5, -0.5, -0.5]}>
+          <WoolBlocks blocks={[[0.5, 0.5, 0]]} />
+        </group>
       </group>
     ))}
   </>
