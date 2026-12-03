@@ -506,6 +506,8 @@ export const huangPanAt = (a: number): HuangPanState => {
 };
 
 // ---------- 刘心忠的姿势 ----------
+/** 站着的腿（liuPoses.watch 那一套） */
+const STAND_LEGS = { legR: 18, kneeR: 16, legL: -14, kneeL: 14 };
 const liuTrack = poseTrack([
   { t: 0, pose: b5.liuEndJoints },
   { t: Math.max(0.05, liuLanded - 0.12), pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
@@ -526,9 +528,10 @@ const liuTrack = poseTrack([
   { t: 5.2, pose: liuPoses.lobWind, ease: 'out' },
   { t: M3_THROW, pose: liuPoses.lobRelease, ease: 'snap' },
   { t: 5.9, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
-  // 拉满时又甩一发；炮落空，拿杖指着他、跟着他转（他纵近一块往后一仰，退回去再往前探）
-  { t: 6.22, pose: liuPoses.lobWind, ease: 'inOut' },
-  { t: M4_THROW, pose: liuPoses.lobRelease, ease: 'snap' },
+  // 拉满时又甩一发；炮落空，拿杖指着他、跟着他转（他纵近一块往后一仰，退回去再往前探）。
+  //   脚边那只感测体那一镜拍得到他的脚：这一发腿不动（站着的跨度）、胸口只往回拧一点、不往后仰（复看乙 L5：腿一摆脚不挪，胸口来回拧 48°，像原地转半圈，头顶仰出画）
+  { t: 6.22, pose: { ...liuPoses.lobWind, ...STAND_LEGS, twist: 4, pitch: 0, headPitch: 8 }, ease: 'inOut' },
+  { t: M4_THROW, pose: { ...liuPoses.lobRelease, ...STAND_LEGS }, ease: 'snap' },
   { t: 6.75, pose: { ...liuPoses.watch, armR: 80, headPitch: 8 }, ease: 'inOut' },
   { t: 7.1, pose: { ...liuPoses.summonThrust, headPitch: 4 }, ease: 'inOut' },
   { t: 7.4, pose: { ...liuPoses.summonThrust, headPitch: 4 } },
@@ -720,7 +723,7 @@ const shots: ShotDef[] = [
     return { pos: trackPoint(raw, a, 0.3), tgt: trackPoint(look, a, 0.25), lens: 18 };
   } },
   // 甩炮：刘心忠正南，他在第四声那对感测体、尖啸体旁边（画左）又甩一发；甩的那一下脚边那只感测体亮了（冷却里，尖啸体不叫；他不知道。看片乙：感测体那镜要亮、要有他的脚）
-  { name: '甩炮', t0: 6.1, t1: 6.78, cam: dollyShot(6.1, 6.78, { pos: g(-866.4, -49.35, 222.6), tgt: g(-866.7, -50.05, 218.9), lens: 20 }, { pos: g(-866.5, -49.4, 222.4), tgt: g(-866.8, -50.0, 218.9), lens: 20 }) },
+  { name: '甩炮', t0: 6.1, t1: 6.78, cam: dollyShot(6.1, 6.78, { pos: g(-866.4, -49.35, 222.6), tgt: g(-866.7, -49.75, 218.9), lens: 18 }, { pos: g(-866.5, -49.4, 222.4), tgt: g(-866.8, -49.7, 218.9), lens: 18 }) },
   // 躲：东南边，他迎着炮往东纵（切进来时人在半空），炮从头顶过去，在他身后半空炸开
   { name: '躲', t0: 6.78, t1: 7.2, cam: dollyShot(6.78, 7.2, { pos: g(-875.3, -48.4, 223.2), tgt: g(-877.0, -49.1, 219.5), lens: 18 }, { pos: g(-875.2, -48.45, 223.0), tgt: g(-876.6, -49.15, 219.5), lens: 18 }) },
   // 拉满：垛柱上黄叛背后过肩，拉满风矢、弓前鼓风机越转越快，弓跟着远处纵来纵去的他转（0.35 秒，复看乙 M3：原来 0.5 秒，对峙链空等太久）
