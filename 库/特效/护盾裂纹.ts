@@ -25,8 +25,8 @@ export type ShieldHit = {
   /** 这一下打碎；不给按 breakOn 和重拳算 */
   shatter?: boolean;
   /** 只管这一下的打中画法（不给照旧：碎的那一下封顶在重档、不配反色帧和屏幕裂纹，没碎的不超过中档）。uncapped 照 strength 分档（≥ 2.5 终结档自带反色帧、屏幕裂纹），
-   *  invert、cracks、invertFrames、cracksSec、sparkScale 同 打中计划.ts 的同名项 */
-  look?: { uncapped?: boolean; invert?: boolean; cracks?: boolean; invertFrames?: readonly InvertMode[]; cracksSec?: number; sparkScale?: number };
+   *  invert、cracks、invertFrames、cracksSec、sparkScale、flash、light 同 打中计划.ts 的同名项 */
+  look?: { uncapped?: boolean; invert?: boolean; cracks?: boolean; invertFrames?: readonly InvertMode[]; cracksSec?: number; sparkScale?: number; flash?: number; light?: { scale?: number; distance?: number; decaySec?: number } };
   /** 碎的这一下的碎片（不给照旧）：fine 切得更碎（放射线、同心环都乘这么多，1 = 原样 9～13 扇 × 4 圈）、speed 飞得快几倍、glow 每块沿边描一圈亮线（亮度，0 = 不描） */
   shards?: { fine?: number; speed?: number; glow?: number };
 };
@@ -242,7 +242,7 @@ export const planShieldDamage = (frame: ShieldFrame, hits: readonly ShieldHit[],
     // 碎的那一下按重档（不到终结档：护盾碎不配反色帧、屏幕裂纹），没碎的不超过中档；look.uncapped 照给的强度分档（全场的终结那一下）
     const L = h.look ?? {};
     const strength = L.uncapped ? h.strength : shatter ? Math.min(2.4, Math.max(1.8, h.strength * 1.2)) : Math.min(1.4, h.strength);
-    bursts.push(planHitBurst({ kind: 'shield', at, sec: h.sec, strength, dir: d, normal: facing, ground: o.ground, seed: seed * 17 + i, sparkScale: L.sparkScale ?? (shatter ? 0.8 : 0.45), invert: L.invert, cracks: L.cracks, invertFrames: L.invertFrames, cracksSec: L.cracksSec }));
+    bursts.push(planHitBurst({ kind: 'shield', at, sec: h.sec, strength, dir: d, normal: facing, ground: o.ground, seed: seed * 17 + i, sparkScale: L.sparkScale ?? (shatter ? 0.8 : 0.45), invert: L.invert, cracks: L.cracks, invertFrames: L.invertFrames, cracksSec: L.cracksSec, flash: L.flash, light: L.light }));
     if (shatter) {
       shatterSec = h.sec;
       shards = shatterShards(frame, c, angles, h, seed * 19 + i, h.shards?.fine ?? 1, h.shards?.speed ?? 1);
