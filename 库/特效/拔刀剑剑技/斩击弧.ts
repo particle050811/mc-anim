@@ -43,7 +43,7 @@ export type SlashArc = {
   band?: number;
   /** 弧头扫完用多久，默认 5/60 秒 */
   sweepSec?: number;
-  /** 起扫到淡完，默认 0.5 秒（模组寿命 10 刻） */
+  /** 起扫到淡完，默认 0.32 秒（模组寿命 10 刻 = 0.5 秒；原片 0:43.7 那道月牙亮约 0.1 秒、0.27 秒淡完，打得快，取短的） */
   lifeSec?: number;
   /** 亮度倍数：连斩一道比一道淡（1、0.75、0.55…） */
   intensity?: number;
@@ -60,7 +60,7 @@ const arcBasis = (arc: SlashArc): [V3, V3] => {
   return [e1, vCross(n, e1)];
 };
 const sweepSec = (arc: SlashArc) => arc.sweepSec ?? 5 / 60;
-const lifeSec = (arc: SlashArc) => arc.lifeSec ?? 0.5;
+const lifeSec = (arc: SlashArc) => arc.lifeSec ?? 0.32;
 
 /** 弧头这一刻扫到几度：出手最快（easeOutCubic），扫完以后照模组的环慢慢再转一点（135°×进度 的尾巴，这里只留 10°） */
 export const arcHeadDeg = (arc: SlashArc, t: number) => {
