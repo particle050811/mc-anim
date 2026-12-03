@@ -519,8 +519,9 @@ const stops: HitStop[] = [
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 const contactBack = hpChest(STRIKE);
 const hits: HitEvent[] = [
-  { t: KICK, at: I, kind: 'kick', strength: 2.0, dir: [0, 0, -1] }, // 接：打击反馈：一脚踢进地里（坑、裂纹、碎块）
-  { t: STRIKE, at: contactBack, kind: 'kick', strength: 2.2, dir: [-1, 0, 0.2] }, // 接：打击反馈：连鞘抽在背上（闪光、火花、扭曲）
+  // 踢地、鞘击不出暗红碎块（复看乙 M6：喷出来像血肉）
+  { t: KICK, at: I, kind: 'kick', strength: 2.0, dir: [0, 0, -1], look: { debris: false } }, // 接：打击反馈：一脚踢进地里（坑、裂纹、碎块）
+  { t: STRIKE, at: contactBack, kind: 'kick', strength: 2.2, dir: [-1, 0, 0.2], look: { debris: false } }, // 接：打击反馈：连鞘抽在背上（闪光、火花、扭曲）
   { t: FLY_END, at: up(H1, -0.5), kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   { t: CRASH, at: g(-908.6, -50.3, 219.5), kind: 'wall', strength: 2.0, dir: [-1, 0, 0] },
   { t: BEAM, at: g(-908.6, -46.0, 219.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] },
@@ -663,9 +664,16 @@ const shots: ShotDef[] = [
     return { pos: [slideCamX(lag[0] + 0.9), 240 - 223.0, -49.4 + 50] as V3, tgt: [p[0] - 0.5, p[1], p[2] + 0.1 + beamLook] as V3, lens: 18 };
   } },
   // 召唤：场子里仰拍墙头，刘心忠杖一举，五只恼鬼带着光从墙头扑下来
-  { name: '召唤', t0: 2.3, t1: 2.62, cam: dollyShot(2.3, 2.62, { pos: g(-859.4, -48.9, 219.4), tgt: g(-855.8, -43.9, 214.6), lens: 24 }, { pos: g(-859.6, -49.0, 219.6), tgt: g(-856.4, -44.5, 214.8), lens: 24 }) },
-  // 扑：东边侧面，第一只扑到他脸前，他往镜头这边一跳让开，蹲下、蹿起来迎上去
-  { name: '扑', t0: 2.62, t1: LEAP + 0.04, cam: dollyShot(2.62, LEAP, { pos: g(-855.2, -49.2, 218.8), tgt: g(-859.2, -48.0, 217.2), lens: 16 }, { pos: g(-855.4, -49.25, 219.0), tgt: g(-858.8, -47.2, 217.6), lens: 16 }) },
+  { name: '召唤', t0: 2.3, t1: 2.5, cam: dollyShot(2.3, 2.62, { pos: g(-859.4, -48.9, 219.4), tgt: g(-855.8, -43.9, 214.6), lens: 24 }, { pos: g(-859.6, -49.0, 219.6), tgt: g(-856.4, -44.5, 214.8), lens: 24 }) },
+  // 扑：贴在第一只恼鬼身后两格（偏北、高半格）跟着它从墙头扑下来，他的脸越来越大；扑到他脸前那一刻机位停住，他往东南一弹让开，它扑空冲过去
+  //   （复看乙 M9：原来东边侧面拍，五只恼鬼只是天上小白点。机位跟过 LUNGE 就撞上他往回弹的头）
+  { name: '扑', t0: 2.5, t1: 2.8, cam: (a) => {
+    const v = vexPlans[0].path;
+    const p = v.at(Math.min(a, LUNGE) - 0.09);
+    return { pos: [p[0], p[1] + 0.3, p[2] + 0.6] as V3, tgt: lerpV(v.at(a + 0.1), liChest(Math.min(a, LUNGE)), 0.4) as V3, lens: 16 };
+  } },
+  // 让：东边侧面，他往镜头这边一跳让开，蹲下、蹿起来迎上去
+  { name: '让', t0: 2.8, t1: LEAP + 0.04, cam: dollyShot(2.8, LEAP, { pos: g(-855.2, -49.2, 218.8), tgt: g(-859.2, -48.0, 217.2), lens: 16 }, { pos: g(-855.4, -49.25, 219.0), tgt: g(-858.8, -47.2, 217.6), lens: 16 }) },
   // 旋斩：半空绕着他转，斩三只、踩、上撩、反手；墙头上刘心忠甩炮
   { name: '旋斩', t0: LEAP + 0.04, t1: 4.42, cam: orbitShot(LEAP, 4.42, (a) => liChest(a), [4.0, 3.6], [0.3, -0.4], [205, 290], 16, 0.2) },
   // 追踪炮：他落地那块西南边贴地往上看，三发从天上拐下来扎向他，他一落地就蹿出画
@@ -677,11 +685,13 @@ const shots: ShotDef[] = [
   } },
   // 上墙：东南边，他踩墙四步上去、后空翻，两发扎进墙在他脚下炸开
   { name: '上墙', t0: 5.8, t1: 6.5, cam: dollyShot(5.8, 6.5, { pos: g(-882.4, -49.0, 220.6), tgt: g(-886.0, -47.4, 215.2), lens: 20 }, { pos: g(-882.8, -48.8, 220.8), tgt: g(-885.8, -45.6, 216.4), lens: 20 }) },
-  // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上
-  { name: '劈开', t0: 6.5, t1: 7.3, cam: dollyShot(6.5, 7.3, { pos: g(-882.4, -46.8, 224.6), tgt: lerpV(C, up(liPos(6.5), 1.0), 0.4) as V3, lens: 20 }, { pos: g(-882.2, -47.9, 225.2), tgt: lerpV(C, up(L2, 0.9), 0.8) as V3, lens: 20 }) },
-  // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，西边炸开那两半旁的感测体一个个亮，尖啸体叫，声波环往上走；远处西边是他。
+  // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上、站稳甩刀
+  //   （复看乙 M1：原来落地就切去「第三声」，那一镜前 0.8 秒空等尖啸）
+  { name: '劈开', t0: 6.5, t1: 7.75, cam: dollyShot(6.5, 7.75, { pos: g(-882.4, -46.8, 224.6), tgt: lerpV(C, up(liPos(6.5), 1.0), 0.4) as V3, lens: 20 }, { pos: g(-882.2, -47.9, 225.2), tgt: lerpV(C, up(L2, 0.9), 0.8) as V3, lens: 20 }) },
+  // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，切进来时西边炸开那两半旁的感测体亮着，0.2 秒后尖啸体叫，
+  //   一圈冲击环、声波环往上走；远处西边是他。
   //   慢慢推近尖啸体、不往上摇：尖啸体顶一直在画面下三分之一（看片乙 11：原来往上摇到天上那两团爆炸，尖啸体压到画底）
-  { name: '第三声', t0: 7.3, t1: 99, cam: dollyShot(7.3, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.4, -49.95, 221.4), tgt: g(-869.3, -49.45, 218.0), lens: 18 }) },
+  { name: '第三声', t0: 7.75, t1: 99, cam: dollyShot(7.75, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.4, -49.95, 221.4), tgt: g(-869.3, -49.45, 218.0), lens: 18 }) },
 ];
 
 export const times = { KICK, STRIKE, CRASH, SUMMON, LEAP, SPIN, STAMP, RISE, BACKHAND, THROW, LAND1, SPRINT0, LAUNCH, CUT, LAND2, endA };
@@ -698,7 +708,8 @@ export const beat: Beat = {
   shots,
   stops,
   // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
-  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4 }))],
+  // 第三声：尖啸体上一圈冲击环（亮边看得见、跑 5 格）：原版的环头 0.3 秒还小，一叫就要看得出（复看乙 M1）
+  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4, look: { ring: { radius: 5, rim: 0.3 } } }))],
   breaks,
   knockbacks,
   pulses: vib.pulses,
