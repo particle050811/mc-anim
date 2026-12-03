@@ -4,14 +4,19 @@
 // 本组段尾改用往南挪开的 endFix，交卷里写给主 Agent 改交接.ts。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
-import { runCadence, runPoseAt } from '@库/角色/跑步.ts';
+import { runCadence } from '@库/角色/跑步.ts';
+import { sprintPose } from '@库/角色/疾跑.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { MoveSeg } from '../动作/关键帧.ts';
 import { add3, dist3, lerpV, norm3, scale3, sub3, yawFromTo } from '../动作/关键帧.ts';
 import { handoffB2, handoffB3 } from './交接.ts';
-import type { BlockPos, WardenAnims } from './类型.ts';
+import type { BlockPos, EnvDef, WardenAnims, WardenState } from './类型.ts';
+import { sampleChannel, type AnimKeyframe } from '@engine/anim/关键帧动画.ts';
+import type { WardenMove, WardenMoveFrame } from '@库/生物/监守者动作.ts';
+import { sumLayers, wardenDirOn, wardenPartMatrices, wardenPointOn, type WardenLayer } from '@库/生物/监守者骨架.ts';
+import { wardenStateOf } from './监守者帧.ts';
 
 /** 7-监守者钻出 段首（handoffB2）：三人站位、钻出点；监守者在第四声叫完 90 刻（4.5 秒）开始钻（原版 SculkShriekerBlockEntity 召唤） */
 export const startB2 = {
@@ -168,17 +173,17 @@ export const gaitTable = (at: (t: number) => V3, t0: number, t1: number) => {
   };
   return { cycles: (t: number) => look(cyc, t), speed: (t: number) => look(spd, t) };
 };
-/** 跑步姿势：位置按轨，朝向按跑的方向（给了 yaw 就用 yaw），步态按步态表 */
-export const runningPose = (at: (t: number) => V3, gait: ReturnType<typeof gaitTable>, t: number, yaw?: number): FigurePose => {
+/** 疾跑姿势（库/角色/疾跑.ts：前倾、大摆臂、腾空）：位置按轨，朝向按跑的方向（给了 yaw 就用 yaw），步态按步态表（同一个步频积的周期数，脚钉得住地）。height 是身高 */
+export const runningPose = (at: (t: number) => V3, gait: ReturnType<typeof gaitTable>, t: number, yaw?: number, height = 1.875): FigurePose => {
   const p = at(t);
   const dir = sub3(at(t + 0.02), at(t - 0.02));
   const y = yaw ?? (Math.hypot(dir[0], dir[1]) > 1e-4 ? yawFromTo([0, 0, 0], dir) : 0);
-  return runPoseAt(p, y, gait.cycles(t), Math.max(2, gait.speed(t)));
+  return sprintPose(p, y, gait.cycles(t), Math.max(3, gait.speed(t)), { height });
 };
 
 // ---------- 人的身子最低点 ----------
 // 照 库/角色/骨架.tsx 的 hipMatrix 和 Figure 摆头、身子、腿的方盒（借刀/碰撞体检.ts 也这么摆），算这一刻身子最低的一点。
-// 坑：骨架的髋高只按脚尖够不够得着地算，跪、深蹲时膝盖、小腿会插进地里；追兵的腿是整根（追兵.tsx），膝一弯髋就压低，整根腿插进地里。
+// 坑：骨架的髋高只按脚尖够不够得着地算，跪、深蹲时膝盖、小腿会插进地里。
 type M3 = { r: number[]; t: V3 };
 const m3 = (r: number[], t: V3 = [0, 0, 0]): M3 => ({ r, t });
 const mul = (a: M3, b: M3): M3 => {
@@ -199,7 +204,8 @@ const lowestOfBox = (m: M3, [x0, y0, z0, x1, y1, z1]: number[]) => {
   return low;
 };
 /** 三个人的骨架尺寸（同 借刀/碰撞体检.ts）：身高、头高、身子厚（像素）、有没有小腿 */
-export const FIG = { 李樱: { height: 1.875, headH: 8, torsoD: 4, shins: true }, 黄叛: { height: 1.875, headH: 8, torsoD: 4, shins: false }, 刘心忠: { height: liuHeight, headH: 10, torsoD: 6, shins: false } } as const;
+// 借刀里两个追兵画成弯膝（画面.tsx 给 jointed），也按两节腿算
+export const FIG = { 李樱: { height: 1.875, headH: 8, torsoD: 4, shins: true }, 黄叛: { height: 1.875, headH: 8, torsoD: 4, shins: true }, 刘心忠: { height: liuHeight, headH: 10, torsoD: 6, shins: true } } as const;
 export type Who = keyof typeof FIG;
 /** 这个姿势下头、身子、腿的方盒最低到哪（场景 z，米） */
 export const bodyLowest = (p: FigurePose, who: Who): number => {
@@ -226,8 +232,6 @@ export const bodyLowest = (p: FigurePose, who: Who): number => {
 export const settle = (p: FigurePose, who: Who, floor: number, gap = 0.02): FigurePose => ({ ...p, loc: [p.loc[0], p.loc[1], p.loc[2] + floor + gap - bodyLowest(p, who)] });
 /** 身子最低点低于 floor + gap 才往上抬（腾空时贴着地飞过去的那几帧） */
 export const clearFloor = (p: FigurePose, who: Who, floor: number, gap = 0.02): FigurePose => (bodyLowest(p, who) < floor + gap ? settle(p, who, floor, gap) : p);
-/** 追兵（腿是整根）的姿势去掉膝：不然骨架按弯腿压低髋，整根腿插进地里 */
-export const rigid = <P extends { kneeR?: number; kneeL?: number }>(p: P): P => ({ ...p, kneeR: 0, kneeL: 0 });
 /** 站着的姿势（脚底 loc 在地上）跪、蹲太深时膝盖插进地：在 w∈[0,1] 里找最小的、身子最低点不低于脚底 tol 的那个（make(1) 要是安全的） */
 export const kneelSafe = (make: (w: number) => FigurePose, who: Who, tol = 0.03): FigurePose => {
   const ok = (w: number) => {
@@ -252,3 +256,51 @@ export const pulseTrain = (t: number, period: number, decay: number, phase = 0) 
   return Math.max(0, 1 - x / decay);
 };
 export const win01 = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
+
+// ---------- 监守者动作（库/生物/监守者动作.ts、监守者招式.ts、监守者疾冲.ts） ----------
+/** 动作帧 → 戏里的 WardenState：受伤变红取动作自带的（挨打踉跄给），心跳另给 */
+export const wardenFrameState = (m: WardenMove, t: number, heartbeatTicks?: number): WardenState => {
+  const f = m.at(t);
+  return wardenStateOf(f, { hurt: (f.props as { hurt?: number }).hurt, heartbeatTicks });
+};
+
+// 原版 吼叫 身子那一节的关键帧（资产 模型/角色/监守者 的 animations.吼叫.bones.body，弧度、像素）。纯模块读不到资产，
+// 钉在身上的箭要跟着吼叫折腰走（监守者骨架.ts 的正向运动学不含原版关键帧动画），抄在这里；别的原版动作这几段钉箭时用不上
+const roarKeys = (pts: readonly [number, readonly number[]][]): AnimKeyframe[] => pts.map(([t, v]) => ({ t, v: [...v], interp: 'catmullrom' }));
+const ROAR_BODY_ROT = roarKeys([[0, [0, 0, 0]], [1.24, [-0.4363323, 0, 0]], [1.6, [0.567232, 0, -0.1308997]], [1.84, [0.6689847, 0, 0.0521853]], [2.08, [0.7150614, 0, -0.0750492]], [2.36, [0.7751007, 0, 0.1097812]], [3, [0.8290314, 0, 0]], [4.2, [0, 0, 0]]]);
+const ROAR_BODY_POS = roarKeys([[0, [0, 0, 0]], [1.24, [0, 1, 3]], [1.6, [0, 3, -6]], [3, [0, 3, -6]], [4.2, [0, 0, 0]]]);
+const DEG = 180 / Math.PI;
+/** 身子那一节的矩阵（带上原版吼叫那一份） */
+const bodyMats = (f: WardenMoveFrame) => {
+  const roar = f.props.吼叫;
+  if (roar === undefined) return wardenPartMatrices(f);
+  const g = f.props.animGain?.吼叫 ?? 1;
+  const r = sampleChannel(ROAR_BODY_ROT, roar);
+  const p = sampleChannel(ROAR_BODY_POS, roar);
+  const extra: WardenLayer = { body: { rot: [r[0]! * g * DEG, r[1]! * g * DEG, r[2]! * g * DEG], pos: [p[0]! * g, p[1]! * g, p[2]! * g] } };
+  return wardenPartMatrices({ ...f, props: { ...f.props, layer: sumLayers(f.props.layer, extra) } });
+};
+/** 钉在身子上的一点、一个方向（身子那一节的模型坐标，像素） */
+export type BodyPin = { p: V3; dir: V3 };
+const axes = (mats: ReturnType<typeof wardenPartMatrices>) => {
+  const o = wardenPointOn(mats, 'body', [0, 0, 0]);
+  return { o, e: [wardenDirOn(mats, 'body', [1, 0, 0]), wardenDirOn(mats, 'body', [0, 1, 0]), wardenDirOn(mats, 'body', [0, 0, 1])] };
+};
+const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+/** 世界里的点、方向钉到这一帧的身子上（扎进去那一刻算一次） */
+export const pinToBody = (f: WardenMoveFrame, at: V3, dir: V3): BodyPin => {
+  const { o, e } = axes(bodyMats(f));
+  const d = sub3(at, o);
+  return { p: e.map((x) => dot(d, x) / dot(x, x)) as V3, dir: norm3(e.map((x) => dot(dir, x) / dot(x, x)) as V3) };
+};
+/** 钉着的东西这一帧在世界里的位置、方向 */
+export const bodyPinAt = (f: WardenMoveFrame, pin: BodyPin): { p: V3; dir: V3 } => {
+  const mats = bodyMats(f);
+  return { p: wardenPointOn(mats, 'body', pin.p), dir: norm3(wardenDirOn(mats, 'body', pin.dir)) };
+};
+
+/** 监守者动作的落脚（疾冲每一步）换成环境交互：每步压个带细裂纹的浅坑、往后踢土（from～to 秒里的） */
+export const wardenStepsEnv = (m: WardenMove, seed: number, from = -Infinity, to = Infinity): EnvDef[] => {
+  const steps = m.events.flatMap((e) => (e.kind === 'footfall' && e.sec >= from && e.sec <= to ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
+  return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, strong: true, seed }] : [];
+};

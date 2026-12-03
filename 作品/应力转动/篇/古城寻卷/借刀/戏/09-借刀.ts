@@ -3,23 +3,29 @@
 //   它转回去冲黄叛吼：一圈冲击从嘴里推出去，两个追兵被吹得往后仰。没有台词。接 7-碎盾（它跳起来砸黄叛）。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { drawBowPose } from '../../../../角色/追兵姿势.ts';
+import { aimDirection, pointAt } from '@库/角色/着地.ts';
+import type { FigurePose } from '@库/角色/骨架姿势.ts';
+import { wardenChain, yawToward } from '@库/生物/监守者动作.ts';
+import { wardenChestPoint } from '@库/生物/监守者骨架.ts';
+import { wardenListen, wardenRoar, wardenStagger, wardenTurn } from '@库/生物/监守者招式.ts';
+import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
-import { vDot } from '@库/特效/向量.ts';
+import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, bump, dist3, lerpV, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { chaseShot, dollyShot } from '../动作/镜头.ts';
-import { blade, parryFlick, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
-import { storyAt } from '../时钟.ts';
+import { placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
+import { applyMove, type Move } from '../动作/招式.ts';
+import { deflectBack, sheathe } from '../动作/招式-李樱.ts';
 import * as b8 from './08-监守者钻出.ts';
 import { bowTip } from './风矢.ts';
-import { flat, forwardOf, rightOf, tremble, WARDEN_BODY, wardenBodyPitch, wardenDir, wardenFace, wardenPoint } from './转-共用.ts';
+import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
+import { bodyPinAt, flat, forwardOf, pinToBody, rightOf, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
 import type { ArrowState, Beat, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-借刀';
 const SEC = 6;
 const b8End = b8.times.endA;
 const W = b8.wardenSniffAt;
-const w8 = b8.wardenAt(b8End);
 const hp8 = b8.huangPanAt(b8End).pose;
 const liu8 = b8.liuAt(b8End).pose;
 const li8 = b8.liYingAt(b8End);
@@ -51,90 +57,55 @@ const contact = add3(liChest, add3(scale3(toHp, 0.62), [0, 0, 0.05]));
 const inDir = norm3(sub3(contact, tip));
 export const hitA = REL + dist3(tip, contact) / ARROW_IN;
 
-// 它：放箭时头已经转向弓，箭一飞它跟着声音转身朝李樱那边（挑回来的箭才扎得进胸口）
-const faceHp = yawFromTo(W, HP);
-const faceLi = nearAngle(faceHp, yawFromTo(W, LI));
-const TURN0 = REL + 0.04;
-const TURN1 = REL + 0.3;
-// 扎进去的那一点：它这时正面朝李樱、身子直起来（前栽 6°），胸口 1.55 格高、前 0.25
-const IMPACT_LEAN = 6;
-const chestAt = (yaw: number, lean: number) => wardenPoint(W, yaw, lean, [0, WARDEN_BODY.chestFwd, 1.55]);
-// 回程时间按距离定，距离按扎进去那一刻的胸口算（迭代两次就收敛）
-let impactA = hitA + 0.28;
-for (let i = 0; i < 3; i++) impactA = hitA + dist3(contact, chestAt(faceLi, IMPACT_LEAN)) / ARROW_OUT;
-const wardenHitP = chestAt(faceLi, IMPACT_LEAN);
+// 它：嗅着（接 7-监守者钻出 的凑近嗅）→ 弓弦一响一激灵、头扭向弓（wardenListen）→ 箭一飞，跟着声音小跳着转过身朝李樱那边（wardenTurn，挑回来的箭才扎得进胸口）
+//   → 中箭一顿、变红（wardenStagger arrow）→ 转回黄叛（wardenTurn）→ 冲他吼（wardenRoar，原版吼叫 × 1.4）。吼到 7-碎盾 开头接跳扑
+const faceHpE = yawToward(W, HP);
+const sniff = b8.sniffMove(b8.times.sniff - b8End);
+const listen = wardenListen({ from: { p: W, entityYaw: faceHpE }, startSec: SNAP, source: tip, sec: 0.6 });
+const turnLi = wardenTurn({ from: { p: W, entityYaw: faceHpE }, startSec: REL + 0.02, lookAt: LI, sec: 0.3 });
+const beforeHit = wardenChain([sniff, listen, turnLi], 0.1);
+// 扎进去的那一点：胸口方盒正面（随转身走），回程时间按距离定（迭代几次就收敛）
+let impactA = hitA + 0.3;
+for (let i = 0; i < 4; i++) impactA = hitA + dist3(contact, wardenChestPoint(beforeHit.at(impactA), 0)) / ARROW_OUT;
+const wardenHitP = wardenChestPoint(beforeHit.at(impactA), 0);
 const outDir = norm3(sub3(wardenHitP, contact));
 export { impactA };
+const stagger = wardenStagger({ from: turnLi.end, startSec: impactA, kind: 'arrow', source: contact, hitAt: wardenHitP, strength: 1.3 });
+const TURN_BACK = impactA + 0.35;
+const turnBack = wardenTurn({ from: turnLi.end, startSec: TURN_BACK, lookAt: HP, sec: 0.3 });
+const ROAR0 = TURN_BACK + 0.42;
+const roar = wardenRoar({ from: turnBack.end, startSec: ROAR0, lookAt: HP });
+/** 整段的监守者动作（7-碎盾 接着用：同一个吼叫换到它的钟上接跳扑） */
+export const wardenMove = wardenChain([sniff, listen, turnLi, stagger, turnBack, roar], 0.1);
+export { roar as roarMove };
+const roarEvent = roar.events.find((e) => e.kind === 'roar')!;
+/** 吼声推出去的那一刻（往前一顶、张嘴） */
+export const roarPushA = roarEvent.sec;
 const stops: HitStop[] = [
   { t: hitA, hold: PARRY_HOLD },
   { t: impactA, hold: IMPACT_HOLD },
 ];
 export const endA = SEC - PARRY_HOLD - IMPACT_HOLD;
+export const wardenAt = (a: number): WardenState => wardenFrameState(wardenMove, a, a < impactA ? 30 : 14);
+
 // 扎进胸口以后箭钉在它身上（原版打中生物的箭当刻就没了，这里照剧本「扎进它胸口」留着，7-碎盾 接着画）：
-// 钉的那一点、箭飞进去的方向都换到它身上（side 往它右手、fwd 往它面前、up 往上），跟着它转身、前栽、吼叫折腰走；箭杆抖照 交锋.ts 的 planImpale
-export const chestPin: V3 = [0.08, WARDEN_BODY.chestFwd, 1.55];
-export const chestPinDir: V3 = norm3([vDot(outDir, rightOf(faceLi)), vDot(outDir, forwardOf(faceLi)), outDir[2]]);
-const chestImpale = planImpale({ sec: impactA, at: wardenHitP, dir: chestPinDir, strength: 2.0 });
+// 钉在身子那一节上（转-共用.ts 的 pinToBody，跟着转身、吼叫折腰走），箭杆抖照 交锋.ts 的 planImpale（方向在身子坐标里抖）
+export const chestPin: BodyPin = pinToBody(wardenMove.at(impactA), wardenHitP, outDir);
+const chestImpale = planImpale({ sec: impactA, at: wardenHitP, dir: chestPin.dir, strength: 2.0 });
+/** 钉着的箭这一帧在哪（箭的位置是箭头：从钉的那一点往里扎 0.15） */
+export const pinnedArrow = (f: ReturnType<typeof wardenMove.at>, pin: BodyPin, wobble: (a: number) => V3, a: number): ArrowState => {
+  const at = bodyPinAt(f, { p: pin.p, dir: wobble(a) });
+  return { p: add3(at.p, scale3(at.dir, 0.15)), dir: at.dir };
+};
 const arrowsAt = (a: number): ArrowState[] => {
   if (a >= REL && a < hitA) return [{ p: lerpV(tip, contact, (a - REL) / (hitA - REL)) as V3, dir: inDir }];
   if (a >= hitA && a < impactA) return [{ p: lerpV(contact, wardenHitP, (a - hitA) / (impactA - hitA)) as V3, dir: outDir, spin: (a - hitA) * 24 }];
   if (a < impactA) return [];
-  const w = wardenAt(a);
-  const faceYaw = w.yaw - 180;
-  const bp = wardenBodyPitch(w.anims);
-  const dir = wardenDir(faceYaw, w.lean ?? 0, impaleArrowDir(chestImpale, a), bp);
-  // 箭的位置是箭头：从钉的那一点往里扎 0.15
-  return [{ p: add3(wardenPoint(w.p, faceYaw, w.lean ?? 0, chestPin, bp), scale3(dir, 0.15)), dir }];
+  return [pinnedArrow(wardenMove.at(a), chestPin, (x) => impaleArrowDir(chestImpale, x), a)];
 };
 export const damage = 1527;
 export const wardenMaxHp = 50000;
 export const wardenHpAfter = wardenMaxHp - damage;
-
-// ---------- 监守者 ----------
-const ROAR0 = impactA + 0.42; // 转回黄叛、吼
-const ROAR_BACK = impactA + 0.12;
-/** 吼叫动画播到第几秒：前半段（仰身蓄气到往前一送，原版 1.48 秒）快 1.3 倍，之后原速 */
-const roarAnim = (a: number) => (a < ROAR0 ? -1 : a < ROAR0 + 1.48 / 1.3 ? (a - ROAR0) * 1.3 : 1.48 + (a - ROAR0 - 1.48 / 1.3));
-/** 吼声推出去的那一刻（动画 1.5 秒：身子往前一送、张嘴） */
-export const roarPushA = ROAR0 + 1.5 / 1.3;
-const wardenYaw = (a: number) => {
-  if (a < TURN0) return faceHp;
-  if (a < impactA + 0.05) return lerp(faceHp, faceLi, smoothstep01(win(a, TURN0, TURN1)));
-  return lerp(faceLi, faceHp, smoothstep01(win(a, ROAR_BACK, ROAR0 + 0.05)));
-};
-export const wardenAt = (a: number): WardenState => {
-  const anims: WardenState['anims'] = {};
-  const r = roarAnim(a);
-  if (r >= 0 && r < 4.2) anims.吼叫 = r;
-  // 嗅着（接 7-监守者钻出 的弯腰）→ 听见弓弦响，头一下抬起来、转向弓 → 跟着箭转身、直起身 → 中箭一挺 → 转回去压低身子吼
-  const alarm = smoothstep01(win(a, SNAP, SNAP + 0.12));
-  const straight = smoothstep01(win(a, TURN0, TURN1));
-  const bent0 = w8.lean ?? 0;
-  const lean = lerp(lerp(bent0, 14, alarm), IMPACT_LEAN, straight) - 12 * bump(a, impactA, impactA + 0.35) + 4 * smoothstep01(win(a, ROAR_BACK, ROAR0));
-  const sniff = a < SNAP ? Math.sin(a * 2 * Math.PI * 3.2) : 0;
-  const headPitch = lerp(lerp((w8.headPitch ?? 0) + 4 * sniff, 12, alarm), 0, straight) + 18 * smoothstep01(win(a, ROAR_BACK, ROAR0)) * (1 - smoothstep01(win(a, ROAR0, ROAR0 + 0.5)));
-  // 头猛转：弓在它面前偏左（黄叛左手持弓，往李樱那边举）
-  const bowYaw = nearAngle(0, yawFromTo(W, tip) - faceHp);
-  const headYaw = (-bowYaw * alarm) * (1 - straight);
-  const hurt = a >= impactA ? Math.max(0, 1 - (a - impactA) / 0.5) : 0;
-  return {
-    p: W,
-    yaw: wardenYaw(a) + 180,
-    sec: storyAt(key, a),
-    anims,
-    lean,
-    headPitch,
-    headYaw,
-    tendril: a < SNAP ? 0.5 + 0.5 * Math.max(0, Math.sin(a * 20)) : Math.max(0.3, 1 - (a - SNAP) / 0.5) * (a < impactA ? 1 : 0) + (a >= impactA ? Math.max(0.25, 1 - (a - impactA) / 0.8) : 0),
-    hurt,
-    heartbeatTicks: a < impactA ? 30 : 14,
-  };
-};
-/** 吼的时候嘴在哪（冲击从这里推出去） */
-const mouthAt = (a: number) => {
-  const w = wardenAt(a);
-  return wardenFace(w.p, faceHp, w.lean ?? 0, w.headPitch ?? 0);
-};
 
 // ---------- 黄叛 ----------
 const hpLegs = { legR: 16, kneeR: 22, legL: -12, kneeL: 16 };
@@ -179,36 +150,35 @@ export const liuAt = (a: number): LiuState => {
   return { pose: { ...placePose(liuTrack(a), LIU, liuYaw0), headYaw }, hurt: false };
 };
 
-// ---------- 李樱：看他拉弦，身子一沉、手扣刀柄；刀尖一挑把箭送回去；甩刀收刀 ----------
-const parryProbe = parryFlick(0, 22);
-const parryT0 = hitA - parryProbe.contact;
-const parryMove = parryFlick(parryT0, 22);
+// ---------- 李樱：看他拉弦，身子一沉、手扣刀柄；拔刀横着一弹把箭原路打回去（deflectBack），甩刀收刀（sheathe） ----------
+const deflect = deflectBack(hitA);
 const SHEATHE = impactA + 0.55;
+const sheath = sheathe(SHEATHE);
 const liYaw = yawFromTo(LI, HP);
 const liTrack = poseTrack([
   { t: 0, pose: { ...li8.pose } },
   { t: PULL0, pose: { ...li8.pose } },
   { t: PULL0 + 0.3, pose: { ...poses.iaiReady, pitch: -12, kneeR: 46, kneeL: 30, legR: 28, legL: -18 }, ease: 'out' },
-  ...parryMove.keys,
-  { t: SHEATHE, pose: { ...poses.guard, pitch: -8 }, ease: 'inOut' },
-  { t: SHEATHE + 0.3, pose: { ...poses.rest, armR: 30, armRRoll: 10, elbowR: 40, headPitch: 4, legR: 5, kneeR: 9 }, ease: 'inOut' },
+  { t: sheath.end, pose: { ...poses.rest, armR: 30, armRRoll: 10, elbowR: 40, headPitch: 4, legR: 5, kneeR: 9 }, ease: 'inOut' },
 ]);
-const bladeAt = (a: number): BladeAim => {
-  if (a < parryT0) return sheathed;
-  if (a < parryMove.end) return parryMove.blade!(a);
-  if (a < SHEATHE) return blade.low;
-  return sheathed;
-};
-export const liYingAt = (a: number): LiYingState => {
-  const pose = liTrack(a);
+const liBlade = (a: number): BladeAim => (a < deflect.t0 ? sheathed : a < sheath.t0 ? deflect.blade!(a) : sheath.blade!(a));
+const liPose = (a: number): FigurePose => {
+  let pose: FigurePose = { ...liTrack(a), loc: LI, yaw: lerp(li8.pose.yaw ?? liYaw, liYaw, smoothstep01(win(a, PULL0, PULL0 + 0.25))) };
+  for (const m of [deflect, sheath] as Move[]) pose = applyMove(pose, m, a);
   // 吼完往西边瞟一眼（#240 那间屋子，接 7-碎盾 他趁乱走）
   const glance = smoothstep01(win(a, 4.9, 5.3));
-  return {
-    pose: { ...pose, loc: LI, yaw: lerp(li8.pose.yaw ?? liYaw, liYaw, smoothstep01(win(a, PULL0, PULL0 + 0.25))), headYaw: (pose.headYaw ?? 0) + 50 * glance },
-    blade: bladeAt(a),
-    trail: [{ start: hitA - 0.06, end: parryMove.end }],
-  };
+  return { ...pose, headYaw: (pose.headYaw ?? 0) + 50 * glance };
 };
+export const liYingAt = (a: number): LiYingState => ({ pose: liPose(a), blade: liBlade(a), trail: [{ start: hitA - 0.06, end: deflect.cancel }] });
+// 弹那一刀的月牙（拔刀剑剑技的斩击弧）：刀尖扫过的三点定一道弧。刀尖 = 握持点沿刀身方向 1.24 格（库/特效/夜幕刀光/刀光拖尾.tsx 的 21.2 像素）
+const bladeTip = (a: number): V3 => {
+  const pose = liPose(a);
+  const aim = liBlade(a);
+  return add3(pointAt(pose, 'handR'), scale3(aimDirection(pose, aim.angle ?? 0, aim.side ?? 0), (21.2 * 1.875) / 32));
+};
+const SWEEP0 = hitA - 3 / 60;
+const SWEEP1 = hitA + 2 / 60;
+const deflectArc = arcFromPoints(SWEEP0, bladeTip(SWEEP0), bladeTip(hitA), bladeTip(SWEEP1), { radiusScale: 1.3, minRadius: 1.4, sweepSec: SWEEP1 - SWEEP0, intensity: 1, seed: 91 });
 
 // ---------- 画面上的字 ----------
 const JADE_ON = impactA + 0.1;
@@ -242,6 +212,7 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   arrows: arrowsAt,
+  swordArts: [{ kind: 'arc', arc: deflectArc }],
   stops,
   hud,
   hits: [
@@ -249,24 +220,23 @@ export const beat: Beat = {
     // 箭扎进它胸口：重档（一圈幽匿青火星，打击.ts 走 交锋.ts 的 planImpale）
     { t: impactA, at: wardenHitP, kind: 'impale', strength: 2.0, dir: outDir },
     // 吼：一圈冲击从嘴里推出去（接：爆炸环境：吼声冲击把地上的尘土、碎渣往外推，不碎方块；人物动作：衣摆往后飘）
-    { t: roarPushA, at: mouthAt(roarPushA), kind: 'boom', strength: 1.8, dir: toHpFromW },
+    { t: roarPushA, at: roarEvent.origin, kind: 'boom', strength: 1.8, dir: roarEvent.dir },
   ],
   damage: [{ t: impactA + 0.05, amount: damage, at: add3(W, [0, 0, 2.9]) }],
   shots: [
-    // 咬牙：黄叛左前方近景（同 7-监守者钻出「嗅」那一侧），它的脸压在画面一边；他眼珠转向李樱，慢慢把弓抬起来
-    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: add3(hpHead, add3(scale3(hpFwd, 1.35), add3(scale3(hpRight, -1.0), [0, 0, -0.05]))), tgt: lerpV(hpHead, wardenFace(W, faceHp, w8.lean ?? 0, w8.headPitch ?? 0), 0.25) as V3, lens: 26 }, { pos: add3(hpHead, add3(scale3(hpFwd, 1.25), add3(scale3(hpRight, -0.95), [0, 0, -0.05]))), tgt: lerpV(hpHead, wardenFace(W, faceHp, w8.lean ?? 0, w8.headPitch ?? 0), 0.2) as V3, lens: 28 }) },
-    // 转头：它的头侧面，弓弦一响它的头一下抬起来转向那张弓（接：监守者：听见声音猛一转头、触须炸开）
+    // 咬牙：黄叛东南侧近景（它的脸压在画左），他眼珠转向李樱，慢慢把弓抬起来
+    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-861.9, -49.5, 216.9), tgt: G4(-862.75, -49.45, 215.55), lens: 26 }, { pos: G4(-861.95, -49.5, 216.85), tgt: G4(-862.75, -49.45, 215.55), lens: 28 }) },
+    // 转头：它的头侧面，弓弦一响它一激灵、头扭向那张弓（接：监守者：听见声音猛一转头、触须炸开）
     { name: '转头', t0: PULL0, t1: REL, cam: dollyShot(PULL0, REL, { pos: add3(lerpV(W, HP, 0.5) as V3, add3(scale3(roarSide, 3.1), [0, 0, 2.0])), tgt: add3(lerpV(W, HP, 0.35) as V3, [0, 0, 2.0]), lens: 24 }, { pos: add3(lerpV(W, HP, 0.5) as V3, add3(scale3(roarSide, 2.9), [0, 0, 2.05])), tgt: add3(lerpV(W, HP, 0.3) as V3, [0, 0, 2.15]), lens: 25 }) },
-    // 弹：李樱南侧近景，箭从画右飞来，他刀尖一挑
+    // 弹：李樱南侧近景，箭从画右飞来，他拔刀横着一弹
     { name: '弹', t0: REL, t1: hitA + 0.04, cam: dollyShot(REL, hitA + 0.04, { pos: add3(liHead, add3(scale3(sideLi, 2.4), add3(scale3(toHp, 0.9), [0, 0, -0.25]))), tgt: lerpV(liHead, contact, 0.55) as V3, lens: 22 }, { pos: add3(liHead, add3(scale3(sideLi, 2.3), add3(scale3(toHp, 0.9), [0, 0, -0.25]))), tgt: lerpV(liHead, contact, 0.6) as V3, lens: 22 }) },
-    // 追箭：机位贴着挑回去的箭尾飞，它在前面越来越大，扎上前一刻切
+    // 追箭：机位贴着弹回去的箭尾飞，它在前面越来越大，扎上前一刻切
     { name: '追箭', t0: hitA + 0.04, t1: impactA - 0.02, cam: (a) => chaseShot(lerpV(contact, wardenHitP, (a - hitA) / (impactA - hitA)) as V3, outDir, 1.0, 0.32, -0.45, 8, 26) },
-    // 中：它正面（李樱那一侧）中景，箭扎进胸口：火花、一挺、变红，冒出 1527，Jade 框滑出来
+    // 中：它正面（李樱那一侧）中景，箭扎进胸口：火花、一顿、变红，冒出 1527，Jade 框滑出来
     { name: '中', t0: impactA - 0.02, t1: ROAR0 + 0.25, cam: dollyShot(impactA - 0.02, ROAR0 + 0.25, { pos: add3(W, add3(scale3(toLi, 4.4), add3(scale3(sideW, 1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 1.9]), lens: 21 }, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(sideW, 1.5), [0, 0, 1.2]))), tgt: add3(W, [0, 0, 2.05]), lens: 21 }) },
-    // 吼：黄叛身后偏南贴地仰拍它的正面，它转回来压低身子冲他吼，冲击从嘴里推出来
-    { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: add3(HP, add3(scale3(toHpFromW, 1.7), add3(scale3(roarSide, 1.25), [0, 0, 0.55]))), tgt: add3(W, [0, 0, 2.1]), lens: 18 }, { pos: add3(HP, add3(scale3(toHpFromW, 1.9), add3(scale3(roarSide, 1.3), [0, 0, 0.5]))), tgt: add3(W, [0, 0, 2.2]), lens: 18 }) },
-    // 黄叛：他脸前近景，被吼得往后仰、抬弓挡着，脸都白了
-    //   （他和它只隔 1.6 格，机位放在他南侧偏前，不夹在两人中间）
-    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: add3(hpHead, add3(scale3(toHpFromW, -0.4), add3(scale3(roarSide, 1.35), [0, 0, -0.1]))), tgt: add3(hpHead, [0, 0, -0.05]), lens: 28 }, { pos: add3(hpHead, add3(scale3(toHpFromW, -0.35), add3(scale3(roarSide, 1.25), [0, 0, -0.1]))), tgt: add3(hpHead, [0, 0, -0.08]), lens: 30 }) },
+    // 吼：黄叛东边贴地仰拍它的正面偏左，它冲他吼，冲击从嘴里推出来，黄叛在画右被吹得往后仰
+    { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-860.9, -50.4, 216.3), tgt: G4(-863.6, -48.6, 216.1), lens: 18 }, { pos: G4(-860.8, -50.45, 216.4), tgt: G4(-863.6, -48.5, 216.1), lens: 18 }) },
+    // 黄叛：他东南侧近景，被吼得往后仰、扭脸、抬弓挡着，脸都白了
+    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.75, -49.45, 216.6), tgt: G4(-862.6, -49.4, 215.5), lens: 28 }, { pos: G4(-861.8, -49.45, 216.55), tgt: G4(-862.6, -49.42, 215.5), lens: 30 }) },
   ],
 };
