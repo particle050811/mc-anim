@@ -73,7 +73,8 @@ export const backflipShot = (t0: number, o: { aimDown?: number } = {}): Move => 
       { t: shoot - f(1), pose: { pitch: 172, ...tuck, ...drawPose(1, { aimPitch: elev }, 172), armL: aimArm(172), armR: aimArm(172) - 2 }, ease: 'linear' },
       { t: shoot + f(3), pose: { pitch: 190, armR: aimArm(190) + 20, elbowR: 160, armRYaw: 0, legR: 70, kneeR: 90, legL: 60, kneeL: 100 }, ease: 'snap' },
       { t: t0 + f(40), pose: { pitch: 300, legR: 60, kneeR: 50, legL: 40, kneeL: 60, armR: 120, armRRoll: -40, elbowR: 30, armL: 110, armLRoll: -40, elbowL: 20, twist: 0, headYaw: 0, armLYaw: 0 }, ease: 'inOut' },
-      { t: land, pose: { pitch: 344, ...legsTo(-16, [2, 10.5], [-2, 10.8]), legR: 34, legL: 26, ground: 1 }, ease: 'inOut' },
+      // 前倾写在 legsTo 后面：legsTo 自带 pitch −16，盖在 344 上会让身子倒着转一整圈
+      { t: land, pose: { ...legsTo(-16, [2, 10.5], [-2, 10.8]), pitch: 344, ground: 1 }, ease: 'inOut' },
       { t: land + f(6), pose: { pitch: 328, legR: 72, kneeR: 104, legL: 60, kneeL: 100, armR: 50, armL: 60, headPitch: 30 }, ease: 'snap' },
       { t: land + f(24), pose: { ...poses.rest, pitch: 354 }, ease: 'inOut' },
     ],
