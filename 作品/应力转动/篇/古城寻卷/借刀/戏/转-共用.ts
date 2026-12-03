@@ -302,5 +302,17 @@ export const bodyPinAt = (f: WardenMoveFrame, pin: BodyPin): { p: V3; dir: V3 } 
 /** 监守者动作的落脚（疾冲每一步）换成环境交互：每步压个带细裂纹的浅坑、往后踢土（from～to 秒里的） */
 export const wardenStepsEnv = (m: WardenMove, seed: number, from = -Infinity, to = Infinity): EnvDef[] => {
   const steps = m.events.flatMap((e) => (e.kind === 'footfall' && e.sec >= from && e.sec <= to ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
-  return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, strong: true, seed }] : [];
+  return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, strong: true, by: '监守者', seed }] : [];
+};
+/** 人疾跑的落脚（步态表周期数每过半个一只脚着地）换成环境交互的 steps（配深板岩砖脚步、踢一点土）：t0～t1 秒里的 */
+export const runSteps = (at: (t: number) => V3, gait: ReturnType<typeof gaitTable>, t0: number, t1: number, seed: number): EnvDef[] => {
+  const steps: { t: number; at: V3; dir: V3 }[] = [];
+  const dt = 1 / 240;
+  for (let x = t0 + dt; x <= t1; x += dt) {
+    if (Math.floor(gait.cycles(x) * 2) === Math.floor(gait.cycles(x - dt) * 2)) continue;
+    const d = sub3(at(x + 0.02), at(x - 0.02));
+    if (Math.hypot(d[0], d[1]) < 1e-4) continue;
+    steps.push({ t: x, at: at(x), dir: norm3([d[0], d[1], 0]) });
+  }
+  return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, by: '人', seed }] : [];
 };

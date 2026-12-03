@@ -19,7 +19,7 @@ import { dollyShot } from '../动作/镜头.ts';
 import { full, lobCast, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
 import { bowTip } from './风矢.ts';
-import { bodyPinAt, clearFloor, endFix, flat, forwardOf, gaitTable, kneelSafe, pinToBody, rightOf, runningPose, settle, sprint, tremble, wardenFrameState, wardenStepsEnv, type BodyPin } from './转-共用.ts';
+import { bodyPinAt, clearFloor, endFix, flat, forwardOf, gaitTable, kneelSafe, pinToBody, rightOf, runningPose, runSteps, settle, sprint, tremble, wardenFrameState, wardenStepsEnv, type BodyPin } from './转-共用.ts';
 import type { ArrowState, Beat, BlockPos, BoomDef, BreakDef, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, WardenState } from './类型.ts';
 
 const key = '7-碎盾';
@@ -81,7 +81,8 @@ const turnLiu = wardenTurn({ from: mortarHit.end, startSec: T0.turn0, lookAt: L1
 // 一拳往西南（打飞他那条线照第二版逐格量过的：穿亭子两根柱子、滑出台南边）；巷口东北角是一座矮房（x −866～−864、z 224～228），
 // 它只能从北边（z 222～223 那条空地）冲过来，在巷口东北 3.15 处急刹（离盾心 2.1，拳面正好够得着，不用往前垫）
 const PUNCH_DIR = flat(sub3(L1, G4(-867.26, -51, 224.06)));
-const P1 = add3(L1, scale3(PUNCH_DIR, -3.15));
+// 再往西北让 0.4（巷口东北角那只催发体 (−866, −51, 224) 离它出拳时护在前面的左臂太近）
+const P1 = add3(add3(L1, scale3(PUNCH_DIR, -3.15)), scale3([-PUNCH_DIR[1], PUNCH_DIR[0], 0], -0.4));
 const shieldDir = norm3(sub3(add3(P1, [0, 0, 1.8]), add3(L1, [0, 0, 1.6])));
 const shieldAtP = add3(add3(L1, scale3(flat(shieldDir), 1.05)), [0, 0, 1.45]);
 // 断墙 (−861～−859, 221～222)：冲的方向上从起点量到墙东面（x −858）、最西那截的西面（x −860），肩头在根前 0.9
@@ -103,7 +104,7 @@ const charge = wardenSprint({ ...sprintOpts, lookAt: shieldAtP, shoulder: { from
 const punch = wardenPunch({ from: { p: P1, entityYaw: charge.end.entityYaw }, target: shieldAtP, startSec: charge.t1 - 0.03 });
 const strikeEv = evOf(punch, 'strike');
 // 打完往后跳开一步（跳开：朝向不变）：巷口东北角那座矮房离它左臂不到一格、西边是第二版 6-拆恼鬼 炸的坑（x −870～−867、z 219～223），站回两者中间的空地
-const hopBack = wardenLeap({ from: punch.end, to: G4(-865.5, -51, 222.3), startSec: punch.t1 - 0.12, slam: false, face: 'keep', apex: 0.45, crouchSec: 0.12 });
+const hopBack = wardenLeap({ from: punch.end, to: G4(-865.1, -51, 221.7), startSec: punch.t1 - 0.12, slam: false, face: 'keep', apex: 0.5, crouchSec: 0.12 });
 const P2 = hopBack.end.p;
 const listenLiu = wardenListen({ from: hopBack.end, startSec: hopBack.t1 - 0.05, source: add3(L1, scale3(PUNCH_DIR, 16)), sec: 1.3 });
 const arrowHitStagger = wardenStagger({ from: hopBack.end, startSec: T0.arrowRel[0]! + 0.2, kind: 'arrow', source: HL, strength: 0.6 });
@@ -192,7 +193,7 @@ export const huangPanAt = (a: number): HuangPanState => {
     // 刹住、回头：它已经在头顶上了
     const k = smoothstep01(win(a, hpDash.t1, hpDash.t1 + 0.2));
     const yaw = lerp(yawFromTo(HP9, R1), nearAngle(yawFromTo(HP9, R1), yawFromTo(R1, W9)), k);
-    return { pose: ({ ...placePose(mixJoints(full(poses.dash), full(poses.tense), k), p, yaw), headPitch: 20 + 25 * k, ground: 1 }), bowPull: 0 };
+    return { pose: kneelSafe((w) => ({ ...placePose(mixJoints(full(poses.dash), full(poses.tense), lerp(k, 1, w)), p, yaw), headPitch: 20 + 25 * k, ground: 1 }), '黄叛'), bowPull: 0 };
   }
   const diveYaw = yawFromTo(R1, D1);
   if (a < t.hpDiveEnd) {
@@ -320,10 +321,10 @@ export const liuAt = (a: number): LiuState => {
   if (a < t.rocket) {
     // 杖往脚下一指
     const aim = smoothstep01(win(a, liuRun2.t1, t.rocket - 0.04));
-    return { pose: (placePose(mixJoints(full(poses.tense), full(poses.castDown), aim), AS, yawFromTo(AS, LL))) };
+    return { pose: kneelSafe((w) => placePose(mixJoints(full(poses.tense), full(poses.castDown), aim * (1 - w)), AS, yawFromTo(AS, LL)), '刘心忠') };
   }
   if (a < t.rocketLand) return { pose: clearFloor(({ ...placePose(a < t.rocket + 0.2 ? poses.flail : poses.airSpread, p, yawFromTo(AS, LL)), ground: 0, pitch: -20 }), '刘心忠', AS[2]), hurt: a < t.rocket + 0.15 };
-  if (a < t.blast + 0.01) return { pose: a < t.rocketLand + 0.04 ? liuCrouch(LL, yawFromTo(LL, P2), 0) : (placePose(poses.castDown, LL, yawFromTo(LL, P2))) };
+  if (a < t.blast + 0.01) return { pose: a < t.rocketLand + 0.04 ? liuCrouch(LL, yawFromTo(LL, P2), 0) : kneelSafe((w) => placePose(mixJoints(full(poses.castDown), full(poses.tense), w), LL, yawFromTo(LL, P2)), '刘心忠') };
   if (a < t.topLand + 0.05) return { pose: clearFloor(({ ...placePose(poses.tuck, p, yawFromTo(LL, endFix.liu)), ground: 0 }), '刘心忠', LL[2]), hurt: a < t.blast + 0.2 };
   const up = smoothstep01(win(a, t.topLand + 0.05, t.topLand + 0.6));
   return { pose: { ...liuCrouch(endFix.liu, yawFromTo(endFix.liu, P2), up), headPitch: -26 } };
@@ -415,7 +416,9 @@ const booms: BoomDef[] = [{ t: t.boom, fire: t.fire, origin: boomOrigin, target:
 // 贴地再宽的一个（断墙脚、它跟前的催发体离冲的线 1.1，胶囊边按格抖 ±0.5，放到 1.9 才碎得稳）。撞上那一下的烟尘、裂纹、震屏在 env 的 wall
 const cruise0 = charge.t0 + 0.1 + 0.15;
 const cruise1 = charge.t1;
-const chargeRoute = { from: charge.at(cruise0).p, to: charge.at(cruise1).p, t0: cruise0, t1: cruise1 };
+// 疾冲的根两步之间腾空（上下起伏），胶囊按地面高放（截面的底在脚底）
+const onFloor = (p: V3): V3 => [p[0], p[1], S1[2]];
+const chargeRoute = { from: onFloor(charge.at(cruise0).p), to: onFloor(charge.at(cruise1).p), t0: cruise0, t1: cruise1 };
 const kbRoute = (s0: number, s1: number, radius: number, height: number) => ({ from: kbAt(s0), to: kbAt(s1), t0: kbTimeAt(s0), t1: kbTimeAt(s1), radius, height });
 const ramEv = evOf(charge, 'ram');
 const hits: HitEvent[] = [
@@ -438,14 +441,18 @@ const hits: HitEvent[] = [
 const breaks: BreakDef[] = [
   // 落地右脚正踩在 (−853, −51, 219) 那只感测体上：一脚踩碎
   { t: landEv.sec, kind: 'sphere', center: G4(-852.5, -50.5, 219.5), radius: 0.55, seed: 1001, smoke: 0.4, maxDebris: 10 },
+  // 肩头撞上断墙那一下整截崩开（断墙 x −861～−859、z 221～222、两格高；冲撞胶囊擦着它西南角过去，碎不干净）
+  { t: ramEv.sec, kind: 'sphere', center: G4(-860.0, -50.5, 221.6), radius: 1.7, seed: 1014, smoke: 0.8, maxDebris: 30 },
   // 一路撞过去：断墙、脚下凸起的幽匿块、它跟前那只催发体（肩撞时上身压低、往前探，胶囊多提前 0.04 秒）
-  chargeBreaks({ ...chargeRoute, radius: 1.25, height: 3.4 }, { seed: 1002, smoke: 0.9, maxDebris: 40, leadSec: 0.04 }),
-  chargeBreaks({ ...chargeRoute, radius: 1.9, height: 1.6 }, { seed: 1012, smoke: 0.5, maxDebris: 24 }),
+  chargeBreaks({ ...chargeRoute, radius: 1.25, height: 3.4 }, { seed: 1002, smoke: 0.9, maxDebris: 40, leadSec: 0.06 }),
+  chargeBreaks({ ...chargeRoute, radius: 1.9, height: 1.6 }, { seed: 1012, smoke: 0.5, maxDebris: 24, leadSec: 0.04 }),
   // 刘心忠翻滚着撞断亭子的柱子、滑过去铲掉感测体、撞断另一根柱子的根
   chargeBreaks(kbRoute(8.0, KB_LAND, 0.5, 1.6), { seed: 1003, smoke: 0.8, maxDebris: 26 }),
   chargeBreaks(kbRoute(KB_LAND, 16.3, 0.8, 2.4), { seed: 1013, smoke: 0.6, maxDebris: 18, leadSec: 0.08 }), // 头朝前趴着滑，头在脚前 1.2 米；胶囊放大，边缘按格抖也碎得到柱子 −49 那格
 ];
 
+// 两个追兵疾跑的落脚（配深板岩砖脚步、踢土；李樱轻功，落在羊毛上没声）
+env.push(...runSteps(hpDash.at, hpGait1, hpDash.t0, hpDash.t1, 2101), ...runSteps(hpRun2.at, hpGait2, hpRun2.t0, hpRun2.t1, 2102), ...runSteps(liuRun.at, liuGait, liuRun.t0, liuRun.t1, 2103), ...runSteps(liuRun2.at, liuGait2, liuRun2.t0, liuRun2.t1, 2104));
 export const times = { ...t, hpLedge, endA, mortarHits: MORTAR_HITS };
 
 // ---------- 镜头 ----------
