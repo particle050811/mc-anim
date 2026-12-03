@@ -1,4 +1,4 @@
-// 监守者疾冲：着地时压在地上的那条棱不动（脚不滑）、腿的方盒任何一角不进地、全速到 18 格/秒、落脚事件和画出来的脚对得上；急停停在路尽头。
+// 监守者疾冲：着地时压在地上的那条棱不动（脚不滑）、腿的方盒任何一角不进地、手臂不擦地（肩撞换进换出也算）、全速到 18 格/秒、落脚事件和画出来的脚对得上；急停停在路尽头。
 import { describe, expect, it } from 'vitest';
 import type { V3 } from '@engine/core/坐标.ts';
 import { WARDEN_REST, wardenPartMatrices, wardenPointOn, type WardenPlacement } from './监守者骨架.ts';
@@ -84,5 +84,20 @@ describe('监守者疾冲', () => {
     for (let t = stop.t0; t <= stop.t1; t += 1 / 240) for (const c of legCorners(stop, t)) worst = Math.min(worst, c.p[2] - groundZ);
     expect(worst).toBeGreaterThan(-0.003);
     expect(moveSpeedAt(stop, stop.t1 - 0.05)).toBeLessThan(0.5);
+  });
+  it('跑、急停、肩撞（压肩、撞上东西、松开）的时候手臂方盒离地都在 5 厘米以上', () => {
+    const ram = wardenSprint({ path: straight, startSec: 0, speed: 18, shoulder: { from: 0.9, to: 1.7 }, bumps: [{ sec: 1.3 }] });
+    const stop = wardenSprint({ path: straight, startSec: 0, speed: 18, stop: 'skid' });
+    for (const m of [run, stop, ram]) {
+      let worst = Infinity;
+      for (let t = m.t0; t <= m.t1; t += 1 / 240) {
+        const mats = wardenPartMatrices(m.at(t) as WardenPlacement);
+        for (const part of ['right_arm', 'left_arm'] as const) {
+          const c = WARDEN_REST[part].cubes[0]!;
+          for (let i = 0; i < 8; i++) worst = Math.min(worst, wardenPointOn(mats, part, [c.from[0] + (i & 1 ? c.size[0] : 0), c.from[1] + (i & 2 ? c.size[1] : 0), c.from[2] + (i & 4 ? c.size[2] : 0)])[2] - groundZ);
+        }
+      }
+      expect(worst, m.name).toBeGreaterThan(0.05);
+    }
   });
 });

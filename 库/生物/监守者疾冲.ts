@@ -378,7 +378,10 @@ export const wardenSprint = (o: SprintOptions): WardenMove => {
       left_tendril: { rot: [-5 * kRun * ph, -26 * kRun, -10 + flick - 12 * jolt] },
     };
     const sw = shoulderW(t);
-    const upper = sw > 0 ? lerpLayers(run, sumLayers(shoulderPose, { body: { rot: [crunch + 10 * jolt, 0, 0] }, head: { rot: [nod - 12 * jolt, look, 0] } }), sw) : run;
+    // 手臂比身子先换进、晚换出（权重 sw^0.3）：身子弓着、肩低的时候手臂要是摆过竖直，拳头会擦进地里（和身子一起换时拳头擦进地 3 厘米，这样离地还有 12 厘米）
+    const ram = sw > 0 ? sumLayers(shoulderPose, { body: { rot: [crunch + 10 * jolt, 0, 0] }, head: { rot: [nod - 12 * jolt, look, 0] } }) : undefined;
+    const ramArms = ram ? lerpLayers(run, ram, sw ** 0.3) : undefined;
+    const upper = ram && ramArms ? { ...lerpLayers(run, ram, sw), right_arm: ramArms.right_arm, left_arm: ramArms.left_arm } : run;
     // 腿：着地的照算出来的角度；摆着的脚底要擦地了就把腿缩一点
     const legLayer: WardenLayer = {};
     for (const f of ['right', 'left'] as const) {
