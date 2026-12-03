@@ -16,7 +16,7 @@ const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
     case 'steps':
       return footstepsFx({ steps: e.steps.map((s) => ({ sec: storyOf(seg, s.t), at: s.at, dir: s.dir })), strong: e.strong, seed: e.seed });
     case 'wall':
-      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, seed: e.seed });
+      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, seed: e.seed, clip: e.clip });
     case 'smash':
       return groundSmash({ sec, at: e.at, radius: e.radius, strength: e.strength, seed: e.seed });
   }

@@ -82,14 +82,21 @@ export type HitEvent = {
   /** parry：这一下招架闪光的大小倍数（默认 1 = 夜幕原版半边长 1.85） */
   parryScale?: number;
   /** 只管这一下的打中画法（打击.ts 走 planHitBurst 的那几种认，不给照档、照种类）：反色帧序列（一帧一个）、屏幕裂纹留几秒、暗红碎块 */
-  look?: { invertFrames?: readonly ('invert' | 'threshold')[]; cracksSec?: number; debris?: boolean };
+  look?: { invertFrames?: readonly ('invert' | 'threshold')[]; cracksSec?: number; debris?: boolean; /** 这一下的灯：亮度倍数、照多远、褪多快（同 打中计划.ts） */ light?: { scale?: number; distance?: number; decaySec?: number }; /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */ smoke?: boolean };
 };
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
 /** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
-type BreakLook = { maxDebris?: number };
+type BreakLook = {
+  maxDebris?: number;
+  /** 小碎渣几块、碎块初速度（格/秒）、大碎块落地多快再碎成渣，同 库/特效/方块崩碎计划.ts 的 chips、push、spread、lift、shatter；不给照各形状默认。
+   *  碎渣糊住主体的那一下给小一点（7-碎盾 肩撞断墙） */
+  chips?: number;
+  fling?: { push?: number; spread?: number; lift?: number };
+  shatter?: number;
+};
 /** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
  *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
 export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number };
@@ -127,7 +134,7 @@ export type KnockbackDef = { path: KnockbackPath; seed: number };
 export type EnvDef =
   | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
   | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
-  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number }
+  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean }
   | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };

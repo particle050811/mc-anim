@@ -105,7 +105,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false } : {}), ...h.look });
     fx = { burst, shocks: burst.shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
-    const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed });
+    const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed, ...(h.look?.smoke === false ? { smoke: false } : {}) });
     fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };
   } else {
     // 音爆打到：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）
