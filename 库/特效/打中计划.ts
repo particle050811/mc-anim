@@ -52,7 +52,7 @@ type KindStyle = {
   rays: number;
 };
 // 暗红碎块：原片 0:43.5 刀砍在人身上那一蓬；幽匿青：监守者身上；拳脚打人碎块多、火星少
-const DAMAGE = ['#5c0707', '#7c0d0d', '#9a1414', '#b01e1e'] as const;
+const DAMAGE = ['#420505', '#5e0a0a', '#781010', '#931818'] as const;
 const SCULK = ['#062b30', '#0b4047', '#0f5a61', '#1c7f86'] as const;
 const STYLES: Record<HitBurstKind, KindStyle> = {
   blade: { core: '#ffffff', halo: '#cfe6ff', light: '#d8e8ff', palette: 'steel', sparks: 0.8, spread: 55, speed: 1, debris: DAMAGE, debrisCount: 1, smoke: 0, rays: 6 },
@@ -90,10 +90,10 @@ type TierParams = {
 };
 // 每档：火星颗数、核心闪光半宽（格）和停几帧、光晕、灯（three 点光源亮度、照多远、褪多快）、冲击环、火星速度和寿命、碎块、poof、建议的震屏和打击停顿（Linker 打戏 skill：轻 4～6、中 8～12、重 15～20 帧，这里取偏短的一头）
 export const TIERS: Record<HitTier, TierParams> = {
-  light: { sparks: 120, flash: 0.13, flashFrames: 1, halo: 0.55, haloSec: 0.12, light: 6, lightDist: 7, lightDecay: 0.07, shock: 1.4, shockStrength: 1.2, rim: 0.22, speed: [6, 26], life: [0.2, 0.55], debris: 10, smoke: 3, shake: 0.003, shakeSec: 0.06, stopFrames: 3, screen: 0.09, shockScreen: 0.2 },
-  medium: { sparks: 260, flash: 0.2, flashFrames: 2, halo: 0.85, haloSec: 0.16, light: 13, lightDist: 9, lightDecay: 0.1, shock: 2.4, shockStrength: 1.3, rim: 0.3, speed: [7, 34], life: [0.25, 0.75], debris: 22, smoke: 6, shake: 0.006, shakeSec: 0.12, stopFrames: 6, screen: 0.13, shockScreen: 0.28 },
-  heavy: { sparks: 450, flash: 0.3, flashFrames: 2, halo: 1.3, haloSec: 0.2, light: 26, lightDist: 12, lightDecay: 0.14, shock: 3.8, shockStrength: 1.45, rim: 0.38, speed: [8, 42], life: [0.3, 0.95], debris: 36, smoke: 10, shake: 0.012, shakeSec: 0.3, stopFrames: 10, screen: 0.17, shockScreen: 0.38 },
-  finisher: { sparks: 800, flash: 0.48, flashFrames: 3, halo: 2.1, haloSec: 0.28, light: 55, lightDist: 18, lightDecay: 0.2, shock: 6.8, shockStrength: 1.6, rim: 0.5, speed: [10, 55], life: [0.35, 1.2], debris: 60, smoke: 18, shake: 0.022, shakeSec: 0.5, stopFrames: 16, screen: 0.24, shockScreen: 0.55 },
+  light: { sparks: 120, flash: 0.13, flashFrames: 1, halo: 0.55, haloSec: 0.12, light: 6, lightDist: 7, lightDecay: 0.07, shock: 1.4, shockStrength: 1.2, rim: 0.22, speed: [6, 26], life: [0.2, 0.55], debris: 30, smoke: 3, shake: 0.003, shakeSec: 0.06, stopFrames: 3, screen: 0.09, shockScreen: 0.2 },
+  medium: { sparks: 260, flash: 0.2, flashFrames: 2, halo: 0.85, haloSec: 0.16, light: 13, lightDist: 9, lightDecay: 0.1, shock: 2.4, shockStrength: 1.3, rim: 0.3, speed: [7, 34], life: [0.25, 0.75], debris: 90, smoke: 6, shake: 0.006, shakeSec: 0.12, stopFrames: 6, screen: 0.13, shockScreen: 0.28 },
+  heavy: { sparks: 450, flash: 0.3, flashFrames: 2, halo: 1.3, haloSec: 0.2, light: 26, lightDist: 12, lightDecay: 0.14, shock: 3.8, shockStrength: 1.45, rim: 0.38, speed: [8, 42], life: [0.3, 0.95], debris: 170, smoke: 10, shake: 0.012, shakeSec: 0.3, stopFrames: 10, screen: 0.17, shockScreen: 0.38 },
+  finisher: { sparks: 800, flash: 0.48, flashFrames: 3, halo: 2.1, haloSec: 0.28, light: 55, lightDist: 18, lightDecay: 0.2, shock: 6.8, shockStrength: 1.6, rim: 0.5, speed: [10, 55], life: [0.35, 1.2], debris: 320, smoke: 18, shake: 0.022, shakeSec: 0.5, stopFrames: 16, screen: 0.24, shockScreen: 0.55 },
 };
 
 export const tierOf = (strength: number): HitTier => (strength < 0.8 ? 'light' : strength < 1.5 ? 'medium' : strength < 2.5 ? 'heavy' : 'finisher');
@@ -187,25 +187,29 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
       seed: seed * 31 + 2,
     },
   ];
-  // 重档、终结再撒一把慢慢飘的光点（原片 0:48.8 炸开以后满屏飘着的金色亮点）：慢、几乎不受重力、活 1～2 秒
+  // 重档、终结再撒一把慢慢飘的光点（原片 0:48.7～48.9 炸开以后满屏飘着的金色亮点，大小不一、0.3 秒后还亮着）：慢、几乎不受重力、活 1～2.6 秒；
+  // 小的一大把、大的一小把（大的颜色暗一点、几乎不拖尾，像焦外的光斑）
   if (tier === 'heavy' || tier === 'finisher') {
-    sparks.push({
+    const fin = tier === 'finisher';
+    const n = S.sparks * (o.sparkScale ?? 1);
+    const mote = (count: number, speed: number, life: number, width: number, heat: number, shutter: number, salt: number): SparkEmitter => ({
       sec: o.sec,
       at: o.at,
-      count: Math.round((tier === 'finisher' ? 160 : 60) * S.sparks * (o.sparkScale ?? 1)),
+      count: Math.round(count * n),
       dir: main,
-      spread: 120,
+      spread: 130,
       focus: 0,
-      speed: [1.5, tier === 'finisher' ? 9 : 6],
+      speed: [1.5, speed],
       drag: 2.2,
-      gravity: 1.2,
-      life: [0.8, tier === 'finisher' ? 2.2 : 1.6],
-      width: 0.022,
-      heat: 0.85,
-      shutter: 1 / 120,
+      gravity: 1,
+      life: [0.9, life],
+      width,
+      heat,
+      shutter,
       palette: S.palette,
-      seed: seed * 31 + 6,
+      seed: seed * 31 + salt,
     });
+    sparks.push(mote(fin ? 260 : 110, fin ? 12 : 8, fin ? 2.6 : 1.9, 0.026, 0.85, 1 / 120, 6), mote(fin ? 50 : 20, fin ? 7 : 5, fin ? 2.2 : 1.6, 0.05, 0.72, 1 / 400, 7));
   }
   const debrisCount = Math.round(T.debris * S.debrisCount * k);
   const debris =
@@ -216,19 +220,19 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
             at: o.at,
             count: debrisCount,
             dir: vNorm(vMad(dir, normal, 0.25)),
-            spread: 48,
-            focus: 0.2,
-            speed: [2.5 * k, (tier === 'finisher' ? 15 : tier === 'heavy' ? 11 : 8) * k] as const,
-            drag: 0.8,
-            gravity: 22,
+            spread: 42,
+            focus: 0.35,
+            speed: [3 * k, (tier === 'finisher' ? 19 : tier === 'heavy' ? 14 : 10) * k] as const,
+            drag: 0.55,
+            gravity: 12,
             ground: o.ground,
             bounce: 0.3,
-            life: [0.9, 1.6] as const,
+            life: [1.3, 2.4] as const,
             ember: [0.5, 1.1] as const,
             seed: seed * 31 + 3,
           },
           colors: S.debris,
-          size: [0.035, tier === 'light' ? 0.08 : 0.12] as const,
+          size: [0.03, tier === 'light' ? 0.07 : 0.1] as const,
         }
       : undefined;
   const tick0 = (o.sec - START_EPS) * 20;
@@ -252,7 +256,8 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
     },
   ];
   if (tier === 'heavy' || tier === 'finisher') shocks.push({ at: o.at, sec: o.sec + 0.05, radius: T.shock * k * 1.6, ringSec: 0.4, strength: 0.75, chroma: 0.14, rim: T.rim * 0.4, rimColor: halo, maxScreen: T.shockScreen * 1.6 });
-  const invert = (o.invert ?? tier === 'finisher') ? { sec: o.sec + 1 / 60, frames: ['invert', 'invert', 'threshold'] as const, threshold: 0.3 } : undefined;
+  // 反色帧：原片 11:26.13～26.27 是 30 帧片里连着 5 帧黑白、差不多每帧翻一次黑白；我们 60 帧，两帧一翻、翻三次（0.1 秒）
+  const invert = (o.invert ?? tier === 'finisher') ? { sec: o.sec + 1 / 60, frames: ['invert', 'invert', 'threshold', 'threshold', 'invert', 'invert'] as const, threshold: 0.3 } : undefined;
   const cracks = (o.cracks ?? tier === 'finisher') ? { sec: o.sec, seed: seed * 31 + 5, durationSec: 0.6, scale: k } : undefined;
   const light = {
     at: vMad(o.at, normal, 0.5),
@@ -317,8 +322,8 @@ export const withExtras = (p: HitBurstPlan, sparks: readonly SparkEmitter[], str
 export type ViewAxes = { right: V3; up: V3; eye?: V3; forward?: V3; tanHalf?: number };
 
 // 贴脸的镜头（正片里刀磕箭离镜头不到 1 格）：按世界尺寸画的闪光、光晕会糊满整屏，所以按画面高封顶——
-// 闪光、光晕、星芒整组按 flash.maxScreen 一起缩；火星、余烬半径最多占画面高的 0.5%，亮线 1.2%（贴着镜头飞过的不糊成一大团）。远镜头不放大，照透视
-const SPARK_SCREEN = 0.005;
+// 闪光、光晕、星芒整组按 flash.maxScreen 一起缩；火星、余烬、光点半径最多占画面高的 0.7%，亮线 1.2%（贴着镜头飞过的不糊成一大团）。远镜头不放大，照透视
+const SPARK_SCREEN = 0.007;
 const STREAK_SCREEN = 0.012;
 /** 这一点所在深度上画面有多高（格）；不知道镜头就不封顶 */
 const screenHeightAt = (view: ViewAxes | undefined, at: V3) =>

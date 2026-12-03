@@ -31,12 +31,12 @@ describe('打中计划', () => {
     expect(hitBurstLights(p, 2.2)[0]!.intensity).toBeLessThan(l0 * 0.3);
     expect(hitBurstGlows(p, p.end)).toEqual([]);
   });
-  it('反色帧只有终结档（或点名要），从命中后一帧起 +1、+2 反色，+3 门槛，+4 恢复', () => {
+  it('反色帧只有终结档（或点名要），从命中后一帧起两帧一翻：+1、+2 反色，+3、+4 门槛，+5、+6 反色，+7 恢复', () => {
     expect(planHitBurst({ ...base, strength: 2 }).invert).toBeUndefined();
     expect(planHitBurst({ ...base, strength: 2, invert: true }).invert).toBeDefined();
     const p = planHitBurst({ ...base, strength: 3 });
     const at = (f: number) => invertFrameAt([p], 2 + f / 60)?.mode ?? null;
-    expect([0, 1, 2, 3, 4].map(at)).toEqual([null, 'invert', 'invert', 'threshold', null]);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(at)).toEqual([null, 'invert', 'invert', 'threshold', 'threshold', 'invert', 'invert', null]);
     expect(p.cracks).toBeDefined();
   });
   it('同一组参数算两遍一样；加几股火星、亮线以后画得更久', () => {
@@ -46,7 +46,7 @@ describe('打中计划', () => {
     expect(q.end).toBeGreaterThan(p.end);
     expect(hitBurstGlows(q, 2).length).toBeGreaterThan(hitBurstGlows(p, 2).length);
   });
-  it('贴脸的镜头：光晕半径封在画面高的 maxScreen 以内、火星半径不过 0.5%；远镜头照世界尺寸不缩', () => {
+  it('贴脸的镜头：光晕半径封在画面高的 maxScreen 以内、火星半径不过 0.7%；远镜头照世界尺寸不缩', () => {
     const p = planHitBurst({ ...base, strength: 2 });
     const viewAt = (d: number): ViewAxes => ({ right: [0, 1, 0], up: [0, 0, 1], eye: [d, 0, 1.2], forward: [-1, 0, 0], tanHalf: 0.34 });
     const near = viewAt(0.8);
@@ -58,7 +58,7 @@ describe('打中计划', () => {
     const sparks = hitBurstGlows(p, 2.1, near).filter((g) => g.b !== undefined); // 星芒 0.07 秒就收了，这时带两头的都是火星
     for (const g of sparks) {
       const depth = Math.min(...[g.a, g.b!].map((q) => Math.max(0.05, 0.8 - q[0])));
-      expect(g.w).toBeLessThanOrEqual(0.005 * 2 * depth * 0.34 + 1e-9);
+      expect(g.w).toBeLessThanOrEqual(0.007 * 2 * depth * 0.34 + 1e-9);
     }
   });
 });
