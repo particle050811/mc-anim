@@ -136,7 +136,7 @@ export const swordGlows = (s: SummonedSwords, sec: number): GlowItem[] => {
   states.forEach((st) => {
     const tip = vAddScaled(st.at, st.dir, SS_TIP * st.scale * 0.98);
     const guard = vAddScaled(st.at, st.dir, -0.35 * st.scale);
-    out.push(...glowLine(guard, tip, 0.008 * st.scale, SA_COLORS.rim, 0.3 * st.alpha, 3, 0.16));
+    out.push(...glowLine(guard, tip, 0.006 * st.scale, SA_COLORS.rim, 0.2 * st.alpha, 3, 0.12));
     if (st.phase === 'fly') {
       const tail = vAddScaled(st.at, st.dir, -SS_POMMEL);
       out.push(...glowLine(vAddScaled(tail, st.dir, -2.8), tail, 0.03, SA_COLORS.body, 0.45, 2.5, 0.35));
