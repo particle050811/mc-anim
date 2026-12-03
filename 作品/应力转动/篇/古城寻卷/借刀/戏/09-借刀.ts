@@ -3,7 +3,7 @@
 //   它转回去冲黄叛吼：一圈冲击从嘴里推出去，两个追兵被吹得往后仰。没有台词。接 7-碎盾（它跳起来砸黄叛）。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { aimDirection, pointAt } from '@库/角色/着地.ts';
+import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { wardenChain, yawToward } from '@库/生物/监守者动作.ts';
 import { wardenChestPoint } from '@库/生物/监守者骨架.ts';
@@ -189,12 +189,10 @@ const liPose = (a: number): FigurePose => {
   return { ...pose, headYaw: (pose.headYaw ?? 0) + 50 * glance };
 };
 export const liYingAt = (a: number): LiYingState => ({ pose: liPose(a), blade: liBlade(a), trail: [{ start: hitA - 0.06, end: deflect.cancel }] });
-// 弹那一刀的月牙（拔刀剑剑技的斩击弧）：刀尖扫过的三点定一道弧。刀尖 = 握持点沿刀身方向 1.24 格（库/特效/夜幕刀光/刀光拖尾.tsx 的 21.2 像素）；
-// 库/特效/拔刀剑剑技/刀位.ts 的 bladePoints 引 骨架.tsx，anim still 在 Node 里载戏时读不了 .tsx，用不了
+// 弹那一刀的月牙（拔刀剑剑技的斩击弧）：刀尖扫过的三点定一道弧，刀尖照 库/特效/拔刀剑剑技/刀位.ts 的 bladePoints（同画面上那把刀，算了刀身的弯）
 const bladeTip = (a: number): V3 => {
-  const pose = liPose(a);
   const aim = liBlade(a);
-  return add3(pointAt(pose, 'handR'), scale3(aimDirection(pose, aim.angle ?? 0, aim.side ?? 0), (21.2 * 1.875) / 32));
+  return bladePoints(liPose(a), { angle: aim.angle ?? 0, side: aim.side ?? 0 }).tip;
 };
 const SWEEP0 = hitA - 3 / 60;
 const SWEEP1 = hitA + 2 / 60;
