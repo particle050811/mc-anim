@@ -2,10 +2,10 @@
 //   三连斩前两刀黄叛拿弓身挡、一下一下被推开，第三刀砍上刘心忠隔空张开的护盾（裂），第四刀紧跟、整面碎，黄叛被碎盾掀飞。他扑向刘心忠，刘心忠往脚下一炮把自己崩上天，
 //   最高点甩出两发追踪炮，他从两发中间穿过去，两发在他身后撞在一起炸开。乱战：黄叛踩墙蹿上北墙东段边走边射，刘心忠落在第四声那对感测体、尖啸体旁边，他一块羊毛一块羊毛折线穿插；
 //   拉满：黄叛跳上一根垛柱、鼓风机起转拉满风矢，他落在北墙门洞前那块羊毛上，手按刀柄，往刘心忠脚边那只感测体一瞟。
-// 整段在第三声的 10 秒冷却里（故事秒 39.16 → 49.16）：炸、踩、落地只亮感测体；刘心忠落地以后不再挪脚（冷却一过，他一动第四声就先叫了）。纯函数。
+// 整段在第三声的 10 秒冷却里（故事秒 39.59 → 49.59）：炸、踩、落地只亮感测体；刘心忠落地以后不再挪脚（冷却一过，他一动第四声就先叫了）。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
+import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, parryFlick, placePose, poses, roundhouseKick, sheathed, slashDown, slashHorizontal, slashRising, type BladeAim } from '../动作/姿势库.ts';
@@ -546,7 +546,9 @@ const woolGoneList = [
 /** 到本段为止放着的羊毛（故事秒） */
 export const woolSpans06 = woolSpans(key, stops, woolPlaced, woolGoneList, b5.woolSpans05);
 
-// ---------- 振动（照原版，承-走位.ts；全在第三声的冷却里：只亮感测体）：脚步、落地按 env 的逐步落脚，踩在羊毛上的不出 ----------
+// ---------- 振动（照原版，承-走位.ts；全在第三声的冷却里：只亮感测体）：脚步、落地按 env 的逐步落脚，踩在羊毛上的不出。
+// 黄叛在西边墙洞里炸出碎块、出洞那一步（x −905 以西）：到西边 x −915 那几只感测体的线都被墙里的灰羊毛挡着，别的感测体又不在 8 格里（核对脚本拿方块数据推的），戏里不算 ----------
+const inWestWall = (at: V3) => toGame4(at)[0] < -905;
 const vibSources = [
   { t: BURST, at: H3, byPlayer: true, what: '黄叛炸出碎块' },
   ...env.flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ t: st.t, at: st.at, byPlayer: true, what: '脚步', onBlock: true })) : e.kind === 'landing' ? [{ t: e.t, at: e.at, byPlayer: true, what: '落地', onBlock: true }] : [])),
@@ -563,7 +565,7 @@ const vibSources = [
 ];
 /** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
 export const vibrationSources = vibSources;
-const vib = segmentVibrations(key, stops, vibSources, b5.vibState, woolAtOf(woolSpans06));
+const vib = segmentVibrations(key, stops, vibSources.filter((s) => !inWestWall(s.at)), b5.vibState, woolAtOf(woolSpans06));
 export const vibState = vib.state;
 if (vib.shriekStories.length) throw new Error(`6-迫击炮：整段在冷却里，不该叫，算出来 ${JSON.stringify(vib.shriekStories)}`);
 if (liuPos(SEC) !== LIU_PLANT) throw new Error('6-迫击炮：刘心忠段尾得站在感测体旁');
