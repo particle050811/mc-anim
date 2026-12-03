@@ -521,7 +521,7 @@ export const beat: Beat = {
     // 李樱：北墙根贴地，他从羊毛上跳下来，落在一块新冒出来的羊毛上，一点头又蹿出去往西（接：人物动作：跳着走的步子）
     { name: '李樱', t0: t.liLeave + 0.16, t1: t.liLeave + 0.98, cam: (a) => ({ pos: G4(-887.5, -50.2, 220.8), tgt: up(liMove.at(a), 0.8), lens: 22 }) },
     // 冷箭：黄叛右肩后头（墙沿上往南看），一箭一箭扎在它背上；它转过身来
-    { name: '冷箭', t0: t.liLeave + 0.98, t1: t.wTurnHp + 0.1, cam: dollyShot(t.liLeave + 0.98, t.wTurnHp + 0.1, { pos: G4(-867.9, -46.75, 211.35), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-867.92, -46.7, 211.3), tgt: up(P2, 1.9), lens: 26 }) },
+    { name: '冷箭', t0: t.liLeave + 0.98, t1: t.wTurnHp + 0.1, cam: dollyShot(t.liLeave + 0.98, t.wTurnHp + 0.1, { pos: G4(-867.15, -46.55, 211.4), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-867.17, -46.5, 211.35), tgt: up(P2, 1.9), lens: 26 }) },
     // 蓄爆：音爆那条线的东侧高处（看得过墙沿的垛口），它和墙沿上的黄叛同框，胸口越来越亮，碎渣往它身上吸；黄叛僵在线上
     { name: '蓄爆', t0: t.wTurnHp + 0.1, t1: t.rocket - 0.05, cam: dollyShot(t.wTurnHp + 0.1, t.rocket, { pos: G4(-856.5, -45.6, 216.6), tgt: G4(-866.7, -48.3, 217.0), lens: 18 }, { pos: G4(-857.0, -45.5, 216.4), tgt: G4(-866.7, -48.2, 216.8), lens: 19 }) },
     // 火箭跳：巷子南口，刘心忠往脚下砸一炮把自己崩起来，镜头在他东边身后跟着他顺着巷子往北扑

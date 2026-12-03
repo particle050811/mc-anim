@@ -189,7 +189,8 @@ const liPose = (a: number): FigurePose => {
   return { ...pose, headYaw: (pose.headYaw ?? 0) + 50 * glance };
 };
 export const liYingAt = (a: number): LiYingState => ({ pose: liPose(a), blade: liBlade(a), trail: [{ start: hitA - 0.06, end: deflect.cancel }] });
-// 弹那一刀的月牙（拔刀剑剑技的斩击弧）：刀尖扫过的三点定一道弧。刀尖 = 握持点沿刀身方向 1.24 格（库/特效/夜幕刀光/刀光拖尾.tsx 的 21.2 像素）
+// 弹那一刀的月牙（拔刀剑剑技的斩击弧）：刀尖扫过的三点定一道弧。刀尖 = 握持点沿刀身方向 1.24 格（库/特效/夜幕刀光/刀光拖尾.tsx 的 21.2 像素）；
+// 库/特效/拔刀剑剑技/刀位.ts 的 bladePoints 引 骨架.tsx，anim still 在 Node 里载戏时读不了 .tsx，用不了
 const bladeTip = (a: number): V3 => {
   const pose = liPose(a);
   const aim = liBlade(a);
@@ -243,8 +244,8 @@ export const beat: Beat = {
   ],
   damage: [{ t: impactA + 0.05, amount: damage, at: add3(W, [0, 0, 2.9]) }],
   shots: [
-    // 咬牙：黄叛西北侧（北墙根下）近景，它弯着的头压在画左，他眼珠转向李樱（转向镜头这边），慢慢把弓抬起来
-    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-863.98, -49.2, 215.6), tgt: G4(-862.75, -49.42, 216.55), lens: 24 }, { pos: G4(-863.85, -49.22, 215.68), tgt: G4(-862.75, -49.42, 216.55), lens: 26 }) },
+    // 咬牙：黄叛西北侧（北墙根下）脸部近景，它弯着的头压在画右，他眼珠转向李樱（转向镜头这边），慢慢把弓抬起来
+    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-864.1, -49.25, 215.45), tgt: G4(-862.6, -49.38, 216.4), lens: 32 }, { pos: G4(-864.0, -49.26, 215.5), tgt: G4(-862.6, -49.38, 216.4), lens: 36 }) },
     // 转头：黄叛身后东边稍高处，弓弦一响它一激灵、头扭过来对着那张弓（正对镜头）
     { name: '转头', t0: PULL0, t1: REL, cam: dollyShot(PULL0, REL, { pos: G4(-859.5, -48.3, 216.85), tgt: G4(-862.9, -48.75, 217.05), lens: 22 }, { pos: G4(-859.65, -48.3, 216.85), tgt: G4(-863.0, -48.7, 217.05), lens: 23 }) },
     // 弹：李樱南侧近景，箭从画右飞来，他拔刀横着一弹
@@ -254,7 +255,7 @@ export const beat: Beat = {
     // 中：它正面（李樱那一侧）中景，箭扎进胸口：火花、一顿、变红，冒出 1527，Jade 框滑出来
     { name: '中', t0: impactA - 0.02, t1: ROAR0 + 0.25, cam: dollyShot(impactA - 0.02, ROAR0 + 0.25, { pos: add3(W, add3(scale3(toLi, 4.4), add3(scale3(sideW, 1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 1.9]), lens: 21 }, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(sideW, 1.5), [0, 0, 1.2]))), tgt: add3(W, [0, 0, 2.05]), lens: 21 }) },
     // 吼：两人南边侧面（北墙当背景），它在画左冲画右的黄叛吼，冲击从嘴里推出来，他被吹得往后仰（他已经贴着墙往东挪开了一点）
-    { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-862.3, -49.4, 222.2), tgt: G4(-862.8, -48.9, 216.9), lens: 18 }, { pos: G4(-862.35, -49.45, 222), tgt: G4(-862.7, -49.0, 216.9), lens: 19 }) },
+    { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-861.6, -49.4, 222.2), tgt: G4(-862.5, -48.9, 216.9), lens: 18 }, { pos: G4(-861.65, -49.45, 222), tgt: G4(-862.4, -49.0, 216.9), lens: 19 }) },
     // 黄叛：他南边近景，被吼得往后仰、扭脸、抬弓挡着，脸都白了
     { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.25, -49.4, 217.9), tgt: G4(-861.3, -49.5, 216.4), lens: 28 }, { pos: G4(-861.25, -49.42, 217.8), tgt: G4(-861.3, -49.52, 216.4), lens: 30 }) },
   ],

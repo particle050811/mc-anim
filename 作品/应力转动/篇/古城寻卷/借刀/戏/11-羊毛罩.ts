@@ -10,7 +10,7 @@ import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { wardenChain, wardenStand, type WardenMove } from '@库/生物/监守者动作.ts';
 import { landPoseSec, lootPose, mixPose } from '../../古城戏台/古城戏.ts';
-import { add3, arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
+import { arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
@@ -162,11 +162,11 @@ export const beat: Beat = {
   chests: [{ chestId, open: times.open, close: times.close }],
   shots: [
     // 落：屋外西北高处（北墙南边、小屋西北角上头）俯看，他从墙缺口冲下来翻过小屋东北角，脚下甩一块羊毛落下（屋子没顶）
-    { name: '落', t0: 0, t1: times.wall0, cam: (a) => ({ pos: G4(-954.4, -44.0, 223.7), tgt: lerpV(add3(move.at(Math.min(a, times.land)), [0, 0, 0.9]), G4(-951.6, -48.4, 229.6), smoothstep01(win(a, times.land - 0.1, times.wall0))) as V3, lens: 20 }) },
-    // 围：他身后头顶斜俯，一块块羊毛沿西墙噗噗码起来，他两手轮流甩
-    { name: '围', t0: times.wall0, t1: times.stepDown, cam: dollyShot(times.wall0, times.stepDown, { pos: G4(-950.4, -45.4, 232.6), tgt: G4(-953.8, -48.6, 229.9), lens: 22 }, { pos: G4(-950.6, -45.6, 232.4), tgt: G4(-953.7, -48.5, 229.8), lens: 23 }) },
-    // 开：北墙头上往下看，他蹲在箱子前开箱：古卷 · 保护，拿出来收进怀里
-    { name: '开', t0: times.stepDown, t1: times.ease, cam: dollyShot(times.stepDown, times.ease, { pos: G4(-951.3, -46.5, 227.45), tgt: G4(-952.6, -48.1, 229.3), lens: 27 }, { pos: G4(-951.25, -46.55, 227.4), tgt: G4(-952.6, -48.0, 229.35), lens: 29 }) },
+    { name: '落', t0: 0, t1: times.wall0, cam: dollyShot(0, times.wall0, { pos: G4(-954.6, -44.2, 223.6), tgt: G4(-950.1, -47.5, 225.4), lens: 17 }, { pos: G4(-954.65, -44.1, 223.55), tgt: G4(-951.1, -48.0, 228.6), lens: 18 }) },
+    // 围：他身后头顶斜俯，一块块羊毛沿西墙噗噗码起来，他两手轮流甩，码完从羊毛上下来
+    { name: '围', t0: times.wall0, t1: stepDown.t1, cam: dollyShot(times.wall0, stepDown.t1, { pos: G4(-950.4, -45.4, 232.6), tgt: G4(-953.8, -48.6, 229.9), lens: 22 }, { pos: G4(-950.6, -45.6, 232.4), tgt: G4(-953.7, -48.5, 229.8), lens: 23 }) },
+    // 开：他东北边、箱子旁边稍高处的近景（看得见脸和掀开的箱子；从箱子正北往下看，盖子掀起来正好挡住他的脸），他蹲到箱子前掀盖：古卷 · 保护，拿出来收进怀里
+    { name: '开', t0: stepDown.t1, t1: times.ease, cam: dollyShot(stepDown.t1, times.ease, { pos: G4(-951.2, -48.05, 228.35), tgt: G4(-952.55, -49.05, 229.3), lens: 24 }, { pos: G4(-951.3, -48.1, 228.4), tgt: G4(-952.55, -49.0, 229.3), lens: 26 }) },
     // 抬眼：箱子上方他脸前，嘴角一松，头顶一声破空，他抬头（抬头正好对着镜头）
     { name: '抬眼', t0: times.ease, t1: 99, cam: dollyShot(times.ease, SEC, { pos: G4(-951.9, -47.35, 228.3), tgt: G4(-952.5, -48.45, 229.45), lens: 28 }, { pos: G4(-951.95, -47.3, 228.35), tgt: G4(-952.5, -48.3, 229.45), lens: 30 }) },
   ],
