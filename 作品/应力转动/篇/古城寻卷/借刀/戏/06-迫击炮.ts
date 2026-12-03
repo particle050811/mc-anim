@@ -224,9 +224,10 @@ const arrowsAt = (a: number): ArrowState[] => {
 // ---------- 护盾（刘心忠隔空张在黄叛身前；第三刀砍裂，第四刀碎） ----------
 const shieldDir = flat(sub3(C2, HP_C));
 const SHIELD_AT = add3(up(HP_C, 1.35), scale3(shieldDir, 0.85));
-// 第三刀砍裂、第四刀碎（护盾裂纹.ts 画裂纹、碎片、闪光；这两下不再记成 hits）
+// 第三刀砍裂、第四刀碎（护盾裂纹.ts 画裂纹、碎片、闪光；这两下不再记成 hits）。
+//   第三刀只出裂纹和少量火星，大闪光、灯留给碎的那一下（复看乙 M5：两下都是一大团闪光，#187 才看清他）
 const shieldHits: ShieldHitDef[] = [
-  { t: S3, at: SHIELD_AT, kind: 'blade', dir: scale3(shieldDir, -1), strength: 1.8 },
+  { t: S3, at: SHIELD_AT, kind: 'blade', dir: scale3(shieldDir, -1), strength: 1.8, look: { flash: 0.2, sparkScale: 0.2, light: { scale: 0.3 } } },
   { t: S4, at: SHIELD_AT, kind: 'blade', dir: scale3(shieldDir, -1), strength: 2.4, shatter: true },
 ];
 export const shieldAt = (a: number): ShieldState | undefined =>
@@ -684,8 +685,8 @@ const shots: ShotDef[] = [
   // 三连：东南边，他在画左、黄叛在画右，横、撩两刀砍在弓身上，一下一下推开
   { name: '三连', t0: 1.92, t1: 2.5, cam: dollyShot(1.92, 2.5, { pos: g(-887.0, -48.8, 223.6), tgt: lerpV(liChest(S1), hpChest(S1), 0.5) as V3, lens: 20 }, { pos: g(-887.0, -48.8, 223.3), tgt: lerpV(liChest(S2), hpChest(S2), 0.5) as V3, lens: 20 }) },
   // 盾：黄叛右肩后头（东北边，和三连、掀翻同在两人连线东边，不越轴；三连已经从东南拍过），隔着护盾正对他：第三刀砍上护盾（停 4 帧，裂），第四刀紧跟（停 6 帧，碎）。
-  //   看片乙 9：原来机位在他身后偏东，开头他只露画左一条后背
-  { name: '盾', t0: 2.5, t1: 2.98, cam: dollyShot(2.5, 2.98, { pos: g(-888.9, -48.5, 217.6), tgt: lerpV(SHIELD_AT, liChest(S3), 0.35) as V3, lens: 18 }, { pos: g(-888.75, -48.55, 217.45), tgt: lerpV(SHIELD_AT, liChest(S4), 0.4) as V3, lens: 18 }) },
+  //   看片乙 9：原来机位在他身后偏东，开头他只露画左一条后背；复看乙 M5：贴在黄叛肩后护盾占满画，再往东北退一格半，黄叛、护盾、他三样都在画里
+  { name: '盾', t0: 2.5, t1: 2.98, cam: dollyShot(2.5, 2.98, { pos: g(-887.6, -48.3, 216.9), tgt: lerpV(SHIELD_AT, liChest(S3), 0.35) as V3, lens: 18 }, { pos: g(-887.45, -48.35, 216.75), tgt: lerpV(SHIELD_AT, liChest(S4), 0.4) as V3, lens: 18 }) },
   // 掀翻：东边，黄叛被碎盾掀得往北墙根飞、仰面滑到跟前；画左他已经朝刘心忠扑出去
   { name: '掀翻', t0: 2.98, t1: 3.36, cam: dollyShot(2.98, 3.36, { pos: g(-884.6, -49.4, 216.9), tgt: hpChest(3.0), lens: 18 }, { pos: g(-884.4, -49.5, 217.1), tgt: up(HP_E, 0.6), lens: 18 }) },
   // 扑刘：北边跟着他往东扑，前面刘心忠往脚下一炮崩上天
