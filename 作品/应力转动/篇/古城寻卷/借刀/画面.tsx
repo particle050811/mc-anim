@@ -54,6 +54,8 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
 import { darknessAt } from './黑暗.ts';
+import { allEnvFx, envImpactsAt, envShocksAt } from './环境.ts';
+import { EnvFxLayer } from '@库/特效/环境交互.tsx';
 import { DarknessEffect, darknessLighting } from '@库/特效/黑暗效果.tsx';
 import { FOG_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { allShieldFx, shieldFxAt } from './护盾.ts';
@@ -144,9 +146,9 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly Senten
       {!liu.hidden && liu.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
       {warden && !warden.hidden && (
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
-          {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽 */}
+          {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽。sceneLight：本体吃场景的灯（原版监守者照常受光），黑暗压暗、爆炸音爆刀光的动态光才照得到它 */}
           <group rotation={[rad(warden.lean ?? 0), 0, 0]}>
-            <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} layer={warden.layer} animGain={warden.animGain} />
+            <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} layer={warden.layer} animGain={warden.animGain} sceneLight />
           </group>
         </group>
       )}
@@ -348,7 +350,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
   const dark = darknessAt(t);
   const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
-  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts)], width / height);
+  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)], width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
@@ -379,6 +381,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         ))}
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
+        <EnvFxLayer fx={allEnvFx} sec={t} />
         <Poofs t={t} />
         <WarpParticles t={t} />
         <Crumbs t={t} />
@@ -387,7 +390,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {booms.map((b, i) => (
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
-        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts), ...envShocksAt(t)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
         <InvertFlash state={invertFrameAt(bursts, t)} />
       </AncientCity4xCanvas>
       <ScreenCracks plans={bursts} sec={t} cam={cam} width={width} height={height} />
