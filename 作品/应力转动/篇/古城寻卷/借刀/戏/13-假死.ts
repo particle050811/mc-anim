@@ -7,10 +7,11 @@
 //   这一版传走比出手早 0.5 秒，从他身后拍两镜（墙头那一镜插在中间）看清手里的紫光在涨；音爆打他脚后 2 格的地上，沟从他站的地方起，「轰」那一镜整个拍进去。
 // 他按住那 1.6 秒站着不挪（原版用东西时只有两成速度，传送石的粒子也按站定的脚底冒）。
 import type { V3 } from '@engine/core/坐标.ts';
+import type { Cam } from '@engine/core/机位.ts';
 import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { onGround, pointAt } from '@库/角色/着地.ts';
 import { READY, sumLayers, wardenChain, yawToward, type WardenMove } from '@库/生物/监守者动作.ts';
-import { wardenListen, wardenSniff, wardenSonicBoom } from '@库/生物/监守者招式.ts';
+import { wardenListen, wardenSniff } from '@库/生物/监守者招式.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import { hexRgb, type GlowItem } from '@库/特效/命中火花状态.ts';
@@ -27,30 +28,34 @@ import { wardenStateOf } from './监守者帧.ts';
 import { actionTime, screenTime, type Beat, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './类型.ts';
 
 const key = '7-假死';
-const SEC = 8;
 const f = (n: number) => n / 60;
 const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 const flat = (v: V3): V3 => norm3([v[0], v[1], 0]);
 
-// ---------- 接 7-交手：段尾瞪着他的那几个动作（它的钟往后挪 b12.endA） ----------
+// ---------- 接 7-交手：段尾那几个动作接着放——它掉过头就蓄音爆，蓄到一半进这一段（它的钟往后挪 b12.endA） ----------
 const FLOOR_Z = G4(0, -51, 0)[2];
 const ground = (p: V3): V3 => [p[0], p[1], FLOOR_Z];
 const T12 = b12.endA;
 const tail: WardenMove = { ...b12.wardenTail, name: '接 7-交手', t0: b12.wardenTail.t0 - T12, t1: b12.wardenTail.t1 - T12, at: (t) => b12.wardenTail.at(t + T12), events: [], keys: [] };
 
-// ---------- 时刻（动作秒） ----------
-/** 他按住传送石（它还没蓄：原版 32 刻按满、音爆第 34 刻出手，早按 0.4 秒才能早半秒走） */
-const pressA = 0.1;
-/** 它开始蓄音爆 */
-const chargeA = pressA + 0.4;
-/** 32 刻按满，他走了 */
-export const warpA = pressA + 1.6;
-/** 34 刻音爆出手（比传走晚半秒：空巷子里它还在蓄） */
-export const fireA = chargeA + 1.7;
-const walkA = [3.5, 5.0] as const;
-const listenA = 6.5;
-const hpShuffleA = [5.3, 6.1] as const;
-const deadA = 5.85;
+// ---------- 时刻（动作秒；负的在 7-交手 段尾） ----------
+// 复看丁：原来段头两边干站 0.8 秒、再蓄 1.7 秒。现在它掉过头就蓄、他刹住就按（都在 7-交手 段尾），原版 32 刻按满、第 34 刻出手，倒推出这几个时刻
+/** 它开始蓄音爆（7-交手 段尾掉过头那一刻） */
+const chargeA = b12.wardenBoom.t0 - T12;
+/** 34 刻音爆出手 */
+export const fireA = b12.wardenBoom.fireSec - T12;
+/** 32 刻按满，他走了（比出手早半秒：空巷子里它还在蓄） */
+export const warpA = fireA - 0.5;
+/** 他按住传送石（7-交手 他刹住那一刻） */
+const pressA = b12.PRESS_A - T12;
+if (Math.abs(pressA - (warpA - 1.6)) > 1e-9) throw new Error('7-假死：按住传送石到传走不是 32 刻');
+// 出手以后的戏照第二版的间隔往前挪（收势、走到沟头、嗅、听、黄叛挪两步说话）
+const walkA = [fireA + 1.3, fireA + 2.8] as const;
+const listenA = fireA + 4.3;
+const hpShuffleA = [fireA + 3.1, fireA + 3.9] as const;
+const deadA = fireA + 3.65;
+/** 段长：出手以后 5.75 秒（同第二版），对齐到帧 */
+const SEC = Math.round((fireA + 0.05 + 5.75) * 60) / 60;
 
 // ---------- 站位：他站在 7-交手 蹿过去刹住的地方，脸朝着它 ----------
 const W = ground(tail.at(0).p);
@@ -58,13 +63,11 @@ const li = liStand;
 /** 从它指向他（往西）：音爆往这边打，他背后、沟往这边犁 */
 const back = flat(sub3(li, W));
 
-// ---------- 监守者：瞪着他 → 蓄音爆（胸口一路跟着动作走，出手那一刻就是音爆的起点）→ 收势 → 低着头走到沟头上嗅 → 歪头听墙头（下一段转过去嗅） ----------
+// ---------- 监守者：蓄音爆（7-交手 段尾起蓄，胸口一路跟着动作走，出手那一刻就是音爆的起点）→ 收势 → 低着头走到沟头上嗅 → 歪头听墙头（下一段转过去嗅） ----------
 const wPress = ground(tail.at(chargeA).p);
-/** 音爆打到的点：他脚后 2 格的地上（看片丁：原来对着他腰往后 14 格，在他站的地方还齐腰高、打不到地，打中点和沟都在画外） */
-const boomTarget = add3(add3(li, scale3(back, 2.0)), [0, 0, 0.2]);
-const boom = wardenSonicBoom({ from: { p: wPress, entityYaw: tail.at(chargeA).entityYaw }, target: boomTarget, startSec: chargeA });
-if (Math.abs(boom.fireSec - fireA) > 1e-9) throw new Error('7-假死：音爆出手不在第 34 刻');
-const boomFrom = boom.chestAt(fireA);
+/** 音爆打到的点：他脚后 2 格的地上（7-交手 里定的，同一记音爆） */
+const boomTarget = b12.BOOM_TARGET;
+const boomFrom = b12.wardenBoom.chestAt(b12.wardenBoom.fireSec);
 const BOOM_SPEED = 120; // 同 监守者音爆过程计划.ts 的默认波速
 /** 打到那一刻（这一下顿 10 帧：剧本最重的几下到 12 帧） */
 const hitA = fireA + dist3(boomFrom, boomTarget) / BOOM_SPEED;
@@ -77,7 +80,7 @@ export const trenchMid = add3(li, scale3(back, 1.5));
 const trenchHead = add3(li, scale3(back, -0.6));
 /** 收完势站在哪、走到哪：低着头走到沟头东北边那格实地上（离沟头 1.4 格）。巷子地面在这一带被 7-交手 滑退铲的两道沟啃得一格一格的，
  *  它两只脚得都落在整格上：(−926, −52, 220) 这一格往北一排都完好（anim verify collide 查过） */
-const wBoomEnd = boom.end.p;
+const wBoomEnd = b12.wardenBoom.end.p;
 const wSniff = add3(li, [1.7, 0.85, 0]);
 const walkYaw = yawToward(wBoomEnd, wSniff);
 // 慢慢走两步：原版的走路动画（walkCycle），上身架势、低着头
@@ -96,7 +99,7 @@ const walk: WardenMove = {
 };
 const sniff = wardenSniff({ from: { p: wSniff, entityYaw: walkYaw }, startSec: walkA[1] });
 const listen = wardenListen({ from: { p: ground(sniff.at(listenA).p), entityYaw: sniff.at(listenA).entityYaw }, source: lerpV(hpWatch, liuWatch, 0.5) as V3, startSec: listenA, sec: 1.6 });
-const wMove = wardenChain([tail, boom, walk, sniff, listen]);
+const wMove = wardenChain([tail, walk, sniff, listen]);
 export const wardenAt = (a: number): WardenState => ({ ...wardenStateOf(wMove.at(a), { heartbeatTicks: 10 }), sec: storyAt(key, a) });
 
 // ---------- 李樱：扣着刀柄、左手背在身后攥着传送石，脸朝着它；喘（刚蹿过来）；按住以后肩一沉、攥紧；第 32 刻没了 ----------
@@ -105,7 +108,7 @@ const pose12 = b12.liYingAt(T12).pose;
 const stand: Pose = { ...poses.tense, ...b12.HILT_GRIP, ...b12.HAND_BEHIND };
 const liTrack = poseTrack([
   { t: 0, pose: pose12 as Partial<Joints> },
-  { t: pressA + 0.18, pose: { ...stand, pitch: -9 }, ease: 'inOut' },
+  { t: 0.15, pose: { ...stand, pitch: -9 }, ease: 'inOut' },
   // 它蓄的时候他压低，头一直对着它（身子一压，背在后腰的手照 pointAt 重对过：armL、elbowL 各收一点，手还在后腰正中）
   { t: chargeA + 0.7, pose: { ...stand, pitch: -11, headPitch: 14, armL: -48, elbowL: 26, legR: 22, kneeR: 34, legL: -18, kneeL: 26 }, ease: 'inOut' },
   { t: warpA, pose: { ...stand, pitch: -12, headPitch: 15, armL: -48, elbowL: 26, legR: 24, kneeR: 38, legL: -18, kneeL: 28 }, ease: 'inOut' },
@@ -154,11 +157,11 @@ const liuTrack = poseTrack([
   { t: hitA + 0.12, pose: { ...poses.recoil, pitch: 8, armR: 70 }, ease: 'snap' },
   { t: hitA + 1.0, pose: { ...poses.tense, pitch: -20, legR: 22, legL: 6, armR: 44 }, ease: 'inOut' },
   // 往前凑到沿上，盯着那条沟，杖慢慢放下来
-  { t: 4.6, pose: { pitch: -22, legR: 30, legL: -4, armR: 40 }, ease: 'inOut' },
-  { t: 6.9, pose: { pitch: -24, legR: 22, legL: 6, armR: 36 }, ease: 'inOut' },
+  { t: fireA + 2.4, pose: { pitch: -22, legR: 30, legL: -4, armR: 40 }, ease: 'inOut' },
+  { t: fireA + 4.7, pose: { pitch: -24, legR: 22, legL: 6, armR: 36 }, ease: 'inOut' },
   { t: SEC, pose: { pitch: -26, armR: 28 }, ease: 'inOut' },
 ]);
-const liuMove = moveTrack([holdAt(liuWatch, 0, 4.1), lineMove(liuWatch, add3(liuWatch, [0.25, -0.15, 0]), 4.1, 4.6, 'inOut')]);
+const liuMove = moveTrack([holdAt(liuWatch, 0, fireA + 1.9), lineMove(liuWatch, add3(liuWatch, [0.25, -0.15, 0]), fireA + 1.9, fireA + 2.4, 'inOut')]);
 export const liuAt = (a: number): LiuState => {
   const to = look(a);
   const feet = liuMove.at(a);
@@ -249,6 +252,15 @@ const fx = (t: number): ScreenFx => {
 };
 
 // ---------- 镜头 ----------
+/** 机位不动，镜头往左转 yawDeg°、往上抬 pitchDeg°（负的是往下压），焦距乘 k */
+const turnAim = (c: Cam, yawDeg: number, pitchDeg: number, k = 1): Cam => {
+  const d = sub3(c.tgt, c.pos);
+  const h = Math.hypot(d[0], d[1]);
+  const len = Math.hypot(h, d[2]);
+  const yaw = Math.atan2(d[1], d[0]) + (yawDeg * Math.PI) / 180;
+  const pitch = Math.atan2(d[2], h) + (pitchDeg * Math.PI) / 180;
+  return { pos: c.pos, tgt: add3(c.pos, [len * Math.cos(pitch) * Math.cos(yaw), len * Math.cos(pitch) * Math.sin(yaw), len * Math.sin(pitch)]), lens: c.lens * k };
+};
 // 机位在动作线南边（同 7-交手）；从他身后那两镜在西边、贴着他背后齐腰高往东看：前景他背在身后的左手，手后面是巷子南边的暗墙，它在画左蓄力
 const wChest = up(wPress, 1.6);
 const hpEye = up(hpWatch, 1.2);
@@ -257,8 +269,14 @@ const liuEye = up(liuWatch, 1.5);
 const behind = (dist: number, side: number, h: number): V3 => add3(add3(li, scale3(back, dist)), [-back[1] * side, back[0] * side, h]);
 /** 他身前 ahead 格、腰那么高（背后两镜的看点） */
 const aheadWaist = (ahead: number): V3 => add3(add3(li, scale3(back, -ahead)), [0, 0, 0.95]);
-const SHOT_DEAD = 5.3;
-const SHOT_STARE = 6.75;
+const SHOT_DEAD = fireA + 3.1;
+/** 「……死了？」说完留 0.4 秒的字幕收完再切（复看丁：原来字幕拖进「盯」两帧；字幕从开口前 0.15 秒到说完后 0.4 秒，pipeline/合成/字幕.ts） */
+const SHOT_STARE = deadA + 1.0;
+// 开头几镜（蓄音爆、按传送石都在 7-交手 段尾起了头，这一段 1 秒就传走）：对 → 蓄 → 背后 → 墙头 → 传
+const SHOT_CHARGE = 0.25;
+const SHOT_BEHIND = 0.47;
+const SHOT_WALL = 0.72;
+const SHOT_WARP = 0.9;
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -266,35 +284,38 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   stops,
-  // 蓄力往胸口收的能量线、碎块串、尘收到 0.55 倍（线 2.2～4.4 格、碎块串 1.8～3 格）：他站在它跟前 6 格，默认的范围会从他身上、
-  //   从背后两镜的镜头跟前扫过去，一串串青白亮线盖住他手里的紫光（看片丁）
-  booms: [{ t: chargeA, fire: fireA, origin: boomFrom, target: boomTarget, seed: 1301, overshoot: BOOM_OVERSHOOT, trench: { from: trenchFrom }, chargeRadius: 0.55 }],
+  // 蓄力往胸口收的能量线、碎块串、尘收到 0.45 倍（线 1.8～3.6 格、碎块串 2.5 格以内）：他站在它跟前 6 格，默认的范围会从他身上、
+  //   从背后两镜的镜头跟前扫过去，一串串青白亮线盖住他手里的紫光（看片丁）；0.55 时「蓄」那一镜画左下一串还贴着镜头扫（复看丁）
+  booms: [{ t: chargeA, fire: fireA, origin: boomFrom, target: boomTarget, seed: 1301, overshoot: BOOM_OVERSHOOT, trench: { from: trenchFrom }, chargeRadius: 0.45 }],
   // 按住时的粒子一颗都不出：身边那一大圈墙头看得见（剧本要只有观众看得到）；手边那几颗是照手举在身前算的（原版手偏移往前 0.52、高 1～2），
   // 背着手时落在他肩胛骨后头、正在背后两镜的镜头跟前，拍出来是几个大品红像素 X（看片丁同一条）。观众看的是手心里的紫光（fx），传走那一下的 128 个 portal 照原版
   warps: [{ t: pressA, feet: li, look: back, seed: 1302, useParticles: 'none' }],
   lines: [{ id: '7-黄叛-死了', t: deadA, who: '黄叛' }],
   // 脚步声：黄叛往西挪的两步、刘心忠往前凑的一步（监守者走路用原版 walkCycle，自带脚步声）
-  env: [{ kind: 'steps', t: 4.35, steps: [4.35, 5.5, 5.9].map((t) => ({ t, at: t < 5 ? liuMove.at(t) : hpMove.at(t), dir: t < 5 ? flat(sub3(trenchMid, liuWatch)) : ([-1, 0, 0] as V3) })), by: '人', seed: 1304 }],
+  env: [{ kind: 'steps', t: fireA + 2.15, steps: [fireA + 2.15, fireA + 3.3, fireA + 3.7].map((t) => ({ t, at: t < fireA + 2.8 ? liuMove.at(t) : hpMove.at(t), dir: t < fireA + 2.8 ? flat(sub3(trenchMid, liuWatch)) : ([-1, 0, 0] as V3) })), by: '人', seed: 1304 }],
   fx,
   shots: [
-    // 对：它左肩后头（东南）、略高，越过它的肩看他：他刚刹住、喘着，右手扣着刀柄，左手往身后一背（只看得见他往后背手，看不见手里的东西）
-    { name: '对', t0: 0, t1: 0.5, cam: dollyShot(0, 0.5, { pos: add3(W, [1.6, -2.0, 2.55]), tgt: up(li, 1.2), lens: 28 }, { pos: add3(W, [1.5, -1.9, 2.5]), tgt: up(li, 1.18), lens: 29 }) },
+    // 对：它左肩后头（东南）、高过它头顶，越过它的肩看他：它已经在蓄（胸口亮起来），他刚刹住、喘着，右手扣着刀柄，左手背在身后按着传送石
+    //   （复看丁：原来机位贴着它的头，前景右下一大块亮黄的触角；抬高、往外挪，触角落到画外）
+    { name: '对', t0: 0, t1: SHOT_CHARGE, cam: dollyShot(0, SHOT_CHARGE, { pos: add3(W, [2.1, -2.5, 3.6]), tgt: up(li, 1.8), lens: 28 }, { pos: add3(W, [2.0, -2.4, 3.55]), tgt: up(li, 1.78), lens: 29 }) },
+    // 蓄：它正前方偏南、比它腰高一点：胸口越来越亮，地上的碎渣往它身上飘（复看丁：原来离它 5.3 格、高 0.8 格，收进来的亮线从镜头跟前扫过、
+    //   画面下三分之一过曝：挪到 6.5 格、高 2.4 格，收的范围再缩到 0.45 倍）
+    { name: '蓄', t0: SHOT_CHARGE, t1: SHOT_BEHIND, cam: dollyShot(SHOT_CHARGE, SHOT_BEHIND, { pos: add3(wPress, [-5.66, -3.2, 2.4]), tgt: wChest, lens: 27 }, { pos: add3(wPress, [-5.4, -3.35, 2.4]), tgt: up(wPress, 1.75), lens: 28 }) },
     // 背后：他右后方（西南，离他 2.3 格）齐腰高往东北看：画左他的背、背在后腰的左手攥着传送石，紫光一点点涨，手后头是巷子北边的暗墙；
-    //   它在画右开始蓄、胸口亮起来（第一稿镜头在他正后方，手正好叠在它蓄力吸起来的那几串碎块、亮线上，看不出紫光在涨）
-    { name: '背后', t0: 0.5, t1: 1.05, cam: dollyShot(0.5, 1.05, { pos: behind(1.7, 1.55, 1.0), tgt: aheadWaist(0.6), lens: 28 }, { pos: behind(1.65, 1.5, 1.0), tgt: aheadWaist(0.6), lens: 28 }) },
-    // 蓄：它正前方偏南、低机位：胸口越来越亮，地上的碎渣往它身上飘
-    //   （离它 5.3 格：蓄力收进来的线、碎块串都在 4.4 格以内，近了从镜头跟前扫过去糊成一片白）
-    { name: '蓄', t0: 1.05, t1: 1.35, cam: dollyShot(1.05, 1.35, { pos: add3(wPress, [-4.6, -2.6, 0.8]), tgt: wChest, lens: 27 }, { pos: add3(wPress, [-4.3, -2.8, 0.8]), tgt: up(wPress, 1.7), lens: 28 }) },
+    //   它在画右蓄力、胸口亮起来（第一稿镜头在他正后方，手正好叠在它蓄力吸起来的那几串碎块、亮线上，看不出紫光在涨）
+    { name: '背后', t0: SHOT_BEHIND, t1: SHOT_WALL, cam: dollyShot(SHOT_BEHIND, SHOT_WALL, { pos: behind(1.7, 1.55, 1.0), tgt: aheadWaist(0.6), lens: 28 }, { pos: behind(1.65, 1.5, 1.0), tgt: aheadWaist(0.6), lens: 28 }) },
     // 墙头：两人斜下方往上看：黄叛往前探着身子咧嘴，刘心忠攥紧杖，脸被它胸口的光照青
-    { name: '墙头', t0: 1.35, t1: 1.6, cam: dollyShot(1.35, 1.6, { pos: add3(lerpV(hpWatch, liuWatch, 0.5) as V3, [0.3, -3.0, -0.25]), tgt: lerpV(hpEye, liuEye, 0.45) as V3, lens: 22 }, { pos: add3(lerpV(hpWatch, liuWatch, 0.5) as V3, [0.2, -3.2, -0.3]), tgt: lerpV(hpEye, liuEye, 0.45) as V3, lens: 23 }) },
+    { name: '墙头', t0: SHOT_WALL, t1: SHOT_WARP, cam: dollyShot(SHOT_WALL, SHOT_WARP, { pos: add3(lerpV(hpWatch, liuWatch, 0.5) as V3, [0.3, -3.0, -0.25]), tgt: lerpV(hpEye, liuEye, 0.45) as V3, lens: 22 }, { pos: add3(lerpV(hpWatch, liuWatch, 0.5) as V3, [0.2, -3.2, -0.3]), tgt: lerpV(hpEye, liuEye, 0.45) as V3, lens: 23 }) },
     // 传：同一个方向再近一点（离他 1.7 格，头出画）：紫光涨满，一闪，一团传送粒子，人没了（停 3 帧）；画左空了，画右它还在蓄（半秒），看点慢慢往它那边移
-    { name: '传', t0: 1.6, t1: fireA - 0.03, cam: dollyShot(1.6, fireA, { pos: behind(1.3, 1.15, 1.0), tgt: aheadWaist(0.6), lens: 30 }, { pos: behind(1.25, 1.1, 1.0), tgt: aheadWaist(1.2), lens: 30 }) },
+    { name: '传', t0: SHOT_WARP, t1: fireA - 0.03, cam: dollyShot(SHOT_WARP, fireA, { pos: behind(1.3, 1.15, 1.0), tgt: aheadWaist(0.6), lens: 30 }, { pos: behind(1.25, 1.1, 1.0), tgt: aheadWaist(1.2), lens: 30 }) },
     // 轰：它身后偏南、拱墙西边那条空街口上空 5.8 格往西下方看（从南边侧拍会被巷子南边那排房子的墙挡住，第一稿在房顶上只看得见墙）：
     //   它在画右下挺身出手，一串环飞过他刚站的空地、打进他脚后的地里，沟顺着巷子往远处犁过去、尘墙往两边翻、碎块浪往上掀，全在画里
-    { name: '轰', t0: fireA - 0.03, t1: 3.6, cam: dollyShot(fireA, hitA + 1.2, { pos: G4(-917.3, -45.2, 225.6), tgt: G4(-927.0, -50.5, 221.9), lens: 18 }, { pos: G4(-917.2, -45.0, 225.8), tgt: G4(-927.4, -50.4, 221.9), lens: 18.5 }) },
+    { name: '轰', t0: fireA - 0.03, t1: fireA + 1.4, cam: dollyShot(fireA, hitA + 1.2, { pos: G4(-917.3, -45.2, 225.6), tgt: G4(-927.0, -50.5, 221.9), lens: 18 }, { pos: G4(-917.2, -45.0, 225.8), tgt: G4(-927.4, -50.4, 221.9), lens: 18.5 }) },
     // 烟散：墙头两人的眼睛那么高、往前探出去一点的半空往下看（就是他们看到的）：烟慢慢散开，沟里什么都没有；它低着头走到沟头上嗅
     //   （看片丁：原来离两人只有 0.9 格，前景被刘心忠的手和杖挡住，往前挪 0.8 格）
-    { name: '烟散', t0: 3.6, t1: SHOT_DEAD, cam: dollyShot(3.6, SHOT_DEAD, { pos: add3(lerpV(hpEye, liuEye, 0.5) as V3, [0.6, -1.7, 0.2]), tgt: up(trenchMid, -0.4), lens: 22 }, { pos: add3(lerpV(hpEye, liuEye, 0.5) as V3, [0.7, -1.9, 0.15]), tgt: up(trenchMid, -0.6), lens: 23 }) },
+    //   复看丁：画左上一撮白牙（尖啸体 −927,−50,231、−924,−48,226，幽匿催发体 −925,−49,225、−929,−51,227）离镜头 8～13 格、太近：
+    //   镜头往左转 18°、往下压 10°、焦距 ×1.38，四块都出画；沟还在画面正中，它从画左走进来
+    { name: '烟散', t0: fireA + 1.4, t1: SHOT_DEAD, cam: dollyShot(fireA + 1.4, SHOT_DEAD, turnAim({ pos: add3(lerpV(hpEye, liuEye, 0.5) as V3, [0.6, -1.7, 0.2]), tgt: up(trenchMid, -0.4), lens: 22 }, 18, -10, 1.38), turnAim({ pos: add3(lerpV(hpEye, liuEye, 0.5) as V3, [0.7, -1.9, 0.15]), tgt: up(trenchMid, -0.6), lens: 23 }, 18, -10, 1.38)) },
     // 死了？：黄叛斜前下方：他探着身子往西挪两步、往下看「……死了？」
     { name: '死了', t0: SHOT_DEAD, t1: SHOT_STARE, cam: (a) => {
       const hp = hpMove.at(a);
