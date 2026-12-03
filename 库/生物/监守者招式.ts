@@ -74,12 +74,13 @@ export const poseMove = (o: PoseSpec): WardenMove => {
     const phi = { right: stanceAngle(x, feet.right.d), left: stanceAngle(x, feet.left.d) };
     let h = o.crouch?.(τ) ?? 0;
     for (const f of ['right', 'left'] as const) if (feet[f].planted) h = Math.min(h, legDepth(phi[f]) - L - FOOT_LIFT);
-    // 离地时腿是直的（不缩）：根至少高到斜着的腿最低那条棱贴地
-    if (airborne) h = Math.max(h, legDepth(Math.max(Math.abs(phi.right), Math.abs(phi.left))) - L - FOOT_LIFT - up);
+    // 离地时：根至少高到两条腿最低那条棱都不进地。取两条腿里伸得最深的，不是最斜的：腿角离 13°（脚底对角线）越近棱越低
+    if (airborne) h = Math.max(h, Math.max(legDepth(phi.right), legDepth(phi.left)) - L - FOOT_LIFT - up);
     const pivot = h + FOOT_LIFT + L;
     const legs: WardenLayer = {};
     for (const f of ['right', 'left'] as const) {
-      const sy = airborne ? 1 : clamp(legScaleToReach(phi[f], pivot - feet[f].lift), 0.7, 1);
+      // 髋离地 pivot + up。没在迈的脚离地时够不着地、伸直；迈着步蹬离的脚照样往抬脚的高度缩，落地那一刻腿不跳
+      const sy = clamp(legScaleToReach(phi[f], pivot + up - feet[f].lift), 0.7, 1);
       legs[f === 'right' ? 'right_leg' : 'left_leg'] = { rot: [phi[f] / RAD, 0, 0], ...(sy < 0.9995 ? { scale: [1, sy, 1] as const } : {}) };
     }
     const side = o.side?.(τ) ?? 0;
@@ -851,6 +852,10 @@ export const wardenSonicBoom = (o: SonicBoomOptions): WardenMove & { chestAt: (t
     { t: tf + 0.35, v: lunge - 0.06 },
     { t: length, v: lunge + 0.25 + HALF },
   ]);
+  // 两脚一起蹬离那 0.15 秒（到前脚落地）身子真离地，走原版重力（32 格/秒²）的抛物线，最高 9 厘米：
+  // 只缩腿抬脚、身子不抬，看着是贴着地飘过去，打击停顿停在这中间更明显
+  const hop = [tc, tf + 0.01] as const;
+  const up = (τ: number) => (τ > hop[0] && τ < hop[1] ? 0.5 * 32 * (τ - hop[0]) * (hop[1] - τ) : 0);
   const move = poseMove({
     name: '音爆',
     from,
@@ -859,6 +864,7 @@ export const wardenSonicBoom = (o: SonicBoomOptions): WardenMove & { chestAt: (t
     yaw: (τ) => -dYaw * (1 - smoothstep01(τ / 0.25)),
     pose: (τ) => (τ < tc ? charge(τ) : release(τ - tf)),
     fwd,
+    up,
     crouch: (τ) => -0.06 * chargeK(τ) * (τ < tc ? 1 : 1 - smoothstep01((τ - tc) / snap)),
     // 前后分开站稳；出手那一下两脚一起蹬离往前冲（硬腿后脚够不着），前脚先落、后脚落在它后面；收的时候后脚并上来
     steps: [

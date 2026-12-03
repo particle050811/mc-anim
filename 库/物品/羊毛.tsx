@@ -1,6 +1,7 @@
 // 羊毛方块：李樱在古城里跳搭铺路的原版羊毛（默认白色 textures/block/white_wool.png，16 种颜色都导出了，npm run 取材 -- 羊毛）。
 // 模型是 block/cube_all：整格立方体，六面同一张贴图，贴图坐标照原版自动 UV（同 工具/游戏取材/资源包.py 的 UAX/VAX）。一次画很多块：合成一个网格，相邻两块互相挡住的面照游戏不画（cullface 剔除）。
-// 材质同 lib/方块网格.tsx：MeshStandardMaterial（粗糙度 0.95）× 场景灯光 + 0.4 倍贴图亮度自发光打底；羊毛不染色，顶点色是 1。
+// 材质同 engine/voxel/方块网格.tsx：MeshStandardMaterial（粗糙度 0.95）× 场景灯光 + 贴图亮度 × 共用自发光系数 selfLight（engine/light/光照配比.ts，平时 0.4）打底；羊毛不染色，顶点色是 1。
+// 自发光系数和地形用同一个 uniform：黑暗效果压暗时跟周围方块一起暗（古城借刀 剧本：羊毛「和周围方块一样受光」）。
 // 和游戏不同：不算环境光遮蔽（贴着地面、墙角不会变暗）；只剔除羊毛之间的面，贴着别的方块的面照画（被挡住不影响画面）。
 // 坐标：blocks 是每块的方块底面中心（场景坐标 Z 朝上、南 = −Y，1 = 一格），要落在格子上（x、y 是 .5，z 是整数）。
 import React, { useMemo } from 'react';
@@ -8,6 +9,7 @@ import * as THREE from 'three';
 import type { V3 } from '../../engine/model/parts.tsx';
 import { pngDir } from '../../engine/model/贴图.ts';
 import { assetDir } from '../../engine/core/资产目录.ts';
+import { selfLight } from '../../engine/light/光照配比.ts';
 import blackWoolPng from 'asset:贴图/物品/羊毛/black_wool';
 import blueWoolPng from 'asset:贴图/物品/羊毛/blue_wool';
 import brownWoolPng from 'asset:贴图/物品/羊毛/brown_wool';
@@ -104,7 +106,12 @@ export const WoolBlocks: React.FC<{ blocks: V3[]; color?: WoolColor | string }> 
   const geo = useMemo(() => build(blocks), [sig]);
   const mat = useMemo(() => {
     const map = woolTex(color);
-    return new THREE.MeshStandardMaterial({ map, roughness: 0.95, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.4 });
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, emissive: '#ffffff', emissiveMap: map });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.selfLight = selfLight;
+      sh.fragmentShader = 'uniform float selfLight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= selfLight;');
+    };
+    return m;
   }, [color]);
   return <mesh geometry={geo} material={mat} castShadow receiveShadow />;
 };

@@ -275,11 +275,11 @@ const hits: HitEvent[] = [
 ];
 const breaks: BreakDef[] = [
   // 往南多碎一条（中线南边两格）：和 7-交手 那个破口连成一片，追拍的镜头隔着它看得见钻墙的它；往北再多碎一条（它斜着拐进来、北边那只胳膊离中线将近两格）。
-  // 基座是灰羊毛，碎块是一片白：整块少放一些，不然它钻墙那 0.4 秒整个被碎块盖住
-  ...breachBreaks({ from: wTrack.at(archTouchA), to: archEast, t0: archTouchA, t1: archEastA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.15], smoke: 0.6, maxDebris: 35 }, [-2.0, 1.0]),
+  // 整块碎块少放一些，不然它钻墙那 0.4 秒整个被碎块盖住
+  ...breachBreaks({ from: wTrack.at(archTouchA), to: archEast, t0: archTouchA, t1: archEastA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.15], maxDebris: 35 }, [-2.0, 1.0]),
   // 竖井底那条走廊：它踩碎 z 228 那一对感测体、尖啸体冲进来（原版这两格半格高；强者不绕）
   // 胶囊中线往东挪 0.4（x −708）：那一对离它的中线一西一东各半格，都一定碎
-  chargeBreaks({ from: add3(shaftIn0, [0.4, 0, 0]), to: add3(shaftBrake, [0.4, 0, 0]), t0: wInA - 0.42, t1: wInA - 0.02, radius: 1.1, height: 3.0 }, { seed: 1403, push: [0, -1, 0.2], smoke: 0.5, maxDebris: 12 }),
+  chargeBreaks({ from: add3(shaftIn0, [0.4, 0, 0]), to: add3(shaftBrake, [0.4, 0, 0]), t0: wInA - 0.42, t1: wInA - 0.02, radius: 1.1, height: 3.0 }, { seed: 1403, push: [0, -1, 0.2], maxDebris: 12 }),
 ];
 
 // 环境（声音也按它配）：它疾冲每一步压个浅坑（拱墙里那几步不压）、小跳转身落地；两人在墙顶跑的每一步（竖井底它用原版跑的动画，自带脚步声）

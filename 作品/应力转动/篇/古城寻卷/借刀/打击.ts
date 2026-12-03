@@ -14,23 +14,30 @@ import { vCross, vLen, vMad, vNorm, vScale } from '@库/特效/向量.ts';
 import { impactDurationSec, type Impact } from '@库/特效/震屏.ts';
 import { actionAreaBlocks } from '../../../地点/古城4x/动作区方块.ts';
 import { G4, toGame4 } from '../../../地点/古城4x/古城4x坐标.ts';
-import { allHits, beats, type Placed } from './戏/全场.ts';
+import { allHits, beats, woolAt, type Placed } from './戏/全场.ts';
 import type { HitEvent } from './戏/类型.ts';
 
 /** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份；deflected：刀磕飞的箭（画面按故事秒画） */
 export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; impacts: Impact[]; explosion?: ExplosionPlan; deflected?: DeflectedArrow; end: number };
 
-// 古城地面高低不平（深板岩砖地里夹着低一格的坑、幽匿块），落点四周半格各取一列、取最高的那个面（比打中点还高的是墙，不算）
-export const groundUnder = (at: V3, normal: V3): number | undefined => {
+// 古城地面高低不平（深板岩砖地里夹着低一格的坑、幽匿块），落点四周半格各取一列、取最高的那个面；比打中点高半格以上的：旁边那几列是墙，不算；
+// 正下方那一列人就在那里，只能是正碎的那格（撞进横梁），接着往下找。
+// sec（故事秒）给了就把那一刻地上的羊毛也算实心（羊毛不在方块格里，古城画面另画）。方块格是没碎过的原样：比打中点高不到半格的面，
+// 多半那一格已经碎了（落进自己砸的坑底），地面就取打中点
+export const groundUnder = (at: V3, normal: V3, sec?: number): number | undefined => {
   const blocks = actionAreaBlocks();
+  const wool = sec === undefined ? [] : [...woolAt(sec).placed, ...woolAt(sec).growing.map((g) => g.w)];
+  const solid = (x: number, y: number, z: number) => blocks.solidAt(x, y, z) || wool.some((c) => c[0] === x && c[1] === y && c[2] === z);
   const probe = vMad(at, normal, 0.6);
   const tops = ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).flatMap(([dx, dy]) => {
     const [gx, gy, gz] = toGame4([probe[0] + dx, probe[1] + dy, probe[2]]);
     const x = Math.floor(gx), z = Math.floor(gz);
     for (let y = Math.floor(gy); y >= Math.floor(gy) - 24; y--) {
-      if (!blocks.solidAt(x, y, z)) continue;
+      if (!solid(x, y, z)) continue;
       const top = G4(0, y + 1, 0)[2];
-      return top <= at[2] + 0.05 ? [top] : [];
+      if (top <= at[2] + 0.05) return [top];
+      if (top <= at[2] + 0.5) return [at[2]];
+      if (dx !== 0 || dy !== 0) return [];
     }
     return [];
   });
@@ -82,7 +89,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
   if (kind) {
     const dir = vNorm(h.dir ?? [0, 0, -1]);
     const normal = vScale(dir, -1);
-    const ground = groundUnder(h.at, normal);
+    const ground = groundUnder(h.at, normal, sec);
     let burst: HitBurstPlan;
     let deflected: DeflectedArrow | undefined;
     if (h.kind === 'parry' && h.blade && h.arrowVel) {

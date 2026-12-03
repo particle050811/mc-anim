@@ -18,6 +18,7 @@ import { SlamGround, slamHideBlocks } from '../边城砸地/震地.tsx';
 import { AncientCityLightTrial } from '../../../地点/古城4x/光体试看.tsx';
 import { BlockBreaks, cellBrokenAt, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
 import { FxLightPool, type FxLight } from '@库/特效/动态光.tsx';
+import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 import { SelfLightLayer } from '@engine/light/环境部件.tsx';
 import { overworldMix } from '@engine/light/光照配比.ts';
 import chestTable4x from 'asset:数据/场景/古城4x箱子';
@@ -118,6 +119,7 @@ export const placedWoolThrough = (last: WoolName): WoolName[] => woolOrder.slice
 // breaks：方块崩碎（库/特效/方块崩碎计划.ts 的 planBreaks 算的计划 + 同一个钟的这一刻）：碎格并进网格的按方块藏（只给碰到的块）、碎掉的箱子不画、画洞壁碎块粒子烟尘。不给就和原来一样。
 // lightLevel：夜视灯的亮度倍数（黑暗效果压暗时 < 1，库/特效/黑暗效果.tsx 的 darknessLighting），方块自发光一起乘；不给就和原来一样。
 // fxLights：特效照亮周围的灯（库/特效/动态光.tsx，爆炸、刀光、音爆各自给的 FxLight 并起来）；给了（哪怕空数组）就固定挂 6 盏，不给不挂（灯数一变受光材质要重编着色器）。
+// particleNearFade：画布里没自己给 nearFade 的粒子离镜头多近就淡掉（库/特效/粒子面片.tsx 的 ParticleNearFade）；不给就和原来一样。
 export const AncientCity4xCanvas: React.FC<{
   cam: Cam;
   width: number;
@@ -133,8 +135,9 @@ export const AncientCity4xCanvas: React.FC<{
   breaks?: { plan: BreakPlan; sec: number };
   lightLevel?: number;
   fxLights?: readonly FxLight[];
+  particleNearFade?: readonly [number, number];
   children?: React.ReactNode;
-}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, lightLevel, fxLights, children }) => {
+}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, lightLevel, fxLights, particleNearFade, children }) => {
   // 每帧按视锥重挑；块名没变就用同一个数组（Gucheng4x 不重挂网格）
   const inView = tilesInView(viewCamera(cam, width / height)).join();
   const drawParts = useMemo(() => inView.split(','), [inView]);
@@ -153,6 +156,7 @@ export const AncientCity4xCanvas: React.FC<{
       <fog attach="fog" args={[FOG_4X.color, FOG_4X.near, FOG_4X.far]} />
       <Rig c={cam} far={VIEW_DISTANCE_4X} />
       {lightLevel !== undefined && <SelfLightLayer k={overworldMix.selfLight * lightLevel} />}
+      <ParticleNearFade.Provider value={particleNearFade}>
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <GuchengLight brightness={lightLevel ?? 1} />
         {fxLights && <FxLightPool lights={fxLights} />}
@@ -178,6 +182,7 @@ export const AncientCity4xCanvas: React.FC<{
         {breaks && <BlockBreaks plan={breaks.plan} sec={breaks.sec} />}
         {children}
       </group>
+      </ParticleNearFade.Provider>
     </ThreeCanvas>
   );
 };
