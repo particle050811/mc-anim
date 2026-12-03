@@ -16,6 +16,7 @@ import sound10 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound11 from "asset:音效/epicfight.entity.hit.clash";
 import sound12 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
 import sound13 from "asset:音效/item.trident.hit.2";
+import sound14 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -33,6 +34,7 @@ const soundUrl: SoundUrl = {
     "音效/epicfight.entity.hit.clash": sound11,
     "音效/epicfight.entity.weapon.whoosh_sharp": sound12,
     "音效/item.trident.hit.2": sound13,
+    "音效/item.trident.throw.2": sound14,
   },
   表: soundTable,
 };
