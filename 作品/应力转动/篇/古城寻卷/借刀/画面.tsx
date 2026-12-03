@@ -18,6 +18,10 @@ import { Arrow } from '@库/物品/箭.tsx';
 import { bowTextureFor } from '@库/物品/弓.tsx';
 import { MaceInHand } from '@库/物品/重锤.tsx';
 import { HeldWarpStone, teleportParticles, WARP, warpStoneUseParticles } from '@库/物品/传送石.tsx';
+import { GlintItem, HeldItem } from '@库/物品/附魔物品.tsx';
+import { DISPLAY } from '@engine/model/物品贴图.tsx';
+import { png } from '@engine/model/贴图.ts';
+import ancientTomePng from 'asset:贴图/界面/古卷';
 import { CreeperHead } from '@库/特效/苦力怕迫击炮.tsx';
 import { MagicShield } from '@库/特效/护盾术.tsx';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
@@ -103,6 +107,13 @@ const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['po
       </group>
     );
   if (item === 'warp') return <HeldWarpStone sec={sec} left={left} />;
+  // 古卷（Quark 古卷，原版平面物品的拿法）带附魔光泽：原来 handItem 不画它，7-羊毛罩 拿出来、收进怀里手里是空的（看片丙复看 L-6）
+  if (item === 'tome')
+    return (
+      <HeldItem t={DISPLAY.generated.thirdperson_righthand} left={left}>
+        <GlintItem layers={[{ tex: png(ancientTomePng) }]} sec={sec} />
+      </HeldItem>
+    );
   return undefined;
 };
 

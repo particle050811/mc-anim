@@ -41,20 +41,20 @@ import sound35 from "asset:音效/block.tuff.break.1";
 import sound36 from "asset:音效/block.tuff.break.2";
 import sound37 from "asset:音效/block.tuff.break.3";
 import sound38 from "asset:音效/block.tuff.break.4";
-import sound39 from "asset:音效/block.wool.break.3";
-import sound40 from "asset:音效/block.wool.place.2";
-import sound41 from "asset:音效/block.wool.place.4";
-import sound42 from "asset:音效/cataclysm.heavy_smash";
-import sound43 from "asset:音效/cataclysm.ignis_impact.1";
-import sound44 from "asset:音效/cataclysm.ignis_impact.2";
-import sound45 from "asset:音效/cataclysm.ignis_impact.3";
-import sound46 from "asset:音效/cataclysm.monstrosityland";
-import sound47 from "asset:音效/cataclysm.remnant_shockwave";
-import sound48 from "asset:音效/cataclysm.remnant_stomp";
-import sound49 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound50 from "asset:音效/cataclysm.sword_stomp";
-import sound51 from "asset:音效/efn.whoosh_heavy_2";
-import sound52 from "asset:音效/efn.whoosh_heavy_4";
+import sound39 from "asset:音效/block.wool.break.2";
+import sound40 from "asset:音效/block.wool.break.3";
+import sound41 from "asset:音效/block.wool.place.2";
+import sound42 from "asset:音效/block.wool.place.4";
+import sound43 from "asset:音效/cataclysm.heavy_smash";
+import sound44 from "asset:音效/cataclysm.ignis_impact.1";
+import sound45 from "asset:音效/cataclysm.ignis_impact.2";
+import sound46 from "asset:音效/cataclysm.ignis_impact.3";
+import sound47 from "asset:音效/cataclysm.monstrosityland";
+import sound48 from "asset:音效/cataclysm.remnant_shockwave";
+import sound49 from "asset:音效/cataclysm.remnant_stomp";
+import sound50 from "asset:音效/cataclysm.remnant_tail_slam_3";
+import sound51 from "asset:音效/cataclysm.sword_stomp";
+import sound52 from "asset:音效/efn.whoosh_heavy_3";
 import sound53 from "asset:音效/efn.whoosh_light_1";
 import sound54 from "asset:音效/efn.whoosh_light_2";
 import sound55 from "asset:音效/efn.whoosh_light_4";
@@ -137,20 +137,20 @@ const soundUrl: SoundUrl = {
     "音效/block.tuff.break.2": sound36,
     "音效/block.tuff.break.3": sound37,
     "音效/block.tuff.break.4": sound38,
-    "音效/block.wool.break.3": sound39,
-    "音效/block.wool.place.2": sound40,
-    "音效/block.wool.place.4": sound41,
-    "音效/cataclysm.heavy_smash": sound42,
-    "音效/cataclysm.ignis_impact.1": sound43,
-    "音效/cataclysm.ignis_impact.2": sound44,
-    "音效/cataclysm.ignis_impact.3": sound45,
-    "音效/cataclysm.monstrosityland": sound46,
-    "音效/cataclysm.remnant_shockwave": sound47,
-    "音效/cataclysm.remnant_stomp": sound48,
-    "音效/cataclysm.remnant_tail_slam_3": sound49,
-    "音效/cataclysm.sword_stomp": sound50,
-    "音效/efn.whoosh_heavy_2": sound51,
-    "音效/efn.whoosh_heavy_4": sound52,
+    "音效/block.wool.break.2": sound39,
+    "音效/block.wool.break.3": sound40,
+    "音效/block.wool.place.2": sound41,
+    "音效/block.wool.place.4": sound42,
+    "音效/cataclysm.heavy_smash": sound43,
+    "音效/cataclysm.ignis_impact.1": sound44,
+    "音效/cataclysm.ignis_impact.2": sound45,
+    "音效/cataclysm.ignis_impact.3": sound46,
+    "音效/cataclysm.monstrosityland": sound47,
+    "音效/cataclysm.remnant_shockwave": sound48,
+    "音效/cataclysm.remnant_stomp": sound49,
+    "音效/cataclysm.remnant_tail_slam_3": sound50,
+    "音效/cataclysm.sword_stomp": sound51,
+    "音效/efn.whoosh_heavy_3": sound52,
     "音效/efn.whoosh_light_1": sound53,
     "音效/efn.whoosh_light_2": sound54,
     "音效/efn.whoosh_light_4": sound55,

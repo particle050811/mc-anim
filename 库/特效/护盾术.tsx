@@ -127,6 +127,44 @@ const shardGeometry = (pieces: ShieldDamagePlan['shards'][number]['pieces'], cen
   return g;
 };
 
+// 实心碎片（护盾裂纹.ts 的 shards.solid）：不加色、写深度，挡得住后面的东西。底色是护盾那种蓝，贴图的蓝噪点照样漂；
+// 正对镜头那面亮、侧过去暗（翻滚时一闪一闪），淡的时候整片变透明
+const SOLID_VERT = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+uniform vec2 offset;
+varying vec2 vUv;
+varying float vShade;
+void main() {
+  vUv = uv + offset;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vShade = abs(dot(normalize(normalMatrix * vec3(0.0, 0.0, 1.0)), normalize(-mv.xyz)));
+  gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
+}
+`;
+const SOLID_FRAG = `
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D map;
+uniform float fade;
+uniform float boost;
+varying vec2 vUv;
+varying float vShade;
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 c = texture2D(map, vUv).rgb;
+  gl_FragColor = vec4((vec3(0.1, 0.3, 0.62) + c * 0.9) * (0.45 + 0.75 * vShade) * boost, fade);
+}
+`;
+const solidShard = (map: THREE.Texture) =>
+  new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, offset: { value: new THREE.Vector2() }, fade: { value: 1 }, boost: { value: 1 } },
+    vertexShader: SOLID_VERT,
+    fragmentShader: SOLID_FRAG,
+    transparent: true,
+    side: THREE.DoubleSide,
+  });
+
 const tmpBasis = new THREE.Matrix4();
 const tmpRot = new THREE.Matrix4();
 const tmpAxis = new THREE.Vector3();
@@ -155,7 +193,7 @@ export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number; cam?:
   const parts = useMemo(
     () =>
       plan.shards.map((s) => {
-        const mat = swirl(TEX.shield, THREE.DoubleSide);
+        const mat = s.solid ? solidShard(TEX.shield) : swirl(TEX.shield, THREE.DoubleSide);
         const mesh = new THREE.Mesh(shardGeometry(s.pieces, s.center), mat);
         mesh.matrixAutoUpdate = false;
         mesh.frustumCulled = false;
@@ -191,7 +229,11 @@ export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number; cam?:
         tmpRot.makeRotationAxis(tmpAxis.set(...s.axis), s.angle);
         mesh.matrix.multiplyMatrices(tmpRot, tmpBasis).setPosition(s.center[0], s.center[1], s.center[2]);
         mat.uniforms.offset.value.set(ox, oy);
-        mat.uniforms.fade.value = s.alpha * s.boost * near;
+        if (plan.shards[s.index]!.solid) {
+          mat.uniforms.fade.value = s.alpha * near;
+          mat.uniforms.boost.value = 0.85 + 0.25 * s.boost;
+          mat.depthWrite = s.alpha * near > 0.6; // 淡到半透明就不写深度，免得挡住后面正在淡的碎片
+        } else mat.uniforms.fade.value = s.alpha * s.boost * near;
         if (plan.shardGlow > 0 && near > 0.01) edgeGlows(plan, mesh, s.index, s.alpha * near, s.boost, glows);
         return <primitive key={s.index} object={mesh} />;
       })}

@@ -40,6 +40,8 @@ export type HitBurstOptions = {
   invertFrames?: readonly InvertMode[];
   /** 屏幕裂纹留几秒，默认 0.6 */
   cracksSec?: number;
+  /** 屏幕裂纹黑线粗几倍（白边不跟着粗，越粗越黑），默认 1 */
+  cracksWidth?: number;
   /** 暗红碎块（blade、strike 两种默认有）：false 不出 */
   debris?: boolean;
   /** 只管这一下的灯（不给照档）：亮度倍数、照多远（格）、褪多快（秒） */
@@ -132,7 +134,7 @@ export type HitBurstPlan = {
   shocks: Shock[];
   light: { at: V3; color: string; peak: number; distance: number; decaySec: number; afterglow: string; afterglowSec: number };
   invert?: { sec: number; frames: readonly InvertMode[]; threshold: number };
-  cracks?: { sec: number; seed: number; durationSec: number; scale: number };
+  cracks?: { sec: number; seed: number; durationSec: number; scale: number; width?: number };
   /** 建议的震屏、打击停顿（调用方自己决定用不用） */
   impacts: Impact[];
   hitStopSec: number;
@@ -269,7 +271,7 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
   if (tier === 'heavy' || tier === 'finisher') shocks.push({ at: o.at, sec: o.sec + 0.05, radius: T.shock * k * 1.6, ringSec: 0.4, strength: 0.75, chroma: 0.14, rim: T.rim * 0.4, rimColor: halo, maxScreen: T.shockScreen * 1.6 });
   // 反色帧：原片 11:26.13～26.27 是 30 帧片里连着 5 帧黑白、差不多每帧翻一次黑白；我们 60 帧，两帧一翻、翻三次（0.1 秒）
   const invert = (o.invert ?? tier === 'finisher') ? { sec: o.sec + 1 / 60, frames: o.invertFrames ?? (['invert', 'invert', 'threshold', 'threshold', 'invert', 'invert'] as const), threshold: 0.3 } : undefined;
-  const cracks = (o.cracks ?? tier === 'finisher') ? { sec: o.sec, seed: seed * 31 + 5, durationSec: o.cracksSec ?? 0.6, scale: k } : undefined;
+  const cracks = (o.cracks ?? tier === 'finisher') ? { sec: o.sec, seed: seed * 31 + 5, durationSec: o.cracksSec ?? 0.6, scale: k, ...(o.cracksWidth !== undefined ? { width: o.cracksWidth } : {}) } : undefined;
   const light = {
     at: vMad(o.at, normal, 0.5),
     color: S.light,
