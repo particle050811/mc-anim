@@ -1,7 +1,8 @@
 // 6-第四声（承 3，7 秒）：故意的一刀。黄叛在垛柱顶拉满风矢、鼓风机越转越响，弓跟着他转；冷却一过（故事秒 49.59）他纵到北墙门洞前那块羊毛上站定，刘心忠杖往前一递；
 //   放——风矢 150 米/秒直取他胸口，他居合出刀接住，停 6 帧（全场最亮的一下），
 //   顺势把箭压着往前下方磕出去，钉进刘心忠脚边那只感测体；振动跳到旁边的尖啸体：第四声（故事秒 = 交接 handoffB2.fourthShriekStory），黑暗压下来，地面一震。
-//   一片死静里他甩刀、收刀入鞘「咔」，退进北墙门洞那块羊毛上；两个追兵中间的地面裂开、幽匿碎屑往上跳，两人往后退半步；地又一震，黄叛去摸箭、刘心忠举杖，再退半步。
+//   一片死静里他甩刀、收刀入鞘「咔」，退进北墙门洞那块羊毛上；两个追兵中间的地面裂开、幽匿碎屑往上跳，黄叛往后退半步、刘心忠往裂口探一步；
+//   地又一震，黄叛再退半步、摸着背后的箭左右张望，刘心忠横着杖往后退一大步。
 // 第四声的时刻倒推：感测体收到箭扎进来的振动（离 0 格，当刻亮）→ 触须咔嗒 floor(1 格) = 1 刻传到尖啸体 → 叫。黄叛放箭的地方离连着尖啸体的感测体都超过 8 格，刘心忠从 6-迫击炮 落地起没挪过脚。
 // 原剧本 0.0–0.8 放、0.8–1.3 磕：放箭挪到 1.56（第四声得在 2.0），磕出去到钉进去 0.2 秒、镜头跟着箭飞过去。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -96,9 +97,11 @@ const NOTO = 3.62;
 const CLICK = 3.86; // 「咔」
 const BACK = 4.95; // 他往后一纵进门洞
 const CRACK = 4.4; // 两个追兵中间裂开、碎屑跳
-const STEP_BACK = 4.75; // 两人往后退半步
-const QUAKE2 = 5.62; // 地又一震（碎屑再跳一阵），两人再退半步（看片乙：段尾两人低头站 1.3 秒）
+const STEP_BACK = 4.75; // 黄叛往后退半步，刘心忠往裂口探一步看
+const QUAKE2 = 5.62; // 地又一震（碎屑再跳一阵），黄叛再退半步、往背后摸箭（看片乙：段尾两人低头站 1.3 秒）
 const STEP2 = 5.78;
+// 刘心忠横着杖往后退一大步，黄叛摸着箭左右张望（复看乙 M4：原来 6.1 以后两人定着站到段尾）
+const LIU_BACK = 6.05;
 const HP_JUMP = 2.55;
 const HP_LAND = 2.95;
 // 冷却到故事秒 49.59（= 这段 0.59）：他 0.6 落到门洞前那块上站定。落在羊毛上、垫羊毛都不出振动
@@ -199,6 +202,9 @@ const hpTrack = poseTrack([
   { t: QUAKE2 - 0.05, pose: { ...poses.tense, headPitch: -36, pitch: 2 }, ease: 'inOut' },
   { t: QUAKE2 + 0.08, pose: { ...poses.recoil, ground: 1, pitch: 14, headPitch: -24, armR: 150, armRRoll: -24, elbowR: 96, legR: 22, kneeR: 34, legL: -12, kneeL: 26 }, ease: 'snap' },
   { t: STEP2 + 0.3, pose: { ...poses.tense, headPitch: -30, armR: 120, armRRoll: -20, elbowR: 100 }, ease: 'out' },
+  // 手攥着背后的箭，左右张望（找哪儿还要动），再低头盯回裂口
+  { t: 6.18, pose: { ...poses.tense, headPitch: -6, headYaw: 48, armR: 140, armRRoll: -22, elbowR: 98 }, ease: 'inOut' },
+  { t: 6.4, pose: { ...poses.tense, headPitch: -8, headYaw: -44, armR: 140, armRRoll: -22, elbowR: 98 }, ease: 'inOut' },
   { t: 6.62, pose: { ...poses.tense, headPitch: -12, headYaw: 0 }, ease: 'inOut' },
 ]);
 export const huangPanAt = (a: number): HuangPanState => {
@@ -221,9 +227,11 @@ const hpYawRaw = (a: number) => {
 };
 const hpYaw = (a: number) => smoothYaw(hpYawRaw, a, 0.3);
 
-// ---------- 刘心忠（第四声以前一步不挪；裂开以后才往后退） ----------
-const LIU_MID = lerpV(LIU0, handoffB2.liuXinzhong, 0.5) as V3;
-const liuMove = moveTrack([lineMove(LIU0, LIU_MID, STEP_BACK, STEP_BACK + 0.32, 'inOut'), lineMove(LIU_MID, handoffB2.liuXinzhong, STEP2, STEP2 + 0.32, 'inOut')]);
+// ---------- 刘心忠（第四声以前一步不挪；裂开以后往裂口探一步，地又一震往后一大步退回交接站位） ----------
+// 退是迈步不是跳：离地会被声音那一路认成起跳，多出一声起跳声，后面各段起跳声的种子跟着错位
+const LIU_PEEK = add3(LIU0, scale3(flat(sub3(handoffB2.wardenEmerge, LIU0)), 0.7));
+const LIU_STEP = lineMove(LIU_PEEK, handoffB2.liuXinzhong, LIU_BACK, LIU_BACK + 0.3, 'inOut');
+const liuMove = moveTrack([lineMove(LIU0, LIU_PEEK, STEP_BACK, STEP_BACK + 0.32, 'inOut'), LIU_STEP]);
 const liuPos = (a: number): V3 => (a < STEP_BACK ? LIU0 : liuMove.at(a));
 // 接 6-迫击炮 拿杖指着他、跟着他转；他站定，杖往前一递（等着黄叛那一箭）
 const liuTrack = poseTrack([
@@ -238,11 +246,14 @@ const liuTrack = poseTrack([
   { t: SHRIEK + 0.1, pose: { ...liuPoses.flinch, ground: 1, headPitch: 10 }, ease: 'snap' },
   { t: 3.0, pose: { ...liuPoses.tense, headYaw: -30 }, ease: 'inOut' },
   { t: CRACK + 0.1, pose: { ...liuPoses.tense, headPitch: -40 }, ease: 'inOut' },
-  { t: STEP_BACK + 0.32, pose: { ...liuPoses.flinch, ground: 1, headPitch: -42 }, ease: 'out' },
-  // 地又一震：杖横到身前，再退半步；段尾接 7-监守者钻出 头一帧（绷着、头往下 10°）
-  { t: QUAKE2 - 0.05, pose: { ...liuPoses.tense, headPitch: -36 }, ease: 'inOut' },
+  // 往裂口探一步，弯腰低头看
+  { t: STEP_BACK + 0.32, pose: { ...liuPoses.tense, pitch: -18, headPitch: -40 }, ease: 'out' },
+  // 地又一震：一激灵，杖横到身前；身子往后一仰、往后一大步退开，杖还横着；段尾接 7-监守者钻出 头一帧（绷着、头往下 10°）
+  { t: QUAKE2 - 0.05, pose: { ...liuPoses.tense, pitch: -16, headPitch: -36 }, ease: 'inOut' },
   { t: QUAKE2 + 0.08, pose: { ...liuPoses.flinch, ground: 1, armR: 118, armRRoll: 10, elbowR: 30, headPitch: -22 }, ease: 'snap' },
-  { t: STEP2 + 0.32, pose: { ...liuPoses.tense, armR: 96, headPitch: -28 }, ease: 'out' },
+  { t: LIU_BACK - 0.04, pose: { ...liuPoses.flinch, ground: 1, pitch: 8, armR: 118, armRRoll: 10, elbowR: 30, headPitch: -26 }, ease: 'in' },
+  { t: LIU_BACK + 0.15, pose: { ...liuPoses.flinch, ground: 1, pitch: 14, armR: 124, armRRoll: 12, elbowR: 26, headPitch: -18, legR: 34, kneeR: 24, legL: -30, kneeL: 20 }, ease: 'out' },
+  { t: LIU_STEP.t1, pose: { ...liuPoses.flinch, ground: 1, armR: 116, armRRoll: 10, elbowR: 30, headPitch: -24 }, ease: 'in' },
   { t: 6.62, pose: { ...poses.tense, headPitch: -10, headYaw: 0 }, ease: 'inOut' },
 ]);
 // 磕之前盯着他，磕的那一下看箭钉的地方，叫完看垛柱上的黄叛，地裂以后看裂口（转身慢半拍）
@@ -281,6 +292,7 @@ const liRight: V3 = (() => {
 })();
 const bladeRoot = add3(add3(aim, scale3(flat(inDir), -0.45)), scale3(liRight, 0.25));
 const bladeTip = add3(bladeRoot, scale3(norm3(add3(scale3(liRight, -0.7), [0, 0, 0.6])), 1.0));
+const QUAKE_LOOK = { flash: 0, sparkScale: 0, light: { scale: 0 } };
 const hits: HitEvent[] = [
   { t: RELEASE, at: b6.windTip, kind: 'boom', strength: 1.0, dir: inDir }, // 风矢出弦：气流锥、冲击环
   // 全场最重的一下（终结档：反色帧、屏幕裂纹）；不给 arrowVel：箭不让画面打着转弹飞，这里画它直直钉进感测体。
@@ -289,21 +301,22 @@ const hits: HitEvent[] = [
   { t: IMPACT, at: NAIL, kind: 'impale', strength: 2.2, dir: outDir }, // 钉进感测体：幽匿青的闪光、火星、碎渣
   // 第四声：尖啸体上一圈扭曲、震屏，亮边看得见的冲击环跑到 8 格（复看乙 S2：原来只有扭曲，看不出冲击）
   { t: SHRIEK, at: SHRIEKER_TOP, kind: 'boom', strength: 2.0, look: { ring: { radius: 8, rim: 0.4 } } },
-  { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1] }, // 地面一震
-  { t: CRACK, at: crackAt, kind: 'land', strength: 0.9, dir: [0, 0, -1] },
-  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.1, dir: [0, 0, -1] }, // 地又一震
+  // 地底下的三震：不是砸出来的，不出白闪、火星、灯，分量靠震屏、扭曲、碎屑（复看乙 M4：原来地上冒白火星）
+  { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1], look: QUAKE_LOOK }, // 地面一震
+  { t: CRACK, at: crackAt, kind: 'land', strength: 0.9, dir: [0, 0, -1], look: QUAKE_LOOK },
+  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.1, dir: [0, 0, -1], look: QUAKE_LOOK }, // 地又一震
 ];
 
 // 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声，复看乙 S2：原来地上不起尘），黄叛跳下垛柱（七格高）落地，
-//   地裂时两人往后退半步各踩一步，地又一震再各退一步
+//   地裂时黄叛往后退半步、刘心忠往裂口探一步，地又一震黄叛再退一步、刘心忠往后退一大步
 const SHRIEKER_FOOT: V3 = [SHRIEKER_TOP[0], SHRIEKER_TOP[1], b6.standoff.liu[2]];
 const env: EnvDef[] = [
   { kind: 'gust', t: SHRIEK, at: SHRIEKER_FOOT, dir: flat(sub3(PIN_STOP, SHRIEKER_FOOT)), strength: 1.8, seed: 736 },
   { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
   { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
-  { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(handoffB2.liuXinzhong, LIU0)) }], by: '人', seed: 733 },
+  { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(LIU_PEEK, LIU0)) }], by: '人', seed: 733 },
   { kind: 'steps', t: STEP2 + 0.15, steps: [{ t: STEP2 + 0.15, at: hpPos(STEP2 + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 734 },
-  { kind: 'steps', t: STEP2 + 0.16, steps: [{ t: STEP2 + 0.16, at: liuPos(STEP2 + 0.16), dir: flat(sub3(handoffB2.liuXinzhong, LIU0)) }], by: '人', seed: 735 },
+  { kind: 'steps', t: LIU_STEP.t1 - 0.05, steps: [{ t: LIU_STEP.t1 - 0.05, at: handoffB2.liuXinzhong, dir: flat(sub3(handoffB2.liuXinzhong, LIU_PEEK)) }], by: '人', seed: 735 },
 ];
 
 // ---------- 振动：放箭（离连着尖啸体的感测体都超过 8 格）、箭钉进感测体（第四声）；叫完的动静都在新冷却里 ----------
@@ -380,5 +393,6 @@ export const beat: Beat = {
   shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 4, ringRise: 1.6, ringGlow: 1.8 })),
   wool: woolPlaced,
   // 幽匿碎屑不受光，原版 0.6 的颜色在暗场里近乎纯黑方片（看片乙），这里提亮
-  crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK, shade: 1.5 }],
+  // 加量（复看乙 M4：原来暗场里几乎看不见），地又一震再跳一阵
+  crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK, shade: 2.4, perTick: 40 }, { t: QUAKE2, at: crackAt, durationSec: 0.5, shade: 2.4, perTick: 60 }],
 };
