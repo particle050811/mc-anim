@@ -3,10 +3,10 @@
 // 路线（片场存档逐格量过，量法见交卷说明）：
 // - 黄叛：门框底梁 [−720, −34, 235] 北头有一座塔（x −722～−718、z 221～230，比梁高），往北直跳会撞上，所以往东北一跃 1.2 秒越过塔东边、走廊西墙，
 //   落在广场东北角 (−706.5, −50, 212.5)；落地就往西冲，沿 z 212.5 跑 28 米，绕过门框底座西北角斜切到广场西墙（x −746～−744）z 221 一带，一肩撞穿。
-//   墙脚 (−746, −51, 219) 的感测体 2 刻收到，3 格外的尖啸体 (−747, −51, 222) 再 3 刻叫第二声（离第一声 14 秒，过了 10 秒的警告冷却）。
+//   撞上以前 0.21 秒那一脚离墙脚感测体 (−746, −51, 219) 6.7 格，6 刻后它亮，3 格外的尖啸体 (−747, −51, 222) 再 3 刻叫第二声（撞上以后 0.24 秒；离第一声 14 秒，过了 10 秒的警告冷却）。
 //   出墙一跃过墙外低一格的那条沟，落上石柱台（脚底 −50），沿 z 224.5 一根根撞穿五根 4 格粗的石柱（x −759～−756、−769～−766…−799～−796，高到 y −37）；
 //   第五根出来一跃 1 秒上高台（脚底 −45），跑到西头、跃过豁口落上北墙顶，墙顶拱门（x −840～−834）不绕、撞穿，沿墙顶冲到起跳点，照 交接.ts 的 handoffB1 起跳飞扑。
-// - 刘心忠：走廊北口拿迫击炮炸自己脚下，一弧一弧火箭跳：广场 → 石柱顶（脚底 −36～−35.5，五根） → 高台 → 越过豁口、拱门 → 北墙顶 handoffB1 那一点。
+// - 刘心忠：走廊北头（6-追兵落城 末尾站的地方）拿迫击炮炸自己脚下，一弧一弧火箭跳：广场 → 石柱顶（脚底 −36～−35.5，五根） → 高台 → 越过豁口、拱门 → 北墙顶 handoffB1 那一点。
 // 强者不绕方块（用户 12-01）：撞墙一律用 动作/开路.ts 的 chargeBreaks，碎的时刻 = 身子前沿碰上那一刻。
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
@@ -14,9 +14,10 @@ import { chargeBreaks, type ChargeLook, type ChargeRoute } from '../动作/开�
 import { dist3, nearAngle, yawFromTo, yawToward } from '../动作/关键帧.ts';
 import { handoffB1 } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
-import type { BreakDef, EnvDef, HitEvent, HitStop } from './类型.ts';
+import type { BlockPos, BreakDef, EnvDef, HitEvent, HitStop, PulseDef } from './类型.ts';
 import { footfalls, glide, hold, leap, sprint, styled, track, type Leg } from './起-走位.ts';
-import { hpOnBeam } from './02-追兵落城.ts';
+import { craterCells, sensorPulses } from './起-振动.ts';
+import { hpOnBeam, liuEnd as liuStart } from './02-追兵落城.ts';
 
 // ---------- 停顿（画面秒）：6-风矢借道 里磕箭、撞广场西墙；6-破墙追击 里撞五根石柱、撞拱门 ----------
 export const PARRY_HOLD = 0.1; // 6 帧（剧本：磕箭停 6 帧）
@@ -156,9 +157,21 @@ export const chaseHits: ChaseHit[] = [
   { t: hpLeap2.t1, at: platformLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
   { t: hpGap.t1, at: roofLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
 ];
+/**
+ * 撞墙碎格的振动（原版每碎一格出一个 BLOCK_DESTROY）：沿撞线每 0.5 米一点（身子中心高），
+ * 时刻 = 开路胶囊碎到那儿（胶囊前沿在身子中心前 radius + 0.5 米），起-振动.ts 拿去算感测体
+ */
+export const crashVibrations: { t: number; at: V3 }[] = crashes.flatMap((c) => {
+  const a = c.leg.at(c.leg.t0), b = c.leg.at(c.leg.t1), d = dirOf(c.leg), len = dist3(a, b);
+  const v = len / (c.leg.t1 - c.leg.t0), lead = c.radius + 0.5;
+  const out: { t: number; at: V3 }[] = [];
+  for (let u = 0; u <= len + lead + 1e-6; u += 0.5) out.push({ t: c.leg.t0 + Math.max(0, u - lead) / v, at: [a[0] + d[0] * u, a[1] + d[1] * u, a[2] + 1.1 + (c.up ?? 0) * 0.5] });
+  return out;
+});
 export const chaseBreaks: BreakDef[] = [
-  // 落在广场砸碎一圈地砖不冒烟（脚底那格留着）
-  ...([[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]] as const).map(([dx, dy], i) => ({ t: hpLeap1.t1, kind: 'sphere' as const, center: [plazaLand[0] + dx, plazaLand[1] + dy, plazaLand[2] - 0.3] as V3, radius: 0.65, seed: 26 + i, smoke: 0, maxDebris: 3 })),
+  // 落在广场砸碎一圈地砖不冒烟（脚底那格留着）。圈往西北偏：落点东边、南边那几格离感测体 (−702, −51, 219) 在 8 格内（按格算），
+  //   它连着城心东边的尖啸体 (−699, −50, 223)，碎一格（BLOCK_DESTROY）就抢在撞墙以前叫第二声
+  ...([[-1.3, 0], [0, 1.3], [-1.5, -0.8], [0.9, 1.0]] as const).map(([dx, dy], i) => ({ t: hpLeap1.t1, kind: 'sphere' as const, center: [plazaLand[0] + dx, plazaLand[1] + dy, plazaLand[2] - 0.3] as V3, radius: 0.65, seed: 26 + i, smoke: 0, maxDebris: 3 })),
   // chargeBreaks 把整条胶囊往前挪了 radius + 0.5 + 一帧的路：路线得从撞上以前 PRE 米起，不然墙面头一层（台阶、墙皮）落在胶囊起点后面，永远不碎
   ...crashes.map((c) => {
     const a = c.leg.at(c.leg.t0), b = c.leg.at(c.leg.t1), d = dirOf(c.leg);
@@ -194,7 +207,6 @@ export const chaseStops: HitStop[] = chaseHits.filter((h) => h.hold).map((h) => 
 // 每一跳：杖往脚下一指、一发迫击炮炸在脚边（0.04 秒后），借爆炸腾起；落地压一下（0.08～0.14 秒）再炸下一发。脚底：石柱顶 −36（第二根 −35.5）
 // 爆炸自带炸坑（半径 1.4 格，打击.ts 的 explosionFx）：炸点离黄叛后来要跑、要落的地方至少 2 米，不然他踩进坑里——广场上两跳落在北半边、
 //   炮往北偏 0.6～0.8 米炸；高台、北墙顶两跳落在北沿（黄叛沿 z 211.5 跑）
-const liuEndPrev = P(-708.6, -50, 225.2);
 const hops: { to: V3; T: number; rest: number; blast?: V3 }[] = [
   { to: P(-711.5, -50, 211.5), T: 0.62, rest: 0.09 },
   { to: P(-738.5, -50, 212.0), T: 0.95, rest: 0.09, blast: P(-711.5, -50, 210.7) },
@@ -209,10 +221,10 @@ const hops: { to: V3; T: number; rest: number; blast?: V3 }[] = [
 const faceArena = nearAngle(yawFromTo(handoffB1.liuXinzhong, handoffB1.liYing), yawToward(-Math.sin((20 * Math.PI) / 180), -Math.cos((20 * Math.PI) / 180)));
 /** 头一跳（追逐的钟）：黄叛一跳他就跟 */
 export const LIU_FIRST = HP_JUMP + 0.55;
-const liuLegs: Leg[] = [hold(liuEndPrev, 0, LIU_FIRST, 'stand', yawFromTo(liuEndPrev, hpOnBeam.feet))];
+const liuLegs: Leg[] = [hold(liuStart, 0, LIU_FIRST, 'stand', yawFromTo(liuStart, hpOnBeam.feet))];
 const liuHops: { t: number; from: V3; land: number; blast: V3 }[] = [];
 {
-  let t = LIU_FIRST, from = liuEndPrev;
+  let t = LIU_FIRST, from = liuStart;
   for (const h of hops) {
     const l = styled(leap(from, h.to, t, { T: h.T }), 'rocket');
     liuLegs.push(l);
@@ -246,6 +258,31 @@ export const liuMortarPaths = (offset: number, from: number, to: number): Homing
       const aim: V3 = [b.at[0], b.at[1], b.at[2] + 0.05];
       return flyHoming({ from: tip, dir: [(aim[0] - tip[0]) / dist3(tip, aim), (aim[1] - tip[1]) / dist3(tip, aim), (aim[2] - tip[2]) / dist3(tip, aim)], launchSec: b.t - offset - dist3(tip, aim) / 30, target: () => aim, speed: 30, armSec: 0, proximity: 0.1, groundZ: b.at[2], maxSec: 0.5, seed: b.seed });
     });
+
+// ---------- 振动（追逐的钟）：两人一路踩、砸、撞、炸，哪只感测体几时亮（起-振动.ts 按原版算） ----------
+// 下面这些是一路上 8 格内够得着的（起-核对 拿方块数据推过：黄叛、刘心忠的脚步、落地没踩羊毛的、没被羊毛挡的）。
+// 广场：落地砸碎的地砖亮东北角两只（8 格内没有尖啸体）；往西冲那几脚、撞墙碎的格亮墙脚一圈，头一只 (−746, −51, 219) 连着尖啸体 (−747, −51, 222)，第二声。
+// 第二声以后 10 秒警告冷却（到 6-拆恼鬼 里），石柱、高台、墙顶一路亮的都不叫
+const chaseSensors: BlockPos[] = [
+  [-700, -50, 208], [-699, -50, 208], [-702, -51, 219], [-701, -51, 224],
+  [-746, -51, 219], [-747, -51, 217], [-745, -51, 224], [-751, -51, 216], [-748, -51, 230], [-747, -51, 230],
+  [-761, -50, 227], [-762, -50, 222], [-762, -50, 223], [-763, -50, 223], [-763, -50, 228], [-761, -49, 216], [-767, -48, 221], [-766, -36, 225], [-795, -50, 228],
+  [-802, -44, 213], [-802, -45, 214], [-801, -44, 214], [-829, -51, 206], [-821, -44, 213], [-821, -45, 214], [-820, -45, 214], [-840, -49, 210], [-841, -48, 213],
+];
+/**
+ * 高台、北墙顶（脚底 −45）一路的落地、脚步：踩的多是羊毛（不出振动），没踩羊毛的那几脚 8 格内也没有感测体，不算。
+ * 推过不亮、不在上面的表里的：(−801, −44, 218)（第五根石柱碎的格到它的六条线都穿过羊毛）、(−803, −51, 215)（高台上那一炮真碎的只有面上两格，够不着它；
+ * 下面 craterCells 按半径估的坑比真坑大）
+ */
+const onWoolLevel = (at: V3) => Math.abs(at[2] - P(0, -45, 0)[2]) < 0.3;
+export const chasePulses: PulseDef[] = sensorPulses(chaseSensors, [
+  ...hpSteps.filter((s) => !onWoolLevel(s.at)),
+  ...chaseHits.filter((h) => h.kind === 'land' && !onWoolLevel(h.at)),
+  ...chaseBreaks.flatMap((b) => (b.kind === 'sphere' ? [{ t: b.t, at: b.center }] : [])),
+  ...crashVibrations,
+  ...liuBlasts.flatMap((b) => [b, ...craterCells(b.at).map((at) => ({ t: b.t, at }))]),
+  ...liuHops.map((h) => ({ t: h.land, at: liuTrack.at(h.land) })).filter((l) => !onWoolLevel(l.at)),
+]);
 
 // ---------- 兼容旧 6-拆恼鬼、6-迫击炮（承组换掉以后删）：旧版两人刹在墙顶站着 ----------
 export const hpStopAt = takeoff;
