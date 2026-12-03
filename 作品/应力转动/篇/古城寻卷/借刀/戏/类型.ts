@@ -82,7 +82,17 @@ export type HitEvent = {
   /** parry：这一下招架闪光的大小倍数（默认 1 = 夜幕原版半边长 1.85） */
   parryScale?: number;
   /** 只管这一下的打中画法（打击.ts 走 planHitBurst 的那几种认，不给照档、照种类）：反色帧序列（一帧一个）、屏幕裂纹留几秒、暗红碎块 */
-  look?: { invertFrames?: readonly ('invert' | 'threshold')[]; cracksSec?: number; debris?: boolean; /** 这一下的灯：亮度倍数、照多远、褪多快（同 打中计划.ts） */ light?: { scale?: number; distance?: number; decaySec?: number }; /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */ smoke?: boolean };
+  look?: {
+    invertFrames?: readonly ('invert' | 'threshold')[];
+    cracksSec?: number;
+    debris?: boolean;
+    /** 这一下的灯：亮度倍数、照多远、褪多快（同 打中计划.ts） */
+    light?: { scale?: number; distance?: number; decaySec?: number };
+    /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */
+    smoke?: boolean;
+    /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
+    ring?: { radius?: number; rim?: number };
+  };
 };
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
@@ -136,7 +146,9 @@ export type EnvDef =
   | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
   | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
   | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean }
-  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
+  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number }
+  /** 气浪贴地往外推（吼声、音爆擦地）：at 地面上那一点、dir 往哪推（水平）；只扬尘、吹起碎渣，不碎方块、不留裂纹，不配声音（声音跟着吼、音爆走） */
+  | { kind: 'gust'; t: number; at: V3; dir: V3; strength?: number; seed: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */

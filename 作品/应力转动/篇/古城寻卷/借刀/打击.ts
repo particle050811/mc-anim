@@ -108,8 +108,9 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed, ...(h.look?.smoke === false ? { smoke: false } : {}) });
     fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };
   } else {
-    // 音爆打到：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）
-    fx = { shocks: [{ ...shockPresets.heavy, at: h.at, sec, radius: clamp(1.6 * s, 0.5, 9), chroma: 0.18 }], impacts: [{ sec, strength: clamp(0.01 * s, 0.003, 0.035), dir: h.dir, seed }] };
+    // 音爆打到、吼声推出去：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）；look.ring 给了亮边，环看得见
+    const ring = h.look?.ring;
+    fx = { shocks: [{ ...shockPresets.heavy, at: h.at, sec, radius: ring?.radius ?? clamp(1.6 * s, 0.5, 9), chroma: 0.18, ...(ring?.rim ? { rim: ring.rim, rimColor: [0.78, 0.96, 1] as const } : {}) }], impacts: [{ sec, strength: clamp(0.01 * s, 0.003, 0.035), dir: h.dir, seed }] };
   }
   const end = Math.max(sec + 0.5, fx.burst?.end ?? 0, ...fx.shocks.map(shockEndSec), ...fx.impacts.map((m) => m.sec + impactDurationSec(m)), fx.explosion ? sec + 4 : 0);
   return { hit: h, ...fx, end };
