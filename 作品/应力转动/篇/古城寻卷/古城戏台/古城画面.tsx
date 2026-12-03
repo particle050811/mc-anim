@@ -62,11 +62,12 @@ export const PlacedWool: React.FC<{ blocks: V3[]; popping?: { p: V3; k: number }
 );
 
 // 李樱：左腰挂刀鞘（刀在鞘里时露刀柄）；bladeOn 时右手握出鞘的刀，刀的方向按 骨架.tsx 的 bladeInHand（身体坐标里的角度）
-// handR：刀没出鞘时右手里拿的别的东西（6-4-1 开头还握着 6-3-6 的重锤）；嘴：说话的口型（src/lib/口型.ts）
-export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; handR?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, handR, mouth: mouth }) => (
+// handR：刀没出鞘时右手里拿的别的东西（6-4-1 开头还握着 6-3-6 的重锤）；handL：左手拿的（背在身后按传送石）；嘴：说话的口型（src/lib/口型.ts）
+export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; handR?: React.ReactNode; handL?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, handR, handL, mouth: mouth }) => (
   <LiYing
     pose={pose}
     mouth={mouth}
+    handL={handL}
     hipL={<WornSheath sheathed={!bladeOn} />}
     handR={
       bladeOn ? (
