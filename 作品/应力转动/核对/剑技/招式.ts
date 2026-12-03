@@ -67,8 +67,8 @@ const slashFoot = G4(-887.5, -50, 218.5);
 const driveFoot = G4(-860.5, -50, 217.5);
 const driveStrike = horizontal(0.25);
 const drivePitch = (14 * Math.PI) / 180;
-/** 刀气：横斩收刀那一刻从胸口甩出去，往北（场景 +Y）往上仰 14° 飞，切面右高左低 */
-export const driveSpec = { sec: driveStrike.strikeTo, from: [driveFoot[0], driveFoot[1] + 0.4, driveFoot[2] + 1.25] as V3, dir: [0, Math.cos(drivePitch), Math.sin(drivePitch)] as V3, roll: -22, seed: 31 };
+/** 刀气：横斩收刀那一刻从胸口甩出去，往北（场景 +Y）往上仰 14° 飞，切面右高左低；半径 3.4 格（模组 1.95 格，强者放大），墙上切口拉得够长 */
+export const driveSpec = { sec: driveStrike.strikeTo, from: [driveFoot[0], driveFoot[1] + 0.4, driveFoot[2] + 1.25] as V3, dir: [0, Math.cos(drivePitch), Math.sin(drivePitch)] as V3, roll: -22, radius: 3.4, seed: 31 };
 
 // ---------------- ④ 迅冲斩 ----------------
 const wardenRapid = G4(-881.5, -50, 217.5);

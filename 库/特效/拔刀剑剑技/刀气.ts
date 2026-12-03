@@ -417,7 +417,7 @@ export const driveCutGlows = (cut: DriveCut, sec: number, lineLinger = 1.8): Glo
     const off = l.part >= 0 ? cut.partOffset(l.part, sec) : undefined;
     const a = off ? vAdd(l.a, off) : l.a, b = off ? vAdd(l.b, off) : l.b;
     const color: Rgb = [SA_COLORS.rim[0] * (1 - 0.45 * u) + 0.0, SA_COLORS.rim[1] * (1 - 0.2 * u), SA_COLORS.rim[2]];
-    out.push(...glowLine(a, b, 0.026 + 0.05 * hot, color, (0.75 + 0.25 * hot) * fade, 4.5, 0.32 + 0.25 * hot));
+    out.push(...glowLine(a, b, 0.032 + 0.06 * hot, color, (0.85 + 0.15 * hot) * fade, 4.5, 0.38 + 0.25 * hot));
   }
   out.push(...sparkGlowsOfCut(cut, sec));
   return out;
