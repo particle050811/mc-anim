@@ -67,7 +67,8 @@ import { boomFxAt } from './音爆.ts';
 import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
 import { sonicBoomLights, sonicBoomShocksAt } from '@库/特效/监守者音爆过程计划.ts';
 import type { WardenFrame } from '@库/生物/监守者.tsx';
-import { storyBreakPlan } from './崩碎.ts';
+import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
+import { BlockBreaks } from '@库/特效/方块崩碎.tsx';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
@@ -392,6 +393,9 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
         <EnvFxLayer fx={allEnvFx} sec={t} />
+        {woolBreakPlans.map((p, i) => (
+          <BlockBreaks key={`wb${i}`} plan={p} sec={t} />
+        ))}
         <SwordArtLayer frame={sword} />
         <Poofs t={t} />
         <WarpParticles t={t} />
