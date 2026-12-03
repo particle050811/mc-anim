@@ -350,14 +350,18 @@ const hpTrack = poseTrack([
   { t: CRASH + 0.05, pose: hpPoses.crashCurl, ease: 'snap' },
   { t: BEAM + 0.1, pose: hpPoses.buried, ease: 'out' },
 ]);
-export const huangPanAt = (a: number): HuangPanState => {
-  let j = hpTrack(a);
+const hpJoints = (a: number) => {
+  const j = hpTrack(a);
+  if (a <= 3.0) return j;
   // 埋着也在挣：一只手往外推碎块、腿蹬
-  if (a > 3.0) {
-    const s = Math.sin((a - 3.0) * 5.5) * smoothstep01(win(a, 3.0, 3.4));
-    const hard = smoothstep01(win(a, 7.6, 8.3));
-    j = { ...j, armR: (j.armR ?? 0) + 18 * s + 30 * hard, elbowR: (j.elbowR ?? 0) - 14 * s, legL: (j.legL ?? 0) + 10 * Math.sin((a - 3.0) * 3.7), headPitch: (j.headPitch ?? 0) + 8 * s };
-  }
+  const s = Math.sin((a - 3.0) * 5.5) * smoothstep01(win(a, 3.0, 3.4));
+  const hard = smoothstep01(win(a, 7.6, 8.3));
+  return { ...j, armR: (j.armR ?? 0) + 18 * s + 30 * hard, elbowR: (j.elbowR ?? 0) - 14 * s, legL: (j.legL ?? 0) + 10 * Math.sin((a - 3.0) * 3.7), headPitch: (j.headPitch ?? 0) + 8 * s };
+};
+/** 段尾黄叛埋着挣的关节（6-迫击炮 头一帧接着用） */
+export const hpEndJoints = hpJoints(SEC_A);
+export const huangPanAt = (a: number): HuangPanState => {
+  const j = hpJoints(a);
   const yaw = a < KICK + 0.04 ? diveYaw : a < STRIKE ? lerp(swingYaw0, swingYaw1, smoothstep01(win(a, 0.48, 0.74))) : 90; // 挨抽以后脸朝西（背朝他），往前翻、仰面脚朝前往西铲
   // 往前翻整一圈，落地正好是仰面铲地的姿势
   const flipDeg = a >= STRIKE && a < FLY_END ? lerp(0, -360, smoothstep01(win(a, STRIKE, FLY_END))) : 0;
@@ -394,6 +398,8 @@ const liuTrack = poseTrack([
 ]);
 /** 段尾刘心忠的关节：6-迫击炮 第一帧照这个接（只给 tuck 不够：没写的关节两段各接各的前后帧，头、扭身、腿的转角差出 20°） */
 export const liuEndJoints = liuTrack(SEC_A);
+/** 段尾李樱的关节（落在羊毛上那一下；6-迫击炮 头一帧接着用） */
+export const liEndJoints = liTrack(SEC_A);
 const SHRIEKER_N = g(-868.5, -50.5, 218.5);
 export const liuAt = (a: number): LiuState => {
   const p = liuPos(a);
