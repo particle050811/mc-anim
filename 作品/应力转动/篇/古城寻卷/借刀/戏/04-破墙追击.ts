@@ -11,12 +11,12 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
-import { add3, dist3, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
 import { handoffB1 } from './交接.ts';
 import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, charge, chaseBreaks, chaseEnv, chaseHits, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
+import { A3END, charge, chaseBreaks, chaseEnv, chaseHits, chasePulses, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
 import { hold, leap as leapTo, track } from './起-走位.ts';
@@ -93,26 +93,8 @@ const toA = (b: BreakDef): BreakDef => ('t1' in b ? { ...b, t: A(b.t), t1: A(b.t
 const diveFrom = hpDive.at(hpTimes.takeoff + 0.04), diveTo = hpDive.at(hpTimes.takeoff + 0.38);
 // 胶囊底压到脚底下 0.2 格：抛物线在墙沿上方已经比墙顶低 0.1 格，墙沿那层顶板、女墙都得踹碎
 const diveBreak = charge({ from: add3(diveFrom, [0, 0, -0.4]), to: add3(diveTo, [0, 0, -0.4]), t0: A(hpTimes.takeoff + 0.04), t1: A(hpTimes.takeoff + 0.38), radius: 0.85, height: 2.6 }, { seed: 49, push: norm3(sub3(diveTo, diveFrom)), smoke: 0.4, maxDebris: 8 });
-// 撞石柱、落高台、落墙顶、撞拱门时 8 格内的感测体亮（原版按 floor(距离) 刻传过去；都在第二声的 10 秒警告冷却里，尖啸体不叫）
-const sensors: BlockPos[] = [[-763, -50, 223], [-762, -50, 222], [-761, -50, 227], [-763, -50, 228], [-767, -48, 221], [-795, -50, 228], [-803, -51, 215], [-802, -44, 213], [-801, -44, 218], [-821, -44, 213], [-820, -45, 214], [-840, -49, 210], [-841, -48, 213]];
-const sources: { t: number; at: V3 }[] = [
-  ...chaseHits.filter((h) => h.t >= A3END).map((h) => ({ t: h.t, at: h.at })),
-];
-const pulses: PulseDef[] = [];
-{
-  const last = new Map<string, number>();
-  for (const s of [...sources].sort((x, y) => x.t - y.t)) {
-    for (const cell of sensors) {
-      const d = dist3(s.at, cellMid(cell));
-      if (d > 8) continue;
-      const t = A(s.t) + Math.floor(d) / 20;
-      const k = cell.join(',');
-      if ((last.get(k) ?? -9) > t - 2) continue; // 亮 30 刻、冷却 10 刻
-      last.set(k, t);
-      pulses.push({ t, sensor: cell, source: s.at });
-    }
-  }
-}
+// 感测体：追逐.ts 按原版算的一路（撞石柱、落高台、落墙顶、撞拱门碎的格，刘心忠的炮炸、落地），挪到本段动作秒；都在第二声的 10 秒警告冷却里，尖啸体不叫
+const pulses: PulseDef[] = chasePulses.filter((p) => p.t >= A3END).map((p) => ({ ...p, t: A(p.t) }));
 // 环境交互：追逐.ts 的撞墙、落地、踩地挪到本段动作秒；飞扑起跳那一蹬把墙顶蹬裂
 const env: EnvDef[] = [
   ...chaseEnv.filter((e) => e.t >= A3END).map((e) => ({ ...e, t: A(e.t) })),
