@@ -32,10 +32,10 @@ const holds = chaseStops.filter((s) => s.t >= A3END);
 export const endA = SEG - holds.reduce((s, h) => s + h.hold, 0);
 
 // ---------- 李樱：从场子西头半空里落到羊毛上，等着 ----------
-const liWool: BlockPos = [-874, -51, 218];
+const liWool: BlockPos = [-874, -51, 219];
 const liFeet = feetOnWool(liWool);
 const LI_APPEAR = 2.45;
-const liLeap = leapTo(G4(-899.5, -44.0, 218.2), liFeet, LI_APPEAR, { T: 0.85 });
+const liLeap = leapTo(G4(-899.5, -44.0, 219.2), liFeet, LI_APPEAR, { T: 0.85 });
 export const liTrack = track([liLeap, hold(liFeet, liLeap.t1, liLeap.t1 + 0.22, 'land')]);
 const hpChestAt = (a: number): V3 => add3(hpTrack.at(C(a)), [0, 0, 1.3]);
 export const liYingAt = (a: number): LiYingState => {
@@ -72,10 +72,11 @@ export const huangPanAt = (a: number): HuangPanState => {
 export const liuAt = (a: number): LiuState => {
   const c = C(a);
   if (c >= liuTimes.walkEnd) {
-    // 落上北墙顶，杖横在身前，看着场子里
+    // 落上北墙顶，杖横在身前，看着场子里；两腿并着站（脚尖离女墙只有 0.15 米，一迈步就插进去），头转过去盯李樱
     const look = smoothstep01(win(c, liuTimes.walkEnd, liuTimes.walkEnd + 0.3));
     const p = placePose(mixJoints(full(poses.tense), full(poses.castForward), 0.5 * look), liuTrack.at(c), liuTrack.yaw(c));
-    return { pose: { ...p, headPitch: -18 * look } };
+    const toLi = nearAngle(0, yawFromTo(liuTrack.at(c), liFeet) - liuTrack.yaw(c));
+    return { pose: { ...p, legR: lerp(p.legR, 4, look), kneeR: lerp(p.kneeR ?? 0, 8, look), legL: lerp(p.legL, -4, look), kneeL: lerp(p.kneeL ?? 0, 8, look), headPitch: -18 * look, headYaw: Math.max(-60, Math.min(60, toLi)) * look } };
   }
   // 火箭跳（招式-刘心忠.ts 的 rocketJump，起-姿势 按每一跳的起点套）
   return { pose: moverPose(liuTrack, c, { armRScale: 0.5, phase0: 0.4, height: liuHeight }) };

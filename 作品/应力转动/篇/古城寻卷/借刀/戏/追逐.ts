@@ -11,7 +11,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { chargeBreaks, type ChargeLook, type ChargeRoute } from '../动作/开路.ts';
-import { dist3, yawFromTo } from '../动作/关键帧.ts';
+import { dist3, nearAngle, yawFromTo, yawToward } from '../动作/关键帧.ts';
 import { handoffB1 } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
 import type { BreakDef, EnvDef, HitEvent, HitStop } from './类型.ts';
@@ -165,8 +165,6 @@ export const chaseBreaks: BreakDef[] = [
     const from: V3 = [a[0] - d[0] * PRE, a[1] - d[1] * PRE, a[2]];
     return charge({ from, to: b, t0: c.leg.t0 - PRE / c.v0, t1: c.leg.t1, radius: c.radius, height: 2.2 + (c.up ?? 0) }, { seed: c.seed, push: d, smoke: 0.5, maxDebris: 14 });
   }).flat(),
-  // 冲到起跳点那两米擦着墙顶 z 210 那排矮块（隔一格一块磨制深板岩），一路踢碎
-  ...charge({ from: P(-853.4, -45, 210.95), to: takeoff, t0: lastRun.t1 - dist3(P(-853.4, -45, 210.95), takeoff) / hpTimes.lastRunSpeed, t1: lastRun.t1, radius: 0.6, height: 0.9 }, { seed: 48, push: [-1, 0, 0.2], smoke: 0.2, maxDebris: 3 }),
 ];
 /**
  * 环境交互（追逐的钟，库/特效/环境交互计划.ts）：撞穿墙（碎块、尘往前喷，洞口一圈裂纹，震屏、扭曲）、落地（碎渣一圈、尘浪、放射裂纹）、
@@ -205,8 +203,10 @@ const hops: { to: V3; T: number; rest: number; blast?: V3 }[] = [
   { to: P(-798.5, -36, 224.5), T: 0.62, rest: 0.14 },
   { to: P(-803.5, -45, 208.6), T: 0.95, rest: 0.1 }, // 先往上蹿一点，不擦第五根柱顶的边；落在高台北边（黄叛落点 3.7 米外）
   { to: P(-826.5, -45, 209.4), T: 0.92, rest: 0.1 }, // 越过豁口，落在北墙顶北沿
-  { to: P(-853.0, -45, 211.7), T: 1.5, rest: 0.12 }, // 越过拱门
+  { to: [handoffB1.liuXinzhong[0], handoffB1.liuXinzhong[1] + 0.3, handoffB1.liuXinzhong[2]], T: 1.5, rest: 0.12 }, // 越过拱门，落在交接点北边 0.3 米（北墙顶羊毛上；落地那一蹲前脚会插进女墙）
 ];
+/** 交接点离墙顶南沿的女墙 (−855, −45, 213) 只有 0.15 米：侧身对着女墙，肩宽就插进去；脸朝南（场子）往西偏 20°，身子前后薄的那一面贴着女墙，头再转过去看李樱 */
+const faceArena = nearAngle(yawFromTo(handoffB1.liuXinzhong, handoffB1.liYing), yawToward(-Math.sin((20 * Math.PI) / 180), -Math.cos((20 * Math.PI) / 180)));
 /** 头一跳（追逐的钟）：黄叛一跳他就跟 */
 export const LIU_FIRST = HP_JUMP + 0.55;
 const liuLegs: Leg[] = [hold(liuEndPrev, 0, LIU_FIRST, 'stand', yawFromTo(liuEndPrev, hpOnBeam.feet))];
@@ -217,18 +217,21 @@ const liuHops: { t: number; from: V3; land: number; blast: V3 }[] = [];
     const l = styled(leap(from, h.to, t, { T: h.T }), 'rocket');
     liuLegs.push(l);
     liuHops.push({ t, from, land: l.t1, blast: h.blast ?? from });
-    liuLegs.push(hold(h.to, l.t1, l.t1 + h.rest, 'land', yawFromTo(from, h.to)));
+    // 最后一跳落地就转过来朝场子、轻落（深蹲一迈腿就插进女墙）
+    const last = h === hops[hops.length - 1];
+    const land = hold(h.to, l.t1, l.t1 + h.rest, 'land', last ? faceArena : yawFromTo(from, h.to));
+    liuLegs.push(last ? styled(land, 'soft') : land);
     t = l.t1 + h.rest;
     from = h.to;
   }
 }
-/** 最后一跳落下以后滑一步到 handoffB1 那一点，转身朝场子 */
 const liuEnd = handoffB1.liuXinzhong;
 const liuLastLand = liuLegs[liuLegs.length - 1]!;
-const liuWalk = glide(liuLastLand.at(liuLastLand.t1), liuEnd, liuLastLand.t1, 6, 'skid');
-const faceArena = yawFromTo(liuEnd, handoffB1.liYing);
-export const liuTrack = track([...liuLegs, liuWalk, hold(liuEnd, liuWalk.t1, 99, 'stand', faceArena)]);
-export const liuTimes = { first: LIU_FIRST, hops: liuHops, walkEnd: liuWalk.t1 };
+// 缓完那一下往女墙跟前挪半步站到交接点（0.3 米，0.25 秒）
+const liuStep = glide(liuLastLand.at(liuLastLand.t1), liuEnd, liuLastLand.t1, 2.4, 'stand', 0, faceArena);
+export const liuTrack = track([...liuLegs, liuStep, hold(liuEnd, liuStep.t1, 99, 'stand', faceArena)]);
+/** walkEnd：站到交接点那一刻（之后站着，6-破墙追击 里杖横在身前） */
+export const liuTimes = { first: LIU_FIRST, hops: liuHops, walkEnd: liuStep.t1 };
 /** 火箭跳那一下炸的炮（追逐的钟）：起跳那一刻炸在他脚边（at 炸点，feet 他站的地方） */
 export const liuBlasts = liuHops.map((h, i) => ({ t: h.t, at: h.blast, feet: h.from, seed: 61 + i }));
 /**
