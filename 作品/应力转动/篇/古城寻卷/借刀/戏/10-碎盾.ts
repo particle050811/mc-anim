@@ -521,6 +521,8 @@ const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0]; // 音爆线的东侧
 // 火箭跳 → 蓄力 → 崩：刘心忠扑到一半切蓄力近景，他落到黄叛身边（rocketLand）切崩；轰 → 轰开 → 墙顶：打到点近景 0.5 秒，两人这时已经落上墙顶
 const BOOM_CLOSE = 7.7;
+// 冷箭 → 蓄爆：它在冷箭那一镜里转过身来，蓄爆只留 0.3 秒（胸口亮起来、碎渣往身上吸；它在这一镜只占画高三成，后面「蓄力」近景接着拍，看片丙复看 L-8）
+const XU_CUT = t.rocket - 0.05 - 0.3;
 const HIT_CUT = t.fire + 0.03; // 轰（出手停的那 10 帧里管子飞过去、打进楼）→ 轰开：停完就切到打到点
 const WALL_CUT = HIT_CUT + 0.5;
 // 蓄力近景机位：它面朝黄叛那条线往前 d 米、往西让 1.3 米，离地 h 米（它跟前是墙缺口里一两格高的台子，再低就钻进 (−868, 213～214) 那几格）
@@ -593,11 +595,11 @@ export const beat: Beat = {
     // 6-拆恼鬼 铺在这一路的十几块白羊毛从画底出去，白的从一到两成压到一成上下（他落脚那两块躲不开），看片丙复看 S-A
     { name: '李樱', t0: t.liLeave + 0.16, t1: t.liLeave + 0.98, cam: (a) => ({ pos: G4(-887.5, -47.0, 220.0), tgt: up(liMove.at(a), 1.2), lens: 22 }) },
     // 冷箭：黄叛左肩后头（墙沿上往南看，他在画左下），一箭一箭扎在它背上；它转过身来
-    { name: '冷箭', t0: t.liLeave + 0.98, t1: t.wTurnHp + 0.1, cam: dollyShot(t.liLeave + 0.98, t.wTurnHp + 0.1, { pos: G4(-868.5, -46.55, 211.4), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-868.48, -46.5, 211.35), tgt: up(P2, 1.9), lens: 26 }) },
+    { name: '冷箭', t0: t.liLeave + 0.98, t1: XU_CUT, cam: dollyShot(t.liLeave + 0.98, XU_CUT, { pos: G4(-868.5, -46.55, 211.4), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-868.48, -46.5, 211.35), tgt: up(P2, 1.9), lens: 26 }) },
     // 蓄爆：它西南边 6 米、高 4 米：它在画右转过来对着画左墙沿上的黄叛，胸口越来越亮，碎渣往它身上吸；黄叛僵在线上。
     // 从冷箭起这几镜都在它和黄叛那条线的西边（冷箭在黄叛左肩后头），接下来音爆从画右往画左上轰。
     // 原来机位在东边高处往西看，十几块羊毛（6-拆恼鬼 铺的）全在它身后，它只占画高两成多（看片丙 S4、M9）
-    { name: '蓄爆', t0: t.wTurnHp + 0.1, t1: t.rocket - 0.05, cam: dollyShot(t.wTurnHp + 0.1, t.rocket, { pos: G4(-871.6, -47.0, 218.8), tgt: lerpV(up(P2, 1.6), up(HL, 1.2), 0.45) as V3, lens: 18 }, { pos: G4(-871.4, -47.1, 218.6), tgt: lerpV(up(P2, 1.7), up(HL, 1.2), 0.45) as V3, lens: 18 }) },
+    { name: '蓄爆', t0: XU_CUT, t1: t.rocket - 0.05, cam: dollyShot(XU_CUT, t.rocket, { pos: G4(-871.6, -47.0, 218.8), tgt: lerpV(up(P2, 1.6), up(HL, 1.2), 0.45) as V3, lens: 18 }, { pos: G4(-871.4, -47.1, 218.6), tgt: lerpV(up(P2, 1.7), up(HL, 1.2), 0.45) as V3, lens: 18 }) },
     // 火箭跳：巷子南口，刘心忠往脚下砸一炮把自己崩起来，镜头在他东边身后跟着他顺着巷子往北扑（扑到一半切去蓄力）
     { name: '火箭跳', t0: t.rocket - 0.05, t1: BOOM_CLOSE, cam: (a) => {
       const me = liuMove.at(Math.max(a, t.rocket));
