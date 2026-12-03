@@ -566,11 +566,12 @@ export const beat: Beat = {
       return { pos: G4(-869.5, -49.6, 217.6), tgt: [lerp(w[0], hp[0], 0.2 + 0.3 * k), lerp(w[1], hp[1], 0.2 + 0.3 * k), Math.min(w[2] + 1.5, takeoffEv.p[2] + 1.5 + 1.5 * k)], lens: 18 };
     } },
     // 砸：落点西南贴地广角：先离落点上的黄叛 4 米（刹住回头往上看它），他往东南扑开，镜头往后退、看点带过去（停在坑和他滑出去那一路中间），
-    // 它从画顶砸下来：坑、冲击环、碎块、尘浪。原来开头 0.4 秒对着天等它掉下来，黄叛扑开在画外（看片丙 M7）
+    // 它从画顶砸下来：坑、冲击环、碎块、尘浪。原来开头 0.4 秒对着天等它掉下来，黄叛扑开在画外（看片丙 M7）。
+    // 机位抬高 0.9 米：离地 1 米时镜头前 2 米那块幽匿块（−854, −51, 221）正好挡住他扑出去那一路（看片丙复看 M-3）
     { name: '砸', t0: LEAP_CUT, t1: 1.8, cam: (a) => {
       const k = smoothstep01(win(a, t.hpDive - 0.03, t.hpDiveEnd));
       const back = smoothstep01(win(a, t.hpDive - 0.1, t.hpDiveEnd + 0.08));
-      return { pos: lerpV(G4(-855.4, -49.8, 221.2), G4(-857.0, -50.4, 223.5), back) as V3, tgt: lerpV(up(R1, 1.6), up(lerpV(lerpV(S1, CRATER, 0.4) as V3, D1, 0.35) as V3, 1.2), k) as V3, lens: 16 };
+      return { pos: lerpV(G4(-855.4, -48.9, 221.2), G4(-857.0, -49.3, 223.5), back) as V3, tgt: lerpV(up(R1, 1.6), up(lerpV(lerpV(S1, CRATER, 0.4) as V3, D1, 0.35) as V3, 1.2), k) as V3, lens: 16 };
     } },
     // 甩炮：刘心忠巷口近景，他右后方 2 米（对着它那条线的南边）：一甩杖三发炮带着绿光朝画右远处的它飞出去。
     // 原来机位在他右前方，炮从镜头边 1.2 米擦过，绿光糊住他（看片丙 L4）
