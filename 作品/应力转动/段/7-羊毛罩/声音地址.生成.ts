@@ -7,7 +7,7 @@ import sound1 from "asset:音效/block.chest.open";
 import sound2 from "asset:音效/block.deepslate.fall.1";
 import sound3 from "asset:音效/block.deepslate.fall.3";
 import sound4 from "asset:音效/block.deepslate.fall.5";
-import sound5 from "asset:音效/block.deepslate_bricks.break.4";
+import sound5 from "asset:音效/block.deepslate_bricks.break.3";
 import sound6 from "asset:音效/block.gravel.break.4";
 import sound7 from "asset:音效/block.pointed_dripstone.land.1";
 import sound8 from "asset:音效/block.pointed_dripstone.land.3";
@@ -39,7 +39,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.1": sound2,
     "音效/block.deepslate.fall.3": sound3,
     "音效/block.deepslate.fall.5": sound4,
-    "音效/block.deepslate_bricks.break.4": sound5,
+    "音效/block.deepslate_bricks.break.3": sound5,
     "音效/block.gravel.break.4": sound6,
     "音效/block.pointed_dripstone.land.1": sound7,
     "音效/block.pointed_dripstone.land.3": sound8,
