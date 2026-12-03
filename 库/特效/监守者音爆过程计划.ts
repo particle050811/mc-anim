@@ -5,11 +5,21 @@
 // - 飞行：波前按 speed（默认 120 格/秒，40 格 1/3 秒）沿直线跑，每跑过 ringSpacing 格（默认 2；原版每格一个，排太密像弹簧）放一个音爆环（贴图第 9～15 帧，0.35 秒散完）；波前带一个大环和一点亮光；
 //   跑过的地方空气鼓成一根管子（ShockTube），0.35 秒恢复。线照原版穿过目标再往后 overshoot 格。
 // - 打中（hitSec = fireSec + 距离 / speed）：打到点再炸一圈大冲击 + 白蓝火花 + 闪光。
+// 用户 12-01「那个音波攻击是瞬时完成，应该也有个攻击过程」，12-02 要光特效、环境交互到《设身处地10》的量级，第三版加了：
+// - 蓄力：胸口一团冷青色的光越来越亮、照亮它自己和周围（动态光 sonicBoomLights）；四周的能量线打着旋往胸口收（原片 0:46.7 那种，inflow），尘被吸进胸口、地上的细碎往上飘（puffs），
+//   出手那一刻细碎被一下崩开；
+// - 出手：一条粗的亮芯（白青，飞过以后 0.25 秒褪）+ 原版 sonic_boom 环 + 空气管子（粗一倍），波前带一盏灯一路照亮两边的墙；
+// - 打中：白青闪光 + 一把亮线火星 + 一股尘，轰出一条沟（breakEvents：沿地面一条锥、打到点再一条锥穿过去，碎块往两边翻，尘墙由崩碎计划的锥出），调用处并进画布那份崩碎计划。
 // 坐标：场景坐标（Z 朝上，格）；时间：秒（开始时刻留 START_EPS 容差）。画在 监守者音爆过程.tsx；扭曲交给 ShockDistortion（plan.shocks、plan.tube）。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { clamp01, easeInQuad, easeOutCubic, lerp, mulberry32, smoothstep } from '../../engine/core/数学.ts';
+import type { BreakEvent } from './方块崩碎计划.ts';
 import { START_EPS, type Shock, type ShockTube } from './冲击扭曲状态.ts';
-import { hexRgb, sparkPresets, type GlowItem, type HitSpark } from './命中火花状态.ts';
+import type { FxLight } from './动态光.tsx';
+import { Glow } from './光片项.ts';
+import { hexRgb, sparkPresets, type GlowItem, type HitSpark, type Rgb } from './命中火花状态.ts';
+import { Ember, emberGlows } from './爆炸计划.ts';
+import { dustColors, dustJet, Puff, puffAt, suctionDust } from './烟尘计划.ts';
 import type { Impact } from './震屏.ts';
 
 export type SonicBoomFxOptions = {
@@ -30,7 +40,33 @@ export type SonicBoomFxOptions = {
   /** 冲击、光、环的大小倍数，默认 1 */
   scale?: number;
   seed?: number;
+  /** 监守者脚下的地面高度（场景 z）：吸进来的尘、往上飘的细碎从这里起；不给按 origin 往下 1.6 */
+  ground?: number;
+  /** 轰出的沟：false 不碎方块；r0、r1 是沟起点、终点的半径（默认 1.0、2.0），from 是离起点多远开始（默认 3 格） */
+  trench?: false | { r0?: number; r1?: number; from?: number };
+  /** 尘的颜色（sRGB），默认古城深板岩灰 */
+  dustColor?: Rgb;
+  /** 动态光亮度倍数，默认 1 */
+  light?: number;
 };
+
+/** 一条往胸口收的能量线：出生、收进去用几秒、从胸口往外的方向（单位）、起始离胸口多远、转几圈、宽 */
+export class InflowLine {
+  readonly sec: number;
+  readonly dur: number;
+  readonly dir: V3;
+  readonly r0: number;
+  readonly swirl: number;
+  readonly width: number;
+  constructor(sec: number, dur: number, dir: V3, r0: number, swirl: number, width: number) {
+    this.sec = sec;
+    this.dur = dur;
+    this.dir = dir;
+    this.r0 = r0;
+    this.swirl = swirl;
+    this.width = width;
+  }
+}
 
 /** 线上一个音爆环：位置、波前到这里的时刻、灰度、大小倍数 */
 export type BoomRing = { p: V3; sec: number; gray: number; size: number };
@@ -62,8 +98,20 @@ export type SonicBoomFxPlan = {
   sparks: HitSpark[];
   /** 建议的震屏（出手一下、打中一下重的），镜头要不要震由编排定 */
   impacts: Impact[];
+  ground: number;
+  /** 轰出的沟（并进画布那份崩碎计划）；trench: false 时空 */
+  breakEvents: BreakEvent[];
+  /** 烟尘团：吸进胸口的尘、往上飘又被崩开的细碎、打中扬的尘 */
+  puffs: Puff[];
+  /** 往胸口收的能量线 */
+  inflow: InflowLine[];
+  /** 打中崩出的亮线火星 */
+  hitEmbers: Ember[];
+  light: number;
 };
 
+const SPARK_HOT = hexRgb('#effdff');
+const SPARK_COOL = hexRgb('#2fc6e8');
 const SONIC_BOOM_FIRE_SEC = 1.7; // 原版 SonicBoom.TICKS_BEFORE_PLAYING_SOUND = 34 刻，同 库/生物/监守者.tsx 的 WARDEN.sonicBoomHitSec
 const RING_FIRST_FRAME = 9; // 第 8 帧是实心的圆，线上一串实心圆像一根管子，从第 9 帧（环）起放
 const RING_LIFE_SEC = (16 - RING_FIRST_FRAME) / 20; // 一刻一帧
@@ -97,6 +145,60 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     { at: o.origin, sec: fireSec, radius: 5 * scale, ringSec: 0.3, strength: 1.1, chroma: 0.15, blur: 0.03 },
     { at: o.target, sec: hitSec, radius: 4 * scale, ringSec: 0.28, strength: 1.2, chroma: 0.15, blur: 0.05 },
   ];
+  // ---- 蓄力的能量线、尘、细碎 ----
+  const ground = o.ground ?? o.origin[2] - 1.6;
+  const dustColor = o.dustColor ?? dustColors.deepslate;
+  const ir = mulberry32(seed * 6131 + 7);
+  const inflow: InflowLine[] = [];
+  const lineCount = Math.round(64 * scale);
+  for (let i = 0; i < lineCount; i++) {
+    const frac = (i + ir()) / lineCount;
+    const dur = 0.32 + 0.3 * ir();
+    // 越到后面越密：出生时刻按 frac^0.7 往出手前挤
+    const birth = lerp(o.chargeStartSec + 0.1, fireSec - 0.12 - dur * 0.6, frac ** 0.7);
+    if (birth < o.chargeStartSec) continue;
+    const a = ir() * Math.PI * 2, z = lerp(-0.6, 0.8, ir());
+    const h = Math.sqrt(1 - z * z);
+    inflow.push(new InflowLine(birth, dur, [h * Math.cos(a), h * Math.sin(a), z], (2.6 + 4 * ir()) * scale, (ir() < 0.5 ? -1 : 1) * (0.35 + 0.5 * ir()), (0.05 + 0.05 * ir()) * scale));
+  }
+  const puffs: Puff[] = [...suctionDust({ sec0: o.chargeStartSec + 0.1, sec1: fireSec - 0.3, to: o.origin, radius: 5.5 * scale, ground, count: Math.round(40 * scale), color: dustColor, seed: seed * 3 + 1 })];
+  // 地上的细碎往上飘（到出手那一刻），出手那一刻从胸口往外崩开
+  const br = mulberry32(seed * 977 + 13);
+  const bits = Math.round(70 * scale);
+  for (let i = 0; i < bits; i++) {
+    const birth = lerp(o.chargeStartSec + 0.15, fireSec - 0.25, br());
+    const a = br() * Math.PI * 2, rr = (0.8 + 4.5 * Math.sqrt(br())) * scale;
+    const p: V3 = [o.origin[0] + Math.cos(a) * rr, o.origin[1] + Math.sin(a) * rr, ground + 0.05];
+    const rising = new Puff({ sec: birth, p, v: [0, 0, 0.6 + 1.4 * br()], drag: 0.6, rise: 0.4, r0: 0.035 + 0.04 * br(), r1: 0.05 + 0.05 * br(), life: fireSec - birth, alpha: 0.95, fadeIn: 0.15, fadeOut: 0.02, color: [0.12, 0.12, 0.13], angle: br() * 6.28, spin: (br() - 0.5) * 6, tex: i % 4 });
+    puffs.push(rising);
+    const at = puffAt(rising, fireSec - 1e-4);
+    if (!at) continue;
+    const away: V3 = [at.p[0] - o.origin[0], at.p[1] - o.origin[1], at.p[2] - o.origin[2] + 0.5];
+    const n = Math.hypot(...away) || 1;
+    const sp = 9 + 9 * br();
+    puffs.push(new Puff({ sec: fireSec, p: at.p, v: [(away[0] / n) * sp, (away[1] / n) * sp, (away[2] / n) * sp], drag: 2.5, rise: -6, r0: at.r, r1: at.r, life: 0.5 + 0.5 * br(), alpha: 0.95, fadeIn: 0.001, fadeOut: 0.4, color: [0.12, 0.12, 0.13], angle: at.angle, spin: (br() - 0.5) * 10, tex: i % 4, floor: ground }));
+  }
+  // 打中：一股尘往前、往上翻；亮线火星往四周甩
+  puffs.push(...dustJet({ sec: hitSec, at: o.target, dir: [dir[0], dir[1], dir[2] + 0.6], speed: 9 * scale, count: Math.round(26 * scale), cone: 0.9, size: 0.85 * scale, life: 2.2, color: dustColor, floor: ground, seed: seed * 3 + 2, spreadSec: 0.08 }));
+  const hitEmbers: Ember[] = [];
+  const hr = mulberry32(seed * 3121 + 5);
+  for (let i = 0; i < Math.round(120 * scale); i++) {
+    const z = hr() * 2 - 1, a = hr() * Math.PI * 2, h = Math.sqrt(1 - z * z);
+    const d: V3 = [h * Math.cos(a) * 0.7 - dir[0] * 0.5, h * Math.sin(a) * 0.7 - dir[1] * 0.5, Math.abs(z) * 0.8 + 0.1];
+    const n = Math.hypot(...d) || 1;
+    const sp = (18 + 30 * hr() * hr()) * scale;
+    hitEmbers.push(new Ember(hitSec + 0.02 * hr(), o.target, [(d[0] / n) * sp, (d[1] / n) * sp, (d[2] / n) * sp], 2.4 + 2 * hr(), 14, 0.3 + 0.6 * hr(), 0.025 + 0.02 * hr(), 0.03 + 0.02 * hr(), SPARK_HOT, SPARK_COOL, 0, 0, ground));
+  }
+  // 沟：沿地面一条锥（从起点前 3 格起，越往前越宽、啃进地里越深），打到点再一条锥顺着线穿过去（打的是墙就是一个洞）
+  const breakEvents: BreakEvent[] = [];
+  if (o.trench !== false) {
+    const t = o.trench ?? {};
+    const start = t.from ?? 3;
+    const flat = (d: number): V3 => [o.origin[0] + dir[0] * d, o.origin[1] + dir[1] * d, ground + 0.45];
+    const r0 = t.r0 ?? 1.0, r1 = t.r1 ?? 2.0;
+    if (distance > start + 1) breakEvents.push({ kind: 'cone', sec: fireSec + start / speed, from: flat(start), to: flat(reach), r0, r1, speed, push: 10, spread: 12, lift: 7, seed: seed * 7 + 11, dustColor });
+    breakEvents.push({ kind: 'cone', sec: hitSec - 1 / speed, from: at(distance - 1), to: at(reach), r0: 1.4 * scale, r1: 2.2 * scale, speed, push: 16, spread: 8, lift: 4, seed: seed * 7 + 13, dustColor });
+  }
   return {
     origin: o.origin,
     target: o.target,
@@ -112,13 +214,19 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     convergeSecs,
     convergeLengthSec: CONVERGE_RING_SEC,
     shocks,
-    tube: { from: o.origin, to: at(reach), startSec: fireSec, speed, halfWidth: 0.9 * scale, strength: 1, chroma: 0.12, decaySec: 0.35 },
+    tube: { from: o.origin, to: at(reach), startSec: fireSec, speed, halfWidth: 1.5 * scale, strength: 1.1, chroma: 0.14, decaySec: 0.4 },
     rings,
     sparks: [{ ...sparkPresets.blade, at: o.target, sec: hitSec, size: 1.4 * scale, count: 14, color: '#bdf4ff', dir: [-dir[0], -dir[1], -dir[2]], focus: 0.2, seed: seed * 31 + 7 }],
     impacts: [
       { sec: fireSec, strength: 0.008, dir: [-dir[0], -dir[1], -dir[2]], durationSec: 0.2 },
       { sec: hitSec, strength: 0.018, dir, durationSec: 0.4 },
     ],
+    ground,
+    breakEvents,
+    puffs,
+    inflow,
+    hitEmbers,
+    light: o.light ?? 1,
   };
 };
 
@@ -130,6 +238,7 @@ export const wardenYawToward = (from: readonly number[], to: readonly number[]) 
 
 const CORE = hexRgb('#c6f7ff');
 const HALO = hexRgb('#3fd3ee');
+const LINE = hexRgb('#6ff4ff');
 
 /** 这一秒的光片：胸口的蓄力光、往里收的光环、出手和打中的闪光、波前的亮点。chest 是这一刻的胸口（不给用 origin） */
 export const sonicBoomGlows = (plan: SonicBoomFxPlan, sec: number, chest: V3 = plan.origin): GlowItem[] => {
@@ -168,6 +277,100 @@ export const sonicBoomGlows = (plan: SonicBoomFxPlan, sec: number, chest: V3 = p
   // 打中：闪光
   const hitTau = Math.max(0, sec - plan.hitSec);
   if (sec - plan.hitSec >= -START_EPS && hitTau < 0.14) out.push({ a: plan.target, w: lerp(1.8, 1.0, hitTau / 0.14) * s, color: CORE, alpha: (1 - hitTau / 0.14) ** 2, hot: 1, bias });
+  out.push(...inflowGlows(plan, sec, chest, charge), ...beamGlows(plan, sec), ...emberGlows(plan.hitEmbers, sec));
+  return out;
+};
+
+/** 能量线在 k（0 = 刚出生、1 = 收进胸口）时的位置：从胸口往 dir 方向 r0 × (1 − k)，绕竖直轴转 swirl × π × k */
+const inflowPoint = (chest: V3, ln: InflowLine, k: number): V3 => {
+  const ang = ln.swirl * Math.PI * k;
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  const r = ln.r0 * (1 - k);
+  return [chest[0] + (ln.dir[0] * c - ln.dir[1] * sn) * r, chest[1] + (ln.dir[0] * sn + ln.dir[1] * c) * r, chest[2] + ln.dir[2] * r];
+};
+// 往胸口收的能量线：越收越快（进度 u²），头亮尾暗，三截折线拼出弯的一条，头上一颗亮点（原片 0:46.7 线头带着闪光）；越到出手越亮
+const inflowGlows = (plan: SonicBoomFxPlan, sec: number, chest: V3, charge: number): GlowItem[] => {
+  const out: GlowItem[] = [];
+  if (sec >= plan.fireSec) return out;
+  const bright = 0.35 + 0.65 * charge;
+  for (const ln of plan.inflow) {
+    const u = (sec - ln.sec) / ln.dur;
+    if (u < 0 || u >= 1) continue;
+    const kh = u * u, kt = Math.max(0, u - 0.35) ** 2;
+    const fade = Math.min(1, u / 0.15) * bright;
+    let prev = inflowPoint(chest, ln, kt);
+    for (let j = 1; j <= 3; j++) {
+      const k = lerp(kt, kh, j / 3);
+      const p = inflowPoint(chest, ln, k);
+      out.push(new Glow(prev, p, ln.width * (1 - 0.55 * k), LINE, fade * (0.2 + 0.27 * j), 0.5 * j / 3, 0.3));
+      prev = p;
+    }
+    out.push(new Glow(prev, undefined, ln.width * 2.6 * (1 - 0.5 * kh), LINE, fade * 0.75, 0.8, 0.3));
+  }
+  return out;
+};
+// 亮芯：出手以后波前跑过的那一段，从胸口连到波前（离波前越远越淡，跑过 0.25 秒褪完），分四截画出浓淡
+const BEAM_FADE = 0.25;
+const beamGlows = (plan: SonicBoomFxPlan, sec: number): GlowItem[] => {
+  const out: GlowItem[] = [];
+  const ft = sec - plan.fireSec;
+  if (ft < -START_EPS) return out;
+  const head = Math.min(plan.reach, Math.max(0, ft) * plan.speed);
+  const tail = Math.max(0, (ft - BEAM_FADE) * plan.speed);
+  if (head <= tail + 1e-3) return out;
+  const at = (d: number): V3 => [plan.origin[0] + plan.dir[0] * d, plan.origin[1] + plan.dir[1] * d, plan.origin[2] + plan.dir[2] * d];
+  const alphaAt = (d: number) => clamp01(1 - (ft - d / plan.speed) / BEAM_FADE);
+  const s = plan.scale;
+  for (let j = 0; j < 4; j++) {
+    const d0 = lerp(tail, head, j / 4), d1 = lerp(tail, head, (j + 1) / 4);
+    const a = alphaAt((d0 + d1) / 2);
+    out.push(new Glow(at(d0), at(d1), 0.11 * s, CORE, 0.95 * a, 0.9, 0.3));
+    out.push(new Glow(at(d0), at(d1), 0.5 * s, HALO, 0.28 * a, 0, 0.3));
+  }
+  return out;
+};
+
+/** 泛光那一层（泛光光片.tsx 的 BloomGlowQuads）：蓄力时胸口一圈柔光、出手和打中的闪、亮芯 */
+export const sonicBoomBloom = (plan: SonicBoomFxPlan, sec: number, chest: V3 = plan.origin): GlowItem[] => {
+  const s = plan.scale;
+  const out: GlowItem[] = [];
+  const charge = smoothstep(plan.chargeStartSec + 0.15, plan.fireSec, sec);
+  const after = sec >= plan.fireSec ? clamp01(1 - (sec - plan.fireSec) / 0.3) : 1;
+  const k = sec < plan.chargeStartSec ? 0 : charge * after;
+  if (k > 0.002) out.push(new Glow(chest, undefined, (0.35 + 0.75 * k) * s, HALO, 0.12 + 0.3 * k * k, 0.3 * k));
+  const ft = sec - plan.fireSec;
+  if (ft >= -START_EPS && ft < 0.2) out.push(new Glow(chest, undefined, lerp(1.6, 2.4, ft / 0.2) * s, CORE, 0.8 * (1 - ft / 0.2) ** 2, 0.6));
+  const ht = sec - plan.hitSec;
+  if (ht >= -START_EPS && ht < 0.25) out.push(new Glow(plan.target, undefined, lerp(1.8, 2.8, ht / 0.25) * s, CORE, 0.85 * (1 - ht / 0.25) ** 2, 0.6));
+  const head = Math.min(plan.reach, Math.max(0, ft) * plan.speed);
+  const tail = Math.max(0, (ft - BEAM_FADE) * plan.speed);
+  if (ft >= 0 && head > tail + 1e-3) {
+    const at = (d: number): V3 => [plan.origin[0] + plan.dir[0] * d, plan.origin[1] + plan.dir[1] * d, plan.origin[2] + plan.dir[2] * d];
+    out.push(new Glow(at(lerp(tail, head, 0.5)), at(head), 0.35 * s, HALO, 0.6, 0.3));
+  }
+  return out;
+};
+
+/** 这一秒的动态光（交给画布的 FxLightPool）：蓄力时胸口一盏冷青色的灯越来越亮、一闪一闪；出手、打中各闪一下；波前带一盏灯跑过去照亮两边的墙 */
+export const sonicBoomLights = (plan: SonicBoomFxPlan, sec: number, chest: V3 = plan.origin): FxLight[] => {
+  const out: FxLight[] = [];
+  const L = plan.light * plan.scale;
+  const charge = smoothstep(plan.chargeStartSec + 0.1, plan.fireSec, sec);
+  const after = sec >= plan.fireSec ? clamp01(1 - (sec - plan.fireSec) / 0.3) : 1;
+  const k = sec < plan.chargeStartSec ? 0 : charge * after;
+  if (k > 0.001) {
+    const flicker = 0.85 + 0.15 * Math.sin(sec * 47) * Math.sin(sec * 29 + 1);
+    out.push({ at: chest, color: '#58e6ff', intensity: (3 + 55 * k * k) * flicker * L, distance: 10 + 14 * k, decay: 1.3 });
+  }
+  const ft = sec - plan.fireSec;
+  if (ft >= -START_EPS && ft < 0.35) out.push({ at: chest, color: '#b8f4ff', intensity: 160 * Math.exp(-Math.max(0, ft) / 0.06) * L, distance: 30, decay: 1.3 });
+  const front = ft * plan.speed;
+  if (front > 0 && front < plan.reach) out.push({ at: [plan.origin[0] + plan.dir[0] * front, plan.origin[1] + plan.dir[1] * front, plan.origin[2] + plan.dir[2] * front], color: '#8af0ff', intensity: 110 * L, distance: 16, decay: 1.2 });
+  const ht = sec - plan.hitSec;
+  if (ht >= -START_EPS && ht < 0.9) {
+    const t = Math.max(0, ht);
+    out.push({ at: [plan.target[0], plan.target[1], plan.target[2] + 0.4], color: '#c4f6ff', intensity: (280 * Math.exp(-t / 0.06) + 50 * Math.exp(-t / 0.35)) * L, distance: 32, decay: 1.25 });
+  }
   return out;
 };
 

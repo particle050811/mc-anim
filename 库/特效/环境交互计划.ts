@@ -1,0 +1,149 @@
+// 环境交互的零件（纯模块）：重落地、疾跑踩地、人和怪撞墙、砸地冲击。用户 12-02「打斗的反馈包括……3. 对于环境的交互」，12-01「强者……直接撞碎方块」。
+// 每个给一包 `EnvFx`：breaks（方块崩碎计划.ts 的事件：碎格的坑、洞，不碎格的飞溅），调用处并进画布那份崩碎计划（planBreaks 的 events，画布的 breaks 画碎块、碎渣、洞壁）；
+// puffs（烟尘计划.ts，烟尘团.tsx 画）；cracks（裂纹计划.ts，裂纹.tsx 画）；shocks（冲击扭曲）；impacts（震屏）。
+// 撞墙接「打击反馈」那一路的撞墙事件（位置、法线、速度）：at 是身体中心碰到墙的那一点、那一刻，normal 是墙面朝外（朝撞过来的那边），velocity 是身体速度。
+// clip：给了就让裂纹停在表面到头的地方（方块崩碎计划.ts 的 exposedSurface(world, 法线)）。坐标：场景坐标（Z 朝上，格）；时间：秒。
+import type { V3 } from '../../engine/core/坐标.ts';
+import { clamp } from '../../engine/core/数学.ts';
+import type { BreakEvent } from './方块崩碎计划.ts';
+import type { Shock } from './冲击扭曲状态.ts';
+import { crackDecal, type CrackDecal } from './裂纹计划.ts';
+import { dustColors, dustJet, dustRing, type Puff, type Rgb } from './烟尘计划.ts';
+import type { Impact } from './震屏.ts';
+
+export type EnvFx = { breaks: BreakEvent[]; puffs: Puff[]; cracks: CrackDecal[]; shocks: Shock[]; impacts: Impact[] };
+export const emptyEnvFx = (): EnvFx => ({ breaks: [], puffs: [], cracks: [], shocks: [], impacts: [] });
+/** 几包并成一包（崩碎事件按顺序接起来：并进计划的事件数组要是同一个对象，各帧才只算一次计划） */
+export const mergeEnvFx = (...list: readonly EnvFx[]): EnvFx => ({
+  breaks: list.flatMap((f) => f.breaks),
+  puffs: list.flatMap((f) => f.puffs),
+  cracks: list.flatMap((f) => f.cracks),
+  shocks: list.flatMap((f) => f.shocks),
+  impacts: list.flatMap((f) => f.impacts),
+});
+
+const up: V3 = [0, 0, 1];
+const norm = (v: readonly number[]): V3 => {
+  const n = Math.hypot(v[0]!, v[1]!, v[2]!);
+  return n < 1e-9 ? [0, 0, 1] : [v[0]! / n, v[1]! / n, v[2]! / n];
+};
+const add = (a: readonly number[], b: readonly number[], k = 1): V3 => [a[0]! + b[0]! * k, a[1]! + b[1]! * k, a[2]! + b[2]! * k];
+type Clip = (p: V3) => boolean;
+
+/** 重落地：一圈碎渣崩起来、尘浪贴地推开、地上一圈放射裂纹和压暗的浅坑；strength 1 ≈ 几格高跳下来，2 ≈ 从十几格砸下来；crater 再炸掉脚下一两格 */
+export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+  const s = o.strength ?? 1;
+  const seed = o.seed ?? 1;
+  const color = o.dustColor ?? dustColors.deepslate;
+  const breaks: BreakEvent[] = [
+    { kind: 'spray', sec: o.sec, at: o.at, count: Math.round(30 + 50 * s), radius: 0.7 + 1.3 * s, ring: 0.25, spreadSpeed: 22, speed: 4 + 4 * s, cone: 0.8, size: [0.06, 0.18 + 0.08 * s], dust: 0, dustColor: color, seed: seed * 7 + 1 },
+  ];
+  if (o.crater) breaks.push({ kind: 'sphere', sec: o.sec, center: [o.at[0], o.at[1], o.at[2] - 0.55], radius: 0.75 + 0.25 * s, jitter: 0.35, push: 9, lift: 6, dustColor: color, seed: seed * 7 + 2 });
+  return {
+    breaks,
+    puffs: [
+      ...dustRing({ sec: o.sec, at: o.at, radius: 2 + 2.6 * s, height: 0.35 + 0.25 * s, count: Math.round(24 + 18 * s), color, floor: o.at[2], seed: seed * 7 + 3 }),
+      ...dustJet({ sec: o.sec, at: add(o.at, up, 0.2), dir: up, speed: 2 + 1.5 * s, count: Math.round(4 + 4 * s), cone: 1.2, size: 0.4 + 0.2 * s, life: 1.4, color, floor: o.at[2], seed: seed * 7 + 4 }),
+    ],
+    cracks: [
+      crackDecal({ sec: o.sec, at: o.at, normal: up, radius: 1 + 2 * s, inner: 0.25, branches: Math.round(7 + 3 * s), width: 0.045 + 0.025 * s, rings: s >= 1 ? 1 : 0, dent: { radius: 0.7 + 0.4 * s, alpha: 0.22 + 0.1 * s }, growSpeed: 35 + 15 * s, seed: seed * 7 + 5, clip: o.clip }),
+    ],
+    shocks: [{ at: add(o.at, up, 0.3), sec: o.sec, radius: 1.2 + 1.6 * s, strength: 0.9, chroma: 0.1, blur: 0.03 }],
+    impacts: [{ sec: o.sec, strength: 0.006 * s, dir: [0, 0, -1], durationSec: 0.3 }],
+  };
+};
+
+export type Footstep = { sec: number; at: V3; dir: V3 };
+/** 疾跑踩地：每步往后踢一小撮碎渣和尘（dir 是跑的方向）；strong（强者）每步再压一个带细裂纹的浅坑 */
+export const footstepsFx = (o: { steps: readonly Footstep[]; strong?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+  const seed = o.seed ?? 1;
+  const strong = o.strong ?? false;
+  const color = o.dustColor ?? dustColors.deepslate;
+  const fx = emptyEnvFx();
+  o.steps.forEach((st, i) => {
+    const d = norm([st.dir[0], st.dir[1], 0]);
+    const back: V3 = [-d[0], -d[1], 0];
+    const k = seed * 101 + i * 13;
+    fx.breaks.push({ kind: 'spray', sec: st.sec, at: st.at, count: strong ? 24 : 8, radius: 0.35, speed: strong ? 6 : 3.5, cone: 0.7, size: [0.05, strong ? 0.18 : 0.12], kick: [back[0] * (strong ? 4 : 2.5), back[1] * (strong ? 4 : 2.5), 0.8], dust: 0, seed: k });
+    fx.puffs.push(...dustJet({ sec: st.sec, at: add(st.at, up, 0.12), dir: [back[0], back[1], 0.5], speed: strong ? 4 : 2.6, count: strong ? 7 : 3, cone: 0.7, size: strong ? 0.5 : 0.32, life: strong ? 1.4 : 1.0, alpha: 0.55, color, floor: st.at[2], seed: k + 1 }));
+    if (strong) fx.cracks.push(crackDecal({ sec: st.sec, at: st.at, normal: up, radius: 0.8, inner: 0.1, branches: 6, width: 0.04, growSpeed: 30, dent: { radius: 0.5, alpha: 0.32 }, seed: k + 2, clip: o.clip }));
+  });
+  return fx;
+};
+
+/** 撞墙：penetrate（默认速度 ≥ 10 格/秒）撞穿一个身体大小的洞、碎块和尘往前喷；撞不穿就在墙上砸一个坑、碎块往回崩。洞口一圈放射裂纹
+ *  exit：撞穿时墙多厚（格）和出口那面的裁剪；给了出口那面也崩一圈碎渣、长一圈裂纹（从出口那边看才看得见洞口裂开）
+ *  crater：撞不穿时砸不砸坑（默认砸）；墙只有 1 格厚就别砸，砸掉一格就是个透亮的洞 */
+export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; exit?: { depth: number; clip?: Clip }; crater?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+  const seed = o.seed ?? 1;
+  const color = o.dustColor ?? dustColors.deepslate;
+  const speed = Math.max(1, Math.hypot(o.velocity[0], o.velocity[1], o.velocity[2]));
+  const dir = norm(o.velocity);
+  const n = norm(o.normal);
+  const width = o.width ?? 1, height = o.height ?? 2;
+  const penetrate = o.penetrate ?? speed >= 10;
+  const breaks: BreakEvent[] = [];
+  const puffs: Puff[] = [];
+  if (penetrate) {
+    const depth = o.depth ?? 3;
+    breaks.push({
+      kind: 'capsule',
+      path: [
+        { sec: o.sec - 1.2 / speed, p: add(o.at, dir, -1.2) },
+        { sec: o.sec + depth / speed, p: add(o.at, dir, depth) },
+      ],
+      width: width + 0.3,
+      height: height + 0.2,
+      push: clamp(speed * 0.45, 8, 22),
+      dustColor: color,
+      seed: seed * 11 + 1,
+    });
+    puffs.push(...dustJet({ sec: o.sec + 0.02, at: add(o.at, dir, 1.0), dir, speed: speed * 0.35, count: 14, cone: 0.6, size: 0.6, life: 1.8, color, seed: seed * 11 + 2, spreadSec: 0.1 }));
+  } else if (o.crater ?? true) {
+    breaks.push({ kind: 'sphere', sec: o.sec, center: add(o.at, n, -0.35), radius: Math.max(width, height) * 0.45 + 0.2, jitter: 0.35, push: clamp(speed * 0.5, 6, 14), lift: 2, dustColor: color, seed: seed * 11 + 3 });
+  }
+  // 撞上那一面：一圈碎渣往外崩、一股尘往回喷
+  breaks.push({ kind: 'spray', sec: o.sec, at: o.at, normal: n, count: 30, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 0.9, spreadSpeed: 40, speed: 5, cone: 0.7, size: [0.06, 0.2], kick: [dir[0] * 2, dir[1] * 2, dir[2] * 2], dust: 0, seed: seed * 11 + 4 });
+  // 撞不穿的那股尘小一点、散一点，别一团糊在撞点上挡住裂纹
+  puffs.push(...dustJet({ sec: o.sec, at: add(o.at, n, 0.3), dir: [n[0], n[1], n[2] + 0.3], speed: penetrate ? 3 : 4, count: penetrate ? 7 : 9, cone: penetrate ? 0.9 : 1.2, size: penetrate ? 0.5 : 0.32, life: 1.4, alpha: penetrate ? 0.6 : 0.45, color, seed: seed * 11 + 5 }));
+  // 撞穿：裂纹从洞口（身子大小）起；撞不穿：从撞点附近起，撞点压暗一块
+  const inner = penetrate ? Math.max(width, height) * 0.5 + 0.2 : 0.3;
+  // 墙上的裂纹比地上的粗、长（原片 8:11 墙上那种又黑又粗、爬满一面墙）
+  const reach = inner + 2.4 + 0.05 * speed;
+  const cracks = [crackDecal({ sec: o.sec, at: o.at, normal: n, radius: reach, inner, branches: 10, width: 0.1, rings: 1, growSpeed: 60, alpha: 0.96, dent: penetrate ? undefined : { radius: 0.8, alpha: 0.4 }, seed: seed * 11 + 6, clip: o.clip })];
+  if (penetrate && o.exit) {
+    const out = add(o.at, n, -o.exit.depth);
+    const m: V3 = [-n[0], -n[1], -n[2]];
+    const t = o.sec + o.exit.depth / speed;
+    breaks.push({ kind: 'spray', sec: t, at: out, normal: m, count: 40, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 1.1, spreadSpeed: 40, speed: 7, cone: 0.6, size: [0.06, 0.22], kick: [dir[0] * 5, dir[1] * 5, dir[2] * 5], dust: 0, seed: seed * 11 + 7 });
+    cracks.push(crackDecal({ sec: t, at: out, normal: m, radius: reach, inner, branches: 11, width: 0.1, rings: 1, growSpeed: 60, alpha: 0.96, seed: seed * 11 + 8, clip: o.exit.clip }));
+  }
+  return {
+    breaks,
+    puffs,
+    cracks,
+    shocks: [{ at: o.at, sec: o.sec, radius: 2.2, strength: 1, chroma: 0.12, blur: 0.05 }],
+    impacts: [{ sec: o.sec, strength: clamp(0.0006 * speed, 0.004, 0.015), dir }],
+  };
+};
+
+/** 砸地冲击（监守者跳起来砸、锤子砸地）：砸点炸一个小坑，一圈碎渣按 16 格/秒往外一路被掀起来，地上一大圈放射裂纹，尘浪推开 */
+export const groundSmash = (o: { sec: number; at: V3; radius?: number; strength?: number; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+  const r = o.radius ?? 4;
+  const s = o.strength ?? 1;
+  const seed = o.seed ?? 1;
+  const color = o.dustColor ?? dustColors.deepslate;
+  return {
+    breaks: [
+      { kind: 'sphere', sec: o.sec, center: [o.at[0], o.at[1], o.at[2] - 0.4], radius: 1.1 + 0.4 * s, jitter: 0.4, push: 12, lift: 8, dustColor: color, seed: seed * 13 + 1 },
+      { kind: 'spray', sec: o.sec, at: o.at, count: Math.round(140 * s + 30 * r), ring: 1.0, radius: r, spreadSpeed: 16, speed: 6 + 2 * s, cone: 0.45, size: [0.08, 0.32], dust: 0, seed: seed * 13 + 2 },
+    ],
+    puffs: [
+      ...dustRing({ sec: o.sec, at: o.at, radius: r * 1.4, height: 0.6 + 0.2 * s, count: 50, color, floor: o.at[2], seed: seed * 13 + 3 }),
+      ...dustJet({ sec: o.sec, at: add(o.at, up, 0.3), dir: up, speed: 4 + 2 * s, count: 10, cone: 0.9, size: 0.7, life: 2, color, floor: o.at[2], seed: seed * 13 + 4 }),
+    ],
+    cracks: [crackDecal({ sec: o.sec, at: o.at, normal: up, radius: r * 1.3, inner: 1.2 + 0.3 * s, branches: 12, width: 0.07, rings: 2, growSpeed: 40, dent: { radius: 1.8, alpha: 0.25 }, seed: seed * 13 + 5, clip: o.clip })],
+    shocks: [{ at: add(o.at, up, 0.4), sec: o.sec, radius: r * 1.2, strength: 1.1, chroma: 0.14, blur: 0.05 }],
+    impacts: [{ sec: o.sec, strength: 0.014 * s, dir: [0, 0, -1], durationSec: 0.45 }],
+  };
+};
