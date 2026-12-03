@@ -10,6 +10,7 @@ import type { KnockbackPath } from '@库/特效/受击位移.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -141,6 +142,9 @@ export type Beat = {
   homingMortars?: readonly HomingVolleyDef[];
   knockbacks?: readonly KnockbackDef[];
   env?: readonly EnvDef[];
+  /** 拔刀剑剑技（库/特效/拔刀剑剑技/剑技.ts）：斩击弧（arcFromPoints，刀尖三点用 刀位.ts 的 bladePoints 取）、迅冲斩、幻影剑、次元斩（李樱用乙）。
+   *  各招的 sec 写段内动作秒，剑技.ts（借刀）换成故事秒画；碎方块、扭曲、灯画面都接了。刀气切墙要另一份崩碎计划，还没接 */
+  swordArts?: readonly SwordArt[];
   shots: readonly ShotDef[];
   stops?: readonly HitStop[];
   hits?: readonly HitEvent[];

@@ -41,29 +41,30 @@ import sound35 from "asset:音效/cataclysm.ignis_impact.3";
 import sound36 from "asset:音效/cataclysm.monstrosityland";
 import sound37 from "asset:音效/cataclysm.remnant_stomp";
 import sound38 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound39 from "asset:音效/efn.whoosh_heavy_1";
-import sound40 from "asset:音效/entity.firework_rocket.large_blast";
-import sound41 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound42 from "asset:音效/entity.generic.big_fall";
-import sound43 from "asset:音效/entity.generic.explode.1";
-import sound44 from "asset:音效/entity.generic.explode.3";
-import sound45 from "asset:音效/entity.generic.explode.4";
-import sound46 from "asset:音效/entity.warden.heartbeat.1";
-import sound47 from "asset:音效/entity.warden.heartbeat.2";
-import sound48 from "asset:音效/entity.warden.heartbeat.3";
-import sound49 from "asset:音效/entity.warden.heartbeat.4";
-import sound50 from "asset:音效/entity.warden.roar.3";
-import sound51 from "asset:音效/entity.warden.roar.5";
-import sound52 from "asset:音效/entity.warden.sniff.1";
-import sound53 from "asset:音效/entity.warden.step.1";
-import sound54 from "asset:音效/entity.warden.step.2";
-import sound55 from "asset:音效/entity.warden.step.3";
-import sound56 from "asset:音效/entity.warden.step.4";
-import sound57 from "asset:音效/entity.warden.tendril_clicks.3";
-import sound58 from "asset:音效/entity.warden.tendril_clicks.5";
-import sound59 from "asset:音效/epicfight.sfx.slam_light";
-import sound60 from "asset:音效/epicfight.skill.rocket_jump";
-import sound61 from "asset:音效/item.elytra.flying";
+import sound39 from "asset:音效/efn.whoosh_heavy_2";
+import sound40 from "asset:音效/efn.whoosh_heavy_4";
+import sound41 from "asset:音效/entity.firework_rocket.large_blast";
+import sound42 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound43 from "asset:音效/entity.generic.big_fall";
+import sound44 from "asset:音效/entity.generic.explode.1";
+import sound45 from "asset:音效/entity.generic.explode.3";
+import sound46 from "asset:音效/entity.generic.explode.4";
+import sound47 from "asset:音效/entity.warden.heartbeat.1";
+import sound48 from "asset:音效/entity.warden.heartbeat.2";
+import sound49 from "asset:音效/entity.warden.heartbeat.3";
+import sound50 from "asset:音效/entity.warden.heartbeat.4";
+import sound51 from "asset:音效/entity.warden.roar.3";
+import sound52 from "asset:音效/entity.warden.roar.5";
+import sound53 from "asset:音效/entity.warden.sniff.1";
+import sound54 from "asset:音效/entity.warden.step.1";
+import sound55 from "asset:音效/entity.warden.step.2";
+import sound56 from "asset:音效/entity.warden.step.3";
+import sound57 from "asset:音效/entity.warden.step.4";
+import sound58 from "asset:音效/entity.warden.tendril_clicks.3";
+import sound59 from "asset:音效/entity.warden.tendril_clicks.5";
+import sound60 from "asset:音效/epicfight.sfx.slam_light";
+import sound61 from "asset:音效/epicfight.skill.rocket_jump";
+import sound62 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -106,29 +107,30 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound36,
     "音效/cataclysm.remnant_stomp": sound37,
     "音效/cataclysm.remnant_tail_slam_3": sound38,
-    "音效/efn.whoosh_heavy_1": sound39,
-    "音效/entity.firework_rocket.large_blast": sound40,
-    "音效/entity.firework_rocket.large_blast_far": sound41,
-    "音效/entity.generic.big_fall": sound42,
-    "音效/entity.generic.explode.1": sound43,
-    "音效/entity.generic.explode.3": sound44,
-    "音效/entity.generic.explode.4": sound45,
-    "音效/entity.warden.heartbeat.1": sound46,
-    "音效/entity.warden.heartbeat.2": sound47,
-    "音效/entity.warden.heartbeat.3": sound48,
-    "音效/entity.warden.heartbeat.4": sound49,
-    "音效/entity.warden.roar.3": sound50,
-    "音效/entity.warden.roar.5": sound51,
-    "音效/entity.warden.sniff.1": sound52,
-    "音效/entity.warden.step.1": sound53,
-    "音效/entity.warden.step.2": sound54,
-    "音效/entity.warden.step.3": sound55,
-    "音效/entity.warden.step.4": sound56,
-    "音效/entity.warden.tendril_clicks.3": sound57,
-    "音效/entity.warden.tendril_clicks.5": sound58,
-    "音效/epicfight.sfx.slam_light": sound59,
-    "音效/epicfight.skill.rocket_jump": sound60,
-    "音效/item.elytra.flying": sound61,
+    "音效/efn.whoosh_heavy_2": sound39,
+    "音效/efn.whoosh_heavy_4": sound40,
+    "音效/entity.firework_rocket.large_blast": sound41,
+    "音效/entity.firework_rocket.large_blast_far": sound42,
+    "音效/entity.generic.big_fall": sound43,
+    "音效/entity.generic.explode.1": sound44,
+    "音效/entity.generic.explode.3": sound45,
+    "音效/entity.generic.explode.4": sound46,
+    "音效/entity.warden.heartbeat.1": sound47,
+    "音效/entity.warden.heartbeat.2": sound48,
+    "音效/entity.warden.heartbeat.3": sound49,
+    "音效/entity.warden.heartbeat.4": sound50,
+    "音效/entity.warden.roar.3": sound51,
+    "音效/entity.warden.roar.5": sound52,
+    "音效/entity.warden.sniff.1": sound53,
+    "音效/entity.warden.step.1": sound54,
+    "音效/entity.warden.step.2": sound55,
+    "音效/entity.warden.step.3": sound56,
+    "音效/entity.warden.step.4": sound57,
+    "音效/entity.warden.tendril_clicks.3": sound58,
+    "音效/entity.warden.tendril_clicks.5": sound59,
+    "音效/epicfight.sfx.slam_light": sound60,
+    "音效/epicfight.skill.rocket_jump": sound61,
+    "音效/item.elytra.flying": sound62,
   },
   表: soundTable,
 };
