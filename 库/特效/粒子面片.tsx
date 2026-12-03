@@ -59,7 +59,7 @@ void main() {
 const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 // `tex`：贴图（DataTexture，sRGB）；`items`：这一帧要画的粒子；`translucent`：半透明混合（游戏的 PARTICLE_SHEET_TRANSLUCENT），否则不透明；
-// `depthWrite`：写不写深度。游戏的半透明粒子也写深度，成百上千个叠在一起的（气流.tsx）要关掉，
+// `depthWrite`：写不写深度。游戏的半透明粒子也写深度，成百上千个叠在一起的（比如鼓风机吹出的一大片）要关掉，
 // 否则先画的近处粒子会把后画的远处挡掉（实例不排序），叠不出浓淡。
 // `nearFade`：[起, 止] 格，粒子离镜头的距离减去半边长不到 起 就不画、到 止 画全；不给 = 不淡，和游戏一样（镜头在被打的人眼里时，炸在身上的粒子会放大成整屏色块）。
 export const ParticleQuads: React.FC<{ tex: THREE.Texture; items: Particle[]; translucent?: boolean; alphaTest?: number; depthWrite?: boolean; nearFade?: readonly [number, number] }> = ({
