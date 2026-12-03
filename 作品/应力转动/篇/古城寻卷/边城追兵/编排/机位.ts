@@ -30,12 +30,13 @@ const C4b: Cam = { pos: town(22.2, 187.0, WALK + 2.6), tgt: town(25.5, innerEdge
 const C5a: Cam = { pos: town(15.5, 190.4, 3.7), tgt: town(34, 196, 5.5), lens: 20 };
 const C5b: Cam = { pos: town(15.3, 190.2, 3.8), tgt: town(33, 195, 4.4), lens: 20 };
 // ⑥ 坑口：跟拍两人冲向井口、先后跳进去。原来在坑南边 8 米高正对着两人往下看（C10a → C10b），前倾、腾空、步幅都顺着视线看不出来
-// （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人右前方跟着往南跑：刘心忠西边 3.2 格、他前面（南）2.8 格、离地 1.4 米、16 毫米；
-// 两人在画里往右走，接落水镜里两人往右下出画的走向。刘心忠起跳前 0.3 秒起（他开始刹车），机位一边刹住一边升到 3.4 米、退到坑西沿外（井心西 5.5、北 3.5），
-// 往下看得见井口，看两人先后跳进去；黄叛落到井沿下面以后升起来、绕到 C10b（坑南边 7.6 米高往下看），卫兵围坑那一截和原来一样。
-// 坑西沿那一圈坑面有半格到一格半高的碎块，机位升高以后才过去，不碰方块、不挡人
+// （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人右前方跟着往南跑：刘心忠西边 3.8 米、他前面（南）2 米、离地 1.2 米、16 毫米，
+// 偏侧面（离正前方约 62°），前倾、步幅、腾空看得出来；两人在画里往右走，接落水镜里两人往右下出画的走向。
+// 刘心忠起跳前 0.3 秒起（他开始刹车），机位一边刹住一边升到 3.4 米、退到坑西沿外（井心西 5.5、北 3.5），往下看得见井口，看两人先后跳进去；
+// 黄叛落到井沿下面以后升起来、绕到 C10b（坑南边 7.6 米高往下看），卫兵围坑那一截和原来一样。
+// 机位走的这一路底下都是平地（竖井4x.坑面 查过，坑西沿那圈半格到一格半高的碎块在机位东边），不碰方块、不挡人
 const C10b: Cam = { pos: add(shaftMouth(), [2.2, -10.2, 7.6]), tgt: add(shaftMouth(), [-0.4, 2.0, -2.4]), lens: 25 };
-const PIT = { side: 3.2, ahead: 2.8, h: 1.4, stop: [-5.5, 3.5, 3.4] as const, lens: 16 };
+const PIT = { side: 3.8, ahead: 2.0, h: 1.2, stop: [-5.5, 3.5, 3.4] as const, lens: 16 };
 // 平滑的下限：x 远大于 floor 时就是 x，远小于时贴着 floor，w 是过渡宽（格）
 const softFloor = (x: number, floor: number, w: number) => floor + w * Math.log1p(Math.exp((x - floor) / w));
 const pitTrack = (t: number): Cam => {
@@ -49,13 +50,14 @@ const pitTrack = (t: number): Cam => {
     softFloor(liu[1] - PIT.ahead, c[1] + PIT.stop[1], 1.2),
     c[2] + lerp(PIT.h, PIT.stop[2], rise),
   ];
-  // 看哪：刘心忠胸口带一点黄叛（两人都在画里）→ 快起跳时把井口带进来 → 各自跳起来、落到井沿下面（起跳后 0.55～0.85 秒）以前一直带着
+  // 看哪：刘心忠胸口带一点黄叛（两人都在画里）→ 快起跳时把井口带进来 → 各自跳起来、落到井沿下面（起跳后 0.55～0.85 秒）以前一直带着。
+  // 黄叛在刘心忠身后十来米，权重低了他出左画边（0.3 时第 0～2、27～31 帧出画），所以从 0.5 起、跟井口一起往上加到 1
   const chest = (p: V3): V3 => [p[0], p[1], Math.max(p[2], c[2]) + 1.1];
   const mouth: V3 = [c[0], c[1] + 2.0, c[2] - 0.2];
   const gone = (takeoff: number) => 1 - smoothstep01((t - takeoff - 0.55) / 0.3);
   const weights: [V3, number][] = [
     [chest(liu), gone(cue.liuEntersShaft)],
-    [chest(huang), lerp(0.3, 1, smoothstep01((t - (cue.liuEntersShaft - 0.1)) / 0.4)) * gone(cue.huangEntersShaft)],
+    [chest(huang), lerp(0.5, 1, smoothstep01((t - (cue.liuEntersShaft - 0.45)) / 0.5)) * gone(cue.huangEntersShaft)],
     [mouth, 0.7 * smoothstep01((t - (cue.liuEntersShaft - 0.4)) / 0.35) + 0.3],
   ];
   const sum = weights.reduce((a, [, w]) => a + w, 0);
