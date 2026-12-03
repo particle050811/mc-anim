@@ -446,8 +446,9 @@ const hits: HitEvent[] = [
   // 跳砸：双拳砸地那一下（强度按档，打击.ts：重；终结留给一拳碎盾，那一下记在 shieldHits）。坑、裂纹、尘浪在 env 的 smash。
   // 灯照得远、褪得慢（重档 12 格、0.14 秒，砸下去四周只亮一点，看片丙 L2）
   { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { light: { distance: 20, decaySec: 0.3 } } },
-  // 三发炮的爆炸（自带炸坑：炸在它背上 1.6 格高，坑够不着地）。半空里炸在背上，不出贴地的尘柱、黑烟、尘浪（原来三团粉褐烟盖满画面，它几乎没晃、转身、起步冲都看不清，看片丙 M4）
-  ...mortarBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2, look: { smoke: false } })),
+  // 三发炮的爆炸（自带炸坑：炸在它背上 1.6 格高，坑够不着地）。半空里炸在背上，不出贴地的尘柱、黑烟、尘浪（原来三团粉褐烟盖满画面，它几乎没晃、转身、起步冲都看不清，看片丙 M4）。
+  // 三发 0.07 秒一发炸在同一处：余烬、发光小点只留头一发的三成（三发叠起来一两百颗金色光点铺满上半画面、带进「冲」头 0.2 秒，看片丙复看 M-1）
+  ...mortarBlasts.map((b, i): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2, look: { smoke: false, embers: i === 0 ? 0.3 : 0 } })),
   { t: ramEv.sec, at: ramEv.p, kind: 'wall', strength: 1.4, dir: ramEv.dir },
   // 撞断亭子柱子：轻档（闪光小）：中档那一团闪光把柱子盖住，断没断看不出（看片丙 L5）
   { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 0.7, dir: PUNCH_DIR },
