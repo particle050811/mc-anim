@@ -196,11 +196,11 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
     },
-    "音效/block.sculk_sensor.clicking_stop.3": {
-      "duration": 1.424104,
-      "peakDb": -16.6,
-      "loudness": -35.6,
-      "sha": "5f91031b56a7"
+    "音效/block.sculk_sensor.clicking_stop.5": {
+      "duration": 1.295875,
+      "peakDb": -16.4,
+      "loudness": -35.2,
+      "sha": "0c9fd5463340"
     },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
@@ -364,11 +364,11 @@ const soundTable: SoundTable = {
       "loudness": -23.8,
       "sha": "1207a2cc64fa"
     },
-    "音效/efn.whoosh_heavy_4": {
-      "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
+    "音效/efn.whoosh_heavy_3": {
+      "duration": 0.8,
+      "peakDb": -7.9,
+      "loudness": -26,
+      "sha": "c280a0b86fdb"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,

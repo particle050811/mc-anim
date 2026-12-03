@@ -18,7 +18,7 @@ import sound12 from "asset:音效/block.wool.place.4";
 import sound13 from "asset:音效/cataclysm.monstrosityland";
 import sound14 from "asset:音效/cataclysm.remnant_stomp";
 import sound15 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound16 from "asset:音效/efn.whoosh_heavy_2";
+import sound16 from "asset:音效/efn.whoosh_heavy_1";
 import sound17 from "asset:音效/entity.firework_rocket.large_blast";
 import sound18 from "asset:音效/entity.generic.big_fall";
 import sound19 from "asset:音效/entity.generic.explode.1";
@@ -50,7 +50,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound13,
     "音效/cataclysm.remnant_stomp": sound14,
     "音效/cataclysm.remnant_tail_slam_3": sound15,
-    "音效/efn.whoosh_heavy_2": sound16,
+    "音效/efn.whoosh_heavy_1": sound16,
     "音效/entity.firework_rocket.large_blast": sound17,
     "音效/entity.generic.big_fall": sound18,
     "音效/entity.generic.explode.1": sound19,
