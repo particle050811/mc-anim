@@ -350,7 +350,7 @@ export const liYingAt = (a: number): LiYingState => {
   };
 };
 
-// ---------- 拔刀剑剑技：一刀三箭一道；三连斩、砍盾一道比一道淡，碎盾那一刀最亮（刀尖三点用 承-姿势.ts 的 bladeTipAt） ----------
+// ---------- 拔刀剑剑技：一刀三箭一道；三连斩、砍盾一道比一道淡，碎盾那一刀最亮（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc） ----------
 const swordArts: SwordArt[] = [cutMove, s1, s2, s3, s4].map((m, i): SwordArt => ({ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(m), { intensity: [1, 1, 0.75, 0.55, 1][i], seed: 64 + i }) }));
 
 // ---------- 黄叛的姿势 ----------

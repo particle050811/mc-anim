@@ -115,7 +115,7 @@ export const liYingAt = (a: number): LiYingState => {
     trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
   };
 };
-// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 承-姿势.ts 的 bladeTipAt）
+// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）
 const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(parryMove), { intensity: 1, seed: 71 }) }];
 
 // ---------- 黄叛 ----------

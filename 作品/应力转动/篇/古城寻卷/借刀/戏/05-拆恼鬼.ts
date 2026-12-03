@@ -15,9 +15,10 @@ import { handoffB1 } from './交接.ts';
 import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, woolAtOf, woolSpans, type VibSource } from './承-走位.ts';
 import { craterCells } from './起-振动.ts';
 import { cellMid } from '../地点.ts';
-import { bladeTipAt, boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
+import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
 
@@ -317,10 +318,10 @@ export const liYingAt = (a: number): LiYingState => {
   };
 };
 
-// ---------- 拔刀剑剑技：旋斩那一圈大月牙，接着上撩、反手两道一道比一道淡；劈炮那一刀一道（刀尖三点用 承-姿势.ts 的 bladeTipAt） ----------
+// ---------- 拔刀剑剑技：旋斩那一圈大月牙，接着上撩、反手两道一道比一道淡；劈炮那一刀一道（刀尖三点用 刀位.ts 的 bladePoints） ----------
 const spinTip = (u: number) => {
   const st = liYingAt(lerp(SPIN_REL, SPIN1, u));
-  return bladeTipAt(st.pose, st.blade);
+  return bladePoints(st.pose, st.blade).tip;
 };
 // 一整圈三点取 0、1/3、2/3 圈（转身照 easeOutCubic，走到 1/3、2/3 在 u 0.126、0.307）；扫 350° 成环，转完停的 4 帧里还亮着
 const spinArc: SlashArc = { ...arcFromPoints(SPIN_REL, spinTip(0), spinTip(0.1264), spinTip(0.3066), { radiusScale: 1.2, minRadius: 1.4, sweepSec: SPIN1 - SPIN_REL, lifeSec: 0.42, intensity: 1, seed: 51 }), sweepDeg: 350 };
