@@ -210,20 +210,25 @@ export const ringGlows = (p: WindArrowPlan, center: V3, radius: number, width: n
   return out;
 };
 
-// 吸气：身后、两侧的空气和尘往进风口收，越近越快、绕着轴打旋
-const INTAKE_RATE = 480; // 每秒几颗（满速时）
-const intakeLife = (seed: number, k: number) => lerp(0.32, 0.55, rnd(seed, k, 3));
-const intakePos = (p: WindArrowPlan, k: number, q: number): V3 => {
+// 吸气：身后、两侧的空气和尘绕着轴打旋往进风口收，一股股流线，越近越快、越转越紧。
+// 每股按种子和出生时刻定一条螺旋路线（半径收拢、转角越收越快、轴向往进风口那一面靠），画成路线上刚走过的那一截折线：头亮尾淡，读得出在往里旋。
+// 第三版第一轮是 480 颗/秒、各画 0.03 秒的直线段，四面八方往里戳，近景里像一场斜雨、胶片划痕（看片甲 12-03）；这里一秒 150 股、各走 0.4～0.6 秒
+const INTAKE_RATE = 150;
+const INTAKE_SEGS = 7;
+/** 一股画出刚走过的多少路线（按一生的几成算，约 0.12～0.18 秒） */
+const INTAKE_TRAIL = 0.3;
+const intakeLife = (seed: number, k: number) => lerp(0.4, 0.6, rnd(seed, k, 3));
+/** 第 k 股走到一生的 u（0～1）那一点：起点在进风口身后、两侧 0.35～0.8 个风扇宽，半径按 q = u^1.6 收到 0.02、轴向贴到进风口，转角多转 1.6～2.6 弧度（越近越快） */
+const intakePos = (p: WindArrowPlan, k: number, u: number): V3 => {
   const s = fanScale(p);
-  const theta = (lerp(40, 115, rnd(p.seed, k, 4)) * Math.PI) / 180; // 离「正后方」的角
+  const theta = (lerp(45, 95, rnd(p.seed, k, 4)) * Math.PI) / 180; // 离「正后方」的角
   const phi = rnd(p.seed, k, 5) * Math.PI * 2;
-  // 从 1～3 个风扇那么远的地方吸进来（再远镜头离风扇一两格时就落在镜头跟前，一道道白条横过画面）
-  const r0 = s * lerp(0.3, 0.9, rnd(p.seed, k, 6) ** 0.7);
-  const axial = -Math.cos(theta) * r0;
-  const radial = Math.sin(theta) * r0;
-  const sink = v.add(p.intake, across(p, rnd(p.seed, k, 7) * Math.PI * 2, 0.05 * s * rnd(p.seed, k, 8)));
-  const swirl = 1.4 * q * q;
-  return v.add(v.add(sink, v.scale(p.dir, axial * (1 - q) ** 1.5 - 0.02 * s)), across(p, phi + swirl, radial * (1 - q)));
+  const r0 = s * lerp(0.35, 0.8, rnd(p.seed, k, 6) ** 0.8);
+  const q = Math.min(1, Math.max(0, u)) ** 1.6;
+  const radial = lerp(Math.sin(theta) * r0, 0.02 * s, q);
+  const axial = -Math.cos(theta) * r0 * (1 - q) ** 1.3 - 0.015 * s * q;
+  const swirl = lerp(1.6, 2.6, rnd(p.seed, k, 7)) * q ** 1.2;
+  return v.add(v.add(p.intake, v.scale(p.dir, axial)), across(p, phi + swirl, radial));
 };
 type IntakeMote = { p: V3; q: number; x: number; k: number };
 const intakeMotes = (p: WindArrowPlan, sec: number): IntakeMote[] => {
@@ -231,7 +236,7 @@ const intakeMotes = (p: WindArrowPlan, sec: number): IntakeMote[] => {
   const t1 = Math.min(sec, p.release + 0.05);
   if (t1 <= t0) return [];
   const out: IntakeMote[] = [];
-  const k0 = Math.max(0, Math.floor((sec - 0.56 - t0) * INTAKE_RATE) - 1);
+  const k0 = Math.max(0, Math.floor((sec - 0.61 - t0) * INTAKE_RATE) - 1);
   const k1 = Math.ceil((t1 - t0) * INTAKE_RATE);
   for (let k = k0; k <= k1; k++) {
     const born = t0 + (k + rnd(p.seed, k, 1)) / INTAKE_RATE;
@@ -240,8 +245,7 @@ const intakeMotes = (p: WindArrowPlan, sec: number): IntakeMote[] => {
     const life = intakeLife(p.seed, k);
     const x = (sec - born) / life;
     if (x < 0 || x >= 1) continue;
-    const q = x ** 2.2;
-    out.push({ p: intakePos(p, k, q), q, x, k });
+    out.push({ p: intakePos(p, k, x), q: x ** 1.6, x, k });
   }
   return out;
 };
@@ -249,14 +253,22 @@ const intakeGlows = (p: WindArrowPlan, sec: number, vis: number): GlowItem[] => 
   const s = fanScale(p);
   const out: GlowItem[] = [];
   for (const m of intakeMotes(p, sec)) {
-    const life = intakeLife(p.seed, m.k);
-    const back = Math.max(0, m.x - 0.03 / life);
-    const tail = intakePos(p, m.k, back ** 2.2);
-    const alpha = 0.55 * vis * Math.min(1, m.x / 0.15) * (1 - m.q ** 6);
+    const fade = smoothstep(0, 0.14, m.x) * (1 - smoothstep(0.8, 1, m.x)) * vis;
+    if (fade <= 0.002) continue;
     const kind = rnd(p.seed, m.k, 9);
-    // 细：镜头离风扇一格多的近景里，粗了像一根根白棍
-    if (kind < 0.22) out.push({ a: m.p, w: 0.005 * s, color: kind < 0.08 ? SCULK : DUST, alpha: alpha * 1.4, hot: 0.3 });
-    else out.push({ a: tail, b: m.p, w: 0.004 * s * (1 + m.q), color: AIR, alpha, hot: 0.25 });
+    const bright = lerp(0.55, 1, rnd(p.seed, m.k, 8));
+    // 一成多是灰尘、幽匿粒子：一颗小亮点带一小截尾
+    const dust = kind < 0.16;
+    const from = Math.max(0, m.x - (dust ? 0.4 : 1) * INTAKE_TRAIL);
+    let prev = intakePos(p, m.k, from);
+    for (let i = 1; i <= INTAKE_SEGS; i++) {
+      const u = lerp(from, m.x, i / INTAKE_SEGS);
+      const pt = intakePos(p, m.k, u);
+      const head = i / INTAKE_SEGS;
+      out.push(chainItem(prev, pt, (dust ? 0.004 : 0.0035 * (0.5 + 0.7 * head)) * s, dust ? (kind < 0.06 ? SCULK : DUST) : AIR, (dust ? 0.5 : 0.34) * bright * fade * head ** 1.4, 0.25));
+      prev = pt;
+    }
+    if (dust) out.push({ a: m.p, w: 0.007 * s, color: kind < 0.06 ? SCULK : AIR_HOT, alpha: 0.6 * bright * fade, hot: 0.4 });
   }
   return out;
 };
@@ -400,6 +412,8 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
     const b = along(p, p.arrowStart, x1);
     out.push(chainItem(a, b, 0.006 + 0.016 * k, TRAIL, k * k * smoothstep(0, 0.004, ag), 0.6 * k));
     out.push(chainItem(a, b, 0.1 * (0.5 + 0.5 * k), TRAIL_HALO, 0.3 * k * k * smoothstep(0.004, 0.02, ag), 0));
+    // 远看的一层：宽、淡，四五十米外的大远景里读得出一道亮线（芯和晕那时不到两三个像素，看片甲 12-03「远」只剩一根细线）
+    out.push(chainItem(a, b, 0.36, TRAIL_HALO, 0.17 * k * k * smoothstep(0.004, 0.03, ag), 0));
   }
   if (flying) {
     const at = along(p, p.arrowStart, d);
@@ -540,7 +554,7 @@ export const windArrowDust = (p: WindArrowPlan, sec: number): SoftPuff[] =>
     .map((e) => ({ p: e.pos, half: e.m.size, alpha: 0.85 * e.fade, color: DUST }));
 
 /** 单测用：吸气的一颗、贴地火花、沿路粒子按槽号取 */
-export const windArrowSlots = { intakeMotes, groundSparkAt, sparkPos, moteAt };
+export const windArrowSlots = { intakeMotes, intakePos, groundSparkAt, sparkPos, moteAt };
 
 /** 这一刻风矢所有的光片 */
 export const windArrowGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
@@ -605,18 +619,23 @@ export const windArrowShocks = (p: WindArrowPlan): Shock[] => {
 export const windArrowTubes = (p: WindArrowPlan): ShockTube[] =>
   p.flight ? [{ from: p.arrowStart, to: along(p, p.arrowStart, p.flightDist), startSec: p.release, speed: p.arrowSpeed, halfWidth: 0.35, strength: 0.7, decaySec: 0.15, chroma: 0.05 }] : [];
 
-/** 这一刻的动态光（交给 FxLightPool）：蓄力时出风口的青光、放箭的闪光、飞行中箭身的暖光、贴地时火花那一片 */
-export const windArrowLights = (p: WindArrowPlan, sec: number): FxLight[] => {
+/** 这一刻的动态光（交给 FxLightPool）：蓄力时出风口的青光、放箭的闪光、飞行中箭身的暖光、贴地时火花那一片。
+ *  fanVisibility：风扇那两盏（蓄力、放箭）再乘的显隐（风扇收掉了、箭还在飞时只关风扇的灯），默认 1 */
+export const windArrowLights = (p: WindArrowPlan, sec: number, fanVisibility = 1): FxLight[] => {
   const fan = windFanAt(p, sec);
   const out: FxLight[] = [];
-  // 灯都挪开一点：点光按距离平方衰减，挂在出风口、箭身上的话，离灯几厘米的风扇、箭自己被照成一片白
-  const front = along(p, p.outlet, 0.5);
-  if (fan.charge > 0) out.push({ at: front, color: '#bfefff', intensity: (1 + 6 * fan.charge ** 2) * fan.visible, distance: 4 });
-  if (fan.flash > 0) out.push({ at: along(p, p.outlet, 0.7), color: '#e8fbff', intensity: 8 * fan.flash, distance: 6 });
+  // 灯都挪开：点光按距离平方衰减，挂在出风口、箭身上的话，离灯几厘米的风扇、箭自己被照成一片白。
+  //   蓄力那盏原来在出风口前 0.5 格、亮 7，风扇正面（浅灰金属贴图）照得过曝发白（看片甲 12-03）：挪到 1.1 格、最亮 4
+  const front = along(p, p.outlet, 1.1);
+  if (fan.charge > 0) out.push({ at: front, color: '#bfefff', intensity: (0.8 + 3.2 * fan.charge ** 2) * fan.visible * fanVisibility, distance: 5 });
+  if (fan.flash > 0) out.push({ at: along(p, p.outlet, 1.4), color: '#e8fbff', intensity: 8 * fan.flash * fanVisibility, distance: 7 });
   const arrow = p.flight ? windArrowAt(p, sec) : undefined;
   if (arrow) {
     out.push({ at: along(p, arrow.p, -1.2), color: '#fff0c8', intensity: 4, distance: 7 });
-    if (p.groundZ !== undefined) {
+    // 贴地那一片：给了 sparkSpan 只在那一截里亮（groundZ 是一整片平面，箭在别处离这个高度近也不是贴着地）
+    const d = arrowDist(p, sec);
+    const inSpan = !p.sparkSpan || (d >= p.sparkSpan[0] && d <= p.sparkSpan[1]);
+    if (p.groundZ !== undefined && inSpan) {
       const h = arrow.p[2] - p.groundZ;
       if (h < SPARK_H) {
         const back = along(p, arrow.p, -Math.min(6, p.arrowSpeed * 0.03));

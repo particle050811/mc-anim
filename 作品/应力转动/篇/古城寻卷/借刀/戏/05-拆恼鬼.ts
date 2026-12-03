@@ -12,15 +12,17 @@ import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRisi
 import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
+import * as b4 from './04-破墙追击.ts';
 import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, woolAtOf, woolSpans, type VibSource } from './承-走位.ts';
 import { craterCells } from './起-振动.ts';
 import { cellMid } from '../地点.ts';
-import { boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, seamIn, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
+import type { KnockbackPath, KnockEvent } from '@库/特效/受击位移.ts';
+import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
 
 const key = '6-拆恼鬼';
 const SEC = 9;
@@ -188,6 +190,10 @@ const cutMove = slashDown(CUT - cut.contact, { holdFrames: 6 });
 // 3.38 往回拧、右手扣住刀柄（蓄），3.47 拔刀出手转一整圈，0.2 秒快起慢收（同斩击弧弧头的 easeOutCubic，月牙跟得上刀尖）
 const SPIN0 = 3.38, SPIN_REL = 3.47, SPIN1 = SPIN;
 const SPIN_AIM: BladeAim = { drawn: true, angle: 270, side: 90 };
+// 段头接 6-破墙追击 末帧画出来的姿势、朝向（接缝核：原来切过来李樱右臂一下扭 74°、黄叛左臂 50°、刘心忠身子转 55°、头转 71°）。
+//   李樱、黄叛 0.1 秒缓过来（0.11 秒他就开始闪，黄叛 0.3 秒踢到）；刘心忠不在头一镜里，0.3 秒慢慢转过来
+const SEAM_IN = 0.1, SEAM_IN_LIU = 0.3;
+const seamLi = b4.beat.liYing(b4.endA).pose, seamHp = b4.beat.huangPan(b4.endA).pose, seamLiu = b4.beat.liuXinzhong(b4.endA).pose;
 const liKeys: PoseKey[] = [
   { t: 0, pose: liPoses.iaiLoose },
   { t: 0.11, pose: { ...liPoses.iaiLoose, headPitch: 22, pitch: -14 }, ease: 'out' },
@@ -258,7 +264,7 @@ const liJoints = (a: number) => {
 };
 const bladeAt = (a: number): BladeAim => {
   if (a < strikeT0) return sheathed;
-  if (a < strikeMove.end) return strikeMove.blade!(a); // 接：拔刀剑剑技：连鞘横抽（要 HandItem 'saya'：带鞘的刀整把拿在右手、腰上的鞘空着）——现在画成出鞘的刀
+  if (a < strikeMove.end) return strikeMove.blade!(a); // 接：拔刀剑剑技：连鞘横抽（这几帧刀连鞘整把握在右手，见 liYingAt 的 saya）
   if (a < SPIN_REL - 0.02) return sheathed;
   if (a < SPIN1) return SPIN_AIM;
   if (a < riseMove.keys[0].t) return blade.low;
@@ -302,10 +308,12 @@ export const liYingAt = (a: number): LiYingState => {
   const j = liJoints(a);
   const air = airborne(a);
   const flipDeg = a >= LAUNCH && a < 6.62 ? 360 * smoothstep01(win(a, LAUNCH, 6.62)) : 0;
-  const pose = liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg));
+  const pose = seamIn(seamLi, liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg)), a, SEAM_IN);
   return {
     pose,
     blade: bladeAt(a),
+    // 连鞘横抽：刀不出鞘，带鞘整把从腰上抄起来抡（看片乙 20：原来画成出鞘的刀）
+    saya: a >= strikeT0 && a < strikeMove.end,
     handL: [dodge, around, hop1, hop2, hop3, hop4].some((s) => a > s.t1 - 0.14 && a < s.t1 - 0.04) || (a > LAND1 - 0.16 && a < LAND1 - 0.05) || (a > LAND2 - 0.16 && a < LAND2 - 0.05) ? 'wool' : undefined,
     afterimage: (a > dodge.t0 && a < dodge.t1 + 0.04) || (a > around.t0 && a < around.t1) || (a > hop3.t0 && a < hop3.t1) || (a > SPRINT0 && a < 6.7),
     trail: [
@@ -350,18 +358,22 @@ const hpTrack = poseTrack([
   { t: CRASH + 0.05, pose: hpPoses.crashCurl, ease: 'snap' },
   { t: BEAM + 0.1, pose: hpPoses.buried, ease: 'out' },
 ]);
-export const huangPanAt = (a: number): HuangPanState => {
-  let j = hpTrack(a);
+const hpJoints = (a: number) => {
+  const j = hpTrack(a);
+  if (a <= 3.0) return j;
   // 埋着也在挣：一只手往外推碎块、腿蹬
-  if (a > 3.0) {
-    const s = Math.sin((a - 3.0) * 5.5) * smoothstep01(win(a, 3.0, 3.4));
-    const hard = smoothstep01(win(a, 7.6, 8.3));
-    j = { ...j, armR: (j.armR ?? 0) + 18 * s + 30 * hard, elbowR: (j.elbowR ?? 0) - 14 * s, legL: (j.legL ?? 0) + 10 * Math.sin((a - 3.0) * 3.7), headPitch: (j.headPitch ?? 0) + 8 * s };
-  }
+  const s = Math.sin((a - 3.0) * 5.5) * smoothstep01(win(a, 3.0, 3.4));
+  const hard = smoothstep01(win(a, 7.6, 8.3));
+  return { ...j, armR: (j.armR ?? 0) + 18 * s + 30 * hard, elbowR: (j.elbowR ?? 0) - 14 * s, legL: (j.legL ?? 0) + 10 * Math.sin((a - 3.0) * 3.7), headPitch: (j.headPitch ?? 0) + 8 * s };
+};
+/** 段尾黄叛埋着挣的关节（6-迫击炮 头一帧接着用） */
+export const hpEndJoints = hpJoints(SEC_A);
+export const huangPanAt = (a: number): HuangPanState => {
+  const j = hpJoints(a);
   const yaw = a < KICK + 0.04 ? diveYaw : a < STRIKE ? lerp(swingYaw0, swingYaw1, smoothstep01(win(a, 0.48, 0.74))) : 90; // 挨抽以后脸朝西（背朝他），往前翻、仰面脚朝前往西铲
   // 往前翻整一圈，落地正好是仰面铲地的姿势
   const flipDeg = a >= STRIKE && a < FLY_END ? lerp(0, -360, smoothstep01(win(a, STRIKE, FLY_END))) : 0;
-  const pose = liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t > 0.49) }, flipDeg));
+  const pose = seamIn(seamHp, liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t > 0.49) }, flipDeg)), a, SEAM_IN);
   return { pose, bowPull: 0, hurt: a >= STRIKE && a < STRIKE + 0.25, afterimage: (a > -0.1 && a < KICK) || (a > STRIKE && a < CRASH) };
 };
 
@@ -394,6 +406,8 @@ const liuTrack = poseTrack([
 ]);
 /** 段尾刘心忠的关节：6-迫击炮 第一帧照这个接（只给 tuck 不够：没写的关节两段各接各的前后帧，头、扭身、腿的转角差出 20°） */
 export const liuEndJoints = liuTrack(SEC_A);
+/** 段尾李樱的关节（落在羊毛上那一下；6-迫击炮 头一帧接着用） */
+export const liEndJoints = liTrack(SEC_A);
 const SHRIEKER_N = g(-868.5, -50.5, 218.5);
 export const liuAt = (a: number): LiuState => {
   const p = liuPos(a);
@@ -408,7 +422,7 @@ export const liuAt = (a: number): LiuState => {
   const look = a < STRIKE + 0.1 ? hpLoc(a) : a < 7.62 ? liPos(a) : SHRIEKER_N;
   const air = a > LIU_LEAP;
   // 半空里的朝向同 6-迫击炮（炸点那一下到落点）
-  return { pose: liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(liuRocket.at(liuRocket.t0), liuRocket.at(liuRocket.t1)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > LIU_LEAP) }, 1.95), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: a > ROCKET };
+  return { pose: seamIn(seamLiu, liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(liuRocket.at(liuRocket.t0), liuRocket.at(liuRocket.t1)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > LIU_LEAP) }, 1.95), a, SEAM_IN_LIU), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: a > ROCKET };
 };
 
 // ---------- 恼鬼：墙头召出来，五个方向扑 ----------
@@ -424,11 +438,13 @@ const bladePt = (a: number, dir: V3, r = 1.5, h = 1.15) => add3(up(liPos(a), h),
 type VexPlan = { kill: number; path: ReturnType<typeof timedSpline>; knock: V3 };
 const vexSpawn: V3[] = [g(-855.5, -42.5, 213.2), g(-853.0, -42.0, 212.6), g(-852.6, -43.0, 210.6), g(-855.6, -41.0, 210.4), g(-854.0, -41.5, 213.6)];
 const killSpin = [3.5, 3.52, 3.545];
+// 旋斩那三只往三个方向斩飞（西、北、东北上），离镜头 4.6～6.3 格、彼此隔一两格：死后 1 秒那三团白烟原来叠成一大团，
+//   就在镜头跟前两格多，占右下四分之一屏（看片乙 7）
 const vexPlans: VexPlan[] = [
   // 0：先扑到他脸前、被他一让扑空，兜回来撞上旋斩
-  { kill: killSpin[0], knock: [-6, 2, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[0] }, { t: 2.45, p: g(-857.6, -44.2, 215.6) }, { t: LUNGE, p: up(B2, 1.6) }, { t: 2.86, p: g(-863.8, -48.4, 218.6) }, { t: 3.08, p: g(-866.4, -46.6, 219.6) }, { t: 3.32, p: g(-864.2, -45.4, 218.6) }, { t: killSpin[0], p: bladePt(killSpin[0], liRight(killSpin[0])) }]) },
-  { kill: killSpin[1], knock: [2, 6, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[1] }, { t: 2.7, p: g(-857.8, -40.4, 213.0) }, { t: 3.22, p: g(-860.2, -42.6, 214.4) }, { t: killSpin[1], p: bladePt(killSpin[1], liRight(killSpin[1])) }]) },
-  { kill: killSpin[2], knock: [6, -2, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[2] }, { t: 2.7, p: g(-855.0, -45.0, 218.6) }, { t: 3.22, p: g(-857.6, -44.6, 218.2) }, { t: killSpin[2], p: bladePt(killSpin[2], liRight(killSpin[2])) }]) },
+  { kill: killSpin[0], knock: [-12, 1, 3], path: timedSpline([{ t: SUMMON, p: vexSpawn[0] }, { t: 2.45, p: g(-857.6, -44.2, 215.6) }, { t: LUNGE, p: up(B2, 1.6) }, { t: 2.86, p: g(-863.8, -48.4, 218.6) }, { t: 3.08, p: g(-866.4, -46.6, 219.6) }, { t: 3.32, p: g(-864.2, -45.4, 218.6) }, { t: killSpin[0], p: bladePt(killSpin[0], liRight(killSpin[0])) }]) },
+  { kill: killSpin[1], knock: [1, 12, 0], path: timedSpline([{ t: SUMMON, p: vexSpawn[1] }, { t: 2.7, p: g(-857.8, -40.4, 213.0) }, { t: 3.22, p: g(-860.2, -42.6, 214.4) }, { t: killSpin[1], p: bladePt(killSpin[1], liRight(killSpin[1])) }]) },
+  { kill: killSpin[2], knock: [8, 12, 7], path: timedSpline([{ t: SUMMON, p: vexSpawn[2] }, { t: 2.7, p: g(-855.0, -45.0, 218.6) }, { t: 3.22, p: g(-857.6, -44.6, 218.2) }, { t: killSpin[2], p: bladePt(killSpin[2], liRight(killSpin[2])) }]) },
   // 3：从上面扑，被他踩着背蹬下去，兜回来从背后扑，被反手一刀
   { kill: BACKHAND, knock: [3, -5, -2], path: timedSpline([{ t: SUMMON, p: vexSpawn[3] }, { t: 2.75, p: g(-857.6, -39.6, 216.4) }, { t: 3.42, p: g(-860.2, -43.6, 217.4) }, { t: STAMP, p: up(P_STAMP, -0.55) }, { t: 4.0, p: g(-861.8, -47.4, 217.6) }, { t: 4.16, p: g(-862.6, -46.0, 216.6) }, { t: BACKHAND, p: bladePt(BACKHAND, scale3(liFwd(BACKHAND), -1), 1.4, 1.0) }]) },
   // 4：最高那只，从上往下扑，被上撩劈开
@@ -508,10 +524,11 @@ const hits: HitEvent[] = [
   { t: FLY_END, at: up(H1, -0.5), kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   { t: CRASH, at: g(-908.6, -50.3, 219.5), kind: 'wall', strength: 2.0, dir: [-1, 0, 0] },
   { t: BEAM, at: g(-908.6, -46.0, 219.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] },
-  ...killSpin.map((t, i): HitEvent => ({ t, at: vexAt(i, t).p, kind: 'slash', strength: i === 1 ? 1.5 : 1.1, dir: liRight(t) })),
-  { t: STAMP, at: up(P_STAMP, -0.3), kind: 'kick', strength: 1.3, dir: [0, 0, -1] },
-  { t: RISE, at: vexAt(4, RISE).p, kind: 'slash', strength: 1.7, dir: [0, 0, 1] },
-  { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1) },
+  // 恼鬼那几刀不出打中计划的暗红碎块（原版恼鬼死只有白烟；看片乙 7、19：一大把红方块像碎肉、落在地上）
+  ...killSpin.map((t, i): HitEvent => ({ t, at: vexAt(i, t).p, kind: 'slash', strength: i === 1 ? 1.5 : 1.1, dir: liRight(t), look: { debris: false } })),
+  { t: STAMP, at: up(P_STAMP, -0.3), kind: 'kick', strength: 1.3, dir: [0, 0, -1], look: { debris: false } }, // 踩恼鬼的背
+  { t: RISE, at: vexAt(4, RISE).p, kind: 'slash', strength: 1.7, dir: [0, 0, 1], look: { debris: false } },
+  { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1), look: { debris: false } },
   { t: m2Hit.t, at: m2Hit.at, kind: 'explosion', strength: 1.4 }, // 接：爆炸环境：炮扎进墙（火球照亮场子、墙面炸洞、碎块雨）
   { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.4 },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
@@ -531,6 +548,25 @@ const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
   });
   return [{ kind: 'steps', t: t0, steps, by: '人', seed: 531 + i }];
 });
+// 仰面铲地那一路的火星、地上一道发黑的擦痕：交给 受击位移.ts 的 slideFx 出（画面.tsx 的 Knockbacks 画），人怎么滑还是 hpSlide 摆。
+//   分 8 截给：slideFx 每一截按匀减速撒出生点，他这一路是 43 → 15 米/秒，一整截撒火星会跑到人前头（看片乙 22：火星、碎渣少，沟很淡）
+const SLIDE_PARTS = 8;
+const slideEvents: KnockEvent[] = Array.from({ length: SLIDE_PARTS }, (_, i) => {
+  const t0 = lerp(FLY_END, CRASH, i / SLIDE_PARTS), t1 = lerp(FLY_END, CRASH, (i + 1) / SLIDE_PARTS);
+  const p0 = hpSlide.at(t0), p1 = hpSlide.at(t1);
+  const speed = hpSlide.speedAt(t0);
+  return { kind: 'slide', sec: t0, at: p0, speed, vel: scale3(norm3(sub3(p1, p0)), speed), to: p1, endSec: t1 };
+});
+const hpSlidePath: KnockbackPath = {
+  opts: { sec: FLY_END, start: H1, dir: [-1, 0, 0], ground: GROUND },
+  segs: [],
+  events: slideEvents,
+  axis: [0, 0, 1],
+  endSec: CRASH,
+  at: (sec) => ({ pos: hpSlide.at(sec), vel: [0, 0, 0], angle: 0, axis: [0, 0, 1], phase: 'slide' }),
+};
+// 火星比默认密两倍多、粗一倍半、亮一些：贴地仰面铲三十米，原片那种一路喷金火
+const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
   // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
@@ -643,8 +679,9 @@ const shots: ShotDef[] = [
   { name: '上墙', t0: 5.8, t1: 6.5, cam: dollyShot(5.8, 6.5, { pos: g(-882.4, -49.0, 220.6), tgt: g(-886.0, -47.4, 215.2), lens: 20 }, { pos: g(-882.8, -48.8, 220.8), tgt: g(-885.8, -45.6, 216.4), lens: 20 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上
   { name: '劈开', t0: 6.5, t1: 7.3, cam: dollyShot(6.5, 7.3, { pos: g(-882.4, -46.8, 224.6), tgt: lerpV(C, up(liPos(6.5), 1.0), 0.4) as V3, lens: 20 }, { pos: g(-882.2, -47.9, 225.2), tgt: lerpV(C, up(L2, 0.9), 0.8) as V3, lens: 20 }) },
-  // 第三声（剧本收在这一镜）：北边那只尖啸体东南边贴地，西边炸开那两半旁的感测体一个个亮，尖啸体叫，声波环往上走；远处西边是他
-  { name: '第三声', t0: 7.3, t1: 99, cam: dollyShot(7.3, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.3, -49.9, 221.9), tgt: g(-869.0, -48.4, 218.6), lens: 18 }) },
+  // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，西边炸开那两半旁的感测体一个个亮，尖啸体叫，声波环往上走；远处西边是他。
+  //   慢慢推近尖啸体、不往上摇：尖啸体顶一直在画面下三分之一（看片乙 11：原来往上摇到天上那两团爆炸，尖啸体压到画底）
+  { name: '第三声', t0: 7.3, t1: 99, cam: dollyShot(7.3, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.4, -49.95, 221.4), tgt: g(-869.3, -49.45, 218.0), lens: 18 }) },
 ];
 
 export const times = { KICK, STRIKE, CRASH, SUMMON, LEAP, SPIN, STAMP, RISE, BACKHAND, THROW, LAND1, SPRINT0, LAUNCH, CUT, LAND2, endA };
@@ -660,10 +697,12 @@ export const beat: Beat = {
   env,
   shots,
   stops,
-  hits,
+  // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
+  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4 }))],
   breaks,
+  knockbacks,
   pulses: vib.pulses,
-  shrieks: vib.shrieks,
+  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 2.5, ringRise: 1.2 })),
   wool: woolPlaced,
   woolGone: woolGoneList,
   deaths: vexPlans.map((p, i) => ({ t: p.kill, at: up(vexAt(i, p.kill + 1).p, -0.4), width: 0.4, height: 0.8 })),

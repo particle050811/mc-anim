@@ -12,6 +12,9 @@ import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
+import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import type { Puff } from '@库/特效/烟尘计划.ts';
 import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
 
 export type { BlockPos };
@@ -20,6 +23,8 @@ export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
 export type LiYingState = {
   pose: FigurePose;
   blade: BladeAim;
+  /** 刀连鞘整把握在右手（连鞘横抽）：方向照 blade 的 angle、side，腰上不挂鞘 */
+  saya?: boolean;
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
@@ -123,17 +128,21 @@ export type BreakDef = BreakLook &
 /** 感测体收到振动亮起（叫不叫尖啸看 8 格内有没有尖啸体，另记 ShriekDef）：t = 感测体亮的那一刻，振动从 source（场景坐标）按 floor(距离) 刻飞过来 */
 export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
 /** 音爆：t 蓄力开始（动作秒，监守者的 音爆 动作从这一刻播）、fire 出手（默认 +1.7 = 原版第 34 刻）、origin 出手时胸口（场景坐标，定线的方向）、target 打到的点；
- *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手 */
-export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number };
+ *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手。overshoot、trench、chargeRadius 照传给 库/特效/监守者音爆过程计划.ts（线打到以后再伸几格、沟从离起点多远起、多宽，蓄力时往胸口收的线、碎块、尘从多远起），不给按它的默认 */
+export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number; overshoot?: number; trench?: false | { r0?: number; r1?: number; from?: number }; chargeRadius?: number };
 /** 用传送石（Waystones）：t 开始按住（动作秒），按满 32 刻传走（人从那一刻起画 hidden）；feet 脚底、look 视线方向（场景坐标）。
- *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx */
-export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
+ *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx；useParticles 按住时的粒子出哪些（'all' 默认、'hand' 只留手边那几颗、'none' 都不出） */
+export type WarpDef = { t: number; feet: V3; look: V3; seed: number; useParticles?: 'all' | 'hand' | 'none' };
+/** 戏自己配的光和尘（特效计划里没有的那几样：传送石的紫光、滑退两脚的火光、给脸补的光、慢慢散的烟）。时刻都是故事秒（打击停顿里照走）；
+ *  glows 加色光片（光片.tsx）、bloom 只进泛光那层（泛光光片.tsx）、lights 照亮周围（并进画布的 FxLightPool）、puffs 受光的烟尘团（烟尘团.tsx） */
+export type ScreenFx = { glows?: readonly GlowItem[]; bloom?: readonly GlowItem[]; lights?: readonly FxLight[]; puffs?: readonly Puff[] };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
-/** ringScale：声波环放大倍数（只这一声，默认 1 = 原版大小） */
-export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number };
+/** ringScale、ringRise：声波环放大、升高放大几倍（只这一声，默认 1 = 原版） */
+export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number; ringRise?: number };
 /** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
- *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘 */
-export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number };
+ *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘。
+ *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */
+export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number; sparkSpan?: readonly [number, number]; dustSpan?: readonly [number, number] };
 /** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
 export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;
@@ -141,7 +150,8 @@ export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3;
  *  炸开那一下戏里另记成 kind: 'explosion' 的打中（homingMortarBlasts 给位置、时刻），爆炸的火光、烟、碎块走打中那条线（按故事秒，打击停顿里照炸） */
 export type HomingVolleyDef = { paths: readonly HomingPath[]; cuts?: readonly (CutShell | undefined)[] };
 /** 挨打飞出去的一路（库/特效/受击位移.ts 的 knockbackPath，时刻是段内动作秒）：画面按它画落地滑行的火星、扬尘、地上的擦痕；人在哪由戏自己按 path.at 摆 */
-export type KnockbackDef = { path: KnockbackPath; seed: number };
+/** sparksPerMeter、sparkWidth、sparkIntensity：只这一路的火星每米几颗（默认 26）、亮线半宽（默认 0.011 格）、亮度倍数（默认 1） */
+export type KnockbackDef = { path: KnockbackPath; seed: number; sparksPerMeter?: number; sparkWidth?: number; sparkIntensity?: number };
 /** 环境交互（库/特效/环境交互计划.ts）：碎格的坑、洞、飞溅并进全场那份崩碎计划，烟尘、裂纹贴花、扭曲、震屏画面接（环境.ts）。时刻是段内动作秒（steps 每一步各给），坐标场景坐标。
  *  landing 重落地（strength 1 ≈ 几格高跳下来、2 ≈ 十几格砸下来；crater 再炸掉脚下一两格）；steps 疾跑踩地（每一步脚底、跑的方向；strong 强者每步压个带细裂纹的浅坑）；
  *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
@@ -201,6 +211,8 @@ export type Beat = {
   crumbs?: readonly { t: number; at: V3; durationSec: number; shade?: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
+  /** 戏自己配的光和尘：故事秒 → 这一刻的光片、灯、烟尘（只在这一段里画） */
+  fx?: (t: number) => ScreenFx;
 };
 
 // 停顿的换算用 库/特效/震屏.ts 那一份（它按墙上时间给停顿，这里按动作秒给，先换过去）

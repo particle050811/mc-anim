@@ -466,12 +466,6 @@ const soundTable: SoundTable = {
       "loudness": -7.2,
       "sha": "a24049e0a859"
     },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
-    },
     "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
       "peakDb": -7.8,
@@ -507,6 +501,12 @@ const soundTable: SoundTable = {
       "peakDb": -2.3,
       "loudness": -18.8,
       "sha": "c6f980009b6c"
+    },
+    "音效/entity.arrow.hit.2": {
+      "duration": 0.75,
+      "peakDb": -0.1,
+      "loudness": -26.2,
+      "sha": "fa7acce9893c"
     },
     "音效/entity.arrow.hit.3": {
       "duration": 0.890635,

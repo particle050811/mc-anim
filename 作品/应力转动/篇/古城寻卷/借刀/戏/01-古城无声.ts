@@ -83,13 +83,16 @@ export const wallFeet = feetOnWool(wallWool);
 const faceEastWall = nearAngle(yawToward(1, 0), yawToward(1, -0.11));
 
 // ---------- 李樱 ----------
+/** 「城」那一镜到这儿为止（滚翻往西南翻下羊毛那一下从这个机位看躲在羊毛后面，一滚起来就切） */
+const SHOT_CITY_END = jumpGap.land - 0.21;
 export const liYingAt = (t: number): LiYingState => {
   if (t < jump0.t0) return { pose: placePose(poses.tense, jump0.at(jump0.t0), yawToward(-1, 0)), blade: sheathed, hidden: true };
   if (t < landRoom.t1) {
     const l = liTrack.legAt(t);
     // 落地前垫羊毛：右手往脚下一挥（落在桥上那一下脚下本来就是羊毛，不垫）
     const pose = moverPose(liTrack, t, { place: (l.act === 'air' || l.act === 'flip') && l !== jump0, phase0: 0.15, burst: 0.6 });
-    return { pose, blade: sheathed, afterimage: l.act === 'run' || l.act === 'air' || l.act === 'flip' };
+    // 残影只在「城」那一镜（侧着拍）给：落羊毛、疾行是身后跟拍，残影夹在镜头和他中间，两秒多他都是半透明的灰影（看片甲 12-03 #4）
+    return { pose, blade: sheathed, afterimage: t < SHOT_CITY_END && (l.act === 'run' || l.act === 'air' || l.act === 'flip') };
   }
   // 屋里：刹住转身（脚下羊毛），左手往身后连线上甩一块羊毛，蹲下开箱
   const turn = smoothstep01(win(t, settle.t0, settle.t1));
@@ -134,7 +137,7 @@ export const liYingAt = (t: number): LiYingState => {
 const chest = (p: V3, h = 1.1): V3 => [p[0], p[1], p[2] + h];
 const liChest = (t: number) => chest(liYingAt(t).pose.loc as V3);
 const shotT = {
-  city: [0, jumpGap.land - 0.21],
+  city: [0, SHOT_CITY_END],
   // 滚翻往西南翻下羊毛那一下，从这个机位看正好躲在那块羊毛后面：一滚起来就切到身后跟拍
   wool: [jumpGap.land - 0.21, landC.t1 + 0.08],
   sprint: [landC.t1 + 0.08, jumpRoom.t0 + 0.12],
@@ -167,19 +170,25 @@ export const beat: Beat = {
       const k = smoothstep01(win(t, jumpGap.land - 0.02, rollC.t1));
       return { pos, tgt: lerpV(land, liChest(t), 0.2 + 0.6 * k) as V3, lens: 18 };
     } },
-    // 疾行：身后 3 米跟拍，滚起来沿 C 段疾跑、跳 B 一点就走、前空翻落 A、朝北一跃
+    // 疾行：身后 3 米跟拍，滚起来沿 C 段疾跑、跳 B 一点就走、前空翻落 A、朝北一跃。
+    //   走向取前后 0.3 秒的弦（朝北那一跃机位 0.3 秒里转过去，不在 3 帧里绕着他甩 90°）；机位偏墙内侧 0.9 米、高 1.9 米
+    //   （原来偏外侧、高 1.35，正好擦着墙顶 z 213 那排垛口上方 0.35 米过，前景垛口一帧有一帧没，看片甲 #9）
     { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: (t) => {
       const p = liTrack.at(t - 0.03);
       const q = liTrack.at(t + 0.1);
-      const d = norm3([q[0] - p[0], q[1] - p[1], 0.0001]);
+      const a0 = liTrack.at(t - 0.15), a1 = liTrack.at(t + 0.15);
+      const d = norm3([a1[0] - a0[0], a1[1] - a0[1], 0.0001]);
       const side: V3 = [d[1], -d[0], 0];
-      return { pos: add3(add3(p, scale3(d, -3.0)), add3(scale3(side, -0.9), [0, 0, 1.35])), tgt: add3(q, [0, 0, 0.9]), lens: 20 };
+      return { pos: add3(add3(p, scale3(d, -3.0)), add3(scale3(side, 0.9), [0, 0, 1.9])), tgt: add3(q, [0, 0, 0.9]), lens: 20 };
     } },
-    // 入屋：屋里箱子北边，他越过南墙朝镜头飞进来、落在羊毛上刹住转身，反手往身后甩一块羊毛
+    // 入屋：屋子北头、感测体 (−1092, −47, 191) 东边离地 2 米：画左下是感测体和尖啸体，往南看他从南墙豁口飞进来（机位再往西，那截墙垛挡住他）、落在羊毛上刹住转身，
+    //   左手往身后一甩，羊毛落在感测体和箱子的连线上、画面正中（三样一条线，看得出是拿它挡）。原来机位在箱子北边，那块羊毛离镜头一米多、
+    //   在画面右下角闪一下就出画了（看片甲 12-03 #10）
     { name: '入屋', t0: shotT.room[0], t1: shotT.room[1], cam: (t) => {
-      const pos = gz(-1088.7, -45.25, 192.3);
+      const pos = gz(-1089.4, -45.0, 189.6);
       const k = smoothstep01(win(t, jumpRoom.land - 0.1, settle.t1));
-      return { pos, tgt: lerpV(liChest(t), add3(standFeet, [0, 0, 0.75]), k) as V3, lens: 20 };
+      const settled = lerpV(add3(standFeet, [0, 0, 0.6]), add3(feetOnWool(shieldWool), [0, 0, 0.1]), 0.45) as V3;
+      return { pos, tgt: lerpV(liChest(t), settled, k) as V3, lens: 20 };
     } },
     // 开箱：东墙外（这截墙只有一格高）正面，箱子在前景，身后那块新垫的羊毛和更后面的感测体、尖啸体同框
     { name: '开箱', t0: shotT.open[0], t1: shotT.open[1], cam: (t) => {

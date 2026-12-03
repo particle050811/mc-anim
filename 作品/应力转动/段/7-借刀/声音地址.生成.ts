@@ -3,7 +3,7 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.wool.break.3";
-import sound1 from "asset:音效/efn.parry.4";
+import sound1 from "asset:音效/efn.parry.2";
 import sound2 from "asset:音效/efn.yamato_in";
 import sound3 from "asset:音效/entity.arrow.hit.3";
 import sound4 from "asset:音效/entity.arrow.shoot";
@@ -24,7 +24,7 @@ import sound17 from "asset:音效/item.trident.throw.2";
 const soundUrl: SoundUrl = {
   urls: {
     "音效/block.wool.break.3": sound0,
-    "音效/efn.parry.4": sound1,
+    "音效/efn.parry.2": sound1,
     "音效/efn.yamato_in": sound2,
     "音效/entity.arrow.hit.3": sound3,
     "音效/entity.arrow.shoot": sound4,

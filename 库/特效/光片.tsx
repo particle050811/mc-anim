@@ -3,6 +3,8 @@
 //   这样斜着朝镜头的亮线也是对的；半径不到 0.75 像素时按 0.75 画、亮度按面积折掉，远处不闪不断。
 // 颜色是 sRGB 数值，直接加在画面上（One, One，不改 alpha），不过色调映射、不吃雾，同夜幕刀光的泛光在画面数值上算。测深度、不写深度，按 bias 往镜头拉近了再测。
 // 接了对数深度（同 粒子面片.tsx）。望远（docs/望远.md）下半径跟着投影走，像素是望远后的。
+// nearFade（可不给，不给和原来一样）：[起, 止] 格，一片光两头里离镜头近的那头（视深）不到 起 就不画、到 止 画全。跟拍飞行物时尾迹从镜头身边、身后穿过去，
+//   一头在镜头后面的光片按原样投会撑成整屏（半径按视深倒数算）：这种只能整片不画。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { trialOff } from '../../engine/core/试看.ts';
@@ -12,6 +14,7 @@ const VERT = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 uniform vec2 uViewport;
+uniform vec2 uNear;
 attribute vec2 corner;
 attribute vec3 iA;
 attribute vec3 iB;
@@ -39,6 +42,7 @@ void main() {
   float rb = iMisc.x * projectionMatrix[1][1] / max(-vb.z, 1e-4) * 0.5 * uViewport.y;
   float rMin = min(ra, rb);
   float fade = rMin < 0.75 ? max(rMin, 1e-3) / 0.75 : 1.0;
+  float near = uNear.y > 0.0 ? smoothstep(uNear.x, uNear.y, min(-va.z, -vb.z)) : 1.0;
   ra = max(ra, 0.75);
   rb = max(rb, 0.75);
   vec2 axis = pb - pa;
@@ -49,10 +53,10 @@ void main() {
   vec4 clip = atA ? da : db;
   float r = atA ? ra : rb;
   vec2 px = (atA ? pa : pb) + (dir * corner.x + perp * corner.y) * r * 1.02;
-  gl_Position = vec4((px / uViewport * 2.0 - 1.0) * clip.w, clip.z, clip.w);
+  gl_Position = near > 0.0 ? vec4((px / uViewport * 2.0 - 1.0) * clip.w, clip.z, clip.w) : vec4(2.0, 2.0, 2.0, 1.0);
   vEnds = vec4(pa, pb);
   vRadii = vec2(ra, rb);
-  vColor = vec4(iColor.rgb, iColor.a * fade);
+  vColor = vec4(iColor.rgb, iColor.a * fade * near);
   vMisc = iMisc.yz;
   #include <logdepthbuf_vertex>
 }`;
@@ -86,8 +90,8 @@ void main() {
 
 const viewport = new THREE.Vector4();
 
-/** items：这一帧要画的光片（场景坐标）；renderOrder 默认 30（在别的半透明东西后面画）；layer 默认 0（主画面），给夜幕泛光的层号就只进泛光那一路（夜幕刀光/共用.tsx 的 bloomLayer） */
-export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: number; layer?: number }> = ({ items, renderOrder = 30, layer = 0 }) => {
+/** items：这一帧要画的光片（场景坐标）；renderOrder 默认 30（在别的半透明东西后面画）；layer 默认 0（主画面），给夜幕泛光的层号就只进泛光那一路（夜幕刀光/共用.tsx 的 bloomLayer）；nearFade 见文件头 */
+export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: number; layer?: number; nearFade?: readonly [number, number] }> = ({ items, renderOrder = 30, layer = 0, nearFade }) => {
   const count = items.length;
   const cap = Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, count))));
   const { mesh, geo } = useMemo(() => {
@@ -100,7 +104,7 @@ export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: num
     geometry.setAttribute('iColor', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
     geometry.setAttribute('iMisc', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
     const material = new THREE.ShaderMaterial({
-      uniforms: { uViewport: { value: new THREE.Vector2(1, 1) } },
+      uniforms: { uViewport: { value: new THREE.Vector2(1, 1) }, uNear: { value: new THREE.Vector2(0, 0) } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
@@ -134,6 +138,7 @@ export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: num
   );
   mesh.renderOrder = renderOrder;
   mesh.layers.set(layer);
+  ((mesh.material as THREE.ShaderMaterial).uniforms.uNear!.value as THREE.Vector2).set(nearFade?.[0] ?? 0, nearFade?.[1] ?? 0);
   const a = geo.getAttribute('iA') as THREE.InstancedBufferAttribute;
   const b = geo.getAttribute('iB') as THREE.InstancedBufferAttribute;
   const color = geo.getAttribute('iColor') as THREE.InstancedBufferAttribute;
