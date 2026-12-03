@@ -20,7 +20,8 @@ import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid, spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import { flyHoming } from '@库/特效/追踪弹道.ts';
-import type { Beat, BlockPos, HuangPanState, LiuState } from './类型.ts';
+import { DUST_LIT, fallingPuffs, motesAt, PEBBLE_LIT, planMotes } from './落灰.ts';
+import type { Beat, BlockPos, HuangPanState, LiuState, ScreenFx } from './类型.ts';
 import { wallFeet } from './01-古城无声.ts';
 import { bowTip, firstShot } from './风矢.ts';
 import { footfalls, hold, leap, sprint, styled, track } from './起-走位.ts';
@@ -229,6 +230,17 @@ const shot = {
   draw: [times.povOut, 99],
 } as const;
 
+// 井口：两人砸下来以前，一路蹭下来的碎石、灰先从洞顶那个洞里落下来（剧本「前面先落下碎石灰尘」，复看甲 #14）：
+//   碎石 45 米/秒、拖成一道亮线（同 落灰.ts 的灰粒，受光的小团在井里看不见），在他落地前 0～1 秒里陆续砸到井底；灰慢一些，这一镜里还悬在井里往下落
+const shaftFallAt = (() => {
+  const s0 = storyAt(key, 0);
+  const hole = G4(-709.6, -14, 240.2);
+  const floor = G4(0, -50, 0)[2];
+  const pebbles = planMotes({ sec: s0 - 0.7, at: hole, spread: 1.6, spreadSec: 0.8, count: 34, speed: 45, life: 1.3, floor, seed: 221 });
+  const puffs = fallingPuffs({ sec: s0 - 0.6, at: hole, spread: 2.0, spreadSec: 1.0, count: 24, speed: 14, size: 0.6, grow: 2.5, alpha: 0.35, life: 2.8, color: DUST_LIT, floor, seed: 222 });
+  return (t: number): ScreenFx => ({ puffs, glows: motesAt(pebbles, t, { color: PEBBLE_LIT, alpha: 0.5, width: 0.07 }) });
+})();
+
 export const beat: Beat = {
   key,
   liYing: () => ({ pose: { ...placePose(poses.tense, liYingFar, nearAngle(0, yawFromTo(liYingFar, beamFeet))), headPitch: 4 }, blade: sheathed }),
@@ -237,7 +249,7 @@ export const beat: Beat = {
   homingMortars: [{ paths: [brakeShell] }],
   shots: [
     // 井口：井底贴地仰拍（14 mm），洞顶那个洞里两个黑点砸下来、越来越大，前面先落碎石；落地前一瞬镜头往下甩
-    // 接：爆炸环境：碎石、灰从井里先落下来
+    // 碎石、灰从井里先落下来见 shaftFallAt
     { name: '井口', t0: shot.shaft[0], t1: shot.shaft[1], cam: (t) => {
       const whip = smoothstep01(win(t, HP_LAND - 0.14, HP_LAND));
       return { pos: G4(-709.0, -49.4, 235.4), tgt: G4(lerp(-709.6, -709.5, whip), lerp(-12, -48.8, whip), lerp(240.2, 239.6, whip)), lens: 14 };
@@ -259,10 +271,11 @@ export const beat: Beat = {
       const liu = chestOf(liuAtP(t), 0.8);
       return { pos: G4(-706.5, -48.2, 235.6), tgt: lerpV(liu, chestOf(hpLand, 0.7), 0.2) as V3, lens: 22 };
     } },
-    // 愣：北边两人中景，黄叛扭头瞥一眼尖啸体（朝镜头这边）、嗤笑，抬头看门框；刘心忠皱眉扫着变暗的空气
+    // 愣：北边两人中景，黄叛扭头瞥一眼尖啸体（朝镜头这边）、嗤笑，抬头看门框；刘心忠皱眉扫着变暗的空气。
+    //   机位离地 1.85 米（原来 1.25 米）：画左下贴着镜头那片地上一条网点带每帧换样（复看甲 中 4）
     { name: '愣', t0: shot.stare[0], t1: shot.stare[1], cam: (t) => {
       const k = smoothstep01(win(t, shot.stare[0], shot.stare[1]));
-      return { pos: G4(lerp(-708.0, -708.2, k), -48.75, lerp(235.3, 235.6, k)), tgt: G4(-708.8, -48.9, 241.0), lens: 20 };
+      return { pos: G4(lerp(-708.0, -708.2, k), -48.15, lerp(235.3, 235.6, k)), tgt: G4(-708.8, -48.7, 241.0), lens: 20 };
     } },
     // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边 4 米、比他低 0.6 米往上看（离地不低于 0.6 米），
     //   位置按前后 0.1 秒平均（腾空那条弧直接传到机位上会抖）；落梁蹲下卸力、站起来往西望。原来是 1.6 秒的升镜，他只有几十像素（看片甲 12-03 #12）
@@ -308,6 +321,7 @@ export const beat: Beat = {
   pulses,
   // 声波环放大 3 倍（原版 0.5 秒才 0.42 米宽，镜头里只有几十像素；第二声放大 3.6 倍，见 03）
   shrieks: [{ t: shriekT, shrieker, warning: 1, ringScale: 3 }],
+  fx: shaftFallAt,
   // 鼓风机化出来开始转，一直转到下一段放箭
   // 扇叶越转越快、气流往里收是 风矢计划 画的
   bowFans: (t) => {
