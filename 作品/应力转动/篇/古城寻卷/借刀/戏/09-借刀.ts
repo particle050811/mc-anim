@@ -72,9 +72,13 @@ const outDir = norm3(sub3(wardenHitP, contact));
 export { impactA };
 const stagger = wardenStagger({ from: turnLi.end, startSec: impactA, kind: 'arrow', source: contact, hitAt: wardenHitP, strength: 1.3 });
 const TURN_BACK = impactA + 0.35;
-const turnBack = wardenTurn({ from: turnLi.end, startSec: TURN_BACK, lookAt: HP, sec: 0.3 });
 const ROAR0 = TURN_BACK + 0.42;
-const roar = wardenRoar({ from: turnBack.end, startSec: ROAR0, lookAt: HP });
+// 箭扎上以后黄叛贴着北墙往东一点点挪开（它弯腰吼的时候头往前探 1.2 格，他还站在原地头就撞上了）；它听着他挪，转过去冲他吼
+const HP_E = add3(HP, [1.35, 0, 0]);
+const SHUFFLE0 = impactA + 0.2;
+const SHUFFLE1 = ROAR0 + 1.25;
+const turnBack = wardenTurn({ from: turnLi.end, startSec: TURN_BACK, lookAt: HP_E, sec: 0.3 });
+const roar = wardenRoar({ from: turnBack.end, startSec: ROAR0, lookAt: HP_E });
 /** 整段的监守者动作（7-碎盾 接着用：同一个吼叫换到它的钟上接跳扑） */
 export const wardenMove = wardenChain([sniff, listen, turnLi, stagger, turnBack, roar], 0.1);
 export { roar as roarMove };
@@ -121,13 +125,28 @@ export const huangPanAt = (a: number): HuangPanState => {
     const pose = drawBowPose(HP, yaw, headYaw, lerp(lerp(hp8.headPitch ?? 0, aimPitch, eyes), aimPitch, raise), lerp(0.2, 1, raise));
     return { pose: { ...pose, pitch: lerp(hp8.pitch ?? 0, 2, raise), ...hpLegs, armL: (pose.armL ?? 0) + tremble(a, 1.2 * (1 - pull), 2) }, bowPull: pull };
   }
-  // 撒放；箭被挑回去扎在它身上，他一愣；它转回来冲他吼：往后仰、抬弓挡脸
+  // 撒放；箭被挑回去扎在它身上，他一愣，贴着墙往东一点点挪（一步一步：两脚轮流抬）；它转回来冲他吼：往后仰、扭脸、抬弓挡着
   const recoil = bump(a, REL, REL + 0.28);
   const freeze = smoothstep01(win(a, impactA, impactA + 0.2));
+  const k = smoothstep01(win(a, SHUFFLE0, SHUFFLE1));
+  const loc = lerpV(HP, HP_E, k) as V3;
+  const stepPhase = win(a, SHUFFLE0, SHUFFLE1) * 3; // 挪三步
+  const lift = a > SHUFFLE0 && a < SHUFFLE1 ? Math.abs(Math.sin(Math.PI * stepPhase)) : 0;
+  const right = Math.floor(stepPhase) % 2 === 0;
   const blast = smoothstep01(win(a, roarPushA - 0.05, roarPushA + 0.18)) * (1 - 0.35 * smoothstep01(win(a, roarPushA + 1.4, roarPushA + 2.2)));
-  const pose = drawBowPose(HP, lerp(aimYaw, nearAngle(aimYaw, yawFromTo(HP, W)), freeze), lerp(0, -30, blast), lerp(aimPitch, 6, freeze) - 16 * blast, 1 - 0.5 * blast);
+  const pose = drawBowPose(loc, lerp(aimYaw, nearAngle(aimYaw, yawFromTo(loc, W)), freeze), lerp(0, 35, blast), lerp(aimPitch, 6, freeze) - 16 * blast, 1 - 0.5 * blast);
   return {
-    pose: { ...pose, ...hpLegs, armR: (pose.armR ?? 0) + 24 * recoil + 26 * blast, armL: (pose.armL ?? 0) + 14 * blast + tremble(a, 1.5 * freeze, 3), pitch: 18 * blast, kneeR: 22 + 14 * blast, legR: 16 + 10 * blast },
+    pose: {
+      ...pose,
+      ...hpLegs,
+      armR: (pose.armR ?? 0) + 24 * recoil + 26 * blast,
+      armL: (pose.armL ?? 0) + 14 * blast + tremble(a, 1.5 * freeze, 3),
+      pitch: 26 * blast,
+      legR: 16 + 10 * blast + (right ? 14 * lift : 0),
+      kneeR: 22 + 14 * blast + (right ? 24 * lift : 0),
+      legL: -12 + (right ? 0 : 14 * lift),
+      kneeL: 16 + (right ? 0 : 24 * lift),
+    },
     bowPull: 0,
   };
 };
@@ -224,19 +243,19 @@ export const beat: Beat = {
   ],
   damage: [{ t: impactA + 0.05, amount: damage, at: add3(W, [0, 0, 2.9]) }],
   shots: [
-    // 咬牙：黄叛东南侧近景（它的脸压在画左），他眼珠转向李樱，慢慢把弓抬起来
-    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-861.9, -49.5, 216.9), tgt: G4(-862.75, -49.45, 215.55), lens: 26 }, { pos: G4(-861.95, -49.5, 216.85), tgt: G4(-862.75, -49.45, 215.55), lens: 28 }) },
-    // 转头：它的头侧面，弓弦一响它一激灵、头扭向那张弓（接：监守者：听见声音猛一转头、触须炸开）
-    { name: '转头', t0: PULL0, t1: REL, cam: dollyShot(PULL0, REL, { pos: add3(lerpV(W, HP, 0.5) as V3, add3(scale3(roarSide, 3.1), [0, 0, 2.0])), tgt: add3(lerpV(W, HP, 0.35) as V3, [0, 0, 2.0]), lens: 24 }, { pos: add3(lerpV(W, HP, 0.5) as V3, add3(scale3(roarSide, 2.9), [0, 0, 2.05])), tgt: add3(lerpV(W, HP, 0.3) as V3, [0, 0, 2.15]), lens: 25 }) },
+    // 咬牙：黄叛西北侧（北墙根下）近景，它弯着的头压在画左，他眼珠转向李樱（转向镜头这边），慢慢把弓抬起来
+    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-863.98, -49.2, 214.6), tgt: G4(-862.75, -49.42, 215.55), lens: 24 }, { pos: G4(-863.85, -49.22, 214.68), tgt: G4(-862.75, -49.42, 215.55), lens: 26 }) },
+    // 转头：黄叛身后东边稍高处，弓弦一响它一激灵、头扭过来对着那张弓（正对镜头）
+    { name: '转头', t0: PULL0, t1: REL, cam: dollyShot(PULL0, REL, { pos: G4(-859.7, -48.4, 215.8), tgt: G4(-862.9, -49.0, 216.0), lens: 24 }, { pos: G4(-859.85, -48.4, 215.8), tgt: G4(-863.0, -48.95, 216.0), lens: 25 }) },
     // 弹：李樱南侧近景，箭从画右飞来，他拔刀横着一弹
     { name: '弹', t0: REL, t1: hitA + 0.04, cam: dollyShot(REL, hitA + 0.04, { pos: add3(liHead, add3(scale3(sideLi, 2.4), add3(scale3(toHp, 0.9), [0, 0, -0.25]))), tgt: lerpV(liHead, contact, 0.55) as V3, lens: 22 }, { pos: add3(liHead, add3(scale3(sideLi, 2.3), add3(scale3(toHp, 0.9), [0, 0, -0.25]))), tgt: lerpV(liHead, contact, 0.6) as V3, lens: 22 }) },
     // 追箭：机位贴着弹回去的箭尾飞，它在前面越来越大，扎上前一刻切
     { name: '追箭', t0: hitA + 0.04, t1: impactA - 0.02, cam: (a) => chaseShot(lerpV(contact, wardenHitP, (a - hitA) / (impactA - hitA)) as V3, outDir, 1.0, 0.32, -0.45, 8, 26) },
     // 中：它正面（李樱那一侧）中景，箭扎进胸口：火花、一顿、变红，冒出 1527，Jade 框滑出来
     { name: '中', t0: impactA - 0.02, t1: ROAR0 + 0.25, cam: dollyShot(impactA - 0.02, ROAR0 + 0.25, { pos: add3(W, add3(scale3(toLi, 4.4), add3(scale3(sideW, 1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 1.9]), lens: 21 }, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(sideW, 1.5), [0, 0, 1.2]))), tgt: add3(W, [0, 0, 2.05]), lens: 21 }) },
-    // 吼：黄叛东边贴地仰拍它的正面偏左，它冲他吼，冲击从嘴里推出来，黄叛在画右被吹得往后仰
-    { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-860.9, -50.4, 216.3), tgt: G4(-863.6, -48.6, 216.1), lens: 18 }, { pos: G4(-860.8, -50.45, 216.4), tgt: G4(-863.6, -48.5, 216.1), lens: 18 }) },
-    // 黄叛：他东南侧近景，被吼得往后仰、扭脸、抬弓挡着，脸都白了
-    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.75, -49.45, 216.6), tgt: G4(-862.6, -49.4, 215.5), lens: 28 }, { pos: G4(-861.8, -49.45, 216.55), tgt: G4(-862.6, -49.42, 215.5), lens: 30 }) },
+    // 吼：两人南边侧面（北墙当背景），它在画左冲画右的黄叛吼，冲击从嘴里推出来，他被吹得往后仰（他已经贴着墙往东挪开了一点）
+    { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-862.2, -49.7, 219.7), tgt: G4(-862.5, -49.1, 215.7), lens: 18 }, { pos: G4(-862.25, -49.75, 219.5), tgt: G4(-862.4, -49.2, 215.7), lens: 19 }) },
+    // 黄叛：他南边近景，被吼得往后仰、扭脸、抬弓挡着，脸都白了
+    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.25, -49.4, 216.9), tgt: G4(-861.3, -49.5, 215.4), lens: 28 }, { pos: G4(-861.25, -49.42, 216.8), tgt: G4(-861.3, -49.52, 215.4), lens: 30 }) },
   ],
 };
