@@ -34,11 +34,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.2": {
-      "duration": 0.631375,
+    "音效/block.chest.close.3": {
+      "duration": 0.623667,
       "peakDb": 0,
-      "loudness": -16.5,
-      "sha": "08c2e383401f"
+      "loudness": -18.4,
+      "sha": "b54ef7661015"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -357,12 +357,6 @@ const soundTable: SoundTable = {
       "peakDb": 0.4,
       "loudness": -6,
       "sha": "dba2a6200256"
-    },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
     },
     "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,

@@ -2,7 +2,7 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/block.chest.close.2";
+import sound0 from "asset:音效/block.chest.close.3";
 import sound1 from "asset:音效/block.chest.open";
 import sound2 from "asset:音效/block.deepslate.fall.1";
 import sound3 from "asset:音效/block.deepslate.fall.2";
@@ -21,8 +21,8 @@ import sound15 from "asset:音效/block.wool.place.4";
 import sound16 from "asset:音效/cataclysm.monstrosityland";
 import sound17 from "asset:音效/cataclysm.remnant_stomp";
 import sound18 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound19 from "asset:音效/efn.whoosh_heavy_1";
-import sound20 from "asset:音效/efn.whoosh_heavy_2";
+import sound19 from "asset:音效/efn.whoosh_heavy_2";
+import sound20 from "asset:音效/efn.whoosh_heavy_4";
 import sound21 from "asset:音效/entity.firework_rocket.large_blast";
 import sound22 from "asset:音效/entity.generic.big_fall";
 import sound23 from "asset:音效/entity.generic.explode.1";
@@ -38,7 +38,7 @@ import sound32 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/block.chest.close.2": sound0,
+    "音效/block.chest.close.3": sound0,
     "音效/block.chest.open": sound1,
     "音效/block.deepslate.fall.1": sound2,
     "音效/block.deepslate.fall.2": sound3,
@@ -57,8 +57,8 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound16,
     "音效/cataclysm.remnant_stomp": sound17,
     "音效/cataclysm.remnant_tail_slam_3": sound18,
-    "音效/efn.whoosh_heavy_1": sound19,
-    "音效/efn.whoosh_heavy_2": sound20,
+    "音效/efn.whoosh_heavy_2": sound19,
+    "音效/efn.whoosh_heavy_4": sound20,
     "音效/entity.firework_rocket.large_blast": sound21,
     "音效/entity.generic.big_fall": sound22,
     "音效/entity.generic.explode.1": sound23,
