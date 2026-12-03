@@ -33,24 +33,27 @@ import sound27 from "asset:音效/block.wool.place.3";
 import sound28 from "asset:音效/cataclysm.monstrosityland";
 import sound29 from "asset:音效/cataclysm.remnant_stomp";
 import sound30 from "asset:音效/efn.parry.1";
-import sound31 from "asset:音效/efn.yamato_in";
-import sound32 from "asset:音效/entity.arrow.hit.4";
-import sound33 from "asset:音效/entity.arrow.shoot";
-import sound34 from "asset:音效/entity.firework_rocket.large_blast";
-import sound35 from "asset:音效/entity.generic.big_fall";
-import sound36 from "asset:音效/entity.generic.explode.1";
-import sound37 from "asset:音效/entity.generic.explode.3";
-import sound38 from "asset:音效/entity.generic.explode.4";
-import sound39 from "asset:音效/entity.warden.heartbeat.1";
-import sound40 from "asset:音效/entity.warden.heartbeat.3";
-import sound41 from "asset:音效/entity.warden.heartbeat.4";
-import sound42 from "asset:音效/entity.warden.nearby_closest.1";
-import sound43 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound44 from "asset:音效/epicfight.entity.hit.clash";
-import sound45 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound46 from "asset:音效/epicfight.sfx.slam_light";
-import sound47 from "asset:音效/item.trident.hit.2";
-import sound48 from "asset:音效/item.trident.throw.2";
+import sound31 from "asset:音效/efn.whoosh_heavy_1";
+import sound32 from "asset:音效/efn.yamato_in";
+import sound33 from "asset:音效/entity.arrow.hit.4";
+import sound34 from "asset:音效/entity.arrow.shoot";
+import sound35 from "asset:音效/entity.firework_rocket.large_blast";
+import sound36 from "asset:音效/entity.generic.big_fall";
+import sound37 from "asset:音效/entity.generic.explode.1";
+import sound38 from "asset:音效/entity.generic.explode.3";
+import sound39 from "asset:音效/entity.generic.explode.4";
+import sound40 from "asset:音效/entity.minecart.inside";
+import sound41 from "asset:音效/entity.warden.heartbeat.1";
+import sound42 from "asset:音效/entity.warden.heartbeat.3";
+import sound43 from "asset:音效/entity.warden.heartbeat.4";
+import sound44 from "asset:音效/entity.warden.nearby_closest.1";
+import sound45 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound46 from "asset:音效/epicfight.entity.hit.clash";
+import sound47 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound48 from "asset:音效/epicfight.sfx.slam_light";
+import sound49 from "asset:音效/item.elytra.flying";
+import sound50 from "asset:音效/item.trident.hit.2";
+import sound51 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -85,24 +88,27 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound28,
     "音效/cataclysm.remnant_stomp": sound29,
     "音效/efn.parry.1": sound30,
-    "音效/efn.yamato_in": sound31,
-    "音效/entity.arrow.hit.4": sound32,
-    "音效/entity.arrow.shoot": sound33,
-    "音效/entity.firework_rocket.large_blast": sound34,
-    "音效/entity.generic.big_fall": sound35,
-    "音效/entity.generic.explode.1": sound36,
-    "音效/entity.generic.explode.3": sound37,
-    "音效/entity.generic.explode.4": sound38,
-    "音效/entity.warden.heartbeat.1": sound39,
-    "音效/entity.warden.heartbeat.3": sound40,
-    "音效/entity.warden.heartbeat.4": sound41,
-    "音效/entity.warden.nearby_closest.1": sound42,
-    "音效/epicfight.entity.hit.blunt.2": sound43,
-    "音效/epicfight.entity.hit.clash": sound44,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound45,
-    "音效/epicfight.sfx.slam_light": sound46,
-    "音效/item.trident.hit.2": sound47,
-    "音效/item.trident.throw.2": sound48,
+    "音效/efn.whoosh_heavy_1": sound31,
+    "音效/efn.yamato_in": sound32,
+    "音效/entity.arrow.hit.4": sound33,
+    "音效/entity.arrow.shoot": sound34,
+    "音效/entity.firework_rocket.large_blast": sound35,
+    "音效/entity.generic.big_fall": sound36,
+    "音效/entity.generic.explode.1": sound37,
+    "音效/entity.generic.explode.3": sound38,
+    "音效/entity.generic.explode.4": sound39,
+    "音效/entity.minecart.inside": sound40,
+    "音效/entity.warden.heartbeat.1": sound41,
+    "音效/entity.warden.heartbeat.3": sound42,
+    "音效/entity.warden.heartbeat.4": sound43,
+    "音效/entity.warden.nearby_closest.1": sound44,
+    "音效/epicfight.entity.hit.blunt.2": sound45,
+    "音效/epicfight.entity.hit.clash": sound46,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound47,
+    "音效/epicfight.sfx.slam_light": sound48,
+    "音效/item.elytra.flying": sound49,
+    "音效/item.trident.hit.2": sound50,
+    "音效/item.trident.throw.2": sound51,
   },
   表: soundTable,
 };
