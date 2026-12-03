@@ -6,7 +6,7 @@
 //   炸点 8 格内还有一只 (−707, −50, 233)，原版也会亮、再传给 5 格外那只尖啸体叫一声，这里没画（剧本没有这一声）。它冲进走廊时把那只尖啸体和旁边的感测体踩碎。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { sprintPose } from '@库/角色/疾跑.ts';
+import { sprintPose, sprintSteps } from '@库/角色/疾跑.ts';
 import { onGround } from '@库/角色/着地.ts';
 import { READY, wardenChain, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { wardenSprint } from '@库/生物/监守者疾冲.ts';
@@ -22,7 +22,7 @@ import { storyAt } from '../时钟.ts';
 import { handoffB4 } from './交接.ts';
 import * as b13 from './13-假死.ts';
 import { chargeBreaks } from '../动作/开路.ts';
-import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, footfallsAlong, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
+import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, PulseDef, WardenState } from './类型.ts';
 
@@ -282,8 +282,10 @@ const breaks: BreakDef[] = [
 
 // 环境（声音也按它配）：它疾冲每一步压个浅坑（拱墙里那几步不压）、小跳转身落地；两人在墙顶跑的每一步（竖井底它用原版跑的动画，自带脚步声）
 const wSteps = sprint.events.flatMap((e) => (e.kind === 'footfall' && e.sec < cutA && !(e.p[0] > bend2[0] && e.p[0] < archEast[0] + 0.5) ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
-const deckSteps = (track: ParkourTrack, vRef: number, t1: number) => footfallsAlong(track.at, (t) => strideCycles(track, t, vRef), track.t0, Math.min(track.t1, t1), (t) => track.air(t) >= 0);
-const peopleSteps = [...deckSteps(hpRun, 30, cutA), ...deckSteps(liuRun, 28, cutA)].sort((x, y) => x.t - y.t);
+// 人的落脚照 库/角色/疾跑.ts 的 sprintSteps（喂和姿势同样的几样），腾空那几段不算
+const deckSteps = (track: ParkourTrack, vRef: number, height: number) =>
+  sprintSteps((t) => ({ loc: track.at(t), yaw: track.yaw(t), cycles: strideCycles(track, t, vRef), v: Math.max(6, track.speed(t)), opts: { height } }), track.t0, Math.min(track.t1, cutA)).filter((st) => track.air(st.t) < 0);
+const peopleSteps = [...deckSteps(hpRun, 30, 1.875), ...deckSteps(liuRun, 28, 1.95)].sort((x, y) => x.t - y.t);
 const env: EnvDef[] = [
   ...turn.events.flatMap((e): EnvDef[] => (e.kind === 'land' ? [{ kind: 'landing', t: e.sec, at: e.p, strength: e.force, seed: 1406 }] : [])),
   { kind: 'steps', t: wSteps[0]!.t, steps: wSteps, strong: true, by: '监守者', seed: 1407 },

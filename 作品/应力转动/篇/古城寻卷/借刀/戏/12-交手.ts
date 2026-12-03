@@ -5,7 +5,7 @@
 // 走位、地形见 合-走位.ts。监守者疾冲 23.7 米/秒（剧本写 18）：它离拱墙 40 米，18 米/秒要 3.6 秒才到，李樱落地后得原地等一秒多。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { sprintPose, sprintStride } from '@库/角色/疾跑.ts';
+import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
 import { aimDirection, onGround, pointAt } from '@库/角色/着地.ts';
 import { movePoint, wardenChain, wardenStand, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { wardenSprint } from '@库/生物/监守者疾冲.ts';
@@ -24,7 +24,7 @@ import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB3 } from './交接.ts';
 import * as b11 from './11-羊毛罩.ts';
-import { behindLand, BREACH_EAST_X, footfallsAlong, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
+import { behindLand, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
 import type { Beat, BreakDef, EnvDef, HitEvent, HitStop, HudState, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
@@ -276,7 +276,8 @@ const liTrack = poseTrack([
   { t: T.step0 + 0.15, pose: { legR: -16, kneeR: 20, legL: 20, kneeL: 24, pitch: 2 }, ease: 'inOut' },
   { t: T.step1, pose: { legR: 10, kneeR: 16, legL: -10, kneeL: 14, pitch: -4, headPitch: 14 }, ease: 'inOut' },
 ]);
-/** 两段冲刺：腿照疾跑（库/角色/疾跑.ts，拿刀压低），上身留关键帧里扣刀柄、握刀的手；出招前 8 帧换回关键帧 */
+/** 两段冲刺：腿照疾跑（库/角色/疾跑.ts，拿刀压低、burst 动漫冲刺的劲），上身留关键帧里扣刀柄、握刀的手；出招前 8 帧换回关键帧 */
+const LI_SPRINT = { crouch: 0.6, burst: 1 };
 const runOf = (a: number) => {
   if (a >= T.liRun && a < T.clash) return { run: run1, k: 1 - smoothstep01(win(a, T.clash - f(16), T.clash - f(8))) };
   if (a >= T.slideEnd && a < T.vault) return { run: run2, k: smoothstep01(win(a, T.slideEnd, T.slideEnd + f(4))) * (1 - smoothstep01(win(a, T.vault - f(8), T.vault - f(3)))) };
@@ -311,7 +312,7 @@ export const liYingAt = (a: number): LiYingState => {
   const r = runOf(a);
   let pose = keyed;
   if (r && r.k > 0) {
-    const legs = sprintPose(p, yaw, dist3(r.run.from, p) / sprintStride(r.run.v), r.run.v, { crouch: 0.6 });
+    const legs = sprintPose(p, yaw, dist3(r.run.from, p) / sprintStride(r.run.v), r.run.v, LI_SPRINT);
     const mixed = mixPose(keyed, legs, r.k);
     // 疾跑的 loc 含髋的起伏（ground 0），mixPose 只留前一个的 loc：跟着权重插
     pose = { ...mixed, loc: lerpV(keyed.loc, legs.loc, r.k) as V3, armR: lerp(keyed.armR ?? 0, legs.armR ?? 0, r.k * 0.5), armL: lerp(keyed.armL ?? 0, legs.armL ?? 0, r.k * 0.4) };
@@ -445,15 +446,19 @@ const breaks: BreakDef[] = [
 // 撞墙不记 wall：它的尘往前喷，正好糊在「破墙」那一镜的镜头上
 const wSteps = wSprint.events.flatMap((e) => (e.kind === 'footfall' && !(e.p[0] < wallEast[0] && e.p[0] > wallWest[0] - 0.5) ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
 const wHops = [...wTurn.events, ...turnBack.events].flatMap((e) => (e.kind === 'land' ? [{ t: e.sec, at: e.p, force: e.force }] : []));
-const runSteps = (r: typeof run1, t1: number) => footfallsAlong(r.at, (t) => dist3(r.from, r.at(t)) / sprintStride(r.v), r.t0, t1);
-const deckSteps = (track: ReturnType<typeof parkour>, vRef: number) => footfallsAlong(track.at, (t) => strideCycles(track, t, vRef), track.t0, track.t1, (t) => track.air(t) >= 0);
-const peopleSteps = [...runSteps(run1, T.clash - f(8)), ...runSteps(run2, T.vault - f(3)), ...deckSteps(hpRun, 30), ...deckSteps(liuRun, 27)].sort((x, y) => x.t - y.t);
+// 人的落脚照 库/角色/疾跑.ts 的 sprintSteps（喂和姿势同样的 loc、yaw、周期数、速度），腾空那几段不算
+const runSteps = (r: typeof run1, t1: number) => sprintSteps((t) => ({ loc: r.at(t), yaw: liYawAt(t), cycles: dist3(r.from, r.at(t)) / sprintStride(r.v), v: r.v, opts: LI_SPRINT }), r.t0, t1);
+const deckSteps = (track: ReturnType<typeof parkour>, vRef: number, height: number) =>
+  sprintSteps((t) => ({ loc: track.at(t), yaw: track.yaw(t), cycles: strideCycles(track, t, vRef), v: Math.max(6, track.speed(t)), opts: { height } }), track.t0, track.t1).filter((st) => track.air(st.t) < 0);
+const liSteps = [...runSteps(run1, T.clash - f(8)), ...runSteps(run2, T.vault - f(3))];
+const pursuerSteps = [...deckSteps(hpRun, 30, 1.875), ...deckSteps(liuRun, 27, 1.95)].sort((x, y) => x.t - y.t);
 const env: EnvDef[] = [
   { kind: 'landing', t: T.liLand, at: LAND1, strength: 1.5, seed: 1213 },
   { kind: 'landing', t: T.land2, at: behindLand, strength: 0.8, seed: 1214 },
   ...wHops.map((h, i): EnvDef => ({ kind: 'landing', t: h.t, at: h.at, strength: h.force, seed: 1217 + i })),
   { kind: 'steps', t: wSteps[0]!.t, steps: wSteps, strong: true, by: '监守者', seed: 1215 },
-  { kind: 'steps', t: peopleSteps[0]!.t, steps: peopleSteps, by: '人', seed: 1216 },
+  { kind: 'steps', t: liSteps[0]!.t, steps: liSteps, strong: true, by: '人', seed: 1216 },
+  { kind: 'steps', t: pursuerSteps[0]!.t, steps: pursuerSteps, by: '人', seed: 1221 },
 ];
 // 伤害数字：五刀一串蹦、次元斩炸开那一下一个大的；血条从 7-借刀 那一箭以后的 48473 掉到 41215
 // （转组的 7-碎盾 要是也掉了血，HP_START 跟着改）

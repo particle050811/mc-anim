@@ -13,9 +13,9 @@ import sound7 from "asset:音效/block.deepslate.fall.6";
 import sound8 from "asset:音效/block.deepslate_bricks.break.1";
 import sound9 from "asset:音效/block.deepslate_bricks.break.2";
 import sound10 from "asset:音效/block.deepslate_bricks.break.3";
-import sound11 from "asset:音效/block.deepslate_bricks.break.5";
-import sound12 from "asset:音效/block.deepslate_bricks.break.6";
-import sound13 from "asset:音效/block.deepslate_bricks.step.1";
+import sound11 from "asset:音效/block.deepslate_bricks.break.4";
+import sound12 from "asset:音效/block.deepslate_bricks.break.5";
+import sound13 from "asset:音效/block.deepslate_bricks.break.6";
 import sound14 from "asset:音效/block.deepslate_bricks.step.2";
 import sound15 from "asset:音效/block.deepslate_bricks.step.3";
 import sound16 from "asset:音效/block.deepslate_bricks.step.4";
@@ -42,7 +42,7 @@ import sound36 from "asset:音效/cataclysm.ignis_impact.2";
 import sound37 from "asset:音效/cataclysm.monstrosityland";
 import sound38 from "asset:音效/cataclysm.remnant_stomp";
 import sound39 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound40 from "asset:音效/efn.whoosh_heavy_4";
+import sound40 from "asset:音效/efn.whoosh_heavy_3";
 import sound41 from "asset:音效/efn.whoosh_light_2";
 import sound42 from "asset:音效/efn.whoosh_light_4";
 import sound43 from "asset:音效/entity.creeper.hurt.2";
@@ -82,9 +82,9 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.break.1": sound8,
     "音效/block.deepslate_bricks.break.2": sound9,
     "音效/block.deepslate_bricks.break.3": sound10,
-    "音效/block.deepslate_bricks.break.5": sound11,
-    "音效/block.deepslate_bricks.break.6": sound12,
-    "音效/block.deepslate_bricks.step.1": sound13,
+    "音效/block.deepslate_bricks.break.4": sound11,
+    "音效/block.deepslate_bricks.break.5": sound12,
+    "音效/block.deepslate_bricks.break.6": sound13,
     "音效/block.deepslate_bricks.step.2": sound14,
     "音效/block.deepslate_bricks.step.3": sound15,
     "音效/block.deepslate_bricks.step.4": sound16,
@@ -111,7 +111,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound37,
     "音效/cataclysm.remnant_stomp": sound38,
     "音效/cataclysm.remnant_tail_slam_3": sound39,
-    "音效/efn.whoosh_heavy_4": sound40,
+    "音效/efn.whoosh_heavy_3": sound40,
     "音效/efn.whoosh_light_2": sound41,
     "音效/efn.whoosh_light_4": sound42,
     "音效/entity.creeper.hurt.2": sound43,
