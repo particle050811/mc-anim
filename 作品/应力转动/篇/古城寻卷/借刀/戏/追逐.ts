@@ -88,6 +88,16 @@ const hpToArch = sprint([holeWest, archFace], hpHole.t1, { v: 26, v0: 24, v1: 26
 // 拱门是墙顶上一座深色橡木门楼：脚底那一层是一根横木（x −840～−834），横木底下 x −839、−838、−836 是空的（通到墙肚子里的走廊），
 //   所以他是腾空一肩撞进去的（离地 0.7 米的一跃），不落在那几个洞上
 const hpArch = leap(archFace, archOut, hpToArch.t1, { T: 0.44, act: 'crash' });
+/**
+ * 拱门南边那一排的两根拱脚（z 212，x −835、−839，脚底 −44 起三格高的石墙）：左肩擦过去一根根撞碎，碎块往西偏北喷（6-破墙追击 拱门那一镜在西边迎着拍）。
+ * 看片乙 12-03 #4：原来开路胶囊只碎脚底横木和身子那一条，拱脚、木顶都没动，画面上只有一个扭曲泡。碎的时刻 = 身子中心走到那一列；
+ * 胶囊截面压到只碎那一列三格（上下、两边的格都留着：边上按格抖 0.5 格，宽 0.6、高 2.9 抖不到隔壁）
+ */
+const archLegs = [-835, -839].map((x, i) => {
+  const mid = P(x + 0.5, -42.5, 212.5);
+  const t = hpArch.t0 + Math.abs(mid[0] - archFace[0]) / (dist3(archFace, archOut) / (hpArch.t1 - hpArch.t0));
+  return { t, mid, seed: 48 + i };
+});
 // 出拱门沿墙顶（z 211.5，z 210 那排隔一格一块磨制深板岩）冲到起跳点：速度反推，正好在 TAKEOFF_C 到
 const takeoff = handoffB1.huangPanTakeoff.at;
 const lastRunPts = [archOut, P(-852.0, -45, 211.4), takeoff];
@@ -184,6 +194,10 @@ export const chaseBreaks: BreakDef[] = [
     const from: V3 = [a[0] - d[0] * PRE, a[1] - d[1] * PRE, a[2]];
     return charge({ from, to: b, t0: c.leg.t0 - PRE / c.v0, t1: c.leg.t1, radius: c.radius, height: 2.2 + (c.up ?? 0) }, { seed: c.seed, push: d, maxDebris: 14 });
   }).flat(),
+  ...archLegs.map((l): BreakDef => {
+    const dir: V3 = [-0.1, 0.027, 0];
+    return { t: l.t, kind: 'capsule', from: [l.mid[0] - dir[0], l.mid[1] - dir[1], l.mid[2]], to: [l.mid[0] + dir[0], l.mid[1] + dir[1], l.mid[2]], t1: l.t + 0.02, radius: 0.3, height: 2.9, push: [-1, 0.27, 0.3], seed: l.seed, maxDebris: 8 };
+  }),
 ];
 /**
  * 环境交互（追逐的钟，库/特效/环境交互计划.ts）：撞穿墙（碎块、尘往前喷，洞口一圈裂纹，震屏、扭曲）、落地（碎渣一圈、尘浪、放射裂纹）、
@@ -286,6 +300,7 @@ export const chasePulses: PulseDef[] = sensorPulses(chaseSensors, [
   ...chaseHits.filter((h) => h.kind === 'land' && !onWoolLevel(h.at)),
   ...chaseBreaks.flatMap((b) => (b.kind === 'sphere' ? [{ t: b.t, at: b.center }] : [])),
   ...crashVibrations,
+  ...archLegs.flatMap((l) => [-1, 0, 1].map((dy) => ({ t: l.t, at: [l.mid[0], l.mid[1], l.mid[2] + dy] as V3 }))),
   ...liuBlasts.flatMap((b) => [b, ...craterCells(b.at).map((at) => ({ t: b.t, at }))]),
   ...liuHops.map((h) => ({ t: h.land, at: liuTrack.at(h.land) })).filter((l) => !onWoolLevel(l.at)),
 ]);
