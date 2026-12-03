@@ -24,7 +24,7 @@ import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB3 } from './交接.ts';
 import * as b11 from './11-羊毛罩.ts';
-import { behindLand, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
+import { behindLand, BREACH_EAST_X, footfallsAlong, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
 import type { Beat, BreakDef, EnvDef, HitEvent, HitStop, HudState, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
@@ -360,7 +360,7 @@ const runnerPose = (track: ReturnType<typeof parkour>, a: number, vRef: number, 
     ])(air);
     return { ...placePose(j, p, yaw), ground: air < 0.04 || air > 0.96 ? 1 : 0 };
   }
-  return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(3, track.speed(a)), { height });
+  return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(6, track.speed(a)), { height });
 };
 /** 刹住以后探着身子往下看（眼睛跟着下面的监守者、李樱）：黄叛蹲在南沿上往前压，刘心忠站着微微前倾；深蹲时小腿那个角会插进地，过一道 onGround 贴准 */
 const DECK_Z = G4(0, DECK_FEET, 0)[2];
@@ -440,12 +440,19 @@ const breaks: BreakDef[] = [
   ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.15], smoke: 0.7, maxDebris: 70 }),
   ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.16, radius: 0.42, height: 0.7, seed: 1203 + i, smoke: 0.5, maxDebris: 8 })),
 ];
-// 环境：他跳下高墙、翻过它两次重落地；它疾冲每一步压个带裂纹的浅坑（拱墙里那几步不压）。撞墙不记 wall：它的尘往前喷，正好糊在「破墙」那一镜的镜头上
+// 环境（声音也按它配）：他跳下高墙、翻过它两次重落地；它疾冲每一步压个带裂纹的浅坑（拱墙里那几步不压）、两次小跳转身落地；三个人跑的每一步。
+// 撞墙不记 wall：它的尘往前喷，正好糊在「破墙」那一镜的镜头上
 const wSteps = wSprint.events.flatMap((e) => (e.kind === 'footfall' && !(e.p[0] < wallEast[0] && e.p[0] > wallWest[0] - 0.5) ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
+const wHops = [...wTurn.events, ...turnBack.events].flatMap((e) => (e.kind === 'land' ? [{ t: e.sec, at: e.p, force: e.force }] : []));
+const runSteps = (r: typeof run1, t1: number) => footfallsAlong(r.at, (t) => dist3(r.from, r.at(t)) / sprintStride(r.v), r.t0, t1);
+const deckSteps = (track: ReturnType<typeof parkour>, vRef: number) => footfallsAlong(track.at, (t) => strideCycles(track, t, vRef), track.t0, track.t1, (t) => track.air(t) >= 0);
+const peopleSteps = [...runSteps(run1, T.clash - f(8)), ...runSteps(run2, T.vault - f(3)), ...deckSteps(hpRun, 30), ...deckSteps(liuRun, 27)].sort((x, y) => x.t - y.t);
 const env: EnvDef[] = [
   { kind: 'landing', t: T.liLand, at: LAND1, strength: 1.5, seed: 1213 },
   { kind: 'landing', t: T.land2, at: behindLand, strength: 0.8, seed: 1214 },
-  { kind: 'steps', t: wSteps[0]!.t, steps: wSteps, strong: true, seed: 1215 },
+  ...wHops.map((h, i): EnvDef => ({ kind: 'landing', t: h.t, at: h.at, strength: h.force, seed: 1217 + i })),
+  { kind: 'steps', t: wSteps[0]!.t, steps: wSteps, strong: true, by: '监守者', seed: 1215 },
+  { kind: 'steps', t: peopleSteps[0]!.t, steps: peopleSteps, by: '人', seed: 1216 },
 ];
 // 伤害数字：五刀一串蹦、次元斩炸开那一下一个大的；血条从 7-借刀 那一箭以后的 48473 掉到 41215
 // （转组的 7-碎盾 要是也掉了血，HP_START 跟着改）

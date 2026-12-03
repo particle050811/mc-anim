@@ -59,8 +59,8 @@ export const WEST_DECK_EAST_EDGE = -883.0;
 export const JUNCTION_EAST = -906.5;
 export const JUNCTION_WEST = -918.0;
 export const JUNCTION_APEX = 2.4;
-/** 两个追兵趴在走道南沿往下看的地方（黄叛在西、刘心忠在东；下面 7 米就是交手那一块）。刘心忠身后 z 213 那排 x −922 有个垛，站到 214.6 腿才不插进去 */
-export const hpWatch = G4(-923.6, DECK_FEET, 214.45);
+/** 两个追兵趴在走道南沿往下看的地方（黄叛在西、刘心忠在东；下面 7 米就是交手那一块）。身后 z 213 那排 x −924、−922 各有个垛，站到 214.6 往前压时屁股、腿才不插进去 */
+export const hpWatch = G4(-923.6, DECK_FEET, 214.65);
 export const liuWatch = G4(-921.3, DECK_FEET, 214.62);
 /** 走道南沿 x −899～−897 那三格是感测体、尖啸体、感测体（半格高，尖啸体 can_summon）：跑到这里要跳过去，不能踩上去。东西两头起落的脚底 x */
 export const SENSOR_HOP = { east: -895.2, west: -899.8, apex: 0.9 };
@@ -145,6 +145,24 @@ export const parkour = (from: V3, t0: number, legs: readonly Leg[], v0 = 0): Par
 };
 /** 跑过 dist 米时的步态周期数（步长按 v 取）：跑跳轨的相位，速度变了也连续 */
 export const strideCycles = (track: ParkourTrack, t: number, vRef: number) => track.dist(t) / (vRef / runCadence(vRef));
+
+/** 跑的时候每一步落脚（半个步态周期一步）：给 env 的 steps 配脚步声（人配深板岩砖脚步）。at 给地面点，cycles 给这一刻跑过几个周期，skip 跳过腾空那几段 */
+export const footfallsAlong = (at: (t: number) => V3, cycles: (t: number) => number, t0: number, t1: number, skip?: (t: number) => boolean) => {
+  const out: { t: number; at: V3; dir: V3 }[] = [];
+  const dt = 1 / 120;
+  let prev = Math.floor(cycles(t0) * 2);
+  for (let t = t0 + dt; t <= t1 + 1e-9; t += dt) {
+    const k = Math.floor(cycles(t) * 2);
+    if (k !== prev && !skip?.(t)) {
+      const p = at(t);
+      const q = at(t - dt);
+      const len = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      out.push({ t, at: p, dir: len > 1e-6 ? [(p[0] - q[0]) / len, (p[1] - q[1]) / len, 0] : [1, 0, 0] });
+    }
+    prev = k;
+  }
+  return out;
+};
 
 /** 追兵的腿是整根的（作品/应力转动/角色/追兵.tsx 不画膝盖），骨架却按膝盖弯算髋高（骨架.tsx 的 hipHeight）：膝盖一弯，画出来的直腿就插进地里。
  *  追兵的姿势一律把膝盖清零（蹲、趴就靠前倾和两腿前后叉开） */

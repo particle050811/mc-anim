@@ -45,7 +45,7 @@ export const warpA = chargeA + 1.6;
 /** 34 刻音爆出手 */
 export const fireA = chargeA + 1.7;
 /** 出完手收势（0.95 秒回架势），低着头往沟头上走、嗅；最后歪头听墙头 */
-const walkA = [3.5, 5.1] as const;
+const walkA = [3.5, 4.6] as const;
 const listenA = 6.4;
 const hpShuffleA = [5.3, 6.1] as const;
 const deadA = 5.85;
@@ -76,9 +76,9 @@ const boomTo = add3(liWaist, scale3(boomDir, 14));
 const toLi = flat(sub3(li, W));
 /** 沟头上（他身后 1.5 格的地面，再往后就钻进拱墙的破口了），墙头上的人往下看的地方 */
 export const trenchMid = add3(li, scale3(toLi, 1.5));
-/** 收完势站在哪：低着头走到沟头上（他刚才站的地方往西 0.9 格，沟从那里往东越犁越深） */
+/** 收完势站在哪：低着头走到沟头上（他刚才站的地方往西 3.1 格：音爆犁的沟从 x −918 那一格起往东，站在沟头前面那格实地上） */
 const wBoomEnd = boom.end.p;
-const wSniff = add3(li, scale3(toLi, -0.9));
+const wSniff = add3(li, scale3(toLi, -3.1));
 const walkYaw = yawToward(wBoomEnd, wSniff);
 // 慢慢走两步：库里的疾冲是 15～20 米/秒的跑，走路用原版的走路动画（walkCycle），上身架势、低着头
 const walk: WardenMove = {
@@ -128,8 +128,8 @@ export const liYingAt = (a: number): LiYingState => {
 const look12 = lerpV(W, b12.liPosAt(b12.endA), 0.5) as V3;
 const look = (a: number) => (a < fireA ? lerpV(look12, lerpV(wPress, li, 0.6) as V3, smoothstep01(win(a, 0, 0.5))) : trenchMid) as V3;
 const downAngle = (feet: V3, to: V3) => (Math.atan2(to[2] + 1.2 - (feet[2] + 1.4), Math.hypot(to[0] - feet[0], to[1] - feet[1])) * 180) / Math.PI;
-/** 黄叛蹲在南沿上整个人往前压（同 7-交手 末尾的蹲法）；深蹲小腿那个角会插进地，过一道 onGround */
-const hpLean: Pose = { pitch: -28, legR: 62, kneeR: 96, legL: 30, kneeL: 70, legRRoll: -6, legLRoll: -8 };
+/** 黄叛蹲在南沿上整个人往前压（比 7-交手 末尾蹲得浅一点：咧嘴往前探时屁股往后撅，会顶进身后的垛）；深蹲小腿那个角会插进地，过一道 onGround */
+const hpLean: Pose = { pitch: -26, legR: 52, kneeR: 74, legL: 24, kneeL: 54, legRRoll: -6, legLRoll: -8 };
 const DECK_Z = G4(0, DECK_FEET, 0)[2];
 /** 喊「……死了？」前后往西挪两步、探出去看（不站着说话） */
 const hpMove = moveTrack([holdAt(hpWatch, 0, hpShuffleA[0]), lineMove(hpWatch, add3(hpWatch, [-0.8, 0, 0]), hpShuffleA[0], hpShuffleA[1], 'inOut')]);
@@ -190,6 +190,8 @@ export const beat: Beat = {
   // 接：投射物 / 爆炸环境：原版按住传送石时身边也冒 crimson_spore、reverse_portal，墙头看得见；要「只有观众看得到」得只留手边那几颗
   warps: [{ t: chargeA, feet: li, look: back, seed: 1302 }],
   lines: [{ id: '7-黄叛-死了', t: deadA, who: '黄叛' }],
+  // 脚步声：他往后撤的两步、黄叛往西挪的两步、刘心忠往前凑的一步（监守者走路用原版 walkCycle，自带脚步声）
+  env: [{ kind: 'steps', t: backA[0] + 0.12, steps: [backA[0] + 0.12, backA[0] + 0.28, 5.5, 5.9, 4.35].sort((x, y) => x - y).map((t) => ({ t, at: t < 1 ? liMove.at(t) : t < 5 ? liuMove.at(t) : hpMove.at(t), dir: t < 1 ? back : t < 5 ? flat(sub3(trenchMid, liuWatch)) : [-1, 0, 0] as V3 })), by: '人', seed: 1304 }],
   shots: [
     // 对：南边侧面中景：它在画左吼完往前压，他在画右往后撤两步，左手慢慢背到身后
     { name: '对', t0: 0, t1: 0.8, cam: dollyShot(0, 0.8, { pos: add3(mid, [0.6, -5.2, 1.0]), tgt: up(mid, 1.6), lens: 20 }, { pos: add3(mid, [0.9, -4.9, 1.0]), tgt: up(mid, 1.65), lens: 21 }) },
@@ -202,7 +204,7 @@ export const beat: Beat = {
     // 背后B：再近一点：紫光涨满，一闪，一团传送粒子，人没了（停 3 帧）
     { name: '传', t0: 2.1, t1: fireA - 0.02, cam: dollyShot(2.1, warpA, { pos: behind(1.25, 0.75, 1.15), tgt: lerpV(hand, wChest, 0.15) as V3, lens: 22 }, { pos: behind(1.15, 0.7, 1.1), tgt: lerpV(hand, wChest, 0.12) as V3, lens: 22 }) },
     // 轰：西南边远一点的侧面：它挺身出手（画左），一串环从他刚站的空地打过去，穿过拱墙的破口、犁进场子；镜头跟着往右摇
-    { name: '轰', t0: fireA - 0.02, t1: 4.0, cam: dollyShot(fireA, fireA + 0.9, { pos: G4(-919.6, -47.8, 231.2), tgt: up(lerpV(li, wPress, 0.3) as V3, 0.9), lens: 18 }, { pos: G4(-919.3, -47.4, 231.6), tgt: up(lerpV(li, boomTo, 0.18) as V3, 0.2), lens: 18 }) },
+    { name: '轰', t0: fireA - 0.02, t1: 4.0, cam: dollyShot(fireA, fireA + 0.9, { pos: G4(-919.6, -47.8, 231.2), tgt: up(lerpV(li, wPress, 0.3) as V3, 0.9), lens: 18 }, { pos: G4(-919.3, -47.4, 231.6), tgt: up(lerpV(li, boomTo, 0.18) as V3, 1.6), lens: 18 }) },
     // 烟散：墙头两人的眼睛那么高、往前一点的半空往下看（就是他们看到的）：烟慢慢散开，沟里什么都没有；它低着头走进烟里嗅
     { name: '烟散', t0: 4.0, t1: 5.5, cam: dollyShot(4.0, 5.5, { pos: add3(lerpV(hpEye, liuEye, 0.5) as V3, [0.6, -0.9, 0.2]), tgt: up(trenchMid, -0.4), lens: 22 }, { pos: add3(lerpV(hpEye, liuEye, 0.5) as V3, [0.7, -1.1, 0.15]), tgt: up(trenchMid, -0.6), lens: 23 }) },
     // 死了？：黄叛斜前下方：他探着身子往西挪两步、往下看「……死了？」
