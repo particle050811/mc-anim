@@ -268,7 +268,8 @@ const hits: HitEvent[] = [
   { t: archTouchA, at: G4(-916, -48.6, ARCH_Z), kind: 'wall', strength: 2.2, dir: [1, 0, 0] },
   { t: archOutA, at: up(archEast, 1.8), kind: 'wall', strength: 2.0, dir: [1, 0, 0] },
   { t: hpDrop.t1, at: hpShaft, kind: 'land', strength: 0.7 },
-  { t: shaftBlast.sec, at: shaftBlast.at, kind: 'explosion', strength: 1.8 },
+  // 1.4：爆炸自带的坑和烟按强度放，1.8 时那团烟把「吼」整镜糊满一秒多
+  { t: shaftBlast.sec, at: shaftBlast.at, kind: 'explosion', strength: 1.4 },
 ];
 const breaks: BreakDef[] = [
   // 往南多碎一条（中线南边两格）：和 7-交手 那个破口连成一片，追拍的镜头隔着它看得见钻墙的它；往北再多碎一条（它斜着拐进来、北边那只胳膊离中线将近两格）。
