@@ -2,6 +2,7 @@
 // 一道裂纹是表面上的一条折线：从 inner（洞口、脚印边）起往外走，每步方向抖一点、越走越细，路上随机分岔；重的再加一两圈连着各条主裂纹的环向裂口。
 // 长出来：每个点记着「离受力点走了多远」，裂纹头按 growSpeed 格/秒往外推，画的时候没推到的那一截不画（裂纹.tsx 在着色器里按这个距离裁）。
 // dent：受力点一圈压暗（浅坑、脚印）。clip：给了就在表面不在了（墙到头、地面断了）的地方停（方块崩碎计划.ts 的 exposedSurface 按方块格判）。
+// 黑面上也要看得出来（主 Agent 12-03：深板岩、幽匿块是黑的，光黑裂纹看不出来）：黑缝两边一圈浅色新茬（rim，受灯）；glow：裂纹头推到哪儿哪儿的缝先透一下热光，cool 秒褪到 residual 倍。
 // 坐标：场景坐标（Z 朝上，格），表面上的点用两根切向轴（u、v）的平面坐标存；时间：秒。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { mulberry32 } from '../../engine/core/数学.ts';
@@ -21,15 +22,20 @@ export type CrackInit = {
   branches?: number;
   /** 裂纹头往外推的速度（格/秒），默认 45 */
   growSpeed?: number;
-  /** 主裂纹最粗多宽（格），默认 0.06 */
+  /** 主裂纹最粗多宽（格），默认 0.085 */
   width?: number;
   /** 环向裂口几圈，默认 0 */
   rings?: number;
   /** 压暗的浅坑：半径（格）、中心多暗（0～1）；默认不压 */
   dent?: { radius: number; alpha: number };
-  /** 多黑：sRGB 颜色、不透明度，默认近黑 0.92 */
+  /** 多黑：sRGB 颜色、不透明度，默认纯黑一点 0.97 */
   color?: readonly [number, number, number];
   alpha?: number;
+  /** 裂缝芯透的光：颜色（sRGB）、裂纹头推到时多亮（0～1）、几秒褪、褪到几倍；默认暖白 0.9、0.12 秒、褪光；false 不透光 */
+  glow?: false | { color?: readonly [number, number, number]; strength?: number; cool?: number; residual?: number };
+  /** 新茬浅边（黑缝两边一道细边）：多不透明（默认 0.4，0 = 没有）、颜色（sRGB 反照率，默认浅灰） */
+  rim?: number;
+  rimColor?: readonly [number, number, number];
   seed?: number;
   /** 表面在不在：返回 false 的点裂纹停住（不给就不裁） */
   clip?: (p: V3) => boolean;
@@ -48,6 +54,9 @@ export type CrackDecal = {
   dent: { radius: number; alpha: number } | null;
   color: readonly [number, number, number];
   alpha: number;
+  glow: { color: readonly [number, number, number]; strength: number; cool: number; residual: number } | null;
+  rim: number;
+  rimColor: readonly [number, number, number];
   /** 裂纹长完的时刻 */
   doneSec: number;
 };
@@ -61,7 +70,7 @@ export const crackDecal = (o: CrackInit): CrackDecal => {
   const frame = { at: o.at, u, v };
   const inner = o.inner ?? 0.1;
   const R = o.radius;
-  const width = o.width ?? 0.06;
+  const width = o.width ?? 0.085;
   const strips: CrackStrip[] = [];
   const ok = (x: number, y: number) => !o.clip || o.clip(to3(frame, x, y));
   // 一条裂纹：从 (x, y) 朝 ang 走 len 格，起始宽 w、已经走了 dist；depth 是第几层分岔
@@ -125,7 +134,8 @@ export const crackDecal = (o: CrackInit): CrackDecal => {
   }
   const growSpeed = o.growSpeed ?? 45;
   const far = strips.reduce((m, s) => Math.max(m, s.dists[s.dists.length - 1]!), 0);
-  return { sec: o.sec, at: o.at, normal: n, u, v, growSpeed, strips, dent: o.dent ?? null, color: o.color ?? [0.03, 0.03, 0.035], alpha: o.alpha ?? 0.92, doneSec: o.sec + far / growSpeed };
+  const g = o.glow === false ? null : { color: o.glow?.color ?? [1, 0.8, 0.55], strength: o.glow?.strength ?? 0.9, cool: o.glow?.cool ?? 0.12, residual: o.glow?.residual ?? 0 };
+  return { sec: o.sec, at: o.at, normal: n, u, v, growSpeed, strips, dent: o.dent ?? null, color: o.color ?? [0.01, 0.01, 0.012], alpha: o.alpha ?? 0.97, glow: g, rim: o.rim ?? 0.4, rimColor: o.rimColor ?? [0.66, 0.66, 0.7], doneSec: o.sec + far / growSpeed };
 };
 
 /** 裂纹上的点换回场景坐标（画的时候用） */
