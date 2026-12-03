@@ -197,7 +197,7 @@ const WarpParticles: React.FC<{ t: number }> = ({ t }) => {
 // 监守者钻出的碎屑：粒子最长活 40 刻，冒完 2 秒后就没了。近景每刻 15 个（游戏 30 个糊成一片）
 const Crumbs: React.FC<{ t: number }> = ({ t }) => (
   <>
-    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={15} durationSec={c.durationSec} seed={31 + i} /> : null))}
+    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={15} durationSec={c.durationSec} seed={31 + i} shade={c.shade} /> : null))}
   </>
 );
 
@@ -249,7 +249,7 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
       const emit = p.story - vibrationTravelTicks(p.source, to) / 20;
       return t >= emit && t < p.story ? <VibrationSignal key={`v${i}`} from={p.source} to={to} sec={t - emit} /> : null;
     })}
-    {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} /> : null))}
+    {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} scale={s.ringScale} /> : null))}
   </>
 );
 
