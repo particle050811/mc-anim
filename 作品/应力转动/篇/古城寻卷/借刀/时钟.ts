@@ -1,4 +1,4 @@
-// 古城借刀（古城打斗段重做，用户 12-01 整段交给 Agent）的故事时钟：两场 14 段排在一条「故事秒」上，0 = 6-古城无声 第一帧。纯模块。
+// 古城借刀（古城打斗段重做，用户 12-01 整段交给 Agent；12-02 第三版，分镜见 剧本.md）的故事时钟：两场 14 段排在一条「故事秒」上，0 = 6-古城无声 第一帧。纯模块。
 // 每段的长度和开头在这里定，段里的戏（戏/<段>.ts）都按段内秒写；场时间线的秒 = 故事秒 − 场起点（场表.ts 换算）。
 // 段长都对齐到 1/60 秒（段框架要求窗口起止落在输出帧上）。长度是 Agent 按戏定的（记忆 segment-length-decoupled：段长按戏定）。
 
@@ -7,20 +7,20 @@ export type SceneKey = (typeof scenes)[keyof typeof scenes];
 
 /** 段键、所属场、段长（秒）。顺序就是成片顺序（清单.ts 照这个排） */
 export const segmentPlan = [
-  { key: '6-古城无声', scene: scenes.first, sec: 8.5 },
-  { key: '6-追兵落城', scene: scenes.first, sec: 10.9 },
-  { key: '6-风矢借道', scene: scenes.first, sec: 9 },
-  { key: '6-破墙追击', scene: scenes.first, sec: 8.5 },
-  { key: '6-拆恼鬼', scene: scenes.first, sec: 7 },
-  { key: '6-迫击炮', scene: scenes.first, sec: 8 },
+  { key: '6-古城无声', scene: scenes.first, sec: 8 },
+  { key: '6-追兵落城', scene: scenes.first, sec: 8 },
+  { key: '6-风矢借道', scene: scenes.first, sec: 8 },
+  { key: '6-破墙追击', scene: scenes.first, sec: 7 },
+  { key: '6-拆恼鬼', scene: scenes.first, sec: 9 },
+  { key: '6-迫击炮', scene: scenes.first, sec: 9 },
   { key: '6-第四声', scene: scenes.first, sec: 7 },
-  { key: '7-监守者钻出', scene: scenes.second, sec: 8 },
-  { key: '7-借刀', scene: scenes.second, sec: 8 },
-  { key: '7-碎盾', scene: scenes.second, sec: 7.5 },
-  { key: '7-羊毛罩', scene: scenes.second, sec: 7 },
-  { key: '7-一锤', scene: scenes.second, sec: 7 },
-  { key: '7-报丧', scene: scenes.second, sec: 7.5 },
-  { key: '7-撤', scene: scenes.second, sec: 8 },
+  { key: '7-监守者钻出', scene: scenes.second, sec: 7 },
+  { key: '7-借刀', scene: scenes.second, sec: 6 },
+  { key: '7-碎盾', scene: scenes.second, sec: 11 },
+  { key: '7-羊毛罩', scene: scenes.second, sec: 6 },
+  { key: '7-交手', scene: scenes.second, sec: 9 },
+  { key: '7-假死', scene: scenes.second, sec: 8 },
+  { key: '7-撤', scene: scenes.second, sec: 7 },
 ] as const satisfies readonly { key: string; scene: SceneKey; sec: number }[];
 export type SegKey = (typeof segmentPlan)[number]['key'];
 

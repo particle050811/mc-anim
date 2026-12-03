@@ -2,6 +2,5 @@
 import { storySegPicture } from '../../篇/古城寻卷/借刀/画面.tsx';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
-import liuOnPurpose from '../../台词/6-刘心忠-故意的.ts';
 
-export default storySegPicture('6-第四声', seg, soundUrl, [liuOnPurpose]);
+export default storySegPicture('6-第四声', seg, soundUrl);

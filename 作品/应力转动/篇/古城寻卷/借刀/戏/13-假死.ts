@@ -10,10 +10,10 @@ import { add3, bump, lerpV, nearAngle, norm3, poseTrack, scale3, sub3, win, yawF
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
-import * as b12 from './12-一锤.ts';
+import * as b12 from './12-交手.ts';
 import type { Beat, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
-const key = '7-报丧';
+const key = '7-假死';
 const SEC = 7.5;
 const W = b12.wardenAt(b12.endA).p;
 const wYaw = b12.wardenYawAt(b12.endA);
@@ -123,9 +123,7 @@ export const beat: Beat = {
   warps: [{ t: chargeA, feet: li, look: norm3(sub3(add3(topMid, [0, 0, 1.5]), eye)), seed: 93 }],
   breaks: [{ t: fireA + 0.015, kind: 'cone', apex: add3(liWaist, scale3(boomDir, -0.6)), to: boomTo, r0: 1.3, r1: 3.4, t1: fireA + 0.14, seed: 92, smoke: 1.6, maxDebris: 60 }],
   lines: [
-    { id: '7-李樱-报丧', t: lineA, who: '李樱' },
     { id: '7-黄叛-死了', t: deadA, who: '黄叛' },
-    { id: '7-刘心忠-渣都不剩', t: dustA, who: '刘心忠' },
   ],
   shots: [
     // 对：东南边侧面，它在画右、他在画左，隔着三格多对着；他把锤从肩上放下来

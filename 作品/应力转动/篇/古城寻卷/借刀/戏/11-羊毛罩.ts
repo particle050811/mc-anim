@@ -107,7 +107,6 @@ export const beat: Beat = {
   liuXinzhong: () => hidden,
   wool: [{ t: times.land - 0.18, cell: padWool }, ...wallWool.map((cell, i) => ({ t: times.wall0 + i * times.wallStep, cell }))],
   chests: [{ chestId, open: times.open, close: times.close }],
-  lines: [{ id: '7-李樱-找到了', t: times.line, who: '李樱' }],
   shots: [
     // 到：屋子东南外面高处俯看（屋子没顶），他从东北角墙头上翻进来，甩一块羊毛落下
     { name: '到', t0: 0, t1: times.land + 0.15, cam: (a) => {

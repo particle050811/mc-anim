@@ -113,5 +113,4 @@ export const beat: Beat = {
   ],
   wool: [{ t: placeT, cell: standWool }],
   chests: [{ chestId, open: times.open, close: times.close }],
-  lines: [{ id: '6-李樱-不是保护', t: times.line, who: '李樱' }],
 };

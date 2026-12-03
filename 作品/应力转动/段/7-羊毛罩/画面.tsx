@@ -2,6 +2,5 @@
 import { storySegPicture } from '../../篇/古城寻卷/借刀/画面.tsx';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
-import liFoundIt from '../../台词/7-李樱-找到了.ts';
 
-export default storySegPicture('7-羊毛罩', seg, soundUrl, [liFoundIt]);
+export default storySegPicture('7-羊毛罩', seg, soundUrl);

@@ -11,7 +11,7 @@ import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { dollyShot, trackShot } from '../动作/镜头.ts';
 import { cellMid, spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
-import * as b13 from './13-报丧.ts';
+import * as b13 from './13-假死.ts';
 import type { Beat, BlockPos, HitStop, HuangPanState, LiuState, LiYingState, MortarState, WardenState } from './类型.ts';
 
 const key = '7-撤';
