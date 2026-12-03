@@ -8,11 +8,11 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { landPoseSec, lootPose, mixPose } from '../../古城戏台/古城戏.ts';
-import { add3, arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
+import { arcMoveTimed, holdAt, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
-import { endFix, gaitTable, runningPose, sprint } from './转-共用.ts';
+import { endFix, gaitTable, kneelSafe, runningPose, sprint } from './转-共用.ts';
 import type { Beat, BlockPos, LiYingState } from './类型.ts';
 
 const key = '7-羊毛罩';
@@ -69,7 +69,7 @@ export const liYingAt = (a: number): LiYingState => {
     const j = mixJoints(full(poses.tuck), full(poses.airSpread), smoothstep01(win(k, 0.35, 0.8)));
     return { pose: { ...placePose(j, p, yawFromTo(hopFrom, PAD)), ground: 0, armR: k > 0.62 ? 40 : 90 }, blade: sheathed, handR: k > 0.5 && k < 0.75 ? 'wool' : undefined, afterimage: k < 0.4 };
   }
-  if (a < times.wall0 - 0.04) return { pose: landPoseSec(PAD, faceWall, a - times.land, 0.24, 0.12), blade: sheathed };
+  if (a < times.wall0 - 0.04) return { pose: kneelSafe((w) => mixPose(landPoseSec(PAD, faceWall, a - times.land, 0.24, 0.12), placePose(poses.tense, PAD, faceWall), w), '李樱'), blade: sheathed };
   if (a < times.stepDown) {
     // 码墙
     const x = (a - times.wall0) / times.wallStep;
@@ -130,13 +130,10 @@ export const beat: Beat = {
   wool: [{ t: times.land - 0.16, cell: padWool }, ...wallWool.map((cell, i) => ({ t: times.wall0 + i * times.wallStep, cell }))],
   chests: [{ chestId, open: times.open, close: times.close }],
   shots: [
-    // 落：屋外东南高处俯看（屋子没顶），他从缺口冲下来翻过东北角，脚下甩一块羊毛落下
-    { name: '落', t0: 0, t1: times.wall0, cam: (a) => {
-      const me = move.at(a);
-      return { pos: G4(-945.2, -44.6, 234.4), tgt: add3(lerpV(me, PAD, 0.45) as V3, [0, 0, 0.6]), lens: 22 };
-    } },
+    // 落：屋外西北高处（北墙南边、小屋西北角上头）俯看，他从墙缺口冲下来翻过小屋东北角，脚下甩一块羊毛落下（屋子没顶）
+    { name: '落', t0: 0, t1: times.wall0, cam: dollyShot(0, times.wall0, { pos: G4(-954.5, -43.5, 223.5), tgt: G4(-950.2, -47.6, 226.0), lens: 15 }, { pos: G4(-954.6, -43.4, 223.4), tgt: G4(-950.6, -48.2, 226.6), lens: 15 }) },
     // 围：他身后头顶斜俯，一块块羊毛沿西墙噗噗码起来，他两手轮流甩
-    { name: '围', t0: times.wall0, t1: times.stepDown, cam: dollyShot(times.wall0, times.stepDown, { pos: G4(-950.4, -45.4, 232.6), tgt: G4(-954.4, -48.6, 229.9), lens: 22 }, { pos: G4(-950.6, -45.6, 232.4), tgt: G4(-954.2, -48.5, 229.8), lens: 23 }) },
+    { name: '围', t0: times.wall0, t1: times.stepDown, cam: dollyShot(times.wall0, times.stepDown, { pos: G4(-950.4, -45.4, 232.6), tgt: G4(-953.8, -48.6, 229.9), lens: 22 }, { pos: G4(-950.6, -45.6, 232.4), tgt: G4(-953.7, -48.5, 229.8), lens: 23 }) },
     // 开：北墙头上往下看，他蹲在箱子前开箱：古卷 · 保护，拿出来收进怀里
     { name: '开', t0: times.stepDown, t1: times.ease, cam: dollyShot(times.stepDown, times.ease, { pos: G4(-951.3, -46.5, 227.45), tgt: G4(-952.6, -48.1, 229.3), lens: 27 }, { pos: G4(-951.25, -46.55, 227.4), tgt: G4(-952.6, -48.0, 229.35), lens: 29 }) },
     // 抬眼：箱子上方他脸前，嘴角一松，头顶一声破空，他抬头（抬头正好对着镜头）
