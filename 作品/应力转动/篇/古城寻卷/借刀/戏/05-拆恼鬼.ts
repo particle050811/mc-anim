@@ -55,7 +55,7 @@ const LAUNCH = 6.16; // 后空翻离墙
 const LAND2 = 7.1;
 
 // ---------- 李樱的路线 ----------
-const D1cell: BlockPos = [-875, -51, 218]; // 侧身闪到的那块：只让开一步（离坑心 1.6 格），抡过来的弓够得着他的头，得矮身
+const D1cell: BlockPos = [-876, -51, 219]; // 侧身闪到的那块：往西让开两格（跳过感测体 [-875, -51, 219]），抡过来的弓梢擦着他的头，得矮身；闪那一镜（东南）里两人左右分开
 const D2cell: BlockPos = [-872, -51, 219]; // 绕到黄叛背后那块：离他髋 2.1 格，横抽的刀尖正好扫到背上
 const B1cell: BlockPos = [-866, -51, 217];
 const B2cell: BlockPos = [-861, -51, 216];
@@ -67,9 +67,9 @@ const L3cell: BlockPos = [-890, -51, 219]; // 段尾往西一跳迎上去（黄�
 const D1 = onWool(D1cell), D2 = onWool(D2cell), B1 = onWool(B1cell), B2 = onWool(B2cell), B3 = onWool(B3cell), L1 = onWool(L1cell), L2 = onWool(L2cell), L3 = onWool(L3cell);
 const P_STAMP = g(-861.2, -45.4, 217.0);
 const dodge = arcMoveTimed(L0, D1, 0.12, 0.27, 0.15);
-// 绕到他背后：水平走一道往北鼓的弧（D1、D2 的直线离黄叛只有 0.6 格，会撞上），竖直照抛物线
+// 绕到他背后：水平走一道往北鼓的弧（D1、D2 的直线正穿过黄叛；抡完弓在他南边），竖直照抛物线
 const aroundHop = arcMoveTimed(D1, D2, 0.64, 0.82, 0.5);
-const AROUND_C = g(-872.6, -50.0, 217.0); // 二次贝塞尔的控制点：弧顶离黄叛 1.7 格
+const AROUND_C = g(-873.5, -50.0, 216.3); // 二次贝塞尔的控制点：弧顶离黄叛 1.6 格
 const around: MoveSeg = {
   t0: aroundHop.t0,
   t1: aroundHop.t1,
@@ -519,8 +519,9 @@ const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
   return [{ kind: 'steps', t: t0, steps, by: '人', seed: 531 + i }];
 });
 const breaks: BreakDef[] = [
-  // 近景里烟团一出来就盖住两个人；seed 挑的是三块整块往左下落、不挡人的那一组
-  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 547, smoke: 0.05, maxDebris: 3 },
+  // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
+  // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
+  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 625, smoke: 0.05, maxDebris: 3 },
   // 仰面铲出去的沟：贴着地皮一格深
   { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.0), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502, smoke: 0.8 },
   { t: CRASH, kind: 'sphere', center: g(-908.7, -50.4, 219.5), radius: 1.5, seed: 503, smoke: 0.15 },
@@ -571,7 +572,7 @@ const SLIDE_CAM_STOP = g(-904.6, -50, 222)[0];
 const slideCamX = (x: number) => SLIDE_CAM_STOP + 0.9 * Math.log1p(Math.exp((x - SLIDE_CAM_STOP) / 0.9));
 const shots: ShotDef[] = [
   // 闪：他东南边低机位，黄叛从右上扑进来，他一侧身，一脚踢进他刚站的地方
-  { name: '闪', t0: -1, t1: 0.74, cam: dollyShot(0, 0.74, { pos: g(-870.6, -48.6, 223.2), tgt: g(-873.8, -49.1, 219.0), lens: 18 }, { pos: g(-870.8, -48.5, 223.4), tgt: g(-873.9, -49.4, 218.8), lens: 18 }) },
+  { name: '闪', t0: -1, t1: 0.74, cam: dollyShot(0, 0.74, { pos: g(-870.6, -48.6, 223.2), tgt: g(-874.3, -49.1, 219.4), lens: 18 }, { pos: g(-870.8, -48.5, 223.4), tgt: g(-874.5, -49.4, 219.2), lens: 18 }) },
   // 鞘击：南边，两个人都在画里：他从右边黄叛背后抽下去（停 5 帧），黄叛往左飞出画
   { name: '鞘击', t0: 0.74, t1: 1.2, cam: dollyShot(0.74, 1.2, { pos: g(-871.4, -48.4, 224.0), tgt: lerpV(contactBack, up(D2, 1.1), 0.5) as V3, lens: 20 }, { pos: g(-871.7, -48.45, 224.1), tgt: lerpV(contactBack, up(D2, 1.1), 0.4) as V3, lens: 20 }) },
   // 飞出去：南边 3.5 米贴着跟拍，他翻着飞出去、仰面铲着地皮往西滑，撞进矮墙、横梁塌下来盖住（机位在墙前刹住）
