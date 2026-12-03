@@ -7,7 +7,6 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp } from '@engine/core/数学.ts';
 import { explosionFx, type ExplosionPlan } from '@库/特效/爆炸计划.ts';
 import { shockEndSec, shockPresets, type Shock } from '@库/特效/冲击扭曲状态.ts';
-import type { HitSpark } from '@库/特效/命中火花状态.ts';
 import { planHitBurst, type HitBurstKind, type HitBurstPlan } from '@库/特效/打中计划.ts';
 import { vMad, vNorm, vScale } from '@库/特效/向量.ts';
 import { impactDurationSec, type Impact } from '@库/特效/震屏.ts';
@@ -16,9 +15,8 @@ import { G4, toGame4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { allHits, beats, type Placed } from './戏/全场.ts';
 import type { HitEvent } from './戏/类型.ts';
 
-/** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份。
- *  sparks：旧的命中火花（命中火花.tsx）不再配，一直是空的；画面换成 HitBursts 后连这个字段一起删 */
-export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; sparks: HitSpark[]; impacts: Impact[]; explosion?: ExplosionPlan; end: number };
+/** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份 */
+export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; impacts: Impact[]; explosion?: ExplosionPlan; end: number };
 
 // 古城地面高低不平（深板岩砖地里夹着低一格的坑、幽匿块），落点四周半格各取一列、取最高的那个面（比打中点还高的是墙，不算）
 const groundUnder = (at: V3, normal: V3): number | undefined => {
@@ -78,13 +76,13 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     const normal = vScale(dir, -1);
     const env = kind === 'impact';
     const burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground: groundUnder(h.at, normal), seed, ...(env ? { invert: false, cracks: false } : {}) });
-    fx = { burst, shocks: burst.shocks, sparks: [], impacts: burst.impacts };
+    fx = { burst, shocks: burst.shocks, impacts: burst.impacts };
   } else if (h.kind === 'explosion') {
     const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed });
-    fx = { shocks: plan.shocks, sparks: [], impacts: plan.impacts, explosion: plan };
+    fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };
   } else {
     // 音爆打到：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）
-    fx = { shocks: [{ ...shockPresets.heavy, at: h.at, sec, radius: clamp(1.6 * s, 0.5, 9), chroma: 0.18 }], sparks: [], impacts: [{ sec, strength: clamp(0.01 * s, 0.003, 0.035), dir: h.dir, seed }] };
+    fx = { shocks: [{ ...shockPresets.heavy, at: h.at, sec, radius: clamp(1.6 * s, 0.5, 9), chroma: 0.18 }], impacts: [{ sec, strength: clamp(0.01 * s, 0.003, 0.035), dir: h.dir, seed }] };
   }
   const end = Math.max(sec + 0.5, fx.burst?.end ?? 0, ...fx.shocks.map(shockEndSec), ...fx.impacts.map((m) => m.sec + impactDurationSec(m)), fx.explosion ? sec + 4 : 0);
   return { hit: h, ...fx, end };

@@ -29,7 +29,12 @@ import { PonderCallout } from '@库/界面/思索.tsx';
 import { slotPos } from '@库/界面/箱子格子.ts';
 import { CHEST } from '@库/物品/箱子.tsx';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
-import { HitSparks } from '@库/特效/命中火花.tsx';
+import { HitBursts } from '@库/特效/打中.tsx';
+import { hitBurstLights, invertFrameAt } from '@库/特效/打中计划.ts';
+import { InvertFlash } from '@库/特效/反色帧.tsx';
+import { ScreenCracks } from '@库/特效/屏幕裂纹叠层.tsx';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import { explosionLights } from '@库/特效/爆炸计划.ts';
 import { ExplosionFx } from '@库/特效/爆炸.tsx';
 import { Afterimage } from '@库/特效/残影.tsx';
 import { BladeTrail, NightfallBloom, NightfallParry, liYingTrailPts, type BladePos } from '@库/特效/夜幕刀光.tsx';
@@ -41,7 +46,7 @@ import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
 import { boomFxAt } from './音爆.ts';
 import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
-import { sonicBoomShocksAt } from '@库/特效/监守者音爆过程计划.ts';
+import { sonicBoomLights, sonicBoomShocksAt } from '@库/特效/监守者音爆过程计划.ts';
 import type { WardenFrame } from '@库/生物/监守者.tsx';
 import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
@@ -172,10 +177,10 @@ const Crumbs: React.FC<{ t: number }> = ({ t }) => (
   </>
 );
 
-/** 打中效果：扭曲（画布最后一遍）、火花、爆炸、刀磕上那一下的夜幕招架闪光 */
-const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt> }> = ({ t, fx }) => (
+/** 打中效果：打中那一下（闪光、火星、碎屑）、爆炸、刀磕上那一下的夜幕招架闪光；扭曲在画布最后一遍，灯并进画布的 fxLights（fxLightsAt） */
+const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam }> = ({ t, fx, cam }) => (
   <>
-    <HitSparks sparks={fx.flatMap((f) => f.sparks)} sec={t} />
+    <HitBursts plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} />
     {fx.map((f, i) => (f.explosion ? <ExplosionFx key={`x${i}`} plan={f.explosion} sec={t} /> : null))}
     {fx.map((f, i) => (f.hit.kind === 'parry' ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} /> : null))}
   </>
@@ -281,6 +286,13 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
     return { f, chest, shocks, tubes: cut === undefined ? [f.plan.tube] : [], impacts: cut === undefined ? f.plan.impacts : [] };
   });
 
+/** 特效照亮周围的灯：打中、爆炸、音爆各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
+const fxLightsAt = (t: number, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>): FxLight[] => [
+  ...fx.flatMap((f) => (f.burst ? hitBurstLights(f.burst, t) : [])),
+  ...fx.flatMap((f) => (f.explosion ? explosionLights(f.explosion, t) : [])),
+  ...booms.flatMap((b) => sonicBoomLights(b.f.plan, t, b.chest)),
+];
+
 export const StoryPicture: React.FC<{ t: number; width: number; height: number; talk?: readonly SentenceCue[] }> = ({ t, width, height, talk = [] }) => {
   const { key, local } = segmentAt(t);
   const beat = beats[key];
@@ -304,12 +316,13 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
+        fxLights={fxLightsAt(t, fx, booms)}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
         {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
-        <HitLayer t={t} fx={fx} />
+        <HitLayer t={t} fx={fx} cam={cam} />
         <Poofs t={t} />
         <WarpParticles t={t} />
         <Crumbs t={t} />
@@ -319,7 +332,9 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
         <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks)]} tubes={booms.flatMap((b) => b.tubes)} drawsScene={false} />
+        <InvertFlash state={invertFrameAt(fx.flatMap((f) => (f.burst ? [f.burst] : [])), t)} />
       </AncientCity4xCanvas>
+      <ScreenCracks plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} width={width} height={height} />
       <ChestUiLayer t={t} cam={cam} width={width} height={height} />
       <HudLayer beat={beat} a={a} t={t} cam={cam} width={width} height={height} />
     </AbsoluteFill>
