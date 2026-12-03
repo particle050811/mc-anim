@@ -11,6 +11,7 @@ import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
+import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -110,9 +111,9 @@ export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringSc
 /** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘 */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number };
-/** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎）。
+/** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
-export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean };
+export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;
 /** 一轮追踪迫击炮（库/特效/追踪弹道.ts 的 homingVolley / flyHoming 算好的弹道，劈开的给 cutShell）：时刻是段内动作秒，炮弹按动作秒飞。
  *  炸开那一下戏里另记成 kind: 'explosion' 的打中（homingMortarBlasts 给位置、时刻），爆炸的火光、烟、碎块走打中那条线（按故事秒，打击停顿里照炸） */
 export type HomingVolleyDef = { paths: readonly HomingPath[]; cuts?: readonly (CutShell | undefined)[] };

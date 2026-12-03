@@ -16,6 +16,7 @@ import raw from 'asset:模型/特效/护盾术';
 import texOverlay from 'asset:贴图/特效/护盾术/护盾';
 import texTrim from 'asset:贴图/特效/护盾术/边框';
 import { GlowQuads } from './光片.tsx';
+import type { GlowItem } from './命中火花状态.ts';
 import { HitBursts } from './打中.tsx';
 import { lookAngles, SHIELD, shieldBasis, shieldSwirlOffset } from './护盾术状态.ts';
 import { shardUv, shieldCrackGlows, shieldShardStates, shieldShatteredAt, type ShieldDamagePlan } from './护盾裂纹.ts';
@@ -127,6 +128,25 @@ const shardGeometry = (pieces: ShieldDamagePlan['shards'][number]['pieces'], cen
 const tmpBasis = new THREE.Matrix4();
 const tmpRot = new THREE.Matrix4();
 const tmpAxis = new THREE.Vector3();
+const tmpV = new THREE.Vector3();
+// 碎片沿边的亮线（plan.shardGlow > 0 才描）：白芯 + 一圈蓝光，跟碎片一起淡；碎的头 0.15 秒（boost）更亮
+const EDGE_CORE: [number, number, number] = [0.88, 0.97, 1];
+const EDGE_HALO: [number, number, number] = [0.35, 0.78, 1];
+const edgeGlows = (plan: ShieldDamagePlan, mesh: THREE.Mesh, index: number, alpha: number, boost: number, out: GlowItem[]) => {
+  const k = plan.shardGlow * alpha * (0.7 + 0.45 * (boost - 1));
+  if (k <= 0.01) return;
+  for (const piece of plan.shards[index]!.pieces) {
+    const pts = piece.pts.map((q) => {
+      tmpV.set(q[0], q[1], 0).applyMatrix4(mesh.matrix);
+      return [tmpV.x, tmpV.y, tmpV.z] as V3;
+    });
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]!;
+      const b = pts[(i + 1) % pts.length]!;
+      out.push({ a, b, w: 0.018, color: EDGE_CORE, alpha: k, hot: 0.8, bias: 0.1 }, { a, b, w: 0.07, color: EDGE_HALO, alpha: 0.3 * k, hot: 0, bias: 0.1 });
+    }
+  }
+};
 
 export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = ({ plan, sec }) => {
   const parts = useMemo(
@@ -155,6 +175,7 @@ export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = (
   const { ex, ey, ez } = shieldBasis(plan.frame);
   tmpBasis.makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...ey), new THREE.Vector3(...ez));
   const [ox, oy] = shieldSwirlOffset(sec * 20);
+  const glows: GlowItem[] = [];
   return (
     <>
       {states.map((s) => {
@@ -163,8 +184,10 @@ export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = (
         mesh.matrix.multiplyMatrices(tmpRot, tmpBasis).setPosition(s.center[0], s.center[1], s.center[2]);
         mat.uniforms.offset.value.set(ox, oy);
         mat.uniforms.fade.value = s.alpha * s.boost;
+        if (plan.shardGlow > 0) edgeGlows(plan, mesh, s.index, s.alpha, s.boost, glows);
         return <primitive key={s.index} object={mesh} />;
       })}
+      {glows.length > 0 && <GlowQuads items={glows} />}
     </>
   );
 };
