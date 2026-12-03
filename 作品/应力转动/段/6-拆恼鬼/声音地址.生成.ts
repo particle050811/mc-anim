@@ -39,7 +39,7 @@ import sound33 from "asset:音效/block.stone.break.4";
 import sound34 from "asset:音效/block.tuff.break.1";
 import sound35 from "asset:音效/block.tuff.break.3";
 import sound36 from "asset:音效/block.tuff.break.4";
-import sound37 from "asset:音效/block.wool.break.2";
+import sound37 from "asset:音效/block.wool.break.1";
 import sound38 from "asset:音效/block.wool.break.4";
 import sound39 from "asset:音效/block.wool.place.1";
 import sound40 from "asset:音效/block.wool.place.2";
@@ -123,7 +123,7 @@ const soundUrl: SoundUrl = {
     "音效/block.tuff.break.1": sound34,
     "音效/block.tuff.break.3": sound35,
     "音效/block.tuff.break.4": sound36,
-    "音效/block.wool.break.2": sound37,
+    "音效/block.wool.break.1": sound37,
     "音效/block.wool.break.4": sound38,
     "音效/block.wool.place.1": sound39,
     "音效/block.wool.place.2": sound40,
