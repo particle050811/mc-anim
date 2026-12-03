@@ -1,104 +1,156 @@
-// 起组的占位姿势：照 起-走位.ts 的 Act 出 FigurePose（跑、腾空、空翻、落地、翻滚、刹、撞墙）。纯函数。
-// 现在用 姿势库.ts、库/角色/跑步.ts 的 runPoseAt、古城戏.ts 的 flightPose 拼；第二阶段「人物动作」的疾跑、招式做好了只换这里（各段的 // 接：人物动作 指到这里）。
+// 起组的姿势：照 起-走位.ts 每一段的 Act（和 style）出 FigurePose。疾跑用 库/角色/疾跑.ts，腾空、落地（卸力、超级英雄落地）、前滚翻、急刹用 借刀/动作/跑跳.ts，
+// 刘心忠的火箭跳用 招式-刘心忠.ts 的 rocketJump。两段交界处 5 帧混过去（落地卸力那一招在下一段开头接着走、混出去）。纯函数。
+// 着地的姿势都过 库/角色/着地.ts 的 onGround（深蹲时小腿方盒的角不插进地里）；追兵四肢弯膝弯肘（追兵.tsx jointed），和李樱同一套。
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
-import { runPoseAt } from '@库/角色/跑步.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { flightPose, landPoseSec, type Leap } from '../../古城戏台/古城戏.ts';
-import { bump, mixJoints, win } from '../动作/关键帧.ts';
+import { sprintPose } from '@库/角色/疾跑.ts';
+import { onGround } from '@库/角色/着地.ts';
+import { clamp, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { bump, lerpV, mixJoints, nearAngle, win } from '../动作/关键帧.ts';
+import { airPoses, landAbsorb, landHero, landRoll, skidStop } from '../动作/跑跳.ts';
+import { applyMove, f, settles, type Move } from '../动作/招式.ts';
+import { rocketJump } from '../动作/招式-刘心忠.ts';
 import { full, placePose, poses } from '../动作/姿势库.ts';
-import type { Track } from './起-走位.ts';
-
-/** 腾空那一段换成 古城戏.ts 的 Leap（只给 flightPose 挑姿势用，位置照轨上的） */
-const asLeap = (tr: Track, t: number): Leap => {
-  const l = tr.legAt(t);
-  const p0 = l.at(l.t0), p1 = l.at(l.t1);
-  let tUp = 0, top = -1e9;
-  for (let k = 0; k <= 40; k++) {
-    const x = l.t0 + ((l.t1 - l.t0) * k) / 40;
-    const z = l.at(x)[2];
-    if (z > top) [top, tUp] = [z, x - l.t0];
-  }
-  return { p0, p1, top, f0: l.t0, T: l.t1 - l.t0, tUp, f1: l.t1, yaw: tr.yaw(t) };
-};
+import type { Leg, Track } from './起-走位.ts';
 
 export type MoverOpts = {
-  /** 落地前往脚下垫羊毛（右手往下一挥） */
+  /** 落地前往脚下垫羊毛（右手往前下方一挥）：李樱 */
   place?: boolean;
-  /** 落地缓冲压多久（秒），默认 0.22 */
-  landLen?: number;
-  /** 跑的步态起点（周期数），两个人别同步 */
+  /** 步态起点（周期数），两个人别同步 */
   phase0?: number;
-  /** 刘心忠拿杖：右臂摆幅压一半 */
+  /** 刘心忠拿杖：右臂摆幅压到几成 */
   armRScale?: number;
-  /** 追兵（黄叛、刘心忠）：腿是整根，膝角清零（见 wholeLegs） */
-  wholeLegs?: boolean;
+  /** 身高（格）：李樱、黄叛 1.875（默认），刘心忠 1.95 */
+  height?: number;
 };
 
-/**
- * 追兵的腿是整根（追兵.tsx 只填 legR、legL，没有小腿）：骨架照膝角把髋放低，直腿就插进地里（碰撞体检量出来 0.2～3 格）。
- * 膝角清零，髋高照直腿算；腿本来就不弯，画出来不变，只是不再陷地
- */
-export const wholeLegs = <P extends { kneeR?: number; kneeL?: number }>(p: P): P => ({ ...p, kneeR: 0, kneeL: 0 });
-/** 李樱落地缓冲压到底时小腿方盒的角比脚底低 0.11 格：缓冲那几帧整个人抬 0.04 */
-const LAND_LIFT = 0.04;
+const BLEND = f(5);
+const moves = new WeakMap<Leg, Map<string, Move>>();
+/** 每一段要用的招式只拼一次 */
+const moveOf = (l: Leg, kind: string, make: () => Move): Move => {
+  let m = moves.get(l);
+  if (!m) moves.set(l, (m = new Map()));
+  let mv = m.get(kind);
+  if (!mv) m.set(kind, (mv = make()));
+  return mv;
+};
 
-const moverPoseRaw = (tr: Track, t: number, o: MoverOpts): FigurePose => {
-  const l = tr.legAt(t);
-  const loc = tr.at(t);
-  const yaw = tr.yaw(t);
-  const u = tr.progress(t);
+/** 落地前往脚下甩一块羊毛：落地前 0.28～0.06 秒右手往前下方一挥，头低下看落点 */
+const woolFlick = (p: FigurePose, t: number, land: number): FigurePose => {
+  const k = bump(t, land - 0.28, land - 0.06);
+  if (k <= 0) return p;
+  return { ...p, armR: lerp(p.armR, 28, k), armRRoll: lerp(p.armRRoll, 8, k), elbowR: lerp(p.elbowR ?? 0, 12, k), headPitch: lerp(p.headPitch ?? 0, 30, k) };
+};
+
+/** 疾跑（李樱、黄叛、刘心忠都用 sprintPose；刘心忠拿杖的右臂少摆） */
+const runPose = (tr: Track, t: number, o: MoverOpts): FigurePose => {
+  const v = Math.max(3, tr.hSpeed(t));
+  const p = sprintPose(tr.at(t), tr.yaw(t), (o.phase0 ?? 0) + tr.cycles(t), v, { height: o.height ?? 1.875 });
+  return o.armRScale !== undefined ? { ...p, armR: lerp(14, p.armR, o.armRScale) } : p;
+};
+
+/** 火箭跳（腾空那一段 l，炸在 l.t0）：之前 8 帧蹲下杖指脚下，炸了笔直崩起、收腿前探；落地前 0.22 秒腿往下探 */
+const rocketPose = (tr: Track, l: Leg, t: number, o: MoverOpts): FigurePose => {
+  const m = moveOf(l, 'rocket', () => rocketJump(l.t0 - f(8)));
+  const tc = clamp(t, l.t0, l.t1);
+  const loc = l.at(tc);
+  const yaw = tr.yaw(Math.max(tc, l.t0 + 0.02));
+  const h = o.height ?? 1.875;
+  if (t < l.t0) return onGround(applyMove(placePose(poses.tense, loc, yaw), m, t), loc[2], h);
+  const p = applyMove({ ...placePose(full(airPoses.fall), loc, yaw), ground: 0 }, m, t);
+  const k = smoothstep01(win(t, l.t1 - 0.22, l.t1));
+  return { ...p, ...mixJoints(p, full(airPoses.fall), k), yaw, loc, ground: 0 };
+};
+
+const legPose = (tr: Track, i: number, t: number, o: MoverOpts): FigurePose => {
+  const l = tr.legs[i]!;
+  const next = tr.legs[i + 1];
+  const tc = clamp(t, l.t0, l.t1);
+  const loc = l.at(tc);
+  const yaw = tr.yaw(tc);
+  const h = o.height ?? 1.875;
+  const T = Math.max(1e-6, l.t1 - l.t0);
+  const u = (tc - l.t0) / T;
   switch (l.act) {
-    case 'run': {
-      // 接：人物动作：疾跑（压身子、甩臂、步子大；现在是 runPoseAt 的占位）
-      const v = Math.max(3, tr.hSpeed(t));
-      return runPoseAt(loc, yaw, (o.phase0 ?? 0) + tr.cycles(t), v);
-    }
+    case 'run':
+      return runPose(tr, tc, o);
     case 'crash': {
-      // 接：人物动作：肩撞（侧身、左肩在前、两臂收紧顶出去）
-      const v = Math.max(3, tr.hSpeed(t));
-      const run = runPoseAt(loc, yaw, (o.phase0 ?? 0) + tr.cycles(t), v);
-      return { ...mixJoints(run, full(poses.shoulderCharge), 0.85), loc, yaw: yaw + 20 };
+      // 肩撞：腿照疾跑，上身换成左肩在前（胸往右拧 62°）、两臂收紧护头；前倾按疾跑的腿换算，腿在世界里不动。
+      //   髋不往左偏：前倾 30° 头在髋前 0.4 米，髋一偏头就横出撞线、插进开路胶囊边上没碎的格（碰撞体检量过）
+      const run = runPose(tr, tc, o);
+      const sc = poses.shoulderCharge;
+      const dp = run.pitch - sc.pitch;
+      return { ...run, yaw, pitch: sc.pitch, legR: run.legR + dp, legL: run.legL + dp, twist: -62, headPitch: sc.headPitch, headYaw: 40, armR: sc.armR, armRRoll: sc.armRRoll, elbowR: sc.elbowR, armL: sc.armL, armLRoll: sc.armLRoll, elbowL: sc.elbowL };
     }
-    case 'air':
-      // 接：人物动作：跳（蹬直 → 收腿 → 舒展 → 伸腿找落点；现在是 flightPose 的占位）
-      return { ...flightPose(asLeap(tr, t), t, { place: o.place ?? false, armRScale: o.armRScale ?? 1 }), loc, yaw };
+    case 'air': {
+      if (l.style === 'rocket') return rocketPose(tr, l, t, o);
+      // 跳远那样一前一后跨着（stride），落地前腿往下探、两手张开（fall）
+      const k = smoothstep01(win(tc - l.t0, T - Math.min(0.25, T * 0.45), T));
+      const p: FigurePose = { ...placePose(mixJoints(full(airPoses.stride), full(airPoses.fall), k), loc, yaw), ground: 0 };
+      return o.place ? woolFlick(p, t, l.t1) : p;
+    }
     case 'flip': {
-      // 接：人物动作：前空翻（团身绕髋翻一整圈）
-      const spin = smoothstep01(win(u, 0.12, 0.88));
-      const j = mixJoints(full(poses.airSpread), full(poses.tuck), bump(u, 0.05, 0.95));
-      return { ...placePose(j, loc, yaw), pitch: -360 * spin + lerp(-20, 10, u), ground: u < 0.08 || u > 0.92 ? 1 : 0 };
+      // 前空翻：团身绕髋翻一整圈，翻完伸腿找落点
+      const spin = smoothstep01(win(u, 0.1, 0.85));
+      const tuck = smoothstep01(win(u, 0, 0.22)) * (1 - smoothstep01(win(u, 0.72, 0.95)));
+      const j = mixJoints(mixJoints(full(airPoses.spread), full(airPoses.fall), smoothstep01(win(u, 0.7, 1))), full(airPoses.tuck), tuck);
+      const p: FigurePose = { ...placePose(j, loc, yaw), pitch: -360 * spin + j.pitch, ground: u < 0.06 || u > 0.94 ? 1 : 0 };
+      return o.place ? woolFlick(p, t, l.t1) : p;
     }
-    case 'fall': {
-      const j = full({ ...poses.airSpread, headPitch: -40, pitch: -8 });
-      return { ...placePose(j, loc, yaw), ground: 0 };
+    case 'land': {
+      // 下一段是火箭跳：落地那一下直接接火箭跳的蹲
+      if (next?.act === 'air' && next.style === 'rocket' && next.t0 - f(8) <= l.t0 + 0.02) return rocketPose(tr, next, t, o);
+      if (l.style === 'hero') {
+        const m = moveOf(l, 'hero', () => landHero(l.t0));
+        return onGround(applyMove(placePose(poses.tense, loc, yaw), m, t), loc[2], h, settles(m, t));
+      }
+      const m = moveOf(l, 'absorb', () => landAbsorb(l.t0, { depth: l.style === 'soft' ? 0.5 : 1 }));
+      const p = applyMove(placePose(poses.tense, loc, yaw), m, t);
+      if (next?.act === 'air' && next.style === 'rocket') {
+        // 落地缓冲压一下，再接火箭跳的蹲
+        return mixPose(onGround(p, loc[2], h), rocketPose(tr, next, t, o), smoothstep01(win(t, next.t0 - f(8), next.t0 - f(5))));
+      }
+      return onGround(p, loc[2], h);
     }
-    case 'land':
-      // 接：人物动作：落地缓冲（压低、单手按地）
-      return { ...landPoseSec(loc, yaw, t - l.t0, Math.max(o.landLen ?? 0.22, l.t1 - l.t0), 0.35), loc: o.wholeLegs ? loc : [loc[0], loc[1], loc[2] + LAND_LIFT] };
     case 'roll': {
-      // 接：人物动作：落地前滚翻（团身、肩先着地、绕一圈起来）；现在是绕髋转一圈的团身（翻到头朝下时髋离地 0.8 米，头才不插进地里）
-      const spin = smoothstep01(u);
-      const j = mixJoints(full(poses.tuck), full({ ...poses.dash, ground: 1 }), smoothstep01(win(u, 0.8, 1)));
-      const low = bump(u, 0, 1);
-      return { ...placePose(j, [loc[0], loc[1], loc[2] + 0.05 * low], yaw), pitch: -360 * spin, squash: lerp(1, 0.62, low), ground: u > 0.92 ? 1 : 0 };
+      // 前滚翻（跑跳.ts 的 landRoll 30 帧）压到这一段的长度里，路线照轨上的
+      const m = moveOf(l, 'roll', () => landRoll(0, { height: h }));
+      const p = applyMove(placePose(poses.tense, loc, yaw), m, u * m.end);
+      return onGround({ ...p, loc, yaw }, loc[2], h, true);
     }
     case 'skid': {
-      // 接：人物动作：急刹（身子后仰、前脚蹬出去滑，手按地）
-      const j = full({ pitch: 18, headPitch: -6, legR: 62, kneeR: 12, legL: -20, kneeL: 70, armR: 30, armRRoll: -30, elbowR: 20, armL: -40, armLRoll: -20, elbowL: 10, twist: 10, squash: 0.92 });
-      return { ...placePose(mixJoints(j, full(poses.tense), smoothstep01(win(u, 0.7, 1))), loc, yaw) };
+      const m = moveOf(l, 'skid', () => skidStop(l.t0, { slide: T * 0.7, recover: Math.max(f(10), T * 0.6) }));
+      return onGround(applyMove(placePose(poses.tense, loc, yaw), m, t), loc[2], h);
     }
-    case 'stand':
-      return placePose(poses.tense, loc, yaw);
+    case 'fall':
+      return { ...placePose(full(airPoses.fall), loc, yaw), ground: 0 };
+    case 'stand': {
+      const p = onGround(placePose(poses.tense, loc, yaw), loc[2], h);
+      // 下一段是火箭跳：前 8 帧蹲下、杖指脚下
+      if (next?.act === 'air' && next.style === 'rocket' && t >= next.t0 - f(11)) {
+        return mixPose(p, rocketPose(tr, next, t, o), smoothstep01(win(t, next.t0 - f(11), next.t0 - f(7))));
+      }
+      return p;
+    }
   }
+};
+
+const legIndex = (tr: Track, t: number) => {
+  for (let i = tr.legs.length - 1; i >= 0; i--) if (t >= tr.legs[i]!.t0) return i;
+  return 0;
+};
+
+/** 两个姿势按权混（前倾、朝向取离后一个最近的那一圈，翻完跟头不倒着转回去） */
+export const mixPose = (a: FigurePose, b: FigurePose, w: number): FigurePose => {
+  if (w >= 1) return b;
+  const a2 = { ...a, pitch: nearAngle(b.pitch, a.pitch), yaw: nearAngle(b.yaw ?? 0, a.yaw ?? 0) };
+  return { ...b, ...mixJoints(a2, b, w), loc: lerpV(a.loc, b.loc, w) };
 };
 
 /** 轨上 t 这一刻的姿势（站着那几段由各段自己给，这里给一个绷着的站姿） */
 export const moverPose = (tr: Track, t: number, o: MoverOpts = {}): FigurePose => {
-  const p = moverPoseRaw(tr, t, o);
-  return o.wholeLegs ? wholeLegs(p) : p;
-};
-/** 追兵的状态函数套一层 wholeLegs（戏里 beat.huangPan、beat.liuXinzhong 用） */
-export const pursuer = <S extends { pose: FigurePose }>(f: (t: number) => S) => (t: number): S => {
-  const st = f(t);
-  return { ...st, pose: wholeLegs(st.pose) };
+  const i = legIndex(tr, t);
+  const cur = legPose(tr, i, t, o);
+  const l = tr.legs[i]!;
+  if (i === 0 || t - l.t0 >= BLEND) return cur;
+  return mixPose(legPose(tr, i - 1, t, o), cur, smoothstep01((t - l.t0) / BLEND));
 };

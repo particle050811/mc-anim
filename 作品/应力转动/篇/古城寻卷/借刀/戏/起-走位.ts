@@ -9,8 +9,12 @@ import { dist3, lerpV, yawToward } from '../动作/关键帧.ts';
 
 /** 在干什么：run 跑、air 腾空、flip 空翻、land 落地缓冲、roll 地上翻滚、skid 刹（滑）、stand 站、fall 直落、crash 撞墙（肩顶着往前） */
 export type Act = 'run' | 'air' | 'flip' | 'land' | 'roll' | 'skid' | 'stand' | 'fall' | 'crash';
+/** 怎么做：land 段 hero 超级英雄落地、soft 轻落（卸力浅一半），不给 = 屈膝卸力；air 段 rocket 火箭跳（刘心忠，炸在这段起点） */
+export type Style = 'hero' | 'soft' | 'rocket';
 /** 一段：[t0, t1] 里脚底在 at(t)；yaw 不给就顺着水平速度 */
-export type Leg = { t0: number; t1: number; act: Act; at: (t: number) => V3; yaw?: number | ((t: number) => number) };
+export type Leg = { t0: number; t1: number; act: Act; at: (t: number) => V3; yaw?: number | ((t: number) => number); style?: Style };
+/** 给一段标上做法（见 Style） */
+export const styled = <L extends Leg>(l: L, style: Style): L => ({ ...l, style });
 
 export const G = 32;
 const RAMP = 3 / 60;
@@ -111,13 +115,13 @@ export const track = (legs: readonly Leg[]) => {
     }
     return 0;
   };
-  // 步态周期数：跑的那几段按 ∫步频 dt 累计（240 格一秒，模块加载时算一遍）
+  // 步态周期数：跑、撞墙（腿照跑）的那几段按 ∫步频 dt 累计（240 格一秒，模块加载时算一遍）
   const tStart = legs[0].t0, tEnd = legs[legs.length - 1].t1;
   const n = Math.max(1, Math.ceil((tEnd - tStart) * 240));
   const cyc = new Float64Array(n + 1);
   for (let i = 1; i <= n; i++) {
     const t = tStart + (i - 0.5) / 240;
-    cyc[i] = cyc[i - 1] + (legAt(t).act === 'run' ? runCadence(hSpeed(t)) / 240 : 0);
+    cyc[i] = cyc[i - 1] + (legAt(t).act === 'run' || legAt(t).act === 'crash' ? runCadence(hSpeed(t)) / 240 : 0);
   }
   const cycles = (t: number) => {
     const x = clamp((t - tStart) * 240, 0, n);
@@ -135,3 +139,25 @@ export type Track = ReturnType<typeof track>;
 
 /** 段落地时刻往前 sec 秒（垫羊毛：古城戏.ts 的 PLACE_BEFORE 0.22 秒，快的跳压到 0.16） */
 export const woolBefore = (land: number, sec = 0.18) => land - sec;
+
+/**
+ * 疾跑落脚（给 env 的 steps：踩地的碎渣、浅坑、脚步声）：轨上跑、撞墙的那几段，周期数每过半个整数落一脚（疾跑.ts：整数右脚、加 0.5 左脚），
+ * 脚落在髋前 0.26 米、偏开 0.12 米。phase0 同 moverPose 给的步态起点
+ */
+export const footfalls = (tr: Track, phase0: number, from: number, to: number): { t: number; at: V3; dir: V3 }[] => {
+  const out: { t: number; at: V3; dir: V3 }[] = [];
+  const dt = 1 / 240;
+  for (let t = Math.max(from, tr.start); t < Math.min(to, tr.end); t += dt) {
+    const act = tr.legAt(t).act;
+    if (act !== 'run' && act !== 'crash') continue;
+    const c0 = 2 * (phase0 + tr.cycles(t)), c1 = 2 * (phase0 + tr.cycles(t + dt));
+    if (Math.floor(c1) === Math.floor(c0)) continue;
+    const right = Math.floor(c1) % 2 === 0;
+    const yaw = (tr.yaw(t) * Math.PI) / 180;
+    const fwd: V3 = [-Math.sin(yaw), Math.cos(yaw), 0];
+    const side = right ? 0.12 : -0.12;
+    const p = tr.at(t);
+    out.push({ t, at: [p[0] + fwd[0] * 0.26 + Math.cos(yaw) * side, p[1] + fwd[1] * 0.26 + Math.sin(yaw) * side, p[2]], dir: fwd });
+  }
+  return out;
+};

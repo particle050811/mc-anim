@@ -11,7 +11,10 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
-import { drawBowPose } from '../../../../角色/追兵姿势.ts';
+import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
+import { onGround } from '@库/角色/着地.ts';
+import { airPoses, jumpTakeoff, landAbsorb, landHero } from '../动作/跑跳.ts';
+import { applyMove, f, settles } from '../动作/招式.ts';
 import { add3, bump, dist3, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid, spots } from '../地点.ts';
@@ -20,8 +23,8 @@ import { flyHoming } from '@库/特效/追踪弹道.ts';
 import type { Beat, BlockPos, HuangPanState, LiuState } from './类型.ts';
 import { wallFeet } from './01-古城无声.ts';
 import { bowTip, firstShot } from './风矢.ts';
-import { hold, leap, sprint, track } from './起-走位.ts';
-import { moverPose, pursuer } from './起-姿势.ts';
+import { footfalls, hold, leap, sprint, styled, track } from './起-走位.ts';
+import { moverPose } from './起-姿势.ts';
 
 const key = '6-追兵落城';
 const hpLand = G4(-709.5, -50, 239.5);
@@ -87,6 +90,9 @@ export const aim = { yaw: aimYaw, pitch: aimPitch };
 
 // ---------- 黄叛 ----------
 const hpYawLand = 25;
+const heroMove = landHero(HP_LAND);
+const takeoffMove = jumpTakeoff(hpJump.t0 - f(8));
+const beamLand = landAbsorb(hpJump.land, { depth: 1.2 });
 const shriekerYaw = nearAngle(hpYawLand, yawFromTo(hpLand, cellMid(shrieker)));
 const beamYaw = nearAngle(hpYawLand, yawFromTo(hpLand, beamFeet));
 export const huangPanAt = (t: number): HuangPanState => {
@@ -97,32 +103,35 @@ export const huangPanAt = (t: number): HuangPanState => {
     return { pose: { ...placePose({ ...poses.airSpread, legR: 6, kneeR: 8, legL: -4, kneeL: 10, armR: 150, armL: 155, armRRoll: -30, armLRoll: -30 }, p, hpYawLand), headPitch: -45, ground: 0 }, hidden: p[2] > ceilingZ };
   }
   if (t < times.hpCrouch) {
-    // 超级英雄落地：单膝砸进坑里、手按地，蹲着不动到 2.4（镜头不在他身上），站起来、扫一眼尖啸体（不屑）、抬头看门框
-    const rise = smoothstep01(win(t, times.hpRise, times.hpRise + 0.5));
-    const j = mixJoints(full(poses.heroLand), full(poses.tense), rise);
+    // 超级英雄落地（跑跳.ts 的 landHero：三点着地、头猛地抬起），蹲着不动到 2.4（镜头不在他身上），再按招式的后半段站起来；扫一眼尖啸体（不屑）、抬头看门框
+    const s = t < times.hpRise ? Math.min(t, HP_LAND + f(40)) : HP_LAND + f(40) + (t - times.hpRise);
+    const hero = onGround(applyMove(placePose(poses.tense, hpPit, hpYawLand), heroMove, s), hpPit[2], 1.875, settles(heroMove, s));
     const scoff = bump(t, times.hpScoff, times.hpScoff + 0.5);
     const up = smoothstep01(win(t, times.hpLookUp, times.hpLookUp + 0.2));
+    const look = smoothstep01(win(t, times.hpRise + 0.2, times.hpRise + 0.5));
     const headYaw = lerp((shriekerYaw - hpYawLand) * scoff, beamYaw - hpYawLand, up);
-    // 接：人物动作：落地砸坑（脚下一沉、反冲抖一下）、嗤笑（肩一耸、头一偏）
-    return { pose: { ...placePose(j, hpPit, hpYawLand), headYaw: Math.max(-70, Math.min(70, headYaw)), headPitch: lerp(j.headPitch + 6 * scoff, 42, up), twist: 10 * scoff } };
+    // 接：人物动作：嗤笑（肩一耸、头一偏；脸上没有表情零件）
+    return { pose: { ...hero, headYaw: lerp(hero.headYaw ?? 0, Math.max(-70, Math.min(70, headYaw)), look), headPitch: lerp(hero.headPitch ?? 0, lerp(6 + 6 * scoff, 42, up), look), twist: (hero.twist ?? 0) + 10 * scoff } };
   }
-  if (t < times.hpJump) {
-    const k = smoothstep01(win(t, times.hpCrouch, times.hpJump));
+  if (t < hpJump.t0) {
+    // 起跳：压腿蓄力（跑跳.ts 的 jumpTakeoff 前头那一压放长到 0.2 秒），一蹬
+    const k = smoothstep01(win(t, times.hpCrouch, times.hpCrouch + 0.15));
     const yaw = lerp(hpYawLand, beamYaw, k);
-    return { pose: { ...placePose(poses.tense, hpPit, yaw), pitch: -24 * k, headPitch: 34, kneeR: 22 + 76 * k, kneeL: 18 + 76 * k, legR: 14 + 54 * k, legL: -6 + 44 * k, armR: 25 - 60 * k, armL: 20 - 60 * k } };
+    return { pose: onGround(applyMove(placePose(poses.tense, hpPit, yaw), takeoffMove, t), hpPit[2]) };
   }
   if (t < hpJump.land) {
+    // 腾空：蹬直 → 团身翻上去 → 伸腿落梁
     const u = win(t, hpJump.t0, hpJump.t1);
-    // 接：人物动作：蹬地高跳（蹬直 → 团身 → 伸腿落梁）
-    const j = mixJoints(full({ ...poses.dash, pitch: -10, ground: 0 }), full(poses.tuck), bump(u, 0.15, 1.05));
-    return { pose: { ...placePose(j, hpJump.at(t), lerp(beamYaw, nearAngle(beamYaw, aimYaw), smoothstep01(u))), ground: 0 } };
+    const yaw = lerp(beamYaw, nearAngle(beamYaw, aimYaw), smoothstep01(u));
+    const j = mixJoints(mixJoints(full(airPoses.spread), full(airPoses.tuck), bump(u, 0.12, 0.85)), full(airPoses.fall), smoothstep01(win(u, 0.75, 1)));
+    const p = applyMove({ ...placePose(j, hpJump.at(t), yaw), ground: 0 }, takeoffMove, t);
+    return { pose: { ...p, loc: hpJump.at(t), ground: 0 } };
   }
   const sinceBeam = t - hpJump.land;
   if (t < times.nock) {
-    // 蹲落在梁上，站起来往西望
-    const land = 1 - smoothstep01(win(sinceBeam, 0.1, 0.45));
-    const j = mixJoints(full(poses.tense), full(poses.heroLand), land * 0.75);
-    return { pose: { ...placePose(j, beamFeet, nearAngle(beamYaw, aimYaw)), headPitch: lerp(j.headPitch, aimPitch, smoothstep01(win(sinceBeam, 0.3, 0.6))) }, hidden: t >= times.povIn && t < times.povOut };
+    // 落在梁上屈膝卸力，站起来往西望
+    const p = onGround(applyMove(placePose(poses.tense, beamFeet, nearAngle(beamYaw, aimYaw)), beamLand, t), beamFeet[2]);
+    return { pose: { ...p, headPitch: lerp(p.headPitch ?? 0, aimPitch, smoothstep01(win(sinceBeam, 0.3, 0.6))) }, hidden: t >= times.povIn && t < times.povOut };
   }
   // 搭箭、举弓、拉满（drawBowPose：原版 BOW_AND_ARROW 两臂平举往中间收）
   // 接：人物动作：咧嘴（表情）；拉弓背肌绷紧
@@ -135,9 +144,14 @@ export const huangPanAt = (t: number): HuangPanState => {
 const liuYaw = -30;
 // 跑到走廊北口（往广场那头），停下仰头看梁上的黄叛：下一段他从这里火箭跳追出去
 export const liuEnd = G4(-708.6, -50, 225.2);
-// 往北跑出走廊北口：绕开路上的感测体 (−708, −50, 237)、(−709, −50, 228) 和尖啸体 (−708, −50, 228)（都是半格高，踩上去腿插进去）
-const liuRun = sprint([liuLand, G4(-708.6, -50, 236.5), G4(-707.6, -50, 230.5), G4(-706.6, -50, 229.3), G4(-706.6, -50, 227.3), liuEnd], times.liuRun, { v: 20, v0: 0, v1: 0, ramp: 0.12, brake: 0.15 });
-const liuRunTrack = track([liuRun, hold(liuEnd, liuRun.t1, 99, 'stand', nearAngle(0, yawFromTo(liuEnd, beamFeet)))]);
+// 往北出走廊北口：落点往北 z 235～243 的走廊地面是 6-举锤砸穿 砸出来的坑（东一格西一格塌下去），先一跃 11 米过坑，落在感测体 (−707, −50, 233) 西边那格，
+//   再跑出去，绕开感测体 (−709, −50, 228) 和尖啸体 (−708, −50, 228)（都是半格高，踩上去腿插进去）；跃过 (−708, −50, 237) 那只时脚离它顶 0.2 米
+const liuHopTo = G4(-707.6, -50, 233.6);
+const liuHop = leap(liuLand, liuHopTo, times.liuRun, { T: 0.45 });
+const liuRun = sprint([liuHopTo, G4(-707.6, -50, 230.5), G4(-706.6, -50, 229.3), G4(-706.6, -50, 227.3), liuEnd], liuHop.t1 + 0.06, { v: 20, v0: 8, v1: 0, ramp: 0.1, brake: 0.15 });
+export const liuRunTrack = track([hold(liuLand, 0, liuHop.t0, 'stand', liuYaw), liuHop, styled(hold(liuHopTo, liuHop.t1, liuRun.t0, 'land'), 'soft'), liuRun, hold(liuEnd, liuRun.t1, 99, 'stand', nearAngle(0, yawFromTo(liuEnd, beamFeet)))]);
+const liuTakeoff = jumpTakeoff(liuHop.t0 - f(8));
+const liuLandMove = landAbsorb(liuDown, { depth: 0.6 });
 export const liuAt = (t: number): LiuState => {
   if (t < blastT) {
     const p: V3 = [liuLand[0], liuLand[1], liuZ(t)];
@@ -153,15 +167,17 @@ export const liuAt = (t: number): LiuState => {
     return { pose: { ...placePose(mixJoints(full(poses.castDown), full({ ...poses.airSpread, headPitch: -20 }), k), [liuLand[0], liuLand[1], z], liuYaw), ground: 0 } };
   }
   if (t < times.liuRun) {
-    // 落地按地，站起来，皱眉看着变暗的空气（头左右扫、抬头）
+    // 飘下来轻落（屈膝卸力浅一点），站起来，皱眉看着变暗的空气（头左右扫、抬头）
     const since = t - liuDown;
-    const rise = smoothstep01(win(since, 0.15, 0.45));
-    const j = mixJoints(full({ ...poses.heroLand, armR: 40, armL: 50 }), full(poses.tense), rise);
+    const p = onGround(applyMove(applyMove(placePose(poses.tense, liuLand, liuYaw), liuLandMove, t), liuTakeoff, t), liuLand[2], liuHeight);
     const scan = Math.sin((t - liuDown) * 3.2) * smoothstep01(win(since, 0.5, 0.8));
     const up = smoothstep01(win(t, times.hpJump - 0.05, times.hpJump + 0.25));
-    return { pose: { ...placePose(j, liuLand, liuYaw), headYaw: 40 * scan * (1 - up) + 30 * up, headPitch: lerp(j.headPitch + 12, 55, up) } };
+    return { pose: { ...p, headYaw: 40 * scan * (1 - up) + 30 * up, headPitch: lerp((p.headPitch ?? 0) + 12 * smoothstep01(win(since, 0.4, 0.7)), 55, up) } };
   }
-  if (t < liuRun.t1) return { pose: moverPose(liuRunTrack, t, { armRScale: 0.5, phase0: 0.4 }) };
+  if (t < liuRun.t1) {
+    const p = moverPose(liuRunTrack, t, { armRScale: 0.5, phase0: 0.4, height: liuHeight });
+    return { pose: t < liuHop.t0 + f(6) ? applyMove(p, liuTakeoff, t) : p };
+  }
   const look = smoothstep01(win(t, liuRun.t1, liuRun.t1 + 0.3));
   const j = full(poses.tense);
   const upPitch = (Math.atan2(beamFeet[2] + 1.5 - (liuEnd[2] + 1.6), Math.hypot(beamFeet[0] - liuEnd[0], beamFeet[1] - liuEnd[1])) * 180) / Math.PI;
@@ -192,8 +208,8 @@ const shot = {
 export const beat: Beat = {
   key,
   liYing: () => ({ pose: { ...placePose(poses.tense, liYingFar, nearAngle(0, yawFromTo(liYingFar, beamFeet))), headPitch: 4 }, blade: sheathed }),
-  huangPan: pursuer(huangPanAt),
-  liuXinzhong: pursuer(liuAt),
+  huangPan: huangPanAt,
+  liuXinzhong: liuAt,
   homingMortars: [{ paths: [brakeShell] }],
   shots: [
     // 井口：井底贴地仰拍（14 mm），洞顶那个洞里两个黑点砸下来、越来越大，前面先落碎石；落地前一瞬镜头往下甩
@@ -251,10 +267,16 @@ export const beat: Beat = {
     { t: liuDown, at: liuLand, kind: 'land', strength: 0.4, dir: [0, 0, -1] },
   ],
   breaks: [
-    // 落地砸碎地砖不冒烟（sphere 的烟尘是原版爆炸那团，人落地出它会把人盖住）；炮炸自己脚下那一下照爆炸出烟
+    // 落地砸碎地砖不冒烟（sphere 的烟尘是原版爆炸那团，人落地出它会把人盖住）
     //   一圈：前后左右 1.4 米各一个小球（脚底那格留着，人站在碎地中间）
     ...([[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const).map(([dx, dy], i) => ({ t: HP_LAND, kind: 'sphere' as const, center: add3(hpLand, [dx, dy, -0.3]), radius: 0.7, seed: 21 + i, smoke: 0, maxDebris: 4 })),
-    { t: blastT, kind: 'sphere', center: add3(blastAt, [0, 0, -0.4]), radius: 1.2, seed: 25, smoke: 0.6, maxDebris: 12 },
+    // 炮炸那一下的坑是爆炸自带的（打击.ts），不另记
+  ],
+  // 环境交互：黄叛砸进东院（碎渣一圈、尘浪、放射裂纹，脚底那格不炸）、蹬地起跳上梁；刘心忠跑出走廊的脚步
+  env: [
+    { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.0, seed: 121 },
+    { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, seed: 122 },
+    { kind: 'steps', t: liuRun.t0, steps: footfalls(liuRunTrack, 0.4, liuRun.t0, liuRun.t1), seed: 123 },
   ],
   pulses: [
     { t: sensorOn, sensor: sensorCell, source: hpLand },

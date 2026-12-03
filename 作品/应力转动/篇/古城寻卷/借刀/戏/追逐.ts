@@ -14,8 +14,8 @@ import { chargeBreaks, type ChargeLook, type ChargeRoute } from '../动作/开�
 import { dist3, yawFromTo } from '../动作/关键帧.ts';
 import { handoffB1 } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
-import type { BreakDef, HitEvent, HitStop } from './类型.ts';
-import { glide, hold, leap, sprint, track, type Leg } from './起-走位.ts';
+import type { BreakDef, EnvDef, HitEvent, HitStop } from './类型.ts';
+import { footfalls, glide, hold, leap, sprint, styled, track, type Leg } from './起-走位.ts';
 import { hpOnBeam } from './02-追兵落城.ts';
 
 // ---------- 停顿（画面秒）：6-风矢借道 里磕箭、撞广场西墙；6-破墙追击 里撞五根石柱、撞拱门 ----------
@@ -79,7 +79,11 @@ const hpGap = leap(platformEdge, roofLand, hpPlatform.t1, { T: 1.15 });
 const hpLand3 = hold(roofLand, hpGap.t1, hpGap.t1 + 0.05, 'land', yawFromTo(roofLand, P(-830, -45, 211.5)));
 const archFace = P(-833.4, -45, 211.5);
 const archOut = P(-841.3, -45, 211.5);
-const hpToArch = sprint([roofLand, archFace], hpLand3.t1, { v: 28, v0: 10, v1: 28 });
+// 墙顶 z 211 那一排 x −832～−830 三格只剩幽匿脉（底下是空的），跑到跟前一步跨过去（3.9 米，0.16 秒）
+const holeEast = P(-828.85, -45, 211.5), holeWest = P(-832.7, -45, 211.5);
+const hpToHole = sprint([roofLand, holeEast], hpLand3.t1, { v: 28, v0: 10, v1: 26 });
+const hpHole = leap(holeEast, holeWest, hpToHole.t1, { T: 0.16 });
+const hpToArch = sprint([holeWest, archFace], hpHole.t1, { v: 26, v0: 24, v1: 26 });
 // 拱门是墙顶上一座深色橡木门楼：脚底那一层是一根横木（x −840～−834），横木底下 x −839、−838、−836 是空的（通到墙肚子里的走廊），
 //   所以他是腾空一肩撞进去的（离地 0.7 米的一跃），不落在那几个洞上
 const hpArch = leap(archFace, archOut, hpToArch.t1, { T: 0.44, act: 'crash' });
@@ -102,7 +106,7 @@ const lastRun = (() => {
 /** 飞扑：起跳点 → handoffB1 打到的那一点（6-拆恼鬼 第 0.3 秒），重力 32 的抛物线；承组接的时候照这一条走 */
 const DIVE_T = handoffB1.huangPanImpact.story - handoffB1.huangPanTakeoff.story;
 export const hpDive = leap(takeoff, handoffB1.huangPanImpact.at, TAKEOFF_C, { T: DIVE_T });
-export const hpTrack = track([hpLeap1, hpLand1, hpPlaza, hpWall, hpHop, hpToP0, ...hpPillars, hpLeap2, hpLand2, hpPlatform, hpGap, hpLand3, hpToArch, hpArch, lastRun, hpDive]);
+export const hpTrack = track([hpLeap1, hpLand1, hpPlaza, hpWall, hpHop, hpToP0, ...hpPillars, hpLeap2, hpLand2, hpPlatform, hpGap, hpLand3, hpToHole, hpHole, hpToArch, hpArch, lastRun, hpDive]);
 
 /** 黄叛的几个时刻（追逐的钟） */
 export const hpTimes = {
@@ -164,32 +168,53 @@ export const chaseBreaks: BreakDef[] = [
   // 冲到起跳点那两米擦着墙顶 z 210 那排矮块（隔一格一块磨制深板岩），一路踢碎
   ...charge({ from: P(-853.4, -45, 210.95), to: takeoff, t0: lastRun.t1 - dist3(P(-853.4, -45, 210.95), takeoff) / hpTimes.lastRunSpeed, t1: lastRun.t1, radius: 0.6, height: 0.9 }, { seed: 48, push: [-1, 0, 0.2], smoke: 0.2, maxDebris: 3 }),
 ];
+/**
+ * 环境交互（追逐的钟，库/特效/环境交互计划.ts）：撞穿墙（碎块、尘往前喷，洞口一圈裂纹，震屏、扭曲）、落地（碎渣一圈、尘浪、放射裂纹）、
+ * 疾跑踩地（强者每步压一个带细裂纹的浅坑）。撞墙的身子中心取脚上 1.15 格、高 1.9（它自带的开路胶囊底不低过脚底 0.2，不碰脚下那层地板）
+ */
+export const chaseEnv: EnvDef[] = [
+  ...crashes.map((c): EnvDef => {
+    const a = c.leg.at(c.leg.t0), b = c.leg.at(c.leg.t1), d = dirOf(c.leg);
+    const n: V3 = [-d[0], -d[1], 0];
+    return { kind: 'wall', t: c.leg.t0, at: [a[0], a[1], a[2] + 1.15 + (c.up ?? 0) * 0.5], normal: n, velocity: [d[0] * c.v0, d[1] * c.v0, 0], width: 1, height: 1.9, penetrate: true, depth: dist3(a, b), seed: c.seed + 200 };
+  }),
+  { kind: 'landing', t: hpLeap1.t1, at: plazaLand, strength: 1.8, seed: 226 },
+  { kind: 'landing', t: hpLeap2.t1, at: platformLand, strength: 1.1, seed: 227 },
+  { kind: 'landing', t: hpGap.t1, at: roofLand, strength: 1.1, seed: 228 },
+];
+/** 黄叛的步态起点（周期数）：起-核对 扫过 0～1，0.2～0.25 这一档跑的那几段每一脚都踩在实地上（广场、石柱间、北墙顶有几个塌了的单格坑） */
+export const HP_PHASE = 0.225;
+/** 黄叛疾跑的落脚 */
+export const hpSteps = footfalls(hpTrack, HP_PHASE, 0, TAKEOFF_C);
+
 /** 停顿（追逐的钟）：撞墙那几下 */
 export const chaseStops: HitStop[] = chaseHits.filter((h) => h.hold).map((h) => ({ t: h.t, hold: h.hold! }));
 
 // ---------- 刘心忠：火箭跳 ----------
-// 每一跳：杖往脚下一指、一发迫击炮炸在脚边（0.06 秒后），借爆炸腾起；落地压一下（0.08～0.14 秒）再炸下一发。脚底：石柱顶 −36（第二根 −35.5）
+// 每一跳：杖往脚下一指、一发迫击炮炸在脚边（0.04 秒后），借爆炸腾起；落地压一下（0.08～0.14 秒）再炸下一发。脚底：石柱顶 −36（第二根 −35.5）
+// 爆炸自带炸坑（半径 1.4 格，打击.ts 的 explosionFx）：炸点离黄叛后来要跑、要落的地方至少 2 米，不然他踩进坑里——广场上两跳落在北半边、
+//   炮往北偏 0.6～0.8 米炸；高台、北墙顶两跳落在北沿（黄叛沿 z 211.5 跑）
 const liuEndPrev = P(-708.6, -50, 225.2);
-const hops: { to: V3; T: number; rest: number }[] = [
+const hops: { to: V3; T: number; rest: number; blast?: V3 }[] = [
   { to: P(-711.5, -50, 211.5), T: 0.62, rest: 0.09 },
-  { to: P(-738.5, -50, 214.5), T: 0.95, rest: 0.09 },
-  { to: P(-757.5, -36, 223.5), T: 1.3, rest: 0.1 }, // 越过广场西墙上第一根石柱顶
+  { to: P(-738.5, -50, 212.0), T: 0.95, rest: 0.09, blast: P(-711.5, -50, 210.7) },
+  { to: P(-757.5, -36, 223.5), T: 1.3, rest: 0.1, blast: P(-738.5, -50, 211.4) }, // 越过广场西墙上第一根石柱顶
   { to: P(-777.5, -36, 223.5), T: 0.62, rest: 0.12 }, // 柱顶上头 3～4 格就是洞顶，跳低一点
   { to: P(-798.5, -36, 224.5), T: 0.62, rest: 0.14 },
-  { to: P(-805.5, -45, 211.5), T: 0.95, rest: 0.1 }, // 先往上蹿一点，不擦第五根柱顶的边；落点西边那格 z 210 有块矮石
-  { to: P(-827.5, -45, 211.5), T: 0.92, rest: 0.1 }, // 越过豁口
+  { to: P(-803.5, -45, 208.6), T: 0.95, rest: 0.1 }, // 先往上蹿一点，不擦第五根柱顶的边；落在高台北边（黄叛落点 3.7 米外）
+  { to: P(-826.5, -45, 209.4), T: 0.92, rest: 0.1 }, // 越过豁口，落在北墙顶北沿
   { to: P(-853.0, -45, 211.7), T: 1.5, rest: 0.12 }, // 越过拱门
 ];
 /** 头一跳（追逐的钟）：黄叛一跳他就跟 */
 export const LIU_FIRST = HP_JUMP + 0.55;
 const liuLegs: Leg[] = [hold(liuEndPrev, 0, LIU_FIRST, 'stand', yawFromTo(liuEndPrev, hpOnBeam.feet))];
-const liuHops: { t: number; from: V3; land: number }[] = [];
+const liuHops: { t: number; from: V3; land: number; blast: V3 }[] = [];
 {
   let t = LIU_FIRST, from = liuEndPrev;
   for (const h of hops) {
-    const l = leap(from, h.to, t, { T: h.T });
+    const l = styled(leap(from, h.to, t, { T: h.T }), 'rocket');
     liuLegs.push(l);
-    liuHops.push({ t, from, land: l.t1 });
+    liuHops.push({ t, from, land: l.t1, blast: h.blast ?? from });
     liuLegs.push(hold(h.to, l.t1, l.t1 + h.rest, 'land', yawFromTo(from, h.to)));
     t = l.t1 + h.rest;
     from = h.to;
@@ -202,19 +227,19 @@ const liuWalk = glide(liuLastLand.at(liuLastLand.t1), liuEnd, liuLastLand.t1, 6,
 const faceArena = yawFromTo(liuEnd, handoffB1.liYing);
 export const liuTrack = track([...liuLegs, liuWalk, hold(liuEnd, liuWalk.t1, 99, 'stand', faceArena)]);
 export const liuTimes = { first: LIU_FIRST, hops: liuHops, walkEnd: liuWalk.t1 };
-/** 火箭跳那一下炸的炮（追逐的钟）：起跳那一刻炸在他脚边 */
-export const liuBlasts = liuHops.map((h, i) => ({ t: h.t, at: h.from, seed: 61 + i }));
+/** 火箭跳那一下炸的炮（追逐的钟）：起跳那一刻炸在他脚边（at 炸点，feet 他站的地方） */
+export const liuBlasts = liuHops.map((h, i) => ({ t: h.t, at: h.blast, feet: h.from, seed: 61 + i }));
 /**
- * 那一发炮的弹道（库/特效/追踪弹道.ts 的 flyHoming）：杖尖往脚边直打（离脚 1.3 格、30 格/秒，出膛就导引、撞地炸），
- * 起跳前 MORTAR_LEAD 秒出膛、正好在起跳那一刻落地。offset：段的动作秒 = 追逐的钟 − offset（6-风矢借道 是 0，6-破墙追击 是 A3END）
+ * 那一发炮的弹道（库/特效/追踪弹道.ts 的 flyHoming）：杖尖（脚上 1.3 格）往炸点直打（30 格/秒，出膛就导引、撞地炸），
+ * 起跳前飞完那一截出膛、正好在起跳那一刻落地。offset：段的动作秒 = 追逐的钟 − offset（6-风矢借道 是 0，6-破墙追击 是 A3END）
  */
-const MORTAR_LEAD = 1.2 / 30;
 export const liuMortarPaths = (offset: number, from: number, to: number): HomingPath[] =>
   liuBlasts
     .filter((b) => b.t >= from && b.t < to)
     .map((b) => {
-      const tip: V3 = [b.at[0], b.at[1], b.at[2] + 1.3];
-      return flyHoming({ from: tip, dir: [0, 0, -1], launchSec: b.t - offset - MORTAR_LEAD, target: () => [b.at[0], b.at[1], b.at[2] + 0.05], speed: 30, armSec: 0, proximity: 0.1, groundZ: b.at[2], maxSec: 0.5, seed: b.seed });
+      const tip: V3 = [b.feet[0], b.feet[1], b.feet[2] + 1.3];
+      const aim: V3 = [b.at[0], b.at[1], b.at[2] + 0.05];
+      return flyHoming({ from: tip, dir: [(aim[0] - tip[0]) / dist3(tip, aim), (aim[1] - tip[1]) / dist3(tip, aim), (aim[2] - tip[2]) / dist3(tip, aim)], launchSec: b.t - offset - dist3(tip, aim) / 30, target: () => aim, speed: 30, armSec: 0, proximity: 0.1, groundZ: b.at[2], maxSec: 0.5, seed: b.seed });
     });
 
 // ---------- 兼容旧 6-拆恼鬼、6-迫击炮（承组换掉以后删）：旧版两人刹在墙顶站着 ----------

@@ -1,6 +1,8 @@
 // 6-古城无声（起 1，8 秒，第三版）：城西，李樱一个人，快而无声。不说话。分镜见 剧本.md「6-古城无声」，下面写的是实际落的坐标和为什么。纯函数。
 // 路线（片场存档逐格量过，起-核对：脚下实心、身子两格空）：城西那排墙（z 206～214，顶面 y −46、脚底 −45，墙里外两层是羊毛和砖；墙顶 z 207、213 两排隔一格一个垛口）
-//   东段 D 上那座断了的木板桥（z 211，x −1018～−1010）→ 一跃 16 米过豁口落在 C 段东头（羊毛 [−1035, −45, 211]，旁边墙顶上两只感测体 (−1031, −45, 210)、(−1031, −44, 207)
+//   东段 D 墙顶的羊毛上一跃 12 米过断口（x −1009～−1001 是空的）落在断了的桥上（z 211：x −1014～−1011 灰羊毛、上面长着幽匿脉，−1018～−1015 木板铺青地毯；
+//   原版 1.20 脚步的振动按托着人的那一格算，羊毛、地毯都压振动，桥边垛口上的感测体 (−1014, −44, 213) 听不见；断口东头那块幽匿块他跳过去不踩）
+//   → 一跃 16 米过豁口落在 C 段东头（羊毛 [−1035, −45, 211]，旁边墙顶上两只感测体 (−1031, −45, 210)、(−1031, −44, 207)
 //   在 4～6 格里，纹丝不动：全片「羊毛 = 无声」的交代）→ 顺势滚下羊毛、沿 C 段 z 212 疾跑 → 跳到 B 段（羊毛 [−1064, −45, 212]，四周四只感测体都在 8 格内）一点就走
 //   → 前空翻 22 米落在 A 段（羊毛 [−1086, −45, 212]）→ 朝北一跃 17 米越过街和南墙，落进兵营 #210 那间没顶的屋子，羊毛 [−1088, −47, 195] 就在箱子西面。
 // 开箱前先往箱子和感测体 (−1092, −47, 191) 的连线上再垫一块羊毛 [−1090, −47, 193]（原版 OCCLUDES_VIBRATION_SIGNALS：开箱的 container_open 振动被它挡住；
@@ -15,7 +17,7 @@ import { add3, bump, lerpV, nearAngle, norm3, scale3, win, yawToward } from '../
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
 import type { Beat, BlockPos, LiYingState } from './类型.ts';
-import { glide, hold, leap, sprint, track, woolBefore } from './起-走位.ts';
+import { glide, hold, leap, sprint, styled, track, woolBefore } from './起-走位.ts';
 import { moverPose } from './起-姿势.ts';
 
 const { chestId } = spots.barracks;
@@ -35,20 +37,23 @@ export const shieldWool: BlockPos = [-1090, -47, 193];
 const standFeet = feetOnWool(standWool);
 
 // ---------- 走位（段内秒） ----------
+/** 他从画面右边进来那一刻（之前在画外） */
 const ENTER = 0.3;
-const run1 = sprint([gz(-1009.5, -45, 211.5), gz(-1018.3, -45, 211.5)], ENTER, { v: 35, v0: 35 });
+// 过断口：从 D 段墙顶羊毛 (−999, −46, 211) 上起跳，飞进画面落在桥东头的羊毛上，不停接着跑
+const jump0 = leap(gz(-998.3, -45, 211.5), gz(-1011.4, -45, 211.5), 0.15, { vh: 35 });
+const run1 = sprint([gz(-1011.4, -45, 211.5), gz(-1017.9, -45, 211.5)], jump0.t1, { v: 35, v0: 35 });
 const jumpGap = leap(run1.at(run1.t1), feetOnWool(woolC), run1.t1, { vh: 35 });
 const landC = hold(feetOnWool(woolC), jumpGap.land, jumpGap.land + 0.06, 'land', yawToward(-1, 0));
-// 滚下羊毛（落差 1 格）往西 6 米，22 → 13 米/秒
-const rollC = glide(feetOnWool(woolC), gz(-1040.2, -45, 212.3), landC.t1, 22, 'roll', 13, yawToward(-1, -0.1));
+// 滚下羊毛（落差 1 格）往西 6 米，22 → 13 米/秒：先往西南滚到羊毛西南角、从那儿翻下墙顶 z 212 那一排（羊毛西边 z 211 那格 (−1036, −46) 是空的）
+const rollC = sprint([feetOnWool(woolC), gz(-1034.95, -44, 212.0), gz(-1036.2, -45, 212.35), gz(-1040.2, -45, 212.3)], landC.t1, { v: 22, v0: 22, v1: 13, ramp: 0.01, brake: 0.24, act: 'roll' });
 const runC = sprint([gz(-1040.2, -45, 212.3), gz(-1049.6, -45, 212.5)], rollC.t1, { v: 36, v0: 13, ramp: 0.08 });
 const jumpB = leap(runC.at(runC.t1), feetOnWool(woolB), runC.t1, { vh: 36 });
-const touchB = hold(feetOnWool(woolB), jumpB.land, jumpB.land + 0.07, 'land', yawToward(-1, 0));
+const touchB = styled(hold(feetOnWool(woolB), jumpB.land, jumpB.land + 0.07, 'land', yawToward(-1, 0)), 'soft');
 const flipA = leap(feetOnWool(woolB), feetOnWool(woolA), touchB.t1, { vh: 36, act: 'flip', yaw: yawToward(-1, 0) });
 const landA = hold(feetOnWool(woolA), flipA.land, flipA.land + 0.09, 'land', yawToward(-1, 0));
 const jumpRoom = leap(feetOnWool(woolA), standFeet, landA.t1, { vh: 30 });
 const landRoom = hold(standFeet, jumpRoom.land, jumpRoom.land + 0.12, 'land');
-const liTrack = track([run1, jumpGap, landC, rollC, runC, jumpB, touchB, flipA, landA, jumpRoom, landRoom]);
+export const liTrack = track([jump0, run1, jumpGap, landC, rollC, runC, jumpB, touchB, flipA, landA, jumpRoom, landRoom]);
 /** 落进屋子以后：刹住、转身朝东对着箱子 */
 const settle = { t0: landRoom.t1, t1: landRoom.t1 + 0.32 };
 
@@ -79,11 +84,11 @@ const faceEastWall = nearAngle(yawToward(1, 0), yawToward(1, -0.11));
 
 // ---------- 李樱 ----------
 export const liYingAt = (t: number): LiYingState => {
-  if (t < ENTER) return { pose: placePose(poses.dash, run1.at(ENTER), yawToward(-1, 0)), blade: sheathed, hidden: true };
+  if (t < jump0.t0) return { pose: placePose(poses.tense, jump0.at(jump0.t0), yawToward(-1, 0)), blade: sheathed, hidden: true };
   if (t < landRoom.t1) {
     const l = liTrack.legAt(t);
-    // 落地前垫羊毛：右手往脚下一挥（flightPose 的 place）
-    const pose = moverPose(liTrack, t, { place: l.act === 'air' || l.act === 'flip', landLen: 0.2, phase0: 0.15 });
+    // 落地前垫羊毛：右手往脚下一挥（落在桥上那一下脚下本来就是羊毛，不垫）
+    const pose = moverPose(liTrack, t, { place: (l.act === 'air' || l.act === 'flip') && l !== jump0, phase0: 0.15 });
     return { pose, blade: sheathed, afterimage: l.act === 'run' || l.act === 'air' || l.act === 'flip' };
   }
   // 屋里：刹住转身（脚下羊毛），左手往身后连线上甩一块羊毛，蹲下开箱
@@ -145,8 +150,9 @@ export const beat: Beat = {
   liuXinzhong: () => ({ pose: placePose(poses.rest, G4(-709.5, -50, 239.5)), hidden: true }),
   shots: [
     // 城：南边大街上离地 2.4 米仰拍那排墙（离他跑的那条线 9 米；再低就被桥南边的垛口、桥墩挡），先是古城的尺度（洞顶、墙、断桥），黑影从右边桥上冲进来、一跃过豁口，镜头跟着往左甩
+    //   机位慢慢升 1.4 米（他跑过桥边那只感测体时视线从它头上过去，头不被挡）
     { name: '城', t0: shotT.city[0], t1: shotT.city[1], cam: (t) => {
-      const pos = gz(-1014.0, -44.8, 219.0);
+      const pos = gz(-1014.0, lerp(-44.8, -43.4, smoothstep01(win(t, 0, 0.62))), 219.0);
       const idle = gz(-1013.0, -41.6, 211.0);
       const follow = smoothstep01(win(t, ENTER - 0.08, ENTER + 0.12));
       const tgt = lerpV(idle, add3(liChest(Math.max(ENTER, t + 0.06)), [0, 0, 0.3]), follow) as V3;

@@ -11,19 +11,24 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
-import { drawBowPose } from '../../../../角色/追兵姿势.ts';
+import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { add3, bump, dist3, lerpV, mixJoints, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawToward } from '../动作/关键帧.ts';
-import { blade, full, placePose, poses, sheathed, slashRising, type BladeAim } from '../动作/姿势库.ts';
+import { full, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
+import { aimTrack, applyMove, f, move, type Move } from '../动作/招式.ts';
+import { sheathe as sheatheLib } from '../动作/招式-李樱.ts';
+import { jumpTakeoff } from '../动作/跑跳.ts';
+import { onGround } from '@库/角色/着地.ts';
+import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import { wallFeet } from './01-古城无声.ts';
 import { fanSpinStart, hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
 import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, chaseBreaks, chaseHits, hpTimes, hpTrack, liuMortarPaths, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
+import { A3END, chaseBreaks, chaseEnv, chaseHits, hpSteps, hpTimes, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
 import { firstShot } from './风矢.ts';
-import type { ArrowState, Beat, BlockPos, HuangPanState, LiuState, LiYingState } from './类型.ts';
-import { hold, leap, sprint, track } from './起-走位.ts';
-import { moverPose, pursuer } from './起-姿势.ts';
+import type { ArrowState, Beat, BlockPos, EnvDef, HuangPanState, LiuState, LiYingState } from './类型.ts';
+import { hold, leap, sprint, styled, track } from './起-走位.ts';
+import { moverPose } from './起-姿势.ts';
 
 const key = '6-风矢借道';
 const liFeet = wallFeet;
@@ -34,67 +39,91 @@ const liLeft: V3 = [-dH[1], dH[0], 0];
 const liRight: V3 = [dH[1], -dH[0], 0];
 /** 他身上的一点（前、右、上，米）→ 场景坐标 */
 const onBody = ([f, r, u]: readonly [number, number, number]): V3 => add3(add3(liFeet, [0, 0, u]), add3(scale3(dH, f), scale3(liRight, r)));
-// 磕箭那一帧（上撩碰上那一刻）刀根、刀尖在他身上的位置：照 借刀/画面.tsx 的 bladeAtFor（handMatrix × bladeInHand，刀光拖尾的根、尖两点）算的，
-//   招式关键帧都挂在 hitT 上，这两点相对他不变；换了上撩的姿势要重算。碰点取刀身离刀根 45% 那一点（剧本：刀刃在身前一米接住箭尖）
-const bladeRoot = onBody([0.811, 0.424, 1.47]);
-const bladeTip = onBody([1.665, 0.512, 1.88]);
+// 磕箭那一帧（上撩碰上那一刻）刀根、刀尖在他身上的位置：照 库/特效/拔刀剑剑技/刀位.ts 的 bladePoints（handMatrix × bladeInHand，刀光拖尾的根、尖两点）
+//   离线算的（刀位.ts 引 three，戏里不能引），招式关键帧都挂在 hitT 上，这几点相对他不变；换了上撩的姿势要重算。碰点取刀身离刀根 45% 那一点
+//   （剧本：刀刃在身前一米接住箭尖）。斩击弧用同一把刀的刀尖：hitT 前 2 帧（左下）、hitT、后 1 帧（右上）三点
+const bladeRoot = onBody([0.802, 0.425, 1.46]);
+const bladeTip = onBody([1.725, 0.589, 1.575]);
+const arcTips = [onBody([0.799, -0.885, 0.456]), bladeTip, onBody([0.689, 1.042, 2.484])] as const;
 const contact = lerpV(bladeRoot, bladeTip, 0.45) as V3;
 const arrowDir = norm3(sub3(contact, nockedTip));
 const release = firstShot.release - storyAt(key, 0);
 const hitT = release + dist3(nockedTip, contact) / firstShot.speed;
 // 挑飞：箭由画面按 交锋.ts 画（弹飞速度 = 来箭速度 × 0.35、重力 20、按故事秒飞，打击停顿里照飞）。要它 52 米/秒挑上去，
-//   arrowVel 只好给 52 / 0.35 的大小（方向照真的来箭；HitEvent 没有弹飞速度的字段）。瞄 (−1094.5, −29.9, 195.6)，
-//   起-核对 按这条弹道逐 1/600 秒找头一块实心：0.323 秒扎进屋子西头上方那块垂岩的东沿（格 (−1095, −31, 195)），离屋里感测体 16 格，原版听不见
+//   arrowVel 只好给 52 / 0.35 的大小（方向照真的来箭；HitEvent 没有弹飞速度的字段）。瞄 (−1095.5, −29.9, 195.6)，
+//   起-核对 按这条弹道逐 1/600 秒找头一块实心：0.340 秒扎进屋子西头上方那块垂岩（格 (−1096, −31, 195)，离东沿一格），离屋里感测体 17 格，原版听不见
 const DEFLECT_V = 52;
-const deflectAim = norm3(sub3(G4(-1094.5, -29.9, 195.6), contact));
-const ceilingHit = G4(-1094.48, -30.98, 195.6);
-const ceilingT = hitT + 0.323 - PARRY_HOLD;
+const deflectAim = norm3(sub3(G4(-1095.5, -29.9, 195.6), contact));
+const ceilingHit = G4(-1095.56, -30.99, 195.6);
+const ceilingT = hitT + 0.34 - PARRY_HOLD;
 const deflectDir = norm3(sub3(ceilingHit, contact));
 
 // ---------- 李樱 ----------
-const cut = slashRising(0);
-const cutT0 = hitT - cut.contact;
-const cutMove = slashRising(cutT0);
+// 居合上撩（拔刀即撩，逆袈裟）：iaiReady 压腰按刀，箭到前 12 帧再压（同 招式-李樱.ts 的 iaiSlash 那一压），前 4 帧刀从左腰出鞘、刀尖从左下往右上撩
+//   （刀身方向 120° → 345°，5 帧，线性；低的那一截刀尖往左偏 40～60°，不扫到脚下的地），箭到那一帧刀尖朝前上 20°；身子照 deflectUp 撩到顶的样子，残心 14 帧。
+//   招式库的 iaiSlash 是横扫、deflectUp 是刀已出鞘的上挑，这里是两样拼的
+const DRAW = f(4);
+const STRIKE = f(5);
+const liCut = (hit: number): Move => {
+  const [t0, draw, done] = [hit - f(12), hit - DRAW, hit - DRAW + STRIKE];
+  const aim = aimTrack([[draw, 120, -40], [hit - f(2), 215, -62, 0], [hit, 290, 10, 0], [done, 345, 35, 0], [done + f(14), 348, 36]]);
+  return move({
+    name: '居合上撩', t0,
+    keys: [
+      { t: t0, pose: { ...poses.iaiReady }, ease: 'out' },
+      { t: draw, pose: { ...poses.iaiReady, pitch: -28, twist: 36, armR: 18, armRRoll: 52, elbowR: 78, headYaw: -30, legR: 54, kneeR: 82 }, ease: 'inOut' },
+      { t: done, pose: { pitch: -2, twist: -12, armR: 132, armRRoll: -12, armRYaw: 0, elbowR: 16, armL: -30, armLRoll: -30, elbowL: 30, headYaw: 6, headPitch: 18, legR: 66, kneeR: 70, legL: -36, kneeL: 22 }, ease: 'linear' },
+      { t: done + f(14), pose: { armR: 138, twist: -16, headPitch: 24 }, ease: 'out' },
+    ],
+    hits: [hit], cancel: done + f(10), end: done + f(14),
+    blade: (t) => (t < draw ? sheathed : { drawn: true, ...aim(t) }),
+  });
+};
 const iaiT = release + 0.2; // 看见那一点光就压腰按刀
-const flick = { t0: cutMove.end + 0.45, t1: cutMove.end + 0.62 }; // 甩刀
-const sheathe = { t0: flick.t1 + 0.08, click: flick.t1 + 0.32 }; // 收刀：刀尖找鞘口，咔
-const smirkT = sheathe.click + 0.05;
+const cutMove = liCut(hitT);
+const cutDraw = hitT - DRAW;
+const cutDone = cutDraw + STRIKE;
+// 收刀：望着箭扎进垂岩 0.3 秒，招式库 sheathe（血振、横到左腰、送进鞘，第 22 帧咔）
+const sheatheMove = sheatheLib(cutMove.end + 0.3);
+const click = sheatheMove.hits[1]!;
+const smirkT = click + 0.05;
 const outWool: BlockPos = [-1080, -51, 196];
 const outFeet = feetOnWool(outWool);
-const leapOff = leap(liFeet, outFeet, sheathe.click + 0.25, { T: 0.55 });
-const liRun = sprint([outFeet, G4(-1066.5, -50, 197.5)], leapOff.t1 + 0.08, { v: 38, ramp: 0.06 });
-const liTrack = track([hold(liFeet, 0, leapOff.t0, 'stand', toShooter), leapOff, hold(outFeet, leapOff.t1, leapOff.t1 + 0.08, 'land'), liRun]);
+const leapOff = leap(liFeet, outFeet, click + 0.25, { T: 0.55 });
+const liTakeoff = jumpTakeoff(leapOff.t0 - f(8));
+// 墙外地面脚底 −51（羊毛垫在地上，站上去 −50）：从羊毛上一步跨下去，沿 z 198.5 往东（这一排地面平，没有凸起的格；这几下都在画外）
+const liStepOff = leap(outFeet, G4(-1076.5, -51, 197.6), leapOff.t1 + 0.08, { vh: 34 });
+const liRun = sprint([G4(-1076.5, -51, 197.6), G4(-1073.5, -51, 198.5), G4(-1066.5, -51, 198.5)], liStepOff.t1, { v: 38, v0: 30, ramp: 0.06 });
+export const liTrack = track([hold(liFeet, 0, leapOff.t0, 'stand', toShooter), leapOff, styled(hold(outFeet, leapOff.t1, leapOff.t1 + 0.08, 'land'), 'soft'), liStepOff, liRun]);
 const LI_GONE = liRun.t1;
-const liKeys = poseTrack([
-  { t: 0, pose: { ...poses.tense, headPitch: 6 } },
-  { t: iaiT, pose: { ...poses.tense, headPitch: 6 } },
-  { t: cutT0, pose: { ...poses.iaiReady }, ease: 'out' },
-  ...cutMove.keys,
-  { t: flick.t0, pose: { twist: -20, armR: 120, armRRoll: -20, elbowR: 10, pitch: 0, legR: 30, kneeR: 40, legL: -18, kneeL: 22 }, ease: 'inOut' },
-  { t: flick.t1, pose: { twist: 10, armR: 40, armRRoll: 30, elbowR: 6, pitch: -10, legR: 20, kneeR: 30 }, ease: 'snap' },
-  { t: sheathe.click - 0.12, pose: { twist: 26, armR: 12, armRRoll: 52, elbowR: 74, armL: 18, armLRoll: 20, elbowL: 60, pitch: -8, legR: 16, kneeR: 22, legL: -8, kneeL: 18 }, ease: 'inOut' },
-  { t: sheathe.click, pose: { twist: 20, armR: 18, armRRoll: 46, elbowR: 62, pitch: -6 }, ease: 'snap' },
-  { t: leapOff.t0 - 0.12, pose: { ...poses.tense, pitch: -16, kneeR: 50, kneeL: 46, legR: 34, legL: 22 }, ease: 'inOut' },
-  { t: leapOff.t0, pose: { ...poses.dash, pitch: -28 }, ease: 'in' },
-]);
 const bladeAt = (t: number): BladeAim => {
-  if (t < cutT0) return sheathed;
-  if (t < cutMove.end) return cutMove.blade!(t);
-  if (t < flick.t1) return { drawn: true, angle: lerp(20, 150, smoothstep01(win(t, flick.t0, flick.t1))), side: lerp(36, 10, smoothstep01(win(t, flick.t0, flick.t1))) };
-  if (t < sheathe.click) return { drawn: true, angle: lerp(150, 200, smoothstep01(win(t, sheathe.t0, sheathe.click))), side: lerp(10, -30, smoothstep01(win(t, sheathe.t0, sheathe.click))) };
-  return sheathed;
+  if (t < sheatheMove.t0) return cutMove.blade!(t);
+  // 残心那一刀的方向接到 sheathe 起手（它从横扫完的 272°、100° 起），头 5 帧混过去
+  const lib = sheatheMove.blade!(t);
+  if (!lib.drawn) return lib;
+  const k = smoothstep01(win(t, sheatheMove.t0, sheatheMove.t0 + f(5)));
+  const hold = cutMove.blade!(cutMove.end);
+  return { drawn: true, angle: lerp(hold.angle, lib.angle, k), side: lerp(hold.side, lib.side, k) };
 };
 const eastYaw = nearAngle(toShooter, yawToward(1, 0));
+const liStand = (t: number) => {
+  // 站着望东 → 压腰按刀 → 居合上撩 → 残心 → 收刀
+  const ready = smoothstep01(win(t, iaiT, iaiT + 0.25));
+  const base = placePose(mixJoints(full({ ...poses.tense, headPitch: 6 }), full(poses.iaiReady), ready), liFeet, toShooter);
+  return applyMove(applyMove(base, cutMove, t), sheatheMove, t);
+};
 export const liYingAt = (t: number): LiYingState => {
   if (t < leapOff.t0) {
-    // 收完刀望一眼东边，嘴角一挑
-    // 接：人物动作：嘴角一挑（表情）；收刀那一下「咔」的刀镡碰鞘口
-    const look = smoothstep01(win(t, sheathe.click - 0.05, smirkT + 0.15));
-    const pose = placePose(liKeys(t), liFeet, lerp(toShooter, eastYaw, look));
-    return { pose: { ...pose, headPitch: (pose.headPitch ?? 0) + 4 * look }, blade: bladeAt(t), trail: [{ start: cutT0 + cut.contact - 0.08, end: cutMove.end }] };
+    // 收完刀望一眼东边，嘴角一挑；跳之前一压一蹬（jumpTakeoff）
+    // 接：人物动作：嘴角一挑（表情）
+    const look = smoothstep01(win(t, click - 0.05, smirkT + 0.15));
+    const p = applyMove(liStand(t), liTakeoff, t);
+    const pose = onGround({ ...p, yaw: lerp(toShooter, eastYaw, look), headPitch: (p.headPitch ?? 0) + 4 * look }, liFeet[2]);
+    return { pose, blade: bladeAt(t), trail: [{ start: hitT - 0.08, end: cutDone + f(12) }] };
   }
   // 跃下东墙，落地前往脚下甩一块羊毛，往东跑（不逃，迎上去）
-  return { pose: moverPose(liTrack, t, { place: true, phase0: 0.2 }), blade: sheathed, afterimage: t > leapOff.t0 + 0.05, hidden: t >= LI_GONE };
+  const p = moverPose(liTrack, t, { place: true, phase0: 0.2 });
+  return { pose: t < leapOff.t0 + f(6) ? applyMove(p, liTakeoff, t) : p, blade: sheathed, afterimage: t > leapOff.t0 + 0.05, hidden: t >= LI_GONE };
 };
 
 // ---------- 黄叛 ----------
@@ -105,6 +134,7 @@ const shoulderT = hitT + 0.95; // 扛弓
 const crouchT = hpTimes.jump - 0.28;
 const jumpYaw = nearAngle(aimYaw, yawFromTo(beamFeet, hpTrack.at(hpTimes.jump + 0.3)));
 const bowShoulder = { armL: 160, armLRoll: 20, elbowL: 120 };
+const hpTakeoff = jumpTakeoff(hpTimes.jump - f(8));
 export const huangPanAt = (t: number): HuangPanState => {
   if (t < release) {
     // 拉满等风扇转起来：拉弦的右臂绷着抖
@@ -121,15 +151,16 @@ export const huangPanAt = (t: number): HuangPanState => {
     return { pose: { ...p, armR: p.armR + 25 * recoil, armRYaw: (p.armRYaw ?? 0) + 30 * recoil, pitch: 4 * recoil - 3 * lower, legR: 18, kneeR: 16, legL: -14, kneeL: 10 }, bowPull: 0 };
   }
   if (t < hpTimes.jump) {
-    // 扛起弓、咬牙，压腿要跳
-    // 接：人物动作：扛弓（弓搭在左肩上）、咬牙
+    // 扛起弓、咬牙，一压一蹬（跑跳.ts 的 jumpTakeoff，左手扛着弓不甩）
+    // 接：人物动作：扛弓（弓搭在左肩上，没有这一招，左臂摆成扛的样子）、咬牙
     const sh = smoothstep01(win(t, shoulderT, shoulderT + 0.3));
     const k = smoothstep01(win(t, crouchT, hpTimes.jump));
     const j = mixJoints(full(poses.tense), full({ ...poses.tense, ...bowShoulder }), sh);
-    const yaw = lerp(aimYaw, jumpYaw, k);
-    return { pose: { ...placePose(j, beamFeet, yaw), pitch: -26 * k, kneeR: 22 + 70 * k, kneeL: 18 + 70 * k, legR: 14 + 50 * k, legL: -6 + 40 * k } };
+    const p = applyMove(placePose(j, beamFeet, lerp(aimYaw, jumpYaw, k)), hpTakeoff, t);
+    return { pose: onGround({ ...p, ...(sh > 0.5 ? bowShoulder : {}) }, beamFeet[2]) };
   }
-  const p = moverPose(hpTrack, t, { phase0: 0.3 });
+  const p0 = moverPose(hpTrack, t, { phase0: HP_PHASE });
+  const p = t < hpTimes.jump + f(6) ? applyMove(p0, hpTakeoff, t) : p0;
   const act = hpTrack.legAt(t).act;
   // 跑的时候弓还扛在肩上（左臂不摆）
   const carry = act === 'run' || act === 'air' ? bowShoulder : {};
@@ -149,7 +180,7 @@ export const liuAt = (t: number): LiuState => {
   }
   // 火箭跳：杖往脚下一指，炮炸在脚边，借爆炸腾起
   // 接：人物动作：火箭跳起跳（杖往脚下一戳、借爆炸腾起，袍子鼓起来）
-  return { pose: moverPose(liuTrack, t, { armRScale: 0.5, phase0: 0.4, landLen: 0.12 }) };
+  return { pose: moverPose(liuTrack, t, { armRScale: 0.5, phase0: 0.4, height: liuHeight }) };
 };
 
 // ---------- 箭、炮 ----------
@@ -171,7 +202,7 @@ const wallHit = chaseHits.find((h) => h.kind === 'wall')!;
 const WALL_OUT = 0.07;
 const sensorOn = wallHit.t + Math.floor(dist3(wallHit.at, cellMid(wallSensor))) / 20;
 const shriekT = sensorOn + Math.floor(dist3(cellMid(wallSensor), cellMid(wallShrieker))) / 20;
-export const times = { release, hitT, ceilingT, cutT0, flick: flick.t0, click: sheathe.click, leapOff: leapOff.t0, liGone: LI_GONE, hpJump: hpTimes.jump, hpLand: hpTimes.plazaLand, wall: wallHit.t, sensorOn, shriekT };
+export const times = { release, hitT, ceilingT, cutT0: cutMove.t0, sheathe: sheatheMove.t0, click, leapOff: leapOff.t0, liGone: LI_GONE, hpJump: hpTimes.jump, hpLand: hpTimes.plazaLand, wall: wallHit.t, sensorOn, shriekT };
 
 // ---------- 镜头 ----------
 const chestOf = (p: V3, h = 1.15): V3 => [p[0], p[1], p[2] + h];
@@ -184,8 +215,8 @@ const shot = {
   skim: [1.62, 1.87],
   wide: [1.87, 2.35],
   parry: [2.35, hitT + 0.02],
-  roof: [hitT + 0.02, flick.t0 - 0.07],
-  flick: [flick.t0 - 0.07, leapOff.t0 + 0.25],
+  roof: [hitT + 0.02, sheatheMove.t0 - 0.07],
+  flick: [sheatheMove.t0 - 0.07, leapOff.t0 + 0.25],
   takeoff: [leapOff.t0 + 0.25, 5.05],
   dive: [5.05, 5.95],
   run: [5.95, wallHit.t + WALL_OUT],
@@ -196,8 +227,8 @@ const shot = {
 export const beat: Beat = {
   key,
   liYing: liYingAt,
-  huangPan: pursuer(huangPanAt),
-  liuXinzhong: pursuer(liuAt),
+  huangPan: huangPanAt,
+  liuXinzhong: liuAt,
   arrows: arrowsAt,
   homingMortars: [{ paths: mortarPaths }],
   // 鼓风机接着 6-追兵落城 转，放箭以后 0.3 秒收掉
@@ -282,7 +313,14 @@ export const beat: Beat = {
     // 墙根那级台阶 (−743, −50, 221) 在撞线边上半格（开路胶囊边上按格抖，它留下来），他一脚踩碎
     { t: wallHit.t - 0.03, kind: 'sphere', center: cellMid([-743, -50, 221]), radius: 0.5, seed: 34, smoke: 0.2, maxDebris: 2 },
   ],
+  // 居合上撩那一刀的斩击弧（亮度 1），三点取同一把刀的刀尖（见上）
+  swordArts: [{ kind: 'arc', arc: arcFromPoints(hitT - f(2), arcTips[0], arcTips[1], arcTips[2], { radiusScale: 1.3, minRadius: 1.4, sweepSec: f(3), intensity: 1, seed: 35 }) }],
   pulses: [{ t: sensorOn, sensor: wallSensor, source: wallHit.at }],
+  // 环境交互：撞穿广场西墙、落广场（碎渣一圈、尘浪、放射裂纹），疾跑每步压一个浅坑；箭扎进垂岩
+  env: [
+    ...chaseEnv.filter((e) => e.t < A3END),
+    { kind: 'steps', t: hpTimes.runStart, steps: hpSteps.filter((s) => s.t < A3END), strong: true, seed: 151 },
+  ] satisfies EnvDef[],
   shrieks: [{ t: shriekT, shrieker: wallShrieker, warning: 2 }],
   wool: [{ t: leapOff.t1 - 0.16, cell: outWool }],
 };

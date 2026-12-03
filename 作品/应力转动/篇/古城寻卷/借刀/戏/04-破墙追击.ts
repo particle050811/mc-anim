@@ -16,10 +16,11 @@ import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
 import { handoffB1 } from './交接.ts';
 import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, charge, chaseBreaks, chaseHits, chaseStops, hpDive, hpTimes, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
-import type { Beat, BlockPos, BreakDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
+import { A3END, charge, chaseBreaks, chaseEnv, chaseHits, chaseStops, hpDive, hpSteps, hpTimes, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
+import { liuHeight } from '../../../../角色/追兵姿势.ts';
+import type { Beat, BlockPos, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
 import { hold, leap as leapTo, track } from './起-走位.ts';
-import { moverPose, pursuer } from './起-姿势.ts';
+import { moverPose } from './起-姿势.ts';
 
 const key = '6-破墙追击';
 /** 本段动作秒 ↔ 追逐的钟 */
@@ -35,7 +36,7 @@ const liWool: BlockPos = [-874, -51, 218];
 const liFeet = feetOnWool(liWool);
 const LI_APPEAR = 2.45;
 const liLeap = leapTo(G4(-899.5, -44.0, 218.2), liFeet, LI_APPEAR, { T: 0.85 });
-const liTrack = track([liLeap, hold(liFeet, liLeap.t1, liLeap.t1 + 0.22, 'land')]);
+export const liTrack = track([liLeap, hold(liFeet, liLeap.t1, liLeap.t1 + 0.22, 'land')]);
 const hpChestAt = (a: number): V3 => add3(hpTrack.at(C(a)), [0, 0, 1.3]);
 export const liYingAt = (a: number): LiYingState => {
   if (a < LI_APPEAR) return { pose: placePose(poses.dash, liLeap.at(LI_APPEAR)), blade: sheathed, hidden: true };
@@ -54,7 +55,7 @@ export const liYingAt = (a: number): LiYingState => {
 const bowShoulder = { armL: 160, armLRoll: 20, elbowL: 120 };
 export const huangPanAt = (a: number): HuangPanState => {
   const c = C(a);
-  const p = moverPose(hpTrack, c, { phase0: 0.3 });
+  const p = moverPose(hpTrack, c, { phase0: HP_PHASE });
   const act = hpTrack.legAt(c).act;
   if (c >= hpTimes.takeoff) {
     // 飞踢：右腿蹬直往前下方踹，左腿收，弓甩在背后
@@ -76,8 +77,8 @@ export const liuAt = (a: number): LiuState => {
     const p = placePose(mixJoints(full(poses.tense), full(poses.castForward), 0.5 * look), liuTrack.at(c), liuTrack.yaw(c));
     return { pose: { ...p, headPitch: -18 * look } };
   }
-  // 接：人物动作：火箭跳（杖往脚下一戳、借爆炸腾起，袍子鼓起来）
-  return { pose: moverPose(liuTrack, c, { armRScale: 0.5, phase0: 0.4, landLen: 0.12 }) };
+  // 火箭跳（招式-刘心忠.ts 的 rocketJump，起-姿势 按每一跳的起点套）
+  return { pose: moverPose(liuTrack, c, { armRScale: 0.5, phase0: 0.4, height: liuHeight }) };
 };
 
 // ---------- 炮：刘心忠火箭跳，杖尖往脚边一发（追逐.ts 的 liuMortarPaths），起跳那一刻落地炸 ----------
@@ -111,6 +112,12 @@ const pulses: PulseDef[] = [];
     }
   }
 }
+// 环境交互：追逐.ts 的撞墙、落地、踩地挪到本段动作秒；飞扑起跳那一蹬把墙顶蹬裂
+const env: EnvDef[] = [
+  ...chaseEnv.filter((e) => e.t >= A3END).map((e) => ({ ...e, t: A(e.t) })),
+  { kind: 'steps', t: A(A3END), steps: hpSteps.filter((s) => s.t >= A3END).map((s) => ({ ...s, t: A(s.t) })), strong: true, seed: 251 },
+  { kind: 'landing', t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, strength: 0.9, seed: 252 },
+];
 export const times = { pillars: hpTimes.pillars.map(A), platformJump: A(hpTimes.platformJump), platformLand: A(hpTimes.platformLand), gapJump: A(hpTimes.gapJump), gapLand: A(hpTimes.gapLand), arch: A(hpTimes.arch), takeoff: A(hpTimes.takeoff), liLand: liLeap.t1, liuLand: A(liuTimes.walkEnd) };
 
 // ---------- 镜头 ----------
@@ -134,12 +141,13 @@ const shot = {
 export const beat: Beat = {
   key,
   liYing: liYingAt,
-  huangPan: pursuer(huangPanAt),
-  liuXinzhong: pursuer(liuAt),
+  huangPan: huangPanAt,
+  liuXinzhong: liuAt,
   homingMortars: [{ paths: mortarPaths }],
   shots: [
-    // 撞柱：第一根石柱东南边，他跃上石柱台一肩撞进第一根，停 3 帧，扎进柱子里
-    { name: '撞柱', t0: shot.slam[0], t1: shot.slam[1], cam: (a) => ({ pos: G4(-751.6, -48.7, 227.0), tgt: lerpV(chest(hpAt(a), 1.0), G4(-755.6, -48.9, 224.5), smoothstep01(win(a, T.pillars[0]! - 0.1, T.pillars[0]! + 0.05))) as V3, lens: 20 }) },
+    // 撞柱：第一根石柱东南边、贴着撞线南边 1 米，他从镜头左边擦过去跃上石柱台，一肩撞进第一根，停 3 帧，顺着撞出来的洞看他扎进柱子里
+    //   （机位离撞线再远一点，柱子侧面就把洞里的他挡住）
+    { name: '撞柱', t0: shot.slam[0], t1: shot.slam[1], cam: (a) => ({ pos: G4(-751.2, -48.7, 225.6), tgt: lerpV(chest(hpAt(a), 1.0), G4(-755.6, -48.9, 224.5), smoothstep01(win(a, T.pillars[0]! - 0.1, T.pillars[0]! + 0.05))) as V3, lens: 20 }) },
     // 撞穿：第二根石柱东面跟前贴地，第一根石柱西面炸开、他朝镜头冲出来，碎块擦着镜头飞过，再一肩撞进镜头边上的第二根
     { name: '撞穿', t0: shot.burst[0], t1: shot.burst[1], cam: (a) => {
       const k = smoothstep01(win(a, T.pillars[0]! + 0.2, T.pillars[1]!));
@@ -191,6 +199,7 @@ export const beat: Beat = {
     { t: A(hpTimes.takeoff + 0.24), kind: 'sphere', center: cellMid([-865, -45, 213]), radius: 0.6, push: norm3(sub3(diveTo, diveFrom)), seed: 50, smoke: 0.3, maxDebris: 3 },
   ],
   pulses,
+  env,
   wool: [{ t: liLeap.t1 - 0.16, cell: liWool }],
 };
 
