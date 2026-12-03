@@ -215,8 +215,8 @@ const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam; 
       const ar = f.deflected && t - f.deflected.sec < DEFLECTED_ARROW_SEC ? deflectedArrowAt(f.deflected, t) : null;
       return ar ? <Arrow key={`d${i}`} p={ar.p} dir={ar.dir} spin={ar.spin} /> : null;
     })}
-    {/* 招架闪光不抖、正落在刀碰到的那一点（用户 10-17 定） */}
-    {fx.map((f, i) => (f.hit.kind === 'parry' && f.hit.story >= cut - 1 / 120 ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} exact scale={f.hit.parryScale} /> : null))}
+    {/* 招架闪光不抖、正落在刀碰到的那一点（用户 10-17 定）；火星按年龄淡掉（招架.tsx 的 ageFade） */}
+    {fx.map((f, i) => (f.hit.kind === 'parry' && f.hit.story >= cut - 1 / 120 ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} exact ageFade scale={f.hit.parryScale} /> : null))}
   </>
 );
 
