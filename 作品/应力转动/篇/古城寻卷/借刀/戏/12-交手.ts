@@ -5,6 +5,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { runPoseAt } from '@库/角色/跑步.ts';
+import { flyHoming, pathBlast } from '@库/特效/追踪弹道.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { mixPose } from '../../古城戏台/古城戏.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type PoseKey } from '../动作/关键帧.ts';
@@ -14,8 +15,8 @@ import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB3 } from './交接.ts';
 import * as b11 from './11-羊毛罩.ts';
-import { behindLand, bezier3, bezier3Len, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, WARDEN_HEAD_REACH, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, straightLegs, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
-import type { Beat, BreakDef, HitEvent, HitStop, HudState, HuangPanState, LiuState, LiYingState, MortarState, WardenState } from './类型.ts';
+import { behindLand, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, WARDEN_HEAD_REACH, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, straightLegs, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
+import type { Beat, BreakDef, HitEvent, HitStop, HudState, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-交手';
 const SEC = 9;
@@ -80,41 +81,17 @@ const liftOntoWool = (p: V3): V3 => {
 const L0 = liftOntoWool(handoffB3.liYing);
 const wallTop = lerpV(hp0, liu0, 0.5) as V3;
 
-// ---------- 追踪炮：杖头甩出去，先往西上方蹿、在巷子上空拐弯，扎进小屋里的羊毛罩 ----------
-// 接：投射物：追踪炮（拐弯咬人，拖绿光和烟）——现在 MortarState 只有位置、速度，画成一颗飞着的苦力怕头
-const mortarP0 = G4(-865.3, -43.25, 213.4);
-const mortarP1 = G4(-893.0, -37.0, 214.2);
-const mortarP2 = G4(-941.0, -37.0, 219.6);
+// ---------- 追踪炮：杖头甩出去往西上方蹿，在巷子上空一路拐下来，扎进小屋里的羊毛罩（库/特效/追踪弹道.ts） ----------
+// 速度 120 格/秒（用户 12-02「速度非常快」）、转向率 260 度/秒：0.3 秒出膛、1.05 秒打中，一路不穿方块（scratch 里拿动作区方块格逐点查过）
+const mortarFrom = G4(-865.3, -43.25, 213.4);
+const mortarAim = G4(-893.0, -37.0, 214.2);
 export const mortarAt = G4(-952.55, -49.3, 229.35);
-const mortarLen = bezier3Len(mortarP0, mortarP1, mortarP2, mortarAt);
-/** 曲线上按弧长均匀走（先查一张表） */
-const mortarTable = (() => {
-  const n = 96;
-  const pts = Array.from({ length: n + 1 }, (_, i) => bezier3(mortarP0, mortarP1, mortarP2, mortarAt, i / n));
-  const cum = [0];
-  for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + dist3(pts[i - 1], pts[i]));
-  return { pts, cum, n };
-})();
-const mortarPosAt = (s: number): V3 => {
-  const { pts, cum, n } = mortarTable;
-  const target = Math.max(0, Math.min(1, s)) * cum[n];
-  let i = 1;
-  while (i < n && cum[i] < target) i++;
-  const k = (target - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
-  return lerpV(pts[i - 1], pts[i], k) as V3;
-};
-export const MORTAR_SPEED = mortarLen / (T.mortarHit - T.release);
-const mortarsAt = (a: number): MortarState[] => {
-  if (a < T.release || a >= T.mortarHit) return [];
-  const s = (a - T.release) / (T.mortarHit - T.release);
-  const p = mortarPosAt(s);
-  const q = mortarPosAt(s + 0.01);
-  return [{ at: p, vel: scale3(norm3(sub3(q, p)), MORTAR_SPEED) }];
-};
-const blastAt = up(mortarAt, 0.3);
+const mortarPath = flyHoming({ from: mortarFrom, dir: norm3(sub3(mortarAim, mortarFrom)), launchSec: T.release, target: () => mortarAt, speed: 120, maxTurnDegPerSec: 260, seed: 1210 });
+const mortarBlast = pathBlast(mortarPath) ?? { at: mortarAt, sec: T.mortarHit, size: 3, seed: 1210, cause: 'hit' as const };
+const blastAt = mortarBlast.at;
 // 炸开的那几块羊毛：7-羊毛罩 放下的羊毛里离炸点 3.6 格以内的（转组码的墙怎么摆都跟着走）
 // 接：爆炸环境：羊毛罩炸开——炸掉的羊毛整块翻滚着飞出去（真羊毛贴图），现在只是到点消失
-const woolHit = (b11.beat.wool ?? []).filter((w) => dist3(G4(w.cell[0] + 0.5, w.cell[1] + 0.5, w.cell[2] + 0.5), blastAt) < 3.6).map((w) => ({ t: T.mortarHit, cell: w.cell }));
+const woolHit = (b11.beat.wool ?? []).filter((w) => dist3(G4(w.cell[0] + 0.5, w.cell[1] + 0.5, w.cell[2] + 0.5), blastAt) < 3.6).map((w) => ({ t: mortarBlast.sec, cell: w.cell }));
 
 // ---------- 监守者 ----------
 const wallEast = G4(BREACH_EAST_X, -51, BREACH_Z);
@@ -213,8 +190,8 @@ export const wardenAt = (a: number): WardenState => {
 // 落点在巷子北半边：巷子里 (−942, −51, 217) 是一只感测体（半格高），冲刺那条线得从它北边过去
 const LAND1 = G4(-944.2, -51, 215.5);
 const roll1 = G4(-943.4, -51, 215.75);
-// 最高点比两头高 7.6（过高墙墙头还有一米），0.95 秒落地：落地那一下合起来 38 米/秒，不超过他的 40
-const LEAP1 = arcMoveTimed(L0, LAND1, T.liJump, T.liLand, 7.6);
+// 最高点比两头高 7.2（过高墙墙头还有 0.7），0.95 秒落地：落地那一下合起来 37 米/秒，不超过他的 40
+const LEAP1 = arcMoveTimed(L0, LAND1, T.liJump, T.liLand, 7.2);
 const sprintLen = dist3(roll1, clashLi);
 const LI_RAMP = 0.12;
 const LI_V = sprintLen / (T.clash - T.liRun - LI_RAMP / 2);
@@ -419,7 +396,7 @@ const lob = lobCast(T.lob);
 const liuLobTrack = poseTrack([{ t: 0, pose: { ...poses.castForward, pitch: -10 } }, ...lob.keys, { t: T.liuGo, pose: { ...poses.lobRelease, armR: 60 }, ease: 'out' }]);
 export const liuAt = (a: number): LiuState => {
   if (a < T.liuGo) {
-    const yaw = yawFromTo(liu0, mortarP1);
+    const yaw = yawFromTo(liu0, mortarAim);
     return { pose: straightLegs(placePose(liuLobTrack(a), liu0, yaw)) };
   }
   if (a < liuRun.t1) return { pose: runnerPose(liuRun, a, 27), afterimage: liuRun.speed(a) > 12 };
@@ -458,15 +435,16 @@ const dimensionCuts: HitEvent[] = Array.from({ length: 14 }, (_, i) => {
   return { t: T.click + (i % 5) * f(1), at: add3(c, [Math.cos(ang) * r, Math.sin(ang) * r, h]), kind: 'slash' as const, strength: i === 0 ? 2.4 : 1.1, dir: norm3([Math.cos(ang + 1.7), Math.sin(ang + 1.7), 0.3]) };
 });
 const hits: HitEvent[] = [
-  { t: T.mortarHit, at: blastAt, kind: 'explosion', strength: 2.0 },
+  { t: mortarBlast.sec, at: blastAt, kind: 'explosion', strength: 2.0 },
   ...hpLand.map((t) => ({ t, at: hpRun.at(t), kind: 'land' as const, strength: 0.6 })),
   ...liuLand.map((t) => ({ t, at: liuRun.at(t), kind: 'land' as const, strength: 0.6 })),
   { t: T.liLand, at: LAND1, kind: 'land', strength: 0.8 },
   // 接：打击反馈：撞墙那一下墙面往里凹、碎砖朝镜头喷——现在是 wall 的扭曲 + 方块崩碎
   { t: wallTouchA, at: G4(-908, -48.6, BREACH_Z), kind: 'wall', strength: 2.4, dir: flat(sub3(wallWest, wallEast)) },
   { t: T.wallOut, at: up(wallWest, 1.6), kind: 'wall', strength: 2.0, dir: flat(sub3(wallWest, wallEast)) },
-  // 接：拔刀剑剑技：爪对刀——一大扇火花、闪光，两边都被推开（现在是夜幕招架闪光 + 刀磕的火花）
-  { t: T.clash, at: clashPoint, kind: 'parry', strength: 2.8, dir: [-1, 0, 0.1] },
+  // 爪对刀：刀对爪硬碰（交锋.ts 的 planClash：两人中间那个面里一大扇火花），他往西、它往东推开（位移在上面的走位里：他滑退六米、它往后一挺 1.1）
+  // 接：拔刀剑剑技：爪对刀的刀光
+  { t: T.clash, at: clashPoint, kind: 'clash', strength: 2.3, push: [-1, 0, 0.1], dir: [-1, 0, 0.1] },
   ...T.cuts.map((c, i) => ({ t: c, at: cutAt(i), kind: 'slash' as const, strength: i === 4 ? 1.8 : 1.2, dir: cutDirs[i] })),
   { t: T.land2, at: behindLand, kind: 'land', strength: 0.5 },
   ...dimensionCuts,
@@ -474,7 +452,7 @@ const hits: HitEvent[] = [
 // 碎方块：炸罩（小屋地面、北墙脚）、撞穿拱墙（基座、柱子，碎砖往西朝镜头喷）、滑退两只脚铲出的两道沟（z 220、222 两排地砖）
 const slideFoot = (side: number) => ({ from: add3(clashLi, [0, side, -0.5]), to: add3(slideStop, [0, side, -0.5]) });
 const breaks: BreakDef[] = [
-  { t: T.mortarHit, kind: 'sphere', center: blastAt, radius: 1.7, seed: 1201, smoke: 1.0, maxDebris: 30 },
+  { t: mortarBlast.sec, kind: 'sphere', center: blastAt, radius: 1.7, seed: 1201, smoke: 1.0, maxDebris: 30 },
   ...breachBreaks({ from: wallTouch, to: wallWest, t0: wallTouchA, t1: T.wallOut }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.15], smoke: 1.3, maxDebris: 70 }),
   ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.08, radius: 0.42, height: 0.7, seed: 1203 + i, smoke: 0.5, maxDebris: 8 })),
 ];
@@ -505,7 +483,7 @@ export const beat: Beat = {
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   warden: wardenAt,
-  mortars: mortarsAt,
+  homingMortars: [{ paths: [mortarPath] }],
   stops,
   hits,
   breaks,

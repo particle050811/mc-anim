@@ -6,9 +6,10 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { runPoseAt } from '@库/角色/跑步.ts';
-import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, poseTrack, win, yawFromTo } from '../动作/关键帧.ts';
+import { flyHoming, pathBlast } from '@库/特效/追踪弹道.ts';
+import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
-import { dollyShot } from '../动作/镜头.ts';
+import { dollyShot, trackShot } from '../动作/镜头.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -16,7 +17,7 @@ import { handoffB4 } from './交接.ts';
 import * as b13 from './13-假死.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { breachBreaks, DECK_FEET, WARDEN_HEAD_REACH, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, parkour, SENSOR_HOP, straightLegs, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
-import type { Beat, BlockPos, BreakDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, MortarState, PulseDef, WardenState } from './类型.ts';
+import type { Beat, BlockPos, BreakDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, PulseDef, WardenState } from './类型.ts';
 
 const key = '7-撤';
 const SEC = 7;
@@ -230,13 +231,13 @@ export const liuAt = (a: number): LiuState => {
   return { pose: runner(liuRun, a, 28), afterimage: liuRun.speed(a) > 12, hurt: a > rocketA && a < rocketA + 0.2 };
 };
 
-// ---------- 迫击炮：刘心忠杖头冒出来往脚下一砸（缺口那一下、竖井底那一下） ----------
-const mortarsAt = (a: number): MortarState[] => {
-  const out: MortarState[] = [];
-  if (a >= rocketA - 0.1 && a < rocketA) out.push({ at: lerpV(up(liuRocketA.edge, 1.3), up(liuRocketA.edge, 0.1), win(a, rocketA - 0.1, rocketA)) as V3, vel: [0, 0, -10] });
-  if (a >= blastA - 0.12 && a < blastA) out.push({ at: lerpV(add3(liuShaft, [-0.3, 0.3, 1.2]), blastAt, win(a, blastA - 0.12, blastA)) as V3, vel: [0, 0, -9] });
-  return out;
-};
+// ---------- 迫击炮：刘心忠杖头冒出来往脚下一砸（缺口那一下、竖井底那一下）：追踪弹道算（点对点、0.1 秒就到） ----------
+const pointBlank = (from: V3, to: V3, t1: number, sec: number, seed: number) =>
+  flyHoming({ from, dir: norm3(sub3(to, from)), launchSec: t1 - sec, target: () => to, speed: dist3(from, to) / sec, armSec: 0, proximity: 0.05, seed });
+const rocketShell = pointBlank(up(liuRocketA.edge, 1.3), up(liuRocketA.edge, 0.1), rocketA, 0.1, 1404);
+const shaftShell = pointBlank(add3(liuShaft, [-0.3, 0.3, 1.2]), blastAt, blastA, 0.12, 1405);
+const rocketBlast = pathBlast(rocketShell)!;
+const shaftBlast = pathBlast(shaftShell)!;
 
 // ---------- 振动：爆炸点亮井边两只感测体（离尖啸体都超过 8 格，不叫） ----------
 const shaftSensors: BlockPos[] = [[-708, -50, 237], [-707, -50, 239]];
@@ -246,15 +247,16 @@ const hidden: LiYingState = { pose: placePose(poses.rest, G4(-917, -51, 221.3)),
 const hits: HitEvent[] = [
   ...hpRun.leaps.map((l) => ({ t: l.t1, at: hpRun.at(l.t1), kind: 'land' as const, strength: 0.6 })),
   ...liuRun.leaps.slice(0, 2).map((l) => ({ t: l.t1, at: liuRun.at(l.t1), kind: 'land' as const, strength: 0.6 })),
-  { t: rocketA, at: up(liuRocketA.edge, 0.1), kind: 'explosion', strength: 1.0 },
+  { t: rocketBlast.sec, at: rocketBlast.at, kind: 'explosion', strength: 1.0 },
   { t: rocketLeap.t1, at: liuRun.at(rocketLeap.t1), kind: 'land', strength: 0.8 },
   { t: archTouchA, at: G4(-916, -48.6, ARCH_Z), kind: 'wall', strength: 2.2, dir: [1, 0, 0] },
   { t: archOutA, at: up(archEast, 1.8), kind: 'wall', strength: 2.0, dir: [1, 0, 0] },
   { t: hpDrop.t1, at: hpShaft, kind: 'land', strength: 0.7 },
-  { t: blastA, at: blastAt, kind: 'explosion', strength: 1.8 },
+  { t: shaftBlast.sec, at: shaftBlast.at, kind: 'explosion', strength: 1.8 },
 ];
 const breaks: BreakDef[] = [
-  ...breachBreaks({ from: archTouch, to: archEast, t0: archTouchA, t1: archOutA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.15], smoke: 1.2, maxDebris: 60 }),
+  // 往南多碎一条（中线南边两格）：和 7-交手 那个破口连成一片，追拍的镜头隔着它看得见钻墙的它
+  ...breachBreaks({ from: archTouch, to: archEast, t0: archTouchA, t1: archOutA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.15], smoke: 1.2, maxDebris: 60 }, [-2.0]),
   // 竖井底那条走廊：它踩碎 z 228 那一对感测体、尖啸体冲进来（原版这两格半格高；强者不绕）
   // 胶囊中线往东挪 0.4（x −708）：那一对离它的中线一西一东各半格，都一定碎
   chargeBreaks({ from: add3(shaftIn0, [0.4, 0, 0]), to: add3(shaftBrake, [0.4, 0, 0]), t0: wInA - 0.42, t1: wInA - 0.02, radius: 1.1, height: 3.0 }, { seed: 1403, push: [0, -1, 0.2], smoke: 0.5, maxDebris: 12 }),
@@ -271,7 +273,7 @@ export const beat: Beat = {
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   warden: wardenAt,
-  mortars: mortarsAt,
+  homingMortars: [{ paths: [rocketShell] }, { paths: [shaftShell] }],
   stops,
   pulses,
   lines: [{ id: '7-刘心忠-走', t: goA, who: '刘心忠' }],
@@ -280,20 +282,19 @@ export const beat: Beat = {
   shots: [
     // 嗅：它西南边贴地往上看：它直起身子，头慢慢转向墙头，朝两个人那边嗅；墙头两个人在画面上方僵着
     { name: '嗅', t0: 0, t1: grabA - 0.06, cam: dollyShot(0, grabA, { pos: add3(W, [-1.6, -3.3, 0.5]), tgt: lerpV(wHead, eyes, 0.42) as V3, lens: 18 }, { pos: add3(W, [-1.5, -3.1, 0.5]), tgt: lerpV(wHead, eyes, 0.5) as V3, lens: 19 }) },
-    // 走：墙头两人东南边齐胸高：刘心忠一把拽上黄叛「走！」，两人转身往东（画右）冲
-    { name: '走', t0: grabA - 0.06, t1: 2.4, cam: dollyShot(grabA, 2.4, { pos: G4(-918.6, -44.0, 217.6), tgt: up(topMid, 1.2), lens: 22 }, { pos: G4(-918.2, -44.1, 217.4), tgt: up(lerpV(topMid, G4(-914, -45, 214.4), 0.5) as V3, 1.1), lens: 22 }) },
-    // 追：场子西头、南边低机位往西北看拱墙：走道上两人往东跑过来、刘心忠炸自己飞过缺口；拱墙朝镜头炸开，它冲出来往东追，镜头跟着往右摇
-    { name: '追', t0: 2.4, t1: cutA, cam: (a) => {
-      const k = smoothstep01(win(a, archOutA - 0.15, cutA));
-      const look = lerpV(lerpV(up(archEast, 1.8), up(runMid(a), 0.6), 0.35) as V3, lerpV(up(wTrack.at(a), 2.0), up(runMid(a), 0.5), 0.3) as V3, k) as V3;
-      return { pos: lerpV(G4(-900.5, -48.9, 223.8), G4(-896.0, -48.8, 223.6), k) as V3, tgt: look, lens: 18 };
+    // 走：墙头两人东南边齐胸高：刘心忠一把拽上黄叛「走！」，两人转身往东（画右）冲，从镜头前三米擦过去，镜头跟着往右摇
+    { name: '走', t0: grabA - 0.06, t1: 1.75, cam: (a) => {
+      const k = smoothstep01(win(a, liuRunA, 1.75));
+      return { pos: G4(-918.6, -44.0, 217.6), tgt: lerpV(up(topMid, 1.2), up(runMid(a), 1.1), 0.25 + 0.75 * k) as V3, lens: 20 };
     } },
+    // 追：它西南边侧跟（离地 3 米，穿过 7-交手 撞出来的那个破口；再低，它钻拱墙那一下会被两个破口中间剩下的基座挡住）：它吼着冲，一头撞穿拱墙往东追；北墙走道上两个人在它前上方跑
+    { name: '追', t0: 1.75, t1: cutA, cam: trackShot((a) => wTrack.at(a), [-2.4, -5.4, 3.0], [4.5, 2.0, 1.8], 18, 0.06) },
     // 井：城心东院竖井底，南边往北看：两人从北边一跃落地，刘心忠杖头朝下一砸，炸开，两人被崩上竖井，镜头往上甩跟着；井边感测体亮了
     { name: '井', t0: cutA, t1: wInA - 0.05, cam: (a) => {
       const whip = smoothstep01(win(a, blastA + 0.05, blastA + 0.5));
-      return { pos: G4(-709.3, -48.8, 245.8), tgt: G4(lerp(-709.2, -709.4, whip), lerp(-49.0, -22, whip), lerp(239.6, 240.2, whip)), lens: 18 };
+      return { pos: G4(-710.2, -48.6, 245.0), tgt: G4(lerp(-709.2, -709.4, whip), lerp(-49.0, -22, whip), lerp(239.6, 240.2, whip)), lens: 18 };
     } },
     // 吼：井底贴地仰拍：它从北边冲进来刹住，仰着头冲井口吼；井口上方两个黑点已经没了
-    { name: '吼', t0: wInA - 0.05, t1: 99, cam: dollyShot(wInA, SEC, { pos: G4(-708.7, -49.5, 241.6), tgt: up(shaftStop, 2.4), lens: 16 }, { pos: G4(-708.8, -49.55, 241.8), tgt: up(shaftStop, 3.2), lens: 16 }) },
+    { name: '吼', t0: wInA - 0.05, t1: 99, cam: dollyShot(wInA, SEC, { pos: G4(-708.2, -49.5, 241.4), tgt: up(shaftStop, 2.4), lens: 18 }, { pos: G4(-708.3, -49.55, 241.6), tgt: up(shaftStop, 3.2), lens: 18 }) },
   ],
 };

@@ -26,7 +26,7 @@ import sound20 from "asset:音效/entity.warden.roar.2";
 import sound21 from "asset:音效/entity.warden.sonic_boom.4";
 import sound22 from "asset:音效/entity.warden.sonic_charge.4";
 import sound23 from "asset:音效/entity.warden.step.4";
-import sound24 from "asset:音效/entity.warden.tendril_clicks.3";
+import sound24 from "asset:音效/entity.warden.tendril_clicks.4";
 import sound25 from "asset:音效/entity.warden.tendril_clicks.5";
 import sound26 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
 import sound27 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
@@ -57,7 +57,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.sonic_boom.4": sound21,
     "音效/entity.warden.sonic_charge.4": sound22,
     "音效/entity.warden.step.4": sound23,
-    "音效/entity.warden.tendril_clicks.3": sound24,
+    "音效/entity.warden.tendril_clicks.4": sound24,
     "音效/entity.warden.tendril_clicks.5": sound25,
     "音效/irons_spellbooks.spell.shockwave.cast": sound26,
     "音效/irons_spellbooks.spell.sonic_boom.cast": sound27,

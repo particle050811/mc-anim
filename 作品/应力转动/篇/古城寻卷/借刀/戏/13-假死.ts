@@ -45,7 +45,8 @@ export const fireA = chargeA + 1.7;
 const walkA = [3.3, 5.2] as const;
 const hpShuffleA = [5.3, 6.1] as const;
 const deadA = 5.85;
-const stops: HitStop[] = [{ t: warpA, hold: f(3) }];
+// 传走停 3 帧（剧本）；音爆打到是全场最重的三下之一（剧本「最重的几下到 12 帧」），人和镜头停 10 帧，环、尘、碎块照走
+const stops: HitStop[] = [{ t: warpA, hold: f(3) }, { t: fireA + 0.02, hold: f(10) }];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 export const times = { handBack, chargeA, warpA, fireA, deadA, endA };
 
@@ -75,7 +76,7 @@ export const wardenAt = (a: number): WardenState => {
   // 接：监守者动作：吼完收势和音爆蓄力接上（现在两个原版动作叠着放：吼叫最后 1 秒是往回收，蓄力头 1 秒是慢慢弓身）
   if (roar0 + a < ROAR && a < chargeA + 0.3) anims.吼叫 = roar0 + a;
   if (a >= chargeA && a < chargeA + 3.0) anims.音爆 = a - chargeA;
-  const listen = smoothstep01(win(a, 6.6, SEC));
+  const listen = smoothstep01(win(a, 6.4, endA));
   const walking = a > walkA[0] && a < walkA[1];
   const p = wMove.at(a);
   return {

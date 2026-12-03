@@ -23,17 +23,19 @@ export const WARDEN_HEAD_REACH = 2.05;
  *  所以一个高的（宽 4.4、高 4.4，碎身子、头、胳膊那一片，走道不碎）+ 一个贴地的（宽 3.4、高 1，胶囊轴在脚底上 0.6：基座最底下那排离中线一格也一定碎、地砖一定不碎）。
  *  from 是头碰上墙那一刻的脚底；胶囊（连圆头）收到 farFace（拱墙另一面）为止，穿出去以后巷子里、场子里的东西不碎。chargeBreaks 按 radius 当前沿往前提，这里用 leadSec 改成按头 */
 const BREACH_LEAD = WARDEN_HEAD_REACH + 0.15 + 0.5;
-export const breachBreaks = (route: { from: V3; to: V3; t0: number; t1: number }, farFace: V3, look: Omit<ChargeLook, 'leadSec'>): BreakDef[] => {
+export const breachBreaks = (route: { from: V3; to: V3; t0: number; t1: number }, farFace: V3, look: Omit<ChargeLook, 'leadSec'>, extraSide: readonly number[] = []): BreakDef[] => {
   const speed = dist3(route.from, route.to) / (route.t1 - route.t0);
   const dir = norm3(sub3(route.to, route.from));
-  const one = (radius: number, height: number, lift: number, seed: number) => {
+  /** 朝前进方向的左手边（水平） */
+  const left: V3 = [-dir[1], dir[0], 0];
+  const one = (radius: number, height: number, lift: number, side: number, seed: number) => {
     // 胶囊中心走到 farFace 往回 radius 就停（圆头正好碰到另一面）
     const reach = Math.max(0.1, dist3(route.from, farFace) - BREACH_LEAD - radius + 0.5);
-    const end = add3(route.from, scale3(dir, reach));
-    const lifted = (p: V3): V3 => [p[0], p[1], p[2] + lift];
-    return chargeBreaks({ from: lifted(route.from), to: lifted(end), t0: route.t0, t1: route.t0 + reach / speed, radius, height }, { ...look, seed, leadSec: (BREACH_LEAD - radius - 0.5) / speed });
+    const shift = (p: V3): V3 => add3(p, [left[0] * side, left[1] * side, lift]);
+    return chargeBreaks({ from: shift(route.from), to: shift(add3(route.from, scale3(dir, reach))), t0: route.t0, t1: route.t0 + reach / speed, radius, height }, { ...look, seed, leadSec: (BREACH_LEAD - radius - 0.5) / speed });
   };
-  return [one(2.2, 4.4, 0, look.seed), one(1.7, 1.0, 0.1, look.seed + 50)];
+  // extraSide：往左（正）、右（负）再挪几格多碎一条（两个破口中间剩下的基座、柱子挡镜头时用）
+  return [one(2.2, 4.4, 0, 0, look.seed), one(1.7, 1.0, 0.1, 0, look.seed + 50), ...extraSide.map((side, i) => one(1.6, 4.4, 0, side, look.seed + 60 + i))];
 };
 /** 爪对刀：监守者、李樱的脚底，碰上那一点 */
 export const clashWarden = G4(-920.2, -51, BREACH_Z);
@@ -147,19 +149,3 @@ export const strideCycles = (track: ParkourTrack, t: number, vRef: number) => tr
 /** 追兵的腿是整根的（作品/应力转动/角色/追兵.tsx 不画膝盖），骨架却按膝盖弯算髋高（骨架.tsx 的 hipHeight）：膝盖一弯，画出来的直腿就插进地里。
  *  追兵的姿势一律把膝盖清零（蹲、趴就靠前倾和两腿前后叉开） */
 export const straightLegs = <P extends { kneeR?: number; kneeL?: number }>(p: P): P => ({ ...p, kneeR: 0, kneeL: 0 });
-
-/** 三次贝塞尔（追踪炮拐弯的路） */
-export const bezier3 = (p0: V3, p1: V3, p2: V3, p3: V3, u: number): V3 => {
-  const a = (1 - u) ** 3, b = 3 * u * (1 - u) ** 2, c = 3 * u * u * (1 - u), e = u ** 3;
-  return [0, 1, 2].map((i) => a * p0[i] + b * p1[i] + c * p2[i] + e * p3[i]) as V3;
-};
-export const bezier3Len = (p0: V3, p1: V3, p2: V3, p3: V3, n = 48) => {
-  let len = 0;
-  let prev = p0;
-  for (let i = 1; i <= n; i++) {
-    const q = bezier3(p0, p1, p2, p3, i / n);
-    len += dist3(prev, q);
-    prev = q;
-  }
-  return len;
-};
