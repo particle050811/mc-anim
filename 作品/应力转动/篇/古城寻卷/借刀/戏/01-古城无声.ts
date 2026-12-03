@@ -135,8 +135,9 @@ const chest = (p: V3, h = 1.1): V3 => [p[0], p[1], p[2] + h];
 const liChest = (t: number) => chest(liYingAt(t).pose.loc as V3);
 const shotT = {
   city: [0, jumpGap.land - 0.21],
-  wool: [jumpGap.land - 0.21, runC.t0 + 0.12],
-  sprint: [runC.t0 + 0.12, jumpRoom.t0 + 0.12],
+  // 滚翻往西南翻下羊毛那一下，从这个机位看正好躲在那块羊毛后面：一滚起来就切到身后跟拍
+  wool: [jumpGap.land - 0.21, landC.t1 + 0.08],
+  sprint: [landC.t1 + 0.08, jumpRoom.t0 + 0.12],
   room: [jumpRoom.t0 + 0.12, times.open - 0.2],
   open: [times.open - 0.2, 5.25],
   close: [5.25, times.standUp + 0.05],
@@ -159,14 +160,14 @@ export const beat: Beat = {
       return { pos, tgt, lens: 18 };
     } },
     // 落羊毛：C 段东头墙顶上，镜头、感测体 (−1031, −45, 210)、落点三点一线：感测体在镜头前 1.5 米（右下前景），他从镜头左边擦着飞过去，
-    //   前面噗一块羊毛，落下、滚出去；感测体触须不动
+    //   前面噗一块羊毛，落下、一滚；感测体触须不动
     { name: '落羊毛', t0: shotT.wool[0], t1: shotT.wool[1], cam: (t) => {
       const pos = gz(-1029.05, -43.3, 210.14);
       const land = add3(feetOnWool(woolC), [0, 0, 0.45]);
       const k = smoothstep01(win(t, jumpGap.land - 0.02, rollC.t1));
       return { pos, tgt: lerpV(land, liChest(t), 0.2 + 0.6 * k) as V3, lens: 18 };
     } },
-    // 疾行：身后 3 米跟拍，沿 C 段疾跑、跳 B 一点就走、前空翻落 A、朝北一跃
+    // 疾行：身后 3 米跟拍，滚起来沿 C 段疾跑、跳 B 一点就走、前空翻落 A、朝北一跃
     { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: (t) => {
       const p = liTrack.at(t - 0.03);
       const q = liTrack.at(t + 0.1);
