@@ -98,7 +98,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     let burst: HitBurstPlan;
     let deflected: DeflectedArrow | undefined;
     if (h.kind === 'parry' && h.blade && h.arrowVel) {
-      const p = planParry({ sec, contact: h.at, bladeRoot: h.blade.root, bladeTip: h.blade.tip, arrowVel: h.arrowVel, strength: s, deflect: h.deflect, ground, seed });
+      const p = planParry({ sec, contact: h.at, bladeRoot: h.blade.root, bladeTip: h.blade.tip, arrowVel: h.arrowVel, strength: s, deflect: h.deflect, ground, seed, ...(h.look?.light ? { light: h.look.light } : {}) });
       burst = p.burst;
       deflected = p.arrow;
     } else if (h.kind === 'clash') burst = planClash({ sec, contact: h.at, push: h.push ?? dir, strength: s, ground, seed }).burst;
@@ -110,7 +110,10 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false, flash: IMPACT_FLASH, light: { scale: IMPACT_LIGHT } } : {}), ...h.look });
     fx = { burst, shocks: burst.shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
-    const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed, ...(h.look?.smoke === false ? { smoke: false } : {}), ...(h.look?.embers !== undefined ? { embers: h.look.embers } : {}) });
+    // look.size 给了：火、烟、火星、扭曲、震屏按它，炸坑照强度算的那么大（碎哪几格、振动、尖啸链照旧）
+    const auto = clamp(1.4 * s, 2, 6);
+    const size = h.look?.size ?? auto;
+    const plan = explosionFx({ at: h.at, sec, size, seed, ...(h.look?.size !== undefined ? { crater: 0.7 * auto } : {}), ...(h.look?.smoke === false ? { smoke: false } : {}), ...(h.look?.light?.scale !== undefined ? { light: h.look.light.scale } : {}), ...(h.look?.trails !== undefined ? { trails: h.look.trails } : {}), ...(h.look?.embers !== undefined ? { embers: h.look.embers } : {}) });
     fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };
   } else {
     // 音爆打到、吼声推出去：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）；look.ring 给了亮边，环看得见

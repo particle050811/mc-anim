@@ -145,9 +145,16 @@ export const hpTimes = {
 
 // 撞墙：每一下都是一个肩撞——打中（墙）、碎墙胶囊、停顿；落地砸一下（不碎地砖）
 type ChaseHit = HitEvent & { hold?: number };
-const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius: number; v0: number; up?: number }[] = [
-  { leg: hpWall, seed: 32, strength: 2.4, hold: WALL_HOLD, radius: 0.9, v0: 26 },
-  ...hpPillars.filter((l) => l.act === 'crash').map((leg, k) => ({ leg, seed: 41 + k, strength: 2.0, hold: WALL_HOLD, radius: 0.75, v0: CRASH_IN })),
+// contact：打中（闪光、停顿）和环境交互（裂纹、尘）记在身子前沿碰上墙面那一刻（腿的起点是身子中心到墙面，早 radius / v0 秒）。
+//   开路胶囊本来就是前沿碰上格面那一刻碎（动作/开路.ts）：记在身子中心到墙面时，墙砖先飞三帧才闪（第三版二轮复看甲 轻，6-风矢借道 撞广场西墙）。
+//   碎格、振动的时刻不动（尖啸链照旧）；石柱、拱门那几下没报，照旧
+// 石柱：洞口那圈裂纹只画在柱子东面上（z 222～226、脚底 −50 到柱头 −37），缝宽减半、热光 0.05 秒褪完。原来没裁，四格宽的柱子上裂纹伸出柱边 1～2 格悬在半空，
+//   加上粗缝、一路橙光，读成一根根藤蔓（第三版二轮复看乙 L1）
+const PILLAR_FACE = { z: [G4(0, 0, 226)[1] + 0.05, G4(0, 0, 222)[1] - 0.05], y: [G4(0, -50, 0)[2], G4(0, -37, 0)[2] - 0.05] } as const;
+const onPillarFace = (p: V3) => p[1] >= PILLAR_FACE.z[0] && p[1] <= PILLAR_FACE.z[1] && p[2] >= PILLAR_FACE.y[0] && p[2] <= PILLAR_FACE.y[1];
+const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius: number; v0: number; up?: number; contact?: boolean; crack?: { width?: number; glowCool?: number }; clip?: (p: V3) => boolean }[] = [
+  { leg: hpWall, seed: 32, strength: 2.4, hold: WALL_HOLD, radius: 0.9, v0: 26, contact: true },
+  ...hpPillars.filter((l) => l.act === 'crash').map((leg, k) => ({ leg, seed: 41 + k, strength: 2.0, hold: WALL_HOLD, radius: 0.75, v0: CRASH_IN, crack: { width: 0.06, glowCool: 0.05 }, clip: onPillarFace })),
   { leg: hpArch, seed: 47, strength: 2.3, hold: ARCH_HOLD, radius: 0.7, v0: 18, up: 0.8 },
 ];
 /**
@@ -167,8 +174,9 @@ const dirOf = (l: Leg): V3 => {
   const a = l.at(l.t0), b = l.at(l.t1), d = dist3(a, b) || 1;
   return [(b[0] - a[0]) / d, (b[1] - a[1]) / d, 0.1];
 };
+const hitTime = (c: (typeof crashes)[number]) => (c.contact ? c.leg.t0 - c.radius / c.v0 : c.leg.t0);
 export const chaseHits: ChaseHit[] = [
-  ...crashes.map((c) => ({ t: c.leg.t0, at: [c.leg.at(c.leg.t0)[0], c.leg.at(c.leg.t0)[1], c.leg.at(c.leg.t0)[2] + 1.1] as V3, kind: 'wall' as const, strength: c.strength, dir: dirOf(c.leg), hold: c.hold })),
+  ...crashes.map((c) => ({ t: hitTime(c), at: [c.leg.at(c.leg.t0)[0], c.leg.at(c.leg.t0)[1], c.leg.at(c.leg.t0)[2] + 1.1] as V3, kind: 'wall' as const, strength: c.strength, dir: dirOf(c.leg), hold: c.hold })),
   { t: hpLeap1.t1, at: plazaLand, kind: 'land', strength: 1.6, dir: [0, 0, -1] },
   { t: hpLeap2.t1, at: platformLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
   { t: hpGap.t1, at: roofLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
@@ -207,7 +215,7 @@ export const chaseEnv: EnvDef[] = [
   ...crashes.map((c): EnvDef => {
     const a = c.leg.at(c.leg.t0), b = c.leg.at(c.leg.t1), d = dirOf(c.leg);
     const n: V3 = [-d[0], -d[1], 0];
-    return { kind: 'wall', t: c.leg.t0, at: [a[0], a[1], a[2] + 1.15 + (c.up ?? 0) * 0.5], normal: n, velocity: [d[0] * c.v0, d[1] * c.v0, 0], width: 1, height: 1.9, penetrate: true, depth: dist3(a, b), seed: c.seed + 200 };
+    return { kind: 'wall', t: hitTime(c), at: [a[0], a[1], a[2] + 1.15 + (c.up ?? 0) * 0.5], normal: n, velocity: [d[0] * c.v0, d[1] * c.v0, 0], width: 1, height: 1.9, penetrate: true, depth: dist3(a, b), seed: c.seed + 200, ...(c.crack ? { crack: c.crack } : {}), ...(c.clip ? { clip: c.clip } : {}) };
   }),
   { kind: 'landing', t: hpLeap1.t1, at: plazaLand, strength: 1.8, seed: 226 },
   { kind: 'landing', t: hpLeap2.t1, at: platformLand, strength: 1.1, seed: 227 },

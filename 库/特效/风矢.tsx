@@ -11,7 +11,8 @@ import { EncasedFan, FAN } from '../物品/鼓风机.tsx';
 import { GlowQuads } from './光片.tsx';
 import { hexRgb, type GlowItem } from './命中火花状态.ts';
 import { ParticleQuads } from './粒子面片.tsx';
-import { insetSegment, windArrowAt, windArrowDust, windArrowGlows, windArrowPuffs, windFanAt, type WindArrowPlan, type WindFanState } from './风矢计划.ts';
+import { lerp } from '../../engine/core/数学.ts';
+import { insetSegment, windArrowAt, windArrowDust, windArrowGlows, windArrowPuffs, windFanAt, type WindArrowPlan, type WindFanState, type WindGlowOptions } from './风矢计划.ts';
 import { homingVec as v } from './追踪弹道.ts';
 
 export type WindFanLook = 'solid' | 'energy' | 'hybrid';
@@ -107,12 +108,15 @@ export const WindFan: React.FC<{ plan: WindArrowPlan; fan: WindFanState; look: W
   if (vis <= 0) return null;
   // 淡入淡出只在头尾那 0.2 秒：不透明度量化到 0.05 一档，免得每帧重建材质
   const op = Math.round(Math.min(1, vis) * 20) / 20;
+  // 实体那层的扇叶满速时淡到三成半：一秒 40 圈、一帧转 240°，糊成的盘里总有一片实心的叶子每帧跳到别处（第三版二轮复看甲，闪烁检测 117 万分就是它）；
+  //   盘读成一圈光靠的是叶尖光环（fanOutlineGlows），叶子淡了照样看得出在转
+  const bladeOp = Math.round(op * lerp(1, 0.35, fan.speedFrac ** 2) * 20) / 20;
   return (
     <group matrix={matrix} matrixAutoUpdate={false}>
       {look === 'energy' ? (
         <EncasedFan spin={fan.angleDeg} thickBlades bladeBlur={fan.blurDeg} ghost tint="#7fdcff" opacity={0.2 * op} blend="additive" blades={{ opacity: 0.4 * op, brightness: 0.15 }} />
       ) : (
-        <EncasedFan spin={fan.angleDeg} thickBlades bladeBlur={fan.blurDeg} opacity={op} />
+        <EncasedFan spin={fan.angleDeg} thickBlades bladeBlur={fan.blurDeg} opacity={op} blades={look === 'hybrid' ? { opacity: bladeOp } : undefined} />
       )}
     </group>
   );
@@ -121,10 +125,11 @@ export const WindFan: React.FC<{ plan: WindArrowPlan; fan: WindFanState; look: W
 // 光片离镜头不到 0.2 格不画、0.5 格画全（光片.tsx 的 nearFade）：跟拍箭时尾迹、风套从镜头身边身后穿过去，一头在镜头后面的光片会撑成整屏
 const GLOW_NEAR_FADE = [0.2, 0.5] as const;
 
-/** 风矢整套：鼓风机、粒子、光（不含扭曲和动态光，见文件头）。arrow：要不要画飞着的箭（箭.tsx，跟着自转）；visibility 只管鼓风机本体（外壳、轮廓），飞行那一截不乘 */
-export const WindArrowFx: React.FC<{ plan: WindArrowPlan; sec: number; look?: WindFanLook; arrow?: boolean; visibility?: number }> = ({ plan, sec, look = 'hybrid', arrow = true, visibility = 1 }) => {
+/** 风矢整套：鼓风机、粒子、光（不含扭曲和动态光，见文件头）。arrow：要不要画飞着的箭（箭.tsx，跟着自转）；visibility 只管鼓风机本体（外壳、轮廓），飞行那一截不乘。
+ *  nearFade：光片离镜头多近淡掉（格，默认 [0.2, 0.5]），跟拍时各拍按机位给大一点；glow：随镜头取的画法（风矢计划.ts 的 WindGlowOptions） */
+export const WindArrowFx: React.FC<{ plan: WindArrowPlan; sec: number; look?: WindFanLook; arrow?: boolean; visibility?: number; nearFade?: readonly [number, number]; glow?: WindGlowOptions }> = ({ plan, sec, look = 'hybrid', arrow = true, visibility = 1, nearFade = GLOW_NEAR_FADE, glow }) => {
   const fan = windFanAt(plan, sec);
-  const glows = [...windArrowGlows(plan, sec), ...fanOutlineGlows(plan, { ...fan, visible: fan.visible * visibility }, look)];
+  const glows = [...windArrowGlows(plan, sec, glow), ...fanOutlineGlows(plan, { ...fan, visible: fan.visible * visibility }, look)];
   const puffs = [...windArrowPuffs(plan, sec), ...windArrowDust(plan, sec)].map((q) => ({ p: q.p, half: q.half, uv: [0, 0, 1, 1] as [number, number, number, number], color: [q.color[0], q.color[1], q.color[2]] as [number, number, number], alpha: q.alpha }));
   const flying = arrow ? windArrowAt(plan, sec) : undefined;
   return (
@@ -132,7 +137,7 @@ export const WindArrowFx: React.FC<{ plan: WindArrowPlan; sec: number; look?: Wi
       <WindFan plan={plan} fan={fan} look={look} visibility={visibility} />
       {flying && <Arrow p={flying.p} dir={flying.dir} spin={flying.spin} onTopOrder={20} />}
       {puffs.length > 0 && <ParticleQuads tex={softPuffTexture()} items={puffs} translucent depthWrite={false} alphaTest={0.002} />}
-      <GlowQuads items={glows} nearFade={GLOW_NEAR_FADE} />
+      <GlowQuads items={glows} nearFade={nearFade} />
     </>
   );
 };

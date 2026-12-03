@@ -34,6 +34,8 @@ export type ExplosionOptions = {
   dustColor?: Rgb;
   /** 动态光亮度倍数，默认 1 */
   light?: number;
+  /** 拖金色亮线的碎渣有几成（默认 1 = 40 × size 颗）：镜头贴着小炮跑的，几十道亮线扫满画 */
+  trails?: number;
   /** 原版 explosion 火球贴图要不要（照 TNT 的撒法），默认不要 */
   vanilla?: boolean;
   /** 余烬（火里出来慢慢落的）和发光小点留几成（0～1），默认 1。接连几发炸在同一处的，余烬叠起来铺满半个画面 */
@@ -153,7 +155,7 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
   const craterAt: V3 = o.craterAt ?? [o.at[0], o.at[1], ground + 0.3];
   const dustColor = o.dustColor ?? dustColors.deepslate;
   // 一部分碎渣拖金色亮线，各拖 0.3～0.65 秒（原片 0:48.6～49.4 一直有）。尘都等闪光那两帧过去再起：贴着灯的尘被白光一照就是一团白
-  const breakEvent: SphereBreak | null = crater > 0 ? { kind: 'sphere', sec: o.sec, center: craterAt, radius: crater, seed: seed * 7 + 3, dustColor, trails: { count: Math.round(40 * size), dur: 0.5, width: 0.035, fall: 1 }, dustDelay: 0.05 } : null;
+  const breakEvent: SphereBreak | null = crater > 0 ? { kind: 'sphere', sec: o.sec, center: craterAt, radius: crater, seed: seed * 7 + 3, dustColor, trails: { count: Math.round(40 * size * (o.trails ?? 1)), dur: 0.5, width: 0.035, fall: 1 }, dustDelay: 0.05 } : null;
   const fireRadius = 0.62 * size;
   const fire = fireBurst({ sec: o.sec, at: o.at, radius: fireRadius, count: Math.round(16 + 4 * size), floor: ground, seed });
   const puffs: Puff[] = [...smokePlume({ sec: o.sec, at: o.at, radius: 0.55 * size, count: Math.round(26 + 7 * size), floor: ground, seed: seed + 3 })];

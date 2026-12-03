@@ -47,8 +47,6 @@ export const times = {
   close: 4.9,
   tuck: 4.95,
   ease: 5.45,
-  /** 头顶那一声破空（只有 声音.ts 读）：段尾不抬头了，破空由主 Agent 挪到 7-交手 炮飞过头顶那一刻；挪好以前先在段尾 */
-  hear: SEC,
   endA: SEC,
 };
 const wallDone = times.wall0 + times.wallStep * (wallWool.length - 1);

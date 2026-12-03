@@ -10,7 +10,7 @@ import sound4 from "asset:音效/block.deepslate.fall.3";
 import sound5 from "asset:音效/block.deepslate.fall.4";
 import sound6 from "asset:音效/block.deepslate.fall.5";
 import sound7 from "asset:音效/block.deepslate.fall.6";
-import sound8 from "asset:音效/block.deepslate_bricks.break.2";
+import sound8 from "asset:音效/block.deepslate_bricks.break.5";
 import sound9 from "asset:音效/block.gravel.break.2";
 import sound10 from "asset:音效/block.gravel.break.4";
 import sound11 from "asset:音效/block.tuff.break.2";
@@ -21,20 +21,21 @@ import sound15 from "asset:音效/block.wool.place.4";
 import sound16 from "asset:音效/cataclysm.monstrosityland";
 import sound17 from "asset:音效/cataclysm.remnant_stomp";
 import sound18 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound19 from "asset:音效/efn.whoosh_heavy_2";
-import sound20 from "asset:音效/efn.whoosh_heavy_4";
-import sound21 from "asset:音效/entity.firework_rocket.large_blast";
-import sound22 from "asset:音效/entity.generic.big_fall";
-import sound23 from "asset:音效/entity.generic.explode.1";
-import sound24 from "asset:音效/entity.generic.explode.2";
-import sound25 from "asset:音效/entity.warden.heartbeat.3";
-import sound26 from "asset:音效/entity.warden.heartbeat.4";
-import sound27 from "asset:音效/entity.warden.sonic_boom.4";
-import sound28 from "asset:音效/entity.warden.tendril_clicks.4";
-import sound29 from "asset:音效/epicfight.skill.rocket_jump";
-import sound30 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
-import sound31 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound32 from "asset:音效/item.elytra.flying";
+import sound19 from "asset:音效/efn.whoosh_heavy_1";
+import sound20 from "asset:音效/entity.firework_rocket.large_blast";
+import sound21 from "asset:音效/entity.generic.big_fall";
+import sound22 from "asset:音效/entity.generic.explode.1";
+import sound23 from "asset:音效/entity.generic.explode.2";
+import sound24 from "asset:音效/entity.warden.heartbeat.3";
+import sound25 from "asset:音效/entity.warden.heartbeat.4";
+import sound26 from "asset:音效/entity.warden.sonic_boom.4";
+import sound27 from "asset:音效/entity.warden.tendril_clicks.4";
+import sound28 from "asset:音效/epicfight.skill.rocket_jump";
+import sound29 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
+import sound30 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
+import sound31 from "asset:音效/item.armor.equip_generic.3";
+import sound32 from "asset:音效/item.book.page_turn.1";
+import sound33 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -46,7 +47,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.4": sound5,
     "音效/block.deepslate.fall.5": sound6,
     "音效/block.deepslate.fall.6": sound7,
-    "音效/block.deepslate_bricks.break.2": sound8,
+    "音效/block.deepslate_bricks.break.5": sound8,
     "音效/block.gravel.break.2": sound9,
     "音效/block.gravel.break.4": sound10,
     "音效/block.tuff.break.2": sound11,
@@ -57,20 +58,21 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound16,
     "音效/cataclysm.remnant_stomp": sound17,
     "音效/cataclysm.remnant_tail_slam_3": sound18,
-    "音效/efn.whoosh_heavy_2": sound19,
-    "音效/efn.whoosh_heavy_4": sound20,
-    "音效/entity.firework_rocket.large_blast": sound21,
-    "音效/entity.generic.big_fall": sound22,
-    "音效/entity.generic.explode.1": sound23,
-    "音效/entity.generic.explode.2": sound24,
-    "音效/entity.warden.heartbeat.3": sound25,
-    "音效/entity.warden.heartbeat.4": sound26,
-    "音效/entity.warden.sonic_boom.4": sound27,
-    "音效/entity.warden.tendril_clicks.4": sound28,
-    "音效/epicfight.skill.rocket_jump": sound29,
-    "音效/irons_spellbooks.spell.shockwave.cast": sound30,
-    "音效/irons_spellbooks.spell.sonic_boom.cast": sound31,
-    "音效/item.elytra.flying": sound32,
+    "音效/efn.whoosh_heavy_1": sound19,
+    "音效/entity.firework_rocket.large_blast": sound20,
+    "音效/entity.generic.big_fall": sound21,
+    "音效/entity.generic.explode.1": sound22,
+    "音效/entity.generic.explode.2": sound23,
+    "音效/entity.warden.heartbeat.3": sound24,
+    "音效/entity.warden.heartbeat.4": sound25,
+    "音效/entity.warden.sonic_boom.4": sound26,
+    "音效/entity.warden.tendril_clicks.4": sound27,
+    "音效/epicfight.skill.rocket_jump": sound28,
+    "音效/irons_spellbooks.spell.shockwave.cast": sound29,
+    "音效/irons_spellbooks.spell.sonic_boom.cast": sound30,
+    "音效/item.armor.equip_generic.3": sound31,
+    "音效/item.book.page_turn.1": sound32,
+    "音效/item.elytra.flying": sound33,
   },
   表: soundTable,
 };

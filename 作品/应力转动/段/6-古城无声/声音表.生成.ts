@@ -4,11 +4,11 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/ambient.cave.2": {
-      "duration": 6.97585,
-      "peakDb": -8.6,
-      "loudness": -23.4,
-      "sha": "86589a436ade"
+    "音效/ambient.cave.6": {
+      "duration": 6.4,
+      "peakDb": -2.8,
+      "loudness": -18.9,
+      "sha": "f97030e0c8f8"
     },
     "音效/block.chest.close.3": {
       "duration": 0.623667,
@@ -27,6 +27,24 @@ const soundTable: SoundTable = {
       "peakDb": -3.2,
       "loudness": -30.3,
       "sha": "54fbeabc94cf"
+    },
+    "音效/block.lava.ambient": {
+      "duration": 8.181837,
+      "peakDb": -3.7,
+      "loudness": -28.1,
+      "sha": "bd2024d6210d"
+    },
+    "音效/block.lava.pop": {
+      "duration": 0.131497,
+      "peakDb": -5,
+      "loudness": -70,
+      "sha": "36ea4ed27e7c"
+    },
+    "音效/block.water.ambient": {
+      "duration": 2.578435,
+      "peakDb": -23.7,
+      "loudness": -43,
+      "sha": "80903e62e308"
     },
     "音效/block.wool.place.1": {
       "duration": 0.203469,
