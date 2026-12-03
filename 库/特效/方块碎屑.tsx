@@ -31,14 +31,15 @@ const firstFrame = (t: Png) => {
 type Crumb = { born: number; life: number; half: number; path: V3[]; uo: number; vo: number };
 
 // `center`：监守者脚底（地面高度）；`sec`：开始钻出以后的秒数（<0 不画）；`tex`：方块贴图（默认幽匿块）；
-// `seed`：随机种子；`perTick`：每刻放几个（默认 30）；`durationSec`：放粒子的时长（钻回地里也是同一段代码）
-export const BlockCrumbs: React.FC<{ center: V3; sec: number; tex?: Png; seed?: number; perTick?: number; durationSec?: number }> = ({
+// `seed`：随机种子；`perTick`：每刻放几个（默认 30）；`durationSec`：放粒子的时长（钻回地里也是同一段代码）；`shade`：颜色倍数（默认原版 0.6，不受光）
+export const BlockCrumbs: React.FC<{ center: V3; sec: number; tex?: Png; seed?: number; perTick?: number; durationSec?: number; shade?: number }> = ({
   center,
   sec,
   tex = SCULK_TEX,
   seed = 1,
   perTick = crumbParams.perTick,
   durationSec = crumbParams.durationSec,
+  shade = crumbParams.shade,
 }) => {
   const frame = useMemo(() => firstFrame(tex), [tex]);
   const map = particleTexture(frame.px, frame.w, frame.h, tex);
@@ -62,7 +63,6 @@ export const BlockCrumbs: React.FC<{ center: V3; sec: number; tex?: Png; seed?: 
   if (sec < 0) return null;
   const t = sec * 20;
   const items: Particle[] = [];
-  const shade = crumbParams.shade;
   for (const crumb of crumbs) {
     const tau = t - crumb.born;
     // 生成后下一刻开始动；age 到 lifetime 的那一刻被移除，所以能看到 lifetime+1 刻

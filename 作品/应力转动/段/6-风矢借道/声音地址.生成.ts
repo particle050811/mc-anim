@@ -51,21 +51,22 @@ import sound45 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound46 from "asset:音效/efn.parry.1";
 import sound47 from "asset:音效/efn.whoosh_light_2";
 import sound48 from "asset:音效/efn.whoosh_light_3";
-import sound49 from "asset:音效/entity.arrow.shoot";
-import sound50 from "asset:音效/entity.creeper.hurt.2";
-import sound51 from "asset:音效/entity.firework_rocket.large_blast";
-import sound52 from "asset:音效/entity.generic.big_fall";
-import sound53 from "asset:音效/entity.generic.explode.1";
-import sound54 from "asset:音效/entity.generic.explode.2";
-import sound55 from "asset:音效/entity.generic.explode.3";
-import sound56 from "asset:音效/entity.generic.explode.4";
-import sound57 from "asset:音效/entity.warden.nearby_close.4";
-import sound58 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound59 from "asset:音效/epicfight.entity.hit.clash";
-import sound60 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound61 from "asset:音效/epicfight.sfx.slam_light";
-import sound62 from "asset:音效/item.trident.hit.3";
-import sound63 from "asset:音效/item.trident.throw.1";
+import sound49 from "asset:音效/efn.yamato_in";
+import sound50 from "asset:音效/entity.arrow.shoot";
+import sound51 from "asset:音效/entity.creeper.hurt.2";
+import sound52 from "asset:音效/entity.firework_rocket.large_blast";
+import sound53 from "asset:音效/entity.generic.big_fall";
+import sound54 from "asset:音效/entity.generic.explode.1";
+import sound55 from "asset:音效/entity.generic.explode.2";
+import sound56 from "asset:音效/entity.generic.explode.3";
+import sound57 from "asset:音效/entity.generic.explode.4";
+import sound58 from "asset:音效/entity.warden.nearby_close.4";
+import sound59 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound60 from "asset:音效/epicfight.entity.hit.clash";
+import sound61 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound62 from "asset:音效/epicfight.sfx.slam_light";
+import sound63 from "asset:音效/item.trident.hit.3";
+import sound64 from "asset:音效/item.trident.throw.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -118,21 +119,22 @@ const soundUrl: SoundUrl = {
     "音效/efn.parry.1": sound46,
     "音效/efn.whoosh_light_2": sound47,
     "音效/efn.whoosh_light_3": sound48,
-    "音效/entity.arrow.shoot": sound49,
-    "音效/entity.creeper.hurt.2": sound50,
-    "音效/entity.firework_rocket.large_blast": sound51,
-    "音效/entity.generic.big_fall": sound52,
-    "音效/entity.generic.explode.1": sound53,
-    "音效/entity.generic.explode.2": sound54,
-    "音效/entity.generic.explode.3": sound55,
-    "音效/entity.generic.explode.4": sound56,
-    "音效/entity.warden.nearby_close.4": sound57,
-    "音效/epicfight.entity.hit.blunt.1": sound58,
-    "音效/epicfight.entity.hit.clash": sound59,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound60,
-    "音效/epicfight.sfx.slam_light": sound61,
-    "音效/item.trident.hit.3": sound62,
-    "音效/item.trident.throw.1": sound63,
+    "音效/efn.yamato_in": sound49,
+    "音效/entity.arrow.shoot": sound50,
+    "音效/entity.creeper.hurt.2": sound51,
+    "音效/entity.firework_rocket.large_blast": sound52,
+    "音效/entity.generic.big_fall": sound53,
+    "音效/entity.generic.explode.1": sound54,
+    "音效/entity.generic.explode.2": sound55,
+    "音效/entity.generic.explode.3": sound56,
+    "音效/entity.generic.explode.4": sound57,
+    "音效/entity.warden.nearby_close.4": sound58,
+    "音效/epicfight.entity.hit.blunt.1": sound59,
+    "音效/epicfight.entity.hit.clash": sound60,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound61,
+    "音效/epicfight.sfx.slam_light": sound62,
+    "音效/item.trident.hit.3": sound63,
+    "音效/item.trident.throw.1": sound64,
   },
   表: soundTable,
 };

@@ -430,6 +430,12 @@ const soundTable: SoundTable = {
       "loudness": -25.5,
       "sha": "54c16b85d6eb"
     },
+    "音效/efn.yamato_in": {
+      "duration": 0.424521,
+      "peakDb": -2.3,
+      "loudness": -18.8,
+      "sha": "c6f980009b6c"
+    },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
       "peakDb": -0.1,
