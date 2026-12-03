@@ -111,7 +111,7 @@ const wallView: View = (() => {
   return {
     name: '受击-撞墙滑下-刘心忠', length, note: '背拍在墙上（四肢往前一甩、头往后一磕），粘 6 帧，30 帧顺着墙滑下来坐在墙根',
     props: [[wallX - 1, p0[1] - 2.5, 0, wallX, p0[1] + 2.5, 4]],
-    cam: () => ({ pos: [wallX + 3.2, p0[1] - 4.0, 1.8], tgt: [wallX + 1.2, p0[1], 1.0], lens: 24 }),
+    cam: () => ({ pos: [wallX + 3.6, p0[1] - 4.6, 1.9], tgt: [wallX + 1.2, p0[1], 1.5], lens: 22 }),
     actors: (τ) => {
       const p = loc(τ);
       const base: FigurePose = τ < impact - 0.3 ? stand('刘心忠', p) : { ...stand('刘心忠', p), ...poses.recoil, ground: 0, loc: p, yaw: EAST };
