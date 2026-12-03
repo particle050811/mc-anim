@@ -6,9 +6,9 @@
 // 还擦地时把那条腿缩一点（scale，最多 15%）。全速一步约 5.5 米、每秒 3.3 步、着地约 3 帧；落地那一下上身往下砸（多弓 9°、头点一下、触须往下甩）再弹回。
 // 收尾：stop 'run' 跑到路尽头还是全速（接跳扑、肩撞）；'skid' 最后一步两脚一起落地、往前滑停（出 land、skid 事件），再把后脚收上来站定。
 import type { V3 } from '../../engine/core/坐标.ts';
-import { clamp, clamp01, hermite, lerp, smoothstep01 } from '../../engine/core/数学.ts';
+import { clamp, clamp01, hermite, lerp, lerpV, smoothstep01 } from '../../engine/core/数学.ts';
 import { legDepth, stanceAngle, WARDEN_FOOT, WARDEN_LEG, wardenPartMatrices, wardenPointOn, type WardenLayer, type WardenPlacement } from './监守者骨架.ts';
-import { add3, angleDiff, forwardOf, lerp3, lerpLayers, pulse, rightOf, sumLayers, type WardenEvent, type WardenMove, type WardenMoveFrame } from './监守者动作.ts';
+import { add3, angleDiff, forwardOf, lerpLayers, pulse, rightOf, sumLayers, type WardenEvent, type WardenMove, type WardenMoveFrame } from './监守者动作.ts';
 
 export type SprintOptions = {
   /** 地面上的折线（场景坐标，z = 那一点的地面高）：根沿着走，朝向跟着切线（拐角前后 0.8 格里转过去） */
@@ -123,7 +123,7 @@ export const wardenSprint = (o: SprintOptions): WardenMove => {
     const i = segAt(s);
     const len = cum[i + 1]! - cum[i]! || 1;
     const k = (s - cum[i]!) / len; // 过了尽头沿最后一段往外推
-    return lerp3(pts[i]!, pts[i + 1]!, k);
+    return lerpV(pts[i]!, pts[i + 1]!, k);
   };
   const headingAt = (s: number) => {
     const i = segAt(s);

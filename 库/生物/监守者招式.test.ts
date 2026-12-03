@@ -17,24 +17,29 @@ const lowest = (m: WardenMove, t: number, parts: readonly WardenPartName[]) => {
       for (let i = 0; i < 8; i++) low = Math.min(low, wardenPointOn(mats, part, [c.from[0] + (i & 1 ? c.size[0] : 0), c.from[1] + (i & 2 ? c.size[1] : 0), c.from[2] + (i & 4 ? c.size[2] : 0)])[2]);
   return low;
 };
-const moves: Record<string, WardenMove> = {
-  跳扑砸地: wardenLeap({ from: { p: [-180, 22.5, g], entityYaw: 90 }, to: [-168, 22.5, g], startSec: 0.25 }),
-  跳开: wardenLeap({ from: { p: [-150, 22.5, g], entityYaw: 90 }, to: [-154, 22.5, g], startSec: 0.25, slam: false, face: 'keep', apex: 1.3 }),
-  横扫两连: wardenSweeps({ from, target: [-146, 22.5, g], startSec: 0.25 }),
-  直拳: wardenPunch({ from, target: [-142.6, 22.5, g + 1.6], startSec: 0.25 }),
-  转身甩头: wardenTurn({ from, toYaw: 90, startSec: 0.25 }),
-  吼: wardenRoar({ from, startSec: 0.25 }),
-  嗅: wardenSniff({ from, startSec: 0.25 }),
-  听: wardenListen({ from, source: [-141, 28, g], startSec: 0.25 }),
-  中箭: wardenStagger({ from, kind: 'arrow', source: [-160, 22.5, g + 1.4], startSec: 0.25 }),
-  被砍: wardenStagger({ from, kind: 'slash', push: [0, -1, 0], startSec: 0.25 }),
-  被炸: wardenStagger({ from, kind: 'blast', source: [-142.5, 22.5, g], startSec: 0.25 }),
-  音爆: wardenSonicBoom({ from, target: [-170, 22.5, g + 1.4], startSec: 0.25 }),
-  转过去音爆: wardenSonicBoom({ from: { p: spot, entityYaw: 0 }, target: [-170, 22.5, g + 1.4], startSec: 0.25 }),
-};
+const leapSlam = wardenLeap({ from: { p: [-180, 22.5, g], entityYaw: 90 }, to: [-168, 22.5, g], startSec: 0.25 });
+const punch = wardenPunch({ from, target: [-142.6, 22.5, g + 1.6], startSec: 0.25 });
+const boom = wardenSonicBoom({ from, target: [-170, 22.5, g + 1.4], startSec: 0.25 });
+// 开始时没对着目标（朝北）的音爆
+const boomTurned = wardenSonicBoom({ from: { p: spot, entityYaw: 0 }, target: [-170, 22.5, g + 1.4], startSec: 0.25 });
+const moves: readonly (readonly [string, WardenMove])[] = [
+  ['跳扑砸地', leapSlam],
+  ['跳开', wardenLeap({ from: { p: [-150, 22.5, g], entityYaw: 90 }, to: [-154, 22.5, g], startSec: 0.25, slam: false, face: 'keep', apex: 1.3 })],
+  ['横扫两连', wardenSweeps({ from, target: [-146, 22.5, g], startSec: 0.25 })],
+  ['直拳', punch],
+  ['转身甩头', wardenTurn({ from, toYaw: 90, startSec: 0.25 })],
+  ['吼', wardenRoar({ from, startSec: 0.25 })],
+  ['嗅', wardenSniff({ from, startSec: 0.25 })],
+  ['听', wardenListen({ from, source: [-141, 28, g], startSec: 0.25 })],
+  ['中箭', wardenStagger({ from, kind: 'arrow', source: [-160, 22.5, g + 1.4], startSec: 0.25 })],
+  ['被砍', wardenStagger({ from, kind: 'slash', push: [0, -1, 0], startSec: 0.25 })],
+  ['被炸', wardenStagger({ from, kind: 'blast', source: [-142.5, 22.5, g], startSec: 0.25 })],
+  ['音爆', boom],
+  ['转过去音爆', boomTurned],
+];
 
 describe('监守者招式', () => {
-  for (const [name, m] of Object.entries(moves)) {
+  for (const [name, m] of moves) {
     it(`${name}：腿的方盒不进地（1/120 秒一查、关键时刻前后也查，容差 3 毫米）；关键时刻、事件都在动作里`, () => {
       let worst = Infinity;
       // 1/120 秒一格之外，关键时刻、事件那一刻（起跳、落地这种换分支的瞬间）前后也查
@@ -47,14 +52,14 @@ describe('监守者招式', () => {
     });
   }
   it('除了砸地那一下，手臂不进地；砸地那一刻两拳最低一角正好贴地（±2 厘米），砸点 = to', () => {
-    for (const [name, m] of Object.entries(moves)) {
+    for (const [name, m] of moves) {
       const slam = m.events.find((e) => e.kind === 'slam');
       for (let t = m.t0; t <= m.t1; t += 1 / 120) {
         if (slam && Math.abs(t - slam.sec) < 0.2) continue;
         expect(lowest(m, t, ['right_arm', 'left_arm']) - g, `${name} ${t.toFixed(3)} 秒`).toBeGreaterThan(-0.02);
       }
     }
-    const m = moves.跳扑砸地!;
+    const m = leapSlam;
     const slam = m.events.find((e) => e.kind === 'slam')!;
     expect(lowest(m, slam.sec, ['right_arm', 'left_arm']) - g).toBeCloseTo(0, 1);
     expect(Math.abs(lowest(m, slam.sec, ['right_arm', 'left_arm']) - g)).toBeLessThan(0.02);
@@ -64,21 +69,21 @@ describe('监守者招式', () => {
     expect(Math.hypot((r[0] + l[0]) / 2 - -168, (r[1] + l[1]) / 2 - 22.5)).toBeLessThan(0.2);
   });
   it('跳扑：最高点时碰撞箱离地 2 格以上，落地以后回到地上', () => {
-    const m = moves.跳扑砸地!;
+    const m = leapSlam;
     const apex = m.keys.find((k) => k.name === '最高点')!.sec;
     expect(moveBox(m.at(apex)).base[2] - g).toBeGreaterThan(2);
     expect(moveBox(m.at(m.t1)).base[2] - g).toBeLessThan(0.05);
     expect(moveBox(m.at(m.t1)).height).toBeGreaterThan(2.6);
   });
   it('直拳：目标在够得着的地方时拳面打到目标（±0.35 格）', () => {
-    const m = moves.直拳!;
+    const m = punch;
     const hit = m.events.find((e) => e.kind === 'strike')!;
     expect(hit.kind).toBe('strike');
     if (hit.kind !== 'strike') return;
     expect(Math.hypot(hit.p[0] - -142.6, hit.p[1] - 22.5, hit.p[2] - (g + 1.6))).toBeLessThan(0.35);
   });
   it('音爆：默认 1.7 秒出手；sonicFire 的胸口 = chestAt(出手)；蓄力时胸口往后、出手往前', () => {
-    const m = moves.音爆! as ReturnType<typeof wardenSonicBoom>;
+    const m = boom;
     expect(m.fireSec).toBeCloseTo(0.25 + 1.7, 9);
     const fire = m.events.find((e) => e.kind === 'sonicFire')!;
     expect(fire.sec).toBeCloseTo(m.fireSec, 9);
@@ -89,13 +94,13 @@ describe('监守者招式', () => {
     const charged = m.chestAt(m.keys.find((k) => k.name === '蓄满')!.sec);
     expect(charged[0] - c[0]).toBeGreaterThan(0.5);
     // 开始时没对着目标：先转过去，往前冲那一步也冲向目标
-    const turned = moves.转过去音爆!;
+    const turned = boomTurned;
     expect(turned.end.entityYaw).toBeCloseTo(-90, 6);
     expect(spot[0] - turned.end.p[0]).toBeGreaterThan(0.6);
     expect(Math.abs(turned.end.p[1] - spot[1])).toBeLessThan(0.01);
   });
   it('开头、结尾回到 READY（身子、手臂差 < 1°）', () => {
-    for (const [name, m] of Object.entries(moves)) {
+    for (const [name, m] of moves) {
       if (name === '吼' || name === '嗅') continue; // 这两个是原版动作，姿势层只叠触须、肋骨
       for (const t of [m.t0, m.t1]) {
         const layer = m.at(t).props.layer!;

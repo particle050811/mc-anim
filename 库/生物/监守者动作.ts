@@ -6,7 +6,7 @@
 // 动作接动作用 wardenChain（交界处淡入淡出）；每个动作从 READY（站定的架势）起、回到 READY，接起来不跳。
 // 力度 force 0～1：1 = 跳起来双拳砸地那一下，疾冲全速一步约 0.7，肩撞撞墙 0.9。方向 dir 是水平单位向量。时间都是秒，和调用方给的钟一样。
 import type { V3 } from '../../engine/core/坐标.ts';
-import { clamp, clamp01, lerp, smoothstep01 } from '../../engine/core/数学.ts';
+import { clamp, clamp01, easeInQuad, easeOutQuad, lerp, lerpV, smoothstep01 } from '../../engine/core/数学.ts';
 import {
   lerpLayers, scaleLayer, sumLayers, wardenBox, wardenChestPoint, wardenPartMatrices, wardenPointOn, WARDEN_POINTS,
   type WardenBox, type WardenLayer, type WardenPlacement, type WardenPointName, type WardenPoseInput,
@@ -58,7 +58,6 @@ export type WardenMove = {
 export const add3 = (a: readonly number[], b: readonly number[]): V3 => [a[0]! + b[0]!, a[1]! + b[1]!, a[2]! + b[2]!];
 export const sub3 = (a: readonly number[], b: readonly number[]): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
 export const scale3 = (a: readonly number[], k: number): V3 => [a[0]! * k, a[1]! * k, a[2]! * k];
-export const lerp3 = (a: readonly number[], b: readonly number[], k: number): V3 => [lerp(a[0]!, b[0]!, k), lerp(a[1]!, b[1]!, k), lerp(a[2]!, b[2]!, k)];
 export const flatDist = (a: readonly number[], b: readonly number[]) => Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
 /** 从 from 看向 to 的实体朝向（度）：模型正面 −Y 绕 Z 转多少正好对着 to（同 监守者音爆过程计划.ts 的 wardenYawToward） */
 export const yawToward = (from: readonly number[], to: readonly number[]) => (Math.atan2(to[0]! - from[0]!, -(to[1]! - from[1]!)) * 180) / Math.PI;
@@ -72,8 +71,8 @@ export const angleDiff = (a: number, b: number) => ((((b - a) % 360) + 540) % 36
 export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'snap' | 'hold' | 'back';
 const easeFns: Record<Ease, (x: number) => number> = {
   linear: (x) => x,
-  in: (x) => x * x,
-  out: (x) => 1 - (1 - x) * (1 - x),
+  in: easeInQuad,
+  out: easeOutQuad,
   inOut: smoothstep01,
   snap: (x) => 1 - (1 - x) ** 4,
   hold: (x) => (x < 1 ? 0 : 1),
@@ -201,7 +200,7 @@ const lerpFrame = (a: WardenMoveFrame, b: WardenMoveFrame, k: number): WardenMov
       gain[name] = (gain[name] ?? 0) + (src.props.animGain?.[name] ?? 1) * w;
     }
   return {
-    p: lerp3(a.p, b.p, k),
+    p: lerpV(a.p, b.p, k),
     entityYaw: a.entityYaw + angleDiff(a.entityYaw, b.entityYaw) * k,
     props: {
       sec: lerp(a.props.sec, b.props.sec, k),
