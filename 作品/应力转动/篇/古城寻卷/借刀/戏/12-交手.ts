@@ -351,7 +351,8 @@ export const wardenAt = (a: number): WardenState => {
 
 // ---------- 李樱的姿势 ----------
 const yawJump = yawFromTo(L0, LAND1);
-// 段头照 7-羊毛罩 末帧接（转组改成停在呼出一口气以后照样接得上）；「跟炮」那一镜他不在画里，缓到站松了、头放平，「抬头」那一镜听见破空声才猛地抬头
+// 段头照 7-羊毛罩 末帧接（停在长出一口气、脸松下来：站松、头低 5°、朝北对着箱子），「跟炮」那一镜他不在画里也不动，
+//   「抬头」切进来还是那个样子（机位和 7-羊毛罩 末一镜差不多），听见破空声才猛地抬头、往炮来的东边一扭身
 const li11 = b11.liYingAt(b11.endA - f(1)).pose;
 const { loc: _l11, yaw: yaw11 = yawJump, ground: _g11, ...li11Joints } = li11;
 /** 「抬头」那一镜：LOOK_SHOT 切进来，LOOK_UP 起抬头（0.12 秒抬到看着东边上空），T.liCrouch 起往下蹲 */
@@ -361,7 +362,7 @@ const yawRun = yawFromTo(roll1, clashLi);
 const yawEast = yawFromTo(slideStop, behindLand);
 const yawBack = nearAngle(yawEast, yawEast + 180);
 const liYawAt = (a: number) => {
-  if (a < T.liLand) return lerp(nearAngle(yawJump, yaw11), yawJump, smoothstep01(win(a, 0.05, LOOK_SHOT - 0.2)));
+  if (a < T.liLand) return lerp(nearAngle(yawJump, yaw11), yawJump, smoothstep01(win(a, LOOK_UP, LOOK_UP + 0.12)));
   if (a < T.liRun) return lerp(yawJump, nearAngle(yawJump, yawRun), smoothstep01(win(a, T.liLand, T.liRun)));
   const yr = nearAngle(yawJump, yawRun);
   if (a < T.clash) return yr;
@@ -409,8 +410,7 @@ export const PRESS_A = wardenBoom.fireSec - 0.5 - 1.6;
 const noto = sheathe(T.click - f(22));
 const liTrack = poseTrack([
   { t: 0, pose: li11Joints as Pose },
-  { t: LOOK_SHOT - 0.2, pose: { ...poses.tense, pitch: 3, headPitch: -6, headYaw: 0, armR: 20, elbowR: 30, armL: 14, elbowL: 30 }, ease: 'inOut' },
-  { t: LOOK_UP, pose: { ...poses.tense, pitch: 3, headPitch: -6, headYaw: 0, armR: 20, elbowR: 30, armL: 14, elbowL: 30 }, ease: 'linear' },
+  { t: LOOK_UP, pose: li11Joints as Pose, ease: 'linear' },
   // 头顶一声破空：猛地抬头看东边上空（炮来的那边），肩一紧
   { t: LOOK_UP + 0.12, pose: { ...poses.tense, pitch: 5, headPitch: 46, headYaw: -14, armR: 26, elbowR: 40, armL: 22, elbowL: 44 }, ease: 'out' },
   { t: T.liCrouch, pose: { ...poses.tense, headPitch: 40, headYaw: -10, pitch: 2 }, ease: 'inOut' },
