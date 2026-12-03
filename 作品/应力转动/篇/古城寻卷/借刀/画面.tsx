@@ -259,7 +259,11 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
 const slideCache = new WeakMap<KnockbackDef, SlideFx>();
 const slideOf = (k: KnockbackDef) => {
   let fx = slideCache.get(k);
-  if (!fx) slideCache.set(k, (fx = slideFx(k.path, k.seed)));
+  if (!fx) {
+    const base = slideFx(k.path, k.seed, k.sparksPerMeter);
+    const sparks = base.sparks.map((e) => ({ ...e, ...(k.sparkWidth !== undefined ? { width: k.sparkWidth } : {}), ...(k.sparkIntensity !== undefined ? { intensity: k.sparkIntensity } : {}) }));
+    slideCache.set(k, (fx = { ...base, sparks }));
+  }
   return fx;
 };
 const Knockbacks: React.FC<{ defs: readonly KnockbackDef[]; a: number }> = ({ defs, a }) => (

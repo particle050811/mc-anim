@@ -20,7 +20,8 @@ import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
+import type { KnockbackPath, KnockEvent } from '@库/特效/受击位移.ts';
+import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
 
 const key = '6-拆恼鬼';
 const SEC = 9;
@@ -540,6 +541,25 @@ const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
   });
   return [{ kind: 'steps', t: t0, steps, by: '人', seed: 531 + i }];
 });
+// 仰面铲地那一路的火星、地上一道发黑的擦痕：交给 受击位移.ts 的 slideFx 出（画面.tsx 的 Knockbacks 画），人怎么滑还是 hpSlide 摆。
+//   分 8 截给：slideFx 每一截按匀减速撒出生点，他这一路是 43 → 15 米/秒，一整截撒火星会跑到人前头（看片乙 22：火星、碎渣少，沟很淡）
+const SLIDE_PARTS = 8;
+const slideEvents: KnockEvent[] = Array.from({ length: SLIDE_PARTS }, (_, i) => {
+  const t0 = lerp(FLY_END, CRASH, i / SLIDE_PARTS), t1 = lerp(FLY_END, CRASH, (i + 1) / SLIDE_PARTS);
+  const p0 = hpSlide.at(t0), p1 = hpSlide.at(t1);
+  const speed = hpSlide.speedAt(t0);
+  return { kind: 'slide', sec: t0, at: p0, speed, vel: scale3(norm3(sub3(p1, p0)), speed), to: p1, endSec: t1 };
+});
+const hpSlidePath: KnockbackPath = {
+  opts: { sec: FLY_END, start: H1, dir: [-1, 0, 0], ground: GROUND },
+  segs: [],
+  events: slideEvents,
+  axis: [0, 0, 1],
+  endSec: CRASH,
+  at: (sec) => ({ pos: hpSlide.at(sec), vel: [0, 0, 0], angle: 0, axis: [0, 0, 1], phase: 'slide' }),
+};
+// 火星比默认密两倍多、粗一倍半、亮一些：贴地仰面铲三十米，原片那种一路喷金火
+const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
   // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
@@ -673,6 +693,7 @@ export const beat: Beat = {
   // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
   hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4 }))],
   breaks,
+  knockbacks,
   pulses: vib.pulses,
   shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 2.5, ringRise: 1.2 })),
   wool: woolPlaced,
