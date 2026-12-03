@@ -430,11 +430,13 @@ const bladePt = (a: number, dir: V3, r = 1.5, h = 1.15) => add3(up(liPos(a), h),
 type VexPlan = { kill: number; path: ReturnType<typeof timedSpline>; knock: V3 };
 const vexSpawn: V3[] = [g(-855.5, -42.5, 213.2), g(-853.0, -42.0, 212.6), g(-852.6, -43.0, 210.6), g(-855.6, -41.0, 210.4), g(-854.0, -41.5, 213.6)];
 const killSpin = [3.5, 3.52, 3.545];
+// 旋斩那三只往三个方向斩飞（西、北、东北上），离镜头 4.6～6.3 格、彼此隔一两格：死后 1 秒那三团白烟原来叠成一大团，
+//   就在镜头跟前两格多，占右下四分之一屏（看片乙 7）
 const vexPlans: VexPlan[] = [
   // 0：先扑到他脸前、被他一让扑空，兜回来撞上旋斩
-  { kill: killSpin[0], knock: [-6, 2, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[0] }, { t: 2.45, p: g(-857.6, -44.2, 215.6) }, { t: LUNGE, p: up(B2, 1.6) }, { t: 2.86, p: g(-863.8, -48.4, 218.6) }, { t: 3.08, p: g(-866.4, -46.6, 219.6) }, { t: 3.32, p: g(-864.2, -45.4, 218.6) }, { t: killSpin[0], p: bladePt(killSpin[0], liRight(killSpin[0])) }]) },
-  { kill: killSpin[1], knock: [2, 6, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[1] }, { t: 2.7, p: g(-857.8, -40.4, 213.0) }, { t: 3.22, p: g(-860.2, -42.6, 214.4) }, { t: killSpin[1], p: bladePt(killSpin[1], liRight(killSpin[1])) }]) },
-  { kill: killSpin[2], knock: [6, -2, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[2] }, { t: 2.7, p: g(-855.0, -45.0, 218.6) }, { t: 3.22, p: g(-857.6, -44.6, 218.2) }, { t: killSpin[2], p: bladePt(killSpin[2], liRight(killSpin[2])) }]) },
+  { kill: killSpin[0], knock: [-12, 1, 3], path: timedSpline([{ t: SUMMON, p: vexSpawn[0] }, { t: 2.45, p: g(-857.6, -44.2, 215.6) }, { t: LUNGE, p: up(B2, 1.6) }, { t: 2.86, p: g(-863.8, -48.4, 218.6) }, { t: 3.08, p: g(-866.4, -46.6, 219.6) }, { t: 3.32, p: g(-864.2, -45.4, 218.6) }, { t: killSpin[0], p: bladePt(killSpin[0], liRight(killSpin[0])) }]) },
+  { kill: killSpin[1], knock: [1, 12, 0], path: timedSpline([{ t: SUMMON, p: vexSpawn[1] }, { t: 2.7, p: g(-857.8, -40.4, 213.0) }, { t: 3.22, p: g(-860.2, -42.6, 214.4) }, { t: killSpin[1], p: bladePt(killSpin[1], liRight(killSpin[1])) }]) },
+  { kill: killSpin[2], knock: [8, 12, 7], path: timedSpline([{ t: SUMMON, p: vexSpawn[2] }, { t: 2.7, p: g(-855.0, -45.0, 218.6) }, { t: 3.22, p: g(-857.6, -44.6, 218.2) }, { t: killSpin[2], p: bladePt(killSpin[2], liRight(killSpin[2])) }]) },
   // 3：从上面扑，被他踩着背蹬下去，兜回来从背后扑，被反手一刀
   { kill: BACKHAND, knock: [3, -5, -2], path: timedSpline([{ t: SUMMON, p: vexSpawn[3] }, { t: 2.75, p: g(-857.6, -39.6, 216.4) }, { t: 3.42, p: g(-860.2, -43.6, 217.4) }, { t: STAMP, p: up(P_STAMP, -0.55) }, { t: 4.0, p: g(-861.8, -47.4, 217.6) }, { t: 4.16, p: g(-862.6, -46.0, 216.6) }, { t: BACKHAND, p: bladePt(BACKHAND, scale3(liFwd(BACKHAND), -1), 1.4, 1.0) }]) },
   // 4：最高那只，从上往下扑，被上撩劈开
@@ -514,10 +516,11 @@ const hits: HitEvent[] = [
   { t: FLY_END, at: up(H1, -0.5), kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   { t: CRASH, at: g(-908.6, -50.3, 219.5), kind: 'wall', strength: 2.0, dir: [-1, 0, 0] },
   { t: BEAM, at: g(-908.6, -46.0, 219.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] },
-  ...killSpin.map((t, i): HitEvent => ({ t, at: vexAt(i, t).p, kind: 'slash', strength: i === 1 ? 1.5 : 1.1, dir: liRight(t) })),
-  { t: STAMP, at: up(P_STAMP, -0.3), kind: 'kick', strength: 1.3, dir: [0, 0, -1] },
-  { t: RISE, at: vexAt(4, RISE).p, kind: 'slash', strength: 1.7, dir: [0, 0, 1] },
-  { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1) },
+  // 恼鬼那几刀不出打中计划的暗红碎块（原版恼鬼死只有白烟；看片乙 7、19：一大把红方块像碎肉、落在地上）
+  ...killSpin.map((t, i): HitEvent => ({ t, at: vexAt(i, t).p, kind: 'slash', strength: i === 1 ? 1.5 : 1.1, dir: liRight(t), look: { debris: false } })),
+  { t: STAMP, at: up(P_STAMP, -0.3), kind: 'kick', strength: 1.3, dir: [0, 0, -1], look: { debris: false } }, // 踩恼鬼的背
+  { t: RISE, at: vexAt(4, RISE).p, kind: 'slash', strength: 1.7, dir: [0, 0, 1], look: { debris: false } },
+  { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1), look: { debris: false } },
   { t: m2Hit.t, at: m2Hit.at, kind: 'explosion', strength: 1.4 }, // 接：爆炸环境：炮扎进墙（火球照亮场子、墙面炸洞、碎块雨）
   { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.4 },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
@@ -649,8 +652,9 @@ const shots: ShotDef[] = [
   { name: '上墙', t0: 5.8, t1: 6.5, cam: dollyShot(5.8, 6.5, { pos: g(-882.4, -49.0, 220.6), tgt: g(-886.0, -47.4, 215.2), lens: 20 }, { pos: g(-882.8, -48.8, 220.8), tgt: g(-885.8, -45.6, 216.4), lens: 20 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上
   { name: '劈开', t0: 6.5, t1: 7.3, cam: dollyShot(6.5, 7.3, { pos: g(-882.4, -46.8, 224.6), tgt: lerpV(C, up(liPos(6.5), 1.0), 0.4) as V3, lens: 20 }, { pos: g(-882.2, -47.9, 225.2), tgt: lerpV(C, up(L2, 0.9), 0.8) as V3, lens: 20 }) },
-  // 第三声（剧本收在这一镜）：北边那只尖啸体东南边贴地，西边炸开那两半旁的感测体一个个亮，尖啸体叫，声波环往上走；远处西边是他
-  { name: '第三声', t0: 7.3, t1: 99, cam: dollyShot(7.3, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.3, -49.9, 221.9), tgt: g(-869.0, -48.4, 218.6), lens: 18 }) },
+  // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，西边炸开那两半旁的感测体一个个亮，尖啸体叫，声波环往上走；远处西边是他。
+  //   慢慢推近尖啸体、不往上摇：尖啸体顶一直在画面下三分之一（看片乙 11：原来往上摇到天上那两团爆炸，尖啸体压到画底）
+  { name: '第三声', t0: 7.3, t1: 99, cam: dollyShot(7.3, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.4, -49.95, 221.4), tgt: g(-869.3, -49.45, 218.0), lens: 18 }) },
 ];
 
 export const times = { KICK, STRIKE, CRASH, SUMMON, LEAP, SPIN, STAMP, RISE, BACKHAND, THROW, LAND1, SPRINT0, LAUNCH, CUT, LAND2, endA };
@@ -666,10 +670,11 @@ export const beat: Beat = {
   env,
   shots,
   stops,
-  hits,
+  // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
+  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4 }))],
   breaks,
   pulses: vib.pulses,
-  shrieks: vib.shrieks,
+  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 2.5, ringRise: 1.2 })),
   wool: woolPlaced,
   woolGone: woolGoneList,
   deaths: vexPlans.map((p, i) => ({ t: p.kill, at: up(vexAt(i, p.kill + 1).p, -0.4), width: 0.4, height: 0.8 })),
