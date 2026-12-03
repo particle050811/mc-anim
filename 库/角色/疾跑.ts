@@ -8,6 +8,7 @@
 // 关节约定同 骨架.tsx：腿、臂的角相对躯干，这里先按世界竖直算腿再扣掉前倾。髋高自己算（ground 0），pose.loc 的 z 已经含起伏。
 import { clamp, clamp01, hermite, lerp, mod } from '../../engine/core/数学.ts';
 import { runCadence } from './跑步.ts';
+import { pointAt } from './着地.ts';
 import { standPose, type FigurePose } from './骨架姿势.ts';
 
 const SEG = 6; // 大腿、小腿各 6 像素（骨架.tsx 的 THIGH）
@@ -196,6 +197,48 @@ export const sprintState = (loc: readonly number[], yaw: number, cycles: number,
 
 /** 疾跑一帧的姿势（sprintState 的 pose） */
 export const sprintPose = (loc: readonly number[], yaw: number, cycles: number, v: number, opts?: SprintOpts): FigurePose => sprintState(loc, yaw, cycles, v, opts).pose;
+
+/** 喂给 sprintState 的那几样（编排每一刻算姿势用的同一份） */
+export type SprintSample = { loc: readonly number[]; yaw: number; cycles: number; v: number; opts?: SprintOpts };
+export type SprintStep = { t: number; at: [number, number, number]; dir: [number, number, number]; foot: 'R' | 'L' };
+/**
+ * 一段疾跑里每一步落脚：sample(t) 给 t 秒（编排的段内秒）喂 sprintState 的那几样，t0～t1 里周期数每过一个整数（右脚）、半整数（左脚）记一步（周期数要随 t 增加）。
+ * t = 那只脚落地那一刻（二分到周期数正好到那一格）；at = 那一刻那只脚的脚底（pointAt，场景坐标，z 就是地面）；dir = 跑的方向（loc 的水平速度，停着就按 yaw）。
+ * 直接喂 借刀/戏/类型.ts 的 env `{ kind: 'steps', steps }`（库/特效/环境交互计划.ts 的 footstepsFx 踢碎渣扬尘）。整段算一次存起来，别每帧算。
+ * 落地以后脚钉地；12 米/秒以上撑地太短钉不住，脚往前滑（30 米/秒约 0.19 米/帧），按帧看到的脚底比 at 往前一点。
+ */
+export const sprintSteps = (sample: (t: number) => SprintSample, t0: number, t1: number, dt = 1 / 240): SprintStep[] => {
+  const half = (t: number) => 2 * sample(t).cycles;
+  // 周期数 × 2 第一次到 target 的那一刻（取到了的那一头：相位刚过 0，sprintState 里这只脚已经撑地）
+  const crossing = (lo: number, hi: number, target: number) => {
+    if (half(lo) >= target) return lo;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (half(mid) < target) lo = mid;
+      else hi = mid;
+    }
+    return hi;
+  };
+  const steps: SprintStep[] = [];
+  let next = Math.ceil(half(t0) - 1e-9);
+  for (let ta = t0; ta < t1; ) {
+    const tb = Math.min(t1, ta + dt);
+    for (const hb = half(tb); next <= hb; next++) {
+      const t = crossing(ta, tb, next);
+      const s = sample(t);
+      const foot = mod(next, 2) === 0 ? 'R' : 'L';
+      const pose = sprintState(s.loc, s.yaw, s.cycles, s.v, s.opts).pose;
+      const [ua, ub] = [Math.max(t0, t - 1e-3), Math.min(t1, t + 1e-3)];
+      const [p, q] = [sample(ua).loc, sample(ub).loc];
+      const [vx, vy] = [(q[0]! - p[0]!) / (ub - ua), (q[1]! - p[1]!) / (ub - ua)];
+      const speed = Math.hypot(vx, vy);
+      const dir: [number, number, number] = speed > 0.25 ? [vx / speed, vy / speed, 0] : [-Math.sin(s.yaw * D2R), Math.cos(s.yaw * D2R), 0];
+      steps.push({ t, at: pointAt(pose, foot === 'R' ? 'footR' : 'footL', s.opts?.height ?? 1.875), dir, foot });
+    }
+    ta = tb;
+  }
+  return steps;
+};
 
 /** 速度按关键点 [秒, 米/秒] 线性变：τ 秒时跑过的路、速度、周期数（∫sprintCadence dτ）。同 跑步.ts 的 speedProfile，那边积的就是同一个步频 */
 export { speedProfile as sprintProfile } from './跑步.ts';
