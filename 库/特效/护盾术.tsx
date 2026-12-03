@@ -7,7 +7,7 @@
 // - 受击（原版）：30 个 electric_spark 粒子 + force_impact 音效；血量打完放 block.glass.break（音量 2、音高 0.65）消失。原版没有裂纹和碎片：裂纹从打中点往外爬、碎成发光碎片带光散开
 //   是剧本要的演出（用户 12-02「打斗形状的交互」），按真实形状算，见 护盾裂纹.ts；挨打那一下整面亮一下（flash）。
 // 坐标：场景坐标（Z 朝上），护盾「实体位置」在 at，朝向给施法者视线方向 dir。
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../../engine/model/parts.tsx';
 import { type EntityModelData, ownPartGeometry } from '../../engine/model/实体模型.tsx';
@@ -21,6 +21,8 @@ import { HitBursts } from './打中.tsx';
 import { lookAngles, SHIELD, shieldBasis, shieldSwirlOffset } from './护盾术状态.ts';
 import { shardUv, shieldCrackGlows, shieldShardStates, shieldShatteredAt, type ShieldDamagePlan } from './护盾裂纹.ts';
 import type { Cam } from '../../engine/core/机位.ts';
+import { smoothstep } from '../../engine/core/数学.ts';
+import { ParticleNearFade } from './粒子面片.tsx';
 
 export { lookAngles, SHIELD, shieldSwirlOffset } from './护盾术状态.ts';
 
@@ -148,7 +150,8 @@ const edgeGlows = (plan: ShieldDamagePlan, mesh: THREE.Mesh, index: number, alph
   }
 };
 
-export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = ({ plan, sec }) => {
+/** cam 和画布的 ParticleNearFade 都有时，贴着镜头的碎片淡掉（一块碎片扫过镜头会成一道横贯画面的亮带，复看丙 12-03 7-碎盾 4659） */
+export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number; cam?: Cam }> = ({ plan, sec, cam }) => {
   const parts = useMemo(
     () =>
       plan.shards.map((s) => {
@@ -157,10 +160,13 @@ export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = (
         mesh.matrixAutoUpdate = false;
         mesh.frustumCulled = false;
         mesh.renderOrder = 5;
-        return { mesh, mat };
+        // 碎片离自己中心最远的角（护盾面上的单位，乘基向量长度换成格）
+        const reach = Math.max(0, ...s.pieces.flatMap((pc) => pc.pts.map((q) => Math.hypot(q[0], q[1]))));
+        return { mesh, mat, reach };
       }),
     [plan],
   );
+  const nearFade = useContext(ParticleNearFade);
   useEffect(
     () => () => {
       for (const p of parts) {
@@ -174,17 +180,19 @@ export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = (
   if (!states.length) return null;
   const { ex, ey, ez } = shieldBasis(plan.frame);
   tmpBasis.makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...ey), new THREE.Vector3(...ez));
+  const unit = Math.hypot(ex[0], ex[1], ex[2]);
   const [ox, oy] = shieldSwirlOffset(sec * 20);
   const glows: GlowItem[] = [];
   return (
     <>
       {states.map((s) => {
-        const { mesh, mat } = parts[s.index]!;
+        const { mesh, mat, reach } = parts[s.index]!;
+        const near = cam && nearFade ? smoothstep(nearFade[0], nearFade[1], Math.hypot(s.center[0] - cam.pos[0], s.center[1] - cam.pos[1], s.center[2] - cam.pos[2]) - reach * unit) : 1;
         tmpRot.makeRotationAxis(tmpAxis.set(...s.axis), s.angle);
         mesh.matrix.multiplyMatrices(tmpRot, tmpBasis).setPosition(s.center[0], s.center[1], s.center[2]);
         mat.uniforms.offset.value.set(ox, oy);
-        mat.uniforms.fade.value = s.alpha * s.boost;
-        if (plan.shardGlow > 0) edgeGlows(plan, mesh, s.index, s.alpha, s.boost, glows);
+        mat.uniforms.fade.value = s.alpha * s.boost * near;
+        if (plan.shardGlow > 0 && near > 0.01) edgeGlows(plan, mesh, s.index, s.alpha * near, s.boost, glows);
         return <primitive key={s.index} object={mesh} />;
       })}
       {glows.length > 0 && <GlowQuads items={glows} />}
@@ -197,6 +205,6 @@ export const ShieldDamageFx: React.FC<{ plan: ShieldDamagePlan; sec: number; at?
   <>
     {!shieldShatteredAt(plan, sec) && <GlowQuads items={shieldCrackGlows(plan, sec, at && dir ? { at, dir } : plan.frame)} />}
     <HitBursts plans={plan.bursts} sec={sec} cam={cam} />
-    <ShieldShards plan={plan} sec={sec} />
+    <ShieldShards plan={plan} sec={sec} cam={cam} />
   </>
 );
