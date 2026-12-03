@@ -8,7 +8,7 @@ export type Look = 'solid' | 'energy' | 'hybrid';
 export type ViewKind = 'windChest' | 'windSkim' | 'volley' | 'dodge' | 'cut';
 /** [视图秒, 剧情秒] 的折线 */
 export type Clock = readonly (readonly [number, number])[];
-export type Follow = { target: 'arrow' | 'shell'; shell?: number; back: number; side: number; up: number; ahead: number; lens: number };
+export type Follow = { target: 'arrow' | 'mortar'; index?: number; back: number; side: number; up: number; ahead: number; lens: number };
 export type View = { name: string; note: string; kind: ViewKind; length: number; clock: Clock; cam?: Cam; follow?: Follow; look?: Look; noShake?: boolean };
 
 export const storyOf = (clock: Clock, tau: number) => {
@@ -116,7 +116,7 @@ export const views: readonly View[] = [
       [0, L + 0.12],
       [1.6, Math.min(firstHit, L + 0.6)],
     ],
-    follow: { target: 'shell', shell: 1, back: 3.2, side: 2.2, up: 0.9, ahead: 2.5, lens: 26 },
+    follow: { target: 'mortar', index: 1, back: 3.2, side: 2.2, up: 0.9, ahead: 2.5, lens: 26 },
   },
   {
     name: '迫击炮-擦过',

@@ -44,10 +44,10 @@ const D_SHAFT: BlockModelData = {
   parts: { ...MODEL.parts, 叶片轴: { color: MODEL.parts.叶片.color, quads: MODEL.parts.叶片.quads.filter((q) => q[0] !== BLADE_TEX) } },
 };
 
-// 叶片部件里只有扇叶薄片（糊成盘时多画的那几份不再画中间的轴）
+// 叶片部件只留扇叶薄片（糊成盘时多画的那几份不再画中间的轴）
 const D_BLADES_ONLY: BlockModelData = {
   ...MODEL,
-  parts: { ...MODEL.parts, 扇叶: { color: MODEL.parts.叶片.color, quads: MODEL.parts.叶片.quads.filter((q) => q[0] === BLADE_TEX) } },
+  parts: { ...MODEL.parts, 叶片: { color: MODEL.parts.叶片.color, quads: MODEL.parts.叶片.quads.filter((q) => q[0] === BLADE_TEX) } },
 };
 
 export const FAN = {
@@ -238,7 +238,7 @@ export const EncasedFan: React.FC<{
               <ThickFanBlades opacity={each} ghost={bg} additive={add} />
             </>
           ) : (
-            <BlockModel data={j === 0 ? MODEL : D_BLADES_ONLY} atlas={at} part={j === 0 ? '叶片' : '扇叶'} opacity={each} ghost={bg} patch={patch} />
+            <BlockModel data={j === 0 ? MODEL : D_BLADES_ONLY} atlas={at} part="叶片" opacity={each} ghost={bg} patch={patch} />
           )}
         </group>
       ))}

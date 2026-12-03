@@ -60,7 +60,7 @@ const followCam = (view: View, sec: number): Cam => {
     at = a ? a.p : v.add(plan.arrowStart, v.scale(plan.dir, sec < plan.release ? 0 : plan.flightDist));
     dir = plan.dir;
   } else {
-    const path = volley[f.shell ?? 0]!;
+    const path = volley[f.index ?? 0]!;
     const st = homingStateAt(path, Math.min(Math.max(sec, path.launchSec), path.end.sec - 1e-4))!;
     at = st.p;
     dir = v.norm(st.v);

@@ -6,7 +6,7 @@
 // 输出都是普通数据：路径按固定步长积分好（stepSec），任意时刻插值取；爆炸事件（位置、时刻、威力、种子）交给爆炸那一路，打中事件交给打击反馈。
 // 坐标：场景坐标（Z 朝上，格 = 米）；时间：秒（和画面同一个钟）。
 import type { V3 } from '../../engine/core/坐标.ts';
-import { clamp, clamp01, mulberry32, rad } from '../../engine/core/数学.ts';
+import { clamp, clamp01, lerpV, mulberry32, rad } from '../../engine/core/数学.ts';
 
 export type TargetFn = (sec: number) => V3;
 
@@ -61,7 +61,6 @@ const vDot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const vCross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const vLen = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 const vNorm = (a: V3): V3 => vScale(a, 1 / (vLen(a) || 1));
-const vMix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 /** 和 axis 垂直的单位向量（尽量靠 ref） */
 const perpTo = (axis: V3, ref: V3 = [0, 0, 1]): V3 => {
   let n = vSub(ref, vScale(axis, vDot(ref, axis)));
@@ -74,7 +73,7 @@ const rotateAbout = (v: V3, k: V3, angle: number): V3 => {
   const s = Math.sin(angle);
   return vAdd(vAdd(vScale(v, c), vScale(vCross(k, v), s)), vScale(k, vDot(k, v) * (1 - c)));
 };
-export const homingVec = { add: vAdd, sub: vSub, scale: vScale, dot: vDot, cross: vCross, len: vLen, norm: vNorm, mix: vMix, perpTo, rotateAbout };
+export const homingVec = { add: vAdd, sub: vSub, scale: vScale, dot: vDot, cross: vCross, len: vLen, norm: vNorm, mix: lerpV, perpTo, rotateAbout };
 
 const DEFAULTS = { speed: 50, navGain: 4, maxTurnDegPerSec: 200, seekerHalfAngleDeg: 80, armSec: 0.1, proximity: 0.7, gravity: 20, groundZ: -Infinity, maxSec: 4, stepSec: 1 / 480 };
 
@@ -130,7 +129,7 @@ export const flyHoming = (shot: HomingShot): HomingPath => {
     // 打中：这一步走过的线段离目标（取步中）够近
     const q = shot.target(t + h / 2);
     const k = closestParam(p, next, q);
-    const near = vMix(p, next, k);
+    const near = lerpV(p, next, k);
     const dist = vLen(vSub(q, near));
     if (dist < closest.dist) closest = { sec: t + k * h, dist };
     if (dist < o.proximity) {
@@ -139,7 +138,7 @@ export const flyHoming = (shot: HomingShot): HomingPath => {
     }
     if (next[2] < o.groundZ) {
       const f = (p[2] - o.groundZ) / Math.max(1e-9, p[2] - next[2]);
-      const at = vMix(p, next, f);
+      const at = lerpV(p, next, f);
       samples.push({ p: at, v });
       return { launchSec: shot.launchSec, stepSec: h, samples, end: { kind: 'ground', sec: t + f * h, at, vel: v }, lostSec, closest, seed: shot.seed ?? 1, speed: o.speed };
     }
@@ -164,7 +163,7 @@ export const homingStateAt = (path: HomingPath, sec: number): HomingSample | und
   // 最后一段可能不满一步（打中、撞地在步中间）
   const segEnd = i + 1 === path.samples.length - 1 ? (path.end.sec - path.launchSec) / path.stepSec : i + 1;
   const f = clamp((x - i) / Math.max(1e-9, segEnd - i), 0, 1);
-  return { p: vMix(a.p, b.p, f), v: vMix(a.v, b.v, f) };
+  return { p: lerpV(a.p, b.p, f), v: lerpV(a.v, b.v, f) };
 };
 
 // ---------- 齐射：几发先散开再收 ----------
