@@ -147,20 +147,27 @@ const diveYaw = yawFromTo(T_TAKEOFF, I);
 // ---------- 刘心忠：北墙顶 ----------
 const LIU1 = g(-855.5, -45.0, 212.4);
 const LIU2 = g(-857.8, -45.0, 214.5); // 墙顶前沿（z 214 一排都能站）
-// 跟着往西跑到 x −862.4 停：再往西一步就进了第四声那只感测体 8 格（第三声还没叫，踩那儿就先叫出来了）
+// 跟着往西跑到 x −862.4 停：脚过了 x −864 就进了第四声那只感测体 [-868,-51,218] 8 格（第三声还没叫，踩那儿就先叫出来了）
 const LIU3 = g(-862.4, -45.0, 214.5);
 const LIU_A = g(-854.6, -45.0, 214.5);
-// 第三声叫过了（冷却里）才往西跑到 x −865.5 再炸自己跳下去
-const LIU4 = g(-865.5, -45.0, 214.5);
-/** 段尾炸自己脚下、借爆炸从墙顶崩进场子（6-迫击炮 接着用：动作秒按本段算，那一段 a + 本段 endA） */
-export const ROCKET = 7.95;
-export const liuRocket = arcMoveTimed(LIU4, g(-873.2, -51.0, 222.2), ROCKET, ROCKET + 1.36, 5.5);
+// 感测体亮了（7.62）才往西冲到墙头尽头那格墙沿上：踩进 8 格的那一步，振动到尖啸体已在第三声（7.97）之后，尖啸体正叫着不收
+const LIU4 = g(-864.75, -45.0, 214.5);
+// 从墙沿蹬出去，半空里往自己脚下砸一发崩进场子。炸点离那格墙沿 (−865, −46, 214) 2.6 格：爆炸自带的坑半径 1.4（威力 2）、崩碎起伏再 ±0.82，
+// 挨着墙沿炸就把它炸掉了，7-碎盾 往后刘心忠站回这一格上（交接 B3）就悬空
+const LIU_AIR = g(-866.9, -44.6, 215.8);
+const LIU_BLAST = g(-866.8, -45.6, 215.7);
+const LIU_LEAP = 7.84;
+/** 段尾炸自己脚下、借爆炸从半空崩进场子（6-迫击炮 接着用：动作秒按本段算，那一段 a + 本段 endA） */
+export const ROCKET = 8.06;
+const liuLeap = arcMoveTimed(LIU4, LIU_AIR, LIU_LEAP, ROCKET, 0.3);
+// 落进场子的时刻、地方不动：6-迫击炮 按它接
+export const liuRocket = arcMoveTimed(LIU_AIR, g(-873.2, -51.0, 222.2), ROCKET, 9.31, 4.6);
 // 墙顶上一直挪：一开场就往后撤一步（交接那个站位身子蹭进 z 213 那排垛子 0.15 格）、召唤时跨到墙沿（场子里仰拍看得见）、甩炮前跨到墙沿、看炮时往东让一步、跟着往西跑、炮撞墙时往后一缩、再上前一步要甩第二发
 const liuPts: [number, number, V3][] = [
   [0, 0.3, g(-855.0, -45.0, 212.4)], [1.0, 1.25, LIU1], [1.7, 1.95, g(-855.5, -45.0, 214.5)], [2.6, 2.95, LIU_A], [3.75, 4.0, LIU2],
-  [4.45, 4.75, g(-856.2, -45.0, 214.5)], [5.3, 5.85, LIU3], [6.35, 6.6, g(-861.0, -45.0, 214.5)], [7.1, 7.3, g(-861.8, -45.0, 214.5)], [7.65, 7.92, LIU4],
+  [4.45, 4.75, g(-856.2, -45.0, 214.5)], [5.3, 5.85, LIU3], [6.35, 6.6, g(-861.0, -45.0, 214.5)], [7.1, 7.3, g(-861.8, -45.0, 214.5)], [7.65, LIU_LEAP, LIU4],
 ];
-const liuMove = moveTrack([...liuPts.map(([t0, t1, p], i) => lineMove(i ? liuPts[i - 1][2] : LIU0, p, t0, t1, i === 6 || i === 9 ? 'dash' : i === 0 ? 'out' : 'inOut')), liuRocket]);
+const liuMove = moveTrack([...liuPts.map(([t0, t1, p], i) => lineMove(i ? liuPts[i - 1][2] : LIU0, p, t0, t1, i === 6 || i === 9 ? 'dash' : i === 0 ? 'out' : 'inOut')), liuLeap, liuRocket]);
 const liuPos = (a: number): V3 => liuMove.at(a);
 const staffTip = (a: number): V3 => {
   const p = liuPos(a);
@@ -381,8 +388,9 @@ const liuTrack = poseTrack([
   { t: 7.6, pose: liuPoses.lobWind },
   { t: 7.7, pose: { ...liuPoses.flinch, headPitch: -10 }, ease: 'snap' },
   { t: ROCKET - 0.12, pose: liuPoses.castDown, ease: 'inOut' },
-  { t: ROCKET + 0.1, pose: { ...liuPoses.flinch, ground: 0 }, ease: 'snap' },
-  { t: ROCKET + 0.4, pose: { ...liPoses.tuck, armR: 70 }, ease: 'inOut' },
+  { t: ROCKET + 0.08, pose: { ...liuPoses.flinch, ground: 0 }, ease: 'snap' },
+  // 段尾正好缩成团：6-迫击炮 从这个姿势接
+  { t: SEC_A, pose: { ...liPoses.tuck, armR: 70 }, ease: 'inOut' },
 ]);
 const SHRIEKER_N = g(-868.5, -50.5, 218.5);
 export const liuAt = (a: number): LiuState => {
@@ -396,8 +404,9 @@ export const liuAt = (a: number): LiuState => {
   }
   const lift = walking ? 0.09 : 0;
   const look = a < STRIKE + 0.1 ? hpLoc(a) : a < 7.62 ? liPos(a) : SHRIEKER_N;
-  const air = a > ROCKET;
-  return { pose: liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(LIU4, liuRocket.at(ROCKET + 1.36)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > ROCKET) }, 1.95), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: air };
+  const air = a > LIU_LEAP;
+  // 半空里的朝向同 6-迫击炮（炸点那一下到落点）
+  return { pose: liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(liuRocket.at(liuRocket.t0), liuRocket.at(liuRocket.t1)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > LIU_LEAP) }, 1.95), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: a > ROCKET };
 };
 
 // ---------- 恼鬼：墙头召出来，五个方向扑 ----------
@@ -505,7 +514,7 @@ const hits: HitEvent[] = [
   { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.4 },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
   ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.3 })),
-  { t: ROCKET, at: up(LIU4, -0.2), kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）
+  { t: ROCKET, at: LIU_BLAST, kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）；在半空，坑里没有方块
 ];
 // 环境交互：刘心忠在墙顶上挪步、跑，每一步一声深板岩砖脚步、一噗尘。他踩的都是羊毛，黄叛在半空、在铲地，不记
 const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
@@ -528,7 +537,7 @@ const breaks: BreakDef[] = [
   { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.0), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502 },
   { t: CRASH, kind: 'sphere', center: g(-908.7, -50.4, 219.5), radius: 1.5, seed: 503 },
   { t: BEAM, kind: 'sphere', center: g(-908.5, -45.5, 219.5), radius: 1.3, seed: 504 }, // 横梁塌下来盖住他
-  // 三发炮、两半、炸自己起飞那一下的坑由 explosion 打中自带（打击.ts → 爆炸计划.ts），这里不再给
+  // 三发炮、两半的坑由 explosion 打中自带（打击.ts → 爆炸计划.ts），这里不再给；炸自己起飞那一下在半空，碎不着方块
 ];
 
 // ---------- 羊毛（李樱落脚垫的；踢碎、炸飞的那几块） ----------
@@ -565,8 +574,7 @@ const vibSources: (Omit<VibSource, 'story'> & { t: number })[] = [
   ...env.flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ t: st.t, at: st.at, byPlayer: true, what: '刘心忠走', onBlock: true })) : [])),
   { t: SUMMON, at: liuPos(SUMMON), byPlayer: true, what: '刘心忠召恼鬼' },
   ...vexSpawn.map((at) => ({ t: SUMMON, at, byPlayer: true, what: '恼鬼冒出来' })),
-  { t: ROCKET, at: LIU4, byPlayer: true, what: '刘心忠炸自己' },
-  ...craterCells(LIU4).map((at) => ({ t: ROCKET, at, byPlayer: true, what: '刘心忠炸自己的坑' })),
+  { t: ROCKET, at: LIU_BLAST, byPlayer: true, what: '刘心忠炸自己' },
   { t: THROW, at: liuPos(THROW), byPlayer: true, what: '刘心忠甩炮' },
   ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: true, what: `李樱砍恼鬼${i}` })),
   ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: false, what: `恼鬼${i}死` })),
