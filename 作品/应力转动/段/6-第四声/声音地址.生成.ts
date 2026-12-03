@@ -10,25 +10,25 @@ import sound4 from "asset:音效/block.deepslate_bricks.break.1";
 import sound5 from "asset:音效/block.deepslate_bricks.break.5";
 import sound6 from "asset:音效/block.deepslate_bricks.step.1";
 import sound7 from "asset:音效/block.gravel.break.4";
-import sound8 from "asset:音效/block.pointed_dripstone.land.2";
-import sound9 from "asset:音效/block.pointed_dripstone.land.5";
-import sound10 from "asset:音效/block.sculk_sensor.clicking.1";
-import sound11 from "asset:音效/block.sculk_sensor.clicking.2";
-import sound12 from "asset:音效/block.sculk_sensor.clicking.6";
-import sound13 from "asset:音效/block.sculk_sensor.clicking_stop.2";
-import sound14 from "asset:音效/block.sculk_sensor.clicking_stop.4";
-import sound15 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound16 from "asset:音效/block.sculk_shrieker.shriek.5";
-import sound17 from "asset:音效/block.stone.break.2";
-import sound18 from "asset:音效/block.stone.break.3";
-import sound19 from "asset:音效/block.tuff.break.2";
-import sound20 from "asset:音效/block.tuff.break.3";
-import sound21 from "asset:音效/block.wool.place.1";
-import sound22 from "asset:音效/cataclysm.monstrosityland";
-import sound23 from "asset:音效/efn.parry.3";
-import sound24 from "asset:音效/entity.arrow.hit.4";
-import sound25 from "asset:音效/entity.arrow.shoot";
-import sound26 from "asset:音效/entity.generic.big_fall";
+import sound8 from "asset:音效/block.pointed_dripstone.land.5";
+import sound9 from "asset:音效/block.sculk_sensor.clicking.1";
+import sound10 from "asset:音效/block.sculk_sensor.clicking.2";
+import sound11 from "asset:音效/block.sculk_sensor.clicking_stop.4";
+import sound12 from "asset:音效/block.sculk_sensor.clicking_stop.5";
+import sound13 from "asset:音效/block.sculk_shrieker.shriek.5";
+import sound14 from "asset:音效/block.stone.break.2";
+import sound15 from "asset:音效/block.stone.break.3";
+import sound16 from "asset:音效/block.tuff.break.2";
+import sound17 from "asset:音效/block.wool.place.1";
+import sound18 from "asset:音效/cataclysm.monstrosityland";
+import sound19 from "asset:音效/efn.parry.3";
+import sound20 from "asset:音效/efn.yamato_in";
+import sound21 from "asset:音效/entity.arrow.hit.4";
+import sound22 from "asset:音效/entity.arrow.shoot";
+import sound23 from "asset:音效/entity.generic.big_fall";
+import sound24 from "asset:音效/entity.warden.heartbeat.1";
+import sound25 from "asset:音效/entity.warden.heartbeat.3";
+import sound26 from "asset:音效/entity.warden.heartbeat.4";
 import sound27 from "asset:音效/entity.warden.nearby_closest.1";
 import sound28 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound29 from "asset:音效/epicfight.entity.hit.clash";
@@ -47,25 +47,25 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.break.5": sound5,
     "音效/block.deepslate_bricks.step.1": sound6,
     "音效/block.gravel.break.4": sound7,
-    "音效/block.pointed_dripstone.land.2": sound8,
-    "音效/block.pointed_dripstone.land.5": sound9,
-    "音效/block.sculk_sensor.clicking.1": sound10,
-    "音效/block.sculk_sensor.clicking.2": sound11,
-    "音效/block.sculk_sensor.clicking.6": sound12,
-    "音效/block.sculk_sensor.clicking_stop.2": sound13,
-    "音效/block.sculk_sensor.clicking_stop.4": sound14,
-    "音效/block.sculk_sensor.clicking_stop.5": sound15,
-    "音效/block.sculk_shrieker.shriek.5": sound16,
-    "音效/block.stone.break.2": sound17,
-    "音效/block.stone.break.3": sound18,
-    "音效/block.tuff.break.2": sound19,
-    "音效/block.tuff.break.3": sound20,
-    "音效/block.wool.place.1": sound21,
-    "音效/cataclysm.monstrosityland": sound22,
-    "音效/efn.parry.3": sound23,
-    "音效/entity.arrow.hit.4": sound24,
-    "音效/entity.arrow.shoot": sound25,
-    "音效/entity.generic.big_fall": sound26,
+    "音效/block.pointed_dripstone.land.5": sound8,
+    "音效/block.sculk_sensor.clicking.1": sound9,
+    "音效/block.sculk_sensor.clicking.2": sound10,
+    "音效/block.sculk_sensor.clicking_stop.4": sound11,
+    "音效/block.sculk_sensor.clicking_stop.5": sound12,
+    "音效/block.sculk_shrieker.shriek.5": sound13,
+    "音效/block.stone.break.2": sound14,
+    "音效/block.stone.break.3": sound15,
+    "音效/block.tuff.break.2": sound16,
+    "音效/block.wool.place.1": sound17,
+    "音效/cataclysm.monstrosityland": sound18,
+    "音效/efn.parry.3": sound19,
+    "音效/efn.yamato_in": sound20,
+    "音效/entity.arrow.hit.4": sound21,
+    "音效/entity.arrow.shoot": sound22,
+    "音效/entity.generic.big_fall": sound23,
+    "音效/entity.warden.heartbeat.1": sound24,
+    "音效/entity.warden.heartbeat.3": sound25,
+    "音效/entity.warden.heartbeat.4": sound26,
     "音效/entity.warden.nearby_closest.1": sound27,
     "音效/epicfight.entity.hit.blunt.1": sound28,
     "音效/epicfight.entity.hit.clash": sound29,

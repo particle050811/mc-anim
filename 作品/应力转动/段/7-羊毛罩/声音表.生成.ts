@@ -196,17 +196,11 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
     },
-    "音效/block.sculk_sensor.clicking_stop.3": {
-      "duration": 1.424104,
-      "peakDb": -16.6,
-      "loudness": -35.6,
-      "sha": "5f91031b56a7"
-    },
-    "音效/block.sculk_shrieker.shriek.5": {
-      "duration": 6.496146,
-      "peakDb": -2.5,
-      "loudness": -15.1,
-      "sha": "c4025e01c0cd"
+    "音效/block.sculk_sensor.clicking_stop.5": {
+      "duration": 1.295875,
+      "peakDb": -16.4,
+      "loudness": -35.2,
+      "sha": "0c9fd5463340"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -255,6 +249,24 @@ const soundTable: SoundTable = {
       "peakDb": -3.8,
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
+    },
+    "音效/block.wool.break.1": {
+      "duration": 0.203469,
+      "peakDb": -6.9,
+      "loudness": -70,
+      "sha": "8a716f2a3cbf"
+    },
+    "音效/block.wool.break.3": {
+      "duration": 0.203469,
+      "peakDb": -12.8,
+      "loudness": -70,
+      "sha": "ac49293ab32a"
+    },
+    "音效/block.wool.break.4": {
+      "duration": 0.203469,
+      "peakDb": -11,
+      "loudness": -70,
+      "sha": "09d5879722c5"
     },
     "音效/block.wool.place.1": {
       "duration": 0.203469,
@@ -340,11 +352,17 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
-    "音效/efn.whoosh_heavy_4": {
+    "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
+    },
+    "音效/efn.whoosh_heavy_3": {
+      "duration": 0.8,
+      "peakDb": -7.9,
+      "loudness": -26,
+      "sha": "c280a0b86fdb"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
@@ -363,6 +381,12 @@ const soundTable: SoundTable = {
       "peakDb": -11.1,
       "loudness": -25.5,
       "sha": "54c16b85d6eb"
+    },
+    "音效/efn.yamato_in": {
+      "duration": 0.424521,
+      "peakDb": -2.3,
+      "loudness": -18.8,
+      "sha": "c6f980009b6c"
     },
     "音效/entity.arrow.hit.1": {
       "duration": 0.734376,

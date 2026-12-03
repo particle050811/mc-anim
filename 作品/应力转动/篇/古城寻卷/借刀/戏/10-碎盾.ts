@@ -20,7 +20,7 @@ import { full, lobCast, placePose, poses, sheathed } from '../动作/姿势库.t
 import * as b9 from './09-借刀.ts';
 import { bowTip } from './风矢.ts';
 import { bodyPinAt, clearFloor, endB3, flat, forwardOf, gaitTable, kneelSafe, pinToBody, rightOf, runningPose, runSample, runSteps, settle, sprint, tremble, wardenFrameState, wardenStepsEnv, type BodyPin } from './转-共用.ts';
-import type { ArrowState, Beat, BlockPos, BoomDef, BreakDef, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, WardenState } from './类型.ts';
+import { actionTime, type ArrowState, type Beat, type BlockPos, type BoomDef, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ShieldState, type WardenState } from './类型.ts';
 
 const key = '7-碎盾';
 export const SEC = 11;
@@ -495,6 +495,8 @@ export const beat: Beat = {
     { t: jump1.t1 - 0.12, cell: LW1 },
     { t: jump2.t1 - 0.12, cell: LW2 },
   ],
+  // 挨炮那一晃，右臂甩进 6-拆恼鬼 铺在它身边的那块羊毛，撞碎（强者不绕方块，直接撞碎，用户 12-01）；第 212 帧碰上
+  woolGone: [{ t: actionTime((212 - 0.5) / 60, stops), cell: [-859, -51, 218] }],
   shots: [
     // 起跳：东南边稍高处（断墙南边），它蹲身一跳十格多追着往东窜的黄叛（北墙当背景），镜头跟着往东摇、往上抬到它跳到最高
     { name: '起跳', t0: 0, t1: 0.9, cam: (a) => {

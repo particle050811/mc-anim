@@ -286,6 +286,12 @@ const soundTable: SoundTable = {
       "loudness": -17.9,
       "sha": "c37d06dbd69b"
     },
+    "音效/block.sculk_shrieker.shriek.2": {
+      "duration": 6.484146,
+      "peakDb": -4.7,
+      "loudness": -18.9,
+      "sha": "64ee42b79b75"
+    },
     "音效/block.sculk_shrieker.shriek.4": {
       "duration": 6.493375,
       "peakDb": -2.3,
@@ -453,6 +459,12 @@ const soundTable: SoundTable = {
       "peakDb": -11.1,
       "loudness": -25.5,
       "sha": "54c16b85d6eb"
+    },
+    "音效/efn.yamato_in": {
+      "duration": 0.424521,
+      "peakDb": -2.3,
+      "loudness": -18.8,
+      "sha": "c6f980009b6c"
     },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,

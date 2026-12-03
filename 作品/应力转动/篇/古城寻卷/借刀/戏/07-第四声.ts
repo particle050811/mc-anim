@@ -13,7 +13,7 @@ import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
-import { SENSOR4, SHRIEKERS, groundBlend, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
+import { SENSOR4, SHRIEKERS, groundBlend, onWool, segmentVibrations, timedSpline, woolAtOf, woolSpans } from './承-走位.ts';
 import { liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
@@ -115,7 +115,7 @@ export const liYingAt = (a: number): LiYingState => {
     trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
   };
 };
-// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 承-姿势.ts 的 bladeTipAt）
+// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）
 const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(parryMove), { intensity: 1, seed: 71 }) }];
 
 // ---------- 黄叛 ----------
@@ -226,11 +226,14 @@ const env: EnvDef[] = [
 const vibSources = [
   { t: RELEASE, at: b6.windTip, byPlayer: true, what: '黄叛放风矢' },
   { t: IMPACT, at: NAIL, byPlayer: true, what: '风矢钉进感测体' },
-  { t: HP_LAND, at: HP_DOWN, byPlayer: true, what: '黄叛跳下垛柱' },
-  { t: STEP_BACK + 0.1, at: handoffB2.huangPan, byPlayer: true, what: '黄叛退半步' },
-  { t: STEP_BACK + 0.12, at: handoffB2.liuXinzhong, byPlayer: true, what: '刘心忠退半步' },
+  { t: HP_LAND, at: HP_DOWN, byPlayer: true, what: '黄叛跳下垛柱', onBlock: true },
+  ...env.flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ t: st.t, at: st.at, byPlayer: true, what: '退半步', onBlock: true })) : [])),
 ];
-const vib = segmentVibrations(key, stops, vibSources, b6.vibState);
+/** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
+export const vibrationSources = vibSources;
+/** 到本段为止放着的羊毛（故事秒） */
+export const woolSpans07 = woolSpans(key, stops, [{ t: BACK + 0.19, cell: LI_DOOR_CELL }], [], b6.woolSpans06);
+const vib = segmentVibrations(key, stops, vibSources, b6.vibState, woolAtOf(woolSpans07));
 export const vibState = vib.state;
 {
   const s = vib.shriekStories;

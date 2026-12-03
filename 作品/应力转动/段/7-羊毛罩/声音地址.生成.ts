@@ -7,7 +7,7 @@ import sound1 from "asset:音效/block.chest.open";
 import sound2 from "asset:音效/block.deepslate.fall.1";
 import sound3 from "asset:音效/block.deepslate.fall.3";
 import sound4 from "asset:音效/block.deepslate.fall.5";
-import sound5 from "asset:音效/block.deepslate_bricks.break.1";
+import sound5 from "asset:音效/block.deepslate_bricks.break.3";
 import sound6 from "asset:音效/block.gravel.break.4";
 import sound7 from "asset:音效/block.pointed_dripstone.land.1";
 import sound8 from "asset:音效/block.pointed_dripstone.land.3";
@@ -19,18 +19,19 @@ import sound13 from "asset:音效/cataclysm.monstrosityland";
 import sound14 from "asset:音效/cataclysm.remnant_stomp";
 import sound15 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound16 from "asset:音效/efn.whoosh_heavy_1";
-import sound17 from "asset:音效/entity.firework_rocket.large_blast";
-import sound18 from "asset:音效/entity.generic.big_fall";
-import sound19 from "asset:音效/entity.generic.explode.1";
-import sound20 from "asset:音效/entity.generic.explode.2";
-import sound21 from "asset:音效/entity.warden.heartbeat.3";
-import sound22 from "asset:音效/entity.warden.heartbeat.4";
-import sound23 from "asset:音效/entity.warden.sonic_boom.4";
-import sound24 from "asset:音效/entity.warden.tendril_clicks.4";
-import sound25 from "asset:音效/epicfight.skill.rocket_jump";
-import sound26 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
-import sound27 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound28 from "asset:音效/item.elytra.flying";
+import sound17 from "asset:音效/efn.whoosh_heavy_2";
+import sound18 from "asset:音效/entity.firework_rocket.large_blast";
+import sound19 from "asset:音效/entity.generic.big_fall";
+import sound20 from "asset:音效/entity.generic.explode.1";
+import sound21 from "asset:音效/entity.generic.explode.2";
+import sound22 from "asset:音效/entity.warden.heartbeat.3";
+import sound23 from "asset:音效/entity.warden.heartbeat.4";
+import sound24 from "asset:音效/entity.warden.sonic_boom.4";
+import sound25 from "asset:音效/entity.warden.tendril_clicks.4";
+import sound26 from "asset:音效/epicfight.skill.rocket_jump";
+import sound27 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
+import sound28 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
+import sound29 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -39,7 +40,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.1": sound2,
     "音效/block.deepslate.fall.3": sound3,
     "音效/block.deepslate.fall.5": sound4,
-    "音效/block.deepslate_bricks.break.1": sound5,
+    "音效/block.deepslate_bricks.break.3": sound5,
     "音效/block.gravel.break.4": sound6,
     "音效/block.pointed_dripstone.land.1": sound7,
     "音效/block.pointed_dripstone.land.3": sound8,
@@ -51,18 +52,19 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_stomp": sound14,
     "音效/cataclysm.remnant_tail_slam_3": sound15,
     "音效/efn.whoosh_heavy_1": sound16,
-    "音效/entity.firework_rocket.large_blast": sound17,
-    "音效/entity.generic.big_fall": sound18,
-    "音效/entity.generic.explode.1": sound19,
-    "音效/entity.generic.explode.2": sound20,
-    "音效/entity.warden.heartbeat.3": sound21,
-    "音效/entity.warden.heartbeat.4": sound22,
-    "音效/entity.warden.sonic_boom.4": sound23,
-    "音效/entity.warden.tendril_clicks.4": sound24,
-    "音效/epicfight.skill.rocket_jump": sound25,
-    "音效/irons_spellbooks.spell.shockwave.cast": sound26,
-    "音效/irons_spellbooks.spell.sonic_boom.cast": sound27,
-    "音效/item.elytra.flying": sound28,
+    "音效/efn.whoosh_heavy_2": sound17,
+    "音效/entity.firework_rocket.large_blast": sound18,
+    "音效/entity.generic.big_fall": sound19,
+    "音效/entity.generic.explode.1": sound20,
+    "音效/entity.generic.explode.2": sound21,
+    "音效/entity.warden.heartbeat.3": sound22,
+    "音效/entity.warden.heartbeat.4": sound23,
+    "音效/entity.warden.sonic_boom.4": sound24,
+    "音效/entity.warden.tendril_clicks.4": sound25,
+    "音效/epicfight.skill.rocket_jump": sound26,
+    "音效/irons_spellbooks.spell.shockwave.cast": sound27,
+    "音效/irons_spellbooks.spell.sonic_boom.cast": sound28,
+    "音效/item.elytra.flying": sound29,
   },
   表: soundTable,
 };

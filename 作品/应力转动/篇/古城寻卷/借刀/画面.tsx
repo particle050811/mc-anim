@@ -197,7 +197,7 @@ const WarpParticles: React.FC<{ t: number }> = ({ t }) => {
 // 监守者钻出的碎屑：粒子最长活 40 刻，冒完 2 秒后就没了。近景每刻 15 个（游戏 30 个糊成一片）
 const Crumbs: React.FC<{ t: number }> = ({ t }) => (
   <>
-    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={15} durationSec={c.durationSec} seed={31 + i} /> : null))}
+    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={15} durationSec={c.durationSec} seed={31 + i} shade={c.shade} /> : null))}
   </>
 );
 
@@ -207,7 +207,8 @@ const DEFLECTED_ARROW_SEC = 1.2;
 /** 打中效果：打中那一下（闪光、火星、碎屑）、磕飞的箭、爆炸、刀磕上那一下的夜幕招架闪光；扭曲在画布最后一遍，灯并进画布的 fxLights（fxLightsAt） */
 const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam }> = ({ t, fx, cam }) => (
   <>
-    <HitBursts plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} />
+    {/* 不画打中档自带的原版 poof：暗场里是纯白像素块（看片丁 12-03），落地、撞墙的尘环境.ts 走烟尘计划另出 */}
+    <HitBursts plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} smoke={false} />
     {fx.map((f, i) => (f.explosion ? <ExplosionFx key={`x${i}`} plan={f.explosion} sec={t} /> : null))}
     {fx.map((f, i) => {
       const ar = f.deflected && t - f.deflected.sec < DEFLECTED_ARROW_SEC ? deflectedArrowAt(f.deflected, t) : null;
@@ -248,7 +249,7 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
       const emit = p.story - vibrationTravelTicks(p.source, to) / 20;
       return t >= emit && t < p.story ? <VibrationSignal key={`v${i}`} from={p.source} to={to} sec={t - emit} /> : null;
     })}
-    {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} /> : null))}
+    {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} scale={s.ringScale} /> : null))}
   </>
 );
 
@@ -262,12 +263,11 @@ const slideOf = (k: KnockbackDef) => {
 const Knockbacks: React.FC<{ defs: readonly KnockbackDef[]; a: number }> = ({ defs, a }) => (
   <>
     {defs.map((k, i) => {
+      // slideFx 扬起的尘是原版 poof，不受光、暗场里是纯白像素块（看片丁 12-03），这里不画；滑行的尘、火星由戏里另配
       const fx = slideOf(k);
-      const dust = fx.dust.filter((d) => d.刻 / 20 <= a && a < d.刻 / 20 + 2);
       return (
         <React.Fragment key={i}>
           <GlowQuads items={sparksGlows(fx.sparks, a)} />
-          {dust.length > 0 && <VanillaParticles spawns={dust} sec={a} size={1} />}
           <ScrapeMarks marks={scrapeMarksAt(fx, a)} />
         </React.Fragment>
       );

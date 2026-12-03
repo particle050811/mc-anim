@@ -2,10 +2,10 @@
 //   三连斩前两刀黄叛拿弓身挡、一下一下被推开，第三刀砍上刘心忠隔空张开的护盾（裂），第四刀紧跟、整面碎，黄叛被碎盾掀飞。他扑向刘心忠，刘心忠往脚下一炮把自己崩上天，
 //   最高点甩出两发追踪炮，他从两发中间穿过去，两发在他身后撞在一起炸开。乱战：黄叛踩墙蹿上北墙东段边走边射，刘心忠落在第四声那对感测体、尖啸体旁边，他一块羊毛一块羊毛折线穿插；
 //   拉满：黄叛跳上一根垛柱、鼓风机起转拉满风矢，他落在北墙门洞前那块羊毛上，手按刀柄，往刘心忠脚边那只感测体一瞟。
-// 整段在第三声的 10 秒冷却里（故事秒 39.16 → 49.16）：炸、踩、落地只亮感测体；刘心忠落地以后不再挪脚（冷却一过，他一动第四声就先叫了）。纯函数。
+// 整段在第三声的 10 秒冷却里（故事秒 39.59 → 49.59）：炸、踩、落地只亮感测体；刘心忠落地以后不再挪脚（冷却一过，他一动第四声就先叫了）。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
-import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
+import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, parryFlick, placePose, poses, roundhouseKick, sheathed, slashDown, slashHorizontal, slashRising, type BladeAim } from '../动作/姿势库.ts';
@@ -13,7 +13,8 @@ import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
-import { groundBlend, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
+import { groundBlend, onWool, segmentVibrations, timedSpline, woolAtOf, woolSpans } from './承-走位.ts';
+import { craterCells } from './起-振动.ts';
 import { boundJoints, gaitAlong, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
@@ -349,7 +350,7 @@ export const liYingAt = (a: number): LiYingState => {
   };
 };
 
-// ---------- 拔刀剑剑技：一刀三箭一道；三连斩、砍盾一道比一道淡，碎盾那一刀最亮（刀尖三点用 承-姿势.ts 的 bladeTipAt） ----------
+// ---------- 拔刀剑剑技：一刀三箭一道；三连斩、砍盾一道比一道淡，碎盾那一刀最亮（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc） ----------
 const swordArts: SwordArt[] = [cutMove, s1, s2, s3, s4].map((m, i): SwordArt => ({ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(m), { intensity: [1, 1, 0.75, 0.55, 1][i], seed: 64 + i }) }));
 
 // ---------- 黄叛的姿势 ----------
@@ -449,9 +450,9 @@ export const huangPanAt = (a: number): HuangPanState => {
 
 // ---------- 刘心忠的姿势 ----------
 const liuTrack = poseTrack([
-  { t: 0, pose: { ...liPoses.tuck, armR: 70 } },
+  { t: 0, pose: b5.liuEndJoints },
   { t: Math.max(0.05, liuLanded - 0.12), pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
-  { t: liuLanded, pose: poses.heroLand, ease: 'in' },
+  { t: liuLanded, pose: { ...poses.heroLand, headYaw: 0 }, ease: 'in' }, // 头在 6-拆恼鬼 里一直往旁边扭着 20°，落地转回来
   { t: liuLanded + 0.3, pose: liuPoses.watch, ease: 'out' },
   { t: 2.25, pose: liuPoses.summonRaise, ease: 'inOut' },
   { t: SHIELD_CAST, pose: liuPoses.summonThrust, ease: 'snap' },
@@ -529,23 +530,42 @@ const breaks: BreakDef[] = [
   // 炸自己起飞、两发对撞、第三发扎羊毛的坑由 explosion 打中自带
 ];
 
-// ---------- 振动（全在冷却里：只亮感测体） ----------
-const hpSteps = [0.25, 0.4, 0.55, 0.7, 0.85, 1.0, 1.15, 3.2, 3.7, 3.85, 4.0, 4.15, 4.3, 4.45, 4.6, 4.84, 5.1, 5.35, HP_POST];
+// ---------- 羊毛（李樱落脚垫的；黄叛冲过去撞飞、炮炸飞的） ----------
+const woolPlaced = [
+  { t: slipC1.t1 - 0.07, cell: C1cell },
+  { t: stepC2.t1 - 0.07, cell: C2cell },
+  { t: lunge1.t1 - 0.07, cell: lungeCells[0] },
+  { t: lunge2.t1 - 0.07, cell: lungeCells[1] },
+  { t: leapR.t1 - 0.07, cell: RcellLi },
+  ...zigs.map((s, i) => ({ t: s.t1 - 0.07, cell: Z[i] })),
+];
+const woolGoneList = [
+  ...smashCells.map((cell, i) => ({ t: smashAt[i], cell })),
+  { t: M3_HIT, cell: Z[4] },
+];
+/** 到本段为止放着的羊毛（故事秒） */
+export const woolSpans06 = woolSpans(key, stops, woolPlaced, woolGoneList, b5.woolSpans05);
+
+// ---------- 振动（照原版，承-走位.ts；全在第三声的冷却里：只亮感测体）：脚步、落地按 env 的逐步落脚，踩在羊毛上的不出。
+// 黄叛在西边墙洞里炸出碎块、出洞那一步（x −905 以西）：到西边 x −915 那几只感测体的线都被墙里的灰羊毛挡着，别的感测体又不在 8 格里（核对脚本拿方块数据推的），戏里不算 ----------
+const inWestWall = (at: V3) => toGame4(at)[0] < -905;
 const vibSources = [
   { t: BURST, at: H3, byPlayer: true, what: '黄叛炸出碎块' },
-  ...hpSteps.map((t) => ({ t, at: hpLoc(t), byPlayer: true, what: '黄叛跑、落' })),
+  ...env.flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ t: st.t, at: st.at, byPlayer: true, what: '脚步', onBlock: true })) : e.kind === 'landing' ? [{ t: e.t, at: e.at, byPlayer: true, what: '落地', onBlock: true }] : [])),
   ...arrowPlans.map((p) => ({ t: p.release, at: p.from, byPlayer: true, what: '黄叛放箭' })),
   ...arrowPlans.filter((p) => p.after === 'stick').map((p) => ({ t: p.arrive, at: p.to, byPlayer: true, what: '箭扎地' })),
   ...arrowPlans.filter((p) => p.after !== 'stick').map((p) => ({ t: p.arrive + 0.4, at: add3(p.to, scale3(norm3(p.outDir!), 3)), byPlayer: true, what: '断箭落地' })),
-  { t: liuLanded, at: LIU_R0, byPlayer: true, what: '刘心忠落进场子' },
-  ...[1.35, 1.55, 1.75].map((t) => ({ t, at: liuPos(t), byPlayer: true, what: '刘心忠挪步' })),
   { t: ROCKET2, at: LIU_CAST, byPlayer: true, what: '刘心忠炸自己' },
+  ...craterCells(LIU_CAST).map((at) => ({ t: ROCKET2, at, byPlayer: true, what: '刘心忠炸自己的坑' })),
   ...pairBlasts.map((b) => ({ t: b.sec, at: b.at, byPlayer: true, what: '两发对撞' })),
-  { t: LIU_LAND, at: LIU_PLANT, byPlayer: true, what: '刘心忠落在感测体旁' },
+  { t: LIU_LAND, at: LIU_PLANT, byPlayer: true, what: '刘心忠落在感测体旁', onBlock: true },
   { t: M3_THROW, at: liuStaffTip(M3_THROW), byPlayer: true, what: '刘心忠甩炮' },
   { t: m3Blast.sec, at: m3Blast.at, byPlayer: true, what: '炮炸' },
+  ...craterCells(m3Blast.at).map((at) => ({ t: m3Blast.sec, at, byPlayer: true, what: '炮炸的坑' })),
 ];
-const vib = segmentVibrations(key, stops, vibSources, b5.vibState);
+/** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
+export const vibrationSources = vibSources;
+const vib = segmentVibrations(key, stops, vibSources.filter((s) => !inWestWall(s.at)), b5.vibState, woolAtOf(woolSpans06));
 export const vibState = vib.state;
 if (vib.shriekStories.length) throw new Error(`6-迫击炮：整段在冷却里，不该叫，算出来 ${JSON.stringify(vib.shriekStories)}`);
 if (liuPos(SEC) !== LIU_PLANT) throw new Error('6-迫击炮：刘心忠段尾得站在感测体旁');
@@ -621,16 +641,6 @@ export const beat: Beat = {
   breaks,
   pulses: vib.pulses,
   shrieks: vib.shrieks,
-  wool: [
-    { t: slipC1.t1 - 0.07, cell: C1cell },
-    { t: stepC2.t1 - 0.07, cell: C2cell },
-    { t: lunge1.t1 - 0.07, cell: lungeCells[0] },
-    { t: lunge2.t1 - 0.07, cell: lungeCells[1] },
-    { t: leapR.t1 - 0.07, cell: RcellLi },
-    ...zigs.map((s, i) => ({ t: s.t1 - 0.07, cell: Z[i] })),
-  ],
-  woolGone: [
-    ...smashCells.map((cell, i) => ({ t: smashAt[i], cell })),
-    { t: M3_HIT, cell: Z[4] },
-  ],
+  wool: woolPlaced,
+  woolGone: woolGoneList,
 };

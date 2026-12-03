@@ -133,28 +133,46 @@ export const compareTrimmed = async (fullDir: string, trimDir: string): Promise<
   return { checked, problems: problems.slice(0, 50) };
 };
 
-/** 从完整包（登记的版本）按用到的区段裁出一版、发布进 <数据根>/terrain/<包>/，返回登记项（不写登记表） */
-export const trimPack = async (pack: string, used: Iterable<string>, log: (s: string) => void = console.log): Promise<{ record: TrimmedRecord; table: SectionId[]; existed: boolean; dir: string }> => {
+/**
+ * 登记项里要裁的几套完整包：普通包一套（policy 不给）；世界底包（bake-far 烘的，有 policies）每套模拟起级各一套（outside 是包本身那套），
+ * 裁法同 bake-far 最后那步（routeTrimMethod：只留请求到的及其祖先，另铺最粗一级）。改了镜头、完整包里本来就有要的区段时这样重裁，
+ * 不重烘完整包，读这个包的段不过期；完整包里也没有的（镜头看到了没烘过的远处）还得 bake-far
+ */
+export type TrimTarget = { policy?: string; record: Omit<TerrainRecord, 'trimmed' | 'activePolicy' | 'policies'>; route: boolean };
+export const trimTargets = (entry: TerrainRecord): TrimTarget[] => {
+  const strip = ({ trimmed: _trimmed, activePolicy: _active, policies: _policies, ...rest }: TerrainRecord) => rest;
+  if (!entry.policies) return [{ record: strip(entry), route: false }];
+  return [{ policy: 'outside', record: strip(entry), route: true }, ...Object.entries(entry.policies).map(([policy, e]) => ({ policy, record: strip(e), route: true }))];
+};
+/** 登记项里记这一套裁过的包的那一项（普通包、世界底包的 outside 套是包本身，别的套是 policies 里那一套） */
+export const trimHolder = (entry: TerrainRecord, policy?: string): TerrainRecord | undefined => (!policy || policy === 'outside' ? entry : entry.policies?.[policy]);
+
+/** 从完整包（登记的版本；世界底包给 policy 选哪一套）按用到的区段裁出一版、发布进 <数据根>/terrain/<包>/，返回登记项（不写登记表） */
+export const trimPack = async (pack: string, used: Iterable<string>, log: (s: string) => void = console.log, policy?: string): Promise<{ record: TrimmedRecord; table: SectionId[]; existed: boolean; dir: string }> => {
   const entry = readTerrainTable().pack[pack];
   if (!entry) throw new Error(`assets/地形版本.json 没登记包 ${pack}`);
-  if (entry.policies) throw new Error(`${pack} 有多套模拟起级；请用 world bake-far 按策略生成配套的完整、裁级版本`);
-  const fullDir = versionDir(pack, entry.version);
-  if (!fs.existsSync(path.join(fullDir, '包.json'))) throw new Error(`完整包 ${pack}/${entry.version} 不在本机（${fullDir}）：裁剪要在有完整包的机器上做（生成世界的笔记本，或 anim assets pull --full）`);
+  const target = trimTargets(entry).find((x) => x.policy === policy);
+  if (!target) throw new Error(entry.policies ? `${pack} 有多套模拟起级，要给哪一套（${trimTargets(entry).map((x) => x.policy).join('、')}）` : `${pack} 没有模拟起级 ${policy}`);
+  const full = target.record;
+  const name = target.policy ? `${pack} 的 ${target.policy} 套` : pack;
+  const fullDir = versionDir(pack, full.version);
+  if (!fs.existsSync(path.join(fullDir, '包.json'))) throw new Error(`完整包 ${pack}/${full.version} 不在本机（${fullDir}）：裁剪要在有完整包的机器上做（生成世界的笔记本，或 anim assets pull --full）`);
   const t0 = Date.now();
   const present = await packSections(fullDir);
-  const table = await keepTable(used, present, (JSON.parse(fs.readFileSync(path.join(fullDir, '包.json'), 'utf8')) as PackageInfo).coarsestLevel);
+  const coarsest = (JSON.parse(fs.readFileSync(path.join(fullDir, '包.json'), 'utf8')) as PackageInfo).coarsestLevel;
+  const table = await keepTable(used, present, coarsest, target.route ? coarsest : keepAllFromLevel);
+  const method = target.route ? routeTrimMethod : trimMethod;
   const staging = newStaging(pack);
   try {
-    const { trimmed: _old, ...record } = entry;
-    const keepSha256 = await writeTrimmed(fullDir, { pack, record }, table, staging.dir);
+    const keepSha256 = await writeTrimmed(fullDir, { pack, record: full }, table, staging.dir, method);
     const v = release(pack, staging.dir);
     const check = await compareTrimmed(fullDir, v.目录);
     if (check.problems.length) throw new Error(`裁过的包 ${v.目录} 和完整包逐段比对不一致：\n  ${check.problems.join('\n  ')}`);
     const m = await packManifest(v.目录);
     const levels = new Map<number, number>();
     for (const q of table) levels.set(q.L, (levels.get(q.L) ?? 0) + 1);
-    log(`${pack}：从 ${entry.version}（${(entry.size / 1e6).toFixed(1)} MB）裁出 ${v.version}（${(m.size / 1e6).toFixed(1)} MB${v.existed ? '，同内容已有' : ''}），留 ${table.length} 个区段（${[...levels].sort((a, b) => a[0] - b[0]).map(([L, n]) => `L${L} ${n}`).join('、')}），逐段核对 ${check.checked} 段一致，${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
-    return { record: { version: v.version, from: entry.version, keepSha256, method: trimMethod, fileCount: m.fileCount, size: m.size, manifestSha256: m.manifestSha256 }, table, existed: v.existed, dir: v.目录 };
+    log(`${name}：从 ${full.version}（${(full.size / 1e6).toFixed(1)} MB）裁出 ${v.version}（${(m.size / 1e6).toFixed(1)} MB${v.existed ? '，同内容已有' : ''}），留 ${table.length} 个区段（${[...levels].sort((a, b) => a[0] - b[0]).map(([L, n]) => `L${L} ${n}`).join('、')}），逐段核对 ${check.checked} 段一致，${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
+    return { record: { version: v.version, from: full.version, keepSha256, method, fileCount: m.fileCount, size: m.size, manifestSha256: m.manifestSha256 }, table, existed: v.existed, dir: v.目录 };
   } finally {
     staging.放();
   }
@@ -197,14 +215,16 @@ export const importTrimmed = async (srcDir: string, log: (s: string) => void = c
   }
 };
 
-/** 写进登记表那个包的 trimmed（完整包的登记不动）；返回原来登记的裁过的版本 */
-export const registerTrimmed = (pack: string, record: TrimmedRecord) => {
+/** 写进登记表那个包（世界底包是那一套）的 trimmed（完整包的登记不动）；返回原来登记的裁过的版本 */
+export const registerTrimmed = (pack: string, record: TrimmedRecord, policy?: string) => {
   const table = readTerrainTable();
   const entry = table.pack[pack];
   if (!entry) throw new Error(`assets/地形版本.json 没登记包 ${pack}`);
-  if (entry.version !== record.from) throw new Error(`${pack} 登记的完整包是 ${entry.version}，裁过的包是从 ${record.from} 裁的`);
-  const old = entry.trimmed?.version;
-  entry.trimmed = record;
+  const holder = trimHolder(entry, policy);
+  if (!holder) throw new Error(`${pack} 没有模拟起级 ${policy}`);
+  if (holder.version !== record.from) throw new Error(`${pack}${policy ? ` 的 ${policy} 套` : ''} 登记的完整包是 ${holder.version}，裁过的包是从 ${record.from} 裁的`);
+  const old = holder.trimmed?.version;
+  holder.trimmed = record;
   fs.writeFileSync(terrainTablePath(), JSON.stringify(table, null, 2) + '\n');
   return old;
 };

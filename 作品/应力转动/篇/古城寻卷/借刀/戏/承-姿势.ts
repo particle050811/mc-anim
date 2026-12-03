@@ -7,6 +7,7 @@ import { lerp } from '@engine/core/数学.ts';
 import { bump, mixJoints, type Joints, type PoseKey } from '../动作/关键帧.ts';
 import { full, placePose, poses, type Pose } from '../动作/姿势库.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
+import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 
 /** 李樱的几个架势 */
 export const liPoses = {
@@ -95,42 +96,13 @@ export const boundJoints = (u: number, side: 1 | -1, lean = -24): Joints => {
   return mixJoints(j, full(liPoses.tuck), tuckK * 0.3);
 };
 
-// ---------- 刀尖（同 库/特效/拔刀剑剑技/刀位.ts 的 bladePoints：那份引 three，戏在纯模块闭包里（时间线.ts → 场表.ts → 全场.ts）引不了；承-刀位.test.ts 对着它核） ----------
 const D2R = Math.PI / 180;
-const rotX = (deg: number, v: V3): V3 => {
-  const [c, s] = [Math.cos(deg * D2R), Math.sin(deg * D2R)];
-  return [v[0], c * v[1] - s * v[2], s * v[1] + c * v[2]];
-};
-const rotY = (deg: number, v: V3): V3 => {
-  const [c, s] = [Math.cos(deg * D2R), Math.sin(deg * D2R)];
-  return [c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]];
-};
-const rotZ = (deg: number, v: V3): V3 => {
-  const [c, s] = [Math.cos(deg * D2R), Math.sin(deg * D2R)];
-  return [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
-};
-const addV = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-/** 刀尖在出鞘坐标系里（MC 像素）：拔刀剑.tsx 的 PART_Z.tip、bladeCenterY(tip)（刀身往刀背弯） */
-export const BLADE_TIP_PX: V3 = [0, 1.6153, 21.2];
-/** 李樱右手里那把刀的刀尖（场景坐标）：骨架.tsx 的 hipMatrix、handMatrix 那串转动，刀在髋坐标里照 angle、side 摆（bladeInHand 把手的转动倒回去了） */
-export const bladeTipAt = (pose: FigurePose, aim: { angle: number; side: number }, height = 1.875): V3 => {
-  const reach = (leg: number, knee: number) => 6 * Math.cos((leg + pose.pitch) * D2R) + 6 * Math.cos((leg + pose.pitch - knee) * D2R);
-  const grounded = Math.max(3, reach(pose.legR, pose.kneeR ?? 0), reach(pose.legL, pose.kneeL ?? 0));
-  const hipH = 12 + (pose.ground ?? 1) * (grounded - 12);
-  const forearm = addV([0, 0, -4], rotX(pose.elbowR ?? 0, [0, 0, -5]));
-  const hand = rotZ(pose.twist ?? 0, addV([6, 0, 22], rotZ(pose.armRYaw ?? 0, rotY(pose.armRRoll, rotX(pose.armR, forearm)))));
-  const p = addV(hand, rotX(aim.angle, rotY(aim.side, BLADE_TIP_PX)));
-  const body = rotX(pose.pitch, [p[0], p[1], (p[2] - 12) * pose.squash]);
-  const k = height / 32;
-  const w = rotZ(pose.yaw ?? 0, [body[0] * k, body[1] * k, (body[2] + hipH * pose.squash) * k]);
-  return [pose.loc[0] + w[0], pose.loc[1] + w[1], pose.loc[2] + w[2]];
-};
 
 /** 一刀的斩击弧：刀尖在出手、中间、收刀三刻的位置定一道（同 核对/剑技/画面.tsx 的 builtOf：半径 × 1.3、至少 1.4 格，弧头扫的时间 = 出手到收刀） */
 export const strikeArc = (at: (t: number) => { pose: FigurePose; blade: { angle: number; side: number } }, from: number, to: number, o: { intensity: number; seed: number }): SlashArc => {
   const tip = (t: number) => {
     const st = at(t);
-    return bladeTipAt(st.pose, st.blade);
+    return bladePoints(st.pose, st.blade).tip;
   };
   return arcFromPoints(from, tip(from), tip((from + to) / 2), tip(to), { radiusScale: 1.3, minRadius: 1.4, sweepSec: to - from, intensity: o.intensity, seed: o.seed });
 };
