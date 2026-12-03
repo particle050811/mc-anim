@@ -250,7 +250,12 @@ export const wardenLeap = (o: LeapOptions): WardenMove => {
     keys.push({ t: tLand, ease: 'in', layer: { body: { rot: [44, 0, 0] }, head: { rot: [-36, 0, 0] }, right_arm: { rot: [arm(-75, 44), 0, 8] }, left_arm: { rot: [arm(-75, 44), 0, -8] }, right_tendril: { rot: [4, 34, 8] }, left_tendril: { rot: [4, -34, -8] } } });
     const sp = slamPose(slamArm);
     keys.push({ t: tSlam, ease: 'linear', layer: { body: sp.body!, head: sp.head!, right_arm: sp.right_arm!, left_arm: sp.left_arm!, right_tendril: sp.right_tendril!, left_tendril: sp.left_tendril! } });
-    keys.push({ t: holdEnd, ease: 'out', layer: { body: { rot: [slamBody + 3, 0, 0] }, head: { rot: [-48, 0, 0] }, right_tendril: { rot: [16, 26, -18] }, left_tendril: { rot: [16, -26, 18] } } });
+    // 定住：身子再压 3°，手臂跟着往回转 3°，拳头还按在砸点上
+    keys.push({
+      t: holdEnd,
+      ease: 'out',
+      layer: { body: { rot: [slamBody + 3, 0, 0] }, head: { rot: [-48, 0, 0] }, right_arm: { rot: [arm(slamArm, slamBody + 3), 0, 6] }, left_arm: { rot: [arm(slamArm, slamBody + 3), 0, -6] }, right_tendril: { rot: [16, 26, -18] }, left_tendril: { rot: [16, -26, 18] } },
+    });
     // 起身：先用拳头撑地把上身推起来（拳头往前上抬离地），再站直
     keys.push({ t: holdEnd + 0.2, ease: 'out', layer: { body: { rot: [36, 0, 0] }, head: { rot: [-30, 0, 0] }, right_arm: { rot: [arm(-48, 36), 0, 10] }, left_arm: { rot: [arm(-48, 36), 0, -10] } } });
   } else {
@@ -301,9 +306,9 @@ export const wardenLeap = (o: LeapOptions): WardenMove => {
       for (const leg of ['right_leg', 'left_leg'] as const) legs[leg] = { rot: [phi / RAD, 0, 0], ...(sy < 0.9995 ? { scale: [1, sy, 1] as const } : {}) };
       p = add3([landRoot[0], landRoot[1], groundTo], [F[0] * x, F[1] * x, h]);
     }
-    // 砸地后肩头一抖、触须一甩
+    // 砸地后肩头一抖、头一点：身子只抖 1.6°、手臂反着转同样多（拳头按在地上不动；身子抖 4° 时拳头会往地里扎 18 厘米）
     const shake = slam ? 4 * wobble(τ - tSlam, 16, 0.07) : 0;
-    const layer = sumLayers(upper(τ), legs, { body: { rot: [shake, 0, 0] }, head: { rot: [-shake * 1.6, 0, 0] } });
+    const layer = sumLayers(upper(τ), legs, { body: { rot: [0.4 * shake, 0, 0] }, head: { rot: [-shake * 1.6, 0, 0] }, right_arm: { rot: [-0.4 * shake, 0, 0] }, left_arm: { rot: [-0.4 * shake, 0, 0] } });
     return { p, entityYaw: yaw, props: { sec: o.startSec + τ, layer, tendril: τ > tSlam && τ < tSlam + 0.5 ? 1 - (τ - tSlam) / 0.5 : 0 } };
   };
   const at = (t: number) => {

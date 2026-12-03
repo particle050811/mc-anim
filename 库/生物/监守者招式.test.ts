@@ -51,12 +51,12 @@ describe('监守者招式', () => {
       for (const e of m.events) expect(e.sec).toBeGreaterThanOrEqual(m.t0 - 1e-9), expect(e.sec).toBeLessThanOrEqual(m.t1 + 1e-9);
     });
   }
-  it('除了砸地那一下，手臂不进地；砸地那一刻两拳最低一角正好贴地（±2 厘米），砸点 = to', () => {
+  it('手臂不进地（砸地前后 0.2 秒按在地上，容差 2.5 厘米，别处 2 厘米）；砸地那一刻两拳最低一角正好贴地（±2 厘米），砸点 = to', () => {
     for (const [name, m] of moves) {
       const slam = m.events.find((e) => e.kind === 'slam');
       for (let t = m.t0; t <= m.t1; t += 1 / 120) {
-        if (slam && Math.abs(t - slam.sec) < 0.2) continue;
-        expect(lowest(m, t, ['right_arm', 'left_arm']) - g, `${name} ${t.toFixed(3)} 秒`).toBeGreaterThan(-0.02);
+        const tol = slam && Math.abs(t - slam.sec) < 0.2 ? -0.025 : -0.02;
+        expect(lowest(m, t, ['right_arm', 'left_arm']) - g, `${name} ${t.toFixed(3)} 秒`).toBeGreaterThan(tol);
       }
     }
     const m = leapSlam;
