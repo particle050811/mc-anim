@@ -20,7 +20,7 @@ import * as b8 from './08-监守者钻出.ts';
 import { bowTip } from './风矢.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { bodyPinAt, flat, forwardOf, pinToBody, rightOf, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
-import { actionTime, type ArrowState, type Beat, type BlockPos, type HitStop, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './类型.ts';
+import { type ArrowState, type Beat, type HitStop, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './类型.ts';
 
 const key = '7-借刀';
 const SEC = 6;
@@ -73,8 +73,11 @@ export { impactA };
 const stagger = wardenStagger({ from: turnLi.end, startSec: impactA, kind: 'arrow', source: contact, hitAt: wardenHitP, strength: 1.3 });
 const TURN_BACK = impactA + 0.35;
 const ROAR0 = TURN_BACK + 0.42;
-// 箭扎上以后黄叛贴着北墙往东一点点挪开（它弯腰吼的时候头往前探 1.2 格，他还站在原地头就撞上了）；它听着他挪，转过去冲他吼
-const HP_E = add3(HP, [1.35, 0, 0]);
+// 箭扎上以后黄叛贴着北墙往东北一点点挪开（它弯腰吼的时候头往前探 1.2 格，他还站在原地头就撞上了）；它听着他挪，转过去冲他吼。
+// 他不是强者，不撞碎方块：正东是 6-拆恼鬼 那块羊毛 (−861, −51, 216)，从它和北墙中间那一格宽的缝里挪（原来左小腿踩进羊毛，看片丙 M2）；
+// 吼声推过来再往东退一步（看片丙 M1）
+const HP_E = G4(-861.6, -51, 215.6);
+const HP_BACK = G4(-861.15, -51, 215.55);
 const SHUFFLE0 = impactA + 0.2;
 const SHUFFLE1 = ROAR0 + 1.25;
 const turnBack = wardenTurn({ from: turnLi.end, startSec: TURN_BACK, lookAt: HP_E, sec: 0.3 });
@@ -129,8 +132,10 @@ export const huangPanAt = (a: number): HuangPanState => {
   const recoil = bump(a, REL, REL + 0.28);
   const freeze = smoothstep01(win(a, impactA, impactA + 0.2));
   const k = smoothstep01(win(a, SHUFFLE0, SHUFFLE1));
-  const loc = lerpV(HP, HP_E, k) as V3;
+  const back = smoothstep01(win(a, roarPushA + 0.02, roarPushA + 0.3));
+  const loc = lerpV(lerpV(HP, HP_E, k) as V3, HP_BACK, back) as V3;
   const stepPhase = win(a, SHUFFLE0, SHUFFLE1) * 3; // 挪三步
+  const backStep = bump(a, roarPushA + 0.02, roarPushA + 0.3); // 退那一步：右脚往后抬
   const lift = a > SHUFFLE0 && a < SHUFFLE1 ? Math.abs(Math.sin(Math.PI * stepPhase)) : 0;
   const right = Math.floor(stepPhase) % 2 === 0;
   const blast = smoothstep01(win(a, roarPushA - 0.05, roarPushA + 0.18)) * (1 - 0.35 * smoothstep01(win(a, roarPushA + 1.4, roarPushA + 2.2)));
@@ -141,9 +146,10 @@ export const huangPanAt = (a: number): HuangPanState => {
       ...hpLegs,
       armR: (pose.armR ?? 0) + 24 * recoil + 26 * blast,
       armL: (pose.armL ?? 0) + 14 * blast + tremble(a, 1.5 * freeze, 3),
-      pitch: 26 * blast,
-      legR: 16 + 10 * blast + (right ? 14 * lift : 0),
-      kneeR: 22 + 14 * blast + (right ? 24 * lift : 0),
+      // 被吼得往后仰 40°（原来 26° 只仰一点，看片丙 M1）
+      pitch: 40 * blast,
+      legR: 16 + 10 * blast + (right ? 14 * lift : 0) - 18 * backStep,
+      kneeR: 22 + 14 * blast + (right ? 24 * lift : 0) + 22 * backStep,
       legL: -12 + (right ? 0 : 14 * lift),
       kneeL: 16 + (right ? 0 : 24 * lift),
     },
@@ -223,9 +229,6 @@ const sideW = southOf(toLi);
 const toHpFromW = flat(sub3(HP, W));
 const roarSide = southOf(toHpFromW);
 
-// 承组在 6-拆恼鬼、6-迫击炮 铺的羊毛挡在他后来走的路上：强者不绕方块、直接撞碎（用户 12-01），身子第一次碰上那一帧（anim verify collide 报的头一帧，往前半帧）拆掉，
-// 羊毛整块飞出去（崩碎.ts 的 woolBreakPlans）
-const smashedWool = [{ t: actionTime(237.5 / 60, stops), cell: [-861, -51, 216] as BlockPos }]; // 吼的时候黄叛往东挪开，左小腿踩上 6-拆恼鬼 那块
 
 export const beat: Beat = {
   key,
@@ -236,19 +239,24 @@ export const beat: Beat = {
   arrows: arrowsAt,
   swordArts: [{ kind: 'arc', arc: deflectArc }],
   stops,
-  woolGone: smashedWool,
+  // 吼声推出去，冲击环扫到他身边那块羊毛（6-拆恼鬼 铺的 (−861, −51, 216)），整块从它嘴那边往外掀飞（强者不绕方块，用户 12-01）
+  woolGone: [{ t: roarPushA + 0.08, cell: [-861, -51, 216], look: { from: roarEvent.origin, push: 9, spread: 2, lift: 4, dust: 0.1 } }],
   hud,
   hits: [
     { t: hitA, at: contact, kind: 'parry', strength: 1.4, dir: outDir },
     // 箭扎进它胸口：重档（一圈幽匿青火星，打击.ts 走 交锋.ts 的 planImpale）
     { t: impactA, at: wardenHitP, kind: 'impale', strength: 2.0, dir: outDir },
-    // 吼：一圈冲击从嘴里推出去（接：爆炸环境：吼声冲击把地上的尘土、碎渣往外推，不碎方块；人物动作：衣摆往后飘）
-    { t: roarPushA, at: roarEvent.origin, kind: 'boom', strength: 1.8, dir: roarEvent.dir },
+    // 吼：一圈冲击从嘴里推出去，亮边看得见、跑到 4.5 格（扫过黄叛）；地上的尘和碎渣往外推在 env 的 gust（原来只有半径 2.9 的扭曲，读不出冲击，看片丙 M1）
+    { t: roarPushA, at: roarEvent.origin, kind: 'boom', strength: 1.8, dir: roarEvent.dir, look: { ring: { radius: 4.5, rim: 0.35 } } },
   ],
-  damage: [{ t: impactA + 0.05, amount: damage, at: add3(W, [0, 0, 2.9]) }],
+  // 伤害数字冒在它头顶偏南 0.8 格（中那一镜的画右）：正头顶往上飘就飘进 Jade 框下沿、引线从数字中间穿过（看片丙 L3）
+  damage: [{ t: impactA + 0.05, amount: damage, at: add3(W, [0, -0.8, 2.7]) }],
+  // 吼声贴地推出去：嘴前 1.2 格的地上扬一圈尘、碎渣朝黄叛那边吹（只扬不碎）
+  env: [{ kind: 'gust', t: roarPushA, at: [roarEvent.origin[0] + roarEvent.dir[0] * 1.2, roarEvent.origin[1] + roarEvent.dir[1] * 1.2, W[2]], dir: roarEvent.dir, strength: 1.3, seed: 1901 }],
   shots: [
-    // 咬牙：黄叛西北侧（北墙根下）脸部近景，它弯着的头压在画右，他眼珠转向李樱（转向镜头这边），慢慢把弓抬起来
-    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-864.1, -49.25, 215.45), tgt: G4(-862.6, -49.38, 216.4), lens: 32 }, { pos: G4(-864.0, -49.26, 215.5), tgt: G4(-862.6, -49.38, 216.4), lens: 36 }) },
+    // 咬牙：黄叛西北侧（北墙根下）脸部近景，它弯着的头压在画右，他眼珠转向李樱（转向镜头这边），慢慢把弓抬起来。
+    // 往后退 0.6 米（再退就进北墙；往西退它的身子就挡在他前面）、焦距 32 → 24：原来它背光的头占画右一半多，他的眼珠读不出（看片丙 M8）
+    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-864.6, -49.21, 215.13), tgt: G4(-862.6, -49.38, 216.4), lens: 24 }, { pos: G4(-864.5, -49.22, 215.18), tgt: G4(-862.6, -49.38, 216.4), lens: 26 }) },
     // 转头：黄叛身后东边稍高处，弓弦一响它一激灵、头扭过来对着那张弓（正对镜头）
     { name: '转头', t0: PULL0, t1: REL, cam: dollyShot(PULL0, REL, { pos: G4(-859.5, -48.3, 216.85), tgt: G4(-862.9, -48.75, 217.05), lens: 22 }, { pos: G4(-859.65, -48.3, 216.85), tgt: G4(-863.0, -48.7, 217.05), lens: 23 }) },
     // 弹：李樱南侧近景，箭从画右飞来，他拔刀横着一弹
@@ -259,7 +267,7 @@ export const beat: Beat = {
     { name: '中', t0: impactA - 0.02, t1: ROAR0 + 0.25, cam: dollyShot(impactA - 0.02, ROAR0 + 0.25, { pos: add3(W, add3(scale3(toLi, 4.4), add3(scale3(sideW, 1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 1.9]), lens: 21 }, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(sideW, 1.5), [0, 0, 1.2]))), tgt: add3(W, [0, 0, 2.05]), lens: 21 }) },
     // 吼：两人南边侧面（北墙当背景），它在画左冲画右的黄叛吼，冲击从嘴里推出来，他被吹得往后仰（他已经贴着墙往东挪开了一点）
     { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-861.6, -49.4, 222.2), tgt: G4(-862.5, -48.9, 216.9), lens: 18 }, { pos: G4(-861.65, -49.45, 222), tgt: G4(-862.4, -49.0, 216.9), lens: 19 }) },
-    // 黄叛：他南边近景，被吼得往后仰、扭脸、抬弓挡着，脸都白了
-    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.25, -49.4, 217.9), tgt: G4(-861.3, -49.5, 216.4), lens: 28 }, { pos: G4(-861.25, -49.42, 217.8), tgt: G4(-861.3, -49.52, 216.4), lens: 30 }) },
+    // 黄叛：他南边 2.5 米、焦距 22，被吼得往后仰、扭脸、抬弓挡着，脸都白了（原来 1.5 米、焦距 28，只拍到兜帽和弓，看片丙 M8）
+    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.9, -49.3, 217.95), tgt: G4(-861.2, -49.55, 215.6), lens: 22 }, { pos: G4(-861.9, -49.32, 217.85), tgt: G4(-861.2, -49.57, 215.6), lens: 23 }) },
   ],
 };

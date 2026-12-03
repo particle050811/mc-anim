@@ -22,11 +22,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "139fc234e51f"
     },
-    "音效/block.wool.break.4": {
+    "音效/block.wool.break.3": {
       "duration": 0.203469,
-      "peakDb": -11,
+      "peakDb": -12.8,
       "loudness": -70,
-      "sha": "09d5879722c5"
+      "sha": "ac49293ab32a"
     },
     "音效/efn.parry.4": {
       "duration": 0.853333,
