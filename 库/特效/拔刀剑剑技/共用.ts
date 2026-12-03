@@ -96,7 +96,7 @@ export const sparkPos = (p: V3, v: V3, t: number, drag: number, g: number): V3 =
   const gz = drag > 1e-6 ? (g / drag) * (t - k) : 0.5 * g * t * t;
   return [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k - gz];
 };
-export const sparkVel = (v: V3, t: number, drag: number, g: number): V3 => {
+const sparkVel = (v: V3, t: number, drag: number, g: number): V3 => {
   const e = Math.exp(-drag * t);
   const gTerm = drag > 1e-6 ? (g / drag) * (1 - e) : g * t;
   return [v[0] * e, v[1] * e, v[2] * e - gTerm];

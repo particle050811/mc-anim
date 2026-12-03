@@ -37,16 +37,16 @@ const build = (jc: JudgementCut) => jc.buildSec ?? 0.8;
 const lineCount = (jc: JudgementCut) => jc.lines ?? (jc.variant === 'A' ? 44 : 54);
 const D2R = Math.PI / 180;
 /** 乙：碎片停多久散开（散开那一刻后炸） */
-export const JC_B_RELEASE = 0.4;
+const JC_B_RELEASE = 0.4;
 /** 乙：反色几秒（两帧） */
-export const JC_B_INVERT = 2 / 60;
+const JC_B_INVERT = 2 / 60;
 /** 炸开（碎方块、大闪光）的时刻：甲 = 咔，乙 = 碎片散开 */
 export const jcBlastSec = (jc: JudgementCut) => jc.sec + (jc.variant === 'B' ? JC_B_RELEASE : 0);
 
 type CutLine = { a: V3; b: V3; appear: number; seed: number };
 const lineCache = new WeakMap<JudgementCut, CutLine[]>();
 /** 斩线：球里的弦，方向随机，离球心不超过 0.55 R（交错在中间），乙的线更长（伸出球外） */
-export const jcLines = (jc: JudgementCut): CutLine[] => {
+const jcLines = (jc: JudgementCut): CutLine[] => {
   const hit = lineCache.get(jc);
   if (hit) return hit;
   const n = lineCount(jc), r = R(jc), b = build(jc);
@@ -94,7 +94,7 @@ export const jcSphereLayers = (jc: JudgementCut, sec: number): JcSphereLayer[] =
 };
 
 /** 风月牙：5 道，各在自己的平面里自转、变大，周期后半段才看得见（照模组 alpha 的写法：刚过半和快到头最亮） */
-export const jcWindCrescents = (jc: JudgementCut, sec: number): CrescentFrame[] => {
+const jcWindCrescents = (jc: JudgementCut, sec: number): CrescentFrame[] => {
   if (jc.variant !== 'A') return [];
   const t0 = jc.sec - build(jc);
   if (sec < t0 || sec >= jc.sec + 0.1) return [];
@@ -127,7 +127,7 @@ export const jcWindCrescents = (jc: JudgementCut, sec: number): CrescentFrame[] 
 
 /** 甲「咔」：照模组的「绝」再补 4 道斩击环（每 1/20 秒一道，平面绕竖轴转 120°） */
 const justArcCache = new WeakMap<JudgementCut, SlashArc[]>();
-export const jcJustArcs = (jc: JudgementCut): SlashArc[] => {
+const jcJustArcs = (jc: JudgementCut): SlashArc[] => {
   const hit = justArcCache.get(jc);
   if (hit) return hit;
   const seed = (jc.seed ?? 41) % 360;

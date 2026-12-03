@@ -131,7 +131,7 @@ const makeMaterial = (bodyGain: number, rimGain: number) =>
   });
 
 /** 泛光那一份的亮度（弧身、亮边）：亮边溢一圈光，弧身只带一点 */
-export const CRESCENT_BLOOM = { body: 0.25, rim: 0.7 };
+const CRESCENT_BLOOM = { body: 0.25, rim: 0.7 };
 
 export const CrescentMeshes: React.FC<{ frames: readonly CrescentFrame[]; renderOrder?: number; bloom?: boolean }> = ({ frames, renderOrder = 28, bloom = true }) => {
   const count = frames.length;

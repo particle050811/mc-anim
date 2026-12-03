@@ -45,8 +45,8 @@ export type SummonedSwords = {
 };
 
 /** 模型尺寸（格）：剑尖在原点前、剑柄尾在原点后 */
-export const SS_TIP = 2.25;
-export const SS_POMMEL = 1.49;
+const SS_TIP = 2.25;
+const SS_POMMEL = 1.49;
 const D2R = Math.PI / 180;
 
 type Plan = {

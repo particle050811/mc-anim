@@ -44,14 +44,14 @@ const lifeOf = (d: Drive) => d.lifeSec ?? 0.6;
 const radiusOf = (d: Drive) => d.radius ?? 2.2;
 
 /** 飞的方向 f、月牙侧向 s（roll 0 时是右手边）、切面法线 n */
-export const driveAxes = (d: Drive) => {
+const driveAxes = (d: Drive) => {
   const f = vNorm(d.dir);
   const s0 = vNorm(vCross(f, [0, 0, 1]));
   const s = vRotate(s0, f, (d.roll ?? 0) * D2R);
   return { f, s, n: vNorm(vCross(s, f)) };
 };
 /** 环心这一刻在哪（不受寿命限制，切墙按它算） */
-export const driveCenterAt = (d: Drive, sec: number): V3 => vAddScaled(d.from, driveAxes(d).f, speedOf(d) * Math.max(0, sec - d.sec));
+const driveCenterAt = (d: Drive, sec: number): V3 => vAddScaled(d.from, driveAxes(d).f, speedOf(d) * Math.max(0, sec - d.sec));
 
 export const driveFrame = (d: Drive, sec: number): CrescentFrame | null => {
   const t = sec - d.sec, L = lifeOf(d);

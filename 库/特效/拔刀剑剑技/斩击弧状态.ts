@@ -63,13 +63,13 @@ const sweepSec = (arc: SlashArc) => arc.sweepSec ?? 5 / 60;
 const lifeSec = (arc: SlashArc) => arc.lifeSec ?? 0.32;
 
 /** 弧头这一刻扫到几度：出手最快（easeOutCubic），扫完以后照模组的环慢慢再转一点（135°×进度 的尾巴，这里只留 10°） */
-export const arcHeadDeg = (arc: SlashArc, t: number) => {
+const arcHeadDeg = (arc: SlashArc, t: number) => {
   const s = sweepSec(arc), L = lifeSec(arc);
   if (t <= s) return arc.sweepDeg * easeOutCubic(t / s);
   return arc.sweepDeg + 10 * clamp01((t - s) / (L - s));
 };
 /** 弧尾这一刻在几度：扫的时候钉在起点，扫完往弧头收 */
-export const arcTailDeg = (arc: SlashArc, t: number) => {
+const arcTailDeg = (arc: SlashArc, t: number) => {
   const s = sweepSec(arc), L = lifeSec(arc);
   if (t <= s) return 0;
   return arc.sweepDeg * 0.9 * easeInQuad((t - s) / (L - s));
@@ -142,7 +142,7 @@ export const slashArcLines = (arc: SlashArc, sec: number): GlowItem[] => {
 };
 
 /** 火星的出生表（弧头扫过的路上，外沿往外、顺着切线甩；暴击粒子 CRIT 的样子） */
-export const slashArcSparkBirths = (arc: SlashArc): SparkBirth[] => {
+const slashArcSparkBirths = (arc: SlashArc): SparkBirth[] => {
   const n = arc.sparks ?? 24;
   if (n <= 0) return [];
   const [e1, e2] = arcBasis(arc);
