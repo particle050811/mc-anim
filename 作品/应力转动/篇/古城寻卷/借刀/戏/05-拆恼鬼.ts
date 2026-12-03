@@ -534,7 +534,8 @@ const hits: HitEvent[] = [
   { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.4 },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
   ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.3 })),
-  { t: ROCKET, at: LIU_BLAST, kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）；在半空，坑里没有方块
+  // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）；在半空，坑里没有方块。这时镜头在「第三声」，他在画外，灯压到三成（三看乙 Z5：炮光照进来把右墙、羊毛洗成暖白，抢了尖啸）
+  { t: ROCKET, at: LIU_BLAST, kind: 'explosion', strength: 1.2, look: { light: { scale: 0.3 } } },
 ];
 // 环境交互：刘心忠在墙顶上挪步、跑，每一步一声深板岩砖脚步、一噗尘。他踩的都是羊毛，黄叛在半空、在铲地，不记
 const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
@@ -711,12 +712,13 @@ export const beat: Beat = {
   shots,
   stops,
   // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
-  // 第三声：尖啸体上一圈冲击环（亮边看得见、跑 5 格）：原版的环头 0.3 秒还小，一叫就要看得出（复看乙 M1）
-  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4, look: { ring: { radius: 5, rim: 0.3 } } }))],
+  // 第三声：尖啸体上一圈冲击环（亮边看得见、跑 5 格）：原版的环头 0.3 秒还小，一叫就要看得出（复看乙 M1；三看乙 Z5：亮边 0.3 还淡，提到 0.6）
+  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4, look: { ring: { radius: 5, rim: 0.6 } } }))],
   breaks,
   knockbacks,
   pulses: vib.pulses,
-  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 2.5, ringRise: 1.2 })),
+  // 声波环放大 3.5 倍、发光 1.2（比第四声的 4 倍、1.8 弱一档；三看乙 Z5：2.5 倍到 6-迫击炮 开头还只有画宽一成半）
+  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 3.5, ringRise: 1.2, ringGlow: 1.2 })),
   wool: woolPlaced,
   woolGone: woolGoneList,
   deaths: vexPlans.map((p, i) => ({ t: p.kill, at: up(vexAt(i, p.kill + 1).p, -0.4), width: 0.4, height: 0.8 })),
