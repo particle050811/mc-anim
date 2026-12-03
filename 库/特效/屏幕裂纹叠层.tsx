@@ -24,6 +24,7 @@ export const ScreenCracks: React.FC<{ plans: readonly HitBurstPlan[]; sec: numbe
           patterns.set(key, pattern);
         }
         const { lines, alpha } = crackLinesAt(pattern, sec - c.sec, c.durationSec);
+        const wk = c.width ?? 1;
         const toPx = ([x, y]: [number, number]) => `${(center.x + x * height).toFixed(1)},${(center.y + y * height).toFixed(1)}`;
         return (
           <g key={i} opacity={alpha} strokeLinejoin="round" strokeLinecap="round" fill="none">
@@ -31,7 +32,7 @@ export const ScreenCracks: React.FC<{ plans: readonly HitBurstPlan[]; sec: numbe
               <polyline key={`w${j}`} points={l.pts.map(toPx).join(' ')} stroke="rgba(255,255,255,0.45)" strokeWidth={Math.max(1, l.width * height * 0.45)} transform="translate(1.2,1.2)" />
             ))}
             {lines.map((l, j) => (
-              <polyline key={`b${j}`} points={l.pts.map(toPx).join(' ')} stroke="rgba(6,6,8,0.92)" strokeWidth={Math.max(1.2, l.width * height)} />
+              <polyline key={`b${j}`} points={l.pts.map(toPx).join(' ')} stroke="rgba(6,6,8,0.92)" strokeWidth={Math.max(1.2, l.width * height) * wk} />
             ))}
           </g>
         );

@@ -25,16 +25,18 @@ export type ShieldHit = {
   /** 这一下打碎；不给按 breakOn 和重拳算 */
   shatter?: boolean;
   /** 只管这一下的打中画法（不给照旧：碎的那一下封顶在重档、不配反色帧和屏幕裂纹，没碎的不超过中档）。uncapped 照 strength 分档（≥ 2.5 终结档自带反色帧、屏幕裂纹），
-   *  invert、cracks、invertFrames、cracksSec、sparkScale 同 打中计划.ts 的同名项 */
-  look?: { uncapped?: boolean; invert?: boolean; cracks?: boolean; invertFrames?: readonly InvertMode[]; cracksSec?: number; sparkScale?: number };
-  /** 碎的这一下的碎片（不给照旧）：fine 切得更碎（放射线、同心环都乘这么多，1 = 原样 9～13 扇 × 4 圈）、speed 飞得快几倍、glow 每块沿边描一圈亮线（亮度，0 = 不描） */
-  shards?: { fine?: number; speed?: number; glow?: number };
+   *  invert、cracks、invertFrames、cracksSec、cracksWidth、sparkScale 同 打中计划.ts 的同名项 */
+  look?: { uncapped?: boolean; invert?: boolean; cracks?: boolean; invertFrames?: readonly InvertMode[]; cracksSec?: number; cracksWidth?: number; sparkScale?: number };
+  /** 碎的这一下的碎片（不给照旧）：fine 切得更碎（放射线、同心环都乘这么多，1 = 原样 9～13 扇 × 4 圈）、speed 飞得快几倍、glow 每块沿边描一圈亮线（亮度，0 = 不描）；
+   *  solid 几成碎片画成不透光、写深度的实心片（0～1，默认 0：全是加色的透光片）、life 活得长几倍（淡掉的起点和寿命一起乘）、
+   *  drag 空气阻力（1/秒，默认 0：一路飞；大了崩出去一截就悬在半空慢慢落，原片 11:26.4 几百块碎块停在空中那样） */
+  shards?: { fine?: number; speed?: number; glow?: number; solid?: number; life?: number; drag?: number };
 };
 export type CrackSeg = { a: P2; b: P2; t0: number; t1: number; w: number };
-/** 一块碎片：几块凸多边形（像素，相对碎片中心）、中心（像素）、飞的速度（场景）、翻滚轴和角速度 */
-export type Shard = { pieces: { pts: P2[]; plate: number }[]; center: P2; vel: V3; axis: V3; spin: number; fadeAt: number; life: number };
-/** shardGlow：碎片沿边亮线的亮度（碎的那一下的 shards.glow，0 = 不描） */
-export type ShieldDamagePlan = { frame: ShieldFrame; hits: readonly ShieldHit[]; local: P2[]; cracks: CrackSeg[]; shatterSec: number | null; shards: Shard[]; bursts: HitBurstPlan[]; shardGlow: number };
+/** 一块碎片：几块凸多边形（像素，相对碎片中心）、中心（像素）、飞的速度（场景）、翻滚轴和角速度；solid 画成实心片 */
+export type Shard = { pieces: { pts: P2[]; plate: number }[]; center: P2; vel: V3; axis: V3; spin: number; fadeAt: number; life: number; solid?: boolean };
+/** shardGlow：碎片沿边亮线的亮度（碎的那一下的 shards.glow，0 = 不描）；shardDrag：碎片的空气阻力（shards.drag，0 = 没有） */
+export type ShieldDamagePlan = { frame: ShieldFrame; hits: readonly ShieldHit[]; local: P2[]; cracks: CrackSeg[]; shatterSec: number | null; shards: Shard[]; bursts: HitBurstPlan[]; shardGlow: number; shardDrag?: number };
 
 const CRACK_SPEED = 38; // 像素/秒：半个护盾 0.15 秒爬完
 const CRACK_COLOR: Rgb = [0.88, 0.97, 1];
@@ -154,8 +156,9 @@ const centroid = (pieces: P2[][]): P2 => {
   return total > 0 ? [ax / total, ay / total] : [0, 0];
 };
 
-/** 碎片：放射线 × 同心环切格，每格和 7 块薄板各自求交。fine > 1 时放射线多 fine 倍、同心环在 0～8 像素里多切 fine 倍（里密外疏）；speed 是速度倍数 */
-const shatterShards = (frame: ShieldFrame, c: P2, angles0: readonly number[], hit: ShieldHit, seed: number, fine = 1, speedK = 1): Shard[] => {
+/** 碎片：放射线 × 同心环切格，每格和 7 块薄板各自求交。fine > 1 时放射线多 fine 倍、同心环在 0～8 像素里多切 fine 倍（里密外疏）；speed 是速度倍数；
+ *  solid 几成画成实心片、life 寿命倍数（另起一串随机数挑实心片，切法、速度和默认一样） */
+const shatterShards = (frame: ShieldFrame, c: P2, angles0: readonly number[], hit: ShieldHit, seed: number, fine = 1, speedK = 1, solid = 0, lifeK = 1): Shard[] => {
   const rand = mulberry32((seed >>> 0) * 9311 + 5);
   // 方向补齐到 9～13 扇、排好，相邻太近的并掉
   const want = Math.round((9 + Math.floor(rand() * 5)) * fine);
@@ -185,6 +188,7 @@ const shatterShards = (frame: ShieldFrame, c: P2, angles0: readonly number[], hi
   const facing = shieldFacing(frame);
   const { ex, ey } = shieldBasis(frame);
   const push = vNorm(hit.dir);
+  const solidRand = mulberry32((seed >>> 0) * 6151 + 29);
   const shards: Shard[] = [];
   for (let i = 0; i < rays.length; i++) {
     const i2 = (i + 1) % rays.length;
@@ -208,8 +212,9 @@ const shatterShards = (frame: ShieldFrame, c: P2, angles0: readonly number[], hi
         vel,
         axis: vNorm([rand() - 0.5, rand() - 0.5, rand() - 0.5]),
         spin: lerp(4, 13, rand()),
-        fadeAt: lerp(0.45, 0.8, rand()),
-        life: lerp(1.1, 1.7, rand()),
+        fadeAt: lerp(0.45, 0.8, rand()) * lifeK,
+        life: lerp(1.1, 1.7, rand()) * lifeK,
+        ...(solid > 0 && solidRand() < solid ? { solid: true } : {}),
       });
     }
   }
@@ -226,6 +231,7 @@ export const planShieldDamage = (frame: ShieldFrame, hits: readonly ShieldHit[],
   let shatterSec: number | null = null;
   let shards: Shard[] = [];
   let shardGlow = 0;
+  let shardDrag = 0;
   const facing = shieldFacing(frame);
   const { ex, ey } = shieldBasis(frame);
   sorted.forEach((h, i) => {
@@ -242,14 +248,15 @@ export const planShieldDamage = (frame: ShieldFrame, hits: readonly ShieldHit[],
     // 碎的那一下按重档（不到终结档：护盾碎不配反色帧、屏幕裂纹），没碎的不超过中档；look.uncapped 照给的强度分档（全场的终结那一下）
     const L = h.look ?? {};
     const strength = L.uncapped ? h.strength : shatter ? Math.min(2.4, Math.max(1.8, h.strength * 1.2)) : Math.min(1.4, h.strength);
-    bursts.push(planHitBurst({ kind: 'shield', at, sec: h.sec, strength, dir: d, normal: facing, ground: o.ground, seed: seed * 17 + i, sparkScale: L.sparkScale ?? (shatter ? 0.8 : 0.45), invert: L.invert, cracks: L.cracks, invertFrames: L.invertFrames, cracksSec: L.cracksSec }));
+    bursts.push(planHitBurst({ kind: 'shield', at, sec: h.sec, strength, dir: d, normal: facing, ground: o.ground, seed: seed * 17 + i, sparkScale: L.sparkScale ?? (shatter ? 0.8 : 0.45), invert: L.invert, cracks: L.cracks, invertFrames: L.invertFrames, cracksSec: L.cracksSec, cracksWidth: L.cracksWidth }));
     if (shatter) {
       shatterSec = h.sec;
-      shards = shatterShards(frame, c, angles, h, seed * 19 + i, h.shards?.fine ?? 1, h.shards?.speed ?? 1);
+      shards = shatterShards(frame, c, angles, h, seed * 19 + i, h.shards?.fine ?? 1, h.shards?.speed ?? 1, h.shards?.solid ?? 0, h.shards?.life ?? 1);
       shardGlow = h.shards?.glow ?? 0;
+      shardDrag = h.shards?.drag ?? 0;
     }
   });
-  return { frame, hits: sorted, local, cracks, shatterSec, shards, bursts, shardGlow };
+  return { frame, hits: sorted, local, cracks, shatterSec, shards, bursts, shardGlow, ...(shardDrag > 0 ? { shardDrag } : {}) };
 };
 
 export const shieldShatteredAt = (p: ShieldDamagePlan, sec: number) => p.shatterSec !== null && sec >= p.shatterSec - 1e-6;
@@ -294,12 +301,17 @@ export type ShardState = { index: number; center: V3; axis: V3; angle: number; a
 export const shieldShardStates = (p: ShieldDamagePlan, sec: number, gravity = 9): ShardState[] => {
   if (p.shatterSec === null || sec < p.shatterSec - 1e-6) return [];
   const t = Math.max(0, sec - p.shatterSec);
+  // 线性阻力 k：走的路 = 初速 × (1 − e^(−kt)) / k，重力那份 = g (t − 那个系数) / k；k = 0 照真空抛体。翻滚也跟着慢下来，留三成接着转
+  const k = p.shardDrag ?? 0;
+  const travel = k > 0 ? (1 - Math.exp(-k * t)) / k : t;
+  const fall = k > 0 ? (gravity * (t - travel)) / k : 0.5 * gravity * t * t;
+  const turn = k > 0 ? travel + 0.3 * (t - travel) : t;
   return p.shards.flatMap((s, index) => {
     if (t >= s.life) return [];
     const c0 = shieldToWorld(p.frame, s.center[0], s.center[1]);
-    const center: V3 = [c0[0] + s.vel[0] * t, c0[1] + s.vel[1] * t, c0[2] + s.vel[2] * t - 0.5 * gravity * t * t];
+    const center: V3 = [c0[0] + s.vel[0] * travel, c0[1] + s.vel[1] * travel, c0[2] + s.vel[2] * travel - fall];
     const alpha = clamp01(1 - (t - s.fadeAt) / (s.life - s.fadeAt));
-    return [{ index, center, axis: s.axis, angle: s.spin * t, alpha, boost: 1 + 2.2 * clamp01(1 - t / 0.15) }];
+    return [{ index, center, axis: s.axis, angle: s.spin * turn, alpha, boost: 1 + 2.2 * clamp01(1 - t / 0.15) }];
   });
 };
 

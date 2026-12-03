@@ -2,7 +2,7 @@
 //   站在羊毛上两手连放，在箱子和西墙里那几只感测体中间码一面 5×4 的羊毛墙（x −955，z 228～232，y −50～−47）。这面墙照第二版逐格量过的挡法：
 //   原版 VibrationSystem.isOccluded 两头取方块中心、六个偏移的射线全穿过羊毛才算挡住，箱子到西墙三只感测体 (−956, −47, 229)、(−956, −47, 230)、(−956, −48, 231)
 //   和墙外 (−957, −50, 233) 那一只都挡住了（放羊毛本身不出振动）。墙码好他才从羊毛上下来（这时候脚步声也传不过去），蹲到箱子前开箱：古卷 · 保护，
-//   拿出来收进怀里。嘴角一松，头顶一声尖啸的破空声（7-交手 刘心忠那一炮），他抬头。没有台词。
+//   拿出来收进怀里，站起来长出一口气，脸松下来（段尾停在这儿：头顶那一声破空、他抬头挪进 7-交手，炮飞过头顶那一刻，看片丙复看「结构」）。没有台词。
 //   画面外：两个追兵蹲在北墙顶南沿看墙下的它，它站在音爆出手的地方听墙顶的动静（都接 7-碎盾 段尾不动）。段尾四人站位照 交接.ts handoffB3。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import type { Cam } from '@engine/core/机位.ts';
@@ -21,7 +21,8 @@ import { endB3, gaitTable, kneelSafe, runningPose, runSample, sprint, wardenFram
 import type { Beat, BlockPos, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-羊毛罩';
-const SEC = 6;
+// 6 → 6.3 秒：说明框的字多停 0.5 秒（第二行原来只露 0.23 秒），拿出来、收进怀里各往后挪，段尾不抬头（看片丙复看 M-6、结构）
+const SEC = 6.3;
 const { chest, chestId } = spots.tomeChest;
 /** 落脚的羊毛：屋子正中偏东南（箱子南边那格留给他下来开箱站） */
 export const padWool: BlockPos = [-952, -50, 230];
@@ -40,13 +41,14 @@ export const times = {
   stepDown: 2.6,
   open: 2.84,
   uiIn: 2.98,
-  hoverTome: 3.2, // 说明框的字出齐（指上去后 0.82 秒）到窗口收起（uiOut）之间留 0.2 秒
-  take: 3.9,
-  uiOut: 4.22,
-  close: 4.36,
-  tuck: 4.45,
-  ease: 4.95,
-  hear: 5.3,
+  hoverTome: 3.1, // 说明框的字出齐（指上去后 0.82 秒，3.92）到窗口收起（uiOut）整字停 0.83 秒（看片丙复看 M-6：第二行原来只露 0.23 秒）
+  take: 4.5, // 窗口收起前一刻从格子里拿走：手里冒出古卷，窗口收了还拿着 0.45 秒才收进怀里
+  uiOut: 4.75,
+  close: 4.9,
+  tuck: 4.95,
+  ease: 5.45,
+  /** 头顶那一声破空（只有 声音.ts 读）：段尾不抬头了，破空由主 Agent 挪到 7-交手 炮飞过头顶那一刻；挪好以前先在段尾 */
+  hear: SEC,
   endA: SEC,
 };
 const wallDone = times.wall0 + times.wallStep * (wallWool.length - 1);
@@ -75,6 +77,8 @@ const lootLow = (p: FigurePose, w: number): FigurePose => ({
   legL: p.legL + 44 * w,
   kneeL: (p.kneeL ?? 0) + 70 * w,
 });
+// 古卷收进怀里：左手捂到胸口，头从看箱子里抬起来（headPitch 正的是抬头）
+const tucked = (p: FigurePose, w: number): FigurePose => ({ ...p, armL: lerp(p.armL ?? 0, 70, w), armLRoll: lerp(p.armLRoll ?? 0, 40, w), elbowL: lerp(p.elbowL ?? 0, 110, w), headPitch: (p.headPitch ?? 0) + 18 * w });
 export const liYingAt = (a: number): LiYingState => {
   const p = move.at(a);
   if (a < run.t1) return { pose: runningPose(runS, a), blade: sheathed, afterimage: true };
@@ -122,30 +126,25 @@ export const liYingAt = (a: number): LiYingState => {
     const loot = lootLow(lootPose(STAND, faceChest, Math.min(0.62, k * 1.25), 1), smoothstep01(win(a, stepDown.t1, times.open + 0.2)));
     const crouch = placePose(poses.tense, STAND, faceChest);
     const pose = mixPose(crouch, loot, smoothstep01(win(a, stepDown.t1, times.open + 0.12)));
-    const tuck = smoothstep01(win(a, times.tuck, times.ease));
-    return {
-      pose: { ...pose, armL: lerp(pose.armL ?? 0, 70, tuck), armLRoll: lerp(pose.armLRoll ?? 0, 40, tuck), elbowL: lerp(pose.elbowL ?? 0, 110, tuck), headPitch: (pose.headPitch ?? 0) + 18 * tuck },
-      blade: sheathed,
-      handL: a > times.take && a < times.ease - 0.1 ? 'tome' : undefined,
-    };
+    return { pose: tucked(pose, smoothstep01(win(a, times.tuck, times.ease))), blade: sheathed, handL: a > times.take && a < times.ease - 0.1 ? 'tome' : undefined };
   }
-  // 站起来，长出一口气（肩、胳膊往下一沉，头一低，嘴微张呼气：脸上没有笑的嘴型，「嘴角一松」靠这口气读，看片丙 L7）；头顶一声破空，猛地抬头
+  // 站起来（捂着古卷的左手放下来），长出一口气（肩、胳膊往下一沉，头一低，嘴微张呼气：脸上没有笑的嘴型，「嘴角一松」靠这口气读，看片丙 L7），
+  // 呼完嘴合上、头再低一点，脸松下来，停在这儿（他抬头在 7-交手）
   const stand = smoothstep01(win(a, times.ease, times.ease + 0.3));
-  const sigh = bump(a, times.ease + 0.1, times.hear);
-  const look = smoothstep01(win(a, times.hear, times.hear + 0.18));
-  const loot = lootLow(lootPose(STAND, faceChest, 0.62, 1), 1);
+  const sigh = bump(a, times.ease + 0.1, times.ease + 0.65);
+  const settled = smoothstep01(win(a, times.ease + 0.35, times.ease + 0.7));
+  const loot = tucked(lootLow(lootPose(STAND, faceChest, 0.62, 1), 1), 1);
   const pose = mixPose(loot, placePose({ ...poses.rest, armR: 30, armRRoll: 10, elbowR: 40 }, STAND, faceChest), stand);
   return {
     pose: {
       ...pose,
-      headPitch: lerp((pose.headPitch ?? 0) - 10 * sigh, 56, look),
-      headYaw: -12 * look,
-      pitch: (pose.pitch ?? 0) - 4 * sigh + 6 * look,
-      armR: (pose.armR ?? 0) - 12 * sigh,
-      armL: (pose.armL ?? 0) - 10 * sigh,
+      headPitch: (pose.headPitch ?? 0) - 10 * sigh - 5 * settled,
+      pitch: (pose.pitch ?? 0) - 4 * sigh,
+      armR: (pose.armR ?? 0) - 12 * sigh - 4 * settled,
+      armL: (pose.armL ?? 0) - 10 * sigh - 3 * settled,
     },
     blade: sheathed,
-    mouth: sigh > 0.05 && look < 0.3 ? { open: 0.45 * sigh, width: 0.7 } : undefined,
+    mouth: sigh > 0.05 ? { open: 0.45 * sigh, width: 0.7 } : undefined,
   };
 };
 
@@ -179,8 +178,6 @@ export const liuAt = (_a: number): LiuState => b10.liuAt(b10End);
 export const endA = SEC;
 // 「冲」→「落」：他蹬地跳起、在墙外那个镜头里出了画顶就切到屋里
 const VAULT_CUT = 0.42;
-// 「开」到抬头那一下才切：站起来、呼气都在他左前方那个低机位里看脸；头一抬（破空声后 0.15 秒）切到他脸前上方
-const LOOK_CUT = times.hear + 0.05;
 const wallCam = dollyShot(times.wall0, wallDone, { pos: G4(-953.45, -47.7, 228.3), tgt: G4(-952.0, -48.15, 232.0), lens: 20 }, { pos: G4(-953.45, -47.6, 228.3), tgt: G4(-952.05, -48.0, 232.0), lens: 20 });
 const openCam = dollyShot(stepDown.t1, times.ease, { pos: G4(-953.62, -48.95, 228.3), tgt: G4(-952.4, -48.75, 229.3), lens: 17 }, { pos: G4(-953.6, -48.92, 228.32), tgt: G4(-952.4, -48.72, 229.3), lens: 18 });
 const wallOpenCam = (a: number): Cam => {
@@ -218,11 +215,9 @@ export const beat: Beat = {
     //   原来从东南正对着墙面拍，码满以后画面六七成是一整块过曝的白（看片丙 M11）
     { name: '围', t0: times.wall0, t1: stepDown.t1, cam: (a) => wallOpenCam(a) },
     // 开：他从羊毛上下来、蹲到箱子前，镜头跟着往下落到箱子上沿那么高、往东南转，微仰着看他的脸（他朝北，镜头在他左前方、比脸低）：掀盖、古卷 · 保护，
-    // 拿出来收进怀里，站起来长出一口气（镜头跟着他的脸抬）。背后是东墙、南墙，羊毛墙出了画。
-    //   原来机位高，他低头看箱子，后脑占画面四成（看片丙 M10）；箱子正北是屋子北墙，镜头放不进去
-    { name: '开', t0: stepDown.t1, t1: LOOK_CUT, cam: (a) => wallOpenCam(a) },
-    // 抬眼：头顶一声破空，他一抬头就切到箱子正上方、他脸前高半格（抬头正好对着镜头）。镜头在他正中偏西一点往东南看：背后是屋子南半边的地，
-    // 羊毛墙出了画，落脚那块羊毛在画左
-    { name: '抬眼', t0: LOOK_CUT, t1: 99, cam: dollyShot(LOOK_CUT, SEC, { pos: G4(-952.75, -47.65, 228.3), tgt: G4(-952.35, -48.25, 229.5), lens: 28 }, { pos: G4(-952.72, -47.6, 228.33), tgt: G4(-952.35, -48.15, 229.5), lens: 30 }) },
+    // 拿出来收进怀里，站起来长出一口气、脸松下来（镜头跟着他的脸抬），段尾就停在这个镜头里。背后是东墙、南墙，羊毛墙出了画。
+    //   原来机位高，他低头看箱子，后脑占画面四成（看片丙 M10）；箱子正北是屋子北墙，镜头放不进去。
+    //   原来破空声一响他抬头、切到他脸前上方（「抬眼」）：抬头挪进 7-交手（看片丙复看「结构」）
+    { name: '开', t0: stepDown.t1, t1: 99, cam: (a) => wallOpenCam(a) },
   ],
 };
