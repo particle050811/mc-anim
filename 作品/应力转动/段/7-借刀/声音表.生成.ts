@@ -52,41 +52,23 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.hurt.4": {
-      "duration": 2.441104,
-      "peakDb": -1.7,
-      "loudness": -18.7,
-      "sha": "3bd28143b3ad"
+    "音效/entity.warden.hurt.2": {
+      "duration": 2.534958,
+      "peakDb": -1.3,
+      "loudness": -17.4,
+      "sha": "3626ff733503"
     },
-    "音效/entity.warden.roar.3": {
-      "duration": 3.357375,
+    "音效/entity.warden.roar.1": {
+      "duration": 3.312646,
       "peakDb": -0.3,
-      "loudness": -15.9,
-      "sha": "413d47b1d639"
-    },
-    "音效/entity.warden.step.4": {
-      "duration": 1.042021,
-      "peakDb": -12.7,
-      "loudness": -32.4,
-      "sha": "0eb725480f14"
+      "loudness": -15.5,
+      "sha": "91c99a664d85"
     },
     "音效/entity.warden.tendril_clicks.1": {
       "duration": 1.295333,
       "peakDb": -3.2,
       "loudness": -23,
       "sha": "0cf5bf9d988f"
-    },
-    "音效/entity.warden.tendril_clicks.2": {
-      "duration": 1.448896,
-      "peakDb": -3.5,
-      "loudness": -19.4,
-      "sha": "cd05b445dea7"
-    },
-    "音效/entity.warden.tendril_clicks.3": {
-      "duration": 0.943896,
-      "peakDb": -1.6,
-      "loudness": -17.8,
-      "sha": "3003e277b377"
     },
     "音效/entity.warden.tendril_clicks.4": {
       "duration": 1.791625,

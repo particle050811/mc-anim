@@ -3,28 +3,24 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.sculk_shrieker.shriek.5";
-import sound1 from "asset:音效/entity.warden.heartbeat.2";
+import sound1 from "asset:音效/entity.warden.heartbeat.1";
 import sound2 from "asset:音效/entity.warden.heartbeat.3";
-import sound3 from "asset:音效/entity.warden.step.4";
+import sound3 from "asset:音效/entity.warden.heartbeat.4";
 import sound4 from "asset:音效/entity.warden.tendril_clicks.1";
-import sound5 from "asset:音效/entity.warden.tendril_clicks.2";
-import sound6 from "asset:音效/entity.warden.tendril_clicks.3";
-import sound7 from "asset:音效/entity.warden.tendril_clicks.4";
-import sound8 from "asset:音效/entity.warden.tendril_clicks.5";
-import sound9 from "asset:音效/entity.warden.tendril_clicks.6";
+import sound5 from "asset:音效/entity.warden.tendril_clicks.4";
+import sound6 from "asset:音效/entity.warden.tendril_clicks.5";
+import sound7 from "asset:音效/entity.warden.tendril_clicks.6";
 
 const soundUrl: SoundUrl = {
   urls: {
     "音效/block.sculk_shrieker.shriek.5": sound0,
-    "音效/entity.warden.heartbeat.2": sound1,
+    "音效/entity.warden.heartbeat.1": sound1,
     "音效/entity.warden.heartbeat.3": sound2,
-    "音效/entity.warden.step.4": sound3,
+    "音效/entity.warden.heartbeat.4": sound3,
     "音效/entity.warden.tendril_clicks.1": sound4,
-    "音效/entity.warden.tendril_clicks.2": sound5,
-    "音效/entity.warden.tendril_clicks.3": sound6,
-    "音效/entity.warden.tendril_clicks.4": sound7,
-    "音效/entity.warden.tendril_clicks.5": sound8,
-    "音效/entity.warden.tendril_clicks.6": sound9,
+    "音效/entity.warden.tendril_clicks.4": sound5,
+    "音效/entity.warden.tendril_clicks.5": sound6,
+    "音效/entity.warden.tendril_clicks.6": sound7,
   },
   表: soundTable,
 };

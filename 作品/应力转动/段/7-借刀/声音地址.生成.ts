@@ -8,13 +8,14 @@ import sound2 from "asset:音效/entity.arrow.shoot";
 import sound3 from "asset:音效/entity.warden.heartbeat.1";
 import sound4 from "asset:音效/entity.warden.heartbeat.2";
 import sound5 from "asset:音效/entity.warden.heartbeat.4";
-import sound6 from "asset:音效/entity.warden.hurt.4";
-import sound7 from "asset:音效/entity.warden.roar.3";
-import sound8 from "asset:音效/entity.warden.tendril_clicks.4";
-import sound9 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound10 from "asset:音效/epicfight.entity.hit.clash";
-import sound11 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound12 from "asset:音效/item.trident.hit.2";
+import sound6 from "asset:音效/entity.warden.hurt.2";
+import sound7 from "asset:音效/entity.warden.roar.1";
+import sound8 from "asset:音效/entity.warden.tendril_clicks.1";
+import sound9 from "asset:音效/entity.warden.tendril_clicks.5";
+import sound10 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound11 from "asset:音效/epicfight.entity.hit.clash";
+import sound12 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound13 from "asset:音效/item.trident.hit.2";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -24,13 +25,14 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.heartbeat.1": sound3,
     "音效/entity.warden.heartbeat.2": sound4,
     "音效/entity.warden.heartbeat.4": sound5,
-    "音效/entity.warden.hurt.4": sound6,
-    "音效/entity.warden.roar.3": sound7,
-    "音效/entity.warden.tendril_clicks.4": sound8,
-    "音效/epicfight.entity.hit.blunt.1": sound9,
-    "音效/epicfight.entity.hit.clash": sound10,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound11,
-    "音效/item.trident.hit.2": sound12,
+    "音效/entity.warden.hurt.2": sound6,
+    "音效/entity.warden.roar.1": sound7,
+    "音效/entity.warden.tendril_clicks.1": sound8,
+    "音效/entity.warden.tendril_clicks.5": sound9,
+    "音效/epicfight.entity.hit.blunt.1": sound10,
+    "音效/epicfight.entity.hit.clash": sound11,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound12,
+    "音效/item.trident.hit.2": sound13,
   },
   表: soundTable,
 };
