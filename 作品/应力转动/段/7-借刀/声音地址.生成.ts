@@ -13,7 +13,7 @@ import sound7 from "asset:音效/entity.warden.heartbeat.1";
 import sound8 from "asset:音效/entity.warden.heartbeat.3";
 import sound9 from "asset:音效/entity.warden.heartbeat.4";
 import sound10 from "asset:音效/entity.warden.hurt.3";
-import sound11 from "asset:音效/entity.warden.roar.5";
+import sound11 from "asset:音效/entity.warden.roar.3";
 import sound12 from "asset:音效/entity.warden.sniff.4";
 import sound13 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound14 from "asset:音效/epicfight.entity.hit.blunt.2";
@@ -34,7 +34,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.heartbeat.3": sound8,
     "音效/entity.warden.heartbeat.4": sound9,
     "音效/entity.warden.hurt.3": sound10,
-    "音效/entity.warden.roar.5": sound11,
+    "音效/entity.warden.roar.3": sound11,
     "音效/entity.warden.sniff.4": sound12,
     "音效/epicfight.entity.hit.blunt.1": sound13,
     "音效/epicfight.entity.hit.blunt.2": sound14,

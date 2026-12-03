@@ -49,7 +49,7 @@ import sound43 from "asset:音效/entity.warden.heartbeat.1";
 import sound44 from "asset:音效/entity.warden.heartbeat.2";
 import sound45 from "asset:音效/entity.warden.heartbeat.3";
 import sound46 from "asset:音效/entity.warden.heartbeat.4";
-import sound47 from "asset:音效/entity.warden.roar.5";
+import sound47 from "asset:音效/entity.warden.roar.3";
 import sound48 from "asset:音效/entity.warden.step.2";
 import sound49 from "asset:音效/entity.warden.step.3";
 import sound50 from "asset:音效/entity.zombie.attack_iron_door.1";
@@ -107,7 +107,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.heartbeat.2": sound44,
     "音效/entity.warden.heartbeat.3": sound45,
     "音效/entity.warden.heartbeat.4": sound46,
-    "音效/entity.warden.roar.5": sound47,
+    "音效/entity.warden.roar.3": sound47,
     "音效/entity.warden.step.2": sound48,
     "音效/entity.warden.step.3": sound49,
     "音效/entity.zombie.attack_iron_door.1": sound50,

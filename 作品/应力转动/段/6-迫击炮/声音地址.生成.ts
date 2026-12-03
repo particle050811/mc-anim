@@ -66,7 +66,7 @@ import sound60 from "asset:音效/efn.parry.1";
 import sound61 from "asset:音效/efn.parry.2";
 import sound62 from "asset:音效/efn.parry.3";
 import sound63 from "asset:音效/efn.parry.4";
-import sound64 from "asset:音效/efn.whoosh_heavy_4";
+import sound64 from "asset:音效/efn.whoosh_heavy_1";
 import sound65 from "asset:音效/efn.whoosh_light_1";
 import sound66 from "asset:音效/efn.whoosh_light_4";
 import sound67 from "asset:音效/entity.arrow.hit.3";
@@ -161,7 +161,7 @@ const soundUrl: SoundUrl = {
     "音效/efn.parry.2": sound61,
     "音效/efn.parry.3": sound62,
     "音效/efn.parry.4": sound63,
-    "音效/efn.whoosh_heavy_4": sound64,
+    "音效/efn.whoosh_heavy_1": sound64,
     "音效/efn.whoosh_light_1": sound65,
     "音效/efn.whoosh_light_4": sound66,
     "音效/entity.arrow.hit.3": sound67,

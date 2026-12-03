@@ -340,11 +340,11 @@ const soundTable: SoundTable = {
       "loudness": -16.6,
       "sha": "8da114446a8c"
     },
-    "音效/entity.warden.roar.5": {
-      "duration": 4.049771,
-      "peakDb": -1.6,
-      "loudness": -15.7,
-      "sha": "75e6bc26dbc5"
+    "音效/entity.warden.roar.3": {
+      "duration": 3.357375,
+      "peakDb": -0.3,
+      "loudness": -15.9,
+      "sha": "413d47b1d639"
     },
     "音效/entity.warden.sniff.4": {
       "duration": 2.286896,
