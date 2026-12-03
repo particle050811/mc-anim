@@ -502,7 +502,8 @@ const moteAt = (p: WindArrowPlan, k: number, sub: number): Mote => {
   if (p.groundZ !== undefined && rest[2] < p.groundZ + 0.05) rest[2] = p.groundZ + 0.05 + 0.3 * rnd(p.seed, 9000 + slot, 4);
   return { x, rest, radial, r, sculk: rnd(p.seed, 9000 + slot, 5) < 0.35, size: lerp(0.02, 0.045, rnd(p.seed, 9000 + slot, 6)), k: slot };
 };
-export type DustMote = { p: V3; half: number; alpha: number; color: Rgb };
+/** 软方片（烟、尘）：位置、半边长、不透明度、颜色（追踪迫击炮的烟也用它） */
+export type SoftPuff = { p: V3; half: number; alpha: number; color: Rgb };
 const motesNow = (p: WindArrowPlan, sec: number): { m: Mote; pos: V3; fade: number }[] => {
   if (!p.dustSpan || !p.flight) return [];
   const out: { m: Mote; pos: V3; fade: number }[] = [];
@@ -533,7 +534,7 @@ const moteGlows = (p: WindArrowPlan, sec: number): GlowItem[] =>
     .filter((e) => e.m.sculk && e.fade > 0)
     .map((e) => ({ a: e.pos, w: e.m.size * 0.8, color: SCULK, alpha: 0.75 * e.fade * (0.75 + 0.25 * Math.sin(9 * sec + e.m.k)), hot: 0.4 }));
 /** 不发光的尘土（画成软方片） */
-export const windArrowDust = (p: WindArrowPlan, sec: number): DustMote[] =>
+export const windArrowDust = (p: WindArrowPlan, sec: number): SoftPuff[] =>
   motesNow(p, sec)
     .filter((e) => !e.m.sculk && e.fade > 0)
     .map((e) => ({ p: e.pos, half: e.m.size, alpha: 0.85 * e.fade, color: DUST }));
@@ -548,7 +549,6 @@ export const windArrowGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
 };
 
 // ---------- 软烟：贴地扬尘、出风口被推开的一圈气 ----------
-export type SoftPuff = { p: V3; half: number; alpha: number; color: Rgb };
 const PUFF_GRAY = hexRgb('#a2a9b2');
 const PUFF_AIR = hexRgb('#e6f2fa');
 export const windArrowPuffs = (p: WindArrowPlan, sec: number): SoftPuff[] => {

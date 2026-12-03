@@ -9,7 +9,7 @@ import { hash2 } from '../../engine/core/噪声.ts';
 import type { FxLight } from './动态光.tsx';
 import { hexRgb, type GlowItem, type Rgb } from './命中火花状态.ts';
 import { halfStateAt, homingStateAt, homingVec as v, type CutShell, type HomingPath } from './追踪弹道.ts';
-import { insetSegment } from './风矢计划.ts';
+import { insetSegment, type SoftPuff } from './风矢计划.ts';
 
 const rnd = (seed: number, slot: number, ch: number) => hash2(seed * 7919 + ch, slot, ch);
 const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -28,8 +28,6 @@ const EMBER_COOL = hexRgb('#ff9538');
 const SMOKE_FRESH = hexRgb('#6f7d69');
 const SMOKE_OLD = hexRgb('#9aa096');
 const CUT_FLASH = hexRgb('#f4ffe8');
-
-export type SoftPuff = { p: V3; half: number; alpha: number; color: Rgb };
 
 /** 这一发在 sec 还飞着吗（被劈开以后整颗不再画） */
 const flyingUntil = (path: HomingPath, cut?: CutShell) => Math.min(path.end.sec, cut ? cut.sec : Infinity);
