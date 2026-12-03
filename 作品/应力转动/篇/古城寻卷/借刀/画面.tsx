@@ -111,7 +111,7 @@ const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
 const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
 
 const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
-  <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true)} />
+  <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} saya={st.saya} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true)} />
 );
 // 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
@@ -253,7 +253,7 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
       const emit = p.story - vibrationTravelTicks(p.source, to) / 20;
       return t >= emit && t < p.story ? <VibrationSignal key={`v${i}`} from={p.source} to={to} sec={t - emit} /> : null;
     })}
-    {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} scale={s.ringScale} /> : null))}
+    {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} scale={s.ringScale} rise={s.ringRise} /> : null))}
   </>
 );
 
@@ -261,7 +261,11 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
 const slideCache = new WeakMap<KnockbackDef, SlideFx>();
 const slideOf = (k: KnockbackDef) => {
   let fx = slideCache.get(k);
-  if (!fx) slideCache.set(k, (fx = slideFx(k.path, k.seed)));
+  if (!fx) {
+    const base = slideFx(k.path, k.seed, k.sparksPerMeter);
+    const sparks = base.sparks.map((e) => ({ ...e, ...(k.sparkWidth !== undefined ? { width: k.sparkWidth } : {}), ...(k.sparkIntensity !== undefined ? { intensity: k.sparkIntensity } : {}) }));
+    slideCache.set(k, (fx = { ...base, sparks }));
+  }
   return fx;
 };
 const Knockbacks: React.FC<{ defs: readonly KnockbackDef[]; a: number }> = ({ defs, a }) => (

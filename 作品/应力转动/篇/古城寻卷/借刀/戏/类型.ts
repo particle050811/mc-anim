@@ -21,6 +21,8 @@ export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
 export type LiYingState = {
   pose: FigurePose;
   blade: BladeAim;
+  /** 刀连鞘整把握在右手（连鞘横抽）：方向照 blade 的 angle、side，腰上不挂鞘 */
+  saya?: boolean;
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
@@ -110,8 +112,8 @@ export type WarpDef = { t: number; feet: V3; look: V3; seed: number; useParticle
  *  glows 加色光片（光片.tsx）、bloom 只进泛光那层（泛光光片.tsx）、lights 照亮周围（并进画布的 FxLightPool）、puffs 受光的烟尘团（烟尘团.tsx） */
 export type ScreenFx = { glows?: readonly GlowItem[]; bloom?: readonly GlowItem[]; lights?: readonly FxLight[]; puffs?: readonly Puff[] };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
-/** ringScale：声波环放大倍数（只这一声，默认 1 = 原版大小） */
-export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number };
+/** ringScale、ringRise：声波环放大、升高放大几倍（只这一声，默认 1 = 原版） */
+export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number; ringRise?: number };
 /** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘 */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number };
@@ -122,7 +124,8 @@ export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3;
  *  炸开那一下戏里另记成 kind: 'explosion' 的打中（homingMortarBlasts 给位置、时刻），爆炸的火光、烟、碎块走打中那条线（按故事秒，打击停顿里照炸） */
 export type HomingVolleyDef = { paths: readonly HomingPath[]; cuts?: readonly (CutShell | undefined)[] };
 /** 挨打飞出去的一路（库/特效/受击位移.ts 的 knockbackPath，时刻是段内动作秒）：画面按它画落地滑行的火星、扬尘、地上的擦痕；人在哪由戏自己按 path.at 摆 */
-export type KnockbackDef = { path: KnockbackPath; seed: number };
+/** sparksPerMeter、sparkWidth、sparkIntensity：只这一路的火星每米几颗（默认 26）、亮线半宽（默认 0.011 格）、亮度倍数（默认 1） */
+export type KnockbackDef = { path: KnockbackPath; seed: number; sparksPerMeter?: number; sparkWidth?: number; sparkIntensity?: number };
 /** 环境交互（库/特效/环境交互计划.ts）：碎格的坑、洞、飞溅并进全场那份崩碎计划，烟尘、裂纹贴花、扭曲、震屏画面接（环境.ts）。时刻是段内动作秒（steps 每一步各给），坐标场景坐标。
  *  landing 重落地（strength 1 ≈ 几格高跳下来、2 ≈ 十几格砸下来；crater 再炸掉脚下一两格）；steps 疾跑踩地（每一步脚底、跑的方向；strong 强者每步压个带细裂纹的浅坑）；
  *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */

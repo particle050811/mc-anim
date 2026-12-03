@@ -5,14 +5,15 @@
 //   动静得是玩家弄的（人、他射的箭、扔的炮）尖啸体才叫，恼鬼死了只亮感测体；叫一声以后 200 刻（10 秒）里能召唤的尖啸体不叫（警告冷却），叫满 4 声叫出监守者。
 //   踩在羊毛上的脚步、落地不出振动；振动线六条全穿过羊毛算挡住。这两条这里只认戏里放的羊毛和墙顶走道那几排灰羊毛，地形里别处的羊毛由核对脚本拿方块数据另推。
 import type { V3 } from '@engine/core/坐标.ts';
-import { smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt, type SegKey } from '../时钟.ts';
 import { times as times03, beat as beat03 } from './03-风矢借道.ts';
 import { hears } from './起-振动.ts';
-import { arcMoveTimed, dashProgress, dist3, lerpV, type MoveSeg } from '../动作/关键帧.ts';
+import { arcMoveTimed, dashProgress, dist3, lerpV, nearAngle, norm3, sub3, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
+import { bowTip } from './风矢.ts';
 import type { HomingEndKind, HomingPath } from '@库/特效/追踪弹道.ts';
 import { actionTime, screenTime, type BlockPos, type HitStop, type PulseDef, type ShriekDef } from './类型.ts';
 
@@ -261,4 +262,27 @@ export const groundBlend = (a: number, inAir: (t: number) => boolean, ramp = 0.0
     if (inAir(a - d) || inAir(a + d)) return smoothstep01(d / ramp);
   }
   return 1;
+};
+
+// ---------- 朝向、拉弓瞄人（6-迫击炮、6-第四声 共用一套，段缝接得上） ----------
+/** 朝向直接对着看点会一帧跳：每帧往目标追 k（确定性：从 0.3 秒前按固定步长往回积；目标 0.3 秒不动就正好落在它上面） */
+export const smoothYaw = (raw: (t: number) => number, t: number, k = 0.25) => {
+  let y = raw(t - 0.3);
+  for (let i = 1; i <= 18; i++) y = lerp(y, nearAngle(y, raw(t - 0.3 + i / 60)), k);
+  return y;
+};
+/** 跟着一个点瞄：每帧往 raw 追 k（确定性：从 0.3 秒前按固定步长往回积；目标 0.3 秒不动就正好落在它上面） */
+export const trackPoint = (raw: (t: number) => V3, t: number, k = 0.2): V3 => {
+  let p = raw(t - 0.3);
+  for (let i = 1; i <= 18; i++) p = lerpV(p, raw(t - 0.3 + i / 60), k) as V3;
+  return p;
+};
+/** 弓的俯仰：从肩（脚底往上 1.24）看 aim */
+export const bowPitchTo = (feet: V3, aim: V3) => (Math.atan2(aim[2] - feet[2] - 1.24, Math.hypot(aim[0] - feet[0], aim[1] - feet[1])) * 180) / Math.PI;
+/** 站在 feet 拉弓瞄 aim：朝向、俯仰、箭尖（风矢.ts 的 bowTip）、箭往哪飞（箭尖 → aim） */
+export const bowAimAt = (feet: V3, aim: V3) => {
+  const yaw = yawFromTo(feet, aim);
+  const pitch = bowPitchTo(feet, aim);
+  const tip = bowTip(feet, yaw, pitch);
+  return { yaw, pitch, tip, dir: norm3(sub3(aim, tip)) };
 };

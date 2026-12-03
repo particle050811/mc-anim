@@ -3,8 +3,8 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { sprintCadence } from '@库/角色/疾跑.ts';
-import { lerp } from '@engine/core/数学.ts';
-import { bump, mixJoints, type Joints, type PoseKey } from '../动作/关键帧.ts';
+import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { bump, mixJoints, nearAngle, type Joints, type PoseKey } from '../动作/关键帧.ts';
 import { full, placePose, poses, type Pose } from '../动作/姿势库.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
@@ -132,6 +132,25 @@ export const liftFeet = (pose: FigurePose, height = 1.875): FigurePose => {
   const lift = Math.min(0.09, (-lowest * height) / 32 - 0.08);
   if (lift <= 0) return pose;
   return { ...pose, loc: [pose.loc[0], pose.loc[1], pose.loc[2] + lift] };
+};
+
+/**
+ * 段头接上一段末帧：头 dur 秒里关节、朝向从 prev（上一段末帧画出来的姿势）缓到这一段的 cur，位置照 cur（位置由交接站位对齐）。
+ * 两段的姿势各自编，切镜那一帧胳膊、头、身子会一下跳（接缝核查出来 6-破墙追击 → 6-拆恼鬼 李樱右臂扭 74°、刘心忠身子转 55°）
+ */
+export const seamIn = (prev: FigurePose, cur: FigurePose, a: number, dur: number): FigurePose => {
+  if (a >= dur) return cur;
+  const k = smoothstep01(Math.max(0, a) / dur);
+  const rest = (key: string) => (key === 'ground' || key === 'squash' ? 1 : 0);
+  const P = prev as unknown as Record<string, unknown>, C = cur as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...cur };
+  for (const key of new Set([...Object.keys(P), ...Object.keys(C)])) {
+    if (key === 'loc') continue;
+    const pv = typeof P[key] === 'number' ? (P[key] as number) : rest(key);
+    const cv = typeof C[key] === 'number' ? (C[key] as number) : rest(key);
+    out[key] = key === 'yaw' ? lerp(nearAngle(cv, pv), cv, k) : lerp(pv, cv, k);
+  }
+  return out as unknown as FigurePose;
 };
 
 /** 翻滚：在 base 上叠一个绕髋的翻转角（度，正 = 往后翻） */

@@ -1,20 +1,21 @@
-// 6-第四声（承 3，7 秒）：故意的一刀。黄叛在垛柱顶拉满风矢、鼓风机越转越响；放——风矢 150 米/秒直取他胸口，他居合出刀接住，停 6 帧（全场最亮的一下），
+// 6-第四声（承 3，7 秒）：故意的一刀。黄叛在垛柱顶拉满风矢、鼓风机越转越响，弓跟着他转；冷却一过（故事秒 49.59）他纵到北墙门洞前那块羊毛上站定，刘心忠杖往前一递；
+//   放——风矢 150 米/秒直取他胸口，他居合出刀接住，停 6 帧（全场最亮的一下），
 //   顺势把箭压着往前下方磕出去，钉进刘心忠脚边那只感测体；振动跳到旁边的尖啸体：第四声（故事秒 = 交接 handoffB2.fourthShriekStory），黑暗压下来，地面一震。
-//   一片死静里他甩刀、收刀入鞘「咔」，退进北墙门洞那块羊毛上；两个追兵中间的地面裂开、幽匿碎屑往上跳，两人往后退半步，低头，不明白。
+//   一片死静里他甩刀、收刀入鞘「咔」，退进北墙门洞那块羊毛上；两个追兵中间的地面裂开、幽匿碎屑往上跳，两人往后退半步；地又一震，黄叛去摸箭、刘心忠举杖，再退半步。
 // 第四声的时刻倒推：感测体收到箭扎进来的振动（离 0 格，当刻亮）→ 触须咔嗒 floor(1 格) = 1 刻传到尖啸体 → 叫。黄叛放箭的地方离连着尖啸体的感测体都超过 8 格，刘心忠从 6-迫击炮 落地起没挪过脚。
-// 原剧本 0.0–0.8 放、0.8–1.3 磕：放箭挪到 1.64（第四声得在 2.0，箭从放到钉 0.3 秒），前面那 1.6 秒是拉满对峙。纯函数。
+// 原剧本 0.0–0.8 放、0.8–1.3 磕：放箭挪到 1.56（第四声得在 2.0），磕出去到钉进去 0.2 秒、镜头跟着箭飞过去。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
-import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type PoseKey } from '../动作/关键帧.ts';
+import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { blade, parryDown, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
-import { SENSOR4, SHRIEKERS, groundBlend, onWool, segmentVibrations, timedSpline, woolAtOf, woolSpans } from './承-走位.ts';
-import { liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
+import { SENSOR4, SHRIEKERS, bowAimAt, groundBlend, onWool, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
+import { boundJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
 
@@ -27,7 +28,8 @@ const flat = (v: V3): V3 => norm3([v[0], v[1], 0]);
 const s0 = storyAt(key, 0);
 
 // ---------- 站位（接 6-迫击炮 段尾） ----------
-const LI0 = onWool(b6.LI_END_CELL); // [-874, -51, 214]
+const LI_START = onWool(b6.LI_END_CELL); // [-876, -51, 219]：6-迫击炮 最后落的那块
+const LI0 = onWool(b6.LI_PARRY_CELL); // [-874, -51, 214]：冷却一过纵上去站定，在这里接风矢
 const LI_DOOR_CELL: BlockPos = [-876, -51, 213]; // 北墙门洞口那块（交接 handoffB2.liYing 脚下的羊毛）
 const LI_DOOR = handoffB2.liYing;
 const HP_POST = b6.HP_POST_FEET;
@@ -38,6 +40,8 @@ const LIU0 = b6.LIU_PLANT;
 const RELEASE = b6.RELEASE_A7;
 const WIND_V = 150;
 const PARRY_HOLD = fr(6);
+// 钉进去停 2 帧：第四声在钉进去 1 刻（3 帧）以后叫，停得再长尖啸就落进停顿里了（动作秒表示不出来）
+const PIN_HOLD = fr(2);
 const aim = add3(LI0, [0, 0, 1.2]); // 他胸口（6-迫击炮 瞄的同一点）
 const inDir = norm3(sub3(aim, b6.windTip));
 /** 刀接箭的那一点：胸口前 0.9 格 */
@@ -57,7 +61,33 @@ if (outSpeed < 30 || outSpeed > 120) throw new Error(`6-第四声：磕出去的
 /** 钉在第四声感测体上的风矢（往下几段一直画） */
 export const stuckArrow: ArrowState = { p: NAIL, dir: outDir };
 export const shriek4Story = handoffB2.fourthShriekStory;
-const SHRIEK = IMPACT + sensorToShrieker / 20; // 动作秒
+if (sensorToShrieker / 20 <= PIN_HOLD) throw new Error('6-第四声：钉进去的停顿盖住了尖啸那一刻');
+const SHRIEK = IMPACT + sensorToShrieker / 20 - PIN_HOLD; // 动作秒
+const SHRIEKER_TOP = up(G4(SHRIEKERS.north[0] + 0.5, SHRIEKERS.north[1] + 0.5, SHRIEKERS.north[2] + 0.5), 0.3);
+
+// ---------- 钉：镜头追着箭飞（磕那一镜停完再走 KNOCK_TAIL 秒切过来） ----------
+const KNOCK_TAIL = 0.03; // 箭离刀一格再切：贴着刀口切过来满屏是刀光
+const arrowFlight = (a: number): V3 => lerpV(P, NAIL, clamp01((a - PARRY) / (IMPACT - PARRY))) as V3;
+// 箭的右手边（场景 y 朝北：往东飞时右手是南）
+const pinRight: V3 = norm3([outDir[1], -outDir[0], 0]);
+const PIN_START = add3(add3(arrowFlight(PARRY + KNOCK_TAIL), scale3(pinRight, 1.8)), [0, 0, 0.35]);
+const PIN_MID = add3(add3(arrowFlight((PARRY + IMPACT) / 2), scale3(pinRight, 1.6)), [0, 0, 0.4]);
+// 停住的那一框：感测体南边，尖啸体在画左、刘心忠的脚在画右，箭从画左上扎进来
+// （再往西 [-869, -51, 221] 那块羊毛进画左，挡住尖啸体）
+const PIN_STOP = g(-866.6, -49.3, 223.2);
+const PIN_FRAME = g(-867.6, -49.7, 218.5);
+const HOLD_END = SHRIEK + 0.5; // 贴着尖啸体看半秒再往后拉
+const PIN_PUSH = add3(PIN_STOP, scale3(norm3(sub3(PIN_FRAME, PIN_STOP)), 0.35));
+const PIN_HOLD_CAM = { pos: PIN_PUSH, tgt: PIN_FRAME, lens: 22 };
+const pinCam = (a: number) => {
+  if (a <= IMPACT) {
+    const u = 1 - (1 - clamp01((a - PARRY - KNOCK_TAIL) / (IMPACT - PARRY - KNOCK_TAIL))) ** 2; // 起手快、到感测体前刹住
+    const pos = add3(add3(scale3(PIN_START, (1 - u) ** 2), scale3(PIN_MID, 2 * u * (1 - u))), scale3(PIN_STOP, u * u));
+    return { pos, tgt: add3(arrowFlight(a), scale3(outDir, 0.4)), lens: lerp(24, 22, u) };
+  }
+  const k = smoothstep01(win(a, IMPACT, IMPACT + 0.25));
+  return { pos: lerpV(PIN_STOP, PIN_PUSH, smoothstep01(win(a, IMPACT, HOLD_END))) as V3, tgt: lerpV(add3(NAIL, scale3(outDir, 0.4)), PIN_FRAME, k) as V3, lens: 22 };
+};
 
 // ---------- 时刻（动作秒） ----------
 const THUMP = SHRIEK + 0.35; // 地面一震、地底一声心跳
@@ -67,18 +97,29 @@ const CLICK = 3.86; // 「咔」
 const BACK = 4.95; // 他往后一纵进门洞
 const CRACK = 4.4; // 两个追兵中间裂开、碎屑跳
 const STEP_BACK = 4.75; // 两人往后退半步
+const QUAKE2 = 5.62; // 地又一震（碎屑再跳一阵），两人再退半步（看片乙：段尾两人低头站 1.3 秒）
+const STEP2 = 5.78;
 const HP_JUMP = 2.55;
 const HP_LAND = 2.95;
+// 冷却到故事秒 49.59（= 这段 0.59）：他 0.6 落到门洞前那块上站定。落在羊毛上、垫羊毛都不出振动
+const HOP_IN = arcMoveTimed(LI_START, LI0, 0.36, 0.6, 0.55);
 
 // ---------- 李樱 ----------
 const parryMove = parryDown(PARRY - 0.0917, -30, { holdFrames: 18 });
 const backHop = arcMoveTimed(LI0, LI_DOOR, BACK, BACK + 0.26, 0.45);
-const liMove = moveTrack([backHop]);
-const liPos = (a: number): V3 => (a < BACK ? LI0 : liMove.at(a));
+const liMove = moveTrack([HOP_IN, backHop]);
+const liPos = (a: number): V3 => (a < HOP_IN.t0 ? LI_START : liMove.at(a));
+const liAir = (t: number) => (t > HOP_IN.t0 && t < HOP_IN.t1) || (t > BACK && t < BACK + 0.26);
 const breathe = (a: number) => Math.sin(a * 5.2) * 2.2;
+// 段尾接 7-监守者钻出 头一帧：手虚搭刀柄，重心落在一条腿上（他知道不出声它就找不到人）
+const liEndPose = { ...poses.rest, armR: 30, armRRoll: 10, elbowR: 40, legR: 5, kneeR: 9, legL: -3, headYaw: 0, headPitch: 0, pitch: -2 };
 const liTrack = poseTrack([
-  { t: 0, pose: { ...poses.iaiReady, headPitch: 10 } },
-  { t: 1.0, pose: { ...poses.iaiReady, headPitch: 12, pitch: -24 }, ease: 'inOut' },
+  { t: 0, pose: b6.liEndJoints },
+  { t: 0.28, pose: { ...poses.iaiReady, headPitch: 14 }, ease: 'inOut' },
+  { t: HOP_IN.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
+  { t: 0.86, pose: { ...poses.iaiReady, headPitch: 10 }, ease: 'out' },
+  // 站定，压低重心等那一箭
+  { t: 1.3, pose: { ...poses.iaiReady, headPitch: 12, pitch: -26, kneeR: 80 }, ease: 'inOut' },
   ...parryMove.keys,
   { t: SHRIEK + 0.2, pose: { ...poses.guard, armR: 44, armRRoll: 24, elbowR: 10, pitch: -18, headPitch: -6, headYaw: -30 }, ease: 'inOut' },
   { t: CHIBURI - 0.1, pose: { ...poses.guard, armR: 50, armRRoll: 10, elbowR: 30, headYaw: -20 }, ease: 'inOut' },
@@ -90,6 +131,8 @@ const liTrack = poseTrack([
   { t: BACK + 0.1, pose: { ...liPoses.spread, pitch: 10 }, ease: 'snap' },
   { t: BACK + 0.26, pose: { ...liPoses.land, pitch: -26 }, ease: 'in' },
   { t: BACK + 0.6, pose: { ...liPoses.iaiLoose, headPitch: -8 }, ease: 'out' },
+  { t: 6.2, pose: { ...liPoses.iaiLoose, headPitch: -6 } },
+  { t: 6.62, pose: liEndPose, ease: 'inOut' },
 ]);
 const bladeAt = (a: number): BladeAim => {
   if (a < parryMove.keys[0].t) return sheathed;
@@ -99,19 +142,25 @@ const bladeAt = (a: number): BladeAim => {
   if (a < CLICK) return { drawn: true, angle: lerp(200, 300, smoothstep01(win(a, NOTO, CLICK))), side: lerp(30, 0, win(a, NOTO, CLICK)) };
   return sheathed;
 };
-const liYaw = (a: number) => {
-  const toHp = yawFromTo(LI0, HP_POST);
-  if (a < BACK) return toHp;
-  return nearAngle(toHp, yawFromTo(LI_DOOR, lerpV(handoffB2.huangPan, handoffB2.liuXinzhong, 0.5) as V3)); // 往后纵、脸一直朝着两个追兵
+// 一直对着垛柱顶的黄叛；往后纵、脸朝着两个追兵（7-监守者钻出 头一帧的朝向）
+const liYawRaw = (a: number) => (a < BACK ? yawFromTo(liPos(a), HP_POST) : yawFromTo(LI_DOOR, lerpV(handoffB2.wardenEmerge, handoffB2.huangPan, 0.4) as V3));
+const liYaw = (a: number) => smoothYaw(liYawRaw, a);
+// 纵那一下腿换成跳的（同 6-迫击炮 的 boundJoints），手上照关键帧（手按刀柄）
+const liJoints = (a: number) => {
+  const j = liTrack(a);
+  if (!(a > HOP_IN.t0 && a < HOP_IN.t1)) return j;
+  return { ...boundJoints((a - HOP_IN.t0) / (HOP_IN.t1 - HOP_IN.t0), 1, -28), armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist };
 };
 export const liYingAt = (a: number): LiYingState => {
-  const j = liTrack(a);
-  const still = a < PARRY - 0.12 || (a > 4.4 && a < BACK - 0.06) || a > BACK + 0.6;
-  const pose = liftFeet({ ...placePose(still ? { ...j, pitch: (j.pitch ?? 0) + breathe(a) } : j, liPos(a), liYaw(a)), ground: groundBlend(a, (t) => t > BACK && t < BACK + 0.26) });
+  const j = liJoints(a);
+  const still = a < HOP_IN.t0 - 0.1 || (a > HOP_IN.t1 + 0.3 && a < PARRY - 0.12) || (a > 4.4 && a < BACK - 0.06) || a > BACK + 0.6;
+  // 喘气在段尾收掉：7-监守者钻出 头一帧他只有很慢的起伏
+  const br = breathe(a) * (1 - smoothstep01(win(a, 6.3, 6.7)));
+  const pose = liftFeet({ ...placePose(still ? { ...j, pitch: (j.pitch ?? 0) + br } : j, liPos(a), liYaw(a)), ground: groundBlend(a, liAir) });
   return {
     pose,
     blade: bladeAt(a),
-    handL: a > BACK + 0.12 && a < BACK + 0.22 ? 'wool' : undefined,
+    handL: (a > HOP_IN.t1 - 0.14 && a < HOP_IN.t1 - 0.04) || (a > BACK + 0.12 && a < BACK + 0.22) ? 'wool' : undefined,
     trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
   };
 };
@@ -120,7 +169,10 @@ const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...strike
 
 // ---------- 黄叛 ----------
 const aimYaw = b6.windAim.yaw;
-const aimPitch = b6.windAim.pitch;
+// 拉满瞄他：瞄点跟着他胸口（同 6-迫击炮，段缝接得上）；他在门洞前站定 0.3 秒以后瞄点正落在他胸口上，弓、风扇就是 6-迫击炮 的 windAim、windTip
+const liChest = (a: number) => up(liPos(a), 1.2);
+const hpAimAt = (a: number) => bowAimAt(HP_POST, trackPoint(liChest, a));
+if (Math.abs(hpAimAt(RELEASE).yaw - aimYaw) > 1e-6 || dist3(hpAimAt(RELEASE).tip, b6.windTip) > 1e-6) throw new Error('6-第四声：放箭那一刻没瞄在 6-迫击炮 算的箭尖上');
 // 先往外蹦出顶板沿（z 215 以南）再落，不擦着走道顶板
 const hpJump = timedSpline([
   { t: HP_JUMP, p: HP_POST },
@@ -128,10 +180,12 @@ const hpJump = timedSpline([
   { t: HP_JUMP + 0.22, p: g(-862.2, -44.4, 216.0) },
   { t: HP_LAND, p: HP_DOWN },
 ]);
-const hpMove = moveTrack([{ t0: HP_JUMP, t1: HP_LAND, at: hpJump.at }, lineMove(HP_DOWN, handoffB2.huangPan, STEP_BACK, STEP_BACK + 0.3, 'inOut')]);
+// 地裂退半步、地又一震再退半步（到交接站位）
+const HP_MID = lerpV(HP_DOWN, handoffB2.huangPan, 0.5) as V3;
+const hpMove = moveTrack([{ t0: HP_JUMP, t1: HP_LAND, at: hpJump.at }, lineMove(HP_DOWN, HP_MID, STEP_BACK, STEP_BACK + 0.3, 'inOut'), lineMove(HP_MID, handoffB2.huangPan, STEP2, STEP2 + 0.3, 'inOut')]);
 const hpPos = (a: number): V3 => (a < HP_JUMP ? HP_POST : hpMove.at(a));
 const crackAt = handoffB2.wardenEmerge;
-// 放完箭：弓垂下、第四声一叫浑身一激灵、跳下垛柱、裂开时往后退半步低头
+// 放完箭：弓垂下、第四声一叫浑身一激灵、跳下垛柱、裂开时往后退半步低头；地又一震，一缩、右手往背后摸箭，再退半步；段尾接 7-监守者钻出 头一帧（绷着、头往下 12°）
 const hpTrack = poseTrack([
   { t: RELEASE + 0.15, pose: { ...poses.tense, armL: 70, armLRoll: -6, elbowL: 10, armR: 40, armRRoll: 10, elbowR: 40 } },
   { t: SHRIEK, pose: { ...poses.tense, armL: 40, armLRoll: -10, elbowL: 20 }, ease: 'inOut' },
@@ -142,40 +196,58 @@ const hpTrack = poseTrack([
   { t: 3.5, pose: { ...poses.tense, headPitch: -10, headYaw: 20 }, ease: 'out' },
   { t: CRACK + 0.1, pose: { ...poses.tense, headPitch: -40 }, ease: 'inOut' },
   { t: STEP_BACK + 0.3, pose: { ...poses.recoil, ground: 1, pitch: 8, headPitch: -44, legR: 16, kneeR: 20, legL: -12, kneeL: 18 }, ease: 'out' },
-  { t: SEC, pose: { ...poses.tense, headPitch: -46, pitch: 4 } },
+  { t: QUAKE2 - 0.05, pose: { ...poses.tense, headPitch: -36, pitch: 2 }, ease: 'inOut' },
+  { t: QUAKE2 + 0.08, pose: { ...poses.recoil, ground: 1, pitch: 14, headPitch: -24, armR: 150, armRRoll: -24, elbowR: 96, legR: 22, kneeR: 34, legL: -12, kneeL: 26 }, ease: 'snap' },
+  { t: STEP2 + 0.3, pose: { ...poses.tense, headPitch: -30, armR: 120, armRRoll: -20, elbowR: 100 }, ease: 'out' },
+  { t: 6.62, pose: { ...poses.tense, headPitch: -12, headYaw: 0 }, ease: 'inOut' },
 ]);
 export const huangPanAt = (a: number): HuangPanState => {
   const p = hpPos(a);
   if (a < RELEASE + 0.15) {
-    // 拉满：弓前风扇越转越快，人一动不动；放的那一下两臂往后一弹
+    // 拉满：弓前风扇越转越快，弓跟着他转，他站定以后不动；放的那一下两臂往后一弹
     const recoil = smoothstep01(win(a, RELEASE, RELEASE + 0.05)) * (1 - smoothstep01(win(a, RELEASE + 0.07, RELEASE + 0.15)));
-    const pose = drawBowPose(p, aimYaw, 0, aimPitch, a < RELEASE ? 1 : 0.6);
+    const aim = hpAimAt(Math.min(a, RELEASE));
+    const pose = drawBowPose(p, aim.yaw, 0, aim.pitch, a < RELEASE ? 1 : 0.6);
     return { pose: { ...pose, armR: (pose.armR ?? 0) + 24 * recoil, pitch: 6 * recoil }, bowPull: a < RELEASE ? 1 : 0 };
   }
-  const look = a < SHRIEK ? P : crackAt;
-  const yaw = a < HP_JUMP ? nearAngle(aimYaw, yawFromTo(p, look)) : a < HP_LAND ? nearAngle(aimYaw, yawFromTo(HP_DOWN, crackAt)) : yawFromTo(p, look);
-  return { pose: liftFeet({ ...placePose(hpTrack(a), p, yaw), ground: groundBlend(a, (t) => t > HP_JUMP && t < HP_LAND) }), bowPull: 0 };
+  return { pose: liftFeet({ ...placePose(hpTrack(a), p, hpYaw(a)), ground: groundBlend(a, (t) => t > HP_JUMP && t < HP_LAND) }), bowPull: 0 };
 };
+// 放完箭看他磕的那一点，第四声一叫扭头看两人中间那块地（转身慢半拍：smoothYaw）
+const hpYawRaw = (a: number) => {
+  if (a < RELEASE + 0.15) return hpAimAt(Math.min(a, RELEASE)).yaw;
+  const p = hpPos(a);
+  const look = a < SHRIEK ? P : crackAt;
+  return a < HP_JUMP ? nearAngle(aimYaw, yawFromTo(p, look)) : a < HP_LAND ? nearAngle(aimYaw, yawFromTo(HP_DOWN, crackAt)) : yawFromTo(p, look);
+};
+const hpYaw = (a: number) => smoothYaw(hpYawRaw, a, 0.3);
 
 // ---------- 刘心忠（第四声以前一步不挪；裂开以后才往后退） ----------
-const liuMove = moveTrack([lineMove(LIU0, handoffB2.liuXinzhong, STEP_BACK, STEP_BACK + 0.32, 'inOut')]);
+const LIU_MID = lerpV(LIU0, handoffB2.liuXinzhong, 0.5) as V3;
+const liuMove = moveTrack([lineMove(LIU0, LIU_MID, STEP_BACK, STEP_BACK + 0.32, 'inOut'), lineMove(LIU_MID, handoffB2.liuXinzhong, STEP2, STEP2 + 0.32, 'inOut')]);
 const liuPos = (a: number): V3 => (a < STEP_BACK ? LIU0 : liuMove.at(a));
+// 接 6-迫击炮 拿杖指着他、跟着他转；他站定，杖往前一递（等着黄叛那一箭）
 const liuTrack = poseTrack([
-  { t: 0, pose: { ...liuPoses.watch, armR: 92, headPitch: 6 } },
-  { t: RELEASE, pose: { ...liuPoses.watch, armR: 92, headPitch: 6 } },
+  // 6-迫击炮 的关节表里 ground 还是炸自己崩上天那会儿的 0（那边由 groundBlend 盖成 1），这里站着：写死 1
+  { t: 0, pose: { ...b6.liuEndJoints, ground: 1 } },
+  { t: 0.5, pose: { ...liuPoses.summonThrust, pitch: -10, armR: 102, headPitch: 6 }, ease: 'inOut' },
+  { t: 0.95, pose: { ...liuPoses.summonThrust, pitch: -10, armR: 102, headPitch: 6 } },
+  { t: 1.08, pose: { ...liuPoses.summonThrust, pitch: -18, armR: 112, headPitch: 2 }, ease: 'snap' },
+  { t: RELEASE, pose: { ...liuPoses.summonThrust, pitch: -16, armR: 110, headPitch: 4 }, ease: 'inOut' },
   { t: PARRY + 0.08, pose: { ...liuPoses.flinch, ground: 1 }, ease: 'snap' },
   { t: SHRIEK - 0.02, pose: { ...liuPoses.tense, headPitch: -30 }, ease: 'inOut' },
   { t: SHRIEK + 0.1, pose: { ...liuPoses.flinch, ground: 1, headPitch: 10 }, ease: 'snap' },
   { t: 3.0, pose: { ...liuPoses.tense, headYaw: -30 }, ease: 'inOut' },
   { t: CRACK + 0.1, pose: { ...liuPoses.tense, headPitch: -40 }, ease: 'inOut' },
   { t: STEP_BACK + 0.32, pose: { ...liuPoses.flinch, ground: 1, headPitch: -42 }, ease: 'out' },
-  { t: SEC, pose: { ...liuPoses.tense, headPitch: -46 } },
+  // 地又一震：杖横到身前，再退半步；段尾接 7-监守者钻出 头一帧（绷着、头往下 10°）
+  { t: QUAKE2 - 0.05, pose: { ...liuPoses.tense, headPitch: -36 }, ease: 'inOut' },
+  { t: QUAKE2 + 0.08, pose: { ...liuPoses.flinch, ground: 1, armR: 118, armRRoll: 10, elbowR: 30, headPitch: -22 }, ease: 'snap' },
+  { t: STEP2 + 0.32, pose: { ...liuPoses.tense, armR: 96, headPitch: -28 }, ease: 'out' },
+  { t: 6.62, pose: { ...poses.tense, headPitch: -10, headYaw: 0 }, ease: 'inOut' },
 ]);
-export const liuAt = (a: number): LiuState => {
-  const p = liuPos(a);
-  const look = a < PARRY ? LI0 : a < SHRIEK + 0.2 ? NAIL : a < CRACK ? HP_POST : crackAt;
-  return { pose: liftFeet(placePose(liuTrack(a), p, yawFromTo(p, look)), 1.95) };
-};
+// 磕之前盯着他，磕的那一下看箭钉的地方，叫完看垛柱上的黄叛，地裂以后看裂口（转身慢半拍）
+const liuYawRaw = (a: number) => yawFromTo(liuPos(a), a < PARRY ? liPos(a) : a < SHRIEK + 0.2 ? NAIL : a < CRACK ? HP_POST : crackAt);
+export const liuAt = (a: number): LiuState => ({ pose: liftFeet(placePose(liuTrack(a), liuPos(a), smoothYaw(liuYawRaw, a, 0.2)), 1.95) });
 
 /** 护盾在 6-迫击炮 碎了：往下几段（旧 7-监守者钻出、7-借刀 引的）一直不画 */
 export const shieldAt = (a: number): ShieldState => ({ at: LIU0, dir: [1, 0, 0], sec: a, fade: 0 });
@@ -193,12 +265,15 @@ const arrowsAt = (a: number): ArrowState[] => {
 };
 const bowFans = (a: number): readonly BowFanSpec[] => {
   const vis = 1 - smoothstep01(win(a, RELEASE + 0.05, RELEASE + 0.35));
-  return vis > 0 ? [{ tip: b6.windTip, dir: inDir, spinStart: b6.windArrow.spinStart, windStop: b6.windArrow.windStop, seed: b6.windArrow.seed, visibility: vis, hitAt: P, arrowSpeed: WIND_V }] : [];
+  if (vis <= 0) return [];
+  // 放箭前风扇跟着弓转（放的那一刻正好在 windTip、对着他胸口）
+  const f = a < RELEASE ? hpAimAt(a) : { tip: b6.windTip, dir: inDir };
+  return [{ tip: f.tip, dir: f.dir, spinStart: b6.windArrow.spinStart, windStop: b6.windArrow.windStop, seed: b6.windArrow.seed, visibility: vis, hitAt: P, arrowSpeed: WIND_V }];
 };
 
 // ---------- 停顿、打中 ----------
-const stops: HitStop[] = [{ t: PARRY, hold: PARRY_HOLD }];
-export const endA = SEC - PARRY_HOLD;
+const stops: HitStop[] = [{ t: PARRY, hold: PARRY_HOLD }, { t: IMPACT, hold: PIN_HOLD }];
+export const endA = SEC - PARRY_HOLD - PIN_HOLD;
 // 刀根、刀尖（近似：画面里按骨架求，这里取右手前伸、往右下斜的刀身，火星沿刀刃一溜够用）
 const liRight: V3 = (() => {
   const y = (yawFromTo(LI0, HP_POST) * Math.PI) / 180;
@@ -208,18 +283,23 @@ const bladeRoot = add3(add3(aim, scale3(flat(inDir), -0.45)), scale3(liRight, 0.
 const bladeTip = add3(bladeRoot, scale3(norm3(add3(scale3(liRight, -0.7), [0, 0, 0.6])), 1.0));
 const hits: HitEvent[] = [
   { t: RELEASE, at: b6.windTip, kind: 'boom', strength: 1.0, dir: inDir }, // 风矢出弦：气流锥、冲击环
-  // 全场最重的一下（终结档：反色帧、屏幕裂纹）；不给 arrowVel：箭不让画面打着转弹飞，这里画它直直钉进感测体
-  { t: PARRY, at: P, kind: 'parry', strength: 2.6, dir: inDir, blade: { root: bladeRoot, tip: bladeTip } },
-  { t: IMPACT, at: NAIL, kind: 'impale', strength: 1.2, dir: outDir }, // 钉进感测体
+  // 全场最重的一下（终结档：反色帧、屏幕裂纹）；不给 arrowVel：箭不让画面打着转弹飞，这里画它直直钉进感测体。
+  //   反色只两帧（白、黑各一，看片乙：六帧全屏频闪有光敏风险），裂纹到切去「钉」那一刻收掉，不跨过切镜留在感测体上
+  { t: PARRY, at: P, kind: 'parry', strength: 2.6, dir: inDir, blade: { root: bladeRoot, tip: bladeTip }, look: { invertFrames: ['invert', 'threshold'], cracksSec: PARRY_HOLD + KNOCK_TAIL } },
+  { t: IMPACT, at: NAIL, kind: 'impale', strength: 2.2, dir: outDir }, // 钉进感测体：幽匿青的闪光、火星、碎渣
+  { t: SHRIEK, at: SHRIEKER_TOP, kind: 'boom', strength: 2.0 }, // 第四声：尖啸体上一圈扭曲、震屏
   { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1] }, // 地面一震
   { t: CRACK, at: crackAt, kind: 'land', strength: 0.9, dir: [0, 0, -1] },
+  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.1, dir: [0, 0, -1] }, // 地又一震
 ];
 
-// 环境交互：黄叛跳下垛柱（七格高）落地，地裂时两人往后退半步各踩一步
+// 环境交互：黄叛跳下垛柱（七格高）落地，地裂时两人往后退半步各踩一步，地又一震再各退一步
 const env: EnvDef[] = [
   { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
   { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
   { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(handoffB2.liuXinzhong, LIU0)) }], by: '人', seed: 733 },
+  { kind: 'steps', t: STEP2 + 0.15, steps: [{ t: STEP2 + 0.15, at: hpPos(STEP2 + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 734 },
+  { kind: 'steps', t: STEP2 + 0.16, steps: [{ t: STEP2 + 0.16, at: liuPos(STEP2 + 0.16), dir: flat(sub3(handoffB2.liuXinzhong, LIU0)) }], by: '人', seed: 735 },
 ];
 
 // ---------- 振动：放箭（离连着尖啸体的感测体都超过 8 格）、箭钉进感测体（第四声）；叫完的动静都在新冷却里 ----------
@@ -232,7 +312,9 @@ const vibSources = [
 /** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
 export const vibrationSources = vibSources;
 /** 到本段为止放着的羊毛（故事秒） */
-export const woolSpans07 = woolSpans(key, stops, [{ t: BACK + 0.19, cell: LI_DOOR_CELL }], [], b6.woolSpans06);
+// 门洞前那块（冷却一过他纵上去前一刻垫的）、门洞口那块
+const woolPlaced = [{ t: HOP_IN.t1 - 0.07, cell: b6.LI_PARRY_CELL }, { t: BACK + 0.19, cell: LI_DOOR_CELL }];
+export const woolSpans07 = woolSpans(key, stops, woolPlaced, [], b6.woolSpans06);
 const vib = segmentVibrations(key, stops, vibSources, b6.vibState, woolAtOf(woolSpans07));
 export const vibState = vib.state;
 {
@@ -243,21 +325,25 @@ export const vibState = vib.state;
 
 // ---------- 镜头 ----------
 const shots: ShotDef[] = [
-  // 静：他东边近景，手按刀柄，一口气，眼睛盯着垛柱顶
-  { name: '静', t0: -1, t1: 0.8, cam: dollyShot(0, 0.8, { pos: g(-871.2, -48.7, 215.8), tgt: up(LI0, 1.5), lens: 24 }, { pos: g(-871.4, -48.7, 215.6), tgt: up(LI0, 1.55), lens: 26 }) },
+  // 定：门洞前东南边，冷却一过他从画左纵进来落在门洞前那块上，手按刀柄站定、压低，眼睛盯着垛柱顶（推近）
+  { name: '定', t0: -1, t1: 1.12, cam: (a) => {
+    const k = smoothstep01(win(a, HOP_IN.t1, 1.12));
+    return { pos: lerpV(g(-870.9, -48.75, 216.2), g(-871.5, -48.7, 215.75), k) as V3, tgt: lerpV(up(liPos(Math.max(a, HOP_IN.t0 + 0.12)), 1.3), up(LI0, 1.5), smoothstep01(win(a, HOP_IN.t0, HOP_IN.t1 + 0.1))) as V3, lens: lerp(22, 26, k) };
+  } },
   // 放：黄叛南边侧面，拉满、鼓风机呼呼转，放——气流锥、冲击环
-  { name: '放', t0: 0.8, t1: PARRY - 0.03, cam: dollyShot(0.8, PARRY, { pos: g(-860.2, -42.4, 216.6), tgt: g(-861.2, -42.6, 213.6), lens: 22 }, { pos: g(-860.4, -42.5, 216.4), tgt: g(-862.4, -42.8, 213.8), lens: 22 }) },
-  // 磕：他西南边近景，居合出刀接住，停 6 帧，箭被压着往前下方磕出去
-  { name: '磕', t0: PARRY - 0.03, t1: PARRY + 0.05, cam: dollyShot(PARRY - 0.03, PARRY + 0.05, { pos: g(-875.6, -48.6, 217.2), tgt: lerpV(P, up(LI0, 1.3), 0.4) as V3, lens: 22 }, { pos: g(-875.6, -48.6, 217.2), tgt: lerpV(P, up(LI0, 1.3), 0.4) as V3, lens: 22 }) },
-  // 钉：感测体边贴地（6-迫击炮 末那一镜同一个地方），箭从画左上扎进来，感测体亮得刺眼
-  { name: '钉', t0: PARRY + 0.05, t1: SHRIEK - 0.02, cam: dollyShot(PARRY + 0.05, SHRIEK, { pos: g(-866.0, -50.2, 220.2), tgt: g(-867.6, -50.4, 218.4), lens: 24 }, { pos: g(-866.05, -50.2, 220.15), tgt: g(-867.6, -50.5, 218.4), lens: 26 }) },
-  // 第四声：尖啸体贴地 → 往后往上拉成全场，最大的声波环，黑下来，地面一震（起点离刘心忠 2.4 格：再近往后拉时他半个身子从画右边擦进来）
-  { name: '第四声', t0: SHRIEK - 0.02, t1: 3.3, cam: dollyShot(SHRIEK, 3.3, { pos: g(-867.0, -50.0, 221.0), tgt: g(-869.0, -48.8, 218.4), lens: 18 }, { pos: g(-864.0, -44.6, 226.6), tgt: g(-868.6, -49.0, 217.6), lens: 18 }) },
+  { name: '放', t0: 1.12, t1: PARRY - 0.03, cam: dollyShot(1.12, PARRY, { pos: g(-860.2, -42.4, 216.6), tgt: g(-861.2, -42.6, 213.6), lens: 22 }, { pos: g(-860.4, -42.5, 216.4), tgt: g(-862.4, -42.8, 213.8), lens: 22 }) },
+  // 磕：他西南边近景，居合出刀接住，停 6 帧（反色两帧），箭被压着往前下方磕出去
+  { name: '磕', t0: PARRY - 0.03, t1: PARRY + KNOCK_TAIL, cam: dollyShot(PARRY - 0.03, PARRY + KNOCK_TAIL, { pos: g(-875.6, -48.6, 217.2), tgt: lerpV(P, up(LI0, 1.3), 0.4) as V3, lens: 22 }, { pos: g(-875.6, -48.6, 217.2), tgt: lerpV(P, up(LI0, 1.3), 0.4) as V3, lens: 22 }) },
+  // 钉：镜头贴在箭的右边跟着飞过去（箭一直在画面左中），到感测体跟前一刹停住、钉进去停 2 帧；停在感测体、尖啸体、刘心忠的脚同框的地方，
+  //   贴着尖啸体再看半秒：第四声的环从画面里冒出来
+  { name: '钉', t0: PARRY + KNOCK_TAIL, t1: HOLD_END, cam: pinCam },
+  // 第四声：从贴地那一框往后往上拉成全场，最大的声波环，黑下来，地面一震
+  { name: '第四声', t0: HOLD_END, t1: 3.3, cam: dollyShot(HOLD_END, 3.3, PIN_HOLD_CAM, { pos: g(-864.0, -44.6, 226.6), tgt: g(-868.6, -49.0, 217.6), lens: 18 }) },
   // 收刀：他腰间近景，甩刀、刀归鞘「咔」
   { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-872.0, -49.2, 216.0), tgt: up(LI0, 0.95), lens: 26 }, { pos: g(-872.1, -49.2, 215.9), tgt: up(LI0, 0.9), lens: 28 }) },
-  // 地裂：西北边北墙脚、略高（画右前是钉着箭的感测体；西边贴地的话 6-拆恼鬼 他踩的那块羊毛 [-866, -51, 217] 正挡在裂口前），
-  //   两个追兵一左一右，中间裂开、幽匿碎屑往上跳，两人往后退半步，低头
-  { name: '地裂', t0: 4.35, t1: 99, cam: dollyShot(4.35, endA, { pos: g(-867.5, -48.4, 214.3), tgt: up(crackAt, 0.6), lens: 18 }, { pos: g(-867.6, -48.3, 214.2), tgt: up(crackAt, 0.9), lens: 18 }) },
+  // 地裂：东南边高处往下看（和 7-监守者钻出 头一镜同在两人连线的东南侧，不越轴：刘心忠在画左、黄叛在画右；四格多高，[-863, -51, 218] 那块羊毛落在两人脚下面，不挡人），
+  //   两个追兵一左一右，中间裂开、幽匿碎屑往上跳，两人往后退半步；地又一震，再退半步
+  { name: '地裂', t0: 4.35, t1: 99, cam: dollyShot(4.35, endA, { pos: g(-862.0, -46.6, 222.2), tgt: up(crackAt, 0.5), lens: 18 }, { pos: g(-862.1, -46.75, 221.9), tgt: up(crackAt, 0.7), lens: 18 }) },
 ];
 
 export const times = { RELEASE, PARRY, IMPACT, SHRIEK, CHIBURI, CLICK, BACK, CRACK, STEP_BACK, endA };
@@ -275,7 +361,9 @@ export const beat: Beat = {
   stops,
   hits,
   pulses: vib.pulses,
-  shrieks: vib.shrieks,
-  wool: [{ t: BACK + 0.19, cell: LI_DOOR_CELL }],
-  crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK }],
+  // 第四声：全场最大的一声（看片乙：原版环最大 0.85 格，拉成全场只剩几十像素）
+  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 4, ringRise: 1.6 })),
+  wool: woolPlaced,
+  // 幽匿碎屑不受光，原版 0.6 的颜色在暗场里近乎纯黑方片（看片乙），这里提亮
+  crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK, shade: 1.5 }],
 };
