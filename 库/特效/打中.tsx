@@ -52,8 +52,11 @@ export const DebrisCubes: React.FC<{ items: readonly DebrisCube[] }> = ({ items 
   return items.length ? <primitive object={mesh} /> : null;
 };
 
-/** 几下打中这一刻的画。cam：这一帧的机位（星芒贴画面、贴脸的镜头闪光和火星按画面封顶）；bloom：光晕也进夜幕泛光（默认要） */
-export const HitBursts: React.FC<{ plans: readonly HitBurstPlan[]; sec: number; cam?: Cam; bloom?: boolean }> = ({ plans, sec, cam, bloom = true }) => {
+/**
+ * 几下打中这一刻的画。cam：这一帧的机位（星芒贴画面、贴脸的镜头闪光和火星按画面封顶）；bloom：光晕也进夜幕泛光（默认要）；
+ * smoke：画落地、撞墙那几档的原版 poof（默认要）。原版 poof 不受光，暗场里是一块块纯白像素，尘另有出处的画布关掉（古城借刀：落地、撞墙的尘走烟尘计划）
+ */
+export const HitBursts: React.FC<{ plans: readonly HitBurstPlan[]; sec: number; cam?: Cam; bloom?: boolean; smoke?: boolean }> = ({ plans, sec, cam, bloom = true, smoke: withSmoke = true }) => {
   const aspect = useThree((s) => s.size.width / s.size.height);
   const live = activeBursts(plans, sec);
   const view = cam ? viewAxesOf(cam, aspect) : undefined;
@@ -61,7 +64,7 @@ export const HitBursts: React.FC<{ plans: readonly HitBurstPlan[]; sec: number; 
   // 泛光那一路只放光晕（大、淡的圆点）：离屏图没有场景深度，细火星放进去会隔着身子透出来；泛光合成还会把它原样再加一遍，所以压到三成
   const soft = bloom ? live.flatMap((p) => hitBurstHalos(p, sec, view)).map((g) => ({ ...g, alpha: g.alpha * 0.3 })) : [];
   const debris = live.flatMap((p) => hitBurstDebrisAt(p, sec));
-  const smoke = hitBurstSmoke(live, sec);
+  const smoke = withSmoke ? hitBurstSmoke(live, sec) : [];
   return (
     <>
       <GlowQuads items={glows} />
