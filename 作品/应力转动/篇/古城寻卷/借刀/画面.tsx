@@ -406,6 +406,8 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword, own)}
         lightLevel={darkLight ? darkLight.light : 1}
         particleNearFade={PARTICLE_NEAR_FADE}
+        // 碎块乘原版面明暗（复看丙 12-03：羊毛整块乘了，炸开、撞碎的碎块还是平白方片）
+        debrisFaceShade
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         {dark && <DarknessEffect sec={dark.sec} durationSec={dark.durationSec} overlay={false} minFogDist={48} fogColor={FOG_4X.color} normalFogNear={FOG_4X.near} normalFogFar={FOG_4X.far} />}
