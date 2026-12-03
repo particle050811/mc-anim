@@ -74,7 +74,7 @@ import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
 import { BowFans, bowFanLights, bowFanShocks } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
-import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines } from './戏/全场.ts';
+import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines, storyOf } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { DamageNumberLayer, makePerspectiveCamera } from '@库/界面/伤害数字.tsx';
@@ -117,8 +117,8 @@ const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCu
 const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
 // 粒子离镜头多近就不画（格，库/特效/粒子面片.tsx 的 nearFade）：这几段机位贴着打斗，碎格冒的原版 poof、爆炸烟飘到镜头前会放大成整块白底、透出黑窟窿的像素团（7-撤 撞穿拱墙那几帧）
 const PARTICLE_NEAR_FADE = [0.6, 1.6] as const;
-// 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人
-const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32 };
+// 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人。叠色只叠一成：暗场里受光后的颜色近乎黑，照默认叠三成半淡青白，贴图就洗成一张平涂灰纸（12-03 看片甲）
+const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32, tintMix: 0.1 };
 
 // 刀上两点（刀光的根、尖）在动作秒 x 的场景坐标，同 6-4-3 的算法（握持点 → 出鞘的刀身）；按段的戏各建一个，BladeTrail 按函数缓存
 const bladeAtCache = new WeakMap<Beat, (x: number) => BladePos>();
@@ -204,8 +204,9 @@ const Crumbs: React.FC<{ t: number }> = ({ t }) => (
 // 刀磕飞的箭画多久（飞出镜头、落地前就收掉；箭弹飞 ≈ 10 格/秒，1.2 秒外早出了打斗的机位）
 const DEFLECTED_ARROW_SEC = 1.2;
 
-/** 打中效果：打中那一下（闪光、火星、碎屑）、磕飞的箭、爆炸、刀磕上那一下的夜幕招架闪光；扭曲在画布最后一遍，灯并进画布的 fxLights（fxLightsAt） */
-const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam }> = ({ t, fx, cam }) => (
+/** 打中效果：打中那一下（闪光、火星、碎屑）、磕飞的箭、爆炸、刀磕上那一下的夜幕招架闪光；扭曲在画布最后一遍，灯并进画布的 fxLights（fxLightsAt）。
+ *  cut：这一镜开头的故事秒。招架闪光、火星只画这一镜里的：上一镜磕的那下，火星老了发红，换了机位满画面散着纯红方片（12-03 看片甲，6-风矢借道「甩刀」） */
+const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam; cut: number }> = ({ t, fx, cam, cut }) => (
   <>
     {/* 不画打中档自带的原版 poof：暗场里是纯白像素块（看片丁 12-03），落地、撞墙的尘环境.ts 走烟尘计划另出 */}
     <HitBursts plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} smoke={false} />
@@ -214,7 +215,8 @@ const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam }
       const ar = f.deflected && t - f.deflected.sec < DEFLECTED_ARROW_SEC ? deflectedArrowAt(f.deflected, t) : null;
       return ar ? <Arrow key={`d${i}`} p={ar.p} dir={ar.dir} spin={ar.spin} /> : null;
     })}
-    {fx.map((f, i) => (f.hit.kind === 'parry' ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} /> : null))}
+    {/* 招架闪光不抖、正落在刀碰到的那一点（用户 10-17 定） */}
+    {fx.map((f, i) => (f.hit.kind === 'parry' && f.hit.story >= cut - 1 / 120 ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} exact scale={f.hit.parryScale} /> : null))}
   </>
 );
 
@@ -386,7 +388,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
         {fans.length > 0 && <BowFans t={t} fans={fans} />}
-        <HitLayer t={t} fx={fx} cam={cam} />
+        <HitLayer t={t} fx={fx} cam={cam} cut={storyOf(key, shotAt(beat, a).t0)} />
         {shields.map((s, i) => (
           <ShieldDamageFx key={`sh${i}`} plan={s.plan} sec={t} cam={cam} />
         ))}

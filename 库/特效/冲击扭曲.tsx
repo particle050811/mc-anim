@@ -1,7 +1,10 @@
 // 冲击扭曲 `ShockDistortion`：屏幕空间的后期。场景画完（这里自己画，或 PostFx、NightfallBloom 画完、拷回画布）以后把画布拷一份，按冲击中心投到屏幕上的位置、
 // 「那个深度上一格多少像素」逐像素偏移取样（剖面、时间模型见 冲击扭曲状态.ts），偏得多的地方三个通道偏得不一样（色散），命中瞬间可加径向模糊。
 // 为什么不用透射材质：three 的透射要另画一遍不透明物体进透射图、只看得到不透明的，折射量也难按「画面上推几像素」控；屏幕空间做，环宽、偏移、色散都按像素定，几个冲击只是一遍全屏取样。
-// 代价：没有深度，冲击点前面的东西也被扭（近景打斗里扭的是接触点附近的手脚，参考片也是整块画面扭）；镜头在冲击球里面时只按中心的投影算。
+// 代价：没有深度，冲击点前面的东西也被扭（近景打斗里扭的是接触点附近的手脚，参考片也是整块画面扭）。
+//   中心投在画面外远处时，扫进画面的环带几乎是直的、整片同向偏，几百像素加色散就成了一排彩虹竖条（12-03 看片丁，7-交手「跃起」）：画面外超过一成起渐渐封顶，
+//   到三成半只留画面高 1.2% 的细波纹。中心贴着镜头平面（深度不到 0.9 格）整个淡掉：「一格多少像素」按 0.3 格算、投影又跑到无穷远，整帧拉成竖条、RGB 分家（看片甲，6-风矢借道「冲」）。
+//   中心在画面里的照原样扭，镜头离得再近也不封（近景整块画面扭是要的）。
 // 画面不变：这一帧没有冲击就什么都不做（drawsScene 时就只有 R3F 原来那一遍 gl.render）；有冲击时偏移为 0 的像素原样拷回。取样的是画好的画面数值，不改雾、色调映射、明暗。
 // 挂法：放在 ThreeCanvas 里任意处（只用 useFrame）。画布上没别人画场景时用默认 drawsScene（优先级 0.75 画场景）；和 PostFx（0.5、1.5）、NightfallBloom（1、2）一起挂时
 //   传 drawsScene={false} 由它们画，这里在 2.5（全都画完、拷回画布以后）扭。R3F 见到正优先级就不自己画了：drawsScene={false} 又没人画场景，画面是黑的。
@@ -10,10 +13,17 @@ import { useFrame } from '@react-three/fiber';
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { sceneToThree } from '../../engine/core/three换算.ts';
+import { smoothstep } from '../../engine/core/数学.ts';
 import { trialOff } from '../../engine/core/试看.ts';
 import { shockLensesAt, tubeLensAt, type Shock, type ShockLens, type ShockTube, type TubeLens } from './冲击扭曲状态.ts';
 
 const MAX_SHOCKS = 8;
+// 中心在画面外多远开始封顶、封满（画面宽、高的几成），封顶时最多推画面高的几成；中心离镜头平面多近淡掉（格）。见文件头
+const OFFSCREEN = [0.1, 0.35] as const;
+const OFFSCREEN_PEAK = 0.012;
+const NEAR_DEPTH = [0.3, 0.9] as const;
+// 剖面 4x(1 − x²) 在 0～1 上的峰值：最大偏移 = 1.54 × 幅度 × 一格多少像素
+const PROFILE_PEAK = 1.54;
 const MAX_TUBES = 2;
 const BLUR_TAPS = 16;
 
@@ -168,22 +178,27 @@ export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[];
     const width = Math.max(1, Math.floor(parts.bufSize.x));
     const height = Math.max(1, Math.floor(parts.bufSize.y));
     const u = parts.material.uniforms;
-    // 冲击：投到屏幕上，画面外够不着的不算；超过上限留画面上推得最多的
+    // 冲击：投到屏幕上，画面外够不着的、贴着镜头平面淡没了的不算；超过上限留画面上推得最多的
     const placed = shockLenses
       .map((lens) => {
         const s = toScreen(camera, lens.at, width, height);
         const k = pixelsPerBlock(camera, s.depth, height) * fitScale(camera, lens, s.depth);
         const reach = (lens.m + lens.h + lens.blur * lens.blurRadius) * k;
-        return { lens, s, k, reach, weight: lens.amp * k };
+        const off = Math.max(Math.abs(s.x - width / 2) / width - 0.5, Math.abs(s.y - height / 2) / height - 0.5, 0);
+        const away = smoothstep(OFFSCREEN[0], OFFSCREEN[1], off);
+        const peak = PROFILE_PEAK * lens.amp * k;
+        const capped = peak > 0 ? Math.min(1, (OFFSCREEN_PEAK * height) / peak) : 1;
+        const fade = (1 - away + away * capped) * smoothstep(NEAR_DEPTH[0], NEAR_DEPTH[1], s.depth);
+        return { lens, s, k, reach, fade, weight: lens.amp * k * fade };
       })
-      .filter(({ s, reach }) => s.depth > 0.05 && s.x > -reach && s.x < width + reach && s.y > -reach && s.y < height + reach)
+      .filter(({ s, reach, fade }) => fade > 1e-3 && s.depth > 0.05 && s.x > -reach && s.x < width + reach && s.y > -reach && s.y < height + reach)
       .sort((a, b) => b.weight - a.weight)
       .slice(0, MAX_SHOCKS);
-    placed.forEach(({ lens, s, k }, i) => {
+    placed.forEach(({ lens, s, k, fade }, i) => {
       (u.uShockA!.value as THREE.Vector4[])[i]!.set(s.x, s.y, k, lens.m);
-      (u.uShockB!.value as THREE.Vector4[])[i]!.set(Math.max(lens.h, 1e-4), lens.amp, lens.chroma, lens.blur);
+      (u.uShockB!.value as THREE.Vector4[])[i]!.set(Math.max(lens.h, 1e-4), lens.amp * fade, lens.chroma, lens.blur * fade);
       (u.uShockBlurR!.value as number[])[i] = Math.max(lens.blurRadius, 1e-3);
-      (u.uShockRim!.value as THREE.Vector3[])[i]!.set(lens.rim[0], lens.rim[1], lens.rim[2]);
+      (u.uShockRim!.value as THREE.Vector3[])[i]!.set(lens.rim[0] * fade, lens.rim[1] * fade, lens.rim[2] * fade);
     });
     u.uShockCount!.value = placed.length;
     // 管子：两头都在镜头后面就不画；一头在后面就沿管子挪到镜头前 0.1 格
