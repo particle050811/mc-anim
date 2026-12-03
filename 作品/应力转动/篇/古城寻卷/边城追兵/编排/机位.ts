@@ -1,10 +1,11 @@
 // 6-3-8、6-3-10 的机位：卫兵身后看坑 → 绕到两人正面 → 往后退一点看两人跳出去（跳下镜）；硬切到池子西头低处看落水（落水镜）；切到坑口，在两人右前方跟拍、看他们跳进竖井，再升到坑南边看卫兵围坑。
 import type { V3 } from '@engine/model/parts.tsx';
-import { add, sub, norm, slerpDir, town } from './工具.ts';
+import { D2R, add, sub, norm, slerpDir, town } from './工具.ts';
 import { cues } from './时间线.ts';
 import { WALK, innerEdgeY, liuStand, huangStand, shaftMouth } from './站位.ts';
 import { pitGround } from './二人.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';
+import { lensToFov } from '@engine/core/机位.ts';
 
 // ---------- 机位 ----------
 export type Cam = { pos: V3; tgt: V3; lens: number };
@@ -32,19 +33,30 @@ const C5b: Cam = { pos: town(15.3, 190.2, 3.8), tgt: town(33, 195, 4.4), lens: 2
 // ⑥ 坑口：跟拍两人冲向井口、先后跳进去。原来在坑南边 8 米高正对着两人往下看（C10a → C10b），前倾、腾空、步幅都顺着视线看不出来
 // （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人右前方跟着往南跑：刘心忠西边 3.8 米、他前面（南）2 米、离地 1.2 米、16 毫米，
 // 偏侧面（离正前方约 62°），前倾、步幅、腾空看得出来；两人在画里往右走，接落水镜里两人往右下出画的走向。
-// 刘心忠起跳前 0.3 秒起（他开始刹车），机位一边刹住一边升到 3.4 米、退到坑西沿外（井心西 5.5、北 3.5），往下看得见井口，看两人先后跳进去；
+// 刘心忠起跳前 0.3 秒起（他开始刹车），机位一边刹住一边用 0.5 秒升到 4.6 米、退到坑西沿外（井心西 5.5、北 3.5），镜头往下压、看着井口，
+// 两人先后跳进去（4.6 米：上沿压在地平线下以后，两人跳到最高时头顶还在画里；黄叛从碎块上起跳，头顶最高 14.1）；
 // 黄叛落到井沿下面以后升起来、绕到 C10b（坑南边 7.6 米高往下看），卫兵围坑那一截和原来一样。
 // 机位走的这一路正下方都是平地（竖井4x.坑面 查过：前后左右 0.35 米内没有碎块，最低离地 1.2 米；坑沿那几块半格高的碎块在两边），不碰方块
 const C10b: Cam = { pos: add(shaftMouth(), [2.2, -10.2, 7.6]), tgt: add(shaftMouth(), [-0.4, 2.0, -2.4]), lens: 25 };
-const PIT = { side: 3.8, ahead: 2.0, h: 1.2, stop: [-5.5, 3.5, 3.4] as const, lens: 16 };
+const PIT = { side: 3.8, ahead: 2.0, h: 1.2, stop: [-5.5, 3.5, 4.6] as const, lens: 16, under: 4, riseSec: 0.5, pressSec: 0.33 };
 // 平滑的下限：x 远大于 floor 时就是 x，远小于时贴着 floor，w 是过渡宽（格）
 const softFloor = (x: number, floor: number, w: number) => floor + w * Math.log1p(Math.exp((x - floor) / w));
+// 升起来以后镜头往下压，画面上沿在地平线下 PIT.under 度：从坑西沿看井口是朝东南，那边 5～18 公里外的区段完整的 主世界-116 里没有
+// （照抄远景要的两版样本池不在本机，重烘还会让读 主世界-116 的段全过期，所以不重烘、不往那边看远处）。上沿以上本来也只是街对面的房子
+const FILM_ASPECT = 16 / 9; // 成片 3840×2160
+const topUnderHorizon = -((lensToFov(PIT.lens, FILM_ASPECT) / 2 + PIT.under) * D2R);
+const pressDown = (pos: V3, tgt: V3): V3 => {
+  const d = sub(tgt, pos);
+  const h = Math.hypot(d[0], d[1]);
+  return Math.atan2(d[2], h) <= topUnderHorizon ? tgt : [tgt[0], tgt[1], pos[2] + h * Math.tan(topUnderHorizon)];
+};
 const pitTrack = (t: number): Cam => {
   const cue = cues;
   const c = shaftMouth();
   const liu = pitGround('刘', t);
   const huang = pitGround('黄', t);
-  const rise = smoothstep01((t - (cue.liuEntersShaft - 0.3)) / 0.4);
+  const rise = smoothstep01((t - (cue.liuEntersShaft - 0.3)) / PIT.riseSec);
+  const press = smoothstep01((t - (cue.liuEntersShaft - 0.3)) / PIT.pressSec);
   const pos: V3 = [
     lerp(liu[0] - PIT.side, c[0] + PIT.stop[0], rise),
     softFloor(liu[1] - PIT.ahead, c[1] + PIT.stop[1], 1.2),
@@ -62,7 +74,7 @@ const pitTrack = (t: number): Cam => {
   ];
   const sum = weights.reduce((a, [, w]) => a + w, 0);
   const tgt = weights.reduce((a, [p, w]) => add(a, [(p[0] * w) / sum, (p[1] * w) / sum, (p[2] * w) / sum]), [0, 0, 0] as V3);
-  const run: Cam = { pos, tgt, lens: PIT.lens };
+  const run: Cam = { pos, tgt: lerpV(tgt, pressDown(pos, tgt), press), lens: PIT.lens };
   const k = smoothstep01((t - (cue.huangEntersShaft + 0.7)) / 1.0);
   return k <= 0 ? run : camLerp(run, C10b, k);
 };
