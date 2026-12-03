@@ -5,7 +5,7 @@
 // 剧本.md 写的第三声尖啸体是东边 [−855, −51, 227]，这里改成北边 [−869, −51, 218]（墙跑放在北墙西段，第三发在北墙脚炸开，离北边那只最近；6-迫击炮 开场黄叛从西墙坑里冲出来就在跟前）。
 // 场子地面脚底 −51（羊毛上 −50），北墙南面：矮墙 z 213（两格高）、上面空一层廊、y −46 的顶板伸到 z 214、顶上走道脚底 −45；西边 x −909 一道两格高的矮墙、−46 一道横梁。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { easeOutCubic, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { add3, arcMoveTimed, bump, dist3, lerpV, lineMove, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawTrack, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRising, type BladeAim } from '../动作/姿势库.ts';
@@ -13,8 +13,10 @@ import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
 import { boundChain, boundPhase, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, type VibSource } from './承-走位.ts';
-import { boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, withFlip } from './承-姿势.ts';
+import { bladeTipAt, boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import { cutShell } from '@库/特效/追踪弹道.ts';
+import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { Beat, BlockPos, BreakDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
 
 const key = '6-拆恼鬼';
@@ -42,7 +44,7 @@ const BEAM = 2.2;
 const SUMMON = 2.2;
 const LUNGE = 2.7; // 第一只先扑到脸前，他往后一跳
 const LEAP = 3.3;
-const SPIN = 3.56;
+const SPIN = 3.67; // 旋斩转完一圈：停 4 帧，斩击弧正好扫满成环
 const STAMP = 3.8;
 const RISE = 4.05;
 const BACKHAND = 4.3;
@@ -153,7 +155,9 @@ const riseMove = slashRising(RISE - rise.contact, { holdFrames: 5 });
 const cut = slashDown(0);
 const CUT = 6.93;
 const cutMove = slashDown(CUT - cut.contact, { holdFrames: 6 });
-const SPIN0 = 3.38, SPIN1 = 3.72; // 拔刀转一整圈
+// 3.38 往回拧、右手扣住刀柄（蓄），3.47 拔刀出手转一整圈，0.2 秒快起慢收（同斩击弧弧头的 easeOutCubic，月牙跟得上刀尖）
+const SPIN0 = 3.38, SPIN_REL = 3.47, SPIN1 = SPIN;
+const SPIN_AIM: BladeAim = { drawn: true, angle: 270, side: 90 };
 const liKeys: PoseKey[] = [
   { t: 0, pose: liPoses.iaiLoose },
   { t: 0.11, pose: { ...liPoses.iaiLoose, headPitch: 22, pitch: -14 }, ease: 'out' },
@@ -178,9 +182,12 @@ const liKeys: PoseKey[] = [
   { t: 2.95, pose: { ...liPoses.iaiLoose, pitch: -12, headPitch: 26 }, ease: 'out' },
   { t: 3.27, pose: liPoses.crouch, ease: 'in' },
   { t: 3.36, pose: { ...liPoses.spread, pitch: 4, legR: -10, legL: -16 }, ease: 'snap' },
-  // 拔刀旋身：右臂平伸、刀平着往外，整个人转一圈（转身在朝向里加）
-  { t: SPIN0, pose: { pitch: -6, headPitch: 6, twist: -40, armR: 92, armRRoll: -80, elbowR: 4, armRYaw: 0, armL: 50, armLRoll: -60, elbowL: 30, legR: 70, kneeR: 100, legL: 40, kneeL: 90, ground: 0 }, ease: 'snap' },
-  { t: SPIN1, pose: { twist: 30, legR: 50, kneeR: 80, legL: 60, kneeL: 100 }, ease: 'linear' },
+  // 拔刀旋身：先拧回去扣住刀柄，出手那两帧右臂甩平、刀平着往外，整个人转一圈（转身在朝向里加）；转的时候胸不再拧，刀尖扫的是一个圈
+  { t: SPIN0, pose: { pitch: -6, headPitch: 6, twist: -46, armR: 26, armRRoll: 44, elbowR: 70, armRYaw: 0, armL: 50, armLRoll: -60, elbowL: 30, legR: 70, kneeR: 100, legL: 40, kneeL: 90, ground: 0 }, ease: 'snap' },
+  { t: SPIN_REL - 0.03, pose: { armR: 30, armRRoll: 46, elbowR: 74 }, ease: 'out' },
+  { t: SPIN_REL, pose: { twist: -40, armR: 92, armRRoll: -80, elbowR: 4 }, ease: 'snap' },
+  { t: SPIN1, pose: { twist: -40, legR: 50, kneeR: 80, legL: 60, kneeL: 100 }, ease: 'linear' },
+  { t: SPIN1 + 0.05, pose: { twist: 30 }, ease: 'out' },
   { t: STAMP - 0.05, pose: { ...liPoses.tuck, armR: 60, armRRoll: -30 }, ease: 'inOut' },
   { t: STAMP, pose: liPoses.stamp, ease: 'snap' },
   { t: STAMP + 0.05, pose: { ...liPoses.spread, legL: -20 }, ease: 'out' },
@@ -222,8 +229,8 @@ const liJoints = (a: number) => {
 const bladeAt = (a: number): BladeAim => {
   if (a < strikeT0) return sheathed;
   if (a < strikeMove.end) return strikeMove.blade!(a); // 接：拔刀剑剑技：连鞘横抽（要 HandItem 'saya'：带鞘的刀整把拿在右手、腰上的鞘空着）——现在画成出鞘的刀
-  if (a < SPIN0) return sheathed;
-  if (a < SPIN1) return { drawn: true, angle: 270, side: 90 };
+  if (a < SPIN_REL - 0.02) return sheathed;
+  if (a < SPIN1) return SPIN_AIM;
   if (a < riseMove.keys[0].t) return blade.low;
   if (a < riseMove.end) return riseMove.blade!(a);
   if (a < BACKHAND - 0.11) return blade.low;
@@ -251,8 +258,9 @@ const liYawTrack = yawTrack([
 const liYaw = (a: number) => {
   if (a < LEAP) return liYawTrack(a);
   const base = yawFromTo(B3, LIU1);
-  if (a < SPIN1) return base + 360 * smoothstep01(win(a, SPIN0, SPIN1));
-  if (a < LAND1) return base + 360 + lerp(0, -30, win(a, SPIN1, LAND1));
+  if (a < SPIN_REL) return base - 30 * smoothstep01(win(a, SPIN0, SPIN_REL));
+  if (a < SPIN1) return base - 30 + 360 * easeOutCubic(win(a, SPIN_REL, SPIN1));
+  if (a < LAND1) return base + 330;
   const b = boundPhase(sprint.bounds, a);
   if (b.i >= 0) return nearAngle(base, yawFromTo(sprint.bounds[b.i].from, sprint.bounds[b.i].to));
   if (a < LAUNCH) return nearAngle(base, 0); // 脸朝北墙
@@ -272,13 +280,27 @@ export const liYingAt = (a: number): LiYingState => {
     afterimage: (a > dodge.t0 && a < dodge.t1 + 0.04) || (a > around.t0 && a < around.t1) || (a > hop3.t0 && a < hop3.t1) || (a > SPRINT0 && a < 6.7),
     trail: [
       { start: STRIKE - 0.05, end: strikeMove.end },
-      { start: SPIN0, end: SPIN1 + 0.04 },
+      { start: SPIN_REL - 0.02, end: SPIN1 + 0.04 },
       { start: RISE - 0.06, end: riseMove.end },
       { start: BACKHAND - 0.1, end: BACKHAND + 0.08 },
       { start: CUT - 0.05, end: cutMove.end },
     ],
   };
 };
+
+// ---------- 拔刀剑剑技：旋斩那一圈大月牙，接着上撩、反手两道一道比一道淡；劈炮那一刀一道（刀尖三点用 承-姿势.ts 的 bladeTipAt） ----------
+const spinTip = (u: number) => {
+  const st = liYingAt(lerp(SPIN_REL, SPIN1, u));
+  return bladeTipAt(st.pose, st.blade);
+};
+// 一整圈三点取 0、1/3、2/3 圈（转身照 easeOutCubic，走到 1/3、2/3 在 u 0.126、0.307）；扫 350° 成环，转完停的 4 帧里还亮着
+const spinArc: SlashArc = { ...arcFromPoints(SPIN_REL, spinTip(0), spinTip(0.1264), spinTip(0.3066), { radiusScale: 1.2, minRadius: 1.4, sweepSec: SPIN1 - SPIN_REL, lifeSec: 0.42, intensity: 1, seed: 51 }), sweepDeg: 350 };
+const swordArts: SwordArt[] = [
+  { kind: 'arc', arc: spinArc },
+  { kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(riseMove), { intensity: 0.75, seed: 52 }) },
+  { kind: 'arc', arc: strikeArc(liYingAt, BACKHAND - 0.1, BACKHAND, { intensity: 0.55, seed: 53 }) },
+  { kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(cutMove), { intensity: 1, seed: 54 }) },
+];
 
 // ---------- 黄叛的姿势 ----------
 const swingYaw0 = diveYaw;
@@ -325,7 +347,7 @@ const liuTrack = poseTrack([
   { t: 2.14, pose: { ...liuPoses.summonRaise, armR: 168, twist: -6, pitch: 10 }, ease: 'inOut' },
   { t: SUMMON, pose: liuPoses.summonThrust, ease: 'snap' },
   { t: 3.4, pose: { ...liuPoses.watch, armR: 90 }, ease: 'inOut' },
-  { t: SPIN + 0.08, pose: liuPoses.flinch, ease: 'snap' },
+  { t: SPIN_REL + 0.13, pose: liuPoses.flinch, ease: 'snap' }, // 三只刚被一圈斩断
   { t: THROW - 0.22, pose: liuPoses.lobWind, ease: 'out' },
   { t: THROW, pose: liuPoses.lobRelease, ease: 'linear' },
   { t: THROW + 0.3, pose: { ...liuPoses.lobRelease, armR: 70 }, ease: 'out' },
@@ -368,7 +390,7 @@ const liFwd = (a: number): V3 => {
 const bladePt = (a: number, dir: V3, r = 1.5, h = 1.15) => add3(up(liPos(a), h), scale3(dir, r));
 type VexPlan = { kill: number; path: ReturnType<typeof timedSpline>; knock: V3 };
 const vexSpawn: V3[] = [g(-855.5, -42.5, 213.2), g(-853.0, -42.0, 212.6), g(-852.6, -43.0, 210.6), g(-855.6, -41.0, 210.4), g(-854.0, -41.5, 213.6)];
-const killSpin = [3.52, SPIN, 3.6];
+const killSpin = [3.5, 3.52, 3.545];
 const vexPlans: VexPlan[] = [
   // 0：先扑到他脸前、被他一让扑空，兜回来撞上旋斩
   { kill: killSpin[0], knock: [-6, 2, 1], path: timedSpline([{ t: SUMMON, p: vexSpawn[0] }, { t: 2.45, p: g(-857.6, -44.2, 215.6) }, { t: LUNGE, p: up(B2, 1.6) }, { t: 2.86, p: g(-863.8, -48.4, 218.6) }, { t: 3.08, p: g(-866.4, -46.6, 219.6) }, { t: 3.32, p: g(-864.2, -45.4, 218.6) }, { t: killSpin[0], p: bladePt(killSpin[0], liRight(killSpin[0])) }]) },
@@ -556,6 +578,7 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   vexes: vexesAt,
   homingMortars,
+  swordArts,
   shots,
   stops,
   hits,

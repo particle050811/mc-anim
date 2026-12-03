@@ -14,7 +14,8 @@ import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { liPoses, liuPoses } from './承-姿势.ts';
+import { liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { ArrowState, Beat, BlockPos, BowFanSpec, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
 
 const key = '6-第四声';
@@ -114,6 +115,8 @@ export const liYingAt = (a: number): LiYingState => {
     trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
   };
 };
+// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 承-姿势.ts 的 bladeTipAt）
+const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(parryMove), { intensity: 1, seed: 71 }) }];
 
 // ---------- 黄叛 ----------
 const aimYaw = b6.windAim.yaw;
@@ -256,6 +259,7 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   arrows: arrowsAt,
   bowFans,
+  swordArts,
   shots,
   stops,
   hits,

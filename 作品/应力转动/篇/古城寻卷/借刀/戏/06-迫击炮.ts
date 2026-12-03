@@ -14,7 +14,8 @@ import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
 import { onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { boundJoints, gaitAlong, hpPoses, liPoses, liuPoses, lyingLoc, withFlip } from './承-姿势.ts';
+import { boundJoints, gaitAlong, hpPoses, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { sprintPose } from '@库/角色/疾跑.ts';
 import { flyHoming, homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
 import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
@@ -334,6 +335,9 @@ export const liYingAt = (a: number): LiYingState => {
   };
 };
 
+// ---------- 拔刀剑剑技：一刀三箭一道；三连斩、砍盾一道比一道淡，碎盾那一刀最亮（刀尖三点用 承-姿势.ts 的 bladeTipAt） ----------
+const swordArts: SwordArt[] = [cutMove, s1, s2, s3, s4].map((m, i): SwordArt => ({ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(m), { intensity: [1, 1, 0.75, 0.55, 1][i], seed: 64 + i }) }));
+
 // ---------- 黄叛的姿势 ----------
 const hpBlock = { pitch: -10, headPitch: 8, armL: 98, armLRoll: 26, armLYaw: 34, elbowL: 24, armR: 92, armRRoll: -26, armRYaw: -30, elbowR: 30, legR: 34, kneeR: 44, legL: -18, kneeL: 30, twist: 8 };
 const kick = roundhouseKick(KICK2 - 0.1467, { holdFrames: 6 });
@@ -571,6 +575,7 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   arrows: arrowsAt,
   homingMortars,
+  swordArts,
   shieldHits,
   shield: shieldAt,
   bowFans: (a): readonly BowFanSpec[] => (a >= FAN_ON ? [{ tip: windTip, dir: windDir, spinStart: windArrow.spinStart, windStop: windArrow.windStop, seed: windArrow.seed, visibility: smoothstep01(win(a, FAN_ON, FAN_ON + 0.4)) }] : []),
