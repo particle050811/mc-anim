@@ -25,6 +25,7 @@ import { wallFeet } from './01-古城无声.ts';
 import { bowTip, firstShot } from './风矢.ts';
 import { footfalls, hold, leap, sprint, styled, track } from './起-走位.ts';
 import { moverPose } from './起-姿势.ts';
+import { sensorPulses } from './起-振动.ts';
 
 const key = '6-追兵落城';
 const hpLand = G4(-709.5, -50, 239.5);
@@ -142,10 +143,14 @@ export const huangPanAt = (t: number): HuangPanState => {
 
 // ---------- 刘心忠 ----------
 const liuYaw = -30;
-// 跑到走廊北口（往广场那头），停下仰头看梁上的黄叛：下一段他从这里火箭跳追出去
-export const liuEnd = G4(-708.6, -50, 225.2);
+// 跑到走廊北头（往广场那头），停下仰头看梁上的黄叛：下一段他从这里火箭跳追出去。
+//   站的地方贴着走廊西墙（x −712 墙面，身子离它 0.4 米）：下一段头一跳的炮炸在他脚边，炸坑碎的格离感测体 (−709, −50, 228)、(−707, −50, 230)、
+//   (−702, −51, 219)、(−701, −51, 224) 都在 8 格外（按格算，最近的 65）。那时第一声的 10 秒冷却刚过，炸在原来的 (−708.6, 225.2)
+//   会让走廊里的尖啸体 (−708, −50, 228) 抢在撞墙以前叫第二声；后两只连着城心东边的尖啸体 (−699, −50, 223)
+export const liuEnd = G4(-710.3, -50, 217.0);
 // 往北出走廊北口：落点往北 z 235～243 的走廊地面是 6-举锤砸穿 砸出来的坑（东一格西一格塌下去），先一跃 11 米过坑，落在感测体 (−707, −50, 233) 西边那格，
-//   再跑出去，绕开感测体 (−709, −50, 228) 和尖啸体 (−708, −50, 228)（都是半格高，踩上去腿插进去）；跃过 (−708, −50, 237) 那只时脚离它顶 0.2 米
+//   再跑出去，绕开感测体 (−709, −50, 228) 和尖啸体 (−708, −50, 228)（都是半格高，踩上去腿插进去）；跃过 (−708, −50, 237) 那只时脚离它顶 0.2 米。
+//   一路踩响好几只感测体（下面 pulses），都在第一声的警告冷却里，尖啸体不叫
 const liuHopTo = G4(-707.6, -50, 233.6);
 const liuHop = leap(liuLand, liuHopTo, times.liuRun, { T: 0.45 });
 const liuRun = sprint([liuHopTo, G4(-707.6, -50, 230.5), G4(-706.6, -50, 229.3), G4(-706.6, -50, 227.3), liuEnd], liuHop.t1 + 0.06, { v: 20, v0: 8, v1: 0, ramp: 0.1, brake: 0.15 });
@@ -187,6 +192,20 @@ export const liuAt = (t: number): LiuState => {
 // ---------- 炮：杖尖往脚下直打（库/特效/追踪弹道.ts 的 flyHoming，110 格/秒 = 他自己往下 60 + 出膛 50，撞地炸） ----------
 const brakeFrom: V3 = [liuLand[0], liuLand[1], liuZ(mortarT) + 0.6];
 const brakeShell = flyHoming({ from: brakeFrom, dir: norm3(sub3(blastAt, brakeFrom)), launchSec: mortarT, target: () => add3(blastAt, [0, 0, 0.05]), speed: FALL_V + 50, armSec: 0, proximity: 0.1, groundZ: blastAt[2], maxSec: 1, seed: 25 });
+
+// ---------- 振动（起-振动.ts 按原版算每只感测体几时亮） ----------
+// 竖井底、走廊里 8 格内够得着的感测体（起-核对 拿方块数据推过）：黄叛砸地先亮井底两只（2～3 刻，8 格内没有尖啸体），再亮 (−707, −50, 233) 叫第一声；
+//   他蹬地上梁、刘心忠跃过坑落地、跑出走廊又一路踩亮几只，都在第一声的 10 秒警告冷却里，尖啸体不叫
+const sensors: BlockPos[] = [[-708, -50, 237], [-707, -50, 239], sensorCell, [-707, -50, 230], [-709, -50, 228], [-702, -51, 219], [-701, -51, 224]];
+const liuSteps = footfalls(liuRunTrack, 0.4, liuRun.t0, liuRun.t1, { height: liuHeight });
+const pulses = sensorPulses(sensors, [
+  { t: HP_LAND, at: hpLand },
+  { t: blastT, at: blastAt },
+  { t: liuDown, at: liuLand },
+  { t: hpJump.t0, at: hpPit },
+  { t: liuHop.t1, at: liuHopTo },
+  ...liuSteps,
+]);
 
 // ---------- 镜头 ----------
 const chestOf = (p: V3, h = 1.15): V3 => [p[0], p[1], p[2] + h];
@@ -276,12 +295,9 @@ export const beat: Beat = {
   env: [
     { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.0, seed: 121 },
     { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, seed: 122 },
-    { kind: 'steps', t: liuRun.t0, steps: footfalls(liuRunTrack, 0.4, liuRun.t0, liuRun.t1, { height: liuHeight }), by: '人', seed: 123 },
+    { kind: 'steps', t: liuRun.t0, steps: liuSteps, by: '人', seed: 123 },
   ],
-  pulses: [
-    { t: sensorOn, sensor: sensorCell, source: hpLand },
-    { t: hpJump.t0 + Math.floor(dist3(hpPit, cellMid(sensorCell))) / 20, sensor: sensorCell, source: hpPit },
-  ],
+  pulses,
   shrieks: [{ t: shriekT, shrieker, warning: 1 }],
   // 鼓风机化出来开始转，一直转到下一段放箭
   // 扇叶越转越快、气流往里收是 风矢计划 画的
