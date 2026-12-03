@@ -436,12 +436,6 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
-    "音效/efn.whoosh_heavy_2": {
-      "duration": 1.3,
-      "peakDb": -7.8,
-      "loudness": -23.8,
-      "sha": "1207a2cc64fa"
-    },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
       "peakDb": -7.9,
@@ -573,6 +567,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.5,
       "loudness": -15.2,
       "sha": "475c1c2a986a"
+    },
+    "音效/entity.player.attack.knockback.1": {
+      "duration": 0.538667,
+      "peakDb": -0.8,
+      "loudness": -20.8,
+      "sha": "f8969fdbda1b"
     },
     "音效/entity.player.attack.strong.1": {
       "duration": 0.182667,
@@ -771,12 +771,6 @@ const soundTable: SoundTable = {
       "peakDb": 5.3,
       "loudness": -10,
       "sha": "1dd02876a9a1"
-    },
-    "音效/epicfight.entity.weapon.whoosh_sharp": {
-      "duration": 1.295011,
-      "peakDb": 2.7,
-      "loudness": -11.3,
-      "sha": "9e60e547474f"
     },
     "音效/epicfight.sfx.slam_light": {
       "duration": 2.238617,
