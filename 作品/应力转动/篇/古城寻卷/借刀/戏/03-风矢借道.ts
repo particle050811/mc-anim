@@ -27,7 +27,7 @@ import { fanSpinStart, hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts'
 import { pathBlast } from '@库/特效/追踪弹道.ts';
 import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
 import { firstShot } from './风矢.ts';
-import type { ArrowState, Beat, BlockPos, EnvDef, HuangPanState, LiuState, LiYingState } from './类型.ts';
+import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HuangPanState, LiuState, LiYingState } from './类型.ts';
 import { hold, leap, sprint, styled, track } from './起-走位.ts';
 import { moverPose } from './起-姿势.ts';
 import { shriekAfter } from './起-振动.ts';
@@ -206,7 +206,6 @@ const mortarPaths = liuMortarPaths(0, 0, A3END);
 const PILLAR_TOP_Z = G4(0, -36, 0)[2];
 const SKIM_SPAN = [79.2, 81.0] as const;
 const CHASE_DUST = [44, 160] as const;
-
 // ---------- 墙上的振动、第二声 ----------
 const wallSensor: BlockPos = [-746, -51, 219];
 const wallShrieker: BlockPos = [-747, -51, 222];
@@ -229,15 +228,21 @@ const hpAt = (t: number) => huangPanAt(t).pose.loc as V3;
 const fanDir = norm3(sub3(chestOf(liFeet, 1.1), nockedTip));
 /** 顺着箭往前看的右手边（水平） */
 const arrowRight = norm3([arrowDir[1], -arrowDir[0], 0]);
+const arrowUp = norm3([-arrowDir[0] * arrowDir[2], -arrowDir[1] * arrowDir[2], arrowDir[0] ** 2 + arrowDir[1] ** 2]);
 const fanSide = norm3([fanDir[1], -fanDir[0], 0]);
-// 箭飞的 1.22 秒切四镜（看片甲 12-03：原来「掠」「远」两镜箭只露几帧，「远」后十六帧是空镜）：放 → 追（参考片 6:46.5～6:48 跟着箭飞：箭钉在画面下方，
-//   洞顶从头顶刷过去、擦过柱角溅一把火星、沿路的灰被吹开）→ 远（箭横穿城的大远景，箭出画就切）→ 迎（李樱肩后，那一点光直直扑过来）→ 磕
+/** 箭身中点（箭尖往回 0.45 格） */
+const arrowMid = (t: number): V3 => add3(arrowTipAt(t), scale3(arrowDir, -0.45));
+// 箭飞的 1.22 秒切五镜：放 → 追 → 擦柱 → 远 → 迎 → 磕。
+//   第三版二轮复看甲（12-03）：「追」机位在箭正后方、贴着螺旋飞，箭只是一个白叉、右下四分之一一团每帧换样的白螺旋；「远」箭只露六七帧小点加细线；「迎」正对着拍成一颗过曝的白胶囊；
+//   擦柱火星只有一帧（机位 300 米/秒跟着箭，火星一出来就甩到身后）。照参考片 6:46.67～6:47.73：箭本身最显眼，箭杆、箭羽看得清。
+//   所以「追」「迎」都偏开箭轴 28° 斜着拍、螺旋箭尾后 9 米里不画（风矢计划）；擦柱另给一镜定机位，看箭一闪而过、火星和灰留在柱顶；「远」箭入画就切进来
 const shot = {
   spin: [0, release],
-  loose: [release, 1.545],
-  chase: [1.545, 1.93],
-  wide: [1.93, 2.1],
-  meet: [2.1, 2.36],
+  loose: [release, 1.5],
+  chase: [1.5, 1.66],
+  skim: [1.66, 1.93],
+  wide: [1.93, 2.17],
+  meet: [2.17, 2.36],
   parry: [2.36, hitT + 0.02],
   roof: [hitT + 0.02, sheatheMove.t0 - 0.07],
   flick: [sheatheMove.t0 - 0.07, leapOff.t0 + 0.25],
@@ -265,10 +270,16 @@ export const beat: Beat = {
   // 起转、吸气、出风口的压缩光环、放箭的气流锥和风痕尾迹都是 风矢计划 画的（bowFans）
   //   groundZ + sparkSpan：箭只在离放箭点 80 米那一下擦过第五根石柱西南角那格（−800, −37, 226）顶上 0.87 格，风压在那格顶上擦出一把火星、扬一团灰；
   //   dustSpan：「追」那一截（44～160 米）沿路悬着的灰和幽匿粒子，箭过的那一刻被风推开（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」）
-  bowFans: (t) => {
+  //   scanSurfaces：沿路往下 7 格、往上 5 格里的面被风压掀起灰（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」，第三版二轮复看甲「风矢掠过的城几乎没反应」；
+  //   箭路 36～144 米离洞顶只有 2～5 米，192～258 米离城西的房顶 4～6 米）；sparkScale 3：擦柱那一把火星放到三倍（原来十来颗，一帧就没了）
+  //   随镜头取的（BowFanSpec 的 nearFade、farTrail）：「追」光片离镜头 0.8 格内不画、2 格画全（机位跟着箭飞，尾迹从镜头身边穿过去）；尾迹远看那层（宽 0.8 格）只在「远」给满，
+  //   近景里给两成（离镜头几米时它是一大片橙光）
+  bowFans: (t): readonly BowFanSpec[] => {
     const visibility = 1 - smoothstep01((storyAt(key, t) - firstShot.release) / 0.3);
+    const chase = t >= shot.chase[0] && t < shot.chase[1];
+    const wide = t >= shot.wide[0] && t < shot.wide[1];
     return t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart
-      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST }]
+      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 3, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1 : 0.2 }]
       : [];
   },
   shots: [
@@ -281,18 +292,21 @@ export const beat: Beat = {
     // 放：梁南边侧面中景，出风口炸出一锥气流、一圈冲击扭曲，箭没了
     // 接：爆炸环境：梁上的灰被风矢吹飞、蜡烛一排灭掉
     { name: '放', t0: shot.loose[0], t1: shot.loose[1], cam: () => ({ pos: G4(-721.3, -32.45, 239.4), tgt: G4(-720.6, -32.75, 235.4), lens: 20 }) },
-    // 追：跟着箭飞（参考片 6:46.5～6:48）。机位在箭尖后 1.9 米、上 0.45、右 0.35（箭身后那根空气管子半宽 0.35，机位放在管子外），一样 300 米/秒，
-    //   看着前面 25 米、略往下：箭钉在画面下方正中，螺旋风痕、尾迹从镜头两边往后甩；头 0.03 秒洞顶贴着头顶刷过去，0.12 秒擦过柱角那一把火星从镜头底下过
+    // 追：跟着箭飞（参考片 6:46.67～6:47.07）。机位在箭身中点后 2.0 米、右（北）1.0、下 0.45，偏开箭轴 28°、一样 300 米/秒：箭在画左偏中，箭杆、四片箭羽斜着看得清，
+    //   洞顶离箭只有两三米，从画上沿往后刷；看着箭前 5 米
     { name: '追', t0: shot.chase[0], t1: shot.chase[1], cam: (t) => {
-      const tip = arrowTipAt(t);
-      return { pos: add3(tip, add3(scale3(arrowDir, -3.6), add3(scale3(arrowRight, -0.3), [0, 0, 0.42]))), tgt: add3(tip, add3(scale3(arrowDir, 30), [0, 0, -1.4])), lens: 22 };
+      const mid = arrowMid(t);
+      return { pos: add3(mid, add3(scale3(arrowDir, -2.0), add3(scale3(arrowRight, 1.0), scale3(arrowUp, -0.25)))), tgt: add3(mid, add3(scale3(arrowDir, 5), scale3(arrowUp, -0.1))), lens: 26 };
     } },
-    // 远：城的大远景（场子南边 25 米、贴着洞顶往下看城），一道亮线从右往左横穿；箭出画就切
-    { name: '远', t0: shot.wide[0], t1: shot.wide[1], cam: () => ({ pos: G4(-913.0, -37.0, 240.0), tgt: G4(-919.0, -40.0, 213.0), lens: 22 }) },
-    // 迎：倒着跟——机位在箭尖前 4.2 米、一样 300 米/秒往后退，回头看着箭直直扑过来，螺旋风痕、尾迹拖在它身后一路往城里退去（李樱那一头看过去）
+    // 擦柱：第五根石柱西南角西南边 5 米、柱顶上 0.7 米定着，箭从画右一闪擦过柱角（离顶 0.87 格），一把火星往前、往上崩，柱顶、洞顶扬灰，尾迹和螺旋往画左退去
+    { name: '擦柱', t0: shot.skim[0], t1: shot.skim[1], cam: () => ({ pos: G4(-804.6, -35.3, 230.0), tgt: G4(-800.3, -35.8, 226.4), lens: 26 }) },
+    // 远：城的大远景（箭路南边 38 米、贴着洞顶往北看城），箭从画右入画那一刻切进来（第 116 帧，离镜头 30 米），一道亮线从右往左横穿，城西房顶一路被掀起灰；
+    //   第 130 帧出画左就切（逐帧投过）
+    { name: '远', t0: shot.wide[0], t1: shot.wide[1], cam: () => ({ pos: G4(-900.0, -33.8, 252.0), tgt: G4(-906.0, -41.5, 214.0), lens: 20 }) },
+    // 迎：倒着跟——机位在箭身中点前 3.0 米、左（南）1.6、上 0.5，偏开箭轴 28°、一样 300 米/秒往后退，回头看着箭斜着扑过来，螺旋风痕、尾迹拖在它身后往城里退去
     { name: '迎', t0: shot.meet[0], t1: shot.meet[1], cam: (t) => {
-      const tip = arrowTipAt(t);
-      return { pos: add3(tip, add3(scale3(arrowDir, 4.2), add3(scale3(arrowRight, 0.3), [0, 0, 0.32]))), tgt: add3(tip, add3(scale3(arrowDir, -20), [0, 0, -0.6])), lens: 24 };
+      const mid = arrowMid(t);
+      return { pos: add3(mid, add3(scale3(arrowDir, 3.0), add3(scale3(arrowRight, -1.6), scale3(arrowUp, 0.5)))), tgt: add3(mid, add3(scale3(arrowDir, -2.5), scale3(arrowUp, -0.2))), lens: 26 };
     } },
     // 磕：他左前方近景，居合上撩，刀刃在身前一米接住箭尖，停 6 帧
     { name: '磕', t0: shot.parry[0], t1: shot.parry[1], cam: (t) => {
