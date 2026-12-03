@@ -248,12 +248,13 @@ const shots: ShotDef[] = [
   { name: '磕', t0: PARRY - 0.03, t1: PARRY + 0.05, cam: dollyShot(PARRY - 0.03, PARRY + 0.05, { pos: g(-875.6, -48.6, 217.2), tgt: lerpV(P, up(LI0, 1.3), 0.4) as V3, lens: 22 }, { pos: g(-875.6, -48.6, 217.2), tgt: lerpV(P, up(LI0, 1.3), 0.4) as V3, lens: 22 }) },
   // 钉：感测体边贴地（6-迫击炮 末那一镜同一个地方），箭从画左上扎进来，感测体亮得刺眼
   { name: '钉', t0: PARRY + 0.05, t1: SHRIEK - 0.02, cam: dollyShot(PARRY + 0.05, SHRIEK, { pos: g(-866.0, -50.2, 220.2), tgt: g(-867.6, -50.4, 218.4), lens: 24 }, { pos: g(-866.05, -50.2, 220.15), tgt: g(-867.6, -50.5, 218.4), lens: 26 }) },
-  // 第四声：尖啸体贴地 → 往后往上拉成全场，最大的声波环，黑下来，地面一震
-  { name: '第四声', t0: SHRIEK - 0.02, t1: 3.3, cam: dollyShot(SHRIEK, 3.3, { pos: g(-866.4, -50.0, 220.6), tgt: g(-869.0, -48.8, 218.4), lens: 18 }, { pos: g(-864.0, -44.6, 226.6), tgt: g(-868.6, -49.0, 217.6), lens: 18 }) },
+  // 第四声：尖啸体贴地 → 往后往上拉成全场，最大的声波环，黑下来，地面一震（起点离刘心忠 2.4 格：再近往后拉时他半个身子从画右边擦进来）
+  { name: '第四声', t0: SHRIEK - 0.02, t1: 3.3, cam: dollyShot(SHRIEK, 3.3, { pos: g(-867.0, -50.0, 221.0), tgt: g(-869.0, -48.8, 218.4), lens: 18 }, { pos: g(-864.0, -44.6, 226.6), tgt: g(-868.6, -49.0, 217.6), lens: 18 }) },
   // 收刀：他腰间近景，甩刀、刀归鞘「咔」
   { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-872.0, -49.2, 216.0), tgt: up(LI0, 0.95), lens: 26 }, { pos: g(-872.1, -49.2, 215.9), tgt: up(LI0, 0.9), lens: 28 }) },
-  // 地裂：西边贴地（画右前是刚叫过的尖啸体、钉着箭的感测体），两个追兵中间裂开、幽匿碎屑往上跳，两人往后退半步，低头
-  { name: '地裂', t0: 4.35, t1: 99, cam: dollyShot(4.35, endA, { pos: g(-869.6, -49.7, 215.6), tgt: up(crackAt, 0.6), lens: 18 }, { pos: g(-869.8, -49.6, 215.5), tgt: up(crackAt, 0.9), lens: 18 }) },
+  // 地裂：西北边北墙脚、略高（画右前是钉着箭的感测体；西边贴地的话 6-拆恼鬼 他踩的那块羊毛 [-866, -51, 217] 正挡在裂口前），
+  //   两个追兵一左一右，中间裂开、幽匿碎屑往上跳，两人往后退半步，低头
+  { name: '地裂', t0: 4.35, t1: 99, cam: dollyShot(4.35, endA, { pos: g(-867.5, -48.4, 214.3), tgt: up(crackAt, 0.6), lens: 18 }, { pos: g(-867.6, -48.3, 214.2), tgt: up(crackAt, 0.9), lens: 18 }) },
 ];
 
 export const times = { RELEASE, PARRY, IMPACT, SHRIEK, CHIBURI, CLICK, BACK, CRACK, STEP_BACK, endA };
