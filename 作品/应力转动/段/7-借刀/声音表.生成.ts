@@ -10,35 +10,23 @@ const soundTable: SoundTable = {
       "loudness": -15.1,
       "sha": "c4025e01c0cd"
     },
-    "音效/cataclysm.remnant_shockwave": {
-      "duration": 0.576916,
-      "peakDb": -4,
-      "loudness": -20.4,
-      "sha": "57cfaa929963"
-    },
     "音效/efn.parry.1": {
       "duration": 0.874667,
       "peakDb": 0.2,
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
+    "音效/entity.arrow.hit.3": {
+      "duration": 0.890635,
+      "peakDb": 0.2,
+      "loudness": -25.1,
+      "sha": "5904f027d0db"
+    },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
       "peakDb": -0.1,
       "loudness": -21.4,
       "sha": "9492b5233938"
-    },
-    "音效/entity.player.attack.knockback.4": {
-      "duration": 0.608,
-      "peakDb": 0.1,
-      "loudness": -19.5,
-      "sha": "8b4e500dd9a5"
-    },
-    "音效/entity.player.attack.strong.3": {
-      "duration": 0.204,
-      "peakDb": 0.4,
-      "loudness": -70,
-      "sha": "829d8d2db757"
     },
     "音效/entity.warden.heartbeat.1": {
       "duration": 1.26225,
@@ -70,11 +58,11 @@ const soundTable: SoundTable = {
       "loudness": -18.7,
       "sha": "3bd28143b3ad"
     },
-    "音效/entity.warden.roar.1": {
-      "duration": 3.312646,
+    "音效/entity.warden.roar.3": {
+      "duration": 3.357375,
       "peakDb": -0.3,
-      "loudness": -15.5,
-      "sha": "91c99a664d85"
+      "loudness": -15.9,
+      "sha": "413d47b1d639"
     },
     "音效/entity.warden.step.4": {
       "duration": 1.042021,
@@ -123,12 +111,6 @@ const soundTable: SoundTable = {
       "peakDb": -2.9,
       "loudness": -18.5,
       "sha": "fc5deda1b3fe"
-    },
-    "音效/epicfight.entity.hit.blunt.3": {
-      "duration": 0.611814,
-      "peakDb": -2.9,
-      "loudness": -18.6,
-      "sha": "1c409d53ee9e"
     },
     "音效/epicfight.entity.hit.clash": {
       "duration": 0.7978,
