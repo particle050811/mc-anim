@@ -188,14 +188,23 @@ export const liuAt = (t: number): LiuState => {
 
 // ---------- 箭、炮 ----------
 // 磕上以前戏里画；挑飞那一截画面画（见上）；扎进垂岩以后插在那儿（画面画的那支接着往岩体里飞，看不见）
+// 飞着的箭：箭尖从搭箭处直线飞到碰点（同 风矢计划 的箭，实体在箭尖后 0.225 格）、绕长轴自转（风矢计划 默认 1260 度/秒）
+const ARROW_TIP_AHEAD = 0.225;
+const ARROW_SPIN = 1260;
+const arrowTipAt = (t: number): V3 => lerpV(nockedTip, contact, (t - release) / (hitT - release)) as V3;
 const arrowsAt = (t: number): ArrowState[] => {
   if (t < release) return [];
-  if (t < hitT) return [{ p: lerpV(nockedTip, contact, (t - release) / (hitT - release)) as V3, dir: arrowDir }];
+  if (t < hitT) return [{ p: add3(arrowTipAt(t), scale3(arrowDir, -ARROW_TIP_AHEAD)), dir: arrowDir, spin: ARROW_SPIN * (t - release) }];
   if (t < ceilingT) return [];
   return [{ p: add3(ceilingHit, scale3(deflectDir, -0.3)), dir: deflectDir, spin: 1.2 }];
 };
 // 刘心忠火箭跳的炮：杖尖往脚边一发（追逐.ts 的 liuMortarPaths），起跳那一刻落地炸
 const mortarPaths = liuMortarPaths(0, 0, A3END);
+
+// 第五根石柱西南角那格（−800, −37, 226）的顶面（场景 z）；箭擦过它那一截（离放箭点的距离，箭下 0.5 米一查只在 80 米那一下 4 格内有实心）
+const PILLAR_TOP_Z = G4(0, -36, 0)[2];
+const SKIM_SPAN = [79.2, 81.0] as const;
+const CHASE_DUST = [44, 160] as const;
 
 // ---------- 墙上的振动、第二声 ----------
 const wallSensor: BlockPos = [-746, -51, 219];
@@ -217,13 +226,18 @@ export const times = { release, hitT, ceilingT, cutT0: cutMove.t0, sheathe: shea
 const chestOf = (p: V3, h = 1.15): V3 => [p[0], p[1], p[2] + h];
 const hpAt = (t: number) => huangPanAt(t).pose.loc as V3;
 const fanDir = norm3(sub3(chestOf(liFeet, 1.1), nockedTip));
+/** 顺着箭往前看的右手边（水平） */
+const arrowRight = norm3([arrowDir[1], -arrowDir[0], 0]);
 const fanSide = norm3([fanDir[1], -fanDir[0], 0]);
+// 箭飞的 1.22 秒切四镜（看片甲 12-03：原来「掠」「远」两镜箭只露几帧，「远」后十六帧是空镜）：放 → 追（参考片 6:46.5～6:48 跟着箭飞：箭钉在画面下方，
+//   洞顶从头顶刷过去、擦过柱角溅一把火星、沿路的灰被吹开）→ 远（箭横穿城的大远景，箭出画就切）→ 迎（李樱肩后，那一点光直直扑过来）→ 磕
 const shot = {
   spin: [0, release],
-  loose: [release, 1.62],
-  skim: [1.62, 1.87],
-  wide: [1.87, 2.35],
-  parry: [2.35, hitT + 0.02],
+  loose: [release, 1.545],
+  chase: [1.545, 1.93],
+  wide: [1.93, 2.1],
+  meet: [2.1, 2.36],
+  parry: [2.36, hitT + 0.02],
   roof: [hitT + 0.02, sheatheMove.t0 - 0.07],
   flick: [sheatheMove.t0 - 0.07, leapOff.t0 + 0.25],
   takeoff: [leapOff.t0 + 0.25, 5.05],
@@ -240,12 +254,16 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   arrows: arrowsAt,
   homingMortars: [{ paths: mortarPaths }],
-  // 鼓风机接着 6-追兵落城 转，放箭以后 0.3 秒收掉
+  // 鼓风机接着 6-追兵落城 转，放箭以后 0.3 秒收掉（visibility 只管鼓风机本体）；箭飞那一截（自转、螺旋风痕、尾迹、风套）一直画到刀碰上、尾迹褪完
+  //   （原来 visibility 到 0 就整条不给，飞出去那 1.2 秒什么都没画，看片甲 12-03）
   // 起转、吸气、出风口的压缩光环、放箭的气流锥和风痕尾迹都是 风矢计划 画的（bowFans）
+  //   groundZ + sparkSpan：箭只在离放箭点 80 米那一下擦过第五根石柱西南角那格（−800, −37, 226）顶上 0.87 格，风压在那格顶上擦出一把火星、扬一团灰；
+  //   dustSpan：「追」那一截（44～160 米）沿路悬着的灰和幽匿粒子，箭过的那一刻被风推开（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」）
   bowFans: (t) => {
     const visibility = 1 - smoothstep01((storyAt(key, t) - firstShot.release) / 0.3);
-    // hitAt：箭飞那一截（自转、螺旋风痕、尾迹）画到碰点；groundZ 不给：它是一整片平地，箭只在第五根柱顶上 0.8 米掠过，给了会在柱子之间的半空里溅火花
-    return visibility > 0 && storyAt(key, t) >= fanSpinStart ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed }] : [];
+    return t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart
+      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST }]
+      : [];
   },
   shots: [
     // 起转：弓前鼓风机大特写，从风扇前侧往回看，扇叶后面是他拉满的手臂；慢推
@@ -257,11 +275,19 @@ export const beat: Beat = {
     // 放：梁南边侧面中景，出风口炸出一锥气流、一圈冲击扭曲，箭没了
     // 接：爆炸环境：梁上的灰被风矢吹飞、蜡烛一排灭掉
     { name: '放', t0: shot.loose[0], t1: shot.loose[1], cam: () => ({ pos: G4(-721.3, -32.45, 239.4), tgt: G4(-720.6, -32.75, 235.4), lens: 20 }) },
-    // 掠：第五根石柱顶西南边，箭从东边远处扑过来、贴着柱顶 0.8 米掠过，几帧就没了
-    // 接：投射物：掠过石柱顶那一下掀起的灰和幽匿粒子（bowFans 的 groundZ 只能给一整片平地，这里没给）
-    { name: '掠', t0: shot.skim[0], t1: shot.skim[1], cam: () => ({ pos: G4(-809.0, -34.6, 233.0), tgt: G4(-799.9, -35.4, 226.6), lens: 20 }) },
-    // 远：城的大远景（场子南边 50 米、贴着洞顶），一道亮线从右往左横穿
-    { name: '远', t0: shot.wide[0], t1: shot.wide[1], cam: () => ({ pos: G4(-918.0, -38.0, 258.0), tgt: G4(-930.0, -41.0, 205.0), lens: 18 }) },
+    // 追：跟着箭飞（参考片 6:46.5～6:48）。机位在箭尖后 1.9 米、上 0.45、右 0.35（箭身后那根空气管子半宽 0.35，机位放在管子外），一样 300 米/秒，
+    //   看着前面 25 米、略往下：箭钉在画面下方正中，螺旋风痕、尾迹从镜头两边往后甩；头 0.03 秒洞顶贴着头顶刷过去，0.12 秒擦过柱角那一把火星从镜头底下过
+    { name: '追', t0: shot.chase[0], t1: shot.chase[1], cam: (t) => {
+      const tip = arrowTipAt(t);
+      return { pos: add3(tip, add3(scale3(arrowDir, -3.6), add3(scale3(arrowRight, -0.3), [0, 0, 0.42]))), tgt: add3(tip, add3(scale3(arrowDir, 30), [0, 0, -1.4])), lens: 22 };
+    } },
+    // 远：城的大远景（场子南边 25 米、贴着洞顶往下看城），一道亮线从右往左横穿；箭出画就切
+    { name: '远', t0: shot.wide[0], t1: shot.wide[1], cam: () => ({ pos: G4(-913.0, -37.0, 240.0), tgt: G4(-919.0, -40.0, 213.0), lens: 22 }) },
+    // 迎：倒着跟——机位在箭尖前 4.2 米、一样 300 米/秒往后退，回头看着箭直直扑过来，螺旋风痕、尾迹拖在它身后一路往城里退去（李樱那一头看过去）
+    { name: '迎', t0: shot.meet[0], t1: shot.meet[1], cam: (t) => {
+      const tip = arrowTipAt(t);
+      return { pos: add3(tip, add3(scale3(arrowDir, 4.2), add3(scale3(arrowRight, 0.3), [0, 0, 0.32]))), tgt: add3(tip, add3(scale3(arrowDir, -20), [0, 0, -0.6])), lens: 24 };
+    } },
     // 磕：他左前方近景，居合上撩，刀刃在身前一米接住箭尖，停 6 帧
     { name: '磕', t0: shot.parry[0], t1: shot.parry[1], cam: (t) => {
       const k = smoothstep01(win(t, shot.parry[0], shot.parry[1]));
@@ -309,7 +335,8 @@ export const beat: Beat = {
   hits: [
     // 放箭那一下的冲击环和震屏（风矢计划画气流锥和扭曲，震屏走打中）
     { t: release, at: nockedTip, kind: 'boom', strength: 1.2, dir: arrowDir },
-    { t: hitT, at: contact, kind: 'parry', strength: 2.4, dir: arrowDir, blade: { root: bladeRoot, tip: bladeTip }, arrowVel: scale3(arrowDir, DEFLECT_V / 0.35), deflect: deflectAim },
+    // 招架闪光缩到一半（夜幕原版 3.7 米宽的像素菱形正盖住他的脸和胸口，看片甲 12-03）
+    { t: hitT, at: contact, kind: 'parry', strength: 2.4, dir: arrowDir, blade: { root: bladeRoot, tip: bladeTip }, arrowVel: scale3(arrowDir, DEFLECT_V / 0.35), deflect: deflectAim, parryScale: 0.5 },
     { t: ceilingT, at: ceilingHit, kind: 'wall', strength: 1.0, dir: deflectDir },
     { t: hpTimes.jump, at: beamFeet, kind: 'land', strength: 0.8, dir: [0, 0, -1] },
     ...chaseHits.filter((h) => h.t < A3END).map(({ hold: _h, ...h }) => h),
