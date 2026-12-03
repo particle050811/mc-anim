@@ -3,26 +3,26 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/ambient.cave.2";
-import sound1 from "asset:音效/block.chest.close.2";
+import sound1 from "asset:音效/block.chest.close.3";
 import sound2 from "asset:音效/block.chest.open";
-import sound3 from "asset:音效/block.deepslate_bricks.break.1";
-import sound4 from "asset:音效/block.wool.place.2";
-import sound5 from "asset:音效/efn.whoosh_heavy_3";
-import sound6 from "asset:音效/entity.generic.big_fall";
-import sound7 from "asset:音效/epicfight.skill.rocket_jump";
-import sound8 from "asset:音效/item.elytra.flying";
+import sound3 from "asset:音效/block.deepslate_bricks.break.6";
+import sound4 from "asset:音效/block.wool.place.1";
+import sound5 from "asset:音效/block.wool.place.2";
+import sound6 from "asset:音效/block.wool.place.4";
+import sound7 from "asset:音效/cataclysm.monstrosityland";
+import sound8 from "asset:音效/epicfight.sfx.slam_light";
 
 const soundUrl: SoundUrl = {
   urls: {
     "音效/ambient.cave.2": sound0,
-    "音效/block.chest.close.2": sound1,
+    "音效/block.chest.close.3": sound1,
     "音效/block.chest.open": sound2,
-    "音效/block.deepslate_bricks.break.1": sound3,
-    "音效/block.wool.place.2": sound4,
-    "音效/efn.whoosh_heavy_3": sound5,
-    "音效/entity.generic.big_fall": sound6,
-    "音效/epicfight.skill.rocket_jump": sound7,
-    "音效/item.elytra.flying": sound8,
+    "音效/block.deepslate_bricks.break.6": sound3,
+    "音效/block.wool.place.1": sound4,
+    "音效/block.wool.place.2": sound5,
+    "音效/block.wool.place.4": sound6,
+    "音效/cataclysm.monstrosityland": sound7,
+    "音效/epicfight.sfx.slam_light": sound8,
   },
   表: soundTable,
 };

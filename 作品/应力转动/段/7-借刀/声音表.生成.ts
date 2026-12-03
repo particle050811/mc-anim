@@ -28,11 +28,11 @@ const soundTable: SoundTable = {
       "loudness": -21.4,
       "sha": "9492b5233938"
     },
-    "音效/entity.player.attack.knockback.4": {
-      "duration": 0.608,
-      "peakDb": 0.1,
-      "loudness": -19.5,
-      "sha": "8b4e500dd9a5"
+    "音效/entity.player.attack.knockback.1": {
+      "duration": 0.538667,
+      "peakDb": -0.8,
+      "loudness": -20.8,
+      "sha": "f8969fdbda1b"
     },
     "音效/entity.player.attack.strong.3": {
       "duration": 0.204,
@@ -94,12 +94,6 @@ const soundTable: SoundTable = {
       "loudness": -18.5,
       "sha": "fc5deda1b3fe"
     },
-    "音效/epicfight.entity.hit.blunt.3": {
-      "duration": 0.611814,
-      "peakDb": -2.9,
-      "loudness": -18.6,
-      "sha": "1c409d53ee9e"
-    },
     "音效/epicfight.entity.hit.clash": {
       "duration": 0.7978,
       "peakDb": 5.3,
@@ -112,11 +106,11 @@ const soundTable: SoundTable = {
       "loudness": -11.3,
       "sha": "9e60e547474f"
     },
-    "音效/item.trident.hit.2": {
-      "duration": 0.437,
-      "peakDb": 0,
-      "loudness": -21.8,
-      "sha": "49819c09493e"
+    "音效/item.trident.hit.1": {
+      "duration": 0.489833,
+      "peakDb": -1,
+      "loudness": -21.3,
+      "sha": "588390abee8e"
     }
   },
   "lines": {}
