@@ -117,8 +117,8 @@ const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCu
 const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
 // 粒子离镜头多近就不画（格，库/特效/粒子面片.tsx 的 nearFade）：这几段机位贴着打斗，碎格冒的原版 poof、爆炸烟飘到镜头前会放大成整块白底、透出黑窟窿的像素团（7-撤 撞穿拱墙那几帧）
 const PARTICLE_NEAR_FADE = [0.6, 1.6] as const;
-// 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人
-const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32 };
+// 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人。叠色只叠一成：暗场里受光后的颜色近乎黑，照默认叠三成半淡青白，贴图就洗成一张平涂灰纸（12-03 看片甲）
+const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32, tintMix: 0.1 };
 
 // 刀上两点（刀光的根、尖）在动作秒 x 的场景坐标，同 6-4-3 的算法（握持点 → 出鞘的刀身）；按段的戏各建一个，BladeTrail 按函数缓存
 const bladeAtCache = new WeakMap<Beat, (x: number) => BladePos>();
