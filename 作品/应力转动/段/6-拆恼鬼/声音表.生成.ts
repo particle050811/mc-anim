@@ -4,17 +4,17 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/ambient.cave.2": {
-      "duration": 6.97585,
-      "peakDb": -8.6,
-      "loudness": -23.4,
-      "sha": "86589a436ade"
-    },
     "音效/ambient.cave.5": {
       "duration": 9.2,
       "peakDb": -5.1,
       "loudness": -17.6,
       "sha": "f210f15abce8"
+    },
+    "音效/ambient.cave.6": {
+      "duration": 6.4,
+      "peakDb": -2.8,
+      "loudness": -18.9,
+      "sha": "f97030e0c8f8"
     },
     "音效/block.basalt.break.1": {
       "duration": 0.501708,
@@ -195,6 +195,18 @@ const soundTable: SoundTable = {
       "peakDb": -2.5,
       "loudness": -23.4,
       "sha": "f3d5531fe16f"
+    },
+    "音效/block.grindstone.use.2": {
+      "duration": 0.869771,
+      "peakDb": -9.2,
+      "loudness": -21.9,
+      "sha": "6ac3593fc592"
+    },
+    "音效/block.lava.pop": {
+      "duration": 0.131497,
+      "peakDb": -5,
+      "loudness": -70,
+      "sha": "36ea4ed27e7c"
     },
     "音效/block.pointed_dripstone.land.1": {
       "duration": 0.838458,
@@ -454,17 +466,17 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
-    "音效/efn.whoosh_heavy_2": {
-      "duration": 1.3,
-      "peakDb": -7.8,
-      "loudness": -23.8,
-      "sha": "1207a2cc64fa"
-    },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
       "peakDb": -7.9,
       "loudness": -26,
       "sha": "c280a0b86fdb"
+    },
+    "音效/efn.whoosh_heavy_4": {
+      "duration": 1.3,
+      "peakDb": -9.3,
+      "loudness": -23.6,
+      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
