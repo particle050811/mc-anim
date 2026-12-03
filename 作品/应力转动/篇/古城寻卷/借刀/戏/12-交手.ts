@@ -6,11 +6,12 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
-import { aimDirection, onGround, pointAt } from '@库/角色/着地.ts';
+import { onGround } from '@库/角色/着地.ts';
 import { movePoint, wardenChain, wardenStand, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { wardenSprint } from '@库/生物/监守者疾冲.ts';
 import { wardenPunch, wardenRoar, wardenStagger, wardenSweeps, wardenTurn } from '@库/生物/监守者招式.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
+import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import { jcBlastSec } from '@库/特效/拔刀剑剑技/次元斩状态.ts';
 import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { flyHoming, pathBlast } from '@库/特效/追踪弹道.ts';
@@ -25,6 +26,7 @@ import { storyAt } from '../时钟.ts';
 import { handoffB3 } from './交接.ts';
 import * as b11 from './11-羊毛罩.ts';
 import { behindLand, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
+import { wardenHpAfter, wardenMaxHp } from './09-借刀.ts';
 import { wardenStateOf } from './监守者帧.ts';
 import type { Beat, BreakDef, EnvDef, HitEvent, HitStop, HudState, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
@@ -467,15 +469,15 @@ const env: EnvDef[] = [
   { kind: 'steps', t: liSteps[0]!.t, steps: liSteps, strong: true, by: '人', seed: 1216 },
   { kind: 'steps', t: pursuerSteps[0]!.t, steps: pursuerSteps, by: '人', seed: 1221 },
 ];
-// 伤害数字：五刀一串蹦、次元斩炸开那一下一个大的；血条从 7-借刀 那一箭以后的 48473 掉到 41215
-// （转组的 7-碎盾 要是也掉了血，HP_START 跟着改）
-const HP_MAX = 50000;
-const HP_START = 48473;
+// 伤害数字：五刀一刀一个、次元斩炸开那一下一个大的；血条从 7-借刀 那一箭以后接着掉（7-碎盾 不打监守者）
+const HP_MAX = wardenMaxHp;
+const HP_START = wardenHpAfter;
 const cutDamage = [584, 612, 647, 703, 921];
 const dimensionDamage = 3791;
 export const hpAfter = HP_START - cutDamage.reduce((s, x) => s + x, 0) - dimensionDamage;
 const damage = [
-  ...T.cuts.map((c, i) => ({ t: c + 0.03, amount: cutDamage[i]!, at: add3(cutAt(i), [0, 0, 0.5]), crit: i === 4 })),
+  // 五个数字顺着他翻过去的方向（往东）一个挨一个往上排，不叠成一团（数字的寿命 30 刻是画面那边定的）
+  ...T.cuts.map((c, i) => ({ t: c + 0.03, amount: cutDamage[i]!, at: add3(cutAt(i), [-0.9 + 0.55 * i, 0, 0.7 + 0.3 * i]), crit: i === 4 })),
   { t: T_BLAST + 0.03, amount: dimensionDamage, at: up(wGround(T_BLAST), 3.2), crit: true },
 ];
 const chest = (a: number) => up(wGround(a), 2.0);
@@ -486,15 +488,7 @@ const hud = (a: number): HudState => {
 };
 
 // ---------- 剑技（库/特效/拔刀剑剑技）：居合和五刀的月牙（刀尖出手、中间、收刀三刻定一道弧，一道比一道淡、前一道没淡完下一道叠上）、次元斩乙 ----------
-// 刀尖 = 握持点 + 刀身方向 × 刀长 1.24 格（21.2 像素），照 着地.ts 算（不算扭腰、刀身的弯）：刀位.ts 的 bladePoints 还引着 骨架.tsx，
-//   anim verify collide 用 Node 直接加载戏，.tsx 加载不了（12-03 合并后试过）
-const BLADE_LEN = (21.2 * 1.875) / 32;
-const tipAt = (t: number): V3 => {
-  const pose = liYingAt(t).pose;
-  const aim = bladeAt(t);
-  const d = aimDirection(pose, aim.angle, aim.side);
-  return add3(pointAt(pose, 'handR'), [d[0] * BLADE_LEN, d[1] * BLADE_LEN, d[2] * BLADE_LEN]);
-};
+const tipAt = (t: number) => bladePoints(liYingAt(t).pose, bladeAt(t)).tip;
 const CUT_GLOW = [1, 0.85, 0.72, 0.62, 0.55];
 const strikes = [{ s: T.clash - f(5), e: T.clash, k: 1 }, ...T.cuts.map((c, i) => ({ s: c - f(i === 4 ? 6 : 5), e: c, k: CUT_GLOW[i]! }))];
 // 次元斩的球半径 2（默认 3.2 会把站在 2.5 米外的他也罩进去：乙的碎裂是屏幕空间的，球前后的人一起裂）

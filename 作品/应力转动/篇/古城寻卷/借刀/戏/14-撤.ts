@@ -154,6 +154,8 @@ const whenEastOf = (m: WardenMove, x: number) => {
   return hi;
 };
 const archOutA = whenEastOf(sprint, archEast[0] - 1.2);
+/** 「追」切「破墙」：它在拱墙里走到一半 */
+const BREAK_OUT_SHOT = 3.45;
 const archEastA = whenEastOf(sprint, archEast[0]);
 const fieldMove = wardenChain([turn, sniff, roar, sprint]);
 // 竖井底：原版跑的动画冲进来刹住（x −708.4 那条线两边有坑，疾冲的脚会踩进去），刹住就仰头冲着井口吼
@@ -317,8 +319,13 @@ export const beat: Beat = {
       const k = smoothstep01(win(a, liuRunA, 1.75));
       return { pos: G4(-918.6, -44.0, 217.6), tgt: lerpV(up(topMid, 1.2), up(runMid(a), 1.1), 0.25 + 0.75 * k) as V3, lens: 20 };
     } },
-    // 追：它西南边侧跟（离地 3 米，穿过 7-交手 撞出来的那个破口；再低，它钻拱墙那一下会被两个破口中间剩下的基座挡住）：它吼着冲，一头撞穿拱墙往东追；北墙走道上两个人在它前上方跑
-    { name: '追', t0: 1.75, t1: cutA, cam: trackShot((a) => wTrack.at(a), [-2.4, -5.4, 3.0], [4.5, 2.0, 1.8], 18, 0.06) },
+    // 追：它西南边侧跟（离地 3 米，穿过 7-交手 撞出来的那个破口）：它吼完往前冲，压肩撞上拱墙西面；北墙走道上两个人在它前上方跑
+    { name: '追', t0: 1.75, t1: BREAK_OUT_SHOT, cam: trackShot((a) => wTrack.at(a), [-2.4, -5.4, 3.0], [4.5, 2.0, 1.8], 18, 0.06) },
+    // 破墙：拱墙东面外的场子里、出口东南边 5 米：拱墙东面朝镜头炸开，它从碎块里钻出来、从镜头左边冲过去（跟拍的镜头穿着破口走，碎块全糊在镜头前）
+    { name: '破墙', t0: BREAK_OUT_SHOT, t1: cutA, cam: (a) => {
+      const k = smoothstep01(win(a, archOutA, cutA));
+      return { pos: G4(-902.5, -49.0, 220.6), tgt: lerpV(G4(-908.2, -49.3, ARCH_Z), up(wTrack.at(a), 1.7), k) as V3, lens: 18 };
+    } },
     // 井：城心东院竖井底，南边往北看：两人从北边一跃落地，刘心忠杖头朝下一砸，炸开，两人被崩上竖井，镜头往上甩跟着；井边感测体亮了
     { name: '井', t0: cutA, t1: wInA - 0.05, cam: (a) => {
       const whip = smoothstep01(win(a, blastA + 0.05, blastA + 0.5));
