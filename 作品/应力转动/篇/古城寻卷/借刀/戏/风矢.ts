@@ -1,5 +1,5 @@
 // 黄叛的风矢（弓前鼓风机虚影推着的箭，6-4-3a 风矢同款）：几段共用的箭尖位置和每一箭的故事秒。纯函数。
-// 第一箭（6-追兵落城 拉满 → 6-风矢借道 放）370 米射兵营里的李樱，箭速取 300 米/秒（飞 1.2 秒，够切跟箭、他抬眼、弹开三镜；
+// 第一箭（6-追兵落城 拉满 → 6-风矢借道 起转 1.4 秒后放）370 米射兵营东墙沿上的李樱，箭速取 300 米/秒（飞 1.2 秒，够切放箭、跟箭、他拔刀三镜；
 //   旧古城的满风 1000 米/秒 0.37 秒就到，看不清这一箭的过程）。
 import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
@@ -21,4 +21,4 @@ export const bowTip = (feet: V3, yaw: number, pitchDeg: number): V3 => {
 };
 
 /** 第一箭：放箭的故事秒、风扇种子（风扇在 6-追兵落城 化出，到放箭后 0.25 秒不再出风） */
-export const firstShot = { release: storyAt('6-风矢借道', 1.15), seed: 71, speed: 300 };
+export const firstShot = { release: storyAt('6-风矢借道', 1.4), seed: 71, speed: 300 };
