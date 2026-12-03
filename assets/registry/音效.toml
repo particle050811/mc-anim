@@ -7850,3 +7850,83 @@ id = "音效/item.shield.break"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/音效/item.shield.break.ogg）"
+
+[["asset"]]
+id = "音效/efn.dmc5_jc0"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.dmc5_jc0.ogg）"
+
+[["asset"]]
+id = "音效/efn.dmc5_jc1"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.dmc5_jc1.ogg）"
+
+[["asset"]]
+id = "音效/efn.dmc5_jc2"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.dmc5_jc2.ogg）"
+
+[["asset"]]
+id = "音效/efn.yamato_in"
+"category" = "音效"
+"source" = "提取:音效@3bb5a7849436"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/efn.yamato_in.ogg）"
+
+[["asset"]]
+id = "音效/item.armor.equip_iron.1"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.1.ogg）"
+
+[["asset"]]
+id = "音效/item.armor.equip_iron.2"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.2.ogg）"
+
+[["asset"]]
+id = "音效/item.armor.equip_iron.3"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.3.ogg）"
+
+[["asset"]]
+id = "音效/item.armor.equip_iron.4"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.4.ogg）"
+
+[["asset"]]
+id = "音效/item.armor.equip_iron.5"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.5.ogg）"
+
+[["asset"]]
+id = "音效/item.armor.equip_iron.6"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.6.ogg）"
