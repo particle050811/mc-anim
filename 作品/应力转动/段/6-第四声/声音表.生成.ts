@@ -616,12 +616,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "4b5d655f7b74"
     },
-    "音效/entity.player.attack.strong.3": {
-      "duration": 0.204,
-      "peakDb": 0.4,
-      "loudness": -70,
-      "sha": "829d8d2db757"
-    },
     "音效/entity.player.attack.strong.4": {
       "duration": 0.193333,
       "peakDb": 0.4,
