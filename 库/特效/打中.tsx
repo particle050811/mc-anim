@@ -1,7 +1,7 @@
 // 打中那一下的画（计划、时间、坐标见 打中计划.ts 文件头）：`<HitBursts plans sec cam />` 放进场景坐标（Z 朝上）的组里，和方块网格同一层。
 // 画三样：闪光、星芒、光晕、火星用 GlowQuads 一次画完（加色、测深度）；闪光和光晕再进一份夜幕泛光那一路（bloomLayer，画布里有 NightfallBloom 才有用）；
 //   碎屑方块一个 InstancedMesh（受光：FxLightPool 的灯照得到它们）；烟是原版 poof（VanillaParticles）。
-// 不在这里的：灯（hitBurstLights 交给画布里唯一的 FxLightPool）、扭曲（plan.shocks 交给 ShockDistortion）、反色帧（反色帧.tsx）、屏幕裂纹（屏幕裂纹.tsx）、震屏（plan.impacts 交给 shakeCam）。
+// 不在这里的：灯（hitBurstLights 交给画布里唯一的 FxLightPool）、扭曲（plan.shocks 交给 ShockDistortion）、反色帧（反色帧.tsx）、屏幕裂纹（屏幕裂纹叠层.tsx）、震屏（plan.impacts 交给 shakeCam）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
