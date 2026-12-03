@@ -2,6 +2,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import type { Cam } from '@engine/core/机位.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
+import type { Mouth } from '@库/角色/口型.ts';
 import type { BlockPos } from '../../../../地点/古城4x/布局/换算.ts';
 import type { SegKey } from '../时钟.ts';
 import type { BladeAim } from '../动作/姿势库.ts';
@@ -29,6 +30,8 @@ export type LiYingState = {
   afterimage?: boolean;
   /** 刀光拖尾的窗口（段内秒，给了就在这段时间里画） */
   trail?: readonly { start: number; end: number }[];
+  /** 没说台词时的嘴（呼气这类）；说台词时口型优先 */
+  mouth?: Mouth;
 };
 export type HuangPanState = { pose: FigurePose; /** 拉弓到几成（0～1，没给或 0 = 没拉；画面按 库/物品/弓.tsx 的 bowTextureFor 换贴图） */ bowPull?: number; hidden?: boolean; hurt?: boolean; afterimage?: boolean };
 export type LiuState = { pose: FigurePose; hidden?: boolean; hurt?: boolean; afterimage?: boolean; staffSide?: number };

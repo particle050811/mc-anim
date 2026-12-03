@@ -26,7 +26,7 @@ import { SculkSensor } from '@库/特效/幽匿感测体.tsx';
 import { ChestScreen, chestWindowOverLid } from '@库/界面/箱子界面.tsx';
 import { subtitleBoxTopPx } from '@engine/段/字幕框.ts';
 import { PonderCallout } from '@库/界面/思索.tsx';
-import { slotPos } from '@库/界面/箱子格子.ts';
+import { chestScreenSize, slotPos } from '@库/界面/箱子格子.ts';
 import { CHEST } from '@库/物品/箱子.tsx';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { HitBursts } from '@库/特效/打中.tsx';
@@ -109,7 +109,7 @@ const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
 const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
 
 const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
-  <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true)} />
+  <LiYingWithBlade mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true)} />
 );
 // 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
@@ -282,8 +282,13 @@ const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: numbe
   if (!ui || ui.visibility <= 0) return null;
   const lidTop = G4(ui.block[0] + 0.5, ui.block[1] + CHEST.lidOpenRimHeight, ui.block[2] + 0.5);
   // 开箱那句台词（「……不是保护。」「保护……找到了。」）说的时候窗口还开着：窗口底边不进字幕框
-  const win = chestWindowOverLid(lidTop, cam, ui.anchorX, width, height, subtitleBoxTopPx(height));
-  const s = win.s;
+  const bottom = subtitleBoxTopPx(height);
+  const lid = chestWindowOverLid(lidTop, cam, ui.anchorX, width, height, bottom);
+  const s = lid.s;
+  // 说明框（boxAbove）在窗口上头 12 格：镜头低、箱盖投得高，窗口贴着画顶时框出了画（看片丙 M10）。窗口往下挪到框整个在画里，字幕框那条下限照旧优先。
+  // 框高照 思索.tsx 的排版：上下内边距 3.5 + 3、每行 8.6 号字 × 行高 1.25、行间 1.5；画顶留白同窗口的 8
+  const calloutRoom = (8 + 12 + 6.5 + ui.callout.length * 8.6 * 1.25 + (ui.callout.length - 1) * 1.5) * s;
+  const win = { ...lid, y: Math.max(lid.y, Math.min(calloutRoom, bottom - (chestScreenSize.height + 8) * s)) };
   const [tx, ty] = slotPos(ui.tomeSlot);
   const lineStart: [number, number] = [win.x + (tx + 8) * s, win.y + (ty - 1) * s];
   return (
