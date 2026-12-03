@@ -2,7 +2,7 @@
 // 这里照 Steve 组件的写法把装备挂到各部件上（Steve 不收 attach，所以外面那层根矩阵 + EntityModel 在这里重写了一遍）。
 // 用户 11-10 定：史蒂夫要改绑骨骼、加关节，不再完全照原版（「连关节都没有，导致动作僵硬」）。两臂加肘、两腿加膝：
 //   四肢的方盒（连外层的袖子、裤子）从模型里拿掉，改由 弯肢（角色/弯肢.tsx）在各自的部件上画，穿在腿上的甲、靴子跟着弯，手里的东西跟前臂走；
-//   用户 12-01 定肘、膝连续地弯（不是折成两块），弯法见 角色/弯折.ts；
+//   用户 12-01 定肘、膝连续地弯（不是折成两块），弯法见 库/角色/弯折.ts；
 //   角度是 pose 的 elbowR / elbowL / kneeR / kneeL（度，约定见 角色/史蒂夫关节.ts），都是 0 时和原版一模一样；髋高换成认膝的 关节根矩阵。
 // 各件的出处见 物品/神灵金盔甲.tsx、物品/断曜流光.tsx、物品/晋升之环.tsx。姿势用 stevePose / steveLookAt，手里有剑时传 holdR: true。
 // 神灵金套和剑默认用旧版外观（用户 11-10 定「用旧版本的，新版本建模很丑」；两套的来历见 物品/装备外观.ts），新版留着，传 外观: '新版' 切回；晋升之环只有一套。
@@ -17,7 +17,7 @@ import { AscensionHalo } from '../物品/晋升之环.tsx';
 import { type ArmorMesh, type ApocalyptiumPiece, apocalyptiumFullSet, useApocalyptiumArmorMaterials } from '../物品/神灵金盔甲.tsx';
 import { defaultAppearance, type EquipAppearance } from '../物品/装备外观.ts';
 import { BendLimb, type BendLayer, boxTriangles } from './弯肢.tsx';
-import { type Triangle, vertexTableToTriangles } from './弯折.ts';
+import { type Triangle, vertexTableToTriangles } from '@库/角色/弯折.ts';
 import { type JointPose, joints, jointRootMatrix, meshSection } from './史蒂夫关节.ts';
 
 /** 腕的转轴过手里拿东西的那一点（部件坐标，像素）：ItemInHandLayer 的 (1/16, 2/16, −10/16) 格换到手臂部件里 */

@@ -5,14 +5,14 @@ import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.anvil.land";
 import sound1 from "asset:音效/block.deepslate.fall.1";
 import sound2 from "asset:音效/block.deepslate.fall.6";
-import sound3 from "asset:音效/block.deepslate_bricks.break.4";
-import sound4 from "asset:音效/block.deepslate_bricks.break.5";
+import sound3 from "asset:音效/block.deepslate_bricks.break.5";
+import sound4 from "asset:音效/block.deepslate_bricks.break.6";
 import sound5 from "asset:音效/block.stone.break.1";
 import sound6 from "asset:音效/block.tuff.break.1";
 import sound7 from "asset:音效/cataclysm.heavy_smash";
 import sound8 from "asset:音效/cataclysm.monstrosityland";
 import sound9 from "asset:音效/cataclysm.sword_stomp";
-import sound10 from "asset:音效/efn.whoosh_heavy_1";
+import sound10 from "asset:音效/efn.whoosh_heavy_4";
 import sound11 from "asset:音效/entity.generic.big_fall";
 import sound12 from "asset:音效/entity.lightning_bolt.thunder.1";
 import sound13 from "asset:音效/entity.player.attack.crit.3";
@@ -36,14 +36,14 @@ const soundUrl: SoundUrl = {
     "音效/block.anvil.land": sound0,
     "音效/block.deepslate.fall.1": sound1,
     "音效/block.deepslate.fall.6": sound2,
-    "音效/block.deepslate_bricks.break.4": sound3,
-    "音效/block.deepslate_bricks.break.5": sound4,
+    "音效/block.deepslate_bricks.break.5": sound3,
+    "音效/block.deepslate_bricks.break.6": sound4,
     "音效/block.stone.break.1": sound5,
     "音效/block.tuff.break.1": sound6,
     "音效/cataclysm.heavy_smash": sound7,
     "音效/cataclysm.monstrosityland": sound8,
     "音效/cataclysm.sword_stomp": sound9,
-    "音效/efn.whoosh_heavy_1": sound10,
+    "音效/efn.whoosh_heavy_4": sound10,
     "音效/entity.generic.big_fall": sound11,
     "音效/entity.lightning_bolt.thunder.1": sound12,
     "音效/entity.player.attack.crit.3": sound13,

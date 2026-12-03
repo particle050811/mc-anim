@@ -8,6 +8,8 @@ import type { BladeAim } from '../动作/姿势库.ts';
 import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
 import type { KnockbackPath } from '@库/特效/受击位移.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
+import type { WardenLayer } from '@库/生物/监守者骨架.ts';
+import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -43,6 +45,9 @@ export type WardenState = {
   lean?: number;
   heartbeatTicks?: number;
   hidden?: boolean;
+  /** 叠在原版动画上的姿势层（库/生物/监守者招式.ts 那些新动作给的）、原版动画放大几倍；动作帧用 监守者帧.ts 的 wardenStateOf 换过来 */
+  layer?: WardenLayer;
+  animGain?: WardenVanillaGain;
 };
 /** yaw 是实体朝向（同 监守者.tsx 的 entityYaw，= 面朝的 yaw + 180：恼鬼模型面朝 −Y） */
 export type VexState = { p: V3; yaw: number; charging: boolean; secSinceDeath?: number; hurt?: number; headPitch?: number };
@@ -105,6 +110,14 @@ export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3;
 export type HomingVolleyDef = { paths: readonly HomingPath[]; cuts?: readonly (CutShell | undefined)[] };
 /** 挨打飞出去的一路（库/特效/受击位移.ts 的 knockbackPath，时刻是段内动作秒）：画面按它画落地滑行的火星、扬尘、地上的擦痕；人在哪由戏自己按 path.at 摆 */
 export type KnockbackDef = { path: KnockbackPath; seed: number };
+/** 环境交互（库/特效/环境交互计划.ts）：碎格的坑、洞、飞溅并进全场那份崩碎计划，烟尘、裂纹贴花、扭曲、震屏画面接（环境.ts）。时刻是段内动作秒（steps 每一步各给），坐标场景坐标。
+ *  landing 重落地（strength 1 ≈ 几格高跳下来、2 ≈ 十几格砸下来；crater 再炸掉脚下一两格）；steps 疾跑踩地（每一步脚底、跑的方向；strong 强者每步压个带细裂纹的浅坑）；
+ *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
+export type EnvDef =
+  | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
+  | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; seed: number }
+  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number }
+  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
@@ -127,6 +140,7 @@ export type Beat = {
   shieldHits?: readonly ShieldHitDef[];
   homingMortars?: readonly HomingVolleyDef[];
   knockbacks?: readonly KnockbackDef[];
+  env?: readonly EnvDef[];
   shots: readonly ShotDef[];
   stops?: readonly HitStop[];
   hits?: readonly HitEvent[];
