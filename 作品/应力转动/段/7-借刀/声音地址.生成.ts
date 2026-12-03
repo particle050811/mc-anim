@@ -3,7 +3,7 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.wool.break.4";
-import sound1 from "asset:音效/efn.parry.4";
+import sound1 from "asset:音效/efn.parry.1";
 import sound2 from "asset:音效/efn.yamato_in";
 import sound3 from "asset:音效/entity.arrow.hit.3";
 import sound4 from "asset:音效/entity.arrow.shoot";
@@ -15,16 +15,16 @@ import sound9 from "asset:音效/entity.warden.hurt.2";
 import sound10 from "asset:音效/entity.warden.roar.1";
 import sound11 from "asset:音效/entity.warden.tendril_clicks.1";
 import sound12 from "asset:音效/entity.warden.tendril_clicks.5";
-import sound13 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound13 from "asset:音效/epicfight.entity.hit.blunt.2";
 import sound14 from "asset:音效/epicfight.entity.hit.clash";
 import sound15 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound16 from "asset:音效/item.trident.hit.1";
+import sound16 from "asset:音效/item.trident.hit.2";
 import sound17 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
     "音效/block.wool.break.4": sound0,
-    "音效/efn.parry.4": sound1,
+    "音效/efn.parry.1": sound1,
     "音效/efn.yamato_in": sound2,
     "音效/entity.arrow.hit.3": sound3,
     "音效/entity.arrow.shoot": sound4,
@@ -36,10 +36,10 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.roar.1": sound10,
     "音效/entity.warden.tendril_clicks.1": sound11,
     "音效/entity.warden.tendril_clicks.5": sound12,
-    "音效/epicfight.entity.hit.blunt.3": sound13,
+    "音效/epicfight.entity.hit.blunt.2": sound13,
     "音效/epicfight.entity.hit.clash": sound14,
     "音效/epicfight.entity.weapon.whoosh_sharp": sound15,
-    "音效/item.trident.hit.1": sound16,
+    "音效/item.trident.hit.2": sound16,
     "音效/item.trident.throw.2": sound17,
   },
   表: soundTable,

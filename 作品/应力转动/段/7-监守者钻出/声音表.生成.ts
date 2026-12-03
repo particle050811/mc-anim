@@ -4,11 +4,11 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/block.sculk_sensor.clicking_stop.5": {
-      "duration": 1.295875,
-      "peakDb": -16.4,
-      "loudness": -35.2,
-      "sha": "0c9fd5463340"
+    "音效/block.sculk_sensor.clicking_stop.4": {
+      "duration": 1.768896,
+      "peakDb": -19.3,
+      "loudness": -35.1,
+      "sha": "ee565be33545"
     },
     "音效/block.wool.break.1": {
       "duration": 0.203469,

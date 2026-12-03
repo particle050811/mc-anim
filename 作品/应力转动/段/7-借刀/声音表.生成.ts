@@ -4,11 +4,11 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/block.sculk_sensor.clicking_stop.5": {
-      "duration": 1.295875,
-      "peakDb": -16.4,
-      "loudness": -35.2,
-      "sha": "0c9fd5463340"
+    "音效/block.sculk_sensor.clicking_stop.4": {
+      "duration": 1.768896,
+      "peakDb": -19.3,
+      "loudness": -35.1,
+      "sha": "ee565be33545"
     },
     "音效/block.wool.break.1": {
       "duration": 0.203469,
@@ -28,11 +28,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "09d5879722c5"
     },
-    "音效/efn.parry.4": {
-      "duration": 0.853333,
+    "音效/efn.parry.1": {
+      "duration": 0.874667,
       "peakDb": 0.2,
-      "loudness": -7.2,
-      "sha": "a24049e0a859"
+      "loudness": -5.4,
+      "sha": "f05c2516737f"
     },
     "音效/efn.yamato_in": {
       "duration": 0.424521,
@@ -118,11 +118,11 @@ const soundTable: SoundTable = {
       "loudness": -24.9,
       "sha": "f568609506ab"
     },
-    "音效/epicfight.entity.hit.blunt.3": {
-      "duration": 0.611814,
-      "peakDb": -2.9,
-      "loudness": -18.6,
-      "sha": "1c409d53ee9e"
+    "音效/epicfight.entity.hit.blunt.2": {
+      "duration": 0.430454,
+      "peakDb": -1.8,
+      "loudness": -16.8,
+      "sha": "d57d23d186cb"
     },
     "音效/epicfight.entity.hit.clash": {
       "duration": 0.7978,
@@ -136,11 +136,11 @@ const soundTable: SoundTable = {
       "loudness": -11.3,
       "sha": "9e60e547474f"
     },
-    "音效/item.trident.hit.1": {
-      "duration": 0.489833,
-      "peakDb": -1,
-      "loudness": -21.3,
-      "sha": "588390abee8e"
+    "音效/item.trident.hit.2": {
+      "duration": 0.437,
+      "peakDb": 0,
+      "loudness": -21.8,
+      "sha": "49819c09493e"
     },
     "音效/item.trident.throw.2": {
       "duration": 1.464,

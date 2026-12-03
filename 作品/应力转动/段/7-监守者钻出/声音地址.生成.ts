@@ -2,7 +2,7 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/block.sculk_sensor.clicking_stop.5";
+import sound0 from "asset:音效/block.sculk_sensor.clicking_stop.4";
 import sound1 from "asset:音效/block.wool.break.1";
 import sound2 from "asset:音效/block.wool.break.3";
 import sound3 from "asset:音效/entity.warden.emerge";
@@ -16,7 +16,7 @@ import sound10 from "asset:音效/entity.warden.tendril_clicks.6";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/block.sculk_sensor.clicking_stop.5": sound0,
+    "音效/block.sculk_sensor.clicking_stop.4": sound0,
     "音效/block.wool.break.1": sound1,
     "音效/block.wool.break.3": sound2,
     "音效/entity.warden.emerge": sound3,
