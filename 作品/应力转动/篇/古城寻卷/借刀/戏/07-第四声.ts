@@ -66,7 +66,7 @@ const SHRIEK = IMPACT + sensorToShrieker / 20 - PIN_HOLD; // 动作秒
 const SHRIEKER_TOP = up(G4(SHRIEKERS.north[0] + 0.5, SHRIEKERS.north[1] + 0.5, SHRIEKERS.north[2] + 0.5), 0.3);
 
 // ---------- 钉：镜头追着箭飞（磕那一镜停完再走 KNOCK_TAIL 秒切过来） ----------
-const KNOCK_TAIL = 0.03; // 箭离刀一格再切：贴着刀口切过来满屏是刀光
+const KNOCK_TAIL = 0.07; // 箭离刀两三格再切：贴着刀口切过来满屏是刀光；0.03 时「钉」头 4 帧画左还留着磕的那道蓝刀弧（复看乙 L3）
 const arrowFlight = (a: number): V3 => lerpV(P, NAIL, clamp01((a - PARRY) / (IMPACT - PARRY))) as V3;
 // 箭的右手边（场景 y 朝北：往东飞时右手是南）
 const pinRight: V3 = norm3([outDir[1], -outDir[0], 0]);
