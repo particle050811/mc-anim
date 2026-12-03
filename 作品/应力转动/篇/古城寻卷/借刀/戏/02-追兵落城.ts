@@ -266,10 +266,11 @@ export const beat: Beat = {
       const a = G4(-710.2, -48.4, 236.4), b = G4(-714.9, -31.4, 239.4);
       return { pos: [lerp(a[0], b[0], west), lerp(a[1], b[1], west), lerp(a[2], b[2], up)], tgt: chestOf(p, 0.8), lens: 18 };
     } },
-    // 望：他眼前往西 370 米，兵营东墙沿上一个小小的人影，正回头望着这边（100 → 135 mm 慢推）
+    // 望：他眼前往西 370 米，兵营东墙沿上那个人影正回头望着这边（450 → 600 mm 慢推）。第一声尖啸的黑暗（原版尖啸完 90 刻才上）在这一镜第 14 帧就压上来、把人吞掉，
+    //   所以镜头放长到人占画面高一成多、那 14 帧里一眼认得出是他；100 mm 时人只有 32 像素高，上沿还横着一条 47 米外的幽匿檐口
     { name: '望', t0: shot.pov[0], t1: shot.pov[1], cam: (t) => {
       const k = smoothstep01(win(t, shot.pov[0], shot.pov[1]));
-      return { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: lerp(100, 135, k) };
+      return { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: lerp(450, 600, k) };
     } },
     // 拉弓：梁上他左前方（持弓那边）近景，咧嘴、搭箭、举弓拉满，弓前鼓风机化出来开始转
     { name: '拉弓', t0: shot.draw[0], t1: shot.draw[1], cam: (t) => {
