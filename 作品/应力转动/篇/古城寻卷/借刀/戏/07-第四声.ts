@@ -28,10 +28,10 @@ const s0 = storyAt(key, 0);
 
 // ---------- 站位（接 6-迫击炮 段尾） ----------
 const LI0 = onWool(b6.LI_END_CELL); // [-874, -51, 214]
-const LI_DOOR_CELL: BlockPos = [-876, -51, 212]; // 北墙门洞里那块（交接 handoffB2.liYing）
+const LI_DOOR_CELL: BlockPos = [-876, -51, 213]; // 北墙门洞口那块（交接 handoffB2.liYing 脚下的羊毛）
 const LI_DOOR = handoffB2.liYing;
 const HP_POST = b6.HP_POST_FEET;
-const HP_DOWN = g(-863.0, -51.0, 216.2); // 跳下垛柱落的地方（再退半步到交接站位）
+const HP_DOWN = g(-863.0, -51.0, 217.2); // 跳下垛柱落的地方（再退半步到交接站位）
 const LIU0 = b6.LIU_PLANT;
 
 // ---------- 风矢、磕、钉 ----------
@@ -125,7 +125,7 @@ const aimPitch = b6.windAim.pitch;
 const hpJump = timedSpline([
   { t: HP_JUMP, p: HP_POST },
   { t: HP_JUMP + 0.12, p: g(-861.3, -43.4, 214.7) },
-  { t: HP_JUMP + 0.22, p: g(-862.1, -44.4, 215.6) },
+  { t: HP_JUMP + 0.22, p: g(-862.2, -44.4, 216.0) },
   { t: HP_LAND, p: HP_DOWN },
 ]);
 const hpMove = moveTrack([{ t0: HP_JUMP, t1: HP_LAND, at: hpJump.at }, lineMove(HP_DOWN, handoffB2.huangPan, STEP_BACK, STEP_BACK + 0.3, 'inOut')]);

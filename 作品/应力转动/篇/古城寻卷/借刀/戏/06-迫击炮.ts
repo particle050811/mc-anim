@@ -140,7 +140,7 @@ const hpChest = (a: number) => up(hpLoc(a), 1.2);
 // ---------- 刘心忠 ----------
 const LIU_R0 = b5.liuRocket.at(b5.liuRocket.t1); // 6-拆恼鬼 炸自己落进场子的地方
 /** 第四声那只感测体东边两格多（交接 handoffB2 的站位往前半步；6-第四声 地裂时往后退回去） */
-export const LIU_PLANT = g(-865.3, -51.0, 218.35); // z 217 那格是 6-拆恼鬼 他踩的羊毛：站在它南边
+export const LIU_PLANT = g(-865.3, -51.0, 219.35); // 离第四声那只感测体 2.3 格
 // 落地以后往东挪几步、换个角度给黄叛张盾（冷却里，踩出来的动静只亮感测体）
 const LIU_CAST = g(-871.2, -51.0, 221.6);
 const liuWalk = lineMove(LIU_R0, LIU_CAST, 1.25, 1.8, 'inOut');
