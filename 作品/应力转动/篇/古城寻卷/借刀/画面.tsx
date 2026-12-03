@@ -53,6 +53,9 @@ import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
+import { darknessAt } from './黑暗.ts';
+import { DarknessEffect, darknessLighting } from '@库/特效/黑暗效果.tsx';
+import { FOG_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { allShieldFx, shieldFxAt } from './护盾.ts';
 import { boomFxAt } from './音爆.ts';
 import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
@@ -341,6 +344,8 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const shields = shieldFxAt(t);
   const shieldBursts = shields.flatMap((s) => s.plan.bursts);
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
+  const dark = darknessAt(t);
+  const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
   const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts)], width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
@@ -359,8 +364,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
         fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields)}
+        lightLevel={darkLight ? darkLight.light : 1}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
+        {dark && <DarknessEffect sec={dark.sec} durationSec={dark.durationSec} overlay={false} minFogDist={48} fogColor={FOG_4X.color} normalFogNear={FOG_4X.near} normalFogFar={FOG_4X.far} />}
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
         {fans.length > 0 && <BowFans t={t} fans={fans} />}
