@@ -28,12 +28,6 @@ const soundTable: SoundTable = {
       "loudness": -24.3,
       "sha": "fdf089a3962c"
     },
-    "音效/block.basalt.break.4": {
-      "duration": 0.501083,
-      "peakDb": -0.1,
-      "loudness": -24.6,
-      "sha": "022d077e9e15"
-    },
     "音效/block.basalt.break.5": {
       "duration": 0.508104,
       "peakDb": -0.5,
@@ -208,6 +202,12 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
     },
+    "音效/block.sculk_sensor.clicking_stop.3": {
+      "duration": 1.424104,
+      "peakDb": -16.6,
+      "loudness": -35.6,
+      "sha": "5f91031b56a7"
+    },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
       "peakDb": -2.5,
@@ -358,11 +358,11 @@ const soundTable: SoundTable = {
       "loudness": -20.4,
       "sha": "a810049c31bc"
     },
-    "音效/efn.parry.1": {
-      "duration": 0.874667,
-      "peakDb": 0.2,
-      "loudness": -5.4,
-      "sha": "f05c2516737f"
+    "音效/efn.parry.3": {
+      "duration": 1.173333,
+      "peakDb": 0.3,
+      "loudness": -9,
+      "sha": "98f632cab9df"
     },
     "音效/efn.parry.4": {
       "duration": 0.853333,
@@ -381,12 +381,6 @@ const soundTable: SoundTable = {
       "peakDb": -7.8,
       "loudness": -23.8,
       "sha": "1207a2cc64fa"
-    },
-    "音效/efn.whoosh_heavy_3": {
-      "duration": 0.8,
-      "peakDb": -7.9,
-      "loudness": -26,
-      "sha": "c280a0b86fdb"
     },
     "音效/efn.whoosh_heavy_4": {
       "duration": 1.3,
@@ -496,11 +490,11 @@ const soundTable: SoundTable = {
       "loudness": -25.5,
       "sha": "0c5191a18513"
     },
-    "音效/entity.player.attack.crit.2": {
-      "duration": 0.681333,
-      "peakDb": 0.8,
-      "loudness": -18,
-      "sha": "917fc4d35a36"
+    "音效/entity.player.attack.crit.1": {
+      "duration": 0.496,
+      "peakDb": 0.7,
+      "loudness": -14.8,
+      "sha": "835aa60c8353"
     },
     "音效/entity.player.attack.crit.3": {
       "duration": 0.490667,
@@ -514,17 +508,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "4b5d655f7b74"
     },
+    "音效/entity.player.attack.strong.2": {
+      "duration": 0.226667,
+      "peakDb": 0.5,
+      "loudness": -70,
+      "sha": "f814be39a285"
+    },
     "音效/entity.player.attack.strong.4": {
       "duration": 0.193333,
       "peakDb": 0.4,
       "loudness": -70,
       "sha": "d422289de1b1"
-    },
-    "音效/entity.player.attack.strong.5": {
-      "duration": 0.226667,
-      "peakDb": 0.7,
-      "loudness": -70,
-      "sha": "9734330f6a2c"
     },
     "音效/entity.player.attack.strong.6": {
       "duration": 0.181333,
@@ -670,6 +664,12 @@ const soundTable: SoundTable = {
       "loudness": -24.9,
       "sha": "f568609506ab"
     },
+    "音效/entity.zombie.attack_iron_door.1": {
+      "duration": 0.75,
+      "peakDb": 3.1,
+      "loudness": -11.8,
+      "sha": "58bf0e05478b"
+    },
     "音效/entity.zombie.attack_iron_door.3": {
       "duration": 0.75,
       "peakDb": 3.5,
@@ -687,6 +687,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.1,
       "loudness": -13.1,
       "sha": "5749ebe6f938"
+    },
+    "音效/epicfight.entity.hit.blade.3": {
+      "duration": 0.490794,
+      "peakDb": 0,
+      "loudness": -14,
+      "sha": "e5de9f51bf19"
     },
     "音效/epicfight.entity.hit.blunt.1": {
       "duration": 0.583855,
@@ -742,12 +748,6 @@ const soundTable: SoundTable = {
       "loudness": -15.8,
       "sha": "cdbb464dadc1"
     },
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": {
-      "duration": 0.771361,
-      "peakDb": 0.8,
-      "loudness": -16.7,
-      "sha": "6e59180d6555"
-    },
     "音效/irons_spellbooks.entity.dead_king.attack_slam": {
       "duration": 1.531451,
       "peakDb": 2.9,
@@ -771,12 +771,6 @@ const soundTable: SoundTable = {
       "peakDb": -1,
       "loudness": -21.3,
       "sha": "588390abee8e"
-    },
-    "音效/item.trident.hit.2": {
-      "duration": 0.437,
-      "peakDb": 0,
-      "loudness": -21.8,
-      "sha": "49819c09493e"
     },
     "音效/item.trident.throw.1": {
       "duration": 0.910667,

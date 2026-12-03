@@ -4,17 +4,23 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "音效/block.sculk_sensor.clicking_stop.3": {
+      "duration": 1.424104,
+      "peakDb": -16.6,
+      "loudness": -35.6,
+      "sha": "5f91031b56a7"
+    },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
       "peakDb": -2.5,
       "loudness": -15.1,
       "sha": "c4025e01c0cd"
     },
-    "音效/efn.parry.1": {
-      "duration": 0.874667,
+    "音效/efn.parry.4": {
+      "duration": 0.853333,
       "peakDb": 0.2,
-      "loudness": -5.4,
-      "sha": "f05c2516737f"
+      "loudness": -7.2,
+      "sha": "a24049e0a859"
     },
     "音效/entity.arrow.hit.3": {
       "duration": 0.890635,
@@ -94,11 +100,11 @@ const soundTable: SoundTable = {
       "loudness": -24.9,
       "sha": "f568609506ab"
     },
-    "音效/epicfight.entity.hit.blunt.1": {
-      "duration": 0.583855,
+    "音效/epicfight.entity.hit.blunt.3": {
+      "duration": 0.611814,
       "peakDb": -2.9,
-      "loudness": -18.5,
-      "sha": "fc5deda1b3fe"
+      "loudness": -18.6,
+      "sha": "1c409d53ee9e"
     },
     "音效/epicfight.entity.hit.clash": {
       "duration": 0.7978,
