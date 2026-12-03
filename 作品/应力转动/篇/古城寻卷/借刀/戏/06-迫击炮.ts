@@ -45,8 +45,8 @@ const HP_POST = 6.2;
 const LI_SET = 6.9; // 他落在门洞前那块羊毛上
 const A2_PARRY = 5.27; // 墙顶第二支箭，他一刀磕飞
 const FAN_ON = 6.6; // 风扇化出、开转
-/** 6-第四声 里放风矢的动作秒（那一段放箭前没有停顿，= 画面秒） */
-export const RELEASE_A7 = 1.64;
+/** 6-第四声 里放风矢的动作秒（那一段放箭前没有停顿，= 画面秒）：磕出去到钉进感测体留 0.2 秒（看片乙：钉那一镜要看得见箭） */
+export const RELEASE_A7 = 1.56;
 
 const stops: HitStop[] = [
   { t: CUT3, hold: fr(3) },
