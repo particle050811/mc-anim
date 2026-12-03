@@ -86,8 +86,8 @@ void main() {
 
 const viewport = new THREE.Vector4();
 
-/** items：这一帧要画的光片（场景坐标）；renderOrder 默认 30（在别的半透明东西后面画） */
-export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: number }> = ({ items, renderOrder = 30 }) => {
+/** items：这一帧要画的光片（场景坐标）；renderOrder 默认 30（在别的半透明东西后面画）；layer 默认 0（主画面），给夜幕泛光的层号就只进泛光那一路（夜幕刀光/共用.tsx 的 bloomLayer） */
+export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: number; layer?: number }> = ({ items, renderOrder = 30, layer = 0 }) => {
   const count = items.length;
   const cap = Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, count))));
   const { mesh, geo } = useMemo(() => {
@@ -133,6 +133,7 @@ export const GlowQuads: React.FC<{ items: readonly GlowItem[]; renderOrder?: num
     [geo, mesh],
   );
   mesh.renderOrder = renderOrder;
+  mesh.layers.set(layer);
   const a = geo.getAttribute('iA') as THREE.InstancedBufferAttribute;
   const b = geo.getAttribute('iB') as THREE.InstancedBufferAttribute;
   const color = geo.getAttribute('iColor') as THREE.InstancedBufferAttribute;

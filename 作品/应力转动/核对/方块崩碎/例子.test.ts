@@ -21,7 +21,7 @@ describe('核对-方块崩碎 的例子', () => {
       expect(pe.cells.length).toBeGreaterThan(3);
       expect(pe.debris.length).toBeGreaterThan(0);
     }
-    expect(plan.perEvent[2]!.debris.length).toBeLessThanOrEqual(80); // 隧道的格比 maxDebris 多，多出来的只出粒子
+    expect(plan.perEvent[2]!.debris.length).toBeLessThanOrEqual(500); // 锥默认最多 500 块大碎块，装不下的格只出碎渣和粒子
   });
   it('冲撞：大道中墙 x −904 那一列在 1.0 秒碎，墙两边不碎', () => {
     expect(cellBrokenAt(plan, [-904, -48, 210], 0.99)).toBe(false);

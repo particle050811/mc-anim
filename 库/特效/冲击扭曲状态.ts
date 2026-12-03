@@ -4,6 +4,7 @@
 //   m = 0、h = 半径：实心的球（中间整块放大、边上压紧）；m = 环半径 − h、h 变小：一圈环（环上折射最强，环里恢复）。球到环是 m、h 连续变过去的。
 //   中间放大 1/(1 − 4·amp/h) 倍，4·amp/h 到 1 画面就翻折。强度 1：球 amp = 0.065h（放大 1.35 倍、最多推 0.1h），环 0.09h（环上 1.56 倍），往里收的环 0.07h。
 // 坐标：场景坐标（Z 朝上，格）；时间：秒，和画面用的秒同一个钟；开始时刻留 1e-6 秒容差（帧时刻相减的浮点误差，命中那一帧要算进去）。
+// 亮边（rim）：古城黑底上光靠折射看不出球（暗的贴图挪一挪还是暗的），给了 rim 就在剖面外沿加一圈光（颜色 rimColor），跟着幅度一起褪；原片 6:47 那个透明球也有一圈亮边。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { clamp, clamp01, easeInQuad, easeOutCubic, lerp } from '../../engine/core/数学.ts';
 
@@ -32,10 +33,18 @@ export type Shock = {
   blurSec?: number;
   /** 往里收的环（蓄力时空气往里吸）：从 radius 缩到 radius × sphereFrac，用 ringSec，没有折射球那一下 */
   implode?: boolean;
+  /** 亮边亮度（加在画面数值上，0～1），默认 0 */
+  rim?: number;
+  /** 亮边颜色 sRGB 0～1，默认偏冷的白 */
+  rimColor?: readonly [number, number, number];
+  /** 画面上最多多大：跑满（radius）时半径最多占画面高的这个比例，镜头贴得太近就整个透镜按比例缩（不给不限）。
+   *  打中那一下用（打中计划.ts）：贴脸的镜头整屏都在透镜里，满屏色散 */
+  maxScreen?: number;
 };
 
-/** 这一刻的透镜（单位格）：m、h 是剖面中心离冲击中心多远、半宽；amp 是往外推的幅度（最大推 1.54 × amp）；blur、blurRadius 见 Shock.blur */
-export type ShockLens = { at: V3; m: number; h: number; amp: number; chroma: number; blur: number; blurRadius: number };
+/** 这一刻的透镜（单位格）：m、h 是剖面中心离冲击中心多远、半宽；amp 是往外推的幅度（最大推 1.54 × amp）；blur、blurRadius 见 Shock.blur；
+ *  radius、maxScreen 照抄 Shock（画面层按它封顶） */
+export type ShockLens = { at: V3; m: number; h: number; amp: number; chroma: number; blur: number; blurRadius: number; rim: readonly [number, number, number]; radius: number; maxScreen?: number };
 
 /** 三档默认（at、sec 由调用方给）：轻击、重击、爆炸 */
 export const shockPresets = {
@@ -56,6 +65,14 @@ export const shockRingSec = (s: Shock) => s.ringSec ?? clamp(0.1 + 0.03 * s.radi
 /** 这个冲击画到几秒为止（不含） */
 export const shockEndSec = (s: Shock) => s.sec + (s.implode ? 0 : (s.sphereSec ?? 2 / 60)) + shockRingSec(s);
 
+const RIM_COLOR = [0.85, 0.93, 1] as const;
+/** 亮边：rimColor × rim × k（k 是这一刻幅度占满幅的比例） */
+const rimOf = (s: Shock, k: number): readonly [number, number, number] => {
+  const r = (s.rim ?? 0) * k;
+  const c = s.rimColor ?? RIM_COLOR;
+  return [c[0] * r, c[1] * r, c[2] * r];
+};
+
 export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
   if (sec - s.sec < -START_EPS || sec >= shockEndSec(s)) return null;
   const tau = Math.max(0, sec - s.sec);
@@ -67,7 +84,8 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
     const u = tau / ringSec;
     const rho = lerp(s.radius, s.radius * sphereFrac, easeInQuad(u));
     const h = Math.max(1e-3, rho * 0.3);
-    return { at: s.at, m: rho - h, h, amp: strength * AMP_IMPLODE * h * Math.sin(Math.PI * u), chroma, blur: 0, blurRadius: 0 };
+    const k = Math.sin(Math.PI * u);
+    return { at: s.at, m: rho - h, h, amp: strength * AMP_IMPLODE * h * k, chroma, blur: 0, blurRadius: 0, rim: rimOf(s, k), radius: s.radius, maxScreen: s.maxScreen };
   }
   const blurSec = s.blurSec ?? 4 / 60;
   const blur = s.blur && tau < blurSec ? s.blur * (1 - tau / blurSec) ** 2 : 0;
@@ -77,14 +95,14 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
   if (tau < sphereSec) {
     // 折射球停着的这一下也往外鼓一点
     const rho = sphereRadius * lerp(0.8, 1, tau / sphereSec);
-    return { at: s.at, m: 0, h: rho, amp: strength * AMP_SPHERE * rho, chroma, blur, blurRadius };
+    return { at: s.at, m: 0, h: rho, amp: strength * AMP_SPHERE * rho, chroma, blur, blurRadius, rim: rimOf(s, 1), radius: s.radius, maxScreen: s.maxScreen };
   }
   const u = (tau - sphereSec) / ringSec;
   const rho = lerp(sphereRadius, s.radius, easeOutCubic(u));
   const h = Math.min(rho, lerp(sphereRadius, s.radius * (s.ringFrac ?? 0.18), easeOutCubic(clamp01(u * 2))));
   // 球变成环的头 1/3 里幅度比例从球的过渡到环的，接得上
   const k = lerp(AMP_SPHERE, AMP_RING, easeOutCubic(clamp01(u * 3)));
-  return { at: s.at, m: rho - h, h, amp: strength * k * h * (1 - u) ** 1.5, chroma, blur, blurRadius };
+  return { at: s.at, m: rho - h, h, amp: strength * k * h * (1 - u) ** 1.5, chroma, blur, blurRadius, rim: rimOf(s, (1 - u) ** 1.5), radius: s.radius, maxScreen: s.maxScreen };
 };
 
 /** 一串冲击在这一秒画得出的透镜 */
