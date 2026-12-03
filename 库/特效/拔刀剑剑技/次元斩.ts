@@ -179,7 +179,7 @@ export const jcLineGlows = (jc: JudgementCut, sec: number): GlowItem[] => {
         const w = 0.014 + 0.022 * flash;
         for (const sgn of [1, -1]) {
           const o = vScale(awayDir, gap * sgn);
-          out.push(...glowLine(vAdd(l.a, o), vAdd(l.b, o), w, sgn > 0 ? SA_COLORS.core : SA_COLORS.rim, a, 4, 0.2 + 0.12 * flash));
+          out.push(...glowLine(vAdd(l.a, o), vAdd(l.b, o), w, sgn > 0 ? SA_COLORS.core : SA_COLORS.rim, a, 4, 0.1 + 0.06 * flash));
         }
       }
     } else {
@@ -198,7 +198,7 @@ export const jcLineGlows = (jc: JudgementCut, sec: number): GlowItem[] => {
       const tb = sec - jcBlastSec(jc);
       if (tb >= 0 && tb < 0.25) {
         const flash = Math.exp(-tb / 0.06);
-        out.push(...glowLine(l.a, l.b, 0.012 + 0.04 * flash, SA_COLORS.core, (1 - tb / 0.25) * 0.9, 4, 0.35));
+        out.push(...glowLine(l.a, l.b, 0.01 + 0.02 * flash, SA_COLORS.core, (1 - tb / 0.25) * 0.9, 4, 0.12));
       }
     }
   }
