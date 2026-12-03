@@ -13,7 +13,7 @@ import { faceStride } from '../../../engine/voxel/真实方块表.ts';
 import type { BreakParticleSpec, BreakPlan, BreakWorld, DebrisPiece } from '../方块崩碎计划.ts';
 import type { FxLight } from '../动态光.tsx';
 import type { GlowItem, Rgb } from '../命中火花状态.ts';
-import type { CrescentFrame } from './斩击弧.ts';
+import type { CrescentFrame } from './斩击弧状态.ts';
 import { SA_COLORS, glowLine, rgbHex, rngFor, sparkGlows, unitOnSphere, type SparkBirth, vAdd, vAddScaled, vCross, vDot, vLen, vNorm, vRotate, vScale, vSub } from './共用.ts';
 
 export type Drive = {

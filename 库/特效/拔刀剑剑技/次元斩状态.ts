@@ -14,8 +14,8 @@ import type { FxLight } from '../动态光.tsx';
 import type { Shock } from '../冲击扭曲状态.ts';
 import type { GlowItem } from '../命中火花状态.ts';
 import { SA_COLORS, basisOf, glowLine, rgbHex, rngFor, sparkGlows, unitOnSphere, vAdd, vAddScaled, vCross, vDot, vLen, vNorm, vRotate, vScale, vSub, type SparkBirth } from './共用.ts';
-import { slashArcFrame, slashArcLines, type CrescentFrame, type SlashArc } from './斩击弧.ts';
-import type { Flare } from './闪光.ts';
+import { slashArcFrame, slashArcLines, type CrescentFrame, type SlashArc } from './斩击弧状态.ts';
+import type { Flare } from './闪光状态.ts';
 
 export type JudgementCut = {
   /** 收刀「咔」= 全部斩开的时刻 */

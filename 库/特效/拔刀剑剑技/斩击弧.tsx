@@ -1,4 +1,4 @@
-// 月牙刀光的画 `CrescentMeshes`：斩击弧、刀气、次元斩的风月牙都用它（样子见 斩击弧.ts 的 CrescentFrame），一帧所有月牙一个实例化网格、一次画完。
+// 月牙刀光的画 `CrescentMeshes`：斩击弧、刀气、次元斩的风月牙都用它（样子见 斩击弧状态.ts 的 CrescentFrame），一帧所有月牙一个实例化网格、一次画完。
 // 网格：弧向 128 段 × 径向 4 段的格子，顶点着色器按实例的环心、平面基、内外半径、弧尾弧头角把格子摆成两头尖的月牙（中间最宽 = band × 外半径）。
 // 片元：拔刀剑 slash.png 的横条纹（u 沿弧、v 沿半径，照 SlashEffectRenderer 的 uv：外沿 v = 1、内沿 1 − 0.1875，再加 scroll 滚动，贴图平铺）× 刀色当弧身，
 //   越近外沿、越近弧头越亮；外沿一道锐利白边（宽度占弧带 6%）。混合照模组 LIGHTNING_ADDITIVE：加在画面上（One, One，乘过透明度），不写深度、两面都画、不吃雾、不过色调映射。
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { png } from '../../../engine/model/贴图.ts';
 import slashPng from 'asset:贴图/特效/拔刀剑剑技/斩击环';
 import { bloomLayer } from '../夜幕刀光/共用.tsx';
-import type { CrescentFrame } from './斩击弧.ts';
+import type { CrescentFrame } from './斩击弧状态.ts';
 
 const SEG_A = 128;
 const SEG_S = 4;

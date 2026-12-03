@@ -1,4 +1,4 @@
-// 剑技闪光片 `Flares`（数据形状见 闪光.ts）：每种贴图一个实例化网格，一帧一次画完。
+// 剑技闪光片 `Flares`（数据形状见 闪光状态.ts）：每种贴图一个实例化网格，一帧一次画完。
 // 方片朝镜头：顶点着色器把中心（或两端）投到屏幕，按深度把格换成像素再撑开（同 光片.tsx 的做法，斜着的线也对），Line1 的长轴顺着两端在屏幕上的连线。
 // 贴图是夜幕的高清灰度图（不做 sRGB 解码，直接当画面数值）；颜色 × 贴图 × 透明度加在画面上（One, One，不改 alpha），测深度不写深度，不吃雾、不过色调映射。
 // 泛光：同一份实例在夜幕泛光那一层（bloomLayer）再画一遍，亮度 × 0.6，四芒星、爆开溢一圈光。接了对数深度。
@@ -10,7 +10,7 @@ import burstPng from 'asset:贴图/特效/夜幕剑技/Burst01';
 import haloPng from 'asset:贴图/特效/夜幕剑技/Halo';
 import linePng from 'asset:贴图/特效/夜幕剑技/Line1';
 import { bloomLayer } from '../夜幕刀光/共用.tsx';
-import type { Flare, FlareTex } from './闪光.ts';
+import type { Flare, FlareTex } from './闪光状态.ts';
 
 const SOURCES: Record<FlareTex, string> = { Star: starPng, Burst01: burstPng, Halo: haloPng, Line1: linePng };
 const texCache = new Map<FlareTex, THREE.DataTexture>();

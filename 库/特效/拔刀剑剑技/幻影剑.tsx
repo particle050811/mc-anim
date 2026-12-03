@@ -1,4 +1,4 @@
-// 幻影剑的画 `SummonedSwordMeshes`（每把剑这一刻的样子见 幻影剑.ts 的 swordStates）：拔刀剑 ss.obj 的 ss 组，缩放 0.0075，剑尖沿模型 +Z（指向 dir），绕剑身转 roll。
+// 幻影剑的画 `SummonedSwordMeshes`（每把剑这一刻的样子见 幻影剑状态.ts 的 swordStates）：拔刀剑 ss.obj 的 ss 组，缩放 0.0075，剑尖沿模型 +Z（指向 dir），绕剑身转 roll。
 // 一个实例化网格画全部剑。照 SummonedSwordRenderer：贴图纯白乘刀色、加在画面上（Luminous：SRC_ALPHA, ONE），不写深度、两面画、不吃雾；
 // 只画一层平色在古城黑底上发闷，这里剑身是透的深蓝（模组默认剑色 0x3333FF），按掠射角把轮廓提亮成天蓝、最边上发白（菲涅耳），像一把光凝成的剑。
 // 两面都画、加色：闭合的剑身每个像素前后两面各加一次，所以每面只给一半；再亮剑身就加成一根白针（12-03 望远看过）。泛光同一份实例在 bloomLayer 再画一遍（× 0.3）。
@@ -8,7 +8,7 @@ import { objGeometry, type ObjModel } from '../../../engine/model/OBJ网格.tsx'
 import raw from 'asset:模型/特效/拔刀剑剑技/幻影剑';
 import { bloomLayer } from '../夜幕刀光/共用.tsx';
 import { SA_COLORS } from './共用.ts';
-import type { SwordState } from './幻影剑.ts';
+import type { SwordState } from './幻影剑状态.ts';
 
 const MODEL = raw as unknown as ObjModel;
 const SCALE = 0.0075;

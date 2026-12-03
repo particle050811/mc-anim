@@ -1,18 +1,18 @@
 // 拔刀剑剑技的总表（纯模块）：一场戏把用到的剑技列成 SwordArt[]，swordArtFrame 按这一秒算出要画的全部东西（月牙、光片、闪光片、幻影剑、次元斩的球、屏幕碎裂）和灯；
 // 冲击扭曲（swordArtShocks）、碎方块（swordArtBreaks）、打中炸开这些时刻（swordArtEvents，给受击、镜头抖、音效对点）是不随帧变的表，画面挂一次。
 // 画在 剑技层.tsx（`SwordArtLayer`），灯并进画布的 FxLightPool。
-// 各招的参数、时序、出处见各自的文件：斩击弧.ts、刀气.ts、迅冲斩.ts、幻影剑.ts、次元斩.ts。坐标：场景坐标（格）；时间：秒，同一个钟。
+// 各招的参数、时序、出处见各自的文件：斩击弧状态.ts、刀气.ts、迅冲斩.ts、幻影剑状态.ts、次元斩状态.ts。坐标：场景坐标（格）；时间：秒，同一个钟。
 import type { V3 } from '../../../engine/core/坐标.ts';
 import type { BreakEvent } from '../方块崩碎计划.ts';
 import type { FxLight } from '../动态光.tsx';
 import type { Shock } from '../冲击扭曲状态.ts';
 import type { GlowItem } from '../命中火花状态.ts';
 import { driveCutGlows, driveCutLights, driveFrame, driveGlows, driveLights, type Drive, type DriveCut } from './刀气.ts';
-import { jcBlastSec, jcBreaks, jcCrescents, jcFlares, jcLights, jcLineGlows, jcShatterAt, jcShocks, jcSparks, jcSphereLayers, type JcShatter, type JcSphereLayer, type JudgementCut } from './次元斩.ts';
+import { jcBlastSec, jcBreaks, jcCrescents, jcFlares, jcLights, jcLineGlows, jcShatterAt, jcShocks, jcSparks, jcSphereLayers, type JcShatter, type JcSphereLayer, type JudgementCut } from './次元斩状态.ts';
 import { rapidArriveSec, rapidBurstCrescents, rapidBursts, rapidFlares, rapidLights, rapidLineGlows, rapidShocks, rapidSlashBreaks, rapidSparks, type RapidSlash } from './迅冲斩.ts';
-import { slashArcFrame, slashArcLights, slashArcLines, slashArcSparks, type CrescentFrame, type SlashArc } from './斩击弧.ts';
-import { swordFlares, swordGlows, swordLights, swordPlans, swordShocks, swordStates, type SummonedSwords, type SwordState } from './幻影剑.ts';
-import type { Flare } from './闪光.ts';
+import { slashArcFrame, slashArcLights, slashArcLines, slashArcSparks, type CrescentFrame, type SlashArc } from './斩击弧状态.ts';
+import { swordFlares, swordGlows, swordLights, swordPlans, swordShocks, swordStates, type SummonedSwords, type SwordState } from './幻影剑状态.ts';
+import type { Flare } from './闪光状态.ts';
 import { vAdd, vScale } from './共用.ts';
 
 export type SwordArt =

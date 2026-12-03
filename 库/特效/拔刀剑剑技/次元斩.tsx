@@ -1,10 +1,10 @@
-// 次元斩甲的球 `JcSphereMeshes`（每层的半径、透明度见 次元斩.ts 的 jcSphereLayers）：照 JudgementCutRenderer 的 renderOverridedReverseLuminous——
+// 次元斩甲的球 `JcSphereMeshes`（每层的半径、透明度见 次元斩状态.ts 的 jcSphereLayers）：照 JudgementCutRenderer 的 renderOverridedReverseLuminous——
 // 补色（SA_COLORS.jcSubtract）× 透明度从画面上减掉（REVERSE_SUBTRACT，dst − src），不写深度、两面都减（球里那块减两遍，和游戏里一样是整块压暗）。
 // 游戏里球边是硬的，这里按掠射角把边上 1/4 淡掉，边缘不起锯齿（「细腻」）。坐标：场景坐标。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { SA_COLORS } from './共用.ts';
-import type { JcSphereLayer } from './次元斩.ts';
+import type { JcSphereLayer } from './次元斩状态.ts';
 
 const VERT = /* glsl */ `
 #include <common>

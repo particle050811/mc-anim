@@ -11,8 +11,8 @@ import type { FxLight } from '../动态光.tsx';
 import type { Shock } from '../冲击扭曲状态.ts';
 import type { GlowItem } from '../命中火花状态.ts';
 import { SA_COLORS, basisOf, glowLine, rgbHex, rngFor, sparkGlows, unitOnSphere, vAdd, vAddScaled, vDist, vNorm, vScale, vSub, type SparkBirth } from './共用.ts';
-import type { Flare } from './闪光.ts';
-import type { CrescentFrame } from './斩击弧.ts';
+import type { Flare } from './闪光状态.ts';
+import type { CrescentFrame } from './斩击弧状态.ts';
 
 export type RapidSlash = {
   /** 起冲的时刻 */

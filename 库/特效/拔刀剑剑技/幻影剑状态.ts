@@ -10,7 +10,7 @@ import type { FxLight } from '../动态光.tsx';
 import type { Shock } from '../冲击扭曲状态.ts';
 import type { GlowItem } from '../命中火花状态.ts';
 import { SA_COLORS, easeOutBack, glowLine, rgbHex, rngFor, sparkGlows, unitOnSphere, vAdd, vAddScaled, vCross, vDist, vNorm, vScale, vSub, type SparkBirth } from './共用.ts';
-import type { Flare } from './闪光.ts';
+import type { Flare } from './闪光状态.ts';
 
 export type SummonedSwords = {
   /** 开始召唤（第一把出来）的时刻 */

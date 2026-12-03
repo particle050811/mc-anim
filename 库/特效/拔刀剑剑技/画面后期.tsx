@@ -1,4 +1,4 @@
-// 次元斩乙的画面后期 `SpaceShatter`（状态见 次元斩.ts 的 jcShatterAt）：屏幕空间里把球那块画面裂成碎片——照夜幕 SpaceBroken（space_broken.fsh：每块碎片各自缩放、偏移，
+// 次元斩乙的画面后期 `SpaceShatter`（状态见 次元斩状态.ts 的 jcShatterAt）：屏幕空间里把球那块画面裂成碎片——照夜幕 SpaceBroken（space_broken.fsh：每块碎片各自缩放、偏移，
 // 亮度 × (1.05 + 0.1·r)），碎片按球心投到屏幕上的圆里取泰森多边形（一个圆里五六块），每块按自己的种子往外推、转一点、明暗不一，缝里一道白青的亮线；
 // 散开时碎片推得更远、淡掉，露出原来的画面。反色：黑白高反差翻过来（原片 11:26.1 最重那一下：亮的变黑、暗的变白）。
 // 挂法：ThreeCanvas 里任意处（只用 useFrame），在泛光（2）、冲击扭曲（2.5）都画完、拷回画布以后（2.8）拷一份画布再画回去；没有碎裂、反色的帧什么都不做。
@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { sceneToThree } from '../../../engine/core/three换算.ts';
 import { SA_COLORS } from './共用.ts';
-import type { JcShatter } from './次元斩.ts';
+import type { JcShatter } from './次元斩状态.ts';
 
 const VS = /* glsl */ `
 varying vec2 vUv;
