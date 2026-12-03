@@ -119,6 +119,8 @@ type BreakLook = {
   fling?: { push?: number; spread?: number; lift?: number };
   shatter?: number;
   particles?: number;
+  /** 边缘按格抖几格（同 库/特效/方块崩碎计划.ts 的 jitter；不给照形状默认，胶囊 0.5）：窄沟抖大了中间也会漏格，一截一截的 */
+  jitter?: number;
 };
 /** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
  *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
