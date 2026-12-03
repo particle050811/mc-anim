@@ -79,6 +79,8 @@ export type HitEvent = {
   /** cleave：刀扫过去的方向（不给用 dir）、切面法线（不给取扫向和竖直的叉乘） */
   sweep?: V3;
   cutNormal?: V3;
+  /** parry：这一下招架闪光的大小倍数（默认 1 = 夜幕原版半边长 1.85） */
+  parryScale?: number;
   /** 只管这一下的打中画法（打击.ts 走 planHitBurst 的那几种认，不给照档、照种类）：反色帧序列（一帧一个）、屏幕裂纹留几秒、暗红碎块 */
   look?: { invertFrames?: readonly ('invert' | 'threshold')[]; cracksSec?: number; debris?: boolean };
 };
