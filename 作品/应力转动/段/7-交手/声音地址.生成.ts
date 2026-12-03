@@ -44,8 +44,8 @@ import sound38 from "asset:音效/efn.dmc5_jc0";
 import sound39 from "asset:音效/efn.dmc5_jc1";
 import sound40 from "asset:音效/efn.dmc5_jc2";
 import sound41 from "asset:音效/efn.parry.3";
-import sound42 from "asset:音效/efn.whoosh_heavy_3";
-import sound43 from "asset:音效/efn.whoosh_heavy_4";
+import sound42 from "asset:音效/efn.whoosh_heavy_1";
+import sound43 from "asset:音效/efn.whoosh_heavy_2";
 import sound44 from "asset:音效/efn.whoosh_light_2";
 import sound45 from "asset:音效/entity.creeper.hurt.2";
 import sound46 from "asset:音效/entity.firework_rocket.large_blast";
@@ -134,8 +134,8 @@ const soundUrl: SoundUrl = {
     "音效/efn.dmc5_jc1": sound39,
     "音效/efn.dmc5_jc2": sound40,
     "音效/efn.parry.3": sound41,
-    "音效/efn.whoosh_heavy_3": sound42,
-    "音效/efn.whoosh_heavy_4": sound43,
+    "音效/efn.whoosh_heavy_1": sound42,
+    "音效/efn.whoosh_heavy_2": sound43,
     "音效/efn.whoosh_light_2": sound44,
     "音效/entity.creeper.hurt.2": sound45,
     "音效/entity.firework_rocket.large_blast": sound46,
