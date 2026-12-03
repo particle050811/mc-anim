@@ -77,7 +77,7 @@ const lootLow = (p: FigurePose, w: number): FigurePose => ({
   legL: p.legL + 44 * w,
   kneeL: (p.kneeL ?? 0) + 70 * w,
 });
-// 古卷收进怀里：左手捂到胸口、头跟着低一点
+// 古卷收进怀里：左手捂到胸口，头从看箱子里抬起来（headPitch 正的是抬头）
 const tucked = (p: FigurePose, w: number): FigurePose => ({ ...p, armL: lerp(p.armL ?? 0, 70, w), armLRoll: lerp(p.armLRoll ?? 0, 40, w), elbowL: lerp(p.elbowL ?? 0, 110, w), headPitch: (p.headPitch ?? 0) + 18 * w });
 export const liYingAt = (a: number): LiYingState => {
   const p = move.at(a);
