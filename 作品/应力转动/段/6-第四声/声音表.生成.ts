@@ -22,6 +22,18 @@ const soundTable: SoundTable = {
       "loudness": -17.6,
       "sha": "f210f15abce8"
     },
+    "音效/block.amethyst_block.break.2": {
+      "duration": 1.282333,
+      "peakDb": -3.3,
+      "loudness": -30,
+      "sha": "d2ae7351b635"
+    },
+    "音效/block.amethyst_block.break.4": {
+      "duration": 1.170521,
+      "peakDb": -2.2,
+      "loudness": -29.4,
+      "sha": "b528f625d518"
+    },
     "音效/block.amethyst_block.hit.3": {
       "duration": 2.849729,
       "peakDb": -11.5,
@@ -177,6 +189,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.7,
       "loudness": -30.5,
       "sha": "8cf84def4798"
+    },
+    "音效/block.glass.break.2": {
+      "duration": 0.691497,
+      "peakDb": -1,
+      "loudness": -22.8,
+      "sha": "7288bb874add"
     },
     "音效/block.gravel.break.1": {
       "duration": 0.5,
@@ -448,6 +466,12 @@ const soundTable: SoundTable = {
       "loudness": -20.6,
       "sha": "3cbada2fb676"
     },
+    "音效/cataclysm.ignis_shield_break.1": {
+      "duration": 1.216104,
+      "peakDb": -1.9,
+      "loudness": -21.2,
+      "sha": "11674d7de7b3"
+    },
     "音效/cataclysm.monstrosityland": {
       "duration": 3.3161,
       "peakDb": 0.5,
@@ -688,6 +712,12 @@ const soundTable: SoundTable = {
       "loudness": -20.5,
       "sha": "e7bde881c60d"
     },
+    "音效/entity.warden.attack_impact.2": {
+      "duration": 1.067125,
+      "peakDb": 0.2,
+      "loudness": -23.2,
+      "sha": "dbc24cf14297"
+    },
     "音效/entity.warden.heartbeat.1": {
       "duration": 1.26225,
       "peakDb": -1.2,
@@ -796,11 +826,23 @@ const soundTable: SoundTable = {
       "loudness": -16.7,
       "sha": "6e59180d6555"
     },
+    "音效/irons_spellbooks.force_impact": {
+      "duration": 0.894694,
+      "peakDb": -8.4,
+      "loudness": -22.9,
+      "sha": "13d2bda18ea9"
+    },
     "音效/item.elytra.flying": {
       "duration": 10.220333,
       "peakDb": -12.3,
       "loudness": -24.9,
       "sha": "0f51f0fd6647"
+    },
+    "音效/item.shield.break": {
+      "duration": 0.388209,
+      "peakDb": -0.9,
+      "loudness": -70,
+      "sha": "5f6a07395aff"
     },
     "音效/item.trident.hit.1": {
       "duration": 0.489833,

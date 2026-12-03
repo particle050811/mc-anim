@@ -10,7 +10,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { BlockPos } from '../../../地点/古城4x/布局/换算.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
 import type { SceneSoundDef } from '@engine/段/窗口段.ts';
-import { bladeHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
+import { bladeHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldPunch, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
 import { cellMid, spots } from './地点.ts';
 import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, storyOf, type Placed } from './戏/全场.ts';
 import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } from './戏/类型.ts';
@@ -393,6 +393,9 @@ const overheadWhooshCues = (): Cue[] => {
 const takeoffCues = (): Cue[] =>
   segmentPlan.flatMap((seg) => (beats[seg.key as SegKey].takeoffs ?? []).map((k): Cue => ({ story: storyOf(seg.key as SegKey, k.t), asset: '', at: k.at, label: '起跳', tier: '重', takeoff: k.strength })));
 
+const shieldStrikes = () =>
+  segmentPlan.flatMap((seg) => (beats[seg.key as SegKey].shieldHits ?? []).map((h) => ({ story: storyOf(seg.key as SegKey, h.t), at: h.at, strength: h.strength, shatter: h.shatter === true })));
+
 // ---------- 黄叛弓前的鼓风机（风矢） ----------
 // 风扇起转到放箭、箭飞那一截原来一声都没有，只有放箭那一声弓响（听音 12-03：片 19～22.5 秒）。机械动力的风扇没有专属运转声，照它的声景转着的方块放
 // KINETIC（entity.minecart.inside），音高照它的 clamp(rpm/256 + 0.45, 0.85, 1) 从 0.85 升到 1；剧情上这是蓄力，响度按档手定：起转分三截，一截比一截高一点、响一点
@@ -584,6 +587,14 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     // 同一种打中 60 毫秒内接连几下（一刀三箭、一刀斩三只恼鬼）：后面几下只留本体那层（金属、刃切、入肉、肉击），撞、咔、冲击、低频、呼啸让第一下出，挤在一起只会发尖发糊
     const echo = ECHO_KINDS.has(h.kind) && allHits.some((g, j) => j !== i && g.kind === h.kind && h.story - g.story > 0 && h.story - g.story < 0.06);
     out.push(...(echo ? layers.filter((x) => ECHO_KEEP.some((k) => x.name?.endsWith(`-${k}`))) : layers));
+  });
+  // 护盾挨打记在戏的 shieldHits（裂纹、碎片在 护盾.ts 画），不进 hits，打中那一路配不到声：没碎的砸盾、碎的碎盾，力度同打中
+  shieldStrikes().forEach((s, i) => {
+    const p = place(scene, s.story);
+    if (!p || p.inSec > 0) return;
+    const d = dist(camPosAt(s.story), s.at);
+    const o: HitOptions = { strength: Math.min(1, Math.max(0.35, s.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${s.shatter ? '碎盾' : '砸盾'}${i}@${round3(s.story)}`, seed: 6000 + i, gainDb: SFX_TRIM_DB };
+    out.push(...(s.shatter ? shieldShatter(p.at, o) : shieldPunch(p.at, o)));
   });
   envImpacts.forEach((e, i) => {
     const p = place(scene, e.story);
