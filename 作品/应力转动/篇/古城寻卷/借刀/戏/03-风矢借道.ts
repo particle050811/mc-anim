@@ -27,6 +27,7 @@ import { fanSpinStart, hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts'
 import { pathBlast } from '@库/特效/追踪弹道.ts';
 import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
 import { firstShot } from './风矢.ts';
+import { DUST_LIT, fallingPuffs, PEBBLE } from './落灰.ts';
 import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HuangPanState, LiuState, LiYingState } from './类型.ts';
 import { hold, leap, sprint, styled, track } from './起-走位.ts';
 import { moverPose } from './起-姿势.ts';
@@ -201,6 +202,15 @@ const arrowsAt = (t: number): ArrowState[] => {
 };
 // 刘心忠火箭跳的炮：杖尖往脚边一发（追逐.ts 的 liuMortarPaths），起跳那一刻落地炸
 const mortarPaths = liuMortarPaths(0, 0, A3END);
+// 箭扎进垂岩以后，岩底那个洞一路往下落细灰、零星碎石（剧本「破顶后落灰」，复看甲 #14；那一下炸开的碎石是 breaks）
+const roofDust = (() => {
+  const s0 = storyAt(key, ceilingT);
+  const at = add3(ceilingHit, [0, 0, -0.4]);
+  return [
+    ...fallingPuffs({ sec: s0 + 0.06, at, spread: 1.1, spreadSec: 1.0, count: 30, speed: 2.2, size: 0.3, grow: 2.6, alpha: 0.5, life: 2.2, color: DUST_LIT, seed: 331 }),
+    ...fallingPuffs({ sec: s0 + 0.15, at, spread: 0.9, spreadSec: 0.8, count: 14, speed: 7, size: 0.08, stretch: 0.6, alpha: 1, life: 1.4, color: PEBBLE, seed: 332 }),
+  ];
+})();
 
 // 第五根石柱西南角那格（−800, −37, 226）的顶面（场景 z）；箭擦过它那一截（离放箭点的距离，箭下 0.5 米一查只在 80 米那一下 4 格内有实心）
 const PILLAR_TOP_Z = G4(0, -36, 0)[2];
@@ -317,7 +327,7 @@ export const beat: Beat = {
     } },
     // 破顶：垂岩底下东南边 4.6 米的半空（原来在屋里贴地仰拍 14 米外，平均亮度十几、箭是个小点，看片甲 #13），箭打着转从右下往左上飞进来扎进垂岩底面，
     //   火星、闪光照亮岩底，碎石往下落
-    // 接：爆炸环境：箭扎进垂岩以后洞顶一路落灰（碎石是那一下的 breaks）
+    // 箭扎进垂岩以后岩底往下落细灰、零星碎石（roofDust）
     { name: '破顶', t0: shot.roof[0], t1: shot.roof[1], cam: (t) => {
       const k = smoothstep01(win(t, shot.roof[0], ceilingT));
       return { pos: G4(-1092.4, -32.2, 199.2), tgt: lerpV(G4(-1093.0, -33.6, 196.0), G4(-1095.2, -31.6, 195.7), k) as V3, lens: 20 };
@@ -395,5 +405,6 @@ export const beat: Beat = {
   ] satisfies EnvDef[],
   // 声波环放大 3.6 倍（原版一格大，叫后 0.5 秒才 0.4 格，看片甲 #5）
   shrieks: [{ t: shriekT, shrieker: wallShrieker, warning: 2, ringScale: 3.6 }],
+  fx: () => ({ puffs: roofDust }),
   wool: [{ t: leapOff.t1 - 0.16, cell: outWool }],
 };
