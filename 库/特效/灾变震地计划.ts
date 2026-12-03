@@ -114,10 +114,35 @@ const buildHops = (data: DebrisData, center: V3, rand: () => number, boost: Quak
 };
 
 // ---------- 真挪 ----------
+// 整格：网格碎块.py 只给贴地薄片记 size，楼梯、半砖、幽匿感测体（侧面只有半张贴图）也记成整格；幽匿脉这类贴在方块面上的薄片，
+// 朝下那面按面心归到上面一格，成了只有一面的「整格」。真挪把它们当整格蹦、在原位画成整块，和网格里留下的面叠着闪（古城借刀 6-追兵落城 墙脚，12-03 查）。
+// 所以整格还要：每面都是整张贴图（图集里 16 像素一张）；不和邻格互相都有朝对方的面（两块整格不透明的方块挨着，朝对方的面游戏都剔掉了，
+// 两边都留着说明至少一边不挡：薄片、半格，两格都不算）。数据里没写图集尺寸（测试的假数据）就不比贴图大小
+const solidCache = new WeakMap<DebrisData, Set<QuakeCell>>();
+const faceStep: Record<string, V3> = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] };
+const opposite: Record<string, string> = { '+x': '-x', '-x': '+x', '+y': '-y', '-y': '+y', '+z': '-z', '-z': '+z' };
+export const solidCellsOf = (data: DebrisData): Set<QuakeCell> => {
+  let solid = solidCache.get(data);
+  if (solid) return solid;
+  const [aw, ah] = data.atlas;
+  const fullTile = (f: DebrisFace) => (!aw || Math.abs(f[2] - f[0]) >= (0.9 * 16) / aw) && (!ah || Math.abs(f[3] - f[1]) >= (0.9 * 16) / ah);
+  const at = new Map<string, QuakeCell>();
+  for (const c of data.cells) if (!c.size) at.set(c.p.join(','), c);
+  const neighbor = (c: QuakeCell, d: string) => at.get(c.p.map((v, i) => v + faceStep[d][i]).join(','));
+  solid = new Set();
+  for (const c of at.values()) {
+    if (!Object.values(c.faces).every(fullTile)) continue;
+    if (Object.keys(c.faces).some((d) => neighbor(c, d)?.faces[opposite[d]])) continue;
+    solid.add(c);
+  }
+  solidCache.set(data, solid);
+  return solid;
+};
 // 竖列：ground = 地面那一格（不高过地面一格的最高整格；墙是墙脚那格），top = 实心的顶（场景 z，数据外、只有薄片的列当无穷高），
-// open = 能蹦、能落：最高的整格就是 ground、不低于地面两格、上面没有薄片（幽匿脉、挂在墙上的东西）
+// open = 能蹦、能落：最高的整格就是 ground、不低于地面两格、上面没有不算整格的（薄片、楼梯半砖、挂在墙上的东西）
 type Column = { cells: QuakeCell[]; ground: QuakeCell | null; top: number; open: boolean };
 const columnsOf = (data: DebrisData, groundZ: number) => {
+  const solid = solidCellsOf(data);
   const byCol = new Map<string, QuakeCell[]>();
   for (const cell of data.cells) {
     const k = `${Math.floor(cell.p[0])},${Math.floor(cell.p[1])}`;
@@ -125,10 +150,10 @@ const columnsOf = (data: DebrisData, groundZ: number) => {
   }
   const cols = new Map<string, Column>();
   for (const [k, list] of byCol) {
-    const full = list.filter((c) => !c.size).sort((a, b) => b.p[2] - a.p[2]);
+    const full = list.filter((c) => solid.has(c)).sort((a, b) => b.p[2] - a.p[2]);
     const ground = full.find((c) => c.p[2] < groundZ + 1) ?? null;
     const highest = full[0];
-    const open = !!highest && highest === ground && highest.p[2] > groundZ - 2 && !list.some((c) => c.size && c.p[2] > highest.p[2]);
+    const open = !!highest && highest === ground && highest.p[2] > groundZ - 2 && !list.some((c) => !solid.has(c) && c.p[2] > highest.p[2]);
     cols.set(k, { cells: list, ground, top: highest ? highest.p[2] + 0.5 : Infinity, open });
   }
   return cols;
@@ -296,14 +321,19 @@ export const planQuake = (data: DebrisData, center: V3, seed: number, boost: Qua
   }
   return plan;
 };
-// 真挪时场景网格里要藏掉的格子（BlockMesh 的 hideBlocks，和组件同一套坐标）：蹦的每一块都由组件画（蹦之前在原位、落地后在新位置）
+// 真挪时场景网格里要藏掉的格子（BlockMesh 的 hideBlocks，和组件同一套坐标）：蹦的每一块都由组件画（蹦之前在原位、落地后在新位置）。
+// 按方块藏看的是「面心沿法向往里退 0.01 的那一点」在不在盒子里（engine/voxel/方块网格面.ts 的 innerPoint），盒子比格子每边只收 0.002
+// （同 方块崩碎计划.ts 的 mergeBoxes）：这格贴着格边的面也藏得掉，邻格的面（往外 0.01）落在外面。原来收 0.05，贴边的面一个都没藏，
+// 网格里的原方块和组件画的整块叠在一起闪（12-03 查）
 export const quakeHideBlocks = (data: DebrisData, center: V3, boost: QuakeBoost, seed = 8631): number[][] =>
-  (planQuake(data, center, seed, boost).displaced?.movers ?? []).map(({ cell: { p } }) => [p[0] - 0.45, p[1] - 0.45, p[2] - 0.45, p[0] + 0.45, p[1] + 0.45, p[2] + 0.45]);
+  (planQuake(data, center, seed, boost).displaced?.movers ?? []).map(({ cell: { p } }) => [p[0] - 0.498, p[1] - 0.498, p[2] - 0.498, p[0] + 0.498, p[1] + 0.498, p[2] + 0.498]);
 
 // 真挪：到第 T 刻为止的坑（坑底 + 四周还实心的那几面墙）。坑底贴图用这一列下面那格（没导出就用蹦走的那块），墙用邻格同一层那格；
-// 颜色压暗（坑底 0.45、坑壁 0.6，照游戏一格深的坑里环境光遮蔽的暗度），不然从上往下看和平地分不出来
+// 颜色压暗（坑底 0.45、坑壁 0.6，照游戏一格深的坑里环境光遮蔽的暗度），不然从上往下看和平地分不出来。
+// 数据里那格本来就有这一面（蹦走的方块没挡住它，网格里照画着）的不补，补了就是两张面叠在一起闪
 export const holeFaces = (d: Displaced, data: DebrisData, T: number): FaceBuffer => {
   const tint = tintsOf(data);
+  const solid = solidCellsOf(data);
   const dim = (f: DebrisFace, k: number) => [...f.slice(0, 4), ...f.slice(4, 7).map((v) => v * k)];
   const buf = newBuf();
   const key = (ix: number, iy: number) => `${ix},${iy}`;
@@ -321,13 +351,15 @@ export const holeFaces = (d: Displaced, data: DebrisData, T: number): FaceBuffer
     const [ix, iy] = m.col;
     if (heightAt(ix, iy) >= m.top) continue; // 又落进来一块，填平了
     const col = d.cols.get(key(ix, iy))!;
-    const sameLevel = (c: QuakeCell, z: number) => !c.size && Math.abs(c.p[2] - z) < 0.01;
-    const below = col.cells.find((c) => sameLevel(c, m.cell.p[2] - 1)) ?? m.cell;
-    face(buf, [ix + 0.5, iy + 0.5, m.top - 1.5], 0.5, '+z', dim(fullFaces(below.faces, tint)['+z'], 0.45), true);
+    const sameLevel = (c: QuakeCell, z: number) => solid.has(c) && Math.abs(c.p[2] - z) < 0.01;
+    const under = col.cells.find((c) => sameLevel(c, m.cell.p[2] - 1));
+    if (!under?.faces['+z']) face(buf, [ix + 0.5, iy + 0.5, m.top - 1.5], 0.5, '+z', dim(fullFaces((under ?? m.cell).faces, tint)['+z'], 0.45), true);
     for (const [dir, dx, dy] of sides) {
       if (heightAt(ix + dx, iy + dy) < m.top) continue; // 那边这一层也是空的（坑、更低的地面）
       const side = d.cols.get(key(ix + dx, iy + dy));
-      const src = side?.cells.find((c) => sameLevel(c, m.cell.p[2])) ?? side?.ground ?? m.cell;
+      const level = side?.cells.find((c) => sameLevel(c, m.cell.p[2]));
+      if (level?.faces[dir]) continue;
+      const src = level ?? side?.ground ?? m.cell;
       face(buf, [ix + dx + 0.5, iy + dy + 0.5, m.top - 0.5], 0.5, dir, dim(fullFaces(src.faces, tint)[dir], 0.6), true);
     }
   }
