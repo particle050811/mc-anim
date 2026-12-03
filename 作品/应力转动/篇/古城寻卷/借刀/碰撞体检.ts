@@ -139,7 +139,8 @@ const sampleFrame = (key: SegKey, frame: number): AuditFrame => {
     const st = of(a);
     if (st.hidden) continue;
     const standing = st.pose.ground !== 0 && !airborne((x) => (of(x).hidden ? NaN : of(x).pose.loc[2]!), 1.5);
-    actors.push(figureActor(who, st.pose, standing));
+    // 借刀里两个追兵都画成弯膝（画面.tsx 给 jointed），腿按两节算
+    actors.push(figureActor(who, st.pose, standing, { shins: true }));
   }
   const w = beat.warden?.(a);
   if (w && !w.hidden) {
