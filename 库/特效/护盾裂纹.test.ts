@@ -61,4 +61,21 @@ describe('护盾裂纹', () => {
     expect(light.shatterSec).toBeNull();
     expect(light.cracks.length).toBeGreaterThan(6);
   });
+  it('只管一处的选项：不给照旧（碎那一下封顶重档、不反色不裂屏）；look.uncapped 照强度进终结档，shards.fine 切得更碎、拼起来还是原来的护盾', () => {
+    const fist = { sec: 1, at: frame.at, kind: 'fist' as const, dir: [-1, 0, 0] as [number, number, number], strength: 2.8, shatter: true };
+    const plain = planShieldDamage(frame, [fist], { seed: 3 });
+    expect(plain.bursts[0]!.tier).toBe('heavy');
+    expect(plain.bursts[0]!.invert).toBeUndefined();
+    expect(plain.bursts[0]!.cracks).toBeUndefined();
+    expect(plain.shardGlow).toBe(0);
+    const fin = planShieldDamage(frame, [{ ...fist, look: { uncapped: true, invertFrames: ['invert', 'threshold'], cracks: false }, shards: { fine: 2.2, speed: 1.5, glow: 1 } }], { seed: 3 });
+    expect(fin.bursts[0]!.tier).toBe('finisher');
+    expect(fin.bursts[0]!.invert?.frames).toEqual(['invert', 'threshold']);
+    expect(fin.bursts[0]!.cracks).toBeUndefined();
+    expect(fin.shardGlow).toBe(1);
+    expect(fin.shards.length).toBeGreaterThan(plain.shards.length * 3);
+    // 切得碎时薄板边上不到 0.02 像素² 的碎渣扔掉，少一点点
+    const total = fin.shards.reduce((s, sh) => s + sh.pieces.reduce((t, p) => t + area(p.pts), 0), 0);
+    expect(Math.abs(total - shieldArea)).toBeLessThan(0.3);
+  });
 });

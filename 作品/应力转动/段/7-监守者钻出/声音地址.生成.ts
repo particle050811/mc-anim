@@ -4,7 +4,7 @@ import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.sculk_sensor.clicking_stop.1";
 import sound1 from "asset:音效/block.wool.break.1";
-import sound2 from "asset:音效/block.wool.break.3";
+import sound2 from "asset:音效/block.wool.break.2";
 import sound3 from "asset:音效/entity.warden.emerge";
 import sound4 from "asset:音效/entity.warden.heartbeat.1";
 import sound5 from "asset:音效/entity.warden.heartbeat.3";
@@ -18,7 +18,7 @@ const soundUrl: SoundUrl = {
   urls: {
     "音效/block.sculk_sensor.clicking_stop.1": sound0,
     "音效/block.wool.break.1": sound1,
-    "音效/block.wool.break.3": sound2,
+    "音效/block.wool.break.2": sound2,
     "音效/entity.warden.emerge": sound3,
     "音效/entity.warden.heartbeat.1": sound4,
     "音效/entity.warden.heartbeat.3": sound5,

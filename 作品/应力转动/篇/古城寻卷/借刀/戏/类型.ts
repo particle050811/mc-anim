@@ -2,6 +2,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import type { Cam } from '@engine/core/机位.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
+import type { Mouth } from '@库/角色/口型.ts';
 import type { BlockPos } from '../../../../地点/古城4x/布局/换算.ts';
 import type { SegKey } from '../时钟.ts';
 import type { BladeAim } from '../动作/姿势库.ts';
@@ -14,6 +15,7 @@ import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Puff } from '@库/特效/烟尘计划.ts';
+import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -33,6 +35,8 @@ export type LiYingState = {
   afterimage?: boolean;
   /** 刀光拖尾的窗口（段内秒，给了就在这段时间里画） */
   trail?: readonly { start: number; end: number }[];
+  /** 没说台词时的嘴（呼气这类）；说台词时口型优先 */
+  mouth?: Mouth;
 };
 export type HuangPanState = { pose: FigurePose; /** 拉弓到几成（0～1，没给或 0 = 没拉；画面按 库/物品/弓.tsx 的 bowTextureFor 换贴图） */ bowPull?: number; hidden?: boolean; hurt?: boolean; afterimage?: boolean };
 export type LiuState = { pose: FigurePose; hidden?: boolean; hurt?: boolean; afterimage?: boolean; staffSide?: number };
@@ -86,14 +90,35 @@ export type HitEvent = {
   /** parry：这一下招架闪光的大小倍数（默认 1 = 夜幕原版半边长 1.85） */
   parryScale?: number;
   /** 只管这一下的打中画法（打击.ts 走 planHitBurst 的那几种认，不给照档、照种类）：反色帧序列（一帧一个）、屏幕裂纹留几秒、暗红碎块 */
-  look?: { invertFrames?: readonly ('invert' | 'threshold')[]; cracksSec?: number; debris?: boolean };
+  look?: {
+    invertFrames?: readonly ('invert' | 'threshold')[];
+    cracksSec?: number;
+    debris?: boolean;
+    /** 这一下的灯：亮度倍数、照多远、褪多快（同 打中计划.ts） */
+    light?: { scale?: number; distance?: number; decaySec?: number };
+    /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */
+    smoke?: boolean;
+    /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
+    ring?: { radius?: number; rim?: number };
+  };
 };
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
 /** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
-type BreakLook = { maxDebris?: number };
+type BreakLook = {
+  maxDebris?: number;
+  /** 小碎渣几块、碎块初速度（格/秒）、大碎块落地多快再碎成渣、原版破坏粒子最多几颗，同 库/特效/方块崩碎计划.ts 的 chips、push、spread、lift、shatter、maxParticles；
+   *  不给照各形状默认。碎渣、破坏粒子糊住主体的那一下给小一点（7-碎盾 肩撞断墙、撞断亭子柱子） */
+  chips?: number;
+  fling?: { push?: number; spread?: number; lift?: number };
+  shatter?: number;
+  particles?: number;
+};
+/** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
+ *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
+export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number };
 export type BreakDef = BreakLook &
   (
     | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }
@@ -118,9 +143,9 @@ export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringSc
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘。
  *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number; sparkSpan?: readonly [number, number]; dustSpan?: readonly [number, number] };
-/** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎）。
+/** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
-export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean };
+export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;
 /** 一轮追踪迫击炮（库/特效/追踪弹道.ts 的 homingVolley / flyHoming 算好的弹道，劈开的给 cutShell）：时刻是段内动作秒，炮弹按动作秒飞。
  *  炸开那一下戏里另记成 kind: 'explosion' 的打中（homingMortarBlasts 给位置、时刻），爆炸的火光、烟、碎块走打中那条线（按故事秒，打击停顿里照炸） */
 export type HomingVolleyDef = { paths: readonly HomingPath[]; cuts?: readonly (CutShell | undefined)[] };
@@ -133,8 +158,10 @@ export type KnockbackDef = { path: KnockbackPath; seed: number; sparksPerMeter?:
 export type EnvDef =
   | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
   | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
-  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number }
-  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
+  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean }
+  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number }
+  /** 气浪贴地往外推（吼声、音爆擦地）：at 地面上那一点、dir 往哪推（水平）；只扬尘、吹起碎渣，不碎方块、不留裂纹，不配声音（声音跟着吼、音爆走） */
+  | { kind: 'gust'; t: number; at: V3; dir: V3; strength?: number; seed: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
@@ -170,8 +197,9 @@ export type Beat = {
   bowFans?: (t: number) => readonly BowFanSpec[];
   /** 这段里放下的羊毛（羊毛条目：[x, 站立面 y, z]） */
   wool?: readonly { t: number; cell: BlockPos }[];
-  /** 这段里拆掉的羊毛（羊毛罩炸开） */
-  woolGone?: readonly { t: number; cell: BlockPos }[];
+  /** 这段里拆掉的羊毛（羊毛罩炸开、强者撞碎）。look 只管这一刻这几格的碎法（方块崩碎的 push、spread、lift、dust；不给照爆炸球的默认）：
+   *  身子撞碎、地里拱飞的给小一点，碎块不朝镜头崩、尘不冒一大团（7-监守者钻出 拱飞那块） */
+  woolGone?: readonly { t: number; cell: BlockPos; look?: WoolBreakLook }[];
   chests?: readonly { chestId: number; open: number; close?: number }[];
   lines?: readonly LineCue[];
   hud?: (t: number) => HudState;

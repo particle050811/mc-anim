@@ -16,7 +16,7 @@ export const allShieldFx: readonly ShieldFx[] = segmentPlan.flatMap((s, i) => {
   if (!hits.length) return [];
   const frame = beat.shield?.(hits[0]!.t);
   if (!frame) throw new Error(`段 ${s.key} 记了打护盾，第一下（${hits[0]!.t} 秒）时没有护盾`);
-  const placed = hits.map((h) => ({ sec: storyOf(s.key, h.t), at: h.at, kind: h.kind, dir: h.dir, strength: h.strength, shatter: h.shatter }));
+  const placed = hits.map((h) => ({ sec: storyOf(s.key, h.t), at: h.at, kind: h.kind, dir: h.dir, strength: h.strength, shatter: h.shatter, look: h.look, shards: h.shards }));
   const plan = planShieldDamage({ at: frame.at, dir: frame.dir }, placed, { seed: 4100 + i * 13, ground: groundUnder(frame.at, [0, 0, 0]) });
   const start = placed[0]!.sec;
   const end = plan.shatterSec !== null ? plan.shatterSec + SHARD_SEC : Math.max(...placed.map((h) => h.sec)) + 60;

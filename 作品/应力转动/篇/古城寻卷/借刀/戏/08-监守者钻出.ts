@@ -191,7 +191,7 @@ export const liYingAt = (a: number): LiYingState => {
 // ---------- 镜头 ----------
 const head = (feet: V3, h = 1.62) => add3(feet, [0, 0, h]);
 // 两个追兵和它连成一条斜线（东北—西南），机位都放在线的东南侧（北墙当背景），不跳轴
-const se: V3 = flat([1, -1, 0]);
+const zuanDir: V3 = flat([0.643, -0.766, 0]); // 「钻」机位：东南再往南偏 5°
 const hpFwd = forwardOf(hpYaw), hpRight = rightOf(hpYaw);
 const liuFwd = forwardOf(liuYaw), liuRight = rightOf(liuYaw);
 const liFwd = forwardOf(liYaw), liRight = rightOf(liYaw);
@@ -199,11 +199,13 @@ const toHp = flat([HP[0] - W[0], HP[1] - W[1], 0]);
 const sideOfPair: V3 = [toHp[1], -toHp[0], 0]; // 两颗头连线的东南侧
 const pairMid = (a: number) => lerpV(wardenHeadAt(a), head(HP), 0.5) as V3;
 
-// 承组在 6-拆恼鬼、6-迫击炮 铺的羊毛挡在它（他）后来走的路上：强者不绕方块、直接撞碎（用户 12-01），身子第一次碰上那一帧（anim verify collide 报的头一帧，往前半帧）拆掉，
-// 羊毛整块飞出去（崩碎.ts 的 woolBreakPlans）
+// 承组在 6-拆恼鬼 铺在钻出点两边的两块羊毛，强者不绕方块、直接撞碎（用户 12-01），羊毛整块飞出去（崩碎.ts 的 woolBreakPlans）：
+// 东南那块 [−863, −51, 218] 头顶破土那一下（钻出动画 0.8 秒，两个追兵一激灵的同一刻）被拱飞：从钻出点往外、往上翻，碎块慢、尘少（照爆炸球的默认会朝镜头崩、冒一大团尘把黄叛盖住）。
+// 它离贴地的「钻」机位 2 米、比机位高，原来等到嗅的时候右臂压上才碎，整整两秒挡住画右四成、黄叛整镜看不见（看片丙 S1）。
+// 西边那块照旧站起来左臂扫上（anim verify collide 报的头一帧，往前半帧），往西扫开：照爆炸球的默认 22 格/秒崩，碎块飞进下一镜黄叛的脸前
 const smashedWool = [
-  { t: 219.5 / 60, cell: [-866, -51, 217] as BlockPos }, // 站起来左臂扫上 6-拆恼鬼 那块
-  { t: 318.5 / 60, cell: [-863, -51, 218] as BlockPos }, // 嗅的时候右臂压上 6-拆恼鬼 那块
+  { t: flinchA, cell: [-863, -51, 218] as BlockPos, look: { from: add3(W, [0, 0, -0.6]), push: 2.5, spread: 1.5, lift: 6.5, dust: 0.15 } },
+  { t: 219.5 / 60, cell: [-866, -51, 217] as BlockPos, look: { from: add3(W, [0, 0, 0.4]), push: 4, spread: 1, lift: 1.2, dust: 0.15 } },
 ];
 
 export const beat: Beat = {
@@ -213,16 +215,20 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   woolGone: smashedWool,
-  crumbs: [{ t: emergeA, at: W, durationSec: crumbsEnd - emergeA }],
+  // 钻出的碎屑原版颜色 0.6、不受光，暗场里看不见（看片丙 S1「钻出的碎屑也看不见」）：提到 1
+  crumbs: [{ t: emergeA, at: W, durationSec: crumbsEnd - emergeA, shade: 1 }],
   shots: [
-    // 钻：贴地，两个追兵的腿一左一右框着中间那块地，手、触须、头一点点拱出来（接：监守者：钻出时触须一闪一闪的光、胸口心跳光照亮碎屑）
-    { name: '钻', t0: 0, t1: CUT, cam: dollyShot(0, CUT, { pos: add3(W, add3(scale3(se, 3.9), [0, 0, 0.42])), tgt: add3(W, [0, 0, 0.55]), lens: 17 }, { pos: add3(W, add3(scale3(se, 3.4), [0, 0, 0.36])), tgt: add3(W, [0, 0, 1.15]), lens: 18 }) },
+    // 钻：低机位（离地 1 米），两个追兵一左一右框着中间那块地，手、触须、头一点点拱出来（接：监守者：钻出时触须一闪一闪的光、胸口心跳光照亮碎屑）。
+    // 画右前景那块羊毛头顶破土那一下被拱飞（见 smashedWool）。机位原来离地 0.42 米、比羊毛顶低，头两帧（接 6-第四声 的切点）羊毛占画右四成、黄叛整个挡在后头
+    // （看片乙 14、丙 S1）：抬到 1 米、往南偏 5°、退 0.4 米，羊毛矮到画面一成多，黄叛上半身露在它右边。
+    // 试过换到正南拍不挡羊毛：刘心忠背对镜头占掉画左三成，又和下一镜同一个方向，跳切
+    { name: '钻', t0: 0, t1: CUT, cam: dollyShot(0, CUT, { pos: add3(W, add3(scale3(zuanDir, 4.3), [0, 0, 1.0])), tgt: add3(W, [0, 0, 0.7]), lens: 17 }, { pos: add3(W, add3(scale3(zuanDir, 3.8), [0, 0, 0.9])), tgt: add3(W, [0, 0, 1.2]), lens: 18 }) },
     // 站起：正南贴地大广角仰拍，它撑着地站起来，刘心忠在左前景、黄叛在右后，它比两人高出一截（接：监守者：站直时抖掉身上的幽匿碎屑）
     { name: '站起', t0: CUT, t1: STAND, cam: dollyShot(CUT, STAND, { pos: G4(-864.6, -50.72, 222.5), tgt: add3(W, [0, 0, 1.4]), lens: 15 }, { pos: G4(-864.7, -50.78, 222.7), tgt: add3(W, [0, 0, 2.3]), lens: 15 }) },
-    // 僵 1：黄叛左前方近景，弓在手里抖，眼睛往上盯着它的头
-    { name: '黄叛', t0: STAND, t1: 4.02, cam: dollyShot(STAND, 4.02, { pos: add3(head(HP, 1.55), add3(scale3(hpFwd, 1.25), scale3(hpRight, -0.75))), tgt: head(HP, 1.6), lens: 30 }, { pos: add3(head(HP, 1.55), add3(scale3(hpFwd, 1.15), scale3(hpRight, -0.72))), tgt: head(HP, 1.62), lens: 32 }) },
-    // 僵 2：刘心忠右前方近景，杖头在抖
-    { name: '刘心忠', t0: 4.02, t1: 4.5, cam: dollyShot(4.02, 4.5, { pos: add3(head(LIU, 1.5), add3(scale3(liuFwd, 1.3), scale3(liuRight, 0.8))), tgt: head(LIU, 1.55), lens: 30 }, { pos: add3(head(LIU, 1.5), add3(scale3(liuFwd, 1.2), scale3(liuRight, 0.76))), tgt: head(LIU, 1.57), lens: 32 }) },
+    // 僵 1：黄叛左前方近景，弓在手里抖，眼睛往上盯着它的头。退到 1.8 米、24 毫米、看点压低，垂在左手的弓框得进来（原来 1.25 米、30 毫米，弓不在画里，看片丙 M8）
+    { name: '黄叛', t0: STAND, t1: 4.02, cam: dollyShot(STAND, 4.02, { pos: add3(head(HP, 1.42), add3(scale3(hpFwd, 1.55), scale3(hpRight, -0.95))), tgt: head(HP, 1.3), lens: 24 }, { pos: add3(head(HP, 1.42), add3(scale3(hpFwd, 1.45), scale3(hpRight, -0.9))), tgt: head(HP, 1.33), lens: 25 }) },
+    // 僵 2：刘心忠右前方近景，杖头在抖。退到 2.2 米、22 毫米、看点抬到杖头和脸中间，右手攥着的杖连杖头（握点上 1.5 格）框得进来（同上）
+    { name: '刘心忠', t0: 4.02, t1: 4.5, cam: dollyShot(4.02, 4.5, { pos: add3(head(LIU, 1.55), add3(scale3(liuFwd, 1.85), scale3(liuRight, 1.15))), tgt: head(LIU, 1.8), lens: 22 }, { pos: add3(head(LIU, 1.55), add3(scale3(liuFwd, 1.75), scale3(liuRight, 1.1))), tgt: head(LIU, 1.82), lens: 23 }) },
     // 僵 3：李樱正面偏右，站在羊毛上一动不动，肩是松的
     { name: '李樱', t0: 4.5, t1: 5.0, cam: dollyShot(4.5, 5.0, { pos: add3(head(LI, 1.45), add3(scale3(liFwd, 1.7), scale3(liRight, 0.6))), tgt: head(LI, 1.4), lens: 28 }, { pos: add3(head(LI, 1.45), add3(scale3(liFwd, 1.55), scale3(liRight, 0.58))), tgt: head(LI, 1.45), lens: 30 }) },
     // 嗅：两颗头的侧面，它弯腰把脸凑到黄叛脸前，黄叛往后仰、憋着气（接：监守者：嗅，凑到脸前一下一下地嗅、触须抽动）

@@ -2,6 +2,7 @@
 // 碎格的事件（breaks）交给 崩碎.ts 并进崩碎计划；烟尘、裂纹贴花、扭曲、震屏画面按故事秒接（同打中：打击停顿里照走）。纯函数。
 import { shockEndSec, type Shock } from '@库/特效/冲击扭曲状态.ts';
 import { footstepsFx, groundSmash, heavyLanding, mergeEnvFx, wallImpact, type EnvFx } from '@库/特效/环境交互计划.ts';
+import { dustColors, dustJet, dustRing } from '@库/特效/烟尘计划.ts';
 import { impactDurationSec, type Impact } from '@库/特效/震屏.ts';
 import { segmentPlan, type SegKey } from './时钟.ts';
 import { beats, storyOf } from './戏/全场.ts';
@@ -16,10 +17,29 @@ const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
     case 'steps':
       return footstepsFx({ steps: e.steps.map((s) => ({ sec: storyOf(seg, s.t), at: s.at, dir: s.dir })), strong: e.strong, seed: e.seed });
     case 'wall':
-      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, seed: e.seed });
+      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, seed: e.seed, clip: e.clip });
     case 'smash':
       return groundSmash({ sec, at: e.at, radius: e.radius, strength: e.strength, seed: e.seed });
+    case 'gust':
+      return gustFx(sec, e.at, e.dir, e.strength ?? 1, e.seed);
   }
+};
+
+// 气浪贴地推出去：一圈尘贴地往外推、顺着 dir 喷一股尘，地上的碎渣朝 dir 吹起来（飞溅，不碎格）；没有裂纹、扭曲、震屏（那些跟着打中走）
+const gustFx = (sec: number, at: V3, dir: V3, s: number, seed: number): EnvFx => {
+  const d = Math.hypot(dir[0], dir[1]) || 1;
+  const flat: V3 = [dir[0] / d, dir[1] / d, 0];
+  const color = dustColors.deepslate;
+  return {
+    breaks: [{ kind: 'spray', sec, at, count: Math.round(30 + 40 * s), radius: 0.8 + 1.2 * s, ring: 0.2, spreadSpeed: 20, speed: 2.5 + 2 * s, cone: 0.9, size: [0.05, 0.15], kick: [flat[0] * (5 + 4 * s), flat[1] * (5 + 4 * s), 1.5], dust: 0, dustColor: color, seed: seed * 7 + 1 }],
+    puffs: [
+      ...dustRing({ sec, at, radius: 1.8 + 1.8 * s, height: 0.3 + 0.2 * s, count: Math.round(20 + 14 * s), color, floor: at[2], seed: seed * 7 + 3 }),
+      ...dustJet({ sec, at: [at[0], at[1], at[2] + 0.25], dir: [flat[0], flat[1], 0.25], speed: 3 + 3 * s, count: Math.round(8 + 6 * s), cone: 0.7, size: 0.45 + 0.15 * s, life: 1.2, color, floor: at[2], seed: seed * 7 + 4 }),
+    ],
+    cracks: [],
+    shocks: [],
+    impacts: [],
+  };
 };
 
 export const allEnvFx: EnvFx = mergeEnvFx(...segmentPlan.flatMap((s) => (beats[s.key].env ?? []).map((e) => fxOf(s.key, e))));
@@ -29,7 +49,7 @@ export type EnvImpact = { kind: 'landing' | 'smash' | 'wall'; story: number; at:
 export const envImpacts: readonly EnvImpact[] = segmentPlan
   .flatMap((s) =>
     (beats[s.key].env ?? []).flatMap((e): EnvImpact[] =>
-      e.kind === 'steps' ? [] : [{ kind: e.kind, story: storyOf(s.key, e.t), at: e.at, strength: e.kind === 'wall' ? Math.hypot(...e.velocity) / 12 : (e.strength ?? 1) }],
+      e.kind === 'steps' || e.kind === 'gust' ? [] : [{ kind: e.kind, story: storyOf(s.key, e.t), at: e.at, strength: e.kind === 'wall' ? Math.hypot(...e.velocity) / 12 : (e.strength ?? 1) }],
     ),
   )
   .sort((x, y) => x.story - y.story);
