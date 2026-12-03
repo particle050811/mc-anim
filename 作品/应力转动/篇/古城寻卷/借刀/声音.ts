@@ -138,9 +138,13 @@ const swordArtCues = (): Cue[] =>
     }
   });
 
-// 踩地：每一步一声原版深板岩砖脚步（古城地面），强者重踩响一些
+// 踩地：人每一步一声原版深板岩砖脚步（古城地面），强者重踩响一些；监守者的配原版 warden.step（同逐刻抽样里 walkCycle 出的那一声）
 const footstepCues = (): Cue[] =>
-  envFootsteps.map((f): Cue => ({ story: f.story, asset: variant('音效/block.deepslate_bricks.step', 5, f.story), lufs: f.strong ? -21 : -28, at: f.at, label: f.strong ? '重踩' : '脚步', tier: '脚步' }));
+  envFootsteps.map((f): Cue =>
+    f.warden
+      ? { story: f.story, asset: variant('音效/entity.warden.step', 4, f.story), lufs: -20, at: f.at, label: '监守者脚步', tier: '中' }
+      : { story: f.story, asset: variant('音效/block.deepslate_bricks.step', 5, f.story), lufs: f.strong ? -21 : -28, at: f.at, label: f.strong ? '重踩' : '脚步', tier: '脚步' },
+  );
 
 // 追踪迫击炮：铁魔法苦力怕迫击炮施法完成放 entity.creeper.hurt（LobCreeperSpell），一轮只放一声；每发出膛再带一声轻挥空
 const mortarCues = (): Cue[] =>

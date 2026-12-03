@@ -33,8 +33,8 @@ export const envImpacts: readonly EnvImpact[] = segmentPlan
     ),
   )
   .sort((x, y) => x.story - y.story);
-export const envFootsteps: readonly { story: number; at: V3; strong: boolean }[] = segmentPlan
-  .flatMap((s) => (beats[s.key].env ?? []).flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ story: storyOf(s.key, st.t), at: st.at, strong: e.strong ?? false })) : [])))
+export const envFootsteps: readonly { story: number; at: V3; strong: boolean; warden: boolean }[] = segmentPlan
+  .flatMap((s) => (beats[s.key].env ?? []).flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ story: storyOf(s.key, st.t), at: st.at, strong: e.strong ?? false, warden: e.by === '监守者' })) : [])))
   .sort((x, y) => x.story - y.story);
 
 /** 故事秒 t 还在演的扭曲、震屏（提前 1 帧取，同 hitFxAt） */

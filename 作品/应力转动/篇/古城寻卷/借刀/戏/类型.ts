@@ -116,7 +116,7 @@ export type KnockbackDef = { path: KnockbackPath; seed: number };
  *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
 export type EnvDef =
   | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
-  | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; seed: number }
+  | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
   | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number }
   | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
 /** 台词开口（段内秒） */
