@@ -1,10 +1,13 @@
 // 古城借刀各段的碎方块（戏里的 BreakDef，全场.ts 换成了故事秒）、环境交互碎的格（环境.ts）、爆炸炸的坑（打击.ts）、音爆轰的沟（音爆.ts）、剑技撞碎炸开的（剑技.ts）合成一份崩碎计划（库/特效/方块崩碎计划.ts）：
-// 整部戏一份，砸出来的洞后面几段一直在。
+// 整部戏一份，砸出来的洞后面几段一直在。炸开的羊毛不在地形里，另算（woolBreakPlans）。
 // 时刻都用故事秒（墙上秒）：打击停顿里碎块照样飞（方块崩碎的约定）。world、events 是模块常量，计划只算一次。画面用（引了方块格资产，不是纯模块）。
 import { lerpV, norm3, sub3 } from './动作/关键帧.ts';
 import { planBreaks, type BreakEvent, type BreakWorld } from '@库/特效/方块崩碎计划.ts';
 import { actionAreaBlocks, actionAreaOrigin } from '../../../地点/古城4x/动作区方块.ts';
-import { allBreaks, beats, storyOf } from './戏/全场.ts';
+import { cellCenter } from '../../../地点/古城4x/布局.ts';
+import { blockGridOf } from '@engine/voxel/方块格.ts';
+import type { Rgb } from '@库/特效/烟尘计划.ts';
+import { allBreaks, allWoolGone, beats, storyOf } from './戏/全场.ts';
 import { allEnvFx } from './环境.ts';
 import { allHitFx } from './打击.ts';
 import { allBoomFx } from './音爆.ts';
@@ -27,7 +30,7 @@ const capsulePath = (b: Extract<(typeof allBreaks)[number], { kind: 'capsule' }>
 
 const toEvent = (b: (typeof allBreaks)[number]): BreakEvent => {
   const sec = b.story;
-  const look = { ...(b.smoke !== undefined ? { smoke: b.smoke } : {}), ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}) };
+  const look = b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {};
   switch (b.kind) {
     case 'sphere':
       return { kind: 'sphere', sec, center: b.center, radius: b.radius, seed: b.seed, ...look };
@@ -53,3 +56,17 @@ const events: readonly BreakEvent[] = [
   ...swordArtBreakEvents,
 ];
 export const storyBreakPlan = planBreaks(world, events);
+
+// 炸开的羊毛（戏里的 woolGone）：羊毛不在地形里（古城画面.tsx 的 PlacedWool 另画），上面那份计划碎不到它。同一时刻拆的几格单算一份只有羊毛的计划，碎块贴原版 white_wool（PlacedWool 画的也是白羊毛）；
+// 炸点取那一刻的爆炸（打击.ts），没有就取这几格的中心；半径够到最远那格，世界里只有这几格实心，碎不到别的。拆的那一刻 PlacedWool 不画了，这份计划从同一刻接着画（方块崩碎：碎的格从事件开头起由它补画到碎）
+const WOOL = 'minecraft:white_wool';
+const woolDust: Rgb = [0.86, 0.86, 0.84];
+export const woolBreakPlans = [...new Set(allWoolGone.map((g) => g.story))].map((story, i) => {
+  const cells = allWoolGone.filter((g) => g.story === story).map((g) => g.cell);
+  const centers = cells.map(cellCenter);
+  const mid = centers.reduce<V3>((s, c) => [s[0] + c[0] / centers.length, s[1] + c[1] / centers.length, s[2] + c[2] / centers.length], [0, 0, 0]);
+  const center = allHitFx.find((f) => f.explosion && Math.abs(f.hit.story - story) < 1e-3)?.hit.at ?? mid;
+  const radius = Math.max(...centers.map((c) => Math.hypot(...sub3(c, center)))) + 0.9;
+  const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin };
+  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust }]);
+});

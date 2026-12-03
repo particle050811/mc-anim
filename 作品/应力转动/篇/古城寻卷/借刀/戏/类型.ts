@@ -82,8 +82,9 @@ export type HitEvent = {
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
-/** smoke、maxDebris 照传给方块崩碎（烟尘倍数、最多几块整块飞） */
-type BreakLook = { smoke?: number; maxDebris?: number };
+/** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
+ *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
+type BreakLook = { maxDebris?: number };
 export type BreakDef = BreakLook &
   (
     | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }

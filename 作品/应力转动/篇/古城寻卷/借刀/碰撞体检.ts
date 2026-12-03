@@ -91,7 +91,10 @@ const wardenActor = (w: WardenState, standing: boolean, noClip: boolean): AuditA
   };
   walk(WARDEN_MODEL.root, root);
   const center = (n: string) => boxCenter(parts.find((p) => p.name === n)!.box);
-  return { who: '监守者', parts, noClip, ...(standing ? { standing: { feet: [...w.p] as V3, halfWidth: WARDEN.box[0] / 2 } } : {}), chest: center('身子'), head: center('头') };
+  // 脚底：带姿势层的新动作（蹲、嗅、跳）根会跟着上下挪，不一定在脚底，取两腿方盒最低那一角
+  const corners = (b: SolidBox) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => b.origin[2] + (i & 1 ? b.edges[0][2] : 0) + (i & 2 ? b.edges[1][2] : 0) + (i & 4 ? b.edges[2][2] : 0));
+  const sole = Math.min(...parts.filter((q) => q.name === '右腿' || q.name === '左腿').flatMap((q) => corners(q.box)));
+  return { who: '监守者', parts, noClip, ...(standing ? { standing: { feet: [w.p[0], w.p[1], w.layer ? sole : w.p[2]] as V3, halfWidth: WARDEN.box[0] / 2 } } : {}), chest: center('身子'), head: center('头') };
 };
 
 // ---------- 恼鬼：原版碰撞箱 0.4×0.8，脚底在实体位置上 ----------
