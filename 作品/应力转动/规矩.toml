@@ -296,7 +296,7 @@ id = "拔刀剑造型"
 "quotes" = ["重点参考这一张图 并且是这张图的中间那张图…其他的部分都是围绕这张图中间部分去做", "刀柄和刀身不在一条直线上…看上去有点歪"]
 "appliesTo" = "拔刀剑模型（10-19、10-20）"
 "provenance" = ["用户 09-30、10-19、10-20", "91fa5c30", "M/render-style-preference.md"]
-"placement" = ["库/物品/拔刀剑.tsx KATANA_SCALE、BLADE_ARC", "库/物品/拔刀剑泛光.tsx"]
+"placement" = ["库/物品/拔刀剑.tsx KATANA_SCALE", "库/物品/拔刀剑刀身.ts BLADE_ARC", "库/物品/拔刀剑泛光.tsx"]
 "exceptions" = []
 
 [["rule"]]

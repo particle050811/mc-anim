@@ -67,7 +67,8 @@ import { boomFxAt } from './音爆.ts';
 import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
 import { sonicBoomLights, sonicBoomShocksAt } from '@库/特效/监守者音爆过程计划.ts';
 import type { WardenFrame } from '@库/生物/监守者.tsx';
-import { storyBreakPlan } from './崩碎.ts';
+import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
+import { BlockBreaks } from '@库/特效/方块崩碎.tsx';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
@@ -114,6 +115,8 @@ const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly Sente
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
 const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <LiuXinzhong pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '刘心忠', t * 24, 24) : st.pose} staffSide={st.staffSide} hurt={st.hurt} jointed />;
 const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
+// 粒子离镜头多近就不画（格，库/特效/粒子面片.tsx 的 nearFade）：这几段机位贴着打斗，碎格冒的原版 poof、爆炸烟飘到镜头前会放大成整块白底、透出黑窟窿的像素团（7-撤 撞穿拱墙那几帧）
+const PARTICLE_NEAR_FADE = [0.6, 1.6] as const;
 // 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人
 const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32 };
 
@@ -376,6 +379,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         breaks={{ plan: storyBreakPlan, sec: t }}
         fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword)}
         lightLevel={darkLight ? darkLight.light : 1}
+        particleNearFade={PARTICLE_NEAR_FADE}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         {dark && <DarknessEffect sec={dark.sec} durationSec={dark.durationSec} overlay={false} minFogDist={48} fogColor={FOG_4X.color} normalFogNear={FOG_4X.near} normalFogFar={FOG_4X.far} />}
@@ -389,6 +393,9 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
         <EnvFxLayer fx={allEnvFx} sec={t} />
+        {woolBreakPlans.map((p, i) => (
+          <BlockBreaks key={`wb${i}`} plan={p} sec={t} />
+        ))}
         <SwordArtLayer frame={sword} />
         <Poofs t={t} />
         <WarpParticles t={t} />

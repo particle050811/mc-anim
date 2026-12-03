@@ -288,7 +288,7 @@ export const beat: Beat = {
   breaks: [
     // 落地砸碎地砖不冒烟（sphere 的烟尘是原版爆炸那团，人落地出它会把人盖住）
     //   一圈：前后左右 1.4 米各一个小球（脚底那格留着，人站在碎地中间）
-    ...([[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const).map(([dx, dy], i) => ({ t: HP_LAND, kind: 'sphere' as const, center: add3(hpLand, [dx, dy, -0.3]), radius: 0.7, seed: 21 + i, smoke: 0, maxDebris: 4 })),
+    ...([[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const).map(([dx, dy], i) => ({ t: HP_LAND, kind: 'sphere' as const, center: add3(hpLand, [dx, dy, -0.3]), radius: 0.7, seed: 21 + i, maxDebris: 4 })),
     // 炮炸那一下的坑是爆炸自带的（打击.ts），不另记
   ],
   // 环境交互：黄叛砸进东院（碎渣一圈、尘浪、放射裂纹，脚底那格不炸）、蹬地起跳上梁；刘心忠跑出走廊的脚步

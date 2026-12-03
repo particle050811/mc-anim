@@ -1,128 +1,227 @@
-// 7-监守者钻出（转 1）：第四声叫完 90 刻（4.5 秒，原版 SculkShriekerBlockEntity.tryRespond），尖啸体 5 格里叫出监守者：它从黄叛、刘心忠两人中间的地里钻出来
-//   （钻出动画 6.68 秒，前 4.5 秒脚下每刻冒 30 个幽匿块碎屑）。三个人都不敢动（动一下就是振动）。钻出来以后它弯下腰嗅，嗅到黄叛脸前（嗅 4.16 秒，接 7-借刀）。
-//   监守者是瞎的，认人靠振动和气味：它先对着离得最近的人。纯函数。
+// 7-监守者钻出（转 1，第三版，分镜见 剧本.md）：第四声叫完 90 刻（4.5 秒，原版 SculkShriekerBlockEntity 召唤），监守者从两个追兵正中间的地里钻出来，
+//   站直比两人高一大截；三人僵住（追兵不知道规矩，是吓的；只有李樱是松的）；它往黄叛跟前迈一步，弯腰把脸凑到他脸前嗅。没有台词。
+// 钻出动画（原版 6.68 秒）按戏剪：第一镜 1.28 倍放到头整个出来，切第二镜时跳过身子和腿出来那一截（动画 3.2 → 4.3 秒），第二镜 1.54 倍放到站直，
+//   不然要 6 秒多才站直（剧本 3.5 秒要站直）。站位照 交接.ts handoffB2。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
-import { add3, lerpV, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, lerpV, nearAngle, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { movePoint, READY, sumLayers, wardenChain, yawToward, type WardenMove } from '@库/生物/监守者动作.ts';
+import { arm, poseMove, wardenListen } from '@库/生物/监守者招式.ts';
+import { WARDEN_FOOT } from '@库/生物/监守者骨架.ts';
 import { dollyShot } from '../动作/镜头.ts';
+import { placePose, poses, sheathed } from '../动作/姿势库.ts';
+import { applyMove } from '../动作/招式.ts';
+import { frozenInFear } from '../动作/受击.ts';
 import { storyAt } from '../时钟.ts';
-import * as b6 from './06-迫击炮.ts';
-import * as b7 from './07-第四声.ts';
+import { flat, forwardOf, pulseTrain, rightOf, startB2, tremble, wardenFrameState } from './转-共用.ts';
 import type { Beat, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-监守者钻出';
-const SEC = 8;
-const { liu: liuFeet, hp: hpFeet } = b6.standoff;
-const liFeet = b7.liYingAt(b7.endA).pose.loc as V3;
-/** 钻出点：两人中间（离第四声那只尖啸体 4.5 格，原版召唤在 5 格内） */
-export const wardenSpawn = G4(-864.3, -51, 217.6);
-/** 钻出开始（本段动作秒，在段首前一点：第四声 + 4.5 秒） */
-export const emergeA = b7.shriek4Story + 4.5 - storyAt(key, 0);
-const EMERGE = 6.68;
-const sniffA = emergeA + EMERGE + 0.12;
-// 钻出来就对着离得最近、刚射过箭的黄叛（它是瞎的，认振动和气味），钻完了弯腰嗅他
-const faceHp = yawFromTo(wardenSpawn, hpFeet);
-export const wardenYawAt = (_a: number) => faceHp;
-export const wardenAt = (a: number): WardenState => {
-  const anims: WardenState['anims'] = {};
-  if (a < emergeA + EMERGE) anims.钻出 = Math.max(0, a - emergeA);
-  else anims.嗅 = a - sniffA;
-  const lean = smoothstep01(win(a, sniffA + 0.3, sniffA + 1.1));
-  return {
-    p: wardenSpawn,
-    yaw: wardenYawAt(a) + 180,
-    sec: storyAt(key, a),
-    anims,
-    lean: 22 * lean,
-    headPitch: -24 * lean,
-    heartbeatTicks: 40,
-  };
+const SEC = 7;
+const W = startB2.warden;
+const HP = startB2.hp;
+const LIU = startB2.liu;
+const LI = startB2.li;
+
+// ---------- 时刻（段内秒，这段没有打击停顿，动作秒 = 画面秒） ----------
+/** 开始钻（段首前 0.5 秒：第四声 + 4.5 秒） */
+export const emergeA = startB2.emergeStory - storyAt(key, 0);
+const CUT = 2.0; // 钻 → 站起 切镜
+const SKIP_TO = 4.3; // 切镜时动画跳到这一秒
+const STAND = 3.55; // 站直（动画 6.64）
+// 段首那一帧动画已播 0.4 秒：钻出声按动画已播的秒往前推出开头，推到段首前半秒以内才挪进这一段接着放，推得更早就留在 6-第四声、在段缝被截（声音.ts 的 place）
+const PRE = 0.4;
+const RATE1 = (3.2 - PRE) / CUT;
+const RATE2 = (6.68 - SKIP_TO) / (STAND - CUT + 0.03);
+/** 段内秒 → 钻出动画播到第几秒（超过 6.68 = 播完） */
+export const emergeAnimAt = (a: number) => (a < 0 ? (PRE * (a - emergeA)) / -emergeA : a < CUT ? PRE + a * RATE1 : SKIP_TO + (a - CUT) * RATE2);
+/** 钻出动画到 4.5 秒那一刻（原版脚下的碎屑放到这时候） */
+const crumbsEnd = CUT + (4.5 - SKIP_TO) / RATE2;
+const STEP0 = 4.9; // 往黄叛跟前迈一步、弯腰凑过去（凑近嗅从 STEP0 − 0.05 起，0.85 秒弯到底）
+const BEND0 = STEP0 + 0.05;
+const BEND1 = STEP0 + 0.8;
+export const times = { emergeA, cut: CUT, stand: STAND, step: STEP0, sniff: STEP0 - 0.05, bend: BEND0, endA: SEC };
+
+// ---------- 监守者 ----------
+// 钻出来就对着黄叛（射那支箭的是他，第四声记在他头上）。钻出照原版动画（按戏剪过）；站直以后歪头听发抖的刘心忠（wardenListen），
+// 再往黄叛跟前迈一步、弯腰把脸压到他脸前嗅（凑近嗅，姿势层叠在 READY 上）。7-借刀 接着用同一个 sniffMove，到弓弦一响为止
+const faceHpE = yawToward(W, HP); // 实体朝向（模型正面 −Y）
+const emerge: WardenMove = {
+  name: '钻出',
+  t0: -10,
+  t1: STAND,
+  at: (t) => {
+    const e = emergeAnimAt(t);
+    // 触须：钻的时候一闪一闪（地上每一点动静它都听得见）
+    return { p: W, entityYaw: faceHpE, props: { sec: t, ...(e < 6.68 ? { 钻出: Math.max(0, e) } : {}), tendril: pulseTrain(t, 0.75, 0.45, 0.1) } };
+  },
+  events: [],
+  keys: [{ name: '站直', sec: STAND }],
+  end: { p: W, entityYaw: faceHpE },
+};
+const listen = wardenListen({ from: { p: W, entityYaw: faceHpE }, startSec: STAND + 0.05, source: add3(LIU, [0, 0, 1.5]), sec: STEP0 - STAND - 0.1 });
+/** 往前迈多远（脚底）：迈 0.6、弯 40°、蹲 0.14 时嘴离黄叛的脸 0.43 格（试过：再近头就碰上他） */
+const SNIFF_STEP = 0.6;
+const SNIFF_BEND = 40;
+/**
+ * 凑近嗅（startSec 起，动作的钟）：右脚先迈、左脚跟上，0.85 秒弯腰 40°、腿缩 0.14 格把脸压到黄叛脸前，两臂往后外张开（不然拳头拄到地上）；
+ * 之后头一点一点地嗅（每秒 3.2 下）、触须一抽一抽。到 3.6 秒都弯着（7-借刀 弓弦一响就接别的动作）
+ */
+export const sniffMove = (startSec: number): WardenMove => {
+  const bend = (τ: number) => smoothstep01((τ - 0.1) / 0.75);
+  const nod = (τ: number) => (τ < 0.9 ? 0 : Math.sin((τ - 0.9) * 2 * Math.PI * 3.2) * smoothstep01((τ - 0.9) / 0.2));
+  return poseMove({
+    name: '凑近嗅',
+    from: { p: W, entityYaw: faceHpE },
+    startSec,
+    length: 3.6,
+    fwd: (τ) => SNIFF_STEP * smoothstep01(τ / 0.55),
+    crouch: (τ) => -0.14 * bend(τ),
+    steps: [
+      { foot: 'right', lift: 0.02, land: 0.32, to: SNIFF_STEP - WARDEN_FOOT.half },
+      { foot: 'left', lift: 0.3, land: 0.58, to: SNIFF_STEP - WARDEN_FOOT.half },
+    ],
+    pose: (τ) => {
+      const k = bend(τ);
+      const b = SNIFF_BEND * k;
+      const n = nod(τ);
+      const twitch = τ > 0.9 ? pulseTrain(τ, 0.31, 0.22) : 0;
+      return sumLayers(READY, {
+        body: { rot: [b + 2 * n, 0, 0] },
+        head: { rot: [6 * n, 0, 0] },
+        right_arm: { rot: [arm(34, b + 10) * k, 0, 22 * k] },
+        left_arm: { rot: [arm(34, b + 10) * k, 0, -22 * k] },
+        right_tendril: { rot: [0, 0, 10 * k + 18 * twitch] },
+        left_tendril: { rot: [0, 0, -10 * k - 18 * twitch] },
+      });
+    },
+    props: (τ) => ({ tendril: τ > 0.9 ? 0.5 + 0.5 * pulseTrain(τ, 0.31, 0.22) : 0.6 * pulseTrain(τ, 0.6, 0.4) }),
+    keys: [
+      { name: '迈', τ: 0.02 },
+      { name: '弯到底', τ: 0.85 },
+      { name: '嗅', τ: 0.9 },
+    ],
+  });
+};
+const SNIFF0 = STEP0 - 0.05;
+// 接：监守者：钻出时触须一闪一闪的光、胸口心跳光照亮碎屑；站直时抖掉身上的幽匿碎屑
+export const wardenMove = wardenChain([emerge, listen, sniffMove(SNIFF0)], 0.1);
+export const wardenAt = (a: number): WardenState => wardenFrameState(wardenMove, a, 30);
+/** 迈一步以后的脚底（7-借刀 接着站在这里） */
+export const wardenSniffAt: V3 = add3(W, scale3(flat(sub3(HP, W)), SNIFF_STEP));
+/** 这一刻它的脸大概在哪（镜头、人看它用）：钻出时头按动画往上冒（emergeProgress：头顶 0.8 秒露地面、3.22 秒头整个出来、6.64 秒站直） */
+export const wardenHeadAt = (a: number): V3 => {
+  const e = emergeAnimAt(a);
+  if (e < 6.64) {
+    const h = e < 0.8 ? 0.2 : e < 3.22 ? lerp(0.35, 1.6, (e - 0.8) / 2.42) : lerp(1.6, 2.6, smoothstep01((e - 3.22) / 3.42));
+    return add3(W, [0, 0, h]);
+  }
+  return movePoint(wardenMove.at(a), 'mouth');
 };
 
-// ---------- 三个人：定住，只有头跟着它转（脚一动就是振动） ----------
-const hpEnd = b7.huangPanAt(b7.endA).pose;
-const liuEnd = b7.liuAt(b7.endA).pose;
-const liEnd = b7.liYingAt(b7.endA);
-const headToward = (from: V3, bodyYaw: number, to: V3, k: number) => k * Math.max(-60, Math.min(60, nearAngle(0, yawFromTo(from, to) - bodyYaw)));
-/** 头高（脚底往上）为 eye 的人看监守者头顶下 h 那一点的俯仰 */
-const pitchTo = (from: V3, eye: number, h: number) => (Math.atan2(h - eye, Math.hypot(wardenSpawn[0] - from[0], wardenSpawn[1] - from[1])) * 180) / Math.PI;
-// 它的头随钻出往上冒（emergeProgress：头顶 0.8 秒露地面、3.22 秒整个头出来、6.64 秒站直 3.1 格）
-const wardenHeadH = (a: number) => {
-  const e = a - emergeA;
-  return e < 0.8 ? 0 : e < 3.22 ? lerp(0.2, 1.6, (e - 0.8) / 2.42) : e < 6.64 ? lerp(1.6, 3.0, smoothstep01((e - 3.22) / 3.42)) : 3.0 - 0.6 * smoothstep01(win(a, sniffA + 0.3, sniffA + 1.1));
+// ---------- 三个人 ----------
+/** 看向 to 那一点的头转角、俯仰（人站在 feet、面朝 yaw，眼高 eye） */
+const lookAt = (feet: V3, yaw: number, to: V3, eye = 1.62) => {
+  const headYaw = Math.max(-65, Math.min(65, nearAngle(0, yawFromTo(feet, to) - yaw)));
+  const headPitch = Math.max(-45, Math.min(42, (Math.atan2(to[2] - feet[2] - eye, Math.hypot(to[0] - feet[0], to[1] - feet[1])) * 180) / Math.PI));
+  return { headYaw, headPitch };
 };
+// 头顶刚露出地面那一下（动画 0.8 秒）两个追兵一激灵：吓僵（受击.ts 的 frozenInFear：一缩、攥着兵器、膝一软、只剩发抖），一直僵到 7-借刀；
+// 头另算：先低头看地裂（接 6-第四声），一激灵以后抬头盯着它的头
+const flinchA = (0.8 - PRE) / RATE1;
+/** 两人的吓僵（7-借刀 接着用，同一个钟换过去） */
+export const fearOf = (startSec: number, weapon: 'bow' | 'staff') => frozenInFear(startSec, { duration: 12, weapon });
+const hpFear = fearOf(flinchA + 0.02, 'bow');
+const liuFear = fearOf(flinchA + 0.06, 'staff');
+
+// 黄叛：左手攥着弓（弓低垂），绷着；它嗅过来时往后仰、憋着气
+const hpYaw = yawFromTo(HP, W);
 export const huangPanAt = (a: number): HuangPanState => {
-  const look = smoothstep01(win(a, 0.25, 0.9));
-  const lean = smoothstep01(win(a, sniffA + 0.4, sniffA + 1.2));
+  const lookK = smoothstep01(win(a, flinchA, flinchA + 0.25));
+  const look = lookAt(HP, hpYaw, wardenHeadAt(a));
+  const shrink = smoothstep01(win(a, BEND0 + 0.25, BEND1 + 0.1));
+  const pose = applyMove(placePose(poses.tense, HP, hpYaw), hpFear, a);
   return {
     pose: {
-      ...hpEnd,
-      headYaw: headToward(hpFeet, hpEnd.yaw ?? 0, wardenSpawn, look),
-      headPitch: lerp(hpEnd.headPitch ?? 0, Math.min(38, pitchTo(hpFeet, 1.6, wardenHeadH(a))), look) + 8 * lean,
-      pitch: (hpEnd.pitch ?? 0) + 12 * lean,
+      ...pose,
+      // 低头看地裂 → 抬头盯着它的头；它凑过来时往后仰、下巴收着
+      headYaw: look.headYaw * lookK + (pose.headYaw ?? 0),
+      headPitch: lerp(-28, look.headPitch, lookK) + ((pose.headPitch ?? 0) + 12) - 6 * shrink,
+      pitch: (pose.pitch ?? 0) + 12 * shrink,
     },
     bowPull: 0,
   };
 };
+// 刘心忠：杖攥在右手，杖头跟着手抖
+const liuYaw = yawFromTo(LIU, W);
 export const liuAt = (a: number): LiuState => {
-  const look = smoothstep01(win(a, 0.15, 0.7));
+  const lookK = smoothstep01(win(a, flinchA + 0.04, flinchA + 0.3));
+  const target = a > BEND0 ? (lerpV(wardenHeadAt(a), add3(HP, [0, 0, 1.6]), 0.4) as V3) : wardenHeadAt(a);
+  const look = lookAt(LIU, liuYaw, target);
+  const pose = applyMove(placePose(poses.tense, LIU, liuYaw), liuFear, a);
   return {
-    pose: {
-      ...liuEnd,
-      headYaw: headToward(liuFeet, liuEnd.yaw ?? 0, wardenSpawn, look) + 0.8 * Math.sin(a * 37) * look,
-      headPitch: lerp(liuEnd.headPitch ?? 0, Math.min(38, pitchTo(liuFeet, 1.6, wardenHeadH(a))), look),
-      // 手慢慢往护盾那边收（手动不出振动）
-      armL: (liuEnd.armL ?? 0) + 16 * smoothstep01(win(a, 2.0, 4.0)),
-    },
+    pose: { ...pose, headYaw: look.headYaw * lookK + (pose.headYaw ?? 0), headPitch: lerp(-26, look.headPitch, lookK) + ((pose.headPitch ?? 0) + 12) },
+    staffSide: tremble(a, 3 * lookK, 5),
   };
 };
-export const liYingAt = (a: number): LiYingState => ({
-  ...liEnd,
-  pose: { ...liEnd.pose, headYaw: headToward(liFeet, liEnd.pose.yaw ?? 0, wardenSpawn, smoothstep01(win(a, 0.3, 1.0))), headPitch: lerp(liEnd.pose.headPitch ?? 0, pitchTo(liFeet, 1.6, wardenHeadH(a)), smoothstep01(win(a, 0.3, 1.0))) },
-  trail: undefined,
-});
+// 李樱：站在自己垫的羊毛上，右手虚搭刀柄，重心落在一条腿上，头跟着它转。他知道不出声它就找不到人
+const liYaw = yawFromTo(LI, lerpV(W, HP, 0.4) as V3);
+export const liYingAt = (a: number): LiYingState => {
+  const look = lookAt(LI, liYaw, wardenHeadAt(a), 1.62);
+  const k = smoothstep01(win(a, 0.15, 0.6));
+  return {
+    pose: {
+      ...placePose(poses.rest, LI, liYaw),
+      armR: 30,
+      armRRoll: 10,
+      elbowR: 40,
+      legR: 5,
+      kneeR: 9,
+      legL: -3,
+      headYaw: look.headYaw * k,
+      // 喘气都不带一下：只有很慢的起伏
+      headPitch: look.headPitch * k + 0.6 * Math.sin(a * 1.7),
+      pitch: -2 + 0.4 * Math.sin(a * 1.7),
+    },
+    blade: sheathed,
+  };
+};
 
-export const times = { emergeA, sniffA, endA: SEC };
-const wHead = (h: number) => add3(wardenSpawn, [0, 0, h]);
-const toLi = norm3([liFeet[0] - wardenSpawn[0], liFeet[1] - wardenSpawn[1], 0]);
-const side: V3 = [toLi[1], -toLi[0], 0];
-const toHp = norm3([hpFeet[0] - wardenSpawn[0], hpFeet[1] - wardenSpawn[1], 0]);
-const hpSide: V3 = [toHp[1], -toHp[0], 0];
-// 两颗头中间：它弯腰后头往黄叛那边探出约 1.1 格
-const sniffMid = add3(wardenSpawn, scale3(toHp, 1.6));
+// ---------- 镜头 ----------
+const head = (feet: V3, h = 1.62) => add3(feet, [0, 0, h]);
+// 两个追兵和它连成一条斜线（东北—西南），机位都放在线的东南侧（北墙当背景），不跳轴
+const se: V3 = flat([1, -1, 0]);
+const hpFwd = forwardOf(hpYaw), hpRight = rightOf(hpYaw);
+const liuFwd = forwardOf(liuYaw), liuRight = rightOf(liuYaw);
+const liFwd = forwardOf(liYaw), liRight = rightOf(liYaw);
+const toHp = flat([HP[0] - W[0], HP[1] - W[1], 0]);
+const sideOfPair: V3 = [toHp[1], -toHp[0], 0]; // 两颗头连线的东南侧
+const pairMid = (a: number) => lerpV(wardenHeadAt(a), head(HP), 0.5) as V3;
+
 export const beat: Beat = {
   key,
   liYing: liYingAt,
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   warden: wardenAt,
-  arrows: () => [b7.stuckArrow],
-  shield: (a) => b7.shieldAt(b7.endA + a),
-  crumbs: [{ t: emergeA, at: wardenSpawn, durationSec: 4.5 }],
+  crumbs: [{ t: emergeA, at: W, durationSec: crumbsEnd - emergeA }],
   shots: [
-    // 裂：西边贴地，前景是刚叫完第四声的尖啸体，后面两人脚中间的地面冒碎屑、两只手扒出来
-    { name: '裂', t0: 0, t1: 1.6, cam: dollyShot(0, 1.6, { pos: add3(add3(wardenSpawn, scale3(toLi, 5.2)), [0, 0, 0.6]), tgt: add3(wardenSpawn, [0, 0, 0.5]), lens: 24 }, { pos: add3(add3(wardenSpawn, scale3(toLi, 4.9)), [0, 0, 0.55]), tgt: add3(wardenSpawn, [0, 0, 0.7]), lens: 25 }) },
-    // 定：刘心忠侧脸近景，眼睛往下盯着它从地里冒出来的头，一动不敢动
-    { name: '定', t0: 1.6, t1: 2.5, cam: (a) => {
-      const k = win(a, 1.6, 2.5);
-      const toW = norm3([wardenSpawn[0] - liuFeet[0], wardenSpawn[1] - liuFeet[1], 0]);
-      const perp: V3 = [-toW[1], toW[0], 0];
-      const head = add3(liuFeet, [0, 0, 1.5]);
-      // 看点水平往它那边偏三成（它在画面一侧），高度对着他的脸
-      const across = lerpV(head, wardenSpawn, 0.3) as V3;
-      return { pos: add3(head, add3(scale3(perp, lerp(2.0, 1.85, k)), [0, 0, -0.05])), tgt: [across[0], across[1], head[2] - 0.12], lens: 32 };
+    // 钻：贴地，两个追兵的腿一左一右框着中间那块地，手、触须、头一点点拱出来（接：监守者：钻出时触须一闪一闪的光、胸口心跳光照亮碎屑）
+    { name: '钻', t0: 0, t1: CUT, cam: dollyShot(0, CUT, { pos: add3(W, add3(scale3(se, 3.9), [0, 0, 0.42])), tgt: add3(W, [0, 0, 0.55]), lens: 17 }, { pos: add3(W, add3(scale3(se, 3.4), [0, 0, 0.36])), tgt: add3(W, [0, 0, 1.15]), lens: 18 }) },
+    // 站起：正南贴地大广角仰拍，它撑着地站起来，刘心忠在左前景、黄叛在右后，它比两人高出一截（接：监守者：站直时抖掉身上的幽匿碎屑）
+    { name: '站起', t0: CUT, t1: STAND, cam: dollyShot(CUT, STAND, { pos: G4(-864.6, -50.72, 222.5), tgt: add3(W, [0, 0, 1.4]), lens: 15 }, { pos: G4(-864.7, -50.78, 222.7), tgt: add3(W, [0, 0, 2.3]), lens: 15 }) },
+    // 僵 1：黄叛左前方近景，弓在手里抖，眼睛往上盯着它的头
+    { name: '黄叛', t0: STAND, t1: 4.02, cam: dollyShot(STAND, 4.02, { pos: add3(head(HP, 1.55), add3(scale3(hpFwd, 1.25), scale3(hpRight, -0.75))), tgt: head(HP, 1.6), lens: 30 }, { pos: add3(head(HP, 1.55), add3(scale3(hpFwd, 1.15), scale3(hpRight, -0.72))), tgt: head(HP, 1.62), lens: 32 }) },
+    // 僵 2：刘心忠右前方近景，杖头在抖
+    { name: '刘心忠', t0: 4.02, t1: 4.5, cam: dollyShot(4.02, 4.5, { pos: add3(head(LIU, 1.5), add3(scale3(liuFwd, 1.3), scale3(liuRight, 0.8))), tgt: head(LIU, 1.55), lens: 30 }, { pos: add3(head(LIU, 1.5), add3(scale3(liuFwd, 1.2), scale3(liuRight, 0.76))), tgt: head(LIU, 1.57), lens: 32 }) },
+    // 僵 3：李樱正面偏右，站在羊毛上一动不动，肩是松的
+    { name: '李樱', t0: 4.5, t1: 5.0, cam: dollyShot(4.5, 5.0, { pos: add3(head(LI, 1.45), add3(scale3(liFwd, 1.7), scale3(liRight, 0.6))), tgt: head(LI, 1.4), lens: 28 }, { pos: add3(head(LI, 1.45), add3(scale3(liFwd, 1.55), scale3(liRight, 0.58))), tgt: head(LI, 1.45), lens: 30 }) },
+    // 嗅：两颗头的侧面，它弯腰把脸凑到黄叛脸前，黄叛往后仰、憋着气（接：监守者：嗅，凑到脸前一下一下地嗅、触须抽动）
+    { name: '嗅', t0: 5.0, t1: 99, cam: (a) => {
+      const k = smoothstep01(win(a, 5.0, SEC));
+      const mid = pairMid(Math.min(a, BEND1 + 0.3));
+      return { pos: add3(mid, add3(scale3(sideOfPair, lerp(3.5, 3.1, k)), [0, 0, lerp(0.35, 0.25, k)])), tgt: add3(mid, [0, 0, 0.05]), lens: lerp(21, 23, k) };
     } },
-    // 他：他脸前近景，站在羊毛上，手搭着刀柄，眼睛跟着它的头往上抬
-    { name: '李樱', t0: 2.5, t1: 3.3, cam: dollyShot(2.5, 3.3, { pos: add3(liFeet, add3(scale3(toLi, -2.2), add3(scale3(side, -0.7), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.5]), lens: 36 }, { pos: add3(liFeet, add3(scale3(toLi, -2.0), add3(scale3(side, -0.7), [0, 0, 1.45]))), tgt: add3(liFeet, [0, 0, 1.55]), lens: 40 }) },
-    // 升：东边贴地仰拍，头、肩膀、半个身子从地里升起来；三个人都在画里
-    { name: '升', t0: 3.3, t1: 5.4, cam: (a) => {
-      const k = smoothstep01(win(a, 3.3, 5.4));
-      return { pos: lerpV(G4(-860.2, -50.65, 219.8), G4(-860.6, -50.7, 220.2), k) as V3, tgt: wHead(lerp(1.3, 2.0, k)), lens: 22 };
-    } },
-    // 立：北边墙脚贴地仰拍它正面，站直了比两个人高出一截；黄叛在画面一边，刘心忠躲在盾后
-    { name: '立', t0: 5.4, t1: sniffA + 0.15, cam: dollyShot(5.4, sniffA + 0.15, { pos: G4(-864.0, -50.55, 214.4), tgt: wHead(1.8), lens: 19 }, { pos: G4(-864.2, -50.6, 214.6), tgt: wHead(2.2), lens: 19 }) },
-    // 嗅：两颗头的侧面，它弯下腰把脸压到他头顶上嗅，他憋着气往后仰
-    { name: '嗅', t0: sniffA + 0.15, t1: 99, cam: dollyShot(sniffA + 0.15, SEC, { pos: add3(sniffMid, add3(scale3(hpSide, 3.1), [0, 0, 2.05])), tgt: add3(sniffMid, [0, 0, 2.15]), lens: 27 }, { pos: add3(sniffMid, add3(scale3(hpSide, 2.8), [0, 0, 2.05])), tgt: add3(sniffMid, [0, 0, 2.15]), lens: 29 }) },
   ],
 };

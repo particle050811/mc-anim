@@ -4,6 +4,12 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "音效/block.sculk_sensor.clicking_stop.3": {
+      "duration": 1.424104,
+      "peakDb": -16.6,
+      "loudness": -35.6,
+      "sha": "5f91031b56a7"
+    },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
       "peakDb": -2.5,
@@ -22,12 +28,6 @@ const soundTable: SoundTable = {
       "loudness": -20.9,
       "sha": "f920fe98e871"
     },
-    "音效/entity.warden.heartbeat.2": {
-      "duration": 1.381146,
-      "peakDb": -2.1,
-      "loudness": -20.1,
-      "sha": "90d28738336c"
-    },
     "音效/entity.warden.heartbeat.3": {
       "duration": 1.271417,
       "peakDb": -1.1,
@@ -40,11 +40,29 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.sniff.2": {
-      "duration": 2.412604,
-      "peakDb": -6.3,
-      "loudness": -22.8,
-      "sha": "d3b564095fef"
+    "音效/entity.warden.tendril_clicks.1": {
+      "duration": 1.295333,
+      "peakDb": -3.2,
+      "loudness": -23,
+      "sha": "0cf5bf9d988f"
+    },
+    "音效/entity.warden.tendril_clicks.4": {
+      "duration": 1.791625,
+      "peakDb": -0.5,
+      "loudness": -17.9,
+      "sha": "1cc999aeaa9f"
+    },
+    "音效/entity.warden.tendril_clicks.5": {
+      "duration": 1.223583,
+      "peakDb": -3.1,
+      "loudness": -24,
+      "sha": "59efe9756a0d"
+    },
+    "音效/entity.warden.tendril_clicks.6": {
+      "duration": 1.024104,
+      "peakDb": -2,
+      "loudness": -24.9,
+      "sha": "f568609506ab"
     }
   },
   "lines": {}

@@ -4,7 +4,7 @@
 // 不受光：颜色 = 贴图 × 粒子颜色，吃雾（游戏里还要乘亮度图，夜视下满亮度；黑暗效果见 黑暗效果.tsx）。
 // 接了对数深度（logdepthbuf 那几段）：画布开 logarithmicDepthBuffer 时深度才和别的物体对得上，没开时是空的。
 // 半透明（`translucent`）的在 屏幕AO 里归第 3 遍画，按第 2 遍写回的深度做遮挡。
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { trialOff } from '../../engine/core/试看.ts';
 import type { Particle } from './粒子物理.ts';
@@ -58,18 +58,24 @@ void main() {
 
 const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
+/** 一片画布里没自己给 nearFade 的粒子统一按它淡（同 nearFade 的 [起, 止]）；画布不给就不淡。放在画布的场景里面（three 那棵树里），外面的 Provider 传不进去 */
+export const ParticleNearFade = React.createContext<readonly [number, number] | undefined>(undefined);
+
 // `tex`：贴图（DataTexture，sRGB）；`items`：这一帧要画的粒子；`translucent`：半透明混合（游戏的 PARTICLE_SHEET_TRANSLUCENT），否则不透明；
 // `depthWrite`：写不写深度。游戏的半透明粒子也写深度，成百上千个叠在一起的（比如鼓风机吹出的一大片）要关掉，
 // 否则先画的近处粒子会把后画的远处挡掉（实例不排序），叠不出浓淡。
-// `nearFade`：[起, 止] 格，粒子离镜头的距离减去半边长不到 起 就不画、到 止 画全；不给 = 不淡，和游戏一样（镜头在被打的人眼里时，炸在身上的粒子会放大成整屏色块）。
+// `nearFade`：[起, 止] 格，粒子离镜头的距离减去半边长不到 起 就不画、到 止 画全；不给 = 照 ParticleNearFade，那也没给就不淡，和游戏一样（镜头在被打的人眼里时，炸在身上的粒子会放大成整屏色块）。
+// 不透明的粒子没有混合，淡到 alphaTest（0.1）以下才整颗不画，等于在 起 + (止 − 起) / 5 处一刀切。
 export const ParticleQuads: React.FC<{ tex: THREE.Texture; items: Particle[]; translucent?: boolean; alphaTest?: number; depthWrite?: boolean; nearFade?: readonly [number, number] }> = ({
   tex,
   items,
   translucent = false,
   alphaTest = 0.1,
   depthWrite = true,
-  nearFade,
+  nearFade: ownFade,
 }) => {
+  const sceneFade = useContext(ParticleNearFade);
+  const nearFade = ownFade ?? sceneFade;
   const count = items.length;
   const cap = Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, count))));
   const { mesh, geo } = useMemo(() => {

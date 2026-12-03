@@ -204,7 +204,7 @@ const wallHit = chaseHits.find((h) => h.kind === 'wall')!;
 /** 墙西面炸开、他从洞里冲出来那一刻（撞上东面以后，开路胶囊碎到 x −746 那一层）：「冲」一镜拍他撞上、停 3 帧、扎进墙里，切到墙西边正赶上西面炸开 */
 const WALL_OUT = 0.07;
 // 墙根那两级台阶 (−743, −50, 220)、(−743, −50, 221) 在撞线边上半格（开路胶囊边上按格抖，它们留下来），冲到墙跟前那两步一脚一个踩碎
-const stepBreaks = ([220, 221] as const).map((z, i) => ({ t: wallHit.t - 0.07, kind: 'sphere' as const, center: cellMid([-743, -50, z]), radius: 0.5, seed: 34 + 100 * i, smoke: 0.2, maxDebris: 2 }));
+const stepBreaks = ([220, 221] as const).map((z, i) => ({ t: wallHit.t - 0.07, kind: 'sphere' as const, center: cellMid([-743, -50, z]), radius: 0.5, seed: 34 + 100 * i, maxDebris: 2 }));
 // 追逐.ts 按原版算的一路感测体（这两级台阶踩碎时墙脚那几只已经收下前一脚了，不另算）
 const pulses = chasePulses.filter((p) => p.t < A3END);
 const second = shriekAfter(pulses, wallShrieker);
@@ -318,7 +318,7 @@ export const beat: Beat = {
   ],
   breaks: [
     // 箭扎进垂岩：一团碎石往下落
-    { t: ceilingT, kind: 'sphere', center: add3(ceilingHit, scale3(deflectDir, -0.6)), radius: 1.1, push: [0, 0, -1], seed: 33, smoke: 0.5, maxDebris: 12 },
+    { t: ceilingT, kind: 'sphere', center: add3(ceilingHit, scale3(deflectDir, -0.6)), radius: 1.1, push: [0, 0, -1], seed: 33, maxDebris: 12 },
     ...chaseBreaks.filter((b) => b.t < A3END),
     ...stepBreaks,
   ],
