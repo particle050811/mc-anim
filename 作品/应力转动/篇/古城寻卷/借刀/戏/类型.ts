@@ -100,6 +100,8 @@ export type HitEvent = {
     flash?: number;
     /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */
     smoke?: boolean;
+    /** explosion：余烬和发光小点留几成（0～1，爆炸计划.ts 的 embers），默认 1 */
+    embers?: number;
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     ring?: { radius?: number; rim?: number };
   };
