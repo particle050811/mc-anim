@@ -9,7 +9,7 @@
 // 坐标：场景坐标（Z 朝上，格），原点 = 方块格的 origin；方块格按游戏坐标查（同 方块崩碎计划.ts）。时间：秒。确定性：随机按种子。
 import type { V3 } from '../../../engine/core/坐标.ts';
 import { clamp01, easeOutQuad } from '../../../engine/core/数学.ts';
-import { faceStride } from '../../../engine/voxel/真实方块表.ts';
+import { faceStride } from '../../../engine/voxel/面格式.ts';
 import type { BreakParticleSpec, BreakPlan, BreakWorld, DebrisPiece } from '../方块崩碎计划.ts';
 import type { FxLight } from '../动态光.tsx';
 import type { GlowItem, Rgb } from '../命中火花状态.ts';
@@ -399,6 +399,7 @@ export const planDriveCut = (drive: Drive, world: BreakWorld, opts: DriveCutOpti
     debris,
     particles,
     dust: [],
+    trails: [],
     faces: { pos: new Float32Array(0), nor: new Float32Array(0), uv: new Float32Array(0), tex: new Float32Array(0), tint: new Float32Array(0), ao: new Float32Array(0), win: new Float32Array(0), index: new Uint32Array(0), faceCount: 0 },
     hideGroups: hidden.length ? [{ sec: firstCutSec, boxes: hidden }] : [],
     breakSecOf: new Map(),

@@ -22,6 +22,7 @@
 //   群系名 / 群系号(名)、建染色表(水色?)：群系号 × 染色路 → sRGB 字节的表（不知道位置时用，群系色取 群系颜色()）；
 //     染色路 0 不染 1 草 2 树叶 3 林冠树叶 4 红树叶 5 水 6～ 定值（云杉叶 #619961、白桦叶 #80a755、睡莲 #208030……，规则见 关键帧方块.py）
 import raw from 'asset:数据/场景/关键帧/方块表';
+import { faceStride } from './面格式.ts';
 import { defaultBiomeColors, type BiomeColors } from './群系色.ts';
 import { blockGlow } from './方块发光.ts';
 import { pickWeighted } from './方块随机.ts';
@@ -35,7 +36,7 @@ type VariantData = [number, ...[number, ...number[]][]];
 export type BlockTableData = { 贴图: string[]; 面组: FaceData[][]; 方块: Record<string, BlockData>; '变体'?: Record<string, VariantData> };
 
 export const tintPathNames = ['', 'grass', 'foliage', 'canopy', 'mangrove', 'water'];
-export const faceStride = 30;
+export { faceStride };
 export type TintTable = { t: Uint8Array; C: number };
 
 // 按一张方块表（和群系色）建全部查表（单测传小表）；模块导出的是数据根里那张表的默认实例，区段包、网格、光体都用它
