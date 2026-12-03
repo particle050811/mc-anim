@@ -82,8 +82,16 @@ void main() {
 }`;
 
 // 秒：招架后的剧情秒；位置：招架中心（场景坐标）；exact：闪光不抖；scale：闪光大小倍数（默认 1 = 原版半边长 1.85，贴脸的近景里会整张盖住脸）。
+// ageFade：火星按年龄淡到 0。原版不淡、只是越老越红；机位贴着打斗时，几下招架散开四五格的老火星是满画面一颗颗红方块（12-03 看片乙 #19：6-迫击炮 一刀三箭磕完以后）。
 // 画布给了 ParticleNearFade（古城借刀）火星就照它淡掉贴着镜头的：老了的火星发红，换镜后飘到镜头跟前会放大成满屏纯红方片（12-03 看片甲）
-export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; exact?: boolean; scale?: number }> = ({ center: center, sec: sec, seed: seed = 1, exact = false, scale = 1 }) => {
+export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; exact?: boolean; scale?: number; ageFade?: boolean }> = ({
+  center: center,
+  sec: sec,
+  seed: seed = 1,
+  exact = false,
+  scale = 1,
+  ageFade = false,
+}) => {
   const nearFade = useContext(ParticleNearFade);
   const data = useMemo(() => parryData(center, seed, exact), [center, seed, exact]);
   const flashMat = useMemo(() => {
@@ -149,8 +157,9 @@ export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; 
     if (tick >= spark.lifespan + 1) continue;
     const sparkPos = interpPathPos(spark.path, tick);
     const k = Math.min(1, Math.max(0, Math.floor(tick) / spark.lifespan));
+    const fade = ageFade ? 1 - k : 1;
     pos.setXYZ(drawCount, ...sparkPos);
-    col.setXYZ(drawCount, 1, age === 0 ? spark.g0 : 0.7 * (1 - k * 0.9), age === 0 ? spark.b0 : 0.2 * (1 - k * 0.7));
+    col.setXYZ(drawCount, fade, (age === 0 ? spark.g0 : 0.7 * (1 - k * 0.9)) * fade, (age === 0 ? spark.b0 : 0.2 * (1 - k * 0.7)) * fade);
     half.setX(drawCount, spark.base * (1 + k * 0.8));
     drawCount++;
   }
