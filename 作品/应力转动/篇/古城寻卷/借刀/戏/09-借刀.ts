@@ -4,13 +4,15 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
+import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
+import { vDot } from '@库/特效/向量.ts';
 import { add3, bump, dist3, lerpV, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { chaseShot, dollyShot } from '../动作/镜头.ts';
 import { blade, parryFlick, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
 import { storyAt } from '../时钟.ts';
 import * as b8 from './08-监守者钻出.ts';
 import { bowTip } from './风矢.ts';
-import { flat, forwardOf, rightOf, tremble, WARDEN_BODY, wardenFace, wardenPoint } from './转-共用.ts';
+import { flat, forwardOf, rightOf, tremble, WARDEN_BODY, wardenBodyPitch, wardenDir, wardenFace, wardenPoint } from './转-共用.ts';
 import type { ArrowState, Beat, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-借刀';
@@ -35,8 +37,9 @@ const SNAP = 1.06; // 它的头猛地转向弓
 const REL = 1.45; // 撒放
 const ARROW_IN = 80; // 快射，米/秒
 const ARROW_OUT = 40; // 挑回去那一箭（追拍跟得上；6-第四声 那种 6 帧定格的磕法，这里是刀尖一挑）
-const PARRY_HOLD = 5 / 60;
-const IMPACT_HOLD = 6 / 60;
+// 打击停顿按档（打击.ts）：刀尖挑箭是中档 6 帧，箭扎进胸口（1527）是重档 10 帧
+const PARRY_HOLD = 6 / 60;
+const IMPACT_HOLD = 10 / 60;
 
 // ---------- 箭：黄叛 → 李樱 → 挑回去扎进它胸口 ----------
 const liChest = add3(LI, [0, 0, 1.25]);
@@ -67,11 +70,21 @@ const stops: HitStop[] = [
   { t: impactA, hold: IMPACT_HOLD },
 ];
 export const endA = SEC - PARRY_HOLD - IMPACT_HOLD;
-// 打中生物的箭原版当刻就没了（插在身上的箭只画在玩家身上）
+// 扎进胸口以后箭钉在它身上（原版打中生物的箭当刻就没了，这里照剧本「扎进它胸口」留着，7-碎盾 接着画）：
+// 钉的那一点、箭飞进去的方向都换到它身上（side 往它右手、fwd 往它面前、up 往上），跟着它转身、前栽、吼叫折腰走；箭杆抖照 交锋.ts 的 planImpale
+export const chestPin: V3 = [0.08, WARDEN_BODY.chestFwd, 1.55];
+export const chestPinDir: V3 = norm3([vDot(outDir, rightOf(faceLi)), vDot(outDir, forwardOf(faceLi)), outDir[2]]);
+const chestImpale = planImpale({ sec: impactA, at: wardenHitP, dir: chestPinDir, strength: 2.0 });
 const arrowsAt = (a: number): ArrowState[] => {
   if (a >= REL && a < hitA) return [{ p: lerpV(tip, contact, (a - REL) / (hitA - REL)) as V3, dir: inDir }];
   if (a >= hitA && a < impactA) return [{ p: lerpV(contact, wardenHitP, (a - hitA) / (impactA - hitA)) as V3, dir: outDir, spin: (a - hitA) * 24 }];
-  return [];
+  if (a < impactA) return [];
+  const w = wardenAt(a);
+  const faceYaw = w.yaw - 180;
+  const bp = wardenBodyPitch(w.anims);
+  const dir = wardenDir(faceYaw, w.lean ?? 0, impaleArrowDir(chestImpale, a), bp);
+  // 箭的位置是箭头：从钉的那一点往里扎 0.15
+  return [{ p: add3(wardenPoint(w.p, faceYaw, w.lean ?? 0, chestPin, bp), scale3(dir, 0.15)), dir }];
 };
 export const damage = 1527;
 export const wardenMaxHp = 50000;
@@ -233,7 +246,8 @@ export const beat: Beat = {
   hud,
   hits: [
     { t: hitA, at: contact, kind: 'parry', strength: 1.4, dir: outDir },
-    { t: impactA, at: wardenHitP, kind: 'punch', strength: 2.0, dir: outDir },
+    // 箭扎进它胸口：重档（一圈幽匿青火星，打击.ts 走 交锋.ts 的 planImpale）
+    { t: impactA, at: wardenHitP, kind: 'impale', strength: 2.0, dir: outDir },
     // 吼：一圈冲击从嘴里推出去（接：爆炸环境：吼声冲击把地上的尘土、碎渣往外推，不碎方块；人物动作：衣摆往后飘）
     { t: roarPushA, at: mouthAt(roarPushA), kind: 'boom', strength: 1.8, dir: toHpFromW },
   ],
