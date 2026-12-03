@@ -177,6 +177,8 @@ export const wardenAt = (a: number): WardenState => wardenFrameState(wardenTail,
 export const huangPanAt = (_a: number): HuangPanState => b10.huangPanAt(b10End);
 export const liuAt = (_a: number): LiuState => b10.liuAt(b10End);
 export const endA = SEC;
+// 「冲」→「落」：他蹬地跳起、在墙外那个镜头里出了画顶就切到屋里
+const VAULT_CUT = 0.42;
 // 「开」到抬头那一下才切：站起来、呼气都在他左前方那个低机位里看脸；头一抬（破空声后 0.15 秒）切到他脸前上方
 const LOOK_CUT = times.hear + 0.05;
 const wallCam = dollyShot(times.wall0, wallDone, { pos: G4(-953.45, -47.7, 228.3), tgt: G4(-952.0, -48.15, 232.0), lens: 20 }, { pos: G4(-953.45, -47.6, 228.3), tgt: G4(-952.05, -48.0, 232.0), lens: 20 });
@@ -202,9 +204,12 @@ export const beat: Beat = {
   wool: [{ t: times.land - 0.16, cell: padWool }, ...wallWool.map((cell, i) => ({ t: times.wall0 + i * times.wallStep, cell }))],
   chests: [{ chestId, open: times.open, close: times.close }],
   shots: [
-    // 落：屋里西南角贴地（离地 1.1 米）往东北仰看：小屋东北角，他从墙外翻过来、脚下甩一块羊毛，落在离镜头 2.6 米的羊毛上（屋子没顶）；
-    // 看点从东北角墙头跟着他下来。原来机位在屋外西北高处俯看，他只占画高一成不到、很暗，落脚那块羊毛看不见，跳到最高被画顶切掉一半（看片丙 L6）
-    { name: '落', t0: 0, t1: times.wall0, cam: (a) => {
+    // 冲：小屋东北角外头、他冲下来那条沟的南口离地 1 米往北看（看点跟着他）：他从北墙缺口顺着沟正对镜头冲过来，一蹬地往镜头左上方翻过东北角，出画就切。
+    // 沟西边那道一格高的坎挡腿，镜头不放坎西边
+    { name: '冲', t0: 0, t1: VAULT_CUT, cam: (a) => ({ pos: G4(-948.6, -49.0, 227.6), tgt: lerpV(G4(-948.8, -49.8, 223.0), add3(move.at(a), [0, 0, 1.0]), 0.8) as V3, lens: 20 }) },
+    // 落：屋里西南角贴地（离地 1.1 米）往东北仰看：他从东北角墙头上翻进来、脚下甩一块羊毛，落在离镜头 2.6 米的羊毛上（屋子没顶）；
+    // 看点从东北角墙头跟着他下来。原来一个镜头在屋外西北高处俯看，他只占画高一成不到、很暗，落脚那块羊毛看不见，跳到最高被画顶切掉一半（看片丙 L6）
+    { name: '落', t0: VAULT_CUT, t1: times.wall0, cam: (a) => {
       const k = smoothstep01(win(a, times.hop + 0.1, times.land));
       return { pos: G4(-953.8, -48.9, 231.8), tgt: lerpV(G4(-950.4, -46.8, 227.4), add3(move.at(a), [0, 0, 0.9]), k) as V3, lens: 20 };
     } },
