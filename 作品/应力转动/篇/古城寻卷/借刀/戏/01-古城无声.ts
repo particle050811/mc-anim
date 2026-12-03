@@ -16,7 +16,9 @@ import { lootPose, mixPose } from '../../古城戏台/古城戏.ts';
 import { add3, bump, lerpV, nearAngle, norm3, scale3, win, yawToward } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
-import type { Beat, BlockPos, LiYingState } from './类型.ts';
+import { storyAt } from '../时钟.ts';
+import { DUST_LIT, fallingPuffs, motesAt, planMotes } from './落灰.ts';
+import type { Beat, BlockPos, LiYingState, ScreenFx } from './类型.ts';
 import { glide, hold, leap, sprint, styled, track, woolBefore } from './起-走位.ts';
 import { moverPose } from './起-姿势.ts';
 
@@ -149,6 +151,15 @@ const shotT = {
   far: [times.standUp + 0.05, 99],
 } as const;
 
+// 闷响以后洞顶落下来的灰（剧本「洞顶落下细灰」）：几十颗灰粒从他头顶 3 米多飘下来，落在肩上、墙沿上（motes）；几缕细灰从画上沿垂下来（puffs）
+const farDustAt = (() => {
+  const s0 = storyAt('6-古城无声', times.boom);
+  const over = add3(lerpV(standFeet, wallFeet, 0.5) as V3, [0, 0, 3.0]);
+  const puffs = fallingPuffs({ sec: s0 + 0.2, at: over, spread: 2.0, spreadSec: 0.8, count: 12, speed: 1.6, size: 0.22, grow: 2.5, alpha: 0.35, life: 2.6, color: DUST_LIT, seed: 172 });
+  const motes = planMotes({ sec: s0 + 0.1, at: over, spread: 2.2, spreadSec: 1.0, count: 60, speed: 1.4, life: 3.0, floor: standFeet[2], seed: 171 });
+  return (t: number): ScreenFx => ({ puffs, glows: motesAt(motes, t, { color: DUST_LIT, alpha: 0.55, width: 0.018 }) });
+})();
+
 export const beat: Beat = {
   key: '6-古城无声',
   liYing: liYingAt,
@@ -220,8 +231,9 @@ export const beat: Beat = {
   ],
   chests: [{ chestId, open: times.open, close: times.close }],
   // 远处那一声闷响走打中的落地声（380 米外井底）
-  // 接：爆炸环境：洞顶落细灰（几十颗灰粒从洞顶飘下来，落在他肩上）；闷响要低频、带回声
+  // 洞顶落细灰见 farDust；闷响要低频、带回声
   hits: [{ t: times.boom, at: G4(-709.5, -50, 239.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] }],
+  fx: farDustAt,
 };
 
 /** 他这一段末尾站的地方 */
