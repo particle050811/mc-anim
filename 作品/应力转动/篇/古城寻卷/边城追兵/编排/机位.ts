@@ -1,8 +1,9 @@
-// 6-3-8、6-3-10 的机位：卫兵身后看坑 → 绕到两人正面 → 往后退一点看两人跳出去（跳下镜）；硬切到池子西头低处看落水（落水镜）；切到坑口。
+// 6-3-8、6-3-10 的机位：卫兵身后看坑 → 绕到两人正面 → 往后退一点看两人跳出去（跳下镜）；硬切到池子西头低处看落水（落水镜）；切到坑口，在两人右前方跟拍、看他们跳进竖井，再升到坑南边看卫兵围坑。
 import type { V3 } from '@engine/model/parts.tsx';
 import { add, sub, norm, slerpDir, town } from './工具.ts';
 import { cues } from './时间线.ts';
 import { WALK, innerEdgeY, liuStand, huangStand, shaftMouth } from './站位.ts';
+import { pitGround } from './二人.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';
 
 // ---------- 机位 ----------
@@ -28,9 +29,41 @@ const C4b: Cam = { pos: town(22.2, 187.0, WALK + 2.6), tgt: town(25.5, innerEdge
 // 两人蹚到南池沿爬上岸、朝镜头这边往西跑（从镜头底下跑出画）；整镜慢慢往右下摇一点跟着上岸
 const C5a: Cam = { pos: town(15.5, 190.4, 3.7), tgt: town(34, 196, 5.5), lens: 20 };
 const C5b: Cam = { pos: town(15.3, 190.2, 3.8), tgt: town(33, 195, 4.4), lens: 20 };
-// ⑥ 坑口：路口南边、坑沿外、离地 8 米往北看，坑在画面下半，城门大街一直往北伸到北城墙；两人起跳时镜头往下压，看他们掉进竖井
-const C10a: Cam = { pos: add(shaftMouth(), [2.6, -11.5, 8.2]), tgt: add(shaftMouth(), [-0.4, 16.0, 0.6]), lens: 24 };
+// ⑥ 坑口：跟拍两人冲向井口、先后跳进去。原来在坑南边 8 米高正对着两人往下看（C10a → C10b），前倾、腾空、步幅都顺着视线看不出来
+// （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人右前方跟着往南跑：刘心忠西边 3.2 格、他前面（南）2.8 格、离地 1.4 米、16 毫米；
+// 两人在画里往右走，接落水镜里两人往右下出画的走向。刘心忠起跳前 0.3 秒起（他开始刹车），机位一边刹住一边升到 3.4 米、退到坑西沿外（井心西 5.5、北 3.5），
+// 往下看得见井口，看两人先后跳进去；黄叛落到井沿下面以后升起来、绕到 C10b（坑南边 7.6 米高往下看），卫兵围坑那一截和原来一样。
+// 坑西沿那一圈坑面有半格到一格半高的碎块，机位升高以后才过去，不碰方块、不挡人
 const C10b: Cam = { pos: add(shaftMouth(), [2.2, -10.2, 7.6]), tgt: add(shaftMouth(), [-0.4, 2.0, -2.4]), lens: 25 };
+const PIT = { side: 3.2, ahead: 2.8, h: 1.4, stop: [-5.5, 3.5, 3.4] as const, lens: 16 };
+// 平滑的下限：x 远大于 floor 时就是 x，远小于时贴着 floor，w 是过渡宽（格）
+const softFloor = (x: number, floor: number, w: number) => floor + w * Math.log1p(Math.exp((x - floor) / w));
+const pitTrack = (t: number): Cam => {
+  const cue = cues;
+  const c = shaftMouth();
+  const liu = pitGround('刘', t);
+  const huang = pitGround('黄', t);
+  const rise = smoothstep01((t - (cue.liuEntersShaft - 0.3)) / 0.4);
+  const pos: V3 = [
+    lerp(liu[0] - PIT.side, c[0] + PIT.stop[0], rise),
+    softFloor(liu[1] - PIT.ahead, c[1] + PIT.stop[1], 1.2),
+    c[2] + lerp(PIT.h, PIT.stop[2], rise),
+  ];
+  // 看哪：刘心忠胸口带一点黄叛（两人都在画里）→ 快起跳时把井口带进来 → 各自跳起来、落到井沿下面（起跳后 0.55～0.85 秒）以前一直带着
+  const chest = (p: V3): V3 => [p[0], p[1], Math.max(p[2], c[2]) + 1.1];
+  const mouth: V3 = [c[0], c[1] + 2.0, c[2] - 0.2];
+  const gone = (takeoff: number) => 1 - smoothstep01((t - takeoff - 0.55) / 0.3);
+  const weights: [V3, number][] = [
+    [chest(liu), gone(cue.liuEntersShaft)],
+    [chest(huang), lerp(0.3, 1, smoothstep01((t - (cue.liuEntersShaft - 0.1)) / 0.4)) * gone(cue.huangEntersShaft)],
+    [mouth, 0.7 * smoothstep01((t - (cue.liuEntersShaft - 0.4)) / 0.35) + 0.3],
+  ];
+  const sum = weights.reduce((a, [, w]) => a + w, 0);
+  const tgt = weights.reduce((a, [p, w]) => add(a, [(p[0] * w) / sum, (p[1] * w) / sum, (p[2] * w) / sum]), [0, 0, 0] as V3);
+  const run: Cam = { pos, tgt, lens: PIT.lens };
+  const k = smoothstep01((t - (cue.huangEntersShaft + 0.7)) / 1.0);
+  return k <= 0 ? run : camLerp(run, C10b, k);
+};
 
 // 绕到两人正面：以两人中间为圆心，方向按球面插值、距离按对数插值（从卫兵身后越过走道、绕到城里一侧），视线从坑转到两人
 const orbit = (k: number): Cam => {
@@ -57,7 +90,7 @@ const buildCamKeys = (): [number, Cam][] => {
 const camKeys = buildCamKeys();
 export const camPose = (t: number): Cam => {
   const cue = cues;
-  if (t >= cue.cutToPit) return camLerp(C10a, C10b, smoothstep01((t - cue.cutToPit - 0.3) / (cue.huangEntersShaft - cue.cutToPit)));
+  if (t >= cue.cutToPit) return pitTrack(t);
   if (t >= cue.splashShot) return camLerp(C5a, C5b, smoothstep01((t - cue.splashShot) / (cue.cutToPit - cue.splashShot)));
   if (t >= cue.orbit[0] && t < cue.orbit[1]) return orbit(smoothstep01((t - cue.orbit[0]) / (cue.orbit[1] - cue.orbit[0])));
   for (let i = 1; i < camKeys.length; i++) {
