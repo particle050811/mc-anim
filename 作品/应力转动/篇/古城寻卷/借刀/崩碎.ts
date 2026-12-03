@@ -30,7 +30,7 @@ const capsulePath = (b: Extract<(typeof allBreaks)[number], { kind: 'capsule' }>
 
 const toEvent = (b: (typeof allBreaks)[number]): BreakEvent => {
   const sec = b.story;
-  const look = { ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}), ...(b.chips !== undefined ? { chips: b.chips } : {}), ...(b.shatter !== undefined ? { shatter: b.shatter } : {}), ...(b.particles !== undefined ? { maxParticles: b.particles } : {}), ...b.fling };
+  const look = { ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}), ...(b.chips !== undefined ? { chips: b.chips } : {}), ...(b.shatter !== undefined ? { shatter: b.shatter } : {}), ...(b.particles !== undefined ? { maxParticles: b.particles } : {}), ...(b.jitter !== undefined ? { jitter: b.jitter } : {}), ...b.fling };
   switch (b.kind) {
     case 'sphere':
       return { kind: 'sphere', sec, center: b.center, radius: b.radius, seed: b.seed, ...look };

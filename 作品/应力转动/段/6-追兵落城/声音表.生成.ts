@@ -4,17 +4,17 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/ambient.cave.2": {
-      "duration": 6.97585,
-      "peakDb": -8.6,
-      "loudness": -23.4,
-      "sha": "86589a436ade"
-    },
     "音效/ambient.cave.5": {
       "duration": 9.2,
       "peakDb": -5.1,
       "loudness": -17.6,
       "sha": "f210f15abce8"
+    },
+    "音效/ambient.cave.6": {
+      "duration": 6.4,
+      "peakDb": -2.8,
+      "loudness": -18.9,
+      "sha": "f97030e0c8f8"
     },
     "音效/block.chest.close.3": {
       "duration": 0.623667,
@@ -94,6 +94,24 @@ const soundTable: SoundTable = {
       "loudness": -22.9,
       "sha": "fd4aa7553a4f"
     },
+    "音效/block.gravel.hit.1": {
+      "duration": 0.522971,
+      "peakDb": -0.8,
+      "loudness": -22.6,
+      "sha": "0ab687ad7407"
+    },
+    "音效/block.gravel.hit.2": {
+      "duration": 0.522971,
+      "peakDb": -2.5,
+      "loudness": -23.4,
+      "sha": "f3d5531fe16f"
+    },
+    "音效/block.lava.pop": {
+      "duration": 0.131497,
+      "peakDb": -5,
+      "loudness": -70,
+      "sha": "36ea4ed27e7c"
+    },
     "音效/block.pointed_dripstone.land.1": {
       "duration": 0.838458,
       "peakDb": -1.7,
@@ -111,6 +129,12 @@ const soundTable: SoundTable = {
       "peakDb": -1.9,
       "loudness": -30,
       "sha": "b16d2256cc8b"
+    },
+    "音效/block.pointed_dripstone.land.5": {
+      "duration": 1.119771,
+      "peakDb": -2.4,
+      "loudness": -29.8,
+      "sha": "b433c5ffbd8a"
     },
     "音效/block.sculk_sensor.clicking.1": {
       "duration": 1.295333,
@@ -273,6 +297,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.6,
       "loudness": -13.6,
       "sha": "c6438fb756b6"
+    },
+    "音效/entity.minecart.inside": {
+      "duration": 5.770181,
+      "peakDb": -0.2,
+      "loudness": -12.5,
+      "sha": "fac373e9fc2d"
     },
     "音效/entity.warden.nearby_close.4": {
       "duration": 5.099167,

@@ -10,14 +10,16 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { BlockPos } from '../../../地点/古城4x/布局/换算.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
 import type { SceneSoundDef } from '@engine/段/窗口段.ts';
-import { bladeHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
+import { bladeHit, bladeHitHeavy, clashHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldPunch, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
 import { cellMid, spots } from './地点.ts';
 import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, storyOf, type Placed } from './戏/全场.ts';
-import { actionTime, type Beat, type HitEvent, type HitKind } from './戏/类型.ts';
-import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey } from './时钟.ts';
+import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } from './戏/类型.ts';
+import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
 import { times as woolTimes } from './戏/11-羊毛罩.ts';
+import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
+import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
 /** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
@@ -54,16 +56,26 @@ const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
   const d = dist(camPosAt(h.story), h.at);
   return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB };
 };
-/** 打中：预设在场秒 at 上；impale 是箭扎进监守者，放箭中声（监守者受伤声由抽样补）；clash 刀对爪拳、cleave 刀劈炮弹借刀磕、刀砍的预设 */
+/** 刀砍在监守者身上：打中点离它那根身子（脚底往上 2.9 格）不到 2.2 格 */
+const onWarden = (h: Placed<HitEvent>) => {
+  const w = beats[h.seg].warden?.(h.t);
+  if (!w) return false;
+  const z = Math.min(Math.max(h.at[2], w.p[2]), w.p[2] + 2.9);
+  return dist(h.at, [w.p[0], w.p[1], z]) < 2.2;
+};
+/** 打中：预设在场秒 at 上；impale 是箭扎进监守者，放箭中声（监守者受伤声由抽样补）；parry 刀挡箭、clash 刀对弓对爪的兵器对磕；
+ *  slash、cleave 刀砍（砍在监守者身上换砍大怪那套，三轮听音两遍都说连斩太薄） */
 const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
   const o = hitOpts(h, i);
   switch (h.kind) {
     case 'parry':
-    case 'clash':
       return parryHit(at, o);
+    case 'clash':
+      return clashHit(at, o);
     case 'slash':
     case 'cleave':
-      return bladeHit(at, o);
+      // 砍监守者那几刀画面上是快刀（强度 1.2，按打中换成 0.55，低频压掉 5 dB）；切进巨兽身子的声按重一档，力度不低于 0.8
+      return onWarden(h) ? bladeHitHeavy(at, { ...o, strength: Math.max(o.strength ?? 1, 0.8) }) : bladeHit(at, o);
     case 'kick':
     case 'punch':
       return kickHit(at, o);
@@ -131,7 +143,12 @@ const swordArtCues = (): Cue[] =>
           { story: s, asset: '音效/efn.dmc5_jc1', lufs: -11, at: e.at, label: '次元斩咔', tier: '重', len: 0.55, fade: 0.15 },
         ];
       case '碎片散开·后炸':
-        return [{ story: s, asset: '音效/efn.dmc5_jc2', lufs: -11, at: e.at, label: '次元斩后炸', tier: '重' }];
+        // 后炸是 3791 那一下终结，jc2 本身偏中高频（三轮听音两遍都说收尾不沉）：垫灾变遗骸的踏地当低频、原版爆炸降调当「轰」
+        return [
+          { story: s, asset: '音效/efn.dmc5_jc2', lufs: -11, at: e.at, label: '次元斩后炸', tier: '重' },
+          { story: s, asset: '音效/cataclysm.remnant_stomp', lufs: -14, at: e.at, label: '次元斩后炸低', tier: '重' },
+          { story: round3(s + 0.02), asset: variant('音效/entity.generic.explode', 4, s), lufs: -18, rate: 0.75, at: e.at, label: '次元斩后炸轰', tier: '重', len: 1.2, fade: 0.6 },
+        ];
       case '收刀咔·全部斩开':
         return [{ story: s, asset: variant('音效/block.chain.hit', 6, s), lufs: -15, at: e.at, label: '收刀', tier: '重' }];
       default:
@@ -302,6 +319,7 @@ const sampledCues = (): Cue[] => {
           if (!f || !pf || f.hidden || pf.hidden) continue;
           const vz = (f.z - pf.z) / TICK;
           const loc = figs[who as keyof typeof figs].pose.loc as V3;
+          // 只认站着起跳（ground 从站姿落到 0.5 以下）；跑着起跳跑姿 ground 本来就是 0，认不出来，由戏的 takeoffs 记（takeoffCues）
           if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story)) out.push({ story, asset: '', at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
         }
       }
@@ -354,7 +372,8 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 };
 
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
-const AMBIENT_AT = [storyAt('6-古城无声', 0.3), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
+// 6-古城无声 那一声从切进来那一刻起（原来 0.3 秒，文件开头又是渐起的，切进古城以后 0.7 秒全静，听音二轮、三轮都说像掉音）
+const AMBIENT_AT = [storyAt('6-古城无声', 0), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
 const ambientCues = (): Cue[] => AMBIENT_AT.map((t) => ({ story: t, asset: variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
 
 // ---------- 地底心跳（剧本「第三声以后地底开始有心跳」「第四声地面一震，地底一声心跳」） ----------
@@ -377,12 +396,155 @@ const undergroundBeatCues = (emerge: number | undefined): Cue[] => {
   return out;
 };
 
-// 7-羊毛罩 末尾「嘴角一松；头顶传来一声尖啸的破空声，他抬头」（剧本）：墙头上刘心忠抡杖甩炮（下一镜 7-交手 墙头拍到杖抡完、炮出膛），
-// 比他抬头（hear）早 0.1 秒，从他头顶来；重挥空调高一点当尖啸
+// 头顶破空（剧本 7-羊毛罩 末尾「头顶传来一声尖啸的破空声，他抬头」）：三轮挪进 7-交手，刘心忠甩炮、炮从监守者头顶擦过以后切「抬头」那一镜才响，
+// 收在炸罩（原来在 7-羊毛罩 段尾，比出炮早 1.1 秒，先听后看源头、因果反了）；从他头顶东边上空来，重挥空调高一点当尖啸
 const overheadWhooshCues = (): Cue[] => {
-  const story = storyOf('7-羊毛罩', woolTimes.hear - 0.1);
-  const loc = beats['7-羊毛罩'].liYing(woolTimes.hear).pose.loc as V3;
-  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0], loc[1], loc[2] + 6], label: '头顶破空', tier: '重' }];
+  const story = storyOf('7-交手', LOOK_SHOT);
+  const loc = beats['7-交手'].liYing(LOOK_SHOT).pose.loc as V3;
+  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0] + 3, loc[1], loc[2] + 6], label: '头顶破空', tier: '重', len: round3(storyOf('7-交手', strikeTimes.mortarHit) - story + 0.05), fade: 0.08 }];
+};
+
+// 跑着起跳（7-撤 两人沿墙顶跑跳）：戏的 takeoffs 记的，抽姿势认不出来（见 sampledCues）。7-交手 那几跳不记：黄叛的跑跳姿势起跳那一刻有一刻 ground 1，
+// 抽样认得出、已经有声；刘心忠和他差 0.06 秒，并成一声；前两跳在「抬头」那一镜里（镜头在罩里、他们在 40 多米外），再加会把头顶破空盖住
+const takeoffCues = (): Cue[] =>
+  segmentPlan.flatMap((seg) => (beats[seg.key as SegKey].takeoffs ?? []).map((k): Cue => ({ story: storyOf(seg.key as SegKey, k.t), asset: '', at: k.at, label: '起跳', tier: '重', takeoff: k.strength })));
+
+const shieldStrikes = () =>
+  segmentPlan.flatMap((seg) => (beats[seg.key as SegKey].shieldHits ?? []).map((h) => ({ story: storyOf(seg.key as SegKey, h.t), at: h.at, strength: h.strength, shatter: h.shatter === true })));
+
+// 受击滑行（受击位移的 slide 事件：6-拆恼鬼 黄叛挨一记横抽，贴地仰面铲出去三十米，43 → 15 米/秒）：画面一路火星、擦痕、犁出一道沟，原来一声没有
+//   （听音两轮都说「滑行没摩擦声」）。磨石降调当身子贴着石地刮，滑多久放多久、越慢越淡；每隔一截一声深板岩砖碎当沟被犁开，速度掉下来就轻下去
+//   （头一截不放：落地那一下的打中自带石裂）
+const slideCues = (): Cue[] =>
+  segmentPlan.flatMap((seg) =>
+    (beats[seg.key as SegKey].knockbacks ?? []).flatMap((k): Cue[] => {
+      const key = seg.key as SegKey;
+      const parts = k.path.events.filter((e) => e.kind === 'slide');
+      if (!parts.length) return [];
+      const story = storyOf(key, parts[0].sec);
+      const len = storyOf(key, parts[parts.length - 1].endSec ?? k.path.endSec) - story;
+      const vMax = Math.max(...parts.map((e) => e.speed));
+      const scrape: Cue = { story, asset: variant('音效/block.grindstone.use', 3, story), lufs: -17, rate: 0.7, at: parts[0].at, label: '铲地刮擦', tier: '中', len: round3(len + 0.15), fade: 0.35 };
+      const furrow = parts
+        .filter((_, i) => i > 0 && i % 2 === 0)
+        .map((e): Cue => {
+          const s = storyOf(key, e.sec);
+          return { story: s, asset: variant('音效/block.deepslate_bricks.break', 6, s), lufs: round1(-19 - 8 * (1 - e.speed / vMax)), rate: 0.85, at: e.at, label: '铲地犁沟', tier: '中' };
+        });
+      return [scrape, ...furrow];
+    }),
+  );
+
+// 6-古城无声 他贴着西边兵营那道大瀑布（游戏 x −1087～−1080、z 216～219，27 格高）跑过去，远处还有两道岩浆瀑：画面上看得见，原来一声没有（三轮听音两遍都说）。
+//   原版下落的水不出声，只有底下铺开的流水（非水源、非下落）偶尔一声 water.ambient；上面是空气的岩浆偶尔冒 lava.pop、lava.ambient，都只在 16 格里听得见。
+//   镜头离瀑布底那滩流水最近 8 格（段内 3.0 秒，(−1084, −50, 216)），离岩浆面 11～18 格（段内 0～1.5 秒，(−1008, −55, 218)）：各照原版疏密放两三声。
+//   坐标是拿打斗区方块格量出来的（声音.ts 不引方块格资产：anim cues 打包声音时解析不了）
+const WATERFALL_POOL: BlockPos = [-1084, -50, 216];
+const LAVA_POOL: BlockPos = [-1008, -55, 218];
+const fluidCues = (): Cue[] => {
+  const at = (sec: number) => round3(storyAt('6-古城无声', sec));
+  return [
+    { story: at(2.4), asset: '音效/block.water.ambient', lufs: -24, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.6, fade: 0.6 },
+    { story: at(0.45), asset: '音效/block.lava.pop', peak: -24, rate: 0.9, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(1.35), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(0.9), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 1.5, fade: 0.6 },
+  ];
+};
+
+// ---------- 黄叛弓前的鼓风机（风矢） ----------
+// 风扇起转到放箭、箭飞那一截原来一声都没有，只有放箭那一声弓响（听音 12-03：片 19～22.5 秒）。机械动力的风扇没有专属运转声，照它的声景转着的方块放
+// KINETIC（entity.minecart.inside），音高照它的 clamp(rpm/256 + 0.45, 0.85, 1) 从 0.85 升到 1；剧情上这是蓄力，响度按档手定：起转分三截，一截比一截高一点、响一点
+// （一条声不能边放边变调）；放箭前 0.6 秒吸一口风（elytra.flying），放箭一声重破风带一口风；擦柱那一下石头刮擦（磨石、石头被打）；箭迎着打中点来的最后 0.2 秒一声破风。
+// 放箭 = windStop 前 0.25 秒（类型.ts 的 BowFanSpec）；抽样认出箭多了一支的那一声「放箭」挪回这一刻（6-第四声 那下抽样晚 0.09 秒，落在磕之后）
+const FAN_STEPS = [
+  { rate: 0.85, lufs: -28 },
+  { rate: 0.92, lufs: -25 },
+  { rate: 1, lufs: -22 },
+] as const;
+let fanCache: readonly BowFanSpec[] | undefined;
+const bowFanSpecs = (): readonly BowFanSpec[] => {
+  if (!fanCache) {
+    const fans = new Map<string, BowFanSpec>();
+    for (const seg of segmentPlan) {
+      const beat = beats[seg.key as SegKey];
+      if (!beat.bowFans) continue;
+      const { start, end } = segmentSpans[seg.key as SegKey];
+      for (let t = start; t < end; t += 0.1) for (const f of beat.bowFans(actionTime(t - start, beat.stops))) fans.set(`${f.spinStart}/${f.windStop}`, f);
+    }
+    fanCache = [...fans.values()];
+  }
+  return fanCache;
+};
+const fanRelease = (f: BowFanSpec) => round3(f.windStop - 0.25);
+// 箭多了一支要等它离了弓、过了一刻的抽样才认得出：6-第四声 那一下晚 0.09 秒
+const SHOT_LAG = 0.12;
+/** 抽样出的「放箭」落在某把风扇放箭后一刻以内的，挪回放箭那一刻 */
+const alignWindArrowShots = (cues: Cue[]): Cue[] =>
+  cues.map((c) => {
+    if (c.label !== '放箭') return c;
+    const f = bowFanSpecs().find((g) => c.story >= fanRelease(g) - 1e-6 && c.story - fanRelease(g) < SHOT_LAG);
+    return f ? { ...c, story: fanRelease(f) } : c;
+  });
+const fanCues = (): Cue[] =>
+  bowFanSpecs().flatMap((f): Cue[] => {
+    const release = fanRelease(f);
+    const spin = release - f.spinStart;
+    if (spin <= 0.3) return [];
+    const third = spin / FAN_STEPS.length;
+    const d = Math.hypot(f.dir[0], f.dir[1], f.dir[2]) || 1;
+    const along = (m: number): V3 => [f.tip[0] + (f.dir[0] / d) * m, f.tip[1] + (f.dir[1] / d) * m, f.tip[2] + (f.dir[2] / d) * m];
+    const out: Cue[] = FAN_STEPS.map((st, i): Cue => ({ story: round3(f.spinStart + i * third), asset: '音效/entity.minecart.inside', lufs: st.lufs, rate: st.rate, at: f.tip, label: '风扇转', tier: '中', len: round3(third + 0.2), fade: 0.2 }));
+    out.push(
+      { story: round3(release - 0.6), asset: '音效/item.elytra.flying', lufs: -23, rate: 0.9, at: f.tip, label: '风扇吸气', tier: '中', len: 0.65, fade: 0.1 },
+      { story: release, asset: numbered('音效/efn.whoosh_heavy', 4, release), lufs: -15, rate: 0.8, at: f.tip, label: '风矢出', tier: '重' },
+      { story: release, asset: '音效/item.elytra.flying', lufs: -19, rate: 1.4, at: f.tip, label: '风矢风', tier: '中', len: 0.5, fade: 0.35 },
+    );
+    if (f.sparkSpan && f.arrowSpeed) {
+      const skim = round3(release + f.sparkSpan[0] / f.arrowSpeed);
+      const at = along(f.sparkSpan[0]);
+      out.push(
+        { story: skim, asset: variant('音效/block.grindstone.use', 3, skim), lufs: -19, rate: 1.6, at, label: '擦柱', tier: '中', len: 0.3, fade: 0.15 },
+        { story: skim, asset: variant('音效/block.stone.hit', 6, skim), lufs: -20, at, label: '擦柱石', tier: '中' },
+      );
+    }
+    // 迎面那一声只给飞得够久的（6-风矢借道 1.2 秒）；6-第四声 放出去 0.08 秒就磕上，没有「来」这一下
+    const hit = allHits.find((h) => h.kind === 'parry' && h.story > release && h.story - release < 1.6);
+    if (hit && hit.story - release > 0.35) out.push({ story: round3(hit.story - 0.2), asset: numbered('音效/efn.whoosh_heavy', 4, hit.story), lufs: -17, rate: 1.2, at: hit.at, label: '风矢来', tier: '重' });
+    return out;
+  });
+
+// ---------- 戏里新加的小动作配的声（起组、转组第三轮交卷列的） ----------
+// - 井口：两人砸下来以前蹭下来的碎石先砸到井底（02-追兵落城 的 shaftPebbles，照每颗落到井底的时刻挑五颗配声）；也填上段头那 0.9 秒全静（听音 12-03）
+// - 7-羊毛罩：拿出古卷一声翻纸、收进怀里一声衣料响（原版拿东西没声，这两下画面上看得见，转组把古卷画出来了）
+// - 7-碎盾：护盾碎了以后实心碎片悬在半空那一秒多，三声紫水晶脆响当余响（碎玻璃那一声原版 block.glass.break 已在碎的那一刻）
+const PEBBLE_PICK = [0, 0.2, 0.45, 0.7, 0.92];
+const detailCues = (): Cue[] => {
+  const hits = shaftPebbles.motes
+    .map((m) => ({ t: m.sec + (m.p[2] - shaftPebbles.floor) / m.speed, at: [m.p[0], m.p[1], shaftPebbles.floor] as V3, life: m.sec + m.life }))
+    .filter((h) => h.t <= h.life)
+    .sort((a, b) => a.t - b.t);
+  const pebbles = hits.length
+    ? PEBBLE_PICK.map((q, i): Cue => {
+        const h = hits[Math.min(hits.length - 1, Math.round(q * (hits.length - 1)))]!;
+        const story = round3(h.t);
+        return i % 2 ? { story, asset: variant('音效/block.pointed_dripstone.land', 5, story), lufs: -26, at: h.at, label: '井底碎石', tier: '中' } : { story, asset: variant('音效/block.gravel.hit', 4, story), lufs: -24, at: h.at, label: '井底碎石', tier: '中' };
+      })
+    : [];
+  const tomeAt = beats['7-羊毛罩'].liYing(woolTimes.take).pose.loc as V3;
+  const tome: Cue[] = [
+    { story: storyOf('7-羊毛罩', woolTimes.take), asset: variant('音效/item.book.page_turn', 3, storyOf('7-羊毛罩', woolTimes.take)), lufs: -26, at: tomeAt, label: '拿古卷', tier: '中' },
+    { story: round3(storyOf('7-羊毛罩', woolTimes.tuck) + 0.4), asset: variant('音效/item.armor.equip_generic', 6, storyOf('7-羊毛罩', woolTimes.tuck)), peak: -22, at: tomeAt, label: '收进怀里', tier: '中' },
+  ];
+  // 碎的那一下认戏里 shieldHits 记了 shatter 的那一下（不引 护盾.ts：它经 打击.ts 引了方块格资产，anim cues 打包声音时解析不了）
+  const shimmer = segmentPlan.flatMap((seg) =>
+    (beats[seg.key as SegKey].shieldHits ?? [])
+      .filter((h) => h.shatter)
+      .flatMap((h): Cue[] => {
+        const shatter = storyOf(seg.key as SegKey, h.t);
+        return [0.55, 1.0, 1.5].map((dt, i): Cue => ({ story: round3(shatter + dt), asset: variant('音效/block.amethyst_block.hit', 12, shatter + dt), lufs: -27 - 2 * i, rate: 1.3, at: h.at, label: '碎片余响', tier: '中' }));
+      }),
+  );
+  return [...pebbles, ...tome, ...shimmer];
 };
 
 /** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放；脚步 0.07 秒内只放一声 */
@@ -406,9 +568,9 @@ const declutter = (cues: Cue[]): Cue[] => {
 let cached: { cues: Cue[] } | undefined;
 const allCues = () => {
   if (!cached) {
-    const sampled = sampledCues();
+    const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };
@@ -480,6 +642,14 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     // 同一种打中 60 毫秒内接连几下（一刀三箭、一刀斩三只恼鬼）：后面几下只留本体那层（金属、刃切、入肉、肉击），撞、咔、冲击、低频、呼啸让第一下出，挤在一起只会发尖发糊
     const echo = ECHO_KINDS.has(h.kind) && allHits.some((g, j) => j !== i && g.kind === h.kind && h.story - g.story > 0 && h.story - g.story < 0.06);
     out.push(...(echo ? layers.filter((x) => ECHO_KEEP.some((k) => x.name?.endsWith(`-${k}`))) : layers));
+  });
+  // 护盾挨打记在戏的 shieldHits（裂纹、碎片在 护盾.ts 画），不进 hits，打中那一路配不到声：没碎的砸盾、碎的碎盾，力度同打中
+  shieldStrikes().forEach((s, i) => {
+    const p = place(scene, s.story);
+    if (!p || p.inSec > 0) return;
+    const d = dist(camPosAt(s.story), s.at);
+    const o: HitOptions = { strength: Math.min(1, Math.max(0.35, s.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${s.shatter ? '碎盾' : '砸盾'}${i}@${round3(s.story)}`, seed: 6000 + i, gainDb: SFX_TRIM_DB };
+    out.push(...(s.shatter ? shieldShatter(p.at, o) : shieldPunch(p.at, o)));
   });
   envImpacts.forEach((e, i) => {
     const p = place(scene, e.story);

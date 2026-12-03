@@ -369,6 +369,33 @@ export const kickHit = (at: HitAt, opts: HitOptions = {}) =>
   ]);
 
 /**
+ * 兵器对磕：刀对弓、刀对爪拳这种两样重东西撞上（at = 碰上）。parryHit 是刀挡箭（箭轻：咔、提速的尖金属、冲击压得低），配重的对磕太亮太薄
+ * （古城借刀三轮听音两遍都说像薄铁片高频连敲、缺中低频，量出来 5 kHz 以上比中位高 12～13 dB）。
+ * 撞：史诗战斗的兵器相撞降调，当「锵」的身子、最响；金属：夜幕的招架降调、压 3 dB，只留一点亮；冲击：钝击降调、比挡箭响 7 dB，给对磕的分量；
+ * 低：原版击退降调，晚 30 毫秒补一下「咚」。没有被弹飞的箭，不要咔和呼啸。
+ */
+export const clashHit = (at: HitAt, opts: HitOptions = {}) =>
+  render('对磕', at, opts, () => [
+    { label: '撞', role: 'body', assets: ['音效/epicfight.entity.hit.clash'], offsetMs: 0, rate: 0.9, rateJitter: 0.04, peakDb: -6.8 },
+    { label: '金属', role: 'body', assets: parryRing, offsetMs: 6, rate: 0.88, rateJitter: 0.03, peakDb: -9.8 },
+    { label: '冲击', role: 'low', assets: bluntHit, offsetMs: 4, rate: 0.95, peakDb: -11.3 },
+    { label: '低', role: 'low', assets: knockback, offsetMs: 30, rate: 0.85, peakDb: -13.3 },
+  ]);
+
+/**
+ * 刀砍中大怪：砍在监守者这种几米高的身上（at = 刀刃切进去）。bladeHit 是砍恼鬼这种小怪的（低频只垫一点），连斩监守者太薄
+ * （古城借刀三轮听音两遍都说连斩只剩刷刷声、缺切进巨兽身子的钝重）。
+ * 刃切、入肉同 bladeHit，降一点调；冲击：原版重击降调、比小怪响 4 dB；低：钝击降调、响 6 dB。
+ */
+export const bladeHitHeavy = (at: HitAt, opts: HitOptions = {}) =>
+  render('砍大怪', at, opts, () => [
+    { label: '刃切', role: 'transient', assets: swordCut, offsetMs: -10, rate: 0.92, rateJitter: 0.04, peakDb: -12.8 },
+    { label: '入肉', role: 'body', assets: bladeFlesh, offsetMs: 15, rate: 0.88, rateJitter: 0.04, peakDb: -5.8 },
+    { label: '冲击', role: 'body', assets: strongHit, offsetMs: 40, rate: 0.82, rateJitter: 0.03, peakDb: -11.8 },
+    { label: '低', role: 'low', assets: bluntHit, offsetMs: 10, rate: 0.85, peakDb: -10.8 },
+  ]);
+
+/**
  * 重拳砸在护盾上，护盾没碎（at = 拳碰上盾）。
  * 拳：监守者自己的攻击（attack_impact，九成能量在低频，涌 0.3 秒）；受力：铁魔法的力场冲击（force_impact，7-骏马 拍护盾用过）晚 12 毫秒、最响；
  * 震：灾变伊格尼斯的撞击（ignis_impact，宽频、起音利）早 8 毫秒，当护盾被砸的「嗙」；嗡：信标关闭提速到 1.5，晚 30 毫秒，护盾晃一下的能量声。
