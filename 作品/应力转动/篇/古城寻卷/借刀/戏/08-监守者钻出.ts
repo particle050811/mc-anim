@@ -30,10 +30,12 @@ export const emergeA = startB2.emergeStory - storyAt(key, 0);
 const CUT = 2.0; // 钻 → 站起 切镜
 const SKIP_TO = 4.3; // 切镜时动画跳到这一秒
 const STAND = 3.55; // 站直（动画 6.64）
-const RATE1 = 3.2 / (CUT - emergeA);
+// 段首那一帧动画已播 0.4 秒：钻出声按动画已播的秒往前推出开头，推到段首前半秒以内才挪进这一段接着放，推得更早就留在 6-第四声、在段缝被截（声音.ts 的 place）
+const PRE = 0.4;
+const RATE1 = (3.2 - PRE) / CUT;
 const RATE2 = (6.68 - SKIP_TO) / (STAND - CUT + 0.03);
 /** 段内秒 → 钻出动画播到第几秒（超过 6.68 = 播完） */
-export const emergeAnimAt = (a: number) => (a < CUT ? (a - emergeA) * RATE1 : SKIP_TO + (a - CUT) * RATE2);
+export const emergeAnimAt = (a: number) => (a < 0 ? (PRE * (a - emergeA)) / -emergeA : a < CUT ? PRE + a * RATE1 : SKIP_TO + (a - CUT) * RATE2);
 /** 钻出动画到 4.5 秒那一刻（原版脚下的碎屑放到这时候） */
 const crumbsEnd = CUT + (4.5 - SKIP_TO) / RATE2;
 const STEP0 = 4.9; // 往黄叛跟前迈一步、弯腰凑过去（凑近嗅从 STEP0 − 0.05 起，0.85 秒弯到底）
@@ -127,7 +129,7 @@ const lookAt = (feet: V3, yaw: number, to: V3, eye = 1.62) => {
 };
 // 头顶刚露出地面那一下（动画 0.8 秒）两个追兵一激灵：吓僵（受击.ts 的 frozenInFear：一缩、攥着兵器、膝一软、只剩发抖），一直僵到 7-借刀；
 // 头另算：先低头看地裂（接 6-第四声），一激灵以后抬头盯着它的头
-const flinchA = emergeA + 0.8 / RATE1;
+const flinchA = (0.8 - PRE) / RATE1;
 /** 两人的吓僵（7-借刀 接着用，同一个钟换过去） */
 export const fearOf = (startSec: number, weapon: 'bow' | 'staff') => frozenInFear(startSec, { duration: 12, weapon });
 const hpFear = fearOf(flinchA + 0.02, 'bow');
@@ -219,7 +221,7 @@ export const beat: Beat = {
     { name: '嗅', t0: 5.0, t1: 99, cam: (a) => {
       const k = smoothstep01(win(a, 5.0, SEC));
       const mid = pairMid(Math.min(a, BEND1 + 0.3));
-      return { pos: add3(mid, add3(scale3(sideOfPair, lerp(3.0, 2.6, k)), [0, 0, lerp(0.05, -0.05, k)])), tgt: add3(mid, [0, 0, 0.0]), lens: lerp(22, 25, k) };
+      return { pos: add3(mid, add3(scale3(sideOfPair, lerp(3.5, 3.1, k)), [0, 0, lerp(0.35, 0.25, k)])), tgt: add3(mid, [0, 0, 0.05]), lens: lerp(21, 23, k) };
     } },
   ],
 };

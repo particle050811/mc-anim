@@ -143,7 +143,7 @@ const lowestOfBox = (m: M3, [x0, y0, z0, x1, y1, z1]: number[]) => {
 };
 /** 三个人的骨架尺寸（同 借刀/碰撞体检.ts）：身高、头高、身子厚（像素）、有没有小腿 */
 // 借刀里两个追兵画成弯膝（画面.tsx 给 jointed），也按两节腿算
-export const FIG = { 李樱: { height: 1.875, headH: 8, torsoD: 4, shins: true }, 黄叛: { height: 1.875, headH: 8, torsoD: 4, shins: true }, 刘心忠: { height: liuHeight, headH: 10, torsoD: 6, shins: true } } as const;
+export const FIG = { '李樱': { height: 1.875, headH: 8, torsoD: 4, shins: true }, '黄叛': { height: 1.875, headH: 8, torsoD: 4, shins: true }, '刘心忠': { height: liuHeight, headH: 10, torsoD: 6, shins: true } } as const;
 export type Who = keyof typeof FIG;
 /** 这个姿势下头、身子、腿的方盒最低到哪（场景 z，米） */
 export const bodyLowest = (p: FigurePose, who: Who): number => {

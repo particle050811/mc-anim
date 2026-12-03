@@ -454,12 +454,6 @@ const soundTable: SoundTable = {
       "loudness": -20.5,
       "sha": "e7bde881c60d"
     },
-    "音效/entity.warden.emerge": {
-      "duration": 8.526063,
-      "peakDb": -0.1,
-      "loudness": -12.7,
-      "sha": "db6fdfe8d155"
-    },
     "音效/entity.warden.nearby_close.4": {
       "duration": 5.099167,
       "peakDb": -8.8,

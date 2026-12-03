@@ -16,12 +16,11 @@ import sound10 from "asset:音效/cataclysm.monstrosityland";
 import sound11 from "asset:音效/efn.parry.2";
 import sound12 from "asset:音效/entity.arrow.shoot";
 import sound13 from "asset:音效/entity.generic.big_fall";
-import sound14 from "asset:音效/entity.warden.emerge";
-import sound15 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound16 from "asset:音效/epicfight.entity.hit.clash";
-import sound17 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound18 from "asset:音效/epicfight.sfx.slam_light";
-import sound19 from "asset:音效/item.trident.hit.3";
+import sound14 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound15 from "asset:音效/epicfight.entity.hit.clash";
+import sound16 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound17 from "asset:音效/epicfight.sfx.slam_light";
+import sound18 from "asset:音效/item.trident.hit.3";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -39,12 +38,11 @@ const soundUrl: SoundUrl = {
     "音效/efn.parry.2": sound11,
     "音效/entity.arrow.shoot": sound12,
     "音效/entity.generic.big_fall": sound13,
-    "音效/entity.warden.emerge": sound14,
-    "音效/epicfight.entity.hit.blunt.3": sound15,
-    "音效/epicfight.entity.hit.clash": sound16,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound17,
-    "音效/epicfight.sfx.slam_light": sound18,
-    "音效/item.trident.hit.3": sound19,
+    "音效/epicfight.entity.hit.blunt.3": sound14,
+    "音效/epicfight.entity.hit.clash": sound15,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound16,
+    "音效/epicfight.sfx.slam_light": sound17,
+    "音效/item.trident.hit.3": sound18,
   },
   表: soundTable,
 };
