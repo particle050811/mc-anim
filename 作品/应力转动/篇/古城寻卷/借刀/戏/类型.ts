@@ -87,6 +87,9 @@ export type HitStop = { t: number; hold: number };
 /** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
 type BreakLook = { maxDebris?: number };
+/** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
+ *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
+export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number };
 export type BreakDef = BreakLook &
   (
     | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }
@@ -158,8 +161,9 @@ export type Beat = {
   bowFans?: (t: number) => readonly BowFanSpec[];
   /** 这段里放下的羊毛（羊毛条目：[x, 站立面 y, z]） */
   wool?: readonly { t: number; cell: BlockPos }[];
-  /** 这段里拆掉的羊毛（羊毛罩炸开） */
-  woolGone?: readonly { t: number; cell: BlockPos }[];
+  /** 这段里拆掉的羊毛（羊毛罩炸开、强者撞碎）。look 只管这一刻这几格的碎法（方块崩碎的 push、spread、lift、dust；不给照爆炸球的默认）：
+   *  身子撞碎、地里拱飞的给小一点，碎块不朝镜头崩、尘不冒一大团（7-监守者钻出 拱飞那块） */
+  woolGone?: readonly { t: number; cell: BlockPos; look?: WoolBreakLook }[];
   chests?: readonly { chestId: number; open: number; close?: number }[];
   lines?: readonly LineCue[];
   hud?: (t: number) => HudState;

@@ -16,11 +16,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "8a716f2a3cbf"
     },
-    "音效/block.wool.break.3": {
+    "音效/block.wool.break.2": {
       "duration": 0.203469,
-      "peakDb": -12.8,
+      "peakDb": -13.8,
       "loudness": -70,
-      "sha": "ac49293ab32a"
+      "sha": "139fc234e51f"
     },
     "音效/entity.warden.emerge": {
       "duration": 8.526063,

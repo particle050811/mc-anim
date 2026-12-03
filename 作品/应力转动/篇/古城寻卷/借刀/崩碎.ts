@@ -62,11 +62,14 @@ export const storyBreakPlan = planBreaks(world, events);
 const WOOL = 'minecraft:white_wool';
 const woolDust: Rgb = [0.86, 0.86, 0.84];
 export const woolBreakPlans = [...new Set(allWoolGone.map((g) => g.story))].map((story, i) => {
-  const cells = allWoolGone.filter((g) => g.story === story).map((g) => g.cell);
+  const group = allWoolGone.filter((g) => g.story === story);
+  const cells = group.map((g) => g.cell);
   const centers = cells.map(cellCenter);
   const mid = centers.reduce<V3>((s, c) => [s[0] + c[0] / centers.length, s[1] + c[1] / centers.length, s[2] + c[2] / centers.length], [0, 0, 0]);
-  const center = allHitFx.find((f) => f.explosion && Math.abs(f.hit.story - story) < 1e-3)?.hit.at ?? mid;
+  // 碎法：这几格里给了 look 的那一格（戏里同一刻的几格写同一份）。给了 from 就从那一点往外崩，几格同一刻碎（离 from 远的格不晚几帧碎：PlacedWool 在拆的那一刻就不画了，晚碎的格中间那几帧空着）
+  const { from, ...speeds } = group.find((g) => g.look)?.look ?? {};
+  const center = from ?? allHitFx.find((f) => f.explosion && Math.abs(f.hit.story - story) < 1e-3)?.hit.at ?? mid;
   const radius = Math.max(...centers.map((c) => Math.hypot(...sub3(c, center)))) + 0.9;
   const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin };
-  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust }]);
+  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust, ...(from ? { spreadSpeed: 1e6 } : {}), ...speeds }]);
 });
