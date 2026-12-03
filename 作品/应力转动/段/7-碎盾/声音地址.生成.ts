@@ -63,7 +63,7 @@ import sound57 from "asset:音效/cataclysm.remnant_stomp";
 import sound58 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound59 from "asset:音效/cataclysm.sword_stomp";
 import sound60 from "asset:音效/efn.whoosh_heavy_1";
-import sound61 from "asset:音效/efn.whoosh_heavy_4";
+import sound61 from "asset:音效/efn.whoosh_heavy_2";
 import sound62 from "asset:音效/efn.whoosh_light_1";
 import sound63 from "asset:音效/efn.whoosh_light_2";
 import sound64 from "asset:音效/efn.whoosh_light_4";
@@ -171,7 +171,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_tail_slam_3": sound58,
     "音效/cataclysm.sword_stomp": sound59,
     "音效/efn.whoosh_heavy_1": sound60,
-    "音效/efn.whoosh_heavy_4": sound61,
+    "音效/efn.whoosh_heavy_2": sound61,
     "音效/efn.whoosh_light_1": sound62,
     "音效/efn.whoosh_light_2": sound63,
     "音效/efn.whoosh_light_4": sound64,

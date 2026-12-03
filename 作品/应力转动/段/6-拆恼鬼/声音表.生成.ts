@@ -196,6 +196,12 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "f3d5531fe16f"
     },
+    "音效/block.grindstone.use.2": {
+      "duration": 0.869771,
+      "peakDb": -9.2,
+      "loudness": -21.9,
+      "sha": "6ac3593fc592"
+    },
     "音效/block.pointed_dripstone.land.1": {
       "duration": 0.838458,
       "peakDb": -1.7,
@@ -453,12 +459,6 @@ const soundTable: SoundTable = {
       "peakDb": -8.8,
       "loudness": -23.3,
       "sha": "95a84facdccc"
-    },
-    "音效/efn.whoosh_heavy_2": {
-      "duration": 1.3,
-      "peakDb": -7.8,
-      "loudness": -23.8,
-      "sha": "1207a2cc64fa"
     },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
