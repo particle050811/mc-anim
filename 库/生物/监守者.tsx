@@ -7,7 +7,8 @@
 // - 心跳（`Warden.tick`）：tickCount % 间隔 == 0 时 heartAnimation=10，每刻减 1，取值 /10；间隔 = 40 − floor(clamp(怒气/80,0,1)×30) 刻。
 // - 触角：实体事件 61（听到震动）设 tendrilAnimation=10，每刻减 1，/10；摆动 = 触角动画×cos(刻×2.25)×π×0.1（左右相反）。
 // - `WardenModel.setupAnim` 顺序：resetPose → 头看向目标 → `animateWalk`（limbSwing×0.8662，摆幅 min(0.5, 3×limbSwingAmount)）→ 待机（刻×0.1）→ 触角 →
-//   叠加 6 个关键帧动画：攻击、音爆、挖地、钻出、吼叫、嗅（`HierarchicalModel.animate`，规则见 lib/关键帧动画.ts）。
+//   叠加 6 个关键帧动画：攻击、音爆、挖地、钻出、吼叫、嗅（`HierarchicalModel.animate`，规则见 lib/关键帧动画.ts）。关键帧之前那几步在 监守者骨架.ts（纯模块，戏也用）；
+//   最后再叠新做的动作（姿势层 layer，监守者动作.ts），不给 layer、animGain 时和原版一样。
 // - `WardenAnimation` 时长：钻出 6.68 秒、挖地 5.0、吼叫 4.2、嗅 4.16、攻击 0.333、音爆 3.0（第 34 刻 = 1.7 秒出声波伤害），数据在 监守者.模型.json 的 animations。
 //   触发：钻出/挖地/吼叫/嗅 = 姿势变成 EMERGING/DIGGING/ROARING/SNIFFING；攻击 = 实体事件 4（同时停吼叫）；音爆 = 事件 62；被幽匿尖啸体召唤时就是 EMERGING。
 //   钻出和吼叫里的 right_ear / left_ear 两条通道模型里没有对应部件（是 *_tendril），游戏里不生效，这里也不生效。
@@ -17,7 +18,8 @@ import React from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../../engine/model/parts.tsx';
 import { type EntityLayer, EntityModel, type EntityModelData, type EntityPart, MODEL_TO_ENTITY } from '../../engine/model/实体模型.tsx';
-import { type AnimDef, applyAnimation, mthCos, mthSin, restPose, toPartPoses } from '../../engine/anim/关键帧动画.ts';
+import { type AnimDef, applyAnimation, mthCos, type MutablePose, sampleChannel, toPartPoses } from '../../engine/anim/关键帧动画.ts';
+import { applyWardenLayer, wardenBasePose, wardenBounds, wardenBox, type WardenLayer, type WardenPartName } from './监守者骨架.ts';
 import { png } from '../../engine/model/贴图.ts';
 import { VanillaTopple } from '../特效/原版死亡.tsx';
 import raw from 'asset:模型/角色/监守者';
@@ -65,7 +67,6 @@ const BIO_PARTS = ['head', 'left_arm', 'right_arm', 'left_leg', 'right_leg']; //
 const SPOT_PARTS = ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg']; // getPulsatingSpotsLayerModelParts
 const TENDRIL_PARTS = ['left_tendril', 'right_tendril']; // getTendrilsLayerModelParts
 const HEART_PARTS = ['body']; // getHeartLayerModelParts
-const DEG = Math.fround(0.017453292);
 
 export type WardenProps = {
   sec: number; // 游戏时间（秒）：驱动待机摆动、脉动斑纹、自动心跳；ageInTicks = 秒×20
@@ -89,6 +90,9 @@ export type WardenProps = {
   // 第 7 章补的：
   hurt?: number; // 0～1：受伤变红（hurtTime > 0，原版 10 刻），见 特效/原版死亡.tsx
   secSinceDeath?: number; // 死了多久（秒）：照原版 `LivingEntityRenderer` 往实体左边倒下、变红，满 1 秒实体移除不再画（白烟用 原版粒子.tsx 的 死亡烟雾）
+  // 12-02 古城三版补的（动作库 监守者动作.ts 用）：
+  layer?: WardenLayer; // 叠在原版动作上面的姿势层（新做的动作），不给 = 原版
+  animGain?: Partial<Record<WardenVanillaAnim, number>>; // 原版关键帧动画的增量乘几倍（吼叫加大幅度这类），不给 = 1
 };
 
 // 每次心跳从 1 线性降到 0、10 刻降完；tickCount % 间隔 == 0 那一刻跳（Warden.tick + getHeartAnimation）
@@ -98,52 +102,36 @@ export const wardenHeart = (sec: number, intervalTicks = WARDEN.heartbeatTicks.c
   return Math.max(0, 1 - since / 10);
 };
 
+// 原版关键帧动画（游戏里的顺序：攻击、音爆、挖地、钻出、吼叫、嗅）；gain ≠ 1 时每个通道的增量乘 gain（动作库把原版动作放大用，见 animGain）
+const VANILLA_ORDER = ['攻击', '音爆', '挖地', '钻出', '吼叫', '嗅'] as const;
+export type WardenVanillaAnim = (typeof VANILLA_ORDER)[number];
+const playVanilla = (pose: MutablePose, anim: AnimDef, sec: number, gain: number) => {
+  if (gain === 1) return applyAnimation(pose, anim, sec);
+  const t = anim.looping ? sec % anim.length : sec;
+  for (const [bone, chs] of Object.entries(anim.bones)) {
+    const partPose = pose[bone];
+    if (!partPose) continue;
+    for (const ch of chs) {
+      const delta = sampleChannel(ch.keyframes, t);
+      const dst = ch.target === 'position' ? partPose.offset : ch.target === 'rotation' ? partPose.rot : partPose.scale;
+      for (let i = 0; i < 3; i++) dst[i]! += delta[i]! * gain;
+    }
+  }
+};
+// 姿态 = 基础姿势（头看向、走路摆、待机、触须，监守者骨架.ts）→ 原版关键帧动画 → 姿势层（props.layer）
 export const wardenPose = (props: WardenProps) => {
-  const age = props.sec * 20;
-  const pose = restPose(MODEL.root);
-  const { head, body, left_arm, right_arm, left_leg, right_leg, left_tendril, right_tendril } = pose;
-  head.rot[0] = Math.fround((props.headPitch ?? 0) * DEG);
-  head.rot[1] = Math.fround((props.headYaw ?? 0) * DEG);
-  const ls = props.walkCycle?.legPhase ?? 0;
-  const la = props.walkCycle?.amplitude ?? 0;
-  const swingAmp = Math.min(0.5, 3 * la);
-  const f1 = ls * 0.8662;
-  const f2 = mthCos(f1);
-  const f3 = mthSin(f1);
-  const f4 = Math.min(0.35, swingAmp);
-  head.rot[2] += 0.3 * f3 * swingAmp;
-  head.rot[0] += 1.2 * mthCos(f1 + 1.5707964) * f4;
-  body.rot[2] = 0.1 * f3 * swingAmp;
-  body.rot[0] = 1 * f2 * f4;
-  left_leg.rot[0] = 1 * f2 * swingAmp;
-  right_leg.rot[0] = 1 * mthCos(f1 + 3.1415927) * swingAmp;
-  left_arm.rot[0] = -(0.8 * f2 * swingAmp);
-  left_arm.rot[2] = 0;
-  right_arm.rot[0] = -(0.8 * f3 * swingAmp);
-  right_arm.rot[2] = 0;
-  left_arm.rot[1] = 0;
-  left_arm.offset = [13, -13, 1];
-  right_arm.rot[1] = 0;
-  right_arm.offset = [-13, -13, 1];
-  const idlePhase = age * 0.1;
-  const gc = mthCos(idlePhase);
-  const gs = mthSin(idlePhase);
-  head.rot[2] += 0.06 * gc;
-  head.rot[0] += 0.06 * gs;
-  body.rot[2] += 0.025 * gs;
-  body.rot[0] += 0.025 * gc;
-  const tf = (props.tendril ?? 0) * Math.fround(Math.cos(age * 2.25) * Math.PI * 0.10000000149011612);
-  left_tendril.rot[0] = tf;
-  right_tendril.rot[0] = -tf;
-  // 关键帧动画（游戏里的顺序：攻击、音爆、挖地、钻出、吼叫、嗅）
-  if (props.攻击 !== undefined) applyAnimation(pose, WARDEN_ANIMS.攻击, props.攻击);
-  if (props.音爆 !== undefined) applyAnimation(pose, WARDEN_ANIMS.音爆, props.音爆);
-  if (props.挖地 !== undefined) applyAnimation(pose, WARDEN_ANIMS.挖地, props.挖地);
-  if (props.钻出 !== undefined) applyAnimation(pose, WARDEN_ANIMS.钻出, props.钻出);
-  if (props.吼叫 !== undefined) applyAnimation(pose, WARDEN_ANIMS.吼叫, props.吼叫);
-  if (props.嗅 !== undefined) applyAnimation(pose, WARDEN_ANIMS.嗅, props.嗅);
+  const pose = wardenBasePose(props);
+  for (const name of VANILLA_ORDER) {
+    const sec = props[name];
+    if (sec !== undefined) playVanilla(pose, WARDEN_ANIMS[name], sec, props.animGain?.[name] ?? 1);
+  }
+  if (props.layer) applyWardenLayer(pose, props.layer);
   return pose;
 };
+/** 摆好姿势的整只的包围盒（含原版关键帧动画；纯模块里不带原版动作的用 监守者骨架.ts 的 wardenBounds） */
+export const wardenBoundsFull = (f: WardenFrame, parts?: readonly WardenPartName[]) => wardenBounds(f, wardenPose(f.props), parts);
+/** 碰撞箱（规则见 监守者骨架.ts 的 wardenBox），含原版关键帧动画 */
+export const wardenBoxFull = (f: WardenFrame) => wardenBox(f, wardenPose(f.props));
 
 // 5 个发光层（顺序、贴图、alpha、部件照 WardenRenderer 的构造方法）
 export const wardenLayers = (props: WardenProps): EntityLayer[] => {
