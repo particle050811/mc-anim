@@ -15,7 +15,7 @@ import { applyMove } from '../动作/招式.ts';
 import { frozenInFear } from '../动作/受击.ts';
 import { storyAt } from '../时钟.ts';
 import { flat, forwardOf, pulseTrain, rightOf, startB2, tremble, wardenFrameState } from './转-共用.ts';
-import type { Beat, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
+import type { Beat, BlockPos, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-监守者钻出';
 const SEC = 7;
@@ -199,12 +199,20 @@ const toHp = flat([HP[0] - W[0], HP[1] - W[1], 0]);
 const sideOfPair: V3 = [toHp[1], -toHp[0], 0]; // 两颗头连线的东南侧
 const pairMid = (a: number) => lerpV(wardenHeadAt(a), head(HP), 0.5) as V3;
 
+// 承组在 6-拆恼鬼、6-迫击炮 铺的羊毛挡在它（他）后来走的路上：强者不绕方块、直接撞碎（用户 12-01），身子第一次碰上那一帧（anim verify collide 报的头一帧，往前半帧）拆掉，
+// 羊毛整块飞出去（崩碎.ts 的 woolBreakPlans）
+const smashedWool = [
+  { t: 219.5 / 60, cell: [-866, -51, 217] as BlockPos }, // 站起来左臂扫上 6-拆恼鬼 那块
+  { t: 318.5 / 60, cell: [-863, -51, 218] as BlockPos }, // 嗅的时候右臂压上 6-拆恼鬼 那块
+];
+
 export const beat: Beat = {
   key,
   liYing: liYingAt,
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   warden: wardenAt,
+  woolGone: smashedWool,
   crumbs: [{ t: emergeA, at: W, durationSec: crumbsEnd - emergeA }],
   shots: [
     // 钻：贴地，两个追兵的腿一左一右框着中间那块地，手、触须、头一点点拱出来（接：监守者：钻出时触须一闪一闪的光、胸口心跳光照亮碎屑）

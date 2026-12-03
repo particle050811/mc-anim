@@ -20,7 +20,7 @@ import * as b8 from './08-监守者钻出.ts';
 import { bowTip } from './风矢.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { bodyPinAt, flat, forwardOf, pinToBody, rightOf, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
-import type { ArrowState, Beat, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
+import { actionTime, type ArrowState, type Beat, type BlockPos, type HitStop, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './类型.ts';
 
 const key = '7-借刀';
 const SEC = 6;
@@ -223,6 +223,10 @@ const sideW = southOf(toLi);
 const toHpFromW = flat(sub3(HP, W));
 const roarSide = southOf(toHpFromW);
 
+// 承组在 6-拆恼鬼、6-迫击炮 铺的羊毛挡在他后来走的路上：强者不绕方块、直接撞碎（用户 12-01），身子第一次碰上那一帧（anim verify collide 报的头一帧，往前半帧）拆掉，
+// 羊毛整块飞出去（崩碎.ts 的 woolBreakPlans）
+const smashedWool = [{ t: actionTime(237.5 / 60, stops), cell: [-861, -51, 216] as BlockPos }]; // 吼的时候黄叛往东挪开，左小腿踩上 6-拆恼鬼 那块
+
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -232,6 +236,7 @@ export const beat: Beat = {
   arrows: arrowsAt,
   swordArts: [{ kind: 'arc', arc: deflectArc }],
   stops,
+  woolGone: smashedWool,
   hud,
   hits: [
     { t: hitA, at: contact, kind: 'parry', strength: 1.4, dir: outDir },

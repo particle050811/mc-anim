@@ -28,7 +28,7 @@ import * as b11 from './11-羊毛罩.ts';
 import { behindLand, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
 import { wardenHpAfter, wardenMaxHp } from './09-借刀.ts';
 import { wardenStateOf } from './监守者帧.ts';
-import type { Beat, BreakDef, EnvDef, HitEvent, HitStop, HudState, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
+import { actionTime, type Beat, type BlockPos, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HudState, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './类型.ts';
 
 const key = '7-交手';
 const SEC = 9;
@@ -501,6 +501,10 @@ const swordArts: SwordArt[] = [
 // 同一场机位都在动作线南边（交手那条线 z 221.5，追兵在北边墙上）：监守者往西冲是画面里从右往左，李樱往东是从左往右
 const liChest = (a: number) => up(liMove.at(a), 1.2);
 const wEnd = wGround(endA);
+// 承组在 6-拆恼鬼、6-迫击炮 铺的羊毛挡在它后来走的路上：强者不绕方块、直接撞碎（用户 12-01），身子第一次碰上那一帧（anim verify collide 报的头一帧，往前半帧）拆掉，
+// 羊毛整块飞出去（崩碎.ts 的 woolBreakPlans）
+const smashedWool = ([[48, [-873, -51, 216]], [48, [-872, -51, 217]], [63, [-878, -51, 217]], [68, [-882, -51, 217]], [68, [-879, -51, 219]], [78, [-884, -51, 218]], [94, [-890, -51, 219]]] as const).map(([f, cell]) => ({ t: actionTime((f - 0.5) / 60, stops), cell: [...cell] as BlockPos })); // 掉头往西冲，两腿、左臂一路撞上 6-迫击炮、6-拆恼鬼 铺的七块
+
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -513,7 +517,7 @@ export const beat: Beat = {
   breaks,
   env,
   swordArts,
-  woolGone: woolHit,
+  woolGone: [...woolHit, ...smashedWool],
   damage,
   hud,
   shots: [
