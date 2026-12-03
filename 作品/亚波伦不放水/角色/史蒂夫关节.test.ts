@@ -1,7 +1,7 @@
 // 史蒂夫的关节：膝是 0 时根矩阵和库里原版那套一模一样；蹲腿角让脚底在髋正下方；髋跟着膝弯往下沉；画出来的脚底就在脚底算法说的地方；盔甲块怎么跟关节。
 import { describe, expect, it } from 'vitest';
 import { stevePose, steveRootMatrix } from '@库/角色/史蒂夫.tsx';
-import { bendVertex } from './弯折.ts';
+import { bendVertex } from '@库/角色/弯折.ts';
 import { joints, jointRootMatrix, meshSection, footOffset, legExtend, squatLegAngle, hipHeight } from './史蒂夫关节.ts';
 
 describe('史蒂夫关节', () => {

@@ -53,6 +53,11 @@ import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
+import { darknessAt } from './黑暗.ts';
+import { allEnvFx, envImpactsAt, envShocksAt } from './环境.ts';
+import { EnvFxLayer } from '@库/特效/环境交互.tsx';
+import { DarknessEffect, darknessLighting } from '@库/特效/黑暗效果.tsx';
+import { FOG_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { allShieldFx, shieldFxAt } from './护盾.ts';
 import { boomFxAt } from './音爆.ts';
 import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
@@ -101,8 +106,9 @@ const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentence
 const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
   <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} />
 );
-const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} />;
-const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <LiuXinzhong pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '刘心忠', t * 24, 24) : st.pose} staffSide={st.staffSide} hurt={st.hurt} />;
+// 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
+const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
+const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <LiuXinzhong pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '刘心忠', t * 24, 24) : st.pose} staffSide={st.staffSide} hurt={st.hurt} jointed />;
 const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
 // 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人
 const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32 };
@@ -141,9 +147,9 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly Senten
       {!liu.hidden && liu.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
       {warden && !warden.hidden && (
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
-          {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽 */}
+          {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽。sceneLight：本体吃场景的灯（原版监守者照常受光），黑暗压暗、爆炸音爆刀光的动态光才照得到它 */}
           <group rotation={[rad(warden.lean ?? 0), 0, 0]}>
-            <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} />
+            <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} layer={warden.layer} animGain={warden.animGain} sceneLight />
           </group>
         </group>
       )}
@@ -221,7 +227,9 @@ const sensorsFor = (key: SegKey): LiveSensor[] => {
   return [...byCell.values()];
 };
 const lastActive = (ats: readonly number[], t: number) => ats.filter((a) => a <= t).pop() ?? ats[0];
-const hideCell = ([x, y, z]: BlockPos) => [x + 720 + 0.02, 239 - z + 0.02, y + 50 + 0.001, x + 721 - 0.02, 240 - z - 0.02, y + 51 - 0.02];
+// 按方块藏（hideBlocks，看面心往里退 0.01 那点），盒子每边只收 0.002：原来按面心藏、收 0.02，感测体贴着格边的四个侧面藏不掉，
+// 和活的那只侧面叠在同一平面上（12-03 查）
+const hideCell = ([x, y, z]: BlockPos) => [x + 720 + 0.002, 239 - z + 0.002, y + 50 + 0.002, x + 721 - 0.002, 240 - z - 0.002, y + 51 - 0.002];
 /** 尖啸：振动粒子飞到感测体、感测体亮、尖啸体喷声波环（原版 shriek 粒子，叫后约 3.75 秒画完） */
 const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, sensors }) => (
   <>
@@ -309,7 +317,7 @@ const wardenFrameOf = (w: WardenState): WardenFrame => ({
   p: w.p,
   entityYaw: w.yaw,
   forwardLean: w.lean ?? 0,
-  props: { sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks },
+  props: { sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks, layer: w.layer, animGain: w.animGain },
 });
 /** 音爆：蓄力的光和往里收的环跟着胸口走；被打断的到那一刻收掉、不出手 */
 const boomLayersAt = (t: number, warden: WardenState | undefined) =>
@@ -341,7 +349,9 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const shields = shieldFxAt(t);
   const shieldBursts = shields.flatMap((s) => s.plan.bursts);
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
-  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts)], width / height);
+  const dark = darknessAt(t);
+  const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
+  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)], width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
@@ -353,14 +363,16 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         width={width}
         height={height}
         segment="6-4-1"
-        hide={hide.length ? hide : undefined}
+        hideBlocks={hide.length ? hide : undefined}
         wool={wool.placed}
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
         fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields)}
+        lightLevel={darkLight ? darkLight.light : 1}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
+        {dark && <DarknessEffect sec={dark.sec} durationSec={dark.durationSec} overlay={false} minFogDist={48} fogColor={FOG_4X.color} normalFogNear={FOG_4X.near} normalFogFar={FOG_4X.far} />}
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
         {fans.length > 0 && <BowFans t={t} fans={fans} />}
@@ -370,6 +382,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         ))}
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
+        <EnvFxLayer fx={allEnvFx} sec={t} />
         <Poofs t={t} />
         <WarpParticles t={t} />
         <Crumbs t={t} />
@@ -378,7 +391,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {booms.map((b, i) => (
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
-        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts), ...envShocksAt(t)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
         <InvertFlash state={invertFrameAt(bursts, t)} />
       </AncientCity4xCanvas>
       <ScreenCracks plans={bursts} sec={t} cam={cam} width={width} height={height} />

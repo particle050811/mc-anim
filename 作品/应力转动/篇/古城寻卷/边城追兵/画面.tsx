@@ -93,8 +93,9 @@ export const PursuerScene: React.FC<{ t: number; cam?: choreo.Cam; actors?: Reac
                 </group>
               );
             })}
-            {huang.present && <HuangPan pose={withTalkNod(huang.pose, choreo.lineCuesBySegment['6-3-8'], '黄叛', t, 1)} />}
-            {liu.present && <LiuXinzhong pose={liu.pose} />}
+            {/* 坑口那一截（6-追进竖井）两人疾跑，四肢弯膝弯肘（追兵.tsx 的 jointed）；城墙上、水里照原来整根的 */}
+            {huang.present && <HuangPan pose={withTalkNod(huang.pose, choreo.lineCuesBySegment['6-3-8'], '黄叛', t, 1)} jointed={t >= choreo.cues.cutToPit} />}
+            {liu.present && <LiuXinzhong pose={liu.pose} jointed={t >= choreo.cues.cutToPit} />}
             </>
           )}
           <BlockDebris P={fxParams} w={Math.min(physSec, fxParams.impact + 29)} />

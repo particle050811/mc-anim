@@ -2,7 +2,7 @@
 // 弯曲区以外上段不动、下段绕铰链转满角，和 弯肢 下节插槽（手里的剑）的变换一样；外侧是连续的弧（相邻两片的法线差得不多），贴图跟着弯（每个顶点的贴图坐标就是弯过来的那一点原来的坐标）。
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { type BendParams, type Triangle, type Vertex, bend, bendVertex, vertexTableToTriangles } from './弯折.ts';
+import { type BendParams, type Triangle, type Vertex, bend, bendVertex, vertexTableToTriangles } from '@库/角色/弯折.ts';
 import { lowerPartMatrix } from './弯肢.tsx';
 import { joints } from './史蒂夫关节.ts';
 
