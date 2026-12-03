@@ -5,7 +5,7 @@ import { allBooms } from './戏/全场.ts';
 
 export type BoomFx = { boom: (typeof allBooms)[number]; plan: SonicBoomFxPlan; end: number };
 export const allBoomFx: readonly BoomFx[] = allBooms.map((b) => {
-  const plan = sonicBoomFx({ origin: b.origin, target: b.target, chargeStartSec: b.story, fireSec: b.fireStory, seed: b.seed });
+  const plan = sonicBoomFx({ origin: b.origin, target: b.target, chargeStartSec: b.story, fireSec: b.fireStory, seed: b.seed, ...(b.overshoot !== undefined ? { overshoot: b.overshoot } : {}), ...(b.trench !== undefined ? { trench: b.trench } : {}) });
   return { boom: b, plan, end: b.cutStory ?? plan.endSec };
 });
 /** 故事秒 t 还在演的音爆 */

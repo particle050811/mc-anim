@@ -11,6 +11,9 @@ import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
+import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import type { Puff } from '@库/特效/烟尘计划.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -94,11 +97,14 @@ export type BreakDef = BreakLook &
 /** 感测体收到振动亮起（叫不叫尖啸看 8 格内有没有尖啸体，另记 ShriekDef）：t = 感测体亮的那一刻，振动从 source（场景坐标）按 floor(距离) 刻飞过来 */
 export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
 /** 音爆：t 蓄力开始（动作秒，监守者的 音爆 动作从这一刻播）、fire 出手（默认 +1.7 = 原版第 34 刻）、origin 出手时胸口（场景坐标，定线的方向）、target 打到的点；
- *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手 */
-export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number };
+ *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手。overshoot、trench 照传给 库/特效/监守者音爆过程计划.ts（线打到以后再伸几格、沟从离起点多远起、多宽），不给按它的默认 */
+export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number; overshoot?: number; trench?: false | { r0?: number; r1?: number; from?: number } };
 /** 用传送石（Waystones）：t 开始按住（动作秒），按满 32 刻传走（人从那一刻起画 hidden）；feet 脚底、look 视线方向（场景坐标）。
- *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx */
-export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
+ *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx；aura: false 只留手边那几颗（身边那一大圈不出：剧本要只有观众看得到） */
+export type WarpDef = { t: number; feet: V3; look: V3; seed: number; aura?: boolean };
+/** 戏自己配的光和尘（特效计划里没有的那几样：传送石的紫光、滑退两脚的火光、给脸补的光、慢慢散的烟）。时刻都是故事秒（打击停顿里照走）；
+ *  glows 加色光片（光片.tsx）、bloom 只进泛光那层（泛光光片.tsx）、lights 照亮周围（并进画布的 FxLightPool）、puffs 受光的烟尘团（烟尘团.tsx） */
+export type ScreenFx = { glows?: readonly GlowItem[]; bloom?: readonly GlowItem[]; lights?: readonly FxLight[]; puffs?: readonly Puff[] };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
 export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
 /** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
@@ -168,6 +174,8 @@ export type Beat = {
   crumbs?: readonly { t: number; at: V3; durationSec: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
+  /** 戏自己配的光和尘：故事秒 → 这一刻的光片、灯、烟尘（只在这一段里画） */
+  fx?: (t: number) => ScreenFx;
 };
 
 // 停顿的换算用 库/特效/震屏.ts 那一份（它按墙上时间给停顿，这里按动作秒给，先换过去）
