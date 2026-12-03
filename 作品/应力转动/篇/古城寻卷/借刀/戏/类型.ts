@@ -139,8 +139,8 @@ export type WarpDef = { t: number; feet: V3; look: V3; seed: number; useParticle
  *  glows 加色光片（光片.tsx）、bloom 只进泛光那层（泛光光片.tsx）、lights 照亮周围（并进画布的 FxLightPool）、puffs 受光的烟尘团（烟尘团.tsx） */
 export type ScreenFx = { glows?: readonly GlowItem[]; bloom?: readonly GlowItem[]; lights?: readonly FxLight[]; puffs?: readonly Puff[] };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
-/** ringScale、ringRise：声波环放大、升高放大几倍（只这一声，默认 1 = 原版） */
-export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number; ringRise?: number };
+/** ringScale、ringRise：声波环放大、升高放大几倍（只这一声，默认 1 = 原版）；ringGlow：环发光（加色、不进色调映射，亮度倍数；不给 = 原版半透明） */
+export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number; ringRise?: number; ringGlow?: number };
 /** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘。
  *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */

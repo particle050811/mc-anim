@@ -66,7 +66,7 @@ const QUADS_GAME = [
 const UV = [1, 1, 1, 0, 0, 0, 0, 1];
 const QUADS = QUADS_GAME.map((q) => q.map(([x, y, z]) => [x, -z, y]));
 
-const Ring: React.FC<{ center: V3; size: number; alpha: number }> = ({ center, size, alpha }) => {
+const Ring: React.FC<{ center: V3; size: number; alpha: number; glow?: number }> = ({ center, size, alpha, glow }) => {
   const geo = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(QUADS.flat(2), 3));
@@ -77,21 +77,26 @@ const Ring: React.FC<{ center: V3; size: number; alpha: number }> = ({ center, s
   }, []);
   return (
     <mesh geometry={geo} position={center} scale={[size, size, size]}>
-      <meshBasicMaterial map={texture()} transparent opacity={alpha} alphaTest={0.1} side={THREE.FrontSide} depthWrite />
+      {glow ? (
+        <meshBasicMaterial map={texture()} color={[glow, glow, glow]} transparent opacity={alpha} alphaTest={0.1} side={THREE.FrontSide} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      ) : (
+        <meshBasicMaterial map={texture()} transparent opacity={alpha} alphaTest={0.1} side={THREE.FrontSide} depthWrite />
+      )}
     </mesh>
   );
 };
 
 // p：尖啸体方块底面中心；sec：尖啸（3007 事件）起算的秒数，< 0 不画。10 个环依次在 0, 0.25, …, 2.25 秒冒出，最后一个 3.75 秒消失。
 // scale：环放大几倍、rise：升高放大几倍（默认都是 1 = 原版；戏里要一声特别大时给，起点还是尖啸体顶）
-export const ShriekRings: React.FC<{ p: V3; sec: number; scale?: number; rise?: number }> = ({ p: blockPos, sec, scale = 1, rise = 1 }) => {
+// glow：发光（亮度倍数）：环改成加色混合、不进色调映射，暗场里亮出来；不给 = 原版半透明。只给戏里要它是最大那一声的
+export const ShriekRings: React.FC<{ p: V3; sec: number; scale?: number; rise?: number; glow?: number }> = ({ p: blockPos, sec, scale = 1, rise = 1, glow }) => {
   if (sec < 0) return null;
   const t = sec * 20;
   const out: React.ReactNode[] = [];
   for (let i = 0; i < shriekParams.count; i++) {
     const ring = ringStateAt(t - i * shriekParams.intervalTicks);
     if (!ring || ring.size <= 0) continue;
-    out.push(<Ring key={i} center={[blockPos[0], blockPos[1], blockPos[2] + shriekParams.startHeight + ring.z * rise]} size={ring.size * scale} alpha={ring.alpha} />);
+    out.push(<Ring key={i} center={[blockPos[0], blockPos[1], blockPos[2] + shriekParams.startHeight + ring.z * rise]} size={ring.size * scale} alpha={ring.alpha} glow={glow} />);
   }
   return <>{out}</>;
 };
