@@ -27,11 +27,12 @@ uniform int uShockCount;
 uniform vec4 uShockA[${MAX_SHOCKS}];
 uniform vec4 uShockB[${MAX_SHOCKS}];
 uniform float uShockBlurR[${MAX_SHOCKS}];
+uniform vec3 uShockRim[${MAX_SHOCKS}];
 uniform int uTubeCount;
 uniform vec4 uTubeA[${MAX_TUBES}];
 uniform vec4 uTubeB[${MAX_TUBES}];
 uniform vec2 uTubeAmp[${MAX_TUBES}];
-// uShockA：中心 x、y（像素，左下原点）、这个深度上一格多少像素 k、剖面中心 m（格）；uShockB：半宽 h（格）、幅度（格）、色散、模糊
+// uShockA：中心 x、y（像素，左下原点）、这个深度上一格多少像素 k、剖面中心 m（格）；uShockB：半宽 h（格）、幅度（格）、色散、模糊；uShockRim：亮边颜色 × 亮度
 // uTubeA：两头 x、y（像素）；uTubeB：两头一格多少像素、半宽（格）、色散；uTubeAmp：两头幅度（格）
 void main() {
   vec2 p = gl_FragCoord.xy;
@@ -39,6 +40,7 @@ void main() {
   vec2 offR = vec2(0.0);
   vec2 offB = vec2(0.0);
   vec2 blurV = vec2(0.0);
+  vec3 rimAdd = vec3(0.0);
   for (int i = 0; i < ${MAX_SHOCKS}; i++) {
     if (i >= uShockCount) break;
     vec4 A = uShockA[i];
@@ -53,6 +55,8 @@ void main() {
       offG += o;
       offR += o * (1.0 - B.z);
       offB += o * (1.0 + B.z);
+      // 亮边：剖面外沿 x ≈ 0.77 最亮，x³(1 − x²) 归一
+      if (x > 0.0) rimAdd += uShockRim[i] * (x * x * x * (1.0 - x * x) / 0.186);
     }
     if (B.w > 0.0) blurV -= d * B.w * (1.0 - smoothstep(0.5, 1.0, b / uShockBlurR[i]));
   }
@@ -75,8 +79,9 @@ void main() {
   }
   vec4 here = texelFetch(tScreen, ivec2(p), 0);
   bool blurred = dot(blurV, blurV) > 0.25;
+  bool lit = dot(rimAdd, rimAdd) > 1e-8;
   if (!blurred && dot(offR, offR) + dot(offB, offB) < 1e-6) {
-    gl_FragColor = here;
+    gl_FragColor = lit ? vec4(clamp(here.rgb + rimAdd, 0.0, 1.0), here.a) : here;
     return;
   }
   vec3 g = texture2D(tScreen, (p + offG) / uSize).rgb;
@@ -89,7 +94,7 @@ void main() {
     for (int j = 0; j < ${BLUR_TAPS}; j++) sum += texture2D(tScreen, (p + offG + blurV * ((float(j) + jitter) / ${BLUR_TAPS.toFixed(1)})) / uSize).rgb;
     c += sum / ${BLUR_TAPS.toFixed(1)} - g;
   }
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), here.a);
+  gl_FragColor = vec4(clamp(c + rimAdd, 0.0, 1.0), here.a);
 }`;
 
 type Lenses = { shocks: ShockLens[]; tubes: TubeLens[] };
@@ -120,6 +125,7 @@ export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[];
         uShockA: { value: Array.from({ length: MAX_SHOCKS }, () => new THREE.Vector4()) },
         uShockB: { value: Array.from({ length: MAX_SHOCKS }, () => new THREE.Vector4(1, 0, 0, 0)) },
         uShockBlurR: { value: new Array<number>(MAX_SHOCKS).fill(1) },
+        uShockRim: { value: Array.from({ length: MAX_SHOCKS }, () => new THREE.Vector3()) },
         uTubeCount: { value: 0 },
         uTubeA: { value: Array.from({ length: MAX_TUBES }, () => new THREE.Vector4()) },
         uTubeB: { value: Array.from({ length: MAX_TUBES }, () => new THREE.Vector4(1, 1, 1, 0)) },
@@ -171,6 +177,7 @@ export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[];
       (u.uShockA!.value as THREE.Vector4[])[i]!.set(s.x, s.y, k, lens.m);
       (u.uShockB!.value as THREE.Vector4[])[i]!.set(Math.max(lens.h, 1e-4), lens.amp, lens.chroma, lens.blur);
       (u.uShockBlurR!.value as number[])[i] = Math.max(lens.blurRadius, 1e-3);
+      (u.uShockRim!.value as THREE.Vector3[])[i]!.set(lens.rim[0], lens.rim[1], lens.rim[2]);
     });
     u.uShockCount!.value = placed.length;
     // 管子：两头都在镜头后面就不画；一头在后面就沿管子挪到镜头前 0.1 格
