@@ -37,10 +37,14 @@ export type Shock = {
   rim?: number;
   /** 亮边颜色 sRGB 0～1，默认偏冷的白 */
   rimColor?: readonly [number, number, number];
+  /** 画面上最多多大：跑满（radius）时半径最多占画面高的这个比例，镜头贴得太近就整个透镜按比例缩（不给不限）。
+   *  打中那一下用（打中计划.ts）：贴脸的镜头整屏都在透镜里，满屏色散 */
+  maxScreen?: number;
 };
 
-/** 这一刻的透镜（单位格）：m、h 是剖面中心离冲击中心多远、半宽；amp 是往外推的幅度（最大推 1.54 × amp）；blur、blurRadius 见 Shock.blur */
-export type ShockLens = { at: V3; m: number; h: number; amp: number; chroma: number; blur: number; blurRadius: number; rim: readonly [number, number, number] };
+/** 这一刻的透镜（单位格）：m、h 是剖面中心离冲击中心多远、半宽；amp 是往外推的幅度（最大推 1.54 × amp）；blur、blurRadius 见 Shock.blur；
+ *  radius、maxScreen 照抄 Shock（画面层按它封顶） */
+export type ShockLens = { at: V3; m: number; h: number; amp: number; chroma: number; blur: number; blurRadius: number; rim: readonly [number, number, number]; radius: number; maxScreen?: number };
 
 /** 三档默认（at、sec 由调用方给）：轻击、重击、爆炸 */
 export const shockPresets = {
@@ -81,7 +85,7 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
     const rho = lerp(s.radius, s.radius * sphereFrac, easeInQuad(u));
     const h = Math.max(1e-3, rho * 0.3);
     const k = Math.sin(Math.PI * u);
-    return { at: s.at, m: rho - h, h, amp: strength * AMP_IMPLODE * h * k, chroma, blur: 0, blurRadius: 0, rim: rimOf(s, k) };
+    return { at: s.at, m: rho - h, h, amp: strength * AMP_IMPLODE * h * k, chroma, blur: 0, blurRadius: 0, rim: rimOf(s, k), radius: s.radius, maxScreen: s.maxScreen };
   }
   const blurSec = s.blurSec ?? 4 / 60;
   const blur = s.blur && tau < blurSec ? s.blur * (1 - tau / blurSec) ** 2 : 0;
@@ -91,14 +95,14 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
   if (tau < sphereSec) {
     // 折射球停着的这一下也往外鼓一点
     const rho = sphereRadius * lerp(0.8, 1, tau / sphereSec);
-    return { at: s.at, m: 0, h: rho, amp: strength * AMP_SPHERE * rho, chroma, blur, blurRadius, rim: rimOf(s, 1) };
+    return { at: s.at, m: 0, h: rho, amp: strength * AMP_SPHERE * rho, chroma, blur, blurRadius, rim: rimOf(s, 1), radius: s.radius, maxScreen: s.maxScreen };
   }
   const u = (tau - sphereSec) / ringSec;
   const rho = lerp(sphereRadius, s.radius, easeOutCubic(u));
   const h = Math.min(rho, lerp(sphereRadius, s.radius * (s.ringFrac ?? 0.18), easeOutCubic(clamp01(u * 2))));
   // 球变成环的头 1/3 里幅度比例从球的过渡到环的，接得上
   const k = lerp(AMP_SPHERE, AMP_RING, easeOutCubic(clamp01(u * 3)));
-  return { at: s.at, m: rho - h, h, amp: strength * k * h * (1 - u) ** 1.5, chroma, blur, blurRadius, rim: rimOf(s, (1 - u) ** 1.5) };
+  return { at: s.at, m: rho - h, h, amp: strength * k * h * (1 - u) ** 1.5, chroma, blur, blurRadius, rim: rimOf(s, (1 - u) ** 1.5), radius: s.radius, maxScreen: s.maxScreen };
 };
 
 /** 一串冲击在这一秒画得出的透镜 */

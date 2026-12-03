@@ -110,6 +110,12 @@ const toScreen = (camera: THREE.Camera, at: readonly number[], width: number, he
 };
 // 这个深度上一格多少像素（按竖直方向的投影比例，望远时跟着放大）
 const pixelsPerBlock = (camera: THREE.Camera, depth: number, height: number) => (camera.projectionMatrix.elements[5]! * height) / 2 / Math.max(depth, 0.3);
+// 透镜封顶（ShockLens.maxScreen）：按整帧的视角量跑满时占画面高多少（望远只改投影、fov 不变，望远前后缩得一样），超了整个透镜按比例缩
+const fitScale = (camera: THREE.Camera, lens: ShockLens, depth: number) => {
+  if (!lens.maxScreen || !(camera instanceof THREE.PerspectiveCamera)) return 1;
+  const screenHeight = 2 * Math.max(depth, 0.3) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  return Math.min(1, (lens.maxScreen * screenHeight) / lens.radius);
+};
 
 export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[]; tubes?: readonly ShockTube[]; drawsScene?: boolean }> = ({ sec, shocks = [], tubes = [], drawsScene = true }) => {
   const lenses = useRef<Lenses>({ shocks: [], tubes: [] });
@@ -166,7 +172,7 @@ export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[];
     const placed = shockLenses
       .map((lens) => {
         const s = toScreen(camera, lens.at, width, height);
-        const k = pixelsPerBlock(camera, s.depth, height);
+        const k = pixelsPerBlock(camera, s.depth, height) * fitScale(camera, lens, s.depth);
         const reach = (lens.m + lens.h + lens.blur * lens.blurRadius) * k;
         return { lens, s, k, reach, weight: lens.amp * k };
       })
