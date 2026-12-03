@@ -16,7 +16,7 @@ import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
 import { liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import type { ArrowState, Beat, BlockPos, BowFanSpec, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
+import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
 
 const key = '6-第四声';
 const SEC = 7;
@@ -211,9 +211,16 @@ const hits: HitEvent[] = [
   { t: RELEASE, at: b6.windTip, kind: 'boom', strength: 1.0, dir: inDir }, // 风矢出弦：气流锥、冲击环
   // 全场最重的一下（终结档：反色帧、屏幕裂纹）；不给 arrowVel：箭不让画面打着转弹飞，这里画它直直钉进感测体
   { t: PARRY, at: P, kind: 'parry', strength: 2.6, dir: inDir, blade: { root: bladeRoot, tip: bladeTip } },
-  { t: IMPACT, at: NAIL, kind: 'kick', strength: 1.2, dir: outDir }, // 钉进感测体：火花
+  { t: IMPACT, at: NAIL, kind: 'impale', strength: 1.2, dir: outDir }, // 钉进感测体
   { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1] }, // 地面一震
   { t: CRACK, at: crackAt, kind: 'land', strength: 0.9, dir: [0, 0, -1] },
+];
+
+// 环境交互：黄叛跳下垛柱（七格高）落地，地裂时两人往后退半步各踩一步
+const env: EnvDef[] = [
+  { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
+  { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
+  { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(handoffB2.liuXinzhong, LIU0)) }], by: '人', seed: 733 },
 ];
 
 // ---------- 振动：放箭（离连着尖啸体的感测体都超过 8 格）、箭钉进感测体（第四声）；叫完的动静都在新冷却里 ----------
@@ -260,6 +267,7 @@ export const beat: Beat = {
   arrows: arrowsAt,
   bowFans,
   swordArts,
+  env,
   shots,
   stops,
   hits,

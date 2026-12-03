@@ -14,11 +14,11 @@ import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
 import { onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { boundJoints, gaitAlong, hpPoses, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { boundJoints, gaitAlong, gaitSteps, hpPoses, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { sprintPose } from '@库/角色/疾跑.ts';
 import { flyHoming, homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
-import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
+import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
 
 const key = '6-迫击炮';
 const SEC = 9;
@@ -499,6 +499,17 @@ const hits: HitEvent[] = [
   { t: LIU_LAND, at: LIU_PLANT, kind: 'land', strength: 0.8, dir: [0, 0, -1] },
   { t: A2_PARRY, at: arrowPlans[4].to, kind: 'parry', strength: 1.2, dir: norm3(arrowPlans[4].outDir!), blade: bladeUp(arrowPlans[4]), arrowVel: arrowVelOf(arrowPlans[4]), deflect: arrowPlans[4].outDir },
   { t: m3Blast.sec, at: m3Blast.at, kind: 'explosion', strength: 1.3 },
+  // 墙顶射下来那两支扎进他刚离开的羊毛
+  ...arrowPlans.filter((p) => p.after === 'stick').map((p): HitEvent => ({ t: p.arrive, at: p.to, kind: 'impale', strength: 0.5, dir: norm3(sub3(p.to, p.from)) })),
+];
+// 环境交互：黄叛两段疾跑每一步一声、一噗（强者踩出浅坑细裂纹），刘心忠落进场子、挪步，黄叛落上垛柱。他踩的都是羊毛，不记
+const liuSteps = [1.35, 1.55, 1.75];
+const env: EnvDef[] = [
+  { kind: 'steps', t: 0.2, steps: gaitSteps(hpLoc, hpGait1, 0.2, 1.15), strong: true, by: '人', seed: 621 },
+  { kind: 'steps', t: 3.62, steps: gaitSteps(hpLoc, hpGait2, 3.62, 4.52), strong: true, by: '人', seed: 622 },
+  { kind: 'landing', t: liuLanded, at: LIU_R0, strength: 1.2, seed: 623 }, // 6-拆恼鬼 段尾从墙顶炸自己崩下来
+  { kind: 'steps', t: liuSteps[0], steps: liuSteps.map((t) => ({ t, at: liuPos(t), dir: flat(sub3(LIU_CAST, LIU_R0)) })), by: '人', seed: 624 },
+  { kind: 'landing', t: HP_POST, at: HP_POST_FEET, strength: 0.6, seed: 625 },
 ];
 const breaks: BreakDef[] = [
   { t: BURST, kind: 'sphere', center: g(-908.6, -50.2, 219.5), radius: 1.3, push: [1, 0, 0.4], seed: 601, smoke: 0.1, maxDebris: 6 },
@@ -587,6 +598,7 @@ export const beat: Beat = {
   arrows: arrowsAt,
   homingMortars,
   swordArts,
+  env,
   shieldHits,
   shield: shieldAt,
   bowFans: (a): readonly BowFanSpec[] => (a >= FAN_ON ? [{ tip: windTip, dir: windDir, spinStart: windArrow.spinStart, windStop: windArrow.windStop, seed: windArrow.seed, visibility: smoothstep01(win(a, FAN_ON, FAN_ON + 0.4)) }] : []),

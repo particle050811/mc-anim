@@ -17,7 +17,7 @@ import { bladeTipAt, boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, strikeAr
 import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import type { Beat, BlockPos, BreakDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
+import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
 
 const key = '6-拆恼鬼';
 const SEC = 9;
@@ -485,6 +485,19 @@ const hits: HitEvent[] = [
   ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.3 })),
   { t: ROCKET, at: up(LIU4, -0.2), kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）
 ];
+// 环境交互：刘心忠在墙顶上挪步、跑，每一步一声深板岩砖脚步、一噗尘。他踩的都是羊毛，黄叛在半空、在铲地，不记
+const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
+  const from = i ? liuPts[i - 1][2] : LIU0;
+  const len = Math.hypot(p[0] - from[0], p[1] - from[1]);
+  if (len < 0.3) return [];
+  const n = Math.max(2, Math.round((t1 - t0) / 0.13));
+  const dir: V3 = [(p[0] - from[0]) / len, (p[1] - from[1]) / len, 0];
+  const steps = Array.from({ length: n }, (_, k) => {
+    const t = t0 + ((k + 0.5) * (t1 - t0)) / n;
+    return { t, at: liuPos(t), dir };
+  });
+  return [{ kind: 'steps', t: t0, steps, by: '人', seed: 531 + i }];
+});
 const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是三块整块往左下落、不挡人的那一组
   { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 547, smoke: 0.05, maxDebris: 3 },
@@ -579,6 +592,7 @@ export const beat: Beat = {
   vexes: vexesAt,
   homingMortars,
   swordArts,
+  env,
   shots,
   stops,
   hits,

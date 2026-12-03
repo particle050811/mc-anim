@@ -126,6 +126,23 @@ export const bladeTipAt = (pose: FigurePose, aim: { angle: number; side: number 
   return [pose.loc[0] + w[0], pose.loc[1] + w[1], pose.loc[2] + w[2]];
 };
 
+/** 疾跑每一步落脚的时刻、脚底、跑的方向（周期数每过半个整数一步：整数右脚、加 0.5 左脚），给 env 的 steps */
+export const gaitSteps = (at: (t: number) => V3, gait: (t: number) => { cycles: number }, t0: number, t1: number): { t: number; at: V3; dir: V3 }[] => {
+  const dt = 1 / 240;
+  const out: { t: number; at: V3; dir: V3 }[] = [];
+  let prev = Math.floor(gait(t0).cycles * 2);
+  for (let i = 1; t0 + i * dt <= t1; i++) {
+    const t = t0 + i * dt;
+    const k = Math.floor(gait(t).cycles * 2);
+    if (k === prev) continue;
+    prev = k;
+    const [p, q] = [at(t), at(t + dt)];
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    out.push({ t, at: p, dir: [(q[0] - p[0]) / d, (q[1] - p[1]) / d, 0] });
+  }
+  return out;
+};
+
 /** 一刀的斩击弧：刀尖在出手、中间、收刀三刻的位置定一道（同 核对/剑技/画面.tsx 的 builtOf：半径 × 1.3、至少 1.4 格，弧头扫的时间 = 出手到收刀） */
 export const strikeArc = (at: (t: number) => { pose: FigurePose; blade: { angle: number; side: number } }, from: number, to: number, o: { intensity: number; seed: number }): SlashArc => {
   const tip = (t: number) => {
