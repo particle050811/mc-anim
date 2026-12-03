@@ -12,10 +12,11 @@ import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRisi
 import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
+import * as b4 from './04-破墙追击.ts';
 import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, woolAtOf, woolSpans, type VibSource } from './承-走位.ts';
 import { craterCells } from './起-振动.ts';
 import { cellMid } from '../地点.ts';
-import { boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, seamIn, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
@@ -189,6 +190,10 @@ const cutMove = slashDown(CUT - cut.contact, { holdFrames: 6 });
 // 3.38 往回拧、右手扣住刀柄（蓄），3.47 拔刀出手转一整圈，0.2 秒快起慢收（同斩击弧弧头的 easeOutCubic，月牙跟得上刀尖）
 const SPIN0 = 3.38, SPIN_REL = 3.47, SPIN1 = SPIN;
 const SPIN_AIM: BladeAim = { drawn: true, angle: 270, side: 90 };
+// 段头接 6-破墙追击 末帧画出来的姿势、朝向（接缝核：原来切过来李樱右臂一下扭 74°、黄叛左臂 50°、刘心忠身子转 55°、头转 71°）。
+//   李樱、黄叛 0.1 秒缓过来（0.11 秒他就开始闪，黄叛 0.3 秒踢到）；刘心忠不在头一镜里，0.3 秒慢慢转过来
+const SEAM_IN = 0.1, SEAM_IN_LIU = 0.3;
+const seamLi = b4.beat.liYing(b4.endA).pose, seamHp = b4.beat.huangPan(b4.endA).pose, seamLiu = b4.beat.liuXinzhong(b4.endA).pose;
 const liKeys: PoseKey[] = [
   { t: 0, pose: liPoses.iaiLoose },
   { t: 0.11, pose: { ...liPoses.iaiLoose, headPitch: 22, pitch: -14 }, ease: 'out' },
@@ -303,7 +308,7 @@ export const liYingAt = (a: number): LiYingState => {
   const j = liJoints(a);
   const air = airborne(a);
   const flipDeg = a >= LAUNCH && a < 6.62 ? 360 * smoothstep01(win(a, LAUNCH, 6.62)) : 0;
-  const pose = liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg));
+  const pose = seamIn(seamLi, liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg)), a, SEAM_IN);
   return {
     pose,
     blade: bladeAt(a),
@@ -368,7 +373,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   const yaw = a < KICK + 0.04 ? diveYaw : a < STRIKE ? lerp(swingYaw0, swingYaw1, smoothstep01(win(a, 0.48, 0.74))) : 90; // 挨抽以后脸朝西（背朝他），往前翻、仰面脚朝前往西铲
   // 往前翻整一圈，落地正好是仰面铲地的姿势
   const flipDeg = a >= STRIKE && a < FLY_END ? lerp(0, -360, smoothstep01(win(a, STRIKE, FLY_END))) : 0;
-  const pose = liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t > 0.49) }, flipDeg));
+  const pose = seamIn(seamHp, liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t > 0.49) }, flipDeg)), a, SEAM_IN);
   return { pose, bowPull: 0, hurt: a >= STRIKE && a < STRIKE + 0.25, afterimage: (a > -0.1 && a < KICK) || (a > STRIKE && a < CRASH) };
 };
 
@@ -417,7 +422,7 @@ export const liuAt = (a: number): LiuState => {
   const look = a < STRIKE + 0.1 ? hpLoc(a) : a < 7.62 ? liPos(a) : SHRIEKER_N;
   const air = a > LIU_LEAP;
   // 半空里的朝向同 6-迫击炮（炸点那一下到落点）
-  return { pose: liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(liuRocket.at(liuRocket.t0), liuRocket.at(liuRocket.t1)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > LIU_LEAP) }, 1.95), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: a > ROCKET };
+  return { pose: seamIn(seamLiu, liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(liuRocket.at(liuRocket.t0), liuRocket.at(liuRocket.t1)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > LIU_LEAP) }, 1.95), a, SEAM_IN_LIU), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: a > ROCKET };
 };
 
 // ---------- 恼鬼：墙头召出来，五个方向扑 ----------
