@@ -52,8 +52,7 @@ import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
-import { BowFans, type BowWindFan } from './弓前风扇.tsx';
-import { add3, scale3 } from './动作/关键帧.ts';
+import { BowFans, bowFanLights, bowFanShocks } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
@@ -219,13 +218,6 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
   </>
 );
 
-// 弓前鼓风机：大小、转速同旧古城的满风（古城战局/戏/黄叛.ts 的 fullWind）
-const FAN_SIZE = 0.3;
-const toFan = (f: BowFanSpec): BowWindFan => {
-  const center = add3(f.tip, scale3(f.dir, 0.04 + FAN_SIZE / 2));
-  return { visibility: f.visibility, dir: f.dir, 心: center, mouth: add3(center, scale3(f.dir, FAN_SIZE / 2)), sideLength: FAN_SIZE, spinStart: f.spinStart, windStop: f.windStop, rotSpeedRpm: 256, fastForward: 880, seed: f.seed };
-};
-
 const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: number }> = ({ t, cam, width, height }) => {
   const ui = chestUiAt(t);
   if (!ui || ui.visibility <= 0) return null;
@@ -286,8 +278,9 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
     return { f, chest, shocks, tubes: cut === undefined ? [f.plan.tube] : [], impacts: cut === undefined ? f.plan.impacts : [] };
   });
 
-/** 特效照亮周围的灯：打中、爆炸、音爆各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
-const fxLightsAt = (t: number, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>): FxLight[] => [
+/** 特效照亮周围的灯：打中、爆炸、音爆、弓前风矢各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
+const fxLightsAt = (t: number, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[]): FxLight[] => [
+  ...bowFanLights(fans, t),
   ...fx.flatMap((f) => (f.burst ? hitBurstLights(f.burst, t) : [])),
   ...fx.flatMap((f) => (f.explosion ? explosionLights(f.explosion, t) : [])),
   ...booms.flatMap((b) => sonicBoomLights(b.f.plan, t, b.chest)),
@@ -299,6 +292,8 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const a = actionTime(local, beat.stops);
   const fx = hitFxAt(t);
   const booms = boomLayersAt(t, beat.warden?.(a));
+  const fans = beat.bowFans?.(a) ?? [];
+  const fanShocks = bowFanShocks(fans);
   const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts)], width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
@@ -316,12 +311,12 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
-        fxLights={fxLightsAt(t, fx, booms)}
+        fxLights={fxLightsAt(t, fx, booms, fans)}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
-        {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
+        {fans.length > 0 && <BowFans t={t} fans={fans} />}
         <HitLayer t={t} fx={fx} cam={cam} />
         <Poofs t={t} />
         <WarpParticles t={t} />
@@ -331,7 +326,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {booms.map((b, i) => (
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
-        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks)]} tubes={booms.flatMap((b) => b.tubes)} drawsScene={false} />
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
         <InvertFlash state={invertFrameAt(fx.flatMap((f) => (f.burst ? [f.burst] : [])), t)} />
       </AncientCity4xCanvas>
       <ScreenCracks plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} width={width} height={height} />

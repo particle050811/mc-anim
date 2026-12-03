@@ -75,8 +75,9 @@ export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: 
 export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
 export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
-/** 黄叛弓前的鼓风机虚影（画面换成 弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
-export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number };
+/** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
+ *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘 */
+export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
