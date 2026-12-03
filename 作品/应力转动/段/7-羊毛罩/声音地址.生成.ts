@@ -21,7 +21,7 @@ import sound15 from "asset:音效/block.wool.place.4";
 import sound16 from "asset:音效/cataclysm.monstrosityland";
 import sound17 from "asset:音效/cataclysm.remnant_stomp";
 import sound18 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound19 from "asset:音效/efn.whoosh_heavy_4";
+import sound19 from "asset:音效/efn.whoosh_heavy_3";
 import sound20 from "asset:音效/entity.firework_rocket.large_blast";
 import sound21 from "asset:音效/entity.generic.big_fall";
 import sound22 from "asset:音效/entity.generic.explode.1";
@@ -33,7 +33,9 @@ import sound27 from "asset:音效/entity.warden.tendril_clicks.4";
 import sound28 from "asset:音效/epicfight.skill.rocket_jump";
 import sound29 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
 import sound30 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound31 from "asset:音效/item.elytra.flying";
+import sound31 from "asset:音效/item.armor.equip_generic.3";
+import sound32 from "asset:音效/item.book.page_turn.1";
+import sound33 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -56,7 +58,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound16,
     "音效/cataclysm.remnant_stomp": sound17,
     "音效/cataclysm.remnant_tail_slam_3": sound18,
-    "音效/efn.whoosh_heavy_4": sound19,
+    "音效/efn.whoosh_heavy_3": sound19,
     "音效/entity.firework_rocket.large_blast": sound20,
     "音效/entity.generic.big_fall": sound21,
     "音效/entity.generic.explode.1": sound22,
@@ -68,7 +70,9 @@ const soundUrl: SoundUrl = {
     "音效/epicfight.skill.rocket_jump": sound28,
     "音效/irons_spellbooks.spell.shockwave.cast": sound29,
     "音效/irons_spellbooks.spell.sonic_boom.cast": sound30,
-    "音效/item.elytra.flying": sound31,
+    "音效/item.armor.equip_generic.3": sound31,
+    "音效/item.book.page_turn.1": sound32,
+    "音效/item.elytra.flying": sound33,
   },
   表: soundTable,
 };

@@ -232,13 +232,14 @@ const shot = {
 
 // 井口：两人砸下来以前，一路蹭下来的碎石、灰先从洞顶那个洞里落下来（剧本「前面先落下碎石灰尘」，复看甲 #14）：
 //   碎石 45 米/秒、拖成一道亮线（同 落灰.ts 的灰粒，受光的小团在井里看不见），在他落地前 0～1 秒里陆续砸到井底；灰慢一些，这一镜里还悬在井里往下落
+//   碎石砸到井底的时刻 声音.ts 也照这一份配碎石声（shaftPebbles）
+const SHAFT_HOLE = G4(-709.6, -14, 240.2);
+const SHAFT_FLOOR = G4(0, -50, 0)[2];
+export const shaftPebbles = { motes: planMotes({ sec: storyAt(key, 0) - 0.7, at: SHAFT_HOLE, spread: 1.6, spreadSec: 0.8, count: 34, speed: 45, life: 1.3, floor: SHAFT_FLOOR, seed: 221 }), floor: SHAFT_FLOOR };
 const shaftFallAt = (() => {
   const s0 = storyAt(key, 0);
-  const hole = G4(-709.6, -14, 240.2);
-  const floor = G4(0, -50, 0)[2];
-  const pebbles = planMotes({ sec: s0 - 0.7, at: hole, spread: 1.6, spreadSec: 0.8, count: 34, speed: 45, life: 1.3, floor, seed: 221 });
-  const puffs = fallingPuffs({ sec: s0 - 0.6, at: hole, spread: 2.0, spreadSec: 1.0, count: 24, speed: 14, size: 0.6, grow: 2.5, alpha: 0.35, life: 2.8, color: DUST_LIT, floor, seed: 222 });
-  return (t: number): ScreenFx => ({ puffs, glows: motesAt(pebbles, t, { color: PEBBLE_LIT, alpha: 0.5, width: 0.07 }) });
+  const puffs = fallingPuffs({ sec: s0 - 0.6, at: SHAFT_HOLE, spread: 2.0, spreadSec: 1.0, count: 24, speed: 14, size: 0.6, grow: 2.5, alpha: 0.35, life: 2.8, color: DUST_LIT, floor: SHAFT_FLOOR, seed: 222 });
+  return (t: number): ScreenFx => ({ puffs, glows: motesAt(shaftPebbles.motes, t, { color: PEBBLE_LIT, alpha: 0.5, width: 0.07 }) });
 })();
 
 export const beat: Beat = {

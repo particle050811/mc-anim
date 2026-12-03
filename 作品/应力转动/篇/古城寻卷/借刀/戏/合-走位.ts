@@ -147,6 +147,8 @@ export const parkour = (from: V3, t0: number, legs: readonly Leg[], v0 = 0): Par
     leaps: segs.filter((s) => s.leap).map((s) => ({ t0: s.t0, t1: s.t1 })),
   };
 };
+/** 跑跳轨每一跳起跳那一刻（给 Beat.takeoffs）；leaps 默认全部 */
+export const leapTakeoffs = (track: ParkourTrack, strength: number, leaps = track.leaps) => leaps.map((l) => ({ t: l.t0, at: track.at(l.t0), strength }));
 /** 跑过 dist 米时的步态周期数（步长按 v 取）：跑跳轨的相位，速度变了也连续 */
 export const strideCycles = (track: ParkourTrack, t: number, vRef: number) => track.dist(t) / (vRef / runCadence(vRef));
 

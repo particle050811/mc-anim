@@ -199,6 +199,8 @@ export type Beat = {
   shieldHits?: readonly ShieldHitDef[];
   homingMortars?: readonly HomingVolleyDef[];
   knockbacks?: readonly KnockbackDef[];
+  /** 跑着起跳（跑跳轨的 leap）：跑姿 ground 本来就是 0，声音.ts 抽姿势认不出起跳，戏自己记。t 动作秒、at 脚底、strength 0～1 走起跳声预设 */
+  takeoffs?: readonly { t: number; at: V3; strength: number }[];
   env?: readonly EnvDef[];
   /** 拔刀剑剑技（库/特效/拔刀剑剑技/剑技.ts）：斩击弧（arcFromPoints，刀尖三点用 刀位.ts 的 bladePoints 取）、迅冲斩、幻影剑、次元斩（李樱用乙）。
    *  各招的 sec 写段内动作秒，剑技.ts（借刀）换成故事秒画；碎方块、扭曲、灯画面都接了。刀气切墙要另一份崩碎计划，还没接 */
