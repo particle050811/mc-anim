@@ -116,19 +116,26 @@ const arrowProps = (after: (dt: number, hit: V3) => V3) => (τ: number, m: Kit, 
   return [arrowBox(dt < 0 ? [hit[0] - 40 * dt, hit[1], hit[2]] : after(dt, hit))];
 };
 
+// 空中的招：机位跟着人上下（看身子中间），离 dist 格，人占画面一大半，看得清身子倒多少、腿伸没伸直
+const airCam = (p: readonly number[], dist: number, look: number) => follow(p, 'SE', dist, look + 0.1, 26, look);
+
 // ---------- 李樱 ----------
 const liViews: View[] = [
   moveView({ name: '李樱-居合拔刀斩', who: '李樱', base: poses.iaiReady, build: (t) => li.iaiSlash(t), note: '压 8 帧、4 帧拔出横扫（往前冲 1.2 米），残心 22 帧' }),
   moveView({ name: '李樱-三连斩', who: '李樱', build: (t) => li.tripleSlash(t), note: '横、撩、劈；每下预备 6/4/8 帧、出手 4 帧，每下踏一步' }),
-  moveView({ name: '李樱-腾空上撩', who: '李樱', build: (t) => li.risingAirSlash(t), note: '蹲 7 帧，起跳同时从下往上撩（5 帧），23 帧升到 2.8 米' }),
   moveView({
-    name: '李樱-空中旋身斩', who: '李樱', build: (t) => li.spinSlash(t), note: '半空（2.4 米，这里悬着不落）转 1.5 圈、一圈 14 帧，刀横着扫一圈',
-    path: (τ, a) => [a[0], a[1], 2.4],
-    cam: (τ, p) => follow(p, 'SE', 5.0, 0.3, 26, 0.95),
+    name: '李樱-腾空上撩', who: '李樱', build: (t) => li.risingAirSlash(t), note: '蹲 7 帧，起跳同时从下往上撩（5 帧），撩完往后仰、刀臂伸直，拧着旋一圈往上（侧倾 22°），23 帧升到 2.8 米',
+    cam: (τ, p) => airCam(p, 3.6, 1.1),
   }),
   moveView({
-    name: '李樱-下落劈', who: '李樱', build: (t) => li.plungeSlash(t + f(12)), note: '从 2.8 米往下落，落地那一刻刀劈到底（预备 8 帧、出手 4 帧），蹲 5 帧、定 20 帧',
+    name: '李樱-空中旋身斩', who: '李樱', build: (t) => li.spinSlash(t), note: '半空（2.4 米，这里悬着不落）侧倾 50°、刀臂伸直，转 1.5 圈、一圈 14 帧，刀扫一个斜着的圆盘',
+    path: (τ, a) => [a[0], a[1], 2.4],
+    cam: (τ, p) => airCam(p, 3.8, 0.95),
+  }),
+  moveView({
+    name: '李樱-下落劈', who: '李樱', build: (t) => li.plungeSlash(t + f(16)), note: '从 2.8 米往下落，预备 12 帧团身往前翻一整圈、翻到刀举过头，4 帧劈下、落地那一刻劈到底，蹲 5 帧、定 20 帧',
     path: (τ, a, m) => (τ < m.contact ? (arcMoveTimed([a[0] - 1.2, a[1], 2.8], a, m.t0, m.contact, 0.2).at(Math.max(m.t0, τ)) as V3) : a),
+    cam: (τ, p) => airCam(p, 4.0, 0.7),
   }),
   (() => {
     // 核对里只冲 7.2 米（0.06 秒），一个机位装得下起点、靶子、终点
@@ -149,8 +156,8 @@ const liViews: View[] = [
   moveView({ name: '李樱-前蹬', who: '李樱', build: (t) => li.pushKick(t), note: '收膝 5 帧、3 帧蹬直' }),
   moveView({ name: '李樱-转身后踢', who: '李樱', build: (t) => li.spinKick(t), note: '9 帧转一整圈，转到 270° 时右腿横扫' }),
   moveView({
-    name: '李樱-腾空回旋踢', who: '李樱', build: (t) => li.airSpinKick(t), note: '蹲 6 帧一蹬，半空歪 35°、18 帧转 540°，右腿横扫过正前方（第 450°），26 帧落地',
-    cam: (τ, p) => follow([p[0], p[1], 0.6 * p[2]], 'SE', 4.6, 1.2 + 0.5 * p[2], 26, 0.95 + 0.5 * p[2]),
+    name: '李樱-腾空回旋踢', who: '李樱', build: (t) => li.airSpinKick(t), note: '蹲 6 帧一蹬，半空身子倒到 76～80°（差不多横平）、右腿蹬直，18 帧转 540°，右腿扫过正前方（第 450°），26 帧落地',
+    cam: (τ, p) => airCam(p, 3.2, 0.9),
   }),
   moveView({
     name: '李樱-磕箭-上挑', who: '李樱', build: (t) => li.deflectUp(t + f(7)), note: '箭到前 7 帧动，4 帧往上一挑，箭往上飞走',
@@ -178,7 +185,8 @@ const hpViews: View[] = [
     x: ARENA_X0 + 2, mask: 'upper',
     path: (τ, a) => [a[0] + runV * τ, a[1], a[2]],
     under: (τ, p) => sprintPose(p, EAST, sprintCadence(runV) * τ, runV),
-    cam: (τ, p) => follow([p[0], p[1], 0], 'S', 4.2, 1.4, 26, 0.9),
+    // 机位 2.4 米高：跑道南边 4 米那排地上有一格凸起（游戏 (−893, −50, 221)），1.4 米高时镜头扎进去
+    cam: (τ, p) => follow([p[0], p[1], 0], 'S', 4.2, 2.4, 26, 0.9),
   }),
   moveView({
     name: '黄叛-后空翻射', who: '黄叛', build: (t) => hp.backflipShot(t), note: '蹲 6 帧一蹬，往后上翻（升 2.6 米、退 2.8 米），倒着的那一刻（第 26 帧）往前下射，52 帧落地',

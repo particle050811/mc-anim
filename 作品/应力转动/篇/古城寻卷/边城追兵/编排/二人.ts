@@ -137,8 +137,9 @@ const sprintLeap = (sec: number) => {
   const frac = k - i;
   return { x: lerp(sprintLeapTable[i].x, sprintLeapTable[i + 1].x, frac), z: lerp(sprintLeapTable[i].z, sprintLeapTable[i + 1].z, frac) };
 };
-// 坑口这一截用 库/角色/疾跑.ts 的冲刺跑（用户 12-02 看成片第 27 帧：「移动方式还是竞走？」）：弯膝、肘弯着大摆臂、前倾、腾空；
-// 步频、周期数照旧（runCadence 积出来的），脚步声的时刻不变。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
+// 坑口这一截用 库/角色/疾跑.ts 的冲刺跑（用户 12-02 看成片第 27 帧：「移动方式还是竞走？」，指腿像走路、不压身子不甩臂）：弯膝、肘弯着大摆臂、前倾、腾空；
+// 机位在坑南边正对着两人往下看，前倾、步幅顺着视线看不出来，所以加冲刺的劲（burst：多压 12°、腾空高一半，起跳前刹车那 0.3 秒也照冲刺的幅度摆）。
+// 步频、周期数照旧（runCadence 积出来的），落脚时刻不变。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
 const heightOf = (who: '刘' | '黄') => (who === '刘' ? liuHeight : 1.875);
 const atPit = (who: '刘' | '黄', t: number): { pose: FigurePose; present: boolean } => {
   const { start: start, takeoffSec: takeoffSec } = pitRun(who);
@@ -149,11 +150,11 @@ const atPit = (who: '刘' | '黄', t: number): { pose: FigurePose; present: bool
     // 起跳以前：在大街上往南跑，起跳那一刻到坑沿
     const run = pitApproach(-sinceTakeoff);
     const loc: V3 = [start[0], start[1] + run.dist, start[2]];
-    return { pose: sprintPose(loc, yaw, -run.cycles, run.speed, { height }), present: true };
+    return { pose: sprintPose(loc, yaw, -run.cycles, run.speed, { height, burst: 1 }), present: true };
   }
   // 起跳以后：照着疾跑的腿接着摆、整个人按疾跑起跳的弧线往上走，0.3 秒里收成腾空的样子（腿一前一后弯着），之后两臂往上甩
   const j = sprintLeap(sinceTakeoff);
-  const run = sprintPose([start[0], start[1] - j.x, start[2]], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height });
+  const run = sprintPose([start[0], start[1] - j.x, start[2]], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height, burst: 1 });
   const loc: V3 = [run.loc[0]!, run.loc[1]!, run.loc[2]! + j.z];
   const k = smoothstep01(sinceTakeoff / 0.3);
   const up = smoothstep01((sinceTakeoff - 0.3) / 0.35);

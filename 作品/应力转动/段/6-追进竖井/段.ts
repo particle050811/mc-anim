@@ -1,5 +1,6 @@
 // 迁移生成：旧 Composition 6-3-10-追进竖井（旧 注册/第6章.tsx），帧数是 7d077904 实渲的帧数（基线 _表/段清单.json）。声音 cue 照基线 _表/声音清单（7d077904 导出）逐条转写，台词 cue 的秒是开口。
 // 11-06 改成秒（docs/决策/0015-原生60帧.md）。11-16 按编排的真时刻重算（用户 11-16 定：1/24 秒格的取整一处不留）：段长落在整帧（1/60 秒）上；cue 的秒、长秒、入点秒照事件的真时刻（扣掉文件头的静音）写到毫秒；逐格增益还是每秒 24 个值，从 cue 起点数，不对齐 1/24 秒格。
+// 刘心忠跑步 1～4、黄叛跑步 1～6 是坑口疾跑的落脚时刻（篇/古城寻卷/边城追兵/编排/二人.ts 那套周期数，库/角色/疾跑.ts 的 sprintSteps 算的）：跑法、起跳时刻改了要重算。
 import { defineSeg } from '@engine/段/段定义.ts';
 
 export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 720, terrain: ["主世界-116"], sound: [
@@ -27,10 +28,10 @@ export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 7
   { sec: 0.099, asset: '音效/block.stone.step.6', name: '6 号卫兵坑口跑步1', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
   { sec: 0.099, asset: '音效/block.stone.step.2', name: '7 号卫兵坑口跑步1', 档: '脚步 -30', 长秒: 0.484, 增益: 0 },
   { sec: 0.099, asset: '音效/block.stone.step.5', name: '8 号卫兵坑口跑步1', 档: '脚步 -30', 长秒: 0.563, 增益: 0 },
-  { sec: 0.084, asset: '音效/block.stone.step.6', name: '刘心忠跑步1', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
-  { sec: 0.084, asset: '音效/block.stone.step.6', name: '黄叛跑步1', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
-  { sec: 0.217, asset: '音效/block.stone.step.4', name: '刘心忠跑步2', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
-  { sec: 0.217, asset: '音效/block.stone.step.6', name: '黄叛跑步2', 档: '脚步 -30', 长秒: 0.61, 增益: 0 },
+  { sec: 0.019, asset: '音效/block.stone.step.6', name: '刘心忠跑步1', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
+  { sec: 0.102, asset: '音效/block.stone.step.6', name: '黄叛跑步1', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
+  { sec: 0.152, asset: '音效/block.stone.step.4', name: '刘心忠跑步2', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
+  { sec: 0.236, asset: '音效/block.stone.step.6', name: '黄叛跑步2', 档: '脚步 -30', 长秒: 0.61, 增益: 0 },
   { sec: 0.256, asset: '音效/block.stone.step.4', name: '0 号卫兵坑口跑步2', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
   { sec: 0.256, asset: '音效/block.stone.step.3', name: '1 号卫兵坑口跑步2', 档: '脚步 -30', 长秒: 0.422, 增益: 0 },
   { sec: 0.256, asset: '音效/block.stone.step.3', name: '2 号卫兵坑口跑步2', 档: '脚步 -30', 长秒: 0.422, 增益: 0 },
@@ -40,8 +41,8 @@ export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 7
   { sec: 0.256, asset: '音效/block.stone.step.2', name: '6 号卫兵坑口跑步2', 档: '脚步 -30', 长秒: 0.485, 增益: 0 },
   { sec: 0.256, asset: '音效/block.stone.step.5', name: '7 号卫兵坑口跑步2', 档: '脚步 -30', 长秒: 0.563, 增益: 0 },
   { sec: 0.256, asset: '音效/block.stone.step.6', name: '8 号卫兵坑口跑步2', 档: '脚步 -30', 长秒: 0.61, 增益: 0 },
-  { sec: 0.354, asset: '音效/block.stone.step.5', name: '刘心忠跑步3', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
-  { sec: 0.351, asset: '音效/block.stone.step.1', name: '黄叛跑步3', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
+  { sec: 0.286, asset: '音效/block.stone.step.5', name: '刘心忠跑步3', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
+  { sec: 0.369, asset: '音效/block.stone.step.1', name: '黄叛跑步3', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
   { sec: 0.414, asset: '音效/block.stone.step.4', name: '0 号卫兵坑口跑步3', 档: '脚步 -30', 长秒: 0.546, 增益: 0 },
   { sec: 0.414, asset: '音效/block.stone.step.4', name: '1 号卫兵坑口跑步3', 档: '脚步 -30', 长秒: 0.546, 增益: 0 },
   { sec: 0.414, asset: '音效/block.stone.step.6', name: '2 号卫兵坑口跑步3', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
@@ -51,7 +52,7 @@ export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 7
   { sec: 0.414, asset: '音效/block.stone.step.1', name: '6 号卫兵坑口跑步3', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
   { sec: 0.414, asset: '音效/block.stone.step.6', name: '7 号卫兵坑口跑步3', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
   { sec: 0.414, asset: '音效/block.stone.step.4', name: '8 号卫兵坑口跑步3', 档: '脚步 -30', 长秒: 0.546, 增益: 0 },
-  { sec: 0.484, asset: '音效/block.stone.step.1', name: '黄叛跑步4', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
+  { sec: 0.502, asset: '音效/block.stone.step.1', name: '黄叛跑步4', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
   { sec: 0.571, asset: '音效/block.stone.step.4', name: '0 号卫兵坑口跑步4', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
   { sec: 0.571, asset: '音效/block.stone.step.3', name: '1 号卫兵坑口跑步4', 档: '脚步 -30', 长秒: 0.422, 增益: 0 },
   { sec: 0.571, asset: '音效/block.stone.step.5', name: '2 号卫兵坑口跑步4', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
@@ -61,8 +62,8 @@ export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 7
   { sec: 0.571, asset: '音效/block.stone.step.4', name: '6 号卫兵坑口跑步4', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
   { sec: 0.571, asset: '音效/block.stone.step.4', name: '7 号卫兵坑口跑步4', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
   { sec: 0.571, asset: '音效/block.stone.step.4', name: '8 号卫兵坑口跑步4', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
-  { sec: 0.562, asset: '音效/block.stone.step.5', name: '刘心忠跑步4', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
-  { sec: 0.617, asset: '音效/block.stone.step.3', name: '黄叛跑步5', 档: '脚步 -30', 长秒: 0.422, 增益: 0 },
+  { sec: 0.424, asset: '音效/block.stone.step.5', name: '刘心忠跑步4', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
+  { sec: 0.636, asset: '音效/block.stone.step.3', name: '黄叛跑步5', 档: '脚步 -30', 长秒: 0.422, 增益: 0 },
   { sec: 0.728, asset: '音效/block.stone.step.2', name: '0 号卫兵坑口跑步5', 档: '脚步 -30', 长秒: 0.484, 增益: 0 },
   { sec: 0.728, asset: '音效/block.stone.step.2', name: '1 号卫兵坑口跑步5', 档: '脚步 -30', 长秒: 0.484, 增益: 0 },
   { sec: 0.728, asset: '音效/block.stone.step.6', name: '2 号卫兵坑口跑步5', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
@@ -72,7 +73,7 @@ export default defineSeg({ scene: '6-边城', sec: 3.917, width: 1280, height: 7
   { sec: 0.728, asset: '音效/block.stone.step.3', name: '6 号卫兵坑口跑步5', 档: '脚步 -30', 长秒: 0.422, 增益: 0 },
   { sec: 0.728, asset: '音效/block.stone.step.1', name: '7 号卫兵坑口跑步5', 档: '脚步 -30', 长秒: 0.609, 增益: 0 },
   { sec: 0.728, asset: '音效/block.stone.step.4', name: '8 号卫兵坑口跑步5', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
-  { sec: 0.766, asset: '音效/block.stone.step.5', name: '黄叛跑步6', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
+  { sec: 0.774, asset: '音效/block.stone.step.5', name: '黄叛跑步6', 档: '脚步 -30', 长秒: 0.562, 增益: 0 },
   { sec: 0.885, asset: '音效/block.stone.step.4', name: '0 号卫兵坑口跑步6', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },
   { sec: 0.885, asset: '音效/block.stone.step.6', name: '1 号卫兵坑口跑步6', 档: '脚步 -30', 长秒: 0.61, 增益: 0 },
   { sec: 0.885, asset: '音效/block.stone.step.4', name: '2 号卫兵坑口跑步6', 档: '脚步 -30', 长秒: 0.547, 增益: 0 },

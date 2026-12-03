@@ -8,6 +8,7 @@
 // 关节约定同 骨架.tsx：腿、臂的角相对躯干，这里先按世界竖直算腿再扣掉前倾。髋高自己算（ground 0），pose.loc 的 z 已经含起伏。
 import { clamp, clamp01, hermite, lerp, mod } from '../../engine/core/数学.ts';
 import { runCadence } from './跑步.ts';
+import { pointAt } from './着地.ts';
 import { standPose, type FigurePose } from './骨架姿势.ts';
 
 const SEG = 6; // 大腿、小腿各 6 像素（骨架.tsx 的 THIGH）
@@ -21,6 +22,9 @@ export type SprintOpts = {
   cadence?: number;
   /** 再压低多少（0～1）：前倾多 8°、撑地屈膝多 14°、腾空矮一半（李樱拿刀疾跑） */
   crouch?: number;
+  /** 动漫冲刺的劲（0～1）：前倾多 12°、撑地屈膝多 10°、腾空高一半，慢下来（刹车、起跳前）也照冲刺的幅度摆、不退成慢跑。
+   *  正面、斜前方拍人朝镜头冲过来时，压身子、甩臂、蹦起来才看得出（侧面拍不用加） */
+  burst?: number;
 };
 
 /** 步频（周期/秒）：同 跑步.ts 的 runCadence（规矩「步态」） */
@@ -58,8 +62,8 @@ const SWING_KNOTS = [0.14, 0.38, 0.62, 0.8];
 const SWING_THIGH = { jog: [-32, 8, 55, 42], sprint: [-42, 14, 82, 62] };
 const SWING_KNEE = { jog: [40, 105, 85, 35], sprint: [32, 138, 105, 42] };
 
-const gaitFor = (v: number, cadence: number, height: number, crouch: number): Gait => {
-  const k = intensity(v);
+const gaitFor = (v: number, cadence: number, height: number, crouch: number, burst: number): Gait => {
+  const k = Math.max(intensity(v), burst);
   const duty = sprintDuty(v, cadence, height);
   const pxPerM = 32 / height;
   // 撑地这一段髋往前走多远（像素）：落地时脚在髋前 42%、蹬地时在髋后 58%，各自够不着就停在最远处（脚滑）
@@ -69,11 +73,11 @@ const gaitFor = (v: number, cadence: number, height: number, crouch: number): Ga
   const reachAt = (knee: number) => LEG * Math.cos((knee / 2) * D2R) * 0.97;
   const xTd = Math.min(travel * 0.42, reachAt(kneeTd) * Math.sin(TD_LINE * D2R));
   const xTo = -Math.min(travel * 0.58, reachAt(kneeTo) * Math.sin(TO_LINE * D2R));
-  const apexM = (lerp(0.03, 0.12, k) + 0.06 * clamp01((v - 20) / 20)) * (1 - 0.5 * crouch);
+  const apexM = (lerp(0.03, 0.12, k) + 0.06 * clamp01((v - 20) / 20)) * (1 - 0.5 * crouch) * (1 + 0.5 * burst);
   return {
     duty,
     // 撑地正中膝屈到 50～58°：这时髋比落地、蹬地两头都低（跑的缓冲；屈得少就成了走路那种撑地正中髋最高）
-    stance: { kneeTd, kneeMid: lerp(50, 58, k) + 12 * crouch, kneeTo, xTd, xTo },
+    stance: { kneeTd, kneeMid: lerp(50, 58, k) + 12 * crouch + 10 * burst, kneeTo, xTd, xTo },
     swingThigh: SWING_THIGH.jog.map((a, i) => lerp(a, SWING_THIGH.sprint[i]!, k)),
     swingKnee: SWING_KNEE.jog.map((a, i) => lerp(a, SWING_KNEE.sprint[i]!, k) + (i === 1 ? 8 * crouch : 0)),
     apex: apexM * pxPerM,
@@ -142,7 +146,8 @@ export const sprintState = (loc: readonly number[], yaw: number, cycles: number,
   const height = opts.height ?? 1.875;
   const cadence = opts.cadence ?? sprintCadence(v);
   const crouch = clamp01(opts.crouch ?? 0);
-  const g = gaitFor(Math.max(3, v), Math.max(0.5, cadence), height, crouch);
+  const burst = clamp01(opts.burst ?? 0);
+  const g = gaitFor(Math.max(3, v), Math.max(0.5, cadence), height, crouch, burst);
   const phi = mod(cycles, 1);
   const phiL = mod(cycles + 0.5, 1);
   const legR = legAt(g, phi);
@@ -158,7 +163,7 @@ export const sprintState = (loc: readonly number[], yaw: number, cycles: number,
     const [hTo, hTd] = [stanceLeg(g, 1).hip, stanceLeg(g, 0).hip];
     hip = Math.max(lerp(hTo, hTd, flight) + 4 * g.apex * flight * (1 - flight), legReach(legR), legReach(legL));
   }
-  const lean = sprintLean(v) + 8 * crouch;
+  const lean = sprintLean(v) + 8 * crouch + 12 * burst;
   const pitch = -lean;
   // 摆臂：右臂和左腿同相，左腿大腿抬到最高时右臂摆到最前
   const armPeak = g.duty + SWING_KNOTS[2]! * (1 - g.duty) - 0.5;
@@ -196,6 +201,48 @@ export const sprintState = (loc: readonly number[], yaw: number, cycles: number,
 
 /** 疾跑一帧的姿势（sprintState 的 pose） */
 export const sprintPose = (loc: readonly number[], yaw: number, cycles: number, v: number, opts?: SprintOpts): FigurePose => sprintState(loc, yaw, cycles, v, opts).pose;
+
+/** 喂给 sprintState 的那几样（编排每一刻算姿势用的同一份） */
+export type SprintSample = { loc: readonly number[]; yaw: number; cycles: number; v: number; opts?: SprintOpts };
+export type SprintStep = { t: number; at: [number, number, number]; dir: [number, number, number]; foot: 'R' | 'L' };
+/**
+ * 一段疾跑里每一步落脚：sample(t) 给 t 秒（编排的段内秒）喂 sprintState 的那几样，t0～t1 里周期数每过一个整数（右脚）、半整数（左脚）记一步（周期数要随 t 增加）。
+ * t = 那只脚落地那一刻（二分到周期数正好到那一格）；at = 那一刻那只脚的脚底（pointAt，场景坐标，z 就是地面）；dir = 跑的方向（loc 的水平速度，停着就按 yaw）。
+ * 直接喂 借刀/戏/类型.ts 的 env `{ kind: 'steps', steps }`（库/特效/环境交互计划.ts 的 footstepsFx 踢碎渣扬尘）。整段算一次存起来，别每帧算。
+ * 落地以后脚钉地；12 米/秒以上撑地太短钉不住，脚往前滑（30 米/秒约 0.19 米/帧），按帧看到的脚底比 at 往前一点。
+ */
+export const sprintSteps = (sample: (t: number) => SprintSample, t0: number, t1: number, dt = 1 / 240): SprintStep[] => {
+  const half = (t: number) => 2 * sample(t).cycles;
+  // 周期数 × 2 第一次到 target 的那一刻（取到了的那一头：相位刚过 0，sprintState 里这只脚已经撑地）
+  const crossing = (lo: number, hi: number, target: number) => {
+    if (half(lo) >= target) return lo;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (half(mid) < target) lo = mid;
+      else hi = mid;
+    }
+    return hi;
+  };
+  const steps: SprintStep[] = [];
+  let next = Math.ceil(half(t0) - 1e-9);
+  for (let ta = t0; ta < t1; ) {
+    const tb = Math.min(t1, ta + dt);
+    for (const hb = half(tb); next <= hb; next++) {
+      const t = crossing(ta, tb, next);
+      const s = sample(t);
+      const foot = mod(next, 2) === 0 ? 'R' : 'L';
+      const pose = sprintState(s.loc, s.yaw, s.cycles, s.v, s.opts).pose;
+      const [ua, ub] = [Math.max(t0, t - 1e-3), Math.min(t1, t + 1e-3)];
+      const [p, q] = [sample(ua).loc, sample(ub).loc];
+      const [vx, vy] = [(q[0]! - p[0]!) / (ub - ua), (q[1]! - p[1]!) / (ub - ua)];
+      const speed = Math.hypot(vx, vy);
+      const dir: [number, number, number] = speed > 0.25 ? [vx / speed, vy / speed, 0] : [-Math.sin(s.yaw * D2R), Math.cos(s.yaw * D2R), 0];
+      steps.push({ t, at: pointAt(pose, foot === 'R' ? 'footR' : 'footL', s.opts?.height ?? 1.875), dir, foot });
+    }
+    ta = tb;
+  }
+  return steps;
+};
 
 /** 速度按关键点 [秒, 米/秒] 线性变：τ 秒时跑过的路、速度、周期数（∫sprintCadence dτ）。同 跑步.ts 的 speedProfile，那边积的就是同一个步频 */
 export { speedProfile as sprintProfile } from './跑步.ts';
