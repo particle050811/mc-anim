@@ -39,7 +39,8 @@ import sound33 from "asset:音效/entity.generic.explode.1";
 import sound34 from "asset:音效/entity.generic.explode.2";
 import sound35 from "asset:音效/entity.generic.explode.3";
 import sound36 from "asset:音效/entity.illusioner.prepare_mirror";
-import sound37 from "asset:音效/epicfight.sfx.slam_light";
+import sound37 from "asset:音效/entity.warden.nearby_closest.3";
+import sound38 from "asset:音效/epicfight.sfx.slam_light";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -80,7 +81,8 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.2": sound34,
     "音效/entity.generic.explode.3": sound35,
     "音效/entity.illusioner.prepare_mirror": sound36,
-    "音效/epicfight.sfx.slam_light": sound37,
+    "音效/entity.warden.nearby_closest.3": sound37,
+    "音效/epicfight.sfx.slam_light": sound38,
   },
   表: soundTable,
 };
