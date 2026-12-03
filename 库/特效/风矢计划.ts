@@ -2,7 +2,8 @@
 //   放箭（出风口炸出一锥气流线、一圈光环和冲击扭曲）→ 箭飞（自转、螺旋风痕、细长发光尾迹、比箭快的风从身边超过去、路上的尘土和幽匿粒子被吹开、贴地时一路溅金色火花）→ 打中（只给事件）。
 // 为什么：用户 12-02「那个鼓风机吹箭的特效也很敷衍」；第一版气流快放 880 倍、每帧换一批，画面一跳一跳。这里每颗粒子都是「种子 + 出生时刻」的纯函数，相邻帧连续，不快放。
 // 旧古城的道理照留（用户 10-10）：风必须比箭快——气流线、风套的速度都是箭速 × windFactor（默认 2.2）。鼓风机边长默认 0.3 格（用户 10-06「和手臂大小差不多」）。
-// 输出：GlowItem（光片.tsx 画）、软烟方片、原版气流方片（气流.tsx 的贴图）、冲击扭曲（Shock、ShockTube）、动态光（FxLight）、打中事件。画在 风矢.tsx。
+// 输出：GlowItem（光片.tsx 画）、软烟方片、冲击扭曲（Shock、ShockTube）、动态光（FxLight）、打中事件。画在 风矢.tsx。
+// 吸气不再用机械动力气流的原版贴图（8 像素的方块斑点，近景里一颗颗像素块），改成细的光线和尘点。
 // 坐标：场景坐标（Z 朝上，格）；时间：剧情秒（慢放只缩钟，粒子跟着慢）。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { clamp01, easeInQuad, easeOutCubic, lerp, smoothstep } from '../../engine/core/数学.ts';
@@ -126,6 +127,7 @@ const TRAIL = hexRgb('#fff2cc');
 const TRAIL_HALO = hexRgb('#ffc45a');
 const SPARK_HOT = hexRgb('#fff2b8');
 const SPARK_COOL = hexRgb('#ff8c2a');
+const SPARK_GLOW = hexRgb('#ffc24a');
 const SCULK = hexRgb('#3fe3ff');
 const DUST = hexRgb('#9aa1aa');
 
@@ -178,6 +180,19 @@ export const windArrowImpact = (p: WindArrowPlan): ImpactEvent => ({ at: along(p
 const arrowDist = (p: WindArrowPlan, sec: number) => Math.min(p.flightDist, Math.max(0, (sec - p.release) * p.arrowSpeed));
 
 // ---------- 光片 ----------
+/** 折线的一段：两头各往里缩 0.54 个半宽。光片两头是圆的，首尾相接的地方两个圆头叠成一颗亮珠；缩这么多两头刚好接平 */
+export const insetSegment = (a: V3, b: V3, w: number): [V3, V3] => {
+  const d = v.sub(b, a);
+  const len = v.len(d);
+  if (len < 1e-9) return [a, b];
+  const k = Math.min(0.54 * w, 0.45 * len) / len;
+  return [v.add(a, v.scale(d, k)), v.sub(b, v.scale(d, k))];
+};
+const chainItem = (a: V3, b: V3, w: number, color: Rgb, alpha: number, hot: number): GlowItem => {
+  const [a2, b2] = insetSegment(a, b, w);
+  return { a: a2, b: b2, w, color, alpha, hot };
+};
+
 /** 一圈光环（垂直于 dir 的平面上，分 segments 段亮线拼起来：斜着看是椭圆） */
 export const ringGlows = (p: WindArrowPlan, center: V3, radius: number, width: number, color: Rgb, alpha: number, hot = 0.4, segments = 40): GlowItem[] => {
   if (alpha <= 0.002 || radius <= 0) return [];
@@ -185,13 +200,13 @@ export const ringGlows = (p: WindArrowPlan, center: V3, radius: number, width: n
   for (let i = 0; i < segments; i++) {
     const a0 = (i / segments) * Math.PI * 2;
     const a1 = ((i + 1) / segments) * Math.PI * 2;
-    out.push({ a: v.add(center, across(p, a0, radius)), b: v.add(center, across(p, a1, radius)), w: width, color, alpha, hot });
+    out.push(chainItem(v.add(center, across(p, a0, radius)), v.add(center, across(p, a1, radius)), width, color, alpha, hot));
   }
   return out;
 };
 
 // 吸气：身后、两侧的空气和尘往进风口收，越近越快、绕着轴打旋
-const INTAKE_RATE = 360; // 每秒几颗（满速时）
+const INTAKE_RATE = 480; // 每秒几颗（满速时）
 const intakeLife = (seed: number, k: number) => lerp(0.32, 0.55, rnd(seed, k, 3));
 const intakePos = (p: WindArrowPlan, k: number, q: number): V3 => {
   const s = fanScale(p);
@@ -231,10 +246,10 @@ const intakeGlows = (p: WindArrowPlan, sec: number, vis: number): GlowItem[] => 
     const life = intakeLife(p.seed, m.k);
     const back = Math.max(0, m.x - 0.03 / life);
     const tail = intakePos(p, m.k, back ** 2.2);
-    const alpha = 0.42 * vis * Math.min(1, m.x / 0.15) * (1 - m.q ** 6);
+    const alpha = 0.55 * vis * Math.min(1, m.x / 0.15) * (1 - m.q ** 6);
     const kind = rnd(p.seed, m.k, 9);
     if (kind < 0.22) out.push({ a: m.p, w: 0.007 * s, color: kind < 0.08 ? SCULK : DUST, alpha: alpha * 1.4, hot: 0.3 });
-    else out.push({ a: tail, b: m.p, w: 0.0055 * s * (1 + m.q), color: AIR, alpha, hot: 0.2 });
+    else out.push({ a: tail, b: m.p, w: 0.0075 * s * (1 + m.q), color: AIR, alpha, hot: 0.25 });
   }
   return out;
 };
@@ -249,44 +264,44 @@ const chargeGlows = (p: WindArrowPlan, sec: number, fan: WindFanState): GlowItem
     const tj = p.release - 0.38 + 0.1 * j;
     const x = (sec - tj) / 0.27;
     if (x < 0 || x >= 1) continue;
-    const r = lerp(0.55, 0.13, easeInQuad(x)) * s;
-    const alpha = smoothstep(0, 0.3, x) * (1 - smoothstep(0.82, 1, x)) * (0.45 + 0.55 * x) * fan.visible;
-    out.push(...ringGlows(p, mouth, r, 0.011 * s * (1 + x), RING, alpha, 0.5));
+    const r = lerp(0.26, 0.11, easeInQuad(x)) * s;
+    const alpha = 0.85 * smoothstep(0, 0.3, x) * (1 - smoothstep(0.82, 1, x)) * (0.45 + 0.55 * x) * fan.visible;
+    out.push(...ringGlows(p, mouth, r, 0.0055 * s * (1 + x), RING, alpha, 0.5));
   }
   const c = fan.charge;
-  out.push({ a: mouth, w: lerp(0.025, 0.11, c * c) * s, color: AIR_HOT, alpha: c ** 1.5 * fan.visible, hot: 0.85, bias: 0.05 });
-  out.push({ a: mouth, w: 0.38 * s, color: RING, alpha: 0.3 * c * c * fan.visible, hot: 0, bias: 0.05 });
+  out.push({ a: mouth, w: lerp(0.012, 0.035, c * c) * s, color: RING, alpha: 0.7 * c ** 1.5 * fan.visible, hot: 0.6, bias: 0.05 });
+  out.push({ a: mouth, w: 0.16 * s, color: RING, alpha: 0.2 * c * c * fan.visible, hot: 0, bias: 0.05 });
   // 往出风口里钻的小亮点：沿光环往里旋
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 12; i++) {
     const born = p.release - 0.4 + 0.4 * rnd(p.seed, 900 + i, 1);
     const x = (sec - born) / 0.18;
     if (x < 0 || x >= 1) continue;
     const a = rnd(p.seed, 900 + i, 2) * Math.PI * 2 + 5 * x * x;
-    const r = lerp(0.5, 0.06, easeInQuad(x)) * s;
-    const back = lerp(0.5, 0.06, easeInQuad(Math.max(0, x - 0.18))) * s;
-    out.push({ a: v.add(mouth, across(p, a - 0.5, back)), b: v.add(mouth, across(p, a, r)), w: 0.005 * s, color: AIR_HOT, alpha: 0.8 * smoothstep(0, 0.2, x) * (1 - x) * fan.visible, hot: 0.6 });
+    const r = lerp(0.26, 0.05, easeInQuad(x)) * s;
+    const back = lerp(0.26, 0.05, easeInQuad(Math.max(0, x - 0.18))) * s;
+    out.push({ a: v.add(mouth, across(p, a - 0.5, back)), b: v.add(mouth, across(p, a, r)), w: 0.004 * s, color: AIR_HOT, alpha: 0.7 * smoothstep(0, 0.2, x) * (1 - x) * fan.visible, hot: 0.6 });
   }
   return out;
 };
 
 // 放箭：出风口一下闪光、两圈往外扩的光环、一锥比箭快的气流线；之后 0.25 秒还在出风（细的风柱）
-const BURST_LINES = 150;
-const JET_RATE = 900;
+const BURST_LINES = 44;
+const JET_RATE = 240;
 const releaseGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   const tau = sec - p.release;
   if (tau < -START_EPS || tau > 0.6) return [];
   const t = Math.max(0, tau);
   const s = fanScale(p);
   const out: GlowItem[] = [];
-  if (t < 0.08) out.push({ a: p.outlet, w: 0.24 * s * (1 - 0.4 * (t / 0.08)), color: AIR_HOT, alpha: (1 - t / 0.08) ** 1.5, hot: 0.9, bias: 0.1 });
-  if (t < 0.18) out.push({ a: p.outlet, w: 0.95 * s, color: RING, alpha: 0.45 * (1 - t / 0.18) ** 2, hot: 0, bias: 0.1 });
-  if (t < 0.2) out.push(...ringGlows(p, p.outlet, lerp(0.15, 2.0, easeOutCubic(t / 0.2)) * s, lerp(0.03, 0.008, t / 0.2) * s, RING, (1 - t / 0.2) ** 1.2, 0.6, 48));
-  if (t < 0.38) out.push(...ringGlows(p, along(p, p.outlet, 6 * t), lerp(0.2, 3.6, easeOutCubic(t / 0.38)) * s, 0.018 * s, AIR, 0.5 * (1 - t / 0.38) ** 1.5, 0.2, 48));
+  if (t < 0.05) out.push({ a: p.outlet, w: 0.06 * s * (1 - 0.4 * (t / 0.05)), color: AIR_HOT, alpha: 0.9 * (1 - t / 0.05) ** 1.5, hot: 0.9, bias: 0.1 });
+  if (t < 0.12) out.push({ a: p.outlet, w: 0.26 * s, color: RING, alpha: 0.25 * (1 - t / 0.12) ** 2, hot: 0, bias: 0.1 });
+  if (t < 0.18) out.push(...ringGlows(p, p.outlet, lerp(0.15, 1.4, easeOutCubic(t / 0.18)) * s, lerp(0.016, 0.005, t / 0.18) * s, RING, 0.5 * (1 - t / 0.18) ** 1.2, 0.5, 56));
+  if (t < 0.38) out.push(...ringGlows(p, along(p, p.outlet, 6 * t), lerp(0.2, 2.6, easeOutCubic(t / 0.38)) * s, 0.012 * s, AIR, 0.35 * (1 - t / 0.38) ** 1.5, 0.2, 56));
   // 一锥气流线：头两帧出齐，各自按 风速 × (0.85～1.2) 往外飞
   for (let i = 0; i < BURST_LINES; i++) {
     const delay = 0.05 * rnd(p.seed, 2000 + i, 1) ** 2;
     const age = sec - (p.release + delay);
-    const life = lerp(0.09, 0.16, rnd(p.seed, 2000 + i, 2));
+    const life = lerp(0.06, 0.1, rnd(p.seed, 2000 + i, 2));
     if (age < -START_EPS || age >= life) continue;
     const a = Math.max(0, age);
     const cone = (16 * Math.PI) / 180 * Math.sqrt(rnd(p.seed, 2000 + i, 3));
@@ -295,8 +310,8 @@ const releaseGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
     const speed = p.windSpeed * lerp(0.85, 1.2, rnd(p.seed, 2000 + i, 5));
     const start = v.add(p.outlet, across(p, phi, 0.1 * s * rnd(p.seed, 2000 + i, 6)));
     const head = v.add(start, v.scale(d, speed * a + 0.05));
-    const tail = v.add(start, v.scale(d, Math.max(0, speed * a - speed * 0.01)));
-    out.push({ a: tail, b: head, w: lerp(0.01, 0.02, rnd(p.seed, 2000 + i, 7)), color: AIR, alpha: 0.85 * (1 - a / life) ** 2, hot: 0.5 });
+    const tail = v.add(start, v.scale(d, Math.max(0, speed * a - speed * lerp(0.002, 0.005, rnd(p.seed, 2000 + i, 8)))));
+    out.push({ a: tail, b: head, w: lerp(0.004, 0.01, rnd(p.seed, 2000 + i, 7)), color: AIR, alpha: lerp(0.15, 0.45, rnd(p.seed, 2000 + i, 9)) * smoothstep(0, 0.006, a) * (1 - a / life) ** 2, hot: 0.2 });
   }
   // 风柱：放箭后 0.25 秒里一直出，细锥、风速
   const k0 = Math.max(0, Math.floor((t - 0.2) * JET_RATE));
@@ -304,7 +319,7 @@ const releaseGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   for (let k = k0; k <= k1; k++) {
     const born = p.release + (k + rnd(p.seed, 3000 + k, 1)) / JET_RATE;
     const age = sec - born;
-    const life = lerp(0.12, 0.2, rnd(p.seed, 3000 + k, 2));
+    const life = lerp(0.08, 0.12, rnd(p.seed, 3000 + k, 2));
     if (age < 0 || age >= life) continue;
     const cone = (5 * Math.PI) / 180 * Math.sqrt(rnd(p.seed, 3000 + k, 3));
     const phi = rnd(p.seed, 3000 + k, 4) * Math.PI * 2;
@@ -312,15 +327,15 @@ const releaseGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
     const speed = p.windSpeed * lerp(0.9, 1.1, rnd(p.seed, 3000 + k, 5));
     const start = v.add(p.outlet, across(p, phi, 0.12 * s * rnd(p.seed, 3000 + k, 6)));
     const fade = (1 - age / life) ** 2 * (1 - smoothstep(0.15, 0.25, born - p.release));
-    out.push({ a: v.add(start, v.scale(d, Math.max(0, speed * (age - 0.008)))), b: v.add(start, v.scale(d, speed * age)), w: 0.012, color: AIR, alpha: 0.55 * fade, hot: 0.4 });
+    out.push({ a: v.add(start, v.scale(d, Math.max(0, speed * (age - lerp(0.003, 0.009, rnd(p.seed, 3000 + k, 7)))))), b: v.add(start, v.scale(d, speed * age)), w: 0.006, color: AIR, alpha: lerp(0.1, 0.3, rnd(p.seed, 3000 + k, 8)) * fade, hot: 0.2 });
   }
   return out;
 };
 
 // 箭飞：螺旋风痕（三股，空气里固定的螺旋、随年龄往外扩、打旋、褪掉）、细长发光尾迹、风套（比箭快的风线从身边超过去）、箭身一圈淡金光
-const SPIRAL = { pitch: 0.9, fadeSec: 0.11, strands: 3 };
+const SPIRAL = { pitch: 1.1, fadeSec: 0.14, strands: 3 };
 const TRAIL_SEC = 0.07;
-const SHEATH_RATE = 1500;
+const SHEATH_RATE = 700;
 const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   if (sec < p.release) return [];
   const out: GlowItem[] = [];
@@ -333,7 +348,7 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   // 螺旋
   // 折线的顶点钉在空气里固定的 x 上（只有最后一个跟着箭尾），相邻帧同一个顶点只是半径、角度随年龄变，折线不会沿螺旋滑动
   const spiralLen = p.arrowSpeed * SPIRAL.fadeSec;
-  const dx = SPIRAL.pitch / 12;
+  const dx = SPIRAL.pitch / 24;
   const gridXs = (from: number, to: number, stepX: number) => {
     const xs: number[] = [];
     for (let i = Math.ceil(Math.max(0, from) / stepX); i * stepX < to; i++) xs.push(i * stepX);
@@ -350,12 +365,15 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
         prev = undefined;
         continue;
       }
-      const r = 0.05 + 0.42 * (1 - Math.exp(-age / 0.05));
+      const r = 0.06 + 0.55 * (1 - Math.exp(-age / 0.05));
       const ang = (2 * Math.PI * x) / SPIRAL.pitch + (j * 2 * Math.PI) / SPIRAL.strands + 18 * age;
       const pt = v.add(along(p, p.arrowStart, x), across(p, ang, r));
       if (prev) {
         const ag = 0.5 * (age + prevAge);
-        out.push({ a: prev, b: pt, w: 0.009 + 0.012 * Math.exp(-ag / 0.02), color: AIR, alpha: 0.62 * (1 - ag / SPIRAL.fadeSec) ** 1.6, hot: 0.35 });
+        // 箭尾刚过的一两米里先不亮（近景里这一截离镜头近、又叠着尾迹和出风口的光，亮了就是一团白）
+        const k = (1 - ag / SPIRAL.fadeSec) ** 1.6 * smoothstep(0, 0.006, ag);
+        out.push(chainItem(prev, pt, 0.016 + 0.016 * Math.exp(-ag / 0.02), AIR, 0.85 * k, 0.45));
+        out.push(chainItem(prev, pt, 0.07, RING, 0.08 * k * smoothstep(0.01, 0.03, ag), 0));
       }
       prev = pt;
       prevAge = age;
@@ -372,13 +390,13 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
     const k = 1 - ag / TRAIL_SEC;
     const a = along(p, p.arrowStart, x);
     const b = along(p, p.arrowStart, x1);
-    out.push({ a, b, w: 0.004 + 0.012 * k, color: TRAIL, alpha: k * k, hot: 0.6 * k });
-    out.push({ a, b, w: 0.06 * (0.5 + 0.5 * k), color: TRAIL_HALO, alpha: 0.22 * k * k, hot: 0 });
+    out.push(chainItem(a, b, 0.006 + 0.016 * k, TRAIL, k * k * smoothstep(0, 0.004, ag), 0.6 * k));
+    out.push(chainItem(a, b, 0.1 * (0.5 + 0.5 * k), TRAIL_HALO, 0.3 * k * k * smoothstep(0.004, 0.02, ag), 0));
   }
   if (flying) {
     const at = along(p, p.arrowStart, d);
     out.push({ a: along(p, at, ARROW_TIP_AHEAD), w: 0.05, color: AIR_HOT, alpha: 0.9, hot: 0.9, bias: 0.05 });
-    out.push({ a: along(p, at, -0.2), b: along(p, at, ARROW_TIP_AHEAD), w: 0.16, color: TRAIL_HALO, alpha: 0.28, hot: 0, bias: 0.05 });
+    out.push({ a: along(p, at, -0.2), b: along(p, at, ARROW_TIP_AHEAD), w: 0.1, color: TRAIL_HALO, alpha: 0.2, hot: 0, bias: 0.05 });
     // 风套：在箭后面 0.5～6 格出生、按风速往前飞，从箭身边超过去
     const tau = sec - p.release;
     const k0 = Math.max(0, Math.floor((tau - 0.075) * SHEATH_RATE));
@@ -394,7 +412,7 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
       const head = x0 + p.windSpeed * age;
       if (head > p.flightDist + 2) continue;
       const off = across(p, ang, r);
-      out.push({ a: v.add(along(p, p.arrowStart, head - p.windSpeed * 0.006), off), b: v.add(along(p, p.arrowStart, head), off), w: 0.008, color: AIR, alpha: 0.5 * Math.sin((Math.PI * age) / life), hot: 0.3 });
+      out.push({ a: v.add(along(p, p.arrowStart, head - p.windSpeed * lerp(0.002, 0.007, rnd(p.seed, 5000 + k, 6))), off), b: v.add(along(p, p.arrowStart, head), off), w: 0.006, color: AIR, alpha: lerp(0.2, 0.55, rnd(p.seed, 5000 + k, 7)) * Math.sin((Math.PI * age) / life), hot: 0.3 });
     }
   }
   return out;
@@ -402,25 +420,25 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
 
 // 贴地火花：箭离地不到 1.6 格时，风压在地面上擦出金色火花（照原片 6:46～6:47 箭贴地飞一路溅火花），一颗一个出生槽，落地弹一下
 const SPARK_BIN = 0.25;
-const SPARK_H = 1.6;
+const SPARK_H = 2.0;
 const GRAVITY = 9.8;
 type GroundSpark = { born: number; at: V3; vel: V3; life: number; w: number };
 const groundSparkAt = (p: WindArrowPlan, k: number, sub: number): GroundSpark | undefined => {
   if (p.groundZ === undefined) return undefined;
-  const slot = k * 2 + sub;
+  const slot = k * 4 + sub;
   const x = (k + rnd(p.seed, 7000 + slot, 1)) * SPARK_BIN;
   const pos = along(p, p.arrowStart, x);
   const h = pos[2] - p.groundZ;
   if (h > SPARK_H || h < -0.2) return undefined;
-  const strength = (1 - Math.max(0, h) / SPARK_H) ** 2;
-  if (rnd(p.seed, 7000 + slot, 2) > strength * (sub === 0 ? 1 : 0.35)) return undefined;
+  const strength = (1 - Math.max(0, h) / SPARK_H) ** 1.5;
+  if (rnd(p.seed, 7000 + slot, 2) > strength * [1, 0.8, 0.5, 0.3][sub]!) return undefined;
   const lat = (rnd(p.seed, 7000 + slot, 3) - 0.5) * 0.5;
   const at: V3 = [pos[0] + p.side[0] * lat, pos[1] + p.side[1] * lat, p.groundZ + 0.02];
-  const fwd = lerp(12, 42, rnd(p.seed, 7000 + slot, 4)) * (0.5 + 0.5 * strength);
-  const sideV = (rnd(p.seed, 7000 + slot, 5) - 0.5) * 2 * lerp(3, 9, rnd(p.seed, 7000 + slot, 6));
-  const upV = lerp(2, 7, rnd(p.seed, 7000 + slot, 7)) * (0.6 + 0.4 * strength);
+  const fwd = lerp(10, 35, rnd(p.seed, 7000 + slot, 4)) * (0.5 + 0.5 * strength);
+  const sideV = (rnd(p.seed, 7000 + slot, 5) - 0.5) * 2 * lerp(2, 10, rnd(p.seed, 7000 + slot, 6));
+  const upV = lerp(3, 9, rnd(p.seed, 7000 + slot, 7)) * (0.6 + 0.4 * strength);
   const vel: V3 = [p.dir[0] * fwd + p.side[0] * sideV, p.dir[1] * fwd + p.side[1] * sideV, upV];
-  return { born: p.release + (x + 0.2) / p.arrowSpeed, at, vel, life: lerp(0.25, 0.7, rnd(p.seed, 7000 + slot, 8)), w: lerp(0.012, 0.022, rnd(p.seed, 7000 + slot, 9)) };
+  return { born: p.release + (x + 0.2) / p.arrowSpeed, at, vel, life: lerp(0.3, 0.8, rnd(p.seed, 7000 + slot, 8)), w: lerp(0.018, 0.034, rnd(p.seed, 7000 + slot, 9)) };
 };
 /** 火花在出生后 tau 秒的位置：水平速度按 e^(−t/0.25) 慢下来，受重力；第一次落地弹起（竖直速度 × 0.35、水平 × 0.6） */
 const sparkPos = (s: GroundSpark, groundZ: number, tau: number): V3 => {
@@ -445,15 +463,17 @@ const sparkGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   const k0 = Math.max(Math.floor(lo / SPARK_BIN), Math.floor((d - p.arrowSpeed * 0.72) / SPARK_BIN));
   const k1 = Math.min(Math.ceil(hi / SPARK_BIN), Math.ceil(d / SPARK_BIN));
   for (let k = Math.max(0, k0); k <= k1; k++) {
-    for (const sub of [0, 1]) {
+    for (const sub of [0, 1, 2, 3]) {
       const s = groundSparkAt(p, k, sub);
       if (!s) continue;
       const tau = sec - s.born;
       if (tau < 0 || tau >= s.life) continue;
       const x = tau / s.life;
       const head = sparkPos(s, p.groundZ, tau);
-      const tail = sparkPos(s, p.groundZ, Math.max(0, tau - 0.014));
+      const tail = sparkPos(s, p.groundZ, Math.max(0, tau - 0.02));
       out.push({ a: tail, b: head, w: s.w * (1 - 0.5 * x), color: mixRgb(SPARK_HOT, SPARK_COOL, x), alpha: (1 - x) ** 1.3, hot: 0.55 * (1 - x) });
+      // 擦出来的那一下：地上一团金光（只头一个槽，0.06 秒）
+      if (sub === 0 && tau < 0.06) out.push({ a: s.at, w: 0.22, color: SPARK_GLOW, alpha: 0.5 * (1 - tau / 0.06) ** 1.5, hot: 0.4, bias: 0.1 });
     }
   }
   return out;
@@ -463,14 +483,14 @@ const sparkGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
 const MOTE_BIN = 0.25;
 type Mote = { x: number; rest: V3; radial: V3; r: number; sculk: boolean; size: number; k: number };
 const moteAt = (p: WindArrowPlan, k: number, sub: number): Mote => {
-  const slot = k * 2 + sub;
+  const slot = k * 3 + sub;
   const x = (k + rnd(p.seed, 9000 + slot, 1)) * MOTE_BIN;
-  const r = 0.15 + 2.2 * rnd(p.seed, 9000 + slot, 2) ** 2;
+  const r = 0.2 + 2.8 * rnd(p.seed, 9000 + slot, 2) ** 2;
   const ang = rnd(p.seed, 9000 + slot, 3) * Math.PI * 2;
   const radial = across(p, ang, 1);
   const rest = v.add(along(p, p.arrowStart, x), v.scale(radial, r));
   if (p.groundZ !== undefined && rest[2] < p.groundZ + 0.05) rest[2] = p.groundZ + 0.05 + 0.3 * rnd(p.seed, 9000 + slot, 4);
-  return { x, rest, radial, r, sculk: rnd(p.seed, 9000 + slot, 5) < 0.35, size: lerp(0.012, 0.026, rnd(p.seed, 9000 + slot, 6)), k: slot };
+  return { x, rest, radial, r, sculk: rnd(p.seed, 9000 + slot, 5) < 0.35, size: lerp(0.02, 0.045, rnd(p.seed, 9000 + slot, 6)), k: slot };
 };
 export type DustMote = { p: V3; half: number; alpha: number; color: Rgb };
 const motesNow = (p: WindArrowPlan, sec: number): { m: Mote; pos: V3; fade: number }[] => {
@@ -478,7 +498,7 @@ const motesNow = (p: WindArrowPlan, sec: number): { m: Mote; pos: V3; fade: numb
   const out: { m: Mote; pos: V3; fade: number }[] = [];
   const [lo, hi] = p.dustSpan;
   for (let k = Math.floor(lo / MOTE_BIN); k <= Math.ceil(hi / MOTE_BIN); k++) {
-    for (const sub of [0, 1]) {
+    for (const sub of [0, 1, 2]) {
       const m = moteAt(p, k, sub);
       const pass = p.release + m.x / p.arrowSpeed;
       const ph = rnd(p.seed, 9000 + m.k, 7) * 6.28;
@@ -519,7 +539,7 @@ export const windArrowGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
 
 // ---------- 软烟：贴地扬尘、出风口被推开的一圈气 ----------
 export type SoftPuff = { p: V3; half: number; alpha: number; color: Rgb };
-const PUFF_GRAY = hexRgb('#8e959e');
+const PUFF_GRAY = hexRgb('#a2a9b2');
 const PUFF_AIR = hexRgb('#e6f2fa');
 export const windArrowPuffs = (p: WindArrowPlan, sec: number): SoftPuff[] => {
   const out: SoftPuff[] = [];
@@ -547,7 +567,7 @@ export const windArrowPuffs = (p: WindArrowPlan, sec: number): SoftPuff[] => {
       const pos = along(p, p.arrowStart, x);
       const h = pos[2] - p.groundZ;
       if (h > SPARK_H) continue;
-      const strength = (1 - Math.max(0, h) / SPARK_H) ** 2;
+      const strength = (1 - Math.max(0, h) / SPARK_H) ** 1.5;
       const born = p.release + x / p.arrowSpeed;
       const age = sec - born;
       const life = lerp(0.8, 1.4, rnd(p.seed, 12000 + k, 2));
@@ -555,21 +575,10 @@ export const windArrowPuffs = (p: WindArrowPlan, sec: number): SoftPuff[] => {
       const lat = (rnd(p.seed, 12000 + k, 3) - 0.5) * 2;
       const keep = 0.35 * (1 - Math.exp(-age / 0.35));
       const at: V3 = [pos[0] + p.side[0] * lat * (0.3 + 2 * keep) + p.dir[0] * 7 * keep, pos[1] + p.side[1] * lat * (0.3 + 2 * keep) + p.dir[1] * 7 * keep, p.groundZ + 0.1 + 1.2 * keep];
-      out.push({ p: at, half: lerp(0.12, 0.7, Math.sqrt(age / life)), alpha: 0.32 * strength * (1 - age / life) ** 1.5, color: PUFF_GRAY });
+      out.push({ p: at, half: lerp(0.15, 0.9, Math.sqrt(age / life)), alpha: 0.45 * strength * (1 - age / life) ** 1.5, color: PUFF_GRAY });
     }
   }
   return out;
-};
-
-// ---------- 原版气流（机械动力 AirFlowParticle 的贴图）：吸气时的气流团 ----------
-export type AirSprite = { p: V3; sprite: number; half: number; alpha: number };
-export const windArrowAirSprites = (p: WindArrowPlan, sec: number): AirSprite[] => {
-  const fan = windFanAt(p, sec);
-  if (fan.visible <= 0) return [];
-  const s = fanScale(p);
-  return intakeMotes(p, sec)
-    .filter((m) => rnd(p.seed, m.k, 10) < 0.45)
-    .map((m) => ({ p: m.p, sprite: Math.min(7, Math.floor(m.q * 8)), half: 0.045 * s * (1 - 0.5 * m.q), alpha: 0.22 * fan.visible * Math.min(1, m.x / 0.2) * (1 - m.q ** 4) }));
 };
 
 // ---------- 扭曲、光 ----------
@@ -578,7 +587,7 @@ export const windArrowShocks = (p: WindArrowPlan): Shock[] => {
   const s = fanScale(p);
   return [
     { at: p.outlet, sec: p.release - 0.3, radius: 1.1 * s, implode: true, ringSec: 0.3, strength: 0.9, chroma: 0.1 },
-    { at: p.outlet, sec: p.release, radius: 2.4 * s, strength: 1.25, chroma: 0.16, blur: 0.05, sphereFrac: 0.25 },
+    { at: p.outlet, sec: p.release, radius: 1.6 * s, strength: 1.0, chroma: 0.12, blur: 0.03, sphereFrac: 0.25 },
   ];
 };
 /** 箭身后的空气管子（跟着箭跑、0.15 秒恢复） */
@@ -590,11 +599,13 @@ export const windArrowTubes = (p: WindArrowPlan): ShockTube[] => [
 export const windArrowLights = (p: WindArrowPlan, sec: number): FxLight[] => {
   const fan = windFanAt(p, sec);
   const out: FxLight[] = [];
-  if (fan.charge > 0) out.push({ at: p.outlet, color: '#bfefff', intensity: (1.5 + 9 * fan.charge ** 2) * fan.visible, distance: 4 });
-  if (fan.flash > 0) out.push({ at: p.outlet, color: '#e8fbff', intensity: 40 * fan.flash, distance: 9 });
+  // 灯都挪开一点：点光按距离平方衰减，挂在出风口、箭身上的话，离灯几厘米的风扇、箭自己被照成一片白
+  const front = along(p, p.outlet, 0.5);
+  if (fan.charge > 0) out.push({ at: front, color: '#bfefff', intensity: (1 + 6 * fan.charge ** 2) * fan.visible, distance: 4 });
+  if (fan.flash > 0) out.push({ at: along(p, p.outlet, 0.7), color: '#e8fbff', intensity: 8 * fan.flash, distance: 6 });
   const arrow = windArrowAt(p, sec);
   if (arrow) {
-    out.push({ at: arrow.p, color: '#fff0c8', intensity: 6, distance: 7 });
+    out.push({ at: along(p, arrow.p, -1.2), color: '#fff0c8', intensity: 4, distance: 7 });
     if (p.groundZ !== undefined) {
       const h = arrow.p[2] - p.groundZ;
       if (h < SPARK_H) {

@@ -9,7 +9,8 @@
 // `ghost` 虚影（给 6-3 下坠脚底、6-4-3 黄叛弓前用）：整台照 动力压路机.tsx 的虚影画——贴图去色后染淡青白、自发光、半透明、不写深度、不投影（体内空间的应力转动之力化出来的）。
 // 叶片转角由调用方传（`spin`，度），组件里不读时钟；按画面时间累加用 `bladeVisualAngle`。
 // 接口：
-//   <EncasedFan spin={度} 轴转角?={度} 厚叶片? opacity?={0~1} ghost? tint?="#cfeeff" 叶片?={{ 不透明度?, 亮度? }} />
+//   <EncasedFan spin={度} 轴转角?={度} 厚叶片? opacity?={0~1} ghost? tint?="#cfeeff" 叶片?={{ 不透明度?, 亮度? }} bladeBlur?={度} blend?="additive" />
+//     bladeBlur：叶片这一帧扫过的角，大于 6° 时叶片按扫过的角画成几份叠起来（糊成盘，风矢起转用）；blend additive：外壳、叶片加色画（能量虚影）。
 //     单位格、原点在方块中心，出风口朝本地 +Y，叶片绕 Y 转。摆放时 rotation 把 +Y 转到风向上。
 //     轴转角：背面那半根传动轴的转角，不给就是 spin / 5（游戏里轴转速是叶片的 1/5，见上）。
 //   叶片角速度(rpm) → 度/剧情秒（游戏原速）
@@ -43,9 +44,26 @@ const D_SHAFT: BlockModelData = {
   parts: { ...MODEL.parts, 叶片轴: { color: MODEL.parts.叶片.color, quads: MODEL.parts.叶片.quads.filter((q) => q[0] !== BLADE_TEX) } },
 };
 
+// 叶片部件里只有扇叶薄片（糊成盘时多画的那几份不再画中间的轴）
+const D_BLADES_ONLY: BlockModelData = {
+  ...MODEL,
+  parts: { ...MODEL.parts, 扇叶: { color: MODEL.parts.叶片.color, quads: MODEL.parts.叶片.quads.filter((q) => q[0] === BLADE_TEX) } },
+};
+
 export const FAN = {
   bladeThick: 1.5 / 16, // 厚叶片的厚度
   twist: 28, // 每片叶子绕自己中线扭的角度
+  bladePlaneY: 0.25, // 叶片那张面片的高度（本地 Y，模型数据量的）
+  bladeRadius: 0.42, // 叶尖到轴（格）
+  grilleY: 0.44, // 出风口格栅（fan_casing）
+  innerHalf: 0.378, // 外壳内壁半宽
+};
+
+// 加色（能量虚影）：材质改成加色混合、不写深度。要稳定的函数（BlockModel 按它缓存网格）
+const additivePatch = (mat: THREE.MeshStandardMaterial) => {
+  mat.blending = THREE.AdditiveBlending;
+  mat.transparent = true;
+  mat.depthWrite = false;
 };
 
 const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -149,11 +167,10 @@ const meanBladeColor = () => {
   return bladesMean;
 };
 
-export const ThickFanBlades: React.FC<{ opacity?: number; ghost?: string }> = ({ opacity = 1, ghost }) => {
+export const ThickFanBlades: React.FC<{ opacity?: number; ghost?: string; additive?: boolean }> = ({ opacity = 1, ghost, additive = false }) => {
   if (!bladesGeo) bladesGeo = thickBlades();
-  const mat = useMemo(
-    () =>
-      ghost
+  const mat = useMemo(() => {
+    const m = ghost
         ? new THREE.MeshStandardMaterial({
             vertexColors: true,
             color: ghost,
@@ -173,9 +190,10 @@ export const ThickFanBlades: React.FC<{ opacity?: number; ghost?: string }> = ({
             transparent: opacity < 1,
             opacity,
             depthWrite: opacity >= 1,
-          }),
-    [opacity, ghost],
-  );
+          });
+    if (additive) additivePatch(m);
+    return m;
+  }, [opacity, ghost, additive]);
   if (ghost) return <mesh geometry={bladesGeo} material={mat} renderOrder={10} />;
   return <mesh geometry={bladesGeo} material={mat} castShadow={opacity >= 1} receiveShadow />;
 };
@@ -191,29 +209,39 @@ export const EncasedFan: React.FC<{
   ghost?: boolean;
   tint?: string;
   blades?: { opacity?: number; brightness?: number };
-}> = ({ spin = 0, shaftAngle, thickBlades: thick, opacity = 1, ghost = false, tint = '#cfeeff', blades: bladeOpts }) => {
+  bladeBlur?: number;
+  blend?: 'normal' | 'additive';
+}> = ({ spin = 0, shaftAngle, thickBlades: thick, opacity = 1, ghost = false, tint = '#cfeeff', blades: bladeOpts, bladeBlur = 0, blend = 'normal' }) => {
   const ghostTint = ghost ? tint : undefined;
   const at = ghost ? GHOST_ATLAS : ATLAS;
   if (ghost && opacity <= 0) return null;
   const bo = bladeOpts?.opacity ?? opacity;
   const bg = ghostTint && bladeOpts?.brightness !== undefined ? '#' + new THREE.Color(ghostTint).multiplyScalar(bladeOpts.brightness).getHexString() : ghostTint;
+  const add = blend === 'additive';
+  const patch = add ? additivePatch : undefined;
+  // 糊成盘：扫过的角里均匀摆几份，每份的不透明度让叠满时约等于原来的不透明度
+  const copies = bladeBlur > 6 ? Math.min(12, Math.round(bladeBlur / 7.5)) : 1;
+  const each = copies > 1 ? 1 - (1 - Math.min(0.92, bo)) ** (1 / copies) : bo;
+  const bladeAngles = Array.from({ length: copies }, (_, j) => spin - (copies > 1 ? (bladeBlur * j) / copies : 0));
   return (
     <>
-      <BlockModel data={MODEL} atlas={at} part="外壳" opacity={opacity} ghost={ghostTint} />
+      <BlockModel data={MODEL} atlas={at} part="外壳" opacity={opacity} ghost={ghostTint} patch={patch} />
       {/* 背面的半根传动轴：和叶片同属转动的内件，不透明度、亮度跟叶片走 */}
       <group rotation={[0, rad(shaftAngle ?? spin / 5), 0]}>
-        <BlockModel data={MODEL} atlas={at} part="传动轴" opacity={bo} ghost={bg} />
+        <BlockModel data={MODEL} atlas={at} part="传动轴" opacity={bo} ghost={bg} patch={patch} />
       </group>
-      <group rotation={[0, rad(spin), 0]}>
-        {thick ? (
-          <>
-            <BlockModel data={D_SHAFT} atlas={at} part="叶片轴" opacity={bo} ghost={bg} />
-            <ThickFanBlades opacity={bo} ghost={bg} />
-          </>
-        ) : (
-          <BlockModel data={MODEL} atlas={at} part="叶片" opacity={bo} ghost={bg} />
-        )}
-      </group>
+      {bladeAngles.map((angle, j) => (
+        <group key={j} rotation={[0, rad(angle), 0]}>
+          {thick ? (
+            <>
+              {j === 0 && <BlockModel data={D_SHAFT} atlas={at} part="叶片轴" opacity={bo} ghost={bg} patch={patch} />}
+              <ThickFanBlades opacity={each} ghost={bg} additive={add} />
+            </>
+          ) : (
+            <BlockModel data={j === 0 ? MODEL : D_BLADES_ONLY} atlas={at} part={j === 0 ? '叶片' : '扇叶'} opacity={each} ghost={bg} patch={patch} />
+          )}
+        </group>
+      ))}
     </>
   );
 };
