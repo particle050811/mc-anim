@@ -535,14 +535,16 @@ export const beat: Beat = {
     { t: jump2.t1 - 0.12, cell: LW2 },
   ],
   shots: [
-    // 起跳：南边侧面中景，它蹲身一跳十格多追着往东窜的黄叛（北墙当背景），镜头跟着往东摇
-    { name: '起跳', t0: 0, t1: 0.62, cam: (a) => {
-      const k = smoothstep01(win(a, 0, 0.62));
-      const w = wardenPos(a);
-      return { pos: add3(lerpV(W9, S1, 0.25 * k) as V3, add3(scale3(leapSide, 7.2), [0, 0, 1.3])), tgt: up(lerpV(w, hpMove.at(a), 0.35) as V3, 2.2 + 3 * k), lens: 17 };
+    // 起跳：东南边稍高处（断墙南边），它蹲身一跳十格多追着往东窜的黄叛（北墙当背景），镜头跟着往东摇、往上抬到它跳到最高
+    { name: '起跳', t0: 0, t1: 0.9, cam: (a) => {
+      const k = smoothstep01(win(a, 0.2, 0.8));
+      return { pos: G4(-857.0, -47.5, 225.0), tgt: up(lerpV(wardenPos(a), hpMove.at(a), 0.3 * (1 - k)) as V3, 1.6 + 0.6 * k), lens: 15 };
     } },
-    // 砸：落点东南贴地广角，黄叛从镜头边上扑出去，它从画面上头砸下来：坑、冲击环、碎块、尘浪扑向镜头
-    { name: '砸', t0: 0.62, t1: 1.8, cam: dollyShot(0.62, 1.8, { pos: add3(S1, [4.3, -3.6, 0.55]), tgt: up(S1, 2.4), lens: 16 }, { pos: add3(S1, [4.6, -3.9, 0.6]), tgt: up(S1, 1.2), lens: 16 }) },
+    // 砸：落点西南贴地广角，镜头从上往下压，它从画面上头砸下来：坑、冲击环、碎块、尘浪；黄叛往画右扑出去
+    { name: '砸', t0: 0.9, t1: 1.8, cam: (a) => {
+      const k = smoothstep01(win(a, 0.9, t.slam + 0.04));
+      return { pos: G4(-857.0, -50.4, 223.5), tgt: lerpV(up(S1, 6.5), up(lerpV(S1, CRATER, 0.4) as V3, 1.3), k) as V3, lens: 16 };
+    } },
     // 甩炮：刘心忠巷口近景（他东南侧），一甩杖三发炮带着绿光飞出去
     { name: '甩炮', t0: 1.8, t1: 2.08, cam: dollyShot(1.8, 2.08, { pos: add3(L1, add3(scale3(forwardOf(yawFromTo(L1, S1)), 2.6), add3(scale3(rightOf(yawFromTo(L1, S1)), 1.6), [0, 0, 1.3]))), tgt: up(L1, 1.9), lens: 20 }, { pos: add3(L1, add3(scale3(forwardOf(yawFromTo(L1, S1)), 2.5), add3(scale3(rightOf(yawFromTo(L1, S1)), 1.5), [0, 0, 1.25]))), tgt: up(L1, 2.4), lens: 20 }) },
     // 挨炮：它南边侧面，三发炮拐着弯砸在背上三团火，它几乎没晃，转过身来，起步冲（镜头跟着摇），一头撞进断墙、墙炸开时切
@@ -551,22 +553,24 @@ export const beat: Beat = {
     { name: '冲', t0: t.ruinCut, t1: t.punch - 0.02, cam: dollyShot(t.ruinCut, t.punch, { pos: add3(L1, add3(scale3(chargeDir, 1.2), add3(scale3(chargeSide, 1.9), [0, 0, 1.0]))), tgt: up(lerpV(P1, S1, 0.55) as V3, 1.7), lens: 18 }, { pos: add3(L1, add3(scale3(chargeDir, 1.3), add3(scale3(chargeSide, 2.0), [0, 0, 0.95]))), tgt: up(P1, 1.6), lens: 18 }) },
     // 拳：侧面近景，一拳砸在盾上，盾整面碎，刘心忠被打飞
     { name: '拳', t0: t.punch - 0.02, t1: t.shatter + 0.18, cam: dollyShot(t.punch - 0.02, t.shatter + 0.18, { pos: add3(lerpV(P1, L1, 0.5) as V3, add3(scale3(southOf(PUNCH_DIR), 3.4), [0, 0, 1.6])), tgt: up(lerpV(P1, L1, 0.55) as V3, 1.65), lens: 20 }, { pos: add3(lerpV(P1, L1, 0.5) as V3, add3(scale3(southOf(PUNCH_DIR), 3.6), [0, 0, 1.55])), tgt: up(lerpV(L1, kbAt(3), 0.5) as V3, 1.4), lens: 20 }) },
-    // 穿房：巷子里亭子东边，他翻滚着飞进亭子撞断柱子、落在台上滑、撞断另一根柱子滑出亭子
-    { name: '穿房', t0: t.shatter + 0.18, t1: t.liLeave + 0.16, cam: (a) => ({ pos: G4(-869.3, -47.4, 228.5), tgt: up(liuMove.at(a), 0.6), lens: 20 }) },
+    // 穿房：亭子东南角外（巷子南口往北）侧面，他翻滚着飞过台阶、撞断柱子（柱子格子里只这一条线看得见那根柱子）；落到台上那一刻切
+    { name: '穿房', t0: t.shatter + 0.18, t1: kbTimeAt(12.6), cam: (a) => ({ pos: G4(-868.0, -48.5, 239.0), tgt: up(liuMove.at(a), 0.6), lens: 20 }) },
+    // 滑出：亭子里他落点东南（两排柱子中间），他背朝镜头贴着台面滑出去、撞断另一根柱子的根、滑出台边掉下去
+    { name: '滑出', t0: kbTimeAt(12.6), t1: t.liLeave + 0.16, cam: (a) => ({ pos: G4(-875.5, -48.6, 235.0), tgt: up(liuMove.at(a), 0.5), lens: 20 }) },
     // 李樱：北墙根贴地，他从羊毛上跳下来，落在一块新冒出来的羊毛上，一点头又蹿出去往西（接：人物动作：跳着走的步子）
     { name: '李樱', t0: t.liLeave + 0.16, t1: t.liLeave + 0.98, cam: (a) => ({ pos: G4(-887.5, -50.2, 220.8), tgt: up(liMove.at(a), 0.8), lens: 22 }) },
-    // 冷箭：黄叛身后头顶（墙中间那道墙上头），过他肩膀往南看，一箭一箭扎在它背上；它转过身来
-    { name: '冷箭', t0: t.liLeave + 0.98, t1: t.wTurnHp + 0.1, cam: dollyShot(t.liLeave + 0.98, t.wTurnHp + 0.1, { pos: G4(-866.9, -45.3, 210.8), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-866.95, -45.35, 210.85), tgt: up(P2, 1.9), lens: 26 }) },
+    // 冷箭：黄叛右肩后头（墙沿上往南看），一箭一箭扎在它背上；它转过身来
+    { name: '冷箭', t0: t.liLeave + 0.98, t1: t.wTurnHp + 0.1, cam: dollyShot(t.liLeave + 0.98, t.wTurnHp + 0.1, { pos: G4(-867.9, -46.75, 211.35), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-867.92, -46.7, 211.3), tgt: up(P2, 1.9), lens: 26 }) },
     // 蓄爆：音爆那条线的东侧，它和墙沿上的黄叛同框，胸口越来越亮，碎渣往它身上吸；黄叛僵在线上
-    { name: '蓄爆', t0: t.wTurnHp + 0.1, t1: t.rocket - 0.05, cam: dollyShot(t.wTurnHp + 0.1, t.rocket, { pos: add3(lerpV(P2, HL, 0.42) as V3, add3(scale3(boomSide, 8.2), [0, 0, 1.9])), tgt: up(lerpV(P2, HL, 0.45) as V3, 1.6), lens: 18 }, { pos: add3(lerpV(P2, HL, 0.42) as V3, add3(scale3(boomSide, 7.6), [0, 0, 1.8])), tgt: up(lerpV(P2, HL, 0.45) as V3, 1.6), lens: 18 }) },
+    { name: '蓄爆', t0: t.wTurnHp + 0.1, t1: t.rocket - 0.05, cam: dollyShot(t.wTurnHp + 0.1, t.rocket, { pos: add3(lerpV(P2, HL, 0.45) as V3, add3(scale3(boomSide, 13), [0, 0, 2.4])), tgt: up(lerpV(P2, HL, 0.45) as V3, 1.7), lens: 18 }, { pos: add3(lerpV(P2, HL, 0.45) as V3, add3(scale3(boomSide, 12.2), [0, 0, 2.3])), tgt: up(lerpV(P2, HL, 0.45) as V3, 1.7), lens: 18 }) },
     // 火箭跳：巷子南口，刘心忠往脚下砸一炮把自己崩起来，镜头在他东边身后跟着他顺着巷子往北扑
     { name: '火箭跳', t0: t.rocket - 0.05, t1: t.rocketLand, cam: (a) => {
       const me = liuMove.at(Math.max(a, t.rocket));
       return { pos: add3(me, [3.6, -4.2, 2.4]), tgt: up(me, 0.9), lens: 18 };
     } },
-    // 崩：墙南边稍高处往北看，刘心忠落到他身边往两人脚下一砸，两人被崩上墙顶；身后音爆打过来
-    { name: '崩', t0: t.rocketLand, t1: t.fire + 0.1, cam: dollyShot(t.rocketLand, t.fire + 0.1, { pos: G4(-862.5, -47.0, 219.0), tgt: G4(-866.0, -47.5, 212.6), lens: 19 }, { pos: G4(-862.2, -44.6, 219.6), tgt: G4(-864.8, -44.2, 213.8), lens: 19 }) },
+    // 崩：墙南边高处往北看（看得过墙沿的垛口），刘心忠落到他身边往两人脚下一砸，两人被崩上墙顶；音爆从镜头左边擦过去
+    { name: '崩', t0: t.rocketLand, t1: t.fire + 0.1, cam: dollyShot(t.rocketLand, t.fire + 0.1, { pos: G4(-864.5, -45.8, 220.5), tgt: G4(-866.0, -47.0, 212.8), lens: 20 }, { pos: G4(-864.3, -45.4, 220.7), tgt: G4(-864.0, -44.6, 213.6), lens: 20 }) },
     // 轰：东边侧面大远景，一串环的冲击管从墙沿轰过去，墙缺口、北边那栋楼轰出一条沟；两人落在墙顶，它在墙下
-    { name: '轰', t0: t.fire + 0.1, t1: 99, cam: dollyShot(t.fire + 0.1, endA, { pos: G4(-850.5, -44.0, 221.5), tgt: G4(-867.0, -48.0, 211.0), lens: 16 }, { pos: G4(-851.0, -43.6, 221.0), tgt: G4(-866.0, -47.2, 212.5), lens: 17 }) },
+    { name: '轰', t0: t.fire + 0.1, t1: 99, cam: dollyShot(t.fire + 0.1, endA, { pos: G4(-853.5, -43.8, 221.0), tgt: G4(-866.5, -47.5, 211.5), lens: 17 }, { pos: G4(-854.0, -43.4, 220.5), tgt: G4(-865.8, -46.8, 212.8), lens: 18 }) },
   ],
 };
