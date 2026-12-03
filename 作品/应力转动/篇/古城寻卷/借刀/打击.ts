@@ -1,6 +1,7 @@
 // 古城借刀的打中效果：戏里每一下打中（HitEvent，全场.ts 换成了故事秒）按种类、强度配一整套打中（库/特效/打中计划.ts 的 planHitBurst：闪光、火星、灯、带亮边的冲击环、震屏、碎屑），
 // 爆炸另配一整套（库/特效/爆炸计划.ts）。打中要有空间扭曲和声音（用户 12-01）；声音在 声音.ts 按同一张表配。强度分档同 tierOf：< 0.8 轻、< 1.5 中、< 2.5 重、≥ 2.5 终结。
-// 种类：slash 刀砍、kick/punch 拳脚（打在监守者身上换幽匿青火星和碎屑）、parry 刀磕箭、shield 打护盾（只是一下打中；要裂、要碎用 护盾裂纹.ts 的 planShieldDamage，那几下别再记成 HitEvent）、
+// 种类：slash 刀砍、kick/punch 拳脚（打在监守者身上换幽匿青火星和碎屑）、parry 刀磕箭（给了刀刃和箭速走 交锋.ts 的 planParry：火花沿刀刃一溜、箭弹飞）、
+// clash 刀对爪拳（planClash）、cleave 刀劈炮弹（planCleave）、impale 箭扎进监守者（planImpale）、shield 打护盾（只是一下打中；要裂、要碎记 shieldHits，见 护盾.ts）、
 // wall/land/hammer 砸地撞墙（不给反色帧、屏幕裂纹：那两样只给打人最重的几下）；boom 音爆、explosion 爆炸的样子归 音爆.ts、爆炸计划.ts，这里只给扭曲和震屏。
 // 火星落地弹要地面高：从打中点往法线那边挪 0.6 格再往下找动作区方块的第一格实心（找不到就不弹，火星落进地面被深度挡住）。纯函数（引了方块格资产）。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -8,18 +9,19 @@ import { clamp } from '@engine/core/数学.ts';
 import { explosionFx, type ExplosionPlan } from '@库/特效/爆炸计划.ts';
 import { shockEndSec, shockPresets, type Shock } from '@库/特效/冲击扭曲状态.ts';
 import { planHitBurst, type HitBurstKind, type HitBurstPlan } from '@库/特效/打中计划.ts';
-import { vMad, vNorm, vScale } from '@库/特效/向量.ts';
+import { planCleave, planClash, planImpale, planParry, type DeflectedArrow } from '@库/特效/交锋.ts';
+import { vCross, vLen, vMad, vNorm, vScale } from '@库/特效/向量.ts';
 import { impactDurationSec, type Impact } from '@库/特效/震屏.ts';
 import { actionAreaBlocks } from '../../../地点/古城4x/动作区方块.ts';
 import { G4, toGame4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { allHits, beats, type Placed } from './戏/全场.ts';
 import type { HitEvent } from './戏/类型.ts';
 
-/** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份 */
-export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; impacts: Impact[]; explosion?: ExplosionPlan; end: number };
+/** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份；deflected：刀磕飞的箭（画面按故事秒画） */
+export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; impacts: Impact[]; explosion?: ExplosionPlan; deflected?: DeflectedArrow; end: number };
 
 // 古城地面高低不平（深板岩砖地里夹着低一格的坑、幽匿块），落点四周半格各取一列、取最高的那个面（比打中点还高的是墙，不算）
-const groundUnder = (at: V3, normal: V3): number | undefined => {
+export const groundUnder = (at: V3, normal: V3): number | undefined => {
   const blocks = actionAreaBlocks();
   const probe = vMad(at, normal, 0.6);
   const tops = ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).flatMap(([dx, dy]) => {
@@ -47,6 +49,12 @@ const burstKindOf = (h: Placed<HitEvent>): HitBurstKind | null => {
   switch (h.kind) {
     case 'parry':
       return 'parry';
+    case 'clash':
+      return 'clash';
+    case 'cleave':
+      return 'cleave';
+    case 'impale':
+      return 'warden';
     case 'slash':
       return onWarden(h) ? 'warden' : 'blade';
     case 'kick':
@@ -74,9 +82,21 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
   if (kind) {
     const dir = vNorm(h.dir ?? [0, 0, -1]);
     const normal = vScale(dir, -1);
-    const env = kind === 'impact';
-    const burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground: groundUnder(h.at, normal), seed, ...(env ? { invert: false, cracks: false } : {}) });
-    fx = { burst, shocks: burst.shocks, impacts: burst.impacts };
+    const ground = groundUnder(h.at, normal);
+    let burst: HitBurstPlan;
+    let deflected: DeflectedArrow | undefined;
+    if (h.kind === 'parry' && h.blade && h.arrowVel) {
+      const p = planParry({ sec, contact: h.at, bladeRoot: h.blade.root, bladeTip: h.blade.tip, arrowVel: h.arrowVel, strength: s, deflect: h.deflect, ground, seed });
+      burst = p.burst;
+      deflected = p.arrow;
+    } else if (h.kind === 'clash') burst = planClash({ sec, contact: h.at, push: h.push ?? dir, strength: s, ground, seed }).burst;
+    else if (h.kind === 'cleave') {
+      const sweep = vNorm(h.sweep ?? dir);
+      const side = vCross(sweep, [0, 0, 1]);
+      burst = planCleave({ sec, at: h.at, sweep, cutNormal: h.cutNormal ?? (vLen(side) > 1e-3 ? vNorm(side) : [1, 0, 0]), strength: s, ground, seed });
+    } else if (h.kind === 'impale') burst = planImpale({ sec, at: h.at, dir, strength: s, ground, seed }).burst;
+    else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false } : {}) });
+    fx = { burst, shocks: burst.shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
     const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed });
     fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };

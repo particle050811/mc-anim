@@ -30,7 +30,16 @@ import { slotPos } from '@库/界面/箱子格子.ts';
 import { CHEST } from '@库/物品/箱子.tsx';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { HitBursts } from '@库/特效/打中.tsx';
-import { hitBurstLights, invertFrameAt } from '@库/特效/打中计划.ts';
+import { hitBurstImpacts, hitBurstLights, hitBurstShocks, invertFrameAt } from '@库/特效/打中计划.ts';
+import { deflectedArrowAt } from '@库/特效/交锋.ts';
+import { ShieldDamageFx, shieldFlash } from '@库/特效/护盾术.tsx';
+import { shieldDamageLights, shieldShatteredAt } from '@库/特效/护盾裂纹.ts';
+import { HomingMortarFx } from '@库/特效/追踪迫击炮.tsx';
+import { mortarLights } from '@库/特效/追踪迫击炮计划.ts';
+import { scrapeMarksAt, slideFx, type SlideFx } from '@库/特效/受击位移.ts';
+import { ScrapeMarks } from '@库/特效/擦痕.tsx';
+import { sparksGlows } from '@库/特效/火星.ts';
+import { GlowQuads } from '@库/特效/光片.tsx';
 import { InvertFlash } from '@库/特效/反色帧.tsx';
 import { ScreenCracks } from '@库/特效/屏幕裂纹叠层.tsx';
 import type { FxLight } from '@库/特效/动态光.tsx';
@@ -44,6 +53,7 @@ import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
+import { allShieldFx, shieldFxAt } from './护盾.ts';
 import { boomFxAt } from './音爆.ts';
 import { SonicBoomFx, wardenChest } from '@库/特效/监守者音爆过程.tsx';
 import { sonicBoomLights, sonicBoomShocksAt } from '@库/特效/监守者音爆过程计划.ts';
@@ -51,7 +61,7 @@ import type { WardenFrame } from '@库/生物/监守者.tsx';
 import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
-import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
+import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
 import { BowFans, bowFanLights, bowFanShocks } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines } from './戏/全场.ts';
@@ -146,7 +156,9 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly Senten
       {beat.mortars?.(a).map((m, i) => <CreeperHead key={i} at={m.at} vel={m.vel} />)}
       {(() => {
         const sh = beat.shield?.(a);
-        return sh ? <MagicShield at={sh.at} dir={sh.dir} sec={sh.sec} fade={sh.fade} /> : null;
+        const dmg = allShieldFx.find((f) => f.seg === beat.key)?.plan;
+        if (!sh || (dmg && shieldShatteredAt(dmg, t))) return null;
+        return <MagicShield at={sh.at} dir={sh.dir} sec={sh.sec} fade={sh.fade} flash={dmg ? shieldFlash(dmg, t) : 0} />;
       })()}
     </>
   );
@@ -176,11 +188,18 @@ const Crumbs: React.FC<{ t: number }> = ({ t }) => (
   </>
 );
 
-/** 打中效果：打中那一下（闪光、火星、碎屑）、爆炸、刀磕上那一下的夜幕招架闪光；扭曲在画布最后一遍，灯并进画布的 fxLights（fxLightsAt） */
+// 刀磕飞的箭画多久（飞出镜头、落地前就收掉；箭弹飞 ≈ 10 格/秒，1.2 秒外早出了打斗的机位）
+const DEFLECTED_ARROW_SEC = 1.2;
+
+/** 打中效果：打中那一下（闪光、火星、碎屑）、磕飞的箭、爆炸、刀磕上那一下的夜幕招架闪光；扭曲在画布最后一遍，灯并进画布的 fxLights（fxLightsAt） */
 const HitLayer: React.FC<{ t: number; fx: ReturnType<typeof hitFxAt>; cam: Cam }> = ({ t, fx, cam }) => (
   <>
     <HitBursts plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} />
     {fx.map((f, i) => (f.explosion ? <ExplosionFx key={`x${i}`} plan={f.explosion} sec={t} /> : null))}
+    {fx.map((f, i) => {
+      const ar = f.deflected && t - f.deflected.sec < DEFLECTED_ARROW_SEC ? deflectedArrowAt(f.deflected, t) : null;
+      return ar ? <Arrow key={`d${i}`} p={ar.p} dir={ar.dir} spin={ar.spin} /> : null;
+    })}
     {fx.map((f, i) => (f.hit.kind === 'parry' ? <NightfallParry key={`p${i}`} center={f.hit.at} sec={t - f.hit.story} seed={641 + i} /> : null))}
   </>
 );
@@ -215,6 +234,29 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
       return t >= emit && t < p.story ? <VibrationSignal key={`v${i}`} from={p.source} to={to} sec={t - emit} /> : null;
     })}
     {allShrieks.map((s, i) => (t >= s.story && t < s.story + 4 ? <ShriekRings key={`r${i}`} p={cellFloor(s.shrieker)} sec={t - s.story} /> : null))}
+  </>
+);
+
+// 挨打飞出去落地滑行：火星、扬尘、地上的擦痕（库/特效/受击位移.ts 的 slideFx），按动作秒（人怎么滑由戏按 path.at 摆，两边同一个钟）
+const slideCache = new WeakMap<KnockbackDef, SlideFx>();
+const slideOf = (k: KnockbackDef) => {
+  let fx = slideCache.get(k);
+  if (!fx) slideCache.set(k, (fx = slideFx(k.path, k.seed)));
+  return fx;
+};
+const Knockbacks: React.FC<{ defs: readonly KnockbackDef[]; a: number }> = ({ defs, a }) => (
+  <>
+    {defs.map((k, i) => {
+      const fx = slideOf(k);
+      const dust = fx.dust.filter((d) => d.刻 / 20 <= a && a < d.刻 / 20 + 2);
+      return (
+        <React.Fragment key={i}>
+          <GlowQuads items={sparksGlows(fx.sparks, a)} />
+          {dust.length > 0 && <VanillaParticles spawns={dust} sec={a} size={1} />}
+          <ScrapeMarks marks={scrapeMarksAt(fx, a)} />
+        </React.Fragment>
+      );
+    })}
   </>
 );
 
@@ -279,8 +321,10 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
   });
 
 /** 特效照亮周围的灯：打中、爆炸、音爆、弓前风矢各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
-const fxLightsAt = (t: number, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[]): FxLight[] => [
+const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[], shields: ReturnType<typeof shieldFxAt>): FxLight[] => [
   ...bowFanLights(fans, t),
+  ...shields.flatMap((s) => shieldDamageLights(s.plan, t)),
+  ...(beat.homingMortars ?? []).flatMap((v) => mortarLights(v.paths, a, v.cuts)),
   ...fx.flatMap((f) => (f.burst ? hitBurstLights(f.burst, t) : [])),
   ...fx.flatMap((f) => (f.explosion ? explosionLights(f.explosion, t) : [])),
   ...booms.flatMap((b) => sonicBoomLights(b.f.plan, t, b.chest)),
@@ -294,7 +338,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const booms = boomLayersAt(t, beat.warden?.(a));
   const fans = beat.bowFans?.(a) ?? [];
   const fanShocks = bowFanShocks(fans);
-  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts)], width / height);
+  const shields = shieldFxAt(t);
+  const shieldBursts = shields.flatMap((s) => s.plan.bursts);
+  const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
+  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts)], width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
@@ -311,13 +358,18 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
-        fxLights={fxLightsAt(t, fx, booms, fans)}
+        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields)}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
         {fans.length > 0 && <BowFans t={t} fans={fans} />}
         <HitLayer t={t} fx={fx} cam={cam} />
+        {shields.map((s, i) => (
+          <ShieldDamageFx key={`sh${i}`} plan={s.plan} sec={t} cam={cam} />
+        ))}
+        {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
+        {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
         <Poofs t={t} />
         <WarpParticles t={t} />
         <Crumbs t={t} />
@@ -326,10 +378,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {booms.map((b, i) => (
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
-        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
-        <InvertFlash state={invertFrameAt(fx.flatMap((f) => (f.burst ? [f.burst] : [])), t)} />
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
+        <InvertFlash state={invertFrameAt(bursts, t)} />
       </AncientCity4xCanvas>
-      <ScreenCracks plans={fx.flatMap((f) => (f.burst ? [f.burst] : []))} sec={t} cam={cam} width={width} height={height} />
+      <ScreenCracks plans={bursts} sec={t} cam={cam} width={width} height={height} />
       <ChestUiLayer t={t} cam={cam} width={width} height={height} />
       <HudLayer beat={beat} a={a} t={t} cam={cam} width={width} height={height} />
     </AbsoluteFill>

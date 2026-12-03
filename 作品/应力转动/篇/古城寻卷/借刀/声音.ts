@@ -50,15 +50,18 @@ const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
   const d = dist(camPosAt(h.story), h.at);
   return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB };
 };
-/** 打中：预设在场秒 at 上；punch 是箭扎进监守者脸上，放箭中声（监守者受伤声由抽样补） */
+/** 打中：预设在场秒 at 上；impale 是箭扎进监守者，放箭中声（监守者受伤声由抽样补）；clash 刀对爪拳、cleave 刀劈炮弹借刀磕、刀砍的预设 */
 const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
   const o = hitOpts(h, i);
   switch (h.kind) {
     case 'parry':
+    case 'clash':
       return parryHit(at, o);
     case 'slash':
+    case 'cleave':
       return bladeHit(at, o);
     case 'kick':
+    case 'punch':
       return kickHit(at, o);
     case 'shield':
       return shieldShatter(at, o);
@@ -70,12 +73,12 @@ const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
       return hammerSmash(at, o);
     case 'land':
       return jumpLanding(at, o);
-    case 'punch':
+    case 'impale':
     case 'boom':
       return [];
   }
 };
-const punchCues = (): Cue[] => allHits.filter((h) => h.kind === 'punch').map((h) => ({ story: h.story, asset: variant('音效/entity.arrow.hit', 4, h.story), lufs: -15, at: h.at, label: '箭中', tier: '重' }));
+const punchCues = (): Cue[] => allHits.filter((h) => h.kind === 'impale').map((h) => ({ story: h.story, asset: variant('音效/entity.arrow.hit', 4, h.story), lufs: -15, at: h.at, label: '箭中', tier: '重' }));
 
 const chestCell: Record<number, BlockPos> = { [spots.barracks.chestId]: spots.barracks.chest, [spots.tomeChest.chestId]: spots.tomeChest.chest };
 const eventCues = (): Cue[] => [
