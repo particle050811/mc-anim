@@ -5,7 +5,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { runCadence } from '@库/角色/跑步.ts';
-import { sprintPose } from '@库/角色/疾跑.ts';
+import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
@@ -173,12 +173,16 @@ export const gaitTable = (at: (t: number) => V3, t0: number, t1: number) => {
   };
   return { cycles: (t: number) => look(cyc, t), speed: (t: number) => look(spd, t) };
 };
-/** 疾跑姿势（库/角色/疾跑.ts：前倾、大摆臂、腾空）：位置按轨，朝向按跑的方向（给了 yaw 就用 yaw），步态按步态表（同一个步频积的周期数，脚钉得住地）。height 是身高 */
-export const runningPose = (at: (t: number) => V3, gait: ReturnType<typeof gaitTable>, t: number, yaw?: number, height = 1.875): FigurePose => {
-  const p = at(t);
+/** 喂疾跑的那几样（库/角色/疾跑.ts 的 SprintSample）：位置按轨，朝向按跑的方向（给了 yaw 就用 yaw），步态按步态表（同一个步频积的周期数，脚钉得住地） */
+export const runSample = (at: (t: number) => V3, gait: ReturnType<typeof gaitTable>, yaw?: number, opts: SprintOpts = {}) => (t: number): SprintSample => {
   const dir = sub3(at(t + 0.02), at(t - 0.02));
   const y = yaw ?? (Math.hypot(dir[0], dir[1]) > 1e-4 ? yawFromTo([0, 0, 0], dir) : 0);
-  return sprintPose(p, y, gait.cycles(t), Math.max(3, gait.speed(t)), { height });
+  return { loc: at(t), yaw: y, cycles: gait.cycles(t), v: Math.max(3, gait.speed(t)), opts };
+};
+/** 疾跑姿势（前倾、大摆臂、腾空） */
+export const runningPose = (sample: (t: number) => SprintSample, t: number): FigurePose => {
+  const s = sample(t);
+  return sprintPose(s.loc, s.yaw, s.cycles, s.v, s.opts);
 };
 
 // ---------- 人的身子最低点 ----------
@@ -304,15 +308,8 @@ export const wardenStepsEnv = (m: WardenMove, seed: number, from = -Infinity, to
   const steps = m.events.flatMap((e) => (e.kind === 'footfall' && e.sec >= from && e.sec <= to ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
   return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, strong: true, by: '监守者', seed }] : [];
 };
-/** 人疾跑的落脚（步态表周期数每过半个一只脚着地）换成环境交互的 steps（配深板岩砖脚步、踢一点土）：t0～t1 秒里的 */
-export const runSteps = (at: (t: number) => V3, gait: ReturnType<typeof gaitTable>, t0: number, t1: number, seed: number): EnvDef[] => {
-  const steps: { t: number; at: V3; dir: V3 }[] = [];
-  const dt = 1 / 240;
-  for (let x = t0 + dt; x <= t1; x += dt) {
-    if (Math.floor(gait.cycles(x) * 2) === Math.floor(gait.cycles(x - dt) * 2)) continue;
-    const d = sub3(at(x + 0.02), at(x - 0.02));
-    if (Math.hypot(d[0], d[1]) < 1e-4) continue;
-    steps.push({ t: x, at: at(x), dir: norm3([d[0], d[1], 0]) });
-  }
-  return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, by: '人', seed }] : [];
+/** 人疾跑每一步落脚（sprintSteps）换成环境交互的 steps：配深板岩砖脚步、踢碎渣、压浅坑。t0～t1 秒里的，整段算一次 */
+export const runSteps = (sample: (t: number) => SprintSample, t0: number, t1: number, seed: number): EnvDef[] => {
+  const steps = sprintSteps(sample, t0, t1);
+  return steps.length ? [{ kind: 'steps', t: steps[0]!.t, steps, strong: true, by: '人', seed }] : [];
 };

@@ -100,6 +100,12 @@ const soundTable: SoundTable = {
       "loudness": -30.1,
       "sha": "54f3895a46a5"
     },
+    "音效/block.deepslate_bricks.step.1": {
+      "duration": 1.002,
+      "peakDb": -6.3,
+      "loudness": -28.8,
+      "sha": "d0117ebce49e"
+    },
     "音效/block.deepslate_bricks.step.2": {
       "duration": 0.7,
       "peakDb": -2.3,
@@ -303,6 +309,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.8,
       "loudness": -23.3,
       "sha": "95a84facdccc"
+    },
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,

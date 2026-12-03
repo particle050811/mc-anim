@@ -12,7 +12,7 @@ import { arcMoveTimed, holdAt, mixJoints, moveTrack, nearAngle, win, yawFromTo }
 import { dollyShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
-import { endFix, gaitTable, kneelSafe, runningPose, sprint } from './转-共用.ts';
+import { endFix, gaitTable, kneelSafe, runningPose, runSample, sprint } from './转-共用.ts';
 import type { Beat, BlockPos, LiYingState } from './类型.ts';
 
 const key = '7-羊毛罩';
@@ -47,7 +47,7 @@ export const times = {
 const wallDone = times.wall0 + times.wallStep * (wallWool.length - 1);
 // 从缺口冲下来，翻过东北角落进屋（东北角墙顶 −47，跳的最高点要过 −46）
 const run = sprint([G4(-948.5, -51, 219.6), G4(-948.5, -51, 222.4), G4(-948.6, -51, 224.4)], -0.25, 34, 0.05, 0.06);
-const gait = gaitTable(run.at, run.t0, run.t1);
+const runS = runSample(run.at, gaitTable(run.at, run.t0, run.t1));
 const hopFrom = G4(-948.6, -51, 224.4);
 const hop = arcMoveTimed(hopFrom, PAD, times.hop, times.land, 3.3);
 const stepDown = arcMoveTimed(PAD, STAND, times.stepDown, times.stepDown + 0.22, 0.25);
@@ -61,7 +61,7 @@ const blockCenter = (c: BlockPos): V3 => G4(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5);
 const placeYaw = (i: number) => yawFromTo(PAD, blockCenter(wallWool[Math.max(0, Math.min(wallWool.length - 1, i))]));
 export const liYingAt = (a: number): LiYingState => {
   const p = move.at(a);
-  if (a < run.t1) return { pose: runningPose(run.at, gait, a), blade: sheathed, afterimage: true };
+  if (a < run.t1) return { pose: runningPose(runS, a), blade: sheathed, afterimage: true };
   if (a < times.hop) return { pose: { ...placePose(poses.dash, p, yawFromTo(hopFrom, PAD)), pitch: -30 }, blade: sheathed };
   if (a < times.land) {
     // 半空往脚下一甩：羊毛落地前 0.16 秒冒出来

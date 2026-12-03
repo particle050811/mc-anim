@@ -19,7 +19,7 @@ import { dollyShot } from '../动作/镜头.ts';
 import { full, lobCast, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
 import { bowTip } from './风矢.ts';
-import { bodyPinAt, clearFloor, endFix, flat, forwardOf, gaitTable, kneelSafe, pinToBody, rightOf, runningPose, runSteps, settle, sprint, tremble, wardenFrameState, wardenStepsEnv, type BodyPin } from './转-共用.ts';
+import { bodyPinAt, clearFloor, endFix, flat, forwardOf, gaitTable, kneelSafe, pinToBody, rightOf, runningPose, runSample, runSteps, settle, sprint, tremble, wardenFrameState, wardenStepsEnv, type BodyPin } from './转-共用.ts';
 import type { ArrowState, Beat, BlockPos, BoomDef, BreakDef, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, WardenState } from './类型.ts';
 
 const key = '7-碎盾';
@@ -177,8 +177,8 @@ const hpLedge = hpRun2.t1 + 0.36;
 const hpHop = arcMoveTimed(LEDGE_FOOT, HL, hpRun2.t1, hpLedge, 1.4);
 const hpBlast = arcMoveTimed(HL, endFix.hp, t.blast, t.topLand, 2.6);
 const hpMove = moveTrack([holdAt(HP9, 0, t.hpRun), hpDash, holdAt(R1, hpDash.t1, t.hpDive), hpDive, hpSlide, holdAt(D2, t.hpSlideEnd, hpRun2.t0), hpRun2, hpHop, holdAt(HL, hpLedge, t.blast), hpBlast, holdAt(endFix.hp, t.topLand, SEC)]);
-const hpGait1 = gaitTable(hpDash.at, hpDash.t0, hpDash.t1);
-const hpGait2 = gaitTable(hpRun2.at, hpRun2.t0, hpRun2.t1);
+const hpRun1S = runSample(hpDash.at, gaitTable(hpDash.at, hpDash.t0, hpDash.t1));
+const hpRun2S = runSample(hpRun2.at, gaitTable(hpRun2.at, hpRun2.t0, hpRun2.t1));
 const aimP = (k: number) => add3(P2, [0, 0, 1.5 + 0.12 * k]);
 const hpAimYaw = yawFromTo(HL, P2);
 const hpAimPitch = Math.atan2(aimP(0)[2] - (HL[2] + 1.55), Math.hypot(P2[0] - HL[0], P2[1] - HL[1])) * deg;
@@ -188,7 +188,7 @@ const crouchAt = (loc: V3, yaw: number, up: number) => kneelSafe((w) => (placePo
 export const huangPanAt = (a: number): HuangPanState => {
   const p = hpMove.at(a);
   if (a < t.hpRun) return { ...b9.huangPanAt(b9End), pose: ({ ...b9.huangPanAt(b9End).pose, loc: p }) };
-  if (a < hpDash.t1) return { pose: (runningPose(hpDash.at, hpGait1, a)), bowPull: 0, afterimage: true };
+  if (a < hpDash.t1) return { pose: (runningPose(hpRun1S, a)), bowPull: 0, afterimage: true };
   if (a < t.hpDive) {
     // 刹住、回头：它已经在头顶上了
     const k = smoothstep01(win(a, hpDash.t1, hpDash.t1 + 0.2));
@@ -217,7 +217,7 @@ export const huangPanAt = (a: number): HuangPanState => {
     }
     return { pose: { ...crouchAt(D2, yaw, up), headPitch: 6 + tremble(a, 1.5, 3) }, bowPull: 0.25 * smoothstep01(win(a, t.hpUp, t.hpUp + 0.4)) };
   }
-  if (a < hpRun2.t1) return { pose: (runningPose(hpRun2.at, hpGait2, a)), bowPull: 0, afterimage: true };
+  if (a < hpRun2.t1) return { pose: (runningPose(hpRun2S, a)), bowPull: 0, afterimage: true };
   if (a < hpLedge) return { pose: ({ ...placePose(poses.tuck, p, yawFromTo(LEDGE_FOOT, HL)), ground: 0, pitch: -10 }), bowPull: 0 };
   if (a < t.blast) {
     // 墙沿上：蹲落 → 搭箭 → 连射四箭（每箭 0.25 秒：拉、放）→ 它转身，僵住，弓垂下来、手抖
@@ -250,7 +250,7 @@ const backPins: V3[] = [[4.5, -6, 7], [1, -1.5, 7], [6, -9.5, 7], [-2.5, -4, 7]]
 // ---------- 刘心忠：退进巷口 → 甩三发追踪炮 → 立盾 → 盾碎、被打飞撞穿亭子两根柱子 → 咳着爬起来 → 跑到巷子南口炸自己 → 扑到墙沿 → 崩上墙顶 ----------
 // 贴东边绕到巷口（第二版 6-拆恼鬼 在 (−869, −52, 221) 炸过一个坑，第三版别组的坑还不知道在哪，贴东边走两边都踩得到地）
 const liuRun = sprint([LIU9, G4(-866.0, -51, 221.6), G4(-867.3, -51, 223.9), L1], 0.1, 16, 0.06, 0.1);
-const liuGait = gaitTable(liuRun.at, liuRun.t0, liuRun.t1);
+const liuRunS = runSample(liuRun.at, gaitTable(liuRun.at, liuRun.t0, liuRun.t1), undefined, { height: liuHeight });
 const lob = lobCast(t.lob - 13 / 60);
 // 打飞那条线上的地面（离巷口 s 米，场景 z）：巷口地面 −51，亭子东台阶 3.4～4.6，高台顶 −50 到 16.4，再往南掉回 −51。
 // 他是头朝前趴着滑的，腿在髋后面 0.8 米：髋过了台边 0.8 米（腿也出了台边）才往下掉，掉一格用 1 米
@@ -270,7 +270,7 @@ const kbAt = (s: number): V3 => {
 const LS = kbAt(KB_END);
 const liuFly: MoveSeg = { t0: t.shatter, t1: t.liuStop, at: (x) => kbAt(kbS(x)) };
 const liuRun2 = sprint([LS, G4(-875.0, -51, 239.9), AS], t.liuRun, 26, 0.06, 0.1);
-const liuGait2 = gaitTable(liuRun2.at, liuRun2.t0, liuRun2.t1);
+const liuRun2S = runSample(liuRun2.at, gaitTable(liuRun2.at, liuRun2.t0, liuRun2.t1), undefined, { height: liuHeight });
 const liuRocket = arcMoveTimed(AS, LL, t.rocket, t.rocketLand, 4.0);
 const liuBlast = arcMoveTimed(LL, endFix.liu, t.blast + 0.01, t.topLand + 0.05, 2.4);
 const liuMove = moveTrack([holdAt(LIU9, 0, liuRun.t0), liuRun, holdAt(L1, liuRun.t1, t.shatter), liuFly, holdAt(LS, t.liuStop, liuRun2.t0), liuRun2, holdAt(AS, liuRun2.t1, t.rocket), liuRocket, holdAt(LL, t.rocketLand, t.blast + 0.01), liuBlast, holdAt(endFix.liu, t.topLand + 0.05, SEC)]);
@@ -287,7 +287,7 @@ const liuCrouch = (loc: V3, yaw: number, up: number) => kneelSafe((w) => (placeP
 export const liuAt = (a: number): LiuState => {
   const p = liuMove.at(a);
   if (a < liuRun.t0) return { pose: ({ ...placePose(poses.recoil, p, yawFromTo(LIU9, W9)), ground: 1 }) };
-  if (a < liuRun.t1) return { pose: runningPose(liuRun.at, liuGait, a, undefined, liuHeight) };
+  if (a < liuRun.t1) return { pose: runningPose(liuRunS, a) };
   if (a < t.shatter) {
     // 巷口：转身对着它甩炮、立盾
     const yaw = a < t.turn0 ? yawFromTo(L1, S1) : yawFromTo(L1, wardenPos(a));
@@ -317,7 +317,7 @@ export const liuAt = (a: number): LiuState => {
     }
     return { pose: liuCrouch(LS, yaw, (up - 0.35) / 0.65) };
   }
-  if (a < liuRun2.t1) return { pose: runningPose(liuRun2.at, liuGait2, a, undefined, liuHeight) };
+  if (a < liuRun2.t1) return { pose: runningPose(liuRun2S, a) };
   if (a < t.rocket) {
     // 杖往脚下一指
     const aim = smoothstep01(win(a, liuRun2.t1, t.rocket - 0.04));
@@ -452,7 +452,7 @@ const breaks: BreakDef[] = [
 ];
 
 // 两个追兵疾跑的落脚（配深板岩砖脚步、踢土；李樱轻功，落在羊毛上没声）
-env.push(...runSteps(hpDash.at, hpGait1, hpDash.t0, hpDash.t1, 2101), ...runSteps(hpRun2.at, hpGait2, hpRun2.t0, hpRun2.t1, 2102), ...runSteps(liuRun.at, liuGait, liuRun.t0, liuRun.t1, 2103), ...runSteps(liuRun2.at, liuGait2, liuRun2.t0, liuRun2.t1, 2104));
+env.push(...runSteps(hpRun1S, hpDash.t0, hpDash.t1, 2101), ...runSteps(hpRun2S, hpRun2.t0, hpRun2.t1, 2102), ...runSteps(liuRunS, liuRun.t0, liuRun.t1, 2103), ...runSteps(liuRun2S, liuRun2.t0, liuRun2.t1, 2104));
 export const times = { ...t, hpLedge, endA, mortarHits: MORTAR_HITS };
 
 // ---------- 镜头 ----------
