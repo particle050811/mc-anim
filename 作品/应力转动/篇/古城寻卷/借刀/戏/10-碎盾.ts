@@ -424,8 +424,11 @@ export const liYingAt = (a: number): LiYingState => {
 
 // ---------- 音爆 ----------
 // 胸口跟着蓄力往后仰、出手往前顶（wardenSonicBoom 的 chestAt）；打到北边那栋楼的南墙（z ≈ 198.5），沟由 音爆.ts 自带（沿地一条、打到点一条）
+// 管子贴着墙沿（他刚才脚下）轰过去：两人已经被刘心忠那一炮崩起来，管子从他们脚底下过去，打进墙北那栋楼南墙的上半截、轰出一个口子。
+// 原来照他胸口那么高打，往上斜 30°，过了那栋楼的楼顶还高 5 格，打到点在半空、什么也没碎（看片丙复看 S-B）
+const boomAim = add3(HL, [0, 0, 0.1]);
 const boomOrigin = boom.chestAt(t.fire);
-const boomDir = norm3(sub3(hpChestAtFire, boomOrigin));
+const boomDir = norm3(sub3(boomAim, boomOrigin));
 const boomTarget = add3(boomOrigin, scale3(boomDir, (boomOrigin[1] - (240 - 198.5)) / -boomDir[1]));
 const booms: BoomDef[] = [{ t: t.boom, fire: t.fire, origin: boomOrigin, target: boomTarget, seed: 807 }];
 
@@ -503,9 +506,10 @@ const fistCam = (d: number, h: number) => add3(add3(shieldAtP, scale3(rotZ(shiel
 const fistTgt = lerpV(shieldAtP, up(P1, 1.7), 0.45) as V3;
 const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0]; // 音爆线的东侧
-// 火箭跳 → 蓄力 → 崩：刘心忠扑到一半切蓄力近景，他落到黄叛身边（rocketLand）切崩；轰 → 墙顶：两人落上墙顶后 0.2 秒切
+// 火箭跳 → 蓄力 → 崩：刘心忠扑到一半切蓄力近景，他落到黄叛身边（rocketLand）切崩；轰 → 轰开 → 墙顶：打到点近景 0.5 秒，两人这时已经落上墙顶
 const BOOM_CLOSE = 7.7;
-const WALL_CUT = t.topLand + 0.2;
+const HIT_CUT = t.fire + 0.03; // 轰（出手停的那 10 帧里管子飞过去、打进楼）→ 轰开：停完就切到打到点
+const WALL_CUT = HIT_CUT + 0.5;
 // 蓄力近景机位：它面朝黄叛那条线往前 d 米、往西让 1.3 米，离地 h 米（它跟前是墙缺口里一两格高的台子，再低就钻进 (−868, 213～214) 那几格）
 const boomCloseCam = (d: number, h: number): V3 => add3(add3(P2, add3(scale3(toHpFromW, d), scale3(boomSide, -1.3))), [0, 0, h]);
 
@@ -590,10 +594,12 @@ export const beat: Beat = {
       const k = smoothstep01(win(a, t.blast, t.fire));
       return { pos: G4(-870.6, -50.0, 219.6), tgt: add3(lerpV(boom.chestAt(a), up(HL, 1.2), 0.5) as V3, [0, 0, 1.0 * k]), lens: 18 };
     } },
-    // 轰：从出手那一下起（停顿那 10 帧它定着、管子照飞）。音爆线西边 11 米、离地 8 米（西边那片残墙上头）往东看：冲击管从画右下它那边斜着横穿到画左上，
-    // 墙缺口、北边那一道墙、那栋楼的南墙一路轰出沟，碎块翻起来落下，两人被崩到画右上。原来机位在东南高处顺着管子往里看，管子只是右上角钻进黑天的一小串，
-    // 沟看不出（看片丙 S4）；再往北 2 米，北边那截残墙就是画左一大块
-    { name: '轰', t0: t.fire, t1: WALL_CUT, cam: dollyShot(t.fire, WALL_CUT, { pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }, { pos: G4(-878.7, -42.5, 214.3), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
+    // 轰：出手停顿那 10 帧（它定着、管子照飞、打进楼），停完就切。音爆线西边 11 米、离地 8 米（西边那片残墙上头）往东看：冲击管从画右下它那边斜着横穿到画左上，
+    // 两人被崩到画右上。原来机位在东南高处顺着管子往里看，管子只是右上角钻进黑天的一小串（看片丙 S4）；再往北 2 米，北边那截残墙就是画左一大块
+    { name: '轰', t0: t.fire, t1: HIT_CUT, cam: dollyShot(t.fire, HIT_CUT, { pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }, { pos: G4(-878.9, -42.5, 214.4), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
+    // 轰开：打到点近景，墙北空地上头（北墙北沿、离地 7 米）往西北推近：管子钻进那栋楼南墙的上半截、一圈圈环和火星炸开，墙顶轰出一个豁口、碎块往外翻，
+    // 地上那条沟从画下一路进楼。原来轰那一镜打到的那头在画外、最后 0.15 秒几乎不动（看片丙复看 S-B）
+    { name: '轰开', t0: HIT_CUT, t1: WALL_CUT, cam: dollyShot(HIT_CUT, WALL_CUT, { pos: G4(-866.6, -43.6, 206.0), tgt: G4(-871.6, -47.2, 199.4), lens: 22 }, { pos: G4(-867.3, -44.1, 204.9), tgt: G4(-871.7, -47.3, 199.4), lens: 24 }) },
     // 墙顶：它身后南边 5 米贴地往北仰看：它在画左下歪着头听，面前是自己轰出来的沟，两人落在墙沿上蹲稳（原来轰那一镜后 0.85 秒几乎不动，看片丙 S4）
     { name: '墙顶', t0: WALL_CUT, t1: 99, cam: dollyShot(WALL_CUT, endA, { pos: G4(-864.5, -49.8, 222.0), tgt: G4(-864.5, -46.2, 215.0), lens: 20 }, { pos: G4(-864.4, -49.8, 221.6), tgt: G4(-864.5, -46.2, 215.0), lens: 20 }) },
   ],
