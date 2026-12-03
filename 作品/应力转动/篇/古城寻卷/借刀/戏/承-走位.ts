@@ -1,14 +1,17 @@
 // 古城借刀第三版承组（6-拆恼鬼、6-迫击炮、6-第四声）共用：场子里感测体、尖啸体的格，原版振动和尖啸的规矩，羊毛上跳、冲刺、躺地滑这些位置小工具。纯函数。
 // 感测体、尖啸体的格是从打斗区方块格（数据/古城4x/动作区方块，片场存档导的）里逐格列出来的：x −915～−830、y −53～−38、z 200～252。
-// 原版规矩（1.20.1 VibrationSystem、SculkSensorBlock、SculkShriekerBlockEntity）：动静 8 格内的感测体收到，振动飞 floor(距离) 刻到，亮 30 刻、再冷 10 刻才收下一下；
-//   感测体亮的那一刻放「触须咔嗒」，8 格内的尖啸体收到（也按距离走刻）。动静得是玩家弄的（人、他射的箭、扔的炮）尖啸体才叫，恼鬼死了只亮感测体；
-//   叫一声以后 200 刻（10 秒）里附近谁都叫不出下一声（警告冷却），叫满 4 声叫出监守者。李樱落脚全在羊毛上（羊毛上走没有动静），只有追兵出声。
+// 原版规矩（1.20.1 VibrationSystem、SculkSensorBlock、SculkShriekerBlockEntity，同 起-振动.ts）：动静所在的格到感测体的格距离平方 ≤ 64 才收，振动飞 floor(实距) 刻到；
+//   收下那一下就锁住（在途、亮 30 刻、冷 10 刻都不收别的，按先发出的算）。感测体亮的那一刻放「触须咔嗒」，8 格内的尖啸体收到（也按距离走刻）。
+//   动静得是玩家弄的（人、他射的箭、扔的炮）尖啸体才叫，恼鬼死了只亮感测体；叫一声以后 200 刻（10 秒）里能召唤的尖啸体不叫（警告冷却），叫满 4 声叫出监守者。
+//   踩在羊毛上的脚步、落地不出振动；振动线六条全穿过羊毛算挡住。这两条这里只认戏里放的羊毛和墙顶走道那几排灰羊毛，地形里别处的羊毛由核对脚本拿方块数据另推。
 import type { V3 } from '@engine/core/坐标.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';
-import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
+import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt, type SegKey } from '../时钟.ts';
+import { times as times03, beat as beat03 } from './03-风矢借道.ts';
+import { hears } from './起-振动.ts';
 import { arcMoveTimed, dashProgress, dist3, lerpV, type MoveSeg } from '../动作/关键帧.ts';
 import type { HomingEndKind, HomingPath } from '@库/特效/追踪弹道.ts';
 import { actionTime, screenTime, type BlockPos, type HitStop, type PulseDef, type ShriekDef } from './类型.ts';
@@ -33,36 +36,90 @@ export const SHRIEKERS = {
 /** 第四声那只感测体（尖啸体 north 东边贴着的一格） */
 export const SENSOR4: BlockPos = [-868, -51, 218];
 
-/** 第二声的故事秒（起组 6-风矢借道 里黄叛撞穿广场西墙，约 23.5；起组改了要回来核：第三声得在它 10 秒以后）。叫完是第 2 声警告 */
-export const SECOND_SHRIEK_STORY = 23.5;
+/** 第二声的故事秒（起组 6-风矢借道 按原版推的，约 23.6）。叫完是第 2 声警告：之后 10 秒里能召唤的尖啸体不叫 */
+export const SECOND_SHRIEK_STORY = storyAt('6-风矢借道', screenTime(times03.shriekT, beat03.stops ?? []));
 
 // ---------- 振动、尖啸 ----------
-const RANGE = 8;
 const TICK = 1 / 20;
 const SENSOR_BUSY = 40 * TICK; // 亮 30 刻 + 冷 10 刻
 const SHRIEK_SEC = 90 * TICK;
 const WARN_COOLDOWN = 200 * TICK;
 const key = (b: BlockPos) => b.join(',');
 
-/** 一下动静：故事秒、在哪（场景坐标）、是不是玩家弄的、是什么（核对用） */
-export type VibSource = { story: number; at: V3; byPlayer: boolean; what: string };
+/** 一下动静：故事秒、在哪（场景坐标）、是不是玩家弄的、是什么（核对用）；onBlock：脚步、落地（踩在羊毛上不出） */
+export type VibSource = { story: number; at: V3; byPlayer: boolean; what: string; onBlock?: boolean };
 export type SensorFire = { story: number; sensor: BlockPos; source: V3; byPlayer: boolean; what: string };
 export type ShriekFire = { story: number; shrieker: BlockPos; warning: number; what: string };
 /** 跨段接着算的状态：每只感测体、尖啸体到几时才收下一下，警告冷却到几时，叫到第几声 */
 export type VibState = { sensorFree: Readonly<Record<string, number>>; shriekerFree: Readonly<Record<string, number>>; cooldownUntil: number; warning: number };
 export const vibStart: VibState = { sensorFree: {}, shriekerFree: {}, cooldownUntil: SECOND_SHRIEK_STORY + WARN_COOLDOWN, warning: 2 };
 
-/** 照原版把一串动静换成感测体亮、尖啸体叫（按故事秒）。state 是上一段算完的 */
-export const runVibrations = (sources: readonly VibSource[], state: VibState) => {
+// ---------- 羊毛：踩着不出振动、挡振动线 ----------
+/** 这一刻放着的羊毛格（戏里的 wool、woolGone，故事秒）；墙顶走道 z 209、211、212 三排是地形里的灰羊毛（脚底 −45，片场存档核过） */
+export type WoolAt = (story: number) => ReadonlySet<string>;
+const cellOf = (p: V3): BlockPos => { const g = toGame4(p); return [Math.floor(g[0]), Math.floor(g[1]), Math.floor(g[2])]; };
+const onWallTopWool = (feet: V3) => { const g = toGame4(feet); return Math.abs(g[1] + 45) < 0.3 && g[0] > -866 && g[0] < -849 && [209, 211, 212].includes(Math.floor(g[2])); };
+const steppingOnWool = (feet: V3, story: number, wool: WoolAt) => {
+  const g = toGame4(feet);
+  return wool(story).has(key([Math.floor(g[0]), Math.floor(g[1] - 0.05), Math.floor(g[2])])) || onWallTopWool(feet);
+};
+/** 放着的羊毛一格：从 from 到 until（故事秒，until 是被踢碎、炸飞的时刻） */
+export type WoolSpan = { cell: BlockPos; from: number; until: number };
+/** 一段戏的 wool、woolGone（动作秒）换成故事秒的 WoolSpan，接在 before（前几段的）后面；woolGone 只认已经放着的那格 */
+export const woolSpans = (seg: SegKey, stops: readonly HitStop[], wool: readonly { t: number; cell: BlockPos }[], gone: readonly { t: number; cell: BlockPos }[], before: readonly WoolSpan[] = []): WoolSpan[] => {
+  const s0 = storyAt(seg, 0);
+  const out = before.map((w) => ({ ...w }));
+  for (const w of wool) out.push({ cell: w.cell, from: s0 + screenTime(w.t, stops), until: Infinity });
+  for (const g of gone) {
+    const t = s0 + screenTime(g.t, stops);
+    const hit = out.filter((w) => key(w.cell) === key(g.cell) && w.from <= t && w.until > t);
+    for (const w of hit) w.until = t;
+  }
+  return out;
+};
+export const woolAtOf = (spans: readonly WoolSpan[]): WoolAt => {
+  const cache = new Map<number, Set<string>>();
+  return (story) => {
+    const k = Math.round(story * 60);
+    let set = cache.get(k);
+    if (!set) {
+      set = new Set(spans.filter((w) => w.from <= story && story < w.until).map((w) => key(w.cell)));
+      cache.set(k, set);
+    }
+    return set;
+  };
+};
+/** 振动线挡没挡：源格心到收的格心六条稍微错开的线，每条都穿过一格羊毛才算挡（收的那一格不算，同 起/原版.ts） */
+const occluded = (from: BlockPos, to: BlockPos, cells: ReadonlySet<string>) => {
+  if (!cells.size) return false;
+  const A = from.map((v) => v + 0.5), B = to.map((v) => v + 0.5);
+  const offs = [[1e-5, 0, 0], [-1e-5, 0, 0], [0, 1e-5, 0], [0, -1e-5, 0], [0, 0, 1e-5], [0, 0, -1e-5]];
+  const toKey = key(to);
+  return offs.every((o) => {
+    let last = '';
+    for (let i = 0; i <= 400; i++) {
+      const c = [0, 1, 2].map((j) => Math.floor(A[j] + o[j] + ((B[j] - A[j] - o[j]) * i) / 400)) as BlockPos;
+      const k = key(c);
+      if (k === last || k === toKey) continue;
+      last = k;
+      if (cells.has(k)) return true;
+    }
+    return false;
+  });
+};
+
+/** 照原版把一串动静换成感测体亮、尖啸体叫（按故事秒）。state 是上一段算完的；wool 给这一刻放着的羊毛 */
+export const runVibrations = (sources: readonly VibSource[], state: VibState, wool: WoolAt = () => new Set()) => {
   const sensorFree: Record<string, number> = { ...state.sensorFree };
   const shriekerFree: Record<string, number> = { ...state.shriekerFree };
   let { cooldownUntil, warning } = state;
   const fires: SensorFire[] = [];
   for (const s of [...sources].sort((a, b) => a.story - b.story)) {
-    const near = SENSORS.map((sensor) => ({ sensor, d: dist3(s.at, cellMid(sensor)) })).filter((x) => x.d <= RANGE).sort((a, b) => a.d - b.d);
-    for (const { sensor, d } of near) {
-      if ((sensorFree[key(sensor)] ?? -1e9) > s.story) continue;
-      const on = s.story + Math.floor(d) * TICK;
+    if (s.onBlock && steppingOnWool(s.at, s.story, wool)) continue;
+    const from = cellOf(s.at);
+    for (const sensor of SENSORS) {
+      if (!hears(s.at, sensor) || (sensorFree[key(sensor)] ?? -1e9) > s.story || occluded(from, sensor, wool(s.story))) continue;
+      const on = s.story + Math.floor(dist3(s.at, cellMid(sensor))) * TICK;
       sensorFree[key(sensor)] = on + SENSOR_BUSY;
       fires.push({ story: on, sensor, source: s.at, byPlayer: s.byPlayer, what: s.what });
     }
@@ -71,7 +128,7 @@ export const runVibrations = (sources: readonly VibSource[], state: VibState) =>
   // 触须咔嗒传到尖啸体：按到的先后排
   const arrivals = fires
     .flatMap((f) => Object.values(SHRIEKERS).map((shrieker) => ({ f, shrieker, d: dist3(cellMid(f.sensor), cellMid(shrieker)) })))
-    .filter((x) => x.d <= RANGE && x.f.byPlayer)
+    .filter((x) => x.f.byPlayer && hears(cellMid(x.f.sensor), x.shrieker) && !occluded(x.f.sensor, x.shrieker, wool(x.f.story)))
     .map((x) => ({ ...x, story: x.f.story + Math.floor(x.d) * TICK }))
     .sort((a, b) => a.story - b.story);
   const shrieks: ShriekFire[] = [];
@@ -86,11 +143,12 @@ export const runVibrations = (sources: readonly VibSource[], state: VibState) =>
 };
 
 /** 一段的动静（动作秒）→ 这一段的 pulses、shrieks（动作秒），连同接着往下算的状态 */
-export const segmentVibrations = (seg: SegKey, stops: readonly HitStop[], sources: readonly (Omit<VibSource, 'story'> & { t: number })[], state: VibState) => {
+export const segmentVibrations = (seg: SegKey, stops: readonly HitStop[], sources: readonly (Omit<VibSource, 'story'> & { t: number })[], state: VibState, wool?: WoolAt) => {
   const s0 = storyAt(seg, 0);
   const out = runVibrations(
-    sources.map((s) => ({ story: s0 + screenTime(s.t, stops), at: s.at, byPlayer: s.byPlayer, what: s.what })),
+    sources.map((s) => ({ story: s0 + screenTime(s.t, stops), at: s.at, byPlayer: s.byPlayer, what: s.what, onBlock: s.onBlock })),
     state,
+    wool,
   );
   const toA = (story: number) => actionTime(story - s0, stops);
   const pulses: PulseDef[] = out.fires.map((f) => ({ t: toA(f.story), sensor: f.sensor, source: f.source }));

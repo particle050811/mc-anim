@@ -12,7 +12,9 @@ import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRisi
 import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
-import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, type VibSource } from './承-走位.ts';
+import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, woolAtOf, woolSpans, type VibSource } from './承-走位.ts';
+import { craterCells } from './起-振动.ts';
+import { cellMid } from '../地点.ts';
 import { bladeTipAt, boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
@@ -65,7 +67,7 @@ const sprintCells: BlockPos[] = [[-867, -51, 216], [-872, -51, 217], [-877, -51,
 const L2cell: BlockPos = [-884, -51, 221]; // 后空翻落得离墙远些：两团火球的烟在墙根 2 格里，劈第三发要在烟外头
 const L3cell: BlockPos = [-890, -51, 219]; // 段尾往西一跳迎上去（黄叛要从西墙坑里出来了）
 const D1 = onWool(D1cell), D2 = onWool(D2cell), B1 = onWool(B1cell), B2 = onWool(B2cell), B3 = onWool(B3cell), L1 = onWool(L1cell), L2 = onWool(L2cell), L3 = onWool(L3cell);
-const P_STAMP = g(-861.2, -45.4, 217.0);
+const P_STAMP = g(-860.8, -45.4, 217.0); // 再往西 0.2 格，脚底那只恼鬼就进了第四声感测体 [-868, -51, 218] 的 8 格（按方块格算）
 const dodge = arcMoveTimed(L0, D1, 0.12, 0.27, 0.15);
 // 绕到他背后：水平走一道往北鼓的弧（D1、D2 的直线正穿过黄叛；抡完弓在他南边），竖直照抛物线
 const aroundHop = arcMoveTimed(D1, D2, 0.64, 0.82, 0.5);
@@ -470,7 +472,7 @@ const m2Path = scriptedHomingPath(m2, THROW + 0.03, m2Hit.t, 'wall', 32);
 const m3Path = scriptedHomingPath(m3, THROW + 0.06, CUT + 0.3, 'timeout', 33);
 // 刀从上往下劈：两半往南北两边分，保留八成往东的势头，半空各炸一团（炸点得在北边尖啸体那几只感测体 8 格里）
 const cutBlade = norm3(add3([0, 0, -1], scale3(liFwd(CUT), 0.3)));
-const m3Cut = cutShell({ path: m3Path, sec: CUT, bladeDir: cutBlade, splitSpeed: 6, keep: 0.8, fates: [{ kind: 'explode', afterSec: 0.2, size: 2.2 }, { kind: 'explode', afterSec: 0.24, size: 2.2 }], groundZ: GROUND, seed: 9 });
+const m3Cut = cutShell({ path: m3Path, sec: CUT, bladeDir: cutBlade, splitSpeed: 6, keep: 0.8, fates: [{ kind: 'explode', afterSec: 0.2, size: 2.2 }, { kind: 'explode', afterSec: 0.34, size: 2.2 }], groundZ: GROUND, seed: 9 });
 const halfBlasts = m3Cut.blasts;
 const homingMortars: HomingVolleyDef[] = [{ paths: [m1Path, m2Path, m3Path], cuts: [undefined, undefined, m3Cut] }];
 
@@ -529,24 +531,56 @@ const breaks: BreakDef[] = [
   // 三发炮、两半、炸自己起飞那一下的坑由 explosion 打中自带（打击.ts → 爆炸计划.ts），这里不再给
 ];
 
-// ---------- 振动：追兵的动静（李樱踩羊毛、在半空，不出声）。恼鬼死了只亮感测体（不是玩家） ----------
+// ---------- 羊毛（李樱落脚垫的；踢碎、炸飞的那几块） ----------
+const woolPlaced = [
+  { t: dodge.t1 - 0.07, cell: D1cell },
+  { t: around.t1 - 0.07, cell: D2cell },
+  { t: hop1.t1 - 0.07, cell: B1cell },
+  { t: hop2.t1 - 0.07, cell: B2cell },
+  { t: hop3.t1 - 0.07, cell: B3cell },
+  { t: LAND1 - 0.07, cell: L1cell },
+  ...sprint.wool,
+  { t: LAND2 - 0.07, cell: L2cell },
+  { t: SEC_A - 0.07, cell: L3cell },
+];
+const woolGoneList = [
+  { t: KICK, cell: W0 },
+  { t: m2Hit.t, cell: sprintCells[4] }, // 炮炸在墙根，把他最后踩的那块掀了
+];
+/** 到本段为止放着的羊毛（故事秒）：W0 是起组 6-破墙追击 里放的 */
+export const woolSpans05 = woolSpans(key, stops, woolPlaced, woolGoneList, [{ cell: W0, from: -Infinity, until: Infinity }]);
+
+// ---------- 振动：照原版（承-走位.ts）。李樱落脚都在羊毛上不出声；他墙跑踩的是北墙面，出声。恼鬼死了只亮感测体（不是玩家），他砍恼鬼、踩恼鬼背算他弄的。
+// 第二声的警告冷却到故事 33.6；从那到第三声，连着北边尖啸体的四只感测体 [-876,-51,215]、[-875,-51,214]、[-875,-51,219]、[-868,-51,218] 一只都不能被玩家的动静震亮
+// （核对脚本拿方块数据按原版推过）：踩恼鬼背那一下挪到它们 8 格外；劈开的北边那半往东多飞 0.1 秒，炸在 [-875,-51,214] 8 格内（[-876,-51,215] 到尖啸体那条线被 [-872,-51,217] 的羊毛挡着）----------
 const vibSources: (Omit<VibSource, 'story'> & { t: number })[] = [
   { t: KICK, at: I, byPlayer: true, what: '黄叛踢进地里' },
   { t: STRIKE, at: contactBack, byPlayer: true, what: '黄叛挨抽' },
-  { t: FLY_END, at: up(H1, -0.6), byPlayer: true, what: '黄叛砸地' },
-  ...Array.from({ length: 7 }, (_, i) => FLY_END + 0.1 * (i + 1)).map((t) => ({ t, at: up(hpSlide.at(t), -0.6), byPlayer: true, what: '黄叛铲地' })),
-  { t: CRASH, at: g(-908.6, -50.3, 219.5), byPlayer: true, what: '黄叛撞墙' },
-  { t: BEAM, at: g(-908.6, -46.0, 219.5), byPlayer: true, what: '横梁塌' },
-  ...[3.2, 4.1, 5.0, 5.9, 6.8, 7.9].map((t) => ({ t, at: H3, byPlayer: true, what: '黄叛在碎块里挣' })),
-  ...liuPts.flatMap(([t0, t1]) => [t0 + 0.05, (t0 + t1) / 2, t1 - 0.03]).map((t) => ({ t, at: liuPos(t), byPlayer: true, what: '刘心忠走' })),
+  { t: FLY_END, at: up(H1, -0.6), byPlayer: true, what: '黄叛砸地', onBlock: true },
+  ...Array.from({ length: 7 }, (_, i) => FLY_END + 0.1 * (i + 1)).map((t) => ({ t, at: up(hpSlide.at(t), -0.6), byPlayer: true, what: '黄叛铲地', onBlock: true })),
+  // 撞墙、横梁塌：他自己、墙面到西边那两只感测体的线都被墙里的灰羊毛挡着，够得着的是碎掉的那几格（核对脚本拿方块数据推的）；埋在碎墙里挣也一样挡着，不记
+  { t: CRASH, at: cellMid([-908, -52, 219]), byPlayer: true, what: '黄叛撞碎墙脚' },
+  { t: BEAM, at: cellMid([-909, -46, 218]), byPlayer: true, what: '横梁塌' },
+  { t: KICK, at: cellMid([-874, -52, 220]), byPlayer: true, what: '踢碎的地砖' },
+  ...env.flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ t: st.t, at: st.at, byPlayer: true, what: '刘心忠走', onBlock: true })) : [])),
+  { t: SUMMON, at: liuPos(SUMMON), byPlayer: true, what: '刘心忠召恼鬼' },
+  ...vexSpawn.map((at) => ({ t: SUMMON, at, byPlayer: true, what: '恼鬼冒出来' })),
   { t: ROCKET, at: LIU4, byPlayer: true, what: '刘心忠炸自己' },
+  ...craterCells(LIU4).map((at) => ({ t: ROCKET, at, byPlayer: true, what: '刘心忠炸自己的坑' })),
   { t: THROW, at: liuPos(THROW), byPlayer: true, what: '刘心忠甩炮' },
+  ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: true, what: `李樱砍恼鬼${i}` })),
   ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: false, what: `恼鬼${i}死` })),
+  { t: STAMP, at: vexAt(3, STAMP).p, byPlayer: true, what: '李樱踩恼鬼背' },
+  ...[5.81, 5.88, 5.97, 6.05, 6.12].map((t) => ({ t, at: liPos(t), byPlayer: true, what: '李樱墙跑' })),
   { t: m2Hit.t, at: m2Hit.at, byPlayer: true, what: '炮撞矮墙' },
+  ...craterCells(m2Hit.at).map((at) => ({ t: m2Hit.t, at, byPlayer: true, what: '炮撞矮墙的坑' })),
   { t: m1Hit.t, at: m1Hit.at, byPlayer: true, what: '炮撞顶板' },
+  ...craterCells(m1Hit.at).map((at) => ({ t: m1Hit.t, at, byPlayer: true, what: '炮撞顶板的坑' })),
   ...halfBlasts.map((b, i) => ({ t: b.sec, at: b.at, byPlayer: true, what: `半个炮${i}炸` })),
 ];
-const vib = segmentVibrations(key, stops, vibSources, vibStart);
+/** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
+export const vibrationSources = vibSources;
+const vib = segmentVibrations(key, stops, vibSources, vibStart, woolAtOf(woolSpans05));
 /** 往下两段接着算振动 */
 export const vibState = vib.state;
 /** 第三声（故事秒）：6-第四声 那一声得在它 10 秒以后 */
@@ -620,20 +654,7 @@ export const beat: Beat = {
   breaks,
   pulses: vib.pulses,
   shrieks: vib.shrieks,
-  wool: [
-    { t: dodge.t1 - 0.07, cell: D1cell },
-    { t: around.t1 - 0.07, cell: D2cell },
-    { t: hop1.t1 - 0.07, cell: B1cell },
-    { t: hop2.t1 - 0.07, cell: B2cell },
-    { t: hop3.t1 - 0.07, cell: B3cell },
-    { t: LAND1 - 0.07, cell: L1cell },
-    ...sprint.wool,
-    { t: LAND2 - 0.07, cell: L2cell },
-    { t: SEC_A - 0.07, cell: L3cell },
-  ],
-  woolGone: [
-    { t: KICK, cell: W0 },
-    { t: m2Hit.t, cell: sprintCells[4] }, // 炮炸在墙根，把他最后踩的那块掀了
-  ],
+  wool: woolPlaced,
+  woolGone: woolGoneList,
   deaths: vexPlans.map((p, i) => ({ t: p.kill, at: up(vexAt(i, p.kill + 1).p, -0.4), width: 0.4, height: 0.8 })),
 };

@@ -13,7 +13,8 @@ import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
-import { groundBlend, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
+import { groundBlend, onWool, segmentVibrations, timedSpline, woolAtOf, woolSpans } from './承-走位.ts';
+import { craterCells } from './起-振动.ts';
 import { boundJoints, gaitAlong, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
@@ -529,23 +530,40 @@ const breaks: BreakDef[] = [
   // 炸自己起飞、两发对撞、第三发扎羊毛的坑由 explosion 打中自带
 ];
 
-// ---------- 振动（全在冷却里：只亮感测体） ----------
-const hpSteps = [0.25, 0.4, 0.55, 0.7, 0.85, 1.0, 1.15, 3.2, 3.7, 3.85, 4.0, 4.15, 4.3, 4.45, 4.6, 4.84, 5.1, 5.35, HP_POST];
+// ---------- 羊毛（李樱落脚垫的；黄叛冲过去撞飞、炮炸飞的） ----------
+const woolPlaced = [
+  { t: slipC1.t1 - 0.07, cell: C1cell },
+  { t: stepC2.t1 - 0.07, cell: C2cell },
+  { t: lunge1.t1 - 0.07, cell: lungeCells[0] },
+  { t: lunge2.t1 - 0.07, cell: lungeCells[1] },
+  { t: leapR.t1 - 0.07, cell: RcellLi },
+  ...zigs.map((s, i) => ({ t: s.t1 - 0.07, cell: Z[i] })),
+];
+const woolGoneList = [
+  ...smashCells.map((cell, i) => ({ t: smashAt[i], cell })),
+  { t: M3_HIT, cell: Z[4] },
+];
+/** 到本段为止放着的羊毛（故事秒） */
+export const woolSpans06 = woolSpans(key, stops, woolPlaced, woolGoneList, b5.woolSpans05);
+
+// ---------- 振动（照原版，承-走位.ts；全在第三声的冷却里：只亮感测体）：脚步、落地按 env 的逐步落脚，踩在羊毛上的不出 ----------
 const vibSources = [
   { t: BURST, at: H3, byPlayer: true, what: '黄叛炸出碎块' },
-  ...hpSteps.map((t) => ({ t, at: hpLoc(t), byPlayer: true, what: '黄叛跑、落' })),
+  ...env.flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ t: st.t, at: st.at, byPlayer: true, what: '脚步', onBlock: true })) : e.kind === 'landing' ? [{ t: e.t, at: e.at, byPlayer: true, what: '落地', onBlock: true }] : [])),
   ...arrowPlans.map((p) => ({ t: p.release, at: p.from, byPlayer: true, what: '黄叛放箭' })),
   ...arrowPlans.filter((p) => p.after === 'stick').map((p) => ({ t: p.arrive, at: p.to, byPlayer: true, what: '箭扎地' })),
   ...arrowPlans.filter((p) => p.after !== 'stick').map((p) => ({ t: p.arrive + 0.4, at: add3(p.to, scale3(norm3(p.outDir!), 3)), byPlayer: true, what: '断箭落地' })),
-  { t: liuLanded, at: LIU_R0, byPlayer: true, what: '刘心忠落进场子' },
-  ...[1.35, 1.55, 1.75].map((t) => ({ t, at: liuPos(t), byPlayer: true, what: '刘心忠挪步' })),
   { t: ROCKET2, at: LIU_CAST, byPlayer: true, what: '刘心忠炸自己' },
+  ...craterCells(LIU_CAST).map((at) => ({ t: ROCKET2, at, byPlayer: true, what: '刘心忠炸自己的坑' })),
   ...pairBlasts.map((b) => ({ t: b.sec, at: b.at, byPlayer: true, what: '两发对撞' })),
-  { t: LIU_LAND, at: LIU_PLANT, byPlayer: true, what: '刘心忠落在感测体旁' },
+  { t: LIU_LAND, at: LIU_PLANT, byPlayer: true, what: '刘心忠落在感测体旁', onBlock: true },
   { t: M3_THROW, at: liuStaffTip(M3_THROW), byPlayer: true, what: '刘心忠甩炮' },
   { t: m3Blast.sec, at: m3Blast.at, byPlayer: true, what: '炮炸' },
+  ...craterCells(m3Blast.at).map((at) => ({ t: m3Blast.sec, at, byPlayer: true, what: '炮炸的坑' })),
 ];
-const vib = segmentVibrations(key, stops, vibSources, b5.vibState);
+/** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
+export const vibrationSources = vibSources;
+const vib = segmentVibrations(key, stops, vibSources, b5.vibState, woolAtOf(woolSpans06));
 export const vibState = vib.state;
 if (vib.shriekStories.length) throw new Error(`6-迫击炮：整段在冷却里，不该叫，算出来 ${JSON.stringify(vib.shriekStories)}`);
 if (liuPos(SEC) !== LIU_PLANT) throw new Error('6-迫击炮：刘心忠段尾得站在感测体旁');
@@ -621,16 +639,6 @@ export const beat: Beat = {
   breaks,
   pulses: vib.pulses,
   shrieks: vib.shrieks,
-  wool: [
-    { t: slipC1.t1 - 0.07, cell: C1cell },
-    { t: stepC2.t1 - 0.07, cell: C2cell },
-    { t: lunge1.t1 - 0.07, cell: lungeCells[0] },
-    { t: lunge2.t1 - 0.07, cell: lungeCells[1] },
-    { t: leapR.t1 - 0.07, cell: RcellLi },
-    ...zigs.map((s, i) => ({ t: s.t1 - 0.07, cell: Z[i] })),
-  ],
-  woolGone: [
-    ...smashCells.map((cell, i) => ({ t: smashAt[i], cell })),
-    { t: M3_HIT, cell: Z[4] },
-  ],
+  wool: woolPlaced,
+  woolGone: woolGoneList,
 };
