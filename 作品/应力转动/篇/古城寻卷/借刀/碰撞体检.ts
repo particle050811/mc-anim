@@ -70,7 +70,8 @@ export const figureActor = (who: keyof typeof figures, pose: FigurePose, standin
 const WARDEN_MODEL = (wardenRaw as unknown as { models: { 监守者: EntityModelData } }).models.监守者;
 const wardenPartNames: Record<string, string> = { head: '头', body: '身子', right_arm: '右臂', left_arm: '左臂', right_leg: '右腿', left_leg: '左腿' };
 const wardenActor = (w: WardenState, standing: boolean, noClip: boolean): AuditActor => {
-  const pose = wardenPose({ sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks });
+  // 新动作（疾冲前压、横扫、拉拳这些）的姿势层、原版动画放大倍数一起算进去，同画面的 <Warden>
+  const pose = wardenPose({ sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks, layer: w.layer, animGain: w.animGain });
   const root = T(w.p[0], w.p[1], w.p[2])
     .multiply(euler(0, 0, w.yaw * deg, 'XYZ'))
     .multiply(euler((w.lean ?? 0) * deg, 0, 0, 'XYZ'))
