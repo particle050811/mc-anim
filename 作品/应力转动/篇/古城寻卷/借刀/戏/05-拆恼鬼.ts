@@ -592,7 +592,7 @@ const woolPlaced = [
   { t: SEC_A - 0.07, cell: L3cell },
 ];
 const woolGoneList = [
-  { t: KICK, cell: W0 },
+  { t: KICK - fr(0.5), cell: W0 }, // 错开半帧：KICK 正落整帧，那一帧 PlacedWool 不画了、碎块还没出来，空一帧（同 7-监守者钻出）
   { t: m2Hit.t, cell: sprintCells[4] }, // 炮炸在墙根，把他最后踩的那块掀了
 ];
 /** 到本段为止放着的羊毛（故事秒）：W0 是起组 6-破墙追击 里放的 */

@@ -637,7 +637,7 @@ const woolPlaced = [
 ];
 const woolGoneList = [
   ...smashCells.map((cell, i) => ({ t: smashAt[i], cell })),
-  { t: M3_HIT, cell: Z[4] },
+  { t: M3_HIT - fr(0.5), cell: Z[4] }, // 错开半帧：M3_HIT 正落整帧，那一帧 PlacedWool 不画了、碎块还没出来，空一帧（同 7-监守者钻出）
 ];
 /** 到本段为止放着的羊毛（故事秒） */
 export const woolSpans06 = woolSpans(key, stops, woolPlaced, woolGoneList, b5.woolSpans05);
