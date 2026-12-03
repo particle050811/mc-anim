@@ -34,12 +34,15 @@ export type WindArrowOptions = {
   fanSize?: number;
   /** 箭自转（度/秒），默认 1260（60 帧时一帧 21°，四片箭羽看得出往一个方向转） */
   arrowSpinDegPerSec?: number;
-  /** 地面高度（场景 z）：箭离地 1.6 格以内时一路溅火花、扬尘 */
+  /** 地面高度（场景 z）：箭离地 2 格以内时一路溅火花、扬尘 */
   groundZ?: number;
   /** 沿路撒尘土、幽匿粒子的那一截（离放箭点的距离，格），不给不撒 */
   dustSpan?: readonly [number, number];
   /** 贴地火花只算这一截（离放箭点的距离），默认整条 */
   sparkSpan?: readonly [number, number];
+  /** 画不画飞行那一截（螺旋风痕、尾迹、风套、贴地火花扬尘、沿路粒子、箭身的光、空气管子），默认画。
+   *  箭由别处画、路线按直线算不准（半路被刀弹开）时关掉：只画到放箭的气流锥、风柱为止 */
+  flight?: boolean;
   seed?: number;
 };
 
@@ -69,6 +72,7 @@ export type WindArrowPlan = {
   groundZ?: number;
   dustSpan?: readonly [number, number];
   sparkSpan?: readonly [number, number];
+  flight: boolean;
 };
 
 /** 扇叶满速（度/秒）：一秒 40 圈，60 帧一帧 240°，早就糊成盘 */
@@ -108,6 +112,7 @@ export const windArrowPlan = (o: WindArrowOptions): WindArrowPlan => {
     groundZ: o.groundZ,
     dustSpan: o.dustSpan,
     sparkSpan: o.sparkSpan,
+    flight: o.flight ?? true,
   };
 };
 
@@ -212,7 +217,8 @@ const intakePos = (p: WindArrowPlan, k: number, q: number): V3 => {
   const s = fanScale(p);
   const theta = (lerp(40, 115, rnd(p.seed, k, 4)) * Math.PI) / 180; // 离「正后方」的角
   const phi = rnd(p.seed, k, 5) * Math.PI * 2;
-  const r0 = s * lerp(0.6, 1.8, rnd(p.seed, k, 6) ** 0.7);
+  // 从 1～3 个风扇那么远的地方吸进来（再远镜头离风扇一两格时就落在镜头跟前，一道道白条横过画面）
+  const r0 = s * lerp(0.3, 0.9, rnd(p.seed, k, 6) ** 0.7);
   const axial = -Math.cos(theta) * r0;
   const radial = Math.sin(theta) * r0;
   const sink = v.add(p.intake, across(p, rnd(p.seed, k, 7) * Math.PI * 2, 0.05 * s * rnd(p.seed, k, 8)));
@@ -254,7 +260,7 @@ const intakeGlows = (p: WindArrowPlan, sec: number, vis: number): GlowItem[] => 
   return out;
 };
 
-// 压缩：放箭前 0.42 秒起，三圈光环从 0.55 格缩到出风口那么大、越缩越亮，出风口中心一团光越来越亮
+// 压缩：放箭前 0.42 秒起，三圈光环从比出风口略小缩到三分之一、越缩越亮，出风口中心一团光越来越亮
 const chargeGlows = (p: WindArrowPlan, sec: number, fan: WindFanState): GlowItem[] => {
   if (fan.charge <= 0) return [];
   const s = fanScale(p);
@@ -337,7 +343,7 @@ const SPIRAL = { pitch: 1.1, fadeSec: 0.14, strands: 3 };
 const TRAIL_SEC = 0.07;
 const SHEATH_RATE = 700;
 const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
-  if (sec < p.release) return [];
+  if (!p.flight || sec < p.release) return [];
   const out: GlowItem[] = [];
   const d = arrowDist(p, sec);
   const flying = sec < p.hitSec;
@@ -418,7 +424,7 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   return out;
 };
 
-// 贴地火花：箭离地不到 1.6 格时，风压在地面上擦出金色火花（照原片 6:46～6:47 箭贴地飞一路溅火花），一颗一个出生槽，落地弹一下
+// 贴地火花：箭离地不到 2 格时，风压在地面上擦出金色火花（照原片 6:46～6:47 箭贴地飞一路溅火花），一颗一个出生槽，落地弹一下
 const SPARK_BIN = 0.25;
 const SPARK_H = 2.0;
 const GRAVITY = 9.8;
@@ -456,7 +462,7 @@ const sparkPos = (s: GroundSpark, groundZ: number, tau: number): V3 => {
   return [bx + s.vel[0] * slow * hor(t2), by + s.vel[1] * slow * hor(t2), zz];
 };
 const sparkGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
-  if (p.groundZ === undefined || sec < p.release) return [];
+  if (!p.flight || p.groundZ === undefined || sec < p.release) return [];
   const out: GlowItem[] = [];
   const d = arrowDist(p, sec);
   const [lo, hi] = p.sparkSpan ?? [0, p.flightDist];
@@ -494,7 +500,7 @@ const moteAt = (p: WindArrowPlan, k: number, sub: number): Mote => {
 };
 export type DustMote = { p: V3; half: number; alpha: number; color: Rgb };
 const motesNow = (p: WindArrowPlan, sec: number): { m: Mote; pos: V3; fade: number }[] => {
-  if (!p.dustSpan) return [];
+  if (!p.dustSpan || !p.flight) return [];
   const out: { m: Mote; pos: V3; fade: number }[] = [];
   const [lo, hi] = p.dustSpan;
   for (let k = Math.floor(lo / MOTE_BIN); k <= Math.ceil(hi / MOTE_BIN); k++) {
@@ -558,7 +564,7 @@ export const windArrowPuffs = (p: WindArrowPlan, sec: number): SoftPuff[] => {
     }
   }
   // 贴地扬尘：每 0.5 格一团，箭过时从地上扬起、往前带一点、慢慢长大散掉
-  if (p.groundZ !== undefined && tau >= 0) {
+  if (p.flight && p.groundZ !== undefined && tau >= 0) {
     const d = arrowDist(p, sec);
     const bin = 0.5;
     const [lo, hi] = p.sparkSpan ?? [0, p.flightDist];
@@ -591,9 +597,8 @@ export const windArrowShocks = (p: WindArrowPlan): Shock[] => {
   ];
 };
 /** 箭身后的空气管子（跟着箭跑、0.15 秒恢复） */
-export const windArrowTubes = (p: WindArrowPlan): ShockTube[] => [
-  { from: p.arrowStart, to: along(p, p.arrowStart, p.flightDist), startSec: p.release, speed: p.arrowSpeed, halfWidth: 0.35, strength: 0.7, decaySec: 0.15, chroma: 0.1 },
-];
+export const windArrowTubes = (p: WindArrowPlan): ShockTube[] =>
+  p.flight ? [{ from: p.arrowStart, to: along(p, p.arrowStart, p.flightDist), startSec: p.release, speed: p.arrowSpeed, halfWidth: 0.35, strength: 0.7, decaySec: 0.15, chroma: 0.1 }] : [];
 
 /** 这一刻的动态光（交给 FxLightPool）：蓄力时出风口的青光、放箭的闪光、飞行中箭身的暖光、贴地时火花那一片 */
 export const windArrowLights = (p: WindArrowPlan, sec: number): FxLight[] => {
@@ -603,7 +608,7 @@ export const windArrowLights = (p: WindArrowPlan, sec: number): FxLight[] => {
   const front = along(p, p.outlet, 0.5);
   if (fan.charge > 0) out.push({ at: front, color: '#bfefff', intensity: (1 + 6 * fan.charge ** 2) * fan.visible, distance: 4 });
   if (fan.flash > 0) out.push({ at: along(p, p.outlet, 0.7), color: '#e8fbff', intensity: 8 * fan.flash, distance: 6 });
-  const arrow = windArrowAt(p, sec);
+  const arrow = p.flight ? windArrowAt(p, sec) : undefined;
   if (arrow) {
     out.push({ at: along(p, arrow.p, -1.2), color: '#fff0c8', intensity: 4, distance: 7 });
     if (p.groundZ !== undefined) {

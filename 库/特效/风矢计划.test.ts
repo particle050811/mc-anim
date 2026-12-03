@@ -1,9 +1,9 @@
 // 风矢：同一刻算两遍一样；任意时刻往后挪一点点，每片光的位置走得不比风快（不快放、不每帧重新随机），亮度不跳；风比箭快（放箭后风线跑在箭尖前面、风套从箭身边超过去）；
-// 扇叶转角连续、越转越快、满速糊成盘；放箭前、打中后不画飞的箭；打中事件落在打中点；贴地时出火花、离地高了不出。
+// 扇叶转角连续、越转越快、满速糊成盘；放箭前、打中后不画飞的箭；打中事件落在打中点；贴地时出火花、离地高了不出；关掉飞行那一截时只画到放箭。
 import { describe, expect, it } from 'vitest';
 import type { V3 } from '../../engine/core/坐标.ts';
 import { homingVec as v } from './追踪弹道.ts';
-import { FAN_MAX_DEG_PER_SEC, windArrowAt, windArrowGlows, windArrowImpact, windArrowPlan, windArrowPuffs, windArrowSlots, windFanAt, type WindArrowPlan } from './风矢计划.ts';
+import { FAN_MAX_DEG_PER_SEC, windArrowAt, windArrowDust, windArrowGlows, windArrowImpact, windArrowLights, windArrowPlan, windArrowPuffs, windArrowSlots, windArrowTubes, windFanAt, type WindArrowPlan } from './风矢计划.ts';
 
 const tip: V3 = [0, 0, 0.6];
 const plan = windArrowPlan({ tip, hitAt: [120, 0, 0.6], spinStart: 1, release: 2.2, groundZ: 0, dustSpan: [0, 30], seed: 5 });
@@ -112,5 +112,18 @@ describe('风矢', () => {
       const n = later.find((x) => x.k === m.k);
       if (n) expect(v.len(v.sub(n.p, plan.intake))).toBeLessThan(v.len(v.sub(m.p, plan.intake)) + 1e-9);
     }
+  });
+
+  it('关掉飞行那一截：放箭的气流锥照画，箭飞出 30 格以后路上什么都不画、没有空气管子和箭身的光', () => {
+    const off = windArrowPlan({ tip, hitAt: [120, 0, 0.6], spinStart: 1, release: 2.2, groundZ: 0, dustSpan: [0, 30], flight: false, seed: 5 });
+    expect(windArrowGlows(off, off.release + 0.02).length).toBeGreaterThan(20);
+    const far = (p: WindArrowPlan, t: number) => windArrowGlows(p, t).filter((g) => g.a[0] > 100).length;
+    expect(far(plan, plan.release + 0.36)).toBeGreaterThan(10);
+    expect(far(off, off.release + 0.36)).toBe(0);
+    expect(windArrowGlows(off, off.release + 0.7)).toHaveLength(0);
+    expect(windArrowDust(off, off.release + 0.1)).toHaveLength(0);
+    expect(windArrowPuffs(off, off.release + 0.2).every((q) => q.p[0] < 5)).toBe(true);
+    expect(windArrowTubes(off)).toHaveLength(0);
+    expect(windArrowLights(off, off.release + 0.2)).toHaveLength(0);
   });
 });
