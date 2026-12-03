@@ -7,7 +7,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { checkAspect } from '@engine/段/核对段.ts';
 import { CheckLabel } from '@engine/段/核对画面.tsx';
 import { useCurrentSec } from '@engine/段/时间.tsx';
-import { smoothstep } from '@engine/core/数学.ts';
+import { deg, smoothstep } from '@engine/core/数学.ts';
 import { runPoseAt } from '@库/角色/跑步.ts';
 import { bowTextureFor } from '@库/物品/弓.tsx';
 import { FxLightPool } from '@库/特效/动态光.tsx';
@@ -28,8 +28,6 @@ import { storyOf, timeline, type View } from './视图.ts';
 const volleyBooms = homingMortarExplosions(homingMortarBlasts(volley), GROUND);
 const dodgeBooms = homingMortarExplosions(homingMortarBlasts(dodgeVolley), GROUND);
 const cutBooms = homingMortarExplosions(homingMortarBlasts([cutPath], [cut]), GROUND);
-
-const deg = (r: number) => (r * 180) / Math.PI;
 
 /** 黄叛：放箭前拉满（弓拉2），放箭后弓回原样、手还举着 */
 const Archer: React.FC<{ plan: WindArrowPlan; sec: number }> = ({ plan, sec }) => {

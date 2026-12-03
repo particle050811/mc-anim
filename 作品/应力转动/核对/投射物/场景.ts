@@ -1,6 +1,6 @@
 // 投射物核对的几出戏（纯模块，视图.ts、画面.tsx 都读）：都摆在古城4x 的场子北半边（游戏 z 212～226 那一片地面平、到洞顶 20 格都空着，见 anim world slice）。
 // 风矢：黄叛站在场子西头往东射，胸口高横穿 55 格（风矢一）；同一个人往前下方射腿，离地越飞越低、一路擦出火花（风矢二，照原片 6:46～6:47 箭贴地飞）。
-// 追踪迫击炮：刘心忠在东头，李樱在西头往南跑；五发齐射追她（齐射）；三发追她、她最后一刻往回闪（擦过）；一发正对她、她一刀劈开（劈开）。
+// 追踪迫击炮：刘心忠在东头，李樱在西头往南跑；五发齐射追他（齐射）；两发从两边包他、他最后一刻往回闪（擦过）；一发正对他、他一刀劈开（劈开）。
 // 坐标：场景坐标（G4 换算，Z 朝上）；时间：剧情秒（各视图的钟换过来）。
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../地点/古城4x/古城4x坐标.ts';
@@ -30,7 +30,7 @@ export const volleyTimes = { launch: 0.5 };
 const tuning = { speed: 50, groundZ: GROUND } as const;
 export const volley = homingVolley({ from: staffTip, launchSec: volleyTimes.launch, target: (t) => chest(runnerFeet(t)), count: 5, fanDeg: 160, spreadDeg: 34, seed: 7, ...tuning });
 
-// 擦过：两发从左右两边包过来、几乎同时到；先按不闪算出打中的时刻，她在那之前 0.08 秒往回（+y）闪 3.5 格（0.12 秒），两发擦过去、失锁、拐不回来、扎到地上炸
+// 擦过：两发从左右两边包过来、几乎同时到；先按不闪算出打中的时刻，他在那之前 0.08 秒往回（+y）闪 3.5 格（0.12 秒），两发擦过去、失锁、拐不回来、扎到地上炸
 const dodgeShots = { from: staffTip, launchSec: volleyTimes.launch, count: 2, spreadDeg: 30, fanDeg: 180, intervalSec: 0.01, speedJitter: 0.005, seed: 11, ...tuning };
 const dodgeProbe = homingVolley({ ...dodgeShots, target: (t) => chest(runnerFeet(t)) });
 export const dodgeStart = Math.min(...dodgeProbe.map((p) => p.end.sec)) - 0.08;
@@ -41,7 +41,7 @@ export const dodgeFeet = (t: number): V3 => {
 };
 export const dodgeVolley = homingVolley({ ...dodgeShots, target: (t) => chest(dodgeFeet(t)) });
 
-// 劈开：她站着，一发正对她来；离她胸口 2 格时一刀从右上往左下劈，两半被刀推开、往她两边飞过去
+// 劈开：他站着，一发正对他来；离他胸口 2 格时一刀从右上往左下劈，两半被刀推开、往他两边飞过去
 export const cutterFeet = G4(-880, -51, 216);
 export const cutterYaw = -90;
 const cutTarget: TargetFn = () => chest(cutterFeet);
