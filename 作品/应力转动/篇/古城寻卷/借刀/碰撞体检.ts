@@ -41,8 +41,9 @@ const placed = (m: THREE.Matrix4, [x0, y0, z0, x1, y1, z1]: readonly number[]): 
 // 李樱：库/角色/李樱.tsx（身高 1.875，有小腿）；黄叛、刘心忠：作品/应力转动/角色/追兵.tsx（黄叛 1.875，刘心忠 1.95、村民头 10 高、长袍 6 厚；两人的腿是整根）
 type FigureSpec = { height: number; headH: number; torsoD: number; shins: boolean };
 const figures = { '李樱': { height: 1.875, headH: 8, torsoD: 4, shins: true }, '黄叛': { height: 1.875, headH: 8, torsoD: 4, shins: false }, '刘心忠': { height: liuHeight, headH: 10, torsoD: 6, shins: false } } satisfies Record<string, FigureSpec>;
-const figureActor = (who: keyof typeof figures, pose: FigurePose, standing: boolean): AuditActor => {
-  const spec: FigureSpec = figures[who];
+// shins：两人画成弯膝（追兵.tsx 的 jointed）时给 true，腿按大腿小腿两节算
+export const figureActor = (who: keyof typeof figures, pose: FigurePose, standing: boolean, o: { shins?: boolean } = {}): AuditActor => {
+  const spec: FigureSpec = { ...figures[who], ...(o.shins !== undefined ? { shins: o.shins } : {}) };
   const hip = hipMatrix(pose, spec.height);
   const chest = hip.clone().multiply(euler(0, 0, (pose.twist ?? 0) * deg, 'XYZ'));
   const head = chest.clone().multiply(T(0, 0, 24)).multiply(euler(pose.headPitch * deg, 0, pose.headYaw * deg, 'ZXY'));

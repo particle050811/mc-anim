@@ -48,6 +48,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '核对-打击反馈', 章: '核对' },
   { key: '核对-投射物', 章: '核对' },
   { key: '核对-监守者动作', 章: '核对' },
+  { key: '核对-人物动作', 章: '核对' },
 ];
 
 /** 求解缓存的入口（名 → 相对本目录的模块）：打包时按它们的依赖闭包算代码层指纹（pipeline/指纹/求解指纹.ts、engine/core/求解缓存.ts） */
