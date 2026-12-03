@@ -525,7 +525,7 @@ const env: EnvDef[] = [
   { kind: 'landing', t: HP_POST, at: HP_POST_FEET, strength: 0.6, seed: 625 },
 ];
 const breaks: BreakDef[] = [
-  { t: BURST, kind: 'sphere', center: g(-908.6, -50.2, 219.5), radius: 1.3, push: [1, 0, 0.4], seed: 601, smoke: 0.1, maxDebris: 6 },
+  { t: BURST, kind: 'sphere', center: g(-908.6, -50.2, 219.5), radius: 1.3, push: [1, 0, 0.4], seed: 601, maxDebris: 6 },
   // 炸自己起飞、两发对撞、第三发扎羊毛的坑由 explosion 打中自带
 ];
 

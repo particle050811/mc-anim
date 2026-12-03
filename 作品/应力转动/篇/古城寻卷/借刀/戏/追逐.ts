@@ -171,12 +171,12 @@ export const crashVibrations: { t: number; at: V3 }[] = crashes.flatMap((c) => {
 export const chaseBreaks: BreakDef[] = [
   // 落在广场砸碎一圈地砖不冒烟（脚底那格留着）。圈往西北偏：落点东边、南边那几格离感测体 (−702, −51, 219) 在 8 格内（按格算），
   //   它连着城心东边的尖啸体 (−699, −50, 223)，碎一格（BLOCK_DESTROY）就抢在撞墙以前叫第二声
-  ...([[-1.3, 0], [0, 1.3], [-1.5, -0.8], [0.9, 1.0]] as const).map(([dx, dy], i) => ({ t: hpLeap1.t1, kind: 'sphere' as const, center: [plazaLand[0] + dx, plazaLand[1] + dy, plazaLand[2] - 0.3] as V3, radius: 0.65, seed: 26 + i, smoke: 0, maxDebris: 3 })),
+  ...([[-1.3, 0], [0, 1.3], [-1.5, -0.8], [0.9, 1.0]] as const).map(([dx, dy], i) => ({ t: hpLeap1.t1, kind: 'sphere' as const, center: [plazaLand[0] + dx, plazaLand[1] + dy, plazaLand[2] - 0.3] as V3, radius: 0.65, seed: 26 + i, maxDebris: 3 })),
   // chargeBreaks 把整条胶囊往前挪了 radius + 0.5 + 一帧的路：路线得从撞上以前 PRE 米起，不然墙面头一层（台阶、墙皮）落在胶囊起点后面，永远不碎
   ...crashes.map((c) => {
     const a = c.leg.at(c.leg.t0), b = c.leg.at(c.leg.t1), d = dirOf(c.leg);
     const from: V3 = [a[0] - d[0] * PRE, a[1] - d[1] * PRE, a[2]];
-    return charge({ from, to: b, t0: c.leg.t0 - PRE / c.v0, t1: c.leg.t1, radius: c.radius, height: 2.2 + (c.up ?? 0) }, { seed: c.seed, push: d, smoke: 0.5, maxDebris: 14 });
+    return charge({ from, to: b, t0: c.leg.t0 - PRE / c.v0, t1: c.leg.t1, radius: c.radius, height: 2.2 + (c.up ?? 0) }, { seed: c.seed, push: d, maxDebris: 14 });
   }).flat(),
 ];
 /**

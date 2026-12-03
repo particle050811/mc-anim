@@ -448,8 +448,8 @@ export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 const slideFoot = (side: number) => ({ from: add3(clashLi, [0, side, -0.5]), to: add3(slideStop, [1.1, side, -0.5]) });
 const breaks: BreakDef[] = [
   // 往北再多碎一条（中线北边一格）：疾冲甩到身侧的那只胳膊离中线 2.5 格
-  ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.15], smoke: 0.7, maxDebris: 70 }, [-1.0]),
-  ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.16, radius: 0.42, height: 0.7, seed: 1203 + i, smoke: 0.5, maxDebris: 8 })),
+  ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.15], maxDebris: 70 }, [-1.0]),
+  ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.16, radius: 0.42, height: 0.7, seed: 1203 + i, maxDebris: 8 })),
 ];
 // 环境（声音也按它配）：他跳下高墙、翻过它两次重落地；它疾冲每一步压个带裂纹的浅坑（拱墙里那几步不压）、两次小跳转身落地；三个人跑的每一步。
 // 撞墙不记 wall：它的尘往前喷，正好糊在「破墙」那一镜的镜头上

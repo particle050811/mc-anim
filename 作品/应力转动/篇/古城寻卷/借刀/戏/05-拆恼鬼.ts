@@ -521,11 +521,11 @@ const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
 const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
   // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
-  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 625, smoke: 0.05, maxDebris: 3 },
+  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 625, maxDebris: 3 },
   // 仰面铲出去的沟：贴着地皮一格深
-  { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.0), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502, smoke: 0.8 },
-  { t: CRASH, kind: 'sphere', center: g(-908.7, -50.4, 219.5), radius: 1.5, seed: 503, smoke: 0.15 },
-  { t: BEAM, kind: 'sphere', center: g(-908.5, -45.5, 219.5), radius: 1.3, seed: 504, smoke: 0.15 }, // 横梁塌下来盖住他
+  { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.0), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502 },
+  { t: CRASH, kind: 'sphere', center: g(-908.7, -50.4, 219.5), radius: 1.5, seed: 503 },
+  { t: BEAM, kind: 'sphere', center: g(-908.5, -45.5, 219.5), radius: 1.3, seed: 504 }, // 横梁塌下来盖住他
   // 三发炮、两半、炸自己起飞那一下的坑由 explosion 打中自带（打击.ts → 爆炸计划.ts），这里不再给
 ];
 

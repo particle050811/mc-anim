@@ -92,7 +92,7 @@ const toA = (b: BreakDef): BreakDef => ('t1' in b ? { ...b, t: A(b.t), t1: A(b.t
 // 飞扑踹穿北墙南沿：抛物线上 0.04～0.38 秒那一截（擦着墙沿的是 0.23～0.32 秒，路线照 chargeBreaks 的前挪往前多给一截）
 const diveFrom = hpDive.at(hpTimes.takeoff + 0.04), diveTo = hpDive.at(hpTimes.takeoff + 0.38);
 // 胶囊底压到脚底下 0.2 格：抛物线在墙沿上方已经比墙顶低 0.1 格，墙沿那层顶板、女墙都得踹碎
-const diveBreak = charge({ from: add3(diveFrom, [0, 0, -0.4]), to: add3(diveTo, [0, 0, -0.4]), t0: A(hpTimes.takeoff + 0.04), t1: A(hpTimes.takeoff + 0.38), radius: 0.85, height: 2.6 }, { seed: 49, push: norm3(sub3(diveTo, diveFrom)), smoke: 0.4, maxDebris: 8 });
+const diveBreak = charge({ from: add3(diveFrom, [0, 0, -0.4]), to: add3(diveTo, [0, 0, -0.4]), t0: A(hpTimes.takeoff + 0.04), t1: A(hpTimes.takeoff + 0.38), radius: 0.85, height: 2.6 }, { seed: 49, push: norm3(sub3(diveTo, diveFrom)), maxDebris: 8 });
 // 感测体：追逐.ts 按原版算的一路（撞石柱、落高台、落墙顶、撞拱门碎的格，刘心忠的炮炸、落地），挪到本段动作秒；都在第二声的 10 秒警告冷却里，尖啸体不叫
 const pulses: PulseDef[] = chasePulses.filter((p) => p.t >= A3END).map((p) => ({ ...p, t: A(p.t) }));
 // 环境交互：追逐.ts 的撞墙、落地、踩地挪到本段动作秒；飞扑起跳那一蹬把墙顶蹬裂
@@ -180,7 +180,7 @@ export const beat: Beat = {
     ...chaseBreaks.filter((b) => b.t >= A3END).map(toA),
     ...diveBreak,
     // 墙沿上那一格女墙 (−865, −45, 213) 正在踹出去的那条腿前面（开路胶囊边上按格抖，它恰好留下来），单独踹碎
-    { t: A(hpTimes.takeoff + 0.24), kind: 'sphere', center: cellMid([-865, -45, 213]), radius: 0.6, push: norm3(sub3(diveTo, diveFrom)), seed: 50, smoke: 0.3, maxDebris: 3 },
+    { t: A(hpTimes.takeoff + 0.24), kind: 'sphere', center: cellMid([-865, -45, 213]), radius: 0.6, push: norm3(sub3(diveTo, diveFrom)), seed: 50, maxDebris: 3 },
   ],
   pulses,
   env,

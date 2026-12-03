@@ -31,8 +31,8 @@ const wallWorld = (): BreakWorld => {
 
 describe('强者冲撞开路', () => {
   it('胶囊顺着走的方向往前挪 radius + 0.5 格再提前一帧，抬到身子中心', () => {
-    const b = chargeBreaks({ from: [0, 0, 0], to: [10, 0, 0], t0: 1, t1: 2, radius: 0.5, height: 1.8 }, { seed: 7, smoke: 0.5 });
-    expect(b).toMatchObject({ t: 1, t1: 2, kind: 'capsule', radius: 0.5, height: 1.8, seed: 7, smoke: 0.5 });
+    const b = chargeBreaks({ from: [0, 0, 0], to: [10, 0, 0], t0: 1, t1: 2, radius: 0.5, height: 1.8 }, { seed: 7, maxDebris: 5 });
+    expect(b).toMatchObject({ t: 1, t1: 2, kind: 'capsule', radius: 0.5, height: 1.8, seed: 7, maxDebris: 5 });
     expect(b.from[0]).toBeCloseTo(1 + 10 / 60);
     expect(b.to[0]).toBeCloseTo(11 + 10 / 60);
     expect(b.from[2]).toBeCloseTo(0.9);

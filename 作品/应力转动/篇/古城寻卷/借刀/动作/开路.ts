@@ -8,7 +8,7 @@ import type { BreakDef } from '../戏/类型.ts';
 
 /** 脚底从 from 匀速走到 to（场景坐标，动作秒 t0 → t1）；身子截面宽 2·radius、高 height（监守者 0.45～0.6、2.9，人 0.3～0.4、1.8） */
 export type ChargeRoute = { from: V3; to: V3; t0: number; t1: number; radius: number; height: number };
-export type ChargeLook = { seed: number; push?: V3; smoke?: number; maxDebris?: number; /** 比前沿碰上再早碎多少秒（默认一帧 1/60，免得身子先插进墙一帧） */ leadSec?: number };
+export type ChargeLook = { seed: number; push?: V3; maxDebris?: number; /** 比前沿碰上再早碎多少秒（默认一帧 1/60，免得身子先插进墙一帧） */ leadSec?: number };
 
 export const chargeBreaks = (route: ChargeRoute, look: ChargeLook): Extract<BreakDef, { kind: 'capsule' }> => {
   const len = dist3(route.from, route.to);
@@ -27,7 +27,6 @@ export const chargeBreaks = (route: ChargeRoute, look: ChargeLook): Extract<Brea
     height: route.height,
     seed: look.seed,
     ...(look.push ? { push: look.push } : {}),
-    ...(look.smoke !== undefined ? { smoke: look.smoke } : {}),
     ...(look.maxDebris !== undefined ? { maxDebris: look.maxDebris } : {}),
   };
 };

@@ -450,15 +450,15 @@ const hits: HitEvent[] = [
 ];
 const breaks: BreakDef[] = [
   // 落地右脚正踩在 (−853, −51, 219) 那只感测体上：一脚踩碎
-  { t: landEv.sec, kind: 'sphere', center: G4(-852.5, -50.5, 219.5), radius: 0.55, seed: 1001, smoke: 0.4, maxDebris: 10 },
+  { t: landEv.sec, kind: 'sphere', center: G4(-852.5, -50.5, 219.5), radius: 0.55, seed: 1001, maxDebris: 10 },
   // 肩头撞上断墙那一下整截崩开（断墙 x −861～−859、z 221～222、两格高；冲撞胶囊擦着它西南角过去，碎不干净）
-  { t: ramEv.sec, kind: 'sphere', center: G4(-860.0, -50.5, 221.6), radius: 1.7, seed: 1014, smoke: 0.8, maxDebris: 30 },
+  { t: ramEv.sec, kind: 'sphere', center: G4(-860.0, -50.5, 221.6), radius: 1.7, seed: 1014, maxDebris: 30 },
   // 一路撞过去：断墙、脚下凸起的幽匿块、它跟前那只催发体（肩撞时上身压低、往前探，胶囊多提前 0.04 秒）
-  chargeBreaks({ ...chargeRoute, radius: 1.25, height: 3.4 }, { seed: 1002, smoke: 0.9, maxDebris: 40, leadSec: 0.06 }),
-  chargeBreaks({ ...chargeRoute, radius: 1.9, height: 1.6 }, { seed: 1012, smoke: 0.5, maxDebris: 24, leadSec: 0.04 }),
+  chargeBreaks({ ...chargeRoute, radius: 1.25, height: 3.4 }, { seed: 1002, maxDebris: 40, leadSec: 0.06 }),
+  chargeBreaks({ ...chargeRoute, radius: 1.9, height: 1.6 }, { seed: 1012, maxDebris: 24, leadSec: 0.04 }),
   // 刘心忠翻滚着撞断亭子的柱子、滑过去铲掉感测体、撞断另一根柱子的根
-  chargeBreaks(kbRoute(8.0, KB_LAND, 0.5, 1.6), { seed: 1003, smoke: 0.8, maxDebris: 26 }),
-  chargeBreaks(kbRoute(KB_LAND, 16.3, 0.8, 2.4), { seed: 1013, smoke: 0.6, maxDebris: 18, leadSec: 0.08 }), // 头朝前趴着滑，头在脚前 1.2 米；胶囊放大，边缘按格抖也碎得到柱子 −49 那格
+  chargeBreaks(kbRoute(8.0, KB_LAND, 0.5, 1.6), { seed: 1003, maxDebris: 26 }),
+  chargeBreaks(kbRoute(KB_LAND, 16.3, 0.8, 2.4), { seed: 1013, maxDebris: 18, leadSec: 0.08 }), // 头朝前趴着滑，头在脚前 1.2 米；胶囊放大，边缘按格抖也碎得到柱子 −49 那格
 ];
 
 // 两个追兵疾跑的落脚（配深板岩砖脚步、踢土；李樱轻功，落在羊毛上没声）
