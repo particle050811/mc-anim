@@ -320,7 +320,8 @@ export const liYingAt = (a: number): LiYingState => {
   return {
     pose: { ...pose, yaw, pitch: (pose.pitch ?? 0) + flipPitch(a) + leap1Flip(a), ...(air ? { ground: 0 } : {}) },
     blade: bladeAt(a),
-    afterimage: (a > T.liRun && a < T.clash) || (a > T.slideEnd && a < T.land2),
+    // 「破墙」那一镜镜头跟在他身后，残影全落在镜头和他中间、糊成一片白：那一镜不出残影
+    afterimage: (a > 2.88 && a < T.clash) || (a > T.slideEnd && a < T.land2),
   };
 };
 
