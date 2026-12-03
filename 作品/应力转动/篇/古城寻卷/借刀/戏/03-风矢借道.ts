@@ -204,7 +204,8 @@ const arrowsAt = (t: number): ArrowState[] => {
 const mortarPaths = liuMortarPaths(0, 0, A3END);
 // 箭扎进垂岩以后，岩底那个洞一路往下落细灰、零星碎石（剧本「破顶后落灰」，复看甲 #14；那一下炸开的碎石是 breaks）
 const roofDust = (() => {
-  const s0 = storyAt(key, ceilingT);
+  // storyAt 认的是画面秒：扎进垂岩以前有磕那一下的停顿
+  const s0 = storyAt(key, ceilingT + PARRY_HOLD);
   const at = add3(ceilingHit, [0, 0, -0.4]);
   return [
     ...fallingPuffs({ sec: s0 + 0.06, at, spread: 1.1, spreadSec: 1.0, count: 30, speed: 2.2, size: 0.3, grow: 2.6, alpha: 0.5, life: 2.2, color: DUST_LIT, seed: 331 }),
