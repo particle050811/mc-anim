@@ -128,4 +128,19 @@ describe('灾变震地计划', () => {
     under.faces = { ...under.faces, '+z': dirt };
     expect(holeFaces(d, data, m.start).idx.length).toBe(before - 6);
   });
+  it('坑壁：邻格这一层落进了落块（原来空着、或原来那块蹦走了），落块自己有这一面，坑壁不补', () => {
+    const data = flat();
+    const d = planQuake(data, center, 8631, realMove).displaced!;
+    const T = 1e5;
+    const wall = holeFaces(d, data, T);
+    const centers = (k: number) => [0, 1, 2].map((a) => [0, 1, 2, 3].reduce((s, v) => s + wall.pos[(k * 4 + v) * 3 + a]!, 0) / 4);
+    const moverFaces = d.movers.filter((m) => m.to && !m.stay).flatMap((m) => {
+      const { base } = moverPose(m, T);
+      return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].map((n) => `${[base[0]! + n[0]! * 0.5, base[1]! + n[1]! * 0.5, base[2]! + 0.5].join(',')}|${n.join(',')}`);
+    });
+    // 这份平地数据里确实有落块落进坑、贴着别的坑的（不然这条什么也没测）
+    expect(d.movers.some((m) => m.to && m.to[2] < m.top - 0.5)).toBe(true);
+    const dup = Array.from({ length: wall.pos.length / 12 }, (_, k) => `${centers(k).join(',')}|${wall.nor.slice(k * 12, k * 12 + 3).join(',')}`).filter((f) => moverFaces.includes(f));
+    expect(dup).toEqual([]);
+  });
 });
