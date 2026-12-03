@@ -128,19 +128,25 @@ describe('灾变震地计划', () => {
     under.faces = { ...under.faces, '+z': dirt };
     expect(holeFaces(d, data, m.start).idx.length).toBe(before - 6);
   });
-  it('坑壁：邻格这一层落进了落块（原来空着、或原来那块蹦走了），落块自己有这一面，坑壁不补', () => {
+  it('坑壁：邻格这一层是组件画的方块（还没蹦、不蹦、落进来的），方块自己有这一面，坑壁不补；每个蹦起、落地的刻都查', () => {
     const data = flat();
     const d = planQuake(data, center, 8631, realMove).displaced!;
-    const T = 1e5;
-    const wall = holeFaces(d, data, T);
-    const centers = (k: number) => [0, 1, 2].map((a) => [0, 1, 2, 3].reduce((s, v) => s + wall.pos[(k * 4 + v) * 3 + a]!, 0) / 4);
-    const moverFaces = d.movers.filter((m) => m.to && !m.stay).flatMap((m) => {
-      const { base } = moverPose(m, T);
-      return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].map((n) => `${[base[0]! + n[0]! * 0.5, base[1]! + n[1]! * 0.5, base[2]! + 0.5].join(',')}|${n.join(',')}`);
-    });
-    // 这份平地数据里确实有落块落进坑、贴着别的坑的（不然这条什么也没测）
+    // 这份平地数据里确实有落块落进坑、贴着别的坑的（不然这条测不到落进来的那种）
     expect(d.movers.some((m) => m.to && m.to[2] < m.top - 0.5)).toBe(true);
-    const dup = Array.from({ length: wall.pos.length / 12 }, (_, k) => `${centers(k).join(',')}|${wall.nor.slice(k * 12, k * 12 + 3).join(',')}`).filter((f) => moverFaces.includes(f));
-    expect(dup).toEqual([]);
+    const aligned = (v: number, frac: number) => Math.abs((((v - frac) % 1) + 1) % 1) < 1e-9 || Math.abs((((v - frac) % 1) + 1) % 1 - 1) < 1e-9;
+    for (const T of [...new Set([...d.events, 1e5])]) {
+      const wall = holeFaces(d, data, T);
+      const centers = (k: number) => [0, 1, 2].map((a) => [0, 1, 2, 3].reduce((s, v) => s + wall.pos[(k * 4 + v) * 3 + a]!, 0) / 4);
+      // 这一刻摆正在格子里的方块（飞着的不比）
+      const blockFaces = new Set(
+        d.movers.flatMap((m) => {
+          const { base, angle } = moverPose(m, T);
+          if (!aligned(angle / (Math.PI / 2), 0) || !aligned(base[0]!, 0.5) || !aligned(base[1]!, 0.5) || !aligned(base[2]!, 0)) return [];
+          return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].map((n) => `${[base[0]! + n[0]! * 0.5, base[1]! + n[1]! * 0.5, base[2]! + 0.5].join(',')}|${n.join(',')}`);
+        }),
+      );
+      const dup = Array.from({ length: wall.pos.length / 12 }, (_, k) => `${centers(k).join(',')}|${wall.nor.slice(k * 12, k * 12 + 3).join(',')}`).filter((f) => blockFaces.has(f));
+      expect({ T, dup }).toEqual({ T, dup: [] });
+    }
   });
 });
