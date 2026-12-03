@@ -254,8 +254,9 @@ const intakeGlows = (p: WindArrowPlan, sec: number, vis: number): GlowItem[] => 
     const tail = intakePos(p, m.k, back ** 2.2);
     const alpha = 0.55 * vis * Math.min(1, m.x / 0.15) * (1 - m.q ** 6);
     const kind = rnd(p.seed, m.k, 9);
-    if (kind < 0.22) out.push({ a: m.p, w: 0.007 * s, color: kind < 0.08 ? SCULK : DUST, alpha: alpha * 1.4, hot: 0.3 });
-    else out.push({ a: tail, b: m.p, w: 0.0075 * s * (1 + m.q), color: AIR, alpha, hot: 0.25 });
+    // 细：镜头离风扇一格多的近景里，粗了像一根根白棍
+    if (kind < 0.22) out.push({ a: m.p, w: 0.005 * s, color: kind < 0.08 ? SCULK : DUST, alpha: alpha * 1.4, hot: 0.3 });
+    else out.push({ a: tail, b: m.p, w: 0.004 * s * (1 + m.q), color: AIR, alpha, hot: 0.25 });
   }
   return out;
 };
@@ -339,7 +340,8 @@ const releaseGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
 };
 
 // 箭飞：螺旋风痕（三股，空气里固定的螺旋、随年龄往外扩、打旋、褪掉）、细长发光尾迹、风套（比箭快的风线从身边超过去）、箭身一圈淡金光
-const SPIRAL = { pitch: 1.1, fadeSec: 0.14, strands: 3 };
+// 螺距放长、半径随位置略有起伏：顺着箭看过去时不像一圈圈弹簧
+const SPIRAL = { pitch: 1.8, fadeSec: 0.14, strands: 3 };
 const TRAIL_SEC = 0.07;
 const SHEATH_RATE = 700;
 const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
@@ -371,14 +373,14 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
         prev = undefined;
         continue;
       }
-      const r = 0.06 + 0.55 * (1 - Math.exp(-age / 0.05));
+      const r = (0.06 + 0.45 * (1 - Math.exp(-age / 0.05))) * (1 + 0.18 * Math.sin((2 * Math.PI * x) / 7.3 + 2.1 * j));
       const ang = (2 * Math.PI * x) / SPIRAL.pitch + (j * 2 * Math.PI) / SPIRAL.strands + 18 * age;
       const pt = v.add(along(p, p.arrowStart, x), across(p, ang, r));
       if (prev) {
         const ag = 0.5 * (age + prevAge);
         // 箭尾刚过的一两米里先不亮（近景里这一截离镜头近、又叠着尾迹和出风口的光，亮了就是一团白）
         const k = (1 - ag / SPIRAL.fadeSec) ** 1.6 * smoothstep(0, 0.006, ag);
-        out.push(chainItem(prev, pt, 0.016 + 0.016 * Math.exp(-ag / 0.02), AIR, 0.85 * k, 0.45));
+        out.push(chainItem(prev, pt, 0.016 + 0.016 * Math.exp(-ag / 0.02), AIR, 0.7 * k, 0.45));
         out.push(chainItem(prev, pt, 0.07, RING, 0.08 * k * smoothstep(0.01, 0.03, ag), 0));
       }
       prev = pt;
@@ -592,13 +594,14 @@ export const windArrowPuffs = (p: WindArrowPlan, sec: number): SoftPuff[] => {
 export const windArrowShocks = (p: WindArrowPlan): Shock[] => {
   const s = fanScale(p);
   return [
-    { at: p.outlet, sec: p.release - 0.3, radius: 1.1 * s, implode: true, ringSec: 0.3, strength: 0.9, chroma: 0.1 },
-    { at: p.outlet, sec: p.release, radius: 1.6 * s, strength: 1.0, chroma: 0.12, blur: 0.03, sphereFrac: 0.25 },
+    // 色散、径向糊取小：近景里风扇就在冲击中心，大了整台机器镶彩边、糊成一片
+    { at: p.outlet, sec: p.release - 0.3, radius: 1.1 * s, implode: true, ringSec: 0.3, strength: 0.9, chroma: 0.05 },
+    { at: p.outlet, sec: p.release, radius: 1.6 * s, strength: 1.0, chroma: 0.06, blur: 0.015, sphereFrac: 0.25 },
   ];
 };
 /** 箭身后的空气管子（跟着箭跑、0.15 秒恢复） */
 export const windArrowTubes = (p: WindArrowPlan): ShockTube[] =>
-  p.flight ? [{ from: p.arrowStart, to: along(p, p.arrowStart, p.flightDist), startSec: p.release, speed: p.arrowSpeed, halfWidth: 0.35, strength: 0.7, decaySec: 0.15, chroma: 0.1 }] : [];
+  p.flight ? [{ from: p.arrowStart, to: along(p, p.arrowStart, p.flightDist), startSec: p.release, speed: p.arrowSpeed, halfWidth: 0.35, strength: 0.7, decaySec: 0.15, chroma: 0.05 }] : [];
 
 /** 这一刻的动态光（交给 FxLightPool）：蓄力时出风口的青光、放箭的闪光、飞行中箭身的暖光、贴地时火花那一片 */
 export const windArrowLights = (p: WindArrowPlan, sec: number): FxLight[] => {
