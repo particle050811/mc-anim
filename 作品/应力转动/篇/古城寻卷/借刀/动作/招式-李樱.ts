@@ -5,7 +5,7 @@
 // 节奏照 Linker skill：预备 6～8 帧（连招里 4 帧）、出手 4 帧、接触在出手中段（刀扫过正前方那一帧）、定 5～24 帧、收 18～24 帧；出手后 8～18 帧能接下一招。
 // 刀鞘击要把鞘拿到左手（sheath.inHand）：画法见 核对/人物动作/画面.tsx（左手插槽里放 Sheath，绕 bladeInHand(…, 'L')），腰上那把这时不画。
 import { lerp } from '@engine/core/数学.ts';
-import { blade as bladePos, poses, type BladeAim } from './姿势库.ts';
+import { blade as bladePos, poses, type BladeAim, type Pose } from './姿势库.ts';
 import { legsTo } from './跑跳.ts';
 import { aimTrack, f, move, scalarTrack, type Move } from './招式.ts';
 
@@ -83,7 +83,10 @@ export const tripleSlash = (t0: number): Move => {
   });
 };
 
-/** 腾空上撩：蹲 7 帧、刀拖在身后下方，一蹬起跳的同时从下往上撩（5 帧，side −20 → +20、angle 150 → 365），撩到胸前那一帧接触；起跳后 23 帧升到 2.8 米（之后的落由编排或 plungeSlash 接） */
+/**
+ * 腾空上撩：蹲 7 帧、刀拖在身后下方，一蹬起跳的同时从下往上撩（5 帧，side −20 → +20、angle 150 → 365），撩到胸前那一帧接触；
+ * 撩完身子顺着刀往后仰 16°、刀臂伸直、两腿拖在下面，整个人拧着往上旋一圈（root.spin 16 帧、侧倾 22°）；起跳后 23 帧升到 2.8 米、团身（之后的落由编排或 plungeSlash 接）
+ */
 export const risingAirSlash = (t0: number, o: { rise?: number } = {}): Move => {
   const launch = t0 + f(7);
   const done = launch + f(5);
@@ -94,18 +97,22 @@ export const risingAirSlash = (t0: number, o: { rise?: number } = {}): Move => {
     keys: [
       { t: t0, pose: { ...poses.guard }, ease: 'out' },
       { t: launch, pose: { ...legsTo(-30, [3, 7.6], [-2.5, 7.8]), armR: -30, armRRoll: -10, armRYaw: 0, elbowR: 10, armL: 40, armLRoll: 10, elbowL: 60, twist: 20, headYaw: -16, headPitch: 30, ground: 1 }, ease: 'inOut' },
-      { t: done, pose: { pitch: 6, armR: 175, armRRoll: -20, elbowR: 5, armL: -40, armLRoll: -40, elbowL: 20, twist: -24, headYaw: 20, headPitch: 30, legR: 60, kneeR: 30, legL: -24, kneeL: 40, ground: 0 }, ease: 'linear' },
+      { t: done, pose: { pitch: 16, armR: 178, armRRoll: -16, elbowR: 0, armL: -50, armLRoll: -50, elbowL: 10, twist: -24, headYaw: 20, headPitch: 20, legR: -6, kneeR: 14, legL: -30, kneeL: 26, ground: 0 }, ease: 'linear' },
+      { t: done + f(8), pose: { pitch: 10, legR: 30, kneeR: 50, legL: 10, kneeL: 60 }, ease: 'inOut' },
       { t: done + f(18), pose: { pitch: 4, armR: 178, legR: 92, kneeR: 112, legL: 52, kneeL: 104 }, ease: 'out' },
     ],
     hits: [launch + f(3)], cancel: done + f(10), end: done + f(18), air: [launch, Infinity],
     blade: drawnAt(aim),
-    root: (t) => ({ fwd: scalarTrack([[launch, 0], [done + f(18), 0.8, 2]])(t), side: 0, up: scalarTrack([[launch, 0], [done + f(18), rise, 2]])(t), spin: 0 }),
+    root: (t) => ({
+      fwd: scalarTrack([[launch, 0], [done + f(18), 0.8, 2]])(t), side: 0, up: scalarTrack([[launch, 0], [done + f(18), rise, 2]])(t),
+      spin: scalarTrack([[done, 0], [done + f(16), 360, 2]])(t), bank: scalarTrack([[launch, 0], [done, 22, 2], [done + f(12), 22], [done + f(18), 0]])(t),
+    }),
   });
 };
 
 /**
- * 空中旋身斩：腾空里刀横着伸在右边，整个人绕竖轴转 turns 圈（默认 1.5 圈、一圈 14 帧），刀扫过 hitAngles（转到第几度那一刻接触，默认 60、180、300、420）的每只恼鬼。
- * 转身在 root.spin（编排加到 yaw 上），身子往左侧倾 18°（root.bank，侧倾绕身子中间）。
+ * 空中旋身斩：腾空里刀臂伸直、刀横着伸在右边，整个人绕竖轴转 turns 圈（默认 1.5 圈、一圈 14 帧），刀扫过 hitAngles（转到第几度那一刻接触，默认 60、180、300、420）的每只恼鬼。
+ * 转身在 root.spin（编排加到 yaw 上），身子往左侧倾 50°（root.bank，侧倾绕身子中间），两腿一前一后劈开：刀扫的是一个斜着的大圆盘（原片 0:44 的量级）
  */
 export const spinSlash = (t0: number, o: { turns?: number; perTurn?: number; hitAngles?: readonly number[] } = {}): Move => {
   const turns = o.turns ?? 1.5;
@@ -115,35 +122,41 @@ export const spinSlash = (t0: number, o: { turns?: number; perTurn?: number; hit
   return move({
     name: '空中旋身斩', t0,
     keys: [
-      { t: t0 - f(4), pose: { twist: -40, armR: 90, armRYaw: -70, armRRoll: 0, elbowR: 6, armL: 60, armLRoll: 30, elbowL: 110, legR: 80, kneeR: 110, legL: 60, kneeL: 115, pitch: -4, headYaw: 30, ground: 0 }, ease: 'inOut' },
-      { t: t0 + f(3), pose: { twist: 0, armRYaw: -30, legR: 50, kneeR: 60, legL: -20, kneeL: 70, headYaw: 0 }, ease: 'out' },
+      { t: t0 - f(4), pose: { twist: -40, armR: 90, armRYaw: -70, armRRoll: 0, elbowR: 0, armL: 60, armLRoll: 30, elbowL: 110, legR: 80, kneeR: 110, legL: 60, kneeL: 115, pitch: -4, headYaw: 30, ground: 0 }, ease: 'inOut' },
+      { t: t0 + f(3), pose: { twist: 0, armR: 96, armRYaw: -30, legR: 44, kneeR: 16, legL: -36, kneeL: 30, armL: 100, armLRoll: -60, elbowL: 20, headYaw: 0 }, ease: 'out' },
       { t: spinEnd, pose: { twist: 6, armRYaw: -26 }, ease: 'linear' },
-      { t: spinEnd + f(6), pose: { twist: 34, armRYaw: 40, legR: 70, kneeR: 90, legL: 30, kneeL: 100 }, ease: 'out' },
+      { t: spinEnd + f(6), pose: { twist: 34, armR: 90, armRYaw: 40, legR: 70, kneeR: 90, legL: 30, kneeL: 100, armL: 60, armLRoll: 30, elbowL: 110 }, ease: 'out' },
     ],
     hits: hitAngles.map((a) => t0 + (a / 360) * perTurn), cancel: spinEnd, end: spinEnd + f(6), air: [t0 - f(4), Infinity],
     blade: (t) => ({ drawn: true, angle: 274, side: t < t0 ? 104 : t < spinEnd ? 64 : lerp(64, -30, Math.min(1, (t - spinEnd) / f(6))) }),
-    root: (t) => ({ fwd: 0, side: 0, up: 0, spin: scalarTrack([[t0, 0], [spinEnd, 360 * turns, 0], [spinEnd + f(6), 360 * turns + 30, 2]])(t), bank: scalarTrack([[t0 - f(4), 0], [t0 + f(3), 18], [spinEnd, 18], [spinEnd + f(6), 0]])(t) }),
+    root: (t) => ({ fwd: 0, side: 0, up: 0, spin: scalarTrack([[t0, 0], [spinEnd, 360 * turns, 0], [spinEnd + f(6), 360 * turns + 30, 2]])(t), bank: scalarTrack([[t0 - f(4), 0], [t0 + f(3), 50, 2], [spinEnd, 50], [spinEnd + f(6), 0]])(t) }),
   });
 };
 
-/** 下落劈：落地那一刻 land 刀正好劈到底（接触 = land）。之前 windup 帧刀举过头、身子后仰团腿，4 帧劈下；落地 5 帧蹲到最深、定 20 帧、收 24 帧 */
+/**
+ * 下落劈：落地那一刻 land 刀正好劈到底（接触 = land）。之前 windup 帧（默认 12）团身往前翻一整圈（pitch 减 360，刀跟着身子抡一圈），翻到刀举过头、身子后仰，4 帧劈下；
+ * 落地 5 帧蹲到最深、定 20 帧、收 24 帧。翻过的那一圈留在 pitch 里（−360 起算），applyMove 混出时取最近的那一圈
+ */
 export const plungeSlash = (land: number, o: { windup?: number; strike?: number } = {}): Move => {
   const strike = o.strike ?? f(4);
-  const windup = o.windup ?? f(8);
+  const windup = o.windup ?? f(12);
   const t0 = land - strike - windup;
   const ws = land - strike;
   const aim = aimTrack([[t0, 368, 18], [ws, 440, 0], [land, 210, 0, 0], [land + f(25), 212, 0], [land + f(49), 300, 0]]);
+  const turn = (p: Pose) => ({ ...p, pitch: (p.pitch ?? 0) - 360 });
   return move({
     name: '下落劈', t0,
     keys: [
-      { t: t0, pose: { pitch: 4, armR: 178, legR: 92, kneeR: 112, legL: 52, kneeL: 104, ground: 0 }, ease: 'out' },
-      { t: ws, pose: { armR: 178, armRRoll: 4, elbowR: 70, armL: 170, armLRoll: 26, elbowL: 64, pitch: 12, headPitch: 20, legR: 70, kneeR: 100, legL: 64, kneeL: 104, ground: 0 }, ease: 'inOut' },
-      { t: land, pose: { armR: 30, elbowR: 5, armL: 30, elbowL: 10, armLRoll: 26, pitch: -40, headPitch: 36, legR: 40, kneeR: 50, legL: 30, kneeL: 56, ground: 0.5 }, ease: 'linear' },
-      { t: land + f(5), pose: { ...legsTo(-45, [2.5, 6.5], [-2, 6.8]), armR: 26, armL: 28, headPitch: 40, ground: 1 }, ease: 'snap' },
-      { t: land + f(25), pose: { ...legsTo(-42, [2.5, 6.9], [-2, 7.1]) }, ease: 'inOut' },
-      { t: land + f(49), pose: { ...poses.guard }, ease: 'inOut' },
+      { t: t0, pose: { pitch: 4, armR: 178, legR: 92, kneeR: 112, legL: 52, kneeL: 104, ground: 0 }, ease: 'in' },
+      { t: t0 + windup * 0.5, pose: { pitch: -176, armR: 150, armRRoll: 4, elbowR: 60, armL: 150, armLRoll: 26, elbowL: 60, headPitch: 30, legR: 118, kneeR: 132, legL: 110, kneeL: 132 }, ease: 'linear' },
+      { t: ws, pose: { armR: 178, armRRoll: 4, elbowR: 70, armL: 170, armLRoll: 26, elbowL: 64, pitch: -348, headPitch: 20, legR: 70, kneeR: 100, legL: 64, kneeL: 104, ground: 0 }, ease: 'inOut' },
+      { t: land, pose: { armR: 30, elbowR: 5, armL: 30, elbowL: 10, armLRoll: 26, pitch: -400, headPitch: 36, legR: 40, kneeR: 50, legL: 30, kneeL: 56, ground: 0.5 }, ease: 'linear' },
+      { t: land + f(5), pose: { ...turn(legsTo(-45, [2.5, 6.5], [-2, 6.8])), armR: 26, armL: 28, headPitch: 40, ground: 1 }, ease: 'snap' },
+      { t: land + f(25), pose: { ...turn(legsTo(-42, [2.5, 6.9], [-2, 7.1])) }, ease: 'inOut' },
+      { t: land + f(49), pose: turn(poses.guard), ease: 'inOut' },
     ],
-    hits: [land], cancel: land + f(14), end: land + f(49), air: [t0, land],
+    // 落地那 5 帧从半着地蹲到最深，小腿斜着、脚跟那个角会插进地：落地以后按身上最低处贴地
+    hits: [land], cancel: land + f(14), end: land + f(49), air: [t0, land], settle: [land, land + f(49)],
     blade: drawnAt(aim),
   });
 };
@@ -237,8 +250,9 @@ export const spinKick = (t0: number): Move => {
 };
 
 /**
- * 腾空回旋踢（540°）：蹲 6 帧一蹬，腾空里身子往左歪 35°（root.bank）、绕竖轴转一圈半（root.spin，18 帧），右腿横着蹬直、左腿收着，
- * 转到 450°（右腿扫过正前方）那一刻接触；26 帧落地、蹲住。照原片 0:44 那几下空中回旋踢的量级（参考/原片-0041）。root.up 给建议的弧（顶 1.6 米）
+ * 腾空回旋踢（540°）：蹲 6 帧一蹬，腾空里身子往左倒到 76～80°（root.bank，差不多横平）、绕竖轴转一圈半（root.spin，18 帧），右腿蹬直（膝 0）、往外张 34°（比身子高出 20° 上下），
+ * 左腿往前劈开，整个人像一根横着转的桨；转到 450°（右腿扫过正前方）那一刻接触；26 帧落地、蹲住。照原片 0:44 那几下空中回旋踢（参考/原片-0041：身子横平、腿伸满）。
+ * root.up 给建议的弧（顶 1.6 米）；横平时身子全在转轴（离脚底 0.9 米）上下 0.2 米里，起跳、落地那几帧也不会擦地
  */
 export const airSpinKick = (t0: number, o: { rise?: number } = {}): Move => {
   const launch = t0 + f(6);
@@ -252,9 +266,9 @@ export const airSpinKick = (t0: number, o: { rise?: number } = {}): Move => {
       { t: t0, pose: { ...poses.guard }, ease: 'out' },
       { t: launch, pose: { ...legsTo(-26, [2.5, 8], [-2.5, 8.2]), armR: -20, armRRoll: -10, elbowR: 20, armL: -30, armLRoll: -10, elbowL: 30, twist: 30, headYaw: -20, headPitch: 20, ground: 1 }, ease: 'inOut' },
       { t: s0, pose: { pitch: -4, legR: 40, kneeR: 90, legL: 70, kneeL: 110, armR: 60, armRRoll: -50, elbowR: 10, armL: 90, armLRoll: -60, elbowL: 20, twist: -20, headYaw: 10, headPitch: 6, ground: 0 }, ease: 'snap' },
-      { t: s0 + f(5), pose: { pitch: 6, legR: 72, kneeR: 4, legRRoll: -72, legL: 96, kneeL: 126, armR: 96, armRRoll: -70, elbowR: 6, armL: 110, armLRoll: -70, elbowL: 16, twist: -6, headYaw: 0 }, ease: 'snap' },
-      { t: s1, pose: { pitch: 8, legR: 74, kneeR: 4, legRRoll: -74, legL: 100, kneeL: 128 }, ease: 'linear' },
-      { t: land - f(3), pose: { ...legsTo(-10, [2.5, 11], [-2.5, 11.2]), legRRoll: -10, armR: 70, armRRoll: -40, armL: 80, armLRoll: -50 }, ease: 'inOut' },
+      { t: s0 + f(5), pose: { pitch: 4, legR: 6, kneeR: 0, legRRoll: -34, legL: 74, kneeL: 24, legLRoll: 8, armR: 84, armRRoll: -84, elbowR: 0, armL: 120, armLRoll: -40, elbowL: 30, twist: -6, headYaw: 0, headPitch: 10 }, ease: 'snap' },
+      { t: s1, pose: { pitch: 6, legR: 4, kneeR: 0, legRRoll: -36, legL: 78, kneeL: 26 }, ease: 'linear' },
+      { t: land - f(3), pose: { ...legsTo(-10, [2.5, 11], [-2.5, 11.2]), legRRoll: -10, legLRoll: 0, armR: 70, armRRoll: -40, elbowR: 10, armL: 80, armLRoll: -50 }, ease: 'inOut' },
       { t: land + f(5), pose: { ...legsTo(-30, [2.5, 8.4], [-2.5, 8.6]), legRRoll: -8, armR: 50, armL: 50, headPitch: 28, ground: 1 }, ease: 'snap' },
       { t: land + f(24), pose: { ...poses.guard }, ease: 'inOut' },
     ],
@@ -262,7 +276,7 @@ export const airSpinKick = (t0: number, o: { rise?: number } = {}): Move => {
     root: (t) => ({
       fwd: scalarTrack([[launch, 0], [land, 0.8, 0]])(t), side: 0,
       up: t < launch || t > land ? 0 : rise * 4 * ((t - launch) / (land - launch)) * (1 - (t - launch) / (land - launch)),
-      spin: spin(t), bank: scalarTrack([[launch, 0], [s0 + f(4), 35, 2], [s1, 30], [land, 0]])(t),
+      spin: spin(t), bank: scalarTrack([[launch, 0], [s0 + f(3), 76, 2], [s1 - f(2), 80], [land - f(1), 0]])(t),
     }),
   });
 };
