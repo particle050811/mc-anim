@@ -120,14 +120,32 @@ export const planClash = (o: ClashOptions): ClashPlan => {
     gravity: 15,
     ground: o.ground,
     bounce: 0.38,
-    life: [0.25, 0.8],
-    ember: [0.3, 0.9],
+    life: [0.35, 1.2],
+    ember: [0.4, 1.2],
     width: 0.016,
     palette: 'gold',
     seed: seed * 59 + 1,
   };
   const k = clamp01((strength - 0.3) / 2.7);
-  return { burst: withExtras(burst, [fan]), push, pushA: o.pushA ?? lerp(0.4, 1.2, k), pushB: o.pushB ?? lerp(0.4, 1.2, k), sec: o.sec, pushSec: o.pushSec ?? 0.22 };
+  // 两人之间再炸开一团金色光点（原片 0:48.7 那一大蓬满屏亮点）：往四面飘、几乎不落、活 1～2.2 秒
+  const motes: SparkEmitter = {
+    sec: o.sec,
+    at: o.contact,
+    count: Math.round(lerp(60, 220, k)),
+    dir: [0, 0, 1],
+    spread: 180,
+    focus: 0,
+    speed: [2, 11],
+    drag: 2.4,
+    gravity: 0.8,
+    life: [1, 2.2],
+    width: 0.032,
+    heat: 0.85,
+    shutter: 1 / 200,
+    palette: 'gold',
+    seed: seed * 59 + 2,
+  };
+  return { burst: withExtras(burst, [fan, motes]), push, pushA: o.pushA ?? lerp(0.4, 1.2, k), pushB: o.pushB ?? lerp(0.4, 1.2, k), sec: o.sec, pushSec: o.pushSec ?? 0.22 };
 };
 
 /** 推开的位移（加在各自的位置上）：A 往 +push、B 往 −push，pushSec 里先快后慢 */
