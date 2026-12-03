@@ -137,6 +137,14 @@ const sprintLeap = (sec: number) => {
   const frac = k - i;
   return { x: lerp(sprintLeapTable[i].x, sprintLeapTable[i + 1].x, frac), z: lerp(sprintLeapTable[i].z, sprintLeapTable[i + 1].z, frac) };
 };
+/** 坑口这一截两人脚下那一点（不含跑步的起伏；起跳以后照起跳的弧线往前、往上）：机位.ts 跟拍用 */
+export const pitGround = (who: '刘' | '黄', t: number): V3 => {
+  const { start, takeoffSec } = pitRun(who);
+  const since = t - takeoffSec;
+  if (since < 0) return [start[0], start[1] + pitApproach(-since).dist, start[2]];
+  const j = sprintLeap(since);
+  return [start[0], start[1] - j.x, start[2] + j.z];
+};
 // 坑口这一截用 库/角色/疾跑.ts 的冲刺跑（用户 12-02 看成片第 27 帧：「移动方式还是竞走？」，指腿像走路、不压身子不甩臂）：弯膝、肘弯着大摆臂、前倾、腾空；
 // 机位在坑南边正对着两人往下看，前倾、步幅顺着视线看不出来，所以加冲刺的劲（burst：多压 12°、腾空高一半，起跳前刹车那 0.3 秒也照冲刺的幅度摆）。
 // 步频、周期数照旧（runCadence 积出来的），落脚时刻不变。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
