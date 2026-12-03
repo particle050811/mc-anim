@@ -406,6 +406,12 @@ const soundTable: SoundTable = {
       "loudness": -20.5,
       "sha": "e7bde881c60d"
     },
+    "音效/entity.warden.nearby_close.4": {
+      "duration": 5.099167,
+      "peakDb": -8.8,
+      "loudness": -33.7,
+      "sha": "a4102ac6361e"
+    },
     "音效/epicfight.entity.hit.blade.2": {
       "duration": 0.484603,
       "peakDb": 0.1,

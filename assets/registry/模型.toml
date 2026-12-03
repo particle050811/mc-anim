@@ -250,3 +250,27 @@ id = "模型/物品/蛋糕方块"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "client jar 的 block/cake.json（放在地上、没吃过的整块蛋糕：一个 14×8×14 像素的方盒），方块模型.tsx 的面片格式；贴图不用一起导出的图集，用 贴图/物品/蛋糕方块/*（材质包能换）。库/物品/蛋糕方块.tsx 拿在手里"
+
+[["asset"]]
+id = "模型/特效/拔刀剑剑技/幻影剑"
+"category" = "模型"
+"source" = "提取:拔刀剑剑技@2a6eb8d2ead2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "拔刀剑：重锋 model/util/ss.obj 的 ss 组（幻影剑，24 个三角形，刀尖 +Z 300 单位；SummonedSwordRenderer 缩放 0.0075），库/特效/拔刀剑剑技/幻影剑.tsx 画"
+
+[["asset"]]
+id = "模型/特效/拔刀剑剑技/斩击环"
+"category" = "模型"
+"source" = "提取:拔刀剑剑技@2a6eb8d2ead2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "拔刀剑：重锋 model/util/slash.obj（EntitySlashEffect 的斩击环：270° 环，内半径 54.4、外半径 100 单位，菱形截面）。代码不直接引：库/特效/拔刀剑剑技/斩击弧.tsx 照它的弧带和 uv 排法自己生成加密的光滑弧带，这份留作对照"
+
+[["asset"]]
+id = "模型/特效/拔刀剑剑技/次元斩"
+"category" = "模型"
+"source" = "提取:拔刀剑剑技@2a6eb8d2ead2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "拔刀剑：重锋 model/util/slashdim.obj（JudgementCutRenderer：base 半径 100 的球、wind 140° 月牙）。代码不直接引：次元斩甲的球（库/特效/拔刀剑剑技/次元斩.tsx）照 base 用半径 1 格的光滑球，风月牙用斩击弧的月牙网格，这份留作对照"

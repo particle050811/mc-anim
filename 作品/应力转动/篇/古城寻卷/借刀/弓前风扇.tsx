@@ -28,8 +28,16 @@ export type BowWindFan = {
 };
 
 const WIND_AFTER_RELEASE = 0.25;
-export const bowFanPlan = (f: BowWindFan): WindArrowPlan =>
-  windArrowPlan({ tip: f.tip, dir: f.dir, hitAt: f.hitAt, spinStart: f.spinStart, release: f.windStop - WIND_AFTER_RELEASE, arrowSpeed: f.arrowSpeed, groundZ: f.groundZ, flight: f.hitAt !== undefined, seed: f.seed });
+// 同一帧里画、灯、扭曲三处拿的是同一批对象（画面.tsx 每帧取一次 bowFans），按对象记住，一帧只算一次计划
+const planCache = new WeakMap<BowWindFan, WindArrowPlan>();
+export const bowFanPlan = (f: BowWindFan): WindArrowPlan => {
+  let plan = planCache.get(f);
+  if (!plan) {
+    plan = windArrowPlan({ tip: f.tip, dir: f.dir, hitAt: f.hitAt, spinStart: f.spinStart, release: f.windStop - WIND_AFTER_RELEASE, arrowSpeed: f.arrowSpeed, groundZ: f.groundZ, flight: f.hitAt !== undefined, seed: f.seed });
+    planCache.set(f, plan);
+  }
+  return plan;
+};
 
 export const BowFans: React.FC<{ t: number; fans: readonly BowWindFan[] }> = ({ t, fans }) => (
   <>

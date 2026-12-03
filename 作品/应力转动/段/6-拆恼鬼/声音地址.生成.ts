@@ -6,8 +6,8 @@ import sound0 from "asset:音效/block.deepslate.fall.1";
 import sound1 from "asset:音效/block.deepslate.fall.4";
 import sound2 from "asset:音效/block.deepslate.fall.5";
 import sound3 from "asset:音效/block.deepslate.fall.6";
-import sound4 from "asset:音效/block.deepslate_bricks.break.2";
-import sound5 from "asset:音效/block.deepslate_bricks.break.4";
+import sound4 from "asset:音效/block.deepslate_bricks.break.1";
+import sound5 from "asset:音效/block.deepslate_bricks.break.2";
 import sound6 from "asset:音效/block.deepslate_bricks.break.5";
 import sound7 from "asset:音效/block.gravel.break.3";
 import sound8 from "asset:音效/block.pointed_dripstone.land.1";
@@ -21,7 +21,7 @@ import sound15 from "asset:音效/block.wool.place.2";
 import sound16 from "asset:音效/cataclysm.monstrosityland";
 import sound17 from "asset:音效/cataclysm.remnant_shockwave";
 import sound18 from "asset:音效/cataclysm.remnant_stomp";
-import sound19 from "asset:音效/efn.whoosh_heavy_3";
+import sound19 from "asset:音效/efn.whoosh_heavy_1";
 import sound20 from "asset:音效/entity.evoker.cast_spell.2";
 import sound21 from "asset:音效/entity.evoker.prepare_summon";
 import sound22 from "asset:音效/entity.firework_rocket.large_blast";
@@ -53,8 +53,8 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.4": sound1,
     "音效/block.deepslate.fall.5": sound2,
     "音效/block.deepslate.fall.6": sound3,
-    "音效/block.deepslate_bricks.break.2": sound4,
-    "音效/block.deepslate_bricks.break.4": sound5,
+    "音效/block.deepslate_bricks.break.1": sound4,
+    "音效/block.deepslate_bricks.break.2": sound5,
     "音效/block.deepslate_bricks.break.5": sound6,
     "音效/block.gravel.break.3": sound7,
     "音效/block.pointed_dripstone.land.1": sound8,
@@ -68,7 +68,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound16,
     "音效/cataclysm.remnant_shockwave": sound17,
     "音效/cataclysm.remnant_stomp": sound18,
-    "音效/efn.whoosh_heavy_3": sound19,
+    "音效/efn.whoosh_heavy_1": sound19,
     "音效/entity.evoker.cast_spell.2": sound20,
     "音效/entity.evoker.prepare_summon": sound21,
     "音效/entity.firework_rocket.large_blast": sound22,

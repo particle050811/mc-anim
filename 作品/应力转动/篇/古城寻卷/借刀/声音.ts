@@ -1,6 +1,6 @@
 // 古城借刀两场的音效（场声音）：从各段戏的事件表（全场.ts）和逐刻抽样的状态换成场时间线上的声音。纯模块，场/*/时间线.ts 引。
 // - 事件表：打中走 库/音效/打击音效.ts 的分层预设（远近按那一刻机位离打中点多远）；音爆走 sonicAttack（被打断的只放蓄力，截在打断那一刻）；
-//   尖啸、感测体咔嗒、放羊毛、羊毛炸开、开关箱子、传送石照原版的声。
+//   尖啸、监守者的地底回应（叫完 4.5 秒，一声比一声近）、感测体咔嗒、放羊毛、羊毛炸开、开关箱子、传送石照原版的声。
 // - 逐刻抽样（每刻 1/20 秒，跟着段的打击停顿换成动作秒）：监守者各动作开头（钻出、嗅、吼、攻击）、心跳（照原版按 heartbeatTicks 一下）、
 //   走路的脚步、受伤、触须咔嗒、隔一阵的低吼；恼鬼召唤、冲锋、受伤、死；射箭（箭多一支）、出炮（炮多一发）、护盾出来；人起跳、落地（打中表里没记的）。
 // 响度按积分响度（LUFS）手定：重 −11～−14（尖啸、吼、钻出）、中 −18～−22、轻 −24～−27（羊毛、心跳、脚步）；远近最多压 6 dB（48 格外不放，照原版听不见）。
@@ -81,8 +81,26 @@ const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
 const punchCues = (): Cue[] => allHits.filter((h) => h.kind === 'impale').map((h) => ({ story: h.story, asset: variant('音效/entity.arrow.hit', 4, h.story), lufs: -15, at: h.at, label: '箭中', tier: '重' }));
 
 const chestCell: Record<number, BlockPos> = { [spots.barracks.chestId]: spots.barracks.chest, [spots.tomeChest.chestId]: spots.tomeChest.chest };
+// 监守者的回应：能召唤的尖啸体叫完 90 刻（SculkShriekerBlockEntity.tryRespond，同黑暗压下来那一刻），还没满 4 声就在尖啸体附近放一声地底低吼
+// （playWardenReplySound：第 1、2、3 声警告各配 nearby_close、closer、closest，音量 5、离尖啸体 ±10 格；这里放在尖啸体正下方 8 格，从地底传上来）
+const REPLY_DELAY_SEC = 90 / 20;
+const REPLY = [
+  { base: '音效/entity.warden.nearby_close', n: 4 },
+  { base: '音效/entity.warden.nearby_closer', n: 3 },
+  { base: '音效/entity.warden.nearby_closest', n: 3 },
+];
+const replyCues = (): Cue[] =>
+  allShrieks.flatMap((s): Cue[] => {
+    const r = REPLY[s.warning - 1];
+    if (!r) return [];
+    const story = s.story + REPLY_DELAY_SEC;
+    const at = cellMid(s.shrieker);
+    return [{ story, asset: variant(r.base, r.n, story), lufs: -15, at: [at[0], at[1], at[2] - 8], label: '地底回应', tier: '重' }];
+  });
+
 const eventCues = (): Cue[] => [
   ...allShrieks.map((s): Cue => ({ story: s.story, asset: variant('音效/block.sculk_shrieker.shriek', 5, s.story), lufs: -12, at: cellMid(s.shrieker), label: '尖啸', tier: '重', durSec: 6.48 })),
+  ...replyCues(),
   ...allPulses.flatMap((p): Cue[] => [
     { story: p.story, asset: variant('音效/block.sculk_sensor.clicking', 6, p.story), lufs: -21, at: cellMid(p.sensor), label: '感测体', tier: '中' },
     { story: p.story + 1.5, asset: variant('音效/block.sculk_sensor.clicking_stop', 5, p.story), lufs: -27, at: cellMid(p.sensor), label: '感测体停', tier: '中' },
