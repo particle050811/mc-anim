@@ -76,6 +76,12 @@ export const pointAt = (pose: FigurePose, part: BodyPoint, height = 1.875): V =>
   return [pose.loc[0]! + x, pose.loc[1]! + y, pose.loc[2]! + (hipHeightPx(pose) * pose.squash + p[2]) * k];
 };
 
+/** 身体坐标里的一个方向（同 骨架.tsx bladeInHand 的 angle、side：angle 0 上、90 后、180 下、270 前，side 正 = 往右偏）在世界里的单位向量：刀尖、杖头指哪 */
+export const aimDirection = (pose: FigurePose, angle: number, side: number): V => {
+  const [a, sd] = [angle * D2R, side * D2R];
+  return rotZ(pose.yaw ?? 0, rotX(pose.pitch, [Math.sin(sd), -Math.sin(a) * Math.cos(sd), Math.cos(a) * Math.cos(sd)]));
+};
+
 /**
  * 让身子最低的一处贴在 groundZ 上：返回 ground 0、loc 的 z 改好了的姿势（髋离地 = 最低点的深度）。滚翻、躺、跪、撑地、爬起来用；
  * height 是身高（格），换算像素。floorPx：髋最低压到离地多少像素（不让髋穿进地里，默认 2 = 身子半厚）
