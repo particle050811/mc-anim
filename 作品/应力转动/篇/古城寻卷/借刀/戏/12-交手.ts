@@ -356,7 +356,8 @@ const yawJump = yawFromTo(L0, LAND1);
 const li11 = b11.liYingAt(b11.endA - f(1)).pose;
 const { loc: _l11, yaw: yaw11 = yawJump, ground: _g11, ...li11Joints } = li11;
 /** 「抬头」那一镜：LOOK_SHOT 切进来，LOOK_UP 起抬头（0.12 秒抬到看着东边上空），T.liCrouch 起往下蹲 */
-const LOOK_SHOT = 0.8;
+// 声音.ts 的头顶破空从这一刻响起
+export const LOOK_SHOT = 0.8;
 const LOOK_UP = 0.85;
 const yawRun = yawFromTo(roll1, clashLi);
 const yawEast = yawFromTo(slideStop, behindLand);

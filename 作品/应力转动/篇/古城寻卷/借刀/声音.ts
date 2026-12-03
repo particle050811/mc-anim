@@ -18,6 +18,7 @@ import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKe
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
 import { times as woolTimes } from './戏/11-羊毛罩.ts';
+import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
 import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
@@ -378,12 +379,12 @@ const undergroundBeatCues = (emerge: number | undefined): Cue[] => {
   return out;
 };
 
-// 7-羊毛罩 末尾「嘴角一松；头顶传来一声尖啸的破空声，他抬头」（剧本）：墙头上刘心忠抡杖甩炮（下一镜 7-交手 墙头拍到杖抡完、炮出膛），
-// 比他抬头（hear）早 0.1 秒，从他头顶来；重挥空调高一点当尖啸
+// 头顶破空（剧本 7-羊毛罩 末尾「头顶传来一声尖啸的破空声，他抬头」）：三轮挪进 7-交手，刘心忠甩炮、炮从监守者头顶擦过以后切「抬头」那一镜才响，
+// 收在炸罩（原来在 7-羊毛罩 段尾，比出炮早 1.1 秒，先听后看源头、因果反了）；从他头顶东边上空来，重挥空调高一点当尖啸
 const overheadWhooshCues = (): Cue[] => {
-  const story = storyOf('7-羊毛罩', woolTimes.hear - 0.1);
-  const loc = beats['7-羊毛罩'].liYing(woolTimes.hear).pose.loc as V3;
-  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0], loc[1], loc[2] + 6], label: '头顶破空', tier: '重' }];
+  const story = storyOf('7-交手', LOOK_SHOT);
+  const loc = beats['7-交手'].liYing(LOOK_SHOT).pose.loc as V3;
+  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0] + 3, loc[1], loc[2] + 6], label: '头顶破空', tier: '重', len: round3(storyOf('7-交手', strikeTimes.mortarHit) - story + 0.05), fade: 0.08 }];
 };
 
 // ---------- 黄叛弓前的鼓风机（风矢） ----------
