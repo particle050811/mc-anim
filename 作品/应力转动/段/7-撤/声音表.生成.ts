@@ -16,6 +16,24 @@ const soundTable: SoundTable = {
       "loudness": -22.7,
       "sha": "e3ba9c6af20f"
     },
+    "音效/block.amethyst_block.hit.4": {
+      "duration": 3.420063,
+      "peakDb": -14.5,
+      "loudness": -33.3,
+      "sha": "70d33ca533db"
+    },
+    "音效/block.amethyst_block.hit.5": {
+      "duration": 3.400542,
+      "peakDb": -13.8,
+      "loudness": -36.4,
+      "sha": "39ea92f805bf"
+    },
+    "音效/block.amethyst_block.hit.9": {
+      "duration": 2.849729,
+      "peakDb": -13.6,
+      "loudness": -41.2,
+      "sha": "db5236910c34"
+    },
     "音效/block.anvil.land": {
       "duration": 0.750023,
       "peakDb": 2,
@@ -843,6 +861,18 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -13.7,
       "sha": "3790c5c2efaa"
+    },
+    "音效/item.armor.equip_generic.3": {
+      "duration": 0.198667,
+      "peakDb": -10.2,
+      "loudness": -70,
+      "sha": "90485f3c3a5d"
+    },
+    "音效/item.book.page_turn.1": {
+      "duration": 0.729161,
+      "peakDb": -6.9,
+      "loudness": -28.2,
+      "sha": "ad2082e9f719"
     },
     "音效/item.elytra.flying": {
       "duration": 10.220333,
