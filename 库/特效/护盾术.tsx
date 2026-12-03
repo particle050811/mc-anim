@@ -1,14 +1,13 @@
-// 铁魔法「护盾术」（`ShieldSpell` → `ShieldEntity`）的护盾：照 irons_spellbooks-1.20.1-3.16.3.jar 反汇编（npm run 取材 -- 护盾术）。
+// 铁魔法「护盾术」（`ShieldSpell` → `ShieldEntity`）的护盾：照 irons_spellbooks-1.20.1-3.16.3.jar 反汇编（npm run 取材 -- 护盾术），位置、形状、贴图怎么取见 护盾术状态.ts。
 // - 施放（`ShieldSpell.onCast`，瞬发）：从施法者眼睛沿视线打 3 格射线（碰方块就停），护盾放在命中点，朝向 = 施法者 xRot / yRot；血量 10 + 法术强度，存在 400 刻（20 秒）。
-//   施法完成音 entity.illusioner.cast_spell，施法动作 instant_projectile（这里没做成骨架动作）。
-// - 外形（`ShieldRenderer.render`）：PoseStack 转 Ry(−yRot)·Rx(xRot)，缩放 5×0.65 = 3.25 倍，画 `ShieldModel`（7 个 0.1 像素厚薄板拼成 12×12 像素八角形，y 从 −7 到 5；渲染器不翻 y，所以护盾中心在实体位置下方约 0.2 格，宽高 2.44 格），
-//   再画 `ShieldTrimLayer`（16 根 1 像素粗的边框条，z −0.5～0.5）。
-//   · 本体：`magicSwirl`（energy_swirl 着色器、加法混合、剔除背面、不写深度），贴图 shield/shield_overlay.png（64×32 蓝色噪点），顶点色 0.65，贴图坐标随时间漂移 `getEnergySwirlOffset`：
-//     f = (tickCount + pt)×0.02，偏移 = (噪声(f×1.2), 噪声(f + 456))，噪声(x) = (sin(x/4) + 2sin(x/3) + 3sin(x/2) + 4sin(x))×0.25。
-//   · 边框：原版 `energySwirl`（加法混合、两面都画），贴图 shield/shield_trim.png（16×16，按模型 64×32 取 uv），不漂移，顶点色 0.65。全亮，不受光。
-// - 受击：30 个 electric_spark 粒子 + irons_spellbooks:force_impact；血量打完放 block.glass.break（音量 2、音高 0.65）消失；到时间放 block.respawn_anchor.set_spawn（音高 1.4）消失。监守者音波直接伤害目标、不打护盾，所以音波「穿过」护盾、护盾不碎。
+// - 外形（`ShieldRenderer.render`）：`ShieldModel` 7 块薄板拼成的阶梯八角形，`magicSwirl`（energy_swirl 着色器、加法混合、剔除背面、不写深度），贴图 shield/shield_overlay.png（64×32 蓝噪点）×0.65，
+//   贴图坐标随时间漂移；再画 `ShieldTrimLayer` 的 16 根边框条（原版 energySwirl、两面都画，shield_trim.png 是一整块暗蓝 (18,54,91)，×0.65 加上去几乎看不见）。全亮，不受光。
+//   原版就是这样一面加在画面上的蓝噪点阶梯八角片（核对-打击反馈「护盾原样」）；斜着看时边框条（1 像素见方、两面都画，几层面加在一起）亮得像玻璃棱，第一版看着像一块蓝玻璃就是这个。
+//   外观照 jar 原样没改（12-02 核过），改的是挨打的反应。
+// - 受击（原版）：30 个 electric_spark 粒子 + force_impact 音效；血量打完放 block.glass.break（音量 2、音高 0.65）消失。原版没有裂纹和碎片：裂纹从打中点往外爬、碎成发光碎片带光散开
+//   是剧本要的演出（用户 12-02「打斗形状的交互」），按真实形状算，见 护盾裂纹.ts；挨打那一下整面亮一下（flash）。
 // 坐标：场景坐标（Z 朝上），护盾「实体位置」在 at，朝向给施法者视线方向 dir。
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../../engine/model/parts.tsx';
 import { type EntityModelData, ownPartGeometry } from '../../engine/model/实体模型.tsx';
@@ -16,15 +15,15 @@ import { png } from '../../engine/model/贴图.ts';
 import raw from 'asset:模型/特效/护盾术';
 import texOverlay from 'asset:贴图/特效/护盾术/护盾';
 import texTrim from 'asset:贴图/特效/护盾术/边框';
+import { GlowQuads } from './光片.tsx';
+import { HitBursts } from './打中.tsx';
+import { lookAngles, SHIELD, shieldBasis, shieldSwirlOffset } from './护盾术状态.ts';
+import { shardUv, shieldCrackGlows, shieldShardStates, shieldShatteredAt, type ShieldDamagePlan } from './护盾裂纹.ts';
+import type { Cam } from '../../engine/core/机位.ts';
+
+export { lookAngles, SHIELD, shieldSwirlOffset } from './护盾术状态.ts';
 
 const DATA = (raw as unknown as { models: { 护盾: EntityModelData; 边框: EntityModelData } }).models;
-export const SHIELD = { width: 5, scale: 5 * 0.65, castRange: 3, lifeTicks: 400, tint: 0.65 };
-
-const swirlNoise = (x: number) => (Math.sin(x / 4) + 2 * Math.sin(x / 3) + 3 * Math.sin(x / 2) + 4 * Math.sin(x)) * 0.25;
-export const shieldSwirlOffset = (tick: number): [number, number] => {
-  const phase = tick * 0.02;
-  return [swirlNoise(phase * 1.2), swirlNoise(phase + 456)];
-};
 
 const texOf = (uri: string) => {
   const image = png(uri);
@@ -73,23 +72,14 @@ const swirl = (map: THREE.Texture, side: THREE.Side) =>
     side,
   });
 
-// 施法者视线方向（场景坐标）→ 原版的 yRot / xRot（度）
-export const lookAngles = (dir: V3) => {
-  const gx = dir[0];
-  const gy = dir[2];
-  const gz = -dir[1];
-  const yRot = (Math.atan2(-gx, gz) * 180) / Math.PI;
-  const xRot = (-Math.atan2(gy, Math.hypot(gx, gz)) * 180) / Math.PI;
-  return { yRot, xRot };
-};
-
-// at：护盾实体位置（场景）；dir：施法者视线；秒：出现以后的时间（驱动漂移）；淡：0～1 整体亮度（原版没有淡入淡出，给镜头收尾用，默认 1）
-export const MagicShield: React.FC<{ at: V3; dir: V3; sec: number; fade?: number }> = ({ at, dir, sec: sec, fade = 1 }) => {
+// at：护盾实体位置（场景）；dir：施法者视线；秒：出现以后的时间（驱动漂移）；淡：0～1 整体亮度（原版没有淡入淡出，给镜头收尾用，默认 1）；
+// flash：挨打那一下整面提亮的倍数（0 = 原版亮度），由 ShieldDamageFx 的 shieldFlash 算
+export const MagicShield: React.FC<{ at: V3; dir: V3; sec: number; fade?: number; flash?: number }> = ({ at, dir, sec: sec, fade = 1, flash = 0 }) => {
   const mats = useMemo(() => ({ body: swirl(TEX.shield, THREE.FrontSide), trim: swirl(TEX.trim, THREE.DoubleSide) }), []);
   const [ox, oy] = shieldSwirlOffset(sec * 20);
   mats.body.uniforms.offset.value.set(ox, oy);
-  mats.body.uniforms.fade.value = fade;
-  mats.trim.uniforms.fade.value = fade;
+  mats.body.uniforms.fade.value = fade * (1 + flash);
+  mats.trim.uniforms.fade.value = fade * (1 + flash);
   const { yRot, xRot } = lookAngles(dir);
   const modelScale = SHIELD.scale / 16;
   // 游戏 Ry(θ) = 场景绕 Z 转 θ，游戏 Rx(φ) = 场景绕 X 转 φ；模型空间（y 朝上，不翻）→ 场景 (x, −z, y)：绕 X 转 +90°
@@ -112,3 +102,78 @@ export const shieldPos = (eye: V3, dir: V3): V3 => {
   const dirLen = Math.hypot(...dir) || 1;
   return [eye[0] + (dir[0] / dirLen) * SHIELD.castRange, eye[1] + (dir[1] / dirLen) * SHIELD.castRange, eye[2] + (dir[2] / dirLen) * SHIELD.castRange];
 };
+
+/** 挨打那一下整面提亮多少（给 MagicShield 的 flash）：打中那一帧 +1.5，0.12 秒褪掉 */
+export const shieldFlash = (p: ShieldDamagePlan, sec: number) => p.hits.reduce((m, h) => Math.max(m, sec >= h.sec - 1e-6 && sec < h.sec + 0.12 ? 1.5 * (1 - (sec - h.sec) / 0.12) : 0), 0);
+
+// 碎片：每块一个网格（几块凸多边形扇形三角化，贴图坐标照原来那块薄板），材质同护盾本体（加色、漂移），亮度按碎片的 alpha × boost
+const shardGeometry = (pieces: ShieldDamagePlan['shards'][number]['pieces'], center: [number, number]) => {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (const piece of pieces) {
+    for (let i = 1; i + 1 < piece.pts.length; i++) {
+      for (const q of [piece.pts[0]!, piece.pts[i]!, piece.pts[i + 1]!]) {
+        pos.push(q[0], q[1], 0);
+        uv.push(...shardUv(piece.plate, q[0] + center[0], q[1] + center[1]));
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+};
+
+const tmpBasis = new THREE.Matrix4();
+const tmpRot = new THREE.Matrix4();
+const tmpAxis = new THREE.Vector3();
+
+export const ShieldShards: React.FC<{ plan: ShieldDamagePlan; sec: number }> = ({ plan, sec }) => {
+  const parts = useMemo(
+    () =>
+      plan.shards.map((s) => {
+        const mat = swirl(TEX.shield, THREE.DoubleSide);
+        const mesh = new THREE.Mesh(shardGeometry(s.pieces, s.center), mat);
+        mesh.matrixAutoUpdate = false;
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 5;
+        return { mesh, mat };
+      }),
+    [plan],
+  );
+  useEffect(
+    () => () => {
+      for (const p of parts) {
+        p.mesh.geometry.dispose();
+        p.mat.dispose();
+      }
+    },
+    [parts],
+  );
+  const states = shieldShardStates(plan, sec);
+  if (!states.length) return null;
+  const { ex, ey, ez } = shieldBasis(plan.frame);
+  tmpBasis.makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...ey), new THREE.Vector3(...ez));
+  const [ox, oy] = shieldSwirlOffset(sec * 20);
+  return (
+    <>
+      {states.map((s) => {
+        const { mesh, mat } = parts[s.index]!;
+        tmpRot.makeRotationAxis(tmpAxis.set(...s.axis), s.angle);
+        mesh.matrix.multiplyMatrices(tmpRot, tmpBasis).setPosition(s.center[0], s.center[1], s.center[2]);
+        mat.uniforms.offset.value.set(ox, oy);
+        mat.uniforms.fade.value = s.alpha * s.boost;
+        return <primitive key={s.index} object={mesh} />;
+      })}
+    </>
+  );
+};
+
+/** 护盾挨打的全套：裂纹和波纹（光片）、每一下的打中效果（HitBursts）、碎了以后的碎片。护盾本体照旧用 MagicShield 画（碎了以后别再画它：shieldShatteredAt） */
+export const ShieldDamageFx: React.FC<{ plan: ShieldDamagePlan; sec: number; at?: V3; dir?: V3; cam?: Cam }> = ({ plan, sec, at, dir, cam }) => (
+  <>
+    {!shieldShatteredAt(plan, sec) && <GlowQuads items={shieldCrackGlows(plan, sec, at && dir ? { at, dir } : plan.frame)} />}
+    <HitBursts plans={plan.bursts} sec={sec} cam={cam} />
+    <ShieldShards plan={plan} sec={sec} />
+  </>
+);
