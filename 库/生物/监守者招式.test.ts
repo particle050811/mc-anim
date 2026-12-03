@@ -35,9 +35,12 @@ const moves: Record<string, WardenMove> = {
 
 describe('监守者招式', () => {
   for (const [name, m] of Object.entries(moves)) {
-    it(`${name}：腿的方盒不进地（1/120 秒一查，容差 3 毫米）；关键时刻、事件都在动作里`, () => {
+    it(`${name}：腿的方盒不进地（1/120 秒一查、关键时刻前后也查，容差 3 毫米）；关键时刻、事件都在动作里`, () => {
       let worst = Infinity;
+      // 1/120 秒一格之外，关键时刻、事件那一刻（起跳、落地这种换分支的瞬间）前后也查
+      const extra = [...m.keys.map((k) => k.sec), ...m.events.map((e) => e.sec)].flatMap((t) => [t - 1e-4, t, t + 1e-4]).filter((t) => t >= m.t0 && t <= m.t1);
       for (let t = m.t0; t <= m.t1; t += 1 / 120) worst = Math.min(worst, lowest(m, t, ['right_leg', 'left_leg']) - g);
+      for (const t of extra) worst = Math.min(worst, lowest(m, t, ['right_leg', 'left_leg']) - g);
       expect(worst).toBeGreaterThan(-0.003);
       for (const k of m.keys) expect(k.sec).toBeGreaterThanOrEqual(m.t0 - 1e-9), expect(k.sec).toBeLessThanOrEqual(m.t1 + 1e-9);
       for (const e of m.events) expect(e.sec).toBeGreaterThanOrEqual(m.t0 - 1e-9), expect(e.sec).toBeLessThanOrEqual(m.t1 + 1e-9);

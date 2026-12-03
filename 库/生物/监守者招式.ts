@@ -74,8 +74,8 @@ export const poseMove = (o: PoseSpec): WardenMove => {
     const phi = { right: stanceAngle(x, feet.right.d), left: stanceAngle(x, feet.left.d) };
     let h = o.crouch?.(τ) ?? 0;
     for (const f of ['right', 'left'] as const) if (feet[f].planted) h = Math.min(h, legDepth(phi[f]) - L - FOOT_LIFT);
-    // 离地时腿是直的：根最多压到脚底贴地
-    if (airborne) h = Math.max(h, -up - FOOT_LIFT + (L - legDepth(Math.max(Math.abs(phi.right), Math.abs(phi.left)))));
+    // 离地时腿是直的（不缩）：根至少高到斜着的腿最低那条棱贴地
+    if (airborne) h = Math.max(h, legDepth(Math.max(Math.abs(phi.right), Math.abs(phi.left))) - L - FOOT_LIFT - up);
     const pivot = h + FOOT_LIFT + L;
     const legs: WardenLayer = {};
     for (const f of ['right', 'left'] as const) {
@@ -155,7 +155,8 @@ export const wardenLeap = (o: LeapOptions): WardenMove => {
   const phiLand = -40 * RAD;
   const landReach = RR * Math.sin(-phiLand - ALPHA); // 落地时脚跟棱在根前多远
   const phiTake = stanceAngle(takeX, -HALF);
-  const hTake = Math.min(0, legDepth(phiTake) - L - FOOT_LIFT);
+  // 蹬地那一刻腿转到脚尖棱上、不缩：根比站直时略高（腿斜 8° 时高 1.8 厘米），离地那一下腿不会忽然变长插进地里
+  const hTake = legDepth(phiTake) - L - FOOT_LIFT;
   const hLand = legDepth(phiLand) - L - FOOT_LIFT;
   // 砸地姿势：身子弓 68°，手臂世界角在下面现解
   const slamBody = 68;
@@ -279,7 +280,7 @@ export const wardenLeap = (o: LeapOptions): WardenMove => {
     if (τ < tTake) {
       // 蹲：根往后坐、下沉（脚不动，腿往前斜、再缩一点）；蹬：根往前顶到脚尖上方
       const x = τ < c ? lerp(0, -0.42, smoothstep01(τ / c)) : lerp(-0.42, takeX, smoothstep01((τ - c) / (tTake - c)));
-      const want = τ < c ? -0.14 * smoothstep01(τ / c) : lerp(-0.14, 0, smoothstep01((τ - c) / (tTake - c)));
+      const want = τ < c ? -0.14 * smoothstep01(τ / c) : lerp(-0.14, hTake, smoothstep01((τ - c) / (tTake - c)));
       const phi = stanceAngle(x, -HALF);
       const h = Math.min(want, legDepth(phi) - L - FOOT_LIFT);
       const sy = clamp(legScaleToReach(phi, h + FOOT_LIFT + L), 0.7, 1);
@@ -779,8 +780,8 @@ export type SonicBoomOptions = {
 };
 /**
  * 蓄：0.25 秒站直、两脚往前后分开站稳，之后到出手前 0.14 秒：身子后仰到 −34°、胸前两扇肋骨一点点张开到 115°（中间两次「吸气」）、
- * 两臂往后往外张（世界里往后 52°、外展 82°）、头往后仰又压回来对准目标、触须竖起 45° 发光抖、全身越抖越快（1～2°）、腿缩一点扎稳。
- * 出：0.14 秒猛往前顶到 +30°、往前冲一步 0.6 格（前脚冲出去、后脚蹬离跟上）、两臂往后甩成翅膀、肋骨全开 125°、触须往后掠；fireSec 那一刻出 sonicFire（胸口、朝向）。
+ * 两臂往后往外张成翅膀（离竖直 70°、往后偏外 50°）、头往后仰又压回来对准目标、触须竖起 45° 发光抖、全身越抖越快（1～2°）、腿缩一点扎稳。
+ * 出：0.14 秒猛往前顶到 +30°、往前冲一步 0.6 格（前脚冲出去、后脚蹬离跟上）、两臂往后上甩、肋骨全开 125°、触须往后掠；fireSec 那一刻出 sonicFire（胸口、朝向）。
  * 收：0.35 秒顶着往回收一点，0.6 秒回 READY、肋骨合上。chestAt(秒)：胸口前方 0.5 格（随动作走），特效接光和往里收的能量。
  */
 export const wardenSonicBoom = (o: SonicBoomOptions): WardenMove & { chestAt: (t: number) => V3; fireSec: number } => {
@@ -809,8 +810,9 @@ export const wardenSonicBoom = (o: SonicBoomOptions): WardenMove & { chestAt: (t
     return {
       body: { rot: [body + tr, 0, tr * 0.6] },
       head: { rot: [aimHead, 0, -tr * 0.4] },
-      right_arm: { rot: [arm(lerp(2, 52, kq), body), lerp(0, 14, kq), lerp(9, 82, kq)] },
-      left_arm: { rot: [arm(lerp(2, 52, kq), body), lerp(0, -14, kq), lerp(-9, -82, kq)] },
+      // 两臂往后往外张成翅膀（离竖直 70°、往后偏外 50°）：先往后转再往外，只往后转 80° 以上再绕前后轴转就只是拧手臂、张不开
+      right_arm: { rot: [lerp(-8, 55, kq), lerp(0, -30, kq), lerp(9, 62, kq)] },
+      left_arm: { rot: [lerp(-8, 55, kq), lerp(0, 30, kq), lerp(-9, -62, kq)] },
       right_ribcage: { rot: [0, ribs(τ), 0] },
       left_ribcage: { rot: [0, -ribs(τ), 0] },
       right_tendril: { rot: [tr, lerp(0, 8, kq), lerp(8, 45, kq)] },
@@ -826,8 +828,9 @@ export const wardenSonicBoom = (o: SonicBoomOptions): WardenMove & { chestAt: (t
     return {
       body: { rot: [body, 0, 0] },
       head: { rot: [lerp(lerp(22, -28, thrust), -16, smoothstep01(u / 0.35)) * k - 8 * settle, 0, 0] },
-      right_arm: { rot: [arm(lerp(lerp(52, 100, thrust), 76, smoothstep01(u / 0.35)) * k + 2 * settle, body), 14 * k, lerp(82, 46, thrust) * k + 9 * settle] },
-      left_arm: { rot: [arm(lerp(lerp(52, 100, thrust), 76, smoothstep01(u / 0.35)) * k + 2 * settle, body), -14 * k, -lerp(82, 46, thrust) * k - 9 * settle] },
+      // 出手：两臂往后上甩（高过肩 30°、往后偏外 40°），胸口整个顶出去
+      right_arm: { rot: [lerp(lerp(55, 70, thrust), 60, smoothstep01(u / 0.35)) * k - 8 * settle, -30 * (1 - 0.33 * smoothstep01(u / 0.35)) * k, lerp(lerp(62, 50, thrust), 40, smoothstep01(u / 0.35)) * k + 9 * settle] },
+      left_arm: { rot: [lerp(lerp(55, 70, thrust), 60, smoothstep01(u / 0.35)) * k - 8 * settle, 30 * (1 - 0.33 * smoothstep01(u / 0.35)) * k, -lerp(lerp(62, 50, thrust), 40, smoothstep01(u / 0.35)) * k - 9 * settle] },
       right_ribcage: { rot: [0, lerp(115, 125, thrust) * k, 0] },
       left_ribcage: { rot: [0, -lerp(115, 125, thrust) * k, 0] },
       right_tendril: { rot: [0, 40 * thrust * k, 45 * k + 8 * settle] },
