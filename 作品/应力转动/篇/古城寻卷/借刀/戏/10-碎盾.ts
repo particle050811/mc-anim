@@ -179,8 +179,7 @@ const R1 = G4(-853.0, -51, 217.8);
 const D1 = G4(-847.6, -51, 222.9);
 const diveDir = flat(sub3(D1, R1));
 const D2 = add3(D1, scale3(diveDir, 1.6));
-// 先贴着北墙往东跑过 6-拆恼鬼 那块羊毛 (−861, −51, 216)（他在羊毛和北墙中间那条缝里），再斜着窜到 R1
-const hpDash = sprint([HP9, G4(-859.6, -51, 215.55), R1], t.hpRun, 30, 0.05, 0.1);
+const hpDash = sprint([HP9, lerpV(HP9, R1, 0.5) as V3, R1], t.hpRun, 30, 0.05, 0.1);
 const hpDive = arcMoveTimed(R1, D1, t.hpDive, t.hpDiveEnd, 0.5);
 const hpSlide: MoveSeg = { t0: t.hpDiveEnd, t1: t.hpSlideEnd, at: (x) => lerpV(D1, D2, 1 - Math.pow(1 - win(x, t.hpDiveEnd, t.hpSlideEnd), 2)) as V3 };
 const LEDGE_FOOT = G4(-864.9, -51, 215.7);
