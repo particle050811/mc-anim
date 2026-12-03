@@ -17,6 +17,7 @@ import { actionTime, type Beat, type HitEvent } from './戏/类型.ts';
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey } from './时钟.ts';
 import { envFootsteps, envImpacts } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
+import { times as woolTimes } from './戏/11-羊毛罩.ts';
 
 type Sfx = SceneSoundDef<never, never>;
 /** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
@@ -205,6 +206,7 @@ type Prev = {
   mortars: number;
   shield: boolean;
   figures: Record<string, { z: number; ground: number; hidden: boolean } | undefined>;
+  drawn: boolean;
 };
 const WARDEN_ANIM_SOUND: Record<string, { base: string; n: number; lufs: number; label: string } | undefined> = {
   钻出: { base: '音效/entity.warden.emerge', n: 0, lufs: -13, label: '钻出' },
@@ -244,6 +246,7 @@ const sampledCues = (): Cue[] => {
         mortars: mortars.length,
         shield: shield !== undefined && shield.fade > 0.05,
         figures: Object.fromEntries(Object.entries(figs).map(([k, f]) => [k, { z: f.pose.loc[2], ground: f.pose.ground ?? 1, hidden: f.hidden === true }])),
+        drawn: figs.liYing.blade.drawn,
       };
       if (prev && w) {
         const head: V3 = [w.p[0], w.p[1], w.p[2] + 2.6];
@@ -288,6 +291,11 @@ const sampledCues = (): Cue[] => {
         if (cur.arrows > prev.arrows) out.push({ story, asset: '音效/entity.arrow.shoot', lufs: -17, at: arrows[arrows.length - 1].p, label: '放箭', tier: '中' });
         if (cur.mortars > prev.mortars) out.push({ story, asset: variant('音效/entity.evoker.cast_spell', 2, story), lufs: -19, at: mortars[mortars.length - 1].at, label: '出炮', tier: '中' });
         if (cur.shield && !prev.shield && shield) out.push({ story, asset: '音效/entity.illusioner.prepare_mirror', lufs: -19, at: shield.at, label: '护盾', tier: '中' });
+        // 收刀：刀归鞘那一刻一声「咔」（夜幕阎魔刀入鞘 yamato_in）；次元斩自带收刀声的那几下由 declutter 让开
+        if (prev.drawn && !cur.drawn && !figs.liYing.hidden) {
+          const loc = figs.liYing.pose.loc as V3;
+          out.push({ story, asset: '音效/efn.yamato_in', lufs: -16, at: [loc[0], loc[1], loc[2] + 0.95], label: '收刀咔', tier: '重' });
+        }
         // 人起跳、落地：打中表里没记、不是被炸飞的
         for (const [who, f] of Object.entries(cur.figures)) {
           const pf = prev.figures[who];
@@ -349,6 +357,34 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 const AMBIENT_AT = [storyAt('6-古城无声', 0.3), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
 const ambientCues = (): Cue[] => AMBIENT_AT.map((t) => ({ story: t, asset: variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
 
+// ---------- 地底心跳（剧本「第三声以后地底开始有心跳」「第四声地面一震，地底一声心跳」） ----------
+// 原版监守者钻出来以后才有心跳，这一路是剧本加的：第三声那声最近的低吼（叫完 90 刻）起、到它钻出来（它自己的心跳接上）为止，
+// 在第四声那只尖啸体正下方 8 格（同地底回应）一下一下，越来越快（2 秒 → 0.9 秒一下）、越来越响（−32 → −25 LUFS）；第四声地面一震那下一声重的
+const undergroundBeatCues = (emerge: number | undefined): Cue[] => {
+  const third = allShrieks.find((s) => s.warning === 3);
+  const fourth = allShrieks.find((s) => s.warning === 4);
+  if (!third || !fourth || emerge === undefined) return [];
+  const c = cellMid(fourth.shrieker);
+  const under: V3 = [c[0], c[1], c[2] - 8];
+  const thump = allHits.find((h) => h.kind === 'land' && h.story > fourth.story && h.story - fourth.story < 0.8)?.story ?? fourth.story + 0.35;
+  const t0 = third.story + REPLY_DELAY_SEC;
+  const out: Cue[] = [{ story: thump, asset: variant('音效/entity.warden.heartbeat', 4, thump + 1), lufs: -19, at: under, label: '地底心跳', tier: '重' }];
+  for (let t = t0; t < emerge - 0.3; ) {
+    const k = Math.min(1, (t - t0) / Math.max(1, emerge - t0));
+    if (Math.abs(t - thump) > 0.4) out.push({ story: round3(t), asset: variant('音效/entity.warden.heartbeat', 4, t), lufs: round1(-32 + 7 * k), at: under, label: '地底心跳', tier: '脚步' });
+    t += 2 - 1.1 * k;
+  }
+  return out;
+};
+
+// 7-羊毛罩 末尾「嘴角一松；头顶传来一声尖啸的破空声，他抬头」（剧本）：墙头上刘心忠抡杖甩炮（下一镜 7-交手 墙头拍到杖抡完、炮出膛），
+// 比他抬头（hear）早 0.1 秒，从他头顶来；重挥空调高一点当尖啸
+const overheadWhooshCues = (): Cue[] => {
+  const story = storyOf('7-羊毛罩', woolTimes.hear - 0.1);
+  const loc = beats['7-羊毛罩'].liYing(woolTimes.hear).pose.loc as V3;
+  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0], loc[1], loc[2] + 6], label: '头顶破空', tier: '重' }];
+};
+
 /** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放；脚步 0.07 秒内只放一声 */
 const VOCAL = new Set(['钻出', '嗅', '吼', '攻击', '监守者受伤', '触须']);
 const declutter = (cues: Cue[]): Cue[] => {
@@ -360,13 +396,54 @@ const declutter = (cues: Cue[]): Cue[] => {
     if (c.label === '低吼' && cues.some((k) => VOCAL.has(k.label) && Math.abs(k.story - c.story) < 1.5)) continue;
     // 疾跑一秒七八步，挨得比 0.07 秒还近的（两人同时跑）只放一声
     if (c.label === '脚步' && same.some((k) => c.story - k.story < 0.07)) continue;
+    // 次元斩这几下自带收刀声（收刀、次元斩咔），刀归鞘那一声不重放
+    if (c.label === '收刀咔' && cues.some((k) => (k.label === '收刀' || k.label === '次元斩咔') && Math.abs(k.story - c.story) < 0.35)) continue;
     kept.push(c);
   }
   return kept;
 };
 
 let cached: { cues: Cue[] } | undefined;
-const allCues = () => (cached ??= { cues: declutter([...eventCues(), ...sampledCues(), ...ambientCues()].sort((p, q) => p.story - q.story)) }).cues;
+const allCues = () => {
+  if (!cached) {
+    const sampled = sampledCues();
+    const emerge = sampled.find((c) => c.label === '钻出')?.story;
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues()].sort((p, q) => p.story - q.story)) };
+  }
+  return cached.cues;
+};
+
+// ---------- 死静：第四声之后头一声收刀（剧本「收刀入鞘，「咔」，在一片死静里特别响」） ----------
+// 它前 0.6 秒把还在响的都淡掉（第四声的尖啸、地面一震、洞穴声、感测体），到它后 0.45 秒不起别的声（再往后地裂接上）；跨进下一场接着放的也不接了
+const SILENCE_BEFORE = 0.6;
+const SILENCE_AFTER = 0.45;
+let silenceCache: { at: number | undefined } | undefined;
+const silenceClick = () => {
+  if (!silenceCache) {
+    const fourth = allShrieks.find((s) => s.warning === 4);
+    silenceCache = { at: fourth ? allCues().find((c) => c.label === '收刀咔' && c.story > fourth.story)?.story : undefined };
+  }
+  return silenceCache.at;
+};
+const applySilence = (scene: SceneKey, list: Sfx[]): Sfx[] => {
+  const click = silenceClick();
+  if (click === undefined) return list;
+  const start = sceneSpans[scene].start;
+  if (click < start || click >= sceneSpans[scene].end) return list;
+  const ws = round3(click - SILENCE_BEFORE - start), we = click + SILENCE_AFTER - start, clickAt = round3(click - start);
+  return list.flatMap((x) => {
+    const at = (x.在 as { sec: number }).sec;
+    if (Math.abs(at - clickAt) < 1e-3 && x.name.startsWith('收刀咔')) return [x];
+    if (at >= ws && at < we) return [];
+    if (at >= ws) return [x];
+    // 文件长短这里拿不到：最长的是尖啸（6.5 秒），早 7 秒以前起的早放完了，不动
+    const ownEnd = x.end && '长秒' in x.end ? at + x.end.长秒 : x.end && 'sec' in x.end ? x.end.sec : Infinity;
+    if (ownEnd <= ws || at < ws - 7) return [x];
+    // 刚起就要收的（不到 0.15 秒）只剩一声「噗」，不放
+    if (ws - at < 0.15) return [];
+    return [{ ...x, end: { sec: ws }, fadeOutSec: round3(Math.min(SILENCE_BEFORE, ws - at)), cutReason: '收刀那一声前后死静（剧本）' }];
+  });
+};
 
 export const sceneSounds = (scene: SceneKey): Sfx[] => {
   const out: Sfx[] = [];
@@ -402,7 +479,9 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const p = place(scene, c.story);
     if (p) out.push(...cueToSfx(c, p.at, p.inSec, i));
     const carry = carryInSec(scene, c);
-    if (carry !== undefined) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
+    const click = silenceClick();
+    const silenced = click !== undefined && c.story < click - SILENCE_BEFORE && click < sceneSpans[scene].start;
+    if (carry !== undefined && !silenced) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
   });
-  return endCut(scene, out);
+  return endCut(scene, applySilence(scene, out));
 };

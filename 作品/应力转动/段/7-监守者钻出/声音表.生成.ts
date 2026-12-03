@@ -10,12 +10,6 @@ const soundTable: SoundTable = {
       "loudness": -35.2,
       "sha": "0c9fd5463340"
     },
-    "音效/block.sculk_shrieker.shriek.5": {
-      "duration": 6.496146,
-      "peakDb": -2.5,
-      "loudness": -15.1,
-      "sha": "c4025e01c0cd"
-    },
     "音效/block.wool.break.1": {
       "duration": 0.203469,
       "peakDb": -6.9,
