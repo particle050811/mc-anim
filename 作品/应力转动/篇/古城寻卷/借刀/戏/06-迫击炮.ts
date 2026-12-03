@@ -14,7 +14,8 @@ import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
 import { onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, sprintPose, withFlip } from './承-姿势.ts';
+import { boundJoints, gaitAlong, hpPoses, liPoses, liuPoses, lyingLoc, withFlip } from './承-姿势.ts';
+import { sprintPose } from '@库/角色/疾跑.ts';
 import { flyHoming, homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
 import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
 
@@ -127,6 +128,8 @@ const hpMove = moveTrack(hpSegs);
 const smashCells: BlockPos[] = [[-877, -51, 216], [-875, -51, 216], [-867, -51, 216]];
 const smashAt = smashCells.map((c) => 3.9 + ((G4(c[0] - 0.24, -51, 216.3)[0] - HP_E2[0]) / (HP_F[0] - HP_E2[0])) * (4.52 - 3.9));
 const hpLoc = (a: number): V3 => (a < BURST ? lyingLoc(H3) : hpMove.at(a));
+const hpGait1 = gaitAlong(hpLoc, 0.2, 1.15);
+const hpGait2 = gaitAlong(hpLoc, 3.62, 4.52);
 const hpChest = (a: number) => up(hpLoc(a), 1.2);
 
 // ---------- 刘心忠 ----------
@@ -395,12 +398,14 @@ export const huangPanAt = (a: number): HuangPanState => {
   let pose;
   if (a >= 0.2 && a < 1.15) {
     // 疾跑拉弓：腿用跑步、两臂照拉弓
-    const v = a < 0.62 ? 22 : 13;
-    const run = sprintPose(p, yaw, a * 2.6, v);
+    const gait = hpGait1(a);
+    const run = sprintPose(p, yaw, gait.cycles, gait.v);
     const d = drawBowPose(p, yaw, 0, 0, bowPull(a));
     pose = { ...run, armL: d.armL, armLYaw: d.armLYaw, armLRoll: 0, armR: d.armR, armRYaw: d.armRYaw, armRRoll: 0, headYaw: 0 };
-  } else if (a >= 3.62 && a < 4.52) pose = sprintPose(p, yaw, a * 2.8, 23);
-  else if (a >= 4.52 && a < 4.84) {
+  } else if (a >= 3.62 && a < 4.52) {
+    const gait = hpGait2(a);
+    pose = sprintPose(p, yaw, gait.cycles, gait.v);
+  } else if (a >= 4.52 && a < 4.84) {
     const k = ((a - 4.52) % 0.08) / 0.08;
     const s = Math.floor((a - 4.52) / 0.08) % 2 ? 1 : -1;
     pose = placePose(full({ ...liPoses.wallStep, legR: s > 0 ? 96 - 80 * k : -10 + 60 * k, legL: s > 0 ? -10 + 60 * k : 96 - 80 * k, armR: -40 * s, armL: 40 * s }), p, yaw);

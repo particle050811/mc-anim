@@ -1,8 +1,8 @@
 // 古城借刀第三版承组的关键姿势：李樱（居合架势、闪、矮身、空中旋斩、踩、墙跑、后空翻）、黄叛（飞踢、坑里拧身抡弓、挨抽、空中翻、仰面铲地、埋在碎墙里挣）、刘心忠（召唤、甩炮、炸自己）。纯数据。
-// 关节约定同 动作/姿势库.ts 文件头；招式节奏照 Linker 打戏 skill（记忆 fight-choreography.md）。都是占位：人物动作那一路的新疾跑、新招式做好后照各函数名换。
+// 关节约定同 动作/姿势库.ts 文件头；招式节奏照 Linker 打戏 skill（记忆 fight-choreography.md）。疾跑用 库/角色/疾跑.ts，周期数按路上真实速度积（gaitAlong）。
 import type { V3 } from '@engine/core/坐标.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
-import { runPoseAt } from '@库/角色/跑步.ts';
+import { sprintCadence } from '@库/角色/疾跑.ts';
 import { lerp } from '@engine/core/数学.ts';
 import { bump, mixJoints, type Joints } from '../动作/关键帧.ts';
 import { full, placePose, poses, type Pose } from '../动作/姿势库.ts';
@@ -67,8 +67,24 @@ export const liuPoses = {
   castDown: poses.castDown,
 } satisfies Record<string, Pose>;
 
-/** 疾跑（占位：库/角色/跑步.ts 的 runPoseAt）：cycles 是步态周期数，v 米/秒。接：人物动作：疾跑（压身子、甩臂、大步） */
-export const sprintPose = (loc: V3, yaw: number, cycles: number, v: number): FigurePose => runPoseAt(loc, yaw, cycles, v);
+/** 沿一条路疾跑：按路上的水平速度积步频（∫sprintCadence），t 秒时的周期数、速度交给 sprintPose，脚才钉得住地。t0～t1 外夹在两头 */
+export const gaitAlong = (at: (t: number) => V3, t0: number, t1: number) => {
+  const dt = 1 / 240;
+  const n = Math.max(1, Math.ceil((t1 - t0) / dt));
+  const speed = (t: number) => {
+    const [p, q] = [at(t - dt / 2), at(t + dt / 2)];
+    return Math.hypot(q[0] - p[0], q[1] - p[1]) / dt;
+  };
+  const v = Array.from({ length: n + 1 }, (_, i) => speed(t0 + i * dt));
+  const cyc = [0];
+  for (let i = 1; i <= n; i++) cyc.push(cyc[i - 1] + 0.5 * (sprintCadence(v[i - 1]) + sprintCadence(v[i])) * dt);
+  return (t: number) => {
+    const u = Math.min(n, Math.max(0, (t - t0) / dt));
+    const i = Math.min(n - 1, Math.floor(u));
+    const k = u - i;
+    return { cycles: lerp(cyc[i], cyc[i + 1], k), v: lerp(v[i], v[i + 1], k) };
+  };
+};
 
 /** 一跳里的姿势：起跳舒展 → 空中收腿 → 落地前伸腿；side 交替左右腿在前 */
 export const boundJoints = (u: number, side: 1 | -1, lean = -24): Joints => {
