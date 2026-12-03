@@ -11,7 +11,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { chargeBreaks, type ChargeLook, type ChargeRoute } from '../动作/开路.ts';
-import { dist3, nearAngle, yawFromTo, yawToward } from '../动作/关键帧.ts';
+import { arcMoveTimed, dist3, nearAngle, yawFromTo, yawToward } from '../动作/关键帧.ts';
 import { handoffB1 } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
 import type { BlockPos, BreakDef, EnvDef, HitEvent, HitStop, PulseDef } from './类型.ts';
@@ -104,9 +104,15 @@ const lastRun = (() => {
   if (hi < 18 || hi > 35) throw new Error(`追逐：拱门到起跳点要 ${hi.toFixed(1)} 米/秒才在 6-破墙追击 第 6.6 秒起跳`);
   return r;
 })();
-/** 飞扑：起跳点 → handoffB1 打到的那一点（6-拆恼鬼 第 0.3 秒），重力 32 的抛物线；承组接的时候照这一条走 */
+/**
+ * 飞扑：起跳点 → handoffB1 打到的那一点（6-拆恼鬼 第 0.3 秒）。和 6-拆恼鬼 从半空接的那一条同一个弧（关键帧.ts 的 arcMoveTimed，
+ * 最高点比起跳点高 DIVE_APEX，重力约 40），切过去不跳。原来按重力 32 走，最高点只高 0.26 米：段末比 6-拆恼鬼 那一条低 0.5 米，
+ * 过墙沿顶板 (−865, −46, 214) 时脚贴着板面；现在高出板面 0.3～0.5 米
+ */
 const DIVE_T = handoffB1.huangPanImpact.story - handoffB1.huangPanTakeoff.story;
-export const hpDive = leap(takeoff, handoffB1.huangPanImpact.at, TAKEOFF_C, { T: DIVE_T });
+/** 要和 05-拆恼鬼.ts 的 arcMoveTimed(T_TAKEOFF, I, tTakeoff, tImpact, 0.6) 一样 */
+const DIVE_APEX = 0.6;
+export const hpDive: Leg = { ...arcMoveTimed(takeoff, handoffB1.huangPanImpact.at, TAKEOFF_C, TAKEOFF_C + DIVE_T, DIVE_APEX), act: 'air' };
 export const hpTrack = track([hpLeap1, hpLand1, hpPlaza, hpWall, hpHop, hpToP0, ...hpPillars, hpLeap2, hpLand2, hpPlatform, hpGap, hpLand3, hpToHole, hpHole, hpToArch, hpArch, lastRun, hpDive]);
 
 /** 黄叛的几个时刻（追逐的钟） */
