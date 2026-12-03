@@ -433,7 +433,7 @@ const applySilence = (scene: SceneKey, list: Sfx[]): Sfx[] => {
   const ws = round3(click - SILENCE_BEFORE - start), we = click + SILENCE_AFTER - start, clickAt = round3(click - start);
   return list.flatMap((x) => {
     const at = (x.在 as { sec: number }).sec;
-    if (Math.abs(at - clickAt) < 1e-3 && x.name.startsWith('收刀咔')) return [x];
+    if (Math.abs(at - clickAt) < 1e-3 && x.name?.startsWith('收刀咔')) return [x];
     if (at >= ws && at < we) return [];
     if (at >= ws) return [x];
     // 文件长短这里拿不到：最长的是尖啸（6.5 秒），早 7 秒以前起的早放完了，不动
