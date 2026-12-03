@@ -324,9 +324,19 @@ export const vibState = vib.state;
 }
 
 // ---------- 镜头 ----------
+// 他看见：他眼睛的高度，顺着他看过去的方向往前挪到离那一点三格半（再推近半格）、往南偏半格，往下看，30mm：刘心忠的脚、脚边那只感测体和旁边的尖啸体
+//   （复看乙 S1：6-迫击炮 段尾他往这边一瞟，这里接他看见的；原来这 0.36 秒是他站在旧羊毛上干等。
+//   贴着视线放低了尖啸体挡在跟前；正顺着视线，尖啸体压在感测体前面，往南偏半格感测体才从它右边露出来）
+const POV_EYE = up(LI_START, 1.5);
+const POV_AT = up(lerpV(SENSOR_TOP, LIU0, 0.45) as V3, 0.3);
+const povFrom = (d: number): V3 => {
+  const h = flat(sub3(POV_EYE, POV_AT));
+  return [POV_AT[0] + h[0] * d, POV_AT[1] + h[1] * d - 1.0, POV_EYE[2] - 0.6];
+};
 const shots: ShotDef[] = [
+  { name: '他看见', t0: -1, t1: HOP_IN.t0, cam: dollyShot(0, HOP_IN.t0, { pos: povFrom(2.9), tgt: POV_AT, lens: 30 }, { pos: povFrom(2.5), tgt: POV_AT, lens: 30 }) },
   // 定：门洞前东南边，冷却一过他从画左纵进来落在门洞前那块上，手按刀柄站定、压低，眼睛盯着垛柱顶（推近）
-  { name: '定', t0: -1, t1: 1.12, cam: (a) => {
+  { name: '定', t0: HOP_IN.t0, t1: 1.12, cam: (a) => {
     const k = smoothstep01(win(a, HOP_IN.t1, 1.12));
     return { pos: lerpV(g(-870.9, -48.75, 216.2), g(-871.5, -48.7, 215.75), k) as V3, tgt: lerpV(up(liPos(Math.max(a, HOP_IN.t0 + 0.12)), 1.3), up(LI0, 1.5), smoothstep01(win(a, HOP_IN.t0, HOP_IN.t1 + 0.1))) as V3, lens: lerp(22, 26, k) };
   } },

@@ -310,12 +310,13 @@ const liKeys: PoseKey[] = [
   { t: 6.98, pose: { ...poses.iaiReady, headPitch: 14, headYaw: -8 }, ease: 'out' }, // 身后炸开那一下，头往后一偏
   { t: 7.18, pose: { ...poses.iaiReady, headPitch: 12 }, ease: 'inOut' },
   { t: feintB.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
-  { t: 7.62, pose: { ...poses.iaiReady, headPitch: 12 }, ease: 'out' },
-  // 往刘心忠脚边那只感测体一瞟（头往右下；刘心忠甩炮的时候它亮了），再抬眼看垛柱
-  { t: 7.72, pose: { ...poses.iaiReady, headPitch: 12 } },
-  { t: 7.82, pose: { ...poses.iaiReady, headPitch: -26, headYaw: -52 }, ease: 'snap' },
-  { t: 7.98, pose: { ...poses.iaiReady, headPitch: -24, headYaw: -48 } },
-  { t: 8.07, pose: { ...poses.iaiReady, headPitch: 14, headYaw: -26 }, ease: 'out' },
+  // 抬眼盯着垛柱顶的黄叛（他高出六格：身子前倾 22°，头再仰 40°）
+  { t: 7.62, pose: { ...poses.iaiReady, headPitch: 40 }, ease: 'out' },
+  // 往刘心忠脚边那只感测体一瞟（头往右下 28°，正对着它；刘心忠甩炮的时候它亮了），再抬眼看垛柱
+  { t: 7.72, pose: { ...poses.iaiReady, headPitch: 40 } },
+  { t: 7.82, pose: { ...poses.iaiReady, headPitch: -6, headYaw: -52 }, ease: 'snap' },
+  { t: 7.98, pose: { ...poses.iaiReady, headPitch: -4, headYaw: -50 } },
+  { t: 8.07, pose: { ...poses.iaiReady, headPitch: 36, headYaw: -26 }, ease: 'out' },
   { t: feintC.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
   { t: 8.52, pose: { ...poses.iaiReady, headPitch: 12 }, ease: 'out' },
 ];
@@ -721,10 +722,11 @@ const shots: ShotDef[] = [
   { name: '甩炮', t0: 6.1, t1: 6.78, cam: dollyShot(6.1, 6.78, { pos: g(-866.4, -49.35, 222.6), tgt: g(-866.7, -50.05, 218.9), lens: 20 }, { pos: g(-866.5, -49.4, 222.4), tgt: g(-866.8, -50.0, 218.9), lens: 20 }) },
   // 躲：东南边，他迎着炮往东纵（切进来时人在半空），炮从头顶过去，在他身后半空炸开
   { name: '躲', t0: 6.78, t1: 7.2, cam: dollyShot(6.78, 7.2, { pos: g(-875.3, -48.4, 223.2), tgt: g(-877.0, -49.1, 219.5), lens: 18 }, { pos: g(-875.2, -48.45, 223.0), tgt: g(-876.6, -49.15, 219.5), lens: 18 }) },
-  // 拉满：垛柱上黄叛背后过肩，拉满风矢、弓前鼓风机越转越快，弓跟着远处纵来纵去的他转
-  { name: '拉满', t0: 7.2, t1: 7.7, cam: dollyShot(7.2, 7.7, { pos: g(-858.6, -41.5, 214.2), tgt: lerpV(up(HP_POST_FEET, 1.3), up(Zp[1], 1.2), 0.35) as V3, lens: 22 }, { pos: g(-858.9, -41.6, 214.3), tgt: lerpV(up(HP_POST_FEET, 1.3), up(Zp[1], 1.2), 0.45) as V3, lens: 24 }) },
-  // 眼神：他正前偏右（尖啸体顶上），手按刀柄，眼睛往右下刘心忠脚边那只感测体一瞟、再抬眼看垛柱（看片乙：按刀从背后拍看不到眼神）
-  { name: '眼神', t0: 7.7, t1: 8.2, cam: dollyShot(7.7, 8.2, { pos: g(-868.8, -48.45, 217.9), tgt: up(Zp[1], 1.55), lens: 30 }, { pos: g(-869.0, -48.45, 217.95), tgt: up(Zp[1], 1.6), lens: 32 }) },
+  // 拉满：垛柱上黄叛背后过肩，拉满风矢、弓前鼓风机越转越快，弓跟着远处纵来纵去的他转（0.35 秒，复看乙 M3：原来 0.5 秒，对峙链空等太久）
+  { name: '拉满', t0: 7.2, t1: 7.55, cam: dollyShot(7.2, 7.55, { pos: g(-858.6, -41.5, 214.2), tgt: lerpV(up(HP_POST_FEET, 1.3), up(Zp[1], 1.2), 0.35) as V3, lens: 22 }, { pos: g(-858.9, -41.6, 214.3), tgt: lerpV(up(HP_POST_FEET, 1.3), up(Zp[1], 1.2), 0.45) as V3, lens: 24 }) },
+  // 眼神：他正前偏右（尖啸体顶上），机位压在眼睛下面往上仰：手按刀柄抬眼盯着垛柱，眼睛往右下刘心忠脚边那只感测体一瞟、再抬回去
+  //   （看片乙：按刀从背后拍看不到眼神；复看乙 S1：机位在眼睛高度时一低头只露帽顶护目镜）
+  { name: '眼神', t0: 7.55, t1: 8.2, cam: dollyShot(7.55, 8.2, { pos: g(-868.95, -49.2, 216.9), tgt: g(-871.0, -48.6, 218.3), lens: 30 }, { pos: g(-869.1, -49.2, 217.0), tgt: g(-871.0, -48.6, 218.3), lens: 32 }) },
   // 瞄：贴着箭的来路往回看（偏开箭线半格多），弓前鼓风机、箭尖正对着镜头，他往回纵那一下弓跟着转过去
   { name: '瞄', t0: 8.2, t1: 99, cam: dollyShot(8.2, endA, { pos: g(-862.95, -43.05, 215.05), tgt: g(-860.75, -42.55, 213.6), lens: 26 }, { pos: g(-862.85, -43.03, 214.98), tgt: g(-860.75, -42.5, 213.58), lens: 28 }) },
 ];
