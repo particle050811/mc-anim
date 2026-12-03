@@ -5,12 +5,16 @@ import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { sprintCadence } from '@库/角色/疾跑.ts';
 import { G4 } from '../../地点/古城4x/古城4x坐标.ts';
 import type { BladeAim } from '../../篇/古城寻卷/借刀/动作/姿势库.ts';
-import type { StaffAim } from '../../篇/古城寻卷/借刀/动作/招式.ts';
+import type { BowAim, StaffAim } from '../../篇/古城寻卷/借刀/动作/招式.ts';
+import type { SheathAim } from '../../篇/古城寻卷/借刀/动作/招式-李樱.ts';
 
 export type Who = '李樱' | '黄叛' | '刘心忠';
-export type Actor = { who: Who; pose: FigurePose; blade?: BladeAim; bowPull?: number; staff?: StaffAim; bank?: number; bankPivot?: number; hurt?: boolean };
-/** 一个视图：长 length 秒；cam、actors 按视图里的秒 τ 给；frames 是接触表取的帧（视图里的帧号）；props 场上另摆的盒子（墙、矮墙，场景坐标 [x0,y0,z0,x1,y1,z1]） */
-export type View = { name: string; length: number; note?: string; cam: (τ: number) => Cam; actors: (τ: number) => Actor[]; frames: readonly number[]; props?: readonly (readonly number[])[] };
+/** 场上的人：sheath 给了且 inHand 时刀鞘在左手里（李樱刀鞘击），腰上不画；rigid：黄叛、刘心忠照原来整根方盒的腿和胳膊画（对比用，默认弯膝弯肘） */
+export type Actor = { who: Who; pose: FigurePose; blade?: BladeAim; bow?: BowAim; staff?: StaffAim; sheath?: SheathAim; bank?: number; bankPivot?: number; hurt?: boolean; rigid?: boolean };
+/** 场上另摆的盒子（场景坐标 [x0,y0,z0,x1,y1,z1]）和颜色：墙、矮墙、靶子、箭 */
+export type Box = readonly number[] | { box: readonly number[]; color: string };
+/** 一个视图：长 length 秒；cam、actors 按视图里的秒 τ 给；frames 是接触表取的帧（视图里的帧号）；props 场上另摆的盒子（固定的，或按 τ 动的） */
+export type View = { name: string; length: number; note?: string; cam: (τ: number) => Cam; actors: (τ: number) => Actor[]; frames: readonly number[]; props?: readonly Box[] | ((τ: number) => readonly Box[]) };
 
 // 场子北边一条东西向的跑道（游戏 z 217、脚底 y −50，场景 Y 23、Z 0；x −905～−842 只有几个半格高的幽匿块，anim world slice 看过），往东跑 yaw −90
 export const LANE_Y = G4(0, 0, 217)[1];

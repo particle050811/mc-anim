@@ -4,7 +4,10 @@
 import { sequenceViews } from '@engine/段/核对段.ts';
 import type { View } from './场地.ts';
 import { locomotionViews } from './视图-跑跳.ts';
+import { moveViews } from './视图-招式.ts';
+import { hitViews } from './视图-受击.ts';
+import { compareView } from './视图-对比.ts';
 
 export type { View, Actor, Who } from './场地.ts';
-export const views: readonly View[] = [...locomotionViews];
+export const views: readonly View[] = [...locomotionViews, ...moveViews, ...hitViews, compareView];
 export const timeline = sequenceViews(views);
