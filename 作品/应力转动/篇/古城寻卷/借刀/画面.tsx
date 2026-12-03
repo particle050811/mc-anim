@@ -198,7 +198,9 @@ const sensorsFor = (key: SegKey): LiveSensor[] => {
   return [...byCell.values()];
 };
 const lastActive = (ats: readonly number[], t: number) => ats.filter((a) => a <= t).pop() ?? ats[0];
-const hideCell = ([x, y, z]: BlockPos) => [x + 720 + 0.02, 239 - z + 0.02, y + 50 + 0.001, x + 721 - 0.02, 240 - z - 0.02, y + 51 - 0.02];
+// 按方块藏（hideBlocks，看面心往里退 0.01 那点），盒子每边只收 0.002：原来按面心藏、收 0.02，感测体贴着格边的四个侧面藏不掉，
+// 和活的那只侧面叠在同一平面上（12-03 查）
+const hideCell = ([x, y, z]: BlockPos) => [x + 720 + 0.002, 239 - z + 0.002, y + 50 + 0.002, x + 721 - 0.002, 240 - z - 0.002, y + 51 - 0.002];
 /** 尖啸：振动粒子飞到感测体、感测体亮、尖啸体喷声波环（原版 shriek 粒子，叫后约 3.75 秒画完） */
 const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, sensors }) => (
   <>
@@ -299,7 +301,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         width={width}
         height={height}
         segment="6-4-1"
-        hide={hide.length ? hide : undefined}
+        hideBlocks={hide.length ? hide : undefined}
         wool={wool.placed}
         growingWool={wool.growing}
         openedChests={chests.opened}
