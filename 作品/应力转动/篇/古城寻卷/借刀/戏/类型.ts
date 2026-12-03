@@ -98,6 +98,8 @@ export type HitEvent = {
     light?: { scale?: number; distance?: number; decaySec?: number };
     /** 闪光整组大小倍数（同 打中计划.ts）；不给照种类：落地、撞墙、砸地 0.4（打击.ts 的 IMPACT_FLASH，灯也压一半），别的 1 */
     flash?: number;
+    /** 火星数量倍数（同 打中计划.ts 的 sparkScale，0 = 不出火星），默认 1 */
+    sparkScale?: number;
     /** explosion：false 不出尘柱、黑烟、尘浪（半空里炸在身上的，爆炸计划.ts 的 smoke） */
     smoke?: boolean;
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
@@ -210,7 +212,8 @@ export type Beat = {
   booms?: readonly BoomDef[];
   warps?: readonly WarpDef[];
   /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久；shade 颜色倍数（默认原版 0.6） */
-  crumbs?: readonly { t: number; at: V3; durationSec: number; shade?: number }[];
+  /** perTick：每刻放几颗（默认 15，原版钻出是 30） */
+  crumbs?: readonly { t: number; at: V3; durationSec: number; shade?: number; perTick?: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
   /** 戏自己配的光和尘：故事秒 → 这一刻的光片、灯、烟尘（只在这一段里画） */

@@ -199,7 +199,7 @@ const WarpParticles: React.FC<{ t: number }> = ({ t }) => {
 // 监守者钻出的碎屑：粒子最长活 40 刻，冒完 2 秒后就没了。近景每刻 15 个（游戏 30 个糊成一片）
 const Crumbs: React.FC<{ t: number }> = ({ t }) => (
   <>
-    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={15} durationSec={c.durationSec} seed={31 + i} shade={c.shade} /> : null))}
+    {allCrumbs.map((c, i) => (t >= c.story && t < c.story + c.durationSec + 2.1 ? <BlockCrumbs key={i} center={c.at} sec={t - c.story} perTick={c.perTick ?? 15} durationSec={c.durationSec} seed={31 + i} shade={c.shade} /> : null))}
   </>
 );
 
