@@ -8,7 +8,7 @@
 // 材质照方块网格.tsx 的实心层：MeshStandardMaterial（粗糙 0.95）、贴图 × 顶点色，自发光 = 同一个颜色 × selfLight（光照配比.ts 那个 uniform，跟着画布的灯走），
 // 不烤面朝向的明暗（导出网格也不烤，见 方块网格补面.ts 量的顶点色），洞壁的面带原版平滑光照的环境光遮蔽（计划里算）。
 // 贴图是真实方块图集（真实方块图集.ts，原版贴图、自己生成的多级纹理），贴图级别照 体素/材质.ts 按每像素盖几个贴图像素在着色器里算、封顶到 1×1 那级。
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { selfLight } from '../../engine/light/光照配比.ts';
 import { blockAtlas, blockAtlasGlsl } from '../../engine/voxel/真实方块图集.ts';
@@ -18,6 +18,7 @@ import { DustPuffs } from './烟尘团.tsx';
 import { GlowQuads } from './光片.tsx';
 import { BloomGlowQuads } from './泛光光片.tsx';
 import { breakParticlesAt, breakTrailGlows, debrisPoseAt, type BreakPlan } from './方块崩碎计划.ts';
+import { ParticleNearFade } from './粒子面片.tsx';
 import type { Particle } from './粒子物理.ts';
 
 export { cellBrokenAt, hideBoxesAt, planBreaks, type BreakEvent, type BreakPlan, type BreakWorld } from './方块崩碎计划.ts';
@@ -33,7 +34,7 @@ float breakLod(vec2 local) {
   return clamp(log2(max(max(length(dFdx(tc)), length(dFdy(tc))), 1e-6)), 0.0, ${Math.log2(cell)}.0);
 }`;
 
-type Uniforms = { uSec: { value: number }; breakAtlas: { value: THREE.Texture } };
+type Uniforms = { uSec: { value: number }; breakAtlas: { value: THREE.Texture }; uNear: { value: THREE.Vector2 } };
 
 // 洞壁、还没碎到的格：顶点带贴图号、叠加层、染色、环境光遮蔽、时间窗
 const staticMaterial = (u: Uniforms) => {
@@ -83,18 +84,32 @@ const debrisMaterial = (u: Uniforms) => {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.breakAtlas = u.breakAtlas;
     sh.uniforms.selfLight = selfLight;
+    sh.uniforms.uNear = u.uNear;
     sh.vertexShader =
-      'attribute vec2 bUv;\nattribute float bFace;\nattribute vec3 iTexA;\nattribute vec3 iTexB;\nattribute vec3 iTint;\nattribute float iMask;\nattribute vec3 iUvRect;\nvarying vec2 vBUv;\nvarying float vTexId;\nvarying vec3 vTintC;\nvarying float vTinted;\n' +
-      sh.vertexShader.replace(
-        '#include <uv_vertex>',
-        [
+      'attribute vec2 bUv;\nattribute float bFace;\nattribute vec3 iTexA;\nattribute vec3 iTexB;\nattribute vec3 iTint;\nattribute float iMask;\nattribute vec3 iUvRect;\nuniform vec2 uNear;\nvarying vec2 vBUv;\nvarying float vTexId;\nvarying vec3 vTintC;\nvarying float vTinted;\n' +
+      sh.vertexShader
+        // 画布给了 ParticleNearFade：离镜头近的碎块绕自己中心缩没（同粒子：中心离镜头的距离减半对角线，起～止之间渐显）。一块碎块飞到镜头跟前会放大成一两帧的整块平涂色（复看丙 12-03）
+        .replace(
+          '#include <begin_vertex>',
+          [
+            '#include <begin_vertex>',
+            '\tif (uNear.y > 0.0) {',
+            '\t\tvec4 nearC = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);',
+            '\t\tfloat nearR = 0.866 * max(length(instanceMatrix[0].xyz), max(length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)));',
+            '\t\ttransformed *= smoothstep(uNear.x, uNear.y, length(nearC.xyz) - nearR);',
+            '\t}',
+          ].join('\n'),
+        )
+        .replace(
           '#include <uv_vertex>',
-          '\tvTexId = bFace < 0.5 ? iTexA.x : bFace < 1.5 ? iTexA.y : bFace < 2.5 ? iTexA.z : bFace < 3.5 ? iTexB.x : bFace < 4.5 ? iTexB.y : iTexB.z;',
-          '\tvBUv = iUvRect.xy + bUv * iUvRect.z;',
-          '\tvTinted = mod(floor(iMask / exp2(floor(bFace + 0.5))), 2.0);',
-          '\tvTintC = iTint;',
-        ].join('\n'),
-      );
+          [
+            '#include <uv_vertex>',
+            '\tvTexId = bFace < 0.5 ? iTexA.x : bFace < 1.5 ? iTexA.y : bFace < 2.5 ? iTexA.z : bFace < 3.5 ? iTexB.x : bFace < 4.5 ? iTexB.y : iTexB.z;',
+            '\tvBUv = iUvRect.xy + bUv * iUvRect.z;',
+            '\tvTinted = mod(floor(iMask / exp2(floor(bFace + 0.5))), 2.0);',
+            '\tvTintC = iTint;',
+          ].join('\n'),
+        );
     sh.fragmentShader =
       'uniform sampler2D breakAtlas;\nuniform float selfLight;\nvarying vec2 vBUv;\nvarying float vTexId;\nvarying vec3 vTintC;\nvarying float vTinted;\n' +
       sampleGlsl(cell) +
@@ -157,7 +172,7 @@ const lin = (v: number) => Math.pow(v, 2.2);
 type Built = { uniforms: Uniforms; walls: THREE.Mesh | null; debris: THREE.InstancedMesh | null; dispose: () => void };
 const build = (plan: BreakPlan): Built => {
   const atlas = blockAtlas();
-  const uniforms: Uniforms = { uSec: { value: 0 }, breakAtlas: { value: atlas.original } };
+  const uniforms: Uniforms = { uSec: { value: 0 }, breakAtlas: { value: atlas.original }, uNear: { value: new THREE.Vector2(0, 0) } };
   const disposables: { dispose: () => void }[] = [];
   let walls: THREE.Mesh | null = null;
   const f = plan.faces;
@@ -243,7 +258,9 @@ class BreakQuad implements Particle {
 export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: number }> = ({ plan, sec, smokeSize = 1.4 }) => {
   const built = useMemo(() => build(plan), [plan]);
   useEffect(() => () => built.dispose(), [built]);
+  const nearFade = useContext(ParticleNearFade);
   built.uniforms.uSec.value = sec;
+  built.uniforms.uNear.value.set(nearFade?.[0] ?? 0, nearFade?.[1] ?? 0);
   if (built.debris) {
     const arr = built.debris.instanceMatrix.array as Float32Array;
     plan.debris.forEach((d, i) => {
@@ -273,7 +290,7 @@ export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: n
       {items.length > 0 && <BreakParticleQuads tex={atlas.original} items={items} lit />}
       {plan.dust.length > 0 && <DustPuffs puffs={plan.dust} sec={sec} />}
       {plan.perEvent.map((pe, i) => (pe.smoke.length ? <VanillaParticles key={i} spawns={pe.smoke} sec={sec} size={smokeSize} /> : null))}
-      {trails && trails.glows.length > 0 && <GlowQuads items={trails.glows} />}
+      {trails && trails.glows.length > 0 && <GlowQuads items={trails.glows} nearFade={nearFade} />}
       {trails && trails.bloom.length > 0 && <BloomGlowQuads items={trails.bloom} />}
     </>
   );

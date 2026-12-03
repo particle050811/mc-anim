@@ -5,6 +5,7 @@
 //   中心投在画面外远处时，扫进画面的环带几乎是直的、整片同向偏，几百像素加色散就成了一排彩虹竖条（12-03 看片丁，7-交手「跃起」）：画面外超过一成起渐渐封顶，
 //   到三成半只留画面高 1.2% 的细波纹。中心贴着镜头平面（深度不到 0.9 格）整个淡掉：「一格多少像素」按 0.3 格算、投影又跑到无穷远，整帧拉成竖条、RGB 分家（看片甲，6-风矢借道「冲」）。
 //   中心在画面里的照原样扭，镜头离得再近也不封（近景整块画面扭是要的）。
+//   取样点被推出画框的，照画框边镜像取回来：贴图夹边会把最边上那一行像素拉成一条竖拉丝带（复看甲 12-03，6-风矢借道 起转画顶 25 像素）。
 // 画面不变：这一帧没有冲击就什么都不做（drawsScene 时就只有 R3F 原来那一遍 gl.render）；有冲击时偏移为 0 的像素原样拷回。取样的是画好的画面数值，不改雾、色调映射、明暗。
 // 挂法：放在 ThreeCanvas 里任意处（只用 useFrame）。画布上没别人画场景时用默认 drawsScene（优先级 0.75 画场景）；和 PostFx（0.5、1.5）、NightfallBloom（1、2）一起挂时
 //   传 drawsScene={false} 由它们画，这里在 2.5（全都画完、拷回画布以后）扭。R3F 见到正优先级就不自己画了：drawsScene={false} 又没人画场景，画面是黑的。
@@ -44,6 +45,12 @@ uniform vec4 uTubeB[${MAX_TUBES}];
 uniform vec2 uTubeAmp[${MAX_TUBES}];
 // uShockA：中心 x、y（像素，左下原点）、这个深度上一格多少像素 k、剖面中心 m（格）；uShockB：半宽 h（格）、幅度（格）、色散、模糊；uShockRim：亮边颜色 × 亮度
 // uTubeA：两头 x、y（像素）；uTubeB：两头一格多少像素、半宽（格）、色散；uTubeAmp：两头幅度（格）
+// 取样点（像素）照画框四边镜像回画里，再换成贴图坐标；偏移不会超过一整个画面
+vec2 inFrame(vec2 q) {
+  q = abs(q);
+  q = uSize - abs(uSize - q);
+  return clamp(q, vec2(0.5), uSize - 0.5) / uSize;
+}
 void main() {
   vec2 p = gl_FragCoord.xy;
   vec2 offG = vec2(0.0);
@@ -94,14 +101,14 @@ void main() {
     gl_FragColor = lit ? vec4(clamp(here.rgb + rimAdd, 0.0, 1.0), here.a) : here;
     return;
   }
-  vec3 g = texture2D(tScreen, (p + offG) / uSize).rgb;
+  vec3 g = texture2D(tScreen, inFrame(p + offG)).rgb;
   // 色散：红、蓝通道各按自己的偏移取
-  vec3 c = vec3(texture2D(tScreen, (p + offR) / uSize).r, g.g, texture2D(tScreen, (p + offB) / uSize).b);
+  vec3 c = vec3(texture2D(tScreen, inFrame(p + offR)).r, g.g, texture2D(tScreen, inFrame(p + offB)).b);
   if (blurred) {
     // 径向模糊每个取样点只取一次三通道（按绿通道的偏移），色散照不糊那一点的加回去；取样点按像素错开（交错梯度噪声，只看像素坐标，每帧一样），糊得长时不出一道道台阶
     float jitter = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3(0.0);
-    for (int j = 0; j < ${BLUR_TAPS}; j++) sum += texture2D(tScreen, (p + offG + blurV * ((float(j) + jitter) / ${BLUR_TAPS.toFixed(1)})) / uSize).rgb;
+    for (int j = 0; j < ${BLUR_TAPS}; j++) sum += texture2D(tScreen, inFrame(p + offG + blurV * ((float(j) + jitter) / ${BLUR_TAPS.toFixed(1)}))).rgb;
     c += sum / ${BLUR_TAPS.toFixed(1)} - g;
   }
   gl_FragColor = vec4(clamp(c + rimAdd, 0.0, 1.0), here.a);

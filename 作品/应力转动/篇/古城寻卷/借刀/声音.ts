@@ -445,6 +445,27 @@ const applySilence = (scene: SceneKey, list: Sfx[]): Sfx[] => {
   });
 };
 
+// 同一个文件、同一个速率 45 毫秒内又放一遍的只留第一声：一刀斩三只恼鬼（三声死）、两只感测体同时停、一刀三箭三下招架隔 25 毫秒，
+// 变体少（恼鬼死只有 2 个）或分层预设里那层只有一个文件（clash、trident 咔），同一个波形错开几十毫秒叠起来是梳状滤波，听着发尖、发虚（听音 12-03：片 38–40 秒、44.5–46.8 秒高频比全片中位高 14 dB）
+const ECHO_SEC = 0.045;
+// 只管刀、招架、拳脚这几种（爆炸、落地、撞墙两下挨着的，同文件那条已经去掉重的）
+const ECHO_KINDS = new Set(['parry', 'clash', 'slash', 'cleave', 'kick', 'punch']);
+const ECHO_KEEP = ['金属', '刃切', '入肉', '肉击'];
+const dropEchoes = (list: Sfx[]): Sfx[] => {
+  const kept = new Map<string, { sec: number; rate: number }[]>();
+  const order = list.map((x, i) => ({ x, i, sec: (x.在 as { sec: number }).sec })).sort((a, b) => a.sec - b.sec || a.i - b.i);
+  const drop = new Set<number>();
+  for (const { x, i, sec } of order) {
+    const asset = (x as { asset?: string }).asset;
+    if (!asset) continue;
+    const rate = (x as { 速率?: number }).速率 ?? 1;
+    const prev = kept.get(asset) ?? [];
+    if (prev.some((k) => sec - k.sec < ECHO_SEC && Math.abs(rate / k.rate - 1) < 0.02)) drop.add(i);
+    else kept.set(asset, [...prev, { sec, rate }]);
+  }
+  return list.filter((_, i) => !drop.has(i));
+};
+
 // 戏里同一下常两头都记：打中（停顿、闪光、伤害）加环境交互（碎格、尘、裂纹），两头配的是同一套分层预设，同一刻放两遍叠出 +6 dB（全场 18 处，6-破墙追击 占 9 处）；
 // 声音只跟打中那份，环境交互那份不放。种类对上、同一刻、离得不到 1.5 格的算同一下
 const HIT_KIND_OF_ENV: Record<EnvImpact['kind'], HitKind> = { landing: 'land', wall: 'wall', smash: 'hammer' };
@@ -454,7 +475,11 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
   const out: Sfx[] = [];
   allHits.forEach((h, i) => {
     const p = place(scene, h.story);
-    if (p && p.inSec === 0) out.push(...hitSounds(p.at, h, i));
+    if (!p || p.inSec > 0) return;
+    const layers = hitSounds(p.at, h, i);
+    // 同一种打中 60 毫秒内接连几下（一刀三箭、一刀斩三只恼鬼）：后面几下只留本体那层（金属、刃切、入肉、肉击），撞、咔、冲击、低频、呼啸让第一下出，挤在一起只会发尖发糊
+    const echo = ECHO_KINDS.has(h.kind) && allHits.some((g, j) => j !== i && g.kind === h.kind && h.story - g.story > 0 && h.story - g.story < 0.06);
+    out.push(...(echo ? layers.filter((x) => ECHO_KEEP.some((k) => x.name?.endsWith(`-${k}`))) : layers));
   });
   envImpacts.forEach((e, i) => {
     const p = place(scene, e.story);
@@ -488,5 +513,5 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const silenced = click !== undefined && c.story < click - SILENCE_BEFORE && click < sceneSpans[scene].start;
     if (carry !== undefined && !silenced) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
   });
-  return endCut(scene, applySilence(scene, out));
+  return endCut(scene, applySilence(scene, dropEchoes(out)));
 };
