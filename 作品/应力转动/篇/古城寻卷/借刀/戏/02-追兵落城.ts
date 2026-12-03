@@ -230,10 +230,6 @@ export const beat: Beat = {
   ],
   pulses: [{ t: sensorOn, sensor: sensorCell, source: stepAt }],
   shrieks: [{ t: shriekT, shrieker: spots.shaft.shrieker, warning: 1 }],
-  lines: [
-    { id: '6-刘心忠-别乱射', t: times.liuLine, who: '刘心忠' },
-    { id: '6-黄叛-上来正好', t: times.hpLine, who: '黄叛' },
-  ],
   // 拉满前 0.6 秒风扇化出，一直转到下一段放箭
   bowFans: (t) => {
     const spinStart = storyAt('6-追兵落城', times.fullDraw - 0.6);

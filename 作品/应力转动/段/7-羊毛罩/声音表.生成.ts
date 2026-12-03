@@ -4,12 +4,6 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "配音/7-李樱-找到了": {
-      "duration": 1.253896,
-      "peakDb": -4.2,
-      "loudness": -18,
-      "sha": "fb03cfc44fb5"
-    },
     "音效/block.amethyst_block.break.1": {
       "duration": 1.237729,
       "peakDb": -3.2,
@@ -82,17 +76,23 @@ const soundTable: SoundTable = {
       "loudness": -28.6,
       "sha": "d1871587c1fb"
     },
-    "音效/block.deepslate_bricks.break.3": {
-      "duration": 0.65325,
-      "peakDb": -8.7,
-      "loudness": -30.8,
-      "sha": "52af0e1e797c"
-    },
     "音效/block.deepslate_bricks.break.4": {
       "duration": 0.833354,
       "peakDb": -3.7,
       "loudness": -28.2,
       "sha": "5a99e2647b58"
+    },
+    "音效/block.deepslate_bricks.break.5": {
+      "duration": 0.673417,
+      "peakDb": -8.1,
+      "loudness": -30.1,
+      "sha": "54f3895a46a5"
+    },
+    "音效/block.deepslate_bricks.break.6": {
+      "duration": 0.552125,
+      "peakDb": -3.2,
+      "loudness": -30.3,
+      "sha": "54fbeabc94cf"
     },
     "音效/block.glass.break.2": {
       "duration": 0.691497,
@@ -142,11 +142,11 @@ const soundTable: SoundTable = {
       "loudness": -30,
       "sha": "b16d2256cc8b"
     },
-    "音效/block.sculk_shrieker.shriek.1": {
-      "duration": 6.484146,
-      "peakDb": -1.7,
-      "loudness": -17.9,
-      "sha": "c37d06dbd69b"
+    "音效/block.sculk_shrieker.shriek.5": {
+      "duration": 6.496146,
+      "peakDb": -2.5,
+      "loudness": -15.1,
+      "sha": "c4025e01c0cd"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -220,11 +220,11 @@ const soundTable: SoundTable = {
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
     },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
@@ -232,11 +232,11 @@ const soundTable: SoundTable = {
       "loudness": -26,
       "sha": "c280a0b86fdb"
     },
-    "音效/entity.arrow.hit.3": {
-      "duration": 0.890635,
-      "peakDb": 0.2,
-      "loudness": -25.1,
-      "sha": "5904f027d0db"
+    "音效/entity.arrow.hit.1": {
+      "duration": 0.734376,
+      "peakDb": -0.3,
+      "loudness": -27.7,
+      "sha": "31e05e73edb5"
     },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
@@ -280,17 +280,23 @@ const soundTable: SoundTable = {
       "loudness": -15.2,
       "sha": "475c1c2a986a"
     },
-    "音效/entity.warden.angry.5": {
-      "duration": 4.106042,
-      "peakDb": -6.7,
-      "loudness": -21.7,
-      "sha": "6d6a95c28b7c"
+    "音效/entity.warden.angry.6": {
+      "duration": 4.351958,
+      "peakDb": -8.1,
+      "loudness": -22.5,
+      "sha": "e37b35e400b2"
     },
     "音效/entity.warden.attack_impact.1": {
       "duration": 0.906604,
       "peakDb": -5.5,
       "loudness": -22.5,
       "sha": "e67f8b6cacb4"
+    },
+    "音效/entity.warden.attack_impact.2": {
+      "duration": 1.067125,
+      "peakDb": 0.2,
+      "loudness": -23.2,
+      "sha": "dbc24cf14297"
     },
     "音效/entity.warden.emerge": {
       "duration": 8.526063,
@@ -322,29 +328,23 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.hurt.4": {
-      "duration": 2.441104,
-      "peakDb": -1.7,
-      "loudness": -18.7,
-      "sha": "3bd28143b3ad"
+    "音效/entity.warden.hurt.3": {
+      "duration": 2.763063,
+      "peakDb": -1.8,
+      "loudness": -16.6,
+      "sha": "8da114446a8c"
     },
-    "音效/entity.warden.roar.2": {
-      "duration": 3.274729,
+    "音效/entity.warden.roar.3": {
+      "duration": 3.357375,
       "peakDb": -0.3,
-      "loudness": -16.9,
-      "sha": "93cdf2bb795d"
+      "loudness": -15.9,
+      "sha": "413d47b1d639"
     },
-    "音效/entity.warden.sniff.1": {
-      "duration": 2.891979,
-      "peakDb": -6.6,
-      "loudness": -21.5,
-      "sha": "5e3b76231804"
-    },
-    "音效/entity.warden.step.1": {
-      "duration": 1.414875,
-      "peakDb": -7.3,
-      "loudness": -29.8,
-      "sha": "08ce7a4aca9b"
+    "音效/entity.warden.sniff.2": {
+      "duration": 2.412604,
+      "peakDb": -6.3,
+      "loudness": -22.8,
+      "sha": "d3b564095fef"
     },
     "音效/entity.warden.step.2": {
       "duration": 1.069875,
@@ -352,11 +352,11 @@ const soundTable: SoundTable = {
       "loudness": -33.7,
       "sha": "506a76d8cf0d"
     },
-    "音效/entity.warden.step.4": {
-      "duration": 1.042021,
-      "peakDb": -12.7,
-      "loudness": -32.4,
-      "sha": "0eb725480f14"
+    "音效/entity.warden.step.3": {
+      "duration": 1.353188,
+      "peakDb": -13.1,
+      "loudness": -33.6,
+      "sha": "ed9ebedf5b85"
     },
     "音效/entity.zombie.attack_iron_door.1": {
       "duration": 0.75,
@@ -413,12 +413,6 @@ const soundTable: SoundTable = {
       "sha": "49819c09493e"
     }
   },
-  "lines": {
-    "7-李樱-找到了": {
-      "voice": "配音/7-李樱-找到了",
-      "mouthOpen": 0,
-      "duration": 1.253896
-    }
-  }
+  "lines": {}
 };
 export default soundTable;

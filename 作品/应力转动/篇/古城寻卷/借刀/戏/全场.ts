@@ -15,8 +15,8 @@ import { beat as b08 } from './08-监守者钻出.ts';
 import { beat as b09 } from './09-借刀.ts';
 import { beat as b10 } from './10-碎盾.ts';
 import { beat as b11 } from './11-羊毛罩.ts';
-import { beat as b12 } from './12-一锤.ts';
-import { beat as b13 } from './13-报丧.ts';
+import { beat as b12 } from './12-交手.ts';
+import { beat as b13 } from './13-假死.ts';
 import { beat as b14 } from './14-撤.ts';
 
 // 还没排的段先放一个空镜（不进成片前都会换掉）

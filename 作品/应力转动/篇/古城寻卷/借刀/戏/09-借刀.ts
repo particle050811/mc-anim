@@ -211,11 +211,6 @@ export const beat: Beat = {
     { t: impactA, at: wardenHitP, kind: 'punch', strength: 2.0, dir: outDir },
   ],
   damage: [{ t: impactA + 0.08, amount: damage, at: add3(W, [0, 0, 2.9]) }],
-  lines: [
-    { id: '7-黄叛-先拿下他', t: 0.3, who: '黄叛' },
-    { id: '7-刘心忠-你射它干什么', t: liuLine, who: '刘心忠' },
-    { id: '7-黄叛-我射的是他', t: 6.55, who: '黄叛' },
-  ],
   shots: [
     // 憋：黄叛四分之三侧脸近景（和上一段「嗅」同一侧，不越轴），它的头压在画面另一边；他咬着牙「先拿下他……」
     { name: '憋', t0: 0, t1: 0.95, cam: dollyShot(0, 0.95, { pos: add3(hpHead, add3(scale3(faceSide, 2.1), [0, 0, 0.05])), tgt: add3(hpHead, [0, 0, 0.2]), lens: 32 }, { pos: add3(hpHead, add3(scale3(faceSide, 1.95), [0, 0, 0.05])), tgt: add3(hpHead, [0, 0, 0.2]), lens: 34 }) },

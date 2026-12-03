@@ -4,29 +4,23 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "配音/6-刘心忠-故意的": {
-      "duration": 0.847542,
-      "peakDb": -1.5,
-      "loudness": -20,
-      "sha": "5658372356a6"
-    },
-    "音效/ambient.cave.10": {
-      "duration": 2.5,
-      "peakDb": -14.6,
-      "loudness": -29,
-      "sha": "32b41dfc2673"
-    },
-    "音效/ambient.cave.11": {
-      "duration": 4.8,
-      "peakDb": -6.9,
-      "loudness": -22.4,
-      "sha": "f86545beb8e8"
-    },
     "音效/ambient.cave.2": {
       "duration": 6.97585,
       "peakDb": -8.6,
       "loudness": -23.4,
       "sha": "86589a436ade"
+    },
+    "音效/ambient.cave.4": {
+      "duration": 6.4,
+      "peakDb": -8.4,
+      "loudness": -24.7,
+      "sha": "d54c4c5037ed"
+    },
+    "音效/ambient.cave.5": {
+      "duration": 9.2,
+      "peakDb": -5.1,
+      "loudness": -17.6,
+      "sha": "f210f15abce8"
     },
     "音效/block.basalt.break.1": {
       "duration": 0.501708,
@@ -178,12 +172,6 @@ const soundTable: SoundTable = {
       "loudness": -17.8,
       "sha": "3003e277b377"
     },
-    "音效/block.sculk_sensor.clicking.4": {
-      "duration": 1.791625,
-      "peakDb": -0.5,
-      "loudness": -17.9,
-      "sha": "1cc999aeaa9f"
-    },
     "音效/block.sculk_sensor.clicking.5": {
       "duration": 1.223583,
       "peakDb": -3.1,
@@ -195,6 +183,12 @@ const soundTable: SoundTable = {
       "peakDb": -2,
       "loudness": -24.9,
       "sha": "f568609506ab"
+    },
+    "音效/block.sculk_sensor.clicking_stop.1": {
+      "duration": 1.451896,
+      "peakDb": -16.3,
+      "loudness": -37.4,
+      "sha": "ec119c7a8526"
     },
     "音效/block.sculk_sensor.clicking_stop.2": {
       "duration": 1.54,
@@ -208,35 +202,17 @@ const soundTable: SoundTable = {
       "loudness": -35.6,
       "sha": "5f91031b56a7"
     },
-    "音效/block.sculk_sensor.clicking_stop.4": {
-      "duration": 1.768896,
-      "peakDb": -19.3,
-      "loudness": -35.1,
-      "sha": "ee565be33545"
-    },
     "音效/block.sculk_sensor.clicking_stop.5": {
       "duration": 1.295875,
       "peakDb": -16.4,
       "loudness": -35.2,
       "sha": "0c9fd5463340"
     },
-    "音效/block.sculk_shrieker.shriek.1": {
-      "duration": 6.484146,
-      "peakDb": -1.7,
-      "loudness": -17.9,
-      "sha": "c37d06dbd69b"
-    },
     "音效/block.sculk_shrieker.shriek.2": {
       "duration": 6.484146,
       "peakDb": -4.7,
       "loudness": -18.9,
       "sha": "64ee42b79b75"
-    },
-    "音效/block.sculk_shrieker.shriek.3": {
-      "duration": 6.484146,
-      "peakDb": -1.1,
-      "loudness": -15.6,
-      "sha": "1eeecb1c8939"
     },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
@@ -262,6 +238,12 @@ const soundTable: SoundTable = {
       "loudness": -27.7,
       "sha": "b164e7324510"
     },
+    "音效/block.tuff.break.1": {
+      "duration": 0.346667,
+      "peakDb": -3.3,
+      "loudness": -70,
+      "sha": "3c9b16961e98"
+    },
     "音效/block.tuff.break.2": {
       "duration": 0.345479,
       "peakDb": -3.5,
@@ -280,23 +262,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
-    "音效/block.wool.break.2": {
-      "duration": 0.203469,
-      "peakDb": -13.8,
-      "loudness": -70,
-      "sha": "139fc234e51f"
-    },
-    "音效/block.wool.break.3": {
-      "duration": 0.203469,
-      "peakDb": -12.8,
-      "loudness": -70,
-      "sha": "ac49293ab32a"
-    },
-    "音效/block.wool.place.1": {
+    "音效/block.wool.break.1": {
       "duration": 0.203469,
       "peakDb": -6.9,
       "loudness": -70,
       "sha": "8a716f2a3cbf"
+    },
+    "音效/block.wool.break.4": {
+      "duration": 0.203469,
+      "peakDb": -11,
+      "loudness": -70,
+      "sha": "09d5879722c5"
     },
     "音效/block.wool.place.2": {
       "duration": 0.203469,
@@ -304,11 +280,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "139fc234e51f"
     },
-    "音效/block.wool.place.3": {
+    "音效/block.wool.place.4": {
       "duration": 0.203469,
-      "peakDb": -12.8,
+      "peakDb": -11,
       "loudness": -70,
-      "sha": "ac49293ab32a"
+      "sha": "09d5879722c5"
     },
     "音效/cataclysm.ignis_impact.3": {
       "duration": 1.236621,
@@ -382,6 +358,12 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "34a2b826f7b0"
     },
+    "音效/entity.evoker.cast_spell.2": {
+      "duration": 1.604,
+      "peakDb": -5.3,
+      "loudness": -21.3,
+      "sha": "72e699b3f7d3"
+    },
     "音效/entity.evoker.prepare_summon": {
       "duration": 3.488,
       "peakDb": -4.6,
@@ -448,11 +430,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "9734330f6a2c"
     },
-    "音效/entity.vex.charge.1": {
-      "duration": 1.926667,
-      "peakDb": -13.3,
-      "loudness": -27.8,
-      "sha": "8f627f058f18"
+    "音效/entity.vex.charge.2": {
+      "duration": 2.037333,
+      "peakDb": -13.8,
+      "loudness": -29.1,
+      "sha": "6df5c659a4db"
     },
     "音效/entity.vex.charge.3": {
       "duration": 2.405333,
@@ -551,12 +533,6 @@ const soundTable: SoundTable = {
       "sha": "38359aa7daae"
     }
   },
-  "lines": {
-    "6-刘心忠-故意的": {
-      "voice": "配音/6-刘心忠-故意的",
-      "mouthOpen": 0,
-      "duration": 0.847542
-    }
-  }
+  "lines": {}
 };
 export default soundTable;

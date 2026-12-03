@@ -29,6 +29,7 @@ anim stale [<选择器>] [--strict]  |  anim bench <段> [--frames a-b]  |  anim
 anim reuse <选择器…> --reason "…" [--sample N] [--accept-within-threshold] [--dry-run]   过期段抽帧四档比（0 差/≤2 级微差自动放行，块差阈值内可选批量确认，不比声音，docs/决策/0013-认指纹.md）
 anim verify [<段>] [--render]  |  verify accept <段…> --reason …  |  verify backfill [<选择器>]
 anim verify frames <选择器…> [--frames a-b] --save <名> | --compare <名> [--keep-images <目录>]   不写切片，不碰段签和认可
+anim verify collide [<段…>]   古城借刀的碰撞、机位体检：穿模、悬空陷地、镜头入墙贴墙、主体被挡太小出画，不渲染（用户 12-03 定留）
 anim diff <A旧> <B新> [--to-preview <主题>] [--frames …|--every n] [--offset ±n]  |  anim still <段> <帧…> --to-preview <主题> --vs <检出|分支|main>   改前改后对比：出旧｜新｜差、块统计、最差几处的 --tele 复查命令
 anim impact [--vs <检出|分支|提交>] [--at …] [<段选择器…>] [--json]   改动影响面：两份代码各算全片快照（段长、声音、切镜、动作轨），不渲染列出连锁平移和平移以外真变了的（docs/时间轴.md）
 anim assets add <id> <文件> | measure [--check] | vendor | seed | pack [--upload] | pull   （0005、0006）

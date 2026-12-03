@@ -11,7 +11,7 @@ import { storyAt } from '../时钟.ts';
 import * as b10 from './10-碎盾.ts';
 import type { Beat, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
-const key = '7-一锤';
+const key = '7-交手';
 const SEC = 7;
 const b10End = b10.endA;
 const W0 = b10.wardenAt(b10End).p;

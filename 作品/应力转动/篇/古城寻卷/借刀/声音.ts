@@ -258,7 +258,7 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 };
 
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
-const AMBIENT_AT = [storyAt('6-古城无声', 0.3), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-报丧', 5.4)];
+const AMBIENT_AT = [storyAt('6-古城无声', 0.3), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
 const ambientCues = (): Cue[] => AMBIENT_AT.map((t) => ({ story: t, asset: variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
 
 /** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放 */

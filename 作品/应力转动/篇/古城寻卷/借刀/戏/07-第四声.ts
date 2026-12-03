@@ -164,6 +164,5 @@ export const beat: Beat = {
   ],
   pulses: [{ t: sensorOn, sensor: sensor4, source: stuckP }],
   shrieks: [{ t: shriekA, shrieker: shrieker4, warning: 4 }],
-  lines: [{ id: '6-刘心忠-故意的', t: lineA, who: '刘心忠' }],
   wool: [{ t: step.t1 - 0.12, cell: backWool }],
 };
