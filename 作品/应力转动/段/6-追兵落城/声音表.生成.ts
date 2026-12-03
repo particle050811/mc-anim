@@ -34,12 +34,6 @@ const soundTable: SoundTable = {
       "loudness": -31,
       "sha": "11895f18bea0"
     },
-    "音效/block.deepslate.fall.3": {
-      "duration": 0.788604,
-      "peakDb": -12.3,
-      "loudness": -35.3,
-      "sha": "8ec1d8211c05"
-    },
     "音效/block.deepslate_bricks.break.1": {
       "duration": 0.654771,
       "peakDb": -3.1,
@@ -118,12 +112,6 @@ const soundTable: SoundTable = {
       "loudness": -30,
       "sha": "b16d2256cc8b"
     },
-    "音效/block.pointed_dripstone.land.5": {
-      "duration": 1.119771,
-      "peakDb": -2.4,
-      "loudness": -29.8,
-      "sha": "b433c5ffbd8a"
-    },
     "音效/block.sculk_sensor.clicking.1": {
       "duration": 1.295333,
       "peakDb": -3.2,
@@ -196,12 +184,6 @@ const soundTable: SoundTable = {
       "loudness": -17.9,
       "sha": "c37d06dbd69b"
     },
-    "音效/block.stone.break.1": {
-      "duration": 0.5,
-      "peakDb": -4.1,
-      "loudness": -28.5,
-      "sha": "97f2a8a73b6f"
-    },
     "音效/block.stone.break.3": {
       "duration": 0.5,
       "peakDb": -7.2,
@@ -213,12 +195,6 @@ const soundTable: SoundTable = {
       "peakDb": -2.5,
       "loudness": -27.7,
       "sha": "b164e7324510"
-    },
-    "音效/block.tuff.break.1": {
-      "duration": 0.346667,
-      "peakDb": -3.3,
-      "loudness": -70,
-      "sha": "3c9b16961e98"
     },
     "音效/block.tuff.break.2": {
       "duration": 0.345479,

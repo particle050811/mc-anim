@@ -454,12 +454,6 @@ const soundTable: SoundTable = {
       "loudness": -22.4,
       "sha": "c6618caf8747"
     },
-    "音效/entity.player.attack.crit.1": {
-      "duration": 0.496,
-      "peakDb": 0.7,
-      "loudness": -14.8,
-      "sha": "835aa60c8353"
-    },
     "音效/entity.player.attack.crit.2": {
       "duration": 0.681333,
       "peakDb": 0.8,
@@ -573,12 +567,6 @@ const soundTable: SoundTable = {
       "peakDb": -2,
       "loudness": -24.9,
       "sha": "f568609506ab"
-    },
-    "音效/entity.zombie.attack_iron_door.1": {
-      "duration": 0.75,
-      "peakDb": 3.1,
-      "loudness": -11.8,
-      "sha": "58bf0e05478b"
     },
     "音效/entity.zombie.attack_iron_door.2": {
       "duration": 0.75,
