@@ -114,6 +114,28 @@ describe('风矢', () => {
     }
   });
 
+  it('吸气是一股股往里旋的流线：每股的折线头尾相接、一路转同一个方向、头比尾离进风口近', () => {
+    const t = plan.spinStart + 0.85;
+    const motes = windArrowSlots.intakeMotes(plan, t);
+    expect(motes.length).toBeGreaterThan(30);
+    expect(motes.length).toBeLessThan(140);
+    for (const m of motes.slice(0, 20)) {
+      const tail = windArrowSlots.intakePos(plan, m.k, Math.max(0, m.x - 0.3));
+      expect(v.len(v.sub(m.p, plan.intake))).toBeLessThan(v.len(v.sub(tail, plan.intake)) + 1e-9);
+    }
+  });
+
+  it('风扇的两盏灯乘 fanVisibility，箭身的光不乘；给了 sparkSpan 贴地那盏只在那一截里亮', () => {
+    const lit = (p: WindArrowPlan, t: number, vis = 1) => windArrowLights(p, t, vis);
+    expect(lit(plan, plan.release - 0.1, 0).every((l) => l.intensity === 0)).toBe(true);
+    const flying = lit(plan, plan.release + 0.1, 0);
+    expect(flying.some((l) => l.intensity > 0)).toBe(true);
+    const span = windArrowPlan({ tip, hitAt: [120, 0, 0.6], spinStart: 1, release: 2.2, groundZ: 0, sparkSpan: [60, 70], seed: 5 });
+    const ground = (t: number) => lit(span, t).filter((l) => l.color === '#ffc060').length;
+    expect(ground(span.release + 30 / 300)).toBe(0);
+    expect(ground(span.release + 65 / 300)).toBe(1);
+  });
+
   it('关掉飞行那一截：放箭的气流锥照画，箭飞出 30 格以后路上什么都不画、没有空气管子和箭身的光', () => {
     const off = windArrowPlan({ tip, hitAt: [120, 0, 0.6], spinStart: 1, release: 2.2, groundZ: 0, dustSpan: [0, 30], flight: false, seed: 5 });
     expect(windArrowGlows(off, off.release + 0.02).length).toBeGreaterThan(20);

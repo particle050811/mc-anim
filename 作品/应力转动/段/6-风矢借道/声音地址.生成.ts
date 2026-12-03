@@ -12,17 +12,17 @@ import sound6 from "asset:音效/block.deepslate.fall.4";
 import sound7 from "asset:音效/block.deepslate.fall.5";
 import sound8 from "asset:音效/block.deepslate.fall.6";
 import sound9 from "asset:音效/block.deepslate_bricks.break.1";
-import sound10 from "asset:音效/block.deepslate_bricks.break.2";
-import sound11 from "asset:音效/block.deepslate_bricks.break.4";
-import sound12 from "asset:音效/block.deepslate_bricks.break.5";
-import sound13 from "asset:音效/block.deepslate_bricks.break.6";
-import sound14 from "asset:音效/block.deepslate_bricks.step.1";
-import sound15 from "asset:音效/block.deepslate_bricks.step.3";
-import sound16 from "asset:音效/block.deepslate_bricks.step.4";
-import sound17 from "asset:音效/block.deepslate_bricks.step.5";
-import sound18 from "asset:音效/block.gravel.break.1";
-import sound19 from "asset:音效/block.gravel.break.2";
-import sound20 from "asset:音效/block.gravel.break.4";
+import sound10 from "asset:音效/block.deepslate_bricks.break.4";
+import sound11 from "asset:音效/block.deepslate_bricks.break.5";
+import sound12 from "asset:音效/block.deepslate_bricks.break.6";
+import sound13 from "asset:音效/block.deepslate_bricks.step.1";
+import sound14 from "asset:音效/block.deepslate_bricks.step.3";
+import sound15 from "asset:音效/block.deepslate_bricks.step.4";
+import sound16 from "asset:音效/block.deepslate_bricks.step.5";
+import sound17 from "asset:音效/block.gravel.break.1";
+import sound18 from "asset:音效/block.gravel.break.2";
+import sound19 from "asset:音效/block.gravel.break.4";
+import sound20 from "asset:音效/block.pointed_dripstone.land.1";
 import sound21 from "asset:音效/block.pointed_dripstone.land.2";
 import sound22 from "asset:音效/block.pointed_dripstone.land.3";
 import sound23 from "asset:音效/block.pointed_dripstone.land.5";
@@ -55,18 +55,19 @@ import sound49 from "asset:音效/efn.yamato_in";
 import sound50 from "asset:音效/entity.arrow.shoot";
 import sound51 from "asset:音效/entity.creeper.hurt.2";
 import sound52 from "asset:音效/entity.firework_rocket.large_blast";
-import sound53 from "asset:音效/entity.generic.big_fall";
-import sound54 from "asset:音效/entity.generic.explode.1";
-import sound55 from "asset:音效/entity.generic.explode.2";
-import sound56 from "asset:音效/entity.generic.explode.3";
-import sound57 from "asset:音效/entity.generic.explode.4";
-import sound58 from "asset:音效/entity.warden.nearby_close.4";
-import sound59 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound60 from "asset:音效/epicfight.entity.hit.clash";
-import sound61 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound62 from "asset:音效/epicfight.sfx.slam_light";
-import sound63 from "asset:音效/item.trident.hit.3";
-import sound64 from "asset:音效/item.trident.throw.1";
+import sound53 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound54 from "asset:音效/entity.generic.big_fall";
+import sound55 from "asset:音效/entity.generic.explode.1";
+import sound56 from "asset:音效/entity.generic.explode.2";
+import sound57 from "asset:音效/entity.generic.explode.3";
+import sound58 from "asset:音效/entity.generic.explode.4";
+import sound59 from "asset:音效/entity.warden.nearby_close.4";
+import sound60 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound61 from "asset:音效/epicfight.entity.hit.clash";
+import sound62 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound63 from "asset:音效/epicfight.sfx.slam_light";
+import sound64 from "asset:音效/item.trident.hit.3";
+import sound65 from "asset:音效/item.trident.throw.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -80,17 +81,17 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.5": sound7,
     "音效/block.deepslate.fall.6": sound8,
     "音效/block.deepslate_bricks.break.1": sound9,
-    "音效/block.deepslate_bricks.break.2": sound10,
-    "音效/block.deepslate_bricks.break.4": sound11,
-    "音效/block.deepslate_bricks.break.5": sound12,
-    "音效/block.deepslate_bricks.break.6": sound13,
-    "音效/block.deepslate_bricks.step.1": sound14,
-    "音效/block.deepslate_bricks.step.3": sound15,
-    "音效/block.deepslate_bricks.step.4": sound16,
-    "音效/block.deepslate_bricks.step.5": sound17,
-    "音效/block.gravel.break.1": sound18,
-    "音效/block.gravel.break.2": sound19,
-    "音效/block.gravel.break.4": sound20,
+    "音效/block.deepslate_bricks.break.4": sound10,
+    "音效/block.deepslate_bricks.break.5": sound11,
+    "音效/block.deepslate_bricks.break.6": sound12,
+    "音效/block.deepslate_bricks.step.1": sound13,
+    "音效/block.deepslate_bricks.step.3": sound14,
+    "音效/block.deepslate_bricks.step.4": sound15,
+    "音效/block.deepslate_bricks.step.5": sound16,
+    "音效/block.gravel.break.1": sound17,
+    "音效/block.gravel.break.2": sound18,
+    "音效/block.gravel.break.4": sound19,
+    "音效/block.pointed_dripstone.land.1": sound20,
     "音效/block.pointed_dripstone.land.2": sound21,
     "音效/block.pointed_dripstone.land.3": sound22,
     "音效/block.pointed_dripstone.land.5": sound23,
@@ -123,18 +124,19 @@ const soundUrl: SoundUrl = {
     "音效/entity.arrow.shoot": sound50,
     "音效/entity.creeper.hurt.2": sound51,
     "音效/entity.firework_rocket.large_blast": sound52,
-    "音效/entity.generic.big_fall": sound53,
-    "音效/entity.generic.explode.1": sound54,
-    "音效/entity.generic.explode.2": sound55,
-    "音效/entity.generic.explode.3": sound56,
-    "音效/entity.generic.explode.4": sound57,
-    "音效/entity.warden.nearby_close.4": sound58,
-    "音效/epicfight.entity.hit.blunt.1": sound59,
-    "音效/epicfight.entity.hit.clash": sound60,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound61,
-    "音效/epicfight.sfx.slam_light": sound62,
-    "音效/item.trident.hit.3": sound63,
-    "音效/item.trident.throw.1": sound64,
+    "音效/entity.firework_rocket.large_blast_far": sound53,
+    "音效/entity.generic.big_fall": sound54,
+    "音效/entity.generic.explode.1": sound55,
+    "音效/entity.generic.explode.2": sound56,
+    "音效/entity.generic.explode.3": sound57,
+    "音效/entity.generic.explode.4": sound58,
+    "音效/entity.warden.nearby_close.4": sound59,
+    "音效/epicfight.entity.hit.blunt.1": sound60,
+    "音效/epicfight.entity.hit.clash": sound61,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound62,
+    "音效/epicfight.sfx.slam_light": sound63,
+    "音效/item.trident.hit.3": sound64,
+    "音效/item.trident.throw.1": sound65,
   },
   表: soundTable,
 };

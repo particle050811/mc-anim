@@ -118,7 +118,10 @@ export const WindFan: React.FC<{ plan: WindArrowPlan; fan: WindFanState; look: W
   );
 };
 
-/** 风矢整套：鼓风机、粒子、光（不含扭曲和动态光，见文件头）。arrow：要不要画飞着的箭（箭.tsx，跟着自转） */
+// 光片离镜头不到 0.2 格不画、0.5 格画全（光片.tsx 的 nearFade）：跟拍箭时尾迹、风套从镜头身边身后穿过去，一头在镜头后面的光片会撑成整屏
+const GLOW_NEAR_FADE = [0.2, 0.5] as const;
+
+/** 风矢整套：鼓风机、粒子、光（不含扭曲和动态光，见文件头）。arrow：要不要画飞着的箭（箭.tsx，跟着自转）；visibility 只管鼓风机本体（外壳、轮廓），飞行那一截不乘 */
 export const WindArrowFx: React.FC<{ plan: WindArrowPlan; sec: number; look?: WindFanLook; arrow?: boolean; visibility?: number }> = ({ plan, sec, look = 'hybrid', arrow = true, visibility = 1 }) => {
   const fan = windFanAt(plan, sec);
   const glows = [...windArrowGlows(plan, sec), ...fanOutlineGlows(plan, { ...fan, visible: fan.visible * visibility }, look)];
@@ -129,7 +132,7 @@ export const WindArrowFx: React.FC<{ plan: WindArrowPlan; sec: number; look?: Wi
       <WindFan plan={plan} fan={fan} look={look} visibility={visibility} />
       {flying && <Arrow p={flying.p} dir={flying.dir} spin={flying.spin} onTopOrder={20} />}
       {puffs.length > 0 && <ParticleQuads tex={softPuffTexture()} items={puffs} translucent depthWrite={false} alphaTest={0.002} />}
-      <GlowQuads items={glows} />
+      <GlowQuads items={glows} nearFade={GLOW_NEAR_FADE} />
     </>
   );
 };

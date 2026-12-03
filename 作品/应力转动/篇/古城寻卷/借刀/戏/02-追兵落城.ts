@@ -55,7 +55,8 @@ const blastT = mortarT + 20 / (FALL_V + 50);
 const brakeEnd = blastT + 0.12;
 const liuZ = (t: number) => liuLand[2] + FALL_V * (HP_LAND + LIU_LAG - t);
 const brakeTop = liuZ(blastT) - (FALL_V / 2) * (brakeEnd - blastT); // 匀减速到 0
-const FLOAT_G = 9; // 飘落：爆炸的热气托着，比自由落体慢
+// 飘落：爆炸的热气托着，比自由落体慢。4（原来 9）：第一声那一镜要留到叫后 1 秒（看片甲 12-03 #5），他得在那之后还在半空，「飘落」才有镜头拍
+const FLOAT_G = 4;
 const liuDown = brakeEnd + Math.sqrt((2 * (brakeTop - liuLand[2])) / FLOAT_G);
 export const times = {
   hpLand: HP_LAND,
@@ -80,7 +81,9 @@ export const times = {
 const storyOfA = (a: number) => storyAt(key, a + (a > HP_LAND ? LAND_HOLD : 0));
 /** 鼓风机开始转的故事秒（6-风矢借道 接着转） */
 export const fanSpinStart = storyOfA(times.fanIn);
-const hpJump = leap(hpPit, beamFeet, times.hpJump, { T: 1.55 });
+// 跃上门框：抛物线的形状（越过走廊西墙、门框那座塔的边要的拱高）只看 g·T²，重力加倍、时长按 √2 缩到 1.1 秒，同一条弧快一截
+//   （原来 g 32、1.55 秒，看着飘，看片甲 12-03 #12）
+const hpJump = leap(hpPit, beamFeet, times.hpJump, { T: 1.1, g: 64 });
 export const hpOnBeam = { feet: beamFeet, landT: hpJump.land };
 const aimYaw = yawFromTo(beamFeet, liYingFar);
 // 往 370 米外瞄（度，正 = 抬）：眼睛 1.6 米高，目标胸口
@@ -216,10 +219,12 @@ const liuAtP = (t: number) => liuAt(t).pose.loc as V3;
 const shot = {
   shaft: [0, HP_LAND],
   slam: [HP_LAND, sensorOn + 0.15],
-  shriek: [sensorOn + 0.15, shriekT + 0.75],
-  float: [shriekT + 0.75, times.hpScoff - 0.1],
-  stare: [times.hpScoff - 0.1, times.hpJump + 0.12],
-  rise: [times.hpJump + 0.12, times.povIn],
+  // 第一声那一镜留到叫后 1 秒（声波环 0.5 秒才长到原版的一半大，看片甲 12-03 #5）
+  shriek: [sensorOn + 0.15, shriekT + 1.0],
+  float: [shriekT + 1.0, times.hpScoff - 0.1],
+  // 起跳以后 0.06 秒就切跟拍（跳得快，再晚他已经出了「愣」的画）
+  stare: [times.hpScoff - 0.1, times.hpJump + 0.06],
+  rise: [times.hpJump + 0.06, times.povIn],
   pov: [times.povIn, times.povOut],
   draw: [times.povOut, 99],
 } as const;
@@ -240,31 +245,33 @@ export const beat: Beat = {
     // 砸地：落点北边 3.5 米贴地（16 mm），黄叛双脚砸进地里：闪光、地砖一圈碎开蹦起来、尘浪扑过来；刘心忠在他身后半空往脚下砸一炮，火光里刹住
     // 落地的放射裂纹、贴地尘浪是 env 的 landing
     { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], cam: () => ({ pos: G4(-710.9, -49.5, 236.1), tgt: G4(-709.2, -48.4, 240.4), lens: 16 }) },
-    // 第一声：走廊西边贴地，前景感测体 (−707, −50, 233) 已亮，振动粒子飞向 5 格外的尖啸体，尖啸、声波环往上冒；镜头跟着粒子摇过去
+    // 第一声：走廊西边贴地，前景感测体 (−707, −50, 233) 已亮，振动粒子飞向 5 格外的尖啸体，尖啸、声波环（放大 3 倍）往上冒；镜头跟着粒子摇过去，
+    //   再跟着环往上抬一点（背后是暗的砖墙）
     // 黑暗、地底那一声回应从尖啸推出来，不另记
     { name: '第一声', t0: shot.shriek[0], t1: shot.shriek[1], cam: (t) => {
       const k = smoothstep01(win(t, sensorOn + 0.15, shriekT + 0.15));
-      return { pos: G4(-710.3, -49.45, 232.6), tgt: lerpV(G4(-706.6, -49.6, 233.4), G4(-707.5, -48.2, 228.6), k) as V3, lens: 18 };
+      const up = smoothstep01(win(t, shriekT + 0.3, shot.shriek[1]));
+      return { pos: G4(-710.3, -49.45, 232.6), tgt: lerpV(lerpV(G4(-706.6, -49.6, 233.4), G4(-707.5, -48.2, 228.6), k), G4(-707.5, -47.2, 228.6), up) as V3, lens: 18 };
     } },
-    // 飘落：坑边低机位，前景黄叛从坑里撑起来，后面刘心忠从炮火的烟里慢慢飘下来落地
+    // 飘落：走廊东侧离地 1.8 米往南看（再低就被坑边 6-举锤砸穿 落下来的那几块挡住），刘心忠从炮火的烟里慢慢飘下来落地；
+    //   黄叛在画右从坑里撑起来（原来机位在坑西北，机位、黄叛、刘心忠一条线，他整个被黄叛挡住，看片甲 12-03 #11）
     { name: '飘落', t0: shot.float[0], t1: shot.float[1], cam: (t) => {
       const liu = chestOf(liuAtP(t), 0.8);
-      return { pos: G4(-711.0, -49.25, 236.5), tgt: lerpV(chestOf(hpLand, 0.7), liu, 0.55) as V3, lens: 18 };
+      return { pos: G4(-706.5, -48.2, 235.6), tgt: lerpV(liu, chestOf(hpLand, 0.7), 0.2) as V3, lens: 22 };
     } },
     // 愣：北边两人中景，黄叛扭头瞥一眼尖啸体（朝镜头这边）、嗤笑，抬头看门框；刘心忠皱眉扫着变暗的空气
     { name: '愣', t0: shot.stare[0], t1: shot.stare[1], cam: (t) => {
       const k = smoothstep01(win(t, shot.stare[0], shot.stare[1]));
       return { pos: G4(lerp(-708.0, -708.2, k), -48.75, lerp(235.3, 235.6, k)), tgt: G4(-708.8, -48.9, 241.0), lens: 20 };
     } },
-    // 跃上门框：镜头跟着他升，他一蹬（地裂、尘爆）一跃 16 米上梁，蹲落
+    // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边 4 米、比他低 0.6 米往上看（离地不低于 0.6 米），
+    //   位置按前后 0.1 秒平均（腾空那条弧直接传到机位上会抖）；落梁蹲下卸力、站起来往西望。原来是 1.6 秒的升镜，他只有几十像素（看片甲 12-03 #12）
     // 起跳脚下地裂、尘爆是 env 的 landing
     { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], cam: (t) => {
-      const p = hpAt(Math.min(t, hpJump.land));
-      // 先升后往西挪：先往上越过走廊西墙顶（x −712、顶 y −44），再往西跟到梁边
-      const up = smoothstep01(win(t, hpJump.t0 + 0.05, hpJump.land - 0.25));
-      const west = smoothstep01(win(t, hpJump.t0 + 0.4, hpJump.land));
-      const a = G4(-710.2, -48.4, 236.4), b = G4(-714.9, -31.4, 239.4);
-      return { pos: [lerp(a[0], b[0], west), lerp(a[1], b[1], west), lerp(a[2], b[2], up)], tgt: chestOf(p, 0.8), lens: 18 };
+      const at = (x: number) => hpAt(Math.min(x, hpJump.land + 0.3));
+      const p = lerpV(lerpV(at(t - 0.1), at(t + 0.1), 0.5), at(t), 1 / 3) as V3;
+      const pos: V3 = [p[0] + 2.8, p[1] - 3.0, Math.max(p[2] - 0.6, hpPit[2] + 0.6)];
+      return { pos, tgt: chestOf(hpAt(t), 0.9), lens: 22 };
     } },
     // 望：他眼前往西 370 米，兵营东墙沿上那个人影正回头望着这边（450 → 600 mm 慢推）。第一声尖啸的黑暗（原版尖啸完 90 刻才上）在这一镜第 14 帧就压上来、把人吞掉，
     //   所以镜头放长到人占画面高一成多、那 14 帧里一眼认得出是他；100 mm 时人只有 32 像素高，上沿还横着一条 47 米外的幽匿檐口
@@ -299,7 +306,8 @@ export const beat: Beat = {
     { kind: 'steps', t: liuRun.t0, steps: liuSteps, by: '人', seed: 123 },
   ],
   pulses,
-  shrieks: [{ t: shriekT, shrieker, warning: 1 }],
+  // 声波环放大 3 倍（原版 0.5 秒才 0.42 米宽，镜头里只有几十像素；第二声放大 3.6 倍，见 03）
+  shrieks: [{ t: shriekT, shrieker, warning: 1, ringScale: 3 }],
   // 鼓风机化出来开始转，一直转到下一段放箭
   // 扇叶越转越快、气流往里收是 风矢计划 画的
   bowFans: (t) => {
