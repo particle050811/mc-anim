@@ -226,6 +226,12 @@ const soundTable: SoundTable = {
       "loudness": -19.4,
       "sha": "cd05b445dea7"
     },
+    "音效/block.sculk_sensor.clicking.3": {
+      "duration": 0.943896,
+      "peakDb": -1.6,
+      "loudness": -17.8,
+      "sha": "3003e277b377"
+    },
     "音效/block.sculk_sensor.clicking.4": {
       "duration": 1.791625,
       "peakDb": -0.5,
@@ -279,6 +285,12 @@ const soundTable: SoundTable = {
       "peakDb": -1.7,
       "loudness": -17.9,
       "sha": "c37d06dbd69b"
+    },
+    "音效/block.sculk_shrieker.shriek.4": {
+      "duration": 6.493375,
+      "peakDb": -2.3,
+      "loudness": -16.8,
+      "sha": "38828b02caa7"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,

@@ -298,6 +298,12 @@ const soundTable: SoundTable = {
       "loudness": -18.9,
       "sha": "64ee42b79b75"
     },
+    "音效/block.sculk_shrieker.shriek.4": {
+      "duration": 6.493375,
+      "peakDb": -2.3,
+      "loudness": -16.8,
+      "sha": "38828b02caa7"
+    },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
       "peakDb": -2.5,
