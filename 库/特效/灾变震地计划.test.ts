@@ -12,7 +12,7 @@ const flat = (): DebrisData => ({
     const layer = i % 2;
     const ix = Math.floor(i / 2) % 31;
     const iy = Math.floor(i / 2 / 31);
-    return { box: 0, p: [ix - 15 + 0.5, iy - 15 + 0.5, -0.5 - layer], faces: layer ? { '-z': dirt } : { '+z': dirt } };
+    return { box: 0, p: [ix - 15 + 0.5, iy - 15 + 0.5, -0.5 - layer], faces: { [layer ? '-z' : '+z']: dirt } };
   }),
 });
 const center: V3 = [0.5, 0.5, 0];
