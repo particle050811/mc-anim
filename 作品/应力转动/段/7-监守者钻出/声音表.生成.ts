@@ -4,6 +4,12 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "音效/block.sculk_sensor.clicking_stop.3": {
+      "duration": 1.424104,
+      "peakDb": -16.6,
+      "loudness": -35.6,
+      "sha": "5f91031b56a7"
+    },
     "音效/block.sculk_shrieker.shriek.5": {
       "duration": 6.496146,
       "peakDb": -2.5,
@@ -40,11 +46,11 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.sniff.2": {
-      "duration": 2.412604,
-      "peakDb": -6.3,
-      "loudness": -22.8,
-      "sha": "d3b564095fef"
+    "音效/entity.warden.sniff.4": {
+      "duration": 2.286896,
+      "peakDb": -5,
+      "loudness": -20.1,
+      "sha": "aa35d2dec21d"
     }
   },
   "lines": {}

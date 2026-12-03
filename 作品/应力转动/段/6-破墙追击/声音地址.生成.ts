@@ -27,19 +27,18 @@ import sound21 from "asset:音效/block.tuff.break.1";
 import sound22 from "asset:音效/cataclysm.ignis_impact.3";
 import sound23 from "asset:音效/cataclysm.monstrosityland";
 import sound24 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound25 from "asset:音效/efn.whoosh_heavy_1";
-import sound26 from "asset:音效/efn.whoosh_heavy_2";
-import sound27 from "asset:音效/efn.whoosh_heavy_3";
-import sound28 from "asset:音效/efn.whoosh_heavy_4";
-import sound29 from "asset:音效/entity.evoker.prepare_summon";
-import sound30 from "asset:音效/entity.generic.big_fall";
-import sound31 from "asset:音效/entity.generic.explode.1";
-import sound32 from "asset:音效/entity.generic.explode.3";
-import sound33 from "asset:音效/entity.vex.charge.2";
-import sound34 from "asset:音效/entity.vex.charge.3";
-import sound35 from "asset:音效/epicfight.sfx.slam_light";
-import sound36 from "asset:音效/epicfight.skill.rocket_jump";
-import sound37 from "asset:音效/item.elytra.flying";
+import sound25 from "asset:音效/efn.whoosh_heavy_2";
+import sound26 from "asset:音效/efn.whoosh_heavy_3";
+import sound27 from "asset:音效/efn.whoosh_heavy_4";
+import sound28 from "asset:音效/entity.evoker.prepare_summon";
+import sound29 from "asset:音效/entity.generic.big_fall";
+import sound30 from "asset:音效/entity.generic.explode.1";
+import sound31 from "asset:音效/entity.generic.explode.3";
+import sound32 from "asset:音效/entity.vex.charge.2";
+import sound33 from "asset:音效/entity.vex.charge.3";
+import sound34 from "asset:音效/epicfight.sfx.slam_light";
+import sound35 from "asset:音效/epicfight.skill.rocket_jump";
+import sound36 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -68,19 +67,18 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.ignis_impact.3": sound22,
     "音效/cataclysm.monstrosityland": sound23,
     "音效/cataclysm.remnant_tail_slam_3": sound24,
-    "音效/efn.whoosh_heavy_1": sound25,
-    "音效/efn.whoosh_heavy_2": sound26,
-    "音效/efn.whoosh_heavy_3": sound27,
-    "音效/efn.whoosh_heavy_4": sound28,
-    "音效/entity.evoker.prepare_summon": sound29,
-    "音效/entity.generic.big_fall": sound30,
-    "音效/entity.generic.explode.1": sound31,
-    "音效/entity.generic.explode.3": sound32,
-    "音效/entity.vex.charge.2": sound33,
-    "音效/entity.vex.charge.3": sound34,
-    "音效/epicfight.sfx.slam_light": sound35,
-    "音效/epicfight.skill.rocket_jump": sound36,
-    "音效/item.elytra.flying": sound37,
+    "音效/efn.whoosh_heavy_2": sound25,
+    "音效/efn.whoosh_heavy_3": sound26,
+    "音效/efn.whoosh_heavy_4": sound27,
+    "音效/entity.evoker.prepare_summon": sound28,
+    "音效/entity.generic.big_fall": sound29,
+    "音效/entity.generic.explode.1": sound30,
+    "音效/entity.generic.explode.3": sound31,
+    "音效/entity.vex.charge.2": sound32,
+    "音效/entity.vex.charge.3": sound33,
+    "音效/epicfight.sfx.slam_light": sound34,
+    "音效/epicfight.skill.rocket_jump": sound35,
+    "音效/item.elytra.flying": sound36,
   },
   表: soundTable,
 };

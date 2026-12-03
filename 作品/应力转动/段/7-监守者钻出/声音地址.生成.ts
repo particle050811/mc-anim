@@ -2,23 +2,25 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/block.sculk_shrieker.shriek.5";
-import sound1 from "asset:音效/entity.warden.emerge";
-import sound2 from "asset:音效/entity.warden.heartbeat.1";
-import sound3 from "asset:音效/entity.warden.heartbeat.2";
-import sound4 from "asset:音效/entity.warden.heartbeat.3";
-import sound5 from "asset:音效/entity.warden.heartbeat.4";
-import sound6 from "asset:音效/entity.warden.sniff.2";
+import sound0 from "asset:音效/block.sculk_sensor.clicking_stop.3";
+import sound1 from "asset:音效/block.sculk_shrieker.shriek.5";
+import sound2 from "asset:音效/entity.warden.emerge";
+import sound3 from "asset:音效/entity.warden.heartbeat.1";
+import sound4 from "asset:音效/entity.warden.heartbeat.2";
+import sound5 from "asset:音效/entity.warden.heartbeat.3";
+import sound6 from "asset:音效/entity.warden.heartbeat.4";
+import sound7 from "asset:音效/entity.warden.sniff.4";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/block.sculk_shrieker.shriek.5": sound0,
-    "音效/entity.warden.emerge": sound1,
-    "音效/entity.warden.heartbeat.1": sound2,
-    "音效/entity.warden.heartbeat.2": sound3,
-    "音效/entity.warden.heartbeat.3": sound4,
-    "音效/entity.warden.heartbeat.4": sound5,
-    "音效/entity.warden.sniff.2": sound6,
+    "音效/block.sculk_sensor.clicking_stop.3": sound0,
+    "音效/block.sculk_shrieker.shriek.5": sound1,
+    "音效/entity.warden.emerge": sound2,
+    "音效/entity.warden.heartbeat.1": sound3,
+    "音效/entity.warden.heartbeat.2": sound4,
+    "音效/entity.warden.heartbeat.3": sound5,
+    "音效/entity.warden.heartbeat.4": sound6,
+    "音效/entity.warden.sniff.4": sound7,
   },
   表: soundTable,
 };
