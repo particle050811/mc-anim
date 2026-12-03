@@ -92,14 +92,14 @@ export const camAt = (t: number): Cam => {
 };
 
 // 重锤的锤头在握持点坐标里沿 +Z（顺着手臂指回肩膀），要用 bladeInHand 转成顺着前臂往外伸（重锤.tsx 文件头的约定）
-const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['pose'], maceAngle?: number) => {
+const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['pose'], maceAngle?: number, left = false) => {
   if (item === 'mace')
     return (
       <group quaternion={bladeInHand(pose, maceAngle ?? maceAngleOf(pose))}>
         <MaceInHand />
       </group>
     );
-  if (item === 'warp') return <HeldWarpStone sec={sec} />;
+  if (item === 'warp') return <HeldWarpStone sec={sec} left={left} />;
   return undefined;
 };
 
@@ -108,7 +108,7 @@ const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
 const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
 
 const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
-  <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} />
+  <LiYingWithBlade mouth={talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true)} />
 );
 // 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;

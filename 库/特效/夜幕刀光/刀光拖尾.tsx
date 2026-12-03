@@ -10,16 +10,10 @@ import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../../../engine/model/parts.tsx';
 import { bloomLayer, bloomMaterial, bloomTexture } from './共用.tsx';
+import { liYingTrailPts, yamato } from './刀位点.ts';
 
-// 阎魔刀（yamato_dmc.json 的 trail）
-export const yamato = {
-  color: 120 / 255,
-  lifeTicks: 4,
-  rootRatio: 0.5 / 2.05,
-};
+export { liYingTrailPts, yamato };
 
-// 李樱的刀（拔刀剑.tsx 出鞘坐标系，MC 像素，刀身沿 +Z）：刀尖 21.2，根按阎魔刀的比例
-export const liYingTrailPts = { root: 21.2 * yamato.rootRatio, tip: 21.2 };
 
 const edgesPerSec = 480;
 const visibleSec = (yamato.lifeTicks - 1) / 20;
