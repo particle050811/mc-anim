@@ -14,8 +14,8 @@ export const liPoses = {
   iaiLoose: { pitch: -10, headPitch: 8, legR: 18, kneeR: 24, legL: -14, kneeL: 18, legRRoll: -6, legLRoll: -8, armR: 26, armRRoll: 44, elbowR: 70, armL: 10, armLRoll: 22, elbowL: 56, twist: 18, headYaw: -14 },
   /** 侧身闪：重心甩到一边、两臂张开 */
   dodge: { pitch: -16, headPitch: 14, legR: -24, kneeR: 34, legL: 34, kneeL: 46, legLRoll: -18, legRRoll: -8, armR: 30, armRRoll: -46, elbowR: 30, armL: 36, armLRoll: -50, elbowL: 30, twist: 30, headYaw: -30 },
-  /** 矮身躲过头顶那一下：深蹲、抬眼 */
-  duck: { pitch: -38, headPitch: 34, legR: 96, kneeR: 142, legL: 64, kneeL: 128, legLRoll: -14, legRRoll: -10, armR: 34, armRRoll: 40, elbowR: 76, armL: 40, armLRoll: 30, elbowL: 60, twist: 10 },
+  /** 矮身躲过头顶那一下：深蹲、抬眼（左小腿立着撑地：小腿往后平躺就成了跪，膝盖插进地） */
+  duck: { pitch: -38, headPitch: 34, legR: 96, kneeR: 142, legL: 90, kneeL: 120, legLRoll: -14, legRRoll: -10, armR: 34, armRRoll: 40, elbowR: 76, armL: 40, armLRoll: 30, elbowL: 60, twist: 10 },
   /** 起跳前压低 */
   crouch: { pitch: -30, headPitch: 30, legR: 70, kneeR: 116, legL: 54, kneeL: 104, armR: 18, armRRoll: 46, elbowR: 74, armL: -20, armLRoll: 10, elbowL: 30, twist: 24 },
   /** 空中收腿 */
@@ -154,6 +154,30 @@ export const strikeArc = (at: (t: number) => { pose: FigurePose; blade: { angle:
 
 /** 姿势库的斩、磕（slashHorizontal、slashRising、slashDown、parryDown…）刀扫过去的那几帧：第 2 个键起手扫、第 3 个键扫完 */
 export const strikeWindow = (m: { keys: readonly PoseKey[] }): [number, number] => [m.keys[1].t, m.keys[2].t];
+
+/**
+ * 方盒腿少插进地：骨架.tsx 的 hipHeight 只让脚底中心贴地，弯着腿时膝盖、斜着的腿方盒下角（腿厚 4 像素）会插进地 0.1～0.2 格。
+ * 按大腿、小腿的方盒下角和膝盖算这一刻插进去多深 P，把 loc 抬 P − 0.08（最多 0.09）：插进去、脚底中心离地都不到 0.1 格（碰撞体检两边的门槛）。
+ * 躺着、翻着（前倾超过 50°）不管：那时贴地的是身子
+ */
+export const liftFeet = (pose: FigurePose, height = 1.875): FigurePose => {
+  const pitch = ((((pose.pitch + 180) % 360) + 360) % 360) - 180;
+  if (Math.abs(pitch) > 50) return pose;
+  const low = (leg: number, knee: number) => {
+    const al = (leg + pose.pitch) * D2R;
+    const be = (leg + pose.pitch - knee) * D2R;
+    const zK = -6 * Math.cos(al);
+    const zF = zK - 6 * Math.cos(be);
+    return Math.min(zK - 2 * Math.abs(Math.sin(al)), zK - 2 * Math.abs(Math.sin(be)), zF - 2 * Math.abs(Math.sin(be)));
+  };
+  const reach = (leg: number, knee: number) => 6 * Math.cos((leg + pose.pitch) * D2R) + 6 * Math.cos((leg + pose.pitch - knee) * D2R);
+  const grounded = Math.max(3, reach(pose.legR, pose.kneeR ?? 0), reach(pose.legL, pose.kneeL ?? 0));
+  const hip = 12 + (pose.ground ?? 1) * (grounded - 12);
+  const lowest = hip + Math.min(low(pose.legR, pose.kneeR ?? 0), low(pose.legL, pose.kneeL ?? 0));
+  const lift = Math.min(0.09, (-lowest * height) / 32 - 0.08);
+  if (lift <= 0) return pose;
+  return { ...pose, loc: [pose.loc[0], pose.loc[1], pose.loc[2] + lift] };
+};
 
 /** 翻滚：在 base 上叠一个绕髋的翻转角（度，正 = 往后翻） */
 export const withFlip = (pose: FigurePose, deg: number): FigurePose => ({ ...pose, pitch: pose.pitch + deg });

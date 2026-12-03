@@ -4,6 +4,7 @@
 //   感测体亮的那一刻放「触须咔嗒」，8 格内的尖啸体收到（也按距离走刻）。动静得是玩家弄的（人、他射的箭、扔的炮）尖啸体才叫，恼鬼死了只亮感测体；
 //   叫一声以后 200 刻（10 秒）里附近谁都叫不出下一声（警告冷却），叫满 4 声叫出监守者。李樱落脚全在羊毛上（羊毛上走没有动静），只有追兵出声。
 import type { V3 } from '@engine/core/坐标.ts';
+import { smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { cellMid } from '../地点.ts';
@@ -191,4 +192,15 @@ export const scriptedHomingPath = (path: { at: (t: number) => V3; vel: (t: numbe
   samples.push({ p: path.at(t1), v: path.vel(t1) });
   const v1 = path.vel(t1);
   return { launchSec: t0, stepSec, samples, end: { kind: end, sec: t1, at: path.at(t1), vel: v1 }, closest: { sec: t1, dist: 0 }, seed, speed: Math.hypot(v1[0], v1[1], v1[2]) };
+};
+
+/** 脚贴地的程度（FigurePose.ground）：在空中 0，落地后、起跳前 ramp 秒里缓过去（落地那一帧髋不一下掉下去）。
+ *  关键帧里写了 ground 0 的（跳、翻）会被 poseTrack 一直带到下一个写了 ground 的键，连站着的时候也是 0、弯着腿悬在地上：站在地上的人一律拿它盖 */
+export const groundBlend = (a: number, inAir: (t: number) => boolean, ramp = 0.06): number => {
+  if (inAir(a)) return 0;
+  for (let i = 1; i <= 6; i++) {
+    const d = (ramp * i) / 6;
+    if (inAir(a - d) || inAir(a + d)) return smoothstep01(d / ramp);
+  }
+  return 1;
 };

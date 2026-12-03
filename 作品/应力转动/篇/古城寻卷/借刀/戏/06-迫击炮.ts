@@ -13,8 +13,8 @@ import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
-import { onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { boundJoints, gaitAlong, gaitSteps, hpPoses, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { groundBlend, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
+import { boundJoints, gaitAlong, gaitSteps, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { sprintPose } from '@库/角色/疾跑.ts';
 import { flyHoming, homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
@@ -275,9 +275,16 @@ const zigBound = (a: number) => {
   }
   return null;
 };
+// 三连、砍盾那几刀站成弓步（右腿在前弯、左腿往后蹬直），不是落在 C2 那一蹲（姿势库的斩只写上身）
+const SLASH_STANCE = { legR: 46, kneeR: 58, legL: -32, kneeL: 22, legRRoll: -4, legLRoll: -8 } as const;
 const liJoints = (a: number) => {
   const b = zigBound(a);
-  const j = liTrack(a);
+  let j = liTrack(a);
+  if (a > stepC2.t1 && a < LUNGE0) {
+    const w = smoothstep01(win(a, stepC2.t1, stepC2.t1 + 0.08)) * (1 - smoothstep01(win(a, LUNGE0 - 0.12, LUNGE0)));
+    const jj = j as Record<string, number>;
+    j = { ...j, ...Object.fromEntries(Object.entries(SLASH_STANCE).map(([k, v]) => [k, lerp(jj[k] ?? 0, v, w)])) };
+  }
   if (!b) return j;
   // 跳着砍、跳着收刀时保留手上的动作，腿换成跳的
   const legs = boundJoints(b.u, b.side, -28);
@@ -321,7 +328,7 @@ const smoothYaw = (raw: (a: number) => number, a: number, k = 0.25) => {
 };
 const liYawSmooth = (a: number) => smoothYaw(liYaw, a);
 export const liYingAt = (a: number): LiYingState => {
-  const pose = { ...placePose(liJoints(a), liPos(a), liYawSmooth(a)), ...(liAir(a) ? { ground: 0 } : {}) };
+  const pose = liftFeet({ ...placePose(liJoints(a), liPos(a), liYawSmooth(a)), ground: groundBlend(a, liAir) });
   return {
     pose,
     blade: bladeAt(a),
@@ -398,6 +405,8 @@ const hpYawRaw = (a: number) => {
   if (a < 4.84) return 0; // 脸朝北墙踩上去
   return yawFromTo(hpLoc(a), liPos(a));
 };
+// 黄叛不贴地的时候：埋着、被碎盾掀飞、蹿墙、跳上垛柱，还有两段疾跑（疾跑.ts 的姿势自己算髋高，ground 0）
+const hpOffGround = (t: number) => t < BURST || (t > S4 && t < 3.2) || (t >= 4.52 && t < 4.84) || (t > 6.05 && t < HP_POST) || (t >= 0.2 && t < 1.15) || (t >= 3.62 && t < 4.52);
 // 回旋踢那一圈要快，追得紧些
 const hpYaw = (a: number) => smoothYaw(hpYawRaw, a, a > 1.36 && a < 1.75 ? 0.6 : 0.3);
 export const huangPanAt = (a: number): HuangPanState => {
@@ -428,7 +437,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   const flip = a > S4 && a < 3.2 ? -40 * smoothstep01(win(a, S4, 3.2)) : 0;
   const lying = a < BURST ? lyingLoc(H3) : null;
   return {
-    pose: withFlip({ ...pose, ...(lying ? { loc: lying } : {}), ...(air || a < BURST ? { ground: 0 } : {}) }, flip),
+    pose: liftFeet(withFlip({ ...pose, ...(lying ? { loc: lying } : {}), ground: groundBlend(a, hpOffGround) }, flip)),
     bowPull: bowPull(a),
     hurt: a >= S4 && a < S4 + 0.25,
     afterimage: (a > 0.2 && a < 1.15) || (a > 3.62 && a < 4.84),
@@ -467,7 +476,7 @@ export const liuAt = (a: number): LiuState => {
     j = { ...j, legR: s, legL: -s, kneeR: Math.max(0, -s) * 0.8 + 8, kneeL: Math.max(0, s) * 0.8 + 8 };
   }
   // 走路时抬 0.09 格：方盒腿斜着时下角插进地（同 6-拆恼鬼）
-  return { pose: { ...placePose(j, up(p, walking ? 0.09 : 0), yaw), ...(air ? { ground: 0 } : {}) }, hurt: a > ROCKET2 && a < ROCKET2 + 0.2, afterimage: air };
+  return { pose: liftFeet({ ...placePose(j, up(p, walking ? 0.09 : 0), yaw), ground: groundBlend(a, (t) => t < liuLanded || (t > ROCKET2 && t < LIU_LAND)) }, 1.95), hurt: a > ROCKET2 && a < ROCKET2 + 0.2, afterimage: air };
 };
 
 // ---------- 弓前鼓风机（黄叛拉满风矢；6-第四声 放箭，同一个种子接着转） ----------

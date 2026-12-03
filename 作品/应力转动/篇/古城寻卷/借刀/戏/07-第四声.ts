@@ -13,8 +13,8 @@ import { dollyShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
-import { SENSOR4, SHRIEKERS, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
+import { SENSOR4, SHRIEKERS, groundBlend, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
+import { liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
 
@@ -107,7 +107,7 @@ const liYaw = (a: number) => {
 export const liYingAt = (a: number): LiYingState => {
   const j = liTrack(a);
   const still = a < PARRY - 0.12 || (a > 4.4 && a < BACK - 0.06) || a > BACK + 0.6;
-  const pose = { ...placePose(still ? { ...j, pitch: (j.pitch ?? 0) + breathe(a) } : j, liPos(a), liYaw(a)), ...(a > BACK && a < BACK + 0.26 ? { ground: 0 } : {}) };
+  const pose = liftFeet({ ...placePose(still ? { ...j, pitch: (j.pitch ?? 0) + breathe(a) } : j, liPos(a), liYaw(a)), ground: groundBlend(a, (t) => t > BACK && t < BACK + 0.26) });
   return {
     pose,
     blade: bladeAt(a),
@@ -154,8 +154,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   }
   const look = a < SHRIEK ? P : crackAt;
   const yaw = a < HP_JUMP ? nearAngle(aimYaw, yawFromTo(p, look)) : a < HP_LAND ? nearAngle(aimYaw, yawFromTo(HP_DOWN, crackAt)) : yawFromTo(p, look);
-  const air = a > HP_JUMP && a < HP_LAND;
-  return { pose: { ...placePose(hpTrack(a), p, yaw), ...(air ? { ground: 0 } : {}) }, bowPull: 0 };
+  return { pose: liftFeet({ ...placePose(hpTrack(a), p, yaw), ground: groundBlend(a, (t) => t > HP_JUMP && t < HP_LAND) }), bowPull: 0 };
 };
 
 // ---------- 刘心忠（第四声以前一步不挪；裂开以后才往后退） ----------
@@ -175,7 +174,7 @@ const liuTrack = poseTrack([
 export const liuAt = (a: number): LiuState => {
   const p = liuPos(a);
   const look = a < PARRY ? LI0 : a < SHRIEK + 0.2 ? NAIL : a < CRACK ? HP_POST : crackAt;
-  return { pose: placePose(liuTrack(a), p, yawFromTo(p, look)) };
+  return { pose: liftFeet(placePose(liuTrack(a), p, yawFromTo(p, look)), 1.95) };
 };
 
 /** 护盾在 6-迫击炮 碎了：往下几段（旧 7-监守者钻出、7-借刀 引的）一直不画 */

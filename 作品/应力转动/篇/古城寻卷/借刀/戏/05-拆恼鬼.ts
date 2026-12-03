@@ -12,8 +12,8 @@ import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRisi
 import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
-import { boundChain, boundPhase, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, type VibSource } from './承-走位.ts';
-import { bladeTipAt, boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, type VibSource } from './承-走位.ts';
+import { bladeTipAt, boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import { cutShell } from '@库/特效/追踪弹道.ts';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
@@ -103,10 +103,10 @@ const airborne = (a: number) =>
 // ---------- 黄叛的路线（起组拍起跳，这里从半空接） ----------
 const dive = arcMoveTimed(T_TAKEOFF, I, tTakeoff, tImpact, 0.6);
 const hpCrater = add3(I, [0, 0, -2.0]); // 一脚踩进坑底（羊毛和地砖都碎了，脚底到 −52）
-const hpOut = g(-873.6, -51.7, 218.5);
+const hpOut = g(-873.6, -52.0, 218.5); // 站在坑底（踢出来的坑底面 −52）
 // 挨抽以后按髋走：腾空的骨架髋在脚底上 0.70 格
 const HIP = 0.7;
-const H0 = up(hpOut, 0.9);
+const H0 = g(-873.6, -50.8, 218.5); // 挨抽那一下髋的位置（坑沿上头：再低小腿就扫着坑边）
 const H1 = g(-886.6, -50.75, 219.0);
 const H2 = g(-907.3, -50.75, 219.5); // 脚碰到矮墙面（x −908）
 const H3 = g(-908.4, -50.75, 219.5);
@@ -272,7 +272,7 @@ export const liYingAt = (a: number): LiYingState => {
   const j = liJoints(a);
   const air = airborne(a);
   const flipDeg = a >= LAUNCH && a < 6.62 ? 360 * smoothstep01(win(a, LAUNCH, 6.62)) : 0;
-  const pose = withFlip({ ...placePose(j, p, liYaw(a)), ...(air ? { ground: 0 } : {}) }, flipDeg);
+  const pose = liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg));
   return {
     pose,
     blade: bladeAt(a),
@@ -331,7 +331,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   const yaw = a < KICK + 0.04 ? diveYaw : a < STRIKE ? lerp(swingYaw0, swingYaw1, smoothstep01(win(a, 0.48, 0.74))) : 90; // 挨抽以后脸朝西（背朝他），往前翻、仰面脚朝前往西铲
   // 往前翻整一圈，落地正好是仰面铲地的姿势
   const flipDeg = a >= STRIKE && a < FLY_END ? lerp(0, -360, smoothstep01(win(a, STRIKE, FLY_END))) : 0;
-  const pose = withFlip({ ...placePose(j, hpLoc(a), yaw), ...(a < KICK || a >= STRIKE ? { ground: 0 } : {}) }, flipDeg);
+  const pose = liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t >= STRIKE) }, flipDeg));
   return { pose, bowPull: 0, hurt: a >= STRIKE && a < STRIKE + 0.25, afterimage: (a > -0.1 && a < KICK) || (a > STRIKE && a < CRASH) };
 };
 
@@ -375,7 +375,7 @@ export const liuAt = (a: number): LiuState => {
   const lift = walking ? 0.09 : 0;
   const look = a < STRIKE + 0.1 ? hpLoc(a) : a < 7.62 ? liPos(a) : SHRIEKER_N;
   const air = a > ROCKET;
-  return { pose: { ...placePose(j, up(p, lift), air ? yawFromTo(LIU4, liuRocket.at(ROCKET + 1.36)) : yawFromTo(p, look)), ...(air ? { ground: 0 } : {}) }, hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: air };
+  return { pose: liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(LIU4, liuRocket.at(ROCKET + 1.36)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > ROCKET) }, 1.95), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: air };
 };
 
 // ---------- 恼鬼：墙头召出来，五个方向扑 ----------
