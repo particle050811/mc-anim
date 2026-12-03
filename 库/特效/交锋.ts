@@ -29,6 +29,8 @@ export type ParryOptions = {
   tumble?: number;
   ground?: number;
   seed?: number;
+  /** 这一下打中闪光的灯（亮度倍数、照多远、褪多快，同 打中计划.ts 的 light），不给照档 */
+  light?: { scale?: number; distance?: number; decaySec?: number };
 };
 /** 弹走的箭：从 from 以 vel 飞、受重力，箭头绕 axis 每秒转 rate 圈（打着转），roll 跟着转 */
 export type DeflectedArrow = { sec: number; from: V3; vel: V3; axis: V3; rate: number; gravity: number };
@@ -45,7 +47,7 @@ export const planParry = (o: ParryOptions): ParryPlan => {
   const reflected = vSub(vin, vScale(face, 2 * vDot(vin, face)));
   const outDir = vNorm(o.deflect ?? reflected);
   const speed = o.deflectSpeed ?? vLen(vin) * 0.35;
-  const burst = planHitBurst({ kind: 'parry', at: o.contact, sec: o.sec, strength, dir: vNorm(vin), normal: face, ground: o.ground, seed });
+  const burst = planHitBurst({ kind: 'parry', at: o.contact, sec: o.sec, strength, dir: vNorm(vin), normal: face, ground: o.ground, seed, ...(o.light ? { light: o.light } : {}) });
   // 沿刀刃一溜：接触点往刀尖 2 帧扫过去，往刀面外、偏刀尖方向溅
   const tipward = vDot(vSub(o.bladeTip, o.contact), blade) > 0 ? blade : vScale(blade, -1);
   const edgeEnd = vMad(o.contact, tipward, Math.max(0.15, Math.abs(vDot(vSub(o.bladeTip, o.contact), blade))) * 0.95);
