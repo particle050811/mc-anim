@@ -226,6 +226,8 @@ const runner = (track: ParkourTrack, a: number, vRef: number, height: number) =>
   }
   return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(6, track.speed(a)), { height });
 };
+/** 「破墙」那一镜起两人不在画里（镜头在拱墙东边场子里往西看，两人在身后东边走道上）：不画。段长加了 0.7 秒，再往东跑腿会插进走道上的垛（x −840、−837） */
+const offStage = (a: number) => a >= BREAK_OUT_SHOT && a < cutA;
 export const huangPanAt = (a: number): HuangPanState => {
   if (a >= cutA) {
     if (a < blastA) {
@@ -247,7 +249,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   const runYaw = hpRun.yaw(a);
   const yaw = turnK < 1 ? lerp(hp13.yaw ?? 0, (hp13.yaw ?? 0) + ((((runYaw - (hp13.yaw ?? 0)) % 360) + 360) % 360), turnK) : runYaw;
   // 「走」那一镜他们从镜头前几米擦过去，残影糊成一团灰雾（看片丁）：那一镜不出残影
-  return { pose: { ...run, yaw }, bowPull: 0, afterimage: a >= CHASE_A && hpRun.speed(a) > 12 };
+  return { pose: { ...run, yaw }, bowPull: 0, afterimage: a >= CHASE_A && hpRun.speed(a) > 12, hidden: offStage(a) };
 };
 const liuTalk = poseTrack([
   { t: 0, pose: { ...liu13 } },
@@ -291,7 +293,7 @@ export const liuAt = (a: number): LiuState => {
     return { pose: { ...pose, pitch: -36, legR: 40, kneeR: 30, legL: 30, kneeL: 24 } };
   }
   const run = runner(liuRun, a, 28, 1.95);
-  return { pose: a < liuRunA + 0.1 ? { ...run, yaw: liuYawPre(a) } : run, afterimage: a >= CHASE_A && liuRun.speed(a) > 12, hurt: a > rocketA && a < rocketA + 0.2 };
+  return { pose: a < liuRunA + 0.1 ? { ...run, yaw: liuYawPre(a) } : run, afterimage: a >= CHASE_A && liuRun.speed(a) > 12, hurt: a > rocketA && a < rocketA + 0.2, hidden: offStage(a) };
 };
 
 // ---------- 迫击炮：刘心忠杖头冒出来往脚下一砸（缺口那一下、竖井底那一下）：追踪弹道算（点对点、0.1 秒就到） ----------
@@ -375,8 +377,7 @@ export const beat: Beat = {
     { name: '走', t0: grabA - 0.06, t1: SHOT_RUN, cam: (a) => {
       const follow = 0.5 * smoothstep01(win(a, liuRunA, liuRunA + 0.3));
       const people = lerpV(up(lerpV(hpTop, liuGrab, 0.5) as V3, 1.1), up(runMid(a), 1.1), follow) as V3;
-      // 复看丁：画左远处羊毛罩剩下那几块（x −955，35 格外）是这一镜最亮的：机位降 1 格，让画左近处那栋房子的顶挡住它
-      return { pos: G4(-915.5, -45.0, 218.8), tgt: lerpV(people, up(W, 0.6), 0.32) as V3, lens: 18 };
+      return { pos: G4(-915.5, -44.0, 218.8), tgt: lerpV(people, up(W, 0.6), 0.32) as V3, lens: 18 };
     } },
     // 跑：跟着两人飞（三轮问题单：机位跟着人走）：走道南边半空、比走道高一人、落后一格往东跟，两人沿墙顶疾跑、跃过感测体（残影这一镜不出：贴着镜头糊成灰雾）
     { name: '跑', t0: SHOT_RUN, t1: SHOT_ROAR, cam: trackShot((a) => runMid(a), [-1.2, -4.2, 0.9], [4.5, 0.6, 1.0], 20, 0.05) },
