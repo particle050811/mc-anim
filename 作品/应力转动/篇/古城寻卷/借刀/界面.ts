@@ -30,7 +30,7 @@ const defs: ChestUiDef[] = [
     tomeSlot: 11,
     items: slots({ 3: { item: '骨头', count: 2 }, 7: { item: '回响碎片' }, 11: { item: '古卷' }, 16: { item: '蜡烛', count: 3 }, 22: { item: '煤炭', count: 4 } }),
     callout: tomeTip('+I 保护（最高为V）'),
-    anchorX: 0.36,
+    anchorX: 0.7, // 「开」镜头里箱子在他左边：窗口往左让开他的脸
     uiIn: storyAt('7-羊毛罩', t11.uiIn),
     hover: storyAt('7-羊毛罩', t11.hoverTome),
     uiOut: storyAt('7-羊毛罩', t11.uiOut),
