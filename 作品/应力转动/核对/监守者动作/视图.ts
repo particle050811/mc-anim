@@ -90,7 +90,7 @@ const acts: readonly Act[] = [
   { name: '疾冲-侧面', note: '18 格/秒，0.4 秒加到全速；一个周期（两步），机位跟着根走', length: 3.4, move: sprint, cam: laneSide(1.5), samples: cycle(cycleWest) },
   { name: '疾冲-正面', note: '机位在前面 10 格往后退', length: 3.4, move: sprint, cam: follow([10, -1.5, 1.8], [0, 0, 1.5], 34), samples: cycle(cycleWest) },
   { name: '疾冲-侧面高处', note: '跑过中央高台东边的一个周期，机位在南边高 3 格跟着走', length: 3.4, move: sprint, cam: laneSide(3.0), samples: cycle(cycleEast) },
-  { name: '疾冲-定机位', note: '机位不动、贴地：看脚踩地不滑（右脚 5 着地前后逐帧）', length: 3.4, move: sprint, cam: fixed([-880, -50.4, 220.5], [-880, -50.7, 217.5], 24), samples: Array.from({ length: 10 }, (_, i) => foot5 - 3 / 60 + i / 60) },
+  { name: '疾冲-定机位', note: '机位不动、贴地：看脚踩地不滑（右脚 5 着地前后逐帧）', length: 3.4, move: sprint, cam: fixed([-878.5, -50.4, 220.5], [-878.5, -50.7, 217.5], 24), samples: Array.from({ length: 10 }, (_, i) => foot5 - 3 / 60 + i / 60) },
   {
     name: '急停',
     note: '全速冲 22 格，最后一步两脚一起落地、往前滑停（land、skid），再收脚站定',
