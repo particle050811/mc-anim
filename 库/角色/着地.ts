@@ -76,6 +76,13 @@ export const pointAt = (pose: FigurePose, part: BodyPoint, height = 1.875): V =>
   return [pose.loc[0]! + x, pose.loc[1]! + y, pose.loc[2]! + (hipHeightPx(pose) * pose.squash + p[2]) * k];
 };
 
+/**
+ * 着地的姿势统一贴地：ground 1（脚着地）的、或 force（招式的 settle 段）的，按身上最低处贴在 groundZ 上；腾空、过渡（ground 小于 1）的原样返回。
+ * 骨架的 ground 1 只按小腿中线算，深蹲、小腿斜着时脚跟那个角会插进地 0.1 格上下（anim verify collide 报穿模），过一道这个就贴准了
+ */
+export const onGround = (pose: FigurePose, groundZ: number, height = 1.875, force = false): FigurePose =>
+  force || (pose.ground ?? 1) >= 0.999 ? settle(pose, groundZ, height) : pose;
+
 /** 身体坐标里的一个方向（同 骨架.tsx bladeInHand 的 angle、side：angle 0 上、90 后、180 下、270 前，side 正 = 往右偏）在世界里的单位向量：刀尖、杖头指哪 */
 export const aimDirection = (pose: FigurePose, angle: number, side: number): V => {
   const [a, sd] = [angle * D2R, side * D2R];
