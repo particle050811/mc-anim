@@ -572,8 +572,11 @@ const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
   // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
   { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 625, maxDebris: 3 },
-  // 仰面铲出去的沟：贴着地皮一格深；边缘只抖 0.15 格（复看乙 L7：照胶囊默认抖 0.5 格，沟中间也漏格，一截一截的）
-  { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.3), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502, jitter: 0.15 },
+  // 仰面铲出去的沟：贴着地皮一格深；边缘只抖 0.15 格（复看乙 L7：照胶囊默认抖 0.5 格，沟中间也漏格，一截一截的）。
+  //   x −892、−891 两格不挖，沟分成两截（同一条线、同一个种子，各格几时挖照原来一整条的推进）：6-迫击炮 黄叛冲回来就站在这两格上抡弓、回旋踢，
+  //   挖了脚底悬空一格（anim verify collide）；挪他到沟北边，「踢」那一镜他正好躲在李樱身后
+  { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.3), to: g(-889.6, -51.35, 219.328), t1: FLY_END + (2.8 / 20.2) * (CRASH - FLY_END), radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502, jitter: 0.15 },
+  { t: FLY_END + (5.6 / 20.2) * (CRASH - FLY_END), kind: 'capsule', from: g(-892.4, -51.35, 219.355), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502, jitter: 0.15 },
   { t: CRASH, kind: 'sphere', center: g(-908.7, -50.4, 219.5), radius: 1.5, seed: 503 },
   { t: BEAM, kind: 'sphere', center: g(-908.5, -45.5, 219.5), radius: 1.3, seed: 504 }, // 横梁塌下来盖住他
   // 三发炮、两半的坑由 explosion 打中自带（打击.ts → 爆炸计划.ts），这里不再给；炸自己起飞那一下在半空，碎不着方块
