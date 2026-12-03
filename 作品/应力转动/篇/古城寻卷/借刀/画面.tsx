@@ -46,9 +46,8 @@ import type { WardenFrame } from '@库/生物/监守者.tsx';
 import { storyBreakPlan } from './崩碎.ts';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
-import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
-import { BowFans, type BowWindFan } from './弓前风扇.tsx';
-import { add3, scale3 } from './动作/关键帧.ts';
+import { actionTime, type Beat, type BlockPos, type HandItem, type HuangPanState, type LiuState, type LiYingState, type WardenState } from './戏/类型.ts';
+import { BowFans } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
@@ -214,13 +213,6 @@ const Shrieks: React.FC<{ t: number; sensors: readonly LiveSensor[] }> = ({ t, s
   </>
 );
 
-// 弓前鼓风机：大小、转速同旧古城的满风（古城战局/戏/黄叛.ts 的 fullWind）
-const FAN_SIZE = 0.3;
-const toFan = (f: BowFanSpec): BowWindFan => {
-  const center = add3(f.tip, scale3(f.dir, 0.04 + FAN_SIZE / 2));
-  return { visibility: f.visibility, dir: f.dir, 心: center, mouth: add3(center, scale3(f.dir, FAN_SIZE / 2)), sideLength: FAN_SIZE, spinStart: f.spinStart, windStop: f.windStop, rotSpeedRpm: 256, fastForward: 880, seed: f.seed };
-};
-
 const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: number }> = ({ t, cam, width, height }) => {
   const ui = chestUiAt(t);
   if (!ui || ui.visibility <= 0) return null;
@@ -308,7 +300,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
       >
         <Actors beat={beat} a={a} t={t} talk={talk} />
         <Shrieks t={t} sensors={sensors} />
-        {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a).map(toFan)} />}
+        {beat.bowFans && <BowFans t={t} fans={beat.bowFans(a)} />}
         <HitLayer t={t} fx={fx} />
         <Poofs t={t} />
         <WarpParticles t={t} />
