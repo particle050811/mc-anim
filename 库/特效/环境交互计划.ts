@@ -46,7 +46,7 @@ export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater
       ...dustJet({ sec: o.sec, at: add(o.at, up, 0.2), dir: up, speed: 2 + 1.5 * s, count: Math.round(4 + 4 * s), cone: 1.2, size: 0.4 + 0.2 * s, life: 1.4, color, floor: o.at[2], seed: seed * 7 + 4 }),
     ],
     cracks: [
-      crackDecal({ sec: o.sec, at: o.at, normal: up, radius: 1 + 2 * s, inner: 0.25, branches: Math.round(7 + 3 * s), width: 0.045 + 0.025 * s, rings: s >= 1 ? 1 : 0, dent: { radius: 0.7 + 0.4 * s, alpha: 0.22 + 0.1 * s }, growSpeed: 35 + 15 * s, seed: seed * 7 + 5, clip: o.clip }),
+      crackDecal({ sec: o.sec, at: o.at, normal: up, radius: 1 + 2 * s, inner: 0.25, branches: Math.round(7 + 3 * s), width: 0.065 + 0.03 * s, rings: s >= 1 ? 1 : 0, dent: { radius: 0.7 + 0.4 * s, alpha: 0.22 + 0.1 * s }, growSpeed: 35 + 15 * s, seed: seed * 7 + 5, clip: o.clip }),
     ],
     shocks: [{ at: add(o.at, up, 0.3), sec: o.sec, radius: 1.2 + 1.6 * s, strength: 0.9, chroma: 0.1, blur: 0.03 }],
     impacts: [{ sec: o.sec, strength: 0.006 * s, dir: [0, 0, -1], durationSec: 0.3 }],
@@ -66,7 +66,11 @@ export const footstepsFx = (o: { steps: readonly Footstep[]; strong?: boolean; d
     const k = seed * 101 + i * 13;
     fx.breaks.push({ kind: 'spray', sec: st.sec, at: st.at, count: strong ? 24 : 8, radius: 0.35, speed: strong ? 6 : 3.5, cone: 0.7, size: [0.05, strong ? 0.18 : 0.12], kick: [back[0] * (strong ? 4 : 2.5), back[1] * (strong ? 4 : 2.5), 0.8], dust: 0, seed: k });
     fx.puffs.push(...dustJet({ sec: st.sec, at: add(st.at, up, 0.12), dir: [back[0], back[1], 0.5], speed: strong ? 4 : 2.6, count: strong ? 7 : 3, cone: 0.7, size: strong ? 0.5 : 0.32, life: strong ? 1.4 : 1.0, alpha: 0.55, color, floor: st.at[2], seed: k + 1 }));
-    if (strong) fx.cracks.push(crackDecal({ sec: st.sec, at: st.at, normal: up, radius: 0.8, inner: 0.1, branches: 6, width: 0.04, growSpeed: 30, dent: { radius: 0.5, alpha: 0.32 }, seed: k + 2, clip: o.clip }));
+    if (strong) {
+      // 强者每步一个浅坑：坑口一圈细裂纹、压暗，坑边贴地冒一小撮尘
+      fx.cracks.push(crackDecal({ sec: st.sec, at: st.at, normal: up, radius: 1.15, inner: 0.15, branches: 7, width: 0.06, growSpeed: 30, dent: { radius: 0.75, alpha: 0.45 }, seed: k + 2, clip: o.clip }));
+      fx.puffs.push(...dustRing({ sec: st.sec, at: st.at, radius: 1.0, height: 0.22, count: 6, color, floor: st.at[2], seed: k + 3 }));
+    }
   });
   return fx;
 };
@@ -94,7 +98,11 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
       ],
       width: width + 0.3,
       height: height + 0.2,
-      push: clamp(speed * 0.45, 8, 22),
+      // 碎块喷得多、喷得远：往前推快一倍，两边也散开
+      push: clamp(speed * 0.85, 12, 30),
+      spread: 8,
+      lift: 4,
+      chips: 320,
       dustColor: color,
       seed: seed * 11 + 1,
     });
@@ -103,20 +111,20 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
     breaks.push({ kind: 'sphere', sec: o.sec, center: add(o.at, n, -0.35), radius: Math.max(width, height) * 0.45 + 0.2, jitter: 0.35, push: clamp(speed * 0.5, 6, 14), lift: 2, dustColor: color, seed: seed * 11 + 3 });
   }
   // 撞上那一面：一圈碎渣往外崩、一股尘往回喷
-  breaks.push({ kind: 'spray', sec: o.sec, at: o.at, normal: n, count: 30, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 0.9, spreadSpeed: 40, speed: 5, cone: 0.7, size: [0.06, 0.2], kick: [dir[0] * 2, dir[1] * 2, dir[2] * 2], dust: 0, seed: seed * 11 + 4 });
+  breaks.push({ kind: 'spray', sec: o.sec, at: o.at, normal: n, count: 70, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 1.1, spreadSpeed: 40, speed: 8, cone: 0.7, size: [0.05, 0.2], kick: [dir[0] * 2, dir[1] * 2, dir[2] * 2], dust: 0, seed: seed * 11 + 4 });
   // 撞不穿的那股尘小一点、散一点，别一团糊在撞点上挡住裂纹
   puffs.push(...dustJet({ sec: o.sec, at: add(o.at, n, 0.3), dir: [n[0], n[1], n[2] + 0.3], speed: penetrate ? 3 : 4, count: penetrate ? 7 : 9, cone: penetrate ? 0.9 : 1.2, size: penetrate ? 0.5 : 0.32, life: 1.4, alpha: penetrate ? 0.6 : 0.45, color, seed: seed * 11 + 5 }));
   // 撞穿：裂纹从洞口（身子大小）起；撞不穿：从撞点附近起，撞点压暗一块
   const inner = penetrate ? Math.max(width, height) * 0.5 + 0.2 : 0.3;
   // 墙上的裂纹比地上的粗、长（原片 8:11 墙上那种又黑又粗、爬满一面墙）
   const reach = inner + 2.4 + 0.05 * speed;
-  const cracks = [crackDecal({ sec: o.sec, at: o.at, normal: n, radius: reach, inner, branches: 10, width: 0.1, rings: 1, growSpeed: 60, alpha: 0.96, dent: penetrate ? undefined : { radius: 0.8, alpha: 0.4 }, seed: seed * 11 + 6, clip: o.clip })];
+  const cracks = [crackDecal({ sec: o.sec, at: o.at, normal: n, radius: reach, inner, branches: 10, width: 0.12, rings: 1, growSpeed: 60, dent: penetrate ? undefined : { radius: 0.8, alpha: 0.4 }, seed: seed * 11 + 6, clip: o.clip })];
   if (penetrate && o.exit) {
     const out = add(o.at, n, -o.exit.depth);
     const m: V3 = [-n[0], -n[1], -n[2]];
     const t = o.sec + o.exit.depth / speed;
-    breaks.push({ kind: 'spray', sec: t, at: out, normal: m, count: 40, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 1.1, spreadSpeed: 40, speed: 7, cone: 0.6, size: [0.06, 0.22], kick: [dir[0] * 5, dir[1] * 5, dir[2] * 5], dust: 0, seed: seed * 11 + 7 });
-    cracks.push(crackDecal({ sec: t, at: out, normal: m, radius: reach, inner, branches: 11, width: 0.1, rings: 1, growSpeed: 60, alpha: 0.96, seed: seed * 11 + 8, clip: o.exit.clip }));
+    breaks.push({ kind: 'spray', sec: t, at: out, normal: m, count: 140, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 1.6, spreadSpeed: 40, speed: 13, cone: 0.6, size: [0.05, 0.22], kick: [dir[0] * 9, dir[1] * 9, dir[2] * 9], dust: 0, seed: seed * 11 + 7 });
+    cracks.push(crackDecal({ sec: t, at: out, normal: m, radius: reach, inner, branches: 11, width: 0.12, rings: 1, growSpeed: 60, seed: seed * 11 + 8, clip: o.exit.clip }));
   }
   return {
     breaks,
@@ -142,7 +150,7 @@ export const groundSmash = (o: { sec: number; at: V3; radius?: number; strength?
       ...dustRing({ sec: o.sec, at: o.at, radius: r * 1.4, height: 0.6 + 0.2 * s, count: 50, color, floor: o.at[2], seed: seed * 13 + 3 }),
       ...dustJet({ sec: o.sec, at: add(o.at, up, 0.3), dir: up, speed: 4 + 2 * s, count: 10, cone: 0.9, size: 0.7, life: 2, color, floor: o.at[2], seed: seed * 13 + 4 }),
     ],
-    cracks: [crackDecal({ sec: o.sec, at: o.at, normal: up, radius: r * 1.3, inner: 1.2 + 0.3 * s, branches: 12, width: 0.07, rings: 2, growSpeed: 40, dent: { radius: 1.8, alpha: 0.25 }, seed: seed * 13 + 5, clip: o.clip })],
+    cracks: [crackDecal({ sec: o.sec, at: o.at, normal: up, radius: r * 1.3, inner: 1.2 + 0.3 * s, branches: 12, width: 0.1, rings: 2, growSpeed: 40, dent: { radius: 1.8, alpha: 0.25 }, seed: seed * 13 + 5, clip: o.clip })],
     shocks: [{ at: add(o.at, up, 0.4), sec: o.sec, radius: r * 1.2, strength: 1.1, chroma: 0.14, blur: 0.05 }],
     impacts: [{ sec: o.sec, strength: 0.014 * s, dir: [0, 0, -1], durationSec: 0.45 }],
   };

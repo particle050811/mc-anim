@@ -399,6 +399,7 @@ export const planDriveCut = (drive: Drive, world: BreakWorld, opts: DriveCutOpti
     debris,
     particles,
     dust: [],
+    trails: [],
     faces: { pos: new Float32Array(0), nor: new Float32Array(0), uv: new Float32Array(0), tex: new Float32Array(0), tint: new Float32Array(0), ao: new Float32Array(0), win: new Float32Array(0), index: new Uint32Array(0), faceCount: 0 },
     hideGroups: hidden.length ? [{ sec: firstCutSec, boxes: hidden }] : [],
     breakSecOf: new Map(),
