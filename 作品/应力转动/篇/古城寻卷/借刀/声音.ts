@@ -396,6 +396,29 @@ const takeoffCues = (): Cue[] =>
 const shieldStrikes = () =>
   segmentPlan.flatMap((seg) => (beats[seg.key as SegKey].shieldHits ?? []).map((h) => ({ story: storyOf(seg.key as SegKey, h.t), at: h.at, strength: h.strength, shatter: h.shatter === true })));
 
+// 受击滑行（受击位移的 slide 事件：6-拆恼鬼 黄叛挨一记横抽，贴地仰面铲出去三十米，43 → 15 米/秒）：画面一路火星、擦痕、犁出一道沟，原来一声没有
+//   （听音两轮都说「滑行没摩擦声」）。磨石降调当身子贴着石地刮，滑多久放多久、越慢越淡；每隔一截一声深板岩砖碎当沟被犁开，速度掉下来就轻下去
+//   （头一截不放：落地那一下的打中自带石裂）
+const slideCues = (): Cue[] =>
+  segmentPlan.flatMap((seg) =>
+    (beats[seg.key as SegKey].knockbacks ?? []).flatMap((k): Cue[] => {
+      const key = seg.key as SegKey;
+      const parts = k.path.events.filter((e) => e.kind === 'slide');
+      if (!parts.length) return [];
+      const story = storyOf(key, parts[0].sec);
+      const len = storyOf(key, parts[parts.length - 1].endSec ?? k.path.endSec) - story;
+      const vMax = Math.max(...parts.map((e) => e.speed));
+      const scrape: Cue = { story, asset: variant('音效/block.grindstone.use', 3, story), lufs: -17, rate: 0.7, at: parts[0].at, label: '铲地刮擦', tier: '中', len: round3(len + 0.15), fade: 0.35 };
+      const furrow = parts
+        .filter((_, i) => i > 0 && i % 2 === 0)
+        .map((e): Cue => {
+          const s = storyOf(key, e.sec);
+          return { story: s, asset: variant('音效/block.deepslate_bricks.break', 6, s), lufs: round1(-19 - 8 * (1 - e.speed / vMax)), rate: 0.85, at: e.at, label: '铲地犁沟', tier: '中' };
+        });
+      return [scrape, ...furrow];
+    }),
+  );
+
 // ---------- 黄叛弓前的鼓风机（风矢） ----------
 // 风扇起转到放箭、箭飞那一截原来一声都没有，只有放箭那一声弓响（听音 12-03：片 19～22.5 秒）。机械动力的风扇没有专属运转声，照它的声景转着的方块放
 // KINETIC（entity.minecart.inside），音高照它的 clamp(rpm/256 + 0.45, 0.85, 1) 从 0.85 升到 1；剧情上这是蓄力，响度按档手定：起转分三截，一截比一截高一点、响一点
@@ -515,7 +538,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...fanCues(), ...detailCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fanCues(), ...detailCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };
