@@ -105,7 +105,7 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
   // 撞上那一面：一圈碎渣往外崩、一股尘往回喷
   breaks.push({ kind: 'spray', sec: o.sec, at: o.at, normal: n, count: 30, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 0.9, spreadSpeed: 40, speed: 5, cone: 0.7, size: [0.06, 0.2], kick: [dir[0] * 2, dir[1] * 2, dir[2] * 2], dust: 0, seed: seed * 11 + 4 });
   // 撞不穿的那股尘小一点、散一点，别一团糊在撞点上挡住裂纹
-  puffs.push(...dustJet({ sec: o.sec, at: add(o.at, n, 0.3), dir: [n[0], n[1], n[2] + 0.3], speed: penetrate ? 3 : 4, count: penetrate ? 7 : 9, cone: penetrate ? 0.9 : 1.2, size: penetrate ? 0.5 : 0.32, life: 1.4, alpha: penetrate ? 0.7 : 0.45, color, seed: seed * 11 + 5 }));
+  puffs.push(...dustJet({ sec: o.sec, at: add(o.at, n, 0.3), dir: [n[0], n[1], n[2] + 0.3], speed: penetrate ? 3 : 4, count: penetrate ? 7 : 9, cone: penetrate ? 0.9 : 1.2, size: penetrate ? 0.5 : 0.32, life: 1.4, alpha: penetrate ? 0.6 : 0.45, color, seed: seed * 11 + 5 }));
   // 撞穿：裂纹从洞口（身子大小）起；撞不穿：从撞点附近起，撞点压暗一块
   const inner = penetrate ? Math.max(width, height) * 0.5 + 0.2 : 0.3;
   // 墙上的裂纹比地上的粗、长（原片 8:11 墙上那种又黑又粗、爬满一面墙）
