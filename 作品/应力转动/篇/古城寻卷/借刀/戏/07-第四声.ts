@@ -287,14 +287,18 @@ const hits: HitEvent[] = [
   //   反色只两帧（白、黑各一，看片乙：六帧全屏频闪有光敏风险），裂纹到切去「钉」那一刻收掉，不跨过切镜留在感测体上
   { t: PARRY, at: P, kind: 'parry', strength: 2.6, dir: inDir, blade: { root: bladeRoot, tip: bladeTip }, look: { invertFrames: ['invert', 'threshold'], cracksSec: PARRY_HOLD + KNOCK_TAIL } },
   { t: IMPACT, at: NAIL, kind: 'impale', strength: 2.2, dir: outDir }, // 钉进感测体：幽匿青的闪光、火星、碎渣
-  { t: SHRIEK, at: SHRIEKER_TOP, kind: 'boom', strength: 2.0 }, // 第四声：尖啸体上一圈扭曲、震屏
+  // 第四声：尖啸体上一圈扭曲、震屏，亮边看得见的冲击环跑到 8 格（复看乙 S2：原来只有扭曲，看不出冲击）
+  { t: SHRIEK, at: SHRIEKER_TOP, kind: 'boom', strength: 2.0, look: { ring: { radius: 8, rim: 0.4 } } },
   { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1] }, // 地面一震
   { t: CRACK, at: crackAt, kind: 'land', strength: 0.9, dir: [0, 0, -1] },
   { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.1, dir: [0, 0, -1] }, // 地又一震
 ];
 
-// 环境交互：黄叛跳下垛柱（七格高）落地，地裂时两人往后退半步各踩一步，地又一震再各退一步
+// 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声，复看乙 S2：原来地上不起尘），黄叛跳下垛柱（七格高）落地，
+//   地裂时两人往后退半步各踩一步，地又一震再各退一步
+const SHRIEKER_FOOT: V3 = [SHRIEKER_TOP[0], SHRIEKER_TOP[1], b6.standoff.liu[2]];
 const env: EnvDef[] = [
+  { kind: 'gust', t: SHRIEK, at: SHRIEKER_FOOT, dir: flat(sub3(PIN_STOP, SHRIEKER_FOOT)), strength: 1.8, seed: 736 },
   { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
   { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
   { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(handoffB2.liuXinzhong, LIU0)) }], by: '人', seed: 733 },
@@ -347,8 +351,9 @@ const shots: ShotDef[] = [
   // 钉：镜头贴在箭的右边跟着飞过去（箭一直在画面左中），到感测体跟前一刹停住、钉进去停 2 帧；停在感测体、尖啸体、刘心忠的脚同框的地方，
   //   贴着尖啸体再看半秒：第四声的环从画面里冒出来
   { name: '钉', t0: PARRY + KNOCK_TAIL, t1: HOLD_END, cam: pinCam },
-  // 第四声：从贴地那一框往后往上拉成全场，最大的声波环，黑下来，地面一震
-  { name: '第四声', t0: HOLD_END, t1: 3.3, cam: dollyShot(HOLD_END, 3.3, PIN_HOLD_CAM, { pos: g(-864.0, -44.6, 226.6), tgt: g(-868.6, -49.0, 217.6), lens: 18 }) },
+  // 第四声：从贴地那一框往后往上退两格，最大的声波环（最上面那圈占画宽三成多）、尖啸体脚下一圈尘浪，黑下来，地面一震；
+  //   尖啸体在画左、刘心忠在中间偏右，黄叛从画右跳下垛柱（复看乙 S2：原来拉成全场，环只剩画宽一成）
+  { name: '第四声', t0: HOLD_END, t1: 3.3, cam: dollyShot(HOLD_END, 3.3, PIN_HOLD_CAM, { pos: g(-866.5, -48.2, 224.8), tgt: g(-867.2, -48.6, 218.2), lens: 18 }) },
   // 收刀：他腰间近景，甩刀、刀归鞘「咔」
   { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-872.0, -49.2, 216.0), tgt: up(LI0, 0.95), lens: 26 }, { pos: g(-872.1, -49.2, 215.9), tgt: up(LI0, 0.9), lens: 28 }) },
   // 地裂：东南边高处往下看（和 7-监守者钻出 头一镜同在两人连线的东南侧，不越轴：刘心忠在画左、黄叛在画右；四格多高，[-863, -51, 218] 那块羊毛落在两人脚下面，不挡人），
@@ -371,8 +376,8 @@ export const beat: Beat = {
   stops,
   hits,
   pulses: vib.pulses,
-  // 第四声：全场最大的一声（看片乙：原版环最大 0.85 格，拉成全场只剩几十像素）
-  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 4, ringRise: 1.6 })),
+  // 第四声：全场最大的一声（看片乙：原版环最大 0.85 格，拉成全场只剩几十像素；复看乙 S2：放大了还是半透明不发光，暗场里看不出），环发光
+  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 4, ringRise: 1.6, ringGlow: 1.8 })),
   wool: woolPlaced,
   // 幽匿碎屑不受光，原版 0.6 的颜色在暗场里近乎纯黑方片（看片乙），这里提亮
   crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK, shade: 1.5 }],
