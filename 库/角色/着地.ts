@@ -90,6 +90,18 @@ export const aimDirection = (pose: FigurePose, angle: number, side: number): V =
 };
 
 /**
+ * 手里拿着的东西（按 骨架.tsx bladeInHand 摆成 angle、side 的方向）上一点在世界里的位置（格）：local 是握持点坐标系里的像素坐标，东西沿本地 +Z。
+ * bladeInHand 把扭腰、肩、肘的转动都倒回去了，所以东西在身体坐标里的朝向就是 Rx(angle)·Ry(side)，再跟着身子竖向压缩、前倾、转身；
+ * 同 handMatrix × bladeInHand（刀位.test.ts 逐点比过）。拿刀根、刀尖用 库/特效/拔刀剑剑技/刀位.ts 的 bladePoints
+ */
+export const heldPointAt = (pose: FigurePose, aim: { angle: number; side: number }, local: V, height = 1.875, hand: 'handR' | 'handL' = 'handR'): V => {
+  const grip = pointAt(pose, hand, height);
+  const k = height / 32;
+  const [x, y, z] = rotZ(pose.yaw ?? 0, tilt(pose, rotX(aim.angle, rotY(aim.side, local))));
+  return [grip[0] + x * k, grip[1] + y * k, grip[2] + z * k];
+};
+
+/**
  * 让身子最低的一处贴在 groundZ 上：返回 ground 0、loc 的 z 改好了的姿势（髋离地 = 最低点的深度）。滚翻、躺、跪、撑地、爬起来用；
  * height 是身高（格），换算像素。floorPx：髋最低压到离地多少像素（不让髋穿进地里，默认 2 = 身子半厚）
  */
