@@ -4,8 +4,9 @@
 // - 箭路（起-核对 逐米量过）大部分离城里的房顶十几米高，只有放箭后 0.27 秒掠过第五根石柱顶（0.8 米），所以「掠过屋顶」挪到「城的大远景」前面。
 // - 兵营上头没有屋顶（屋子没顶），往上 12～15 米是一大块从洞顶垂下来的岩体：箭挑上去扎进它的底面（离屋里感测体 17 格，原版听不见）。
 //   「连穿两层屋顶」这里做不出来；40 米处的真洞顶在方块格外，碎不了。
-// - 磕箭停 6 帧、撞墙停 3 帧（剧本）。第二声：撞墙崩掉的格 2 刻到墙脚感测体 (−746, −51, 219)、再 3 刻到尖啸体 (−747, −51, 222)，撞后 0.25 秒就叫；
-//   落在故事秒 23.8（剧本「尖啸时刻」约 23.5；离第一声 14 秒、离第三声 15 秒，都过了 10 秒冷却）。
+// - 磕箭停 6 帧、撞墙停 3 帧（剧本）。第二声照原版的刻（起-振动.ts）：撞上以前 0.21 秒那一脚离墙脚感测体 (−746, −51, 219) 6.7 格，6 刻后它亮，
+//   再 3 刻 3 格外的尖啸体 (−747, −51, 222) 叫，撞上以后 0.24 秒；落在故事秒 23.7（剧本「尖啸时刻」约 23.5；离第一声 14 秒、离第三声 15 秒，都过了 10 秒冷却）。
+//   第一声的冷却 19.65 就过了：刘心忠头一跳那一炮（21.3）炸在走廊北头贴西墙的地方，炸坑离走廊里、城心东边的感测体都在 8 格外，不抢第二声。
 // - 两个追兵从起跳往后的路线在 追逐.ts（6-破墙追击 接着用），这里的动作秒就是追逐的钟。李樱、黄叛的动作是 动作/ 的招式和跑跳，见各处注释。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
@@ -24,11 +25,12 @@ import { storyAt } from '../时钟.ts';
 import { wallFeet } from './01-古城无声.ts';
 import { fanSpinStart, hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
 import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, chaseBreaks, chaseEnv, chaseHits, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
+import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
 import { firstShot } from './风矢.ts';
 import type { ArrowState, Beat, BlockPos, EnvDef, HuangPanState, LiuState, LiYingState } from './类型.ts';
 import { hold, leap, sprint, styled, track } from './起-走位.ts';
 import { moverPose } from './起-姿势.ts';
+import { shriekAfter } from './起-振动.ts';
 
 const key = '6-风矢借道';
 const liFeet = wallFeet;
@@ -201,8 +203,14 @@ const wallShrieker: BlockPos = [-747, -51, 222];
 const wallHit = chaseHits.find((h) => h.kind === 'wall')!;
 /** 墙西面炸开、他从洞里冲出来那一刻（撞上东面以后，开路胶囊碎到 x −746 那一层）：「冲」一镜拍他撞上、停 3 帧、扎进墙里，切到墙西边正赶上西面炸开 */
 const WALL_OUT = 0.07;
-const sensorOn = wallHit.t + Math.floor(dist3(wallHit.at, cellMid(wallSensor))) / 20;
-const shriekT = sensorOn + Math.floor(dist3(cellMid(wallSensor), cellMid(wallShrieker))) / 20;
+// 墙根那两级台阶 (−743, −50, 220)、(−743, −50, 221) 在撞线边上半格（开路胶囊边上按格抖，它们留下来），冲到墙跟前那两步一脚一个踩碎
+const stepBreaks = ([220, 221] as const).map((z, i) => ({ t: wallHit.t - 0.07, kind: 'sphere' as const, center: cellMid([-743, -50, z]), radius: 0.5, seed: 34 + 100 * i, smoke: 0.2, maxDebris: 2 }));
+// 追逐.ts 按原版算的一路感测体（这两级台阶踩碎时墙脚那几只已经收下前一脚了，不另算）
+const pulses = chasePulses.filter((p) => p.t < A3END);
+const second = shriekAfter(pulses, wallShrieker);
+if (second.by.sensor.join() !== wallSensor.join()) throw new Error(`6-风矢借道：第二声该由墙脚感测体 ${wallSensor.join(',')} 引，现在是 ${second.by.sensor.join(',')}`);
+const sensorOn = second.by.t;
+const shriekT = second.t;
 export const times = { release, hitT, ceilingT, cutT0: cutMove.t0, sheathe: sheatheMove.t0, click, leapOff: leapOff.t0, liGone: LI_GONE, hpJump: hpTimes.jump, hpLand: hpTimes.plazaLand, wall: wallHit.t, sensorOn, shriekT };
 
 // ---------- 镜头 ----------
@@ -221,8 +229,8 @@ const shot = {
   takeoff: [leapOff.t0 + 0.25, 5.05],
   dive: [5.05, 5.95],
   run: [5.95, wallHit.t + WALL_OUT],
-  wall: [wallHit.t + WALL_OUT, sensorOn],
-  shriek: [sensorOn, 99],
+  wall: [wallHit.t + WALL_OUT, shriekT],
+  shriek: [shriekT, 99],
 } as const;
 
 export const beat: Beat = {
@@ -287,13 +295,14 @@ export const beat: Beat = {
       const posN: V3 = [Math.max(G4(-741.6, 0, 0)[0], pos[0]), Math.min(G4(0, 0, 210.45)[1], p[1] + 2.0), pos[2]];
       return { pos: posN, tgt: add3(p, add3(scale3(fwd, -0.8), [0, 0, 1.0])), lens: 20 };
     } },
-    // 墙内：墙西边贴地迎着他，墙炸开、碎砖朝镜头喷，停 3 帧，他从洞里冲出来、从镜头南边跃过墙外的沟
+    // 墙内：墙西边贴地迎着他，墙炸开、碎砖朝镜头喷，他从洞里冲出来、从镜头南边跃过墙外的沟；画左下墙脚感测体的触须亮、振动飞进尖啸体（3 刻）
     { name: '墙内', t0: shot.wall[0], t1: shot.wall[1], cam: () => ({ pos: G4(-751.8, -49.3, 222.4), tgt: G4(-745.5, -49.1, 222.5), lens: 20 }) },
-    // 第二声：墙脚感测体触须一亮，振动飞到尖啸体，尖啸、声波环往上冒，压暗；黄叛从前景跃上石柱台冲向第一根石柱
+    // 第二声：切在叫上，声波环往上冒、压暗，墙脚几只感测体的触须亮着；黄叛从前景跃上石柱台冲向第一根石柱。
+    //   机位在沟里感测体 (−751, −51, 216) 东边 0.2 米（原来压在它头上，撞墙碎渣把它也震亮以后，触须的亮块糊住半个画面）
     // 黑暗、地底那一声回应都从尖啸推出来（叫完 4.5 秒），不另记
     { name: '第二声', t0: shot.shriek[0], t1: shot.shriek[1], cam: (t) => {
-      const k = smoothstep01(win(t, sensorOn, A3END));
-      return { pos: G4(-750.6, -50.3, 216.4), tgt: lerpV(G4(-746.2, -50.2, 219.8), G4(-748.6, -49.6, 222.6), k) as V3, lens: 18 };
+      const k = smoothstep01(win(t, shriekT, A3END));
+      return { pos: G4(-749.8, -50.3, 216.8), tgt: lerpV(G4(-746.2, -50.2, 219.8), G4(-748.6, -49.6, 222.6), k) as V3, lens: 18 };
     } },
   ],
   stops: [{ t: hitT, hold: PARRY_HOLD }, { t: wallHit.t, hold: WALL_HOLD }],
@@ -311,12 +320,11 @@ export const beat: Beat = {
     // 箭扎进垂岩：一团碎石往下落
     { t: ceilingT, kind: 'sphere', center: add3(ceilingHit, scale3(deflectDir, -0.6)), radius: 1.1, push: [0, 0, -1], seed: 33, smoke: 0.5, maxDebris: 12 },
     ...chaseBreaks.filter((b) => b.t < A3END),
-    // 墙根那两级台阶 (−743, −50, 220)、(−743, −50, 221) 在撞线边上半格（开路胶囊边上按格抖，它们留下来），冲到墙跟前那两步一脚一个踩碎
-    ...([220, 221] as const).map((z, i) => ({ t: wallHit.t - 0.07, kind: 'sphere' as const, center: cellMid([-743, -50, z]), radius: 0.5, seed: 34 + 100 * i, smoke: 0.2, maxDebris: 2 })),
+    ...stepBreaks,
   ],
   // 居合上撩那一刀的斩击弧（亮度 1），三点取同一把刀的刀尖（见上）
   swordArts: [{ kind: 'arc', arc: arcFromPoints(hitT - f(2), arcTips[0], arcTips[1], arcTips[2], { radiusScale: 1.3, minRadius: 1.4, sweepSec: f(3), intensity: 1, seed: 35 }) }],
-  pulses: [{ t: sensorOn, sensor: wallSensor, source: wallHit.at }],
+  pulses,
   // 环境交互：撞穿广场西墙、落广场（碎渣一圈、尘浪、放射裂纹），疾跑每步压一个浅坑；箭扎进垂岩
   env: [
     ...chaseEnv.filter((e) => e.t < A3END),
