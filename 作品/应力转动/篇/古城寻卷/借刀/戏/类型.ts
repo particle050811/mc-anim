@@ -6,6 +6,10 @@ import type { BlockPos } from '../../../../地点/古城4x/布局/换算.ts';
 import type { SegKey } from '../时钟.ts';
 import type { BladeAim } from '../动作/姿势库.ts';
 import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
+import type { KnockbackPath } from '@库/特效/受击位移.ts';
+import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
+import type { WardenLayer } from '@库/生物/监守者骨架.ts';
+import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -41,6 +45,9 @@ export type WardenState = {
   lean?: number;
   heartbeatTicks?: number;
   hidden?: boolean;
+  /** 叠在原版动画上的姿势层（库/生物/监守者招式.ts 那些新动作给的）、原版动画放大几倍；动作帧用 监守者帧.ts 的 wardenStateOf 换过来 */
+  layer?: WardenLayer;
+  animGain?: WardenVanillaGain;
 };
 /** yaw 是实体朝向（同 监守者.tsx 的 entityYaw，= 面朝的 yaw + 180：恼鬼模型面朝 −Y） */
 export type VexState = { p: V3; yaw: number; charging: boolean; secSinceDeath?: number; hurt?: number; headPitch?: number };
@@ -51,9 +58,26 @@ export type ShieldState = { at: V3; dir: V3; sec: number; fade: number };
 /** 一个镜头：段内 [t0, t1) 秒，机位是段内秒的函数 */
 export type ShotDef = { name: string; t0: number; t1: number; cam: (t: number) => Cam };
 
-/** 打中：接触点、强度（0.3 轻击～3 爆炸、音爆）、冲击方向（震屏往哪边推）；种类给声音和火花挑样子 */
-export type HitKind = 'parry' | 'slash' | 'kick' | 'punch' | 'shield' | 'wall' | 'explosion' | 'hammer' | 'boom' | 'land';
-export type HitEvent = { t: number; at: V3; kind: HitKind; strength: number; dir?: V3 };
+/** 打中：接触点、强度（轻 0.3～0.7、中 0.8～1.4、重 1.5～2.4、终结 ≥ 2.5，档见 打击.ts）、冲击方向（震屏往哪边推）；种类给声音和打中的样子挑（库/特效/打中计划.ts、交锋.ts）。
+ *  slash 刀砍、kick/punch 拳脚（打在监守者身上自动换幽匿青）、parry 刀磕箭、clash 刀对爪/拳（两边硬碰）、cleave 刀劈炮弹、impale 箭扎进监守者、
+ *  shield 打护盾一下（要裂要碎记 shieldHits，别再记成这个）、wall/land/hammer 砸地撞墙、explosion 爆炸、boom 音爆打到 */
+export type HitKind = 'parry' | 'slash' | 'kick' | 'punch' | 'clash' | 'cleave' | 'impale' | 'shield' | 'wall' | 'explosion' | 'hammer' | 'boom' | 'land';
+export type HitEvent = {
+  t: number;
+  at: V3;
+  kind: HitKind;
+  strength: number;
+  dir?: V3;
+  /** parry：刀根、刀尖（场景坐标）和箭飞来的速度（格/秒）都给了，火花沿刀刃一溜、箭打着转弹飞（弹飞的箭画面画，戏里的 arrows 画到接触那一刻为止）；deflect 弹飞的方向，不给按刀面反射 */
+  blade?: { root: V3; tip: V3 };
+  arrowVel?: V3;
+  deflect?: V3;
+  /** clash：两边推开的方向（A 往 push，B 往反方向；推开的位移戏里自己做，可用 交锋.ts 的 clashPushAt），不给用 dir */
+  push?: V3;
+  /** cleave：刀扫过去的方向（不给用 dir）、切面法线（不给取扫向和竖直的叉乘） */
+  sweep?: V3;
+  cutNormal?: V3;
+};
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
@@ -75,8 +99,25 @@ export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: 
 export type WarpDef = { t: number; feet: V3; look: V3; seed: number };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
 export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
-/** 黄叛弓前的鼓风机虚影（画面换成 弓前风扇.tsx 的 BowWindFan）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个） */
-export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number };
+/** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
+ *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘 */
+export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number };
+/** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎）。
+ *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
+export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean };
+/** 一轮追踪迫击炮（库/特效/追踪弹道.ts 的 homingVolley / flyHoming 算好的弹道，劈开的给 cutShell）：时刻是段内动作秒，炮弹按动作秒飞。
+ *  炸开那一下戏里另记成 kind: 'explosion' 的打中（homingMortarBlasts 给位置、时刻），爆炸的火光、烟、碎块走打中那条线（按故事秒，打击停顿里照炸） */
+export type HomingVolleyDef = { paths: readonly HomingPath[]; cuts?: readonly (CutShell | undefined)[] };
+/** 挨打飞出去的一路（库/特效/受击位移.ts 的 knockbackPath，时刻是段内动作秒）：画面按它画落地滑行的火星、扬尘、地上的擦痕；人在哪由戏自己按 path.at 摆 */
+export type KnockbackDef = { path: KnockbackPath; seed: number };
+/** 环境交互（库/特效/环境交互计划.ts）：碎格的坑、洞、飞溅并进全场那份崩碎计划，烟尘、裂纹贴花、扭曲、震屏画面接（环境.ts）。时刻是段内动作秒（steps 每一步各给），坐标场景坐标。
+ *  landing 重落地（strength 1 ≈ 几格高跳下来、2 ≈ 十几格砸下来；crater 再炸掉脚下一两格）；steps 疾跑踩地（每一步脚底、跑的方向；strong 强者每步压个带细裂纹的浅坑）；
+ *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
+export type EnvDef =
+  | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
+  | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; seed: number }
+  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number }
+  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
@@ -96,6 +137,10 @@ export type Beat = {
   arrows?: (t: number) => ArrowState[];
   mortars?: (t: number) => MortarState[];
   shield?: (t: number) => ShieldState | undefined;
+  shieldHits?: readonly ShieldHitDef[];
+  homingMortars?: readonly HomingVolleyDef[];
+  knockbacks?: readonly KnockbackDef[];
+  env?: readonly EnvDef[];
   shots: readonly ShotDef[];
   stops?: readonly HitStop[];
   hits?: readonly HitEvent[];

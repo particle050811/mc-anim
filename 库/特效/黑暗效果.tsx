@@ -12,6 +12,8 @@
 // 这里的做法：纯函数 `darkness()` 按上面算出每一刻的数值；组件 `<DarknessEffect>` 放进 `<ThreeCanvas>`：
 //   1. 设 scene.fog（three 的 Fog 也是 smoothstep(近, 远, 深度)，同游戏 linear_fog；只是 three 按视深、游戏按到镜头的直线距离）；
 //   2. 亮度用一张盖满画面的黑色半透明片：混合在 sRGB 输出上，画面 × 亮度系数，等于游戏在 sRGB 数值上乘亮度图。和游戏不同：这张片把背景和雾也压暗了（游戏不压天空和雾色）；古城在地下，影响很小。
+// 古城打斗（第三版）不用那张片，改成调灯（`darknessLighting`）：基础夜视灯跟着脉动一压一放，爆炸、刀光、音爆的动态光（动态光.tsx）不跟着压，
+//   压暗的那两秒里特效的光才照得出来（用户 12-02 要光特效、照亮周围）；那时 <DarknessEffect overlay={false}> 只管雾。最暗压到画面四成（灯乘 0.4）。
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
@@ -94,18 +96,33 @@ export const darkness = (secSinceStart: number, durationSec = darknessParams.dur
 
 export const shriekToDarknessSec = darknessParams.shriekToDarknessTicks / 20;
 
+/** 黑暗效果做成调灯（见文件头）：light 给夜视灯的亮度倍数（GuchengLight 的 brightness，方块自发光一起乘，线性），pulse 0～1 是这一刻压得多深
+ *  （照游戏 80 刻一个周期、余弦为正的半周期压暗，乘 factor 的渐入渐出）；floor 是最暗那一下画面亮度剩几成，默认 0.4（压到四成还看得清人），
+ *  灯按 1 − (1 − floor) × pulse 乘：实测（核对-爆炸环境 同机位两镜）画面亮度大致跟这个倍数成正比（色调映射的低段），按 ^2.2 换算会压到一成多；
+ *  雾照 darkness() 收近，只是默认只收到 48 格（镜头不是吃了黑暗的玩家，游戏的 15 格会把整个场子吞掉；要照游戏传 minFogDist: 15）。 */
+export const darknessLighting = (secSinceStart: number, durationSec?: number, opt: DarknessOptions & { floor?: number } = {}) => {
+  const base = darkness(secSinceStart, durationSec, { minFogDist: 48, ...opt });
+  if (!base.active) return { ...base, pulse: 0, light: 1 };
+  const t = secSinceStart * 20;
+  const phase = opt.phaseTick ?? darknessParams.defaultPhaseTick;
+  const pulse = clamp01(Math.max(0, Math.cos((phase + t) * darknessParams.pulseRadPerTick)) * base.factor * (opt.intensity ?? 1));
+  const floor = opt.floor ?? 0.4;
+  return { ...base, pulse, light: 1 - (1 - floor) * pulse };
+};
+
 const OVERLAY_VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const OVERLAY_FRAG = 'uniform float dim; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, dim); }';
 
 // 放进 <ThreeCanvas> 里：按 darkness() 设雾、压暗画面。秒：效果开始后的秒数；雾色：平时的雾色（场景原来的雾 / 背景色）；
 // 没有黑暗时（秒 < 0 或 ≥ 时长）用平时的雾（正常雾近、正常雾远、雾色）。
 // 背景：把 scene.background 也设成当前雾色（游戏的清屏色就是雾色；画面里看得到背景时打开，否则远处的雾和背景之间会有一道线）。
-// 卸载时把 scene.fog、scene.background 还原
-export const DarknessEffect: React.FC<{ sec: number; durationSec?: number; fogColor?: string; fogBackground?: boolean } & DarknessOptions> = ({
+// 卸载时把 scene.fog、scene.background 还原。overlay={false}：不盖那张压暗的片，只管雾（亮度改由调灯，见 darknessLighting）
+export const DarknessEffect: React.FC<{ sec: number; durationSec?: number; fogColor?: string; fogBackground?: boolean; overlay?: boolean } & DarknessOptions> = ({
   sec: sec,
   durationSec,
   fogColor: fogColor = '#000000',
   fogBackground = false,
+  overlay: withOverlay = true,
   ...opt
 }) => {
   const scene = useThree((s) => s.scene);
@@ -142,5 +159,5 @@ export const DarknessEffect: React.FC<{ sec: number; durationSec?: number; fogCo
     return overlayMesh;
   }, []);
   (overlay.material as THREE.ShaderMaterial).uniforms.dim.value = 1 - Math.min(1, d.brightnessFactor);
-  return d.brightnessFactor < 0.999 ? <primitive object={overlay} /> : null;
+  return withOverlay && d.brightnessFactor < 0.999 ? <primitive object={overlay} /> : null;
 };
