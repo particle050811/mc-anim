@@ -119,7 +119,12 @@ const boom = wardenSonicBoom({ from: turnHp.end, target: hpChestAtFire, startSec
 const topMid = lerpV(endB3.hp, endB3.liu, 0.5) as V3;
 const listenTop = wardenListen({ from: boom.end, startSec: boom.t1 - 0.15, source: topMid, sec: SEC - boom.t1 + 0.3 });
 export const wardenMove = wardenChain([roar10, leap, mortarHit, turnLiu, charge, punch, hopBack, listenLiu, arrowHitStagger, turnHp, boom, listenTop], 0.1);
-export const wardenAt = (a: number): WardenState => wardenFrameState(wardenMove, a, 10);
+// 挨炮：每一发打中都从那一刻起变红 0.5 秒（原版 hurtTime 10 刻），不跟着招式链走（第一发的受击演 0.09 秒就被转身接走，后两发没变红，看片丙 M3）
+const mortarHurt = (a: number) => MORTAR_HITS.some((h) => a >= h && a < h + 0.5);
+export const wardenAt = (a: number): WardenState => {
+  const s = wardenFrameState(wardenMove, a, 10);
+  return mortarHurt(a) ? { ...s, hurt: 1 } : s;
+};
 const wardenPos = (a: number): V3 => wardenMove.at(a).p;
 
 const tBase = {
@@ -130,7 +135,8 @@ const tBase = {
   // 冲撞胶囊（下面 chargeBreaks，比脚前 2.5 米）走到断墙最西那截才碎：镜头切到正面要等它碎了
   ruinCut: timeAtDist(charge, alongToX(-860) - 2.5),
   punch: strikeEv.sec,
-  shatter: strikeEv.sec,
+  // 拳面贴上盾那一下定住（打击停顿），裂纹在定格里爬满整面；停完那一下才整面碎、刘心忠才飞（动作秒晚一毫秒，画面上晚一整个停顿）
+  shatter: strikeEv.sec + 0.001,
 };
 // 刘心忠被打飞：沿出拳方向（离巷口 s 米）先飞、落在亭子高台上滑、从南边掉下来滑到 LS。s 随时间按 1 − (1 − x)^2.2 衰减，起速 32 米/秒
 const KB_END = 19.8;
@@ -148,7 +154,7 @@ const t = {
 const stops: HitStop[] = [
   { t: t.slam, hold: 10 / 60 },
   { t: t.ruin, hold: 6 / 60 },
-  { t: t.shatter, hold: 16 / 60 },
+  { t: t.punch, hold: 16 / 60 },
   { t: t.liuPillar, hold: 6 / 60 },
   { t: t.blast, hold: 6 / 60 },
   { t: t.fire, hold: 10 / 60 },
@@ -159,11 +165,13 @@ const F = flat(sub3(slamEv.p, landEv.p));
 /** 坑心（拳头前 0.86：坑的后沿到不了它脚下） */
 const CRATER = add3(slamEv.p, scale3(F, 0.86));
 const env: EnvDef[] = [
-  { kind: 'landing', t: takeoffEv.sec, at: takeoffEv.p, strength: 0.8, seed: 2001 },
+  // 蹬地：十格多高的一跳，蹬起一圈尘（原来 0.8 只起一点，看片丙 M7）
+  { kind: 'landing', t: takeoffEv.sec, at: takeoffEv.p, strength: 1.5, seed: 2001 },
   { kind: 'landing', t: landEv.sec, at: landEv.p, strength: 2, seed: 2002 },
   { kind: 'smash', t: slamEv.sec, at: CRATER, radius: 3.5, strength: 1.25, seed: 2003 },
   ...wardenStepsEnv(charge, 2004),
-  ...charge.events.flatMap((e): EnvDef[] => (e.kind === 'ram' ? [{ kind: 'wall', t: e.sec, at: e.p, normal: scale3(e.dir, -1), velocity: scale3(e.dir, 18), width: 1.6, height: 2.2, penetrate: true, depth: 1.2, seed: 2005 }] : [])),
+  // 撞断墙：这截断墙整截被下面 1014 那个碎球炸掉，墙上的裂纹没处贴（原来一大丛裂纹浮在半空、伸到墙顶以上的黑天里，看片丙 M5）
+  ...charge.events.flatMap((e): EnvDef[] => (e.kind === 'ram' ? [{ kind: 'wall', t: e.sec, at: e.p, normal: scale3(e.dir, -1), velocity: scale3(e.dir, 18), width: 1.6, height: 2.2, penetrate: true, depth: 1.2, seed: 2005, clip: () => false }] : [])),
 ];
 
 // ---------- 黄叛：往东窜 → 刹住回头 → 贴地扑开、滑 → 撑起来蹲着搭箭 → 绕到北墙根往西窜 → 跳上墙沿 → 连射 → 僵 → 被崩上墙顶 ----------
@@ -432,10 +440,11 @@ const chargeRoute = { from: onFloor(charge.at(cruise0).p), to: onFloor(charge.at
 const kbRoute = (s0: number, s1: number, radius: number, height: number) => ({ from: kbAt(s0), to: kbAt(s1), t0: kbTimeAt(s0), t1: kbTimeAt(s1), radius, height });
 const ramEv = evOf(charge, 'ram');
 const hits: HitEvent[] = [
-  // 跳砸：双拳砸地那一下（强度按档，打击.ts：重；终结留给一拳碎盾，那一下记在 shieldHits）。坑、裂纹、尘浪在 env 的 smash
-  { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1] },
-  // 三发炮的爆炸（自带炸坑：炸在它背上 1.6 格高，坑够不着地）
-  ...mortarBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2 })),
+  // 跳砸：双拳砸地那一下（强度按档，打击.ts：重；终结留给一拳碎盾，那一下记在 shieldHits）。坑、裂纹、尘浪在 env 的 smash。
+  // 灯照得远、褪得慢（重档 12 格、0.14 秒，砸下去四周只亮一点，看片丙 L2）
+  { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { light: { distance: 20, decaySec: 0.3 } } },
+  // 三发炮的爆炸（自带炸坑：炸在它背上 1.6 格高，坑够不着地）。半空里炸在背上，不出贴地的尘柱、黑烟、尘浪（原来三团粉褐烟盖满画面，它几乎没晃、转身、起步冲都看不清，看片丙 M4）
+  ...mortarBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2, look: { smoke: false } })),
   { t: ramEv.sec, at: ramEv.p, kind: 'wall', strength: 1.4, dir: ramEv.dir },
   { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 1.2, dir: PUNCH_DIR },
   { t: t.liuLand, at: add3(kbAt(KB_LAND), [0, 0, 0.3]), kind: 'land', strength: 1.0 },
@@ -451,8 +460,9 @@ const hits: HitEvent[] = [
 const breaks: BreakDef[] = [
   // 落地右脚正踩在 (−853, −51, 219) 那只感测体上：一脚踩碎
   { t: landEv.sec, kind: 'sphere', center: G4(-852.5, -50.5, 219.5), radius: 0.55, seed: 1001, maxDebris: 10 },
-  // 肩头撞上断墙那一下整截崩开（断墙 x −861～−859、z 221～222、两格高；冲撞胶囊擦着它西南角过去，碎不干净）
-  { t: ramEv.sec, kind: 'sphere', center: G4(-860.0, -50.5, 221.6), radius: 1.7, seed: 1014, maxDebris: 30 },
+  // 肩头撞上断墙那一下整截崩开（断墙 x −861～−859、z 221～222、两格高；冲撞胶囊擦着它西南角过去，碎不干净）。
+  // 碎渣、初速度压小：冲那一镜在冲撞线南边，这一球原来一百五十来块碎渣朝四面 22 格/秒崩，连同两条胶囊的把它整个埋掉（看片丙 S3）
+  { t: ramEv.sec, kind: 'sphere', center: G4(-860.0, -50.5, 221.6), radius: 1.7, seed: 1014, maxDebris: 30, chips: 30, fling: { push: 14, spread: 4, lift: 6 }, shatter: 18 },
   // 一路撞过去：断墙、脚下凸起的幽匿块、它跟前那只催发体（肩撞时上身压低、往前探，胶囊多提前 0.04 秒）
   chargeBreaks({ ...chargeRoute, radius: 1.25, height: 3.4 }, { seed: 1002, maxDebris: 40, leadSec: 0.06 }),
   chargeBreaks({ ...chargeRoute, radius: 1.9, height: 1.6 }, { seed: 1012, maxDebris: 24, leadSec: 0.04 }),
@@ -472,6 +482,21 @@ const southOf = (d: V3): V3 => {
   return s[1] < 0 ? s : scale3(s, -1);
 };
 const chargeSide = southOf(chargeDir);
+// 起跳 → 砸：它冲出起跳那一镜的画顶（离地 6 米多）就切
+const LEAP_CUT = 0.5;
+// 挨炮 → 冲 → 拳 两个切点：冲那一镜从它全速冲向断墙起（撞墙在里面），撞穿断墙 0.2 秒、离刹住还有 6.6 米时切进拳那一镜（打中前约 0.6 秒，它从画右冲进来）。
+// 再往后它埋在撞碎的砖块和碎渣里
+const CHARGE_CUT = 3.0;
+const PUNCH_CUT = 3.45;
+// 拳那一镜：从盾正面（朝刘心忠那面）的法线往东南转 62°，离盾 d 米、离地 h 米；看点是盾心往它胸口挪四成半。
+// 转 48° 时它整个在盾后面（盾宽 2.4 米、高 2.6 米，比它的身子宽），隔着蓝光只剩一团黑；62° 它从盾右边露出来，盾面还斜着看得见
+const shieldFront = flat(scale3(shieldDir, -1));
+const rotZ = (v: V3, deg: number): V3 => {
+  const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180);
+  return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, 0];
+};
+const fistCam = (d: number, h: number) => add3(add3(shieldAtP, scale3(rotZ(shieldFront, 62), d)), [0, 0, h - 1.45]);
+const fistTgt = lerpV(shieldAtP, up(P1, 1.7), 0.45) as V3;
 const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0]; // 音爆线的东侧
 
@@ -484,8 +509,12 @@ export const beat: Beat = {
   arrows: arrowsAt,
   homingMortars: [{ paths: volley }],
   shield: shieldAt,
-  // 一拳打在盾上：全场的终结那一下（黑白反色帧、屏幕裂纹），整面碎成发光碎片（库/特效/护盾裂纹.ts）
-  shieldHits: [{ t: t.shatter, at: shieldAtP, kind: 'fist', dir: PUNCH_DIR, strength: 2.8, shatter: true }],
+  // 一拳打在盾上：全场的终结那一下（库/特效/护盾裂纹.ts）。拳面贴上去：重档闪光、裂纹从拳心爬满整面、屏幕裂纹（定格那 16 帧里爬）；
+  // 停完那一下整面碎：终结档（反色帧三帧、一翻；看片乙嫌磕箭六帧黑白频闪），切成两百来块、飞得快、沿边发光，朝镜头崩（看片丙 S2：原来封顶在重档，没反色没裂屏，碎片几片）
+  shieldHits: [
+    { t: t.punch, at: shieldAtP, kind: 'fist', dir: PUNCH_DIR, strength: 2.0, shatter: false, look: { uncapped: true, cracks: true, cracksSec: 0.45 } },
+    { t: t.shatter, at: shieldAtP, kind: 'fist', dir: PUNCH_DIR, strength: 2.8, shatter: true, look: { uncapped: true, cracks: false, invertFrames: ['invert', 'threshold', 'threshold'] }, shards: { fine: 2.2, speed: 1.6, glow: 1 } },
+  ],
   stops,
   hits,
   breaks,
@@ -498,26 +527,33 @@ export const beat: Beat = {
   // 挨炮那一晃，右臂甩进 6-拆恼鬼 铺在它身边的那块羊毛，撞碎（强者不绕方块，直接撞碎，用户 12-01）；第 212 帧碰上
   woolGone: [{ t: actionTime((212 - 0.5) / 60, stops), cell: [-859, -51, 218] }],
   shots: [
-    // 起跳：东南边稍高处（断墙南边），它蹲身一跳十格多追着往东窜的黄叛（北墙当背景），镜头跟着往东摇、往上抬到它跳到最高
-    { name: '起跳', t0: 0, t1: 0.9, cam: (a) => {
-      const k = smoothstep01(win(a, 0.2, 0.8));
-      return { pos: G4(-857.0, -46.2, 225.0), tgt: up(lerpV(wardenPos(a), hpMove.at(a), 0.3 * (1 - k)) as V3, 1.6 + 0.6 * k), lens: 15 };
+    // 起跳：它西边 6 米贴地（离地 1.4 米），顺着北墙往东看（墙和墙上的灯在画左）：黄叛从它身边往东窜，它蹲身一蹬、蹬起一圈尘追上去，
+    // 镜头只抬到 3 米高，它冲出画顶就切（原来机位在东南 9 米高处，它小，跳到最高是贴着暗青洞顶的一个黑剪影，看片丙 M7）。
+    // 南边机位一往东摇，断墙（−861～−859, 221～222）就是画右半边一整块黑
+    { name: '起跳', t0: 0, t1: LEAP_CUT, cam: (a) => {
+      const w = wardenPos(a), hp = hpMove.at(a);
+      const k = smoothstep01(win(a, 0.3, 0.7));
+      return { pos: G4(-869.5, -49.6, 217.6), tgt: [lerp(w[0], hp[0], 0.2 + 0.3 * k), lerp(w[1], hp[1], 0.2 + 0.3 * k), Math.min(w[2] + 1.5, takeoffEv.p[2] + 1.5 + 1.5 * k)], lens: 18 };
     } },
-    // 砸：落点西南贴地广角，镜头从上往下压，它从画面上头砸下来：坑、冲击环、碎块、尘浪；黄叛往画右扑出去
-    { name: '砸', t0: 0.9, t1: 1.8, cam: (a) => {
-      const k = smoothstep01(win(a, 0.9, t.slam + 0.04));
-      return { pos: G4(-857.0, -50.4, 223.5), tgt: lerpV(up(S1, 6.5), up(lerpV(S1, CRATER, 0.4) as V3, 1.3), k) as V3, lens: 16 };
+    // 砸：落点西南贴地广角：先离落点上的黄叛 4 米（刹住回头往上看它），他往东南扑开，镜头往后退、看点带过去（停在坑和他滑出去那一路中间），
+    // 它从画顶砸下来：坑、冲击环、碎块、尘浪。原来开头 0.4 秒对着天等它掉下来，黄叛扑开在画外（看片丙 M7）
+    { name: '砸', t0: LEAP_CUT, t1: 1.8, cam: (a) => {
+      const k = smoothstep01(win(a, t.hpDive - 0.03, t.hpDiveEnd));
+      const back = smoothstep01(win(a, t.hpDive - 0.1, t.hpDiveEnd + 0.08));
+      return { pos: lerpV(G4(-855.4, -49.8, 221.2), G4(-857.0, -50.4, 223.5), back) as V3, tgt: lerpV(up(R1, 1.6), up(lerpV(lerpV(S1, CRATER, 0.4) as V3, D1, 0.35) as V3, 1.2), k) as V3, lens: 16 };
     } },
     // 甩炮：刘心忠巷口近景（他东南侧），一甩杖三发炮带着绿光飞出去
     { name: '甩炮', t0: 1.8, t1: 2.08, cam: dollyShot(1.8, 2.08, { pos: add3(L1, add3(scale3(forwardOf(yawFromTo(L1, S1)), 2.6), add3(scale3(rightOf(yawFromTo(L1, S1)), 1.6), [0, 0, 1.3]))), tgt: up(L1, 1.9), lens: 20 }, { pos: add3(L1, add3(scale3(forwardOf(yawFromTo(L1, S1)), 2.5), add3(scale3(rightOf(yawFromTo(L1, S1)), 1.5), [0, 0, 1.25]))), tgt: up(L1, 2.4), lens: 20 }) },
-    // 挨炮：它南边侧面，三发炮拐着弯砸在背上三团火，它几乎没晃，转过身来，起步冲（镜头跟着摇），一头撞进断墙、墙炸开时切
-    { name: '挨炮', t0: 2.08, t1: t.ruinCut, cam: (a) => ({ pos: add3(S1, add3(scale3(chargeSide, 5.2), add3(scale3(chargeDir, 1.2), [0, 0, 2.4]))), tgt: up(lerpV(S1, wardenPos(a), 0.85) as V3, 1.9), lens: 20 }) },
-    // 冲：巷口低机位正面，它从炸开的断墙里冲出来（碎砖朝镜头喷），18 米/秒冲过来，刘心忠在前景立起盾
-    { name: '冲', t0: t.ruinCut, t1: t.punch - 0.02, cam: dollyShot(t.ruinCut, t.punch, { pos: add3(L1, add3(scale3(chargeDir, 1.2), add3(scale3(chargeSide, 1.9), [0, 0, 1.0]))), tgt: up(lerpV(P1, S1, 0.55) as V3, 1.7), lens: 18 }, { pos: add3(L1, add3(scale3(chargeDir, 1.3), add3(scale3(chargeSide, 2.0), [0, 0, 0.95]))), tgt: up(P1, 1.6), lens: 18 }) },
-    // 拳：侧面近景，一拳砸在盾上，盾整面碎，刘心忠被打飞
-    { name: '拳', t0: t.punch - 0.02, t1: t.shatter + 0.18, cam: dollyShot(t.punch - 0.02, t.shatter + 0.18, { pos: add3(lerpV(P1, L1, 0.5) as V3, add3(scale3(southOf(PUNCH_DIR), 3.4), [0, 0, 1.6])), tgt: up(lerpV(P1, L1, 0.55) as V3, 1.65), lens: 20 }, { pos: add3(lerpV(P1, L1, 0.5) as V3, add3(scale3(southOf(PUNCH_DIR), 3.6), [0, 0, 1.55])), tgt: up(lerpV(L1, kbAt(3), 0.5) as V3, 1.4), lens: 20 }) },
+    // 挨炮：它南边侧面高一点、远到 8 米（原来 5.2 米贴着，三团火和尘糊满画面，看片丙 M4），三发炮拐着弯砸在背上三团火，它几乎没晃，转过身来，起步冲（镜头跟着摇）
+    { name: '挨炮', t0: 2.08, t1: CHARGE_CUT, cam: (a) => ({ pos: add3(S1, add3(scale3(chargeSide, 8), add3(scale3(chargeDir, 1.2), [0, 0, 3.4]))), tgt: up(lerpV(S1, wardenPos(a), 0.85) as V3, 1.8), lens: 22 }) },
+    // 冲：冲撞线南边侧面、离断墙 6 米多、离地 1.6 米，跟着它摇：18 米/秒从画右冲过来、一肩撞碎断墙、碎砖往前喷，冲出画左（刘心忠在下一镜）。
+    // 原来机位在刘心忠背后，他和盾占左半屏，它在盾后远处只有指甲大（看片丙 S3）；挪到线边 4 米时断墙就在镜头前 3.7 米，撞碎的砖块糊满镜头
+    { name: '冲', t0: CHARGE_CUT, t1: PUNCH_CUT, cam: (a) => ({ pos: G4(-856.8, -49.4, 228.6), tgt: add3(up(wardenPos(a), 1.5), scale3(chargeDir, 0.6)), lens: 30 }) },
+    // 拳：盾正面那一边（刘心忠一侧）往东南转 62°、离盾 3 米多、齐胸高：它从画右冲进来刹住、拉拳、一拳砸在盾上，定格里裂纹爬满整面，停完整面碎成发光碎片朝镜头崩，
+    // 刘心忠在画左被打飞出去。原来机位正好垂直出拳线，盾侧着只是一道竖蓝光（看片丙 S2）；离地 1 米时画底右边贴着一块幽匿块（−866, −51, 225），抬到 1.5 米它落到画外
+    { name: '拳', t0: PUNCH_CUT, t1: t.shatter + 0.22, cam: dollyShot(PUNCH_CUT, t.shatter + 0.22, { pos: fistCam(3.4, 1.5), tgt: fistTgt, lens: 18 }, { pos: fistCam(3.0, 1.5), tgt: fistTgt, lens: 18 }) },
     // 穿房：亭子东边檐下（巷子里，他那条线的东南侧），他翻滚着从镜头前飞过台阶、撞断柱子（亭子柱子一格一根，逐格找过这一点从头到尾都看得见他）；落到台上那一刻切
-    { name: '穿房', t0: t.shatter + 0.18, t1: kbTimeAt(12.6), cam: (a) => ({ pos: G4(-870.5, -47.4, 231.0), tgt: up(liuMove.at(a), 0.6), lens: 18 }) },
+    { name: '穿房', t0: t.shatter + 0.22, t1: kbTimeAt(12.6), cam: (a) => ({ pos: G4(-870.5, -47.4, 231.0), tgt: up(liuMove.at(a), 0.6), lens: 18 }) },
     // 滑出：亭子里他落点东南（两排柱子中间），他背朝镜头贴着台面滑出去、撞断另一根柱子的根、滑出台边掉下去
     { name: '滑出', t0: kbTimeAt(12.6), t1: t.liLeave + 0.16, cam: (a) => ({ pos: G4(-875.5, -48.6, 235.0), tgt: up(liuMove.at(a), 0.5), lens: 20 }) },
     // 李樱：北墙根贴地，他从羊毛上跳下来，落在一块新冒出来的羊毛上，一点头又蹿出去往西（接：人物动作：跳着走的步子）
