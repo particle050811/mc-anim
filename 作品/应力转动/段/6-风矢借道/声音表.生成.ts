@@ -118,12 +118,6 @@ const soundTable: SoundTable = {
       "loudness": -28.8,
       "sha": "d0117ebce49e"
     },
-    "音效/block.deepslate_bricks.step.2": {
-      "duration": 0.7,
-      "peakDb": -2.3,
-      "loudness": -26.8,
-      "sha": "bce7e98a5aae"
-    },
     "音效/block.deepslate_bricks.step.3": {
       "duration": 0.788604,
       "peakDb": -5.2,

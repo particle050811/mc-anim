@@ -16,9 +16,9 @@ import sound10 from "asset:音效/block.deepslate_bricks.break.4";
 import sound11 from "asset:音效/block.deepslate_bricks.break.5";
 import sound12 from "asset:音效/block.deepslate_bricks.break.6";
 import sound13 from "asset:音效/block.deepslate_bricks.step.1";
-import sound14 from "asset:音效/block.deepslate_bricks.step.2";
-import sound15 from "asset:音效/block.deepslate_bricks.step.3";
-import sound16 from "asset:音效/block.deepslate_bricks.step.4";
+import sound14 from "asset:音效/block.deepslate_bricks.step.3";
+import sound15 from "asset:音效/block.deepslate_bricks.step.4";
+import sound16 from "asset:音效/block.deepslate_bricks.step.5";
 import sound17 from "asset:音效/block.gravel.break.1";
 import sound18 from "asset:音效/block.gravel.break.2";
 import sound19 from "asset:音效/block.gravel.break.4";
@@ -78,9 +78,9 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.break.5": sound11,
     "音效/block.deepslate_bricks.break.6": sound12,
     "音效/block.deepslate_bricks.step.1": sound13,
-    "音效/block.deepslate_bricks.step.2": sound14,
-    "音效/block.deepslate_bricks.step.3": sound15,
-    "音效/block.deepslate_bricks.step.4": sound16,
+    "音效/block.deepslate_bricks.step.3": sound14,
+    "音效/block.deepslate_bricks.step.4": sound15,
+    "音效/block.deepslate_bricks.step.5": sound16,
     "音效/block.gravel.break.1": sound17,
     "音效/block.gravel.break.2": sound18,
     "音效/block.gravel.break.4": sound19,

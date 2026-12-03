@@ -9,7 +9,7 @@ import sound3 from "asset:音效/block.deepslate_bricks.break.1";
 import sound4 from "asset:音效/block.deepslate_bricks.break.2";
 import sound5 from "asset:音效/block.deepslate_bricks.break.6";
 import sound6 from "asset:音效/block.deepslate_bricks.step.1";
-import sound7 from "asset:音效/block.deepslate_bricks.step.2";
+import sound7 from "asset:音效/block.deepslate_bricks.step.4";
 import sound8 from "asset:音效/block.gravel.break.2";
 import sound9 from "asset:音效/block.gravel.break.3";
 import sound10 from "asset:音效/block.gravel.break.4";
@@ -67,7 +67,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.break.2": sound4,
     "音效/block.deepslate_bricks.break.6": sound5,
     "音效/block.deepslate_bricks.step.1": sound6,
-    "音效/block.deepslate_bricks.step.2": sound7,
+    "音效/block.deepslate_bricks.step.4": sound7,
     "音效/block.gravel.break.2": sound8,
     "音效/block.gravel.break.3": sound9,
     "音效/block.gravel.break.4": sound10,
