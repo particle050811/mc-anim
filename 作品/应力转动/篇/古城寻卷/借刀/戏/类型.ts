@@ -81,6 +81,10 @@ export type HitEvent = {
   /** cleave：刀扫过去的方向（不给用 dir）、切面法线（不给取扫向和竖直的叉乘） */
   sweep?: V3;
   cutNormal?: V3;
+  /** parry：这一下招架闪光的大小倍数（默认 1 = 夜幕原版半边长 1.85） */
+  parryScale?: number;
+  /** 只管这一下的打中画法（打击.ts 走 planHitBurst 的那几种认，不给照档、照种类）：反色帧序列（一帧一个）、屏幕裂纹留几秒、暗红碎块 */
+  look?: { invertFrames?: readonly ('invert' | 'threshold')[]; cracksSec?: number; debris?: boolean };
 };
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
 export type HitStop = { t: number; hold: number };
@@ -106,7 +110,8 @@ export type WarpDef = { t: number; feet: V3; look: V3; seed: number; aura?: bool
  *  glows 加色光片（光片.tsx）、bloom 只进泛光那层（泛光光片.tsx）、lights 照亮周围（并进画布的 FxLightPool）、puffs 受光的烟尘团（烟尘团.tsx） */
 export type ScreenFx = { glows?: readonly GlowItem[]; bloom?: readonly GlowItem[]; lights?: readonly FxLight[]; puffs?: readonly Puff[] };
 /** 尖啸：尖啸体方块；warning = 这是第几声警告（满 4 声叫出监守者） */
-export type ShriekDef = { t: number; shrieker: BlockPos; warning: number };
+/** ringScale：声波环放大倍数（只这一声，默认 1 = 原版大小） */
+export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringScale?: number };
 /** 黄叛弓前的鼓风机（弓前风扇.tsx 画成风矢）：箭尖、风向；开始转、不再出风的时刻是故事秒（跨段接着转，种子同一个；放箭 = windStop 前 0.25 秒）。
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘 */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number };
@@ -170,8 +175,8 @@ export type Beat = {
   deaths?: readonly { t: number; at: V3; width: number; height: number }[];
   booms?: readonly BoomDef[];
   warps?: readonly WarpDef[];
-  /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久 */
-  crumbs?: readonly { t: number; at: V3; durationSec: number }[];
+  /** 方块碎屑（监守者钻出、钻回地里时脚下冒的，库/特效/方块碎屑.tsx）：t 开始那一刻（动作秒）、at 脚底、冒多久；shade 颜色倍数（默认原版 0.6） */
+  crumbs?: readonly { t: number; at: V3; durationSec: number; shade?: number }[];
   /** 伤害数字：t 段内秒、数、出现处（场景）、暴击 */
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
   /** 戏自己配的光和尘：故事秒 → 这一刻的光片、灯、烟尘（只在这一段里画） */

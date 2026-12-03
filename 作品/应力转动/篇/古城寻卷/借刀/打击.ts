@@ -102,7 +102,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
       const side = vCross(sweep, [0, 0, 1]);
       burst = planCleave({ sec, at: h.at, sweep, cutNormal: h.cutNormal ?? (vLen(side) > 1e-3 ? vNorm(side) : [1, 0, 0]), strength: s, ground, seed });
     } else if (h.kind === 'impale') burst = planImpale({ sec, at: h.at, dir, strength: s, ground, seed }).burst;
-    else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false } : {}) });
+    else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false } : {}), ...h.look });
     fx = { burst, shocks: burst.shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
     const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed });

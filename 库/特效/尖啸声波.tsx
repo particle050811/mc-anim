@@ -82,15 +82,16 @@ const Ring: React.FC<{ center: V3; size: number; alpha: number }> = ({ center, s
   );
 };
 
-// p：尖啸体方块底面中心；sec：尖啸（3007 事件）起算的秒数，< 0 不画。10 个环依次在 0, 0.25, …, 2.25 秒冒出，最后一个 3.75 秒消失
-export const ShriekRings: React.FC<{ p: V3; sec: number }> = ({ p: blockPos, sec }) => {
+// p：尖啸体方块底面中心；sec：尖啸（3007 事件）起算的秒数，< 0 不画。10 个环依次在 0, 0.25, …, 2.25 秒冒出，最后一个 3.75 秒消失。
+// scale：环的大小、起点高、升高一起放大（默认 1 = 原版；戏里要一声特别大时给）
+export const ShriekRings: React.FC<{ p: V3; sec: number; scale?: number }> = ({ p: blockPos, sec, scale = 1 }) => {
   if (sec < 0) return null;
   const t = sec * 20;
   const out: React.ReactNode[] = [];
   for (let i = 0; i < shriekParams.count; i++) {
     const ring = ringStateAt(t - i * shriekParams.intervalTicks);
     if (!ring || ring.size <= 0) continue;
-    out.push(<Ring key={i} center={[blockPos[0], blockPos[1], blockPos[2] + shriekParams.startHeight + ring.z]} size={ring.size} alpha={ring.alpha} />);
+    out.push(<Ring key={i} center={[blockPos[0], blockPos[1], blockPos[2] + (shriekParams.startHeight + ring.z) * scale]} size={ring.size * scale} alpha={ring.alpha} />);
   }
   return <>{out}</>;
 };
