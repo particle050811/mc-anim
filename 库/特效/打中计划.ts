@@ -44,6 +44,8 @@ export type HitBurstOptions = {
   debris?: boolean;
   /** 只管这一下的灯（不给照档）：亮度倍数、照多远（格）、褪多快（秒） */
   light?: { scale?: number; distance?: number; decaySec?: number };
+  /** 闪光整组（白热核心、外圈、光晕、星芒）的大小倍数，默认 1：身子落地、撞墙这种不是打出来的光，场景可以压小，免得一团白光把人吞掉 */
+  flash?: number;
 };
 
 type KindStyle = {
@@ -147,7 +149,8 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
   const normal = vNorm(o.normal ?? vScale(dir, -1));
   // 档内再按强度微调大小（同一档里 0.8 和 1.4 也要分得出）
   const k = clamp(o.strength / ({ light: 0.55, medium: 1.15, heavy: 2, finisher: 3 } as const)[tier], 0.7, 1.3);
-  const flashW = T.flash * k;
+  const flashScale = o.flash ?? 1;
+  const flashW = T.flash * k * flashScale;
   const rayCount = S.rays + (tier === 'heavy' ? 2 : tier === 'finisher' ? 4 : 0);
   const rays: Ray[] = Array.from({ length: rayCount }, (_, i) => ({
     angle: ((i + 0.3 * rand()) / rayCount) * Math.PI * 2,
@@ -288,7 +291,7 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
     seed,
     core: hexRgb(S.core),
     halo,
-    flash: { w: flashW, frames: T.flashFrames, haloW: T.halo * k, haloSec: T.haloSec, maxScreen: T.screen },
+    flash: { w: flashW, frames: T.flashFrames, haloW: T.halo * k * flashScale, haloSec: T.haloSec, maxScreen: T.screen * flashScale },
     rays,
     sparks,
     streaks: [],
@@ -375,11 +378,18 @@ const flashGlows = (p: HitBurstPlan, t: number, view: ViewAxes | undefined) => {
 
 const live = (p: HitBurstPlan, sec: number) => sec - p.sec >= -START_EPS && sec < p.end;
 
-/** 闪光、星芒、光晕、火星这一刻的光片 */
-export const hitBurstGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => {
+/** 闪光、星芒、光晕这一刻的光片 */
+export const hitBurstFlashGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => {
   if (!live(p, sec)) return [];
-  const { core, halos, bias } = flashGlows(p, Math.max(0, sec - p.sec), view);
-  const out: GlowItem[] = [...core, ...halos];
+  const { core, halos } = flashGlows(p, Math.max(0, sec - p.sec), view);
+  return [...core, ...halos];
+};
+
+/** 亮线、火星这一刻的光片：飞散的小东西，画布可以让贴着镜头的淡掉（闪光不淡：贴脸那一下的闪光是要的） */
+export const hitBurstBitGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => {
+  if (!live(p, sec)) return [];
+  const { bias } = flashGlows(p, Math.max(0, sec - p.sec), view);
+  const out: GlowItem[] = [];
   for (const x of p.streaks) {
     const u = (sec - x.sec) / x.durationSec;
     if (u < -START_EPS || u >= 1) continue;
@@ -392,6 +402,9 @@ export const hitBurstGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): Gl
   out.push(...(view?.eye ? sparks.map((g) => capWidth(g, view, SPARK_SCREEN)) : sparks));
   return out;
 };
+
+/** 闪光、星芒、光晕、火星这一刻的光片 */
+export const hitBurstGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => [...hitBurstFlashGlows(p, sec, view), ...hitBurstBitGlows(p, sec, view)];
 
 /** 光晕那几片（大、淡的圆点）：画面拿去再进一份夜幕泛光 */
 export const hitBurstHalos = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => (live(p, sec) ? flashGlows(p, Math.max(0, sec - p.sec), view).halos : []);

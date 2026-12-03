@@ -275,7 +275,7 @@ const Knockbacks: React.FC<{ defs: readonly KnockbackDef[]; a: number }> = ({ de
       const fx = slideOf(k);
       return (
         <React.Fragment key={i}>
-          <GlowQuads items={sparksGlows(fx.sparks, a)} />
+          <GlowQuads items={sparksGlows(fx.sparks, a)} nearFade={PARTICLE_NEAR_FADE} />
           <ScrapeMarks marks={scrapeMarksAt(fx, a)} />
         </React.Fragment>
       );

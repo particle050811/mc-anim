@@ -80,6 +80,11 @@ const burstKindOf = (h: Placed<HitEvent>): HitBurstKind | null => {
   }
 };
 
+// 身子落地、撞墙、砸地（impact 那一种）闪光整组压到四成、灯压一半：打中点就在人身上，原大的白热闪光把人整个吞掉，灯离墙半格把撞的那块照成一片白（复看甲 12-03：1552 黄叛落地、1639 撞墙、1679 撞柱）；
+// 这几下的分量靠尘、裂纹、碎块、震屏，不靠光。刀、招架、拳脚的不动；单下要改的给 look.flash、look.light
+const IMPACT_FLASH = 0.4;
+const IMPACT_LIGHT = 0.5;
+
 const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
   const s = h.strength;
   const sec = h.story;
@@ -102,7 +107,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
       const side = vCross(sweep, [0, 0, 1]);
       burst = planCleave({ sec, at: h.at, sweep, cutNormal: h.cutNormal ?? (vLen(side) > 1e-3 ? vNorm(side) : [1, 0, 0]), strength: s, ground, seed });
     } else if (h.kind === 'impale') burst = planImpale({ sec, at: h.at, dir, strength: s, ground, seed }).burst;
-    else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false } : {}), ...h.look });
+    else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false, flash: IMPACT_FLASH, light: { scale: IMPACT_LIGHT } } : {}), ...h.look });
     fx = { burst, shocks: burst.shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
     const plan = explosionFx({ at: h.at, sec, size: clamp(1.4 * s, 2, 6), seed, ...(h.look?.smoke === false ? { smoke: false } : {}) });

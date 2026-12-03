@@ -2,15 +2,17 @@
 // 画三样：闪光、星芒、光晕、火星用 GlowQuads 一次画完（加色、测深度）；闪光和光晕再进一份夜幕泛光那一路（bloomLayer，画布里有 NightfallBloom 才有用）；
 //   碎屑方块一个 InstancedMesh（受光：FxLightPool 的灯照得到它们）；烟是原版 poof（VanillaParticles）。
 // 不在这里的：灯（hitBurstLights 交给画布里唯一的 FxLightPool）、扭曲（plan.shocks 交给 ShockDistortion）、反色帧（反色帧.tsx）、屏幕裂纹（屏幕裂纹叠层.tsx）、震屏（plan.impacts 交给 shakeCam）。
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
-import { rad } from '../../engine/core/数学.ts';
+import { rad, smoothstep } from '../../engine/core/数学.ts';
+import type { V3 } from '../../engine/core/坐标.ts';
 import { lensToFov, sightDir, type Cam } from '../../engine/core/机位.ts';
 import { GlowQuads } from './光片.tsx';
 import { VanillaParticles } from './原版粒子.tsx';
 import { bloomLayer } from './夜幕刀光/共用.tsx';
-import { activeBursts, hitBurstDebrisAt, hitBurstGlows, hitBurstHalos, hitBurstSmoke, type DebrisCube, type HitBurstPlan, type ViewAxes } from './打中计划.ts';
+import { activeBursts, hitBurstBitGlows, hitBurstDebrisAt, hitBurstFlashGlows, hitBurstHalos, hitBurstSmoke, type DebrisCube, type HitBurstPlan, type ViewAxes } from './打中计划.ts';
+import { ParticleNearFade } from './粒子面片.tsx';
 import { vCross, vNorm, vRotate } from './向量.ts';
 
 /** 机位在画面上的右、上（场景坐标，算进 roll）：星芒贴着画面摆；给了宽高比再带上眼睛、视线、竖直半视角，闪光、火星按画面封顶（打中计划.ts 的 ViewAxes） */
@@ -30,8 +32,8 @@ const tmpPos = new THREE.Vector3();
 const tmpScale = new THREE.Vector3();
 const tmpColor = new THREE.Color();
 
-/** 碎屑方块：单位方盒按实例摆，颜色按实例给；受场景光 */
-export const DebrisCubes: React.FC<{ items: readonly DebrisCube[] }> = ({ items }) => {
+/** 碎屑方块：单位方盒按实例摆，颜色按实例给；受场景光。给了 eye、nearFade（[起, 止] 格，同 粒子面片.tsx）：离镜头近的缩没（飞到镜头跟前的一块会放大成一两帧的整块平涂色） */
+export const DebrisCubes: React.FC<{ items: readonly DebrisCube[]; eye?: V3; nearFade?: readonly [number, number] }> = ({ items, eye, nearFade }) => {
   const cap = Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, items.length))));
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 }), cap);
@@ -42,7 +44,8 @@ export const DebrisCubes: React.FC<{ items: readonly DebrisCube[] }> = ({ items 
   useEffect(() => () => (mesh.material as THREE.Material).dispose(), [mesh]);
   items.forEach((c, i) => {
     tmpQuat.setFromAxisAngle(tmpAxis.set(c.axis[0], c.axis[1], c.axis[2]), c.angle);
-    tmpMatrix.compose(tmpPos.set(c.p[0], c.p[1], c.p[2] + c.size / 2), tmpQuat, tmpScale.setScalar(Math.max(1e-4, c.size)));
+    const near = eye && nearFade ? smoothstep(nearFade[0], nearFade[1], Math.hypot(c.p[0] - eye[0], c.p[1] - eye[1], c.p[2] + c.size / 2 - eye[2]) - 0.87 * c.size) : 1;
+    tmpMatrix.compose(tmpPos.set(c.p[0], c.p[1], c.p[2] + c.size / 2), tmpQuat, tmpScale.setScalar(Math.max(1e-4, c.size * near)));
     mesh.setMatrixAt(i, tmpMatrix);
     mesh.setColorAt(i, tmpColor.set(c.color));
   });
@@ -60,16 +63,20 @@ export const HitBursts: React.FC<{ plans: readonly HitBurstPlan[]; sec: number; 
   const aspect = useThree((s) => s.size.width / s.size.height);
   const live = activeBursts(plans, sec);
   const view = cam ? viewAxesOf(cam, aspect) : undefined;
-  const glows = live.flatMap((p) => hitBurstGlows(p, sec, view));
+  // 画布给了 ParticleNearFade（古城借刀）：火星、亮线、碎屑方块贴着镜头的淡掉（一根火星长线贴镜头扫过会横贯半个画面）；闪光、光晕照旧
+  const nearFade = useContext(ParticleNearFade);
+  const flash = live.flatMap((p) => hitBurstFlashGlows(p, sec, view));
+  const bits = live.flatMap((p) => hitBurstBitGlows(p, sec, view));
   // 泛光那一路只放光晕（大、淡的圆点）：离屏图没有场景深度，细火星放进去会隔着身子透出来；泛光合成还会把它原样再加一遍，所以压到三成
   const soft = bloom ? live.flatMap((p) => hitBurstHalos(p, sec, view)).map((g) => ({ ...g, alpha: g.alpha * 0.3 })) : [];
   const debris = live.flatMap((p) => hitBurstDebrisAt(p, sec));
   const smoke = withSmoke ? hitBurstSmoke(live, sec) : [];
   return (
     <>
-      <GlowQuads items={glows} />
+      <GlowQuads items={flash} />
+      <GlowQuads items={bits} nearFade={nearFade} />
       {soft.length > 0 && <GlowQuads items={soft} layer={bloomLayer} />}
-      <DebrisCubes items={debris} />
+      <DebrisCubes items={debris} eye={cam?.pos} nearFade={nearFade} />
       {smoke.length > 0 && <VanillaParticles spawns={smoke} sec={sec} size={1} />}
     </>
   );
