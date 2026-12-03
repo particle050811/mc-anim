@@ -1,20 +1,25 @@
 // 7-假死（合 2，第三版）：假死是演出来的，不是说出来的。它吼完往前逼，他往后撤两步拉开（够不着就放音爆，原版监守者打不着才蓄音爆），
 //   右手扣着刀柄，左手背到身后握住传送石（Waystones：按满 32 刻传走，库/物品/传送石.tsx）。它蓄音爆（原版 1.7 秒、第 34 刻出手），他同一刻按住：
 //   按满那一下在出手前 2 刻（0.1 秒），紫光一闪人没了，音爆从他刚站的地方轰过去，穿过拱墙的破口、犁进场子里，一条沟。
-//   它直起身，低着头一步步走到沟头上嗅；墙头上两个人只看见烟散了、沟里什么都没有：黄叛探出身子挪了两步「……死了？」刘心忠盯着那条沟，不出声。纯函数。
+//   它收势，低着头一步步走到沟头上嗅；墙头上两个人只看见烟散了、沟里什么都没有：黄叛探出身子挪了两步「……死了？」刘心忠盯着那条沟，不出声。
+//   监守者：7-交手 那一吼接着放完 → 音爆蓄力出手（库/生物/监守者招式.ts 的 wardenSonicBoom）→ 原版走路走到沟头 → 嗅 → 歪头听墙头。纯函数。
 // 用户嫌第二版「传送假死太快、和音爆同时，容易漏看」：从他身后拍两镜（墙头那一镜插在中间），先看清他手背在身后按着传送石、紫光一点点涨，再看紫光一闪。
 // 他按住那 1.6 秒站着不挪（原版用东西时只有两成速度，传送石的粒子也按站定的脚底冒），三镜切开拍，手里的紫光一直在涨。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { smoothstep01 } from '@engine/core/数学.ts';
+import { onGround } from '@库/角色/着地.ts';
+import { READY, sumLayers, wardenChain, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
+import { wardenListen, wardenRoar, wardenSniff, wardenSonicBoom } from '@库/生物/监守者招式.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
-import { add3, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, bump, dist3, holdAt, lerpV, lineMove, moveTrack, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed, type Pose } from '../动作/姿势库.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
 import * as b12 from './12-交手.ts';
-import { hpWatch, liStand, liuWatch, straightLegs } from './合-走位.ts';
-import type { Beat, BreakDef, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
+import { DECK_FEET, hpWatch, liStand, liuWatch } from './合-走位.ts';
+import { wardenStateOf } from './监守者帧.ts';
+import type { Beat, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-假死';
 const SEC = 8;
@@ -23,16 +28,14 @@ const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 const flat = (v: V3): V3 => norm3([v[0], v[1], 0]);
 
 // ---------- 接 7-交手 ----------
-const w12 = b12.wardenAt(b12.endA);
-const W = w12.p;
-const wYaw = w12.yaw - 180;
-/** 7-交手 末尾它还在吼：吼叫动作已经放到第几秒 */
+const FLOOR_Z = G4(0, -51, 0)[2];
+const ground = (p: V3): V3 => [p[0], p[1], FLOOR_Z];
+const W = ground(b12.wardenAt(b12.endA).p);
+/** 7-交手 末尾它还在吼：吼已经放到第几秒 */
 const roar0 = b12.endA - b12.times.roar;
-const ROAR = 4.2;
 
 // ---------- 时刻（动作秒） ----------
-/** 它吼完往前压一步，他往后（东）撤两步 */
-const pressA = 0.1;
+/** 它吼着，他往后（东）撤两步 */
 const backA = [0.12, 0.55] as const;
 const handBack = 0.35; // 左手背到身后、换出传送石（快捷栏换物品是一下的事）
 /** 它开始蓄音爆、他同一刻按住传送石 */
@@ -41,8 +44,9 @@ const chargeA = 0.9;
 export const warpA = chargeA + 1.6;
 /** 34 刻音爆出手 */
 export const fireA = chargeA + 1.7;
-/** 出完手直起来，低着头往沟头上走、嗅 */
-const walkA = [3.3, 5.2] as const;
+/** 出完手收势（0.95 秒回架势），低着头往沟头上走、嗅；最后歪头听墙头 */
+const walkA = [3.5, 5.1] as const;
+const listenA = 6.4;
 const hpShuffleA = [5.3, 6.1] as const;
 const deadA = 5.85;
 // 传走停 3 帧（剧本）；音爆打到是全场最重的三下之一（剧本「最重的几下到 12 帧」），人和镜头停 10 帧，环、尘、碎块照走
@@ -50,49 +54,50 @@ const stops: HitStop[] = [{ t: warpA, hold: f(3) }, { t: fireA + 0.02, hold: f(1
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 export const times = { handBack, chargeA, warpA, fireA, deadA, endA };
 
-// ---------- 站位：他往东撤一米站定按传送石；它往前压半步 ----------
+// ---------- 站位：他往东撤一米站定按传送石 ----------
 const back = flat(sub3(liStand, W));
 const li = add3(liStand, scale3(back, 1.0));
-const wPress = add3(W, scale3(back, 0.45));
-/** 出完手走到沟头上（他刚才站的地方往西 2.7 格，沟从那里往东越犁越深） */
-const wSniff = add3(wPress, scale3(back, 2.0));
 
-// ---------- 音爆和那条沟 ----------
-const toLi = flat(sub3(li, wPress));
-// 出手那一刻它的胸口：音爆 1.7 秒弓着身子、胸口往前探（同第二版的量法：前探半格、离地 1.75）
-const boomFrom = add3(add3(wPress, scale3(toLi, 0.5)), [0, 0, 1.75]);
-// 原版对着目标的眼睛打；他已经走了，对着他腰，往下犁进地里：穿过拱墙的破口、进场子，越往后越深越宽
+// ---------- 监守者：那一吼放完 → 蓄音爆（它的胸口一路跟着动作走，出手那一刻就是音爆的起点）→ 收势 → 低着头走到沟头上嗅 → 歪头听墙头（下一段转过去嗅） ----------
+const startOf = (m: { at: (t: number) => WardenMoveFrame }, t: number) => {
+  const fr = m.at(t);
+  return { p: ground(fr.p), entityYaw: fr.entityYaw };
+};
+const roarCont = wardenRoar({ from: b12.roarStart, startSec: -roar0, lookAt: liStand });
 const liWaist = up(li, 0.9);
+/** 蓄力站在哪（吼的时候往前顶了 0.3 格） */
+const wPress = startOf(roarCont, chargeA).p;
+const boom = wardenSonicBoom({ from: { p: wPress, entityYaw: roarCont.at(chargeA).entityYaw }, target: liWaist, startSec: chargeA });
+if (Math.abs(boom.fireSec - fireA) > 1e-9) throw new Error('7-假死：音爆出手不在第 34 刻');
+const boomFrom = boom.chestAt(fireA);
+// 原版对着目标的眼睛打；他已经走了，对着他腰，往下犁进地里（沟由音爆打到那一下自带）：穿过拱墙的破口、进场子，越往后越深越宽
 const boomDir = norm3(sub3(liWaist, boomFrom));
 const boomTo = add3(liWaist, scale3(boomDir, 14));
+const toLi = flat(sub3(li, W));
 /** 沟头上（他身后 1.5 格的地面，再往后就钻进拱墙的破口了），墙头上的人往下看的地方 */
 export const trenchMid = add3(li, scale3(toLi, 1.5));
-
-// ---------- 监守者：吼完往前压半步、蓄音爆、出手；直起来低着头走到沟头上嗅，最后头往墙头那边偏（下一段转过去嗅） ----------
-const wMove = moveTrack([holdAt(W, 0, pressA), lineMove(W, wPress, pressA, pressA + 0.45, 'inOut'), holdAt(wPress, pressA + 0.45, walkA[0]), lineMove(wPress, wSniff, walkA[0], walkA[1], 'inOut')]);
-const wFaceLi = nearAngle(wYaw, yawFromTo(wPress, li));
-export const wardenAt = (a: number): WardenState => {
-  const anims: WardenState['anims'] = {};
-  // 接：监守者动作：吼完收势和音爆蓄力接上（现在两个原版动作叠着放：吼叫最后 1 秒是往回收，蓄力头 1 秒是慢慢弓身）
-  if (roar0 + a < ROAR && a < chargeA + 0.3) anims.吼叫 = roar0 + a;
-  if (a >= chargeA && a < chargeA + 3.0) anims.音爆 = a - chargeA;
-  const listen = smoothstep01(win(a, 6.4, endA));
-  const walking = a > walkA[0] && a < walkA[1];
-  const p = wMove.at(a);
-  return {
-    p,
-    yaw: lerp(wYaw, wFaceLi, smoothstep01(win(a, 0, 0.5))) + 180 + 10 * listen,
-    sec: storyAt(key, a),
-    anims,
-    walkCycle: walking || (a > pressA && a < pressA + 0.45) ? { legPhase: dist3(W, p), amplitude: walking ? 0.55 : 0.4 } : undefined,
-    lean: 6 * bump(a, pressA, pressA + 0.6) + 10 * smoothstep01(win(a, walkA[0], walkA[0] + 0.6)) * (1 - listen),
-    // headPitch 照原版：正 = 低头。蓄力时头略低对着他；出完手低着头往沟里嗅，最后往墙头那边抬
-    headPitch: 8 * smoothstep01(win(a, chargeA, chargeA + 0.6)) * (1 - smoothstep01(win(a, fireA + 0.2, walkA[0]))) + 30 * smoothstep01(win(a, walkA[0], walkA[0] + 0.8)) * (1 - listen) - 18 * listen,
-    headYaw: 14 * Math.sin(a * 3.1) * bump(a, walkA[0] + 0.5, 6.8) - 24 * listen,
-    tendril: Math.max(0.6 * bump(a, walkA[0], walkA[1]), 0.8 * bump(a, 5.6, 6.8)),
-    heartbeatTicks: 10,
-  };
+/** 收完势站在哪：低着头走到沟头上（他刚才站的地方往西 0.9 格，沟从那里往东越犁越深） */
+const wBoomEnd = boom.end.p;
+const wSniff = add3(li, scale3(toLi, -0.9));
+const walkYaw = yawToward(wBoomEnd, wSniff);
+// 慢慢走两步：库里的疾冲是 15～20 米/秒的跑，走路用原版的走路动画（walkCycle），上身架势、低着头
+const walk: WardenMove = {
+  name: '走',
+  t0: walkA[0],
+  t1: walkA[1],
+  at: (t) => {
+    const p = lerpV(wBoomEnd, wSniff, smoothstep01(win(t, walkA[0], walkA[1]))) as V3;
+    const head = smoothstep01(win(t, walkA[0], walkA[0] + 0.6));
+    return { p, entityYaw: walkYaw, props: { sec: t, layer: sumLayers(READY, { body: { rot: [8 * head, 0, 0] }, head: { rot: [26 * head, 0, 0] } }), walkCycle: { legPhase: dist3(wBoomEnd, p), amplitude: 0.55 } } };
+  },
+  events: [],
+  keys: [],
+  end: { p: wSniff, entityYaw: walkYaw },
 };
+const sniff = wardenSniff({ from: { p: wSniff, entityYaw: walkYaw }, startSec: walkA[1] });
+const listen = wardenListen({ from: startOf(sniff, listenA), source: lerpV(hpWatch, liuWatch, 0.5) as V3, startSec: listenA, sec: 1.6 });
+const wMove = wardenChain([roarCont, boom, walk, sniff, listen]);
+export const wardenAt = (a: number): WardenState => ({ ...wardenStateOf(wMove.at(a), { heartbeatTicks: 10 }), sec: storyAt(key, a) });
 
 // ---------- 李樱：往后撤两步，右手扣着刀柄、左手背到身后握着传送石，脸朝着它；第 32 刻没了 ----------
 const faceW = yawFromTo(li, W);
@@ -123,8 +128,9 @@ export const liYingAt = (a: number): LiYingState => {
 const look12 = lerpV(W, b12.liPosAt(b12.endA), 0.5) as V3;
 const look = (a: number) => (a < fireA ? lerpV(look12, lerpV(wPress, li, 0.6) as V3, smoothstep01(win(a, 0, 0.5))) : trenchMid) as V3;
 const downAngle = (feet: V3, to: V3) => (Math.atan2(to[2] + 1.2 - (feet[2] + 1.4), Math.hypot(to[0] - feet[0], to[1] - feet[1])) * 180) / Math.PI;
-/** 黄叛整个人往前压在南沿上（腿是直的，见 straightLegs） */
-const hpLean: Pose = { pitch: -34, legR: 40, legL: 28, legRRoll: -6, legLRoll: -8 };
+/** 黄叛蹲在南沿上整个人往前压（同 7-交手 末尾的蹲法）；深蹲小腿那个角会插进地，过一道 onGround */
+const hpLean: Pose = { pitch: -28, legR: 62, kneeR: 96, legL: 30, kneeL: 70, legRRoll: -6, legLRoll: -8 };
+const DECK_Z = G4(0, DECK_FEET, 0)[2];
 /** 喊「……死了？」前后往西挪两步、探出去看（不站着说话） */
 const hpMove = moveTrack([holdAt(hpWatch, 0, hpShuffleA[0]), lineMove(hpWatch, add3(hpWatch, [-0.8, 0, 0]), hpShuffleA[0], hpShuffleA[1], 'inOut')]);
 export const huangPanAt = (a: number): HuangPanState => {
@@ -139,12 +145,12 @@ export const huangPanAt = (a: number): HuangPanState => {
   const step = Math.sin(Math.PI * 2 * win(a, hpShuffleA[0], hpShuffleA[1])) * bump(a, hpShuffleA[0], hpShuffleA[1]);
   const pose = drawBowPose(feet, yaw, 0, down + 10 * grin - 14 * flinch, 0.12);
   return {
-    pose: straightLegs({ ...pose, ...hpLean, legR: hpLean.legR! + 16 * step, legL: hpLean.legL! - 16 * step, pitch: -34 - 10 * grin + 20 * flinch - 8 * peer, armL: (pose.armL ?? 0) + 30 * flinch }),
+    pose: onGround({ ...pose, ...hpLean, legR: hpLean.legR! + 16 * step, legL: hpLean.legL! - 16 * step, pitch: -28 - 10 * grin + 20 * flinch - 8 * peer, armL: (pose.armL ?? 0) + 30 * flinch }, DECK_Z),
     bowPull: 0,
   };
 };
 const liuTrack = poseTrack([
-  { t: 0, pose: { ...poses.tense, pitch: -14, legR: 22, legL: 6, armR: 50, armRRoll: 4 } },
+  { t: 0, pose: { ...poses.tense, pitch: -14, legR: 22, kneeR: 18, legL: 6, kneeL: 10, armR: 50, armRRoll: 4 } },
   // 攥紧杖：手臂往里一收、杖立起来
   { t: 1.6, pose: { pitch: -18, armR: 64, armRRoll: 10, armL: 40, armLRoll: 30, elbowL: 80 }, ease: 'inOut' },
   { t: fireA, pose: { pitch: -18, armR: 66 }, ease: 'linear' },
@@ -160,7 +166,7 @@ export const liuAt = (a: number): LiuState => {
   const to = look(a);
   const feet = liuMove.at(a);
   const pose = placePose(liuTrack(a), feet, yawFromTo(feet, to));
-  return { pose: straightLegs({ ...pose, headPitch: Math.max(-50, downAngle(feet, to) + 14) }) };
+  return { pose: onGround({ ...pose, headPitch: Math.max(-50, downAngle(feet, to) + 14) }, DECK_Z, 1.95) };
 };
 
 // ---------- 镜头 ----------
@@ -179,11 +185,10 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   stops,
-  booms: [{ t: chargeA, origin: boomFrom, target: boomTo, seed: 1301 }],
+  booms: [{ t: chargeA, fire: fireA, origin: boomFrom, target: boomTo, seed: 1301 }],
   // 背着手：粒子按「看的方向」朝身后算，手边那几颗就落在他背后左手边（原版手偏移 0.52 往前、0.3 往右，看的方向反过来就是背后、左手）
   // 接：投射物 / 爆炸环境：原版按住传送石时身边也冒 crimson_spore、reverse_portal，墙头看得见；要「只有观众看得到」得只留手边那几颗
   warps: [{ t: chargeA, feet: li, look: back, seed: 1302 }],
-  breaks: [{ t: fireA + 0.015, kind: 'cone', apex: add3(liWaist, scale3(boomDir, -0.6)), to: boomTo, r0: 1.3, r1: 3.4, t1: fireA + 0.14, seed: 1303, smoke: 1.6, maxDebris: 60 } satisfies BreakDef],
   lines: [{ id: '7-黄叛-死了', t: deadA, who: '黄叛' }],
   shots: [
     // 对：南边侧面中景：它在画左吼完往前压，他在画右往后撤两步，左手慢慢背到身后
