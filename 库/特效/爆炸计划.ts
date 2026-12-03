@@ -36,6 +36,8 @@ export type ExplosionOptions = {
   light?: number;
   /** 原版 explosion 火球贴图要不要（照 TNT 的撒法），默认不要 */
   vanilla?: boolean;
+  /** 余烬（火里出来慢慢落的）和发光小点留几成（0～1），默认 1。接连几发炸在同一处的，余烬叠起来铺满半个画面 */
+  embers?: number;
 };
 
 /** 一颗火星或余烬：出生、位置、初速度（格/秒）、阻力（1/秒）、重力（格/秒²）、活多久、宽（格）、拖尾秒数（亮线长 = 速度 × 这个）、颜色从 hot 褪到 cool、闪的频率 */
@@ -172,14 +174,15 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
       new Ember(o.sec + 0.03 * er(), [o.at[0] + d[0] * 0.3 * size * er(), o.at[1] + d[1] * 0.3 * size * er(), o.at[2] + Math.abs(d[2]) * 0.2 * size * er()], [(dir[0] / n) * sp, (dir[1] / n) * sp, (dir[2] / n) * sp], 1.8 + 2.2 * er(), 16, 0.35 + 1.0 * er(), (0.022 + 0.03 * er()) * Math.sqrt(k), 0.028 + 0.02 * er(), SPARK_HOT, SPARK_COOL, 0, 0, ground),
     );
   }
+  // 留几成（embers）：照样一颗颗算完再只收前面那几颗，后面的火星、光芒取的随机数和默认一样
+  const keep = clamp01(o.embers ?? 1);
   const emberCount = Math.round(60 + 20 * size);
   for (let i = 0; i < emberCount; i++) {
     const d = unit(er);
     const r = fireRadius * Math.sqrt(er());
     const sp = (2 + 6 * er()) * Math.sqrt(k);
-    embers.push(
-      new Ember(o.sec + 0.1 + 0.2 * er(), [o.at[0] + d[0] * r, o.at[1] + d[1] * r, o.at[2] + Math.abs(d[2]) * r * 0.7], [d[0] * sp, d[1] * sp, Math.abs(d[2]) * sp + 1 + 2.5 * er()], 1.2 + 0.8 * er(), 4 + 3 * er(), 1.0 + 1.4 * er(), (0.025 + 0.03 * er()) * Math.sqrt(k), 0, EMBER_HOT, EMBER_COOL, 7 + 9 * er(), er() * 6.28, ground),
-    );
+    const e = new Ember(o.sec + 0.1 + 0.2 * er(), [o.at[0] + d[0] * r, o.at[1] + d[1] * r, o.at[2] + Math.abs(d[2]) * r * 0.7], [d[0] * sp, d[1] * sp, Math.abs(d[2]) * sp + 1 + 2.5 * er()], 1.2 + 0.8 * er(), 4 + 3 * er(), 1.0 + 1.4 * er(), (0.025 + 0.03 * er()) * Math.sqrt(k), 0, EMBER_HOT, EMBER_COOL, 7 + 9 * er(), er() * 6.28, ground);
+    if (i < Math.round(emberCount * keep)) embers.push(e);
   }
   // 发光小点：炸完以后散在火和尘里、慢慢往上飘，1～2 秒一闪一闪地暗下去（重力取负 = 往上浮）
   const floaters: Ember[] = [];
@@ -189,9 +192,8 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
     const rr = (0.5 + 1.7 * Math.sqrt(er())) * size * 0.8;
     const sp = 0.25 + 0.9 * er();
     const b = er() * Math.PI * 2;
-    floaters.push(
-      new Ember(o.sec + 0.15 + 0.4 * er(), [o.at[0] + Math.cos(a) * rr, o.at[1] + Math.sin(a) * rr, ground + 0.6 + (0.3 + 1.2 * er()) * size], [Math.cos(b) * sp, Math.sin(b) * sp, 0.2 + 0.4 * er()], 0.6, -0.25, 1.1 + 1.1 * er(), (0.05 + 0.05 * er()) * Math.sqrt(k), 0, FLOAT_HOT, FLOAT_COOL, 2.5 + 2.5 * er(), er() * 6.28, ground),
-    );
+    const e = new Ember(o.sec + 0.15 + 0.4 * er(), [o.at[0] + Math.cos(a) * rr, o.at[1] + Math.sin(a) * rr, ground + 0.6 + (0.3 + 1.2 * er()) * size], [Math.cos(b) * sp, Math.sin(b) * sp, 0.2 + 0.4 * er()], 0.6, -0.25, 1.1 + 1.1 * er(), (0.05 + 0.05 * er()) * Math.sqrt(k), 0, FLOAT_HOT, FLOAT_COOL, 2.5 + 2.5 * er(), er() * 6.28, ground);
+    if (i < Math.round(floatCount * keep)) floaters.push(e);
   }
   // 放射光芒：偏水平、往上开，长短不一，细（粗了像几根光棍）
   const rays: Ray[] = Array.from({ length: Math.round(14 + 3 * size) }, () => {
