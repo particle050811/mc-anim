@@ -7,6 +7,7 @@ import { clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { runCadence, runPoseAt } from '@库/角色/跑步.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
+import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { MoveSeg } from '../动作/关键帧.ts';
 import { add3, dist3, lerpV, norm3, scale3, sub3, yawFromTo } from '../动作/关键帧.ts';
 import { handoffB2, handoffB3 } from './交接.ts';
@@ -21,11 +22,12 @@ export const startB2 = {
   warden: handoffB2.wardenEmerge,
   emergeStory: handoffB2.fourthShriekStory + 4.5,
 };
-/** 7-碎盾 段尾：两人在北墙顶南沿，监守者在墙下。黄叛照 handoffB3；刘心忠、监守者照 handoffB3 会踩进方块，往南挪到空格（见文件头） */
+/** 7-碎盾 段尾：两人在北墙顶南沿，监守者在墙下。黄叛照 handoffB3；刘心忠、监守者照 handoffB3 会踩进方块，往南挪到空格（见文件头）；
+ *  监守者再往南 0.5：站在 z 215.9 时手臂会扫进墙根那两格台阶 (−868～−867, −51, 214) */
 export const endFix = {
   hp: handoffB3.huangPan,
   liu: G4(-864.4, -45, 214.45),
-  warden: G4(-867.5, -51, 215.9),
+  warden: G4(-867.5, -51, 216.4),
   li: handoffB3.liYing,
 };
 
@@ -172,6 +174,74 @@ export const runningPose = (at: (t: number) => V3, gait: ReturnType<typeof gaitT
   const dir = sub3(at(t + 0.02), at(t - 0.02));
   const y = yaw ?? (Math.hypot(dir[0], dir[1]) > 1e-4 ? yawFromTo([0, 0, 0], dir) : 0);
   return runPoseAt(p, y, gait.cycles(t), Math.max(2, gait.speed(t)));
+};
+
+// ---------- 人的身子最低点 ----------
+// 照 库/角色/骨架.tsx 的 hipMatrix 和 Figure 摆头、身子、腿的方盒（借刀/碰撞体检.ts 也这么摆），算这一刻身子最低的一点。
+// 坑：骨架的髋高只按脚尖够不够得着地算，跪、深蹲时膝盖、小腿会插进地里；追兵的腿是整根（追兵.tsx），膝一弯髋就压低，整根腿插进地里。
+type M3 = { r: number[]; t: V3 };
+const m3 = (r: number[], t: V3 = [0, 0, 0]): M3 => ({ r, t });
+const mul = (a: M3, b: M3): M3 => {
+  const r: number[] = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r.push(a.r[i * 3] * b.r[j] + a.r[i * 3 + 1] * b.r[3 + j] + a.r[i * 3 + 2] * b.r[6 + j]);
+  const t = [0, 1, 2].map((i) => a.r[i * 3] * b.t[0] + a.r[i * 3 + 1] * b.t[1] + a.r[i * 3 + 2] * b.t[2] + a.t[i]) as V3;
+  return { r, t };
+};
+const chain = (...ms: M3[]) => ms.reduce(mul);
+const Tm = (x: number, y: number, z: number) => m3([1, 0, 0, 0, 1, 0, 0, 0, 1], [x, y, z]);
+const Sm = (x: number, y: number, z: number) => m3([x, 0, 0, 0, y, 0, 0, 0, z]);
+const Rx = (d: number) => { const c = Math.cos(rad(d)), s = Math.sin(rad(d)); return m3([1, 0, 0, 0, c, -s, 0, s, c]); };
+const Ry = (d: number) => { const c = Math.cos(rad(d)), s = Math.sin(rad(d)); return m3([c, 0, s, 0, 1, 0, -s, 0, c]); };
+const Rz = (d: number) => { const c = Math.cos(rad(d)), s = Math.sin(rad(d)); return m3([c, -s, 0, s, c, 0, 0, 0, 1]); };
+const lowestOfBox = (m: M3, [x0, y0, z0, x1, y1, z1]: number[]) => {
+  let low = Infinity;
+  for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) low = Math.min(low, m.r[6] * x + m.r[7] * y + m.r[8] * z + m.t[2]);
+  return low;
+};
+/** 三个人的骨架尺寸（同 借刀/碰撞体检.ts）：身高、头高、身子厚（像素）、有没有小腿 */
+export const FIG = { 李樱: { height: 1.875, headH: 8, torsoD: 4, shins: true }, 黄叛: { height: 1.875, headH: 8, torsoD: 4, shins: false }, 刘心忠: { height: liuHeight, headH: 10, torsoD: 6, shins: false } } as const;
+export type Who = keyof typeof FIG;
+/** 这个姿势下头、身子、腿的方盒最低到哪（场景 z，米） */
+export const bodyLowest = (p: FigurePose, who: Who): number => {
+  const spec = FIG[who];
+  const s = spec.height / 32;
+  const sq = p.squash ?? 1;
+  const reach = (a: number, knee: number) => 6 * Math.cos(rad(a + p.pitch)) + 6 * Math.cos(rad(a + p.pitch - knee));
+  const hipH = 12 + (p.ground ?? 1) * (Math.max(3, reach(p.legR, p.kneeR ?? 0), reach(p.legL, p.kneeL ?? 0)) - 12);
+  const hip = chain(Tm(p.loc[0], p.loc[1], p.loc[2]), Rz(p.yaw ?? 0), Sm(s, s, s), Tm(0, 0, hipH * sq), Rx(p.pitch), Sm(1, 1, sq), Tm(0, 0, -12));
+  const chest = mul(hip, Rz(p.twist ?? 0));
+  const head = chain(chest, Tm(0, 0, 24), Rz(p.headYaw), Rx(p.headPitch));
+  let low = Math.min(lowestOfBox(head, [-4, -4, 0, 4, 4, spec.headH]), lowestOfBox(chest, [-4, -spec.torsoD / 2, 12, 4, spec.torsoD / 2, 24]));
+  for (const [x, angle, roll, yaw, knee] of [[2, p.legR, p.legRRoll ?? 0, -(p.legRYaw ?? 0), p.kneeR ?? 0], [-2, p.legL, -(p.legLRoll ?? 0), p.legLYaw ?? 0, p.kneeL ?? 0]]) {
+    const thigh = chain(hip, Tm(x, 0, 12), Rz(yaw), Ry(roll), Rx(angle));
+    if (!spec.shins) {
+      low = Math.min(low, lowestOfBox(thigh, [-2, -2, -12, 2, 2, 0]));
+      continue;
+    }
+    low = Math.min(low, lowestOfBox(thigh, [-2, -2, -6, 2, 2, 0]), lowestOfBox(chain(thigh, Tm(0, 0, -6), Rx(-knee)), [-2, -2, -6, 2, 2, 0]));
+  }
+  return low;
+};
+/** 整个人上下挪到身子最低点正好在 floor + gap（腾空、贴地扑、滑、翻滚用；这些姿势 ground 是 0，体检不查脚底） */
+export const settle = (p: FigurePose, who: Who, floor: number, gap = 0.02): FigurePose => ({ ...p, loc: [p.loc[0], p.loc[1], p.loc[2] + floor + gap - bodyLowest(p, who)] });
+/** 身子最低点低于 floor + gap 才往上抬（腾空时贴着地飞过去的那几帧） */
+export const clearFloor = (p: FigurePose, who: Who, floor: number, gap = 0.02): FigurePose => (bodyLowest(p, who) < floor + gap ? settle(p, who, floor, gap) : p);
+/** 追兵（腿是整根）的姿势去掉膝：不然骨架按弯腿压低髋，整根腿插进地里 */
+export const rigid = <P extends { kneeR?: number; kneeL?: number }>(p: P): P => ({ ...p, kneeR: 0, kneeL: 0 });
+/** 站着的姿势（脚底 loc 在地上）跪、蹲太深时膝盖插进地：在 w∈[0,1] 里找最小的、身子最低点不低于脚底 tol 的那个（make(1) 要是安全的） */
+export const kneelSafe = (make: (w: number) => FigurePose, who: Who, tol = 0.03): FigurePose => {
+  const ok = (w: number) => {
+    const p = make(w);
+    return bodyLowest(p, who) >= p.loc[2] - tol;
+  };
+  if (ok(0)) return make(0);
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 10; i++) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) hi = mid;
+    else lo = mid;
+  }
+  return make(hi);
 };
 
 /** 抖（害怕、手发抖）：几个不成倍数的正弦叠起来，幅度 amp（度），确定性 */
