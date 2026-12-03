@@ -8,6 +8,8 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { mixPose } from '../../古城戏台/古城戏.ts';
+import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
+import { homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
 import { dollyShot } from '../动作/镜头.ts';
@@ -15,8 +17,8 @@ import { full, lobCast, placePose, poses, sheathed } from '../动作/姿势库.t
 import { storyAt } from '../时钟.ts';
 import * as b9 from './09-借刀.ts';
 import { bowTip } from './风矢.ts';
-import { clearFloor, endFix, flat, forwardOf, gaitTable, kneelSafe, rightOf, rigid, runningPose, settle, sprint, tremble, WARDEN_BODY, wardenBodyPitch, wardenPoint } from './转-共用.ts';
-import type { ArrowState, Beat, BlockPos, BoomDef, BreakDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, MortarState, ShieldState, WardenState } from './类型.ts';
+import { clearFloor, endFix, flat, forwardOf, gaitTable, kneelSafe, rightOf, rigid, runningPose, settle, sprint, tremble, WARDEN_BODY, wardenBodyPitch, wardenDir, wardenPoint } from './转-共用.ts';
+import type { ArrowState, Beat, BlockPos, BoomDef, BreakDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, WardenState } from './类型.ts';
 
 const key = '7-碎盾';
 export const SEC = 11;
@@ -42,7 +44,7 @@ const AS = G4(-868.5, -51, 240.3); // 巷子南口：刘心忠在这炸自己，
 const T0 = {
   crouch: 0.0, jump: 0.22, slam: 1.38,
   hpRun: 0.06, hpDive: 0.98, hpDiveEnd: 1.2, hpSlideEnd: 1.46, hpUp: 1.8, hpRun2: 2.62,
-  lob: 1.86, mortarHits: [2.3, 2.42, 2.54],
+  lob: 1.86,
   turn0: 2.56, charge0: 2.85, shieldUp: 3.05,
   liLeave: 4.72,
   arrowRel: [5.78, 6.03, 6.28, 6.53],
@@ -83,13 +85,14 @@ const t = {
   liuPillar2: kbTimeAt(15.5), // 柱子 (−880, 236) 根上
   liuStop: shatter + KB_SEC,
 };
+// 打击停顿按档（打击.ts：轻 3、中 6、重 10、终结 16 帧）：跳砸重、撞墙中、一拳碎盾是全场的终结那一下、撞柱子中、脚下那一炮中、音爆出手重
 const stops: HitStop[] = [
   { t: t.slam, hold: 10 / 60 },
-  { t: t.ruin, hold: 3 / 60 },
-  { t: t.shatter, hold: 8 / 60 },
-  { t: t.liuPillar, hold: 3 / 60 },
-  { t: t.blast, hold: 2 / 60 },
-  { t: t.fire, hold: 4 / 60 },
+  { t: t.ruin, hold: 6 / 60 },
+  { t: t.shatter, hold: 16 / 60 },
+  { t: t.liuPillar, hold: 6 / 60 },
+  { t: t.blast, hold: 6 / 60 },
+  { t: t.fire, hold: 10 / 60 },
 ];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 
@@ -98,7 +101,7 @@ const faceE = yawFromTo(W9, S1);
 const leap = arcMoveTimed(W9, S1, t.jump, t.slam, 10.5);
 const stepToP2: MoveSeg = { t0: t.shatter + 0.12, t1: t.shatter + 0.9, at: (x) => lerpV(P1, P2, smoothstep01(win(x, t.shatter + 0.12, t.shatter + 0.9))) as V3 };
 // 音爆以后走到北墙根下（从 (−868, 218) 那只感测体、第二版 6-拆恼鬼 那个坑的东边绕），段尾前站定
-const toEnd = sprint([P2, G4(-865.7, -51, 221.6), G4(-865.5, -51, 218.2), endFix.warden], 9.15, 10, 0.2, 0.25);
+const toEnd = sprint([P2, G4(-865.7, -51, 221.6), G4(-865.5, -51, 218.2), endFix.warden], 8.95, 12, 0.2, 0.25);
 const wMove = moveTrack([holdAt(W9, 0, t.jump), leap, holdAt(S1, t.slam, charge.t0), charge, holdAt(P1, charge.t1, stepToP2.t0), stepToP2, holdAt(P2, stepToP2.t1, toEnd.t0), toEnd, holdAt(endFix.warden, toEnd.t1, SEC)]);
 function wardenPos(a: number): V3 {
   return wMove.at(a);
@@ -141,7 +144,7 @@ export const wardenAt = (a: number): WardenState => {
   const crouch = bump(a, 0, t.jump + 0.08) * 16;
   const air = a > t.jump && a < t.slam ? 10 * Math.sin(Math.PI * win(a, t.jump, t.slam)) : 0;
   const slamDip = 14 * bump(a, t.slam - 0.03, t.slam + 0.45);
-  const cannon = t.mortarHits.reduce((s, h) => s + 5 * bump(a, h, h + 0.22), 0);
+  const cannon = MORTAR_HITS.reduce((s, h) => s + 5 * bump(a, h, h + 0.22), 0);
   const charging = a > charge.t0 && a < charge.t1 + 0.1 ? 16 * Math.sin(Math.PI * Math.min(1, win(a, charge.t0 - 0.05, charge.t1 + 0.12) * 1.15)) : 0;
   const arrows = t.arrowRel.reduce((s, r) => s - 3 * bump(a, r + 0.18, r + 0.4), 0);
   const lean = crouch + air + slamDip + cannon + charging + arrows;
@@ -151,7 +154,7 @@ export const wardenAt = (a: number): WardenState => {
   // 头：落地后转向扑开的黄叛；走到墙根下抬头看墙顶上的两人
   const hpLook = a > t.slam && a < t.turn0 ? Math.max(-55, Math.min(55, nearAngle(0, yawFromTo(p, hpMove.at(a)) - wardenYaw(a)))) * smoothstep01(win(a, t.slam + 0.15, t.slam + 0.4)) : 0;
   const lookUp = smoothstep01(win(a, toEnd.t0 + 0.2, SEC - 0.3));
-  const hurt = Math.max(0, ...t.mortarHits.map((h) => (a >= h ? Math.max(0, 1 - (a - h) / 0.35) : 0)), ...t.arrowRel.map((r) => (a >= r + 0.18 ? Math.max(0, 1 - (a - r - 0.18) / 0.3) : 0)));
+  const hurt = Math.max(0, ...MORTAR_HITS.map((h) => (a >= h ? Math.max(0, 1 - (a - h) / 0.35) : 0)), ...t.arrowRel.map((r) => (a >= r + 0.18 ? Math.max(0, 1 - (a - r - 0.18) / 0.3) : 0)));
   return {
     p,
     yaw: wardenYaw(a) + 180,
@@ -342,8 +345,22 @@ const staffTip = (a: number): V3 => {
   return add3(st.pose.loc as V3, add3(scale3(forwardOf(st.pose.yaw ?? 0), 0.9), add3(scale3(rightOf(st.pose.yaw ?? 0), 0.35), [0, 0, 1.55])));
 };
 
+// ---------- 追踪迫击炮（库/特效/追踪弹道.ts）：三发从杖头散开再拐着弯咬上它的背（接：投射物：画面照路径画苦力怕头、烟带、绿光） ----------
+// 目标是它背上那一点（不算挨炮那一晃，免得和打中时刻绕圈）；三发都要打中，打中时刻就是它挨炮晃那几下
+const volley = homingVolley({
+  from: staffTip(t.lob),
+  launchSec: t.lob,
+  target: (sec) => wardenPoint(wardenPos(sec), wardenYaw(sec), 0, [0, WARDEN_BODY.backFwd - 0.1, 1.6], 0),
+  // 它离杖头只有 16 米，默认的 50 米/秒、200°/秒拐不回来（散开就失锁）：放慢一点、拐得急一点，三发都咬得上
+  count: 3, fanDeg: 160, spreadDeg: 30, elevDeg: 28, intervalSec: 0.07, speed: 40, maxTurnDegPerSec: 700, navGain: 5, armSec: 0.08, groundZ: S1[2], seed: 31,
+});
+const MORTAR_HITS = volley.map((p) => p.end.sec);
+const mortarBlasts = volley.flatMap((p) => pathBlast(p) ?? []);
+
 // ---------- 箭 ----------
-type Pin = { rel: number; hit: number; from: V3; to: V3; local: V3; dirLocal: V3 };
+// 胸口那支（7-借刀 挑回去扎上的，钉在身上跟着它走）；背上四支冷箭：放箭时箭尖 → 它背上那一点，扎上以后钉在身上、箭杆抖（交锋.ts 的 planImpale）
+// 接：监守者：插在身上的箭钉在 body 部件上，现在跟根节点、前栽和几个原版动作的折腰走
+type Pin = { rel: number; hit: number; from: V3; to: V3; local: V3; dirLocal: V3; impale: ReturnType<typeof planImpale> };
 const pins: Pin[] = t.arrowRel.map((rel, i) => {
   const hitT = rel + 0.18;
   const w = wardenAt(hitT);
@@ -352,68 +369,31 @@ const pins: Pin[] = t.arrowRel.map((rel, i) => {
   const from = bowTip(HL, yawFromTo(HL, to), Math.atan2(to[2] - (HL[2] + 1.55), Math.hypot(to[0] - HL[0], to[1] - HL[1])) * deg);
   const hit = rel + dist3(from, to) / ARROW_V;
   // 扎进去的方向换到它身上：大致从背后往前，偏一点
-  return { rel, hit, from, to, local, dirLocal: norm3([-0.25 + 0.15 * i, 1, -0.15]) };
+  const dirLocal = norm3([-0.25 + 0.15 * i, 1, -0.15]);
+  return { rel, hit, from, to, local, dirLocal, impale: planImpale({ sec: hit, at: to, dir: dirLocal, strength: 0.7 }) };
 });
-const arrowsAt = (a: number): ArrowState[] => {
-  const out: ArrowState[] = [];
-  const w = wardenAt(a);
+const pinnedArrow = (w: WardenState, a: number, local: V3, dirLocal: V3): ArrowState => {
+  const faceYaw = w.yaw - 180;
   const bp = wardenBodyPitch(w.anims);
+  const dir = wardenDir(faceYaw, w.lean ?? 0, dirLocal, bp);
+  // 箭的位置是箭头：从钉的那一点往里扎 0.15
+  return { p: add3(wardenPoint(w.p, faceYaw, w.lean ?? 0, local, bp), scale3(dir, 0.15)), dir };
+};
+const arrowsAt = (a: number): ArrowState[] => {
+  const w = wardenAt(a);
+  const out: ArrowState[] = [pinnedArrow(w, a, b9.chestPin, b9.chestPinDir)];
   for (const pn of pins) {
     if (a < pn.rel) continue;
     if (a < pn.hit) {
       out.push({ p: lerpV(pn.from, pn.to, (a - pn.rel) / (pn.hit - pn.rel)) as V3, dir: norm3(sub3(pn.to, pn.from)) });
       continue;
     }
-    // 钉在它背上（接：监守者：插在背上的箭钉在 body 部件上，现在跟根节点、前栽和几个原版动作的折腰走）
-    const base = wardenPoint(w.p, wFace(a), w.lean ?? 0, pn.local, bp);
-    const ahead = wardenPoint(w.p, wFace(a), w.lean ?? 0, add3(pn.local, scale3(pn.dirLocal, 0.3)), bp);
-    const dir = norm3(sub3(ahead, base));
-    // 箭身露在外面：箭的位置是箭头，往里扎进去 0.15
-    const wob = Math.exp(-(a - pn.hit) * 6) * Math.sin((a - pn.hit) * 55) * 0.08;
-    out.push({ p: add3(base, scale3(dir, 0.15)), dir: norm3(add3(dir, [wob, -wob, 0])) });
+    out.push(pinnedArrow(w, a, pn.local, impaleArrowDir(pn.impale, a)));
   }
   return out;
 };
 
-// ---------- 迫击炮（接：投射物：三发追踪炮——先散开、拖着绿光和烟，再拐着弯咬上它的背；炸自己；往两人脚下砸一炮） ----------
-type Shell = { t0: number; t1: number; p0: () => V3; c: (p0: V3, p2: V3) => V3; p2: () => V3 };
-const bez = (p0: V3, c: V3, p2: V3, u: number): V3 => add3(add3(scale3(p0, (1 - u) * (1 - u)), scale3(c, 2 * u * (1 - u))), scale3(p2, u * u));
-const bezD = (p0: V3, c: V3, p2: V3, u: number): V3 => add3(scale3(sub3(c, p0), 2 * (1 - u)), scale3(sub3(p2, c), 2 * u));
-const spread = [-1, 0, 1];
-const backHit = (i: number) => () => {
-  const h = t.mortarHits[i];
-  const w = wardenAt(h);
-  return wardenPoint(w.p, wFace(h), w.lean ?? 0, [0.35 * spread[i], WARDEN_BODY.backFwd - 0.1, 1.5 + 0.25 * i], 0);
-};
-const shells: Shell[] = [
-  ...[0, 1, 2].map((i) => ({
-    t0: t.lob + 0.07 * i,
-    t1: t.mortarHits[i],
-    p0: () => staffTip(t.lob + 0.07 * i),
-    // 先往上、往两边散开，再兜回来扎它的背（控制点抬高 7～9 格、往侧面甩 5 格）
-    c: (p0: V3, p2: V3) => add3(lerpV(p0, p2, 0.35) as V3, add3(scale3(rightOf(yawFromTo(p0, p2)), 5.5 * spread[i] + 1.2), [0, 0, 7.5 + 1.2 * i])),
-    p2: backHit(i),
-  })),
-  { t0: t.rocket - 0.06, t1: t.rocket, p0: () => staffTip(t.rocket - 0.06), c: (p0: V3, p2: V3) => lerpV(p0, p2, 0.5) as V3, p2: () => add3(AS, [0, -0.4, 0.2]) },
-  { t0: t.blast - 0.05, t1: t.blast, p0: () => staffTip(t.blast - 0.05), c: (p0: V3, p2: V3) => lerpV(p0, p2, 0.5) as V3, p2: () => lerpV(HL, LL, 0.5) as V3 },
-];
-const shellCache = shells.map((s) => {
-  const p0 = s.p0();
-  const p2 = s.p2();
-  return { ...s, P0: p0, P2: p2, C: s.c(p0, p2) };
-});
-const mortarsAt = (a: number): MortarState[] =>
-  shellCache
-    .filter((s) => a >= s.t0 && a < s.t1)
-    .map((s) => {
-      // 追踪炮越飞越快
-      const x = win(a, s.t0, s.t1);
-      const u = x * x * 0.4 + x * 0.6;
-      const du = (0.8 * x + 0.6) / (s.t1 - s.t0);
-      return { at: bez(s.P0, s.C, s.P2, u), vel: scale3(bezD(s.P0, s.C, s.P2, u), du) };
-    });
-
-// ---------- 护盾：巷口立起来，挨一拳整面碎掉（接：打击反馈：护盾整面碎成发光碎片、碎片带光散开） ----------
+// ---------- 护盾：巷口立起来，挨一拳整面碎掉（裂纹、碎片在 shieldHits） ----------
 const shieldDir = norm3(sub3(add3(P1, [0, 0, 1.8]), add3(L1, [0, 0, 1.6])));
 const shieldAtP = add3(add3(L1, scale3(flat(shieldDir), 1.05)), [0, 0, 1.45]);
 const shieldAt = (a: number): ShieldState | undefined => {
@@ -471,17 +451,17 @@ const chargeRoute = { from: charge.at(cruise0), to: charge.at(cruise1), t0: crui
 const kbRoute = (s0: number, s1: number, radius: number, height: number) => ({ from: kbAt(s0), to: kbAt(s1), t0: kbTimeAt(s0), t1: kbTimeAt(s1), radius, height });
 const hits: HitEvent[] = [
   // 跳砸落地：最重的一下之一（接：打击反馈：落地 1～2 帧反色；爆炸环境：裂纹放射、尘浪贴地扑出去）
-  { t: t.slam, at: add3(CRATER, [0, 0, 0.5]), kind: 'hammer', strength: 3.0, dir: [0, 0, -1] },
-  ...t.mortarHits.map((h, i): HitEvent => ({ t: h, at: shellCache[i].P2, kind: 'explosion', strength: 1.3 })),
-  { t: t.ruin, at: add3(charge.at(t.ruin), add3(scale3(flat(sub3(P1, S1)), 0.9), [0, 0, 1.4])), kind: 'wall', strength: 2.4, dir: flat(sub3(P1, S1)) },
-  { t: t.shatter, at: shieldAtP, kind: 'shield', strength: 2.8, dir: PUNCH_DIR },
-  { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 1.8, dir: PUNCH_DIR },
+  // 强度按档（打击.ts）：跳砸重（终结留给一拳碎盾，那一下记在 shieldHits）
+  { t: t.slam, at: add3(CRATER, [0, 0, 0.5]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1] },
+  ...mortarBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2 })),
+  { t: t.ruin, at: add3(charge.at(t.ruin), add3(scale3(flat(sub3(P1, S1)), 0.9), [0, 0, 1.4])), kind: 'wall', strength: 1.4, dir: flat(sub3(P1, S1)) },
+  { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 1.2, dir: PUNCH_DIR },
   { t: t.liuLand, at: add3(kbAt(KB_LAND), [0, 0, 0.3]), kind: 'land', strength: 1.0 },
-  { t: t.liuPillar2, at: add3(kbAt(15.5), [0, 0, 0.4]), kind: 'wall', strength: 1.1, dir: PUNCH_DIR },
-  ...pins.map((pn): HitEvent => ({ t: pn.hit, at: pn.to, kind: 'slash', strength: 0.7, dir: norm3(sub3(pn.to, pn.from)) })),
+  { t: t.liuPillar2, at: add3(kbAt(15.5), [0, 0, 0.4]), kind: 'wall', strength: 0.9, dir: PUNCH_DIR },
+  ...pins.map((pn): HitEvent => ({ t: pn.hit, at: pn.to, kind: 'impale', strength: 0.7, dir: norm3(sub3(pn.to, pn.from)) })),
   { t: t.rocket, at: add3(AS, [0, 0, 0.2]), kind: 'explosion', strength: 1.5 },
   { t: t.rocketLand, at: LL, kind: 'land', strength: 0.8 },
-  { t: t.blast, at: lerpV(HL, LL, 0.5) as V3, kind: 'explosion', strength: 1.9 },
+  { t: t.blast, at: lerpV(HL, LL, 0.5) as V3, kind: 'explosion', strength: 1.4 },
   { t: t.topLand, at: endFix.hp, kind: 'land', strength: 0.9 },
   { t: t.topLand + 0.05, at: endFix.liu, kind: 'land', strength: 0.8 },
 ];
@@ -524,8 +504,10 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   arrows: arrowsAt,
-  mortars: mortarsAt,
+  homingMortars: [{ paths: volley }],
   shield: shieldAt,
+  // 一拳打在盾上：全场的终结那一下（黑白反色帧、屏幕裂纹），整面碎成发光碎片（库/特效/护盾裂纹.ts）
+  shieldHits: [{ t: t.shatter, at: shieldAtP, kind: 'fist', dir: PUNCH_DIR, strength: 2.8, shatter: true }],
   stops,
   hits,
   breaks,
@@ -553,8 +535,8 @@ export const beat: Beat = {
     { name: '冲', t0: t.ruinCut, t1: t.punch - 0.02, cam: dollyShot(t.ruinCut, t.punch, { pos: add3(L1, add3(scale3(chargeDir, 1.2), add3(scale3(chargeSide, 1.9), [0, 0, 1.0]))), tgt: up(lerpV(P1, S1, 0.55) as V3, 1.7), lens: 18 }, { pos: add3(L1, add3(scale3(chargeDir, 1.3), add3(scale3(chargeSide, 2.0), [0, 0, 0.95]))), tgt: up(P1, 1.6), lens: 18 }) },
     // 拳：侧面近景，一拳砸在盾上，盾整面碎，刘心忠被打飞
     { name: '拳', t0: t.punch - 0.02, t1: t.shatter + 0.18, cam: dollyShot(t.punch - 0.02, t.shatter + 0.18, { pos: add3(lerpV(P1, L1, 0.5) as V3, add3(scale3(southOf(PUNCH_DIR), 3.4), [0, 0, 1.6])), tgt: up(lerpV(P1, L1, 0.55) as V3, 1.65), lens: 20 }, { pos: add3(lerpV(P1, L1, 0.5) as V3, add3(scale3(southOf(PUNCH_DIR), 3.6), [0, 0, 1.55])), tgt: up(lerpV(L1, kbAt(3), 0.5) as V3, 1.4), lens: 20 }) },
-    // 穿房：亭子东南角外（巷子南口往北）侧面，他翻滚着飞过台阶、撞断柱子（柱子格子里只这一条线看得见那根柱子）；落到台上那一刻切
-    { name: '穿房', t0: t.shatter + 0.18, t1: kbTimeAt(12.6), cam: (a) => ({ pos: G4(-868.0, -48.5, 239.0), tgt: up(liuMove.at(a), 0.6), lens: 20 }) },
+    // 穿房：亭子东边檐下（巷子里，他那条线的东南侧），他翻滚着从镜头前飞过台阶、撞断柱子（亭子柱子一格一根，逐格找过这一点从头到尾都看得见他）；落到台上那一刻切
+    { name: '穿房', t0: t.shatter + 0.18, t1: kbTimeAt(12.6), cam: (a) => ({ pos: G4(-870.5, -47.4, 231.0), tgt: up(liuMove.at(a), 0.6), lens: 18 }) },
     // 滑出：亭子里他落点东南（两排柱子中间），他背朝镜头贴着台面滑出去、撞断另一根柱子的根、滑出台边掉下去
     { name: '滑出', t0: kbTimeAt(12.6), t1: t.liLeave + 0.16, cam: (a) => ({ pos: G4(-875.5, -48.6, 235.0), tgt: up(liuMove.at(a), 0.5), lens: 20 }) },
     // 李樱：北墙根贴地，他从羊毛上跳下来，落在一块新冒出来的羊毛上，一点头又蹿出去往西（接：人物动作：跳着走的步子）
