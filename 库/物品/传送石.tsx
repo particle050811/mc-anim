@@ -41,8 +41,10 @@ const facingAngles = (dir: V3) => {
 };
 const g2s = (g: V3): V3 => [g[0], -g[2], g[1]];
 
-// 按住使用时的粒子：脚底(刻) 给人的脚底（场景），视线 = 看的方向；t0 = 开始使用的那一刻；主手右手（默认）
-export const warpStoneUseParticles = (feetAt: (tick: number) => V3, lookDir: V3, t0: number, seed: number, durationTicks = WARP.holdTicks): ParticleSpawn[] => {
+// 按住使用时的粒子：脚底(刻) 给人的脚底（场景），视线 = 看的方向；t0 = 开始使用的那一刻；主手右手（默认）。
+// aura: false 只放手边那几颗 reverse_portal（身边那一大圈 crimson_spore、reverse_portal、witch 不出，随机数照旧抽，手边那几颗的位置不变）
+export const warpStoneUseParticles = (feetAt: (tick: number) => V3, lookDir: V3, t0: number, seed: number, durationTicks = WARP.holdTicks, o: { aura?: boolean } = {}): ParticleSpawn[] => {
+  const aura = o.aura ?? true;
   const rand = mulberry32(seed * 3571 + 13);
   const out: ParticleSpawn[] = [];
   const { yaw, pitch } = facingAngles(lookDir);
@@ -54,7 +56,8 @@ export const warpStoneUseParticles = (feetAt: (tick: number) => V3, lookDir: V3,
   const pitchRad = pitch * DEG;
   [hx, hy] = [hx * Math.cos(pitchRad) + hy * Math.sin(pitchRad), hy * Math.cos(pitchRad) - hx * Math.sin(pitchRad)];
   let id = 0;
-  const add = (kind: ParticleSpawn['kind'], tick: number, gp: V3, gv: V3) => {
+  const add = (kind: ParticleSpawn['kind'], tick: number, gp: V3, gv: V3, keep = true) => {
+    if (!keep) return;
     const feetPos = feetAt(tick);
     const offset = g2s(gp);
     out.push({ kind: kind, 刻: tick, p: [feetPos[0] + offset[0], feetPos[1] + offset[1], feetPos[2] + offset[2]], v: g2s(gv), seed: seed * 1009 + id++ });
@@ -66,11 +69,11 @@ export const warpStoneUseParticles = (feetAt: (tick: number) => V3, lookDir: V3,
     const count = Math.max(4, Math.floor(prog * 48));
     if (remaining % 5 === 0) {
       for (let i = 0; i < Math.min(4, count); i++) add('reverse_portal', k, [hx + (rand() - 0.5) * 0.5, hy + rand(), hz + (rand() - 0.5) * 0.5], [0, 0.05, 0]);
-      if (prog >= 0.25) for (let i = 0; i < count; i++) add('crimson_spore', k, [(rand() - 0.5) * 1.5, rand(), (rand() - 0.5) * 1.5], [0, rand() * 0.5, 0]);
-      if (prog >= 0.5) for (let i = 0; i < count; i++) add('reverse_portal', k, [(rand() - 0.5) * 1.5, rand(), (rand() - 0.5) * 1.5], [0, rand(), 0]);
-      if (prog >= 0.75) for (let i = 0; i < Math.floor(count / 3); i++) add('witch', k, [(rand() - 0.5) * 1.5, 0.5 + rand(), (rand() - 0.5) * 1.5], [0, rand(), 0]);
+      if (prog >= 0.25) for (let i = 0; i < count; i++) add('crimson_spore', k, [(rand() - 0.5) * 1.5, rand(), (rand() - 0.5) * 1.5], [0, rand() * 0.5, 0], aura);
+      if (prog >= 0.5) for (let i = 0; i < count; i++) add('reverse_portal', k, [(rand() - 0.5) * 1.5, rand(), (rand() - 0.5) * 1.5], [0, rand(), 0], aura);
+      if (prog >= 0.75) for (let i = 0; i < Math.floor(count / 3); i++) add('witch', k, [(rand() - 0.5) * 1.5, 0.5 + rand(), (rand() - 0.5) * 1.5], [0, rand(), 0], aura);
     }
-    if (remaining === 1) for (let i = 0; i < count; i++) add('reverse_portal', k, [(rand() - 0.5) * 1.5, rand() + 1, (rand() - 0.5) * 1.5], [0, rand(), 0]);
+    if (remaining === 1) for (let i = 0; i < count; i++) add('reverse_portal', k, [(rand() - 0.5) * 1.5, rand() + 1, (rand() - 0.5) * 1.5], [0, rand(), 0], aura);
   }
   return out;
 };
