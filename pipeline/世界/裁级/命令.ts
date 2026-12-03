@@ -5,7 +5,7 @@ import { UsageError, parseArgs } from '../../cli/参数.ts';
 import type { Command } from '../../cli/命令.ts';
 import { loadAllSegments, selectSegs } from '../../清单/清单.ts';
 import { readTerrainTable } from '../版本.ts';
-import { importTrimmed, registerTrimmed, trimPack } from './裁剪.ts';
+import { importTrimmed, registerTrimmed, trimPack, trimTargets } from './裁剪.ts';
 import { compareWithUsage, packPlan, planKeys, planSegs, usageIsCurrent, writePlan } from '../../渲/加载计划.ts';
 
 type SubCommand = { usage: string; 跑: (args: string[], runRecord: Parameters<Command['跑']>[1]) => Promise<number | void> };
@@ -27,7 +27,7 @@ export const TRIM_COMMANDS: Record<string, SubCommand> = {
       // 裁级是为了发布（pull 只下裁过的）和笔记本回传；可见性私有的包不进发布（分发/发布.ts），不裁
       for (const pack of p.位置) if (table[pack]!.visibility === '私有') throw new UsageError(`${pack} 可见性私有，不进发布，不用裁`);
       for (const pack of p.位置) {
-        let used: Iterable<string>;
+        let used: string[];
         if (p.value['--keep']) {
           // 手给的留表（核对缺级报错用）：每行 L\ti\tj，照常补祖先和 L3 以上
           used = fs.readFileSync(path.resolve(p.value['--keep']), 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').join('|'));
@@ -35,15 +35,19 @@ export const TRIM_COMMANDS: Record<string, SubCommand> = {
         } else {
           const c = await packPlan(pack, (s) => console.log(s));
           if (!c.segCount) throw new Error(`没有段声明地形包 ${pack}，不用裁`);
-          used = c.used.keys();
+          used = [...c.used.keys()];
           console.log(`${pack}：${c.segCount} 段用到 ${c.used.size} 个区段`);
         }
-        const r = await trimPack(pack, used);
-        runRecord.artifacts.push(r.dir);
-        if (p.toggles.has('--no-register')) console.log(`没登记（--no-register）：${r.dir}`);
-        else {
-          const old = registerTrimmed(pack, r.record);
-          console.log(`登记进 assets/地形版本.json：${pack} 正式出片读 ${r.record.version}${old && old !== r.record.version ? `（原来是 ${old}）` : ''}`);
+        // 世界底包每套模拟起级各裁一版（同一份留表），普通包一版
+        for (const { policy } of trimTargets(table[pack]!)) {
+          const r = await trimPack(pack, used, console.log, policy);
+          runRecord.artifacts.push(r.dir);
+          const name = policy ? `${pack} 的 ${policy} 套` : pack;
+          if (p.toggles.has('--no-register')) console.log(`没登记（--no-register）：${r.dir}`);
+          else {
+            const old = registerTrimmed(pack, r.record, policy);
+            console.log(`登记进 assets/地形版本.json：${name} 裁过的包 ${r.record.version}${old && old !== r.record.version ? `（原来是 ${old}）` : ''}`);
+          }
         }
       }
       return 0;
