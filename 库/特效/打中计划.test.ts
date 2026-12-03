@@ -1,6 +1,7 @@
-// 打中计划：强度分档、档越重火星越多、灯越亮、冲击环越大；命中那一帧（带浮点误差）就有闪光、第一帧灯最亮；反色帧只有终结档、按 60 帧排；同一组参数算两遍一样。
+// 打中计划：强度分档、档越重火星越多、灯越亮、冲击环越大；命中那一帧（带浮点误差）就有闪光、第一帧灯最亮；反色帧只有终结档、按 60 帧排；同一组参数算两遍一样；
+// 贴脸的镜头光晕、火星按画面高封顶，远镜头照世界尺寸。
 import { describe, expect, it } from 'vitest';
-import { hitBurstGlows, hitBurstLights, invertFrameAt, planHitBurst, tierOf, withExtras, type HitBurstOptions } from './打中计划.ts';
+import { hitBurstGlows, hitBurstHalos, hitBurstLights, invertFrameAt, planHitBurst, tierOf, withExtras, type HitBurstOptions, type ViewAxes } from './打中计划.ts';
 
 const base: HitBurstOptions = { kind: 'blade', at: [0, 0, 1.2], sec: 2, strength: 1, dir: [-1, 0, 0], ground: 0, seed: 3 };
 
@@ -44,5 +45,20 @@ describe('打中计划', () => {
     const q = withExtras(p, [{ ...p.sparks[0]!, life: [2, 3], seed: 9 }], [{ from: [0, 0, 1], to: [0, 1, 1], sec: 2, durationSec: 0.1, w: 0.02 }]);
     expect(q.end).toBeGreaterThan(p.end);
     expect(hitBurstGlows(q, 2).length).toBeGreaterThan(hitBurstGlows(p, 2).length);
+  });
+  it('贴脸的镜头：光晕半径封在画面高的 maxScreen 以内、火星半径不过 0.5%；远镜头照世界尺寸不缩', () => {
+    const p = planHitBurst({ ...base, strength: 2 });
+    const viewAt = (d: number): ViewAxes => ({ right: [0, 1, 0], up: [0, 0, 1], eye: [d, 0, 1.2], forward: [-1, 0, 0], tanHalf: 0.34 });
+    const near = viewAt(0.8);
+    const screenH = 2 * 0.8 * 0.34;
+    const halo = hitBurstHalos(p, 2.01, near)[0]!;
+    expect(halo.w).toBeLessThanOrEqual(p.flash.maxScreen * screenH * 1.15 + 1e-9);
+    const far = hitBurstHalos(p, 2.01, viewAt(30))[0]!;
+    expect(far.w).toBeGreaterThan(p.flash.haloW * 0.85 - 1e-9);
+    const sparks = hitBurstGlows(p, 2.1, near).filter((g) => g.b !== undefined); // 星芒 0.07 秒就收了，这时带两头的都是火星
+    for (const g of sparks) {
+      const depth = Math.min(...[g.a, g.b!].map((q) => Math.max(0.05, 0.8 - q[0])));
+      expect(g.w).toBeLessThanOrEqual(0.005 * 2 * depth * 0.34 + 1e-9);
+    }
   });
 });

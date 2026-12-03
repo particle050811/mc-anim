@@ -4,21 +4,22 @@
 // 不在这里的：灯（hitBurstLights 交给画布里唯一的 FxLightPool）、扭曲（plan.shocks 交给 ShockDistortion）、反色帧（反色帧.tsx）、屏幕裂纹（屏幕裂纹.tsx）、震屏（plan.impacts 交给 shakeCam）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
 import { rad } from '../../engine/core/数学.ts';
-import { sightDir, type Cam } from '../../engine/core/机位.ts';
+import { lensToFov, sightDir, type Cam } from '../../engine/core/机位.ts';
 import { GlowQuads } from './光片.tsx';
 import { VanillaParticles } from './原版粒子.tsx';
 import { bloomLayer } from './夜幕刀光/共用.tsx';
-import { activeBursts, hitBurstDebrisAt, hitBurstGlows, hitBurstSmoke, type DebrisCube, type HitBurstPlan, type ViewAxes } from './打中计划.ts';
+import { activeBursts, hitBurstDebrisAt, hitBurstGlows, hitBurstHalos, hitBurstSmoke, type DebrisCube, type HitBurstPlan, type ViewAxes } from './打中计划.ts';
 import { vCross, vNorm, vRotate } from './向量.ts';
 
-/** 机位在画面上的右、上（场景坐标，算进 roll）：星芒贴着画面摆 */
-export const viewAxesOf = (cam: Cam): ViewAxes => {
+/** 机位在画面上的右、上（场景坐标，算进 roll）：星芒贴着画面摆；给了宽高比再带上眼睛、视线、竖直半视角，闪光、火星按画面封顶（打中计划.ts 的 ViewAxes） */
+export const viewAxesOf = (cam: Cam, aspect?: number): ViewAxes => {
   const forward = sightDir(cam);
   const right0 = vNorm(vCross(forward, [0, 0, 1]), [1, 0, 0]);
   const up0 = vCross(right0, forward);
-  if (!cam.roll) return { right: right0, up: up0 };
-  return { right: vRotate(right0, forward, -rad(cam.roll)), up: vRotate(up0, forward, -rad(cam.roll)) };
+  const axes = cam.roll ? { right: vRotate(right0, forward, -rad(cam.roll)), up: vRotate(up0, forward, -rad(cam.roll)) } : { right: right0, up: up0 };
+  return aspect ? { ...axes, eye: cam.pos, forward, tanHalf: Math.tan(rad(lensToFov(cam.lens, aspect)) / 2) } : axes;
 };
 
 const box = new THREE.BoxGeometry(1, 1, 1);
@@ -51,13 +52,14 @@ export const DebrisCubes: React.FC<{ items: readonly DebrisCube[] }> = ({ items 
   return items.length ? <primitive object={mesh} /> : null;
 };
 
-/** 几下打中这一刻的画。cam：这一帧的机位（星芒贴画面）；bloom：闪光、光晕也进夜幕泛光（默认要） */
+/** 几下打中这一刻的画。cam：这一帧的机位（星芒贴画面、贴脸的镜头闪光和火星按画面封顶）；bloom：光晕也进夜幕泛光（默认要） */
 export const HitBursts: React.FC<{ plans: readonly HitBurstPlan[]; sec: number; cam?: Cam; bloom?: boolean }> = ({ plans, sec, cam, bloom = true }) => {
+  const aspect = useThree((s) => s.size.width / s.size.height);
   const live = activeBursts(plans, sec);
-  const view = cam ? viewAxesOf(cam) : undefined;
+  const view = cam ? viewAxesOf(cam, aspect) : undefined;
   const glows = live.flatMap((p) => hitBurstGlows(p, sec, view));
   // 泛光那一路只放光晕（大、淡的圆点）：离屏图没有场景深度，细火星放进去会隔着身子透出来；泛光合成还会把它原样再加一遍，所以压到三成
-  const soft = bloom ? glows.filter((g) => g.b === undefined && !g.hot && g.w > 0.3).map((g) => ({ ...g, alpha: g.alpha * 0.3 })) : [];
+  const soft = bloom ? live.flatMap((p) => hitBurstHalos(p, sec, view)).map((g) => ({ ...g, alpha: g.alpha * 0.3 })) : [];
   const debris = live.flatMap((p) => hitBurstDebrisAt(p, sec));
   const smoke = hitBurstSmoke(live, sec);
   return (

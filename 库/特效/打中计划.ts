@@ -10,7 +10,7 @@ import { START_EPS, shockEndSec, type Shock } from './冲击扭曲状态.ts';
 import { hexRgb, type GlowItem, type Rgb } from './命中火花状态.ts';
 import { serverSendParticles, type ParticleSpawn } from './原版粒子状态.ts';
 import { sparkEndSec, sparksGlows, sparkStatesAt, type SparkEmitter, type SparkPalette } from './火星.ts';
-import { vAdd, vBasis, vMad, vNorm, vScale } from './向量.ts';
+import { vAdd, vBasis, vDot, vMad, vNorm, vScale, vSub } from './向量.ts';
 import type { Impact } from './震屏.ts';
 
 /** blade 刀砍人；parry 刀磕箭；clash 刀对爪、对拳（两边硬碰）；strike 拳脚打人；shield 打在护盾上；warden 打在、扎进监守者；cleave 刀劈炮弹；impact 人砸地、撞墙（尘多火星少） */
@@ -84,13 +84,16 @@ type TierParams = {
   shake: number;
   shakeSec: number;
   stopFrames: number;
+  /** 贴脸的镜头：光晕半径最多占画面高的比例（闪光、星芒跟着一起缩）；冲击环跑满时半径最多占的比例 */
+  screen: number;
+  shockScreen: number;
 };
 // 每档：火星颗数、核心闪光半宽（格）和停几帧、光晕、灯（three 点光源亮度、照多远、褪多快）、冲击环、火星速度和寿命、碎块、poof、建议的震屏和打击停顿（Linker 打戏 skill：轻 4～6、中 8～12、重 15～20 帧，这里取偏短的一头）
 export const TIERS: Record<HitTier, TierParams> = {
-  light: { sparks: 120, flash: 0.13, flashFrames: 1, halo: 0.55, haloSec: 0.12, light: 40, lightDist: 8, lightDecay: 0.07, shock: 1.4, shockStrength: 1.2, rim: 0.22, speed: [6, 26], life: [0.2, 0.55], debris: 10, smoke: 3, shake: 0.003, shakeSec: 0.06, stopFrames: 3 },
-  medium: { sparks: 260, flash: 0.2, flashFrames: 2, halo: 0.85, haloSec: 0.16, light: 90, lightDist: 11, lightDecay: 0.1, shock: 2.4, shockStrength: 1.3, rim: 0.3, speed: [7, 34], life: [0.25, 0.75], debris: 22, smoke: 6, shake: 0.006, shakeSec: 0.12, stopFrames: 6 },
-  heavy: { sparks: 450, flash: 0.3, flashFrames: 2, halo: 1.3, haloSec: 0.2, light: 190, lightDist: 15, lightDecay: 0.14, shock: 3.8, shockStrength: 1.45, rim: 0.38, speed: [8, 42], life: [0.3, 0.95], debris: 36, smoke: 10, shake: 0.012, shakeSec: 0.3, stopFrames: 10 },
-  finisher: { sparks: 800, flash: 0.48, flashFrames: 3, halo: 2.1, haloSec: 0.28, light: 420, lightDist: 24, lightDecay: 0.2, shock: 6.8, shockStrength: 1.6, rim: 0.5, speed: [10, 55], life: [0.35, 1.2], debris: 60, smoke: 18, shake: 0.022, shakeSec: 0.5, stopFrames: 16 },
+  light: { sparks: 120, flash: 0.13, flashFrames: 1, halo: 0.55, haloSec: 0.12, light: 6, lightDist: 7, lightDecay: 0.07, shock: 1.4, shockStrength: 1.2, rim: 0.22, speed: [6, 26], life: [0.2, 0.55], debris: 10, smoke: 3, shake: 0.003, shakeSec: 0.06, stopFrames: 3, screen: 0.09, shockScreen: 0.2 },
+  medium: { sparks: 260, flash: 0.2, flashFrames: 2, halo: 0.85, haloSec: 0.16, light: 13, lightDist: 9, lightDecay: 0.1, shock: 2.4, shockStrength: 1.3, rim: 0.3, speed: [7, 34], life: [0.25, 0.75], debris: 22, smoke: 6, shake: 0.006, shakeSec: 0.12, stopFrames: 6, screen: 0.13, shockScreen: 0.28 },
+  heavy: { sparks: 450, flash: 0.3, flashFrames: 2, halo: 1.3, haloSec: 0.2, light: 26, lightDist: 12, lightDecay: 0.14, shock: 3.8, shockStrength: 1.45, rim: 0.38, speed: [8, 42], life: [0.3, 0.95], debris: 36, smoke: 10, shake: 0.012, shakeSec: 0.3, stopFrames: 10, screen: 0.17, shockScreen: 0.38 },
+  finisher: { sparks: 800, flash: 0.48, flashFrames: 3, halo: 2.1, haloSec: 0.28, light: 55, lightDist: 18, lightDecay: 0.2, shock: 6.8, shockStrength: 1.6, rim: 0.5, speed: [10, 55], life: [0.35, 1.2], debris: 60, smoke: 18, shake: 0.022, shakeSec: 0.5, stopFrames: 16, screen: 0.24, shockScreen: 0.55 },
 };
 
 export const tierOf = (strength: number): HitTier => (strength < 0.8 ? 'light' : strength < 1.5 ? 'medium' : strength < 2.5 ? 'heavy' : 'finisher');
@@ -108,7 +111,7 @@ export type HitBurstPlan = {
   seed: number;
   core: Rgb;
   halo: Rgb;
-  flash: { w: number; frames: number; haloW: number; haloSec: number };
+  flash: { w: number; frames: number; haloW: number; haloSec: number; maxScreen: number };
   rays: Ray[];
   sparks: SparkEmitter[];
   /** 一道亮线一闪（刀劈开炮弹的切口、刀刃擦过的那一道）：from → to，sec 起 durationSec 秒褪掉 */
@@ -245,13 +248,14 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
       blur: tier === 'light' ? 0.03 : tier === 'medium' ? 0.05 : 0.08,
       rim: T.rim,
       rimColor: halo,
+      maxScreen: T.shockScreen,
     },
   ];
-  if (tier === 'heavy' || tier === 'finisher') shocks.push({ at: o.at, sec: o.sec + 0.05, radius: T.shock * k * 1.6, ringSec: 0.4, strength: 0.75, chroma: 0.14, rim: T.rim * 0.4, rimColor: halo });
+  if (tier === 'heavy' || tier === 'finisher') shocks.push({ at: o.at, sec: o.sec + 0.05, radius: T.shock * k * 1.6, ringSec: 0.4, strength: 0.75, chroma: 0.14, rim: T.rim * 0.4, rimColor: halo, maxScreen: T.shockScreen * 1.6 });
   const invert = (o.invert ?? tier === 'finisher') ? { sec: o.sec + 1 / 60, frames: ['invert', 'invert', 'threshold'] as const, threshold: 0.3 } : undefined;
   const cracks = (o.cracks ?? tier === 'finisher') ? { sec: o.sec, seed: seed * 31 + 5, durationSec: 0.6, scale: k } : undefined;
   const light = {
-    at: vMad(o.at, normal, 0.35),
+    at: vMad(o.at, normal, 0.5),
     color: S.light,
     peak: T.light * k,
     distance: T.lightDist * k,
@@ -271,7 +275,7 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
     seed,
     core: hexRgb(S.core),
     halo,
-    flash: { w: flashW, frames: T.flashFrames, haloW: T.halo * k, haloSec: T.haloSec },
+    flash: { w: flashW, frames: T.flashFrames, haloW: T.halo * k, haloSec: T.haloSec, maxScreen: T.screen },
     rays,
     sparks,
     streaks: [],
@@ -309,27 +313,38 @@ export const withExtras = (p: HitBurstPlan, sparks: readonly SparkEmitter[], str
   return q;
 };
 
-/** 画面的右、上两个方向（场景坐标）：星芒贴着画面摆；不给就按法线取一个面 */
-export type ViewAxes = { right: V3; up: V3 };
+/** 画面的右、上两个方向（场景坐标）：星芒贴着画面摆；不给就按法线取一个面。eye、forward、tanHalf（竖直半视角的正切）给了才按画面封顶大小 */
+export type ViewAxes = { right: V3; up: V3; eye?: V3; forward?: V3; tanHalf?: number };
 
-/** 闪光、星芒、光晕、火星这一刻的光片 */
-export const hitBurstGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => {
-  const tau = sec - p.sec;
-  if (tau < -START_EPS || sec >= p.end) return [];
-  const t = Math.max(0, tau);
-  const out: GlowItem[] = [];
-  const bias = 0.4 + p.flash.w;
+// 贴脸的镜头（正片里刀磕箭离镜头不到 1 格）：按世界尺寸画的闪光、光晕会糊满整屏，所以按画面高封顶——
+// 闪光、光晕、星芒整组按 flash.maxScreen 一起缩；火星、余烬半径最多占画面高的 0.5%，亮线 1.2%（贴着镜头飞过的不糊成一大团）。远镜头不放大，照透视
+const SPARK_SCREEN = 0.005;
+const STREAK_SCREEN = 0.012;
+/** 这一点所在深度上画面有多高（格）；不知道镜头就不封顶 */
+const screenHeightAt = (view: ViewAxes | undefined, at: V3) =>
+  view?.eye && view.forward && view.tanHalf ? 2 * Math.max(0.05, vDot(vSub(at, view.eye), view.forward)) * view.tanHalf : Infinity;
+const capWidth = (g: GlowItem, view: ViewAxes | undefined, frac: number): GlowItem => {
+  const cap = frac * Math.min(screenHeightAt(view, g.a), g.b ? screenHeightAt(view, g.b) : Infinity);
+  return g.w > cap ? { ...g, w: cap } : g;
+};
+
+/** 闪光那几样：核心（白热）和外面一圈、星芒归 core；光晕（大、淡）归 halos，单独再给夜幕泛光那一路 */
+const flashGlows = (p: HitBurstPlan, t: number, view: ViewAxes | undefined) => {
+  const fit = Math.min(1, (p.flash.maxScreen * screenHeightAt(view, p.at)) / p.flash.haloW);
+  const bias = 0.4 + p.flash.w * fit;
   const hold = p.flash.frames / 60;
+  const core: GlowItem[] = [];
+  const halos: GlowItem[] = [];
   // 核心闪光：停 frames 帧满亮（白热、略涨），之后 0.05 秒缩成一半、褪掉
   const coreK = t < hold ? 1 : clamp01(1 - (t - hold) / 0.05);
   if (coreK > 0) {
-    const w = p.flash.w * (t < hold ? 1 + 0.25 * (t / hold) : lerp(0.5, 1.25, coreK));
-    out.push({ a: p.at, w, color: p.core, alpha: 1.6 * coreK ** 1.2, hot: 1, bias });
-    out.push({ a: p.at, w: w * 1.7, color: p.halo, alpha: 0.4 * coreK, hot: 0.2, bias });
+    const w = p.flash.w * fit * (t < hold ? 1 + 0.25 * (t / hold) : lerp(0.5, 1.25, coreK));
+    core.push({ a: p.at, w, color: p.core, alpha: 1.6 * coreK ** 1.2, hot: 1, bias });
+    core.push({ a: p.at, w: w * 1.7, color: p.halo, alpha: 0.4 * coreK, hot: 0.2, bias });
   }
   // 光晕：大、淡，haloSec 褪掉
   const haloK = clamp01(1 - t / p.flash.haloSec);
-  if (haloK > 0) out.push({ a: p.at, w: p.flash.haloW * (0.85 + 0.3 * (1 - haloK)), color: p.halo, alpha: 0.24 * haloK ** 1.6, hot: 0, bias });
+  if (haloK > 0) halos.push({ a: p.at, w: p.flash.haloW * fit * (0.85 + 0.3 * (1 - haloK)), color: p.halo, alpha: 0.24 * haloK ** 1.6, hot: 0, bias });
   // 星芒：贴着画面，hold + 2 帧里缩短、慢慢转
   const raySec = hold + 2 / 60;
   if (t < raySec && p.rays.length) {
@@ -338,20 +353,35 @@ export const hitBurstGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): Gl
     for (const r of p.rays) {
       const ang = r.angle + t * 1.5;
       const d = vAdd(vScale(e1, Math.cos(ang)), vScale(e2, Math.sin(ang)));
-      const len = r.length * (0.35 + 0.65 * rk ** 0.7);
-      out.push({ a: vMad(p.at, d, len * 0.05), b: vMad(p.at, d, len), w: r.width * (0.5 + 0.5 * rk), color: p.core, alpha: 1.2 * rk, hot: 0.9, bias });
+      const len = r.length * fit * (0.35 + 0.65 * rk ** 0.7);
+      core.push({ a: vMad(p.at, d, len * 0.05), b: vMad(p.at, d, len), w: r.width * fit * (0.5 + 0.5 * rk), color: p.core, alpha: 1.2 * rk, hot: 0.9, bias });
     }
   }
+  return { core, halos, bias };
+};
+
+const live = (p: HitBurstPlan, sec: number) => sec - p.sec >= -START_EPS && sec < p.end;
+
+/** 闪光、星芒、光晕、火星这一刻的光片 */
+export const hitBurstGlows = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => {
+  if (!live(p, sec)) return [];
+  const { core, halos, bias } = flashGlows(p, Math.max(0, sec - p.sec), view);
+  const out: GlowItem[] = [...core, ...halos];
   for (const x of p.streaks) {
     const u = (sec - x.sec) / x.durationSec;
     if (u < -START_EPS || u >= 1) continue;
     const k = 1 - Math.max(0, u);
-    out.push({ a: x.from, b: x.to, w: x.w * (0.6 + 0.4 * k), color: p.core, alpha: 1.5 * k, hot: 1, bias });
-    out.push({ a: x.from, b: x.to, w: x.w * 4, color: p.halo, alpha: 0.35 * k, hot: 0, bias });
+    const line = capWidth({ a: x.from, b: x.to, w: x.w * (0.6 + 0.4 * k), color: p.core, alpha: 1.5 * k, hot: 1, bias }, view, STREAK_SCREEN);
+    // 外面那圈淡光照原来是亮线的 4 倍粗（亮线封了顶就跟着缩）
+    out.push(line, { ...line, w: (line.w * 4) / (0.6 + 0.4 * k), color: p.halo, alpha: 0.35 * k, hot: 0 });
   }
-  out.push(...sparksGlows(p.sparks, sec));
+  const sparks = sparksGlows(p.sparks, sec);
+  out.push(...(view?.eye ? sparks.map((g) => capWidth(g, view, SPARK_SCREEN)) : sparks));
   return out;
 };
+
+/** 光晕那几片（大、淡的圆点）：画面拿去再进一份夜幕泛光 */
+export const hitBurstHalos = (p: HitBurstPlan, sec: number, view?: ViewAxes): GlowItem[] => (live(p, sec) ? flashGlows(p, Math.max(0, sec - p.sec), view).halos : []);
 
 /** 这一刻的灯：闪光那一下（第一帧满亮、之后指数褪），重的几下再留一点暖色余光（火星、余烬照的） */
 export const hitBurstLights = (p: HitBurstPlan, sec: number): FxLight[] => {
@@ -364,7 +394,7 @@ export const hitBurstLights = (p: HitBurstPlan, sec: number): FxLight[] => {
   if (k > 0.01) out.push({ at: L.at, color: L.color, intensity: L.peak * k, distance: L.distance, decay: 2 });
   if (p.tier !== 'light') {
     const a = clamp01(1 - t / L.afterglowSec);
-    if (a > 0.02) out.push({ at: L.at, color: L.afterglow, intensity: L.peak * 0.05 * a, distance: L.distance * 0.6, decay: 2 });
+    if (a > 0.02) out.push({ at: L.at, color: L.afterglow, intensity: L.peak * 0.12 * a, distance: L.distance * 0.6, decay: 2 });
   }
   return out;
 };
