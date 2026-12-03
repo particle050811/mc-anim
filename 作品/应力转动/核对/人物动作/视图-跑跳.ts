@@ -7,7 +7,7 @@ import { arcMoveTimed, mixJoints, withLoc } from '../../篇/古城寻卷/借刀/
 import { full, poses } from '../../篇/古城寻卷/借刀/动作/姿势库.ts';
 import { airPoses, cutTurn, jumpTakeoff, landAbsorb, landHero, landRoll, liYingBladeSprint, skidStop, sprintStart, vault, wallKick } from '../../篇/古城寻卷/借刀/动作/跑跳.ts';
 import { applyMove, f, move, placeByRoot, rootAt, settles, type Move } from '../../篇/古城寻卷/借刀/动作/招式.ts';
-import { pointAt, settle, type BodyPoint } from '@库/角色/着地.ts';
+import { onGround, pointAt, type BodyPoint } from '@库/角色/着地.ts';
 import { ARENA_X0, EAST, cycleFrames, follow, lane, steadyRun, type Actor, type View, type Who } from './场地.ts';
 
 const guardAt = (p: V3, yaw: number): FigurePose => ({ ...withLoc(full(poses.rest), p), yaw });
@@ -62,7 +62,7 @@ const startStop = (() => {
       let pose: FigurePose = sprinting ? sprintPose(loc, EAST, c0 + run.cycles, run.speed) : guardAt(τ < start.launch ? root.loc : loc, EAST);
       pose = applyMove(pose, start, τ, { blendIn: f(4) });
       pose = applyMove(pose, skid, τ, { blendIn: f(3), groundLoc: loc });
-      return [{ who: '李樱', pose, blade: { drawn: false, angle: 0, side: 0 } }];
+      return [{ who: '李樱', pose: onGround(pose, 0), blade: { drawn: false, angle: 0, side: 0 } }];
     },
     frames: [0, 9, 17, 22, 24, 27, 31, 40, 56, 58, 61, 66, 72, 80, 88, 95],
   };
@@ -102,7 +102,7 @@ const cut = (() => {
       const cycles = sprintCadence(v) * τ;
       let pose = sprintPose(p, yaw, cycles, v);
       pose = applyMove(pose, m, τ, { groundLoc: p });
-      return [{ who: '黄叛', pose: { ...pose, yaw: pose.yaw ?? yaw }, bank: r.bank ?? 0 }];
+      return [{ who: '黄叛', pose: onGround({ ...pose, yaw: pose.yaw ?? yaw }, 0), bank: r.bank ?? 0 }];
     },
     frames: [12, 18, 22, 24, 26, 28, 30, 33, 37, 42],
   };
@@ -148,7 +148,7 @@ const leapView = (() => {
       pose = applyMove(pose, take, τ, { blendIn: f(3), blendOut: f(4), groundLoc: p });
       if (τ >= take.launch - f(2)) pose = applyMove(pose, air, τ, { blendIn: f(3), blendOut: f(1) });
       pose = applyMove(pose, landing, τ, { blendIn: f(4) });
-      return [{ who: '黄叛', pose: { ...pose, loc: τ < plant ? pose.loc : p } }];
+      return [{ who: '黄叛', pose: onGround({ ...pose, loc: τ < plant ? pose.loc : p }, 0) }];
     },
     frames: [12, 18, 22, 26, 32, 42, 52, 58, 60, 64, 70, 80],
   };
@@ -176,7 +176,7 @@ const heroView = (() => {
       let pose: FigurePose = { ...guardAt(p, EAST), ...airPoses.fall, ground: 0, loc: p };
       pose = applyMove(pose, m, τ, { blendIn: f(4) });
       pose = { ...pose, loc: r.loc };
-      return [{ who: '李樱', pose: settles(m, τ) ? settle(pose, pLand[2], 1.875) : pose }];
+      return [{ who: '李樱', pose: onGround(pose, pLand[2], 1.875, settles(m, τ)) }];
     },
     frames: [18, 22, 25, 27, 30, 34, 40, 44, 47, 52, 70, 92],
   };
@@ -201,7 +201,7 @@ const rollView = (() => {
       let pose: FigurePose = { ...guardAt(p, EAST), ...airPoses.fall, ground: 0, loc: p };
       pose = applyMove(pose, m, τ, { blendIn: f(4) });
       pose = { ...pose, loc: r.loc };
-      return [{ who: '李樱', pose: settles(m, τ) ? settle(pose, pLand[2], 1.875) : pose, blade: { drawn: false, angle: 0, side: 0 } }];
+      return [{ who: '李樱', pose: onGround(pose, pLand[2], 1.875, settles(m, τ)), blade: { drawn: false, angle: 0, side: 0 } }];
     },
     frames: [18, 24, 27, 29, 31, 33, 35, 37, 40, 43, 46, 54],
   };
@@ -239,7 +239,7 @@ const wallView = (() => {
       pose = applyMove(pose, m, τ, { blendIn: f(6) });
       const tLand = m.push + flyOut;
       if (τ > tLand - f(4)) pose = mixJoints(pose, { ...pose, ...full(poses.heroLand) }, clamp01((τ - (tLand - f(4))) / 0.1)) as FigurePose;
-      return [{ who: '李樱', pose: { ...pose, loc: p, yaw }, blade: { drawn: false, angle: 0, side: 0 } }];
+      return [{ who: '李樱', pose: onGround({ ...pose, loc: p, yaw }, 0, 1.875, τ >= tLand), blade: { drawn: false, angle: 0, side: 0 } }];
     },
     frames: [16, 22, 28, 32, 34, 36, 38, 41, 46, 52, 60, 72],
   };
@@ -275,13 +275,13 @@ const vaultView = (() => {
     length: 1.1,
     note: '两手按墙顶（第 6 帧，手钉住）、身子平着过去、两腿收到胸前从两手间穿过，第 11 帧推开，22 帧落地',
     props: [[wallX, lane(0)[1] - 0.9, 0, wallX + 0.8, lane(0)[1] + 0.9, h]],
-    cam: () => ({ pos: [wallX + 0.4, lane(0)[1] - 4.2, 1.5], tgt: [wallX + 0.4, lane(0)[1], 1.0], lens: 24 }),
+    cam: () => ({ pos: [wallX + 0.4, lane(0)[1] - 3.5, 1.6], tgt: [wallX + 0.4, lane(0)[1], 1.0], lens: 22 }),
     actors: (τ) => {
       const p = loc(τ);
       let pose: FigurePose = τ < takeoff ? sprintPose(p, EAST, sprintCadence(v) * τ, v) : { ...guardAt(p, EAST), ground: τ < m.land ? 0 : 1 };
       pose = applyMove(pose, m, τ, { blendIn: f(3), blendOut: f(3), groundLoc: p });
       pose = applyMove(pose, landing, τ, { blendIn: f(3) });
-      return [{ who: '黄叛', pose: { ...pose, loc: p } }];
+      return [{ who: '黄叛', pose: onGround({ ...pose, loc: p }, 0) }];
     },
     frames: [14, 18, 21, 23, 25, 27, 29, 31, 34, 38, 44, 56],
   };

@@ -16,7 +16,9 @@ export type Box = readonly number[] | { box: readonly number[]; color: string };
 /** 一个视图：长 length 秒；cam、actors 按视图里的秒 τ 给；frames 是接触表取的帧（视图里的帧号）；props 场上另摆的盒子（固定的，或按 τ 动的） */
 export type View = { name: string; length: number; note?: string; cam: (τ: number) => Cam; actors: (τ: number) => Actor[]; frames: readonly number[]; props?: readonly Box[] | ((τ: number) => readonly Box[]) };
 
-// 场子北边一条东西向的跑道（游戏 z 217、脚底 y −50，场景 Y 23、Z 0；x −905～−842 只有几个半格高的幽匿块，anim world slice 看过），往东跑 yaw −90
+// 场子北边一条东西向的跑道（游戏 z 217，x −907～−843 地面平，北边 z 212～214 是墙）；往东跑 yaw −90。
+// 地面顶在游戏 y −51（片场存档、古城碰撞的方块格都是这样），场景 z −1：视图里的 z 都按离地面算（地面 = 0），画面、碰撞体检统一往下挪 FLOOR_Z
+export const FLOOR_Z = G4(0, -51, 0)[2];
 export const LANE_Y = G4(0, 0, 217)[1];
 export const ARENA_X0 = G4(-905, -50, 0)[0];
 export const EAST = -90;

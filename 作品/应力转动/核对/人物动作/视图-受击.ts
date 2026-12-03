@@ -3,7 +3,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
-import { settle } from '@库/角色/着地.ts';
+import { onGround, settle } from '@库/角色/着地.ts';
 import { arcMoveTimed, withLoc } from '../../篇/古城寻卷/借刀/动作/关键帧.ts';
 import { blade as bladePos, full, poses } from '../../篇/古城寻卷/借刀/动作/姿势库.ts';
 import { flinch, frozenInFear, getUp, groundSlide, heavyStagger, launched, wallSlam } from '../../篇/古城寻卷/借刀/动作/受击.ts';
@@ -12,11 +12,11 @@ import { ARENA_X0, EAST, follow, lane, type Actor, type View, type Who } from '.
 import { heightOf, moveFrames } from './视图-招式.ts';
 
 const stand = (who: Who, p: V3): FigurePose => ({ ...withLoc(full(who === '李樱' ? poses.guard : poses.rest), p), yaw: EAST });
-// 几招按先后叠（后一招盖前一招），有一招在 settle 段里就按最低处贴地
+// 几招按先后叠（后一招盖前一招），脚着地或有一招在 settle 段里就按最低处贴地
 const chain = (who: Who, base: FigurePose, ms: readonly Move[], τ: number, groundZ = 0) => {
   let pose = base;
   for (const m of ms) pose = applyMove(pose, m, τ, { blendIn: f(3), blendOut: f(4) });
-  return ms.some((m) => settles(m, τ)) ? settle(pose, groundZ, heightOf(who)) : pose;
+  return onGround(pose, groundZ, heightOf(who), ms.some((m) => settles(m, τ)));
 };
 const len = (sec: number) => Math.ceil(sec * 60) / 60;
 const bladeOf = (who: Who) => (who === '李樱' ? { ...bladePos.guard } : undefined);
@@ -79,7 +79,7 @@ const launchView: View = (() => {
     name: '受击-打飞-贴地滑-鲤鱼打挺-黄叛', length, note: '挨打 3 帧弓身、往后翻着飞（0.55 秒、高 1.8 米），背砸地、滑 1.6 米，鲤鱼打挺 14 帧弹起来',
     cam: (τ) => {
       const p = loc(τ);
-      return { pos: [lerp(p0[0], slideEnd, 0.5) + 0.5, p0[1] - 6.0, 2.0], tgt: [p[0], p[1], 0.7 + 0.5 * p[2]], lens: 22 };
+      return { pos: [lerp(p0[0], slideEnd, 0.5) + 0.5, p0[1] - 5.6, 3.2], tgt: [p[0], p[1], 0.6 + 0.5 * p[2]], lens: 22 };
     },
     actors: (τ) => {
       const p = loc(τ);

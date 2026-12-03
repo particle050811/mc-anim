@@ -12,7 +12,7 @@ import { bowTextureFor } from '@库/物品/弓.tsx';
 import { ArtificerCane } from '@库/物品/匠师之杖.tsx';
 import { AncientCity4xCanvas, LiYingWithBlade } from '../../篇/古城寻卷/古城戏台/古城画面.tsx';
 import { HuangPan, LiuXinzhong } from '../../角色/追兵.tsx';
-import type { Actor, Box } from './场地.ts';
+import { FLOOR_Z, type Actor, type Box } from './场地.ts';
 import { timeline } from './视图.ts';
 
 const Person: React.FC<{ a: Actor }> = ({ a }) => {
@@ -75,15 +75,20 @@ const Prop: React.FC<{ b: Box }> = ({ b }) => {
 const picture: React.FC = () => {
   const { v, τ } = timeline.at(useCurrentSec());
   const frame = Math.round(τ * 60);
+  // 视图里的 z 是离地面的高：镜头、人、盒子统一挪到地面上（场地.ts 的 FLOOR_Z）
+  const cam = v.cam(τ);
+  const down = (p: readonly number[]): [number, number, number] => [p[0]!, p[1]!, p[2]! + FLOOR_Z];
   return (
     <AbsoluteFill>
-      <AncientCity4xCanvas cam={v.cam(τ)} width={checkAspect.width} height={checkAspect.height} segment="6-4-1">
-        {(typeof v.props === 'function' ? v.props(τ) : (v.props ?? [])).map((b, i) => (
-          <Prop key={i} b={b} />
-        ))}
-        {v.actors(τ).map((a, i) => (
-          <Person key={i} a={a} />
-        ))}
+      <AncientCity4xCanvas cam={{ ...cam, pos: down(cam.pos), tgt: down(cam.tgt) }} width={checkAspect.width} height={checkAspect.height} segment="6-4-1">
+        <group position={[0, 0, FLOOR_Z]}>
+          {(typeof v.props === 'function' ? v.props(τ) : (v.props ?? [])).map((b, i) => (
+            <Prop key={i} b={b} />
+          ))}
+          {v.actors(τ).map((a, i) => (
+            <Person key={i} a={a} />
+          ))}
+        </group>
       </AncientCity4xCanvas>
       <CheckLabel title={v.name} note={v.note}>
         <div style={{ fontSize: 20 }}>第 {frame} 帧</div>

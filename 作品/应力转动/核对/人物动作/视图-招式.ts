@@ -5,7 +5,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01 } from '@engine/core/数学.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { sprintCadence, sprintPose } from '@库/角色/疾跑.ts';
-import { aimDirection, pointAt, settle } from '@库/角色/着地.ts';
+import { aimDirection, onGround, pointAt } from '@库/角色/着地.ts';
 import { arcMoveTimed, withLoc, type Joints } from '../../篇/古城寻卷/借刀/动作/关键帧.ts';
 import { blade as bladePos, full, poses, type BladeAim } from '../../篇/古城寻卷/借刀/动作/姿势库.ts';
 import { applyMove, f, placeByRoot, settles, type BowAim, type Move, type StaffAim } from '../../篇/古城寻卷/借刀/动作/招式.ts';
@@ -72,7 +72,7 @@ export const moveView = (o: Opts): View => {
     let pose = o.under ? o.under(τ, p) : stance;
     pose = applyMove(pose, m, τ, { blendIn: f(4), mask: o.mask, groundLoc: o.under ? p : undefined });
     pose = { ...pose, loc: o.under ? pose.loc : p, yaw: (o.under ? pose.yaw ?? EAST : EAST) + (placed.yaw - EAST) };
-    if (settles(m, τ)) pose = settle(pose, anchor[2], h);
+    pose = onGround(pose, anchor[2], h, settles(m, τ));
     return { pose, bank: placed.bank };
   };
   return {
@@ -149,6 +149,10 @@ const liViews: View[] = [
   moveView({ name: '李樱-前蹬', who: '李樱', build: (t) => li.pushKick(t), note: '收膝 5 帧、3 帧蹬直' }),
   moveView({ name: '李樱-转身后踢', who: '李樱', build: (t) => li.spinKick(t), note: '9 帧转一整圈，转到 270° 时右腿横扫' }),
   moveView({
+    name: '李樱-腾空回旋踢', who: '李樱', build: (t) => li.airSpinKick(t), note: '蹲 6 帧一蹬，半空歪 35°、18 帧转 540°，右腿横扫过正前方（第 450°），26 帧落地',
+    cam: (τ, p) => follow([p[0], p[1], 0.6 * p[2]], 'SE', 4.6, 1.2 + 0.5 * p[2], 26, 0.95 + 0.5 * p[2]),
+  }),
+  moveView({
     name: '李樱-磕箭-上挑', who: '李樱', build: (t) => li.deflectUp(t + f(7)), note: '箭到前 7 帧动，4 帧往上一挑，箭往上飞走',
     props: arrowProps((dt, p) => [p[0] + 10 * dt, p[1], p[2] + 16 * dt]),
   }),
@@ -170,11 +174,11 @@ const bowCam = (τ: number, p: V3) => follow([p[0], p[1], 0.6 * p[2]], 'NE', 4.2
 const hpViews: View[] = [
   moveView({ name: '黄叛-快拉快放', who: '黄叛', build: (t) => hp.bowShot(t), note: '5 帧抬弓搭箭、8 帧拉满、第 14 帧放（0.23 秒）', cam: bowCam }),
   moveView({
-    name: '黄叛-跑着射', who: '黄叛', build: (t) => hp.runningShot(t, { aimYaw: 80 }), note: '20 米/秒疾跑，上身照快拉快放、往左侧（北）射；腿照跑',
+    name: '黄叛-跑着射', who: '黄叛', build: (t) => hp.runningShot(t, { aimYaw: -75 }), note: '20 米/秒疾跑，上身照快拉快放、往右侧（南，镜头这边）射；腿照跑',
     x: ARENA_X0 + 2, mask: 'upper',
     path: (τ, a) => [a[0] + runV * τ, a[1], a[2]],
     under: (τ, p) => sprintPose(p, EAST, sprintCadence(runV) * τ, runV),
-    cam: (τ, p) => follow([p[0], p[1], 0], 'N', 4.2, 1.6, 26, 0.9),
+    cam: (τ, p) => follow([p[0], p[1], 0], 'S', 4.2, 1.4, 26, 0.9),
   }),
   moveView({
     name: '黄叛-后空翻射', who: '黄叛', build: (t) => hp.backflipShot(t), note: '蹲 6 帧一蹬，往后上翻（升 2.6 米、退 2.8 米），倒着的那一刻（第 26 帧）往前下射，52 帧落地',
