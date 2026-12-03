@@ -16,7 +16,7 @@ import { GuchengLight } from '../../../地点/古城4x/古城.tsx';
 import { FOG_4X, Gucheng4x, partAt, tilesInView, VIEW_DISTANCE_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { SlamGround, slamHideBlocks } from '../边城砸地/震地.tsx';
 import { AncientCityLightTrial } from '../../../地点/古城4x/光体试看.tsx';
-import { BlockBreaks, cellBrokenAt, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
+import { BlockBreaks, cellBrokenAt, DebrisFaceShade, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
 import { FxLightPool, type FxLight } from '@库/特效/动态光.tsx';
 import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 import { SelfLightLayer } from '@engine/light/环境部件.tsx';
@@ -147,8 +147,10 @@ export const AncientCity4xCanvas: React.FC<{
   lightLevel?: number;
   fxLights?: readonly FxLight[];
   particleNearFade?: readonly [number, number];
+  /** 方块崩碎的碎块乘原版面明暗（库/特效/方块崩碎.tsx 的 DebrisFaceShade）；不给就和原来一样 */
+  debrisFaceShade?: boolean;
   children?: React.ReactNode;
-}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, lightLevel, fxLights, particleNearFade, children }) => {
+}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, lightLevel, fxLights, particleNearFade, debrisFaceShade, children }) => {
   // 每帧按视锥重挑；块名没变就用同一个数组（Gucheng4x 不重挂网格）
   const inView = tilesInView(viewCamera(cam, width / height)).join();
   const drawParts = useMemo(() => inView.split(','), [inView]);
@@ -168,6 +170,7 @@ export const AncientCity4xCanvas: React.FC<{
       <Rig c={cam} far={VIEW_DISTANCE_4X} />
       {lightLevel !== undefined && <SelfLightLayer k={overworldMix.selfLight * lightLevel} />}
       <ParticleNearFade.Provider value={particleNearFade}>
+      <DebrisFaceShade.Provider value={debrisFaceShade ?? false}>
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <GuchengLight brightness={lightLevel ?? 1} />
         {fxLights && <FxLightPool lights={fxLights} />}
@@ -193,6 +196,7 @@ export const AncientCity4xCanvas: React.FC<{
         {breaks && <BlockBreaks plan={breaks.plan} sec={breaks.sec} />}
         {children}
       </group>
+      </DebrisFaceShade.Provider>
       </ParticleNearFade.Provider>
     </ThreeCanvas>
   );
