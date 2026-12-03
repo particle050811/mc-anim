@@ -259,7 +259,7 @@ const liJoints = (a: number) => {
 };
 const bladeAt = (a: number): BladeAim => {
   if (a < strikeT0) return sheathed;
-  if (a < strikeMove.end) return strikeMove.blade!(a); // 接：拔刀剑剑技：连鞘横抽（要 HandItem 'saya'：带鞘的刀整把拿在右手、腰上的鞘空着）——现在画成出鞘的刀
+  if (a < strikeMove.end) return strikeMove.blade!(a); // 接：拔刀剑剑技：连鞘横抽（这几帧刀连鞘整把握在右手，见 liYingAt 的 saya）
   if (a < SPIN_REL - 0.02) return sheathed;
   if (a < SPIN1) return SPIN_AIM;
   if (a < riseMove.keys[0].t) return blade.low;
@@ -307,6 +307,8 @@ export const liYingAt = (a: number): LiYingState => {
   return {
     pose,
     blade: bladeAt(a),
+    // 连鞘横抽：刀不出鞘，带鞘整把从腰上抄起来抡（看片乙 20：原来画成出鞘的刀）
+    saya: a >= strikeT0 && a < strikeMove.end,
     handL: [dodge, around, hop1, hop2, hop3, hop4].some((s) => a > s.t1 - 0.14 && a < s.t1 - 0.04) || (a > LAND1 - 0.16 && a < LAND1 - 0.05) || (a > LAND2 - 0.16 && a < LAND2 - 0.05) ? 'wool' : undefined,
     afterimage: (a > dodge.t0 && a < dodge.t1 + 0.04) || (a > around.t0 && a < around.t1) || (a > hop3.t0 && a < hop3.t1) || (a > SPRINT0 && a < 6.7),
     trail: [

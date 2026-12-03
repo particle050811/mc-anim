@@ -18,6 +18,8 @@ export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
 export type LiYingState = {
   pose: FigurePose;
   blade: BladeAim;
+  /** 刀连鞘整把握在右手（连鞘横抽）：方向照 blade 的 angle、side，腰上不挂鞘 */
+  saya?: boolean;
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;

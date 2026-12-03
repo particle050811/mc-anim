@@ -9,7 +9,7 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { LiYing } from '@库/角色/李樱.tsx';
 import type { Mouth } from '@库/角色/口型.ts';
 import { type FigurePose, bladeInHand } from '@库/角色/骨架.tsx';
-import { DrawnKatana, WornSheath } from '@库/物品/拔刀剑.tsx';
+import { DrawnKatana, KATANA_DIMS, Sheath, WornSheath } from '@库/物品/拔刀剑.tsx';
 import { Chest, chestState, lootrTex, type Toggle, type ChestFacing } from '@库/物品/箱子.tsx';
 import { WoolBlocks } from '@库/物品/羊毛.tsx';
 import { GuchengLight } from '../../../地点/古城4x/古城.tsx';
@@ -64,14 +64,21 @@ export const PlacedWool: React.FC<{ blocks: V3[]; popping?: { p: V3; k: number }
 
 // 李樱：左腰挂刀鞘（刀在鞘里时露刀柄）；bladeOn 时右手握出鞘的刀，刀的方向按 骨架.tsx 的 bladeInHand（身体坐标里的角度）
 // handR：刀没出鞘时右手里拿的别的东西（6-4-1 开头还握着 6-3-6 的重锤）；handL：左手拿的（背在身后按传送石）；嘴：说话的口型（src/lib/口型.ts）
-export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; handR?: React.ReactNode; handL?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, handR, handL, mouth: mouth }) => (
+// saya：刀连鞘整把握在右手（连鞘横抽）：方向照 blade、bladeSide，鞘口贴着护手、柄还在拳头里；腰上不挂鞘。不给 = 原样
+export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; saya?: boolean; handR?: React.ReactNode; handL?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, saya = false, handR, handL, mouth: mouth }) => (
   <LiYing
     pose={pose}
     mouth={mouth}
     handL={handL}
-    hipL={<WornSheath sheathed={!bladeOn} />}
+    hipL={saya ? undefined : <WornSheath sheathed={!bladeOn} />}
     handR={
-      bladeOn ? (
+      saya ? (
+        <group quaternion={bladeInHand(pose, blade, bladeSide)}>
+          <group position={[0, 0, KATANA_DIMS.tsubaZ]}>
+            <Sheath sheathed />
+          </group>
+        </group>
+      ) : bladeOn ? (
         <group quaternion={bladeInHand(pose, blade, bladeSide)}>
           <DrawnKatana />
         </group>
