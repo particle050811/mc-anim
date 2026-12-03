@@ -134,8 +134,9 @@ const shot = {
   platform: [T.platformJump - 0.05, T.gapJump + 0.08],
   gap: [T.gapJump + 0.08, T.gapLand - 0.06],
   arch: [T.gapLand - 0.06, T.arch + 0.42],
-  reverse: [T.arch + 0.42, T.takeoff - 0.45],
-  dive: [T.takeoff - 0.45, 99],
+  // 反打留 0.36 秒（看得清李樱抬头等着）；飞扑跟拍只要起跳前那 0.25 秒冲到墙沿
+  reverse: [T.arch + 0.42, T.takeoff - 0.25],
+  dive: [T.takeoff - 0.25, 99],
 } as const;
 
 export const beat: Beat = {

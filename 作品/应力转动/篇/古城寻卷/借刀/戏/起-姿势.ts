@@ -146,11 +146,21 @@ export const mixPose = (a: FigurePose, b: FigurePose, w: number): FigurePose => 
   return { ...b, ...mixJoints(a2, b, w), loc: lerpV(a.loc, b.loc, w) };
 };
 
-/** 轨上 t 这一刻的姿势（站着那几段由各段自己给，这里给一个绷着的站姿） */
+/**
+ * 轨上 t 这一刻的姿势（站着那几段由各段自己给，这里给一个绷着的站姿）。交界处混关节；位置不混（混了身子会落在轨后面再追上来，一帧蹿一米），
+ * 只混各自姿势相对自己那段轨的偏移（疾跑髋的起伏、着地贴地抬的高度）
+ */
 export const moverPose = (tr: Track, t: number, o: MoverOpts = {}): FigurePose => {
   const i = legIndex(tr, t);
   const cur = legPose(tr, i, t, o);
   const l = tr.legs[i]!;
-  if (i === 0 || t - l.t0 >= BLEND) return cur;
-  return mixPose(legPose(tr, i - 1, t, o), cur, smoothstep01((t - l.t0) / BLEND));
+  // 火箭跳那一段从蹲到崩起是 rocketJump 一招连着的（前一段已经在走它的蹲），不另混
+  if (i === 0 || t - l.t0 >= BLEND || l.style === 'rocket') return cur;
+  const pl = tr.legs[i - 1]!;
+  const prev = legPose(tr, i - 1, t, o);
+  const w = smoothstep01((t - l.t0) / BLEND);
+  const base = l.at(clamp(t, l.t0, l.t1)), pbase = pl.at(clamp(t, pl.t0, pl.t1));
+  const off = (p: FigurePose, b: readonly number[]) => [0, 1, 2].map((k) => p.loc[k]! - b[k]!);
+  const [oP, oC] = [off(prev, pbase), off(cur, base)];
+  return { ...mixPose(prev, cur, w), loc: [0, 1, 2].map((k) => base[k]! + lerp(oP[k]!, oC[k]!, w)) };
 };
