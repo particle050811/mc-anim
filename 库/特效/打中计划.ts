@@ -42,6 +42,8 @@ export type HitBurstOptions = {
   cracksSec?: number;
   /** 暗红碎块（blade、strike 两种默认有）：false 不出 */
   debris?: boolean;
+  /** 只管这一下的灯（不给照档）：亮度倍数、照多远（格）、褪多快（秒） */
+  light?: { scale?: number; distance?: number; decaySec?: number };
 };
 
 type KindStyle = {
@@ -268,9 +270,9 @@ export const planHitBurst = (o: HitBurstOptions): HitBurstPlan => {
   const light = {
     at: vMad(o.at, normal, 0.5),
     color: S.light,
-    peak: T.light * k,
-    distance: T.lightDist * k,
-    decaySec: T.lightDecay,
+    peak: T.light * k * (o.light?.scale ?? 1),
+    distance: o.light?.distance ?? T.lightDist * k,
+    decaySec: o.light?.decaySec ?? T.lightDecay,
     afterglow: '#ff9a4a',
     afterglowSec: T.life[1] * 1.2,
   };
