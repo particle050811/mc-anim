@@ -427,26 +427,28 @@ const flightGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
 };
 
 // 贴地火花：箭离地不到 2 格时，风压在地面上擦出金色火花（照原片 6:46～6:47 箭贴地飞一路溅火花），一颗一个出生槽，落地弹一下
+// 每 0.25 格 8 个出生槽、越往后越难出：原片里是贴着箭头的一小簇又细又密的火星，不是几根粗亮线
 const SPARK_BIN = 0.25;
+const SPARK_SUBS = [1, 0.9, 0.8, 0.7, 0.55, 0.4, 0.3, 0.2];
 const SPARK_H = 2.0;
 const GRAVITY = 9.8;
 type GroundSpark = { born: number; at: V3; vel: V3; life: number; w: number };
 const groundSparkAt = (p: WindArrowPlan, k: number, sub: number): GroundSpark | undefined => {
   if (p.groundZ === undefined) return undefined;
-  const slot = k * 4 + sub;
+  const slot = k * SPARK_SUBS.length + sub;
   const x = (k + rnd(p.seed, 7000 + slot, 1)) * SPARK_BIN;
   const pos = along(p, p.arrowStart, x);
   const h = pos[2] - p.groundZ;
   if (h > SPARK_H || h < -0.2) return undefined;
   const strength = (1 - Math.max(0, h) / SPARK_H) ** 1.5;
-  if (rnd(p.seed, 7000 + slot, 2) > strength * [1, 0.8, 0.5, 0.3][sub]!) return undefined;
+  if (rnd(p.seed, 7000 + slot, 2) > strength * SPARK_SUBS[sub]!) return undefined;
   const lat = (rnd(p.seed, 7000 + slot, 3) - 0.5) * 0.5;
   const at: V3 = [pos[0] + p.side[0] * lat, pos[1] + p.side[1] * lat, p.groundZ + 0.02];
   const fwd = lerp(10, 35, rnd(p.seed, 7000 + slot, 4)) * (0.5 + 0.5 * strength);
   const sideV = (rnd(p.seed, 7000 + slot, 5) - 0.5) * 2 * lerp(2, 10, rnd(p.seed, 7000 + slot, 6));
   const upV = lerp(3, 9, rnd(p.seed, 7000 + slot, 7)) * (0.6 + 0.4 * strength);
   const vel: V3 = [p.dir[0] * fwd + p.side[0] * sideV, p.dir[1] * fwd + p.side[1] * sideV, upV];
-  return { born: p.release + (x + 0.2) / p.arrowSpeed, at, vel, life: lerp(0.3, 0.8, rnd(p.seed, 7000 + slot, 8)), w: lerp(0.018, 0.034, rnd(p.seed, 7000 + slot, 9)) };
+  return { born: p.release + (x + 0.2) / p.arrowSpeed, at, vel, life: lerp(0.2, 0.55, rnd(p.seed, 7000 + slot, 8)), w: lerp(0.008, 0.018, rnd(p.seed, 7000 + slot, 9)) };
 };
 /** 火花在出生后 tau 秒的位置：水平速度按 e^(−t/0.25) 慢下来，受重力；第一次落地弹起（竖直速度 × 0.35、水平 × 0.6） */
 const sparkPos = (s: GroundSpark, groundZ: number, tau: number): V3 => {
@@ -471,14 +473,14 @@ const sparkGlows = (p: WindArrowPlan, sec: number): GlowItem[] => {
   const k0 = Math.max(Math.floor(lo / SPARK_BIN), Math.floor((d - p.arrowSpeed * 0.72) / SPARK_BIN));
   const k1 = Math.min(Math.ceil(hi / SPARK_BIN), Math.ceil(d / SPARK_BIN));
   for (let k = Math.max(0, k0); k <= k1; k++) {
-    for (const sub of [0, 1, 2, 3]) {
+    for (let sub = 0; sub < SPARK_SUBS.length; sub++) {
       const s = groundSparkAt(p, k, sub);
       if (!s) continue;
       const tau = sec - s.born;
       if (tau < 0 || tau >= s.life) continue;
       const x = tau / s.life;
       const head = sparkPos(s, p.groundZ, tau);
-      const tail = sparkPos(s, p.groundZ, Math.max(0, tau - 0.02));
+      const tail = sparkPos(s, p.groundZ, Math.max(0, tau - 0.012));
       out.push({ a: tail, b: head, w: s.w * (1 - 0.5 * x), color: mixRgb(SPARK_HOT, SPARK_COOL, x), alpha: (1 - x) ** 1.3, hot: 0.55 * (1 - x) });
       // 擦出来的那一下：地上一团金光（只头一个槽，0.06 秒）
       if (sub === 0 && tau < 0.06) out.push({ a: s.at, w: 0.22, color: SPARK_GLOW, alpha: 0.5 * (1 - tau / 0.06) ** 1.5, hot: 0.4, bias: 0.1 });
