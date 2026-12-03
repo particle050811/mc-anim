@@ -470,11 +470,7 @@ const breaks: BreakDef[] = [
   { t: FLY_END, kind: 'capsule', from: g(-886.8, -51.35, 219.0), to: g(-907.0, -51.35, 219.5), t1: CRASH, radius: 0.55, height: 0.8, push: [-1, 0, 0.5], seed: 502, smoke: 0.8 },
   { t: CRASH, kind: 'sphere', center: g(-908.7, -50.4, 219.5), radius: 1.5, seed: 503, smoke: 0.15 },
   { t: BEAM, kind: 'sphere', center: g(-908.5, -45.5, 219.5), radius: 1.3, seed: 504, smoke: 0.15 }, // 横梁塌下来盖住他
-  { t: m2Hit.t, kind: 'sphere', center: m2Hit.at, radius: 1.4, seed: 505, smoke: 0.3, maxDebris: 10 },
-  { t: m1Hit.t, kind: 'sphere', center: m1Hit.at, radius: 1.4, seed: 506, smoke: 0.3, maxDebris: 10 },
-  // 半空炸的不碎地；贴地炸的炸出一个小坑
-  ...halfBlasts.filter((b) => b.at[2] - GROUND < 1.2).map((b, i): BreakDef => ({ t: b.sec, kind: 'sphere', center: [b.at[0], b.at[1], GROUND - 0.4], radius: 1.1, seed: 507 + i, smoke: 0.3, maxDebris: 6 })),
-  { t: ROCKET, kind: 'sphere', center: up(LIU4, -0.7), radius: 1.0, seed: 509, smoke: 0.7 },
+  // 三发炮、两半、炸自己起飞那一下的坑由 explosion 打中自带（打击.ts → 爆炸计划.ts），这里不再给
 ];
 
 // ---------- 振动：追兵的动静（李樱踩羊毛、在半空，不出声）。恼鬼死了只亮感测体（不是玩家） ----------

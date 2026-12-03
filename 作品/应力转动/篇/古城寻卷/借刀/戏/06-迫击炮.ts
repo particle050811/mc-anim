@@ -489,8 +489,7 @@ const hits: HitEvent[] = [
 ];
 const breaks: BreakDef[] = [
   { t: BURST, kind: 'sphere', center: g(-908.6, -50.2, 219.5), radius: 1.3, push: [1, 0, 0.4], seed: 601, smoke: 0.1, maxDebris: 6 },
-  { t: ROCKET2, kind: 'sphere', center: up(LIU_CAST, -0.6), radius: 0.9, seed: 602, smoke: 0.1, maxDebris: 2 },
-  { t: m3Blast.sec, kind: 'sphere', center: [m3Blast.at[0], m3Blast.at[1], GROUND - 0.4], radius: 1.1, seed: 603, smoke: 0.1, maxDebris: 3 },
+  // 炸自己起飞、两发对撞、第三发扎羊毛的坑由 explosion 打中自带
 ];
 
 // ---------- 振动（全在冷却里：只亮感测体） ----------
