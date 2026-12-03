@@ -34,6 +34,22 @@ export const WARDEN_PART_NAMES = Object.keys(WARDEN_REST) as WardenPartName[];
 export const WARDEN_LEG = 13 / 16;
 /** 手臂长：肩（转轴）到拳面，格 */
 export const WARDEN_ARM = 28 / 16;
+/**
+ * 方块脚（脚底 6×6 像素）。硬腿踩地时是方块的一条棱压在地上：腿往前斜时脚跟那条棱、竖直时脚底放平、往后斜时脚尖那条棱，像轮子一样滚过去。
+ * lift：静止时脚底比实体原点高 1 毫米（模型原点在脚底上 1.501、bone 在原点下 1.5）；side：脚底中心离中线；half：脚底半长；
+ * rr、alpha：髋（腿轴）到脚底前后两条棱的距离和它跟腿的夹角。
+ */
+export const WARDEN_FOOT = { lift: 1.501 - 1.5, side: 6 / 16, half: 3 / 16, rr: Math.hypot(13, 3) / 16, alpha: Math.atan2(3, 13) } as const;
+/** 着地脚的腿角（弧度，+ 往后）：根走到 x、脚跟棱在 d（同一条前后轴上的距离，格）时。x 在脚跟棱后面 → 腿往前斜、脚跟棱压地；过了脚底中心 → 脚尖棱压地 */
+export const stanceAngle = (x: number, d: number) => {
+  const { half, rr, alpha } = WARDEN_FOOT;
+  const k = (v: number) => Math.asin(Math.min(1, Math.max(-1, v / rr)));
+  return x <= d + half ? -(alpha + k(d - x)) : alpha + k(x - d - 2 * half);
+};
+/** 腿角 phi、腿缩成 sy 倍（scale y）时，髋到最低那条棱的竖直距离（格） */
+export const legDepth = (phi: number, sy = 1) => (13 * sy * Math.cos(phi) + 3 * Math.abs(Math.sin(phi))) / 16;
+/** 髋离地 pivotHeight 格时，腿角 phi 要缩到几倍最低那条棱才正好贴地（> 1 = 够不着地） */
+export const legScaleToReach = (phi: number, pivotHeight: number) => (pivotHeight * 16 - 3 * Math.abs(Math.sin(phi))) / (13 * Math.cos(phi));
 
 // ---------- 姿势层 ----------
 /**
