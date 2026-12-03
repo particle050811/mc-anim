@@ -5,12 +5,13 @@
 //   所以夜视灯压暗（黑暗效果）时尘一起暗，爆炸、音爆的动态光（动态光.tsx）照得亮尘。半透明（预乘 alpha），不写深度；每帧投影之前按离镜头远近从远到近排一遍（拿这一帧真正的镜头）。
 // 火：加色（同光片.tsx：颜色是画面数值、不过色调映射，按雾淡掉），按温度从白黄到橙到红到暗红，贴图按年龄从稀的地方往浓的地方蚀掉（胀开就碎成一块块、边缘翻卷）；
 //   同时进夜幕泛光那一层（夜幕刀光/共用.tsx 的 bloomLayer，画布挂着 NightfallBloom 才有柔光；泛光那一遍按 0.35 倍亮度画）。
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mulberry32, smoothstep01 } from '../../engine/core/数学.ts';
 import { puffsAt, type Puff, type PuffState } from './烟尘计划.ts';
 import { bloomLayer } from './夜幕刀光/共用.tsx';
 import { beforeProject, type BeforeProject } from '../../engine/core/稳定排序.ts';
+import { ParticleNearFade } from './粒子面片.tsx';
 
 export { Puff, PuffState, puffAt, puffsAt, puffsEndSec, dustColors, fireBurst, smokePlume, dustColumn, dustRing, dustJet, dustWalls, suctionDust } from './烟尘计划.ts';
 
@@ -91,6 +92,8 @@ varying float vHeat;
 varying float vAngle;
 varying float vAge;
 varying vec3 vViewPos;
+uniform vec2 uNearFade;
+varying float vNear;
 void main() {
   float c = cos(iMisc.x), s = sin(iMisc.x);
   vAngle = iMisc.x;
@@ -102,6 +105,8 @@ void main() {
   vHeat = iMisc.z;
   vAge = iMisc.w;
   vec4 mvPosition = modelViewMatrix * vec4(iCenter.xyz, 1.0);
+  // 离镜头近就淡掉（粒子面片.tsx 的 nearFade 同一套：起～止之间渐显，止 ≤ 0 不淡）
+  vNear = uNearFade.y > 0.0 ? smoothstep(uNearFade.x, uNearFade.y, -mvPosition.z) : 1.0;
   vec2 off = rc * iCenter.w;
   // 顺着画面里的速度拉长（面积大致不变）
   vec2 sv = (modelViewMatrix * vec4(iVel.xyz, 0.0)).xy;
@@ -131,6 +136,7 @@ varying vec4 vColor;
 varying float vHeat;
 varying float vAngle;
 varying float vAge;
+varying float vNear;
 varying vec3 vViewPos;
 // 热度 → 自发光（线性）：1 白黄、0.5 橙、0.2 暗红
 vec3 heatColor(float h) {
@@ -174,7 +180,7 @@ void main() {
   #endif
   vec3 col = vColor.rgb * irr * RECIPROCAL_PI * mix(1.0, 0.82, t.g) * relief;
   col += heatColor(vHeat) * (0.3 + 0.7 * t.g);
-  gl_FragColor = vec4(col, a);
+  gl_FragColor = vec4(col, a * vNear);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -191,6 +197,7 @@ varying vec2 vUv;
 varying vec4 vColor;
 varying float vHeat;
 varying float vAge;
+varying float vNear;
 // 温度 → 颜色（画面数值）：1 白黄、0.7 黄、0.45 橙、0.2 红、0 暗红
 vec3 fireRamp(float T) {
   vec3 c = mix(vec3(0.22, 0.02, 0.0), vec3(0.95, 0.16, 0.02), smoothstep(0.0, 0.28, T));
@@ -216,7 +223,7 @@ void main() {
     #endif
     col *= 1.0 - fogF;
   #endif
-  gl_FragColor = vec4(col, 0.0);
+  gl_FragColor = vec4(col * vNear, 0.0);
 }`;
 
 const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -281,9 +288,11 @@ export const DustPuffs: React.FC<{ puffs: readonly Puff[]; sec: number; renderOr
   const states = useMemo(() => puffsAt(puffs, sec), [puffs, sec]);
   const count = states.length;
   const cap = capOf(puffs.length);
+  // 画布给了 ParticleNearFade（古城借刀）就照它淡掉贴着镜头的团：一团烟正好飘到镜头跟前会糊满画面、把打斗盖住
+  const nearFade = useContext(ParticleNearFade);
   const { mesh, geo } = useMemo(() => {
     const material = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog, { map: { value: null } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog, { map: { value: null }, uNearFade: { value: new THREE.Vector2() } }]),
       vertexShader: VERT,
       fragmentShader: FRAG,
       lights: true,
@@ -309,6 +318,7 @@ export const DustPuffs: React.FC<{ puffs: readonly Puff[]; sec: number; renderOr
     [geo, mesh],
   );
   (mesh.material as THREE.ShaderMaterial).uniforms.map!.value = puffAtlas();
+  (mesh.material as THREE.ShaderMaterial).uniforms.uNearFade!.value.set(...(nearFade ?? [0, 0]));
   mesh.userData.states = states;
   mesh.renderOrder = renderOrder;
   geo.instanceCount = count;
@@ -320,9 +330,11 @@ export const FirePuffs: React.FC<{ puffs: readonly Puff[]; sec: number; renderOr
   const states = useMemo(() => puffsAt(puffs, sec), [puffs, sec]);
   const count = states.length;
   const cap = capOf(puffs.length);
+  // 画布给了 ParticleNearFade（古城借刀）就照它淡掉贴着镜头的团：一团烟正好飘到镜头跟前会糊满画面、把打斗盖住
+  const nearFade = useContext(ParticleNearFade);
   const { mesh, geo } = useMemo(() => {
     const material = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uGain: { value: 1 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uGain: { value: 1 }, uNearFade: { value: new THREE.Vector2() } }]),
       vertexShader: VERT,
       fragmentShader: FIRE_FRAG,
       fog: true,
@@ -350,6 +362,7 @@ export const FirePuffs: React.FC<{ puffs: readonly Puff[]; sec: number; renderOr
     [geo, mesh],
   );
   (mesh.material as THREE.ShaderMaterial).uniforms.map!.value = puffAtlas();
+  (mesh.material as THREE.ShaderMaterial).uniforms.uNearFade!.value.set(...(nearFade ?? [0, 0]));
   mesh.userData.states = states;
   mesh.renderOrder = renderOrder;
   geo.instanceCount = count;
