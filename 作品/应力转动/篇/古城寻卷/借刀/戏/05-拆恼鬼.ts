@@ -32,7 +32,7 @@ const tTakeoff = handoffB1.huangPanTakeoff.story - s0; // −0.4
 const I = handoffB1.huangPanImpact.at;
 const tImpact = handoffB1.huangPanImpact.story - s0; // 0.3（之前没有停顿，动作秒 = 画面秒）
 const L0 = handoffB1.liYing;
-const W0: BlockPos = [-874, -51, 218];
+const W0: BlockPos = [-874, -51, 219]; // 他站的那块羊毛（交接 handoffB1.liYing），一脚踢碎
 const LIU0 = handoffB1.liuXinzhong;
 
 // ---------- 时刻（动作秒） ----------
@@ -55,8 +55,8 @@ const LAUNCH = 6.16; // 后空翻离墙
 const LAND2 = 7.1;
 
 // ---------- 李樱的路线 ----------
-const D1cell: BlockPos = [-875, -51, 216]; // 侧身闪到的那块
-const D2cell: BlockPos = [-871, -51, 218]; // 绕到黄叛背后那块
+const D1cell: BlockPos = [-875, -51, 218]; // 侧身闪到的那块：只让开一步（离坑心 1.6 格），抡过来的弓够得着他的头，得矮身
+const D2cell: BlockPos = [-872, -51, 219]; // 绕到黄叛背后那块：离他髋 2.1 格，横抽的刀尖正好扫到背上
 const B1cell: BlockPos = [-866, -51, 217];
 const B2cell: BlockPos = [-861, -51, 216];
 const B3cell: BlockPos = [-859, -51, 218]; // 第一只从东北扑来，往东南一跳让开；从这块起跳迎上去
@@ -67,7 +67,18 @@ const L3cell: BlockPos = [-890, -51, 219]; // 段尾往西一跳迎上去（黄�
 const D1 = onWool(D1cell), D2 = onWool(D2cell), B1 = onWool(B1cell), B2 = onWool(B2cell), B3 = onWool(B3cell), L1 = onWool(L1cell), L2 = onWool(L2cell), L3 = onWool(L3cell);
 const P_STAMP = g(-861.2, -45.4, 217.0);
 const dodge = arcMoveTimed(L0, D1, 0.12, 0.27, 0.15);
-const around = arcMoveTimed(D1, D2, 0.64, 0.82, 0.5);
+// 绕到他背后：水平走一道往北鼓的弧（D1、D2 的直线离黄叛只有 0.6 格，会撞上），竖直照抛物线
+const aroundHop = arcMoveTimed(D1, D2, 0.64, 0.82, 0.5);
+const AROUND_C = g(-872.6, -50.0, 217.0); // 二次贝塞尔的控制点：弧顶离黄叛 1.7 格
+const around: MoveSeg = {
+  t0: aroundHop.t0,
+  t1: aroundHop.t1,
+  at: (t) => {
+    const k = Math.min(1, Math.max(0, (t - aroundHop.t0) / (aroundHop.t1 - aroundHop.t0)));
+    const w0 = (1 - k) * (1 - k), w1 = 2 * (1 - k) * k, w2 = k * k;
+    return [w0 * D1[0] + w1 * AROUND_C[0] + w2 * D2[0], w0 * D1[1] + w1 * AROUND_C[1] + w2 * D2[1], aroundHop.at(t)[2]];
+  },
+};
 const hop1 = arcMoveTimed(D2, B1, 1.45, 1.65, 0.5);
 const hop2 = arcMoveTimed(B1, B2, 1.69, 1.89, 0.5);
 const hop3 = arcMoveTimed(B2, B3, LUNGE + 0.02, LUNGE + 0.2, 0.35);
@@ -103,10 +114,19 @@ const airborne = (a: number) =>
 // ---------- 黄叛的路线（起组拍起跳，这里从半空接） ----------
 const dive = arcMoveTimed(T_TAKEOFF, I, tTakeoff, tImpact, 0.6);
 const hpCrater = add3(I, [0, 0, -2.0]); // 一脚踩进坑底（羊毛和地砖都碎了，脚底到 −52）
-const hpOut = g(-873.6, -52.0, 218.5); // 站在坑底（踢出来的坑底面 −52）
 // 挨抽以后按髋走：腾空的骨架髋在脚底上 0.70 格
 const HIP = 0.7;
-const H0 = g(-873.6, -50.8, 218.5); // 挨抽那一下髋的位置（坑沿上头：再低小腿就扫着坑边）
+// 挨抽那一下髋的位置：他从坑底蹿起来抡弓还在半空往下落，背和李樱横抽的刀尖（他脚底往上 0.6 格）一样高
+const H0 = g(-873.6, -49.8, 219.5);
+// 坑底一拧身蹿起来（12 米/秒往上），最高处脚底比坑沿高 0.9 格，半空抡弓扫他的头（他矮身），转过了头往下落
+const HP_APEX = g(-873.6, -50.1, 219.5);
+const hpSpring = timedSpline([
+  { t: 0.48, p: hpCrater },
+  { t: 0.58, p: g(-873.45, -50.75, 219.55) },
+  { t: 0.7, p: g(-873.55, -50.2, 219.5) },
+  { t: 0.84, p: HP_APEX },
+  { t: STRIKE, p: up(H0, -HIP) },
+]);
 const H1 = g(-886.6, -50.75, 219.0);
 const H2 = g(-907.3, -50.75, 219.5); // 脚碰到矮墙面（x −908）
 const H3 = g(-908.4, -50.75, 219.5);
@@ -117,13 +137,13 @@ const hpLoc = (a: number): V3 => {
   if (a < tImpact) return dive.at(a);
   if (a < 0.34) return lerpV(I, hpCrater, win(a, tImpact, 0.34)) as V3;
   if (a < 0.48) return hpCrater;
-  if (a < STRIKE) return lerpV(hpCrater, hpOut, smoothstep01(win(a, 0.48, 0.68))) as V3;
+  if (a < STRIKE) return hpSpring.at(a);
   return a < BEAM ? up(hpHip(a), -HIP) : lyingLoc(hpHip(a));
 };
 const diveYaw = yawFromTo(T_TAKEOFF, I);
 
 // ---------- 刘心忠：北墙顶 ----------
-const LIU1 = g(-855.5, -45.0, 211.6);
+const LIU1 = g(-855.5, -45.0, 212.4);
 const LIU2 = g(-857.8, -45.0, 214.5); // 墙顶前沿（z 214 一排都能站）
 // 跟着往西跑到 x −862.4 停：再往西一步就进了第四声那只感测体 8 格（第三声还没叫，踩那儿就先叫出来了）
 const LIU3 = g(-862.4, -45.0, 214.5);
@@ -133,12 +153,12 @@ const LIU4 = g(-865.5, -45.0, 214.5);
 /** 段尾炸自己脚下、借爆炸从墙顶崩进场子（6-迫击炮 接着用：动作秒按本段算，那一段 a + 本段 endA） */
 export const ROCKET = 7.95;
 export const liuRocket = arcMoveTimed(LIU4, g(-873.2, -51.0, 222.2), ROCKET, ROCKET + 1.36, 5.5);
-// 墙顶上一直挪：召唤时跨到墙沿（场子里仰拍看得见）、甩炮前跨到墙沿、看炮时往东让一步、跟着往西跑、炮撞墙时往后一缩、再上前一步要甩第二发
+// 墙顶上一直挪：一开场就往后撤一步（交接那个站位身子蹭进 z 213 那排垛子 0.15 格）、召唤时跨到墙沿（场子里仰拍看得见）、甩炮前跨到墙沿、看炮时往东让一步、跟着往西跑、炮撞墙时往后一缩、再上前一步要甩第二发
 const liuPts: [number, number, V3][] = [
-  [0.2, 0.55, g(-855.2, -45.0, 211.6)], [1.0, 1.25, LIU1], [1.7, 1.95, g(-855.5, -45.0, 214.5)], [2.6, 2.95, LIU_A], [3.75, 4.0, LIU2],
+  [0, 0.3, g(-855.0, -45.0, 212.4)], [1.0, 1.25, LIU1], [1.7, 1.95, g(-855.5, -45.0, 214.5)], [2.6, 2.95, LIU_A], [3.75, 4.0, LIU2],
   [4.45, 4.75, g(-856.2, -45.0, 214.5)], [5.3, 5.85, LIU3], [6.35, 6.6, g(-861.0, -45.0, 214.5)], [7.1, 7.3, g(-861.8, -45.0, 214.5)], [7.65, 7.92, LIU4],
 ];
-const liuMove = moveTrack([...liuPts.map(([t0, t1, p], i) => lineMove(i ? liuPts[i - 1][2] : LIU0, p, t0, t1, i === 6 || i === 9 ? 'dash' : 'inOut')), liuRocket]);
+const liuMove = moveTrack([...liuPts.map(([t0, t1, p], i) => lineMove(i ? liuPts[i - 1][2] : LIU0, p, t0, t1, i === 6 || i === 9 ? 'dash' : i === 0 ? 'out' : 'inOut')), liuRocket]);
 const liuPos = (a: number): V3 => liuMove.at(a);
 const staffTip = (a: number): V3 => {
   const p = liuPos(a);
@@ -247,8 +267,8 @@ const liYawTrack = yawTrack([
   { t: 0.14, yaw: yawFromTo(L0, I) },
   { t: 0.3, yaw: yawFromTo(D1, I) },
   { t: 0.66, yaw: yawFromTo(D1, I) },
-  { t: 0.82, yaw: yawFromTo(D2, hpOut), ease: 'out' },
-  { t: STRIKE + 0.18, yaw: yawFromTo(D2, hpOut) },
+  { t: 0.82, yaw: yawFromTo(D2, HP_APEX), ease: 'out' },
+  { t: STRIKE + 0.18, yaw: yawFromTo(D2, HP_APEX) },
   { t: 1.4, yaw: yawFromTo(D2, B1) },
   { t: 1.9, yaw: yawFromTo(B2, LIU1) },
   { t: LUNGE, yaw: yawFromTo(B2, LIU1) + 20 },
@@ -304,7 +324,7 @@ const swordArts: SwordArt[] = [
 
 // ---------- 黄叛的姿势 ----------
 const swingYaw0 = diveYaw;
-const swingYaw1 = nearAngle(swingYaw0, yawFromTo(hpOut, D1) + 40); // 拧过头
+const swingYaw1 = nearAngle(swingYaw0, yawFromTo(HP_APEX, D1) + 40); // 拧过头
 const hpTrack = poseTrack([
   { t: -1, pose: hpPoses.flyingKick },
   { t: KICK, pose: { ...hpPoses.flyingKick, legR: 70 }, ease: 'in' },
@@ -331,7 +351,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   const yaw = a < KICK + 0.04 ? diveYaw : a < STRIKE ? lerp(swingYaw0, swingYaw1, smoothstep01(win(a, 0.48, 0.74))) : 90; // 挨抽以后脸朝西（背朝他），往前翻、仰面脚朝前往西铲
   // 往前翻整一圈，落地正好是仰面铲地的姿势
   const flipDeg = a >= STRIKE && a < FLY_END ? lerp(0, -360, smoothstep01(win(a, STRIKE, FLY_END))) : 0;
-  const pose = liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t >= STRIKE) }, flipDeg));
+  const pose = liftFeet(withFlip({ ...placePose(j, hpLoc(a), yaw), ground: groundBlend(a, (t) => t < KICK || t > 0.49) }, flipDeg));
   return { pose, bowPull: 0, hurt: a >= STRIKE && a < STRIKE + 0.25, afterimage: (a > -0.1 && a < KICK) || (a > STRIKE && a < CRASH) };
 };
 
@@ -551,9 +571,9 @@ const SLIDE_CAM_STOP = g(-904.6, -50, 222)[0];
 const slideCamX = (x: number) => SLIDE_CAM_STOP + 0.9 * Math.log1p(Math.exp((x - SLIDE_CAM_STOP) / 0.9));
 const shots: ShotDef[] = [
   // 闪：他东南边低机位，黄叛从右上扑进来，他一侧身，一脚踢进他刚站的地方
-  { name: '闪', t0: -1, t1: 0.74, cam: dollyShot(0, 0.74, { pos: g(-870.6, -48.6, 222.2), tgt: g(-873.8, -49.1, 218.0), lens: 18 }, { pos: g(-870.8, -48.5, 222.4), tgt: g(-873.9, -49.4, 217.8), lens: 18 }) },
+  { name: '闪', t0: -1, t1: 0.74, cam: dollyShot(0, 0.74, { pos: g(-870.6, -48.6, 223.2), tgt: g(-873.8, -49.1, 219.0), lens: 18 }, { pos: g(-870.8, -48.5, 223.4), tgt: g(-873.9, -49.4, 218.8), lens: 18 }) },
   // 鞘击：南边，两个人都在画里：他从右边黄叛背后抽下去（停 5 帧），黄叛往左飞出画
-  { name: '鞘击', t0: 0.74, t1: 1.2, cam: dollyShot(0.74, 1.2, { pos: g(-871.4, -48.4, 223.0), tgt: lerpV(contactBack, up(D2, 1.1), 0.5) as V3, lens: 20 }, { pos: g(-871.7, -48.45, 223.1), tgt: lerpV(contactBack, up(D2, 1.1), 0.4) as V3, lens: 20 }) },
+  { name: '鞘击', t0: 0.74, t1: 1.2, cam: dollyShot(0.74, 1.2, { pos: g(-871.4, -48.4, 224.0), tgt: lerpV(contactBack, up(D2, 1.1), 0.5) as V3, lens: 20 }, { pos: g(-871.7, -48.45, 224.1), tgt: lerpV(contactBack, up(D2, 1.1), 0.4) as V3, lens: 20 }) },
   // 飞出去：南边 3.5 米贴着跟拍，他翻着飞出去、仰面铲着地皮往西滑，撞进矮墙、横梁塌下来盖住（机位在墙前刹住）
   { name: '飞出去', t0: 1.2, t1: 2.3, cam: (a) => {
     const p = hpHip(Math.min(a, BEAM));
