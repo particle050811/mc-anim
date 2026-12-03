@@ -450,9 +450,9 @@ export const huangPanAt = (a: number): HuangPanState => {
 
 // ---------- 刘心忠的姿势 ----------
 const liuTrack = poseTrack([
-  { t: 0, pose: { ...liPoses.tuck, armR: 70 } },
+  { t: 0, pose: b5.liuEndJoints },
   { t: Math.max(0.05, liuLanded - 0.12), pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
-  { t: liuLanded, pose: poses.heroLand, ease: 'in' },
+  { t: liuLanded, pose: { ...poses.heroLand, headYaw: 0 }, ease: 'in' }, // 头在 6-拆恼鬼 里一直往旁边扭着 20°，落地转回来
   { t: liuLanded + 0.3, pose: liuPoses.watch, ease: 'out' },
   { t: 2.25, pose: liuPoses.summonRaise, ease: 'inOut' },
   { t: SHIELD_CAST, pose: liuPoses.summonThrust, ease: 'snap' },

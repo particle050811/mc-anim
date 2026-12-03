@@ -390,9 +390,10 @@ const liuTrack = poseTrack([
   { t: 7.7, pose: { ...liuPoses.flinch, headPitch: -10 }, ease: 'snap' },
   { t: ROCKET - 0.12, pose: liuPoses.castDown, ease: 'inOut' },
   { t: ROCKET + 0.08, pose: { ...liuPoses.flinch, ground: 0 }, ease: 'snap' },
-  // 段尾正好缩成团：6-迫击炮 从这个姿势接
-  { t: SEC_A, pose: { ...liPoses.tuck, armR: 70 }, ease: 'inOut' },
+  { t: SEC_A, pose: { ...liPoses.tuck, armR: 70 }, ease: 'inOut' }, // 段尾正好缩成团
 ]);
+/** 段尾刘心忠的关节：6-迫击炮 第一帧照这个接（只给 tuck 不够：没写的关节两段各接各的前后帧，头、扭身、腿的转角差出 20°） */
+export const liuEndJoints = liuTrack(SEC_A);
 const SHRIEKER_N = g(-868.5, -50.5, 218.5);
 export const liuAt = (a: number): LiuState => {
   const p = liuPos(a);
