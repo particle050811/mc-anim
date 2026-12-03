@@ -508,12 +508,6 @@ const soundTable: SoundTable = {
       "loudness": -25.5,
       "sha": "0c5191a18513"
     },
-    "音效/entity.lightning_bolt.thunder.2": {
-      "duration": 7.25,
-      "peakDb": -0.4,
-      "loudness": -22.4,
-      "sha": "c6618caf8747"
-    },
     "音效/entity.lightning_bolt.thunder.3": {
       "duration": 8,
       "peakDb": 0.2,
@@ -705,12 +699,6 @@ const soundTable: SoundTable = {
       "peakDb": 3.4,
       "loudness": -11,
       "sha": "b5b02ab0fc75"
-    },
-    "音效/entity.zombie.attack_iron_door.3": {
-      "duration": 0.75,
-      "peakDb": 3.5,
-      "loudness": -12.1,
-      "sha": "1d05c0fdc85d"
     },
     "音效/epicfight.entity.hit.blade.1": {
       "duration": 0.552154,

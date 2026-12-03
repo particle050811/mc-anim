@@ -13,9 +13,9 @@ import type { SceneSoundDef } from '@engine/段/窗口段.ts';
 import { bladeHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
 import { cellMid, spots } from './地点.ts';
 import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, storyOf, type Placed } from './戏/全场.ts';
-import { actionTime, type Beat, type HitEvent } from './戏/类型.ts';
+import { actionTime, type Beat, type HitEvent, type HitKind } from './戏/类型.ts';
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey } from './时钟.ts';
-import { envFootsteps, envImpacts } from './环境.ts';
+import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
 import { times as woolTimes } from './戏/11-羊毛罩.ts';
 
@@ -445,6 +445,11 @@ const applySilence = (scene: SceneKey, list: Sfx[]): Sfx[] => {
   });
 };
 
+// 戏里同一下常两头都记：打中（停顿、闪光、伤害）加环境交互（碎格、尘、裂纹），两头配的是同一套分层预设，同一刻放两遍叠出 +6 dB（全场 18 处，6-破墙追击 占 9 处）；
+// 声音只跟打中那份，环境交互那份不放。种类对上、同一刻、离得不到 1.5 格的算同一下
+const HIT_KIND_OF_ENV: Record<EnvImpact['kind'], HitKind> = { landing: 'land', wall: 'wall', smash: 'hammer' };
+const echoesHit = (e: EnvImpact) => allHits.some((h) => h.kind === HIT_KIND_OF_ENV[e.kind] && Math.abs(h.story - e.story) < 0.01 && dist(h.at, e.at) < 1.5);
+
 export const sceneSounds = (scene: SceneKey): Sfx[] => {
   const out: Sfx[] = [];
   allHits.forEach((h, i) => {
@@ -453,7 +458,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
   });
   envImpacts.forEach((e, i) => {
     const p = place(scene, e.story);
-    if (!p || p.inSec > 0) return;
+    if (!p || p.inSec > 0 || echoesHit(e)) return;
     const d = dist(camPosAt(e.story), e.at);
     const o: HitOptions = { strength: Math.min(1, Math.max(0.35, e.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${e.kind}环境${i}@${round3(e.story)}`, seed: 5000 + i, gainDb: SFX_TRIM_DB };
     out.push(...(e.kind === 'landing' ? jumpLanding(p.at, o) : e.kind === 'smash' ? hammerSmash(p.at, o) : wallSmash(p.at, o)));
