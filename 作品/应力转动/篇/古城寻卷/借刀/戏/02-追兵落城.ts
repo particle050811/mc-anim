@@ -99,7 +99,7 @@ export const huangPanAt = (t: number): HuangPanState => {
   if (t < HP_LAND) {
     const p: V3 = [hpLand[0], hpLand[1], hpLand[2] + FALL_V * (HP_LAND - t)];
     // 双脚朝下砸：两腿并拢伸直、两臂往上甩（迎着风），头低着看落点
-    // 接：人物动作：高空直落（身子绷直、衣摆往上飞）
+    // 接：人物动作：衣摆往上飞（没有衣摆零件）
     return { pose: { ...placePose({ ...poses.airSpread, legR: 6, kneeR: 8, legL: -4, kneeL: 10, armR: 150, armL: 155, armRRoll: -30, armLRoll: -30 }, p, hpYawLand), headPitch: -45, ground: 0 }, hidden: p[2] > ceilingZ };
   }
   if (t < times.hpCrouch) {
@@ -219,10 +219,10 @@ export const beat: Beat = {
       return { pos: G4(-709.0, -49.4, 235.4), tgt: G4(lerp(-709.6, -709.5, whip), lerp(-12, -48.8, whip), lerp(240.2, 239.6, whip)), lens: 14 };
     } },
     // 砸地：落点北边 3.5 米贴地（16 mm），黄叛双脚砸进地里：闪光、地砖一圈碎开蹦起来、尘浪扑过来；刘心忠在他身后半空往脚下砸一炮，火光里刹住
-    // 接：打击反馈：落地裂纹放射；爆炸环境：一圈尘浪贴地扑向镜头
+    // 落地的放射裂纹、贴地尘浪是 env 的 landing
     { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], cam: () => ({ pos: G4(-710.9, -49.5, 236.1), tgt: G4(-709.2, -48.4, 240.4), lens: 16 }) },
     // 第一声：走廊西边贴地，前景感测体 (−707, −50, 233) 已亮，振动粒子飞向 5 格外的尖啸体，尖啸、声波环往上冒；镜头跟着粒子摇过去
-    // 接：爆炸环境：黑暗效果一压、地底远远一声低吼（warden.nearby_close）
+    // 黑暗、地底那一声回应从尖啸推出来，不另记
     { name: '第一声', t0: shot.shriek[0], t1: shot.shriek[1], cam: (t) => {
       const k = smoothstep01(win(t, sensorOn + 0.15, shriekT + 0.15));
       return { pos: G4(-710.3, -49.45, 232.6), tgt: lerpV(G4(-706.6, -49.6, 233.4), G4(-707.5, -48.2, 228.6), k) as V3, lens: 18 };
@@ -238,7 +238,7 @@ export const beat: Beat = {
       return { pos: G4(lerp(-708.0, -708.2, k), -48.75, lerp(235.3, 235.6, k)), tgt: G4(-708.8, -48.9, 241.0), lens: 20 };
     } },
     // 跃上门框：镜头跟着他升，他一蹬（地裂、尘爆）一跃 16 米上梁，蹲落
-    // 接：爆炸环境：起跳脚下地裂、尘爆
+    // 起跳脚下地裂、尘爆是 env 的 landing
     { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], cam: (t) => {
       const p = hpAt(Math.min(t, hpJump.land));
       // 先升后往西挪：先往上越过走廊西墙顶（x −712、顶 y −44），再往西跟到梁边
@@ -276,7 +276,7 @@ export const beat: Beat = {
   env: [
     { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.0, seed: 121 },
     { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, seed: 122 },
-    { kind: 'steps', t: liuRun.t0, steps: footfalls(liuRunTrack, 0.4, liuRun.t0, liuRun.t1), seed: 123 },
+    { kind: 'steps', t: liuRun.t0, steps: footfalls(liuRunTrack, 0.4, liuRun.t0, liuRun.t1, { height: liuHeight }), by: '人', seed: 123 },
   ],
   pulses: [
     { t: sensorOn, sensor: sensorCell, source: hpLand },
@@ -284,7 +284,7 @@ export const beat: Beat = {
   ],
   shrieks: [{ t: shriekT, shrieker, warning: 1 }],
   // 鼓风机化出来开始转，一直转到下一段放箭
-  // 接：投射物：风矢起转（扇叶越转越快、气流往里收）
+  // 扇叶越转越快、气流往里收是 风矢计划 画的
   bowFans: (t) => {
     const visibility = smoothstep01((storyOfA(t) - fanSpinStart) / 0.2);
     return visibility > 0 ? [{ tip: nockedTip, dir: norm3(sub3(chestOf(liYingFar, 1.1), nockedTip)), spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility }] : [];

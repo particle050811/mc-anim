@@ -88,7 +88,7 @@ export const liYingAt = (t: number): LiYingState => {
   if (t < landRoom.t1) {
     const l = liTrack.legAt(t);
     // 落地前垫羊毛：右手往脚下一挥（落在桥上那一下脚下本来就是羊毛，不垫）
-    const pose = moverPose(liTrack, t, { place: (l.act === 'air' || l.act === 'flip') && l !== jump0, phase0: 0.15 });
+    const pose = moverPose(liTrack, t, { place: (l.act === 'air' || l.act === 'flip') && l !== jump0, phase0: 0.15, burst: 0.6 });
     return { pose, blade: sheathed, afterimage: l.act === 'run' || l.act === 'air' || l.act === 'flip' };
   }
   // 屋里：刹住转身（脚下羊毛），左手往身后连线上甩一块羊毛，蹲下开箱
@@ -206,7 +206,8 @@ export const beat: Beat = {
     { t: times.stepUp - 0.06, cell: wallWool },
   ],
   chests: [{ chestId, open: times.open, close: times.close }],
-  // 接：爆炸环境：远处闷响（380 米外井底，低频、带回声），洞顶落细灰（几十颗灰粒从洞顶飘下来，落在他肩上）
+  // 远处那一声闷响走打中的落地声（380 米外井底）
+  // 接：爆炸环境：洞顶落细灰（几十颗灰粒从洞顶飘下来，落在他肩上）；闷响要低频、带回声
   hits: [{ t: times.boom, at: G4(-709.5, -50, 239.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] }],
 };
 

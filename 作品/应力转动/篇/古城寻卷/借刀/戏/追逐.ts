@@ -184,8 +184,10 @@ export const chaseEnv: EnvDef[] = [
 ];
 /** 黄叛的步态起点（周期数）：起-核对 扫过 0～1，0.2～0.25 这一档跑的那几段每一脚都踩在实地上（广场、石柱间、北墙顶有几个塌了的单格坑） */
 export const HP_PHASE = 0.225;
+/** 黄叛疾跑的冲劲（疾跑.ts 的 burst，压得最低的那一档：一路撞过去的人） */
+export const HP_BURST = 1;
 /** 黄叛疾跑的落脚 */
-export const hpSteps = footfalls(hpTrack, HP_PHASE, 0, TAKEOFF_C);
+export const hpSteps = footfalls(hpTrack, HP_PHASE, 0, TAKEOFF_C, { burst: HP_BURST });
 
 /** 停顿（追逐的钟）：撞墙那几下 */
 export const chaseStops: HitStop[] = chaseHits.filter((h) => h.hold).map((h) => ({ t: h.t, hold: h.hold! }));

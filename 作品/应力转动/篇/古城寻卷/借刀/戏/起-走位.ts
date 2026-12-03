@@ -5,6 +5,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01 } from '@engine/core/数学.ts';
 import { runCadence } from '@库/角色/跑步.ts';
+import { sprintSteps } from '@库/角色/疾跑.ts';
 import { dist3, lerpV, yawToward } from '../动作/关键帧.ts';
 
 /** 在干什么：run 跑、air 腾空、flip 空翻、land 落地缓冲、roll 地上翻滚、skid 刹（滑）、stand 站、fall 直落、crash 撞墙（肩顶着往前） */
@@ -141,23 +142,8 @@ export type Track = ReturnType<typeof track>;
 export const woolBefore = (land: number, sec = 0.18) => land - sec;
 
 /**
- * 疾跑落脚（给 env 的 steps：踩地的碎渣、浅坑、脚步声）：轨上跑、撞墙的那几段，周期数每过半个整数落一脚（疾跑.ts：整数右脚、加 0.5 左脚），
- * 脚落在髋前 0.26 米、偏开 0.12 米。phase0 同 moverPose 给的步态起点
+ * 疾跑落脚（给 env 的 steps：踩地的碎渣、浅坑、脚步声）：库/角色/疾跑.ts 的 sprintSteps，喂它和 起-姿势.ts 的 runPose 同一份（轨上的点、朝向、
+ * phase0 + 周期数、水平速度、身高、burst）。周期数只在跑、撞墙那几段走，别的段不会记步。整段算一次存起来
  */
-export const footfalls = (tr: Track, phase0: number, from: number, to: number): { t: number; at: V3; dir: V3 }[] => {
-  const out: { t: number; at: V3; dir: V3 }[] = [];
-  const dt = 1 / 240;
-  for (let t = Math.max(from, tr.start); t < Math.min(to, tr.end); t += dt) {
-    const act = tr.legAt(t).act;
-    if (act !== 'run' && act !== 'crash') continue;
-    const c0 = 2 * (phase0 + tr.cycles(t)), c1 = 2 * (phase0 + tr.cycles(t + dt));
-    if (Math.floor(c1) === Math.floor(c0)) continue;
-    const right = Math.floor(c1) % 2 === 0;
-    const yaw = (tr.yaw(t) * Math.PI) / 180;
-    const fwd: V3 = [-Math.sin(yaw), Math.cos(yaw), 0];
-    const side = right ? 0.12 : -0.12;
-    const p = tr.at(t);
-    out.push({ t, at: [p[0] + fwd[0] * 0.26 + Math.cos(yaw) * side, p[1] + fwd[1] * 0.26 + Math.sin(yaw) * side, p[2]], dir: fwd });
-  }
-  return out;
-};
+export const footfalls = (tr: Track, phase0: number, from: number, to: number, o: { height?: number; burst?: number } = {}) =>
+  sprintSteps((t) => ({ loc: tr.at(t), yaw: tr.yaw(t), cycles: phase0 + tr.cycles(t), v: Math.max(3, tr.hSpeed(t)), opts: { height: o.height ?? 1.875, burst: o.burst ?? 0 } }), Math.max(from, tr.start), Math.min(to, tr.end));

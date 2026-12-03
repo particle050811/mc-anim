@@ -21,6 +21,8 @@ export type MoverOpts = {
   armRScale?: number;
   /** 身高（格）：李樱、黄叛 1.875（默认），刘心忠 1.95 */
   height?: number;
+  /** 疾跑的冲劲（疾跑.ts 的 burst：多压 12°、腾空高一半），0～1 */
+  burst?: number;
 };
 
 const BLEND = f(5);
@@ -44,7 +46,7 @@ const woolFlick = (p: FigurePose, t: number, land: number): FigurePose => {
 /** 疾跑（李樱、黄叛、刘心忠都用 sprintPose；刘心忠拿杖的右臂少摆） */
 const runPose = (tr: Track, t: number, o: MoverOpts): FigurePose => {
   const v = Math.max(3, tr.hSpeed(t));
-  const p = sprintPose(tr.at(t), tr.yaw(t), (o.phase0 ?? 0) + tr.cycles(t), v, { height: o.height ?? 1.875 });
+  const p = sprintPose(tr.at(t), tr.yaw(t), (o.phase0 ?? 0) + tr.cycles(t), v, { height: o.height ?? 1.875, burst: o.burst ?? 0 });
   return o.armRScale !== undefined ? { ...p, armR: lerp(14, p.armR, o.armRScale) } : p;
 };
 

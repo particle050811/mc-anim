@@ -3,7 +3,7 @@
 // 分镜见 剧本.md「6-破墙追击」；路线、速度在 追逐.ts（本段动作秒 a = 追逐的钟 − A3END）。下面是实际落的秒和改动的原因：
 // - 这一路没有成排的房子：广场西墙往西是两座带柱廊的平台（中空，只有柱子和一层顶板）和一排五根 4 格粗、14 格高的石柱（z 221～225），
 //   「撞穿屋墙朝镜头冲来、再撞穿下一道墙」用石柱：机位在第一、二根之间，他从第一根里炸出来朝镜头冲，再撞进第二根。刘心忠的「屋顶」是石柱顶。
-// - 起跳时刻定死在 6.6 秒（交接.ts），黄叛一路不停：石柱一根撞穿慢下来一截、高台和豁口两跃都腾空 1 秒多，拱门出来沿墙顶 23.7 米/秒冲到起跳点。
+// - 起跳时刻定死在 6.6 秒（交接.ts），黄叛一路不停：石柱一根撞穿慢下来一截、高台和豁口两跃都腾空 1 秒多，落上北墙顶以后三格空洞一步跨过去，拱门出来沿墙顶 29.3 米/秒冲到起跳点。
 //   剧本把撞拱门写在 2.2～3.6，这里落在 5.2（照起跳时刻倒推的路程排不进去），反打李樱挪到撞完拱门以后。
 // - 飞扑的抛物线（起跳点 → handoffB1 打到点，0.7 秒，重力 32）擦过北墙南沿 x −865 那几格：他一脚踹穿墙沿下去（强者不绕方块）。
 // - 李樱从城西跑过来不入镜：第 2.45 秒从场子西头半空里一跃落到 handoffB1 那块羊毛上（场子里四面都是感测体，他只踩羊毛）。
@@ -16,7 +16,7 @@ import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
 import { handoffB1 } from './交接.ts';
 import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, charge, chaseBreaks, chaseEnv, chaseHits, chaseStops, hpDive, hpSteps, hpTimes, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
+import { A3END, charge, chaseBreaks, chaseEnv, chaseHits, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
 import { hold, leap as leapTo, track } from './起-走位.ts';
@@ -42,7 +42,7 @@ export const liYingAt = (a: number): LiYingState => {
   if (a < LI_APPEAR) return { pose: placePose(poses.dash, liLeap.at(LI_APPEAR)), blade: sheathed, hidden: true };
   if (a < liLeap.t1 + 0.22) return { pose: moverPose(liTrack, a, { place: true, phase0: 0.1 }), blade: sheathed, afterimage: a < liLeap.t1 };
   // 刀在鞘里，抬头看着墙顶上的两个人；黄叛起跳那一下压腰按刀（侧身闪是 6-拆恼鬼 的事）
-  // 接：人物动作：站着等、抬头盯人（风吹衣角）；按刀
+  // 接：人物动作：风吹衣角（没有衣摆零件）
   const look = hpChestAt(Math.min(a, A(hpTimes.takeoff) + 0.1));
   const yaw = nearAngle(0, yawFromTo(liFeet, look));
   const up = (Math.atan2(look[2] - (liFeet[2] + 1.6), Math.hypot(look[0] - liFeet[0], look[1] - liFeet[1])) * 180) / Math.PI;
@@ -55,7 +55,7 @@ export const liYingAt = (a: number): LiYingState => {
 const bowShoulder = { armL: 160, armLRoll: 20, elbowL: 120 };
 export const huangPanAt = (a: number): HuangPanState => {
   const c = C(a);
-  const p = moverPose(hpTrack, c, { phase0: HP_PHASE });
+  const p = moverPose(hpTrack, c, { phase0: HP_PHASE, burst: HP_BURST });
   const act = hpTrack.legAt(c).act;
   if (c >= hpTimes.takeoff) {
     // 飞踢：右腿蹬直往前下方踹，左腿收，弓甩在背后
@@ -82,7 +82,7 @@ export const liuAt = (a: number): LiuState => {
 };
 
 // ---------- 炮：刘心忠火箭跳，杖尖往脚边一发（追逐.ts 的 liuMortarPaths），起跳那一刻落地炸 ----------
-// 接：爆炸环境：火箭跳拖着一道烟、炮火照亮石柱顶
+// 接：爆炸环境：火箭跳身后拖着一道烟（炮火的光是爆炸自带的）
 const mortarPaths = liuMortarPaths(A3END, A3END, 99);
 
 // ---------- 碎墙、振动 ----------
@@ -115,7 +115,7 @@ const pulses: PulseDef[] = [];
 // 环境交互：追逐.ts 的撞墙、落地、踩地挪到本段动作秒；飞扑起跳那一蹬把墙顶蹬裂
 const env: EnvDef[] = [
   ...chaseEnv.filter((e) => e.t >= A3END).map((e) => ({ ...e, t: A(e.t) })),
-  { kind: 'steps', t: A(A3END), steps: hpSteps.filter((s) => s.t >= A3END).map((s) => ({ ...s, t: A(s.t) })), strong: true, seed: 251 },
+  { kind: 'steps', t: A(A3END), steps: hpSteps.filter((s) => s.t >= A3END).map((s) => ({ ...s, t: A(s.t) })), strong: true, by: '人', seed: 251 },
   { kind: 'landing', t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, strength: 0.9, seed: 252 },
 ];
 export const times = { pillars: hpTimes.pillars.map(A), platformJump: A(hpTimes.platformJump), platformLand: A(hpTimes.platformLand), gapJump: A(hpTimes.gapJump), gapLand: A(hpTimes.gapLand), arch: A(hpTimes.arch), takeoff: A(hpTimes.takeoff), liLand: liLeap.t1, liuLand: A(liuTimes.walkEnd) };
