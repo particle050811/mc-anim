@@ -8,6 +8,8 @@ import type { BladeAim } from '../动作/姿势库.ts';
 import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
 import type { KnockbackPath } from '@库/特效/受击位移.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
+import type { WardenLayer } from '@库/生物/监守者骨架.ts';
+import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -43,6 +45,9 @@ export type WardenState = {
   lean?: number;
   heartbeatTicks?: number;
   hidden?: boolean;
+  /** 叠在原版动画上的姿势层（库/生物/监守者招式.ts 那些新动作给的）、原版动画放大几倍；动作帧用 监守者帧.ts 的 wardenStateOf 换过来 */
+  layer?: WardenLayer;
+  animGain?: WardenVanillaGain;
 };
 /** yaw 是实体朝向（同 监守者.tsx 的 entityYaw，= 面朝的 yaw + 180：恼鬼模型面朝 −Y） */
 export type VexState = { p: V3; yaw: number; charging: boolean; secSinceDeath?: number; hurt?: number; headPitch?: number };

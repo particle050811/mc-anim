@@ -146,7 +146,7 @@ const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly Senten
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
           {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽 */}
           <group rotation={[rad(warden.lean ?? 0), 0, 0]}>
-            <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} />
+            <Warden sec={warden.sec} {...warden.anims} walkCycle={warden.walkCycle} headYaw={warden.headYaw} headPitch={warden.headPitch} tendril={warden.tendril} hurt={warden.hurt} heartbeatTicks={warden.heartbeatTicks} layer={warden.layer} animGain={warden.animGain} />
           </group>
         </group>
       )}
@@ -312,7 +312,7 @@ const wardenFrameOf = (w: WardenState): WardenFrame => ({
   p: w.p,
   entityYaw: w.yaw,
   forwardLean: w.lean ?? 0,
-  props: { sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks },
+  props: { sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks, layer: w.layer, animGain: w.animGain },
 });
 /** 音爆：蓄力的光和往里收的环跟着胸口走；被打断的到那一刻收掉、不出手 */
 const boomLayersAt = (t: number, warden: WardenState | undefined) =>
