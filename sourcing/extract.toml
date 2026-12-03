@@ -90,6 +90,40 @@
 ["sourcing"."artifacts"]
 "贴图/特效/夜幕刀光/*" = "src/模型/特效/夜幕刀光.贴图/*.png"
 
+# 拔刀剑剑技（库/特效/拔刀剑剑技/）：拔刀剑：重锋 1.9.65 自带的斩击环（EntitySlashEffect，SlashEffectRenderer 画 slash.obj + slash.png）、
+# 幻影剑（SummonedSwordRenderer 只画 ss.obj 的 ss 组，贴图纯白、乘刀色）、刀气（DriveRenderer：drive.obj + ss.png）、次元斩（JudgementCutRenderer：slashdim.obj 的 base 球、wind 月牙）。
+# obj 的 v 照模组的 WavefrontObject 翻成 1 − v（和本仓库导出一致），各渲染器的缩放、uv 滚动、混合照字节码，写在 库/特效/拔刀剑剑技/ 各文件头。
+[["sourcing"]]
+"displayName" = "拔刀剑剑技"
+"requires" = ["slashblade"]
+"publicVersion" = "提取"
+"source" = "拔刀剑：重锋 SlashBlade Resharped 1.9.65"
+"license" = "资源 All Rights Reserved（代码 MIT）"
+"steps" = [
+  ["导出模型", "{jar:slashblade}", "src/模型/特效/拔刀剑剑技/斩击环.模型.json", "assets/slashblade/model/util/slash.obj", "assets/slashblade/model/util/slash.png"],
+  ["导出模型", "{jar:slashblade}", "src/模型/特效/拔刀剑剑技/幻影剑.模型.json", "assets/slashblade/model/util/ss.obj", "assets/slashblade/model/util/ss.png", "--组", "ss"],
+  ["导出模型", "{jar:slashblade}", "src/模型/特效/拔刀剑剑技/次元斩.模型.json", "assets/slashblade/model/util/slashdim.obj", "assets/slashblade/model/util/slashdim.png"],
+]
+["sourcing"."artifacts"]
+"模型/特效/拔刀剑剑技/斩击环" = "src/模型/特效/拔刀剑剑技/斩击环.模型.json"
+"贴图/特效/拔刀剑剑技/斩击环" = "src/模型/特效/拔刀剑剑技/斩击环.模型.png"
+"模型/特效/拔刀剑剑技/幻影剑" = "src/模型/特效/拔刀剑剑技/幻影剑.模型.json"
+"模型/特效/拔刀剑剑技/次元斩" = "src/模型/特效/拔刀剑剑技/次元斩.模型.json"
+
+# 剑技的闪光、碎光（库/特效/拔刀剑剑技/）：夜幕 3.4.0 的 Effekseer 贴图（assets/efn/effeks/），都是平滑的高清灰度图、乘色加在画面上：
+# Star 四芒星（收刀「咔」、剑尖闪）、Burst01 尖刺爆开（迅冲斩沿线炸开）、Line1 双细亮线（悬着的斩痕）、Halo 放射环（斩开时的冲击环）。
+[["sourcing"]]
+"displayName" = "夜幕剑技贴图"
+"requires" = ["nightfall"]
+"publicVersion" = "提取"
+"source" = "Epic Fight Nightfall 3.4.0"
+"license" = "All Rights Reserved"
+"steps" = [
+  ["导出模型", "{jar:nightfall}", "src/模型/特效/夜幕剑技.贴图", "Star=assets/efn/effeks/Star.png", "Burst01=assets/efn/effeks/Burst01.png", "Line1=assets/efn/effeks/Line1.png", "Halo=assets/efn/effeks/Halo.png"],
+]
+["sourcing"."artifacts"]
+"贴图/特效/夜幕剑技/*" = "src/模型/特效/夜幕剑技.贴图/*.png"
+
 # 古城4x 打斗区的方块格（作品/应力转动/地点/古城4x/动作区方块.ts 读）：方块崩碎（库/特效/方块崩碎计划.ts）照它判哪些格碎、洞壁补哪几面、碎块落在哪。
 # 从片场存档 片场-古城4x幽匿 导：古城4x 的网格就是从它导的，它是 古城放大幽匿-20260930 的拷贝、多摆了几格剧情用的感测体和尖啸体（取材服务端那份没有，和网格对不上）。
 # 范围 x −1110～−690、y −58～−25、z 170～270（两端都含，421×34×101）：城心传送门、竖井、大道、场子、#240、西边兵营 #210 都在里面；城地面方块在 y −51，往下多取 7 层给炸坑。

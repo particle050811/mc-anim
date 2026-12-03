@@ -56,6 +56,10 @@ import { hitFxAt } from './打击.ts';
 import { darknessAt } from './黑暗.ts';
 import { allEnvFx, envImpactsAt, envShocksAt } from './环境.ts';
 import { EnvFxLayer } from '@库/特效/环境交互.tsx';
+import { allSwordArts, swordArtShocksAt } from './剑技.ts';
+import { swordArtFrame, type SwordArtFrame } from '@库/特效/拔刀剑剑技/剑技.ts';
+import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
+import { SpaceShatter } from '@库/特效/拔刀剑剑技/画面后期.tsx';
 import { DarknessEffect, darknessLighting } from '@库/特效/黑暗效果.tsx';
 import { FOG_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { allShieldFx, shieldFxAt } from './护盾.ts';
@@ -329,7 +333,8 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
   });
 
 /** 特效照亮周围的灯：打中、爆炸、音爆、弓前风矢各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
-const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[], shields: ReturnType<typeof shieldFxAt>): FxLight[] => [
+const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[], shields: ReturnType<typeof shieldFxAt>, sword: SwordArtFrame): FxLight[] => [
+  ...sword.lights,
   ...bowFanLights(fans, t),
   ...shields.flatMap((s) => shieldDamageLights(s.plan, t)),
   ...(beat.homingMortars ?? []).flatMap((v) => mortarLights(v.paths, a, v.cuts)),
@@ -350,6 +355,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const shieldBursts = shields.flatMap((s) => s.plan.bursts);
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
   const dark = darknessAt(t);
+  const sword = swordArtFrame(allSwordArts, t);
   const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
   const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)], width / height);
   const wool = woolAt(t);
@@ -368,7 +374,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
-        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields)}
+        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword)}
         lightLevel={darkLight ? darkLight.light : 1}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
@@ -383,6 +389,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
         <EnvFxLayer fx={allEnvFx} sec={t} />
+        <SwordArtLayer frame={sword} />
         <Poofs t={t} />
         <WarpParticles t={t} />
         <Crumbs t={t} />
@@ -391,8 +398,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {booms.map((b, i) => (
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
-        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts), ...envShocksAt(t)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
-        <InvertFlash state={invertFrameAt(bursts, t)} />
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts), ...envShocksAt(t), ...swordArtShocksAt(t)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
+        {/* 次元斩乙的屏幕碎裂、反色在泛光、扭曲之后画；它自己在反色的那两帧，打中的反色帧让开（两次反色会抵消） */}
+        <SpaceShatter shatter={sword.shatter} />
+        <InvertFlash state={sword.shatter && sword.shatter.invert > 0 ? null : invertFrameAt(bursts, t)} />
       </AncientCity4xCanvas>
       <ScreenCracks plans={bursts} sec={t} cam={cam} width={width} height={height} />
       <ChestUiLayer t={t} cam={cam} width={width} height={height} />
