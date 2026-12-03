@@ -14,9 +14,9 @@ import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
 import { groundBlend, onWool, segmentVibrations, timedSpline } from './承-走位.ts';
-import { boundJoints, gaitAlong, gaitSteps, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { boundJoints, gaitAlong, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import { sprintPose } from '@库/角色/疾跑.ts';
+import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
 import { flyHoming, homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
 import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
 
@@ -132,6 +132,9 @@ const smashAt = smashCells.map((c) => 3.9 + ((G4(c[0] - 0.24, -51, 216.3)[0] - H
 const hpLoc = (a: number): V3 => (a < BURST ? lyingLoc(H3) : hpMove.at(a));
 const hpGait1 = gaitAlong(hpLoc, 0.2, 1.15);
 const hpGait2 = gaitAlong(hpLoc, 3.62, 4.52);
+// 边冲边射压一半劲；被碎盾掀翻爬起来那一冲压满（动漫冲刺：多压 12°、腾空高一半）
+const HP_RUN1: SprintOpts = { burst: 0.5 };
+const HP_RUN2: SprintOpts = { burst: 1 };
 const hpChest = (a: number) => up(hpLoc(a), 1.2);
 
 // ---------- 刘心忠 ----------
@@ -416,12 +419,12 @@ export const huangPanAt = (a: number): HuangPanState => {
   if (a >= 0.2 && a < 1.15) {
     // 疾跑拉弓：腿用跑步、两臂照拉弓
     const gait = hpGait1(a);
-    const run = sprintPose(p, yaw, gait.cycles, gait.v);
+    const run = sprintPose(p, yaw, gait.cycles, gait.v, HP_RUN1);
     const d = drawBowPose(p, yaw, 0, 0, bowPull(a));
     pose = { ...run, armL: d.armL, armLYaw: d.armLYaw, armLRoll: 0, armR: d.armR, armRYaw: d.armRYaw, armRRoll: 0, headYaw: 0 };
   } else if (a >= 3.62 && a < 4.52) {
     const gait = hpGait2(a);
-    pose = sprintPose(p, yaw, gait.cycles, gait.v);
+    pose = sprintPose(p, yaw, gait.cycles, gait.v, HP_RUN2);
   } else if (a >= 4.52 && a < 4.84) {
     const k = ((a - 4.52) % 0.08) / 0.08;
     const s = Math.floor((a - 4.52) / 0.08) % 2 ? 1 : -1;
@@ -513,9 +516,10 @@ const hits: HitEvent[] = [
 ];
 // 环境交互：黄叛两段疾跑每一步一声、一噗（强者踩出浅坑细裂纹），刘心忠落进场子、挪步，黄叛落上垛柱。他踩的都是羊毛，不记
 const liuSteps = [1.35, 1.55, 1.75];
+const hpRun = (gait: typeof hpGait1, opts: SprintOpts) => (t: number): SprintSample => ({ loc: hpLoc(t), yaw: hpYaw(t), ...gait(t), opts });
 const env: EnvDef[] = [
-  { kind: 'steps', t: 0.2, steps: gaitSteps(hpLoc, hpGait1, 0.2, 1.15), strong: true, by: '人', seed: 621 },
-  { kind: 'steps', t: 3.62, steps: gaitSteps(hpLoc, hpGait2, 3.62, 4.52), strong: true, by: '人', seed: 622 },
+  { kind: 'steps', t: 0.2, steps: sprintSteps(hpRun(hpGait1, HP_RUN1), 0.2, 1.15), strong: true, by: '人', seed: 621 },
+  { kind: 'steps', t: 3.62, steps: sprintSteps(hpRun(hpGait2, HP_RUN2), 3.62, 4.52), strong: true, by: '人', seed: 622 },
   { kind: 'landing', t: liuLanded, at: LIU_R0, strength: 1.2, seed: 623 }, // 6-拆恼鬼 段尾从墙顶炸自己崩下来
   { kind: 'steps', t: liuSteps[0], steps: liuSteps.map((t) => ({ t, at: liuPos(t), dir: flat(sub3(LIU_CAST, LIU_R0)) })), by: '人', seed: 624 },
   { kind: 'landing', t: HP_POST, at: HP_POST_FEET, strength: 0.6, seed: 625 },
