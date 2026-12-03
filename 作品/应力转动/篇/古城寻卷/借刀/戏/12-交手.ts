@@ -591,7 +591,8 @@ const cutDirs: V3[] = [
 ];
 const west = flat(sub3(wallWest, wallEast));
 const hits: HitEvent[] = [
-  { t: mortarBlast.sec, at: blastAt, kind: 'explosion', strength: 2.0 },
+  // 炸罩：炸碎的格拖金色亮线的只留四成（复看丁：跃起那一镜机位跟着他从炸心里蹿出来，一百多根亮线从画底往上扫、占下半画面）
+  { t: mortarBlast.sec, at: blastAt, kind: 'explosion', strength: 2.0, look: { trails: 0.4 } },
   ...hpLand.map((t) => ({ t, at: hpRun.at(t), kind: 'land' as const, strength: 0.6 })),
   ...liuLand.map((t) => ({ t, at: liuRun.at(t), kind: 'land' as const, strength: 0.6 })),
   { t: T.liLand, at: LAND1, kind: 'land', strength: 0.8 },
