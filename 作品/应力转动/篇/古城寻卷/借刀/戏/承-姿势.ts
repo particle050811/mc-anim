@@ -1,0 +1,88 @@
+// 古城借刀第三版承组的关键姿势：李樱（居合架势、闪、矮身、空中旋斩、踩、墙跑、后空翻）、黄叛（飞踢、坑里拧身抡弓、挨抽、空中翻、仰面铲地、埋在碎墙里挣）、刘心忠（召唤、甩炮、炸自己）。纯数据。
+// 关节约定同 动作/姿势库.ts 文件头；招式节奏照 Linker 打戏 skill（记忆 fight-choreography.md）。都是占位：人物动作那一路的新疾跑、新招式做好后照各函数名换。
+import type { V3 } from '@engine/core/坐标.ts';
+import type { FigurePose } from '@库/角色/骨架姿势.ts';
+import { runPoseAt } from '@库/角色/跑步.ts';
+import { lerp } from '@engine/core/数学.ts';
+import { bump, mixJoints, type Joints } from '../动作/关键帧.ts';
+import { full, placePose, poses, type Pose } from '../动作/姿势库.ts';
+
+/** 李樱的几个架势 */
+export const liPoses = {
+  /** 松着的居合架势：右手虚扣左腰刀柄、左手按鞘 */
+  iaiLoose: { pitch: -10, headPitch: 8, legR: 18, kneeR: 24, legL: -14, kneeL: 18, legRRoll: -6, legLRoll: -8, armR: 26, armRRoll: 44, elbowR: 70, armL: 10, armLRoll: 22, elbowL: 56, twist: 18, headYaw: -14 },
+  /** 侧身闪：重心甩到一边、两臂张开 */
+  dodge: { pitch: -16, headPitch: 14, legR: -24, kneeR: 34, legL: 34, kneeL: 46, legLRoll: -18, legRRoll: -8, armR: 30, armRRoll: -46, elbowR: 30, armL: 36, armLRoll: -50, elbowL: 30, twist: 30, headYaw: -30 },
+  /** 矮身躲过头顶那一下：深蹲、抬眼 */
+  duck: { pitch: -38, headPitch: 34, legR: 96, kneeR: 142, legL: 64, kneeL: 128, legLRoll: -14, legRRoll: -10, armR: 34, armRRoll: 40, elbowR: 76, armL: 40, armLRoll: 30, elbowL: 60, twist: 10 },
+  /** 起跳前压低 */
+  crouch: { pitch: -30, headPitch: 30, legR: 70, kneeR: 116, legL: 54, kneeL: 104, armR: 18, armRRoll: 46, elbowR: 74, armL: -20, armLRoll: 10, elbowL: 30, twist: 24 },
+  /** 空中收腿 */
+  tuck: { ...poses.tuck, ground: 0 },
+  /** 空中舒展（跳出去） */
+  spread: { ...poses.airSpread, ground: 0 },
+  /** 落地卸力 */
+  land: poses.heroLand,
+  /** 踩恼鬼背：右腿往下蹬直、左腿收 */
+  stamp: { pitch: 6, headPitch: -26, legR: -6, kneeR: 4, legL: 84, kneeL: 116, armR: 70, armRRoll: -30, elbowR: 16, armL: 60, armLRoll: -40, elbowL: 20, ground: 0 },
+  /** 墙跑一步（脸朝墙、膝抬高） */
+  wallStep: { pitch: 4, headPitch: 22, legR: 96, kneeR: 110, legL: -10, kneeL: 30, armR: -40, armRRoll: 6, elbowR: 30, armL: 50, armLRoll: 6, elbowL: 40, ground: 0 },
+  /** 后空翻（团身，翻转角另给） */
+  flipTuck: { pitch: 0, headPitch: 30, legR: 120, kneeR: 150, legL: 116, kneeL: 150, armR: 60, armRRoll: 10, elbowR: 100, armL: 64, armLRoll: 14, elbowL: 100, ground: 0 },
+  /** 甩刀（血振）：刀往右下一甩 */
+  chiburi: { pitch: -12, headPitch: 6, twist: -30, armR: 60, armRRoll: -36, elbowR: 6, armRYaw: -40, armL: 20, armLRoll: 26, elbowL: 60, legR: 26, kneeR: 34, legL: -18, kneeL: 22 },
+  /** 收刀入鞘：右手把刀送回左腰 */
+  noto: { pitch: -8, headPitch: 4, twist: 26, armR: 40, armRRoll: 50, elbowR: 64, armL: 14, armLRoll: 26, elbowL: 60, legR: 22, kneeR: 28, legL: -14, kneeL: 18 },
+} satisfies Record<string, Pose>;
+
+/** 黄叛（左手持弓）的几个姿势 */
+export const hpPoses = {
+  /** 飞踢：右腿往前下方蹬直，左腿收，身子后仰，左手拿弓往后摆 */
+  flyingKick: { pitch: 22, headPitch: -18, legR: 82, kneeR: 6, legL: 74, kneeL: 132, armR: -46, armRRoll: -20, elbowR: 20, armL: 36, armLRoll: -36, elbowL: 20, ground: 0, twist: -10 },
+  /** 一脚踢进地里：蹲在坑里 */
+  craterCrouch: { pitch: -34, headPitch: 26, legR: 58, kneeR: 96, legL: -24, kneeL: 92, legLRoll: -14, armR: -24, armRRoll: -30, elbowR: 20, armL: 50, armLRoll: -20, elbowL: 30, twist: 8 },
+  /** 拧身反手抡弓（出手末位：左臂平着甩到身体左后方） */
+  bowSwing: { pitch: -10, headPitch: 6, legR: 30, kneeR: 40, legL: -10, kneeL: 30, armL: 92, armLRoll: -10, armLYaw: -70, elbowL: 4, armR: 30, armRRoll: -30, elbowR: 40, twist: -46 },
+  /** 背上挨了一下：身子往前一折、四肢甩开 */
+  hitBack: { pitch: 26, headPitch: 30, legR: -30, kneeR: 50, legL: -50, kneeL: 30, armR: 150, armRRoll: -50, elbowR: 30, armL: 140, armLRoll: -60, elbowL: 20, ground: 0, twist: 30 },
+  /** 空中翻滚（翻转角另给） */
+  tumble: { ...poses.flail, ground: 0 },
+  /** 仰面贴地铲出去：背着地、两腿往前翘、两手往后扒 */
+  slideBack: { pitch: 82, headPitch: -40, legR: 20, kneeR: 30, legL: 34, kneeL: 50, armR: 150, armRRoll: -40, elbowR: 20, armL: 160, armLRoll: -50, elbowL: 30, ground: 0, twist: 10 },
+  /** 撞进墙：缩成一团 */
+  crashCurl: { pitch: 70, headPitch: -30, legR: 100, kneeR: 120, legL: 90, kneeL: 130, armR: 80, armRRoll: 20, elbowR: 110, armL: 90, armLRoll: 30, elbowL: 100, ground: 0, twist: 20 },
+  /** 埋在碎块里：侧躺、一只手往外撑 */
+  buried: { pitch: 78, headPitch: -20, legR: 30, kneeR: 60, legL: 10, kneeL: 40, armR: 120, armRRoll: -20, elbowR: 40, armL: 60, armLRoll: 30, elbowL: 90, ground: 0, twist: 26 },
+} satisfies Record<string, Pose>;
+
+/** 刘心忠的几个姿势（右手拿杖） */
+export const liuPoses = {
+  watch: { ...poses.castForward, pitch: -8, armR: 64 },
+  summonRaise: poses.castRaise,
+  summonThrust: { ...poses.castForward, armR: 104, pitch: -14, twist: 26 },
+  lobWind: poses.lobWind,
+  lobRelease: poses.lobRelease,
+  flinch: { ...poses.recoil, pitch: 10, ground: 1, legR: 20, kneeR: 30, legL: -10, kneeL: 24 },
+  tense: poses.tense,
+  castDown: poses.castDown,
+} satisfies Record<string, Pose>;
+
+/** 疾跑（占位：库/角色/跑步.ts 的 runPoseAt）：cycles 是步态周期数，v 米/秒。接：人物动作：疾跑（压身子、甩臂、大步） */
+export const sprintPose = (loc: V3, yaw: number, cycles: number, v: number): FigurePose => runPoseAt(loc, yaw, cycles, v);
+
+/** 一跳里的姿势：起跳舒展 → 空中收腿 → 落地前伸腿；side 交替左右腿在前 */
+export const boundJoints = (u: number, side: 1 | -1, lean = -24): Joints => {
+  const stride = 46 * side;
+  const tuckK = bump(u, 0.15, 0.85) * 0.5;
+  const j = full({ pitch: lean, headPitch: -lean - 4, legR: stride, kneeR: 30 + 50 * tuckK, legL: -stride, kneeL: 30 + 60 * (1 - tuckK), armR: -stride * 0.9, armRRoll: 6, elbowR: 30, armL: stride * 0.9, armLRoll: 6, elbowL: 30, ground: 0 });
+  return mixJoints(j, full(liPoses.tuck), tuckK * 0.3);
+};
+
+/** 翻滚：在 base 上叠一个绕髋的翻转角（度，正 = 往后翻） */
+export const withFlip = (pose: FigurePose, deg: number): FigurePose => ({ ...pose, pitch: pose.pitch + deg });
+
+/** 躺地时脚底放哪：髋离地 hipUp 格（腾空的骨架髋在脚底上方 0.70 格），身子贴地 */
+export const lyingLoc = (hip: V3, hipUp = 0.24): V3 => [hip[0], hip[1], hip[2] - 0.7 + hipUp];
+/** 一个姿势放到脚底 loc、朝 yaw，再叠加 squash */
+export const placeSquash = (pose: Pose, loc: V3, yaw: number, squash = 1): FigurePose => ({ ...placePose(pose, loc, yaw), squash });
+export const lerpAngle = (a: number, b: number, k: number) => lerp(a, b, k);
