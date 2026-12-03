@@ -5,22 +5,24 @@
 //   「撞穿屋墙朝镜头冲来、再撞穿下一道墙」用石柱：机位在第一、二根之间，他从第一根里炸出来朝镜头冲，再撞进第二根。刘心忠的「屋顶」是石柱顶。
 // - 起跳时刻定死在 6.6 秒（交接.ts），黄叛一路不停：石柱一根撞穿慢下来一截、高台和豁口两跃都腾空 1 秒多，落上北墙顶以后三格空洞一步跨过去，拱门出来沿墙顶 29.3 米/秒冲到起跳点。
 //   剧本把撞拱门写在 2.2～3.6，这里落在 5.2（照起跳时刻倒推的路程排不进去），反打李樱挪到撞完拱门以后。
-// - 飞扑的抛物线（起跳点 → handoffB1 打到点，0.7 秒，重力 32）擦过北墙南沿 x −865 那几格：他一脚踹穿墙沿下去（强者不绕方块）。
+// - 飞扑（起跳点 → handoffB1 打到点，0.7 秒，和 6-拆恼鬼 同一个弧，最高点比起跳点高 0.6 米）越过北墙南沿：一蹬收腿过垛，
+//   右脚扫碎墙沿上那一格女墙；墙沿别的格不碎，后面几段有人站在上面（见「碎墙」）。
 // - 李樱从城西跑过来不入镜：第 2.45 秒从场子西头半空里一跃落到 handoffB1 那块羊毛上（场子里四面都是感测体，他只踩羊毛）。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
-import { add3, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, bump, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
 import { handoffB1 } from './交接.ts';
 import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, charge, chaseBreaks, chaseEnv, chaseHits, chasePulses, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
+import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
 import { hold, leap as leapTo, track } from './起-走位.ts';
-import { moverPose } from './起-姿势.ts';
+import { mixPose, moverPose } from './起-姿势.ts';
+import { hpPoses } from './承-姿势.ts';
 
 const key = '6-破墙追击';
 /** 本段动作秒 ↔ 追逐的钟 */
@@ -58,11 +60,16 @@ export const huangPanAt = (a: number): HuangPanState => {
   const p = moverPose(hpTrack, c, { phase0: HP_PHASE, burst: HP_BURST });
   const act = hpTrack.legAt(c).act;
   if (c >= hpTimes.takeoff) {
-    // 飞踢：右腿蹬直往前下方踹，左腿收，弓甩在背后
+    // 飞踢：一蹬两腿就收上来（垛 (−861, −45, 213) 就在飞扑线上，腿收慢了扫进去），成 6-拆恼鬼 接着用的飞踢（承-姿势 的 flyingKick），
+    //   朝向也和它一样顺着飞扑线，切过去不跳；擦过女墙那一下右腿往外一扫
     // 接：人物动作：飞踢（30 米/秒朝人踹下去）
-    const k = smoothstep01(win(c, hpTimes.takeoff, hpTimes.takeoff + 0.15));
-    const kick = mixJoints(full(poses.airSpread), full({ ...poses.dash, legR: 80, kneeR: 4, legL: -10, kneeL: 90, armR: 40, armL: 140, pitch: 20, ground: 0 }), k);
-    return { pose: { ...placePose(kick, hpTrack.at(c), hpTrack.yaw(c)), ground: 0 }, afterimage: true };
+    const k = smoothstep01(win(c, hpTimes.takeoff, hpTimes.takeoff + 0.05));
+    //   过垛那 0.15 秒左腿再抱紧、往里收（垛在飞扑线左边，飞踢那条折着的左小腿正好低过垛顶 0.1 格）
+    const sweep = bump(c, hpTimes.takeoff + KICK_T - 0.1, hpTimes.takeoff + KICK_T + 0.1);
+    const tuck = 1 - smoothstep01(win(c, hpTimes.takeoff + 0.14, hpTimes.takeoff + 0.3));
+    const fk = hpPoses.flyingKick;
+    const kick = placePose({ ...full(fk), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 160, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
+    return { pose: { ...mixPose(p, kick, k), ground: 0 }, afterimage: true };
   }
   const carry = act === 'run' || act === 'air' ? bowShoulder : {};
   return { pose: { ...p, ...carry }, afterimage: act === 'run' || act === 'crash' || act === 'air' };
@@ -89,10 +96,13 @@ const mortarPaths = liuMortarPaths(A3END, A3END, 99);
 // ---------- 碎墙、振动 ----------
 // 追逐.ts 的碎墙按追逐的钟，挪到本段动作秒
 const toA = (b: BreakDef): BreakDef => ('t1' in b ? { ...b, t: A(b.t), t1: A(b.t1) } : { ...b, t: A(b.t) });
-// 飞扑踹穿北墙南沿：抛物线上 0.04～0.38 秒那一截（擦着墙沿的是 0.23～0.32 秒，路线照 chargeBreaks 的前挪往前多给一截）
-const diveFrom = hpDive.at(hpTimes.takeoff + 0.04), diveTo = hpDive.at(hpTimes.takeoff + 0.38);
-// 胶囊底压到脚底下 0.2 格：抛物线在墙沿上方已经比墙顶低 0.1 格，墙沿那层顶板、女墙都得踹碎
-const diveBreak = charge({ from: add3(diveFrom, [0, 0, -0.4]), to: add3(diveTo, [0, 0, -0.4]), t0: A(hpTimes.takeoff + 0.04), t1: A(hpTimes.takeoff + 0.38), radius: 0.85, height: 2.6 }, { seed: 49, push: norm3(sub3(diveTo, diveFrom)), maxDebris: 8 });
+// 飞扑越过北墙南沿，只扫碎飞扑线右边 1.3 米那一格女墙 (−865, −45, 213)（起跳后 KICK_T 秒离它最近，右脚往外一扫）。
+//   墙沿别的格都不碎（合组查出原来的开路胶囊碎了后面有人站的格）：垛 (−861, −45, 213) 上 6-迫击炮 到 6-第四声 黄叛一直站着，
+//   墙沿顶板 (−865, −46, 214)、(−863, −46, 214) 是 B3 两个追兵站的地方。飞扑的弧过墙沿时脚比顶板高 0.3 米以上；垛就在飞扑线上、离起跳点 1.35 米，靠一蹬就收腿越过去
+const KICK_T = 0.25;
+const parapet: BlockPos = [-865, -45, 213];
+const diveDir = norm3(sub3(hpDive.at(hpTimes.takeoff + 0.38), hpDive.at(hpTimes.takeoff + 0.04)));
+const diveYaw = yawFromTo(handoffB1.huangPanTakeoff.at, handoffB1.huangPanImpact.at);
 // 感测体：追逐.ts 按原版算的一路（撞石柱、落高台、落墙顶、撞拱门碎的格，刘心忠的炮炸、落地），挪到本段动作秒；都在第二声的 10 秒警告冷却里，尖啸体不叫
 const pulses: PulseDef[] = chasePulses.filter((p) => p.t >= A3END).map((p) => ({ ...p, t: A(p.t) }));
 // 环境交互：追逐.ts 的撞墙、落地、踩地挪到本段动作秒；飞扑起跳那一蹬把墙顶蹬裂
@@ -174,13 +184,12 @@ export const beat: Beat = {
     ...mortarPaths.map((p) => pathBlast(p)!).map((b) => ({ t: b.sec, at: b.at, kind: 'explosion' as const, strength: 0.8, dir: [0, 0, 1] as V3 })),
     // 接：人物动作：飞踢起跳那一蹬
     { t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, kind: 'land', strength: 1.0, dir: [0, 0, -1] },
-    { t: A(hpTimes.takeoff + 0.28), at: lerpV(diveFrom, diveTo, 0.5) as V3, kind: 'kick', strength: 1.4, dir: norm3(sub3(diveTo, diveFrom)) },
+    { t: A(hpTimes.takeoff + KICK_T), at: cellMid(parapet), kind: 'kick', strength: 1.4, dir: diveDir },
   ],
   breaks: [
     ...chaseBreaks.filter((b) => b.t >= A3END).map(toA),
-    ...diveBreak,
-    // 墙沿上那一格女墙 (−865, −45, 213) 正在踹出去的那条腿前面（开路胶囊边上按格抖，它恰好留下来），单独踹碎
-    { t: A(hpTimes.takeoff + 0.24), kind: 'sphere', center: cellMid([-865, -45, 213]), radius: 0.6, push: norm3(sub3(diveTo, diveFrom)), seed: 50, maxDebris: 3 },
+    // 右脚扫碎的那一格女墙（半径小到只碎这一格，底下那层墙沿不带走）
+    { t: A(hpTimes.takeoff + KICK_T), kind: 'sphere', center: cellMid(parapet), radius: 0.45, push: diveDir, seed: 50, maxDebris: 3 },
   ],
   pulses,
   env,

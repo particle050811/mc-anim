@@ -102,21 +102,34 @@ const leapPose = (pose: FigurePose, sec: number): FigurePose => {
 };
 
 // ---------- 坑口：两人从城门大街跑过来，先后跳进竖井 ----------
-// 镜头切过去时两人在大街上往南跑，在坑沿（井心往北 5 格，再往前坑面往下陷，见 竖井4x.坑面.json）起跳，越过坑面落进竖井口，往下掉出画面。
+// 镜头切过去时两人在大街上往南跑，在坑沿起跳，越过坑面落进竖井口，往下掉出画面（坑面高度见 竖井4x.坑面.json）。
 // 跑：精英 30 米/秒（用户 10-20）；井口只有 4 米宽，全速冲过去会飞过井口落到对面坑沿，所以起跳前 `RAMP_SEC` 刹到原版疾跑起跳的 9.6 米/秒（0.48 格/刻），
 // 起跳照原版疾跑起跳。进了井口撞上井壁，水平速度没了，竖直照原版往下掉。
-const pitEdge = 5; // 起跳点在井心往北几格
+// 起跳点（井心往北几格）、跑线（井心往东几格）：刘心忠 5 格、西 0.7；黄叛 6.2 格、东 0.9，起跳那一步踩上坑沿那块半格高的碎块（井心东 1、北 6 那格），
+// 从碎块顶上起跳。坑：黄叛在 5 格起跳的话，起跳前那一步腾空时摆动的脚从这块碎块里穿过去（陷进 0.17 米），侧面机位看得见
+const PIT_RUNNERS = { 刘: { dx: -0.7, edge: 5, lift: 0 }, 黄: { dx: 0.9, edge: 6.2, lift: 0.5 } } as const;
+// 起跳前上一步撑地到这一刻还有 0.13 秒（两人步态一样，见 pitApproach 的周期数），这段腾空里抬到碎块顶，起跳那一步正好踩上
+const STEP_UP_SEC = [0.13, 0.02] as const;
 const takeoffSpeed = 0.48 * 20;
 // 离起跳还有 s 秒时：离起跳点多远、多快、步态周期数（倒着算）
 const pitApproach = speedProfile([[0, takeoffSpeed], [RAMP_SEC, chaseSpeed.elite]]);
 const pitRun = (who: '刘' | '黄') => {
   const center = shaftMouth();
-  const dx = who === '刘' ? -0.7 : 0.7; // 两人一左一右（刘心忠在西）
+  const { dx, edge, lift } = PIT_RUNNERS[who];
   const takeoffSec = who === '刘' ? cues.liuEntersShaft : cues.huangEntersShaft;
-  return { start: [center[0] + dx, center[1] + pitEdge, groundZ] as V3, takeoffSec: takeoffSec };
+  return { start: [center[0] + dx, center[1] + edge, groundZ] as V3, edge, lift, takeoffSec };
 };
-// 疾跑起跳的水平、竖直位移（格，按刻打表）
-const sprintLeapTable = (() => {
+// 起跳前 s 秒脚下比城的地面高多少（踩上碎块那一步之前慢慢抬起来）
+const stepUp = (lift: number, s: number) => lift * smoothstep01((STEP_UP_SEC[0] - s) / (STEP_UP_SEC[0] - STEP_UP_SEC[1]));
+// 疾跑起跳的水平、竖直位移（格，按刻打表）：照原版的弧线一直往前，到井口南沿里 0.5 格（井心往南 2 格）才撞上井壁、水平停下，竖直接着掉；
+// 两人起跳后约 0.57 秒落到起跳那一层下面时都在井口里。坑：在井心北边（离井心 1.6 格）就水平停住、竖着往下落的话，
+// 侧面看像在井口上空停了半秒多、站在对面坑沿上（这个停顿规矩表、代码里都没有用户定过）
+const SHAFT_FAR_Y = 2;
+const leapTables = new Map<number, { x: number; z: number }[]>();
+const leapTable = (edge: number) => {
+  const cached = leapTables.get(edge);
+  if (cached) return cached;
+  const stop = edge + SHAFT_FAR_Y;
   const out: { x: number; z: number }[] = [{ x: 0, z: 0 }];
   let x = 0;
   let z = 0;
@@ -126,35 +139,45 @@ const sprintLeapTable = (() => {
     x += vx;
     z += vz;
     vz = (vz - 0.08) * 0.98;
-    vx = x > pitEdge - 1.6 ? 0 : vx * 0.91 + 0.026; // 进了井口（离井心不到 1.6 格）撞上南边的井壁，水平停下
-    out.push({ x: Math.min(x, pitEdge + 0.6), z });
+    vx = x >= stop ? 0 : vx * 0.91 + 0.026;
+    out.push({ x: Math.min(x, stop), z });
   }
+  leapTables.set(edge, out);
   return out;
-})();
-const sprintLeap = (sec: number) => {
+};
+const sprintLeap = (edge: number, sec: number) => {
+  const table = leapTable(edge);
   const k = Math.max(0, sec) * 20;
-  const i = Math.min(Math.floor(k), sprintLeapTable.length - 2);
+  const i = Math.min(Math.floor(k), table.length - 2);
   const frac = k - i;
-  return { x: lerp(sprintLeapTable[i].x, sprintLeapTable[i + 1].x, frac), z: lerp(sprintLeapTable[i].z, sprintLeapTable[i + 1].z, frac) };
+  return { x: lerp(table[i].x, table[i + 1].x, frac), z: lerp(table[i].z, table[i + 1].z, frac) };
+};
+/** 坑口这一截两人脚下那一点（不含跑步的起伏；起跳以后照起跳的弧线往前、往上）：机位.ts 跟拍用 */
+export const pitGround = (who: '刘' | '黄', t: number): V3 => {
+  const { start, edge, lift, takeoffSec } = pitRun(who);
+  const since = t - takeoffSec;
+  if (since < 0) return [start[0], start[1] + pitApproach(-since).dist, start[2] + stepUp(lift, -since)];
+  const j = sprintLeap(edge, since);
+  return [start[0], start[1] - j.x, start[2] + lift + j.z];
 };
 // 坑口这一截用 库/角色/疾跑.ts 的冲刺跑（用户 12-02 看成片第 27 帧：「移动方式还是竞走？」，指腿像走路、不压身子不甩臂）：弯膝、肘弯着大摆臂、前倾、腾空；
-// 机位在坑南边正对着两人往下看，前倾、步幅顺着视线看不出来，所以加冲刺的劲（burst：多压 12°、腾空高一半，起跳前刹车那 0.3 秒也照冲刺的幅度摆）。
+// 再加冲刺的劲（burst：多压 12°、腾空高一半，起跳前刹车那 0.3 秒也照冲刺的幅度摆），前倾、步幅一眼看得出；机位在两人右前方跟拍（机位.ts）。
 // 步频、周期数照旧（runCadence 积出来的），落脚时刻不变。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
 const heightOf = (who: '刘' | '黄') => (who === '刘' ? liuHeight : 1.875);
 const atPit = (who: '刘' | '黄', t: number): { pose: FigurePose; present: boolean } => {
-  const { start: start, takeoffSec: takeoffSec } = pitRun(who);
+  const { start, edge, lift, takeoffSec } = pitRun(who);
   const yaw = 180; // 朝南跑
   const sinceTakeoff = t - takeoffSec;
   const height = heightOf(who);
   if (sinceTakeoff < 0) {
     // 起跳以前：在大街上往南跑，起跳那一刻到坑沿
     const run = pitApproach(-sinceTakeoff);
-    const loc: V3 = [start[0], start[1] + run.dist, start[2]];
+    const loc: V3 = [start[0], start[1] + run.dist, start[2] + stepUp(lift, -sinceTakeoff)];
     return { pose: sprintPose(loc, yaw, -run.cycles, run.speed, { height, burst: 1 }), present: true };
   }
   // 起跳以后：照着疾跑的腿接着摆、整个人按疾跑起跳的弧线往上走，0.3 秒里收成腾空的样子（腿一前一后弯着），之后两臂往上甩
-  const j = sprintLeap(sinceTakeoff);
-  const run = sprintPose([start[0], start[1] - j.x, start[2]], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height, burst: 1 });
+  const j = sprintLeap(edge, sinceTakeoff);
+  const run = sprintPose([start[0], start[1] - j.x, start[2] + lift], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height, burst: 1 });
   const loc: V3 = [run.loc[0]!, run.loc[1]!, run.loc[2]! + j.z];
   const k = smoothstep01(sinceTakeoff / 0.3);
   const up = smoothstep01((sinceTakeoff - 0.3) / 0.35);
