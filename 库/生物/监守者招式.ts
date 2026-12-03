@@ -129,9 +129,9 @@ export type LeapOptions = {
   startSec: number;
   /** 默认 true：空中双臂举过头、落地双拳砸地；false = 只跳（往后跳开也用它） */
   slam?: boolean;
-  /** 最高点比起跳的地面高几格，默认 0.35 × 水平距离，夹在 1.2～7 */
+  /** 最高点比起跳的地面高几格，默认 0.22 × 水平距离，夹在 1～6 */
   apex?: number;
-  /** 腾空的重力（格/秒²），默认 32（玩家） */
+  /** 腾空的重力（格/秒²），默认 50：比玩家的 32 快，扑到 12 格外只飞 0.6 秒（根每秒约 16 格），落得也狠；32 时要飞 0.95 秒，看着慢 */
   gravity?: number;
   /** 'target' 起跳前转过去对着落点（默认）；'keep' 朝向不变（往后跳开） */
   face?: 'target' | 'keep';
@@ -144,7 +144,7 @@ export type LeapOptions = {
  */
 export const wardenLeap = (o: LeapOptions): WardenMove => {
   const slam = o.slam ?? true;
-  const g = o.gravity ?? 32;
+  const g = o.gravity ?? 50;
   const c = o.crouchSec ?? 0.28;
   const faceYaw = o.face === 'keep' ? o.from.entityYaw : yawToward(o.from.p, o.to);
   const dYaw = angleDiff(o.from.entityYaw, faceYaw);
@@ -199,7 +199,7 @@ export const wardenLeap = (o: LeapOptions): WardenMove => {
   const takeRoot: V3 = add3(o.from.p, [F[0] * takeX, F[1] * takeX, hTake]);
   const flight = (reach: number) => {
     const landRoot: V3 = slam ? [o.to[0] - F[0] * reach, o.to[1] - F[1] * reach, groundTo + hLand] : [o.to[0], o.to[1], groundTo + hLand];
-    const apexZ = o.from.p[2] + (o.apex ?? clamp(0.35 * flatDist(o.from.p, landRoot), 1.2, 7));
+    const apexZ = o.from.p[2] + (o.apex ?? clamp(0.22 * flatDist(o.from.p, landRoot), 1, 6));
     const vz0 = Math.sqrt(2 * g * Math.max(0.05, apexZ - takeRoot[2]));
     const tUp = vz0 / g;
     const T = tUp + Math.sqrt((2 * Math.max(0.05, apexZ - landRoot[2])) / g);
