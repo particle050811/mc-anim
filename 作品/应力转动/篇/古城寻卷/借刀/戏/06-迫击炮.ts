@@ -15,7 +15,8 @@ import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
 import { onWool, segmentVibrations, timedSpline } from './承-走位.ts';
 import { boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, sprintPose, withFlip } from './承-姿势.ts';
-import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, MortarState, ShieldState, ShotDef } from './类型.ts';
+import { flyHoming, homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
+import type { ArrowState, Beat, BlockPos, BreakDef, BowFanSpec, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
 
 const key = '6-迫击炮';
 const SEC = 9;
@@ -34,7 +35,8 @@ const SHIELD_CAST = 2.45;
 const LUNGE0 = 3.05;
 const ROCKET2 = 3.45;
 const APEX_THROW = 4.15;
-const COLLIDE = 4.55;
+const COLLIDE = 4.55; // 两发对撞（追踪弹道积出来的，下面核）
+const M3_THROW = 5.42, M3_HIT = 5.95;
 const LIU_LAND = 4.95;
 const HP_POST = 6.2;
 const LI_SET = 6.9; // 他落在门洞前那块羊毛上
@@ -163,6 +165,17 @@ const arrowPlans: ArrowPlan[] = [
   planArrow(5.57, up(Zp[3], 0.15), 'stick'),
 ];
 /** 扎在地上的箭（6-第四声 接着画） */
+const arrowVelOf = (p: ArrowPlan): V3 => scale3(norm3(sub3(p.to, p.from)), ARROW_V);
+// 刀身（近似，画面里按骨架求的那条线这里拿不到）：横斩扫过时刀身横在箭前、和来箭垂直；上磕时刀身斜着往上
+const acrossOf = (p: ArrowPlan): V3 => {
+  const d = norm3(sub3(p.to, p.from));
+  return norm3([-d[1], d[0], 0]);
+};
+const bladeAcross = (p: ArrowPlan) => ({ root: add3(p.to, scale3(acrossOf(p), -0.5)), tip: add3(p.to, scale3(acrossOf(p), 0.5)) });
+const bladeUp = (p: ArrowPlan) => {
+  const b = norm3(add3(scale3(acrossOf(p), 0.5), [0, 0, 0.85]));
+  return { root: add3(p.to, scale3(b, -0.5)), tip: add3(p.to, scale3(b, 0.5)) };
+};
 export const stuckArrows06: ArrowState[] = arrowPlans.filter((p) => p.after === 'stick').map((p) => ({ p: p.to, dir: norm3(sub3(p.to, p.from)) }));
 const arrowsAt = (a: number): ArrowState[] => {
   const out: ArrowState[] = [];
@@ -173,16 +186,8 @@ const arrowsAt = (a: number): ArrowState[] => {
       out.push({ p: lerpV(p.from, p.to, (a - p.release) / (p.arrive - p.release)) as V3, dir });
       continue;
     }
-    const s = a - p.arrive;
+    // 扎地的留在地上；砍断、磕飞的从碰上那一刻起由画面按 parry 的 arrowVel 画打着转弹飞
     if (p.after === 'stick') out.push({ p: p.to, dir });
-    else if (s < 0.9) {
-      // 砍断、磕飞：顺着 outDir 飞开，打着转往下掉
-      const v = scale3(norm3(p.outDir!), p.after === 'parry' ? 22 : 9);
-      const pos = add3(p.to, [v[0] * s, v[1] * s, v[2] * s - 10 * s * s]);
-      const spin = s * (p.after === 'parry' ? 30 : 18);
-      const side = norm3([-dir[1], dir[0], 0.4]);
-      out.push({ p: pos, dir: norm3(add3(scale3(dir, Math.cos(spin)), scale3(side, Math.sin(spin)))), spin: spin * 3 });
-    }
   }
   return out;
 };
@@ -190,26 +195,28 @@ const arrowsAt = (a: number): ArrowState[] => {
 // ---------- 护盾（刘心忠隔空张在黄叛身前；第三刀砍裂，第四刀碎） ----------
 const shieldDir = flat(sub3(C2, HP_C));
 const SHIELD_AT = add3(up(HP_C, 1.35), scale3(shieldDir, 0.85));
+// 第三刀砍裂、第四刀碎（护盾裂纹.ts 画裂纹、碎片、闪光；这两下不再记成 hits）
+const shieldHits: ShieldHitDef[] = [
+  { t: S3, at: SHIELD_AT, kind: 'blade', dir: scale3(shieldDir, -1), strength: 1.8 },
+  { t: S4, at: SHIELD_AT, kind: 'blade', dir: scale3(shieldDir, -1), strength: 2.4, shatter: true },
+];
 export const shieldAt = (a: number): ShieldState | undefined =>
   a >= SHIELD_CAST && a < S4 + 0.05 ? { at: SHIELD_AT, dir: shieldDir, sec: a - SHIELD_CAST, fade: smoothstep01(win(a, SHIELD_CAST, SHIELD_CAST + 0.06)) * (1 - win(a, S4, S4 + 0.05)) } : undefined;
 
-// ---------- 追踪炮（占位样条；接：投射物：homingVolley 两发对撞、cutShell 不用） ----------
-const K = add3(up(R, 1.2), [-0.5, 0, 0]); // 两发在他身后对撞的点（他 4.35 往东蹿出去以前胸口的位置往后半格）
+// ---------- 追踪炮（库/特效/追踪弹道.ts 积的导引弹道） ----------
+// 两发：刘心忠在最高点甩出去，往上往两边张开再拐回来，都咬着他站的那一点（胸口往后半格）；他最后一刻往东蹿出去，两发在那一点对撞炸开
+const GROUND = g(0, -51, 0)[2];
+const K = add3(up(R, 1.2), [-0.5, 0, 0]);
 const apexTip = liuStaffTip(APEX_THROW);
-const m1 = timedSpline([{ t: APEX_THROW, p: apexTip }, { t: 4.3, p: g(-863.5, -40.0, 223.8) }, { t: 4.45, p: g(-868.6, -47.4, 224.6) }, { t: COLLIDE, p: K }]);
-const m2 = timedSpline([{ t: APEX_THROW + 0.02, p: apexTip }, { t: 4.3, p: g(-870.0, -40.5, 215.8) }, { t: 4.45, p: g(-874.6, -47.0, 218.6) }, { t: COLLIDE, p: K }]);
-const M3_THROW = 5.45, M3_HIT = 5.95;
-const m3 = timedSpline([{ t: M3_THROW, p: liuStaffTip(M3_THROW) }, { t: 5.62, p: g(-869.0, -42.5, 216.4) }, { t: 5.8, p: g(-875.0, -44.6, 215.6) }, { t: M3_HIT, p: up(Zp[4], 0.2) }]);
-const mortarsAt = (a: number): MortarState[] => {
-  const out: MortarState[] = [];
-  const push = (m: ReturnType<typeof timedSpline>, t0: number, t1: number) => {
-    if (a >= t0 && a < t1) out.push({ at: m.at(a), vel: m.vel(a) });
-  };
-  push(m1, APEX_THROW, COLLIDE);
-  push(m2, APEX_THROW + 0.02, COLLIDE);
-  push(m3, M3_THROW, M3_HIT);
-  return out;
-};
+const pair = homingVolley({ from: apexTip, launchSec: APEX_THROW, target: () => K, count: 2, spreadDeg: 28, fanDeg: 180, elevDeg: 8, intervalSec: 0.01, speedJitter: 0.005, speed: 20, maxTurnDegPerSec: 400, seekerHalfAngleDeg: 150, groundZ: GROUND, seed: 61 });
+// 刘心忠落地以后甩的一发：往上抛、拐下来扎在他刚离开的那块羊毛上
+const m3Path = flyHoming({ from: liuStaffTip(M3_THROW), dir: norm3(add3(flat(sub3(Zp[4], LIU_PLANT)), [0, 0, 0.9])), launchSec: M3_THROW, target: () => up(Zp[4], 0.3), speed: 30, maxTurnDegPerSec: 260, seekerHalfAngleDeg: 150, groundZ: GROUND, seed: 63 });
+const homingMortars: HomingVolleyDef[] = [{ paths: [...pair, m3Path] }];
+const pairBlasts = pair.map((p) => pathBlast(p, 2.4)!);
+const m3Blast = pathBlast(m3Path, 2.4)!;
+// 停顿、羊毛、镜头按这两个时刻排（常数写在上面）：弹道改了这里会报
+if (pair.some((p) => Math.abs(p.end.sec - COLLIDE) > 0.03) || dist3(pair[0].end.at, pair[1].end.at) > 1.6) throw new Error(`6-迫击炮：两发对撞应在 ${COLLIDE}，积出来 ${pair.map((p) => `${p.end.kind}@${p.end.sec.toFixed(3)} ${p.end.at.map((x) => x.toFixed(1))}`)}`);
+if (Math.abs(m3Blast.sec - M3_HIT) > 0.03) throw new Error(`6-迫击炮：那一发应在 ${M3_HIT} 炸，积出来 ${m3Path.end.kind}@${m3Blast.sec.toFixed(3)}`);
 
 // ---------- 李樱的姿势 ----------
 const cutMove = slashHorizontal(CUT3 - 0.179, { holdFrames: 12 });
@@ -465,25 +472,25 @@ export const windDir = norm3(sub3(aimLi, windTip));
 const bowContact = (a: number) => add3(up(hpLoc(a), 1.3), scale3(flat(sub3(liPos(a), hpLoc(a))), 0.55));
 const hits: HitEvent[] = [
   { t: BURST, at: up(H3, 0.3), kind: 'wall', strength: 1.6, dir: [1, 0, 0.3] }, // 从碎块里炸出来
-  ...arrowPlans.slice(0, 3).map((p): HitEvent => ({ t: p.arrive, at: p.to, kind: 'parry', strength: 1.1, dir: flat(sub3(p.to, p.from)) })), // 接：打击反馈：一条线上三团火花
-  { t: CLUB, at: up(liPos(CLUB), 2.0), kind: 'parry', strength: 1.6, dir: [0, 0, -1] },
-  { t: S1, at: bowContact(S1), kind: 'parry', strength: 1.3, dir: flat(sub3(hpLoc(S1), liPos(S1))) },
-  { t: S2, at: bowContact(S2), kind: 'parry', strength: 1.4, dir: flat(sub3(hpLoc(S2), liPos(S2))) },
-  { t: S3, at: SHIELD_AT, kind: 'shield', strength: 1.8, dir: scale3(shieldDir, -1) }, // 接：护盾裂纹从刀口往外爬（护盾术.tsx 还没有裂的状态）
-  { t: S4, at: SHIELD_AT, kind: 'shield', strength: 2.6, dir: scale3(shieldDir, -1) }, // 接：整面碎成发光碎片
+  // 一刀三箭：火星沿刀刃一溜、箭打着转弹飞（画面画；刀身按横斩扫过的那条线近似）
+  ...arrowPlans.slice(0, 3).map((p): HitEvent => ({ t: p.arrive, at: p.to, kind: 'parry', strength: 1.1, dir: flat(sub3(p.to, p.from)), blade: bladeAcross(p), arrowVel: arrowVelOf(p), deflect: p.outDir })),
+  // 弓身对刀：两边硬碰、各往后一推
+  { t: CLUB, at: up(liPos(CLUB), 2.0), kind: 'clash', strength: 1.6, dir: [0, 0, -1], push: flat(sub3(liPos(CLUB), hpLoc(CLUB))) },
+  { t: S1, at: bowContact(S1), kind: 'clash', strength: 1.3, dir: flat(sub3(hpLoc(S1), liPos(S1))), push: flat(sub3(hpLoc(S1), liPos(S1))) },
+  { t: S2, at: bowContact(S2), kind: 'clash', strength: 1.4, dir: flat(sub3(hpLoc(S2), liPos(S2))), push: flat(sub3(hpLoc(S2), liPos(S2))) },
   { t: S4 + 0.02, at: up(HP_C, 1.0), kind: 'boom', strength: 1.4, dir: scale3(shieldDir, -1) },
   { t: 3.2, at: HP_D, kind: 'land', strength: 1.0, dir: [0, 0, -1] },
   ...smashCells.map((c, i): HitEvent => ({ t: smashAt[i], at: G4(c[0] + 0.1, -50.4, c[2] + 0.5), kind: 'wall', strength: 0.7, dir: [1, 0, 0] })), // 接：撞碎羊毛（白絮）
   { t: ROCKET2, at: up(LIU_CAST, 0.2), kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发
-  { t: COLLIDE, at: K, kind: 'explosion', strength: 1.4 }, // 接：投射物：两发追踪炮对撞
+  ...pairBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.4 })),
   { t: LIU_LAND, at: LIU_PLANT, kind: 'land', strength: 0.8, dir: [0, 0, -1] },
-  { t: A2_PARRY, at: arrowPlans[4].to, kind: 'parry', strength: 1.2, dir: norm3(arrowPlans[4].outDir!) },
-  { t: M3_HIT, at: up(Zp[4], 0.2), kind: 'explosion', strength: 1.3 },
+  { t: A2_PARRY, at: arrowPlans[4].to, kind: 'parry', strength: 1.2, dir: norm3(arrowPlans[4].outDir!), blade: bladeUp(arrowPlans[4]), arrowVel: arrowVelOf(arrowPlans[4]), deflect: arrowPlans[4].outDir },
+  { t: m3Blast.sec, at: m3Blast.at, kind: 'explosion', strength: 1.3 },
 ];
 const breaks: BreakDef[] = [
   { t: BURST, kind: 'sphere', center: g(-908.6, -50.2, 219.5), radius: 1.3, push: [1, 0, 0.4], seed: 601, smoke: 0.1, maxDebris: 6 },
   { t: ROCKET2, kind: 'sphere', center: up(LIU_CAST, -0.6), radius: 0.9, seed: 602, smoke: 0.1, maxDebris: 2 },
-  { t: M3_HIT, kind: 'sphere', center: up(Zp[4], -1.3), radius: 1.1, seed: 603, smoke: 0.1, maxDebris: 3 },
+  { t: m3Blast.sec, kind: 'sphere', center: [m3Blast.at[0], m3Blast.at[1], GROUND - 0.4], radius: 1.1, seed: 603, smoke: 0.1, maxDebris: 3 },
 ];
 
 // ---------- 振动（全在冷却里：只亮感测体） ----------
@@ -497,10 +504,10 @@ const vibSources = [
   { t: liuLanded, at: LIU_R0, byPlayer: true, what: '刘心忠落进场子' },
   ...[1.35, 1.55, 1.75].map((t) => ({ t, at: liuPos(t), byPlayer: true, what: '刘心忠挪步' })),
   { t: ROCKET2, at: LIU_CAST, byPlayer: true, what: '刘心忠炸自己' },
-  { t: COLLIDE, at: K, byPlayer: true, what: '两发对撞' },
+  ...pairBlasts.map((b) => ({ t: b.sec, at: b.at, byPlayer: true, what: '两发对撞' })),
   { t: LIU_LAND, at: LIU_PLANT, byPlayer: true, what: '刘心忠落在感测体旁' },
   { t: M3_THROW, at: liuStaffTip(M3_THROW), byPlayer: true, what: '刘心忠甩炮' },
-  { t: M3_HIT, at: Zp[4], byPlayer: true, what: '炮炸' },
+  { t: m3Blast.sec, at: m3Blast.at, byPlayer: true, what: '炮炸' },
 ];
 const vib = segmentVibrations(key, stops, vibSources, b5.vibState);
 export const vibState = vib.state;
@@ -559,7 +566,8 @@ export const beat: Beat = {
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   arrows: arrowsAt,
-  mortars: mortarsAt,
+  homingMortars,
+  shieldHits,
   shield: shieldAt,
   bowFans: (a): readonly BowFanSpec[] => (a >= FAN_ON ? [{ tip: windTip, dir: windDir, spinStart: windArrow.spinStart, windStop: windArrow.windStop, seed: windArrow.seed, visibility: smoothstep01(win(a, FAN_ON, FAN_ON + 0.4)) }] : []),
   shots,

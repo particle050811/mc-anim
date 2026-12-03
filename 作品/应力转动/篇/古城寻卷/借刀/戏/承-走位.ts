@@ -9,6 +9,7 @@ import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt, type SegKey } from '../时钟.ts';
 import { arcMoveTimed, dashProgress, dist3, lerpV, type MoveSeg } from '../动作/关键帧.ts';
+import type { HomingEndKind, HomingPath } from '@库/特效/追踪弹道.ts';
 import { actionTime, screenTime, type BlockPos, type HitStop, type PulseDef, type ShriekDef } from './类型.ts';
 
 // ---------- 场子里的感测体、尖啸体 ----------
@@ -179,4 +180,15 @@ export const timedSpline = (pts: readonly { t: number; p: V3 }[]) => {
     return [(b[0] - a[0]) * 120, (b[1] - a[1]) * 120, (b[2] - a[2]) * 120];
   };
   return { at, vel, t0: pts[0].t, t1: pts[n - 1].t };
+};
+
+/** 编排好时刻的一条炮弹路线按 追踪弹道.ts 的 HomingPath 格式采样（1/480 秒一步），给 Beat.homingMortars 画、给 cutShell 劈：
+ *  用在弹道得跟人物动作卡死的地方（6-拆恼鬼 墙跑、劈第三发、第三声的落点）；flyHoming 积出来的落点、时刻跟着导引参数走，卡不住 */
+export const scriptedHomingPath = (path: { at: (t: number) => V3; vel: (t: number) => V3 }, t0: number, t1: number, end: HomingEndKind, seed: number): HomingPath => {
+  const stepSec = 1 / 480;
+  const n = Math.max(0, Math.ceil((t1 - t0) / stepSec - 1e-9) - 1); // 第 n 个还在 t1 前，最后补 t1 那一个
+  const samples = Array.from({ length: n + 1 }, (_, i) => ({ p: path.at(t0 + i * stepSec), v: path.vel(t0 + i * stepSec) }));
+  samples.push({ p: path.at(t1), v: path.vel(t1) });
+  const v1 = path.vel(t1);
+  return { launchSec: t0, stepSec, samples, end: { kind: end, sec: t1, at: path.at(t1), vel: v1 }, closest: { sec: t1, dist: 0 }, seed, speed: Math.hypot(v1[0], v1[1], v1[2]) };
 };

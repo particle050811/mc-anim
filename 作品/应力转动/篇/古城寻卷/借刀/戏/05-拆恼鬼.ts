@@ -12,9 +12,10 @@ import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRisi
 import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
-import { boundChain, boundPhase, onWool, segmentVibrations, slide, timedSpline, vibStart, type VibSource } from './承-走位.ts';
+import { boundChain, boundPhase, onWool, scriptedHomingPath, segmentVibrations, slide, timedSpline, vibStart, type VibSource } from './承-走位.ts';
 import { boundJoints, hpPoses, liPoses, liuPoses, lyingLoc, withFlip } from './承-姿势.ts';
-import type { Beat, BlockPos, BreakDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, MortarState, ShotDef, VexState } from './类型.ts';
+import { cutShell } from '@库/特效/追踪弹道.ts';
+import type { Beat, BlockPos, BreakDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, ShotDef, VexState } from './类型.ts';
 
 const key = '6-拆恼鬼';
 const SEC = 9;
@@ -396,7 +397,8 @@ const vexesAt = (a: number): VexState[] => {
   });
 };
 
-// ---------- 追踪炮（占位：手摆的样条；接：投射物：三发追踪炮（库/特效/追踪弹道.ts 的 homingVolley，目标李樱胸口），两发撞北墙、一发被劈开（cutShell，两半都炸）） ----------
+// ---------- 追踪炮：三发散开再拐回来追他，两发拐不过来扎进北墙，第三发兜回来被他半空劈开（cutShell，两半往东各炸一团）。
+// 弹道是按时刻编排的样条（卡着墙跑四步、后空翻、劈的那一刻和第三声的落点），按 HomingPath 格式采样交给追踪迫击炮那一路画；不是 flyHoming 积出来的 ----------
 const tip = staffTip(THROW);
 const m2Hit = { t: 6.03, at: g(-885.9, -49.35, 214.15) }; // 矮墙脸（他第二步踩过的地方）
 const m1Hit = { t: 6.2, at: g(-886.3, -46.3, 215.1) }; // 顶板前脸（他刚离墙）
@@ -412,26 +414,23 @@ const m2 = timedSpline([
   { t: 5.82, p: g(-884.6, -49.4, 215.4) }, { t: m2Hit.t, p: m2Hit.at },
 ]);
 // 第三发在外圈，追到墙根从他脚下钻过去、往西冲过头，掉头从西边兜回来
-const m3 = timedSpline([
+const m3Pts = [
   { t: THROW + 0.06, p: tip }, { t: 4.2, p: g(-850.6, -44.0, 220.6) }, { t: 4.48, p: g(-851.6, -46.0, 230.6) }, { t: 4.72, p: g(-858.2, -48.0, 224.0) },
   { t: 4.94, p: g(-862.0, -49.2, 218.0) }, { t: 5.12, p: g(-866.8, -49.6, 221.6) }, { t: 5.38, p: g(-875.6, -49.4, 221.0) }, { t: 5.66, p: g(-883.2, -49.0, 219.6) },
   { t: 5.92, p: g(-889.6, -49.2, 218.0) }, { t: 6.14, p: g(-895.6, -48.4, 219.0) }, { t: 6.36, p: g(-898.4, -47.4, 223.0) }, { t: 6.58, p: g(-894.8, -46.8, 223.8) },
   { t: 6.78, p: g(-889.6, -46.4, 221.2) }, { t: CUT, p: C },
-]);
-// 劈开的两半：顺着原来的势头往东，一半偏北一半偏南，落地就炸
-const halfEnds = [{ t: 7.04, at: g(-879.4, -50.5, 216.0) }, { t: 7.07, at: g(-879.9, -50.5, 219.6) }];
-const halves = halfEnds.map((e, i) => arcMoveTimed(C, e.at, CUT, e.t, i ? 0.5 : 0.7));
-const mortarsAt = (a: number): MortarState[] => {
-  const out: MortarState[] = [];
-  const push = (path: { at: (t: number) => V3; vel: (t: number) => V3 }, t0: number, t1: number) => {
-    if (a >= t0 && a < t1) out.push({ at: path.at(a), vel: path.vel(a) });
-  };
-  push(m1, THROW, m1Hit.t);
-  push(m2, THROW + 0.03, m2Hit.t);
-  push(m3, THROW + 0.06, CUT);
-  halves.forEach((h, i) => push({ at: h.at, vel: (t) => sub3(h.at(t + 1 / 120), h.at(t - 1 / 120)).map((x) => x * 60) as V3 }, CUT, halfEnds[i].t));
-  return out;
-};
+];
+// 劈中以后接着往前飞一截：cutShell 要它在 CUT 那一刻还在飞
+const m3 = timedSpline([...m3Pts, { t: CUT + 0.3, p: add3(C, scale3(timedSpline(m3Pts).vel(CUT - 0.004), 0.3)) }]);
+const GROUND = g(0, -51, 0)[2];
+const m1Path = scriptedHomingPath(m1, THROW, m1Hit.t, 'wall', 31);
+const m2Path = scriptedHomingPath(m2, THROW + 0.03, m2Hit.t, 'wall', 32);
+const m3Path = scriptedHomingPath(m3, THROW + 0.06, CUT + 0.3, 'timeout', 33);
+// 刀从上往下劈：两半往南北两边分，保留八成往东的势头，半空各炸一团（炸点得在北边尖啸体那几只感测体 8 格里）
+const cutBlade = norm3(add3([0, 0, -1], scale3(liFwd(CUT), 0.3)));
+const m3Cut = cutShell({ path: m3Path, sec: CUT, bladeDir: cutBlade, splitSpeed: 6, keep: 0.8, fates: [{ kind: 'explode', afterSec: 0.2, size: 2.2 }, { kind: 'explode', afterSec: 0.24, size: 2.2 }], groundZ: GROUND, seed: 9 });
+const halfBlasts = m3Cut.blasts;
+const homingMortars: HomingVolleyDef[] = [{ paths: [m1Path, m2Path, m3Path], cuts: [undefined, undefined, m3Cut] }];
 
 // ---------- 停顿、打中、碎方块 ----------
 const stops: HitStop[] = [
@@ -460,8 +459,8 @@ const hits: HitEvent[] = [
   { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1) },
   { t: m2Hit.t, at: m2Hit.at, kind: 'explosion', strength: 1.4 }, // 接：爆炸环境：炮扎进墙（火球照亮场子、墙面炸洞、碎块雨）
   { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.4 },
-  { t: CUT, at: C, kind: 'parry', strength: 2.0, dir: liFwd(CUT) }, // 接：打击反馈：刀劈开炮弹
-  ...halfEnds.map((e): HitEvent => ({ t: e.t, at: e.at, kind: 'explosion', strength: 1.3 })),
+  { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
+  ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.3 })),
   { t: ROCKET, at: up(LIU4, -0.2), kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）
 ];
 const breaks: BreakDef[] = [
@@ -473,7 +472,8 @@ const breaks: BreakDef[] = [
   { t: BEAM, kind: 'sphere', center: g(-908.5, -45.5, 219.5), radius: 1.3, seed: 504, smoke: 0.15 }, // 横梁塌下来盖住他
   { t: m2Hit.t, kind: 'sphere', center: m2Hit.at, radius: 1.4, seed: 505, smoke: 0.3, maxDebris: 10 },
   { t: m1Hit.t, kind: 'sphere', center: m1Hit.at, radius: 1.4, seed: 506, smoke: 0.3, maxDebris: 10 },
-  ...halfEnds.map((e, i): BreakDef => ({ t: e.t, kind: 'sphere', center: up(e.at, -0.6), radius: 1.1, seed: 507 + i, smoke: 0.3, maxDebris: 6 })),
+  // 半空炸的不碎地；贴地炸的炸出一个小坑
+  ...halfBlasts.filter((b) => b.at[2] - GROUND < 1.2).map((b, i): BreakDef => ({ t: b.sec, kind: 'sphere', center: [b.at[0], b.at[1], GROUND - 0.4], radius: 1.1, seed: 507 + i, smoke: 0.3, maxDebris: 6 })),
   { t: ROCKET, kind: 'sphere', center: up(LIU4, -0.7), radius: 1.0, seed: 509, smoke: 0.7 },
 ];
 
@@ -492,7 +492,7 @@ const vibSources: (Omit<VibSource, 'story'> & { t: number })[] = [
   ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: false, what: `恼鬼${i}死` })),
   { t: m2Hit.t, at: m2Hit.at, byPlayer: true, what: '炮撞矮墙' },
   { t: m1Hit.t, at: m1Hit.at, byPlayer: true, what: '炮撞顶板' },
-  ...halfEnds.map((e, i) => ({ t: e.t, at: e.at, byPlayer: true, what: `半个炮${i}炸` })),
+  ...halfBlasts.map((b, i) => ({ t: b.sec, at: b.at, byPlayer: true, what: `半个炮${i}炸` })),
 ];
 const vib = segmentVibrations(key, stops, vibSources, vibStart);
 /** 往下两段接着算振动 */
@@ -559,7 +559,7 @@ export const beat: Beat = {
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   vexes: vexesAt,
-  mortars: mortarsAt,
+  homingMortars,
   shots,
   stops,
   hits,
