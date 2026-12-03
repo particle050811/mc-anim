@@ -1,16 +1,15 @@
-// 转组（7-监守者钻出、7-借刀、7-碎盾、7-羊毛罩）共用的站位和小工具：交接点（交接.ts）换成本组的名字、监守者身上的点（钉箭、算头的位置）、
-// 按速度积步频的跑步姿势、过几个点的疾跑。纯函数。
+// 转组（7-监守者钻出、7-借刀、7-碎盾、7-羊毛罩）共用的站位和小工具：交接点（交接.ts）换成本组的名字、过几个点的疾跑和按速度积步频的跑步姿势、
+// 人的身子最低点（不插地）、监守者动作帧换成戏里的状态、钉在它身上的箭。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, rad } from '@engine/core/数学.ts';
 import { runCadence } from '@库/角色/跑步.ts';
 import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
-import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { MoveSeg } from '../动作/关键帧.ts';
-import { add3, dist3, lerpV, norm3, scale3, sub3, yawFromTo } from '../动作/关键帧.ts';
+import { dist3, lerpV, norm3, sub3, yawFromTo } from '../动作/关键帧.ts';
 import { handoffB2, handoffB3 } from './交接.ts';
-import type { EnvDef, WardenAnims, WardenState } from './类型.ts';
+import type { EnvDef, WardenState } from './类型.ts';
 import { sampleChannel, type AnimKeyframe } from '@engine/anim/关键帧动画.ts';
 import type { WardenMove, WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { sumLayers, wardenDirOn, wardenPartMatrices, wardenPointOn, type WardenLayer } from '@库/生物/监守者骨架.ts';
@@ -36,67 +35,6 @@ export const endB3 = {
 export const forwardOf = (yaw: number): V3 => [-Math.sin(rad(yaw)), Math.cos(rad(yaw)), 0];
 export const rightOf = (yaw: number): V3 => [Math.cos(rad(yaw)), Math.sin(rad(yaw)), 0];
 export const flat = (v: V3): V3 => norm3([v[0], v[1], 0]);
-/** 从 a 往 b 走 d 米（水平） */
-export const toward = (a: V3, b: V3, d: number): V3 => add3(a, scale3(flat(sub3(b, a)), d));
-
-// ---------- 监守者身上的点 ----------
-// 模型（原版 WardenModel）：身子绕髋转的轴心离脚底 1.3135 格（bone 24 − body 21 像素，模型原点 1.501），身子方盒 0.81～2.13 格高、前 0.25 后 0.44；
-// 脖子 2.126 格，头方盒前后各 0.31、高 1 格；肩 2.126 格、左右 0.81，胳膊 1.75 格长。画面.tsx 外面套两层：先绕竖轴转朝向，再绕 X 前栽 lean（头往前）。
-export const WARDEN_BODY = { pivot: 1.3135, hip: 0.8135, neck: 2.126, faceFwd: 0.31, headH: 1.0, shoulderSide: 0.81, armLen: 1.75, backFwd: -0.44, chestFwd: 0.25, top: 3.125 };
-
-// 原版几个动作里身子绕髋往前折的角（弧度，body 的 xRot，取自 监守者.模型.json 的 animations；正 = 往前折），给钉在身上的箭跟着折。
-// 关键帧之间原版是 catmullrom，这里用平滑插值近似：箭离折轴不到 1 格，差几厘米
-const BODY_PITCH_KEYS: Partial<Record<keyof WardenAnims, [number, number][]>> = {
-  攻击: [[0, 0], [0.0417, -0.3927], [0.2083, 0.3927], [0.3333, 0]],
-  音爆: [[0, 0], [1.0833, 0.829], [1.625, 0.9599], [1.9167, 0], [2.0, -0.5672], [2.4583, -0.5672], [2.7083, 0], [2.875, 0]],
-  吼叫: [[0, 0], [1.24, -0.4363], [1.6, 0.5672], [1.84, 0.669], [2.08, 0.7151], [2.36, 0.7751], [3.0, 0.829], [4.2, 0]],
-};
-const keyAt = (keys: [number, number][], t: number) => {
-  if (t <= keys[0][0]) return keys[0][1];
-  for (let i = 1; i < keys.length; i++) {
-    if (t <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], smoothstep01((t - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0])));
-  }
-  return keys[keys.length - 1][1];
-};
-/** 这一刻几个动作叠起来身子往前折多少度（只算 BODY_PITCH_KEYS 里有的） */
-export const wardenBodyPitch = (anims: WardenAnims) => {
-  let r = 0;
-  for (const [name, keys] of Object.entries(BODY_PITCH_KEYS) as [keyof WardenAnims, [number, number][]][]) {
-    const t = anims[name];
-    if (t !== undefined && t >= 0) r += keyAt(keys, t);
-  }
-  return (r * 180) / Math.PI;
-};
-
-/** 监守者本地的一点（side 往它右手边、fwd 往它面前、up 往上，格）在世界里的位置：先绕髋折 bodyPitch（只折髋以上），再整个前栽 lean、转朝向 faceYaw */
-export const wardenPoint = (p: V3, faceYaw: number, lean: number, [side, fwd, up]: V3, bodyPitch = 0): V3 => {
-  let f = fwd;
-  let u = up;
-  if (bodyPitch && up > WARDEN_BODY.hip) {
-    const b = rad(bodyPitch);
-    const h = u - WARDEN_BODY.pivot;
-    f = fwd * Math.cos(b) + h * Math.sin(b);
-    u = -fwd * Math.sin(b) + h * Math.cos(b) + WARDEN_BODY.pivot;
-  }
-  const l = rad(lean);
-  const f2 = f * Math.cos(l) + u * Math.sin(l);
-  const u2 = -f * Math.sin(l) + u * Math.cos(l);
-  return add3(add3(add3(p, scale3(rightOf(faceYaw), side)), scale3(forwardOf(faceYaw), f2)), [0, 0, u2]);
-};
-/** 方向（不带平移）同上 */
-export const wardenDir = (faceYaw: number, lean: number, local: V3, bodyPitch = 0): V3 => {
-  const o = wardenPoint([0, 0, 0], faceYaw, lean, [0, 0, WARDEN_BODY.pivot + 0.5], bodyPitch);
-  const q = wardenPoint([0, 0, 0], faceYaw, lean, add3([0, 0, WARDEN_BODY.pivot + 0.5], local), bodyPitch);
-  return norm3(sub3(q, o));
-};
-/** 头（脸前）的大概位置：脖子绕 headPitch 低头（正 = 低头） */
-export const wardenFace = (p: V3, faceYaw: number, lean: number, headPitch = 0, bodyPitch = 0): V3 => {
-  const hp = rad(headPitch);
-  // 头方盒中心在脖子上方 0.5、脸在前面 0.31：低头时绕脖子往前下转
-  const fwd = 0.31 * Math.cos(hp) + 0.5 * Math.sin(hp);
-  const up = WARDEN_BODY.neck + 0.5 * Math.cos(hp) - 0.31 * Math.sin(hp);
-  return wardenPoint(p, faceYaw, lean, [0, fwd, up], bodyPitch);
-};
 
 // ---------- 跑 ----------
 /**
@@ -255,7 +193,6 @@ export const pulseTrain = (t: number, period: number, decay: number, phase = 0) 
   const x = (((t - phase) % period) + period) % period;
   return Math.max(0, 1 - x / decay);
 };
-export const win01 = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 
 // ---------- 监守者动作（库/生物/监守者动作.ts、监守者招式.ts、监守者疾冲.ts） ----------
 /** 动作帧 → 戏里的 WardenState：受伤变红取动作自带的（挨打踉跄给），心跳另给 */
