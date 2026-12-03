@@ -2,7 +2,7 @@
 //   李樱从火光里跃过小屋那道高墙，落进巷子迎上去：爪对刀硬接（他贴地滑退六米、铲出两道沟，它被顶回去一格）→ 他蹬地冲回去，从横扫两连上头翻过去、沿它身子五连斩 →
 //   落在它身后收刀；它转身抡拳的那一下「咔」：次元斩（夜幕乙：反色、那一团画面裂开、0.4 秒后炸），它被掀出去，吼着对准他。两个追兵沿北墙走道往西赶到交汇处，蹲在南沿往下看。
 //   李樱只用拔刀剑，一句话不说。监守者的动作是 库/生物/监守者疾冲.ts、监守者招式.ts 的动作接起来（wardenChain），剑技走 swordArts。纯函数。
-// 走位、地形见 合-走位.ts。监守者疾冲 23.7 米/秒（剧本写 18）：它离拱墙 40 米，18 米/秒要 3.6 秒才到，李樱落地后得原地等一秒多。
+// 走位、地形见 合-走位.ts。监守者疾冲 23.4 米/秒（剧本写 18）：它离拱墙 40 米，18 米/秒要 3.6 秒才到，李樱落地后得原地等一秒多。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
@@ -87,7 +87,7 @@ const wallTop = lerpV(hp0, liu0, 0.5) as V3;
 
 // ---------- 追踪炮：杖头甩出去往西上方蹿，在巷子上空一路拐下来，扎进小屋里的羊毛罩（库/特效/追踪弹道.ts） ----------
 // 速度 120 格/秒（用户 12-02「速度非常快」）、转向率 260 度/秒：0.3 秒出膛、1.05 秒打中，一路不穿方块（scratch 里拿动作区方块格逐点查过）
-const mortarFrom = G4(-865.3, -43.25, 213.4);
+const mortarFrom = G4(-865.3, -43.25, 214.45);
 const mortarAim = G4(-893.0, -37.0, 214.2);
 export const mortarAt = G4(-952.55, -49.3, 229.35);
 const mortarPath = flyHoming({ from: mortarFrom, dir: norm3(sub3(mortarAim, mortarFrom)), launchSec: T.release, target: () => mortarAt, speed: 120, maxTurnDegPerSec: 260, seed: 1210 });
@@ -162,8 +162,8 @@ const e0 = yawToward(W0, wallTop);
 const wStand = wardenStand({ p: W0, entityYaw: e0, t0: 0, t1: T.wTurn });
 const wTurn = wardenTurn({ from: { p: W0, entityYaw: e0 }, toYaw: yawToward(W0, wBend), startSec: T.wTurn, sec: 0.26 });
 /** 全速、撞墙那一下（身子最前那一点碰上拱墙东面 x −908，含姿势层量的）：scratch 里二分解的，冲到 clashWarden 正好 T.clash（下面自检） */
-export const W_V = 23.66;
-const RAM_SEC = 2.358;
+export const W_V = 23.365;
+const RAM_SEC = 2.35;
 const wSprint = wardenSprint({
   path: [W0, wBend, wallEast, wallWest, clashWarden],
   startSec: T.wGo,
@@ -198,13 +198,19 @@ const moveC = wardenChain([blastHit, roar]);
 /** 爪对刀、「咔」、炸开这三下都有顿帧或定格盖着，直接换动作，不淡入淡出 */
 const wardenMoveAt = (a: number): WardenMoveFrame => (a <= T.clash ? moveA.at(a) : a < T.click ? moveB.at(a) : a < T_BLAST ? frozen : moveC.at(a));
 const wGround = (a: number) => ground(wardenMoveAt(a).p);
+/** 交接点北边 1.2 格是一格高的墙基 (−868, −51, 214)：站着、小跳转身那半秒两臂别往外张（架势外张 9°、转身甩开 26°，手会蹭进墙基） */
+const armsIn = (layer: WardenMoveFrame['props']['layer']) => {
+  if (!layer) return layer;
+  const roll = (d: (typeof layer)['right_arm'], lim: (z: number) => number) => (d?.rot ? { ...d, rot: [d.rot[0], d.rot[1], lim(d.rot[2])] as const } : d);
+  return { ...layer, right_arm: roll(layer.right_arm, (z) => Math.min(z, 2)), left_arm: roll(layer.left_arm, (z) => Math.max(z, -2)) };
+};
 const hurtAt = (a: number) => Math.max(0, ...[T.clash, ...T.cuts, T_BLAST].map((c) => (a >= c ? Math.max(0, 1 - (a - c) / 0.35) : 0)));
 export const wardenAt = (a: number): WardenState => {
   const fr = wardenMoveAt(a);
   const claw = a >= T.clash - 0.13 && a <= T.clash + 1e-9 ? { 攻击: a - (T.clash - 0.13) } : {};
   // 他从头顶翻过去那几刀，仰着头跟他；炮在小屋里炸开，触须一抖
   const look = bump(a, T.vault, T.cuts[3] + 0.1);
-  const props = { ...fr.props, ...claw, headPitch: (fr.props.headPitch ?? 0) - 30 * look, tendril: Math.max(fr.props.tendril ?? 0, 0.7 * bump(a, T.mortarHit, T.mortarHit + 0.6)) };
+  const props = { ...fr.props, ...claw, layer: a < T.wGo + 0.1 ? armsIn(fr.props.layer) : fr.props.layer, headPitch: (fr.props.headPitch ?? 0) - 30 * look, tendril: Math.max(fr.props.tendril ?? 0, 0.7 * bump(a, T.mortarHit, T.mortarHit + 0.6)) };
   // sec 用故事秒：心跳、触须的抖跨段接着走（动作帧里的 sec 是动作秒）
   return { ...wardenStateOf({ ...fr, props }, { hurt: hurtAt(a), heartbeatTicks: 10 }), sec: storyAt(key, a) };
 };
@@ -439,7 +445,8 @@ export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 // 沟收在停脚处往东 1.1 格（胶囊边缘按格抖半格）：他滑停、蹬地冲回去那一下两只脚还踩在实地上
 const slideFoot = (side: number) => ({ from: add3(clashLi, [0, side, -0.5]), to: add3(slideStop, [1.1, side, -0.5]) });
 const breaks: BreakDef[] = [
-  ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.15], smoke: 0.7, maxDebris: 70 }),
+  // 往北再多碎一条（中线北边一格）：疾冲甩到身侧的那只胳膊离中线 2.5 格
+  ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.15], smoke: 0.7, maxDebris: 70 }, [-1.0]),
   ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.16, radius: 0.42, height: 0.7, seed: 1203 + i, smoke: 0.5, maxDebris: 8 })),
 ];
 // 环境（声音也按它配）：他跳下高墙、翻过它两次重落地；它疾冲每一步压个带裂纹的浅坑（拱墙里那几步不压）、两次小跳转身落地；三个人跑的每一步。
@@ -479,7 +486,8 @@ const hud = (a: number): HudState => {
 };
 
 // ---------- 剑技（库/特效/拔刀剑剑技）：居合和五刀的月牙（刀尖出手、中间、收刀三刻定一道弧，一道比一道淡、前一道没淡完下一道叠上）、次元斩乙 ----------
-// 刀尖 = 握持点 + 刀身方向 × 刀长 1.24 格（21.2 像素）：刀位.ts 的 bladePoints 引 three 和夜幕刀光的贴图，戏里引了 anim cues 打包解析不了 asset:，这里照 着地.ts 算（不算扭腰、刀身的弯）
+// 刀尖 = 握持点 + 刀身方向 × 刀长 1.24 格（21.2 像素），照 着地.ts 算（不算扭腰、刀身的弯）：刀位.ts 的 bladePoints 还引着 骨架.tsx，
+//   anim verify collide 用 Node 直接加载戏，.tsx 加载不了（12-03 合并后试过）
 const BLADE_LEN = (21.2 * 1.875) / 32;
 const tipAt = (t: number): V3 => {
   const pose = liYingAt(t).pose;

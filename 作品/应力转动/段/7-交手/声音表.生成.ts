@@ -28,6 +28,12 @@ const soundTable: SoundTable = {
       "loudness": -24.4,
       "sha": "001ac70316ce"
     },
+    "音效/block.basalt.break.2": {
+      "duration": 0.500521,
+      "peakDb": -0.1,
+      "loudness": -27.7,
+      "sha": "f02c91f1ce51"
+    },
     "音效/block.basalt.break.3": {
       "duration": 0.5,
       "peakDb": -3.9,
@@ -435,12 +441,6 @@ const soundTable: SoundTable = {
       "peakDb": 1.2,
       "loudness": -14.7,
       "sha": "6178b31e2001"
-    },
-    "音效/entity.generic.explode.4": {
-      "duration": 3.25,
-      "peakDb": -0.1,
-      "loudness": -16.3,
-      "sha": "0524d95e0f8d"
     },
     "音效/entity.illusioner.prepare_mirror": {
       "duration": 2.794667,
