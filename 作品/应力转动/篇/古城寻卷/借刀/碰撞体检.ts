@@ -70,7 +70,8 @@ export const figureActor = (who: keyof typeof figures, pose: FigurePose, standin
 const WARDEN_MODEL = (wardenRaw as unknown as { models: { 监守者: EntityModelData } }).models.监守者;
 const wardenPartNames: Record<string, string> = { head: '头', body: '身子', right_arm: '右臂', left_arm: '左臂', right_leg: '右腿', left_leg: '左腿' };
 const wardenActor = (w: WardenState, standing: boolean, noClip: boolean): AuditActor => {
-  const pose = wardenPose({ sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks });
+  // 姿势层、原版动作倍数（库/生物/监守者动作.ts 那些新动作给的）要带上，不然按原版待机摆
+  const pose = wardenPose({ sec: w.sec, ...w.anims, walkCycle: w.walkCycle, headYaw: w.headYaw, headPitch: w.headPitch, tendril: w.tendril, hurt: w.hurt, heartbeatTicks: w.heartbeatTicks, layer: w.layer, animGain: w.animGain });
   const root = T(w.p[0], w.p[1], w.p[2])
     .multiply(euler(0, 0, w.yaw * deg, 'XYZ'))
     .multiply(euler((w.lean ?? 0) * deg, 0, 0, 'XYZ'))
@@ -90,7 +91,10 @@ const wardenActor = (w: WardenState, standing: boolean, noClip: boolean): AuditA
   };
   walk(WARDEN_MODEL.root, root);
   const center = (n: string) => boxCenter(parts.find((p) => p.name === n)!.box);
-  return { who: '监守者', parts, noClip, ...(standing ? { standing: { feet: [...w.p] as V3, halfWidth: WARDEN.box[0] / 2 } } : {}), chest: center('身子'), head: center('头') };
+  // 脚底：两腿方盒最低那一角（新动作的根会随蹲、跳上下挪，根不一定在脚底）
+  const corners = (b: SolidBox) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => b.origin[2] + (i & 1 ? b.edges[0][2] : 0) + (i & 2 ? b.edges[1][2] : 0) + (i & 4 ? b.edges[2][2] : 0));
+  const sole = Math.min(...parts.filter((q) => q.name === '右腿' || q.name === '左腿').flatMap((q) => corners(q.box)));
+  return { who: '监守者', parts, noClip, ...(standing ? { standing: { feet: [w.p[0], w.p[1], w.layer ? sole : w.p[2]] as V3, halfWidth: WARDEN.box[0] / 2 } } : {}), chest: center('身子'), head: center('头') };
 };
 
 // ---------- 恼鬼：原版碰撞箱 0.4×0.8，脚底在实体位置上 ----------
