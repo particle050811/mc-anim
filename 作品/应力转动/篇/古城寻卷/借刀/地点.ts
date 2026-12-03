@@ -28,7 +28,7 @@ export const spots = {
   // 场子
   arena: {
     bounds: [-907, 214, -842, 246] as [number, number, number, number],
-    floorFeetY: -50,
+    floorFeetY: -51, // 地面方块 y −52（第二版各段的站位、交接.ts 都是 −51）
     northWallTopFeetY: -45,
     thirdShrieker: [-855, -51, 227] as BlockPos,
     thirdSensor: [-850, -51, 226] as BlockPos,
