@@ -521,7 +521,8 @@ const contactBack = hpChest(STRIKE);
 const hits: HitEvent[] = [
   // 踢地、鞘击不出暗红碎块（复看乙 M6：喷出来像血肉）
   { t: KICK, at: I, kind: 'kick', strength: 2.0, dir: [0, 0, -1], look: { debris: false } }, // 接：打击反馈：一脚踢进地里（坑、裂纹、碎块）
-  { t: STRIKE, at: contactBack, kind: 'kick', strength: 2.2, dir: [-1, 0, 0.2], look: { debris: false } }, // 接：打击反馈：连鞘抽在背上（闪光、火花、扭曲）
+  // 接：打击反馈：连鞘抽在背上（闪光、火花、扭曲）；闪光 0.6（三看乙 Y6：白球盖住他的背三四帧）
+  { t: STRIKE, at: contactBack, kind: 'kick', strength: 2.2, dir: [-1, 0, 0.2], look: { debris: false, flash: 0.6 } },
   { t: FLY_END, at: up(H1, -0.5), kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   { t: CRASH, at: g(-908.6, -50.3, 219.5), kind: 'wall', strength: 2.0, dir: [-1, 0, 0] },
   { t: BEAM, at: g(-908.6, -46.0, 219.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] },
@@ -571,8 +572,8 @@ const hpSlidePath: KnockbackPath = {
 const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
-  // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
-  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 625, maxDebris: 3 },
+  // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑（三看乙 Y6：625 那组有一块 0.4 格的从鞘击镜头前上方飞过，重挑 638）
+  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 638, maxDebris: 3 },
   // 仰面铲出去的沟：贴着地皮一格深；边缘只抖 0.15 格（复看乙 L7：照胶囊默认抖 0.5 格，沟中间也漏格，一截一截的）。
   //   x −892、−891 两格不挖，沟分成两截（同一条线、同一个种子，各格几时挖照原来一整条的推进）：6-迫击炮 黄叛冲回来就站在这两格上抡弓、回旋踢，
   //   挖了脚底悬空一格（anim verify collide）；挪他到沟北边，「踢」那一镜他正好躲在李樱身后
