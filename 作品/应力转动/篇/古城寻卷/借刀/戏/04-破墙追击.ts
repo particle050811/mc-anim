@@ -23,7 +23,7 @@ import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
 import { hold, leap as leapTo, track } from './起-走位.ts';
 import { mixPose, moverPose } from './起-姿势.ts';
-import { hpPoses } from './承-姿势.ts';
+import { hpPoses, liPoses, liuPoses } from './承-姿势.ts';
 
 const key = '6-破墙追击';
 /** 本段动作秒 ↔ 追逐的钟 */
@@ -44,14 +44,15 @@ const hpChestAt = (a: number): V3 => add3(hpTrack.at(C(a)), [0, 0, 1.3]);
 export const liYingAt = (a: number): LiYingState => {
   if (a < LI_APPEAR) return { pose: placePose(poses.dash, liLeap.at(LI_APPEAR)), blade: sheathed, hidden: true };
   if (a < liLeap.t1 + 0.22) return { pose: moverPose(liTrack, a, { place: true, phase0: 0.1 }), blade: sheathed, afterimage: a < liLeap.t1 };
-  // 刀在鞘里，抬头看着墙顶上的两个人；黄叛起跳那一下压腰按刀（侧身闪是 6-拆恼鬼 的事）
+  // 刀在鞘里，抬头看着墙顶上的两个人；黄叛起跳那一下收成居合架势（侧身闪是 6-拆恼鬼 的事）
   // 接：人物动作：风吹衣角（没有衣摆零件）
   const look = hpChestAt(Math.min(a, A(hpTimes.takeoff) + 0.1));
   const yaw = nearAngle(0, yawFromTo(liFeet, look));
   const up = (Math.atan2(look[2] - (liFeet[2] + 1.6), Math.hypot(look[0] - liFeet[0], look[1] - liFeet[1])) * 180) / Math.PI;
+  //   段末收成 6-拆恼鬼 第一帧的居合架势 liPoses.iaiLoose（关节、头都一样，切过去不跳）
   const ready = smoothstep01(win(a, A(hpTimes.takeoff) - 0.1, A(hpTimes.takeoff) + 0.25));
-  const j = mixJoints(full(poses.tense), full(poses.iaiReady), 0.45 * ready);
-  return { pose: { ...placePose(j, liFeet, yaw), headPitch: Math.min(40, up) * (1 - 0.4 * ready) + j.headPitch * 0.4 * ready, headYaw: j.headYaw * ready }, blade: sheathed };
+  const j = mixJoints(full(poses.tense), full(liPoses.iaiLoose), ready);
+  return { pose: { ...placePose(j, liFeet, yaw), headPitch: lerp(Math.min(40, up), j.headPitch, ready), headYaw: j.headYaw * ready }, blade: sheathed };
 };
 
 // ---------- 黄叛 ----------
@@ -69,7 +70,9 @@ export const huangPanAt = (a: number): HuangPanState => {
     const sweep = bump(c, hpTimes.takeoff + KICK_T - 0.1, hpTimes.takeoff + KICK_T + 0.1);
     const tuck = 1 - smoothstep01(win(c, hpTimes.takeoff + 0.14, hpTimes.takeoff + 0.3));
     const fk = hpPoses.flyingKick;
-    const kick = placePose({ ...full(fk), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 160, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
+    //   右腿照 6-拆恼鬼 的关键帧（它的 −1 秒 flyingKick → 0.3 秒踹到时 legR 70，ease in）往下压，切过去那一帧对得上
+    const u05 = Math.min(1, Math.max(0, (a - endA + 1) / (handoffB1.huangPanImpact.story - handoffB1.story + 1)));
+    const kick = placePose({ ...full(fk), legR: lerp(fk.legR, 70, u05 * u05), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 160, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
     return { pose: { ...mixPose(p, kick, k), ground: 0 } };
   }
   const carry = act === 'run' || act === 'air' ? bowShoulder : {};
@@ -84,7 +87,14 @@ export const liuAt = (a: number): LiuState => {
     const look = smoothstep01(win(c, liuTimes.walkEnd, liuTimes.walkEnd + 0.3));
     const p = placePose(mixJoints(full(poses.tense), full(poses.castForward), 0.5 * look), liuTrack.at(c), liuTrack.yaw(c));
     const toLi = nearAngle(0, yawFromTo(liuTrack.at(c), liFeet) - liuTrack.yaw(c));
-    return { pose: { ...p, legR: lerp(p.legR, 4, look), kneeR: lerp(p.kneeR ?? 0, 8, look), legL: lerp(p.legL, -4, look), kneeL: lerp(p.kneeL ?? 0, 8, look), headPitch: -18 * look, headYaw: Math.max(-60, Math.min(60, toLi)) * look } };
+    const p04 = { ...p, legR: lerp(p.legR, 4, look), kneeR: lerp(p.kneeR ?? 0, 8, look), legL: lerp(p.legL, -4, look), kneeL: lerp(p.kneeL ?? 0, 8, look), headPitch: -18 * look, headYaw: Math.max(-60, Math.min(60, toLi)) * look };
+    // 段末最后两帧收成 6-拆恼鬼 第一帧的样子（liuPoses.watch，朝着飞扑里的黄叛）：原来段末朝 160°、那边 105°，切过去身子一扭 55°。
+    //   这时候他已经出了飞扑那一镜的画（体检「画里 0」），转身看不见；那个架势身子离南边女墙 (−855, −45, 213) 不到 0.15 格，
+    //   只给两帧（一闪而过），早转的话体检报 20 多帧穿模
+    const toHp = smoothstep01(win(a, endA - 3 / 60, endA - 2 / 60));
+    if (toHp <= 0) return { pose: p04 };
+    const p05 = placePose(full(liuPoses.watch), liuTrack.at(c), nearAngle(liuTrack.yaw(c), yawFromTo(liuTrack.at(c), hpTrack.at(c))));
+    return { pose: mixPose(p04, p05, toHp) };
   }
   // 火箭跳（招式-刘心忠.ts 的 rocketJump，起-姿势 按每一跳的起点套）
   return { pose: moverPose(liuTrack, c, { armRScale: 0.5, phase0: 0.4, height: liuHeight }) };
