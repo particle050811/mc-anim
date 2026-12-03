@@ -1,4 +1,6 @@
-// 烟尘团的计划（纯模块，不引 react、three）：爆炸的火球和黑烟、往上翻的尘柱、贴地推开的尘浪、撞墙喷出的尘、踩地的一小撮、音爆吸进胸口的尘，一团一团的出生表。
+// 烟尘团的计划（纯模块，不引 react、three）：爆炸的火和黑烟、往上翻的尘柱、贴地推开的尘浪、撞墙喷出的尘、踩地的一小撮、音爆吸进胸口的尘，一团一团的出生表。
+// 主 Agent 12-03（看了第一版）：烟别一团团棉花球，要软边、半透明、一缕一缕，深色烟和浅色尘分开；火要真火（白黄 → 橙 → 红、加色、边缘翻卷、胀开就碎）。
+// 所以每团带速度（画的时候顺着画面里的速度拉长，stretch），火（fireBurst）单独一批，画在 烟尘团.tsx 的 FirePuffs（加色、按年龄从里往外蚀掉）。
 // 用户 12-02 要古城的粒子、光特效到《设身处地10》的量级（层次：火球 → 黑烟 → 尘柱、尘浪 → 落尘），原版 poof、explosion 太小太少，在古城黑底上看不见。
 // 每团按出生时刻和种子算成时间的纯函数（线性阻力 + 浮力的闭式解），任意一帧单独算结果一样，相邻两帧连续；画在 烟尘团.tsx（受场景灯：黑暗压暗、特效的动态光都照得到）。
 // 坐标：场景坐标（Z 朝上，格）；时间：秒。颜色是 sRGB 数值 0～1（反照率，乘在灯上）；heat 是自发光（火），按 cool 秒的时间常数褪。
@@ -45,6 +47,8 @@ export type PuffInit = {
   to?: V3;
   arrive?: number;
   swirl?: number;
+  /** 顺着速度拉长多少：画面里沿速度方向拉成 1 + stretch × 速度 ÷ 半径 倍（最多 3.2 倍），默认 0.06；0 = 一直是圆的 */
+  stretch?: number;
 };
 
 export class Puff {
@@ -71,6 +75,7 @@ export class Puff {
   readonly to: V3 | null;
   readonly arrive: number;
   readonly swirl: number;
+  readonly stretch: number;
   constructor(o: PuffInit) {
     this.sec = o.sec;
     this.p = o.p;
@@ -95,10 +100,11 @@ export class Puff {
     this.to = o.to ?? null;
     this.arrive = Math.max(1e-3, o.arrive ?? 0.5);
     this.swirl = o.swirl ?? 0;
+    this.stretch = o.stretch ?? 0.06;
   }
 }
 
-/** 一团在某一刻的样子：中心、半径、不透明度、颜色（sRGB）、热度、转角、贴图变体 */
+/** 一团在某一刻的样子：中心、半径、不透明度、颜色（sRGB）、热度、转角、贴图变体、这一刻的速度、年龄（0～1）、拉长系数 */
 export class PuffState {
   p: V3;
   r: number;
@@ -107,7 +113,10 @@ export class PuffState {
   heat: number;
   angle: number;
   tex: number;
-  constructor(p: V3, r: number, alpha: number, color: [number, number, number], heat: number, angle: number, tex: number) {
+  v: V3;
+  age: number;
+  stretch: number;
+  constructor(p: V3, r: number, alpha: number, color: [number, number, number], heat: number, angle: number, tex: number, v: V3, age: number, stretch: number) {
     this.p = p;
     this.r = r;
     this.alpha = alpha;
@@ -115,6 +124,9 @@ export class PuffState {
     this.heat = heat;
     this.angle = angle;
     this.tex = tex;
+    this.v = v;
+    this.age = age;
+    this.stretch = stretch;
   }
 }
 
@@ -128,6 +140,7 @@ export const puffAt = (f: Puff, sec: number): PuffState | null => {
   const tau = Math.max(0, t);
   const age = tau / f.life;
   let p: V3;
+  let v: V3;
   if (f.to) {
     // 往 to 吸：路线是从 p 往 to 的直线上绕 to 转 swirl 圈的螺线，进度 u⁴（越近越快），到了就没
     const u = Math.min(1, tau / f.arrive);
@@ -139,22 +152,29 @@ export const puffAt = (f: Puff, sec: number): PuffState | null => {
     // 绕竖直轴转（水平分量转、竖直分量照比例缩）
     const shrink = 1 - k;
     p = [f.to[0] + (d[0] * c - d[1] * s) * shrink, f.to[1] + (d[0] * s + d[1] * c) * shrink, f.to[2] + d[2] * shrink];
+    // 速度按 1/240 秒后的位置差（只用来拉长）
+    const u2 = Math.min(1, (tau + 1 / 240) / f.arrive), k2 = u2 * u2 * u2 * u2, a2 = f.swirl * 2 * Math.PI * k2, c2 = Math.cos(a2), s2 = Math.sin(a2);
+    v = [(f.to[0] + (d[0] * c2 - d[1] * s2) * (1 - k2) - p[0]) * 240, (f.to[1] + (d[0] * s2 + d[1] * c2) * (1 - k2) - p[1]) * 240, (f.to[2] + d[2] * (1 - k2) - p[2]) * 240];
   } else {
     const k = f.drag;
     const e = Math.exp(-k * tau);
     const g = k > 1e-6 ? (1 - e) / k : tau; // ∫e^(−k t)
     const h = k > 1e-6 ? (tau - g) / k : (tau * tau) / 2; // ∫∫ 浮力那一项
     p = [f.p[0] + f.v[0] * g, f.p[1] + f.v[1] * g, f.p[2] + f.v[2] * g + f.rise * h];
+    v = [f.v[0] * e, f.v[1] * e, f.v[2] * e + f.rise * g];
   }
   const r = f.r1 - (f.r1 - f.r0) * Math.exp(-tau / f.grow);
-  if (p[2] < f.floor + 0.35 * r) p = [p[0], p[1], f.floor + 0.35 * r];
+  if (p[2] < f.floor + 0.35 * r) {
+    p = [p[0], p[1], f.floor + 0.35 * r];
+    v = [v[0], v[1], Math.max(0, v[2])];
+  }
   const fadeIn = Math.min(1, tau / f.fadeIn);
   const outStart = 1 - f.fadeOut;
   const fadeOut = age <= outStart ? 1 : Math.pow(clamp01((1 - age) / Math.max(1e-6, f.fadeOut)), 1.3);
   const alpha = f.alpha * fadeIn * fadeIn * (3 - 2 * fadeIn) * fadeOut;
   if (alpha <= 0.002 || r <= 0) return null;
   const color: [number, number, number] = [lerp(f.color[0], f.colorEnd[0], age), lerp(f.color[1], f.colorEnd[1], age), lerp(f.color[2], f.colorEnd[2], age)];
-  return new PuffState(p, r, alpha, color, f.heat * Math.exp(-tau / f.cool), f.angle + f.spin * tau, f.tex);
+  return new PuffState(p, r, alpha, color, f.heat * Math.exp(-tau / f.cool), f.angle + f.spin * tau, f.tex, v, age, f.stretch);
 };
 
 /** 一批在 sec 那一刻看得见的（按出生表的顺序） */
@@ -171,9 +191,9 @@ export const puffsAt = (puffs: readonly Puff[], sec: number): PuffState[] => {
 export const puffsEndSec = (puffs: readonly Puff[]) => puffs.reduce((m, f) => Math.max(m, f.sec + f.life), -Infinity);
 
 // ======================= 几种常用的放法 =======================
-/** 尘的颜色：古城的深板岩、幽匿地面扬起来偏冷的灰；爆炸的黑烟；砂石的暖灰 */
+/** 尘的颜色：古城的深板岩、幽匿地面扬起来偏冷的浅灰（和黑烟分开）；爆炸的黑烟；砂石的暖灰 */
 export const dustColors = {
-  deepslate: [0.4, 0.41, 0.44] as Rgb,
+  deepslate: [0.5, 0.5, 0.53] as Rgb,
   soot: [0.1, 0.09, 0.085] as Rgb,
   stone: [0.58, 0.56, 0.53] as Rgb,
   ash: [0.3, 0.29, 0.29] as Rgb,
@@ -195,38 +215,78 @@ export const planeAxes = (n: V3): [V3, V3] => {
   return [u, v];
 };
 
-/** 火球：爆点一团热的烟往外鼓（头 0.1 秒白黄、0.3 秒褪成暗红），褪成黑烟往上翻、散开。radius：火球最后多大（格） */
-export const fireballPuffs = (o: { sec: number; at: V3; radius: number; count?: number; floor?: number; seed?: number }): Puff[] => {
-  const rand = mulberry32((o.seed ?? 1) * 7919 + 101);
-  const n = o.count ?? 36;
+/** 火：爆点一团火往外胀（0.1～0.25 秒胀到 radius），越往外越凉（白黄 → 橙 → 红），胀开就从边上蚀碎（FirePuffs 按年龄蚀），不留烟（烟另给 smokePlume） */
+export const fireBurst = (o: { sec: number; at: V3; radius: number; count?: number; floor?: number; seed?: number }): Puff[] => {
+  const rand = mulberry32((o.seed ?? 1) * 4093 + 57);
+  const n = o.count ?? 28;
   return Array.from({ length: n }, (_, i) => {
     const d = unit(rand);
-    const up: V3 = norm([d[0], d[1], d[2] * 0.7 + 0.35]);
-    const reach = o.radius * (0.3 + 0.7 * Math.sqrt(rand()));
-    const drag = 5 + 4 * rand();
+    const dir = norm([d[0], d[1], d[2] * 0.6 + 0.3]);
+    // 外圈的跑得远、凉得快；里头的慢、热得久
+    const outer = Math.sqrt(rand());
+    const reach = o.radius * (0.3 + 0.7 * outer);
+    const drag = 9 + 5 * rand();
     const start = 0.15 * o.radius * rand();
+    // 比闪光晚一帧左右起：头 1～2 帧只有小白热核和放射光芒（主 Agent 12-03「起爆那 0～2 帧的大白光球像灯泡」）
     return new Puff({
-      sec: o.sec + 0.012 * rand(),
-      p: [o.at[0] + up[0] * start, o.at[1] + up[1] * start, o.at[2] + up[2] * start],
-      v: [up[0] * reach * drag, up[1] * reach * drag, up[2] * reach * drag],
+      sec: o.sec + 0.012 + 0.02 * rand(),
+      p: [o.at[0] + dir[0] * start, o.at[1] + dir[1] * start, o.at[2] + dir[2] * start],
+      v: [dir[0] * reach * drag, dir[1] * reach * drag, dir[2] * reach * drag],
       drag,
-      // 浮力的终速 = rise / drag：黑烟每秒往上翻 2～4 格，翻进尘柱上头
-      rise: (2 + 2 * rand()) * drag,
-      r0: o.radius * (0.22 + 0.14 * rand()),
-      r1: o.radius * (0.7 + 0.6 * rand()),
-      grow: 0.25 + 0.25 * rand(),
-      life: 1.0 + 0.9 * rand(),
-      alpha: 0.75,
-      fadeIn: 0.01,
-      fadeOut: 0.75,
-      color: dustColors.soot,
-      colorEnd: dustColors.ash,
-      heat: 0.8 + 0.2 * rand(),
-      cool: 0.1 + 0.12 * rand() * (1 - 0.5 * (i / n)),
+      rise: (3 + 3 * rand()) * drag * 0.25,
+      r0: o.radius * (0.12 + 0.08 * rand()),
+      r1: o.radius * (0.38 + 0.26 * rand()) * (1.1 - 0.3 * outer),
+      grow: 0.06 + 0.06 * rand(),
+      life: 0.24 + 0.24 * rand() * (1.2 - 0.6 * outer),
+      alpha: 1,
+      fadeIn: 0.012,
+      fadeOut: 0.45,
+      color: [1, 1, 1],
+      // 里头的最热也只到 0.85：一团只有中心发白黄，几层叠着才白（全 1 的话头五帧整团是白的）
+      heat: 0.85 - 0.2 * outer,
+      cool: (0.12 + 0.14 * rand()) * (1.25 - 0.6 * outer),
       angle: rand() * Math.PI * 2,
-      spin: (rand() - 0.5) * 1.6,
+      spin: (rand() - 0.5) * 5,
       tex: i % 4,
       floor: o.floor,
+      stretch: 0.035,
+    });
+  });
+};
+
+/** 黑烟：火碎了以后从火里冒出来（晚 0.06～0.3 秒、一开始带一点余热），往上翻、往外散、一缕一缕；radius 是火有多大（格） */
+export const smokePlume = (o: { sec: number; at: V3; radius: number; count?: number; floor?: number; seed?: number }): Puff[] => {
+  const rand = mulberry32((o.seed ?? 1) * 7919 + 101);
+  const n = o.count ?? 40;
+  return Array.from({ length: n }, (_, i) => {
+    const d = unit(rand);
+    const dir = norm([d[0], d[1], Math.abs(d[2]) * 0.8 + 0.25]);
+    const start = o.radius * (0.15 + 0.55 * rand());
+    const drag = 1.5 + 1.0 * rand();
+    const out = (1.5 + 3.5 * rand()) * drag * 0.5;
+    return new Puff({
+      sec: o.sec + 0.06 + 0.24 * rand(),
+      p: [o.at[0] + dir[0] * start, o.at[1] + dir[1] * start, o.at[2] + dir[2] * start * 0.6],
+      v: [dir[0] * out, dir[1] * out, dir[2] * out + 1.5],
+      drag,
+      // 浮力的终速 = rise / drag：每秒往上翻 1.5～3.5 格
+      rise: (1.5 + 2 * rand()) * drag,
+      r0: o.radius * (0.22 + 0.14 * rand()),
+      r1: o.radius * (0.8 + 0.7 * rand()),
+      grow: 0.6 + 0.7 * rand(),
+      life: 2.2 + 1.6 * rand(),
+      alpha: 0.32 + 0.16 * rand(),
+      fadeIn: 0.14,
+      fadeOut: 0.65,
+      color: dustColors.soot,
+      colorEnd: dustColors.ash,
+      heat: 0.3 * rand(),
+      cool: 0.15 + 0.1 * rand(),
+      angle: rand() * Math.PI * 2,
+      spin: (rand() - 0.5) * 0.8,
+      tex: i % 4,
+      floor: o.floor,
+      stretch: 0.08,
     });
   });
 };
@@ -254,7 +314,7 @@ export const dustColumn = (o: { sec: number; at: V3; height: number; radius: num
       r1: o.radius * (0.8 + 0.9 * frac) * (0.8 + 0.4 * rand()),
       grow: 0.5 + 0.6 * rand(),
       life: 3.2 + 2.2 * rand(),
-      alpha: 0.42 + 0.2 * rand(),
+      alpha: 0.3 + 0.15 * rand(),
       fadeIn: 0.05,
       fadeOut: 0.65,
       color,
@@ -287,7 +347,7 @@ export const dustRing = (o: { sec: number; at: V3; radius: number; height?: numb
       r1: height * (1.0 + 0.7 * rand()),
       grow: 0.35 + 0.3 * rand(),
       life: 1.6 + 1.2 * rand(),
-      alpha: 0.55 + 0.2 * rand(),
+      alpha: 0.4 + 0.16 * rand(),
       fadeIn: 0.04,
       fadeOut: 0.7,
       color,
@@ -323,7 +383,7 @@ export const dustJet = (o: { sec: number; at: V3; dir: V3; speed: number; count?
       r1: size * (1.1 + 0.9 * rand()),
       grow: 0.3 + 0.35 * rand(),
       life: (o.life ?? 1.6) * (0.7 + 0.6 * rand()),
-      alpha: (o.alpha ?? 0.6) * (0.8 + 0.3 * rand()),
+      alpha: (o.alpha ?? 0.5) * (0.8 + 0.3 * rand()),
       fadeIn: 0.03,
       fadeOut: 0.7,
       color,
@@ -360,7 +420,7 @@ export const dustWalls = (o: { sec: number; from: V3; to: V3; speed?: number; si
       r1: o.height * (0.7 + 0.5 * rand()),
       grow: 0.4 + 0.4 * rand(),
       life: 2.2 + 1.6 * rand(),
-      alpha: 0.55 + 0.2 * rand(),
+      alpha: 0.4 + 0.16 * rand(),
       fadeIn: 0.04,
       fadeOut: 0.7,
       color,
