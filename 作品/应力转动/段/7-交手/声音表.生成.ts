@@ -34,11 +34,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.2": {
-      "duration": 0.631375,
+    "音效/block.chest.close.3": {
+      "duration": 0.623667,
       "peakDb": 0,
-      "loudness": -16.5,
-      "sha": "08c2e383401f"
+      "loudness": -18.4,
+      "sha": "b54ef7661015"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -382,11 +382,11 @@ const soundTable: SoundTable = {
       "loudness": -6,
       "sha": "dba2a6200256"
     },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
     },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
@@ -459,12 +459,6 @@ const soundTable: SoundTable = {
       "peakDb": 0.7,
       "loudness": -17.8,
       "sha": "a5f3b96b194f"
-    },
-    "音效/entity.creeper.hurt.2": {
-      "duration": 0.485442,
-      "peakDb": -4.9,
-      "loudness": -21.9,
-      "sha": "1154ea9daaff"
     },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
@@ -621,6 +615,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.3,
       "loudness": -15.5,
       "sha": "91c99a664d85"
+    },
+    "音效/entity.warden.roar.2": {
+      "duration": 3.274729,
+      "peakDb": -0.3,
+      "loudness": -16.9,
+      "sha": "93cdf2bb795d"
     },
     "音效/entity.warden.sonic_boom.4": {
       "duration": 4,

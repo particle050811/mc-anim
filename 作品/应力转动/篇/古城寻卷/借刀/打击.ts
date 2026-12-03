@@ -113,7 +113,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     // look.size 给了：火、烟、火星、扭曲、震屏按它，炸坑照强度算的那么大（碎哪几格、振动、尖啸链照旧）
     const auto = clamp(1.4 * s, 2, 6);
     const size = h.look?.size ?? auto;
-    const plan = explosionFx({ at: h.at, sec, size, seed, ...(h.look?.size !== undefined ? { crater: 0.7 * auto } : {}), ...(h.look?.smoke === false ? { smoke: false } : {}), ...(h.look?.light?.scale !== undefined ? { light: h.look.light.scale } : {}), ...(h.look?.trails !== undefined ? { trails: h.look.trails } : {}) });
+    const plan = explosionFx({ at: h.at, sec, size, seed, ...(h.look?.size !== undefined ? { crater: 0.7 * auto } : {}), ...(h.look?.smoke === false ? { smoke: false } : {}), ...(h.look?.light?.scale !== undefined ? { light: h.look.light.scale } : {}), ...(h.look?.trails !== undefined ? { trails: h.look.trails } : {}), ...(h.look?.embers !== undefined ? { embers: h.look.embers } : {}) });
     fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };
   } else {
     // 音爆打到、吼声推出去：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）；look.ring 给了亮边，环看得见

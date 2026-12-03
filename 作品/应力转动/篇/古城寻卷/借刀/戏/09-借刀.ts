@@ -93,7 +93,11 @@ const stops: HitStop[] = [
   { t: impactA, hold: IMPACT_HOLD },
 ];
 export const endA = SEC - PARRY_HOLD - IMPACT_HOLD;
-export const wardenAt = (a: number): WardenState => wardenFrameState(wardenMove, a, a < impactA ? 30 : 14);
+// 箭扎进去那一刻起变红 0.5 秒（原版 hurtTime 10 刻，同 7-碎盾 挨炮）：原来跟着受击动作走，只红 13 帧（看片丙复看 L-3）
+export const wardenAt = (a: number): WardenState => {
+  const s = wardenFrameState(wardenMove, a, a < impactA ? 30 : 14);
+  return a >= impactA && a < impactA + 0.5 ? { ...s, hurt: 1 } : s;
+};
 
 // 扎进胸口以后箭钉在它身上（原版打中生物的箭当刻就没了，这里照剧本「扎进它胸口」留着，7-碎盾 接着画）：
 // 钉在身子那一节上（转-共用.ts 的 pinToBody，跟着转身、吼叫折腰走），箭杆抖照 交锋.ts 的 planImpale（方向在身子坐标里抖）
@@ -139,7 +143,8 @@ export const huangPanAt = (a: number): HuangPanState => {
   const lift = a > SHUFFLE0 && a < SHUFFLE1 ? Math.abs(Math.sin(Math.PI * stepPhase)) : 0;
   const right = Math.floor(stepPhase) % 2 === 0;
   const blast = smoothstep01(win(a, roarPushA - 0.05, roarPushA + 0.18)) * (1 - 0.35 * smoothstep01(win(a, roarPushA + 1.4, roarPushA + 2.2)));
-  const pose = drawBowPose(loc, lerp(aimYaw, nearAngle(aimYaw, yawFromTo(loc, W)), freeze), lerp(0, 35, blast), lerp(aimPitch, 6, freeze) - 16 * blast, 1 - 0.5 * blast);
+  // 扭脸往东（背着它、朝「黄叛」那一镜的镜头）：原来往西北扭，镜头里只看得见他后脑勺（看片丙复看 M-4）
+  const pose = drawBowPose(loc, lerp(aimYaw, nearAngle(aimYaw, yawFromTo(loc, W)), freeze), lerp(0, -35, blast), lerp(aimPitch, 6, freeze) - 16 * blast, 1 - 0.5 * blast);
   return {
     pose: {
       ...pose,
@@ -255,8 +260,9 @@ export const beat: Beat = {
   env: [{ kind: 'gust', t: roarPushA, at: [roarEvent.origin[0] + roarEvent.dir[0] * 1.2, roarEvent.origin[1] + roarEvent.dir[1] * 1.2, W[2]], dir: roarEvent.dir, strength: 1.3, seed: 1901 }],
   shots: [
     // 咬牙：黄叛西北侧（北墙根下）脸部近景，它弯着的头压在画右，他眼珠转向李樱（转向镜头这边），慢慢把弓抬起来。
-    // 往后退 0.6 米（再退就进北墙；往西退它的身子就挡在他前面）、焦距 32 → 24：原来它背光的头占画右一半多，他的眼珠读不出（看片丙 M8）
-    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-864.6, -49.21, 215.13), tgt: G4(-862.6, -49.38, 216.4), lens: 24 }, { pos: G4(-864.5, -49.22, 215.18), tgt: G4(-862.6, -49.38, 216.4), lens: 26 }) },
+    // 往后退 0.6 米（再退就进北墙；往西退它的身子就挡在他前面）、焦距 32 → 24：原来它背光的头占画右一半多，他的眼珠读不出（看片丙 M8）。
+    // 看点再往画左让 0.3 米：它的身子还占画右四成半（看片丙复看 M-5）；再让多了他就贴到它胳膊上（它弯腰凑在他身边 1.5 米）
+    { name: '咬牙', t0: 0, t1: PULL0, cam: dollyShot(0, PULL0, { pos: G4(-864.6, -49.21, 215.13), tgt: G4(-862.44, -49.38, 216.15), lens: 24 }, { pos: G4(-864.5, -49.22, 215.18), tgt: G4(-862.44, -49.38, 216.15), lens: 26 }) },
     // 转头：黄叛身后东边稍高处，弓弦一响它一激灵、头扭过来对着那张弓（正对镜头）
     { name: '转头', t0: PULL0, t1: REL, cam: dollyShot(PULL0, REL, { pos: G4(-859.5, -48.3, 216.85), tgt: G4(-862.9, -48.75, 217.05), lens: 22 }, { pos: G4(-859.65, -48.3, 216.85), tgt: G4(-863.0, -48.7, 217.05), lens: 23 }) },
     // 弹：李樱南侧近景，箭从画右飞来，他拔刀横着一弹
@@ -267,7 +273,8 @@ export const beat: Beat = {
     { name: '中', t0: impactA - 0.02, t1: ROAR0 + 0.25, cam: dollyShot(impactA - 0.02, ROAR0 + 0.25, { pos: add3(W, add3(scale3(toLi, 4.4), add3(scale3(sideW, 1.4), [0, 0, 1.25]))), tgt: add3(W, [0, 0, 1.9]), lens: 21 }, { pos: add3(W, add3(scale3(toLi, 4.6), add3(scale3(sideW, 1.5), [0, 0, 1.2]))), tgt: add3(W, [0, 0, 2.05]), lens: 21 }) },
     // 吼：两人南边侧面（北墙当背景），它在画左冲画右的黄叛吼，冲击从嘴里推出来，他被吹得往后仰（他已经贴着墙往东挪开了一点）
     { name: '吼', t0: ROAR0 + 0.25, t1: roarPushA + 0.9, cam: dollyShot(ROAR0 + 0.25, roarPushA + 0.9, { pos: G4(-861.6, -49.4, 222.2), tgt: G4(-862.5, -48.9, 216.9), lens: 18 }, { pos: G4(-861.65, -49.45, 222), tgt: G4(-862.4, -49.0, 216.9), lens: 19 }) },
-    // 黄叛：他南边 2.5 米、焦距 22，被吼得往后仰、扭脸、抬弓挡着，脸都白了（原来 1.5 米、焦距 28，只拍到兜帽和弓，看片丙 M8）
-    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.9, -49.3, 217.95), tgt: G4(-861.2, -49.55, 215.6), lens: 22 }, { pos: G4(-861.9, -49.32, 217.85), tgt: G4(-861.2, -49.57, 215.6), lens: 23 }) },
+    // 黄叛：他南边 2.3 米、齐胸高平着看、焦距 24，被吼得往后仰、扭脸、抬弓挡着，脸都白了（原来 1.5 米、焦距 28，只拍到兜帽和弓，看片丙 M8）。
+    // 原来机位在他西南、贴着它（离它 1.8 米），它的胳膊、头、触须占画左一半，他只露背侧：往东挪 0.65 米、压低 0.45 米，它只剩画左边上一条（看片丙复看 M-4）
+    { name: '黄叛', t0: roarPushA + 0.9, t1: 99, cam: dollyShot(roarPushA + 0.9, endA, { pos: G4(-861.25, -49.75, 217.85), tgt: G4(-861.1, -49.75, 215.6), lens: 24 }, { pos: G4(-861.25, -49.77, 217.75), tgt: G4(-861.1, -49.77, 215.6), lens: 25 }) },
   ],
 };

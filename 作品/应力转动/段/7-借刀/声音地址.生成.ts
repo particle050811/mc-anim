@@ -11,7 +11,7 @@ import sound5 from "asset:音效/entity.warden.emerge";
 import sound6 from "asset:音效/entity.warden.heartbeat.1";
 import sound7 from "asset:音效/entity.warden.heartbeat.2";
 import sound8 from "asset:音效/entity.warden.heartbeat.4";
-import sound9 from "asset:音效/entity.warden.hurt.2";
+import sound9 from "asset:音效/entity.warden.hurt.4";
 import sound10 from "asset:音效/entity.warden.roar.1";
 import sound11 from "asset:音效/entity.warden.tendril_clicks.1";
 import sound12 from "asset:音效/entity.warden.tendril_clicks.5";
@@ -32,7 +32,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.heartbeat.1": sound6,
     "音效/entity.warden.heartbeat.2": sound7,
     "音效/entity.warden.heartbeat.4": sound8,
-    "音效/entity.warden.hurt.2": sound9,
+    "音效/entity.warden.hurt.4": sound9,
     "音效/entity.warden.roar.1": sound10,
     "音效/entity.warden.tendril_clicks.1": sound11,
     "音效/entity.warden.tendril_clicks.5": sound12,
