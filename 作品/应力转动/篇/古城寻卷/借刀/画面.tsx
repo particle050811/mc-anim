@@ -189,7 +189,7 @@ const Poofs: React.FC<{ t: number }> = ({ t }) => {
 // 传送石：按住 32 刻里手边、身边的粒子，按满那一刻脚下那一格放 128 个 portal（库/物品/传送石.tsx）。按故事刻放，前后 3 秒里的才算
 const allWarpSpawns = allWarps.flatMap((w) => {
   const t0 = w.story * 20;
-  return [...warpStoneUseParticles(() => w.feet, w.look, t0, w.seed, WARP.holdTicks, { aura: w.aura }), ...teleportParticles(w.feet, t0 + WARP.holdTicks, w.seed + 1)];
+  return [...warpStoneUseParticles(() => w.feet, w.look, t0, w.seed, WARP.holdTicks, { show: w.useParticles }), ...teleportParticles(w.feet, t0 + WARP.holdTicks, w.seed + 1)];
 });
 const WarpParticles: React.FC<{ t: number }> = ({ t }) => {
   const spawns = allWarpSpawns.filter((p) => p.刻 / 20 <= t && t < p.刻 / 20 + 3);

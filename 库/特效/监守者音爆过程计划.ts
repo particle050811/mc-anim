@@ -49,6 +49,9 @@ export type SonicBoomFxOptions = {
   dustColor?: Rgb;
   /** 动态光亮度倍数，默认 1 */
   light?: number;
+  /** 蓄力时往胸口收的东西从多远起的倍数，默认 1：能量线 4～8 格、吸起来的碎块串 3.3～5.5 格、吸进来的尘 5.5 格。
+   *  有人站在它跟前、镜头从人背后拍时调小，这些就不从人身上、镜头跟前扫过去 */
+  chargeRadius?: number;
 };
 
 /** 一条往胸口收的能量线：出生、收进去用几秒、从胸口往外的方向（单位）、起始离胸口多远、转几圈、宽 */
@@ -163,9 +166,9 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     if (birth < o.chargeStartSec) continue;
     const a = ir() * Math.PI * 2, z = lerp(-0.6, 0.8, ir());
     const h = Math.sqrt(1 - z * z);
-    inflow.push(new InflowLine(birth, dur, [h * Math.cos(a), h * Math.sin(a), z], (4 + 4 * ir()) * scale, (ir() < 0.5 ? -1 : 1) * (0.8 + 0.6 * ir()), (0.05 + 0.04 * ir()) * scale));
+    inflow.push(new InflowLine(birth, dur, [h * Math.cos(a), h * Math.sin(a), z], (4 + 4 * ir()) * scale * (o.chargeRadius ?? 1), (ir() < 0.5 ? -1 : 1) * (0.8 + 0.6 * ir()), (0.05 + 0.04 * ir()) * scale));
   }
-  const puffs: Puff[] = [...suctionDust({ sec0: o.chargeStartSec + 0.1, sec1: fireSec - 0.3, to: o.origin, radius: 5.5 * scale, ground, count: Math.round(40 * scale), color: dustColor, seed: seed * 3 + 1 })];
+  const puffs: Puff[] = [...suctionDust({ sec0: o.chargeStartSec + 0.1, sec1: fireSec - 0.3, to: o.origin, radius: 5.5 * scale * (o.chargeRadius ?? 1), ground, count: Math.round(40 * scale), color: dustColor, seed: seed * 3 + 1 })];
   // 地上的细碎往上飘（到出手那一刻），出手那一刻从胸口往外崩开
   const br = mulberry32(seed * 977 + 13);
   const bits = Math.round(70 * scale);
@@ -207,7 +210,7 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
   }
   // 蓄力：地上的碎块成串地被吸起来卷进胸口（不碎格，贴图取脚下那格）
   // 五串、每串四十来块走同一条螺旋；四成拖一截贴着弯路的青色亮线，前后的线连成一条亮带，方块是带子上的黑珠子（幽匿块、深板岩是黑的，光有方块在黑地上看不出成串）
-  breakEvents.push({ kind: 'suck', sec0: o.chargeStartSec + 0.15, sec1: fireSec - 0.04, to: o.origin, radius: 5.5 * scale, ground, count: Math.round(200 * scale), streams: 5, size: [0.14, 0.36], swirl: 1.1, trails: { count: Math.round(80 * scale), dur: 1.1, color: [0.55, 0.95, 1], width: 0.03, len: 0.14, fall: 0.3 }, seed: seed * 7 + 17 });
+  breakEvents.push({ kind: 'suck', sec0: o.chargeStartSec + 0.15, sec1: fireSec - 0.04, to: o.origin, radius: 5.5 * scale * (o.chargeRadius ?? 1), ground, count: Math.round(200 * scale), streams: 5, size: [0.14, 0.36], swirl: 1.1, trails: { count: Math.round(80 * scale), dur: 1.1, color: [0.55, 0.95, 1], width: 0.03, len: 0.14, fall: 0.3 }, seed: seed * 7 + 17 });
   // 出手、打中的放射光芒：出手的贴着出手方向的垂直面散开，打中的四面八方
   const rr = mulberry32(seed * 811 + 3);
   const [pu, pw] = planeAxes(dir);
