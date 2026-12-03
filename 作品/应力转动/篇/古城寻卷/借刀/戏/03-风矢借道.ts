@@ -248,8 +248,9 @@ const shot = {
   // 撞墙另给一镜：原来「冲」一直跟到墙根，机位停在墙根台阶前，他转向墙那几帧擦着镜头过、半屏糊块（看片甲 轻 441–444）
   crash: [7.05, wallHit.t + WALL_OUT],
   // 墙内拉近到 2.6 米、给到 0.31 秒（原来 10 帧、6 米外只看到一圈灰环，看片甲 #11）
-  wall: [wallHit.t + WALL_OUT, shriekT + 0.14],
-  shriek: [shriekT + 0.14, 99],
+  // 墙内切在他跃出画那一刻（再晚 6 帧画里只剩尖啸体，体检报主体出画）
+  wall: [wallHit.t + WALL_OUT, shriekT + 0.04],
+  shriek: [shriekT + 0.04, 99],
 } as const;
 
 export const beat: Beat = {
@@ -316,9 +317,12 @@ export const beat: Beat = {
     { name: '起跳', t0: shot.takeoff[0], t1: shot.takeoff[1], cam: (t) => ({ pos: G4(-721.3, -32.45, 239.4), tgt: lerpV(G4(-719.9, -32.6, 235.4), chestOf(hpAt(t), 0.8), 0.6 * smoothstep01(win(t, hpTimes.jump, hpTimes.jump + 0.3))) as V3, lens: 20 }) },
     // 跳广场：广场北墙头上 7 米高往下看，黄叛扛着弓从门框那边越过走廊墙飞下来，砸在右下 7 米外（地砖碎一圈、尘浪），刘心忠在左下火箭跳落进广场；
     //   原来在广场西边贴地，刘心忠正落在机位和黄叛落点中间，落地被他挡住、只看到一团白闪（看片甲 #11）
+    //   落地起跑以后镜头跟着他往西摇（原来看点定在落点，他一跑就出画，后 0.17 秒画里只剩碎块）
     { name: '跳广场', t0: shot.dive[0], t1: shot.dive[1], cam: (t) => {
       const land = smoothstep01(win(t, hpTimes.plazaLand - 0.25, hpTimes.plazaLand + 0.1));
-      return { pos: G4(-710.0, -43.0, 209.6), tgt: lerpV(chestOf(hpAt(Math.min(t, hpTimes.plazaLand)), 0.9), G4(-707.6, -49.4, 212.0), land) as V3, lens: 18 };
+      const run = smoothstep01(win(t, hpTimes.runStart - 0.05, hpTimes.runStart + 0.25));
+      const tgt = lerpV(lerpV(chestOf(hpAt(Math.min(t, hpTimes.plazaLand)), 0.9), G4(-707.6, -49.4, 212.0), land), chestOf(hpAt(t), 0.9), run) as V3;
+      return { pos: G4(-710.0, -43.0, 209.6), tgt, lens: 18 };
     } },
     // 冲：贴着他北边跟（广场只有 z 210～215 六格宽），刘心忠在后面一弧一弧火箭跳；跟到离西墙十来米（转向墙以前）就切「撞墙」
     { name: '冲', t0: shot.run[0], t1: shot.run[1], cam: (t) => {
