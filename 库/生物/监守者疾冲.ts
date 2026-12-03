@@ -66,12 +66,12 @@ export const mirrorLayer = (layer: WardenLayer): WardenLayer => {
   return out as WardenLayer;
 };
 
-/** 肩撞（右肩在前）：弓 42°、身子往左拧 36° 让右肩冲前、头扭回来盯前面、右臂收在胸前（世界里往前下 45°）、左臂往后甩（往后 50°），触须往后贴 */
+/** 肩撞（右肩在前）：弓 50°、身子往左拧 46° 让右肩冲前、右肩压低 14°，头扭回来盯前面，右臂收在胸前（世界里往前下 42°）、左臂往后甩（往后 50°），触须往后贴 */
 export const SHOULDER_RAM: WardenLayer = {
-  body: { rot: [42, -36, -6] },
-  head: { rot: [-30, 30, 4] },
-  right_arm: { rot: [-88, -14, -26] },
-  left_arm: { rot: [8, 0, -22] },
+  body: { rot: [50, -46, -14] },
+  head: { rot: [-40, 38, 10] },
+  right_arm: { rot: [-92, -18, -30] },
+  left_arm: { rot: [0, 0, -24] },
   right_tendril: { rot: [6, 34, 2] },
   left_tendril: { rot: [6, -34, -2] },
 };
@@ -351,8 +351,9 @@ export const wardenSprint = (o: SprintOptions): WardenMove => {
       nod += 6 * k * pulse(t - tc - 0.018, 0.028, 0.085);
       flick += 20 * k * pulse(t - tc, 0.015, 0.06);
     }
+    // 撞上东西：上身往前一磕、头往后甩、两臂甩开，0.1 秒的时间常数回来
     let jolt = 0;
-    for (const b of bumps) jolt += b.force * pulse(t - b.sec, 0.018, 0.1);
+    for (const b of bumps) jolt += 1.6 * b.force * pulse(t - b.sec, 0.016, 0.1);
     const skidK = skid ? smoothstep01((t - skid.t) / 0.12) * (1 - smoothstep01((t - tSkidEnd - 0.1) / 0.45)) : 0;
     const settle = skid ? smoothstep01((t - tSkidEnd) / 0.5) : 0;
     const kRun = kv * (1 - settle);
