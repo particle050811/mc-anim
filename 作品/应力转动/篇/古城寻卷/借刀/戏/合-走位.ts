@@ -16,7 +16,7 @@ export const BREACH_Z = 221.5;
 /** 拱墙（底下两格高的基座 x −915～−909、上面柱子，顶上走道 x −916～−908）：监守者身子前沿碰上基座东面、钻出走道西面时的脚底 x */
 export const BREACH_EAST_X = -907.5;
 export const BREACH_WEST_X = -916.2;
-/** 监守者冲撞时前栽 20 多度，头的前沿比脚底中心靠前 2.05 格（碰撞体检表照原版模型量的）：墙从头碰上那一刻碎 */
+/** 疾冲时身子最前那一点（甩到前面的胳膊、头）比根靠前 1.3～2.3 格，压肩撞墙时 1.4（监守者骨架.ts 的 wardenBounds 含姿势层量的）：取 2.05，碎得早一两帧、不会穿 */
 export const WARDEN_HEAD_REACH = 2.05;
 /** 监守者撞穿拱墙：照 开路.ts 的 chargeBreaks（前沿碰上那一刻碎），两个胶囊：
  *  拱墙是两格高的灰羊毛基座 + 三根柱子 + 头顶 y −46 的走道。胶囊边缘按格抖半格（BreakDef 改不了），两只胳膊甩出去离中线一格多、手垂到脚底上 0.75，
@@ -43,10 +43,10 @@ export const clashLi = G4(-922.6, -51, BREACH_Z);
 export const clashPoint = G4(-921.5, -49.55, BREACH_Z + 0.35);
 /** 滑退六米停在这里 */
 export const slideStop = G4(-928.6, -51, BREACH_Z);
-/** 翻过它落在它身后（东边，离拱墙西面的走道还有 2.9 格） */
-export const behindLand = G4(-918.9, -51, BREACH_Z - 0.15);
+/** 翻过它落在它身后（东边，离拱墙西面的走道还有 2.4 格；离它 2.5 米：次元斩那一团罩不到他） */
+export const behindLand = G4(-918.4, -51, BREACH_Z - 0.15);
 /** 他退一步站定（7-交手 尾、7-假死 音爆打过去的地方） */
-export const liStand = G4(-917.7, -51, BREACH_Z - 0.2);
+export const liStand = G4(-917.2, -51, BREACH_Z - 0.2);
 
 // ---------- 北墙走道 ----------
 /** 走道南沿那一排（z 214 一整排没有砖垛；z 213 隔一格一个垛） */

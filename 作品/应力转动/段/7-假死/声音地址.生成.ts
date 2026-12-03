@@ -21,8 +21,8 @@ import sound15 from "asset:音效/entity.warden.heartbeat.1";
 import sound16 from "asset:音效/entity.warden.heartbeat.2";
 import sound17 from "asset:音效/entity.warden.heartbeat.3";
 import sound18 from "asset:音效/entity.warden.heartbeat.4";
-import sound19 from "asset:音效/entity.warden.hurt.1";
-import sound20 from "asset:音效/entity.warden.roar.2";
+import sound19 from "asset:音效/entity.warden.hurt.2";
+import sound20 from "asset:音效/entity.warden.roar.4";
 import sound21 from "asset:音效/entity.warden.sonic_boom.4";
 import sound22 from "asset:音效/entity.warden.sonic_charge.4";
 import sound23 from "asset:音效/entity.warden.step.4";
@@ -52,8 +52,8 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.heartbeat.2": sound16,
     "音效/entity.warden.heartbeat.3": sound17,
     "音效/entity.warden.heartbeat.4": sound18,
-    "音效/entity.warden.hurt.1": sound19,
-    "音效/entity.warden.roar.2": sound20,
+    "音效/entity.warden.hurt.2": sound19,
+    "音效/entity.warden.roar.4": sound20,
     "音效/entity.warden.sonic_boom.4": sound21,
     "音效/entity.warden.sonic_charge.4": sound22,
     "音效/entity.warden.step.4": sound23,
