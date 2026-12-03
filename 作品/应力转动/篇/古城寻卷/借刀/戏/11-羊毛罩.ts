@@ -2,18 +2,21 @@
 //   站在羊毛上两手连放，在箱子和西墙里那几只感测体中间码一面 5×4 的羊毛墙（x −955，z 228～232，y −50～−47）。这面墙照第二版逐格量过的挡法：
 //   原版 VibrationSystem.isOccluded 两头取方块中心、六个偏移的射线全穿过羊毛才算挡住，箱子到西墙三只感测体 (−956, −47, 229)、(−956, −47, 230)、(−956, −48, 231)
 //   和墙外 (−957, −50, 233) 那一只都挡住了（放羊毛本身不出振动）。墙码好他才从羊毛上下来（这时候脚步声也传不过去），蹲到箱子前开箱：古卷 · 保护，
-//   拿出来收进怀里。嘴角一松，头顶一声尖啸的破空声（7-交手 刘心忠那一炮），他抬头。没有台词。段尾站位照 交接.ts handoffB3。纯函数。
+//   拿出来收进怀里。嘴角一松，头顶一声尖啸的破空声（7-交手 刘心忠那一炮），他抬头。没有台词。
+//   画面外：两个追兵蹲在北墙顶南沿看墙下的它，它站在音爆出手的地方听墙顶的动静（都接 7-碎盾 段尾不动）。段尾四人站位照 交接.ts handoffB3。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
+import { wardenChain, wardenStand, type WardenMove } from '@库/生物/监守者动作.ts';
 import { landPoseSec, lootPose, mixPose } from '../../古城戏台/古城戏.ts';
-import { arcMoveTimed, holdAt, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
-import { endFix, gaitTable, kneelSafe, runningPose, runSample, sprint } from './转-共用.ts';
-import type { Beat, BlockPos, LiYingState } from './类型.ts';
+import * as b10 from './10-碎盾.ts';
+import { endB3, gaitTable, kneelSafe, runningPose, runSample, sprint, wardenFrameState } from './转-共用.ts';
+import type { Beat, BlockPos, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-羊毛罩';
 const SEC = 6;
@@ -24,7 +27,7 @@ const PAD = feetOnWool(padWool);
 /** 挡振动的羊毛墙：西边 x −955，z 228～232、y −50～−47（先下后上、由北往南码） */
 export const wallWool: BlockPos[] = [];
 for (let y = -50; y <= -47; y++) for (let z = 228; z <= 232; z++) wallWool.push([-955, y, z]);
-const STAND = endFix.li; // 箱子南边那格的地面（handoffB3）
+const STAND = endB3.li; // 箱子南边那格的地面（handoffB3）
 
 export const times = {
   run0: 0,
@@ -46,7 +49,7 @@ export const times = {
 };
 const wallDone = times.wall0 + times.wallStep * (wallWool.length - 1);
 // 从缺口冲下来，翻过东北角落进屋（东北角墙顶 −47，跳的最高点要过 −46）
-const run = sprint([G4(-948.5, -51, 219.6), G4(-948.5, -51, 222.4), G4(-948.6, -51, 224.4)], -0.25, 34, 0.05, 0.06);
+const run = sprint([G4(-948.5, -51, 219.6), G4(-948.5, -51, 222.4), G4(-948.6, -51, 224.4)], 0, 34, 0.05, 0.06);
 const runS = runSample(run.at, gaitTable(run.at, run.t0, run.t1));
 const hopFrom = G4(-948.6, -51, 224.4);
 const hop = arcMoveTimed(hopFrom, PAD, times.hop, times.land, 3.3);
@@ -121,17 +124,45 @@ export const liYingAt = (a: number): LiYingState => {
   return { pose: { ...pose, headPitch: lerp(pose.headPitch ?? 0, 56, look), headYaw: -12 * look, pitch: (pose.pitch ?? 0) + 6 * look }, blade: sheathed };
 };
 
-const hidden = { pose: placePose(poses.rest, G4(-864.5, -45, 214.4)), hidden: true };
+// 画面外的三个：接 7-碎盾 段尾。它听完墙顶的动静，顺着墙根往西慢慢走到交接点（7-碎盾 段尾在交接点东边 1.4 格，见那边），转回去面朝北墙站着、
+// 头偏向墙顶上那两人（面朝他们时左臂扫进西北那块墙基 (−868, −51, 214)）；按 7-碎盾 的钟往下走，待机、心跳接得上。两人蹲在墙顶不动
+const b10End = b10.endA;
+const topMid = lerpV(endB3.hp, endB3.liu, 0.5) as V3;
+/** 原版走路（walkCycle）慢慢挪过去，朝着走的方向 */
+const walkTo = (from: WardenMove['end'], to: V3, startSec: number, speed: number): WardenMove => {
+  const T = Math.hypot(to[0] - from.p[0], to[1] - from.p[1]) / speed;
+  const entityYaw = yawFromTo(from.p, to) + 180;
+  return {
+    name: '走',
+    t0: startSec,
+    t1: startSec + T,
+    at: (x) => {
+      const s = Math.min(T, Math.max(0, x - startSec));
+      return { p: lerpV(from.p, to, s / T) as V3, entityYaw, props: { sec: x, walkCycle: { legPhase: 4.5 * s, amplitude: 0.6 } } };
+    },
+    events: [],
+    keys: [],
+    end: { p: to, entityYaw },
+  };
+};
+const walk = walkTo(b10.wardenMove.end, endB3.warden, b10.wardenMove.t1 + 0.1, 1.2);
+const settleAt = wardenStand({ p: endB3.warden, entityYaw: b10.wardenMove.end.entityYaw, t0: walk.t1 + 0.2, t1: b10End + SEC, lookAt: topMid });
+const wardenTail = wardenChain([b10.wardenMove, walk, settleAt], 0.5);
+export const wardenAt = (a: number): WardenState => wardenFrameState(wardenTail, b10End + a, 10);
+export const huangPanAt = (_a: number): HuangPanState => b10.huangPanAt(b10End);
+export const liuAt = (_a: number): LiuState => b10.liuAt(b10End);
+export const endA = SEC;
 export const beat: Beat = {
   key,
   liYing: liYingAt,
-  huangPan: () => hidden,
-  liuXinzhong: () => hidden,
+  huangPan: huangPanAt,
+  liuXinzhong: liuAt,
+  warden: wardenAt,
   wool: [{ t: times.land - 0.16, cell: padWool }, ...wallWool.map((cell, i) => ({ t: times.wall0 + i * times.wallStep, cell }))],
   chests: [{ chestId, open: times.open, close: times.close }],
   shots: [
     // 落：屋外西北高处（北墙南边、小屋西北角上头）俯看，他从墙缺口冲下来翻过小屋东北角，脚下甩一块羊毛落下（屋子没顶）
-    { name: '落', t0: 0, t1: times.wall0, cam: dollyShot(0, times.wall0, { pos: G4(-954.5, -43.5, 223.5), tgt: G4(-950.2, -47.6, 226.0), lens: 15 }, { pos: G4(-954.6, -43.4, 223.4), tgt: G4(-950.6, -48.2, 226.6), lens: 15 }) },
+    { name: '落', t0: 0, t1: times.wall0, cam: (a) => ({ pos: G4(-954.4, -44.0, 223.7), tgt: lerpV(add3(move.at(Math.min(a, times.land)), [0, 0, 0.9]), G4(-951.6, -48.4, 229.6), smoothstep01(win(a, times.land - 0.1, times.wall0))) as V3, lens: 20 }) },
     // 围：他身后头顶斜俯，一块块羊毛沿西墙噗噗码起来，他两手轮流甩
     { name: '围', t0: times.wall0, t1: times.stepDown, cam: dollyShot(times.wall0, times.stepDown, { pos: G4(-950.4, -45.4, 232.6), tgt: G4(-953.8, -48.6, 229.9), lens: 22 }, { pos: G4(-950.6, -45.6, 232.4), tgt: G4(-953.7, -48.5, 229.8), lens: 23 }) },
     // 开：北墙头上往下看，他蹲在箱子前开箱：古卷 · 保护，拿出来收进怀里

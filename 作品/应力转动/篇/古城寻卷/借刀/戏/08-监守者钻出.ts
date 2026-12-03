@@ -208,7 +208,7 @@ export const beat: Beat = {
     // 钻：贴地，两个追兵的腿一左一右框着中间那块地，手、触须、头一点点拱出来（接：监守者：钻出时触须一闪一闪的光、胸口心跳光照亮碎屑）
     { name: '钻', t0: 0, t1: CUT, cam: dollyShot(0, CUT, { pos: add3(W, add3(scale3(se, 3.9), [0, 0, 0.42])), tgt: add3(W, [0, 0, 0.55]), lens: 17 }, { pos: add3(W, add3(scale3(se, 3.4), [0, 0, 0.36])), tgt: add3(W, [0, 0, 1.15]), lens: 18 }) },
     // 站起：正南贴地大广角仰拍，它撑着地站起来，刘心忠在左前景、黄叛在右后，它比两人高出一截（接：监守者：站直时抖掉身上的幽匿碎屑）
-    { name: '站起', t0: CUT, t1: STAND, cam: dollyShot(CUT, STAND, { pos: G4(-864.6, -50.72, 221.5), tgt: add3(W, [0, 0, 1.4]), lens: 15 }, { pos: G4(-864.7, -50.78, 221.7), tgt: add3(W, [0, 0, 2.3]), lens: 15 }) },
+    { name: '站起', t0: CUT, t1: STAND, cam: dollyShot(CUT, STAND, { pos: G4(-864.6, -50.72, 222.5), tgt: add3(W, [0, 0, 1.4]), lens: 15 }, { pos: G4(-864.7, -50.78, 222.7), tgt: add3(W, [0, 0, 2.3]), lens: 15 }) },
     // 僵 1：黄叛左前方近景，弓在手里抖，眼睛往上盯着它的头
     { name: '黄叛', t0: STAND, t1: 4.02, cam: dollyShot(STAND, 4.02, { pos: add3(head(HP, 1.55), add3(scale3(hpFwd, 1.25), scale3(hpRight, -0.75))), tgt: head(HP, 1.6), lens: 30 }, { pos: add3(head(HP, 1.55), add3(scale3(hpFwd, 1.15), scale3(hpRight, -0.72))), tgt: head(HP, 1.62), lens: 32 }) },
     // 僵 2：刘心忠右前方近景，杖头在抖

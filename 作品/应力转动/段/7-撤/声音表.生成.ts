@@ -490,12 +490,6 @@ const soundTable: SoundTable = {
       "loudness": -21.7,
       "sha": "6fff5dbd6bb8"
     },
-    "音效/entity.warden.angry.3": {
-      "duration": 4.18,
-      "peakDb": -8.7,
-      "loudness": -23.5,
-      "sha": "7ebe5843d859"
-    },
     "音效/entity.warden.heartbeat.1": {
       "duration": 1.26225,
       "peakDb": -1.2,
@@ -579,6 +573,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.9,
       "loudness": -13.7,
       "sha": "8d235cd7ac4c"
+    },
+    "音效/entity.warden.step.1": {
+      "duration": 1.414875,
+      "peakDb": -7.3,
+      "loudness": -29.8,
+      "sha": "08ce7a4aca9b"
     },
     "音效/entity.warden.step.2": {
       "duration": 1.069875,

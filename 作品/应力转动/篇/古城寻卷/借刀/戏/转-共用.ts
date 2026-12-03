@@ -1,7 +1,5 @@
 // 转组（7-监守者钻出、7-借刀、7-碎盾、7-羊毛罩）共用的站位和小工具：交接点（交接.ts）换成本组的名字、监守者身上的点（钉箭、算头的位置）、
 // 按速度积步频的跑步姿势、过几个点的疾跑。纯函数。
-// 交接.ts 的 handoffB3 有两处脚踩进方块（刘心忠在垛口 (−865, −45, 213) 里、监守者在台阶 (−868, −51, 214) 里，交接点是拿 z 少 1 的旧站位换的），
-// 本组段尾改用往南挪开的 endFix，交卷里写给主 Agent 改交接.ts。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { runCadence } from '@库/角色/跑步.ts';
@@ -12,7 +10,7 @@ import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { MoveSeg } from '../动作/关键帧.ts';
 import { add3, dist3, lerpV, norm3, scale3, sub3, yawFromTo } from '../动作/关键帧.ts';
 import { handoffB2, handoffB3 } from './交接.ts';
-import type { BlockPos, EnvDef, WardenAnims, WardenState } from './类型.ts';
+import type { EnvDef, WardenAnims, WardenState } from './类型.ts';
 import { sampleChannel, type AnimKeyframe } from '@engine/anim/关键帧动画.ts';
 import type { WardenMove, WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { sumLayers, wardenDirOn, wardenPartMatrices, wardenPointOn, type WardenLayer } from '@库/生物/监守者骨架.ts';
@@ -23,16 +21,14 @@ export const startB2 = {
   hp: handoffB2.huangPan,
   liu: handoffB2.liuXinzhong,
   li: handoffB2.liYing,
-  liWool: [-876, -51, 212] as BlockPos,
   warden: handoffB2.wardenEmerge,
   emergeStory: handoffB2.fourthShriekStory + 4.5,
 };
-/** 7-碎盾 段尾：两人在北墙顶南沿，监守者在墙下。黄叛照 handoffB3；刘心忠、监守者照 handoffB3 会踩进方块，往南挪到空格（见文件头）；
- *  监守者再往南 0.5：站在 z 215.9 时手臂会扫进墙根那两格台阶 (−868～−867, −51, 214) */
-export const endFix = {
+/** 7-羊毛罩 段尾（handoffB3）：两人在北墙顶南沿（7-碎盾 段尾就崩上去了）、监守者在墙下、李樱在 #240 箱子南边 */
+export const endB3 = {
   hp: handoffB3.huangPan,
-  liu: G4(-864.4, -45, 214.45),
-  warden: G4(-867.5, -51, 216.4),
+  liu: handoffB3.liuXinzhong,
+  warden: handoffB3.warden,
   li: handoffB3.liYing,
 };
 

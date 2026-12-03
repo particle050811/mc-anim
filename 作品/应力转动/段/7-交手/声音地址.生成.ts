@@ -15,13 +15,13 @@ import sound9 from "asset:音效/entity.generic.big_fall";
 import sound10 from "asset:音效/entity.lightning_bolt.thunder.1";
 import sound11 from "asset:音效/entity.player.attack.crit.2";
 import sound12 from "asset:音效/entity.warden.angry.1";
-import sound13 from "asset:音效/entity.warden.angry.3";
-import sound14 from "asset:音效/entity.warden.heartbeat.1";
-import sound15 from "asset:音效/entity.warden.heartbeat.2";
-import sound16 from "asset:音效/entity.warden.heartbeat.3";
-import sound17 from "asset:音效/entity.warden.heartbeat.4";
-import sound18 from "asset:音效/entity.warden.hurt.4";
-import sound19 from "asset:音效/entity.warden.sonic_charge.1";
+import sound13 from "asset:音效/entity.warden.heartbeat.1";
+import sound14 from "asset:音效/entity.warden.heartbeat.2";
+import sound15 from "asset:音效/entity.warden.heartbeat.3";
+import sound16 from "asset:音效/entity.warden.heartbeat.4";
+import sound17 from "asset:音效/entity.warden.hurt.4";
+import sound18 from "asset:音效/entity.warden.sonic_charge.1";
+import sound19 from "asset:音效/entity.warden.step.2";
 import sound20 from "asset:音效/entity.zombie.attack_iron_door.3";
 import sound21 from "asset:音效/epicfight.sfx.slam_light";
 import sound22 from "asset:音效/irons_spellbooks.entity.dead_king.attack_slam";
@@ -41,13 +41,13 @@ const soundUrl: SoundUrl = {
     "音效/entity.lightning_bolt.thunder.1": sound10,
     "音效/entity.player.attack.crit.2": sound11,
     "音效/entity.warden.angry.1": sound12,
-    "音效/entity.warden.angry.3": sound13,
-    "音效/entity.warden.heartbeat.1": sound14,
-    "音效/entity.warden.heartbeat.2": sound15,
-    "音效/entity.warden.heartbeat.3": sound16,
-    "音效/entity.warden.heartbeat.4": sound17,
-    "音效/entity.warden.hurt.4": sound18,
-    "音效/entity.warden.sonic_charge.1": sound19,
+    "音效/entity.warden.heartbeat.1": sound13,
+    "音效/entity.warden.heartbeat.2": sound14,
+    "音效/entity.warden.heartbeat.3": sound15,
+    "音效/entity.warden.heartbeat.4": sound16,
+    "音效/entity.warden.hurt.4": sound17,
+    "音效/entity.warden.sonic_charge.1": sound18,
+    "音效/entity.warden.step.2": sound19,
     "音效/entity.zombie.attack_iron_door.3": sound20,
     "音效/epicfight.sfx.slam_light": sound21,
     "音效/irons_spellbooks.entity.dead_king.attack_slam": sound22,
