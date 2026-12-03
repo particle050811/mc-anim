@@ -22,7 +22,7 @@ import { storyAt } from '../时钟.ts';
 import { handoffB4 } from './交接.ts';
 import * as b13 from './13-假死.ts';
 import { chargeBreaks } from '../动作/开路.ts';
-import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
+import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, leapTakeoffs, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
 import { screenTime } from './类型.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
@@ -366,6 +366,8 @@ export const beat: Beat = {
   lines: [{ id: '7-刘心忠-走', t: goA, who: '刘心忠' }],
   fx,
   hits,
+  // 起跳和落地（hits 里 land 0.6）同一档；刘心忠第三跳是炸自己过去，爆炸声扛着，不另配
+  takeoffs: [...leapTakeoffs(hpRun, 0.6), ...leapTakeoffs(liuRun, 0.6, liuRun.leaps.slice(0, 2))],
   breaks,
   env,
   shots: [

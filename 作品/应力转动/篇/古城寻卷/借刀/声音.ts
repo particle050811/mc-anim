@@ -18,6 +18,7 @@ import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKe
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
 import { times as woolTimes } from './戏/11-羊毛罩.ts';
+import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
 import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
@@ -303,6 +304,7 @@ const sampledCues = (): Cue[] => {
           if (!f || !pf || f.hidden || pf.hidden) continue;
           const vz = (f.z - pf.z) / TICK;
           const loc = figs[who as keyof typeof figs].pose.loc as V3;
+          // 只认站着起跳（ground 从站姿落到 0.5 以下）；跑着起跳跑姿 ground 本来就是 0，认不出来，由戏的 takeoffs 记（takeoffCues）
           if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story)) out.push({ story, asset: '', at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
         }
       }
@@ -378,13 +380,18 @@ const undergroundBeatCues = (emerge: number | undefined): Cue[] => {
   return out;
 };
 
-// 7-羊毛罩 末尾「嘴角一松；头顶传来一声尖啸的破空声，他抬头」（剧本）：墙头上刘心忠抡杖甩炮（下一镜 7-交手 墙头拍到杖抡完、炮出膛），
-// 比他抬头（hear）早 0.1 秒，从他头顶来；重挥空调高一点当尖啸
+// 头顶破空（剧本 7-羊毛罩 末尾「头顶传来一声尖啸的破空声，他抬头」）：三轮挪进 7-交手，刘心忠甩炮、炮从监守者头顶擦过以后切「抬头」那一镜才响，
+// 收在炸罩（原来在 7-羊毛罩 段尾，比出炮早 1.1 秒，先听后看源头、因果反了）；从他头顶东边上空来，重挥空调高一点当尖啸
 const overheadWhooshCues = (): Cue[] => {
-  const story = storyOf('7-羊毛罩', woolTimes.hear - 0.1);
-  const loc = beats['7-羊毛罩'].liYing(woolTimes.hear).pose.loc as V3;
-  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0], loc[1], loc[2] + 6], label: '头顶破空', tier: '重' }];
+  const story = storyOf('7-交手', LOOK_SHOT);
+  const loc = beats['7-交手'].liYing(LOOK_SHOT).pose.loc as V3;
+  return [{ story, asset: numbered('音效/efn.whoosh_heavy', 4, story), lufs: -17, rate: 1.25, at: [loc[0] + 3, loc[1], loc[2] + 6], label: '头顶破空', tier: '重', len: round3(storyOf('7-交手', strikeTimes.mortarHit) - story + 0.05), fade: 0.08 }];
 };
+
+// 跑着起跳（7-撤 两人沿墙顶跑跳）：戏的 takeoffs 记的，抽姿势认不出来（见 sampledCues）。7-交手 那几跳不记：黄叛的跑跳姿势起跳那一刻有一刻 ground 1，
+// 抽样认得出、已经有声；刘心忠和他差 0.06 秒，并成一声；前两跳在「抬头」那一镜里（镜头在罩里、他们在 40 多米外），再加会把头顶破空盖住
+const takeoffCues = (): Cue[] =>
+  segmentPlan.flatMap((seg) => (beats[seg.key as SegKey].takeoffs ?? []).map((k): Cue => ({ story: storyOf(seg.key as SegKey, k.t), asset: '', at: k.at, label: '起跳', tier: '重', takeoff: k.strength })));
 
 // ---------- 黄叛弓前的鼓风机（风矢） ----------
 // 风扇起转到放箭、箭飞那一截原来一声都没有，只有放箭那一声弓响（听音 12-03：片 19～22.5 秒）。机械动力的风扇没有专属运转声，照它的声景转着的方块放
@@ -505,7 +512,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...fanCues(), ...detailCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...fanCues(), ...detailCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };
