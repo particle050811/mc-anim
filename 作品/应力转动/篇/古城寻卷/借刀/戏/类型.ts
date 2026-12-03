@@ -91,11 +91,12 @@ export type HitStop = { t: number; hold: number };
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
 type BreakLook = {
   maxDebris?: number;
-  /** 小碎渣几块、碎块初速度（格/秒）、大碎块落地多快再碎成渣，同 库/特效/方块崩碎计划.ts 的 chips、push、spread、lift、shatter；不给照各形状默认。
-   *  碎渣糊住主体的那一下给小一点（7-碎盾 肩撞断墙） */
+  /** 小碎渣几块、碎块初速度（格/秒）、大碎块落地多快再碎成渣、原版破坏粒子最多几颗，同 库/特效/方块崩碎计划.ts 的 chips、push、spread、lift、shatter、maxParticles；
+   *  不给照各形状默认。碎渣、破坏粒子糊住主体的那一下给小一点（7-碎盾 肩撞断墙、撞断亭子柱子） */
   chips?: number;
   fling?: { push?: number; spread?: number; lift?: number };
   shatter?: number;
+  particles?: number;
 };
 /** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
  *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
