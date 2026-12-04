@@ -4,17 +4,17 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "音效/ambient.cave.2": {
+      "duration": 6.97585,
+      "peakDb": -8.6,
+      "loudness": -23.4,
+      "sha": "86589a436ade"
+    },
     "音效/ambient.cave.5": {
       "duration": 9.2,
       "peakDb": -5.1,
       "loudness": -17.6,
       "sha": "f210f15abce8"
-    },
-    "音效/ambient.cave.6": {
-      "duration": 6.4,
-      "peakDb": -2.8,
-      "loudness": -18.9,
-      "sha": "f97030e0c8f8"
     },
     "音效/block.chest.close.3": {
       "duration": 0.623667,
