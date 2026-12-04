@@ -240,12 +240,12 @@ const zipWestChainLocal = (from: V3, to: V3, sag: number, u: number): V3 => {
   ];
 };
 
-// 黄叛滑索时间段（相对 cues.cutToPit）：
-// - Span 1 西股铁链 [16.5,172,19] → [16.5,152,15.5] (sag=0.26)：u ∈ [0.45, 0.90] → y: 163.0 → 154.0（完美避开 y=165 纸箱！）
-// - 凌空甩跃过 y=152 中继链轮与 y=148.8 纸箱
-// - Span 2 西股铁链 [16.5,152,15.5] → [16.5,132,14] (sag=0.24)：u ∈ [0.24, 0.73] → y: 147.2 → 137.4（精准卡在两箱间 10m 净空！）
-export const HUANG_ZIP_SPAN1 = { start: 0.56, end: 0.82, u0: 0.45, u1: 0.9 } as const;
-export const HUANG_ZIP_SPAN2 = { start: 1.0, end: 1.32, u0: 0.24, u1: 0.73 } as const;
+// 黄叛滑索时间段（相对 cues.cutToPit；结合链轮 28rpm 动态位移速度 2.785m/s 避开全部滑动纸箱）：
+// - Span 1 西股铁链 [16.5,172,19] → [16.5,152,15.5] (sag=0.26)：u ∈ [0.50, 0.88] → y: 162.0 → 154.4（避开 0.53s 时位于 y≈164.8 的 pkg2 与 0.85s 位于 y≈152.4 的 pkg1）
+// - 凌空向西外摆飞跃过 y=152 中继链轮与 0.98s 位于 y≈148.7 的 Span 2 pkg2
+// - Span 2 西股铁链 [16.5,152,15.5] → [16.5,132,14] (sag=0.24)：u ∈ [0.30, 0.65] → y: 146.0 → 139.0（避开 pkg2 与 1.33s 位于 y≈136.5 的 pkg1，全线零穿箱！）
+export const HUANG_ZIP_SPAN1 = { start: 0.56, end: 0.82, u0: 0.5, u1: 0.88 } as const;
+export const HUANG_ZIP_SPAN2 = { start: 1.0, end: 1.32, u0: 0.3, u1: 0.65 } as const;
 
 const span1ChainLocal = (s: number): V3 => zipWestChainLocal(ANCHORS.zipNorthPulley, ANCHORS.zipMidCanalPulley, 0.26, s);
 const span2ChainLocal = (s: number): V3 => zipWestChainLocal(ANCHORS.zipMidCanalPulley, ANCHORS.zipSouthPulley, 0.24, s);
@@ -516,17 +516,22 @@ const huangParkourAt = (t: number): Person => {
     return { pose: plantLaunchPose(town(...COPPER_LAND_LOCAL), yaw, k, '黄'), present: true };
   }
 
-  // 3. [0.28 → 0.56s] 蹬瓦爆发前跃，向西绕过 y=172 东岸立柱（x=18）与北链轮托座（x∈[16,17]），右手探出扣向 Span 1 西股铁链
+  // 3. [0.28 → 0.56s] 蹬瓦爆发前跃，先向西上方大弧绕过 y=172 悬臂立柱、北链轮托座与 0.53s 位于 y≈164.8 的悬挂纸箱，再斜切抓向 y=162.0 的 Span 1 西股铁链
   const grab1Pose = huangZipPoseOnChain(span1ChainLocal(HUANG_ZIP_SPAN1.u0), 0, 0);
   const grab1Local = sub(grab1Pose.loc, town(0, 0, 0));
   if (u < b.huangZip1Grab) {
     const k = (u - b.huangCopperLaunch) / (b.huangZip1Grab - b.huangCopperLaunch);
-    const baseArc = arcPoint(COPPER_LAND_LOCAL, grab1Local, 2.0, k);
-    // 向西偏弧 3.3m 走运河正上空净空，彻底避开 x=18 悬臂柱与 x=16..17 链轮黄铜托座
-    const pos: V3 = [baseArc[0] - 3.3 * Math.sin(k * Math.PI), baseArc[1], baseArc[2]];
+    // 用三次贝塞尔绕开东岸立柱与 x=15.78, y=164.8 的捆扎纸箱，后段从西股铁链下方（z≈15.2，头肩低于铁链 z≈17.0）伸手向上扣链，彻底零穿箱、零铁链穿脸/胸
+    const pos = cubicPoint(
+      COPPER_LAND_LOCAL,
+      [13.8, 173.2, 18.2],
+      [13.6, 163.8, 15.1],
+      grab1Local,
+      k,
+    );
     const yaw = yawAlong(COPPER_LAND_LOCAL, grab1Local);
     const leap = vaultLeapPose(town(...pos), yaw, k, '黄');
-    return { pose: k > 0.62 ? mixPose(leap, { ...grab1Pose, loc: town(...pos) }, (k - 0.62) / 0.38) : leap, present: true };
+    return { pose: k > 0.65 ? mixPose(leap, { ...grab1Pose, loc: town(...pos) }, (k - 0.65) / 0.35) : leap, present: true };
   }
 
   // 4. [0.56 → 0.82s] Create 6.0 滑索 Span 1 高速飞掠（右手精确咬死西股铁链！）
@@ -536,16 +541,20 @@ const huangParkourAt = (t: number): Person => {
     return { pose: huangZipPoseOnChain(span1ChainLocal(s), k, 2 * Math.sin(k * Math.PI)), present: true };
   }
 
-  // 5. [0.82 → 1.00s] 凌空向西外摆飞跃过 y=152 中继链轮座与 y=148.8 纸箱，再扣上 Span 2 铁链
+  // 5. [0.82 → 1.00s] 凌空向西外摆飞跃过 y=152 中继链轮座与 y≈148.7 动态纸箱，再切入 y=146.0 的 Span 2 西股铁链
   const rel1Pose = huangZipPoseOnChain(span1ChainLocal(HUANG_ZIP_SPAN1.u1), 1, 0);
   const grab2Pose = huangZipPoseOnChain(span2ChainLocal(HUANG_ZIP_SPAN2.u0), 0, 0);
   const rel1Local = sub(rel1Pose.loc, town(0, 0, 0));
   const grab2Local = sub(grab2Pose.loc, town(0, 0, 0));
   if (u < b.huangZip2Grab) {
     const k = (u - b.huangZip1Release) / (b.huangZip2Grab - b.huangZip1Release);
-    const baseArc = arcPoint(rel1Local, grab2Local, 1.45, k);
-    // 向西外摆 0.85m 绕过中继链轮外缘（x≈14.6），100% 零碰链轮与托座
-    const posLocal: V3 = [baseArc[0] - 0.85 * Math.sin(k * Math.PI), baseArc[1], baseArc[2]];
+    const posLocal = cubicPoint(
+      rel1Local,
+      [13.6, 152.2, 16.5],
+      [13.8, 147.6, 15.8],
+      grab2Local,
+      k,
+    );
     const hop = vaultLeapPose(town(...posLocal), 174, k, '黄', 8);
     if (k < 0.25) return { pose: mixPose({ ...rel1Pose, loc: town(...posLocal) }, hop, k / 0.25), present: true };
     if (k > 0.72) return { pose: mixPose(hop, { ...grab2Pose, loc: town(...posLocal) }, (k - 0.72) / 0.28), present: true };
@@ -559,14 +568,14 @@ const huangParkourAt = (t: number): Person => {
     return { pose: huangZipPoseOnChain(span2ChainLocal(s), k, -2 * Math.sin(k * Math.PI)), present: true };
   }
 
-  // 7. [1.32 → 1.74s] 爆发甩离滑索，凌空高弧飞越龙门箱形桁架上空（z > 14.5），从龙门南侧净空直踏实心铁台 gantryLaunch [4.5, 112.5, 11.2]
+  // 7. [1.32 → 1.74s] 爆发向西甩离滑索（彻底避开前方 y≈136.5 纸箱），凌空高弧飞越龙门箱形桁架上空（z > 14.5），从龙门南侧净空直踏实心铁台 gantryLaunch [4.5, 112.5, 11.2]
   const rel2Pose = huangZipPoseOnChain(span2ChainLocal(HUANG_ZIP_SPAN2.u1), 1, 0);
   const rel2Local = sub(rel2Pose.loc, town(0, 0, 0));
   if (u < b.huangGantryLand) {
     const k = (u - b.huangZip2Release) / (b.huangGantryLand - b.huangZip2Release);
     const posLocal = cubicPoint(
       rel2Local,
-      [13.2, 125.0, 18.6],
+      [11.6, 130.5, 19.2],
       [6.2, 111.6, 16.8],
       HUANG_GANTRY_LOCAL,
       k,
@@ -654,12 +663,12 @@ const liuParkourAt = (t: number): Person => {
     return { pose: plantLaunchPose(town(...WHEEL_3_LOCAL), toGantryYaw, k, '刘'), present: true };
   }
 
-  // 5. [1.20 → 1.56s] 借大水车高速切向力爆发高跃，飞越龙门箱形桁架上空后从南侧净空落上龙门南挑台西侧 [3.7, 112.7, 11.2]
+  // 5. [1.20 → 1.56s] 借大水车高速切向力爆发高跃，先略偏西避开 Span 3 悬挂纸箱，飞越龙门箱形桁架上空后从南侧净空落上龙门南挑台西侧 [3.7, 112.7, 11.2]
   if (u < b.liuGantryLand) {
     const k = (u - b.liuWheel3Launch) / (b.liuGantryLand - b.liuWheel3Launch);
     const pos = cubicPoint(
       WHEEL_3_LOCAL,
-      [13.4, 123.5, 17.8],
+      [11.4, 125.0, 17.8],
       [5.4, 111.8, 16.5],
       LIU_GANTRY_LOCAL,
       k,

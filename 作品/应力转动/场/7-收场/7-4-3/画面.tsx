@@ -4,7 +4,7 @@
 // - 室内指挥室：挂载 B6 重建的 11×8×6 GuardRoomMesh（MechTownLayer 齿轮/飞轮/翻牌屏/工厂仪表实时按秒运转 + 东侧 5×4 无缝装饰铁窗 + 可推开东门），
 //   并补上黄叛靠柱喘息同框与暖光灯笼氛围；保留 RoomLights 导出供 7-起疑 零改动复用。
 import { ThreeCanvas } from '@remotion/three';
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { AbsoluteFill, useVideoConfig } from 'remotion';
 import { LevelParams, canvasDpr } from '@engine/core/渲染级别.ts';
@@ -20,13 +20,16 @@ import { png } from '@engine/model/贴图.ts';
 import andesiteTexPng from 'asset:贴图/镜头/6-3-下坠/方块/安山岩';
 import { BorderTown } from '../../../地点/边城/边城轮廓.tsx';
 import { guardRoom, GuardRoomMesh } from '../../../地点/边城/边城室内.tsx';
+import { MechBuilder } from '../../../地点/边城/机械动力/体素.ts';
+import { MechTownLayer } from '../../../地点/边城/机械动力/渲染器.tsx';
+import type { MechScenePart } from '../../../地点/边城/机械动力/类型.ts';
 import { USE_MECH_DISTRICTS } from '../../../地点/边城/布局/街区.ts';
 import { borderTownPos } from '../../../地点/主世界/主世界116.ts';
 import { SkyDome, SunLight, SKY } from '@engine/light/天空.tsx';
 import { OverworldSky, SUN_OW } from '../../../地点/主世界/主世界光照.tsx';
 import * as fallChoreo from '../../../篇/古城寻卷/边城下坠/编排.ts';
 import * as fallTimeline from '../../../篇/古城寻卷/边城下坠/时间线.ts';
-import { AncientCity, SlabFloor, ShaftWalls } from '../../../篇/古城寻卷/边城下坠/竖井.tsx';
+import { AncientCity, SlabFloor, ShaftWalls, blockMaterial, blockPngs } from '../../../篇/古城寻卷/边城下坠/竖井.tsx';
 import { ShaftFill } from '../../../篇/古城寻卷/边城下坠/填块.tsx';
 import { BlockDebris, type FxParams } from '../../../篇/古城寻卷/边城下坠/碎块.tsx';
 import { fallTime } from '../../../篇/古城寻卷/边城追兵/编排.ts';
@@ -127,7 +130,7 @@ const PitPicture: React.FC<{ sec: number }> = ({ sec }) => {
             );
           })}
           {huang && <HuangPan pose={huang} jointed />}
-          {liu && <LiuXinzhong pose={liu} jointed />}
+          {liu && <LiuXinzhong pose={liu} jointed staffSide={sec >= pit.pitShot1End ? 22 : 0} />}
           {/* 炸出竖井与滑刹落地扬起的原版安山岩石屑（不加自制五毛烟雾特效） */}
           <BlockCrumbs center={fx.blastAt} sec={sec - fx.blastSec} tex={PIT_CRUMB_TEX} seed={7431} perTick={14} durationSec={0.45} shade={0.78} />
           <BlockCrumbs center={fx.liuLandAt} sec={sec - fx.liuLandSec} tex={PIT_CRUMB_TEX} seed={7432} perTick={10} durationSec={0.28} shade={0.75} />
@@ -195,6 +198,105 @@ const RoomOutsideTown: React.FC<{ holeRect?: number[] }> = ({ holeRect }) => {
   );
 };
 
+let northOutsidePartCache: MechScenePart | null = null;
+/**
+ * 指挥室东窗左侧透过北城门洞直望城北外侧（y ≥ 205）的轻量城外远景延伸：
+ * 衔接城门洞石砖官道、主世界平原草地基座、低缓草丘台地与林木剪影，彻底消除不挂体素世界时东窗左侧露出的白色天空盒虚空与地板断崖。
+ * 严格限定于 y ≥ 205（北城墙外侧），仅用于 7-回城报告 室内镜头，零侵城内、零影响 7-起疑 与地形裁包。
+ */
+const getNorthOutsidePart = (): MechScenePart => {
+  if (northOutsidePartCache) return northOutsidePartCache;
+  const b = new MechBuilder([-50, 160, 204, 340, 0, 18]);
+
+  // 1. 北城门外石道两侧安山岩路缘石（y ∈ [205, 336]，顺接城门洞 x ∈ [-12, 12]）
+  b.fill(-13, 205, 0, -11, 336, 1, '切制安山岩砖', 'slabBottom');
+  b.fill(11, 205, 0, 13, 336, 1, '切制安山岩砖', 'slabBottom');
+
+  // 2. 城北外侧连绵低缓草丘坡台（覆盖镜 3/5 透过东窗左侧穿过北城门洞的东北象限视线 x ∈ [-40, 155], y ∈ [206, 335]）
+  const hills: readonly [number, number, number, number, number][] = [
+    // [x0, y0, x1, y1, height]
+    [16, 212, 48, 250, 2],
+    [22, 220, 44, 244, 3],
+    [36, 232, 92, 290, 3],
+    [46, 242, 84, 280, 5],
+    [54, 252, 76, 272, 6],
+    [76, 258, 146, 330, 4],
+    [90, 272, 138, 322, 6],
+    [102, 286, 128, 312, 8],
+    [-38, 218, -14, 268, 2],
+    [-32, 228, -18, 258, 4],
+    [-20, 266, 36, 328, 3],
+    [-8, 282, 26, 318, 5],
+  ];
+  for (const [x0, y0, x1, y1, h] of hills) {
+    if (h > 1) b.fill(x0, y0, 0, x1, y1, h - 1, '泥土');
+    b.fill(x0, y0, h - 1, x1, y1, h, '草方块');
+  }
+
+  // 3. 官道外侧与远景草丘上的原生像素体素橡树林（树干 + 两层错落叶冠）
+  const trees: readonly [number, number, number, number][] = [
+    // [tx, ty, baseZ, trunkH]
+    [19, 219, 2, 5],
+    [27, 228, 3, 6],
+    [35, 222, 2, 5],
+    [43, 239, 3, 6],
+    [52, 248, 5, 6],
+    [61, 259, 6, 7],
+    [72, 246, 3, 5],
+    [82, 268, 4, 6],
+    [96, 280, 6, 7],
+    [112, 294, 8, 7],
+    [125, 284, 6, 6],
+    [29, 258, 0, 6],
+    [16, 276, 3, 6],
+    [4, 292, 5, 7],
+    [-19, 226, 2, 5],
+    [-25, 242, 4, 6],
+    [-16, 256, 2, 5],
+    [49, 275, 5, 6],
+    [68, 288, 3, 6],
+  ];
+  for (const [tx, ty, bz, th] of trees) {
+    b.fill(tx, ty, bz, tx + 1, ty + 1, bz + th, '橡木原木');
+    const cz = bz + th - 1;
+    b.fill(tx - 2, ty - 2, cz, tx + 3, ty + 3, cz + 2, '橡树叶');
+    b.fill(tx - 1, ty - 1, cz + 2, tx + 2, ty + 2, cz + 4, '橡树叶');
+  }
+
+  northOutsidePartCache = b.finish(true);
+  return northOutsidePartCache;
+};
+
+const NorthGateOutsideGround: React.FC = () => {
+  const part = useMemo(() => getNorthOutsidePart(), []);
+  const roadGeo = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(24, 340);
+    const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 24, uv.getY(i) * 340);
+    geo.translate(0, 205 + 170, 0.505);
+    return geo;
+  }, []);
+  const roadMat = useMemo(() => blockMaterial(blockPngs.平滑石头), []);
+  return (
+    <group position={borderTownPos}>
+      {/* 广袤平原草野基底（一直延伸至远景薄雾天际线，彻底消灭白色虚空底色） */}
+      <mesh position={[120, 903, 0.42]} receiveShadow>
+        <planeGeometry args={[1400, 1400]} />
+        <meshStandardMaterial color="#6e9647" roughness={0.96} emissive="#4d6d31" emissiveIntensity={0.34} />
+      </mesh>
+      {/* 远景柔和浅绿远坡带（衔接雾效天际线过渡更自然） */}
+      <mesh position={[120, 760, 4.5]} rotation={[-0.012, 0, 0]}>
+        <planeGeometry args={[1400, 520]} />
+        <meshStandardMaterial color="#648c44" roughness={0.96} emissive="#47662f" emissiveIntensity={0.3} />
+      </mesh>
+      {/* 城北门洞出口无缝石砖官道 */}
+      <mesh geometry={roadGeo} material={roadMat} receiveShadow />
+      {/* 真实像素草丘与体素林木剪影 */}
+      <MechTownLayer part={part} />
+    </group>
+  );
+};
+
 const RoomPicture: React.FC<{ sec: number }> = ({ sec }) => {
   const { width, height } = useVideoConfig();
   const cam = choreo.camAt(sec);
@@ -235,8 +337,9 @@ const RoomPicture: React.FC<{ sec: number }> = ({ sec }) => {
               { p: choreo.roomToWorld(guardRoom.candle), strength: 1.35 },
             ]}
           />
-          {/* 窗外日光机械边城（东侧 5×4 无缝大窗直望北门机械门楼、东运河 5m 大水车与风车） */}
+          {/* 窗外日光机械边城（东侧 5×4 无缝大窗直望北门机械门楼、东运河 5m 大水车、风车与北城门外远野官道） */}
           <RoomOutsideTown holeRect={crater.holeRect} />
+          <NorthGateOutsideGround />
           <SlabFloor holeRect={crater.holeRect} />
           {/* 11×8×6 机械城防指挥室（齿轮、飞轮、翻牌屏、工厂仪表与可推开东门） */}
           <group position={choreo.roomToWorld([0, 0, 0])}>

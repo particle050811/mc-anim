@@ -32,9 +32,9 @@ export const ROUGH_SHAFT_SPEC = {
   /** 井口上部锯齿塌口半径范围（格）：随方位角与深度多频扰动，非圆非方 */
   innerRadiusMin: 3.6,
   innerRadiusMax: 5.5,
-  /** 井口周围 11364 连块压斜地壳环的外半径（格，严格控制在 5.0～7.2m 内，外圈平坦承托卫兵） */
+  /** 井口周围 11364 连块压斜地壳环的外半径（格，严格控制在 4.5～7.0m 内，外圈平整街面稳妥承托围坑卫兵与 7-4-3 落点） */
   rimTiltRadiusMin: 4.5,
-  rimTiltRadiusMax: 7.2,
+  rimTiltRadiusMax: 7.0,
   /** 井口压斜翘起整格方块目标数量 */
   tiltedRimCount: 64,
   /** 地表以下标准地质分层深度（相对 dz = 0 的向下格数） */
@@ -254,39 +254,22 @@ const hash3 = (x: number, y: number, z: number, seed: number): number => {
 
 const hash2 = (x: number, y: number, seed: number): number => hash3(x, y, 0, seed);
 
-// ---------- 既有角色立足点硬约束（不改 边城追兵/ 和 7-4-3/ 编排也能 100% 实踩承托、零悬空零穿腿） ----------
-// 来源：边城追兵/编排/卫兵.ts（9 名卫兵停位）、二人.ts（刘/黄起跳）、7-4-3/坑口.ts（刘/黄落点）。
+// ---------- 既有角色立足点硬约束（第 5 轮精修：废除旧低洼坑位与高突震起台，全员稳站平整街面、彻底消除活埋与 OBB 穿模） ----------
+// 来源：边城追兵/编排/卫兵.ts（9 名卫兵外扩至 r∈[7.9,8.7] 平整街面）、7-4-3/坑口.ts（刘/黄坑北平街滑刹落点）。
 export const SHAFT_ACTOR_FOOTHOLDS = {
-  /** 编排脚底在 +0.5（z = 11.0）的位置：建震起厚石板台精确承托 */
-  heavedHalf: [
-    [-3, 6], // Guard 0 (-3.36, 5.82)
-    [6, -1], // Guard 7 (5.98, -1.05)
-    [-6, -3], // Guard 8 (-5.72, -3.30)
-    [1, 6], // 6-3-10 黄叛起跳踏脚石 (0.90, 6.20, lift=+0.5)
-  ] as readonly [number, number][],
-  /** 编排脚底在 0.0（z = 10.5）的平街面位置及卫兵清障缓冲：保持平整叠轻裂纹、绝不翻翘夹腿 */
+  /** 已废除旧坑沿 +0.5 震起石台（原 4 块台面会与邻格 11364 压斜块互穿达 11.7cm，且现已无角色站立） */
+  heavedHalf: [] as readonly [number, number][],
+  /** 编排脚底在 0.0（z = 10.5）的平街面保护区：坑北 7-4-3 滑刹落点及外圈平街卫兵站位保持平整、绝不翻翘夹腿 */
   flatClear: [
-    [3, 6], [3, 5], [2, 6], [4, 6], [4, 5], [3, 7], // Guard 1 (3.19, 5.53) 周围清障
-    [-6, 4], [-5, 4], [-6, 3], [-7, 4], [-6, 5], [-5, 5], // Guard 2 (-5.57, 3.90) 周围清障
-    [6, 4], [5, 4], [6, 3], [7, 4], [6, 5], [5, 5], // Guard 3 (6.13, 4.29) 周围清障
-    [-4, 6], [-3, 7], [-2, 6], [-4, 5], // Guard 0 (-3.36, 5.82) 周围清障
-    [7, -1], [7, 0], [7, 1], [6, 0], [6, -2], [5, -1], // Guard 5/7 周围清障
-    [-7, 1], [-7, 0], [-7, -1], [-6, 0], [-7, 2], [-6, 2], // Guard 4/6 周围清障
-    [-7, -3], [-6, -4], [-5, -3], [-7, -2], // Guard 8 (-5.72, -3.30) 周围清障
-    [0, 6], [-1, 6], [2, 6], // 6-3-10 两人冲刺起跳通道北沿
+    // 7-4-3 刘心忠、黄叛坑北平街落点与滑刹区（dx∈[-2,2], dy∈[6,8]），保证全身与长弓远离压斜块 ≥ 0.8m
+    [-2, 6], [-1, 6], [0, 6], [1, 6], [2, 6],
+    [-2, 7], [-1, 7], [0, 7], [1, 7], [2, 7],
+    [-2, 8], [-1, 8], [0, 8], [1, 8], [2, 8],
   ] as readonly [number, number][],
-  /** 编排脚底在 -0.5（z = 10.0）的石半砖剥落平台：精确只剥 dz = 0，保留 dz = -1 坚实顶面 */
-  strippedBench: [
-    [-6, 1], // Guard 4 (-6.22, 1.10)
-    [6, 1], // Guard 5 (6.32, 1.12)
-    [-1, 5], [-2, 5], [0, 5], [-1, 4], // 7-4-3 刘心忠落点 (-1.30, 4.70) 与 6-3-10 刘起跳 (-0.70, 5.00)
-    [1, 4], [2, 4], [1, 5], // 7-4-3 黄叛落点 (1.40, 4.40)
-  ] as readonly [number, number][],
-  /** 编排脚底在 -1.5（z = 9.0）的西侧一级塌方台阶：精确只挖 dz = 0, -1，保留 dz = -2 顶面 */
-  westStepBench: [
-    [-6, -1], // Guard 6 (-6.29, -1.11)
-    [-6, -2],
-  ] as readonly [number, number][],
+  /** 已废除旧 -0.5 剥落坑位（卫兵外扩至平整街面、7-4-3 移至坑北平街后不再保留强制坑位） */
+  strippedBench: [] as readonly [number, number][],
+  /** 已废除旧 -1.5 西侧塌方深坑（彻底根治 Guard 6 活埋仅露头盔角） */
+  westStepBench: [] as readonly [number, number][],
 } as const;
 
 const cellKey2 = (dx: number, dy: number) => `${dx},${dy}`;
@@ -477,16 +460,17 @@ export const roughShaftPressedImpact = (
   sec: impactSec,
   at: shaftSceneAt,
   radius: ROUGH_SHAFT_SPEC.rimTiltRadiusMax,
-  // 收紧至 rimTiltRadiusMax - 0.15（仍满足 crackRadius + 0.5 >= radius + 0.35 不丢任何压斜砖，同时彻底杜绝外圈 |x|=7/|y|=7 整排平街面重复盖章黑色小「Y」裂纹）
+  // 收紧至 rimTiltRadiusMax - 0.15（仍满足 crackRadius + 0.5 >= radius + 0.35 不丢任何压斜砖，同时彻底杜绝外圈平街面重复盖章黑色裂纹）
   crackRadius: ROUGH_SHAFT_SPEC.rimTiltRadiusMax - 0.15,
-  strength: 2.1,
+  // 适度收敛倾角与板块上限（16°~30°、2~4 格、强度 1.7），保持 11364 错落层次同时将压斜块跨簇/静态 3D OBB 互穿彻底压至 ≤ 1.6cm
+  strength: 1.7,
   clusterMode: 'slab',
-  clusterSizeRange: [2, 5],
+  clusterSizeRange: [2, 4],
   keepCenterStandable: false,
   popSec: 0.16,
   waveSpeed: 56,
-  tiltRangeDeg: [20, 42],
-  reliefScale: 1.05,
+  tiltRangeDeg: [16, 30],
+  reliefScale: 1.15,
   // 主世界明亮浅灰石砖上裂纹克制分档 [1, 5]，清晰见原版 16×16 像素凿裂纹又绝不把浅灰石砖糊成黑麻点
   crackStageRange: [1, 5],
   // 3D OBB SAT 防穿模连块地壳与锯齿台阶已具足立体层次，不再额外插半埋碎块防穿模
@@ -769,6 +753,20 @@ export const buildRoughShaftPlan = (seed = 20261204): RoughShaftPlan => {
   const rimWedges: RimWedgeSpec[] = [];
   const tiltedRim: TiltedRimSpec[] = [];
 
+  // 预先标记与暴露剥落台阶（!hasSurface && hasSub，静态占 z∈[9.0,10.0]）正交相邻的表层格：
+  // 这些格若参与 11364 压斜，内倾低角会下探至 z<10.0 并插进相邻剥落台阶（曾高达 11cm）；排除压斜并叠轻度裂纹后成为自然平沿过渡，彻底消灭刚体穿模
+  const benchAdjSet = new Set<string>();
+  for (let dy = -hw; dy <= hw; dy++) {
+    for (let dx = -hw; dx <= hw; dx++) {
+      if (voxelGrid[vIdx(dx, dy, 0)]! === 0 && voxelGrid[vIdx(dx, dy, -1)]! > 0) {
+        benchAdjSet.add(cellKey2(dx + 1, dy));
+        benchAdjSet.add(cellKey2(dx - 1, dy));
+        benchAdjSet.add(cellKey2(dx, dy + 1));
+        benchAdjSet.add(cellKey2(dx, dy - 1));
+      }
+    }
+  }
+
   for (let dy = -hw; dy <= hw; dy++) {
     for (let dx = -hw; dx <= hw; dx++) {
       const r = Math.hypot(dx, dy);
@@ -813,13 +811,14 @@ export const buildRoughShaftPlan = (seed = 20261204): RoughShaftPlan => {
         rimGridEntries.push({ dx, dy, layer: 0, state: rimStreetBlockState(dx, dy, r, seed) });
       }
 
-      // 角色平地立足格与震起石台格：排除翻翘（不绊腿），仅在紧挨翻翘石砖的约 25% 稀疏散点叠极轻裂纹（stage 1..2），保持平街面通透不盖章
-      if (FLAT_CLEAR_SET.has(k) || HEAVED_SET.has(k)) {
+      // 角色平地立足格、震起石台格与紧贴暴露剥落台阶的内沿过渡格：排除翻翘（不绊腿、不穿入剥落台阶），仅在约 25% 稀疏散点叠极轻裂纹（stage 1..2），保持平街面通透不盖章
+      const isBenchGuard = hasSurface && benchAdjSet.has(k);
+      if (FLAT_CLEAR_SET.has(k) || HEAVED_SET.has(k) || isBenchGuard) {
         rimExcludedCells.push([dx, dy]);
-        if (FLAT_CLEAR_SET.has(k) && r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax - 0.1) {
+        if ((FLAT_CLEAR_SET.has(k) || isBenchGuard) && r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax - 0.1) {
           const n = hash2(dx, dy, seed + 613);
-          if (n > 0.5) {
-            rimExtraCracks.push({ dx, dy, stage: n > 0.78 ? 2 : 1 });
+          if (n > 0.55) {
+            rimExtraCracks.push({ dx, dy, stage: n > 0.8 ? 2 : 1 });
           }
         }
       } else if (hasSurface && r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax + 0.35) {

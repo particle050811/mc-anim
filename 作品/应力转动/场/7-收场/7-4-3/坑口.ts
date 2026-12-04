@@ -8,6 +8,7 @@ import { eliteLeap, type Jump } from '../../../地点/古城4x/布局/强者.ts'
 import { flightPose, landPoseSec, mixPose, nearYaw, pivotStep, standAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import { shaftCellCenter } from '../../../篇/古城寻卷/边城下坠/编排.ts';
 import pitSurfaceTable from 'asset:数据/镜头/6-3-下坠/竖井4x.坑面';
+import { buildRoughShaftPlan, USE_ROUGH_SHAFT } from '../../../地点/边城/布局/竖井几何.ts';
 import { guardPoseAt, lastSec as lastSec6, guardPositions, type GuardPose } from '../../../篇/古城寻卷/边城追兵/编排.ts';
 import { borderTownPos } from '../../../地点/主世界/主世界116.ts';
 import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
@@ -20,13 +21,12 @@ const add = (a: readonly number[], b: readonly number[]): V3 => [a[0]! + b[0]!, 
 const yawTo = (p: readonly number[], q: readonly number[]) => Math.atan2(-(q[0]! - p[0]!), q[1]! - p[1]!) / D2R;
 const pitchTo = (p: readonly number[], q: readonly number[]) => Math.atan2(q[2]! - p[2]!, Math.hypot(q[0]! - p[0]!, q[1]! - p[1]!)) / D2R;
 const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
-const snap60 = (s: number) => Math.round(s * 60) / 60;
 
-// ---------- 室外两镜精确时间轴（全部对齐 1/60 秒，与定稿配音严丝合缝） ----------
+// ---------- 室外两镜精确时间轴（全部对齐 1/60 秒，与定稿配音严丝合缝，且确保镜 2 末句字幕加 0.4s 延尾后在切进镜 3 前自然收完） ----------
 export const pitShot1End = 2.4; // 镜 1：炸出竖井 + 翻身重落滑刹 + 卫兵惊退围拢
-export const huangLineSec = 2.55; // 7-黄叛-活不成（2.949s → 5.499s）
-export const liuLineSec = snap60(huangLineSec + huangLine.duration + 0.15); // 5.650s（5.143s → 10.793s）
-export const pitShot2End = snap60(liuLineSec + liuLine.duration + 0.15); // 10.950s
+export const huangLineSec = 2.45; // 7-黄叛-活不成（实止 2.86s → 5.31s，文件尾 5.399s）
+export const liuLineSec = 5.45; // 7-刘心忠-速报城主（实止 5.05s → 10.50s，字幕 +0.4s 延尾止于 10.900s = 654 帧 < 657 帧切点，镜 3 首帧零残留！）
+export const pitShot2End = 10.95; // 10.950s = 657 帧（保持总段长 17.350s 与镜 3–5 节奏不变）
 
 /** 坑口两句对白 cue（秒制，fps = 1 供 sentenceNod 驱动无嘴角色随字轻点） */
 export const pitLineCues: readonly LineCue[] = [
@@ -39,10 +39,12 @@ const liuTurnStartSec = liuLineSec + 2.22;
 const liuTurnEndSec = liuLineSec + 2.72;
 const liuOrderStrideStartSec = liuLineSec + 4.25;
 
-// 坑面高度（同 边城追兵/编排/卫兵.ts：井心 ±11 格，井口和表外按 0）
+// 坑面高度（优先直读 B4 粗糙塌陷竖井 pitSurface，与 卫兵.ts 严格同源；井口和表外按 0）
+const roughDepthGrid = USE_ROUGH_SHAFT ? buildRoughShaftPlan().pitSurface.depthGrid : null;
 const surfaceZ = (x: number, y: number) => {
   const c = shaftCellCenter();
-  const h = (pitSurfaceTable as unknown as { 高: (number | null)[][] }).高[Math.round(x - c[0]) + 11]?.[Math.round(y - c[1]) + 11];
+  const heights = roughDepthGrid ?? (pitSurfaceTable as unknown as { 高: (number | null)[][] }).高;
+  const h = heights[Math.round(x - c[0]) + 11]?.[Math.round(y - c[1]) + 11];
   return c[2] + (typeof h === 'number' ? Math.max(h, -2) : 0);
 };
 const onSurface = (dx: number, dy: number): V3 => {
@@ -79,9 +81,10 @@ const makeLeaper = (
   return { leap, skidTo, armRScale, breathPhase };
 };
 
-// 刘心忠率先炸出落坑北平整石面（-1.2, +6.0 → 滑刹至 -1.2, +7.4，零石台阶遮脚）；黄叛紧随其后落坑北偏东（+1.3, +5.6 → 滑刹至 +1.3, +6.9）
-const liuSpec = makeLeaper(-0.55, -0.5, -1.2, 6.0, 0.0, 1.4, 0.05, 0.5, 0.0, 6.2);
-const huangSpec = makeLeaper(0.55, -0.4, 1.3, 5.6, 0.0, 1.3, 0.11, 1.0, 1.4, 5.8);
+// 刘心忠率先炸出落坑北平整灰砖区（-1.2, +6.4 → 滑刹至 -1.2, +7.6）；黄叛紧随其后落坑北偏东平整灰砖区（+1.3, +6.4 → 滑刹至 +1.3, +7.6），
+// 全程位于 竖井几何.ts flatClear 平整区且远离所有 11364 压斜石块与碎石 ≥ 1.1m，确保全身双靴与长弓零穿模！
+const liuSpec = makeLeaper(-0.55, -0.5, -1.2, 6.4, 0.0, 1.2, 0.05, 0.5, 0.0, 6.2);
+const huangSpec = makeLeaper(0.55, -0.4, 1.3, 6.4, 0.0, 1.2, 0.11, 1.0, 1.4, 5.8);
 
 const emergeSec = (L: Jump) => L.f0 + L.tUp - Math.sqrt(Math.max(0, L.top - shaftCellCenter()[2]) / 16);
 
@@ -156,7 +159,9 @@ const shot2ActorPose = (who: '刘' | '黄', t: number): FigurePose => {
   let pose: FigurePose = {
     ...standAt(loc, yaw, headYaw, headPitch),
     pitch: -3 - 1.8 * breath - 5 * walkK,
-    armR: 12 - 14 * strideSin,
+    // 发令转身时略外展右臂（armRRoll < 0）配合 画面.tsx staffSide，让匠师之杖杖头斜离面部、绝不竖遮右眼与帽檐
+    armR: 16 - 14 * strideSin,
+    armRRoll: -22 * turnOrderK * (1 - 0.5 * turnExitK),
     armL: -8 + 72 * gestureK + 18 * strideSin,
     armLRoll: 8 - 14 * gestureK,
     elbowL: 24 + 22 * gestureK,
@@ -230,7 +235,7 @@ export const guardPose = (t: number, i: number): GuardPose => {
   const backK = k(react + 0.04, 0.34);
   const rallyK = k(spec.leap.f1 + 0.45 + 0.12 * jitter01(i, 31), 0.45);
   const offsetDist = 1.25 * backK - 0.22 * rallyK;
-  const inWestSightline = feet[0] < c[0] - 1.5 && feet[1] > c[1] - 3.5 && feet[1] < c[1] + 6.5;
+  const inWestSightline = feet[0] < c[0] - 1.5 && feet[1] > c[1] - 3.5 && feet[1] < c[1] + 7.2;
   const clearX = inWestSightline ? -0.4 * backK : 0;
   const clearY = inWestSightline ? (feet[1] >= c[1] + 1.5 ? 4.2 : -3.6) * backK : 0;
   const pos: V3 = [
@@ -267,9 +272,9 @@ const pitShot1Raw = (t: number): Cam => {
   const c = shaftCellCenter();
   const keys: SplineKey[] = [
     [0.0, { pos: add(c, [-9.6, -3.5, 3.2]), tgt: add(c, [0.1, 1.8, 1.6]), lens: 20.5 }],
-    [0.98, { pos: add(c, [-9.2, -1.2, 3.4]), tgt: add(c, [0.2, 3.2, 5.0]), lens: 21.0 }],
-    [1.62, { pos: add(c, [-8.0, 1.8, 2.8]), tgt: add(c, [0.2, 6.2, 1.75]), lens: 22.0 }],
-    [pitShot1End, { pos: add(c, [-7.2, 3.8, 2.55]), tgt: add(c, [0.2, 7.1, 1.55]), lens: 23.0 }],
+    [0.98, { pos: add(c, [-9.2, -1.2, 3.4]), tgt: add(c, [0.2, 3.4, 5.0]), lens: 21.0 }],
+    [1.62, { pos: add(c, [-8.0, 2.0, 2.8]), tgt: add(c, [0.2, 6.6, 1.75]), lens: 22.0 }],
+    [pitShot1End, { pos: add(c, [-7.2, 4.1, 2.55]), tgt: add(c, [0.2, 7.6, 1.55]), lens: 23.0 }],
   ];
   return smoothRigSpline(keys, t, { startMode: 'stop', endMode: 'stop', tangentMode: 'monotone' });
 };
@@ -278,10 +283,10 @@ const pitShot1Raw = (t: number): Cam => {
 const pitShot2Raw = (t: number): Cam => {
   const c = shaftCellCenter();
   const keys: SplineKey[] = [
-    [pitShot1End, { pos: add(c, [-4.45, 4.45, 2.02]), tgt: add(c, [0.25, 7.15, 1.48]), lens: 28 }],
-    [liuLineSec, { pos: add(c, [-4.2, 4.75, 2.0]), tgt: add(c, [0.15, 7.2, 1.48]), lens: 28.5 }],
-    [liuTurnEndSec, { pos: add(c, [-4.0, 5.0, 2.02]), tgt: add(c, [-0.1, 7.45, 1.48]), lens: 29.0 }],
-    [pitShot2End, { pos: add(c, [-3.85, 5.35, 2.04]), tgt: add(c, [-0.3, 7.95, 1.48]), lens: 29.4 }],
+    [pitShot1End, { pos: add(c, [-4.45, 4.95, 2.02]), tgt: add(c, [0.25, 7.65, 1.48]), lens: 28 }],
+    [liuLineSec, { pos: add(c, [-4.2, 5.25, 2.0]), tgt: add(c, [0.15, 7.7, 1.48]), lens: 28.5 }],
+    [liuTurnEndSec, { pos: add(c, [-4.0, 5.5, 2.02]), tgt: add(c, [-0.1, 7.95, 1.48]), lens: 29.0 }],
+    [pitShot2End, { pos: add(c, [-3.85, 5.85, 2.04]), tgt: add(c, [-0.3, 8.4, 1.48]), lens: 29.4 }],
   ];
   return smoothRigSpline(keys, t, { startMode: 'stop', endMode: 'stop', tangentMode: 'monotone' });
 };

@@ -4,7 +4,7 @@
 //   黄铜机壳镶边；北墙嵌真实咬合运转的大小齿轮、黄铜飞轮、传动轴、翻牌屏与 Create 6.0 工厂仪表；东侧 5×4 无缝连通观景窗
 //   直望日光下的北门机械门楼、5m 大水车与风车；去掉原型前景孤立支架墩，留足书桌、刘心忠、同框黄叛与快使卫兵的干净构图。
 // - 城主府书房（7-4-4，乔雷夫读报告）：维持既有 mcai mesh 导出网格与 lordStudy 坐标一字不动，确保 7-起疑 零破坏。
-import React from 'react';
+import React, { useMemo } from 'react';
 import { BlockMesh, type BlockMeshInfo } from '@engine/voxel/方块网格.tsx';
 import type { V3 } from '@engine/model/parts.tsx';
 import lordStudyRaw from 'asset:网格/城主府书房/头';
@@ -14,6 +14,7 @@ import { MechBuilder } from './机械动力/体素.ts';
 import { addGearPair, addShaftRun } from './机械动力/色板与原语.ts';
 import type { MechScenePart } from './机械动力/类型.ts';
 import { MechTownLayer } from './机械动力/渲染器.tsx';
+import { getMechPartGeos } from './机械动力/图集与模型.ts';
 
 const lordStudyInfo = lordStudyRaw as unknown as BlockMeshInfo;
 
@@ -213,20 +214,22 @@ export const buildCommandRoomPart = (): MechScenePart => {
 let commandRoomPartCache: MechScenePart | null = null;
 const getCommandRoomPart = (): MechScenePart => (commandRoomPartCache ??= buildCommandRoomPart());
 
-/** 东墙可推开深橡木黄铜镶边指挥室门（满高 2.96m 严密贴合 z=3 门楣，doorOpen ∈ [0, 1]，0 关门、1 向东外推 92° 供快使卫兵冲出） */
+/** 东墙可推开深橡木黄铜镶边指挥室门（满高 3.00m 严密贴合 z=3 门楣，原生 16×16 深橡木像素木纹，doorOpen ∈ [0, 1]，0 关门、1 向东外推 92° 供快使卫兵冲出） */
 const CommandRoomDoor: React.FC<{ open: number }> = ({ open }) => {
   const angle = -(open * (92 * Math.PI)) / 180;
+  // 复用边城机械动力底座「深橡木板」原生 16×16 像素木纹材质，分三段 1m 满高无缝拼接，确保每格木纹 1:1 体素比例零拉伸且零 4cm 顶缝
+  const oakMat = useMemo(() => getMechPartGeos('深橡木板')[0]!.mat, []);
   return (
     <group position={guardRoom.doorHinge} rotation={[0, 0, angle]}>
-      {/* 深橡木满高门板（宽 0.98m、厚 0.12m、高 2.96m，关门严丝合缝零顶缝） */}
-      <mesh position={[0, 0.49, 1.48]} castShadow receiveShadow>
-        <boxGeometry args={[0.12, 0.98, 2.96]} />
-        <meshStandardMaterial color="#3c2614" roughness={0.86} metalness={0.05} />
-      </mesh>
+      {[0.5, 1.5, 2.5].map((z, idx) => (
+        <mesh key={idx} position={[0, 0.5, z]} material={oakMat} castShadow receiveShadow>
+          <boxGeometry args={[0.12, 1.0, 1.0]} />
+        </mesh>
+      ))}
       {/* 上中下三道黄铜加强包边与门环拉手 */}
-      {[0.32, 1.48, 2.62].map((z, i) => (
-        <mesh key={i} position={[0, 0.49, z]} castShadow>
-          <boxGeometry args={[0.145, 0.96, 0.12]} />
+      {[0.34, 1.5, 2.66].map((z, i) => (
+        <mesh key={i} position={[0, 0.5, z]} castShadow>
+          <boxGeometry args={[0.145, 0.98, 0.12]} />
           <meshStandardMaterial color="#c49a3a" roughness={0.42} metalness={0.55} />
         </mesh>
       ))}

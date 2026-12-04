@@ -6,6 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import { sightDir } from '@engine/core/机位.ts';
 import { TOWN_REDLINES, assertTownRedlines } from '../../../地点/边城/布局/共用.ts';
+import { buildRoughShaftPlan, roughShaftPressedImpact, ROUGH_SHAFT_SPEC } from '../../../地点/边城/布局/竖井几何.ts';
+import { blockGridOf } from '@engine/voxel/方块格.ts';
+import { planPressedBlocks } from '@库/特效/受压方块计划.ts';
+import { shaftCellCenter } from '../../../篇/古城寻卷/边城下坠/编排.ts';
 import { buildCommandRoomPart, guardRoom, toTownPoint } from '../../../地点/边城/边城室内.tsx';
 import * as pit from './坑口.ts';
 import * as choreo from './编排.ts';
@@ -103,5 +107,39 @@ describe('7-回城报告（第五轮 B6 机械城防指挥室 + 新剧情）', (
     expect(fullText).not.toContain('看守');
     // 精准对齐 7-起疑 thiefLine = 2
     expect(rightPage.lines[2]).toBe('未见尸首，贼人多半已死。');
+    // 镜 2 末句实止（5.05s）+ 0.40s 字幕延尾必须在切进镜 3（pitShot2End = 10.95s）前收完，杜绝室内残留字幕
+    expect(pit.liuLineSec + 5.05 + 0.4).toBeLessThan(pit.pitShot2End);
+  });
+
+  it('镜 1–2 刘心忠与黄叛滑刹全路径稳站平整灰砖且远离所有 11364 压斜石块 ≥ 0.8m', () => {
+    const plan = buildRoughShaftPlan();
+    const c = shaftCellCenter();
+    const entries = plan.rimGridEntries.map((e) => ({
+      at: [e.dx, e.layer === 0 ? 9 : 8, -e.dy] as [number, number, number],
+      state: e.state,
+    }));
+    const pressed = planPressedBlocks(
+      { grid: blockGridOf(entries), origin: [0.5, -0.5, 0.5], biome: 'minecraft:plains' },
+      [
+        roughShaftPressedImpact(3.36, [0, 0, ROUGH_SHAFT_SPEC.groundTopZ], 63601, {
+          excludeCells: plan.rimExcludedCells.map(([dx, dy]) => [dx, 9, -dy]),
+          extraSurfaceCracks: plan.rimExtraCracks.map(({ dx, dy, stage }) => ({ game: [dx, 9, -dy], stage })),
+        }),
+      ],
+    );
+
+    for (const who of ['刘', '黄'] as const) {
+      for (const t of [1.65, 1.9, 2.5, 5.0, 9.0]) {
+        const pose = pit.leaperPose(who, t)!;
+        const dx = pose.loc[0] - c[0];
+        const dy = pose.loc[1] - c[1];
+        expect(pose.loc[2]).toBeCloseTo(c[2], 4);
+        for (const piece of pressed.pieces) {
+          if (piece.isWedge) continue;
+          const edgeDist = Math.hypot(dx - piece.finalPos[0], dy - piece.finalPos[1]) - 0.5;
+          expect(edgeDist).toBeGreaterThanOrEqual(0.8);
+        }
+      }
+    }
   });
 });

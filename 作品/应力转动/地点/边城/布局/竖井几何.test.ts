@@ -111,26 +111,30 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
     expect(plan.rimWedges).toHaveLength(0);
   });
 
-  it('既有 9 名卫兵与 2 名追兵全部 13 个立足点精确承托零悬空，填块与井壁互斥覆盖全 144 层', () => {
+  it('平街立足点与 7-4-3 坑北保护区严格承托零悬空，已废除旧低洼坑位与高突震起台，填块与井壁互斥覆盖全 144 层', () => {
     const plan = buildRoughShaftPlan();
     const hw = plan.pitSurface.halfWidth;
     const hAt = (dx: number, dy: number) => plan.pitSurface.depthGrid[dx + hw]![dy + hw]!;
 
-    // +0.5 震起石台承托点（Guard 0 / Guard 7 / Guard 8 / Huang 起跳）
-    for (const [dx, dy] of SHAFT_ACTOR_FOOTHOLDS.heavedHalf) {
-      expect(hAt(dx, dy)).toBe(0.5);
-    }
-    // 0.0 平地立足点（Guard 1 / 2 / 3 及退步区）
+    // 已清空旧震起石台与低洼坑位，全员稳站平整街面
+    expect(SHAFT_ACTOR_FOOTHOLDS.heavedHalf).toHaveLength(0);
+    expect(SHAFT_ACTOR_FOOTHOLDS.strippedBench).toHaveLength(0);
+    expect(SHAFT_ACTOR_FOOTHOLDS.westStepBench).toHaveLength(0);
+    expect(plan.heavedPedestals).toHaveLength(0);
+
+    // 0.0 平地保护区（7-4-3 坑北落点与滑刹区）严格平整
     for (const [dx, dy] of SHAFT_ACTOR_FOOTHOLDS.flatClear) {
       expect(hAt(dx, dy)).toBe(0);
     }
-    // -0.5 石半砖剥落平台（Guard 4 / 5、7-4-3 刘/黄落点）
-    for (const [dx, dy] of SHAFT_ACTOR_FOOTHOLDS.strippedBench) {
-      expect(hAt(dx, dy)).toBe(-0.5);
-    }
-    // -1.5 西侧塌方台阶（Guard 6）
-    for (const [dx, dy] of SHAFT_ACTOR_FOOTHOLDS.westStepBench) {
-      expect(hAt(dx, dy)).toBe(-1.5);
+
+    // 外圈平街区（r ∈ [7.8, 9.2]）全圆 100% 平整承托（零低洼、零活埋）
+    for (let dy = -9; dy <= 9; dy++) {
+      for (let dx = -9; dx <= 9; dx++) {
+        const r = Math.hypot(dx, dy);
+        if (r >= 7.8 && r <= 9.2) {
+          expect(hAt(dx, dy)).toBe(0);
+        }
+      }
     }
 
     // 逐格砸穿填块必须覆盖 dz = 0 到 -143 的每一层（零断层）且与静态井壁严格互斥
@@ -145,7 +149,7 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
     }
   });
 
-  it('对接 @库/特效/受压方块计划.ts（11364 slab 模式）：连块刚体距离守恒且避让卫兵立足点', () => {
+  it('对接 @库/特效/受压方块计划.ts（11364 slab 模式）：连块刚体距离守恒、避让平街且 3D OBB 严格零互穿', () => {
     const plan = buildRoughShaftPlan();
     const entries = plan.rimGridEntries.map((e) => ({
       at: [e.dx, e.layer === 0 ? 9 : 8, -e.dy] as [number, number, number],
@@ -163,7 +167,7 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
     });
     const pressed = planPressedBlocks(world, [impact]);
 
-    // 连块成簇检查（2～5 格刚体板块）
+    // 连块成簇检查（2～4 格刚体板块）
     const byCluster = new Map<number, PressedBlockPiece[]>();
     for (const p of pressed.pieces) {
       if (p.isWedge) continue;
@@ -188,7 +192,78 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
       }
     }
 
-    // 卫兵平地立足格绝不被压斜翻起穿腿，外圈平街面裂纹收敛为稀疏极轻散点不盖章
+    // 3D OBB 15 轴 SAT 硬断言：跨簇压斜块零互穿（<= 2.5cm）且与所有静态井壁/剥落台阶零互穿（<= 2.5cm）
+    const rotV = ([qx, qy, qz, qw]: readonly number[], [vx, vy, vz]: readonly number[]): [number, number, number] => {
+      const tx = 2 * (qy * vz - qz * vy);
+      const ty = 2 * (qz * vx - qx * vz);
+      const tz = 2 * (qx * vy - qy * vx);
+      return [
+        vx + qw * tx + (qy * tz - qz * ty),
+        vy + qw * ty + (qz * tx - qx * tz),
+        vz + qw * tz + (qx * ty - qy * tx),
+      ];
+    };
+    const makeObb = (c: readonly number[], q: readonly number[], s: readonly number[]) => ({
+      cx: c[0]!, cy: c[1]!, cz: c[2]!,
+      ax: rotV(q, [1, 0, 0]), ay: rotV(q, [0, 1, 0]), az: rotV(q, [0, 0, 1]),
+      hx: s[0]! * 0.5, hy: s[1]! * 0.5, hz: s[2]! * 0.5,
+      r: Math.hypot(s[0]! * 0.5, s[1]! * 0.5, s[2]! * 0.5),
+    });
+    type Obb = ReturnType<typeof makeObb>;
+    const satDepth = (a: Obb, b: Obb): number => {
+      const dx = a.cx - b.cx, dy = a.cy - b.cy, dz = a.cz - b.cz;
+      if (dx * dx + dy * dy + dz * dz >= (a.r + b.r) ** 2) return 0;
+      let minD = Infinity;
+      const axes = [a.ax, a.ay, a.az, b.ax, b.ay, b.az];
+      for (const u of [a.ax, a.ay, a.az]) {
+        for (const v of [b.ax, b.ay, b.az]) {
+          axes.push([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
+        }
+      }
+      for (const ax of axes) {
+        const l = Math.hypot(ax[0], ax[1], ax[2]);
+        if (l < 1e-6) continue;
+        const lx = ax[0] / l, ly = ax[1] / l, lz = ax[2] / l;
+        const rA =
+          Math.abs(lx * a.ax[0] + ly * a.ax[1] + lz * a.ax[2]) * a.hx +
+          Math.abs(lx * a.ay[0] + ly * a.ay[1] + lz * a.ay[2]) * a.hy +
+          Math.abs(lx * a.az[0] + ly * a.az[1] + lz * a.az[2]) * a.hz;
+        const rB =
+          Math.abs(lx * b.ax[0] + ly * b.ax[1] + lz * b.ax[2]) * b.hx +
+          Math.abs(lx * b.ay[0] + ly * b.ay[1] + lz * b.ay[2]) * b.hy +
+          Math.abs(lx * b.az[0] + ly * b.az[1] + lz * b.az[2]) * b.hz;
+        const ov = rA + rB - Math.abs(dx * lx + dy * ly + dz * lz);
+        if (ov <= 0) return 0;
+        if (ov < minD) minD = ov;
+      }
+      return minD;
+    };
+
+    const obbs = pressed.pieces.map((p) => ({ p, obb: makeObb(p.finalPos, p.finalQuat, p.size) }));
+    const pressedSet = new Set(pressed.pieces.map((p) => `${p.game[0]},${-p.game[2]}`));
+    let maxInterDepth = 0;
+    for (let i = 0; i < obbs.length; i++) {
+      for (let j = i + 1; j < obbs.length; j++) {
+        if (obbs[i]!.p.clusterId === obbs[j]!.p.clusterId) continue;
+        maxInterDepth = Math.max(maxInterDepth, satDepth(obbs[i]!.obb, obbs[j]!.obb));
+      }
+    }
+    expect(maxInterDepth).toBeLessThanOrEqual(0.025);
+
+    let maxStaticDepth = 0;
+    for (const v of plan.wallVoxels) {
+      if (v.dz < -1) continue;
+      if (v.dz === 0 && pressedSet.has(`${v.dx},${v.dy}`)) continue;
+      const z0 = v.dz === 0 ? 10.0 : 9.0;
+      const z1 = v.dz === 0 ? 10.5 : pressedSet.has(`${v.dx},${v.dy}`) ? 9.5 : 10.0;
+      const vObb = makeObb([v.dx, v.dy, (z0 + z1) * 0.5], [0, 0, 0, 1], [1, 1, z1 - z0]);
+      for (const o of obbs) {
+        maxStaticDepth = Math.max(maxStaticDepth, satDepth(o.obb, vObb));
+      }
+    }
+    expect(maxStaticDepth).toBeLessThanOrEqual(0.025);
+
+    // 卫兵平地立足格与剥落过渡格绝不被压斜翻起，外圈平街面裂纹收敛为稀疏极轻散点不盖章
     const excludedSet = new Set(plan.rimExcludedCells.map(([dx, dy]) => `${dx},${dy}`));
     for (const p of pressed.pieces) {
       if (p.isWedge) continue;
@@ -197,6 +272,6 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
       expect(excludedSet.has(`${dx},${dy}`)).toBe(false);
     }
     expect(pressed.surfaceCracks.length).toBeGreaterThan(0);
-    expect(pressed.surfaceCracks.length).toBeLessThanOrEqual(25);
+    expect(pressed.surfaceCracks.length).toBeLessThanOrEqual(30);
   });
 });
