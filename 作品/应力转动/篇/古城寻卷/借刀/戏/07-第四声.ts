@@ -310,13 +310,15 @@ const hits: HitEvent[] = [
   { t: PARRY, at: P, kind: 'parry', strength: 2.6, dir: inDir, blade: { root: bladeRoot, tip: bladeTip }, look: { invertFrames: ['invert', 'threshold'], cracksSec: PARRY_HOLD + KNOCK_TAIL } },
   { t: IMPACT, at: NAIL, kind: 'impale', strength: 2.2, dir: outDir }, // 钉进感测体：幽匿青的闪光、火星、碎渣
   // 第四声：尖啸体脚下一圈扭曲、震屏，亮边看得见的冲击环（复看乙 S2：原来只有扭曲，看不出冲击）；跑到 5 格：
-  //   「钉」停住那一框离尖啸体四五格，跑 8 格的球一出来就罩满画面、环转眼出画，5 格的环在画里扫一圈（三看乙 Z2）
-  { t: SHRIEK_RING, at: SHRIEKER_FOOT, kind: 'boom', strength: 2.0, look: { ring: { radius: 5, rim: 0.8 } } },
+  //   「钉」停住那一框离尖啸体四五格，跑 8 格的球一出来就罩满画面、环转眼出画，5 格的环在画里扫一圈（三看乙 Z2）；
+  //   不停折射球、从脚下一小圈起（承组四轮：默认先停 2 帧、半径 1.75 格的球，头两帧读成一个透明泡）
+  { t: SHRIEK_RING, at: SHRIEKER_FOOT, kind: 'boom', strength: 2.0, look: { ring: { radius: 5, rim: 0.8, sphereSec: 0, sphereFrac: 0.12 } } },
   // 地底下的三震：不是砸出来的，不出白闪、火星、灯，分量靠震屏、碎屑、地上的裂纹和尘浪（复看乙 M4：原来地上冒白火星）。
   //   一震比一震重（三看乙 Z2：三震只出透明扭曲泡；地裂本身要更凶：裂得更大更快、带着两人站不稳）；扭曲泡交给下面 env 的落地那份，这里不再叠一个
-  { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 } }, // 地面一震
-  { t: CRACK, at: crackAt, kind: 'land', strength: 1.3, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 } },
-  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.6, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 } }, // 地又一震
+  //   声音走地底震（sound: 'quake'）：落地那套有人摔下来的重摔声，这里底下没人落地
+  { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 }, sound: 'quake' }, // 地面一震
+  { t: CRACK, at: crackAt, kind: 'land', strength: 1.3, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 }, sound: 'quake' },
+  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.6, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 }, sound: 'quake' }, // 地又一震
 ];
 
 // 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声，复看乙 S2：原来地上不起尘），黄叛跳下垛柱（七格高）落地，

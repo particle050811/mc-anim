@@ -92,6 +92,8 @@ export type HitEvent = {
   cutNormal?: V3;
   /** parry：这一下招架闪光的大小倍数（默认 1 = 夜幕原版半边长 1.85） */
   parryScale?: number;
+  /** 配声不照种类走（画法照种类）：quake 地底震（库/音效/打击音效.ts 的 groundQuake；画是落地那份，声音没有人落地的重摔） */
+  sound?: 'quake';
   /** 只管这一下的打中画法（打击.ts 走 planHitBurst 的那几种认，不给照档、照种类）：反色帧序列（一帧一个）、屏幕裂纹留几秒、暗红碎块 */
   look?: {
     invertFrames?: readonly ('invert' | 'threshold')[];
@@ -112,7 +114,8 @@ export type HitEvent = {
     /** explosion：余烬和发光小点留几成（0～1，爆炸计划.ts 的 embers），默认 1 */
     embers?: number;
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
-    ring?: { radius?: number; rim?: number };
+    /** sphereSec、sphereFrac、ringSec 同 冲击扭曲状态.ts 的 Shock（折射球停几秒、球占环多大、环跑开用几秒），不给照默认；sphereSec 0 = 不停球、一出来就是往外推的环 */
+    ring?: { radius?: number; rim?: number; sphereSec?: number; sphereFrac?: number; ringSec?: number };
     /** 走 planHitBurst 的那几种：扭曲整组（折射、色散、径向模糊、亮边）的强度倍数，默认 1。主体正从打中点冲出来的那一下给小一点，别整个罩在透镜里 */
     shock?: number;
   };

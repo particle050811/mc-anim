@@ -10,7 +10,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { BlockPos } from '../../../地点/古城4x/布局/换算.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
 import type { SceneSoundDef } from '@engine/段/窗口段.ts';
-import { bladeHit, bladeHitHeavy, clashHit, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldPunch, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
+import { bladeHit, bladeHitHeavy, clashHit, groundQuake, jumpLanding, jumpTakeoff, kickHit, mortarBlast, parryHit, sonicAttack, sonicCharge, wallSmash, hammerSmash, shieldPunch, shieldShatter, type HitOptions } from '@库/音效/打击音效.ts';
 import { cellMid, spots } from './地点.ts';
 import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, storyOf, type Placed } from './戏/全场.ts';
 import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } from './戏/类型.ts';
@@ -73,6 +73,7 @@ const onWarden = (h: Placed<HitEvent>) => {
  *  slash、cleave 刀砍（砍在监守者身上换砍大怪那套，三轮听音两遍都说连斩太薄） */
 const hitSounds = (at: number, h: Placed<HitEvent>, i: number): Sfx[] => {
   const o = hitOpts(h, i);
+  if (h.sound === 'quake') return groundQuake(at, o);
   switch (h.kind) {
     case 'parry':
       return parryHit(at, o);
@@ -664,12 +665,24 @@ const dropEchoes = (list: Sfx[]): Sfx[] => {
 const HIT_KIND_OF_ENV: Record<EnvImpact['kind'], HitKind> = { landing: 'land', wall: 'wall', smash: 'hammer' };
 const echoesHit = (e: EnvImpact) => allHits.some((h) => h.kind === HIT_KIND_OF_ENV[e.kind] && Math.abs(h.story - e.story) < 0.01 && dist(h.at, e.at) < 1.5);
 
+// 地底震（6-第四声 段尾那三震）拖到场尾的余音收 5 帧（规矩「余音淡出」）：下一场一开头监守者就从这片裂开的地里钻出来，钻出的轰隆声（entity.warden.emerge）从段缝起接上
+const SEAM_FADE = 5 / 60;
+const fadeAtSceneEnd = (scene: SceneKey, list: Sfx[]): Sfx[] => {
+  const dur = round3(sceneSpans[scene].end - sceneSpans[scene].start);
+  return list.map((x) => {
+    const at = (x.在 as { sec: number }).sec;
+    const ownEnd = x.end && '长秒' in x.end ? at + x.end.长秒 : Infinity;
+    if (ownEnd <= dur) return x;
+    return { ...x, end: { sec: dur }, fadeOutSec: Math.min(SEAM_FADE, x.fadeOutSec ?? SEAM_FADE), cutReason: '地底震的尾巴收在场尾：下一场一开头监守者从这片地里钻出来，钻出的轰隆声接上' };
+  });
+};
+
 export const sceneSounds = (scene: SceneKey): Sfx[] => {
   const out: Sfx[] = [];
   allHits.forEach((h, i) => {
     const p = place(scene, h.story);
     if (!p || p.inSec > 0) return;
-    const layers = hitSounds(p.at, h, i);
+    const layers = h.sound === 'quake' ? fadeAtSceneEnd(scene, hitSounds(p.at, h, i)) : hitSounds(p.at, h, i);
     // 同一种打中 60 毫秒内接连几下（一刀三箭、一刀斩三只恼鬼）：后面几下只留本体那层（金属、刃切、入肉、肉击），撞、咔、冲击、低频、呼啸让第一下出，挤在一起只会发尖发糊
     const echo = ECHO_KINDS.has(h.kind) && allHits.some((g, j) => j !== i && g.kind === h.kind && h.story - g.story > 0 && h.story - g.story < 0.06);
     out.push(...(echo ? layers.filter((x) => ECHO_KEEP.some((k) => x.name?.endsWith(`-${k}`))) : layers));

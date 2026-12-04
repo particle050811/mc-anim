@@ -600,6 +600,20 @@ export const jumpLanding = (at: HitAt, opts: HitOptions = {}) =>
     ...scatter(rng, { label: '碎石', count: 3, fromMs: 150, toMs: 900, peakDb: [-10, -18], rate: [0.9, 1.2] }),
   ]);
 
+/**
+ * 地底震：底下有东西拱上来，地面一震、一圈裂开（不是砸出来的，没有人落地那一下的重摔）。
+ * 震：灾变剑踏地（sword_stomp）降调拖 2.4 秒当地动；低频：遗骸践踏降调；裂：深板岩砖、玄武岩、石头破坏声一声接一声往外裂；碎石 4 块在 0.2～1.2 秒里落。
+ */
+export const groundQuake = (at: HitAt, opts: HitOptions = {}) =>
+  render('地底震', at, opts, (rng) => [
+    { label: '震', role: 'low', assets: ['音效/cataclysm.sword_stomp'], offsetMs: 0, rate: 0.8, peakDb: -9, lenSec: 2.4, fadeOutSec: 1.4 },
+    { label: '低频', role: 'low', assets: ['音效/cataclysm.remnant_stomp'], offsetMs: 10, rate: 0.8, peakDb: -12 },
+    { label: '裂1', role: 'body', assets: deepslateBricks, offsetMs: 15, rate: 0.75, rateJitter: 0.03, peakDb: -10 },
+    { label: '裂2', role: 'body', assets: basalt, offsetMs: 70, rate: 0.7, rateJitter: 0.03, peakDb: -12 },
+    { label: '裂3', role: 'transient', assets: stoneBreak, offsetMs: 140, rate: 0.7, rateJitter: 0.03, peakDb: -14 },
+    ...scatter(rng, { label: '碎石', count: 4, fromMs: 200, toMs: 1200, peakDb: [-11, -19], rate: [0.85, 1.15] }),
+  ]);
+
 /** 破风的音高三档（速率）：low 大刀、重的，high 小刀、快的 */
 const pitchRate = { low: 0.86, mid: 1, high: 1.16 } as const;
 export type WhooshPitch = keyof typeof pitchRate;
