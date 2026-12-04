@@ -7,6 +7,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp } from '@engine/core/数学.ts';
 import { explosionFx, type ExplosionPlan } from '@库/特效/爆炸计划.ts';
+import { boostRingShocks, type BoostShockRingSpec } from '@库/特效/高速观感计划.ts';
 import { shockEndSec, shockPresets, type Shock } from '@库/特效/冲击扭曲状态.ts';
 import { planHitBurst, type HitBurstKind, type HitBurstPlan } from '@库/特效/打中计划.ts';
 import { planCleave, planClash, planImpale, planParry, type DeflectedArrow } from '@库/特效/交锋.ts';
@@ -17,8 +18,8 @@ import { G4, toGame4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { allHits, beats, woolAt, type Placed } from './戏/全场.ts';
 import type { HitEvent } from './戏/类型.ts';
 
-/** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份；deflected：刀磕飞的箭（画面按故事秒画） */
-export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; impacts: Impact[]; explosion?: ExplosionPlan; deflected?: DeflectedArrow; end: number };
+/** burst：这一下的整套打中（画面交给 HitBursts、hitBurstLights、invertFrameAt、ScreenCracks）；shocks、impacts 已经含 burst 的那份；deflected：刀磕飞的箭；boostRing：火箭跳定向推冲气环 */
+export type HitFx = { hit: Placed<HitEvent>; burst?: HitBurstPlan; shocks: Shock[]; impacts: Impact[]; explosion?: ExplosionPlan; boostRing?: BoostShockRingSpec; deflected?: DeflectedArrow; end: number };
 
 // 古城地面高低不平（深板岩砖地里夹着低一格的坑、幽匿块），落点四周半格各取一列、取最高的那个面；比打中点高半格以上的：旁边那几列是墙，不算；
 // 正下方那一列人就在那里，只能是正碎的那格（撞进横梁），接着往下找。
@@ -112,11 +113,43 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
     const shocks = shockK === undefined ? burst.shocks : burst.shocks.map((x) => ({ ...x, strength: (x.strength ?? 1) * shockK, chroma: (x.chroma ?? 0.12) * shockK, blur: (x.blur ?? 0) * shockK, rim: (x.rim ?? 0) * shockK }));
     fx = { burst, shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
-    // look.size 给了：火、烟、火星、扭曲、震屏按它，炸坑照强度算的那么大（碎哪几格、振动、尖啸链照旧）
+    // look.size 给了：火、烟、火星、扭曲、震屏按它，炸坑照强度算的那么大（碎哪几格、振动、尖啸链照旧）；look.tier === 'mountain' 启用爆山级巨坑与多尺度飞石
     const auto = clamp(1.4 * s, 2, 6);
     const size = h.look?.size ?? auto;
-    const plan = explosionFx({ at: h.at, sec, size, seed, ...(h.look?.size !== undefined ? { crater: 0.7 * auto } : {}), ...(h.look?.smoke === false ? { smoke: false } : {}), ...(h.look?.light?.scale !== undefined ? { light: h.look.light.scale } : {}), ...(h.look?.trails !== undefined ? { trails: h.look.trails } : {}), ...(h.look?.embers !== undefined ? { embers: h.look.embers } : {}) });
-    fx = { shocks: plan.shocks, impacts: plan.impacts, explosion: plan };
+    const crater = h.look?.crater !== undefined ? h.look.crater : h.look?.tier === 'mountain' ? undefined : h.look?.size !== undefined ? 0.7 * auto : undefined;
+    const plan = explosionFx({
+      at: h.at,
+      sec,
+      size,
+      seed,
+      ...(h.look?.tier !== undefined ? { tier: h.look.tier } : {}),
+      ...(crater !== undefined ? { crater } : {}),
+      ...(h.look?.verticalScale !== undefined ? { verticalScale: h.look.verticalScale } : {}),
+      ...(h.look?.rimTilt !== undefined ? { rimTilt: h.look.rimTilt } : {}),
+      ...(h.look?.smoke === false ? { smoke: false } : {}),
+      ...(h.look?.light?.scale !== undefined ? { light: h.look.light.scale } : {}),
+      ...(h.look?.trails !== undefined ? { trails: h.look.trails } : {}),
+      ...(h.look?.embers !== undefined ? { embers: h.look.embers } : {}),
+    });
+    const rb = h.look?.rocketBoost;
+    const boostRing: BoostShockRingSpec | undefined = rb
+      ? {
+          sec,
+          at: h.at,
+          dir: rb.dir,
+          radius: rb.radius ?? clamp(size * 1.45, 5.2, 8.5),
+          rings: rb.rings ?? 3,
+          intensity: rb.intensity ?? 1,
+          style: rb.style ?? 'rocket',
+          seed: seed + 131,
+        }
+      : undefined;
+    fx = {
+      shocks: boostRing ? [...plan.shocks, ...boostRingShocks([boostRing])] : plan.shocks,
+      impacts: plan.impacts,
+      explosion: plan,
+      ...(boostRing ? { boostRing } : {}),
+    };
   } else {
     // 音爆打到、吼声推出去：一圈色散重的环、震屏（音爆本身的光和管子在 音爆.ts）；look.ring 给了亮边，环看得见
     const ring = h.look?.ring;

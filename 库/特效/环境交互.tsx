@@ -4,7 +4,7 @@ import type { EnvFx } from './环境交互计划.ts';
 import { CrackDecals } from './裂纹.tsx';
 import { DustPuffs } from './烟尘团.tsx';
 
-export { emptyEnvFx, footstepsFx, groundSmash, heavyLanding, mergeEnvFx, wallImpact, type EnvFx, type Footstep } from './环境交互计划.ts';
+export { emptyEnvFx, footstepsFx, groundSmash, heavyLanding, mergeEnvFx, wallImpact, type EnvFx, type EnvTier, type Footstep } from './环境交互计划.ts';
 
 export const EnvFxLayer: React.FC<{ fx: EnvFx; sec: number }> = ({ fx, sec }) => (
   <>
