@@ -10,16 +10,15 @@ import {
   type MechScenePart,
 } from '../机械动力/类型.ts';
 import {
-  PALETTE_FOUNDRY,
-  PALETTE_GUILD,
   addChainConveyorZip,
   addGearPair,
   addShaftRun,
-  buildCopperGableRoof,
   buildGirderTrussBridge,
   buildRecessedBuildingShell,
   buildSteamBoilerUnit,
+  cellHash01,
   pickCopperStage,
+  type ArchitecturePalette,
 } from '../机械动力/色板与原语.ts';
 import { TOWN_ELEVATIONS, TOWN_REDLINES, plazaHalf } from './共用.ts';
 
@@ -831,10 +830,150 @@ const buildCanalCulvertBridge = (b: MechBuilder, y0: number, y1: number): void =
   b.model('立灯笼', 12, y1 - 1, 4);
 };
 
+// ---------- 东运河三段工坊专用生存石材色板与屋顶原语 ----------
+// 用户 12-04 定：民用与动力小工坊不用昂贵绿铜屋顶，也不把重要原材料安山岩用来砌普通墙面，改用花岗岩、深板岩瓦、凝灰岩、火山渣与砖木。
+
+const CANAL_GRANITE_PALETTE: ArchitecturePalette = {
+  plinth: '切制深板岩砖',
+  wall: '切制花岗岩砖',
+  framePillar: '去皮云杉立柱',
+  frameBeamX: '去皮云杉横梁X',
+  frameBeamY: '去皮云杉横梁Y',
+  trim: '磨制深板岩',
+  accent: '安山机壳',
+  windowStyle: 'industrial',
+};
+
+const CANAL_BRICK_GRANITE_PALETTE: ArchitecturePalette = {
+  plinth: '切制深板岩砖',
+  wall: '砖块',
+  framePillar: '去皮深橡立柱',
+  frameBeamX: '去皮深橡横梁X',
+  frameBeamY: '去皮深橡横梁Y',
+  trim: '切制花岗岩砖',
+  accent: '磨制花岗岩',
+  windowStyle: 'ornate',
+};
+
+const CANAL_TUFF_FOUNDRY_PALETTE: ArchitecturePalette = {
+  plinth: '深板岩砖混裂',
+  wall: '切制凝灰岩砖',
+  framePillar: '去皮深橡立柱',
+  frameBeamX: '去皮深橡横梁X',
+  frameBeamY: '去皮深橡横梁Y',
+  trim: '深橡木板',
+  accent: '安山机壳',
+  windowStyle: 'industrial',
+};
+
+/** 建一座工业生存石瓦/木瓦双坡人字屋顶（支持主瓦+风化次瓦自然混拼、花岗岩/石材山墙压边与屋脊封口） */
+const buildStoneGableRoof = (
+  b: MechBuilder,
+  opts: {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    baseZ: number;
+    overhang: number;
+    primaryTile: MechBlockName;
+    weatheredTile: MechBlockName;
+    weatheredRatio: number;
+    edgeTrim: MechBlockName;
+    gableWall: MechBlockName;
+    ridgeCap: MechBlockName;
+    seed: number;
+  },
+): void => {
+  const {
+    x0,
+    y0,
+    x1,
+    y1,
+    baseZ,
+    overhang,
+    primaryTile,
+    weatheredTile,
+    weatheredRatio,
+    edgeTrim,
+    gableWall,
+    ridgeCap,
+    seed,
+  } = opts;
+  const span = x1 - x0;
+  const steps = Math.max(1, Math.floor((span + 1) / 2));
+  for (let s = 0; s < steps; s++) {
+    const z = baseZ + s;
+    const xWest = x0 - overhang + s;
+    const xEast = x1 - 1 + overhang - s;
+    for (let y = y0 - overhang; y < y1 + overhang; y++) {
+      const isEdge = y === y0 - overhang || y === y1 + overhang - 1;
+      const pickMat = (x: number): MechBlockName =>
+        isEdge ? edgeTrim : cellHash01(x, y, z, seed) < weatheredRatio ? weatheredTile : primaryTile;
+      b.set(xWest, y, z, pickMat(xWest), 'stairEast');
+      if (xEast > xWest) b.set(xEast, y, z, pickMat(xEast), 'stairWest');
+      else b.set(xWest, y, z, ridgeCap, 'slabBottom');
+    }
+    // 南北两侧山墙封实
+    if (xEast - xWest >= 2) {
+      b.fill(xWest + 1, y0, z, xEast, y0 + 1, z + 1, gableWall);
+      b.fill(xWest + 1, y1 - 1, z, xEast, y1, z + 1, gableWall);
+    }
+  }
+};
+
+/** 建一座工业花岗岩平顶露台屋面（带切制花岗岩女儿墙、3 座高窗采光天窗与木箱/木桶装卸杂物，严守 z1 ≤ 15m） */
+const buildGraniteTerraceRoof = (b: MechBuilder, x0: number, y0: number, x1: number, y1: number, baseZ: number): void => {
+  // 露台底板（深板岩瓦与磨制花岗岩耐压格拼）
+  for (let x = x0; x < x1; x++) {
+    for (let y = y0; y < y1; y++) {
+      const block: MechBlockName = (x + y) % 3 === 0 ? '磨制花岗岩' : '深板岩瓦';
+      b.set(x, y, baseZ, block);
+    }
+  }
+  // 四周切制花岗岩砖女儿墙（凹凸垛口节奏，顶面 z = baseZ + 1.5 ≤ 13.5）
+  for (let x = x0; x < x1; x++) {
+    b.set(x, y0, baseZ + 1, '切制花岗岩砖', 'slabBottom');
+    b.set(x, y1 - 1, baseZ + 1, '切制花岗岩砖', 'slabBottom');
+  }
+  for (let y = y0; y < y1; y++) {
+    const isPier = y === y0 || y === y1 - 1 || (y - y0) % 6 === 0;
+    b.set(x0, y, baseZ + 1, isPier ? '磨制花岗岩' : '切制花岗岩砖', isPier ? 'full' : 'slabBottom');
+    b.set(x1 - 1, y, baseZ + 1, isPier ? '磨制花岗岩' : '切制花岗岩砖', isPier ? 'full' : 'slabBottom');
+    if (isPier && (y - y0) % 12 === 0) {
+      b.model('立灯笼', x0, y, baseZ + 2);
+    }
+  }
+  // 3 座错落工业采光天窗（z = baseZ + 1..baseZ + 2.5，总高不超 13.5m）
+  for (const sy of [y0 + 5, y0 + 18, y0 + 31]) {
+    if (sy + 6 >= y1 - 1) continue;
+    b.fill(x0 + 1, sy, baseZ + 1, x1 - 1, sy + 6, baseZ + 2, '工业铁窗整块');
+    b.set(x0 + 1, sy, baseZ + 1, '深橡木板');
+    b.set(x1 - 2, sy, baseZ + 1, '深橡木板');
+    b.set(x0 + 1, sy + 5, baseZ + 1, '深橡木板');
+    b.set(x1 - 2, sy + 5, baseZ + 1, '深橡木板');
+    b.fill(x0 + 1, sy, baseZ + 2, x1 - 1, sy + 6, baseZ + 3, '深板岩瓦', 'slabBottom');
+  }
+  // 露台露天储货木箱、木桶与蒸汽排气管（丰富中景与俯瞰工业生活质感）
+  for (const [cx, cy, part] of [
+    [x0 + 2, y0 + 2, '捆扎纸箱'],
+    [x0 + 3, y0 + 2, '木桶'],
+    [x0 + 2, y0 + 13, '纸箱'],
+    [x0 + 3, y0 + 14, '捆扎纸箱'],
+    [x0 + 2, y0 + 26, '木桶'],
+    [x0 + 3, y0 + 27, '纸箱'],
+    [x0 + 2, y0 + 38, '捆扎纸箱'],
+  ] as readonly [number, number, '捆扎纸箱' | '纸箱' | '木桶'][]) {
+    if (cy < y1 - 1) b.model(part, cx, cy, baseZ + 1);
+  }
+  b.model('铜管Y', x1 - 2, y0 + 14, baseZ + 1);
+  b.model('铜管节', x1 - 2, y0 + 14, baseZ + 2);
+};
+
 /**
- * 建造东运河全线（x∈[12,26], y∈[46,196]）、5 座 5m 大水车阵、沿河铜瓦工坊、
+ * 建造东运河全线（x∈[12,26], y∈[46,196]）、5 座 5m 大水车阵、沿河石瓦动力工坊、
  * 北门跨街传送带天桥（y≈180, z=16）、井北重型龙门吊桁架（y∈[112,120], z=10..14）
- * 与 Create 6.0 三跨连续高空 chain_conveyor 链式滑索网。
+ * 与 Create 6.0 四跨连续高空 chain_conveyor 链式滑索网。
  */
 const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
   // ---------- 1. 深板岩引水明渠与动画水面（x∈[12,19], y∈[48,195]） ----------
@@ -968,8 +1107,8 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
     }
   }
 
-  // ---------- 4. 运河东岸三段 Create 铜瓦动力工坊（x∈[20,26]，中南两段严格 ≤ 15m 限高！） ----------
-  // 4A. 北段铜瓦水力工坊（y∈[164,191]，在 crossingCornerBoxes y1=150 以北，允许高起至 z = 18.5）
+  // ---------- 4. 运河东岸三段 Create 工业生存石材动力工坊（x∈[20,26]，告别亮绿铜顶、珍惜安山岩，中南两段严格 ≤ 15m 限高！） ----------
+  // 4A. 北段花岗岩深板岩瓦水力工坊（y∈[164,191]，在 crossingCornerBoxes y1=150 以北；花岗岩墙 + 深板岩瓦/裂纹深板岩瓦人字顶）
   buildRecessedBuildingShell(b, {
     x0: 20,
     y0: 164,
@@ -977,30 +1116,35 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
     y1: 191,
     z0: 0,
     z1: 14,
-    palette: PALETTE_FOUNDRY,
+    palette: CANAL_GRANITE_PALETTE,
     plinthH: 3,
     baySpan: 5,
     floorH: 5,
     windowFaces: ['west', 'north', 'south'],
     protrudeFrame: false,
   });
-  buildCopperGableRoof(b, {
+  buildStoneGableRoof(b, {
     x0: 20,
     y0: 164,
     x1: 26,
     y1: 191,
     baseZ: 14,
-    ridgeAxis: 'y',
     overhang: 1,
-    gableWall: '切制安山岩砖',
-    agingBias: 0.14,
+    primaryTile: '深板岩瓦',
+    weatheredTile: '裂纹深板岩瓦',
+    weatheredRatio: 0.28,
+    edgeTrim: '切制花岗岩砖',
+    gableWall: '切制花岗岩砖',
+    ridgeCap: '磨制深板岩',
     seed: 2041,
   });
-  // 精确对齐 PARKOUR_LANDMARK_ANCHORS.firstCopperRoof = [18.5, 178.0, 15.5] 的实心氧化铜瓦屋檐着陆挑台
+  // 精确对齐 PARKOUR_LANDMARK_ANCHORS.firstCopperRoof = [18.5, 178.0, 15.5] 的实心深板岩瓦/花岗岩挑台（键名与坐标原样锁定保 B5 跑酷）
   b.fill(18, 176, 14, 21, 181, 15, '切制深板岩砖');
   for (let x = 18; x < 21; x++) {
     for (let y = 176; y < 181; y++) {
-      b.set(x, y, 15, pickCopperStage(0.6, x, y, 15, 2042, 'shingles'), 'slabBottom');
+      const isBorder = x === 18 || y === 176 || y === 180;
+      const padMat: MechBlockName = isBorder ? '切制花岗岩砖' : cellHash01(x, y, 15, 2042) < 0.3 ? '裂纹深板岩瓦' : '深板岩瓦';
+      b.set(x, y, 15, padMat, 'slabBottom');
     }
   }
   b.model('金属桁架柱', 18, 176, 12);
@@ -1008,7 +1152,7 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
   b.model('金属桁架柱', 18, 180, 12);
   b.model('金属桁架柱', 18, 180, 13);
 
-  // 4B. 中段限高运河红砖铜瓦动力房（y∈[106,148]，严格压在 z1 <= 15.0 守红线 3！）
+  // 4B. 中段限高运河红砖花岗岩平顶露台动力房（y∈[106,148]，屋顶天窗与货箱露台形态错开，严格压在 z1 ≤ 14.0 ≤ 15.0 守红线 3！）
   buildRecessedBuildingShell(b, {
     x0: 20,
     y0: 106,
@@ -1016,27 +1160,15 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
     y1: 148,
     z0: 0,
     z1: 11,
-    palette: PALETTE_GUILD,
+    palette: CANAL_BRICK_GRANITE_PALETTE,
     plinthH: 3,
     baySpan: 5,
     floorH: 4,
     windowFaces: ['west', 'north', 'south'],
     protrudeFrame: false,
   });
-  // 低坡四阶氧化铜瓦人字顶（x∈[20,26] + overhang=0 → steps=3 → z = 11, 12, 13，屋脊顶面精确 z = 14.0 ≤ 15.0！）
-  buildCopperGableRoof(b, {
-    x0: 20,
-    y0: 106,
-    x1: 26,
-    y1: 148,
-    baseZ: 11,
-    ridgeAxis: 'y',
-    overhang: 0,
-    gableWall: '砖块',
-    agingBias: 0.18,
-    seed: 2045,
-  });
-  // 中段工坊西立面挂铜管、工厂仪表与外露小齿轮组（让 6-追进竖井 侧视极其丰富）
+  buildGraniteTerraceRoof(b, 20, 106, 26, 148, 11);
+  // 中段工坊西立面挂铜管、工厂仪表与外露暖灯（让 6-追进竖井 侧视极其丰富）
   for (let y = 110; y <= 144; y += 8) {
     for (let z = 3; z <= 10; z++) {
       b.model('铜管Y', 19, y, z);
@@ -1046,7 +1178,7 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
     b.model('吊灯笼', 19, y + 4, 10);
   }
 
-  // 4C. 南段限高运河蒸汽泵房（y∈[51,95]，严格压在 z1 <= 15.0 守红线 3！）
+  // 4C. 南段限高运河凝灰岩火山渣坡顶蒸汽泵房（y∈[51,95]，凝灰岩墙 + 切制火山渣砖/深橡瓦低坡顶，严格压在 z1 ≤ 14.0 ≤ 15.0 守红线 3！）
   buildRecessedBuildingShell(b, {
     x0: 20,
     y0: 51,
@@ -1054,23 +1186,26 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
     y1: 95,
     z0: 0,
     z1: 11,
-    palette: PALETTE_FOUNDRY,
+    palette: CANAL_TUFF_FOUNDRY_PALETTE,
     plinthH: 3,
     baySpan: 6,
     floorH: 4,
     windowFaces: ['west', 'north', 'south'],
     protrudeFrame: false,
   });
-  buildCopperGableRoof(b, {
+  buildStoneGableRoof(b, {
     x0: 20,
     y0: 51,
     x1: 26,
     y1: 95,
     baseZ: 11,
-    ridgeAxis: 'y',
     overhang: 0,
-    gableWall: '切制安山岩砖',
-    agingBias: 0.25,
+    primaryTile: '切制火山渣砖',
+    weatheredTile: '深橡木板',
+    weatheredRatio: 0.24,
+    edgeTrim: '切制花岗岩砖',
+    gableWall: '切制凝灰岩砖',
+    ridgeCap: '深板岩瓦',
     seed: 2049,
   });
 
