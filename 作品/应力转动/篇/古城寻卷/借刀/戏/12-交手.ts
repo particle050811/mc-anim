@@ -65,11 +65,11 @@ const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 const FLOOR_Z = G4(0, -51, 0)[2];
 const ground = (p: V3): V3 => [p[0], p[1], FLOOR_Z];
 
-// ---------- 起点（合并时主 Agent 会把交接.ts handoffB3.liYing 同步为 LI_WALL_START） ----------
+// ---------- 起点（与交接.ts handoffB3.liYing = G4(-950.5, -42.0, 221.5) 严格对齐） ----------
 const W0 = handoffB3.warden;
 const hp0 = handoffB3.huangPan;
 const liu0 = handoffB3.liuXinzhong;
-const L0 = LI_WALL_START;
+const L0 = handoffB3.liYing;
 const wallTop = lerpV(hp0, liu0, 0.5) as V3;
 
 // ---------- 时刻（动作秒，endA = 8.80 - 39/60 = 8.15s） ----------
