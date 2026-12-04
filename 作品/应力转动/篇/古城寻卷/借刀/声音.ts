@@ -21,6 +21,7 @@ import { times as woolTimes } from './戏/11-羊毛罩.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
 import { times as retreatTimes } from './戏/14-撤.ts';
 import { allBoomFx } from './音爆.ts';
+import { halfStateAt } from '@库/特效/追踪弹道.ts';
 import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
@@ -177,12 +178,22 @@ const mortarCues = (): Cue[] =>
     (beats[seg.key].homingMortars ?? []).flatMap((v): Cue[] => {
       if (!v.paths.length) return [];
       const first = storyOf(seg.key, Math.min(...v.paths.map((p) => p.launchSec)));
+      // 劈开的炮哑火的那半个砸在地上一声闷响（承组四轮：6-迫击炮 三连、对峙里各劈开一发，一半炸、一半灭了往下掉）
+      const duds = (v.cuts ?? []).flatMap((cut) =>
+        (cut?.halves ?? [])
+          .filter((h) => h.fate.kind === 'fizzle' && h.landSec !== undefined)
+          .map((h): Cue => {
+            const story = storyOf(seg.key, h.landSec!);
+            return { story, asset: '音效/entity.generic.small_fall', peak: -20, at: halfStateAt(cut!, h, h.landSec!)?.p, label: '哑火落地', tier: '中' };
+          }),
+      );
       return [
         { story: first, asset: variant('音效/entity.creeper.hurt', 4, first), lufs: -19, at: v.paths[0]!.samples[0]?.p, label: '出炮', tier: '中' },
         ...v.paths.map((p): Cue => {
           const story = storyOf(seg.key, p.launchSec);
           return { story, asset: numbered('音效/efn.whoosh_light', 4, story), lufs: -25, at: p.samples[0]?.p, label: '炮出膛', tier: '中' };
         }),
+        ...duds,
       ];
     }),
   );
