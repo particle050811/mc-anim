@@ -7,8 +7,8 @@
 //   启动拔刀剑原样次元斩·甲（R=3.8m 亮边暗蓝球 + 44 斩线 + 完整四段收刀「咔」顿 10 帧 + 4 道「绝」斩击环），强硬直震退巨兽 3.8m 至 W_END，
 //   全段仅飘唯一大伤害数字 3791（无总血量框）→ 退定实测完好整格 LI_WARP，右手扣柄正面低姿戒备、左手腰侧前自然攥紧传送石起按 32 刻（PRESS_A=7.65），对上 8.05s 起蓄音爆。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import type { Cam } from '@engine/core/机位.ts';
-import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { smoothRigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
+import { clamp01, lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
 import { onGround } from '@库/角色/着地.ts';
 import { forwardOf, movePoint, READY, rightOf, sumLayers, wardenChain, wardenStand, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
@@ -28,7 +28,7 @@ import { mixPose } from '../../古城戏台/古城戏.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { blade, lobCast, placePose, poses, sheathed, type BladeAim, type Pose } from '../动作/姿势库.ts';
 import { buildKatanaSheathePlan } from '../动作/收刀.ts';
-import { dollyShot, smoothShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
@@ -753,41 +753,60 @@ export const beat: Beat = {
   fx,
   shots: [
     // 1. 墙头·逼仄：北墙东段南沿侧中景，画左下带出 7m 外墙根监守者，刘心忠急扫西边目光一凝
-    { name: '墙头·逼仄', t0: 0, t1: 0.42, cam: dollyShot(0, 0.42, { pos: G4(-861.5, -42.4, 215.2), tgt: G4(-865.6, -45.5, 215.0), lens: 24 }, { pos: G4(-861.8, -42.4, 215.3), tgt: G4(-867.5, -44.2, 214.0), lens: 25 }) },
+    { name: '墙头·逼仄', t0: 0, t1: 0.42, cam: glideShot(0, 0.42, { pos: G4(-861.5, -42.4, 215.2), tgt: G4(-865.6, -45.5, 215.0), lens: 24 }, { pos: G4(-861.8, -42.4, 215.3), tgt: G4(-867.5, -44.2, 214.0), lens: 25 }, 0.25) },
     // 2. 瞥见：西边同轴视线匹配中长焦（距高墙 14.7m 避 48m 雾限，#240 箱子被高墙严遮 12 格绝不可见）
     { name: '瞥见', t0: 0.42, t1: 0.72, cam: dollyShot(0.42, 0.72, { pos: G4(-936.0, -41.8, 219.5), tgt: G4(-950.5, -40.8, 221.5), lens: 32 }, { pos: G4(-936.4, -41.8, 219.6), tgt: G4(-950.5, -40.8, 221.5), lens: 33 }) },
     // 3. 甩炮：刘心忠起杖朝西上方全力甩出 112 m/s 追踪迫击炮调虎离山
     { name: '甩炮', t0: 0.72, t1: 1.05, cam: dollyShot(0.72, 1.05, { pos: G4(-861.6, -42.1, 215.3), tgt: G4(-871.1, -42.6, 209.9), lens: 26 }, { pos: G4(-861.8, -42.1, 215.35), tgt: G4(-874.0, -41.8, 210.5), lens: 26.5 }) },
     // 4. 跟炮：二阶低通平滑跟拍（彻底消灭旧版 f=21 硬跳），绿焰擦监守者头顶 5.5m 呼啸越墙俯冲
-    { name: '跟炮', t0: 1.05, t1: LOOK_SHOT, cam: smoothShot(1.05, LOOK_SHOT, rawShellCam, { posSigmaSec: 0.06, posZSigmaSec: 0.08, dirSigmaSec: 0.07 }) },
+    { name: '跟炮', t0: 1.05, t1: LOOK_SHOT, cam: smoothShot(1.05, LOOK_SHOT, rawShellCam, { posSigmaSec: 0.08, posZSigmaSec: 0.1, dirSigmaSec: 0.09 }) },
     // 5. 警觉：高墙断梁干净近景，耳畔破空尖啸，转头瞳孔映出绿焰蹬碎墙砖扑避
     { name: '警觉', t0: LOOK_SHOT, t1: 1.68, cam: dollyShot(LOOK_SHOT, 1.68, { pos: G4(-948.4, -41.4, 220.4), tgt: G4(-950.5, -40.6, 221.5), lens: 24 }, { pos: G4(-948.6, -41.2, 220.5), tgt: G4(-950.2, -40.4, 221.2), lens: 24.5 }) },
-    // 6. 爆楼炸屋：北巷东北高广角全景，R=6.0 轰塌 125 格高墙与 #240 半壁（空箱不浮空），李樱破烟翻跃落北巷
-    { name: '爆楼炸屋', t0: 1.68, t1: 2.18, debrisCap: 0.22, cam: dollyShot(1.68, 2.18, { pos: G4(-946.8, -42.5, 215.2), tgt: G4(-949.5, -45.2, 223.2), lens: 17 }, { pos: G4(-946.2, -42.2, 215.0), tgt: G4(-946.5, -48.0, 218.5), lens: 17.5 }) },
-    // 7. 引走·东逃：北墙东段一镜交代双向结果——监守者 23.4 m/s 西扑，前景墙顶二人立刻转身往东逃命！
-    { name: '引走·东逃', t0: 2.18, t1: 2.60, cam: dollyShot(2.18, 2.60, { pos: G4(-861.2, -41.8, 216.0), tgt: G4(-874.0, -47.0, 216.2), lens: 19 }, { pos: G4(-859.2, -41.8, 216.6), tgt: G4(-859.8, -44.2, 214.4), lens: 19 }) },
-    // 8. 欲传受阻：西巷南侧平滑跟拍切至斜前中近景（前段绕开 z=221 残墙不入墙），斜正面清楚拍到李樱站稳左手在腰前掏出亮紫传送石 → 闻东侧破墙震响果断收石按柄
-    { name: '欲传受阻', t0: 2.60, t1: wallOutA - 0.04, cam: smoothShot(2.60, wallOutA - 0.04, (a) => {
-      const k = smoothstep01(win(a, 2.60, T.liStop));
-      const p = liMove.at(a);
-      // 过 x=-934 前走北巷开阔区（z<=219.8，即场景 y>=20.2），彻底避开 (-938,-50,221) 残墙
-      const safeY = Math.max(p[1] - 2.4, G4(0, 0, 219.6)[1]);
-      const posRun: V3 = [p[0] - 1.4, safeY, p[2] + 1.6];
-      const posClose = G4(-920.8, -49.5, 223.4);
-      return { pos: lerpV(posRun, posClose, k) as V3, tgt: add3(p, [0.1, 0, 1.05]), lens: lerp(20, 25, k) };
-    }, { posSigmaSec: 0.08, posZSigmaSec: 0.14, dirSigmaSec: 0.08 }) },
+    // 6. 爆楼炸屋：北巷东北高广角带势全景，R=6.0 轰塌 125 格高墙与 #240 半壁（空箱不浮空），李樱破烟翻跃落北巷
+    { name: '爆楼炸屋', t0: 1.68, t1: 2.18, debrisCap: 0.22, cam: glideShot(1.68, 2.18, { pos: G4(-946.8, -42.5, 215.2), tgt: G4(-949.5, -45.2, 223.2), lens: 17 }, { pos: G4(-946.2, -42.2, 215.0), tgt: G4(-946.5, -48.0, 218.5), lens: 17.5 }, 0.25) },
+    // 7. 引走·东逃：北墙东段带势大圆摇镜一镜交代双向结果——监守者 23.4 m/s 西扑，前景墙顶二人立刻转身往东逃命！
+    { name: '引走·东逃', t0: 2.18, t1: 2.60, cam: glideShot(2.18, 2.60, { pos: G4(-861.2, -41.8, 216.0), tgt: G4(-874.0, -47.0, 216.2), lens: 19 }, { pos: G4(-859.2, -41.8, 216.6), tgt: G4(-859.8, -44.2, 214.4), lens: 19 }, 0.2) },
+    // 8. 欲传受阻：西巷南侧四点单调保形样条顺滑切至斜前中近景（全程严守北巷开阔区避开 (-938,-50,221) 残墙），消除贴脸超车甩头与急刹反号，清楚拍到掏传送石收石按柄（0 出画）
+    {
+      name: '欲传受阻',
+      t0: 2.60,
+      t1: wallOutA - 0.04,
+      cam: (() => {
+        const tEnd = wallOutA - 0.04;
+        const keys: readonly SplineKey[] = [
+          [2.60, { pos: G4(-942.7, -49.4, 218.8), tgt: add3(liMove.at(2.60), [0.1, 0, 1.05]), lens: 20 }],
+          [2.98, { pos: G4(-928.5, -49.45, 222.0), tgt: add3(liMove.at(2.98), [0.1, 0, 1.05]), lens: 21.8 }],
+          [3.34, { pos: G4(-921.2, -49.5, 223.6), tgt: add3(liMove.at(3.34), [0.1, 0, 1.05]), lens: 23.8 }],
+          [tEnd, { pos: G4(-920.8, -49.5, 223.4), tgt: add3(liMove.at(tEnd), [0.1, 0, 1.05]), lens: 24.5 }],
+        ];
+        return smoothShot(
+          2.60,
+          tEnd,
+          (a) => smoothRigSpline(keys, a, { startMode: 'moving', endMode: 'stop', tangentMode: 'monotone' }),
+          { posSigmaSec: 0.15, posZSigmaSec: 0.16, dirSigmaSec: 0.15, lensSigmaSec: 0.15 },
+        );
+      })(),
+    },
     // 9. 贯墙破洞：钻出拱墙西面前 2～3 帧切入，280+ 深板岩整块朝镜头炸涌，巨兽 0.8s 扑脸！
     { name: '贯墙破洞', t0: wallOutA - 0.04, t1: 4.16, debrisCap: 0.22, cam: smoothShot(wallOutA - 0.04, 4.16, (a) => {
-      const k = smoothstep01(win(a, wallOutA, 4.16));
+      const k = smootherstep01(win(a, wallOutA, 4.16));
       return { pos: lerpV(G4(-920.8, -49.3, 224.0), G4(-921.6, -49.2, 224.1), k) as V3, tgt: lerpV(G4(-916.0, -49.2, 221.5), wChest(a), 0.58 * k) as V3, lens: 17 };
-    }, { posSigmaSec: 0.07, dirSigmaSec: 0.08 }) },
-    // 10. 被迫硬架：动作线南侧中近景横移（z<=224.1 远离 z=225 南墙），爪对刀硬碰（纯防御、零伤害数字）+ 滑退 5.2m 铲出火星沟
-    { name: '被迫硬架', t0: 4.16, t1: 4.75, cam: smoothShot(4.16, 4.75, (a) => {
-      const k = smoothstep01(win(a, T.clash + 0.05, T.slideEnd));
-      return { pos: lerpV(G4(-922.0, -49.1, 224.1), G4(-929.4, -49.3, 224.0), k) as V3, tgt: lerpV(clashPoint, lerpV(liChest(a), wChest(a), 0.35) as V3, k) as V3, lens: 17 };
-    }, { posSigmaSec: 0.07, dirSigmaSec: 0.08 }) },
-    // 11. 避爆坑砸地：动作线南侧宽广角稳跟（z<=224.1 不入墙），画左 103 m/s 爆发西北侧闪李樱与画右巨兽爆坑砸地金光坑同框（零五连斩！）
-    { name: '避爆坑砸地', t0: 4.75, t1: 5.55, debrisCap: 0.22, cam: dollyShot(4.75, 5.55, { pos: G4(-927.5, -49.0, 224.1), tgt: G4(-926.4, -49.4, 221.0), lens: 15.5 }, { pos: G4(-929.2, -49.0, 224.1), tgt: G4(-927.4, -49.6, 220.8), lens: 16 }) },
+    }, { posSigmaSec: 0.09, dirSigmaSec: 0.11 }) },
+    // 10. 被迫硬架：动作线南侧带势同步横移（z<=224.1 远离 z=225 南墙），紧随滑退 5.2m 的李樱（0 出画）并抹平起步尖峰
+    {
+      name: '被迫硬架',
+      t0: 4.16,
+      t1: 4.75,
+      cam: glideShot(
+        4.16,
+        4.75,
+        { pos: G4(-922.0, -49.1, 224.1), tgt: lerpV(clashPoint, liChest(4.16), 0.35) as V3, lens: 17 },
+        { pos: G4(-929.4, -49.3, 224.0), tgt: lerpV(liChest(4.75), wChest(4.75), 0.28) as V3, lens: 17 },
+        0.2,
+      ),
+    },
+    // 11. 避爆坑砸地：动作线南侧带势宽广角稳跟（z<=224.1 不入墙），画左 103 m/s 爆发西北侧闪李樱与画右巨兽爆坑砸地金光坑同框（零五连斩！）
+    { name: '避爆坑砸地', t0: 4.75, t1: 5.55, debrisCap: 0.22, cam: glideShot(4.75, 5.55, { pos: G4(-927.5, -49.0, 224.1), tgt: G4(-926.4, -49.4, 221.0), lens: 15.5 }, { pos: G4(-929.2, -49.0, 224.1), tgt: G4(-927.4, -49.6, 220.8), lens: 16 }, 0.35) },
     // 12. 次元斩·甲 蓄势与收刀：西巷南偏西低仰角双主体构图——画左完整四段收刀李樱不切边，画右整颗 R=3.8m 亮银蓝菲涅尔暗蓝空间球 + 44 斩线，背景衬余烬微光与北墙灯笼
     { name: '次元斩·甲蓄势', t0: 5.55, t1: T_BLAST, debrisCap: 0.22, cam: dollyShot(5.55, T.click, { pos: G4(-932.2, -49.4, 224.0), tgt: G4(-926.9, -49.6, 220.6), lens: 17.5 }, { pos: G4(-931.8, -49.45, 223.9), tgt: G4(-926.8, -49.5, 220.7), lens: 18.5 }) },
     // 13. 斩开·震退：同侧平稳宽广角（z<=224.1 不入墙），完整收进左端李樱持刀稳立 + 全球亮白 + 4 道「绝」斩击环 + 震退 3.8m + 唯一红字 3791（无总血量框）

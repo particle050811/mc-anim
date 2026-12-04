@@ -856,18 +856,18 @@ if (Math.abs(endA - SEC_A) > 1e-9) throw new Error('6-拆恼鬼：SEC_A 和停�
 // 铲出去那一路的跟拍：贴着他南边 3 米同速走，快到墙时机位刹住（软刹，不一下停）
 const SLIDE_CAM_STOP = g(-904.6, -50, 222)[0];
 const slideCamX = (x: number) => SLIDE_CAM_STOP + 0.9 * Math.log1p(Math.exp((x - SLIDE_CAM_STOP) / 0.9));
-/** 跟拍：机位在他身后 0.9 格（x）、场景 y（南北）camY、高 camZ；看他的髋（光滑刹停 + 高斯低通，避免急刹折角） */
+/** 跟拍：机位在他身后 0.9 格（x）、场景 y（南北）camY、高 camZ；看他的髋（光滑刹停 + 宽窗高斯低通，避免急刹折角） */
 const slideCam = (t0: number, t1: number, camY: number, camZ: number, lens: number) =>
   smoothShot(
     t0,
     t1,
     (a) => {
-      const p = hpHip(softMin(a, BEAM, 0.08));
-      const lag = hpHip(Math.max(STRIKE, softMin(a, CRASH, 0.08) - 0.02));
+      const p = hpHip(softMin(a, BEAM, 0.14));
+      const lag = hpHip(Math.max(STRIKE, softMin(a, CRASH, 0.14) - 0.02));
       const beamLook = bump(a, CRASH, 2.32) * 1.2;
       return { pos: [slideCamX(lag[0] + 0.9), camY, camZ] as V3, tgt: [p[0] - 0.5, p[1], p[2] + 0.1 + beamLook] as V3, lens };
     },
-    { posSigmaSec: 0.11, posZSigmaSec: 0, dirSigmaSec: 0.14 },
+    { posSigmaSec: 0.22, posZSigmaSec: 0, dirSigmaSec: 0.26 },
   );
 const SLIDE_CUT = 1.32, SLIDE_BACK = 1.58;
 const shots: ShotDef[] = [
@@ -887,13 +887,13 @@ const shots: ShotDef[] = [
   //   （复看乙 M9：原来东边侧面拍，五只恼鬼只是天上小白点。机位跟过 LUNGE 就撞上他往回弹的头）
   { name: '扑', t0: 2.5, t1: 2.8, cam: smoothShot(2.5, 2.8, (a) => {
     const v = vexPlans[0].path;
-    const p = v.at(softMin(a, LUNGE, 0.06) - 0.09);
-    return { pos: [p[0], p[1] + 0.3, p[2] + 0.6] as V3, tgt: lerpV(v.at(a + 0.1), liChest(softMin(a, LUNGE, 0.06)), 0.4) as V3, lens: 16 };
-  }, { posSigmaSec: 0.12, posZSigmaSec: 0.12, dirSigmaSec: 0.14 }) },
+    const p = v.at(softMin(a, LUNGE, 0.1) - 0.09);
+    return { pos: [p[0], p[1] + 0.3, p[2] + 0.6] as V3, tgt: lerpV(v.at(a + 0.1), liChest(softMin(a, LUNGE, 0.1)), 0.4) as V3, lens: 16 };
+  }, { posSigmaSec: 0.18, posZSigmaSec: 0.18, dirSigmaSec: 0.2 }) },
   // 让：东边侧面，他往镜头这边一跳让开，蹲下、蹿起来迎上去
   { name: '让', t0: 2.8, t1: LEAP + 0.04, cam: dollyShot(2.8, LEAP, { pos: g(-855.2, -49.2, 218.8), tgt: g(-859.2, -48.0, 217.2), lens: 16 }, { pos: g(-855.4, -49.25, 219.0), tgt: g(-858.8, -47.2, 217.6), lens: 16 }) },
-  // 旋斩：半空绕着他转，斩三只、踩、上撩、反手；墙头上刘心忠甩炮（拉大圆心低通窗宽滤除半空折向折角）
-  { name: '旋斩', t0: LEAP + 0.04, t1: 4.42, cam: orbitShot(LEAP, 4.42, (a) => liChest(a), [4.0, 3.6], [0.3, -0.4], [205, 290], 16, 0.2, { sigmaSec: 0.16, zSigmaSec: 0.24 }) },
+  // 旋斩：半空绕着他转，斩三只、踩、上撩、反手；极宽窗平滑圆心 + 外层平滑消除半空踩怪尾段折角
+  { name: '旋斩', t0: LEAP + 0.04, t1: 4.42, cam: smoothShot(LEAP + 0.04, 4.42, orbitShot(LEAP, 4.42, (a) => liChest(a), [4.0, 3.6], [0.3, -0.4], [205, 290], 16, 0.2, { sigmaSec: 0.36, zSigmaSec: 0.45 }), { posSigmaSec: 0.18, posZSigmaSec: 0.22, dirSigmaSec: 0.18 }) },
   // 追踪炮：他落地那块西南边贴地往上看，三发从天上拐下来扎向他，他一落地就蹿出画
   { name: '追踪炮', t0: 4.42, t1: 5.0, cam: dollyShot(4.42, 5.0, { pos: g(-866.0, -49.5, 221.6), tgt: g(-862.4, -45.0, 216.6), lens: 16 }, { pos: g(-866.2, -49.6, 221.8), tgt: g(-863.6, -49.0, 218.0), lens: 16 }) },
   // 咬上去：南边侧面跟拍，他一块羊毛一块羊毛往西蹿，三发拐着弯咬在后面（平滑跟拍滤除每跳一步的瞬时加速度尖峰）

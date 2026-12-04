@@ -12,7 +12,7 @@ import { sparksGlows, type SparkEmitter } from '@库/特效/火星.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { lootPose, mixPose } from '../../古城戏台/古城戏.ts';
 import { add3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
-import { dollyShot, smoothShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -306,23 +306,17 @@ export const beat: Beat = {
   speedDashes,
   fx: slideFx,
   shots: [
-    // 镜 1 冲入：残屋南侧平滑微推摇跟，72–85 m/s 沿北巷缺口破风疾冲跃向东北墙头（越过墙角前硬切入屋，避免东墙挡前景）
+    // 镜 1 冲入：沿北巷中轴 x=-948.4 略退至残屋南侧开阔高点，匀速大圆云台平滑跟摇（总转角收敛至 ~24°），彻底消除 15,077°/s² 贴脸暴甩，稳稳框住 72–85 m/s 破风疾冲跃向墙头全过程
     {
       name: '冲入',
       t0: 0,
       t1: times.vaultCut,
-      cam: smoothShot(
+      cam: glideShot(
         0,
         times.vaultCut,
-        (a) => {
-          const k = smoothstep01(win(a, 0, times.vaultCut));
-          return {
-            pos: lerpV(G4(-948.4, -48.8, 227.5), G4(-948.4, -48.2, 227.1), k) as V3,
-            tgt: add3(move.at(a), [0, 0, 1.0]),
-            lens: 19,
-          };
-        },
-        { posSigmaSec: 0.05, dirSigmaSec: 0.06 },
+        { pos: G4(-948.4, -45.6, 231.2), tgt: lerpV(add3(move.at(0), [0, 0, 1.0]), add3(move.at(times.vaultCut * 0.5), [0, 0, 1.0]), 0.35) as V3, lens: 18 },
+        { pos: G4(-948.4, -45.0, 230.6), tgt: add3(move.at(times.vaultCut), [0, 0, 1.0]), lens: 18 },
+        0,
       ),
     },
     // 镜 2 翻刹：屋内西南低角平滑微推，凌空翻入无羊毛残屋硬落踏裂深板岩起火星斜滑急刹至箱前
@@ -339,7 +333,7 @@ export const beat: Beat = {
       t1: times.wallCut,
       cam: dollyShot(times.open, times.wallCut, { pos: G4(-954.1, -48.4, 228.9), tgt: G4(-952.6, -49.3, 229.1), lens: 19 }, { pos: G4(-954.0, -48.3, 229.1), tgt: G4(-952.5, -49.15, 229.3), lens: 19 }),
     },
-    // 镜 4 上墙：残屋东侧高机位平滑跟升（实测全程 0 遮挡），smoothShot 跟住 78–80 m/s 二段腾空跃上 z=221 8 格高墙断梁东端不出画
+    // 镜 4 上墙：残屋东侧高机位大圆平滑跟升至落墙顶时刻 wallLand 顺滑收停，消除二段蹬墙 3 次俯仰反号并全程居中 0 出画
     {
       name: '上墙',
       t0: times.wallCut,
@@ -347,15 +341,14 @@ export const beat: Beat = {
       cam: smoothShot(
         times.wallCut,
         SEC,
-        (a) => {
-          const k = smoothstep01(win(a, times.wallCut, SEC));
-          return {
-            pos: lerpV(G4(-946.8, -44.0, 229.2), G4(-946.0, -40.8, 224.8), k) as V3,
-            tgt: add3(move.at(a), [0, 0, 1.0]),
-            lens: 18,
-          };
-        },
-        { posSigmaSec: 0.07, posZSigmaSec: 0.08, dirSigmaSec: 0.07 },
+        glideShot(
+          times.wallCut,
+          times.wallLand + 0.02,
+          { pos: G4(-946.8, -44.0, 229.2), tgt: add3(move.at(times.wallCut), [0, 0, 1.3]), lens: 18 },
+          { pos: G4(-946.0, -40.8, 224.8), tgt: add3(move.at(SEC), [0, 0, 1.0]), lens: 18 },
+          0.25,
+        ),
+        { posSigmaSec: 0.08, posZSigmaSec: 0.08, dirSigmaSec: 0.09 },
       ),
     },
   ],

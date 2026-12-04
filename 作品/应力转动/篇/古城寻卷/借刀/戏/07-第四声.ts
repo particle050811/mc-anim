@@ -83,18 +83,18 @@ const PIN_FRAME = g(-867.6, -49.7, 218.5);
 const HOLD_END = SHRIEK + 0.5; // 贴着尖啸体看半秒再往后拉
 const PIN_PUSH = add3(PIN_STOP, scale3(norm3(sub3(PIN_FRAME, PIN_STOP)), 0.35));
 const PIN_HOLD_CAM = { pos: PIN_PUSH, tgt: PIN_FRAME, lens: 22 };
-// 钉：单调保形样条把追箭到钉入感测体、顺势微推停住串成一条无折角光滑轨，末尾无缝落回 PIN_HOLD_CAM
+// 钉：单调保形样条把追箭到钉入感测体、顺势前滑收势串成一条无折角光滑轨，收平焦距波动并拉宽低通，末尾无缝落回 PIN_HOLD_CAM
 const pinSplineKeys = [
-  [PARRY + KNOCK_TAIL, { pos: PIN_START, tgt: add3(arrowFlight(PARRY + KNOCK_TAIL), scale3(outDir, 0.4)), lens: 24 }],
-  [(PARRY + KNOCK_TAIL + IMPACT) / 2, { pos: PIN_MID, tgt: add3(arrowFlight((PARRY + KNOCK_TAIL + IMPACT) / 2), scale3(outDir, 0.4)), lens: 23 }],
-  [IMPACT + 0.14, { pos: lerpV(PIN_STOP, PIN_PUSH, 0.55) as V3, tgt: PIN_FRAME, lens: 22.2 }],
+  [PARRY + KNOCK_TAIL, { pos: PIN_START, tgt: add3(arrowFlight(PARRY + KNOCK_TAIL), scale3(outDir, 0.4)), lens: 23 }],
+  [lerp(PARRY + KNOCK_TAIL, IMPACT, 0.58), { pos: PIN_MID, tgt: add3(arrowFlight((PARRY + KNOCK_TAIL + IMPACT) / 2), scale3(outDir, 0.4)), lens: 22.6 }],
+  [lerp(IMPACT, HOLD_END, 0.45), { pos: lerpV(PIN_MID, PIN_PUSH, 0.85) as V3, tgt: PIN_FRAME, lens: 22.15 }],
   [HOLD_END, PIN_HOLD_CAM],
 ] as const;
 const pinCam = smoothShot(
   PARRY + KNOCK_TAIL,
   HOLD_END,
   (a) => smoothRigSpline(pinSplineKeys, a, { startMode: 'moving', endMode: 'stop', tangentMode: 'monotone' }),
-  { posSigmaSec: 0.15, posZSigmaSec: 0.15, dirSigmaSec: 0.16, lensSigmaSec: 0.14 },
+  { posSigmaSec: 0.26, posZSigmaSec: 0.26, dirSigmaSec: 0.26, lensSigmaSec: 0.26 },
 );
 
 // ---------- 时刻（动作秒） ----------

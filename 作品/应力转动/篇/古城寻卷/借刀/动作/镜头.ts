@@ -21,6 +21,18 @@ export const dollyShot = (t0: number, t1: number, from: Cam, to: Omit<Cam, 'lens
 export const whipShot = (t0: number, t1: number, pos: V3, fromTgt: V3, toTgt: V3, lens: number): CamFn =>
   dollyShot(t0, t1, { pos, tgt: fromTgt, lens }, { pos, tgt: toTgt, lens });
 
+/**
+ * 带势云台推拉/摇镜：在 [t0, t1] 内按 `lerp(u, smootherstep01(u), ease)`（默认 ease = 0.25）沿大圆平移转向、对数变焦。
+ * 适合 0.2～0.6 秒高速动作短镜，保留自然切入/切出云台惯性，消除五次缓动在极短时窗内「0→猛冲→急刹」带来的高角加速度与顿挫感。
+ */
+export const glideShot = (t0: number, t1: number, from: Cam, to: Omit<Cam, 'lens'> & { lens?: number }, ease = 0.25): CamFn => {
+  const dst: Cam = { ...to, lens: to.lens ?? from.lens };
+  return (t) => {
+    const u = win(t, t0, t1);
+    return lerpRig(from, dst, lerp(u, smootherstep01(u), ease), { rotInterp: '球面', lensMode: '对数' });
+  };
+};
+
 export type TrackShotOptions = {
   /** 水平跟拍滤波窗宽（秒），默认 0.085；传 0 关闭平滑 */
   sigmaSec?: number;
