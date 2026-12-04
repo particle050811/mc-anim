@@ -34,10 +34,13 @@ float breakLod(vec2 local) {
   return clamp(log2(max(max(length(dFdx(tc)), length(dFdy(tc))), 1e-6)), 0.0, ${Math.log2(cell)}.0);
 }`;
 
-type Uniforms = { uSec: { value: number }; breakAtlas: { value: THREE.Texture }; uNear: { value: THREE.Vector2 }; uFaceShade: { value: number } };
+type Uniforms = { uSec: { value: number }; breakAtlas: { value: THREE.Texture }; uNear: { value: THREE.Vector2 }; uFaceShade: { value: number }; uCap: { value: number } };
 /** 碎块乘原版面明暗（顶 1、南北 0.8、东西 0.6、底 0.5，按碎块这一刻在场景里的朝向插着算）：自发光的羊毛白碎块不乘就是一片片平白方片，
  *  整块羊毛乘了、碎块没乘也对不上（复看丙 12-03）。画布里给 true 才乘，不给和原来一样 */
 export const DebrisFaceShade = React.createContext(false);
+/** 碎块在画面上（对角线）超过画高的这么多就绕自己中心缩没（到 1.5 倍缩完）；0 = 不管，和原来一样。镜头跟着人穿过一团刚飞起来的整块碎块时，
+ *  离镜头两三米的整块放大成半屏一块、一帧一换（6-风矢借道「冲」头，第三版三看甲 中 2）；按离镜头多远淡（ParticleNearFade）管不住：3 米外的整块也占半屏 */
+export const DebrisScreenCap = React.createContext(0);
 
 // 洞壁、还没碎到的格：顶点带贴图号、叠加层、染色、环境光遮蔽、时间窗
 const staticMaterial = (u: Uniforms) => {
@@ -89,8 +92,9 @@ const debrisMaterial = (u: Uniforms) => {
     sh.uniforms.selfLight = selfLight;
     sh.uniforms.uNear = u.uNear;
     sh.uniforms.uFaceShade = u.uFaceShade;
+    sh.uniforms.uCap = u.uCap;
     sh.vertexShader =
-      'attribute vec2 bUv;\nattribute float bFace;\nattribute vec3 iTexA;\nattribute vec3 iTexB;\nattribute vec3 iTint;\nattribute float iMask;\nattribute vec3 iUvRect;\nuniform vec2 uNear;\nuniform float uFaceShade;\nvarying vec2 vBUv;\nvarying float vTexId;\nvarying vec3 vTintC;\nvarying float vTinted;\nvarying float vShade;\n' +
+      'attribute vec2 bUv;\nattribute float bFace;\nattribute vec3 iTexA;\nattribute vec3 iTexB;\nattribute vec3 iTint;\nattribute float iMask;\nattribute vec3 iUvRect;\nuniform vec2 uNear;\nuniform float uFaceShade;\nuniform float uCap;\nvarying vec2 vBUv;\nvarying float vTexId;\nvarying vec3 vTintC;\nvarying float vTinted;\nvarying float vShade;\n' +
       sh.vertexShader
         // 面明暗按场景坐标（Z 朝上，碎块网格就在场景组里，实例矩阵到场景）里的朝向：竖着的面南北 0.8、东西 0.6，朝上往 1、朝下往 0.5 插
         .replace(
@@ -103,14 +107,16 @@ const debrisMaterial = (u: Uniforms) => {
           ].join('\n'),
         )
         // 画布给了 ParticleNearFade：离镜头近的碎块绕自己中心缩没（同粒子：中心离镜头的距离减半对角线，起～止之间渐显）。一块碎块飞到镜头跟前会放大成一两帧的整块平涂色（复看丙 12-03）
+        // 给了 DebrisScreenCap：半对角线投到画面上（× 投影矩阵的 [1][1]、÷ 深度 = 对角线占画高几成）超过 uCap 也缩，到 1.5 倍缩完
         .replace(
           '#include <begin_vertex>',
           [
             '#include <begin_vertex>',
-            '\tif (uNear.y > 0.0) {',
+            '\tif (uNear.y > 0.0 || uCap > 0.0) {',
             '\t\tvec4 nearC = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);',
             '\t\tfloat nearR = 0.866 * max(length(instanceMatrix[0].xyz), max(length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)));',
-            '\t\ttransformed *= smoothstep(uNear.x, uNear.y, length(nearC.xyz) - nearR);',
+            '\t\tif (uNear.y > 0.0) transformed *= smoothstep(uNear.x, uNear.y, length(nearC.xyz) - nearR);',
+            '\t\tif (uCap > 0.0) transformed *= 1.0 - smoothstep(uCap, 1.5 * uCap, nearR * projectionMatrix[1][1] / max(-nearC.z, 1e-3));',
             '\t}',
           ].join('\n'),
         )
@@ -187,7 +193,7 @@ const lin = (v: number) => Math.pow(v, 2.2);
 type Built = { uniforms: Uniforms; walls: THREE.Mesh | null; debris: THREE.InstancedMesh | null; dispose: () => void };
 const build = (plan: BreakPlan): Built => {
   const atlas = blockAtlas();
-  const uniforms: Uniforms = { uSec: { value: 0 }, breakAtlas: { value: atlas.original }, uNear: { value: new THREE.Vector2(0, 0) }, uFaceShade: { value: 0 } };
+  const uniforms: Uniforms = { uSec: { value: 0 }, breakAtlas: { value: atlas.original }, uNear: { value: new THREE.Vector2(0, 0) }, uFaceShade: { value: 0 }, uCap: { value: 0 } };
   const disposables: { dispose: () => void }[] = [];
   let walls: THREE.Mesh | null = null;
   const f = plan.faces;
@@ -275,8 +281,10 @@ export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: n
   useEffect(() => () => built.dispose(), [built]);
   const nearFade = useContext(ParticleNearFade);
   const faceShade = useContext(DebrisFaceShade);
+  const screenCap = useContext(DebrisScreenCap);
   built.uniforms.uSec.value = sec;
   built.uniforms.uFaceShade.value = faceShade ? 1 : 0;
+  built.uniforms.uCap.value = screenCap;
   built.uniforms.uNear.value.set(nearFade?.[0] ?? 0, nearFade?.[1] ?? 0);
   if (built.debris) {
     const arr = built.debris.instanceMatrix.array as Float32Array;

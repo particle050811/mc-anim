@@ -151,11 +151,12 @@ const shotT = {
   far: [times.standUp + 0.05, 99],
 } as const;
 
-// 闷响以后洞顶落下来的灰（剧本「洞顶落下细灰」）：几十颗灰粒从他头顶 3 米多飘下来，落在肩上、墙沿上（motes）；几缕细灰从画上沿垂下来（puffs）
+// 闷响以后洞顶落下来的灰（剧本「洞顶落下细灰」）：几十颗灰粒从他头顶 3 米多飘下来，落在肩上、墙沿上（motes）；几缕细灰从画上沿垂下来（puffs）。
+//   落点往北（「远声」画左）挪 1.2 米、灰缕细一点：正落在他头上，静看像头顶冒烟（第三版三看甲 轻 7）。机位朝东看，往东挪只是离镜头远一点，画里还在头上
 const farDustAt = (() => {
   const s0 = storyAt('6-古城无声', times.boom);
-  const over = add3(lerpV(standFeet, wallFeet, 0.5) as V3, [0, 0, 3.0]);
-  const puffs = fallingPuffs({ sec: s0 + 0.2, at: over, spread: 2.0, spreadSec: 0.8, count: 12, speed: 1.6, size: 0.22, grow: 2.5, alpha: 0.35, life: 2.6, color: DUST_LIT, seed: 172 });
+  const over = add3(lerpV(standFeet, wallFeet, 0.5) as V3, [0, 1.2, 3.0]);
+  const puffs = fallingPuffs({ sec: s0 + 0.2, at: over, spread: 2.0, spreadSec: 0.8, count: 12, speed: 1.6, size: 0.15, grow: 2.5, alpha: 0.35, life: 2.6, color: DUST_LIT, seed: 172 });
   const motes = planMotes({ sec: s0 + 0.1, at: over, spread: 2.2, spreadSec: 1.0, count: 60, speed: 1.4, life: 3.0, floor: standFeet[2], seed: 171 });
   return (t: number): ScreenFx => ({ puffs, glows: motesAt(motes, t, { color: DUST_LIT, alpha: 0.55, width: 0.018 }) });
 })();
@@ -184,17 +185,18 @@ export const beat: Beat = {
       return { pos, tgt: lerpV(land, liChest(t), 0.2 + 0.6 * k) as V3, lens: 18 };
     } },
     // 疾行：身后 3 米跟拍，滚起来沿 C 段疾跑、跳 B 一点就走、前空翻落 A、朝北一跃。
-    //   走向取前后 0.35 秒的弦：朝北那一跃机位 0.7 秒里转过去（原来 0.3 秒，段内 177～181 四帧甩完大半个 90°，复看甲 中 5）；机位偏墙内侧 0.9 米、高 1.9 米
+    //   走向取前后 0.6 秒的弦：朝北那一跃机位 1.2 秒里转过去（0.3 秒时段内 177～181 四帧甩完大半个 90°，复看甲 中 5；0.7 秒还是一甩，三看甲 轻 10）；机位偏墙内侧 0.9 米、高 1.9 米
     //   （原来偏外侧、高 1.35，正好擦着墙顶 z 213 那排垛口上方 0.35 米过，前景垛口一帧有一帧没，看片甲 #9）。
-    //   头 0.15 秒机位贴近他身后上方（1.6 米、高 2.6）再退开：他刚从那块白羊毛上滚起来，3 米外看过去羊毛顶面占了半个画左下（复看甲 轻）
+    //   头 0.3 秒机位从他身后上方（2.2 米、高 2.6）退开：他刚从那块白羊毛上滚起来，3 米外看过去羊毛顶面占了半个画左下（复看甲 轻）；
+    //   原来 1.6 米、0.15 秒退完，头几帧只看到他倒着的脸和护目镜（三看甲 轻 12）
     { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: (t) => {
       const p = liTrack.at(t - 0.03);
       const q = liTrack.at(t + 0.1);
-      const a0 = liTrack.at(t - 0.35), a1 = liTrack.at(t + 0.35);
+      const a0 = liTrack.at(t - 0.6), a1 = liTrack.at(t + 0.6);
       const d = norm3([a1[0] - a0[0], a1[1] - a0[1], 0.0001]);
       const side: V3 = [d[1], -d[0], 0];
-      const off = smoothstep01(win(t, shotT.sprint[0], shotT.sprint[0] + 0.15));
-      return { pos: add3(add3(p, scale3(d, -lerp(1.6, 3.0, off))), add3(scale3(side, 0.9), [0, 0, lerp(2.6, 1.9, off)])), tgt: add3(q, [0, 0, 0.9]), lens: 20 };
+      const off = smoothstep01(win(t, shotT.sprint[0], shotT.sprint[0] + 0.3));
+      return { pos: add3(add3(p, scale3(d, -lerp(2.2, 3.0, off))), add3(scale3(side, 0.9), [0, 0, lerp(2.6, 1.9, off)])), tgt: add3(q, [0, 0, 0.9]), lens: 20 };
     } },
     // 入屋：屋子北头、感测体 (−1092, −47, 191) 东边离地 2 米：画左下是感测体和尖啸体，往南看他从南墙豁口飞进来（机位再往西，那截墙垛挡住他）、落在羊毛上刹住转身，
     //   左手往身后一甩，羊毛落在感测体和箱子的连线上、画面正中（三样一条线，看得出是拿它挡）。原来机位在箱子北边，那块羊毛离镜头一米多、

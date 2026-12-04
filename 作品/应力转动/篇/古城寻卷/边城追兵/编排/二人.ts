@@ -161,9 +161,13 @@ export const pitGround = (who: '刘' | '黄', t: number): V3 => {
   return [start[0], start[1] - j.x, start[2] + lift + j.z];
 };
 // 坑口这一截用 库/角色/疾跑.ts 的冲刺跑（用户 12-02 看成片第 27 帧：「移动方式还是竞走？」，指腿像走路、不压身子不甩臂）：弯膝、肘弯着大摆臂、前倾、腾空；
-// 再加冲刺的劲（burst：多压 12°、腾空高一半，起跳前刹车那 0.3 秒也照冲刺的幅度摆），前倾、步幅一眼看得出；机位在两人右前方跟拍（机位.ts）。
-// 步频、周期数照旧（runCadence 积出来的），落脚时刻不变。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
+// 再加冲刺的劲（burst 0.6：多压 7°、腾空高三成，起跳前刹车那 0.3 秒也照冲刺的幅度摆）；机位在两人西边侧着跟拍（机位.ts），侧着看前倾本来就清楚，给满 1 压得像往前扑。
+// stride：步子拉开、后腿蹬直、腾空劈开（第三版三看甲 严重 1：两腿一起蜷在胯下、杖横在胸前不动，像蹲着往前扑，用户看到同一帧会再点一次）。
+// 刘心忠右手单手拎着杖（画面.tsx 给 追兵.tsx 的 staffCarry）：拿杖那只胳膊摆幅压到四成半、摆的中心在竖直往后 10°、肘弯 65°，空着的左手照冲刺的幅度大摆。
+// 步频、周期数照旧（runCadence 积出来的），落脚时刻不变（段.ts 的 刘心忠跑步 1～4、黄叛跑步 1～6 不用重算）。画面里这一截两人用弯膝的四肢（画面.tsx 的 jointed）。
 const heightOf = (who: '刘' | '黄') => (who === '刘' ? liuHeight : 1.875);
+const SPRINT = { burst: 0.6, stride: 1 } as const;
+const carryStaff = (who: '刘' | '黄', p: FigurePose): FigurePose => (who === '刘' ? { ...p, armR: -10 + 0.45 * (p.armR - 12), elbowR: 65, armRRoll: 4 } : p);
 const atPit = (who: '刘' | '黄', t: number): { pose: FigurePose; present: boolean } => {
   const { start, edge, lift, takeoffSec } = pitRun(who);
   const yaw = 180; // 朝南跑
@@ -173,11 +177,11 @@ const atPit = (who: '刘' | '黄', t: number): { pose: FigurePose; present: bool
     // 起跳以前：在大街上往南跑，起跳那一刻到坑沿
     const run = pitApproach(-sinceTakeoff);
     const loc: V3 = [start[0], start[1] + run.dist, start[2] + stepUp(lift, -sinceTakeoff)];
-    return { pose: sprintPose(loc, yaw, -run.cycles, run.speed, { height, burst: 1 }), present: true };
+    return { pose: carryStaff(who, sprintPose(loc, yaw, -run.cycles, run.speed, { height, ...SPRINT })), present: true };
   }
   // 起跳以后：照着疾跑的腿接着摆、整个人按疾跑起跳的弧线往上走，0.3 秒里收成腾空的样子（腿一前一后弯着），之后两臂往上甩
   const j = sprintLeap(edge, sinceTakeoff);
-  const run = sprintPose([start[0], start[1] - j.x, start[2] + lift], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height, burst: 1 });
+  const run = carryStaff(who, sprintPose([start[0], start[1] - j.x, start[2] + lift], yaw, j.x / runStride(takeoffSpeed), takeoffSpeed, { height, ...SPRINT }));
   const loc: V3 = [run.loc[0]!, run.loc[1]!, run.loc[2]! + j.z];
   const k = smoothstep01(sinceTakeoff / 0.3);
   const up = smoothstep01((sinceTakeoff - 0.3) / 0.35);

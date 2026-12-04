@@ -371,11 +371,13 @@ const STRAND_R = [1, 0.78, 1.18];
 const TRAIL_SEC = 0.07;
 const TRAIL_FAR_SEC = 0.2;
 const SHEATH_RATE = 700;
-/** 画法里随镜头取的量（各拍按机位给）：farTrail 尾迹远看那层（宽 0.8 格的淡金光）的亮度倍数，默认 1；近景迎着箭拍时给小，不然叠成一团白 */
-export type WindGlowOptions = { farTrail?: number };
+/** 画法里随镜头取的量（各拍按机位给）：farTrail 尾迹远看那层（宽 0.8 格的淡金光）的亮度倍数，默认 1；近景迎着箭拍时给小，不然叠成一团白。
+ *  spiral 螺旋风痕的亮度倍数，默认 1：迎着箭顺着箭路往回看，箭后 9～48 米的螺旋压成一团白圈，像有第二个东西追着箭（6-风矢借道「迎」） */
+export type WindGlowOptions = { farTrail?: number; spiral?: number };
 const flightGlows = (p: WindArrowPlan, sec: number, o: WindGlowOptions = {}): GlowItem[] => {
   if (!p.flight || sec < p.release) return [];
   const farTrail = o.farTrail ?? 1;
+  const spiralK = o.spiral ?? 1;
   const out: GlowItem[] = [];
   const d = arrowDist(p, sec);
   const flying = sec < p.hitSec;
@@ -396,7 +398,7 @@ const flightGlows = (p: WindArrowPlan, sec: number, o: WindGlowOptions = {}): Gl
   // 最年轻的那一截不画：最后一个顶点钉在年龄 minAge 那一点上（跟着箭走），它前面的顶点照旧钉在空气里
   const spiralXs = gridXs(tailX - spiralLen, tailX - p.arrowSpeed * Math.max(0, SPIRAL.minAge - extra), dx);
   const span = SPIRAL.fadeSec - SPIRAL.minAge;
-  for (let j = 0; j < SPIRAL.strands; j++) {
+  for (let j = 0; j < (spiralK > 0 ? SPIRAL.strands : 0); j++) {
     let prev: V3 | undefined;
     let prevAge = 0;
     let prevX = 0;
@@ -422,8 +424,8 @@ const flightGlows = (p: WindArrowPlan, sec: number, o: WindGlowOptions = {}): Gl
         const xm = 0.5 * (x + prevX);
         const wisp = smoothstep(-0.3, 0.5, Math.sin((2 * Math.PI * xm) / 11.3 + 2.7 * j) + 0.6 * Math.sin((2 * Math.PI * xm) / 4.7 + 1.9 * j + 0.5));
         const k = (1 - u) ** 1.2 * smoothstep(0, 0.12, u) * wisp;
-        out.push(chainItem(prev, pt, 0.005 + 0.024 * taper * (0.85 + 0.15 * n2), AIR, 0.55 * k, 0.45));
-        out.push(chainItem(prev, pt, 0.03 + 0.05 * taper, RING, 0.08 * k * smoothstep(0.05, 0.25, u), 0));
+        out.push(chainItem(prev, pt, 0.005 + 0.024 * taper * (0.85 + 0.15 * n2), AIR, 0.55 * k * spiralK, 0.45));
+        out.push(chainItem(prev, pt, 0.03 + 0.05 * taper, RING, 0.08 * k * spiralK * smoothstep(0.05, 0.25, u), 0));
       }
       prev = pt;
       prevAge = age;

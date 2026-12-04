@@ -25,6 +25,9 @@ export type SprintOpts = {
   /** 动漫冲刺的劲（0～1）：前倾多 12°、撑地屈膝多 10°、腾空高一半，慢下来（刹车、起跳前）也照冲刺的幅度摆、不退成慢跑。
    *  正面、斜前方拍人朝镜头冲过来时，压身子、甩臂、蹦起来才看得出（侧面拍不用加） */
   burst?: number;
+  /** 步子拉开（0～1）：蹬地那一下后腿再往后伸 10°、几乎蹬直，腾空时后腿劈得更开（大腿到 −55°、膝只弯 16°），摆动腿小腿少往臀下收（112°）、大腿抬到 86°，
+   *  撑地正中少屈 18°。默认 0 照原样；侧着跟拍时步幅横着读得出（6-追进竖井：两腿一起蜷在胯下，像蹲着往前扑，第三版三看甲 严重 1） */
+  stride?: number;
 };
 
 /** 步频（周期/秒）：同 跑步.ts 的 runCadence（规矩「步态」） */
@@ -59,27 +62,27 @@ type Gait = {
 };
 // 摆动段（σ：0 蹬离地 → 1 落地）的关键姿态，慢跑一套、冲刺一套。蹬离地后后腿先伸直往后再折（腾空劈开的那一下），然后小腿收到臀下、大腿往前抬平、小腿甩开落地
 const SWING_KNOTS = [0.14, 0.38, 0.62, 0.8];
-const SWING_THIGH = { jog: [-32, 8, 55, 42], sprint: [-42, 14, 82, 62] };
-const SWING_KNEE = { jog: [40, 105, 85, 35], sprint: [32, 138, 105, 42] };
+const SWING_THIGH = { jog: [-32, 8, 55, 42], sprint: [-42, 14, 82, 62], long: [-55, 6, 86, 64] };
+const SWING_KNEE = { jog: [40, 105, 85, 35], sprint: [32, 138, 105, 42], long: [16, 112, 92, 36] };
 
-const gaitFor = (v: number, cadence: number, height: number, crouch: number, burst: number): Gait => {
+const gaitFor = (v: number, cadence: number, height: number, crouch: number, burst: number, stride = 0): Gait => {
   const k = Math.max(intensity(v), burst);
   const duty = sprintDuty(v, cadence, height);
   const pxPerM = 32 / height;
   // 撑地这一段髋往前走多远（像素）：落地时脚在髋前 42%、蹬地时在髋后 58%，各自够不着就停在最远处（脚滑）
   const travel = ((v * duty) / cadence) * pxPerM;
   const kneeTd = lerp(22, 18, k) + 6 * crouch;
-  const kneeTo = lerp(16, 8, k) + 6 * crouch;
+  const kneeTo = lerp(16, 8, k) + 6 * crouch - 4 * stride;
   const reachAt = (knee: number) => LEG * Math.cos((knee / 2) * D2R) * 0.97;
   const xTd = Math.min(travel * 0.42, reachAt(kneeTd) * Math.sin(TD_LINE * D2R));
-  const xTo = -Math.min(travel * 0.58, reachAt(kneeTo) * Math.sin(TO_LINE * D2R));
+  const xTo = -Math.min(travel * 0.58, reachAt(kneeTo) * Math.sin((TO_LINE + 10 * stride) * D2R));
   const apexM = (lerp(0.03, 0.12, k) + 0.06 * clamp01((v - 20) / 20)) * (1 - 0.5 * crouch) * (1 + 0.5 * burst);
   return {
     duty,
     // 撑地正中膝屈到 50～58°：这时髋比落地、蹬地两头都低（跑的缓冲；屈得少就成了走路那种撑地正中髋最高）
-    stance: { kneeTd, kneeMid: lerp(50, 58, k) + 12 * crouch + 10 * burst, kneeTo, xTd, xTo },
-    swingThigh: SWING_THIGH.jog.map((a, i) => lerp(a, SWING_THIGH.sprint[i]!, k)),
-    swingKnee: SWING_KNEE.jog.map((a, i) => lerp(a, SWING_KNEE.sprint[i]!, k) + (i === 1 ? 8 * crouch : 0)),
+    stance: { kneeTd, kneeMid: lerp(50, 58, k) + 12 * crouch + 10 * burst - 18 * stride, kneeTo, xTd, xTo },
+    swingThigh: SWING_THIGH.jog.map((a, i) => lerp(lerp(a, SWING_THIGH.sprint[i]!, k), SWING_THIGH.long[i]!, stride)),
+    swingKnee: SWING_KNEE.jog.map((a, i) => lerp(lerp(a, SWING_KNEE.sprint[i]!, k), SWING_KNEE.long[i]!, stride) + (i === 1 ? 8 * crouch : 0)),
     apex: apexM * pxPerM,
     k,
   };
@@ -147,7 +150,7 @@ export const sprintState = (loc: readonly number[], yaw: number, cycles: number,
   const cadence = opts.cadence ?? sprintCadence(v);
   const crouch = clamp01(opts.crouch ?? 0);
   const burst = clamp01(opts.burst ?? 0);
-  const g = gaitFor(Math.max(3, v), Math.max(0.5, cadence), height, crouch, burst);
+  const g = gaitFor(Math.max(3, v), Math.max(0.5, cadence), height, crouch, burst, clamp01(opts.stride ?? 0));
   const phi = mod(cycles, 1);
   const phiL = mod(cycles + 0.5, 1);
   const legR = legAt(g, phi);

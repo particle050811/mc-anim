@@ -245,12 +245,14 @@ const arrowMid = (t: number): V3 => add3(arrowTipAt(t), scale3(arrowDir, -0.45))
 // 箭飞的 1.22 秒切五镜：放 → 追 → 擦柱 → 远 → 迎 → 磕。
 //   第三版二轮复看甲（12-03）：「追」机位在箭正后方、贴着螺旋飞，箭只是一个白叉、右下四分之一一团每帧换样的白螺旋；「远」箭只露六七帧小点加细线；「迎」正对着拍成一颗过曝的白胶囊；
 //   擦柱火星只有一帧（机位 300 米/秒跟着箭，火星一出来就甩到身后）。照参考片 6:46.67～6:47.73：箭本身最显眼，箭杆、箭羽看得清。
-//   所以「追」「迎」都偏开箭轴 28° 斜着拍、螺旋箭尾后 9 米里不画（风矢计划）；擦柱另给一镜定机位，看箭一闪而过、火星和灰留在柱顶；「远」箭入画就切进来
+//   所以「追」「迎」都偏开箭轴 28° 斜着拍、螺旋箭尾后 9 米里不画（风矢计划）；擦柱另给一镜定机位，看火星和灰留在柱顶（箭在「追」里擦过去）；「远」箭入画就切进来
 const shot = {
   spin: [0, release],
   loose: [release, 1.5],
-  chase: [1.5, 1.66],
-  skim: [1.66, 1.93],
+  // 「追」0.23 秒（14 帧）：箭杆、箭羽认出来以后还跟着飞一阵，箭在这一镜里擦过柱角（1.667），擦柱那一镜接着拍柱顶的火星和灰（第三版三看甲 中 1：原来 10 帧，箭刚认出来就切）。
+  //   不拉到 1.78：第 104 帧（1.733）机位擦着箭路南边一根垂岩（游戏 −819, −36, 226）过去，离 0.47 米，左半边画面盖上一格黑青块，所以切在它前一帧
+  chase: [1.5, 1.73],
+  skim: [1.73, 1.93],
   wide: [1.93, 2.17],
   meet: [2.17, 2.36],
   // 磕多留 8 帧看他撩完、箭往上飞：破顶那一镜头 8 帧箭还没到、岩底几乎全黑（复看甲 轻），裁掉
@@ -285,14 +287,15 @@ export const beat: Beat = {
   //   dustSpan：「追」那一截（44～160 米）沿路悬着的灰和幽匿粒子，箭过的那一刻被风推开（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」）
   //   scanSurfaces：沿路往下 7 格、往上 5 格里的面被风压掀起灰（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」，第三版二轮复看甲「风矢掠过的城几乎没反应」；
   //   箭路 36～144 米离洞顶只有 2～5 米，192～258 米离城西的房顶 4～6 米）；sparkScale 3：擦柱那一把火星放到三倍（原来十来颗，一帧就没了）
-  //   随镜头取的（BowFanSpec 的 nearFade、farTrail）：「追」光片离镜头 0.8 格内不画、2 格画全（机位跟着箭飞，尾迹从镜头身边穿过去）；尾迹远看那层（宽 0.8 格）只在「远」给满，
-  //   近景里给两成（离镜头几米时它是一大片橙光）
+  //   随镜头取的（BowFanSpec 的 nearFade、farTrail、spiral）：「追」光片离镜头 0.8 格内不画、2 格画全（机位跟着箭飞，尾迹从镜头身边穿过去）；尾迹远看那层（宽 0.8 格）只在「远」给，
+  //   1.5 倍（4K 下金线只有 6 像素高，三看甲 轻 2），近景里给两成（离镜头几米时它是一大片橙光）；「迎」顺着箭路往回看，箭后的螺旋压成一团白圈跟着箭（三看甲 轻 1），螺旋只给两成
   bowFans: (t): readonly BowFanSpec[] => {
     const visibility = 1 - smoothstep01((storyAt(key, t) - firstShot.release) / 0.3);
     const chase = t >= shot.chase[0] && t < shot.chase[1];
     const wide = t >= shot.wide[0] && t < shot.wide[1];
+    const meet = t >= shot.meet[0] && t < shot.meet[1];
     return t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart
-      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 3, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1 : 0.2 }]
+      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 3, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1.5 : 0.2, ...(meet ? { spiral: 0.2 } : {}) }]
       : [];
   },
   shots: [
@@ -305,13 +308,14 @@ export const beat: Beat = {
     // 放：梁南边侧面中景，出风口炸出一锥气流、一圈冲击扭曲，箭没了
     // 接：爆炸环境：梁上的灰被风矢吹飞、蜡烛一排灭掉
     { name: '放', t0: shot.loose[0], t1: shot.loose[1], cam: () => ({ pos: G4(-721.3, -32.45, 239.4), tgt: G4(-720.6, -32.75, 235.4), lens: 20 }) },
-    // 追：跟着箭飞（参考片 6:46.67～6:47.07）。机位在箭身中点后 2.0 米、右（北）1.0、下 0.45，偏开箭轴 28°、一样 300 米/秒：箭在画左偏中，箭杆、四片箭羽斜着看得清，
+    // 追：跟着箭飞（参考片 6:46.67～6:47.07）。机位在箭身中点后 2.0 米、左（南）1.0、下 0.25，偏开箭轴 28°、一样 300 米/秒：箭杆、四片箭羽斜着看得清，
+    //   箭朝画左飞，和「放」（梁南边）、「远」「迎」（都在箭路南边）同一边不越轴（原来在箭北边，一秒里箭先往左、再往右、再往左，第三版三看甲 中 1）；
     //   洞顶离箭只有两三米，从画上沿往后刷；看着箭前 5 米
     { name: '追', t0: shot.chase[0], t1: shot.chase[1], cam: (t) => {
       const mid = arrowMid(t);
-      return { pos: add3(mid, add3(scale3(arrowDir, -2.0), add3(scale3(arrowRight, 1.0), scale3(arrowUp, -0.25)))), tgt: add3(mid, add3(scale3(arrowDir, 5), scale3(arrowUp, -0.1))), lens: 26 };
+      return { pos: add3(mid, add3(scale3(arrowDir, -2.0), add3(scale3(arrowRight, -1.0), scale3(arrowUp, -0.25)))), tgt: add3(mid, add3(scale3(arrowDir, 5), scale3(arrowUp, -0.1))), lens: 26 };
     } },
-    // 擦柱：第五根石柱西南角西南边 5 米、柱顶上 0.7 米定着，箭从画右一闪擦过柱角（离顶 0.87 格），一把火星往前、往上崩，柱顶、洞顶扬灰，尾迹和螺旋往画左退去
+    // 擦柱：第五根石柱西南角西南边 5 米、柱顶上 0.7 米定着。箭在「追」里擦过柱角（离顶 0.87 格），这一镜从擦过以后 0.06 秒拍起：一把火星往前、往上崩着落回柱顶，柱顶、洞顶扬灰，尾迹和螺旋往画左退去
     { name: '擦柱', t0: shot.skim[0], t1: shot.skim[1], cam: () => ({ pos: G4(-804.6, -35.3, 230.0), tgt: G4(-800.3, -35.8, 226.4), lens: 26 }) },
     // 远：城的大远景（箭路南边 38 米、贴着洞顶往北看城），箭从画右入画那一刻切进来（第 116 帧，离镜头 30 米），一道亮线从右往左横穿，城西房顶一路被掀起灰；
     //   第 130 帧出画左就切（逐帧投过）
@@ -355,7 +359,9 @@ export const beat: Beat = {
     //   刘心忠那边三成半：他在画右、刘心忠在北半边一弧一弧火箭跳领着他跑，那几炮炸在画左。原来机位贴着他北边，刘心忠起跳那一炮（6.92）
     //   炸在镜头旁边 2 米、画外，整帧先发绿、再洗成粉白、再发橙（复看甲 严重 2，段内 419–429）
     //   机位不过 z 215.1（再往南贴着柱廊的柱子，柱子挡住半边画）；跟到 x −731 就停下、往西摇着看他拐进柱廊豁口
-    { name: '冲', t0: shot.run[0], t1: shot.run[1], cam: (t) => {
+    //   debrisCap：头 0.12 秒机位从他落地砸碎的那圈地砖、5.88 那一炮的碎块里穿过去，离镜头两三米的整块占半屏到一屏多、一帧一换（第三版三看甲 中 2），
+    //   画面上超过画高两成半的碎块缩没，远处、他身边的飞溅照旧；这一镜不晚切：晚切 8 帧，「跳广场」那一镜头顶上就有 5.88 那一炮的整块飞到 3.5 米内（占半屏）
+    { name: '冲', t0: shot.run[0], t1: shot.run[1], debrisCap: 0.25, cam: (t) => {
       const p = hpAt(t);
       const smoothMax = (a: number, b: number, k: number) => (a + b + Math.sqrt((a - b) ** 2 + k * k)) / 2;
       const pos: V3 = [smoothMax(p[0] + 0.6, G4(-731, 0, 0)[0], 1.5), Math.max(G4(0, 0, 215.1)[1], p[1] - 2.6), p[2] + 1.2];

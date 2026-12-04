@@ -177,11 +177,15 @@ export const liuStaffQuat = (pose: FigurePose, staffSide = 0): THREE.Quaternion 
   }
   return staffQuatAt(hi);
 };
+// 疾跑时单手拎杖（staffCarry 'trail'）：右臂照编排摆（不过 `liuHoldStaff`，摆幅由编排压），杖横着拎在身侧、杖头朝前偏上（世界里离竖直 TRAIL_LEAN），
+//   跟着手前后走。端着杖跑（杖立在胸前、右臂往前抬平）读成「杖横在胸前不动」（6-追进竖井，第三版三看甲 严重 1）
+const TRAIL_LEAN = 72;
+export const liuTrailStaffQuat = (pose: FigurePose): THREE.Quaternion => bladeInHand(pose, -(TRAIL_LEAN + pose.pitch), 0, 'R');
 // 左手：左手插槽里拿的东西（6-3-10 的铁链，模型/物品/铁链.tsx 的 `HeldChain`），不给就空着。
 // pose 是编排给的原姿势，右臂先过 `liuHoldStaff`；右手给了别的东西（7-4-3 写报告时拿羽毛笔、成书）就不拿杖，右臂照编排原样。受伤：true = 原版受伤变红
 // jointed：四肢在肘、膝处连续地弯（库/角色/皮肤弯肢.tsx），疾跑、出招用；这时拿杖的手也照编排弯肘（`liuHoldStaff` 不弯肘是因为整根方盒弯肘握点会跑到胳膊外）
-type LiuXinzhongProps = { pose: FigurePose; leftHand?: React.ReactNode; rightHand?: React.ReactNode; staffSide?: number; hurt?: boolean; jointed?: boolean };
-const holdStaff = (p: LiuXinzhongProps) => (p.rightHand ? p.pose : p.jointed ? { ...liuHoldStaff(p.pose), elbowR: p.pose.elbowR } : liuHoldStaff(p.pose));
+type LiuXinzhongProps = { pose: FigurePose; leftHand?: React.ReactNode; rightHand?: React.ReactNode; staffSide?: number; staffCarry?: 'trail'; hurt?: boolean; jointed?: boolean };
+const holdStaff = (p: LiuXinzhongProps) => (p.rightHand || p.staffCarry === 'trail' ? p.pose : p.jointed ? { ...liuHoldStaff(p.pose), elbowR: p.pose.elbowR } : liuHoldStaff(p.pose));
 export const LiuXinzhong: React.FC<LiuXinzhongProps> = (p) =>
   p.hurt ? (
     <HurtContext.Provider value>
@@ -202,7 +206,7 @@ const LiuBentLimb: React.FC<{ limb: keyof typeof LX_LIMBS; pose: FigurePose }> =
   const deg = { armR: pose.elbowR, armL: pose.elbowL, legR: pose.kneeR, legL: pose.kneeL }[limb] ?? 0;
   return <SkinBendLimb tex={LX_TEX} boxes={LX_LIMBS[limb]} joint={isArm ? figureJoints.elbow : figureJoints.knee} angle={isArm ? elbowBend(deg) : kneeBend(deg)} hurt={hurt} />;
 };
-const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand: rightHand, staffSide, jointed }) => (
+const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand: rightHand, staffSide, staffCarry, jointed }) => (
   <Figure
     pose={pose}
     height={liuHeight}
@@ -246,7 +250,7 @@ const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand
     legL={jointed ? <LiuBentLimb limb="legL" pose={pose} /> : lx('legL', [4, 12, 4], [0, 0, -6])}
     handR={
       rightHand ?? (
-        <group quaternion={liuStaffQuat(pose, staffSide)}>
+        <group quaternion={staffCarry === 'trail' ? liuTrailStaffQuat(pose) : liuStaffQuat(pose, staffSide)}>
           <ArtificerCane />
         </group>
       )
