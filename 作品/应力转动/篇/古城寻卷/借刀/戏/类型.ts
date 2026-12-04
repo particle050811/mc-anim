@@ -17,6 +17,7 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Puff } from '@库/特效/烟尘计划.ts';
 import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
+import type { SheathTiming } from '@库/物品/拔刀剑收刀时刻.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -26,6 +27,8 @@ export type LiYingState = {
   blade: BladeAim;
   /** 刀连鞘整把握在右手（连鞘横抽）：方向照 blade 的 angle、side，腰上不挂鞘 */
   saya?: boolean;
+  /** 精确收刀约束（纯数据时刻表，画面层交给 库/物品/拔刀剑收刀.ts 的 sheathConstraint 求值，避免戏引 three） */
+  sheathing?: SheathTiming;
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
