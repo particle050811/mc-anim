@@ -65,8 +65,8 @@ export type ArrowState = { p: V3; dir: V3; spin?: number };
 export type MortarState = { at: V3; vel: V3 };
 export type ShieldState = { at: V3; dir: V3; sec: number; fade: number };
 
-/** 一个镜头：段内 [t0, t1) 秒，机位是段内秒的函数 */
-export type ShotDef = { name: string; t0: number; t1: number; cam: (t: number) => Cam };
+/** 一个镜头：段内 [t0, t1) 秒，机位是段内秒的函数；debrisCap：这一镜里碎块在画面上超过画高几成就缩没（库/特效/方块崩碎.tsx 的 DebrisScreenCap），不给不管 */
+export type ShotDef = { name: string; t0: number; t1: number; cam: (t: number) => Cam; debrisCap?: number };
 
 /** 打中：接触点、强度（轻 0.3～0.7、中 0.8～1.4、重 1.5～2.4、终结 ≥ 2.5，档见 打击.ts）、冲击方向（震屏往哪边推）；种类给声音和打中的样子挑（库/特效/打中计划.ts、交锋.ts）。
  *  slash 刀砍、kick/punch 拳脚（打在监守者身上自动换幽匿青）、parry 刀磕箭、clash 刀对爪/拳（两边硬碰）、cleave 刀劈炮弹、impale 箭扎进监守者、
