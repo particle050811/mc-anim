@@ -5,7 +5,7 @@
 // 竖井底那一剪是省掉的路程：场子到竖井 150 米，照疾跑要五六秒，跑的过程上一镜交代过了。井边两只感测体被爆炸点亮，离尖啸体 (−708, −50, 228) 都超过 8 格，不叫；
 //   炸点 8 格内还有一只 (−707, −50, 233)，原版也会亮、再传给 5 格外那只尖啸体叫一声，这里没画（剧本没有这一声）。它冲进走廊时把那只尖啸体和旁边的感测体踩碎。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps } from '@库/角色/疾跑.ts';
 import { onGround } from '@库/角色/着地.ts';
 import { READY, sumLayers, wardenChain, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
@@ -15,7 +15,7 @@ import { wardenRoar, wardenSniff, wardenTurn } from '@库/生物/监守者招式
 import { flyHoming, pathBlast } from '@库/特效/追踪弹道.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, sub3, win } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
-import { dollyShot, trackShot } from '../动作/镜头.ts';
+import { dollyShot, smoothShot, trackShot, whipShot } from '../动作/镜头.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -404,11 +404,11 @@ export const beat: Beat = {
     { name: '拽', t0: grabA - 0.06, t1: SHOT_YANK, cam: dollyShot(grabA - 0.06, SHOT_YANK, { pos: G4(-926.75, -44.2, 217.05), tgt: G4(-924.2, -43.8, 214.5), lens: 24 }, { pos: G4(-926.55, -44.2, 216.85), tgt: G4(-924.1, -43.8, 214.5), lens: 25 }) },
     // 走：拱墙墙头上空、两人东南边高过走道 1 格往西看：画右上墙头两人转身往东（画右）冲；画左下它在沟头上直起身子嗅。
     //   镜头跟着两人往右摇一点
-    { name: '走', t0: SHOT_YANK, t1: SHOT_RUN, cam: (a) => {
-      const follow = 0.5 * smoothstep01(win(a, liuRunA, liuRunA + 0.3));
+    { name: '走', t0: SHOT_YANK, t1: SHOT_RUN, cam: smoothShot(SHOT_YANK, SHOT_RUN, (a) => {
+      const follow = 0.5 * smootherstep01(win(a, liuRunA, liuRunA + 0.3));
       const people = lerpV(up(lerpV(hpTop, liuGrab, 0.5) as V3, 1.1), up(runMid(a), 1.1), follow) as V3;
       return { pos: G4(-915.5, -44.0, 218.8), tgt: lerpV(people, up(W, 0.6), 0.32) as V3, lens: 18 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.12 }) },
     // 跑：跟着两人飞（三轮问题单：机位跟着人走）：走道南边半空、比走道高一人、落后一格往东跟，两人沿墙顶疾跑、跃过感测体（残影这一镜不出：贴着镜头糊成灰雾）
     { name: '跑', t0: SHOT_RUN, t1: SHOT_ROAR, cam: trackShot((a) => runMid(a), [-1.2, -4.2, 0.9], [4.5, 0.6, 1.0], 20, 0.05) },
     // 仰吼：它东北边（它脸冲北边墙头，镜头在它右前方）低机位往上看：它在沟头仰起身、肋骨张开冲墙头吼，胸口和脸给它自己的冷光照着。
@@ -420,16 +420,10 @@ export const beat: Beat = {
     //   两个人这时在它前头 50～60 米的北墙走道上，在画右上角里，可监守者在场一直有黑暗效果（黑暗.ts），雾收到 48 格以内，他们整个在黑雾里看不见；
     //   两人逃的那一路「跑」那一镜交代过了
     { name: '追', t0: CHASE_A, t1: BREAK_OUT_SHOT, cam: trackShot((a) => wTrack.at(a), [-2.0, -3.2, 2.6], [4.5, 2.0, 1.8], 18, 0.06) },
-    // 破墙：拱墙东面外的场子里、出口东南边 5 米：拱墙东面朝镜头炸开，它从碎块里钻出来、从镜头左边冲过去（跟拍的镜头穿着破口走，碎块全糊在镜头前）
-    { name: '破墙', t0: BREAK_OUT_SHOT, t1: cutA, cam: (a) => {
-      const k = smoothstep01(win(a, archOutA, cutA));
-      return { pos: G4(-902.5, -49.0, 220.6), tgt: lerpV(G4(-908.2, -49.3, ARCH_Z), up(wTrack.at(a), 1.7), k) as V3, lens: 18 };
-    } },
-    // 井：城心东院竖井底，南边往北看：两人从北边一跃落地，刘心忠杖头朝下一砸，炸开，两人被崩上竖井，镜头往上甩跟着；井边感测体亮了
-    { name: '井', t0: cutA, t1: SHOT_LOOKDOWN, cam: (a) => {
-      const whip = smoothstep01(win(a, blastA + 0.05, blastA + 0.5));
-      return { pos: G4(-710.2, -48.6, 245.0), tgt: G4(lerp(-709.2, -709.4, whip), lerp(-49.0, -22, whip), lerp(239.6, 240.2, whip)), lens: 18 };
-    } },
+    // 破墙：拱墙东面外的场子里、出口东南边 5 米：拱墙东面朝镜头炸开，它从碎块里钻出来、从镜头左边冲过去（全镜跨度温和球面带摇，消除贴脸狂甩尖峰；取 cutA 前一瞬 fieldMove 位置）
+    { name: '破墙', t0: BREAK_OUT_SHOT, t1: cutA, cam: whipShot(BREAK_OUT_SHOT, cutA, G4(-902.5, -49.0, 220.6), G4(-908.2, -49.3, ARCH_Z), lerpV(G4(-908.2, -49.3, ARCH_Z), up(wTrack.at(cutA - 1e-3), 1.7), 0.65) as V3, 18) },
+    // 井：城心东院竖井底，南边往北看：两人从北边一跃落地，刘心忠杖头朝下一砸，炸开，两人被崩上竖井，球面向上甩镜跟着（消除近距线性插看点 7,685°/s² 角加速尖峰）；井边感测体亮了
+    { name: '井', t0: cutA, t1: SHOT_LOOKDOWN, cam: whipShot(blastA + 0.04, blastA + 0.56, G4(-710.2, -48.6, 245.0), G4(-709.2, -49.0, 239.6), G4(-709.4, -22, 240.2), 18) },
     // 俯吼：从两人往上飞的半空往下反打（复看丁：收尾看不到脸和井口）：它从画面上方（北边）冲进来，刹在镜头底下，仰起脸冲镜头吼，两臂张开、肋骨张开。
     //   机位在它刹住的地方往南 2.7 格、离地 10.5 格（高过它头顶 7.6 格，俯 71°；炸点在镜头身后底下，烟和飘着的发光点都在画外），慢慢往下压。
     //   冲进来刹住那 0.4 秒看见的是它头顶和两肩；仰头、举手、后仰那 1.2 秒脸冲着镜头，脸上方挂一盏冷光（shaftFaceLight）。
