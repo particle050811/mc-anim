@@ -3,8 +3,8 @@
 // 为什么不用透射材质：three 的透射要另画一遍不透明物体进透射图、只看得到不透明的，折射量也难按「画面上推几像素」控；屏幕空间做，环宽、偏移、色散都按像素定，几个冲击只是一遍全屏取样。
 // 代价：没有深度，冲击点前面的东西也被扭（近景打斗里扭的是接触点附近的手脚，参考片也是整块画面扭）。
 //   中心投在画面外远处时，扫进画面的环带几乎是直的、整片同向偏，几百像素加色散就成了一排彩虹竖条（12-03 看片丁，7-交手「跃起」）：画面外超过一成起渐渐封顶，
-//   到三成半只留画面高 1.2% 的细波纹。中心贴着镜头平面（深度不到 0.9 格）整个淡掉：「一格多少像素」按 0.3 格算、投影又跑到无穷远，整帧拉成竖条、RGB 分家（看片甲，6-风矢借道「冲」）。
-//   中心在画面里的照原样扭，镜头离得再近也不封（近景整块画面扭是要的）。
+//   到三成半只留画面高 1.0% 的细波纹。中心贴着镜头平面（深度不到 2 格）或冲击球包络逼近镜面时平滑收敛，屏内单冲击与多冲击叠加总偏移、色散、径向模糊与亮边
+//   也统一按屏高做软饱和封顶，避免近景爆山大环或同心多环叠加拉出红青紫彩虹马赛克与蓝白硬切边。
 //   取样点被推出画框的，照画框边镜像取回来：贴图夹边会把最边上那一行像素拉成一条竖拉丝带（复看甲 12-03，6-风矢借道 起转画顶 25 像素）。
 // 画面不变：这一帧没有冲击就什么都不做（drawsScene 时就只有 R3F 原来那一遍 gl.render）；有冲击时偏移为 0 的像素原样拷回。取样的是画好的画面数值，不改雾、色调映射、明暗。
 // 挂法：放在 ThreeCanvas 里任意处（只用 useFrame）。画布上没别人画场景时用默认 drawsScene（优先级 0.75 画场景）；和 PostFx（0.5、1.5）、NightfallBloom（1、2）一起挂时
@@ -19,10 +19,15 @@ import { trialOff } from '../../engine/core/试看.ts';
 import { shockLensesAt, tubeLensAt, type Shock, type ShockLens, type ShockTube, type TubeLens } from './冲击扭曲状态.ts';
 
 const MAX_SHOCKS = 8;
-// 中心在画面外多远开始封顶、封满（画面宽、高的几成），封顶时最多推画面高的几成；中心离镜头平面多近淡掉（格）。见文件头
+// 中心在画面外多远开始封顶、封满（画面宽、高的几成）；屏内/屏外单冲击最大偏移按屏高比例封顶，防止近景爆山大环或同心多环叠加拉碎纹理、出硬锯齿；
+// 中心离镜头平面太近（< 2 格）平滑淡掉，球面逼近吞没镜头时也柔和收敛，保留克制清透的空气折射波轮廓
 const OFFSCREEN = [0.1, 0.35] as const;
-const OFFSCREEN_PEAK = 0.012;
-const NEAR_DEPTH = [0.3, 0.9] as const;
+const OFFSCREEN_PEAK = 0.01;
+const INSCREEN_PEAK = 0.018;
+const NEAR_DEPTH = [0.6, 2.0] as const;
+// 色散全局收束：高偏移下过大的 chroma 会在 4K 画面拉出几十像素宽的红青紫彩虹马赛克，压低相对系数并在着色器侧按屏高封顶色散向量
+const CHROMA_SCALE = 0.24;
+const CHROMA_MAX = 0.045;
 // 剖面 4x(1 − x²) 在 0～1 上的峰值：最大偏移 = 1.54 × 幅度 × 一格多少像素
 const PROFILE_PEAK = 1.54;
 const MAX_TUBES = 2;
@@ -51,11 +56,15 @@ vec2 inFrame(vec2 q) {
   q = uSize - abs(uSize - q);
   return clamp(q, vec2(0.5), uSize - 0.5) / uSize;
 }
+// 光滑软饱和封顶：小向量近 1:1 保留，大叠加向量平滑趋近上限 maxLen，避免多冲击叠加翻折出锯齿或彩虹花屏
+vec2 softCap(vec2 v, float maxLen) {
+  float l = length(v);
+  return l > 1e-4 ? v * (maxLen / (maxLen + l)) : v;
+}
 void main() {
   vec2 p = gl_FragCoord.xy;
   vec2 offG = vec2(0.0);
-  vec2 offR = vec2(0.0);
-  vec2 offB = vec2(0.0);
+  vec2 disp = vec2(0.0);
   vec2 blurV = vec2(0.0);
   vec3 rimAdd = vec3(0.0);
   for (int i = 0; i < ${MAX_SHOCKS}; i++) {
@@ -70,8 +79,7 @@ void main() {
       // 往外推 s 像素 = 往中心方向 s 像素处取样
       vec2 o = -d / bpx * (4.0 * B.y * x * (1.0 - x * x) * A.z);
       offG += o;
-      offR += o * (1.0 - B.z);
-      offB += o * (1.0 + B.z);
+      disp += o * B.z;
       // 亮边：剖面外沿 x ≈ 0.77 最亮，x³(1 − x²) 归一
       if (x > 0.0) rimAdd += uShockRim[i] * (x * x * x * (1.0 - x * x) / 0.186);
     }
@@ -90,10 +98,16 @@ void main() {
     if (x < 1.0 && dpx > 1e-3) {
       vec2 o = -d / dpx * (4.0 * mix(uTubeAmp[i].x, uTubeAmp[i].y, t) * x * (1.0 - x * x) * k);
       offG += o;
-      offR += o * (1.0 - uTubeB[i].w);
-      offB += o * (1.0 + uTubeB[i].w);
+      disp += o * uTubeB[i].w;
     }
   }
+  // 总折射偏移、RGB 色散分离、径向模糊与亮边统一软封顶：保留清透玻璃空气波，杜绝红青紫彩虹马赛克与叠加惨白硬切
+  offG = softCap(offG, uSize.y * 0.022);
+  disp = softCap(disp, uSize.y * 0.0016);
+  blurV = softCap(blurV, uSize.y * 0.024);
+  rimAdd = rimAdd / (vec3(1.0) + rimAdd * 2.0);
+  vec2 offR = offG - disp;
+  vec2 offB = offG + disp;
   vec4 here = texelFetch(tScreen, ivec2(p), 0);
   bool blurred = dot(blurV, blurV) > 0.25;
   bool lit = dot(rimAdd, rimAdd) > 1e-8;
@@ -102,7 +116,7 @@ void main() {
     return;
   }
   vec3 g = texture2D(tScreen, inFrame(p + offG)).rgb;
-  // 色散：红、蓝通道各按自己的偏移取
+  // 色散：红、蓝通道按软封顶后的克制色散向量微偏取样
   vec3 c = vec3(texture2D(tScreen, inFrame(p + offR)).r, g.g, texture2D(tScreen, inFrame(p + offB)).b);
   if (blurred) {
     // 径向模糊每个取样点只取一次三通道（按绿通道的偏移），色散照不糊那一点的加回去；取样点按像素错开（交错梯度噪声，只看像素坐标，每帧一样），糊得长时不出一道道台阶
@@ -194,18 +208,25 @@ export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[];
         const off = Math.max(Math.abs(s.x - width / 2) / width - 0.5, Math.abs(s.y - height / 2) / height - 0.5, 0);
         const away = smoothstep(OFFSCREEN[0], OFFSCREEN[1], off);
         const peak = PROFILE_PEAK * lens.amp * k;
-        const capped = peak > 0 ? Math.min(1, (OFFSCREEN_PEAK * height) / peak) : 1;
-        const fade = (1 - away + away * capped) * smoothstep(NEAR_DEPTH[0], NEAR_DEPTH[1], s.depth);
-        return { lens, s, k, reach, fade, weight: lens.amp * k * fade };
+        // 屏内与屏外都按屏高比例封顶单冲击偏移，避免近景巨型爆炸把纹理拉成锯齿马赛克
+        const maxPeakPx = (OFFSCREEN_PEAK * away + INSCREEN_PEAK * (1 - away)) * height;
+        const capped = peak > 0 ? Math.min(1, maxPeakPx / peak) : 1;
+        // 球面/环面逼近吞没镜头平面时平滑收束，避免近镜硬切与整屏花斑
+        const envFade = 0.28 + 0.72 * smoothstep(0.35, 1.15, s.depth / Math.max(lens.m + lens.h, 0.5));
+        const depthFade = smoothstep(NEAR_DEPTH[0], NEAR_DEPTH[1], s.depth) * envFade;
+        const fade = capped * depthFade;
+        const chroma = Math.min(lens.chroma * CHROMA_SCALE, CHROMA_MAX);
+        return { lens, s, k, reach, fade, depthFade, chroma, weight: lens.amp * k * fade };
       })
       .filter(({ s, reach, fade }) => fade > 1e-3 && s.depth > 0.05 && s.x > -reach && s.x < width + reach && s.y > -reach && s.y < height + reach)
       .sort((a, b) => b.weight - a.weight)
       .slice(0, MAX_SHOCKS);
-    placed.forEach(({ lens, s, k, fade }, i) => {
+    placed.forEach(({ lens, s, k, fade, depthFade, chroma }, i) => {
       (u.uShockA!.value as THREE.Vector4[])[i]!.set(s.x, s.y, k, lens.m);
-      (u.uShockB!.value as THREE.Vector4[])[i]!.set(Math.max(lens.h, 1e-4), lens.amp * fade, lens.chroma, lens.blur * fade);
+      (u.uShockB!.value as THREE.Vector4[])[i]!.set(Math.max(lens.h, 1e-4), lens.amp * fade, chroma, lens.blur * fade);
       (u.uShockBlurR!.value as number[])[i] = Math.max(lens.blurRadius, 1e-3);
-      (u.uShockRim!.value as THREE.Vector3[])[i]!.set(lens.rim[0] * fade, lens.rim[1] * fade, lens.rim[2] * fade);
+      const rimFade = Math.min(fade, depthFade);
+      (u.uShockRim!.value as THREE.Vector3[])[i]!.set(lens.rim[0] * rimFade, lens.rim[1] * rimFade, lens.rim[2] * rimFade);
     });
     u.uShockCount!.value = placed.length;
     // 管子：两头都在镜头后面就不画；一头在后面就沿管子挪到镜头前 0.1 格
@@ -225,9 +246,12 @@ export const ShockDistortion: React.FC<{ sec: number; shocks?: readonly Shock[];
         a = toScreen(camera, from, width, height);
         b = toScreen(camera, to, width, height);
       }
+      const fadeA = smoothstep(NEAR_DEPTH[0], NEAR_DEPTH[1], a.depth);
+      const fadeB = smoothstep(NEAR_DEPTH[0], NEAR_DEPTH[1], b.depth);
+      const tubeChroma = Math.min(tube.chroma * CHROMA_SCALE, CHROMA_MAX);
       (u.uTubeA!.value as THREE.Vector4[])[tubeCount]!.set(a.x, a.y, b.x, b.y);
-      (u.uTubeB!.value as THREE.Vector4[])[tubeCount]!.set(pixelsPerBlock(camera, a.depth, height), pixelsPerBlock(camera, b.depth, height), Math.max(tube.h, 1e-4), tube.chroma);
-      (u.uTubeAmp!.value as THREE.Vector2[])[tubeCount]!.set(ampFrom, ampTo);
+      (u.uTubeB!.value as THREE.Vector4[])[tubeCount]!.set(pixelsPerBlock(camera, a.depth, height), pixelsPerBlock(camera, b.depth, height), Math.max(tube.h, 1e-4), tubeChroma);
+      (u.uTubeAmp!.value as THREE.Vector2[])[tubeCount]!.set(ampFrom * fadeA, ampTo * fadeB);
       tubeCount++;
     }
     u.uTubeCount!.value = tubeCount;
