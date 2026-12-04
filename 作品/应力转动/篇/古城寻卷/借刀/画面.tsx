@@ -75,6 +75,8 @@ import { sonicBoomLights, sonicBoomShocksAt } from '@库/特效/监守者音爆�
 import type { WardenFrame } from '@库/生物/监守者.tsx';
 import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
 import { BlockBreaks } from '@库/特效/方块崩碎.tsx';
+import { storyPressedHide, storyPressedPlan } from './受压方块.ts';
+import { PressedBlocks } from '@库/特效/受压方块.tsx';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './戏/类型.ts';
@@ -392,7 +394,10 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
-  const hide = useMemo(() => sensors.map((s) => hideCell(s.cell)), [sensors]);
+  const hide = useMemo(() => {
+    const sensorBoxes = sensors.map((s) => hideCell(s.cell));
+    return storyPressedHide.length ? [...sensorBoxes, ...storyPressedHide] : sensorBoxes;
+  }, [sensors]);
   return (
     <AbsoluteFill>
       <AncientCity4xCanvas
@@ -424,6 +429,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
         <EnvFxLayer fx={allEnvFx} sec={t} />
+        {storyPressedPlan.pieces.length > 0 && <PressedBlocks plan={storyPressedPlan} sec={t} />}
         {woolBreakPlans.map((p, i) => (
           <BlockBreaks key={`wb${i}`} plan={p} sec={t} />
         ))}

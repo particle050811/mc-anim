@@ -9,6 +9,7 @@ import type { BladeAim } from '../动作/姿势库.ts';
 import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
 import type { KnockbackPath } from '@库/特效/受击位移.ts';
 import type { WallCrack } from '@库/特效/环境交互计划.ts';
+import type { PressedImpact } from '@库/特效/受压方块计划.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
@@ -181,13 +182,15 @@ export type KnockbackDef = { path: KnockbackPath; seed: number; sparksPerMeter?:
  *  landing 重落地（strength 1 ≈ 几格高跳下来、2 ≈ 十几格砸下来；crater 再炸掉脚下一两格）；steps 疾跑踩地（每一步脚底、跑的方向；strong 强者每步压个带细裂纹的浅坑）；
  *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
 export type EnvDef =
-  | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
+  | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; /** false 时不出 2D 黑条纹裂纹贴花（改由 pressedBlocks 用 MC 风格受压方块与原版裂纹表现） */ cracks?: boolean; seed: number }
   | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
   | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean;
       /** 洞口裂纹的缝宽、热光几秒褪完、最远到哪、几条、浅边多不透明（同 库/特效/环境交互计划.ts 的 wallImpact crack，不给照库默认） */ crack?: WallCrack }
   | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number }
   /** 气浪贴地往外推（吼声、音爆擦地）：at 地面上那一点、dir 往哪推（水平）；只扬尘、吹起碎渣，不碎方块、不留裂纹，不配声音（声音跟着吼、音爆走） */
   | { kind: 'gust'; t: number; at: V3; dir: V3; strength?: number; seed: number };
+/** 受压倾斜方块与原版挖掘裂纹事件（段内动作秒 t，画面转成故事秒交给 库/特效/受压方块.tsx） */
+export type PressedBlockDef = Omit<PressedImpact, 'sec'> & { t: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
@@ -213,6 +216,8 @@ export type Beat = {
   /** 跑着起跳（跑跳轨的 leap）：跑姿 ground 本来就是 0，声音.ts 抽姿势认不出起跳，戏自己记。t 动作秒、at 脚底、strength 0～1 走起跳声预设 */
   takeoffs?: readonly { t: number; at: V3; strength: number }[];
   env?: readonly EnvDef[];
+  /** 受压倾斜方块与原版 destroy_stage 挖掘裂纹（MC 风格砸地裂开 + 压斜翘起） */
+  pressedBlocks?: readonly PressedBlockDef[];
   /** 拔刀剑剑技（库/特效/拔刀剑剑技/剑技.ts）：斩击弧（arcFromPoints，刀尖三点用 刀位.ts 的 bladePoints 取）、迅冲斩、幻影剑、次元斩（李樱用乙）。
    *  各招的 sec 写段内动作秒，剑技.ts（借刀）换成故事秒画；碎方块、扭曲、灯画面都接了。刀气切墙要另一份崩碎计划，还没接 */
   swordArts?: readonly SwordArt[];

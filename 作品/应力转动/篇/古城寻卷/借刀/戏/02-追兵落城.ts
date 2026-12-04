@@ -313,11 +313,41 @@ export const beat: Beat = {
     ...([[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const).map(([dx, dy], i) => ({ t: HP_LAND, kind: 'sphere' as const, center: add3(hpLand, [dx, dy, -0.3]), radius: 0.7, seed: 21 + i, maxDebris: 4 })),
     // 炮炸那一下的坑是爆炸自带的（打击.ts），不另记
   ],
-  // 环境交互：黄叛砸进东院（碎渣一圈、尘浪、放射裂纹，脚底那格不炸）、蹬地起跳上梁；刘心忠跑出走廊的脚步
+  // 环境交互：黄叛砸进东院（碎渣一圈、尘浪；用户 12-04 要求去掉 915 帧脚底 2D 黑条纹裂纹，改用下方 pressedBlocks 做 MC 风格压斜方块 + destroy_stage 挖掘裂纹）、
+  // 蹬地起跳上梁（同一落点不再叠 2D 黑条纹）；刘心忠跑出走廊的脚步
   env: [
-    { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.0, seed: 121 },
-    { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, seed: 122 },
+    { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.0, cracks: false, seed: 121 },
+    { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, cracks: false, seed: 122 },
     { kind: 'steps', t: liuRun.t0, steps: liuSteps, by: '人', seed: 123 },
+  ],
+  // 落地砸地受压倾斜方块：核心脚底格微倾布满原版挖掘裂纹，四周真实整格方块被巨力压得内陷外翘、错位卡死在地里；
+  // 避让：(-711,-51,238) 上方有 SlamGround 落块；(-709,-51,240) 北侧有 breaks 补出的静态洞壁面，翻起会交叉穿帮；
+  // (-711,-51,237) 紧贴砸地低机位底沿；这几格留平整原位并叠原版 destroy_stage 表面裂纹，(-710,-51,238) 落块顶面同样补裂纹
+  pressedBlocks: [
+    {
+      t: HP_LAND,
+      at: hpLand,
+      radius: 3.1,
+      crackRadius: 4.8,
+      strength: 2.1,
+      keepCenterStandable: true,
+      popSec: 0.13,
+      tiltRangeDeg: [15, 36],
+      reliefScale: 1.1,
+      crackStageRange: [3, 7],
+      wedgeCount: 7,
+      excludeCells: [
+        [-711, -51, 238],
+        [-709, -51, 240],
+        [-711, -51, 237],
+      ],
+      extraSurfaceCracks: [
+        { game: [-710, -51, 238], stage: 6 },
+        { game: [-709, -51, 240], stage: 7 },
+        { game: [-711, -51, 237], stage: 5 },
+      ],
+      seed: 915,
+    },
   ],
   pulses,
   // 声波环放大 3 倍（原版 0.5 秒才 0.42 米宽，镜头里只有几十像素；第二声放大 3.6 倍，见 03）
