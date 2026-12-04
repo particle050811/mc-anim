@@ -287,14 +287,15 @@ export const beat: Beat = {
   //   dustSpan：「追」那一截（44～160 米）沿路悬着的灰和幽匿粒子，箭过的那一刻被风推开（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」）
   //   scanSurfaces：沿路往下 7 格、往上 5 格里的面被风压掀起灰（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」，第三版二轮复看甲「风矢掠过的城几乎没反应」；
   //   箭路 36～144 米离洞顶只有 2～5 米，192～258 米离城西的房顶 4～6 米）；sparkScale 3：擦柱那一把火星放到三倍（原来十来颗，一帧就没了）
-  //   随镜头取的（BowFanSpec 的 nearFade、farTrail）：「追」光片离镜头 0.8 格内不画、2 格画全（机位跟着箭飞，尾迹从镜头身边穿过去）；尾迹远看那层（宽 0.8 格）只在「远」给满，
-  //   近景里给两成（离镜头几米时它是一大片橙光）
+  //   随镜头取的（BowFanSpec 的 nearFade、farTrail、spiral）：「追」光片离镜头 0.8 格内不画、2 格画全（机位跟着箭飞，尾迹从镜头身边穿过去）；尾迹远看那层（宽 0.8 格）只在「远」给，
+  //   1.5 倍（4K 下金线只有 6 像素高，三看甲 轻 2），近景里给两成（离镜头几米时它是一大片橙光）；「迎」顺着箭路往回看，箭后的螺旋压成一团白圈跟着箭（三看甲 轻 1），螺旋只给两成
   bowFans: (t): readonly BowFanSpec[] => {
     const visibility = 1 - smoothstep01((storyAt(key, t) - firstShot.release) / 0.3);
     const chase = t >= shot.chase[0] && t < shot.chase[1];
     const wide = t >= shot.wide[0] && t < shot.wide[1];
+    const meet = t >= shot.meet[0] && t < shot.meet[1];
     return t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart
-      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 3, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1 : 0.2 }]
+      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 3, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1.5 : 0.2, ...(meet ? { spiral: 0.2 } : {}) }]
       : [];
   },
   shots: [

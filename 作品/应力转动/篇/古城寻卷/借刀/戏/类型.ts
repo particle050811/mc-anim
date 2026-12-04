@@ -158,8 +158,8 @@ export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringSc
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘。
  *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number; sparkSpan?: readonly [number, number]; dustSpan?: readonly [number, number];
-  /** 沿路掀灰的面（往下、往上各找几格）、贴地火花的量、随镜头取的光片近淡和尾迹远看层亮度：见 弓前风扇.tsx 的 BowWindFan（都可不给） */
-  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number };
+  /** 沿路掀灰的面（往下、往上各找几格）、贴地火花的量、随镜头取的光片近淡、尾迹远看层亮度、螺旋风痕亮度：见 弓前风扇.tsx 的 BowWindFan（都可不给） */
+  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number; spiral?: number };
 /** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
 export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;
