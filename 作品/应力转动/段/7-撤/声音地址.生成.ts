@@ -42,8 +42,8 @@ import sound36 from "asset:音效/cataclysm.monstrosityland";
 import sound37 from "asset:音效/cataclysm.remnant_stomp";
 import sound38 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound39 from "asset:音效/efn.whoosh_heavy_1";
-import sound40 from "asset:音效/efn.whoosh_heavy_3";
-import sound41 from "asset:音效/efn.whoosh_heavy_4";
+import sound40 from "asset:音效/efn.whoosh_heavy_2";
+import sound41 from "asset:音效/efn.whoosh_heavy_3";
 import sound42 from "asset:音效/efn.whoosh_light_3";
 import sound43 from "asset:音效/efn.whoosh_light_4";
 import sound44 from "asset:音效/entity.creeper.hurt.3";
@@ -112,8 +112,8 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_stomp": sound37,
     "音效/cataclysm.remnant_tail_slam_3": sound38,
     "音效/efn.whoosh_heavy_1": sound39,
-    "音效/efn.whoosh_heavy_3": sound40,
-    "音效/efn.whoosh_heavy_4": sound41,
+    "音效/efn.whoosh_heavy_2": sound40,
+    "音效/efn.whoosh_heavy_3": sound41,
     "音效/efn.whoosh_light_3": sound42,
     "音效/efn.whoosh_light_4": sound43,
     "音效/entity.creeper.hurt.3": sound44,
