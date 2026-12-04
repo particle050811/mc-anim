@@ -168,8 +168,10 @@ export const liYingAt = (a: number): LiYingState => {
     trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
   };
 };
-// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）
-const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(parryMove), { intensity: 1, seed: 71 }) }];
+// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）。
+//   切去「钉」那一刻正好淡完（三看乙 Y4：照默认 0.32 秒，「钉」头 3 帧画左还留一窄条蓝刀弧）：起扫在停顿前，停 6 帧、再走 KNOCK_TAIL 切镜
+const parryArcWin = strikeWindow(parryMove);
+const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...parryArcWin, { intensity: 1, seed: 71, lifeSec: PARRY + PARRY_HOLD + KNOCK_TAIL - parryArcWin[0] }) }];
 
 // ---------- 黄叛 ----------
 const aimYaw = b6.windAim.yaw;
