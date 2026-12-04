@@ -76,11 +76,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.3": {
-      "duration": 0.623667,
+    "音效/block.chest.close.1": {
+      "duration": 0.622375,
       "peakDb": 0,
-      "loudness": -18.4,
-      "sha": "b54ef7661015"
+      "loudness": -17.3,
+      "sha": "40f0b3212c9a"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
