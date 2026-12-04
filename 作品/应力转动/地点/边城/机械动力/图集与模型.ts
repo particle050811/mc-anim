@@ -11,6 +11,8 @@ import { entityTexture } from '@engine/model/贴图方盒.tsx';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { selfLight } from '@engine/light/光照配比.ts';
 import { patchWaterShader } from '@engine/voxel/水面.ts';
+import { defaultBlockTable, faceStride } from '@engine/voxel/真实方块表.ts';
+import blockTableTexUri from 'asset:贴图/场景/关键帧/方块表';
 import baseBlocksRaw from 'asset:模型/场景/边城机械动力块';
 import baseBlocksPng from 'asset:贴图/场景/边城机械动力块';
 import extraBlocksRaw from 'asset:模型/场景/边城机械动力补块';
@@ -148,16 +150,76 @@ const samplePartFacePixels = (part: MechPartName, face: 'x' | 'y' | 'top' | 'bot
   return out;
 };
 
+let globalBlockStripCache: Png | null = null;
+const getGlobalBlockStrip = (): Png => {
+  if (!globalBlockStripCache) globalBlockStripCache = png(blockTableTexUri);
+  return globalBlockStripCache;
+};
+
+/** 从全局真实方块图集（minecraft:* / create:*）按方块状态串采样 16×16 RGBA 贴图 */
+const sampleStateFacePixels = (state: string, face: 'x' | 'y' | 'top' | 'bottom'): Uint8Array => {
+  const voxel = defaultBlockTable.voxelFromState(state);
+  if (voxel <= 0) throw new Error(`边城机械动力底座：全局真实方块表缺少状态「${state}」`);
+  const faces = defaultBlockTable.faceTable[voxel]!;
+  let tid = -1;
+  let any = 0;
+  let side = -1;
+  for (let f = 0; f < faces.length; f += faceStride) {
+    const dir = faces[f]!;
+    const t = faces[f + 2]!;
+    if (any === 0 && t > 0) any = t;
+    if (dir < 4 && side < 0) side = t;
+    const match =
+      (face === 'x' && (dir === 0 || dir === 1)) ||
+      (face === 'y' && (dir === 2 || dir === 3)) ||
+      (face === 'top' && dir === 4) ||
+      (face === 'bottom' && dir === 5);
+    if (match && tid < 0) tid = t;
+  }
+  const chosen = tid >= 0 ? tid : side >= 0 ? side : any;
+  const strip = getGlobalBlockStrip();
+  const cell = strip.w;
+  const scale = Math.max(1, Math.floor(cell / CELL_PX));
+  const baseY = chosen * cell;
+  const out = new Uint8Array(CELL_PX * CELL_PX * 4);
+  for (let dy = 0; dy < CELL_PX; dy++) {
+    for (let dx = 0; dx < CELL_PX; dx++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      const cnt = scale * scale;
+      for (let sy = 0; sy < scale; sy++) {
+        for (let sx = 0; sx < scale; sx++) {
+          const px = dx * scale + sx;
+          const py = baseY + dy * scale + sy;
+          const off = (py * cell + px) * 4;
+          r += strip.px[off]!;
+          g += strip.px[off + 1]!;
+          b += strip.px[off + 2]!;
+          a += strip.px[off + 3]!;
+        }
+      }
+      const dst = (dy * CELL_PX + dx) * 4;
+      out[dst] = Math.round(r / cnt);
+      out[dst + 1] = Math.round(g / cnt);
+      out[dst + 2] = Math.round(b / cnt);
+      out[dst + 3] = Math.round(a / cnt);
+    }
+  }
+  return out;
+};
+
 const getLayer1Bundle = (): Layer1AtlasBundle => {
   if (layer1Cache) return layer1Cache;
   const tilePixels: Uint8Array[] = [];
   const tileByKey = new Map<string, number>();
 
-  const registerFace = (part: MechPartName, face: 'x' | 'y' | 'top' | 'bottom'): number => {
-    const key = `${part}|${face}`;
+  const registerFace = (source: MechPartName | string, face: 'x' | 'y' | 'top' | 'bottom', isState: boolean): number => {
+    const key = `${isState ? 's:' : 'p:'}${source}|${face}`;
     const existing = tileByKey.get(key);
     if (existing !== undefined) return existing;
-    const pixels = samplePartFacePixels(part, face);
+    const pixels = isState ? sampleStateFacePixels(source, face) : samplePartFacePixels(source as MechPartName, face);
     // 像素级去重（同面多方块共用同一瓦片，保持图集紧凑）
     const id = tilePixels.length;
     tilePixels.push(pixels);
@@ -166,10 +228,12 @@ const getLayer1Bundle = (): Layer1AtlasBundle => {
   };
 
   const blocks: ResolvedBlockTiles[] = MECH_BLOCK_DEFS.map((d) => {
-    const sideX = registerFace(d.part, 'x');
-    const sideY = registerFace(d.part, 'y');
-    const top = registerFace(d.part, 'top');
-    const bottom = registerFace(d.part, 'bottom');
+    const useState = Boolean(d.state);
+    const src = d.state ?? d.part!;
+    const sideX = registerFace(src, 'x', useState);
+    const sideY = registerFace(src, 'y', useState);
+    const top = registerFace(src, 'top', useState);
+    const bottom = registerFace(src, 'bottom', useState);
 
     let xTile = sideX;
     let yTile = sideY;
@@ -193,8 +257,8 @@ const getLayer1Bundle = (): Layer1AtlasBundle => {
     const v0 = d.variants?.[0];
     const v1 = d.variants?.[1];
     const alt: [number, number, number, number] = [
-      v0 ? registerFace(v0[0], 'x') : -1,
-      v1 ? registerFace(v1[0], 'x') : -1,
+      v0 ? registerFace(v0[0], 'x', v0[0].includes(':')) : -1,
+      v1 ? registerFace(v1[0], 'x', v1[0].includes(':')) : -1,
       v0 ? v0[1] : 0,
       v1 ? v1[1] : 0,
     ];

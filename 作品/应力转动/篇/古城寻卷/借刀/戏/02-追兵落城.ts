@@ -36,11 +36,13 @@ const hpLand = G4(-709.5, -50, 239.5);
 const hpPit = hpLand;
 /** 刘心忠落点：竖井底四周是 6-举锤砸穿 砸出来的坑（脚底 −51 的格东一块西一块），落在坑外那一格 */
 const liuLand = G4(-707.5, -50, 244.5);
-/** 他那一炮炸在落点南边 2.2 米（炸在脚底正下方会把自己要落的地炸没） */
-const blastAt = G4(-707.5, -50, 246.7);
+/** 他那一炮炸在落点南边 5.1 米（爆坑级半径 4.5 格巨坑直接轰开走廊南半边地板与东西两墙脚，同时精确避开刘心忠落点 [-708,-51,244] 与黄叛落点/pressedBlocks，不悬空、不扰动第一声尖啸链） */
+const blastAt = G4(-707.5, -50, 249.6);
 const beamFeet = G4(-719.5, -34, 235.5);
 /** 李樱这时站的地方（兵营东墙沿） */
 export const liYingFar = wallFeet;
+/** 黄叛竖井坠落爆发速度 96 m/s（80–105 m/s 级）；刘心忠保持 60 m/s 沿原迫击炮刹落时序不扰动第一声尖啸链 */
+const HP_FALL_V = 96;
 const FALL_V = 60;
 const ceilingZ = G4(-710, -6, 240)[2];
 
@@ -84,9 +86,8 @@ export const times = {
 const storyOfA = (a: number) => storyAt(key, a + (a > HP_LAND ? LAND_HOLD : 0));
 /** 鼓风机开始转的故事秒（6-风矢借道 接着转） */
 export const fanSpinStart = storyOfA(times.fanIn);
-// 跃上门框：抛物线的形状（越过走廊西墙、门框那座塔的边要的拱高）只看 g·T²，重力加倍、时长按 √2 缩到 1.1 秒，同一条弧快一截
-//   （原来 g 32、1.55 秒，看着飘，看片甲 12-03 #12）
-const hpJump = leap(hpPit, beamFeet, times.hpJump, { T: 1.1, g: 64 });
+// 跃上门框：沿同一条安全越墙/越塔抛物线（g=64、1.1 秒），叠加 burst 1.98 起爆急加速样条，离地瞬时爆发达 100.4 m/s，随后高空微顿急刹稳落门框底梁
+const hpJump = leap(hpPit, beamFeet, times.hpJump, { T: 1.1, g: 64, burst: 1.98, tail: 0.26 });
 export const hpOnBeam = { feet: beamFeet, landT: hpJump.land };
 const aimYaw = yawFromTo(beamFeet, liYingFar);
 // 往 370 米外瞄（度，正 = 抬）：眼睛 1.6 米高，目标胸口
@@ -104,10 +105,11 @@ const shriekerYaw = nearAngle(hpYawLand, yawFromTo(hpLand, cellMid(shrieker)));
 const beamYaw = nearAngle(hpYawLand, yawFromTo(hpLand, beamFeet));
 export const huangPanAt = (t: number): HuangPanState => {
   if (t < HP_LAND) {
-    const p: V3 = [hpLand[0], hpLand[1], hpLand[2] + FALL_V * (HP_LAND - t)];
-    // 双脚朝下砸：两腿并拢伸直、两臂往上甩（迎着风），头低着看落点
+    const p: V3 = [hpLand[0], hpLand[1], hpLand[2] + HP_FALL_V * (HP_LAND - t)];
+    // 双脚朝下 96 m/s 爆发砸落：两腿并拢伸直、两臂往上甩（迎着风），头低着看落点；出洞顶后开启高速残影强化下坠速度感
     // 接：人物动作：衣摆往上飞（没有衣摆零件）
-    return { pose: { ...placePose({ ...poses.airSpread, legR: 6, kneeR: 8, legL: -4, kneeL: 10, armR: 150, armL: 155, armRRoll: -30, armLRoll: -30 }, p, hpYawLand), headPitch: -45, ground: 0 }, hidden: p[2] > ceilingZ };
+    const hidden = p[2] > ceilingZ;
+    return { pose: { ...placePose({ ...poses.airSpread, legR: 6, kneeR: 8, legL: -4, kneeL: 10, armR: 150, armL: 155, armRRoll: -30, armLRoll: -30 }, p, hpYawLand), headPitch: -45, ground: 0 }, hidden, afterimage: hidden ? false : 'highSpeed' };
   }
   if (t < times.hpCrouch) {
     // 超级英雄落地（跑跳.ts 的 landHero：三点着地、头猛地抬起），蹲着不动到 2.4（镜头不在他身上），再按招式的后半段站起来；扫一眼尖啸体（不屑）、抬头看门框
@@ -127,12 +129,12 @@ export const huangPanAt = (t: number): HuangPanState => {
     return { pose: onGround(applyMove(placePose(poses.tense, hpPit, yaw), takeoffMove, t), hpPit[2]) };
   }
   if (t < hpJump.land) {
-    // 腾空：蹬直 → 团身翻上去 → 伸腿落梁
+    // 腾空：蹬直 → 团身翻上去 → 伸腿落梁；100.4 m/s 爆冲起跳开 5 槽高速残影
     const u = win(t, hpJump.t0, hpJump.t1);
     const yaw = lerp(beamYaw, nearAngle(beamYaw, aimYaw), smoothstep01(u));
     const j = mixJoints(mixJoints(full(airPoses.spread), full(airPoses.tuck), bump(u, 0.12, 0.85)), full(airPoses.fall), smoothstep01(win(u, 0.75, 1)));
     const p = applyMove({ ...placePose(j, hpJump.at(t), yaw), ground: 0 }, takeoffMove, t);
-    return { pose: { ...p, loc: hpJump.at(t), ground: 0 } };
+    return { pose: { ...p, loc: hpJump.at(t), ground: 0 }, afterimage: 'highSpeed' };
   }
   const sinceBeam = t - hpJump.land;
   if (t < times.nock) {
@@ -195,9 +197,10 @@ export const liuAt = (t: number): LiuState => {
   return { pose: { ...placePose(j, liuEnd, liuRunTrack.yaw(t)), headPitch: lerp(j.headPitch, Math.min(60, upPitch * 0.8), look) } };
 };
 
-// ---------- 炮：杖尖往脚下直打（库/特效/追踪弹道.ts 的 flyHoming，110 格/秒 = 他自己往下 60 + 出膛 50，撞地炸） ----------
+// ---------- 炮：杖尖往脚下直打（库/特效/追踪弹道.ts 的 flyHoming，按到新 blastAt 的斜距反推初速确保正好在 blastT 撞地起爆） ----------
 const brakeFrom: V3 = [liuLand[0], liuLand[1], liuZ(mortarT) + 0.6];
-const brakeShell = flyHoming({ from: brakeFrom, dir: norm3(sub3(blastAt, brakeFrom)), launchSec: mortarT, target: () => add3(blastAt, [0, 0, 0.05]), speed: FALL_V + 50, armSec: 0, proximity: 0.1, groundZ: blastAt[2], maxSec: 1, seed: 25 });
+const brakeAim = add3(blastAt, [0, 0, 0.05]);
+const brakeShell = flyHoming({ from: brakeFrom, dir: norm3(sub3(brakeAim, brakeFrom)), launchSec: mortarT, target: () => brakeAim, speed: dist3(brakeFrom, brakeAim) / Math.max(0.05, blastT - mortarT), armSec: 0, proximity: 0.1, groundZ: blastAt[2], maxSec: 1, seed: 25 });
 
 // ---------- 振动（起-振动.ts 按原版算每只感测体几时亮） ----------
 // 竖井底、走廊里 8 格内够得着的感测体（起-核对 拿方块数据推过）：黄叛砸地先亮井底两只（2～3 刻，8 格内没有尖啸体），再亮 (−707, −50, 233) 叫第一声；
@@ -225,9 +228,9 @@ const shot = {
   // 第一声那一镜留到叫后 1 秒（声波环 0.5 秒才长到原版的一半大，看片甲 12-03 #5）
   shriek: [sensorOn + 0.15, shriekT + 1.0],
   float: [shriekT + 1.0, times.hpScoff - 0.1],
-  // 起跳以后 0.06 秒就切跟拍（跳得快，再晚他已经出了「愣」的画）
-  stare: [times.hpScoff - 0.1, times.hpJump + 0.06],
-  rise: [times.hpJump + 0.06, times.povIn],
+  // 起跳以后 0.02 秒即切跟拍（100.4 m/s 爆冲起跳极快，早切保「愣」与「跃上门框」无缝衔接且不出画）
+  stare: [times.hpScoff - 0.1, times.hpJump + 0.02],
+  rise: [times.hpJump + 0.02, times.povIn],
   pov: [times.povIn, times.povOut],
   draw: [times.povOut, 99],
 } as const;
@@ -254,9 +257,9 @@ export const beat: Beat = {
     // 井口：井底贴地仰拍（14 mm），洞顶那个洞里两个黑点砸下来、越来越大，前面先落碎石；落地前 0.28 秒沿球面顺滑往下甩（旧版 0.14s 线性插看点在末两帧产生 28° 奇异硬跳）
     // 碎石、灰从井里先落下来见 shaftFallAt
     { name: '井口', t0: shot.shaft[0], t1: shot.shaft[1], cam: whipShot(HP_LAND - 0.42, HP_LAND, G4(-709.0, -49.4, 235.4), G4(-709.6, -12, 240.2), G4(-709.5, -48.8, 239.6), 14) },
-    // 砸地：落点北边 3.5 米贴地（16 mm），黄叛双脚砸进地里：闪光、地砖一圈碎开蹦起来、尘浪扑过来；刘心忠在他身后半空往脚下砸一炮，火光里刹住
-    // 落地的放射裂纹、贴地尘浪是 env 的 landing
-    { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], cam: () => ({ pos: G4(-710.9, -49.5, 236.1), tgt: G4(-709.2, -48.4, 240.4), lens: 16 }) },
+    // 砸地：落点北边 3.5 米贴地（16 mm），黄叛 96 m/s 双脚砸进地里：闪光、两侧走廊高墙爆墙级震塌飞石带金色亮线、地面 pressedBlocks 压斜翘起；刘心忠在他身后半空往脚下砸爆坑级迫击炮刹住
+    // debrisCap 0.22（同 MOUNTAIN_DEBRIS_SCREEN_CAP）防近景连体巨石贴镜头爆闪
+    { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], debrisCap: 0.22, cam: () => ({ pos: G4(-710.9, -49.5, 236.1), tgt: G4(-709.2, -48.4, 240.4), lens: 16 }) },
     // 第一声：走廊西边贴地，前景感测体 (−707, −50, 233) 已亮，振动粒子飞向 5 格外的尖啸体，尖啸、声波环（放大 3 倍）往上冒；镜头跟着粒子摇过去，
     //   再跟着环往上抬一点（背后是暗的砖墙）
     // 黑暗、地底那一声回应从尖啸推出来，不另记
@@ -267,7 +270,7 @@ export const beat: Beat = {
     }, { posSigmaSec: 0, dirSigmaSec: 0.14 }) },
     // 飘落：走廊东侧离地 1.8 米往南看（再低就被坑边 6-举锤砸穿 落下来的那几块挡住），刘心忠从炮火的烟里慢慢飘下来落地；
     //   黄叛在画右从坑里撑起来（原来机位在坑西北，机位、黄叛、刘心忠一条线，他整个被黄叛挡住，看片甲 12-03 #11）
-    { name: '飘落', t0: shot.float[0], t1: shot.float[1], cam: smoothShot(shot.float[0], shot.float[1], (t) => {
+    { name: '飘落', t0: shot.float[0], t1: shot.float[1], debrisCap: 0.22, cam: smoothShot(shot.float[0], shot.float[1], (t) => {
       const liu = chestOf(liuAtP(t), 0.8);
       return { pos: G4(-706.5, -48.2, 235.6), tgt: lerpV(liu, chestOf(hpLand, 0.7), 0.2) as V3, lens: 22 };
     }, { posSigmaSec: 0, dirSigmaSec: 0.10 }) },
@@ -277,11 +280,11 @@ export const beat: Beat = {
     // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边 4 米、比他低 0.6 米往上看（光滑限高，不低于 0.6 米），
     //   用光滑截断 + 高斯平滑彻底消除起跳/落梁折角与抖动；落梁蹲下卸力、站起来往西望。原来是 1.6 秒的升镜，他只有几十像素（看片甲 12-03 #12）
     // 起跳脚下地裂、尘爆是 env 的 landing
-    { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], cam: smoothShot(shot.rise[0], shot.rise[1], (t) => {
+    { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], debrisCap: 0.22, cam: smoothShot(shot.rise[0], shot.rise[1], (t) => {
       const p = hpAt(softMin(t, hpJump.land + 0.3, 0.14));
       const pos: V3 = [p[0] + 2.8, p[1] - 3.0, softMax(p[2] - 0.6, hpPit[2] + 0.6, 0.4)];
       return { pos, tgt: chestOf(hpAt(t), 0.9), lens: 22 };
-    }, { posSigmaSec: 0.14, posZSigmaSec: 0.16, dirSigmaSec: 0.15 }) },
+    }, { posSigmaSec: 0.11, posZSigmaSec: 0.12, dirSigmaSec: 0.11 }) },
     // 望：他眼前往西 370 米，兵营东墙沿上那个人影正回头望着这边（450 → 600 mm 慢推）。第一声尖啸的黑暗（原版尖啸完 90 刻才上）在这一镜第 14 帧就压上来、把人吞掉，
     //   所以镜头放长到人占画面高一成多、那 14 帧里一眼认得出是他；100 mm 时人只有 32 像素高，上沿还横着一条 47 米外的幽匿檐口
     { name: '望', t0: shot.pov[0], t1: shot.pov[1], cam: dollyShot(shot.pov[0], shot.pov[1], { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: 450 }, { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: 600 }) },
@@ -291,51 +294,154 @@ export const beat: Beat = {
   stops: [{ t: HP_LAND, hold: LAND_HOLD }],
   hits: [
     { t: HP_LAND, at: hpLand, kind: 'land', strength: 2.3, dir: [0, 0, -1] }, // 重档顶（终结档全片只给第四声磕箭、监守者跳砸、音爆）
-    { t: blastT, at: add3(blastAt, [0, 0, 0.3]), kind: 'explosion', strength: 1.7, dir: [0, 0, 1] },
-    { t: hpJump.t0, at: hpPit, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
-    { t: hpJump.land, at: beamFeet, kind: 'land', strength: 0.7, dir: [0, 0, -1] },
+    // 刘心忠脚后迫击炮刹落升级爆坑级（R=4.5 巨坑 + 连体飞石 + 坑沿压斜 + 3 层定向气爆推冲环；近景压光 0.32、size 3.0 与推冲环 0.55，留足爆坑震撼同时杜绝首帧白芯洗白）
+    {
+      t: blastT,
+      at: add3(blastAt, [0, 0, 0.3]),
+      kind: 'explosion',
+      strength: 2.1,
+      dir: [0, 0, 1],
+      look: {
+        tier: 'mountain',
+        size: 3.0,
+        crater: 4.5,
+        verticalScale: 0.62,
+        light: { scale: 0.32 },
+        embers: 0.55,
+        rimTilt: true,
+        rocketBoost: { dir: [0, 0, 1], radius: 4.6, rings: 3, style: 'rocket', intensity: 0.55 },
+      },
+    },
+    { t: hpJump.t0, at: hpPit, kind: 'land', strength: 1.5, dir: [0, 0, -1] },
+    { t: hpJump.land, at: beamFeet, kind: 'land', strength: 0.85, dir: [0, 0, -1] },
     { t: liuDown, at: liuLand, kind: 'land', strength: 0.4, dir: [0, 0, -1] },
   ],
   breaks: [
-    // 落地砸碎地砖不冒烟（sphere 的烟尘是原版爆炸那团，人落地出它会把人盖住）
-    //   一圈：前后左右 1.4 米各一个小球（脚底那格留着，人站在碎地中间）
-    ...([[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const).map(([dx, dy], i) => ({ t: HP_LAND, kind: 'sphere' as const, center: add3(hpLand, [dx, dy, -0.3]), radius: 0.7, seed: 21 + i, maxDebris: 4 })),
-    // 炮炸那一下的坑是爆炸自带的（打击.ts），不另记
+    // 黄叛 96 m/s 砸地爆墙级震裂：脚下核心区域保留给 pressedBlocks（与 7-撤 落点），外圈沿东西两面深板岩走廊高墙底脚轰出锯齿巨缺口、成片连体飞石、重击金色亮线与坑沿压斜方块；
+    // 西墙爆心南移至 z=241.2 且 rimTilt 宽 1.7 避免压斜块贴上「砸地」镜右沿；dust 0 避免盖住人物
+    {
+      t: HP_LAND,
+      kind: 'sphere',
+      center: G4(-713.2, -49.0, 241.2),
+      radius: 3.1,
+      preset: 'mortarBig',
+      verticalScale: 0.72,
+      maxDebris: 150,
+      chips: 460,
+      particles: 1300,
+      dust: 0,
+      rimTilt: { width: 1.7, maxDeg: 26, maxLift: 0.42, density: 0.65, maxCount: 42 },
+      trails: { count: 38, dur: 0.46, color: [1, 0.82, 0.38], width: 0.025, fall: 1.0, includeDebris: true },
+      seed: 21,
+    },
+    {
+      t: HP_LAND,
+      kind: 'sphere',
+      center: G4(-704.8, -49.0, 242.0),
+      radius: 3.1,
+      preset: 'mortarBig',
+      verticalScale: 0.72,
+      maxDebris: 150,
+      chips: 460,
+      particles: 1300,
+      dust: 0,
+      rimTilt: { width: 2.2, maxDeg: 28, maxLift: 0.46, density: 0.68, maxCount: 48 },
+      trails: { count: 38, dur: 0.46, color: [1, 0.82, 0.38], width: 0.025, fall: 1.0, includeDebris: true },
+      seed: 22,
+    },
+    // 起跳一蹬震崩西墙中段一角外沿（避开落点地面与 pressedBlocks），放大 100.4 m/s 蹬地起爆张力
+    {
+      t: hpJump.t0,
+      kind: 'sphere',
+      center: G4(-712.8, -48.5, 238.5),
+      radius: 2.2,
+      preset: 'mortarBig',
+      verticalScale: 0.8,
+      maxDebris: 75,
+      chips: 220,
+      particles: 650,
+      dust: 0,
+      rimTilt: { width: 1.8, maxDeg: 24, maxLift: 0.38, density: 0.6, maxCount: 28 },
+      trails: { count: 24, dur: 0.38, color: [1, 0.84, 0.42], width: 0.022, fall: 1.0, includeDebris: true },
+      seed: 23,
+    },
+    // 炮炸那一下的爆坑级巨坑是爆炸自带的（打击.ts），不另记
   ],
   // 环境交互：黄叛砸进东院（碎渣一圈、尘浪；用户 12-04 要求去掉 915 帧脚底 2D 黑条纹裂纹，改用下方 pressedBlocks 做 MC 风格压斜方块 + destroy_stage 挖掘裂纹）、
   // 蹬地起跳上梁（同一落点不再叠 2D 黑条纹）；刘心忠跑出走廊的脚步
   env: [
-    { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.0, cracks: false, seed: 121 },
-    { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, cracks: false, seed: 122 },
+    { kind: 'landing', t: HP_LAND, at: hpLand, strength: 2.4, cracks: false, seed: 121 },
+    { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.8, cracks: false, seed: 122 },
     { kind: 'steps', t: liuRun.t0, steps: liuSteps, by: '人', seed: 123 },
   ],
-  // 落地砸地受压倾斜方块：核心脚底格微倾布满原版挖掘裂纹，四周真实整格方块被巨力压得内陷外翘、错位卡死在地里；
+  // 黄叛 100.4 m/s 跃上传送门框的破风锥、3D 速度流线、动能缎带与起跳脚下定向气爆推冲环
+  speedDashes: [
+    {
+      t0: hpJump.t0,
+      t1: hpJump.land,
+      posAt: (t) => chestOf(hpJump.at(t), 1.0),
+      style: 'wind',
+      minSpeed: 18,
+      fullSpeed: 88,
+      cone: { radius: 1.38, length: 4.5, lead: 0.85, rings: 3, opacity: 0.86 },
+      streaks: { count: 34, radiusRange: [1.0, 3.4], length: 1.1, width: 0.02, alpha: 0.88 },
+      ribbon: { lengthSec: 0.14, width: 0.38, opacity: 0.85 },
+      intensity: 0.95,
+      seed: 241,
+    },
+  ],
+  boostRings: [
+    {
+      t: hpJump.t0,
+      at: hpPit,
+      dir: norm3(sub3(hpJump.at(hpJump.t0 + 0.04), hpPit)),
+      radius: 3.8,
+      durationSec: 0.34,
+      rings: 3,
+      style: 'wind',
+      intensity: 0.52,
+      seed: 242,
+    },
+  ],
+  // 落地砸地受压倾斜方块（对照用户 12-04 提供的《设身处地10》第 11364 帧升级为连块刚体地壳模式 slab）：
+  // 核心脚底格微倾布满原版挖掘裂纹，四周相邻 2～4 格地砖组成连体刚体板块整片翘起 20°～40°、外沿高抬形成锯齿断层与深缝阴影；
   // 避让：(-711,-51,238) 上方有 SlamGround 落块；(-709,-51,240) 北侧有 breaks 补出的静态洞壁面，翻起会交叉穿帮；
-  // (-711,-51,237) 紧贴砸地低机位底沿；这几格留平整原位并叠原版 destroy_stage 表面裂纹，(-710,-51,238) 落块顶面同样补裂纹
+  // z=236 整排与 (-711,-51,237)、(-707,-51,237) 紧贴砸地/飘落/愣三镜低机位镜头前缘，避免大板块外沿抬进镜头遮挡画面；
+  // 这几格留平整原位并叠原版 destroy_stage 表面裂纹，(-710,-51,238) 落块顶面同样补裂纹
   pressedBlocks: [
     {
       t: HP_LAND,
       at: hpLand,
-      radius: 3.1,
-      crackRadius: 4.8,
-      strength: 2.1,
+      radius: 4.25,
+      crackRadius: 5.8,
+      strength: 2.2,
+      clusterMode: 'slab',
+      clusterSizeRange: [2, 4],
       keepCenterStandable: true,
       popSec: 0.13,
-      tiltRangeDeg: [15, 36],
+      tiltRangeDeg: [22, 40],
       reliefScale: 1.1,
       crackStageRange: [3, 7],
-      wedgeCount: 7,
+      wedgeCount: 6,
       excludeCells: [
         [-711, -51, 238],
         [-709, -51, 240],
         [-711, -51, 237],
+        [-711, -51, 236],
+        [-709, -51, 236],
+        [-708, -51, 236],
+        [-707, -51, 236],
+        [-707, -51, 237],
       ],
       extraSurfaceCracks: [
         { game: [-710, -51, 238], stage: 6 },
         { game: [-709, -51, 240], stage: 7 },
         { game: [-711, -51, 237], stage: 5 },
+        { game: [-709, -51, 236], stage: 4 },
+        { game: [-708, -51, 236], stage: 4 },
+        { game: [-707, -51, 237], stage: 5 },
       ],
-      seed: 915,
+      seed: 11364,
     },
   ],
   pulses,

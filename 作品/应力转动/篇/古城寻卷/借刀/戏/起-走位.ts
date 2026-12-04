@@ -48,19 +48,71 @@ export const sprint = (pts: readonly V3[], t0: number, o: { v: number; v0?: numb
   return { t0, t1: t0 + T, act: o.act ?? 'run', at: (t) => pointAt(distAt(t - t0)) };
 };
 
-/** 腾空：t0 从 p0 离地，T 秒（或按水平速度 vh 算）落到 p1；竖直按重力 g 的抛物线 */
-export const leap = (p0: V3, p1: V3, t0: number, o: { T?: number; vh?: number; g?: number; act?: Act; yaw?: number }): Leg & { land: number; apex: number } => {
+/** 沿折线爆发冲刺：在固定时长 T 内保持底速 vBase，并在 peakAt 附近（半宽 halfWidth）叠余弦平方脉冲，总路程精确归一化到 L，不改变终点时刻 */
+export const burstSprint = (
+  pts: readonly V3[],
+  t0: number,
+  T: number,
+  o: { vBase: number; peakAt: number; halfWidth: number; act?: Act },
+): Leg & { peakSpeed: number } => {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist3(pts[i - 1], pts[i]));
+  const L = cum[cum.length - 1];
+  const N = 1000;
+  const bumpAt = (s: number) => {
+    const u = (s - o.peakAt) / o.halfWidth;
+    if (Math.abs(u) >= 1) return 0;
+    const c = Math.cos(Math.PI * 0.5 * u);
+    return c * c;
+  };
+  let sumB = 0;
+  for (let i = 0; i < N; i++) sumB += bumpAt(((i + 0.5) * T) / N) * (T / N);
+  const vAdd = sumB > 0 ? Math.max(0, (L - o.vBase * T) / sumB) : 0;
+  const peakSpeed = o.vBase + vAdd;
+  const table = new Float64Array(N + 1);
+  for (let i = 1; i <= N; i++) {
+    const s = ((i - 0.5) * T) / N;
+    table[i] = table[i - 1] + (o.vBase + vAdd * bumpAt(s)) * (T / N);
+  }
+  const distAt = (s: number) => {
+    const x = clamp((s / Math.max(1e-9, T)) * N, 0, N);
+    const i = Math.floor(x);
+    return i >= N ? table[N] : table[i] + (table[i + 1] - table[i]) * (x - i);
+  };
+  const pointAt = (d: number): V3 => {
+    const x = clamp(d, 0, L);
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < x) i++;
+    const seg = cum[i] - cum[i - 1];
+    return lerpV(pts[i - 1], pts[i], seg > 0 ? (x - cum[i - 1]) / seg : 0) as V3;
+  };
+  return { t0, t1: t0 + T, act: o.act ?? 'run', peakSpeed, at: (t) => pointAt(distAt(t - t0)) };
+};
+
+/** 腾空：t0 从 p0 离地，T 秒（或按水平速度 vh 算）落到 p1；竖直按重力 g 的抛物线。
+ *  可选 burst (> 1)：沿同一条 3D 抛物线做起爆急加速重参数化（前段以 burst 倍线速瞬时弹射，高空顺滑微顿急刹落点），几何路径与最高点、起落时刻完全不变 */
+export const leap = (
+  p0: V3,
+  p1: V3,
+  t0: number,
+  o: { T?: number; vh?: number; g?: number; burst?: number; tail?: number; act?: Act; yaw?: number },
+): Leg & { land: number; apex: number } => {
   const h = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
   const T = o.T ?? h / (o.vh ?? 30);
   const g = o.g ?? G;
   const vz = (p1[2] - p0[2]) / T + (g * T) / 2;
   const apex = p0[2] + (vz > 0 ? (vz * vz) / (2 * g) : 0);
+  const burst = o.burst ?? 1;
+  const tail = o.tail ?? 0.26;
+  const a = 1 - tail;
+  const p = burst > 1 ? 1 + (burst - 1) / Math.max(1e-6, a) : 1;
   return {
     t0, t1: t0 + T, land: t0 + T, apex, act: o.act ?? 'air', ...(o.yaw !== undefined ? { yaw: o.yaw } : {}),
     at: (t) => {
-      const s = clamp(t - t0, 0, T);
-      const k = s / T;
-      return [p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, p0[2] + vz * s - 0.5 * g * s * s];
+      const k = clamp01((t - t0) / T);
+      const u = burst > 1 ? (1 - a) * k + a * (1 - Math.pow(1 - k, p)) : k;
+      const s = u * T;
+      return [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, p0[2] + vz * s - 0.5 * g * s * s];
     },
   };
 };

@@ -18,22 +18,30 @@ import {
   type ZipLineSpec,
 } from './类型.ts';
 
-/** Layer 1 材质到 Create/原版模型部件的映射规格（图集与模型.ts 在运行时按此表从锁定图集拷出 16×16 贴图块） */
+/** Layer 1 材质到 Create/原版模型部件或全局真实方块状态串的映射规格（图集与模型.ts 在运行时按此表从锁定图集拷出 16×16 贴图块） */
 export type MechBlockAtlasDef = {
   name: MechBlockName;
-  /** 主部件（提供 X/Y/Top/Bottom 面贴图） */
-  part: MechPartName;
+  /** 主部件（提供 X/Y/Top/Bottom 面贴图；若给定 state 则优先从全局真实方块图集采样） */
+  part?: MechPartName;
+  /** 可选：直接从全局锁定真实方块表（defaultBlockTable + blockAtlas）按方块状态串采样 */
+  state?: string;
   /** 原木横放时的贴图旋转方式（不填为直立） */
   logAxis?: 'x' | 'y';
-  /** 随机混入的同格风化/裂纹变体（最多 2 种：[部件名, 比例]），在片元着色器里按格坐标哈希切换 */
-  variants?: readonly (readonly [MechPartName, number])[];
+  /** 随机混入的同格风化/裂纹变体（最多 2 种：[部件名或方块状态串, 比例]），在片元着色器里按格坐标哈希切换 */
+  variants?: readonly (readonly [MechPartName | `minecraft:${string}` | `create:${string}`, number])[];
 };
 
 const def = (
   name: MechBlockName,
   part: MechPartName,
-  opts?: { logAxis?: 'x' | 'y'; variants?: readonly (readonly [MechPartName, number])[] },
+  opts?: { logAxis?: 'x' | 'y'; variants?: readonly (readonly [MechPartName | `minecraft:${string}` | `create:${string}`, number])[] },
 ): MechBlockAtlasDef => ({ name, part, ...opts });
+
+const stateDef = (
+  name: MechBlockName,
+  state: `minecraft:${string}` | `create:${string}`,
+  opts?: { logAxis?: 'x' | 'y'; variants?: readonly (readonly [MechPartName | `minecraft:${string}` | `create:${string}`, number])[] },
+): MechBlockAtlasDef => ({ name, state, ...opts });
 
 /** Layer 1 全部 76 种整格材质定义（顺序即 MechCuboid 的第 7 位 blockIndex） */
 export const MECH_BLOCK_DEFS: readonly MechBlockAtlasDef[] = [
@@ -80,10 +88,14 @@ export const MECH_BLOCK_DEFS: readonly MechBlockAtlasDef[] = [
   // 砖木结构
   def('砖块', '砖块', { variants: [['泥砖', 0.08]] }),
   def('泥砖', '泥砖'),
+  stateDef('夯泥', 'minecraft:packed_mud'),
   def('平滑石头', '平滑石头'),
   def('平滑石台阶面', '平滑石台阶'),
+  stateDef('平滑砂岩', 'minecraft:smooth_sandstone'),
   def('云杉木板', '云杉木板'),
   def('深橡木板', '深橡木板'),
+  stateDef('橡木木板', 'minecraft:oak_planks'),
+  stateDef('白桦木板', 'minecraft:birch_planks'),
   def('去皮云杉立柱', '去皮云杉立柱'),
   def('去皮云杉横梁X', '去皮云杉立柱', { logAxis: 'x' }),
   def('去皮云杉横梁Y', '去皮云杉立柱', { logAxis: 'y' }),
@@ -95,6 +107,29 @@ export const MECH_BLOCK_DEFS: readonly MechBlockAtlasDef[] = [
   def('去皮橡木原木', '去皮橡木原木'),
   def('方解石', '方解石'),
   def('白色陶瓦', '白色陶瓦'),
+  stateDef('陶瓦', 'minecraft:terracotta'),
+  stateDef('浅灰陶瓦', 'minecraft:light_gray_terracotta'),
+  stateDef('褐色陶瓦', 'minecraft:brown_terracotta'),
+  stateDef('红色陶瓦', 'minecraft:red_terracotta'),
+  // 民居与工坊天然石材（花岗岩/闪长岩/石灰岩/滴水石/凝灰岩/火山渣/深板岩瓦，绝不浪费安山岩盖民房）
+  stateDef('花岗岩', 'minecraft:granite'),
+  stateDef('磨制花岗岩', 'minecraft:polished_granite'),
+  stateDef('切制花岗岩', 'create:cut_granite'),
+  stateDef('切制花岗岩砖', 'create:cut_granite_bricks', { variants: [['create:small_granite_bricks', 0.14]] }),
+  stateDef('小花岗岩砖', 'create:small_granite_bricks'),
+  stateDef('磨制切制花岗岩', 'create:polished_cut_granite'),
+  stateDef('闪长岩', 'minecraft:diorite'),
+  stateDef('磨制闪长岩', 'minecraft:polished_diorite'),
+  stateDef('切制闪长岩砖', 'create:cut_diorite_bricks', { variants: [['create:small_diorite_bricks', 0.12]] }),
+  stateDef('切制石灰岩砖', 'create:cut_limestone_bricks', { variants: [['create:small_limestone_bricks', 0.12]] }),
+  stateDef('切制滴水石砖', 'create:cut_dripstone_bricks', { variants: [['create:small_dripstone_bricks', 0.12]] }),
+  stateDef('小凝灰岩砖', 'create:small_tuff_bricks'),
+  stateDef('切制火山渣砖', 'create:cut_scoria_bricks', { variants: [['create:small_scoria_bricks', 0.14]] }),
+  stateDef('切制赭石砖', 'create:cut_ochrum_bricks', { variants: [['create:small_ochrum_bricks', 0.12]] }),
+  stateDef('切制方解石砖', 'create:cut_calcite_bricks'),
+  stateDef('裂纹深板岩瓦', 'minecraft:cracked_deepslate_tiles'),
+  stateDef('深板岩圆石', 'minecraft:cobbled_deepslate'),
+  stateDef('磨制深板岩', 'minecraft:polished_deepslate'),
   // 功能整格块与装饰面
   def('翻牌屏', '翻牌屏'),
   def('流体储罐单', '流体储罐单'),
