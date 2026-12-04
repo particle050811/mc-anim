@@ -1,4 +1,4 @@
-// 7-假死（合 2，第三版）：假死是演出来的，不是说出来的。7-交手 末尾它扑空一爪、他蹿到它西边 6 米，它够不着就蓄音爆（原版监守者打不着才蓄音爆）。
+// 7-传送脱身（合 2，第三版）：假死是演出来的，不是说出来的。7-交手 末尾它扑空一爪、他蹿到它西边 6 米，它够不着就蓄音爆（原版监守者打不着才蓄音爆）。
 //   他早一步就按住了：右手扣着刀柄，左手背到身后攥着传送石（Waystones：按满 32 刻传走，库/物品/传送石.tsx）。原版音爆第 34 刻出手，他得在它蓄之前 0.4 秒按，
 //   按满才比出手早半秒：紫光一点点涨、一闪人没了（手边一盏紫光照亮巷子），空巷子里它还在蓄、停半秒，音爆才轰进他刚站的地方，往西犁出一条沟、尘墙往两边翻。
 //   它收势，低着头走到沟头上嗅；墙头上两个人只看见烟慢慢散了、沟里什么都没有：黄叛探出身子挪了两步「……死了？」刘心忠盯着那条沟，不出声。
@@ -27,7 +27,7 @@ import { DECK_FEET, hpWatch, liStand, liuWatch } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
 import { actionTime, screenTime, type Beat, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './类型.ts';
 
-const key = '7-假死';
+const key = '7-传送脱身';
 const f = (n: number) => n / 60;
 const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 const flat = (v: V3): V3 => norm3([v[0], v[1], 0]);
@@ -48,7 +48,7 @@ export const fireA = b12.wardenBoom.fireSec - T12;
 export const warpA = fireA - 0.5;
 /** 他按住传送石（7-交手 他刹住那一刻） */
 const pressA = b12.PRESS_A - T12;
-if (Math.abs(pressA - (warpA - 1.6)) > 1e-9) throw new Error('7-假死：按住传送石到传走不是 32 刻');
+if (Math.abs(pressA - (warpA - 1.6)) > 1e-9) throw new Error('7-传送脱身：按住传送石到传走不是 32 刻');
 // 出手以后的戏照第二版的间隔往前挪（收势、走到沟头、嗅、听、黄叛挪两步说话）
 const walkA = [fireA + 1.3, fireA + 2.8] as const;
 const listenA = fireA + 4.3;
@@ -279,7 +279,7 @@ const SHOT_CHARGE = 0.25;
 const SHOT_BEHIND = 0.47;
 const SHOT_WALL = 0.66;
 const SHOT_WARP = 0.94;
-if (SHOT_WARP > warpA - 0.05) throw new Error('7-假死：「传」切进来要在传走前 3 帧以上');
+if (SHOT_WARP > warpA - 0.05) throw new Error('7-传送脱身：「传」切进来要在传走前 3 帧以上');
 export const beat: Beat = {
   key,
   liYing: liYingAt,

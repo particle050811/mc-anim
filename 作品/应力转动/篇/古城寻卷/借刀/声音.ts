@@ -17,7 +17,7 @@ import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } f
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
-import { times as woolTimes } from './戏/11-羊毛罩.ts';
+import { times as woolTimes } from './戏/11-趁乱取卷.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
 import { times as retreatTimes } from './戏/14-撤.ts';
 import { allBoomFx } from './音爆.ts';
@@ -212,7 +212,7 @@ const eventCues = (): Cue[] => [
   ...woolBursts(),
   ...allChests.flatMap((c): Cue[] => {
     const at = cellMid(chestCell[c.chestId]);
-    // 合上那一下已经切到听不见的机位就不放（7-羊毛罩 合盖挪到段尾前 3 帧，咔哒落在 7-交手 墙头那一镜，离箱子 88 格）
+    // 合上那一下已经切到听不见的机位就不放（7-趁乱取卷 合盖挪到段尾前 3 帧，咔哒落在 7-交手 墙头那一镜，离箱子 88 格）
     const heard = c.close !== undefined && dist(camPosAt(c.close + CHEST_CLUNK), at) <= AUDIBLE;
     return [
       { story: c.open, asset: '音效/block.chest.open', lufs: -19, at, label: '开箱', tier: '中' },
@@ -393,7 +393,7 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
 // 6-古城无声 那一声从切进来那一刻起（原来 0.3 秒，文件开头又是渐起的，切进古城以后 0.7 秒全静，听音二轮、三轮都说像掉音）
-const AMBIENT_AT = [storyAt('6-古城无声', 0), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
+const AMBIENT_AT = [storyAt('6-古城无声', 0), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-传送脱身', 5.4)];
 // 头一声钉 cave.2（三轮在段首 0.3 秒按时刻挑到的那个，尾巴拖到开箱以后）：挪到段首按时刻挑到 cave.6，短，开箱声淡完到合箱静了 1.4 秒（四轮实测）
 const ambientCues = (): Cue[] => AMBIENT_AT.map((t, i) => ({ story: t, asset: i === 0 ? '音效/ambient.cave.2' : variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
 
@@ -417,8 +417,8 @@ const undergroundBeatCues = (emerge: number | undefined): Cue[] => {
   return out;
 };
 
-// 头顶破空（剧本 7-羊毛罩 末尾「头顶传来一声尖啸的破空声，他抬头」）：三轮挪进 7-交手，刘心忠甩炮、炮从监守者头顶擦过以后切「抬头」那一镜才响，
-// 收在炸罩（原来在 7-羊毛罩 段尾，比出炮早 1.1 秒，先听后看源头、因果反了）；从他头顶东边上空来，重挥空调高一点当尖啸
+// 头顶破空（剧本 7-趁乱取卷 末尾「头顶传来一声尖啸的破空声，他抬头」）：三轮挪进 7-交手，刘心忠甩炮、炮从监守者头顶擦过以后切「抬头」那一镜才响，
+// 收在炸罩（原来在 7-趁乱取卷 段尾，比出炮早 1.1 秒，先听后看源头、因果反了）；从他头顶东边上空来，重挥空调高一点当尖啸
 const overheadWhooshCues = (): Cue[] => {
   const story = storyOf('7-交手', LOOK_SHOT);
   const loc = beats['7-交手'].liYing(LOOK_SHOT).pose.loc as V3;
@@ -536,7 +536,7 @@ const fanCues = (): Cue[] =>
 
 // ---------- 戏里新加的小动作配的声（起组、转组第三轮交卷列的） ----------
 // - 井口：两人砸下来以前蹭下来的碎石先砸到井底（02-追兵落城 的 shaftPebbles，照每颗落到井底的时刻挑五颗配声）；也填上段头那 0.9 秒全静（听音 12-03）
-// - 7-羊毛罩：拿出古卷一声翻纸、收进怀里一声衣料响（原版拿东西没声，这两下画面上看得见，转组把古卷画出来了）
+// - 7-趁乱取卷：拿出古卷一声翻纸、收进怀里一声衣料响（原版拿东西没声，这两下画面上看得见，转组把古卷画出来了）
 // - 7-碎盾：护盾碎了以后实心碎片悬在半空那一秒多，三声紫水晶脆响当余响（碎玻璃那一声原版 block.glass.break 已在碎的那一刻）
 // - 7-撤：刘心忠一把揪住黄叛左肩那一下一声衣料响（合组第四轮插了「拽」近景，看得见手揪上去；比「走！」早 0.1 秒，压低免得盖住台词头）
 const PEBBLE_PICK = [0, 0.2, 0.45, 0.7, 0.92];
@@ -552,10 +552,10 @@ const detailCues = (): Cue[] => {
         return i % 2 ? { story, asset: variant('音效/block.pointed_dripstone.land', 5, story), lufs: -26, at: h.at, label: '井底碎石', tier: '中' } : { story, asset: variant('音效/block.gravel.hit', 4, story), lufs: -24, at: h.at, label: '井底碎石', tier: '中' };
       })
     : [];
-  const tomeAt = beats['7-羊毛罩'].liYing(woolTimes.take).pose.loc as V3;
+  const tomeAt = beats['7-趁乱取卷'].liYing(woolTimes.take).pose.loc as V3;
   const tome: Cue[] = [
-    { story: storyOf('7-羊毛罩', woolTimes.take), asset: variant('音效/item.book.page_turn', 3, storyOf('7-羊毛罩', woolTimes.take)), lufs: -26, at: tomeAt, label: '拿古卷', tier: '中' },
-    { story: round3(storyOf('7-羊毛罩', woolTimes.tuck) + 0.4), asset: variant('音效/item.armor.equip_generic', 6, storyOf('7-羊毛罩', woolTimes.tuck)), peak: -22, at: tomeAt, label: '收进怀里', tier: '中' },
+    { story: storyOf('7-趁乱取卷', woolTimes.take), asset: variant('音效/item.book.page_turn', 3, storyOf('7-趁乱取卷', woolTimes.take)), lufs: -26, at: tomeAt, label: '拿古卷', tier: '中' },
+    { story: round3(storyOf('7-趁乱取卷', woolTimes.tuck) + 0.4), asset: variant('音效/item.armor.equip_generic', 6, storyOf('7-趁乱取卷', woolTimes.tuck)), peak: -22, at: tomeAt, label: '收进怀里', tier: '中' },
   ];
   // 碎的那一下认戏里 shieldHits 记了 shatter 的那一下（不引 护盾.ts：它经 打击.ts 引了方块格资产，anim cues 打包声音时解析不了）
   const shimmer = segmentPlan.flatMap((seg) =>
@@ -729,7 +729,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
       }
       return;
     }
-    // 打到那一声对着画面上打到的那一刻（音爆计划的 hitSec）：原来写死出手后 0.14 秒，7-碎盾 实际 0.157（早 18 毫秒）、7-假死 0.064（晚 76 毫秒，差 4 帧多）
+    // 打到那一声对着画面上打到的那一刻（音爆计划的 hitSec）：原来写死出手后 0.14 秒，7-碎盾 实际 0.157（早 18 毫秒）、7-传送脱身 0.064（晚 76 毫秒，差 4 帧多）
     const hitDelaySec = round3(allBoomFx[i]!.plan.hitSec - b.fireStory);
     if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec, wall: true, gainDb: SFX_TRIM_DB }));
   });

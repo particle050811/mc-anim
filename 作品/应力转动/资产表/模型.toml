@@ -32,3 +32,43 @@ id = "模型/场景/边城飞轮"
 "license" = "LicenseRef-All-Rights-Reserved AND LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/模型/场景/边城飞轮.模型.json）"
+
+[["asset"]]
+id = "模型/场景/边城机械动力补块"
+"category" = "模型"
+"source" = "提取:边城机械动力补件@6fbb910c367d+56b71336d2b4"
+"license" = "LicenseRef-All-Rights-Reserved AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/场景/边城机械动力补块.模型.json）"
+
+[["asset"]]
+id = "模型/场景/边城链轮"
+"category" = "模型"
+"source" = "提取:边城机械动力补件@6fbb910c367d+56b71336d2b4"
+"license" = "LicenseRef-All-Rights-Reserved AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/场景/边城链轮.模型.json）"
+
+[["asset"]]
+id = "模型/场景/边城链轮口"
+"category" = "模型"
+"source" = "提取:边城机械动力补件@6fbb910c367d+56b71336d2b4"
+"license" = "LicenseRef-All-Rights-Reserved AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/场景/边城链轮口.模型.json）"
+
+[["asset"]]
+id = "模型/场景/边城链轮壳"
+"category" = "模型"
+"source" = "提取:边城机械动力补件@6fbb910c367d+56b71336d2b4"
+"license" = "LicenseRef-All-Rights-Reserved AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/场景/边城链轮壳.模型.json）"
+
+[["asset"]]
+id = "模型/场景/边城链轮轴"
+"category" = "模型"
+"source" = "提取:边城机械动力补件@6fbb910c367d+56b71336d2b4"
+"license" = "LicenseRef-All-Rights-Reserved AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/场景/边城链轮轴.模型.json）"
