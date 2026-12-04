@@ -61,6 +61,15 @@ export const storyBreakPlan = planBreaks(world, events);
 // 炸点取那一刻的爆炸（打击.ts），没有就取这几格的中心；半径够到最远那格，世界里只有这几格实心，碎不到别的。拆的那一刻 PlacedWool 不画了，这份计划从同一刻接着画（方块崩碎：碎的格从事件开头起由它补画到碎）
 const WOOL = 'minecraft:white_wool';
 const woolDust: Rgb = [0.86, 0.86, 0.84];
+// 羊毛碎块撞、落在真地形上（那一刻上面那份计划已碎的格当空气）：羊毛的格只有那几格加一圈空气，不给的话碎块穿过那圈空气陷进地面一格、在格边上撞空气墙弹回来（转组 12-04 查的）
+const terrain = world.grid;
+const terrainSolid = (gx: number, gy: number, gz: number, sec: number) => {
+  const idx = terrain.indexOf(gx, gy, gz);
+  if (idx < 0) return true;
+  if (terrain.paletteSolid[terrain.cells[idx]!] !== 1) return false;
+  const broke = storyBreakPlan.breakSecOf.get(idx);
+  return broke === undefined || broke > sec;
+};
 export const woolBreakPlans = [...new Set(allWoolGone.map((g) => g.story))].map((story, i) => {
   const group = allWoolGone.filter((g) => g.story === story);
   const cells = group.map((g) => g.cell);
@@ -70,6 +79,6 @@ export const woolBreakPlans = [...new Set(allWoolGone.map((g) => g.story))].map(
   const { from, particles, ...speeds } = group.find((g) => g.look)?.look ?? {};
   const center = from ?? allHitFx.find((f) => f.explosion && Math.abs(f.hit.story - story) < 1e-3)?.hit.at ?? mid;
   const radius = Math.max(...centers.map((c) => Math.hypot(...sub3(c, center)))) + 0.9;
-  const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin };
+  const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin, collide: terrainSolid };
   return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust, ...(from ? { spreadSpeed: 1e6 } : {}), ...(particles !== undefined ? { maxParticles: particles } : {}), ...speeds }]);
 });
