@@ -47,6 +47,11 @@ export const times = {
   close: 4.9,
   tuck: 4.95,
   ease: 5.45,
+  // 箱盖什么时候抬、什么时候合（只管盖子和开关箱的声，他的动作、镜头照 open、close 走）：「开」那一镜镜头就在箱子西边齐盖子高，盖子一抬一合都从画左扫过去，
+  // 合的那一下盖住画左三四成，正压在古卷收进怀里那一下（看片丙三看 中7）。抬盖提前到他下羊毛那一步、镜头还在往下落的时候（盖子在画外），
+  // 合盖挪到段尾前 3 帧（合盖先慢后快，这 3 帧盖子几乎不动，合下去那一截在 7-交手 头一镜「墙头」里，镜头在别处；「抬头」0.8 秒才回屋里，那时早合上了）
+  lidOpen: 2.7,
+  lidClose: SEC - 0.05,
   endA: SEC,
 };
 const wallDone = times.wall0 + times.wallStep * (wallWool.length - 1);
@@ -197,7 +202,7 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   wool: [{ t: times.land - 0.16, cell: padWool }, ...wallWool.map((cell, i) => ({ t: times.wall0 + i * times.wallStep, cell }))],
-  chests: [{ chestId, open: times.open, close: times.close }],
+  chests: [{ chestId, open: times.lidOpen, close: times.lidClose }],
   shots: [
     // 冲：小屋东北角外头、他冲下来那条沟的南口离地 1 米往北看（看点跟着他）：他从北墙缺口顺着沟正对镜头冲过来，一蹬地往镜头左上方翻过东北角，出画就切。
     // 沟西边那道一格高的坎挡腿，镜头不放坎西边
