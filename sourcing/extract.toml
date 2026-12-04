@@ -3315,3 +3315,98 @@
 "贴图/场景/边城小水车" = "src/模型/场景/边城小水车.模型.png"
 "模型/场景/边城飞轮" = "src/模型/场景/边城飞轮.模型.json"
 "贴图/场景/边城飞轮" = "src/模型/场景/边城飞轮.模型.png"
+
+# 边城机械动力正式施工补件（Create 6.0.8 链式滑索真 OBJ、无缝连通铁窗/镶框玻璃贴图、工业仪表/龙门/滑轮/纸箱/氧化铜/墙柱/旗帜等 70+ 补块）。
+# 作品级登记在 作品/应力转动/资产表/ 与 资产锁/，不改全局方块表，也不动已锁定的「边城机械动力原型」。
+[["sourcing"]]
+"displayName" = "边城机械动力补件"
+"work" = "应力转动"
+"requires" = ["create", "client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "机械动力 Create 6.0.8 + 原版 Minecraft 1.20.1"
+"license" = "MIT + Mojang EULA"
+"steps" = [
+  ["导出模型", "{jar:create,client-1.20.1}", "src/模型/场景/边城机械动力补块.模型.json",
+    "工厂仪表=create:block/factory_gauge/panel", "工厂仪表亮=create:block/factory_gauge/panel_with_bulb",
+    "工厂仪表补货=create:block/factory_gauge/panel_restocker_with_bulb",
+    "捆扎纸箱=create:block/bound_cardboard_block", "纸箱=create:block/cardboard_block",
+    "蛙港=create:block/package_frogport/block", "包裹信箱=create:block/package_postbox/block_closed",
+    "打包机=create:block/packager/block", "黄铜漏斗=create:block/brass_funnel_horizontal_push_unpowered",
+    "溜槽窗=create:block/chute/block_windowed", "置物台=create:block/depot/block",
+    "绳索滑轮=create:block/rope_pulley/block", "绳索卷=create:block/rope_pulley/rope_coil",
+    "绳索=create:block/rope_pulley/rope", "绳索磁头=create:block/rope_pulley/pulley_magnet",
+    "龙门轴中=create:block/gantry_shaft/block_middle", "龙门轴端=create:block/gantry_shaft/block_end",
+    "龙门滑车横=create:block/gantry_carriage/horizontal", "龙门滑车竖=create:block/gantry_carriage/vertical",
+    "蒸汽轴连=create:block/steam_engine/shaft_connector", "蒸汽表=create:block/steam_engine/gauge",
+    "动力臂爪=create:block/mechanical_arm/claw_base", "动力臂齿轮=create:block/mechanical_arm/cog",
+    "鼓风机=create:block/encased_fan/block", "风机扇叶=create:block/encased_fan/propeller",
+    "离合器=create:block/clutch/block", "反转齿轮箱=create:block/gearshift/block",
+    "模拟拉杆=create:block/analog_lever/block",
+    "发条轴承=create:clockwork_bearing[facing=north]",
+    "标牌座=create:block/placard", "红石链接=create:block/redstone_link/transmitter",
+    "无轴齿轮=create:block/cogwheel_shaftless", "无轴大齿轮=create:block/large_cogwheel_shaftless",
+    "安山包齿轮=create:block/andesite_encased_cogwheel", "黄铜包齿轮=create:block/brass_encased_cogwheel",
+    "安山包大齿轮=create:block/andesite_encased_large_cogwheel", "黄铜包大齿轮=create:block/brass_encased_large_cogwheel",
+    "动力锯=create:block/mechanical_saw/horizontal", "搅拌器=create:block/mechanical_mixer/block",
+    "风化铁块=create:block/weathered_iron_block", "风化铁窗=create:block/weathered_iron_window_1",
+    "铜块=minecraft:block/copper_block", "斑驳铜块=minecraft:block/exposed_copper",
+    "锈蚀铜块=minecraft:block/weathered_copper", "氧化铜块=minecraft:block/oxidized_copper",
+    "斑驳铜瓦楼梯=create:exposed_copper_shingle_stairs[facing=east,half=bottom,shape=straight]",
+    "铜瓦台阶=create:copper_shingle_slab[type=bottom]", "斑驳铜瓦台阶=create:exposed_copper_shingle_slab[type=bottom]",
+    "锈蚀铜瓦台阶=create:weathered_copper_shingle_slab[type=bottom]", "氧化铜瓦台阶=create:oxidized_copper_shingle_slab[type=bottom]",
+    "斑驳铜顶砖=create:block/exposed_copper_tiles", "锈蚀铜顶砖=create:block/weathered_copper_tiles",
+    "氧化铜顶砖=create:block/oxidized_copper_tiles",
+    "切制深板岩楼梯=create:cut_deepslate_brick_stairs[facing=east,half=bottom,shape=straight]",
+    "切制深板岩台阶=create:cut_deepslate_brick_slab[type=bottom]",
+    "切制深板岩柱=create:block/cut_deepslate_bricks_wall_post", "切制安山岩柱=create:block/cut_andesite_bricks_wall_post",
+    "黄铜梯=create:block/brass_ladder", "安山梯=create:block/andesite_ladder",
+    "红砖楼梯=minecraft:brick_stairs[facing=east,half=bottom,shape=straight]",
+    "红砖倒梯=minecraft:brick_stairs[facing=east,half=top,shape=straight]",
+    "红砖台阶=minecraft:brick_slab[type=bottom]",
+    "深板岩瓦楼梯=minecraft:deepslate_tile_stairs[facing=east,half=bottom,shape=straight]",
+    "深板岩瓦台阶=minecraft:deepslate_tile_slab[type=bottom]",
+    "横锁链X=minecraft:chain[axis=x,waterlogged=false]", "横锁链Z=minecraft:chain[axis=z,waterlogged=false]",
+    "深橡活板门=minecraft:dark_oak_trapdoor[facing=north,half=bottom,open=false]",
+    "云杉活板门=minecraft:spruce_trapdoor[facing=north,half=bottom,open=false]",
+    "铁活板门=minecraft:iron_trapdoor[facing=north,half=bottom,open=false]",
+    "深橡栅栏=minecraft:block/dark_oak_fence_post", "云杉栅栏=minecraft:block/spruce_fence_post",
+    "泥砖=minecraft:block/mud_bricks", "方解石=minecraft:block/calcite", "白色陶瓦=minecraft:block/white_terracotta",
+    "白色羊毛=minecraft:block/white_wool", "蓝色羊毛=minecraft:block/blue_wool", "黄色羊毛=minecraft:block/yellow_wool",
+    "红色羊毛=minecraft:block/red_wool", "橙色羊毛=minecraft:block/orange_wool",
+    "草方块=minecraft:grass_block[snowy=false]", "橡树叶=minecraft:block/oak_leaves",
+    "橡木原木=minecraft:oak_log[axis=y]", "去皮橡木原木=minecraft:stripped_oak_log[axis=y]",
+    "--染色", "*grass_block_top=#91bd59,*grass_block_side_overlay=#91bd59,*oak_leaves=#77ab2f"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮壳.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_casing.obj",
+    "assets/create/textures/block/conveyor_casing.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_wheel.obj",
+    "assets/create/textures/block/conveyor_casing.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮轴.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_shaft.obj",
+    "axis=assets/create/textures/block/axis.png",
+    "axis_top=assets/create/textures/block/axis_top.png",
+    "bullwheel=assets/create/textures/block/bullwheel.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮口.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_ports.obj",
+    "assets/create/textures/block/conveyor_port.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城无缝窗.贴图",
+    "装饰铁窗连通=assets/create/textures/block/palettes/ornate_iron_window_connected.png",
+    "装饰铁窗端=assets/create/textures/block/palettes/ornate_iron_window_end.png",
+    "工业铁窗连通=assets/create/textures/block/palettes/industrial_iron_window_connected.png",
+    "镶框玻璃连通=assets/create/textures/block/palettes/framed_glass_connected.png"],
+  ["导出模型", "{jar:client-1.20.1}", "src/模型/场景/边城无缝窗.贴图",
+    "铁链=assets/minecraft/textures/block/chain.png"],
+]
+["sourcing"."artifacts"]
+"模型/场景/边城机械动力补块" = "src/模型/场景/边城机械动力补块.模型.json"
+"贴图/场景/边城机械动力补块" = "src/模型/场景/边城机械动力补块.模型.png"
+"模型/场景/边城链轮壳" = "src/模型/场景/边城链轮壳.模型.json"
+"贴图/场景/边城链轮壳" = "src/模型/场景/边城链轮壳.模型.png"
+"模型/场景/边城链轮" = "src/模型/场景/边城链轮.模型.json"
+"贴图/场景/边城链轮" = "src/模型/场景/边城链轮.模型.png"
+"模型/场景/边城链轮轴" = "src/模型/场景/边城链轮轴.模型.json"
+"贴图/场景/边城链轮轴" = "src/模型/场景/边城链轮轴.模型.png"
+"模型/场景/边城链轮口" = "src/模型/场景/边城链轮口.模型.json"
+"贴图/场景/边城链轮口" = "src/模型/场景/边城链轮口.模型.png"
+"贴图/场景/边城无缝窗/*" = "src/模型/场景/边城无缝窗.贴图/*.png"
