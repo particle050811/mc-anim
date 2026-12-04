@@ -3,6 +3,7 @@ import type { BlockName } from '../方块.ts';
 import { VoxelGrid } from '../体素.ts';
 import { footprint, HouseGrid, placeBlueprint, blueprintTable, turnsToFace, type BlueprintName } from '../蓝图.ts';
 import { mainStreetX, mainStreetY, streetsX, streetsY, plazaHalf, blockOf, type Rng } from './共用.ts';
+import { createEmptyMechPart, type MechScenePart } from '../机械动力/类型.ts';
 import { randInt, pick } from '@engine/core/数学.ts';
 
 // ---------- 房子：殖民地的建筑蓝图（蓝图.ts） ----------
@@ -220,3 +221,9 @@ export const streetProps = (grid: VoxelGrid, houseGrid: HouseGrid) => {
   placeBlueprint(houseGrid, '岗亭', mainStreetX[0], 176, 0, turnsToFace('岗亭', '东'), false);
   placeBlueprint(houseGrid, '岗亭', mainStreetX[1] - 4, 176, 0, turnsToFace('岗亭', '西'), false);
 };
+
+// ---------- B3 工班专属接入口：全城 480×400 机械动力工坊与红砖联排街区 ----------
+/** B3 完工后改为 true：关闭旧版 MineColonies 蓝图建筑并启用 buildMechDistricts() */
+export const USE_MECH_DISTRICTS = false;
+/** B3 施工时直接在此搭建全城工坊、蒸汽锯齿厂房、兵营军械库与红砖联排商铺（避让 commandRoomPlot / eastCanalPlot / plazaPlot / 竖井与四角 15m 限高） */
+export const buildMechDistricts = (): MechScenePart => createEmptyMechPart();
