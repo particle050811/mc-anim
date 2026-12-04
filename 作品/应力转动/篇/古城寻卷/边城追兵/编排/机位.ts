@@ -1,11 +1,10 @@
 // 6-3-8、6-3-10 的机位：卫兵身后看坑 → 绕到两人正面 → 往后退一点看两人跳出去（跳下镜）；硬切到池子西头低处看落水（落水镜）；切到坑口，在两人右前方跟拍、看他们跳进竖井，再升到坑南边看卫兵围坑。
 import type { V3 } from '@engine/model/parts.tsx';
-import { D2R, add, sub, norm, slerpDir, town } from './工具.ts';
+import { add, sub, norm, slerpDir, town } from './工具.ts';
 import { cues } from './时间线.ts';
 import { WALK, innerEdgeY, liuStand, huangStand, shaftMouth } from './站位.ts';
-import { pitGround } from './二人.ts';
 import { smoothstep01, lerp, lerpV } from '@engine/core/数学.ts';
-import { lensToFov } from '@engine/core/机位.ts';
+import { smoothCam, smoothRigSpline, type SplineKey } from '@engine/core/机位.ts';
 
 // ---------- 机位 ----------
 export type Cam = { pos: V3; tgt: V3; lens: number };
@@ -30,56 +29,42 @@ const C4b: Cam = { pos: town(22.2, 187.0, WALK + 2.6), tgt: town(25.5, innerEdge
 // 两人蹚到南池沿爬上岸、朝镜头这边往西跑（从镜头底下跑出画）；整镜慢慢往右下摇一点跟着上岸
 const C5a: Cam = { pos: town(15.5, 190.4, 3.7), tgt: town(34, 196, 5.5), lens: 20 };
 const C5b: Cam = { pos: town(15.3, 190.2, 3.8), tgt: town(33, 195, 4.4), lens: 20 };
-// ⑥ 坑口：跟拍两人冲向井口、先后跳进去。原来在坑南边 8 米高正对着两人往下看（C10a → C10b），前倾、腾空、步幅都顺着视线看不出来
-// （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人西边侧着跟拍、一起往南跑：刘心忠西边 4.5 米、比他靠前（南）0.3 米、离地 1.5 米、16 毫米，
-// 离正前方约 86°，步幅、后腿蹬直、腾空横着读得出来；两人在画里往右走，接落水镜里两人往右下出画的走向。
-//   第二版在他右前方 3.8 米、靠前 2 米（离正前方 62°），第 18～33 帧又正赶上机位升起来往下压，步幅顺着视线看不出（第三版三看甲 严重 1）。
-//   再往西退、换长焦（5.5 米、20 毫米试过），画里会带上东北、东南几公里外的区段，完整的 主世界-116 里也没有（见下面 PIT.under 那条），所以停在这里
-// 刘心忠起跳前 0.2 秒起，机位一边刹住一边用 0.45 秒升到 4.6 米、退到坑西沿外（井心西 5.5、北 3.5），镜头 0.25 秒内往下压、看着井口，
-// 两人先后跳进去（4.6 米：上沿压在地平线下以后，两人跳到最高时头顶还在画里；黄叛从碎块上起跳，头顶最高 14.1）；
-// 黄叛落到井沿下面以后升起来、绕到 C10b（坑南边 7.6 米高往下看），卫兵围坑那一截和原来一样。
-// 机位走的这一路正下方都是平地（竖井4x.坑面 查过：前后左右 0.35 米内没有碎块，最低离地 1.5 米），不碰方块
+// ⑥ 坑口（6-追进竖井 0–234 帧）：单一连续电影轨——从两人西侧 4.5 米低机位同速侧跟，顺着冲刺惯性平滑减速爬升并沿宽阔南北大街西侧外弧绕到坑南高处 C10b。
+//   第五轮运镜优化（用户 12-04 嫌 0–221 帧太晃、不丝滑）：
+//   旧版把跑步跟拍、井口权重突变、0.25s 硬压俯角（200°/s 砸头）、4.6 米硬刹死停和 camLerp 反向大圆绕拍（yaw 4 次反号、pitch 砸到 -58° 再反弹）硬拼在一起。
+//   新版改用单调保形样条（smoothRigSpline）加平滑滤波（smoothCam）：机位顺势滑过井西再沿西南外弧（全在 x ∈ [-12, 12] 南北大街开阔路面上）自然绕到 C10b，
+//   偏航全程单调无回摆、俯仰缓和压低至地平线下（避开东南远处缺失区段且不切跳起最高点的头顶）、零折角零急停。
 const C10b: Cam = { pos: add(shaftMouth(), [2.2, -10.2, 7.6]), tgt: add(shaftMouth(), [-0.4, 2.0, -2.4]), lens: 25 };
-const PIT = { side: 4.5, ahead: 0.3, h: 1.5, stop: [-5.5, 3.5, 4.6] as const, lens: 16, under: 4, riseAt: 0.2, riseSec: 0.45, pressSec: 0.25 };
-// 平滑的下限：x 远大于 floor 时就是 x，远小于时贴着 floor，w 是过渡宽（格）
-const softFloor = (x: number, floor: number, w: number) => floor + w * Math.log1p(Math.exp((x - floor) / w));
-// 升起来以后镜头往下压，画面上沿在地平线下 PIT.under 度：从坑西沿看井口是朝东南，那边 5～18 公里外的区段完整的 主世界-116 里没有
-// （照抄远景要的两版样本池不在本机，重烘还会让读 主世界-116 的段全过期，所以不重烘、不往那边看远处）。上沿以上本来也只是街对面的房子
-const FILM_ASPECT = 16 / 9; // 成片 3840×2160
-const topUnderHorizon = -((lensToFov(PIT.lens, FILM_ASPECT) / 2 + PIT.under) * D2R);
-const pressDown = (pos: V3, tgt: V3): V3 => {
-  const d = sub(tgt, pos);
-  const h = Math.hypot(d[0], d[1]);
-  return Math.atan2(d[2], h) <= topUnderHorizon ? tgt : [tgt[0], tgt[1], pos[2] + h * Math.tan(topUnderHorizon)];
-};
-const pitTrack = (t: number): Cam => {
-  const cue = cues;
+const pitTrackKeys = (() => {
   const c = shaftMouth();
-  const liu = pitGround('刘', t);
-  const huang = pitGround('黄', t);
-  const rise = smoothstep01((t - (cue.liuEntersShaft - PIT.riseAt)) / PIT.riseSec);
-  const press = smoothstep01((t - (cue.liuEntersShaft - PIT.riseAt)) / PIT.pressSec);
-  const pos: V3 = [
-    lerp(liu[0] - PIT.side, c[0] + PIT.stop[0], rise),
-    softFloor(liu[1] - PIT.ahead, c[1] + PIT.stop[1], 1.2),
-    c[2] + lerp(PIT.h, PIT.stop[2], rise),
+  const rel = (pos: V3, tgt: V3, lens: number): Cam => ({ pos: add(c, pos), tgt: add(c, tgt), lens });
+  // 时刻为段内秒（相对 cues.cutToPit）：
+  // 0.00～0.30 与两人同速 30m/s 侧跟（保持前倾、步幅、腾空横读清晰，两人同框）；
+  // 0.30～1.05 顺惯性减速爬升至井西侧，带看两人先后在坑北沿起跳落井；
+  // 1.05～2.95 沿西南外弧平稳绕向坑南高处 C10b 看卫兵陆续围坑；2.95～3.65 极轻柔滑收停稳。
+  const keys: SplineKey[] = [
+    [0.0, rel([-5.2, 19.64, 1.5], [0.1, 22.8, 1.0], 16)],
+    [0.3, rel([-5.2, 10.64, 1.65], [0.1, 13.9, 0.92], 16)],
+    [0.65, rel([-5.55, 3.6, 3.3], [0.0, 7.1, 0.45], 16)],
+    [1.1, rel([-6.1, -0.5, 5.15], [0.0, 3.6, -0.15], 16.5)],
+    [1.65, rel([-5.8, -5.0, 6.2], [-0.2, 2.3, -1.15], 18.5)],
+    [2.3, rel([-2.3, -9.1, 7.1], [-0.35, 2.0, -1.95], 22.2)],
+    [3.05, rel([1.65, -10.1, 7.55], [-0.4, 2.0, -2.35], 24.7)],
+    [3.65, C10b],
   ];
-  // 看哪：刘心忠胸口带一点黄叛（两人都在画里）→ 快起跳时把井口带进来 → 各自跳起来、落到井沿下面（起跳后 0.55～0.85 秒）以前一直带着。
-  // 黄叛在刘心忠身后十来米，权重一直是 1：低了他出左画边（0.3 时第 0～2、27～31 帧出画），看的方向也偏向东南，压下来以前带上完整包里没有的远处区段
-  const chest = (p: V3): V3 => [p[0], p[1], Math.max(p[2], c[2]) + 1.1];
-  const mouth: V3 = [c[0], c[1] + 2.0, c[2] - 0.2];
-  const gone = (takeoff: number) => 1 - smoothstep01((t - takeoff - 0.55) / 0.3);
-  const weights: [V3, number][] = [
-    [chest(liu), gone(cue.liuEntersShaft)],
-    [chest(huang), gone(cue.huangEntersShaft)],
-    [mouth, 0.7 * smoothstep01((t - (cue.liuEntersShaft - 0.4)) / 0.35) + 0.3],
-  ];
-  const sum = weights.reduce((a, [, w]) => a + w, 0);
-  const tgt = weights.reduce((a, [p, w]) => add(a, [(p[0] * w) / sum, (p[1] * w) / sum, (p[2] * w) / sum]), [0, 0, 0] as V3);
-  const run: Cam = { pos, tgt: lerpV(tgt, pressDown(pos, tgt), press), lens: PIT.lens };
-  const k = smoothstep01((t - (cue.huangEntersShaft + 0.7)) / 1.0);
-  return k <= 0 ? run : camLerp(run, C10b, k);
-};
+  return keys;
+})();
+const pitTrackRaw = (t: number): Cam => smoothRigSpline(pitTrackKeys, t - cues.cutToPit, { startMode: 'moving', endMode: 'stop', tangentMode: 'monotone' });
+const pitTrack = (t: number): Cam =>
+  smoothCam(pitTrackRaw, t, {
+    posSigmaSec: 0.14,
+    posZSigmaSec: 0.16,
+    dirSigmaSec: 0.16,
+    lensSigmaSec: 0.14,
+    minSec: cues.cutToPit,
+    maxSec: cues.seg10End,
+    boundary: 'extrapolate',
+  });
 
 // 绕到两人正面：以两人中间为圆心，方向按球面插值、距离按对数插值（从卫兵身后越过走道、绕到城里一侧），视线从坑转到两人
 const orbit = (k: number): Cam => {

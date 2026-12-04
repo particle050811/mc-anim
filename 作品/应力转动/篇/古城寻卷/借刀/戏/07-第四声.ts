@@ -6,12 +6,14 @@
 // 第四声的时刻倒推：感测体收到箭扎进来的振动（离 0 格，当刻亮）→ 触须咔嗒 floor(1 格) = 1 刻传到尖啸体 → 叫。黄叛放箭的地方离连着尖啸体的感测体都超过 8 格，刘心忠从 6-迫击炮 落地起没挪过脚。
 // 原剧本 0.0–0.8 放、0.8–1.3 磕：放箭挪到 1.56（第四声得在 2.0），磕出去到钉进去 0.2 秒、镜头跟着箭飞过去。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { smoothRigSpline, softMax } from '@engine/core/机位.ts';
+import { clamp01, lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { blade, parryDown, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
-import { dollyShot } from '../动作/镜头.ts';
+import { buildKatanaSheathePlan } from '../动作/收刀.ts';
+import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
@@ -80,21 +82,24 @@ const PIN_FRAME = g(-867.6, -49.7, 218.5);
 const HOLD_END = SHRIEK + 0.5; // 贴着尖啸体看半秒再往后拉
 const PIN_PUSH = add3(PIN_STOP, scale3(norm3(sub3(PIN_FRAME, PIN_STOP)), 0.35));
 const PIN_HOLD_CAM = { pos: PIN_PUSH, tgt: PIN_FRAME, lens: 22 };
-const pinCam = (a: number) => {
-  if (a <= IMPACT) {
-    const u = 1 - (1 - clamp01((a - PARRY - KNOCK_TAIL) / (IMPACT - PARRY - KNOCK_TAIL))) ** 2; // 起手快、到感测体前刹住
-    const pos = add3(add3(scale3(PIN_START, (1 - u) ** 2), scale3(PIN_MID, 2 * u * (1 - u))), scale3(PIN_STOP, u * u));
-    return { pos, tgt: add3(arrowFlight(a), scale3(outDir, 0.4)), lens: lerp(24, 22, u) };
-  }
-  const k = smoothstep01(win(a, IMPACT, IMPACT + 0.25));
-  return { pos: lerpV(PIN_STOP, PIN_PUSH, smoothstep01(win(a, IMPACT, HOLD_END))) as V3, tgt: lerpV(add3(NAIL, scale3(outDir, 0.4)), PIN_FRAME, k) as V3, lens: 22 };
-};
+// 钉：单调保形样条把追箭到钉入感测体、顺势微推停住串成一条无折角光滑轨，末尾无缝落回 PIN_HOLD_CAM
+const pinSplineKeys = [
+  [PARRY + KNOCK_TAIL, { pos: PIN_START, tgt: add3(arrowFlight(PARRY + KNOCK_TAIL), scale3(outDir, 0.4)), lens: 24 }],
+  [(PARRY + KNOCK_TAIL + IMPACT) / 2, { pos: PIN_MID, tgt: add3(arrowFlight((PARRY + KNOCK_TAIL + IMPACT) / 2), scale3(outDir, 0.4)), lens: 23 }],
+  [IMPACT + 0.14, { pos: lerpV(PIN_STOP, PIN_PUSH, 0.55) as V3, tgt: PIN_FRAME, lens: 22.2 }],
+  [HOLD_END, PIN_HOLD_CAM],
+] as const;
+const pinCam = smoothShot(
+  PARRY + KNOCK_TAIL,
+  HOLD_END,
+  (a) => smoothRigSpline(pinSplineKeys, a, { startMode: 'moving', endMode: 'stop', tangentMode: 'monotone' }),
+  { posSigmaSec: 0.15, posZSigmaSec: 0.15, dirSigmaSec: 0.16, lensSigmaSec: 0.14 },
+);
 
 // ---------- 时刻（动作秒） ----------
 const THUMP = SHRIEK + 0.35; // 地面一震、地底一声心跳
-const CHIBURI = 3.4;
-const NOTO = 3.62;
-const CLICK = 3.86; // 「咔」
+const CHIBURI = 3.31; // 甩刀（血振）起手：紧接切进「收刀」镜（3.30）
+const CLICK = 3.86; // 「咔」：精准卡在 4.000s（第 240 帧），保留前后 0.6s 死静与收刀音效落点
 const BACK = 4.95; // 他往后一纵进门洞
 const CRACK = 4.4; // 两个追兵中间裂开、碎屑跳
 const STEP_BACK = 4.75; // 黄叛往后退半步，刘心忠往裂口探一步看
@@ -110,6 +115,16 @@ const HOP_IN = arcMoveTimed(LI_START, LI0, 0.36, 0.6, 0.55);
 
 // ---------- 李樱 ----------
 const parryMove = parryDown(PARRY - 0.0917, -30, { holdFrames: 18 });
+// 完整四阶段拔刀剑收刀：甩刀（血振）→ 举弧找鞘口 → 沿鞘弧两段推刀入鞘 → 合锷「咔」+ 微回弹 → 松手鞘回腰（用户 12-04 第 8 条）
+const sheathePlan = buildKatanaSheathePlan({
+  chiburiStart: CHIBURI,
+  click: CLICK,
+  headYaw: -16,
+  headPitch: 4,
+  holdSec: 0.14,
+  releaseSec: 0.28,
+  endPose: { ...liPoses.iaiLoose, headPitch: -4 },
+});
 const backHop = arcMoveTimed(LI0, LI_DOOR, BACK, BACK + 0.26, 0.45);
 const liMove = moveTrack([HOP_IN, backHop]);
 const liPos = (a: number): V3 => (a < HOP_IN.t0 ? LI_START : liMove.at(a));
@@ -126,10 +141,7 @@ const liTrack = poseTrack([
   { t: 1.3, pose: { ...poses.iaiReady, headPitch: 12, pitch: -26, kneeR: 80 }, ease: 'inOut' },
   ...parryMove.keys,
   { t: SHRIEK + 0.2, pose: { ...poses.guard, armR: 44, armRRoll: 24, elbowR: 10, pitch: -18, headPitch: -6, headYaw: -30 }, ease: 'inOut' },
-  { t: CHIBURI - 0.1, pose: { ...poses.guard, armR: 50, armRRoll: 10, elbowR: 30, headYaw: -20 }, ease: 'inOut' },
-  { t: CHIBURI, pose: { ...liPoses.chiburi, headYaw: -20 }, ease: 'snap' },
-  { t: NOTO, pose: liPoses.noto, ease: 'inOut' },
-  { t: CLICK, pose: { ...liPoses.noto, armR: 26, armRRoll: 50, elbowR: 70 }, ease: 'snap' },
+  ...sheathePlan.keys,
   { t: 4.4, pose: { ...liPoses.iaiLoose, headPitch: -4 }, ease: 'inOut' },
   { t: BACK - 0.06, pose: liPoses.crouch, ease: 'in' },
   { t: BACK + 0.1, pose: { ...liPoses.spread, pitch: 10 }, ease: 'snap' },
@@ -141,10 +153,12 @@ const liTrack = poseTrack([
 const bladeAt = (a: number): BladeAim => {
   if (a < parryMove.keys[0].t) return sheathed;
   if (a < parryMove.end) return parryMove.blade!(a);
-  if (a < CHIBURI) return blade.low;
-  if (a < NOTO) return { drawn: true, angle: lerp(150, 200, smoothstep01(win(a, CHIBURI, CHIBURI + 0.1))), side: 30 };
-  if (a < CLICK) return { drawn: true, angle: lerp(200, 300, smoothstep01(win(a, NOTO, CLICK))), side: lerp(30, 0, win(a, NOTO, CLICK)) };
-  return sheathed;
+  if (a < CHIBURI - 0.09) return blade.low;
+  if (a < CHIBURI) {
+    const k = smoothstep01(win(a, CHIBURI - 0.09, CHIBURI));
+    return { drawn: true, angle: lerp(blade.low.angle, 162, k), side: lerp(blade.low.side, 12, k) };
+  }
+  return sheathePlan.bladeAt(a);
 };
 // 一直对着垛柱顶的黄叛；往后纵、脸朝着两个追兵（7-监守者钻出 头一帧的朝向）
 const liYawRaw = (a: number) => (a < BACK ? yawFromTo(liPos(a), HP_POST) : yawFromTo(LI_DOOR, lerpV(handoffB2.wardenEmerge, handoffB2.huangPan, 0.4) as V3));
@@ -164,8 +178,9 @@ export const liYingAt = (a: number): LiYingState => {
   return {
     pose,
     blade: bladeAt(a),
+    sheathing: sheathePlan.timing,
     handL: (a > HOP_IN.t1 - 0.14 && a < HOP_IN.t1 - 0.04) || (a > BACK + 0.12 && a < BACK + 0.22) ? 'wool' : undefined,
-    trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
+    trail: [{ start: PARRY - 0.08, end: parryMove.end }, sheathePlan.trail],
   };
 };
 // 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）。
@@ -369,11 +384,11 @@ const POV_FROM0 = g(-870.6, -45.15, 220.73);
 const POV_FROM1 = g(-870.4, -45.4, 220.58);
 const shots: ShotDef[] = [
   { name: '他看见', t0: -1, t1: HOP_IN.t0, cam: dollyShot(0, HOP_IN.t0, { pos: POV_FROM0, tgt: POV_AT, lens: 60 }, { pos: POV_FROM1, tgt: POV_AT, lens: 60 }) },
-  // 定：门洞前东南边，冷却一过他从画左纵进来落在门洞前那块上，手按刀柄站定、压低，眼睛盯着垛柱顶（推近）
-  { name: '定', t0: HOP_IN.t0, t1: 1.12, cam: (a) => {
-    const k = smoothstep01(win(a, HOP_IN.t1, 1.12));
-    return { pos: lerpV(g(-870.9, -48.75, 216.2), g(-871.5, -48.7, 215.75), k) as V3, tgt: lerpV(up(liPos(Math.max(a, HOP_IN.t0 + 0.12)), 1.3), up(LI0, 1.5), smoothstep01(win(a, HOP_IN.t0, HOP_IN.t1 + 0.1))) as V3, lens: lerp(22, 26, k) };
-  } },
+  // 定：门洞前东南边，冷却一过他从画左纵进来落在门洞前那块上，手按刀柄站定、压低，眼睛盯着垛柱顶（推近；光滑平滑看点消除 12,351°/s² 尖峰）
+  { name: '定', t0: HOP_IN.t0, t1: 1.12, cam: smoothShot(HOP_IN.t0, 1.12, (a) => {
+    const k = smootherstep01(win(a, HOP_IN.t1, 1.12));
+    return { pos: lerpV(g(-870.9, -48.75, 216.2), g(-871.5, -48.7, 215.75), k) as V3, tgt: lerpV(up(liPos(softMax(a, HOP_IN.t0 + 0.12, 0.08)), 1.3), up(LI0, 1.5), smootherstep01(win(a, HOP_IN.t0, HOP_IN.t1 + 0.12))) as V3, lens: lerp(22, 26, k) };
+  }, { posSigmaSec: 0.09, dirSigmaSec: 0.16, lensSigmaSec: 0.09 }) },
   // 放：黄叛南边侧面，拉满、鼓风机呼呼转，放——气流锥、冲击环
   { name: '放', t0: 1.12, t1: PARRY - 0.03, cam: dollyShot(1.12, PARRY, { pos: g(-860.2, -42.4, 216.6), tgt: g(-861.2, -42.6, 213.6), lens: 22 }, { pos: g(-860.4, -42.5, 216.4), tgt: g(-862.4, -42.8, 213.8), lens: 22 }) },
   // 磕：他西南边近景，居合出刀接住，停 6 帧（反色两帧），箭被压着往前下方磕出去
@@ -384,8 +399,8 @@ const shots: ShotDef[] = [
   // 第四声：从贴地那一框往后往上退两格，最大的声波环（最上面那圈占画宽三成多）、尖啸体脚下一圈尘浪，黑下来，地面一震；
   //   尖啸体在画左、刘心忠在中间偏右，黄叛从画右跳下垛柱（复看乙 S2：原来拉成全场，环只剩画宽一成）
   { name: '第四声', t0: HOLD_END, t1: 3.3, cam: dollyShot(HOLD_END, 3.3, PIN_HOLD_CAM, { pos: g(-866.5, -48.2, 224.8), tgt: g(-867.2, -48.6, 218.2), lens: 18 }) },
-  // 收刀：他腰间近景，甩刀、刀归鞘「咔」
-  { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-872.0, -49.2, 216.0), tgt: up(LI0, 0.95), lens: 26 }, { pos: g(-872.1, -49.2, 215.9), tgt: up(LI0, 0.9), lens: 28 }) },
+  // 收刀：正前微偏右近中景（22° 偏角 + 23→25mm 丝滑慢推，头顶护目镜留足空间、无遮挡看清甩刀→找鞘口→沿弧推入→合锷「咔」→鞘回腰全套动作）
+  { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-870.95, -48.92, 215.5), tgt: up(LI0, 1.07), lens: 23 }, { pos: g(-871.1, -48.95, 215.4), tgt: up(LI0, 1.03), lens: 25 }) },
   // 地裂：裂口东南偏南、离地两格半，看点在两人腰高（和 7-监守者钻出 头一镜同在两人连线的东南侧，不越轴：刘心忠在画左、黄叛在画右），
   //   两个追兵一左一右，中间裂开、碎屑尘浪往外扑，两人一晃、往后退半步；地又一震，再退半步。
   //   三看乙 Z2：原来东南边四格多高往下看，碎屑衬在同色的地上看不出在跳，要压到离地 1.5 格；可黄叛正南一格多就是 [-863, -51, 218] 那块羊毛，

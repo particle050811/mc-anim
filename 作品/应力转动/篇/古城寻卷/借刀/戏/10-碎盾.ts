@@ -3,9 +3,9 @@
 //   转身 18 米/秒冲他，一路撞穿断墙，一拳打碎他刚立起的护盾，把他打飞：翻滚着撞穿亭子两根柱子、滑出亭子南边。李樱趁乱从羊毛上跳走往西。
 //   黄叛绕到北墙缺口东头的墙沿（脚底 −49，头上没顶）往它背上连射，它转身蓄音爆；刘心忠跑到巷子南口炸自己，顺着巷子扑到黄叛身边，往两人脚下砸一炮把两人崩上北墙顶；
 //   音爆从墙沿轰过去，在墙缺口和墙北那栋楼上轰出一条沟。跟剧本不一样（场地定的）：刘心忠撞穿的「屋子」是亭子的柱子；音爆轰穿的是北墙和墙北那栋楼。纯函数。
-import type { Cam } from '@engine/core/机位.ts';
+import { smoothPoint, softMax, softMin, type Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { wardenChain, type WardenEvent, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { wardenSprint } from '@库/生物/监守者疾冲.ts';
 import { wardenLeap, wardenListen, wardenPunch, wardenSonicBoom, wardenStagger, wardenTurn } from '@库/生物/监守者招式.ts';
@@ -17,7 +17,7 @@ import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { mixPose } from '../../古城戏台/古城戏.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
-import { dollyShot } from '../动作/镜头.ts';
+import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { full, lobCast, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
@@ -533,12 +533,16 @@ const fistTgt = lerpV(shieldAtP, up(P1, 1.7), 0.45) as V3;
 // 原来碎后 13 帧就切，他被碎片淹掉、这一镜看不到他被打飞，切到「穿房」又是一根柱子占画左四成（看片丙复看 M-2、L-5）
 const PULL0 = t.shatter + 0.1;
 const fistIn = dollyShot(PUNCH_CUT, PULL0, { pos: fistCam(3.4, 1.5), tgt: fistTgt, lens: 18 }, { pos: fistCam(3.0, 1.5), tgt: fistTgt, lens: 18 });
-const fistShot = (a: number): Cam => {
+const fistShotRaw = (a: number): Cam => {
   const c = fistIn(Math.min(a, PULL0));
-  const k = smoothstep01(win(a, PULL0, t.shatter + 0.36));
-  const z = smoothstep01(win(a, t.shatter + 0.28, t.shatter + 0.45));
-  return { pos: fistCam(lerp(3.0, 5.5, k), lerp(1.5, 2.2, k), lerp(62, 95, k)), tgt: lerpV(c.tgt, up(liuMove.at(a), 0.8), 0.5 * k + 0.15 * z) as V3, lens: lerp(18, 20, k) + 6 * z };
+  const k = smootherstep01(win(a, PULL0, t.shatter + 0.42));
+  const z = smootherstep01(win(a, t.shatter + 0.22, kbTimeAt(12.6)));
+  const pullPos = fistCam(lerp(3.0, 5.5, k), lerp(1.5, 2.2, k), lerp(62, 95, k));
+  const pos = lerpV(c.pos, pullPos, smootherstep01(win(a, PULL0 - 0.08, PULL0 + 0.14))) as V3;
+  const liuSm = smoothPoint((x) => liuMove.at(x), a, { sigmaSec: 0.13, zSigmaSec: 0.16, minSec: PUNCH_CUT, maxSec: kbTimeAt(12.6) });
+  return { pos, tgt: lerpV(c.tgt, up(liuSm, 0.8), 0.5 * k + 0.15 * z) as V3, lens: Math.exp(lerp(Math.log(18), Math.log(26), 0.35 * k + 0.65 * z)) };
 };
+const fistShot = smoothShot(PUNCH_CUT, kbTimeAt(12.6), fistShotRaw, { posSigmaSec: 0.14, posZSigmaSec: 0.14, dirSigmaSec: 0.18, lensSigmaSec: 0.14 });
 const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0]; // 音爆线的东侧
 // 火箭跳 → 蓄力 → 崩：刘心忠扑到一半切蓄力近景，他落到黄叛身边（rocketLand）切崩；轰 → 轰开 → 墙顶：打到点近景 0.5 秒，两人这时已经落上墙顶
@@ -586,39 +590,39 @@ export const beat: Beat = {
     // 起跳：它西边 6 米贴地（离地 1.4 米），顺着北墙往东看（墙和墙上的灯在画左）：黄叛从它身边往东窜，它蹲身一蹬、蹬起一圈尘追上去，
     // 镜头只抬到 3 米高，它冲出画顶就切（原来机位在东南 9 米高处，它小，跳到最高是贴着暗青洞顶的一个黑剪影，看片丙 M7）。
     // 南边机位一往东摇，断墙（−861～−859, 221～222）就是画右半边一整块黑
-    { name: '起跳', t0: 0, t1: LEAP_CUT, cam: (a) => {
+    { name: '起跳', t0: 0, t1: LEAP_CUT, cam: smoothShot(0, LEAP_CUT, (a) => {
       const w = wardenPos(a), hp = hpMove.at(a);
-      const k = smoothstep01(win(a, 0.3, 0.7));
-      return { pos: G4(-869.5, -49.6, 217.6), tgt: [lerp(w[0], hp[0], 0.2 + 0.3 * k), lerp(w[1], hp[1], 0.2 + 0.3 * k), Math.min(w[2] + 1.5, takeoffEv.p[2] + 1.5 + 1.5 * k)], lens: 18 };
-    } },
+      const k = smootherstep01(win(a, 0.3, 0.7));
+      return { pos: G4(-869.5, -49.6, 217.6), tgt: [lerp(w[0], hp[0], 0.2 + 0.3 * k), lerp(w[1], hp[1], 0.2 + 0.3 * k), softMin(w[2] + 1.5, takeoffEv.p[2] + 1.5 + 1.5 * k, 0.35)], lens: 18 };
+    }, { posSigmaSec: 0, dirSigmaSec: 0.12 }) },
     // 砸：落点西南贴地广角：先离落点上的黄叛 4 米（刹住回头往上看它），他往东南扑开，镜头往后退、看点带过去（停在坑和他滑出去那一路中间），
     // 它从画顶砸下来：坑、冲击环、碎块、尘浪。原来开头 0.4 秒对着天等它掉下来，黄叛扑开在画外（看片丙 M7）。
     // 机位抬高 0.9 米：离地 1 米时镜头前 2 米那块幽匿块（−854, −51, 221）正好挡住他扑出去那一路（看片丙复看 M-3）
-    { name: '砸', t0: LEAP_CUT, t1: 1.8, cam: (a) => {
-      const k = smoothstep01(win(a, t.hpDive - 0.03, t.hpDiveEnd));
-      const back = smoothstep01(win(a, t.hpDive - 0.1, t.hpDiveEnd + 0.08));
+    { name: '砸', t0: LEAP_CUT, t1: 1.8, cam: smoothShot(LEAP_CUT, 1.8, (a) => {
+      const k = smootherstep01(win(a, t.hpDive - 0.05, t.hpDiveEnd + 0.04));
+      const back = smootherstep01(win(a, t.hpDive - 0.1, t.hpDiveEnd + 0.1));
       return { pos: lerpV(G4(-855.4, -48.9, 221.2), G4(-857.0, -49.3, 223.5), back) as V3, tgt: lerpV(up(R1, 1.6), up(lerpV(lerpV(S1, CRATER, 0.4) as V3, D1, 0.35) as V3, 1.2), k) as V3, lens: 16 };
-    } },
+    }, { posSigmaSec: 0.11, dirSigmaSec: 0.15 }) },
     // 甩炮：刘心忠巷口近景，他右后方 2 米（对着它那条线的南边）：一甩杖三发炮带着绿光朝画右远处的它飞出去。
     // 原来机位在他右前方，炮从镜头边 1.2 米擦过，绿光糊住他（看片丙 L4）
     { name: '甩炮', t0: 1.8, t1: 2.08, cam: dollyShot(1.8, 2.08, { pos: add3(L1, add3(scale3(forwardOf(yawFromTo(L1, S1)), -1.2), add3(scale3(rightOf(yawFromTo(L1, S1)), 1.6), [0, 0, 1.6]))), tgt: lerpV(up(L1, 1.8), up(S1, 1.5), 0.2) as V3, lens: 20 }, { pos: add3(L1, add3(scale3(forwardOf(yawFromTo(L1, S1)), -1.1), add3(scale3(rightOf(yawFromTo(L1, S1)), 1.5), [0, 0, 1.55]))), tgt: lerpV(up(L1, 2.0), up(S1, 1.5), 0.2) as V3, lens: 20 }) },
     // 挨炮：它南边侧面高一点、远到 8 米（原来 5.2 米贴着，三团火和尘糊满画面，看片丙 M4），三发炮拐着弯砸在背上三团火，它几乎没晃，转过身来，起步冲（镜头跟着摇）
-    { name: '挨炮', t0: 2.08, t1: CHARGE_CUT, cam: (a) => ({ pos: add3(S1, add3(scale3(chargeSide, 8), add3(scale3(chargeDir, 1.2), [0, 0, 3.4]))), tgt: up(lerpV(S1, wardenPos(a), 0.85) as V3, 1.8), lens: 22 }) },
+    { name: '挨炮', t0: 2.08, t1: CHARGE_CUT, cam: smoothShot(2.08, CHARGE_CUT, (a) => ({ pos: add3(S1, add3(scale3(chargeSide, 8), add3(scale3(chargeDir, 1.2), [0, 0, 3.4]))), tgt: up(lerpV(S1, wardenPos(a), 0.85) as V3, 1.8), lens: 22 }), { posSigmaSec: 0, dirSigmaSec: 0.12 }) },
     // 冲：冲撞线南边侧面、离断墙 6 米多、离地 1.6 米，跟着它往西平移（11 米/秒，比它慢，它还是从画右冲到画左）、跟着它摇：18 米/秒冲过来、一肩撞碎断墙、碎砖往前喷（刘心忠在下一镜）。
     // 原来机位在刘心忠背后，他和盾占左半屏，它在盾后远处只有指甲大（看片丙 S3）；挪到线边 4 米时断墙就在镜头前 3.7 米，撞碎的砖块糊满镜头。
     // 原来机位不动只摇（复看共同：参考片机位跟着人走）；起点不往东再挪：(−855, 228) 那根柱子到 −49
-    { name: '冲', t0: CHARGE_CUT, t1: PUNCH_CUT, cam: (a) => ({ pos: G4(lerp(-855.2, -860.2, win(a, CHARGE_CUT, PUNCH_CUT)), -49.4, 227.9), tgt: add3(up(wardenPos(a), 1.5), scale3(chargeDir, 0.6)), lens: 28 }) },
+    { name: '冲', t0: CHARGE_CUT, t1: PUNCH_CUT, cam: smoothShot(CHARGE_CUT, PUNCH_CUT, (a) => ({ pos: G4(lerp(-855.2, -860.2, win(a, CHARGE_CUT, PUNCH_CUT)), -49.4, 227.9), tgt: add3(up(wardenPos(a), 1.5), scale3(chargeDir, 0.6)), lens: 28 }), { posSigmaSec: 0.10, posZSigmaSec: 0, dirSigmaSec: 0.14 }) },
     // 拳：盾正面那一边（刘心忠一侧）往东南转 62°、离盾 3 米多、齐胸高：它从画右冲进来刹住、拉拳、一拳砸在盾上，定格里裂纹爬满整面，停完整面碎成发光碎片朝镜头崩，
     // 刘心忠被打飞出去，镜头绕开跟着他（fistShot），一直拍到他撞断亭子柱子、落上高台（原来另切一镜「穿房」）。
     // 原来机位正好垂直出拳线，盾侧着只是一道竖蓝光（看片丙 S2）；离地 1 米时画底右边贴着一块幽匿块（−866, −51, 225），抬到 1.5 米它落到画外
     { name: '拳', t0: PUNCH_CUT, t1: kbTimeAt(12.6), cam: fistShot },
     // 滑出：亭子里他落点东南（两排柱子中间）、离台面 2.7 米往下看，他背朝镜头贴着台面滑出去、撞断另一根柱子的根、滑出台边掉下去。
     // 原来离台面 1.4 米，撞碎的大碎块贴着镜头飞（看片丙 M6）；往东南挪不开：南边那排柱子挡着他，往东北退：近处的柱子占画左三成
-    { name: '滑出', t0: kbTimeAt(12.6), t1: t.liLeave + 0.16, cam: (a) => ({ pos: G4(-875.3, -47.3, 234.6), tgt: up(liuMove.at(a), 0.5), lens: 20 }) },
+    { name: '滑出', t0: kbTimeAt(12.6), t1: t.liLeave + 0.16, cam: smoothShot(kbTimeAt(12.6), t.liLeave + 0.16, (a) => ({ pos: G4(-875.3, -47.3, 234.6), tgt: up(liuMove.at(a), 0.5), lens: 20 }), { posSigmaSec: 0, dirSigmaSec: 0.14 }) },
     // 李樱：北墙根，他从羊毛上跳下来，落在一块新冒出来的羊毛上，一点头又蹿出去往西（接：人物动作：跳着走的步子）
     // 原来离地 0.8 米，前景两块羊毛挡住画面下面三分之一到一半：抬到离地 2 米、往南挪 2 米（看片丙 M9）。再往北挪近 2.8 米、抬到离地 4 米、看点抬到他头顶上：
     // 6-拆恼鬼 铺在这一路的十几块白羊毛从画底出去，白的从一到两成压到一成上下（他落脚那两块躲不开），看片丙复看 S-A
-    { name: '李樱', t0: t.liLeave + 0.16, t1: t.liLeave + 0.98, cam: (a) => ({ pos: G4(-887.5, -47.0, 220.0), tgt: up(liMove.at(a), 1.2), lens: 22 }) },
+    { name: '李樱', t0: t.liLeave + 0.16, t1: t.liLeave + 0.98, cam: smoothShot(t.liLeave + 0.16, t.liLeave + 0.98, (a) => ({ pos: G4(-887.5, -47.0, 220.0), tgt: up(liMove.at(a), 1.2), lens: 22 }), { posSigmaSec: 0, dirSigmaSec: 0.16 }) },
     // 冷箭：黄叛左肩后头（墙沿上往南看，他在画左下），一箭一箭扎在它背上；它转过身来
     { name: '冷箭', t0: t.liLeave + 0.98, t1: XU_CUT, cam: dollyShot(t.liLeave + 0.98, XU_CUT, { pos: G4(-868.5, -46.55, 211.4), tgt: up(P2, 1.6), lens: 24 }, { pos: G4(-868.48, -46.5, 211.35), tgt: up(P2, 1.9), lens: 26 }) },
     // 蓄爆：它西南边 6 米、高 4 米：它在画右转过来对着画左墙沿上的黄叛，胸口越来越亮，碎渣往它身上吸；黄叛僵在线上。
@@ -626,19 +630,19 @@ export const beat: Beat = {
     // 原来机位在东边高处往西看，十几块羊毛（6-拆恼鬼 铺的）全在它身后，它只占画高两成多（看片丙 S4、M9）
     { name: '蓄爆', t0: XU_CUT, t1: t.rocket - 0.05, cam: dollyShot(XU_CUT, t.rocket, { pos: G4(-871.6, -47.0, 218.8), tgt: lerpV(up(P2, 1.6), up(HL, 1.2), 0.45) as V3, lens: 18 }, { pos: G4(-871.4, -47.1, 218.6), tgt: lerpV(up(P2, 1.7), up(HL, 1.2), 0.45) as V3, lens: 18 }) },
     // 火箭跳：巷子南口，刘心忠往脚下砸一炮把自己崩起来，镜头在他东边身后跟着他顺着巷子往北扑（扑到一半切去蓄力）
-    { name: '火箭跳', t0: t.rocket - 0.05, t1: BOOM_CLOSE, cam: (a) => {
-      const me = liuMove.at(Math.max(a, t.rocket));
+    { name: '火箭跳', t0: t.rocket - 0.05, t1: BOOM_CLOSE, cam: smoothShot(t.rocket - 0.05, BOOM_CLOSE, (a) => {
+      const me = liuMove.at(softMax(a, t.rocket, 0.07));
       return { pos: add3(me, [3.6, -4.2, 2.4]), tgt: up(me, 0.9), lens: 18 };
-    } },
+    }, { posSigmaSec: 0.14, posZSigmaSec: 0.16, dirSigmaSec: 0.12 }) },
     // 蓄力：它面前偏西 3 米多、离地 1.2 米仰拍胸口（胸口占画三成上下），肋骨张开越来越亮，往里收的环和碎渣吸进胸口；刘心忠落到黄叛身边的那一下在画外。
     // 原来蓄力散在蓄爆、火箭跳、崩三镜里，它要么小、要么在画角、要么在画外（看片丙 S4）
     { name: '蓄力', t0: BOOM_CLOSE, t1: t.rocketLand, cam: dollyShot(BOOM_CLOSE, t.rocketLand, { pos: boomCloseCam(3.4, 1.2), tgt: add3(boom.chestAt(BOOM_CLOSE), [0, 0, 0.2]), lens: 20 }, { pos: boomCloseCam(3.0, 1.2), tgt: add3(boom.chestAt(t.rocketLand), [0, 0, 0.2]), lens: 20 }) },
     // 崩：它西南边 5 米贴地往东北仰着看：胸口在画右下，往里收的线收进胸口；画左上墙沿上刘心忠往两人脚下一砸，两人被崩上墙顶，看点跟着往上带；
-    // 出手那一刻切。原来机位在墙南高处，它在画外，吸的线像一道激光斜穿全画、出手从背后看成一根竖柱（看片丙 S4）
-    { name: '崩', t0: t.rocketLand, t1: t.fire, cam: (a) => {
-      const k = smoothstep01(win(a, t.blast, t.fire));
+    // 出手那一刻切。平滑视线滤除 boom.chestAt 带来的高频胸口颤动
+    { name: '崩', t0: t.rocketLand, t1: t.fire, cam: smoothShot(t.rocketLand, t.fire, (a) => {
+      const k = smootherstep01(win(a, t.blast, t.fire));
       return { pos: G4(-870.6, -50.0, 219.6), tgt: add3(lerpV(boom.chestAt(a), up(HL, 1.2), 0.5) as V3, [0, 0, 1.0 * k]), lens: 18 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.15 }) },
     // 轰：出手停顿那 7 帧（它定着、管子照飞），停完就切。音爆线西边 11 米、离地 8 米（西边那片残墙上头）往东看：冲击管从画右下它那边斜着横穿到画左上，
     // 两人被崩到画右上。原来机位在东南高处顺着管子往里看，管子只是右上角钻进黑天的一小串（看片丙 S4）；再往北 2 米，北边那截残墙就是画左一大块
     { name: '轰', t0: t.fire, t1: HIT_CUT, cam: () => ({ pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },

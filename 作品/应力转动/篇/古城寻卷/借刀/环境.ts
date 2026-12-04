@@ -13,13 +13,13 @@ const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
   const sec = storyOf(seg, e.t);
   switch (e.kind) {
     case 'landing':
-      return heavyLanding({ sec, at: e.at, strength: e.strength, crater: e.crater, cracks: e.cracks, seed: e.seed });
+      return heavyLanding({ sec, at: e.at, strength: e.strength, crater: e.crater, tier: e.tier, cracks: e.cracks, seed: e.seed });
     case 'steps':
       return footstepsFx({ steps: e.steps.map((s) => ({ sec: storyOf(seg, s.t), at: s.at, dir: s.dir })), strong: e.strong, seed: e.seed });
     case 'wall':
-      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, seed: e.seed, clip: e.clip, ...(e.crack ? { crack: e.crack } : {}) });
+      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, tier: e.tier, cracks: e.cracks, seed: e.seed, clip: e.clip, ...(e.crack ? { crack: e.crack } : {}) });
     case 'smash':
-      return groundSmash({ sec, at: e.at, radius: e.radius, strength: e.strength, seed: e.seed });
+      return groundSmash({ sec, at: e.at, radius: e.radius, strength: e.strength, tier: e.tier, cracks: e.cracks, seed: e.seed });
     case 'gust':
       return gustFx(sec, e.at, e.dir, e.strength ?? 1, e.seed);
   }

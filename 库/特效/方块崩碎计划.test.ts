@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { V3 } from '../../engine/core/坐标.ts';
 import { decodeBlockGrid, type BlockGridData } from '../../engine/voxel/方块格.ts';
-import { breakParticlesAt, cellBrokenAt, debrisPoseAt, hideBoxesAt, planBreaks, type BreakEvent, type BreakPlan, type BreakWorld } from './方块崩碎计划.ts';
+import { breakParticlesAt, cellBrokenAt, debrisPoseAt, hideBoxesAt, mountainSphereBreak, mountainWallBreach, planBreaks, type BreakEvent, type BreakPlan, type BreakWorld } from './方块崩碎计划.ts';
 
 // 游戏坐标 x 0～23、y 0～11、z 0～23：y 0～3 石头地面，y 4 上铺一片地毯（x 2～6、z 2～6）、一排下半砖（x 14～18、z 4），z 12 一堵墙（x 4～19、y 4～8）
 const W = 24, H = 12, L = 24;
@@ -205,5 +205,52 @@ describe('方块崩碎计划', () => {
     expect(capped.perEvent[0]!.debris.length).toBe(5);
     expect(capped.particles.length).toBeLessThanOrEqual(300);
     expect(capped.particles.length).toBeGreaterThan(0);
+  });
+
+  it('硬保护区与底板下限：protected 格永不碎也不被连带碎，minGameY 以下不碎', () => {
+    const guarded = new Set(['6,3,4', '6,4,4', '5,3,4']);
+    const pWorld: BreakWorld = {
+      ...makeWorld(),
+      protected: (gx, gy, gz) => guarded.has(`${gx},${gy},${gz}`),
+      minGameY: 2,
+    };
+    const res = planBreaks(pWorld, [mountainSphereBreak({ sec: 1, center: sc(6.5, 3.5, 4.5), radius: 4.5, seed: 41 })]);
+    expect(res.cells.length).toBeGreaterThan(30);
+    for (const c of res.cells) {
+      expect(guarded.has(`${c.game[0]},${c.game[1]},${c.game[2]}`)).toBe(false);
+      expect(c.game[1]).toBeGreaterThanOrEqual(2);
+    }
+    for (const tc of res.tiltedCells ?? []) {
+      expect(guarded.has(`${tc.game[0]},${tc.game[1]},${tc.game[2]}`)).toBe(false);
+      expect(tc.game[1]).toBeGreaterThanOrEqual(2);
+    }
+    expect(cellBrokenAt(res, [6, 3, 4], 10)).toBe(false);
+    expect(cellBrokenAt(res, [6, 4, 4], 10)).toBe(false);
+  });
+
+  it('爆山级预设：产出连体/整块大碎块、大碎块亮线、坑沿永久倾斜方块与洞壁补面', () => {
+    const w = makeWorld();
+    const res = planBreaks(w, [
+      mountainSphereBreak({ sec: 1, center: sc(10.5, 3.8, 6.5), radius: 3.5, maxDebris: 180, chips: 1500, seed: 88 }),
+      mountainWallBreach({ path: [{ sec: 2, p: sc(10.5, 6.0, 16.5) }, { sec: 2.3, p: sc(10.5, 6.0, 8.5) }], width: 5.5, height: 4.5, chips: 1300, seed: 99 }),
+    ]);
+    // 显式传的 chips > capsule 默认 maxChips(1000) 时不被截断
+    expect(res.perEvent[1]!.chips.length).toBeGreaterThanOrEqual(1200);
+    // 产出 >1 格连体大块或整块
+    const maxDim = Math.max(...res.debris.map((d) => Math.max(d.size[0], d.size[1], d.size[2])));
+    expect(maxDim).toBeGreaterThan(1.0);
+    // includeDebris：存在大碎块被挂上金色亮线
+    const bigSet = new Set(res.perEvent[0]!.debris);
+    expect(res.trails.some((tr) => bigSet.has(tr.piece))).toBe(true);
+    // 坑沿受压倾斜方块：在事件发生后永久存在（跨段留痕，sec=100 仍可取到 pose），且不在 breakSecOf 里
+    const tilted = res.tiltedCells ?? [];
+    expect(tilted.length).toBeGreaterThan(0);
+    expect(res.stats.tilted).toBe(tilted.length);
+    for (const tc of tilted) {
+      expect(cellBrokenAt(res, tc.game, 100)).toBe(false);
+      const poseLate = debrisPoseAt(res.debris[tc.debris]!, 100);
+      expect(poseLate).not.toBeNull();
+      expect(poseLate!.scale).toBeCloseTo(1, 5);
+    }
   });
 });

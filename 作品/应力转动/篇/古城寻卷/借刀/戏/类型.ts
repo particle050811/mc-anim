@@ -8,8 +8,10 @@ import type { SegKey } from '../时钟.ts';
 import type { BladeAim } from '../动作/姿势库.ts';
 import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
 import type { KnockbackPath } from '@库/特效/受击位移.ts';
-import type { WallCrack } from '@库/特效/环境交互计划.ts';
+import type { EnvTier, WallCrack } from '@库/特效/环境交互计划.ts';
 import type { PressedImpact } from '@库/特效/受压方块计划.ts';
+import type { BreakScaleMode, BreakTrailOptions, MountainBreakPreset, RimTiltOptions } from '@库/特效/方块崩碎预设.ts';
+import type { BoostShockRingSpec, SpeedDashSpec, SpeedStyle } from '@库/特效/高速观感计划.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
@@ -18,6 +20,7 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Puff } from '@库/特效/烟尘计划.ts';
 import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
+import type { SheathTiming } from '@库/物品/拔刀剑收刀时刻.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -27,6 +30,8 @@ export type LiYingState = {
   blade: BladeAim;
   /** 刀连鞘整把握在右手（连鞘横抽）：方向照 blade 的 angle、side，腰上不挂鞘 */
   saya?: boolean;
+  /** 精确收刀约束（纯数据时刻表，画面层交给 库/物品/拔刀剑收刀.ts 的 sheathConstraint 求值，避免戏引 three） */
+  sheathing?: SheathTiming;
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
@@ -35,15 +40,15 @@ export type LiYingState = {
   /** 重锤在手里的方向（骨架.tsx bladeInHand 的身体坐标角：0 上、90 后、180 下、270 前）；不给 = 顺着前臂往外伸（姿势库 maceAngleOf） */
   maceAngle?: number;
   hidden?: boolean;
-  /** 画冲刺残影 */
-  afterimage?: boolean;
+  /** 画冲刺残影：true 照旧 3 槽；'highSpeed' 启用 5 槽爆发高速残影档 */
+  afterimage?: boolean | 'highSpeed';
   /** 刀光拖尾的窗口（段内秒，给了就在这段时间里画） */
   trail?: readonly { start: number; end: number }[];
   /** 没说台词时的嘴（呼气这类）；说台词时口型优先 */
   mouth?: Mouth;
 };
-export type HuangPanState = { pose: FigurePose; /** 拉弓到几成（0～1，没给或 0 = 没拉；画面按 库/物品/弓.tsx 的 bowTextureFor 换贴图） */ bowPull?: number; hidden?: boolean; hurt?: boolean; afterimage?: boolean };
-export type LiuState = { pose: FigurePose; hidden?: boolean; hurt?: boolean; afterimage?: boolean; staffSide?: number };
+export type HuangPanState = { pose: FigurePose; /** 拉弓到几成（0～1，没给或 0 = 没拉；画面按 库/物品/弓.tsx 的 bowTextureFor 换贴图） */ bowPull?: number; hidden?: boolean; hurt?: boolean; afterimage?: boolean | 'highSpeed' };
+export type LiuState = { pose: FigurePose; hidden?: boolean; hurt?: boolean; afterimage?: boolean | 'highSpeed'; staffSide?: number };
 export type WardenAnims = { 钻出?: number; 吼叫?: number; 嗅?: number; 攻击?: number; 音爆?: number; 挖地?: number };
 export type WardenState = {
   p: V3;
@@ -114,6 +119,16 @@ export type HitEvent = {
     trails?: number;
     /** explosion：余烬和发光小点留几成（0～1，爆炸计划.ts 的 embers），默认 1 */
     embers?: number;
+    /** explosion：爆山级档位（'mountain' 放大炸坑到 4.5～6.8 格、成片飞石、坑沿压斜方块与大碎块金色亮线；默认 'normal' 兼容旧段） */
+    tier?: 'normal' | 'mountain';
+    /** explosion：显式覆写炸坑半径（格），覆盖默认按 size 算的半径 */
+    crater?: number;
+    /** explosion：爆山级炸坑竖直压扁系数（默认 0.65，防止挖穿底板） */
+    verticalScale?: number;
+    /** explosion：坑沿压斜翘起方块配置（传 false 关闭） */
+    rimTilt?: RimTiltOptions | boolean;
+    /** explosion：火箭跳起爆定向气爆推冲环（自动叠加定向气环、推进火流、动态光与双层冲击扭曲） */
+    rocketBoost?: { dir: V3; radius?: number; rings?: number; intensity?: number; style?: SpeedStyle };
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     /** sphereSec、sphereFrac、ringSec 同 冲击扭曲状态.ts 的 Shock（折射球停几秒、球占环多大、环跑开用几秒），不给照默认；sphereSec 0 = 不停球、一出来就是往外推的环 */
     ring?: { radius?: number; rim?: number; sphereSec?: number; sphereFrac?: number; ringSec?: number };
@@ -127,6 +142,20 @@ export type HitStop = { t: number; hold: number };
 /** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
 type BreakLook = {
+  /** 一键套用爆山级预设档位（mortarBig / wallBreach / wardenSlam / sonicTrench），其余显式字段可覆盖预设 */
+  preset?: MountainBreakPreset;
+  /** 碎块多尺度模式（'mountain' 产出连体巨石与大块飞石） */
+  scaleMode?: BreakScaleMode;
+  /** 球形炸坑竖直压扁系数（默认 1） */
+  verticalScale?: number;
+  /** 边缘锯齿缺口增强（格） */
+  ragged?: number;
+  /** 球形炸坑碎块速度封顶（格/秒） */
+  maxSpeed?: number;
+  /** 坑沿/洞口受压倾斜翘起方块（永久跨段留存） */
+  rimTilt?: RimTiltOptions | boolean;
+  /** 碎渣/大碎块亮线（includeDebris: true 时重击大碎块留亮线） */
+  trails?: BreakTrailOptions;
   maxDebris?: number;
   /** 小碎渣几块、碎块初速度（格/秒）、大碎块落地多快再碎成渣、原版破坏粒子最多几颗，同 库/特效/方块崩碎计划.ts 的 chips、push、spread、lift、shatter、maxParticles；
    *  不给照各形状默认。碎渣、破坏粒子糊住主体的那一下给小一点（7-碎盾 肩撞断墙、撞断亭子柱子） */
@@ -152,8 +181,8 @@ export type BreakDef = BreakLook &
 /** 感测体收到振动亮起（叫不叫尖啸看 8 格内有没有尖啸体，另记 ShriekDef）：t = 感测体亮的那一刻，振动从 source（场景坐标）按 floor(距离) 刻飞过来 */
 export type PulseDef = { t: number; sensor: BlockPos; source: V3 };
 /** 音爆：t 蓄力开始（动作秒，监守者的 音爆 动作从这一刻播）、fire 出手（默认 +1.7 = 原版第 34 刻）、origin 出手时胸口（场景坐标，定线的方向）、target 打到的点；
- *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手。overshoot、trench、chargeRadius 照传给 库/特效/监守者音爆过程计划.ts（线打到以后再伸几格、沟从离起点多远起、多宽，蓄力时往胸口收的线、碎块、尘从多远起），不给按它的默认 */
-export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number; overshoot?: number; trench?: false | { r0?: number; r1?: number; from?: number }; chargeRadius?: number };
+ *  cut：被打断的那一刻（动作秒），蓄力的光、往里收的环到这一刻全收掉，不出手。overshoot、trench、chargeRadius、tier 照传给 库/特效/监守者音爆过程计划.ts */
+export type BoomDef = { t: number; fire?: number; origin: V3; target: V3; cut?: number; seed: number; overshoot?: number; trench?: false | { r0?: number; r1?: number; from?: number }; chargeRadius?: number; tier?: 'normal' | 'mountain' };
 /** 用传送石（Waystones）：t 开始按住（动作秒），按满 32 刻传走（人从那一刻起画 hidden）；feet 脚底、look 视线方向（场景坐标）。
  *  按住时手边、身边的粒子，传走那一刻脚下那一格的 128 个 portal，照 库/物品/传送石.tsx；useParticles 按住时的粒子出哪些（'all' 默认、'hand' 只留手边那几颗、'none' 都不出） */
 export type WarpDef = { t: number; feet: V3; look: V3; seed: number; useParticles?: 'all' | 'hand' | 'none' };
@@ -182,15 +211,17 @@ export type KnockbackDef = { path: KnockbackPath; seed: number; sparksPerMeter?:
  *  landing 重落地（strength 1 ≈ 几格高跳下来、2 ≈ 十几格砸下来；crater 再炸掉脚下一两格）；steps 疾跑踩地（每一步脚底、跑的方向；strong 强者每步压个带细裂纹的浅坑）；
  *  wall 撞墙（身体碰到墙那一点、墙面朝外的法线、身体速度；penetrate 撞穿，depth 墙厚）；smash 拳、锤砸地。爆炸、音爆自带坑和沟（打击.ts、音爆.ts），别再记 */
 export type EnvDef =
-  | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; /** false 时不出 2D 黑条纹裂纹贴花（改由 pressedBlocks 用 MC 风格受压方块与原版裂纹表现） */ cracks?: boolean; seed: number }
+  | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; tier?: EnvTier; /** false 时不出 2D 黑条纹裂纹贴花（改由 pressedBlocks 用 MC 风格受压方块与原版裂纹表现） */ cracks?: boolean; seed: number }
   | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
-  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean;
+  | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; tier?: EnvTier; cracks?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean;
       /** 洞口裂纹的缝宽、热光几秒褪完、最远到哪、几条、浅边多不透明（同 库/特效/环境交互计划.ts 的 wallImpact crack，不给照库默认） */ crack?: WallCrack }
-  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number }
+  | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; tier?: EnvTier; cracks?: boolean; seed: number }
   /** 气浪贴地往外推（吼声、音爆擦地）：at 地面上那一点、dir 往哪推（水平）；只扬尘、吹起碎渣，不碎方块、不留裂纹，不配声音（声音跟着吼、音爆走） */
   | { kind: 'gust'; t: number; at: V3; dir: V3; strength?: number; seed: number };
 /** 受压倾斜方块与原版挖掘裂纹事件（段内动作秒 t，画面转成故事秒交给 库/特效/受压方块.tsx） */
 export type PressedBlockDef = Omit<PressedImpact, 'sec'> & { t: number };
+/** 段内动作秒的起爆定向推冲气环（画面自动换故事秒并挂入动态光与扭曲） */
+export type BoostRingDef = Omit<BoostShockRingSpec, 'sec'> & { t: number };
 /** 台词开口（段内秒） */
 export type LineCue = { id: string; t: number; who: '李樱' | '黄叛' | '刘心忠' };
 /** 画面上的字：古卷提示、Jade 血条、伤害数字 */
@@ -247,6 +278,10 @@ export type Beat = {
   damage?: readonly { t: number; amount: number; at: V3; crit?: boolean }[];
   /** 戏自己配的光和尘：故事秒 → 这一刻的光片、灯、烟尘（只在这一段里画） */
   fx?: (t: number) => ScreenFx;
+  /** 超高速冲刺 / 火箭跳 / 击飞的 3D 破风锥、空间速度流线与动能缎带（段内动作秒，同角色轨） */
+  speedDashes?: readonly SpeedDashSpec[];
+  /** 起爆定向气爆推冲环（段内动作秒，画面换故事秒并自动接入动态光与冲击扭曲） */
+  boostRings?: readonly BoostRingDef[];
 };
 
 // 停顿的换算用 库/特效/震屏.ts 那一份（它按墙上时间给停顿，这里按动作秒给，先换过去）

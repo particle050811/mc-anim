@@ -9,11 +9,13 @@
 //   脚下那块其实也在连线上，多垫这一块是他小心、也让观众看懂）。别的感测体都在箱子 8 格外。
 // 末尾东边远远一声闷响：追兵跳进竖井时带下来的碎石先砸到井底（6-追兵落城 第一镜碎石在人前面落），声从 380 米外来，洞顶落灰。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { smoothPoint } from '@engine/core/机位.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { lootPose, mixPose } from '../../古城戏台/古城戏.ts';
 import { add3, bump, lerpV, nearAngle, norm3, scale3, win, yawToward } from '../动作/关键帧.ts';
+import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -168,60 +170,52 @@ export const beat: Beat = {
   liuXinzhong: () => ({ pose: placePose(poses.rest, G4(-709.5, -50, 239.5)), hidden: true }),
   shots: [
     // 城：南边大街上离地 2.4 米仰拍那排墙（离他跑的那条线 9 米；再低就被桥南边的垛口、桥墩挡），先是古城的尺度（洞顶、墙、断桥），黑影从右边桥上冲进来、一跃过豁口，镜头跟着往左甩
-    //   机位慢慢升 1.4 米（他跑过桥边那只感测体时视线从它头上过去，头不被挡）
-    { name: '城', t0: shotT.city[0], t1: shotT.city[1], cam: (t) => {
-      const pos = gz(-1014.0, lerp(-44.8, -43.4, smoothstep01(win(t, 0, 0.62))), 219.0);
+    //   机位慢慢升 1.4 米（他跑过桥边那只感测体时视线从它头上过去，头不被挡）；平滑甩镜消除跟拍起手尖峰
+    { name: '城', t0: shotT.city[0], t1: shotT.city[1], cam: smoothShot(shotT.city[0], shotT.city[1], (t) => {
+      const pos = gz(-1014.0, lerp(-44.8, -43.4, smootherstep01(win(t, 0, 0.62))), 219.0);
       const idle = gz(-1013.0, -41.6, 211.0);
-      const follow = smoothstep01(win(t, ENTER - 0.08, ENTER + 0.12));
+      const follow = smootherstep01(win(t, ENTER - 0.14, ENTER + 0.22));
       const tgt = lerpV(idle, add3(liChest(Math.max(ENTER, t + 0.06)), [0, 0, 0.3]), follow) as V3;
       return { pos, tgt, lens: 18 };
-    } },
+    }, { posSigmaSec: 0.08, dirSigmaSec: 0.15 }) },
     // 落羊毛：C 段东头墙顶上，镜头、感测体 (−1031, −45, 210)、落点三点一线：感测体在镜头前 1.5 米（右下前景），他从镜头左边擦着飞过去，
     //   前面噗一块羊毛，落下、一滚；感测体触须不动
-    { name: '落羊毛', t0: shotT.wool[0], t1: shotT.wool[1], cam: (t) => {
+    { name: '落羊毛', t0: shotT.wool[0], t1: shotT.wool[1], cam: smoothShot(shotT.wool[0], shotT.wool[1], (t) => {
       const pos = gz(-1029.05, -43.3, 210.14);
       const land = add3(feetOnWool(woolC), [0, 0, 0.45]);
-      const k = smoothstep01(win(t, jumpGap.land - 0.02, rollC.t1));
+      const k = smootherstep01(win(t, jumpGap.land - 0.02, rollC.t1));
       return { pos, tgt: lerpV(land, liChest(t), 0.2 + 0.6 * k) as V3, lens: 18 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.10 }) },
     // 疾行：身后 3 米跟拍，滚起来沿 C 段疾跑、跳 B 一点就走、前空翻落 A、朝北一跃。
-    //   走向取前后 0.6 秒的弦：朝北那一跃机位 1.2 秒里转过去（0.3 秒时段内 177～181 四帧甩完大半个 90°，复看甲 中 5；0.7 秒还是一甩，三看甲 轻 10）；机位偏墙内侧 0.9 米、高 1.9 米
+    //   走向取前后 0.6 秒的弦 + 高斯平滑跟随轨（滤除跳 B、翻滚落 A 与 90° 转向跳屋时的垂直颠簸和折角）；机位偏墙内侧 0.9 米、高 1.9 米
     //   （原来偏外侧、高 1.35，正好擦着墙顶 z 213 那排垛口上方 0.35 米过，前景垛口一帧有一帧没，看片甲 #9）。
     //   头 0.3 秒机位从他身后上方（2.2 米、高 2.6）退开：他刚从那块白羊毛上滚起来，3 米外看过去羊毛顶面占了半个画左下（复看甲 轻）；
     //   原来 1.6 米、0.15 秒退完，头几帧只看到他倒着的脸和护目镜（三看甲 轻 12）
-    { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: (t) => {
-      const p = liTrack.at(t - 0.03);
-      const q = liTrack.at(t + 0.1);
-      const a0 = liTrack.at(t - 0.6), a1 = liTrack.at(t + 0.6);
+    { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: smoothShot(shotT.sprint[0], shotT.sprint[1], (t) => {
+      const trackAt = (x: number) => smoothPoint((u) => liTrack.at(u), x, { sigmaSec: 0.11, zSigmaSec: 0.18 });
+      const p = trackAt(t - 0.03);
+      const q = trackAt(t + 0.1);
+      const a0 = trackAt(t - 0.6), a1 = trackAt(t + 0.6);
       const d = norm3([a1[0] - a0[0], a1[1] - a0[1], 0.0001]);
       const side: V3 = [d[1], -d[0], 0];
-      const off = smoothstep01(win(t, shotT.sprint[0], shotT.sprint[0] + 0.3));
+      const off = smootherstep01(win(t, shotT.sprint[0], shotT.sprint[0] + 0.35));
       return { pos: add3(add3(p, scale3(d, -lerp(2.2, 3.0, off))), add3(scale3(side, 0.9), [0, 0, lerp(2.6, 1.9, off)])), tgt: add3(q, [0, 0, 0.9]), lens: 20 };
-    } },
+    }, { posSigmaSec: 0.13, posZSigmaSec: 0.18, dirSigmaSec: 0.14 }) },
     // 入屋：屋子北头、感测体 (−1092, −47, 191) 东边离地 2 米：画左下是感测体和尖啸体，往南看他从南墙豁口飞进来（机位再往西，那截墙垛挡住他）、落在羊毛上刹住转身，
     //   左手往身后一甩，羊毛落在感测体和箱子的连线上、画面正中（三样一条线，看得出是拿它挡）。原来机位在箱子北边，那块羊毛离镜头一米多、
     //   在画面右下角闪一下就出画了（看片甲 12-03 #10）
-    { name: '入屋', t0: shotT.room[0], t1: shotT.room[1], cam: (t) => {
+    { name: '入屋', t0: shotT.room[0], t1: shotT.room[1], cam: smoothShot(shotT.room[0], shotT.room[1], (t) => {
       const pos = gz(-1089.4, -45.0, 189.6);
-      const k = smoothstep01(win(t, jumpRoom.land - 0.1, settle.t1));
+      const k = smootherstep01(win(t, jumpRoom.land - 0.12, settle.t1));
       const settled = lerpV(add3(standFeet, [0, 0, 0.6]), add3(feetOnWool(shieldWool), [0, 0, 0.1]), 0.45) as V3;
       return { pos, tgt: lerpV(liChest(t), settled, k) as V3, lens: 20 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.14 }) },
     // 开箱：东墙外（这截墙只有一格高）正面，箱子在前景，身后那块新垫的羊毛和更后面的感测体、尖啸体同框
-    { name: '开箱', t0: shotT.open[0], t1: shotT.open[1], cam: (t) => {
-      const k = smoothstep01(win(t, shotT.open[0], shotT.open[1]));
-      return { pos: gz(lerp(-1084.6, -1084.75, k), lerp(-44.55, -44.6, k), lerp(196.45, 196.3, k)), tgt: gz(-1087.4, -45.45, 195.0), lens: 22 };
-    } },
+    { name: '开箱', t0: shotT.open[0], t1: shotT.open[1], cam: dollyShot(shotT.open[0], shotT.open[1], { pos: gz(-1084.6, -44.55, 196.45), tgt: gz(-1087.4, -45.45, 195.0), lens: 22 }, { pos: gz(-1084.75, -44.6, 196.3), tgt: gz(-1087.4, -45.45, 195.0), lens: 22 }) },
     // 合上：箱沿上仰拍脸（他低头看提示），眼睛扫过去、头一偏，合上盖子
-    { name: '合上', t0: shotT.close[0], t1: shotT.close[1], cam: (t) => {
-      const k = smoothstep01(win(t, shotT.close[0], shotT.close[1]));
-      return { pos: gz(lerp(-1086.2, -1086.3, k), lerp(-45.7, -45.65, k), lerp(194.55, 194.65, k)), tgt: gz(-1087.55, -44.4, 195.5), lens: 30 };
-    } },
+    { name: '合上', t0: shotT.close[0], t1: shotT.close[1], cam: dollyShot(shotT.close[0], shotT.close[1], { pos: gz(-1086.2, -45.7, 194.55), tgt: gz(-1087.55, -44.4, 195.5), lens: 30 }, { pos: gz(-1086.3, -45.65, 194.65), tgt: gz(-1087.55, -44.4, 195.5), lens: 30 }) },
     // 远声：屋里他身后中景，东边一声闷响、洞顶落灰，他转头、一步跨上东墙，背影对着远处的城
-    { name: '远声', t0: shotT.far[0], t1: shotT.far[1], cam: (t) => {
-      const k = smoothstep01(win(t, shotT.far[0], 8));
-      return { pos: gz(lerp(-1090.2, -1090.6, k), lerp(-44.7, -44.5, k), lerp(197.3, 197.4, k)), tgt: gz(lerp(-1086.6, -1083.0, k), -44.6, 195.3), lens: 24 };
-    } },
+    { name: '远声', t0: shotT.far[0], t1: shotT.far[1], cam: dollyShot(shotT.far[0], 8, { pos: gz(-1090.2, -44.7, 197.3), tgt: gz(-1086.6, -44.6, 195.3), lens: 24 }, { pos: gz(-1090.6, -44.5, 197.4), tgt: gz(-1083.0, -44.6, 195.3), lens: 24 }) },
   ],
   wool: [
     { t: woolBefore(jumpGap.land), cell: woolC },

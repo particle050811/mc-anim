@@ -9,11 +9,13 @@
 //   第一声的冷却 19.65 就过了：刘心忠头一跳那一炮（21.3）炸在走廊北头贴西墙的地方，炸坑离走廊里、城心东边的感测体都在 8 格外，不抢第二声。
 // - 两个追兵从起跳往后的路线在 追逐.ts（6-破墙追击 接着用），这里的动作秒就是追逐的钟。李樱、黄叛的动作是 动作/ 的招式和跑跳，见各处注释。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { softMax } from '@engine/core/机位.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { add3, bump, dist3, lerpV, mixJoints, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawToward } from '../动作/关键帧.ts';
+import { dollyShot, smoothShot, whipShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
 import { aimTrack, applyMove, f, move, type Move } from '../动作/招式.ts';
 import { sheathe as sheatheLib } from '../动作/招式-李樱.ts';
@@ -301,7 +303,7 @@ export const beat: Beat = {
   shots: [
     // 起转：弓前鼓风机大特写，从风扇前侧往回看，扇叶后面是他拉满的手臂；慢推
     { name: '起转', t0: shot.spin[0], t1: shot.spin[1], cam: (t) => {
-      const k = smoothstep01(win(t, 0, release));
+      const k = smootherstep01(win(t, 0, release));
       const d = lerp(1.25, 0.95, k);
       return { pos: add3(add3(nockedTip, scale3(fanDir, d)), add3(scale3(fanSide, 0.5), [0, 0, 0.14])), tgt: add3(nockedTip, scale3(fanDir, -0.3)), lens: 22 };
     } },
@@ -327,59 +329,52 @@ export const beat: Beat = {
     } },
     // 磕：他左前方近景，居合上撩，刀刃在身前一米接住箭尖，停 6 帧
     { name: '磕', t0: shot.parry[0], t1: shot.parry[1], cam: (t) => {
-      const k = smoothstep01(win(t, shot.parry[0], shot.parry[1]));
+      const k = smootherstep01(win(t, shot.parry[0], shot.parry[1]));
       return { pos: add3(add3(liFeet, scale3(dH, lerp(2.3, 2.1, k))), add3(scale3(liLeft, 2.0), [0, 0, 1.35])), tgt: lerpV(add3(liFeet, [0, 0, 1.2]), contact, 0.4) as V3, lens: 22 };
     } },
     // 破顶：垂岩底下东南边 4.6 米的半空（原来在屋里贴地仰拍 14 米外，平均亮度十几、箭是个小点，看片甲 #13），箭打着转从右下往左上飞进来扎进垂岩底面，
-    //   火星、闪光照亮岩底，碎石往下落
+    //   火星、闪光照亮岩底，碎石往下落；球面平滑甩镜消除近距线性插值 18,493°/s² 角加速度尖峰
     // 箭扎进垂岩以后岩底往下落细灰、零星碎石（roofDust）
-    { name: '破顶', t0: shot.roof[0], t1: shot.roof[1], cam: (t) => {
-      const k = smoothstep01(win(t, shot.roof[0], ceilingT));
-      return { pos: G4(-1092.4, -32.2, 199.2), tgt: lerpV(G4(-1093.0, -33.6, 196.0), G4(-1095.2, -31.6, 195.7), k) as V3, lens: 20 };
-    } },
+    { name: '破顶', t0: shot.roof[0], t1: shot.roof[1], cam: whipShot(shot.roof[0], Math.max(ceilingT + 0.14, shot.roof[1]), G4(-1092.4, -32.2, 199.2), G4(-1093.0, -33.6, 196.0), G4(-1095.2, -31.6, 195.7), 20) },
     // 甩刀：屋里他身后左边中景，甩刀、收刀（咔），望东一挑嘴角，跃下东墙往东去
-    { name: '甩刀', t0: shot.flick[0], t1: shot.flick[1], cam: (t) => {
+    { name: '甩刀', t0: shot.flick[0], t1: shot.flick[1], cam: smoothShot(shot.flick[0], shot.flick[1], (t) => {
       const p = liYingAt(Math.min(t, LI_GONE - 0.01)).pose.loc as V3;
       const base = add3(add3(liFeet, scale3(dH, -3.3)), add3(scale3(liLeft, 1.3), [0, 0, 1.5]));
-      const follow = smoothstep01(win(t, leapOff.t0 - 0.05, leapOff.t1));
+      const follow = smootherstep01(win(t, leapOff.t0 - 0.05, leapOff.t1));
       return { pos: base, tgt: lerpV(add3(liFeet, [0, 0, 1.2]), add3(p, [0, 0, 0.9]), follow) as V3, lens: 24 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.10 }) },
     // 起跳：梁南边侧面（同「放」那一镜的机位），黄叛扛着弓压腿、往东北一跃，越过塔东边飞出画面
-    { name: '起跳', t0: shot.takeoff[0], t1: shot.takeoff[1], cam: (t) => ({ pos: G4(-721.3, -32.45, 239.4), tgt: lerpV(G4(-719.9, -32.6, 235.4), chestOf(hpAt(t), 0.8), 0.6 * smoothstep01(win(t, hpTimes.jump, hpTimes.jump + 0.3))) as V3, lens: 20 }) },
+    { name: '起跳', t0: shot.takeoff[0], t1: shot.takeoff[1], cam: smoothShot(shot.takeoff[0], shot.takeoff[1], (t) => ({ pos: G4(-721.3, -32.45, 239.4), tgt: lerpV(G4(-719.9, -32.6, 235.4), chestOf(hpAt(t), 0.8), 0.6 * smootherstep01(win(t, hpTimes.jump, hpTimes.jump + 0.3))) as V3, lens: 20 }), { posSigmaSec: 0, dirSigmaSec: 0.10 }) },
     // 跳广场：广场北墙头上 7 米高往下看，黄叛扛着弓从门框那边越过走廊墙飞下来，砸在右下 7 米外（地砖碎一圈、尘浪），刘心忠在左下火箭跳落进广场；
     //   原来在广场西边贴地，刘心忠正落在机位和黄叛落点中间，落地被他挡住、只看到一团白闪（看片甲 #11）
     //   落地起跑以后镜头跟着他往西摇（原来看点定在落点，他一跑就出画，后 0.17 秒画里只剩碎块）
-    { name: '跳广场', t0: shot.dive[0], t1: shot.dive[1], cam: (t) => {
-      const land = smoothstep01(win(t, hpTimes.plazaLand - 0.25, hpTimes.plazaLand + 0.1));
-      const run = smoothstep01(win(t, hpTimes.runStart - 0.05, hpTimes.runStart + 0.25));
+    { name: '跳广场', t0: shot.dive[0], t1: shot.dive[1], cam: smoothShot(shot.dive[0], shot.dive[1], (t) => {
+      const land = smootherstep01(win(t, hpTimes.plazaLand - 0.25, hpTimes.plazaLand + 0.1));
+      const run = smootherstep01(win(t, hpTimes.runStart - 0.05, hpTimes.runStart + 0.25));
       const tgt = lerpV(lerpV(chestOf(hpAt(Math.min(t, hpTimes.plazaLand)), 0.9), G4(-707.6, -49.4, 212.0), land), chestOf(hpAt(t), 0.9), run) as V3;
       return { pos: G4(-710.0, -43.0, 209.6), tgt, lens: 18 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.16 }) },
     // 冲：贴着他南边侧跟（广场只有 z 210～215 六格宽），机位在他东南（身后）0.6、南 2.8 米（不过广场南沿 z 215.6）、高 1.2，看他胸口往前
     //   刘心忠那边三成半：他在画右、刘心忠在北半边一弧一弧火箭跳领着他跑，那几炮炸在画左。原来机位贴着他北边，刘心忠起跳那一炮（6.92）
     //   炸在镜头旁边 2 米、画外，整帧先发绿、再洗成粉白、再发橙（复看甲 严重 2，段内 419–429）
-    //   机位不过 z 215.1（再往南贴着柱廊的柱子，柱子挡住半边画）；跟到 x −731 就停下、往西摇着看他拐进柱廊豁口
+    //   机位不过 z 215.1（光滑限位，再往南贴着柱廊的柱子，柱子挡住半边画）；跟到 x −731 就停下、往西摇着看他拐进柱廊豁口；竖直强低通滤除 16 次步频颠簸
     //   debrisCap：头 0.12 秒机位从他落地砸碎的那圈地砖、5.88 那一炮的碎块里穿过去，离镜头两三米的整块占半屏到一屏多、一帧一换（第三版三看甲 中 2），
     //   画面上超过画高两成半的碎块缩没，远处、他身边的飞溅照旧；这一镜不晚切：晚切 8 帧，「跳广场」那一镜头顶上就有 5.88 那一炮的整块飞到 3.5 米内（占半屏）
-    { name: '冲', t0: shot.run[0], t1: shot.run[1], debrisCap: 0.25, cam: (t) => {
+    { name: '冲', t0: shot.run[0], t1: shot.run[1], debrisCap: 0.25, cam: smoothShot(shot.run[0], shot.run[1], (t) => {
       const p = hpAt(t);
-      const smoothMax = (a: number, b: number, k: number) => (a + b + Math.sqrt((a - b) ** 2 + k * k)) / 2;
-      const pos: V3 = [smoothMax(p[0] + 0.6, G4(-731, 0, 0)[0], 1.5), Math.max(G4(0, 0, 215.1)[1], p[1] - 2.6), p[2] + 1.2];
+      const pos: V3 = [softMax(p[0] + 0.6, G4(-731, 0, 0)[0], 1.2), softMax(G4(0, 0, 215.1)[1], p[1] - 2.6, 0.35), p[2] + 1.2];
       return { pos, tgt: lerpV(chestOf(p, 1.0), chestOf(liuAt(t).pose.loc as V3, 1.0), 0.35) as V3, lens: 22 };
-    } },
-    // 撞墙：墙根东南边 6 米贴地、侧着看，他从画右冲进来一肩撞上墙（停 3 帧）、扎进去
+    }, { posSigmaSec: 0.12, posZSigmaSec: 0.22, dirSigmaSec: 0.15 }) },
+    // 撞墙：墙根东南边 6 米贴地、侧着看，他从画右冲进来一肩撞上墙（停 3 帧）、扎进去（球面平稳带向撞点，消除近距盯人造成的 9,531°/s² 尖峰）
     //   机位在柱廊豁口南边、离他的跑线 3.5 米（x −737.6，再往东被 x −737 那根柱子挡住，再往西他擦着镜头过）
-    { name: '撞墙', t0: shot.crash[0], t1: shot.crash[1], cam: (t) => ({ pos: G4(-737.6, -49.2, 220.4), tgt: lerpV(chestOf(hpAt(t), 1.0), G4(-742.9, -49.0, 221.9), smoothstep01(win(t, shot.crash[0], wallHit.t))) as V3, lens: 20 }) },
+    { name: '撞墙', t0: shot.crash[0], t1: shot.crash[1], cam: whipShot(shot.crash[0], shot.crash[1], G4(-737.6, -49.2, 220.4), lerpV(chestOf(hpAt(shot.crash[0]), 1.0), G4(-742.9, -49.0, 221.9), 0.25) as V3, G4(-742.9, -49.0, 221.9), 20) },
     // 墙内：沟西边台子上空、他冲出来的那条线上（离墙西面 7.5 米、离台面 3.4 米）往下看墙脚：墙西面炸开、碎砖朝镜头喷，他从洞里迎着镜头扑过来、越过沟越来越大，
     //   从镜头底下穿过去（7.8 秒出画下沿）；墙脚的感测体触须亮起来、尖啸体在洞底下叫，声波环（放大 3.6 倍，ShriekDef.ringScale）一圈圈往上冒，
     //   6-破墙追击 撞穿第二根石柱以后切回来看环最大那 0.38 秒。黑暗、地底那一声回应都从尖啸推出来（叫完 4.5 秒），不另记。
     //   往下 28° 看：原版声波环的面南低北高斜 30°（法线朝上偏南），从西边平着看、从南边往上看都是侧面，成一叠斜青板条（复看甲 中 2、乙 M2），
     //   这里扁度 0.5；原来机位在沟对面台上平视、偏在跑线北边 2 米，他从画右上角出画。
     //   他出画以后 0.2 秒急推（22 → 40 毫米）到尖啸体：环才一格大，7 米外看不清
-    { name: '墙内', t0: shot.wall[0], t1: shot.wall[1], cam: (t) => {
-      const k = smoothstep01(win(t, 7.77, 7.97));
-      return { pos: G4(-753.5, -46.6, 224.0), tgt: lerpV(G4(-746.4, -49.6, 222.6), G4(-746.5, -49.9, 222.5), k) as V3, lens: lerp(22, 40, k) };
-    } },
+    { name: '墙内', t0: shot.wall[0], t1: shot.wall[1], cam: dollyShot(7.77, 7.97, { pos: G4(-753.5, -46.6, 224.0), tgt: G4(-746.4, -49.6, 222.6), lens: 22 }, { pos: G4(-753.5, -46.6, 224.0), tgt: G4(-746.5, -49.9, 222.5), lens: 40 }) },
   ],
   stops: [{ t: hitT, hold: PARRY_HOLD }, { t: wallHit.t, hold: WALL_HOLD }],
   hits: [

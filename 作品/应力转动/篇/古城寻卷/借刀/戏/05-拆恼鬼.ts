@@ -5,11 +5,12 @@
 // 剧本.md 写的第三声尖啸体是东边 [−855, −51, 227]，这里改成北边 [−869, −51, 218]（墙跑放在北墙西段，第三发在北墙脚炸开，离北边那只最近；6-迫击炮 开场黄叛从西墙坑里冲出来就在跟前）。
 // 场子地面脚底 −51（羊毛上 −50），北墙南面：矮墙 z 213（两格高）、上面空一层廊、y −46 的顶板伸到 z 214、顶上走道脚底 −45；西边 x −909 一道两格高的矮墙、−46 一道横梁。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { easeOutCubic, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { softMin } from '@engine/core/机位.ts';
+import { easeOutCubic, lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { add3, arcMoveTimed, bump, dist3, lerpV, lineMove, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawTrack, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRising, type BladeAim } from '../动作/姿势库.ts';
-import { chaseShot, dollyShot, orbitShot } from '../动作/镜头.ts';
+import { dollyShot, orbitShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
 import * as b4 from './04-破墙追击.ts';
@@ -656,13 +657,19 @@ if (Math.abs(endA - SEC_A) > 1e-9) throw new Error('6-拆恼鬼：SEC_A 和停�
 // 铲出去那一路的跟拍：贴着他南边 3 米同速走，快到墙时机位刹住（软刹，不一下停）
 const SLIDE_CAM_STOP = g(-904.6, -50, 222)[0];
 const slideCamX = (x: number) => SLIDE_CAM_STOP + 0.9 * Math.log1p(Math.exp((x - SLIDE_CAM_STOP) / 0.9));
-/** 跟拍：机位在他身后 0.9 格（x）、场景 y（南北）camY、高 camZ；看他的髋 */
-const slideCam = (a: number, camY: number, camZ: number, lens: number) => {
-  const p = hpHip(Math.min(a, BEAM));
-  const lag = hpHip(Math.max(STRIKE, Math.min(a, CRASH) - 0.02));
-  const beamLook = bump(a, CRASH, 2.32) * 1.2;
-  return { pos: [slideCamX(lag[0] + 0.9), camY, camZ] as V3, tgt: [p[0] - 0.5, p[1], p[2] + 0.1 + beamLook] as V3, lens };
-};
+/** 跟拍：机位在他身后 0.9 格（x）、场景 y（南北）camY、高 camZ；看他的髋（光滑刹停 + 高斯低通，避免急刹折角） */
+const slideCam = (t0: number, t1: number, camY: number, camZ: number, lens: number) =>
+  smoothShot(
+    t0,
+    t1,
+    (a) => {
+      const p = hpHip(softMin(a, BEAM, 0.08));
+      const lag = hpHip(Math.max(STRIKE, softMin(a, CRASH, 0.08) - 0.02));
+      const beamLook = bump(a, CRASH, 2.32) * 1.2;
+      return { pos: [slideCamX(lag[0] + 0.9), camY, camZ] as V3, tgt: [p[0] - 0.5, p[1], p[2] + 0.1 + beamLook] as V3, lens };
+    },
+    { posSigmaSec: 0.11, posZSigmaSec: 0, dirSigmaSec: 0.14 },
+  );
 const SLIDE_CUT = 1.35, SLIDE_BACK = 1.6;
 const shots: ShotDef[] = [
   // 闪：他东南边低机位，黄叛从右上扑进来，他一侧身，一脚踢进他刚站的地方
@@ -672,38 +679,38 @@ const shots: ShotDef[] = [
   // 飞出去：南边 3.5 米贴着跟拍，他翻着飞出去、仰面铲着地皮往西滑，撞进矮墙、横梁塌下来盖住（机位在墙前刹住）。
   //   跟拍机位要从 [−893, −51..−50, 221] 那截两格高的矮墙南边擦过去（墙占画面六成、黄叛被挡三帧，三看乙 Z6）：他落地铲起来那一刻（SLIDE_CUT）
   //   切近一档，同一侧贴着他南边 1.1 米跟，矮墙从画左边沿擦过去；过了墙再切回原来那条跟拍拍撞墙（近机位撞墙那一下碎块糊满画面）。抬高、南移都试过：墙还是夹在机位和他中间
-  { name: '飞出去', t0: 1.2, t1: SLIDE_CUT, cam: (a) => slideCam(a, 240 - 223.0, -49.4 + 50, 18) },
-  { name: '铲', t0: SLIDE_CUT, t1: SLIDE_BACK, cam: (a) => slideCam(a, 240 - 220.5, -49.6 + 50, 16) },
-  { name: '撞墙', t0: SLIDE_BACK, t1: 2.3, cam: (a) => slideCam(a, 240 - 223.0, -49.4 + 50, 18) },
+  { name: '飞出去', t0: 1.2, t1: SLIDE_CUT, cam: slideCam(1.2, SLIDE_CUT, 240 - 223.0, -49.4 + 50, 18) },
+  { name: '铲', t0: SLIDE_CUT, t1: SLIDE_BACK, cam: slideCam(SLIDE_CUT, SLIDE_BACK, 240 - 220.5, -49.6 + 50, 16) },
+  { name: '撞墙', t0: SLIDE_BACK, t1: 2.3, cam: slideCam(SLIDE_BACK, 2.3, 240 - 223.0, -49.4 + 50, 18) },
   // 召唤：场子里仰拍墙头，刘心忠杖一举，五只恼鬼带着光从墙头扑下来
   { name: '召唤', t0: 2.3, t1: 2.5, cam: dollyShot(2.3, 2.62, { pos: g(-859.4, -48.9, 219.4), tgt: g(-855.8, -43.9, 214.6), lens: 24 }, { pos: g(-859.6, -49.0, 219.6), tgt: g(-856.4, -44.5, 214.8), lens: 24 }) },
-  // 扑：贴在第一只恼鬼身后两格（偏北、高半格）跟着它从墙头扑下来，他的脸越来越大；扑到他脸前那一刻机位停住，他往东南一弹让开，它扑空冲过去
+  // 扑：贴在第一只恼鬼身后两格（偏北、高半格）跟着它从墙头扑下来，他的脸越来越大；扑到他脸前那一刻机位光滑刹停，他往东南一弹让开，它扑空冲过去
   //   （复看乙 M9：原来东边侧面拍，五只恼鬼只是天上小白点。机位跟过 LUNGE 就撞上他往回弹的头）
-  { name: '扑', t0: 2.5, t1: 2.8, cam: (a) => {
+  { name: '扑', t0: 2.5, t1: 2.8, cam: smoothShot(2.5, 2.8, (a) => {
     const v = vexPlans[0].path;
-    const p = v.at(Math.min(a, LUNGE) - 0.09);
-    return { pos: [p[0], p[1] + 0.3, p[2] + 0.6] as V3, tgt: lerpV(v.at(a + 0.1), liChest(Math.min(a, LUNGE)), 0.4) as V3, lens: 16 };
-  } },
+    const p = v.at(softMin(a, LUNGE, 0.06) - 0.09);
+    return { pos: [p[0], p[1] + 0.3, p[2] + 0.6] as V3, tgt: lerpV(v.at(a + 0.1), liChest(softMin(a, LUNGE, 0.06)), 0.4) as V3, lens: 16 };
+  }, { posSigmaSec: 0.12, posZSigmaSec: 0.12, dirSigmaSec: 0.14 }) },
   // 让：东边侧面，他往镜头这边一跳让开，蹲下、蹿起来迎上去
   { name: '让', t0: 2.8, t1: LEAP + 0.04, cam: dollyShot(2.8, LEAP, { pos: g(-855.2, -49.2, 218.8), tgt: g(-859.2, -48.0, 217.2), lens: 16 }, { pos: g(-855.4, -49.25, 219.0), tgt: g(-858.8, -47.2, 217.6), lens: 16 }) },
-  // 旋斩：半空绕着他转，斩三只、踩、上撩、反手；墙头上刘心忠甩炮
-  { name: '旋斩', t0: LEAP + 0.04, t1: 4.42, cam: orbitShot(LEAP, 4.42, (a) => liChest(a), [4.0, 3.6], [0.3, -0.4], [205, 290], 16, 0.2) },
+  // 旋斩：半空绕着他转，斩三只、踩、上撩、反手；墙头上刘心忠甩炮（拉大圆心低通窗宽滤除半空折向折角）
+  { name: '旋斩', t0: LEAP + 0.04, t1: 4.42, cam: orbitShot(LEAP, 4.42, (a) => liChest(a), [4.0, 3.6], [0.3, -0.4], [205, 290], 16, 0.2, { sigmaSec: 0.16, zSigmaSec: 0.24 }) },
   // 追踪炮：他落地那块西南边贴地往上看，三发从天上拐下来扎向他，他一落地就蹿出画
   { name: '追踪炮', t0: 4.42, t1: 5.0, cam: dollyShot(4.42, 5.0, { pos: g(-866.0, -49.5, 221.6), tgt: g(-862.4, -45.0, 216.6), lens: 16 }, { pos: g(-866.2, -49.6, 221.8), tgt: g(-863.6, -49.0, 218.0), lens: 16 }) },
-  // 咬上去：南边侧面跟拍，他一块羊毛一块羊毛往西蹿，三发拐着弯咬在后面
-  { name: '咬上去', t0: 5.0, t1: 5.8, cam: (a) => {
+  // 咬上去：南边侧面跟拍，他一块羊毛一块羊毛往西蹿，三发拐着弯咬在后面（平滑跟拍滤除每跳一步的瞬时加速度尖峰）
+  { name: '咬上去', t0: 5.0, t1: 5.8, cam: smoothShot(5.0, 5.8, (a) => {
     const p = liPos(a);
     return { pos: [p[0] + 1.8, 240 - 220.4, -48.5 + 50] as V3, tgt: [p[0] - 1.0, 240 - 217.0, -49.0 + 50] as V3, lens: 16 };
-  } },
+  }, { posSigmaSec: 0.13, posZSigmaSec: 0, dirSigmaSec: 0.12 }) },
   // 上墙：东南边，他踩墙四步上去、后空翻，两发扎进墙在他脚下炸开
   { name: '上墙', t0: 5.8, t1: 6.5, cam: dollyShot(5.8, 6.5, { pos: g(-882.4, -49.0, 220.6), tgt: g(-886.0, -47.4, 215.2), lens: 20 }, { pos: g(-882.8, -48.8, 220.8), tgt: g(-885.8, -45.6, 216.4), lens: 20 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上、站稳甩刀
   //   （复看乙 M1：原来落地就切去「第三声」，那一镜前 0.8 秒空等尖啸）
-  //   看点跟着他往下落（原来往 L2 上方推，落下来那 0.3 秒他掉出画下沿只露头顶，三看乙 Y5）
-  { name: '劈开', t0: 6.5, t1: 7.75, cam: (a) => {
-    const k = smoothstep01(win(a, 6.5, 7.75));
+  //   看点跟着他往下落（原来往 L2 上方推，落下来那 0.3 秒他掉出画下沿只露头顶，三看乙 Y5）；平滑视线消除落地瞬停角加速度尖峰
+  { name: '劈开', t0: 6.5, t1: 7.75, cam: smoothShot(6.5, 7.75, (a) => {
+    const k = smootherstep01(win(a, 6.5, 7.75));
     return { pos: lerpV(g(-882.4, -46.8, 224.6), g(-882.2, -47.9, 225.2), k) as V3, tgt: lerpV(C, up(liPos(a), 0.8), 0.4 + 0.4 * k) as V3, lens: 20 };
-  } },
+  }, { posSigmaSec: 0.08, dirSigmaSec: 0.16 }) },
   // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，切进来时西边炸开那两半旁的感测体亮着，0.2 秒后尖啸体叫，
   //   一圈冲击环、声波环往上走；远处西边是他。
   //   慢慢推近尖啸体、不往上摇：尖啸体顶一直在画面下三分之一（看片乙 11：原来往上摇到天上那两团爆炸，尖啸体压到画底）

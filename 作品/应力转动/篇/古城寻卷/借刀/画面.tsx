@@ -52,10 +52,12 @@ import type { FxLight } from '@库/特效/动态光.tsx';
 import { explosionLights } from '@库/特效/爆炸计划.ts';
 import { ExplosionFx } from '@库/特效/爆炸.tsx';
 import { Afterimage } from '@库/特效/残影.tsx';
+import { BoostShockRingFx, boostRingLights, boostRingShocks, HIGH_SPEED_AFTERIMAGE, WindConeFx, type BoostShockRingSpec } from '@库/特效/高速观感.tsx';
 import { BladeTrail, NightfallBloom, NightfallParry, liYingTrailPts, type BladePos } from '@库/特效/夜幕刀光.tsx';
 import { shakeCam } from '@库/特效/震屏.ts';
-import { bladeInHand, handMatrix } from '@库/角色/骨架.tsx';
+import { bladeInHand, handMatrix, hipMatrix } from '@库/角色/骨架.tsx';
 import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
+import { SHEATH_MOUNT, sheathConstraint } from '@库/物品/拔刀剑收刀.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
@@ -82,13 +84,14 @@ import { cellFloor, cellMid } from './地点.ts';
 import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './戏/类型.ts';
 import { BowFans, bowFanLights, bowFanShocks } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
+import { tameShakeImpacts } from './动作/镜头.ts';
 import { allCrumbs, allDamage, allDeaths, allPulses, allShrieks, allWarps, beats, chestsAt, woolAt, allLines, storyOf } from './戏/全场.ts';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { DamageNumberLayer, makePerspectiveCamera } from '@库/界面/伤害数字.tsx';
 import { JadeLeaderLine, JadeTooltip, jadeBoxHeight, jadeLineScalePerWidth, jadeScalePerWidth } from '@库/界面/Jade.tsx';
 import { sceneToThree } from '@engine/core/three换算.ts';
-import { chestUiAt } from './界面.ts';
+import { chestUiAt, showJadeHud } from './界面.ts';
 
 /** 这一段、动作秒 a 用哪一镜 */
 export const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1];
@@ -125,17 +128,56 @@ const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['po
 const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
 const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
 
-const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
-  <LiYingWithBlade mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} saya={st.saya} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true, st.handLScale)} />
-);
+type ResolvedLiYing = { st: LiYingState; sheath?: THREE.Matrix4; sheathBlade?: THREE.Matrix4 };
+const resolveLiYing = (beat: Beat, a: number): ResolvedLiYing => {
+  const raw = beat.liYing(a);
+  if (!raw.sheathing) return { st: raw };
+  const pose = { ...raw.pose };
+  const c = sheathConstraint(
+    pose,
+    a,
+    raw.sheathing,
+    (sec) => {
+      const r = beat.liYing(sec);
+      return [r.pose, r.blade.angle, r.blade.side];
+    },
+    1,
+  );
+  return {
+    st: { ...raw, pose, blade: { ...raw.blade, drawn: c.bladeOut ?? raw.blade.drawn } },
+    sheath: c.sheath,
+    sheathBlade: c.blade,
+  };
+};
+
+const LiYingFigure: React.FC<{ resolved: ResolvedLiYing; t: number; talk?: readonly SentenceCue[] }> = ({ resolved, t, talk }) => {
+  const { st, sheath, sheathBlade } = resolved;
+  return (
+    <LiYingWithBlade
+      mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth}
+      pose={st.pose}
+      bladeOn={st.blade.drawn}
+      blade={st.blade.angle}
+      bladeSide={st.blade.side}
+      saya={st.saya}
+      sheath={sheath}
+      sheathBlade={sheathBlade}
+      handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)}
+      handL={handItem(st.handL, t, st.pose, undefined, true, st.handLScale)}
+    />
+  );
+};
 // 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
 const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <LiuXinzhong pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '刘心忠', t * 24, 24) : st.pose} staffSide={st.staffSide} hurt={st.hurt} jointed />;
 const locOf = (st: { pose: { loc: readonly number[] } }) => st.pose.loc;
 // 粒子离镜头多近就不画（格，库/特效/粒子面片.tsx 的 nearFade）：这几段机位贴着打斗，碎格冒的原版 poof、爆炸烟飘到镜头前会放大成整块白底、透出黑窟窿的像素团（7-撤 撞穿拱墙那几帧）
 const PARTICLE_NEAR_FADE = [0.6, 1.6] as const;
+/** 爆山级镜头推荐的碎块占屏上限（ShotDef.debrisCap）：大碎块对角线超过画高 22% 时绕中心平滑缩没，杜绝贴镜头爆闪 */
+export const MOUNTAIN_DEBRIS_SCREEN_CAP = 0.22;
 // 残影 3 个、淡一点：正对镜头跑时 5 个叠在一起像一团雾，挡住人。叠色只叠一成：暗场里受光后的颜色近乎黑，照默认叠三成半淡青白，贴图就洗成一张平涂灰纸（12-03 看片甲）
 const GHOST = { lags: [2 / 60, 4 / 60, 7 / 60], opacity: 0.32, tintMix: 0.1 };
+const ghostOpts = (mode: boolean | 'highSpeed' | undefined) => (mode === 'highSpeed' ? HIGH_SPEED_AFTERIMAGE : GHOST);
 
 // 刀上两点（刀光的根、尖）在动作秒 x 的场景坐标，同 6-4-3 的算法（握持点 → 出鞘的刀身）；按段的戏各建一个，BladeTrail 按函数缓存
 const bladeAtCache = new WeakMap<Beat, (x: number) => BladePos>();
@@ -143,8 +185,15 @@ const bladeAtFor = (beat: Beat) => {
   const hit = bladeAtCache.get(beat);
   if (hit) return hit;
   const fn = (x: number): BladePos => {
-    const st = beat.liYing(x);
-    const m = handMatrix(st.pose, 1.875, 'R').multiply(new THREE.Matrix4().makeRotationFromQuaternion(bladeInHand(st.pose, st.blade.angle, st.blade.side)));
+    const resolved = resolveLiYing(beat, x);
+    const { st, sheath, sheathBlade } = resolved;
+    const m =
+      sheath && sheathBlade
+        ? hipMatrix(st.pose, 1.875)
+            .multiply(new THREE.Matrix4().makeTranslation(SHEATH_MOUNT[0], SHEATH_MOUNT[1], SHEATH_MOUNT[2]))
+            .multiply(sheath)
+            .multiply(sheathBlade)
+        : handMatrix(st.pose, 1.875, 'R').multiply(new THREE.Matrix4().makeRotationFromQuaternion(bladeInHand(st.pose, st.blade.angle, st.blade.side)));
     const at = (z: number): V3 => {
       const q = new THREE.Vector3(0, bladeCenterY(z), z).applyMatrix4(m);
       return [q.x, q.y, q.z];
@@ -156,19 +205,19 @@ const bladeAtFor = (beat: Beat) => {
 };
 
 const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly SentenceCue[] }> = ({ beat, a, t, talk }) => {
-  const ly = beat.liYing(a);
+  const ly = resolveLiYing(beat, a);
   const hp = beat.huangPan(a);
   const liu = beat.liuXinzhong(a);
   const warden = beat.warden?.(a);
   return (
     <>
-      {!ly.hidden && <LiYingFigure st={ly} t={t} talk={talk} />}
-      {!ly.hidden && ly.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liYing(x))} render={(x) => <LiYingFigure st={beat.liYing(x)} t={t} />} />}
-      {!ly.hidden && ly.trail?.map((w, i) => <BladeTrail key={`trail${i}`} bladeAt={bladeAtFor(beat)} startSec={w.start} endSec={w.end} sec={a} />)}
+      {!ly.st.hidden && <LiYingFigure resolved={ly} t={t} talk={talk} />}
+      {!ly.st.hidden && ly.st.afterimage && <Afterimage {...ghostOpts(ly.st.afterimage)} sec={a} position={(x) => locOf(beat.liYing(x))} render={(x) => <LiYingFigure resolved={resolveLiYing(beat, x)} t={t} />} />}
+      {!ly.st.hidden && ly.st.trail?.map((w, i) => <BladeTrail key={`trail${i}`} bladeAt={bladeAtFor(beat)} startSec={w.start} endSec={w.end} sec={a} />)}
       {!hp.hidden && <HuangPanFigure st={hp} t={t} talk={talk} />}
-      {!hp.hidden && hp.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.huangPan(x))} render={(x) => <HuangPanFigure st={beat.huangPan(x)} />} />}
+      {!hp.hidden && hp.afterimage && <Afterimage {...ghostOpts(hp.afterimage)} sec={a} position={(x) => locOf(beat.huangPan(x))} render={(x) => <HuangPanFigure st={beat.huangPan(x)} />} />}
       {!liu.hidden && <LiuFigure st={liu} t={t} talk={talk} />}
-      {!liu.hidden && liu.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
+      {!liu.hidden && liu.afterimage && <Afterimage {...ghostOpts(liu.afterimage)} sec={a} position={(x) => locOf(beat.liuXinzhong(x))} render={(x) => <LiuFigure st={beat.liuXinzhong(x)} />} />}
       {warden && !warden.hidden && (
         <group position={warden.p} rotation={[0, 0, rad(warden.yaw)]}>
           {/* 模型正面朝 −Y：绕 X 正转是头往 −Y（往前）栽。sceneLight：本体吃场景的灯（原版监守者照常受光），黑暗压暗、爆炸音爆刀光的动态光才照得到它 */}
@@ -325,7 +374,7 @@ const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: numbe
 // 画面上的字：伤害数字（汇流来世，定在世界里，30 刻）、Jade 信息框（屏幕顶边正中，引线从监守者身上连上去）。用画布同一个机位（含震屏）投
 const HudLayer: React.FC<{ beat: Beat; a: number; t: number; cam: Cam; width: number; height: number }> = ({ beat, a, t, cam, width, height }) => {
   const nums = allDamage.filter((d) => t >= d.story && t < d.story + 1.5);
-  const jade = beat.hud?.(a)?.jade;
+  const jade = showJadeHud(beat.key) ? beat.hud?.(a)?.jade : undefined;
   if (!nums.length && !(jade && jade.visibility > 0)) return null;
   const camera = makePerspectiveCamera(cam.lens, sceneToThree(cam.pos), sceneToThree(cam.tgt), width, height);
   const s = jadeScalePerWidth * width;
@@ -363,8 +412,19 @@ const boomLayersAt = (t: number, warden: WardenState | undefined) =>
     return { f, chest, shocks, tubes: cut === undefined ? [f.plan.tube] : [], impacts: cut === undefined ? f.plan.impacts : [] };
   });
 
-/** 特效照亮周围的灯：打中、爆炸、音爆、弓前风矢各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
-const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitFxAt>, booms: ReturnType<typeof boomLayersAt>, fans: readonly BowFanSpec[], shields: ReturnType<typeof shieldFxAt>, sword: SwordArtFrame, own: ScreenFx | undefined): FxLight[] => [
+/** 特效照亮周围的灯：打中、爆炸、音爆、弓前风矢、气爆推冲环各给各的，并成一份交给画布（画布固定挂 6 盏、按亮度挑，库/特效/动态光.tsx） */
+const fxLightsAt = (
+  t: number,
+  a: number,
+  beat: Beat,
+  fx: ReturnType<typeof hitFxAt>,
+  booms: ReturnType<typeof boomLayersAt>,
+  fans: readonly BowFanSpec[],
+  shields: ReturnType<typeof shieldFxAt>,
+  sword: SwordArtFrame,
+  own: ScreenFx | undefined,
+  boostRings: readonly BoostShockRingSpec[],
+): FxLight[] => [
   ...(own?.lights ?? []),
   ...sword.lights,
   ...bowFanLights(fans, t),
@@ -373,6 +433,7 @@ const fxLightsAt = (t: number, a: number, beat: Beat, fx: ReturnType<typeof hitF
   ...fx.flatMap((f) => (f.burst ? hitBurstLights(f.burst, t) : [])),
   ...fx.flatMap((f) => (f.explosion ? explosionLights(f.explosion, t) : [])),
   ...booms.flatMap((b) => sonicBoomLights(b.f.plan, t, b.chest)),
+  ...boostRingLights(boostRings, t),
 ];
 
 export const StoryPicture: React.FC<{ t: number; width: number; height: number; talk?: readonly SentenceCue[] }> = ({ t, width, height, talk = [] }) => {
@@ -389,8 +450,12 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const dark = darknessAt(t);
   const sword = swordArtFrame(allSwordArts, t);
   const own = beat.fx?.(t);
+  // 段内手配的起爆推冲环（换故事秒）+ 迫击炮火箭跳自动挂出的推冲环
+  const beatBoostRings: BoostShockRingSpec[] = (beat.boostRings ?? []).map(({ t: bt, ...rest }) => ({ ...rest, sec: storyOf(key, bt) }));
+  const hitBoostRings: BoostShockRingSpec[] = fx.flatMap((f) => (f.boostRing ? [f.boostRing] : []));
+  const allBoostRings: BoostShockRingSpec[] = [...hitBoostRings, ...beatBoostRings];
   const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
-  const cam = shakeCam(shotAt(beat, a).cam(a), t, [...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)], width / height);
+  const cam = shakeCam(shotAt(beat, a).cam(a), t, tameShakeImpacts([...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)]), width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
@@ -410,7 +475,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         growingWool={wool.growing}
         openedChests={chests.opened}
         breaks={{ plan: storyBreakPlan, sec: t }}
-        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword, own)}
+        fxLights={fxLightsAt(t, a, beat, fx, booms, fans, shields, sword, own, allBoostRings)}
         lightLevel={darkLight ? darkLight.light : 1}
         particleNearFade={PARTICLE_NEAR_FADE}
         // 碎块乘原版面明暗（复看丙 12-03：羊毛整块乘了，炸开、撞碎的碎块还是平白方片）
@@ -428,6 +493,8 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         ))}
         {beat.homingMortars?.map((v, i) => <HomingMortarFx key={`hm${i}`} paths={v.paths} sec={a} cuts={v.cuts} />)}
         {beat.knockbacks && <Knockbacks defs={beat.knockbacks} a={a} />}
+        {beat.speedDashes && beat.speedDashes.length > 0 && <WindConeFx specs={beat.speedDashes} sec={a} nearFade={PARTICLE_NEAR_FADE} />}
+        {allBoostRings.length > 0 && <BoostShockRingFx specs={allBoostRings} sec={t} nearFade={PARTICLE_NEAR_FADE} />}
         <EnvFxLayer fx={allEnvFx} sec={t} />
         {storyPressedPlan.pieces.length > 0 && <PressedBlocks plan={storyPressedPlan} sec={t} />}
         {woolBreakPlans.map((p, i) => (
@@ -445,7 +512,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         {booms.map((b, i) => (
           <SonicBoomFx key={`b${i}`} plan={b.f.plan} sec={t} chest={b.chest} />
         ))}
-        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts), ...envShocksAt(t), ...swordArtShocksAt(t)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
+        <ShockDistortion sec={t} shocks={[...fx.flatMap((f) => f.shocks), ...booms.flatMap((b) => b.shocks), ...fanShocks.shocks, ...hitBurstShocks(shieldBursts), ...envShocksAt(t), ...swordArtShocksAt(t), ...boostRingShocks(beatBoostRings)]} tubes={[...booms.flatMap((b) => b.tubes), ...fanShocks.tubes]} drawsScene={false} />
         {/* 次元斩乙的屏幕碎裂、反色在泛光、扭曲之后画；它自己在反色的那两帧，打中的反色帧让开（两次反色会抵消） */}
         <SpaceShatter shatter={sword.shatter} />
         <InvertFlash state={sword.shatter && sword.shatter.invert > 0 ? null : invertFrameAt(bursts, t)} />

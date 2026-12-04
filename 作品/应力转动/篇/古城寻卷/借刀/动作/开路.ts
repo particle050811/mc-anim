@@ -8,24 +8,39 @@ import type { BreakDef } from '../戏/类型.ts';
 
 /** 脚底从 from 匀速走到 to（场景坐标，动作秒 t0 → t1）；身子截面宽 2·radius、高 height（监守者 0.45～0.6、2.9，人 0.3～0.4、1.8） */
 export type ChargeRoute = { from: V3; to: V3; t0: number; t1: number; radius: number; height: number };
-export type ChargeLook = { seed: number; push?: V3; maxDebris?: number; /** 比前沿碰上再早碎多少秒（默认一帧 1/60，免得身子先插进墙一帧） */ leadSec?: number };
+export type ChargeLook = {
+  seed: number;
+  push?: V3;
+  maxDebris?: number;
+  /** 比前沿碰上再早碎多少秒（默认一帧 1/60，免得身子先插进墙一帧） */
+  leadSec?: number;
+  /** 'mountain' 一键升级为爆山级宽 5.5～7.5 格贯穿大洞（含锯齿边缘、成片飞石、坑沿压斜方块与金色亮线），默认 'normal' 兼容旧段 */
+  tier?: 'normal' | 'mountain';
+  /** 爆山级撞墙时的洞口半径（默认 3.0，全宽 6.0 格）与高度（默认 5.0 格） */
+  breachRadius?: number;
+  breachHeight?: number;
+};
 
 export const chargeBreaks = (route: ChargeRoute, look: ChargeLook): Extract<BreakDef, { kind: 'capsule' }> => {
   const len = dist3(route.from, route.to);
   const dir = len > 1e-6 ? norm3(sub3(route.to, route.from)) : ([0, 0, 0] as V3);
   const speed = len / Math.max(1e-6, route.t1 - route.t0);
+  const isMountain = look.tier === 'mountain';
+  const radius = isMountain ? (look.breachRadius ?? Math.max(route.radius, 3.0)) : route.radius;
+  const height = isMountain ? (look.breachHeight ?? Math.max(route.height, 5.0)) : route.height;
   const lead = len > 1e-6 ? route.radius + 0.5 + speed * (look.leadSec ?? 1 / 60) : 0;
-  // 胶囊中心在身子中心（脚底往上半个身高），截面的底正好在脚底：脚下的地板格（格心在脚底下半格）不碎
-  const lift: V3 = [0, 0, route.height / 2];
+  // 胶囊中心在身子中心（脚底往上半个高度），截面的底贴齐脚底：脚下地板格不碎
+  const lift: V3 = [0, 0, height / 2];
   return {
     t: route.t0,
     kind: 'capsule',
     from: add3(add3(route.from, lift), scale3(dir, lead)),
     to: add3(add3(route.to, lift), scale3(dir, lead)),
     t1: route.t1,
-    radius: route.radius,
-    height: route.height,
+    radius,
+    height,
     seed: look.seed,
+    ...(isMountain ? { preset: 'wallBreach' as const } : {}),
     ...(look.push ? { push: look.push } : {}),
     ...(look.maxDebris !== undefined ? { maxDebris: look.maxDebris } : {}),
   };
