@@ -16,7 +16,7 @@ import { handoffB1 } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WallCrack } from '@库/特效/环境交互计划.ts';
 import type { BlockPos, BreakDef, EnvDef, HitEvent, HitStop, PulseDef } from './类型.ts';
-import { footfalls, glide, hold, leap, sprint, styled, track, type Leg } from './起-走位.ts';
+import { burstSprint, footfalls, glide, hold, leap, sprint, styled, track, type Leg } from './起-走位.ts';
 import { craterCells, sensorPulses } from './起-振动.ts';
 import { hpOnBeam, liuEnd as liuStart } from './02-追兵落城.ts';
 
@@ -42,7 +42,10 @@ const hpLand1 = hold(plazaLand, hpLeap1.t1, hpLeap1.t1 + 0.1, 'land', yawFromTo(
 /** 广场西墙东面：撞上那一点（往西偏南 14°，正对第一根石柱；撞线在墙芯 x −745 那一列正好穿过 z 222 的格心，免得两排格都擦边留下来） */
 const wallFace = P(-742.6, -50, 221.8);
 const wallOut = P(-746.9, -50, 222.9);
-const hpPlaza = sprint([plazaLand, P(-730.0, -50, 212.6), P(-735.6, -50, 213.6), P(-739.4, -50, 216.6), P(-741.4, -50, 219.8), wallFace], hpLand1.t1, { v: 30, v1: 26, brake: 0.06 });
+const plazaPts: readonly V3[] = [plazaLand, P(-730.0, -50, 212.6), P(-735.6, -50, 213.6), P(-739.4, -50, 216.6), P(-741.4, -50, 219.8), wallFace];
+// 沿原广场路径与原总时长（精确保持 10 步步数、hpWall.t0 = 7.2869s 与第二声尖啸 23.625s 不偏移），撞西墙前叠出 91.0 m/s 爆发急加速前冲
+const hpPlazaBase = sprint(plazaPts, hpLand1.t1, { v: 30, v1: 26, brake: 0.06 });
+const hpPlaza = burstSprint(plazaPts, hpLand1.t1, hpPlazaBase.t1 - hpPlazaBase.t0, { vBase: 24.5, peakAt: 1.13, halfWidth: 0.1 });
 // 撞墙那一截匀速（开路胶囊按匀速算碎的时刻，人比胶囊快就会插进还没碎的格里）
 const hpWall = glide(wallFace, wallOut, hpPlaza.t1, 22, 'crash', 22);
 /** 出墙一跃过墙外那条低一格的沟（x −751～−747 脚底 −51），落上石柱台 */
@@ -164,7 +167,7 @@ const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius:
   { leg: hpArch, seed: 47, strength: 2.3, hold: ARCH_HOLD, radius: 0.7, breachRadius: 3.1, breachHeight: 5.4, toTrim: 1.6, v0: 18, up: 0.8 },
 ];
 /**
- * 撞墙开路：一条爆山级主开路胶囊（底抬离脚底 0.15 格，脚下那层地板绝不碎）加一条贴脚的扫腿胶囊。
+ * 撞墙开路：一条贯墙级主开路胶囊（底抬离脚底 0.15 格，脚下那层地板绝不碎）加一条贴脚的扫腿胶囊。
  * 崩碎计划的胶囊截面是椭圆、边上按格抖：脚底那一层格挨着椭圆的底，抖一下就有一成留下来，腿就插进去；
  * 扫腿胶囊的椭圆心正在脚底那层格心上（高 0.9、宽 0.9），抖多少都碎，又够不着下一层地板。
  */
@@ -200,7 +203,7 @@ export const crashVibrations: { t: number; at: V3 }[] = crashes.flatMap((c) => {
 });
 export const chaseBreaks: BreakDef[] = [
   // 落在广场砸碎一圈地砖不冒烟（脚底那格留着）。圈往西北偏：落点东边、南边那几格离感测体 (−702, −51, 219) 在 8 格内（按格算），
-  //   它连着城心东边的尖啸体 (−699, −50, 223)，碎一格（BLOCK_DESTROY）就抢在撞墙以前叫第二声；另在广场北墙脚（距感测体 > 11 格）补爆山级震裂喷石
+  //   它连着城心东边的尖啸体 (−699, −50, 223)，碎一格（BLOCK_DESTROY）就抢在撞墙以前叫第二声；另在广场北墙脚（距感测体 > 11 格）补爆墙级震裂喷石
   ...([[-1.3, 0], [0, 1.3], [-1.5, -0.8], [0.9, 1.0]] as const).map(([dx, dy], i) => ({ t: hpLeap1.t1, kind: 'sphere' as const, center: [plazaLand[0] + dx, plazaLand[1] + dy, plazaLand[2] - 0.3] as V3, radius: 0.65, seed: 26 + i, maxDebris: 3 })),
   {
     t: hpLeap1.t1,
@@ -218,7 +221,7 @@ export const chaseBreaks: BreakDef[] = [
     seed: 31,
   },
   // chargeBreaks 把整条胶囊往前挪了 radius + 0.5 + 一帧的路：路线得从撞上以前 PRE 米起，不然墙面头一层（台阶、墙皮）落在胶囊起点后面，永远不碎；
-  // 第五轮全面升级为爆山级 wallBreach 贯穿大洞（宽 5.6～6.2 × 高 4.8～5.4 格 + 洞口压斜翘块 + 连体飞石 + 金色亮线）
+  // 第五轮全面升级为贯墙级 wallBreach 贯穿大洞（宽 5.6～6.2 × 高 4.8～5.4 格 + 洞口压斜翘块 + 连体飞石 + 金色亮线）
   ...crashes.map((c) => {
     const a = c.leg.at(c.leg.t0), b0 = c.leg.at(c.leg.t1), d = dirOf(c.leg);
     const from: V3 = [a[0] - d[0] * PRE, a[1] - d[1] * PRE, a[2]];
@@ -236,7 +239,7 @@ export const chaseBreaks: BreakDef[] = [
   }),
 ];
 /**
- * 环境交互（追逐的钟，库/特效/环境交互计划.ts）：爆山级撞穿墙（碎块、大尘柱往前喷，关 2D 黑条纹改用 wallBreach 洞口压斜翘块，双层冲击扭曲）、落地（碎渣一圈、尘浪）、
+ * 环境交互（追逐的钟，库/特效/环境交互计划.ts）：贯墙级撞穿墙（碎块、大尘柱往前喷，关 2D 黑条纹改用 wallBreach 洞口压斜翘块，双层冲击扭曲）、落地（碎渣一圈、尘浪）、
  * 疾跑踩地（强者每步压一个浅坑）。撞墙中心抬至脚底 + breachHeight/2 + 0.15，确保绝不挖伤脚下地板层
  */
 export const chaseEnv: EnvDef[] = [
@@ -275,15 +278,19 @@ export const hpSteps = footfalls(hpTrack, HP_PHASE, 0, TAKEOFF_C, { burst: HP_BU
 /** 停顿（追逐的钟）：撞墙那几下 */
 export const chaseStops: HitStop[] = chaseHits.filter((h) => h.hold).map((h) => ({ t: h.t, hold: h.hold! }));
 
-// ---------- 刘心忠：超高速爆山连环火箭跳（50～65 m/s，视觉速度远超激流 III 三叉戟） ----------
-// 每一跳：杖往脚下一指、迫击炮炸在脚边（同时爆出 3 层炽金定向推冲环 + 爆山飞石 + 坑沿压斜），借气爆以 50～65 m/s 超高速腾冲；
+// ---------- 刘心忠：超高速爆坑级连环火箭跳（爆发峰速 103～119 m/s，远超原版激流 III 三叉戟 60 m/s 静止冲刺） ----------
+// 每一跳：杖往脚下一指、迫击炮炸在脚边（同时爆出 3 层炽金定向推冲环 + 爆坑飞石 + 坑沿压斜），沿同一条安全抛物线走起爆急加速爆发样条（前 0.12～0.22s 瞬时拉出 103～119 m/s 极速弹射，随后高空微顿急刹落柱）；
 // 广场上炸点贴北墙脚（z=209.5～209.8，轰开广场北墙但不侵蚀黄叛 z=212.5 跑道与感测体 8 格圈）；
-// 石柱顶三连跳精确卡进 6-破墙追击 镜「火箭跳」（c=8.81～9.94），61～62.5 m/s 贴顶平射掠过巨柱，弧顶仅 0.85m 绝不擦洞顶，且起跳后炸碎身后柱顶外沿绝不伤后续落脚；
-// 越过拱门一跳用 g=148 / T=0.68s（65 m/s 爆发高抛，弧顶 y=-36.4 居中于拱门顶 -39 与洞顶 -32 之间），最终平稳站上 handoffB1.liuXinzhong
+// 石柱顶三连跳精确卡进 6-破墙追击 镜「火箭跳」（c=8.81～9.94），104.7～118.9 m/s 贴顶平射掠过巨柱，弧顶仅 0.85m 绝不擦洞顶，且起跳后炸碎身后柱顶外沿绝不伤后续落脚；
+// 越过拱门一跳用 g=148 / T=0.68s / burst=1.82（118.1 m/s 爆发高抛，弧顶 y=-36.4 居中于拱门顶 -39 与洞顶 -32 之间），最终平稳站上 handoffB1.liuXinzhong
 type HopDef = {
   to: V3;
   T: number;
   g: number;
+  /** 起爆瞬时爆发倍率（重参数化同一抛物线，不改弧顶高度与起落时刻，把前段推升至 100～120 m/s） */
+  burst: number;
+  /** 落地收尾剩余速度比例（默认 0.26，保顺滑急刹不僵住） */
+  tail: number;
   rest: number;
   blast?: V3;
   /** 爆炸视觉威力（控光防洗白，同时通过 tier:'mountain' 产出连体飞石与压斜坑沿） */
@@ -298,23 +305,23 @@ type HopDef = {
 };
 const hops: HopDef[] = [
   // 精确保持 8 跳（03 里 3 跳、04 里 5 跳，与全场 allHits 序号及各段声音表逐位对齐不产生连锁漂移）；
-  // size/lightScale/boostIntensity 经 4K 静帧二轮收敛：在 5～8 米近景跟拍下既保留完整爆山炸坑（crater 2.3～3.6 + 成片连体飞石 + 压斜坑沿 + 3 层定向推冲环），又彻底杜绝起爆首帧过曝洗白与彩虹色散
-  // hop 0 (03)：走廊北口 → 广场东（c=5.52→5.86，在「跳广场」里爆射入画；离感测体 >8 格，crater 1.8 保安全）
-  { to: P(-711.5, -50, 211.2), T: 0.34, g: 56, rest: 0.14, size: 2.0, crater: 1.8, lightScale: 0.18, boostRadius: 4.0, boostIntensity: 0.52 },
-  // hop 1 (03)：广场东 → 广场西（c=6.00→6.46，27 米一发 60.1 m/s 超级平射贯穿广场！贴北墙脚炸开广场北墙，离黄叛跑道 2.9 格）
-  { to: P(-738.5, -50, 211.5), T: 0.46, g: 56, rest: 0.36, blast: P(-711.5, -50, 209.6), size: 2.1, crater: 2.3, lightScale: 0.16, boostRadius: 4.0, boostIntensity: 0.5 },
-  // hop 2 (03)：广场西 → 第一根石柱顶（c=6.82→7.72，在「冲」尾 6.82 轰然起爆 44.3 m/s 跃过西墙上柱 0 顶；7.72→8.83 画外蓄势，切进 04「火箭跳」首帧即爆）
-  { to: P(-757.5, -36, 223.5), T: 0.9, g: 44, rest: 1.11, blast: P(-738.5, -50, 209.8), size: 2.2, crater: 2.4, lightScale: 0.18, boostRadius: 4.2, boostIntensity: 0.52 },
-  // hop 3 (04)：柱 0 顶 → 柱 2 顶（c=8.83→9.16，61.3 m/s！轰碎柱 0 顶外沿，低平贴顶 0.8m 弧高）
-  { to: P(-777.5, -36, 223.5), T: 0.33, g: 56, rest: 0.12, size: 2.1, crater: 3.6, lightScale: 0.16, boostRadius: 4.1, boostIntensity: 0.48 },
-  // hop 4 (04)：柱 2 顶 → 柱 4 顶（c=9.28→9.62，62.5 m/s！轰碎柱 2 顶外沿，远超激流 III 三叉戟）
-  { to: P(-798.5, -36, 224.5), T: 0.34, g: 56, rest: 0.12, size: 2.1, crater: 3.6, lightScale: 0.16, boostRadius: 4.1, boostIntensity: 0.48 },
-  // hop 5 (04)：柱 4 顶 → 高台北沿（c=9.74→10.12，53.7 m/s！在「火箭跳」尾段炸塌柱 4 顶俯冲掠入高台）
-  { to: P(-803.5, -45, 208.6), T: 0.38, g: 54, rest: 0.12, size: 2.1, crater: 3.6, lightScale: 0.16, boostRadius: 4.1, boostIntensity: 0.48 },
-  // hop 6 (04)：高台北沿 → 北墙顶北沿（c=10.24→10.66，56.0 m/s！炸点偏北 z=207.8 不伤黄叛高台落点 z=211.5）
-  { to: P(-826.5, -45, 209.4), T: 0.42, g: 56, rest: 0.12, blast: P(-803.5, -45, 207.8), size: 2.2, crater: 2.3, lightScale: 0.2, boostRadius: 4.4, boostIntensity: 0.55 },
-  // hop 7 (04)：北墙顶北沿 → 越过拱门落交接点北 0.3m（c=10.78→11.46，65.0 m/s 高抛弧顶 y=-36.4 完美越拱门不撞洞顶；炸点保留原 z=209.4 保持感测体链不变，crater 1.6 保北墙通道完整）
-  { to: [handoffB1.liuXinzhong[0], handoffB1.liuXinzhong[1] + 0.3, handoffB1.liuXinzhong[2]], T: 0.68, g: 148, rest: 0.12, size: 2.2, crater: 1.6, lightScale: 0.2, boostRadius: 4.4, boostIntensity: 0.55 },
+  // size/lightScale/boostIntensity 经 4K 静帧二轮收敛：在 5～8 米近景跟拍下既保留完整爆坑级炸坑（crater 2.3～3.6 + 成片连体飞石 + 压斜坑沿 + 3 层定向推冲环），又彻底杜绝起爆首帧过曝洗白与彩虹色散
+  // hop 0 (03)：走廊北口 → 广场东（c=5.52→5.86，8m 短距离出廊爆发 61.5 m/s；离感测体 >8 格，crater 1.8 保安全）
+  { to: P(-711.5, -50, 211.2), T: 0.34, g: 56, burst: 3.1, tail: 0.2, rest: 0.14, size: 2.0, crater: 1.8, lightScale: 0.18, boostRadius: 4.0, boostIntensity: 0.52 },
+  // hop 1 (03)：广场东 → 广场西（c=6.00→6.46，27 米一发 115.4 m/s 极限平射贯穿广场！贴北墙脚炸开广场北墙，离黄叛跑道 2.9 格）
+  { to: P(-738.5, -50, 211.5), T: 0.46, g: 56, burst: 1.92, tail: 0.26, rest: 0.36, blast: P(-711.5, -50, 209.6), size: 2.1, crater: 2.3, lightScale: 0.16, boostRadius: 4.0, boostIntensity: 0.5 },
+  // hop 2 (03)：广场西 → 第一根石柱顶（c=6.82→7.72，在「冲」尾 6.82 轰然起爆 104.8 m/s 跃过西墙上柱 0 顶；7.72→8.83 画外蓄势，切进 04「火箭跳」首帧即爆）
+  { to: P(-757.5, -36, 223.5), T: 0.9, g: 44, burst: 2.42, tail: 0.24, rest: 1.11, blast: P(-738.5, -50, 209.8), size: 2.2, crater: 2.4, lightScale: 0.18, boostRadius: 4.2, boostIntensity: 0.52 },
+  // hop 3 (04)：柱 0 顶 → 柱 2 顶（c=8.83→9.16，115.3 m/s 爆发平射！轰碎柱 0 顶外沿，低平贴顶 0.8m 弧高）
+  { to: P(-777.5, -36, 223.5), T: 0.33, g: 56, burst: 1.88, tail: 0.26, rest: 0.12, size: 2.1, crater: 3.6, lightScale: 0.16, boostRadius: 4.1, boostIntensity: 0.48 },
+  // hop 4 (04)：柱 2 顶 → 柱 4 顶（c=9.28→9.62，118.9 m/s 极速弹射！轰碎柱 2 顶外沿，远超激流 III 三叉戟 60 m/s 基准）
+  { to: P(-798.5, -36, 224.5), T: 0.34, g: 56, burst: 1.9, tail: 0.26, rest: 0.12, size: 2.1, crater: 3.6, lightScale: 0.16, boostRadius: 4.1, boostIntensity: 0.48 },
+  // hop 5 (04)：柱 4 顶 → 高台北沿（c=9.74→10.12，103.6 m/s！g=148 使起跳初速微昂 +4.4 m/s、弧顶 y=-35.9，完全越过柱 4 西北檐零穿模，在「火箭跳」尾段炸塌柱 4 顶俯冲掠入高台）
+  { to: P(-803.5, -45, 208.6), T: 0.38, g: 148, burst: 2.35, tail: 0.26, rest: 0.12, size: 2.1, crater: 3.6, lightScale: 0.16, boostRadius: 4.1, boostIntensity: 0.48 },
+  // hop 6 (04)：高台北沿 → 北墙顶北沿（c=10.24→10.66，112.1 m/s！炸点偏北 z=207.8 不伤黄叛高台落点 z=211.5）
+  { to: P(-826.5, -45, 209.4), T: 0.42, g: 56, burst: 2.0, tail: 0.26, rest: 0.12, blast: P(-803.5, -45, 207.8), size: 2.2, crater: 2.3, lightScale: 0.2, boostRadius: 4.4, boostIntensity: 0.55 },
+  // hop 7 (04)：北墙顶北沿 → 越过拱门落交接点北 0.3m（c=10.78→11.46，118.1 m/s 高抛弧顶 y=-36.4 完美越拱门不撞洞顶；炸点保留原 z=209.4 保持感测体链不变，crater 1.6 保北墙通道完整）
+  { to: [handoffB1.liuXinzhong[0], handoffB1.liuXinzhong[1] + 0.3, handoffB1.liuXinzhong[2]], T: 0.68, g: 148, burst: 1.82, tail: 0.26, rest: 0.12, size: 2.2, crater: 1.6, lightScale: 0.2, boostRadius: 4.4, boostIntensity: 0.55 },
 ];
 /** 交接点离墙顶南沿的女墙 (−855, −45, 213) 只有 0.15 米：侧身对着女墙，肩宽就插进去；脸朝南（场子）往西偏 20°，身子前后薄的那一面贴着女墙，头再转过去看李樱 */
 const faceArena = nearAngle(yawFromTo(handoffB1.liuXinzhong, handoffB1.liYing), yawToward(-Math.sin((20 * Math.PI) / 180), -Math.cos((20 * Math.PI) / 180)));
@@ -340,7 +347,7 @@ const liuHops: LiuHopInfo[] = [];
   let t = LIU_FIRST, from = liuStart;
   for (let i = 0; i < hops.length; i++) {
     const h = hops[i]!;
-    const l = styled(leap(from, h.to, t, { T: h.T, g: h.g }), 'rocket');
+    const l = styled(leap(from, h.to, t, { T: h.T, g: h.g, burst: h.burst, tail: h.tail }), 'rocket');
     liuLegs.push(l);
     const pNext = l.at(Math.min(l.t1, t + 0.03));
     const dv: V3 = [pNext[0] - from[0], pNext[1] - from[1], pNext[2] - from[2]];
@@ -376,7 +383,7 @@ export const liuTrack = track([...liuLegs, liuStep, hold(liuEnd, liuStep.t1, 99,
 export const liuTimes = { first: LIU_FIRST, hops: liuHops, walkEnd: liuStep.t1 };
 /** 火箭跳那一下炸的炮（追逐的钟）：起跳那一刻炸在他脚边（at 炸点，feet 他站的地方） */
 export const liuBlasts = liuHops.map((h) => ({ t: h.t, at: h.blast, feet: h.from, seed: h.seed, hop: h }));
-/** 构造一段内的超高速火箭跳爆山迫击炮 HitEvent（视觉全量由 look 驱动 tier:'mountain' + 3 层定向推冲环 + 控光防洗白；strength 1.5 匹配爆山火箭跳炮轰力度） */
+/** 构造一段内的超高速火箭跳爆坑级迫击炮 HitEvent（视觉全量由 look 驱动 tier:'mountain' + 3 层定向推冲环 + 控光防洗白；strength 1.5 匹配爆坑火箭跳炮轰力度） */
 export const liuRocketHits = (offset: number, from: number, to: number): HitEvent[] =>
   liuHops
     .filter((h) => h.t >= from && h.t < to)

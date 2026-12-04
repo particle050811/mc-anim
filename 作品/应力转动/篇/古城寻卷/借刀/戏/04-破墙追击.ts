@@ -168,22 +168,22 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   homingMortars: [{ paths: mortarPaths }],
   shots: [
-    // 撞柱：爆山级撞穿第一根石柱；debrisCap 0.22 防贴镜头巨石闪白
+    // 撞柱：贯墙级撞穿第一根石柱；debrisCap 0.22 防贴镜头巨石闪白
     { name: '撞柱', t0: shot.slam[0], t1: shot.slam[1], debrisCap: 0.22, cam: whipShot(shot.slam[0], T.pillars[0]! + 0.08, G4(-751.2, -48.7, 225.6), lerpV(chest(hpAt(shot.slam[0]), 1.0), G4(-755.6, -48.9, 224.5), 0.25) as V3, G4(-755.6, -48.9, 224.5), 20) },
-    // 撞穿：第一根石柱西面爆山贯穿大洞喷涌砖石，迎面撞进第二根；debrisCap 0.22 防飞砖占屏
+    // 撞穿：第一根石柱西面贯墙级贯穿大洞喷涌砖石，迎面撞进第二根；debrisCap 0.22 防飞砖占屏
     { name: '撞穿', t0: shot.burst[0], t1: shot.burst[1], debrisCap: 0.22, cam: whipShot(shot.burst[0], shot.burst[1], G4(-763.8, -48.6, 226.6), G4(-759.6, -48.9, 224.6), lerpV(G4(-759.6, -48.9, 224.6), chest(hpAt(shot.burst[1]), 1.0), 0.78) as V3, 18) },
     // 第二声（续）：尖啸体硬保护完好无损，3.6x 声波环一圈圈往上冒
     { name: '第二声', t0: shot.shriek[0], t1: shot.shriek[1], cam: dollyShot(shot.shriek[0], shot.shriek[1], { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.4, 222.5), lens: 20 }, { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.0, 222.5), lens: 20 }) },
-    // 火箭跳：贴石柱顶南侧 8 米（z=231.5）侧拍刘心忠 61～62.5 m/s 三连爆山超高速火箭跳（3 层炽金推冲环 + 炽金破风锥 + 炸塌柱顶）；退远 2m 避免起爆贴脸过曝，debrisCap 0.22 防飞石爆闪
+    // 火箭跳：贴石柱顶南侧 8 米（z=231.5）侧拍刘心忠 104.7～118.9 m/s 三连爆坑级超高速火箭跳（3 层炽金推冲环 + 炽金破风锥 + 炸塌柱顶）；退远 2m 避免起爆贴脸过曝，收紧跟拍平滑确保 115+ m/s 爆发不出画，debrisCap 0.22 防飞石爆闪
     { name: '火箭跳', t0: shot.rocket[0], t1: shot.rocket[1], debrisCap: 0.22, cam: smoothShot(shot.rocket[0], shot.rocket[1], (a) => {
       const l = liuAtP(a);
-      return { pos: [l[0] + 2.4, G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
-    }, { posSigmaSec: 0.15, posZSigmaSec: 0, dirSigmaSec: 0.15 }) },
-    // 高台：第五根石柱西面爆山炸开冲出，一跃上高台
+      return { pos: [l[0] + 1.4, G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
+    }, { posSigmaSec: 0.11, posZSigmaSec: 0, dirSigmaSec: 0.11 }) },
+    // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台
     { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.4, 2.0], 20, [-1.0, -0.4, -1.5]) },
     // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门
     { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.6, 4.2], 20, [-1.2, 0, 0]) },
-    // 拱门：整座深色橡木拱门爆山级贯穿炸飞朝镜头喷涌；debrisCap 0.22 防大碎块遮屏
+    // 拱门：整座深色橡木拱门贯墙级贯穿炸飞朝镜头喷涌；debrisCap 0.22 防大碎块遮屏
     { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], debrisCap: 0.22, cam: smoothShot(shot.arch[0], shot.arch[1], (a) => {
       const k = smootherstep01(win(a, T.arch + 0.15, shot.arch[1]));
       return { pos: G4(-844.0, -42.8, 209.9), tgt: lerpV(G4(-838.2, -43.6, 211.6), chest(hpAt(a), 1.0), k) as V3, lens: 20 };
@@ -210,7 +210,7 @@ export const beat: Beat = {
   stops: holds.map((h) => ({ t: A(h.t), hold: h.hold })),
   hits: [
     ...chaseHits.filter((h) => h.t >= A3END).map(({ hold: _h, ...h }) => ({ ...h, t: A(h.t) })),
-    // 刘心忠柱顶与北墙超高速连环火箭跳爆山迫击炮（3 层炽金推冲环 + 炸塌柱顶外沿 + 控光 0.44～0.46 杜绝洗白爆闪）
+    // 刘心忠柱顶与北墙超高速连环火箭跳爆坑级迫击炮（3 层炽金推冲环 + 炸塌柱顶外沿 + 近景压光杜绝洗白爆闪）
     ...liuRocketHits(A3END, A3END, 99),
     // 接：人物动作：飞踢起跳那一蹬
     { t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, kind: 'land', strength: 1.4, dir: [0, 0, -1] },
@@ -222,7 +222,7 @@ export const beat: Beat = {
     // 右脚扫碎的那一格女墙（半径小到只碎这一格，底下那层墙沿不带走）
     { t: A(hpTimes.takeoff + KICK_T), kind: 'sphere', center: cellMid(parapet), radius: 0.45, push: diveDir, seed: 50, maxDebris: 3 },
   ],
-  // 超高速观感：刘心忠 61～65 m/s 柱顶与北墙炽金火箭跳破风锥/3D流线 + 黄叛高台/豁口/北墙顶飞扑破风锥与起跳推冲环
+  // 超高速观感：刘心忠 104.7～118.9 m/s 柱顶与北墙炽金火箭跳破风锥/3D流线 + 黄叛高台/豁口/北墙顶飞扑破风锥与起跳推冲环
   speedDashes: [
     ...liuTimes.hops
       .filter((h) => h.land > A3END)
@@ -232,7 +232,7 @@ export const beat: Beat = {
         posAt: (a: number) => chest(liuAtP(a), 1.0),
         style: 'rocket' as const,
         minSpeed: 16,
-        fullSpeed: 52,
+        fullSpeed: 98,
         cone: { radius: 1.75, length: 5.8, lead: 0.95, rings: 3, opacity: 1.02 },
         streaks: { count: 44, radiusRange: [1.0, 4.2] as const, length: 1.25, width: 0.024, alpha: 1.02 },
         ribbon: { lengthSec: 0.16, width: 0.46, opacity: 0.98 },
