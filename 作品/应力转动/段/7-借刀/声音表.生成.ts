@@ -34,23 +34,17 @@ const soundTable: SoundTable = {
       "loudness": -28.6,
       "sha": "d1871587c1fb"
     },
-    "音效/block.deepslate_bricks.break.3": {
-      "duration": 0.65325,
-      "peakDb": -8.7,
-      "loudness": -30.8,
-      "sha": "52af0e1e797c"
-    },
     "音效/block.deepslate_bricks.break.4": {
       "duration": 0.833354,
       "peakDb": -3.7,
       "loudness": -28.2,
       "sha": "5a99e2647b58"
     },
-    "音效/block.deepslate_bricks.break.5": {
-      "duration": 0.673417,
-      "peakDb": -8.1,
-      "loudness": -30.1,
-      "sha": "54f3895a46a5"
+    "音效/block.deepslate_bricks.break.6": {
+      "duration": 0.552125,
+      "peakDb": -3.2,
+      "loudness": -30.3,
+      "sha": "54fbeabc94cf"
     },
     "音效/block.deepslate_bricks.step.1": {
       "duration": 1.002,
@@ -184,17 +178,11 @@ const soundTable: SoundTable = {
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
-    "音效/efn.whoosh_heavy_3": {
-      "duration": 0.8,
-      "peakDb": -7.9,
-      "loudness": -26,
-      "sha": "c280a0b86fdb"
-    },
-    "音效/efn.whoosh_heavy_4": {
+    "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
     },
     "音效/efn.yamato_in": {
       "duration": 0.424521,
@@ -309,6 +297,18 @@ const soundTable: SoundTable = {
       "peakDb": 2.7,
       "loudness": -11.3,
       "sha": "9e60e547474f"
+    },
+    "音效/item.armor.equip_generic.2": {
+      "duration": 0.215333,
+      "peakDb": -7.8,
+      "loudness": -70,
+      "sha": "3f1fda9cf4a1"
+    },
+    "音效/item.elytra.flying": {
+      "duration": 10.220333,
+      "peakDb": -12.3,
+      "loudness": -24.9,
+      "sha": "0f51f0fd6647"
     },
     "音效/item.trident.hit.1": {
       "duration": 0.489833,

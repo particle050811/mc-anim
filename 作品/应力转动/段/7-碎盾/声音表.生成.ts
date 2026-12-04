@@ -370,23 +370,35 @@ const soundTable: SoundTable = {
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
+    "音效/efn.whoosh_heavy_1": {
+      "duration": 1.22,
+      "peakDb": -8.8,
+      "loudness": -23.3,
+      "sha": "95a84facdccc"
+    },
     "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
       "peakDb": -7.8,
       "loudness": -23.8,
       "sha": "1207a2cc64fa"
     },
-    "音效/efn.whoosh_heavy_3": {
+    "音效/efn.whoosh_light_1": {
       "duration": 0.8,
-      "peakDb": -7.9,
-      "loudness": -26,
-      "sha": "c280a0b86fdb"
+      "peakDb": -8.7,
+      "loudness": -26.3,
+      "sha": "59556b7733a6"
     },
-    "音效/efn.whoosh_heavy_4": {
-      "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
+    "音效/efn.whoosh_light_2": {
+      "duration": 0.97,
+      "peakDb": -9,
+      "loudness": -24.9,
+      "sha": "04d7931e3efd"
+    },
+    "音效/efn.whoosh_light_4": {
+      "duration": 0.8,
+      "peakDb": -11.1,
+      "loudness": -25.5,
+      "sha": "54c16b85d6eb"
     },
     "音效/efn.yamato_in": {
       "duration": 0.424521,
@@ -441,12 +453,6 @@ const soundTable: SoundTable = {
       "peakDb": -11.5,
       "loudness": -25.5,
       "sha": "0c5191a18513"
-    },
-    "音效/entity.lightning_bolt.thunder.1": {
-      "duration": 7,
-      "peakDb": 0.4,
-      "loudness": -17.5,
-      "sha": "a361a1586e1c"
     },
     "音效/entity.lightning_bolt.thunder.2": {
       "duration": 7.25,
@@ -574,12 +580,6 @@ const soundTable: SoundTable = {
       "loudness": -24.9,
       "sha": "f568609506ab"
     },
-    "音效/entity.zombie.attack_iron_door.1": {
-      "duration": 0.75,
-      "peakDb": 3.1,
-      "loudness": -11.8,
-      "sha": "58bf0e05478b"
-    },
     "音效/entity.zombie.attack_iron_door.3": {
       "duration": 0.75,
       "peakDb": 3.5,
@@ -634,11 +634,17 @@ const soundTable: SoundTable = {
       "loudness": -13.7,
       "sha": "3790c5c2efaa"
     },
-    "音效/item.elytra.flying": {
-      "duration": 10.220333,
-      "peakDb": -12.3,
-      "loudness": -24.9,
-      "sha": "0f51f0fd6647"
+    "音效/item.armor.equip_generic.2": {
+      "duration": 0.215333,
+      "peakDb": -7.8,
+      "loudness": -70,
+      "sha": "3f1fda9cf4a1"
+    },
+    "音效/item.armor.equip_generic.3": {
+      "duration": 0.198667,
+      "peakDb": -10.2,
+      "loudness": -70,
+      "sha": "90485f3c3a5d"
     },
     "音效/item.shield.break": {
       "duration": 0.388209,

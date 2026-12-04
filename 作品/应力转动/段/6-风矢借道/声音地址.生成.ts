@@ -66,9 +66,10 @@ import sound60 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound61 from "asset:音效/epicfight.entity.hit.clash";
 import sound62 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
 import sound63 from "asset:音效/epicfight.sfx.slam_light";
-import sound64 from "asset:音效/item.elytra.flying";
-import sound65 from "asset:音效/item.trident.hit.3";
-import sound66 from "asset:音效/item.trident.throw.1";
+import sound64 from "asset:音效/epicfight.skill.rocket_jump";
+import sound65 from "asset:音效/item.elytra.flying";
+import sound66 from "asset:音效/item.trident.hit.3";
+import sound67 from "asset:音效/item.trident.throw.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -136,9 +137,10 @@ const soundUrl: SoundUrl = {
     "音效/epicfight.entity.hit.clash": sound61,
     "音效/epicfight.entity.weapon.whoosh_sharp": sound62,
     "音效/epicfight.sfx.slam_light": sound63,
-    "音效/item.elytra.flying": sound64,
-    "音效/item.trident.hit.3": sound65,
-    "音效/item.trident.throw.1": sound66,
+    "音效/epicfight.skill.rocket_jump": sound64,
+    "音效/item.elytra.flying": sound65,
+    "音效/item.trident.hit.3": sound66,
+    "音效/item.trident.throw.1": sound67,
   },
   表: soundTable,
 };
