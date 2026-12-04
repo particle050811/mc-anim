@@ -5,16 +5,33 @@
 // - 井里：碾碎的那层在滚筒四周崩开，往外、往下飞，比他慢，所以跟拍镜头里碎块从锤头四周往上翻、掠过镜头；碰到井壁就贴着走；
 // - 洞顶：最下面那层碎开的深板岩跟着他掉进古城，落在古城地面上；
 // 砸到古城地面的震波在 ../6-3-6/震地.tsx（方块真挪走，跟着古城画，竖井.tsx 的 `AncientCity`）。
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { type V3 } from '@engine/model/parts.tsx';
+import { selfLight } from '@engine/light/光照配比.ts';
+import { blockAtlas, blockAtlasGlsl } from '@engine/voxel/真实方块图集.ts';
 import { pitSurfaceZAt, blockMaterial, blockPngs } from './竖井.tsx';
 import { SLAB_Y, fillCells, maceBottomSpeed, type FillCell } from './填块.tsx';
+import { SHAFT_MATERIAL_STATE, USE_ROUGH_SHAFT, type ShaftMaterialKind } from '../../../地点/边城/布局/竖井几何.ts';
+import { cubeTexIdsForState } from './粗糙竖井.tsx';
 import { mulberry32 } from '@engine/core/数学.ts';
 
 type TexName = keyof typeof blockPngs;
 // 轴、壁：井里的碎块碰到井壁就停在井壁上（离井轴 壁 米），水平方向不再往外走，竖直方向照常（贴着井壁往下滑）
-type DebrisPiece = { tex: TexName; t0: number; p0: V3; v0: V3; size: number; axis: V3; spin: number; floor: number; life: number; shaftAxis?: [number, number]; wallDist?: number };
+type DebrisPiece = {
+  tex: TexName;
+  material?: ShaftMaterialKind;
+  t0: number;
+  p0: V3;
+  v0: V3;
+  size: number;
+  axis: V3;
+  spin: number;
+  floor: number;
+  life: number;
+  shaftAxis?: [number, number];
+  wallDist?: number;
+};
 
 const gravity = 9.81;
 // 一块碎块在时刻 w 的位置和转动（落到 floor 以后停住）
@@ -72,8 +89,8 @@ const build = (fx: FxParams): DebrisPiece[] => {
   {
     const rand = mulberry32(631);
     const pool = cells.filter((c) => c.y >= SLAB_Y - 9 && !isShaftColumn(c) && Math.hypot(c.dx, c.dy) <= 7); // 坑口以内（坑口离井心 3.7～7.2 格），不含坑外的裂纹
-    for (let k = 0; k < 50; k++) {
-      const cell = pool[Math.floor(rand() * pool.length)];
+    for (let k = 0; k < 50 && pool.length > 0; k++) {
+      const cell = pool[Math.floor(rand() * pool.length)]!;
       const px = cx + cell.dx + (rand() - 0.5) * 0.6;
       const py = cy + cell.dy + (rand() - 0.5) * 0.6;
       const azimuth = Math.atan2(py - cy, px - cx) + (rand() - 0.5) * 0.6;
@@ -85,7 +102,7 @@ const build = (fx: FxParams): DebrisPiece[] => {
       const tl = (up + Math.sqrt(Math.max(0, up * up + 2 * gravity * (z0 - fx.groundZ)))) / gravity;
       const landSurfaceZ = pitSurfaceZAt(px + Math.cos(azimuth) * out_ * tl - cx, py + Math.sin(azimuth) * out_ * tl - cy);
       out.push({
-        tex: texOf(cell), t0: cell.breakSec, p0: [px, py, z0], v0: [Math.cos(azimuth) * out_, Math.sin(azimuth) * out_, up], size,
+        tex: texOf(cell), material: cell.material, t0: cell.breakSec, p0: [px, py, z0], v0: [Math.cos(azimuth) * out_, Math.sin(azimuth) * out_, up], size,
         axis: unit(rand), spin: 6 + rand() * 14, floor: (landSurfaceZ ?? fx.ancientCityFloorZ) + size / 2, life: 30,
       });
     }
@@ -102,7 +119,7 @@ const build = (fx: FxParams): DebrisPiece[] => {
     for (const cell of cells) if ((cell.y < SLAB_Y - 9 || isShaftColumn(cell)) && Math.hypot(cell.dx, cell.dy) >= 1.2) (layers.get(cell.y) ?? layers.set(cell.y, []).get(cell.y)!).push(cell);
     for (const [, list] of [...layers.entries()].sort((x, y) => y[0] - x[0])) {
       for (let k = 0; k < 2; k++) {
-        const cell = list[Math.floor(rand() * list.length)];
+        const cell = list[Math.floor(rand() * list.length)]!;
         if (!Number.isFinite(cell.breakSec)) continue;
         const px = cx + cell.dx + (rand() - 0.5) * 0.6;
         const py = cy + cell.dy + (rand() - 0.5) * 0.6;
@@ -113,7 +130,7 @@ const build = (fx: FxParams): DebrisPiece[] => {
         const vr = 2 + rand() * 4;
         const vz = -maceBottomSpeed(cell.breakSec) * (0.3 + rand() * 0.4);
         out.push({
-          tex: texOf(cell), t0: cell.breakSec, p0: [px, py, cell.topZ - 0.25], v0: [ux * vr, uy * vr, vz],
+          tex: texOf(cell), material: cell.material, t0: cell.breakSec, p0: [px, py, cell.topZ - 0.25], v0: [ux * vr, uy * vr, vz],
           size, axis: unit(rand), spin: 8 + rand() * 16, floor: -1e9, life: 0.35, shaftAxis: [cx, cy], wallDist: Math.max(ρ, 2.12 - size * 0.6),
         });
       }
@@ -126,14 +143,14 @@ const build = (fx: FxParams): DebrisPiece[] => {
     const filled = new Set(cells.map((c) => `${c.dx},${c.dy},${c.y}`));
     const pool = cells.filter((c) => c.y <= 0 && !filled.has(`${c.dx},${c.dy},${c.y - 1}`) && Number.isFinite(c.breakSec));
     for (let k = 0; k < 28 && pool.length; k++) {
-      const cell = pool[Math.floor(rand() * pool.length)];
+      const cell = pool[Math.floor(rand() * pool.length)]!;
       const px = cx + cell.dx + (rand() - 0.5) * 0.6;
       const py = cy + cell.dy + (rand() - 0.5) * 0.6;
       const azimuth = Math.atan2(py - cy, px - cx) + (rand() - 0.5) * 0.8;
       const vr = 3 + rand() * 6;
       const size = 0.25 + rand() * 0.35;
       out.push({
-        tex: texOf(cell), t0: cell.breakSec, p0: [px, py, (cell.bottomZ + cell.topZ) / 2],
+        tex: texOf(cell), material: cell.material, t0: cell.breakSec, p0: [px, py, (cell.bottomZ + cell.topZ) / 2],
         v0: [Math.cos(azimuth) * vr, Math.sin(azimuth) * vr, -maceBottomSpeed(cell.breakSec) * (0.8 + rand() * 0.4)], size, axis: unit(rand), spin: 4 + rand() * 10,
         floor: fx.ancientCityFloorZ + size / 2, life: 30,
       });
@@ -142,9 +159,83 @@ const build = (fx: FxParams): DebrisPiece[] => {
   return out;
 };
 
+let atlasDebrisMatCache: THREE.MeshStandardMaterial | null = null;
+const getAtlasDebrisMaterial = (): THREE.MeshStandardMaterial => {
+  if (atlasDebrisMatCache) return atlasDebrisMatCache;
+  const atlas = blockAtlas();
+  const cell = atlas.cell;
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, emissive: '#ffffff' });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uBlockAtlas = { value: atlas.original };
+    sh.uniforms.selfLight = selfLight;
+    sh.vertexShader =
+      'attribute float iTexId;\nvarying vec2 vDUv;\nvarying float vDTex;\n' +
+      sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvDUv = uv; vDTex = iTexId;');
+    sh.fragmentShader =
+      `uniform sampler2D uBlockAtlas;\nuniform float selfLight;\nvarying vec2 vDUv;\nvarying float vDTex;\n${blockAtlasGlsl()}\n` +
+      sh.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          [
+            '{',
+            `\tvec2 tc = vDUv * ${cell}.0;`,
+            `\tfloat lod = clamp(log2(max(max(length(dFdx(tc)), length(dFdy(tc))), 1e-6)), 0.0, ${Math.log2(cell)}.0);`,
+            '\tvec4 texel = textureLod(uBlockAtlas, atlasUv(vDTex, clamp(vDUv, 0.0, 0.99999)), lod);',
+            '\tif (texel.a < 0.5) discard;',
+            '\tdiffuseColor.rgb *= texel.rgb;',
+            '}',
+          ].join('\n'),
+        )
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * selfLight;');
+  };
+  mat.customProgramCacheKey = () => 'rough-shaft-debris-atlas';
+  atlasDebrisMatCache = mat;
+  return mat;
+};
+
+const RoughBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = ({ all, w: physSec }) => {
+  const built = useMemo(() => {
+    if (all.length === 0) return null;
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const texIds = new Float32Array(all.length);
+    all.forEach((p, i) => {
+      const matKind = p.material ?? 'stone';
+      const ids = cubeTexIdsForState(SHAFT_MATERIAL_STATE[matKind]);
+      // 石半砖碎块用顶面平滑石头，其余用侧面贴图（同旧版 texOf 约定）
+      texIds[i] = matKind === 'smooth_stone_slab' ? ids[4] : ids[0];
+    });
+    geo.setAttribute('iTexId', new THREE.InstancedBufferAttribute(texIds, 1));
+    const mesh = new THREE.InstancedMesh(geo, getAtlasDebrisMaterial(), all.length);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    return { mesh, geo };
+  }, [all]);
+
+  useEffect(() => () => built?.geo.dispose(), [built]);
+
+  if (!built) return null;
+  const dummy = new THREE.Object3D();
+  const matArr = built.mesh.instanceMatrix.array as Float32Array;
+  // 按原始下标写入，确保与 per-instance iTexId 一一对应不串贴图
+  for (let i = 0; i < all.length; i++) {
+    const piece = all[i]!;
+    const placed = state(piece, physSec);
+    if (!placed) {
+      matArr.fill(0, i * 16, i * 16 + 16);
+      continue;
+    }
+    dummy.position.set(...placed.p);
+    dummy.quaternion.copy(placed.q);
+    dummy.scale.setScalar(piece.size);
+    dummy.updateMatrix();
+    built.mesh.setMatrixAt(i, dummy.matrix);
+  }
+  built.mesh.instanceMatrix.needsUpdate = true;
+  return <primitive object={built.mesh} />;
+};
+
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-export const BlockDebris: React.FC<{ P: FxParams; w: number }> = ({ P: fx, w: physSec }) => {
-  const all = useMemo(() => build(fx), [fx]);
+const LegacyBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = ({ all, w: physSec }) => {
   const meshes = useMemo(() => {
     const byTex = new Map<TexName, DebrisPiece[]>();
     for (const piece of all) {
@@ -179,4 +270,9 @@ export const BlockDebris: React.FC<{ P: FxParams; w: number }> = ({ P: fx, w: ph
       ))}
     </group>
   );
+};
+
+export const BlockDebris: React.FC<{ P: FxParams; w: number }> = ({ P: fx, w: physSec }) => {
+  const all = useMemo(() => build(fx), [fx]);
+  return USE_ROUGH_SHAFT ? <RoughBlockDebris all={all} w={physSec} /> : <LegacyBlockDebris all={all} w={physSec} />;
 };
