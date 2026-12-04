@@ -477,7 +477,8 @@ export const roughShaftPressedImpact = (
   sec: impactSec,
   at: shaftSceneAt,
   radius: ROUGH_SHAFT_SPEC.rimTiltRadiusMax,
-  crackRadius: ROUGH_SHAFT_SPEC.rimTiltRadiusMax + 0.9,
+  // 收紧至 rimTiltRadiusMax - 0.15（仍满足 crackRadius + 0.5 >= radius + 0.35 不丢任何压斜砖，同时彻底杜绝外圈 |x|=7/|y|=7 整排平街面重复盖章黑色小「Y」裂纹）
+  crackRadius: ROUGH_SHAFT_SPEC.rimTiltRadiusMax - 0.15,
   strength: 2.1,
   clusterMode: 'slab',
   clusterSizeRange: [2, 5],
@@ -488,7 +489,7 @@ export const roughShaftPressedImpact = (
   reliefScale: 1.05,
   // 主世界明亮浅灰石砖上裂纹克制分档 [1, 5]，清晰见原版 16×16 像素凿裂纹又绝不把浅灰石砖糊成黑麻点
   crackStageRange: [1, 5],
-  // 竖井中心 r <= 2.25 是 141m 深空洞，不用受压方块自带的近心 wedge，改由 plan.rimWedges 沿真实实心塌口沿铺设
+  // 3D OBB SAT 防穿模连块地壳与锯齿台阶已具足立体层次，不再额外插半埋碎块防穿模
   wedgeCount: 0,
   excludeCells: opts?.excludeCells,
   extraSurfaceCracks: opts?.extraSurfaceCracks,
@@ -505,13 +506,14 @@ const DIR6: readonly [number, number, number][] = [
   [0, 0, -1],
 ];
 
-/** 在塌口下方 dz = -2 .. -3 的真实土石断面上，自动探测实心壁→空洞法向安插实体串联断裂铜管与扭曲金属桁架 */
+/** 在塌口下方 dz = -2 .. -3 的真实土石断面上，沿正交主轴探测实心壁→空洞法向安插无缝串联断裂铜管与工字钢桁架 */
 const buildBrokenConduits = (
   isSolid: (dx: number, dy: number, dz: number) => boolean,
   seed: number,
 ): BrokenConduitSpec[] => {
   const out: BrokenConduitSpec[] = [];
-  // 仅使用 Create 完整 6/16 面实体模型（铜管节、铜机壳、金属桁架X/Z、传动杆），避免 2 面开口薄片 铜管X/Y/Z
+  // 全部采用正交主轴方向（dirX/dirY 仅取 ±1/0）与完整 6/16 面实体模型，彻底消除斜向桁架空气断缝；
+  // 铜管在 dz = -2、金属桁架错层在 dz = -3，形成「上蒸汽铜管 + 下工业承重桁架」真实地下管廊断面。
   const candidates: {
     dirX: number;
     dirY: number;
@@ -523,15 +525,16 @@ const buildBrokenConduits = (
     { dirX: -1, dirY: 0, dz: -2, kind: 'pipe', axis: 'x' }, // 西断面主蒸汽铜管
     { dirX: 0, dirY: -1, dz: -2, kind: 'pipe', axis: 'y' }, // 南断面南北大街地下主铜管
     { dirX: 0, dirY: 1, dz: -3, kind: 'pipe', axis: 'y' }, // 北断面地下主铜管（深 3m）
-    { dirX: 1, dirY: -1, dz: -3, kind: 'girder', axis: 'x' }, // 东南断面扭曲工业铁桁架
-    { dirX: -1, dirY: 1, dz: -3, kind: 'girder', axis: 'y' }, // 西北断面扭曲工业铁桁架
-    { dirX: -1, dirY: -1, dz: -2, kind: 'shaft', axis: 'x' }, // 西南断面断裂地下传动杆
+    { dirX: 1, dirY: 0, dz: -3, kind: 'girder', axis: 'x' }, // 东断面下层正交工业铁桁架（与铜管错层）
+    { dirX: 0, dirY: -1, dz: -3, kind: 'girder', axis: 'y' }, // 南断面下层正交工业铁桁架（与铜管错层）
+    { dirX: -1, dirY: 0, dz: -3, kind: 'girder', axis: 'x' }, // 西断面下层正交工业铁桁架（与铜管错层）
+    { dirX: 0, dirY: 1, dz: -2, kind: 'shaft', axis: 'y' }, // 北断面上层断裂地下传动杆
   ];
 
   const used = new Set<string>();
   for (let idx = 0; idx < candidates.length; idx++) {
     const c = candidates[idx]!;
-    // 从井心沿 (dirX, dirY) 往外找第一个空洞→实心壁的地下土石断面格
+    // 从井心沿正交方向 (dirX, dirY) 往外找第一个空洞→实心壁的地下土石断面格
     let wallDx = 0;
     let wallDy = 0;
     let found = false;
@@ -548,91 +551,91 @@ const buildBrokenConduits = (
       }
     }
     if (!found || c.dz > -2) continue;
-    // 沿水平向井心方向单位向量（保证多节管件紧密咬合从实心壁内连续探出，绝不悬空断节）
-    const invLen = 1 / Math.hypot(c.dirX, c.dirY);
-    const inX = -c.dirX * invLen;
-    const inY = -c.dirY * invLen;
+    // 正交向井心方向单位向量（保证相邻两节严格沿模型主轴紧密重叠咬合，零空气断缝）
+    const inX = -c.dirX;
+    const inY = -c.dirY;
     const k = `${wallDx},${wallDy},${c.dz}`;
     if (used.has(k)) continue;
     used.add(k);
 
     const n = hash3(wallDx, wallDy, c.dz, seed + 503 + idx * 17);
-    const droop = 0.2 + Math.abs(n) * 0.22; // 末端下弯 11°～24°
-    const bendRx = c.axis === 'y' ? (c.dirY > 0 ? -droop : droop) : n * 0.1;
-    const bendRy = c.axis === 'x' ? (c.dirX > 0 ? droop : -droop) : n * 0.1;
+    const droop = 0.16 + Math.abs(n) * 0.14; // 末端顺砸击方向向下弯曲 9°～17°
+    // 右手系（Z 朝上）精确下弯符号：+X 探出取 +ry，-X 探出取 -ry，+Y 探出取 -rx，-Y 探出取 +rx
+    const bendRx = c.axis === 'y' ? (inY > 0 ? -droop : droop) : 0;
+    const bendRy = c.axis === 'x' ? (inX > 0 ? droop : -droop) : 0;
     const revealTopZ = 11 + c.dz;
 
     if (c.kind === 'pipe') {
-      // 第 0 节：半埋进土石壁面内的铜管穿墙法兰基座（紧贴壁面无空隙）
+      // 第 0 节：穿墙铜机壳法兰正交嵌实进土石壁面（比之前多嵌 0.08 格且不倾斜，彻底消除顶部薄缝）
       out.push({
-        dx: wallDx + inX * 0.18,
-        dy: wallDy + inY * 0.18,
+        dx: wallDx + inX * 0.1,
+        dy: wallDy + inY * 0.1,
         dz: c.dz,
         part: '铜机壳',
-        rx: bendRx * 0.2,
-        ry: bendRy * 0.2,
+        rx: 0,
+        ry: 0,
         rz: 0,
-        scale: 0.78,
+        scale: 0.82,
         revealTopZ,
       });
-      // 第 1 节：紧咬法兰伸出断面的完整 6 面铜管节
+      // 第 1 节：后端深咬入法兰内的完整 6 面铜管节
       out.push({
-        dx: wallDx + inX * 0.66,
-        dy: wallDy + inY * 0.66,
-        dz: c.dz - 0.06,
+        dx: wallDx + inX * 0.62,
+        dy: wallDy + inY * 0.62,
+        dz: c.dz - 0.04,
         part: '铜管节',
-        rx: bendRx * 0.7,
-        ry: bendRy * 0.7,
+        rx: bendRx * 0.6,
+        ry: bendRy * 0.6,
         rz: 0,
         scale: 0.94,
         revealTopZ,
       });
-      // 第 2 节：紧接第 1 节向下砸弯折断的铜管末端
+      // 第 2 节：紧咬第 1 节向下折断的铜管末端
       out.push({
-        dx: wallDx + inX * 1.12,
-        dy: wallDy + inY * 1.12,
-        dz: c.dz - 0.22,
+        dx: wallDx + inX * 1.06,
+        dy: wallDy + inY * 1.06,
+        dz: c.dz - 0.16,
         part: '铜管节',
-        rx: bendRx * 1.35,
-        ry: bendRy * 1.35,
-        rz: n * 0.14,
+        rx: bendRx * 1.25,
+        ry: bendRy * 1.25,
+        rz: 0,
         scale: 0.86,
         revealTopZ,
       });
     } else if (c.kind === 'girder') {
-      // 完整 16 面水平工业工字钢桁架：从实心壁内连续挑出并下压弯曲
+      // 完整 16 面水平工业工字钢桁架：严格沿自身主轴正交挑出，步距 0.78 格重叠咬合 17cm，零悬浮断缝
       const part: MechPartName = c.axis === 'x' ? '金属桁架X' : '金属桁架Z';
       out.push({
-        dx: wallDx + inX * 0.22,
-        dy: wallDy + inY * 0.22,
+        dx: wallDx + inX * 0.14,
+        dy: wallDy + inY * 0.14,
         dz: c.dz,
         part,
-        rx: bendRx * 0.35,
-        ry: bendRy * 0.35,
+        rx: bendRx * 0.25,
+        ry: bendRy * 0.25,
         rz: 0,
         scale: 0.96,
         revealTopZ,
       });
       out.push({
-        dx: wallDx + inX * 0.96,
-        dy: wallDy + inY * 0.96,
-        dz: c.dz - 0.18,
+        dx: wallDx + inX * 0.92,
+        dy: wallDy + inY * 0.92,
+        dz: c.dz - 0.1,
         part,
-        rx: bendRx * 1.15,
-        ry: bendRy * 1.15,
-        rz: n * 0.15,
-        scale: 0.92,
+        rx: bendRx * 0.9,
+        ry: bendRy * 0.9,
+        rz: 0,
+        scale: 0.94,
         revealTopZ,
       });
     } else {
-      // 断裂露头的地下应力传动轴
+      // 正交嵌出断面的断裂地下应力传动轴
       out.push({
-        dx: wallDx + inX * 0.45,
-        dy: wallDy + inY * 0.45,
-        dz: c.dz - 0.05,
+        dx: wallDx + inX * 0.42,
+        dy: wallDy + inY * 0.42,
+        dz: c.dz - 0.04,
         part: '传动杆',
-        rx: bendRx * 0.8,
-        ry: bendRy * 0.8,
+        rx: bendRx * 0.7,
+        ry: bendRy * 0.7,
         rz: c.axis === 'y' ? Math.PI / 2 : 0,
         scale: 1,
         revealTopZ,
@@ -810,14 +813,13 @@ export const buildRoughShaftPlan = (seed = 20261204): RoughShaftPlan => {
         rimGridEntries.push({ dx, dy, layer: 0, state: rimStreetBlockState(dx, dy, r, seed) });
       }
 
-      // 角色平地立足格与震起石台格：排除翻翘（不绊腿），仅在贴近坑沿的平地格叠加克制的原版挖掘裂纹
+      // 角色平地立足格与震起石台格：排除翻翘（不绊腿），仅在紧挨翻翘石砖的约 25% 稀疏散点叠极轻裂纹（stage 1..2），保持平街面通透不盖章
       if (FLAT_CLEAR_SET.has(k) || HEAVED_SET.has(k)) {
         rimExcludedCells.push([dx, dy]);
-        if (FLAT_CLEAR_SET.has(k) && r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax + 0.6) {
+        if (FLAT_CLEAR_SET.has(k) && r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax - 0.1) {
           const n = hash2(dx, dy, seed + 613);
-          if (n > -0.15) {
-            const stage = clamp(Math.round(2.5 - (r - 5.5) * 0.6 + n), 1, 3);
-            rimExtraCracks.push({ dx, dy, stage });
+          if (n > 0.5) {
+            rimExtraCracks.push({ dx, dy, stage: n > 0.78 ? 2 : 1 });
           }
         }
       } else if (hasSurface && r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax + 0.35) {
@@ -839,44 +841,7 @@ export const buildRoughShaftPlan = (seed = 20261204): RoughShaftPlan => {
           delaySec: r / 56,
         });
       }
-
-      // 沿真实塌口实心沿（避开全部角色立足格）生成半埋斜插的崩裂石块碎屑，增强锯齿层次
-      if (
-        !FLAT_CLEAR_SET.has(k) &&
-        !HEAVED_SET.has(k) &&
-        !STRIPPED_SET.has(k) &&
-        !WEST_STEP_SET.has(k) &&
-        r >= 4.2 &&
-        r <= ROUGH_SHAFT_SPEC.rimTiltRadiusMax + 0.4
-      ) {
-        const relH = depthGrid[dx + hw]![dy + hw]!;
-        if (typeof relH === 'number' && relH >= -1.6) {
-          const wn = hash2(dx, dy, seed + 757);
-          if (wn > 0.72) {
-            const wn2 = hash2(dx, dy, seed + 769);
-            const wn3 = hash2(dx, dy, seed + 787);
-            const sz = 0.28 + (wn2 * 0.5 + 0.5) * 0.24;
-            const invR = r > 1e-4 ? 1 / r : 1;
-            const ux = dx * invR;
-            const uy = dy * invR;
-            const tilt = (0.45 + Math.abs(wn2) * 0.45) * 0.5;
-            const sT = Math.sin(tilt);
-            rimWedges.push({
-              pos: [
-                dx + wn2 * 0.26,
-                dy + wn3 * 0.26,
-                ROUGH_SHAFT_SPEC.groundTopZ + relH + sz * 0.14,
-              ],
-              size: [sz, sz * (0.82 + Math.abs(wn3) * 0.35), sz * (0.68 + Math.abs(wn2) * 0.3)],
-              quat: [uy * sT, -ux * sT, wn3 * 0.22, Math.cos(tilt)],
-              state: rimStreetBlockState(dx, dy, r, seed + 19),
-              crackStage: clamp(Math.round(3.5 + wn2 * 1.5), 2, 5),
-              crackRot: Math.abs(Math.floor((wn3 + 1) * 8)) & 3,
-              delaySec: r / 56,
-            });
-          }
-        }
-      }
+      // 不再往压斜石砖缝隙额外塞入 rimWedges 半埋碎块：3D OBB SAT 防穿模连块地壳与锯齿塌口台阶已有充足层次，清零后零穿模
     }
   }
 

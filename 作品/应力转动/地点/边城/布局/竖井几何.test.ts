@@ -85,13 +85,30 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
       expect(rim.part).not.toContain('机壳');
     }
 
-    // 断裂铜管/金属桁架全部严格位于地下断面 dz <= -1，且都在竖井 10m 净空内
-    expect(plan.brokenConduits.length).toBeGreaterThanOrEqual(8);
+    // 断裂铜管/金属桁架全部严格位于地下断面 dz <= -1，且都在竖井 10m 净空内；金属桁架成对沿正交主轴紧密相接无断缝
+    expect(plan.brokenConduits.length).toBeGreaterThanOrEqual(10);
     for (const c of plan.brokenConduits) {
       expect(c.dz).toBeLessThanOrEqual(-1);
       expect(c.dz).toBeGreaterThanOrEqual(-4);
       expect(Math.hypot(c.dx, c.dy)).toBeLessThan(TOWN_REDLINES.shaftClearRadius);
     }
+    const girders = plan.brokenConduits.filter((c) => c.part === '金属桁架X' || c.part === '金属桁架Z');
+    expect(girders.length).toBeGreaterThanOrEqual(4);
+    expect(girders.length % 2).toBe(0);
+    for (let i = 0; i < girders.length; i += 2) {
+      const a = girders[i]!;
+      const b = girders[i + 1]!;
+      // 正交连续校验：只沿自身主轴步进 0.78 格（另轴差 0），杜绝斜向悬浮断缝
+      if (a.part === '金属桁架X') {
+        expect(Math.abs(a.dy - b.dy)).toBeLessThan(1e-6);
+        expect(Math.abs(a.dx - b.dx)).toBeLessThanOrEqual(0.85);
+      } else {
+        expect(Math.abs(a.dx - b.dx)).toBeLessThan(1e-6);
+        expect(Math.abs(a.dy - b.dy)).toBeLessThanOrEqual(0.85);
+      }
+    }
+    // 3D OBB 零穿模二轮精修：彻底清零 rimWedges 半埋碎块，杜绝斜插穿模进压斜石砖
+    expect(plan.rimWedges).toHaveLength(0);
   });
 
   it('既有 9 名卫兵与 2 名追兵全部 13 个立足点精确承托零悬空，填块与井壁互斥覆盖全 144 层', () => {
@@ -171,7 +188,7 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
       }
     }
 
-    // 卫兵平地立足格绝不被压斜翻起穿腿
+    // 卫兵平地立足格绝不被压斜翻起穿腿，外圈平街面裂纹收敛为稀疏极轻散点不盖章
     const excludedSet = new Set(plan.rimExcludedCells.map(([dx, dy]) => `${dx},${dy}`));
     for (const p of pressed.pieces) {
       if (p.isWedge) continue;
@@ -179,6 +196,7 @@ describe('边城粗糙不平整塌陷竖井（B4）', () => {
       const dy = -p.game[2];
       expect(excludedSet.has(`${dx},${dy}`)).toBe(false);
     }
-    expect(pressed.surfaceCracks.length).toBeGreaterThan(20);
+    expect(pressed.surfaceCracks.length).toBeGreaterThan(0);
+    expect(pressed.surfaceCracks.length).toBeLessThanOrEqual(25);
   });
 });
