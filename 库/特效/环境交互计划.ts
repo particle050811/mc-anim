@@ -93,10 +93,11 @@ export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater
 };
 
 export type Footstep = { sec: number; at: V3; dir: V3 };
-/** 疾跑踩地：每步往后踢一小撮碎渣和尘（dir 是跑的方向）；strong（强者）每步再压一个带细裂纹的浅坑 */
-export const footstepsFx = (o: { steps: readonly Footstep[]; strong?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+/** 疾跑踩地：每步往后踢一小撮碎渣和尘（dir 是跑的方向）；strong（强者）每步再压一个带细裂纹的浅坑；cracks 为 false 时不出 2D 黑条纹脚印贴花 */
+export const footstepsFx = (o: { steps: readonly Footstep[]; strong?: boolean; cracks?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
   const seed = o.seed ?? 1;
   const strong = o.strong ?? false;
+  const showCracks = o.cracks ?? true;
   const color = o.dustColor ?? dustColors.deepslate;
   const fx = emptyEnvFx();
   o.steps.forEach((st, i) => {
@@ -107,7 +108,7 @@ export const footstepsFx = (o: { steps: readonly Footstep[]; strong?: boolean; d
     fx.puffs.push(...dustJet({ sec: st.sec, at: add(st.at, up, 0.12), dir: [back[0], back[1], 0.5], speed: strong ? 4 : 2.6, count: strong ? 7 : 3, cone: 0.7, size: strong ? 0.5 : 0.32, life: strong ? 1.4 : 1.0, alpha: 0.55, color, floor: st.at[2], seed: k + 1 }));
     if (strong) {
       // 强者每步一个浅坑：坑口一圈细裂纹、压暗，坑边贴地冒一小撮尘
-      fx.cracks.push(crackDecal({ sec: st.sec, at: st.at, normal: up, radius: 1.15, inner: 0.15, branches: 7, width: 0.06, growSpeed: 30, dent: { radius: 0.75, alpha: 0.45 }, seed: k + 2, clip: o.clip }));
+      if (showCracks) fx.cracks.push(crackDecal({ sec: st.sec, at: st.at, normal: up, radius: 1.15, inner: 0.15, branches: 7, width: 0.06, growSpeed: 30, dent: { radius: 0.75, alpha: 0.45 }, seed: k + 2, clip: o.clip }));
       fx.puffs.push(...dustRing({ sec: st.sec, at: st.at, radius: 1.0, height: 0.22, count: 6, color, floor: st.at[2], seed: k + 3 }));
     }
   });
