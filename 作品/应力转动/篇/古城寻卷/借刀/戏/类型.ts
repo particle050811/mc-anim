@@ -110,6 +110,8 @@ export type HitEvent = {
     embers?: number;
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     ring?: { radius?: number; rim?: number };
+    /** 走 planHitBurst 的那几种：扭曲整组（折射、色散、径向模糊、亮边）的强度倍数，默认 1。主体正从打中点冲出来的那一下给小一点，别整个罩在透镜里 */
+    shock?: number;
   };
 };
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */

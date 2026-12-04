@@ -8,7 +8,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps } from '@库/角色/疾跑.ts';
 import { onGround } from '@库/角色/着地.ts';
-import { READY, wardenChain, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
+import { READY, sumLayers, wardenChain, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { wardenSprint } from '@库/生物/监守者疾冲.ts';
 import { wardenBounds, type WardenPlacement } from '@库/生物/监守者骨架.ts';
 import { wardenRoar, wardenSniff, wardenTurn } from '@库/生物/监守者招式.ts';
@@ -24,7 +24,7 @@ import * as b13 from './13-假死.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, leapTakeoffs, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
-import { screenTime } from './类型.ts';
+import { actionTime, screenTime } from './类型.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, PulseDef, ScreenFx, WardenState } from './类型.ts';
 
@@ -61,23 +61,29 @@ const roarA = 1.95;
 const wGoA = roarA + 1.6;
 /** 刘心忠往西凑到黄叛身边那几步 */
 const LIU_STEP = [0.42, 0.88] as const;
-/** 吼挪晚了 0.7 秒，后面整段跟着往后挪（段长 7 → 7.7） */
+/** 吼挪晚了 0.7 秒，后面整段跟着往后挪 */
 const LATE = wGoA - 2.85;
-const SEC = Math.round((7 + LATE) * 60) / 60;
 /** 剪到竖井底 */
 const cutA = 4.0 + LATE;
 const castA = cutA + 0.14;
 const blastA = cutA + 0.42;
-/** 它冲进井底刹住、仰头吼（吼的那一下在段尾前） */
+/** 它冲进井底刹住、仰头吼 */
 const wInA = cutA + 1.0;
 const wRoarA = cutA + 1.2;
+/** 段尾停在井底那一吼仰着脸冲镜头、触须肋骨张开的那一刻（原版吼叫第 1.38 秒，往前弓之前；静帧看过 1.3～1.5 秒，1.4 秒起头往下转、露出头顶）：
+ *  三看丁，原来再吼 0.35 秒，它往前弓、从画下沿出去，全章最后一帧只剩半个头顶。段长 7.7 → 7.35（吼声在段尾被切，配声归 声音.ts） */
+const ROAR_END = 1.38;
+const SEC = Math.round((wRoarA + ROAR_END + 4 / 60) * 60) / 60;
 /** 「井」切「俯吼」：它冲进来、刹住前 0.05 秒 */
 const SHOT_LOOKDOWN = wInA - 0.05;
 // 镜头：嗅 → 走（墙头拽、喊、转身起跑）→ 跑（跟着两人沿墙顶飞跑、跃过砖垛）→ 吼（它在沟头仰身吼）→ 追（拔腿前 0.1 秒切进来）
+/** 「拽」切「走」：「走！」喊出来、他往东一带以后 */
+const SHOT_YANK = goA + 0.25;
 const SHOT_RUN = 2.0;
 const SHOT_ROAR = roarA + 0.95;
 const CHASE_A = wGoA - 0.1;
 const stops: HitStop[] = [{ t: blastA, hold: f(4) }];
+if (Math.abs(SEC - stops.reduce((s, x) => s + x.hold, 0) - (wRoarA + ROAR_END)) > 1 / 120) throw new Error('7-撤：段尾没落在 wRoarA + ROAR_END（改了顿帧就改 SEC 的算法）');
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 export const times = { sniffA, goA, roarA, cutA, blastA, endA };
 
@@ -182,7 +188,8 @@ const archOutA = whenEastOf(sprint, archEast[0] - 1.2);
 /** 「追」切「破墙」：它在拱墙里走到一半（撞上、钻出东面的正中间） */
 const BREAK_OUT_SHOT = (archTouchA + archOutA) / 2;
 const archEastA = whenEastOf(sprint, archEast[0]);
-const fieldMove = wardenChain([turn, sniff, roar, sprint]);
+// 吼转疾冲那一下淡 0.2 秒（三看丁：原来照默认 0.1 秒，两臂 3 帧里从举过头顶甩到身侧、身子拧半圈，6619 那帧胳膊横戳出去）
+const fieldMove = wardenChain([wardenChain([turn, sniff, roar]), sprint], 0.2);
 // 竖井底：原版跑的动画冲进来刹住（x −708.4 那条线两边有坑，疾冲的脚会踩进去），刹住就仰头冲着井口吼
 const shaftTrack = moveTrack([lineMove(shaftIn0, shaftBrake, wInA - 0.42, wInA - 0.02, 'linear'), lineMove(shaftBrake, shaftStop, wInA - 0.02, wInA + 0.3, 'out')]);
 const faceSouth = yawToward(shaftIn0, shaftStop);
@@ -202,10 +209,19 @@ const shaftRun: WardenMove = {
 const shaftRoar = wardenRoar({ from: { p: shaftStop, entityYaw: faceSouth }, startSec: wRoarA, gain: 1.5 });
 const shaftMove = wardenChain([shaftRun, shaftRoar]);
 const wTrack = { at: (a: number) => ground((a < cutA ? fieldMove : shaftMove).at(a).p) };
+// 沟头那一吼（原版 × 1.4：第 1.24 秒身子后仰 35°、头再往后仰 45.5°，脸冲天）：后仰那一下头往回扳 45°，脸冲北边墙头上的两个人（斜上 35°），
+//   「仰吼」那一镜低机位看得见脸（不扳时头整个藏在胸口后头）；1.6 秒往前吼时原版头已经平了，扳的这一截收掉
+const fieldRoarHeadFix = (τ: number) => 45 * smoothstep01((τ - 0.9) / 0.25) * (1 - smoothstep01((τ - 1.35) / 0.2));
+// 竖井底仰头冲着井口吼（井在头顶上，「俯吼」的镜头在它南边上空、俯 71°）：刹住就抬头 40°；原版吼叫第 0.8 秒起身子、头一起往后仰，抬的这 40° 跟着收掉
+//   （不收，第 1.24 秒头往后仰过了头顶、脸冲北边去了）。肋骨、触须从第 0.95 秒起就张开（原版第 1.3 秒才张）：段尾停在 1.45 秒，张开要在画里
+const shaftRoarOpen = (a: number) => smoothstep01(win(a, wRoarA + 0.95, wRoarA + 1.25));
 export const wardenAt = (a: number): WardenState => {
-  const fr: WardenMoveFrame = a < cutA ? fieldMove.at(a) : shaftMove.at(a);
-  // 竖井底仰头冲着井口吼（井在头顶上）
-  const look = a >= cutA ? -40 * smoothstep01(win(a, wInA + 0.1, wRoarA + 0.3)) : 0;
+  const fr0: WardenMoveFrame = a < cutA ? fieldMove.at(a) : shaftMove.at(a);
+  const look = a >= cutA ? -40 * smoothstep01(win(a, wInA + 0.1, wRoarA + 0.3)) * (1 - smoothstep01(win(a, wRoarA + 0.8, wRoarA + 1.2))) : fieldRoarHeadFix(a - roarA);
+  const open = a >= wRoarA ? shaftRoarOpen(a) : 0;
+  // wardenRoar 自己从第 1.3 秒起张（0.2 秒张满），这里只补它还没张到的那一截
+  const extra = Math.max(0, open - smoothstep01((a - wRoarA - 1.3) / 0.2));
+  const fr: WardenMoveFrame = open > 0 ? { ...fr0, props: { ...fr0.props, tendril: Math.max(fr0.props.tendril ?? 0, open), layer: sumLayers(fr0.props.layer, { right_ribcage: { rot: [0, 30 * extra, 0] }, left_ribcage: { rot: [0, -30 * extra, 0] }, right_tendril: { rot: [0, 10 * extra, 34 * extra] }, left_tendril: { rot: [0, -10 * extra, -34 * extra] } }) } } : fr0;
   const props = { ...fr.props, headPitch: (fr.props.headPitch ?? 0) + look };
   return { ...wardenStateOf({ ...fr, props }, { heartbeatTicks: 10, hidden: a >= cutA && a < wInA - 0.42 }), sec: storyAt(key, a) };
 };
@@ -350,7 +366,16 @@ const roarLight = (t: number): FxLight[] => {
   const k = smoothstep01((t - (s0 - 0.1)) / 0.2) * (1 - smoothstep01((t - (s1 - 0.25)) / 0.25));
   return [{ at: add3(up(W, 2.4), [0.4, 1.3, -0.3]), color: '#7fe9ff', intensity: 3.2 * k, distance: 4, decay: 1.6 }];
 };
-const fx = (t: number): ScreenFx => ({ puffs: b13.trenchSmoke.filter((p) => t >= p.sec - 1e-6 && t < p.sec + p.life), lights: roarLight(t) });
+/** 「俯吼」它脸上方补一盏冷光，跟着它走（三看丁：暗青的脸贴在暗青幽匿地上，平均亮度 28，望远才看得出脸纹）：
+ *  挂在它头顶上方 1.5 格、往镜头那边（南）偏 0.6 格，照它仰起来冲镜头的脸；离地 4 格多，地上照到的比脸暗得多 */
+const shaftFaceLight = (t: number): FxLight[] => {
+  const s0 = storyAt(key, screenTime(wInA - 0.1, stops));
+  if (t < s0) return [];
+  const a = actionTime(t - storyAt(key, 0), stops);
+  const k = smoothstep01((t - s0) / 0.3);
+  return [{ at: add3(up(wTrack.at(a), 4.1), [0, -0.6, 0]), color: '#7fe9ff', intensity: 5 * k, distance: 6, decay: 1.6 }];
+};
+const fx = (t: number): ScreenFx => ({ puffs: b13.trenchSmoke.filter((p) => t >= p.sec - 1e-6 && t < p.sec + p.life), lights: [...roarLight(t), ...shaftFaceLight(t)] });
 const wHead = up(W, 2.7);
 const eyes = up(topMid, 1.4);
 const runMid = (a: number) => lerpV(hpRun.at(a), liuRun.at(a), 0.5) as V3;
@@ -374,19 +399,26 @@ export const beat: Beat = {
     // 嗅：它西南边贴地往上看：它直起身子，头慢慢转向墙头，朝两个人那边嗅；墙头两个人在画面上方僵着
     //   （它在 7-假死 走到沟头上，往南 2.4 格就是巷子南边那排房子的北墙，镜头贴着墙根）
     { name: '嗅', t0: 0, t1: grabA - 0.06, cam: dollyShot(0, grabA, { pos: add3(W, [-1.4, -2.4, 0.5]), tgt: lerpV(wHead, eyes, 0.42) as V3, lens: 18 }, { pos: add3(W, [-1.3, -2.3, 0.5]), tgt: lerpV(wHead, eyes, 0.5) as V3, lens: 19 }) },
-    // 走：拱墙墙头上空、两人东南边高过走道 1 格往西看：画右上墙头刘心忠凑过去一把攥住黄叛「走！」，两人转身往东（画右）冲；画左下它在沟头上直起身子嗅。
+    // 拽：两人西南 3.6 格、比走道面高 0.8 格（巷子上空）往东北看：两人的脸都冲着镜头（黄叛朝南偏西看沟，刘心忠朝西偏南），
+    //   刘心忠一把揪住黄叛的左肩「走！」，往东一带（三看丁：「走」那一镜两人只占一成画高，拽读不出）
+    { name: '拽', t0: grabA - 0.06, t1: SHOT_YANK, cam: dollyShot(grabA - 0.06, SHOT_YANK, { pos: G4(-926.75, -44.2, 217.05), tgt: G4(-924.2, -43.8, 214.5), lens: 24 }, { pos: G4(-926.55, -44.2, 216.85), tgt: G4(-924.1, -43.8, 214.5), lens: 25 }) },
+    // 走：拱墙墙头上空、两人东南边高过走道 1 格往西看：画右上墙头两人转身往东（画右）冲；画左下它在沟头上直起身子嗅。
     //   镜头跟着两人往右摇一点
-    { name: '走', t0: grabA - 0.06, t1: SHOT_RUN, cam: (a) => {
+    { name: '走', t0: SHOT_YANK, t1: SHOT_RUN, cam: (a) => {
       const follow = 0.5 * smoothstep01(win(a, liuRunA, liuRunA + 0.3));
       const people = lerpV(up(lerpV(hpTop, liuGrab, 0.5) as V3, 1.1), up(runMid(a), 1.1), follow) as V3;
       return { pos: G4(-915.5, -44.0, 218.8), tgt: lerpV(people, up(W, 0.6), 0.32) as V3, lens: 18 };
     } },
     // 跑：跟着两人飞（三轮问题单：机位跟着人走）：走道南边半空、比走道高一人、落后一格往东跟，两人沿墙顶疾跑、跃过感测体（残影这一镜不出：贴着镜头糊成灰雾）
     { name: '跑', t0: SHOT_RUN, t1: SHOT_ROAR, cam: trackShot((a) => runMid(a), [-1.2, -4.2, 0.9], [4.5, 0.6, 1.0], 20, 0.05) },
-    // 仰吼：它北边（墙那边）贴地往上看：它在沟头仰起身、肋骨张开冲墙头吼，脸冲着镜头，胸口和脸给它自己的冷光照着
-    { name: '仰吼', t0: SHOT_ROAR, t1: CHASE_A, cam: dollyShot(SHOT_ROAR, CHASE_A, { pos: add3(W, [0.9, 3.0, 0.45]), tgt: up(W, 2.5), lens: 20 }, { pos: add3(W, [0.95, 3.1, 0.42]), tgt: up(W, 2.65), lens: 21 }) },
-    // 追：它西南边侧跟（离地 2.6 格，镜头一直在巷子里：再往南是那排房子，墙挡在镜头跟前）：它吼完往前冲，压肩撞上拱墙西面；北墙走道上两个人在它前上方跑
-    //   （复看丁：横距 2.6 时它甩起来的胳膊单帧贴到镜头上，挪到 3.2）
+    // 仰吼：它东北边（它脸冲北边墙头，镜头在它右前方）低机位往上看：它在沟头仰起身、肋骨张开冲墙头吼，胸口和脸给它自己的冷光照着。
+    //   三看丁：原来在它正北 3.1 格、离地 0.45，一条胳膊横在镜头前占四成画面、头和脸都挡住了。拉到 5.5 格、抬到离地 1.3：
+    //   正前方低机位看后仰的它，头整个藏在胸口后头（静帧试过），挪到右前方 50°，头、张开的胸口和两臂同框（头往回扳见 fieldRoarHeadFix）
+    { name: '仰吼', t0: SHOT_ROAR, t1: CHASE_A, cam: dollyShot(SHOT_ROAR, CHASE_A, { pos: add3(W, [4.21, 3.54, 1.3]), tgt: up(W, 2.3), lens: 24 }, { pos: add3(W, [4.3, 3.6, 1.25]), tgt: up(W, 2.45), lens: 25 }) },
+    // 追：它西南边侧跟（离地 2.6 格，镜头一直在巷子里：再往南是那排房子，墙挡在镜头跟前）：它吼完往前冲，压肩撞上拱墙西面
+    //   （复看丁：横距 2.6 时它甩起来的胳膊单帧贴到镜头上，挪到 3.2）。
+    //   两个人这时在它前头 50～60 米的北墙走道上，在画右上角里，可监守者在场一直有黑暗效果（黑暗.ts），雾收到 48 格以内，他们整个在黑雾里看不见；
+    //   两人逃的那一路「跑」那一镜交代过了
     { name: '追', t0: CHASE_A, t1: BREAK_OUT_SHOT, cam: trackShot((a) => wTrack.at(a), [-2.0, -3.2, 2.6], [4.5, 2.0, 1.8], 18, 0.06) },
     // 破墙：拱墙东面外的场子里、出口东南边 5 米：拱墙东面朝镜头炸开，它从碎块里钻出来、从镜头左边冲过去（跟拍的镜头穿着破口走，碎块全糊在镜头前）
     { name: '破墙', t0: BREAK_OUT_SHOT, t1: cutA, cam: (a) => {
@@ -400,8 +432,8 @@ export const beat: Beat = {
     } },
     // 俯吼：从两人往上飞的半空往下反打（复看丁：收尾看不到脸和井口）：它从画面上方（北边）冲进来，刹在镜头底下，仰起脸冲镜头吼，两臂张开、肋骨张开。
     //   机位在它刹住的地方往南 2.7 格、离地 10.5 格（高过它头顶 7.6 格，俯 71°；炸点在镜头身后底下，烟和飘着的发光点都在画外），慢慢往下压。
-    //   冲进来刹住那 0.4 秒看见的是它头顶和两肩；仰头、举手、后仰那 1.2 秒脸冲着镜头；往前吼那一下（末 0.4 秒）它整个往前弓、两臂冲镜头张开，
-    //   脸转到下面去了（俯 47° 也一样，还多拍进北边地上一块白羊毛）。
+    //   冲进来刹住那 0.4 秒看见的是它头顶和两肩；仰头、举手、后仰那 1.2 秒脸冲着镜头，脸上方挂一盏冷光（shaftFaceLight）。
+    //   段尾停在后仰到头、肋骨张开、还没往前弓的那一刻（ROAR_END）：再往后它整个往前弓、从画下沿出去，脸转到下面去了（俯 47° 也一样）。
     //   原来这里是井底东南墙根往上看的「吼」：离炸点 3.3 格，炸完飘着的发光点离镜头一两格，画左四成暖色大光球（复看丁），往北转 12° 也躲不开，删掉
     { name: '俯吼', t0: SHOT_LOOKDOWN, t1: 99, cam: dollyShot(SHOT_LOOKDOWN, SEC, { pos: G4(-708.2, -39.5, 237.0), tgt: G4(-708.4, -47.4, 234.3), lens: 35 }, { pos: G4(-708.25, -40.6, 236.7), tgt: G4(-708.4, -47.2, 234.3), lens: 37 }) },
   ],
