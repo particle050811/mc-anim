@@ -86,7 +86,7 @@ import { BlockCrumbs } from '@库/特效/方块碎屑.tsx';
 import { DamageNumberLayer, makePerspectiveCamera } from '@库/界面/伤害数字.tsx';
 import { JadeLeaderLine, JadeTooltip, jadeBoxHeight, jadeLineScalePerWidth, jadeScalePerWidth } from '@库/界面/Jade.tsx';
 import { sceneToThree } from '@engine/core/three换算.ts';
-import { chestUiAt } from './界面.ts';
+import { chestUiAt, showJadeHud } from './界面.ts';
 
 /** 这一段、动作秒 a 用哪一镜 */
 export const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1];
@@ -323,7 +323,7 @@ const ChestUiLayer: React.FC<{ t: number; cam: Cam; width: number; height: numbe
 // 画面上的字：伤害数字（汇流来世，定在世界里，30 刻）、Jade 信息框（屏幕顶边正中，引线从监守者身上连上去）。用画布同一个机位（含震屏）投
 const HudLayer: React.FC<{ beat: Beat; a: number; t: number; cam: Cam; width: number; height: number }> = ({ beat, a, t, cam, width, height }) => {
   const nums = allDamage.filter((d) => t >= d.story && t < d.story + 1.5);
-  const jade = beat.hud?.(a)?.jade;
+  const jade = showJadeHud(beat.key) ? beat.hud?.(a)?.jade : undefined;
   if (!nums.length && !(jade && jade.visibility > 0)) return null;
   const camera = makePerspectiveCamera(cam.lens, sceneToThree(cam.pos), sceneToThree(cam.tgt), width, height);
   const s = jadeScalePerWidth * width;
