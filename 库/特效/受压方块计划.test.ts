@@ -35,6 +35,145 @@ const rotateUp = ([x, y, z, w]: readonly [number, number, number, number]): [num
 const dist3 = (a: readonly [number, number, number], b: readonly [number, number, number]) =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+type TestObb = {
+  c: [number, number, number];
+  axes: [[number, number, number], [number, number, number], [number, number, number]];
+  half: [number, number, number];
+};
+
+const rotV3 = (
+  [qx, qy, qz, qw]: readonly [number, number, number, number],
+  [vx, vy, vz]: readonly [number, number, number],
+): [number, number, number] => {
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  return [
+    vx + qw * tx + (qy * tz - qz * ty),
+    vy + qw * ty + (qz * tx - qx * tz),
+    vz + qw * tz + (qx * ty - qy * tx),
+  ];
+};
+
+const obbFromPiece = (p: PressedBlockPiece): TestObb => ({
+  c: [p.finalPos[0], p.finalPos[1], p.finalPos[2]],
+  axes: [rotV3(p.finalQuat, [1, 0, 0]), rotV3(p.finalQuat, [0, 1, 0]), rotV3(p.finalQuat, [0, 0, 1])],
+  half: [p.size[0] * 0.5, p.size[1] * 0.5, p.size[2] * 0.5],
+});
+
+const aabbObb = (c: [number, number, number]): TestObb => ({
+  c,
+  axes: [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  half: [0.5, 0.5, 0.5],
+});
+
+/** 独立 15 轴 3D OBB SAT 穿透深度测量（无穿透返回 0） */
+const satPenetrationDepth = (a: TestObb, b: TestObb): number => {
+  const dx = a.c[0] - b.c[0];
+  const dy = a.c[1] - b.c[1];
+  const dz = a.c[2] - b.c[2];
+  const axes: [number, number, number][] = [...a.axes, ...b.axes];
+  for (const u of a.axes) {
+    for (const v of b.axes) {
+      axes.push([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
+    }
+  }
+  let minOv = Infinity;
+  for (const [lx0, ly0, lz0] of axes) {
+    const len = Math.hypot(lx0, ly0, lz0);
+    if (len < 1e-6) continue;
+    const lx = lx0 / len;
+    const ly = ly0 / len;
+    const lz = lz0 / len;
+    const rA =
+      Math.abs(lx * a.axes[0][0] + ly * a.axes[0][1] + lz * a.axes[0][2]) * a.half[0] +
+      Math.abs(lx * a.axes[1][0] + ly * a.axes[1][1] + lz * a.axes[1][2]) * a.half[1] +
+      Math.abs(lx * a.axes[2][0] + ly * a.axes[2][1] + lz * a.axes[2][2]) * a.half[2];
+    const rB =
+      Math.abs(lx * b.axes[0][0] + ly * b.axes[0][1] + lz * b.axes[0][2]) * b.half[0] +
+      Math.abs(lx * b.axes[1][0] + ly * b.axes[1][1] + lz * b.axes[1][2]) * b.half[1] +
+      Math.abs(lx * b.axes[2][0] + ly * b.axes[2][1] + lz * b.axes[2][2]) * b.half[2];
+    const ov = rA + rB - Math.abs(dx * lx + dy * ly + dz * lz);
+    if (ov <= 0) return 0;
+    if (ov < minOv) minOv = ov;
+  }
+  return Number.isFinite(minOv) ? minOv : 0;
+};
+
+/** 测量整份计划中所有压斜块与完好静态邻格、跨簇相邻板块的 3D OBB 最大穿透深度 */
+const measureMaxPenetrations = (
+  world: PressedBlockWorld,
+  plan: ReturnType<typeof planPressedBlocks>,
+  atSec: number,
+): { maxStatic: number; maxInterCluster: number; maxWedge: number } => {
+  const [ox, oy, oz] = world.origin;
+  const activeBlocks = plan.pieces.filter((p) => !p.isWedge && p.eventSec <= atSec && p.vanishSec > atSec);
+  const activeWedges = plan.pieces.filter((p) => p.isWedge && p.eventSec <= atSec && p.vanishSec > atSec);
+  const activeKeySet = new Set(activeBlocks.map((p) => `${p.game[0]},${p.game[1]},${p.game[2]}`));
+  const blockObbs = activeBlocks.map((p) => ({ p, obb: obbFromPiece(p) }));
+
+  const staticNear = (p: PressedBlockPiece): TestObb[] => {
+    const out: TestObb[] = [];
+    const gx0 = Math.floor(p.finalPos[0] + ox);
+    const gz0 = Math.floor(oz - p.finalPos[1]);
+    const gy0 = p.game[1];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const nx = gx0 + dx;
+          const ny = gy0 + dy;
+          const nz = gz0 + dz;
+          const v = world.grid.voxelAt(nx, ny, nz);
+          if (!v || !world.grid.table.blockProps.full[v]) continue;
+          if (world.exclude?.(nx, ny, nz, atSec)) continue;
+          if (activeKeySet.has(`${nx},${ny},${nz}`)) continue;
+          out.push(aabbObb([nx - ox + 0.5, oz - nz - 0.5, ny - oy + 0.5]));
+        }
+      }
+    }
+    return out;
+  };
+
+  let maxStatic = 0;
+  let maxInterCluster = 0;
+  for (let i = 0; i < blockObbs.length; i++) {
+    const a = blockObbs[i]!;
+    for (const sb of staticNear(a.p)) {
+      const d = satPenetrationDepth(a.obb, sb);
+      if (d > maxStatic) maxStatic = d;
+    }
+    for (let j = i + 1; j < blockObbs.length; j++) {
+      const b = blockObbs[j]!;
+      if (a.p.clusterId === b.p.clusterId) continue;
+      const d = satPenetrationDepth(a.obb, b.obb);
+      if (d > maxInterCluster) maxInterCluster = d;
+    }
+  }
+
+  let maxWedge = 0;
+  const wedgeObbs = activeWedges.map((p) => ({ p, obb: obbFromPiece(p) }));
+  for (let i = 0; i < wedgeObbs.length; i++) {
+    const w = wedgeObbs[i]!;
+    for (const sb of staticNear(w.p)) {
+      const d = satPenetrationDepth(w.obb, sb);
+      if (d > maxWedge) maxWedge = d;
+    }
+    for (const b of blockObbs) {
+      const d = satPenetrationDepth(w.obb, b.obb);
+      if (d > maxWedge) maxWedge = d;
+    }
+    for (let j = i + 1; j < wedgeObbs.length; j++) {
+      const d = satPenetrationDepth(w.obb, wedgeObbs[j]!.obb);
+      if (d > maxWedge) maxWedge = d;
+    }
+  }
+  return { maxStatic, maxInterCluster, maxWedge };
+};
+
 describe('planPressedBlocks', () => {
   it('同一输入确定性一致，且 hideBoxes 包含受压格与其上方幽匿脉络', () => {
     const worldA = makeFloorWorld();
@@ -174,5 +313,127 @@ describe('planPressedBlocks', () => {
     expect(settled.quat).toEqual(block.finalQuat);
     expect(pressedPiecePoseAt(center, 8.0).scale).toEqual([1, 1, 1]);
     expect(pressedPiecePoseAt(center, 12.0).scale).toEqual([0, 0, 0]);
+  });
+
+  it('3D OBB SAT 零穿模门禁：古城连续平地（slab + single + 多波扩震 + 碎块）与完好静砖/跨簇板块穿透均 <= 0.05 格', () => {
+    // 1) 连续平地单次猛砸（slab + 碎块）
+    const floorWorld = makeFloorWorld();
+    const slabPlan = planPressedBlocks(floorWorld, [
+      {
+        sec: 1.0,
+        at: [0.5, -0.5, 0],
+        radius: 3.4,
+        crackRadius: 4.8,
+        strength: 2.2,
+        clusterMode: 'slab',
+        clusterSizeRange: [2, 5],
+        tiltRangeDeg: [20, 42],
+        reliefScale: 1.1,
+        wedgeCount: 6,
+        seed: 11364,
+      },
+    ]);
+    const slabStat = measureMaxPenetrations(floorWorld, slabPlan, 10.0);
+    expect(slabStat.maxStatic).toBeLessThanOrEqual(0.04);
+    expect(slabStat.maxInterCluster).toBeLessThanOrEqual(0.05);
+    expect(slabStat.maxWedge).toBeLessThanOrEqual(0.04);
+
+    // 确认保留了真实立体倾斜角度（未靠拍平作弊）且同簇刚体间距严格 < 1e-5
+    const byC = new Map<number, PressedBlockPiece[]>();
+    let sumTiltDeg = 0;
+    let ringN = 0;
+    for (const p of slabPlan.pieces) {
+      if (p.isWedge) continue;
+      const arr = byC.get(p.clusterId) ?? [];
+      arr.push(p);
+      byC.set(p.clusterId, arr);
+      if (!(p.game[0] === 0 && p.game[2] === 0)) {
+        const up = rotateUp(p.finalQuat);
+        sumTiltDeg += (Math.acos(Math.min(1, Math.max(-1, up[2]))) * 180) / Math.PI;
+        ringN++;
+      }
+    }
+    expect(sumTiltDeg / Math.max(1, ringN)).toBeGreaterThanOrEqual(14);
+    for (const cl of byC.values()) {
+      if (cl.length < 2) continue;
+      const dRest = dist3(cl[0]!.restPos, cl[1]!.restPos);
+      const dFinal = dist3(cl[0]!.finalPos, cl[1]!.finalPos);
+      expect(Math.abs(dFinal - dRest)).toBeLessThan(1e-5);
+    }
+
+    // 2) single 模式 + 多波递进扩震（模拟 6-第四声）
+    const waveWorld = makeFloorWorld();
+    const wavePlan = planPressedBlocks(waveWorld, [
+      { sec: 1.0, at: [0.5, -0.5, 0], radius: 1.8, strength: 1.2, clusterMode: 'single', seed: 737 },
+      { sec: 3.0, at: [0.5, -0.5, 0], radius: 3.3, strength: 2.0, clusterMode: 'slab', clusterSizeRange: [2, 4], seed: 738 },
+    ]);
+    const w1 = measureMaxPenetrations(waveWorld, wavePlan, 2.0);
+    expect(w1.maxStatic).toBeLessThanOrEqual(0.05);
+    expect(w1.maxInterCluster).toBeLessThanOrEqual(0.05);
+    const w2 = measureMaxPenetrations(waveWorld, wavePlan, 5.0);
+    expect(w2.maxStatic).toBeLessThanOrEqual(0.05);
+    expect(w2.maxInterCluster).toBeLessThanOrEqual(0.05);
+  });
+
+  it('3D OBB SAT 零穿模门禁：边城竖井环带（中心空洞 + 卫兵平地排除格 + 外圈完好平地）穿透 <= 0.05 格且刚体漂移 < 1e-5', () => {
+    const entries: { at: [number, number, number]; state: string }[] = [];
+    const excluded: [number, number, number][] = [
+      [0, 9, -6],
+      [-1, 9, -6],
+      [5, 9, -2],
+    ];
+    for (let dy = -9; dy <= 9; dy++) {
+      for (let dx = -9; dx <= 9; dx++) {
+        const r = Math.hypot(dx, dy);
+        if (r < 3.6) continue; // 竖井中心塌陷空洞
+        entries.push({ at: [dx, 8, -dy], state: 'minecraft:cobblestone' });
+        entries.push({ at: [dx, 9, -dy], state: 'minecraft:stone_bricks' });
+      }
+    }
+    const shaftWorld: PressedBlockWorld = {
+      grid: blockGridOf(entries),
+      origin: [0.5, -0.5, 0.5],
+      biome: 'minecraft:plains',
+    };
+    const shaftPlan = planPressedBlocks(shaftWorld, [
+      {
+        sec: 3.36,
+        at: [0, 0, 10.5],
+        radius: 6.4,
+        crackRadius: 7.4,
+        strength: 2.1,
+        clusterMode: 'slab',
+        clusterSizeRange: [2, 5],
+        keepCenterStandable: false,
+        tiltRangeDeg: [20, 42],
+        reliefScale: 1.05,
+        crackStageRange: [1, 5],
+        wedgeCount: 0,
+        excludeCells: excluded,
+        seed: 63601,
+      },
+    ]);
+
+    const stat = measureMaxPenetrations(shaftWorld, shaftPlan, 10.0);
+    expect(stat.maxStatic).toBeLessThanOrEqual(0.04);
+    expect(stat.maxInterCluster).toBeLessThanOrEqual(0.05);
+
+    const byCluster = new Map<number, PressedBlockPiece[]>();
+    for (const p of shaftPlan.pieces) {
+      if (p.isWedge) continue;
+      const arr = byCluster.get(p.clusterId) ?? [];
+      arr.push(p);
+      byCluster.set(p.clusterId, arr);
+    }
+    const multi = [...byCluster.values()].filter((c) => c.length >= 2);
+    expect(multi.length).toBeGreaterThanOrEqual(8);
+    for (const cl of multi) {
+      const dRest = dist3(cl[0]!.restPos, cl[1]!.restPos);
+      for (const t of [cl[0]!.startSec + cl[0]!.popSec * 0.4, cl[0]!.startSec + 5]) {
+        const pa = pressedPiecePoseAt(cl[0]!, t);
+        const pb = pressedPiecePoseAt(cl[1]!, t);
+        expect(Math.abs(dist3(pa.pos, pb.pos) - dRest)).toBeLessThan(1e-5);
+      }
+    }
   });
 });
