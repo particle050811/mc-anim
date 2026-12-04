@@ -47,6 +47,11 @@ export const times = {
   close: 4.9,
   tuck: 4.95,
   ease: 5.45,
+  // 箱盖什么时候抬、什么时候合（只管盖子和开关箱的声，他的动作、镜头照 open、close 走）：「开」那一镜镜头就在箱子西边齐盖子高，盖子一抬一合都从画左扫过去，
+  // 合的那一下盖住画左三四成，正压在古卷收进怀里那一下（看片丙三看 中7）。抬盖提前到他下羊毛那一步、镜头还在往下落的时候（盖子在画外），
+  // 合盖挪到段尾前 3 帧（合盖先慢后快，这 3 帧盖子几乎不动，合下去那一截在 7-交手 头一镜「墙头」里，镜头在别处；「抬头」0.8 秒才回屋里，那时早合上了）
+  lidOpen: 2.7,
+  lidClose: SEC - 0.05,
   endA: SEC,
 };
 const wallDone = times.wall0 + times.wallStep * (wallWool.length - 1);
@@ -75,8 +80,8 @@ const lootLow = (p: FigurePose, w: number): FigurePose => ({
   legL: p.legL + 44 * w,
   kneeL: (p.kneeL ?? 0) + 70 * w,
 });
-// 古卷收进怀里：左手捂到胸口，头从看箱子里抬起来（headPitch 正的是抬头）
-const tucked = (p: FigurePose, w: number): FigurePose => ({ ...p, armL: lerp(p.armL ?? 0, 70, w), armLRoll: lerp(p.armLRoll ?? 0, 40, w), elbowL: lerp(p.elbowL ?? 0, 110, w), headPitch: (p.headPitch ?? 0) + 18 * w });
+// 古卷收进怀里：左手捂到胸口，头从看箱子里抬起来（headPitch 正的是抬头）。上臂只往前抬 20°、往里收 50°：原来抬 70°，古卷举在他头边、下一帧就没了（看片丙三看 轻2）
+const tucked = (p: FigurePose, w: number): FigurePose => ({ ...p, armL: lerp(p.armL ?? 0, 20, w), armLRoll: lerp(p.armLRoll ?? 0, 50, w), elbowL: lerp(p.elbowL ?? 0, 105, w), headPitch: (p.headPitch ?? 0) + 18 * w });
 export const liYingAt = (a: number): LiYingState => {
   const p = move.at(a);
   if (a < run.t1) return { pose: runningPose(runS, a), blade: sheathed, afterimage: true };
@@ -124,7 +129,8 @@ export const liYingAt = (a: number): LiYingState => {
     const loot = lootLow(lootPose(STAND, faceChest, Math.min(0.62, k * 1.25), 1), smoothstep01(win(a, stepDown.t1, times.open + 0.2)));
     const crouch = placePose(poses.tense, STAND, faceChest);
     const pose = mixPose(crouch, loot, smoothstep01(win(a, stepDown.t1, times.open + 0.12)));
-    return { pose: tucked(pose, smoothstep01(win(a, times.tuck, times.ease))), blade: sheathed, handL: a > times.take && a < times.ease - 0.1 ? 'tome' : undefined };
+    // 古卷压在胸口那 5 帧缩没（收进怀里）
+    return { pose: tucked(pose, smoothstep01(win(a, times.tuck, times.ease))), blade: sheathed, handL: a > times.take && a < times.ease - 0.1 ? 'tome' : undefined, handLScale: 1 - smoothstep01(win(a, times.ease - 0.19, times.ease - 0.1)) };
   }
   // 站起来（捂着古卷的左手放下来），长出一口气（肩、胳膊往下一沉，头一低，嘴微张呼气：脸上没有笑的嘴型，「嘴角一松」靠这口气读，看片丙 L7），
   // 呼完嘴合上、头再低一点，脸松下来，停在这儿（他抬头在 7-交手）
@@ -197,7 +203,7 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   warden: wardenAt,
   wool: [{ t: times.land - 0.16, cell: padWool }, ...wallWool.map((cell, i) => ({ t: times.wall0 + i * times.wallStep, cell }))],
-  chests: [{ chestId, open: times.open, close: times.close }],
+  chests: [{ chestId, open: times.lidOpen, close: times.lidClose }],
   shots: [
     // 冲：小屋东北角外头、他冲下来那条沟的南口离地 1 米往北看（看点跟着他）：他从北墙缺口顺着沟正对镜头冲过来，一蹬地往镜头左上方翻过东北角，出画就切。
     // 沟西边那道一格高的坎挡腿，镜头不放坎西边

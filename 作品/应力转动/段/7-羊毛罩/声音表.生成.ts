@@ -64,11 +64,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.3": {
-      "duration": 0.623667,
+    "音效/block.chest.close.1": {
+      "duration": 0.622375,
       "peakDb": 0,
-      "loudness": -18.4,
-      "sha": "b54ef7661015"
+      "loudness": -17.3,
+      "sha": "40f0b3212c9a"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -651,6 +651,12 @@ const soundTable: SoundTable = {
       "peakDb": 5.3,
       "loudness": -10,
       "sha": "1dd02876a9a1"
+    },
+    "音效/epicfight.sfx.slam_light": {
+      "duration": 2.238617,
+      "peakDb": 1.9,
+      "loudness": -18.3,
+      "sha": "01ac7273dbd1"
     },
     "音效/epicfight.skill.rocket_jump": {
       "duration": 2.706644,

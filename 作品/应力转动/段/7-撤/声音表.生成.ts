@@ -76,11 +76,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.3": {
-      "duration": 0.623667,
+    "音效/block.chest.close.1": {
+      "duration": 0.622375,
       "peakDb": 0,
-      "loudness": -18.4,
-      "sha": "b54ef7661015"
+      "loudness": -17.3,
+      "sha": "40f0b3212c9a"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -435,6 +435,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.8,
       "loudness": -23.3,
       "sha": "95a84facdccc"
+    },
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
     },
     "音效/efn.whoosh_heavy_4": {
       "duration": 1.3,
@@ -861,6 +867,12 @@ const soundTable: SoundTable = {
       "peakDb": -10.2,
       "loudness": -70,
       "sha": "90485f3c3a5d"
+    },
+    "音效/item.armor.equip_generic.6": {
+      "duration": 0.297333,
+      "peakDb": -8.2,
+      "loudness": -70,
+      "sha": "ccd4edd1a756"
     },
     "音效/item.book.page_turn.1": {
       "duration": 0.729161,
