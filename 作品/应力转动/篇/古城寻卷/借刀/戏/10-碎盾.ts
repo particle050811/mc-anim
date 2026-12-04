@@ -1,9 +1,9 @@
 // 7-碎盾（转 3，第五轮 9.5 秒，分镜见 剧本.md 与交卷 09 / 07-0）：彻底删掉刘心忠三发追踪炮轰背、黄叛墙沿四支冷箭、李樱多垫两块羊毛与重复 woolGone！
-// 全程严守第 9 条「谁都不主动打监守者」纯生死逃亡 + 第 7 条爆山级破坏与超高速观感：
-// 监守者跳砸东侧空地（wardenSlam 爆山巨坑，黄叛 32 m/s 翻滚脱险）→ 听声 23.4 m/s 狂冲撞穿中东断墙（wallBreach 爆山贯穿）截杀西逃的刘心忠 →
-// 刘心忠无退路被迫立盾被一拳轰碎（终结档停 16 帧 + 反色帧）以 38 m/s 撞断两根亭柱飞出废墟 → 李樱零新羊毛 38 m/s 高速轻功西撤 →
-// 黄叛沿北墙逃上缺口墙沿攀爬蹬碎砖石惊动监守者起蓄音爆 → 刘心忠连轰两记超高速爆山火箭跳（rocketBoost + WindConeFx + 5 槽残影 + mortarBig）把两人崩上北墙东段顶 →
-// 爆山音爆（sonicTrench）轰穿墙缺口与墙北整栋大楼 → 墙根歪头听、墙顶屏息（精确对齐 handoffB3）。纯函数。
+// 全程严守第 9 条「谁都不主动打监守者」纯生死逃亡 + 第 7 条爆坑/爆墙/爆楼级破坏与 100–120 m/s 极限爆发观感：
+// 监守者跳砸东侧空地（wardenSlam 爆坑级巨坑，黄叛 79 m/s 翻滚脱险）→ 听声 23.4 m/s 狂冲撞穿中东断墙（wallBreach 贯墙级破壁）截杀西逃的刘心忠 →
+// 刘心忠无退路被迫立盾被一拳轰碎（终结档停 16 帧 + 反色帧）以 109 m/s 峰速撞断两根亭柱飞出废墟 → 李樱零新羊毛 86–92 m/s 爆发轻功西撤 →
+// 黄叛沿北墙逃上缺口墙沿攀爬蹬碎砖石惊动监守者起蓄音爆 → 刘心忠连轰两记 103–114 m/s 超高速火箭跳（rocketBoost + WindConeFx + 5 槽残影 + mortarBig）把两人崩上北墙东段顶 →
+// 爆楼级音爆（sonicTrench）轰穿墙缺口与墙北整栋大楼 → 墙根歪头听、墙顶屏息（精确对齐 handoffB3）。纯函数。
 import { smoothPoint, softMax, softMin, type Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
@@ -32,11 +32,23 @@ const W9 = b9.roarMove.end.p;
 const HP9 = b9.huangPanAt(b9End).pose.loc as V3;
 const LIU9 = b9.liuAt(b9End).pose.loc as V3;
 const LI9 = b9.liYingAt(b9End).pose.loc as V3;
-const MOUNTAIN_DEBRIS_CAP = 0.22;
+const HEAVY_DEBRIS_CAP = 0.22;
+
+/** 爆发弧线：保持与原抛物弧完全一致的空间轨迹与安全弧顶（不撞洞顶、零穿模），用 1-(1-u)^power 压缩起爆段实现 80–120 m/s 瞬时峰速并自然急刹落定 */
+const burstArcTimed = (p0: V3, p1: V3, t0: number, t1: number, apex: number, power = 2.0): MoveSeg => ({
+  t0,
+  t1,
+  at: (t) => {
+    const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+    const w = 1 - Math.pow(1 - u, power);
+    const p = lerpV(p0, p1, w) as V3;
+    return [p[0], p[1], p[2] + 4 * apex * w * (1 - w)];
+  },
+});
 
 // ---------- 实测场地坐标（承接第 3 条交卷 03 → 精确对齐 handoffB3） ----------
 const SLAM = G4(-848.5, -51.0, 222.0); // 跳砸目标：东侧开阔地，距第三声尖啸体 8.2m 安全
-const HP_ROLL_TO = G4(-848.2, -51.0, 216.2); // 黄叛 32 m/s 贴地翻滚脱险落点（避开东侧 -846,216 感测体与砸坑）
+const HP_ROLL_TO = G4(-848.2, -51.0, 216.2); // 黄叛 79 m/s 贴地爆发翻滚脱险落点（避开东侧 -846,216 感测体与砸坑）
 const HP_SLIDE_TO = G4(-849.2, -51.0, 215.5); // 滚后滑停起身点，贴北墙根 z=215.5 全开阔走廊
 const L1 = G4(-868.6, -51.0, 225.4); // 刘心忠西逃被截、被迫立盾的巷口位
 const P2 = G4(-865.8, -51.0, 217.2); // 轰飞刘心忠后回跳音爆安全位（避开第四声感测体与承组地坑）
@@ -48,8 +60,8 @@ const LEDGE_FOOT = G4(-864.9, -51.0, 215.7);
 // ---------- 基础时刻（动作秒） ----------
 const T0 = {
   hpStart: 0.04,
-  hpRoll0: 0.72,
-  hpRoll1: 0.92,
+  hpRoll0: 0.74,
+  hpRoll1: 0.9,
   hpSlideEnd: 1.12,
   hpRun2: 4.02, // 避过碎石浪后沿北墙根疾奔至墙缺口
   hpSlipBrick: 5.26, // 攀墙沿时脚蹬碎砖石滑落，惊动 5.6m 下的监守者
@@ -57,19 +69,19 @@ const T0 = {
   turnLiu0: 1.56,
   charge0: 1.84,
   shieldUp: 2.48,
-  liLeave: 4.22, // 李樱零新羊毛趁乱高速西撤
+  liLeave: 4.22, // 李樱零新羊毛趁乱爆发西撤
   wTurnHp: 5.36,
   boom: 5.7,
   fire: 7.4, // 精确 1.70s（34 刻原版音爆蓄力）
   liuUp: 4.95,
   liuRun2: 5.42,
-  rocket: 6.22,
-  rocketLand: 6.96, // 28.9m / 0.74s ≈ 41 m/s 均速、50+ m/s 起爆超高速火箭跳
-  blast: 7.12, // 音爆出手前 0.28s 砸出第二发爆山迫击炮
-  topLand: 7.66,
+  rocket: 6.32,
+  rocketLand: 6.94, // 0.62s 爆发火箭跳（q=2.05），起爆瞬时峰速 113.6 m/s（水平 95.1 m/s）
+  blast: 7.12, // 音爆出手前 0.28s 砸出第二发爆坑迫击炮
+  topLand: 7.48, // 0.36s 爆发崩上北墙顶（q=2.46/2.65），起爆瞬时峰速 108.0 / 103.3 m/s
 };
 
-// ---------- 监守者：跳砸东侧 → 锁声 23.4 m/s 撞穿中东断墙 → 一拳碎盾 → 回跳 → 闻墙沿碎砖声转头蓄爆山音爆 → 听墙顶 ----------
+// ---------- 监守者：跳砸东侧 → 锁声 23.4 m/s 撞穿中东断墙 → 一拳碎盾 → 回跳 → 闻墙沿碎砖声转头蓄爆楼级音爆 → 听墙顶 ----------
 const roar10: WardenMove = { ...b9.roarMove, t0: b9.roarMove.t0 - b9End, t1: b9.roarMove.t1 - b9End, at: (x: number) => b9.roarMove.at(x + b9End), events: [], keys: [] };
 // 更快更狠的 7.5 格高跳扑（gravity 120），0.95–1.00s 双拳轰砸 SLAM
 const leap = wardenLeap({ from: b9.roarMove.end, to: SLAM, startSec: 0.05, apex: 7.5, gravity: 120, crouchSec: 0.14 });
@@ -131,11 +143,12 @@ const tBase = {
   punch: strikeEv.sec,
   shatter: strikeEv.sec + 0.001,
 };
-// 刘心忠以 38 m/s 起速撞断两根亭柱飞出废墟（19.8m / 1.15s，初速 2.2 × 19.8 / 1.15 ≈ 37.9 m/s）
+// 刘心忠以 109.2 m/s 3D 爆发初速（水平 82.1 m/s）撞断两根亭柱飞出废墟，撞柱骤减后滑停
 const KB_END = 19.8;
-const KB_SEC = 1.15;
-const kbS = (a: number) => KB_END * (1 - Math.pow(1 - Math.min(1, Math.max(0, (a - tBase.shatter) / KB_SEC)), 2.2));
-const kbTimeAt = (s: number) => tBase.shatter + KB_SEC * (1 - Math.pow(1 - s / KB_END, 1 / 2.2));
+const KB_SEC = 0.82;
+const KB_POW = 3.4;
+const kbS = (a: number) => KB_END * (1 - Math.pow(1 - Math.min(1, Math.max(0, (a - tBase.shatter) / KB_SEC)), KB_POW));
+const kbTimeAt = (s: number) => tBase.shatter + KB_SEC * (1 - Math.pow(1 - s / KB_END, 1 / KB_POW));
 const t = {
   ...tBase,
   liuPillar: kbTimeAt(10.6),
@@ -144,7 +157,7 @@ const t = {
   liuStop: tBase.shatter + KB_SEC,
 };
 
-// ---------- 爆山级音爆（tier: 'mountain'，贯通北墙缺口与墙北整栋大楼） ----------
+// ---------- 爆楼级音爆（tier: 'mountain' 档位，贯通北墙缺口与墙北整栋大楼） ----------
 const boomOrigin = boom.chestAt(t.fire);
 const boomDir = norm3(sub3(boomAim, boomOrigin));
 const boomTarget = add3(boomOrigin, scale3(boomDir, (boomOrigin[1] - (240 - 198.5)) / -boomDir[1]));
@@ -164,29 +177,30 @@ const stops: HitStop[] = [
 ];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 
-// ---------- 跳砸巨坑心：放在双拳前方，既让双拳落进 4.2 格爆山巨坑边缘，又保证监守者站定脚点 S1 与黄叛滚落点全踩实心边沿 ----------
+// ---------- 跳砸巨坑心：放在双拳前方，既让双拳落进 4.2 格爆坑级巨坑边缘，又保证监守者站定脚点 S1 与黄叛滚落点全踩实心边沿 ----------
 const F = flat(sub3(slamEv.p, landEv.p));
 const CRATER = add3(slamEv.p, scale3(F, 3.2));
 const env: EnvDef[] = [
   { kind: 'landing', t: takeoffEv.sec, at: takeoffEv.p, strength: 1.5, cracks: false, seed: 2001 },
   { kind: 'landing', t: landEv.sec, at: landEv.p, strength: 2.0, cracks: false, seed: 2002 },
-  // 爆山级跳砸（tier: 'mountain' 自动禁用 2D 黑条纹裂纹，改用 rimTilt 压斜翘块与成片飞石）
+  // 爆坑级跳砸（tier: 'mountain' 档位自动禁用 2D 黑条纹裂纹，改用 rimTilt 压斜翘块与成片飞石）
   { kind: 'smash', t: slamEv.sec, at: CRATER, radius: 4.2, strength: 1.5, tier: 'mountain', seed: 2003 },
   ...wardenStepsEnv(charge, 2004),
-  // 23.4 m/s 爆山撞穿中东断墙
+  // 23.4 m/s 贯墙级撞穿中东断墙
   ...charge.events.flatMap((e): EnvDef[] => (e.kind === 'ram' ? [{ kind: 'wall', t: e.sec, at: e.p, normal: scale3(e.dir, -1), velocity: scale3(e.dir, 23.4), width: 5.6, height: 4.6, penetrate: true, depth: 3.5, tier: 'mountain', seed: 2005, clip: () => false }] : [])),
 ];
 
-// ---------- 黄叛：东逃惊望 → 32 m/s 翻滚脱险 → 沿北墙根狂奔 → 攀北墙缺口墙沿蹬碎砖石（零射箭！）→ 双人火箭跳崩上北墙顶 ----------
+// ---------- 黄叛：东逃惊望 → 79 m/s 爆发翻滚脱险 → 沿北墙根狂奔 → 攀北墙缺口墙沿蹬碎砖石（零射箭！）→ 108 m/s 双人火箭跳崩上北墙顶 ----------
 const HP_PRE = G4(-847.4, -51.0, 221.6);
 const hpStartStep: MoveSeg = { t0: t.hpStart, t1: t.hpRoll0, at: (x) => lerpV(HP9, HP_PRE, smoothstep01(win(x, t.hpStart, t.hpRoll0 - 0.18))) as V3 };
-// 0.20s 跨越 5.4m（27–32 m/s 爆发贴地翻滚避开砸拳！）
-const hpRoll = arcMoveTimed(HP_PRE, HP_ROLL_TO, t.hpRoll0, t.hpRoll1, 0.55);
+// 0.16s 爆发贴地翻滚避开砸拳（q=2.15，瞬时峰速 79.1 m/s）
+const hpRoll = burstArcTimed(HP_PRE, HP_ROLL_TO, t.hpRoll0, t.hpRoll1, 0.55, 2.15);
 const hpSlide: MoveSeg = { t0: t.hpRoll1, t1: t.hpSlideEnd, at: (x) => lerpV(HP_ROLL_TO, HP_SLIDE_TO, 1 - Math.pow(1 - win(x, t.hpRoll1, t.hpSlideEnd), 2)) as V3 };
 const hpRun2 = sprint([HP_SLIDE_TO, G4(-855.5, -51.0, 215.5), G4(-861.0, -51.0, 215.5), LEDGE_FOOT], t.hpRun2, 27, 0.05, 0.08);
 const hpLedge = hpRun2.t1 + 0.34;
 const hpHop = arcMoveTimed(LEDGE_FOOT, HL, hpRun2.t1, hpLedge, 1.45);
-const hpBlast = arcMoveTimed(HL, endB3.hp, t.blast, t.topLand, 2.7);
+// 0.36s 爆发崩上北墙顶（q=2.46，起爆峰速 108.0 m/s）
+const hpBlast = burstArcTimed(HL, endB3.hp, t.blast, t.topLand, 2.7, 2.46);
 const hpMove = moveTrack([
   holdAt(HP9, 0, t.hpStart),
   hpStartStep,
@@ -293,7 +307,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   return { pose: { ...crouchAt(endB3.hp, yaw, up), headPitch: -24 }, bowPull: 0 };
 };
 
-// ---------- 刘心忠：零还手全速西逃（沿实测全通 z=223 走廊）→ 被迫立盾碎盾 38 m/s 撞穿亭子 → 爬起连轰两记超高速爆山火箭跳崩上北墙顶 ----------
+// ---------- 刘心忠：零还手全速西逃（沿实测全通 z=223 走廊）→ 被迫立盾碎盾 109 m/s 撞穿亭子 → 爬起连轰两记 114 / 103 m/s 超高速火箭跳崩上北墙顶 ----------
 const liuRun = sprint([LIU9, G4(-855.5, -51.0, 223.8), G4(-862.5, -51.0, 223.3), G4(-867.5, -51.0, 223.3), L1], t.liuRun0, 22, 0.05, 0.1);
 const liuRunS = runSample(liuRun.at, gaitTable(liuRun.at, liuRun.t0, liuRun.t1), undefined, { height: liuHeight });
 
@@ -313,8 +327,10 @@ const LS = kbAt(KB_END);
 const liuFly: MoveSeg = { t0: t.shatter, t1: t.liuStop, at: (x) => kbAt(kbS(x)) };
 const liuRun2 = sprint([LS, G4(-875.0, -51.0, 239.9), AS], t.liuRun2, 28, 0.05, 0.08);
 const liuRun2S = runSample(liuRun2.at, gaitTable(liuRun2.at, liuRun2.t0, liuRun2.t1), undefined, { height: liuHeight });
-const liuRocket = arcMoveTimed(AS, LL, t.rocket, t.rocketLand, 4.2);
-const liuBlast = arcMoveTimed(LL, endB3.liu, t.blast + 0.01, t.topLand + 0.04, 2.5);
+// 第一发救场火箭跳：q=2.05 瞬时峰速 113.6 m/s（水平 95.1 m/s），弧顶 4.2m 绝不撞洞顶
+const liuRocket = burstArcTimed(AS, LL, t.rocket, t.rocketLand, 4.2, 2.05);
+// 第二发双人崩上墙：q=2.65 瞬时峰速 103.3 m/s，精准落定 endB3.liu
+const liuBlast = burstArcTimed(LL, endB3.liu, t.blast + 0.01, t.topLand + 0.02, 2.5, 2.65);
 const liuMove = moveTrack([
   holdAt(LIU9, 0, liuRun.t0),
   liuRun,
@@ -326,7 +342,7 @@ const liuMove = moveTrack([
   liuRocket,
   holdAt(LL, t.rocketLand, t.blast + 0.01),
   liuBlast,
-  holdAt(endB3.liu, t.topLand + 0.04, SEC),
+  holdAt(endB3.liu, t.topLand + 0.02, SEC),
 ]);
 const liuTrack = poseTrack([
   { t: liuRun.t1, pose: { ...poses.tense, pitch: -10 } },
@@ -387,8 +403,8 @@ export const liuAt = (a: number): LiuState => {
   }
   const flyYaw = yawFromTo(LL, endB3.liu);
   const yaw = lerp(flyYaw, nearAngle(flyYaw, liuTopYaw), smoothstep01(win(a, t.blast + 0.08, t.topLand)));
-  if (a < t.topLand + 0.04) return { pose: clearFloor({ ...placePose(poses.tuck, p, yaw), ground: 0 }, '刘心忠', LL[2]), hurt: a < t.blast + 0.18, afterimage: 'highSpeed' };
-  const up = smoothstep01(win(a, t.topLand + 0.04, t.topLand + 0.5));
+  if (a < t.topLand + 0.02) return { pose: clearFloor({ ...placePose(poses.tuck, p, yaw), ground: 0 }, '刘心忠', LL[2]), hurt: a < t.blast + 0.16, afterimage: 'highSpeed' };
+  const up = smoothstep01(win(a, t.topLand + 0.02, t.topLand + 0.5));
   return { pose: { ...liuCrouch(endB3.liu, yaw, up), headPitch: -26 } };
 };
 
@@ -402,11 +418,11 @@ const shieldAt = (a: number): ShieldState | undefined => {
   return { at: shieldAtP, dir: shieldDir, sec: a - t.shieldUp, fade: smoothstep01(win(a, t.shieldUp, t.shieldUp + 0.1)) };
 };
 
-// ---------- 李樱（男）：彻底零新羊毛！38 m/s 轻功两连大跃趁乱高速西撤直奔 #240 ----------
+// ---------- 李樱（男）：彻底零新羊毛！86–92 m/s 爆发轻功两连大跃趁乱西撤直奔 #240 ----------
 const LI_MID = G4(-894.5, -51.0, 217.5); // 实心深板岩地面（不放新羊毛）
 const LI_OUT = G4(-914.0, -43.5, 220.5);
-const jump1 = arcMoveTimed(LI9, LI_MID, t.liLeave, t.liLeave + 0.35, 1.5); // 13.0m / 0.35s ≈ 37.2 m/s
-const jump2 = arcMoveTimed(LI_MID, LI_OUT, jump1.t1 + 0.06, jump1.t1 + 0.54, 1.8); // 21.1m / 0.48s ≈ 44 m/s
+const jump1 = burstArcTimed(LI9, LI_MID, t.liLeave, t.liLeave + 0.3, 1.5, 1.85); // 0.30s q=1.85，瞬时峰速 85.9 m/s
+const jump2 = burstArcTimed(LI_MID, LI_OUT, jump1.t1 + 0.04, jump1.t1 + 0.48, 1.8, 1.65); // 0.44s q=1.65，瞬时峰速 92.3 m/s
 const liMove = moveTrack([holdAt(LI9, 0, jump1.t0), jump1, holdAt(LI_MID, jump1.t1, jump2.t0), jump2]);
 const liLand = (loc: V3, yaw: number) => kneelSafe((w) => placePose(mixJoints(full(poses.heroLand), full(poses.tense), w), loc, yaw), '李樱');
 
@@ -435,25 +451,25 @@ export const liYingAt = (a: number): LiYingState => {
   return { pose: liLand(p, yawFromTo(LI_MID, LI_OUT)), blade: sheathed, afterimage: 'highSpeed' };
 };
 
-// ---------- 爆山级破坏、火箭跳定向推冲环与超高速破风锥（第 7 条底座接入） ----------
+// ---------- 爆坑/贯墙/爆楼级破坏、火箭跳定向推冲环与 80–120 m/s 破风锥（第 7 条底座接入） ----------
 const cruise0 = charge.t0 + 0.08 + 0.12;
 const cruise1 = charge.t1;
 const onFloor = (p: V3): V3 => [p[0], p[1], S1[2]];
 const chargeRoute = { from: onFloor(charge.at(cruise0).p), to: onFloor(charge.at(cruise1).p), t0: cruise0, t1: cruise1 };
 const kbRoute = (s0: number, s1: number, radius: number, height: number) => ({ from: kbAt(s0), to: kbAt(s1), t0: kbTimeAt(s0), t1: kbTimeAt(s1), radius, height });
-const rocket1Dir = norm3(sub3(liuRocket.at(t.rocket + 0.05), AS));
-const rocket2Dir = norm3(sub3(hpBlast.at(t.blast + 0.05), HL));
+const rocket1Dir = norm3(sub3(liuRocket.at(t.rocket + 0.03), AS));
+const rocket2Dir = norm3(sub3(hpBlast.at(t.blast + 0.03), HL));
 
 const hits: HitEvent[] = [
-  // 爆山跳砸双拳砸地
+  // 爆坑级跳砸双拳砸地
   { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { light: { distance: 26, decaySec: 0.35 } } },
-  // 23.4 m/s 撞穿中东断墙
+  // 23.4 m/s 贯墙级撞穿中东断墙
   { t: ramEv.sec, at: ramEv.p, kind: 'wall', strength: 1.8, dir: ramEv.dir },
-  // 38 m/s 撞断亭子两根柱子与棚檐
+  // 109 m/s 爆发轰飞撞断亭子两根柱子与棚檐
   { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 1.0, dir: PUNCH_DIR },
   { t: t.liuLand, at: add3(kbAt(KB_LAND), [0, 0, 0.2]), kind: 'land', strength: 1.1 },
   { t: t.liuPillar2, at: add3(kbAt(15.5), [0, 0, 0.4]), kind: 'wall', strength: 1.1, dir: PUNCH_DIR },
-  // 第一发超高速爆山火箭跳（南巷口 AS）：mortarBig 炸坑 + 3 层定向气爆推冲环
+  // 第一发 113.6 m/s 超高速火箭跳（南巷口 AS）：mortarBig 爆坑 + 3 层定向气爆推冲环
   {
     t: t.rocket,
     at: add3(AS, [0, 0, 0.2]),
@@ -464,11 +480,11 @@ const hits: HitEvent[] = [
       size: 4.8,
       crater: 4.8,
       verticalScale: 0.62,
-      rocketBoost: { dir: rocket1Dir, radius: 6.4, rings: 3, style: 'rocket', intensity: 1.15 },
+      rocketBoost: { dir: rocket1Dir, radius: 6.6, rings: 3, style: 'rocket', intensity: 1.2 },
     },
   },
   { t: t.rocketLand, at: LL, kind: 'land', strength: 0.9 },
-  // 第二发爆山火箭跳（北墙缺口墙沿）：crater 收在 3.2、verticalScale 0.5 保护上方 y=-46 北墙顶绝不悬空，叠加定向气爆推冲环
+  // 第二发 108/103 m/s 火箭跳（北墙缺口墙沿）：crater 收在 3.2、verticalScale 0.5 保护上方 y=-46 北墙顶绝不悬空，叠加定向气爆推冲环
   {
     t: t.blast,
     at: lerpV(HL, LL, 0.5) as V3,
@@ -479,15 +495,15 @@ const hits: HitEvent[] = [
       size: 4.4,
       crater: 3.2,
       verticalScale: 0.5,
-      rocketBoost: { dir: rocket2Dir, radius: 5.6, rings: 3, style: 'rocket', intensity: 1.1 },
+      rocketBoost: { dir: rocket2Dir, radius: 5.8, rings: 3, style: 'rocket', intensity: 1.15 },
     },
   },
   { t: t.topLand, at: endB3.hp, kind: 'land', strength: 0.9 },
-  { t: t.topLand + 0.04, at: endB3.liu, kind: 'land', strength: 0.8 },
+  { t: t.topLand + 0.02, at: endB3.liu, kind: 'land', strength: 0.8 },
 ];
 
 const breaks: BreakDef[] = [
-  // 23.4 m/s 爆山级肩撞贯穿中东断墙（-861..-859, 221..222）与矮房墙角
+  // 23.4 m/s 贯墙级肩撞贯穿中东断墙（-861..-859, 221..222）与矮房墙角
   {
     t: ramEv.sec,
     kind: 'sphere',
@@ -500,10 +516,10 @@ const breaks: BreakDef[] = [
     seed: 1014,
   },
   chargeBreaks({ ...chargeRoute, radius: 1.3, height: 3.6 }, { seed: 1002, tier: 'mountain', breachRadius: 2.4, breachHeight: 4.2, maxDebris: 160, leadSec: 0.06 }),
-  // 刘心忠 38 m/s 爆山级连撞亭柱与半边棚檐
+  // 刘心忠 109 m/s 爆墙级连撞亭柱与半边棚檐
   { ...chargeBreaks(kbRoute(8.0, KB_LAND, 0.9, 2.6), { seed: 1003, tier: 'mountain', breachRadius: 1.8, breachHeight: 3.4, maxDebris: 90 }), chips: 220, particles: 450 },
   { ...chargeBreaks(kbRoute(KB_LAND, 16.3, 1.0, 2.8), { seed: 1013, tier: 'mountain', breachRadius: 1.6, breachHeight: 3.0, maxDebris: 70, leadSec: 0.08 }), chips: 160, particles: 320 },
-  // 爆山级音爆贯通墙北整栋大楼南墙轰出巨型缺口（sonicTrench 预设）
+  // 爆楼级音爆贯通墙北整栋大楼南墙轰出巨型缺口（sonicTrench 预设）
   {
     t: BOOM_HIT,
     kind: 'sphere',
@@ -518,8 +534,21 @@ const breaks: BreakDef[] = [
   },
 ];
 
-// 超高速打斗观感（第 7 条 WindConeFx + 3D 速度流线 + 动能缎带）
+// 100–120 m/s 极限爆发观感（第 7 条 WindConeFx + 3D 速度流线 + 动能缎带）
 const speedDashes: SpeedDashSpec[] = [
+  // 黄叛 79 m/s 躲跳砸爆发贴地翻滚
+  {
+    t0: t.hpRoll0,
+    t1: t.hpRoll1,
+    posAt: (x) => add3(hpMove.at(x), [0, 0, 0.7]),
+    style: 'wind',
+    minSpeed: 22,
+    fullSpeed: 76,
+    cone: { radius: 1.15, length: 3.4, rings: 2, opacity: 0.72 },
+    streaks: { count: 24, radiusRange: [0.8, 2.6], length: 0.95 },
+    ribbon: { lengthSec: 0.1, width: 0.3 },
+    seed: 1050,
+  },
   // 监守者 23.4 m/s 压肩疾冲
   {
     t0: charge.t0 + 0.08,
@@ -533,56 +562,56 @@ const speedDashes: SpeedDashSpec[] = [
     ribbon: { lengthSec: 0.14, width: 0.55, opacity: 0.75 },
     seed: 1051,
   },
-  // 刘心忠 38 m/s 被一拳轰飞穿亭
+  // 刘心忠 109.2 m/s 被一拳轰飞穿亭
   {
     t0: t.shatter,
     t1: t.liuLand,
     posAt: (x) => add3(liuMove.at(x), [0, 0, 0.9]),
     style: 'knockback',
-    minSpeed: 18,
-    fullSpeed: 38,
-    cone: { radius: 1.45, length: 4.4, rings: 2, opacity: 0.85 },
-    streaks: { count: 34, radiusRange: [0.9, 3.2], length: 1.1 },
-    ribbon: { lengthSec: 0.14, width: 0.42 },
+    minSpeed: 24,
+    fullSpeed: 105,
+    cone: { radius: 1.55, length: 5.0, rings: 3, opacity: 0.92 },
+    streaks: { count: 40, radiusRange: [0.95, 3.5], length: 1.25 },
+    ribbon: { lengthSec: 0.12, width: 0.45 },
     seed: 1052,
   },
-  // 李樱零新羊毛 38 m/s 高速轻功西撤
+  // 李樱零新羊毛 86–92 m/s 爆发轻功西撤
   {
     t0: jump1.t0,
-    t1: jump2.t1 - 0.12,
+    t1: jump2.t1 - 0.08,
     posAt: (x) => add3(liMove.at(x), [0, 0, 1.0]),
     style: 'wind',
-    minSpeed: 18,
-    fullSpeed: 40,
-    cone: { radius: 1.3, length: 4.2, rings: 2, opacity: 0.82 },
-    streaks: { count: 32, radiusRange: [0.9, 3.0], length: 1.05 },
-    ribbon: { lengthSec: 0.13, width: 0.36 },
+    minSpeed: 22,
+    fullSpeed: 88,
+    cone: { radius: 1.35, length: 4.6, rings: 2, opacity: 0.86 },
+    streaks: { count: 36, radiusRange: [0.9, 3.2], length: 1.15 },
+    ribbon: { lengthSec: 0.12, width: 0.38 },
     seed: 1053,
   },
-  // 刘心忠第一发超高速火箭跳（南巷口 45+ m/s 掠巷救人）
+  // 刘心忠第一发 113.6 m/s 超高速火箭跳（南巷口爆冲掠巷救人）
   {
     t0: t.rocket,
     t1: t.rocketLand,
     posAt: (x) => add3(liuMove.at(x), [0, 0, 1.0]),
     style: 'rocket',
-    minSpeed: 16,
-    fullSpeed: 46,
-    cone: { radius: 1.75, length: 5.8, rings: 3, opacity: 1.0 },
-    streaks: { count: 44, radiusRange: [1.0, 4.2], length: 1.25 },
-    ribbon: { lengthSec: 0.16, width: 0.48 },
+    minSpeed: 24,
+    fullSpeed: 110,
+    cone: { radius: 1.85, length: 6.2, rings: 3, opacity: 1.0 },
+    streaks: { count: 48, radiusRange: [1.0, 4.4], length: 1.35 },
+    ribbon: { lengthSec: 0.14, width: 0.5 },
     seed: 1054,
   },
-  // 第二发爆山火箭跳把黄叛、刘心忠崩上北墙顶
+  // 第二发 108 / 103 m/s 火箭跳把黄叛、刘心忠崩上北墙顶
   {
     t0: t.blast,
     t1: t.topLand,
     posAt: (x) => add3(hpMove.at(x), [0, 0, 1.0]),
     style: 'rocket',
-    minSpeed: 12,
-    fullSpeed: 32,
-    cone: { radius: 1.5, length: 4.6, rings: 2, opacity: 0.9 },
-    streaks: { count: 36, radiusRange: [1.0, 3.6], length: 1.1 },
-    ribbon: { lengthSec: 0.14, width: 0.42 },
+    minSpeed: 22,
+    fullSpeed: 104,
+    cone: { radius: 1.6, length: 5.2, rings: 3, opacity: 0.95 },
+    streaks: { count: 40, radiusRange: [1.0, 3.8], length: 1.2 },
+    ribbon: { lengthSec: 0.12, width: 0.44 },
     seed: 1055,
   },
 ];
@@ -621,26 +650,26 @@ const rotZ = (v: V3, deg: number): V3 => {
 };
 const fistCam = (d: number, h: number, deg = 62) => add3(add3(shieldAtP, scale3(rotZ(shieldFront, deg), d)), [0, 0, h - 1.45]);
 const fistTgt = lerpV(shieldAtP, up(P1, 1.7), 0.45) as V3;
-const PULL0 = t.shatter + 0.1;
+const PULL0 = t.shatter + 0.03;
 const fistIn = dollyShot(PUNCH_CUT, PULL0, { pos: fistCam(3.4, 1.5), tgt: fistTgt, lens: 18 }, { pos: fistCam(3.0, 1.5), tgt: fistTgt, lens: 18 });
 const fistShotRaw = (a: number): Cam => {
   const c = fistIn(Math.min(a, PULL0));
-  const k = smootherstep01(win(a, PULL0, t.shatter + 0.36));
-  const z = smootherstep01(win(a, t.shatter + 0.2, kbTimeAt(12.6)));
+  const k = smootherstep01(win(a, PULL0, kbTimeAt(12.6)));
+  const z = smootherstep01(win(a, PULL0 + 0.04, kbTimeAt(12.6)));
   const pullPos = fistCam(lerp(3.0, 5.5, k), lerp(1.5, 2.2, k), lerp(62, 95, k));
-  const pos = lerpV(c.pos, pullPos, smootherstep01(win(a, PULL0 - 0.08, PULL0 + 0.12))) as V3;
-  const liuSm = smoothPoint((x) => liuMove.at(x), a, { sigmaSec: 0.12, zSigmaSec: 0.15, minSec: PUNCH_CUT, maxSec: kbTimeAt(12.6) });
-  return { pos, tgt: lerpV(c.tgt, up(liuSm, 0.8), 0.5 * k + 0.15 * z) as V3, lens: Math.exp(lerp(Math.log(18), Math.log(25), 0.35 * k + 0.65 * z)) };
+  const pos = lerpV(c.pos, pullPos, smootherstep01(win(a, PULL0 - 0.04, PULL0 + 0.08))) as V3;
+  const liuSm = smoothPoint((x) => liuMove.at(x), a, { sigmaSec: 0.06, zSigmaSec: 0.08, minSec: PUNCH_CUT, maxSec: kbTimeAt(12.6) });
+  return { pos, tgt: lerpV(c.tgt, up(liuSm, 0.8), 0.55 * k + 0.2 * z) as V3, lens: Math.exp(lerp(Math.log(18), Math.log(24), 0.35 * k + 0.65 * z)) };
 };
-const fistShot = smoothShot(PUNCH_CUT, kbTimeAt(12.6), fistShotRaw, { posSigmaSec: 0.13, posZSigmaSec: 0.14, dirSigmaSec: 0.16, lensSigmaSec: 0.14 });
+const fistShot = smoothShot(PUNCH_CUT, kbTimeAt(12.6), fistShotRaw, { posSigmaSec: 0.08, posZSigmaSec: 0.09, dirSigmaSec: 0.08, lensSigmaSec: 0.08 });
 
 const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0];
 const boomCloseCam = (d: number, h: number): V3 => add3(add3(P2, add3(scale3(toHpFromW, d), scale3(boomSide, -1.3))), [0, 0, h]);
-const LI_CUT0 = t.liLeave + 0.06;
-const LI_CUT1 = jump2.t1 - 0.12;
+const LI_CUT0 = t.liLeave + 0.04;
+const LI_CUT1 = jump2.t1 - 0.08;
 const ROCKET_CUT = t.rocket - 0.12;
-const BOOM_CLOSE = lerp(t.rocket, t.rocketLand, 0.54);
+const BOOM_CLOSE = lerp(t.rocket, t.rocketLand, 0.56);
 const HIT_CUT = t.fire + 1e-3;
 const WALL_CUT = HIT_CUT + 0.5;
 
@@ -685,12 +714,12 @@ export const beat: Beat = {
         { posSigmaSec: 0, dirSigmaSec: 0.12 },
       ),
     },
-    // 镜 2 爆山跳砸：落点西南侧贴地 16mm 广角平滑微拉，带出黄叛 32 m/s 翻滚脱险与爆山巨坑
+    // 镜 2 爆坑跳砸：落点西南侧贴地 16mm 广角平滑微拉，带出黄叛 79 m/s 爆发翻滚脱险与爆坑级巨坑
     {
-      name: '爆山跳砸',
+      name: '爆坑跳砸',
       t0: LEAP_CUT,
       t1: CHARGE_CUT,
-      debrisCap: MOUNTAIN_DEBRIS_CAP,
+      debrisCap: HEAVY_DEBRIS_CAP,
       cam: smoothShot(
         LEAP_CUT,
         CHARGE_CUT,
@@ -706,12 +735,12 @@ export const beat: Beat = {
         { posSigmaSec: 0.11, dirSigmaSec: 0.14 },
       ),
     },
-    // 镜 3 锁声疾冲：中场南侧平滑横移，拍监守者 23.4 m/s 锁声拧身压肩爆山撞穿中东断墙直扑巷口刘心忠
+    // 镜 3 锁声疾冲：中场南侧平滑横移，拍监守者 23.4 m/s 锁声拧身压肩贯墙撞穿中东断墙直扑巷口刘心忠
     {
       name: '锁声疾冲',
       t0: CHARGE_CUT,
       t1: PUNCH_CUT,
-      debrisCap: MOUNTAIN_DEBRIS_CAP,
+      debrisCap: HEAVY_DEBRIS_CAP,
       cam: smoothShot(
         CHARGE_CUT,
         PUNCH_CUT,
@@ -719,22 +748,22 @@ export const beat: Beat = {
         { posSigmaSec: 0.1, posZSigmaSec: 0, dirSigmaSec: 0.14 },
       ),
     },
-    // 镜 4 被迫碎盾·穿亭：盾前 62° → 顺滑绕至 95° 退拉跟飞，记录终结档 16 帧碎盾反色与 38 m/s 撞断亭柱
-    { name: '被迫碎盾·穿亭', t0: PUNCH_CUT, t1: kbTimeAt(12.6), debrisCap: MOUNTAIN_DEBRIS_CAP, cam: fistShot },
-    // 镜 5 滑出废墟：亭子东南高机位平缓摇跟，刘心忠撞断第二根柱根跌出废墟咳喘爬起
+    // 镜 4 被迫碎盾·穿亭：盾前 62° → 顺滑绕至 95° 退拉跟飞，记录终结档 16 帧碎盾反色与 109 m/s 撞断亭柱
+    { name: '被迫碎盾·穿亭', t0: PUNCH_CUT, t1: kbTimeAt(12.6), debrisCap: HEAVY_DEBRIS_CAP, cam: fistShot },
+    // 镜 5 滑出废墟：无顶南巷开阔位平缓摇跟（避开亭檐前景挡屏），刘心忠撞断第二根柱根跌出废墟咳喘爬起
     {
       name: '滑出废墟',
       t0: kbTimeAt(12.6),
       t1: LI_CUT0,
-      debrisCap: MOUNTAIN_DEBRIS_CAP,
-      cam: smoothShot(kbTimeAt(12.6), LI_CUT0, (a) => ({ pos: G4(-875.3, -47.3, 234.6), tgt: up(liuMove.at(a), 0.5), lens: 20 }), { posSigmaSec: 0, dirSigmaSec: 0.14 }),
+      debrisCap: HEAVY_DEBRIS_CAP,
+      cam: smoothShot(kbTimeAt(12.6), LI_CUT0, (a) => ({ pos: G4(-875.0, -48.2, 239.6), tgt: up(liuMove.at(a), 0.6), lens: 20 }), { posSigmaSec: 0, dirSigmaSec: 0.12 }),
     },
-    // 镜 6 李樱趁乱西撤：北墙西侧偏高平滑摇跟，彻底零新羊毛 38 m/s 破风高速掠出画西直奔 #240
+    // 镜 6 李樱趁乱西撤：北墙西侧偏高平滑摇跟，彻底零新羊毛 86–92 m/s 破风爆发掠出画西直奔 #240
     {
       name: '李樱趁乱西撤',
       t0: LI_CUT0,
       t1: LI_CUT1,
-      cam: smoothShot(LI_CUT0, LI_CUT1, (a) => ({ pos: G4(-887.5, -47.0, 220.0), tgt: up(liMove.at(a), 1.2), lens: 22 }), { posSigmaSec: 0, dirSigmaSec: 0.16 }),
+      cam: smoothShot(LI_CUT0, LI_CUT1, (a) => ({ pos: G4(-887.5, -47.0, 220.0), tgt: up(liMove.at(a), 1.2), lens: 21 }), { posSigmaSec: 0, dirSigmaSec: 0.09 }),
     },
     // 镜 7 攀墙被锁：监守者西南偏高平滑缓推，画左上黄叛攀北墙缺口踩落碎砖、画右监守者回头锁死起蓄音爆
     {
@@ -743,20 +772,20 @@ export const beat: Beat = {
       t1: ROCKET_CUT,
       cam: dollyShot(LI_CUT1, ROCKET_CUT, { pos: G4(-871.6, -47.0, 218.8), tgt: lerpV(up(P2, 1.5), up(HL, 1.1), 0.48) as V3, lens: 18 }, { pos: G4(-871.3, -47.1, 218.5), tgt: lerpV(up(P2, 1.7), up(HL, 1.1), 0.45) as V3, lens: 19 }),
     },
-    // 镜 8 火箭跳救场：南巷口低机位平滑跟升，爆山级迫击炮定向推冲环 + 45 m/s 破风锥掠巷直扑墙沿
+    // 镜 8 火箭跳救场：南巷口低机位平滑跟升，爆坑级迫击炮定向推冲环 + 113.6 m/s 破风锥掠巷直扑墙沿
     {
       name: '火箭跳救场',
       t0: ROCKET_CUT,
       t1: BOOM_CLOSE,
-      debrisCap: MOUNTAIN_DEBRIS_CAP,
+      debrisCap: HEAVY_DEBRIS_CAP,
       cam: smoothShot(
         ROCKET_CUT,
         BOOM_CLOSE,
         (a) => {
-          const me = liuMove.at(softMax(a, t.rocket, 0.06));
-          return { pos: add3(me, [3.6, -4.4, 2.5]), tgt: up(me, 0.9), lens: 18 };
+          const me = liuMove.at(softMax(a, t.rocket, 0.04));
+          return { pos: add3(me, [4.0, -5.0, 2.7]), tgt: up(me, 0.9), lens: 17 };
         },
-        { posSigmaSec: 0.13, posZSigmaSec: 0.15, dirSigmaSec: 0.12 },
+        { posSigmaSec: 0.07, posZSigmaSec: 0.08, dirSigmaSec: 0.07 },
       ),
     },
     // 镜 9 蓄力压迫：监守者胸口肋骨大张、碎石狂吸的近景压迫
@@ -766,30 +795,30 @@ export const beat: Beat = {
       t1: t.rocketLand,
       cam: dollyShot(BOOM_CLOSE, t.rocketLand, { pos: boomCloseCam(3.4, 1.2), tgt: add3(boom.chestAt(BOOM_CLOSE), [0, 0, 0.2]), lens: 20 }, { pos: boomCloseCam(3.0, 1.2), tgt: add3(boom.chestAt(t.rocketLand), [0, 0, 0.2]), lens: 20 }),
     },
-    // 镜 10 双人崩上墙：监守者西南贴地仰角广角，画左上刘心忠落到黄叛身旁毫秒不歇砸出第二发爆山炮把两人崩上北墙顶
+    // 镜 10 双人崩上墙：监守者西南贴地仰角广角，画左上刘心忠落到黄叛身旁毫秒不歇砸出第二发爆坑炮以 108/103 m/s 崩上北墙顶
     {
       name: '双人崩上墙',
       t0: t.rocketLand,
       t1: t.fire,
-      debrisCap: MOUNTAIN_DEBRIS_CAP,
+      debrisCap: HEAVY_DEBRIS_CAP,
       cam: smoothShot(
         t.rocketLand,
         t.fire,
         (a) => {
           const k = smootherstep01(win(a, t.blast, t.fire));
-          return { pos: G4(-870.6, -50.0, 219.6), tgt: add3(lerpV(boom.chestAt(a), up(HL, 1.2), 0.5) as V3, [0, 0, 1.1 * k]), lens: 18 };
+          return { pos: G4(-870.6, -50.0, 219.6), tgt: add3(lerpV(boom.chestAt(a), up(HL, 1.2), 0.5) as V3, [0, 0, 1.3 * k]), lens: 18 };
         },
-        { posSigmaSec: 0, dirSigmaSec: 0.15 },
+        { posSigmaSec: 0, dirSigmaSec: 0.14 },
       ),
     },
-    // 镜 11 爆山音爆：出手停顿 7 帧，宽大冷青声波管斜贯北墙缺口
-    { name: '爆山音爆', t0: t.fire, t1: HIT_CUT, cam: () => ({ pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
-    // 镜 12 轰开北楼：爆山音爆贯通墙北整栋大楼南墙轰出巨型缺口
+    // 镜 11 爆楼音爆：出手停顿 7 帧，宽大冷青声波管斜贯北墙缺口
+    { name: '爆楼音爆', t0: t.fire, t1: HIT_CUT, cam: () => ({ pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
+    // 镜 12 轰开北楼：爆楼级音爆贯通墙北整栋大楼南墙轰出巨型缺口
     {
       name: '轰开北楼',
       t0: HIT_CUT,
       t1: WALL_CUT,
-      debrisCap: MOUNTAIN_DEBRIS_CAP,
+      debrisCap: HEAVY_DEBRIS_CAP,
       cam: dollyShot(HIT_CUT, WALL_CUT, { pos: G4(-872.44, -43.6, 206.0), tgt: G4(-871.6, -47.2, 199.4), lens: 22 }, { pos: G4(-872.48, -44.1, 204.9), tgt: G4(-871.7, -47.3, 199.4), lens: 24 }),
     },
     // 镜 13 墙顶屏息：监守者歪头听、北墙东段顶两人伏低屏息（精确对齐 handoffB3）

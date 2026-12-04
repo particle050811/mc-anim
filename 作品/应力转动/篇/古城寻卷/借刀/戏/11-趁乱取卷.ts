@@ -1,7 +1,7 @@
 // 7-趁乱取卷（转 4，第五轮 3.8 秒，分镜见 剧本.md 与交卷 04）：彻底删除全部 21 块羊毛（1 块脚下 padWool + 20 块 wallWool）与原地站桩叹气！
-// 趁东边音爆刚落之乱，李樱以 38 m/s 破风残影翻入 #240 残屋 → 零羊毛硬落踏裂深板岩起火星石屑、斜滑急刹至箱前 →
+// 趁东边爆楼级音爆刚落之乱，李樱以 72–85 m/s 破风爆发残影冲入并凌空翻入 #240 残屋 → 零羊毛硬落踏裂深板岩起火星石屑、斜滑急刹至箱前 →
 // 一把掀盖箱子立刻变白蓝（Lootr 已开贴图），清晰露出两行「古卷 / +I 保护（最高为V）」（无顶边裁字），2.65s 抓出附魔紫光古卷并同帧清空槽位压入怀中 →
-// 不等箱盖合严，二段借力东北残墙角以 30 m/s 跃上北侧 z=221 8 格高墙断梁东端 (-950.5, -42.0, 221.5) 半蹲欲撤，精准对接 7-交手「瞥见 / 炸屋」。
+// 不等箱盖合严，二段借力东北残墙角以 78–80 m/s 爆发跃上北侧 z=221 8 格高墙断梁东端 (-950.5, -42.0, 221.5) 半蹲欲撤，精准对接 7-交手「瞥见 / 炸屋」。
 // 画面外：监守者慢步至北墙根 handoffB3.warden 歪头听墙顶，黄叛与刘心忠伏低屏息于北墙东段顶。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
@@ -11,7 +11,7 @@ import { wardenChain, wardenStand, type WardenMove } from '@库/生物/监守者
 import { sparksGlows, type SparkEmitter } from '@库/特效/火星.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { lootPose, mixPose } from '../../古城戏台/古城戏.ts';
-import { add3, arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
 import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
@@ -24,20 +24,32 @@ const key = '7-趁乱取卷';
 const SEC = 3.8;
 const { chest, chestId } = spots.tomeChest;
 
+/** 爆发弧线：保持与原抛物弧完全一致的空间轨迹与安全弧顶（零穿墙、不撞顶），起跳瞬间拉升至 75–85 m/s 并在落点自然急刹 */
+const burstArcTimed = (p0: V3, p1: V3, t0: number, t1: number, apex: number, power = 1.8): MoveSeg => ({
+  t0,
+  t1,
+  at: (t) => {
+    const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+    const w = 1 - Math.pow(1 - u, power);
+    const p = lerpV(p0, p1, w) as V3;
+    return [p[0], p[1], p[2] + 4 * apex * w * (1 - w)];
+  },
+});
+
 // ---------- 实测坐标（交卷 04 §1.2 & §3.1，全实心底、零穿模） ----------
-const ENTRY_START = G4(-948.5, -51.0, 219.6);
+const ENTRY_START = G4(-948.5, -51.0, 217.2);
 const HOP_FROM = G4(-948.6, -51.0, 224.4); // 蹬地翻越 #240 东北墙头起跳点
 const LAND_SPOT = G4(-951.4, -50.0, 231.0); // 屋内零羊毛硬落硬刹点（实心深板岩）
 const STAND = tomeChestStand; // (-952.5, -50.0, 229.5) #240 箱南开箱站位
 const WALL_STEP = G4(-950.5, -47.0, 227.5); // #240 东北残墙角二段借力轻点（脚下 cracked_deepslate_bricks 实心）
 export const HANDOFF_WALL = endB3LiWall; // (-950.5, -42.0, 221.5) z=221 8 格高墙断梁东端（相对北墙顶 0 遮挡，挡死箱子 12 格）
 
-// ---------- 关键时间轴（精确对齐 借刀/界面.ts 与 借刀/声音.ts 契约） ----------
+// ---------- 关键时间轴（精确对齐 借刀/界面.ts 与 借刀/声音.ts 契约，open/uiIn/take/tuck/uiOut 零漂移） ----------
 export const times = {
   run0: 0,
-  hop: 0.24,
-  vaultCut: 0.34,
-  land: 0.62,
+  hop: 0.14,
+  vaultCut: 0.24,
+  land: 0.56,
   slideEnd: 0.86,
   open: 0.9,
   lidOpen: 0.9, // 抬盖瞬间 Lootr 切换已开白蓝贴图 old_chest_opened
@@ -49,25 +61,25 @@ export const times = {
   wallCut: 3.05, // 切镜 4「上墙」
   jump1Start: 3.08, // 不等箱盖合严直接起跳
   lidClose: 3.15, // 箱盖自然回落合上
-  wallKick: 3.3, // 脚尖轻点东北残墙角借力
-  jump2Start: 3.35, // 二段蹬出 30 m/s 跃上 8 格高墙
-  wallLand: 3.66, // 轻巧落定 z=221 断梁东端半蹲收势
+  wallKick: 3.28, // 脚尖轻点东北残墙角借力（77.5 m/s 第一跃）
+  jump2Start: 3.32, // 二段蹬出 80.4 m/s 爆发跃上 8 格高墙
+  wallLand: 3.62, // 轻巧落定 z=221 断梁东端半蹲收势
   endA: SEC,
 };
 
-// ---------- 李樱（男）位移轨：38 m/s 冲入 → 翻越残墙 → 零羊毛硬落斜滑急刹 → 开箱抢卷 → 二段借力跃上 8 格高墙 ----------
-const run = sprint([ENTRY_START, G4(-948.5, -51.0, 222.0), HOP_FROM], 0, 38, 0.03, 0.04);
+// ---------- 李樱（男）位移轨：72 m/s 冲入 → 84.5 m/s 翻越残墙 → 零羊毛硬落斜滑急刹 → 开箱抢卷 → 78/80 m/s 二段借力跃上 8 格高墙 ----------
+const run = sprint([ENTRY_START, G4(-948.5, -51.0, 221.0), HOP_FROM], 0, 72, 0.02, 0.02);
 const runS = runSample(run.at, gaitTable(run.at, run.t0, run.t1));
-// 飞越 #240 东北墙头（墙顶 y=-47），弧顶过 y=-45.8，脚底留足余量零穿墙
-const vault = arcMoveTimed(HOP_FROM, LAND_SPOT, times.hop, times.land, 4.2);
+// 飞越 #240 东北墙头（墙顶 y=-47），弧顶过 y=-45.8，脚底留足余量零穿墙，0.42s q=1.85 起跳峰速 84.5 m/s
+const vault = burstArcTimed(HOP_FROM, LAND_SPOT, times.hop, times.land, 4.2, 1.85);
 const slide = {
   t0: times.land,
   t1: times.slideEnd,
-  at: (a: number): V3 => lerpV(LAND_SPOT, STAND, 1 - Math.pow(1 - win(a, times.land, times.slideEnd), 2.1)) as V3,
+  at: (a: number): V3 => lerpV(LAND_SPOT, STAND, 1 - Math.pow(1 - win(a, times.land, times.slideEnd), 2.2)) as V3,
 };
-// 第一跳：箱前斜窜上东北残墙角；第二跳：脚尖轻点借力 30 m/s 跃上北侧 8 格高墙断梁东端
-const hopCorner = arcMoveTimed(STAND, WALL_STEP, times.jump1Start, times.wallKick, 1.35);
-const hopWall = arcMoveTimed(WALL_STEP, HANDOFF_WALL, times.jump2Start, times.wallLand, 1.85);
+// 第一跳：箱前 77.5 m/s 斜窜上东北残墙角；第二跳：脚尖轻点借力 80.4 m/s 跃上北侧 8 格高墙断梁东端
+const hopCorner = burstArcTimed(STAND, WALL_STEP, times.jump1Start, times.wallKick, 1.35, 1.75);
+const hopWall = burstArcTimed(WALL_STEP, HANDOFF_WALL, times.jump2Start, times.wallLand, 1.85, 1.75);
 const move = moveTrack([
   run,
   holdAt(HOP_FROM, run.t1, times.hop),
@@ -252,30 +264,30 @@ const env: EnvDef[] = [
 ];
 
 const speedDashes: SpeedDashSpec[] = [
-  // 38 m/s 破风冲入与凌空翻越残墙
+  // 72–84.5 m/s 破风冲入与凌空翻越残墙
   {
     t0: 0,
     t1: times.land,
     posAt: (x) => add3(move.at(x), [0, 0, 1.0]),
     style: 'wind',
-    minSpeed: 16,
-    fullSpeed: 38,
-    cone: { radius: 1.25, length: 4.0, rings: 2, opacity: 0.78 },
-    streaks: { count: 30, radiusRange: [0.85, 2.8], length: 1.0 },
-    ribbon: { lengthSec: 0.13, width: 0.34 },
+    minSpeed: 22,
+    fullSpeed: 80,
+    cone: { radius: 1.35, length: 4.5, rings: 2, opacity: 0.84 },
+    streaks: { count: 34, radiusRange: [0.85, 3.0], length: 1.15 },
+    ribbon: { lengthSec: 0.12, width: 0.36 },
     seed: 2251,
   },
-  // 二段借力 30 m/s 跃上北侧 8 格高墙
+  // 二段借力 78–80.4 m/s 爆发跃上北侧 8 格高墙
   {
-    t0: times.jump2Start,
+    t0: times.jump1Start,
     t1: times.wallLand,
     posAt: (x) => add3(move.at(x), [0, 0, 1.0]),
     style: 'wind',
-    minSpeed: 14,
-    fullSpeed: 32,
-    cone: { radius: 1.15, length: 3.4, rings: 2, opacity: 0.72 },
-    streaks: { count: 24, radiusRange: [0.8, 2.6], length: 0.9 },
-    ribbon: { lengthSec: 0.12, width: 0.3 },
+    minSpeed: 22,
+    fullSpeed: 78,
+    cone: { radius: 1.25, length: 4.0, rings: 2, opacity: 0.78 },
+    streaks: { count: 28, radiusRange: [0.8, 2.8], length: 1.05 },
+    ribbon: { lengthSec: 0.11, width: 0.32 },
     seed: 2252,
   },
 ];
@@ -294,7 +306,7 @@ export const beat: Beat = {
   speedDashes,
   fx: slideFx,
   shots: [
-    // 镜 1 冲入：残屋南侧平滑微推摇跟，38 m/s 沿北巷缺口破风疾冲跃向东北墙头（越过墙角前硬切入屋，避免东墙挡前景）
+    // 镜 1 冲入：残屋南侧平滑微推摇跟，72–85 m/s 沿北巷缺口破风疾冲跃向东北墙头（越过墙角前硬切入屋，避免东墙挡前景）
     {
       name: '冲入',
       t0: 0,
@@ -310,7 +322,7 @@ export const beat: Beat = {
             lens: 19,
           };
         },
-        { posSigmaSec: 0.08, dirSigmaSec: 0.1 },
+        { posSigmaSec: 0.05, dirSigmaSec: 0.06 },
       ),
     },
     // 镜 2 翻刹：屋内西南低角平滑微推，凌空翻入无羊毛残屋硬落踏裂深板岩起火星斜滑急刹至箱前
@@ -327,7 +339,7 @@ export const beat: Beat = {
       t1: times.wallCut,
       cam: dollyShot(times.open, times.wallCut, { pos: G4(-954.1, -48.4, 228.9), tgt: G4(-952.6, -49.3, 229.1), lens: 19 }, { pos: G4(-954.0, -48.3, 229.1), tgt: G4(-952.5, -49.15, 229.3), lens: 19 }),
     },
-    // 镜 4 上墙：残屋东侧高机位平滑跟升（实测全程 0 遮挡），smoothShot 跟住二段腾空跃上 z=221 8 格高墙断梁东端不出画
+    // 镜 4 上墙：残屋东侧高机位平滑跟升（实测全程 0 遮挡），smoothShot 跟住 78–80 m/s 二段腾空跃上 z=221 8 格高墙断梁东端不出画
     {
       name: '上墙',
       t0: times.wallCut,
@@ -343,7 +355,7 @@ export const beat: Beat = {
             lens: 18,
           };
         },
-        { posSigmaSec: 0.1, posZSigmaSec: 0.12, dirSigmaSec: 0.1 },
+        { posSigmaSec: 0.07, posZSigmaSec: 0.08, dirSigmaSec: 0.07 },
       ),
     },
   ],
