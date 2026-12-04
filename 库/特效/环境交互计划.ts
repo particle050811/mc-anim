@@ -75,11 +75,14 @@ export const footstepsFx = (o: { steps: readonly Footstep[]; strong?: boolean; d
   return fx;
 };
 
+export type WallCrack = { width?: number; glowCool?: number; reach?: number; branches?: number; rim?: number };
 /** 撞墙：penetrate（默认速度 ≥ 10 格/秒）撞穿一个身体大小的洞、碎块和尘往前喷；撞不穿就在墙上砸一个坑、碎块往回崩。洞口一圈放射裂纹
  *  exit：撞穿时墙多厚（格）和出口那面的裁剪；给了出口那面也崩一圈碎渣、长一圈裂纹（从出口那边看才看得见洞口裂开）
  *  crater：撞不穿时砸不砸坑（默认砸）；墙只有 1 格厚就别砸，砸掉一格就是个透亮的洞
- *  crack：洞口那圈裂纹的缝宽（格，默认 0.12）、裂纹头那一下热光几秒褪完（默认 0.12，裂纹计划.ts 的 glow.cool）：细柱子上粗缝加一路橙光，读成一根根藤蔓 */
-export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; exit?: { depth: number; clip?: Clip }; crater?: boolean; crack?: { width?: number; glowCool?: number }; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+ *  crack：洞口那圈裂纹的缝宽（格，默认 0.12）、裂纹头那一下热光几秒褪完（默认 0.12，裂纹计划.ts 的 glow.cool）：细柱子上粗缝加一路橙光，读成一根根藤蔓；
+ *  reach 裂纹最远到哪（格，默认 洞口 + 2.4 + 0.05 × 速度）、branches 几条主裂纹（默认 10）、rim 黑缝两边新茬浅边多不透明（默认 0.4，裂纹计划.ts 的 rim）：
+ *  长墙上裂纹爬满四五格、浅边被打中的暖光一照，一条条金线像树根（6-风矢借道 撞广场西墙） */
+export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; exit?: { depth: number; clip?: Clip }; crater?: boolean; crack?: WallCrack; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
   const seed = o.seed ?? 1;
   const color = o.dustColor ?? dustColors.deepslate;
   const speed = Math.max(1, Math.hypot(o.velocity[0], o.velocity[1], o.velocity[2]));
@@ -118,16 +121,18 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
   // 撞穿：裂纹从洞口（身子大小）起；撞不穿：从撞点附近起，撞点压暗一块
   const inner = penetrate ? Math.max(width, height) * 0.5 + 0.2 : 0.3;
   // 墙上的裂纹比地上的粗、长（原片 8:11 墙上那种又黑又粗、爬满一面墙）
-  const reach = inner + 2.4 + 0.05 * speed;
+  const reach = o.crack?.reach ?? inner + 2.4 + 0.05 * speed;
   const crackWidth = o.crack?.width ?? 0.12;
+  const branches = o.crack?.branches ?? 10;
   const glow = o.crack?.glowCool !== undefined ? { cool: o.crack.glowCool } : undefined;
-  const cracks = [crackDecal({ sec: o.sec, at: o.at, normal: n, radius: reach, inner, branches: 10, width: crackWidth, rings: 1, growSpeed: 60, dent: penetrate ? undefined : { radius: 0.8, alpha: 0.4 }, seed: seed * 11 + 6, clip: o.clip, ...(glow ? { glow } : {}) })];
+  const rim = o.crack?.rim !== undefined ? { rim: o.crack.rim } : {};
+  const cracks = [crackDecal({ sec: o.sec, at: o.at, normal: n, radius: reach, inner, branches, width: crackWidth, rings: 1, growSpeed: 60, dent: penetrate ? undefined : { radius: 0.8, alpha: 0.4 }, seed: seed * 11 + 6, clip: o.clip, ...(glow ? { glow } : {}), ...rim })];
   if (penetrate && o.exit) {
     const out = add(o.at, n, -o.exit.depth);
     const m: V3 = [-n[0], -n[1], -n[2]];
     const t = o.sec + o.exit.depth / speed;
     breaks.push({ kind: 'spray', sec: t, at: out, normal: m, count: 140, ring: Math.max(width, height) * 0.5, radius: Math.max(width, height) * 0.5 + 1.6, spreadSpeed: 40, speed: 13, cone: 0.6, size: [0.05, 0.22], kick: [dir[0] * 9, dir[1] * 9, dir[2] * 9], dust: 0, seed: seed * 11 + 7 });
-    cracks.push(crackDecal({ sec: t, at: out, normal: m, radius: reach, inner, branches: 11, width: crackWidth, rings: 1, growSpeed: 60, seed: seed * 11 + 8, clip: o.exit.clip, ...(glow ? { glow } : {}) }));
+    cracks.push(crackDecal({ sec: t, at: out, normal: m, radius: reach, inner, branches: o.crack?.branches ?? 11, width: crackWidth, rings: 1, growSpeed: 60, seed: seed * 11 + 8, clip: o.exit.clip, ...(glow ? { glow } : {}), ...rim }));
   }
   return {
     breaks,
