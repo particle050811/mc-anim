@@ -412,6 +412,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
+    "音效/block.wood.break.4": {
+      "duration": 0.5,
+      "peakDb": -6,
+      "loudness": -29.3,
+      "sha": "de868b3119b0"
+    },
     "音效/block.wool.break.1": {
       "duration": 0.203469,
       "peakDb": -6.9,
@@ -543,12 +549,6 @@ const soundTable: SoundTable = {
       "peakDb": -7.9,
       "loudness": -26,
       "sha": "c280a0b86fdb"
-    },
-    "音效/efn.whoosh_heavy_4": {
-      "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,

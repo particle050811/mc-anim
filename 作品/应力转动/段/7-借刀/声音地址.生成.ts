@@ -25,8 +25,9 @@ import sound19 from "asset:音效/entity.warden.tendril_clicks.5";
 import sound20 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound21 from "asset:音效/epicfight.entity.hit.clash";
 import sound22 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound23 from "asset:音效/item.trident.hit.1";
-import sound24 from "asset:音效/item.trident.throw.1";
+import sound23 from "asset:音效/item.elytra.flying";
+import sound24 from "asset:音效/item.trident.hit.1";
+import sound25 from "asset:音效/item.trident.throw.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -53,8 +54,9 @@ const soundUrl: SoundUrl = {
     "音效/epicfight.entity.hit.blunt.1": sound20,
     "音效/epicfight.entity.hit.clash": sound21,
     "音效/epicfight.entity.weapon.whoosh_sharp": sound22,
-    "音效/item.trident.hit.1": sound23,
-    "音效/item.trident.throw.1": sound24,
+    "音效/item.elytra.flying": sound23,
+    "音效/item.trident.hit.1": sound24,
+    "音效/item.trident.throw.1": sound25,
   },
   表: soundTable,
 };

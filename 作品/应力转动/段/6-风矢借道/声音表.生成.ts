@@ -496,6 +496,12 @@ const soundTable: SoundTable = {
       "loudness": -18.3,
       "sha": "01ac7273dbd1"
     },
+    "音效/epicfight.skill.rocket_jump": {
+      "duration": 2.706644,
+      "peakDb": -3.7,
+      "loudness": -18.8,
+      "sha": "37714094bed5"
+    },
     "音效/item.elytra.flying": {
       "duration": 10.220333,
       "peakDb": -12.3,
