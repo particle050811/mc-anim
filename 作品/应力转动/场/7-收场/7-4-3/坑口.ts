@@ -1,26 +1,45 @@
-// 7-4-3 镜头 1 坑口：刘心忠、黄叛从竖井里强者跳上来，落在坑北沿（用户 10-19 定：只演最后一跳，镜头要看到他们从下往上飞起来）。纯函数，输入段内秒。
-// 场景、坑、竖井、卫兵和 6-3-10 末帧同一套（6-3-8/画面.tsx 的 PursuerScene）；坑口没有幽灵马：召唤的马爬不上 141 米的竖井，留在了下面。
-// 6-3-10 围在坑口的九个卫兵还在原位往下看（`guardPoseAt` 取 6-3-10 末帧）；两人冒出井口时各自一惊：蹲着的站起来、往后让半步，
-//   头先、身子随后转过去盯着离自己近的那一个。
-// 跳：古城4x布局/强者.ts 的 `eliteLeap`（重力 32），起点在井下 15 米、落点井心往北 4.5 米；往上冲出井口时竖直 30 米/秒，出井口时水平才走了 1 米，不擦井壁。
+// 7-4-3 镜 1（炸出竖井）与镜 2（惊魂定调）：刘心忠、黄叛从粗糙塌陷竖井高速炸出、翻身重落坑北沿滑刹，卫兵惊退围拢；
+// 随即在坑北沿侧景定调——黄叛回头望深坑说 7-黄叛-活不成、刘心忠凝重望坑转身下令 7-刘心忠-速报城主（均按实配时长精准对齐 1/60s）。
+// 机位全部使用 engine/core/机位.ts 的保形单调样条 smoothRigSpline + 高斯低通 smoothCam，彻底根治旧版 38 次反号高频抖动。
 import type { V3 } from '@engine/model/parts.tsx';
+import type { LineCue } from '@engine/audio/台词句.ts';
 import { type FigurePose } from '@库/角色/骨架姿势.ts';
 import { eliteLeap, type Jump } from '../../../地点/古城4x/布局/强者.ts';
-import { flightPose, landPoseSec, mixPose, nearYaw, standAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
+import { flightPose, landPoseSec, mixPose, nearYaw, pivotStep, standAt } from '../../../篇/古城寻卷/古城戏台/古城戏.ts';
 import { shaftCellCenter } from '../../../篇/古城寻卷/边城下坠/编排.ts';
 import pitSurfaceTable from 'asset:数据/镜头/6-3-下坠/竖井4x.坑面';
 import { guardPoseAt, lastSec as lastSec6, guardPositions, type GuardPose } from '../../../篇/古城寻卷/边城追兵/编排.ts';
 import { borderTownPos } from '../../../地点/主世界/主世界116.ts';
-import { smoothstep01, lerp } from '@engine/core/数学.ts';
-import type { Cam } from '@engine/core/机位.ts';
+import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
+import { smoothCam, smoothRigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
+import huangLine from '../../../台词/7-黄叛-活不成.ts';
+import liuLine from '../../../台词/7-刘心忠-速报城主.ts';
 
 const D2R = Math.PI / 180;
-const add = (a: number[], b: number[]): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const yawTo = (p: number[], q: number[]) => Math.atan2(-(q[0] - p[0]), q[1] - p[1]) / D2R;
-const pitchTo = (p: number[], q: number[]) => Math.atan2(q[2] - p[2], Math.hypot(q[0] - p[0], q[1] - p[1])) / D2R;
+const add = (a: readonly number[], b: readonly number[]): V3 => [a[0]! + b[0]!, a[1]! + b[1]!, a[2]! + b[2]!];
+const yawTo = (p: readonly number[], q: readonly number[]) => Math.atan2(-(q[0]! - p[0]!), q[1]! - p[1]!) / D2R;
+const pitchTo = (p: readonly number[], q: readonly number[]) => Math.atan2(q[2]! - p[2]!, Math.hypot(q[0]! - p[0]!, q[1]! - p[1]!)) / D2R;
 const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
+const snap60 = (s: number) => Math.round(s * 60) / 60;
 
-// 坑面高度（同 6-3-8/编排/卫兵.ts 的 groundHeight：井心 ±11 格，井口和表外按 0）
+// ---------- 室外两镜精确时间轴（全部对齐 1/60 秒，与定稿配音严丝合缝） ----------
+export const pitShot1End = 2.4; // 镜 1：炸出竖井 + 翻身重落滑刹 + 卫兵惊退围拢
+export const huangLineSec = 2.55; // 7-黄叛-活不成（2.949s → 5.499s）
+export const liuLineSec = snap60(huangLineSec + huangLine.duration + 0.15); // 5.650s（5.143s → 10.793s）
+export const pitShot2End = snap60(liuLineSec + liuLine.duration + 0.15); // 10.950s
+
+/** 坑口两句对白 cue（秒制，fps = 1 供 sentenceNod 驱动无嘴角色随字轻点） */
+export const pitLineCues: readonly LineCue[] = [
+  { 句: huangLine, frame: huangLineSec },
+  { 句: liuLine, frame: liuLineSec },
+];
+
+// 刘心忠台词句中停顿与下令节点（对齐 7-刘心忠-速报城主.ts：「怪物」2.24s 止、「立刻」2.72s 起、「呈送城主」4.16..5.12s）
+const liuTurnStartSec = liuLineSec + 2.22;
+const liuTurnEndSec = liuLineSec + 2.72;
+const liuOrderStrideStartSec = liuLineSec + 4.25;
+
+// 坑面高度（同 边城追兵/编排/卫兵.ts：井心 ±11 格，井口和表外按 0）
 const surfaceZ = (x: number, y: number) => {
   const c = shaftCellCenter();
   const h = (pitSurfaceTable as unknown as { 高: (number | null)[][] }).高[Math.round(x - c[0]) + 11]?.[Math.round(y - c[1]) + 11];
@@ -31,107 +50,257 @@ const onSurface = (dx: number, dy: number): V3 => {
   return [c[0] + dx, c[1] + dy, surfaceZ(c[0] + dx, c[1] + dy)];
 };
 
-// ---------- 两人 ----------
-const LAND_SEC = 0.25; // 落地深蹲（强者.ts 的 landingSquatSec）
-const RISE_SEC = 1 / 3; // 蹲完站直
-type Leaper = { leap: Jump; armRScale: number; look: (t: number) => { yaw: number; headYaw: number; headPitch: number } };
-const leaper = (dx0: number, dy0: number, dx1: number, dy1: number, startSec: number) => {
+// ---------- 两人：井下炸出 → 高空翻身（~0.98s 顶点）→ 重落北沿平整石面滑刹（~1.56s）→ 起身惊魂定调 → 转身急赴指挥室 ----------
+const SKID_SEC = 0.34; // 落地重压滑刹时长
+const RISE_SEC = 0.34; // 滑刹稳住后起身站直
+
+type LeaperSpec = {
+  leap: Jump;
+  skidTo: V3;
+  armRScale: number;
+  breathPhase: number;
+};
+
+const makeLeaper = (
+  dx0: number,
+  dy0: number,
+  dx1: number,
+  dy1: number,
+  skidDx: number,
+  skidDy: number,
+  startSec: number,
+  armRScale: number,
+  breathPhase: number,
+  apexH: number,
+): LeaperSpec => {
   const c = shaftCellCenter();
-  return eliteLeap(add(c, [dx0, dy0, -15]), onSurface(dx1, dy1), 7, startSec);
+  const leap = eliteLeap(add(c, [dx0, dy0, -8]), onSurface(dx1, dy1), apexH, startSec);
+  const skidTo = onSurface(dx1 + skidDx, dy1 + skidDy);
+  return { leap, skidTo, armRScale, breathPhase };
 };
-const liuLeap = leaper(-0.6, -0.7, -1.3, 4.7, 5 / 12);
-const huangLeap = leaper(0.6, -0.5, 1.4, 4.4, 0.625);
-const landSec = (L: Jump) => L.f1;
-// 冒出井口（脚底高过井口一圈的坑面）的那一刻，卫兵从这一刻起反应
-const emergeSec = (L: Jump) => L.f0 + L.tUp - Math.sqrt(Math.max(0, L.top - (L.p0[2] + 7)) / 16);
 
-// 落地站直以后：黄叛先扭头看刘心忠、身子跟着侧过来；刘心忠扫一眼东边围着的卫兵，身子也带过去一点
-const huangLook = (t: number) => {
-  const k = smoothstep01((t - landSec(huangLeap) - LAND_SEC - 1 / 12) / (7 / 24));
-  const toLiu = wrap(yawTo(huangLeap.p1, liuLeap.p1) - huangLeap.yaw);
-  const body = smoothstep01((t - landSec(huangLeap) - LAND_SEC - 5 / 24) / 0.375) * toLiu * 0.45;
-  return { yaw: huangLeap.yaw + body, headYaw: k * toLiu - body, headPitch: -4 * k };
+// 刘心忠率先炸出落坑北平整石面（-1.2, +6.0 → 滑刹至 -1.2, +7.4，零石台阶遮脚）；黄叛紧随其后落坑北偏东（+1.3, +5.6 → 滑刹至 +1.3, +6.9）
+const liuSpec = makeLeaper(-0.55, -0.5, -1.2, 6.0, 0.0, 1.4, 0.05, 0.5, 0.0, 6.2);
+const huangSpec = makeLeaper(0.55, -0.4, 1.3, 5.6, 0.0, 1.3, 0.11, 1.0, 1.4, 5.8);
+
+const emergeSec = (L: Jump) => L.f0 + L.tUp - Math.sqrt(Math.max(0, L.top - shaftCellCenter()[2]) / 16);
+
+export const pitFxEvents = () => {
+  const c = shaftCellCenter();
+  return {
+    blastAt: add(c, [0, 0.2, 0.2]),
+    blastSec: 0.04,
+    liuLandAt: liuSpec.leap.p1,
+    liuLandSec: liuSpec.leap.f1,
+    huangLandAt: huangSpec.leap.p1,
+    huangLandSec: huangSpec.leap.f1,
+  };
 };
-const liuLook = (t: number) => {
-  const k = smoothstep01((t - landSec(liuLeap) - LAND_SEC - 0.25) / (1 / 3));
-  const body = smoothstep01((t - landSec(liuLeap) - LAND_SEC - 0.375) / (5 / 12)) * -14;
-  return { yaw: liuLeap.yaw + body, headYaw: -30 * k - body, headPitch: -6 * k };
+
+// 镜 2 站定后各自表演（守「转头带身」「待机小动作」规矩）
+const shot2ActorPose = (who: '刘' | '黄', t: number): FigurePose => {
+  const spec = who === '刘' ? liuSpec : huangSpec;
+  const c = shaftCellCenter();
+  const pitLookTarget = add(c, [0, 0.3, -1.5]);
+  const baseLoc = spec.skidTo;
+  const facePitYaw = yawTo(baseLoc, pitLookTarget);
+  const fatigue = lerp(1.0, 0.45, clamp01((t - pitShot1End) / 6));
+  const breath = Math.sin(t * 5.2 + spec.breathPhase) * fatigue;
+
+  if (who === '黄') {
+    // 黄叛：镜 2 开头惊魂回头望深坑说 7-黄叛-活不成，随后转半身朝西偏南看发令的刘心忠（3/4 逆光正面迎日光），末尾转身大步跟上
+    const toLiuYaw = yawTo(baseLoc, liuSpec.skidTo);
+    const toGateYaw = yawTo(baseLoc, add(c, [-5.0, 28.0, 0]));
+    const lookLiuK = smoothstep01((t - (liuLineSec - 0.1)) / 0.55);
+    const turnGoK = smoothstep01((t - (liuOrderStrideStartSec + 0.1)) / 0.45);
+    const stepGoK = smoothstep01((t - (liuOrderStrideStartSec + 0.3)) / 0.72);
+    const yaw1 = lerp(facePitYaw, nearYaw(facePitYaw, toLiuYaw + 18), lookLiuK);
+    const yaw = lerp(yaw1, nearYaw(yaw1, toGateYaw), turnGoK);
+    const headToPit = wrap(facePitYaw - yaw);
+    const headToLiu = wrap(toLiuYaw - yaw);
+    const headYaw = lerp(headToPit * 0.72, lerp(headToLiu * 0.72, 0, turnGoK), lookLiuK);
+    const headPitch = lerp(-12, -3, lookLiuK) + 2.4 * breath;
+    const loc: V3 = [baseLoc[0] - 0.45 * stepGoK, baseLoc[1] + 0.95 * stepGoK, surfaceZ(baseLoc[0] - 0.45 * stepGoK, baseLoc[1] + 0.95 * stepGoK)];
+    const strideSin = Math.sin(stepGoK * Math.PI * 2.2) * Math.sin(stepGoK * Math.PI);
+    let pose: FigurePose = {
+      ...standAt(loc, yaw, headYaw, headPitch),
+      pitch: -4 - 2.4 * breath - 4 * stepGoK,
+      armR: 16 + 14 * Math.sin(t * 3.1) * clamp01((t - huangLineSec) / 0.3) * (1 - clamp01((t - (huangLineSec + huangLine.duration)) / 0.3)) - 18 * strideSin,
+      armL: -6 + 18 * strideSin,
+      elbowL: 42,
+      legR: 26 * strideSin,
+      legL: -26 * strideSin,
+      kneeR: 18 + 26 * Math.max(0, strideSin),
+      kneeL: 18 + 26 * Math.max(0, -strideSin),
+    };
+    if (turnGoK > 0.01 && turnGoK < 0.99) pose = pivotStep(pose, turnGoK, false);
+    return pose;
+  }
+
+  // 刘心忠：先脸色阴沉凝望深坑（前半句「城下竟藏着那种古迹和怪物……」）；
+  // 句中停顿时顺时针利落转向西南偏南（orderYaw = +142°，3/4 正面迎向日光与机位），左手果断抬起发令「立刻写急报，呈送城主！」；
+  // 尾声（liuOrderStrideStartSec..pitShot2End）才转身大步迈向北门指挥室，全程避免背对机位只露紫帽后脑勺！
+  const orderYaw = 142;
+  const toCommandYaw = yawTo(baseLoc, add(c, [-8.5, 30.0, 0]));
+  const turnOrderK = smoothstep01((t - liuTurnStartSec) / (liuTurnEndSec - liuTurnStartSec));
+  const turnExitK = smoothstep01((t - (liuOrderStrideStartSec - 0.15)) / 0.42);
+  const gestureK = smoothstep01((t - (liuTurnEndSec - 0.05)) / 0.25) * (1 - smoothstep01((t - (liuOrderStrideStartSec - 0.05)) / 0.35));
+  const walkK = smoothstep01((t - liuOrderStrideStartSec) / (pitShot2End - liuOrderStrideStartSec));
+
+  const yawOrder = lerp(facePitYaw, nearYaw(facePitYaw, orderYaw), turnOrderK);
+  const yaw = lerp(yawOrder, nearYaw(yawOrder, toCommandYaw), turnExitK);
+  const headYaw = lerp(-8, lerp(-18, 4, turnExitK), turnOrderK);
+  const headPitch = lerp(-15, -2, turnOrderK) + 1.8 * breath;
+  const loc: V3 = [baseLoc[0] - 0.55 * walkK, baseLoc[1] + 1.15 * walkK, surfaceZ(baseLoc[0] - 0.55 * walkK, baseLoc[1] + 1.15 * walkK)];
+  const strideSin = Math.sin(walkK * Math.PI * 2.5) * Math.sin(walkK * Math.PI);
+  let pose: FigurePose = {
+    ...standAt(loc, yaw, headYaw, headPitch),
+    pitch: -3 - 1.8 * breath - 5 * walkK,
+    armR: 12 - 14 * strideSin,
+    armL: -8 + 72 * gestureK + 18 * strideSin,
+    armLRoll: 8 - 14 * gestureK,
+    elbowL: 24 + 22 * gestureK,
+    legR: 28 * strideSin,
+    legL: -28 * strideSin,
+    kneeR: 12 + 28 * Math.max(0, strideSin),
+    kneeL: 12 + 28 * Math.max(0, -strideSin),
+  };
+  if (turnOrderK > 0.01 && turnOrderK < 0.99) pose = pivotStep(pose, turnOrderK, false);
+  else if (turnExitK > 0.01 && turnExitK < 0.99) pose = pivotStep(pose, turnExitK, true);
+  return pose;
 };
-const LEAPERS: Record<'刘' | '黄', Leaper> = {
-  刘: { leap: liuLeap, armRScale: 0.5, look: liuLook },
-  黄: { leap: huangLeap, armRScale: 1, look: huangLook },
-};
+
 export const leaperPose = (who: '刘' | '黄', t: number): FigurePose | null => {
-  const { leap, armRScale, look } = LEAPERS[who];
-  if (t < leap.f0) return null; // 还在井下
-  if (t < leap.f1) return flightPose(leap, t, { place: false, armRScale });
+  if (t >= pitShot1End) return shot2ActorPose(who, t);
+  const spec = who === '刘' ? liuSpec : huangSpec;
+  const { leap, skidTo, armRScale } = spec;
+  if (t < leap.f0) return null; // 还在百米竖井下
+  if (t < leap.f1) {
+    // 高速冲出井口带空中前倾翻身收腿姿态（不僵直）
+    const p = flightPose(leap, t, { place: false, armRScale });
+    const u = clamp01((t - leap.f0) / leap.T);
+    const flip = Math.sin(Math.PI * clamp01((u - 0.28) / 0.48));
+    return { ...p, pitch: p.pitch - 22 * flip, kneeR: (p.kneeR ?? 0) + 28 * flip, kneeL: (p.kneeL ?? 0) + 24 * flip };
+  }
   const s = t - leap.f1;
-  const lk = look(t);
-  if (s < LAND_SEC) return landPoseSec(leap.p1, leap.yaw, s, LAND_SEC);
-  const stand = standAt(leap.p1, nearYaw(leap.yaw, lk.yaw), lk.headYaw, lk.headPitch);
-  return mixPose(landPoseSec(leap.p1, leap.yaw, LAND_SEC, LAND_SEC), { ...stand, loc: leap.p1 }, smoothstep01((s - LAND_SEC) / RISE_SEC));
-};
-const chestOf = (who: '刘' | '黄', t: number): V3 | null => {
-  const p = leaperPose(who, t);
-  return p ? add(p.loc, [0, 0, 1.2]) : null;
+  // 重落滑刹：沿北沿地面滑行 1.2~1.4m（先快后慢减速），同时深蹲卸力
+  const skidProgress = 1 - (1 - clamp01(s / SKID_SEC)) ** 2;
+  const foot = lerpV(leap.p1, skidTo, skidProgress) as V3;
+  foot[2] = surfaceZ(foot[0], foot[1]);
+  if (s < SKID_SEC) {
+    const land = landPoseSec(foot, leap.yaw, s, SKID_SEC, 0.35);
+    return { ...land, pitch: land.pitch - 12 * (1 - skidProgress) };
+  }
+  const c = shaftCellCenter();
+  const facePitYaw = yawTo(skidTo, add(c, [0, 0.3, -1.5]));
+  const riseK = smoothstep01((s - SKID_SEC) / RISE_SEC);
+  // 站起来顺势带身转向深坑回望（衔接镜 2 开场无多余转身）
+  const turnYaw = lerp(leap.yaw, nearYaw(leap.yaw, facePitYaw), smoothstep01((s - SKID_SEC) / (RISE_SEC + 0.15)));
+  const stood = standAt(skidTo, turnYaw, 0, -14);
+  const fromLand = landPoseSec(skidTo, turnYaw, SKID_SEC, SKID_SEC, 0.35);
+  return mixPose(fromLand, stood, riseK);
 };
 
-// ---------- 卫兵 ----------
-// 6-3-10 末帧的站位、姿势
+// ---------- 卫兵（9 名附魔钻石甲卫兵：先惊退半步举械戒备，辨认大人后迅速收势围拢） ----------
 const guardBaseSec = lastSec6;
 const jitter01 = (i: number, k: number) => {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return x - Math.floor(x);
 };
 export const guardCount = guardPositions.length;
-// 盯着的人：落点离自己近的那一个；冒出井口后 1/8～1/3 秒反应过来
+
 const guardReaction = (i: number) => {
   const feet = add(borderTownPos, guardPoseAt(guardBaseSec, i).pos);
-  const who: '刘' | '黄' = Math.hypot(liuLeap.p1[0] - feet[0], liuLeap.p1[1] - feet[1]) < Math.hypot(huangLeap.p1[0] - feet[0], huangLeap.p1[1] - feet[1]) ? '刘' : '黄';
-  return { who, feet, react: emergeSec(LEAPERS[who].leap) + 0.125 + (5 / 24) * jitter01(i, 21) };
+  const who: '刘' | '黄' =
+    Math.hypot(liuSpec.skidTo[0] - feet[0], liuSpec.skidTo[1] - feet[1]) < Math.hypot(huangSpec.skidTo[0] - feet[0], huangSpec.skidTo[1] - feet[1]) ? '刘' : '黄';
+  const spec = who === '刘' ? liuSpec : huangSpec;
+  return { who, feet, react: emergeSec(spec.leap) + 0.1 + 0.18 * jitter01(i, 21) };
 };
+
 export const guardPose = (t: number, i: number): GuardPose => {
   const base = guardPoseAt(guardBaseSec, i);
   const { who, react, feet } = guardReaction(i);
+  const spec = who === '刘' ? liuSpec : huangSpec;
   const k = (t0: number, dur: number) => smoothstep01((t - t0) / dur);
-  const stand = k(react, 0.2);
-  // 往后让半步：背离那个人的落点
-  const away = [feet[0] - LEAPERS[who].leap.p1[0], feet[1] - LEAPERS[who].leap.p1[1]];
-  const awayLen = Math.hypot(away[0], away[1]) || 1;
-  const backK = k(react + 0.05, 0.4);
-  const backDist = 0.7 * backK;
-  const pos: V3 = [base.pos[0] + (away[0] / awayLen) * backDist, base.pos[1] + (away[1] / awayLen) * backDist, base.pos[2]];
-  // 头先、身子晚 0.12 秒跟着转过去（转八成五）
-  const target = chestOf(who, t) ?? add(shaftCellCenter(), [0, 0, -3]);
+  const stand = k(react, 0.18);
+  // 惊退一大步（1.25m）后在两人落地站稳时略微收势（0.22m）；位于镜 1 西侧机位走廊（x < c.x - 1.5）的卫兵沿侧向让出前景视野，绝不近景遮挡主角
+  const c = shaftCellCenter();
+  const away = [feet[0] - spec.skidTo[0], feet[1] - spec.skidTo[1]];
+  const awayLen = Math.hypot(away[0]!, away[1]!) || 1;
+  const backK = k(react + 0.04, 0.34);
+  const rallyK = k(spec.leap.f1 + 0.45 + 0.12 * jitter01(i, 31), 0.45);
+  const offsetDist = 1.25 * backK - 0.22 * rallyK;
+  const inWestSightline = feet[0] < c[0] - 1.5 && feet[1] > c[1] - 3.5 && feet[1] < c[1] + 6.5;
+  const clearX = inWestSightline ? -0.4 * backK : 0;
+  const clearY = inWestSightline ? (feet[1] >= c[1] + 1.5 ? 4.2 : -3.6) * backK : 0;
+  const pos: V3 = [
+    base.pos[0] + (away[0]! / awayLen) * offsetDist + clearX,
+    base.pos[1] + (away[1]! / awayLen) * offsetDist + clearY,
+    base.pos[2],
+  ];
+
+  const actor = leaperPose(who, t);
+  const target = actor ? add(actor.loc, [0, 0, 1.35]) : add(shaftCellCenter(), [0, 0, -2]);
   const eye = add(add(borderTownPos, pos), [0, 0, 1.62]);
   const wantYaw = base.bodyYaw + wrap(yawTo(eye, target) - base.bodyYaw);
-  const bodyYaw = lerp(base.bodyYaw, base.bodyYaw + wrap(wantYaw - base.bodyYaw) * 0.85, k(react + 0.12, 0.35));
+  const bodyYaw = lerp(base.bodyYaw, base.bodyYaw + wrap(wantYaw - base.bodyYaw) * 0.88, k(react + 0.1, 0.35));
   const headYaw = Math.max(-70, Math.min(70, wrap(wantYaw - bodyYaw))) * k(react, 0.15) + base.headYaw * (1 - k(react, 0.15));
-  const headPitch = lerp(base.headPitch, -pitchTo(eye, target), k(react, 0.12));
+  const headPitch = lerp(base.headPitch, -pitchTo(eye, target), k(react, 0.14));
+  const stepMotion = 0.65 * Math.sin(Math.PI * backK) + 0.45 * Math.sin(Math.PI * rallyK);
   return {
-    ...base, pos, bodyYaw, headYaw, headPitch,
+    ...base,
+    pos,
+    bodyYaw,
+    headYaw,
+    headPitch,
     crouch: base.crouch * (1 - stand),
-    limbSwing: base.limbSwing + backDist / 0.28,
-    stride: 0.6 * Math.sin(Math.PI * backK),
-    capeLift: 0,
+    limbSwing: base.limbSwing + (0.85 * backK + 0.32 * rallyK) / 0.28,
+    stride: stepMotion,
+    capeLift: 12 * stepMotion,
   };
 };
 
-// ---------- 机位 ----------
-// 坑北边、两个北侧卫兵身后高处（离地 4.8 米）往南俯看井口；两人冲上来、落到镜头前面，镜头只跟着俯仰、左右摇（不推）
-const rawTarget = (t: number): V3 => {
+// ---------- 丝滑运镜（彻底根治旧版 坑口.ts 38 次反号高频抖动） ----------
+// 镜 1：站在竖井西南偏西低机位（20.5mm → 23mm）朝东偏北（ENE）望过粗糙巨坑，顺西斜午后日光正面打亮二人与东侧城景；
+//       单条 Fritsch-Carlson 保形单调样条精准对准真实抛物线顶点（t≈0.98s，高 6m 空中翻身）与落点滑刹（t≈1.62s），零折角、零反号抖动！
+const pitShot1Raw = (t: number): Cam => {
   const c = shaftCellCenter();
-  const pts = (['刘', '黄'] as const).map((w) => chestOf(w, t)).filter((p): p is V3 => !!p && p[2] > c[2] - 7);
-  if (!pts.length) return add(c, [0, 0.8, -3]);
-  const m = pts.reduce((a, p) => add(a, p), [0, 0, 0] as V3).map((v) => v / pts.length) as V3;
-  return [lerp(c[0], m[0], 0.7), m[1], m[2] - 0.6];
+  const keys: SplineKey[] = [
+    [0.0, { pos: add(c, [-9.6, -3.5, 3.2]), tgt: add(c, [0.1, 1.8, 1.6]), lens: 20.5 }],
+    [0.98, { pos: add(c, [-9.2, -1.2, 3.4]), tgt: add(c, [0.2, 3.2, 5.0]), lens: 21.0 }],
+    [1.62, { pos: add(c, [-8.0, 1.8, 2.8]), tgt: add(c, [0.2, 6.2, 1.75]), lens: 22.0 }],
+    [pitShot1End, { pos: add(c, [-7.2, 3.8, 2.55]), tgt: add(c, [0.2, 7.1, 1.55]), lens: 23.0 }],
+  ];
+  return smoothRigSpline(keys, t, { startMode: 'stop', endMode: 'stop', tangentMode: 'monotone' });
 };
-// 取平均的取样：1/24 秒一个（沿用 24 帧网格时的取样）
-const camSamplesPerSec = 24;
-export const pitCam = (t: number): Cam => {
+
+// 镜 2：坑北沿平整石面双人正侧中近景（28mm），站在坑西北空档朝东偏北（ENE）缓轨横移，顺西斜日光正面照亮刘心忠、黄叛与东侧机械城景
+const pitShot2Raw = (t: number): Cam => {
   const c = shaftCellCenter();
-  // 前后 9 个取样的平均（往前多看几个，人冲得快，镜头不能落在后面），免得人一冒头镜头就一跳
-  let acc: V3 = [0, 0, 0];
-  for (let k = -3; k <= 5; k++) acc = add(acc, rawTarget(t + k / camSamplesPerSec));
-  return { pos: add(c, [0.4, 10.5, 4.8]), tgt: acc.map((v) => v / 9) as V3, lens: 26 };
+  const keys: SplineKey[] = [
+    [pitShot1End, { pos: add(c, [-4.45, 4.45, 2.02]), tgt: add(c, [0.25, 7.15, 1.48]), lens: 28 }],
+    [liuLineSec, { pos: add(c, [-4.2, 4.75, 2.0]), tgt: add(c, [0.15, 7.2, 1.48]), lens: 28.5 }],
+    [liuTurnEndSec, { pos: add(c, [-4.0, 5.0, 2.02]), tgt: add(c, [-0.1, 7.45, 1.48]), lens: 29.0 }],
+    [pitShot2End, { pos: add(c, [-3.85, 5.35, 2.04]), tgt: add(c, [-0.3, 7.95, 1.48]), lens: 29.4 }],
+  ];
+  return smoothRigSpline(keys, t, { startMode: 'stop', endMode: 'stop', tangentMode: 'monotone' });
+};
+
+export const pitCam = (t: number): Cam => {
+  if (t < pitShot1End) {
+    return smoothCam(pitShot1Raw, t, {
+      posSigmaSec: 0.12,
+      dirSigmaSec: 0.14,
+      lensSigmaSec: 0.12,
+      minSec: 0,
+      maxSec: pitShot1End,
+    });
+  }
+  return smoothCam(pitShot2Raw, t, {
+    posSigmaSec: 0.12,
+    dirSigmaSec: 0.14,
+    lensSigmaSec: 0.12,
+    minSec: pitShot1End,
+    maxSec: pitShot2End,
+  });
 };
