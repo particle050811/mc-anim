@@ -309,33 +309,45 @@ export const beat: Beat = {
     { kind: 'landing', t: hpJump.t0, at: hpPit, strength: 1.0, cracks: false, seed: 122 },
     { kind: 'steps', t: liuRun.t0, steps: liuSteps, by: '人', seed: 123 },
   ],
-  // 落地砸地受压倾斜方块：核心脚底格微倾布满原版挖掘裂纹，四周真实整格方块被巨力压得内陷外翘、错位卡死在地里；
+  // 落地砸地受压倾斜方块（对照用户 12-04 提供的《设身处地10》第 11364 帧升级为连块刚体地壳模式 slab）：
+  // 核心脚底格微倾布满原版挖掘裂纹，四周相邻 2～4 格地砖组成连体刚体板块整片翘起 20°～40°、外沿高抬形成锯齿断层与深缝阴影；
   // 避让：(-711,-51,238) 上方有 SlamGround 落块；(-709,-51,240) 北侧有 breaks 补出的静态洞壁面，翻起会交叉穿帮；
-  // (-711,-51,237) 紧贴砸地低机位底沿；这几格留平整原位并叠原版 destroy_stage 表面裂纹，(-710,-51,238) 落块顶面同样补裂纹
+  // z=236 整排与 (-711,-51,237)、(-707,-51,237) 紧贴砸地/飘落/愣三镜低机位镜头前缘，避免大板块外沿抬进镜头遮挡画面；
+  // 这几格留平整原位并叠原版 destroy_stage 表面裂纹，(-710,-51,238) 落块顶面同样补裂纹
   pressedBlocks: [
     {
       t: HP_LAND,
       at: hpLand,
-      radius: 3.1,
-      crackRadius: 4.8,
-      strength: 2.1,
+      radius: 4.25,
+      crackRadius: 5.8,
+      strength: 2.2,
+      clusterMode: 'slab',
+      clusterSizeRange: [2, 4],
       keepCenterStandable: true,
       popSec: 0.13,
-      tiltRangeDeg: [15, 36],
+      tiltRangeDeg: [22, 40],
       reliefScale: 1.1,
       crackStageRange: [3, 7],
-      wedgeCount: 7,
+      wedgeCount: 6,
       excludeCells: [
         [-711, -51, 238],
         [-709, -51, 240],
         [-711, -51, 237],
+        [-711, -51, 236],
+        [-709, -51, 236],
+        [-708, -51, 236],
+        [-707, -51, 236],
+        [-707, -51, 237],
       ],
       extraSurfaceCracks: [
         { game: [-710, -51, 238], stage: 6 },
         { game: [-709, -51, 240], stage: 7 },
         { game: [-711, -51, 237], stage: 5 },
+        { game: [-709, -51, 236], stage: 4 },
+        { game: [-708, -51, 236], stage: 4 },
+        { game: [-707, -51, 237], stage: 5 },
       ],
-      seed: 915,
+      seed: 11364,
     },
   ],
   pulses,
