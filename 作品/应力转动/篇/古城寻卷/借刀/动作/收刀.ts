@@ -40,21 +40,22 @@ export type KatanaSheathePlan = {
 };
 
 const DEFAULT_END_POSE: Pose = {
-  pitch: -10,
-  headPitch: 6,
-  legR: 18,
-  kneeR: 24,
+  pitch: -9,
+  headPitch: 4,
+  legR: 20,
+  kneeR: 26,
   legL: -14,
   kneeL: 18,
   legRRoll: -6,
   legLRoll: -8,
-  armR: 26,
-  armRRoll: 44,
-  elbowR: 70,
-  armL: 10,
-  armLRoll: 22,
-  elbowL: 56,
-  twist: 18,
+  // 合锷松手后右手顺势向右微收、左手向左后外展自然垂落避让左腰鞘口与紫色刀柄，避免双腕叠撞与刀柄擦穿左手
+  armR: 16,
+  armRRoll: 6,
+  elbowR: 26,
+  armL: -16,
+  armLRoll: -24,
+  elbowL: 10,
+  twist: 8,
   headYaw: -14,
 };
 
@@ -115,10 +116,10 @@ export const buildKatanaSheathePlan = (o: KatanaSheatheOptions): KatanaSheathePl
       pose: { ...stance, pitch: -10, headPitch: headPitch - 3, headYaw, twist: 6, armR: 28, armRRoll: 46, armRYaw: 0, elbowR: 68, armL: 14, armLRoll: 26, armLYaw: 0, elbowL: 58 },
       ease: 'inOut',
     },
-    // 残心顿住
+    // 残心顿住（此时 wR=wL=1 由 IK 锁定双臂贴合柄头与鞘身；底层双臂提前摆向松手避让目标，确保 release 开始混合时右手顺势右收、左手左后外落避让刀柄，零互穿）
     {
       t: releaseStart,
-      pose: { ...stance, pitch: -9, headPitch: headPitch - 2, headYaw, twist: 6, armR: 28, armRRoll: 46, armRYaw: 0, elbowR: 68, armL: 14, armLRoll: 26, armLYaw: 0, elbowL: 58 },
+      pose: { ...stance, pitch: -9, headPitch: headPitch - 2, headYaw, twist: 6, armR: 18, armRRoll: 10, armRYaw: 0, elbowR: 32, armL: -12, armLRoll: -20, armLYaw: 0, elbowL: 12 },
       ease: 'inOut',
     },
     // 松手鞘回腰后接回待机
@@ -147,9 +148,9 @@ export const buildKatanaSheathePlan = (o: KatanaSheatheOptions): KatanaSheathePl
     tipIn,
     sheathed: click,
     release: [releaseStart, releaseEnd],
-    // 举弧从右侧经身前略微抬起绕到左腰鞘口：控制在方块人 9 像素臂展以内，右手全程紧贴刀柄不脱手，刀尖不扫腿不穿腹
-    bulge: [1.0, 3.8, 1.5],
-    via: [0, 1, 0.25],
+    // 举弧从右侧经身前平顺绕到左腰鞘口：压低垂直弧高与中间抬头角防刀尖急竖切出画顶，同时严守 9 像素臂展不脱手、不扫腿、不穿腹
+    bulge: [1.0, 2.4, 0.7],
+    via: [0.22, 1, -0.02],
     // 前 72% 时刻平稳滑入 85% 刀身（留最后约 2.5 像素金色鎺与亮刃稍顿），后 28% 短促发力合锷「咔」
     clickSnap: { snapAt: 0.72, pauseFrac: 0.85 },
     // 合锷瞬间沿鞘轴向后 0.55 像素干脆微回弹，0.11 秒内阻尼收住

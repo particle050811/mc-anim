@@ -709,13 +709,13 @@ const hits: HitEvent[] = [
   // 从 19.8 格高空以 96 m/s 高速俯冲砸落，加重落地冲击档位（配合下方 pressedBlocks 砸出压斜地砖）
   { t: LIU_LAND, at: LIU_PLANT, kind: 'land', strength: 1.5, dir: [0, 0, -1] },
   { t: A2_PARRY, at: arrowPlans[4].to, kind: 'parry', strength: 1.2, dir: norm3(arrowPlans[4].outDir!), blade: bladeUp(arrowPlans[4]), arrowVel: arrowVelOf(arrowPlans[4]), deflect: arrowPlans[4].outDir },
-  // 乱战第三发扎在李樱刚离开的羊毛：实心巨石与贯墙级北墙大坑（breaks）担纲主角，克制火光防近距「折线」跟炮镜过曝洗白
-  { t: m3Blast.sec, at: m3Blast.at, kind: 'explosion', strength: 2.0, look: { tier: 'mountain', size: 3.1, crater: 0, trails: 0.35, embers: 0.4, light: { scale: 0.6 } } },
-  // 拉满对峙半空爆炸：爆墙级火浪与折射波，crater: 0 保护 Z[6] 羊毛留给后段
-  { t: m4Blast.sec, at: m4Blast.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 3.1, crater: 0, trails: 0.4, embers: 0.45, light: { scale: 0.65 } } },
+  // 乱战第三发扎在李樱刚离开的羊毛：实心巨石与贯墙级北墙大坑（breaks）担纲主角，压低近景动态光强与火球尺度防白羊毛过曝洗白（f=384）
+  { t: m3Blast.sec, at: m3Blast.at, kind: 'explosion', strength: 2.0, look: { tier: 'mountain', size: 2.4, crater: 0, trails: 0.3, embers: 0.35, light: { scale: 0.06 } } },
+  // 拉满对峙半空爆炸：爆墙级火浪与折射波，crater: 0 保护 Z[6] 羊毛留给后段，压低近景局部动态光强防白羊毛洗白（f=444）
+  { t: m4Blast.sec, at: m4Blast.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 2.4, crater: 0, trails: 0.35, embers: 0.4, light: { scale: 0.05 } } },
   { t: CUT5, at: m5Cut.at, kind: 'cleave', strength: 1.8, dir: flat(sub3(M5_CUT_AT, liPos(CUT5))), sweep: cut5Sweep, cutNormal: m5Cut.normal }, // 对峙里劈开那一发
-  // 居合劈炮身后炸裂升级为爆坑级大坑（breaks 落于西北后方），收敛近景中焦火球与色散确保李樱轮廓清晰不洗白
-  ...m5Cut.blasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 2.0, look: { tier: 'mountain', size: 3.0, crater: 0, trails: 0.35, embers: 0.4, light: { scale: 0.6 } } })),
+  // 居合劈炮身后炸裂升级为爆坑级大坑（breaks 落于西北后方），收敛近景中焦火球与光强确保李樱轮廓与白羊毛不洗白
+  ...m5Cut.blasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 2.0, look: { tier: 'mountain', size: 2.6, crater: 0, trails: 0.35, embers: 0.38, light: { scale: 0.12 } } })),
   // 墙顶射下来那两支扎进他刚离开的羊毛
   ...arrowPlans.filter((p) => p.after === 'stick').map((p): HitEvent => ({ t: p.arrive, at: p.to, kind: 'impale', strength: 0.5, dir: norm3(sub3(p.to, p.from)) })),
 ];
@@ -729,26 +729,16 @@ const env: EnvDef[] = [
   { kind: 'steps', t: liuSteps[0], steps: liuSteps.map((t) => ({ t, at: liuPos(t), dir: flat(sub3(LIU_CAST, LIU_R0)) })), by: '人', seed: 624 },
   { kind: 'landing', t: HP_POST, at: HP_POST_FEET, strength: 0.6, seed: 625 },
 ];
-// 刘心忠从 19.8 格高空以 96 m/s 高速俯冲砸落 LIU_PLANT：脚下砸出 MC 受压倾斜地砖 + 原版裂纹（避开第四声感测体/尖啸体与下一段地裂中心）
+// 刘心忠从 19.8 格高空俯冲砸落 LIU_PLANT：改用 surfaceOnly 原版挖掘裂纹表现重落龟裂，
+// 避免在 (-866..-864, -52, 218..220) 顶起 1.2～1.55m 高压斜块活埋 6-第四声 刘心忠并跨四段遮死监守者南侧视廊
 const pressedBlocks: PressedBlockDef[] = [
   {
     t: LIU_LAND,
     at: LIU_PLANT,
     radius: 2.2,
     crackRadius: 3.6,
-    strength: 1.7,
-    keepCenterStandable: true,
-    popSec: 0.12,
-    tiltRangeDeg: [12, 28],
-    reliefScale: 0.9,
-    crackStageRange: [3, 7],
-    wedgeCount: 5,
-    excludeCells: [
-      [-869, -52, 218],
-      [-868, -52, 218],
-      [-865, -52, 217],
-      [-864, -52, 217],
-    ],
+    surfaceOnly: true,
+    crackStageRange: [4, 8],
     seed: 626,
   },
 ];

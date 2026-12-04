@@ -116,6 +116,19 @@ const HOP_IN = arcMoveTimed(LI_START, LI0, 0.36, 0.6, 0.55);
 
 // ---------- 李樱 ----------
 const parryMove = parryDown(PARRY - 0.0917, -30, { holdFrames: 18 });
+// 收刀合锷松手后的自然垂落收势：右手离柄右收、左手左外展避让鞘口与紫色刀柄，杜绝松手双腕互穿及刀柄穿掌
+const SHEATHE_RELEASE_POSE = {
+  ...liPoses.iaiLoose,
+  pitch: -9,
+  headPitch: -4,
+  twist: 8,
+  armR: 16,
+  armRRoll: 6,
+  elbowR: 26,
+  armL: -16,
+  armLRoll: -24,
+  elbowL: 10,
+};
 // 完整四阶段拔刀剑收刀：甩刀（血振）→ 举弧找鞘口 → 沿鞘弧两段推刀入鞘 → 合锷「咔」+ 微回弹 → 松手鞘回腰（用户 12-04 第 8 条）
 const sheathePlan = buildKatanaSheathePlan({
   chiburiStart: CHIBURI,
@@ -124,7 +137,7 @@ const sheathePlan = buildKatanaSheathePlan({
   headPitch: 4,
   holdSec: 0.14,
   releaseSec: 0.28,
-  endPose: { ...liPoses.iaiLoose, headPitch: -4 },
+  endPose: SHEATHE_RELEASE_POSE,
 });
 const backHop = arcMoveTimed(LI0, LI_DOOR, BACK, BACK + 0.26, 0.45);
 const liMove = moveTrack([HOP_IN, backHop]);
@@ -143,7 +156,8 @@ const liTrack = poseTrack([
   ...parryMove.keys,
   { t: SHRIEK + 0.2, pose: { ...poses.guard, armR: 44, armRRoll: 24, elbowR: 10, pitch: -18, headPitch: -6, headYaw: -30 }, ease: 'inOut' },
   ...sheathePlan.keys,
-  { t: 4.4, pose: { ...liPoses.iaiLoose, headPitch: -4 }, ease: 'inOut' },
+  // 保持松手垂落收势至切出「收刀」镜（4.35s）之后，避免尾段提前回拉双臂叠撞
+  { t: 4.42, pose: SHEATHE_RELEASE_POSE, ease: 'inOut' },
   { t: BACK - 0.06, pose: liPoses.crouch, ease: 'in' },
   { t: BACK + 0.1, pose: { ...liPoses.spread, pitch: 10 }, ease: 'snap' },
   { t: BACK + 0.26, pose: { ...liPoses.land, pitch: -26 }, ease: 'in' },
@@ -357,58 +371,119 @@ const env: EnvDef[] = [
   { kind: 'steps', t: STEP2 + 0.15, steps: [{ t: STEP2 + 0.15, at: hpPos(STEP2 + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 734 },
   { kind: 'steps', t: LIU_STEP.t1 - 0.05, steps: [{ t: LIU_STEP.t1 - 0.05, at: handoffB2.liuXinzhong, dir: flat(sub3(handoffB2.liuXinzhong, LIU_PEEK)) }], by: '人', seed: 735 },
 ];
-// 第四声地裂三震（THUMP → CRACK → QUAKE2）：逐震扩大的 MC 真实受压倾斜方块 + 深暗地缝补壁 + 原版 destroy_stage 裂纹 + 半埋斜插碎岩，
-// 彻底取代旧版贴纸黑线；同时避让第四声尖啸体/感测体承托与前景羊毛下方格，且不改变碰撞体素网格确保两人与下段监守者绝不悬空
+// 第四声地裂三震（THUMP → CRACK → QUAKE2）：收敛裂口压斜高度与楔块数，避让刘心忠/黄叛站位及探退路径、
+// 第四声尖啸体/感测体承托与南侧/西南机位视廊（防止压斜块高耸成墙活埋刘心忠并跨四段挡死 7-监守者钻出、7-借刀 的监守者），
+// 外圈震感由 surfaceOnly 原版 destroy_stage 表面裂纹 + 裂口北侧塌坑碎岩 + 幽匿碎屑与尘浪完整承接
 const QUAKE_EXCLUDE: readonly V3[] = [
+  // 第四声尖啸体/感测体承托与前景羊毛下方
   [-869, -52, 218],
   [-868, -52, 218],
   [-863, -52, 218],
+  // 刘心忠站位与探退路径（-865.6..-864.8, 218.8..219.35）及西侧视廊
+  [-868, -52, 219],
+  [-868, -52, 220],
+  [-867, -52, 218],
+  [-867, -52, 219],
+  [-867, -52, 220],
+  [-867, -52, 221],
+  [-866, -52, 218],
+  [-865, -52, 218],
+  [-864, -52, 218],
+  // 黄叛站位与两段退步路径（-863.0..-862.6, 216.4..217.2）及监守者钻出脚心旁易被 SAT 挤高的夹缝格
+  [-865, -52, 216],
+  [-864, -52, 216],
+  [-864, -52, 217],
+  [-863, -52, 216],
+  [-863, -52, 217],
+  [-862, -52, 216],
+  [-862, -52, 217],
+  [-862, -52, 218],
+  [-861, -52, 216],
+  [-861, -52, 217],
+  [-861, -52, 218],
+  // 南侧机位视廊（x=-866..-862, z=219..223），确保 6-第四声 / 7-监守者钻出 / 7-借刀 四段全程视廊净空
+  ...[219, 220, 221, 222, 223].flatMap((gz): V3[] => [-866, -865, -864, -863, -862].map((gx): V3 => [gx, -52, gz])),
 ];
 const pressedBlocks: PressedBlockDef[] = [
   {
     t: THUMP,
     at: crackAt,
-    radius: 1.7,
+    radius: 1.5,
     crackRadius: 3.1,
-    strength: 1.3,
-    keepCenterStandable: false,
+    strength: 1.1,
+    keepCenterStandable: true,
     popSec: 0.14,
-    tiltRangeDeg: [10, 22],
-    reliefScale: 0.8,
+    tiltRangeDeg: [8, 18],
+    reliefScale: 0.36,
     crackStageRange: [3, 6],
-    wedgeCount: 5,
+    wedgeCount: 0,
     excludeCells: QUAKE_EXCLUDE,
     seed: 751,
   },
   {
     t: CRACK,
     at: crackAt,
-    radius: 3.1,
+    radius: 2.1,
     crackRadius: 4.9,
-    strength: 2.0,
-    keepCenterStandable: false,
+    strength: 1.4,
+    keepCenterStandable: true,
     popSec: 0.15,
-    tiltRangeDeg: [16, 36],
-    reliefScale: 1.15,
+    tiltRangeDeg: [10, 22],
+    reliefScale: 0.4,
     crackStageRange: [5, 8],
-    wedgeCount: 10,
+    wedgeCount: 0,
     excludeCells: QUAKE_EXCLUDE,
     seed: 752,
   },
   {
     t: QUAKE2,
     at: crackAt,
-    radius: 4.7,
-    crackRadius: 6.5,
-    strength: 2.5,
-    keepCenterStandable: false,
+    radius: 2.8,
+    crackRadius: 6.2,
+    strength: 1.5,
+    keepCenterStandable: true,
     popSec: 0.16,
-    tiltRangeDeg: [15, 38],
-    reliefScale: 1.25,
+    tiltRangeDeg: [10, 22],
+    reliefScale: 0.38,
     crackStageRange: [6, 9],
-    wedgeCount: 12,
+    wedgeCount: 0,
     excludeCells: QUAKE_EXCLUDE,
     seed: 753,
+  },
+  // 北墙根西北侧背景空地低压斜地砖（位于人物与监守者身后最远端，零遮挡却补齐三震地裂立体质感与跨段地裂递进数）
+  {
+    t: QUAKE2,
+    at: g(-866.8, -51.0, 215.5),
+    radius: 1.9,
+    crackRadius: 3.0,
+    strength: 1.2,
+    keepCenterStandable: true,
+    popSec: 0.15,
+    tiltRangeDeg: [8, 16],
+    reliefScale: 0.32,
+    crackStageRange: [5, 8],
+    wedgeCount: 0,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 756,
+  },
+  // 广域表面裂纹补层：让平地避让区同样布满随三震扩散的原版 destroy_stage 龟裂，震感十足却零砖墙抬升
+  {
+    t: CRACK,
+    at: crackAt,
+    radius: 2.0,
+    crackRadius: 5.2,
+    surfaceOnly: true,
+    crackStageRange: [4, 8],
+    seed: 754,
+  },
+  {
+    t: QUAKE2,
+    at: crackAt,
+    radius: 2.6,
+    crackRadius: 6.4,
+    surfaceOnly: true,
+    crackStageRange: [5, 9],
+    seed: 755,
   },
 ];
 // 地裂二、三震背景边缘震塌 + rimTilt 压斜翘块 + 扩大版真实深板岩飞石（精准放在裂口正北偏东非站立空地，绝不挖空两人脚底与 7-碎盾 监守者站位 (-867,-52,216)）

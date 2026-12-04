@@ -183,8 +183,8 @@ const CRATER = add3(slamEv.p, scale3(F, 3.2));
 const env: EnvDef[] = [
   { kind: 'landing', t: takeoffEv.sec, at: takeoffEv.p, strength: 1.5, cracks: false, seed: 2001 },
   { kind: 'landing', t: landEv.sec, at: landEv.p, strength: 2.0, cracks: false, seed: 2002 },
-  // 爆坑级跳砸（tier: 'mountain' 档位自动禁用 2D 黑条纹裂纹，改用 rimTilt 压斜翘块与成片飞石）
-  { kind: 'smash', t: slamEv.sec, at: CRATER, radius: 4.2, strength: 1.5, tier: 'mountain', seed: 2003 },
+  // 跳砸震地尘浪与压斜由 env 承接，爆坑级巨坑由 breaks 显式配置并收敛亮黄长条火花密度（避免 env tier:'mountain' 叠出 88 条粗黄长条盖住监守者，f=68-74）
+  { kind: 'smash', t: slamEv.sec, at: CRATER, radius: 4.2, strength: 1.5, cracks: false, seed: 2003 },
   ...wardenStepsEnv(charge, 2004),
   // 23.4 m/s 贯墙级撞穿中东断墙
   ...charge.events.flatMap((e): EnvDef[] => (e.kind === 'ram' ? [{ kind: 'wall', t: e.sec, at: e.p, normal: scale3(e.dir, -1), velocity: scale3(e.dir, 23.4), width: 5.6, height: 4.6, penetrate: true, depth: 3.5, tier: 'mountain', seed: 2005, clip: () => false }] : [])),
@@ -461,10 +461,10 @@ const rocket1Dir = norm3(sub3(liuRocket.at(t.rocket + 0.03), AS));
 const rocket2Dir = norm3(sub3(hpBlast.at(t.blast + 0.03), HL));
 
 const hits: HitEvent[] = [
-  // 爆坑级跳砸双拳砸地
-  { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { light: { distance: 26, decaySec: 0.35 } } },
-  // 23.4 m/s 贯墙级撞穿中东断墙
-  { t: ramEv.sec, at: ramEv.p, kind: 'wall', strength: 1.8, dir: ramEv.dir },
+  // 爆坑级跳砸双拳砸地（压低近景锤击火花防粗亮黄长条遮挡坑口与监守者，f=68-74）
+  { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { sparkScale: 0.16, light: { distance: 26, decaySec: 0.35 } } },
+  // 23.4 m/s 贯墙级撞穿中东断墙（压低命中火花防粗亮黄长条盖死贯墙洞口，f=144-162）
+  { t: ramEv.sec, at: ramEv.p, kind: 'wall', strength: 1.8, dir: ramEv.dir, look: { sparkScale: 0.32 } },
   // 109 m/s 爆发轰飞撞断亭子两根柱子与棚檐
   { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 1.0, dir: PUNCH_DIR },
   { t: t.liuLand, at: add3(kbAt(KB_LAND), [0, 0, 0.2]), kind: 'land', strength: 1.1 },
@@ -503,7 +503,18 @@ const hits: HitEvent[] = [
 ];
 
 const breaks: BreakDef[] = [
-  // 23.4 m/s 贯墙级肩撞贯穿中东断墙（-861..-859, 221..222）与矮房墙角
+  // 爆坑级跳砸巨坑（wardenSlam 预设保留完整大坑、成片飞石与坑沿翘块，仅把亮黄长条火花从 88 条 width 0.03 收窄至 20 条 width 0.015，免在 f=68-74 盖死监守者）
+  {
+    t: slamEv.sec,
+    kind: 'sphere',
+    center: [CRATER[0], CRATER[1], CRATER[2] - 0.5],
+    radius: 4.2,
+    verticalScale: 0.55,
+    preset: 'wardenSlam',
+    trails: { count: 20, dur: 0.34, color: [1, 0.82, 0.38], width: 0.015, fall: 1.1, includeDebris: true },
+    seed: 1011,
+  },
+  // 23.4 m/s 贯墙级肩撞贯穿中东断墙（-861..-859, 221..222）与矮房墙角；收窄亮黄长条拖尾免与 env/chargeBreaks 叠成金网盖住洞口（f=144-162）
   {
     t: ramEv.sec,
     kind: 'sphere',
@@ -513,9 +524,13 @@ const breaks: BreakDef[] = [
     maxDebris: 180,
     chips: 420,
     particles: 900,
+    trails: { count: 22, dur: 0.32, color: [1, 0.82, 0.38], width: 0.017, fall: 1.15, includeDebris: true },
     seed: 1014,
   },
-  chargeBreaks({ ...chargeRoute, radius: 1.3, height: 3.6 }, { seed: 1002, tier: 'mountain', breachRadius: 2.4, breachHeight: 4.2, maxDebris: 160, leadSec: 0.06 }),
+  {
+    ...chargeBreaks({ ...chargeRoute, radius: 1.3, height: 3.6 }, { seed: 1002, tier: 'mountain', breachRadius: 2.4, breachHeight: 4.2, maxDebris: 160, leadSec: 0.06 }),
+    trails: { count: 14, dur: 0.28, color: [1, 0.82, 0.38], width: 0.015, fall: 1.2 },
+  },
   // 刘心忠 109 m/s 爆墙级连撞亭柱与半边棚檐
   { ...chargeBreaks(kbRoute(8.0, KB_LAND, 0.9, 2.6), { seed: 1003, tier: 'mountain', breachRadius: 1.8, breachHeight: 3.4, maxDebris: 90 }), chips: 220, particles: 450 },
   { ...chargeBreaks(kbRoute(KB_LAND, 16.3, 1.0, 2.8), { seed: 1013, tier: 'mountain', breachRadius: 1.6, breachHeight: 3.0, maxDebris: 70, leadSec: 0.08 }), chips: 160, particles: 320 },
@@ -670,10 +685,14 @@ const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0];
 const boomCloseCam = (d: number, h: number): V3 => add3(add3(P2, add3(scale3(toHpFromW, d), scale3(boomSide, -1.3))), [0, 0, h]);
 const LI_CUT0 = t.liLeave + 0.04;
-const LI_CUT1 = jump2.t1 - 0.08;
+// 提前至 jump2 隐藏帧（k=0.65，a=4.846）之前切镜 7，消灭镜 6 末 5 帧李樱已隐身导致的黑雾空镜
+const LI_CUT1 = jump2.t1 - 0.16;
 const ROCKET_CUT = t.rocket - 0.12;
 const BOOM_CLOSE = lerp(t.rocket, t.rocketLand, 0.56);
-const HIT_CUT = t.fire + 1e-3;
+// 打击停顿期间 actionTime 因浮点减法落在 7.3999999999999995 < 7.40；镜 11 起点前挪 1e-4 让 7 帧停顿完整落进爆楼音爆发射镜，
+// 终点放宽至 t.fire + 0.025（仍在 BOOM_HIT 7.441 前 1 帧切入镜 12 轰开北楼），彻底消除 lf=495 单帧闪屏鬼影切镜
+const FIRE_CUT = t.fire - 1e-4;
+const HIT_CUT = t.fire + 0.025;
 const WALL_CUT = HIT_CUT + 0.5;
 
 export const beat: Beat = {
@@ -807,11 +826,11 @@ export const beat: Beat = {
     {
       name: '双人崩上墙',
       t0: t.rocketLand,
-      t1: t.fire,
+      t1: FIRE_CUT,
       debrisCap: HEAVY_DEBRIS_CAP,
       cam: smoothShot(
         t.rocketLand,
-        t.fire,
+        FIRE_CUT,
         (a) => {
           const k = smootherstep01(win(a, t.blast, t.fire));
           return { pos: G4(-870.6, -50.0, 219.6), tgt: add3(lerpV(boom.chestAt(a), up(HL, 1.2), 0.5) as V3, [0, 0, 1.3 * k]), lens: 18 };
@@ -819,8 +838,8 @@ export const beat: Beat = {
         { posSigmaSec: 0, dirSigmaSec: 0.14 },
       ),
     },
-    // 镜 11 爆楼音爆：出手停顿 7 帧，宽大冷青声波管斜贯北墙缺口
-    { name: '爆楼音爆', t0: t.fire, t1: HIT_CUT, cam: () => ({ pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
+    // 镜 11 爆楼音爆：出手停顿 7 帧完整落在本镜（lf=488..496），宽大冷青声波管斜贯北墙缺口、零单帧闪屏
+    { name: '爆楼音爆', t0: FIRE_CUT, t1: HIT_CUT, cam: () => ({ pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
     // 镜 12 轰开北楼：爆楼级音爆贯通墙北整栋大楼南墙轰出巨型缺口
     {
       name: '轰开北楼',

@@ -156,7 +156,7 @@ const GHOST_SHOTS = [shot.platform, shot.gap] as const;
  * 跟拍：机位在他这一刻的脚底加一个世界里的偏移（off，游戏坐标的 x 东、y 上、z 南），看着他胸口；偏移、看点都按前后 0.12 秒平均，
  * 跑步一步一步的起伏、落地那一顿不传到机位上
  */
-const follow = (a: number, off: readonly [number, number, number], lens: number, lead: readonly [number, number, number] = [0, 0, 0], sigmaSec = 0.16, zSigmaSec = 0.28): Cam => {
+const follow = (a: number, off: readonly [number, number, number], lens: number, lead: readonly [number, number, number] = [0, 0, 0], sigmaSec = 0.16, zSigmaSec = 0.15): Cam => {
   const p = smoothPoint((x) => hpAt(x), a, { sigmaSec, zSigmaSec });
   return { pos: add3(p, [off[0], off[2] * -1, off[1]]), tgt: add3(add3(p, [0, 0, 1.0]), [lead[0], lead[2] * -1, lead[1]]), lens };
 };
@@ -207,10 +207,10 @@ export const beat: Beat = {
       const l = smoothPoint(liuAtP, a, { sigmaSec: 0.28, zSigmaSec: 0.34, minSec: shot.rocket[0], maxSec: shot.rocket[1] });
       return { pos: [lerp(x0, x1, kx), G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
     }, { posSigmaSec: 0.14, posZSigmaSec: 0, dirSigmaSec: 0.22 }) },
-    // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台
-    { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.4, 2.0], 20, [-1.0, -0.4, -1.5]) },
-    // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门
-    { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.6, 4.2], 20, [-1.2, 0, 0], 0.24, 0.4) },
+    // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台（压低 zSigmaSec 至 0.14 并抬高垂直 lead，消除跃起弧顶切头）
+    { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.55, 2.2], 20, [-1.0, 0.45, -1.5], 0.16, 0.14) },
+    // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门（zSigmaSec 0.15 + 抬高垂直 lead 消除跃豁口弧顶切头）
+    { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.65, 4.2], 20, [-1.2, 0.55, 0], 0.22, 0.15) },
     // 拱门：整座深色橡木拱门贯墙级贯穿炸飞朝镜头喷涌；debrisCap 0.22 防大碎块遮屏
     { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], debrisCap: 0.22, cam: smoothShot(shot.arch[0], shot.arch[1], (a) => {
       const k = smootherstep01(win(a, T.arch + 0.15, shot.arch[1]));

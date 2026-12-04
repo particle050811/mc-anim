@@ -24,7 +24,9 @@ const LI0 = startB2.li;
 
 // ---------- 实测场地关键坐标（游戏坐标 → G4 场景坐标，零穿模零遮挡） ----------
 const HP_LAND = G4(-856.2, -51.0, 217.2); // 越过白羊毛 [-861,-51,216] 后的疾冲落点
-export const HP_COVER = G4(-853.5, -51.0, 229.0); // 东南残垣 (-855, 228..229) 东后掩体（距 W 15.70m）
+// 东南残垣 (-855, 228..230) 东面墙面在 x=-854.0、北侧矮块 [-854,-51,227] 南面在 z=228.0；
+// 站位纯向东移至 x=-852.85（保持 z=229.0 避开北侧矮块），对西墙留足 1.15m 净空，彻底消除尾镜探头时左臂与长弓穿入幽匿墙（同步由 09-借刀 继承起跑）
+export const HP_COVER = G4(-852.85, -51.0, 229.0); // 距 W 16.16m
 const LIU_LAND = G4(-863.2, -51.0, 223.5); // 急跃东南落点（避开地坑与感测体）
 export const LIU_COVER = G4(-853.5, -51.0, 230.5); // 东南残垣 (-855, 229..230) 东后掩体（距 W 16.82m）
 export const LI_SAFE = G4(-881.5, -50.0, 217.5); // 承组既有白羊毛 [-882,-51,217] 上（距 W 17.23m，无声落定）
@@ -109,9 +111,9 @@ const hpMove = moveTrack([holdAt(HP0, 0, HP_JUMP0), hpVault, hpSprint, holdAt(HP
 const hpRunS = runSample(hpSprint.at, gaitTable(hpSprint.at, hpSprint.t0, hpSprint.t1));
 const hpYaw0 = yawFromTo(HP0, W);
 const hpVaultYaw = yawFromTo(HP0, HP_LAND);
-// 贴石墙背靠姿态朝东偏北（让北沿探头望西边李樱时顺畅不穿墙）
-const hpCoverYaw = yawFromTo(HP_COVER, G4(-852.0, -51.0, 227.2));
-const hpSpyYaw = yawFromTo(HP_COVER, G4(-855.0, -51.0, 225.2));
+// 贴石墙背靠姿态朝东偏北（让北沿探头望西边李樱时左臂与长弓远离 x=-854 幽匿墙面零穿墙）
+const hpCoverYaw = yawFromTo(HP_COVER, G4(-851.4, -51.0, 227.4));
+const hpSpyYaw = yawFromTo(HP_COVER, G4(-853.6, -51.0, 225.2));
 const hpCrouch = (loc: V3, yaw: number, up: number) => kneelSafe((w) => placePose(mixJoints(mixJoints(full(poses.heroLand), full(poses.tense), up), full(poses.tense), w), loc, yaw), '黄叛');
 
 export const huangPanAt = (a: number): HuangPanState => {
@@ -190,8 +192,9 @@ export const huangPanAt = (a: number): HuangPanState => {
       twist: 14 * spy + 10 * coil,
       headYaw: lerp(28, look.headYaw, spy),
       headPitch: lerp(-2, look.headPitch, spy),
-      armL: lerp(40, 62, spy) + 8 * coil,
-      elbowL: lerp(64, 34, spy),
+      armL: lerp(34, 40, spy) + 3 * coil,
+      armLRoll: 10 * spy,
+      elbowL: lerp(64, 58, spy),
       armR: lerp(32, 46, coil),
       elbowR: lerp(54, 42, coil),
     },
@@ -338,23 +341,47 @@ const smashedWool = [
   { t: 2.45, cell: [-866, -51, 217] as BlockPos, look: { from: add3(W, [0, 0, 0.4]), push: 4, spread: 1, lift: 1.2, dust: 0.15, particles: 0 } },
 ];
 
-// 第 2 条 MC 风格受压方块：破土点地面方块压斜翻起并带原版 destroy_stage 裂纹，避让第四声感测体/尖啸体承托柱
+// 第 2 条 MC 风格受压方块：破土点保持低矮压斜裂砖，排除第四声感测体/尖啸体承托柱与南侧/西南机位视廊；
+// 同时显式把 LIU_JUMP1 落地设为 surfaceOnly 表面龟裂，阻止 受压方块.ts 自动推导 slab 在镜 3 / 7-借刀 镜 7 镜头脸前 (-863,222..223) 掀翻高砖墙
+const EMERGE_EXCLUDE: readonly V3[] = [
+  [-868, -51, 218],
+  [-869, -51, 218],
+  [-868, -52, 218],
+  [-869, -52, 218],
+  // 护住监守者正南与西南一排 z=218..223 及刘心忠/黄叛脚边，防止单格被 SAT 挤抬超过 1m 挡身
+  [-867, -52, 218],
+  [-867, -52, 219],
+  [-867, -52, 220],
+  [-867, -52, 221],
+  [-866, -52, 218],
+  [-865, -52, 216],
+  [-865, -52, 218],
+  [-864, -52, 218],
+  [-863, -52, 218],
+  ...[219, 220, 221, 222, 223].flatMap((gz): V3[] => [-866, -865, -864, -863, -862].map((gx): V3 => [gx, -52, gz])),
+];
 const pressedBlocks: PressedBlockDef[] = [
   {
     t: 0.08,
     at: W,
-    radius: 2.2,
+    radius: 2.0,
     crackRadius: 3.5,
-    strength: 1.65,
+    strength: 1.3,
     keepCenterStandable: true,
-    wedgeCount: 8,
-    excludeCells: [
-      [-868, -51, 218],
-      [-869, -51, 218],
-      [-868, -52, 218],
-      [-869, -52, 218],
-    ],
+    tiltRangeDeg: [10, 22],
+    reliefScale: 0.38,
+    wedgeCount: 0,
+    excludeCells: EMERGE_EXCLUDE,
     seed: 801,
+  },
+  {
+    t: LIU_JUMP1,
+    at: LIU_LAND,
+    radius: 1.6,
+    crackRadius: 2.6,
+    surfaceOnly: true,
+    crackStageRange: [3, 6],
+    seed: 802,
   },
 ];
 
@@ -400,12 +427,12 @@ export const beat: Beat = {
       t1: CUT,
       cam: dollyShot(0.95, CUT, { pos: G4(-849.6, -49.1, 226.4), tgt: G4(-853.8, -49.8, 227.6), lens: 20 }, { pos: G4(-849.8, -49.3, 229.6), tgt: G4(-853.6, -49.8, 229.6), lens: 22 }),
     },
-    // 镜 3 站起威压：正南贴地大广角缓慢上仰，空无一人的焦土中央凸显 3.7 米巨兽压迫感
+    // 镜 3 站起威压：正南低广角缓慢上仰（机位微抬 0.7m 越过近地龟裂，确保 3.7 米巨兽破土站起 100% 清晰无遮挡）
     {
       name: '站起威压',
       t0: CUT,
       t1: 3.25,
-      cam: dollyShot(CUT, 3.25, { pos: G4(-864.6, -50.1, 223.2), tgt: G4(-864.3, -49.4, 217.6), lens: 15 }, { pos: G4(-864.3, -49.9, 223.8), tgt: G4(-864.3, -48.4, 217.6), lens: 15 }),
+      cam: dollyShot(CUT, 3.25, { pos: G4(-864.6, -49.4, 223.2), tgt: G4(-864.3, -49.2, 217.6), lens: 15 }, { pos: G4(-864.3, -49.2, 223.8), tgt: G4(-864.3, -48.3, 217.6), lens: 15 }),
     },
     // 镜 4 李樱退开：李樱南侧平滑横摇跟拍，从容无声西跃至 17.2m 外既有羊毛
     {
