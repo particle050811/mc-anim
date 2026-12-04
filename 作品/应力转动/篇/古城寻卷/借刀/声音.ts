@@ -400,7 +400,8 @@ const sampledCues = (): Cue[] => {
           if (v.hurt > 0.5 && pv.hurt <= 0.5 && !v.dead) out.push({ story, asset: variant('音效/entity.vex.hurt', 2, story + i), lufs: -20, at: p, label: '恼鬼伤', tier: '中' });
           if (v.dead && !pv.dead) out.push({ story, asset: variant('音效/entity.vex.death', 2, story + i), lufs: -18, at: p, label: '恼鬼死', tier: '中' });
         });
-        if (cur.arrows > prev.arrows) out.push({ story, asset: '音效/entity.arrow.shoot', lufs: -17, at: arrows[arrows.length - 1].p, label: '放箭', tier: '中' });
+        // 7-交手 首帧承接上一段扎在监守者胸口的白羽箭，不是新射出的箭
+        if (cur.arrows > prev.arrows && !(s.key === '7-交手' && r === 0)) out.push({ story, asset: '音效/entity.arrow.shoot', lufs: -17, at: arrows[arrows.length - 1].p, label: '放箭', tier: '中' });
         if (cur.mortars > prev.mortars) out.push({ story, asset: variant('音效/entity.evoker.cast_spell', 2, story), lufs: -19, at: mortars[mortars.length - 1].at, label: '出炮', tier: '中' });
         if (cur.shield && !prev.shield && shield) out.push({ story, asset: '音效/entity.illusioner.prepare_mirror', lufs: -19, at: shield.at, label: '护盾', tier: '中' });
         // 收刀：刀归鞘那一刻一声「咔」（夜幕阎魔刀入鞘 yamato_in）；次元斩自带收刀声的那几下由 declutter 让开
@@ -434,7 +435,9 @@ const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): 
   const level = c.peak !== undefined ? { peakDb: round1(c.peak + near) } : c.lufs !== undefined ? { loudness: round1(c.lufs + near), peakCeilingDb: PEAK_CEILING_DB[c.tier] + SFX_TRIM_DB } : undefined;
   if (!level) throw new Error(`古城借刀的「${c.label}」没给响度也没给峰值`);
   const totalIn = inSec + (c.inSec ?? 0);
-  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, ...level, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(totalIn > 0 ? { 入点秒: round3(totalIn * (c.rate ?? 1)) } : {}), ...(c.len !== undefined ? { end: { 长秒: round3(c.len - inSec) }, fadeOutSec: c.fade ?? 0.5 } : {}) }];
+  // 跨场移交进下场 0 秒的新起音效（非接上场延续）上一场并未播放，若跳过前段从波形中段硬起会在段缝产生单样本阶跃；改从文件头自然起音以平滑过渡
+  const effectiveIn = at === 0 && totalIn > 0 && !nameTail ? 0 : totalIn;
+  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, ...level, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(effectiveIn > 0 ? { 入点秒: round3(effectiveIn * (c.rate ?? 1)) } : {}), ...(c.len !== undefined ? { end: { 长秒: round3(c.len - inSec) }, fadeOutSec: c.fade ?? 0.5 } : {}) }];
 };
 /** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
 const lastScene = segmentPlan[segmentPlan.length - 1].scene;
@@ -931,7 +934,9 @@ const trimSfxAt = (x: Sfx, cutAt: number, fadeSec: number, cutReason: string): S
         ? x.end.sec
         : at + Math.max(0.2, (estimateAssetDur((x as { asset?: string }).asset) - inSec) / rate);
   if (ownEnd <= cutAt) return [x];
-  const fade = round3(Math.min(fadeSec, cutAt - at));
+  // 向下取整到毫秒，保证 endSec - fadeOutSec >= startSec，防止四舍五入超出剩余时长导致场声音退回非零尾增益
+  const fade = Math.floor(Math.min(fadeSec, cutAt - at) * 1000) / 1000;
+  if (fade <= 0) return [];
   return [{ ...x, end: { sec: cutAt }, fadeOutSec: fade, cutReason }];
 };
 
@@ -946,9 +951,9 @@ const applyCutMargins = (scene: SceneKey, list: Sfx[]): Sfx[] => {
   const lootTailStart = round3(segmentSpans['7-趁乱取卷'].start + 2.9 - s0);
   const deadShot = round3(storyAt('7-传送脱身', 5.35) - s0);
   const retreatStart = round3(segmentSpans['7-撤'].start - s0);
-  const eastCut = round3(storyAt('7-撤', 2.05) - s0);
-  const eastVoiceFade = round3(storyAt('7-撤', 2.1) - s0);
-  const eastRoarFade = round3(storyAt('7-撤', 2.18) - s0);
+  const eastCut = round3(storyAt('7-撤', 2.0) - s0);
+  const eastVoiceFade = round3(storyAt('7-撤', 2.04) - s0);
+  const eastRoarFade = round3(storyAt('7-撤', 2.12) - s0);
   const boom1Idx = allBooms.findIndex((b) => b.seg === '7-传送脱身');
   const boom1Prefix = boom1Idx >= 0 ? `音爆${boom1Idx}-` : undefined;
   return list.flatMap((x) => {
