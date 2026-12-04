@@ -862,6 +862,12 @@ const soundTable: SoundTable = {
       "loudness": -21.3,
       "sha": "588390abee8e"
     },
+    "音效/item.trident.hit.2": {
+      "duration": 0.437,
+      "peakDb": 0,
+      "loudness": -21.8,
+      "sha": "49819c09493e"
+    },
     "音效/item.trident.hit.3": {
       "duration": 0.800333,
       "peakDb": -1.3,
