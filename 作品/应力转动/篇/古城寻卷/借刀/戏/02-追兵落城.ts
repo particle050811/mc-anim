@@ -9,13 +9,15 @@
 //   起跳那一脚感测体又亮一下（冷却过了），尖啸体还在叫的 90 刻里、10 秒的警告冷却里，不叫。
 // - 李樱这时站在兵营东墙沿上（6-古城无声 末尾跨上去的），从梁上看过去 370 米没有挡（起-核对 量过视线）。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { softMax, softMin } from '@engine/core/机位.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { onGround } from '@库/角色/着地.ts';
 import { airPoses, jumpTakeoff, landAbsorb, landHero } from '../动作/跑跳.ts';
 import { applyMove, f, settles } from '../动作/招式.ts';
 import { add3, bump, dist3, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { dollyShot, smoothShot, whipShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid, spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -249,55 +251,42 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   homingMortars: [{ paths: [brakeShell] }],
   shots: [
-    // 井口：井底贴地仰拍（14 mm），洞顶那个洞里两个黑点砸下来、越来越大，前面先落碎石；落地前一瞬镜头往下甩
+    // 井口：井底贴地仰拍（14 mm），洞顶那个洞里两个黑点砸下来、越来越大，前面先落碎石；落地前 0.28 秒沿球面顺滑往下甩（旧版 0.14s 线性插看点在末两帧产生 28° 奇异硬跳）
     // 碎石、灰从井里先落下来见 shaftFallAt
-    { name: '井口', t0: shot.shaft[0], t1: shot.shaft[1], cam: (t) => {
-      const whip = smoothstep01(win(t, HP_LAND - 0.14, HP_LAND));
-      return { pos: G4(-709.0, -49.4, 235.4), tgt: G4(lerp(-709.6, -709.5, whip), lerp(-12, -48.8, whip), lerp(240.2, 239.6, whip)), lens: 14 };
-    } },
+    { name: '井口', t0: shot.shaft[0], t1: shot.shaft[1], cam: whipShot(HP_LAND - 0.42, HP_LAND, G4(-709.0, -49.4, 235.4), G4(-709.6, -12, 240.2), G4(-709.5, -48.8, 239.6), 14) },
     // 砸地：落点北边 3.5 米贴地（16 mm），黄叛双脚砸进地里：闪光、地砖一圈碎开蹦起来、尘浪扑过来；刘心忠在他身后半空往脚下砸一炮，火光里刹住
     // 落地的放射裂纹、贴地尘浪是 env 的 landing
     { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], cam: () => ({ pos: G4(-710.9, -49.5, 236.1), tgt: G4(-709.2, -48.4, 240.4), lens: 16 }) },
     // 第一声：走廊西边贴地，前景感测体 (−707, −50, 233) 已亮，振动粒子飞向 5 格外的尖啸体，尖啸、声波环（放大 3 倍）往上冒；镜头跟着粒子摇过去，
     //   再跟着环往上抬一点（背后是暗的砖墙）
     // 黑暗、地底那一声回应从尖啸推出来，不另记
-    { name: '第一声', t0: shot.shriek[0], t1: shot.shriek[1], cam: (t) => {
-      const k = smoothstep01(win(t, sensorOn + 0.15, shriekT + 0.15));
-      const up = smoothstep01(win(t, shriekT + 0.3, shot.shriek[1]));
+    { name: '第一声', t0: shot.shriek[0], t1: shot.shriek[1], cam: smoothShot(shot.shriek[0], shot.shriek[1], (t) => {
+      const k = smootherstep01(win(t, sensorOn + 0.15, shriekT + 0.15));
+      const up = smootherstep01(win(t, shriekT + 0.3, shot.shriek[1]));
       return { pos: G4(-710.3, -49.45, 232.6), tgt: lerpV(lerpV(G4(-706.6, -49.6, 233.4), G4(-707.5, -48.2, 228.6), k), G4(-707.5, -47.2, 228.6), up) as V3, lens: 18 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.14 }) },
     // 飘落：走廊东侧离地 1.8 米往南看（再低就被坑边 6-举锤砸穿 落下来的那几块挡住），刘心忠从炮火的烟里慢慢飘下来落地；
     //   黄叛在画右从坑里撑起来（原来机位在坑西北，机位、黄叛、刘心忠一条线，他整个被黄叛挡住，看片甲 12-03 #11）
-    { name: '飘落', t0: shot.float[0], t1: shot.float[1], cam: (t) => {
+    { name: '飘落', t0: shot.float[0], t1: shot.float[1], cam: smoothShot(shot.float[0], shot.float[1], (t) => {
       const liu = chestOf(liuAtP(t), 0.8);
       return { pos: G4(-706.5, -48.2, 235.6), tgt: lerpV(liu, chestOf(hpLand, 0.7), 0.2) as V3, lens: 22 };
-    } },
+    }, { posSigmaSec: 0, dirSigmaSec: 0.10 }) },
     // 愣：北边两人中景，黄叛扭头瞥一眼尖啸体（朝镜头这边）、嗤笑，抬头看门框；刘心忠皱眉扫着变暗的空气。
     //   机位离地 1.85 米（原来 1.25 米）：画左下贴着镜头那片地上一条网点带每帧换样（复看甲 中 4）
-    { name: '愣', t0: shot.stare[0], t1: shot.stare[1], cam: (t) => {
-      const k = smoothstep01(win(t, shot.stare[0], shot.stare[1]));
-      return { pos: G4(lerp(-708.0, -708.2, k), -48.15, lerp(235.3, 235.6, k)), tgt: G4(-708.8, -48.7, 241.0), lens: 20 };
-    } },
-    // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边 4 米、比他低 0.6 米往上看（离地不低于 0.6 米），
-    //   位置按前后 0.1 秒平均（腾空那条弧直接传到机位上会抖）；落梁蹲下卸力、站起来往西望。原来是 1.6 秒的升镜，他只有几十像素（看片甲 12-03 #12）
+    { name: '愣', t0: shot.stare[0], t1: shot.stare[1], cam: dollyShot(shot.stare[0], shot.stare[1], { pos: G4(-708.0, -48.15, 235.3), tgt: G4(-708.8, -48.7, 241.0), lens: 20 }, { pos: G4(-708.2, -48.15, 235.6), tgt: G4(-708.8, -48.7, 241.0), lens: 20 }) },
+    // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边 4 米、比他低 0.6 米往上看（光滑限高，不低于 0.6 米），
+    //   用光滑截断 + 高斯平滑彻底消除起跳/落梁折角与抖动；落梁蹲下卸力、站起来往西望。原来是 1.6 秒的升镜，他只有几十像素（看片甲 12-03 #12）
     // 起跳脚下地裂、尘爆是 env 的 landing
-    { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], cam: (t) => {
-      const at = (x: number) => hpAt(Math.min(x, hpJump.land + 0.3));
-      const p = lerpV(lerpV(at(t - 0.1), at(t + 0.1), 0.5), at(t), 1 / 3) as V3;
-      const pos: V3 = [p[0] + 2.8, p[1] - 3.0, Math.max(p[2] - 0.6, hpPit[2] + 0.6)];
+    { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], cam: smoothShot(shot.rise[0], shot.rise[1], (t) => {
+      const p = hpAt(softMin(t, hpJump.land + 0.3, 0.14));
+      const pos: V3 = [p[0] + 2.8, p[1] - 3.0, softMax(p[2] - 0.6, hpPit[2] + 0.6, 0.4)];
       return { pos, tgt: chestOf(hpAt(t), 0.9), lens: 22 };
-    } },
+    }, { posSigmaSec: 0.14, posZSigmaSec: 0.16, dirSigmaSec: 0.15 }) },
     // 望：他眼前往西 370 米，兵营东墙沿上那个人影正回头望着这边（450 → 600 mm 慢推）。第一声尖啸的黑暗（原版尖啸完 90 刻才上）在这一镜第 14 帧就压上来、把人吞掉，
     //   所以镜头放长到人占画面高一成多、那 14 帧里一眼认得出是他；100 mm 时人只有 32 像素高，上沿还横着一条 47 米外的幽匿檐口
-    { name: '望', t0: shot.pov[0], t1: shot.pov[1], cam: (t) => {
-      const k = smoothstep01(win(t, shot.pov[0], shot.pov[1]));
-      return { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: lerp(450, 600, k) };
-    } },
+    { name: '望', t0: shot.pov[0], t1: shot.pov[1], cam: dollyShot(shot.pov[0], shot.pov[1], { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: 450 }, { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: 600 }) },
     // 拉弓：梁上他左前方（持弓那边）近景，咧嘴、搭箭、举弓拉满，弓前鼓风机化出来开始转
-    { name: '拉弓', t0: shot.draw[0], t1: shot.draw[1], cam: (t) => {
-      const k = smoothstep01(win(t, shot.draw[0], 8));
-      return { pos: G4(lerp(-722.4, -722.2, k), lerp(-32.75, -32.6, k), lerp(237.2, 237.0, k)), tgt: G4(-719.7, lerp(-32.9, -32.75, k), 235.5), lens: lerp(24, 28, k) };
-    } },
+    { name: '拉弓', t0: shot.draw[0], t1: shot.draw[1], cam: dollyShot(shot.draw[0], 8, { pos: G4(-722.4, -32.75, 237.2), tgt: G4(-719.7, -32.9, 235.5), lens: 24 }, { pos: G4(-722.2, -32.6, 237.0), tgt: G4(-719.7, -32.75, 235.5), lens: 28 }) },
   ],
   stops: [{ t: HP_LAND, hold: LAND_HOLD }],
   hits: [
