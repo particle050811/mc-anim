@@ -30,8 +30,8 @@ const norm = (v: readonly number[]): V3 => {
 const add = (a: readonly number[], b: readonly number[], k = 1): V3 => [a[0]! + b[0]! * k, a[1]! + b[1]! * k, a[2]! + b[2]! * k];
 type Clip = (p: V3) => boolean;
 
-/** 重落地：一圈碎渣崩起来、尘浪贴地推开、地上一圈放射裂纹和压暗的浅坑；strength 1 ≈ 几格高跳下来，2 ≈ 从十几格砸下来；crater 再炸掉脚下一两格 */
-export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
+/** 重落地：一圈碎渣崩起来、尘浪贴地推开、地上一圈放射裂纹和压暗的浅坑；strength 1 ≈ 几格高跳下来，2 ≈ 从十几格砸下来；crater 再炸掉脚下一两格；cracks 为 false 时不出 2D 裂纹贴花（改用受压倾斜方块时关闭） */
+export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater?: boolean; cracks?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
   const s = o.strength ?? 1;
   const seed = o.seed ?? 1;
   const color = o.dustColor ?? dustColors.deepslate;
@@ -45,9 +45,12 @@ export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater
       ...dustRing({ sec: o.sec, at: o.at, radius: 2 + 2.6 * s, height: 0.35 + 0.25 * s, count: Math.round(24 + 18 * s), color, floor: o.at[2], seed: seed * 7 + 3 }),
       ...dustJet({ sec: o.sec, at: add(o.at, up, 0.2), dir: up, speed: 2 + 1.5 * s, count: Math.round(4 + 4 * s), cone: 1.2, size: 0.4 + 0.2 * s, life: 1.4, color, floor: o.at[2], seed: seed * 7 + 4 }),
     ],
-    cracks: [
-      crackDecal({ sec: o.sec, at: o.at, normal: up, radius: 1 + 2 * s, inner: 0.25, branches: Math.round(7 + 3 * s), width: 0.065 + 0.03 * s, rings: s >= 1 ? 1 : 0, dent: { radius: 0.7 + 0.4 * s, alpha: 0.22 + 0.1 * s }, growSpeed: 35 + 15 * s, seed: seed * 7 + 5, clip: o.clip }),
-    ],
+    cracks:
+      o.cracks === false
+        ? []
+        : [
+            crackDecal({ sec: o.sec, at: o.at, normal: up, radius: 1 + 2 * s, inner: 0.25, branches: Math.round(7 + 3 * s), width: 0.065 + 0.03 * s, rings: s >= 1 ? 1 : 0, dent: { radius: 0.7 + 0.4 * s, alpha: 0.22 + 0.1 * s }, growSpeed: 35 + 15 * s, seed: seed * 7 + 5, clip: o.clip }),
+          ],
     shocks: [{ at: add(o.at, up, 0.3), sec: o.sec, radius: 1.2 + 1.6 * s, strength: 0.9, chroma: 0.1, blur: 0.03 }],
     impacts: [{ sec: o.sec, strength: 0.006 * s, dir: [0, 0, -1], durationSec: 0.3 }],
   };

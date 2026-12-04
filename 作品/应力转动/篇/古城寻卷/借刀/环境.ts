@@ -13,7 +13,7 @@ const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
   const sec = storyOf(seg, e.t);
   switch (e.kind) {
     case 'landing':
-      return heavyLanding({ sec, at: e.at, strength: e.strength, crater: e.crater, seed: e.seed });
+      return heavyLanding({ sec, at: e.at, strength: e.strength, crater: e.crater, cracks: e.cracks, seed: e.seed });
     case 'steps':
       return footstepsFx({ steps: e.steps.map((s) => ({ sec: storyOf(seg, s.t), at: s.at, dir: s.dir })), strong: e.strong, seed: e.seed });
     case 'wall':
