@@ -28,6 +28,8 @@ export type LiYingState = {
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
+  /** 左手拿的东西缩放（默认 1）：古卷收进怀里那几帧缩没（现在只有古卷认） */
+  handLScale?: number;
   /** 重锤在手里的方向（骨架.tsx bladeInHand 的身体坐标角：0 上、90 后、180 下、270 前）；不给 = 顺着前臂往外伸（姿势库 maceAngleOf） */
   maceAngle?: number;
   hidden?: boolean;
@@ -129,10 +131,13 @@ type BreakLook = {
   particles?: number;
   /** 边缘按格抖几格（同 库/特效/方块崩碎计划.ts 的 jitter；不给照形状默认，胶囊 0.5）：窄沟抖大了中间也会漏格，一截一截的 */
   jitter?: number;
+  /** 烟尘团多少（倍数，同 库/特效/方块崩碎计划.ts 的 dust；不给 = 1）：球的尘是坑里往上冒的一股，尘另配的给 0 */
+  dust?: number;
 };
 /** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
- *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
-export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number };
+ *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项；
+ *  particles 原版破坏粒子最多几颗（同 maxParticles，不给照球的默认，一格 64 颗）：朝镜头的平方片，往四面随机飞、不随 from 走，也不按离镜头近淡掉，机位离得近就给小 */
+export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number; particles?: number };
 export type BreakDef = BreakLook &
   (
     | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }

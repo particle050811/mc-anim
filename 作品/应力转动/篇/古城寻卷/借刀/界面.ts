@@ -13,7 +13,8 @@ import type { BlockPos } from './戏/类型.ts';
 const slots = (fill: Record<number, Stack>): (Stack | null)[] => Array.from({ length: 27 }, (_, i) => fill[i] ?? null);
 const tomeTip = (enchant: string): TooltipLine[] => [{ text: '古卷', color: chatColors.yellow }, { text: enchant, color: chatColors.gray }];
 
-type ChestUiDef = { block: BlockPos; tomeSlot: number; items: (Stack | null)[]; callout: TooltipLine[]; anchorX: number; uiIn: number; hover: number; uiOut: number };
+/** take：拿走古卷的那一刻（故事秒，不给 = 窗口收起前一直在格子里）：格子空掉、说明框 0.2 秒收回去 */
+type ChestUiDef = { block: BlockPos; tomeSlot: number; items: (Stack | null)[]; callout: TooltipLine[]; anchorX: number; uiIn: number; hover: number; uiOut: number; take?: number };
 const defs: ChestUiDef[] = [
   {
     block: spots.barracks.chest,
@@ -34,6 +35,8 @@ const defs: ChestUiDef[] = [
     uiIn: storyAt('7-羊毛罩', t11.uiIn),
     hover: storyAt('7-羊毛罩', t11.hoverTome),
     uiOut: storyAt('7-羊毛罩', t11.uiOut),
+    // 他从格子里拿出古卷那一刻格子就空了（原来窗口收起前 0.25 秒格子里、手里各一卷，看片丙三看 轻3）
+    take: storyAt('7-羊毛罩', t11.take),
   },
 ];
 
@@ -42,5 +45,8 @@ export const chestUiAt = (t: number) => {
   const d = defs.find((x) => t >= x.uiIn - 0.01 && t <= x.uiOut + 0.2);
   if (!d) return undefined;
   const visibility = Math.min(smoothstep01(win(t, d.uiIn, d.uiIn + 0.15)), 1 - smoothstep01(win(t, d.uiOut, d.uiOut + 0.15)));
-  return { ...d, visibility, hovered: t >= d.hover ? d.tomeSlot : undefined, calloutProgress: win(t, d.hover + 0.1, d.hover + 0.9) };
+  const taken = d.take !== undefined && t > d.take; // 同手里出古卷那一刻（11-羊毛罩 的 handL：a > take）
+  const retract = d.take === undefined ? 0 : win(t, d.take, d.take + 0.2);
+  const calloutProgress = win(t, d.hover + 0.1, d.hover + 0.9) * (1 - retract);
+  return { ...d, items: taken ? d.items.map((x, i) => (i === d.tomeSlot ? null : x)) : d.items, visibility, hovered: t >= d.hover ? d.tomeSlot : undefined, calloutProgress };
 };
