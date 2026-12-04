@@ -30,7 +30,7 @@ const capsulePath = (b: Extract<(typeof allBreaks)[number], { kind: 'capsule' }>
 
 const toEvent = (b: (typeof allBreaks)[number]): BreakEvent => {
   const sec = b.story;
-  const look = { ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}), ...(b.chips !== undefined ? { chips: b.chips } : {}), ...(b.shatter !== undefined ? { shatter: b.shatter } : {}), ...(b.particles !== undefined ? { maxParticles: b.particles } : {}), ...(b.jitter !== undefined ? { jitter: b.jitter } : {}), ...b.fling };
+  const look = { ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}), ...(b.chips !== undefined ? { chips: b.chips } : {}), ...(b.shatter !== undefined ? { shatter: b.shatter } : {}), ...(b.particles !== undefined ? { maxParticles: b.particles } : {}), ...(b.jitter !== undefined ? { jitter: b.jitter } : {}), ...(b.dust !== undefined ? { dust: b.dust } : {}), ...b.fling };
   switch (b.kind) {
     case 'sphere':
       return { kind: 'sphere', sec, center: b.center, radius: b.radius, seed: b.seed, ...look };
@@ -67,9 +67,9 @@ export const woolBreakPlans = [...new Set(allWoolGone.map((g) => g.story))].map(
   const centers = cells.map(cellCenter);
   const mid = centers.reduce<V3>((s, c) => [s[0] + c[0] / centers.length, s[1] + c[1] / centers.length, s[2] + c[2] / centers.length], [0, 0, 0]);
   // 碎法：这几格里给了 look 的那一格（戏里同一刻的几格写同一份）。给了 from 就从那一点往外崩，几格同一刻碎（离 from 远的格不晚几帧碎：PlacedWool 在拆的那一刻就不画了，晚碎的格中间那几帧空着）
-  const { from, ...speeds } = group.find((g) => g.look)?.look ?? {};
+  const { from, particles, ...speeds } = group.find((g) => g.look)?.look ?? {};
   const center = from ?? allHitFx.find((f) => f.explosion && Math.abs(f.hit.story - story) < 1e-3)?.hit.at ?? mid;
   const radius = Math.max(...centers.map((c) => Math.hypot(...sub3(c, center)))) + 0.9;
   const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin };
-  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust, ...(from ? { spreadSpeed: 1e6 } : {}), ...speeds }]);
+  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust, ...(from ? { spreadSpeed: 1e6 } : {}), ...(particles !== undefined ? { maxParticles: particles } : {}), ...speeds }]);
 });
