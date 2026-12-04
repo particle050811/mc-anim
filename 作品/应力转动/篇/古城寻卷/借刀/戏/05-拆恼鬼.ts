@@ -883,12 +883,12 @@ const shots: ShotDef[] = [
   { name: '撞墙', t0: SLIDE_BACK, t1: 2.3, debrisCap: BLAST_DEBRIS_CAP, cam: slideCam(SLIDE_BACK, 2.3, 240 - 223.0, -49.4 + 50, 18) },
   // 召唤：场子里仰拍墙头，刘心忠杖一举，五只恼鬼带着光从墙头扑下来
   { name: '召唤', t0: 2.3, t1: 2.5, cam: dollyShot(2.3, 2.62, { pos: g(-859.4, -48.9, 219.4), tgt: g(-855.8, -43.9, 214.6), lens: 24 }, { pos: g(-859.6, -49.0, 219.6), tgt: g(-856.4, -44.5, 214.8), lens: 24 }) },
-  // 扑：贴在第一只恼鬼身后两格（偏北、高半格）跟着它从墙头扑下来，他的脸越来越大；扑到他脸前那一刻机位光滑刹停，他往东南一弹让开，它扑空冲过去
+  // 扑：贴在第一只恼鬼身后两格（向南移 1.65m、微偏西 0.35m 彻底远离北墙顶板沿，消除右侧 35% 灰墙挡景）跟着它从墙头扑下来，他的脸越来越大；扑到他脸前那一刻机位光滑刹停，他往东南一弹让开，它扑空冲过去
   //   （复看乙 M9：原来东边侧面拍，五只恼鬼只是天上小白点。机位跟过 LUNGE 就撞上他往回弹的头）
   { name: '扑', t0: 2.5, t1: 2.8, cam: smoothShot(2.5, 2.8, (a) => {
     const v = vexPlans[0].path;
     const p = v.at(softMin(a, LUNGE, 0.1) - 0.09);
-    return { pos: [p[0], p[1] + 0.3, p[2] + 0.6] as V3, tgt: lerpV(v.at(a + 0.1), liChest(softMin(a, LUNGE, 0.1)), 0.4) as V3, lens: 16 };
+    return { pos: [p[0] - 0.35, p[1] - 1.35, p[2] + 0.55] as V3, tgt: lerpV(v.at(a + 0.1), liChest(softMin(a, LUNGE, 0.1)), 0.4) as V3, lens: 16 };
   }, { posSigmaSec: 0.18, posZSigmaSec: 0.18, dirSigmaSec: 0.2 }) },
   // 让：东边侧面，他往镜头这边一跳让开，蹲下、蹿起来迎上去
   { name: '让', t0: 2.8, t1: LEAP + 0.04, cam: dollyShot(2.8, LEAP, { pos: g(-855.2, -49.2, 218.8), tgt: g(-859.2, -48.0, 217.2), lens: 16 }, { pos: g(-855.4, -49.25, 219.0), tgt: g(-858.8, -47.2, 217.6), lens: 16 }) },
@@ -933,8 +933,8 @@ export const beat: Beat = {
   shots,
   stops,
   // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
-  // 第三声：尖啸体上一圈冲击环（亮边看得见、跑 5 格）：原版的环头 0.3 秒还小，一叫就要看得出（复看乙 M1；三看乙 Z5：亮边 0.3 还淡，提到 0.6）
-  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4, look: { ring: { radius: 5, rim: 0.6 } } }))],
+  // 第三声：尖啸体脚下一圈薄空气冲击波环（不从顶上起、缩短 ringSec 并压低 sphereFrac/rim，彻底消除 f=516 大透明玻璃泡，由 3.5x 发光声波环担纲主角）
+  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: [SHRIEKER_N[0], SHRIEKER_N[1], GROUND], kind: 'boom', strength: 1.4, look: { ring: { radius: 6.5, rim: 0.12, sphereSec: 0, sphereFrac: 0.04, ringSec: 0.11 } } }))],
   breaks,
   knockbacks,
   pulses: vib.pulses,

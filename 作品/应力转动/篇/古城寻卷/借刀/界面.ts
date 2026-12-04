@@ -45,7 +45,7 @@ export const chestUiAt = (t: number) => {
   const d = defs.find((x) => t >= x.uiIn - 0.01 && t <= x.uiOut + 0.2);
   if (!d) return undefined;
   const visibility = Math.min(smoothstep01(win(t, d.uiIn, d.uiIn + 0.15)), 1 - smoothstep01(win(t, d.uiOut, d.uiOut + 0.15)));
-  const taken = d.take !== undefined && t > d.take; // 同手里出古卷那一刻（11-趁乱取卷 的 handL：a > take）
+  const taken = d.take !== undefined && t >= d.take - 1e-4; // 与 11-趁乱取卷 handL 统一取 >= take - 1e-4，消除 lf=159 浮点边界双卷交错
   const retract = d.take === undefined ? 0 : win(t, d.take, d.take + 0.2);
   const calloutProgress = win(t, d.hover + 0.1, d.hover + 0.9) * (1 - retract);
   return { ...d, items: taken ? d.items.map((x, i) => (i === d.tomeSlot ? null : x)) : d.items, visibility, hovered: t >= d.hover ? d.tomeSlot : undefined, calloutProgress };

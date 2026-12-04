@@ -153,7 +153,8 @@ export const liYingAt = (a: number): LiYingState => {
     return {
       pose: { ...finalPose, headYaw: (finalPose.headYaw ?? 0) - 24 * turnPrep },
       blade: sheathed,
-      handL: a > times.take && a < 2.98 ? 'tome' : undefined,
+      // 与 界面.ts 统一取 >= take - 1e-4，杜绝 lf=159（2.65s）因浮点边界差 1e-15 出现 1 帧双卷或空手交错
+      handL: a >= times.take - 1e-4 && a < 2.98 ? 'tome' : undefined,
       handLScale: 1 - smoothstep01(win(a, 2.86, 2.98)),
     };
   }
@@ -225,15 +226,17 @@ const pressedBlocks: PressedBlockDef[] = [
     crackRadius: 2.0,
     strength: 0.9,
     keepCenterStandable: true,
-    tiltRangeDeg: [6, 16],
-    reliefScale: 0.45,
+    tiltRangeDeg: [6, 14],
+    reliefScale: 0.38,
     crackStageRange: [4, 7],
-    // 严格保护 #240 箱底与开箱站位平平整整
+    // 严格保护 #240 箱底、开箱站位，并避让西南近机位 (-953,-51,231) 与李樱左腰刀鞘尾伸入格 (-953,-51,230)（防挡滑刹火星与刀鞘尾穿压斜块）
     excludeCells: [
       [-953, -51, 228],
       [-953, -50, 228],
       [-953, -51, 229],
       [-953, -50, 229],
+      [-953, -51, 230],
+      [-953, -51, 231],
     ],
     seed: 2205,
   },
@@ -326,12 +329,12 @@ export const beat: Beat = {
       t1: times.open,
       cam: dollyShot(times.vaultCut, times.open, { pos: G4(-954.2, -48.6, 232.2), tgt: G4(-950.6, -46.8, 227.5), lens: 20 }, { pos: G4(-953.9, -48.7, 231.6), tgt: G4(-952.5, -49.0, 229.6), lens: 20 }),
     },
-    // 镜 3 抢卷：箱子西偏南上方 1.1 格极缓电影稳推（无白羊毛挡画，箱盖投影靠下兼顾顶部古卷提示不裁字与手中紫光古卷入画）
+    // 镜 3 抢卷：箱子西偏南上方后退 0.35m（x=-954.45，西墙在 -956 安全净空）并微抬看点不裁李樱头顶，兼顾顶部古卷提示不裁字与手中紫光古卷入画
     {
       name: '抢卷',
       t0: times.open,
       t1: times.wallCut,
-      cam: dollyShot(times.open, times.wallCut, { pos: G4(-954.1, -48.4, 228.9), tgt: G4(-952.6, -49.3, 229.1), lens: 19 }, { pos: G4(-954.0, -48.3, 229.1), tgt: G4(-952.5, -49.15, 229.3), lens: 19 }),
+      cam: dollyShot(times.open, times.wallCut, { pos: G4(-954.45, -48.35, 228.9), tgt: G4(-952.6, -49.15, 229.1), lens: 19 }, { pos: G4(-954.35, -48.25, 229.1), tgt: G4(-952.5, -49.0, 229.3), lens: 19 }),
     },
     // 镜 4 上墙：残屋东侧高机位大圆平滑跟升至落墙顶时刻 wallLand 顺滑收停，消除二段蹬墙 3 次俯仰反号并全程居中 0 出画
     {

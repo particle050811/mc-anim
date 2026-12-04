@@ -237,6 +237,22 @@ export const chaseBreaks: BreakDef[] = [
     const dir: V3 = [-0.1, 0.027, 0];
     return { t: l.t, kind: 'capsule', from: [l.mid[0] - dir[0], l.mid[1] - dir[1], l.mid[2]], to: [l.mid[0] + dir[0], l.mid[1] + dir[1], l.mid[2]], t1: l.t + 0.02, radius: 0.65, height: 3.4, push: [-1, 0.27, 0.3], preset: 'wallBreach', maxDebris: 56, chips: 180, particles: 500, seed: l.seed };
   }),
+  // 顺带清除撞碎深色橡木拱门后残留于 y=-41..-39、z=208..212 半空的浮空橡木木檐（胶囊底在 y=-41.7 绝不伤下方通道且不增感测体振动）
+  {
+    t: hpArch.t0 + 0.06,
+    kind: 'capsule',
+    from: P(-835.4, -39.6, 210.4),
+    to: P(-839.6, -39.6, 210.4),
+    t1: hpArch.t0 + 0.24,
+    radius: 3.0,
+    height: 4.2,
+    push: [-1, 0, 0.25],
+    preset: 'wallBreach',
+    maxDebris: 64,
+    chips: 180,
+    particles: 450,
+    seed: 50,
+  },
 ];
 /**
  * 环境交互（追逐的钟，库/特效/环境交互计划.ts）：贯墙级撞穿墙（碎块、大尘柱往前喷，关 2D 黑条纹改用 wallBreach 洞口压斜翘块，双层冲击扭曲）、落地（碎渣一圈、尘浪）、
