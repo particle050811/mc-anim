@@ -1,26 +1,35 @@
-// 边城：6-2-6 从两千米高空远远看到、6-3 一镜到底从高空落进城里的那座边城。坐标：原点在城中心地面，Z 朝上，北 = +Y；城门朝北（6-2-6 从北边飞来）。
-// 按原文一格一格搭（用户 10-02 要有原版方块贴图的方块城，边城/布局.ts）：石砖城墙、方形塔楼、北门门楼和翻牌显示器、石半砖街道、院子和公园的树、
-// 中央广场（集市摊位、传送石碑——Waystones 模组没有，用石砖柱子代替）。贴图是 1.20.1 客户端 jar 原样（npm run 取材 -- 边城贴图）。
-// 房子用殖民地建筑蓝图（用户 10-05 要建得好看些，边城/蓝图.ts，npm run 取材 -- 边城蓝图），城墙、塔楼、城门照殖民地要塞样式加了细节（边城/布局.ts）。
-// 画法见 边城/渲染.ts 和 边城/蓝图.ts。占地、城墙高度、墙垛和城门位置不变（见 边城/布局.ts 文件头），悬停点、竖井口、卫兵站位照旧。
+// 边城：6-2-6 从两千米高空远远看到、6-3 一镜到底从高空落进城里的那座边城。坐标：原点在城中心地面，Z 朝上，北 = +Y；城门朝北。
+// 第五轮机械动力重做：在保持 480×400 占地、地面标高与全部旧段红线不变的前提下，平滑挂载 机械动力/渲染器.tsx（<MechTownLayer />）
+// 三层动静分离引擎；B1（城墙门楼角塔）、B2（地标运河滑索）、B3（全城工坊街区）各自独立开关切入，旧段零破坏。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import { BORDER_TOWN, innerBounds, buildTown } from './布局.ts';
+import { BORDER_TOWN, innerBounds, buildTown, buildMechTown, HIDE_LEGACY_FALL_POOL } from './布局.ts';
 import { mergeToCuboids, blockIndex, cuboidMesh } from './渲染.ts';
 import type { Cuboid } from './体素.ts';
 import { mergeHouses, houseMesh } from './蓝图.ts';
 import { PoolWater } from './水池.tsx';
+import { isMechPartEmpty, type MechScenePart } from './机械动力/类型.ts';
+import { MechTownLayer } from './机械动力/渲染器.tsx';
 
 export { BORDER_TOWN };
 
-// 城（地面以外的全部）：第一次用到时搭一次，之后各帧、各处共用同一份几何（每处一个 InstancedMesh 对象）。
-// 两个网格：城墙、街道、广场这些自己搭的方块（渲染.ts）；殖民地蓝图的房子（蓝图.ts，每种方块六面各一张贴图、能转向）。另有北墙下落水池的水面（边城/水池.tsx）。
-// 渲染量要求：一帧不超过原来的 3 倍（量法见 工具/测帧.py：取 12 帧、并发 1，主目录 main 和 worktree 交替量）。
-let townSrc: { town: THREE.InstancedMesh; houses: THREE.InstancedMesh } | null = null;
+// 城（地面以外的全部）：第一次用到时搭一次，之后各帧、各处共用同一份几何与机械动力三层场景片。
+let townSrc: {
+  town: THREE.InstancedMesh | null;
+  houses: THREE.InstancedMesh | null;
+  mech: MechScenePart;
+} | null = null;
+
 const townMeshes = () => {
   if (!townSrc) {
     const { v: grid, g: houseGrid } = buildTown();
-    townSrc = { town: cuboidMesh(mergeToCuboids(grid)), houses: houseMesh(mergeHouses(houseGrid)) };
+    const townCuboids = mergeToCuboids(grid);
+    const houseCuboids = mergeHouses(houseGrid);
+    townSrc = {
+      town: townCuboids.length > 0 ? cuboidMesh(townCuboids) : null,
+      houses: houseCuboids.length > 0 ? houseMesh(houseCuboids) : null,
+      mech: buildMechTown(),
+    };
   }
   return townSrc;
 };
@@ -54,7 +63,8 @@ const floorMesh = (holeRect?: number[]) => {
   return mesh;
 };
 // 同一份几何在一个场景里可能挂两次（每个 <primitive> 要自己的对象），所以每处新建一个 InstancedMesh，共用几何、材质和实例矩阵
-const shareMesh = (src: THREE.InstancedMesh) => {
+const shareMesh = (src: THREE.InstancedMesh | null) => {
+  if (!src) return null;
   const mesh = new THREE.InstancedMesh(src.geometry, src.material as THREE.Material, src.count);
   mesh.instanceMatrix = src.instanceMatrix;
   mesh.boundingBox = src.boundingBox;
@@ -66,15 +76,18 @@ const shareMesh = (src: THREE.InstancedMesh) => {
 
 export const BorderTown: React.FC<{ holeRect?: number[] }> = ({ holeRect: holeRect }) => {
   const key = holeRect ? holeRect.join(',') : '';
-  const town = useMemo(() => shareMesh(townMeshes().town), []);
-  const houses = useMemo(() => shareMesh(townMeshes().houses), []);
+  const src = townMeshes();
+  const town = useMemo(() => shareMesh(src.town), [src.town]);
+  const houses = useMemo(() => shareMesh(src.houses), [src.houses]);
   const floor = useMemo(() => shareMesh(floorMesh(holeRect)), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hasMech = !isMechPartEmpty(src.mech);
   return (
     <group>
-      <primitive object={town} />
-      <primitive object={houses} />
-      <primitive object={floor} />
-      <PoolWater />
+      {town && <primitive object={town} />}
+      {houses && <primitive object={houses} />}
+      {floor && <primitive object={floor} />}
+      {!HIDE_LEGACY_FALL_POOL && <PoolWater />}
+      {hasMech && <MechTownLayer part={src.mech} />}
     </group>
   );
 };

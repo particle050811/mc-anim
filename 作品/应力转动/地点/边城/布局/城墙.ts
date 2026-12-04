@@ -2,6 +2,7 @@
 import type { Shape } from '../方块.ts';
 import { VoxelGrid } from '../体素.ts';
 import { BORDER_TOWN, W2, D2, T2, wallHeight, innerBounds, blockOf, fallPool, type Facing } from './共用.ts';
+import { createEmptyMechPart, type MechScenePart } from '../机械动力/类型.ts';
 import { mod } from '@engine/core/数学.ts';
 
 // ---------- 城墙、塔楼、城门 ----------
@@ -287,3 +288,11 @@ export const buildGate = (grid: VoxelGrid) => {
   grid.fill(-21, Yo, 30, 21, Yo + 1, 44, blockOf('磨制黑石'));
   grid.fill(-20, Yo, 31, 20, Yo + 1, 43, blockOf('黑色混凝土'));
 };
+
+// ---------- B1 工班专属接入口：机械动力城墙 / 双闸门楼 / 63m 氧化铜风车角塔 ----------
+/** B1 完工后改为 true：关闭旧版石砖城墙（buildWalls/buildTower/buildGate）并启用 buildMechWalls() */
+export const USE_MECH_WALLS = false;
+/** B1 + B5 启用方案 A（废除北墙贴墙浴缸水池，改直跃屋顶与水车运河）后改为 true，关闭旧版 <PoolWater /> */
+export const HIDE_LEGACY_FALL_POOL = false;
+/** B1 施工时直接在此搭建四面 28m 工业城墙、北门双闸门楼真翻牌屏、6 座墙中塔与 4 座 63m 风车角塔（严守北墙 x∈[16,64] 外侧零凸出红线） */
+export const buildMechWalls = (): MechScenePart => createEmptyMechPart();
