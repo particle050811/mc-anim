@@ -394,7 +394,8 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
 // 6-古城无声 那一声从切进来那一刻起（原来 0.3 秒，文件开头又是渐起的，切进古城以后 0.7 秒全静，听音二轮、三轮都说像掉音）
 const AMBIENT_AT = [storyAt('6-古城无声', 0), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-假死', 5.4)];
-const ambientCues = (): Cue[] => AMBIENT_AT.map((t) => ({ story: t, asset: variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
+// 头一声钉 cave.2（三轮在段首 0.3 秒按时刻挑到的那个，尾巴拖到开箱以后）：挪到段首按时刻挑到 cave.6，短，开箱声淡完到合箱静了 1.4 秒（四轮实测）
+const ambientCues = (): Cue[] => AMBIENT_AT.map((t, i) => ({ story: t, asset: i === 0 ? '音效/ambient.cave.2' : variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
 
 // ---------- 地底心跳（剧本「第三声以后地底开始有心跳」「第四声地面一震，地底一声心跳」） ----------
 // 原版监守者钻出来以后才有心跳，这一路是剧本加的：第三声那声最近的低吼（叫完 90 刻）起、到它钻出来（它自己的心跳接上）为止，
