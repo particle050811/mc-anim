@@ -4,27 +4,27 @@ import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.chest.open";
 import sound1 from "asset:音效/block.deepslate.fall.1";
-import sound2 from "asset:音效/block.deepslate.fall.2";
-import sound3 from "asset:音效/block.deepslate.fall.3";
-import sound4 from "asset:音效/block.deepslate.fall.4";
-import sound5 from "asset:音效/block.deepslate.fall.5";
-import sound6 from "asset:音效/block.deepslate.fall.6";
-import sound7 from "asset:音效/block.deepslate_bricks.break.5";
-import sound8 from "asset:音效/block.gravel.break.2";
-import sound9 from "asset:音效/block.gravel.break.4";
-import sound10 from "asset:音效/block.tuff.break.2";
-import sound11 from "asset:音效/block.wool.place.1";
-import sound12 from "asset:音效/block.wool.place.2";
-import sound13 from "asset:音效/block.wool.place.3";
-import sound14 from "asset:音效/block.wool.place.4";
-import sound15 from "asset:音效/cataclysm.monstrosityland";
-import sound16 from "asset:音效/cataclysm.remnant_stomp";
-import sound17 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound18 from "asset:音效/efn.whoosh_heavy_1";
-import sound19 from "asset:音效/entity.firework_rocket.large_blast";
-import sound20 from "asset:音效/entity.generic.big_fall";
-import sound21 from "asset:音效/entity.generic.explode.1";
-import sound22 from "asset:音效/entity.generic.explode.2";
+import sound2 from "asset:音效/block.deepslate.fall.3";
+import sound3 from "asset:音效/block.deepslate.fall.4";
+import sound4 from "asset:音效/block.deepslate.fall.5";
+import sound5 from "asset:音效/block.deepslate_bricks.break.5";
+import sound6 from "asset:音效/block.gravel.break.2";
+import sound7 from "asset:音效/block.gravel.break.4";
+import sound8 from "asset:音效/block.pointed_dripstone.land.4";
+import sound9 from "asset:音效/block.pointed_dripstone.land.5";
+import sound10 from "asset:音效/block.wool.place.1";
+import sound11 from "asset:音效/block.wool.place.2";
+import sound12 from "asset:音效/block.wool.place.3";
+import sound13 from "asset:音效/block.wool.place.4";
+import sound14 from "asset:音效/cataclysm.monstrosityland";
+import sound15 from "asset:音效/cataclysm.remnant_stomp";
+import sound16 from "asset:音效/cataclysm.remnant_tail_slam_3";
+import sound17 from "asset:音效/efn.whoosh_heavy_2";
+import sound18 from "asset:音效/entity.firework_rocket.large_blast";
+import sound19 from "asset:音效/entity.generic.big_fall";
+import sound20 from "asset:音效/entity.generic.explode.1";
+import sound21 from "asset:音效/entity.generic.explode.2";
+import sound22 from "asset:音效/entity.generic.explode.4";
 import sound23 from "asset:音效/entity.warden.heartbeat.1";
 import sound24 from "asset:音效/entity.warden.heartbeat.2";
 import sound25 from "asset:音效/entity.warden.heartbeat.4";
@@ -42,27 +42,27 @@ const soundUrl: SoundUrl = {
   urls: {
     "音效/block.chest.open": sound0,
     "音效/block.deepslate.fall.1": sound1,
-    "音效/block.deepslate.fall.2": sound2,
-    "音效/block.deepslate.fall.3": sound3,
-    "音效/block.deepslate.fall.4": sound4,
-    "音效/block.deepslate.fall.5": sound5,
-    "音效/block.deepslate.fall.6": sound6,
-    "音效/block.deepslate_bricks.break.5": sound7,
-    "音效/block.gravel.break.2": sound8,
-    "音效/block.gravel.break.4": sound9,
-    "音效/block.tuff.break.2": sound10,
-    "音效/block.wool.place.1": sound11,
-    "音效/block.wool.place.2": sound12,
-    "音效/block.wool.place.3": sound13,
-    "音效/block.wool.place.4": sound14,
-    "音效/cataclysm.monstrosityland": sound15,
-    "音效/cataclysm.remnant_stomp": sound16,
-    "音效/cataclysm.remnant_tail_slam_3": sound17,
-    "音效/efn.whoosh_heavy_1": sound18,
-    "音效/entity.firework_rocket.large_blast": sound19,
-    "音效/entity.generic.big_fall": sound20,
-    "音效/entity.generic.explode.1": sound21,
-    "音效/entity.generic.explode.2": sound22,
+    "音效/block.deepslate.fall.3": sound2,
+    "音效/block.deepslate.fall.4": sound3,
+    "音效/block.deepslate.fall.5": sound4,
+    "音效/block.deepslate_bricks.break.5": sound5,
+    "音效/block.gravel.break.2": sound6,
+    "音效/block.gravel.break.4": sound7,
+    "音效/block.pointed_dripstone.land.4": sound8,
+    "音效/block.pointed_dripstone.land.5": sound9,
+    "音效/block.wool.place.1": sound10,
+    "音效/block.wool.place.2": sound11,
+    "音效/block.wool.place.3": sound12,
+    "音效/block.wool.place.4": sound13,
+    "音效/cataclysm.monstrosityland": sound14,
+    "音效/cataclysm.remnant_stomp": sound15,
+    "音效/cataclysm.remnant_tail_slam_3": sound16,
+    "音效/efn.whoosh_heavy_2": sound17,
+    "音效/entity.firework_rocket.large_blast": sound18,
+    "音效/entity.generic.big_fall": sound19,
+    "音效/entity.generic.explode.1": sound20,
+    "音效/entity.generic.explode.2": sound21,
+    "音效/entity.generic.explode.4": sound22,
     "音效/entity.warden.heartbeat.1": sound23,
     "音效/entity.warden.heartbeat.2": sound24,
     "音效/entity.warden.heartbeat.4": sound25,

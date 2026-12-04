@@ -28,7 +28,7 @@ import sound22 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound23 from "asset:音效/cataclysm.sword_stomp";
 import sound24 from "asset:音效/entity.generic.big_fall";
 import sound25 from "asset:音效/entity.generic.explode.1";
-import sound26 from "asset:音效/entity.lightning_bolt.thunder.3";
+import sound26 from "asset:音效/entity.lightning_bolt.thunder.2";
 import sound27 from "asset:音效/entity.warden.heartbeat.1";
 import sound28 from "asset:音效/entity.warden.heartbeat.2";
 import sound29 from "asset:音效/entity.warden.heartbeat.3";
@@ -75,7 +75,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.sword_stomp": sound23,
     "音效/entity.generic.big_fall": sound24,
     "音效/entity.generic.explode.1": sound25,
-    "音效/entity.lightning_bolt.thunder.3": sound26,
+    "音效/entity.lightning_bolt.thunder.2": sound26,
     "音效/entity.warden.heartbeat.1": sound27,
     "音效/entity.warden.heartbeat.2": sound28,
     "音效/entity.warden.heartbeat.3": sound29,
