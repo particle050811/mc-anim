@@ -141,11 +141,11 @@ const guardWallSprint = (t: number, i: number): GuardPose => {
     lean: runLean(speed) * k,
   };
 };
-// 坑口（6-3-10）：卫兵被两人甩在后面穿过井北龙门下大道跑来，在坑口散开、各自停在 B4 粗糙竖井精确承托台面上（井心外 6～7.5 格），
-// 转身对着井口往下看；离井口近的几个潜行蹲下探身。卫兵不下井。
-// 停在北半边的从北边大街上一个点直线跑过去；绕到南半边的（|角| ≥ 80）沿大街两侧离井心 8.6 格的道跑下来，到自己停的地方北边 3 格再斜着收进去，不从先到的人身上穿过去
-const pitAngles = [-30, 30, -55, 55, -80, 80, -100, 100, -120]; // 度，0 = 正北，正 = 往东
-const outerLane = 8.6; // 大街 x ±12，穿过龙门净空 x∈[-10,12]
+// 坑口（6-3-10）：卫兵被两人甩在后面穿过井北龙门下大道跑来，在坑口散开、全部稳站 11364 压斜环带外侧的平整街面（井心外 8.2～8.8 格，距所有压斜 OBB ≥ 0.65m），
+// 转身对着井口往下看；离井口较近的几个潜行蹲下探身。卫兵不下井，杜绝低洼活埋与东侧贴身重叠。
+// 停在北半边的从北边大街上一个点直线跑过去；绕到南半边的（|角| ≥ 76）沿大街两侧离井心 9.4 格的道跑下来，到自己停的地方北边 3 格再斜着收进去，不从先到的人身上穿过去
+const pitAngles = [-26, 24, -54, 52, -78, 74, -98, 108, -114]; // 度，0 = 正北，正 = 往东；拉大 G5(+74°) 与 G7(+108°) 间距、微收 G8(-114°) 保左边距
+const outerLane = 9.4; // 大街 x ±12，穿过龙门净空 x∈[-10,12]
 // 坑面高度（城的石半砖顶面以上多少米；井口、表外 = 0），优先直读 B4 粗糙塌陷竖井 pitSurface，确保 9 名卫兵零悬空零穿腿
 const roughDepthGrid = USE_ROUGH_SHAFT ? buildRoughShaftPlan().pitSurface.depthGrid : null;
 const groundHeight = (x: number, y: number) => {
@@ -173,14 +173,15 @@ const pointBack = (path: V3[], d: number): V3 => {
 const pitSpot = (i: number) => {
   const center = shaftMouth();
   const angle = pitAngles[i % pitAngles.length] * D2R;
-  const radius = 6.0 + 1.5 * jitter01(i, 12);
+  // 外扩至压斜环带（rimTiltRadiusMax = 7.0）外侧平整街面 r ∈ [8.2, 8.78]，彻底零活埋、零穿压斜块
+  const radius = 8.2 + 0.58 * jitter01(i, 12);
   const stop: V3 = [center[0] + Math.sin(angle) * radius, center[1] + Math.cos(angle) * radius, 0];
   // 到的先后：按绕的角度排（|角| 小的先到）
   const order = [...pitAngles].map(Math.abs).sort((p, q) => p - q).indexOf(Math.abs(pitAngles[i]));
   const arriveSec = cues.guardsArrive + 0.12 * order + 0.14 * jitter01(i, 13);
   // 起点：北边大街上，按到的时刻往后推满这一路（切坑时离井心 45～65 米）
   const pathLen = pitRun(arriveSec - cues.cutToPit).dist;
-  const bend: V3 | null = Math.abs(pitAngles[i]) >= 80 ? [center[0] + Math.sign(stop[0] - center[0]) * outerLane, stop[1] + 3, 0] : null;
+  const bend: V3 | null = Math.abs(pitAngles[i]) >= 74 ? [center[0] + Math.sign(stop[0] - center[0]) * outerLane, stop[1] + 3, 0] : null;
   const lead = bend ?? stop;
   const startX = bend ? bend[0] : center[0] + 0.8 * (stop[0] - center[0]) + 1.5 * jitter(i, 14);
   const rest = pathLen - (bend ? Math.hypot(stop[0] - bend[0], stop[1] - bend[1]) : 0);
@@ -203,7 +204,7 @@ const guardAtPit = (t: number, i: number): GuardPose => {
   const shaftYaw = yawFromTo([x, y, 0], center);
   const stopK = smoothstep01((t - spot.arriveSec + 0.1) / 0.35);
   const yawDelta = ((((shaftYaw - runYaw) % 360) + 540) % 360) - 180;
-  const isNear = spot.r < 6.7; // 离井口近的蹲下探身
+  const isNear = spot.r < 8.48; // 靠内侧的几名卫兵潜行蹲下探身，层次自然且全身零遮挡
   const crouch = isNear ? smoothstep01((t - spot.arriveSec - 0.35) / 0.12) : 0;
   const lookDown = Math.atan2(1.62, Math.max(spot.r - 2, 1)) / D2R + 10;
   return {

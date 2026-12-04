@@ -42,17 +42,17 @@ const fx = (): FxParams => {
   return FX;
 };
 
-/** 刘心忠踏上 5m 旋转大水车顶缘借力弹射时的短促蓝金法力气环（克制利落，单次 0.26s 扩散消散） */
+/** 刘心忠踏上 5m 旋转大水车顶缘借力弹射时的短促蓝金法力气环（放大外径与亮度，大景下清晰醒目，单次 0.36s 扩散消散） */
 const WheelBoostRings: React.FC<{ t: number }> = ({ t }) => {
   const active = choreo.LIU_WHEEL_BOOSTS.map((ev, idx) => {
     const dt = t - ev.sec;
-    if (dt < 0 || dt > 0.28) return null;
-    const k = clamp01(dt / 0.28);
+    if (dt < 0 || dt > 0.36) return null;
+    const k = clamp01(dt / 0.36);
     const easeOut = 1 - (1 - k) * (1 - k);
-    const outer = lerp(0.32, 1.45, easeOut);
-    const inner = Math.max(0.08, outer - lerp(0.18, 0.05, k));
-    const opacity = (1 - k) * (1 - k) * 0.78;
-    return { key: idx, pos: ev.pos, inner, outer, opacity, liftZ: 0.08 + 0.14 * easeOut };
+    const outer = lerp(0.48, 2.35, easeOut);
+    const inner = Math.max(0.12, outer - lerp(0.32, 0.12, k));
+    const opacity = Math.pow(1 - k, 1.35) * 0.96;
+    return { key: idx, pos: ev.pos, inner, outer, opacity, liftZ: 0.1 + 0.18 * easeOut };
   }).filter((x): x is NonNullable<typeof x> => x !== null);
   if (active.length === 0) return null;
   return (
@@ -60,12 +60,16 @@ const WheelBoostRings: React.FC<{ t: number }> = ({ t }) => {
       {active.map((ring) => (
         <group key={ring.key} position={[ring.pos[0], ring.pos[1], ring.pos[2] + ring.liftZ]}>
           <mesh>
-            <ringGeometry args={[ring.inner, ring.outer, 24]} />
-            <meshBasicMaterial color="#68e3ff" transparent opacity={ring.opacity} depthWrite={false} side={2} />
+            <ringGeometry args={[ring.inner, ring.outer, 28]} />
+            <meshBasicMaterial color="#7cf0ff" transparent opacity={ring.opacity} depthWrite={false} side={2} />
           </mesh>
-          <mesh position={[0, 0, 0.03]}>
-            <ringGeometry args={[ring.inner * 0.62, ring.outer * 0.72, 24]} />
-            <meshBasicMaterial color="#ffd86b" transparent opacity={ring.opacity * 0.85} depthWrite={false} side={2} />
+          <mesh position={[0, 0, 0.04]}>
+            <ringGeometry args={[ring.inner * 0.64, ring.outer * 0.78, 28]} />
+            <meshBasicMaterial color="#ffe078" transparent opacity={ring.opacity * 0.92} depthWrite={false} side={2} />
+          </mesh>
+          <mesh position={[0, 0, 0.07]}>
+            <ringGeometry args={[ring.inner * 0.28, ring.outer * 0.44, 24]} />
+            <meshBasicMaterial color="#e8fcff" transparent opacity={ring.opacity * 0.85} depthWrite={false} side={2} />
           </mesh>
         </group>
       ))}

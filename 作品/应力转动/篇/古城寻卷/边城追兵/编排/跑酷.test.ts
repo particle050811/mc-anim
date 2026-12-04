@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
 import { buildMechLandmarks, PARKOUR_LANDMARK_ANCHORS } from '../../../../地点/边城/布局/地标动力.ts';
 import { buildMechWalls } from '../../../../地点/边城/布局/城墙.ts';
-import { buildRoughShaftPlan } from '../../../../地点/边城/布局/竖井几何.ts';
+import { buildRoughShaftPlan, roughShaftPressedImpact, ROUGH_SHAFT_SPEC } from '../../../../地点/边城/布局/竖井几何.ts';
+import { blockGridOf } from '@engine/voxel/方块格.ts';
+import { mod } from '@engine/core/数学.ts';
+import { planPressedBlocks } from '@库/特效/受压方块计划.ts';
 import { sightDir } from '@engine/core/机位.ts';
 import {
   camPose,
@@ -154,17 +157,96 @@ describe('边城 B5 跑酷动作、锚点对齐与 C2 运镜约束', () => {
     expect(maxTurn).toBeLessThan(3.0);
   });
 
-  it('9 名卫兵在末帧全部停稳且双脚毫米级踩实 B4 粗糙塌陷竖井承托台面', () => {
+  it('全段 60fps 零穿滑索动态纸箱包裹盒（含 Span 1/2 进出与跨中继链轮全线留足安全净距）', () => {
+    const land = buildMechLandmarks();
+    const dt = 1 / 60;
+    const margin = 0.12;
+    for (let f = 0; f <= 269; f++) {
+      const sec = f * dt;
+      const t = toSec('6-3-10', sec);
+      const actors = [huangPanState(t), liuXinzhongState(t)]
+        .filter((a) => a.present)
+        .map((a) => toLocal(a.pose.loc));
+
+      for (const spec of land.zipLines) {
+        if (!spec.packages || spec.packages.length === 0) continue;
+        const ax = spec.from[0] + 0.5;
+        const ay = spec.from[1] + 0.5;
+        const az = spec.from[2] + 0.5;
+        const dx = spec.to[0] - spec.from[0];
+        const dy = spec.to[1] - spec.from[1];
+        const dz = spec.to[2] - spec.from[2];
+        const horiz = Math.hypot(dx, dy);
+        const length = Math.hypot(dx, dy, dz);
+        const perpX = horiz > 1e-4 ? -dy / horiz : 1;
+        const perpY = horiz > 1e-4 ? dx / horiz : 0;
+        const sag = spec.sag ?? 0.35;
+        const speedMps = 2 * Math.PI * (spec.rpm / 60) * (spec.wheelRadius ?? 0.95);
+        const cycleDist = length * 2;
+        for (const pkg of spec.packages) {
+          const rawDist = mod(pkg.offset * cycleDist + speedMps * sec, cycleDist);
+          const forward = rawDist <= length;
+          const u = forward ? rawDist / length : 2 - rawDist / length;
+          const side = forward ? 1 : -1;
+          const px = ax + dx * u + perpX * 0.72 * side;
+          const py = ay + dy * u + perpY * 0.72 * side;
+          const pz = az + dz * u - 4 * sag * u * (1 - u) - (pkg.dropZ ?? 0.9);
+          const half = 0.5 * (pkg.scale ?? 0.72) + margin;
+          for (const p of actors) {
+            const hitX = p[0] + 0.28 > px - half && p[0] - 0.28 < px + half;
+            const hitY = p[1] + 0.28 > py - half && p[1] - 0.28 < py + half;
+            const hitZ = p[2] + 1.78 > pz - half && p[2] < pz + half;
+            expect(hitX && hitY && hitZ).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('9 名卫兵在末帧全部稳站平整街面、远离所有 11364 压斜块 ≥ 0.6m 且零贴身重叠', () => {
     const shaft = buildRoughShaftPlan();
     const [sx, sy] = PARKOUR_LANDMARK_ANCHORS.shaftCenter;
+    const entries = shaft.rimGridEntries.map((e) => ({
+      at: [e.dx, e.layer === 0 ? 9 : 8, -e.dy] as [number, number, number],
+      state: e.state,
+    }));
+    const grid = blockGridOf(entries);
+    const pressed = planPressedBlocks(
+      { grid, origin: [0.5, -0.5, 0.5], biome: 'minecraft:plains' },
+      [
+        roughShaftPressedImpact(3.36, [0, 0, ROUGH_SHAFT_SPEC.groundTopZ], 63601, {
+          excludeCells: shaft.rimExcludedCells.map(([dx, dy]) => [dx, 9, -dy]),
+          extraSurfaceCracks: shaft.rimExtraCracks.map(({ dx, dy, stage }) => ({ game: [dx, 9, -dy], stage })),
+        }),
+      ],
+    );
+
+    const stops: [number, number][] = [];
     for (let i = 0; i < guardPositions.length; i++) {
       const g = guardPoseAt(lastSec, i);
       expect(g.stride).toBe(0);
-      const ix = Math.round(g.pos[0] - sx) + 11;
-      const iy = Math.round(g.pos[1] - sy) + 11;
+      const dx = g.pos[0] - sx;
+      const dy = g.pos[1] - sy;
+      stops.push([dx, dy]);
+      const ix = Math.round(dx) + 11;
+      const iy = Math.round(dy) + 11;
       const h = shaft.pitSurface.depthGrid[ix]?.[iy];
-      expect(typeof h).toBe('number');
-      expect(g.pos[2]).toBeCloseTo(0.5 + (h as number), 4);
+      // 全员稳站平整街面（h === 0，z === 0.5），绝不踩入低洼深坑
+      expect(h).toBe(0);
+      expect(g.pos[2]).toBeCloseTo(0.5, 4);
+      // 距离每一块 11364 压斜方块边缘至少 0.6m
+      for (const piece of pressed.pieces) {
+        if (piece.isWedge) continue;
+        const edgeDist = Math.hypot(dx - piece.finalPos[0], dy - piece.finalPos[1]) - 0.5;
+        expect(edgeDist).toBeGreaterThanOrEqual(0.6);
+      }
+    }
+    // 任意两名卫兵平面间距 ≥ 2.0m，彻底消除 Guard 5/7 重叠
+    for (let i = 0; i < stops.length; i++) {
+      for (let j = i + 1; j < stops.length; j++) {
+        const d = Math.hypot(stops[i]![0] - stops[j]![0], stops[i]![1] - stops[j]![1]);
+        expect(d).toBeGreaterThanOrEqual(2.0);
+      }
     }
   });
 });
