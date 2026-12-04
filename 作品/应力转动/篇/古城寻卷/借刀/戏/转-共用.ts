@@ -2,6 +2,7 @@
 // 人的身子最低点（不插地）、监守者动作帧换成戏里的状态、钉在它身上的箭。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, rad } from '@engine/core/数学.ts';
+import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { runCadence } from '@库/角色/跑步.ts';
 import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
@@ -23,13 +24,16 @@ export const startB2 = {
   warden: handoffB2.wardenEmerge,
   emergeStory: handoffB2.fourthShriekStory + 4.5,
 };
-/** 7-趁乱取卷 段尾（handoffB3）：两人在北墙顶南沿（7-碎盾 段尾就崩上去了）、监守者在墙下、李樱在 #240 箱子南边 */
+/** 7-趁乱取卷 段尾（handoffB3）：两人在北墙顶南沿（7-碎盾 段尾就崩上去了）、监守者在墙下；第五轮改由李樱跃上 #240 北侧 8 格高墙断梁东端欲撤（避免修改 交接.ts 引发并行冲突，合入时统一更新 handoffB3.liYing） */
 export const endB3 = {
   hp: handoffB3.huangPan,
   liu: handoffB3.liuXinzhong,
   warden: handoffB3.warden,
   li: handoffB3.liYing,
 };
+/** 第五轮（第 4 条）：#240 箱南开箱站位与北侧 z=221 8 格高墙断梁东端交接位 */
+export const tomeChestStand: V3 = G4(-952.5, -50.0, 229.5);
+export const endB3LiWall: V3 = G4(-950.5, -42.0, 221.5);
 
 /** 面朝 yaw（FigurePose 的约定：0 = 场景 +Y，正 = 往左转）的前方、右手方向（水平单位向量） */
 export const forwardOf = (yaw: number): V3 => [-Math.sin(rad(yaw)), Math.cos(rad(yaw)), 0];

@@ -64,12 +64,6 @@ const soundTable: SoundTable = {
       "loudness": -24.3,
       "sha": "fdf089a3962c"
     },
-    "音效/block.basalt.break.4": {
-      "duration": 0.501083,
-      "peakDb": -0.1,
-      "loudness": -24.6,
-      "sha": "022d077e9e15"
-    },
     "音效/block.basalt.break.5": {
       "duration": 0.508104,
       "peakDb": -0.5,
@@ -412,6 +406,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
+    "音效/block.wood.break.4": {
+      "duration": 0.5,
+      "peakDb": -6,
+      "loudness": -29.3,
+      "sha": "de868b3119b0"
+    },
     "音效/block.wool.break.1": {
       "duration": 0.203469,
       "peakDb": -6.9,
@@ -532,17 +532,17 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
+    },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
       "peakDb": -7.9,
       "loudness": -26,
       "sha": "c280a0b86fdb"
-    },
-    "音效/efn.whoosh_heavy_4": {
-      "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
@@ -813,6 +813,12 @@ const soundTable: SoundTable = {
       "peakDb": 1.9,
       "loudness": -18.3,
       "sha": "01ac7273dbd1"
+    },
+    "音效/epicfight.skill.rocket_jump": {
+      "duration": 2.706644,
+      "peakDb": -3.7,
+      "loudness": -18.8,
+      "sha": "37714094bed5"
     },
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": {
       "duration": 0.761338,

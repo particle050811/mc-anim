@@ -29,6 +29,8 @@ export type JudgementCut = {
   /** 斩线几道，默认 甲 44、乙 54（夜幕 27 刻 × 2 道） */
   lines?: number;
   variant: 'A' | 'B';
+  /** 仅限甲版可选高对比度模式（用户 12-04 拍板甲版在古城暗青底子下防融黑）：保留 5 层原样暗蓝减色内球，叠加亮银蓝菲涅尔外轮廓壳、3 圈细边脉冲波与微亮反衬动态光；不传保持旧版/核对段原样 */
+  rimContrast?: boolean;
   seed?: number;
 };
 
@@ -67,8 +69,9 @@ const jcLines = (jc: JudgementCut): CutLine[] => {
 };
 
 // ======================= 甲：球、脉冲波、风月牙 =======================
-/** 球这一刻：几层（半径、透明度 0～1，乘补色减在画面上） */
-export type JcSphereLayer = { center: V3; radius: number; alpha: number };
+export type JcSphereKind = 'subtract' | 'rim' | 'pulse';
+/** 球这一刻：几层（默认 subtract 乘补色减在画面上；开启 rimContrast 后新增 rim 亮银蓝外轮廓壳与 pulse 亮银蓝细边脉冲波） */
+export type JcSphereLayer = { center: V3; radius: number; alpha: number; kind?: JcSphereKind; phase?: number };
 export const jcSphereLayers = (jc: JudgementCut, sec: number): JcSphereLayer[] => {
   if (jc.variant !== 'A') return [];
   const t0 = jc.sec - build(jc);
@@ -86,6 +89,31 @@ export const jcSphereLayers = (jc: JudgementCut, sec: number): JcSphereLayer[] =
   }
   // 脉冲波：周期 15 刻，三圈各错 5 刻
   const ticks = (sec - t0) * 20;
+  if (jc.rimContrast) {
+    // 外廓加色亮银蓝菲涅尔高对比壳：边缘锐利发亮、球心仍保持深邃暗蓝减色不糊白；咔瞬间额外闪白再塌缩
+    const chargeK = clamp01((sec - t0) / Math.max(1e-3, build(jc)));
+    const clickFlash = sec >= jc.sec ? Math.exp(-(sec - jc.sec) / 0.045) : 0;
+    const outerR = r * 1.006 * (0.6 + 0.4 * grow) * (0.35 + 0.65 * collapse);
+    out.push({
+      center: jc.center,
+      radius: outerR,
+      alpha: (0.58 + 0.24 * chargeK + 0.34 * clickFlash) * grow * collapse,
+      kind: 'rim',
+      phase: sec - t0,
+    });
+    for (let l = 0; l < 3; l++) {
+      const w = (ticks + 5 * l) % 15;
+      // 脉冲波紧贴主球外扩（1 → 1.15R），丝毫不沾远处挥刀手，衬托亮银蓝菲涅尔主轮廓壳
+      out.push({
+        center: jc.center,
+        radius: r * (1 + 0.011 * w) * collapse,
+        alpha: 0.36 * (1 - w / 15) * grow * collapse,
+        kind: 'pulse',
+        phase: sec - t0 + l * 1.7,
+      });
+    }
+    return out;
+  }
   for (let l = 0; l < 3; l++) {
     const w = (ticks + 5 * l) % 15;
     out.push({ center: jc.center, radius: r * (1 + 0.03 * w) * collapse, alpha: (136 / 255) * (1 - w / 15) * grow * collapse });
@@ -261,7 +289,12 @@ export const jcLights = (jc: JudgementCut, sec: number): FxLight[] => {
       const t = sec - l.appear;
       if (t >= 0 && t < 0.15) flick = Math.max(flick, Math.exp(-t / 0.05));
     }
-    out.push({ at: jc.center, color: rgbHex(SA_COLORS.body), intensity: 3 + 7 * flick, distance: r * 4 });
+    if (jc.variant === 'A' && jc.rimContrast) {
+      // 古城暗青背景反衬光：蓄势期照亮球周与后方深板岩墙面，让 5 层减色暗蓝球形成高反差立体轮廓
+      out.push({ at: jc.center, color: '#9bd8ff', intensity: 8 + 12 * flick, distance: r * 5.2 });
+    } else {
+      out.push({ at: jc.center, color: rgbHex(SA_COLORS.body), intensity: 3 + 7 * flick, distance: r * 4 });
+    }
   }
   return out;
 };

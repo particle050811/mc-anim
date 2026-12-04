@@ -167,3 +167,31 @@ id = "配音/7-黄叛-死了"
 "source" = "派生:配音/原件/7-黄叛-死了+anim voice use（裁静音、拉到 -18 LUFS）"
 "license" = "LicenseRef-待定"
 "visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-黄叛-活不成"
+"category" = "配音"
+"source" = "手工:image-flow 克隆 黄叛（参考 音色/黄叛/参考音频），种子 1234，{\"模型\":\"custom:indextts2\"}，anim voice gen 的候选里挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-黄叛-活不成"
+"category" = "配音"
+"source" = "派生:配音/原件/7-黄叛-活不成+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/原件/7-刘心忠-速报城主"
+"category" = "配音"
+"source" = "手工:image-flow 克隆 刘心忠（参考 音色/刘心忠/参考音频），种子 7，{\"模型\":\"custom:indextts2\"}，anim voice gen 的候选里挑的"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+
+[["asset"]]
+id = "配音/7-刘心忠-速报城主"
+"category" = "配音"
+"source" = "派生:配音/原件/7-刘心忠-速报城主+anim voice use（裁静音、拉到 -18 LUFS）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"

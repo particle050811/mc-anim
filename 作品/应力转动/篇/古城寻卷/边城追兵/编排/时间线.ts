@@ -1,67 +1,74 @@
-// 6-3-8、6-3-10 的台词、时刻、段表。编排秒 t：0 = 6-3-8 首帧，原速；切坑以后剧情另加 `skipSec`（见 `storySec`）。
-// 段表、台词落点、声音用成片秒 u（全局，6-3-8 首帧 = 0），跳下城墙那一截跳切，成片秒换 t 用 `filmToChoreoSec`。
+// 6-3-8、6-3-10 的台词、时刻、段表。编排秒 t：0 = 6-3-8 首帧，原速；第五轮方案 A 废除墙脚跳水池，
+// 6-二人登场 末 2 秒两人从城墙内沿直接飞身跃出向铜瓦屋顶与东运河滑索俯冲，无缝切入 6-追进竖井 机械动力立体跑酷。
 import { impactTime, impactSegSec, segSpan } from '../../边城下坠/时间线.ts';
-import { ticksToSurface } from './落水.ts';
-import { chaseSpeed } from '../../../../地点/古城4x/布局/强者.ts';
-import { RAMP_SEC } from '@库/角色/跑步.ts';
 import { segFps } from '@engine/段/段定义.ts';
 
 // ---------- 台词 ----------
 // 只剩黄叛一句「上次抢劫我们城市的家伙又来了，我们快追！」（用户 10-12 删了别的台词，id 沿用 6-3-8-黄叛-又出现了）。
-// 黄叛台词长 = 从开口到说完（配音实测：文件开口 0.03 秒、有声到 3.05 秒），出发、跳下城墙、切坑都跟着它挪
+// 黄叛台词长 = 从开口到说完（配音实测：文件开口 0.03 秒、有声到 3.05 秒），出发、跃墙、切入跑酷都跟着它挪
 export const lineIds = { huangPanReappears: '6-3-8-黄叛-又出现了' } as const;
 export const huangLineSec = 3.02;
 // 「我们快追！」在句子里从开口后第几秒说出（配音逗号停顿 2.00～2.54 秒，减掉开口 0.03）
 export const chaseCueOffset = 2.51;
 
 // ---------- 时刻（秒，6-3-8 首帧 = 0；原速） ----------
-// 6-3-8：开头卫兵身后看坑，卫兵各自放镜、低头（0.45～1.6 秒）；1.5～3.1 秒镜头绕到两人正面；3.25 秒黄叛开口，
-// 说到「我们快追」转身挥手；说完一齐出发，两人和卫兵先后从走道内沿跳进墙脚的落水池（掉 28 米原版要 1.45～1.75 秒），
-// 跳下镜演到两人都离开走道，硬切落水镜（见下面「跳切」）；刘心忠刚从池沿跳到路上时切到路口的坑（6-3-10）。
-// 6-3-10：两人冲过来先后跳进竖井，卫兵随后跑到、在坑口围住停下。
+// 6-3-8（0.000～8.000s，480 帧）：前半 0～5.92s 完全保留原城墙戏（卫兵放镜看坑、镜头绕正面、黄叛台词）；
+//   末 2 秒方案 A（用户 12-04 拍板）：废除旧落水池，刘心忠、黄叛直接蹬城墙内沿腾空跃出，向西南铜瓦屋顶与东运河高空滑索俯冲。
+// 6-3-10（段内 0.000～4.500s，270 帧）：黄叛走铜瓦挑台 → Create 6.0 高空 chain_conveyor 铁链滑索 → 井北龙门台 → 俯冲扎井；
+//   刘心忠同步连踏 5m 巨型大水车轮顶弹射 → 龙门台 → 先一步扎井；9 名钻石甲卫兵随后穿过龙门下大道围拢粗糙竖井沿。
+const onOutputFrame = (s: number) => Math.round(s * segFps) / segFps;
+
 export const cues = (() => {
   const orbitSpan = [1.5, 3.1] as const;
   const huangSpeaks = 3.25;
   const chaseCue = huangSpeaks + chaseCueOffset;
   const huangDone = huangSpeaks + huangLineSec;
-  const setOff = huangDone - 0.35; // 卫兵听到「快追」就动，说完前一点已经跑起来
-  const liuTakeoff = huangDone - 0.1;
-  const huangTakeoff = huangDone + 0.2;
-  // 跳下镜演到黄叛跳到最高点（两人都离开了走道），落水镜从刘心忠落水前 0.08 秒起：掉 28 米那一截不演（用户 10-19：「没有必要看从 28 米掉下来的一镜到底的镜头
-  // 直接跳下镜头和落水镜头不就好了」）。两人起跳竖直速度 0.42，同 编排/二人.ts。两个切点对到 1/60 秒的输出帧上，机位按它换镜不差半帧（用户 11-15 定：对到 60 帧上，允许差 1/120 秒）
-  const onOutputFrame = (s: number) => Math.round(s * segFps) / segFps;
-  const jumpCut = onOutputFrame(huangTakeoff + 0.33);
-  const splashShot = onOutputFrame(liuTakeoff + ticksToSurface(0.42) / 20 - 0.08);
-  const cutToPit = huangTakeoff + 3.18; // 刘心忠上路后 0.18 秒、黄叛在池沿上；卫兵都已落水（落水时刻用 工具/追兵/时刻.ts 核对）
-  // 坑口（精英 30、卫兵 20 米/秒）：切过去时刘心忠离起跳点 15 米，0.3 秒全速、`RAMP_SEC` 刹住起跳（见 编排/二人.ts）；黄叛出池晚 0.3 秒、路多 1.7 米，晚 0.35 秒起跳。
-  // 卫兵慢、出池又晚，切过去时跑在最前的也在黄叛身后 5 米上下，第一个到坑口就在黄叛起跳后 1.1 秒；之后陆续围上来（卫兵到的先后见 编排/卫兵.ts），到最后一个蹲下看井留 1.85 秒
-  const liuEntersShaft = cutToPit + 0.6; // 刘心忠在坑沿起跳（跳进竖井）
-  const huangEntersShaft = liuEntersShaft + 0.35;
-  const guardsArrive = huangEntersShaft + 1.1;
-  const seg10End = guardsArrive + 1.85;
-  return { orbit: orbitSpan, huangSpeaks: huangSpeaks, chaseCue: chaseCue, huangDone: huangDone, setOff: setOff, liuTakeoff: liuTakeoff, huangTakeoff: huangTakeoff, jumpCut: jumpCut, splashShot: splashShot, cutToPit: cutToPit, liuEntersShaft: liuEntersShaft, huangEntersShaft: huangEntersShaft, guardsArrive: guardsArrive, seg10End: seg10End };
+  const setOff = huangDone - 0.35; // 5.92s：卫兵听到「快追」立刻反应起步
+  const liuTakeoff = 6.15; // 刘心忠先一步助跑两步从城墙内沿腾身跃出
+  const huangTakeoff = 6.42; // 黄叛紧随其后跃出城墙俯冲向铜瓦挑台
+  // 方案 A 取消旧跳水池落水镜与跳切：整段 6-二人登场 流畅演至 8.000s（480 帧）直接切入 6-追进竖井立体跑酷
+  const cutToPit = onOutputFrame(8.0);
+  const jumpCut = cutToPit;
+  const splashShot = cutToPit;
+  // 6-追进竖井 关键节点（均相对 cutToPit）：
+  // - 0.00～1.66s：双人高空立体跑酷（黄叛铜瓦→滑索→龙门；刘心忠连踏 5m 大水车→龙门）
+  // - 1.66s / 1.88s：刘心忠、黄叛先后自井北龙门蹬跳台纵身跃起，约 0.36s 后高速扎入粗糙塌陷竖井核心
+  // - 2.85s～3.85s：9 名卫兵陆续冲抵粗糙竖井沿围拢刹停蹲伏，留 0.65s 沉稳收尾至 4.500s（270 帧）
+  const liuEntersShaft = cutToPit + 1.66;
+  const huangEntersShaft = cutToPit + 1.88;
+  const guardsArrive = cutToPit + 2.85;
+  const seg10End = onOutputFrame(cutToPit + 4.5);
+  return {
+    orbit: orbitSpan,
+    huangSpeaks,
+    chaseCue,
+    huangDone,
+    setOff,
+    liuTakeoff,
+    huangTakeoff,
+    jumpCut,
+    splashShot,
+    cutToPit,
+    liuEntersShaft,
+    huangEntersShaft,
+    guardsArrive,
+    seg10End,
+  };
 })();
-// 切到坑口时剧情时间往后跳多少秒：切坑那一刻刘心忠刚从池沿跳到环城路上、已跑出 2.9 米，沿路往西到城门大街、再往南到坑沿约 102 米，路上按精英跑速；
-// 镜头切过去时他离起跳点还剩 0.3 秒全速 + `RAMP_SEC` 刹到起跳的 9.6 米/秒（编排/二人.ts 的 `pitApproach`），剩下的路跳过不演
-export const skipSec = (() => {
-  const v = chaseSpeed.elite;
-  return Math.round(((102 - 2.9 - (0.3 * v + (RAMP_SEC / 2) * (v + 9.6))) / v) * 10) / 10;
-})();
+
+// 方案 A 无跳水池与百米平跑跳切，两段无缝直连，剧情时间不额外跳跃
+export const skipSec = 0;
 // 剧情时间（秒）：碎块按它走
 export const storySec = (t: number) => (t < cues.cutToPit ? t : t + skipSec);
 // 6-3-8 首帧在 6-3-6 砸地以后多少秒：6-3-6 末帧往后 0.125 秒（硬切），从 时间线.ts 的段表算
 export const afterImpact = segSpan('6-3-6') - impactSegSec + 0.125;
 export const fallTime = (t: number) => impactTime() + afterImpact + storySec(t);
 
-// ---------- 跳切 ----------
-// 成片秒 u 在 `cues.jumpCut` 以前就是编排秒；从它起接上 `cues.splashShot`，跳过 `fallSkipSec` 秒（同一段里硬切，同 6-4-1 的跳切）
+// ---------- 跳切（方案 A 取消跳切，保留零跳过导出兼容旧调用） ----------
 export const fallSkipSec = cues.splashShot - cues.jumpCut;
 export const filmToChoreoSec = (u: number) => (u < cues.jumpCut ? u : cues.splashShot + (u - cues.jumpCut));
 
 // ---------- 段表（成片秒） ----------
-// 6-3-8 从城墙演到切坑以前（中间跳下镜 → 落水镜硬切），6-3-10 从切坑那一刻起是坑口（硬切）。
-// 6-3-10 的起止是切坑、演完那两刻对到最近的输出帧（原来取整到 1/24 秒的格，用户 11-16 定不留 1/24 秒的格；6-追进竖井 段.ts 的声音按它排）
-const onOutputFrame = (s: number) => Math.round(s * segFps) / segFps;
 export type SegmentName = '6-3-8' | '6-3-10';
 const pitShotStart = onOutputFrame(cues.cutToPit);
 const pitShotEnd = onOutputFrame(cues.seg10End);

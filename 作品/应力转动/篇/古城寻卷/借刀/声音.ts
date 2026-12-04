@@ -16,9 +16,17 @@ import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps
 import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } from './戏/类型.ts';
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
-import { allSwordArtEvents } from './剑技.ts';
+import { allSwordArtEvents, allSwordArts } from './剑技.ts';
+import { times as windArrowTimes } from './戏/03-风矢借道.ts';
+import { times as chaseTimes } from './戏/04-破墙追击.ts';
+import { times as vexTimes } from './戏/05-拆恼鬼.ts';
+import { times as mortarTimes } from './戏/06-迫击炮.ts';
+import { times as emergeTimes } from './戏/08-监守者钻出.ts';
+import { times as borrowTimes } from './戏/09-借刀.ts';
+import { times as shieldTimes } from './戏/10-碎盾.ts';
 import { times as woolTimes } from './戏/11-趁乱取卷.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
+import { times as warpTimes } from './戏/13-传送脱身.ts';
 import { times as retreatTimes } from './戏/14-撤.ts';
 import { allBoomFx } from './音爆.ts';
 import { halfStateAt } from '@库/特效/追踪弹道.ts';
@@ -26,7 +34,7 @@ import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
 /** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
-type Cue = { story: number; asset: string; /** 积分响度目标（LUFS） */ lufs?: number; /** 给了就按采样峰值（dBFS）放：不到 0.4 秒、量不出积分响度的（羊毛放下、炸开那几声） */ peak?: number; at?: V3; rate?: number; label: string; tier: '重' | '中' | '脚步'; /** 人起跳：力度 0～1，走 jumpTakeoff 预设 */ takeoff?: number; /** 文件至少这么长（秒）：跨过场界的在下一场接着放 */ durSec?: number; /** 只放这么久（秒）、最后 fade 秒淡出：长文件只要开头那一下的 */ len?: number; fade?: number };
+type Cue = { story: number; asset: string; /** 积分响度目标（LUFS） */ lufs?: number; /** 给了就按采样峰值（dBFS）放：不到 0.4 秒、量不出积分响度的（羊毛放下、炸开那几声） */ peak?: number; at?: V3; rate?: number; label: string; tier: '重' | '中' | '脚步'; /** 人起跳：力度 0～1，走 jumpTakeoff 预设 */ takeoff?: number; /** 文件至少这么长（秒）：跨过场界的在下一场接着放 */ durSec?: number; /** 只放这么久（秒）、最后 fade 秒淡出：长文件只要开头那一下的 */ len?: number; fade?: number; /** 文件自有入点偏移（秒）：段内半截切入的动作跳过开头静默或蓄气 */ inSec?: number };
 
 const TICK = 1 / 20;
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -61,7 +69,9 @@ const variant = (base: string, n: number, story: number) => `${base}.${pickVaria
 // ---------- 事件表 ----------
 const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
   const d = dist(camPosAt(h.story), h.at);
-  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB };
+  // 6-破墙追击 前 3.5 秒连环撞穿四根石柱叠加连环火箭跳（单刻最多 53 层同峰重叠），该窗口内的撞墙与爆炸轻压 2 dB 防止真峰值超 −1 dBTP
+  const denseTrim = h.seg === '6-破墙追击' && h.story < segmentSpans['6-破墙追击'].start + 3.5 && (h.kind === 'wall' || h.kind === 'explosion') ? -2 : 0;
+  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB + denseTrim };
 };
 /** 刀砍在监守者身上：打中点离它那根身子（脚底往上 2.9 格）不到 2.2 格 */
 const onWarden = (h: Placed<HitEvent>) => {
@@ -123,8 +133,8 @@ const replyCues = (): Cue[] =>
   });
 
 // 拔刀剑剑技（照 jar 里各招放的声，剑技那一路读字节码核过）：斩击弧扫完 item.trident.throw（音高 0.625～0.725）；迅冲斩起步 item.armor.equip_iron，
-// 到位模组没有声、补一声夜幕的重挥空，斩痕一处处炸开是我们加的、配原版暴击声、最后一处重击声；幻影剑扎上 item.trident.hit、炸开 block.glass.break（音高 1.09～1.33）；
-// 次元斩乙照夜幕维吉尔·绝：攒线 dmc5_jc0、咔 jc1、后炸 jc2（咔到后炸压成了 0.4 秒，jc1 有 3.13 秒长，截到后炸前淡掉）；甲收刀 block.chain.hit
+// 到位补一声夜幕重挥空，斩痕炸开配原版暴击与重击声；幻影剑扎上 item.trident.hit、炸开 block.glass.break（音高 1.09～1.33）；
+// 次元斩·甲按用户拍板走原版锁链金属撞击（block.chain.hit）主音配清脆合锷泛音，蓄势与 4 道「绝」斩击环及 3791 震退由 judgementCutACues 分层配齐
 const pitchIn = (lo: number, hi: number, story: number) => round3(lo + (hi - lo) * mulberry32(Math.round(story * 1000) + 17)());
 const numbered = (base: string, n: number, story: number) => `${base}_${pickVariant(n, story)}`;
 const swordArtCues = (): Cue[] =>
@@ -145,23 +155,69 @@ const swordArtCues = (): Cue[] =>
         return [{ story: s, asset: variant('音效/item.trident.hit', 3, s), lufs: -20, rate: pitchIn(1.09, 1.33, s), at: e.at, label: '幻影剑扎上', tier: '中' }];
       case '幻影剑炸开':
         return [{ story: s, asset: variant('音效/block.glass.break', 3, s), lufs: -20, rate: pitchIn(1.09, 1.33, s), at: e.at, label: '幻影剑炸开', tier: '中' }];
-      case '收刀咔·反色碎裂':
-        return [
-          { story: s - 0.85, asset: '音效/efn.dmc5_jc0', lufs: -17, at: e.at, label: '次元斩攒线', tier: '中', len: 0.95, fade: 0.12 },
-          { story: s, asset: '音效/efn.dmc5_jc1', lufs: -11, at: e.at, label: '次元斩咔', tier: '重', len: 0.55, fade: 0.15 },
-        ];
-      case '碎片散开·后炸':
-        // 后炸是 3791 那一下终结，jc2 本身偏中高频（三轮听音两遍都说收尾不沉）：垫灾变遗骸的踏地当低频、原版爆炸降调当「轰」
-        return [
-          { story: s, asset: '音效/efn.dmc5_jc2', lufs: -11, at: e.at, label: '次元斩后炸', tier: '重' },
-          { story: s, asset: '音效/cataclysm.remnant_stomp', lufs: -14, at: e.at, label: '次元斩后炸低', tier: '重' },
-          { story: round3(s + 0.02), asset: variant('音效/entity.generic.explode', 4, s), lufs: -18, rate: 0.75, at: e.at, label: '次元斩后炸轰', tier: '重', len: 1.2, fade: 0.6 },
-        ];
       case '收刀咔·全部斩开':
-        return [{ story: s, asset: variant('音效/block.chain.hit', 6, s), lufs: -15, at: e.at, label: '收刀', tier: '重' }];
+        return [
+          { story: s, asset: variant('音效/block.chain.hit', 6, s), lufs: -14, rate: 1.08, at: e.at, label: '收刀', tier: '重' },
+          { story: s, asset: '音效/efn.yamato_in', lufs: -18, at: e.at, label: '次元斩合锷', tier: '中' },
+        ];
       default:
         return [];
     }
+  });
+
+// 次元斩·甲分层音效（7-交手）：亮边暗蓝空间球蓄势（气流低旋 + 5 声先疏后密空间斩线 + 四段收刀血振/入鞘轻磨，合锷前留 60 ms 顿点），
+// 10 帧停顿结束首帧即连斩 4 道「绝」斩击环（四声错峰 50 ms 且换不同资产避开梳状滤波）叠加 3791 震退重低频与碎石，按传送石前收净
+const judgementCutACues = (): Cue[] =>
+  allSwordArts.flatMap((a): Cue[] => {
+    if (a.kind !== 'jc' || a.jc.variant !== 'A') return [];
+    const center = a.jc.center;
+    const click = a.jc.sec;
+    const jcStart = storyOf('7-交手', strikeTimes.jcStart);
+    const sheathe0 = storyOf('7-交手', strikeTimes.sheathe0);
+    const blast = storyOf('7-交手', strikeTimes.click + 0.001);
+    const buildDur = Math.max(0.3, click - jcStart);
+    const slashes = [0.04, 0.2, 0.34, 0.46, 0.56].map((dt, k): Cue => ({
+      story: round3(jcStart + dt),
+      asset: `音效/entity.player.attack.sweep.${1 + (k % 7)}`,
+      peak: -19 + k,
+      rate: round3(1.38 + 0.06 * k),
+      at: center,
+      label: '次元斩蓄线',
+      tier: '中',
+    }));
+    const crystals = [0.12, 0.42].map((dt, k): Cue => ({
+      story: round3(jcStart + dt),
+      asset: variant('音效/block.amethyst_block.hit', 12, jcStart + dt + k),
+      lufs: -25,
+      rate: round3(1.52 + 0.1 * k),
+      at: center,
+      label: '次元斩空间',
+      tier: '中',
+      len: 0.45,
+      fade: 0.2,
+    }));
+    const rings: Cue[] = [
+      { story: round3(blast), asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1', peak: -11, rate: 1.12, at: center, label: '次元斩绝环', tier: '重' },
+      { story: round3(blast + 0.05), asset: '音效/epicfight.entity.hit.blade.1', peak: -12, rate: 1.18, at: center, label: '次元斩绝环', tier: '重' },
+      { story: round3(blast + 0.1), asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', peak: -12, rate: 1.24, at: center, label: '次元斩绝环', tier: '重' },
+      { story: round3(blast + 0.15), asset: '音效/epicfight.entity.hit.blade.2', peak: -13, rate: 1.05, at: center, label: '次元斩绝环', tier: '重' },
+      { story: round3(blast + 0.065), asset: '音效/entity.player.attack.strong.4', peak: -14, rate: 0.85, at: center, label: '次元斩裂空', tier: '中' },
+    ];
+    const shock: Cue[] = [
+      { story: round3(blast + 0.015), asset: '音效/cataclysm.remnant_stomp', lufs: -17, rate: 0.9, at: center, label: '次元斩震退低', tier: '中', len: 0.9, fade: 0.45 },
+      { story: round3(blast + 0.03), asset: '音效/entity.generic.explode.3', lufs: -20, rate: 0.72, at: center, label: '次元斩震退轰', tier: '中', len: 0.85, fade: 0.45 },
+      { story: round3(blast + 0.045), asset: '音效/block.deepslate_bricks.break.3', peak: -14, rate: 0.82, at: center, label: '次元斩碎石', tier: '中' },
+      { story: round3(blast + 0.28), asset: '音效/block.deepslate.fall.2', peak: -18, rate: 1.05, at: center, label: '次元斩碎石', tier: '中' },
+    ];
+    return [
+      { story: round3(jcStart), asset: '音效/item.elytra.flying', lufs: -23, rate: 1.28, at: center, label: '次元斩风旋', tier: '中', len: round3(buildDur - 0.04), fade: 0.1 },
+      ...slashes,
+      ...crystals,
+      { story: round3(sheathe0), asset: '音效/efn.whoosh_light_2', lufs: -22, rate: 1.35, at: center, label: '次元斩血振', tier: '中', len: 0.24, fade: 0.08 },
+      { story: round3(click - 0.22), asset: '音效/block.grindstone.use.2', lufs: -24, rate: 1.85, at: center, label: '次元斩推鞘', tier: '中', len: 0.16, fade: 0.06 },
+      ...rings,
+      ...shock,
+    ];
   });
 
 // 踩地：人每一步一声原版深板岩砖脚步（古城地面），强者重踩响一些；监守者的配原版 warden.step（同逐刻抽样里 walkCycle 出的那一声）
@@ -219,14 +275,14 @@ const eventCues = (): Cue[] => [
       ...(heard ? [{ story: c.close!, asset: variant('音效/block.chest.close', 3, c.close!), lufs: -20, at, label: '关箱', tier: '中' as const }] : []),
     ];
   }),
-  // 传送石：开始按住放 portal.trigger（原版音高 2）、传走那一刻 portal.travel
+  // 传送石：开始按住放 portal.trigger（原版音高 2，32 刻传走即收不拖进空巷）、传走那一刻 portal.travel（1.15 秒淡完，不与贯街音爆互压）
   ...allWarps.flatMap((w): Cue[] => [
-    { story: w.story, asset: '音效/block.portal.trigger', lufs: -24, rate: 2, at: w.feet, label: '按住传送石', tier: '中' },
-    // 传送门那声 9.5 秒长：只要他消失那一下接上音爆，「死了？」说到一半收干净（不然一路压过后面三句台词，和台词叠出削波）
-    { story: w.story + 1.6, asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重', len: 1.8, fade: 0.6 },
+    { story: w.story, asset: '音效/block.portal.trigger', lufs: -24, rate: 2, at: w.feet, label: '按住传送石', tier: '中', len: 1.65, fade: 0.1 },
+    { story: round3(w.story + 1.6), asset: '音效/block.portal.travel', lufs: -15, at: w.feet, label: '传走', tier: '重', len: 1.15, fade: 0.55 },
   ]),
   ...punchCues(),
   ...swordArtCues(),
+  ...judgementCutACues(),
   ...footstepCues(),
   ...mortarCues(),
 ];
@@ -255,7 +311,22 @@ const FIG_NAME = { liYing: '李樱', huangPan: '黄叛', liu: '刘心忠' } as c
 const sampledCues = (): Cue[] => {
   const out: Cue[] = [];
   const landHits = allHits.filter((h) => h.kind === 'land' || h.kind === 'explosion').map((h) => h.story);
-  const nearHit = (t: number) => landHits.some((s) => Math.abs(s - t) < 0.2);
+  // 碎盾轰飞也视为受击离地，避免刘心忠 109 m/s 被打飞误出主动起跳的火箭跳与地裂声
+  const shatterHits = shieldStrikes().filter((h) => h.shatter).map((h) => h.story);
+  const nearHit = (t: number) => landHits.some((s) => Math.abs(s - t) < 0.2) || shatterHits.some((s) => Math.abs(s - t) < 0.2);
+  // 既有白羊毛上无声起跳（7-监守者钻出 3.32s、7-碎盾 4.22s 李樱）与贴地翻滚躲跳砸（7-碎盾 0.74s 黄叛）不走石地 jumpTakeoff，改由 detailCues 配轻盈布料与掠风声
+  const woolJumpA0 = storyOf('7-监守者钻出', emergeTimes.liJump0) - 0.1;
+  const woolJumpA1 = storyOf('7-监守者钻出', emergeTimes.liJump1) + 0.05;
+  const woolJumpB0 = storyOf('7-碎盾', shieldTimes.liLeave) - 0.1;
+  const woolJumpB1 = storyOf('7-碎盾', shieldTimes.liLeave) + 0.9;
+  const hpRoll0 = storyOf('7-碎盾', shieldTimes.hpRoll0) - 0.1;
+  const hpRoll1 = storyOf('7-碎盾', shieldTimes.hpRoll1) + 0.08;
+  const suppressTakeoff = (who: string, t: number) =>
+    (who === 'liYing' && ((t >= woolJumpA0 && t <= woolJumpA1) || (t >= woolJumpB0 && t <= woolJumpB1))) || (who === 'huangPan' && t >= hpRoll0 && t <= hpRoll1);
+  // 7-传送脱身 镜 6「远望烟海」（4.27s 起）与镜 7「死了？」（5.35s 起）属百米外东豁口视角，屏蔽西巷监守者贴脸嗅探与心跳，保持「……死了？」干净清晰
+  const farSmokeStart = storyAt('7-传送脱身', 4.25);
+  const farSmokeEnd = segmentSpans['7-传送脱身'].end;
+  const muteRemoteWarden = (t: number) => t >= farSmokeStart && t < farSmokeEnd;
   let prev: Prev | undefined;
   let lastGrowl = -1e9;
   let lastBeat = -1;
@@ -287,28 +358,32 @@ const sampledCues = (): Cue[] => {
       };
       if (prev && w) {
         const head: V3 = [w.p[0], w.p[1], w.p[2] + 2.6];
+        const remoteMute = muteRemoteWarden(story);
         // 动作开头（接着上一段放的不算）
         for (const [name, t] of Object.entries(cur.anims)) {
           const snd = WARDEN_ANIM_SOUND[name];
           if (!snd || t === undefined) continue;
           const was = prev.anims[name];
           if (was !== undefined && t >= was) continue;
-          // 钻出在段首前一点就开始了：照动画已放的秒往前推出开头
-          const start = story - Math.max(0, t);
-          out.push({ story: start, asset: snd.n ? variant(snd.base, snd.n, start) : snd.base, lufs: snd.lufs, at: head, label: snd.label, tier: snd.lufs <= -14 ? '重' : '中' });
+          if (remoteMute) continue;
+          // 跨段首衔接的钻出往前推出段前起点；段内半截切入的动作（如 7-撤 0.98s 从 ROAR_FROM=0.48s 接吼）按当前故事秒起播，不倒推回嗅探画面
+          const backdate = name === '钻出' || r === 0;
+          const start = backdate ? story - Math.max(0, t) : story;
+          const skip = !backdate && t > 0.1 ? round3(Math.min(0.3, t)) : undefined;
+          out.push({ story: start, asset: snd.n ? variant(snd.base, snd.n, start) : snd.base, lufs: snd.lufs, at: head, label: snd.label, tier: snd.lufs <= -14 ? '重' : '中', ...(skip ? { inSec: skip } : {}) });
         }
         // 心跳：原版每 heartbeatTicks 刻一下（Warden.tick：tickCount % 间隔 == 0）
         const ticks = w.heartbeatTicks ?? 40;
         const beatTick = Math.round(w.sec * 20);
         if (beatTick % ticks === 0 && beatTick !== lastBeat) {
           lastBeat = beatTick;
-          out.push({ story, asset: variant('音效/entity.warden.heartbeat', 4, story), lufs: -26, at: head, label: '心跳', tier: '脚步' }); // 发怒时半秒一下、每下 1.1～1.4 秒，总有三下叠着：实际是轻档的峰值上限在管它
+          if (!remoteMute) out.push({ story, asset: variant('音效/entity.warden.heartbeat', 4, story), lufs: -26, at: head, label: '心跳', tier: '脚步' }); // 发怒时半秒一下、每下 1.1～1.4 秒，总有三下叠着：实际是轻档的峰值上限在管它
         }
-        if (cur.stepIdx !== prev.stepIdx && w.walkCycle) out.push({ story, asset: variant('音效/entity.warden.step', 4, story), lufs: -20, at: w.p, label: '监守者脚步', tier: '中' });
-        if (cur.hurt > 0.8 && prev.hurt < 0.5) out.push({ story, asset: variant('音效/entity.warden.hurt', 4, story), lufs: -15, at: head, label: '监守者受伤', tier: '中' }); // 中档：受伤和打中同一刻，打中那套预设扛分量，受伤的哼声峰值让开（封 −8）
-        if (cur.tendril > 0.3 && prev.tendril <= 0.3) out.push({ story, asset: variant('音效/entity.warden.tendril_clicks', 6, story), lufs: -23, at: head, label: '触须', tier: '中' });
+        if (cur.stepIdx !== prev.stepIdx && w.walkCycle && !remoteMute) out.push({ story, asset: variant('音效/entity.warden.step', 4, story), lufs: -20, at: w.p, label: '监守者脚步', tier: '中' });
+        if (cur.hurt > 0.8 && prev.hurt < 0.5 && !remoteMute) out.push({ story, asset: variant('音效/entity.warden.hurt', 4, story), lufs: -15, at: head, label: '监守者受伤', tier: '中' }); // 中档：受伤和打中同一刻，打中那套预设扛分量，受伤的哼声峰值让开（封 −8）
+        if (cur.tendril > 0.3 && prev.tendril <= 0.3 && !remoteMute) out.push({ story, asset: variant('音效/entity.warden.tendril_clicks', 6, story), lufs: -23, at: head, label: '触须', tier: '中' });
         // 隔一阵低吼：没在放别的动作、离上一声 5 秒以上、前后 1 秒没人说话
-        const busy = Object.values(cur.anims).some((x) => x !== undefined) || allLines.some((l) => Math.abs(l.story - story) < 1.2);
+        const busy = remoteMute || Object.values(cur.anims).some((x) => x !== undefined) || allLines.some((l) => Math.abs(l.story - story) < 1.2);
         if (!busy && story - lastGrowl > 5 + mulberry32(Math.round(story * 20))() * 2) {
           lastGrowl = story;
           out.push({ story, asset: variant(story < segmentSpans['7-借刀'].start ? '音效/entity.warden.agitated' : '音效/entity.warden.angry', 6, story), lufs: -21, at: head, label: '低吼', tier: '中' });
@@ -333,14 +408,14 @@ const sampledCues = (): Cue[] => {
           const loc = figs.liYing.pose.loc as V3;
           out.push({ story, asset: '音效/efn.yamato_in', lufs: -16, at: [loc[0], loc[1], loc[2] + 0.95], label: '收刀咔', tier: '重' });
         }
-        // 人起跳、落地：打中表里没记、不是被炸飞的
+        // 人起跳、落地：打中表里没记、不是被炸飞/打飞或踩白羊毛无声起跳的
         for (const [who, f] of Object.entries(cur.figures)) {
           const pf = prev.figures[who];
           if (!f || !pf || f.hidden || pf.hidden) continue;
           const vz = (f.z - pf.z) / TICK;
           const loc = figs[who as keyof typeof figs].pose.loc as V3;
           // 只认站着起跳（ground 从站姿落到 0.5 以下）；跑着起跳跑姿 ground 本来就是 0，认不出来，由戏的 takeoffs 记（takeoffCues）
-          if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story)) out.push({ story, asset: '', at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
+          if (pf.ground >= 0.5 && f.ground < 0.5 && vz > 4 && !nearHit(story) && !suppressTakeoff(who, story)) out.push({ story, asset: '', at: loc, label: `${FIG_NAME[who as keyof typeof figs]}起跳`, tier: '重', takeoff: Math.min(1, vz / 18) });
         }
       }
       prev = cur;
@@ -352,12 +427,14 @@ const sampledCues = (): Cue[] => {
 // ---------- 换成场声音 ----------
 const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): Sfx[] => {
   const d = c.at ? dist(camPosAt(c.story), c.at) : 0;
-  if (c.takeoff !== undefined) return jumpTakeoff(at, { strength: c.takeoff, distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `起跳${i}@${round3(c.story)}`, seed: 3000 + i, gainDb: SFX_TRIM_DB });
+  // 距离判定统一前置，避免 48 格外画外角色（如 7-交手 85m 外东逃的追兵）漏出 jumpTakeoff 幽灵起跳声
   if (d > AUDIBLE) return [];
+  if (c.takeoff !== undefined) return jumpTakeoff(at, { strength: c.takeoff, distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `起跳${i}@${round3(c.story)}`, seed: 3000 + i, gainDb: SFX_TRIM_DB });
   const near = distanceDb(d) + SFX_TRIM_DB;
   const level = c.peak !== undefined ? { peakDb: round1(c.peak + near) } : c.lufs !== undefined ? { loudness: round1(c.lufs + near), peakCeilingDb: PEAK_CEILING_DB[c.tier] + SFX_TRIM_DB } : undefined;
   if (!level) throw new Error(`古城借刀的「${c.label}」没给响度也没给峰值`);
-  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, ...level, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(inSec > 0 ? { 入点秒: round3(inSec * (c.rate ?? 1)) } : {}), ...(c.len !== undefined ? { end: { 长秒: round3(c.len - inSec) }, fadeOutSec: c.fade ?? 0.5 } : {}) }];
+  const totalIn = inSec + (c.inSec ?? 0);
+  return [{ 在: { sec: at }, asset: c.asset, name: `${c.label}${i}@${round3(c.story)}${nameTail}`, ...level, 档: c.tier === '脚步' ? '脚步 -30' : c.tier === '重' ? '重 -10' : '中 -20', ...(c.rate ? { 速率: c.rate } : {}), ...(totalIn > 0 ? { 入点秒: round3(totalIn * (c.rate ?? 1)) } : {}), ...(c.len !== undefined ? { end: { 长秒: round3(c.len - inSec) }, fadeOutSec: c.fade ?? 0.5 } : {}) }];
 };
 /** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
 const lastScene = segmentPlan[segmentPlan.length - 1].scene;
@@ -377,6 +454,29 @@ const carryInSec = (scene: SceneKey, c: Cue): number | undefined => {
   const cut = sceneSpans[prev].end - c.story;
   return p && p.inSec === 0 && c.durSec > cut + 0.05 ? cut : undefined;
 };
+/** 保守估算各资产文件长度（秒），只在估算尾音确实触及切点或场尾时才挂淡出，避免把早早放完的短音效误加尾淡 */
+const estimateAssetDur = (asset?: string): number => {
+  if (!asset) return 2.2;
+  if (asset.includes('ambient.cave') || asset.includes('portal.travel') || asset.includes('warden.emerge') || asset.includes('sculk_shrieker')) return 10.5;
+  if (
+    asset.includes('warden.roar') ||
+    asset.includes('warden.sonic') ||
+    asset.includes('warden.sniff') ||
+    asset.includes('warden.nearby') ||
+    asset.includes('warden.hurt') ||
+    asset.includes('generic.explode') ||
+    asset.includes('thunder') ||
+    asset.includes('sword_stomp') ||
+    asset.includes('remnant_stomp') ||
+    asset.includes('heavy_smash') ||
+    asset.includes('firework_rocket') ||
+    asset.includes('elytra')
+  )
+    return 4.5;
+  if (asset.includes('block.wool') || asset.includes('generic.big_fall') || asset.includes('armor.equip') || asset.includes('block.tuff') || asset.includes('block.gravel') || asset.includes('creeper.hurt') || asset.includes('remnant_shockwave')) return 0.9;
+  if (asset.includes('block.deepslate') || asset.includes('block.stone') || asset.includes('block.basalt') || asset.includes('dripstone') || asset.includes('warden.step') || asset.includes('warden.heartbeat') || asset.includes('tendril_clicks') || asset.includes('sculk_sensor') || asset.includes('whoosh')) return 1.8;
+  return 2.4;
+};
 /** 整段戏的最后一场：段尾还没放完的收 0.25 秒淡出（下一段 7-回城报告 已经回到边城），段尾前 0.6 秒才起的不放 */
 const END_FADE = 0.25;
 const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
@@ -385,17 +485,36 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
   return list.flatMap((x) => {
     const at = (x.在 as { sec: number }).sec;
     if (at >= dur - 0.6) return [];
-    const ownEnd = x.end && '长秒' in x.end ? at + x.end.长秒 : Infinity;
+    const rate = (x as { 速率?: number }).速率 ?? 1;
+    const inSec = (x as { 入点秒?: number }).入点秒 ?? 0;
+    const ownEnd =
+      x.end && '长秒' in x.end
+        ? at + x.end.长秒
+        : x.end && 'sec' in x.end
+          ? x.end.sec
+          : at + Math.max(0.2, (estimateAssetDur((x as { asset?: string }).asset) - inSec) / rate);
     if (ownEnd < dur - END_FADE) return [x];
     return [{ ...x, end: { sec: dur }, fadeOutSec: Math.min(END_FADE, x.fadeOutSec ?? END_FADE), cutReason: '古城这场戏到此为止，下一段 7-回城报告 切回边城，古城的声收在段尾' }];
   });
 };
 
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
-// 6-古城无声 那一声从切进来那一刻起（原来 0.3 秒，文件开头又是渐起的，切进古城以后 0.7 秒全静，听音二轮、三轮都说像掉音）
-const AMBIENT_AT = [storyAt('6-古城无声', 0), storyAt('6-追兵落城', 6.1), storyAt('6-迫击炮', 7.2), storyAt('7-传送脱身', 5.4)];
-// 头一声钉 cave.2（三轮在段首 0.3 秒按时刻挑到的那个，尾巴拖到开箱以后）：挪到段首按时刻挑到 cave.6，短，开箱声淡完到合箱静了 1.4 秒（四轮实测）
-const ambientCues = (): Cue[] => AMBIENT_AT.map((t, i) => ({ story: t, asset: i === 0 ? '音效/ambient.cave.2' : variant('音效/ambient.cave', 19, t), lufs: -30, label: '洞穴', tier: '脚步' }));
+// 6-古城无声 那一声从切进来那一刻起；7-传送脱身 那一声放在镜 6「远望烟海」（4.25s）并限 1.15s 淡净，在 5.55s 台词「……死了？」前归零且不拖进 7-撤
+const AMBIENT_SPECS: readonly { story: number; asset?: string; len?: number; fade?: number }[] = [
+  { story: storyAt('6-古城无声', 0), asset: '音效/ambient.cave.2' },
+  { story: storyAt('6-追兵落城', 6.1) },
+  { story: storyAt('6-迫击炮', 7.2) },
+  { story: storyAt('7-传送脱身', 4.25), len: 1.15, fade: 0.45 },
+];
+const ambientCues = (): Cue[] =>
+  AMBIENT_SPECS.map((sp): Cue => ({
+    story: sp.story,
+    asset: sp.asset ?? variant('音效/ambient.cave', 19, sp.story),
+    lufs: -30,
+    label: '洞穴',
+    tier: '脚步',
+    ...(sp.len !== undefined ? { len: sp.len, fade: sp.fade } : {}),
+  }));
 
 // ---------- 地底心跳（剧本「第三声以后地底开始有心跳」「第四声地面一震，地底一声心跳」） ----------
 // 原版监守者钻出来以后才有心跳，这一路是剧本加的：第三声那声最近的低吼（叫完 90 刻）起、到它钻出来（它自己的心跳接上）为止，
@@ -555,7 +674,8 @@ const detailCues = (): Cue[] => {
   const tomeAt = beats['7-趁乱取卷'].liYing(woolTimes.take).pose.loc as V3;
   const tome: Cue[] = [
     { story: storyOf('7-趁乱取卷', woolTimes.take), asset: variant('音效/item.book.page_turn', 3, storyOf('7-趁乱取卷', woolTimes.take)), lufs: -26, at: tomeAt, label: '拿古卷', tier: '中' },
-    { story: round3(storyOf('7-趁乱取卷', woolTimes.tuck) + 0.4), asset: variant('音效/item.armor.equip_generic', 6, storyOf('7-趁乱取卷', woolTimes.tuck)), peak: -22, at: tomeAt, label: '收进怀里', tier: '中' },
+    // 收进怀里在 tuck=2.80→2.98s 完成，校准到 tuck+0.08s（2.88s），避免落到 3.08s 起跳上墙之后
+    { story: round3(storyOf('7-趁乱取卷', woolTimes.tuck) + 0.08), asset: variant('音效/item.armor.equip_generic', 6, storyOf('7-趁乱取卷', woolTimes.tuck)), peak: -22, at: tomeAt, label: '收进怀里', tier: '中' },
   ];
   // 碎的那一下认戏里 shieldHits 记了 shatter 的那一下（不引 护盾.ts：它经 打击.ts 引了方块格资产，anim cues 打包声音时解析不了）
   const shimmer = segmentPlan.flatMap((seg) =>
@@ -569,7 +689,115 @@ const detailCues = (): Cue[] => {
   const grab = storyOf('7-撤', retreatTimes.grabA);
   const shoulder = beats['7-撤'].huangPan(retreatTimes.grabA).pose.loc as V3;
   const yank: Cue = { story: grab, asset: variant('音效/item.armor.equip_generic', 6, grab), peak: -24, at: [shoulder[0], shoulder[1], shoulder[2] + 1.4], label: '揪肩', tier: '中' };
-  return [...pebbles, ...tome, ...shimmer, yank];
+  // 6-风矢借道 四段收刀（f=219 合鞘 efn.yamato_in 原样保留，在血振与推刀入鞘补极轻破风和磨鞘，绝不扰动 19.650s 咔）
+  const windSheathe = storyOf('6-风矢借道', windArrowTimes.sheathe);
+  const windClick = storyOf('6-风矢借道', windArrowTimes.click);
+  const windLi = beats['6-风矢借道'].liYing(windArrowTimes.click).pose.loc as V3;
+  const sheatheDetail: Cue[] = [
+    { story: round3(windSheathe), asset: '音效/efn.whoosh_light_1', lufs: -23, rate: 1.35, at: windLi, label: '血振破风', tier: '中', len: 0.25, fade: 0.1 },
+    { story: round3(windClick - 0.18), asset: '音效/block.grindstone.use.1', lufs: -26, rate: 1.9, at: windLi, label: '推刀入鞘', tier: '中', len: 0.13, fade: 0.05 },
+  ];
+  // 7-监守者钻出（既有白羊毛无声西跃）与 7-碎盾（黄叛贴地翻滚、李樱白羊毛轻功西撤）：替换被过滤掉的石地 jumpTakeoff 为轻盈布料与掠风
+  const emergeJump = storyOf('7-监守者钻出', emergeTimes.liJump0);
+  const emergeAt = beats['7-监守者钻出'].liYing(emergeTimes.liJump0).pose.loc as V3;
+  const hpRoll = storyOf('7-碎盾', shieldTimes.hpRoll0);
+  const hpRollAt = beats['7-碎盾'].huangPan(shieldTimes.hpRoll0).pose.loc as V3;
+  const liLeave = storyOf('7-碎盾', shieldTimes.liLeave);
+  const liLeaveAt = beats['7-碎盾'].liYing(shieldTimes.liLeave).pose.loc as V3;
+  const agileMoves: Cue[] = [
+    { story: round3(emergeJump + 0.01), asset: '音效/item.armor.equip_generic.2', peak: -27, at: emergeAt, label: '轻跃衣料', tier: '中' },
+    { story: round3(emergeJump + 0.03), asset: '音效/efn.whoosh_light_3', lufs: -27, rate: 1.35, at: emergeAt, label: '轻跃掠风', tier: '中', len: 0.28, fade: 0.12 },
+    { story: round3(hpRoll), asset: '音效/item.armor.equip_generic.3', peak: -21, at: hpRollAt, label: '翻滚衣料', tier: '中' },
+    { story: round3(hpRoll + 0.01), asset: '音效/efn.whoosh_light_2', lufs: -20, rate: 1.25, at: hpRollAt, label: '翻滚掠风', tier: '中', len: 0.3, fade: 0.12 },
+    { story: round3(liLeave + 0.04), asset: '音效/efn.whoosh_light_1', lufs: -21, rate: 1.35, at: liLeaveAt, label: '轻功掠风', tier: '中', len: 0.34, fade: 0.14 },
+    { story: round3(liLeave + 0.42), asset: '音效/efn.whoosh_light_4', lufs: -22, rate: 1.4, at: beats['7-碎盾'].liYing(shieldTimes.liLeave + 0.4).pose.loc as V3, label: '轻功掠风', tier: '中', len: 0.34, fade: 0.14 },
+  ];
+  // 7-借刀 暴吼掀飞白羊毛与狂风尘浪：补一声低频气浪狂风
+  const roarPush = storyOf('7-借刀', borrowTimes.roarPushA);
+  const roarAt = beats['7-借刀'].warden?.(borrowTimes.roarPushA)?.p;
+  const roarGust: Cue[] = roarAt ? [{ story: round3(roarPush), asset: '音效/item.elytra.flying', lufs: -18, rate: 0.72, at: roarAt, label: '暴吼气浪', tier: '重', len: 0.85, fade: 0.45 }] : [];
+  // 7-趁乱取卷 72/84.5 m/s 破风入屋 + 零羊毛硬落鞋底磨石急刹
+  const lootIn = storyOf('7-趁乱取卷', woolTimes.run0);
+  const lootHop = storyOf('7-趁乱取卷', woolTimes.hop);
+  const lootLand = storyOf('7-趁乱取卷', woolTimes.land);
+  const lootLandAt = beats['7-趁乱取卷'].liYing(woolTimes.land).pose.loc as V3;
+  const lootMotion: Cue[] = [
+    { story: round3(lootIn + 0.02), asset: '音效/efn.whoosh_light_2', lufs: -21, rate: 1.3, at: beats['7-趁乱取卷'].liYing(woolTimes.run0).pose.loc as V3, label: '入屋破风', tier: '中', len: 0.28, fade: 0.12 },
+    { story: round3(lootHop + 0.02), asset: '音效/efn.whoosh_light_3', lufs: -20, rate: 1.35, at: beats['7-趁乱取卷'].liYing(woolTimes.hop).pose.loc as V3, label: '翻墙破风', tier: '中', len: 0.32, fade: 0.12 },
+    { story: round3(lootLand + 0.01), asset: '音效/block.grindstone.use.1', lufs: -21, rate: 0.88, at: lootLandAt, label: '硬落滑刹', tier: '中', len: 0.3, fade: 0.12 },
+  ];
+  // 7-交手 被迫硬架滑退 5.2m 火星磨石与犁沟碎石 + 103 m/s 爆发西北侧闪瞬身破空
+  const clashStory = storyOf('7-交手', strikeTimes.clash);
+  const slideEndStory = storyOf('7-交手', strikeTimes.slideEnd);
+  const clashLiAt = beats['7-交手'].liYing(strikeTimes.clash).pose.loc as V3;
+  const dodgeStory = storyOf('7-交手', strikeTimes.dodge0);
+  const dodgeAt = beats['7-交手'].liYing(strikeTimes.dodge0).pose.loc as V3;
+  const strikeMotion: Cue[] = [
+    { story: round3(clashStory + 0.06), asset: '音效/block.grindstone.use.3', lufs: -18, rate: 0.74, at: clashLiAt, label: '硬架滑退', tier: '中', len: round3(Math.max(0.35, slideEndStory - clashStory)), fade: 0.22 },
+    { story: round3(clashStory + 0.2), asset: '音效/block.deepslate_bricks.break.2', lufs: -22, rate: 0.9, at: clashLiAt, label: '滑退犁沟', tier: '中' },
+    { story: round3(clashStory + 0.38), asset: '音效/block.deepslate_bricks.break.5', lufs: -24, rate: 0.96, at: clashLiAt, label: '滑退犁沟', tier: '中' },
+    { story: round3(dodgeStory), asset: '音效/epicfight.sfx.entity_move', peak: -11, rate: 1.15, at: dodgeAt, label: '爆发侧闪', tier: '重' },
+    { story: round3(dodgeStory + 0.01), asset: '音效/efn.whoosh_heavy_1', lufs: -17, rate: 1.38, at: dodgeAt, label: '侧闪破空', tier: '重', len: 0.3, fade: 0.14 },
+  ];
+  // 7-传送脱身 镜 5「东逃惊回」（动作秒 3.05s = 画面秒 3.267s）：百米外冷青音爆气浪扑背 + 双人急刹鞋底刮擦
+  const shockWave = storyOf('7-传送脱身', 3.05);
+  const brakeAt = beats['7-传送脱身'].huangPan(3.05).pose.loc as V3;
+  const farWave: Cue[] = [
+    { story: round3(shockWave), asset: '音效/cataclysm.remnant_shockwave', lufs: -20, rate: 0.72, at: brakeAt, label: '远距气浪', tier: '重', len: 0.75, fade: 0.35 },
+    { story: round3(shockWave + 0.02), asset: '音效/item.elytra.flying', lufs: -22, rate: 0.85, at: brakeAt, label: '气浪掠风', tier: '中', len: 0.65, fade: 0.35 },
+    { story: round3(shockWave + 0.08), asset: '音效/block.grindstone.use.2', lufs: -22, rate: 0.92, at: brakeAt, label: '急刹刮擦', tier: '中', len: 0.36, fade: 0.16 },
+  ];
+  return [...pebbles, ...tome, ...shimmer, yank, ...sheatheDetail, ...agileMoves, ...roarGust, ...lootMotion, ...strikeMotion, ...farWave];
+};
+
+// ---------- 第 7 条 100–120 m/s 极速火箭跳、爆墙/贯墙/爆楼厚度分层（按采样峰值控电并错峰 40–65 ms 避开主爆采样峰防削波） ----------
+const highSpeedCues = (): Cue[] => {
+  const out: Cue[] = [];
+  const pushRocket = (story: number, at: V3, peakBoost = -12, rate = 1.05) => {
+    out.push(
+      { story: round3(story + 0.045), asset: '音效/epicfight.skill.rocket_jump', peak: peakBoost, rate, at, label: '极速推冲', tier: '中', len: 0.65, fade: 0.35 },
+      { story: round3(story + 0.075), asset: numbered('音效/efn.whoosh_heavy', 4, story + 0.075), peak: peakBoost - 1, rate: round3(rate + 0.16), at, label: '极速破空', tier: '中', len: 0.42, fade: 0.2 },
+    );
+  };
+  // 6-风矢借道 22.10s 105 m/s 火箭跳
+  const arrowRocket = allHits.find((h) => h.seg === '6-风矢借道' && h.kind === 'explosion' && h.story > segmentSpans['6-风矢借道'].start + 5.8 && h.story < segmentSpans['6-风矢借道'].start + 6.4);
+  if (arrowRocket) pushRocket(arrowRocket.story, arrowRocket.at, -12, 1.04);
+  // 6-破墙追击 撞碎深色橡木+玄武岩拱门（补木梁断裂脆响）+ 段尾高速飞扑破空
+  const archStory = storyOf('6-破墙追击', chaseTimes.arch);
+  const archAt = beats['6-破墙追击'].huangPan(chaseTimes.arch).pose.loc as V3;
+  const diveStory = storyOf('6-破墙追击', chaseTimes.takeoff);
+  const diveAt = beats['6-破墙追击'].huangPan(chaseTimes.takeoff).pose.loc as V3;
+  out.push(
+    { story: round3(archStory + 0.02), asset: variant('音效/block.wood.break', 4, archStory), peak: -12, rate: 0.82, at: archAt, label: '拱门木裂', tier: '中' },
+    { story: round3(diveStory + 0.03), asset: '音效/efn.whoosh_heavy_2', peak: -12, rate: 1.2, at: diveAt, label: '飞扑破空', tier: '中', len: 0.4, fade: 0.18 },
+  );
+  // 6-拆恼鬼 西矮墙爆墙级贯通大洞（错峰补塌墙厚低频）
+  const crashStory = storyOf('6-拆恼鬼', vexTimes.CRASH);
+  const crashHit = allHits.find((h) => h.seg === '6-拆恼鬼' && h.kind === 'wall');
+  if (crashHit) out.push({ story: round3(crashStory + 0.055), asset: '音效/cataclysm.heavy_smash', peak: -12, rate: 0.8, at: crashHit.at, label: '爆墙塌陷', tier: '中', len: 0.9, fade: 0.45 });
+  // 6-迫击炮 118 m/s ROCKET2 火箭跳（该处连环大炮叠层已密，推冲与破空再轻 2 dB 留足余量）
+  const rocket2Story = storyOf('6-迫击炮', mortarTimes.ROCKET2);
+  const rocket2At = beats['6-迫击炮'].liuXinzhong(mortarTimes.ROCKET2).pose.loc as V3;
+  pushRocket(rocket2Story, rocket2At, -14, 1.08);
+  // 7-碎盾 刘心忠 109.2 m/s 碎盾轰飞破风 + 两发 113.6 / 108 m/s 超高速火箭跳
+  const shatterStory = storyOf('7-碎盾', shieldTimes.shatter);
+  const shatterAt = beats['7-碎盾'].liuXinzhong(shieldTimes.shatter).pose.loc as V3;
+  out.push({ story: round3(shatterStory + 0.04), asset: '音效/efn.whoosh_heavy_2', peak: -11, rate: 1.15, at: shatterAt, label: '轰飞破风', tier: '中', len: 0.5, fade: 0.22 });
+  const r10a = storyOf('7-碎盾', shieldTimes.rocket);
+  pushRocket(r10a, beats['7-碎盾'].liuXinzhong(shieldTimes.rocket).pose.loc as V3, -13, 1.06);
+  const r10b = storyOf('7-碎盾', shieldTimes.blast);
+  pushRocket(r10b, beats['7-碎盾'].liuXinzhong(shieldTimes.blast).pose.loc as V3, -13, 1.08);
+  // 7-交手 112 m/s 追踪炮爆楼级 R=6.0 轰塌高墙与 #240 半壁（错峰补塌楼厚低频）
+  const houseBlast = storyOf('7-交手', strikeTimes.mortarHit);
+  const houseHit = allHits.find((h) => h.seg === '7-交手' && h.kind === 'explosion');
+  if (houseHit) out.push({ story: round3(houseBlast + 0.055), asset: '音效/cataclysm.heavy_smash', peak: -11, rate: 0.78, at: houseHit.at, label: '爆楼塌陷', tier: '中', len: 1.1, fade: 0.55 });
+  // 7-传送脱身 120 m/s 贯街音爆轰塌西巷尾整栋废墟（错峰补爆楼塌陷冲击）
+  const trenchHit = storyOf('7-传送脱身', warpTimes.hitA);
+  const boomEnd = allBooms.find((b) => b.seg === '7-传送脱身')?.target;
+  if (boomEnd) out.push({ story: round3(trenchHit + 0.065), asset: '音效/cataclysm.heavy_smash', peak: -11, rate: 0.75, at: boomEnd, label: '贯街塌楼', tier: '中', len: 1.2, fade: 0.6 });
+  // 7-撤 两发 112 / 115 m/s 极速火箭跳
+  for (const h of allHits.filter((x) => x.seg === '7-撤' && x.kind === 'explosion')) pushRocket(h.story, h.at, -13, 1.06);
+  return out;
 };
 
 // 同一刻炸开好几格羊毛（7-交手 炸罩整罩 21 块一齐崩飞）：一格一声的话同一刻同一个变体，去重只剩一声，听不出整罩炸开。
@@ -614,7 +842,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues(), ...highSpeedCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };
@@ -673,9 +901,10 @@ const dropEchoes = (list: Sfx[]): Sfx[] => {
 };
 
 // 戏里同一下常两头都记：打中（停顿、闪光、伤害）加环境交互（碎格、尘、裂纹），两头配的是同一套分层预设，同一刻放两遍叠出 +6 dB（全场 18 处，6-破墙追击 占 9 处）；
-// 声音只跟打中那份，环境交互那份不放。种类对上、同一刻、离得不到 1.5 格的算同一下
+// 声音只跟打中那份，环境交互那份不放。种类对上、同一刻、离得不到阈值算同一下（爆坑 smash 坑心常在双拳前方 3～4 格，阈值放宽到 5 格避免 7-碎盾 1.05s 跳砸重放两遍）
 const HIT_KIND_OF_ENV: Record<EnvImpact['kind'], HitKind> = { landing: 'land', wall: 'wall', smash: 'hammer' };
-const echoesHit = (e: EnvImpact) => allHits.some((h) => h.kind === HIT_KIND_OF_ENV[e.kind] && Math.abs(h.story - e.story) < 0.01 && dist(h.at, e.at) < 1.5);
+const echoesHit = (e: EnvImpact) =>
+  allHits.some((h) => h.kind === HIT_KIND_OF_ENV[e.kind] && Math.abs(h.story - e.story) < 0.01 && dist(h.at, e.at) < (e.kind === 'smash' ? 5.0 : 1.5));
 
 // 地底震（6-第四声 段尾那三震）拖到场尾的余音收 5 帧（规矩「余音淡出」）：下一场一开头监守者就从这片裂开的地里钻出来，钻出的轰隆声（entity.warden.emerge）从段缝起接上
 const SEAM_FADE = 5 / 60;
@@ -686,6 +915,58 @@ const fadeAtSceneEnd = (scene: SceneKey, list: Sfx[]): Sfx[] => {
     const ownEnd = x.end && '长秒' in x.end ? at + x.end.长秒 : Infinity;
     if (ownEnd <= dur) return x;
     return { ...x, end: { sec: dur }, fadeOutSec: Math.min(SEAM_FADE, x.fadeOutSec ?? SEAM_FADE), cutReason: '地底震的尾巴收在场尾：下一场一开头监守者从这片地里钻出来，钻出的轰隆声接上' };
+  });
+};
+
+/** 把某条未放完的音效在指定场秒 cutAt 前平滑淡出；若在切点前 40 ms 内才起音（或已过切点）则直接裁掉避免残响 */
+const trimSfxAt = (x: Sfx, cutAt: number, fadeSec: number, cutReason: string): Sfx[] => {
+  const at = (x.在 as { sec: number }).sec;
+  if (at >= cutAt - 0.04) return [];
+  const rate = (x as { 速率?: number }).速率 ?? 1;
+  const inSec = (x as { 入点秒?: number }).入点秒 ?? 0;
+  const ownEnd =
+    x.end && '长秒' in x.end
+      ? at + x.end.长秒
+      : x.end && 'sec' in x.end
+        ? x.end.sec
+        : at + Math.max(0.2, (estimateAssetDur((x as { asset?: string }).asset) - inSec) / rate);
+  if (ownEnd <= cutAt) return [x];
+  const fade = round3(Math.min(fadeSec, cutAt - at));
+  return [{ ...x, end: { sec: cutAt }, fadeOutSec: fade, cutReason }];
+};
+
+/** 场 2（7-监守者之怒）三处百米空间跳切与台词护航：
+ *  1) 7-趁乱取卷 尾 → 7-交手 镜 1（79.80s）：#240 西侧跃墙声在段缝收 5 帧淡出，不串入 85m 外北墙东段；
+ *  2) 7-传送脱身 镜 6 → 镜 7「……死了？」（93.95s）：西巷音爆长尾淡净，确保 5.55s 台词干净；
+ *  3) 7-撤 镜 2「仰天狂吼」→ 镜 3「走！」（97.45s）：西巷沟头近距声与吼声在 2.15s 揪肩 / 2.25s 台词前退净，杜绝压声削波 */
+const applyCutMargins = (scene: SceneKey, list: Sfx[]): Sfx[] => {
+  if (scene !== lastScene) return list;
+  const s0 = sceneSpans[scene].start;
+  const lootEnd = round3(segmentSpans['7-趁乱取卷'].end - s0);
+  const lootTailStart = round3(segmentSpans['7-趁乱取卷'].start + 2.9 - s0);
+  const deadShot = round3(storyAt('7-传送脱身', 5.35) - s0);
+  const retreatStart = round3(segmentSpans['7-撤'].start - s0);
+  const eastCut = round3(storyAt('7-撤', 2.05) - s0);
+  const eastVoiceFade = round3(storyAt('7-撤', 2.1) - s0);
+  const eastRoarFade = round3(storyAt('7-撤', 2.18) - s0);
+  const boom1Idx = allBooms.findIndex((b) => b.seg === '7-传送脱身');
+  const boom1Prefix = boom1Idx >= 0 ? `音爆${boom1Idx}-` : undefined;
+  return list.flatMap((x) => {
+    const at = (x.在 as { sec: number }).sec;
+    const name = x.name ?? '';
+    // 1) 7-趁乱取卷 末尾跃墙/落地（以及落在 7-交手 段首的延迟碎石）收在段缝 23.80s
+    const fromLootWall = name.startsWith('起跳') && at >= lootTailStart && at < lootEnd;
+    if (fromLootWall) return trimSfxAt(x, lootEnd, SEAM_FADE, '7-趁乱取卷 段尾硬切至 85m 外北墙东段，#240 跃墙尾音收在段缝');
+    // 2) 7-传送脱身 音爆 1 长尾在切「……死了？」前淡净
+    if (boom1Prefix && name.startsWith(boom1Prefix)) return trimSfxAt(x, deadShot, 0.35, '切回百米外东豁口「……死了？」前，西巷音爆长尾淡净让出台词');
+    // 3) 7-撤 镜 2→镜 3 瞬切百米外东豁口：西巷沟头近距声与吼声在揪肩与「走！」开口前退净
+    if (at >= retreatStart - 0.05 && at < eastCut) {
+      if (name.startsWith('吼')) return trimSfxAt(x, eastRoarFade, 0.25, '7-撤 切回百米外东豁口「走！」，西巷吼声渐远收净不压台词');
+      if (name.startsWith('嗅') || name.startsWith('心跳') || name.startsWith('触须') || name.startsWith('监守者脚步') || name.startsWith('landing环境')) {
+        return trimSfxAt(x, eastVoiceFade, 0.18, '7-撤 切回百米外东豁口，西巷近距声退净让出台词');
+      }
+    }
+    return [x];
   });
 };
 
@@ -707,12 +988,19 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const o: HitOptions = { strength: Math.min(1, Math.max(0.35, s.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${s.shatter ? '碎盾' : '砸盾'}${i}@${round3(s.story)}`, seed: 6000 + i, gainDb: SFX_TRIM_DB };
     out.push(...(s.shatter ? shieldShatter(p.at, o) : shieldPunch(p.at, o)));
   });
+  const lootEndStory = segmentSpans['7-趁乱取卷'].end;
+  const lootTailStory = segmentSpans['7-趁乱取卷'].start + 2.9;
   envImpacts.forEach((e, i) => {
     const p = place(scene, e.story);
     if (!p || p.inSec > 0 || echoesHit(e)) return;
     const d = dist(camPosAt(e.story), e.at);
     const o: HitOptions = { strength: Math.min(1, Math.max(0.35, e.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${e.kind}环境${i}@${round3(e.story)}`, seed: 5000 + i, gainDb: SFX_TRIM_DB };
-    out.push(...(e.kind === 'landing' ? jumpLanding(p.at, o) : e.kind === 'smash' ? hammerSmash(p.at, o) : wallSmash(p.at, o)));
+    const layers = e.kind === 'landing' ? jumpLanding(p.at, o) : e.kind === 'smash' ? hammerSmash(p.at, o) : wallSmash(p.at, o);
+    // 7-趁乱取卷 末尾 #240 跃墙落地（含延后碎石）在段缝收 5 帧淡出，避免延迟碎石掉进 85m 外 7-交手 镜 1 北墙东段
+    if (scene === lastScene && e.story >= lootTailStory && e.story < lootEndStory) {
+      const cutAt = round3(lootEndStory - sceneSpans[scene].start);
+      for (const l of layers) out.push(...trimSfxAt(l, cutAt, SEAM_FADE, '7-趁乱取卷 段尾硬切至 85m 外北墙东段，#240 落地尾音收在段缝'));
+    } else out.push(...layers);
   });
   allBooms.forEach((b, i) => {
     const p = place(scene, b.fireStory);
@@ -741,5 +1029,5 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const silenced = click !== undefined && c.story < click - SILENCE_BEFORE && click < sceneSpans[scene].start;
     if (carry !== undefined && !silenced) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
   });
-  return endCut(scene, applySilence(scene, dropEchoes(out)));
+  return endCut(scene, applyCutMargins(scene, applySilence(scene, dropEchoes(out))));
 };

@@ -6,26 +6,26 @@ import sound0 from "asset:音效/ambient.cave.5";
 import sound1 from "asset:音效/block.basalt.break.1";
 import sound2 from "asset:音效/block.basalt.break.5";
 import sound3 from "asset:音效/block.deepslate.fall.1";
-import sound4 from "asset:音效/block.deepslate.fall.3";
-import sound5 from "asset:音效/block.deepslate.fall.4";
-import sound6 from "asset:音效/block.deepslate.fall.5";
+import sound4 from "asset:音效/block.deepslate.fall.2";
+import sound5 from "asset:音效/block.deepslate.fall.3";
+import sound6 from "asset:音效/block.deepslate.fall.4";
 import sound7 from "asset:音效/block.deepslate.fall.6";
 import sound8 from "asset:音效/block.deepslate_bricks.break.1";
 import sound9 from "asset:音效/block.deepslate_bricks.break.4";
 import sound10 from "asset:音效/block.deepslate_bricks.break.5";
 import sound11 from "asset:音效/block.deepslate_bricks.break.6";
 import sound12 from "asset:音效/block.deepslate_bricks.step.1";
-import sound13 from "asset:音效/block.deepslate_bricks.step.3";
-import sound14 from "asset:音效/block.deepslate_bricks.step.4";
+import sound13 from "asset:音效/block.deepslate_bricks.step.2";
+import sound14 from "asset:音效/block.deepslate_bricks.step.3";
 import sound15 from "asset:音效/block.deepslate_bricks.step.5";
 import sound16 from "asset:音效/block.gravel.break.1";
 import sound17 from "asset:音效/block.gravel.break.2";
-import sound18 from "asset:音效/block.gravel.break.4";
-import sound19 from "asset:音效/block.grindstone.use.1";
-import sound20 from "asset:音效/block.pointed_dripstone.land.1";
-import sound21 from "asset:音效/block.pointed_dripstone.land.2";
-import sound22 from "asset:音效/block.pointed_dripstone.land.3";
-import sound23 from "asset:音效/block.pointed_dripstone.land.5";
+import sound18 from "asset:音效/block.grindstone.use.1";
+import sound19 from "asset:音效/block.pointed_dripstone.land.1";
+import sound20 from "asset:音效/block.pointed_dripstone.land.2";
+import sound21 from "asset:音效/block.pointed_dripstone.land.3";
+import sound22 from "asset:音效/block.pointed_dripstone.land.5";
+import sound23 from "asset:音效/block.sculk_sensor.clicking.1";
 import sound24 from "asset:音效/block.sculk_sensor.clicking.2";
 import sound25 from "asset:音效/block.sculk_sensor.clicking.3";
 import sound26 from "asset:音效/block.sculk_sensor.clicking.6";
@@ -49,11 +49,11 @@ import sound43 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound44 from "asset:音效/efn.parry.1";
 import sound45 from "asset:音效/efn.whoosh_heavy_1";
 import sound46 from "asset:音效/efn.whoosh_heavy_3";
-import sound47 from "asset:音效/efn.whoosh_light_2";
-import sound48 from "asset:音效/efn.whoosh_light_3";
+import sound47 from "asset:音效/efn.whoosh_light_1";
+import sound48 from "asset:音效/efn.whoosh_light_4";
 import sound49 from "asset:音效/efn.yamato_in";
 import sound50 from "asset:音效/entity.arrow.shoot";
-import sound51 from "asset:音效/entity.creeper.hurt.2";
+import sound51 from "asset:音效/entity.creeper.hurt.4";
 import sound52 from "asset:音效/entity.firework_rocket.large_blast";
 import sound53 from "asset:音效/entity.firework_rocket.large_blast_far";
 import sound54 from "asset:音效/entity.generic.big_fall";
@@ -66,9 +66,10 @@ import sound60 from "asset:音效/epicfight.entity.hit.blunt.1";
 import sound61 from "asset:音效/epicfight.entity.hit.clash";
 import sound62 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
 import sound63 from "asset:音效/epicfight.sfx.slam_light";
-import sound64 from "asset:音效/item.elytra.flying";
-import sound65 from "asset:音效/item.trident.hit.3";
-import sound66 from "asset:音效/item.trident.throw.1";
+import sound64 from "asset:音效/epicfight.skill.rocket_jump";
+import sound65 from "asset:音效/item.elytra.flying";
+import sound66 from "asset:音效/item.trident.hit.3";
+import sound67 from "asset:音效/item.trident.throw.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -76,26 +77,26 @@ const soundUrl: SoundUrl = {
     "音效/block.basalt.break.1": sound1,
     "音效/block.basalt.break.5": sound2,
     "音效/block.deepslate.fall.1": sound3,
-    "音效/block.deepslate.fall.3": sound4,
-    "音效/block.deepslate.fall.4": sound5,
-    "音效/block.deepslate.fall.5": sound6,
+    "音效/block.deepslate.fall.2": sound4,
+    "音效/block.deepslate.fall.3": sound5,
+    "音效/block.deepslate.fall.4": sound6,
     "音效/block.deepslate.fall.6": sound7,
     "音效/block.deepslate_bricks.break.1": sound8,
     "音效/block.deepslate_bricks.break.4": sound9,
     "音效/block.deepslate_bricks.break.5": sound10,
     "音效/block.deepslate_bricks.break.6": sound11,
     "音效/block.deepslate_bricks.step.1": sound12,
-    "音效/block.deepslate_bricks.step.3": sound13,
-    "音效/block.deepslate_bricks.step.4": sound14,
+    "音效/block.deepslate_bricks.step.2": sound13,
+    "音效/block.deepslate_bricks.step.3": sound14,
     "音效/block.deepslate_bricks.step.5": sound15,
     "音效/block.gravel.break.1": sound16,
     "音效/block.gravel.break.2": sound17,
-    "音效/block.gravel.break.4": sound18,
-    "音效/block.grindstone.use.1": sound19,
-    "音效/block.pointed_dripstone.land.1": sound20,
-    "音效/block.pointed_dripstone.land.2": sound21,
-    "音效/block.pointed_dripstone.land.3": sound22,
-    "音效/block.pointed_dripstone.land.5": sound23,
+    "音效/block.grindstone.use.1": sound18,
+    "音效/block.pointed_dripstone.land.1": sound19,
+    "音效/block.pointed_dripstone.land.2": sound20,
+    "音效/block.pointed_dripstone.land.3": sound21,
+    "音效/block.pointed_dripstone.land.5": sound22,
+    "音效/block.sculk_sensor.clicking.1": sound23,
     "音效/block.sculk_sensor.clicking.2": sound24,
     "音效/block.sculk_sensor.clicking.3": sound25,
     "音效/block.sculk_sensor.clicking.6": sound26,
@@ -119,11 +120,11 @@ const soundUrl: SoundUrl = {
     "音效/efn.parry.1": sound44,
     "音效/efn.whoosh_heavy_1": sound45,
     "音效/efn.whoosh_heavy_3": sound46,
-    "音效/efn.whoosh_light_2": sound47,
-    "音效/efn.whoosh_light_3": sound48,
+    "音效/efn.whoosh_light_1": sound47,
+    "音效/efn.whoosh_light_4": sound48,
     "音效/efn.yamato_in": sound49,
     "音效/entity.arrow.shoot": sound50,
-    "音效/entity.creeper.hurt.2": sound51,
+    "音效/entity.creeper.hurt.4": sound51,
     "音效/entity.firework_rocket.large_blast": sound52,
     "音效/entity.firework_rocket.large_blast_far": sound53,
     "音效/entity.generic.big_fall": sound54,
@@ -136,9 +137,10 @@ const soundUrl: SoundUrl = {
     "音效/epicfight.entity.hit.clash": sound61,
     "音效/epicfight.entity.weapon.whoosh_sharp": sound62,
     "音效/epicfight.sfx.slam_light": sound63,
-    "音效/item.elytra.flying": sound64,
-    "音效/item.trident.hit.3": sound65,
-    "音效/item.trident.throw.1": sound66,
+    "音效/epicfight.skill.rocket_jump": sound64,
+    "音效/item.elytra.flying": sound65,
+    "音效/item.trident.hit.3": sound66,
+    "音效/item.trident.throw.1": sound67,
   },
   表: soundTable,
 };

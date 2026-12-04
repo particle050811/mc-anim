@@ -226,6 +226,140 @@ const rotateVec = ([qx, qy, qz, qw]: Quat, [vx, vy, vz]: readonly [number, numbe
   ];
 };
 
+type BoxObb = {
+  cx: number;
+  cy: number;
+  cz: number;
+  ax: V3;
+  ay: V3;
+  az: V3;
+  hx: number;
+  hy: number;
+  hz: number;
+  boundR: number;
+};
+
+type SatHit = {
+  depth: number;
+  nx: number;
+  ny: number;
+  nz: number;
+};
+
+const UNIT_CUBE_BOUND_R = Math.sqrt(3) * 0.5;
+const AABB_AX: V3 = [1, 0, 0];
+const AABB_AY: V3 = [0, 1, 0];
+const AABB_AZ: V3 = [0, 0, 1];
+
+const makeBoxObb = (center: readonly [number, number, number], q: Quat, size: readonly [number, number, number]): BoxObb => {
+  const hx = size[0] * 0.5;
+  const hy = size[1] * 0.5;
+  const hz = size[2] * 0.5;
+  return {
+    cx: center[0],
+    cy: center[1],
+    cz: center[2],
+    ax: rotateVec(q, AABB_AX),
+    ay: rotateVec(q, AABB_AY),
+    az: rotateVec(q, AABB_AZ),
+    hx,
+    hy,
+    hz,
+    boundR: Math.hypot(hx, hy, hz),
+  };
+};
+
+const makeAabbObb = (center: readonly [number, number, number]): BoxObb => ({
+  cx: center[0],
+  cy: center[1],
+  cz: center[2],
+  ax: AABB_AX,
+  ay: AABB_AY,
+  az: AABB_AZ,
+  hx: 0.5,
+  hy: 0.5,
+  hz: 0.5,
+  boundR: UNIT_CUBE_BOUND_R,
+});
+
+const obbMinCornerZ = (obb: BoxObb): number =>
+  obb.cz - (Math.abs(obb.ax[2]) * obb.hx + Math.abs(obb.ay[2]) * obb.hy + Math.abs(obb.az[2]) * obb.hz);
+
+const obbHalfZ = (obb: BoxObb): number =>
+  Math.abs(obb.ax[2]) * obb.hx + Math.abs(obb.ay[2]) * obb.hy + Math.abs(obb.az[2]) * obb.hz;
+
+/** 3D OBB 15 轴分离轴定理（SAT）穿透检测：返回把 a 从 b 中推离的最小穿透深度与单位法线（b -> a） */
+const obbOverlapSat = (a: BoxObb, b: BoxObb): SatHit | null => {
+  const dx = a.cx - b.cx;
+  const dy = a.cy - b.cy;
+  const dz = a.cz - b.cz;
+  const maxR = a.boundR + b.boundR;
+  if (dx * dx + dy * dy + dz * dz >= maxR * maxR) return null;
+
+  let minDepth = Infinity;
+  let bestNx = 0;
+  let bestNy = 0;
+  let bestNz = 1;
+
+  const testAxis = (lx0: number, ly0: number, lz0: number): boolean => {
+    const lenSq = lx0 * lx0 + ly0 * ly0 + lz0 * lz0;
+    if (lenSq < 1e-10) return true;
+    const inv = 1 / Math.sqrt(lenSq);
+    const lx = lx0 * inv;
+    const ly = ly0 * inv;
+    const lz = lz0 * inv;
+
+    const rA =
+      Math.abs(lx * a.ax[0] + ly * a.ax[1] + lz * a.ax[2]) * a.hx +
+      Math.abs(lx * a.ay[0] + ly * a.ay[1] + lz * a.ay[2]) * a.hy +
+      Math.abs(lx * a.az[0] + ly * a.az[1] + lz * a.az[2]) * a.hz;
+    const rB =
+      Math.abs(lx * b.ax[0] + ly * b.ax[1] + lz * b.ax[2]) * b.hx +
+      Math.abs(lx * b.ay[0] + ly * b.ay[1] + lz * b.ay[2]) * b.hy +
+      Math.abs(lx * b.az[0] + ly * b.az[1] + lz * b.az[2]) * b.hz;
+    const dist = dx * lx + dy * ly + dz * lz;
+    const ov = rA + rB - Math.abs(dist);
+    if (ov <= 0) return false;
+    if (ov < minDepth) {
+      minDepth = ov;
+      const sign = dist > 1e-9 ? 1 : dist < -1e-9 ? -1 : lz >= 0 ? 1 : -1;
+      bestNx = lx * sign;
+      bestNy = ly * sign;
+      bestNz = lz * sign;
+    }
+    return true;
+  };
+
+  if (!testAxis(a.ax[0], a.ax[1], a.ax[2])) return null;
+  if (!testAxis(a.ay[0], a.ay[1], a.ay[2])) return null;
+  if (!testAxis(a.az[0], a.az[1], a.az[2])) return null;
+  if (!testAxis(b.ax[0], b.ax[1], b.ax[2])) return null;
+  if (!testAxis(b.ay[0], b.ay[1], b.ay[2])) return null;
+  if (!testAxis(b.az[0], b.az[1], b.az[2])) return null;
+
+  const aAxes = [a.ax, a.ay, a.az] as const;
+  const bAxes = [b.ax, b.ay, b.az] as const;
+  for (let i = 0; i < 3; i++) {
+    const u = aAxes[i]!;
+    for (let j = 0; j < 3; j++) {
+      const v = bAxes[j]!;
+      const cx = u[1] * v[2] - u[2] * v[1];
+      const cy = u[2] * v[0] - u[0] * v[2];
+      const cz = u[0] * v[1] - u[1] * v[0];
+      if (!testAxis(cx, cy, cz)) return null;
+    }
+  }
+
+  return Number.isFinite(minDepth) ? { depth: minDepth, nx: bestNx, ny: bestNy, nz: bestNz } : null;
+};
+
+const buildTiltQuat = (ux: number, uy: number, mainRad: number, rollRad: number, yawRad: number, scale = 1): Quat => {
+  const qTilt = qAxisAngle(uy, -ux, 0, mainRad * scale);
+  const qRoll = qAxisAngle(ux, uy, 0, rollRad * scale);
+  const qYaw = qAxisAngle(0, 0, 1, yawRad * scale);
+  return qMul(qYaw, qMul(qRoll, qTilt));
+};
+
 // 确定性整数格散列（返回 [-1, 1]），不依赖遍历顺序
 const cellHash = (gx: number, gy: number, gz: number, seed: number) => {
   let h = Math.imul(gx | 0, 0x27d4eb2d) ^ Math.imul(gy | 0, 0x165667b1) ^ Math.imul(gz | 0, 0x9e3779b1) ^ Math.imul(seed | 0, 0x85ebca6b);
@@ -350,6 +484,15 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
 
   let nextClusterId = 1;
   let firstSec = Infinity;
+  // 记录已求解并落定的前序板块（按 vanishSec 过滤活跃项），供后续递进扩震避让，防止跨波次穿模
+  const priorClusters: {
+    cid: number;
+    members: { obb: BoxObb; vanishSec: number }[];
+    boundCx: number;
+    boundCy: number;
+    boundCz: number;
+    boundR: number;
+  }[] = [];
 
   // 按时间排序处理冲击，确保早发事件的格先被占住、后续更大冲击自然向外扩圈
   const ordered = impacts.map((ev, origIdx) => ({ ev, origIdx })).sort((a, b) => a.ev.sec - b.ev.sec || a.origIdx - b.origIdx);
@@ -476,52 +619,232 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
       }
     }
 
-    // 处理可站立正脚底中心格（始终独立微倾微沉，避免大板块抬起导致人物穿模或悬空）
-    if (centerCandidate) {
-      const c = centerCandidate;
-      const texInfo = cubeTexOf(c.voxel);
-      const tint = tintOf(c.voxel, c.gx, c.gz);
+    // 先把本次冲击选中的所有受压格（中心可站立格 + 环带格）登记进 pressedCells 与藏格表，
+    // 确保下方收集完好静态邻格时能准确区分「完好平地静态块」与「本次一并翻起的受压块」
+    const registerCandidateCell = (c: CandidateCell): number => {
       const vSec = vanishAt ? vanishAt(c.gx, c.gy, c.gz) : FAR_TIME;
       const vanishSec = Number.isFinite(vSec) ? vSec : FAR_TIME;
       pressedCells.set(c.key, { gx: c.gx, gy: c.gy, gz: c.gz, sec: ev.sec, vanishSec });
       registerHideCell(c.gx, c.gy, c.gz, ev.sec);
       if (c.aboveFlat) registerHideCell(c.gx, c.gy + 1, c.gz, ev.sec);
-      const ang = rad(6);
-      const finalQuat = qAxisAngle(0.72, -0.69, 0, ang);
-      const peakQuat = qAxisAngle(0.72, -0.69, 0, ang * 1.3);
-      const clusterShift: V3 = [0, 0, -0.03];
-      const finalPos: V3 = [c.center[0], c.center[1], c.center[2] - 0.03];
-      pieces.push({
-        game: [c.gx, c.gy, c.gz],
-        isWedge: false,
-        clusterId: nextClusterId++,
-        eventSec: ev.sec,
-        startSec: ev.sec + c.dist / waveSpeed,
-        vanishSec,
-        popSec,
-        restPos: c.center,
+      return vanishSec;
+    };
+
+    const vanishByKey = new Map<string, number>();
+    if (centerCandidate) vanishByKey.set(centerCandidate.key, registerCandidateCell(centerCandidate));
+    for (const c of ringCandidates) vanishByKey.set(c.key, registerCandidateCell(c));
+
+    type StaticObstacle = {
+      obb: BoxObb;
+      isUpper: boolean;
+    };
+
+    // 为一个簇预采集周边所有完好实心静态格 AABB（同层 baseGy、上层墙体/感测体 baseGy+1 与下层垫层/台阶 baseGy-1）
+    const collectStaticObstacles = (
+      members: readonly CandidateCell[],
+    ): {
+      boxes: StaticObstacle[];
+      hasFloorBelow: boolean;
+      hasHorizStatic: boolean;
+      hasUpperStatic: boolean;
+      pinchedX: boolean;
+      pinchedY: boolean;
+      staticDirX: number;
+      staticDirY: number;
+    } => {
+      const seen = new Set<string>();
+      const boxes: StaticObstacle[] = [];
+      let hasFloorBelow = false;
+      let hasHorizStatic = false;
+      let hasUpperStatic = false;
+      let touchPosX = false;
+      let touchNegX = false;
+      let touchPosY = false;
+      let touchNegY = false;
+      let staticDirX = 0;
+      let staticDirY = 0;
+
+      for (const m of members) {
+        if (
+          isFullSolid(m.gx, m.gy - 1, m.gz) &&
+          !exclude?.(m.gx, m.gy - 1, m.gz, ev.sec) &&
+          !pressedCells.has(cellKey(m.gx, m.gy - 1, m.gz))
+        ) {
+          hasFloorBelow = true;
+        }
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = m.gy + dy;
+          for (let dz = -2; dz <= 2; dz++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              if (Math.abs(dx) + Math.abs(dz) > 3) continue;
+              const nx = m.gx + dx;
+              const nz = m.gz + dz;
+              if (dy > 0) {
+                const vUp = grid.voxelAt(nx, ny, nz);
+                if (!vUp || isFlatCoverState(grid.stateAt(nx, ny, nz))) continue;
+              } else if (!isFullSolid(nx, ny, nz)) {
+                continue;
+              }
+              if (exclude?.(nx, ny, nz, ev.sec)) continue;
+              const nk = cellKey(nx, ny, nz);
+              const pc = pressedCells.get(nk);
+              if (pc && pc.vanishSec > ev.sec) continue;
+              if (dy >= 0 && Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && (dx !== 0 || dz !== 0)) {
+                hasHorizStatic = true;
+                if (dy > 0) hasUpperStatic = true;
+                // 检测体素网格 X/Y 双向夹钳（两侧均为完好静砖时，沿自由轴掀翘可零穿模且无需拔高起飞）
+                if (Math.abs(dx) + Math.abs(dz) === 1) {
+                  if (dx === 1) touchPosX = true;
+                  else if (dx === -1) touchNegX = true;
+                  else if (dz === -1) touchPosY = true;
+                  else if (dz === 1) touchNegY = true;
+                }
+                const sc = cellCenter(nx, ny, nz);
+                const vx = sc[0] - m.center[0];
+                const vy = sc[1] - m.center[1];
+                const vl = Math.hypot(vx, vy);
+                if (vl > 1e-4) {
+                  const w = (Math.abs(dx) + Math.abs(dz) === 1 ? 1.0 : 0.45) * (dy > 0 ? 1.6 : 1.0);
+                  staticDirX += (vx / vl) * w;
+                  staticDirY += (vy / vl) * w;
+                }
+              }
+              if (seen.has(nk)) continue;
+              seen.add(nk);
+              boxes.push({ obb: makeAabbObb(cellCenter(nx, ny, nz)), isUpper: dy > 0 });
+            }
+          }
+        }
+      }
+      return {
+        boxes,
+        hasFloorBelow,
+        hasHorizStatic,
+        hasUpperStatic,
+        pinchedX: touchPosX && touchNegX,
+        pinchedY: touchPosY && touchNegY,
+        staticDirX,
+        staticDirY,
+      };
+    };
+
+    type SolveCluster = {
+      cid: number;
+      pinned: boolean;
+      members: CandidateCell[];
+      pivot: V3;
+      centX: number;
+      centY: number;
+      centZ: number;
+      ux: number;
+      uy: number;
+      cDist: number;
+      uCluster: number;
+      mainRad: number;
+      rollRad: number;
+      yawRad: number;
+      minMainRad: number;
+      maxLift: number;
+      hasUpperStatic: boolean;
+      quat: Quat;
+      shift: V3;
+      startSec: number;
+      popLift: number;
+      staticBoxes: StaticObstacle[];
+      memberObbs: BoxObb[];
+      boundCx: number;
+      boundCy: number;
+      boundCz: number;
+      boundR: number;
+      centerFixed?: boolean;
+    };
+
+    const rebuildClusterObbs = (cl: SolveCluster) => {
+      if (!cl.centerFixed) {
+        cl.quat = buildTiltQuat(cl.ux, cl.uy, cl.mainRad, cl.rollRad, cl.yawRad, 1);
+      }
+      let sx = 0;
+      let sy = 0;
+      let sz = 0;
+      const n = cl.members.length;
+      for (let i = 0; i < n; i++) {
+        const m = cl.members[i]!;
+        const rotRel = rotateVec(cl.quat, [
+          m.center[0] - cl.pivot[0],
+          m.center[1] - cl.pivot[1],
+          m.center[2] - cl.pivot[2],
+        ]);
+        const px = cl.pivot[0] + cl.shift[0] + rotRel[0];
+        const py = cl.pivot[1] + cl.shift[1] + rotRel[1];
+        const pz = cl.pivot[2] + cl.shift[2] + rotRel[2];
+        cl.memberObbs[i] = makeBoxObb([px, py, pz], cl.quat, [1, 1, 1]);
+        sx += px;
+        sy += py;
+        sz += pz;
+      }
+      const invN = 1 / Math.max(1, n);
+      cl.boundCx = sx * invN;
+      cl.boundCy = sy * invN;
+      cl.boundCz = sz * invN;
+      let maxD = 0;
+      for (let i = 0; i < n; i++) {
+        const o = cl.memberObbs[i]!;
+        const d = Math.hypot(o.cx - cl.boundCx, o.cy - cl.boundCy, o.cz - cl.boundCz) + o.boundR;
+        if (d > maxD) maxD = d;
+      }
+      cl.boundR = maxD;
+    };
+
+    const eventClusters: SolveCluster[] = [];
+
+    // 1) 正脚底可站立中心格（固定微倾 3.5°、极小抬升保证与下方块/相邻静块 3D OBB 侵入 <= 0.03，人物脚底严实不悬空）
+    if (centerCandidate) {
+      const c = centerCandidate;
+      const cid = nextClusterId++;
+      const ang = rad(3.5);
+      const centerQuat = qAxisAngle(0.72, -0.69, 0, ang);
+      const centerShift: V3 = [0, 0, 0.015];
+      const cl: SolveCluster = {
+        cid,
+        pinned: true,
+        centerFixed: true,
+        members: [c],
         pivot: c.center,
-        clusterShift,
-        finalPos,
+        centX: c.center[0],
+        centY: c.center[1],
+        centZ: c.center[2],
+        ux: 1,
+        uy: 0,
+        cDist: c.dist,
+        uCluster: 0,
+        mainRad: ang,
+        rollRad: 0,
+        yawRad: 0,
+        minMainRad: ang,
+        maxLift: 0.02,
+        hasUpperStatic: false,
+        quat: centerQuat,
+        shift: centerShift,
+        startSec: ev.sec + c.dist / waveSpeed,
         popLift: 0.015,
-        finalQuat,
-        peakQuat,
-        size: [1, 1, 1],
-        tex: texInfo.tex,
-        tintMask: texInfo.tintMask,
-        tint,
-        crackStage: crackHi,
-        crackRot: c.rotQ,
-      });
+        staticBoxes: [],
+        memberObbs: [],
+        boundCx: c.center[0],
+        boundCy: c.center[1],
+        boundCz: c.center[2],
+        boundR: UNIT_CUBE_BOUND_R,
+      };
+      rebuildClusterObbs(cl);
+      eventClusters.push(cl);
     }
 
-    // 环带候选格：按 single 或 slab（11364 连块刚体地壳）生成压斜方块
+    // 2) 环带候选格聚类（slab 模式聚成 2～5 格刚体大板块；single 模式每格成独立单块簇，均走同一套 3D OBB 防穿模求解）
+    const groupedRing: CandidateCell[][] = [];
     if (clusterMode === 'slab' && ringCandidates.length > 0) {
       const byCoord = new Map<string, CandidateCell>();
       for (const c of ringCandidates) byCoord.set(`${c.gx},${c.gz}`, c);
       const assigned = new Set<string>();
       const rawClusters: CandidateCell[][] = [];
-      // 由内向外并带确定性打散顺序挑簇种子，优先让靠近冲击中心一圈形成厚实的 2～5 格连块地壳
       const orderedSeeds = [...ringCandidates].sort((a, b) => a.dist - b.dist || a.n1 - b.n1);
 
       const fitsSlabBounds = (cells: readonly CandidateCell[], extra: CandidateCell): boolean => {
@@ -571,7 +894,6 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
             for (const [dx, dz] of HORIZ_NEIGHBORS) {
               const cand = byCoord.get(`${m.gx + dx},${m.gz + dz}`);
               if (!cand || assigned.has(cand.key)) continue;
-              // 同扇区约束：板块绝不横跨冲击中心两侧
               const invD = cand.dist > 1e-4 ? 1 / cand.dist : 1;
               const dotDir = (cand.rx * invD) * seedUx + (cand.ry * invD) * seedUy;
               if (dotDir < 0.2) continue;
@@ -591,10 +913,9 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         rawClusters.push(cluster);
       }
 
-      // 孤格吸收：相邻两孤格或紧邻未满板块的同扇区孤格优先并成连块，减少碎散单格
+      // 孤格吸收：相邻孤格或紧邻未满板块的同扇区孤格并成连块，减少碎散单格
       const cellToCluster = new Map<string, CandidateCell[]>();
       for (const cl of rawClusters) for (const m of cl) cellToCluster.set(`${m.gx},${m.gz}`, cl);
-      const mergedClusters: CandidateCell[][] = [];
       for (const cl of rawClusters) {
         if (cl.length === 1 && cl[0]!.n3 > -0.82) {
           const lone = cl[0]!;
@@ -619,172 +940,502 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
             continue;
           }
         }
-        mergedClusters.push(cl);
-      }
-
-      for (const cluster of mergedClusters) {
-        const seedCell = cluster[0]!;
-        // 计算整个连块刚体板块的共享枢轴、倾角与位移
-        const cid = nextClusterId++;
-        let meanX = 0;
-        let meanY = 0;
-        let meanZ = 0;
-        for (const m of cluster) {
-          meanX += m.center[0];
-          meanY += m.center[1];
-          meanZ += m.center[2];
-        }
-        const invM = 1 / cluster.length;
-        const centX = meanX * invM;
-        const centY = meanY * invM;
-        const centZ = meanZ * invM;
-        const cRx = centX - cx;
-        const cRy = centY - cy;
-        const cDist = Math.hypot(cRx, cRy);
-        const invCd = cDist > 1e-4 ? 1 / cDist : 1;
-        const ux = cRx * invCd;
-        const uy = cRy * invCd;
-        const uCluster = clamp01((cDist - 0.65) / Math.max(0.5, radius - 0.65));
-
-        // 沿径向找板块内缘，把刚体旋转铰链放在偏内缘处：绕内缘抬起 20°～42° 时，外沿自然高高悬挑形成 11364 方块巨浪剪影
-        let minProj = Infinity;
-        for (const m of cluster) {
-          const proj = (m.center[0] - centX) * ux + (m.center[1] - centY) * uy;
-          if (proj < minProj) minProj = proj;
-        }
-        const pivot: V3 =
-          cluster.length > 1
-            ? [centX + ux * minProj * 0.72, centY + uy * minProj * 0.72, centZ]
-            : [centX, centY, centZ];
-
-        // 簇级确定性噪声（用簇内种子坐标散列，保证相邻板块倾角与高度明显错开撕出深缝）
-        const cn1 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 51);
-        const cn2 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 52);
-        const cn3 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 53);
-        const cn4 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 54);
-
-        const tiltScale = clamp(0.78 + 0.16 * strength, 0.78, 1.32);
-        // 连块板块之间用 cn2 制造明显倾角阶差（±7.5°），撕裂出 11364 帧的错落锯齿感
-        const mainDeg = clamp(lerp(tiltMaxDeg, tiltMinDeg, uCluster) * tiltScale + cn2 * 7.5, 10, 46);
-        const mainRad = rad(mainDeg);
-        const rollRad = rad(cn3 * lerp(11.5, 5.5, uCluster));
-        const yawRad = rad(cn4 * lerp(7.5, 3.5, uCluster));
-
-        const buildClusterQuat = (scale: number): Quat => {
-          const qTilt = qAxisAngle(uy, -ux, 0, mainRad * scale);
-          const qRoll = qAxisAngle(ux, uy, 0, rollRad * scale);
-          const qYaw = qAxisAngle(0, 0, 1, yawRad * scale);
-          return qMul(qYaw, qMul(qRoll, qTilt));
-        };
-        const finalQuat = buildClusterQuat(1);
-        const peakQuat = buildClusterQuat(1.14);
-
-        // 约 68% 板块整体微拱高翘（配合偏内缘铰链外沿抬高 0.4～1.3 格），约 32% 板块被压沉错位叠压在下方形成深暗断层
-        const deepSink = uCluster < 0.7 && cn1 < -0.36;
-        const clusterDz = deepSink
-          ? (-0.12 - 0.16 * (1 - uCluster) * (0.5 + 0.5 * Math.abs(cn2))) * relief
-          : (0.04 + 0.22 * (1 - uCluster) * (0.45 + 0.55 * (cn1 * 0.5 + 0.5))) * relief;
-        const clusterDr = (0.06 + 0.11 * (1 - uCluster)) * (0.7 + 0.3 * cn2);
-        const clusterShift: V3 = [ux * clusterDr, uy * clusterDr, clusterDz];
-        const clusterStartSec = ev.sec + cDist / waveSpeed;
-        const popLift = (0.045 + 0.065 * (1 - uCluster)) * relief;
-
-        for (const m of cluster) {
-          const texInfo = cubeTexOf(m.voxel);
-          const tint = tintOf(m.voxel, m.gx, m.gz);
-          const vSec = vanishAt ? vanishAt(m.gx, m.gy, m.gz) : FAR_TIME;
-          const vanishSec = Number.isFinite(vSec) ? vSec : FAR_TIME;
-          pressedCells.set(m.key, { gx: m.gx, gy: m.gy, gz: m.gz, sec: ev.sec, vanishSec });
-          registerHideCell(m.gx, m.gy, m.gz, ev.sec);
-          if (m.aboveFlat) registerHideCell(m.gx, m.gy + 1, m.gz, ev.sec);
-
-          const rel: V3 = [m.center[0] - pivot[0], m.center[1] - pivot[1], m.center[2] - pivot[2]];
-          const rotRel = rotateVec(finalQuat, rel);
-          const finalPos: V3 = [
-            pivot[0] + clusterShift[0] + rotRel[0],
-            pivot[1] + clusterShift[1] + rotRel[1],
-            pivot[2] + clusterShift[2] + rotRel[2],
-          ];
-          const uCell = clamp01((m.dist - 0.65) / Math.max(0.5, radius - 0.65));
-          const stage = clamp(Math.round(lerp(crackHi, crackLo, uCell) + m.n3 * 1.1), crackLo, crackHi);
-
-          pieces.push({
-            game: [m.gx, m.gy, m.gz],
-            isWedge: false,
-            clusterId: cid,
-            eventSec: ev.sec,
-            startSec: clusterStartSec,
-            vanishSec,
-            popSec,
-            restPos: m.center,
-            pivot,
-            clusterShift,
-            finalPos,
-            popLift,
-            finalQuat,
-            peakQuat,
-            size: [1, 1, 1],
-            tex: texInfo.tex,
-            tintMask: texInfo.tintMask,
-            tint,
-            crackStage: stage,
-            crackRot: m.rotQ,
-          });
-        }
+        groupedRing.push(cl);
       }
     } else {
-      // 单格独立压斜模式（single）
-      for (const c of ringCandidates) {
-        const texInfo = cubeTexOf(c.voxel);
-        const tint = tintOf(c.voxel, c.gx, c.gz);
-        const vSec = vanishAt ? vanishAt(c.gx, c.gy, c.gz) : FAR_TIME;
-        const vanishSec = Number.isFinite(vSec) ? vSec : FAR_TIME;
-        pressedCells.set(c.key, { gx: c.gx, gy: c.gy, gz: c.gz, sec: ev.sec, vanishSec });
-        registerHideCell(c.gx, c.gy, c.gz, ev.sec);
-        if (c.aboveFlat) registerHideCell(c.gx, c.gy + 1, c.gz, ev.sec);
+      for (const c of ringCandidates) groupedRing.push([c]);
+    }
 
-        const u = clamp01((c.dist - 0.65) / Math.max(0.5, radius - 0.65));
-        const invD = c.dist > 1e-4 ? 1 / c.dist : 1;
-        const ux = c.rx * invD;
-        const uy = c.ry * invD;
-        const tiltScale = clamp(0.75 + 0.16 * strength, 0.75, 1.3);
-        const mainDeg = clamp(lerp(tiltMaxDeg, tiltMinDeg, u) * tiltScale + c.n2 * 5.5, 7, 42);
-        const mainRad = rad(mainDeg);
-        const rollRad = rad(c.n3 * lerp(13, 6, u));
-        const yawRad = rad(c.n4 * lerp(9, 4, u));
+    // 3) 物理初始化每个板块的偏内缘枢轴、收敛侧滚/偏航角、抬升高度（贴静墙时绝不盲目外推或负下沉）
+    const floorTopZ = baseGy - oy;
+    for (const cluster of groupedRing) {
+      const seedCell = cluster[0]!;
+      const cid = nextClusterId++;
+      let meanX = 0;
+      let meanY = 0;
+      let meanZ = 0;
+      for (const m of cluster) {
+        meanX += m.center[0];
+        meanY += m.center[1];
+        meanZ += m.center[2];
+      }
+      const invM = 1 / cluster.length;
+      const centX = meanX * invM;
+      const centY = meanY * invM;
+      const centZ = meanZ * invM;
+      const cRx = centX - cx;
+      const cRy = centY - cy;
+      const cDist = Math.hypot(cRx, cRy);
+      const invCd = cDist > 1e-4 ? 1 / cDist : 1;
+      let ux = cRx * invCd;
+      let uy = cRy * invCd;
+      const uCluster = clamp01((cDist - 0.65) / Math.max(0.5, radius - 0.65));
 
-        const buildQuat = (scale: number): Quat => {
-          const qTilt = qAxisAngle(uy, -ux, 0, mainRad * scale);
-          const qRoll = qAxisAngle(ux, uy, 0, rollRad * scale);
-          const qYaw = qAxisAngle(0, 0, 1, yawRad * scale);
-          return qMul(qYaw, qMul(qRoll, qTilt));
-        };
-        const finalQuat = buildQuat(1);
-        const peakQuat = buildQuat(1.15);
+      const obs = collectStaticObstacles(cluster);
+      // 体素单向夹钳优化：若板块在 X（或 Y）两侧均被完好静态块紧夹，则把掀翘主轴对齐到自由轴、清零侧滚与偏航，
+      // 让板块像活板门一样干净大角度翻起而绝不向夹钳两侧膨胀穿模，也无需被迫大幅上抬挡镜头
+      const viceSnapped = obs.pinchedX !== obs.pinchedY;
+      if (obs.pinchedX && !obs.pinchedY) {
+        ux = 0;
+        uy = uy >= 0 ? 1 : -1;
+      } else if (obs.pinchedY && !obs.pinchedX) {
+        uy = 0;
+        ux = ux >= 0 ? 1 : -1;
+      }
 
-        const deepSink = u < 0.65 && c.n1 < -0.32;
-        const dz = deepSink
-          ? (-0.10 - 0.14 * (1 - u) * (0.5 + 0.5 * Math.abs(c.n2))) * relief
-          : (0.03 + 0.15 * (1 - u) * (0.45 + 0.55 * (c.n1 * 0.5 + 0.5))) * relief;
-        const dr = (0.04 + 0.08 * (1 - u)) * (0.7 + 0.3 * c.n2);
-        const clusterShift: V3 = [ux * dr, uy * dr, dz];
-        const finalPos: V3 = [c.center[0] + clusterShift[0], c.center[1] + clusterShift[1], c.center[2] + clusterShift[2]];
-        const popLift = (0.035 + 0.055 * (1 - u)) * relief;
-        const stage = clamp(Math.round(lerp(crackHi, crackLo, u) + c.n3 * 1.1), crackLo, crackHi);
+      let minProj = Infinity;
+      let maxProj = -Infinity;
+      for (const m of cluster) {
+        const proj = (m.center[0] - centX) * ux + (m.center[1] - centY) * uy;
+        if (proj < minProj) minProj = proj;
+        if (proj > maxProj) maxProj = proj;
+      }
+      const radialSpan = Math.max(0, maxProj - minProj);
+      // 枢轴放在偏内缘（0.65 * minProj）：让 2～3 格深板块旋转时外底角自然向内收拢、极大减少对外圈静砖的探出
+      const pivot: V3 =
+        cluster.length > 1
+          ? [centX + ux * minProj * 0.65, centY + uy * minProj * 0.65, centZ]
+          : [centX, centY, centZ];
+
+      const isSlab = clusterMode === 'slab';
+      const cn1 = isSlab ? cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 51) : seedCell.n1;
+      const cn2 = isSlab ? cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 52) : seedCell.n2;
+      const cn3 = isSlab ? cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 53) : seedCell.n3;
+      const cn4 = isSlab ? cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 54) : seedCell.n4;
+
+      const tiltScale = clamp((isSlab ? 0.78 : 0.75) + 0.16 * strength, 0.75, 1.25);
+      // 径向越深的大板块倾角越沉稳（2 格 <= 31°、3 格 <= 23°），紧贴上层墙体/感测体或单向夹钳连块时同步克制，保持沉重块体质感不挡镜头
+      const spanCapDeg = radialSpan > 1.35 ? 23 : radialSpan > 0.55 ? 31 : 36;
+      const viceCapDeg = viceSnapped && cluster.length > 1 ? Math.min(spanCapDeg, 23) : spanCapDeg;
+      const upperCapDeg = obs.hasUpperStatic ? Math.min(viceCapDeg, 23) : viceCapDeg;
+      const mainDeg = clamp(
+        lerp(tiltMaxDeg, tiltMinDeg, uCluster) * tiltScale + cn2 * (isSlab ? 6.0 : 5.0),
+        isSlab ? 12 : 9,
+        upperCapDeg,
+      );
+      const mainRad = rad(mainDeg);
+      // 紧贴完好静态邻格时收敛 roll/yaw 扭角，单向夹钳板块清零侧滚/偏航保零侧向膨胀
+      const rollMax = viceSnapped ? 0 : obs.hasHorizStatic ? lerp(3.0, 1.4, uCluster) : lerp(6.5, 3.2, uCluster);
+      const yawMax = viceSnapped ? 0 : obs.hasHorizStatic ? lerp(2.0, 0.9, uCluster) : lerp(4.0, 1.8, uCluster);
+      const rollRad = rad(cn3 * rollMax);
+      const yawRad = rad(cn4 * yawMax);
+
+      const initQuat = buildTiltQuat(ux, uy, mainRad, rollRad, yawRad, 1);
+      // 计算初始旋转下所有块最低角点高度与最高格心旋转抬升量，兼顾坑底净空与总高控顶
+      let minCornerZ = Infinity;
+      let maxRotRise = 0;
+      for (const m of cluster) {
+        const rotRel = rotateVec(initQuat, [m.center[0] - pivot[0], m.center[1] - pivot[1], m.center[2] - pivot[2]]);
+        const rz = pivot[2] + rotRel[2];
+        if (rz - m.center[2] > maxRotRise) maxRotRise = rz - m.center[2];
+        const testObb = makeBoxObb([pivot[0] + rotRel[0], pivot[1] + rotRel[1], rz], initQuat, [1, 1, 1]);
+        const zLo = obbMinCornerZ(testObb);
+        if (zLo < minCornerZ) minCornerZ = zLo;
+      }
+      const floorClearLift = obs.hasFloorBelow ? Math.max(0, floorTopZ - 0.015 - minCornerZ) : 0;
+      // 控制「旋转抬升 + 整体平移抬升」总高：
+      // 1 格块受夹可干净跃上平地沿（<=1.12），2～3 格大板块按旋转抬升量自动压缩平移上限，总格心高度始终受控不堆成 2m 高塔
+      const clusterMaxLift = obs.hasUpperStatic
+        ? Math.max(0.24, 0.62 - maxRotRise)
+        : Math.max(0.52, 1.15 - maxRotRise * 0.52);
+
+      // 对照 11364 帧：整体抬离平地形成高低错落阶梯巨浪；仅在下方与四周均无静块时才允许轻度下沉
+      const allowPitSink = !obs.hasFloorBelow && !obs.hasHorizStatic && uCluster < 0.65 && cn1 < -0.42;
+      const steppedHeave = allowPitSink
+        ? (-0.06 - 0.08 * (1 - uCluster) * (0.5 + 0.5 * Math.abs(cn2))) * relief
+        : (0.04 + (isSlab ? 0.16 : 0.12) * (1 - uCluster) * (0.35 + 0.65 * (cn1 * 0.5 + 0.5))) * relief;
+      const initDz = Math.min(clusterMaxLift, Math.max(floorClearLift, steppedHeave));
+
+      // 水平位移：贴近完好静态邻格时朝空洞/冲击中心侧微回拉，绝不往静墙盲目外推
+      const sLen = Math.hypot(obs.staticDirX, obs.staticDirY);
+      let initDx = 0;
+      let initDy = 0;
+      if (sLen > 1e-4) {
+        const pull = (obs.hasUpperStatic ? 0.14 : 0.08) + 0.04 * (1 - uCluster);
+        initDx = -(obs.staticDirX / sLen) * pull;
+        initDy = -(obs.staticDirY / sLen) * pull;
+      } else {
+        const drift = (0.02 + 0.03 * (1 - uCluster)) * (0.7 + 0.3 * cn2);
+        initDx = ux * drift;
+        initDy = uy * drift;
+      }
+
+      const cl: SolveCluster = {
+        cid,
+        pinned: false,
+        members: cluster,
+        pivot,
+        centX,
+        centY,
+        centZ,
+        ux,
+        uy,
+        cDist,
+        uCluster,
+        mainRad,
+        rollRad,
+        yawRad,
+        minMainRad: obs.hasUpperStatic ? rad(4.0) : rad(6.5),
+        maxLift: clusterMaxLift,
+        hasUpperStatic: obs.hasUpperStatic,
+        quat: initQuat,
+        shift: [initDx, initDy, initDz],
+        startSec: ev.sec + cDist / waveSpeed,
+        popLift: (isSlab ? 0.045 + 0.055 * (1 - uCluster) : 0.035 + 0.045 * (1 - uCluster)) * relief,
+        staticBoxes: obs.boxes,
+        memberObbs: [],
+        boundCx: centX,
+        boundCy: centY,
+        boundCz: centZ,
+        boundR: 1,
+      };
+      rebuildClusterObbs(cl);
+      eventClusters.push(cl);
+    }
+
+    // 4) 3D OBB SAT（15 轴分离轴定理）确定性防穿模迭代求解（静态完好邻格 <= 0.035、跨簇相邻板块 <= 0.045）
+    const activePrior = priorClusters
+      .map((pc) => {
+        const live = pc.members.filter((m) => m.vanishSec > ev.sec);
+        if (live.length === 0) return null;
+        return { cid: pc.cid, obbs: live.map((m) => m.obb), boundCx: pc.boundCx, boundCy: pc.boundCy, boundCz: pc.boundCz, boundR: pc.boundR };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    const STATIC_LIMIT = 0.026;
+    const INTER_LIMIT = 0.032;
+    const MAX_HORIZ_SHIFT = 0.42;
+    const MAX_OUTWARD_SHIFT = 0.16;
+
+    const applyBoundedShift = (cl: SolveCluster, dx: number, dy: number, dz: number) => {
+      let sx = cl.shift[0] + dx;
+      let sy = cl.shift[1] + dy;
+      let sz = cl.shift[2] + dz;
+      // 严禁被挤向冲击圈外超过 MAX_OUTWARD_SHIFT（守住边城 10m 竖井红线与窄廊镜头前缘），多余分量转向上抬
+      const outProj = sx * cl.ux + sy * cl.uy;
+      if (outProj > MAX_OUTWARD_SHIFT) {
+        const excess = outProj - MAX_OUTWARD_SHIFT;
+        sx -= excess * cl.ux;
+        sy -= excess * cl.uy;
+        sz += excess * 0.55;
+      }
+      const hLen = Math.hypot(sx, sy);
+      if (hLen > MAX_HORIZ_SHIFT) {
+        const excess = hLen - MAX_HORIZ_SHIFT;
+        const scale = MAX_HORIZ_SHIFT / hLen;
+        sx *= scale;
+        sy *= scale;
+        sz += excess * 0.5;
+      }
+      cl.shift[0] = sx;
+      cl.shift[1] = sy;
+      cl.shift[2] = clamp(sz, -0.18, cl.maxLift);
+    };
+
+    const resolveStaticOne = (cl: SolveCluster, iter: number): number => {
+      if (cl.pinned || cl.staticBoxes.length === 0) return 0;
+      let worst = 0;
+      let floorPush = 0;
+      let bestHorizDepth = 0;
+      let bestHx = 0;
+      let bestHy = 0;
+      let bestHz = 0;
+      let bestIsUpper = false;
+      let firstHx = 0;
+      let firstHy = 0;
+      let hasFirstH = false;
+      let pinched = false;
+
+      for (let i = 0; i < cl.memberObbs.length; i++) {
+        const mObb = cl.memberObbs[i]!;
+        for (let j = 0; j < cl.staticBoxes.length; j++) {
+          const st = cl.staticBoxes[j]!;
+          const hit = obbOverlapSat(mObb, st.obb);
+          if (!hit || hit.depth <= 0.008) continue;
+          if (hit.depth > worst) worst = hit.depth;
+          if (hit.nz > 0.55 && !st.isUpper) {
+            if (hit.depth > floorPush) floorPush = hit.depth;
+          } else {
+            const hNormLen = Math.hypot(hit.nx, hit.ny);
+            if (hNormLen > 0.25) {
+              const nhx = hit.nx / hNormLen;
+              const nhy = hit.ny / hNormLen;
+              if (!hasFirstH) {
+                firstHx = nhx;
+                firstHy = nhy;
+                hasFirstH = true;
+              } else if (nhx * firstHx + nhy * firstHy < -0.25) {
+                pinched = true;
+              }
+            }
+            if (hit.depth > bestHorizDepth) {
+              bestHorizDepth = hit.depth;
+              bestHx = hit.nx;
+              bestHy = hit.ny;
+              bestHz = hit.nz;
+              bestIsUpper = st.isUpper;
+            }
+          }
+        }
+      }
+
+      if (worst > 0.012) {
+        let px = 0;
+        let py = 0;
+        let pz = 0;
+        if (floorPush > 0.01) pz += (floorPush - 0.006) * 0.92;
+        if (bestHorizDepth > 0.012) {
+          const step = bestHorizDepth - 0.006;
+          const outProj = cl.shift[0] * cl.ux + cl.shift[1] * cl.uy;
+          const hBlocked =
+            Math.hypot(cl.shift[0], cl.shift[1]) >= MAX_HORIZ_SHIFT - 0.03 ||
+            (outProj >= MAX_OUTWARD_SHIFT - 0.03 && bestHx * cl.ux + bestHy * cl.uy > 0.2);
+          const canLiftMore = !bestIsUpper && cl.shift[2] < cl.maxLift - 0.04;
+          if (bestIsUpper || !canLiftMore) {
+            // 碰到上层墙体/感测体（dy=+1）或已达抬升上限：全力水平推离
+            px += bestHx * step * 0.92;
+            py += bestHy * step * 0.92;
+          } else if (pinched || (hBlocked && iter >= 8) || iter >= 12) {
+            // 前 12 轮优先水平退向空洞/坑内保持低矮沉稳，仅在真正夹死或退不动时再干净抬离平地顶面
+            pz += step * 0.85;
+            px += bestHx * step * 0.32;
+            py += bestHy * step * 0.32;
+          } else {
+            px += bestHx * step * 0.9;
+            py += bestHy * step * 0.9;
+            pz += Math.max(0, bestHz) * step * 0.35 + step * 0.08;
+          }
+        }
+        applyBoundedShift(cl, px, py, pz);
+        rebuildClusterObbs(cl);
+      }
+      return worst;
+    };
+
+    const resolveInterPairs = (iter: number): number => {
+      let worst = 0;
+      const count = eventClusters.length;
+      for (let i = 0; i < count; i++) {
+        const a = eventClusters[i]!;
+        for (let j = i + 1; j < count; j++) {
+          const b = eventClusters[j]!;
+          if (a.pinned && b.pinned) continue;
+          const bdx = a.boundCx - b.boundCx;
+          const bdy = a.boundCy - b.boundCy;
+          const bdz = a.boundCz - b.boundCz;
+          const br = a.boundR + b.boundR;
+          if (bdx * bdx + bdy * bdy + bdz * bdz >= br * br) continue;
+
+          let best: SatHit | null = null;
+          for (let mi = 0; mi < a.memberObbs.length; mi++) {
+            const oa = a.memberObbs[mi]!;
+            for (let mj = 0; mj < b.memberObbs.length; mj++) {
+              const hit = obbOverlapSat(oa, b.memberObbs[mj]!);
+              if (hit && (!best || hit.depth > best.depth)) best = hit;
+            }
+          }
+          if (!best || best.depth <= 0.012) continue;
+          if (best.depth > worst) worst = best.depth;
+
+          const excess = best.depth - 0.004;
+          const verticalTie = Math.abs(best.nz) < 0.45 && iter >= 6 ? excess * 0.42 : 0;
+          if (a.pinned) {
+            applyBoundedShift(b, -best.nx * excess * 0.92, -best.ny * excess * 0.92, -best.nz * excess * 0.92 + verticalTie);
+            rebuildClusterObbs(b);
+          } else if (b.pinned) {
+            applyBoundedShift(a, best.nx * excess * 0.92, best.ny * excess * 0.92, best.nz * excess * 0.92 + verticalTie);
+            rebuildClusterObbs(a);
+          } else {
+            const za = a.centZ + a.shift[2];
+            const zb = b.centZ + b.shift[2];
+            const aHigher = za > zb + 0.02 || (Math.abs(za - zb) <= 0.02 && a.cDist >= b.cDist);
+            const wA = aHigher ? 0.68 : 0.32;
+            const wB = 1 - wA;
+            applyBoundedShift(
+              a,
+              best.nx * excess * wA * 0.92,
+              best.ny * excess * wA * 0.92,
+              best.nz * excess * wA * 0.92 + (aHigher ? verticalTie : 0),
+            );
+            applyBoundedShift(
+              b,
+              -best.nx * excess * wB * 0.92,
+              -best.ny * excess * wB * 0.92,
+              -best.nz * excess * wB * 0.92 + (aHigher ? 0 : verticalTie),
+            );
+            rebuildClusterObbs(a);
+            rebuildClusterObbs(b);
+          }
+        }
+
+        // 与前序波次（如 6-第四声 前一震）仍存活的压斜板块避让
+        if (!a.pinned) {
+          for (let pIdx = 0; pIdx < activePrior.length; pIdx++) {
+            const pc = activePrior[pIdx]!;
+            const bdx = a.boundCx - pc.boundCx;
+            const bdy = a.boundCy - pc.boundCy;
+            const bdz = a.boundCz - pc.boundCz;
+            const br = a.boundR + pc.boundR;
+            if (bdx * bdx + bdy * bdy + bdz * bdz >= br * br) continue;
+            let best: SatHit | null = null;
+            for (let mi = 0; mi < a.memberObbs.length; mi++) {
+              const oa = a.memberObbs[mi]!;
+              for (let mj = 0; mj < pc.obbs.length; mj++) {
+                const hit = obbOverlapSat(oa, pc.obbs[mj]!);
+                if (hit && (!best || hit.depth > best.depth)) best = hit;
+              }
+            }
+            if (!best || best.depth <= 0.012) continue;
+            if (best.depth > worst) worst = best.depth;
+            const excess = best.depth - 0.006;
+            const verticalTie = Math.abs(best.nz) < 0.35 && iter >= 5 ? excess * 0.36 : 0;
+            applyBoundedShift(a, best.nx * excess * 0.9, best.ny * excess * 0.9, best.nz * excess * 0.9 + verticalTie);
+            rebuildClusterObbs(a);
+          }
+        }
+      }
+      return worst;
+    };
+
+    const runTranslationRounds = (rounds: number, iterOffset: number) => {
+      for (let it = 0; it < rounds; it++) {
+        let maxStatic = 0;
+        for (const cl of eventClusters) {
+          const s = resolveStaticOne(cl, iterOffset + it);
+          if (s > maxStatic) maxStatic = s;
+        }
+        const maxInter = resolveInterPairs(iterOffset + it);
+        if (maxStatic <= STATIC_LIMIT && maxInter <= INTER_LIMIT) break;
+      }
+    };
+
+    // 主阶段：优先用纯刚体平移/抬升解穿模，完整保留 11364 大倾角
+    runTranslationRounds(24, 0);
+
+    // 兜底收敛阶段：仅对仍超出容差的极少数夹缝块先归零 roll/yaw、再温和收敛倾角，数学兜底零穿模
+    const clusterWorstOverlap = (idx: number): { sMax: number; iMax: number } => {
+      const a = eventClusters[idx]!;
+      let sMax = 0;
+      for (const oa of a.memberObbs) {
+        for (const sb of a.staticBoxes) {
+          const h = obbOverlapSat(oa, sb.obb);
+          if (h && h.depth > sMax) sMax = h.depth;
+        }
+      }
+      let iMax = 0;
+      for (let j = 0; j < eventClusters.length; j++) {
+        if (j === idx) continue;
+        const b = eventClusters[j]!;
+        const br = a.boundR + b.boundR;
+        const d2 = (a.boundCx - b.boundCx) ** 2 + (a.boundCy - b.boundCy) ** 2 + (a.boundCz - b.boundCz) ** 2;
+        if (d2 >= br * br) continue;
+        for (const oa of a.memberObbs) {
+          for (const ob of b.memberObbs) {
+            const h = obbOverlapSat(oa, ob);
+            if (h && h.depth > iMax) iMax = h.depth;
+          }
+        }
+      }
+      for (const pc of activePrior) {
+        const br = a.boundR + pc.boundR;
+        const d2 = (a.boundCx - pc.boundCx) ** 2 + (a.boundCy - pc.boundCy) ** 2 + (a.boundCz - pc.boundCz) ** 2;
+        if (d2 >= br * br) continue;
+        for (const oa of a.memberObbs) {
+          for (const ob of pc.obbs) {
+            const h = obbOverlapSat(oa, ob);
+            if (h && h.depth > iMax) iMax = h.depth;
+          }
+        }
+      }
+      return { sMax, iMax };
+    };
+
+    for (let relax = 0; relax < 16; relax++) {
+      let anyViol = false;
+      for (let i = 0; i < eventClusters.length; i++) {
+        const cl = eventClusters[i]!;
+        if (cl.pinned) continue;
+        const { sMax, iMax } = clusterWorstOverlap(i);
+        if (sMax <= STATIC_LIMIT && iMax <= INTER_LIMIT) continue;
+        anyViol = true;
+        cl.rollRad = 0;
+        cl.yawRad = 0;
+        if (relax >= 1) {
+          // 随倾角收敛动态刷新当前旋转抬升，释放合理平移抬升余量同时守住总高封顶
+          let curRotRise = 0;
+          for (const m of cl.members) {
+            const rr = rotateVec(cl.quat, [m.center[0] - cl.pivot[0], m.center[1] - cl.pivot[1], m.center[2] - cl.pivot[2]]);
+            const r = cl.pivot[2] + rr[2] - m.center[2];
+            if (r > curRotRise) curRotRise = r;
+          }
+          const relaxCap = cl.hasUpperStatic ? 0.62 : 1.18;
+          cl.maxLift = Math.max(cl.maxLift, Math.max(0.24, relaxCap - curRotRise * 0.35));
+
+          if (sMax > STATIC_LIMIT) {
+            const floorRad = cl.hasUpperStatic && relax >= 5 ? rad(2.0) : rad(5.5);
+            cl.mainRad = Math.max(floorRad, cl.mainRad * 0.8);
+            if (relax >= 5) {
+              cl.shift[0] *= 0.72;
+              cl.shift[1] *= 0.72;
+            }
+          } else {
+            cl.mainRad = Math.max(rad(5.5), cl.mainRad * 0.85);
+            // 仅对跨簇仍相撞的个别板块放宽局部台阶高度余量（且若上方无墙体），让较高板块干净错层跨过前波/邻板块
+            if (!cl.hasUpperStatic && relax >= 2) {
+              cl.maxLift = Math.min(1.55, cl.maxLift + 0.14);
+            }
+          }
+        }
+        rebuildClusterObbs(cl);
+      }
+      if (!anyViol) break;
+      runTranslationRounds(6, 12 + relax * 2);
+    }
+
+    // 末遍静态与跨簇同步扫尾（保证静态 <= 0.035 且跨簇 <= 0.045，不破坏刚体内部间距）
+    for (let tail = 0; tail < 10; tail++) {
+      let maxS = 0;
+      for (const cl of eventClusters) {
+        const s = resolveStaticOne(cl, 20 + tail);
+        if (s > maxS) maxS = s;
+      }
+      const maxI = resolveInterPairs(20 + tail);
+      if (maxS <= STATIC_LIMIT && maxI <= INTER_LIMIT) break;
+    }
+
+    // 5) 输出求解后的板块 piece，并登记进 priorClusters
+    for (const cl of eventClusters) {
+      const finalQuat: Quat = [cl.quat[0], cl.quat[1], cl.quat[2], cl.quat[3]];
+      const peakQuat: Quat = cl.centerFixed
+        ? qAxisAngle(0.72, -0.69, 0, cl.mainRad * 1.15)
+        : buildTiltQuat(cl.ux, cl.uy, cl.mainRad, cl.rollRad, cl.yawRad, 1.06);
+      const clusterShift: V3 = [cl.shift[0], cl.shift[1], cl.shift[2]];
+      const priorMembers: { obb: BoxObb; vanishSec: number }[] = [];
+
+      for (let i = 0; i < cl.members.length; i++) {
+        const m = cl.members[i]!;
+        const obb = cl.memberObbs[i]!;
+        const texInfo = cubeTexOf(m.voxel);
+        const tint = tintOf(m.voxel, m.gx, m.gz);
+        const vanishSec = vanishByKey.get(m.key) ?? FAR_TIME;
+        const uCell = clamp01((m.dist - 0.65) / Math.max(0.5, radius - 0.65));
+        const stage = cl.centerFixed
+          ? crackHi
+          : clamp(Math.round(lerp(crackHi, crackLo, uCell) + m.n3 * 1.1), crackLo, crackHi);
 
         pieces.push({
-          game: [c.gx, c.gy, c.gz],
+          game: [m.gx, m.gy, m.gz],
           isWedge: false,
-          clusterId: nextClusterId++,
+          clusterId: cl.cid,
           eventSec: ev.sec,
-          startSec: ev.sec + c.dist / waveSpeed,
+          startSec: cl.startSec,
           vanishSec,
           popSec,
-          restPos: c.center,
-          pivot: c.center,
+          restPos: m.center,
+          pivot: cl.pivot,
           clusterShift,
-          finalPos,
-          popLift,
+          finalPos: [obb.cx, obb.cy, obb.cz],
+          popLift: cl.popLift,
           finalQuat,
           peakQuat,
           size: [1, 1, 1],
@@ -792,16 +1443,31 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
           tintMask: texInfo.tintMask,
           tint,
           crackStage: stage,
-          crackRot: c.rotQ,
+          crackRot: m.rotQ,
         });
+        priorMembers.push({ obb, vanishSec });
       }
+
+      priorClusters.push({
+        cid: cl.cid,
+        members: priorMembers,
+        boundCx: cl.boundCx,
+        boundCy: cl.boundCy,
+        boundCz: cl.boundCz,
+        boundR: cl.boundR,
+      });
     }
 
-    // 围绕坑沿补加半埋错位斜插碎块（紧贴砸坑周围一圈，避免跑到远处贴镜头）
+    // 6) 围绕坑沿补加落定在表面之上的真实材质碎块（走完整 3D OBB SAT 推离，绝不半埋穿插进任何平地砖或压斜板块）
     const wedgeCount = surfaceOnly ? 0 : (ev.wedgeCount ?? 0);
     if (wedgeCount > 0 && sampledForWedges.length > 0) {
       const rand = mulberry32(seed * 3571 + 29);
       const maxWedgeR = Math.min(2.25, Math.max(1.3, radius * 0.7));
+      const allActiveBlockObbs: BoxObb[] = [];
+      for (const cl of eventClusters) for (const o of cl.memberObbs) allActiveBlockObbs.push(o);
+      for (const pc of activePrior) for (const o of pc.obbs) allActiveBlockObbs.push(o);
+      const placedWedgeObbs: BoxObb[] = [];
+
       for (let i = 0; i < wedgeCount; i++) {
         const angle = ((i + (rand() - 0.5) * 0.55) / wedgeCount) * Math.PI * 2;
         const rDist = lerp(1.0, maxWedgeR, rand());
@@ -812,24 +1478,83 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         if (isProtected(wgx, baseGy, wgz) || isProtected(wgx, baseGy + 1, wgz)) continue;
         const aboveW = grid.stateAt(wgx, baseGy + 1, wgz);
         if (aboveW !== null && !isFlatCoverState(aboveW)) continue;
+
+        const baseStillStatic =
+          isFullSolid(wgx, baseGy, wgz) && !exclude?.(wgx, baseGy, wgz, ev.sec) && !pressedCells.has(cellKey(wgx, baseGy, wgz));
+        const subSolid = isFullSolid(wgx, baseGy - 1, wgz) && !exclude?.(wgx, baseGy - 1, wgz, ev.sec);
+        if (!baseStillStatic && !subSolid && !pressedCells.has(cellKey(wgx, baseGy, wgz))) continue;
+
         const src = sampledForWedges[Math.floor(rand() * sampledForWedges.length)]!;
         const texInfo = cubeTexOf(src.voxel);
         const tint = tintOf(src.voxel, src.gx, src.gz);
-        const s = 0.28 + 0.20 * rand();
+        const s = 0.24 + 0.16 * rand();
+        const wSize: V3 = [s, s * (0.84 + 0.22 * rand()), s * (0.78 + 0.22 * rand())];
         const ux = Math.cos(angle);
         const uy = Math.sin(angle);
-        const tiltRad = rad(26 + 26 * rand());
-        const rollRad = rad((rand() - 0.5) * 34);
-        const yawRad = rad((rand() - 0.5) * 50);
-        const makeQ = (k: number) =>
-          qMul(
-            qAxisAngle(0, 0, 1, yawRad * k),
-            qMul(qAxisAngle(ux, uy, 0, rollRad * k), qAxisAngle(uy, -ux, 0, tiltRad * k)),
-          );
-        const floorZ = isExcluded(wgx, baseGy, wgz) ? baseGy - oy + 0.15 : cz;
-        const startPos: V3 = [wx, wy, floorZ - s * 0.55];
-        const endPos: V3 = [wx, wy, floorZ + s * (0.04 + 0.18 * rand())];
+        const tiltRad = rad(14 + 22 * rand());
+        const rollRad = rad((rand() - 0.5) * 24);
+        const yawRad = rad((rand() - 0.5) * 44);
+        const wFinalQuat = buildTiltQuat(ux, uy, tiltRad, rollRad, yawRad, 1);
+        const wPeakQuat = buildTiltQuat(ux, uy, tiltRad, rollRad, yawRad, 1.06);
+
+        const baseSurfaceZ = baseStillStatic ? baseGy - oy + 1 : baseGy - oy;
+        const halfZ = obbHalfZ(makeBoxObb([0, 0, 0], wFinalQuat, wSize));
+        let ex = wx;
+        let ey = wy;
+        let ez = baseSurfaceZ + halfZ - 0.008;
+
+        // 收集该碎块周边静态块
+        const localStatic: BoxObb[] = [];
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = wgx + dx;
+              const ny = baseGy + dy;
+              const nz = wgz + dz;
+              if (!isFullSolid(nx, ny, nz) || exclude?.(nx, ny, nz, ev.sec)) continue;
+              const pc = pressedCells.get(cellKey(nx, ny, nz));
+              if (pc && pc.vanishSec > ev.sec) continue;
+              localStatic.push(makeAabbObb(cellCenter(nx, ny, nz)));
+            }
+          }
+        }
+
+        // 迭代把碎块干净推至静态块与压斜板块表面之上，零穿插；推不干净则放弃该碎块
+        let clean = false;
+        for (let step = 0; step < 14; step++) {
+          const wObb = makeBoxObb([ex, ey, ez], wFinalQuat, wSize);
+          let worstHit: SatHit | null = null;
+          for (const sb of localStatic) {
+            const h = obbOverlapSat(wObb, sb);
+            if (h && (!worstHit || h.depth > worstHit.depth)) worstHit = h;
+          }
+          for (const bo of allActiveBlockObbs) {
+            const h = obbOverlapSat(wObb, bo);
+            if (h && (!worstHit || h.depth > worstHit.depth)) worstHit = h;
+          }
+          for (const wo of placedWedgeObbs) {
+            const h = obbOverlapSat(wObb, wo);
+            if (h && (!worstHit || h.depth > worstHit.depth)) worstHit = h;
+          }
+          if (!worstHit || worstHit.depth <= 0.025) {
+            clean = true;
+            break;
+          }
+          const push = worstHit.depth - 0.005;
+          if (worstHit.nz >= 0.35) {
+            ez += push;
+          } else {
+            ex += worstHit.nx * push * 0.55;
+            ey += worstHit.ny * push * 0.55;
+            ez += push * 0.72;
+          }
+        }
+
+        if (!clean || ez - baseSurfaceZ > 1.15) continue;
+        const endPos: V3 = [ex, ey, ez];
+        const startPos: V3 = [ex, ey, ez - 0.14];
         const shift: V3 = [0, 0, endPos[2] - startPos[2]];
+        placedWedgeObbs.push(makeBoxObb(endPos, wFinalQuat, wSize));
         pieces.push({
           game: [src.gx, src.gy, src.gz],
           isWedge: true,
@@ -842,10 +1567,10 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
           pivot: startPos,
           clusterShift: shift,
           finalPos: endPos,
-          popLift: 0.08 + 0.06 * rand(),
-          finalQuat: makeQ(1),
-          peakQuat: makeQ(1.18),
-          size: [s, s * (0.82 + 0.25 * rand()), s * (0.78 + 0.25 * rand())],
+          popLift: 0.06 + 0.04 * rand(),
+          finalQuat: wFinalQuat,
+          peakQuat: wPeakQuat,
+          size: wSize,
           tex: texInfo.tex,
           tintMask: texInfo.tintMask,
           tint,

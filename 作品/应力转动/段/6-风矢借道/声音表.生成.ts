@@ -64,12 +64,6 @@ const soundTable: SoundTable = {
       "loudness": -30,
       "sha": "e0423562e399"
     },
-    "音效/block.deepslate.fall.5": {
-      "duration": 0.7,
-      "peakDb": -14.5,
-      "loudness": -37.2,
-      "sha": "7f65476a592e"
-    },
     "音效/block.deepslate.fall.6": {
       "duration": 0.784458,
       "peakDb": -4.5,
@@ -400,17 +394,11 @@ const soundTable: SoundTable = {
       "loudness": -26,
       "sha": "c280a0b86fdb"
     },
-    "音效/efn.whoosh_light_2": {
-      "duration": 0.97,
-      "peakDb": -9,
-      "loudness": -24.9,
-      "sha": "04d7931e3efd"
-    },
-    "音效/efn.whoosh_light_3": {
+    "音效/efn.whoosh_light_1": {
       "duration": 0.8,
-      "peakDb": -8.6,
-      "loudness": -23.5,
-      "sha": "76d4d7e2b404"
+      "peakDb": -8.7,
+      "loudness": -26.3,
+      "sha": "59556b7733a6"
     },
     "音效/efn.whoosh_light_4": {
       "duration": 0.8,
@@ -429,12 +417,6 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -21.4,
       "sha": "9492b5233938"
-    },
-    "音效/entity.creeper.hurt.2": {
-      "duration": 0.485442,
-      "peakDb": -4.9,
-      "loudness": -21.9,
-      "sha": "1154ea9daaff"
     },
     "音效/entity.creeper.hurt.4": {
       "duration": 0.515782,
@@ -513,6 +495,12 @@ const soundTable: SoundTable = {
       "peakDb": 1.9,
       "loudness": -18.3,
       "sha": "01ac7273dbd1"
+    },
+    "音效/epicfight.skill.rocket_jump": {
+      "duration": 2.706644,
+      "peakDb": -3.7,
+      "loudness": -18.8,
+      "sha": "37714094bed5"
     },
     "音效/item.elytra.flying": {
       "duration": 10.220333,

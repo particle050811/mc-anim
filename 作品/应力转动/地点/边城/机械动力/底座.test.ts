@@ -98,10 +98,14 @@ describe('边城机械动力共用底座（B0）', () => {
     expect(checkTownRedlines(b4.finish()).some((v) => v.rule === 'lordStudyClearance')).toBe(true);
   });
 
-  it('六路骨架接口协调一致且 B0 默认过渡态不改变现有段', () => {
+  it('六路骨架接口协调一致且合入 B1+B2+B3 后全城几何非空并通过红线校验', () => {
     const mech = buildMechTown();
-    expect(isMechPartEmpty(mech)).toBe(true);
-    expect(isMechPartEmpty(mergeMechParts([mech]))).toBe(true);
+    expect(isMechPartEmpty(mech)).toBe(false);
+    expect(isMechPartEmpty(mergeMechParts([mech]))).toBe(false);
+    expect(mech.cuboids.length).toBeGreaterThan(5000);
+    expect(mech.spinners.length).toBeGreaterThan(50);
+    expect(mech.zipLines.length).toBeGreaterThan(0);
+    assertTownRedlines(mech);
     expect(PARKOUR_LANDMARK_ANCHORS.wallTakeoff[2]).toBe(TOWN_ELEVATIONS.wallWalkZ);
     expect(PARKOUR_LANDMARK_ANCHORS.shaftCenter[0]).toBe(TOWN_REDLINES.shaftCenter[0]);
     expect(PARKOUR_LANDMARK_ANCHORS.shaftCenter[1]).toBe(TOWN_REDLINES.shaftCenter[1]);

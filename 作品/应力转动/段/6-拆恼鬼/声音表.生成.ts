@@ -34,12 +34,6 @@ const soundTable: SoundTable = {
       "loudness": -24.3,
       "sha": "fdf089a3962c"
     },
-    "音效/block.basalt.break.4": {
-      "duration": 0.501083,
-      "peakDb": -0.1,
-      "loudness": -24.6,
-      "sha": "022d077e9e15"
-    },
     "音效/block.basalt.break.5": {
       "duration": 0.508104,
       "peakDb": -0.5,
@@ -376,6 +370,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
+    "音效/block.wood.break.4": {
+      "duration": 0.5,
+      "peakDb": -6,
+      "loudness": -29.3,
+      "sha": "de868b3119b0"
+    },
     "音效/block.wool.break.1": {
       "duration": 0.203469,
       "peakDb": -6.9,
@@ -411,6 +411,12 @@ const soundTable: SoundTable = {
       "peakDb": -11,
       "loudness": -70,
       "sha": "09d5879722c5"
+    },
+    "音效/cataclysm.heavy_smash": {
+      "duration": 2.142857,
+      "peakDb": 0.2,
+      "loudness": -10.5,
+      "sha": "1c5319f2ace4"
     },
     "音效/cataclysm.ignis_impact.1": {
       "duration": 0.776009,
@@ -466,17 +472,17 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
+    },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
       "peakDb": -7.9,
       "loudness": -26,
       "sha": "c280a0b86fdb"
-    },
-    "音效/efn.whoosh_heavy_4": {
-      "duration": 1.3,
-      "peakDb": -9.3,
-      "loudness": -23.6,
-      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
@@ -513,18 +519,6 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -21.4,
       "sha": "9492b5233938"
-    },
-    "音效/entity.creeper.hurt.1": {
-      "duration": 0.461179,
-      "peakDb": 0.7,
-      "loudness": -17.8,
-      "sha": "a5f3b96b194f"
-    },
-    "音效/entity.creeper.hurt.2": {
-      "duration": 0.485442,
-      "peakDb": -4.9,
-      "loudness": -21.9,
-      "sha": "1154ea9daaff"
     },
     "音效/entity.creeper.hurt.3": {
       "duration": 0.461179,
