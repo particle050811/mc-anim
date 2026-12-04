@@ -15,7 +15,7 @@ import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { add3, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
-import { chaseShot, dollyShot } from '../动作/镜头.ts';
+import { chaseShot, dollyShot, glideShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
 import { applyMove } from '../动作/招式.ts';
 import { deflectBack } from '../动作/招式-李樱.ts';
@@ -354,12 +354,12 @@ export const beat: Beat = {
       t1: 1.32,
       cam: dollyShot(1.04, 1.32, { pos: G4(-865.4, -49.5, 222.2), tgt: G4(-864.3, -48.8, 217.6), lens: 20 }, { pos: G4(-866.0, -49.4, 222.0), tgt: G4(-864.5, -48.7, 217.6), lens: 21 }),
     },
-    // 镜 4 刀尖弹箭：李樱东南侧近景稳推，拔刀横挑将箭原路弹回（停 6 帧）
+    // 镜 4 刀尖弹箭：李樱东南侧近景带势稳推，拔刀横挑将箭原路弹回（停 6 帧，消除短镜五次缓动焦距/角加速尖峰）
     {
       name: '刀尖弹箭',
       t0: 1.32,
       t1: PARRY_CUT,
-      cam: dollyShot(1.32, PARRY_CUT, { pos: G4(-879.2, -48.8, 220.4), tgt: G4(-881.2, -48.7, 217.5), lens: 22 }, { pos: G4(-879.4, -48.8, 220.2), tgt: G4(-881.0, -48.7, 217.5), lens: 23 }),
+      cam: glideShot(1.32, PARRY_CUT, { pos: G4(-879.2, -48.8, 220.4), tgt: G4(-881.2, -48.7, 217.5), lens: 22 }, { pos: G4(-879.4, -48.8, 220.2), tgt: G4(-881.0, -48.7, 217.5), lens: 23 }, 0.2),
     },
     // 镜 5 追箭：紧贴弹回箭尾高速平移追拍 16.6m，机位保在箭的南侧（side = +0.45 不越轴）
     {

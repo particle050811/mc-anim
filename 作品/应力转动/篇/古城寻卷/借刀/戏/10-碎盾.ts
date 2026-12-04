@@ -4,7 +4,7 @@
 // 刘心忠无退路被迫立盾被一拳轰碎（终结档停 16 帧 + 反色帧）以 109 m/s 峰速撞断两根亭柱飞出废墟 → 李樱零新羊毛 86–92 m/s 爆发轻功西撤 →
 // 黄叛沿北墙逃上缺口墙沿攀爬蹬碎砖石惊动监守者起蓄音爆 → 刘心忠连轰两记 103–114 m/s 超高速火箭跳（rocketBoost + WindConeFx + 5 槽残影 + mortarBig）把两人崩上北墙东段顶 →
 // 爆楼级音爆（sonicTrench）轰穿墙缺口与墙北整栋大楼 → 墙根歪头听、墙顶屏息（精确对齐 handoffB3）。纯函数。
-import { smoothPoint, softMax, softMin, type Cam } from '@engine/core/机位.ts';
+import { smoothRigSpline, softMin, type Cam, type SplineKey } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { wardenChain, type WardenEvent, type WardenMove } from '@库/生物/监守者动作.ts';
@@ -18,7 +18,7 @@ import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import { mixPose } from '../../古城戏台/古城戏.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
-import { dollyShot, smoothShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
@@ -651,17 +651,20 @@ const rotZ = (v: V3, deg: number): V3 => {
 const fistCam = (d: number, h: number, deg = 62) => add3(add3(shieldAtP, scale3(rotZ(shieldFront, deg), d)), [0, 0, h - 1.45]);
 const fistTgt = lerpV(shieldAtP, up(P1, 1.7), 0.45) as V3;
 const PULL0 = t.shatter + 0.03;
-const fistIn = dollyShot(PUNCH_CUT, PULL0, { pos: fistCam(3.4, 1.5), tgt: fistTgt, lens: 18 }, { pos: fistCam(3.0, 1.5), tgt: fistTgt, lens: 18 });
-const fistShotRaw = (a: number): Cam => {
-  const c = fistIn(Math.min(a, PULL0));
-  const k = smootherstep01(win(a, PULL0, kbTimeAt(12.6)));
-  const z = smootherstep01(win(a, PULL0 + 0.04, kbTimeAt(12.6)));
-  const pullPos = fistCam(lerp(3.0, 5.5, k), lerp(1.5, 2.2, k), lerp(62, 95, k));
-  const pos = lerpV(c.pos, pullPos, smootherstep01(win(a, PULL0 - 0.04, PULL0 + 0.08))) as V3;
-  const liuSm = smoothPoint((x) => liuMove.at(x), a, { sigmaSec: 0.06, zSigmaSec: 0.08, minSec: PUNCH_CUT, maxSec: kbTimeAt(12.6) });
-  return { pos, tgt: lerpV(c.tgt, up(liuSm, 0.8), 0.55 * k + 0.2 * z) as V3, lens: Math.exp(lerp(Math.log(18), Math.log(24), 0.35 * k + 0.65 * z)) };
-};
-const fistShot = smoothShot(PUNCH_CUT, kbTimeAt(12.6), fistShotRaw, { posSigmaSec: 0.08, posZSigmaSec: 0.09, dirSigmaSec: 0.08, lensSigmaSec: 0.08 });
+const FIST_END = kbTimeAt(12.6);
+// 均匀外弧带势样条：从盾前 62° 顺势匀绕至 95° 退拉，均匀分摊变焦与转角，消除 52.8° 折角、压平 16 帧碎盾后段角加速度并确保刘心忠穿亭 0 出画
+const fistKeys: readonly SplineKey[] = [
+  [PUNCH_CUT, { pos: fistCam(3.25, 1.5, 62), tgt: fistTgt, lens: 18.5 }],
+  [PULL0, { pos: fistCam(4.05, 1.75, 74), tgt: lerpV(fistTgt, up(liuMove.at(PULL0), 0.9), 0.22) as V3, lens: 19.6 }],
+  [lerp(PULL0, FIST_END, 0.5), { pos: fistCam(4.85, 1.98, 85), tgt: lerpV(fistTgt, up(liuMove.at(lerp(PULL0, FIST_END, 0.5)), 0.85), 0.62) as V3, lens: 20.8 }],
+  [FIST_END, { pos: fistCam(5.5, 2.2, 95), tgt: lerpV(fistTgt, up(liuMove.at(FIST_END), 0.8), 0.78) as V3, lens: 21.8 }],
+];
+const fistShot = smoothShot(
+  PUNCH_CUT,
+  FIST_END,
+  (a): Cam => smoothRigSpline(fistKeys, a, { startMode: 'moving', endMode: 'moving', tangentMode: 'monotone' }),
+  { posSigmaSec: 0.2, posZSigmaSec: 0.22, dirSigmaSec: 0.22, lensSigmaSec: 0.22 },
+);
 
 const toHpFromW = flat(sub3(HL, P2));
 const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0];
@@ -735,17 +738,18 @@ export const beat: Beat = {
         { posSigmaSec: 0.11, dirSigmaSec: 0.14 },
       ),
     },
-    // 镜 3 锁声疾冲：中场南侧平滑横移，拍监守者 23.4 m/s 锁声拧身压肩贯墙撞穿中东断墙直扑巷口刘心忠
+    // 镜 3 锁声疾冲：中场南侧带势云台大圆横移，拍监守者 23.4 m/s 锁声拧身压肩贯墙撞穿中东断墙直扑巷口刘心忠（消除撞墙顿挫偏航反号）
     {
       name: '锁声疾冲',
       t0: CHARGE_CUT,
       t1: PUNCH_CUT,
       debrisCap: HEAVY_DEBRIS_CAP,
-      cam: smoothShot(
+      cam: glideShot(
         CHARGE_CUT,
         PUNCH_CUT,
-        (a) => ({ pos: G4(lerp(-854.8, -860.6, win(a, CHARGE_CUT, PUNCH_CUT)), -49.2, 227.8), tgt: add3(up(wardenPos(a), 1.5), scale3(chargeDir, 0.8)), lens: 24 }),
-        { posSigmaSec: 0.1, posZSigmaSec: 0, dirSigmaSec: 0.14 },
+        { pos: G4(-854.8, -49.2, 227.8), tgt: add3(up(wardenPos(CHARGE_CUT), 1.5), scale3(chargeDir, 0.8)), lens: 24 },
+        { pos: G4(-860.6, -49.2, 227.8), tgt: add3(up(wardenPos(PUNCH_CUT), 1.5), scale3(chargeDir, 0.8)), lens: 24 },
+        0.2,
       ),
     },
     // 镜 4 被迫碎盾·穿亭：盾前 62° → 顺滑绕至 95° 退拉跟飞，记录终结档 16 帧碎盾反色与 109 m/s 撞断亭柱
@@ -756,14 +760,20 @@ export const beat: Beat = {
       t0: kbTimeAt(12.6),
       t1: LI_CUT0,
       debrisCap: HEAVY_DEBRIS_CAP,
-      cam: smoothShot(kbTimeAt(12.6), LI_CUT0, (a) => ({ pos: G4(-875.0, -48.2, 239.6), tgt: up(liuMove.at(a), 0.6), lens: 20 }), { posSigmaSec: 0, dirSigmaSec: 0.12 }),
+      cam: smoothShot(kbTimeAt(12.6), LI_CUT0, (a) => ({ pos: G4(-875.0, -48.2, 239.6), tgt: up(liuMove.at(a), 0.6), lens: 20 }), { posSigmaSec: 0, dirSigmaSec: 0.14 }),
     },
-    // 镜 6 李樱趁乱西撤：北墙西侧偏高平滑摇跟，彻底零新羊毛 86–92 m/s 破风爆发掠出画西直奔 #240
+    // 镜 6 李樱趁乱西撤：东偏南偏高广角带势跟移追拍 + 缓推焦，全程稳锁 86–92 m/s 两连轻功西撤破风掠向 #240（全镜偏轴 ≤13° 零出画、消除近距贴脸 6,760°/s² 尖峰）
     {
       name: '李樱趁乱西撤',
       t0: LI_CUT0,
       t1: LI_CUT1,
-      cam: smoothShot(LI_CUT0, LI_CUT1, (a) => ({ pos: G4(-887.5, -47.0, 220.0), tgt: up(liMove.at(a), 1.2), lens: 21 }), { posSigmaSec: 0, dirSigmaSec: 0.09 }),
+      cam: glideShot(
+        LI_CUT0,
+        LI_CUT1,
+        { pos: G4(-880.0, -46.0, 223.0), tgt: up(liMove.at(LI_CUT0 + 0.03), 1.2), lens: 20 },
+        { pos: G4(-886.0, -45.5, 223.5), tgt: up(liMove.at(LI_CUT1 - 0.1), 1.2), lens: 23 },
+        0.12,
+      ),
     },
     // 镜 7 攀墙被锁：监守者西南偏高平滑缓推，画左上黄叛攀北墙缺口踩落碎砖、画右监守者回头锁死起蓄音爆
     {
@@ -772,20 +782,18 @@ export const beat: Beat = {
       t1: ROCKET_CUT,
       cam: dollyShot(LI_CUT1, ROCKET_CUT, { pos: G4(-871.6, -47.0, 218.8), tgt: lerpV(up(P2, 1.5), up(HL, 1.1), 0.48) as V3, lens: 18 }, { pos: G4(-871.3, -47.1, 218.5), tgt: lerpV(up(P2, 1.7), up(HL, 1.1), 0.45) as V3, lens: 19 }),
     },
-    // 镜 8 火箭跳救场：南巷口低机位平滑跟升，爆坑级迫击炮定向推冲环 + 113.6 m/s 破风锥掠巷直扑墙沿
+    // 镜 8 火箭跳救场：南巷口低机位带势平滑斜升，稳跟 113.6 m/s 爆坑迫击炮定向推冲环掠巷直扑墙沿（消除瞬时爆射 394 m/s² 机位加速尖峰）
     {
       name: '火箭跳救场',
       t0: ROCKET_CUT,
       t1: BOOM_CLOSE,
       debrisCap: HEAVY_DEBRIS_CAP,
-      cam: smoothShot(
+      cam: glideShot(
         ROCKET_CUT,
         BOOM_CLOSE,
-        (a) => {
-          const me = liuMove.at(softMax(a, t.rocket, 0.04));
-          return { pos: add3(me, [4.0, -5.0, 2.7]), tgt: up(me, 0.9), lens: 17 };
-        },
-        { posSigmaSec: 0.07, posZSigmaSec: 0.08, dirSigmaSec: 0.07 },
+        { pos: add3(liuMove.at(t.rocket), [4.0, -5.0, 2.7]), tgt: up(liuMove.at(t.rocket), 0.9), lens: 17 },
+        { pos: add3(liuMove.at(BOOM_CLOSE), [4.0, -5.0, 2.7]), tgt: up(liuMove.at(BOOM_CLOSE), 0.9), lens: 17 },
+        0.25,
       ),
     },
     // 镜 9 蓄力压迫：监守者胸口肋骨大张、碎石狂吸的近景压迫

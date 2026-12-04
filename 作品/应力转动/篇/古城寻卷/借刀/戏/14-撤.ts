@@ -6,7 +6,8 @@
 // - 贯墙狂追·井底 115 m/s 炮轰·俯吼定格（4.15–7.20s）：监守者 24 m/s 贯墙级撞穿多层拱墙追杀向东 → 城心东院竖井底爆坑级迫击炮以 115 m/s 初速轰飞二人升井（顿 4 帧）→
 //   监守者狂冲进井底急刹，保留冷光照脸与仰脸肋骨全张 ROAR_END 巅峰定格！纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { smoothPoint, softMin } from '@engine/core/机位.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps } from '@库/角色/疾跑.ts';
 import { onGround } from '@库/角色/着地.ts';
 import { READY, sumLayers, wardenChain, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
@@ -18,7 +19,7 @@ import { rocketJumpFxSpec, type SpeedDashSpec } from '@库/特效/高速观感�
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
-import { dollyShot, smoothShot, whipShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -484,27 +485,50 @@ export const beat: Beat = {
     { name: '震天怒吼', t0: SHOT_ROAR, t1: SHOT_GO, cam: dollyShot(SHOT_ROAR, SHOT_GO, { pos: G4(-919.2, -49.5, 222.8), tgt: G4(-923.5, -48.6, 219.2), lens: 24 }, { pos: G4(-919.0, -49.4, 222.9), tgt: G4(-923.5, -48.4, 219.2), lens: 25 }) },
     // 3. 走！：东豁口西沿西偏南高机位双人侧前近景（二人并排错开零遮挡），刘心忠跨半步揪住黄叛肩头厉喝「走！」（2.25s）
     { name: '走！', t0: SHOT_GO, t1: SHOT_LEAP_GAP, cam: dollyShot(SHOT_GO, SHOT_LEAP_GAP, { pos: G4(-825.8, -42.4, 214.4), tgt: G4(-822.1, -43.3, 212.3), lens: 25 }, { pos: G4(-825.4, -42.4, 214.2), tgt: G4(-822.1, -43.3, 212.3), lens: 26 }) },
-    // 4. 跃东豁口：南侧高空纯空气走廊（z=221.5, y=-40.0）平稳横移侧俯全景——清晰带出脚下真实 9 米漆黑大豁口，黄叛暴跃 + 刘心忠 112 m/s 爆坑火箭跳（火球+推冲环+炽金破风锥+5槽残影）跨 16.5m 横贯深渊！
+    // 4. 跃东豁口：南侧高空纯空气走廊（z=221.5, y=-40.0）平稳横移侧俯全景——smoothPoint + softMin 消除火箭跳起爆瞬时偏航反号，清晰带出脚下真实 9 米漆黑大豁口与 112 m/s 爆坑火箭跳！
     { name: '跃东豁口', t0: SHOT_LEAP_GAP, t1: SHOT_BREAK_WALL, debrisCap: 0.22, cam: smoothShot(SHOT_LEAP_GAP, SHOT_BREAK_WALL, (a) => {
-      const mid = runMid(a);
-      const k = smoothstep01(win(a, SHOT_LEAP_GAP, SHOT_BREAK_WALL));
+      const mid = smoothPoint(runMid, a, { sigmaSec: 0.16, zSigmaSec: 0.24, minSec: SHOT_LEAP_GAP, maxSec: SHOT_BREAK_WALL });
+      const u = win(a, SHOT_LEAP_GAP, SHOT_BREAK_WALL);
+      const k = lerp(u, smootherstep01(u), 0.35);
       return {
         pos: G4(lerp(-820.2, -808.5, k), -40.0, 221.5),
-        tgt: [mid[0] + 0.8, G4(0, 0, EAST_GAP_Z)[1], Math.min(mid[2] + 0.6, G4(0, -42.6, 0)[2])],
+        tgt: [mid[0] + 0.8, G4(0, 0, EAST_GAP_Z)[1], softMin(mid[2] + 0.6, G4(0, -42.6, 0)[2], 0.8)],
         lens: 20,
       };
-    }, { posSigmaSec: 0.08, posZSigmaSec: 0.14, dirSigmaSec: 0.09 }) },
-    // 5. 贯墙狂追：拱墙东面场子低机位平滑球面带摇，监守者 24 m/s 贯墙级整片撞碎多层拱墙朝镜头喷涌呼啸东追
-    { name: '贯墙狂追', t0: SHOT_BREAK_WALL, t1: cutA, debrisCap: 0.22, cam: whipShot(SHOT_BREAK_WALL, cutA, G4(-901.6, -48.8, 220.4), G4(-908.2, -49.2, ARCH_Z), lerpV(G4(-908.2, -49.2, ARCH_Z), up(wTrack.at(cutA - 1e-3), 1.8), 0.72) as V3, 19) },
-    // 6. 井底炮轰：城心东院竖井底南侧高一点纯空气位（-710.4,-46.8,247.0）平滑高速云台仰追，既看清爆坑金火球又丝滑死锁 115 m/s 乘破风锥冲天升井的二人（零出画！）
-    { name: '井底炮轰', t0: cutA, t1: SHOT_LOOKDOWN, debrisCap: 0.22, cam: smoothShot(cutA, SHOT_LOOKDOWN, (a) => {
-      const targetZ = a < blastA ? G4(0, -48.6, 0)[2] : Math.min(upZ(liuShaft[2], a, 0) + 1.4, G4(0, -10, 0)[2]);
-      return {
-        pos: G4(-710.4, -46.8, 247.0),
-        tgt: [G4(-709.1, 0, 0)[0], G4(0, 0, 240.0)[1], targetZ],
-        lens: 17,
-      };
-    }, { posSigmaSec: 0.06, dirSigmaSec: 0.05 }) },
+    }, { posSigmaSec: 0.14, posZSigmaSec: 0.18, dirSigmaSec: 0.18 }) },
+    // 5. 贯墙狂追：拱墙东面场子低机位带势球面带摇，监守者 24 m/s 贯墙级整片撞碎多层拱墙朝镜头喷涌呼啸东追
+    {
+      name: '贯墙狂追',
+      t0: SHOT_BREAK_WALL,
+      t1: cutA,
+      debrisCap: 0.22,
+      cam: glideShot(
+        SHOT_BREAK_WALL,
+        cutA,
+        { pos: G4(-901.6, -48.8, 220.4), tgt: G4(-908.2, -49.2, ARCH_Z), lens: 19 },
+        { pos: G4(-901.6, -48.8, 220.4), tgt: lerpV(G4(-908.2, -49.2, ARCH_Z), up(wTrack.at(cutA - 1e-3), 1.8), 0.72) as V3, lens: 19 },
+        0.25,
+      ),
+    },
+    // 6. 井底炮轰：城心东院竖井底南侧纯空气位（-710.4,-46.8,247.0）带势球面云台顺滑上仰（起爆前 0.12s 柔和预抬起势），消除硬拐 6,232°/s² 尖峰，既看清爆坑金火球又稳稳跟住 115 m/s 冲天升井二人
+    {
+      name: '井底炮轰',
+      t0: cutA,
+      t1: SHOT_LOOKDOWN,
+      debrisCap: 0.22,
+      cam: smoothShot(
+        cutA,
+        SHOT_LOOKDOWN,
+        glideShot(
+          blastA - 0.14,
+          SHOT_LOOKDOWN,
+          { pos: G4(-710.4, -46.8, 247.0), tgt: G4(-709.1, -48.6, 240.0), lens: 17 },
+          { pos: G4(-710.4, -46.8, 247.0), tgt: G4(-709.1, -13.0, 240.0), lens: 17 },
+          0.2,
+        ),
+        { posSigmaSec: 0, dirSigmaSec: 0.12 },
+      ),
+    },
     // 7. 井底俯吼：竖井上方 71° 俯拍缓降，保留冷光照脸与尾帧仰脸肋骨全张 ROAR_END 定格
     { name: '井底俯吼', t0: SHOT_LOOKDOWN, t1: 99, cam: dollyShot(SHOT_LOOKDOWN, SEC, { pos: G4(-708.2, -39.5, 237.0), tgt: G4(-708.4, -47.4, 234.3), lens: 35 }, { pos: G4(-708.25, -40.6, 236.7), tgt: G4(-708.4, -47.2, 234.3), lens: 37 }) },
   ],
