@@ -1,7 +1,10 @@
-// B3 工班单元测试：校验 480×400 全城机械动力工坊与工业街区群的 4 条红线、B2/B6 预留地块零侵入、主干道畅通与性能预算。
+// B3 工班单元测试：校验 480×400 全城真实石木机械动力街区群的 4 条红线、B2/B6 预留地块零侵入、
+// 去铜顶、省安山岩（花岗岩主力）、10 种建筑样板房全覆盖与性能预算。
 import { describe, expect, it } from 'vitest';
+import { MECH_BLOCK_DEFS } from '../机械动力/体素.ts';
+import type { MechBlockName } from '../机械动力/类型.ts';
 import { TOWN_ELEVATIONS, TOWN_REDLINES, assertTownRedlines, type Box2D } from './共用.ts';
-import { USE_MECH_DISTRICTS, buildMechDistricts } from './街区.ts';
+import { DISTRICT_PROTOTYPE_KINDS, USE_MECH_DISTRICTS, buildMechDistrictsDetailed } from './街区.ts';
 
 const overlaps2D = (ax0: number, ax1: number, ay0: number, ay1: number, b: Box2D): boolean =>
   ax1 > b.x0 && ax0 < b.x1 && ay1 > b.y0 && ay0 < b.y1;
@@ -9,7 +12,7 @@ const overlaps2D = (ax0: number, ax1: number, ay0: number, ay1: number, b: Box2D
 type ItemBox = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; tag: string };
 
 /** 把三层全部几何与动态部件展平为保守包围盒列表，做最严格的零侵入核查 */
-const collectAllBoxes = (part: ReturnType<typeof buildMechDistricts>): ItemBox[] => {
+const collectAllBoxes = (part: ReturnType<typeof buildMechDistrictsDetailed>['part']): ItemBox[] => {
   const out: ItemBox[] = [];
   for (const [x, y, z, sx, sy, sz] of part.cuboids) {
     out.push({ x0: x, x1: x + sx, y0: y, y1: y + sy, z0: z, z1: z + sz, tag: 'Layer1长方体' });
@@ -72,7 +75,7 @@ const collectAllBoxes = (part: ReturnType<typeof buildMechDistricts>): ItemBox[]
 };
 
 describe('边城 B3 全城机械动力工坊与街区群', () => {
-  const part = buildMechDistricts();
+  const { part, prototypeCounts, blockPrimaryGrid } = buildMechDistrictsDetailed();
   const boxes = collectAllBoxes(part);
 
   it('已开启 USE_MECH_DISTRICTS 且通过全部 4 条边城红线校验', () => {
@@ -123,7 +126,6 @@ describe('边城 B3 全城机械动力工坊与街区群', () => {
     ];
     const blocks: string[] = [];
     for (const item of boxes) {
-      // 高空桥/滑索/高空传动轴（z0 >= 9）不阻挡地面通行
       if (item.z0 >= 9 || item.z1 <= 0.5) continue;
       for (const r of roads) {
         if (overlaps2D(item.x0, item.x1, item.y0, item.y1, r.box)) {
@@ -134,6 +136,72 @@ describe('边城 B3 全城机械动力工坊与街区群', () => {
       if (blocks.length >= 10) break;
     }
     expect(blocks).toEqual([]);
+  });
+
+  it('用材现实化：普通街区零铜顶、零浪费安山岩石砖，花岗岩系为主力且至少落地 10 种建筑样板房', () => {
+    const forbiddenCopper = new Set<MechBlockName>([
+      '铜瓦',
+      '斑驳铜瓦',
+      '锈蚀铜瓦',
+      '氧化铜瓦',
+      '铜瓦顶砖',
+      '斑驳铜顶砖',
+      '锈蚀铜顶砖',
+      '氧化铜顶砖',
+      '铜块',
+      '斑驳铜块',
+      '锈蚀铜块',
+      '氧化铜块',
+      '铜机壳',
+    ]);
+    const forbiddenAndesiteWall = new Set<MechBlockName>(['切制安山岩砖', '小安山岩砖', '磨制安山岩', '安山岩']);
+    const graniteFamily = new Set<MechBlockName>(['花岗岩', '磨制花岗岩', '切制花岗岩', '切制花岗岩砖', '小花岗岩砖', '磨制切制花岗岩']);
+
+    let copperCount = 0;
+    let andesiteStoneCount = 0;
+    let graniteCount = 0;
+    const distinctBlocks = new Set<MechBlockName>();
+
+    for (const c of part.cuboids) {
+      const name = MECH_BLOCK_DEFS[c[6]]!.name;
+      distinctBlocks.add(name);
+      if (forbiddenCopper.has(name)) copperCount++;
+      if (forbiddenAndesiteWall.has(name)) andesiteStoneCount++;
+      if (graniteFamily.has(name)) graniteCount++;
+    }
+
+    expect(copperCount).toBe(0);
+    expect(andesiteStoneCount).toBe(0);
+    expect(graniteCount).toBeGreaterThan(2500);
+    expect(distinctBlocks.size).toBeGreaterThanOrEqual(25);
+
+    // 全部 10 种样板房均在全城实装且各有足够数量
+    expect(DISTRICT_PROTOTYPE_KINDS).toHaveLength(10);
+    for (const kind of DISTRICT_PROTOTYPE_KINDS) {
+      expect(prototypeCounts[kind]).toBeGreaterThanOrEqual(5);
+    }
+
+    // 杜绝 2D 网格哈希周期碰撞：南外环整排与东西外环整列均不得排排复制同款主样板
+    const southOuterRow = blockPrimaryGrid.map((col) => col[0]).filter((k): k is NonNullable<typeof k> => Boolean(k));
+    expect(new Set(southOuterRow).size).toBeGreaterThanOrEqual(4);
+    for (let c = 0; c < blockPrimaryGrid.length; c++) {
+      const col = blockPrimaryGrid[c]!;
+      for (let r = 0; r + 2 < col.length; r++) {
+        if (col[r] && col[r] === col[r + 1] && col[r] === col[r + 2]) {
+          expect(col[r]).not.toBe('barrelVaultWarehouse');
+        }
+      }
+    }
+    for (let r = 0; r < blockPrimaryGrid[0]!.length; r++) {
+      for (let c = 0; c + 2 < blockPrimaryGrid.length; c++) {
+        const a = blockPrimaryGrid[c]![r];
+        const b = blockPrimaryGrid[c + 1]![r];
+        const d = blockPrimaryGrid[c + 2]![r];
+        if (a && a === b && b === d) {
+          expect(a).not.toBe('barrelVaultWarehouse');
+        }
+      }
+    }
   });
 
   it('铺满 480×400 四象限、成片动态机械运转且静态盒数受控', () => {
@@ -156,7 +224,7 @@ describe('边城 B3 全城机械动力工坊与街区群', () => {
     expect(qNE).toBeGreaterThan(200);
     expect(qSW).toBeGreaterThan(200);
     expect(qSE).toBeGreaterThan(200);
-    expect(maxZ).toBeGreaterThanOrEqual(34); // 高耸红砖烟囱/风车塔四级天际线
+    expect(maxZ).toBeGreaterThanOrEqual(34);
 
     // 静态与动态规模及性能护栏
     expect(part.cuboids.length).toBeGreaterThan(5000);
@@ -168,6 +236,6 @@ describe('边城 B3 全城机械动力工坊与街区群', () => {
     expect(part.windmills.length).toBeGreaterThanOrEqual(7);
     expect(part.pistons.length).toBeGreaterThanOrEqual(4);
     expect(part.zipLines.length).toBeGreaterThanOrEqual(6);
-    expect(part.waters.length).toBe(2); // 2 处工业绿化小公园水景
+    expect(part.waters.length).toBe(2);
   });
 });
