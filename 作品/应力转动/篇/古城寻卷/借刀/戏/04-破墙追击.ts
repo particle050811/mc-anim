@@ -14,7 +14,7 @@ import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { add3, bump, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
-import { dollyShot, smoothShot, whipShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
 import { handoffB1 } from './交接.ts';
@@ -156,8 +156,8 @@ const GHOST_SHOTS = [shot.platform, shot.gap] as const;
  * 跟拍：机位在他这一刻的脚底加一个世界里的偏移（off，游戏坐标的 x 东、y 上、z 南），看着他胸口；偏移、看点都按前后 0.12 秒平均，
  * 跑步一步一步的起伏、落地那一顿不传到机位上
  */
-const follow = (a: number, off: readonly [number, number, number], lens: number, lead: readonly [number, number, number] = [0, 0, 0]): Cam => {
-  const p = smoothPoint((x) => hpAt(x), a, { sigmaSec: 0.13, zSigmaSec: 0.2 });
+const follow = (a: number, off: readonly [number, number, number], lens: number, lead: readonly [number, number, number] = [0, 0, 0], sigmaSec = 0.16, zSigmaSec = 0.28): Cam => {
+  const p = smoothPoint((x) => hpAt(x), a, { sigmaSec, zSigmaSec });
   return { pos: add3(p, [off[0], off[2] * -1, off[1]]), tgt: add3(add3(p, [0, 0, 1.0]), [lead[0], lead[2] * -1, lead[1]]), lens };
 };
 
@@ -168,21 +168,49 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   homingMortars: [{ paths: mortarPaths }],
   shots: [
-    // 撞柱：贯墙级撞穿第一根石柱；debrisCap 0.22 防贴镜头巨石闪白
-    { name: '撞柱', t0: shot.slam[0], t1: shot.slam[1], debrisCap: 0.22, cam: whipShot(shot.slam[0], T.pillars[0]! + 0.08, G4(-751.2, -48.7, 225.6), lerpV(chest(hpAt(shot.slam[0]), 1.0), G4(-755.6, -48.9, 224.5), 0.25) as V3, G4(-755.6, -48.9, 224.5), 20) },
-    // 撞穿：第一根石柱西面贯墙级贯穿大洞喷涌砖石，迎面撞进第二根；debrisCap 0.22 防飞砖占屏
-    { name: '撞穿', t0: shot.burst[0], t1: shot.burst[1], debrisCap: 0.22, cam: whipShot(shot.burst[0], shot.burst[1], G4(-763.8, -48.6, 226.6), G4(-759.6, -48.9, 224.6), lerpV(G4(-759.6, -48.9, 224.6), chest(hpAt(shot.burst[1]), 1.0), 0.78) as V3, 18) },
+    // 撞柱：全镜匀速大圆云台摇拍贯墙级撞穿第一根石柱（延满 shot.slam[1] 消除 f=11 急刹折点）；debrisCap 0.22 防贴镜头巨石闪白
+    {
+      name: '撞柱',
+      t0: shot.slam[0],
+      t1: shot.slam[1],
+      debrisCap: 0.22,
+      cam: glideShot(
+        shot.slam[0],
+        shot.slam[1],
+        { pos: G4(-751.2, -48.7, 225.6), tgt: lerpV(chest(hpAt(shot.slam[0]), 1.0), G4(-755.6, -48.9, 224.5), 0.36) as V3, lens: 20 },
+        { pos: G4(-751.2, -48.7, 225.6), tgt: G4(-755.6, -48.9, 224.5), lens: 20 },
+        0,
+      ),
+    },
+    // 撞穿：匀速大圆云台摇镜拍第一根石柱西面贯穿大洞喷涌砖石、迎面撞进第二根（保持 0.78 跟摇 0 出画）；debrisCap 0.22 防飞砖占屏
+    {
+      name: '撞穿',
+      t0: shot.burst[0],
+      t1: shot.burst[1],
+      debrisCap: 0.22,
+      cam: glideShot(
+        shot.burst[0],
+        shot.burst[1],
+        { pos: G4(-763.8, -48.6, 226.6), tgt: G4(-759.6, -48.9, 224.6), lens: 18 },
+        { pos: G4(-763.8, -48.6, 226.6), tgt: lerpV(G4(-759.6, -48.9, 224.6), chest(hpAt(shot.burst[1]), 1.0), 0.78) as V3, lens: 18 },
+        0,
+      ),
+    },
     // 第二声（续）：尖啸体硬保护完好无损，3.6x 声波环一圈圈往上冒
     { name: '第二声', t0: shot.shriek[0], t1: shot.shriek[1], cam: dollyShot(shot.shriek[0], shot.shriek[1], { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.4, 222.5), lens: 20 }, { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.0, 222.5), lens: 20 }) },
-    // 火箭跳：贴石柱顶南侧 8 米（z=231.5）侧拍刘心忠 104.7～118.9 m/s 三连爆坑级超高速火箭跳（3 层炽金推冲环 + 炽金破风锥 + 炸塌柱顶）；退远 2m 避免起爆贴脸过曝，收紧跟拍平滑确保 115+ m/s 爆发不出画，debrisCap 0.22 防飞石爆闪
+    // 火箭跳：贴石柱顶南侧 8 米（z=231.5）匀速带势滑轨横移 + 宽窗云台跟拍三连 104.7～118.9 m/s 爆坑火箭跳，消除瞬时爆射脉冲与偏航反号
     { name: '火箭跳', t0: shot.rocket[0], t1: shot.rocket[1], debrisCap: 0.22, cam: smoothShot(shot.rocket[0], shot.rocket[1], (a) => {
-      const l = liuAtP(a);
-      return { pos: [l[0] + 1.4, G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
-    }, { posSigmaSec: 0.11, posZSigmaSec: 0, dirSigmaSec: 0.11 }) },
+      const u = win(a, shot.rocket[0], shot.rocket[1]);
+      const kx = lerp(u, smootherstep01(u), 0.22);
+      const x0 = liuAtP(shot.rocket[0])[0] + 1.4;
+      const x1 = liuAtP(shot.rocket[1])[0] + 1.4;
+      const l = smoothPoint(liuAtP, a, { sigmaSec: 0.28, zSigmaSec: 0.34, minSec: shot.rocket[0], maxSec: shot.rocket[1] });
+      return { pos: [lerp(x0, x1, kx), G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
+    }, { posSigmaSec: 0.14, posZSigmaSec: 0, dirSigmaSec: 0.22 }) },
     // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台
     { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.4, 2.0], 20, [-1.0, -0.4, -1.5]) },
     // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门
-    { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.6, 4.2], 20, [-1.2, 0, 0]) },
+    { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.6, 4.2], 20, [-1.2, 0, 0], 0.24, 0.4) },
     // 拱门：整座深色橡木拱门贯墙级贯穿炸飞朝镜头喷涌；debrisCap 0.22 防大碎块遮屏
     { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], debrisCap: 0.22, cam: smoothShot(shot.arch[0], shot.arch[1], (a) => {
       const k = smootherstep01(win(a, T.arch + 0.15, shot.arch[1]));

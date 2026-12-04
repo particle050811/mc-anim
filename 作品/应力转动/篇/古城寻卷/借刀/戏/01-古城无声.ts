@@ -176,10 +176,10 @@ export const beat: Beat = {
     { name: '城', t0: shotT.city[0], t1: shotT.city[1], cam: smoothShot(shotT.city[0], shotT.city[1], (t) => {
       const pos = gz(-1014.0, lerp(-44.8, -43.4, smootherstep01(win(t, 0, 0.62))), 219.0);
       const idle = gz(-1013.0, -41.6, 211.0);
-      const follow = smootherstep01(win(t, ENTER - 0.14, ENTER + 0.22));
+      const follow = smootherstep01(win(t, ENTER - 0.22, ENTER + 0.34));
       const tgt = lerpV(idle, add3(liChest(Math.max(ENTER, t + 0.06)), [0, 0, 0.3]), follow) as V3;
       return { pos, tgt, lens: 18 };
-    }, { posSigmaSec: 0.08, dirSigmaSec: 0.15 }) },
+    }, { posSigmaSec: 0.1, dirSigmaSec: 0.22 }) },
     // 落羊毛：C 段东头墙顶上，镜头、感测体 (−1031, −45, 210)、落点三点一线：感测体在镜头前 1.5 米（右下前景），他从镜头左边擦着飞过去，
     //   前面噗一块羊毛，落下、一滚；感测体触须不动
     { name: '落羊毛', t0: shotT.wool[0], t1: shotT.wool[1], cam: smoothShot(shotT.wool[0], shotT.wool[1], (t) => {
@@ -194,7 +194,7 @@ export const beat: Beat = {
     //   头 0.3 秒机位从他身后上方（2.2 米、高 2.6）退开：他刚从那块白羊毛上滚起来，3 米外看过去羊毛顶面占了半个画左下（复看甲 轻）；
     //   原来 1.6 米、0.15 秒退完，头几帧只看到他倒着的脸和护目镜（三看甲 轻 12）
     { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: smoothShot(shotT.sprint[0], shotT.sprint[1], (t) => {
-      const trackAt = (x: number) => smoothPoint((u) => liTrack.at(u), x, { sigmaSec: 0.11, zSigmaSec: 0.18 });
+      const trackAt = (x: number) => smoothPoint((u) => liTrack.at(u), x, { sigmaSec: 0.16, zSigmaSec: 0.24 });
       const p = trackAt(t - 0.03);
       const q = trackAt(t + 0.1);
       const a0 = trackAt(t - 0.6), a1 = trackAt(t + 0.6);
@@ -202,7 +202,7 @@ export const beat: Beat = {
       const side: V3 = [d[1], -d[0], 0];
       const off = smootherstep01(win(t, shotT.sprint[0], shotT.sprint[0] + 0.35));
       return { pos: add3(add3(p, scale3(d, -lerp(2.2, 3.0, off))), add3(scale3(side, 0.9), [0, 0, lerp(2.6, 1.9, off)])), tgt: add3(q, [0, 0, 0.9]), lens: 20 };
-    }, { posSigmaSec: 0.13, posZSigmaSec: 0.18, dirSigmaSec: 0.14 }) },
+    }, { posSigmaSec: 0.18, posZSigmaSec: 0.24, dirSigmaSec: 0.18 }) },
     // 入屋：屋子北头、感测体 (−1092, −47, 191) 东边离地 2 米：画左下是感测体和尖啸体，往南看他从南墙豁口飞进来（机位再往西，那截墙垛挡住他）、落在羊毛上刹住转身，
     //   左手往身后一甩，羊毛落在感测体和箱子的连线上、画面正中（三样一条线，看得出是拿它挡）。原来机位在箱子北边，那块羊毛离镜头一米多、
     //   在画面右下角闪一下就出画了（看片甲 12-03 #10）

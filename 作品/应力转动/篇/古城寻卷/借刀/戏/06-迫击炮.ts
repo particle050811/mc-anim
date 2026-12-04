@@ -12,7 +12,7 @@ import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, parryDown, parryFlick, placePose, poses, roundhouseKick, sheathed, slashDown, slashHorizontal, slashRising, type BladeAim } from '../动作/姿势库.ts';
-import { dollyShot, smoothShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
@@ -983,22 +983,32 @@ const shots: ShotDef[] = [
   // 三连：他在画左、黄叛在画右，横、撩两刀砍在弓身上，一下一下推开；机位从东南绕到东边、跟着平滑后的两人中点走，顺着下一镜「盾」（东北）的方向转
   //   （三看乙：近身那一串 0.3～0.5 秒一镜、机位挪零点几米，不跟着刀和弓走）
   { name: '三连', t0: 1.92, t1: 2.55, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(1.92, 2.55, (a) => {
-    const k = smootherstep01(win(a, 1.92, 2.55));
-    const mid = smoothPoint((x) => lerpV(liChest(x), hpChest(x), 0.5) as V3, a, { sigmaSec: 0.12, zSigmaSec: 0.16, minSec: 1.92, maxSec: 2.55 });
+    const u = win(a, 1.92, 2.55);
+    const k = lerp(u, smootherstep01(u), 0.35);
+    const mid = smoothPoint((x) => lerpV(liChest(x), hpChest(x), 0.5) as V3, a, { sigmaSec: 0.3, zSigmaSec: 0.35, minSec: 1.92, maxSec: 2.55 });
     const ang = (lerp(-44, -16, k) * Math.PI) / 180;
     const r = lerp(5.0, 4.5, k);
     return { pos: [mid[0] + r * Math.cos(ang), mid[1] + r * Math.sin(ang), -48.8 + 50 + 0.15 * k] as V3, tgt: mid, lens: 20 };
-  }, { posSigmaSec: 0.11, posZSigmaSec: 0.12, dirSigmaSec: 0.13 }) },
+  }, { posSigmaSec: 0.2, posZSigmaSec: 0.2, dirSigmaSec: 0.22 }) },
   // 盾：黄叛右肩后头（东北边，和三连、掀翻同在两人连线东边，不越轴；三连已经从东南拍过），隔着护盾正对他：第三刀砍上护盾（停 4 帧，裂），第四刀紧跟（停 6 帧，碎）。
   //   看片乙 9：原来机位在他身后偏东，开头他只露画左一条后背；复看乙 M5：贴在黄叛肩后护盾占满画，再往东北退一格半，黄叛、护盾、他三样都在画里
   { name: '盾', t0: 2.55, t1: 2.98, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(2.55, 2.98, { pos: g(-887.6, -48.3, 216.9), tgt: lerpV(SHIELD_AT, liChest(S3), 0.35) as V3, lens: 18 }, { pos: g(-887.45, -48.35, 216.75), tgt: lerpV(SHIELD_AT, liChest(S4), 0.4) as V3, lens: 18 }) },
-  // 掀翻：东边，黄叛被碎盾掀得往北墙根飞、仰面滑到跟前；画左他已经朝刘心忠扑出去
-  { name: '掀翻', t0: 2.98, t1: 3.36, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(2.98, 3.36, { pos: g(-884.6, -49.4, 216.9), tgt: hpChest(3.0), lens: 18 }, { pos: g(-884.4, -49.5, 217.1), tgt: up(HP_E, 0.6), lens: 18 }) },
-  // 扑刘：北边跟着他往东扑，前面刘心忠往脚下一炮 117 m/s 爆冲起飞（控制刘心忠看点权重 0.14，切在 3.55s 让仰拍直承 117 m/s 高速破空段）
-  { name: '扑刘', t0: 3.36, t1: 3.55, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(3.36, 3.55, (a) => {
-    const p = liPos(a);
-    return { pos: [p[0] + 1.0, 240 - 218.0, -48.8 + 50] as V3, tgt: lerpV(up(p, 1.2), up(liuPos(a), 1.4), 0.14) as V3, lens: 16 };
-  }, { posSigmaSec: 0.12, posZSigmaSec: 0, dirSigmaSec: 0.13 }) },
+  // 掀翻：东边带势摇镜，黄叛被碎盾掀得往北墙根飞、仰面滑到跟前；画左他已经朝刘心忠扑出去
+  { name: '掀翻', t0: 2.98, t1: 3.36, debrisCap: BLAST_DEBRIS_CAP, cam: glideShot(2.98, 3.36, { pos: g(-884.6, -49.4, 216.9), tgt: hpChest(3.0), lens: 18 }, { pos: g(-884.4, -49.5, 217.1), tgt: up(HP_E, 0.6), lens: 18 }, 0.25) },
+  // 扑刘：0.19s 短镜带势滑轨横移跟拍，消除 94 m/s 爆发扑刘带来的 363 m/s² 瞬时加速度尖峰，直承下一镜仰拍 117 m/s 高速破空
+  {
+    name: '扑刘',
+    t0: 3.36,
+    t1: 3.55,
+    debrisCap: BLAST_DEBRIS_CAP,
+    cam: glideShot(
+      3.36,
+      3.55,
+      { pos: [liPos(3.36)[0] + 1.0, 240 - 218.0, -48.8 + 50] as V3, tgt: lerpV(up(liPos(3.36), 1.2), up(liuPos(3.36), 1.4), 0.14) as V3, lens: 16 },
+      { pos: [liPos(3.55)[0] + 1.0, 240 - 218.0, -48.8 + 50] as V3, tgt: lerpV(up(liPos(3.55), 1.2), up(liuPos(3.55), 1.4), 0.14) as V3, lens: 16 },
+      0,
+    ),
+  },
   // 仰拍：东南外侧 16mm 超广角丝滑仰拍（100% 视线净空，完整收住脚下爆坑级大坑、94 m/s 飙升 9.0 格的李樱与拖着炽金马赫破风锥以 117 m/s 直冲 19.8 格高空的刘心忠）
   { name: '仰拍', t0: 3.55, t1: 4.32, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(3.55, 4.32, (a) => {
     const k = smootherstep01(win(a, 3.55, 4.32));
@@ -1012,14 +1022,14 @@ const shots: ShotDef[] = [
   // 乱战：东南边高处远景，墙顶黄叛边走边射、刘心忠 96 m/s 高速俯冲砸落感测体旁、他一块羊毛一块羊毛折线闪冲穿插
   { name: '乱战', t0: 4.78, t1: 5.45, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(4.78, 5.45, { pos: g(-862.0, -45.5, 224.5), tgt: g(-867.8, -47.8, 216.8), lens: 18 }, { pos: g(-862.6, -45.4, 224.3), tgt: g(-869.0, -47.9, 216.6), lens: 18 }) },
   // 折线：机位贴地跟着刘心忠甩出的那一发飞，炮往上一抛、拐下来咬他落脚那块，他前一刻纵开，
-  //   炮扎进羊毛炸开，机位光滑停住，看点顺滑切回他落到下一块又纵（旧版 t < M3_HIT 三元硬切在 f=377 造成 15,506°/s² 角加速度尖峰）
+  //   炮扎进羊毛炸开，机位光滑停住，看点顺滑切回他落到下一块又纵（放大滤波窗消除 2 次俯仰反号）
   { name: '折线', t0: 5.45, t1: 6.1, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(5.45, 6.1, (a) => {
-    const q = shellAt(m3Path, softMin(a, M3_HIT, 0.09) - M3_CAM_LAG);
+    const q = shellAt(m3Path, softMin(a, M3_HIT, 0.14) - M3_CAM_LAG);
     const pos: V3 = [q[0], q[1] - 2.5, GROUND + 2.2 + 0.6 * smootherstep01(win(a, 5.45, M3_HIT))];
-    const post = smootherstep01(win(a, M3_HIT - 0.14, M3_HIT + 0.16));
-    const shellMix = lerpV(shellAt(m3Path, Math.min(a, M3_HIT)), liChest(a), 0.6) as V3;
+    const post = smootherstep01(win(a, M3_HIT - 0.18, M3_HIT + 0.18));
+    const shellMix = lerpV(shellAt(m3Path, softMin(a, M3_HIT, 0.1)), liChest(a), 0.6) as V3;
     return { pos, tgt: lerpV(shellMix, liChest(a), post) as V3, lens: 18 };
-  }, { posSigmaSec: 0.13, posZSigmaSec: 0.14, dirSigmaSec: 0.16 }) },
+  }, { posSigmaSec: 0.18, posZSigmaSec: 0.2, dirSigmaSec: 0.24 }) },
   // 甩炮：刘心忠正南，他在第四声那对感测体、尖啸体旁边（画左）又甩一发；甩的那一下脚边那只感测体亮了（冷却里，尖啸体不叫；他不知道。看片乙：感测体那镜要亮、要有他的脚）
   { name: '甩炮', t0: 6.1, t1: 6.78, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(6.1, 6.78, { pos: g(-866.4, -49.35, 222.6), tgt: g(-866.7, -49.75, 218.9), lens: 18 }, { pos: g(-866.5, -49.4, 222.4), tgt: g(-866.8, -49.7, 218.9), lens: 18 }) },
   // 躲：东南边，他迎着炮往东纵（切进来时人在半空），炮从头顶过去，在他身后半空炸开
