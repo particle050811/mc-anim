@@ -224,11 +224,11 @@ const buildStressPlaza = (b: MechBuilder): void => {
     // 锅炉旁配压力表与立式暖灯笼
     b.model('工厂仪表亮', bc.x - 1, bc.y, 2);
     b.model('立灯笼', bc.x + 2, bc.y + 2, 3);
-    // 顶部铜管排汽弧
+    // 顶部实心铜蒸汽管排汽弧（避开仅两片端面的空壳 铜管Y）
     for (let dz = 2; dz <= 6; dz++) {
-      b.model('铜管Y', bc.x + 2, bc.y, dz);
+      b.model(dz === 2 || dz === 6 ? '铜管节' : '蒸汽哨管', bc.x + 2, bc.y, dz);
     }
-    b.model('铜管节', bc.x + 2, bc.y, 7);
+    b.model('蒸汽哨', bc.x + 2, bc.y, 7);
     if (bc.pipeAxis === 'y') {
       b.model('立灯笼', bc.x - 1, bc.y + 2, 3);
     }
@@ -506,8 +506,9 @@ const buildCentralStressClocktower = (b: MechBuilder): void => {
     const ox = sx < 0 ? cx - 7 : cx + 6;
     const oy = sy < 0 ? cy - 7 : cy + 6;
     for (let z = 21; z <= 27; z++) {
-      b.model('铜管Y', ox, py, z);
-      b.model('铜管Y', px, oy, z);
+      const pipePart = z === 21 || z === 24 || z === 27 ? '铜管节' : '蒸汽哨管';
+      b.model(pipePart, ox, py, z);
+      b.model(pipePart, px, oy, z);
     }
   }
   // 四面 4×5 高耸无缝 ornate 窗，透视塔芯竖直旋转主应力轴与多层大齿轮
@@ -966,7 +967,7 @@ const buildGraniteTerraceRoof = (b: MechBuilder, x0: number, y0: number, x1: num
   ] as readonly [number, number, '捆扎纸箱' | '纸箱' | '木桶'][]) {
     if (cy < y1 - 1) b.model(part, cx, cy, baseZ + 1);
   }
-  b.model('铜管Y', x1 - 2, y0 + 14, baseZ + 1);
+  b.model('蒸汽哨管', x1 - 2, y0 + 14, baseZ + 1);
   b.model('铜管节', x1 - 2, y0 + 14, baseZ + 2);
 };
 
@@ -990,7 +991,7 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
     if ((y >= 96 && y <= 104) || (y >= 149 && y <= 157)) continue;
     if ([114, 130, 146, 162, 185].some((wy) => Math.abs(y - wy) <= 2)) continue;
     b.set(12, y, 1, '安山机壳');
-    b.model('铜管Z', 11.75, y, 1);
+    b.model('铜管节', 11.75, y, 1);
     if (y % 12 === 0) b.model('黄铜机壳', 12, y, 1.5, { scale: 0.96 });
   }
 
@@ -1171,7 +1172,7 @@ const buildEastCanalAndAerialKinetics = (b: MechBuilder): void => {
   // 中段工坊西立面挂铜管、工厂仪表与外露暖灯（让 6-追进竖井 侧视极其丰富）
   for (let y = 110; y <= 144; y += 8) {
     for (let z = 3; z <= 10; z++) {
-      b.model('铜管Y', 19, y, z);
+      b.model(z === 3 || z === 7 ? '铜管节' : '蒸汽哨管', 19, y, z);
     }
     b.model('铜管节', 19, y, 11);
     b.model('工厂仪表亮', 19, y + 2, 8);
