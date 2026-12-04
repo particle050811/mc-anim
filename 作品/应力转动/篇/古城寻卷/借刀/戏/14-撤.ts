@@ -20,7 +20,7 @@ import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB4 } from './交接.ts';
-import * as b13 from './13-假死.ts';
+import * as b13 from './13-传送脱身.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { breachBreaks, DECK_FEET, EAST_DECK_WEST_EDGE, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, leapTakeoffs, parkour, SENSOR_HOP, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE, type ParkourTrack } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
@@ -32,14 +32,14 @@ const key = '7-撤';
 const f = (n: number) => n / 60;
 const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 
-// ---------- 接 7-假死 ----------
+// ---------- 接 7-传送脱身 ----------
 const FLOOR_Z = G4(0, -51, 0)[2];
 const ground = (p: V3): V3 => [p[0], p[1], FLOOR_Z];
 const w13 = b13.wardenAt(b13.endA);
 const W = ground(w13.p);
 const hp13 = b13.huangPanAt(b13.endA).pose;
 const liu13 = b13.liuAt(b13.endA).pose;
-// 7-假死 末尾两人的姿势贴过地（onGround 把 loc 往下挪了），跑起来从走道面上起
+// 7-传送脱身 末尾两人的姿势贴过地（onGround 把 loc 往下挪了），跑起来从走道面上起
 const DECK_Z = G4(0, DECK_FEET, 0)[2];
 const hpTop: V3 = [hp13.loc[0]!, hp13.loc[1]!, DECK_Z];
 const liuTop: V3 = [liu13.loc[0]!, liu13.loc[1]!, DECK_Z];
@@ -155,7 +155,7 @@ const turn = wardenTurn({ from: { p: W, entityYaw: w13.yaw }, lookAt: topMid, st
 const sniff = wardenSniff({ from: { p: W, entityYaw: topYaw }, startSec: sniffA });
 /** 吼着对准墙头上往东跑的两个人（吼那一下他们刚过交汇处） */
 const roar = wardenRoar({ from: { p: W, entityYaw: topYaw }, startSec: roarA, lookAt: lerpV(hpRun.at(roarA + 1.5), liuRun.at(roarA + 1.5), 0.5) as V3 });
-/** 24 米/秒：它在 7-假死 走到沟头上，比第二版离拱墙远 5 米多，22 米/秒撞上拱墙就晚了 0.14 秒、「破墙」那一镜它出墙以后只剩 0.2 秒 */
+/** 24 米/秒：它在 7-传送脱身 走到沟头上，比第二版离拱墙远 5 米多，22 米/秒撞上拱墙就晚了 0.14 秒、「破墙」那一镜它出墙以后只剩 0.2 秒 */
 const W_V = 24;
 const sprintOf = (shoulderAt?: number, bumpAt?: number) =>
   wardenSprint({ path: [W, bend1, bend2, archEast, fieldRun], startSec: wGoA, speed: W_V, accelSec: 0.3, windupSec: 0.06, ...(shoulderAt ? { shoulder: { from: shoulderAt - 0.2, to: shoulderAt + 0.4 } } : {}), ...(bumpAt ? { bumps: [{ sec: bumpAt, slow: 0.25, dur: 0.15 }] } : {}) });
@@ -358,7 +358,7 @@ const env: EnvDef[] = [
 ];
 
 // ---------- 镜头 ----------
-// 沟还冒着烟（剧本）：7-假死 那条沟里留到这一段的几缕细烟（故事秒的烟尘团，只在本段画就得本段自己挂上）
+// 沟还冒着烟（剧本）：7-传送脱身 那条沟里留到这一段的几缕细烟（故事秒的烟尘团，只在本段画就得本段自己挂上）
 // 「仰吼」那一镜它脸前补一盏冷光（复看丁：暗场里它的脸看不清、读不出在吼）：它胸口那种幽匿青，跟着吼的那几秒亮起来
 const roarLight = (t: number): FxLight[] => {
   const s0 = storyAt(key, screenTime(SHOT_ROAR, stops)), s1 = storyAt(key, screenTime(CHASE_A + 0.2, stops));
@@ -397,7 +397,7 @@ export const beat: Beat = {
   env,
   shots: [
     // 嗅：它西南边贴地往上看：它直起身子，头慢慢转向墙头，朝两个人那边嗅；墙头两个人在画面上方僵着
-    //   （它在 7-假死 走到沟头上，往南 2.4 格就是巷子南边那排房子的北墙，镜头贴着墙根）
+    //   （它在 7-传送脱身 走到沟头上，往南 2.4 格就是巷子南边那排房子的北墙，镜头贴着墙根）
     { name: '嗅', t0: 0, t1: grabA - 0.06, cam: dollyShot(0, grabA, { pos: add3(W, [-1.4, -2.4, 0.5]), tgt: lerpV(wHead, eyes, 0.42) as V3, lens: 18 }, { pos: add3(W, [-1.3, -2.3, 0.5]), tgt: lerpV(wHead, eyes, 0.5) as V3, lens: 19 }) },
     // 拽：两人西南 3.6 格、比走道面高 0.8 格（巷子上空）往东北看：两人的脸都冲着镜头（黄叛朝南偏西看沟，刘心忠朝西偏南），
     //   刘心忠一把揪住黄叛的左肩「走！」，往东一带（三看丁：「走」那一镜两人只占一成画高，拽读不出）

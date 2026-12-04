@@ -112,7 +112,7 @@ const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['po
       </group>
     );
   if (item === 'warp') return <HeldWarpStone sec={sec} left={left} />;
-  // 古卷（Quark 古卷，原版平面物品的拿法）带附魔光泽：原来 handItem 不画它，7-羊毛罩 拿出来、收进怀里手里是空的（看片丙复看 L-6）
+  // 古卷（Quark 古卷，原版平面物品的拿法）带附魔光泽：原来 handItem 不画它，7-趁乱取卷 拿出来、收进怀里手里是空的（看片丙复看 L-6）
   if (item === 'tome')
     return (
       <HeldItem t={DISPLAY.generated.thirdperson_righthand} left={left}>

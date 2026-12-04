@@ -27,7 +27,7 @@ import { dollyShot, orbitShot, trackShot } from '../动作/镜头.ts';
 import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB3 } from './交接.ts';
-import * as b11 from './11-羊毛罩.ts';
+import * as b11 from './11-趁乱取卷.ts';
 import { behindLand, BREACH_EAST_X, BREACH_WEST_X, BREACH_Z, clashLi, clashPoint, clashWarden, DECK_FEET, dodgeFlank, EAST_DECK_WEST_EDGE, breachBreaks, hpWatch, JUNCTION_APEX, JUNCTION_EAST, JUNCTION_WEST, liStand, liuWatch, parkour, SENSOR_HOP, slideStop, strideCycles, WALK_Z, WEST_DECK_EAST_EDGE } from './合-走位.ts';
 import { wardenHpAfter, wardenMaxHp } from './09-借刀.ts';
 import { wardenStateOf } from './监守者帧.ts';
@@ -37,7 +37,7 @@ import { dustColors, dustJet, type Puff } from '@库/特效/烟尘计划.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 
 const key = '7-交手';
-/** 开头多出来的 0.25 秒：甩炮以后先跟着炮飞一镜、再切他在羊毛罩里抬头（三轮问题单「结构（因果）」：原来 7-羊毛罩 段尾他先听见破空、抬头，炮到这一段才出膛） */
+/** 开头多出来的 0.25 秒：甩炮以后先跟着炮飞一镜、再切他在羊毛罩里抬头（三轮问题单「结构（因果）」：原来 7-趁乱取卷 段尾他先听见破空、抬头，炮到这一段才出膛） */
 const OPEN = 0.25;
 /** 它钻出拱墙西面那一下顿几帧（三看丁：「破墙」整镜 0.18 秒、暗，炸开读不出；原来 3 帧）：多顿的帧数段长跟着加，后面的动作秒不变 */
 const BREACH_HOLD = 9 / 60;
@@ -96,7 +96,7 @@ const ground = (p: V3): V3 => [p[0], p[1], FLOOR_Z];
 const W0 = handoffB3.warden;
 const hp0 = handoffB3.huangPan;
 const liu0 = handoffB3.liuXinzhong;
-/** 交接点落在 7-羊毛罩 码的羊毛里（他垫脚那块 [−953, −50, 229]，第二版就站在它顶上）就站到羊毛顶上；转组不垫了就照交接点 */
+/** 交接点落在 7-趁乱取卷 码的羊毛里（他垫脚那块 [−953, −50, 229]，第二版就站在它顶上）就站到羊毛顶上；转组不垫了就照交接点 */
 const liftOntoWool = (p: V3): V3 => {
   const [x, y, z] = toGame4([...p]);
   const cell = [Math.floor(x), Math.floor(y + 0.01), Math.floor(z)];
@@ -116,7 +116,7 @@ const mortarPath = flyHoming({ from: mortarFrom, dir: norm3(sub3(mortarAim, mort
 if (Math.abs(mortarPath.end.sec - T.mortarHit) > 0.012) throw new Error(`7-交手：追踪炮 ${mortarPath.end.sec.toFixed(3)} 秒打中，不是 T.mortarHit ${T.mortarHit}：改了速度、出手方向就重调 MORTAR_V`);
 const mortarBlast = pathBlast(mortarPath) ?? { at: mortarAt, sec: T.mortarHit, size: 3, seed: 1210, cause: 'hit' as const };
 const blastAt = mortarBlast.at;
-// 炸开的羊毛：7-羊毛罩 放下的整个罩（转组码的墙怎么摆都跟着走），从炸点往外崩，整块翻滚着飞出去（崩碎.ts 的 woolBreakPlans）。
+// 炸开的羊毛：7-趁乱取卷 放下的整个罩（转组码的墙怎么摆都跟着走），从炸点往外崩，整块翻滚着飞出去（崩碎.ts 的 woolBreakPlans）。
 //   三看丁：原来只拆离炸点 3.6 格以内的 13 块、照默认初速 22 一下就飞出画，罩后那面墙剩下一整块白板立着不动，看不出炸开。
 //   初速压到 10（往外）、散 4、往上抬 5，飞起来那几帧留在「炸罩」画里；尘三成（一成是一大团白，盖住炸开的火）。
 //   给 from（炸点）：整个罩同一刻碎（不给时离炸点近的那格 1.4/60 秒以后才碎，这之前 PlacedWool 已经不画、碎块还没出，罩整个空一帧）；
@@ -316,7 +316,7 @@ const BOOM_START = T.wTurnBack + TURN_BACK_SEC;
 export const BOOM_TARGET = add3(add3(liStand, scale3(flat(sub3(liStand, boomSpot)), 2.0)), [0, 0, 0.2]);
 export const wardenBoom = wardenSonicBoom({ from: { p: boomSpot, entityYaw: wTurnBack.end.entityYaw }, target: BOOM_TARGET, startSec: BOOM_START });
 const moveC = wardenChain([blastHit, roar, lunge, clawHold, wTurnBack, wardenBoom]);
-/** 这一段尾的监守者动作（7-假死 照段尾往后接着放：它的 0 秒 = 这里的 endA） */
+/** 这一段尾的监守者动作（7-传送脱身 照段尾往后接着放：它的 0 秒 = 这里的 endA） */
 export const wardenTail = moveC;
 // 扑空砸地那一下顿 4 帧：他正好蹿过它身侧，两个人一起定在擦身而过的那一刻
 const stops: HitStop[] = [
@@ -383,8 +383,8 @@ export const wardenAt = (a: number): WardenState => {
 
 // ---------- 李樱的姿势 ----------
 const yawJump = yawFromTo(L0, LAND1);
-// 段头照 7-羊毛罩 末帧接（停在长出一口气、脸松下来：站松、头低 5°、朝北对着箱子），「跟炮」那一镜他不在画里也不动，
-//   「抬头」切进来还是那个样子（机位和 7-羊毛罩 末一镜差不多），听见破空声才猛地抬头、往炮来的东边一扭身
+// 段头照 7-趁乱取卷 末帧接（停在长出一口气、脸松下来：站松、头低 5°、朝北对着箱子），「跟炮」那一镜他不在画里也不动，
+//   「抬头」切进来还是那个样子（机位和 7-趁乱取卷 末一镜差不多），听见破空声才猛地抬头、往炮来的东边一扭身
 const li11 = b11.liYingAt(b11.endA - f(1)).pose;
 const { loc: _l11, yaw: yaw11 = yawJump, ground: _g11, ...li11Joints } = li11;
 /** 「抬头」那一镜：LOOK_SHOT 切进来，LOOK_UP 起抬头（0.12 秒抬到看着东边上空），T.liCrouch 起往下蹲 */
@@ -433,7 +433,7 @@ const flipKeys: PoseKey[] = [
   { t: T.land2, pose: { ...poses.heroLand, armR: 70, armRYaw: 60, armRRoll: -10, elbowR: 6, twist: 30 }, ease: 'in' },
   { t: T.land2 + 0.25, pose: guardLow, ease: 'out' },
 ];
-/** 站着扣住刀柄（7-假死 他按传送石时也这么站）：身子微压、右手在收刀「咔」那一刻握刀柄的那一点（身前 0.44、正中、高 1.16） */
+/** 站着扣住刀柄（7-传送脱身 他按传送石时也这么站）：身子微压、右手在收刀「咔」那一刻握刀柄的那一点（身前 0.44、正中、高 1.16） */
 export const HILT_GRIP: Pose = { pitch: -8, headPitch: 12, armR: 30, armRRoll: 68, armRYaw: 15, elbowR: 68, twist: 16, legR: 14, kneeR: 20, legL: -12, kneeL: 16 };
 /** 段尾左手背到身后：手在后腰正中（脚底往后 0.22、高 0.94，拿 着地.ts 的 pointAt 逐个角度试出来的），下一段攥着传送石按 */
 export const HAND_BEHIND: Pose = { armL: -50, armLRoll: 30, elbowL: 30, armLYaw: 10 };
@@ -815,7 +815,7 @@ export const beat: Beat = {
     { name: '墙头', t0: 0, t1: T.release + 0.01, cam: dollyShot(0, T.release, { pos: G4(-861.6, -42.1, 215.3), tgt: G4(-871.09, -42.6, 209.89), lens: 26 }, { pos: G4(-861.75, -42.1, 215.35), tgt: G4(-872.03, -42.4, 209.62), lens: 26 }) },
     // 跟炮：机位贴在炮后头偏南、高一格跟着飞（三轮问题单：机位跟着武器走）：炮一出膛从它头顶擦过去（它在机位正下方、不在画里），炮拖着绿光往西扎过一片房顶
     { name: '跟炮', t0: T.release + 0.01, t1: LOOK_SHOT, cam: shellCam },
-    // 抬头：羊毛罩里，他脸前偏下、往上看：他站松了，头顶一声破空，猛地抬头看东边上空，往下一蹲（转组把 7-羊毛罩 段尾的抬头挪到这里，因果才对）
+    // 抬头：羊毛罩里，他脸前偏下、往上看：他站松了，头顶一声破空，猛地抬头看东边上空，往下一蹲（转组把 7-趁乱取卷 段尾的抬头挪到这里，因果才对）
     //   画右边那一条是罩的西墙（他在罩里）：机位绕他的头往西转 30° 墙出画，可脸也转没了、看不出抬头，留着墙
     //   三看丁：头仰到底时机位在他下巴底下，只见下巴和鼻底：收尾那头机位抬 0.3 格，看得到眼睛
     { name: '抬头', t0: LOOK_SHOT, t1: LOOK_SHOT_END, cam: dollyShot(LOOK_SHOT, LOOK_SHOT_END, { pos: G4(-952.85, -49.05, 228.35), tgt: G4(-952.5, -48.25, 229.45), lens: 24 }, { pos: G4(-952.9, -48.8, 228.3), tgt: G4(-952.5, -48.15, 229.45), lens: 25 }) },

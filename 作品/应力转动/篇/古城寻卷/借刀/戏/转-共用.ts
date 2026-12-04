@@ -1,4 +1,4 @@
-// 转组（7-监守者钻出、7-借刀、7-碎盾、7-羊毛罩）共用的站位和小工具：交接点（交接.ts）换成本组的名字、过几个点的疾跑和按速度积步频的跑步姿势、
+// 转组（7-监守者钻出、7-借刀、7-碎盾、7-趁乱取卷）共用的站位和小工具：交接点（交接.ts）换成本组的名字、过几个点的疾跑和按速度积步频的跑步姿势、
 // 人的身子最低点（不插地）、监守者动作帧换成戏里的状态、钉在它身上的箭。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, rad } from '@engine/core/数学.ts';
@@ -23,7 +23,7 @@ export const startB2 = {
   warden: handoffB2.wardenEmerge,
   emergeStory: handoffB2.fourthShriekStory + 4.5,
 };
-/** 7-羊毛罩 段尾（handoffB3）：两人在北墙顶南沿（7-碎盾 段尾就崩上去了）、监守者在墙下、李樱在 #240 箱子南边 */
+/** 7-趁乱取卷 段尾（handoffB3）：两人在北墙顶南沿（7-碎盾 段尾就崩上去了）、监守者在墙下、李樱在 #240 箱子南边 */
 export const endB3 = {
   hp: handoffB3.huangPan,
   liu: handoffB3.liuXinzhong,

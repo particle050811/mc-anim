@@ -1,4 +1,4 @@
-// 7-羊毛罩（转 4，第三版）：李樱从北边那道缺口（x −949，z 221～226）冲下来，翻过 #240 那间没顶小屋的东北角，落地前脚下甩一块羊毛（踩羊毛落地不出振动）。
+// 7-趁乱取卷（转 4，第三版）：李樱从北边那道缺口（x −949，z 221～226）冲下来，翻过 #240 那间没顶小屋的东北角，落地前脚下甩一块羊毛（踩羊毛落地不出振动）。
 //   站在羊毛上两手连放，在箱子和西墙里那几只感测体中间码一面 5×4 的羊毛墙（x −955，z 228～232，y −50～−47）。这面墙照第二版逐格量过的挡法：
 //   原版 VibrationSystem.isOccluded 两头取方块中心、六个偏移的射线全穿过羊毛才算挡住，箱子到西墙三只感测体 (−956, −47, 229)、(−956, −47, 230)、(−956, −48, 231)
 //   和墙外 (−957, −50, 233) 那一只都挡住了（放羊毛本身不出振动）。墙码好他才从羊毛上下来（这时候脚步声也传不过去），蹲到箱子前开箱：古卷 · 保护，
@@ -20,7 +20,7 @@ import * as b10 from './10-碎盾.ts';
 import { endB3, gaitTable, kneelSafe, runningPose, runSample, sprint, wardenFrameState } from './转-共用.ts';
 import type { Beat, BlockPos, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
-const key = '7-羊毛罩';
+const key = '7-趁乱取卷';
 // 6 → 6.3 秒：说明框的字多停 0.5 秒（第二行原来只露 0.23 秒），拿出来、收进怀里各往后挪，段尾不抬头（看片丙复看 M-6、结构）
 const SEC = 6.3;
 const { chest, chestId } = spots.tomeChest;

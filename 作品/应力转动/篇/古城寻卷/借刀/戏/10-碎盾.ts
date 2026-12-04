@@ -107,7 +107,7 @@ const charge = wardenSprint({ ...sprintOpts, lookAt: shieldAtP, shoulder: { from
 const punch = wardenPunch({ from: { p: P1, entityYaw: charge.end.entityYaw }, target: shieldAtP, startSec: charge.t1 - 0.03 });
 const strikeEv = evOf(punch, 'strike');
 // 打完往后一跳（朝向不变）落到墙沿东南、第四声感测体 (−868, −51, 218) 东北 1.4 格，在这转身对着墙沿上的黄叛蓄音爆（再近，转身、蓄力时甩开的左臂扫进感测体）。
-// 出手冲一步，站在交接点 handoffB3 东边 1.4 格，7-羊毛罩 里走过去。不从交接点正南打：那样转身前它面朝西南站在感测体北边，左臂扫进感测体；
+// 出手冲一步，站在交接点 handoffB3 东边 1.4 格，7-趁乱取卷 里走过去。不从交接点正南打：那样转身前它面朝西南站在感测体北边，左臂扫进感测体；
 // 从西南、正南更远处打，沟会挖过交接点。一跳从第二版 6-拆恼鬼 炸的坑（x −871～−867、z 219～223）东边掠过
 const P2 = G4(-865.8, -51, 217.2);
 // 跳完站定的地方比给的落点偏一点（落地缓冲那一步）：先按 P2 跳一次量出偏多少，落点反着挪回去
@@ -408,7 +408,7 @@ const shieldAt = (a: number): ShieldState | undefined => {
   return { at: shieldAtP, dir: shieldDir, sec: a - t.shieldUp, fade: smoothstep01(win(a, t.shieldUp, t.shieldUp + 0.1)) };
 };
 
-// ---------- 李樱：一直站在羊毛上看；它一拳把刘心忠打飞以后，他从羊毛上跳走，一块羊毛一块羊毛往西（接 7-羊毛罩） ----------
+// ---------- 李樱：一直站在羊毛上看；它一拳把刘心忠打飞以后，他从羊毛上跳走，一块羊毛一块羊毛往西（接 7-趁乱取卷） ----------
 const LW1: BlockPos = [-883, -51, 216];
 const LW2: BlockPos = [-895, -51, 218];
 const F1 = G4(-882.5, -50, 216.5);
