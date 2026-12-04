@@ -272,11 +272,14 @@ const aheadWaist = (ahead: number): V3 => add3(add3(li, scale3(back, -ahead)), [
 const SHOT_DEAD = fireA + 3.1;
 /** 「……死了？」说完留 0.4 秒的字幕收完再切（复看丁：原来字幕拖进「盯」两帧；字幕从开口前 0.15 秒到说完后 0.4 秒，pipeline/合成/字幕.ts） */
 const SHOT_STARE = deadA + 1.0;
-// 开头几镜（蓄音爆、按传送石都在 7-交手 段尾起了头，这一段 1 秒就传走）：对 → 蓄 → 背后 → 墙头 → 传
+// 开头几镜（蓄音爆、按传送石都在 7-交手 段尾起了头，这一段 1 秒就传走）：对 → 蓄 → 背后 → 墙头 → 传。
+//   三看丁：墙头那镜 10 帧只够看到两个人影（后面「……死了？」靠它垫：墙上两个人一直在看）：拉到 17 帧，从背后挪 4 帧、传前头挪 3 帧
+//   （传不能再晚：0.997 秒传走，传那一镜要拍到紫光一闪）
 const SHOT_CHARGE = 0.25;
 const SHOT_BEHIND = 0.47;
-const SHOT_WALL = 0.72;
-const SHOT_WARP = 0.9;
+const SHOT_WALL = 0.66;
+const SHOT_WARP = 0.94;
+if (SHOT_WARP > warpA - 0.05) throw new Error('7-假死：「传」切进来要在传走前 3 帧以上');
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -296,8 +299,9 @@ export const beat: Beat = {
   fx,
   shots: [
     // 对：它左肩后头（东南）、高过它头顶，越过它的肩看他：它已经在蓄（胸口亮起来），他刚刹住、喘着，右手扣着刀柄，左手背在身后按着传送石
-    //   （复看丁：原来机位贴着它的头，前景右下一大块亮黄的触角；抬高、往外挪，触角落到画外）
-    { name: '对', t0: 0, t1: SHOT_CHARGE, cam: dollyShot(0, SHOT_CHARGE, { pos: add3(W, [2.1, -2.5, 3.6]), tgt: up(li, 1.8), lens: 28 }, { pos: add3(W, [2.0, -2.4, 3.55]), tgt: up(li, 1.78), lens: 29 }) },
+    //   （复看丁：原来机位贴着它的头，前景右下一大块亮黄的触角；抬高、往外挪，触角落到画外）。
+    //   三看丁：画左边沿一块白牙（幽匿催发体 −925,−49,225，离镜头 7 格）比他还亮：看点往画右（北）挪 1.3 格，他在画面四成处，催发体出画（机位往东挪反而把它挪进画里）
+    { name: '对', t0: 0, t1: SHOT_CHARGE, cam: dollyShot(0, SHOT_CHARGE, { pos: add3(W, [2.1, -2.5, 3.6]), tgt: add3(up(li, 1.8), [0.36, 1.25, 0]), lens: 28 }, { pos: add3(W, [2.0, -2.4, 3.55]), tgt: add3(up(li, 1.78), [0.36, 1.25, 0]), lens: 29 }) },
     // 蓄：它正前方偏南、比它腰高一点：胸口越来越亮，地上的碎渣往它身上飘（复看丁：原来离它 5.3 格、高 0.8 格，收进来的亮线从镜头跟前扫过、
     //   画面下三分之一过曝：挪到 6.5 格、高 2.4 格，收的范围再缩到 0.45 倍）
     { name: '蓄', t0: SHOT_CHARGE, t1: SHOT_BEHIND, cam: dollyShot(SHOT_CHARGE, SHOT_BEHIND, { pos: add3(wPress, [-5.66, -3.2, 2.4]), tgt: wChest, lens: 27 }, { pos: add3(wPress, [-5.4, -3.35, 2.4]), tgt: up(wPress, 1.75), lens: 28 }) },
@@ -321,7 +325,7 @@ export const beat: Beat = {
       const hp = hpMove.at(a);
       return { pos: add3(hp, [-0.9, -2.6, 0.75]), tgt: up(hp, 1.1), lens: 22 };
     } },
-    // 盯：刘心忠斜前方：盯着那条沟，不出声，杖慢慢放下来
-    { name: '盯', t0: SHOT_STARE, t1: 99, cam: dollyShot(SHOT_STARE, endA, { pos: add3(liuWatch, [1.1, -2.5, 0.9]), tgt: up(liuWatch, 1.5), lens: 22 }, { pos: add3(liuWatch, [1.05, -2.35, 0.92]), tgt: up(liuWatch, 1.52), lens: 23 }) },
+    // 盯：刘心忠斜前方：盯着那条沟，不出声，杖慢慢放下来（三看丁：原来机位在他脸朝向外 70°，只见紫兜帽的侧后：绕他往脸那边转 35°，拍到侧脸和眼睛）
+    { name: '盯', t0: SHOT_STARE, t1: 99, cam: dollyShot(SHOT_STARE, endA, { pos: add3(liuWatch, [-0.71, -2.64, 0.9]), tgt: up(liuWatch, 1.5), lens: 22 }, { pos: add3(liuWatch, [-0.49, -2.53, 0.92]), tgt: up(liuWatch, 1.52), lens: 23 }) },
   ],
 };
