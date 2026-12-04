@@ -342,17 +342,15 @@ export const vibState = vib.state;
 }
 
 // ---------- 镜头 ----------
-// 他看见：他眼睛的高度，顺着他看过去的方向往前挪到离那一点三格半（再推近半格）、往南偏半格，往下看，30mm：刘心忠的脚、脚边那只感测体和旁边的尖啸体
-//   （复看乙 S1：6-迫击炮 段尾他往这边一瞟，这里接他看见的；原来这 0.36 秒是他站在旧羊毛上干等。
-//   贴着视线放低了尖啸体挡在跟前；正顺着视线，尖啸体压在感测体前面，往南偏半格感测体才从它右边露出来）
-const POV_EYE = up(LI_START, 1.5);
-const POV_AT = up(lerpV(SENSOR_TOP, LIU0, 0.45) as V3, 0.3);
-const povFrom = (d: number): V3 => {
-  const h = flat(sub3(POV_EYE, POV_AT));
-  return [POV_AT[0] + h[0] * d, POV_AT[1] + h[1] * d - 1.0, POV_EYE[2] - 0.6];
-};
+// 他看见：接 6-迫击炮 段尾他往右下那一瞟，看的是刘心忠脚边那只感测体（复看乙 S1：原来这 0.36 秒是他站在旧羊毛上干等）。
+//   西南边抬高往下看五十几度、退远拿 60mm 收紧：感测体占画宽三成多在正中，尖啸体在左下角、刘心忠的脚在右上角
+//   （三看乙 Z1：原来顺着他视线平着看，感测体后头两格那块白羊毛 [-866, -51, 217] 正压在画中间、感测体缩在左下角；
+//   那块羊毛从西、西南平着看怎么都叠在感测体后头，西北看又近又大，只有抬高收紧把它推出画顶，只剩上沿一条）
+const POV_AT = g(-867.6, -50.7, 218.55);
+const POV_FROM0 = g(-870.6, -45.15, 220.73);
+const POV_FROM1 = g(-870.4, -45.4, 220.58);
 const shots: ShotDef[] = [
-  { name: '他看见', t0: -1, t1: HOP_IN.t0, cam: dollyShot(0, HOP_IN.t0, { pos: povFrom(2.9), tgt: POV_AT, lens: 30 }, { pos: povFrom(2.5), tgt: POV_AT, lens: 30 }) },
+  { name: '他看见', t0: -1, t1: HOP_IN.t0, cam: dollyShot(0, HOP_IN.t0, { pos: POV_FROM0, tgt: POV_AT, lens: 60 }, { pos: POV_FROM1, tgt: POV_AT, lens: 60 }) },
   // 定：门洞前东南边，冷却一过他从画左纵进来落在门洞前那块上，手按刀柄站定、压低，眼睛盯着垛柱顶（推近）
   { name: '定', t0: HOP_IN.t0, t1: 1.12, cam: (a) => {
     const k = smoothstep01(win(a, HOP_IN.t1, 1.12));
