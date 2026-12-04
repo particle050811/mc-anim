@@ -11,17 +11,19 @@ import { wardenSprint } from '@库/生物/监守者疾冲.ts';
 import { wardenLeap, wardenListen, wardenPunch, wardenSonicBoom, wardenStagger, wardenTurn } from '@库/生物/监守者招式.ts';
 import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
 import { homingVolley, pathBlast } from '@库/特效/追踪弹道.ts';
+import { dustColors, dustJet } from '@库/特效/烟尘计划.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { mixPose } from '../../古城戏台/古城戏.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
 import { dollyShot } from '../动作/镜头.ts';
+import { storyAt } from '../时钟.ts';
 import { full, lobCast, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
 import { bowTip } from './风矢.ts';
 import { bodyPinAt, clearFloor, endB3, flat, forwardOf, gaitTable, kneelSafe, pinToBody, rightOf, runningPose, runSample, runSteps, settle, sprint, tremble, wardenFrameState, wardenStepsEnv, type BodyPin } from './转-共用.ts';
-import { actionTime, type ArrowState, type Beat, type BlockPos, type BoomDef, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ShieldState, type WardenState } from './类型.ts';
+import { actionTime, screenTime, type ArrowState, type Beat, type BlockPos, type BoomDef, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type WardenState } from './类型.ts';
 
 const key = '7-碎盾';
 export const SEC = 11;
@@ -151,14 +153,29 @@ const t = {
   liuPillar2: kbTimeAt(15.5), // 柱子 (−880, 236) 根上
   liuStop: tBase.shatter + KB_SEC,
 };
-// 打击停顿按档（打击.ts：轻 3、中 6、重 10、终结 16 帧）：跳砸重、撞墙中、一拳碎盾是全场的终结那一下、撞柱子中、脚下那一炮中、音爆出手重
+// ---------- 音爆 ----------
+// 胸口跟着蓄力往后仰、出手往前顶（wardenSonicBoom 的 chestAt）；打到北边那栋楼的南墙（z ≈ 198.5），沟由 音爆.ts 自带（沿地一条、打到点一条）
+// 管子贴着墙沿（他刚才脚下）轰过去：两人已经被刘心忠那一炮崩起来，管子从他们脚底下过去，打进墙北那栋楼南墙的上半截、轰出一个口子。
+// 原来照他胸口那么高打，往上斜 30°，过了那栋楼的楼顶还高 5 格，打到点在半空、什么也没碎（看片丙复看 S-B）
+const boomAim = add3(HL, [0, 0, 0.1]);
+const boomOrigin = boom.chestAt(t.fire);
+const boomDir = norm3(sub3(boomAim, boomOrigin));
+const boomTarget = add3(boomOrigin, scale3(boomDir, (boomOrigin[1] - (240 - 198.5)) / -boomDir[1]));
+const booms: BoomDef[] = [{ t: t.boom, fire: t.fire, origin: boomOrigin, target: boomTarget, seed: 807 }];
+// 出手停 7 帧（管子在停的这几帧里飞过去八成），停完切到打到点近景（轰开，头两帧管子从画右扎过来）；管子扎进楼那一刻再停 6 帧，灯、碎块、尘在定住的画面里炸开。
+// 原来出手停 10 帧、管子在停顿里就打到了，切到近景时打到那一下已经过去，没有停顿（看片丙三看 中1）。管子飞多久按波前 120 格/秒（音爆过程计划的默认）
+const FIRE_HOLD = 7 / 60;
+const BOOM_HIT = t.fire + dist3(boomOrigin, boomTarget) / 120 - FIRE_HOLD;
+
+// 打击停顿按档（打击.ts：轻 3、中 6、重 10、终结 16 帧）：跳砸重、撞墙中、一拳碎盾是全场的终结那一下、撞柱子中、脚下那一炮中、音爆出手 7 帧 + 打到 6 帧
 const stops: HitStop[] = [
   { t: t.slam, hold: 10 / 60 },
   { t: t.ruin, hold: 6 / 60 },
   { t: t.punch, hold: 16 / 60 },
   { t: t.liuPillar, hold: 6 / 60 },
   { t: t.blast, hold: 6 / 60 },
-  { t: t.fire, hold: 10 / 60 },
+  { t: t.fire, hold: FIRE_HOLD },
+  { t: BOOM_HIT, hold: 6 / 60 },
 ];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 // 跳扑、疾冲、肩撞、跑到墙根的环境交互（类型.ts 的 EnvDef）：蹬地、重落地、砸地（坑在拳头前面，后沿到不了它脚下）、每一步压个浅坑、撞墙
@@ -423,16 +440,6 @@ export const liYingAt = (a: number): LiYingState => {
   return { pose: liLand(p, yawFromTo(F1, F2)), blade: sheathed, afterimage: true };
 };
 
-// ---------- 音爆 ----------
-// 胸口跟着蓄力往后仰、出手往前顶（wardenSonicBoom 的 chestAt）；打到北边那栋楼的南墙（z ≈ 198.5），沟由 音爆.ts 自带（沿地一条、打到点一条）
-// 管子贴着墙沿（他刚才脚下）轰过去：两人已经被刘心忠那一炮崩起来，管子从他们脚底下过去，打进墙北那栋楼南墙的上半截、轰出一个口子。
-// 原来照他胸口那么高打，往上斜 30°，过了那栋楼的楼顶还高 5 格，打到点在半空、什么也没碎（看片丙复看 S-B）
-const boomAim = add3(HL, [0, 0, 0.1]);
-const boomOrigin = boom.chestAt(t.fire);
-const boomDir = norm3(sub3(boomAim, boomOrigin));
-const boomTarget = add3(boomOrigin, scale3(boomDir, (boomOrigin[1] - (240 - 198.5)) / -boomDir[1]));
-const booms: BoomDef[] = [{ t: t.boom, fire: t.fire, origin: boomOrigin, target: boomTarget, seed: 807 }];
-
 // ---------- 打中、碎方块 ----------
 // 冲：匀速那一段（全速以后到急刹）给 chargeBreaks：身子连两臂一个胶囊（两臂甩开到身子中线 1.2，断墙最高那截离冲的线 1.1）、
 // 贴地再宽的一个（断墙脚、它跟前的催发体离冲的线 1.1，胶囊边按格抖 ±0.5，放到 1.9 才碎得稳）。撞上那一下的烟尘、裂纹、震屏在 env 的 wall
@@ -478,7 +485,22 @@ const breaks: BreakDef[] = [
   { ...chargeBreaks(kbRoute(8.0, KB_LAND, 0.5, 1.6), { seed: 1003, maxDebris: 8 }), chips: 10, fling: { push: 7, spread: 2.5 }, shatter: 20, particles: 80 },
   // 头朝前趴着滑，头在脚前 1.2 米；胶囊放大，边缘按格抖也碎得到柱子 −49 那格。碎块往两边散得慢一点：滑出那一镜离这条线不到 2 米，原来大碎块贴着镜头飞（看片丙 M6）
   { ...chargeBreaks(kbRoute(KB_LAND, 16.3, 0.8, 2.4), { seed: 1013, maxDebris: 18, leadSec: 0.08 }), chips: 10, fling: { spread: 2.5 }, shatter: 20, particles: 40 },
+  // 音爆打到那一下墙上轰开一圈：打到点往回半格一个球，碎块往外、往两边翻（原来只有顺着线那条锥碎了十四格、几十块碎块，看片丙三看 中1）
+  { t: BOOM_HIT, kind: 'sphere', center: add3(boomTarget, scale3(boomDir, -0.5)), radius: 2.4, seed: 1015, maxDebris: 240, chips: 700, fling: { push: 10, spread: 9, lift: 5 }, shatter: 14, particles: 800, dust: 0 },
 ];
+// 音爆打到那一下照亮楼和地：青白一盏，照 20 格，一闪（0.08 秒褪）再留一截余光（0.4 秒褪）；音爆自带的那盏 0.04 秒就褪，还放在打到点上、在墙里头，朝外的墙面背着它照不亮。
+// 灯放在打到点往回 1.4 格的墙面外头；余光再亮，打到点那团尘就是一团白。尘顺着墙往两边推成两道（原来只有一团往上冒的灰烟）。都在故事秒上，打到那 6 帧停顿里照走（看片丙三看 中1）
+const BOOM_HIT_STORY = storyAt(key, screenTime(BOOM_HIT, stops));
+const boomLightAt = add3(boomTarget, scale3(boomDir, -1.4));
+const boomSideDir = norm3([boomDir[1], -boomDir[0], 0]);
+const boomDust = [-1, 1].flatMap((side, i) =>
+  dustJet({ sec: BOOM_HIT_STORY + 0.04, at: add3(boomTarget, scale3(boomDir, -0.6)), dir: add3(scale3(boomSideDir, side), [0, 0, 0.05]), speed: 14, count: 10, cone: 0.3, size: 0.75, life: 1.8, alpha: 0.4, color: dustColors.deepslate, floor: G4(0, -51, 0)[2], seed: 1016 + i, spreadSec: 0.12 }),
+);
+const boomHitFx = (s: number): ScreenFx => {
+  const u = Math.max(0, s - BOOM_HIT_STORY);
+  const i = s < BOOM_HIT_STORY - 1 / 120 ? 0 : 140 * Math.exp(-u / 0.08) + 40 * Math.exp(-u / 0.4);
+  return { lights: i > 1 ? [{ at: boomLightAt, color: '#bff3ff', intensity: i, distance: 20, decay: 2 }] : [], puffs: boomDust };
+};
 
 // 两个追兵疾跑的落脚（配深板岩砖脚步、踢土；李樱轻功，落在羊毛上没声）
 env.push(...runSteps(hpRun1S, hpDash.t0, hpDash.t1, 2101), ...runSteps(hpRun2S, hpRun2.t0, hpRun2.t1, 2102), ...runSteps(liuRunS, liuRun.t0, liuRun.t1, 2103), ...runSteps(liuRun2S, liuRun2.t0, liuRun2.t1, 2104));
@@ -523,7 +545,7 @@ const boomSide: V3 = [toHpFromW[1], -toHpFromW[0], 0]; // 音爆线的东侧
 const BOOM_CLOSE = 7.7;
 // 冷箭 → 蓄爆：它在冷箭那一镜里转过身来，蓄爆只留 0.3 秒（胸口亮起来、碎渣往身上吸；它在这一镜只占画高三成，后面「蓄力」近景接着拍，看片丙复看 L-8）
 const XU_CUT = t.rocket - 0.05 - 0.3;
-const HIT_CUT = t.fire + 0.03; // 轰（出手停的那 10 帧里管子飞过去、打进楼）→ 轰开：停完就切到打到点
+const HIT_CUT = t.fire + 1e-3; // 轰（出手停的那 7 帧里管子飞过去八成）→ 轰开：停完就切到打到点，管子再飞两帧扎进楼
 const WALL_CUT = HIT_CUT + 0.5;
 // 蓄力近景机位：它面朝黄叛那条线往前 d 米、往西让 1.3 米，离地 h 米（它跟前是墙缺口里一两格高的台子，再低就钻进 (−868, 213～214) 那几格）
 const boomCloseCam = (d: number, h: number): V3 => add3(add3(P2, add3(scale3(toHpFromW, d), scale3(boomSide, -1.3))), [0, 0, h]);
@@ -547,6 +569,7 @@ export const beat: Beat = {
   hits,
   breaks,
   booms,
+  fx: boomHitFx,
   env,
   wool: [
     { t: jump1.t1 - 0.12, cell: LW1 },
@@ -615,12 +638,14 @@ export const beat: Beat = {
       const k = smoothstep01(win(a, t.blast, t.fire));
       return { pos: G4(-870.6, -50.0, 219.6), tgt: add3(lerpV(boom.chestAt(a), up(HL, 1.2), 0.5) as V3, [0, 0, 1.0 * k]), lens: 18 };
     } },
-    // 轰：出手停顿那 10 帧（它定着、管子照飞、打进楼），停完就切。音爆线西边 11 米、离地 8 米（西边那片残墙上头）往东看：冲击管从画右下它那边斜着横穿到画左上，
+    // 轰：出手停顿那 7 帧（它定着、管子照飞），停完就切。音爆线西边 11 米、离地 8 米（西边那片残墙上头）往东看：冲击管从画右下它那边斜着横穿到画左上，
     // 两人被崩到画右上。原来机位在东南高处顺着管子往里看，管子只是右上角钻进黑天的一小串（看片丙 S4）；再往北 2 米，北边那截残墙就是画左一大块
-    { name: '轰', t0: t.fire, t1: HIT_CUT, cam: dollyShot(t.fire, HIT_CUT, { pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }, { pos: G4(-878.9, -42.5, 214.4), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
-    // 轰开：打到点近景，墙北空地上头（北墙北沿、离地 7 米）往西北推近：管子钻进那栋楼南墙的上半截、一圈圈环和火星炸开，墙顶轰出一个豁口、碎块往外翻，
-    // 地上那条沟从画下一路进楼。原来轰那一镜打到的那头在画外、最后 0.15 秒几乎不动（看片丙复看 S-B）
-    { name: '轰开', t0: HIT_CUT, t1: WALL_CUT, cam: dollyShot(HIT_CUT, WALL_CUT, { pos: G4(-866.6, -43.6, 206.0), tgt: G4(-871.6, -47.2, 199.4), lens: 22 }, { pos: G4(-867.3, -44.1, 204.9), tgt: G4(-871.7, -47.3, 199.4), lens: 24 }) },
+    { name: '轰', t0: t.fire, t1: HIT_CUT, cam: () => ({ pos: G4(-879.0, -42.5, 214.5), tgt: lerpV(boomOrigin, boomTarget, 0.45) as V3, lens: 18 }) },
+    // 轰开：打到点近景，北墙顶上头（离地 7 米）往北推近：管子从画右扎进那栋楼南墙的上半截、停 6 帧，一圈圈环和火星炸开、墙上轰开一圈、碎块往外翻，
+    // 地上那条沟从画下一路进楼。原来轰那一镜打到的那头在画外、最后 0.15 秒几乎不动（看片丙复看 S-B）。
+    // 机位在音爆线西边 2.5～2.8 米，和冷箭到轰那几镜同一边：原来在线东边，管子从画左下往画右上飞，和轰那一镜反着，读成又来了一道（看片丙三看 中2）。
+    // 再往南 1.7 米就在北墙顶正上头，(−870, −45, 207) 那格离镜头不到 2 米，是画右下一大块糊的砖
+    { name: '轰开', t0: HIT_CUT, t1: WALL_CUT, cam: dollyShot(HIT_CUT, WALL_CUT, { pos: G4(-872.44, -43.6, 206.0), tgt: G4(-871.6, -47.2, 199.4), lens: 22 }, { pos: G4(-872.48, -44.1, 204.9), tgt: G4(-871.7, -47.3, 199.4), lens: 24 }) },
     // 墙顶：它身后南边 5 米贴地往北仰看：它在画左下歪着头听，面前是自己轰出来的沟，两人落在墙沿上蹲稳（原来轰那一镜后 0.85 秒几乎不动，看片丙 S4）
     { name: '墙顶', t0: WALL_CUT, t1: 99, cam: dollyShot(WALL_CUT, endA, { pos: G4(-864.5, -49.8, 222.0), tgt: G4(-864.5, -46.2, 215.0), lens: 20 }, { pos: G4(-864.4, -49.8, 221.6), tgt: G4(-864.5, -46.2, 215.0), lens: 20 }) },
   ],
