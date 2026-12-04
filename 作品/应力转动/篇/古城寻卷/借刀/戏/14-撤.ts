@@ -64,50 +64,55 @@ const sniffA = 0.0;
 const turnA = 0.68; // 扑空狠嗅完毕，猛转正东锁回东边逃跑的追兵
 const roarA = 0.98; // 从原版第 0.48s 切入，使后仰→震天怒吼高潮精准落在镜 2 (1.25–2.05s)
 const ROAR_FROM = 0.48;
-const grabA = 2.15; // 刘心忠跨半步一把揪住黄叛右肩（声音.ts 揪肩衣料响同步）
-const goA = 2.25; // 精准复用原配音 7-刘心忠-走（「走！」）
-const hpRunA = 2.66; // 两人拧身朝东起冲跃过眼前 9 米东豁口
-const liuRunA = 2.74;
-const wGoA = 3.22; // 监守者 24 m/s 压肩东追，于镜 5 (4.15–5.15s) 贯墙级撞穿拱墙杀出东面！
+const grabA = 2.08; // 刘心忠跨半步一把揪住黄叛肩头（声音.ts 揪肩衣料响同步）
+const goA = 2.18; // 精准复用原配音 7-刘心忠-走（「走！」），字幕 2.04–2.91s 严格收在镜 4 切镜 2.93s 之前
+const hpRunA = 2.74; // 两人拧身朝东起冲跃过眼前 9 米东豁口
+const liuRunA = 2.82;
+const wGoA = 3.22; // 监守者 24 m/s 压肩东追，于镜 5 (4.00–5.15s) 贯墙级撞穿拱墙杀出东面！
 const cutA = 5.15; // 切至城心东院竖井底
 const castA = cutA + 0.14;
 const blastA = cutA + 0.36; // 5.51s 井底爆坑级迫击炮以 115 m/s 初速轰飞二人升井（顿 4 帧）
 
 const stops: HitStop[] = [{ t: blastA, hold: f(4) }];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
-/** 段尾精准定格在原版井底仰吼巅峰 ROAR_END = 1.38s（肋骨全张、仰脸冲镜头、尚未往前弓） */
-const ROAR_END = 1.38;
-const wRoarA = endA - ROAR_END; // 5.7533s
-const wInA = wRoarA - 0.16; // 5.5933s 从北走廊狂冲进井底急刹
+/** 段尾精准定格在原版井底仰吼双臂 V 字大开巅峰 ROAR_END = 0.98s（全脸、触须与张开肋骨完整暴露，尚未前扣或下砸） */
+const ROAR_END = 0.98;
+const wRoarA = endA - ROAR_END; // 5.9533s
+const wInA = wRoarA - 0.16; // 5.7933s 从北走廊狂冲进井底急刹
 const SHOT_ROAR = 1.25;
-const SHOT_GO = 2.05;
-const SHOT_LEAP_GAP = 2.76;
-const SHOT_BREAK_WALL = 4.15;
+const SHOT_GO = 2.0;
+const SHOT_LEAP_GAP = 2.93; // 画面秒 2.93s（f=176），确保「走！」字幕在 f=175 干脆收净不拖进白光爆炸
+const SHOT_BREAK_WALL = 4.0;
 const SHOT_LOOKDOWN = 5.88; // 画面秒 5.95s 切进井底俯吼
 
 export const times = { sniffA, grabA, goA, roarA, cutA, blastA, endA };
 
 // ---------- 刘心忠跨半步一把揪住黄叛肩头「走！」 ----------
-const LIU_STEP = [1.85, 2.12] as const;
-const liuGrab: V3 = G4(-821.95, DECK_FEET, 211.9);
-const GRAB_YAW = yawFromTo(liuGrab, hpTop);
+const LIU_STEP = [1.8, 2.05] as const;
+/** 与黄叛（z=212.5）保持 ~0.95m 横向间距且略偏西，保证正西偏北机位下刘心忠全脸无遮挡、右手法杖绝不穿黄叛头 */
+const liuGrab: V3 = G4(-822.25, DECK_FEET, 211.55);
+const westRuins = G4(-934.0, -44.0, 221.5);
+const GRAB_YAW = yawFromTo(liuGrab, westRuins) + 24;
 const liuStep = moveTrack([holdAt(liuTop, 0, LIU_STEP[0]), lineMove(liuTop, liuGrab, LIU_STEP[0], LIU_STEP[1], 'inOut'), holdAt(liuGrab, LIU_STEP[1], liuRunA)]);
 
-// ---------- 跃过眼前 9 米东豁口（x=-820..-812）：黄叛暴跃 + 刘心忠 112 m/s 爆坑火箭跳跨 16.5m 反超掠过深渊！ ----------
+// ---------- 跃过眼前 9 米东豁口（x=-820..-812）：黄叛暴跃 + 刘心忠 112 m/s 爆坑火箭跳跨 16.5m 反超，落地分道持续东飙至切镜绝不重合罚站 ----------
 const gapTakeoffHp = G4(EAST_GAP_W, DECK_FEET, 212.35);
-const gapTakeoffLiu = G4(EAST_GAP_W, DECK_FEET, 211.75);
+const gapTakeoffLiu = G4(EAST_GAP_W, DECK_FEET, 211.55);
 const hpRun = parkour(hpTop, hpRunA, [
-  { kind: 'run', to: gapTakeoffHp, v: 13, accel: 0.24 },
-  // 爆发暴跃 11.8m（起跳瞬时初速 ~50 m/s、滞空 0.51s），稳落东高台实测满地板 x=-809.6, z=211.8
-  { kind: 'leap', to: G4(EAST_GAP_E_HP, DECK_FEET, 211.8), v: 23, apex: 2.6, burstK: 1.8 },
-  // 沿 z=211.65 实测全满地板（避开 (-806,212) 缺格）40 m/s 疾飙离去
-  { kind: 'run', to: G4(-800.5, DECK_FEET, 211.65), v: 38 },
+  { kind: 'run', to: gapTakeoffHp, v: 11, accel: 0.22 },
+  // 爆发暴跃 11.8m（起跳瞬时初速 ~50 m/s、滞空 0.51s），稳落东高台实测满地板 x=-809.6, z=212.15
+  { kind: 'leap', to: G4(EAST_GAP_E_HP, DECK_FEET, 212.15), v: 23, apex: 2.6, burstK: 1.8 },
+  // 沿 z=212.15 实测满地板（-810..-799）持续东奔，再轻跃 -798 缺口保持全速离场，与北侧刘心忠始终错开 4–6m
+  { kind: 'run', to: G4(-799.2, DECK_FEET, 212.15), v: 16 },
+  { kind: 'leap', to: G4(-795.8, DECK_FEET, 212.15), v: 18, apex: 1.2 },
 ]);
 const liuRun = parkour(liuGrab, liuRunA, [
-  { kind: 'run', to: gapTakeoffLiu, v: 11, accel: 0.28 },
-  // 反手杖头砸脚轰出爆坑级迫击炮火箭跳：起爆瞬时初速 112 m/s（burstK=3.15, 滞空 0.485s 清晰可读），凌空 4.1m 反超黄叛跨 16.5m 直落东高台实测满地板 x=-804.85, z=211.55！
-  { kind: 'leap', to: G4(EAST_GAP_E_LIU, DECK_FEET, 211.55), v: 34, apex: 4.1, burstK: 3.15 },
-  { kind: 'run', to: G4(-800.5, DECK_FEET, 211.55), v: 40 },
+  { kind: 'run', to: gapTakeoffLiu, v: 11, accel: 0.24 },
+  // 反手杖头砸脚轰出爆坑级迫击炮火箭跳：起爆瞬时初速 112 m/s（burstK=3.15, 滞空 0.485s 清晰可读），凌空 4.1m 反超黄叛跨 16.5m 直落东高台满地板 x=-804.85, z=211.4
+  { kind: 'leap', to: G4(EAST_GAP_E_LIU, DECK_FEET, 211.4), v: 34, apex: 4.1, burstK: 3.15 },
+  // 沿 z=211.4 实测满地板（-805..-798.5，离北侧 z=210 矮垛留足 0.4m）领先疾奔，再凌空跃过 -797..-796 矮垛持续东冲出画，全程不停脚不重合
+  { kind: 'run', to: G4(-798.6, DECK_FEET, 211.4), v: 20 },
+  { kind: 'leap', to: G4(-793.5, DECK_FEET, 211.4), v: 21, apex: 1.55 },
 ]);
 const rocketLeap = liuRun.leaps[0]!;
 const rocketA = rocketLeap.t0;
@@ -208,15 +213,31 @@ const shaftRoar = wardenRoar({ from: { p: shaftStop, entityYaw: faceSouth }, sta
 const shaftMove = wardenChain([shaftRun, shaftRoar]);
 const wTrack = { at: (a: number) => ground((a < cutA ? fieldMove : shaftMove).at(a).p) };
 
-// 保留第四轮 fieldRoarHeadFix 与 shaftRoar 仰脸修正
+// 保留 fieldRoarHeadFix；井底仰吼于 ROAR_END=0.98s 稳停在双臂 V 字高举外张、仰脸、肋骨全张的巅峰定格
 const fieldRoarHeadFix = (τ: number) => 45 * smoothstep01((τ - 0.9) / 0.25) * (1 - smoothstep01((τ - 1.35) / 0.2));
-const shaftRoarOpen = (a: number) => smoothstep01(win(a, wRoarA + 0.95, wRoarA + 1.25));
+const shaftRoarOpen = (a: number) => smoothstep01(win(a, wRoarA + 0.56, wRoarA + 0.90));
 export const wardenAt = (a: number): WardenState => {
   const fr0: WardenMoveFrame = a < cutA ? fieldMove.at(a) : shaftMove.at(a);
-  const look = a >= cutA ? -40 * smoothstep01(win(a, wInA + 0.08, wRoarA + 0.26)) * (1 - smoothstep01(win(a, wRoarA + 0.8, wRoarA + 1.2))) : fieldRoarHeadFix(a - (roarA - ROAR_FROM));
   const open = a >= wRoarA ? shaftRoarOpen(a) : 0;
-  const extra = Math.max(0, open - smoothstep01((a - wRoarA - 1.3) / 0.2));
-  const fr: WardenMoveFrame = open > 0 ? { ...fr0, props: { ...fr0.props, tendril: Math.max(fr0.props.tendril ?? 0, open), layer: sumLayers(fr0.props.layer, { right_ribcage: { rot: [0, 30 * extra, 0] }, left_ribcage: { rot: [0, -30 * extra, 0] }, right_tendril: { rot: [0, 10 * extra, 34 * extra] }, left_tendril: { rot: [0, -10 * extra, -34 * extra] } }) } } : fr0;
+  const look = a >= cutA ? -40 * smoothstep01(win(a, wInA + 0.08, wRoarA + 0.26)) * (1 - 0.45 * open) : fieldRoarHeadFix(a - (roarA - ROAR_FROM));
+  const fr: WardenMoveFrame =
+    open > 0
+      ? {
+          ...fr0,
+          props: {
+            ...fr0.props,
+            tendril: Math.max(fr0.props.tendril ?? 0, open),
+            layer: sumLayers(fr0.props.layer, {
+              right_arm: { rot: [-10 * open, 0, -32 * open] },
+              left_arm: { rot: [-10 * open, 0, 32 * open] },
+              right_ribcage: { rot: [0, 36 * open, 0] },
+              left_ribcage: { rot: [0, -36 * open, 0] },
+              right_tendril: { rot: [0, 12 * open, 36 * open] },
+              left_tendril: { rot: [0, -12 * open, -36 * open] },
+            }),
+          },
+        }
+      : fr0;
   const props = { ...fr.props, headPitch: (fr.props.headPitch ?? 0) + look };
   return { ...wardenStateOf({ ...fr, props }, { heartbeatTicks: 10, hidden: a >= cutA && a < wInA - 0.42 }), sec: storyAt(key, a) };
 };
@@ -273,19 +294,22 @@ export const huangPanAt = (a: number): HuangPanState => {
   return { pose: { ...run, yaw }, bowPull: 0, afterimage: a >= SHOT_LEAP_GAP && hpRun.speed(a) > 16 ? 'highSpeed' : false, hidden: offStage(a) };
 };
 
+// 喊「走！」时右臂持杖顺右手外侧（画左，正 armRRoll / 正 staffSide）立在肩外，既绝不挡刘心忠自己全脸、也绝不穿黄叛头颅；左臂自然探南揪住黄叛肩头
 const liuTalk = poseTrack([
   { t: 0, pose: { ...liu13 } },
-  { t: LIU_STEP[0], pose: { ...poses.tense, pitch: -8, headPitch: -6 }, ease: 'out' },
-  { t: LIU_STEP[1], pose: { ...poses.tense, pitch: -10, headPitch: -4, armL: 42, armLRoll: 10, elbowL: 52, twist: 12 }, ease: 'inOut' },
-  { t: grabA, pose: { ...poses.tense, pitch: -10, headPitch: -2, armL: 44, armLRoll: 30, elbowL: 98, twist: 18 }, ease: 'snap' },
-  { t: goA + 0.12, pose: { ...poses.tense, pitch: -14, headPitch: 4, armL: 32, armLRoll: 10, elbowL: 80, twist: -20 }, ease: 'out' },
+  { t: LIU_STEP[0], pose: { ...poses.tense, pitch: -8, headPitch: -2, armR: 40, armRYaw: 8, armRRoll: 14, elbowR: 32 }, ease: 'out' },
+  { t: LIU_STEP[1], pose: { ...poses.tense, pitch: -10, headPitch: 0, armR: 38, armRYaw: 12, armRRoll: 18, elbowR: 32, armL: 48, armLYaw: 20, armLRoll: 18, elbowL: 40, twist: 8 }, ease: 'inOut' },
+  { t: grabA, pose: { ...poses.tense, pitch: -10, headPitch: 2, armR: 38, armRYaw: 14, armRRoll: 20, elbowR: 30, armL: 56, armLYaw: 24, armLRoll: 20, elbowL: 36, twist: 10 }, ease: 'snap' },
+  { t: goA + 0.28, pose: { ...poses.tense, pitch: -12, headPitch: 2, armR: 38, armRYaw: 12, armRRoll: 18, elbowR: 32, armL: 50, armLYaw: 20, armLRoll: 16, elbowL: 42, twist: 4 }, ease: 'out' },
+  { t: liuRunA, pose: { ...poses.tense, pitch: -16, headPitch: 4, armR: 36, armRYaw: 8, armRRoll: 12, elbowR: 30, armL: 34, armLRoll: 10, elbowL: 64, twist: -16 }, ease: 'inOut' },
 ]);
 const liuYawPre = (a: number) => {
   const y0 = liu13.yaw ?? 0;
   const yg = nearAngle(y0, GRAB_YAW);
-  if (a < goA) return lerp(y0, yg, smoothstep01(win(a, LIU_STEP[0] - 0.05, LIU_STEP[0] + 0.2)));
+  // 喊完「走！」前始终偏脸面向黄叛与机位，喊毕后再拧身向东起冲
+  if (a < goA + 0.34) return lerp(y0, yg, smoothstep01(win(a, LIU_STEP[0] - 0.05, LIU_STEP[0] + 0.2)));
   const yr = liuRun.yaw(liuRunA + 0.05);
-  return lerp(yg, yg + ((((yr - yg) % 360) + 360) % 360), smoothstep01(win(a, goA, liuRunA + 0.12)));
+  return lerp(yg, yg + ((((yr - yg) % 360) + 360) % 360), smoothstep01(win(a, goA + 0.34, liuRunA + 0.12)));
 };
 export const liuAt = (a: number): LiuState => {
   if (a >= cutA) {
@@ -301,7 +325,10 @@ export const liuAt = (a: number): LiuState => {
     const p = liuTalk(a);
     const u = win(a, LIU_STEP[0], LIU_STEP[1]);
     const stride = u > 0 && u < 1 ? Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u) : 0;
-    return { pose: onGround({ ...placePose(p, liuStep.at(a), liuYawPre(a)), legR: (p.legR ?? 0) + 26 * stride, legL: (p.legL ?? 0) - 26 * stride, kneeR: (p.kneeR ?? 0) + 16 * Math.abs(stride), kneeL: (p.kneeL ?? 0) + 16 * Math.abs(stride) }, DECK_Z, 1.95) };
+    return {
+      pose: onGround({ ...placePose(p, liuStep.at(a), liuYawPre(a)), legR: (p.legR ?? 0) + 26 * stride, legL: (p.legL ?? 0) - 26 * stride, kneeR: (p.kneeR ?? 0) + 16 * Math.abs(stride), kneeL: (p.kneeL ?? 0) + 16 * Math.abs(stride) }, DECK_Z, 1.95),
+      staffSide: 16,
+    };
   }
   if (a > rocketA - 0.12 && a < rocketA) {
     const pose = placePose(poses.castDown, liuRun.at(a), liuRun.yaw(a));
@@ -389,7 +416,7 @@ const hits: HitEvent[] = [
   { t: archTouchA, at: G4(-916, -48.6, ARCH_Z), kind: 'wall', strength: 2.4, dir: [1, 0, 0] },
   { t: archOutA, at: up(archEast, 1.8), kind: 'wall', strength: 2.2, dir: [1, 0, 0], look: { shock: 0.55 } },
   { t: hpDrop.t1, at: hpShaft, kind: 'land', strength: 0.75 },
-  // 竖井底 115 m/s 爆坑迫击炮升井（火球精练为 3.1 避免糊屏、压低 smoke 防糊住后续井底俯吼，炸出 3.0 格爆坑裂圈 + 垂直向上推冲环）
+  // 竖井底 115 m/s 爆坑迫击炮升井：保留火球、冲击扭曲与向上推冲环，炸坑碎块改由下方可控高度 breaks 生成，避免 54 m/s 巨石直冲竖井并在镜 7 俯拍时回落糊镜/挡胸
   {
     t: shaftBlast.sec,
     at: shaftBlast.at,
@@ -398,7 +425,7 @@ const hits: HitEvent[] = [
     look: {
       tier: 'mountain',
       size: 3.1,
-      crater: 3.0,
+      crater: 0,
       verticalScale: 0.55,
       smoke: false,
       rocketBoost: { dir: [0, 0, 1], radius: 4.6, rings: 3, style: 'rocket', intensity: 0.95 },
@@ -407,10 +434,27 @@ const hits: HitEvent[] = [
 ];
 
 const breaks: BreakDef[] = [
-  // 贯墙级整片撞穿多层深板岩拱墙（220+ 整块朝镜头喷涌 + 洞口压斜翘块）
-  ...breachBreaks({ from: wTrack.at(archTouchA), to: archEast, t0: archTouchA, t1: archEastA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.18], maxDebris: 220, tier: 'mountain', breachRadius: 3.1, breachHeight: 5.2 }, [-2.0, 1.0]),
+  // 贯墙级整片撞穿多层深板岩拱墙（连拱顶走道一并清净，不留浮空拱石）
+  ...breachBreaks({ from: wTrack.at(archTouchA), to: archEast, t0: archTouchA, t1: archEastA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.18], maxDebris: 220, tier: 'mountain', breachRadius: 3.1, breachHeight: 7.6 }, [-2.0, 1.0]),
   // 竖井底北走廊冲进踩碎阻挡物
   chargeBreaks({ from: add3(shaftIn0, [0.4, 0, 0]), to: add3(shaftBrake, [0.4, 0, 0]), t0: wInA - 0.42, t1: wInA - 0.02, radius: 1.2, height: 3.1 }, { seed: 1403, push: [0, -1, 0.2], maxDebris: 18 }),
+  // 竖井底炮轰炸坑：限制抛射初速上限 16 m/s（最高抛高 ≤ 4m，始终低于镜 7 y=-39.5 机位且在 6.5s 前全部落回 z=240 坑底），杜绝镜 7 贴脸巨石糊屏与尾帧挡胸
+  {
+    t: shaftBlast.sec,
+    kind: 'sphere',
+    center: add3(blastAt, [0, 0, -0.3]),
+    radius: 2.6,
+    verticalScale: 0.52,
+    scaleMode: 'normal',
+    maxDebris: 80,
+    chips: 220,
+    dust: 0,
+    fling: { push: 11, spread: 7, lift: 7 },
+    maxSpeed: 16,
+    rimTilt: { width: 1.4, maxDeg: 22, maxLift: 0.3 },
+    trails: { count: 32, includeDebris: true, color: [1, 0.82, 0.38] },
+    seed: 1409,
+  },
 ];
 
 const wSteps = sprint.events.flatMap((e) => (e.kind === 'footfall' && e.sec < cutA && !(e.p[0] > bend2[0] && e.p[0] < archEast[0] + 0.5) ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));
@@ -483,34 +527,42 @@ export const beat: Beat = {
     { name: '扑空转恨', t0: 0, t1: SHOT_ROAR, cam: dollyShot(0, SHOT_ROAR, { pos: G4(-925.2, -50.2, 222.6), tgt: G4(-923.5, -48.5, 219.2), lens: 20 }, { pos: G4(-924.8, -50.1, 222.2), tgt: G4(-923.3, -48.3, 219.2), lens: 21.5 }) },
     // 2. 震天怒吼：监守者右前方 50° 低机位（头、张开肋骨与冷青胸口同框），冲正东爆出震彻洞厅怒吼！
     { name: '震天怒吼', t0: SHOT_ROAR, t1: SHOT_GO, cam: dollyShot(SHOT_ROAR, SHOT_GO, { pos: G4(-919.2, -49.5, 222.8), tgt: G4(-923.5, -48.6, 219.2), lens: 24 }, { pos: G4(-919.0, -49.4, 222.9), tgt: G4(-923.5, -48.4, 219.2), lens: 25 }) },
-    // 3. 走！：东豁口西沿西偏南高机位双人侧前近景（二人并排错开零遮挡），刘心忠跨半步揪住黄叛肩头厉喝「走！」（2.25s）
-    { name: '走！', t0: SHOT_GO, t1: SHOT_LEAP_GAP, cam: dollyShot(SHOT_GO, SHOT_LEAP_GAP, { pos: G4(-825.8, -42.4, 214.4), tgt: G4(-822.1, -43.3, 212.3), lens: 25 }, { pos: G4(-825.4, -42.4, 214.2), tgt: G4(-822.1, -43.3, 212.3), lens: 26 }) },
-    // 4. 跃东豁口：南侧高空纯空气走廊（z=221.5, y=-40.0）平稳横移侧俯全景——smoothPoint + softMin 消除火箭跳起爆瞬时偏航反号，清晰带出脚下真实 9 米漆黑大豁口与 112 m/s 爆坑火箭跳！
+    // 3. 走！：东豁口西沿正西偏北高机位双人前侧近景（承接 7-传送脱身 镜 7 轴线且避开南沿感测体），画左刘心忠全脸清晰、右手法杖外收零穿黄叛头，左手揪肩厉喝「走！」
+    { name: '走！', t0: SHOT_GO, t1: SHOT_LEAP_GAP, cam: dollyShot(SHOT_GO, SHOT_LEAP_GAP, { pos: G4(-825.6, -42.2, 212.2), tgt: G4(-822.1, -43.3, 212.0), lens: 25 }, { pos: G4(-825.2, -42.2, 212.0), tgt: G4(-822.1, -43.3, 212.0), lens: 26 }) },
+    // 4. 跃东豁口：南侧抬高至 y=-38.8 纯空气走廊平稳横移侧俯全景——清晰越过 z=214 幽匿矮沿，完整收进 9 米大豁口、112 m/s 爆坑火箭跳与二人分道持续东飙
     { name: '跃东豁口', t0: SHOT_LEAP_GAP, t1: SHOT_BREAK_WALL, debrisCap: 0.22, cam: smoothShot(SHOT_LEAP_GAP, SHOT_BREAK_WALL, (a) => {
-      const mid = smoothPoint(runMid, a, { sigmaSec: 0.16, zSigmaSec: 0.24, minSec: SHOT_LEAP_GAP, maxSec: SHOT_BREAK_WALL });
+      const mid = smoothPoint(runMid, a, { sigmaSec: 0.14, zSigmaSec: 0.2, minSec: SHOT_LEAP_GAP, maxSec: SHOT_BREAK_WALL });
       const u = win(a, SHOT_LEAP_GAP, SHOT_BREAK_WALL);
       const k = lerp(u, smootherstep01(u), 0.35);
       return {
-        pos: G4(lerp(-820.2, -808.5, k), -40.0, 221.5),
-        tgt: [mid[0] + 0.8, G4(0, 0, EAST_GAP_Z)[1], softMin(mid[2] + 0.6, G4(0, -42.6, 0)[2], 0.8)],
+        pos: G4(lerp(-820.2, -801.5, k), -38.8, 220.6),
+        tgt: [mid[0] + 0.6, G4(0, 0, 211.7)[1], softMin(mid[2] + 0.5, G4(0, -42.4, 0)[2], 0.8)],
         lens: 20,
       };
-    }, { posSigmaSec: 0.14, posZSigmaSec: 0.18, dirSigmaSec: 0.18 }) },
-    // 5. 贯墙狂追：拱墙东面场子低机位带势球面带摇，监守者 24 m/s 贯墙级整片撞碎多层拱墙朝镜头喷涌呼啸东追
+    }, { posSigmaSec: 0.13, posZSigmaSec: 0.16, dirSigmaSec: 0.15 }) },
+    // 5. 贯墙狂追：南侧开阔场子（z=227.6..228.4 全空气）顺滑侧跟，让 24 m/s 破墙狂奔的监守者从撞穿拱墙至冲越场心全程稳居画内，杜绝机位被超车空拍北墙
     {
       name: '贯墙狂追',
       t0: SHOT_BREAK_WALL,
       t1: cutA,
       debrisCap: 0.22,
-      cam: glideShot(
+      cam: smoothShot(
         SHOT_BREAK_WALL,
         cutA,
-        { pos: G4(-901.6, -48.8, 220.4), tgt: G4(-908.2, -49.2, ARCH_Z), lens: 19 },
-        { pos: G4(-901.6, -48.8, 220.4), tgt: lerpV(G4(-908.2, -49.2, ARCH_Z), up(wTrack.at(cutA - 1e-3), 1.8), 0.72) as V3, lens: 19 },
-        0.25,
+        (a) => {
+          const u = win(a, SHOT_BREAK_WALL, cutA);
+          const k = lerp(u, smootherstep01(u), 0.3);
+          const wPos = up(wTrack.at(a), 1.85);
+          return {
+            pos: G4(lerp(-901.5, -883.5, k), -47.2, lerp(227.0, 227.4, k)),
+            tgt: add3(wPos, [0.4, 0, 0]),
+            lens: 20,
+          };
+        },
+        { posSigmaSec: 0.12, posZSigmaSec: 0.14, dirSigmaSec: 0.10 },
       ),
     },
-    // 6. 井底炮轰：城心东院竖井底南侧纯空气位（-710.4,-46.8,247.0）带势球面云台顺滑上仰（起爆前 0.12s 柔和预抬起势），消除硬拐 6,232°/s² 尖峰，既看清爆坑金火球又稳稳跟住 115 m/s 冲天升井二人
+    // 6. 井底炮轰：城心东院竖井底正中偏南纯空气位（x=-708.5 远离西竖井墙消除左侧 1/3 墙体挡屏）带势球面云台顺滑上仰，看清爆坑金火球与 115 m/s 升井二人
     {
       name: '井底炮轰',
       t0: cutA,
@@ -522,14 +574,14 @@ export const beat: Beat = {
         glideShot(
           blastA - 0.14,
           SHOT_LOOKDOWN,
-          { pos: G4(-710.4, -46.8, 247.0), tgt: G4(-709.1, -48.6, 240.0), lens: 17 },
-          { pos: G4(-710.4, -46.8, 247.0), tgt: G4(-709.1, -13.0, 240.0), lens: 17 },
+          { pos: G4(-708.5, -46.8, 247.0), tgt: G4(-709.0, -48.6, 240.0), lens: 17 },
+          { pos: G4(-708.5, -46.8, 247.0), tgt: G4(-709.0, -13.0, 240.0), lens: 17 },
           0.2,
         ),
         { posSigmaSec: 0, dirSigmaSec: 0.12 },
       ),
     },
-    // 7. 井底俯吼：竖井上方 71° 俯拍缓降，保留冷光照脸与尾帧仰脸肋骨全张 ROAR_END 定格
-    { name: '井底俯吼', t0: SHOT_LOOKDOWN, t1: 99, cam: dollyShot(SHOT_LOOKDOWN, SEC, { pos: G4(-708.2, -39.5, 237.0), tgt: G4(-708.4, -47.4, 234.3), lens: 35 }, { pos: G4(-708.25, -40.6, 236.7), tgt: G4(-708.4, -47.2, 234.3), lens: 37 }) },
+    // 7. 井底俯吼：竖井上方 71° 俯拍缓降（叠加 debrisCap: 0.14 彻底杜绝散落碎石贴脸遮挡），尾帧稳停双臂高举外张、肋骨全张的 ROAR_END 巅峰定格
+    { name: '井底俯吼', t0: SHOT_LOOKDOWN, t1: 99, debrisCap: 0.14, cam: dollyShot(SHOT_LOOKDOWN, SEC, { pos: G4(-708.2, -39.5, 237.0), tgt: G4(-708.4, -47.4, 234.3), lens: 35 }, { pos: G4(-708.25, -40.6, 236.7), tgt: G4(-708.4, -47.2, 234.3), lens: 37 }) },
   ],
 };

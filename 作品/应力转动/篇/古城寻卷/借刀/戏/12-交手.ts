@@ -8,9 +8,9 @@
 //   全段仅飘唯一大伤害数字 3791（无总血量框）→ 退定实测完好整格 LI_WARP，右手扣柄正面低姿戒备、左手腰侧前自然攥紧传送石起按 32 刻（PRESS_A=7.65），对上 8.05s 起蓄音爆。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { smoothRigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
-import { clamp01, lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, rad, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
-import { onGround } from '@库/角色/着地.ts';
+import { onGround, pointAt } from '@库/角色/着地.ts';
 import { forwardOf, movePoint, READY, rightOf, sumLayers, wardenChain, wardenStand, yawToward, type WardenMove, type WardenMoveFrame } from '@库/生物/监守者动作.ts';
 import { wardenSprint } from '@库/生物/监守者疾冲.ts';
 import { poseMove, wardenLeap, wardenPunch, wardenSonicBoom, wardenStagger, wardenTurn } from '@库/生物/监守者招式.ts';
@@ -22,6 +22,7 @@ import { sparksGlows, type SparkEmitter } from '@库/特效/火星.ts';
 import { dustColors, dustJet, type Puff } from '@库/特效/烟尘计划.ts';
 import { Glow } from '@库/特效/光片项.ts';
 import { hexRgb, type GlowItem } from '@库/特效/命中火花状态.ts';
+import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { mixPose } from '../../古城戏台/古城戏.ts';
@@ -33,6 +34,7 @@ import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB3 } from './交接.ts';
+import * as b9 from './09-借刀.ts';
 import {
   BREACH_EAST_X,
   BREACH_WEST_X,
@@ -55,7 +57,7 @@ import {
   type ParkourTrack,
 } from './合-走位.ts';
 import { wardenStateOf } from './监守者帧.ts';
-import { screenTime, type Beat, type BlockPos, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HudState, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './类型.ts';
+import { actionTime, screenTime, type ArrowState, type Beat, type BlockPos, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HudState, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './类型.ts';
 
 const key = '7-交手';
 const f = (n: number) => n / 60;
@@ -192,8 +194,8 @@ const jcPunch = wardenPunch({ from: startOf(slamLeap, T.jcPunch), target: up(liJ
 const moveB = wardenChain([recoil, slamLeap, jcPunch], 0.08);
 const frozen = moveB.at(T.jcFreeze);
 const frozenGround = ground(frozen.p);
-/** 次元斩·甲球心：监守者被锁滞时的胸口 */
-const jcCenter = movePoint(frozen, 'chest');
+/** 次元斩·甲球心：监守者被锁滞时的胸口略偏东，确保外扩风月牙与径向模糊不罩住画左收刀的李樱 */
+const jcCenter = add3(movePoint(frozen, 'chest'), [0.35, 0, 0]);
 
 // 震退 3.8m：从被锁滞位置精准震滑向东至 wardenEndPos (-921.0, -51, 221.5) 实测完好整格，供下段蓄音爆零悬空
 const kbDelta = sub3(wardenEndPos, frozenGround);
@@ -281,7 +283,13 @@ export const wardenAt = (a: number): WardenState => {
   return { ...wardenStateOf({ ...fr, props }, { hurt: hurtAt(a), heartbeatTicks: 10 }), sec: storyAt(key, a) };
 };
 
+// 承接 7-借刀 / 7-碎盾 钉在监守者胸口的白羽箭，直至次元斩·甲炸开震退时崩落消散
+const chestImpale = planImpale({ sec: -10, at: [0, 0, 0], dir: b9.chestPin.dir, strength: 0 });
+const arrowsAt = (a: number): ArrowState[] => (a < T_BLAST ? [b9.pinnedArrow(wardenMoveAt(a), b9.chestPin, (x) => impaleArrowDir(chestImpale, x), a)] : []);
+
 // ---------- 李樱走位与动作（零五连斩 · 第 8 条完整四段收刀 · 正面低姿戒备握传送石） ----------
+/** 侧闪落定发动次元斩·甲站位（较 liJcPos 略偏西 1.2m，距球心 6.8m > 5.8m 外扩风月牙半径，确保收刀身影清晰不糊） */
+const liJcStand = G4(-931.0, -51.0, 219.6);
 const LEAP1 = arcMoveTimed(L0, LAND1, T.liJump, T.liLand, 3.6);
 const roll1 = G4(-942.8, -51.0, 216.2);
 const rampRun = (from: V3, to: V3, t0: number, t1: number, ramp: number) => {
@@ -295,7 +303,7 @@ const rampRun = (from: V3, to: V3, t0: number, t1: number, ramp: number) => {
   return { v, t0, t1, at, from };
 };
 const run1 = rampRun(roll1, clashLi, T.liRun, T.liStop, 0.1);
-/** 提前 103 m/s 爆发西北侧闪避开巨兽爆坑砸地（指数爆发衰减曲线：起闪峰值瞬时速度 103 m/s，0.115s 内跨越 3.05m 贴地低弧急刹落定 LI_JC） */
+/** 提前 103 m/s 爆发西北侧闪避开巨兽爆坑砸地（指数爆发衰减曲线：起闪峰值瞬时速度 103 m/s，0.115s 内跨越贴地低弧急刹落定 liJcStand） */
 const DODGE_K = 3.8;
 const DODGE_DENOM = 1 - Math.exp(-DODGE_K);
 const dodgeArc = {
@@ -304,7 +312,7 @@ const dodgeArc = {
   at: (t: number): V3 => {
     const u = clamp01((t - T.dodge0) / (T.dodge1 - T.dodge0));
     const s = (1 - Math.exp(-DODGE_K * u)) / DODGE_DENOM;
-    const base = lerpV(slideStop, liJcPos, s) as V3;
+    const base = lerpV(slideStop, liJcStand, s) as V3;
     return [base[0], base[1], base[2] + 0.62 * 4 * u * (1 - u)];
   },
 };
@@ -317,8 +325,8 @@ const liMove = moveTrack([
   lineMove(clashLi, slideStop, T.clash, T.slideEnd, 'out'),
   holdAt(slideStop, T.slideEnd, T.dodge0),
   dodgeArc,
-  holdAt(liJcPos, T.dodge1, T.retreat0),
-  lineMove(liJcPos, liStand, T.retreat0, T.retreat1, 'inOut'),
+  holdAt(liJcStand, T.dodge1, T.retreat0),
+  lineMove(liJcStand, liStand, T.retreat0, T.retreat1, 'inOut'),
   holdAt(liStand, T.retreat1, endA),
 ]);
 export const liPosAt = liMove.at;
@@ -341,7 +349,7 @@ const sheathePlan = buildKatanaSheathePlan({
 const yawEast = yawFromTo(clashLi, clashWarden);
 const yawJump = yawFromTo(L0, LAND1);
 const yawRun1 = yawFromTo(roll1, clashLi);
-const yawFaceWFromJc = yawFromTo(liJcPos, wardenSlamPos);
+const yawFaceWFromJc = yawFromTo(liJcStand, wardenSlamPos);
 const yawFaceWEnd = yawFromTo(liStand, wardenEndPos);
 
 const liYawAt = (a: number) => {
@@ -353,7 +361,7 @@ const liYawAt = (a: number) => {
   if (a < T.liStop) return yr;
   const ye = nearAngle(yr, yawEast);
   if (a < T.dodge0) return lerp(yr, ye, smoothstep01(win(a, T.liStop, T.liStop + 0.12)));
-  const yDodge = nearAngle(ye, yawFromTo(slideStop, liJcPos));
+  const yDodge = nearAngle(ye, yawFromTo(slideStop, liJcStand));
   if (a < T.dodge1) return lerp(ye, yDodge, smoothstep01(win(a, T.dodge0, T.dodge0 + 0.06)));
   const yJc = nearAngle(yDodge, yawFaceWFromJc);
   if (a < T.retreat0) return lerp(yDodge, yJc, smoothstep01(win(a, T.dodge1 - 0.04, T.dodge1 + 0.1)));
@@ -377,10 +385,10 @@ const liTrack = poseTrack([
   { t: T.liLand, pose: { ...poses.heroLand }, ease: 'in' },
   { t: T.liRun - 0.03, pose: { ...poses.iaiReady, pitch: -34 }, ease: 'inOut' },
   { t: T.liRun + 0.1, pose: { ...poses.dash }, ease: 'out' },
-  // 3.22–3.52：站稳欲摸腰间传送石脱身 → 东侧破墙轰鸣逼近，果断收石按柄！
-  { t: T.liStop, pose: { ...poses.tense, pitch: -12, headPitch: 8, legR: 24, kneeR: 36, legL: -14, kneeL: 26 }, ease: 'out' },
-  { t: T.warpReach + 0.08, pose: { ...poses.tense, ...HILT_GRIP, ...HAND_FRONT_WARP, headYaw: 6 }, ease: 'inOut' },
-  { t: T.warpAbort - 0.02, pose: { ...poses.tense, ...HILT_GRIP, ...HAND_FRONT_WARP, headYaw: -8, pitch: -14 }, ease: 'inOut' },
+  // 3.22–3.52：站稳左手前探亮出传送石欲脱身（右臂自然垂放不挡视线） → 东侧破墙轰鸣逼近，果断收石按柄！
+  { t: T.liStop, pose: { ...poses.tense, pitch: -12, headPitch: 8, legR: 24, kneeR: 36, legL: -14, kneeL: 26, armR: 12, armRRoll: 10, elbowR: 24 }, ease: 'out' },
+  { t: T.warpReach + 0.08, pose: { ...poses.tense, pitch: -12, headPitch: 10, legR: 24, kneeR: 34, legL: -14, kneeL: 24, armR: 10, armRRoll: 12, elbowR: 22, armL: 64, armLRoll: 12, armLYaw: -6, elbowL: 26, headYaw: 6 }, ease: 'inOut' },
+  { t: T.warpAbort - 0.02, pose: { ...poses.tense, pitch: -14, headPitch: 10, legR: 24, kneeR: 36, legL: -16, kneeL: 26, armR: 12, armRRoll: 12, elbowR: 24, armL: 66, armLRoll: 12, armLYaw: -6, elbowL: 24, headYaw: -8 }, ease: 'inOut' },
   { t: T.warpAbort + 0.12, pose: { ...poses.iaiReady, pitch: -22, headPitch: 18, kneeR: 66, kneeL: 48 }, ease: 'snap' },
   // 4.22：仓促居合横架巨爪 → 滑退 5.2m
   { t: T.clash - f(5), pose: iaiDraw, ease: 'inOut' },
@@ -522,8 +530,23 @@ const breaks: BreakDef[] = [
     trails: { count: 48, includeDebris: true, color: [1, 0.84, 0.42] },
     seed: 1201,
   },
-  // 2. 监守者 23.4 m/s 贯墙级撞穿南北拱墙（280+ 整块飞涌 + 洞口压斜翘块）
-  ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.18], maxDebris: 280, tier: 'mountain', breachRadius: 3.1, breachHeight: 5.2 }, [-1.0]),
+  // 2. 监守者 23.4 m/s 贯墙级撞穿南北拱墙（连拱顶走道 y=-46..-45 与悬挂灵魂灯笼一并轰塌清净，避免后续远望烟海残留半空浮空拱石桥）
+  ...breachBreaks({ from: wGround(RAM_SEC), to: wallWest, t0: RAM_SEC, t1: wallWestA }, G4(BREACH_WEST_X + 0.2, -51, BREACH_Z), { seed: 1202, push: [-1, 0, 0.18], maxDebris: 280, tier: 'mountain', breachRadius: 3.1, breachHeight: 7.6 }, [-1.0]),
+  {
+    t: RAM_SEC,
+    kind: 'capsule',
+    from: G4(BREACH_EAST_X + 0.5, -45.6, BREACH_Z),
+    to: G4(BREACH_WEST_X - 0.5, -45.6, BREACH_Z),
+    t1: wallWestA,
+    radius: 4.1,
+    height: 3.8,
+    rimTilt: false,
+    maxDebris: 55,
+    chips: 120,
+    dust: 0,
+    push: [-1, 0, 0.15],
+    seed: 1209,
+  },
   // 3. 被迫硬架滑退 5.2m 双脚铲出火星沟（收在停脚东 1.1m 处，绝不碰 LI_WARP）
   ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.16, radius: 0.42, height: 0.7, seed: 1203 + i, maxDebris: 24 })),
   // 4. 监守者爆坑级砸地坑（坑半径严控 ≤ 2.1m + 宽 1.5m 坑沿压斜翘块，距 LI_WARP 3.71m / W_END 5.25m 绝不挖空后段脚底）
@@ -583,7 +606,8 @@ const tipAt = (t: number) => bladePoints(liYingAt(t).pose, bladeAt(t)).tip;
 const swordArts: SwordArt[] = [
   { kind: 'arc', arc: arcFromPoints(T.clash - f(5), tipAt(T.clash - f(5)), tipAt(T.clash - f(2.5)), tipAt(T.clash), { radiusScale: 1.3, minRadius: 1.4, sweepSec: f(5), intensity: 1.0, seed: 1220 }) },
   { kind: 'arc', arc: arcFromPoints(T.jcDraw, tipAt(T.jcDraw), tipAt((T.jcDraw + T.jcArcEnd) / 2), tipAt(T.jcArcEnd), { radiusScale: 1.35, minRadius: 1.5, sweepSec: T.jcArcEnd - T.jcDraw, intensity: 0.95, seed: 1225 }) },
-  { kind: 'jc', jc: { sec: T.click, center: jcCenter, radius: 3.8, buildSec: 0.8, variant: 'A', rimContrast: true, seed: 1230 } },
+  // 球半径收敛至 3.2m（仍完整罩住 2.9m 监守者，同时压小外扩风月牙与径向模糊半径，避免糊住画左收刀李樱）
+  { kind: 'jc', jc: { sec: T.click, center: jcCenter, radius: 3.2, buildSec: 0.8, variant: 'A', rimContrast: true, seed: 1230 } },
 ];
 
 // ---------- 超高速观感：监守者 23.4 m/s 西冲破风 + 李樱 103 m/s 爆发西北侧闪破风 ----------
@@ -684,9 +708,36 @@ const emberBackLight = (t: number): FxLight[] => {
   const flick = 0.85 + 0.15 * Math.sin(t * 17) * Math.cos(t * 11);
   return [{ at: G4(-942.0, -47.5, 222.0), color: '#ff8a3d', intensity: 7 * flick, distance: 20, decay: 1.6 }];
 };
-/** 欲传受阻（3.25–3.52s）+ 抢窗按石（7.65–8.15s）腰侧前传送石紫光 */
+/** 欲传受阻（3.25–3.52s）+ 抢窗按石（7.65–8.15s）左手传送石紫光：精确绑定骨架 handL + HeldWarpStone 宝石中心偏移 [-1, 6, -0.5] 像素，随抬手与呼吸走不漂移 */
 const PURPLE_CORE = hexRgb('#e9c8ff');
 const PURPLE = hexRgb('#b45cff');
+const warpGemAt = (pose: LiYingState['pose']): V3 => {
+  const grip = pointAt(pose, 'handL') as V3;
+  const k = 1.875 / 32;
+  let [x, y, z]: V3 = [-1, 6, -0.5];
+  const turnX = (deg: number) => {
+    const c = Math.cos(rad(deg)), s = Math.sin(rad(deg));
+    [y, z] = [y * c - z * s, y * s + z * c];
+  };
+  const turnY = (deg: number) => {
+    const c = Math.cos(rad(deg)), s = Math.sin(rad(deg));
+    [x, z] = [x * c + z * s, -x * s + z * c];
+  };
+  const turnZ = (deg: number) => {
+    const c = Math.cos(rad(deg)), s = Math.sin(rad(deg));
+    [x, y] = [x * c - y * s, x * s + y * c];
+  };
+  turnX(pose.elbowL ?? 0);
+  turnX(pose.armL);
+  turnY(-pose.armLRoll);
+  turnZ(pose.armLYaw ?? 0);
+  turnZ(pose.twist ?? 0);
+  z *= pose.squash;
+  turnX(pose.pitch);
+  turnZ(pose.yaw ?? 0);
+  return [grip[0] + x * k, grip[1] + y * k, grip[2] + z * k];
+};
+const handLAtStory = (t: number): V3 => warpGemAt(liYingAt(actionTime(t - storyAt(key, 0), stops)).pose);
 const warpStoneGlow = (t: number): { glows: GlowItem[]; bloom: GlowItem[]; lights: FxLight[] } => {
   const glows: GlowItem[] = [];
   const bloom: GlowItem[] = [];
@@ -694,7 +745,7 @@ const warpStoneGlow = (t: number): { glows: GlowItem[]; bloom: GlowItem[]; light
   const sReach0 = storyOfA(T.warpReach), sReach1 = storyOfA(T.warpAbort);
   if (t >= sReach0 && t <= sReach1) {
     const k = Math.sin(Math.PI * clamp01((t - sReach0) / (sReach1 - sReach0)));
-    const p = add3(clashLi, [0.22, -0.26, 0.92]);
+    const p = handLAtStory(t);
     glows.push(new Glow(p, undefined, 0.055 * k, PURPLE_CORE, 0.75 * k, 0.5, 0.15));
     bloom.push(new Glow(p, undefined, 0.14 * k, PURPLE, 0.32 * k, 0.3));
     lights.push({ at: p, color: '#a855f7', intensity: 2.2 * k, distance: 2.8, decay: 1.8 });
@@ -703,7 +754,7 @@ const warpStoneGlow = (t: number): { glows: GlowItem[]; bloom: GlowItem[]; light
   if (t >= sPress0) {
     const u = clamp01((t - sPress0) / 1.6);
     const k = 0.25 + 0.75 * u ** 1.4;
-    const p = add3(liStand, [0.26, -0.24, 0.90]);
+    const p = handLAtStory(t);
     const flick = 0.88 + 0.12 * Math.sin(t * 43);
     glows.push(new Glow(p, undefined, 0.035 + 0.03 * k, PURPLE_CORE, 0.55 * k * flick, 0.45, 0.15));
     bloom.push(new Glow(p, undefined, 0.1 + 0.08 * k, PURPLE, 0.22 * k * flick, 0.25));
@@ -740,6 +791,7 @@ export const beat: Beat = {
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   warden: wardenAt,
+  arrows: arrowsAt,
   homingMortars: [{ paths: [mortarPath] }],
   stops,
   hits,
@@ -766,7 +818,7 @@ export const beat: Beat = {
     { name: '爆楼炸屋', t0: 1.68, t1: 2.18, debrisCap: 0.22, cam: glideShot(1.68, 2.18, { pos: G4(-946.8, -42.5, 215.2), tgt: G4(-949.5, -45.2, 223.2), lens: 17 }, { pos: G4(-946.2, -42.2, 215.0), tgt: G4(-946.5, -48.0, 218.5), lens: 17.5 }, 0.25) },
     // 7. 引走·东逃：北墙东段带势大圆摇镜一镜交代双向结果——监守者 23.4 m/s 西扑，前景墙顶二人立刻转身往东逃命！
     { name: '引走·东逃', t0: 2.18, t1: 2.60, cam: glideShot(2.18, 2.60, { pos: G4(-861.2, -41.8, 216.0), tgt: G4(-874.0, -47.0, 216.2), lens: 19 }, { pos: G4(-859.2, -41.8, 216.6), tgt: G4(-859.8, -44.2, 214.4), lens: 19 }, 0.2) },
-    // 8. 欲传受阻：西巷南侧四点单调保形样条顺滑切至斜前中近景（全程严守北巷开阔区避开 (-938,-50,221) 残墙），消除贴脸超车甩头与急刹反号，清楚拍到掏传送石收石按柄（0 出画）
+    // 8. 欲传受阻：西巷南侧四点单调保形样条顺滑切至斜前中近景，中段相机略滞后并前瞻看点、收敛 dirSigma，消除疾停段李樱切出右缘
     {
       name: '欲传受阻',
       t0: 2.60,
@@ -774,16 +826,16 @@ export const beat: Beat = {
       cam: (() => {
         const tEnd = wallOutA - 0.04;
         const keys: readonly SplineKey[] = [
-          [2.60, { pos: G4(-942.7, -49.4, 218.8), tgt: add3(liMove.at(2.60), [0.1, 0, 1.05]), lens: 20 }],
-          [2.98, { pos: G4(-928.5, -49.45, 222.0), tgt: add3(liMove.at(2.98), [0.1, 0, 1.05]), lens: 21.8 }],
-          [3.34, { pos: G4(-921.2, -49.5, 223.6), tgt: add3(liMove.at(3.34), [0.1, 0, 1.05]), lens: 23.8 }],
-          [tEnd, { pos: G4(-920.8, -49.5, 223.4), tgt: add3(liMove.at(tEnd), [0.1, 0, 1.05]), lens: 24.5 }],
+          [2.60, { pos: G4(-942.7, -48.8, 218.8), tgt: add3(liMove.at(2.60), [0.35, 0, 1.05]), lens: 20 }],
+          [2.98, { pos: G4(-931.2, -48.8, 222.2), tgt: add3(liMove.at(2.98), [0.45, 0, 1.05]), lens: 20.5 }],
+          [3.34, { pos: G4(-922.8, -49.3, 223.8), tgt: add3(liMove.at(3.34), [0.25, 0, 1.05]), lens: 22.0 }],
+          [tEnd, { pos: G4(-921.2, -49.4, 223.7), tgt: add3(liMove.at(tEnd), [0.15, 0, 1.05]), lens: 23.5 }],
         ];
         return smoothShot(
           2.60,
           tEnd,
           (a) => smoothRigSpline(keys, a, { startMode: 'moving', endMode: 'stop', tangentMode: 'monotone' }),
-          { posSigmaSec: 0.15, posZSigmaSec: 0.16, dirSigmaSec: 0.15, lensSigmaSec: 0.15 },
+          { posSigmaSec: 0.13, posZSigmaSec: 0.14, dirSigmaSec: 0.09, lensSigmaSec: 0.14 },
         );
       })(),
     },
@@ -807,10 +859,10 @@ export const beat: Beat = {
     },
     // 11. 避爆坑砸地：动作线南侧带势宽广角稳跟（z<=224.1 不入墙），画左 103 m/s 爆发西北侧闪李樱与画右巨兽爆坑砸地金光坑同框（零五连斩！）
     { name: '避爆坑砸地', t0: 4.75, t1: 5.55, debrisCap: 0.22, cam: glideShot(4.75, 5.55, { pos: G4(-927.5, -49.0, 224.1), tgt: G4(-926.4, -49.4, 221.0), lens: 15.5 }, { pos: G4(-929.2, -49.0, 224.1), tgt: G4(-927.4, -49.6, 220.8), lens: 16 }, 0.35) },
-    // 12. 次元斩·甲 蓄势与收刀：西巷南偏西低仰角双主体构图——画左完整四段收刀李樱不切边，画右整颗 R=3.8m 亮银蓝菲涅尔暗蓝空间球 + 44 斩线，背景衬余烬微光与北墙灯笼
-    { name: '次元斩·甲蓄势', t0: 5.55, t1: T_BLAST, debrisCap: 0.22, cam: dollyShot(5.55, T.click, { pos: G4(-932.2, -49.4, 224.0), tgt: G4(-926.9, -49.6, 220.6), lens: 17.5 }, { pos: G4(-931.8, -49.45, 223.9), tgt: G4(-926.8, -49.5, 220.7), lens: 18.5 }) },
-    // 13. 斩开·震退：同侧平稳宽广角（z<=224.1 不入墙），完整收进左端李樱持刀稳立 + 全球亮白 + 4 道「绝」斩击环 + 震退 3.8m + 唯一红字 3791（无总血量框）
-    { name: '斩开·震退', t0: T_BLAST, t1: 7.55, debrisCap: 0.22, cam: dollyShot(T_BLAST, 7.55, { pos: G4(-931.6, -49.2, 224.0), tgt: G4(-925.8, -49.4, 221.0), lens: 16 }, { pos: G4(-929.4, -49.1, 224.1), tgt: G4(-925.2, -49.4, 221.1), lens: 16.5 }) },
+    // 12. 次元斩·甲 蓄势与收刀：西巷南偏西低仰角双主体构图——画左完整四段收刀李樱清晰不糊不切边，画右整颗 R=3.2m 亮银蓝菲涅尔暗蓝空间球 + 44 斩线
+    { name: '次元斩·甲蓄势', t0: 5.55, t1: T_BLAST, debrisCap: 0.22, cam: dollyShot(5.55, T.click, { pos: G4(-933.2, -49.3, 224.0), tgt: G4(-927.3, -49.6, 220.6), lens: 17.0 }, { pos: G4(-932.8, -49.35, 224.0), tgt: G4(-927.1, -49.5, 220.7), lens: 18.0 }) },
+    // 13. 斩开·震退：同侧平稳宽广角并收小东移，完整收进左端李樱全身（绝不在左下角裁出半截断手）+ 全球亮白 + 4 道「绝」斩击环 + 震退 3.8m + 唯一红字 3791
+    { name: '斩开·震退', t0: T_BLAST, t1: 7.55, debrisCap: 0.22, cam: dollyShot(T_BLAST, 7.55, { pos: G4(-933.4, -49.1, 224.0), tgt: G4(-926.8, -49.4, 221.0), lens: 15.5 }, { pos: G4(-932.2, -49.1, 224.1), tgt: G4(-926.2, -49.4, 221.1), lens: 16.0 }) },
     // 14. 抢窗按石·蓄音爆：监守者左肩后方东南越肩对峙双人镜（无缝顺接 7-传送脱身 镜 1），画左中李樱正面低姿戒备左手攥紧亮紫传送石，画右前景监守者胸口爆发冷青光起蓄音爆
     { name: '抢窗按石', t0: 7.55, t1: 99, cam: dollyShot(7.55, endA, { pos: G4(-919.3, -47.7, 224.0), tgt: G4(-929.0, -49.7, 220.2), lens: 23 }, { pos: G4(-918.8, -47.4, 224.1), tgt: G4(-929.0, -49.7, 220.0), lens: 25 }) },
   ],
