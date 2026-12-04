@@ -734,8 +734,15 @@ const shots: ShotDef[] = [
   { name: '棍', t0: 1.12, t1: 1.45, cam: dollyShot(1.12, 1.45, { pos: g(-889.9, -48.6, 223.1), tgt: lerpV(liChest(CLUB), hpChest(CLUB), 0.5) as V3, lens: 20 }, { pos: g(-890.1, -48.7, 223.0), tgt: up(lerpV(liChest(CLUB), hpChest(CLUB), 0.5) as V3, 0.2), lens: 20 }) },
   // 踢：东南边贴地，回旋踢从他头顶扫过，他从腿底下钻到黄叛南边（那根柱子在后面）
   { name: '踢', t0: 1.45, t1: 1.92, cam: dollyShot(1.45, 1.92, { pos: g(-886.8, -49.8, 222.6), tgt: g(-891.0, -49.4, 220.4), lens: 18 }, { pos: g(-886.9, -49.8, 222.8), tgt: g(-891.6, -49.3, 221.2), lens: 18 }) },
-  // 三连：东南边，他在画左、黄叛在画右，横、撩两刀砍在弓身上，一下一下推开
-  { name: '三连', t0: 1.92, t1: 2.55, cam: dollyShot(1.92, 2.55, { pos: g(-887.0, -48.8, 223.6), tgt: lerpV(liChest(S1), hpChest(S1), 0.5) as V3, lens: 20 }, { pos: g(-887.0, -48.8, 223.3), tgt: lerpV(liChest(S2), hpChest(S2), 0.5) as V3, lens: 20 }) },
+  // 三连：他在画左、黄叛在画右，横、撩两刀砍在弓身上，一下一下推开；机位从东南绕到东边、跟着两人中间那一点走，顺着下一镜「盾」（东北）的方向转
+  //   （三看乙：近身那一串 0.3～0.5 秒一镜、机位挪零点几米，不跟着刀和弓走）
+  { name: '三连', t0: 1.92, t1: 2.55, cam: (a) => {
+    const k = smoothstep01(win(a, 1.92, 2.55));
+    const mid = lerpV(liChest(a), hpChest(a), 0.5) as V3;
+    const ang = (lerp(-44, -16, k) * Math.PI) / 180;
+    const r = lerp(5.0, 4.5, k);
+    return { pos: [mid[0] + r * Math.cos(ang), mid[1] + r * Math.sin(ang), -48.8 + 50 + 0.15 * k] as V3, tgt: mid, lens: 20 };
+  } },
   // 盾：黄叛右肩后头（东北边，和三连、掀翻同在两人连线东边，不越轴；三连已经从东南拍过），隔着护盾正对他：第三刀砍上护盾（停 4 帧，裂），第四刀紧跟（停 6 帧，碎）。
   //   看片乙 9：原来机位在他身后偏东，开头他只露画左一条后背；复看乙 M5：贴在黄叛肩后护盾占满画，再往东北退一格半，黄叛、护盾、他三样都在画里
   { name: '盾', t0: 2.55, t1: 2.98, cam: dollyShot(2.55, 2.98, { pos: g(-887.6, -48.3, 216.9), tgt: lerpV(SHIELD_AT, liChest(S3), 0.35) as V3, lens: 18 }, { pos: g(-887.45, -48.35, 216.75), tgt: lerpV(SHIELD_AT, liChest(S4), 0.4) as V3, lens: 18 }) },
