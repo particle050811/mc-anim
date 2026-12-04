@@ -11,15 +11,17 @@ import type { V3 } from '@engine/core/坐标.ts';
 
 const fxOf = (seg: SegKey, e: EnvDef): EnvFx => {
   const sec = storyOf(seg, e.t);
+  // 用户 12-04 批准（第 2 条全片推广）：古城借刀全片关闭 2D 黑条纹裂纹贴花（cracks 默认 false），
+  // 地面冲击由 借刀/受压方块.ts 自动替换为 MC 风格连块受压倾斜方块与原版 destroy_stage 挖掘裂纹，撞墙由崩碎与 rimTilt 表现
   switch (e.kind) {
     case 'landing':
-      return heavyLanding({ sec, at: e.at, strength: e.strength, crater: e.crater, seed: e.seed });
+      return heavyLanding({ sec, at: e.at, strength: e.strength, crater: e.crater, tier: e.tier, cracks: e.cracks ?? false, seed: e.seed });
     case 'steps':
-      return footstepsFx({ steps: e.steps.map((s) => ({ sec: storyOf(seg, s.t), at: s.at, dir: s.dir })), strong: e.strong, seed: e.seed });
+      return footstepsFx({ steps: e.steps.map((s) => ({ sec: storyOf(seg, s.t), at: s.at, dir: s.dir })), strong: e.strong, cracks: false, seed: e.seed });
     case 'wall':
-      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, seed: e.seed, clip: e.clip, ...(e.crack ? { crack: e.crack } : {}) });
+      return wallImpact({ sec, at: e.at, normal: e.normal, velocity: e.velocity, width: e.width, height: e.height, penetrate: e.penetrate, depth: e.depth, crater: e.crater, tier: e.tier, cracks: e.cracks ?? false, seed: e.seed, clip: e.clip, ...(e.crack ? { crack: e.crack } : {}) });
     case 'smash':
-      return groundSmash({ sec, at: e.at, radius: e.radius, strength: e.strength, seed: e.seed });
+      return groundSmash({ sec, at: e.at, radius: e.radius, strength: e.strength, tier: e.tier, cracks: e.cracks ?? false, seed: e.seed });
     case 'gust':
       return gustFx(sec, e.at, e.dir, e.strength ?? 1, e.seed);
   }

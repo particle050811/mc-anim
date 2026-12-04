@@ -10,11 +10,17 @@ const soundTable: SoundTable = {
       "loudness": -18,
       "sha": "3e49dd7324dd"
     },
-    "音效/block.stone.step.1": {
+    "音效/block.stone.fall.1": {
       "duration": 0.609388,
       "peakDb": -8.9,
       "loudness": -33.4,
       "sha": "e94a295a8764"
+    },
+    "音效/block.stone.fall.2": {
+      "duration": 0.484376,
+      "peakDb": -7,
+      "loudness": -33.9,
+      "sha": "2cfbf8787436"
     },
     "音效/block.stone.step.2": {
       "duration": 0.484376,
@@ -46,11 +52,35 @@ const soundTable: SoundTable = {
       "loudness": -29.7,
       "sha": "2b65e1bdb942"
     },
-    "音效/entity.player.splash.high_speed": {
-      "duration": 3.026667,
-      "peakDb": 0.1,
-      "loudness": -16.9,
-      "sha": "23465cd6325f"
+    "音效/efn.whoosh_heavy_1": {
+      "duration": 1.22,
+      "peakDb": -8.8,
+      "loudness": -23.3,
+      "sha": "95a84facdccc"
+    },
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
+    },
+    "音效/item.armor.equip_iron.1": {
+      "duration": 0.456,
+      "peakDb": -7.3,
+      "loudness": -27.2,
+      "sha": "0cc22f07f8d4"
+    },
+    "音效/item.armor.equip_iron.2": {
+      "duration": 0.437,
+      "peakDb": -11.1,
+      "loudness": -28.1,
+      "sha": "6139bb0f595a"
+    },
+    "音效/item.elytra.flying": {
+      "duration": 10.220333,
+      "peakDb": -12.3,
+      "loudness": -24.9,
+      "sha": "0f51f0fd6647"
     }
   },
   "lines": {

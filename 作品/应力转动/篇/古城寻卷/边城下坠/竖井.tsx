@@ -14,7 +14,9 @@ import * as THREE from 'three';
 import { BlockMesh, type BlockMeshInfo } from '@engine/voxel/方块网格.tsx';
 import { pngDir, type Png } from '@engine/model/贴图.ts';
 import { BORDER_TOWN } from '../../../地点/边城/边城轮廓.tsx';
+import { USE_ROUGH_SHAFT, buildRoughShaftPlan } from '../../../地点/边城/布局/竖井几何.ts';
 import { borderTownPos } from '../../../地点/主世界/主世界116.ts';
+import { RoughShaftWallsMesh } from './粗糙竖井.tsx';
 import shaftRaw from 'asset:网格/竖井4x/头';
 import shaftBin from 'asset:网格/竖井4x/顶点';
 import shaftAtlas from 'asset:贴图/镜头/6-3-下坠/竖井4x.网格';
@@ -105,7 +107,8 @@ const SHAFT = shaftRaw as unknown as BlockMeshInfo;
   if ((SHAFT.to[0] - SHAFT.from[0] + 1) / 2 !== shaftHalfWidth || (SHAFT.to[2] - SHAFT.from[2] + 1) / 2 !== shaftHalfWidth || pitSurfaceTable.半宽 + 0.5 !== shaftHalfWidth)
     throw new Error('竖井.tsx：竖井网格、坑面表、城的地面挖的洞 三者的范围对不上');
 }
-export const ShaftWalls: React.FC = () => <BlockMesh info={SHAFT} bin={shaftBin} atlas={shaftAtlas} />;
+export const ShaftWalls: React.FC = () =>
+  USE_ROUGH_SHAFT ? <RoughShaftWallsMesh /> : <BlockMesh info={SHAFT} bin={shaftBin} atlas={shaftAtlas} />;
 // 地下（竖井、古城）的雾：照古城4x 的满视距 `FOG_4X`（全片通用规矩，用户 10-19：远处不露底），画面底色也用它的雾色。地面以上照旧用飞行的雾。
 export const UnderFog: React.FC = () => <fog attach="fog" args={[FOG_4X.color, FOG_4X.near, FOG_4X.far]} />;
 export const UNDER_BACKGROUND = FOG_4X.color;
@@ -139,6 +142,14 @@ export const AncientCity: React.FC<{ center: number[]; slamSec?: number }> = ({ 
 // ---------- 坑面高度（碎块落点用） ----------
 // 以井心为原点的场景 x、y 偏移那一格，坑面顶面的场景 z；井口（往下直通古城洞顶）给 null，竖井网格以外按城的地面
 export const pitSurfaceZAt = (dx: number, dy: number): number | null => {
+  if (USE_ROUGH_SHAFT) {
+    const pit = buildRoughShaftPlan().pitSurface;
+    const i = Math.floor(dx + 0.5) + pit.halfWidth;
+    const j = Math.floor(dy + 0.5) + pit.halfWidth;
+    const relZ = pit.depthGrid[i]?.[j];
+    if (relZ === undefined) return groundZ;
+    return relZ === null ? null : groundZ + relZ;
+  }
   const i = Math.floor(dx + 0.5) + pitSurfaceTable.半宽;
   const j = Math.floor(dy + 0.5) + pitSurfaceTable.半宽;
   const relZ = pitSurfaceTable.高[i]?.[j];

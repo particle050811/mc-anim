@@ -3233,3 +3233,180 @@
 ]
 ["sourcing"."artifacts"]
 "贴图/方块动画/minecraft/block/*" = "src/贴图/方块动画/minecraft/block/*.png"
+
+# 边城机械动力重做原型与建筑资产（第五轮第 6 条，先给核对-边城机械动力原型 静帧用；全部从 Create 6.0.8 + 原版 1.20.1 jar 原样提取）
+[["sourcing"]]
+"displayName" = "边城机械动力原型"
+"work" = "应力转动"
+"requires" = ["create", "client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "机械动力 Create 6.0.8 + 原版 Minecraft 1.20.1"
+"license" = "MIT + Mojang EULA"
+"steps" = [
+  ["导出模型", "{jar:create,client-1.20.1}", "src/模型/场景/边城机械动力块.模型.json",
+    "安山机壳=create:block/andesite_casing", "黄铜机壳=create:block/brass_casing", "铜机壳=create:block/copper_casing",
+    "列车机壳=create:block/railway_casing", "工业铁块=create:block/industrial_iron_block", "黄铜块=create:block/brass_block",
+    "安山合金块=create:block/andesite_alloy_block", "铜瓦=create:block/copper_shingles", "斑驳铜瓦=create:block/exposed_copper_shingles",
+    "锈蚀铜瓦=create:block/weathered_copper_shingles", "氧化铜瓦=create:block/oxidized_copper_shingles", "铜瓦顶砖=create:block/copper_tiles",
+    "铜瓦楼梯=create:copper_shingle_stairs[facing=east,half=bottom,shape=straight]",
+    "锈蚀铜瓦楼梯=create:weathered_copper_shingle_stairs[facing=east,half=bottom,shape=straight]",
+    "氧化铜瓦楼梯=create:oxidized_copper_shingle_stairs[facing=east,half=bottom,shape=straight]",
+    "切制安山岩砖=create:block/cut_andesite_bricks", "小安山岩砖=create:block/small_andesite_bricks",
+    "切制安山岩楼梯=create:cut_andesite_brick_stairs[facing=east,half=bottom,shape=straight]",
+    "切制安山岩倒梯=create:cut_andesite_brick_stairs[facing=east,half=top,shape=straight]",
+    "切制安山岩台阶=create:cut_andesite_brick_slab[type=bottom]",
+    "切制深板岩砖=create:block/cut_deepslate_bricks", "切制深板岩倒梯=create:cut_deepslate_brick_stairs[facing=east,half=top,shape=straight]",
+    "切制凝灰岩砖=create:block/cut_tuff_bricks", "装饰铁窗=create:block/ornate_iron_window",
+    "工业铁窗=create:block/industrial_iron_window", "深橡木窗=create:block/dark_oak_window",
+    "金属桁架柱=create:block/metal_girder/block_pole", "金属桁架X=create:block/metal_girder/block_x",
+    "金属桁架Z=create:block/metal_girder/block_z", "金属桁架十字=create:block/metal_girder/block_cross",
+    "黄铜脚手架=create:block/brass_scaffolding", "安山脚手架=create:block/andesite_scaffolding",
+    "铜梯=create:block/copper_ladder", "流体储罐单=create:block/fluid_tank/block_single",
+    "流体储罐中=create:block/fluid_tank/block_middle", "流体储罐顶=create:block/fluid_tank/block_top",
+    "流体储罐底=create:block/fluid_tank/block_bottom", "流体储罐窗=create:block/fluid_tank/block_middle_window",
+    "铜管X=create:block/fluid_pipe/core_x", "铜管Y=create:block/fluid_pipe/core_y",
+    "铜管Z=create:block/fluid_pipe/core_z", "铜管节=create:block/fluid_pipe/casing",
+    "蒸汽哨=create:block/steam_whistle/block_large_floor", "蒸汽哨管=create:block/steam_whistle/extension/large_double",
+    "蒸汽引擎座=create:block/steam_engine/block", "蒸汽活塞=create:block/steam_engine/piston", "蒸汽连杆=create:block/steam_engine/linkage",
+    "翻牌屏=create:block/display_board/block", "压力表座=create:block/gauge/base",
+    "应力表头=create:block/gauge/stressometer/head", "转速表头=create:block/gauge/speedometer/head", "表盘=create:block/gauge/dial",
+    "齿轮箱=create:block/gearbox/block", "链式传动箱=create:block/encased_chain_drive/middle_horizontal",
+    "传动杆=create:shaft[axis=x]", "齿轮=create:cogwheel[axis=x]", "大齿轮=create:large_cogwheel[axis=x]",
+    "风车轴承=create:windmill_bearing[facing=north]", "白帆=create:white_sail[facing=north]", "帆框=create:sail_frame[facing=north]",
+    "压块机座=create:block/mechanical_press/block", "压块机头=create:block/mechanical_press/head", "钻机座=create:block/mechanical_drill/block",
+    "动力臂座=create:block/mechanical_arm/base", "动力臂下=create:block/mechanical_arm/lower_body", "动力臂上=create:block/mechanical_arm/upper_body",
+    "传送带中=create:block/belt/middle", "传送带端=create:block/belt/start",
+    "石砖=minecraft:block/stone_bricks", "裂纹石砖=minecraft:block/cracked_stone_bricks", "苔石砖=minecraft:block/mossy_stone_bricks",
+    "深板岩砖=minecraft:block/deepslate_bricks", "裂纹深板岩砖=minecraft:block/cracked_deepslate_bricks", "深板岩瓦=minecraft:block/deepslate_tiles",
+    "平滑石头=minecraft:block/smooth_stone", "平滑石台阶=minecraft:smooth_stone_slab[type=bottom]", "平滑石上半砖=minecraft:smooth_stone_slab[type=top]",
+    "磨制安山岩=minecraft:block/polished_andesite", "安山岩=minecraft:block/andesite", "石头=minecraft:block/stone",
+    "圆石=minecraft:block/cobblestone", "深板岩=minecraft:block/deepslate", "凝灰岩=minecraft:block/tuff",
+    "泥土=minecraft:block/dirt", "砂土=minecraft:block/coarse_dirt", "砂砾=minecraft:block/gravel",
+    "砖块=minecraft:block/bricks", "云杉木板=minecraft:block/spruce_planks", "深橡木板=minecraft:block/dark_oak_planks",
+    "深橡上半砖=minecraft:dark_oak_slab[type=top]", "深橡楼梯=minecraft:dark_oak_stairs[facing=east,half=bottom,shape=straight]",
+    "去皮云杉立柱=minecraft:stripped_spruce_log[axis=y]", "去皮云杉横梁=minecraft:stripped_spruce_log[axis=x]",
+    "去皮深橡立柱=minecraft:stripped_dark_oak_log[axis=y]", "去皮深橡横梁=minecraft:stripped_dark_oak_log[axis=x]",
+    "深橡原木=minecraft:dark_oak_log[axis=y]", "锁链=minecraft:chain[axis=y,waterlogged=false]", "铁栏杆=minecraft:block/iron_bars_post",
+    "吊灯笼=minecraft:lantern[hanging=true,waterlogged=false]", "立灯笼=minecraft:lantern[hanging=false,waterlogged=false]",
+    "书架=minecraft:block/bookshelf", "木桶=minecraft:barrel[facing=up,open=false]",
+    "深板岩砖楼梯=minecraft:deepslate_brick_stairs[facing=east,half=bottom,shape=straight]",
+    "石砖楼梯=minecraft:stone_brick_stairs[facing=east,half=bottom,shape=straight]",
+    "石砖倒梯=minecraft:stone_brick_stairs[facing=east,half=top,shape=straight]",
+    "锌矿=create:block/zinc_ore", "深层锌矿=create:block/deepslate_zinc_ore",
+    "铜矿=minecraft:block/copper_ore", "深层铜矿=minecraft:block/deepslate_copper_ore",
+    "磨制黑石=minecraft:block/polished_blackstone", "黑色混凝土=minecraft:block/black_concrete"],
+  ["导出模型", "{jar:create,client-1.20.1}", "src/模型/场景/边城大水车.模型.json", "assets/create/models/block/large_water_wheel/waterwheel_large.obj",
+    "axis=assets/create/textures/block/axis.png", "axis_top=assets/create/textures/block/axis_top.png",
+    "waterwheel_log=assets/minecraft/textures/block/oak_log.png", "waterwheel_metal=assets/create/textures/block/waterwheel_metal.png",
+    "waterwheel_plank=assets/minecraft/textures/block/oak_planks.png", "waterwheel_stripped_log=assets/minecraft/textures/block/oak_log_top.png"],
+  ["导出模型", "{jar:create,client-1.20.1}", "src/模型/场景/边城小水车.模型.json", "assets/create/models/block/water_wheel/water_wheel.obj",
+    "axis=assets/create/textures/block/axis.png", "axis_top=assets/create/textures/block/axis_top.png",
+    "waterwheel_log=assets/minecraft/textures/block/oak_log.png", "waterwheel_metal=assets/create/textures/block/waterwheel_metal.png",
+    "waterwheel_plank=assets/minecraft/textures/block/oak_planks.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城飞轮.模型.json", "assets/create/models/block/flywheel/flywheel.obj",
+    "m_0=assets/create/textures/block/flywheel.png", "m_1=assets/create/textures/block/axis.png", "m_2=assets/create/textures/block/axis_top.png"],
+]
+["sourcing"."artifacts"]
+"模型/场景/边城机械动力块" = "src/模型/场景/边城机械动力块.模型.json"
+"贴图/场景/边城机械动力块" = "src/模型/场景/边城机械动力块.模型.png"
+"模型/场景/边城大水车" = "src/模型/场景/边城大水车.模型.json"
+"贴图/场景/边城大水车" = "src/模型/场景/边城大水车.模型.png"
+"模型/场景/边城小水车" = "src/模型/场景/边城小水车.模型.json"
+"贴图/场景/边城小水车" = "src/模型/场景/边城小水车.模型.png"
+"模型/场景/边城飞轮" = "src/模型/场景/边城飞轮.模型.json"
+"贴图/场景/边城飞轮" = "src/模型/场景/边城飞轮.模型.png"
+
+# 边城机械动力正式施工补件（Create 6.0.8 链式滑索真 OBJ、无缝连通铁窗/镶框玻璃贴图、工业仪表/龙门/滑轮/纸箱/氧化铜/墙柱/旗帜等 70+ 补块）。
+# 作品级登记在 作品/应力转动/资产表/ 与 资产锁/，不改全局方块表，也不动已锁定的「边城机械动力原型」。
+[["sourcing"]]
+"displayName" = "边城机械动力补件"
+"work" = "应力转动"
+"requires" = ["create", "client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "机械动力 Create 6.0.8 + 原版 Minecraft 1.20.1"
+"license" = "MIT + Mojang EULA"
+"steps" = [
+  ["导出模型", "{jar:create,client-1.20.1}", "src/模型/场景/边城机械动力补块.模型.json",
+    "工厂仪表=create:block/factory_gauge/panel", "工厂仪表亮=create:block/factory_gauge/panel_with_bulb",
+    "工厂仪表补货=create:block/factory_gauge/panel_restocker_with_bulb",
+    "捆扎纸箱=create:block/bound_cardboard_block", "纸箱=create:block/cardboard_block",
+    "蛙港=create:block/package_frogport/block", "包裹信箱=create:block/package_postbox/block_closed",
+    "打包机=create:block/packager/block", "黄铜漏斗=create:block/brass_funnel_horizontal_push_unpowered",
+    "溜槽窗=create:block/chute/block_windowed", "置物台=create:block/depot/block",
+    "绳索滑轮=create:block/rope_pulley/block", "绳索卷=create:block/rope_pulley/rope_coil",
+    "绳索=create:block/rope_pulley/rope", "绳索磁头=create:block/rope_pulley/pulley_magnet",
+    "龙门轴中=create:block/gantry_shaft/block_middle", "龙门轴端=create:block/gantry_shaft/block_end",
+    "龙门滑车横=create:block/gantry_carriage/horizontal", "龙门滑车竖=create:block/gantry_carriage/vertical",
+    "蒸汽轴连=create:block/steam_engine/shaft_connector", "蒸汽表=create:block/steam_engine/gauge",
+    "动力臂爪=create:block/mechanical_arm/claw_base", "动力臂齿轮=create:block/mechanical_arm/cog",
+    "鼓风机=create:block/encased_fan/block", "风机扇叶=create:block/encased_fan/propeller",
+    "离合器=create:block/clutch/block", "反转齿轮箱=create:block/gearshift/block",
+    "模拟拉杆=create:block/analog_lever/block",
+    "发条轴承=create:clockwork_bearing[facing=north]",
+    "标牌座=create:block/placard", "红石链接=create:block/redstone_link/transmitter",
+    "无轴齿轮=create:block/cogwheel_shaftless", "无轴大齿轮=create:block/large_cogwheel_shaftless",
+    "安山包齿轮=create:block/andesite_encased_cogwheel", "黄铜包齿轮=create:block/brass_encased_cogwheel",
+    "安山包大齿轮=create:block/andesite_encased_large_cogwheel", "黄铜包大齿轮=create:block/brass_encased_large_cogwheel",
+    "动力锯=create:block/mechanical_saw/horizontal", "搅拌器=create:block/mechanical_mixer/block",
+    "风化铁块=create:block/weathered_iron_block", "风化铁窗=create:block/weathered_iron_window_1",
+    "铜块=minecraft:block/copper_block", "斑驳铜块=minecraft:block/exposed_copper",
+    "锈蚀铜块=minecraft:block/weathered_copper", "氧化铜块=minecraft:block/oxidized_copper",
+    "斑驳铜瓦楼梯=create:exposed_copper_shingle_stairs[facing=east,half=bottom,shape=straight]",
+    "铜瓦台阶=create:copper_shingle_slab[type=bottom]", "斑驳铜瓦台阶=create:exposed_copper_shingle_slab[type=bottom]",
+    "锈蚀铜瓦台阶=create:weathered_copper_shingle_slab[type=bottom]", "氧化铜瓦台阶=create:oxidized_copper_shingle_slab[type=bottom]",
+    "斑驳铜顶砖=create:block/exposed_copper_tiles", "锈蚀铜顶砖=create:block/weathered_copper_tiles",
+    "氧化铜顶砖=create:block/oxidized_copper_tiles",
+    "切制深板岩楼梯=create:cut_deepslate_brick_stairs[facing=east,half=bottom,shape=straight]",
+    "切制深板岩台阶=create:cut_deepslate_brick_slab[type=bottom]",
+    "切制深板岩柱=create:block/cut_deepslate_bricks_wall_post", "切制安山岩柱=create:block/cut_andesite_bricks_wall_post",
+    "黄铜梯=create:block/brass_ladder", "安山梯=create:block/andesite_ladder",
+    "红砖楼梯=minecraft:brick_stairs[facing=east,half=bottom,shape=straight]",
+    "红砖倒梯=minecraft:brick_stairs[facing=east,half=top,shape=straight]",
+    "红砖台阶=minecraft:brick_slab[type=bottom]",
+    "深板岩瓦楼梯=minecraft:deepslate_tile_stairs[facing=east,half=bottom,shape=straight]",
+    "深板岩瓦台阶=minecraft:deepslate_tile_slab[type=bottom]",
+    "横锁链X=minecraft:chain[axis=x,waterlogged=false]", "横锁链Z=minecraft:chain[axis=z,waterlogged=false]",
+    "深橡活板门=minecraft:dark_oak_trapdoor[facing=north,half=bottom,open=false]",
+    "云杉活板门=minecraft:spruce_trapdoor[facing=north,half=bottom,open=false]",
+    "铁活板门=minecraft:iron_trapdoor[facing=north,half=bottom,open=false]",
+    "深橡栅栏=minecraft:block/dark_oak_fence_post", "云杉栅栏=minecraft:block/spruce_fence_post",
+    "泥砖=minecraft:block/mud_bricks", "方解石=minecraft:block/calcite", "白色陶瓦=minecraft:block/white_terracotta",
+    "白色羊毛=minecraft:block/white_wool", "蓝色羊毛=minecraft:block/blue_wool", "黄色羊毛=minecraft:block/yellow_wool",
+    "红色羊毛=minecraft:block/red_wool", "橙色羊毛=minecraft:block/orange_wool",
+    "草方块=minecraft:grass_block[snowy=false]", "橡树叶=minecraft:block/oak_leaves",
+    "橡木原木=minecraft:oak_log[axis=y]", "去皮橡木原木=minecraft:stripped_oak_log[axis=y]",
+    "--染色", "*grass_block_top=#91bd59,*grass_block_side_overlay=#91bd59,*oak_leaves=#77ab2f"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮壳.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_casing.obj",
+    "assets/create/textures/block/conveyor_casing.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_wheel.obj",
+    "assets/create/textures/block/conveyor_casing.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮轴.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_shaft.obj",
+    "axis=assets/create/textures/block/axis.png",
+    "axis_top=assets/create/textures/block/axis_top.png",
+    "bullwheel=assets/create/textures/block/bullwheel.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城链轮口.模型.json",
+    "assets/create/models/block/chain_conveyor/conveyor_ports.obj",
+    "assets/create/textures/block/conveyor_port.png"],
+  ["导出模型", "{jar:create}", "src/模型/场景/边城无缝窗.贴图",
+    "装饰铁窗连通=assets/create/textures/block/palettes/ornate_iron_window_connected.png",
+    "装饰铁窗端=assets/create/textures/block/palettes/ornate_iron_window_end.png",
+    "工业铁窗连通=assets/create/textures/block/palettes/industrial_iron_window_connected.png",
+    "镶框玻璃连通=assets/create/textures/block/palettes/framed_glass_connected.png"],
+  ["导出模型", "{jar:client-1.20.1}", "src/模型/场景/边城无缝窗.贴图",
+    "铁链=assets/minecraft/textures/block/chain.png"],
+]
+["sourcing"."artifacts"]
+"模型/场景/边城机械动力补块" = "src/模型/场景/边城机械动力补块.模型.json"
+"贴图/场景/边城机械动力补块" = "src/模型/场景/边城机械动力补块.模型.png"
+"模型/场景/边城链轮壳" = "src/模型/场景/边城链轮壳.模型.json"
+"贴图/场景/边城链轮壳" = "src/模型/场景/边城链轮壳.模型.png"
+"模型/场景/边城链轮" = "src/模型/场景/边城链轮.模型.json"
+"贴图/场景/边城链轮" = "src/模型/场景/边城链轮.模型.png"
+"模型/场景/边城链轮轴" = "src/模型/场景/边城链轮轴.模型.json"
+"贴图/场景/边城链轮轴" = "src/模型/场景/边城链轮轴.模型.png"
+"模型/场景/边城链轮口" = "src/模型/场景/边城链轮口.模型.json"
+"贴图/场景/边城链轮口" = "src/模型/场景/边城链轮口.模型.png"
+"贴图/场景/边城无缝窗/*" = "src/模型/场景/边城无缝窗.贴图/*.png"

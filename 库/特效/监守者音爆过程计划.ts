@@ -14,7 +14,7 @@
 // 坐标：场景坐标（Z 朝上，格）；时间：秒（开始时刻留 START_EPS 容差）。画在 监守者音爆过程.tsx；扭曲交给 ShockDistortion（plan.shocks、plan.tube）。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { clamp01, easeInQuad, easeOutCubic, lerp, mulberry32, smoothstep } from '../../engine/core/数学.ts';
-import type { BreakEvent } from './方块崩碎计划.ts';
+import { mountainSonicTrench, type BreakEvent } from './方块崩碎预设.ts';
 import { START_EPS, type Shock, type ShockTube } from './冲击扭曲状态.ts';
 import type { FxLight } from './动态光.tsx';
 import { Glow } from './光片项.ts';
@@ -52,6 +52,8 @@ export type SonicBoomFxOptions = {
   /** 蓄力时往胸口收的东西从多远起的倍数，默认 1：能量线 4～8 格、吸起来的碎块串 3.3～5.5 格、吸进来的尘 5.5 格。
    *  有人站在它跟前、镜头从人背后拍时调小，这些就不从人身上、镜头跟前扫过去 */
   chargeRadius?: number;
+  /** 破坏规模档位：normal 保持原样；mountain 启用宽 5～8 格贯通巨沟、满屏多尺度飞石、沟沿翘块与加宽空气扭曲管（用户 12-04 第 7 条） */
+  tier?: 'normal' | 'mountain';
 };
 
 /** 一条往胸口收的能量线：出生、收进去用几秒、从胸口往外的方向（单位）、起始离胸口多远、转几圈、宽 */
@@ -144,13 +146,14 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     const d = (i + 1) * spacing;
     return { p: at(d), sec: fireSec + d / speed, gray: lerp(0.6, 1, rand()), size: lerp(0.85, 1.15, rand()) };
   });
+  const isMountain = o.tier === 'mountain';
   // 出手前 1.3 秒起每 0.3 秒收一圈，每圈 0.42 秒，最后一圈正好收进出手那一下
   const convergeSecs = [0, 1, 2, 3].map((j) => fireSec - 1.3 + j * 0.3).filter((t) => t >= o.chargeStartSec);
-  const converging: Shock[] = convergeSecs.map((t) => ({ at: o.origin, sec: t, radius: 3.2 * scale, ringSec: CONVERGE_RING_SEC, strength: 1.1, chroma: 0.12, implode: true }));
+  const converging: Shock[] = convergeSecs.map((t) => ({ at: o.origin, sec: t, radius: (isMountain ? 4.8 : 3.2) * scale, ringSec: CONVERGE_RING_SEC, strength: 1.1, chroma: 0.12, implode: true }));
   const shocks: Shock[] = [
     ...converging,
-    { at: o.origin, sec: fireSec, radius: 5 * scale, ringSec: 0.3, strength: 1.1, chroma: 0.15, blur: 0.03 },
-    { at: o.target, sec: hitSec, radius: 4 * scale, ringSec: 0.28, strength: 1.2, chroma: 0.15, blur: 0.05 },
+    { at: o.origin, sec: fireSec, radius: (isMountain ? 8.5 : 5) * scale, ringSec: 0.34, strength: isMountain ? 1.35 : 1.1, chroma: 0.17, blur: 0.035, ...(isMountain ? { rim: 0.32, rimColor: [0.65, 0.96, 1] as const } : {}) },
+    { at: o.target, sec: hitSec, radius: (isMountain ? 9.5 : 4) * scale, ringSec: 0.38, strength: isMountain ? 1.5 : 1.2, chroma: 0.2, blur: 0.055, ...(isMountain ? { rim: 0.36, rimColor: [0.65, 0.96, 1] as const } : {}) },
   ];
   // ---- 蓄力的能量线、尘、细碎 ----
   const ground = o.ground ?? o.origin[2] - 1.6;
@@ -201,12 +204,56 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
   if (o.trench !== false) {
     const t = o.trench ?? {};
     const start = t.from ?? 3;
-    const flat = (d: number): V3 => [o.origin[0] + dir[0] * d, o.origin[1] + dir[1] * d, ground + 0.45];
-    const r0 = t.r0 ?? 1.0, r1 = t.r1 ?? 2.0;
-    // 一部分碎渣头 0.45 秒拖青色亮线、贴着弯路画：黑地上翻起来的弧靠这条线看得见（尘晚 0.25～0.35 秒起）
-    const trails = { count: Math.round(50 * scale), dur: 0.45, color: [0.55, 0.95, 1] as Rgb, width: 0.03, len: 0.1 };
-    if (distance > start + 1) breakEvents.push({ kind: 'cone', sec: fireSec + start / speed, from: flat(start), to: flat(reach), r0, r1, speed, push: 10, spread: 14, lift: 10, dust: 0.7, dustDelay: 0.35, trails, seed: seed * 7 + 11, dustColor });
-    breakEvents.push({ kind: 'cone', sec: hitSec - 1 / speed, from: at(distance - 1), to: at(reach), r0: 1.4 * scale, r1: 2.2 * scale, speed, push: 16, spread: 8, lift: 6, dust: 0.7, dustDelay: 0.25, trails, seed: seed * 7 + 13, dustColor });
+    const flat = (d: number): V3 => [o.origin[0] + dir[0] * d, o.origin[1] + dir[1] * d, ground + (isMountain ? 0.2 : 0.45)];
+    if (isMountain) {
+      const r0 = t.r0 ?? 2.6, r1 = t.r1 ?? 4.2;
+      const trails = { count: Math.round(115 * scale), dur: 0.55, color: [0.55, 0.95, 1] as Rgb, width: 0.038, len: 0.12, fall: 1.0, includeDebris: true };
+      if (distance > start + 1)
+        breakEvents.push(
+          mountainSonicTrench({
+            sec: fireSec + start / speed,
+            from: flat(start),
+            to: flat(reach),
+            r0,
+            r1,
+            speed,
+            push: 26,
+            spread: 24,
+            lift: 18,
+            dust: 0.85,
+            dustDelay: 0.28,
+            trails,
+            seed: seed * 7 + 11,
+            dustColor,
+          }),
+        );
+      breakEvents.push(
+        mountainSonicTrench({
+          sec: hitSec - 1 / speed,
+          from: at(distance - 1),
+          to: at(reach),
+          r0: Math.max(2.6, 2.6 * scale),
+          r1: Math.max(4.4, 4.4 * scale),
+          speed,
+          push: 34,
+          spread: 18,
+          lift: 14,
+          maxDebris: 420,
+          chips: 1200,
+          dust: 0.85,
+          dustDelay: 0.22,
+          trails,
+          seed: seed * 7 + 13,
+          dustColor,
+        }),
+      );
+    } else {
+      const r0 = t.r0 ?? 1.0, r1 = t.r1 ?? 2.0;
+      // 一部分碎渣头 0.45 秒拖青色亮线、贴着弯路画：黑地上翻起来的弧靠这条线看得见（尘晚 0.25～0.35 秒起）
+      const trails = { count: Math.round(50 * scale), dur: 0.45, color: [0.55, 0.95, 1] as Rgb, width: 0.03, len: 0.1 };
+      if (distance > start + 1) breakEvents.push({ kind: 'cone', sec: fireSec + start / speed, from: flat(start), to: flat(reach), r0, r1, speed, push: 10, spread: 14, lift: 10, dust: 0.7, dustDelay: 0.35, trails, seed: seed * 7 + 11, dustColor });
+      breakEvents.push({ kind: 'cone', sec: hitSec - 1 / speed, from: at(distance - 1), to: at(reach), r0: 1.4 * scale, r1: 2.2 * scale, speed, push: 16, spread: 8, lift: 6, dust: 0.7, dustDelay: 0.25, trails, seed: seed * 7 + 13, dustColor });
+    }
   }
   // 蓄力：地上的碎块成串地被吸起来卷进胸口（不碎格，贴图取脚下那格）
   // 五串、每串四十来块走同一条螺旋；四成拖一截贴着弯路的青色亮线，前后的线连成一条亮带，方块是带子上的黑珠子（幽匿块、深板岩是黑的，光有方块在黑地上看不出成串）
@@ -238,12 +285,12 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     convergeSecs,
     convergeLengthSec: CONVERGE_RING_SEC,
     shocks,
-    tube: { from: o.origin, to: at(reach), startSec: fireSec, speed, halfWidth: 1.5 * scale, strength: 1.1, chroma: 0.14, decaySec: 0.4 },
+    tube: { from: o.origin, to: at(reach), startSec: fireSec, speed, halfWidth: (isMountain ? 2.8 : 1.5) * scale, strength: isMountain ? 1.35 : 1.1, chroma: isMountain ? 0.18 : 0.14, decaySec: isMountain ? 0.5 : 0.4 },
     rings,
-    sparks: [{ ...sparkPresets.blade, at: o.target, sec: hitSec, size: 1.4 * scale, count: 14, color: '#bdf4ff', dir: [-dir[0], -dir[1], -dir[2]], focus: 0.2, seed: seed * 31 + 7 }],
+    sparks: [{ ...sparkPresets.blade, at: o.target, sec: hitSec, size: (isMountain ? 2.1 : 1.4) * scale, count: isMountain ? 24 : 14, color: '#bdf4ff', dir: [-dir[0], -dir[1], -dir[2]], focus: 0.2, seed: seed * 31 + 7 }],
     impacts: [
-      { sec: fireSec, strength: 0.008, dir: [-dir[0], -dir[1], -dir[2]], durationSec: 0.2 },
-      { sec: hitSec, strength: 0.018, dir, durationSec: 0.4 },
+      { sec: fireSec, strength: isMountain ? 0.015 : 0.008, dir: [-dir[0], -dir[1], -dir[2]], durationSec: isMountain ? 0.3 : 0.2 },
+      { sec: hitSec, strength: isMountain ? 0.032 : 0.018, dir, durationSec: isMountain ? 0.55 : 0.4 },
     ],
     ground,
     breakEvents,

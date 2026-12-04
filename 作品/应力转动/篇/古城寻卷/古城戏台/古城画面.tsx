@@ -66,15 +66,37 @@ export const PlacedWool: React.FC<{ blocks: V3[]; popping?: { p: V3; k: number }
   </>
 );
 
+const groupTransform = (mat?: THREE.Matrix4) => {
+  if (!mat) return {};
+  const position = new THREE.Vector3();
+  const quaternion = new THREE.Quaternion();
+  mat.decompose(position, quaternion, new THREE.Vector3());
+  return { position, quaternion };
+};
+
 // 李樱：左腰挂刀鞘（刀在鞘里时露刀柄）；bladeOn 时右手握出鞘的刀，刀的方向按 骨架.tsx 的 bladeInHand（身体坐标里的角度）
 // handR：刀没出鞘时右手里拿的别的东西（6-4-1 开头还握着 6-3-6 的重锤）；handL：左手拿的（背在身后按传送石）；嘴：说话的口型（src/lib/口型.ts）
 // saya：刀连鞘整把握在右手（连鞘横抽）：方向照 blade、bladeSide，鞘口贴着护手、柄还在拳头里；腰上不挂鞘。不给 = 原样
-export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; saya?: boolean; handR?: React.ReactNode; handL?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, saya = false, handR, handL, mouth: mouth }) => (
+// sheath / sheathBlade：收刀约束（库/物品/拔刀剑收刀.ts）算出来的鞘相对左腰挂点变换、刀相对鞘变换；收刀那几帧刀由鞘带着画，确保刀尖精准入鞘不穿模
+export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; saya?: boolean; sheath?: THREE.Matrix4; sheathBlade?: THREE.Matrix4; handR?: React.ReactNode; handL?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, saya = false, sheath, sheathBlade, handR, handL, mouth: mouth }) => (
   <LiYing
     pose={pose}
     mouth={mouth}
     handL={handL}
-    hipL={saya ? undefined : <WornSheath sheathed={!bladeOn} />}
+    hipL={
+      saya ? undefined : sheath ? (
+        <group {...groupTransform(sheath)}>
+          <Sheath sheathed={!bladeOn} />
+          {bladeOn && sheathBlade && (
+            <group {...groupTransform(sheathBlade)}>
+              <DrawnKatana />
+            </group>
+          )}
+        </group>
+      ) : (
+        <WornSheath sheathed={!bladeOn} />
+      )
+    }
     handR={
       saya ? (
         <group quaternion={bladeInHand(pose, blade, bladeSide)}>
@@ -82,10 +104,12 @@ export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; bl
             <Sheath sheathed />
           </group>
         </group>
-      ) : bladeOn ? (
+      ) : bladeOn && !sheathBlade ? (
         <group quaternion={bladeInHand(pose, blade, bladeSide)}>
           <DrawnKatana />
         </group>
+      ) : bladeOn ? (
+        undefined
       ) : (
         handR
       )

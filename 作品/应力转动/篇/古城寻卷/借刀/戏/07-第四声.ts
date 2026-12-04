@@ -12,6 +12,7 @@ import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
 import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { blade, parryDown, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
+import { buildKatanaSheathePlan } from '../动作/收刀.ts';
 import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
@@ -19,7 +20,8 @@ import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, bowAimAt, groundBlend, onWool, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
 import { boundJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import { actionTime, type ArrowState, type Beat, type BlockPos, type BowFanSpec, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
+import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
+import { actionTime, type ArrowState, type Beat, type BlockPos, type BoostRingDef, type BowFanSpec, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type PressedBlockDef, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
 
 const key = '6-第四声';
 const SEC = 7;
@@ -97,9 +99,8 @@ const pinCam = smoothShot(
 
 // ---------- 时刻（动作秒） ----------
 const THUMP = SHRIEK + 0.35; // 地面一震、地底一声心跳
-const CHIBURI = 3.4;
-const NOTO = 3.62;
-const CLICK = 3.86; // 「咔」
+const CHIBURI = 3.31; // 甩刀（血振）起手：紧接切进「收刀」镜（3.30）
+const CLICK = 3.86; // 「咔」：精准卡在 4.000s（第 240 帧），保留前后 0.6s 死静与收刀音效落点
 const BACK = 4.95; // 他往后一纵进门洞
 const CRACK = 4.4; // 两个追兵中间裂开、碎屑跳
 const STEP_BACK = 4.75; // 黄叛往后退半步，刘心忠往裂口探一步看
@@ -115,6 +116,16 @@ const HOP_IN = arcMoveTimed(LI_START, LI0, 0.36, 0.6, 0.55);
 
 // ---------- 李樱 ----------
 const parryMove = parryDown(PARRY - 0.0917, -30, { holdFrames: 18 });
+// 完整四阶段拔刀剑收刀：甩刀（血振）→ 举弧找鞘口 → 沿鞘弧两段推刀入鞘 → 合锷「咔」+ 微回弹 → 松手鞘回腰（用户 12-04 第 8 条）
+const sheathePlan = buildKatanaSheathePlan({
+  chiburiStart: CHIBURI,
+  click: CLICK,
+  headYaw: -16,
+  headPitch: 4,
+  holdSec: 0.14,
+  releaseSec: 0.28,
+  endPose: { ...liPoses.iaiLoose, headPitch: -4 },
+});
 const backHop = arcMoveTimed(LI0, LI_DOOR, BACK, BACK + 0.26, 0.45);
 const liMove = moveTrack([HOP_IN, backHop]);
 const liPos = (a: number): V3 => (a < HOP_IN.t0 ? LI_START : liMove.at(a));
@@ -131,10 +142,7 @@ const liTrack = poseTrack([
   { t: 1.3, pose: { ...poses.iaiReady, headPitch: 12, pitch: -26, kneeR: 80 }, ease: 'inOut' },
   ...parryMove.keys,
   { t: SHRIEK + 0.2, pose: { ...poses.guard, armR: 44, armRRoll: 24, elbowR: 10, pitch: -18, headPitch: -6, headYaw: -30 }, ease: 'inOut' },
-  { t: CHIBURI - 0.1, pose: { ...poses.guard, armR: 50, armRRoll: 10, elbowR: 30, headYaw: -20 }, ease: 'inOut' },
-  { t: CHIBURI, pose: { ...liPoses.chiburi, headYaw: -20 }, ease: 'snap' },
-  { t: NOTO, pose: liPoses.noto, ease: 'inOut' },
-  { t: CLICK, pose: { ...liPoses.noto, armR: 26, armRRoll: 50, elbowR: 70 }, ease: 'snap' },
+  ...sheathePlan.keys,
   { t: 4.4, pose: { ...liPoses.iaiLoose, headPitch: -4 }, ease: 'inOut' },
   { t: BACK - 0.06, pose: liPoses.crouch, ease: 'in' },
   { t: BACK + 0.1, pose: { ...liPoses.spread, pitch: 10 }, ease: 'snap' },
@@ -146,10 +154,12 @@ const liTrack = poseTrack([
 const bladeAt = (a: number): BladeAim => {
   if (a < parryMove.keys[0].t) return sheathed;
   if (a < parryMove.end) return parryMove.blade!(a);
-  if (a < CHIBURI) return blade.low;
-  if (a < NOTO) return { drawn: true, angle: lerp(150, 200, smoothstep01(win(a, CHIBURI, CHIBURI + 0.1))), side: 30 };
-  if (a < CLICK) return { drawn: true, angle: lerp(200, 300, smoothstep01(win(a, NOTO, CLICK))), side: lerp(30, 0, win(a, NOTO, CLICK)) };
-  return sheathed;
+  if (a < CHIBURI - 0.09) return blade.low;
+  if (a < CHIBURI) {
+    const k = smoothstep01(win(a, CHIBURI - 0.09, CHIBURI));
+    return { drawn: true, angle: lerp(blade.low.angle, 162, k), side: lerp(blade.low.side, 12, k) };
+  }
+  return sheathePlan.bladeAt(a);
 };
 // 一直对着垛柱顶的黄叛；往后纵、脸朝着两个追兵（7-监守者钻出 头一帧的朝向）
 const liYawRaw = (a: number) => (a < BACK ? yawFromTo(liPos(a), HP_POST) : yawFromTo(LI_DOOR, lerpV(handoffB2.wardenEmerge, handoffB2.huangPan, 0.4) as V3));
@@ -169,8 +179,9 @@ export const liYingAt = (a: number): LiYingState => {
   return {
     pose,
     blade: bladeAt(a),
+    sheathing: sheathePlan.timing,
     handL: (a > HOP_IN.t1 - 0.14 && a < HOP_IN.t1 - 0.04) || (a > BACK + 0.12 && a < BACK + 0.22) ? 'wool' : undefined,
-    trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
+    trail: [{ start: PARRY - 0.08, end: parryMove.end }, sheathePlan.trail],
   };
 };
 // 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）。
@@ -326,21 +337,132 @@ const hits: HitEvent[] = [
   { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.6, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 }, sound: 'quake' }, // 地又一震
 ];
 
-// 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声，复看乙 S2：原来地上不起尘），黄叛跳下垛柱（七格高）落地，
-//   地裂时黄叛往后退半步、刘心忠往裂口探一步，地又一震黄叛再退一步、刘心忠往后退一大步
+// 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声），箭钉进感测体崩起冲击尘浪与碎渣（绝不伤感测体/尖啸体）；
+//   地裂三震关掉 2D 黑色贴纸裂纹线（cracks: false），改由下方 pressedBlocks + breaks 真实压斜方块与边缘震塌表现大地撕裂
 const env: EnvDef[] = [
+  // 箭钉进感测体：冲击碎渣与尘浪飞溅（gust 不碎方块、不叠额外声，零损伤第四声感测体/尖啸体）
+  { kind: 'gust', t: IMPACT, at: NAIL, dir: outDir, strength: 1.6, seed: 741 },
   // 尘浪加大（三看乙 Z2：地上看不出一圈冲击）
   { kind: 'gust', t: SHRIEK, at: SHRIEKER_FOOT, dir: flat(sub3(PIN_STOP, SHRIEKER_FOOT)), strength: 2.6, seed: 736 },
-  // 三震各在两人中间裂一圈、扬一圈尘、崩一把碎渣，一次比一次大（裂纹半径 2.8、4.6、5.4 格，压着两人脚下）；不炸坑（7-监守者钻出 从这里钻出来）。
+  // 三震各在两人中间扬尘、崩起扩大版碎渣与震屏，一次比一次凶；cracks: false 淘汰 2D 黑线贴纸，地裂视觉由 pressedBlocks + breaks 承接
   //   和上面同一刻同一处的打中算同一下，声音只跟打中那份（声音.ts 的 echoesHit）
-  { kind: 'landing', t: THUMP, at: crackAt, strength: 0.9, crater: false, seed: 737 },
-  { kind: 'landing', t: CRACK, at: crackAt, strength: 1.8, crater: false, seed: 738 },
-  { kind: 'landing', t: QUAKE2, at: crackAt, strength: 2.2, crater: false, seed: 739 },
+  { kind: 'landing', t: THUMP, at: crackAt, strength: 1.2, crater: false, cracks: false, seed: 737 },
+  { kind: 'landing', t: CRACK, at: crackAt, strength: 2.2, crater: false, cracks: false, seed: 738 },
+  { kind: 'landing', t: QUAKE2, at: crackAt, strength: 2.6, crater: false, cracks: false, seed: 739 },
+  { kind: 'gust', t: CRACK, at: crackAt, dir: flat(sub3(HP_DOWN, crackAt)), strength: 2.0, seed: 742 },
+  { kind: 'gust', t: QUAKE2, at: crackAt, dir: flat(sub3(LIU0, crackAt)), strength: 2.5, seed: 743 },
   { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
   { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
   { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(LIU_PEEK, LIU0)) }], by: '人', seed: 733 },
   { kind: 'steps', t: STEP2 + 0.15, steps: [{ t: STEP2 + 0.15, at: hpPos(STEP2 + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 734 },
   { kind: 'steps', t: LIU_STEP.t1 - 0.05, steps: [{ t: LIU_STEP.t1 - 0.05, at: handoffB2.liuXinzhong, dir: flat(sub3(handoffB2.liuXinzhong, LIU_PEEK)) }], by: '人', seed: 735 },
+];
+// 第四声地裂三震（THUMP → CRACK → QUAKE2）：逐震扩大的 MC 真实受压倾斜方块 + 深暗地缝补壁 + 原版 destroy_stage 裂纹 + 半埋斜插碎岩，
+// 彻底取代旧版贴纸黑线；同时避让第四声尖啸体/感测体承托与前景羊毛下方格，且不改变碰撞体素网格确保两人与下段监守者绝不悬空
+const QUAKE_EXCLUDE: readonly V3[] = [
+  [-869, -52, 218],
+  [-868, -52, 218],
+  [-863, -52, 218],
+];
+const pressedBlocks: PressedBlockDef[] = [
+  {
+    t: THUMP,
+    at: crackAt,
+    radius: 1.7,
+    crackRadius: 3.1,
+    strength: 1.3,
+    keepCenterStandable: false,
+    popSec: 0.14,
+    tiltRangeDeg: [10, 22],
+    reliefScale: 0.8,
+    crackStageRange: [3, 6],
+    wedgeCount: 5,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 751,
+  },
+  {
+    t: CRACK,
+    at: crackAt,
+    radius: 3.1,
+    crackRadius: 4.9,
+    strength: 2.0,
+    keepCenterStandable: false,
+    popSec: 0.15,
+    tiltRangeDeg: [16, 36],
+    reliefScale: 1.15,
+    crackStageRange: [5, 8],
+    wedgeCount: 10,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 752,
+  },
+  {
+    t: QUAKE2,
+    at: crackAt,
+    radius: 4.7,
+    crackRadius: 6.5,
+    strength: 2.5,
+    keepCenterStandable: false,
+    popSec: 0.16,
+    tiltRangeDeg: [15, 38],
+    reliefScale: 1.25,
+    crackStageRange: [6, 9],
+    wedgeCount: 12,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 753,
+  },
+];
+// 地裂二、三震背景边缘震塌 + rimTilt 压斜翘块 + 扩大版真实深板岩飞石（精准放在裂口正北偏东非站立空地，绝不挖空两人脚底与 7-碎盾 监守者站位 (-867,-52,216)）
+const breaks: BreakDef[] = [
+  {
+    t: CRACK,
+    kind: 'sphere',
+    center: g(-863.4, -51.6, 213.8),
+    radius: 1.5,
+    verticalScale: 0.48,
+    scaleMode: 'mountain',
+    jitter: 0.3,
+    ragged: 0.42,
+    maxDebris: 80,
+    chips: 360,
+    particles: 900,
+    rimTilt: { width: 1.8, maxDeg: 30, maxLift: 0.45, density: 0.7, maxCount: 38 },
+    seed: 745,
+  },
+  {
+    t: QUAKE2,
+    kind: 'sphere',
+    center: g(-863.6, -51.6, 213.5),
+    radius: 1.85,
+    verticalScale: 0.48,
+    scaleMode: 'mountain',
+    jitter: 0.35,
+    ragged: 0.45,
+    maxDebris: 120,
+    chips: 520,
+    particles: 1200,
+    rimTilt: { width: 2.0, maxDeg: 34, maxLift: 0.5, density: 0.72, maxCount: 48 },
+    seed: 746,
+  },
+];
+// 追箭钉进感测体（PARRY → IMPACT）：为高速箭矢挂冰青马赫破风锥、3D 流线与动能缎带（小尺寸适配近距 pinCam，不穿镜头不挡感测体）
+const speedDashes: SpeedDashSpec[] = [
+  {
+    t0: PARRY,
+    t1: IMPACT,
+    posAt: arrowFlight,
+    style: 'wind',
+    minSpeed: 15,
+    fullSpeed: 40,
+    cone: { radius: 0.52, length: 2.1, lead: 0.35, rings: 2, opacity: 0.9 },
+    streaks: { count: 24, radiusRange: [0.35, 1.3], length: 0.85, width: 0.015, alpha: 0.9 },
+    ribbon: { lengthSec: 0.08, width: 0.16, opacity: 0.95 },
+    seed: 761,
+  },
+];
+// 满风矢出弦 + 居合磕箭（全场最亮）定向推冲气环
+const boostRings: BoostRingDef[] = [
+  { t: RELEASE, at: b6.windTip, dir: inDir, radius: 2.6, rings: 2, style: 'wind', intensity: 0.6, seed: 762 },
+  { t: PARRY, at: P, dir: outDir, radius: 3.6, rings: 2, style: 'wind', intensity: 0.82, seed: 763 },
 ];
 
 // ---------- 振动：放箭（离连着尖啸体的感测体都超过 8 格）、箭钉进感测体（第四声）；叫完的动静都在新冷却里 ----------
@@ -389,14 +511,14 @@ const shots: ShotDef[] = [
   // 第四声：从贴地那一框往后往上退两格，最大的声波环（最上面那圈占画宽三成多）、尖啸体脚下一圈尘浪，黑下来，地面一震；
   //   尖啸体在画左、刘心忠在中间偏右，黄叛从画右跳下垛柱（复看乙 S2：原来拉成全场，环只剩画宽一成）
   { name: '第四声', t0: HOLD_END, t1: 3.3, cam: dollyShot(HOLD_END, 3.3, PIN_HOLD_CAM, { pos: g(-866.5, -48.2, 224.8), tgt: g(-867.2, -48.6, 218.2), lens: 18 }) },
-  // 收刀：他腰间近景，甩刀、刀归鞘「咔」
-  { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-872.0, -49.2, 216.0), tgt: up(LI0, 0.95), lens: 26 }, { pos: g(-872.1, -49.2, 215.9), tgt: up(LI0, 0.9), lens: 28 }) },
+  // 收刀：正前微偏右近中景（22° 偏角 + 23→25mm 丝滑慢推，头顶护目镜留足空间、无遮挡看清甩刀→找鞘口→沿弧推入→合锷「咔」→鞘回腰全套动作）
+  { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-870.95, -48.92, 215.5), tgt: up(LI0, 1.07), lens: 23 }, { pos: g(-871.1, -48.95, 215.4), tgt: up(LI0, 1.03), lens: 25 }) },
   // 地裂：裂口东南偏南、离地两格半，看点在两人腰高（和 7-监守者钻出 头一镜同在两人连线的东南侧，不越轴：刘心忠在画左、黄叛在画右），
   //   两个追兵一左一右，中间裂开、碎屑尘浪往外扑，两人一晃、往后退半步；地又一震，再退半步。
   //   三看乙 Z2：原来东南边四格多高往下看，碎屑衬在同色的地上看不出在跳，要压到离地 1.5 格；可黄叛正南一格多就是 [-863, -51, 218] 那块羊毛，
   //   离地两格以下他整个人躲在羊毛后头，离地两格半露到膝盖（裂口在羊毛左边，不挡）
-  // debrisCap：第二震崩起来的大碎渣有几块从镜头前两三米飞过，占画高一成多
-  { name: '地裂', t0: 4.35, t1: 99, debrisCap: 0.07, cam: dollyShot(4.35, endA, { pos: g(-862.2, -48.3, 222.9), tgt: g(-863.9, -50.0, 217.3), lens: 18 }, { pos: g(-862.35, -48.35, 222.65), tgt: g(-863.9, -49.95, 217.3), lens: 18 }) },
+  // debrisCap：扩大版地裂震塌碎块贴近镜头时上限 0.13 防止糊屏，同时保留中景大块落石压迫感
+  { name: '地裂', t0: 4.35, t1: 99, debrisCap: 0.13, cam: dollyShot(4.35, endA, { pos: g(-862.2, -48.3, 222.9), tgt: g(-863.9, -50.0, 217.3), lens: 18 }, { pos: g(-862.35, -48.35, 222.65), tgt: g(-863.9, -49.95, 217.3), lens: 18 }) },
 ];
 
 // 地裂那一镜黄叛背着光（三看乙 Z2：黄叛小且暗，张望读不出）：他身前（朝裂口、朝镜头那边）胸口高挂一盏弱冷光，跟着他退
@@ -420,6 +542,10 @@ export const beat: Beat = {
   bowFans,
   swordArts,
   env,
+  breaks,
+  pressedBlocks,
+  speedDashes,
+  boostRings,
   shots,
   stops,
   hits,

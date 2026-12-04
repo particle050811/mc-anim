@@ -5,7 +5,7 @@
 // 竖井（井心 ±11 格整块网格，镜头/6-3-下坠/竖井.tsx）整根挖掉，古城按五块网格合起来的范围挖。导入区段只存地表往下几格（区段包.ts 的 `kBottom`），古城挖不到东西，只是把范围写全；
 // 镜头在地面以下时本来就不画导入地形（6-3-下坠/画面.tsx）。
 import type { LandmarkCutout, FlattenArea } from '@engine/voxel/导入地形.ts';
-import { innerBounds, buildTown } from './布局.ts';
+import { innerBounds, buildTown, buildMechTown } from './布局.ts';
 import { overworldOrigin, routeGameXz, borderTownGroundY } from '../主世界/主世界116.ts';
 
 const fillBlocks = ['minecraft:dirt', 'minecraft:cobblestone'];
@@ -33,6 +33,24 @@ export const borderTownFlatten = (): FlattenArea[] => {
       const inGate = Math.abs(x + 0.5) < gateway.x && y + 0.5 > gateway.y0 && y + 0.5 < gateway.y1;
       if (inside || inGate) mask[j * nx + i] = 1;
       else if (grid.get(x, y, 0)) mask[j * nx + i] = 2;
+    }
+  }
+  // 叠加机械动力新城的贴地脚印（B1 替换旧城墙与角塔后仍能自动整平墙底与塔基，不需重烘主世界存档）
+  const mech = buildMechTown();
+  for (const [cx, cy, cz, sx, sy] of mech.cuboids) {
+    if (cz >= 1) continue;
+    const tx0 = Math.floor(cx);
+    const tx1 = Math.ceil(cx + sx);
+    const ty0 = Math.floor(cy);
+    const ty1 = Math.ceil(cy + sy);
+    for (let y = ty0; y < ty1; y++) {
+      const j = townCenter[1] - 1 - y - z0;
+      if (j < 0 || j >= nz) continue;
+      for (let x = tx0; x < tx1; x++) {
+        const i = townCenter[0] + x - x0;
+        if (i < 0 || i >= nx) continue;
+        if (mask[j * nx + i] === 0) mask[j * nx + i] = 2;
+      }
     }
   }
   // 城里的泥土上面盖着城的地面，粗级往下取整（见 导入地形.ts 的 `covered`）；城墙一圈的圆石在城外露着，照常往上取整
