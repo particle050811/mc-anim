@@ -81,4 +81,73 @@ describe('机位正本', () => {
     const stopped = J.rigSpline(keyframes, e, { 头: '停' });
     expect(Math.hypot(...stopped.pos.map((v, i) => v - rigFirst.pos[i]!)) / e).toBeLessThan(1e-3);
   });
+  it('光滑限位与高斯平滑：匀速直线零漂移，高频步频上下颠簸大幅衰减', () => {
+    expect(J.softMax(10, 0, 0.5)).toBeCloseTo(10, 6);
+    expect(J.softMax(0, 0, 0.5)).toBeCloseTo(0.5 * Math.LN2, 8);
+    expect(J.softMin(-10, 0, 0.5)).toBeCloseTo(-10, 6);
+    expect(J.softClamp(5, 0, 10, 0.2)).toBeCloseTo(5, 6);
+
+    // 匀速运动经线性外推边界高斯平滑后保持零漂移
+    const linearPt = (t: number): [number, number, number] => [20 * t - 5, -10 * t + 3, 1.5];
+    for (const t of [0, 0.05, 0.5, 0.95, 1]) {
+      const sm = J.smoothPoint(linearPt, t, { sigmaSec: 0.08, minSec: 0, maxSec: 1 });
+      expectNear(sm, linearPt(t), 6);
+    }
+
+    // 叠加 7Hz 步频上下颠簸：独立 zSigmaSec 应显著滤除竖直高频振幅
+    const bobPt = (t: number): [number, number, number] => [15 * t, 0, 1 + 0.2 * Math.sin(2 * Math.PI * 7 * t)];
+    let maxDev = 0;
+    for (let i = 0; i <= 40; i++) {
+      const t = 0.2 + i * 0.015;
+      const sm = J.smoothPoint(bobPt, t, { sigmaSec: 0.06, zSigmaSec: 0.14 });
+      maxDev = Math.max(maxDev, Math.abs(sm[2] - 1));
+    }
+    expect(maxDev).toBeLessThan(0.02);
+  });
+  it('smoothCam：保留匀速跟拍，压平折角尖峰且保持确定性', () => {
+    const kinkCam = (t: number): J.Cam => ({
+      pos: [t < 0.5 ? 10 * t : 5, 0, 2],
+      tgt: [t < 0.5 ? 10 * t + 5 : 10, t < 0.5 ? 0 : 10 * (t - 0.5), 1],
+      lens: 20,
+    });
+    const a = J.smoothCam(kinkCam, 0.5, { posSigmaSec: 0.08, dirSigmaSec: 0.09, minSec: 0, maxSec: 1 });
+    const b = J.smoothCam(kinkCam, 0.5, { posSigmaSec: 0.08, dirSigmaSec: 0.09, minSec: 0, maxSec: 1 });
+    expect(a).toEqual(b);
+    // 拐点 0.5 处位置加速度应远低于未平滑折角
+    const dt = 1 / 60;
+    const p0 = J.smoothCam(kinkCam, 0.5 - dt, { posSigmaSec: 0.08, dirSigmaSec: 0.09, minSec: 0, maxSec: 1 }).pos;
+    const p1 = a.pos;
+    const p2 = J.smoothCam(kinkCam, 0.5 + dt, { posSigmaSec: 0.08, dirSigmaSec: 0.09, minSec: 0, maxSec: 1 }).pos;
+    const acc = Math.hypot(p2[0] - 2 * p1[0] + p0[0], p2[1] - 2 * p1[1] + p0[1], p2[2] - 2 * p1[2] + p0[2]) / (dt * dt);
+    expect(acc).toBeLessThan(80);
+
+    // 短镜头大角度（>90°）甩镜外推边界不应触发背面翻转奇异
+    const whipCam = (t: number): J.Cam => {
+      const ang = (t / 0.4) * Math.PI * 0.7;
+      return { pos: [0, 0, 0], tgt: [Math.cos(ang), Math.sin(ang), 0], lens: 18 };
+    };
+    let prev = J.sightDir(J.smoothCam(whipCam, 0, { posSigmaSec: 0, dirSigmaSec: 0.16, minSec: 0, maxSec: 0.4 }));
+    for (let i = 1; i <= 24; i++) {
+      const cur = J.sightDir(J.smoothCam(whipCam, (i / 24) * 0.4, { posSigmaSec: 0, dirSigmaSec: 0.16, minSec: 0, maxSec: 0.4 }));
+      const stepDeg = (Math.acos(Math.min(1, Math.max(-1, prev[0] * cur[0] + prev[1] * cur[1] + prev[2] * cur[2]))) * 180) / Math.PI;
+      expect(stepDeg).toBeLessThan(12);
+      prev = cur;
+    }
+  });
+  it('smoothRigSpline：单调保形切线在不等间隔关键点间不产生过冲', () => {
+    const keys: J.SplineKey[] = [
+      [0, { pos: [0, 0, 0], tgt: [10, 0, 0], lens: 16 }],
+      [0.4, { pos: [0, 10, 0], tgt: [10, 10, 0], lens: 16 }],
+      [2.0, { pos: [0, 10, 5], tgt: [10, 10, 5], lens: 25 }],
+    ];
+    for (let i = 0; i <= 100; i++) {
+      const t = (i / 100) * 2;
+      const c = J.smoothRigSpline(keys, t);
+      // 单调区间 [0, 10] 不得过冲超过 10 或小于 0
+      expect(c.pos[1]).toBeGreaterThanOrEqual(-1e-9);
+      expect(c.pos[1]).toBeLessThanOrEqual(10 + 1e-9);
+      expect(c.pos[2]).toBeGreaterThanOrEqual(-1e-9);
+      expect(c.pos[2]).toBeLessThanOrEqual(5 + 1e-9);
+    }
+  });
 });

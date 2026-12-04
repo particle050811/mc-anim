@@ -9,7 +9,7 @@
 //   副本差别：作品/应力转动/地点/飞行镜头.tsx 是 rotateZ(−roll)；现有镜头的 roll 只填过 0 和 180，两种写法画出来一样。
 // 把回忆拼好给你的透视机位写成 { 眼, 看, 视角（竖直，度） }（PerspectiveRigParams：定义在这里，engine/三渲二/机位.tsx 转出；core 不引别的子目录），用 转透视参数 / 从透视参数 换。
 import { gameToScene, gameFacingToScene, type Origin, type V3 } from './坐标.ts';
-import { clamp01, hermite, lerp, lerpV, rad } from './数学.ts';
+import { clamp, clamp01, hermite, lerp, lerpV, rad } from './数学.ts';
 
 export type Cam = { pos: V3; tgt: V3; lens: number; roll?: number };
 
@@ -165,6 +165,369 @@ export const rigSpline = (keyframes: readonly SplineKey[], time: number, options
   const [m0, m1] = [speedAt(i), speedAt(i + 1)];
   const s = (time - t0) / h;
   const v = p0.map((a, j) => hermite(a, m0[j]! * h, p1[j]!, m1[j]! * h, s));
+  const c: Cam = { pos: [v[0]!, v[1]!, v[2]!], tgt: [v[3]!, v[4]!, v[5]!], lens: Math.exp(v[6]!) };
+  if (keyframes.some(([, k]) => k.roll !== undefined)) c.roll = v[7]!;
+  return c;
+};
+
+// ---------- 光滑运镜工具（第五轮运镜底座，纯函数确定性；不影响上方旧函数默认行为） ----------
+
+/** C∞ 光滑最大值（溢出安全 log-sum-exp）：避免 Math.max 在机位限位/刹停处造成加速度折角 */
+export const softMax = (a: number, b: number, softness: number): number => {
+  if (softness <= 0) return Math.max(a, b);
+  return Math.max(a, b) + softness * Math.log1p(Math.exp(-Math.abs(a - b) / softness));
+};
+
+/** C∞ 光滑最小值 */
+export const softMin = (a: number, b: number, softness: number): number => {
+  if (softness <= 0) return Math.min(a, b);
+  return Math.min(a, b) - softness * Math.log1p(Math.exp(-Math.abs(a - b) / softness));
+};
+
+/** C∞ 光滑钳位 */
+export const softClamp = (x: number, lo: number, hi: number, softness: number): number => softMin(softMax(x, lo, softness), hi, softness);
+
+export type SmoothSampleOptions = {
+  /** 高斯滤波标准差（秒），默认 0.08；<= 0 时不滤波直接求值 */
+  sigmaSec?: number;
+  /** 对称采样点数（自动规整为 >= 3 的奇数），默认 11 */
+  samples?: number;
+  /** 合法采样时间下界（秒）；不给时直接向两侧自然采样 */
+  minSec?: number;
+  /** 合法采样时间上界（秒） */
+  maxSec?: number;
+  /** 越过 [minSec, maxSec] 的边界策略：extrapolate（默认，反对称线性趋势外推，匀速无端点折弯）| clamp（钳位） */
+  boundary?: 'extrapolate' | 'clamp';
+};
+
+// 按半径自动加密采样步数（步距 <= 12ms，上限 61 点），避免 60fps 下离散核扫过折角产生混叠尖峰
+const kernelHalfSteps = (radius: number, minSamples: number) => {
+  const fromMin = Math.max(2, Math.floor(minSamples / 2));
+  const fromStep = Math.ceil(radius / 0.012);
+  return Math.min(30, Math.max(fromMin, fromStep));
+};
+
+// 构造对称高斯×余弦收尾核：在截断半径处权重和一阶导数为 0，杜绝截断阶跃
+const buildKernel = (sigmaSec: number, samples: number): readonly { dt: number; w: number }[] => {
+  const radius = sigmaSec * 2.6;
+  const half = kernelHalfSteps(radius, samples) + 1;
+  const out: { dt: number; w: number }[] = [];
+  let sum = 0;
+  for (let i = -half; i <= half; i++) {
+    const frac = i / half; // -1..1
+    const dt = frac * radius;
+    const gauss = Math.exp(-0.5 * (dt / sigmaSec) ** 2);
+    const window = 0.5 * (1 + Math.cos(Math.PI * frac));
+    const w = gauss * window;
+    if (w > 1e-12) {
+      out.push({ dt, w });
+      sum += w;
+    }
+  }
+  if (!out.length) return [{ dt: 0, w: 1 }];
+  return out.map((e) => ({ dt: e.dt, w: e.w / sum }));
+};
+
+const sampleWithBoundary = <T>(
+  fn: (s: number) => T,
+  s: number,
+  minSec: number | undefined,
+  maxSec: number | undefined,
+  boundary: 'extrapolate' | 'clamp',
+  reflect: (boundVal: T, mirrorVal: T) => T,
+): T => {
+  const lo = minSec ?? -Infinity;
+  const hi = maxSec ?? Infinity;
+  if (s >= lo && s <= hi) return fn(s);
+  if (boundary === 'clamp') return fn(clamp(s, lo, hi));
+  if (s < lo) {
+    const mirror = clamp(2 * lo - s, lo, hi);
+    return reflect(fn(lo), fn(mirror));
+  }
+  const mirror = clamp(2 * hi - s, lo, hi);
+  return reflect(fn(hi), fn(mirror));
+};
+
+const reflectScalar = (b: number, m: number) => 2 * b - m;
+const reflectV3 = (b: V3, m: V3): V3 => [2 * b[0] - m[0], 2 * b[1] - m[1], 2 * b[2] - m[2]];
+const reflectDir = (b: V3, m: V3): V3 => {
+  const dot = clamp(b[0] * m[0] + b[1] * m[1] + b[2] * m[2], -1, 1);
+  const ang = Math.acos(dot);
+  if (ang < 1e-6) return b;
+  // 限制单侧外推转角上限约 26°，避免短镜头大角度甩镜外推到背面引发方向翻转奇异
+  const ext = softMin(ang, 0.45, 0.08);
+  return slerpDir(m, b, 1 + ext / ang);
+};
+
+// 当给了有限窗 [minSec, maxSec] 时，确保高斯截断半径不超过窗长，避免镜像点撞到另一端边界产生二次折角
+const capSigmaToSpan = (sigma: number, minSec: number | undefined, maxSec: number | undefined): number => {
+  if (sigma <= 0 || minSec === undefined || maxSec === undefined) return sigma;
+  const span = maxSec - minSec;
+  if (span <= 1e-6) return 0;
+  return Math.min(sigma, span / 2.65);
+};
+
+/** 确定性对称高斯低通滤波标量轨（纯函数，无跨帧状态） */
+export const smoothScalar = (fn: (t: number) => number, t: number, options: SmoothSampleOptions = {}): number => {
+  const sigma = capSigmaToSpan(options.sigmaSec ?? 0.08, options.minSec, options.maxSec);
+  if (sigma <= 0) return fn(t);
+  const kernel = buildKernel(sigma, (options.samples ?? 11) + 2);
+  const boundary = options.boundary ?? 'extrapolate';
+  let acc = 0;
+  for (const { dt, w } of kernel) {
+    acc += w * sampleWithBoundary(fn, t + dt, options.minSec, options.maxSec, boundary, reflectScalar);
+  }
+  return acc;
+};
+
+/**
+ * 确定性对称高斯低通滤波三维点轨：只跟大位移，滤除跑跳步频上下颠簸与折角。
+ * 可传 zSigmaSec 单独拉长竖直方向滤波窗，在保持水平紧跟的同时彻底抹平步伐起伏。
+ */
+export const smoothPoint = (fn: (t: number) => V3, t: number, options: SmoothSampleOptions & { zSigmaSec?: number } = {}): V3 => {
+  const sigma = capSigmaToSpan(options.sigmaSec ?? 0.08, options.minSec, options.maxSec);
+  const zSigma = capSigmaToSpan(options.zSigmaSec ?? options.sigmaSec ?? 0.08, options.minSec, options.maxSec);
+  if (sigma <= 0 && zSigma <= 0) return fn(t);
+  const samples = (options.samples ?? 11) + 2;
+  const boundary = options.boundary ?? 'extrapolate';
+  const sameZ = Math.abs(zSigma - sigma) < 1e-9;
+
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  if (sigma > 0) {
+    const kernel = buildKernel(sigma, samples);
+    for (const { dt, w } of kernel) {
+      const p = sampleWithBoundary(fn, t + dt, options.minSec, options.maxSec, boundary, reflectV3);
+      x += w * p[0];
+      y += w * p[1];
+      if (sameZ) z += w * p[2];
+    }
+  } else {
+    const p = fn(t);
+    x = p[0];
+    y = p[1];
+    if (sameZ) z = p[2];
+  }
+  if (!sameZ) {
+    z = zSigma > 0 ? smoothScalar((s) => fn(s)[2], t, { ...options, sigmaSec: zSigma }) : fn(t)[2];
+  }
+  return [x, y, z];
+};
+
+export type SmoothCamOptions = {
+  /** 机位水平位置高斯窗标准差（秒），默认 0.08；0 表示不平滑位置 */
+  posSigmaSec?: number;
+  /** 机位竖直位置高斯窗标准差（秒），默认同 posSigmaSec */
+  posZSigmaSec?: number;
+  /** 视线方向与看距高斯窗标准差（秒），默认 0.09；0 表示不平滑视线 */
+  dirSigmaSec?: number;
+  /** 对数焦距高斯窗标准差（秒），默认 0.08；0 表示不平滑焦距 */
+  lensSigmaSec?: number;
+  /** roll 滚转高斯窗标准差（秒），默认同 dirSigmaSec */
+  rollSigmaSec?: number;
+  /** 对称采样点数（默认 13） */
+  samples?: number;
+  minSec?: number;
+  maxSec?: number;
+  boundary?: 'extrapolate' | 'clamp';
+};
+
+type CamParts = { pos: V3; dir: V3; dist: number; logLens: number; roll: number; hasRoll: boolean };
+const decomposeCam = (c: Cam): CamParts => {
+  const dx = c.tgt[0] - c.pos[0];
+  const dy = c.tgt[1] - c.pos[1];
+  const dz = c.tgt[2] - c.pos[2];
+  const dist = Math.hypot(dx, dy, dz) || 1;
+  return {
+    pos: c.pos,
+    dir: [dx / dist, dy / dist, dz / dist],
+    dist,
+    logLens: Math.log(c.lens),
+    roll: c.roll ?? 0,
+    hasRoll: c.roll !== undefined,
+  };
+};
+const reflectCamParts = (b: CamParts, m: CamParts): CamParts => ({
+  pos: reflectV3(b.pos, m.pos),
+  dir: reflectDir(b.dir, m.dir),
+  dist: Math.max(0.05, reflectScalar(b.dist, m.dist)),
+  logLens: reflectScalar(b.logLens, m.logLens),
+  roll: reflectScalar(b.roll, m.roll),
+  hasRoll: b.hasRoll || m.hasRoll,
+});
+
+/**
+ * 确定性机位曲线平滑器：分别对位置（可分 XY/Z）、视线单位方向（球面加权）、看距、对数焦距与 roll 做高斯低通平滑。
+ * 在 [minSec, maxSec] 内采用线性/大圆趋势外推边界，既能抹平折角、急刹和步频颠簸，又不拖慢高速跟拍、不歪曲镜首尾构图。
+ */
+export const smoothCam = (camFn: (t: number) => Cam, t: number, options: SmoothCamOptions = {}): Cam => {
+  const posSigma = capSigmaToSpan(options.posSigmaSec ?? 0.08, options.minSec, options.maxSec);
+  const posZSigma = capSigmaToSpan(options.posZSigmaSec ?? options.posSigmaSec ?? 0.08, options.minSec, options.maxSec);
+  const dirSigma = capSigmaToSpan(options.dirSigmaSec ?? 0.09, options.minSec, options.maxSec);
+  const lensSigma = capSigmaToSpan(options.lensSigmaSec ?? 0.08, options.minSec, options.maxSec);
+  const rollSigma = capSigmaToSpan(options.rollSigmaSec ?? options.dirSigmaSec ?? 0.09, options.minSec, options.maxSec);
+  if (posSigma <= 0 && posZSigma <= 0 && dirSigma <= 0 && lensSigma <= 0 && rollSigma <= 0) return camFn(t);
+
+  const boundary = options.boundary ?? 'extrapolate';
+  const maxSigma = Math.max(posSigma, posZSigma, dirSigma, lensSigma, rollSigma);
+  const radius = maxSigma * 2.6;
+  const half = kernelHalfSteps(radius, options.samples ?? 13) + 1;
+
+  // 在最大半径内统一采样一次，再按各通道各自的 sigma 加权，避免重复求值 camFn
+  const sampleParts = (s: number) => sampleWithBoundary((x) => decomposeCam(camFn(x)), s, options.minSec, options.maxSec, boundary, reflectCamParts);
+  const center = sampleParts(t);
+  const pts: { dt: number; p: CamParts }[] = [];
+  for (let i = -half; i <= half; i++) {
+    const frac = i / half;
+    if (Math.abs(frac) >= 1) continue; // 余弦收尾权重为 0，省去无用采样
+    const dt = frac * radius;
+    pts.push({ dt, p: i === 0 ? center : sampleParts(t + dt) });
+  }
+
+  const weightFor = (dt: number, sigma: number) => {
+    if (sigma <= 0) return dt === 0 ? 1 : 0;
+    const r = sigma * 2.6;
+    if (Math.abs(dt) >= r) return 0;
+    return Math.exp(-0.5 * (dt / sigma) ** 2) * 0.5 * (1 + Math.cos((Math.PI * dt) / r));
+  };
+
+  let px = 0;
+  let py = 0;
+  let pz = 0;
+  let wPos = 0;
+  let wPosZ = 0;
+  let dx = 0;
+  let dy = 0;
+  let dz = 0;
+  let dist = 0;
+  let wDir = 0;
+  let logLens = 0;
+  let wLens = 0;
+  let roll = 0;
+  let wRoll = 0;
+  let hasRoll = center.hasRoll;
+
+  for (const { dt, p } of pts) {
+    if (p.hasRoll) hasRoll = true;
+    const wp = weightFor(dt, posSigma);
+    if (wp > 0) {
+      px += wp * p.pos[0];
+      py += wp * p.pos[1];
+      wPos += wp;
+    }
+    const wz = weightFor(dt, posZSigma);
+    if (wz > 0) {
+      pz += wz * p.pos[2];
+      wPosZ += wz;
+    }
+    const wd = weightFor(dt, dirSigma);
+    if (wd > 0) {
+      dx += wd * p.dir[0];
+      dy += wd * p.dir[1];
+      dz += wd * p.dir[2];
+      dist += wd * p.dist;
+      wDir += wd;
+    }
+    const wl = weightFor(dt, lensSigma);
+    if (wl > 0) {
+      logLens += wl * p.logLens;
+      wLens += wl;
+    }
+    const wr = weightFor(dt, rollSigma);
+    if (wr > 0) {
+      roll += wr * p.roll;
+      wRoll += wr;
+    }
+  }
+
+  const pos: V3 = [
+    wPos > 0 ? px / wPos : center.pos[0],
+    wPos > 0 ? py / wPos : center.pos[1],
+    wPosZ > 0 ? pz / wPosZ : center.pos[2],
+  ];
+  const dirLen = wDir > 0 ? Math.hypot(dx, dy, dz) : 0;
+  const dir: V3 = dirLen > 1e-9 ? [dx / dirLen, dy / dirLen, dz / dirLen] : center.dir;
+  const finalDist = wDir > 0 ? dist / wDir : center.dist;
+  const tgt: V3 = [pos[0] + dir[0] * finalDist, pos[1] + dir[1] * finalDist, pos[2] + dir[2] * finalDist];
+  const lens = Math.exp(wLens > 0 ? logLens / wLens : center.logLens);
+  const out: Cam = { pos, tgt, lens };
+  if (hasRoll) out.roll = wRoll > 0 ? roll / wRoll : center.roll;
+  return out;
+};
+
+export type SmoothSplineOptions = {
+  /** 起点速度：moving（带相邻段速度进）| stop（默认，从静止缓启） */
+  startMode?: 'moving' | 'stop';
+  /** 终点速度：moving（带速度出）| stop（默认，缓收到静止） */
+  endMode?: 'moving' | 'stop';
+  /** 切线求法：monotone（默认，Fritsch-Carlson 保形单调切线，杜绝关键点间过冲反摆）| catmull */
+  tangentMode?: 'monotone' | 'catmull';
+};
+
+// 单调保形三次埃尔米特切线（Fritsch-Carlson）：相邻段异号处切线归零、同号处按调和加权并限幅，保证单调区间零过冲
+const monotoneTangents = (ts: readonly number[], ys: readonly number[], startStop: boolean, endStop: boolean): number[] => {
+  const n = ts.length;
+  const secants: number[] = [];
+  for (let i = 0; i < n - 1; i++) secants.push((ys[i + 1]! - ys[i]!) / (ts[i + 1]! - ts[i]!));
+  const m = new Array<number>(n).fill(0);
+  m[0] = startStop ? 0 : secants[0]!;
+  m[n - 1] = endStop ? 0 : secants[n - 2]!;
+  for (let i = 1; i < n - 1; i++) {
+    const d0 = secants[i - 1]!;
+    const d1 = secants[i]!;
+    if (d0 * d1 <= 0) {
+      m[i] = 0;
+    } else {
+      const h0 = ts[i]! - ts[i - 1]!;
+      const h1 = ts[i + 1]! - ts[i]!;
+      const w0 = 2 * h1 + h0;
+      const w1 = h1 + 2 * h0;
+      m[i] = (w0 + w1) / (w0 / d0 + w1 / d1);
+    }
+  }
+  return m;
+};
+
+const catmullTangents = (ts: readonly number[], ys: readonly number[], startStop: boolean, endStop: boolean): number[] => {
+  const n = ts.length;
+  const m = new Array<number>(n).fill(0);
+  m[0] = startStop ? 0 : (ys[1]! - ys[0]!) / (ts[1]! - ts[0]!);
+  m[n - 1] = endStop ? 0 : (ys[n - 1]! - ys[n - 2]!) / (ts[n - 1]! - ts[n - 2]!);
+  for (let i = 1; i < n - 1; i++) {
+    const ha = ts[i]! - ts[i - 1]!;
+    const hb = ts[i + 1]! - ts[i]!;
+    m[i] = (((ys[i]! - ys[i - 1]!) / ha) * hb + ((ys[i + 1]! - ys[i]!) / hb) * ha) / (ha + hb);
+  }
+  return m;
+};
+
+/**
+ * 保形速度连续机位样条（C1 连续 + 可选 Fritsch-Carlson 零过冲）：
+ * 适合多段 dolly / 长镜头运镜拼接；经过每一个关键机位，关键点处速度连续无折角，且不会在不等间隔关键点间凭空来回摆动。
+ */
+export const smoothRigSpline = (keyframes: readonly SplineKey[], time: number, options: SmoothSplineOptions = {}): Cam => {
+  const n = keyframes.length;
+  if (!n) throw new Error('机位样条至少要一个关键机位');
+  if (n === 1 || time <= keyframes[0]![0]) return keyframes[0]![1];
+  if (time >= keyframes[n - 1]![0]) return keyframes[n - 1]![1];
+  let i = 0;
+  while (i + 2 < n && time >= keyframes[i + 1]![0]) i++;
+
+  const ts = keyframes.map(([tk]) => tk);
+  const vecs = keyframes.map(([, c]) => [...c.pos, ...c.tgt, Math.log(c.lens), c.roll ?? 0]);
+  const startStop = (options.startMode ?? 'stop') === 'stop';
+  const endStop = (options.endMode ?? 'stop') === 'stop';
+  const tangentFn = (options.tangentMode ?? 'monotone') === 'monotone' ? monotoneTangents : catmullTangents;
+
+  const h = ts[i + 1]! - ts[i]!;
+  const s = (time - ts[i]!) / h;
+  const v = new Array<number>(8);
+  for (let j = 0; j < 8; j++) {
+    const ys = vecs.map((row) => row[j]!);
+    const ms = tangentFn(ts, ys, startStop, endStop);
+    v[j] = hermite(ys[i]!, ms[i]! * h, ys[i + 1]!, ms[i + 1]! * h, s);
+  }
   const c: Cam = { pos: [v[0]!, v[1]!, v[2]!], tgt: [v[3]!, v[4]!, v[5]!], lens: Math.exp(v[6]!) };
   if (keyframes.some(([, k]) => k.roll !== undefined)) c.roll = v[7]!;
   return c;
