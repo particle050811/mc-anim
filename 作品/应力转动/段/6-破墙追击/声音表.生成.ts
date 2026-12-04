@@ -34,12 +34,6 @@ const soundTable: SoundTable = {
       "loudness": -24.3,
       "sha": "fdf089a3962c"
     },
-    "音效/block.basalt.break.4": {
-      "duration": 0.501083,
-      "peakDb": -0.1,
-      "loudness": -24.6,
-      "sha": "022d077e9e15"
-    },
     "音效/block.basalt.break.5": {
       "duration": 0.508104,
       "peakDb": -0.5,
@@ -477,18 +471,6 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -21.4,
       "sha": "9492b5233938"
-    },
-    "音效/entity.creeper.hurt.1": {
-      "duration": 0.461179,
-      "peakDb": 0.7,
-      "loudness": -17.8,
-      "sha": "a5f3b96b194f"
-    },
-    "音效/entity.creeper.hurt.2": {
-      "duration": 0.485442,
-      "peakDb": -4.9,
-      "loudness": -21.9,
-      "sha": "1154ea9daaff"
     },
     "音效/entity.creeper.hurt.4": {
       "duration": 0.515782,

@@ -18,8 +18,7 @@ import { dollyShot, smoothShot, whipShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
 import { handoffB1 } from './交接.ts';
-import { pathBlast } from '@库/特效/追踪弹道.ts';
-import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuTimes, liuTrack } from './追逐.ts';
+import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuRocketHits, liuTimes, liuTrack } from './追逐.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import type { Beat, BlockPos, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PulseDef } from './类型.ts';
 import { hold, leap as leapTo, track } from './起-走位.ts';
@@ -74,10 +73,11 @@ export const huangPanAt = (a: number): HuangPanState => {
     //   右腿照 6-拆恼鬼 的关键帧（它的 −1 秒 flyingKick → 0.3 秒踹到时 legR 70，ease in）往下压，切过去那一帧对得上
     const u05 = Math.min(1, Math.max(0, (a - endA + 1) / (handoffB1.huangPanImpact.story - handoffB1.story + 1)));
     const kick = placePose({ ...full(fk), legR: lerp(fk.legR, 70, u05 * u05), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 160, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
-    return { pose: { ...mixPose(p, kick, k), ground: 0 } };
+    // 北墙顶飞扑（6.6s 起跳接 6-拆恼鬼）开 5 槽高速破风残影
+    return { pose: { ...mixPose(p, kick, k), ground: 0 }, afterimage: 'highSpeed' };
   }
   const carry = act === 'run' || act === 'air' ? bowShoulder : {};
-  return { pose: { ...p, ...carry }, afterimage: GHOST_SHOTS.some(([a0, a1]) => a >= a0 && a < a1) && (act === 'run' || act === 'crash' || act === 'air') };
+  return { pose: { ...p, ...carry }, afterimage: GHOST_SHOTS.some(([a0, a1]) => a >= a0 && a < a1) && (act === 'run' || act === 'crash' || act === 'air') ? 'highSpeed' : false };
 };
 
 // ---------- 刘心忠 ----------
@@ -97,8 +97,9 @@ export const liuAt = (a: number): LiuState => {
     const p05 = placePose(full(liuPoses.watch), liuTrack.at(c), nearAngle(liuTrack.yaw(c), yawFromTo(liuTrack.at(c), hpTrack.at(c))));
     return { pose: mixPose(p04, p05, toHp) };
   }
-  // 火箭跳（招式-刘心忠.ts 的 rocketJump，起-姿势 按每一跳的起点套）
-  return { pose: moverPose(liuTrack, c, { armRScale: 0.5, phase0: 0.4, height: liuHeight }) };
+  // 超高速火箭跳：腾空阶段全开 5 槽高速残影
+  const air = liuTrack.legAt(c).act === 'air';
+  return { pose: moverPose(liuTrack, c, { armRScale: 0.5, phase0: 0.4, height: liuHeight }), afterimage: air ? 'highSpeed' : false };
 };
 
 // ---------- 炮：刘心忠火箭跳，杖尖往脚边一发（追逐.ts 的 liuMortarPaths），起跳那一刻落地炸 ----------
@@ -121,7 +122,7 @@ const pulses: PulseDef[] = chasePulses.filter((p) => p.t >= A3END).map((p) => ({
 const env: EnvDef[] = [
   ...chaseEnv.filter((e) => e.t >= A3END).map((e) => ({ ...e, t: A(e.t) })),
   { kind: 'steps', t: A(A3END), steps: hpSteps.filter((s) => s.t >= A3END).map((s) => ({ ...s, t: A(s.t) })), strong: true, by: '人', seed: 251 },
-  { kind: 'landing', t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, strength: 0.9, seed: 252 },
+  { kind: 'landing', t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, strength: 1.5, cracks: false, seed: 252 },
 ];
 export const times = { pillars: hpTimes.pillars.map(A), platformJump: A(hpTimes.platformJump), platformLand: A(hpTimes.platformLand), gapJump: A(hpTimes.gapJump), gapLand: A(hpTimes.gapLand), arch: A(hpTimes.arch), takeoff: A(hpTimes.takeoff), liLand: liLeap.t1, liuLand: A(liuTimes.walkEnd) };
 
@@ -167,29 +168,23 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   homingMortars: [{ paths: mortarPaths }],
   shots: [
-    // 撞柱：第一根石柱东南边、贴着撞线南边 1 米，他从镜头左边擦过去跃上石柱台，一肩撞进第一根，停 3 帧，顺着撞出来的洞看他扎进柱子里
-    //   （机位离撞线再远一点，柱子侧面就把洞里的他挡住）；球面平稳带摇消除贴脸掠过角加速度尖峰
-    { name: '撞柱', t0: shot.slam[0], t1: shot.slam[1], cam: whipShot(shot.slam[0], T.pillars[0]! + 0.08, G4(-751.2, -48.7, 225.6), lerpV(chest(hpAt(shot.slam[0]), 1.0), G4(-755.6, -48.9, 224.5), 0.25) as V3, G4(-755.6, -48.9, 224.5), 20) },
-    // 撞穿：第二根石柱东面跟前贴地，第一根石柱西面炸开、他朝镜头冲出来，碎块擦着镜头飞过，再一肩撞进镜头边上的第二根（球面带摇不硬追贴脸奇异点）
-    { name: '撞穿', t0: shot.burst[0], t1: shot.burst[1], cam: whipShot(shot.burst[0], shot.burst[1], G4(-763.8, -48.6, 226.6), G4(-759.6, -48.9, 224.6), lerpV(G4(-759.6, -48.9, 224.6), chest(hpAt(shot.burst[1]), 1.0), 0.78) as V3, 18) },
-    // 第二声（续）：尖啸体西南边、高过环顶 1 米往下看（复看甲 中 2「从斜上方往下看环」）：原版声波环的面南低北高斜 30°（法线朝上偏南），
-    //   从南边往下 25° 看是一圈圈近乎正圆的椭圆；从西边平着看、从南边往上看都是侧面，成一叠斜青板条（乙 M2）。声波环（放大 3.6 倍）一圈比一圈大、一圈比一圈淡，
-    //   顺着墙脚往上冒，看点跟着环往上抬一点；画外黄叛接着撞第三根（只听得见）
+    // 撞柱：爆山级撞穿第一根石柱；debrisCap 0.22 防贴镜头巨石闪白
+    { name: '撞柱', t0: shot.slam[0], t1: shot.slam[1], debrisCap: 0.22, cam: whipShot(shot.slam[0], T.pillars[0]! + 0.08, G4(-751.2, -48.7, 225.6), lerpV(chest(hpAt(shot.slam[0]), 1.0), G4(-755.6, -48.9, 224.5), 0.25) as V3, G4(-755.6, -48.9, 224.5), 20) },
+    // 撞穿：第一根石柱西面爆山贯穿大洞喷涌砖石，迎面撞进第二根；debrisCap 0.22 防飞砖占屏
+    { name: '撞穿', t0: shot.burst[0], t1: shot.burst[1], debrisCap: 0.22, cam: whipShot(shot.burst[0], shot.burst[1], G4(-763.8, -48.6, 226.6), G4(-759.6, -48.9, 224.6), lerpV(G4(-759.6, -48.9, 224.6), chest(hpAt(shot.burst[1]), 1.0), 0.78) as V3, 18) },
+    // 第二声（续）：尖啸体硬保护完好无损，3.6x 声波环一圈圈往上冒
     { name: '第二声', t0: shot.shriek[0], t1: shot.shriek[1], cam: dollyShot(shot.shriek[0], shot.shriek[1], { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.4, 222.5), lens: 20 }, { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.0, 222.5), lens: 20 }) },
-    // 火箭跳：石柱南边 5 米、和他一样高，跟着刘心忠在柱顶上一弧一弧地炸自己跳（炮火照亮柱顶、拖着烟）；底下黄叛撞第四、五根只听得见
-    { name: '火箭跳', t0: shot.rocket[0], t1: shot.rocket[1], cam: smoothShot(shot.rocket[0], shot.rocket[1], (a) => {
+    // 火箭跳：贴石柱顶南侧 8 米（z=231.5）侧拍刘心忠 61～62.5 m/s 三连爆山超高速火箭跳（3 层炽金推冲环 + 炽金破风锥 + 炸塌柱顶）；退远 2m 避免起爆贴脸过曝，debrisCap 0.22 防飞石爆闪
+    { name: '火箭跳', t0: shot.rocket[0], t1: shot.rocket[1], debrisCap: 0.22, cam: smoothShot(shot.rocket[0], shot.rocket[1], (a) => {
       const l = liuAtP(a);
-      return { pos: [l[0] + 2.2, G4(0, 0, 229.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
+      return { pos: [l[0] + 2.4, G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
     }, { posSigmaSec: 0.15, posZSigmaSec: 0, dirSigmaSec: 0.15 }) },
-    // 高台：第五根石柱西面外头等着（他出柱子那一刻的跟拍机位），柱子西面炸开、他冲出来，机位就跟上：左后方 4 米（西 3.5、南 2、高 1.4），
-    //   一跃 5 米高上了北墙顶的高台；刘心忠从柱顶那边跳过来。（他在柱子里那一截机位要是也跟着，就在柱脚台阶里；高 0.8 时落上高台那几帧机位贴着南沿女墙）
-    { name: '高台', t0: shot.platform[0], t1: shot.platform[1], cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.4, 2.0], 20, [-1.0, -0.4, -1.5]) },
-    // 豁口：南边 4.2 米、高 1.6、和他一起往西跑（侧面跟拍，比人高一点才越得过墙顶南沿那排女墙看见他的腿），跑到高台西头、一跃 13 米过豁口落上北墙顶，
-    //   跨过墙顶三格空洞冲向拱门
-    { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], cam: (a) => follow(a, [1.2, 1.6, 4.2], 20, [-1.2, 0, 0]) },
-    // 拱门：拱门西边 3.5 米的墙顶上、偏北 1.6 米迎着他，他快撞出来那一刻切进来：拱脚炸开、碎块朝镜头喷，他一肩撞出来，从镜头南边冲过去；
-    //   刘心忠从头顶上飞过拱门
-    { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], cam: smoothShot(shot.arch[0], shot.arch[1], (a) => {
+    // 高台：第五根石柱西面爆山炸开冲出，一跃上高台
+    { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.4, 2.0], 20, [-1.0, -0.4, -1.5]) },
+    // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门
+    { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.6, 4.2], 20, [-1.2, 0, 0]) },
+    // 拱门：整座深色橡木拱门爆山级贯穿炸飞朝镜头喷涌；debrisCap 0.22 防大碎块遮屏
+    { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], debrisCap: 0.22, cam: smoothShot(shot.arch[0], shot.arch[1], (a) => {
       const k = smootherstep01(win(a, T.arch + 0.15, shot.arch[1]));
       return { pos: G4(-844.0, -42.8, 209.9), tgt: lerpV(G4(-838.2, -43.6, 211.6), chest(hpAt(a), 1.0), k) as V3, lens: 20 };
     }, { posSigmaSec: 0, dirSigmaSec: 0.14 }) },
@@ -198,9 +193,8 @@ export const beat: Beat = {
       const dir = norm3([hpAt(a)[0] - liFeet[0], hpAt(a)[1] - liFeet[1], 0]);
       return { pos: add3(liFeet, add3(scale3(dir, 2.6), [0, 0, 0.75])), tgt: add3(liFeet, [0, 0, 1.55]), lens: 22 };
     }, { posSigmaSec: 0.10, dirSigmaSec: 0.10 }) },
-    // 飞扑：墙顶上跟在他身后，他冲到墙沿不停、一跃朝场子里的李樱飞踢下去；起跳以后机位接着跟出墙沿（慢一点，落在他后上方），
-    //   他一直在画里、李樱在前面越来越近（原来机位停在墙沿碎块上，人出画，看片乙 #17）；光滑衔接起跳点消除 29.5° 折角与 13,686°/s² 角加速尖峰
-    { name: '飞扑', t0: shot.dive[0], t1: shot.dive[1], cam: smoothShot(shot.dive[0], shot.dive[1], (a) => {
+    // 飞扑：北墙顶 6.6s 起跳接 6-拆恼鬼，叠加破风锥、3D 速度流线、5 槽残影与起跳定向推冲环；B1 交接坐标与时刻不动
+    { name: '飞扑', t0: shot.dive[0], t1: shot.dive[1], debrisCap: 0.22, cam: smoothShot(shot.dive[0], shot.dive[1], (a) => {
       const ca = C(a);
       const c0 = softMin(ca, hpTimes.takeoff, 0.08);
       const v = hpTrack.vel(Math.min(ca, hpTimes.takeoff) - 0.02);
@@ -216,11 +210,10 @@ export const beat: Beat = {
   stops: holds.map((h) => ({ t: A(h.t), hold: h.hold })),
   hits: [
     ...chaseHits.filter((h) => h.t >= A3END).map(({ hold: _h, ...h }) => ({ ...h, t: A(h.t) })),
-    // 火箭跳借的脚边小炮：照 6-风矢借道 那几炮压（强度 0.8 → 0.3、灯三成、火和火星按威力 0.5、碎渣不拖亮线，炸坑照旧 1.4 格、尖啸链不动）。
-    //   原来照默认，火箭跳那两炮（全片 1757、1809～1815）把整帧均亮度从 62 拉到 96、火星盖住刘心忠，接着硬切到 38 的高台，读成闪了一下（第三版三看乙 Z4）
-    ...mortarPaths.map((p) => pathBlast(p)!).map((b) => ({ t: b.sec, at: b.at, kind: 'explosion' as const, strength: 0.3, dir: [0, 0, 1] as V3, look: { light: { scale: 0.3 }, size: 0.5, trails: 0 } })),
+    // 刘心忠柱顶与北墙超高速连环火箭跳爆山迫击炮（3 层炽金推冲环 + 炸塌柱顶外沿 + 控光 0.44～0.46 杜绝洗白爆闪）
+    ...liuRocketHits(A3END, A3END, 99),
     // 接：人物动作：飞踢起跳那一蹬
-    { t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, kind: 'land', strength: 1.0, dir: [0, 0, -1] },
+    { t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, kind: 'land', strength: 1.4, dir: [0, 0, -1] },
     // 踢的是女墙不是人：不出暗红碎块
     { t: A(hpTimes.takeoff + KICK_T), at: cellMid(parapet), kind: 'kick', strength: 1.4, dir: diveDir, look: { debris: false } },
   ],
@@ -228,6 +221,55 @@ export const beat: Beat = {
     ...chaseBreaks.filter((b) => b.t >= A3END).map(toA),
     // 右脚扫碎的那一格女墙（半径小到只碎这一格，底下那层墙沿不带走）
     { t: A(hpTimes.takeoff + KICK_T), kind: 'sphere', center: cellMid(parapet), radius: 0.45, push: diveDir, seed: 50, maxDebris: 3 },
+  ],
+  // 超高速观感：刘心忠 61～65 m/s 柱顶与北墙炽金火箭跳破风锥/3D流线 + 黄叛高台/豁口/北墙顶飞扑破风锥与起跳推冲环
+  speedDashes: [
+    ...liuTimes.hops
+      .filter((h) => h.land > A3END)
+      .map((h, i) => ({
+        t0: Math.max(0, A(h.t)),
+        t1: A(h.land),
+        posAt: (a: number) => chest(liuAtP(a), 1.0),
+        style: 'rocket' as const,
+        minSpeed: 16,
+        fullSpeed: 52,
+        cone: { radius: 1.75, length: 5.8, lead: 0.95, rings: 3, opacity: 1.02 },
+        streaks: { count: 44, radiusRange: [1.0, 4.2] as const, length: 1.25, width: 0.024, alpha: 1.02 },
+        ribbon: { lengthSec: 0.16, width: 0.46, opacity: 0.98 },
+        intensity: 1.08,
+        seed: 460 + i,
+      })),
+    {
+      t0: shot.platform[0],
+      t1: shot.gap[1],
+      posAt: (a) => chest(hpAt(a), 1.0),
+      style: 'knockback',
+      minSpeed: 18,
+      fullSpeed: 36,
+      cone: { radius: 1.28, length: 4.0, lead: 0.8, rings: 3, opacity: 0.76 },
+      streaks: { count: 30, radiusRange: [1.0, 3.4] as const, length: 1.05, width: 0.02, alpha: 0.8 },
+      ribbon: { lengthSec: 0.13, width: 0.36, opacity: 0.76 },
+      intensity: 0.88,
+      seed: 481,
+    },
+    {
+      t0: A(hpTimes.takeoff),
+      t1: endA,
+      posAt: (a) => chest(hpAt(a), 1.0),
+      style: 'knockback',
+      minSpeed: 16,
+      fullSpeed: 34,
+      // 飞扑镜在黄叛身后 3.2m 斜上方，锥长 3.5m 且流线中心留空，兼顾爆炸速度感与画面通透度
+      cone: { radius: 1.35, length: 3.5, lead: 0.85, rings: 3, opacity: 0.84 },
+      streaks: { count: 34, radiusRange: [1.1, 3.4] as const, length: 1.0, width: 0.02, alpha: 0.88 },
+      ribbon: { lengthSec: 0.14, width: 0.38, opacity: 0.86 },
+      intensity: 0.95,
+      seed: 482,
+    },
+  ],
+  boostRings: [
+    // 北墙顶飞扑 6.6s 起跳一瞬定向气爆推冲环（近距 3.2m 机位下收至 R=3.2 / intensity 0.48，干净利落不糊镜头）
+    { t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, dir: diveDir, radius: 3.2, durationSec: 0.34, rings: 3, style: 'knockback', intensity: 0.48, seed: 485 },
   ],
   pulses,
   env,
