@@ -20,7 +20,8 @@ import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, bowAimAt, groundBlend, onWool, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
 import { boundJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import { actionTime, type ArrowState, type Beat, type BlockPos, type BowFanSpec, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
+import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
+import { actionTime, type ArrowState, type Beat, type BlockPos, type BoostRingDef, type BowFanSpec, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type PressedBlockDef, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
 
 const key = '6-第四声';
 const SEC = 7;
@@ -336,21 +337,132 @@ const hits: HitEvent[] = [
   { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.6, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 }, sound: 'quake' }, // 地又一震
 ];
 
-// 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声，复看乙 S2：原来地上不起尘），黄叛跳下垛柱（七格高）落地，
-//   地裂时黄叛往后退半步、刘心忠往裂口探一步，地又一震黄叛再退一步、刘心忠往后退一大步
+// 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声），箭钉进感测体崩起冲击尘浪与碎渣（绝不伤感测体/尖啸体）；
+//   地裂三震关掉 2D 黑色贴纸裂纹线（cracks: false），改由下方 pressedBlocks + breaks 真实压斜方块与边缘震塌表现大地撕裂
 const env: EnvDef[] = [
+  // 箭钉进感测体：冲击碎渣与尘浪飞溅（gust 不碎方块、不叠额外声，零损伤第四声感测体/尖啸体）
+  { kind: 'gust', t: IMPACT, at: NAIL, dir: outDir, strength: 1.6, seed: 741 },
   // 尘浪加大（三看乙 Z2：地上看不出一圈冲击）
   { kind: 'gust', t: SHRIEK, at: SHRIEKER_FOOT, dir: flat(sub3(PIN_STOP, SHRIEKER_FOOT)), strength: 2.6, seed: 736 },
-  // 三震各在两人中间裂一圈、扬一圈尘、崩一把碎渣，一次比一次大（裂纹半径 2.8、4.6、5.4 格，压着两人脚下）；不炸坑（7-监守者钻出 从这里钻出来）。
+  // 三震各在两人中间扬尘、崩起扩大版碎渣与震屏，一次比一次凶；cracks: false 淘汰 2D 黑线贴纸，地裂视觉由 pressedBlocks + breaks 承接
   //   和上面同一刻同一处的打中算同一下，声音只跟打中那份（声音.ts 的 echoesHit）
-  { kind: 'landing', t: THUMP, at: crackAt, strength: 0.9, crater: false, seed: 737 },
-  { kind: 'landing', t: CRACK, at: crackAt, strength: 1.8, crater: false, seed: 738 },
-  { kind: 'landing', t: QUAKE2, at: crackAt, strength: 2.2, crater: false, seed: 739 },
+  { kind: 'landing', t: THUMP, at: crackAt, strength: 1.2, crater: false, cracks: false, seed: 737 },
+  { kind: 'landing', t: CRACK, at: crackAt, strength: 2.2, crater: false, cracks: false, seed: 738 },
+  { kind: 'landing', t: QUAKE2, at: crackAt, strength: 2.6, crater: false, cracks: false, seed: 739 },
+  { kind: 'gust', t: CRACK, at: crackAt, dir: flat(sub3(HP_DOWN, crackAt)), strength: 2.0, seed: 742 },
+  { kind: 'gust', t: QUAKE2, at: crackAt, dir: flat(sub3(LIU0, crackAt)), strength: 2.5, seed: 743 },
   { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
   { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
   { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(LIU_PEEK, LIU0)) }], by: '人', seed: 733 },
   { kind: 'steps', t: STEP2 + 0.15, steps: [{ t: STEP2 + 0.15, at: hpPos(STEP2 + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 734 },
   { kind: 'steps', t: LIU_STEP.t1 - 0.05, steps: [{ t: LIU_STEP.t1 - 0.05, at: handoffB2.liuXinzhong, dir: flat(sub3(handoffB2.liuXinzhong, LIU_PEEK)) }], by: '人', seed: 735 },
+];
+// 第四声地裂三震（THUMP → CRACK → QUAKE2）：逐震扩大的 MC 真实受压倾斜方块 + 深暗地缝补壁 + 原版 destroy_stage 裂纹 + 半埋斜插碎岩，
+// 彻底取代旧版贴纸黑线；同时避让第四声尖啸体/感测体承托与前景羊毛下方格，且不改变碰撞体素网格确保两人与下段监守者绝不悬空
+const QUAKE_EXCLUDE: readonly V3[] = [
+  [-869, -52, 218],
+  [-868, -52, 218],
+  [-863, -52, 218],
+];
+const pressedBlocks: PressedBlockDef[] = [
+  {
+    t: THUMP,
+    at: crackAt,
+    radius: 1.7,
+    crackRadius: 3.1,
+    strength: 1.3,
+    keepCenterStandable: false,
+    popSec: 0.14,
+    tiltRangeDeg: [10, 22],
+    reliefScale: 0.8,
+    crackStageRange: [3, 6],
+    wedgeCount: 5,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 751,
+  },
+  {
+    t: CRACK,
+    at: crackAt,
+    radius: 3.1,
+    crackRadius: 4.9,
+    strength: 2.0,
+    keepCenterStandable: false,
+    popSec: 0.15,
+    tiltRangeDeg: [16, 36],
+    reliefScale: 1.15,
+    crackStageRange: [5, 8],
+    wedgeCount: 10,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 752,
+  },
+  {
+    t: QUAKE2,
+    at: crackAt,
+    radius: 4.7,
+    crackRadius: 6.5,
+    strength: 2.5,
+    keepCenterStandable: false,
+    popSec: 0.16,
+    tiltRangeDeg: [15, 38],
+    reliefScale: 1.25,
+    crackStageRange: [6, 9],
+    wedgeCount: 12,
+    excludeCells: QUAKE_EXCLUDE,
+    seed: 753,
+  },
+];
+// 地裂二、三震背景边缘震塌 + rimTilt 压斜翘块 + 扩大版真实深板岩飞石（精准放在裂口正北偏东非站立空地，绝不挖空两人脚底与 7-碎盾 监守者站位 (-867,-52,216)）
+const breaks: BreakDef[] = [
+  {
+    t: CRACK,
+    kind: 'sphere',
+    center: g(-863.4, -51.6, 213.8),
+    radius: 1.5,
+    verticalScale: 0.48,
+    scaleMode: 'mountain',
+    jitter: 0.3,
+    ragged: 0.42,
+    maxDebris: 80,
+    chips: 360,
+    particles: 900,
+    rimTilt: { width: 1.8, maxDeg: 30, maxLift: 0.45, density: 0.7, maxCount: 38 },
+    seed: 745,
+  },
+  {
+    t: QUAKE2,
+    kind: 'sphere',
+    center: g(-863.6, -51.6, 213.5),
+    radius: 1.85,
+    verticalScale: 0.48,
+    scaleMode: 'mountain',
+    jitter: 0.35,
+    ragged: 0.45,
+    maxDebris: 120,
+    chips: 520,
+    particles: 1200,
+    rimTilt: { width: 2.0, maxDeg: 34, maxLift: 0.5, density: 0.72, maxCount: 48 },
+    seed: 746,
+  },
+];
+// 追箭钉进感测体（PARRY → IMPACT）：为高速箭矢挂冰青马赫破风锥、3D 流线与动能缎带（小尺寸适配近距 pinCam，不穿镜头不挡感测体）
+const speedDashes: SpeedDashSpec[] = [
+  {
+    t0: PARRY,
+    t1: IMPACT,
+    posAt: arrowFlight,
+    style: 'wind',
+    minSpeed: 15,
+    fullSpeed: 40,
+    cone: { radius: 0.52, length: 2.1, lead: 0.35, rings: 2, opacity: 0.9 },
+    streaks: { count: 24, radiusRange: [0.35, 1.3], length: 0.85, width: 0.015, alpha: 0.9 },
+    ribbon: { lengthSec: 0.08, width: 0.16, opacity: 0.95 },
+    seed: 761,
+  },
+];
+// 满风矢出弦 + 居合磕箭（全场最亮）定向推冲气环
+const boostRings: BoostRingDef[] = [
+  { t: RELEASE, at: b6.windTip, dir: inDir, radius: 2.6, rings: 2, style: 'wind', intensity: 0.6, seed: 762 },
+  { t: PARRY, at: P, dir: outDir, radius: 3.6, rings: 2, style: 'wind', intensity: 0.82, seed: 763 },
 ];
 
 // ---------- 振动：放箭（离连着尖啸体的感测体都超过 8 格）、箭钉进感测体（第四声）；叫完的动静都在新冷却里 ----------
@@ -405,8 +517,8 @@ const shots: ShotDef[] = [
   //   两个追兵一左一右，中间裂开、碎屑尘浪往外扑，两人一晃、往后退半步；地又一震，再退半步。
   //   三看乙 Z2：原来东南边四格多高往下看，碎屑衬在同色的地上看不出在跳，要压到离地 1.5 格；可黄叛正南一格多就是 [-863, -51, 218] 那块羊毛，
   //   离地两格以下他整个人躲在羊毛后头，离地两格半露到膝盖（裂口在羊毛左边，不挡）
-  // debrisCap：第二震崩起来的大碎渣有几块从镜头前两三米飞过，占画高一成多
-  { name: '地裂', t0: 4.35, t1: 99, debrisCap: 0.07, cam: dollyShot(4.35, endA, { pos: g(-862.2, -48.3, 222.9), tgt: g(-863.9, -50.0, 217.3), lens: 18 }, { pos: g(-862.35, -48.35, 222.65), tgt: g(-863.9, -49.95, 217.3), lens: 18 }) },
+  // debrisCap：扩大版地裂震塌碎块贴近镜头时上限 0.13 防止糊屏，同时保留中景大块落石压迫感
+  { name: '地裂', t0: 4.35, t1: 99, debrisCap: 0.13, cam: dollyShot(4.35, endA, { pos: g(-862.2, -48.3, 222.9), tgt: g(-863.9, -50.0, 217.3), lens: 18 }, { pos: g(-862.35, -48.35, 222.65), tgt: g(-863.9, -49.95, 217.3), lens: 18 }) },
 ];
 
 // 地裂那一镜黄叛背着光（三看乙 Z2：黄叛小且暗，张望读不出）：他身前（朝裂口、朝镜头那边）胸口高挂一盏弱冷光，跟着他退
@@ -430,6 +542,10 @@ export const beat: Beat = {
   bowFans,
   swordArts,
   env,
+  breaks,
+  pressedBlocks,
+  speedDashes,
+  boostRings,
   shots,
   stops,
   hits,
