@@ -21,7 +21,24 @@ import { breakParticlesAt, breakTrailGlows, debrisPoseAt, type BreakPlan } from 
 import { ParticleNearFade } from './粒子面片.tsx';
 import type { Particle } from './粒子物理.ts';
 
-export { cellBrokenAt, hideBoxesAt, planBreaks, type BreakEvent, type BreakPlan, type BreakWorld } from './方块崩碎计划.ts';
+export {
+  cellBrokenAt,
+  hideBoxesAt,
+  MOUNTAIN_BREAK_PRESETS,
+  mountainPresetCommon,
+  mountainSonicTrench,
+  mountainSphereBreak,
+  mountainWallBreach,
+  planBreaks,
+  type BreakEvent,
+  type BreakPlan,
+  type BreakScaleMode,
+  type BreakTrailOptions,
+  type BreakWorld,
+  type MountainBreakPreset,
+  type RimTiltCell,
+  type RimTiltOptions,
+} from './方块崩碎计划.ts';
 
 // 贴图取样（两种材质共用）：贴图号 → 图集里那一格，级别按格内坐标的导数算，镂空处丢像素
 const sampleGlsl = (cell: number) => `
@@ -190,7 +207,7 @@ const cubeGeometry = () => {
 
 const lin = (v: number) => Math.pow(v, 2.2);
 
-type Built = { uniforms: Uniforms; walls: THREE.Mesh | null; debris: THREE.InstancedMesh | null; dispose: () => void };
+type Built = { uniforms: Uniforms; walls: THREE.Mesh | null; debris: THREE.InstancedMesh | null; active: Uint8Array; dispose: () => void };
 const build = (plan: BreakPlan): Built => {
   const atlas = blockAtlas();
   const uniforms: Uniforms = { uSec: { value: 0 }, breakAtlas: { value: atlas.original }, uNear: { value: new THREE.Vector2(0, 0) }, uFaceShade: { value: 0 }, uCap: { value: 0 } };
@@ -214,6 +231,7 @@ const build = (plan: BreakPlan): Built => {
   }
   let debris: THREE.InstancedMesh | null = null;
   const n = plan.debris.length;
+  const active = new Uint8Array(n);
   if (n) {
     const g = cubeGeometry();
     const texA = new Float32Array(n * 3), texB = new Float32Array(n * 3), tint = new Float32Array(n * 3), mask = new Float32Array(n), rect = new Float32Array(n * 3);
@@ -233,9 +251,10 @@ const build = (plan: BreakPlan): Built => {
     debris = new THREE.InstancedMesh(g, m, n);
     debris.frustumCulled = false; // 实例散在各处，单位方盒的包围球不对
     debris.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    (debris.instanceMatrix.array as Float32Array).fill(0);
     disposables.push(g, m);
   }
-  return { uniforms, walls, debris, dispose: () => disposables.forEach((d) => d.dispose()) };
+  return { uniforms, walls, debris, active, dispose: () => disposables.forEach((d) => d.dispose()) };
 };
 
 // 实例矩阵（列主序）：平移 × 旋转（四元数）× 缩放（大小 × 缩没的比例）
@@ -288,14 +307,28 @@ export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: n
   built.uniforms.uNear.value.set(nearFade?.[0] ?? 0, nearFade?.[1] ?? 0);
   if (built.debris) {
     const arr = built.debris.instanceMatrix.array as Float32Array;
-    plan.debris.forEach((d, i) => {
+    const active = built.active;
+    const list = plan.debris;
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i]!;
+      if (sec < d.startSec || sec >= d.goneSec) {
+        if (active[i]) {
+          arr.fill(0, i * 16, i * 16 + 16);
+          active[i] = 0;
+        }
+        continue;
+      }
       const pose = debrisPoseAt(d, sec);
       if (!pose || pose.scale <= 0) {
-        arr.fill(0, i * 16, i * 16 + 16);
-        return;
+        if (active[i]) {
+          arr.fill(0, i * 16, i * 16 + 16);
+          active[i] = 0;
+        }
+        continue;
       }
       writePose(arr, i * 16, pose.p, pose.q, d.size[0] * pose.scale, d.size[1] * pose.scale, d.size[2] * pose.scale);
-    });
+      active[i] = 1;
+    }
     built.debris.instanceMatrix.needsUpdate = true;
   }
   const atlas = blockAtlas();
@@ -316,7 +349,7 @@ export const BlockBreaks: React.FC<{ plan: BreakPlan; sec: number; smokeSize?: n
       {plan.dust.length > 0 && <DustPuffs puffs={plan.dust} sec={sec} />}
       {plan.perEvent.map((pe, i) => (pe.smoke.length ? <VanillaParticles key={i} spawns={pe.smoke} sec={sec} size={smokeSize} /> : null))}
       {trails && trails.glows.length > 0 && <GlowQuads items={trails.glows} nearFade={nearFade} />}
-      {trails && trails.bloom.length > 0 && <BloomGlowQuads items={trails.bloom} />}
+      {trails && trails.bloom.length > 0 && <BloomGlowQuads items={trails.bloom} nearFade={nearFade} />}
     </>
   );
 };

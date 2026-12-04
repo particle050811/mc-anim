@@ -7,7 +7,7 @@ import { GlowQuads } from './光片.tsx';
 import type { GlowItem } from './命中火花状态.ts';
 import { bloomLayer } from './夜幕刀光/共用.tsx';
 
-export const BloomGlowQuads: React.FC<{ items: readonly GlowItem[] }> = ({ items }) => {
+export const BloomGlowQuads: React.FC<{ items: readonly GlowItem[]; nearFade?: readonly [number, number] }> = ({ items, nearFade }) => {
   const ref = useRef<THREE.Group>(null);
   // GlowQuads 的网格是同一个对象（按容量缓存），每次提交后把层设一遍：新挂上来的也在画这一帧之前设好
   useLayoutEffect(() => {
@@ -15,7 +15,7 @@ export const BloomGlowQuads: React.FC<{ items: readonly GlowItem[] }> = ({ items
   });
   return (
     <group ref={ref}>
-      <GlowQuads items={items} />
+      <GlowQuads items={items} nearFade={nearFade} />
     </group>
   );
 };
