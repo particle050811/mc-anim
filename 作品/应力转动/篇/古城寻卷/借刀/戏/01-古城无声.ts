@@ -96,8 +96,10 @@ export const liYingAt = (t: number): LiYingState => {
     const l = liTrack.legAt(t);
     // 落地前垫羊毛：右手往脚下一挥（落在桥上那一下脚下本来就是羊毛，不垫）
     const pose = moverPose(liTrack, t, { place: (l.act === 'air' || l.act === 'flip') && l !== jump0, phase0: 0.15, burst: 0.6 });
-    // 残影只在「城」那一镜（侧着拍）给：落羊毛、疾行是身后跟拍，残影夹在镜头和他中间，两秒多他都是半透明的灰影（看片甲 12-03 #4）
-    return { pose, blade: sheathed, afterimage: t < SHOT_CITY_END && (l.act === 'run' || l.act === 'air' || l.act === 'flip') };
+    // 残影只在「城」那一镜（侧着拍）给：落羊毛、疾行是身后跟拍，残影夹在镜头和他中间，两秒多他都是半透明的灰影（看片甲 12-03 #4）；
+    // 飞跃 16m 大豁口那一瞬间升为 5 槽轻高速残影，其余段保持 3 槽，克制点缀不破坏无声潜行感
+    const ghost = t < SHOT_CITY_END ? (l === jumpGap ? 'highSpeed' : l.act === 'run' || l.act === 'air' || l.act === 'flip') : false;
+    return { pose, blade: sheathed, afterimage: ghost };
   }
   // 屋里：刹住转身（脚下羊毛），左手往身后连线上甩一块羊毛，蹲下开箱
   const turn = smoothstep01(win(t, settle.t0, settle.t1));
@@ -229,6 +231,22 @@ export const beat: Beat = {
   // 远处那一声闷响走打中的落地声（380 米外井底）
   // 洞顶落细灰见 farDust；闷响要低频、带回声
   hits: [{ t: times.boom, at: G4(-709.5, -50, 239.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] }],
+  // 仅在「城」镜高速飞跃 16m 豁口时点缀极克制的冰青轻风痕（不开破风锥），强化轻功速度感而不破坏无声潜行氛围
+  speedDashes: [
+    {
+      t0: jumpGap.t0,
+      t1: SHOT_CITY_END,
+      posAt: (t) => chest(liTrack.at(t), 1.0),
+      style: 'wind',
+      minSpeed: 24,
+      fullSpeed: 42,
+      cone: false,
+      streaks: { count: 14, radiusRange: [0.95, 2.4], length: 0.72, width: 0.014, alpha: 0.36 },
+      ribbon: { lengthSec: 0.085, width: 0.2, opacity: 0.3 },
+      intensity: 0.55,
+      seed: 109,
+    },
+  ],
   fx: farDustAt,
 };
 

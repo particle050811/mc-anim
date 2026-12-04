@@ -24,8 +24,10 @@ import crack9Png from 'asset:贴图/镜头/6-3-2/方块/裂纹9';
 export {
   planPressedBlocks,
   pressedHideBoxes,
+  pressedHideBoxesAt,
   pressedPiecePoseAt,
   type CavityFaces,
+  type ClusterMode,
   type PressedBlockPiece,
   type PressedBlockPlan,
   type PressedBlockWorld,

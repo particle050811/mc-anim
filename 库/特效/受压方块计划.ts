@@ -1,9 +1,10 @@
 // 受压倾斜方块与原版挖掘裂纹的计划（纯模块，不引 react、three、asset:）：
-// 重落地、重击或竖井砸穿时，冲击圈内真实的地面整格方块不是画 2D 黑色条纹，而是照《设身处地10》的 MC 风格：
-// - 内圈真实方块被巨力压得内陷外翘、错位卡死在地里，带爆发弹起回落曲线（纯时间函数）；
+// 重落地、重击或竖井砸穿时，冲击圈内真实的地面整格方块不是画 2D 黑色条纹，而是照《设身处地10》（含第 11364 帧）的 MC 风格：
+// - 支持单格压斜（single）与连块刚体地壳翻翘（slab）：相邻 2～5 格连通方块组成 2×2 / 3×2 / L 形刚体板块，共享偏内缘旋转枢轴与倾斜四元数，
+//   成片翻涌翘起 20°～45°、外沿高抬形成锯齿状方块巨浪剪影与深黑断缝阴影；
 // - 压斜方块 6 面自带原版 destroy_stage_0..9 像素裂纹（由 受压方块.tsx 融进同遍片元着色器，零 z-fighting）；
-// - 被压斜/下陷格在原网格里通过 hideBlocks 藏掉，并自动为相邻未动格和坑底补齐被游戏剔除的洞壁面（防露虚空）；
-// - 外圈未翻起地面与邻近碎坑底面叠加原版 destroy_stage 表面裂纹，坑沿可补少量半埋斜插碎块增强乱石层次。
+// - 支持按冲击时刻分阶段隐藏原地形格（hideGroups / pressedHideBoxesAt），冲击前保持原网格原版烘焙 AO 零色差，冲击瞬间无缝接管并补齐邻格洞壁与坑底面；
+// - 外圈未翻起地面、碎坑底面与 surfaceOnly 轻冲击（如强者疾跑重脚印）叠加原版 destroy_stage 表面像素裂纹。
 // 坐标：场景坐标（Z 朝上、北 = +Y，1 = 一格）；时间：秒；随机全用 mulberry32 与确定性坐标散列。
 import type { V3 } from '../../engine/core/坐标.ts';
 import { clamp, clamp01, easeOutCubic, lerp, mulberry32, rad, smoothstep01 } from '../../engine/core/数学.ts';
@@ -11,13 +12,16 @@ import type { BlockGrid } from '../../engine/voxel/方块格.ts';
 import { faceStride } from '../../engine/voxel/真实方块表.ts';
 
 export type Quat = [number, number, number, number];
+export type ClusterMode = 'single' | 'slab';
 
 export type PressedBlockWorld = {
   grid: BlockGrid;
   origin: readonly [number, number, number];
   biome?: string;
-  /** 返回 true 的游戏格在 sec 时刻已不可作为压斜源（例如已被灾变震地挪走、或在本次冲击当时及之前已被崩碎炸掉），避免穿模重叠 */
+  /** 返回 true 的游戏格在 sec 时刻已不可作为压斜源（如受硬保护的尖啸体/感测体/箱子、已被灾变震地挪走或已被崩碎/rimTilt 接管的格） */
   exclude?: (gx: number, gy: number, gz: number, sec: number) => boolean;
+  /** 可选：返回 true 的格视为硬保护或外部占位格，连下方坑底也不补表面裂纹（默认回落到 exclude） */
+  protect?: (gx: number, gy: number, gz: number) => boolean;
   /** 可选：返回该格在未来何时被其他系统（如后续段的崩碎）炸碎；届时受压方块自动隐藏交棒，未碎前正常压斜，默认 Infinity */
   vanishAt?: (gx: number, gy: number, gz: number) => number;
 };
@@ -33,13 +37,19 @@ export type PressedImpact = {
   crackRadius?: number;
   /** 冲击强度（1 普通重落、2 高空猛砸），放大倾角与翘起幅度，默认 1.5 */
   strength?: number;
+  /** 压斜聚类模式：single 单格独立压斜；slab 对标《设身处地10》11364 帧的 2～5 格连块地壳刚体整片翘起（默认 single） */
+  clusterMode?: ClusterMode;
+  /** slab 模式下每块连体地壳的格数范围 [min, max]，默认 [2, 5] */
+  clusterSizeRange?: readonly [number, number];
+  /** 仅在表面叠原版 destroy_stage 像素裂纹、不藏原地形也不翻起方块（用于强者疾跑重脚印等密集轻冲击），默认 false */
+  surfaceOnly?: boolean;
   /** 是否保持中心正脚底一格可站立（微沉微倾 + 重裂纹，避免人物悬空或穿脚），默认 true */
   keepCenterStandable?: boolean;
   /** 爆发掀翘并回落卡死的时长（秒），默认 0.14 */
   popSec?: number;
   /** 冲击波向外传递速度（格/秒），默认 42 */
   waveSpeed?: number;
-  /** 压斜主倾角范围（度，[外沿, 内圈]），默认 [12, 34] */
+  /** 压斜主倾角范围（度，[外沿, 内圈]），默认 single=[12, 34]、slab=[20, 42] */
   tiltRangeDeg?: readonly [number, number];
   /** 内圈下陷与外沿拱起幅度系数，默认 1 */
   reliefScale?: number;
@@ -47,7 +57,7 @@ export type PressedImpact = {
   crackStageRange?: readonly [number, number];
   /** 围绕坑沿缝隙补充的半埋斜插真实材质碎块数，默认 0 */
   wedgeCount?: number;
-  /** 可选：该次冲击额外避让的游戏坐标格（如上面压着其他特效落块的格） */
+  /** 可选：该次冲击额外避让的游戏坐标格（如上面压着其他特效落块或紧贴低机位底沿的格，留在原位不翻起） */
   excludeCells?: readonly V3[];
   /** 可选：额外在指定游戏格顶面叠原版挖掘裂纹（例如紧邻落点但由其他静态系统绘制的落块顶面） */
   extraSurfaceCracks?: readonly { game: V3; stage: number }[];
@@ -58,9 +68,13 @@ export type PressedImpact = {
 export type PressedBlockPiece = {
   /** 来源游戏格（斜插碎块记录取样格） */
   game: V3;
-  /** 是否为半埋斜插碎块（false = 原地整格，冲击前画在原位；true = 冲击瞬间从缝里挤出） */
+  /** 是否为半埋斜插碎块（false = 原地整格；true = 冲击瞬间从缝里挤出） */
   isWedge: boolean;
-  /** 冲击开始生效的时刻（含从中心传出的波延迟） */
+  /** 所属刚体簇编号（单格各自独立编号，连块刚体簇内各格共享同一编号） */
+  clusterId: number;
+  /** 所属冲击事件开始藏原地形并由本组件接管的时刻（sec < eventSec 时本块隐藏，让原网格画） */
+  eventSec: number;
+  /** 本块开始爆发掀翘的时刻（含从中心传出的波延迟，>= eventSec） */
   startSec: number;
   /** 若该格在后续更晚的剧情里被崩碎炸飞，在此刻隐藏交棒给崩碎系统（否则 Infinity） */
   vanishSec: number;
@@ -68,7 +82,11 @@ export type PressedBlockPiece = {
   popSec: number;
   /** 原位中心（场景坐标） */
   restPos: V3;
-  /** 卡死后的目标中心（场景坐标） */
+  /** 刚体旋转枢轴（单格模式 = restPos；连块模式 = 簇内共享偏内缘铰链，确保翻翘全过程严丝合缝） */
+  pivot: V3;
+  /** 刚体平移偏移（整簇共享） */
+  clusterShift: V3;
+  /** 卡死后的目标中心（场景坐标 = pivot + clusterShift + rotate(finalQuat, restPos - pivot)） */
   finalPos: V3;
   /** 爆发瞬间向上的额外过冲高度（格） */
   popLift: number;
@@ -121,8 +139,10 @@ export type PressedBlockPlan = {
   pieces: PressedBlockPiece[];
   surfaceCracks: SurfaceCrackPatch[];
   cavityFaces: CavityFaces;
-  /** 需从原地形网格里藏掉的盒子（场景坐标 [x0,y0,z0,x1,y1,z1]，含受压格与其正上方的贴地薄片） */
+  /** 全量藏格盒子（向后兼容 pressedHideBoxes） */
   hideBoxes: number[][];
+  /** 按冲击时刻递增累积的藏格阶段表（同阶段返回稳定引用，冲击前不提前藏原地形） */
+  hideGroups: { sec: number; boxes: number[][] }[];
   /** 最早冲击时刻（无冲击时为 Infinity） */
   firstSec: number;
 };
@@ -147,6 +167,12 @@ const SCENE_DIR_VEC: readonly V3[] = [
   [0, -1, 0],
   [0, 0, 1],
   [0, 0, -1],
+];
+const HORIZ_NEIGHBORS: readonly [number, number][] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
 ];
 
 const qIdentity: Quat = [0, 0, 0, 1];
@@ -188,6 +214,18 @@ const qSlerp = (a: Quat, b0: Quat, t: number): Quat => {
   return [a[0] * wA + b[0] * wB, a[1] * wA + b[1] * wB, a[2] * wA + b[2] * wB, a[3] * wA + b[3] * wB];
 };
 
+/** 四元数旋转三维向量：q * (v, 0) * q^-1 */
+const rotateVec = ([qx, qy, qz, qw]: Quat, [vx, vy, vz]: readonly [number, number, number]): V3 => {
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  return [
+    vx + qw * tx + (qy * tz - qz * ty),
+    vy + qw * ty + (qz * tx - qx * tz),
+    vz + qw * tz + (qx * ty - qy * tx),
+  ];
+};
+
 // 确定性整数格散列（返回 [-1, 1]），不依赖遍历顺序
 const cellHash = (gx: number, gy: number, gz: number, seed: number) => {
   let h = Math.imul(gx | 0, 0x27d4eb2d) ^ Math.imul(gy | 0, 0x165667b1) ^ Math.imul(gz | 0, 0x9e3779b1) ^ Math.imul(seed | 0, 0x85ebca6b);
@@ -209,6 +247,24 @@ type CubeTexInfo = {
   tintMask: number;
 };
 
+type CandidateCell = {
+  key: string;
+  gx: number;
+  gy: number;
+  gz: number;
+  center: V3;
+  rx: number;
+  ry: number;
+  dist: number;
+  voxel: number;
+  aboveFlat: boolean;
+  n1: number;
+  n2: number;
+  n3: number;
+  n4: number;
+  rotQ: number;
+};
+
 const planCache = new WeakMap<PressedBlockWorld, WeakMap<readonly PressedImpact[], PressedBlockPlan>>();
 
 /** 计算受压倾斜方块与原版挖掘裂纹计划（按 world、impacts 引用缓存） */
@@ -221,7 +277,7 @@ export const planPressedBlocks = (world: PressedBlockWorld, impacts: readonly Pr
 };
 
 const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImpact[]): PressedBlockPlan => {
-  const { grid, origin, exclude, vanishAt } = world;
+  const { grid, origin, exclude, protect, vanishAt } = world;
   const [ox, oy, oz] = origin;
   const biome = world.biome ?? 'minecraft:deep_dark';
   const { blockProps, faceTable, blockTint } = grid.table;
@@ -235,6 +291,14 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
     const v = grid.voxelAt(gx, gy, gz);
     return v > 0 && !!blockProps.full[v];
   };
+  const makeHideBox = (gx: number, gy: number, gz: number): number[] => [
+    gx - ox + HIDE_EPS,
+    oz - gz - 1 + HIDE_EPS,
+    gy - oy + HIDE_EPS,
+    gx - ox + 1 - HIDE_EPS,
+    oz - gz - HIDE_EPS,
+    gy - oy + 1 - HIDE_EPS,
+  ];
 
   const cubeTexCache = new Map<number, CubeTexInfo>();
   const cubeTexOf = (voxel: number): CubeTexInfo => {
@@ -271,36 +335,54 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
 
   const pieces: PressedBlockPiece[] = [];
   const surfaceCracks: SurfaceCrackPatch[] = [];
-  // 记录已被选中压斜的实心格（key → 最早生效时刻），避免多个冲击重复占同一格
-  const pressedCells = new Map<string, { gx: number; gy: number; gz: number; sec: number }>();
-  const hiddenExtraCells = new Map<string, [number, number, number]>();
+  const pressedCells = new Map<string, { gx: number; gy: number; gz: number; sec: number; vanishSec: number }>();
+  const hideEvents: { sec: number; box: number[] }[] = [];
+  const hiddenBoxKeys = new Set<string>();
   const crackedTopKeys = new Set<string>();
 
   const cellKey = (gx: number, gy: number, gz: number) => `${gx},${gy},${gz}`;
+  const registerHideCell = (gx: number, gy: number, gz: number, sec: number) => {
+    const k = cellKey(gx, gy, gz);
+    if (hiddenBoxKeys.has(k)) return;
+    hiddenBoxKeys.add(k);
+    hideEvents.push({ sec, box: makeHideBox(gx, gy, gz) });
+  };
+
+  let nextClusterId = 1;
   let firstSec = Infinity;
 
-  impacts.forEach((ev, evIdx) => {
+  // 按时间排序处理冲击，确保早发事件的格先被占住、后续更大冲击自然向外扩圈
+  const ordered = impacts.map((ev, origIdx) => ({ ev, origIdx })).sort((a, b) => a.ev.sec - b.ev.sec || a.origIdx - b.origIdx);
+
+  for (const { ev, origIdx } of ordered) {
     if (ev.sec < firstSec) firstSec = ev.sec;
-    const seed = ev.seed ?? 4109 + evIdx * 131;
+    const seed = ev.seed ?? 4109 + origIdx * 131;
     const [cx, cy, cz] = ev.at;
     const baseGy = Math.floor(cz + oy) - 1;
     const strength = ev.strength ?? 1.5;
-    const radius = Math.max(0.8, ev.radius);
+    const radius = Math.max(0.5, ev.radius);
     const crackRadius = ev.crackRadius ?? radius + 1.6;
+    const clusterMode: ClusterMode = ev.clusterMode ?? 'single';
+    const [minSlabSz, maxSlabSz] = ev.clusterSizeRange ?? [2, 5];
     const popSec = ev.popSec ?? 0.14;
     const waveSpeed = ev.waveSpeed ?? 42;
-    const [tiltMinDeg, tiltMaxDeg] = ev.tiltRangeDeg ?? [12, 34];
-    const relief = (ev.reliefScale ?? 1) * clamp(0.7 + 0.2 * strength, 0.7, 1.45);
+    const [tiltMinDeg, tiltMaxDeg] = ev.tiltRangeDeg ?? (clusterMode === 'slab' ? [20, 42] : [12, 34]);
+    const relief = (ev.reliefScale ?? 1) * clamp(0.7 + 0.2 * strength, 0.7, 1.5);
     const [crackLo, crackHi] = ev.crackStageRange ?? [5, 9];
     const keepCenter = ev.keepCenterStandable ?? true;
+    const surfaceOnly = ev.surfaceOnly ?? false;
     const outerReach = Math.ceil(Math.max(radius, crackRadius) + 1);
 
     const centerGx = Math.floor(cx + ox);
     const centerGz = Math.floor(oz - cy);
     const evExcluded = ev.excludeCells?.length ? new Set(ev.excludeCells.map(([x, y, z]) => cellKey(x, y, z))) : null;
+    const isProtected = (gx: number, gy: number, gz: number) => Boolean(protect?.(gx, gy, gz));
     const isExcluded = (gx: number, gy: number, gz: number) =>
-      Boolean(exclude?.(gx, gy, gz, ev.sec) || evExcluded?.has(cellKey(gx, gy, gz)));
+      Boolean(isProtected(gx, gy, gz) || exclude?.(gx, gy, gz, ev.sec) || evExcluded?.has(cellKey(gx, gy, gz)));
+
     const sampledForWedges: { gx: number; gy: number; gz: number; voxel: number }[] = [];
+    const ringCandidates: CandidateCell[] = [];
+    let centerCandidate: CandidateCell | null = null;
 
     for (let gz = centerGz - outerReach; gz <= centerGz + outerReach; gz++) {
       for (let gx = centerGx - outerReach; gx <= centerGx + outerReach; gx++) {
@@ -314,12 +396,35 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         const aboveState = grid.stateAt(gx, baseGy + 1, gz);
         const aboveFlat = isFlatCoverState(aboveState);
         const aboveOpen = aboveState === null || aboveFlat;
-        const isWorldRemoved = Boolean(exclude?.(gx, baseGy, gz, ev.sec));
+        const isHardProtected = isProtected(gx, baseGy, gz) || isProtected(gx, baseGy + 1, gz);
+        const isWorldRemoved = !isHardProtected && Boolean(exclude?.(gx, baseGy, gz, ev.sec));
         const isManualKeepFlat = Boolean(evExcluded?.has(cellKey(gx, baseGy, gz)));
         const baseFull = isFullSolid(gx, baseGy, gz);
 
-        // 情况 D：若表层已被世界层崩碎/震地挖空，但下面一层是完好实心格，则给暴露的坑底补重度原版像素裂纹
-        if (dist <= radius + 0.3 && (isWorldRemoved || !baseFull)) {
+        // 表面纯裂纹模式（如强者疾跑重脚印）：不藏原地形、不翻起方块，只在完好暴露地面印原版像素裂纹
+        if (surfaceOnly) {
+          const key = cellKey(gx, baseGy, gz);
+          if (dist <= crackRadius && aboveOpen && baseFull && !isWorldRemoved && !isHardProtected && !pressedCells.has(key) && !crackedTopKeys.has(key)) {
+            crackedTopKeys.add(key);
+            const n2 = cellHash(gx, baseGy, gz, seed + 2);
+            const n4 = cellHash(gx, baseGy, gz, seed + 4);
+            const rotQ = Math.abs(Math.floor((n4 + 1) * 8)) & 3;
+            const v = clamp01(dist / Math.max(0.5, crackRadius));
+            const stage = clamp(Math.round(lerp(crackHi, crackLo, v) + n2 * 0.8), 0, 9);
+            surfaceCracks.push({
+              game: [gx, baseGy, gz],
+              center: [center[0], center[1], baseGy - oy + 1 + SURFACE_CRACK_LIFT],
+              startSec: ev.sec + dist / waveSpeed,
+              growSec: 0.05,
+              stage,
+              rot: rotQ,
+            });
+          }
+          continue;
+        }
+
+        // 情况 D：表层已被世界层崩碎/震地挖空，给暴露的坑底补重度原版像素裂纹
+        if (dist <= radius + 0.3 && (isWorldRemoved || !baseFull) && !isHardProtected) {
           const pitGy = baseGy - 1;
           const pitKey = cellKey(gx, pitGy, gz);
           if (isInner(gx, pitGy, gz) && isFullSolid(gx, pitGy, gz) && !isExcluded(gx, pitGy, gz) && !crackedTopKeys.has(pitKey)) {
@@ -338,7 +443,7 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
           continue;
         }
 
-        if (!aboveOpen || !baseFull || isManualKeepFlat) continue;
+        if (!aboveOpen || !baseFull || isManualKeepFlat || isHardProtected) continue;
 
         const key = cellKey(gx, baseGy, gz);
         const n1 = cellHash(gx, baseGy, gz, seed + 1);
@@ -347,74 +452,273 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         const n4 = cellHash(gx, baseGy, gz, seed + 4);
         const rotQ = Math.abs(Math.floor((n4 + 1) * 8)) & 3;
         const voxel = grid.voxelAt(gx, baseGy, gz);
-        const delay = dist / waveSpeed;
-
-        // 情况 A/B：压斜圈内（带轻微自然锯齿边界）
         const edgeJitter = radius + 0.35 * n1;
+
         if (dist <= edgeJitter && !pressedCells.has(key)) {
-          const texInfo = cubeTexOf(voxel);
-          const tint = tintOf(voxel, gx, gz);
+          const cand: CandidateCell = { key, gx, gy: baseGy, gz, center, rx, ry, dist, voxel, aboveFlat, n1, n2, n3, n4, rotQ };
           sampledForWedges.push({ gx, gy: baseGy, gz, voxel });
-          pressedCells.set(key, { gx, gy: baseGy, gz, sec: ev.sec });
-          if (aboveFlat) hiddenExtraCells.set(cellKey(gx, baseGy + 1, gz), [gx, baseGy + 1, gz]);
-
-          const isCenterFoot = keepCenter && dist < 0.55;
-          let finalPos: V3;
-          let finalQuat: Quat;
-          let peakQuat: Quat;
-          let popLift: number;
-          let stage: number;
-
-          if (isCenterFoot) {
-            // 角色正脚底格：极轻微沉陷与微倾，保证脚不悬空不穿模，同时布满最重 9 级像素裂纹
-            finalPos = [center[0], center[1], center[2] - 0.03];
-            const ang = rad(6);
-            finalQuat = qAxisAngle(0.72, -0.69, 0, ang);
-            peakQuat = qAxisAngle(0.72, -0.69, 0, ang * 1.3);
-            popLift = 0.015;
-            stage = crackHi;
-          } else {
-            const u = clamp01((dist - 0.65) / Math.max(0.5, radius - 0.65));
-            const invD = dist > 1e-4 ? 1 / dist : 1;
-            const ux = rx * invD;
-            const uy = ry * invD;
-            // 右手定则：绕 (uy, -ux, 0) 转正角 → 靠中心一侧下陷、外沿高高翘起
-            const tiltScale = clamp(0.75 + 0.16 * strength, 0.75, 1.3);
-            const mainDeg = clamp(lerp(tiltMaxDeg, tiltMinDeg, u) * tiltScale + n2 * 5.5, 7, 42);
-            const mainRad = rad(mainDeg);
-            // 次轴侧倾与微扭转，制造参差锯齿折角
-            const rollRad = rad(n3 * lerp(13, 6, u));
-            const yawRad = rad(n4 * lerp(9, 4, u));
-
-            const buildQuat = (scale: number): Quat => {
-              const qTilt = qAxisAngle(uy, -ux, 0, mainRad * scale);
-              const qRoll = qAxisAngle(ux, uy, 0, rollRad * scale);
-              const qYaw = qAxisAngle(0, 0, 1, yawRad * scale);
-              return qMul(qYaw, qMul(qRoll, qTilt));
-            };
-            finalQuat = buildQuat(1);
-            peakQuat = buildQuat(1.15);
-
-            // 高低错落：约七成外沿拱起（棱角清晰跃出地面），约三成被巨力深压下陷（卡进地底）
-            const deepSink = u < 0.65 && n1 < -0.32;
-            const dz = deepSink
-              ? (-0.10 - 0.14 * (1 - u) * (0.5 + 0.5 * Math.abs(n2))) * relief
-              : (0.03 + 0.15 * (1 - u) * (0.45 + 0.55 * (n1 * 0.5 + 0.5))) * relief;
-            const dr = (0.04 + 0.08 * (1 - u)) * (0.7 + 0.3 * n2);
-            finalPos = [center[0] + ux * dr, center[1] + uy * dr, center[2] + dz];
-            // 爆发过冲幅度收紧，体现重压卡死而非高弹跳挡贴地镜头
-            popLift = (0.035 + 0.055 * (1 - u)) * relief;
-            stage = clamp(Math.round(lerp(crackHi, crackLo, u) + n3 * 1.1), crackLo, crackHi);
-          }
-
-          const vanishSec = vanishAt ? vanishAt(gx, baseGy, gz) : FAR_TIME;
-          pieces.push({
+          if (keepCenter && dist < 0.55 && !centerCandidate) centerCandidate = cand;
+          else ringCandidates.push(cand);
+        } else if (dist <= crackRadius && !pressedCells.has(key) && !crackedTopKeys.has(key)) {
+          // 情况 C：外圈完好地面顶面叠加原版 destroy_stage 渐变裂纹
+          crackedTopKeys.add(key);
+          const v = clamp01((dist - radius) / Math.max(0.5, crackRadius - radius));
+          const stage = clamp(Math.round(lerp(Math.max(3, crackLo - 1), 1, v) + n2 * 0.8), 0, 7);
+          surfaceCracks.push({
             game: [gx, baseGy, gz],
+            center: [center[0], center[1], baseGy - oy + 1 + SURFACE_CRACK_LIFT],
+            startSec: ev.sec + dist / waveSpeed,
+            growSec: 0.08,
+            stage,
+            rot: rotQ,
+          });
+        }
+      }
+    }
+
+    // 处理可站立正脚底中心格（始终独立微倾微沉，避免大板块抬起导致人物穿模或悬空）
+    if (centerCandidate) {
+      const c = centerCandidate;
+      const texInfo = cubeTexOf(c.voxel);
+      const tint = tintOf(c.voxel, c.gx, c.gz);
+      const vSec = vanishAt ? vanishAt(c.gx, c.gy, c.gz) : FAR_TIME;
+      const vanishSec = Number.isFinite(vSec) ? vSec : FAR_TIME;
+      pressedCells.set(c.key, { gx: c.gx, gy: c.gy, gz: c.gz, sec: ev.sec, vanishSec });
+      registerHideCell(c.gx, c.gy, c.gz, ev.sec);
+      if (c.aboveFlat) registerHideCell(c.gx, c.gy + 1, c.gz, ev.sec);
+      const ang = rad(6);
+      const finalQuat = qAxisAngle(0.72, -0.69, 0, ang);
+      const peakQuat = qAxisAngle(0.72, -0.69, 0, ang * 1.3);
+      const clusterShift: V3 = [0, 0, -0.03];
+      const finalPos: V3 = [c.center[0], c.center[1], c.center[2] - 0.03];
+      pieces.push({
+        game: [c.gx, c.gy, c.gz],
+        isWedge: false,
+        clusterId: nextClusterId++,
+        eventSec: ev.sec,
+        startSec: ev.sec + c.dist / waveSpeed,
+        vanishSec,
+        popSec,
+        restPos: c.center,
+        pivot: c.center,
+        clusterShift,
+        finalPos,
+        popLift: 0.015,
+        finalQuat,
+        peakQuat,
+        size: [1, 1, 1],
+        tex: texInfo.tex,
+        tintMask: texInfo.tintMask,
+        tint,
+        crackStage: crackHi,
+        crackRot: c.rotQ,
+      });
+    }
+
+    // 环带候选格：按 single 或 slab（11364 连块刚体地壳）生成压斜方块
+    if (clusterMode === 'slab' && ringCandidates.length > 0) {
+      const byCoord = new Map<string, CandidateCell>();
+      for (const c of ringCandidates) byCoord.set(`${c.gx},${c.gz}`, c);
+      const assigned = new Set<string>();
+      const rawClusters: CandidateCell[][] = [];
+      // 由内向外并带确定性打散顺序挑簇种子，优先让靠近冲击中心一圈形成厚实的 2～5 格连块地壳
+      const orderedSeeds = [...ringCandidates].sort((a, b) => a.dist - b.dist || a.n1 - b.n1);
+
+      const fitsSlabBounds = (cells: readonly CandidateCell[], extra: CandidateCell): boolean => {
+        let minGx = extra.gx;
+        let maxGx = extra.gx;
+        let minGz = extra.gz;
+        let maxGz = extra.gz;
+        for (const m of cells) {
+          if (m.gx < minGx) minGx = m.gx;
+          if (m.gx > maxGx) maxGx = m.gx;
+          if (m.gz < minGz) minGz = m.gz;
+          if (m.gz > maxGz) maxGz = m.gz;
+        }
+        const spanX = maxGx - minGx + 1;
+        const spanZ = maxGz - minGz + 1;
+        return spanX <= 3 && spanZ <= 3 && !(spanX === 3 && spanZ === 3);
+      };
+
+      for (const seedCell of orderedSeeds) {
+        if (assigned.has(seedCell.key)) continue;
+        const seedInvD = seedCell.dist > 1e-4 ? 1 / seedCell.dist : 1;
+        const seedUx = seedCell.rx * seedInvD;
+        const seedUy = seedCell.ry * seedInvD;
+        const uSeed = clamp01((seedCell.dist - 0.65) / Math.max(0.5, radius - 0.65));
+
+        // 约 90% 聚成 2～5 格刚体大板块（2×2 / L 形 / 3×2），约 10% 留单格过渡破片
+        const wantSlab = seedCell.n3 > -0.82;
+        const rawTarget = wantSlab ? Math.round(lerp(maxSlabSz, minSlabSz, uSeed * 0.65) + seedCell.n2 * 0.8) : 1;
+        const targetSize = wantSlab ? clamp(rawTarget, Math.max(2, minSlabSz), Math.max(2, maxSlabSz)) : 1;
+
+        const cluster: CandidateCell[] = [seedCell];
+        assigned.add(seedCell.key);
+
+        while (cluster.length < targetSize) {
+          let sumX = 0;
+          let sumZ = 0;
+          for (const m of cluster) {
+            sumX += m.gx;
+            sumZ += m.gz;
+          }
+          const avgX = sumX / cluster.length;
+          const avgZ = sumZ / cluster.length;
+
+          let bestNbr: CandidateCell | null = null;
+          let bestScore = -Infinity;
+          for (const m of cluster) {
+            for (const [dx, dz] of HORIZ_NEIGHBORS) {
+              const cand = byCoord.get(`${m.gx + dx},${m.gz + dz}`);
+              if (!cand || assigned.has(cand.key)) continue;
+              // 同扇区约束：板块绝不横跨冲击中心两侧
+              const invD = cand.dist > 1e-4 ? 1 / cand.dist : 1;
+              const dotDir = (cand.rx * invD) * seedUx + (cand.ry * invD) * seedUy;
+              if (dotDir < 0.2) continue;
+              if (!fitsSlabBounds(cluster, cand)) continue;
+              const distToCentroid = Math.hypot(cand.gx - avgX, cand.gz - avgZ);
+              const score = dotDir * 1.4 - distToCentroid * 0.8 + cand.n4 * 0.35;
+              if (score > bestScore) {
+                bestScore = score;
+                bestNbr = cand;
+              }
+            }
+          }
+          if (!bestNbr) break;
+          cluster.push(bestNbr);
+          assigned.add(bestNbr.key);
+        }
+        rawClusters.push(cluster);
+      }
+
+      // 孤格吸收：相邻两孤格或紧邻未满板块的同扇区孤格优先并成连块，减少碎散单格
+      const cellToCluster = new Map<string, CandidateCell[]>();
+      for (const cl of rawClusters) for (const m of cl) cellToCluster.set(`${m.gx},${m.gz}`, cl);
+      const mergedClusters: CandidateCell[][] = [];
+      for (const cl of rawClusters) {
+        if (cl.length === 1 && cl[0]!.n3 > -0.82) {
+          const lone = cl[0]!;
+          const lInv = lone.dist > 1e-4 ? 1 / lone.dist : 1;
+          const lUx = lone.rx * lInv;
+          const lUy = lone.ry * lInv;
+          let host: CandidateCell[] | null = null;
+          for (const [dx, dz] of HORIZ_NEIGHBORS) {
+            const target = cellToCluster.get(`${lone.gx + dx},${lone.gz + dz}`);
+            if (!target || target === cl || target.length >= maxSlabSz) continue;
+            const s0 = target[0]!;
+            const sInv = s0.dist > 1e-4 ? 1 / s0.dist : 1;
+            const dot = lUx * (s0.rx * sInv) + lUy * (s0.ry * sInv);
+            if (dot >= 0.2 && fitsSlabBounds(target, lone)) {
+              host = target;
+              break;
+            }
+          }
+          if (host) {
+            host.push(lone);
+            cellToCluster.set(`${lone.gx},${lone.gz}`, host);
+            continue;
+          }
+        }
+        mergedClusters.push(cl);
+      }
+
+      for (const cluster of mergedClusters) {
+        const seedCell = cluster[0]!;
+        // 计算整个连块刚体板块的共享枢轴、倾角与位移
+        const cid = nextClusterId++;
+        let meanX = 0;
+        let meanY = 0;
+        let meanZ = 0;
+        for (const m of cluster) {
+          meanX += m.center[0];
+          meanY += m.center[1];
+          meanZ += m.center[2];
+        }
+        const invM = 1 / cluster.length;
+        const centX = meanX * invM;
+        const centY = meanY * invM;
+        const centZ = meanZ * invM;
+        const cRx = centX - cx;
+        const cRy = centY - cy;
+        const cDist = Math.hypot(cRx, cRy);
+        const invCd = cDist > 1e-4 ? 1 / cDist : 1;
+        const ux = cRx * invCd;
+        const uy = cRy * invCd;
+        const uCluster = clamp01((cDist - 0.65) / Math.max(0.5, radius - 0.65));
+
+        // 沿径向找板块内缘，把刚体旋转铰链放在偏内缘处：绕内缘抬起 20°～42° 时，外沿自然高高悬挑形成 11364 方块巨浪剪影
+        let minProj = Infinity;
+        for (const m of cluster) {
+          const proj = (m.center[0] - centX) * ux + (m.center[1] - centY) * uy;
+          if (proj < minProj) minProj = proj;
+        }
+        const pivot: V3 =
+          cluster.length > 1
+            ? [centX + ux * minProj * 0.72, centY + uy * minProj * 0.72, centZ]
+            : [centX, centY, centZ];
+
+        // 簇级确定性噪声（用簇内种子坐标散列，保证相邻板块倾角与高度明显错开撕出深缝）
+        const cn1 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 51);
+        const cn2 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 52);
+        const cn3 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 53);
+        const cn4 = cellHash(seedCell.gx, seedCell.gy, seedCell.gz, seed + 54);
+
+        const tiltScale = clamp(0.78 + 0.16 * strength, 0.78, 1.32);
+        // 连块板块之间用 cn2 制造明显倾角阶差（±7.5°），撕裂出 11364 帧的错落锯齿感
+        const mainDeg = clamp(lerp(tiltMaxDeg, tiltMinDeg, uCluster) * tiltScale + cn2 * 7.5, 10, 46);
+        const mainRad = rad(mainDeg);
+        const rollRad = rad(cn3 * lerp(11.5, 5.5, uCluster));
+        const yawRad = rad(cn4 * lerp(7.5, 3.5, uCluster));
+
+        const buildClusterQuat = (scale: number): Quat => {
+          const qTilt = qAxisAngle(uy, -ux, 0, mainRad * scale);
+          const qRoll = qAxisAngle(ux, uy, 0, rollRad * scale);
+          const qYaw = qAxisAngle(0, 0, 1, yawRad * scale);
+          return qMul(qYaw, qMul(qRoll, qTilt));
+        };
+        const finalQuat = buildClusterQuat(1);
+        const peakQuat = buildClusterQuat(1.14);
+
+        // 约 68% 板块整体微拱高翘（配合偏内缘铰链外沿抬高 0.4～1.3 格），约 32% 板块被压沉错位叠压在下方形成深暗断层
+        const deepSink = uCluster < 0.7 && cn1 < -0.36;
+        const clusterDz = deepSink
+          ? (-0.12 - 0.16 * (1 - uCluster) * (0.5 + 0.5 * Math.abs(cn2))) * relief
+          : (0.04 + 0.22 * (1 - uCluster) * (0.45 + 0.55 * (cn1 * 0.5 + 0.5))) * relief;
+        const clusterDr = (0.06 + 0.11 * (1 - uCluster)) * (0.7 + 0.3 * cn2);
+        const clusterShift: V3 = [ux * clusterDr, uy * clusterDr, clusterDz];
+        const clusterStartSec = ev.sec + cDist / waveSpeed;
+        const popLift = (0.045 + 0.065 * (1 - uCluster)) * relief;
+
+        for (const m of cluster) {
+          const texInfo = cubeTexOf(m.voxel);
+          const tint = tintOf(m.voxel, m.gx, m.gz);
+          const vSec = vanishAt ? vanishAt(m.gx, m.gy, m.gz) : FAR_TIME;
+          const vanishSec = Number.isFinite(vSec) ? vSec : FAR_TIME;
+          pressedCells.set(m.key, { gx: m.gx, gy: m.gy, gz: m.gz, sec: ev.sec, vanishSec });
+          registerHideCell(m.gx, m.gy, m.gz, ev.sec);
+          if (m.aboveFlat) registerHideCell(m.gx, m.gy + 1, m.gz, ev.sec);
+
+          const rel: V3 = [m.center[0] - pivot[0], m.center[1] - pivot[1], m.center[2] - pivot[2]];
+          const rotRel = rotateVec(finalQuat, rel);
+          const finalPos: V3 = [
+            pivot[0] + clusterShift[0] + rotRel[0],
+            pivot[1] + clusterShift[1] + rotRel[1],
+            pivot[2] + clusterShift[2] + rotRel[2],
+          ];
+          const uCell = clamp01((m.dist - 0.65) / Math.max(0.5, radius - 0.65));
+          const stage = clamp(Math.round(lerp(crackHi, crackLo, uCell) + m.n3 * 1.1), crackLo, crackHi);
+
+          pieces.push({
+            game: [m.gx, m.gy, m.gz],
             isWedge: false,
-            startSec: ev.sec + delay,
-            vanishSec: Number.isFinite(vanishSec) ? vanishSec : FAR_TIME,
+            clusterId: cid,
+            eventSec: ev.sec,
+            startSec: clusterStartSec,
+            vanishSec,
             popSec,
-            restPos: center,
+            restPos: m.center,
+            pivot,
+            clusterShift,
             finalPos,
             popLift,
             finalQuat,
@@ -424,27 +728,77 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
             tintMask: texInfo.tintMask,
             tint,
             crackStage: stage,
-            crackRot: rotQ,
-          });
-        } else if (dist <= crackRadius && !pressedCells.has(key) && !crackedTopKeys.has(key)) {
-          // 情况 C：外圈完好地面顶面叠加原版 destroy_stage 渐变裂纹
-          crackedTopKeys.add(key);
-          const v = clamp01((dist - radius) / Math.max(0.5, crackRadius - radius));
-          const stage = clamp(Math.round(lerp(Math.max(3, crackLo - 1), 1, v) + n2 * 0.8), 0, 7);
-          surfaceCracks.push({
-            game: [gx, baseGy, gz],
-            center: [center[0], center[1], baseGy - oy + 1 + SURFACE_CRACK_LIFT],
-            startSec: ev.sec + delay,
-            growSec: 0.08,
-            stage,
-            rot: rotQ,
+            crackRot: m.rotQ,
           });
         }
+      }
+    } else {
+      // 单格独立压斜模式（single）
+      for (const c of ringCandidates) {
+        const texInfo = cubeTexOf(c.voxel);
+        const tint = tintOf(c.voxel, c.gx, c.gz);
+        const vSec = vanishAt ? vanishAt(c.gx, c.gy, c.gz) : FAR_TIME;
+        const vanishSec = Number.isFinite(vSec) ? vSec : FAR_TIME;
+        pressedCells.set(c.key, { gx: c.gx, gy: c.gy, gz: c.gz, sec: ev.sec, vanishSec });
+        registerHideCell(c.gx, c.gy, c.gz, ev.sec);
+        if (c.aboveFlat) registerHideCell(c.gx, c.gy + 1, c.gz, ev.sec);
+
+        const u = clamp01((c.dist - 0.65) / Math.max(0.5, radius - 0.65));
+        const invD = c.dist > 1e-4 ? 1 / c.dist : 1;
+        const ux = c.rx * invD;
+        const uy = c.ry * invD;
+        const tiltScale = clamp(0.75 + 0.16 * strength, 0.75, 1.3);
+        const mainDeg = clamp(lerp(tiltMaxDeg, tiltMinDeg, u) * tiltScale + c.n2 * 5.5, 7, 42);
+        const mainRad = rad(mainDeg);
+        const rollRad = rad(c.n3 * lerp(13, 6, u));
+        const yawRad = rad(c.n4 * lerp(9, 4, u));
+
+        const buildQuat = (scale: number): Quat => {
+          const qTilt = qAxisAngle(uy, -ux, 0, mainRad * scale);
+          const qRoll = qAxisAngle(ux, uy, 0, rollRad * scale);
+          const qYaw = qAxisAngle(0, 0, 1, yawRad * scale);
+          return qMul(qYaw, qMul(qRoll, qTilt));
+        };
+        const finalQuat = buildQuat(1);
+        const peakQuat = buildQuat(1.15);
+
+        const deepSink = u < 0.65 && c.n1 < -0.32;
+        const dz = deepSink
+          ? (-0.10 - 0.14 * (1 - u) * (0.5 + 0.5 * Math.abs(c.n2))) * relief
+          : (0.03 + 0.15 * (1 - u) * (0.45 + 0.55 * (c.n1 * 0.5 + 0.5))) * relief;
+        const dr = (0.04 + 0.08 * (1 - u)) * (0.7 + 0.3 * c.n2);
+        const clusterShift: V3 = [ux * dr, uy * dr, dz];
+        const finalPos: V3 = [c.center[0] + clusterShift[0], c.center[1] + clusterShift[1], c.center[2] + clusterShift[2]];
+        const popLift = (0.035 + 0.055 * (1 - u)) * relief;
+        const stage = clamp(Math.round(lerp(crackHi, crackLo, u) + c.n3 * 1.1), crackLo, crackHi);
+
+        pieces.push({
+          game: [c.gx, c.gy, c.gz],
+          isWedge: false,
+          clusterId: nextClusterId++,
+          eventSec: ev.sec,
+          startSec: ev.sec + c.dist / waveSpeed,
+          vanishSec,
+          popSec,
+          restPos: c.center,
+          pivot: c.center,
+          clusterShift,
+          finalPos,
+          popLift,
+          finalQuat,
+          peakQuat,
+          size: [1, 1, 1],
+          tex: texInfo.tex,
+          tintMask: texInfo.tintMask,
+          tint,
+          crackStage: stage,
+          crackRot: c.rotQ,
+        });
       }
     }
 
     // 围绕坑沿补加半埋错位斜插碎块（紧贴砸坑周围一圈，避免跑到远处贴镜头）
-    const wedgeCount = ev.wedgeCount ?? 0;
+    const wedgeCount = surfaceOnly ? 0 : (ev.wedgeCount ?? 0);
     if (wedgeCount > 0 && sampledForWedges.length > 0) {
       const rand = mulberry32(seed * 3571 + 29);
       const maxWedgeR = Math.min(2.25, Math.max(1.3, radius * 0.7));
@@ -455,7 +809,7 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         const wy = cy + Math.sin(angle) * rDist;
         const wgx = Math.floor(wx + ox);
         const wgz = Math.floor(oz - wy);
-        // 避开实心墙体/感测体/箱子，只放在露天地面或碎坑沿
+        if (isProtected(wgx, baseGy, wgz) || isProtected(wgx, baseGy + 1, wgz)) continue;
         const aboveW = grid.stateAt(wgx, baseGy + 1, wgz);
         if (aboveW !== null && !isFlatCoverState(aboveW)) continue;
         const src = sampledForWedges[Math.floor(rand() * sampledForWedges.length)]!;
@@ -475,13 +829,18 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         const floorZ = isExcluded(wgx, baseGy, wgz) ? baseGy - oy + 0.15 : cz;
         const startPos: V3 = [wx, wy, floorZ - s * 0.55];
         const endPos: V3 = [wx, wy, floorZ + s * (0.04 + 0.18 * rand())];
+        const shift: V3 = [0, 0, endPos[2] - startPos[2]];
         pieces.push({
           game: [src.gx, src.gy, src.gz],
           isWedge: true,
+          clusterId: nextClusterId++,
+          eventSec: ev.sec,
           startSec: ev.sec + rDist / waveSpeed,
           vanishSec: FAR_TIME,
           popSec: popSec * 1.1,
           restPos: startPos,
+          pivot: startPos,
+          clusterShift: shift,
           finalPos: endPos,
           popLift: 0.08 + 0.06 * rand(),
           finalQuat: makeQ(1),
@@ -514,34 +873,33 @@ const buildPressedPlan = (world: PressedBlockWorld, impacts: readonly PressedImp
         rot: eRot,
       });
     }
-  });
+  }
 
-  // 汇总需从原地形藏掉的盒子
-  const hideBoxes: number[][] = [];
-  const pushHideBox = (gx: number, gy: number, gz: number) => {
-    hideBoxes.push([
-      gx - ox + HIDE_EPS,
-      oz - gz - 1 + HIDE_EPS,
-      gy - oy + HIDE_EPS,
-      gx - ox + 1 - HIDE_EPS,
-      oz - gz - HIDE_EPS,
-      gy - oy + 1 - HIDE_EPS,
-    ]);
-  };
-  for (const c of pressedCells.values()) pushHideBox(c.gx, c.gy, c.gz);
-  for (const [gx, gy, gz] of hiddenExtraCells.values()) pushHideBox(gx, gy, gz);
+  // 按时刻递增构建分阶段 hideGroups（同一时刻归并成一组，每组累积前序所有盒子，保证同阶段引用稳定）
+  hideEvents.sort((a, b) => a.sec - b.sec);
+  const hideGroups: { sec: number; boxes: number[][] }[] = [];
+  const runningBoxes: number[][] = [];
+  for (let i = 0; i < hideEvents.length; ) {
+    const sec = hideEvents[i]!.sec;
+    while (i < hideEvents.length && Math.abs(hideEvents[i]!.sec - sec) < 1e-6) {
+      runningBoxes.push(hideEvents[i]!.box);
+      i++;
+    }
+    hideGroups.push({ sec, boxes: [...runningBoxes] });
+  }
+  const hideBoxes = hideGroups.length ? hideGroups[hideGroups.length - 1]!.boxes : [];
 
   // 为被压斜格的未动邻格与坑底补画原本被游戏剔除的面，杜绝歪斜缝隙露出虚空
   const cavityFaces = buildCavityFaces(grid, origin, biome, pressedCells, exclude);
 
-  return { world, impacts, pieces, surfaceCracks, cavityFaces, hideBoxes, firstSec };
+  return { world, impacts, pieces, surfaceCracks, cavityFaces, hideBoxes, hideGroups, firstSec };
 };
 
 const buildCavityFaces = (
   grid: BlockGrid,
   origin: readonly [number, number, number],
   biome: string,
-  pressedCells: Map<string, { gx: number; gy: number; gz: number; sec: number }>,
+  pressedCells: Map<string, { gx: number; gy: number; gz: number; sec: number; vanishSec: number }>,
   exclude?: (gx: number, gy: number, gz: number, sec: number) => boolean,
 ): CavityFaces => {
   const [ox, oy, oz] = origin;
@@ -582,8 +940,8 @@ const buildCavityFaces = (
       const cx = nx - ox;
       const cy = oz - 1 - nz;
       const cz = ny - oy;
-      // 裂缝底面与壁面天然背光，压暗环境光遮蔽增强立体纵深阴影
-      const cavityAo = srgbToLin(backDir === 4 ? 0.42 : 0.62);
+      // 裂缝底面与壁面天然背光，压暗环境光遮蔽增强连块翻起后的地壳深缝阴影
+      const cavityAo = srgbToLin(backDir === 4 ? 0.36 : 0.56);
 
       for (let f = 0; f < faces.length; f += faceStride) {
         if (faces[f + 1] !== backDir) continue;
@@ -600,7 +958,7 @@ const buildCavityFaces = (
           tex.push(faces[f + 2]!, overlay, tinted);
           tint.push(tr, tg, tb);
           ao.push(cavityAo);
-          win.push(c.sec, FAR_TIME);
+          win.push(c.sec, c.vanishSec);
         }
         index.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
@@ -629,16 +987,17 @@ export type PressedPiecePose = {
 };
 
 /**
- * 纯函数求某块受压方块在 sec 时刻的姿态与裂纹阶段：
- * - 冲击前：原地整格稳稳停在 restPos（与原地形无缝一致）；斜插碎块隐藏（scale 0）
- * - 爆发期（popSec）：前 55% 极速弹起到过冲峰值，后 45% 沉重回落卡死到目标歪斜态
- * - 冲击后：永久保持歪斜卡死在地里，绝不瞬移复原
+ * 纯函数求某块受压方块在 sec 时刻的刚体姿态与裂纹阶段：
+ * - sec < eventSec（搭配 pressedHideBoxesAt 分阶段隐藏时）：原地形尚未藏格，本块隐藏（scale 0）避免重影
+ * - eventSec <= sec <= startSec：原地形已藏格，原地整格稳稳站岗在 restPos 等待冲击波抵达；斜插碎块隐藏
+ * - 爆发期（popSec）：围绕共享刚体枢轴 pivot 同步旋转与平移，前 55% 极速弹起到过冲峰值，后 45% 沉重回落卡死
+ * - 冲击后：永久保持连块歪斜卡死在地里，直到 vanishSec（若有后续崩碎）才自动隐藏交棒
  */
 export const pressedPiecePoseAt = (piece: PressedBlockPiece, sec: number): PressedPiecePose => {
-  if (sec >= piece.vanishSec) {
+  if (sec < piece.eventSec || sec >= piece.vanishSec) {
     return {
-      pos: piece.finalPos,
-      quat: piece.finalQuat,
+      pos: piece.restPos,
+      quat: qIdentity,
       scale: [0, 0, 0],
       crackStage: -1,
     };
@@ -654,34 +1013,48 @@ export const pressedPiecePoseAt = (piece: PressedBlockPiece, sec: number): Press
   }
   const p = clamp01(dt / Math.max(1e-4, piece.popSec));
   const peakT = 0.55;
-  let pos: V3;
   let quat: Quat;
+  let shiftK: number;
+  let lift: number;
   let scale: V3;
 
   if (p < peakT) {
     const k = easeOutCubic(p / peakT);
-    const lift = piece.popLift * Math.sin(k * Math.PI * 0.5);
-    pos = [
-      lerp(piece.restPos[0], piece.finalPos[0], k),
-      lerp(piece.restPos[1], piece.finalPos[1], k),
-      lerp(piece.restPos[2], piece.finalPos[2], k) + lift,
-    ];
     quat = qSlerp(qIdentity, piece.peakQuat, k);
+    shiftK = k;
+    lift = piece.popLift * Math.sin(k * Math.PI * 0.5);
     const ws = piece.isWedge ? easeOutCubic(clamp01(p / 0.35)) : 1;
     scale = [piece.size[0] * ws, piece.size[1] * ws, piece.size[2] * ws];
   } else if (p < 1) {
     const settle = smoothstep01((p - peakT) / (1 - peakT));
-    const lift = piece.popLift * (1 - settle);
-    pos = [piece.finalPos[0], piece.finalPos[1], piece.finalPos[2] + lift];
     quat = qSlerp(piece.peakQuat, piece.finalQuat, settle);
+    shiftK = 1;
+    lift = piece.popLift * (1 - settle);
     scale = piece.size;
   } else {
-    pos = piece.finalPos;
     quat = piece.finalQuat;
+    shiftK = 1;
+    lift = 0;
     scale = piece.size;
   }
 
-  // 裂纹在前 50% 爆发期内迅速裂满
+  let pos: V3;
+  if (p >= 1) {
+    pos = piece.finalPos;
+  } else {
+    const rel: V3 = [
+      piece.restPos[0] - piece.pivot[0],
+      piece.restPos[1] - piece.pivot[1],
+      piece.restPos[2] - piece.pivot[2],
+    ];
+    const rotRel = rotateVec(quat, rel);
+    pos = [
+      piece.pivot[0] + piece.clusterShift[0] * shiftK + rotRel[0],
+      piece.pivot[1] + piece.clusterShift[1] * shiftK + rotRel[1],
+      piece.pivot[2] + piece.clusterShift[2] * shiftK + rotRel[2] + lift,
+    ];
+  }
+
   const crackK = clamp01(dt / Math.max(0.04, piece.popSec * 0.55));
   const crackStage =
     piece.crackStage < 0 ? -1 : clamp(Math.round(lerp(Math.max(0, piece.crackStage - 4), piece.crackStage, crackK)), 0, 9);
@@ -689,5 +1062,16 @@ export const pressedPiecePoseAt = (piece: PressedBlockPiece, sec: number): Press
   return { pos, quat, scale, crackStage };
 };
 
-/** 取需并入画布 hideBlocks 的藏格盒子列表（同计划返回同一数组引用，地形网格不重建） */
+const EMPTY_BOXES: number[][] = [];
+/** 取全量藏格盒子（向后兼容：若使用全量静态藏格，请在渲染前传 eventSec=-Infinity 或使用 pressedHideBoxesAt） */
 export const pressedHideBoxes = (plan: PressedBlockPlan): number[][] => plan.hideBoxes;
+
+/** 到 sec 为止需从原地形藏掉的盒子列表（同阶段返回同一数组引用，冲击前不提前藏格、冲击后不触发网格重建） */
+export const pressedHideBoxesAt = (plan: PressedBlockPlan, sec: number): number[][] => {
+  let out = EMPTY_BOXES;
+  for (const g of plan.hideGroups) {
+    if (g.sec <= sec + 1e-6) out = g.boxes;
+    else break;
+  }
+  return out;
+};
