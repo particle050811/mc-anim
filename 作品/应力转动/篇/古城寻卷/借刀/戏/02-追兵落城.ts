@@ -273,9 +273,9 @@ export const beat: Beat = {
         { posSigmaSec: 0, dirSigmaSec: 0.1 },
       ),
     },
-    // 砸地：落点北边 3.5 米贴地（16 mm），黄叛 96 m/s 双脚砸进地里：闪光、两侧走廊高墙爆墙级震塌飞石带金色亮线、地面 pressedBlocks 压斜翘起；刘心忠在他身后半空往脚下砸爆坑级迫击炮刹住
+    // 砸地：落点北偏东 3.3 米、离西墙 2.4 米且抬高至 2.1 米（16 mm），俯角越过前景压斜块并彻底避开西墙贴镜，清晰展现黄叛 96 m/s 超级英雄落地全身、两侧高墙爆碎飞石与后方半空刘心忠甩炮
     // debrisCap 0.22（同 MOUNTAIN_DEBRIS_SCREEN_CAP）防近景连体巨石贴镜头爆闪
-    { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], debrisCap: 0.22, cam: () => ({ pos: G4(-710.9, -49.5, 236.1), tgt: G4(-709.2, -48.4, 240.4), lens: 16 }) },
+    { name: '砸地', t0: shot.slam[0], t1: shot.slam[1], debrisCap: 0.22, cam: () => ({ pos: G4(-708.6, -47.9, 236.2), tgt: G4(-709.4, -48.7, 239.9), lens: 16 }) },
     // 第一声：走廊西边贴地，前景感测体 (−707, −50, 233) 已亮，振动粒子飞向 5 格外的尖啸体，尖啸、声波环（放大 3 倍）往上冒；镜头跟着粒子摇过去，
     //   再跟着环往上抬一点（背后是暗的砖墙）
     // 黑暗、地底那一声回应从尖啸推出来，不另记
@@ -284,23 +284,33 @@ export const beat: Beat = {
       const up = smootherstep01(win(t, shriekT + 0.18, shot.shriek[1]));
       return { pos: G4(-710.3, -49.45, 232.6), tgt: lerpV(lerpV(G4(-706.6, -49.6, 233.4), G4(-707.5, -48.2, 228.6), k), G4(-707.5, -47.2, 228.6), up) as V3, lens: 18 };
     }, { posSigmaSec: 0, dirSigmaSec: 0.22 }) },
-    // 飘落：走廊东侧离地 1.8 米往南看（再低就被坑边 6-举锤砸穿 落下来的那几块挡住），刘心忠从炮火的烟里慢慢飘下来落地；
-    //   黄叛在画右从坑里撑起来（原来机位在坑西北，机位、黄叛、刘心忠一条线，他整个被黄叛挡住，看片甲 12-03 #11）
+    // 飘落：走廊东侧离地 2.8 米往南看（越过坑边压斜块与 6-举锤砸穿 落块），刘心忠从炮火的烟里慢慢飘下来清晰落地；黄叛在画右从坑里撑起来
     { name: '飘落', t0: shot.float[0], t1: shot.float[1], debrisCap: 0.22, cam: smoothShot(shot.float[0], shot.float[1], (t) => {
       const liu = chestOf(liuAtP(t), 0.8);
-      return { pos: G4(-706.5, -48.2, 235.6), tgt: lerpV(liu, chestOf(hpLand, 0.7), 0.2) as V3, lens: 22 };
+      return { pos: G4(-706.8, -47.2, 235.8), tgt: lerpV(liu, chestOf(hpLand, 0.8), 0.16) as V3, lens: 22 };
     }, { posSigmaSec: 0, dirSigmaSec: 0.10 }) },
     // 愣：北边两人中景，黄叛扭头瞥一眼尖啸体（朝镜头这边）、嗤笑，抬头看门框；刘心忠皱眉扫着变暗的空气。
-    //   机位离地 1.85 米（原来 1.25 米）：画左下贴着镜头那片地上一条网点带每帧换样（复看甲 中 4）
-    { name: '愣', t0: shot.stare[0], t1: shot.stare[1], cam: dollyShot(shot.stare[0], shot.stare[1], { pos: G4(-708.0, -48.15, 235.3), tgt: G4(-708.8, -48.7, 241.0), lens: 20 }, { pos: G4(-708.2, -48.15, 235.6), tgt: G4(-708.8, -48.7, 241.0), lens: 20 }) },
-    // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边 4 米、比他低 0.6 米往上看（光滑限高，不低于 0.6 米），
-    //   用光滑截断 + 宽窗高斯平滑彻底消除 96 m/s 起跳/落梁折角与抖动；落梁蹲下卸力、站起来往西望。原来是 1.6 秒的升镜，他只有几十像素（看片甲 12-03 #12）
+    //   机位离地 2.1 米避开低机位前景贴边；末段起跳瞬间顺滑上仰微跟拍，防止 100.4 m/s 起爆首两帧切头
+    { name: '愣', t0: shot.stare[0], t1: shot.stare[1], cam: (t) => {
+      const push = smootherstep01(win(t, shot.stare[0], shot.stare[1]));
+      const lift = smootherstep01(win(t, times.hpJump - 0.1, shot.stare[1]));
+      const hp = chestOf(hpAt(t), 1.05);
+      const baseTgt = G4(-708.8, -48.65, 241.0);
+      return {
+        pos: lerpV(G4(-708.0, -47.9, 235.2), G4(-708.2, -47.9, 235.5), push) as V3,
+        tgt: [lerp(baseTgt[0], hp[0], 0.35 * lift), lerp(baseTgt[1], hp[1], 0.25 * lift), lerp(baseTgt[2], Math.max(baseTgt[2], hp[2] + 0.55), lift)] as V3,
+        lens: lerp(20, 19, lift),
+      };
+    } },
+    // 跃上门框：他一蹬（地裂、尘爆）一跃 16 米上梁，机位贴着跟上去：他东南边约 4.4 米、比他低 0.35 米往上看（光滑限高，不低于 0.6 米），
+    //   收紧竖直平滑窗并加爬升前瞻消除 100.4 m/s 爬升期切头；落梁蹲下卸力、站起来往西望
     // 起跳脚下地裂、尘爆是 env 的 landing
     { name: '跃上门框', t0: shot.rise[0], t1: shot.rise[1], debrisCap: 0.22, cam: smoothShot(shot.rise[0], shot.rise[1], (t) => {
       const p = hpAt(softMin(t, hpJump.land + 0.3, 0.16));
-      const pos: V3 = [p[0] + 2.8, p[1] - 3.0, softMax(p[2] - 0.6, hpPit[2] + 0.6, 0.45)];
-      return { pos, tgt: chestOf(hpAt(t), 0.9), lens: 22 };
-    }, { posSigmaSec: 0.17, posZSigmaSec: 0.2, dirSigmaSec: 0.17 }) },
+      const climb = smoothstep01(win(t, hpJump.t0, hpJump.t0 + 0.12)) * (1 - smoothstep01(win(t, hpJump.t0 + 0.32, hpJump.land)));
+      const pos: V3 = [p[0] + 3.0, p[1] - 3.2, softMax(p[2] - 0.35, hpPit[2] + 0.6, 0.4)];
+      return { pos, tgt: chestOf(hpAt(t), 1.35 + 0.45 * climb), lens: 20 };
+    }, { posSigmaSec: 0.11, posZSigmaSec: 0.07, dirSigmaSec: 0.07 }) },
     // 望：他眼前往西 370 米，兵营东墙沿上那个人影正回头望着这边（450 → 600 mm 慢推）。第一声尖啸的黑暗（原版尖啸完 90 刻才上）在这一镜第 14 帧就压上来、把人吞掉，
     //   所以镜头放长到人占画面高一成多、那 14 帧里一眼认得出是他；100 mm 时人只有 32 像素高，上沿还横着一条 47 米外的幽匿檐口
     { name: '望', t0: shot.pov[0], t1: shot.pov[1], cam: dollyShot(shot.pov[0], shot.pov[1], { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: 450 }, { pos: add3(eyeOf(beamFeet), scale3(lookDir, 0.4)), tgt: chestOf(liYingFar, 1.0), lens: 600 }) },
@@ -328,40 +338,41 @@ export const beat: Beat = {
         rocketBoost: { dir: [0, 0, 1], radius: 4.6, rings: 3, style: 'rocket', intensity: 0.55 },
       },
     },
-    { t: hpJump.t0, at: hpPit, kind: 'land', strength: 1.5, dir: [0, 0, -1] },
+    // 起跳在「愣」低机位末两帧触发：保持 strength 1.5 不动音效，视觉压低闪光/动态光/冲击叠加避免整帧惨白亮闪
+    { t: hpJump.t0, at: hpPit, kind: 'land', strength: 1.5, dir: [0, 0, -1], look: { flash: 0.12, light: { scale: 0.18 }, shock: 0.32 } },
     { t: hpJump.land, at: beamFeet, kind: 'land', strength: 0.85, dir: [0, 0, -1] },
     { t: liuDown, at: liuLand, kind: 'land', strength: 0.4, dir: [0, 0, -1] },
   ],
   breaks: [
-    // 黄叛 96 m/s 砸地爆墙级震裂：脚下核心区域保留给 pressedBlocks（与 7-撤 落点），外圈沿东西两面深板岩走廊高墙底脚轰出锯齿巨缺口、成片连体飞石、重击金色亮线与坑沿压斜方块；
-    // 西墙爆心南移至 z=241.2 且 rimTilt 宽 1.7 避免压斜块贴上「砸地」镜右沿；dust 0 避免盖住人物
+    // 黄叛 96 m/s 砸地爆墙级震裂：脚下核心区域保留给 pressedBlocks（与 7-撤 落点），外圈沿东西两面深板岩走廊高墙底脚轰出锯齿缺口与成片飞石；
+    // 关闭墙面 rimTilt（地面压斜由 pressedBlocks 承担）并抬高西墙爆心避开地底深幽匿层与 SlamGround 承托，杜绝墙洞边悬空孤块与飞石停在空隙上；dust 0 避免盖住人物
     {
       t: HP_LAND,
       kind: 'sphere',
-      center: G4(-713.2, -49.0, 241.2),
-      radius: 3.1,
+      center: G4(-713.2, -49.0, 241.0),
+      radius: 2.8,
       preset: 'mortarBig',
-      verticalScale: 0.72,
+      verticalScale: 0.65,
       maxDebris: 150,
       chips: 460,
       particles: 1300,
       dust: 0,
-      rimTilt: { width: 1.7, maxDeg: 26, maxLift: 0.42, density: 0.65, maxCount: 42 },
+      rimTilt: false,
       trails: { count: 38, dur: 0.46, color: [1, 0.82, 0.38], width: 0.025, fall: 1.0, includeDebris: true },
       seed: 21,
     },
     {
       t: HP_LAND,
       kind: 'sphere',
-      center: G4(-704.8, -49.0, 242.0),
-      radius: 3.1,
+      center: G4(-704.8, -48.6, 241.6),
+      radius: 2.85,
       preset: 'mortarBig',
-      verticalScale: 0.72,
+      verticalScale: 0.74,
       maxDebris: 150,
       chips: 460,
       particles: 1300,
       dust: 0,
-      rimTilt: { width: 2.2, maxDeg: 28, maxLift: 0.46, density: 0.68, maxCount: 48 },
+      rimTilt: false,
       trails: { count: 38, dur: 0.46, color: [1, 0.82, 0.38], width: 0.025, fall: 1.0, includeDebris: true },
       seed: 22,
     },
@@ -377,7 +388,7 @@ export const beat: Beat = {
       chips: 220,
       particles: 650,
       dust: 0,
-      rimTilt: { width: 1.8, maxDeg: 24, maxLift: 0.38, density: 0.6, maxCount: 28 },
+      rimTilt: false,
       trails: { count: 24, dur: 0.38, color: [1, 0.84, 0.42], width: 0.022, fall: 1.0, includeDebris: true },
       seed: 23,
     },
@@ -409,53 +420,66 @@ export const beat: Beat = {
   boostRings: [
     {
       t: hpJump.t0,
-      at: hpPit,
+      // 略抬至膝腰并收敛半径与亮度，防止低机位下环盘斜切前景压斜方块出白面并杜绝整帧过曝亮闪
+      at: add3(hpPit, [0, 0, 0.55]),
       dir: norm3(sub3(hpJump.at(hpJump.t0 + 0.04), hpPit)),
-      radius: 3.8,
-      durationSec: 0.34,
-      rings: 3,
+      radius: 2.0,
+      durationSec: 0.28,
+      rings: 2,
       style: 'wind',
-      intensity: 0.52,
+      intensity: 0.22,
       seed: 242,
     },
   ],
   // 落地砸地受压倾斜方块（对照用户 12-04 提供的《设身处地10》第 11364 帧升级为连块刚体地壳模式 slab）：
-  // 核心脚底格微倾布满原版挖掘裂纹，四周相邻 2～4 格地砖组成连体刚体板块整片翘起 20°～40°、外沿高抬形成锯齿断层与深缝阴影；
-  // 避让：(-711,-51,238) 上方有 SlamGround 落块；(-709,-51,240) 北侧有 breaks 补出的静态洞壁面，翻起会交叉穿帮；
-  // z=236 整排与 (-711,-51,237)、(-707,-51,237) 紧贴砸地/飘落/愣三镜低机位镜头前缘，避免大板块外沿抬进镜头遮挡画面；
-  // 这几格留平整原位并叠原版 destroy_stage 表面裂纹，(-710,-51,238) 落块顶面同样补裂纹
+  // 核心脚底格微倾布满原版挖掘裂纹，四周相邻 2～4 格地砖组成连体刚体板块整片翘起；wedgeCount 归零杜绝斜插碎块刚体互穿；
+  // 避让：紧邻 SlamGround 落块（[-711,-50,238]/[-708,-50,237]/[-707,-50,239]/[-712,-50,242]）、西墙洞壁与砸地/飘落低机位前景排的格留原位并补 destroy_stage 表面裂纹
   pressedBlocks: [
     {
       t: HP_LAND,
       at: hpLand,
-      radius: 4.25,
+      radius: 3.6,
       crackRadius: 5.8,
       strength: 2.2,
       clusterMode: 'slab',
       clusterSizeRange: [2, 4],
       keepCenterStandable: true,
       popSec: 0.13,
-      tiltRangeDeg: [22, 40],
-      reliefScale: 1.1,
+      tiltRangeDeg: [18, 34],
+      reliefScale: 0.88,
       crackStageRange: [3, 7],
-      wedgeCount: 6,
+      wedgeCount: 0,
       excludeCells: [
         [-711, -51, 238],
         [-709, -51, 240],
         [-711, -51, 237],
+        [-710, -51, 237],
+        [-709, -51, 237],
         [-711, -51, 236],
         [-709, -51, 236],
         [-708, -51, 236],
         [-707, -51, 236],
         [-707, -51, 237],
+        [-708, -51, 238],
+        [-707, -51, 238],
+        [-708, -51, 239],
+        [-711, -51, 240],
+        [-711, -51, 241],
       ],
       extraSurfaceCracks: [
         { game: [-710, -51, 238], stage: 6 },
         { game: [-709, -51, 240], stage: 7 },
         { game: [-711, -51, 237], stage: 5 },
+        { game: [-710, -51, 237], stage: 6 },
+        { game: [-709, -51, 237], stage: 5 },
         { game: [-709, -51, 236], stage: 4 },
         { game: [-708, -51, 236], stage: 4 },
         { game: [-707, -51, 237], stage: 5 },
+        { game: [-708, -51, 238], stage: 6 },
+        { game: [-707, -51, 238], stage: 5 },
+        { game: [-708, -51, 239], stage: 6 },
+        { game: [-711, -51, 240], stage: 6 },
+        { game: [-711, -51, 241], stage: 5 },
       ],
       seed: 11364,
     },
