@@ -1,11 +1,11 @@
-// 古城借刀画面上的字：开箱时弹出的原版箱子界面（库/界面/箱子界面.tsx）和古卷那格的说明（同 6-战利品古卷出发 的古卷标注写法）。
+// 古城借刀画面上的字：开箱时弹出的原版箱子界面（库/界面/箱子界面.tsx）、古卷说明（同 6-战利品古卷出发）与各段 Jade 血量框的显隐开关。
 // #210 开到的是效率古卷（不是他要的），#240 是保护古卷。箱子里别的东西照原版古城的战利品表挑了几样（骨头、煤炭、回响碎片、蜡烛、附魔之瓶）。
 import { chatColors, type TooltipLine } from '@库/界面/基础.tsx';
 import type { Stack } from '@库/界面/箱子界面.tsx';
 import { win } from './动作/关键帧.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';
 import { spots } from './地点.ts';
-import { storyAt } from './时钟.ts';
+import { storyAt, type SegKey } from './时钟.ts';
 import { times as t01 } from './戏/01-古城无声.ts';
 import { times as t11 } from './戏/11-羊毛罩.ts';
 import type { BlockPos } from './戏/类型.ts';
@@ -50,3 +50,9 @@ export const chestUiAt = (t: number) => {
   const calloutProgress = win(t, d.hover + 0.1, d.hover + 0.9) * (1 - retract);
   return { ...d, items: taken ? d.items.map((x, i) => (i === d.tomeSlot ? null : x)) : d.items, visibility, hovered: t >= d.hover ? d.tomeSlot : undefined, calloutProgress };
 };
+
+// 用户 12-04 定（5928 帧，7-交手 段内 515 帧）：监守者总血量 41215/50000 看着突兀且易引来算术挑刺，不再显示。
+// JadeTooltip 仅显示实体名、当前/总血量与模组名，没有独立图形进度条，故整框连引线一并关闭，伤害数字照常保留。
+// 按元规则 2 只关 7-交手，不擅自推广到 7-借刀（48473/50000）等别处；收在界面开关里也避免与 12-交手 剧情重写冲突。
+const JADE_HIDDEN_SEGS: ReadonlySet<SegKey> = new Set(['7-交手']);
+export const showJadeHud = (key: SegKey): boolean => !JADE_HIDDEN_SEGS.has(key);
