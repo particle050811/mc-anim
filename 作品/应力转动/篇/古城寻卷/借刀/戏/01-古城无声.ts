@@ -151,11 +151,12 @@ const shotT = {
   far: [times.standUp + 0.05, 99],
 } as const;
 
-// 闷响以后洞顶落下来的灰（剧本「洞顶落下细灰」）：几十颗灰粒从他头顶 3 米多飘下来，落在肩上、墙沿上（motes）；几缕细灰从画上沿垂下来（puffs）
+// 闷响以后洞顶落下来的灰（剧本「洞顶落下细灰」）：几十颗灰粒从他头顶 3 米多飘下来，落在肩上、墙沿上（motes）；几缕细灰从画上沿垂下来（puffs）。
+//   落点往北（「远声」画左）挪 1.2 米、灰缕细一点：正落在他头上，静看像头顶冒烟（第三版三看甲 轻 7）。机位朝东看，往东挪只是离镜头远一点，画里还在头上
 const farDustAt = (() => {
   const s0 = storyAt('6-古城无声', times.boom);
-  const over = add3(lerpV(standFeet, wallFeet, 0.5) as V3, [0, 0, 3.0]);
-  const puffs = fallingPuffs({ sec: s0 + 0.2, at: over, spread: 2.0, spreadSec: 0.8, count: 12, speed: 1.6, size: 0.22, grow: 2.5, alpha: 0.35, life: 2.6, color: DUST_LIT, seed: 172 });
+  const over = add3(lerpV(standFeet, wallFeet, 0.5) as V3, [0, 1.2, 3.0]);
+  const puffs = fallingPuffs({ sec: s0 + 0.2, at: over, spread: 2.0, spreadSec: 0.8, count: 12, speed: 1.6, size: 0.15, grow: 2.5, alpha: 0.35, life: 2.6, color: DUST_LIT, seed: 172 });
   const motes = planMotes({ sec: s0 + 0.1, at: over, spread: 2.2, spreadSec: 1.0, count: 60, speed: 1.4, life: 3.0, floor: standFeet[2], seed: 171 });
   return (t: number): ScreenFx => ({ puffs, glows: motesAt(motes, t, { color: DUST_LIT, alpha: 0.55, width: 0.018 }) });
 })();
