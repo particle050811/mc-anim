@@ -8,6 +8,12 @@ import * as THREE from 'three';
 import * as choreo from './编排.ts';
 import { impactTime } from './时间线.ts';
 import { blockMaterial, blockPngs, type BlockTextureName } from './竖井.tsx';
+import {
+  USE_ROUGH_SHAFT,
+  buildRoughShaftPlan,
+  type ShaftMaterialKind,
+} from '../../../地点/边城/布局/竖井几何.ts';
+import { RoughShaftDynamic, RoughShaftFillMesh, type RoughFillRenderItem } from './粗糙竖井.tsx';
 import fillDataJson from 'asset:数据/镜头/6-3-下坠/竖井4x.填块';
 const fillData = fillDataJson as unknown as { 原点y: number; 石半砖y: number; 格: (number | string)[][] };
 
@@ -78,14 +84,57 @@ const texByBlock: Record<string, { topTex: BlockTextureName; side: BlockTextureN
   'minecraft:red_terracotta': { topTex: '红色赤陶', side: '红色赤陶' },
   'create:zinc_ore': { topTex: '锌矿石', side: '锌矿石' },
   'iceandfire:silver_ore': { topTex: '银矿石', side: '银矿石' },
+  'minecraft:smooth_stone': { topTex: '平滑石头', side: '平滑石头' },
+  'create:cut_andesite_bricks': { topTex: '安山岩', side: '安山岩' },
+  'minecraft:stone_bricks': { topTex: '平滑石头', side: '平滑石头' },
+  'minecraft:cracked_stone_bricks': { topTex: '平滑石头', side: '平滑石头' },
+  'minecraft:coarse_dirt': { topTex: '泥土', side: '泥土' },
+  'minecraft:cobblestone': { topTex: '石头', side: '石头' },
+  'minecraft:deepslate_bricks': { topTex: '深板岩', side: '深板岩' },
+  'minecraft:cracked_deepslate_bricks': { topTex: '深板岩', side: '深板岩' },
+  'minecraft:deepslate_coal_ore': { topTex: '煤矿石', side: '煤矿石' },
+  'create:deepslate_zinc_ore': { topTex: '锌矿石', side: '锌矿石' },
 };
 export const SLAB_Y = fillData.石半砖y; // 城的石半砖（下半砖），高半格（老片场 73、新世界 135）
 export const ORIGIN_Y = fillData.原点y; // 竖井网格原点的游戏 y（场景 z 0；= SLAB_Y − 10）
-export type FillCell = { dx: number; dy: number; y: number; bottomZ: number; topZ: number; 方块: string; topTex: BlockTextureName; side: BlockTextureName; breakSec: number };
+export type FillCell = {
+  dx: number;
+  dy: number;
+  y: number;
+  bottomZ: number;
+  topZ: number;
+  方块: string;
+  material?: ShaftMaterialKind;
+  topTex: BlockTextureName;
+  side: BlockTextureName;
+  breakSec: number;
+};
 let CELLS: FillCell[] | null = null;
 // 场景 z：竖井网格放在 z 0（= 游戏 y 原点y，见 竖井.tsx），格子底面 = y − 原点y
 export const fillCells = (): FillCell[] => {
   if (CELLS) return CELLS;
+  if (USE_ROUGH_SHAFT) {
+    const plan = buildRoughShaftPlan();
+    CELLS = plan.fillVoxels.map((v) => {
+      const t = texByBlock[v.blockId];
+      if (!t) throw new Error(`填块.tsx：${v.blockId} 没有对应的贴图`);
+      const y = SLAB_Y + v.dz;
+      const bottomZ = y - ORIGIN_Y;
+      const topZ = v.topOffsetZ;
+      return {
+        dx: v.dx,
+        dy: v.dy,
+        y,
+        bottomZ,
+        topZ,
+        方块: v.blockId,
+        material: v.material,
+        ...t,
+        breakSec: breakSecAt(topZ),
+      };
+    });
+    return CELLS;
+  }
   CELLS = (fillData.格 as [number, number, number, string][]).map(([dx, dy, y, blockId]) => {
     const t = texByBlock[blockId];
     if (!t) throw new Error(`填块.tsx：${blockId} 没有对应的贴图，加到 贴图 表和 取材清单 的「6-3方块贴图」里`);
@@ -101,7 +150,7 @@ export const fillCells = (): FillCell[] => {
 // 填的方块和网格井壁贴着：填块侧面和井壁朝井里的面在同一平面上、朝向相反，从井里往下看只看得到最上面那层的顶面
 const boxFull = new THREE.BoxGeometry(1, 1, 1);
 const boxSlab = new THREE.BoxGeometry(1, 1, 0.5);
-export const ShaftFill: React.FC<{ w: number }> = ({ w: physSec }) => {
+const LegacyShaftFill: React.FC<{ w: number }> = ({ w: physSec }) => {
   const groups = useMemo(() => {
     const by = new Map<string, FillCell[]>();
     for (const cell of fillCells()) {
@@ -139,5 +188,29 @@ export const ShaftFill: React.FC<{ w: number }> = ({ w: physSec }) => {
       ))}
     </group>
   );
+};
+
+export const ShaftFill: React.FC<{ w: number }> = ({ w: physSec }) => {
+  const roughItems = useMemo<RoughFillRenderItem[]>(() => {
+    if (!USE_ROUGH_SHAFT) return [];
+    return fillCells().map((c) => ({
+      dx: c.dx,
+      dy: c.dy,
+      bottomZ: c.bottomZ,
+      topZ: c.topZ,
+      material: c.material ?? 'stone',
+      breakSec: c.breakSec,
+    }));
+  }, []);
+
+  if (USE_ROUGH_SHAFT) {
+    return (
+      <group>
+        <RoughShaftFillMesh items={roughItems} w={physSec} />
+        <RoughShaftDynamic w={physSec} breakSecAt={breakSecAt} />
+      </group>
+    );
+  }
+  return <LegacyShaftFill w={physSec} />;
 };
 
