@@ -7,7 +7,7 @@ import sound1 from "asset:音效/block.deepslate.fall.1";
 import sound2 from "asset:音效/block.deepslate.fall.3";
 import sound3 from "asset:音效/block.deepslate.fall.4";
 import sound4 from "asset:音效/block.deepslate.fall.5";
-import sound5 from "asset:音效/block.deepslate_bricks.break.5";
+import sound5 from "asset:音效/block.deepslate_bricks.break.3";
 import sound6 from "asset:音效/block.gravel.break.2";
 import sound7 from "asset:音效/block.gravel.break.4";
 import sound8 from "asset:音效/block.pointed_dripstone.land.4";
@@ -19,7 +19,7 @@ import sound13 from "asset:音效/block.wool.place.4";
 import sound14 from "asset:音效/cataclysm.monstrosityland";
 import sound15 from "asset:音效/cataclysm.remnant_stomp";
 import sound16 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound17 from "asset:音效/efn.whoosh_heavy_2";
+import sound17 from "asset:音效/efn.whoosh_heavy_3";
 import sound18 from "asset:音效/entity.firework_rocket.large_blast";
 import sound19 from "asset:音效/entity.generic.big_fall";
 import sound20 from "asset:音效/entity.generic.explode.1";
@@ -45,7 +45,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.3": sound2,
     "音效/block.deepslate.fall.4": sound3,
     "音效/block.deepslate.fall.5": sound4,
-    "音效/block.deepslate_bricks.break.5": sound5,
+    "音效/block.deepslate_bricks.break.3": sound5,
     "音效/block.gravel.break.2": sound6,
     "音效/block.gravel.break.4": sound7,
     "音效/block.pointed_dripstone.land.4": sound8,
@@ -57,7 +57,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.monstrosityland": sound14,
     "音效/cataclysm.remnant_stomp": sound15,
     "音效/cataclysm.remnant_tail_slam_3": sound16,
-    "音效/efn.whoosh_heavy_2": sound17,
+    "音效/efn.whoosh_heavy_3": sound17,
     "音效/entity.firework_rocket.large_blast": sound18,
     "音效/entity.generic.big_fall": sound19,
     "音效/entity.generic.explode.1": sound20,

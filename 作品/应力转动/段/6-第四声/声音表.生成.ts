@@ -502,6 +502,12 @@ const soundTable: SoundTable = {
       "loudness": -11.9,
       "sha": "2d4d0c1fbd94"
     },
+    "音效/cataclysm.sword_stomp": {
+      "duration": 4.532146,
+      "peakDb": -0.5,
+      "loudness": -17.3,
+      "sha": "69af77045253"
+    },
     "音效/efn.parry.1": {
       "duration": 0.874667,
       "peakDb": 0.2,
@@ -663,6 +669,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -16.3,
       "sha": "0524d95e0f8d"
+    },
+    "音效/entity.generic.small_fall": {
+      "duration": 0.25,
+      "peakDb": 0.3,
+      "loudness": -70,
+      "sha": "f6c607669ba7"
     },
     "音效/entity.illusioner.prepare_mirror": {
       "duration": 2.794667,

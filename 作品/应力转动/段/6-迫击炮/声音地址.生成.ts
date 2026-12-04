@@ -90,31 +90,32 @@ import sound84 from "asset:音效/entity.generic.explode.1";
 import sound85 from "asset:音效/entity.generic.explode.2";
 import sound86 from "asset:音效/entity.generic.explode.3";
 import sound87 from "asset:音效/entity.generic.explode.4";
-import sound88 from "asset:音效/entity.illusioner.prepare_mirror";
-import sound89 from "asset:音效/entity.minecart.inside";
-import sound90 from "asset:音效/entity.player.attack.knockback.2";
-import sound91 from "asset:音效/entity.player.attack.strong.6";
-import sound92 from "asset:音效/entity.warden.attack_impact.2";
-import sound93 from "asset:音效/entity.warden.heartbeat.1";
-import sound94 from "asset:音效/entity.warden.heartbeat.2";
-import sound95 from "asset:音效/entity.warden.heartbeat.3";
-import sound96 from "asset:音效/entity.warden.nearby_closest.1";
-import sound97 from "asset:音效/epicfight.entity.hit.blade.1";
-import sound98 from "asset:音效/epicfight.entity.hit.blade.2";
-import sound99 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound100 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound101 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound102 from "asset:音效/epicfight.entity.hit.clash";
-import sound103 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound104 from "asset:音效/epicfight.sfx.slam_light";
-import sound105 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
-import sound106 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
-import sound107 from "asset:音效/irons_spellbooks.force_impact";
-import sound108 from "asset:音效/item.shield.break";
-import sound109 from "asset:音效/item.trident.hit.1";
-import sound110 from "asset:音效/item.trident.hit.3";
-import sound111 from "asset:音效/item.trident.throw.1";
-import sound112 from "asset:音效/item.trident.throw.2";
+import sound88 from "asset:音效/entity.generic.small_fall";
+import sound89 from "asset:音效/entity.illusioner.prepare_mirror";
+import sound90 from "asset:音效/entity.minecart.inside";
+import sound91 from "asset:音效/entity.player.attack.knockback.2";
+import sound92 from "asset:音效/entity.player.attack.strong.6";
+import sound93 from "asset:音效/entity.warden.attack_impact.2";
+import sound94 from "asset:音效/entity.warden.heartbeat.1";
+import sound95 from "asset:音效/entity.warden.heartbeat.2";
+import sound96 from "asset:音效/entity.warden.heartbeat.3";
+import sound97 from "asset:音效/entity.warden.nearby_closest.1";
+import sound98 from "asset:音效/epicfight.entity.hit.blade.1";
+import sound99 from "asset:音效/epicfight.entity.hit.blade.2";
+import sound100 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound101 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound102 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound103 from "asset:音效/epicfight.entity.hit.clash";
+import sound104 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound105 from "asset:音效/epicfight.sfx.slam_light";
+import sound106 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
+import sound107 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
+import sound108 from "asset:音效/irons_spellbooks.force_impact";
+import sound109 from "asset:音效/item.shield.break";
+import sound110 from "asset:音效/item.trident.hit.1";
+import sound111 from "asset:音效/item.trident.hit.3";
+import sound112 from "asset:音效/item.trident.throw.1";
+import sound113 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -206,31 +207,32 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.2": sound85,
     "音效/entity.generic.explode.3": sound86,
     "音效/entity.generic.explode.4": sound87,
-    "音效/entity.illusioner.prepare_mirror": sound88,
-    "音效/entity.minecart.inside": sound89,
-    "音效/entity.player.attack.knockback.2": sound90,
-    "音效/entity.player.attack.strong.6": sound91,
-    "音效/entity.warden.attack_impact.2": sound92,
-    "音效/entity.warden.heartbeat.1": sound93,
-    "音效/entity.warden.heartbeat.2": sound94,
-    "音效/entity.warden.heartbeat.3": sound95,
-    "音效/entity.warden.nearby_closest.1": sound96,
-    "音效/epicfight.entity.hit.blade.1": sound97,
-    "音效/epicfight.entity.hit.blade.2": sound98,
-    "音效/epicfight.entity.hit.blunt.1": sound99,
-    "音效/epicfight.entity.hit.blunt.2": sound100,
-    "音效/epicfight.entity.hit.blunt.3": sound101,
-    "音效/epicfight.entity.hit.clash": sound102,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound103,
-    "音效/epicfight.sfx.slam_light": sound104,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound105,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound106,
-    "音效/irons_spellbooks.force_impact": sound107,
-    "音效/item.shield.break": sound108,
-    "音效/item.trident.hit.1": sound109,
-    "音效/item.trident.hit.3": sound110,
-    "音效/item.trident.throw.1": sound111,
-    "音效/item.trident.throw.2": sound112,
+    "音效/entity.generic.small_fall": sound88,
+    "音效/entity.illusioner.prepare_mirror": sound89,
+    "音效/entity.minecart.inside": sound90,
+    "音效/entity.player.attack.knockback.2": sound91,
+    "音效/entity.player.attack.strong.6": sound92,
+    "音效/entity.warden.attack_impact.2": sound93,
+    "音效/entity.warden.heartbeat.1": sound94,
+    "音效/entity.warden.heartbeat.2": sound95,
+    "音效/entity.warden.heartbeat.3": sound96,
+    "音效/entity.warden.nearby_closest.1": sound97,
+    "音效/epicfight.entity.hit.blade.1": sound98,
+    "音效/epicfight.entity.hit.blade.2": sound99,
+    "音效/epicfight.entity.hit.blunt.1": sound100,
+    "音效/epicfight.entity.hit.blunt.2": sound101,
+    "音效/epicfight.entity.hit.blunt.3": sound102,
+    "音效/epicfight.entity.hit.clash": sound103,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound104,
+    "音效/epicfight.sfx.slam_light": sound105,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound106,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound107,
+    "音效/irons_spellbooks.force_impact": sound108,
+    "音效/item.shield.break": sound109,
+    "音效/item.trident.hit.1": sound110,
+    "音效/item.trident.hit.3": sound111,
+    "音效/item.trident.throw.1": sound112,
+    "音效/item.trident.throw.2": sound113,
   },
   表: soundTable,
 };
