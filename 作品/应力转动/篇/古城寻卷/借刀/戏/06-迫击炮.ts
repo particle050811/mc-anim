@@ -587,7 +587,8 @@ const m0Pts = [
 const m0 = timedSpline([...m0Pts, { t: S2 + 0.3, p: add3(M0_CUT_AT, scale3(timedSpline(m0Pts).vel(S2 - 0.004), 0.3)) }]);
 const m0Path = scriptedHomingPath(m0, M0_THROW, S2 + 0.3, 'timeout', 605);
 const s2Sweep = norm3(sub3(bladeOf(S2 + 1 / 120).tip, bladeOf(S2 - 1 / 120).tip));
-const m0Cut = cutShell({ path: m0Path, sec: S2, bladeDir: s2Sweep, splitSpeed: 7, keep: 0.5, fates: [{ kind: 'explode', afterSec: 0.12, size: 2 }, { kind: 'explode', afterSec: 0.2, size: 2 }], groundZ: GROUND, seed: 605 });
+// 一半劈开就炸（还在「三连」里，小一号），另一半不炸、灭了往下掉；「盾」晚到 2.55 切进来，第三刀前留 0.1 秒（三看乙 Z3：两半 0.12、0.2 秒后在盾前炸，「盾」那一镜 0.65 秒里四团大特效，李樱只看得清 0.13 秒）
+const m0Cut = cutShell({ path: m0Path, sec: S2, bladeDir: s2Sweep, splitSpeed: 7, keep: 0.5, fates: [{ kind: 'explode', afterSec: 0.03, size: 1.0 }, { kind: 'fizzle', afterSec: 0.1 }], groundZ: GROUND, seed: 605 });
 const bowContact = (a: number) => add3(up(hpLoc(a), 1.3), scale3(flat(sub3(liPos(a), hpLoc(a))), 0.55));
 const hits: HitEvent[] = [
   { t: BURST, at: up(H3, 0.3), kind: 'wall', strength: 1.6, dir: [1, 0, 0.3] }, // 从碎块里炸出来
@@ -598,7 +599,8 @@ const hits: HitEvent[] = [
   { t: S1, at: bowContact(S1), kind: 'clash', strength: 1.3, dir: flat(sub3(hpLoc(S1), liPos(S1))), push: flat(sub3(hpLoc(S1), liPos(S1))) },
   { t: KICK2, at: kickContact, kind: 'clash', strength: 1.5, dir: flat(sub3(hpLoc(KICK2), liPos(KICK2))), push: flat(sub3(hpLoc(KICK2), liPos(KICK2))) }, // 撩上去的刀磕在踢过来的脚上
   { t: S2, at: m0Cut.at, kind: 'cleave', strength: 1.8, dir: flat(sub3(M0_CUT_AT, liPos(S2))), sweep: s2Sweep, cutNormal: m0Cut.normal }, // 顺手劈开侧面飞来那一发
-  ...m0Cut.blasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2 })),
+  // 劈开的那半个在半空、贴着两个人炸：照半个的大小（1.0），不出尘柱、黑烟，余烬、金线留三成（火团活 0.24～0.53 秒，一定拖进「盾」头几帧，压小了才不挡他）
+  ...m0Cut.blasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.2, look: { size: b.size, smoke: false, embers: 0.3, trails: 0.3 } })),
   { t: S4 + 0.02, at: up(HP_C, 1.0), kind: 'boom', strength: 1.4, dir: scale3(shieldDir, -1) },
   { t: 3.2, at: HP_D, kind: 'land', strength: 1.0, dir: [0, 0, -1] },
   ...smashCells.map((c, i): HitEvent => ({ t: smashAt[i], at: G4(c[0] + 0.1, -50.4, c[2] + 0.5), kind: 'wall', strength: 0.7, dir: [1, 0, 0] })), // 接：撞碎羊毛（白絮）
@@ -686,10 +688,10 @@ const shots: ShotDef[] = [
   // 踢：东南边贴地，回旋踢从他头顶扫过，他从腿底下钻到黄叛南边（那根柱子在后面）
   { name: '踢', t0: 1.45, t1: 1.92, cam: dollyShot(1.45, 1.92, { pos: g(-886.8, -49.8, 222.6), tgt: g(-891.0, -49.4, 220.4), lens: 18 }, { pos: g(-886.9, -49.8, 222.8), tgt: g(-891.6, -49.3, 221.2), lens: 18 }) },
   // 三连：东南边，他在画左、黄叛在画右，横、撩两刀砍在弓身上，一下一下推开
-  { name: '三连', t0: 1.92, t1: 2.5, cam: dollyShot(1.92, 2.5, { pos: g(-887.0, -48.8, 223.6), tgt: lerpV(liChest(S1), hpChest(S1), 0.5) as V3, lens: 20 }, { pos: g(-887.0, -48.8, 223.3), tgt: lerpV(liChest(S2), hpChest(S2), 0.5) as V3, lens: 20 }) },
+  { name: '三连', t0: 1.92, t1: 2.55, cam: dollyShot(1.92, 2.55, { pos: g(-887.0, -48.8, 223.6), tgt: lerpV(liChest(S1), hpChest(S1), 0.5) as V3, lens: 20 }, { pos: g(-887.0, -48.8, 223.3), tgt: lerpV(liChest(S2), hpChest(S2), 0.5) as V3, lens: 20 }) },
   // 盾：黄叛右肩后头（东北边，和三连、掀翻同在两人连线东边，不越轴；三连已经从东南拍过），隔着护盾正对他：第三刀砍上护盾（停 4 帧，裂），第四刀紧跟（停 6 帧，碎）。
   //   看片乙 9：原来机位在他身后偏东，开头他只露画左一条后背；复看乙 M5：贴在黄叛肩后护盾占满画，再往东北退一格半，黄叛、护盾、他三样都在画里
-  { name: '盾', t0: 2.5, t1: 2.98, cam: dollyShot(2.5, 2.98, { pos: g(-887.6, -48.3, 216.9), tgt: lerpV(SHIELD_AT, liChest(S3), 0.35) as V3, lens: 18 }, { pos: g(-887.45, -48.35, 216.75), tgt: lerpV(SHIELD_AT, liChest(S4), 0.4) as V3, lens: 18 }) },
+  { name: '盾', t0: 2.55, t1: 2.98, cam: dollyShot(2.55, 2.98, { pos: g(-887.6, -48.3, 216.9), tgt: lerpV(SHIELD_AT, liChest(S3), 0.35) as V3, lens: 18 }, { pos: g(-887.45, -48.35, 216.75), tgt: lerpV(SHIELD_AT, liChest(S4), 0.4) as V3, lens: 18 }) },
   // 掀翻：东边，黄叛被碎盾掀得往北墙根飞、仰面滑到跟前；画左他已经朝刘心忠扑出去
   { name: '掀翻', t0: 2.98, t1: 3.36, cam: dollyShot(2.98, 3.36, { pos: g(-884.6, -49.4, 216.9), tgt: hpChest(3.0), lens: 18 }, { pos: g(-884.4, -49.5, 217.1), tgt: up(HP_E, 0.6), lens: 18 }) },
   // 扑刘：北边跟着他往东扑，前面刘心忠往脚下一炮崩上天
