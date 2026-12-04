@@ -37,9 +37,10 @@ export type BowWindFan = {
   scanSurfaces?: { below: number; above: number };
   /** 贴地火花的量（倍数，默认 1） */
   sparkScale?: number;
-  /** 随镜头取的：光片离镜头多近淡掉（格，默认 [0.2, 0.5]）、尾迹远看那层的亮度倍数（默认 1） */
+  /** 随镜头取的：光片离镜头多近淡掉（格，默认 [0.2, 0.5]）、尾迹远看那层的亮度倍数、螺旋风痕的亮度倍数（默认都是 1，风矢计划.ts 的 WindGlowOptions） */
   nearFade?: readonly [number, number];
   farTrail?: number;
+  spiral?: number;
 };
 
 const WIND_AFTER_RELEASE = 0.25;
@@ -91,7 +92,7 @@ export const bowFanPlan = (f: BowWindFan): WindArrowPlan => {
 export const BowFans: React.FC<{ t: number; fans: readonly BowWindFan[] }> = ({ t, fans }) => (
   <>
     {fans.map((f) => (
-      <WindArrowFx key={f.seed} plan={bowFanPlan(f)} sec={t} look={f.look} arrow={false} visibility={f.visibility} nearFade={f.nearFade} glow={{ farTrail: f.farTrail }} />
+      <WindArrowFx key={f.seed} plan={bowFanPlan(f)} sec={t} look={f.look} arrow={false} visibility={f.visibility} nearFade={f.nearFade} glow={{ farTrail: f.farTrail, spiral: f.spiral }} />
     ))}
   </>
 );

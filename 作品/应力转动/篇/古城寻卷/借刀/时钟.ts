@@ -18,9 +18,9 @@ export const segmentPlan = [
   { key: '7-借刀', scene: scenes.second, sec: 6 },
   { key: '7-碎盾', scene: scenes.second, sec: 11 },
   { key: '7-羊毛罩', scene: scenes.second, sec: 6.3 },
-  { key: '7-交手', scene: scenes.second, sec: 9.25 },
+  { key: '7-交手', scene: scenes.second, sec: 9.35 },
   { key: '7-假死', scene: scenes.second, sec: 7.3 },
-  { key: '7-撤', scene: scenes.second, sec: 7.7 },
+  { key: '7-撤', scene: scenes.second, sec: 7.35 },
 ] as const satisfies readonly { key: string; scene: SceneKey; sec: number }[];
 export type SegKey = (typeof segmentPlan)[number]['key'];
 

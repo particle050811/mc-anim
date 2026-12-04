@@ -19,6 +19,8 @@ import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents } from './剑技.ts';
 import { times as woolTimes } from './戏/11-羊毛罩.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
+import { times as retreatTimes } from './戏/14-撤.ts';
+import { allBoomFx } from './音爆.ts';
 import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
@@ -47,9 +49,13 @@ const PEAK_CEILING_DB: Record<Cue['tier'], number> = { 重: -4, 中: -8, 脚步:
 // 台词还是 −18 LUFS，成片最后统一拉到 −16 LUFS，等于台词比打斗声相对响 3 dB
 const SFX_TRIM_DB = -3;
 const AUDIBLE = 48;
+/** 原版关箱声开头 0.12 秒没声、0.4 秒才「咔哒」合上（chest.close 三个变体量过） */
+const CHEST_CLUNK = 0.4;
 
 // ---------- 变体：同一刻同一种声挑同一个 ----------
-const variant = (base: string, n: number, story: number) => `${base}.${1 + Math.floor(mulberry32(Math.round(story * 1000) + n * 7919)() * n)}`;
+/** n 个变体里按时刻挑一个（1 起） */
+const pickVariant = (n: number, story: number) => 1 + Math.floor(mulberry32(Math.round(story * 1000) + n * 7919)() * n);
+const variant = (base: string, n: number, story: number) => `${base}.${pickVariant(n, story)}`;
 
 // ---------- 事件表 ----------
 const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
@@ -118,7 +124,7 @@ const replyCues = (): Cue[] =>
 // 到位模组没有声、补一声夜幕的重挥空，斩痕一处处炸开是我们加的、配原版暴击声、最后一处重击声；幻影剑扎上 item.trident.hit、炸开 block.glass.break（音高 1.09～1.33）；
 // 次元斩乙照夜幕维吉尔·绝：攒线 dmc5_jc0、咔 jc1、后炸 jc2（咔到后炸压成了 0.4 秒，jc1 有 3.13 秒长，截到后炸前淡掉）；甲收刀 block.chain.hit
 const pitchIn = (lo: number, hi: number, story: number) => round3(lo + (hi - lo) * mulberry32(Math.round(story * 1000) + 17)());
-const numbered = (base: string, n: number, story: number) => `${base}_${1 + Math.floor(mulberry32(Math.round(story * 1000) + n * 7919)() * n)}`;
+const numbered = (base: string, n: number, story: number) => `${base}_${pickVariant(n, story)}`;
 const swordArtCues = (): Cue[] =>
   allSwordArtEvents.flatMap((e): Cue[] => {
     const s = e.sec;
@@ -191,12 +197,14 @@ const eventCues = (): Cue[] => [
   ...allWool
     .filter((w, i, all) => i === 0 || w.story - all[i - 1].story > 0.09 || i % 2 === 0)
     .map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.place', 4, w.story), peak: -15, at: cellMid(w.cell), label: '放羊毛', tier: '中' })),
-  ...allWoolGone.map((w): Cue => ({ story: w.story, asset: variant('音效/block.wool.break', 4, w.story), peak: -12, at: cellMid(w.cell), label: '羊毛炸开', tier: '中' })),
+  ...woolBursts(),
   ...allChests.flatMap((c): Cue[] => {
     const at = cellMid(chestCell[c.chestId]);
+    // 合上那一下已经切到听不见的机位就不放（7-羊毛罩 合盖挪到段尾前 3 帧，咔哒落在 7-交手 墙头那一镜，离箱子 88 格）
+    const heard = c.close !== undefined && dist(camPosAt(c.close + CHEST_CLUNK), at) <= AUDIBLE;
     return [
       { story: c.open, asset: '音效/block.chest.open', lufs: -19, at, label: '开箱', tier: '中' },
-      ...(c.close !== undefined ? [{ story: c.close, asset: variant('音效/block.chest.close', 3, c.close), lufs: -20, at, label: '关箱', tier: '中' as const }] : []),
+      ...(heard ? [{ story: c.close!, asset: variant('音效/block.chest.close', 3, c.close!), lufs: -20, at, label: '关箱', tier: '中' as const }] : []),
     ];
   }),
   // 传送石：开始按住放 portal.trigger（原版音高 2）、传走那一刻 portal.travel
@@ -517,6 +525,7 @@ const fanCues = (): Cue[] =>
 // - 井口：两人砸下来以前蹭下来的碎石先砸到井底（02-追兵落城 的 shaftPebbles，照每颗落到井底的时刻挑五颗配声）；也填上段头那 0.9 秒全静（听音 12-03）
 // - 7-羊毛罩：拿出古卷一声翻纸、收进怀里一声衣料响（原版拿东西没声，这两下画面上看得见，转组把古卷画出来了）
 // - 7-碎盾：护盾碎了以后实心碎片悬在半空那一秒多，三声紫水晶脆响当余响（碎玻璃那一声原版 block.glass.break 已在碎的那一刻）
+// - 7-撤：刘心忠一把揪住黄叛左肩那一下一声衣料响（合组第四轮插了「拽」近景，看得见手揪上去；比「走！」早 0.1 秒，压低免得盖住台词头）
 const PEBBLE_PICK = [0, 0.2, 0.45, 0.7, 0.92];
 const detailCues = (): Cue[] => {
   const hits = shaftPebbles.motes
@@ -544,8 +553,30 @@ const detailCues = (): Cue[] => {
         return [0.55, 1.0, 1.5].map((dt, i): Cue => ({ story: round3(shatter + dt), asset: variant('音效/block.amethyst_block.hit', 12, shatter + dt), lufs: -27 - 2 * i, rate: 1.3, at: h.at, label: '碎片余响', tier: '中' }));
       }),
   );
-  return [...pebbles, ...tome, ...shimmer];
+  const grab = storyOf('7-撤', retreatTimes.grabA);
+  const shoulder = beats['7-撤'].huangPan(retreatTimes.grabA).pose.loc as V3;
+  const yank: Cue = { story: grab, asset: variant('音效/item.armor.equip_generic', 6, grab), peak: -24, at: [shoulder[0], shoulder[1], shoulder[2] + 1.4], label: '揪肩', tier: '中' };
+  return [...pebbles, ...tome, ...shimmer, yank];
 };
+
+// 同一刻炸开好几格羊毛（7-交手 炸罩整罩 21 块一齐崩飞）：一格一声的话同一刻同一个变体，去重只剩一声，听不出整罩炸开。
+// 按块数叠 1～3 声不同变体、错开几十毫秒、后两声轻一点（一两格的照旧一声）；落地不另配：落在爆炸尾音、监守者落地那几声里
+const WOOL_LAYERS = [{ dt: 0, peak: -12, rate: 1 }, { dt: 0.022, peak: -15, rate: 0.92 }, { dt: 0.05, peak: -17, rate: 1.07 }] as const;
+const woolBursts = (): Cue[] =>
+  [...new Set(allWoolGone.map((g) => g.story))].flatMap((story) => {
+    const group = allWoolGone.filter((g) => g.story === story);
+    const layers = group.length >= 6 ? 3 : group.length >= 3 ? 2 : 1;
+    const first = pickVariant(4, story);
+    return WOOL_LAYERS.slice(0, layers).map((l, k): Cue => ({
+      story: round3(story + l.dt),
+      asset: `音效/block.wool.break.${1 + ((first - 1 + k) % 4)}`,
+      peak: l.peak,
+      rate: l.rate,
+      at: cellMid(group[Math.floor((k * group.length) / layers)]!.cell),
+      label: '羊毛炸开',
+      tier: '中',
+    }));
+  });
 
 /** 去挤：一齐冒出来的恼鬼只放一声召唤；冲锋 0.12 秒内只放一声、一秒最多三声；低吼前后 1.5 秒有它别的叫声就不放；脚步 0.07 秒内只放一声 */
 const VOCAL = new Set(['钻出', '嗅', '吼', '攻击', '监守者受伤', '触须']);
@@ -673,7 +704,9 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
       }
       return;
     }
-    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec: 0.14, wall: true, gainDb: SFX_TRIM_DB }));
+    // 打到那一声对着画面上打到的那一刻（音爆计划的 hitSec）：原来写死出手后 0.14 秒，7-碎盾 实际 0.157（早 18 毫秒）、7-假死 0.064（晚 76 毫秒，差 4 帧多）
+    const hitDelaySec = round3(allBoomFx[i]!.plan.hitSec - b.fireStory);
+    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec, wall: true, gainDb: SFX_TRIM_DB }));
   });
   allCues().forEach((c, i) => {
     const p = place(scene, c.story);

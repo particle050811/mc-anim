@@ -83,8 +83,10 @@ export type SprayBreak = EventCommon & {
 export type SuckBreak = EventCommon & { kind: 'suck'; sec0: number; sec1: number; to: V3; radius: number; ground: number; count: number; streams?: number; size?: readonly [number, number]; swirl?: number };
 export type BreakEvent = SphereBreak | CapsuleBreak | ConeBreak | SprayBreak | SuckBreak;
 
-/** 场景：方块格、场景原点（游戏坐标）、群系（染色用）、重力（格/秒²） */
-export type BreakWorld = { grid: BlockGrid; origin: readonly [number, number, number]; biome?: string; gravity?: number };
+/** 场景：方块格、场景原点（游戏坐标）、群系（染色用）、重力（格/秒²）。
+ *  collide：格里没有的实心（游戏坐标那一格、那一刻）：碎块撞墙、落地、破坏粒子找地面都算它，碎只碎格里的。
+ *  只拿几格单算一份计划时给（炸开的羊毛不在地形里：格是那几格加一圈空气，不给的话碎块穿过那圈空气、落到格外，陷进真地面一格）；不给时格外当实心 */
+export type BreakWorld = { grid: BlockGrid; origin: readonly [number, number, number]; biome?: string; gravity?: number; collide?: (gx: number, gy: number, gz: number, sec: number) => boolean };
 
 // 各形状的默认量级：球（爆炸）推得最快、碎得最细；胶囊（人、怪撞穿）往前推；锥（音爆）往前推、往两边翻
 const defaults = {
@@ -424,10 +426,12 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
   const breakSecGrid = new Float32Array(grid.cells.length).fill(Infinity);
   for (const [idx, s] of breakSecOf) breakSecGrid[idx] = s;
   const brokenBy = (idx: number, t: number) => idx >= 0 && breakSecGrid[idx]! <= t;
+  const { collide } = world;
   const solidAt = (gx: number, gy: number, gz: number, t: number) => {
     const idx = grid.indexOf(gx, gy, gz);
-    if (idx < 0) return true; // 方块格外面当实心（碎块到边上弹回来）
-    return grid.paletteSolid[grid.cells[idx]!] === 1 && !brokenBy(idx, t);
+    if (idx < 0) return collide ? collide(gx, gy, gz, t) : true; // 没给 collide：方块格外面当实心（碎块到边上弹回来）
+    if (grid.paletteSolid[grid.cells[idx]!] === 1 && !brokenBy(idx, t)) return true;
+    return collide ? collide(gx, gy, gz, t) : false;
   };
   const sceneSolid = (s: V3, t: number) => solidAt(Math.floor(s[0] + ox), Math.floor(s[2] + oy), Math.floor(oz - s[1]), t);
 
@@ -586,9 +590,11 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
 
   const particles: BreakParticleSpec[] = [];
   const trails: BreakTrail[] = [];
+  // 给了 collide 地面可以在格底下（几格单算的计划，格只比那几格大一圈）
+  const floorBottom = collide ? gy0 - 16 : gy0;
   const floorUnder = (gx: number, gy: number, gz: number, t: number) => {
-    for (let y = gy - 1; y >= gy0; y--) if (solidAt(gx, y, gz, t)) return y + 1 - oy;
-    return gy0 - oy;
+    for (let y = gy - 1; y >= floorBottom; y--) if (solidAt(gx, y, gz, t)) return y + 1 - oy;
+    return floorBottom - oy;
   };
   const sceneFloorUnder = (s: V3, t: number) => floorUnder(Math.floor(s[0] + ox), Math.floor(s[2] + oy) + 1, Math.floor(oz - s[1]), t);
   const pushParticle = (sec: number, p0: V3, v0: V3, tex: number, color: [number, number, number], floor: number, pr: () => number) =>

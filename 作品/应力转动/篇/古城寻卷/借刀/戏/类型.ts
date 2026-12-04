@@ -8,6 +8,7 @@ import type { SegKey } from '../时钟.ts';
 import type { BladeAim } from '../动作/姿势库.ts';
 import { actionToWallSec, hitStop } from '@库/特效/震屏.ts';
 import type { KnockbackPath } from '@库/特效/受击位移.ts';
+import type { WallCrack } from '@库/特效/环境交互计划.ts';
 import type { CutShell, HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WardenLayer } from '@库/生物/监守者骨架.ts';
 import type { WardenVanillaGain } from '@库/生物/监守者动作.ts';
@@ -28,6 +29,8 @@ export type LiYingState = {
   /** 刀没出鞘时右手拿的 */
   handR?: HandItem;
   handL?: HandItem;
+  /** 左手拿的东西缩放（默认 1）：古卷收进怀里那几帧缩没（现在只有古卷认） */
+  handLScale?: number;
   /** 重锤在手里的方向（骨架.tsx bladeInHand 的身体坐标角：0 上、90 后、180 下、270 前）；不给 = 顺着前臂往外伸（姿势库 maceAngleOf） */
   maceAngle?: number;
   hidden?: boolean;
@@ -65,8 +68,8 @@ export type ArrowState = { p: V3; dir: V3; spin?: number };
 export type MortarState = { at: V3; vel: V3 };
 export type ShieldState = { at: V3; dir: V3; sec: number; fade: number };
 
-/** 一个镜头：段内 [t0, t1) 秒，机位是段内秒的函数 */
-export type ShotDef = { name: string; t0: number; t1: number; cam: (t: number) => Cam };
+/** 一个镜头：段内 [t0, t1) 秒，机位是段内秒的函数；debrisCap：这一镜里碎块在画面上超过画高几成就缩没（库/特效/方块崩碎.tsx 的 DebrisScreenCap），不给不管 */
+export type ShotDef = { name: string; t0: number; t1: number; cam: (t: number) => Cam; debrisCap?: number };
 
 /** 打中：接触点、强度（轻 0.3～0.7、中 0.8～1.4、重 1.5～2.4、终结 ≥ 2.5，档见 打击.ts）、冲击方向（震屏往哪边推）；种类给声音和打中的样子挑（库/特效/打中计划.ts、交锋.ts）。
  *  slash 刀砍、kick/punch 拳脚（打在监守者身上自动换幽匿青）、parry 刀磕箭、clash 刀对爪/拳（两边硬碰）、cleave 刀劈炮弹、impale 箭扎进监守者、
@@ -110,6 +113,8 @@ export type HitEvent = {
     embers?: number;
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     ring?: { radius?: number; rim?: number };
+    /** 走 planHitBurst 的那几种：扭曲整组（折射、色散、径向模糊、亮边）的强度倍数，默认 1。主体正从打中点冲出来的那一下给小一点，别整个罩在透镜里 */
+    shock?: number;
   };
 };
 /** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
@@ -127,10 +132,13 @@ type BreakLook = {
   particles?: number;
   /** 边缘按格抖几格（同 库/特效/方块崩碎计划.ts 的 jitter；不给照形状默认，胶囊 0.5）：窄沟抖大了中间也会漏格，一截一截的 */
   jitter?: number;
+  /** 烟尘团多少（倍数，同 库/特效/方块崩碎计划.ts 的 dust；不给 = 1）：球的尘是坑里往上冒的一股，尘另配的给 0 */
+  dust?: number;
 };
 /** 羊毛碎法：from 从哪一点往外崩（场景坐标，撞上来、拱上来的那一边；不给取这一刻的爆炸、再没有取这几格的中心），
- *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项 */
-export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number };
+ *  碎块初速度（格/秒，沿冲击方向推、往外散、往上抬）、尘多少（倍数），同 库/特效/方块崩碎计划.ts 的同名项；
+ *  particles 原版破坏粒子最多几颗（同 maxParticles，不给照球的默认，一格 64 颗）：朝镜头的平方片，往四面随机飞、不随 from 走，也不按离镜头近淡掉，机位离得近就给小 */
+export type WoolBreakLook = { from?: V3; push?: number; spread?: number; lift?: number; dust?: number; particles?: number };
 export type BreakDef = BreakLook &
   (
     | { t: number; kind: 'sphere'; center: V3; radius: number; push?: V3; seed: number }
@@ -155,8 +163,8 @@ export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringSc
  *  hitAt 给了才画箭飞那一截（螺旋风痕、尾迹、风套；箭半路被刀弹开，按直线画会穿过去）；arrowSpeed 格/秒，默认 300；groundZ 给了时贴地飞一路溅火花扬尘。
  *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number; sparkSpan?: readonly [number, number]; dustSpan?: readonly [number, number];
-  /** 沿路掀灰的面（往下、往上各找几格）、贴地火花的量、随镜头取的光片近淡和尾迹远看层亮度：见 弓前风扇.tsx 的 BowWindFan（都可不给） */
-  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number };
+  /** 沿路掀灰的面（往下、往上各找几格）、贴地火花的量、随镜头取的光片近淡、尾迹远看层亮度、螺旋风痕亮度：见 弓前风扇.tsx 的 BowWindFan（都可不给） */
+  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number; spiral?: number };
 /** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
 export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;
@@ -173,7 +181,7 @@ export type EnvDef =
   | { kind: 'landing'; t: number; at: V3; strength?: number; crater?: boolean; seed: number }
   | { kind: 'steps'; t: number; steps: readonly { t: number; at: V3; dir: V3 }[]; strong?: boolean; /** 谁踩的：监守者配原版 warden.step（它的 walkCycle 已经自动出脚步声的就别再记），人配深板岩砖脚步 */ by?: '监守者' | '人'; seed: number }
   | { kind: 'wall'; t: number; at: V3; normal: V3; velocity: V3; width?: number; height?: number; penetrate?: boolean; depth?: number; crater?: boolean; seed: number; /** 裂纹只画在 clip 给 true 的地方（墙到头、整截撞碎了就停，同 库/特效/环境交互计划.ts） */ clip?: (p: V3) => boolean;
-      /** 洞口裂纹的缝宽、热光几秒褪完（同 库/特效/环境交互计划.ts 的 wallImpact crack，不给照库默认） */ crack?: { width?: number; glowCool?: number } }
+      /** 洞口裂纹的缝宽、热光几秒褪完、最远到哪、几条、浅边多不透明（同 库/特效/环境交互计划.ts 的 wallImpact crack，不给照库默认） */ crack?: WallCrack }
   | { kind: 'smash'; t: number; at: V3; radius?: number; strength?: number; seed: number }
   /** 气浪贴地往外推（吼声、音爆擦地）：at 地面上那一点、dir 往哪推（水平）；只扬尘、吹起碎渣，不碎方块、不留裂纹，不配声音（声音跟着吼、音爆走） */
   | { kind: 'gust'; t: number; at: V3; dir: V3; strength?: number; seed: number };

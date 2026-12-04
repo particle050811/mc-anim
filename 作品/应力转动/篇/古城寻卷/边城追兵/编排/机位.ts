@@ -31,14 +31,16 @@ const C4b: Cam = { pos: town(22.2, 187.0, WALK + 2.6), tgt: town(25.5, innerEdge
 const C5a: Cam = { pos: town(15.5, 190.4, 3.7), tgt: town(34, 196, 5.5), lens: 20 };
 const C5b: Cam = { pos: town(15.3, 190.2, 3.8), tgt: town(33, 195, 4.4), lens: 20 };
 // ⑥ 坑口：跟拍两人冲向井口、先后跳进去。原来在坑南边 8 米高正对着两人往下看（C10a → C10b），前倾、腾空、步幅都顺着视线看不出来
-// （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人右前方跟着往南跑：刘心忠西边 3.8 米、他前面（南）2 米、离地 1.2 米、16 毫米，
-// 偏侧面（离正前方约 62°），前倾、步幅、腾空看得出来；两人在画里往右走，接落水镜里两人往右下出画的走向。
-// 刘心忠起跳前 0.3 秒起（他开始刹车），机位一边刹住一边用 0.5 秒升到 4.6 米、退到坑西沿外（井心西 5.5、北 3.5），镜头往下压、看着井口，
+// （用户 12-02 看第 27 帧：「移动方式还是竞走？」）。现在机位在两人西边侧着跟拍、一起往南跑：刘心忠西边 4.5 米、比他靠前（南）0.3 米、离地 1.5 米、16 毫米，
+// 离正前方约 86°，步幅、后腿蹬直、腾空横着读得出来；两人在画里往右走，接落水镜里两人往右下出画的走向。
+//   第二版在他右前方 3.8 米、靠前 2 米（离正前方 62°），第 18～33 帧又正赶上机位升起来往下压，步幅顺着视线看不出（第三版三看甲 严重 1）。
+//   再往西退、换长焦（5.5 米、20 毫米试过），画里会带上东北、东南几公里外的区段，完整的 主世界-116 里也没有（见下面 PIT.under 那条），所以停在这里
+// 刘心忠起跳前 0.2 秒起，机位一边刹住一边用 0.45 秒升到 4.6 米、退到坑西沿外（井心西 5.5、北 3.5），镜头 0.25 秒内往下压、看着井口，
 // 两人先后跳进去（4.6 米：上沿压在地平线下以后，两人跳到最高时头顶还在画里；黄叛从碎块上起跳，头顶最高 14.1）；
 // 黄叛落到井沿下面以后升起来、绕到 C10b（坑南边 7.6 米高往下看），卫兵围坑那一截和原来一样。
-// 机位走的这一路正下方都是平地（竖井4x.坑面 查过：前后左右 0.35 米内没有碎块，最低离地 1.2 米；坑沿那几块半格高的碎块在两边），不碰方块
+// 机位走的这一路正下方都是平地（竖井4x.坑面 查过：前后左右 0.35 米内没有碎块，最低离地 1.5 米），不碰方块
 const C10b: Cam = { pos: add(shaftMouth(), [2.2, -10.2, 7.6]), tgt: add(shaftMouth(), [-0.4, 2.0, -2.4]), lens: 25 };
-const PIT = { side: 3.8, ahead: 2.0, h: 1.2, stop: [-5.5, 3.5, 4.6] as const, lens: 16, under: 4, riseSec: 0.5, pressSec: 0.33 };
+const PIT = { side: 4.5, ahead: 0.3, h: 1.5, stop: [-5.5, 3.5, 4.6] as const, lens: 16, under: 4, riseAt: 0.2, riseSec: 0.45, pressSec: 0.25 };
 // 平滑的下限：x 远大于 floor 时就是 x，远小于时贴着 floor，w 是过渡宽（格）
 const softFloor = (x: number, floor: number, w: number) => floor + w * Math.log1p(Math.exp((x - floor) / w));
 // 升起来以后镜头往下压，画面上沿在地平线下 PIT.under 度：从坑西沿看井口是朝东南，那边 5～18 公里外的区段完整的 主世界-116 里没有
@@ -55,21 +57,21 @@ const pitTrack = (t: number): Cam => {
   const c = shaftMouth();
   const liu = pitGround('刘', t);
   const huang = pitGround('黄', t);
-  const rise = smoothstep01((t - (cue.liuEntersShaft - 0.3)) / PIT.riseSec);
-  const press = smoothstep01((t - (cue.liuEntersShaft - 0.3)) / PIT.pressSec);
+  const rise = smoothstep01((t - (cue.liuEntersShaft - PIT.riseAt)) / PIT.riseSec);
+  const press = smoothstep01((t - (cue.liuEntersShaft - PIT.riseAt)) / PIT.pressSec);
   const pos: V3 = [
     lerp(liu[0] - PIT.side, c[0] + PIT.stop[0], rise),
     softFloor(liu[1] - PIT.ahead, c[1] + PIT.stop[1], 1.2),
     c[2] + lerp(PIT.h, PIT.stop[2], rise),
   ];
   // 看哪：刘心忠胸口带一点黄叛（两人都在画里）→ 快起跳时把井口带进来 → 各自跳起来、落到井沿下面（起跳后 0.55～0.85 秒）以前一直带着。
-  // 黄叛在刘心忠身后十来米，权重低了他出左画边（0.3 时第 0～2、27～31 帧出画），所以从 0.5 起、跟井口一起往上加到 1
+  // 黄叛在刘心忠身后十来米，权重一直是 1：低了他出左画边（0.3 时第 0～2、27～31 帧出画），看的方向也偏向东南，压下来以前带上完整包里没有的远处区段
   const chest = (p: V3): V3 => [p[0], p[1], Math.max(p[2], c[2]) + 1.1];
   const mouth: V3 = [c[0], c[1] + 2.0, c[2] - 0.2];
   const gone = (takeoff: number) => 1 - smoothstep01((t - takeoff - 0.55) / 0.3);
   const weights: [V3, number][] = [
     [chest(liu), gone(cue.liuEntersShaft)],
-    [chest(huang), lerp(0.5, 1, smoothstep01((t - (cue.liuEntersShaft - 0.45)) / 0.5)) * gone(cue.huangEntersShaft)],
+    [chest(huang), gone(cue.huangEntersShaft)],
     [mouth, 0.7 * smoothstep01((t - (cue.liuEntersShaft - 0.4)) / 0.35) + 0.3],
   ];
   const sum = weights.reduce((a, [, w]) => a + w, 0);

@@ -108,7 +108,9 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
       burst = planCleave({ sec, at: h.at, sweep, cutNormal: h.cutNormal ?? (vLen(side) > 1e-3 ? vNorm(side) : [1, 0, 0]), strength: s, ground, seed });
     } else if (h.kind === 'impale') burst = planImpale({ sec, at: h.at, dir, strength: s, ground, seed }).burst;
     else burst = planHitBurst({ kind, at: h.at, sec, strength: s, dir, normal, ground, seed, ...(kind === 'impact' ? { invert: false, cracks: false, flash: IMPACT_FLASH, light: { scale: IMPACT_LIGHT } } : {}), ...h.look });
-    fx = { burst, shocks: burst.shocks, impacts: burst.impacts, deflected };
+    const shockK = h.look?.shock;
+    const shocks = shockK === undefined ? burst.shocks : burst.shocks.map((x) => ({ ...x, strength: (x.strength ?? 1) * shockK, chroma: (x.chroma ?? 0.12) * shockK, blur: (x.blur ?? 0) * shockK, rim: (x.rim ?? 0) * shockK }));
+    fx = { burst, shocks, impacts: burst.impacts, deflected };
   } else if (h.kind === 'explosion') {
     // look.size 给了：火、烟、火星、扭曲、震屏按它，炸坑照强度算的那么大（碎哪几格、振动、尖啸链照旧）
     const auto = clamp(1.4 * s, 2, 6);

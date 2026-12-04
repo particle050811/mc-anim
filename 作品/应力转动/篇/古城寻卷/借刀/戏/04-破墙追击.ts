@@ -221,7 +221,9 @@ export const beat: Beat = {
   stops: holds.map((h) => ({ t: A(h.t), hold: h.hold })),
   hits: [
     ...chaseHits.filter((h) => h.t >= A3END).map(({ hold: _h, ...h }) => ({ ...h, t: A(h.t) })),
-    ...mortarPaths.map((p) => pathBlast(p)!).map((b) => ({ t: b.sec, at: b.at, kind: 'explosion' as const, strength: 0.8, dir: [0, 0, 1] as V3 })),
+    // 火箭跳借的脚边小炮：照 6-风矢借道 那几炮压（强度 0.8 → 0.3、灯三成、火和火星按威力 0.5、碎渣不拖亮线，炸坑照旧 1.4 格、尖啸链不动）。
+    //   原来照默认，火箭跳那两炮（全片 1757、1809～1815）把整帧均亮度从 62 拉到 96、火星盖住刘心忠，接着硬切到 38 的高台，读成闪了一下（第三版三看乙 Z4）
+    ...mortarPaths.map((p) => pathBlast(p)!).map((b) => ({ t: b.sec, at: b.at, kind: 'explosion' as const, strength: 0.3, dir: [0, 0, 1] as V3, look: { light: { scale: 0.3 }, size: 0.5, trails: 0 } })),
     // 接：人物动作：飞踢起跳那一蹬
     { t: A(hpTimes.takeoff), at: handoffB1.huangPanTakeoff.at, kind: 'land', strength: 1.0, dir: [0, 0, -1] },
     // 踢的是女墙不是人：不出暗红碎块

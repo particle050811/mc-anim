@@ -30,7 +30,7 @@ const capsulePath = (b: Extract<(typeof allBreaks)[number], { kind: 'capsule' }>
 
 const toEvent = (b: (typeof allBreaks)[number]): BreakEvent => {
   const sec = b.story;
-  const look = { ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}), ...(b.chips !== undefined ? { chips: b.chips } : {}), ...(b.shatter !== undefined ? { shatter: b.shatter } : {}), ...(b.particles !== undefined ? { maxParticles: b.particles } : {}), ...(b.jitter !== undefined ? { jitter: b.jitter } : {}), ...b.fling };
+  const look = { ...(b.maxDebris !== undefined ? { maxDebris: b.maxDebris } : {}), ...(b.chips !== undefined ? { chips: b.chips } : {}), ...(b.shatter !== undefined ? { shatter: b.shatter } : {}), ...(b.particles !== undefined ? { maxParticles: b.particles } : {}), ...(b.jitter !== undefined ? { jitter: b.jitter } : {}), ...(b.dust !== undefined ? { dust: b.dust } : {}), ...b.fling };
   switch (b.kind) {
     case 'sphere':
       return { kind: 'sphere', sec, center: b.center, radius: b.radius, seed: b.seed, ...look };
@@ -61,15 +61,24 @@ export const storyBreakPlan = planBreaks(world, events);
 // 炸点取那一刻的爆炸（打击.ts），没有就取这几格的中心；半径够到最远那格，世界里只有这几格实心，碎不到别的。拆的那一刻 PlacedWool 不画了，这份计划从同一刻接着画（方块崩碎：碎的格从事件开头起由它补画到碎）
 const WOOL = 'minecraft:white_wool';
 const woolDust: Rgb = [0.86, 0.86, 0.84];
+// 羊毛碎块撞、落在真地形上（那一刻上面那份计划已碎的格当空气）：羊毛的格只有那几格加一圈空气，不给的话碎块穿过那圈空气陷进地面一格、在格边上撞空气墙弹回来（转组 12-04 查的）
+const terrain = world.grid;
+const terrainSolid = (gx: number, gy: number, gz: number, sec: number) => {
+  const idx = terrain.indexOf(gx, gy, gz);
+  if (idx < 0) return true;
+  if (terrain.paletteSolid[terrain.cells[idx]!] !== 1) return false;
+  const broke = storyBreakPlan.breakSecOf.get(idx);
+  return broke === undefined || broke > sec;
+};
 export const woolBreakPlans = [...new Set(allWoolGone.map((g) => g.story))].map((story, i) => {
   const group = allWoolGone.filter((g) => g.story === story);
   const cells = group.map((g) => g.cell);
   const centers = cells.map(cellCenter);
   const mid = centers.reduce<V3>((s, c) => [s[0] + c[0] / centers.length, s[1] + c[1] / centers.length, s[2] + c[2] / centers.length], [0, 0, 0]);
   // 碎法：这几格里给了 look 的那一格（戏里同一刻的几格写同一份）。给了 from 就从那一点往外崩，几格同一刻碎（离 from 远的格不晚几帧碎：PlacedWool 在拆的那一刻就不画了，晚碎的格中间那几帧空着）
-  const { from, ...speeds } = group.find((g) => g.look)?.look ?? {};
+  const { from, particles, ...speeds } = group.find((g) => g.look)?.look ?? {};
   const center = from ?? allHitFx.find((f) => f.explosion && Math.abs(f.hit.story - story) < 1e-3)?.hit.at ?? mid;
   const radius = Math.max(...centers.map((c) => Math.hypot(...sub3(c, center)))) + 0.9;
-  const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin };
-  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust, ...(from ? { spreadSpeed: 1e6 } : {}), ...speeds }]);
+  const woolWorld: BreakWorld = { grid: blockGridOf(cells.map((at) => ({ at, state: WOOL }))), origin: actionAreaOrigin, collide: terrainSolid };
+  return planBreaks(woolWorld, [{ kind: 'sphere', sec: story, center, radius, seed: 5200 + i, dustColor: woolDust, ...(from ? { spreadSpeed: 1e6 } : {}), ...(particles !== undefined ? { maxParticles: particles } : {}), ...speeds }]);
 });

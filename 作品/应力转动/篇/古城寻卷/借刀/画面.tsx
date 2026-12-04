@@ -99,7 +99,7 @@ export const camAt = (t: number): Cam => {
 };
 
 // 重锤的锤头在握持点坐标里沿 +Z（顺着手臂指回肩膀），要用 bladeInHand 转成顺着前臂往外伸（重锤.tsx 文件头的约定）
-const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['pose'], maceAngle?: number, left = false) => {
+const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['pose'], maceAngle?: number, left = false, scale = 1) => {
   if (item === 'mace')
     return (
       <group quaternion={bladeInHand(pose, maceAngle ?? maceAngleOf(pose))}>
@@ -111,7 +111,9 @@ const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['po
   if (item === 'tome')
     return (
       <HeldItem t={DISPLAY.generated.thirdperson_righthand} left={left}>
-        <GlintItem layers={[{ tex: png(ancientTomePng) }]} sec={sec} />
+        <group scale={scale}>
+          <GlintItem layers={[{ tex: png(ancientTomePng) }]} sec={sec} />
+        </group>
       </HeldItem>
     );
   return undefined;
@@ -122,7 +124,7 @@ const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
 const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
 
 const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
-  <LiYingWithBlade mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} saya={st.saya} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true)} />
+  <LiYingWithBlade mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} saya={st.saya} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true, st.handLScale)} />
 );
 // 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
@@ -408,6 +410,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         particleNearFade={PARTICLE_NEAR_FADE}
         // 碎块乘原版面明暗（复看丙 12-03：羊毛整块乘了，炸开、撞碎的碎块还是平白方片）
         debrisFaceShade
+        debrisScreenCap={shotAt(beat, a).debrisCap ?? 0}
         chestOpening={chests.current && { chestId: chests.current.chestId, 开: chests.current.open, closeSec: chests.current.close, sec: t }}
       >
         {dark && <DarknessEffect sec={dark.sec} durationSec={dark.durationSec} overlay={false} minFogDist={48} fogColor={FOG_4X.color} normalFogNear={FOG_4X.near} normalFogFar={FOG_4X.far} />}
