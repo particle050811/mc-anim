@@ -44,7 +44,7 @@ import sound38 from "asset:音效/cataclysm.monstrosityland";
 import sound39 from "asset:音效/cataclysm.remnant_stomp";
 import sound40 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound41 from "asset:音效/efn.whoosh_heavy_1";
-import sound42 from "asset:音效/efn.whoosh_heavy_4";
+import sound42 from "asset:音效/efn.whoosh_heavy_2";
 import sound43 from "asset:音效/efn.whoosh_light_1";
 import sound44 from "asset:音效/efn.whoosh_light_3";
 import sound45 from "asset:音效/entity.creeper.hurt.1";
@@ -68,7 +68,8 @@ import sound62 from "asset:音效/entity.warden.tendril_clicks.2";
 import sound63 from "asset:音效/entity.warden.tendril_clicks.4";
 import sound64 from "asset:音效/epicfight.sfx.slam_light";
 import sound65 from "asset:音效/epicfight.skill.rocket_jump";
-import sound66 from "asset:音效/item.elytra.flying";
+import sound66 from "asset:音效/item.armor.equip_generic.6";
+import sound67 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -114,7 +115,7 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_stomp": sound39,
     "音效/cataclysm.remnant_tail_slam_3": sound40,
     "音效/efn.whoosh_heavy_1": sound41,
-    "音效/efn.whoosh_heavy_4": sound42,
+    "音效/efn.whoosh_heavy_2": sound42,
     "音效/efn.whoosh_light_1": sound43,
     "音效/efn.whoosh_light_3": sound44,
     "音效/entity.creeper.hurt.1": sound45,
@@ -138,7 +139,8 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.tendril_clicks.4": sound63,
     "音效/epicfight.sfx.slam_light": sound64,
     "音效/epicfight.skill.rocket_jump": sound65,
-    "音效/item.elytra.flying": sound66,
+    "音效/item.armor.equip_generic.6": sound66,
+    "音效/item.elytra.flying": sound67,
   },
   表: soundTable,
 };

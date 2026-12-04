@@ -85,7 +85,7 @@ const CHASE_A = wGoA - 0.1;
 const stops: HitStop[] = [{ t: blastA, hold: f(4) }];
 if (Math.abs(SEC - stops.reduce((s, x) => s + x.hold, 0) - (wRoarA + ROAR_END)) > 1 / 120) throw new Error('7-撤：段尾没落在 wRoarA + ROAR_END（改了顿帧就改 SEC 的算法）');
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
-export const times = { sniffA, goA, roarA, cutA, blastA, endA };
+export const times = { sniffA, grabA, goA, roarA, cutA, blastA, endA };
 
 // ---------- 一把拽上黄叛：刘心忠往西三步凑到他身后（东北半格），左手揪住他左肩往东一带（看片丁：原来两人隔 3 米，手没碰到）。
 //   站在他东北、不站正东：「走」那一镜从东南边拍，站正东会把他整个挡住 ----------

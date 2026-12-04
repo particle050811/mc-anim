@@ -436,6 +436,12 @@ const soundTable: SoundTable = {
       "loudness": -23.3,
       "sha": "95a84facdccc"
     },
+    "音效/efn.whoosh_heavy_2": {
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "loudness": -23.8,
+      "sha": "1207a2cc64fa"
+    },
     "音效/efn.whoosh_heavy_4": {
       "duration": 1.3,
       "peakDb": -9.3,
@@ -861,6 +867,12 @@ const soundTable: SoundTable = {
       "peakDb": -10.2,
       "loudness": -70,
       "sha": "90485f3c3a5d"
+    },
+    "音效/item.armor.equip_generic.6": {
+      "duration": 0.297333,
+      "peakDb": -8.2,
+      "loudness": -70,
+      "sha": "ccd4edd1a756"
     },
     "音效/item.book.page_turn.1": {
       "duration": 0.729161,
