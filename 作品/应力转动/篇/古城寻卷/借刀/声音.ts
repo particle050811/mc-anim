@@ -20,6 +20,7 @@ import { allSwordArtEvents } from './剑技.ts';
 import { times as woolTimes } from './戏/11-羊毛罩.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
 import { times as retreatTimes } from './戏/14-撤.ts';
+import { allBoomFx } from './音爆.ts';
 import { shaftPebbles } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
@@ -48,6 +49,8 @@ const PEAK_CEILING_DB: Record<Cue['tier'], number> = { 重: -4, 中: -8, 脚步:
 // 台词还是 −18 LUFS，成片最后统一拉到 −16 LUFS，等于台词比打斗声相对响 3 dB
 const SFX_TRIM_DB = -3;
 const AUDIBLE = 48;
+/** 原版关箱声开头 0.12 秒没声、0.4 秒才「咔哒」合上（chest.close 三个变体量过） */
+const CHEST_CLUNK = 0.4;
 
 // ---------- 变体：同一刻同一种声挑同一个 ----------
 /** n 个变体里按时刻挑一个（1 起） */
@@ -197,9 +200,11 @@ const eventCues = (): Cue[] => [
   ...woolBursts(),
   ...allChests.flatMap((c): Cue[] => {
     const at = cellMid(chestCell[c.chestId]);
+    // 合上那一下已经切到听不见的机位就不放（7-羊毛罩 合盖挪到段尾前 3 帧，咔哒落在 7-交手 墙头那一镜，离箱子 88 格）
+    const heard = c.close !== undefined && dist(camPosAt(c.close + CHEST_CLUNK), at) <= AUDIBLE;
     return [
       { story: c.open, asset: '音效/block.chest.open', lufs: -19, at, label: '开箱', tier: '中' },
-      ...(c.close !== undefined ? [{ story: c.close, asset: variant('音效/block.chest.close', 3, c.close), lufs: -20, at, label: '关箱', tier: '中' as const }] : []),
+      ...(heard ? [{ story: c.close!, asset: variant('音效/block.chest.close', 3, c.close!), lufs: -20, at, label: '关箱', tier: '中' as const }] : []),
     ];
   }),
   // 传送石：开始按住放 portal.trigger（原版音高 2）、传走那一刻 portal.travel
@@ -699,7 +704,9 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
       }
       return;
     }
-    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec: 0.14, wall: true, gainDb: SFX_TRIM_DB }));
+    // 打到那一声对着画面上打到的那一刻（音爆计划的 hitSec）：原来写死出手后 0.14 秒，7-碎盾 实际 0.157（早 18 毫秒）、7-假死 0.064（晚 76 毫秒，差 4 帧多）
+    const hitDelaySec = round3(allBoomFx[i]!.plan.hitSec - b.fireStory);
+    if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec, wall: true, gainDb: SFX_TRIM_DB }));
   });
   allCues().forEach((c, i) => {
     const p = place(scene, c.story);
