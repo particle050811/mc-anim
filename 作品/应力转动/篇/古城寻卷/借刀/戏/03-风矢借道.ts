@@ -220,7 +220,7 @@ const arrowsAt = (t: number): ArrowState[] => {
 };
 // 刘心忠火箭跳的炮：杖尖往脚边一发（追逐.ts 的 liuMortarPaths），起跳那一刻落地炸
 const mortarPaths = liuMortarPaths(0, 0, A3END);
-// 箭扎进垂岩以后，岩底爆山级大洞往下落密集细灰与成片碎石雨（剧本「破顶后落灰」）
+// 箭扎进垂岩以后，岩底贯墙级大洞往下落密集细灰与成片碎石雨（剧本「破顶后落灰」）
 const roofDust = (() => {
   // storyAt 认的是画面秒：扎进垂岩以前有磕那一下的停顿
   const s0 = storyAt(key, ceilingT + PARRY_HOLD);
@@ -281,11 +281,11 @@ const shot = {
   // 「跳广场」落地后 0.1 秒（他起跑那一刻）就切，「冲」从他已经跑起来拍：落地以后 0.5 秒里刘心忠头一炮炸在画下沿、金色放射线扫满画、
   //   镜头往西摇只剩翻滚碎块（第三版二轮复看甲 严重 2）
   dive: [5.05, hpTimes.runStart],
-  // 「冲」跟到他穿过广场南边柱廊的豁口（6.98）：撞墙那一镜的机位在柱廊南边，他还在柱廊北边时被柱子挡着
-  run: [hpTimes.runStart, 6.98],
+  // 「冲」跟到他以 91.0 m/s 爆发冲穿广场南边柱廊的豁口（7.04）：撞墙那一镜的机位在柱廊南边，他还在柱廊北边时被柱子挡着
+  run: [hpTimes.runStart, 7.04],
   // 撞墙另给一镜：原来「冲」一直跟到墙根，机位停在墙根台阶前，他转向墙那几帧擦着镜头过、半屏糊块（看片甲 轻 441–444）；
   //   撞上、停 3 帧、扎进墙里都在这一镜，切在墙西面快炸开那一刻
-  crash: [6.98, 7.36],
+  crash: [7.04, 7.36],
   // 墙内 + 第二声一镜拍到段尾（0.64 秒）：墙西面炸开、他迎着镜头冲出来从镜头底下穿过去，墙脚的尖啸体同时叫起来、环一圈圈往上冒。
   //   原来墙内 0.2 秒、第二声 0.28 秒分两镜，都太短读不出（复看甲 中 2）；段长不动，两样都要 0.35 秒以上只能并成一镜
   wall: [7.36, 99],
@@ -348,7 +348,7 @@ export const beat: Beat = {
       const k = smootherstep01(win(t, shot.parry[0], shot.parry[1]));
       return { pos: add3(add3(liFeet, scale3(dH, lerp(2.3, 2.1, k))), add3(scale3(liLeft, 2.0), [0, 0, 1.35])), tgt: lerpV(add3(liFeet, [0, 0, 1.2]), contact, 0.4) as V3, lens: 22 };
     } },
-    // 破顶：垂岩底下东南边 4.6 米的半空，爆山级贯穿破顶与碎石雨；debrisCap 0.22 防大碎石贴镜头爆闪
+    // 破顶：垂岩底下东南边 4.6 米的半空，贯墙级贯穿破顶与碎石雨；debrisCap 0.22 防大碎石贴镜头爆闪
     { name: '破顶', t0: shot.roof[0], t1: shot.roof[1], debrisCap: 0.22, cam: whipShot(shot.roof[0], Math.max(ceilingT + 0.14, shot.roof[1]), G4(-1092.4, -32.2, 199.2), G4(-1093.0, -33.6, 196.0), G4(-1095.2, -31.6, 195.7), 20) },
     // 甩刀：正前微偏右 25° 黄金中近景慢推（照 6-第四声 3.5x 望远验收机位，东墙外空旷无遮挡），无遮挡看清「血振 → 找鞘口 → 沿鞘弧推入 → 合锷咔 → 回腰」，
     // 随后平滑跟摇看他向东潇洒跃下东墙迎敌
@@ -372,15 +372,15 @@ export const beat: Beat = {
       return { pos: G4(-710.0, -43.0, 209.6), tgt, lens: 18 };
     }, { posSigmaSec: 0, dirSigmaSec: 0.16 }) },
     // 冲：贴着他南边侧跟（广场只有 z 210～215 六格宽），机位在他东南（身后）0.6、南 2.8 米（不过广场南沿 z 215.6）、高 1.2，看他胸口往前
-    //   刘心忠那边三成半：他在画右、刘心忠在北半边一弧一弧超高速火箭跳领着他跑。debrisCap 0.22（同 MOUNTAIN_DEBRIS_SCREEN_CAP）防爆山连体巨石贴镜头爆闪
+    //   刘心忠那边两成半：他在画右、刘心忠在北半边以 103～115 m/s 超高速火箭跳领着他跑。debrisCap 0.22（同 MOUNTAIN_DEBRIS_SCREEN_CAP）防爆墙连体巨石贴镜头爆闪
     { name: '冲', t0: shot.run[0], t1: shot.run[1], debrisCap: 0.22, cam: smoothShot(shot.run[0], shot.run[1], (t) => {
       const p = hpAt(t);
       const pos: V3 = [softMax(p[0] + 0.6, G4(-731, 0, 0)[0], 1.2), softMax(G4(0, 0, 215.1)[1], p[1] - 2.6, 0.35), p[2] + 1.2];
-      return { pos, tgt: lerpV(chestOf(p, 1.0), chestOf(liuAt(t).pose.loc as V3, 1.0), 0.26) as V3, lens: 22 };
-    }, { posSigmaSec: 0.12, posZSigmaSec: 0.22, dirSigmaSec: 0.15 }) },
-    // 撞墙：墙根东南边 6 米贴地、侧着看，他从画右冲进来一肩爆山级撞穿西墙（停 3 帧、宽 6.2 格锯齿巨洞）；debrisCap 0.22 防贴镜头巨石闪白
+      return { pos, tgt: lerpV(chestOf(p, 1.0), chestOf(liuAt(t).pose.loc as V3, 1.0), 0.24) as V3, lens: 22 };
+    }, { posSigmaSec: 0.1, posZSigmaSec: 0.22, dirSigmaSec: 0.12 }) },
+    // 撞墙：墙根东南边 6 米贴地、侧着看，他以 91.0 m/s 爆发从画右冲进来一肩贯墙级撞穿西墙（停 3 帧、宽 6.2 格锯齿巨洞）；debrisCap 0.22 防贴镜头巨石闪白
     { name: '撞墙', t0: shot.crash[0], t1: shot.crash[1], debrisCap: 0.22, cam: whipShot(shot.crash[0], shot.crash[1], G4(-737.6, -49.2, 220.4), lerpV(chestOf(hpAt(shot.crash[0]), 1.0), G4(-742.9, -49.0, 221.9), 0.25) as V3, G4(-742.9, -49.0, 221.9), 20) },
-    // 墙内：沟西边台子上空、他冲出来的那条线上往下看墙脚，墙西面爆山贯穿大洞、成片砖墙喷涌，墙脚第二声尖啸体硬保护完好无损并冒出 3.6x 声波环；debrisCap 0.22 防砖块贴镜头
+    // 墙内：沟西边台子上空、他冲出来的那条线上往下看墙脚，墙西面贯墙级贯穿大洞、成片砖墙喷涌，墙脚第二声尖啸体硬保护完好无损并冒出 3.6x 声波环；debrisCap 0.22 防砖块贴镜头
     { name: '墙内', t0: shot.wall[0], t1: shot.wall[1], debrisCap: 0.22, cam: dollyShot(7.77, 7.97, { pos: G4(-753.5, -46.6, 224.0), tgt: G4(-746.4, -49.6, 222.6), lens: 22 }, { pos: G4(-753.5, -46.6, 224.0), tgt: G4(-746.5, -49.9, 222.5), lens: 40 }) },
   ],
   stops: [{ t: hitT, hold: PARRY_HOLD }, { t: wallHit.t, hold: WALL_HOLD }],
@@ -394,11 +394,11 @@ export const beat: Beat = {
     { t: ceilingT, at: ceilingHit, kind: 'wall', strength: 1.8, dir: deflectDir },
     { t: hpTimes.jump, at: beamFeet, kind: 'land', strength: 0.8, dir: [0, 0, -1] },
     ...chaseHits.filter((h) => h.t < A3END).map(({ hold: _h, ...h }) => h),
-    // 刘心忠广场超高速火箭跳爆山迫击炮（3 层炽金定向推冲环 + 广场北墙脚爆山飞石 + 控光 0.40～0.44 严防洗白爆闪）
+    // 刘心忠广场超高速火箭跳爆坑级迫击炮（3 层炽金定向推冲环 + 广场北墙脚爆墙飞石 + 近景控光严防洗白爆闪）
     ...liuRocketHits(0, 0, A3END),
   ],
   breaks: [
-    // 风矢挑飞连穿垂岩爆山级巨洞与成片碎石雨（离屋里感测体 16 格，原版听不见）
+    // 风矢挑飞连穿垂岩贯墙级巨洞与成片碎石雨（离屋里感测体 16 格，原版听不见）
     {
       t: ceilingT,
       kind: 'capsule',
@@ -419,7 +419,7 @@ export const beat: Beat = {
     ...chaseBreaks.filter((b) => b.t < A3END),
     ...stepBreaks,
   ],
-  // 超高速观感：黄叛广场冲刺破风锥/3D流线 + 刘心忠每一记 50+ m/s 炽金火箭跳破风锥/流线/缎带
+  // 超高速观感：黄叛广场 91.0 m/s 撞墙前冲破风锥/3D流线 + 刘心忠 103～115.4 m/s 炽金火箭跳破风锥/流线/缎带
   speedDashes: [
     {
       t0: hpTimes.runStart,
@@ -427,11 +427,11 @@ export const beat: Beat = {
       posAt: (t) => chestOf(hpTrack.at(t), 1.0),
       style: 'knockback',
       minSpeed: 18,
-      fullSpeed: 36,
-      cone: { radius: 1.3, length: 4.2, lead: 0.8, rings: 3, opacity: 0.78 },
-      streaks: { count: 32, radiusRange: [1.0, 3.4], length: 1.05, width: 0.02, alpha: 0.82 },
-      ribbon: { lengthSec: 0.13, width: 0.36, opacity: 0.78 },
-      intensity: 0.9,
+      fullSpeed: 85,
+      cone: { radius: 1.32, length: 4.4, lead: 0.85, rings: 3, opacity: 0.82 },
+      streaks: { count: 34, radiusRange: [1.0, 3.4], length: 1.15, width: 0.02, alpha: 0.84 },
+      ribbon: { lengthSec: 0.13, width: 0.36, opacity: 0.8 },
+      intensity: 0.92,
       seed: 361,
     },
     ...liuTimes.hops
@@ -442,7 +442,7 @@ export const beat: Beat = {
         posAt: (t: number) => chestOf(liuTrack.at(t), 1.0),
         style: 'rocket' as const,
         minSpeed: 16,
-        fullSpeed: 50,
+        fullSpeed: 95,
         cone: { radius: 1.55, length: 5.0, lead: 0.85, rings: 3, opacity: 0.8 },
         streaks: { count: 32, radiusRange: [1.0, 3.8] as const, length: 1.1, width: 0.02, alpha: 0.72 },
         ribbon: { lengthSec: 0.14, width: 0.38, opacity: 0.8 },

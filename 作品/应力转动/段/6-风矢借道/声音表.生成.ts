@@ -64,12 +64,6 @@ const soundTable: SoundTable = {
       "loudness": -30,
       "sha": "e0423562e399"
     },
-    "音效/block.deepslate.fall.5": {
-      "duration": 0.7,
-      "peakDb": -14.5,
-      "loudness": -37.2,
-      "sha": "7f65476a592e"
-    },
     "音效/block.deepslate.fall.6": {
       "duration": 0.784458,
       "peakDb": -4.5,
