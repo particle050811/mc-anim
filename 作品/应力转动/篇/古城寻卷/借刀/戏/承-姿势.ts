@@ -98,13 +98,14 @@ export const boundJoints = (u: number, side: 1 | -1, lean = -24): Joints => {
 
 const D2R = Math.PI / 180;
 
-/** 一刀的斩击弧：刀尖在出手、中间、收刀三刻的位置定一道（同 核对/剑技/画面.tsx 的 builtOf：半径 × 1.3、至少 1.4 格，弧头扫的时间 = 出手到收刀） */
-export const strikeArc = (at: (t: number) => { pose: FigurePose; blade: { angle: number; side: number } }, from: number, to: number, o: { intensity: number; seed: number }): SlashArc => {
+/** 一刀的斩击弧：刀尖在出手、中间、收刀三刻的位置定一道（同 核对/剑技/画面.tsx 的 builtOf：半径 × 1.3、至少 1.4 格，弧头扫的时间 = 出手到收刀）；
+ *  lifeSec 起扫到淡完（故事秒，同 斩击弧状态.ts 的 lifeSec，不给照它默认 0.32）：赶在切镜前淡完的给 */
+export const strikeArc = (at: (t: number) => { pose: FigurePose; blade: { angle: number; side: number } }, from: number, to: number, o: { intensity: number; seed: number; lifeSec?: number }): SlashArc => {
   const tip = (t: number) => {
     const st = at(t);
     return bladePoints(st.pose, st.blade).tip;
   };
-  return arcFromPoints(from, tip(from), tip((from + to) / 2), tip(to), { radiusScale: 1.3, minRadius: 1.4, sweepSec: to - from, intensity: o.intensity, seed: o.seed });
+  return arcFromPoints(from, tip(from), tip((from + to) / 2), tip(to), { radiusScale: 1.3, minRadius: 1.4, sweepSec: to - from, intensity: o.intensity, seed: o.seed, ...(o.lifeSec !== undefined ? { lifeSec: o.lifeSec } : {}) });
 };
 
 /** 姿势库的斩、磕（slashHorizontal、slashRising、slashDown、parryDown…）刀扫过去的那几帧：第 2 个键起手扫、第 3 个键扫完 */

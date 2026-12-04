@@ -521,7 +521,8 @@ const contactBack = hpChest(STRIKE);
 const hits: HitEvent[] = [
   // 踢地、鞘击不出暗红碎块（复看乙 M6：喷出来像血肉）
   { t: KICK, at: I, kind: 'kick', strength: 2.0, dir: [0, 0, -1], look: { debris: false } }, // 接：打击反馈：一脚踢进地里（坑、裂纹、碎块）
-  { t: STRIKE, at: contactBack, kind: 'kick', strength: 2.2, dir: [-1, 0, 0.2], look: { debris: false } }, // 接：打击反馈：连鞘抽在背上（闪光、火花、扭曲）
+  // 接：打击反馈：连鞘抽在背上（闪光、火花、扭曲）；闪光 0.6（三看乙 Y6：白球盖住他的背三四帧）
+  { t: STRIKE, at: contactBack, kind: 'kick', strength: 2.2, dir: [-1, 0, 0.2], look: { debris: false, flash: 0.6 } },
   { t: FLY_END, at: up(H1, -0.5), kind: 'land', strength: 1.2, dir: [0, 0, -1] },
   { t: CRASH, at: g(-908.6, -50.3, 219.5), kind: 'wall', strength: 2.0, dir: [-1, 0, 0] },
   { t: BEAM, at: g(-908.6, -46.0, 219.5), kind: 'land', strength: 0.9, dir: [0, 0, -1] },
@@ -534,7 +535,8 @@ const hits: HitEvent[] = [
   { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.4 },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
   ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.3 })),
-  { t: ROCKET, at: LIU_BLAST, kind: 'explosion', strength: 1.2 }, // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）；在半空，坑里没有方块
+  // 接：投射物：刘心忠往自己脚下砸一发（火箭跳）；在半空，坑里没有方块。这时镜头在「第三声」，他在画外，灯压到三成（三看乙 Z5：炮光照进来把右墙、羊毛洗成暖白，抢了尖啸）
+  { t: ROCKET, at: LIU_BLAST, kind: 'explosion', strength: 1.2, look: { light: { scale: 0.3 } } },
 ];
 // 环境交互：刘心忠在墙顶上挪步、跑，每一步一声深板岩砖脚步、一噗尘。他踩的都是羊毛，黄叛在半空、在铲地，不记
 const env: EnvDef[] = liuPts.flatMap(([t0, t1, p], i): EnvDef[] => {
@@ -570,8 +572,8 @@ const hpSlidePath: KnockbackPath = {
 const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const breaks: BreakDef[] = [
   // 近景里烟团一出来就盖住两个人；seed 挑的是两块整块贴地飞、不撞人、闪和鞘击两镜里都不挡在人前面的那一组（他从坑里蹿起来、李樱绕背）。
-  // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑
-  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 625, maxDebris: 3 },
+  // 碎块的随机数带着全场碎格的序号：前几段碎的格数一变这一组就换了，要重挑（三看乙 Y6：625 那组有一块 0.4 格的从鞘击镜头前上方飞过，重挑 638）
+  { t: KICK, kind: 'sphere', center: up(I, -1.3), radius: 1.0, seed: 638, maxDebris: 3 },
   // 仰面铲出去的沟：贴着地皮一格深；边缘只抖 0.15 格（复看乙 L7：照胶囊默认抖 0.5 格，沟中间也漏格，一截一截的）。
   //   x −892、−891 两格不挖，沟分成两截（同一条线、同一个种子，各格几时挖照原来一整条的推进）：6-迫击炮 黄叛冲回来就站在这两格上抡弓、回旋踢，
   //   挖了脚底悬空一格（anim verify collide）；挪他到沟北边，「踢」那一镜他正好躲在李樱身后
@@ -654,18 +656,25 @@ if (Math.abs(endA - SEC_A) > 1e-9) throw new Error('6-拆恼鬼：SEC_A 和停�
 // 铲出去那一路的跟拍：贴着他南边 3 米同速走，快到墙时机位刹住（软刹，不一下停）
 const SLIDE_CAM_STOP = g(-904.6, -50, 222)[0];
 const slideCamX = (x: number) => SLIDE_CAM_STOP + 0.9 * Math.log1p(Math.exp((x - SLIDE_CAM_STOP) / 0.9));
+/** 跟拍：机位在他身后 0.9 格（x）、场景 y（南北）camY、高 camZ；看他的髋 */
+const slideCam = (a: number, camY: number, camZ: number, lens: number) => {
+  const p = hpHip(Math.min(a, BEAM));
+  const lag = hpHip(Math.max(STRIKE, Math.min(a, CRASH) - 0.02));
+  const beamLook = bump(a, CRASH, 2.32) * 1.2;
+  return { pos: [slideCamX(lag[0] + 0.9), camY, camZ] as V3, tgt: [p[0] - 0.5, p[1], p[2] + 0.1 + beamLook] as V3, lens };
+};
+const SLIDE_CUT = 1.35, SLIDE_BACK = 1.6;
 const shots: ShotDef[] = [
   // 闪：他东南边低机位，黄叛从右上扑进来，他一侧身，一脚踢进他刚站的地方
   { name: '闪', t0: -1, t1: 0.74, cam: dollyShot(0, 0.74, { pos: g(-870.6, -48.6, 223.2), tgt: g(-874.3, -49.1, 219.4), lens: 18 }, { pos: g(-870.8, -48.5, 223.4), tgt: g(-874.5, -49.4, 219.2), lens: 18 }) },
   // 鞘击：南边，两个人都在画里：他从右边黄叛背后抽下去（停 5 帧），黄叛往左飞出画
   { name: '鞘击', t0: 0.74, t1: 1.2, cam: dollyShot(0.74, 1.2, { pos: g(-871.4, -48.4, 224.0), tgt: lerpV(contactBack, up(D2, 1.1), 0.5) as V3, lens: 20 }, { pos: g(-871.7, -48.45, 224.1), tgt: lerpV(contactBack, up(D2, 1.1), 0.4) as V3, lens: 20 }) },
-  // 飞出去：南边 3.5 米贴着跟拍，他翻着飞出去、仰面铲着地皮往西滑，撞进矮墙、横梁塌下来盖住（机位在墙前刹住）
-  { name: '飞出去', t0: 1.2, t1: 2.3, cam: (a) => {
-    const p = hpHip(Math.min(a, BEAM));
-    const lag = hpHip(Math.max(STRIKE, Math.min(a, CRASH) - 0.02));
-    const beamLook = bump(a, CRASH, 2.32) * 1.2;
-    return { pos: [slideCamX(lag[0] + 0.9), 240 - 223.0, -49.4 + 50] as V3, tgt: [p[0] - 0.5, p[1], p[2] + 0.1 + beamLook] as V3, lens: 18 };
-  } },
+  // 飞出去：南边 3.5 米贴着跟拍，他翻着飞出去、仰面铲着地皮往西滑，撞进矮墙、横梁塌下来盖住（机位在墙前刹住）。
+  //   跟拍机位要从 [−893, −51..−50, 221] 那截两格高的矮墙南边擦过去（墙占画面六成、黄叛被挡三帧，三看乙 Z6）：他落地铲起来那一刻（SLIDE_CUT）
+  //   切近一档，同一侧贴着他南边 1.1 米跟，矮墙从画左边沿擦过去；过了墙再切回原来那条跟拍拍撞墙（近机位撞墙那一下碎块糊满画面）。抬高、南移都试过：墙还是夹在机位和他中间
+  { name: '飞出去', t0: 1.2, t1: SLIDE_CUT, cam: (a) => slideCam(a, 240 - 223.0, -49.4 + 50, 18) },
+  { name: '铲', t0: SLIDE_CUT, t1: SLIDE_BACK, cam: (a) => slideCam(a, 240 - 220.5, -49.6 + 50, 16) },
+  { name: '撞墙', t0: SLIDE_BACK, t1: 2.3, cam: (a) => slideCam(a, 240 - 223.0, -49.4 + 50, 18) },
   // 召唤：场子里仰拍墙头，刘心忠杖一举，五只恼鬼带着光从墙头扑下来
   { name: '召唤', t0: 2.3, t1: 2.5, cam: dollyShot(2.3, 2.62, { pos: g(-859.4, -48.9, 219.4), tgt: g(-855.8, -43.9, 214.6), lens: 24 }, { pos: g(-859.6, -49.0, 219.6), tgt: g(-856.4, -44.5, 214.8), lens: 24 }) },
   // 扑：贴在第一只恼鬼身后两格（偏北、高半格）跟着它从墙头扑下来，他的脸越来越大；扑到他脸前那一刻机位停住，他往东南一弹让开，它扑空冲过去
@@ -690,7 +699,11 @@ const shots: ShotDef[] = [
   { name: '上墙', t0: 5.8, t1: 6.5, cam: dollyShot(5.8, 6.5, { pos: g(-882.4, -49.0, 220.6), tgt: g(-886.0, -47.4, 215.2), lens: 20 }, { pos: g(-882.8, -48.8, 220.8), tgt: g(-885.8, -45.6, 216.4), lens: 20 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上、站稳甩刀
   //   （复看乙 M1：原来落地就切去「第三声」，那一镜前 0.8 秒空等尖啸）
-  { name: '劈开', t0: 6.5, t1: 7.75, cam: dollyShot(6.5, 7.75, { pos: g(-882.4, -46.8, 224.6), tgt: lerpV(C, up(liPos(6.5), 1.0), 0.4) as V3, lens: 20 }, { pos: g(-882.2, -47.9, 225.2), tgt: lerpV(C, up(L2, 0.9), 0.8) as V3, lens: 20 }) },
+  //   看点跟着他往下落（原来往 L2 上方推，落下来那 0.3 秒他掉出画下沿只露头顶，三看乙 Y5）
+  { name: '劈开', t0: 6.5, t1: 7.75, cam: (a) => {
+    const k = smoothstep01(win(a, 6.5, 7.75));
+    return { pos: lerpV(g(-882.4, -46.8, 224.6), g(-882.2, -47.9, 225.2), k) as V3, tgt: lerpV(C, up(liPos(a), 0.8), 0.4 + 0.4 * k) as V3, lens: 20 };
+  } },
   // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，切进来时西边炸开那两半旁的感测体亮着，0.2 秒后尖啸体叫，
   //   一圈冲击环、声波环往上走；远处西边是他。
   //   慢慢推近尖啸体、不往上摇：尖啸体顶一直在画面下三分之一（看片乙 11：原来往上摇到天上那两团爆炸，尖啸体压到画底）
@@ -711,12 +724,13 @@ export const beat: Beat = {
   shots,
   stops,
   // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
-  // 第三声：尖啸体上一圈冲击环（亮边看得见、跑 5 格）：原版的环头 0.3 秒还小，一叫就要看得出（复看乙 M1）
-  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4, look: { ring: { radius: 5, rim: 0.3 } } }))],
+  // 第三声：尖啸体上一圈冲击环（亮边看得见、跑 5 格）：原版的环头 0.3 秒还小，一叫就要看得出（复看乙 M1；三看乙 Z5：亮边 0.3 还淡，提到 0.6）
+  hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: up(SHRIEKER_N, 0.3), kind: 'boom', strength: 1.4, look: { ring: { radius: 5, rim: 0.6 } } }))],
   breaks,
   knockbacks,
   pulses: vib.pulses,
-  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 2.5, ringRise: 1.2 })),
+  // 声波环放大 3.5 倍、发光 1.2（比第四声的 4 倍、1.8 弱一档；三看乙 Z5：2.5 倍到 6-迫击炮 开头还只有画宽一成半）
+  shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 3.5, ringRise: 1.2, ringGlow: 1.2 })),
   wool: woolPlaced,
   woolGone: woolGoneList,
   deaths: vexPlans.map((p, i) => ({ t: p.kill, at: up(vexAt(i, p.kill + 1).p, -0.4), width: 0.4, height: 0.8 })),

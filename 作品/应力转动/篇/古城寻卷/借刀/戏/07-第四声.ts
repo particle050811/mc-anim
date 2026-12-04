@@ -18,7 +18,7 @@ import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, bowAimAt, groundBlend, onWool, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
 import { boundJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import type { ArrowState, Beat, BlockPos, BowFanSpec, EnvDef, HitEvent, HitStop, HuangPanState, LiuState, LiYingState, ShieldState, ShotDef } from './类型.ts';
+import { actionTime, type ArrowState, type Beat, type BlockPos, type BowFanSpec, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
 
 const key = '6-第四声';
 const SEC = 7;
@@ -168,8 +168,10 @@ export const liYingAt = (a: number): LiYingState => {
     trail: [{ start: PARRY - 0.08, end: parryMove.end }, { start: CHIBURI - 0.02, end: CHIBURI + 0.12 }],
   };
 };
-// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）
-const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...strikeWindow(parryMove), { intensity: 1, seed: 71 }) }];
+// 拔刀剑剑技：居合磕箭那一刀的斩击弧（刀尖三点用 刀位.ts 的 bladePoints，承-姿势.ts 的 strikeArc）。
+//   切去「钉」那一刻正好淡完（三看乙 Y4：照默认 0.32 秒，「钉」头 3 帧画左还留一窄条蓝刀弧）：起扫在停顿前，停 6 帧、再走 KNOCK_TAIL 切镜
+const parryArcWin = strikeWindow(parryMove);
+const swordArts: SwordArt[] = [{ kind: 'arc', arc: strikeArc(liYingAt, ...parryArcWin, { intensity: 1, seed: 71, lifeSec: PARRY + PARRY_HOLD + KNOCK_TAIL - parryArcWin[0] }) }];
 
 // ---------- 黄叛 ----------
 const aimYaw = b6.windAim.yaw;
@@ -198,7 +200,9 @@ const hpTrack = poseTrack([
   { t: HP_JUMP + 0.08, pose: { ...liPoses.spread, armL: 40 }, ease: 'out' },
   { t: HP_LAND, pose: { ...poses.tense, pitch: -22, headPitch: 16, legR: 48, kneeR: 70, legL: -12, kneeL: 46, armL: 30 }, ease: 'in' },
   { t: 3.5, pose: { ...poses.tense, headPitch: -10, headYaw: 20 }, ease: 'out' },
-  { t: CRACK + 0.1, pose: { ...poses.tense, headPitch: -40 }, ease: 'inOut' },
+  // 地一裂脚下一晃：膝一软、两臂往外张开找平衡，再低头看裂口（三看乙 Z2：让地裂带着两人站不稳）
+  { t: CRACK + 0.05, pose: { ...poses.recoil, ground: 1, pitch: 16, headPitch: 8, armR: 46, armRRoll: -64, elbowR: 24, armL: 50, armLRoll: -66, elbowL: 26, legR: 28, kneeR: 48, legL: -14, kneeL: 40 }, ease: 'snap' },
+  { t: CRACK + 0.26, pose: { ...poses.tense, headPitch: -40 }, ease: 'inOut' },
   { t: STEP_BACK + 0.3, pose: { ...poses.recoil, ground: 1, pitch: 8, headPitch: -44, legR: 16, kneeR: 20, legL: -12, kneeL: 18 }, ease: 'out' },
   { t: QUAKE2 - 0.05, pose: { ...poses.tense, headPitch: -36, pitch: 2 }, ease: 'inOut' },
   { t: QUAKE2 + 0.08, pose: { ...poses.recoil, ground: 1, pitch: 14, headPitch: -24, armR: 150, armRRoll: -24, elbowR: 96, legR: 22, kneeR: 34, legL: -12, kneeL: 26 }, ease: 'snap' },
@@ -246,7 +250,9 @@ const liuTrack = poseTrack([
   { t: SHRIEK - 0.02, pose: { ...liuPoses.tense, headPitch: -30 }, ease: 'inOut' },
   { t: SHRIEK + 0.1, pose: { ...liuPoses.flinch, ground: 1, headPitch: 10 }, ease: 'snap' },
   { t: 3.0, pose: { ...liuPoses.tense, headYaw: -30 }, ease: 'inOut' },
-  { t: CRACK + 0.1, pose: { ...liuPoses.tense, headPitch: -40 }, ease: 'inOut' },
+  // 地一裂一晃，左手往外一张找平衡、杖往地上一拄，再低头看裂口
+  { t: CRACK + 0.05, pose: { ...liuPoses.flinch, ground: 1, pitch: 14, headPitch: -2, armL: 48, armLRoll: -62, elbowL: 24 }, ease: 'snap' },
+  { t: CRACK + 0.26, pose: { ...liuPoses.tense, headPitch: -40 }, ease: 'inOut' },
   // 往裂口探一步，弯腰低头看
   { t: STEP_BACK + 0.32, pose: { ...liuPoses.tense, pitch: -18, headPitch: -40 }, ease: 'out' },
   // 地又一震：一激灵，杖横到身前；身子往后一仰、往后一大步退开，杖还横着；段尾接 7-监守者钻出 头一帧（绷着、头往下 10°）
@@ -294,25 +300,35 @@ const liRight: V3 = (() => {
 const bladeRoot = add3(add3(aim, scale3(flat(inDir), -0.45)), scale3(liRight, 0.25));
 const bladeTip = add3(bladeRoot, scale3(norm3(add3(scale3(liRight, -0.7), [0, 0, 0.6])), 1.0));
 const QUAKE_LOOK = { flash: 0, sparkScale: 0, light: { scale: 0 } };
+const SHRIEKER_FOOT: V3 = [SHRIEKER_TOP[0], SHRIEKER_TOP[1], b6.standoff.liu[2]];
+// 叫的冲击环从尖啸体脚下起、晚 2 帧（三看乙 Z2：从顶上起读成一个透明玻璃泡，又和钉进去的青闪叠在一起），亮边加亮
+const SHRIEK_RING = SHRIEK + fr(2);
 const hits: HitEvent[] = [
   { t: RELEASE, at: b6.windTip, kind: 'boom', strength: 1.0, dir: inDir }, // 风矢出弦：气流锥、冲击环
   // 全场最重的一下（终结档：反色帧、屏幕裂纹）；不给 arrowVel：箭不让画面打着转弹飞，这里画它直直钉进感测体。
   //   反色只两帧（白、黑各一，看片乙：六帧全屏频闪有光敏风险），裂纹到切去「钉」那一刻收掉，不跨过切镜留在感测体上
   { t: PARRY, at: P, kind: 'parry', strength: 2.6, dir: inDir, blade: { root: bladeRoot, tip: bladeTip }, look: { invertFrames: ['invert', 'threshold'], cracksSec: PARRY_HOLD + KNOCK_TAIL } },
   { t: IMPACT, at: NAIL, kind: 'impale', strength: 2.2, dir: outDir }, // 钉进感测体：幽匿青的闪光、火星、碎渣
-  // 第四声：尖啸体上一圈扭曲、震屏，亮边看得见的冲击环跑到 8 格（复看乙 S2：原来只有扭曲，看不出冲击）
-  { t: SHRIEK, at: SHRIEKER_TOP, kind: 'boom', strength: 2.0, look: { ring: { radius: 8, rim: 0.4 } } },
-  // 地底下的三震：不是砸出来的，不出白闪、火星、灯，分量靠震屏、扭曲、碎屑（复看乙 M4：原来地上冒白火星）
-  { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1], look: QUAKE_LOOK }, // 地面一震
-  { t: CRACK, at: crackAt, kind: 'land', strength: 0.9, dir: [0, 0, -1], look: QUAKE_LOOK },
-  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.1, dir: [0, 0, -1], look: QUAKE_LOOK }, // 地又一震
+  // 第四声：尖啸体脚下一圈扭曲、震屏，亮边看得见的冲击环（复看乙 S2：原来只有扭曲，看不出冲击）；跑到 5 格：
+  //   「钉」停住那一框离尖啸体四五格，跑 8 格的球一出来就罩满画面、环转眼出画，5 格的环在画里扫一圈（三看乙 Z2）
+  { t: SHRIEK_RING, at: SHRIEKER_FOOT, kind: 'boom', strength: 2.0, look: { ring: { radius: 5, rim: 0.8 } } },
+  // 地底下的三震：不是砸出来的，不出白闪、火星、灯，分量靠震屏、碎屑、地上的裂纹和尘浪（复看乙 M4：原来地上冒白火星）。
+  //   一震比一震重（三看乙 Z2：三震只出透明扭曲泡；地裂本身要更凶：裂得更大更快、带着两人站不稳）；扭曲泡交给下面 env 的落地那份，这里不再叠一个
+  { t: THUMP, at: crackAt, kind: 'land', strength: 1.4, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 } }, // 地面一震
+  { t: CRACK, at: crackAt, kind: 'land', strength: 1.3, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 } },
+  { t: QUAKE2, at: crackAt, kind: 'land', strength: 1.6, dir: [0, 0, -1], look: { ...QUAKE_LOOK, shock: 0 } }, // 地又一震
 ];
 
 // 环境交互：第四声一叫尖啸体脚下一圈尘浪贴地推出去（不碎方块、不配声，复看乙 S2：原来地上不起尘），黄叛跳下垛柱（七格高）落地，
 //   地裂时黄叛往后退半步、刘心忠往裂口探一步，地又一震黄叛再退一步、刘心忠往后退一大步
-const SHRIEKER_FOOT: V3 = [SHRIEKER_TOP[0], SHRIEKER_TOP[1], b6.standoff.liu[2]];
 const env: EnvDef[] = [
-  { kind: 'gust', t: SHRIEK, at: SHRIEKER_FOOT, dir: flat(sub3(PIN_STOP, SHRIEKER_FOOT)), strength: 1.8, seed: 736 },
+  // 尘浪加大（三看乙 Z2：地上看不出一圈冲击）
+  { kind: 'gust', t: SHRIEK, at: SHRIEKER_FOOT, dir: flat(sub3(PIN_STOP, SHRIEKER_FOOT)), strength: 2.6, seed: 736 },
+  // 三震各在两人中间裂一圈、扬一圈尘、崩一把碎渣，一次比一次大（裂纹半径 2.8、4.6、5.4 格，压着两人脚下）；不炸坑（7-监守者钻出 从这里钻出来）。
+  //   和上面同一刻同一处的打中算同一下，声音只跟打中那份（声音.ts 的 echoesHit）
+  { kind: 'landing', t: THUMP, at: crackAt, strength: 0.9, crater: false, seed: 737 },
+  { kind: 'landing', t: CRACK, at: crackAt, strength: 1.8, crater: false, seed: 738 },
+  { kind: 'landing', t: QUAKE2, at: crackAt, strength: 2.2, crater: false, seed: 739 },
   { kind: 'landing', t: HP_LAND, at: HP_DOWN, strength: 1.3, seed: 731 },
   { kind: 'steps', t: STEP_BACK + 0.15, steps: [{ t: STEP_BACK + 0.15, at: hpPos(STEP_BACK + 0.15), dir: flat(sub3(handoffB2.huangPan, HP_DOWN)) }], by: '人', seed: 732 },
   { kind: 'steps', t: STEP_BACK + 0.16, steps: [{ t: STEP_BACK + 0.16, at: liuPos(STEP_BACK + 0.16), dir: flat(sub3(LIU_PEEK, LIU0)) }], by: '人', seed: 733 },
@@ -342,17 +358,15 @@ export const vibState = vib.state;
 }
 
 // ---------- 镜头 ----------
-// 他看见：他眼睛的高度，顺着他看过去的方向往前挪到离那一点三格半（再推近半格）、往南偏半格，往下看，30mm：刘心忠的脚、脚边那只感测体和旁边的尖啸体
-//   （复看乙 S1：6-迫击炮 段尾他往这边一瞟，这里接他看见的；原来这 0.36 秒是他站在旧羊毛上干等。
-//   贴着视线放低了尖啸体挡在跟前；正顺着视线，尖啸体压在感测体前面，往南偏半格感测体才从它右边露出来）
-const POV_EYE = up(LI_START, 1.5);
-const POV_AT = up(lerpV(SENSOR_TOP, LIU0, 0.45) as V3, 0.3);
-const povFrom = (d: number): V3 => {
-  const h = flat(sub3(POV_EYE, POV_AT));
-  return [POV_AT[0] + h[0] * d, POV_AT[1] + h[1] * d - 1.0, POV_EYE[2] - 0.6];
-};
+// 他看见：接 6-迫击炮 段尾他往右下那一瞟，看的是刘心忠脚边那只感测体（复看乙 S1：原来这 0.36 秒是他站在旧羊毛上干等）。
+//   西南边抬高往下看五十几度、退远拿 60mm 收紧：感测体占画宽三成多在正中，尖啸体在左下角、刘心忠的脚在右上角
+//   （三看乙 Z1：原来顺着他视线平着看，感测体后头两格那块白羊毛 [-866, -51, 217] 正压在画中间、感测体缩在左下角；
+//   那块羊毛从西、西南平着看怎么都叠在感测体后头，西北看又近又大，只有抬高收紧把它推出画顶，只剩上沿一条）
+const POV_AT = g(-867.6, -50.7, 218.55);
+const POV_FROM0 = g(-870.6, -45.15, 220.73);
+const POV_FROM1 = g(-870.4, -45.4, 220.58);
 const shots: ShotDef[] = [
-  { name: '他看见', t0: -1, t1: HOP_IN.t0, cam: dollyShot(0, HOP_IN.t0, { pos: povFrom(2.9), tgt: POV_AT, lens: 30 }, { pos: povFrom(2.5), tgt: POV_AT, lens: 30 }) },
+  { name: '他看见', t0: -1, t1: HOP_IN.t0, cam: dollyShot(0, HOP_IN.t0, { pos: POV_FROM0, tgt: POV_AT, lens: 60 }, { pos: POV_FROM1, tgt: POV_AT, lens: 60 }) },
   // 定：门洞前东南边，冷却一过他从画左纵进来落在门洞前那块上，手按刀柄站定、压低，眼睛盯着垛柱顶（推近）
   { name: '定', t0: HOP_IN.t0, t1: 1.12, cam: (a) => {
     const k = smoothstep01(win(a, HOP_IN.t1, 1.12));
@@ -370,10 +384,23 @@ const shots: ShotDef[] = [
   { name: '第四声', t0: HOLD_END, t1: 3.3, cam: dollyShot(HOLD_END, 3.3, PIN_HOLD_CAM, { pos: g(-866.5, -48.2, 224.8), tgt: g(-867.2, -48.6, 218.2), lens: 18 }) },
   // 收刀：他腰间近景，甩刀、刀归鞘「咔」
   { name: '收刀', t0: 3.3, t1: 4.35, cam: dollyShot(3.3, 4.35, { pos: g(-872.0, -49.2, 216.0), tgt: up(LI0, 0.95), lens: 26 }, { pos: g(-872.1, -49.2, 215.9), tgt: up(LI0, 0.9), lens: 28 }) },
-  // 地裂：东南边高处往下看（和 7-监守者钻出 头一镜同在两人连线的东南侧，不越轴：刘心忠在画左、黄叛在画右；四格多高，[-863, -51, 218] 那块羊毛落在两人脚下面，不挡人），
-  //   两个追兵一左一右，中间裂开、幽匿碎屑往上跳，两人往后退半步；地又一震，再退半步
-  { name: '地裂', t0: 4.35, t1: 99, cam: dollyShot(4.35, endA, { pos: g(-862.0, -46.6, 222.2), tgt: up(crackAt, 0.5), lens: 18 }, { pos: g(-862.1, -46.75, 221.9), tgt: up(crackAt, 0.7), lens: 18 }) },
+  // 地裂：裂口东南偏南、离地两格半，看点在两人腰高（和 7-监守者钻出 头一镜同在两人连线的东南侧，不越轴：刘心忠在画左、黄叛在画右），
+  //   两个追兵一左一右，中间裂开、碎屑尘浪往外扑，两人一晃、往后退半步；地又一震，再退半步。
+  //   三看乙 Z2：原来东南边四格多高往下看，碎屑衬在同色的地上看不出在跳，要压到离地 1.5 格；可黄叛正南一格多就是 [-863, -51, 218] 那块羊毛，
+  //   离地两格以下他整个人躲在羊毛后头，离地两格半露到膝盖（裂口在羊毛左边，不挡）
+  // debrisCap：第二震崩起来的大碎渣有几块从镜头前两三米飞过，占画高一成多
+  { name: '地裂', t0: 4.35, t1: 99, debrisCap: 0.07, cam: dollyShot(4.35, endA, { pos: g(-862.2, -48.3, 222.9), tgt: g(-863.9, -50.0, 217.3), lens: 18 }, { pos: g(-862.35, -48.35, 222.65), tgt: g(-863.9, -49.95, 217.3), lens: 18 }) },
 ];
+
+// 地裂那一镜黄叛背着光（三看乙 Z2：黄叛小且暗，张望读不出）：他身前（朝裂口、朝镜头那边）胸口高挂一盏弱冷光，跟着他退
+const FILL_FROM = 4.35;
+const fx = (t: number): ScreenFx => {
+  const a = actionTime(t - s0, stops);
+  if (a < FILL_FROM - 0.05) return {};
+  const p = hpPos(a);
+  const k = smoothstep01(win(a, FILL_FROM - 0.05, FILL_FROM + 0.1));
+  return { lights: [{ at: add3(up(p, 1.5), add3(scale3(flat(sub3(crackAt, p)), 0.7), [0, -0.6, 0])), color: '#cfe8ff', intensity: 2.6 * k, distance: 3.2, decay: 1.6 }] };
+};
 
 export const times = { RELEASE, PARRY, IMPACT, SHRIEK, CHIBURI, CLICK, BACK, CRACK, STEP_BACK, endA };
 
@@ -394,6 +421,7 @@ export const beat: Beat = {
   shrieks: vib.shrieks.map((x) => ({ ...x, ringScale: 4, ringRise: 1.6, ringGlow: 1.8 })),
   wool: woolPlaced,
   // 幽匿碎屑不受光，原版 0.6 的颜色在暗场里近乎纯黑方片（看片乙），这里提亮
-  // 加量（复看乙 M4：原来暗场里几乎看不见），地又一震再跳一阵
-  crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK, shade: 2.4, perTick: 40 }, { t: QUAKE2, at: crackAt, durationSec: 0.5, shade: 2.4, perTick: 60 }],
+  // 加量（复看乙 M4：原来暗场里几乎看不见），地又一震再跳一阵；再提亮、加量（三看乙 Z2：和地面同色，原尺寸看不出在跳）
+  crumbs: [{ t: CRACK, at: crackAt, durationSec: SEC - CRACK, shade: 4, perTick: 55 }, { t: QUAKE2, at: crackAt, durationSec: 0.6, shade: 4, perTick: 90 }],
+  fx,
 };

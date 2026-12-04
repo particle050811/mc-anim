@@ -28,11 +28,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "09d5879722c5"
     },
-    "音效/efn.parry.2": {
-      "duration": 0.874667,
-      "peakDb": 0.4,
-      "loudness": -6,
-      "sha": "dba2a6200256"
+    "音效/efn.parry.3": {
+      "duration": 1.173333,
+      "peakDb": 0.3,
+      "loudness": -9,
+      "sha": "98f632cab9df"
     },
     "音效/efn.yamato_in": {
       "duration": 0.424521,
@@ -136,11 +136,11 @@ const soundTable: SoundTable = {
       "loudness": -11.3,
       "sha": "9e60e547474f"
     },
-    "音效/item.trident.hit.1": {
-      "duration": 0.489833,
-      "peakDb": -1,
-      "loudness": -21.3,
-      "sha": "588390abee8e"
+    "音效/item.trident.hit.3": {
+      "duration": 0.800333,
+      "peakDb": -1.3,
+      "loudness": -23.8,
+      "sha": "38359aa7daae"
     },
     "音效/item.trident.throw.2": {
       "duration": 1.464,
