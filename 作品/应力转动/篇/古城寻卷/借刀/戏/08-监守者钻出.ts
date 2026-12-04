@@ -230,8 +230,9 @@ export const beat: Beat = {
     { name: '站起', t0: CUT, t1: STAND, cam: dollyShot(CUT, STAND, { pos: G4(-864.6, -50.72, 222.5), tgt: add3(W, [0, 0, 1.4]), lens: 15 }, { pos: G4(-864.7, -50.78, 222.7), tgt: add3(W, [0, 0, 2.3]), lens: 15 }) },
     // 僵 1：黄叛左前方近景，弓在手里抖，眼睛往上盯着它的头。退到 1.8 米、24 毫米、看点压低，垂在左手的弓框得进来（原来 1.25 米、30 毫米，弓不在画里，看片丙 M8）
     { name: '黄叛', t0: STAND, t1: 4.02, cam: dollyShot(STAND, 4.02, { pos: add3(head(HP, 1.42), add3(scale3(hpFwd, 1.55), scale3(hpRight, -0.95))), tgt: head(HP, 1.3), lens: 24 }, { pos: add3(head(HP, 1.42), add3(scale3(hpFwd, 1.45), scale3(hpRight, -0.9))), tgt: head(HP, 1.33), lens: 25 }) },
-    // 僵 2：刘心忠右前方近景，杖头在抖。退到 2.2 米、22 毫米、看点抬到杖头和脸中间，右手攥着的杖连杖头（握点上 1.5 格）框得进来（同上）
-    { name: '刘心忠', t0: 4.02, t1: 4.5, cam: dollyShot(4.02, 4.5, { pos: add3(head(LIU, 1.55), add3(scale3(liuFwd, 1.85), scale3(liuRight, 1.15))), tgt: head(LIU, 1.8), lens: 22 }, { pos: add3(head(LIU, 1.55), add3(scale3(liuFwd, 1.75), scale3(liuRight, 1.1))), tgt: head(LIU, 1.82), lens: 23 }) },
+    // 僵 2：刘心忠右前方近景，杖头在抖。退到 2.2 米、22 毫米、看点抬到杖头和脸中间，右手攥着的杖连杖头（握点上 1.5 格）框得进来（同上）。
+    // 往右只挪 0.9 米：挪 1.15 米时头 4 帧镜头贴着它身子的边，画右一条没纹理的深蓝竖条占一成多（看片丙三看 轻5）
+    { name: '刘心忠', t0: 4.02, t1: 4.5, cam: dollyShot(4.02, 4.5, { pos: add3(head(LIU, 1.55), add3(scale3(liuFwd, 1.85), scale3(liuRight, 0.9))), tgt: head(LIU, 1.8), lens: 22 }, { pos: add3(head(LIU, 1.55), add3(scale3(liuFwd, 1.75), scale3(liuRight, 0.88))), tgt: head(LIU, 1.82), lens: 23 }) },
     // 僵 3：李樱正面偏右，站在羊毛上一动不动，肩是松的
     { name: '李樱', t0: 4.5, t1: 5.0, cam: dollyShot(4.5, 5.0, { pos: add3(head(LI, 1.45), add3(scale3(liFwd, 1.7), scale3(liRight, 0.6))), tgt: head(LI, 1.4), lens: 28 }, { pos: add3(head(LI, 1.45), add3(scale3(liFwd, 1.55), scale3(liRight, 0.58))), tgt: head(LI, 1.45), lens: 30 }) },
     // 嗅：两颗头的侧面，它弯腰把脸凑到黄叛脸前，黄叛往后仰、憋着气（接：监守者：嗅，凑到脸前一下一下地嗅、触须抽动）
