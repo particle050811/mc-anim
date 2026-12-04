@@ -54,8 +54,9 @@ import { ExplosionFx } from '@库/特效/爆炸.tsx';
 import { Afterimage } from '@库/特效/残影.tsx';
 import { BladeTrail, NightfallBloom, NightfallParry, liYingTrailPts, type BladePos } from '@库/特效/夜幕刀光.tsx';
 import { shakeCam } from '@库/特效/震屏.ts';
-import { bladeInHand, handMatrix } from '@库/角色/骨架.tsx';
+import { bladeInHand, handMatrix, hipMatrix } from '@库/角色/骨架.tsx';
 import { bladeCenterY } from '@库/物品/拔刀剑.tsx';
+import { SHEATH_MOUNT, sheathConstraint } from '@库/物品/拔刀剑收刀.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../地点/古城4x/古城4x坐标.ts';
 import { hitFxAt } from './打击.ts';
@@ -123,9 +124,45 @@ const handItem = (item: HandItem | undefined, sec: number, pose: LiYingState['po
 const lineStory = new Map(allLines.map((l) => [l.id, l.story]));
 const talkCues = (sentences: readonly LineSentence[]): SentenceCue[] => sentences.map((x) => ({ 句: x, frame: lineStory.get(x.id)! * 24 }));
 
-const LiYingFigure: React.FC<{ st: LiYingState; t: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => (
-  <LiYingWithBlade mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth} pose={st.pose} bladeOn={st.blade.drawn} blade={st.blade.angle} bladeSide={st.blade.side} saya={st.saya} handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)} handL={handItem(st.handL, t, st.pose, undefined, true, st.handLScale)} />
-);
+type ResolvedLiYing = { st: LiYingState; sheath?: THREE.Matrix4; sheathBlade?: THREE.Matrix4 };
+const resolveLiYing = (beat: Beat, a: number): ResolvedLiYing => {
+  const raw = beat.liYing(a);
+  if (!raw.sheathing) return { st: raw };
+  const pose = { ...raw.pose };
+  const c = sheathConstraint(
+    pose,
+    a,
+    raw.sheathing,
+    (sec) => {
+      const r = beat.liYing(sec);
+      return [r.pose, r.blade.angle, r.blade.side];
+    },
+    1,
+  );
+  return {
+    st: { ...raw, pose, blade: { ...raw.blade, drawn: c.bladeOut ?? raw.blade.drawn } },
+    sheath: c.sheath,
+    sheathBlade: c.blade,
+  };
+};
+
+const LiYingFigure: React.FC<{ resolved: ResolvedLiYing; t: number; talk?: readonly SentenceCue[] }> = ({ resolved, t, talk }) => {
+  const { st, sheath, sheathBlade } = resolved;
+  return (
+    <LiYingWithBlade
+      mouth={(talk?.length ? sentenceLip(talk, '李樱', t * 24, 24) : undefined) ?? st.mouth}
+      pose={st.pose}
+      bladeOn={st.blade.drawn}
+      blade={st.blade.angle}
+      bladeSide={st.blade.side}
+      saya={st.saya}
+      sheath={sheath}
+      sheathBlade={sheathBlade}
+      handR={st.blade.drawn ? undefined : handItem(st.handR, t, st.pose, st.maceAngle)}
+      handL={handItem(st.handL, t, st.pose, undefined, true, st.handLScale)}
+    />
+  );
+};
 // 两个追兵四肢弯膝弯肘（追兵.tsx 的 jointed）：古城第三版疾跑、出招都要弯（用户 12-02 嫌跑得像竞走）
 const HuangPanFigure: React.FC<{ st: HuangPanState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <HuangPan pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '黄叛', t * 24, 24) : st.pose} bow={bowTextureFor((st.bowPull ?? 0) > 0, st.bowPull ?? 0)} jointed />;
 const LiuFigure: React.FC<{ st: LiuState; t?: number; talk?: readonly SentenceCue[] }> = ({ st, t, talk }) => <LiuXinzhong pose={talk?.length && t !== undefined ? sentenceNod(st.pose, talk, '刘心忠', t * 24, 24) : st.pose} staffSide={st.staffSide} hurt={st.hurt} jointed />;
@@ -141,8 +178,15 @@ const bladeAtFor = (beat: Beat) => {
   const hit = bladeAtCache.get(beat);
   if (hit) return hit;
   const fn = (x: number): BladePos => {
-    const st = beat.liYing(x);
-    const m = handMatrix(st.pose, 1.875, 'R').multiply(new THREE.Matrix4().makeRotationFromQuaternion(bladeInHand(st.pose, st.blade.angle, st.blade.side)));
+    const resolved = resolveLiYing(beat, x);
+    const { st, sheath, sheathBlade } = resolved;
+    const m =
+      sheath && sheathBlade
+        ? hipMatrix(st.pose, 1.875)
+            .multiply(new THREE.Matrix4().makeTranslation(SHEATH_MOUNT[0], SHEATH_MOUNT[1], SHEATH_MOUNT[2]))
+            .multiply(sheath)
+            .multiply(sheathBlade)
+        : handMatrix(st.pose, 1.875, 'R').multiply(new THREE.Matrix4().makeRotationFromQuaternion(bladeInHand(st.pose, st.blade.angle, st.blade.side)));
     const at = (z: number): V3 => {
       const q = new THREE.Vector3(0, bladeCenterY(z), z).applyMatrix4(m);
       return [q.x, q.y, q.z];
@@ -154,15 +198,15 @@ const bladeAtFor = (beat: Beat) => {
 };
 
 const Actors: React.FC<{ beat: Beat; a: number; t: number; talk: readonly SentenceCue[] }> = ({ beat, a, t, talk }) => {
-  const ly = beat.liYing(a);
+  const ly = resolveLiYing(beat, a);
   const hp = beat.huangPan(a);
   const liu = beat.liuXinzhong(a);
   const warden = beat.warden?.(a);
   return (
     <>
-      {!ly.hidden && <LiYingFigure st={ly} t={t} talk={talk} />}
-      {!ly.hidden && ly.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liYing(x))} render={(x) => <LiYingFigure st={beat.liYing(x)} t={t} />} />}
-      {!ly.hidden && ly.trail?.map((w, i) => <BladeTrail key={`trail${i}`} bladeAt={bladeAtFor(beat)} startSec={w.start} endSec={w.end} sec={a} />)}
+      {!ly.st.hidden && <LiYingFigure resolved={ly} t={t} talk={talk} />}
+      {!ly.st.hidden && ly.st.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.liYing(x))} render={(x) => <LiYingFigure resolved={resolveLiYing(beat, x)} t={t} />} />}
+      {!ly.st.hidden && ly.st.trail?.map((w, i) => <BladeTrail key={`trail${i}`} bladeAt={bladeAtFor(beat)} startSec={w.start} endSec={w.end} sec={a} />)}
       {!hp.hidden && <HuangPanFigure st={hp} t={t} talk={talk} />}
       {!hp.hidden && hp.afterimage && <Afterimage {...GHOST} sec={a} position={(x) => locOf(beat.huangPan(x))} render={(x) => <HuangPanFigure st={beat.huangPan(x)} />} />}
       {!liu.hidden && <LiuFigure st={liu} t={t} talk={talk} />}
