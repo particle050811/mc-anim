@@ -14,6 +14,7 @@ import { chargeBreaks, type ChargeLook, type ChargeRoute } from '../动作/开�
 import { arcMoveTimed, dist3, nearAngle, yawFromTo, yawToward } from '../动作/关键帧.ts';
 import { handoffB1 } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
+import type { WallCrack } from '@库/特效/环境交互计划.ts';
 import type { BlockPos, BreakDef, EnvDef, HitEvent, HitStop, PulseDef } from './类型.ts';
 import { footfalls, glide, hold, leap, sprint, styled, track, type Leg } from './起-走位.ts';
 import { craterCells, sensorPulses } from './起-振动.ts';
@@ -152,8 +153,12 @@ type ChaseHit = HitEvent & { hold?: number };
 //   加上粗缝、一路橙光，读成一根根藤蔓（第三版二轮复看乙 L1）
 const PILLAR_FACE = { z: [G4(0, 0, 226)[1] + 0.05, G4(0, 0, 222)[1] - 0.05], y: [G4(0, -50, 0)[2], G4(0, -37, 0)[2] - 0.05] } as const;
 const onPillarFace = (p: V3) => p[1] >= PILLAR_FACE.z[0] && p[1] <= PILLAR_FACE.z[1] && p[2] >= PILLAR_FACE.y[0] && p[2] <= PILLAR_FACE.y[1];
-const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius: number; v0: number; up?: number; contact?: boolean; crack?: { width?: number; glowCool?: number }; clip?: (p: V3) => boolean }[] = [
-  { leg: hpWall, seed: 32, strength: 2.4, hold: WALL_HOLD, radius: 0.9, v0: 26, contact: true },
+// 广场西墙（x −744，z 209～231、脚底 −50 到墙头 −45）：裂纹照石柱那样细、只画在墙面上；闪光、灯、冲击扭曲都压小，火星减半。
+//   原来照库默认，墙上五到八条粗金缝分叉像藤蔓，他在白光球心里只剩一个带红青边的黑影，看不出肩先撞上（第三版三看甲 中 3）
+const WALL_FACE = { z: [G4(0, 0, 231)[1] + 0.05, G4(0, 0, 209)[1] - 0.05], y: [G4(0, -50, 0)[2], G4(0, -45, 0)[2] - 0.05] } as const;
+const onWallFace = (p: V3) => p[1] >= WALL_FACE.z[0] && p[1] <= WALL_FACE.z[1] && p[2] >= WALL_FACE.y[0] && p[2] <= WALL_FACE.y[1];
+const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius: number; v0: number; up?: number; contact?: boolean; crack?: WallCrack; clip?: (p: V3) => boolean; look?: HitEvent['look'] }[] = [
+  { leg: hpWall, seed: 32, strength: 2.4, hold: WALL_HOLD, radius: 0.9, v0: 26, contact: true, crack: { width: 0.07, glowCool: 0.05, reach: 2.6, branches: 7, rim: 0.2 }, clip: onWallFace, look: { flash: 0.25, light: { scale: 0.3 }, shock: 0.5, sparkScale: 0.5 } },
   ...hpPillars.filter((l) => l.act === 'crash').map((leg, k) => ({ leg, seed: 41 + k, strength: 2.0, hold: WALL_HOLD, radius: 0.75, v0: CRASH_IN, crack: { width: 0.06, glowCool: 0.05 }, clip: onPillarFace })),
   { leg: hpArch, seed: 47, strength: 2.3, hold: ARCH_HOLD, radius: 0.7, v0: 18, up: 0.8 },
 ];
@@ -176,7 +181,7 @@ const dirOf = (l: Leg): V3 => {
 };
 const hitTime = (c: (typeof crashes)[number]) => (c.contact ? c.leg.t0 - c.radius / c.v0 : c.leg.t0);
 export const chaseHits: ChaseHit[] = [
-  ...crashes.map((c) => ({ t: hitTime(c), at: [c.leg.at(c.leg.t0)[0], c.leg.at(c.leg.t0)[1], c.leg.at(c.leg.t0)[2] + 1.1] as V3, kind: 'wall' as const, strength: c.strength, dir: dirOf(c.leg), hold: c.hold })),
+  ...crashes.map((c) => ({ t: hitTime(c), at: [c.leg.at(c.leg.t0)[0], c.leg.at(c.leg.t0)[1], c.leg.at(c.leg.t0)[2] + 1.1] as V3, kind: 'wall' as const, strength: c.strength, dir: dirOf(c.leg), hold: c.hold, ...(c.look ? { look: c.look } : {}) })),
   { t: hpLeap1.t1, at: plazaLand, kind: 'land', strength: 1.6, dir: [0, 0, -1] },
   { t: hpLeap2.t1, at: platformLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
   { t: hpGap.t1, at: roofLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
