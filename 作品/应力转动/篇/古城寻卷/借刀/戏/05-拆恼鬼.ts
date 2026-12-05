@@ -24,6 +24,7 @@ import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { KnockbackPath, KnockEvent } from '@库/特效/受击位移.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
+import { actionTime } from './类型.ts';
 import type { Beat, BlockPos, BoostRingDef, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, PressedBlockDef, ShotDef, VexState } from './类型.ts';
 
 // 对齐 借刀/画面.tsx 的 MOUNTAIN_DEBRIS_SCREEN_CAP（戏文件为纯模块不反向 import 画面.tsx），防爆墙级 1.4 格大碎块贴镜头爆闪
@@ -284,7 +285,6 @@ const liKeys: PoseKey[] = [
   { t: 7.4, pose: { ...liPoses.iaiLoose, pitch: -16, kneeR: 60, kneeL: 50 }, ease: 'out' },
   { t: 7.5, pose: { ...liPoses.iaiLoose, armR: 50, armRRoll: -10, elbowR: 30, headYaw: 40 }, ease: 'inOut' },
   { t: 7.62, pose: { ...liPoses.chiburi, headYaw: 20 }, ease: 'snap' },
-  { t: 7.86, pose: liPoses.noto, ease: 'inOut' },
   { t: HOP4, pose: { ...liPoses.crouch, headYaw: 0 }, ease: 'in' },
   { t: HOP4 + 0.08, pose: { ...liPoses.spread, pitch: -10 }, ease: 'snap' },
   { t: SEC_A, pose: { ...liPoses.iaiLoose, pitch: -24, kneeR: 60, kneeL: 50 }, ease: 'in' },
@@ -304,6 +304,9 @@ const liJoints = (a: number) => {
   if (a >= LAUNCH && a < 6.7) return mixJoints(full(liPoses.flipTuck), j, smoothstep01(win(a, 6.58, 6.7)));
   return j;
 };
+/** 段尾拿刀的样子（6-迫击炮 开头接着拿，切走以后收刀） */
+const END_AIM = (a: number): BladeAim => ({ drawn: true, angle: lerp(150, 200, smoothstep01(win(a, 7.52, 7.64))), side: 30 });
+export const endBladeAim = END_AIM(99);
 const bladeAt = (a: number): BladeAim => {
   if (a < strikeT0) return sheathed;
   if (a < strikeMove.end) return strikeMove.blade!(a); // 接：拔刀剑剑技：连鞘横抽（这几帧刀连鞘整把握在右手，见 liYingAt 的 saya）
@@ -316,8 +319,8 @@ const bladeAt = (a: number): BladeAim => {
   if (a < cutMove.keys[0].t) return blade.low;
   if (a < cutMove.end) return cutMove.blade!(a);
   if (a < 7.52) return blade.low;
-  if (a < 7.86) return { drawn: true, angle: lerp(150, 200, smoothstep01(win(a, 7.52, 7.64))), side: 30 };
-  return sheathed;
+  // 甩完血刀一直拔着，收刀挪到 6-迫击炮「第三声」切走以后（画外）：看片乙 12-05，原来 7.86 一帧入鞘，第三声那一镜中景看得见他
+  return END_AIM(a);
 };
 const hpChest = (a: number) => (a < STRIKE ? up(hpLoc(a), 1.0) : hpHip(a));
 const liYawTrack = yawTrack([
@@ -584,8 +587,9 @@ const hits: HitEvent[] = [
   { t: RISE, at: vexAt(4, RISE).p, kind: 'slash', strength: 1.7, dir: [0, 0, 1], look: { debris: false } },
   { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1), look: { debris: false } },
   // 两发追踪炮扎进北墙：控制火球尺寸与金线密度防近景「上墙」镜过曝遮挡李樱；真实贯墙大洞与成片连体飞石由 breaks 的爆墙级双大坑担纲主角
-  { t: m2Hit.t, at: m2Hit.at, kind: 'explosion', strength: 2.0, look: { tier: 'mountain', size: 3.2, crater: 0, trails: 0.35, embers: 0.4, light: { scale: 0.62 } } },
-  { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 2.0, look: { tier: 'mountain', size: 3.4, crater: 0, trails: 0.35, embers: 0.4, light: { scale: 0.62 } } },
+  //   看片乙 12-05：原来火球 3.2/3.4、灯 0.62，火球、冲击环、金线糊满「上墙」0.9 秒，李樱看不见、墙洞也看不出：火球收到画面三分之一以内、金线减半
+  { t: m2Hit.t, at: m2Hit.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 1.7, crater: 0, trails: 0.15, embers: 0.25, light: { scale: 0.35 } } },
+  { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 1.8, crater: 0, trails: 0.15, embers: 0.25, light: { scale: 0.35 } } },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
   // 劈开第三发半空双爆升级爆墙级火浪与双层冲击扭曲（不炸坑护感测体，光压 0.65 确保在第三声切镜前褪净）
   ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 3.0, crater: 0, trails: 0.45, embers: 0.45, light: { scale: 0.65 } } })),
@@ -655,6 +659,9 @@ const hpSlidePath: KnockbackPath = {
 // 火星比默认密两倍多、粗一倍半、亮一些：贴地仰面铲三十米，原片那种一路喷金火
 const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const breaks: BreakDef[] = [
+  // 撞了没碎（12-05 自查，帧是第五轮段内帧）：旋斩时刘心忠蹭过墙顶那一格（250 帧，19 米/秒）、上墙时他头擦过矮墙顶板那一格（384 帧），各崩掉那一格
+  { t: actionTime(250 / 60, stops), kind: 'sphere', center: g(-856.5, -44.5, 213.5), radius: 0.55, push: norm3(sub3(liuPos(actionTime(251 / 60, stops)), liuPos(actionTime(249 / 60, stops)))), maxDebris: 6, chips: 60, seed: 541 },
+  { t: actionTime(384 / 60, stops), kind: 'sphere', center: g(-886.5, -45.5, 214.5), radius: 0.55, push: norm3(sub3(liPos(actionTime(385 / 60, stops)), liPos(actionTime(383 / 60, stops)))), maxDebris: 6, chips: 60, seed: 542 },
   // 飞踢落空砸进高台：受控爆坑级多尺度飞石 + 坑沿压斜 + 金色亮线；竖直压扁至 0.45 保证坑底落在 y=-52 托住黄叛不悬空，且不挖塌 D1/D2 与下段刘心忠落点
   {
     t: KICK,
@@ -902,7 +909,8 @@ const shots: ShotDef[] = [
     return { pos: [p[0] + 1.8, 240 - 220.4, -48.5 + 50] as V3, tgt: [p[0] - 1.0, 240 - 217.0, -49.0 + 50] as V3, lens: 16 };
   }, { posSigmaSec: 0.13, posZSigmaSec: 0, dirSigmaSec: 0.12 }) },
   // 上墙：东南边，他踩墙四步上去、后空翻，两发扎进墙在他脚下炸开
-  { name: '上墙', t0: 5.8, t1: 6.5, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(5.8, 6.5, { pos: g(-882.4, -49.0, 220.6), tgt: g(-886.0, -47.4, 215.2), lens: 20 }, { pos: g(-882.8, -48.8, 220.8), tgt: g(-885.8, -45.6, 216.4), lens: 20 }) },
+  // 机位顺着视线往后退 2.5 格、镜头放宽：两发炮扎墙时同框看得见他离墙、墙开洞（看片乙 12-05）
+  { name: '上墙', t0: 5.8, t1: 6.5, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(5.8, 6.5, { pos: g(-881.0, -48.7, 222.7), tgt: g(-886.0, -47.4, 215.2), lens: 18 }, { pos: g(-881.4, -48.5, 222.9), tgt: g(-885.8, -45.6, 216.4), lens: 18 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上、站稳甩刀
   //   （复看乙 M1：原来落地就切去「第三声」，那一镜前 0.8 秒空等尖啸）
   //   看点跟着他往下落（原来往 L2 上方推，落下来那 0.3 秒他掉出画下沿只露头顶，三看乙 Y5）；平滑视线消除落地瞬停角加速度尖峰
