@@ -7,12 +7,12 @@
 // 肘弯了以后上臂、前臂合成一根连续地弯（BentArm），头仰俯时头和身子之间补一截脖子（Neck），都是用户 12-05 定的；角是 0 时照原来画，几何一点不变。
 import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { rad } from '../../engine/core/数学.ts';
+import { rad, smoothstep01 } from '../../engine/core/数学.ts';
 import { Ghost } from '../../engine/model/parts.tsx';
 import type { Mouth as MouthState } from './口型.ts';
 import { Figure, type FigurePose } from './骨架.tsx';
 import { type MouthSpec, TalkingMouth } from './嘴.tsx';
-import { bend, bendVertex, type Triangle, type Vertex } from './弯折.ts';
+import { bend, bendVertex, clipByPlane, type BendJoint, type Triangle, type Vertex } from './弯折.ts';
 import { elbowBend, figureJoints, kneeBend } from './皮肤弯肢.tsx';
 import raw from 'asset:体素/李樱';
 
@@ -347,11 +347,97 @@ const bentGeometry = (triangles: readonly Triangle[]) => {
   return geo;
 };
 
-// 左臂铜管：导出时在肘切成上下两段各挂一节，这里接回一根（前臂那段下移到肩坐标），轴线上的点按同一个弯法挪过去再扫管，弯完还是一根顺的管；钢箍同样挪。
-// 肩上的齿轮最低的齿尖只伸进弯曲区 0.25 像素（区头那一截几乎不动），不弯，照原样挂在上臂插槽
-const bentPipeItems = (side: ArmSide, angle: number) => {
-  const map = bendVertex({ ...figureJoints.elbow, angle });
-  const bendPoint = (p: readonly number[]) => toBendFrame(map({ p: toBendFrame(p), uv: [], n: [0, 0, 0] }).p);
+// ---------- 肩（用户 12-05 看 1034 帧：「手臂和肩膀这边完全不贴合，错开太多……改人物使得身体不再是完全长方体，而是能随动作扭转变形」） ----------
+// 骨架的肩点在上臂顶下 2 像素，上臂整块绕它转，关节以上那 2 像素一转就翘出躯干。改成肩也连续地弯：上臂顶面跟着躯干不动，往下到关节以下 2 像素渐渐转到胳膊的朝向，
+// 再往下整块跟着胳膊，所以手、手里的刀（骨架的 handMatrix）照原样，戏不受影响。
+// 胳膊的转动拆成绕肢体自转（扭）和把肢体从下垂摆到现在朝向的最短转动（摆）：扭沿这一段渐渐加上去，摆转到 弯折.ts 的铰链方向用 bend 弯（同肘、膝）。
+// 这一段弯好落在躯干坐标里（肩关节不转），乘肩关节转动的逆放回上臂插槽，在关节以下 2 像素处和跟着胳膊的那截接上；肘的弯曲区正好从这里开始，两段各弯各的
+const SHOULDER_JOINT = { cut: 0, hingeZ: 0, halfWidth: 2 } as const satisfies BendJoint;
+const SHOULDER_END = SHOULDER_JOINT.cut + SHOULDER_JOINT.halfWidth;
+// 上臂插槽的变换同 骨架.tsx 的 joint：肩点 (±6, 0, 22)，先绕竖轴转 armYaw，再 rotation [arm, roll, 0, 'YXZ']（左臂 roll 取反）
+const armMatrix = (pose: FigurePose, side: ArmSide) => {
+  const [x, angle, roll, yaw] = side === 'R' ? [6, pose.armR, pose.armRRoll, pose.armRYaw ?? 0] : [-6, pose.armL, -pose.armLRoll, pose.armLYaw ?? 0];
+  return new THREE.Matrix4()
+    .makeTranslation(x, 0, 22)
+    .multiply(new THREE.Matrix4().makeRotationZ(rad(yaw)))
+    .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(angle), rad(roll), 0, 'YXZ')));
+};
+type ShoulderMotion = { inverse: THREE.Matrix4; swing: number; axis: number; twist: number };
+/** 肩关节的转动（插槽坐标）拆成摆和扭：swing 摆角、axis 摆轴在水平面上的方位角、twist 绕竖轴（下垂时的肢体）的扭角；inverse 是整个转动的逆 */
+const shoulderMotion = (pose: FigurePose, side: ArmSide): ShoulderMotion => {
+  const rotation = new THREE.Matrix4().extractRotation(armMatrix(pose, side));
+  const down = new THREE.Vector3(0, 0, -1);
+  const pointing = down.clone().transformDirection(rotation);
+  const axis = new THREE.Vector3().crossVectors(down, pointing);
+  const swing = Math.atan2(axis.length(), down.dot(pointing));
+  if (axis.lengthSq() < 1e-12) axis.set(1, 0, 0);
+  else axis.normalize();
+  const twist = new THREE.Matrix4().makeRotationAxis(axis, swing).invert().multiply(rotation);
+  const x = new THREE.Vector3(1, 0, 0).transformDirection(twist);
+  return { inverse: rotation.clone().invert(), swing, axis: Math.atan2(axis.y, axis.x), twist: Math.atan2(x.y, x.x) };
+};
+// 弯折坐标里绕肢体（y 轴）转，等于插槽里绕 Z 转 angle
+const turnAboutLimb = (v: readonly number[], angle: number): number[] => {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return [v[0]! * c - v[2]! * s, v[1]!, v[0]! * s + v[2]! * c];
+};
+/** 肩这一段的弯法（弯折坐标，原点在肩点）：before 把扭渐渐加上、摆轴转到铰链方向；params 给 bend / bendVertex；after 转回来，乘肩关节转动的逆回到上臂插槽 */
+const shoulderStages = (m: ShoulderMotion) => {
+  const zoneStart = SHOULDER_JOINT.cut - SHOULDER_JOINT.halfWidth;
+  const before = (v: Vertex): Vertex => {
+    const turn = m.twist * smoothstep01((v.p[1]! - zoneStart) / (2 * SHOULDER_JOINT.halfWidth)) - m.axis;
+    return { p: turnAboutLimb(v.p, turn), uv: v.uv, n: turnAboutLimb(v.n, turn) };
+  };
+  const e = new THREE.Matrix4().multiplyMatrices(BEND_TO_SLOT, m.inverse).multiply(BEND_TO_SLOT).elements;
+  const back = (v: readonly number[]) => [e[0]! * v[0]! + e[4]! * v[1]! + e[8]! * v[2]!, e[1]! * v[0]! + e[5]! * v[1]! + e[9]! * v[2]!, e[2]! * v[0]! + e[6]! * v[1]! + e[10]! * v[2]!];
+  const after = (v: Vertex): Vertex => ({ p: back(turnAboutLimb(v.p, m.axis)), uv: v.uv, n: back(turnAboutLimb(v.n, m.axis)) });
+  return { before, after, params: { ...SHOULDER_JOINT, angle: -m.swing } };
+};
+const shoulderTriangles = (triangles: readonly Triangle[], m: ShoulderMotion): Triangle[] => {
+  const { before, after, params } = shoulderStages(m);
+  const { upper, lower } = bend(
+    triangles.map((t): Triangle => [before(t[0]), before(t[1]), before(t[2])]),
+    params,
+  );
+  return [...upper, ...lower].map((t): Triangle => [after(t[0]), after(t[1]), after(t[2])]);
+};
+/** 关节以下跟着胳膊的那截：摆角过了 90° 时它靠肩弯内侧的料会吃进肩那一段，而肩那一段在接口处已经照 bend 裁过，接口会裂一道缝透出背景。
+ *  照 bend 对区尾以下那段的裁法（转回去的角平分面，在摆轴转到铰链方向的坐标里）裁掉，两段的口对得上；摆角不到 90° 时裁不到胳膊本身 */
+const clipShoulderInside = (triangles: readonly Triangle[], m: ShoulderMotion): Triangle[] => {
+  if (!m.swing) return [...triangles];
+  const turn = m.twist - m.axis;
+  const turned = (list: readonly Triangle[], angle: number) =>
+    list.map((t): Triangle => [t[0], t[1], t[2]].map((v) => ({ p: turnAboutLimb(v.p, angle), uv: v.uv, n: turnAboutLimb(v.n, angle) })) as unknown as Triangle);
+  const half = -m.swing / 2;
+  return turned(clipByPlane(turned(triangles, turn), { ny: Math.cos(half), nz: -Math.sin(half), d: 0 }, 1), -turn);
+};
+const armPieceCache = new Map<ArmSide, { mat: MatTag; top: Triangle[]; rest: Triangle[] }[]>();
+/** 在关节以下 2 像素切一刀：上面一截走肩的弯法，下面跟着胳膊（肘照旧弯）。正好躺在刀口上的面（皮带、护腕的上下沿）只归下面，免得两边各一份 */
+const armPieces = (side: ArmSide) => {
+  let pieces = armPieceCache.get(side);
+  if (!pieces) {
+    const plane = { ny: 1, nz: 0, d: SHOULDER_END };
+    const onPlane = (t: Triangle) => t.every((v) => Math.abs(v.p[1]! - SHOULDER_END) < 1e-7);
+    pieces = armTriangles(side).map(({ mat, triangles }) => ({ mat, top: clipByPlane(triangles.filter((t) => !onPlane(t)), plane, -1), rest: clipByPlane(triangles, plane, 1) }));
+    armPieceCache.set(side, pieces);
+  }
+  return pieces;
+};
+type ArmPointMap = (p: readonly number[], dir?: readonly number[]) => { p: number[]; dir: number[] };
+/** 上臂插槽里的一点（挂件的位置、朝向）弯过去在哪：肩那一段按肩的弯法，往下按肘 */
+const armPointMap = (m: ShoulderMotion, elbowAngle: number): ArmPointMap => {
+  const { before, after, params } = shoulderStages(m);
+  const [shoulder, elbow] = [bendVertex(params), bendVertex({ ...figureJoints.elbow, angle: elbowAngle })];
+  return (p, dir = [0, 0, 0]) => {
+    const v: Vertex = { p: toBendFrame(p), uv: [], n: toBendFrame(dir) };
+    const out = v.p[1]! < SHOULDER_END ? after(shoulder(before(v))) : elbow(v);
+    return { p: toBendFrame(out.p), dir: toBendFrame(out.n) };
+  };
+};
+
+// 左臂铜管：导出时在肘切成上下两段各挂一节，这里接回一根（前臂那段下移到肩坐标），轴线上的点按同一个弯法（肩、肘）挪过去再扫管，弯完还是一根顺的管；钢箍同样挪
+const bentPipeItems = (side: ArmSide, map: ArmPointMap) => {
+  const bendPoint = (p: readonly number[]) => map(p).p;
   const [upper, lower] = [`arm${side}`, `forearm${side}`];
   const pipes = EXTRAS.pipes.filter((p) => !p.ring && (p.part === upper || p.part === lower));
   const items: { pieces: Piece[] }[] = [];
@@ -368,20 +454,34 @@ const bentPipeItems = (side: ArmSide, angle: number) => {
   return items;
 };
 
-const BentArm: React.FC<{ side: ArmSide; elbow: number }> = ({ side, elbow }) => {
+const BentArm: React.FC<{ side: ArmSide; elbow: number; pose: FigurePose }> = ({ side, elbow, pose }) => {
   const angle = elbowBend(elbow);
+  const [swingAngle, roll, yaw] = side === 'R' ? [pose.armR, pose.armRRoll, pose.armRYaw ?? 0] : [pose.armL, pose.armLRoll, pose.armLYaw ?? 0];
+  // 只有这只胳膊的三个角影响肩的弯法
+  const motion = useMemo(() => shoulderMotion(pose, side), [side, swingAngle, roll, yaw]); // eslint-disable-line react-hooks/exhaustive-deps
   const meshes = useMemo(
     () =>
-      armTriangles(side).map(({ mat, triangles }) => {
-        const { upper, lower } = bend(triangles, { ...figureJoints.elbow, angle });
-        return { mat, geo: bentGeometry([...upper, ...lower]) };
+      armPieces(side).map(({ mat, top, rest }) => {
+        const { upper, lower } = bend(clipShoulderInside(rest, motion), { ...figureJoints.elbow, angle });
+        return { mat, geo: bentGeometry([...shoulderTriangles(top, motion), ...upper, ...lower]) };
       }),
-    [side, angle],
+    [side, angle, motion],
   );
   useEffect(() => () => meshes.forEach((m) => m.geo.dispose()), [meshes]);
-  const pipes = useMemo(() => bentPipeItems(side, angle), [side, angle]);
+  const map = useMemo(() => armPointMap(motion, angle), [motion, angle]);
+  const pipes = useMemo(() => bentPipeItems(side, map), [side, map]);
   useEffect(() => () => pipes.forEach((it) => it.pieces.forEach((pc) => pc.geo.dispose())), [pipes]);
-  const gears = useMemo(() => partExtras(`arm${side}`).filter((it) => it.dir), [side]);
+  // 左肩外侧的齿轮：盘心、盘面朝向跟着肩那一段弯过去（齿轮本身不弯）
+  const gears = useMemo(
+    () =>
+      partExtras(`arm${side}`)
+        .filter((it) => it.dir)
+        .map((it) => {
+          const { p, dir } = map(it.pos!, it.dir!);
+          return { pieces: it.pieces, pos: p, dir };
+        }),
+    [side, map],
+  );
   return (
     <>
       <group matrix={BEND_TO_SLOT} matrixAutoUpdate={false}>
@@ -498,6 +598,8 @@ const Mouth: React.FC<{ mouth: MouthState }> = ({ mouth }) => {
 export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL?: React.ReactNode; hipL?: React.ReactNode; mouth?: MouthState }> = ({ pose, handR, handL, hipL, mouth: mouth }) => {
   const [elbowR, elbowL] = [pose.elbowR ?? 0, pose.elbowL ?? 0];
   const [kneeR, kneeL] = [pose.kneeR ?? 0, pose.kneeL ?? 0];
+  const bentR = !!(elbowR || pose.armR || pose.armRRoll || pose.armRYaw);
+  const bentL = !!(elbowL || pose.armL || pose.armLRoll || pose.armLYaw);
   const tilted = pose.headPitch !== 0;
   const head = (
     <>
@@ -519,13 +621,13 @@ export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL
       }
       // 左腰挂点：刀鞘等挂件
       hip={<group position={[-5.3, 1.6, 12.6]}>{hipL}</group>}
-      // 肘弯了画整根会弯的胳膊（前臂插槽空着）；肘角 0 照原来上臂、前臂两块画
-      armR={elbowR ? <BentArm side="R" elbow={elbowR} /> : <Part name="armR" />}
-      armL={elbowL ? <BentArm side="L" elbow={elbowL} /> : <Part name="armL" />}
+      // 胳膊动了（肩转、肘弯）画整根会弯的胳膊（前臂插槽空着）；垂着不动照原来上臂、前臂两块画
+      armR={bentR ? <BentArm side="R" elbow={elbowR} pose={pose} /> : <Part name="armR" />}
+      armL={bentL ? <BentArm side="L" elbow={elbowL} pose={pose} /> : <Part name="armL" />}
       legR={kneeR ? <BentLeg side="R" knee={kneeR} /> : <Part name="legR" />}
       legL={kneeL ? <BentLeg side="L" knee={kneeL} /> : <Part name="legL" />}
-      forearmR={elbowR ? undefined : <Part name="forearmR" />}
-      forearmL={elbowL ? undefined : <Part name="forearmL" />}
+      forearmR={bentR ? undefined : <Part name="forearmR" />}
+      forearmL={bentL ? undefined : <Part name="forearmL" />}
       shinR={kneeR ? undefined : <Part name="shinR" />}
       shinL={kneeL ? undefined : <Part name="shinL" />}
       handR={handR}
