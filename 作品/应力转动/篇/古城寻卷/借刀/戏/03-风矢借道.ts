@@ -1,11 +1,11 @@
-// 6-风矢借道（起 3，8 秒，第三版）：鼓风机起转、放箭，风矢 300 米/秒横穿全城，370 米外的李樱站在兵营东墙沿的羊毛上居合一刀上撩，把箭挑上洞顶；
+// 6-风矢借道（起 3，8 秒，第三版；12-05 六轮加重放箭、磕箭的特效，起转特写压到 0.8 秒）：鼓风机起转、放箭，风矢 300 米/秒横穿全城，370 米外的李樱站在兵营东墙沿的羊毛上居合一刀上撩，把箭挑上洞顶；
 //   甩刀、收刀、往东迎上去。黄叛从门框底梁跳进广场往西冲、一肩撞穿广场西墙（第二声），刘心忠一路火箭跳跟上。不说话。纯函数。
 // 分镜见 剧本.md「6-风矢借道」；下面是实际落的秒和改动的原因：
 // - 箭路（起-核对 逐米量过）大部分离城里的房顶十几米高，只有放箭后 0.27 秒掠过第五根石柱顶（0.8 米），所以「掠过屋顶」挪到「城的大远景」前面。
 // - 兵营上头没有屋顶（屋子没顶），往上 12～15 米是一大块从洞顶垂下来的岩体：箭挑上去扎进它的底面（离屋里感测体 17 格，原版听不见）。
 //   「连穿两层屋顶」这里做不出来；40 米处的真洞顶在方块格外，碎不了。
 // - 磕箭停 6 帧、撞墙停 3 帧（剧本）。第二声照原版的刻（起-振动.ts）：撞上以前 0.21 秒那一脚离墙脚感测体 (−746, −51, 219) 6.7 格，6 刻后它亮，
-//   再 3 刻 3 格外的尖啸体 (−747, −51, 222) 叫，撞上以后 0.24 秒；落在故事秒 23.7（剧本「尖啸时刻」约 23.5；离第一声 14 秒、离第三声 15 秒，都过了 10 秒冷却）。
+//   再 3 刻 3 格外的尖啸体 (−747, −51, 222) 叫，撞上以后 0.24 秒；离第一声约 12.4 秒（12-05 六轮 6-古城无声、6-追兵落城 压短以后）、离第三声 15 秒，都过了 10 秒冷却。
 //   第一声的冷却 19.65 就过了：刘心忠头一跳那一炮（21.3）炸在走廊北头贴西墙的地方，炸坑离走廊里、城心东边的感测体都在 8 格外，不抢第二声。
 // - 两个追兵从起跳往后的路线在 追逐.ts（6-破墙追击 接着用），这里的动作秒就是追逐的钟。李樱、黄叛的动作是 动作/ 的招式和跑跳，见各处注释。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -106,9 +106,12 @@ const sheathePoseTrack = poseTrack([
 ]);
 const outWool: BlockPos = [-1080, -51, 196];
 const outFeet = feetOnWool(outWool);
-// 待鞘彻底归腰（releaseEnd = click + 0.26）后 1 帧再稳稳起跳跃下东墙
-const leapOff = leap(liFeet, outFeet, click + 0.28, { T: 0.55 });
-const liTakeoff = jumpTakeoff(leapOff.t0 - f(8));
+// 鞘归腰（releaseEnd = click + 0.26）以后起跳预备才开始（预备 8 帧，起跳在 click + 0.42）：原来 click + 0.28 起跳，预备压在收刀松手上（看片乙 必改 2）。
+// 从墙上往下跳，两臂只往前下甩（armSwing 0.4），不举过头顶（用户 12-05 第 8 条）
+const leapOff = leap(liFeet, outFeet, click + 0.42, { T: 0.55 });
+const liTakeoff = jumpTakeoff(leapOff.t0 - f(8), { armSwing: 0.4 });
+/** 跃下东墙那一跳空中的左臂：往前外侧张开找平衡（跑跳轨的跨步把左臂举到 140°，用户 12-05 第 8 条嫌诡异）；右臂照跨步，落地前垫羊毛那一挥要用 */
+const dropArmL = { armL: 52, armLRoll: -34, elbowL: 28 };
 // 墙外地面脚底 −51（羊毛垫在地上，站上去 −50）：从羊毛上一步跨下去，沿 z 198.5 往东（这一排地面平，没有凸起的格；这几下都在画外）
 const liStepOff = leap(outFeet, G4(-1076.5, -51, 197.6), leapOff.t1 + 0.08, { vh: 34 });
 const liRun = sprint([G4(-1076.5, -51, 197.6), G4(-1073.5, -51, 198.5), G4(-1066.5, -51, 198.5)], liStepOff.t1, { v: 38, v0: 30, ramp: 0.06 });
@@ -144,9 +147,10 @@ export const liYingAt = (t: number): LiYingState => {
       trail: [{ start: hitT - 0.08, end: cutDone + f(12) }, sheathePlan.trail],
     };
   }
-  // 跃下东墙，落地前往脚下甩一块羊毛，往东跑（不逃，迎上去）
-  const p = moverPose(liTrack, t, { place: true, phase0: 0.2 });
-  return { pose: t < leapOff.t0 + f(6) ? applyMove(p, liTakeoff, t) : p, blade: sheathed, hidden: t >= LI_GONE };
+  // 跃下东墙，落地前往脚下甩一块羊毛，往东跑（不逃，迎上去）。起跳那一招照 applyMove 自己的 8 帧混出去，不在第 6 帧硬切（原来一帧手臂从头顶掉到腰侧，用户 12-05 第 8 条）
+  const p0 = moverPose(liTrack, t, { place: true, phase0: 0.2 });
+  const p = t < leapOff.t1 ? { ...p0, ...dropArmL } : p0;
+  return { pose: applyMove(p, liTakeoff, t), blade: sheathed, hidden: t >= LI_GONE };
 };
 
 // ---------- 黄叛 ----------
@@ -157,7 +161,8 @@ const shoulderT = hitT + 0.95; // 扛弓
 const crouchT = hpTimes.jump - 0.28;
 const jumpYaw = nearAngle(aimYaw, yawFromTo(beamFeet, hpTrack.at(hpTimes.jump + 0.3)));
 const bowShoulder = { armL: 160, armLRoll: 20, elbowL: 120 };
-const hpTakeoff = jumpTakeoff(hpTimes.jump - f(8));
+// 从梁上往下跳进广场：右臂只甩到身前平举（armSwing 0.6，用户 12-05 第 8 条同类）
+const hpTakeoff = jumpTakeoff(hpTimes.jump - f(8), { armSwing: 0.6 });
 export const huangPanAt = (t: number): HuangPanState => {
   if (t < release) {
     // 拉满等风扇转起来：拉弦的右臂绷着抖
@@ -183,7 +188,8 @@ export const huangPanAt = (t: number): HuangPanState => {
     return { pose: onGround({ ...p, ...(sh > 0.5 ? bowShoulder : {}) }, beamFeet[2]) };
   }
   const p0 = moverPose(hpTrack, t, { phase0: HP_PHASE, burst: HP_BURST });
-  const p = t < hpTimes.jump + f(6) ? applyMove(p0, hpTakeoff, t) : p0;
+  // 起跳那一招照 applyMove 自己的 8 帧混出去（原来第 6 帧硬切，右臂一帧从举起掉下来）
+  const p = applyMove(p0, hpTakeoff, t);
   const act = hpTrack.legAt(t).act;
   // 跑的时候弓还扛在肩上（左臂不摆）；广场冲刺与撞墙升为 5 槽高速残影，「墙内」正迎镜头关残影防糊脸
   const carry = act === 'run' || act === 'air' ? bowShoulder : {};
@@ -264,12 +270,15 @@ const arrowMid = (t: number): V3 => add3(arrowTipAt(t), scale3(arrowDir, -0.45))
 //   第三版二轮复看甲（12-03）：「追」机位在箭正后方、贴着螺旋飞，箭只是一个白叉、右下四分之一一团每帧换样的白螺旋；「远」箭只露六七帧小点加细线；「迎」正对着拍成一颗过曝的白胶囊；
 //   擦柱火星只有一帧（机位 300 米/秒跟着箭，火星一出来就甩到身后）。照参考片 6:46.67～6:47.73：箭本身最显眼，箭杆、箭羽看得清。
 //   所以「追」「迎」都偏开箭轴 28° 斜着拍、螺旋箭尾后 9 米里不画（风矢计划）；擦柱另给一镜定机位，看火星和灰留在柱顶（箭在「追」里擦过去）；「远」箭入画就切进来
+// 起转 1.4 秒同一个中景太拖（看片乙 该改 4、用户 12-05 第 13 条）：特写只留 0.8 秒，后 0.6 秒蓄力挪进「放」那一镜的侧面中景（慢推），
+//   放完多留 9 帧看气浪环、梁上的灰被吹出去（原来放箭只有 6 帧）
+const LOOSE_AT = 0.8;
 const shot = {
-  spin: [0, release],
-  loose: [release, 1.5],
+  spin: [0, LOOSE_AT],
+  loose: [LOOSE_AT, release + 0.15],
   // 「追」0.23 秒（14 帧）：箭杆、箭羽认出来以后还跟着飞一阵，箭在这一镜里擦过柱角（1.667），擦柱那一镜接着拍柱顶的火星和灰（第三版三看甲 中 1：原来 10 帧，箭刚认出来就切）。
   //   不拉到 1.78：第 104 帧（1.733）机位擦着箭路南边一根垂岩（游戏 −819, −36, 226）过去，离 0.47 米，左半边画面盖上一格黑青块，所以切在它前一帧
-  chase: [1.5, 1.73],
+  chase: [release + 0.15, 1.73],
   skim: [1.73, 1.93],
   wide: [1.93, 2.17],
   meet: [2.17, 2.36],
@@ -277,10 +286,11 @@ const shot = {
   parry: [2.36, hitT + 0.153],
   roof: [hitT + 0.153, chiburiStart - 0.03],
   flick: [chiburiStart - 0.03, leapOff.t0 + 0.25],
-  takeoff: [leapOff.t0 + 0.25, 5.05],
+  // 他越过塔东边飞出画面就切（看片乙 可留 5：原来到 5.05，梁上空镜 0.33 秒）
+  takeoff: [leapOff.t0 + 0.25, hpTimes.jump + 0.2],
   // 「跳广场」落地后 0.1 秒（他起跑那一刻）就切，「冲」从他已经跑起来拍：落地以后 0.5 秒里刘心忠头一炮炸在画下沿、金色放射线扫满画、
   //   镜头往西摇只剩翻滚碎块（第三版二轮复看甲 严重 2）
-  dive: [5.05, hpTimes.runStart],
+  dive: [hpTimes.jump + 0.2, hpTimes.runStart],
   // 「冲」跟到他以 91.0 m/s 爆发冲穿广场南边柱廊的豁口（7.04）：撞墙那一镜的机位在柱廊南边，他还在柱廊北边时被柱子挡着
   run: [hpTimes.runStart, 7.04],
   // 撞墙另给一镜：原来「冲」一直跟到墙根，机位停在墙根台阶前，他转向墙那几帧擦着镜头过、半屏糊块（看片甲 轻 441–444）；
@@ -313,7 +323,7 @@ export const beat: Beat = {
     const wide = t >= shot.wide[0] && t < shot.wide[1];
     const meet = t >= shot.meet[0] && t < shot.meet[1];
     return t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart
-      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 3, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1.5 : 0.2, ...(meet ? { spiral: 0.2 } : {}) }]
+      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 5, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1.5 : 0.2, ...(meet ? { spiral: 0.2 } : {}) }]
       : [];
   },
   shots: [
@@ -325,7 +335,13 @@ export const beat: Beat = {
     } },
     // 放：梁南边侧面中景，出风口炸出一锥气流、一圈冲击扭曲，箭没了
     // 接：爆炸环境：梁上的灰被风矢吹飞、蜡烛一排灭掉
-    { name: '放', t0: shot.loose[0], t1: shot.loose[1], cam: () => ({ pos: G4(-721.3, -32.45, 239.4), tgt: G4(-720.6, -32.75, 235.4), lens: 20 }) },
+    //   蓄力那 0.6 秒慢推 20 → 23 mm；放箭那一下机位被风往后推 0.45 米（0.12 秒缓出，不是震）
+    { name: '放', t0: shot.loose[0], t1: shot.loose[1], cam: (t) => {
+      const pos0 = G4(-721.3, -32.45, 239.4);
+      const tgt = G4(-720.6, -32.75, 235.4);
+      const blown = smoothstep01(win(t, release, release + 0.12));
+      return { pos: add3(pos0, scale3(norm3(sub3(pos0, tgt)), 0.45 * blown)), tgt, lens: lerp(20, 23, smootherstep01(win(t, shot.loose[0], release))) };
+    } },
     // 追：跟着箭飞（参考片 6:46.67～6:47.07）。机位在箭身中点后 2.0 米、左（南）1.0、下 0.25，偏开箭轴 28°、一样 300 米/秒：箭杆、四片箭羽斜着看得清，
     //   箭朝画左飞，和「放」（梁南边）、「远」「迎」（都在箭路南边）同一边不越轴（原来在箭北边，一秒里箭先往左、再往右、再往左，第三版三看甲 中 1）；
     //   洞顶离箭只有两三米，从画上沿往后刷；看着箭前 5 米
@@ -416,7 +432,8 @@ export const beat: Beat = {
   stops: [{ t: hitT, hold: PARRY_HOLD }, { t: wallHit.t, hold: WALL_HOLD }],
   hits: [
     // 放箭那一下的冲击环和震屏（风矢计划画气流锥和扭曲，震屏走打中）
-    { t: release, at: nockedTip, kind: 'boom', strength: 1.2, dir: arrowDir },
+    //   1.2 → 1.8（用户 12-05 第 13 条「特效保守，体现不出射箭的威力」）
+    { t: release, at: nockedTip, kind: 'boom', strength: 1.8, dir: arrowDir },
     // 招架闪光缩到一半（夜幕原版 3.7 米宽的像素菱形正盖住他的脸和胸口，看片甲 12-03）
     //   灯压到三成半：离他胸口一米的白光把他整个人照成粉白（复看甲 轻 1356–1358；夜幕原版的配色不动）
     { t: hitT, at: contact, kind: 'parry', strength: 2.4, dir: arrowDir, blade: { root: bladeRoot, tip: bladeTip }, arrowVel: scale3(arrowDir, DEFLECT_V / 0.35), deflect: deflectAim, parryScale: 0.5, look: { light: { scale: 0.35 } } },
@@ -425,7 +442,8 @@ export const beat: Beat = {
     { t: hpTimes.jump, at: beamFeet, kind: 'land', strength: 0.8, dir: [0, 0, -1] },
     ...chaseHits.filter((h) => h.t < A3END).map(({ hold: _h, ...h }) => h),
     // 刘心忠广场超高速火箭跳爆坑级迫击炮（3 层炽金定向推冲环 + 广场北墙脚爆墙飞石 + 近景控光严防洗白爆闪）
-    ...liuRocketHits(0, 0, A3END),
+    //   点光压一半：跳广场末、冲那几炮把整面深板岩照成砂岩黄 6～12 帧（看片乙 该改 11）；只压这一段，6-破墙追击 照旧
+    ...liuRocketHits(0, 0, A3END).map((h) => ({ ...h, look: { ...h.look, light: { ...h.look?.light, scale: (h.look?.light?.scale ?? 1) * 0.5 } } })),
   ],
   breaks: [
     // 风矢挑飞连穿垂岩贯墙级巨洞与成片碎石雨（离屋里感测体 16 格，原版听不见）
@@ -481,6 +499,11 @@ export const beat: Beat = {
       })),
   ],
   boostRings: [
+    // 放箭：出风口顺着箭炸出两层气浪环，近的一层快、远的一层大（用户 12-05 第 13 条，看片乙 该改 4）
+    { t: release, at: add3(nockedTip, scale3(arrowDir, 0.35)), dir: arrowDir, radius: 3.4, durationSec: 0.34, rings: 3, style: 'wind', intensity: 0.8, seed: 391 },
+    { t: release + 0.04, at: add3(nockedTip, scale3(arrowDir, 1.2)), dir: arrowDir, radius: 6.5, durationSec: 0.55, rings: 2, style: 'wind', intensity: 0.5, seed: 392 },
+    // 磕箭：刀碰上那一点炸开一圈风压（亮度压低，招架闪光已经压到一半防盖脸）
+    { t: hitT, at: contact, dir: arrowDir, radius: 3.0, durationSec: 0.3, rings: 2, style: 'wind', intensity: 0.42, seed: 393 },
     // 黄叛从门框 16 米砸落广场时的冲击气环
     { t: hpTimes.plazaLand, at: hpTrack.at(hpTimes.plazaLand), dir: [0, 0, 1], radius: 4.8, durationSec: 0.36, rings: 2, style: 'knockback', intensity: 0.78, seed: 381 },
   ],
@@ -489,11 +512,21 @@ export const beat: Beat = {
   pulses,
   // 环境交互：撞穿广场西墙、落广场（碎渣一圈、尘浪、放射裂纹），疾跑每步压一个浅坑；箭扎进垂岩
   env: [
+    // 放箭的风压贴着梁面顺着箭推出去、磕箭的风压擦着墙沿吹开：扬灰、吹起碎渣（用户 12-05 第 13 条）
+    { kind: 'gust', t: release, at: beamFeet, dir: norm3([arrowDir[0], arrowDir[1], 0]), strength: 2.4, seed: 394 },
+    { kind: 'gust', t: hitT, at: liFeet, dir: norm3([arrowDir[0], arrowDir[1], 0]), strength: 1.8, seed: 395 },
     ...chaseEnv.filter((e) => e.t < A3END),
     { kind: 'steps', t: hpTimes.runStart, steps: hpSteps.filter((s) => s.t < A3END), strong: true, by: '人', seed: 151 },
   ] satisfies EnvDef[],
   // 声波环放大 3.6 倍（原版一格大，叫后 0.5 秒才 0.4 格，看片甲 #5）
   shrieks: [{ t: shriekT, shrieker: wallShrieker, warning: 2, ringScale: 3.6 }],
-  fx: () => ({ puffs: roofDust }),
+  // 蓄力：鼓风机那一点冷光从放箭前 0.6 秒一路涨，放箭那一下一闪 0.18 秒褪掉（停顿以前，故事秒 − 段起点 = 动作秒）
+  fx: (s) => {
+    const t = s - storyAt(key, 0);
+    const charge = smoothstep01(win(t, release - 0.6, release)) * (t < release ? 1 : 0);
+    const flash = t >= release ? 1 - smoothstep01(win(t, release, release + 0.18)) : 0;
+    const lights = charge + flash > 0.01 ? [{ at: add3(nockedTip, scale3(arrowDir, 0.4)), color: '#c8ecff', intensity: 4 * charge + 9 * flash, distance: 7 + 5 * flash }] : [];
+    return { puffs: roofDust, lights };
+  },
   wool: [{ t: leapOff.t1 - 0.16, cell: outWool }],
 };
