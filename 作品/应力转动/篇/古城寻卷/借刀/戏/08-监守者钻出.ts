@@ -157,7 +157,7 @@ export const huangPanAt = (a: number): HuangPanState => {
   if (a < HP_JUMP1) {
     // 23 m/s 腾空越白羊毛
     const k = win(a, HP_JUMP0, HP_JUMP1);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k));
+    const j = mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k));
     const pose = { ...placePose(j, p, hpVaultYaw), ground: 0, pitch: lerp(-24, -10, k) };
     return { pose: clearFloor(pose, '黄叛', HP0[2]), bowPull: 0, afterimage: 'highSpeed' };
   }
@@ -252,7 +252,7 @@ export const liuAt = (a: number): LiuState => {
   }
   if (a < LIU_JUMP1) {
     const k = win(a, LIU_JUMP0, LIU_JUMP1);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k));
+    const j = mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k));
     return { pose: clearFloor({ ...placePose(j, p, liuVaultYaw), ground: 0, pitch: -16 }, '刘心忠', LIU0[2]), afterimage: 'highSpeed' };
   }
   if (a < liuSprint.t1) {
@@ -314,7 +314,7 @@ export const liYingAt = (a: number): LiYingState => {
   if (a < LI_JUMP1) {
     // 22.5 m/s 从容无声西跃，落向既有白羊毛
     const k = win(a, LI_JUMP0, LI_JUMP1);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k) * 0.85);
+    const j = mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k) * 0.85);
     return {
       pose: clearFloor({ ...placePose(j, p, liJumpYaw), ground: 0, pitch: -12 }, '李樱', LI0[2]),
       blade: sheathed,

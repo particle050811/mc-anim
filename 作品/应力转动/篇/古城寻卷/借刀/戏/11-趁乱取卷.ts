@@ -173,7 +173,7 @@ export const liYingAt = (a: number): LiYingState => {
   }
   if (a < times.wallKick) {
     const k = win(a, times.jump1Start, times.wallKick);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k));
+    const j = mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k));
     return { pose: clearFloor({ ...placePose(j, p, cornerYaw), ground: 0, pitch: -16 }, '李樱', STAND[2]), blade: sheathed, afterimage: 'highSpeed' };
   }
   if (a < times.jump2Start) {
@@ -185,7 +185,7 @@ export const liYingAt = (a: number): LiYingState => {
   if (a < times.wallLand) {
     // 30 m/s 二段斜跃直扑北侧 8 格高墙断梁东端
     const k = win(a, times.jump2Start, times.wallLand);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k));
+    const j = mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k));
     return { pose: clearFloor({ ...placePose(j, p, wallYaw), ground: 0, pitch: -14 }, '李樱', WALL_STEP[2]), blade: sheathed, afterimage: 'highSpeed' };
   }
   // 轻巧落定 z=221 高墙断梁东端半蹲收势，头微转向东边战场准备脱身（完美对接 7-交手「瞥见」）

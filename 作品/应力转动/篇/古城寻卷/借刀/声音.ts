@@ -22,7 +22,7 @@ import { times as chaseTimes } from './戏/04-破墙追击.ts';
 import { chaseSounds, times as vexTimes } from './戏/05-拆恼鬼.ts';
 import { times as mortarTimes } from './戏/06-迫击炮.ts';
 import { times as emergeTimes } from './戏/08-监守者钻出.ts';
-import { times as borrowTimes } from './戏/09-借刀.ts';
+import { passPoint as borrowPass, times as borrowTimes } from './戏/09-借刀.ts';
 import { times as shieldTimes } from './戏/10-碎盾.ts';
 import { times as woolTimes } from './戏/11-趁乱取卷.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
@@ -683,20 +683,46 @@ const fanCues = (): Cue[] =>
     return out;
   });
 
+// 狂风呼啸：化出风扇的那两箭（6-风矢借道 蓄力射箭、7-借刀 急射）放箭起一股持续、低沉、带呼号的狂风。用户 12-05：「这两层风声都不是我期望的风声，
+//   [蓄力]射箭应该有狂风呼啸的声音 这样才能匹配射出这一箭的威势」——挥刀似的重破风、鞘翅的气流声都不算。三层不同的文件，各自按档封顶（峰值高，单条拉不响）叠起来：
+//   - 爆：末影龙扇翅那一拍（低频一大口气），降调 0.8 更沉
+//   - 身子：铁魔法疾风术（spell.gust.cast）：宽带风噪、低频厚，1.8 kHz 一条一直响的呼号；降调 0.85 后呼号落到 1.5 kHz 上下，正响的身子 1.2 秒、自己收尾
+//   - 底：原版灵魂沙峡谷的风（soulsand_valley/wind，环境音里那几声）从正响处切进来垫在底下，1.5 秒淡完
+//   不用幻翼俯冲（后半截是它自己的尖叫）、激流（带水声）、鞘翅（气流声）
+// 响度（cue 的，实放见下）：蓄满那一箭给到各自封顶那一档（扇翅 −25、疾风 −21.5、峡谷风 −22.5 LUFS 实放，叠起来 −18 上下）；
+//   急射那一箭小一号（疾风、峡谷风实放 −25）：放箭后 0.21 秒刀上就磕箭，招架声正叠在狂风最响的那截上，照蓄满那一档给，照 cue 表离线预混整段峰值 −0.3 dBFS，过了 −1 的线
+const GALE = {
+  charged: { flap: 3, gust: 1, wind: 18, lufs: { burst: -22, body: -18.5, bed: -19.5 } },
+  hurried: { flap: 6, gust: 3, wind: 22, lufs: { burst: -23.5, body: -22, bed: -22 } },
+} as const;
+const galeCues = (story: number, at: V3, v: (typeof GALE)[keyof typeof GALE]): Cue[] => [
+  { story, asset: `音效/entity.ender_dragon.flap.${v.flap}`, lufs: v.lufs.burst, rate: 0.8, at, label: '狂风爆', tier: '重' },
+  { story, asset: `音效/irons_spellbooks.spell.gust.cast.${v.gust}`, lufs: v.lufs.body, rate: 0.85, at, label: '狂风', tier: '重' },
+  // 峡谷风开头一秒多是慢慢起来的：从文件 2.5 秒（正响处）切进来（入点按放的秒给：2.5 ÷ 速率）
+  { story: round3(story + 0.03), asset: `音效/ambient.soul_sand_valley.additions.${v.wind}`, lufs: v.lufs.bed, rate: 0.9, at, label: '狂风底', tier: '重', inSec: round3(2.5 / 0.9), len: 1.5, fade: 1.0 },
+];
+/** 蓄力那一口吸气：疾风术的蓄力声（宽带的风往里收、越来越响，文件 0.7 秒最响）：切进来的入点让最响那一下落在放箭前 0.05 秒，到放箭收掉 */
+const intakeGustCues = (from: number, release: number, at: V3): Cue[] => {
+  const skip = Math.max(0, 0.75 - (release - from));
+  return [{ story: from, asset: '音效/irons_spellbooks.spell.gust.charge', lufs: -21, at, label: '风扇吸气', tier: '重', inSec: round3(skip), len: round3(release - from + 0.02), fade: 0.05 }];
+};
+
 // 6-追兵落城 末、6-风矢借道 头那一截蓄力射箭（用户 12-05：照分镜编排，不快进慢放），声照分镜配，不走上面平均分三截的那套：
 // - 望：主观镜头 0.2 秒从 35 推到 600 mm，一声望远镜拉近（不给声源：他眼里的）
 // - 化扇：冷光一闪一声镜像术的「嗡」加一声紫水晶脆响；第一截转速声截在切走那一刻——切到 370 米外的李樱时机位远在 48 格外，原版听不见，
 //   李樱那两镜（远光、按刀）只垫一层极轻的远处嗡鸣（不给声源：他那头听见的），按刀那下左手扣鞘、拇指推锷两声轻响
-// - 蓄满：转速声满档、一声往上拔的蓄力（传送门触发声提速）、一口吸气；放箭同上（风矢出、风矢风）再加机械动力的「噗」；箭迎面来那一下同上
+// - 蓄满：转速声满档、一声往上拔的蓄力（传送门触发声提速，压在风底下）、一口吸气（铁魔法疾风术的蓄力：宽带的风往里收，不是鞘翅那种气流声）；
+//   放箭起一股狂风呼啸（galeCues）再加机械动力的「噗」；箭迎面来那一下同上
 const chargedShotCues = (): Cue[] => {
   const zoom = round3(storyOf('6-追兵落城', fallTimes.povIn));
   const out: Cue[] = [{ story: zoom, asset: variant('音效/item.spyglass.use', 4, zoom), lufs: -27, label: '望远', tier: '中' }];
-  const f = bowFanSpecs().find((g) => g.materialize);
+  const f = bowFanSpecs().find((g) => g.materialize && segmentAt(g.spinStart).key === '6-风矢借道');
   if (!f) return out;
   const at = (t: number) => round3(storyOf('6-风矢借道', t));
   const release = fanRelease(f);
   const s0 = round3(f.spinStart);
-  const [notice, grip, charge] = [at(fanShots.notice), at(fanShots.grip), at(fanShots.charge)];
+  // 蓄满的切点按段内秒算回来是 0.8499…，落在上一镜「按刀」里（镜头在 370 米外的李樱那头），蓄满起的三条会按听不见丢掉：往后挪 1 毫秒进蓄满
+  const [notice, grip, charge] = [at(fanShots.notice), at(fanShots.grip), round3(at(fanShots.charge) + 0.001)];
   const li = beats['6-风矢借道'].liYing(fanShots.iai).pose.loc as V3;
   const hilt: V3 = [li[0], li[1], li[2] + 1.0];
   out.push(
@@ -707,14 +733,43 @@ const chargedShotCues = (): Cue[] => {
     { story: round3(grip + 0.04), asset: variant('音效/item.armor.equip_generic', 6, grip), peak: -24, at: hilt, label: '扣鞘', tier: '中' },
     { story: round3(grip + 0.13), asset: variant('音效/block.chain.hit', 6, grip + 0.13), peak: -26, rate: 1.6, at: hilt, label: '推锷', tier: '中' },
     { story: charge, asset: '音效/entity.minecart.inside', lufs: -21, rate: 1, at: f.tip, label: '风扇转', tier: '中', len: round3(release - charge + 0.15), fade: 0.12 },
-    { story: charge, asset: '音效/block.portal.trigger', lufs: -25, rate: 1.6, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
-    { story: charge, asset: '音效/item.elytra.flying', lufs: -24, rate: 0.9, at: f.tip, label: '风扇吸气', tier: '中', len: round3(release - charge), fade: 0.1 },
-    { story: release, asset: numbered('音效/efn.whoosh_heavy', 4, release), lufs: -15, rate: 0.8, at: f.tip, label: '风矢出', tier: '重' },
+    { story: charge, asset: '音效/block.portal.trigger', lufs: -27, rate: 1.6, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
+    ...intakeGustCues(charge, release, f.tip),
     { story: release, asset: '音效/create.fwoomp', lufs: -18, at: f.tip, label: '风矢出', tier: '重' },
-    { story: release, asset: '音效/item.elytra.flying', lufs: -19, rate: 1.4, at: f.tip, label: '风矢风', tier: '中', len: 0.5, fade: 0.35 },
+    ...galeCues(release, f.tip, GALE.charged),
   );
   const hit = allHits.find((h) => h.kind === 'parry' && h.story > release && h.story - release < 1.6);
   if (hit) out.push({ story: round3(hit.story - 0.2), asset: numbered('音效/efn.whoosh_heavy', 4, hit.story), lufs: -17, rate: 1.2, at: hit.at, label: '风矢来', tier: '重' });
+  return out;
+};
+
+// 7-借刀 黄叛急射那一箭加了弓前风扇（用户 12-05：「这边射出的箭怎么没有鼓风机加速？」），照 6-风矢借道 那一箭的配法、按急射排短：
+// - 化扇：镜像术的「嗡」、紫水晶脆响；转速声一条接到放箭后
+// - 急蓄：传送门触发声压在风底下、疾风术蓄力那口吸气；放箭：机械动力的「噗」+ 狂风（galeCues 另一套文件，不和 6-风矢借道 那一箭同一组）
+// - 擦身：风矢贴着监守者身侧过去那一下一声重破风（提速、声源在擦过的那一点），触须炸亮一串咔哒
+// - 弹回：停顿完刀上炸开的风压一拍（末影龙扇翅），箭带着风飞回去
+const borrowShotCues = (): Cue[] => {
+  const f = bowFanSpecs().find((g) => g.materialize && segmentAt(g.spinStart).key === '7-借刀');
+  if (!f) return [];
+  const at = (a: number) => round3(storyOf('7-借刀', a));
+  const release = fanRelease(f);
+  const s0 = round3(f.spinStart);
+  const charge = round3(release - 0.42);
+  const pass = at(borrowTimes.pass);
+  const head = beats['7-借刀'].warden?.(borrowTimes.pass)?.p;
+  const parry = allHits.find((h) => h.seg === '7-借刀' && h.kind === 'parry');
+  const out: Cue[] = [
+    { story: s0, asset: variant('音效/entity.illusioner.mirror_move', 2, s0), lufs: -23, rate: 1.25, at: f.tip, label: '风扇化出', tier: '中' },
+    { story: s0, asset: variant('音效/block.amethyst_block.hit', 12, s0), peak: -22, rate: 1.35, at: f.tip, label: '风扇化出', tier: '中' },
+    { story: round3(s0 + 0.06), asset: '音效/entity.minecart.inside', lufs: -23, rate: 0.95, at: f.tip, label: '风扇转', tier: '中', len: round3(release - s0 + 0.06), fade: 0.1 },
+    { story: charge, asset: '音效/block.portal.trigger', lufs: -27, rate: 1.7, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
+    ...intakeGustCues(charge, release, f.tip),
+    { story: release, asset: '音效/create.fwoomp', lufs: -18, at: f.tip, label: '风矢出', tier: '重' },
+    ...galeCues(release, f.tip, GALE.hurried),
+    { story: round3(pass - 0.04), asset: numbered('音效/efn.whoosh_heavy', 4, pass), lufs: -17, rate: 1.35, at: borrowPass, label: '风矢擦身', tier: '重' },
+  ];
+  if (head) out.push({ story: round3(pass + 0.02), asset: variant('音效/entity.warden.tendril_clicks', 6, pass), lufs: -24, at: [head[0], head[1], head[2] + 2.6], label: '触须', tier: '中' });
+  if (parry) out.push({ story: at(borrowTimes.hitA + 0.001), asset: '音效/entity.ender_dragon.flap.3', lufs: -25, rate: 0.95, at: parry.at, label: '风压', tier: '重' });
   return out;
 };
 
@@ -927,7 +982,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...chargedShotCues(), ...detailCues(), ...dodgeCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...chargedShotCues(), ...borrowShotCues(), ...detailCues(), ...dodgeCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };

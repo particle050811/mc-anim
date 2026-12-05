@@ -11,14 +11,14 @@ import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 
 /** 李樱的几个架势 */
 export const liPoses = {
-  /** 松着的居合架势：右手虚扣左腰刀柄、左手按鞘 */
-  iaiLoose: { pitch: -10, headPitch: 8, legR: 18, kneeR: 24, legL: -14, kneeL: 18, legRRoll: -6, legLRoll: -8, armR: 26, armRRoll: 44, elbowR: 70, armL: 10, armLRoll: 22, elbowL: 56, twist: 18, headYaw: -14 },
+  /** 松着的居合架势：右手虚扣左腰刀柄、左手按鞘（两手往里收多少同 姿势库 poses.iaiReady 的说明） */
+  iaiLoose: { pitch: -10, headPitch: 8, legR: 18, kneeR: 24, legL: -14, kneeL: 18, legRRoll: -6, legLRoll: -8, armR: 26, armRRoll: 18, elbowR: 70, armL: 10, armLRoll: 6, elbowL: 56, twist: 18, headYaw: -14 },
   /** 侧身闪：重心甩到一边、两臂张开 */
   dodge: { pitch: -16, headPitch: 14, legR: -24, kneeR: 34, legL: 34, kneeL: 46, legLRoll: -18, legRRoll: -8, armR: 30, armRRoll: -46, elbowR: 30, armL: 36, armLRoll: -50, elbowL: 30, twist: 30, headYaw: -30 },
   /** 矮身躲过头顶那一下：深蹲、抬眼（左小腿立着撑地：小腿往后平躺就成了跪，膝盖插进地） */
-  duck: { pitch: -38, headPitch: 34, legR: 96, kneeR: 142, legL: 90, kneeL: 120, legLRoll: -14, legRRoll: -10, armR: 34, armRRoll: 40, elbowR: 76, armL: 40, armLRoll: 30, elbowL: 60, twist: 10 },
+  duck: { pitch: -38, headPitch: 34, legR: 96, kneeR: 138, legL: 90, kneeL: 120, legLRoll: -14, legRRoll: -10, armR: 34, armRRoll: 12, elbowR: 76, armL: 40, armLRoll: 12, elbowL: 60, twist: 10 },
   /** 起跳前压低 */
-  crouch: { pitch: -30, headPitch: 30, legR: 70, kneeR: 116, legL: 54, kneeL: 104, armR: 18, armRRoll: 46, elbowR: 74, armL: -20, armLRoll: 10, elbowL: 30, twist: 24 },
+  crouch: { pitch: -30, headPitch: 30, legR: 70, kneeR: 116, legL: 54, kneeL: 104, armR: 18, armRRoll: 18, elbowR: 74, armL: -20, armLRoll: 10, elbowL: 30, twist: 24 },
   /** 空中收腿 */
   tuck: { ...poses.tuck, ground: 0 },
   /** 空中舒展（跳出去） */
@@ -29,12 +29,12 @@ export const liPoses = {
   stamp: { pitch: 6, headPitch: -26, legR: -6, kneeR: 4, legL: 84, kneeL: 116, armR: 70, armRRoll: -30, elbowR: 16, armL: 60, armLRoll: -40, elbowL: 20, ground: 0 },
   /** 墙跑一步（脸朝墙、膝抬高） */
   wallStep: { pitch: 4, headPitch: 22, legR: 96, kneeR: 110, legL: -10, kneeL: 30, armR: -40, armRRoll: 6, elbowR: 30, armL: 50, armLRoll: 6, elbowL: 40, ground: 0 },
-  /** 后空翻（团身，翻转角另给） */
-  flipTuck: { pitch: 0, headPitch: 30, legR: 120, kneeR: 150, legL: 116, kneeL: 150, armR: 60, armRRoll: 10, elbowR: 100, armL: 64, armLRoll: 14, elbowL: 100, ground: 0 },
+  /** 后空翻（团身，翻转角另给）：上身略往前卷去抱膝，膝封在 110° 以内、两膝分开（方块腿的膝一过 110° 小腿就埋进大腿；真人空中几乎从不两腿团紧，docs/方块人姿势.md） */
+  flipTuck: { pitch: -14, headPitch: 12, legR: 124, kneeR: 104, legL: 116, kneeL: 108, legRRoll: -8, legLRoll: -8, armR: 52, armRRoll: 10, elbowR: 102, armL: 60, armLRoll: 14, elbowL: 96, ground: 0 },
   /** 甩刀（血振）：刀往右下一甩 */
-  chiburi: { pitch: -12, headPitch: 6, twist: -30, armR: 60, armRRoll: -36, elbowR: 6, armRYaw: -40, armL: 20, armLRoll: 26, elbowL: 60, legR: 26, kneeR: 34, legL: -18, kneeL: 22 },
+  chiburi: { pitch: -12, headPitch: 6, twist: -30, armR: 60, armRRoll: -36, elbowR: 6, armRYaw: -40, armL: 20, armLRoll: 12, elbowL: 60, legR: 26, kneeR: 34, legL: -18, kneeL: 22 },
   /** 收刀入鞘：右手把刀送回左腰 */
-  noto: { pitch: -8, headPitch: 4, twist: 26, armR: 40, armRRoll: 50, elbowR: 64, armL: 14, armLRoll: 26, elbowL: 60, legR: 22, kneeR: 28, legL: -14, kneeL: 18 },
+  noto: { pitch: -8, headPitch: 4, twist: 26, armR: 40, armRRoll: 18, elbowR: 64, armL: 14, armLRoll: 6, elbowL: 60, legR: 22, kneeR: 28, legL: -14, kneeL: 18 },
 } satisfies Record<string, Pose>;
 
 /** 黄叛（左手持弓）的几个姿势 */
@@ -46,15 +46,15 @@ export const hpPoses = {
   /** 拧身反手抡弓（出手末位：左臂平着甩到身体左后方） */
   bowSwing: { pitch: -10, headPitch: 6, legR: 30, kneeR: 40, legL: -10, kneeL: 30, armL: 92, armLRoll: -10, armLYaw: -70, elbowL: 4, armR: 30, armRRoll: -30, elbowR: 40, twist: -46 },
   /** 背上挨了一下：身子往前一折、四肢甩开 */
-  hitBack: { pitch: 26, headPitch: 30, legR: -30, kneeR: 50, legL: -50, kneeL: 30, armR: 150, armRRoll: -50, elbowR: 30, armL: 140, armLRoll: -60, elbowL: 20, ground: 0, twist: 30 },
+  hitBack: { pitch: 26, headPitch: 30, legR: -30, kneeR: 50, legL: -30, kneeL: 40, armR: 150, armRRoll: 36, elbowR: 30, armL: 140, armLRoll: 44, elbowL: 20, ground: 0, twist: 30 },
   /** 空中翻滚（翻转角另给） */
   tumble: { ...poses.flail, ground: 0 },
   /** 仰面贴地铲出去：背着地、两腿往前翘、两手往后扒 */
-  slideBack: { pitch: 82, headPitch: -40, legR: 20, kneeR: 30, legL: 34, kneeL: 50, armR: 150, armRRoll: -40, elbowR: 20, armL: 160, armLRoll: -50, elbowL: 30, ground: 0, twist: 10 },
+  slideBack: { pitch: 82, headPitch: -40, legR: 20, kneeR: 30, legL: 34, kneeL: 50, armR: 150, armRRoll: 30, elbowR: 20, armL: 160, armLRoll: 36, elbowL: 30, ground: 0, twist: 10 },
   /** 撞进墙：缩成一团 */
   crashCurl: { pitch: 70, headPitch: -30, legR: 100, kneeR: 120, legL: 90, kneeL: 130, armR: 80, armRRoll: 20, elbowR: 110, armL: 90, armLRoll: 30, elbowL: 100, ground: 0, twist: 20 },
   /** 埋在碎块里：侧躺、一只手往外撑 */
-  buried: { pitch: 78, headPitch: -20, legR: 30, kneeR: 60, legL: 10, kneeL: 40, armR: 120, armRRoll: -20, elbowR: 40, armL: 60, armLRoll: 30, elbowL: 90, ground: 0, twist: 26 },
+  buried: { pitch: 78, headPitch: -20, legR: 30, kneeR: 60, legL: 10, kneeL: 40, armR: 120, armRRoll: 24, elbowR: 40, armL: 60, armLRoll: 20, elbowL: 90, ground: 0, twist: 26 },
 } satisfies Record<string, Pose>;
 
 /** 刘心忠的几个姿势（右手拿杖） */
@@ -91,8 +91,10 @@ export const gaitAlong = (at: (t: number) => V3, t0: number, t1: number) => {
 /** 一跳里的姿势：起跳舒展 → 空中收腿 → 落地前伸腿；side 交替左右腿在前 */
 export const boundJoints = (u: number, side: 1 | -1, lean = -24): Joints => {
   const stride = 46 * side;
+  // 后腿只往后伸 28°：真人蹬地时后腿和上身差不多一条线，髋伸不过 30°（AAOS），伸 46° 加上前倾，后腿几乎平着拖在身后
+  const front = 46, back = -28;
   const tuckK = bump(u, 0.15, 0.85) * 0.5;
-  const j = full({ pitch: lean, headPitch: -lean - 4, legR: stride, kneeR: 30 + 50 * tuckK, legL: -stride, kneeL: 30 + 60 * (1 - tuckK), armR: -stride * 0.9, armRRoll: 6, elbowR: 30, armL: stride * 0.9, armLRoll: 6, elbowL: 30, ground: 0 });
+  const j = full({ pitch: lean, headPitch: -lean - 4, legR: side > 0 ? front : back, kneeR: 30 + 50 * tuckK, legL: side > 0 ? back : front, kneeL: 30 + 60 * (1 - tuckK), armR: -stride * 0.9, armRRoll: 6, elbowR: 30, armL: stride * 0.9, armLRoll: 6, elbowL: 30, ground: 0 });
   return mixJoints(j, full(liPoses.tuck), tuckK * 0.3);
 };
 

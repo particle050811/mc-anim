@@ -181,11 +181,11 @@ export const leaperPose = (who: '刘' | '黄', t: number): FigurePose | null => 
   const { leap, skidTo, armRScale } = spec;
   if (t < leap.f0) return null; // 还在百米竖井下
   if (t < leap.f1) {
-    // 高速冲出井口带空中前倾翻身收腿姿态（不僵直）
+    // 高速冲出井口带空中前倾翻身收腿姿态（不僵直）：右膝收、左腿往后下方伸。两腿一起再收，上身前倾又不够，就成了坐在半空（用户 12-05 嫌像伪人）
     const p = flightPose(leap, t, { place: false, armRScale });
     const u = clamp01((t - leap.f0) / leap.T);
     const flip = Math.sin(Math.PI * clamp01((u - 0.28) / 0.48));
-    return { ...p, pitch: p.pitch - 22 * flip, kneeR: (p.kneeR ?? 0) + 28 * flip, kneeL: (p.kneeL ?? 0) + 24 * flip };
+    return { ...p, pitch: p.pitch - 22 * flip, kneeR: (p.kneeR ?? 0) + 28 * flip, legL: (p.legL ?? 0) - 44 * flip, kneeL: Math.max(0, (p.kneeL ?? 0) - 10 * flip) };
   }
   const s = t - leap.f1;
   // 重落滑刹：沿北沿地面滑行 1.2~1.4m（先快后慢减速），同时深蹲卸力

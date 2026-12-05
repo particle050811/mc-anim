@@ -3,7 +3,9 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { segmentPlan, segmentSpans, storyAt, type SegKey } from '../时钟.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
-import { screenTime, type Beat, type BlockPos, type BoomDef, type BreakDef, type HitEvent, type LineCue, type PulseDef, type ShriekDef } from './类型.ts';
+import { smoothWeight, smoothedState } from '../动作/去跳.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
+import { actionTime, screenTime, type Beat, type BlockPos, type BoomDef, type BreakDef, type HitEvent, type LineCue, type PulseDef, type ShriekDef } from './类型.ts';
 import { beat as b01 } from './01-古城无声.ts';
 import { beat as b02 } from './02-追兵落城.ts';
 import { beat as b03 } from './03-风矢借道.ts';
@@ -32,7 +34,28 @@ const placeholder = (key: SegKey): Beat => {
 };
 
 const authored: Partial<Record<SegKey, Beat>> = { [b01.key]: b01, [b02.key]: b02, [b03.key]: b03, [b04.key]: b04, [b05.key]: b05, [b06.key]: b06, [b07.key]: b07, [b08.key]: b08, [b09.key]: b09, [b10.key]: b10, [b11.key]: b11, [b12.key]: b12, [b13.key]: b13, [b14.key]: b14 };
-export const beats: Readonly<Record<SegKey, Beat>> = Object.fromEntries(segmentPlan.map((s) => [s.key, authored[s.key] ?? placeholder(s.key)])) as Record<SegKey, Beat>;
+
+const artSpan = (x: SwordArt): [number, number] => {
+  if (x.kind === 'arc') return [x.arc.sec, x.arc.sec + (x.arc.sweepSec ?? 5 / 60)];
+  const sec = x.kind === 'drive' ? x.drive.sec : x.kind === 'rapid' ? x.rapid.sec : x.kind === 'swords' ? x.swords.sec : x.jc.sec;
+  return [sec, sec];
+};
+/** 三个人的关节角去突跳（动作/去跳.ts，用户 12-05 要动作接近真人）。这些时刻前后原样：段头段尾（和上下段交接的姿势）、切镜、
+ *  打中（接触那一帧）、李樱砍盾和剑技从出手到扫完（刀身、斩击弧照原姿势算） */
+const deJitter = (b: Beat, sec: number): Beat => {
+  const end = actionTime(sec, b.stops);
+  const keep: [number, number][] = [[0, 0], [end, end], ...b.shots.map((s): [number, number] => [s.t0, s.t0]), ...(b.hits ?? []).map((h): [number, number] => [h.t, h.t])];
+  const blade = (b.shieldHits ?? []).filter((h) => h.kind === 'blade').map((h): [number, number] => [h.t, h.t]);
+  const li = smoothWeight([...keep, ...blade, ...(b.swordArts ?? []).map(artSpan)]);
+  const others = smoothWeight(keep);
+  return {
+    ...b,
+    liYing: (a) => smoothedState(b.liYing, a, li(a)),
+    huangPan: (a) => smoothedState(b.huangPan, a, others(a)),
+    liuXinzhong: (a) => smoothedState(b.liuXinzhong, a, others(a)),
+  };
+};
+export const beats: Readonly<Record<SegKey, Beat>> = Object.fromEntries(segmentPlan.map((s) => [s.key, deJitter(authored[s.key] ?? placeholder(s.key), s.sec)])) as Record<SegKey, Beat>;
 for (const s of segmentPlan) if (beats[s.key].key !== s.key) throw new Error(`段 ${s.key} 挂的戏是 ${beats[s.key].key}`);
 
 /** 段内动作秒 → 故事秒（画面上那一刻） */

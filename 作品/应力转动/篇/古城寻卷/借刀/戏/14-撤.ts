@@ -270,7 +270,7 @@ const runner = (track: ParkourTrack, a: number, vRef: number, height: number) =>
   if (air >= 0) {
     const j = poseTrack([
       { t: 0, pose: { ...poses.dash, pitch: -20 } },
-      { t: 0.35, pose: { ...poses.tuck, pitch: -10 }, ease: 'out' },
+      { t: 0.35, pose: { ...poses.leap, pitch: -10 }, ease: 'out' },
       { t: 0.8, pose: { ...poses.airSpread, pitch: -16, legR: 46, kneeR: 50 }, ease: 'inOut' },
       { t: 1, pose: { ...poses.dash, pitch: -26 }, ease: 'inOut' },
     ])(air);
