@@ -104,13 +104,22 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   // 画面：一截一个小片重压（在渲染闸里排，4K 重压吃满 CPU），再拷流接上、和声音封进一个 mp4
   const size = videoInfo(outputs[0]!.画面);
   const piecePaths = pieces.map((_, k) => path.join(workDir, `截${String(k + 1).padStart(3, '0')}.mp4`));
-  await (opts.backend ?? realBackend).passRenderGate(async () => {
+  const backend = opts.backend ?? realBackend;
+  await backend.passRenderGate(async () => {
+    // 帧进度报给闸（-progress 每半秒一行 frame=N），调度才看得到在出帧、不报「无帧」
+    let done = 0;
     for (const [k, p] of pieces.entries()) {
       const label = p.kind === 'black' ? '黑场' : `${p.kind === 'freeze' ? '定格 ' : ''}${p.segment} ${p.from}-${p.to - 1}`;
       console.log(`== 重压 第 ${k + 1}/${pieces.length} 截：${label}（${p.frameCount} 帧）`);
-      await runCmd(lowPriority([ffmpeg, '-v', 'error', '-y', ...encodePieceArgs(p, p.segment ? artifact.get(p.segment)!.画面 : null, piecePaths[k]!, fps, size, opts.level)]));
+      const progress = (line: string) => {
+        const m = /^frame=(\d+)/.exec(line);
+        if (m) backend.gateHeartbeat(done + Math.min(Number(m[1]), p.frameCount));
+      };
+      await runCmd(lowPriority([ffmpeg, '-v', 'error', '-nostats', '-progress', 'pipe:1', '-y', ...encodePieceArgs(p, p.segment ? artifact.get(p.segment)!.画面 : null, piecePaths[k]!, fps, size, opts.level)]), { onStdoutLine: progress });
       const got = videoInfo(piecePaths[k]!).frameCount;
       if (got !== p.frameCount) throw new Error(`第 ${k + 1} 截（${label}）压出来 ${got} 帧，应该是 ${p.frameCount} 帧`);
+      done += p.frameCount;
+      backend.gateHeartbeat(done);
     }
   }, undefined, {}, { kind: '剪辑重压', work: workName(), frameCount: totalFrames, itemCount: pieces.length, purpose: process.env.ANIM_PURPOSE ?? '产出' });
   const concatListPath = path.join(workDir, '接.txt');

@@ -41,10 +41,20 @@ export const tryRun = (cmd: readonly string[], opts: SpawnOptions = {}) => {
   return { exitCode: r.error ? null : r.status, stdout: String(r.stdout ?? ''), stderr: r.error ? String(r.error.message) : String(r.stderr ?? '') };
 };
 
-/** 异步跑；输出继承到终端（ffmpeg 进度、报错直接给人看），stderr 另收一份放进报错 */
-export const runCmd = (cmd: readonly string[], opts: SpawnOptions & { quiet?: boolean } = {}): Promise<void> =>
+/** 异步跑；输出继承到终端（ffmpeg 进度、报错直接给人看），stderr 另收一份放进报错。给了 onStdoutLine 就不接终端，stdout 一行一行交给它（ffmpeg -progress pipe:1 报帧数） */
+export const runCmd = (cmd: readonly string[], opts: SpawnOptions & { quiet?: boolean; onStdoutLine?: (line: string) => void } = {}): Promise<void> =>
   new Promise((resolve, reject) => {
-    const child = spawn(cmd[0]!, cmd.slice(1), { ...opts, stdio: ['ignore', opts.quiet ? 'ignore' : 'inherit', 'pipe'] });
+    const { onStdoutLine, quiet, ...spawnOpts } = opts;
+    const child = spawn(cmd[0]!, cmd.slice(1), { ...spawnOpts, stdio: ['ignore', onStdoutLine ? 'pipe' : quiet ? 'ignore' : 'inherit', 'pipe'] });
+    if (onStdoutLine) {
+      let rest = '';
+      child.stdout?.setEncoding('utf8');
+      child.stdout?.on('data', (d: string) => {
+        const lines = (rest + d).split(/\r?\n/);
+        rest = lines.pop() ?? '';
+        for (const line of lines) onStdoutLine(line);
+      });
+    }
     // 调度取消直接退出，不会等 finally；一并停止本次启动的叶子进程，避免转码继续占资源。
     const undo=registerCleanup(()=>{child.kill('SIGTERM');});
     child.once('close',undo);
@@ -53,7 +63,7 @@ export const runCmd = (cmd: readonly string[], opts: SpawnOptions & { quiet?: bo
     child.stderr?.on('data', (d: string) => {
       stderr += d;
       if (stderr.length > 1 << 20) stderr = stderr.slice(-(1 << 19));
-      if (!opts.quiet) process.stderr.write(d);
+      if (!quiet) process.stderr.write(d);
     });
     child.on('error', reject);
     child.on('close', (code) => (code === 0 ? resolve() : reject(new SubprocessError(cmd, code, stderr))));

@@ -50,7 +50,8 @@ const makeOutput = (segKey: string, outputFrames: number, outputStartFrame: numb
 const gray = (file: string, frame: number) => spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `select=eq(n\\,${frame}),scale=160:90,format=gray`, '-vframes', '1', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 }).stdout as Buffer;
 const meanDiff = (a: Buffer, b: Buffer) => a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / a.length;
 
-const backend = { passRenderGate: async (fn: () => Promise<unknown>) => fn() } as unknown as RenderBackend;
+const heartbeat = vi.fn();
+const backend = { passRenderGate: async (fn: () => Promise<unknown>) => fn(), gateHeartbeat: heartbeat } as unknown as RenderBackend;
 const makeRunRecord = () => ({ log: vi.fn(), artifacts: [] as string[], stage: [] }) as unknown as RunRecord;
 
 describe.skipIf(!hasFfmpeg)('剪成片', () => {
@@ -68,6 +69,10 @@ describe.skipIf(!hasFfmpeg)('剪成片', () => {
     const { dir, film, manifest } = await assembleCutFilm(cutFile, { level: '预览', name: '工作-剪辑测试', target: 'draft', runRecord: makeRunRecord(), backend });
     // 30 + 3 + 120 + 45 + 12
     expect(videoInfo(film).frameCount).toBe(210);
+    // 重压时帧进度报给闸：一路涨到总帧数
+    const frames = heartbeat.mock.calls.map((c) => c[0] as number);
+    expect(frames.at(-1)).toBe(210);
+    expect(frames.every((f, i) => i === 0 || f >= frames[i - 1]!)).toBe(true);
     expect(manifest.totalFrameCount).toBe(210);
     // 截点：成片第 0 帧 = 乙第 30 帧、第 33 帧 = 甲第 0 帧、第 197 帧 = 乙第 44 帧、定格最后一帧 = 乙第 44 帧
     const [ja, yi] = [fake.outputs[0] as { 画面: string }, fake.outputs[1] as { 画面: string }];
