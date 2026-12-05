@@ -23,7 +23,7 @@ import { storyAt } from '../时钟.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
 import { clearFloor, endB3, flat, gaitTable, kneelSafe, runningPose, runSample, runSteps, settle, sprint, tremble, wardenFrameState, wardenStepsEnv } from './转-共用.ts';
-import { screenTime, type ArrowState, type Beat, type BlockPos, type BoomDef, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type WardenState } from './类型.ts';
+import { actionTime, screenTime, type ArrowState, type Beat, type BlockPos, type BoomDef, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type WardenState } from './类型.ts';
 
 const key = '7-碎盾';
 export const SEC = 9.5;
@@ -149,9 +149,12 @@ const KB_SEC = 0.82;
 const KB_POW = 3.4;
 const kbS = (a: number) => KB_END * (1 - Math.pow(1 - Math.min(1, Math.max(0, (a - tBase.shatter) / KB_SEC)), KB_POW));
 const kbTimeAt = (s: number) => tBase.shatter + KB_SEC * (1 - Math.pow(1 - s / KB_END, 1 / KB_POW));
+// 撞穿那一下：飞到离 (-874, -49..-48, 233) 那面幽匿墙最近的地方（他右手边 2.3 格，画面上就是撞上它，用户 12-05 第 12 条报的 4962）
+const CRASH_S = 9.2;
+const toWall: V3 = [-PUNCH_DIR[1], PUNCH_DIR[0], 0];
 const t = {
   ...tBase,
-  liuPillar: kbTimeAt(10.6),
+  liuPillar: kbTimeAt(CRASH_S),
   liuLand: kbTimeAt(13.0),
   liuPillar2: kbTimeAt(15.5),
   liuStop: tBase.shatter + KB_SEC,
@@ -308,7 +311,8 @@ export const huangPanAt = (a: number): HuangPanState => {
 };
 
 // ---------- 刘心忠：零还手全速西逃（沿实测全通 z=223 走廊）→ 被迫立盾碎盾 109 m/s 撞穿亭子 → 爬起连轰两记 114 / 103 m/s 超高速火箭跳崩上北墙顶 ----------
-const liuRun = sprint([LIU9, G4(-855.5, -51.0, 223.8), G4(-862.5, -51.0, 223.3), G4(-867.5, -51.0, 223.3), L1], t.liuRun0, 22, 0.05, 0.1);
+// 过 (-861, 221..222) 断墙那一截往南让 0.35 格：原来身子擦着断墙南面 (-861, -51..-50, 222) 跑过去、墙没碎（撞了没碎清单 12-05）
+const liuRun = sprint([LIU9, G4(-855.5, -51.0, 223.9), G4(-862.5, -51.0, 223.65), G4(-867.5, -51.0, 223.4), L1], t.liuRun0, 22, 0.05, 0.1);
 const liuRunS = runSample(liuRun.at, gaitTable(liuRun.at, liuRun.t0, liuRun.t1), undefined, { height: liuHeight });
 
 const KB_DROP = 17.2;
@@ -465,8 +469,8 @@ const hits: HitEvent[] = [
   { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { sparkScale: 0.16, light: { distance: 26, decaySec: 0.35 } } },
   // 23.4 m/s 贯墙级撞穿中东断墙（压低命中火花防粗亮黄长条盖死贯墙洞口，f=144-162）
   { t: ramEv.sec, at: ramEv.p, kind: 'wall', strength: 1.8, dir: ramEv.dir, look: { sparkScale: 0.32 } },
-  // 109 m/s 爆发轰飞撞断亭子两根柱子与棚檐
-  { t: t.liuPillar, at: add3(kbAt(10.6), [0, 0, 0.8]), kind: 'wall', strength: 1.0, dir: PUNCH_DIR },
+  // 109 m/s 爆发轰飞撞断亭子两根柱子与棚檐（头一下撞穿墙角，打中挪到墙上、下面 breaks 那个洞；火星收小，读的是墙碎不是冒金星）
+  { t: t.liuPillar, at: add3(kbAt(CRASH_S), add3(scale3(toWall, 1.8), [0, 0, 0.9])), kind: 'wall', strength: 1.6, dir: PUNCH_DIR, look: { sparkScale: 0.35 } },
   { t: t.liuLand, at: add3(kbAt(KB_LAND), [0, 0, 0.2]), kind: 'land', strength: 1.1 },
   { t: t.liuPillar2, at: add3(kbAt(15.5), [0, 0, 0.4]), kind: 'wall', strength: 1.1, dir: PUNCH_DIR },
   // 第一发 113.6 m/s 超高速火箭跳（南巷口 AS）：mortarBig 爆坑 + 3 层定向气爆推冲环
@@ -530,6 +534,33 @@ const breaks: BreakDef[] = [
   {
     ...chargeBreaks({ ...chargeRoute, radius: 1.3, height: 3.6 }, { seed: 1002, tier: 'mountain', breachRadius: 2.4, breachHeight: 4.2, maxDebris: 160, leadSec: 0.06 }),
     trails: { count: 14, dur: 0.28, color: [1, 0.82, 0.38], width: 0.015, fall: 1.2 },
+  },
+  // 疾冲急刹出拳时左臂扫过巷口那块幽匿催发体 (-866, -51, 224)（画面 ·175～178，32 格/秒），原来擦过去没碎（撞了没碎清单 12-05）：扫碎
+  {
+    t: actionTime(175 / 60, stops),
+    kind: 'sphere',
+    center: G4(-865.5, -50.5, 224.5),
+    radius: 0.8,
+    push: norm3(add3(PUNCH_DIR, [0, 0, 0.5])),
+    maxDebris: 12,
+    chips: 60,
+    particles: 120,
+    seed: 1017,
+  },
+  // 刘心忠 109 m/s 被轰飞撞上去的那一下撞穿（用户 12-05 第 12 条「撞了方块为什么不撞碎」，看片丙必改 6：原来 ·218 撞上只冒金色火星、墙完好，
+  //   下一镜他却在一地碎石里滑）：他和那面墙中间炸出比身子大一圈的洞，墙角连他飞过的地方一起碎，碎块顺着他飞的方向往外喷，停顿那 6 帧里碎块照飞
+  {
+    t: t.liuPillar,
+    kind: 'sphere',
+    center: add3(kbAt(CRASH_S), add3(scale3(toWall, 1.2), [0, 0, 0.4])),
+    radius: 2.1,
+    push: norm3(add3(PUNCH_DIR, [0, 0, 0.35])),
+    preset: 'wallBreach',
+    maxDebris: 110,
+    chips: 300,
+    particles: 520,
+    trails: { count: 10, dur: 0.26, color: [1, 0.82, 0.38], width: 0.014, fall: 1.2 },
+    seed: 1016,
   },
   // 刘心忠 109 m/s 爆墙级连撞亭柱与半边棚檐
   { ...chargeBreaks(kbRoute(8.0, KB_LAND, 0.9, 2.6), { seed: 1003, tier: 'mountain', breachRadius: 1.8, breachHeight: 3.4, maxDebris: 90 }), chips: 220, particles: 450 },
