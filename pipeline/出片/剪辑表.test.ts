@@ -1,7 +1,7 @@
 // 剪辑表（出片/剪辑表.ts）：读表、展开逐截、秒↔帧↔样本、声音截接淡、字幕和时间轴搬到成片
 import { describe, expect, it } from 'vitest';
 import type { SubtitleScreen } from '../合成/字幕.ts';
-import { cutTableTsv, expandCutList, frameToSample, mixCutSound, parseCutList, remapScreens, remapTimeline, secToFrame, type CutSegInfo } from './剪辑表.ts';
+import { cutTableTsv, expandCutList, frameToSample, mixCutSound, mixMusicBed, parseCutList, parseCutMusic, remapScreens, remapTimeline, secToFrame, type CutSegInfo } from './剪辑表.ts';
 import type { TimelineAudio, TimelineBody } from './时间轴.ts';
 
 // 三段连着：甲 2 秒、乙 3 秒、丙 1 秒（60 帧）
@@ -159,5 +159,38 @@ describe('剪辑表：字幕、时间轴搬到成片', () => {
     expect(t.markers.map((m) => [m.name, m.sec])).toEqual([['hit', 0.25]]);
     expect(t.audio.map((a) => [a.startSec, a.durSec, a.inSec, a.cutAtSegEnd, a.cutReason])).toEqual([[0, 0.5, 10.5, true, '剪辑表截断'], [0.55, 1, 12, false, null]]);
     expect(t.audio[0]!.group).not.toBe(t.audio[1]!.group);
+  });
+});
+
+describe('剪辑表：配乐', () => {
+  const table = '"片段" = [ { "段" = "1-甲" } ]\n';
+  it('顶层 配乐 认资产、起、曲起、淡入、淡出、注，没写的秒是 0；没写配乐是 null，片段照读', () => {
+    const text = table + '"配乐" = { "资产" = "配乐/甲", "起" = 0.5, "淡出" = 2, "注" = "试" }\n';
+    expect(parseCutList(text)).toHaveLength(1);
+    expect(parseCutMusic(text)).toEqual({ asset: '配乐/甲', startSec: 0.5, fromSec: 0, fadeInSec: 0, fadeOutSec: 2, note: '试' });
+    expect(parseCutMusic(table)).toBeNull();
+  });
+
+  it('写错键、缺资产、负秒、写成数组都报错（一个视频只用一首）', () => {
+    expect(() => parseCutMusic(table + '"配乐" = { "资产" = "配乐/甲", "增益" = -6 }')).toThrow(/不认识「增益」/);
+    expect(() => parseCutMusic(table + '"配乐" = { "起" = 1 }')).toThrow(/资产/);
+    expect(() => parseCutMusic(table + '"配乐" = { "资产" = "配乐/甲", "淡入" = -1 }')).toThrow(/不小于 0/);
+    expect(() => parseCutMusic(table + '"配乐" = [ { "资产" = "配乐/甲" } ]')).toThrow(/一张表/);
+  });
+
+  it('按 起、曲起 对齐，整条乘增益，头尾线性淡，超出成片的截掉', () => {
+    const rate = 10;
+    const sound = new Float32Array(20 * 2).fill(1); // 成片 2 秒
+    const music = new Float32Array(30 * 2).fill(2); // 曲子 3 秒
+    const span = mixMusicBed(sound, music, { asset: '配乐/甲', startSec: 0.5, fromSec: 1, fadeInSec: 0.2, fadeOutSec: 0.4, note: null }, 0.5, rate);
+    expect(span).toEqual({ fromSample: 5, toSample: 20 }); // 曲子还剩 2 秒，成片只剩 1.5 秒
+    const left = Array.from({ length: 20 }, (_, i) => +sound[i * 2]!.toFixed(3));
+    // 前 5 个样本没配乐；淡入 2 个样本（0、0.5）；中间 1 + 2×0.5 = 2；最后 4 个样本淡出到 0
+    expect(left).toEqual([1, 1, 1, 1, 1, 1, 1.5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1.75, 1.5, 1.25, 1]);
+    expect(sound[13]).toBe(sound[12]);
+  });
+
+  it('起 过了成片结尾放不出声就报错', () => {
+    expect(() => mixMusicBed(new Float32Array(20), new Float32Array(20), { asset: '配乐/甲', startSec: 2, fromSec: 0, fadeInSec: 0, fadeOutSec: 0, note: null }, 1, 10)).toThrow(/放不出声/);
   });
 });
