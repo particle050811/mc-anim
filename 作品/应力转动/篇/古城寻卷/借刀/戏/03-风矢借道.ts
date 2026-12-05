@@ -62,6 +62,41 @@ const ceilingHit = G4(-1095.56, -30.99, 195.6);
 const ceilingT = hitT + 0.34 - PARRY_HOLD;
 const deflectDir = norm3(sub3(ceilingHit, contact));
 
+// ---------- 画面钟：蓄力快进、放箭慢放 ----------
+// 用户 12-05 看发布版：放箭那一下（冷光、气浪环）「给的时间太短，逐帧才看清」，前面没特效的又太长。画面钟在段头快进蓄力（约 1.6 倍），
+//   放箭前后慢到 0.3 倍（慢进慢出），追箭那一镜里提回原速，到 WARP.end 和故事钟对齐：段长不变，磕箭、撞墙、第二声都不动。
+//   只缩钟：人、镜头、特效、粒子都按缩过的故事秒走（借刀/画面.tsx 的 storySegPicture 收 clock），声音按反过来的钟放（声音.ts 的 place）
+const WARP = { r1: 0.75, r2: 1.0, r3: 1.5, end: 1.73, slow: 0.3 } as const;
+const WARP_FAST = (WARP.end - ((WARP.r2 - WARP.r1) * WARP.slow) / 2 - WARP.slow * (WARP.r3 - WARP.r2) - ((WARP.end - WARP.r3) * (WARP.slow + 1)) / 2) / (WARP.r1 + (WARP.r2 - WARP.r1) / 2);
+/** 一段 smoothstep 变速（速度从 a 变到 b、长 L）走了 x 秒画面时走过的故事秒 */
+const rampArea = (a: number, b: number, L: number, x: number) => {
+  const u = Math.min(1, Math.max(0, x / L));
+  return L * (a * u + (b - a) * (u ** 3 - u ** 4 / 2));
+};
+/** 段内画面秒 → 段内故事秒（0 和 WARP.end 以后是恒等） */
+const storyOfScreen = (r: number): number => {
+  if (r <= 0 || r >= WARP.end) return r;
+  const { r1, r2, r3, end, slow } = WARP;
+  if (r < r1) return WARP_FAST * r;
+  const a1 = WARP_FAST * r1;
+  if (r < r2) return a1 + rampArea(WARP_FAST, slow, r2 - r1, r - r1);
+  const a2 = a1 + rampArea(WARP_FAST, slow, r2 - r1, r2 - r1);
+  if (r < r3) return a2 + slow * (r - r2);
+  return a2 + slow * (r3 - r2) + rampArea(slow, 1, end - r3, r - r3);
+};
+/** 段内故事秒 → 段内画面秒（单调，二分） */
+const screenOfStory = (s: number): number => {
+  if (s <= 0 || s >= WARP.end) return s;
+  let lo = 0, hi = WARP.end;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (storyOfScreen(mid) < s) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+};
+export const windClock = { storyOf: storyOfScreen, screenOf: screenOfStory, end: WARP.end };
+
 // ---------- 李樱 ----------
 // 居合上撩（拔刀即撩，逆袈裟）：iaiReady 压腰按刀，箭到前 12 帧再压（同 招式-李樱.ts 的 iaiSlash 那一压），前 4 帧刀从左腰出鞘、刀尖从左下往右上撩
 //   （刀身方向 120° → 345°，5 帧，线性；低的那一截刀尖往左偏 40～60°，不扫到脚下的地），箭到那一帧刀尖朝前上 20°；身子照 deflectUp 撩到顶的样子，残心 14 帧。
@@ -275,10 +310,10 @@ const arrowMid = (t: number): V3 => add3(arrowTipAt(t), scale3(arrowDir, -0.45))
 const LOOSE_AT = 0.8;
 const shot = {
   spin: [0, LOOSE_AT],
-  loose: [LOOSE_AT, release + 0.15],
+  loose: [LOOSE_AT, release + 0.2],
   // 「追」0.23 秒（14 帧）：箭杆、箭羽认出来以后还跟着飞一阵，箭在这一镜里擦过柱角（1.667），擦柱那一镜接着拍柱顶的火星和灰（第三版三看甲 中 1：原来 10 帧，箭刚认出来就切）。
   //   不拉到 1.78：第 104 帧（1.733）机位擦着箭路南边一根垂岩（游戏 −819, −36, 226）过去，离 0.47 米，左半边画面盖上一格黑青块，所以切在它前一帧
-  chase: [release + 0.15, 1.73],
+  chase: [release + 0.2, 1.73],
   skim: [1.73, 1.93],
   wide: [1.93, 2.17],
   meet: [2.17, 2.36],
@@ -500,8 +535,9 @@ export const beat: Beat = {
   ],
   boostRings: [
     // 放箭：出风口顺着箭炸出两层气浪环，近的一层快、远的一层大（用户 12-05 第 13 条，看片乙 该改 4）
-    { t: release, at: add3(nockedTip, scale3(arrowDir, 0.35)), dir: arrowDir, radius: 3.4, durationSec: 0.34, rings: 3, style: 'wind', intensity: 0.8, seed: 391 },
-    { t: release + 0.04, at: add3(nockedTip, scale3(arrowDir, 1.2)), dir: arrowDir, radius: 6.5, durationSec: 0.55, rings: 2, style: 'wind', intensity: 0.5, seed: 392 },
+    //   画面钟在这里慢到 0.3 倍：故事秒里 0.17、0.2 秒散完，画面上约 0.55～0.65 秒（放镜到放箭后 0.2 故事秒才切）
+    { t: release, at: add3(nockedTip, scale3(arrowDir, 0.35)), dir: arrowDir, radius: 3.4, durationSec: 0.17, rings: 3, style: 'wind', intensity: 0.8, seed: 391 },
+    { t: release + 0.03, at: add3(nockedTip, scale3(arrowDir, 1.2)), dir: arrowDir, radius: 6.5, durationSec: 0.2, rings: 2, style: 'wind', intensity: 0.5, seed: 392 },
     // 磕箭：停顿完、招架那一闪褪下去时刀碰上那一点再炸开一圈风压（和闪光叠在一起把他整个人照白，静帧核过）
     { t: hitT + 0.02, at: contact, dir: arrowDir, radius: 3.2, durationSec: 0.32, rings: 2, style: 'wind', intensity: 0.3, seed: 393 },
     // 黄叛从门框 16 米砸落广场时的冲击气环
@@ -524,7 +560,7 @@ export const beat: Beat = {
   fx: (s) => {
     const t = s - storyAt(key, 0);
     const charge = smoothstep01(win(t, release - 0.6, release)) * (t < release ? 1 : 0);
-    const flash = t >= release ? 1 - smoothstep01(win(t, release, release + 0.18)) : 0;
+    const flash = t >= release ? 1 - smoothstep01(win(t, release, release + 0.14)) : 0;
     const lights = charge + flash > 0.01 ? [{ at: add3(nockedTip, scale3(arrowDir, 0.4)), color: '#c8ecff', intensity: 11 * charge + 9 * flash, distance: 9 + 3 * flash }] : [];
     return { puffs: roofDust, lights };
   },
