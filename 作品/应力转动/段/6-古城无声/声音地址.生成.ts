@@ -10,7 +10,7 @@ import sound4 from "asset:音效/block.lava.ambient";
 import sound5 from "asset:音效/block.lava.pop";
 import sound6 from "asset:音效/block.water.ambient";
 import sound7 from "asset:音效/block.wool.place.1";
-import sound8 from "asset:音效/block.wool.place.2";
+import sound8 from "asset:音效/block.wool.place.3";
 import sound9 from "asset:音效/block.wool.place.4";
 import sound10 from "asset:音效/cataclysm.monstrosityland";
 import sound11 from "asset:音效/epicfight.sfx.slam_light";
@@ -25,7 +25,7 @@ const soundUrl: SoundUrl = {
     "音效/block.lava.pop": sound5,
     "音效/block.water.ambient": sound6,
     "音效/block.wool.place.1": sound7,
-    "音效/block.wool.place.2": sound8,
+    "音效/block.wool.place.3": sound8,
     "音效/block.wool.place.4": sound9,
     "音效/cataclysm.monstrosityland": sound10,
     "音效/epicfight.sfx.slam_light": sound11,

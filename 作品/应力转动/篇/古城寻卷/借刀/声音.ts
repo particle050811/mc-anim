@@ -580,17 +580,18 @@ const slideCues = (): Cue[] =>
 
 // 6-古城无声 他贴着西边兵营那道大瀑布（游戏 x −1087～−1080、z 216～219，27 格高）跑过去，远处还有两道岩浆瀑：画面上看得见，原来一声没有（三轮听音两遍都说）。
 //   原版下落的水不出声，只有底下铺开的流水（非水源、非下落）偶尔一声 water.ambient；上面是空气的岩浆偶尔冒 lava.pop、lava.ambient，都只在 16 格里听得见。
-//   镜头离瀑布底那滩流水最近 8 格（段内 3.0 秒，(−1084, −50, 216)），离岩浆面 11～18 格（段内 0～1.5 秒，(−1008, −55, 218)）：各照原版疏密放两三声。
+//   镜头离瀑布底那滩流水最近 8 格（段内 2.55 秒，(−1084, −50, 216)），离岩浆面 11～18 格（段内 0～1.05 秒，(−1008, −55, 218)）：各照原版疏密放两三声。
+//   瀑布流水原来 −24 LUFS，听音两遍都听成贴耳的涉水声：压 9 dB，听得出是远处的水（用户 12-05 看片口径）
 //   坐标是拿打斗区方块格量出来的（声音.ts 不引方块格资产：anim cues 打包声音时解析不了）
 const WATERFALL_POOL: BlockPos = [-1084, -50, 216];
 const LAVA_POOL: BlockPos = [-1008, -55, 218];
 const fluidCues = (): Cue[] => {
   const at = (sec: number) => round3(storyAt('6-古城无声', sec));
   return [
-    { story: at(2.4), asset: '音效/block.water.ambient', lufs: -24, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.6, fade: 0.6 },
-    { story: at(0.45), asset: '音效/block.lava.pop', peak: -24, rate: 0.9, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
-    { story: at(1.35), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
-    { story: at(0.9), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 1.5, fade: 0.6 },
+    { story: at(1.95), asset: '音效/block.water.ambient', lufs: -33, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.6, fade: 0.6 },
+    { story: at(0.05), asset: '音效/block.lava.pop', peak: -24, rate: 0.9, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(0.9), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(0.45), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 1.5, fade: 0.6 },
   ];
 };
 
