@@ -23,6 +23,7 @@ import { aimTrack, applyMove, f, move, type Move } from '../动作/招式.ts';
 import { buildKatanaSheathePlan } from '../动作/收刀.ts';
 import { jumpTakeoff } from '../动作/跑跳.ts';
 import { onGround } from '@库/角色/着地.ts';
+import type { SheathTiming } from '@库/物品/拔刀剑收刀时刻.ts';
 import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -88,12 +89,70 @@ const liCut = (hit: number): Move => {
     blade: (t) => (t < draw ? sheathed : { drawn: true, ...aim(t) }),
   });
 };
-// 看见那一点冷光（「远光」一镜开头）身子一绷，切到「按刀」近景时压腰按刀，0.2 秒压到底，一直绷到箭到前 12 帧再压
+// 看见那一点冷光（「远光」一镜开头）身子一绷、上身拧过来，切到「按刀」近景时扣鞘、推锷、压腰，0.2 秒压到底，一直绷到箭到前 12 帧再压
 const noticeT = 0.4;
 const iaiT = 0.64;
 const cutMove = liCut(hitT);
 const cutDraw = hitT - DRAW;
 const cutDone = cutDraw + STRIKE;
+// 按刀（用户 12-05：方块人肢体要像真人。看片：这一镜两拳悬在胸腹前，响着扣鞘、推锷两声却读不出按刀）：左手扣住鞘口、把鞘连刀提到身前，
+//   右手握上刀柄，绷到拔刀。方块人胳膊 9 像素，鞘挂在腰上时刀柄离右肩 12 像素以上（姿势库 iaiReady），要左手把鞘提过来。
+//   鞘、刀、两手照收刀那套约束摆（库/物品/拔刀剑收刀.ts 的 sheathConstraint：start = tipIn = sheathed，没有对口、入鞘两段）：
+//   - 扣鞘（声音.ts：按刀一镜起 + 0.04）：左手正好扣上鞘口，鞘跟着左手往身前提（约束的 prepare 段）
+//   - 推锷（+ 0.13）：鞘提到位、右手同时握上刀柄，整把刀往刀柄那头一磕（clickRecoil 取负）
+//   - 提到哪：方块人的胳膊没有往外甩肘那一下（约束的 IK 只有前摆、roll、肘），手放在身前正中，胳膊就斜着插进肚子；扶鞘的左手要在左胯外侧、
+//     握柄的右手要在柄头（离开两手 9.8 像素），鞘口提到左胯前、鞘朝左后横过去、柄朝右前上翘。用两手 IK 以后整身姿势体检搜出来的：
+//     左手不穿身，右上臂贴着肚子插进 1.4 像素（改前垂着的两拳 1.3）。拇指抵锷：左拳前沿离鞘口 1.4 像素（扶点往里 3.4）、拳在刀背那一侧
+//   - 拔刀那一下鞘弹回腰上（鞘引き），刀从右手里出来接着撩：比起鞘里的刀，拔刀那一帧的刀握点差 1.4 像素、刀向差 17°，一帧里看不出来
+const CLASP = 0.66;
+const PUSH = 0.75;
+/** 鞘口提到哪、往刀柄那头朝哪（髋坐标系、像素）：水平朝右前 30°、往上 15° */
+const HOLD_MOUTH = [-5, 5.5, 16] as const;
+const HOLD_DIR = [Math.cos(rad(15)) * Math.cos(rad(30)), Math.cos(rad(15)) * Math.sin(rad(30)), Math.sin(rad(15))] as const;
+export const holdSheath: SheathTiming = {
+  sheathStart: CLASP,
+  start: PUSH,
+  tipIn: PUSH,
+  sheathed: PUSH,
+  // 拔刀前一刻松开（这两刻之间没有帧）：鞘弹回腰上，刀改由右手拿着（居合上撩的刀位）
+  release: [cutDraw - 0.002, cutDraw - 0.001],
+  clickRecoil: { px: -0.8, dur: 0.12 },
+  // tipInGrip 在这里只定鞘的朝向（没有对口、入鞘）；握点滑到 3.8 = 合锷以后右手顺柄滑到柄头（约束里滑多少按刀进鞘多深算，全进是 3.8）
+  geometry: { receiveMouth: HOLD_MOUTH, tipInGrip: [0, 1, 2].map((i) => HOLD_MOUTH[i]! + 5 * HOLD_DIR[i]!) as [number, number, number], pullBack: 0, holdLocal: [0, 2.6, 3.4], maxGripSlide: 3.8 },
+};
+/** sheathConstraint 推锷以后给胸多拧 25°、头少转 25°（收刀入鞘时右手够刀柄用的）。按刀两手的解按不多拧算，这里先扣掉，画出来的胸、头照关键帧 */
+const holdExtraTwist = (t: number) => (t < PUSH || t >= holdSheath.release[1] ? 0 : 25 * (1 - smoothstep01((t - holdSheath.release[0]) / (holdSheath.release[1] - holdSheath.release[0]))));
+/** 手臂照约束的解（[臂, roll, 肘]，按刀.test.ts 核）：左手扶鞘，鞘提起来 k = 0、¼、½、¾、1；右手推锷那一刻握柄；都按胸拧 28° 算。左手拔刀前一刻另算（胸拧到 36°） */
+const CLASP_ARM_L = [
+  [-10.73, 0.51, 21.08],
+  [-19.45, -0.64, 53.28],
+  [-15.69, -1.05, 68.07],
+  [-3.85, 0, 72.75],
+  [14.79, 3.91, 66.59],
+] as const;
+const PUSH_ARM_R = [42.92, 20.85, 26.97] as const;
+const RELEASE_ARM_L = [27.48, 14.6, 48.5] as const;
+/** 鞘提起来的进度：同 sheathConstraint（扣鞘到推锷 smoothstep） */
+const liftK = (t: number) => smoothstep01(win(t, CLASP, PUSH));
+const armAlong = (table: readonly (readonly [number, number, number])[], k: number) => {
+  const x = k * (table.length - 1);
+  const i = Math.min(table.length - 2, Math.floor(x));
+  return [0, 1, 2].map((c) => lerp(table[i]![c]!, table[i + 1]![c]!, x - i)) as [number, number, number];
+};
+/** 两手往刀上去：左手 0.52 起往鞘口去、扣鞘时到（扣鞘到推锷照约束的解跟着鞘走），右手 0.56 起往刀柄去、推锷时到 */
+const gripArms = (t: number) => {
+  const L = t < CLASP ? CLASP_ARM_L[0] : armAlong(CLASP_ARM_L, liftK(t));
+  const reachL = smoothstep01(win(t, 0.52, CLASP));
+  const reachR = smoothstep01(win(t, 0.56, PUSH));
+  return {
+    armL: lerp(poses.tense.armL, L[0], reachL),
+    armLRoll: lerp(poses.tense.armLRoll, L[1], reachL),
+    elbowL: lerp(poses.tense.elbowL, L[2], reachL),
+    armR: lerp(poses.tense.armR, PUSH_ARM_R[0], reachR),
+    armRRoll: lerp(poses.tense.armRRoll, PUSH_ARM_R[1], reachR),
+    elbowR: lerp(poses.tense.elbowR, PUSH_ARM_R[2], reachR),
+  };
+};
 // 完整四阶段拔刀剑收刀（用户 12-04 第 8 条推广）：血振甩刀 → 举弧找鞘口 → 沿鞘弧两段推入 → 合锷「咔」+ 微回弹 → 松手鞘回腰；
 // click 锚定原第 219 帧收刀音效时刻（动作秒 3.5374 / 画面秒 3.6374 / 故事秒 19.650s 逐刻触发 efn.yamato_in），一毫秒不漂移
 const chiburiStart = cutMove.end + 0.2;
@@ -136,12 +195,20 @@ const bladeAt = (t: number): BladeAim => {
 const eastYaw = nearAngle(toShooter, yawToward(1, 0));
 const liStand = (t: number) => {
   if (t >= cutMove.end) return placePose(sheathePoseTrack(t), liFeet, toShooter);
-  // 站着望东 → 看见那一点冷光，身子往前一压 → 压腰按刀 → 居合上撩 → 残心
+  // 站着望东 → 看见那一点冷光，身子往前一压、上身拧过来 → 扣鞘、推锷、压腰 → 居合上撩 → 残心
   const notice = smoothstep01(win(t, noticeT, noticeT + 0.2));
   const ready = smoothstep01(win(t, iaiT, iaiT + 0.2));
+  // 上身先拧过来（「远光」从背后看得到肩一转）：胸不拧时刀柄提到位也离右肩 11 像素，够不着
+  const turn = smoothstep01(win(t, 0.48, iaiT));
   const watch = full({ ...poses.tense, pitch: -6 - 4 * notice, headPitch: 6 + 4 * notice });
-  const base = placePose(mixJoints(watch, full(poses.iaiReady), ready), liFeet, toShooter);
-  return applyMove(base, cutMove, t);
+  const body = { ...mixJoints(watch, full(poses.iaiReady), ready), twist: poses.iaiReady.twist * turn, headYaw: poses.iaiReady.headYaw * turn, ...gripArms(t) };
+  const p = applyMove(placePose(body, liFeet, toShooter), cutMove, t);
+  const extra = holdExtraTwist(t);
+  if (extra) return { ...p, twist: (p.twist ?? 0) - extra, headYaw: p.headYaw + extra };
+  if (t < holdSheath.release[1] || t >= hitT) return p;
+  // 拔出来以后左手离开鞘口：从扶鞘那个解混到居合上撩的左手，磕上那一刻混完（那一刻的姿势照原样，刀位、斩击弧都按它算的）
+  const free = smoothstep01(win(t, holdSheath.release[1], hitT));
+  return { ...p, armL: lerp(RELEASE_ARM_L[0], p.armL, free), armLRoll: lerp(RELEASE_ARM_L[1], p.armLRoll, free), elbowL: lerp(RELEASE_ARM_L[2], p.elbowL ?? 0, free) };
 };
 export const liYingAt = (t: number): LiYingState => {
   if (t < leapOff.t0) {
@@ -152,7 +219,7 @@ export const liYingAt = (t: number): LiYingState => {
     return {
       pose,
       blade: bladeAt(t),
-      sheathing: t >= chiburiStart - 0.05 ? sheathePlan.timing : undefined,
+      sheathing: t >= chiburiStart - 0.05 ? sheathePlan.timing : t > CLASP - 0.05 && t < holdSheath.release[1] ? holdSheath : undefined,
       trail: [{ start: hitT - 0.08, end: cutDone + f(12) }, sheathePlan.trail],
     };
   }
