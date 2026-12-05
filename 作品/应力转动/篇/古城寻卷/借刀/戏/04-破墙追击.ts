@@ -129,6 +129,18 @@ export const times = { pillars: hpTimes.pillars.map(A), platformJump: A(hpTimes.
 
 // ---------- 镜头 ----------
 const hpAt = (a: number) => hpTrack.at(C(a));
+const scrapeCell: BlockPos = [-852, -45, 210];
+/** 他身子中心走到那一格东西中线的时刻（墙顶往西冲，x 越来越小） */
+const scrapeAt = (() => {
+  const x = cellMid(scrapeCell)[0];
+  let lo = A(hpTimes.archOut), hi = A(hpTimes.takeoff);
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    if (hpAt(m)[0] > x) lo = m;
+    else hi = m;
+  }
+  return hi;
+})();
 const liuAtP = (a: number) => liuTrack.at(C(a));
 const chest = (p: V3, h = 1.1): V3 => [p[0], p[1], p[2] + h];
 const T = times;
@@ -258,6 +270,8 @@ export const beat: Beat = {
     ...chaseBreaks.filter((b) => b.t >= A3END).map(toA),
     // 右脚扫碎的那一格女墙（半径小到只碎这一格，底下那层墙沿不带走）
     { t: A(hpTimes.takeoff + KICK_T), kind: 'sphere', center: cellMid(parapet), radius: 0.45, push: diveDir, seed: 50, maxDebris: 3 },
+    // 撞了没碎（12-05 自查）：出拱门沿墙顶冲（30 米/秒），右肩蹭过墙沿那一格磨制深板岩 (−852, −45, 210)，蹭飞
+    { t: scrapeAt, kind: 'sphere', center: cellMid(scrapeCell), radius: 0.5, push: norm3([-1, 0, 0.15]), seed: 53, maxDebris: 6, chips: 50 },
   ],
   // 超高速观感：刘心忠 104.7～118.9 m/s 柱顶与北墙炽金火箭跳破风锥/3D流线 + 黄叛高台/豁口/北墙顶飞扑破风锥与起跳推冲环
   speedDashes: [
