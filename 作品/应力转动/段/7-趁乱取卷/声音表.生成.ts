@@ -382,6 +382,12 @@ const soundTable: SoundTable = {
       "loudness": -26,
       "sha": "c280a0b86fdb"
     },
+    "音效/efn.whoosh_heavy_4": {
+      "duration": 1.3,
+      "peakDb": -9.3,
+      "loudness": -23.6,
+      "sha": "29d9b3f7894a"
+    },
     "音效/efn.whoosh_light_2": {
       "duration": 0.97,
       "peakDb": -9,

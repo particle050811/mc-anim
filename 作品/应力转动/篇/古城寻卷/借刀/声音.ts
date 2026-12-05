@@ -685,11 +685,35 @@ const fanCues = (): Cue[] =>
     return out;
   });
 
+// 狂风呼啸：化出风扇的那两箭（6-风矢借道 蓄力射箭、7-借刀 急射）放箭起一股持续、低沉、带呼号的狂风。用户 12-05：「这两层风声都不是我期望的风声，
+//   [蓄力]射箭应该有狂风呼啸的声音 这样才能匹配射出这一箭的威势」——挥刀似的重破风、鞘翅的气流声都不算。三层不同的文件，各自按档封顶（峰值高，单条拉不响）叠起来：
+//   - 爆：末影龙扇翅那一拍（低频一大口气），降调 0.8 更沉
+//   - 身子：铁魔法疾风术（spell.gust.cast）：宽带风噪、低频厚，1.8 kHz 一条一直响的呼号；降调 0.85 后呼号落到 1.5 kHz 上下，正响的身子 1.2 秒、自己收尾
+//   - 底：原版灵魂沙峡谷的风（soulsand_valley/wind，环境音里那几声）从正响处切进来垫在底下，1.5 秒淡完
+//   不用幻翼俯冲（后半截是它自己的尖叫）、激流（带水声）、鞘翅（气流声）
+const GALE = {
+  charged: { flap: 3, gust: 1, wind: 18 },
+  hurried: { flap: 6, gust: 3, wind: 22 },
+} as const;
+const galeCues = (story: number, at: V3, v: (typeof GALE)[keyof typeof GALE]): Cue[] => [
+  // 响度给到各自封顶那一档（扇翅 −25、疾风 −21～−22、峡谷风 −22～−23 LUFS 实放，叠起来 −18 上下）
+  { story, asset: `音效/entity.ender_dragon.flap.${v.flap}`, lufs: v.flap === 3 ? -22 : -23.5, rate: 0.8, at, label: '狂风爆', tier: '重' },
+  { story, asset: `音效/irons_spellbooks.spell.gust.cast.${v.gust}`, lufs: v.gust === 1 ? -18.5 : -19.5, rate: 0.85, at, label: '狂风', tier: '重' },
+  // 峡谷风开头一秒多是慢慢起来的：从文件 2.5 秒（正响处）切进来（入点按放的秒给：2.5 ÷ 速率）
+  { story: round3(story + 0.03), asset: `音效/ambient.soul_sand_valley.additions.${v.wind}`, lufs: v.wind === 18 ? -19.5 : -20.5, rate: 0.9, at, label: '狂风底', tier: '重', inSec: round3(2.5 / 0.9), len: 1.5, fade: 1.0 },
+];
+/** 蓄力那一口吸气：疾风术的蓄力声（宽带的风往里收、越来越响，文件 0.7 秒最响）：切进来的入点让最响那一下落在放箭前 0.05 秒，到放箭收掉 */
+const intakeGustCues = (from: number, release: number, at: V3): Cue[] => {
+  const skip = Math.max(0, 0.75 - (release - from));
+  return [{ story: from, asset: '音效/irons_spellbooks.spell.gust.charge', lufs: -21, at, label: '风扇吸气', tier: '重', inSec: round3(skip), len: round3(release - from + 0.02), fade: 0.05 }];
+};
+
 // 6-追兵落城 末、6-风矢借道 头那一截蓄力射箭（用户 12-05：照分镜编排，不快进慢放），声照分镜配，不走上面平均分三截的那套：
 // - 望：主观镜头 0.2 秒从 35 推到 600 mm，一声望远镜拉近（不给声源：他眼里的）
 // - 化扇：冷光一闪一声镜像术的「嗡」加一声紫水晶脆响；第一截转速声截在切走那一刻——切到 370 米外的李樱时机位远在 48 格外，原版听不见，
 //   李樱那两镜（远光、按刀）只垫一层极轻的远处嗡鸣（不给声源：他那头听见的），按刀那下左手扣鞘、拇指推锷两声轻响
-// - 蓄满：转速声满档、一声往上拔的蓄力（传送门触发声提速）、一口吸气；放箭同上（风矢出、风矢风）再加机械动力的「噗」；箭迎面来那一下同上
+// - 蓄满：转速声满档、一声往上拔的蓄力（传送门触发声提速，压在风底下）、一口吸气（铁魔法疾风术的蓄力：宽带的风往里收，不是鞘翅那种气流声）；
+//   放箭起一股狂风呼啸（galeCues）再加机械动力的「噗」；箭迎面来那一下同上
 const chargedShotCues = (): Cue[] => {
   const zoom = round3(storyOf('6-追兵落城', fallTimes.povIn));
   const out: Cue[] = [{ story: zoom, asset: variant('音效/item.spyglass.use', 4, zoom), lufs: -27, label: '望远', tier: '中' }];
@@ -709,11 +733,10 @@ const chargedShotCues = (): Cue[] => {
     { story: round3(grip + 0.04), asset: variant('音效/item.armor.equip_generic', 6, grip), peak: -24, at: hilt, label: '扣鞘', tier: '中' },
     { story: round3(grip + 0.13), asset: variant('音效/block.chain.hit', 6, grip + 0.13), peak: -26, rate: 1.6, at: hilt, label: '推锷', tier: '中' },
     { story: charge, asset: '音效/entity.minecart.inside', lufs: -21, rate: 1, at: f.tip, label: '风扇转', tier: '中', len: round3(release - charge + 0.15), fade: 0.12 },
-    { story: charge, asset: '音效/block.portal.trigger', lufs: -25, rate: 1.6, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
-    { story: charge, asset: '音效/item.elytra.flying', lufs: -24, rate: 0.9, at: f.tip, label: '风扇吸气', tier: '中', len: round3(release - charge), fade: 0.1 },
-    { story: release, asset: numbered('音效/efn.whoosh_heavy', 4, release), lufs: -15, rate: 0.8, at: f.tip, label: '风矢出', tier: '重' },
+    { story: charge, asset: '音效/block.portal.trigger', lufs: -27, rate: 1.6, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
+    ...intakeGustCues(charge, release, f.tip),
     { story: release, asset: '音效/create.fwoomp', lufs: -18, at: f.tip, label: '风矢出', tier: '重' },
-    { story: release, asset: '音效/item.elytra.flying', lufs: -19, rate: 1.4, at: f.tip, label: '风矢风', tier: '中', len: 0.5, fade: 0.35 },
+    ...galeCues(release, f.tip, GALE.charged),
   );
   const hit = allHits.find((h) => h.kind === 'parry' && h.story > release && h.story - release < 1.6);
   if (hit) out.push({ story: round3(hit.story - 0.2), asset: numbered('音效/efn.whoosh_heavy', 4, hit.story), lufs: -17, rate: 1.2, at: hit.at, label: '风矢来', tier: '重' });

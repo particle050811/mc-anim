@@ -16,6 +16,12 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "86589a436ade"
     },
+    "音效/ambient.soul_sand_valley.additions.18": {
+      "duration": 11.409104,
+      "peakDb": -25.6,
+      "loudness": -41,
+      "sha": "375e121d84e4"
+    },
     "音效/block.amethyst_block.hit.4": {
       "duration": 3.420063,
       "peakDb": -14.5,
@@ -370,12 +376,6 @@ const soundTable: SoundTable = {
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
-    },
     "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
       "peakDb": -7.8,
@@ -417,6 +417,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.7,
       "loudness": -17.8,
       "sha": "a5f3b96b194f"
+    },
+    "音效/entity.ender_dragon.flap.3": {
+      "duration": 0.875011,
+      "peakDb": -1.7,
+      "loudness": -19.8,
+      "sha": "caa228114ea1"
     },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
@@ -502,17 +508,17 @@ const soundTable: SoundTable = {
       "loudness": -18.8,
       "sha": "37714094bed5"
     },
+    "音效/irons_spellbooks.spell.gust.cast.1": {
+      "duration": 1.945624,
+      "peakDb": -1,
+      "loudness": -15.4,
+      "sha": "305b682145f6"
+    },
     "音效/item.armor.equip_generic.1": {
       "duration": 0.177333,
       "peakDb": -10.8,
       "loudness": -70,
       "sha": "b37a9bdf7794"
-    },
-    "音效/item.elytra.flying": {
-      "duration": 10.220333,
-      "peakDb": -12.3,
-      "loudness": -24.9,
-      "sha": "0f51f0fd6647"
     },
     "音效/item.spyglass.use.4": {
       "duration": 0.629271,

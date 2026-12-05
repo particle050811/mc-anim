@@ -532,12 +532,6 @@ const soundTable: SoundTable = {
       "loudness": -7.2,
       "sha": "a24049e0a859"
     },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
-    },
     "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
       "peakDb": -7.8,
@@ -549,6 +543,12 @@ const soundTable: SoundTable = {
       "peakDb": -7.9,
       "loudness": -26,
       "sha": "c280a0b86fdb"
+    },
+    "音效/efn.whoosh_heavy_4": {
+      "duration": 1.3,
+      "peakDb": -9.3,
+      "loudness": -23.6,
+      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
@@ -615,6 +615,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.5,
       "loudness": -20.5,
       "sha": "72dbbc987301"
+    },
+    "音效/entity.ender_dragon.flap.3": {
+      "duration": 0.875011,
+      "peakDb": -1.7,
+      "loudness": -19.8,
+      "sha": "caa228114ea1"
     },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
@@ -837,6 +843,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.4,
       "loudness": -22.9,
       "sha": "13d2bda18ea9"
+    },
+    "音效/irons_spellbooks.spell.gust.cast.1": {
+      "duration": 1.945624,
+      "peakDb": -1,
+      "loudness": -15.4,
+      "sha": "305b682145f6"
     },
     "音效/item.armor.equip_generic.1": {
       "duration": 0.177333,
