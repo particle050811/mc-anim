@@ -42,19 +42,21 @@ import sound36 from "asset:音效/cataclysm.remnant_shockwave";
 import sound37 from "asset:音效/cataclysm.remnant_stomp";
 import sound38 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound39 from "asset:音效/efn.whoosh_heavy_2";
-import sound40 from "asset:音效/efn.whoosh_light_2";
-import sound41 from "asset:音效/entity.creeper.hurt.2";
-import sound42 from "asset:音效/entity.firework_rocket.large_blast";
-import sound43 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound44 from "asset:音效/entity.generic.big_fall";
-import sound45 from "asset:音效/entity.generic.explode.1";
-import sound46 from "asset:音效/entity.generic.explode.2";
-import sound47 from "asset:音效/entity.generic.explode.3";
-import sound48 from "asset:音效/entity.generic.explode.4";
-import sound49 from "asset:音效/entity.player.attack.knockback.1";
-import sound50 from "asset:音效/entity.player.attack.strong.1";
-import sound51 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound52 from "asset:音效/epicfight.sfx.slam_light";
+import sound40 from "asset:音效/efn.whoosh_heavy_3";
+import sound41 from "asset:音效/efn.whoosh_light_2";
+import sound42 from "asset:音效/entity.creeper.hurt.2";
+import sound43 from "asset:音效/entity.firework_rocket.large_blast";
+import sound44 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound45 from "asset:音效/entity.generic.big_fall";
+import sound46 from "asset:音效/entity.generic.explode.1";
+import sound47 from "asset:音效/entity.generic.explode.2";
+import sound48 from "asset:音效/entity.generic.explode.3";
+import sound49 from "asset:音效/entity.generic.explode.4";
+import sound50 from "asset:音效/entity.player.attack.knockback.1";
+import sound51 from "asset:音效/entity.player.attack.strong.1";
+import sound52 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound53 from "asset:音效/epicfight.sfx.slam_light";
+import sound54 from "asset:音效/epicfight.skill.rocket_jump";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -98,19 +100,21 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_stomp": sound37,
     "音效/cataclysm.remnant_tail_slam_3": sound38,
     "音效/efn.whoosh_heavy_2": sound39,
-    "音效/efn.whoosh_light_2": sound40,
-    "音效/entity.creeper.hurt.2": sound41,
-    "音效/entity.firework_rocket.large_blast": sound42,
-    "音效/entity.firework_rocket.large_blast_far": sound43,
-    "音效/entity.generic.big_fall": sound44,
-    "音效/entity.generic.explode.1": sound45,
-    "音效/entity.generic.explode.2": sound46,
-    "音效/entity.generic.explode.3": sound47,
-    "音效/entity.generic.explode.4": sound48,
-    "音效/entity.player.attack.knockback.1": sound49,
-    "音效/entity.player.attack.strong.1": sound50,
-    "音效/epicfight.entity.hit.blunt.2": sound51,
-    "音效/epicfight.sfx.slam_light": sound52,
+    "音效/efn.whoosh_heavy_3": sound40,
+    "音效/efn.whoosh_light_2": sound41,
+    "音效/entity.creeper.hurt.2": sound42,
+    "音效/entity.firework_rocket.large_blast": sound43,
+    "音效/entity.firework_rocket.large_blast_far": sound44,
+    "音效/entity.generic.big_fall": sound45,
+    "音效/entity.generic.explode.1": sound46,
+    "音效/entity.generic.explode.2": sound47,
+    "音效/entity.generic.explode.3": sound48,
+    "音效/entity.generic.explode.4": sound49,
+    "音效/entity.player.attack.knockback.1": sound50,
+    "音效/entity.player.attack.strong.1": sound51,
+    "音效/epicfight.entity.hit.blunt.2": sound52,
+    "音效/epicfight.sfx.slam_light": sound53,
+    "音效/epicfight.skill.rocket_jump": sound54,
   },
   表: soundTable,
 };

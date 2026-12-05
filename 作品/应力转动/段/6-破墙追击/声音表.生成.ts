@@ -406,6 +406,12 @@ const soundTable: SoundTable = {
       "loudness": -23.8,
       "sha": "1207a2cc64fa"
     },
+    "音效/efn.whoosh_heavy_3": {
+      "duration": 0.8,
+      "peakDb": -7.9,
+      "loudness": -26,
+      "sha": "c280a0b86fdb"
+    },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
       "peakDb": -8.7,
@@ -531,6 +537,12 @@ const soundTable: SoundTable = {
       "peakDb": 1.9,
       "loudness": -18.3,
       "sha": "01ac7273dbd1"
+    },
+    "音效/epicfight.skill.rocket_jump": {
+      "duration": 2.706644,
+      "peakDb": -3.7,
+      "loudness": -18.8,
+      "sha": "37714094bed5"
     },
     "音效/item.armor.equip_generic.1": {
       "duration": 0.177333,

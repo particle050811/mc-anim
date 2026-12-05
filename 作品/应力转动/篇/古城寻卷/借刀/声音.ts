@@ -69,9 +69,7 @@ const variant = (base: string, n: number, story: number) => `${base}.${pickVaria
 // ---------- 事件表 ----------
 const hitOpts = (h: Placed<HitEvent>, i: number): HitOptions => {
   const d = dist(camPosAt(h.story), h.at);
-  // 6-破墙追击 前 3.5 秒连环撞穿四根石柱叠加连环火箭跳（单刻最多 53 层同峰重叠），该窗口内的撞墙与爆炸轻压 2 dB 防止真峰值超 −1 dBTP
-  const denseTrim = h.seg === '6-破墙追击' && h.story < segmentSpans['6-破墙追击'].start + 3.5 && (h.kind === 'wall' || h.kind === 'explosion') ? -2 : 0;
-  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB + denseTrim };
+  return { strength: Math.min(1, Math.max(0.35, h.strength / 2.2)), distance: d < 10 ? 'near' : d < 28 ? 'mid' : 'far', prefix: `${h.kind}${i}@${round3(h.story)}`, seed: 1000 + i, gainDb: SFX_TRIM_DB };
 };
 /** 刀砍在监守者身上：打中点离它那根身子（脚底往上 2.9 格）不到 2.2 格 */
 const onWarden = (h: Placed<HitEvent>) => {
@@ -845,6 +843,10 @@ const highSpeedCues = (): Cue[] => {
   // 6-风矢借道 22.10s 105 m/s 火箭跳
   const arrowRocket = allHits.find((h) => h.seg === '6-风矢借道' && h.kind === 'explosion' && h.story > segmentSpans['6-风矢借道'].start + 5.8 && h.story < segmentSpans['6-风矢借道'].start + 6.4);
   if (arrowRocket) pushRocket(arrowRocket.story, arrowRocket.at, -12, 1.04);
+  // 6-破墙追击 弹射：炮在黄叛脚后跟炸开把他崩出去（出膛 190 米/秒，从「弹射」的机位旁 2 米擦过），推冲、破空比火箭跳重 2 dB；
+  //   刘心忠两帧后炸自己脚下平射上墙顶，在那一镜 50 米外，轻一档
+  pushRocket(storyOf('6-破墙追击', chaseTimes.launch), beats['6-破墙追击'].huangPan(chaseTimes.launch).pose.loc as V3, -10, 1.0);
+  pushRocket(storyOf('6-破墙追击', chaseTimes.liuBoost), beats['6-破墙追击'].liuXinzhong(chaseTimes.liuBoost).pose.loc as V3, -14, 1.08);
   // 6-破墙追击 撞碎深色橡木+玄武岩拱门（补木梁断裂脆响）+ 段尾高速飞扑破空
   const archStory = storyOf('6-破墙追击', chaseTimes.arch);
   const archAt = beats['6-破墙追击'].huangPan(chaseTimes.arch).pose.loc as V3;
