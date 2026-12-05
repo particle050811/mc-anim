@@ -1,22 +1,21 @@
-// 7-监守者钻出（转 1，第五轮 5.0 秒，分镜见 剧本.md 与交卷 03）：彻底清零原地发抖僵持与贴脸嗅！
-// 巨爪破土仅 0.22 秒，黄叛与刘心忠即按强者求生本能 20～28 m/s 爆发暴退，跃过白羊毛急刹躲进 16 米外东南残垣石墙掩体；
-// 监守者在空无一人的焦土中央轰然站直、抖落幽匿碎屑、仰头启动原版嗅探；李樱冷静无声西跃至 17.2 米外既有白羊毛准备脱身；
-// 尾镜石墙后黄叛探头瞥见西边欲走的李樱、恨急攥弓蓄势。全程无台词、零穿模。纯函数。
+// 7-监守者钻出（转 2，2.8 秒，分镜见 剧本.md）：地一裂监守者就炸出来——破土那一下周围一圈地面炸开、开坑、碎块掀飞（爆墙级，用户 12-05 第 3 条），
+// 监守者头肩两臂一下子炸出地面、约 2 倍速爬出站直就嗅（原版慢爬那截切镜跳过）；两个追兵被气浪掀开、落地就 26～28 m/s 疾退躲进 16 米外东南残垣石墙掩体；
+// 李樱无声西跃至 17.2 米外既有白羊毛；尾镜石墙后黄叛探头瞥见西边欲走的李樱、恨急攥弓蓄势。全程无台词。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
-import { add3, arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, win, yawFromTo } from '../动作/关键帧.ts';
+import { add3, arcMoveTimed, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { movePoint, wardenChain, yawToward, type WardenMove } from '@库/生物/监守者动作.ts';
 import { wardenSniff } from '@库/生物/监守者招式.ts';
 import { dollyShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import { storyAt } from '../时钟.ts';
-import { clearFloor, gaitTable, kneelSafe, pulseTrain, runningPose, runSample, runSteps, sprint, startB2, wardenFrameState } from './转-共用.ts';
-import type { Beat, BlockPos, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, PulseDef, WardenState } from './类型.ts';
+import { clearFloor, flat, gaitTable, kneelSafe, pulseTrain, runningPose, runSample, runSteps, sprint, startB2, wardenFrameState } from './转-共用.ts';
+import { actionTime, type Beat, type BlockPos, type BreakDef, type EnvDef, type HitEvent, type HuangPanState, type LiuState, type LiYingState, type PressedBlockDef, type PulseDef, type ScreenFx, type WardenState } from './类型.ts';
 
 const key = '7-监守者钻出';
-const SEC = 5;
+const SEC = 2.8;
 const W = startB2.warden;
 const HP0 = startB2.hp;
 const LIU0 = startB2.liu;
@@ -27,31 +26,43 @@ const HP_LAND = G4(-856.2, -51.0, 217.2); // 越过白羊毛 [-861,-51,216] 后�
 // 东南残垣 (-855, 228..230) 东面墙面在 x=-854.0、北侧矮块 [-854,-51,227] 南面在 z=228.0；
 // 站位纯向东移至 x=-852.85（保持 z=229.0 避开北侧矮块），对西墙留足 1.15m 净空，彻底消除尾镜探头时左臂与长弓穿入幽匿墙（同步由 09-借刀 继承起跑）
 export const HP_COVER = G4(-852.85, -51.0, 229.0); // 距 W 16.16m
-const LIU_LAND = G4(-863.2, -51.0, 223.5); // 急跃东南落点（避开地坑与感测体）
-export const LIU_COVER = G4(-853.5, -51.0, 230.5); // 东南残垣 (-855, 229..230) 东后掩体（距 W 16.82m）
+const LIU_LAND = G4(-862.3, -51.0, 223.2); // 急跃东南落点（避开地坑与感测体；往东挪一格，离「破土」机位远点，不从镜头底下飞过）
+// 往东北让 0.25 格：原来冲进来时头、腿擦着 (-852, -51..-50, 231)、(-855, -50, 230) 两格没碎（撞了没碎清单 12-05）
+export const LIU_COVER = G4(-853.3, -51.0, 230.25); // 东南残垣 (-855, 229..230) 东后掩体（距 W 16.6m）
 export const LI_SAFE = G4(-881.5, -50.0, 217.5); // 承组既有白羊毛 [-882,-51,217] 上（距 W 17.23m，无声落定）
 
 // ---------- 时刻（段内动作秒；本段无打击停顿，动作秒 = 画面秒） ----------
-/** 开始钻（段首前 0.5 秒：第四声 + 4.5 秒） */
+/** 开始钻（段首前 0.25 秒：6-第四声 地裂以后，地底下先拱） */
 export const emergeA = startB2.emergeStory - storyAt(key, 0);
-const CUT = 1.9; // 疾退掩体 → 站起威压 切镜
-const SKIP_TO = 4.3; // 切进站起威压时跳过缓慢爬身段
-const STAND = 3.2; // 彻底撑起站直，立刻接原版仰头嗅探
-const PRE = 0.4; // 段首已播 0.4s，供声音.ts 跨缝衔接 entity.warden.emerge
-const RATE1 = (3.2 - PRE) / CUT;
+const BURST = 0.08; // 破土：头、两爪顶穿地面，周围一圈炸开
+// 破土那一刻钻出动画播到第几秒：原版钻出身子在 1.2～2.88 秒一直埋在地下 2 格（只露头顶），3.76 秒才拱到半身；
+//   这里段首到破土 0.08 秒从 0.45 冲到 3.3，头、肩、两臂一下子炸出地面（12-05 静帧看过：停在 2 秒附近整镜只看得见尘和碎块）
+const E_BURST = 3.3;
+const CUT = 0.9; // 破土 → 站起威压 切镜，切的时候跳过一截原版慢爬（4.7 → 5.0）
+const SKIP_FROM = 4.7;
+const SKIP_TO = 5.0;
+const STAND = 1.7; // 彻底撑起站直，立刻接原版仰头嗅探
+// 破土以后约 2 倍速爬出、站直（用户 12-05 第 3 条「钻出来的前摇应该加速」；看片丙表 A：原来露头到站直 3 秒）
+const RATE1 = (SKIP_FROM - E_BURST) / (CUT - BURST);
 const RATE2 = (6.68 - SKIP_TO) / (STAND - CUT);
+// 段首那一刻播到 0.45 秒：钻出的轰隆声按「段首往前推播了多久」定起点，推到上一场末尾半秒以外会落进收刀死静被掐掉（声音.ts 的 place、applySilence）
+const E_HEAD = 0.45;
 /** 段内秒 → 钻出动画播到第几秒（超过 6.68 = 播完） */
-export const emergeAnimAt = (a: number) => (a < 0 ? (PRE * (a - emergeA)) / -emergeA : a < CUT ? PRE + a * RATE1 : SKIP_TO + (a - CUT) * RATE2);
+export const emergeAnimAt = (a: number) =>
+  a < 0 ? (E_HEAD * (a - emergeA)) / -emergeA : a < BURST ? E_HEAD + ((E_BURST - E_HEAD) * a) / BURST : a < CUT ? E_BURST + (a - BURST) * RATE1 : SKIP_TO + (a - CUT) * RATE2;
 
-const HP_COIL0 = 0.22;
-const HP_JUMP0 = 0.3;
-const HP_JUMP1 = 0.58;
-const LIU_COIL0 = 0.24;
-const LIU_JUMP0 = 0.32;
-const LIU_JUMP1 = 0.56;
-const LI_COIL0 = 3.25;
-const LI_JUMP0 = 3.32;
-const LI_JUMP1 = 3.64;
+// 破土那一下两人被气浪一掀，落地就跑
+const HP_COIL0 = BURST + 0.02;
+const HP_JUMP0 = BURST + 0.08;
+const HP_JUMP1 = HP_JUMP0 + 0.28;
+const LIU_COIL0 = BURST + 0.03;
+const LIU_JUMP0 = BURST + 0.09;
+const LIU_JUMP1 = LIU_JUMP0 + 0.24;
+const LI_SHOT = 1.75; // 切去「李樱退开」
+const LI_COIL0 = LI_SHOT + 0.03;
+const LI_JUMP0 = LI_SHOT + 0.1;
+const LI_JUMP1 = LI_JUMP0 + 0.32;
+const SPY_SHOT = 2.3; // 切去「掩体盯梢」
 
 export const times = { emergeA, cut: CUT, stand: STAND, liJump0: LI_JUMP0, liJump1: LI_JUMP1, endA: SEC };
 
@@ -64,7 +75,7 @@ const emerge: WardenMove = {
   t1: STAND,
   at: (t) => {
     const e = emergeAnimAt(t);
-    // 站起阶段（1.90–3.20s）循着东南逃跑动静把身子朝向转到东南掩体方向，站直即接原版嗅探
+    // 站起阶段循着东南逃跑动静把身子朝向转到东南掩体方向，站直即接原版嗅探
     const turnK = smoothstep01(win(t, CUT + 0.15, STAND - 0.1));
     const entityYaw = lerp(faceHp0E, nearAngle(faceHp0E, wardenFaceCoverE), turnK);
     return { p: W, entityYaw, props: { sec: t, ...(e < 6.68 ? { 钻出: Math.max(0, e) } : {}), tendril: pulseTrain(t, 0.72, 0.42, 0.08) } };
@@ -161,9 +172,9 @@ export const huangPanAt = (a: number): HuangPanState => {
     const yaw = lerp(arriveYaw, nearAngle(arriveYaw, hpCoverYaw), k);
     return { pose: hpCrouch(HP_COVER, yaw, 0.35 + 0.45 * k), bowPull: 0 };
   }
-  if (a < 4.15) {
+  if (a < SPY_SHOT) {
     // 背贴 3 米厚石墙压低重心大口喘息
-    const pant = Math.sin((a - hpSprint.t1) * 9.0) * Math.max(0.25, 1 - win(a, 1.5, 4.15) * 0.7);
+    const pant = Math.sin((a - hpSprint.t1) * 9.0) * Math.max(0.25, 1 - win(a, 1.2, SPY_SHOT) * 0.7);
     const base = hpCrouch(HP_COVER, hpCoverYaw, 0.78);
     return {
       pose: {
@@ -179,9 +190,9 @@ export const huangPanAt = (a: number): HuangPanState => {
       bowPull: 0,
     };
   }
-  // 4.15–5.00s 掩体盯梢：探向石墙北沿直盯西边刚落定的李樱，左臂攥紧长弓、右腿蓄力准备冲出
-  const spy = smoothstep01(win(a, 4.15, 4.65));
-  const coil = smoothstep01(win(a, 4.68, SEC));
+  // 掩体盯梢：探向石墙北沿直盯西边刚落定的李樱，左臂攥紧长弓、右腿蓄力准备冲出
+  const spy = smoothstep01(win(a, SPY_SHOT, SPY_SHOT + 0.25));
+  const coil = smoothstep01(win(a, SPY_SHOT + 0.27, SEC));
   const yaw = lerp(hpCoverYaw, nearAngle(hpCoverYaw, hpSpyYaw), spy);
   const look = lookAt(HP_COVER, yaw, add3(LI_SAFE, [0, 0, 1.4]));
   const base = hpCrouch(HP_COVER, yaw, lerp(0.8, 0.62, coil));
@@ -205,7 +216,7 @@ export const huangPanAt = (a: number): HuangPanState => {
 // ---------- 刘心忠：同步急跃 SE（20 m/s）→ 26 m/s 疾冲滑进同一石墙南端 → 察觉黄叛异动猛绷 ----------
 const liuVault = arcMoveTimed(LIU0, LIU_LAND, LIU_JUMP0, LIU_JUMP1, 0.85);
 const liuSprint = sprint(
-  [LIU_LAND, G4(-859.2, -51.0, 224.6), G4(-855.2, -51.0, 225.0), G4(-851.8, -51.0, 226.2), G4(-851.8, -51.0, 230.4), LIU_COVER],
+  [LIU_LAND, G4(-859.2, -51.0, 224.6), G4(-855.2, -51.0, 225.0), G4(-851.8, -51.0, 226.2), G4(-851.8, -51.0, 230.1), LIU_COVER],
   LIU_JUMP1,
   26,
   0.04,
@@ -249,13 +260,13 @@ export const liuAt = (a: number): LiuState => {
   }
   if (a < liuSprint.t1 + 0.22) {
     const k = smoothstep01(win(a, liuSprint.t1, liuSprint.t1 + 0.22));
-    const arriveYaw = yawFromTo(G4(-851.8, -51.0, 230.4), LIU_COVER);
+    const arriveYaw = yawFromTo(G4(-851.8, -51.0, 230.1), LIU_COVER);
     const yaw = lerp(arriveYaw, nearAngle(arriveYaw, liuCoverYaw), k);
     return { pose: liuCrouch(LIU_COVER, yaw, 0.35 + 0.45 * k) };
   }
-  // 贴石墙喘息戒备；4.52s 察觉黄叛眼神不对、身子猛然一绷准备拉住他
-  const pant = Math.sin((a - liuSprint.t1) * 8.4) * Math.max(0.2, 1 - win(a, 1.6, 4.4) * 0.75);
-  const alarm = smoothstep01(win(a, 4.52, 4.92));
+  // 贴石墙喘息戒备；察觉黄叛眼神不对、身子猛然一绷准备拉住他
+  const pant = Math.sin((a - liuSprint.t1) * 8.4) * Math.max(0.2, 1 - win(a, 1.2, SPY_SHOT) * 0.75);
+  const alarm = smoothstep01(win(a, SPY_SHOT + 0.12, SPY_SHOT + 0.4));
   const lookW = lookAt(LIU_COVER, liuCoverYaw, add3(W, [0, 0, 2.2]), 1.72);
   const lookHp = lookAt(LIU_COVER, liuCoverYaw, add3(HP_COVER, [0, 0, 1.4]), 1.72);
   const base = liuCrouch(LIU_COVER, liuCoverYaw, lerp(0.82, 0.72, alarm));
@@ -273,7 +284,7 @@ export const liuAt = (a: number): LiuState => {
   };
 };
 
-// ---------- 李樱（男）：冷静观望 → 3.32–3.64s 从容无声轻功西跃至既有白羊毛 LI_SAFE（零振动）→ 瞥西边 #240 再冷眼回望东场 ----------
+// ---------- 李樱（男）：冷静观望 → 从容无声轻功西跃至既有白羊毛 LI_SAFE（零振动）→ 瞥西边 #240 再冷眼回望东场 ----------
 const liJump = arcMoveTimed(LI0, LI_SAFE, LI_JUMP0, LI_JUMP1, 1.1);
 const liMove = moveTrack([holdAt(LI0, 0, LI_JUMP0), liJump, holdAt(LI_SAFE, LI_JUMP1, SEC)]);
 const liYawEast0 = yawFromTo(LI0, W);
@@ -319,8 +330,8 @@ export const liYingAt = (a: number): LiYingState => {
       blade: sheathed,
     };
   }
-  // 站直松弛，手虚搭刀柄；3.80–4.05s 先瞥一眼西边 #240 方向，随即冷眼转回东侧场子
-  const glanceWest = smoothstep01(win(a, 3.74, 3.88)) * (1 - smoothstep01(win(a, 4.02, 4.24)));
+  // 站直松弛，手虚搭刀柄；先瞥一眼西边 #240 方向，随即冷眼转回东侧场子
+  const glanceWest = smoothstep01(win(a, LI_JUMP1 + 0.1, LI_JUMP1 + 0.22)) * (1 - smoothstep01(win(a, LI_JUMP1 + 0.36, LI_JUMP1 + 0.56)));
   const lookW = lookAt(LI_SAFE, liYawEast1, wardenHeadAt(a));
   return {
     pose: {
@@ -335,10 +346,9 @@ export const liYingAt = (a: number): LiYingState => {
 
 // ---------- 碎羊毛、MC 风格受压压斜方块、东侧感测体亮青、环境交互 ----------
 const smashedWool = [
-  // 破土拱飞白羊毛 [-863,-51,218]：低调抛起防贴镜头糊屏
-  { t: 6.5 / 60, cell: [-863, -51, 218] as BlockPos, look: { from: add3(W, [0, 0, -0.6]), push: 1.2, spread: 1.2, lift: 3, dust: 0.12, particles: 8 } },
-  // 站直左臂顺势扫飞西侧白羊毛 [-866,-51,217]（particles: 0 防方片掠镜）
-  { t: 2.45, cell: [-866, -51, 217] as BlockPos, look: { from: add3(W, [0, 0, 0.4]), push: 4, spread: 1, lift: 1.2, dust: 0.15, particles: 0 } },
+  // 破土拱飞紧挨着出口的两块白羊毛 [-863,-51,218]、[-866,-51,217]（particles: 0 防方片掠镜）
+  { t: BURST + 0.02, cell: [-863, -51, 218] as BlockPos, look: { from: add3(W, [0, 0, -0.6]), push: 6, spread: 2, lift: 5, dust: 0.14, particles: 0 } },
+  { t: BURST + 0.03, cell: [-866, -51, 217] as BlockPos, look: { from: add3(W, [0, 0, -0.6]), push: 6, spread: 2, lift: 4.5, dust: 0.14, particles: 0 } },
 ];
 
 // 第 2 条 MC 风格受压方块：破土点保持低矮压斜裂砖，排除第四声感测体/尖啸体承托柱与南侧/西南机位视廊；
@@ -362,13 +372,13 @@ const EMERGE_EXCLUDE: readonly V3[] = [
 ];
 const pressedBlocks: PressedBlockDef[] = [
   {
-    t: 0.08,
+    t: BURST,
     at: W,
-    radius: 2.0,
-    crackRadius: 3.5,
-    strength: 1.3,
+    radius: 2.2,
+    crackRadius: 5.0,
+    strength: 1.6,
     keepCenterStandable: true,
-    tiltRangeDeg: [10, 22],
+    tiltRangeDeg: [12, 26],
     reliefScale: 0.38,
     wedgeCount: 0,
     excludeCells: EMERGE_EXCLUDE,
@@ -385,68 +395,108 @@ const pressedBlocks: PressedBlockDef[] = [
   },
 ];
 
-// 两人疾退路过东侧通道时点亮感测体（处于第四声 10 秒警告冷却内，只亮青不尖啸，还原真实游戏机制）
+// 两人疾退路过东侧通道时点亮感测体（处于第四声 10 秒警告冷却内，只亮青不尖啸，还原真实游戏机制）；起跑比原来早 0.15 秒，跟着提前
 const pulses: PulseDef[] = [
-  { t: 0.94, sensor: [-853, -51, 222], source: add3(G4(-854.5, -51.0, 222.8), [0, 0, 0.3]) },
-  { t: 1.14, sensor: [-850, -51, 226], source: add3(G4(-851.8, -51.0, 226.2), [0, 0, 0.3]) },
+  { t: 0.79, sensor: [-853, -51, 222], source: add3(G4(-854.5, -51.0, 222.8), [0, 0, 0.3]) },
+  { t: 0.99, sensor: [-850, -51, 226], source: add3(G4(-851.8, -51.0, 226.2), [0, 0, 0.3]) },
 ];
 
+// 破土那一下周围炸开（爆墙级，用户 12-05 第 3 条「在钻出来的瞬间破坏周围大片方块」）：出口东、东南各炸一个坑，碎块往外上方掀飞，坑沿压斜翘起。
+//   正南不炸：南边是两镜的机位，南坑掀起的碎块正好挡在镜头和监守者中间（12-05 静帧看过）。
+//   监守者脚下那一圈不碎（站着爬出、嗅，7-借刀 中箭、吼，7-碎盾 起跳都站在这）；北边（6-第四声 地裂已塌一块、7-碎盾 黄叛沿北墙根 z 215.5 跑的路）、
+//   西边（第四声感测体、7-碎盾 回跳落点 P2、7-交手 监守者站位）不碎；南坑外沿让开 7-碎盾 刘心忠西逃那条 z 223.3 的路
+// lift：朝镜头那一面的坑碎块多往上掀、少往外喷，免得大块扑镜头
+const burstPit = (c: V3, radius: number, seed: number, lift = false): BreakDef => ({
+  t: BURST,
+  kind: 'sphere',
+  center: c,
+  radius,
+  push: norm3(add3(flat(sub3(c, W)), [0, 0, 1.1])),
+  verticalScale: 0.5,
+  scaleMode: 'mountain',
+  ...(lift ? { push: norm3(add3(scale3(flat(sub3(c, W)), 0.45), [0, 0, 1.3])) } : {}),
+  jitter: 0.25,
+  ragged: 0.35,
+  maxDebris: 70,
+  chips: 320,
+  particles: 700,
+  // 尘只给一半：三个坑的尘叠上破土那股尘浪会把正中的监守者整个糊住
+  dust: 0.15,
+  fling: { push: 9, spread: 4, lift: 7 },
+  rimTilt: { width: 1.6, maxDeg: 32, maxLift: 0.45, density: 0.7, maxCount: 30 },
+  seed,
+});
+const breaks: BreakDef[] = [burstPit(G4(-860.9, -51.6, 218.9), 1.75, 811), burstPit(G4(-862.6, -51.6, 221.0), 1.6, 812, true)];
+// 破土：地底震、震屏（声音走地底震，没有人摔落地）；不加冲击环：贴地那圈折射球读成一个透明玻璃泡罩在人身上
+const hits: HitEvent[] = [{ t: BURST, at: W, kind: 'land', strength: 2.4, sound: 'quake', look: { flash: 0.3, sparkScale: 0, shock: 0 } }];
+
 const env: EnvDef[] = [
+  // 破土扬起的一圈尘浪往东、往南（三个坑那边）扑，不往西糊镜头（和上面打中同一刻同一处的落地算同一下，声音只跟打中那份）
+  { kind: 'landing', t: BURST, at: W, strength: 0.7, crater: false, cracks: false, seed: 1805 },
+  { kind: 'gust', t: BURST, at: W, dir: [1, 0, 0], strength: 1.4, seed: 1806 },
   { kind: 'landing', t: HP_JUMP1, at: HP_LAND, strength: 0.9, cracks: false, seed: 1803 },
   { kind: 'landing', t: LIU_JUMP1, at: LIU_LAND, strength: 0.9, cracks: false, seed: 1804 },
   ...runSteps(hpRunS, hpSprint.t0, hpSprint.t1, 1801),
   ...runSteps(liuRunS, liuSprint.t0, liuSprint.t1, 1802),
 ];
 
+// 破土那一镜给它胸前挂一盏冷光（12-05 静帧：暗青的身子衬着尘和幽匿地面整镜读不出），切去「站起威压」前收掉
+const s0 = storyAt(key, 0);
+const fx = (t: number): ScreenFx => {
+  const a = actionTime(t - s0, []);
+  if (a < 0 || a > CUT) return {};
+  const k = smoothstep01(win(a, 0, BURST + 0.04)) * (1 - smoothstep01(win(a, CUT - 0.12, CUT)));
+  return { lights: [{ at: add3(W, [0.6, -1.6, 1.6]), color: '#bfe6ff', intensity: 5 * k, distance: 6, decay: 1.4 }] };
+};
+
 export const beat: Beat = {
   key,
+  fx,
   liYing: liYingAt,
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
   warden: wardenAt,
   woolGone: smashedWool,
   pressedBlocks,
+  breaks,
   pulses,
   env,
-  // 破土低频震地声画（无落地拍地人声）
-  hits: [{ t: 0.11, at: W, kind: 'land', strength: 1.2, sound: 'quake', look: { flash: 0.25, sparkScale: 0 } }],
-  // 扩大版幽匿碎屑，延至 2.65s 让站起威压镜清晰可见抖落碎屑
-  crumbs: [{ t: emergeA, at: W, durationSec: 2.65 - emergeA, shade: 1, perTick: 20 }],
+  hits,
+  // 扩大版幽匿碎屑，一直跳到站直以后
+  crumbs: [{ t: emergeA, at: W, durationSec: STAND + 0.4 - emergeA, shade: 1, perTick: 36 }],
   shots: [
-    // 镜 1 破土暴退：东南偏南低广角平滑微拉抬升，不绑人头步频，接 6-第四声 同侧不越轴
+    // 镜 1 破土：正南偏西、离地 1.3 格低机位广角（看片丙必改 1、2、7：原来东南机位在刘心忠落点正上方、法杖穿镜，右边前景 (-861, 221..222) 断墙挡画，
+    //   监守者又小又被羊毛挡；这一镜还要拿去当发布版开头高光）。断墙在画右外；它衬着北边灰砖墙炸出来（12-05 静帧：高处往下看它和幽匿地面一个颜色，读不出）；
+    //   东、东南两个坑在它右手边炸开、碎块往画右上方掀，不挡在镜头和它中间；刘心忠在它左前、黄叛在它右后，破土一掀两人往画右飞出去；
+    //   下一镜「站起威压」同一条轴收紧（20 → 24mm）；机位再近半格刘心忠被掀起来那几帧会从镜头右边擦过去（12-05 静帧）
     {
-      name: '破土暴退',
+      name: '破土',
       t0: 0,
-      t1: 0.95,
-      cam: dollyShot(0, 0.95, { pos: G4(-863.2, -48.6, 223.8), tgt: G4(-863.8, -49.7, 217.6), lens: 16 }, { pos: G4(-863.8, -47.6, 225.0), tgt: G4(-862.5, -49.6, 219.5), lens: 17 }),
-    },
-    // 镜 2 疾退掩体：东南残垣东侧平滑横移跟刹，前景 3 米厚石墙强化掩体实感
-    {
-      name: '疾退掩体',
-      t0: 0.95,
       t1: CUT,
-      cam: dollyShot(0.95, CUT, { pos: G4(-849.6, -49.1, 226.4), tgt: G4(-853.8, -49.8, 227.6), lens: 20 }, { pos: G4(-849.8, -49.3, 229.6), tgt: G4(-853.6, -49.8, 229.6), lens: 22 }),
+      debrisCap: 0.14,
+      cam: dollyShot(0, CUT, { pos: G4(-865.4, -49.5, 225.4), tgt: G4(-864.1, -49.3, 217.8), lens: 20 }, { pos: G4(-865.3, -49.4, 225.0), tgt: G4(-864.2, -48.5, 217.7), lens: 21 }),
     },
-    // 镜 3 站起威压：正南低广角缓慢上仰（机位微抬 0.7m 越过近地龟裂，确保 3.7 米巨兽破土站起 100% 清晰无遮挡）
+    // 镜 2 站起威压：正南低机位仰拍收紧（看片丙该改 7：原来 15mm 监守者在画里很小），前景是炸开的南坑，它 3 倍速撑起站直、仰头嗅
     {
       name: '站起威压',
       t0: CUT,
-      t1: 3.25,
-      cam: dollyShot(CUT, 3.25, { pos: G4(-864.6, -49.4, 223.2), tgt: G4(-864.3, -49.2, 217.6), lens: 15 }, { pos: G4(-864.3, -49.2, 223.8), tgt: G4(-864.3, -48.3, 217.6), lens: 15 }),
+      t1: LI_SHOT,
+      debrisCap: 0.16,
+      cam: dollyShot(CUT, LI_SHOT, { pos: G4(-864.5, -49.6, 224.4), tgt: G4(-864.3, -48.9, 217.6), lens: 24 }, { pos: G4(-864.4, -49.5, 224.9), tgt: G4(-864.3, -48.2, 217.6), lens: 26 }),
     },
-    // 镜 4 李樱退开：李樱南侧平滑横摇跟拍，从容无声西跃至 17.2m 外既有羊毛
+    // 镜 3 李樱退开：李樱南侧平滑横摇跟拍，从容无声西跃至 17.2m 外既有羊毛（起跳那块羊毛 12-05 往东挪了 2 格，开头看点跟着往东摆，不出画）
     {
       name: '李樱退开',
-      t0: 3.25,
-      t1: 4.15,
-      cam: dollyShot(3.25, 4.15, { pos: G4(-877.8, -48.6, 221.2), tgt: G4(-878.8, -48.7, 215.6), lens: 20 }, { pos: G4(-880.0, -48.6, 221.8), tgt: G4(-881.5, -48.6, 217.5), lens: 22 }),
+      t0: LI_SHOT,
+      t1: SPY_SHOT,
+      cam: dollyShot(LI_SHOT, SPY_SHOT, { pos: G4(-877.6, -48.6, 221.2), tgt: G4(-876.4, -48.8, 215.0), lens: 20 }, { pos: G4(-880.0, -48.6, 221.8), tgt: G4(-881.5, -48.6, 217.5), lens: 22 }),
     },
-    // 镜 5 掩体盯梢：石墙东侧双人近景微推，黄叛探头盯西、刘心忠察觉异动猛绷
+    // 镜 4 掩体盯梢：石墙东侧双人近景微推，黄叛探头盯西、刘心忠察觉异动猛绷
     {
       name: '掩体盯梢',
-      t0: 4.15,
+      t0: SPY_SHOT,
       t1: 99,
-      cam: dollyShot(4.15, SEC, { pos: G4(-850.4, -49.3, 229.6), tgt: G4(-853.5, -49.6, 229.4), lens: 24 }, { pos: G4(-850.6, -49.3, 229.1), tgt: G4(-853.5, -49.6, 229.1), lens: 26 }),
+      cam: dollyShot(SPY_SHOT, SEC, { pos: G4(-850.4, -49.3, 229.6), tgt: G4(-853.5, -49.6, 229.4), lens: 24 }, { pos: G4(-850.6, -49.3, 229.1), tgt: G4(-853.5, -49.6, 229.1), lens: 26 }),
     },
   ],
 };

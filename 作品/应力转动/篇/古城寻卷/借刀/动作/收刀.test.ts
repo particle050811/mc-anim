@@ -30,13 +30,13 @@ describe('借刀共用四阶段收刀编排', () => {
     expect(endKey?.pose.armRYaw).toBe(0);
   });
 
-  it('6-第四声 收刀合锷「咔」精准落在 4.000s（第 240 帧），保留 0.6s 死静落点', () => {
-    // 6-第四声 两次停顿合计 8 帧（0.1333s）：画面秒 3.95s 仍在推刀（drawn=true），4.00s 合锷（drawn=false）
-    const aBefore = actionTime(3.95, beat.stops);
-    const aAt = actionTime(4.0, beat.stops);
+  it('6-第四声 收刀合锷「咔」精准落在 3.350s（第 201 帧），保留 0.6s 死静落点', () => {
+    // 6-第四声 两次停顿合计 8 帧（0.1333s）：画面秒 3.30s 仍在推刀（drawn=true），3.35s 合锷（drawn=false）；12-05 叫完到收刀压短（看片丙表 A）
+    const aBefore = actionTime(3.3, beat.stops);
+    const aAt = actionTime(3.35, beat.stops);
     expect(beat.liYing(aBefore).blade.drawn).toBe(true);
     expect(beat.liYing(aAt).blade.drawn).toBe(false);
     expect(beat.liYing(aBefore).sheathing?.sheathed).toBe(times.CLICK);
-    expect(beat.liYing(aBefore).sheathing?.release[1]).toBeLessThan(4.35);
+    expect(beat.liYing(aBefore).sheathing?.release[1]).toBeLessThan(times.endA);
   });
 });
