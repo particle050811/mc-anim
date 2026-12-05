@@ -113,15 +113,27 @@ const hpRun = parkour(hpTop, hpRunA, [
   { kind: 'run', to: G4(-799.2, DECK_FEET, 212.15), v: 16 },
   { kind: 'leap', to: G4(-795.8, DECK_FEET, 212.15), v: 18, apex: 1.2 },
 ]);
+/** 刘心忠东高台跑道（第五轮 211.4 身子贴着北侧 z 210 那排矮垛跑，撞了没碎清单 12-05 记了；往南挪 0.15） */
+const LIU_LANE_Z = 211.55;
 const liuRun = parkour(liuGrab, liuRunA, [
   { kind: 'run', to: gapTakeoffLiu, v: 11, accel: 0.24 },
-  // 反手杖头砸脚轰出爆坑级迫击炮火箭跳：起爆瞬时初速 112 m/s（burstK=3.15, 滞空 0.485s 清晰可读），凌空 4.1m 反超黄叛跨 16.5m 直落东高台满地板 x=-804.85, z=211.4
-  { kind: 'leap', to: G4(EAST_GAP_E_LIU, DECK_FEET, 211.4), v: 34, apex: 4.1, burstK: 3.15 },
-  // 沿 z=211.4 实测满地板（-805..-798.5，离北侧 z=210 矮垛留足 0.4m）领先疾奔，再凌空跃过 -797..-796 矮垛持续东冲出画，全程不停脚不重合
-  { kind: 'run', to: G4(-798.6, DECK_FEET, 211.4), v: 20 },
-  { kind: 'leap', to: G4(-793.5, DECK_FEET, 211.4), v: 21, apex: 1.55 },
+  // 反手杖头砸脚轰出爆坑级迫击炮火箭跳：起爆瞬时初速 112 m/s（burstK=3.15, 滞空 0.485s 清晰可读），凌空 4.1m 反超黄叛跨 16.5m 直落东高台满地板 x=-804.85, z=211.55
+  { kind: 'leap', to: G4(EAST_GAP_E_LIU, DECK_FEET, LIU_LANE_Z), v: 34, apex: 4.1, burstK: 3.15 },
+  // 沿实测满地板（-805..-798.5）领先疾奔，再凌空跃过 -797..-796 矮垛持续东冲出画，全程不停脚不重合
+  { kind: 'run', to: G4(-798.6, DECK_FEET, LIU_LANE_Z), v: 20 },
+  { kind: 'leap', to: G4(-793.5, DECK_FEET, LIU_LANE_Z), v: 21, apex: 1.55 },
 ]);
 const rocketLeap = liuRun.leaps[0]!;
+/** 刘心忠跑过 x −798 那一刻（那里北侧挂着一架梯子） */
+const LADDER_HIT_A = (() => {
+  let lo = liuRunA, hi = liuRun.t1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (liuRun.at(mid)[0] < G4(-798.3, 0, 0)[0]) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+})();
 const rocketA = rocketLeap.t0;
 const rocketLaunchDir = norm3([EAST_GAP_E_LIU - EAST_GAP_W, 0, 5.2]);
 
@@ -444,6 +456,10 @@ const hits: HitEvent[] = [
 const breaks: BreakDef[] = [
   // 贯墙级整片撞穿多层深板岩拱墙（连拱顶走道一并清净，不留浮空拱石）
   ...breachBreaks({ from: wTrack.at(archTouchA), to: archEast, t0: archTouchA, t1: archEastA }, G4(-907.3, -51, ARCH_Z), { seed: 1401, push: [1, 0, 0.18], maxDebris: 220, tier: 'mountain', breachRadius: 3.1, breachHeight: 7.6 }, [-2.0, 1.0]),
+  // 钻出拱墙东面那一下打中处脚下地砖崩一圈（第五轮打中冒在半空，离最近的实心 2.3 格没碎；撞了没碎清单 12-05）
+  { t: archOutA, kind: 'sphere', center: add3(up(archEast, 1.0), [0.4, 0, 0]), radius: 2.4, verticalScale: 0.75, push: [1, 0, 0.25], scaleMode: 'mountain', maxDebris: 50, chips: 140, dust: 0.5, seed: 1411 },
+  // 刘心忠 30 m/s 冲过东高台撞上的那架梯子撞碎（撞了没碎清单 12-05）
+  { t: LADDER_HIT_A, kind: 'sphere', center: G4(-797.5, -44.5, 211.5), radius: 0.75, push: [1, 0, 0.3], maxDebris: 6, chips: 24, dust: 0.3, seed: 1412 },
   // 竖井底北走廊冲进踩碎阻挡物
   chargeBreaks({ from: add3(shaftIn0, [0.4, 0, 0]), to: add3(shaftBrake, [0.4, 0, 0]), t0: wInA - 0.42, t1: wInA - 0.02, radius: 1.2, height: 3.1 }, { seed: 1403, push: [0, -1, 0.2], maxDebris: 18 }),
   // 竖井底炮轰炸坑：限制抛射初速上限 16 m/s（最高抛高 ≤ 4m，始终低于镜 7 y=-39.5 机位且在 6.5s 前全部落回 z=240 坑底），杜绝镜 7 贴脸巨石糊屏与尾帧挡胸

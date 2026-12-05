@@ -18,7 +18,7 @@ import { spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import * as b10 from './10-碎盾.ts';
 import { clearFloor, endB3, endB3LiWall, gaitTable, kneelSafe, runningPose, runSample, runSteps, sprint, tomeChestStand, wardenFrameState } from './转-共用.ts';
-import type { Beat, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ScreenFx, WardenState } from './类型.ts';
+import type { Beat, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ScreenFx, WardenState } from './类型.ts';
 
 const key = '7-趁乱取卷';
 /** 第六轮抓卷提前 0.6 秒（手悬在古卷上 1.5 秒，整段只有这里慢，看片丙 12-05 第 17 条），后面跟着前移，段长 3.8 → 3.2 秒 */
@@ -71,6 +71,16 @@ export const times = {
 
 // ---------- 李樱（男）位移轨：72 m/s 冲入 → 84.5 m/s 翻越残墙 → 零羊毛硬落斜滑急刹 → 开箱抢卷 → 78/80 m/s 二段借力跃上 8 格高墙 ----------
 const run = sprint([ENTRY_START, G4(-948.5, -51.0, 221.0), HOP_FROM], 0, 72, 0.02, 0.02);
+/** 冲到 z 223.6（路边那格幽匿块跟前）的时刻 */
+const RUN_SCRAPE_A = (() => {
+  let lo = run.t0, hi = run.t1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (run.at(mid)[1] > G4(0, 0, 223.6)[1]) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(0, hi - 0.02);
+})();
 const runS = runSample(run.at, gaitTable(run.at, run.t0, run.t1));
 // 飞越 #240 东北墙头（墙顶 y=-47），弧顶过 y=-45.8，脚底留足余量零穿墙，0.42s q=1.85 起跳峰速 84.5 m/s
 const vault = burstArcTimed(HOP_FROM, LAND_SPOT, times.hop, times.land, 4.2, 1.85);
@@ -298,6 +308,11 @@ const speedDashes: SpeedDashSpec[] = [
   },
 ];
 
+// 72 m/s 冲入时右半身擦上路边那格幽匿块（-950, -51, 224），撞出一个坑（撞了没碎清单 12-05）
+const breaks: BreakDef[] = [
+  { t: RUN_SCRAPE_A, kind: 'sphere', center: G4(-949.6, -50.4, 224.0), radius: 1.15, push: [0.6, -0.8, 0.3], scaleMode: 'mountain', maxDebris: 14, chips: 60, dust: 0.4, seed: 2207 },
+];
+
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -308,6 +323,7 @@ export const beat: Beat = {
   wool: [],
   chests: [{ chestId, open: times.lidOpen, close: times.lidClose }],
   pressedBlocks,
+  breaks,
   env,
   speedDashes,
   fx: slideFx,

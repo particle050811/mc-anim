@@ -553,6 +553,10 @@ const breaks: BreakDef[] = [
     push: [-1, 0, 0.15],
     seed: 1209,
   },
+  // 2b. 撞墙那两下打中处撞出大洞（第五轮打中冒在拱洞半空，离最近的实心 2.1～2.2 格、那几格没碎；撞了没碎清单 12-05）：
+  //     东面压肩撞上的柱脚、西面钻出时脚下的地砖跟着崩，拱顶走道已由上面的胶囊清掉，不留浮空柱头
+  { t: RAM_SEC, kind: 'sphere', center: G4(-908.3, -49.2, BREACH_Z), radius: 2.8, push: [-1, 0, 0.2], scaleMode: 'mountain', maxDebris: 70, chips: 160, dust: 0.6, seed: 1231 },
+  { t: wallOutA, kind: 'sphere', center: add3(up(wallWest, 1.0), [-0.4, 0, 0]), radius: 2.4, verticalScale: 0.75, push: [-1, 0, 0.25], scaleMode: 'mountain', maxDebris: 50, chips: 140, dust: 0.5, seed: 1232 },
   // 3. 被迫硬架滑退 5.2m 双脚铲出火星沟（收在停脚东 1.1m 处，绝不碰 LI_WARP）
   ...[-0.6, 0.6].map((side, i): BreakDef => ({ t: T.clash + 0.02, kind: 'capsule', ...slideFoot(side), t1: T.slideEnd - 0.16, radius: 0.42, height: 0.7, seed: 1203 + i, maxDebris: 24 })),
   // 4. 监守者爆坑级砸地坑（坑半径严控 ≤ 2.1m + 宽 1.5m 坑沿压斜翘块，距 LI_WARP 3.71m / W_END 5.25m 绝不挖空后段脚底）
@@ -832,7 +836,8 @@ export const beat: Beat = {
       // 早 3 帧切：拱墙贯穿飞来的一大块碎石最后两三帧正好叠在李樱头上（看片丁 12-05 必改 4）
       t1: wallOutA - BREACH_CUT,
       cam: (() => {
-        const tEnd = wallOutA - BREACH_CUT;
+        // 样条照第五轮到 wallOutA − 0.04 为止（只是镜头早 3 帧切走）：样条终点一挪，跟拍会从 (-935, -49, 221) 那根石柱里多穿一帧
+        const tEnd = wallOutA - 0.04;
         const keys: readonly SplineKey[] = [
           [2.60, { pos: G4(-942.7, -48.8, 218.8), tgt: add3(liMove.at(2.60), [0.35, 0, 1.05]), lens: 20 }],
           [2.98, { pos: G4(-931.2, -48.8, 222.2), tgt: add3(liMove.at(2.98), [0.45, 0, 1.05]), lens: 20.5 }],
@@ -861,7 +866,8 @@ export const beat: Beat = {
         4.16,
         4.75,
         { pos: G4(-922.0, -49.1, 224.1), tgt: lerpV(clashPoint, liChest(4.16), 0.35) as V3, lens: 17 },
-        { pos: G4(-929.4, -49.3, 224.0), tgt: lerpV(liChest(4.75), wChest(4.75), 0.28) as V3, lens: 17 },
+        // 收尾看点更靠李樱（0.28 → 0.12）：滑退到头时半个头出画左（看片丁 12-05）
+        { pos: G4(-929.4, -49.3, 224.0), tgt: lerpV(liChest(4.75), wChest(4.75), 0.12) as V3, lens: 17 },
         0.2,
       ),
     },
