@@ -7,6 +7,7 @@ import { AbsoluteFill } from 'remotion';
 import { definePicture, useSeg, type SoundUrl } from '@engine/段/段画面.tsx';
 import type { SegmentDef } from '@engine/段/段定义.ts';
 import type { Cam } from '@engine/core/机位.ts';
+import { trialParams } from '@engine/core/试看.ts';
 import { rad } from '@engine/core/数学.ts';
 import { AncientCity4xCanvas, LiYingWithBlade } from '../古城戏台/古城画面.tsx';
 import { HuangPan, LiuXinzhong } from '../../../角色/追兵.tsx';
@@ -93,6 +94,11 @@ import { JadeLeaderLine, JadeTooltip, jadeBoxHeight, jadeLineScalePerWidth, jade
 import { sceneToThree } from '@engine/core/three换算.ts';
 import { chestUiAt, showJadeHud } from './界面.ts';
 
+/** 试看「封面机位」：整个换掉这一镜的镜头（不晃），出封面、挑角度用（用户 12-05：正片没有合适角度就自由挪镜头拍封面） */
+const coverCam = (c: Cam): Cam => {
+  const o = trialParams<{ '位': V3; '看': V3; '镜'?: number }>('封面机位');
+  return o ? { pos: o['位'], tgt: o['看'], lens: o['镜'] ?? c.lens } : c;
+};
 /** 这一段、动作秒 a 用哪一镜 */
 export const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1];
 /** 故事秒 t 的镜头（各段画面和地形视图都用这一份） */
@@ -100,7 +106,7 @@ export const camAt = (t: number): Cam => {
   const { key, local } = segmentAt(t);
   const beat = beats[key];
   const a = actionTime(local, beat.stops);
-  return shotAt(beat, a).cam(cameraTime(local, beat.stops));
+  return coverCam(shotAt(beat, a).cam(cameraTime(local, beat.stops)));
 };
 
 // 重锤的锤头在握持点坐标里沿 +Z（顺着手臂指回肩膀），要用 bladeInHand 转成顺着前臂往外伸（重锤.tsx 文件头的约定）
@@ -455,7 +461,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const hitBoostRings: BoostShockRingSpec[] = fx.flatMap((f) => (f.boostRing ? [f.boostRing] : []));
   const allBoostRings: BoostShockRingSpec[] = [...hitBoostRings, ...beatBoostRings];
   const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
-  const cam = shakeCam(shotAt(beat, a).cam(cameraTime(local, beat.stops)), t, tameShakeImpacts([...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)]), width / height);
+  const cam = coverCam(shakeCam(shotAt(beat, a).cam(cameraTime(local, beat.stops)), t, tameShakeImpacts([...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)]), width / height));
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
