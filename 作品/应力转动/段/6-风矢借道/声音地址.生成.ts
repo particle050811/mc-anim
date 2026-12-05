@@ -57,11 +57,11 @@ import sound51 from "asset:音效/efn.whoosh_heavy_1";
 import sound52 from "asset:音效/efn.whoosh_heavy_2";
 import sound53 from "asset:音效/efn.whoosh_heavy_3";
 import sound54 from "asset:音效/efn.whoosh_light_1";
-import sound55 from "asset:音效/efn.whoosh_light_2";
-import sound56 from "asset:音效/efn.whoosh_light_3";
+import sound55 from "asset:音效/efn.whoosh_light_3";
+import sound56 from "asset:音效/efn.whoosh_light_4";
 import sound57 from "asset:音效/efn.yamato_in";
 import sound58 from "asset:音效/entity.arrow.shoot";
-import sound59 from "asset:音效/entity.creeper.hurt.2";
+import sound59 from "asset:音效/entity.creeper.hurt.3";
 import sound60 from "asset:音效/entity.firework_rocket.large_blast";
 import sound61 from "asset:音效/entity.firework_rocket.large_blast_far";
 import sound62 from "asset:音效/entity.generic.big_fall";
@@ -136,11 +136,11 @@ const soundUrl: SoundUrl = {
     "音效/efn.whoosh_heavy_2": sound52,
     "音效/efn.whoosh_heavy_3": sound53,
     "音效/efn.whoosh_light_1": sound54,
-    "音效/efn.whoosh_light_2": sound55,
-    "音效/efn.whoosh_light_3": sound56,
+    "音效/efn.whoosh_light_3": sound55,
+    "音效/efn.whoosh_light_4": sound56,
     "音效/efn.yamato_in": sound57,
     "音效/entity.arrow.shoot": sound58,
-    "音效/entity.creeper.hurt.2": sound59,
+    "音效/entity.creeper.hurt.3": sound59,
     "音效/entity.firework_rocket.large_blast": sound60,
     "音效/entity.firework_rocket.large_blast_far": sound61,
     "音效/entity.generic.big_fall": sound62,
