@@ -149,8 +149,8 @@ const runPlan: { cell: BlockPos; t0: number; t1: number; apex: number; power?: n
   { cell: sprintCells[1], t0: 5.08, t1: 5.23, apex: 0.35 },
   { cell: sprintCells[2], t0: 5.27, t1: 5.42, apex: 0.4 },
   { cell: sprintCells[3], t0: 5.46, t1: 5.61, apex: 0.35 },
-  // 旋子贴着地皮转（弧高 0.3）：身子放平在离地一格上下，扑过来那发从背上过
-  { cell: L2cell, ...XUANZI, apex: 0.3, power: 2.0 },
+  // 旋子贴着地皮转（弧高 0.3）：身子放平在离地一格上下，扑过来那发从背上过；让开的那一下均速 20、峰速 30 米/秒
+  { cell: L2cell, ...XUANZI, apex: 0.3, power: 1.5 },
   { cell: sprintCells[4], ...TO_WALL, apex: 0.8, power: 2.2 },
 ];
 const runBounds: Bound[] = [];
@@ -1138,7 +1138,7 @@ export const chaseSounds = {
   passes: [
     { t: 4.842, at: m1.at(4.842), near: true }, // m1 擦头顶（离头 0.3 格）
     { t: 5.496, at: m2.at(5.496), near: false }, // m2 咬到腿后头（0.7 格）
-    { t: 5.692, at: m2.at(5.692), near: true }, // m2 从旋子背上擦过（0.5 格）
+    { t: 5.696, at: m2.at(5.696), near: true }, // m2 从旋子背上擦过（0.5 格）
     { t: 6.254, at: m3.at(6.254), near: true }, // m3 擦着他过墙根（0.6 格）
     { t: 6.421, at: m1.at(6.421), near: false }, // m1 擦脚底扎矮墙（0.3 格，紧跟着炸）
   ],
