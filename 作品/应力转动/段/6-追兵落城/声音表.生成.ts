@@ -178,12 +178,6 @@ const soundTable: SoundTable = {
       "loudness": -35.6,
       "sha": "5f91031b56a7"
     },
-    "音效/block.sculk_sensor.clicking_stop.4": {
-      "duration": 1.768896,
-      "peakDb": -19.3,
-      "loudness": -35.1,
-      "sha": "ee565be33545"
-    },
     "音效/block.sculk_sensor.clicking_stop.5": {
       "duration": 1.295875,
       "peakDb": -16.4,
@@ -291,12 +285,6 @@ const soundTable: SoundTable = {
       "peakDb": -0.2,
       "loudness": -12.5,
       "sha": "fac373e9fc2d"
-    },
-    "音效/entity.warden.nearby_close.3": {
-      "duration": 5.271417,
-      "peakDb": -7.5,
-      "loudness": -31.3,
-      "sha": "a6641aa3076c"
     },
     "音效/epicfight.sfx.slam_light": {
       "duration": 2.238617,
