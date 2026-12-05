@@ -460,6 +460,53 @@ const Neck: React.FC<{ headPitch: number; headYaw: number }> = ({ headPitch, hea
     </mesh>
   );
 };
+// ---------- 肩块：胳膊一抬、一扭，上臂方块绕肩点转出去，顶角翘出躯干、和身子错开一截（用户 12-05 看发布版 1034 帧：「手臂和肩膀这边完全不贴合……能随动作扭转变形」） ----------
+// 做法同脖子：一截随动的块，靠躯干那一面的四角跟躯干插槽走（躯干侧面往里 0.3），靠胳膊那一面的四角跟上臂走（上臂内侧面往里 0.3），
+// 胳膊一动它就斜拉着把肩头和上臂顶连起来，露出来的是衣服。胳膊照垂直的站姿时整个藏在身子和上臂里，不画。铜管、齿轮都在上臂外侧，碰不到
+const SHOULDER = { inset: 0.3, halfDepth: 1.9, torsoZ: [19.2, 23.9], armZ: [-2.8, 1.9] } as const;
+const SHOULDER_CLOTH = liftHex(LIYING.jacket);
+// 上臂插槽的变换同 骨架.tsx 的 joint：肩点 (±6, 0, 22)，先绕竖轴转 armYaw，再 rotation [arm, roll, 0, 'YXZ']（左臂 roll 取反）
+const armMatrix = (pose: FigurePose, side: ArmSide) => {
+  const [x, angle, roll, yaw] = side === 'R' ? [6, pose.armR, pose.armRRoll, pose.armRYaw ?? 0] : [-6, pose.armL, -pose.armLRoll, pose.armLYaw ?? 0];
+  return new THREE.Matrix4()
+    .makeTranslation(x, 0, 22)
+    .multiply(new THREE.Matrix4().makeRotationZ(rad(yaw)))
+    .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(angle), rad(roll), 0, 'YXZ')));
+};
+const shoulderGeometry = (pose: FigurePose, side: ArmSide) => {
+  const sign = side === 'R' ? 1 : -1;
+  const arm = armMatrix(pose, side);
+  const { inset, halfDepth: d } = SHOULDER;
+  // 四角按 (y, z) 绕一圈：后下、前下、前上、后上；躯干那一面在 x = ±(4 − inset)，胳膊那一面在上臂本地 x = ∓(2 − inset)
+  const ring = (z: readonly [number, number]) => [[-d, z[0]], [d, z[0]], [d, z[1]], [-d, z[1]]] as const;
+  const torsoSide = ring(SHOULDER.torsoZ).map(([y, z]) => new THREE.Vector3(sign * (4 - inset), y, z));
+  const armSide = ring(SHOULDER.armZ).map(([y, z]) => new THREE.Vector3(-sign * (2 - inset), y, z).applyMatrix4(arm));
+  const positions: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    const quad = sign > 0 ? [torsoSide[i]!, armSide[i]!, armSide[j]!, torsoSide[j]!] : [torsoSide[i]!, torsoSide[j]!, armSide[j]!, armSide[i]!];
+    for (const v of [quad[0]!, quad[1]!, quad[2]!, quad[0]!, quad[2]!, quad[3]!]) positions.push(v.x, v.y, v.z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+  geo.computeVertexNormals();
+  return geo;
+};
+const Shoulder: React.FC<{ pose: FigurePose; side: ArmSide }> = ({ pose, side }) => {
+  const ghost = useContext(Ghost);
+  const [angle, roll, yaw] = side === 'R' ? [pose.armR, pose.armRRoll, pose.armRYaw ?? 0] : [pose.armL, pose.armLRoll, pose.armLYaw ?? 0];
+  // 只有这只胳膊的三个角影响形状
+  const geo = useMemo(() => shoulderGeometry(pose, side), [side, angle, roll, yaw]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => geo.dispose(), [geo]);
+  // 残影半透明不写深度，藏着的块会透出来；胳膊没抬没扭时整个藏在里面
+  if (ghost || (!angle && !roll && !yaw)) return null;
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial color={SHOULDER_CLOTH} roughness={PBR.cloth.rough} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
+
 // 头仰俯时头侧面（x = ±4）转到身子侧面同一平面上，下巴、后脑插进身子的那一截两面互相抢着画（6-古城无声 383、384 头和肩交界那道缝一帧有一帧没）：
 // 仰俯时头在 x、y 上往里缩 0.025 像素，身子的面在外面。不仰不俯时两面不重叠，照原样
 const HEAD_INSET: [number, number, number] = [1 - 0.025 / 4, 1 - 0.025 / 4, 1];
@@ -515,6 +562,8 @@ export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL
         <>
           <Part name="torso" />
           {tilted && <Neck headPitch={pose.headPitch} headYaw={pose.headYaw} />}
+          <Shoulder pose={pose} side="R" />
+          <Shoulder pose={pose} side="L" />
         </>
       }
       // 左腰挂点：刀鞘等挂件
