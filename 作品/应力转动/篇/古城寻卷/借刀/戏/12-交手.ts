@@ -616,7 +616,7 @@ const hud = (): HudState => ({});
 
 // ---------- 拔刀剑剑技：被迫硬架弧 + 起手横弧 + 拔刀剑原样次元斩·甲（R=3.8m + 高对比度菲涅尔外轮廓壳） ----------
 const tipAt = (t: number) => bladePoints(liYingAt(t).pose, bladeAt(t)).tip;
-// 硬架那一刀的刀光：绕架住那一刻的刀根画、外半径取刀长，从 5 帧前的刀身方向扫到架住那一刻的刀身方向，弧的收尾就是刀这一刻的位置、拳砸上来的地方，
+// 硬架那一刀的刀光：绕架住那一刻的刀根画、外半径取刀长的 1.2 倍（弧带落在刀身外半截、刀尖再出去一点，只有刀长太细看不见），从 5 帧前的刀身方向扫到架住那一刻的刀身方向，弧的收尾就是刀这一刻的位置、拳砸上来的地方，
 //   扫的方向就是刀真走的方向（从下往上迎拳）。原来用刀尖三点的外接圆放大 1.3 倍、最小 1.4 格，弧被推到刀下面一截，看着像刀砍到下面、白光却冒在上面（用户 12-05 发布版 4379）
 const guardArc = (): SlashArc => {
   const [t0, t1] = [T.clash - f(5), T.clash];
@@ -626,7 +626,7 @@ const guardArc = (): SlashArc => {
   const d1 = norm3(sub3(b1.tip, b1.root));
   const n = norm3([d0[1] * d1[2] - d0[2] * d1[1], d0[2] * d1[0] - d0[0] * d1[2], d0[0] * d1[1] - d0[1] * d1[0]]);
   const cos = Math.max(-1, Math.min(1, d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2]));
-  return { sec: t0, center: b1.root, normal: n, from: d0, sweepDeg: (Math.acos(cos) * 180) / Math.PI, radius: dist3(b1.tip, b1.root), sweepSec: f(5), intensity: 1.0, seed: 1220 };
+  return { sec: t0, center: b1.root, normal: n, from: d0, sweepDeg: (Math.acos(cos) * 180) / Math.PI, radius: 1.2 * dist3(b1.tip, b1.root), sweepSec: f(5), intensity: 1.0, seed: 1220 };
 };
 const swordArts: SwordArt[] = [
   { kind: 'arc', arc: guardArc() },
