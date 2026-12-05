@@ -4,17 +4,23 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "音效/ambient.cave.13": {
+      "duration": 3.75,
+      "peakDb": 0.1,
+      "loudness": -16.4,
+      "sha": "509c9516d708"
+    },
+    "音效/ambient.cave.16": {
+      "duration": 8.146,
+      "peakDb": -1.7,
+      "loudness": -20.9,
+      "sha": "409492b94f6b"
+    },
     "音效/ambient.cave.2": {
       "duration": 6.97585,
       "peakDb": -8.6,
       "loudness": -23.4,
       "sha": "86589a436ade"
-    },
-    "音效/ambient.cave.4": {
-      "duration": 6.4,
-      "peakDb": -8.4,
-      "loudness": -24.7,
-      "sha": "d54c4c5037ed"
     },
     "音效/block.amethyst_block.break.2": {
       "duration": 1.282333,
@@ -28,23 +34,17 @@ const soundTable: SoundTable = {
       "loudness": -29.4,
       "sha": "b528f625d518"
     },
-    "音效/block.amethyst_block.hit.2": {
-      "duration": 2.982375,
-      "peakDb": -12.6,
-      "loudness": -36.9,
-      "sha": "21806d31b55f"
-    },
-    "音效/block.amethyst_block.hit.3": {
-      "duration": 2.849729,
-      "peakDb": -11.5,
-      "loudness": -36.9,
-      "sha": "bb10dc0b6e5a"
-    },
-    "音效/block.amethyst_block.hit.6": {
+    "音效/block.amethyst_block.hit.12": {
       "duration": 2.868375,
-      "peakDb": -10.8,
-      "loudness": -34.3,
-      "sha": "3b111be34b9f"
+      "peakDb": -11.3,
+      "loudness": -38.4,
+      "sha": "b46fc3790415"
+    },
+    "音效/block.amethyst_block.hit.7": {
+      "duration": 2.800979,
+      "peakDb": -16.8,
+      "loudness": -41.9,
+      "sha": "a4cfb4da7865"
     },
     "音效/block.basalt.break.1": {
       "duration": 0.501708,
@@ -70,11 +70,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.3": {
-      "duration": 0.623667,
+    "音效/block.chest.close.2": {
+      "duration": 0.631375,
       "peakDb": 0,
-      "loudness": -18.4,
-      "sha": "b54ef7661015"
+      "loudness": -16.5,
+      "sha": "08c2e383401f"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -226,12 +226,6 @@ const soundTable: SoundTable = {
       "loudness": -24.5,
       "sha": "cffef11c1c93"
     },
-    "音效/block.gravel.hit.4": {
-      "duration": 0.522971,
-      "peakDb": -0.7,
-      "loudness": -22,
-      "sha": "ec03b8fedb57"
-    },
     "音效/block.lava.pop": {
       "duration": 0.131497,
       "peakDb": -5,
@@ -334,23 +328,23 @@ const soundTable: SoundTable = {
       "loudness": -35.2,
       "sha": "0c9fd5463340"
     },
-    "音效/block.sculk_shrieker.shriek.1": {
+    "音效/block.sculk_shrieker.shriek.2": {
       "duration": 6.484146,
-      "peakDb": -1.7,
-      "loudness": -17.9,
-      "sha": "c37d06dbd69b"
+      "peakDb": -4.7,
+      "loudness": -18.9,
+      "sha": "64ee42b79b75"
+    },
+    "音效/block.sculk_shrieker.shriek.3": {
+      "duration": 6.484146,
+      "peakDb": -1.1,
+      "loudness": -15.6,
+      "sha": "1eeecb1c8939"
     },
     "音效/block.sculk_shrieker.shriek.4": {
       "duration": 6.493375,
       "peakDb": -2.3,
       "loudness": -16.8,
       "sha": "38828b02caa7"
-    },
-    "音效/block.sculk_shrieker.shriek.5": {
-      "duration": 6.496146,
-      "peakDb": -2.5,
-      "loudness": -15.1,
-      "sha": "c4025e01c0cd"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -376,11 +370,11 @@ const soundTable: SoundTable = {
       "loudness": -27.7,
       "sha": "b164e7324510"
     },
-    "音效/block.stone.hit.4": {
-      "duration": 0.546893,
-      "peakDb": -5.9,
-      "loudness": -31.8,
-      "sha": "95820d0b75e8"
+    "音效/block.stone.hit.5": {
+      "duration": 0.562517,
+      "peakDb": -9.1,
+      "loudness": -31.3,
+      "sha": "67b1e50426b2"
     },
     "音效/block.tuff.break.1": {
       "duration": 0.346667,
@@ -406,11 +400,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
-    "音效/block.wood.break.1": {
+    "音效/block.wood.break.2": {
       "duration": 0.5,
-      "peakDb": -1.9,
-      "loudness": -26.3,
-      "sha": "cb6071c83a7f"
+      "peakDb": -5.1,
+      "loudness": -28.2,
+      "sha": "59edca848409"
     },
     "音效/block.wool.break.1": {
       "duration": 0.203469,
@@ -574,23 +568,11 @@ const soundTable: SoundTable = {
       "loudness": -23.5,
       "sha": "76d4d7e2b404"
     },
-    "音效/efn.whoosh_light_4": {
-      "duration": 0.8,
-      "peakDb": -11.1,
-      "loudness": -25.5,
-      "sha": "54c16b85d6eb"
-    },
     "音效/efn.yamato_in": {
       "duration": 0.424521,
       "peakDb": -2.3,
       "loudness": -18.8,
       "sha": "c6f980009b6c"
-    },
-    "音效/entity.arrow.hit.1": {
-      "duration": 0.734376,
-      "peakDb": -0.3,
-      "loudness": -27.7,
-      "sha": "31e05e73edb5"
     },
     "音效/entity.arrow.hit.2": {
       "duration": 0.75,
@@ -627,12 +609,6 @@ const soundTable: SoundTable = {
       "peakDb": -8.2,
       "loudness": -28.3,
       "sha": "ffcc84fa087b"
-    },
-    "音效/entity.creeper.hurt.4": {
-      "duration": 0.515782,
-      "peakDb": -0.5,
-      "loudness": -20.5,
-      "sha": "72dbbc987301"
     },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
@@ -766,11 +742,11 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.nearby_close.3": {
-      "duration": 5.271417,
-      "peakDb": -7.5,
-      "loudness": -31.3,
-      "sha": "a6641aa3076c"
+    "音效/entity.warden.nearby_close.1": {
+      "duration": 5.26225,
+      "peakDb": -7.9,
+      "loudness": -34.2,
+      "sha": "4b2dceeb0124"
     },
     "音效/entity.warden.nearby_closest.2": {
       "duration": 6.776438,

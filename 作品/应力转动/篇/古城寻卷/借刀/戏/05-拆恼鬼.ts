@@ -25,6 +25,7 @@ import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { KnockbackPath, KnockEvent } from '@库/特效/受击位移.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime } from './类型.ts';
+import { liuStaffMuzzle } from './杖头.ts';
 import type { Beat, BlockPos, BoostRingDef, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, PressedBlockDef, ShotDef, VexState } from './类型.ts';
 
 // 对齐 借刀/画面.tsx 的 MOUNTAIN_DEBRIS_SCREEN_CAP（戏文件为纯模块不反向 import 画面.tsx），防爆墙级 1.4 格大碎块贴镜头爆闪
@@ -65,7 +66,10 @@ const powerDragSeg = (p0: V3, p1: V3, t0: number, t1: number, v0: number, v1: nu
 };
 
 const key = '6-拆恼鬼';
-const SEC = 9;
+// 咬上去那一截快放：动作秒 5.0～5.8 的跑在画面上 0.5 秒放完（1.6 倍），人、炮、机位、事件一起快，段长从 9 秒省到 8.7 秒
+//   用户 12-05 定：「这一秒纯跑步而没有其他交互，感觉有点乏味。稍微加快一下节奏」
+const RUSH: HitStop = { t: 5.0, hold: 0.5, rate: 1.6 };
+const SEC = 8.7;
 const fr = (n: number) => n / 60;
 const s0 = storyAt(key, 0);
 const g = (x: number, y: number, z: number) => G4(x, y, z);
@@ -144,7 +148,7 @@ const wallRun = timedSpline([
 ]);
 const flip = arcMoveTimed(g(-886.5, -45.0, 214.8), L2, LAUNCH, LAND2, 2.4);
 const HOP4 = 8.0;
-const SEC_A = SEC - 37 / 60; // 段尾的动作秒（停顿一共 37 帧，见 stops）
+const SEC_A = SEC - 37 / 60 + (RUSH.rate! - 1) * RUSH.hold; // 段尾的动作秒（停顿一共 37 帧、咬上去快放多走 0.3 秒，见 stops）
 const hop4 = burstArc(L2, L3, HOP4, SEC_A, 0.6, 2.7);
 const liSegs: MoveSeg[] = [
   dodge, around, hop1, hop2, hop3, air1, air2, ...sprintSegs,
@@ -215,11 +219,6 @@ const liuPts: [number, number, V3][] = [
 ];
 const liuMove = moveTrack([...liuPts.map(([t0, t1, p], i) => lineMove(i ? liuPts[i - 1][2] : LIU0, p, t0, t1, i === 6 || i === 9 ? 'dash' : i === 0 ? 'out' : 'inOut')), liuLeap, liuRocket]);
 const liuPos = (a: number): V3 => liuMove.at(a);
-const staffTip = (a: number): V3 => {
-  const p = liuPos(a);
-  const d = norm3([L1[0] - p[0], L1[1] - p[1], 0]);
-  return add3(p, [d[0] * 0.6, d[1] * 0.6, 2.1]);
-};
 
 // ---------- 李樱的姿势 ----------
 const strike = slashHorizontal(0);
@@ -524,7 +523,8 @@ const vexesAt = (a: number): VexState[] => {
 
 // ---------- 追踪炮：三发散开再拐回来追他，两发拐不过来扎进北墙，第三发兜回来被他半空劈开（cutShell，两半往东各炸一团）。
 // 弹道是按时刻编排的样条（卡着墙跑四步、后空翻、劈的那一刻和第三声的落点），按 HomingPath 格式采样交给追踪迫击炮那一路画；不是 flyHoming 积出来的 ----------
-const tip = staffTip(THROW);
+// 从杖头出（画面上那根杖的真位置，戏/杖头.ts；用户 12-05：原来按往前 0.6、往上 2.1 估）
+const tip = liuStaffMuzzle(liuAt(THROW));
 const m2Hit = { t: 6.03, at: g(-885.9, -49.35, 214.15) }; // 矮墙脸（他第二步踩过的地方）
 const m1Hit = { t: 6.2, at: g(-886.3, -46.3, 215.1) }; // 顶板前脸（他刚离墙）
 const C = add3(up(liPos(CUT), 1.05), scale3(liFwd(CUT), 0.95)); // 劈中那一点
@@ -566,11 +566,14 @@ const stops: HitStop[] = [
   { t: STAMP, hold: fr(2) },
   { t: RISE, hold: fr(4) },
   { t: BACKHAND, hold: fr(3) },
+  RUSH,
   { t: m2Hit.t, hold: fr(3) },
   { t: m1Hit.t, hold: fr(3) },
   { t: CUT, hold: fr(6) },
 ];
-export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
+export const endA = SEC - stops.reduce((s, x) => s + (1 - (x.rate ?? 0)) * x.hold, 0);
+/** 第五轮段内帧 → 动作秒（那时还没有咬上去快放；撞了没碎清单按五轮帧号报的） */
+const round5A = (frame: number) => actionTime(frame / 60, stops.filter((x) => x !== RUSH));
 const contactBack = hpChest(STRIKE);
 const hits: HitEvent[] = [
   // 踢地、鞘击不出暗红碎块（复看乙 M6：喷出来像血肉）
@@ -660,8 +663,8 @@ const hpSlidePath: KnockbackPath = {
 const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const breaks: BreakDef[] = [
   // 撞了没碎（12-05 自查，帧是第五轮段内帧）：旋斩时刘心忠蹭过墙顶那一格（250 帧，19 米/秒）、上墙时他头擦过矮墙顶板那一格（384 帧），各崩掉那一格
-  { t: actionTime(250 / 60, stops), kind: 'sphere', center: g(-856.5, -44.5, 213.5), radius: 0.55, push: norm3(sub3(liuPos(actionTime(251 / 60, stops)), liuPos(actionTime(249 / 60, stops)))), maxDebris: 6, chips: 60, seed: 541 },
-  { t: actionTime(384 / 60, stops), kind: 'sphere', center: g(-886.5, -45.5, 214.5), radius: 0.55, push: norm3(sub3(liPos(actionTime(385 / 60, stops)), liPos(actionTime(383 / 60, stops)))), maxDebris: 6, chips: 60, seed: 542 },
+  { t: round5A(250), kind: 'sphere', center: g(-856.5, -44.5, 213.5), radius: 0.55, push: norm3(sub3(liuPos(round5A(251)), liuPos(round5A(249)))), maxDebris: 6, chips: 60, seed: 541 },
+  { t: round5A(384), kind: 'sphere', center: g(-886.5, -45.5, 214.5), radius: 0.55, push: norm3(sub3(liPos(round5A(385)), liPos(round5A(383)))), maxDebris: 6, chips: 60, seed: 542 },
   // 飞踢落空砸进高台：受控爆坑级多尺度飞石 + 坑沿压斜 + 金色亮线；竖直压扁至 0.45 保证坑底落在 y=-52 托住黄叛不悬空，且不挖塌 D1/D2 与下段刘心忠落点
   {
     t: KICK,

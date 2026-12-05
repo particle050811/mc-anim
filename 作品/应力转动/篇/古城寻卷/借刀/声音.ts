@@ -17,7 +17,7 @@ import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } f
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents, allSwordArts } from './剑技.ts';
-import { times as windArrowTimes } from './戏/03-风矢借道.ts';
+import { times as windArrowTimes, windClock } from './戏/03-风矢借道.ts';
 import { times as chaseTimes } from './戏/04-破墙追击.ts';
 import { times as vexTimes } from './戏/05-拆恼鬼.ts';
 import { times as mortarTimes } from './戏/06-迫击炮.ts';
@@ -463,7 +463,14 @@ const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): 
 };
 /** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
 const lastScene = segmentPlan[segmentPlan.length - 1].scene;
-const place = (scene: SceneKey, story: number): { at: number; inSec: number } | undefined => {
+/** 6-风矢借道 段头的画面钟（蓄力快进、放箭慢放，03-风矢借道.ts 的 windClock）：声音落在画面放到那一故事秒的时刻，和画面对上 */
+const windSeg = segmentSpans['6-风矢借道'];
+const onScreen = (story: number) => {
+  const local = story - windSeg.start;
+  return local > 0 && local < windClock.end ? windSeg.start + windClock.screenOf(local) : story;
+};
+const place = (scene: SceneKey, storyIn: number): { at: number; inSec: number } | undefined => {
+  const story = onScreen(storyIn);
   const { start, end } = sceneSpans[scene];
   const handOff = scene !== lastScene && story >= end - 0.5;
   if (story >= start && story < end && !handOff) return { at: round3(story - start), inSec: 0 };
@@ -605,7 +612,8 @@ const slideCues = (): Cue[] =>
 
 // 6-古城无声 他贴着西边兵营那道大瀑布（游戏 x −1087～−1080、z 216～219，27 格高）跑过去，远处还有两道岩浆瀑：画面上看得见，原来一声没有（三轮听音两遍都说）。
 //   原版下落的水不出声，只有底下铺开的流水（非水源、非下落）偶尔一声 water.ambient；上面是空气的岩浆偶尔冒 lava.pop、lava.ambient，都只在 16 格里听得见。
-//   镜头离瀑布底那滩流水最近 8 格（段内 2.55 秒，(−1084, −50, 216)），离岩浆面 11～18 格（段内 0～1.05 秒，(−1008, −55, 218)）：各照原版疏密放两三声。
+//   离岩浆面 11～18 格（段内 0～0.84 秒「城」「落羊毛」，(−1008, −55, 218)）照原版疏密放两声；瀑布底那滩流水 (−1084, −50, 216) 原来在疾行镜里贴着跑过，
+//   疾行剪掉以后（用户 12-05 片头压到 2.95 秒）只在入屋那一镜背景里（机位朝南 27 格），放一声远水接上。
 //   瀑布流水原来 −24 LUFS，听音两遍都听成贴耳的涉水声：压 9 dB，听得出是远处的水（用户 12-05 看片口径）
 //   坐标是拿打斗区方块格量出来的（声音.ts 不引方块格资产：anim cues 打包声音时解析不了）
 const WATERFALL_POOL: BlockPos = [-1084, -50, 216];
@@ -613,10 +621,10 @@ const LAVA_POOL: BlockPos = [-1008, -55, 218];
 const fluidCues = (): Cue[] => {
   const at = (sec: number) => round3(storyAt('6-古城无声', sec));
   return [
-    { story: at(1.95), asset: '音效/block.water.ambient', lufs: -33, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.6, fade: 0.6 },
+    { story: at(0.86), asset: '音效/block.water.ambient', lufs: -33, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.2, fade: 0.5 },
     { story: at(0.05), asset: '音效/block.lava.pop', peak: -24, rate: 0.9, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
-    { story: at(0.9), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
-    { story: at(0.45), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 1.5, fade: 0.6 },
+    { story: at(0.45), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(0.2), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 0.75, fade: 0.3 },
   ];
 };
 

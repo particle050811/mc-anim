@@ -26,6 +26,7 @@ import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import { pointAt } from '@库/角色/着地.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime } from './类型.ts';
+import { liuStaffMuzzle } from './杖头.ts';
 import type { ArrowState, Beat, BlockPos, BoostRingDef, BowFanSpec, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
 
 // 对齐 借刀/画面.tsx 的 MOUNTAIN_DEBRIS_SCREEN_CAP（戏文件纯模块不反向 import 画面.tsx），防爆墙级 1.4 格大碎块贴镜头爆闪
@@ -250,7 +251,61 @@ const liuJump: MoveSeg = { t0: ROCKET2, t1: LIU_LAND, at: liuJumpSpline.at };
 const liuLaunchDir = norm3(liuJumpSpline.vel(ROCKET2 + 0.02));
 const liuLanded = Math.max(0, b5.liuRocket.t1 - b5.endA); // 本段第几秒落地
 const liuPos = (a: number): V3 => (a < liuLanded ? b5.liuRocket.at(b5.endA + a) : a < ROCKET2 ? liuWalk.at(Math.max(liuWalk.t0, Math.min(liuWalk.t1, a))) : a < LIU_LAND ? liuJump.at(a) : LIU_PLANT);
-const liuStaffTip = (a: number): V3 => up(liuPos(a), 2.4);
+// ---------- 刘心忠的姿势 ----------
+/** 站着的腿（liuPoses.watch 那一套） */
+const STAND_LEGS = { legR: 18, kneeR: 16, legL: -14, kneeL: 14 };
+const liuTrack = poseTrack([
+  { t: 0, pose: b5.liuEndJoints },
+  { t: Math.max(0.05, liuLanded - 0.12), pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
+  { t: liuLanded, pose: { ...poses.heroLand, headYaw: 0 }, ease: 'in' }, // 头在 6-拆恼鬼 里一直往旁边扭着 20°，落地转回来
+  { t: liuLanded + 0.3, pose: liuPoses.watch, ease: 'out' },
+  // 走着从侧面甩一发进三连斩（看片乙 10）
+  { t: 1.74, pose: liuPoses.lobWind, ease: 'inOut' },
+  { t: M0_THROW, pose: liuPoses.lobRelease, ease: 'snap' },
+  { t: 2.25, pose: liuPoses.summonRaise, ease: 'inOut' },
+  { t: SHIELD_CAST, pose: liuPoses.summonThrust, ease: 'snap' },
+  { t: 2.95, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
+  { t: ROCKET2 - 0.1, pose: liuPoses.castDown, ease: 'inOut' },
+  { t: ROCKET2 + 0.08, pose: { ...liuPoses.flinch, ground: 0 }, ease: 'snap' },
+  { t: 3.9, pose: { ...liuPoses.lobWind, ground: 0 }, ease: 'inOut' },
+  { t: APEX_THROW, pose: { ...liuPoses.lobRelease, ground: 0 }, ease: 'snap' },
+  { t: LIU_LAND - 0.12, pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
+  { t: LIU_LAND, pose: poses.heroLand, ease: 'in' },
+  { t: 5.2, pose: liuPoses.lobWind, ease: 'out' },
+  { t: M3_THROW, pose: liuPoses.lobRelease, ease: 'snap' },
+  { t: 5.9, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
+  // 拉满时又甩一发；炮落空，拿杖指着他、跟着他转（他纵近一块往后一仰，退回去再往前探）。
+  //   脚边那只感测体那一镜拍得到他的脚：这一发腿不动（站着的跨度）、胸口只往回拧一点、不往后仰（复看乙 L5：腿一摆脚不挪，胸口来回拧 48°，像原地转半圈，头顶仰出画）
+  { t: 6.22, pose: { ...liuPoses.lobWind, ...STAND_LEGS, twist: 4, pitch: 0, headPitch: 8 }, ease: 'inOut' },
+  { t: M4_THROW, pose: { ...liuPoses.lobRelease, ...STAND_LEGS }, ease: 'snap' },
+  { t: 6.75, pose: { ...liuPoses.watch, armR: 80, headPitch: 8 }, ease: 'inOut' },
+  { t: 7.02, pose: { ...liuPoses.summonThrust, headPitch: 4 }, ease: 'inOut' },
+  // 对峙里沉不住气又甩一发（腿照站着的跨度不挪），被劈开在他身后炸，一缩，再拿杖指着他
+  { t: M5_THROW - 0.2, pose: { ...liuPoses.lobWind, ...STAND_LEGS, twist: 4, pitch: 0, headPitch: 8 }, ease: 'inOut' },
+  { t: M5_THROW, pose: { ...liuPoses.lobRelease, ...STAND_LEGS }, ease: 'snap' },
+  { t: CUT5 + 0.12, pose: { ...liuPoses.watch, armR: 80, headPitch: 8 }, ease: 'inOut' },
+  { t: CUT5 + 0.2, pose: { ...liuPoses.watch, armR: 74, pitch: 4, headPitch: 12 }, ease: 'snap' },
+  { t: 8.1, pose: { ...liuPoses.summonThrust, pitch: -6, armR: 98, headPitch: 8 }, ease: 'inOut' },
+  { t: 8.38, pose: { ...liuPoses.summonThrust, pitch: -16, armR: 108, headPitch: 2 }, ease: 'inOut' },
+]);
+const liuYawRaw = (a: number) => yawFromTo(liuPos(a), a < SHIELD_CAST + 0.2 ? HP_C : liPos(a));
+export const liuAt = (a: number): LiuState => {
+  const p = liuPos(a);
+  const walking = a > liuWalk.t0 && a < liuWalk.t1;
+  const air = a < liuLanded || (a > ROCKET2 && a < LIU_LAND);
+  // 落地以后一直盯着他；他纵来纵去，身子跟着转（慢半拍：smoothYaw，他 5.16～5.5 站着，那会儿换过去接得上）
+  const yaw = a < liuLanded ? yawFromTo(b5.liuRocket.at(b5.liuRocket.t0), LIU_R0) : a < 5.47 ? liuYawRaw(a) : smoothYaw(liuYawRaw, a, 0.2);
+  let j = liuTrack(a);
+  if (walking) {
+    const s = Math.sin((a - liuWalk.t0) * 16) * 26;
+    j = { ...j, legR: s, legL: -s, kneeR: Math.max(0, -s) * 0.8 + 8, kneeL: Math.max(0, s) * 0.8 + 8 };
+  }
+  // 走路时抬 0.09 格：方盒腿斜着时下角插进地（同 6-拆恼鬼）；两次火箭跳腾空均启用 5 槽高速残影
+  return { pose: liftFeet({ ...placePose(j, up(p, walking ? 0.09 : 0), yaw), ground: groundBlend(a, (t) => t < liuLanded || (t > ROCKET2 && t < LIU_LAND)) }, 1.95), hurt: a > ROCKET2 && a < ROCKET2 + 0.2, afterimage: air ? 'highSpeed' : false };
+};
+
+/** 杖头：炮、法术都从这里出（画面上那根杖的真位置，戏/杖头.ts；用户 12-05 发布版 2587：原来按脚底往上 2.4 格估，绿光冒在头顶上方） */
+const liuStaffTip = (a: number): V3 => liuStaffMuzzle(liuAt(a));
 
 // ---------- 箭（80 米/秒，直线；砍断的打着转往两边飞开，扎地的留在地上） ----------
 const ARROW_V = 80;
@@ -601,59 +656,6 @@ export const huangPanAt = (a: number): HuangPanState => {
     hurt: a >= S4 && a < S4 + 0.25,
     afterimage: (a > 0.2 && a < 1.15) || (a > S4 && a < 3.22) || (a > 3.62 && a < 4.84) ? 'highSpeed' : false,
   };
-};
-
-// ---------- 刘心忠的姿势 ----------
-/** 站着的腿（liuPoses.watch 那一套） */
-const STAND_LEGS = { legR: 18, kneeR: 16, legL: -14, kneeL: 14 };
-const liuTrack = poseTrack([
-  { t: 0, pose: b5.liuEndJoints },
-  { t: Math.max(0.05, liuLanded - 0.12), pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
-  { t: liuLanded, pose: { ...poses.heroLand, headYaw: 0 }, ease: 'in' }, // 头在 6-拆恼鬼 里一直往旁边扭着 20°，落地转回来
-  { t: liuLanded + 0.3, pose: liuPoses.watch, ease: 'out' },
-  // 走着从侧面甩一发进三连斩（看片乙 10）
-  { t: 1.74, pose: liuPoses.lobWind, ease: 'inOut' },
-  { t: M0_THROW, pose: liuPoses.lobRelease, ease: 'snap' },
-  { t: 2.25, pose: liuPoses.summonRaise, ease: 'inOut' },
-  { t: SHIELD_CAST, pose: liuPoses.summonThrust, ease: 'snap' },
-  { t: 2.95, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
-  { t: ROCKET2 - 0.1, pose: liuPoses.castDown, ease: 'inOut' },
-  { t: ROCKET2 + 0.08, pose: { ...liuPoses.flinch, ground: 0 }, ease: 'snap' },
-  { t: 3.9, pose: { ...liuPoses.lobWind, ground: 0 }, ease: 'inOut' },
-  { t: APEX_THROW, pose: { ...liuPoses.lobRelease, ground: 0 }, ease: 'snap' },
-  { t: LIU_LAND - 0.12, pose: { ...liPoses.spread, armR: 60 }, ease: 'inOut' },
-  { t: LIU_LAND, pose: poses.heroLand, ease: 'in' },
-  { t: 5.2, pose: liuPoses.lobWind, ease: 'out' },
-  { t: M3_THROW, pose: liuPoses.lobRelease, ease: 'snap' },
-  { t: 5.9, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
-  // 拉满时又甩一发；炮落空，拿杖指着他、跟着他转（他纵近一块往后一仰，退回去再往前探）。
-  //   脚边那只感测体那一镜拍得到他的脚：这一发腿不动（站着的跨度）、胸口只往回拧一点、不往后仰（复看乙 L5：腿一摆脚不挪，胸口来回拧 48°，像原地转半圈，头顶仰出画）
-  { t: 6.22, pose: { ...liuPoses.lobWind, ...STAND_LEGS, twist: 4, pitch: 0, headPitch: 8 }, ease: 'inOut' },
-  { t: M4_THROW, pose: { ...liuPoses.lobRelease, ...STAND_LEGS }, ease: 'snap' },
-  { t: 6.75, pose: { ...liuPoses.watch, armR: 80, headPitch: 8 }, ease: 'inOut' },
-  { t: 7.02, pose: { ...liuPoses.summonThrust, headPitch: 4 }, ease: 'inOut' },
-  // 对峙里沉不住气又甩一发（腿照站着的跨度不挪），被劈开在他身后炸，一缩，再拿杖指着他
-  { t: M5_THROW - 0.2, pose: { ...liuPoses.lobWind, ...STAND_LEGS, twist: 4, pitch: 0, headPitch: 8 }, ease: 'inOut' },
-  { t: M5_THROW, pose: { ...liuPoses.lobRelease, ...STAND_LEGS }, ease: 'snap' },
-  { t: CUT5 + 0.12, pose: { ...liuPoses.watch, armR: 80, headPitch: 8 }, ease: 'inOut' },
-  { t: CUT5 + 0.2, pose: { ...liuPoses.watch, armR: 74, pitch: 4, headPitch: 12 }, ease: 'snap' },
-  { t: 8.1, pose: { ...liuPoses.summonThrust, pitch: -6, armR: 98, headPitch: 8 }, ease: 'inOut' },
-  { t: 8.38, pose: { ...liuPoses.summonThrust, pitch: -16, armR: 108, headPitch: 2 }, ease: 'inOut' },
-]);
-const liuYawRaw = (a: number) => yawFromTo(liuPos(a), a < SHIELD_CAST + 0.2 ? HP_C : liPos(a));
-export const liuAt = (a: number): LiuState => {
-  const p = liuPos(a);
-  const walking = a > liuWalk.t0 && a < liuWalk.t1;
-  const air = a < liuLanded || (a > ROCKET2 && a < LIU_LAND);
-  // 落地以后一直盯着他；他纵来纵去，身子跟着转（慢半拍：smoothYaw，他 5.16～5.5 站着，那会儿换过去接得上）
-  const yaw = a < liuLanded ? yawFromTo(b5.liuRocket.at(b5.liuRocket.t0), LIU_R0) : a < 5.47 ? liuYawRaw(a) : smoothYaw(liuYawRaw, a, 0.2);
-  let j = liuTrack(a);
-  if (walking) {
-    const s = Math.sin((a - liuWalk.t0) * 16) * 26;
-    j = { ...j, legR: s, legL: -s, kneeR: Math.max(0, -s) * 0.8 + 8, kneeL: Math.max(0, s) * 0.8 + 8 };
-  }
-  // 走路时抬 0.09 格：方盒腿斜着时下角插进地（同 6-拆恼鬼）；两次火箭跳腾空均启用 5 槽高速残影
-  return { pose: liftFeet({ ...placePose(j, up(p, walking ? 0.09 : 0), yaw), ground: groundBlend(a, (t) => t < liuLanded || (t > ROCKET2 && t < LIU_LAND)) }, 1.95), hurt: a > ROCKET2 && a < ROCKET2 + 0.2, afterimage: air ? 'highSpeed' : false };
 };
 
 // ---------- 弓前鼓风机（黄叛拉满风矢；6-第四声 放箭，同一个种子接着转） ----------

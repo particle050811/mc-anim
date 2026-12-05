@@ -7,6 +7,7 @@
 //   监守者狂冲进井底急刹，保留冷光照脸与仰脸肋骨全张 ROAR_END 巅峰定格！
 // 第六轮（用户 12-05 删生成配音、砍站桩）：删「走！」；嗅 0.68 → 0.23 秒、吼那一镜 0.75 → 0.5 秒、揪肩到起跑 0.66 → 0.24 秒，段长 7.2 → 6.2 秒。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
+import { liuStaffMuzzle } from './杖头.ts';
 import { smoothPoint, softMin } from '@engine/core/机位.ts';
 import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps } from '@库/角色/疾跑.ts';
@@ -366,8 +367,9 @@ export const liuAt = (a: number): LiuState => {
 // ---------- 迫击炮与 100–120 m/s 超高速火箭跳特效（爆坑级 + 破风锥 + 定向推冲环！） ----------
 const pointBlank = (from: V3, to: V3, t1: number, sec: number, seed: number) =>
   flyHoming({ from, dir: norm3(sub3(to, from)), launchSec: t1 - sec, target: () => to, speed: dist3(from, to) / sec, armSec: 0, proximity: 0.05, seed });
-const rocketShell = pointBlank(up(gapTakeoffLiu, 1.3), up(gapTakeoffLiu, 0.1), rocketA, 0.1, 1404);
-const shaftShell = pointBlank(add3(liuShaft, [-0.3, 0.3, 1.2]), blastAt, blastA, 0.12, 1405);
+// 两发都从杖头出（戏/杖头.ts，按出膛那一刻的姿势；用户 12-05：法术该从杖头发，原来按脚底往上估）
+const rocketShell = pointBlank(liuStaffMuzzle(liuAt(rocketA - 0.1)), up(gapTakeoffLiu, 0.1), rocketA, 0.1, 1404);
+const shaftShell = pointBlank(liuStaffMuzzle(liuAt(blastA - 0.12)), blastAt, blastA, 0.12, 1405);
 const rocketBlast = pathBlast(rocketShell)!;
 const shaftBlast = pathBlast(shaftShell)!;
 
