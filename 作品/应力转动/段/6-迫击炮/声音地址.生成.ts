@@ -2,11 +2,11 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/ambient.cave.13";
+import sound0 from "asset:音效/ambient.cave.4";
 import sound1 from "asset:音效/block.amethyst_block.break.2";
 import sound2 from "asset:音效/block.amethyst_block.break.4";
-import sound3 from "asset:音效/block.amethyst_block.hit.12";
-import sound4 from "asset:音效/block.amethyst_block.hit.7";
+import sound3 from "asset:音效/block.amethyst_block.hit.11";
+import sound4 from "asset:音效/block.amethyst_block.hit.12";
 import sound5 from "asset:音效/block.basalt.break.1";
 import sound6 from "asset:音效/block.basalt.break.3";
 import sound7 from "asset:音效/block.beacon.deactivate";
@@ -48,7 +48,7 @@ import sound42 from "asset:音效/block.sculk_sensor.clicking_stop.2";
 import sound43 from "asset:音效/block.sculk_sensor.clicking_stop.3";
 import sound44 from "asset:音效/block.sculk_sensor.clicking_stop.4";
 import sound45 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound46 from "asset:音效/block.sculk_shrieker.shriek.4";
+import sound46 from "asset:音效/block.sculk_shrieker.shriek.2";
 import sound47 from "asset:音效/block.stone.break.1";
 import sound48 from "asset:音效/block.stone.break.2";
 import sound49 from "asset:音效/block.stone.break.3";
@@ -57,9 +57,9 @@ import sound51 from "asset:音效/block.tuff.break.1";
 import sound52 from "asset:音效/block.tuff.break.2";
 import sound53 from "asset:音效/block.tuff.break.3";
 import sound54 from "asset:音效/block.tuff.break.4";
-import sound55 from "asset:音效/block.wool.break.2";
-import sound56 from "asset:音效/block.wool.break.3";
-import sound57 from "asset:音效/block.wool.break.4";
+import sound55 from "asset:音效/block.wool.break.1";
+import sound56 from "asset:音效/block.wool.break.2";
+import sound57 from "asset:音效/block.wool.break.3";
 import sound58 from "asset:音效/block.wool.place.1";
 import sound59 from "asset:音效/block.wool.place.2";
 import sound60 from "asset:音效/block.wool.place.3";
@@ -77,13 +77,13 @@ import sound71 from "asset:音效/efn.parry.3";
 import sound72 from "asset:音效/efn.parry.4";
 import sound73 from "asset:音效/efn.whoosh_heavy_4";
 import sound74 from "asset:音效/efn.whoosh_light_1";
-import sound75 from "asset:音效/efn.whoosh_light_3";
-import sound76 from "asset:音效/efn.yamato_in";
-import sound77 from "asset:音效/entity.arrow.hit.2";
+import sound75 from "asset:音效/efn.whoosh_light_2";
+import sound76 from "asset:音效/efn.whoosh_light_4";
+import sound77 from "asset:音效/efn.yamato_in";
 import sound78 from "asset:音效/entity.arrow.hit.3";
 import sound79 from "asset:音效/entity.arrow.shoot";
-import sound80 from "asset:音效/entity.creeper.hurt.1";
-import sound81 from "asset:音效/entity.creeper.hurt.3";
+import sound80 from "asset:音效/entity.creeper.hurt.2";
+import sound81 from "asset:音效/entity.creeper.hurt.4";
 import sound82 from "asset:音效/entity.firework_rocket.large_blast";
 import sound83 from "asset:音效/entity.firework_rocket.large_blast_far";
 import sound84 from "asset:音效/entity.generic.big_fall";
@@ -97,35 +97,34 @@ import sound91 from "asset:音效/entity.player.attack.knockback.2";
 import sound92 from "asset:音效/entity.player.attack.strong.4";
 import sound93 from "asset:音效/entity.player.attack.strong.6";
 import sound94 from "asset:音效/entity.warden.attack_impact.2";
-import sound95 from "asset:音效/entity.warden.heartbeat.2";
-import sound96 from "asset:音效/entity.warden.heartbeat.3";
-import sound97 from "asset:音效/entity.warden.heartbeat.4";
-import sound98 from "asset:音效/entity.warden.nearby_closest.2";
-import sound99 from "asset:音效/epicfight.entity.hit.blade.2";
-import sound100 from "asset:音效/epicfight.entity.hit.blade.3";
-import sound101 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound102 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound103 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound104 from "asset:音效/epicfight.entity.hit.clash";
-import sound105 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound106 from "asset:音效/epicfight.sfx.slam_light";
-import sound107 from "asset:音效/epicfight.skill.rocket_jump";
-import sound108 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
-import sound109 from "asset:音效/irons_spellbooks.force_impact";
-import sound110 from "asset:音效/item.shield.break";
-import sound111 from "asset:音效/item.trident.hit.1";
-import sound112 from "asset:音效/item.trident.hit.2";
-import sound113 from "asset:音效/item.trident.hit.3";
-import sound114 from "asset:音效/item.trident.throw.1";
-import sound115 from "asset:音效/item.trident.throw.2";
+import sound95 from "asset:音效/entity.warden.heartbeat.3";
+import sound96 from "asset:音效/entity.warden.heartbeat.4";
+import sound97 from "asset:音效/entity.warden.nearby_closest.3";
+import sound98 from "asset:音效/epicfight.entity.hit.blade.2";
+import sound99 from "asset:音效/epicfight.entity.hit.blade.3";
+import sound100 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound101 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound102 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound103 from "asset:音效/epicfight.entity.hit.clash";
+import sound104 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound105 from "asset:音效/epicfight.sfx.slam_light";
+import sound106 from "asset:音效/epicfight.skill.rocket_jump";
+import sound107 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
+import sound108 from "asset:音效/irons_spellbooks.force_impact";
+import sound109 from "asset:音效/item.shield.break";
+import sound110 from "asset:音效/item.trident.hit.1";
+import sound111 from "asset:音效/item.trident.hit.2";
+import sound112 from "asset:音效/item.trident.hit.3";
+import sound113 from "asset:音效/item.trident.throw.1";
+import sound114 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/ambient.cave.13": sound0,
+    "音效/ambient.cave.4": sound0,
     "音效/block.amethyst_block.break.2": sound1,
     "音效/block.amethyst_block.break.4": sound2,
-    "音效/block.amethyst_block.hit.12": sound3,
-    "音效/block.amethyst_block.hit.7": sound4,
+    "音效/block.amethyst_block.hit.11": sound3,
+    "音效/block.amethyst_block.hit.12": sound4,
     "音效/block.basalt.break.1": sound5,
     "音效/block.basalt.break.3": sound6,
     "音效/block.beacon.deactivate": sound7,
@@ -167,7 +166,7 @@ const soundUrl: SoundUrl = {
     "音效/block.sculk_sensor.clicking_stop.3": sound43,
     "音效/block.sculk_sensor.clicking_stop.4": sound44,
     "音效/block.sculk_sensor.clicking_stop.5": sound45,
-    "音效/block.sculk_shrieker.shriek.4": sound46,
+    "音效/block.sculk_shrieker.shriek.2": sound46,
     "音效/block.stone.break.1": sound47,
     "音效/block.stone.break.2": sound48,
     "音效/block.stone.break.3": sound49,
@@ -176,9 +175,9 @@ const soundUrl: SoundUrl = {
     "音效/block.tuff.break.2": sound52,
     "音效/block.tuff.break.3": sound53,
     "音效/block.tuff.break.4": sound54,
-    "音效/block.wool.break.2": sound55,
-    "音效/block.wool.break.3": sound56,
-    "音效/block.wool.break.4": sound57,
+    "音效/block.wool.break.1": sound55,
+    "音效/block.wool.break.2": sound56,
+    "音效/block.wool.break.3": sound57,
     "音效/block.wool.place.1": sound58,
     "音效/block.wool.place.2": sound59,
     "音效/block.wool.place.3": sound60,
@@ -196,13 +195,13 @@ const soundUrl: SoundUrl = {
     "音效/efn.parry.4": sound72,
     "音效/efn.whoosh_heavy_4": sound73,
     "音效/efn.whoosh_light_1": sound74,
-    "音效/efn.whoosh_light_3": sound75,
-    "音效/efn.yamato_in": sound76,
-    "音效/entity.arrow.hit.2": sound77,
+    "音效/efn.whoosh_light_2": sound75,
+    "音效/efn.whoosh_light_4": sound76,
+    "音效/efn.yamato_in": sound77,
     "音效/entity.arrow.hit.3": sound78,
     "音效/entity.arrow.shoot": sound79,
-    "音效/entity.creeper.hurt.1": sound80,
-    "音效/entity.creeper.hurt.3": sound81,
+    "音效/entity.creeper.hurt.2": sound80,
+    "音效/entity.creeper.hurt.4": sound81,
     "音效/entity.firework_rocket.large_blast": sound82,
     "音效/entity.firework_rocket.large_blast_far": sound83,
     "音效/entity.generic.big_fall": sound84,
@@ -216,27 +215,26 @@ const soundUrl: SoundUrl = {
     "音效/entity.player.attack.strong.4": sound92,
     "音效/entity.player.attack.strong.6": sound93,
     "音效/entity.warden.attack_impact.2": sound94,
-    "音效/entity.warden.heartbeat.2": sound95,
-    "音效/entity.warden.heartbeat.3": sound96,
-    "音效/entity.warden.heartbeat.4": sound97,
-    "音效/entity.warden.nearby_closest.2": sound98,
-    "音效/epicfight.entity.hit.blade.2": sound99,
-    "音效/epicfight.entity.hit.blade.3": sound100,
-    "音效/epicfight.entity.hit.blunt.1": sound101,
-    "音效/epicfight.entity.hit.blunt.2": sound102,
-    "音效/epicfight.entity.hit.blunt.3": sound103,
-    "音效/epicfight.entity.hit.clash": sound104,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound105,
-    "音效/epicfight.sfx.slam_light": sound106,
-    "音效/epicfight.skill.rocket_jump": sound107,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound108,
-    "音效/irons_spellbooks.force_impact": sound109,
-    "音效/item.shield.break": sound110,
-    "音效/item.trident.hit.1": sound111,
-    "音效/item.trident.hit.2": sound112,
-    "音效/item.trident.hit.3": sound113,
-    "音效/item.trident.throw.1": sound114,
-    "音效/item.trident.throw.2": sound115,
+    "音效/entity.warden.heartbeat.3": sound95,
+    "音效/entity.warden.heartbeat.4": sound96,
+    "音效/entity.warden.nearby_closest.3": sound97,
+    "音效/epicfight.entity.hit.blade.2": sound98,
+    "音效/epicfight.entity.hit.blade.3": sound99,
+    "音效/epicfight.entity.hit.blunt.1": sound100,
+    "音效/epicfight.entity.hit.blunt.2": sound101,
+    "音效/epicfight.entity.hit.blunt.3": sound102,
+    "音效/epicfight.entity.hit.clash": sound103,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound104,
+    "音效/epicfight.sfx.slam_light": sound105,
+    "音效/epicfight.skill.rocket_jump": sound106,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound107,
+    "音效/irons_spellbooks.force_impact": sound108,
+    "音效/item.shield.break": sound109,
+    "音效/item.trident.hit.1": sound110,
+    "音效/item.trident.hit.2": sound111,
+    "音效/item.trident.hit.3": sound112,
+    "音效/item.trident.throw.1": sound113,
+    "音效/item.trident.throw.2": sound114,
   },
   表: soundTable,
 };

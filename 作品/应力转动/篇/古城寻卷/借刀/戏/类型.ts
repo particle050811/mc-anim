@@ -21,6 +21,7 @@ import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Puff } from '@库/特效/烟尘计划.ts';
 import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
 import type { SheathTiming } from '@库/物品/拔刀剑收刀时刻.ts';
+import type { WindArrowOptions } from '@库/特效/风矢计划.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -198,7 +199,9 @@ export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringSc
  *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number; sparkSpan?: readonly [number, number]; dustSpan?: readonly [number, number];
   /** 沿路掀灰的面（往下、往上各找几格）、贴地火花的量、随镜头取的光片近淡、尾迹远看层亮度、螺旋风痕亮度：见 弓前风扇.tsx 的 BowWindFan（都可不给） */
-  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number; spiral?: number };
+  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number; spiral?: number;
+  /** 远看光晕、起转快慢、化出来散掉、大吸气、蓄力：同 BowWindFan（都可不给，不给照旧） */
+  beacon?: number; spinUpSec?: number; materialize?: boolean; gather?: WindArrowOptions['gather']; charge?: WindArrowOptions['charge'] };
 /** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
 export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;

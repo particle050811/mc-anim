@@ -17,7 +17,7 @@ import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } f
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents, allSwordArts } from './剑技.ts';
-import { times as windArrowTimes, windClock } from './戏/03-风矢借道.ts';
+import { fanShots, times as windArrowTimes } from './戏/03-风矢借道.ts';
 import { times as chaseTimes } from './戏/04-破墙追击.ts';
 import { times as vexTimes } from './戏/05-拆恼鬼.ts';
 import { times as mortarTimes } from './戏/06-迫击炮.ts';
@@ -30,7 +30,7 @@ import { times as warpTimes } from './戏/13-传送脱身.ts';
 import { times as retreatTimes } from './戏/14-撤.ts';
 import { allBoomFx } from './音爆.ts';
 import { halfStateAt } from '@库/特效/追踪弹道.ts';
-import { shaftPebbles } from './戏/02-追兵落城.ts';
+import { shaftPebbles, times as fallTimes } from './戏/02-追兵落城.ts';
 
 type Sfx = SceneSoundDef<never, never>;
 /** 一个声：故事秒、资产、响度（LUFS，远近另算）、声源（场景坐标，给远近）、速率 */
@@ -463,14 +463,7 @@ const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): 
 };
 /** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
 const lastScene = segmentPlan[segmentPlan.length - 1].scene;
-/** 6-风矢借道 段头的画面钟（蓄力快进、放箭慢放，03-风矢借道.ts 的 windClock）：声音落在画面放到那一故事秒的时刻，和画面对上 */
-const windSeg = segmentSpans['6-风矢借道'];
-const onScreen = (story: number) => {
-  const local = story - windSeg.start;
-  return local > 0 && local < windClock.end ? windSeg.start + windClock.screenOf(local) : story;
-};
-const place = (scene: SceneKey, storyIn: number): { at: number; inSec: number } | undefined => {
-  const story = onScreen(storyIn);
+const place = (scene: SceneKey, story: number): { at: number; inSec: number } | undefined => {
   const { start, end } = sceneSpans[scene];
   const handOff = scene !== lastScene && story >= end - 0.5;
   if (story >= start && story < end && !handOff) return { at: round3(story - start), inSec: 0 };
@@ -664,6 +657,8 @@ const alignWindArrowShots = (cues: Cue[]): Cue[] =>
   });
 const fanCues = (): Cue[] =>
   bowFanSpecs().flatMap((f): Cue[] => {
+    // 化出来的那把（6-风矢借道 蓄力射箭）照分镜另配，见 chargedShotCues
+    if (f.materialize) return [];
     const release = fanRelease(f);
     const spin = release - f.spinStart;
     if (spin <= 0.3) return [];
@@ -684,11 +679,46 @@ const fanCues = (): Cue[] =>
         { story: skim, asset: variant('音效/block.stone.hit', 6, skim), lufs: -20, at, label: '擦柱石', tier: '中' },
       );
     }
-    // 迎面那一声只给飞得够久的（6-风矢借道 1.2 秒）；6-第四声 放出去 0.08 秒就磕上，没有「来」这一下
+    // 迎面那一声只给飞得够久的（0.35 秒以上）；6-第四声 放出去 0.08 秒就磕上，没有「来」这一下
     const hit = allHits.find((h) => h.kind === 'parry' && h.story > release && h.story - release < 1.6);
     if (hit && hit.story - release > 0.35) out.push({ story: round3(hit.story - 0.2), asset: numbered('音效/efn.whoosh_heavy', 4, hit.story), lufs: -17, rate: 1.2, at: hit.at, label: '风矢来', tier: '重' });
     return out;
   });
+
+// 6-追兵落城 末、6-风矢借道 头那一截蓄力射箭（用户 12-05：照分镜编排，不快进慢放），声照分镜配，不走上面平均分三截的那套：
+// - 望：主观镜头 0.2 秒从 35 推到 600 mm，一声望远镜拉近（不给声源：他眼里的）
+// - 化扇：冷光一闪一声镜像术的「嗡」加一声紫水晶脆响；第一截转速声截在切走那一刻——切到 370 米外的李樱时机位远在 48 格外，原版听不见，
+//   李樱那两镜（远光、按刀）只垫一层极轻的远处嗡鸣（不给声源：他那头听见的），按刀那下左手扣鞘、拇指推锷两声轻响
+// - 蓄满：转速声满档、一声往上拔的蓄力（传送门触发声提速）、一口吸气；放箭同上（风矢出、风矢风）再加机械动力的「噗」；箭迎面来那一下同上
+const chargedShotCues = (): Cue[] => {
+  const zoom = round3(storyOf('6-追兵落城', fallTimes.povIn));
+  const out: Cue[] = [{ story: zoom, asset: variant('音效/item.spyglass.use', 4, zoom), lufs: -27, label: '望远', tier: '中' }];
+  const f = bowFanSpecs().find((g) => g.materialize);
+  if (!f) return out;
+  const at = (t: number) => round3(storyOf('6-风矢借道', t));
+  const release = fanRelease(f);
+  const s0 = round3(f.spinStart);
+  const [notice, grip, charge] = [at(fanShots.notice), at(fanShots.grip), at(fanShots.charge)];
+  const li = beats['6-风矢借道'].liYing(fanShots.iai).pose.loc as V3;
+  const hilt: V3 = [li[0], li[1], li[2] + 1.0];
+  out.push(
+    { story: s0, asset: variant('音效/entity.illusioner.mirror_move', 2, s0), lufs: -23, rate: 1.2, at: f.tip, label: '风扇化出', tier: '中' },
+    { story: s0, asset: variant('音效/block.amethyst_block.hit', 12, s0), peak: -22, rate: 1.3, at: f.tip, label: '风扇化出', tier: '中' },
+    { story: round3(s0 + 0.06), asset: '音效/entity.minecart.inside', lufs: -26, rate: 0.85, at: f.tip, label: '风扇转', tier: '中', len: round3(notice - s0 - 0.06), fade: 0.06 },
+    { story: notice, asset: '音效/entity.minecart.inside', lufs: -38, rate: 0.95, label: '远处风扇', tier: '中', len: round3(charge - notice + 0.03), fade: 0.1 },
+    { story: round3(grip + 0.04), asset: variant('音效/item.armor.equip_generic', 6, grip), peak: -24, at: hilt, label: '扣鞘', tier: '中' },
+    { story: round3(grip + 0.13), asset: variant('音效/block.chain.hit', 6, grip + 0.13), peak: -26, rate: 1.6, at: hilt, label: '推锷', tier: '中' },
+    { story: charge, asset: '音效/entity.minecart.inside', lufs: -21, rate: 1, at: f.tip, label: '风扇转', tier: '中', len: round3(release - charge + 0.15), fade: 0.12 },
+    { story: charge, asset: '音效/block.portal.trigger', lufs: -25, rate: 1.6, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
+    { story: charge, asset: '音效/item.elytra.flying', lufs: -24, rate: 0.9, at: f.tip, label: '风扇吸气', tier: '中', len: round3(release - charge), fade: 0.1 },
+    { story: release, asset: numbered('音效/efn.whoosh_heavy', 4, release), lufs: -15, rate: 0.8, at: f.tip, label: '风矢出', tier: '重' },
+    { story: release, asset: '音效/create.fwoomp', lufs: -18, at: f.tip, label: '风矢出', tier: '重' },
+    { story: release, asset: '音效/item.elytra.flying', lufs: -19, rate: 1.4, at: f.tip, label: '风矢风', tier: '中', len: 0.5, fade: 0.35 },
+  );
+  const hit = allHits.find((h) => h.kind === 'parry' && h.story > release && h.story - release < 1.6);
+  if (hit) out.push({ story: round3(hit.story - 0.2), asset: numbered('音效/efn.whoosh_heavy', 4, hit.story), lufs: -17, rate: 1.2, at: hit.at, label: '风矢来', tier: '重' });
+  return out;
+};
 
 // ---------- 戏里新加的小动作配的声（起组、转组第三轮交卷列的） ----------
 // - 井口：两人砸下来以前蹭下来的碎石先砸到井底（02-追兵落城 的 shaftPebbles，照每颗落到井底的时刻挑五颗配声）；也填上段头那 0.9 秒全静（听音 12-03）
@@ -879,7 +909,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...chargedShotCues(), ...detailCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };

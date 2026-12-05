@@ -76,6 +76,12 @@ const soundTable: SoundTable = {
       "loudness": -27.6,
       "sha": "60ebf0ed49f2"
     },
+    "音效/block.gravel.break.3": {
+      "duration": 0.5,
+      "peakDb": -0.8,
+      "loudness": -22.6,
+      "sha": "ab5e4b408d1e"
+    },
     "音效/block.gravel.break.4": {
       "duration": 0.5,
       "peakDb": -1.9,
@@ -93,12 +99,6 @@ const soundTable: SoundTable = {
       "peakDb": -1.7,
       "loudness": -26.3,
       "sha": "a02358aac946"
-    },
-    "音效/block.pointed_dripstone.land.3": {
-      "duration": 1.040042,
-      "peakDb": -4.2,
-      "loudness": -29.2,
-      "sha": "e590379378c8"
     },
     "音效/block.pointed_dripstone.land.5": {
       "duration": 1.119771,
@@ -124,17 +124,17 @@ const soundTable: SoundTable = {
       "loudness": -24,
       "sha": "59efe9756a0d"
     },
-    "音效/block.sculk_sensor.clicking_stop.1": {
-      "duration": 1.451896,
-      "peakDb": -16.3,
-      "loudness": -37.4,
-      "sha": "ec119c7a8526"
+    "音效/block.sculk_sensor.clicking_stop.2": {
+      "duration": 1.54,
+      "peakDb": -13.1,
+      "loudness": -36.3,
+      "sha": "f8eeca8f9244"
     },
-    "音效/block.sculk_sensor.clicking_stop.4": {
-      "duration": 1.768896,
-      "peakDb": -19.3,
-      "loudness": -35.1,
-      "sha": "ee565be33545"
+    "音效/block.sculk_sensor.clicking_stop.5": {
+      "duration": 1.295875,
+      "peakDb": -16.4,
+      "loudness": -35.2,
+      "sha": "0c9fd5463340"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -142,17 +142,17 @@ const soundTable: SoundTable = {
       "loudness": -28.5,
       "sha": "97f2a8a73b6f"
     },
-    "音效/block.stone.break.2": {
+    "音效/block.stone.break.4": {
       "duration": 0.5,
-      "peakDb": -3.5,
-      "loudness": -29.2,
-      "sha": "98a5c3197845"
+      "peakDb": -2.5,
+      "loudness": -27.7,
+      "sha": "b164e7324510"
     },
-    "音效/block.wool.break.1": {
-      "duration": 0.203469,
-      "peakDb": -6.9,
+    "音效/block.tuff.break.4": {
+      "duration": 0.346042,
+      "peakDb": -3.8,
       "loudness": -70,
-      "sha": "8a716f2a3cbf"
+      "sha": "1e17cd3a6cfb"
     },
     "音效/block.wool.break.2": {
       "duration": 0.203469,
@@ -160,11 +160,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "139fc234e51f"
     },
-    "音效/block.wool.break.4": {
+    "音效/block.wool.break.3": {
       "duration": 0.203469,
-      "peakDb": -11,
+      "peakDb": -12.8,
       "loudness": -70,
-      "sha": "09d5879722c5"
+      "sha": "ac49293ab32a"
     },
     "音效/cataclysm.remnant_stomp": {
       "duration": 2.225918,
@@ -214,6 +214,12 @@ const soundTable: SoundTable = {
       "loudness": -20.9,
       "sha": "f920fe98e871"
     },
+    "音效/entity.warden.heartbeat.2": {
+      "duration": 1.381146,
+      "peakDb": -2.1,
+      "loudness": -20.1,
+      "sha": "90d28738336c"
+    },
     "音效/entity.warden.heartbeat.3": {
       "duration": 1.271417,
       "peakDb": -1.1,
@@ -226,23 +232,23 @@ const soundTable: SoundTable = {
       "loudness": -19.8,
       "sha": "0b4e5b512905"
     },
-    "音效/entity.warden.hurt.3": {
-      "duration": 2.763063,
-      "peakDb": -1.8,
-      "loudness": -16.6,
-      "sha": "8da114446a8c"
+    "音效/entity.warden.hurt.2": {
+      "duration": 2.534958,
+      "peakDb": -1.3,
+      "loudness": -17.4,
+      "sha": "3626ff733503"
     },
-    "音效/entity.warden.roar.4": {
-      "duration": 3.274729,
+    "音效/entity.warden.roar.3": {
+      "duration": 3.357375,
       "peakDb": -0.3,
       "loudness": -15.9,
-      "sha": "c8f11ff17248"
+      "sha": "413d47b1d639"
     },
-    "音效/entity.warden.sniff.1": {
-      "duration": 2.891979,
-      "peakDb": -6.6,
-      "loudness": -21.5,
-      "sha": "5e3b76231804"
+    "音效/entity.warden.sniff.3": {
+      "duration": 2.464583,
+      "peakDb": -4.8,
+      "loudness": -21.3,
+      "sha": "d308a1456cbe"
     },
     "音效/entity.warden.tendril_clicks.1": {
       "duration": 1.295333,
@@ -250,11 +256,17 @@ const soundTable: SoundTable = {
       "loudness": -23,
       "sha": "0cf5bf9d988f"
     },
-    "音效/entity.warden.tendril_clicks.3": {
-      "duration": 0.943896,
-      "peakDb": -1.6,
-      "loudness": -17.8,
-      "sha": "3003e277b377"
+    "音效/entity.warden.tendril_clicks.2": {
+      "duration": 1.448896,
+      "peakDb": -3.5,
+      "loudness": -19.4,
+      "sha": "cd05b445dea7"
+    },
+    "音效/entity.warden.tendril_clicks.5": {
+      "duration": 1.223583,
+      "peakDb": -3.1,
+      "loudness": -24,
+      "sha": "59efe9756a0d"
     },
     "音效/entity.warden.tendril_clicks.6": {
       "duration": 1.024104,
@@ -298,11 +310,11 @@ const soundTable: SoundTable = {
       "loudness": -21.8,
       "sha": "49819c09493e"
     },
-    "音效/item.trident.throw.1": {
-      "duration": 0.910667,
-      "peakDb": -2,
-      "loudness": -22.6,
-      "sha": "40e19a6a8906"
+    "音效/item.trident.throw.2": {
+      "duration": 1.464,
+      "peakDb": -3.1,
+      "loudness": -22.1,
+      "sha": "8fd32459f6ef"
     }
   },
   "lines": {}
