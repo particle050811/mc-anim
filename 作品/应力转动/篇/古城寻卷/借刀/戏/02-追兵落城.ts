@@ -17,9 +17,9 @@ import { lerp, rad, smootherstep01, smoothstep01 } from '@engine/core/数学.ts'
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { onGround } from '@库/角色/着地.ts';
-import { airPoses, jumpTakeoff, landAbsorb, landHero, legsTo } from '../动作/跑跳.ts';
-import { applyMove, f, move, settles } from '../动作/招式.ts';
-import { add3, bump, dist3, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
+import { jumpTakeoff, landAbsorb, landHero, legsTo } from '../动作/跑跳.ts';
+import { applyMove, f, settles } from '../动作/招式.ts';
+import { add3, bump, dist3, lerpV, mixJoints, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid, spots } from '../地点.ts';
@@ -95,9 +95,9 @@ export const times = {
   beamLand: BEAM_LAND,
   povIn: BEAM_LAND + 0.1,
   povOut: END - DRAW_SEC,
-  /** 右手往肩后一探抽出箭、搭上弦、拉满 */
-  quiver: END - DRAW_SEC + 0.06,
-  nock: END - DRAW_SEC + 0.12,
+  /** 右手往肩后一探抽出箭（6 帧）、拿回弓前搭上弦（5 帧）、拉满 */
+  quiver: END - DRAW_SEC + 0.1,
+  nock: END - DRAW_SEC + 0.18,
   fullDraw: END - 0.05,
   // 刘心忠跟黄叛同时起：「愣」末 5 帧压腿，黄叛起跳 0.15 秒后他一跃过坑（「愣」切走以后），42 米/秒冲到走廊北头，段尾前仰头看梁
   liuRun: HP_JUMP + 0.15,
@@ -115,21 +115,44 @@ export const aim = { yaw: aimYaw, pitch: aimPitch };
 // ---------- 黄叛 ----------
 const hpYawLand = 25;
 const heroMove = landHero(HP_LAND);
-const takeoffMove = jumpTakeoff(hpJump.t0 - f(8));
-// 砸上梁：落地前两腿往下探，砸上去 4 帧蹲到最深（身子前折、两臂往外张找平衡、头压着），再 6 帧起到半蹲、头一抬往西盯。
-//   landAbsorb 要 28 帧才站起来；这里只起到半蹲：下一镜是他的主观，再下一镜从半蹲直起来拉弓
-const beamSlam = move({
-  name: '落梁-砸蹲', t0: BEAM_LAND - f(3),
-  keys: [
-    { t: BEAM_LAND - f(3), pose: { ...airPoses.fall }, ease: 'inOut' },
-    { t: BEAM_LAND, pose: { ...legsTo(-14, [2.5, 11.2], [-1.5, 11.4]), armR: 100, armRRoll: 12, elbowR: 20, armL: 104, armLRoll: 14, elbowL: 20, headPitch: -6, ground: 1 }, ease: 'linear' },
-    { t: BEAM_LAND + f(4), pose: { ...legsTo(-46, [2.5, 5.2], [-1.5, 5.4]), armR: 58, armRRoll: -46, elbowR: 26, armL: 64, armLRoll: -50, elbowL: 24, headPitch: 8 }, ease: 'snap' },
-    { t: BEAM_LAND + f(10), pose: { ...legsTo(-26, [2.5, 8.2], [-1.5, 8.4]), armR: 30, armRRoll: -14, elbowR: 44, armL: 40, armLRoll: -18, elbowL: 40, headPitch: 24 }, ease: 'inOut' },
-  ],
-  hits: [BEAM_LAND], cancel: BEAM_LAND + f(10), end: END + 1,
-});
 const shriekerYaw = nearAngle(hpYawLand, yawFromTo(hpLand, cellMid(shrieker)));
 const beamYaw = nearAngle(hpYawLand, yawFromTo(hpLand, beamFeet));
+/** 愣：扫一眼尖啸体（不屑）、抬头看门框，不屑和抬头连成一下（0.4 秒，12-05 压站桩）：头相对身子的转角、俯仰，不屑那一下肩一扭 */
+const stareLook = (t: number) => {
+  const scoff = bump(t, times.hpScoff, times.hpScoff + 0.35);
+  const up = smoothstep01(win(t, times.hpLookUp, times.hpLookUp + 0.2));
+  return { yaw: Math.max(-70, Math.min(70, lerp((shriekerYaw - hpYawLand) * scoff, beamYaw - hpYawLand, up))), pitch: lerp(6 + 6 * scoff, 42, up), twist: 10 * scoff };
+};
+/** 往左看梁时肩跟着转过去一点（头转的 45%、至多 12°）：头相对肩转 25° 再仰 35°，后脑勺那一角压进右肩（姿势体检「右上臂插进头」） */
+const shoulderFollow = (headYaw: number) => Math.min(12, Math.max(0, 0.45 * headYaw));
+const lookWithShoulders = (headYaw: number, twist: number) => ({ headYaw: headYaw - shoulderFollow(headYaw), twist: twist + shoulderFollow(headYaw) });
+/** 两条腿按世界里的大腿角（往前为正）、膝弯给，换成相对躯干的 */
+const legsW = (pitch: number, [thighR, kneeR]: readonly [number, number], [thighL, kneeL]: readonly [number, number]) => ({ pitch, legR: thighR - pitch, kneeR, legL: thighL - pitch, kneeL });
+const leapAt = (u: number) => HP_JUMP + u * LEAP_T;
+// 起跳、腾空、砸上梁、蹲住连成一条关键帧（用户 12-05：方块人肢体要像真人）。原来起跳是 跑跳.ts 的 jumpTakeoff，蹬那一下 snap 一帧把两臂从身后甩到身前 160°
+//   （弓一帧从身左跳到身右）；空中 spread、tuck、fall 三个形混着过去，到顶那 4 帧两腿一齐往前抬、上身直着，像坐在空中；直着腿碰梁、下一帧 snap 蹲到底。
+// - 起跳：两脚起跳先往下一压（上身前倾 30°、两膝弯到 90° 上下，两臂往后摆到 −45°，真人肩后伸 60° 以内），两臂一路往前上甩到头顶（12 帧甩 195°），
+//   腿越蹬越快、离地那一刻两腿都直，离地后膝 4 帧才弯回 30°（蹬直马上弯回去像抽一下）。不提膝：提膝是跑着单脚起跳，
+//   原来提起来的右膝还得在蹬地后压下去，躲院墙上那根灰羊毛 (−712, −45～−46, 238)
+// - 腾空两腿分工（docs/方块人姿势.md）：右腿先收（大腿 62～70、膝 82～92），左腿往下伸、往外张（大腿 14～34、膝 20～28），到顶身子前倾 16～18° 低头看梁；落下来两腿往下探。
+//   两臂也分开：拿弓的左手低一点、弯一点，往前找梁；右手甩得高，落下来往外找平衡（两臂一样高地举着像假人）
+// - 砸上梁：碰梁那一刻两膝已弯 30°，5 帧蹲到最深（膝 102～106：方块腿过 110 小腿就埋进大腿），先快后慢，一帧不过 26°；再 5 帧起到半蹲、头一抬往西盯
+//   （上梁一镜只拍到砸上梁后 6 帧，下一镜是他的主观，再下一镜从半蹲直起来拉弓）
+const stare0 = stareLook(times.hpCrouch);
+const hpJumpTrack = poseTrack([
+  { t: times.hpCrouch, pose: { ...poses.tense, headPitch: stare0.pitch } },
+  { t: HP_JUMP - 0.13, pose: { armR: -45, armRRoll: -8, elbowR: 24, armL: -38, armLRoll: -10, elbowL: 32, headPitch: 44 } },
+  { t: HP_JUMP - 0.09, pose: { ...legsTo(-30, [2.6, 8.2], [1.0, 8.4]), headPitch: 50 } },
+  { t: HP_JUMP, pose: { ...legsTo(-10, [1.5, 11.85], [-0.5, 11.95]), headPitch: 38 }, ease: 'in' },
+  { t: leapAt(0.12), pose: { ...legsW(-10, [30, 28], [4, 14]), armR: 150, armRRoll: 12, elbowR: 28, armL: 130, armLRoll: 18, elbowL: 38 } },
+  { t: leapAt(0.32), pose: { ...legsW(-14, [62, 82], [14, 28]), legLRoll: -15, armR: 126, armRRoll: 22, elbowR: 24, armL: 100, armLRoll: 30, elbowL: 36, headPitch: 22 } },
+  { t: leapAt(0.55), pose: { ...legsW(-18, [70, 92], [30, 28]), legLRoll: -25, headPitch: 6 } },
+  { t: leapAt(0.72), pose: { ...legsW(-16, [52, 72], [34, 22]), legLRoll: -22, headPitch: -6 } },
+  { t: leapAt(0.88), pose: { ...legsW(-11, [30, 32], [20, 26]), legLRoll: -8, armR: 100, armRRoll: 28, elbowR: 20, armL: 84, armLRoll: 32, elbowL: 30, headPitch: -12 } },
+  { t: BEAM_LAND, pose: { ...legsW(-12, [22, 30], [12, 27]), legLRoll: -6, armR: 94, armRRoll: 16, elbowR: 22, armL: 82, armLRoll: 20, elbowL: 30, headPitch: -8 } },
+  { t: BEAM_LAND + f(5), pose: { ...legsTo(-30, [3.0, 6.9], [-1.2, 7.1]), armR: 58, armRRoll: -20, elbowR: 30, armL: 72, armLRoll: -26, elbowL: 26, headPitch: 6 }, ease: 'out' },
+  { t: BEAM_LAND + f(10), pose: { ...legsTo(-24, [2.6, 8.0], [-1.4, 8.2]), armR: 34, armRRoll: -12, elbowR: 42, armL: 42, armLRoll: -16, elbowL: 38, headPitch: 22 } },
+]);
 export const huangPanAt = (t: number): HuangPanState => {
   if (t < HP_LAND) {
     const p: V3 = [hpLand[0], hpLand[1], hpLand[2] + HP_FALL_V * (HP_LAND - t)];
@@ -139,47 +162,41 @@ export const huangPanAt = (t: number): HuangPanState => {
     return { pose: { ...placePose({ ...poses.airSpread, legR: 6, kneeR: 8, legL: -4, kneeL: 10, armR: 150, armL: 155, armRRoll: -30, armLRoll: -30 }, p, hpYawLand), headPitch: -45, ground: 0 }, hidden, afterimage: hidden ? false : 'highSpeed' };
   }
   if (t < times.hpCrouch) {
-    // 超级英雄落地（跑跳.ts 的 landHero：三点着地、头猛地抬起），蹲着不动到 hpRise（镜头不在他身上），再按招式的后半段站起来；扫一眼尖啸体（不屑）、抬头看门框，
-    //   不屑和抬头连成一下（0.4 秒，12-05 压站桩）
+    // 超级英雄落地（跑跳.ts 的 landHero：三点着地、头猛地抬起），蹲着不动到 hpRise（镜头不在他身上），再按招式的后半段站起来；扫一眼尖啸体（不屑）、抬头看门框
     const s = t < times.hpRise ? Math.min(t, HP_LAND + f(40)) : HP_LAND + f(40) + (t - times.hpRise);
     const hero = onGround(applyMove(placePose(poses.tense, hpPit, hpYawLand), heroMove, s), hpPit[2], 1.875, settles(heroMove, s));
-    const scoff = bump(t, times.hpScoff, times.hpScoff + 0.35);
-    const up = smoothstep01(win(t, times.hpLookUp, times.hpLookUp + 0.2));
     const look = smoothstep01(win(t, times.hpRise + 0.2, times.hpRise + 0.5));
-    const headYaw = lerp((shriekerYaw - hpYawLand) * scoff, beamYaw - hpYawLand, up);
+    const head = stareLook(t);
     // 接：人物动作：嗤笑（肩一耸、头一偏；脸上没有表情零件）
-    return { pose: { ...hero, headYaw: lerp(hero.headYaw ?? 0, Math.max(-70, Math.min(70, headYaw)), look), headPitch: lerp(hero.headPitch ?? 0, lerp(6 + 6 * scoff, 42, up), look), twist: (hero.twist ?? 0) + 10 * scoff } };
+    return { pose: { ...hero, ...lookWithShoulders(lerp(hero.headYaw ?? 0, head.yaw, look), (hero.twist ?? 0) + head.twist), headPitch: lerp(hero.headPitch ?? 0, head.pitch, look) } };
   }
+  const j = hpJumpTrack(t);
   if (t < hpJump.t0) {
-    // 起跳：压腿蓄力（跑跳.ts 的 jumpTakeoff 前头那一压放长到 0.2 秒），一蹬
+    // 起跳：一边压一边转过去对着门框，头接着看门框（身子转过去多少、头就转回来多少）
     const k = smoothstep01(win(t, times.hpCrouch, times.hpCrouch + 0.15));
     const yaw = lerp(hpYawLand, beamYaw, k);
-    return { pose: onGround(applyMove(placePose(poses.tense, hpPit, yaw), takeoffMove, t), hpPit[2]) };
+    return { pose: onGround({ ...placePose(j, hpPit, yaw), ...lookWithShoulders(lerp(stare0.yaw, 0, k), stareLook(t).twist), ground: 1 }, hpPit[2]) };
   }
   if (t < hpJump.land) {
-    // 腾空：蹬直 → 团身翻上去 → 伸腿砸上梁；离地 101 m/s，开 5 槽高速残影
+    // 腾空：离地 101 m/s，开 5 槽高速残影
     const u = win(t, hpJump.t0, hpJump.t1);
     const yaw = lerp(beamYaw, nearAngle(beamYaw, aimYaw), smoothstep01(u));
-    const j = mixJoints(mixJoints(full(airPoses.spread), full(airPoses.tuck), bump(u, 0.12, 0.85)), full(airPoses.fall), smoothstep01(win(u, 0.75, 1)));
-    const p = applyMove({ ...placePose(j, hpJump.at(t), yaw), ground: 0 }, takeoffMove, t);
-    // 蹬地后头 0.1 秒右膝别往前顶：正前方 1.2 米、离地 5 格是院墙上那根灰羊毛 (−712, −45～−46, 238)，起跳那一招的提膝会擦上它（碰撞体检「撞了没碎」）；
-    //   这几帧他已经冲出「愣」的画面上沿，看不见
-    const tucked = 1 - smoothstep01(win(t, hpJump.t0 + 0.06, hpJump.t0 + 0.14));
-    return { pose: { ...p, legR: lerp(p.legR, Math.min(p.legR, 40), tucked), loc: hpJump.at(t), ground: 0 }, afterimage: 'highSpeed' };
+    return { pose: { ...placePose(j, hpJump.at(t), yaw), ground: 0 }, afterimage: 'highSpeed' };
   }
   const yaw = nearAngle(beamYaw, aimYaw);
-  const crouch = onGround(applyMove(placePose(poses.tense, beamFeet, yaw), beamSlam, t), beamFeet[2]);
+  const crouch = onGround({ ...placePose(j, beamFeet, yaw), ground: 1 }, beamFeet[2]);
   // 砸上梁蹲住、抬头盯（主观那一镜里不画他：机位在他眼前）
   if (t < times.povOut) return { pose: crouch, hidden: t >= times.povIn };
-  // 搭箭（0.3 秒）：右手往肩后一探抽箭（箭筒在背上；抽出来那支 4 帧里没另画）、拿到弓前搭上弦，左手同时举弓瞄过去，一口气拉满
-  //   （drawBowPose：原版 BOW_AND_ARROW 两臂平举往中间收，弓的贴图跟着拉到几成换）；从半蹲直起来站成射姿，头一直盯着西边（身子直起来多少、头就低回多少）。
+  // 搭箭（0.3 秒）：从半蹲直起来；右手往肩后一探抽箭（箭筒在背上；抽出来那支没另画）、往前拿到弓前搭上弦，左手同时举弓瞄过去，一口气拉满
+  //   （drawBowPose：原版 BOW_AND_ARROW 两臂平举往中间收，弓的贴图跟着拉到几成换）；头一直盯着西边（身子直起来多少、头就低回多少）。
+  //   右手抬到肩后 6 帧、拿回弓前 5 帧：原来各 3.6 帧，3 帧里甩到脑后又落回来，像胳膊抽了一下；抬到 168° 还往里收，前臂插进头（往外张 12°、举到 150° 就够到肩后）。
   //   咧嘴做不了：追兵模型没有嘴
   const aimed = drawBowPose(beamFeet, yaw, 0, aimPitch, 1);
-  const up = smoothstep01(win(t, times.povOut, times.nock + 0.04));
+  const up = smoothstep01(win(t, times.povOut, times.nock - 0.02));
   const toQuiver = smoothstep01(win(t, times.povOut, times.quiver));
   const toString = smoothstep01(win(t, times.quiver, times.nock));
-  const bowArm = smoothstep01(win(t, times.povOut + 0.02, times.nock));
-  const quiver = { armR: 168, armRRoll: -14, armRYaw: -18, elbowR: 118 };
+  const bowArm = smoothstep01(win(t, times.povOut + 0.02, times.nock - 0.04));
+  const quiver = { armR: 150, armRRoll: 12, armRYaw: -10, elbowR: 108 };
   const armR = (k: 'armR' | 'armRRoll' | 'armRYaw' | 'elbowR') => lerp(lerp(crouch[k] ?? 0, quiver[k], toQuiver), aimed[k] ?? 0, toString);
   const pose = {
     ...aimed,
