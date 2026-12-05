@@ -162,7 +162,10 @@ export const huangPanAt = (t: number): HuangPanState => {
     const yaw = lerp(beamYaw, nearAngle(beamYaw, aimYaw), smoothstep01(u));
     const j = mixJoints(mixJoints(full(airPoses.spread), full(airPoses.tuck), bump(u, 0.12, 0.85)), full(airPoses.fall), smoothstep01(win(u, 0.75, 1)));
     const p = applyMove({ ...placePose(j, hpJump.at(t), yaw), ground: 0 }, takeoffMove, t);
-    return { pose: { ...p, loc: hpJump.at(t), ground: 0 }, afterimage: 'highSpeed' };
+    // 蹬地后头 0.1 秒右膝别往前顶：正前方 1.2 米、离地 5 格是院墙上那根灰羊毛 (−712, −45～−46, 238)，起跳那一招的提膝会擦上它（碰撞体检「撞了没碎」）；
+    //   这几帧他已经冲出「愣」的画面上沿，看不见
+    const tucked = 1 - smoothstep01(win(t, hpJump.t0 + 0.06, hpJump.t0 + 0.14));
+    return { pose: { ...p, legR: lerp(p.legR, Math.min(p.legR, 40), tucked), loc: hpJump.at(t), ground: 0 }, afterimage: 'highSpeed' };
   }
   const yaw = nearAngle(beamYaw, aimYaw);
   const crouch = onGround(applyMove(placePose(poses.tense, beamFeet, yaw), beamSlam, t), beamFeet[2]);
@@ -211,7 +214,9 @@ export const liuEnd = G4(-710.3, -50, 217.0);
 const liuHopTo = G4(-707.6, -50, 233.6);
 const liuHop = leap(liuLand, liuHopTo, times.liuRun, { T: 0.45 });
 // 12-05 段尾提前到砸上梁后 0.7 秒：落地一点就冲（20 → 42 米/秒），段尾前站定仰头
-const liuRun = sprint([liuHopTo, G4(-707.6, -50, 230.5), G4(-706.6, -50, 229.3), G4(-706.6, -50, 227.3), liuEnd], liuHop.t1 + 0.03, { v: 42, v0: 10, v1: 0, ramp: 0.06, brake: 0.1 });
+//   绕尖啸体那两个点放在尖啸体 (−708, −50, 228) 和东边台阶 (−706, −50, 227) 中间那条一米宽的缝正中（x −706.5）：42 米/秒跑过去拐角切得狠，
+//   偏西一点身子就擦上尖啸体（碰撞体检「撞了没碎」）
+const liuRun = sprint([liuHopTo, G4(-707.6, -50, 230.5), G4(-706.5, -50, 229.3), G4(-706.5, -50, 227.3), liuEnd], liuHop.t1 + 0.03, { v: 42, v0: 10, v1: 0, ramp: 0.06, brake: 0.1 });
 if (liuRun.t1 > END - 0.1) throw new Error(`6-追兵落城：刘心忠 ${liuRun.t1.toFixed(3)} 秒才到走廊北头，段尾前来不及仰头看梁`);
 export const liuRunTrack = track([hold(liuLand, 0, liuHop.t0, 'stand', liuYaw), liuHop, styled(hold(liuHopTo, liuHop.t1, liuRun.t0, 'land'), 'soft'), liuRun, hold(liuEnd, liuRun.t1, 99, 'stand', nearAngle(0, yawFromTo(liuEnd, beamFeet)))]);
 // 平着跃过坑，两臂只甩到身前斜下（armSwing 0.5），不举过头顶（用户 12-05 第 8 条同类）
@@ -526,32 +531,38 @@ export const beat: Beat = {
   // 核心脚底格微倾布满原版挖掘裂纹，四周相邻 2～4 格地砖组成连体刚体板块整片翘起；wedgeCount 归零杜绝斜插碎块刚体互穿；
   // 避让：紧邻 SlamGround 落块（[-711,-50,238]/[-708,-50,237]/[-707,-50,239]/[-712,-50,242]）、西墙洞壁与砸地/飘落低机位前景排的格留原位并补 destroy_stage 表面裂纹
   pressedBlocks: [
-    // 砸上梁：脚下那格微沉微倾留着站，梁上前后两三格成片翘起（门框的强化深板岩，原版砸不动；强者落地照用户 12-01「方块只不过是减速带」），
-    //   梁两边低一格的台面只出原版挖掘裂纹（受压方块只翻脚下那一层，台面那层走「坑底补裂纹」）。
-    //   北边三格（上梁的机位贴在那上头 0.25 米）留平、只出裂纹：翘起来会挡在镜头和他之间、近的那格把镜头整个罩进方块里；翘的是他身后（南边）那两格
+    // 砸上梁：脚下那格压沉压斜（门框的强化深板岩，原版砸不动；强者落地照用户 12-01「方块只不过是减速带」），前后各三格只出原版挖掘裂纹，
+    //   梁两边低一格的台面也只出裂纹（受压方块只翻脚下那一层，台面那层走「坑底补裂纹」）。
+    //   前后那几格不翻：北边三格翘起来会挡在上梁的机位（贴在那上头 0.25 米）和他之间、近的那格把镜头整个罩进方块里；南边的梁只有一格宽，
+    //   底下又有台面，翻起来的格被防穿模顶高 0.9 米（连成三格一整块翘时远端抬起一米），在「搭箭」和下一段「迎面气浪」的左前方机位里
+    //   都像一块方块立在他身边
     {
       t: hpJump.land,
       at: beamFeet,
       radius: 2.4,
       crackRadius: 3.6,
       strength: 1.8,
-      clusterMode: 'slab',
-      clusterSizeRange: [2, 3],
+      clusterMode: 'single',
       keepCenterStandable: true,
       popSec: 0.12,
-      tiltRangeDeg: [10, 26],
-      reliefScale: 0.85,
+      tiltRangeDeg: [6, 12],
+      reliefScale: 0.5,
       crackStageRange: [4, 8],
-      wedgeCount: 2,
       excludeCells: [
         [-720, -35, 234],
         [-720, -35, 233],
         [-720, -35, 232],
+        [-720, -35, 236],
+        [-720, -35, 237],
+        [-720, -35, 238],
       ],
       extraSurfaceCracks: [
         { game: [-720, -35, 234], stage: 8 },
         { game: [-720, -35, 233], stage: 6 },
         { game: [-720, -35, 232], stage: 4 },
+        { game: [-720, -35, 236], stage: 8 },
+        { game: [-720, -35, 237], stage: 6 },
+        { game: [-720, -35, 238], stage: 4 },
       ],
       seed: 23511,
     },
