@@ -11,7 +11,7 @@ import { deliveryRoot } from '../环境/作品数据.ts';
 import { config, draftRoot } from '../环境/配置.ts';
 import { commitStatus, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
-import { lowPriority, runCmd, runCapture } from '../环境/子进程.ts';
+import { lowPriority, runCmd } from '../环境/子进程.ts';
 import { loadAllSegments, type SegInfo } from '../清单/清单.ts';
 import { atomicWrite } from '../渲/母版.ts';
 import { renderSegments } from './渲段.ts';
@@ -25,7 +25,7 @@ import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录
 import { stageTiming } from '../运行记录/阶段.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
 import { unnormalizedFile, concatUnnormalized } from '../合成/交付.ts';
-import { shareAudioKbps, compressShareAudio, encodeShareVersion, measureLoudness } from '../合成/成片.ts';
+import { shareAudioKbps, compressShareAudio, encodeShareVersion, measureLoudness, normalizeFilmSound } from '../合成/成片.ts';
 import { placeFilmSubtitles } from '../合成/段字幕.ts';
 import { srt, subtitleTableTsv } from '../合成/字幕.ts';
 import { checkFilmClock, packetClockArgs } from './视频时钟.ts';
@@ -33,7 +33,6 @@ import { verifyWorkMotion } from '../验收/动作体检命令.ts';
 import { timelineFileName } from './时间轴.ts';
 import { buildFilmTimeline } from './时间轴文件.ts';
 
-const targetLoudness = -16;
 const truePeakLimit = -1;
 const sampleRate = 48000;
 
@@ -41,7 +40,7 @@ const sampleRate = 48000;
 const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
 
 /** 普通出片直出到草稿夹（用户 11-30 定：直接指定落到交付或草稿，不写两份不复制；复用切片缓存，4 天随 cache gc 回收） */
-const draftFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-${name.startsWith('工作-') ? name : `工作-${name}`}`);
+export const draftFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-${name.startsWith('工作-') ? name : `工作-${name}`}`);
 
 export type FilmOutputTarget = 'delivery' | 'draft';
 
@@ -86,26 +85,8 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   // 每段管到下一段的声音起点为止（wav 是这段的输出窗，短了补静音）
   const sampleCounts = outputs.map((r, k) => Math.round(((outputs[k + 1]?.soundStartSec ?? r.soundEndSec) - r.soundStartSec) * sampleRate));
   await concatUnnormalized(outputs.map((r) => r.sound), sampleCounts, unnormalizedPath);
-  const loudness = measureLoudness(unnormalizedPath);
-  const silent = !Number.isFinite(loudness.lufs) || loudness.lufs < -70;
+  const { loudness, silent, margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
   if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
-  const gain = silent ? 0 : targetLoudness - loudness.lufs;
-  const normalizedPath = path.join(workDir, '全片声音.wav');
-  const finishedAudioPath = path.join(workDir, '全片声音.m4a');
-  let margin = 0.5;
-  let finalSound = loudness;
-  const progress = (levelDb: number, outPath: string) => {
-    const limit = 10 ** ((truePeakLimit - levelDb) / 20);
-    runCapture([ffmpeg, '-v', 'error', '-y', '-i', unnormalizedPath, '-vn', '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit.toFixed(4)}:attack=1:release=50:level=disabled:asc=0`, '-ar', String(sampleRate), '-c:a', 'pcm_s24le', outPath]);
-  };
-  for (let i = 0; i < 4; i++) {
-    progress(margin, normalizedPath);
-    runCapture([ffmpeg, '-v', 'error', '-y', '-i', normalizedPath, '-c:a', 'aac', '-b:a', '192k', finishedAudioPath]);
-    finalSound = measureLoudness(finishedAudioPath);
-    console.log(`响度：原 ${loudness.lufs.toFixed(1)} LUFS → 加 ${gain.toFixed(1)} dB、限幅 ${(truePeakLimit - margin).toFixed(1)} dBFS → ${finalSound.lufs.toFixed(1)} LUFS、真峰值 ${finalSound.truePeak.toFixed(1)} dBTP`);
-    if (finalSound.truePeak <= truePeakLimit) break;
-    margin += finalSound.truePeak - truePeakLimit + 0.2;
-  }
   timer('声音');
 
   // 画面：直接拷流接起来，和声音封进一个 mp4
@@ -172,7 +153,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
     fps: filmTier.fps,
     totalFrameCount: totalFrames,
     durationSec: probeDurationSec(filmPath),
-    loudness: { sourceLufs: loudness.lufs, gainDb: Number(gain.toFixed(2)), limitDbfs: Number((truePeakLimit - margin).toFixed(2)), filmLufs: finalSound.lufs, truePeakDbtp: finalSound.truePeak },
+    loudness: loudnessEntry,
     segment: outputs.map((r) => ({ serial: r.segment.serial, key: r.segment.key, segmentFile: relativeToCodeRoot(r.segment.segmentFile), pictureFingerprint: r.pictureFingerprint?.fingerprint ?? null, soundFingerprint: r.soundFingerprint?.fingerprint ?? null, frameCount: r.outputFrames, filmStartFrame: r.outputStartFrame - outputs[0]!.outputStartFrame })),
     subtitles: { screenCount: screens.length },
     shareVersion: shareInfo && { videoKbps: shareInfo.kbps, audioKbps: shareAudioKbps, MB: Number(shareInfo.MB.toFixed(2)), limitDbfs: Number(shareInfo.limitDbfs.toFixed(2)), truePeakDbtp: shareInfo.truePeak },

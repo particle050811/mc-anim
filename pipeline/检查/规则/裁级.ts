@@ -1,5 +1,5 @@
 // terrain：裁过的地形包够不够全片用（docs/世界.md「裁级」）。用加载计划（渲/加载计划.ts，按段指纹认，旧了当场在 Node 里算，一段几秒）：
-// - 计划用到的区段裁过的包里没有：违规，列段、头一次用到的帧、区段和重裁命令（不重裁，出片那一帧会报「缺级」）；
+// - 计划用到的区段裁过的包里没有：违规，列段、头一次用到的帧、区段和重裁命令（不重裁，出片那一帧会报「缺级」；世界底包也用 trim 重裁，完整包里也没有的才要 bake-far）；
 // - 声明了地形包的段没有地形视图：违规（算不了计划）；要读的包本机没有：提示；
 // - 裁过的包不是从现登记的完整包裁的：违规，重裁。
 // - 作品覆盖层（policyFrom）各套的包.json 记的底包版本不是登记的底包同一套：违规（页面报「不配套」），重烘覆盖层。只查本机有的版本。
@@ -73,7 +73,7 @@ export const checkTerrainTrim = async (c: CheckContext, report: CheckReport) => 
         }
         const missing = Object.entries(used).filter(([k]) => !keep.has(k)).sort((a, b) => a[1] - b[1]);
         if (missing.length)
-          report.错(`${plan.segment} 用到的 ${missing.length} 个区段裁过的包 ${pack}/${v.trimmed!.version} 里没有（需要重新规划，不能把缺级回退当成已覆盖）：${missing.slice(0, 5).map(([k, f]) => `${k}（第 ${f} 帧）`).join('、')}${missing.length > 5 ? ' …' : ''}；${'policies' in (table[pack] ?? {}) ? '重算定级、world bake-far 重烘' : `重裁 anim world trim ${pack}`}`, seg.segmentFile);
+          report.错(`${plan.segment} 用到的 ${missing.length} 个区段裁过的包 ${pack}/${v.trimmed!.version} 里没有（需要重新规划，不能把缺级回退当成已覆盖）：${missing.slice(0, 5).map(([k, f]) => `${k}（第 ${f} 帧）`).join('、')}${missing.length > 5 ? ' …' : ''}；重裁 anim world trim ${pack}${'policies' in (table[pack] ?? {}) ? '（完整包里也没有的区段要 world bake-far 重烘）' : ''}`, seg.segmentFile);
       }
     }
     report.infoLines.push(`加载计划：${trimmed.map(([p]) => p).join('、')} 裁过；${segs.length} 段用到，计划都核过留表`);

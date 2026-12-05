@@ -109,9 +109,20 @@ const refreshBeforeRender = (object: THREE.Object3D) => {
   restoreDeclOrder(object);
 };
 
-THREE.Scene.prototype.onBeforeRender = function (renderer: THREE.WebGLRenderer) {
+/**
+ * 投影前填数据：three 每次 render 投影场景时（projectObject → objects.update）把几何属性传上显卡，一次 render 只传一次，比各物体自己的 onBeforeRender 早。
+ * 在物体的 onBeforeRender 里改的实例属性要到下一次 render 才传上去：画出来的是上一帧的数据，新建的网格头一帧传的是全 0、整个看不见
+ * （古城借刀 烟团整团没一帧，12-03 查）。要照这一帧镜头填属性的物体，把填法挂在 userData[beforeProject] 上，这里在投影之前调。
+ */
+export const beforeProject = 'beforeProject';
+export type BeforeProject = (camera: THREE.Camera) => void;
+
+THREE.Scene.prototype.onBeforeRender = function (renderer: THREE.WebGLRenderer, _scene: THREE.Scene, camera: THREE.Camera) {
   renderer.setOpaqueSort(opaqueOrder as never);
   renderer.setTransparentSort(transparentOrder as never);
-  this.traverse(refreshBeforeRender);
+  this.traverse((object) => {
+    (object.userData[beforeProject] as BeforeProject | undefined)?.(camera);
+    refreshBeforeRender(object);
+  });
   sortMaterials(this);
 };

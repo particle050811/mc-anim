@@ -1,8 +1,10 @@
-// 6-3-8、6-3-10 的卫兵：城墙上放镜、低头、探身，出发从内沿跳进墙脚的落水池、上岸往西跑，坑口散开围住往下看。
+// 6-3-8、6-3-10 的卫兵：城墙上放镜、低头、探身；方案 A 废除旧跳水池后在城墙走道向西/内阶疾奔出发；
+// 6-追进竖井 时穿过井北龙门下方大道高速冲抵 B4 粗糙塌陷竖井，在精确承托台面上散开围住往下看。
 import { exception } from '@engine/core/例外.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { borderTownPos } from '../../../../地点/主世界/主世界116.ts';
-import pitSurfaceTable from 'asset:数据/镜头/6-3-下坠/竖井4x.坑面'; // 古城4x 那一份（坑口形状和老片场那份一样，同一个种子）
+import pitSurfaceTable from 'asset:数据/镜头/6-3-下坠/竖井4x.坑面'; // 旧坑面表仅作 USE_ROUGH_SHAFT=false 兜底
+import { buildRoughShaftPlan, USE_ROUGH_SHAFT } from '../../../../地点/边城/布局/竖井几何.ts';
 import { guardPositions, groundZ } from '../../边城下坠/编排.ts';
 import { LIMB_SWING_PER_CYCLE, RAMP_SEC, runLean, speedProfile } from '@库/角色/跑步.ts';
 import { chaseSpeed } from '../../../../地点/古城4x/布局/强者.ts';
@@ -100,48 +102,55 @@ const guardJumps = guardPositions.map((_, i): { from: V3; to: V3; jump: PoolJump
   return { from, to, jump: poolJump({ takeoffSec, x, y: takeoffY, vz0, vh0: vhForDrop(drop, vz0), wadeDelay: 0.12 + 0.25 * jitter01(i, 20), topSpeed: chaseSpeed.guard }) };
 });
 export const guardPoolJump = (i: number) => guardJumps[i].jump;
-// 走道上跑向内沿
-const guardRunning = (t: number, i: number): GuardPose => {
-  const { from, to } = guardJumps[i];
-  const elapsed = t - guardStartSec(i);
-  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const dist = Math.min(runDistAt(elapsed), len);
-  const pos = lerpV(from, to, len > 0 ? dist / len : 1);
-  const heading = yawFromTo(from, to);
+// 走道上向西疾奔（方案 A：废除跳入墙脚旧水池，全员沿 z=28.5 城墙走道向西边城门阶梯疾奔，严守 x >= 17.2 不撞东主塔）
+const guardWallSprint = (t: number, i: number): GuardPose => {
+  const from = guardStanding(cues.setOff, i).pos;
+  const laneY = 198.2 + 0.9 * jitter01(i, 18); // 走道中线内侧（y ∈ [198.2, 199.1]，零触城垛零掉内沿）
+  const turnPt: V3 = [from[0] - 1.2, laneY, from[2]];
+  const westStopX = Math.max(17.2, from[0] - 12.5); // 留足净空避让 x∈[12,16] 北门东主塔
+  const endPt: V3 = [westStopX, laneY, from[2]];
+  const seg1 = Math.hypot(turnPt[0] - from[0], turnPt[1] - from[1]);
+  const seg2 = Math.hypot(endPt[0] - turnPt[0], endPt[1] - turnPt[1]);
+  const elapsed = Math.max(0, t - guardStartSec(i));
+  const dist = Math.min(runDistAt(elapsed), seg1 + seg2);
+  let pos: V3;
+  let heading: number;
+  if (dist <= seg1) {
+    pos = lerpV(from, turnPt, seg1 > 1e-4 ? dist / seg1 : 1);
+    heading = yawFromTo(from, turnPt);
+  } else {
+    const f = seg2 > 1e-4 ? (dist - seg1) / seg2 : 1;
+    pos = lerpV(turnPt, endPt, f);
+    heading = yawFromTo(turnPt, endPt);
+  }
   const standing = guardStanding(t, i);
   const k = smoothstep01(elapsed / 0.25);
+  const speed = elapsed < walkwayRampSec ? (sprintSpeed * elapsed) / walkwayRampSec : sprintSpeed;
   const turnDelta = ((((heading - standing.bodyYaw) % 360) + 540) % 360) - 180;
   return {
-    raiseSpyglass: 0, headPitch: lerp(standing.headPitch, 14, k), headYaw: standing.headYaw * (1 - k), bodyYaw: standing.bodyYaw + turnDelta * k, pos,
-    crouch: standing.crouch * (1 - smoothstep01(elapsed / 0.1)), limbSwing: standing.limbSwing + dist / 0.28, stride: k, capeLift: 40 * k, present: true,
+    raiseSpyglass: 0,
+    headPitch: lerp(standing.headPitch, 10, k),
+    headYaw: standing.headYaw * (1 - k),
+    bodyYaw: standing.bodyYaw + turnDelta * k,
+    pos,
+    crouch: standing.crouch * (1 - smoothstep01(elapsed / 0.12)),
+    limbSwing: standing.limbSwing + dist / 0.28,
+    stride: k,
+    capeLift: capeAt(speed) * k,
+    present: true,
+    lean: runLean(speed) * k,
   };
 };
-// 离开内沿以后：空中往下看着水池，步子收住、披风被风掀起；水里蹚着走，披风湿着垂下；上岸、路上照跑
-const guardInPool = (t: number, i: number): GuardPose => {
-  const { from, to, jump } = guardJumps[i];
-  const s = jump.at(t);
-  const sinceTakeoff = t - jump.takeoffSec;
-  const runLimb = guardStanding(jump.takeoffSec, i).limbSwing + Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.28;
-  const limbSwing = runLimb + s.cycles * LIMB_SWING_PER_CYCLE;
-  const pace = Math.min(1, s.speed / sprintSpeed);
-  const base = { raiseSpyglass: 0, headYaw: 0, bodyYaw: s.heading, pos: s.pos, crouch: 0, limbSwing, present: true };
-  if (s.phase === '空中') {
-    const k = smoothstep01(sinceTakeoff / 0.4);
-    return { ...base, headPitch: lerp(14, 38, k), stride: lerp(1, 0.25, k), capeLift: lerp(40, 28, k) };
-  }
-  if (s.phase === '水里') return { ...base, headPitch: 12, stride: 0.25 + 0.6 * pace, capeLift: 0 };
-  const lean = s.phase === '路上' ? runLean(s.speed) : 0;
-  return { ...base, headPitch: 8 - lean, stride: Math.max(0.3, pace), capeLift: capeAt(s.speed), lean };
-};
-// 坑口（6-3-10）：卫兵被两人甩在后面跑来，在坑口散开、各自停在坑沿外一个位置（井心外 6～7.5 格，北边正中留给两人起跳），转身对着井口往下看；离井口近的几个潜行蹲下探身。卫兵不下井。
-// 到的先后：绕得少的（北边两侧）先到，第一个在 `cues.卫兵到`。20 米/秒（用户 10-20），最后 `RAMP_SEC` 刹住。
-// 停在北半边的从北边大街上一个点直线跑过去；绕到南半边的（|角| ≥ 80）沿大街两侧离井心 8.6 格的道跑下来，到自己停的地方北边 3 格再斜着收进去，不从先到的人身上穿过去
-const pitAngles = [-30, 30, -55, 55, -80, 80, -100, 100, -120]; // 度，0 = 正北，正 = 往东
-const outerLane = 8.6; // 大街 x ±12，路灯在 x −11、10
-// 坑面高度（城的石半砖顶面以上多少米；井口、表外 = 0），脚踩在这上面
+// 坑口（6-3-10）：卫兵被两人甩在后面穿过井北龙门下大道跑来，在坑口散开、全部稳站 11364 压斜环带外侧的平整街面（井心外 8.2～8.8 格，距所有压斜 OBB ≥ 0.65m），
+// 转身对着井口往下看；离井口较近的几个潜行蹲下探身。卫兵不下井，杜绝低洼活埋与东侧贴身重叠。
+// 停在北半边的从北边大街上一个点直线跑过去；绕到南半边的（|角| ≥ 76）沿大街两侧离井心 9.4 格的道跑下来，到自己停的地方北边 3 格再斜着收进去，不从先到的人身上穿过去
+const pitAngles = [-26, 24, -54, 52, -78, 74, -98, 108, -114]; // 度，0 = 正北，正 = 往东；拉大 G5(+74°) 与 G7(+108°) 间距、微收 G8(-114°) 保左边距
+const outerLane = 9.4; // 大街 x ±12，穿过龙门净空 x∈[-10,12]
+// 坑面高度（城的石半砖顶面以上多少米；井口、表外 = 0），优先直读 B4 粗糙塌陷竖井 pitSurface，确保 9 名卫兵零悬空零穿腿
+const roughDepthGrid = USE_ROUGH_SHAFT ? buildRoughShaftPlan().pitSurface.depthGrid : null;
 const groundHeight = (x: number, y: number) => {
   const center = shaftMouth();
-  const heights = (pitSurfaceTable as unknown as { 高: (number | null)[][]; 半宽: number }).高;
+  const heights = roughDepthGrid ?? (pitSurfaceTable as unknown as { 高: (number | null)[][]; 半宽: number }).高;
   const i = Math.round(x - center[0]) + 11;
   const j = Math.round(y - center[1]) + 11;
   const height = heights[i]?.[j];
@@ -164,14 +173,15 @@ const pointBack = (path: V3[], d: number): V3 => {
 const pitSpot = (i: number) => {
   const center = shaftMouth();
   const angle = pitAngles[i % pitAngles.length] * D2R;
-  const radius = 6.0 + 1.5 * jitter01(i, 12);
+  // 外扩至压斜环带（rimTiltRadiusMax = 7.0）外侧平整街面 r ∈ [8.2, 8.78]，彻底零活埋、零穿压斜块
+  const radius = 8.2 + 0.58 * jitter01(i, 12);
   const stop: V3 = [center[0] + Math.sin(angle) * radius, center[1] + Math.cos(angle) * radius, 0];
   // 到的先后：按绕的角度排（|角| 小的先到）
   const order = [...pitAngles].map(Math.abs).sort((p, q) => p - q).indexOf(Math.abs(pitAngles[i]));
-  const arriveSec = cues.guardsArrive + 0.17 * order + 0.2 * jitter01(i, 13);
+  const arriveSec = cues.guardsArrive + 0.12 * order + 0.14 * jitter01(i, 13);
   // 起点：北边大街上，按到的时刻往后推满这一路（切坑时离井心 45～65 米）
   const pathLen = pitRun(arriveSec - cues.cutToPit).dist;
-  const bend: V3 | null = Math.abs(pitAngles[i]) >= 80 ? [center[0] + Math.sign(stop[0] - center[0]) * outerLane, stop[1] + 3, 0] : null;
+  const bend: V3 | null = Math.abs(pitAngles[i]) >= 74 ? [center[0] + Math.sign(stop[0] - center[0]) * outerLane, stop[1] + 3, 0] : null;
   const lead = bend ?? stop;
   const startX = bend ? bend[0] : center[0] + 0.8 * (stop[0] - center[0]) + 1.5 * jitter(i, 14);
   const rest = pathLen - (bend ? Math.hypot(stop[0] - bend[0], stop[1] - bend[1]) : 0);
@@ -194,7 +204,7 @@ const guardAtPit = (t: number, i: number): GuardPose => {
   const shaftYaw = yawFromTo([x, y, 0], center);
   const stopK = smoothstep01((t - spot.arriveSec + 0.1) / 0.35);
   const yawDelta = ((((shaftYaw - runYaw) % 360) + 540) % 360) - 180;
-  const isNear = spot.r < 6.7; // 离井口近的蹲下探身
+  const isNear = spot.r < 8.48; // 靠内侧的几名卫兵潜行蹲下探身，层次自然且全身零遮挡
   const crouch = isNear ? smoothstep01((t - spot.arriveSec - 0.35) / 0.12) : 0;
   const lookDown = Math.atan2(1.62, Math.max(spot.r - 2, 1)) / D2R + 10;
   return {
@@ -204,8 +214,7 @@ const guardAtPit = (t: number, i: number): GuardPose => {
 };
 export const guardPoseAt = (t: number, i: number): GuardPose => {
   if (t >= cues.cutToPit) return guardAtPit(t, i);
-  if (t >= guardJumps[i].jump.takeoffSec) return guardInPool(t, i);
-  if (t >= guardStartSec(i)) return guardRunning(t, i);
+  if (t >= guardStartSec(i)) return guardWallSprint(t, i);
   return guardStanding(t, i);
 };
 // 发望远镜收起声的时刻（剧情秒）：同 卫兵 里放下望远镜的那一刻

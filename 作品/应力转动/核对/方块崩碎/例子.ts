@@ -26,8 +26,10 @@ const boomStart = keySec.boom - (-895 - -911.5) / boomSpeed; // 波头到中墙�
 export const boom = { from: boomFrom, to: boomTo, start: boomStart, speed: boomSpeed };
 
 export const exampleEvents: readonly BreakEvent[] = [
-  { kind: 'capsule', path: [{ sec: runner.start, p: runner.from }, { sec: runner.end, p: runner.to }], width: 1.8, height: 2.8, seed: 11 },
-  { kind: 'sphere', sec: keySec.mortar, center: mortarCenter, radius: 2.5, seed: 23 },
+  // 碎块停住后只留 1.6 秒（默认 2.5）：4.9 秒的炸坑镜头里没有它的碎块
+  { kind: 'capsule', path: [{ sec: runner.start, p: runner.from }, { sec: runner.end, p: runner.to }], width: 1.8, height: 2.8, seed: 11, linger: 1.6 },
+  // 碎块飞得远、落地还弹：停住后只留 1.2 秒（默认 2.5），5.5 秒后的隧道镜头里没有它的碎块
+  { kind: 'sphere', sec: keySec.mortar, center: mortarCenter, radius: 2.5, seed: 23, linger: 1.2 },
   { kind: 'cone', sec: boom.start, from: boom.from, to: boom.to, r0: 1.5, r1: 3, speed: boom.speed, seed: 37 },
 ];
 

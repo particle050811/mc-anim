@@ -9,14 +9,18 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { LiYing } from '@库/角色/李樱.tsx';
 import type { Mouth } from '@库/角色/口型.ts';
 import { type FigurePose, bladeInHand } from '@库/角色/骨架.tsx';
-import { DrawnKatana, WornSheath } from '@库/物品/拔刀剑.tsx';
+import { DrawnKatana, KATANA_DIMS, Sheath, WornSheath } from '@库/物品/拔刀剑.tsx';
 import { Chest, chestState, lootrTex, type Toggle, type ChestFacing } from '@库/物品/箱子.tsx';
 import { WoolBlocks } from '@库/物品/羊毛.tsx';
 import { GuchengLight } from '../../../地点/古城4x/古城.tsx';
 import { FOG_4X, Gucheng4x, partAt, tilesInView, VIEW_DISTANCE_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { SlamGround, slamHideBlocks } from '../边城砸地/震地.tsx';
 import { AncientCityLightTrial } from '../../../地点/古城4x/光体试看.tsx';
-import { BlockBreaks, cellBrokenAt, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
+import { BlockBreaks, cellBrokenAt, DebrisFaceShade, DebrisScreenCap, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
+import { FxLightPool, type FxLight } from '@库/特效/动态光.tsx';
+import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
+import { SelfLightLayer } from '@engine/light/环境部件.tsx';
+import { overworldMix } from '@engine/light/光照配比.ts';
 import chestTable4x from 'asset:数据/场景/古城4x箱子';
 import { allWool, woolBlockAt, woolOrder, openedBefore, checkChestEvent, type BlockPos, type WoolName, type AncientCitySegment } from '../../../地点/古城4x/布局.ts';
 import { rad } from '@engine/core/数学.ts';
@@ -50,26 +54,62 @@ const chestHideBox = ([x, y, z]: number[]) => [x + 720 + 0.02, 239 - z + 0.02, y
 export const PlacedWool: React.FC<{ blocks: V3[]; popping?: { p: V3; k: number }[] }> = ({ blocks, popping = [] }) => (
   <>
     {blocks.length > 0 && <WoolBlocks blocks={blocks} />}
+    {/* 绕方块中心长：WoolBlocks 只认整格（底面中心 x、y 是 .5、z 是整数），画 (0,0,0) 那一格再挪回半格。原来写 [0, 0, −0.5]，取整落到 (0,0,0)，
+        长的那 0.1 秒整块往东、北、上各偏半格，长满才跳回原位（12-03 起组查的，看片甲 #10 垫羊毛那一下白片闪 2 帧） */}
     {popping.map((b, i) => (
       <group key={i} position={[b.p[0], b.p[1], b.p[2] + 0.5]} scale={Math.max(0.01, b.k)}>
-        <WoolBlocks blocks={[[0, 0, -0.5]]} />
+        <group position={[-0.5, -0.5, -0.5]}>
+          <WoolBlocks blocks={[[0.5, 0.5, 0]]} />
+        </group>
       </group>
     ))}
   </>
 );
 
+const groupTransform = (mat?: THREE.Matrix4) => {
+  if (!mat) return {};
+  const position = new THREE.Vector3();
+  const quaternion = new THREE.Quaternion();
+  mat.decompose(position, quaternion, new THREE.Vector3());
+  return { position, quaternion };
+};
+
 // 李樱：左腰挂刀鞘（刀在鞘里时露刀柄）；bladeOn 时右手握出鞘的刀，刀的方向按 骨架.tsx 的 bladeInHand（身体坐标里的角度）
-// handR：刀没出鞘时右手里拿的别的东西（6-4-1 开头还握着 6-3-6 的重锤）；嘴：说话的口型（src/lib/口型.ts）
-export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; handR?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, handR, mouth: mouth }) => (
+// handR：刀没出鞘时右手里拿的别的东西（6-4-1 开头还握着 6-3-6 的重锤）；handL：左手拿的（背在身后按传送石）；嘴：说话的口型（src/lib/口型.ts）
+// saya：刀连鞘整把握在右手（连鞘横抽）：方向照 blade、bladeSide，鞘口贴着护手、柄还在拳头里；腰上不挂鞘。不给 = 原样
+// sheath / sheathBlade：收刀约束（库/物品/拔刀剑收刀.ts）算出来的鞘相对左腰挂点变换、刀相对鞘变换；收刀那几帧刀由鞘带着画，确保刀尖精准入鞘不穿模
+export const LiYingWithBlade: React.FC<{ pose: FigurePose; bladeOn?: boolean; blade?: number; bladeSide?: number; saya?: boolean; sheath?: THREE.Matrix4; sheathBlade?: THREE.Matrix4; handR?: React.ReactNode; handL?: React.ReactNode; mouth?: Mouth }> = ({ pose, bladeOn = false, blade = 0, bladeSide = 0, saya = false, sheath, sheathBlade, handR, handL, mouth: mouth }) => (
   <LiYing
     pose={pose}
     mouth={mouth}
-    hipL={<WornSheath sheathed={!bladeOn} />}
+    handL={handL}
+    hipL={
+      saya ? undefined : sheath ? (
+        <group {...groupTransform(sheath)}>
+          <Sheath sheathed={!bladeOn} />
+          {bladeOn && sheathBlade && (
+            <group {...groupTransform(sheathBlade)}>
+              <DrawnKatana />
+            </group>
+          )}
+        </group>
+      ) : (
+        <WornSheath sheathed={!bladeOn} />
+      )
+    }
     handR={
-      bladeOn ? (
+      saya ? (
+        <group quaternion={bladeInHand(pose, blade, bladeSide)}>
+          <group position={[0, 0, KATANA_DIMS.tsubaZ]}>
+            <Sheath sheathed />
+          </group>
+        </group>
+      ) : bladeOn && !sheathBlade ? (
         <group quaternion={bladeInHand(pose, blade, bladeSide)}>
           <DrawnKatana />
         </group>
+      ) : bladeOn ? (
+        undefined
       ) : (
         handR
       )
@@ -112,6 +152,9 @@ export const placedWoolThrough = (last: WoolName): WoolName[] => woolOrder.slice
 // 开箱：这一段里开关的那只箱子，号 + 几秒开、几秒关、这一帧几秒（模型/物品/箱子.tsx 的 开关），开度和已开贴图都按它算。
 // hide / hideBlocks：镜头自己要藏的（参考模型坐标的盒子，同 BlockMesh），城里全部箱子的藏匿盒已经自动加在前面。
 // breaks：方块崩碎（库/特效/方块崩碎计划.ts 的 planBreaks 算的计划 + 同一个钟的这一刻）：碎格并进网格的按方块藏（只给碰到的块）、碎掉的箱子不画、画洞壁碎块粒子烟尘。不给就和原来一样。
+// lightLevel：夜视灯的亮度倍数（黑暗效果压暗时 < 1，库/特效/黑暗效果.tsx 的 darknessLighting），方块自发光一起乘；不给就和原来一样。
+// fxLights：特效照亮周围的灯（库/特效/动态光.tsx，爆炸、刀光、音爆各自给的 FxLight 并起来）；给了（哪怕空数组）就固定挂 6 盏，不给不挂（灯数一变受光材质要重编着色器）。
+// particleNearFade：画布里没自己给 nearFade 的粒子离镜头多近就淡掉（库/特效/粒子面片.tsx 的 ParticleNearFade）；不给就和原来一样。
 export const AncientCity4xCanvas: React.FC<{
   cam: Cam;
   width: number;
@@ -125,8 +168,15 @@ export const AncientCity4xCanvas: React.FC<{
   /** 开过的箱子号（给了就不按 段 查老的开箱账本，也不核对 开箱 登没登记：古城借刀那几段自己记账，见 篇/古城寻卷/借刀/戏/全场.ts） */
   openedChests?: readonly number[];
   breaks?: { plan: BreakPlan; sec: number };
+  lightLevel?: number;
+  fxLights?: readonly FxLight[];
+  particleNearFade?: readonly [number, number];
+  /** 方块崩碎的碎块乘原版面明暗（库/特效/方块崩碎.tsx 的 DebrisFaceShade）；不给就和原来一样 */
+  debrisFaceShade?: boolean;
+  /** 碎块在画面上超过画高几成就缩没（库/特效/方块崩碎.tsx 的 DebrisScreenCap）；不给就和原来一样 */
+  debrisScreenCap?: number;
   children?: React.ReactNode;
-}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, children }) => {
+}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, lightLevel, fxLights, particleNearFade, debrisFaceShade, debrisScreenCap, children }) => {
   // 每帧按视锥重挑；块名没变就用同一个数组（Gucheng4x 不重挂网格）
   const inView = tilesInView(viewCamera(cam, width / height)).join();
   const drawParts = useMemo(() => inView.split(','), [inView]);
@@ -144,8 +194,13 @@ export const AncientCity4xCanvas: React.FC<{
       <color attach="background" args={[FOG_4X.color]} />
       <fog attach="fog" args={[FOG_4X.color, FOG_4X.near, FOG_4X.far]} />
       <Rig c={cam} far={VIEW_DISTANCE_4X} />
+      {lightLevel !== undefined && <SelfLightLayer k={overworldMix.selfLight * lightLevel} />}
+      <ParticleNearFade.Provider value={particleNearFade}>
+      <DebrisFaceShade.Provider value={debrisFaceShade ?? false}>
+      <DebrisScreenCap.Provider value={debrisScreenCap ?? 0}>
       <group rotation={[-Math.PI / 2, 0, 0]}>
-        <GuchengLight />
+        <GuchengLight brightness={lightLevel ?? 1} />
+        {fxLights && <FxLightPool lights={fxLights} />}
         <Gucheng4x parts={drawParts} hide={hideBoxes} hideBlocks={hideBlockBoxes} extraHideBlocks={breaks && hideBoxesAt(breaks.plan, breaks.sec)} />
         <AncientCityLightTrial camPos={cam.pos} />
         {slamShown && <SlamGround />}
@@ -168,6 +223,9 @@ export const AncientCity4xCanvas: React.FC<{
         {breaks && <BlockBreaks plan={breaks.plan} sec={breaks.sec} />}
         {children}
       </group>
+      </DebrisScreenCap.Provider>
+      </DebrisFaceShade.Provider>
+      </ParticleNearFade.Provider>
     </ThreeCanvas>
   );
 };

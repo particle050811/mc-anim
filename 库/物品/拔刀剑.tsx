@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Ghost } from '../../engine/model/parts.tsx';
 import { KATANA_BLOOM_LAYER, useKatanaBloom } from './拔刀剑泛光.tsx';
 import { lerp } from '../../engine/core/数学.ts';
+import { BLADE_ARC, PART_Z, bend, bladeCenterY } from './拔刀剑刀身.ts';
 
 type P2 = [number, number];
 
@@ -22,26 +23,8 @@ export const KATANA_SCALE = 18.6 / 250;
 
 // ---------- 尺寸（出鞘坐标系，MC 像素） ----------
 const HILT = { ax: 0.39, by: 0.49 }; // 刀柄半厚（X）、半高（Y，刀背到刃口方向）：柄高 0.98，厚高比沿用枯石太刀三视图
-const PART_Z = {
-  kashira: -3.68, // 柄头末端（和旧模型同一位置）
-  kashiraGold: -3.26, // 柄头铁盖到这里，接着金箍
-  wrap0: -3.02, // 柄卷起止
-  wrap1: 1.75,
-  fuchi: 2.0, // 缘（金色柄口）到这里，接着是护手；握刀的拳头盖到 z = 2，护手不能再往柄这边挪
-  tsuba: 2.6, // 护手靠刀身一面
-  habaki: 3.3, // 鎺（金色刀镡座）末端：参考图透视里露出的鎺长约是鎺高的 0.7 倍
-  tip: 21.2, // 刀尖：护手到刀尖 18.6
-};
+// 各段的 Z（PART_Z）、刀身中心线的弯（BLADE_ARC、bend）在 拔刀剑刀身.ts
 const KISSAKI = 1.0; // 切先长（横手和镐筋的交点到刀尖）
-// 刀身中心线：护手那面中心起、切线沿柄轴线，按半径 r 往刀背弯成一段圆弧。圆弧不截在护手：sweep 要在刀根两边取切线
-const BLADE_ARC = { r: 112 };
-const arc = (z: number) => BLADE_ARC.r - Math.sqrt(BLADE_ARC.r ** 2 - (z - PART_Z.tsuba) ** 2);
-// 刀尖前 2 像素比圆弧再往刀背多翘 0.06（参考图切先一带弯得更急）；鞘只按圆弧，刀尖那点余量在鞘里放得下
-const TIP_LIFT = { z0: 19.1, len: 1.5, dy: 0.06 };
-const bend = (z: number) => {
-  const t = Math.min(1, Math.max(0, (z - TIP_LIFT.z0) / TIP_LIFT.len));
-  return arc(z) + TIP_LIFT.dy * t * t * (3 - 2 * t);
-};
 
 // 鞘（入鞘坐标系）：半厚、半高（鞘尾几乎不收，参考图鞘高从头到尾不变）；截面八角，侧面（±X）上下的斜面 X 向收 chx、Y 向收 chy，
 // 侧面和斜面之间的棱再倒一道宽 ridge 的窄边当高光线（参考图侧视：侧面平面约占鞘高一半多，上斜面底下一道亮棱）
@@ -51,8 +34,8 @@ const sayaBend = (z: number) => BLADE_ARC.r - Math.sqrt(BLADE_ARC.r ** 2 - z * z
 const sayaTilt = (z: number) => -Math.asin(z / BLADE_ARC.r); // 站位 z 处截面绕 X 转多少才垂直于中心线
 // 编排对齐刀和鞘用（6-1-2 收刀）：护手、刀尖、柄头在出鞘坐标系里的 Z，刀和鞘圆弧的半径
 export const KATANA_DIMS = { tsubaZ: PART_Z.tsuba, tipZ: PART_Z.tip, kashiraZ: PART_Z.kashira, arcR: BLADE_ARC.r, sheathLen: SAYA.len, sheathHalfThick: SAYA.sx0, sheathHalfHeight: SAYA.sy0 };
-// 刀身中心线在出鞘坐标 z 处的 Y（护手以内是柄轴线 0）；鞘中心线在鞘本地站位 s 处的 Y
-export const bladeCenterY = (z: number) => (z <= PART_Z.tsuba ? 0 : bend(z));
+// 刀身中心线在出鞘坐标 z 处的 Y（bladeCenterY，护手以内是柄轴线 0）；鞘中心线在鞘本地站位 s 处的 Y
+export { bladeCenterY };
 export const sheathCenterY = sayaBend;
 // 完全入鞘时出鞘坐标 → 入鞘坐标：护手那面中心放到鞘口（刀根和鞘口的切线都沿 +Z）
 export const SHEATHED_BLADE = new THREE.Matrix4().makeTranslation(0, 0, -PART_Z.tsuba);

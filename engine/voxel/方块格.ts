@@ -93,3 +93,32 @@ export const decodeBlockGrid = (data: BlockGridData, table: BlockTable = default
     solidAt: (x, y, z) => paletteSolid[paletteAt(x, y, z)] === 1,
   };
 };
+
+/**
+ * 几格指定方块拼成的方块格，别的格是空气：不在地形里、另画的方块（古城画面另画的羊毛）要单算崩碎时用。照 方块格.py 的格式游程编码，再走 decodeBlockGrid。
+ * 四周多垫一层空气：方块崩碎计划不碎方块格最外一层（邻居在格外、洞壁补不了），不垫的话单格羊毛整个在最外层、一格都碎不了（12-03 查：羊毛凭空没了、没碎块）
+ */
+export const blockGridOf = (entries: readonly { at: readonly [number, number, number]; state: string }[], table: BlockTable = defaultBlockTable): BlockGrid => {
+  if (!entries.length) throw new Error('方块格：至少要一格');
+  const min = [0, 1, 2].map((k) => Math.min(...entries.map((e) => e.at[k]!)) - 1);
+  const [w, h, l] = [0, 1, 2].map((k) => Math.max(...entries.map((e) => e.at[k]!)) - min[k]! + 2) as [number, number, number];
+  const palette = ['minecraft:air', ...new Set(entries.map((e) => e.state))];
+  const cells = new Uint16Array(w * h * l);
+  for (const e of entries) cells[((e.at[1] - min[1]!) * l + (e.at[2] - min[2]!)) * w + (e.at[0] - min[0]!)] = palette.indexOf(e.state);
+  const bytes: number[] = [];
+  const writeVar = (v: number) => {
+    do {
+      const low = v % 128;
+      v = Math.floor(v / 128);
+      bytes.push(v ? low | 0x80 : low);
+    } while (v);
+  };
+  for (let i = 0; i < cells.length; ) {
+    let j = i;
+    while (j < cells.length && cells[j] === cells[i]) j++;
+    writeVar(cells[i]!);
+    writeVar(j - i);
+    i = j;
+  }
+  return decodeBlockGrid({ format: '方块格/1', min, size: [w, h, l], order: 'yzx', palette, runs: btoa(String.fromCharCode(...bytes)) }, table);
+};

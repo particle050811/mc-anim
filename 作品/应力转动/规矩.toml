@@ -207,7 +207,7 @@ id = "等待警惕"
 "provenance" = ["用户 10-19、10-20", "7fcbdeb0", "bbbeb583"]
 "placement" = []
 "exceptions" = []
-"remark" = "落点 7-2 等传送随 12-02 古城重做删了；新版 7-报丧 他按传送石时故意不躲、从容对墙头说话，不是这条说的等"
+"remark" = "落点 7-2 等传送随 12-02 古城重做删了；古城第三版 7-传送脱身 他背着手按住传送石、盯着蓄音爆的监守者（32 刻对 34 刻），没有台词"
 
 [["rule"]]
 id = "待机小动作"
@@ -296,7 +296,7 @@ id = "拔刀剑造型"
 "quotes" = ["重点参考这一张图 并且是这张图的中间那张图…其他的部分都是围绕这张图中间部分去做", "刀柄和刀身不在一条直线上…看上去有点歪"]
 "appliesTo" = "拔刀剑模型（10-19、10-20）"
 "provenance" = ["用户 09-30、10-19、10-20", "91fa5c30", "M/render-style-preference.md"]
-"placement" = ["库/物品/拔刀剑.tsx KATANA_SCALE、BLADE_ARC", "库/物品/拔刀剑泛光.tsx"]
+"placement" = ["库/物品/拔刀剑.tsx KATANA_SCALE", "库/物品/拔刀剑刀身.ts BLADE_ARC", "库/物品/拔刀剑泛光.tsx"]
 "exceptions" = []
 
 [["rule"]]
@@ -555,7 +555,7 @@ id = "配乐"
 "quotes" = ["我什么时候有要求过压低了 你直接叠加不就完了"]
 "appliesTo" = "配乐闪避（10-10）；一首歌是 10-05 定"
 "provenance" = ["用户 10-05、10-10", "5ab0301d", "M/chapter6-sound-mix.md", "M/border-town-fall.md"]
-"placement" = ["engine/audio/混音.ts musicVolume"]
+"placement" = ["engine/audio/混音.ts musicVolume", "pipeline/出片/剪成片.ts cutMusicGain"]
 "exceptions" = []
 
 [["rule"]]
@@ -619,7 +619,7 @@ id = "响度"
 "quotes" = []
 "appliesTo" = "整片合成"
 "provenance" = ["M/chapter6-sound-mix.md"]
-"placement" = ["pipeline/出片/拼成片.ts targetLoudness、truePeakLimit（台词每句 −18 LUFS 是配音时定的，不在本仓库）"]
+"placement" = ["pipeline/合成/成片.ts targetLoudness、truePeakLimit（台词每句 −18 LUFS 是配音时定的，不在本仓库）"]
 "exceptions" = []
 
 # ───────────── 飞行与地形 ─────────────

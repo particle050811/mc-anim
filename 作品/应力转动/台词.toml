@@ -400,142 +400,6 @@ id = "6-黄叛-又出现了"
 "lip" = { "finishedSha" = "3e49dd7324dd" }
 
 [["lines"]]
-id = "6-李樱-不是保护"
-"character" = "李樱"
-"text" = "……不是保护。"
-"spoken" = "不是保护。"
-"tone" = "古城兵营里压着声音翻箱子，掏出一卷古卷看了一眼是「效率」，自言自语，有点失望但不着急：「……不是保护。」很轻、近乎气声，像怕吵醒什么，尾音往下收"
-"voice" = "配音/6-李樱-不是保护"
-"mouthOpen" = 0.0
-"textHash" = "d2590da7a67c"
-"finishedSha" = "0a4f45550258"
-"lip" = { "finishedSha" = "0a4f45550258" }
-
-[["lines"]]
-id = "6-刘心忠-别乱射"
-"character" = "刘心忠"
-"text" = "别乱射！叫满四声，底下那东西就上来了！"
-"tone" = "黄叛刚拉开弓，他一把按住、压着嗓子急喝「别乱射！」，后半句又快又紧：「叫满四声，底下那东西就上来了！」怕惊动地底的东西，声音压低但很急，带点怕"
-"voice" = "配音/6-刘心忠-别乱射"
-"mouthOpen" = 0.0
-"textHash" = "5a32793adbaa"
-"finishedSha" = "3366631e07a1"
-"lip" = { "finishedSha" = "3366631e07a1" }
-
-[["lines"]]
-id = "6-黄叛-上来正好"
-"character" = "黄叛"
-"text" = "上来正好，一起收拾！"
-"tone" = "不服气、冲动，满不在乎地顶回去，拉满弓就要放：「上来正好，一起收拾！」嗓门大、豪横、带点狂，句尾发狠"
-"voice" = "配音/6-黄叛-上来正好"
-"mouthOpen" = 0.0
-"textHash" = "f293eca82966"
-"finishedSha" = "bee4e0e9bcbf"
-"lip" = { "finishedSha" = "bee4e0e9bcbf" }
-
-[["lines"]]
-id = "6-刘心忠-故意的"
-"character" = "刘心忠"
-"text" = "……他是故意的。"
-"spoken" = "他是故意的。"
-"tone" = "第四声尖啸刚响完，他愣住、一下子反应过来，低声、发冷：「……他是故意的。」前面一顿，说得慢，带着后怕"
-"voice" = "配音/6-刘心忠-故意的"
-"mouthOpen" = 0.0
-"textHash" = "154b8027f61e"
-"finishedSha" = "5658372356a6"
-"lip" = { "finishedSha" = "5658372356a6" }
-
-[["lines"]]
-id = "7-黄叛-先拿下他"
-"character" = "黄叛"
-"text" = "先拿下他……"
-"tone" = "监守者刚从地里钻出来还在嗅，他咬着牙拉弓、瞄的是李樱，压低声音、发狠：「先拿下他……」尾音拖着、憋着劲"
-"voice" = "配音/7-黄叛-先拿下他"
-"mouthOpen" = 0.0
-"textHash" = "1cd6f50b9b09"
-"finishedSha" = "8dd5ce68685f"
-"lip" = { "finishedSha" = "8dd5ce68685f" }
-
-[["lines"]]
-id = "7-刘心忠-你射它干什么"
-"character" = "刘心忠"
-"text" = "你射它干什么！"
-"tone" = "箭被李樱弹进监守者脸上，监守者冲着他们吼，他又惊又气、冲黄叛吼：「你射它干什么！」急、快、近乎破音"
-"voice" = "配音/7-刘心忠-你射它干什么"
-"mouthOpen" = 0.0
-"textHash" = "7404fbe02e34"
-"finishedSha" = "86627ce311e0"
-"lip" = { "finishedSha" = "86627ce311e0" }
-
-[["lines"]]
-id = "7-黄叛-我射的是他"
-"character" = "黄叛"
-"text" = "我射的是他！"
-"tone" = "冤枉、急着辩解，嗓门比对方还大：「我射的是他！」委屈又气急败坏"
-"voice" = "配音/7-黄叛-我射的是他"
-"mouthOpen" = 0.0
-"textHash" = "37fb5303752b"
-"finishedSha" = "dbca2c309a6e"
-"lip" = { "finishedSha" = "dbca2c309a6e" }
-
-[["lines"]]
-id = "7-李樱-找到了"
-"character" = "李樱"
-"text" = "保护……找到了。"
-"tone" = "躲在羊毛罩里打开箱子，看清古卷，轻声、松一口气、带点笑意：「保护……」顿一下，「找到了。」满意、轻快"
-"voice" = "配音/7-李樱-找到了"
-"mouthOpen" = 0.0
-"textHash" = "3c9540c8ef3f"
-"finishedSha" = "fb03cfc44fb5"
-"lip" = { "finishedSha" = "fb03cfc44fb5" }
-
-[["lines"]]
-id = "7-李樱-报丧"
-"character" = "李樱"
-"text" = "回去替我报个丧吧。"
-"spoken" = "回去替我报个桑吧。"
-"tone" = "监守者对着李樱蓄音爆，他不躲，举着传送石抬头冲墙头两个人说，从容、带点戏谑的笑：「回去替我报个丧吧。」轻快、不慌，像在开玩笑"
-"voice" = "配音/7-李樱-报丧"
-"mouthOpen" = 0.0
-"textHash" = "18ab28b26278"
-"finishedSha" = "0d6a7b7bf361"
-"lip" = { "finishedSha" = "0d6a7b7bf361" }
-
-[["lines"]]
-id = "7-黄叛-死了"
-"character" = "黄叛"
-"text" = "……死了？"
-"spoken" = "死了？"
-"tone" = "趴在墙沿看着冒烟的沟，愣住、不敢相信，小声：「……死了？」发虚，尾音往上挑"
-"voice" = "配音/7-黄叛-死了"
-"mouthOpen" = 0.0
-"textHash" = "66aef33b446e"
-"finishedSha" = "f3d1f1baf68a"
-"lip" = { "finishedSha" = "f3d1f1baf68a" }
-
-[["lines"]]
-id = "7-刘心忠-渣都不剩"
-"character" = "刘心忠"
-"text" = "正面吃了那一下，渣都不剩。"
-"tone" = "盯着那条沟，低沉、笃定、心有余悸：「正面吃了那一下，」顿一下，「渣都不剩。」压着嗓子"
-"voice" = "配音/7-刘心忠-渣都不剩"
-"mouthOpen" = 0.0
-"textHash" = "de21f3a90068"
-"finishedSha" = "b903c4b116f8"
-"lip" = { "finishedSha" = "b903c4b116f8" }
-
-[["lines"]]
-id = "7-刘心忠-走"
-"character" = "刘心忠"
-"text" = "走！"
-"tone" = "监守者转过头朝墙头嗅过来，他一把拽住黄叛，短促急喝：「走！」压低声音但爆发"
-"voice" = "配音/7-刘心忠-走"
-"mouthOpen" = 0.0
-"textHash" = "acb3b2730d78"
-"finishedSha" = "206ae0536401"
-"lip" = { "finishedSha" = "206ae0536401" }
-
-[["lines"]]
 id = "7-黄叛-受死"
 "未用" = true
 "character" = "黄叛"
@@ -558,4 +422,26 @@ id = "7-李樱-溜了"
 "textHash" = "219160bf23e8"
 "finishedSha" = "cfeb568789c0"
 "lip" = { "finishedSha" = "cfeb568789c0" }
+
+[["lines"]]
+id = "7-黄叛-活不成"
+"character" = "黄叛"
+"text" = "那贼人挨了正面一击，多半活不成！"
+"tone" = "刚从百米竖井逃回边城，气喘吁吁、惊魂未定地回头望了一眼深坑，声音带喘且心有余悸；「那贼人挨了正面一击」语速略急、「多半活不成」既是在说服自己也是惊叹那怪物之恐怖，不拖音"
+"voice" = "配音/7-黄叛-活不成"
+"mouthOpen" = 0.0
+"textHash" = "580fc5b6209b"
+"finishedSha" = "7e294895194a"
+"lip" = { "finishedSha" = "7e294895194a" }
+
+[["lines"]]
+id = "7-刘心忠-速报城主"
+"character" = "刘心忠"
+"text" = "城下竟藏着那种古迹和怪物……立刻写急报，呈送城主！"
+"tone" = "脸色阴沉凝重，强压惊悸、语气沉稳而紧迫：「城下竟藏着那种古迹和怪物……」低沉惊惧略顿半拍；「立刻写急报，呈送城主！」斩钉截铁、果断发令，转身快步离开"
+"voice" = "配音/7-刘心忠-速报城主"
+"mouthOpen" = 0.0
+"textHash" = "389456d86ff8"
+"finishedSha" = "b34e0e1ffe32"
+"lip" = { "finishedSha" = "b34e0e1ffe32" }
 

@@ -343,13 +343,13 @@
       "size": 236909052,
       "manifestSha256": "15165801c97f580b81503a8322d485a4a663e8fe0c39654a7d0bd575de08c761",
       "trimmed": {
-        "version": "73f0145592cd",
+        "version": "85ada688ef5b",
         "from": "0ed159c39d2d",
+        "keepSha256": "2cddd5be47aad6ebd0353dac55a63f7329e68bc1ad8feb57cdcd640be75a390e",
         "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
-        "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-        "manifestSha256": "77865289ae5a19c5d6e9a0d121855a88e8a412e8603329cf0b1180e4a2a9fec8",
         "fileCount": 781,
-        "size": 80528322
+        "size": 80890835,
+        "manifestSha256": "3b0a6cedae5126de83b4b88ebfc90f7550f38385f70e1a15d536eefaf6842f27"
       },
       "activePolicy": "copy",
       "policies": {
@@ -362,13 +362,13 @@
           "size": 335977675,
           "manifestSha256": "34c7d0ffa13b9f7f6e4b3f5b61b6fb5294c54c4ba5ed3a3d12bc84b814ee9cce",
           "trimmed": {
-            "version": "caa8f29fb744",
+            "version": "1de0196713e6",
             "from": "265f6213e21e",
+            "keepSha256": "2cddd5be47aad6ebd0353dac55a63f7329e68bc1ad8feb57cdcd640be75a390e",
             "method": "航线：各处最细请求及其整条祖先链，另铺全域最粗级",
-            "keepSha256": "ba6043a01f58fc24391dac388784f3e7ae75e70fec398df5fcc5448b8e087969",
-            "manifestSha256": "cd79c526cc8a2cc4057664df152507e1281caa0b17981d97f4572f120c681771",
             "fileCount": 781,
-            "size": 121872350
+            "size": 122652005,
+            "manifestSha256": "76eea077106586624885ba9c87d00f0988f15c5ade24f4ae7037656cdf315ff2"
           }
         }
       }

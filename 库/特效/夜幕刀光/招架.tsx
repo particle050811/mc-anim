@@ -1,8 +1,8 @@
 // 夜幕刀光的招架 `NightfallParry`：夜幕 EFNParryingSkill.spawnParryFlashParticle（jar 反汇编）
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../../../engine/model/parts.tsx';
-import { interpPathPos, particleTexture } from '../粒子面片.tsx';
+import { interpPathPos, ParticleNearFade, particleTexture } from '../粒子面片.tsx';
 import { Billboard, nightfallPngs, rng } from './共用.tsx';
 
 // - EFN_PARRY_FLASH_MAIN：位置先按 (r−0.5)×(0.95, 0.55, 0.95) 抖一下，再放一张 efn_parry_flash_main_render1～6 的白色全亮半透明闪光，
@@ -58,26 +58,41 @@ const sparkVert = /* glsl */ `
 attribute vec3 aColor;
 attribute float aHalf;
 uniform float uViewH;
+uniform vec2 uNearFade;
 varying vec3 vColor;
+varying float vNear;
 void main() {
   vColor = aColor;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   // 方片边长 2×半边长（世界尺寸）换成像素
   gl_PointSize = max(1.0, 2.0 * aHalf * projectionMatrix[1][1] * uViewH * 0.5 / -mv.z);
+  // 离镜头近就淡掉（同 粒子面片.tsx 的 nearFade：距离减半边长，起～止之间渐显；止 ≤ 0 不淡）
+  vNear = uNearFade.y > 0.0 ? smoothstep(uNearFade.x, uNearFade.y, length(mv.xyz) - aHalf) : 1.0;
   #include <logdepthbuf_vertex>
 }`;
 const sparkFrag = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_fragment>
 varying vec3 vColor;
+varying float vNear;
 void main() {
   #include <logdepthbuf_fragment>
-  gl_FragColor = vec4(vColor, 1.0);
+  gl_FragColor = vec4(vColor, vNear);
 }`;
 
-// 秒：招架后的剧情秒；位置：招架中心（场景坐标）；exact：闪光不抖
-export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; exact?: boolean }> = ({ center: center, sec: sec, seed: seed = 1, exact = false }) => {
+// 秒：招架后的剧情秒；位置：招架中心（场景坐标）；exact：闪光不抖；scale：闪光大小倍数（默认 1 = 原版半边长 1.85，贴脸的近景里会整张盖住脸）。
+// ageFade：火星按年龄淡到 0。原版不淡、只是越老越红；机位贴着打斗时，几下招架散开四五格的老火星是满画面一颗颗红方块（12-03 看片乙 #19：6-迫击炮 一刀三箭磕完以后）。
+// 画布给了 ParticleNearFade（古城借刀）火星就照它淡掉贴着镜头的：老了的火星发红，换镜后飘到镜头跟前会放大成满屏纯红方片（12-03 看片甲）
+export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; exact?: boolean; scale?: number; ageFade?: boolean }> = ({
+  center: center,
+  sec: sec,
+  seed: seed = 1,
+  exact = false,
+  scale = 1,
+  ageFade = false,
+}) => {
+  const nearFade = useContext(ParticleNearFade);
   const data = useMemo(() => parryData(center, seed, exact), [center, seed, exact]);
   const flashMat = useMemo(() => {
     // 游戏的半透明粒子着色器 alpha < 0.1 丢掉、写深度
@@ -96,7 +111,7 @@ export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; 
     geometry.setAttribute('aColor', new THREE.Float32BufferAttribute(new Float32Array(90 * 3), 3));
     geometry.setAttribute('aHalf', new THREE.Float32BufferAttribute(new Float32Array(90), 1));
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uViewH: { value: 720 } },
+      uniforms: { uViewH: { value: 720 }, uNearFade: { value: new THREE.Vector2(0, 0) } },
       vertexShader: sparkVert,
       fragmentShader: sparkFrag,
       transparent: true,
@@ -142,16 +157,18 @@ export const NightfallParry: React.FC<{ center: V3; sec: number; seed?: number; 
     if (tick >= spark.lifespan + 1) continue;
     const sparkPos = interpPathPos(spark.path, tick);
     const k = Math.min(1, Math.max(0, Math.floor(tick) / spark.lifespan));
+    const fade = ageFade ? 1 - k : 1;
     pos.setXYZ(drawCount, ...sparkPos);
-    col.setXYZ(drawCount, 1, age === 0 ? spark.g0 : 0.7 * (1 - k * 0.9), age === 0 ? spark.b0 : 0.2 * (1 - k * 0.7));
+    col.setXYZ(drawCount, fade, (age === 0 ? spark.g0 : 0.7 * (1 - k * 0.9)) * fade, (age === 0 ? spark.b0 : 0.2 * (1 - k * 0.7)) * fade);
     half.setX(drawCount, spark.base * (1 + k * 0.8));
     drawCount++;
   }
   for (const attr of [pos, col, half]) attr.needsUpdate = true;
   sparkPoints.geometry.setDrawRange(0, drawCount);
+  ((sparkPoints.material as THREE.ShaderMaterial).uniforms.uNearFade!.value as THREE.Vector2).set(nearFade?.[0] ?? 0, nearFade?.[1] ?? 0);
   return (
     <>
-      {showFlash && <Billboard at={data.flashPos} quad={quad} mat={flashMat} half={parryHalfSize} roll={data.roll} renderOrder={22} />}
+      {showFlash && <Billboard at={data.flashPos} quad={quad} mat={flashMat} half={parryHalfSize * scale} roll={data.roll} renderOrder={22} />}
       {drawCount > 0 && <primitive object={sparkPoints} />}
     </>
   );

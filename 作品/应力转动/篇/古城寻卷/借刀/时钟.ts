@@ -1,4 +1,4 @@
-// 古城借刀（古城打斗段重做，用户 12-01 整段交给 Agent）的故事时钟：两场 14 段排在一条「故事秒」上，0 = 6-古城无声 第一帧。纯模块。
+// 古城借刀（古城打斗段重做，用户 12-01 整段交给 Agent；12-02 第三版，分镜见 剧本.md）的故事时钟：两场 14 段排在一条「故事秒」上，0 = 6-古城无声 第一帧。纯模块。
 // 每段的长度和开头在这里定，段里的戏（戏/<段>.ts）都按段内秒写；场时间线的秒 = 故事秒 − 场起点（场表.ts 换算）。
 // 段长都对齐到 1/60 秒（段框架要求窗口起止落在输出帧上）。长度是 Agent 按戏定的（记忆 segment-length-decoupled：段长按戏定）。
 
@@ -7,20 +7,22 @@ export type SceneKey = (typeof scenes)[keyof typeof scenes];
 
 /** 段键、所属场、段长（秒）。顺序就是成片顺序（清单.ts 照这个排） */
 export const segmentPlan = [
-  { key: '6-古城无声', scene: scenes.first, sec: 8.5 },
-  { key: '6-追兵落城', scene: scenes.first, sec: 10.9 },
-  { key: '6-风矢借道', scene: scenes.first, sec: 9 },
-  { key: '6-破墙追击', scene: scenes.first, sec: 8.5 },
-  { key: '6-拆恼鬼', scene: scenes.first, sec: 7 },
-  { key: '6-迫击炮', scene: scenes.first, sec: 8 },
-  { key: '6-第四声', scene: scenes.first, sec: 7 },
-  { key: '7-监守者钻出', scene: scenes.second, sec: 8 },
-  { key: '7-借刀', scene: scenes.second, sec: 8 },
-  { key: '7-碎盾', scene: scenes.second, sec: 7.5 },
-  { key: '7-羊毛罩', scene: scenes.second, sec: 7 },
-  { key: '7-一锤', scene: scenes.second, sec: 7 },
-  { key: '7-报丧', scene: scenes.second, sec: 7.5 },
-  { key: '7-撤', scene: scenes.second, sec: 8 },
+  { key: '6-古城无声', scene: scenes.first, sec: 2.95 },
+  { key: '6-追兵落城', scene: scenes.first, sec: 5.35 },
+  { key: '6-风矢借道', scene: scenes.first, sec: 8 },
+  { key: '6-破墙追击', scene: scenes.first, sec: 5.65 }, // 原来 7 秒：黄叛跃高台、跃豁口、撞拱门提速（用户 12-05 定）
+  { key: '6-拆恼鬼', scene: scenes.first, sec: 8.7 }, // 用户 12-05：咬上去那一秒纯跑步乏味，快放压掉 0.3 秒
+  { key: '6-迫击炮', scene: scenes.first, sec: 9 },
+  // 6-第四声、7-监守者钻出 用户 12-05 第 3 条压短：叫完到破土原来 5 秒多，现在 2 秒
+  { key: '6-第四声', scene: scenes.first, sec: 4 },
+  { key: '7-监守者钻出', scene: scenes.second, sec: 2.8 },
+  // 用户 12-05 第 4 条：中箭以后的仰吼前摇压短
+  { key: '7-借刀', scene: scenes.second, sec: 3.75 },
+  { key: '7-碎盾', scene: scenes.second, sec: 9.3 }, // 碎盾那一顿 16 帧压到 4 帧，段跟着短 12 帧（动作秒段尾不变，接 7-趁乱取卷 不动）
+  { key: '7-趁乱取卷', scene: scenes.second, sec: 3.2 },
+  { key: '7-交手', scene: scenes.second, sec: 8.8 },
+  { key: '7-传送脱身', scene: scenes.second, sec: 256 / 60 },
+  { key: '7-撤', scene: scenes.second, sec: 6.2 },
 ] as const satisfies readonly { key: string; scene: SceneKey; sec: number }[];
 export type SegKey = (typeof segmentPlan)[number]['key'];
 

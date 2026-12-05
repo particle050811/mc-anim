@@ -4,9 +4,10 @@
 // - 黄叛：玩家体型（宽手臂，1.875 格），贴图 追兵.贴图/黄叛.png 是 64×64 皮肤，按 设定/角色/黄叛/黄叛三视图.png 取色；背箭袋（黄叛箭袋.png，插三支 模型/物品/箭.tsx），左手握 模型/物品/弓.tsx。
 // - 刘心忠：村民体型（头 8×10×8、长鼻子，身高约 1.95 格）。头和鼻子照抄原版村民贴图，兜帽长袍等按 设定/角色/刘心忠/刘心忠三视图.png 取色；法杖用铁魔法的匠师之杖（模型/物品/匠师之杖.tsx，用户 10-12 定）。
 // 坐标和李樱一样：原点在脚底，面朝 +Y，右手在 +X。插槽里 1 = 1 像素。
-import React from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { V3 } from '@engine/model/parts.tsx';
+import { rad } from '@engine/core/数学.ts';
+import { Ghost, type V3 } from '@engine/model/parts.tsx';
 import { TexBox } from '@engine/model/贴图方盒.tsx';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { Arrow } from '@库/物品/箭.tsx';
@@ -17,6 +18,7 @@ import huangPanPng from 'asset:贴图/角色/追兵/黄叛';
 import quiverPng from 'asset:贴图/角色/追兵/黄叛箭袋';
 import liuXinzhongPng from 'asset:贴图/角色/追兵/刘心忠';
 import { liuHeight, liuHoldStaff, liuStaffLean } from './追兵姿势.ts';
+import { elbowBend, figureJoints, kneeBend, SkinBendLimb, type SkinBox } from '@库/角色/皮肤弯肢.tsx';
 
 export { drawBowPose, liuStaffLean, liuHoldStaff, liuHeight, walkPose, ridePose } from './追兵姿势.ts';
 
@@ -59,52 +61,127 @@ const Quiver: React.FC = () => (
   </group>
 );
 
-// 弓：用哪张弓的贴图（拉弓的三档自带搭着的箭，见 弓.tsx 的 弓态）
-export const HuangPan: React.FC<{ pose: FigurePose; bow?: BowTexture }> = ({ pose, bow: bowTex = '弓' }) => (
-  <Figure
-    pose={pose}
-    height={1.875}
-    head={
-      <>
-        {hp('head', [8, 8, 8], [0, 0, 4])}
-        {hp('hat', [8, 8, 8], [0, 0, 4], 0.5)}
-      </>
-    }
-    torso={
-      <>
-        {hp('body', [8, 12, 4], [0, 0, 18])}
-        {hp('jacket', [8, 12, 4], [0, 0, 18], 0.25)}
-        <Quiver />
-      </>
-    }
-    armR={
-      <>
-        {hp('armR', [4, 12, 4], [0, 0, -4])}
-        {hp('sleeveR', [4, 12, 4], [0, 0, -4], 0.25)}
-      </>
-    }
-    armL={
-      <>
-        {hp('armL', [4, 12, 4], [0, 0, -4])}
-        {hp('sleeveL', [4, 12, 4], [0, 0, -4], 0.25)}
-      </>
-    }
-    legR={
-      <>
-        {hp('legR', [4, 12, 4], [0, 0, -6])}
-        {hp('pantsR', [4, 12, 4], [0, 0, -6], 0.25)}
-      </>
-    }
-    legL={
-      <>
-        {hp('legL', [4, 12, 4], [0, 0, -6])}
-        {hp('pantsL', [4, 12, 4], [0, 0, -6], 0.25)}
-      </>
-    }
-    // 左手握弓：照原版第三人称左手拿物品（ItemInHandLayer + bow.json 的 thirdperson_lefthand），弓身怎么摆全由手臂姿势定
-    handL={<HeldBow texture={bowTex} />}
-  />
+// ---------- 脖子：头仰俯时头底和身子顶之间张开楔形缝，低机位、侧面透得到背景（用户 12-05 看李樱报的同一种缝，追兵骨架一样） ----------
+// 做法同 库/角色/李樱.tsx 的 Neck（两份是同一个算法，下回动 李樱.tsx 时合到一处）：底面四角跟着身子（躯干插槽，插进身子顶 0.25），顶面四角跟着头（插进头底 1.5），
+// 头一仰一转脖子跟着斜拉。只在 headPitch 不为 0 时画（不仰俯时头底贴着身子顶，没有缝）；残影不画（半透明不写深度，藏在头和身子里的脖子会透出来）。
+type NeckSpec = { halfWidth: number; front: number; back: number; color: string };
+const NECK_INTO_TORSO = 0.25;
+const NECK_INTO_HEAD = 1.5;
+const neckGeometry = (spec: NeckSpec, headPitch: number, headYaw: number) => {
+  // 头的转法同 骨架.tsx 头那组：颈点 (0, 0, 24)，rotation [headPitch, 0, headYaw, 'ZXY']
+  const head = new THREE.Matrix4().makeTranslation(0, 0, 24).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(headPitch), 0, rad(headYaw), 'ZXY')));
+  const ring = [
+    [-spec.halfWidth, -spec.back],
+    [spec.halfWidth, -spec.back],
+    [spec.halfWidth, spec.front],
+    [-spec.halfWidth, spec.front],
+  ] as const;
+  const bottom = ring.map(([x, y]) => new THREE.Vector3(x, y, 24 - NECK_INTO_TORSO));
+  const top = ring.map(([x, y]) => new THREE.Vector3(x, y, NECK_INTO_HEAD).applyMatrix4(head));
+  const positions: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    for (const v of [bottom[i]!, bottom[j]!, top[j]!, bottom[i]!, top[j]!, top[i]!]) positions.push(v.x, v.y, v.z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+  geo.computeVertexNormals();
+  return geo;
+};
+const SkinNeck: React.FC<{ spec: NeckSpec; pose: FigurePose }> = ({ spec, pose }) => {
+  const ghost = useContext(Ghost);
+  const geo = useMemo(() => neckGeometry(spec, pose.headPitch, pose.headYaw), [spec, pose.headPitch, pose.headYaw]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  if (ghost || !pose.headPitch) return null;
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial color={spec.color} roughness={0.9} />
+    </mesh>
+  );
+};
+// 黄叛：身子 8×4、头 8×8，截面同李樱（宽 5、前后 3.3）；颜色取贴图头正面最下一行（深色头盔下沿）
+const HP_NECK: NeckSpec = { halfWidth: 2.5, front: 1.6, back: 1.7, color: '#272422' };
+// 刘心忠：长袍身子 8×6、村民头 8 宽 8 深，脖子前后放到 ±2.6（只转头 ±45° 时还在身子、头里面）；颜色取村民脸最下一行
+const LX_NECK: NeckSpec = { halfWidth: 2.5, front: 2.6, back: 2.6, color: '#AA745A' };
+
+// 头、身子（两种四肢共用）
+const hpHead = () => (
+  <>
+    {hp('head', [8, 8, 8], [0, 0, 4])}
+    {hp('hat', [8, 8, 8], [0, 0, 4], 0.5)}
+  </>
 );
+const hpTorso = (pose: FigurePose) => (
+  <>
+    {hp('body', [8, 12, 4], [0, 0, 18])}
+    {hp('jacket', [8, 12, 4], [0, 0, 18], 0.25)}
+    <Quiver />
+    <SkinNeck spec={HP_NECK} pose={pose} />
+  </>
+);
+
+// 弓：用哪张弓的贴图（拉弓的三档自带搭着的箭，见 弓.tsx 的 弓态）
+// jointed：四肢在肘、膝处连续地弯（库/角色/皮肤弯肢.tsx），疾跑、出招用（用户 12-02 嫌跑得像竞走）；不给 = 整根方盒，肘、膝的角只挪手里的弓（以前各段看过的样子）
+export const HuangPan: React.FC<{ pose: FigurePose; bow?: BowTexture; jointed?: boolean }> = ({ pose, bow: bowTex = '弓', jointed }) =>
+  jointed ? (
+    <HuangPanJointed pose={pose} bow={bowTex} />
+  ) : (
+    <Figure
+      pose={pose}
+      height={1.875}
+      head={hpHead()}
+      torso={hpTorso(pose)}
+      armR={
+        <>
+          {hp('armR', [4, 12, 4], [0, 0, -4])}
+          {hp('sleeveR', [4, 12, 4], [0, 0, -4], 0.25)}
+        </>
+      }
+      armL={
+        <>
+          {hp('armL', [4, 12, 4], [0, 0, -4])}
+          {hp('sleeveL', [4, 12, 4], [0, 0, -4], 0.25)}
+        </>
+      }
+      legR={
+        <>
+          {hp('legR', [4, 12, 4], [0, 0, -6])}
+          {hp('pantsR', [4, 12, 4], [0, 0, -6], 0.25)}
+        </>
+      }
+      legL={
+        <>
+          {hp('legL', [4, 12, 4], [0, 0, -6])}
+          {hp('pantsL', [4, 12, 4], [0, 0, -6], 0.25)}
+        </>
+      }
+      // 左手握弓：照原版第三人称左手拿物品（ItemInHandLayer + bow.json 的 thirdperson_lefthand），弓身怎么摆全由手臂姿势定
+      handL={<HeldBow texture={bowTex} />}
+    />
+  );
+
+// 会弯的四肢：本体 + 外层两个方盒（同上面整根的那几个），肘、膝的角取 pose
+const hpLimb = (inner: keyof typeof HP_UV, outer: keyof typeof HP_UV, center: V3): SkinBox[] => [
+  { px: [4, 12, 4], uv: HP_UV[inner], p: center },
+  { px: [4, 12, 4], uv: HP_UV[outer], p: center, grow: 0.25 },
+];
+const HP_LIMBS = { armR: hpLimb('armR', 'sleeveR', [0, 0, -4]), armL: hpLimb('armL', 'sleeveL', [0, 0, -4]), legR: hpLimb('legR', 'pantsR', [0, 0, -6]), legL: hpLimb('legL', 'pantsL', [0, 0, -6]) };
+const HuangPanJointed: React.FC<{ pose: FigurePose; bow: BowTexture }> = ({ pose, bow }) => {
+  const hurt = React.useContext(HurtContext);
+  return (
+    <Figure
+      pose={pose}
+      height={1.875}
+      head={hpHead()}
+      torso={hpTorso(pose)}
+      armR={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.armR} joint={figureJoints.elbow} angle={elbowBend(pose.elbowR ?? 0)} hurt={hurt} />}
+      armL={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.armL} joint={figureJoints.elbow} angle={elbowBend(pose.elbowL ?? 0)} hurt={hurt} />}
+      legR={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.legR} joint={figureJoints.knee} angle={kneeBend(pose.kneeR ?? 0)} hurt={hurt} />}
+      legL={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.legL} joint={figureJoints.knee} angle={kneeBend(pose.kneeL ?? 0)} hurt={hurt} />}
+      handL={<HeldBow texture={bow} />}
+    />
+  );
+};
 
 // ---------- 刘心忠 ----------
 // 贴图布局（128×64），和 工具/游戏取材/追兵皮肤.py 的 LX_UV 一致。头、鼻子在原版 VillagerModel 的位置（0,0、24,0）
@@ -145,18 +222,36 @@ export const liuStaffQuat = (pose: FigurePose, staffSide = 0): THREE.Quaternion 
   }
   return staffQuatAt(hi);
 };
+// 疾跑时单手拎杖（staffCarry 'trail'）：右臂照编排摆（不过 `liuHoldStaff`，摆幅由编排压），杖横着拎在身侧、杖头朝前偏上（世界里离竖直 TRAIL_LEAN），
+//   跟着手前后走。端着杖跑（杖立在胸前、右臂往前抬平）读成「杖横在胸前不动」（6-追进竖井，第三版三看甲 严重 1）
+const TRAIL_LEAN = 72;
+export const liuTrailStaffQuat = (pose: FigurePose): THREE.Quaternion => bladeInHand(pose, -(TRAIL_LEAN + pose.pitch), 0, 'R');
 // 左手：左手插槽里拿的东西（6-3-10 的铁链，模型/物品/铁链.tsx 的 `HeldChain`），不给就空着。
 // pose 是编排给的原姿势，右臂先过 `liuHoldStaff`；右手给了别的东西（7-4-3 写报告时拿羽毛笔、成书）就不拿杖，右臂照编排原样。受伤：true = 原版受伤变红
-type LiuXinzhongProps = { pose: FigurePose; leftHand?: React.ReactNode; rightHand?: React.ReactNode; staffSide?: number; hurt?: boolean };
+// jointed：四肢在肘、膝处连续地弯（库/角色/皮肤弯肢.tsx），疾跑、出招用；这时拿杖的手也照编排弯肘（`liuHoldStaff` 不弯肘是因为整根方盒弯肘握点会跑到胳膊外）
+type LiuXinzhongProps = { pose: FigurePose; leftHand?: React.ReactNode; rightHand?: React.ReactNode; staffSide?: number; staffCarry?: 'trail'; hurt?: boolean; jointed?: boolean };
+const holdStaff = (p: LiuXinzhongProps) => (p.rightHand || p.staffCarry === 'trail' ? p.pose : p.jointed ? { ...liuHoldStaff(p.pose), elbowR: p.pose.elbowR } : liuHoldStaff(p.pose));
 export const LiuXinzhong: React.FC<LiuXinzhongProps> = (p) =>
   p.hurt ? (
     <HurtContext.Provider value>
-      <LiuXinzhongBody {...p} pose={p.rightHand ? p.pose : liuHoldStaff(p.pose)} />
+      <LiuXinzhongBody {...p} pose={holdStaff(p)} />
     </HurtContext.Provider>
   ) : (
-    <LiuXinzhongBody {...p} pose={p.rightHand ? p.pose : liuHoldStaff(p.pose)} />
+    <LiuXinzhongBody {...p} pose={holdStaff(p)} />
   );
-const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand: rightHand, staffSide }) => (
+const LX_LIMBS: Record<'armR' | 'armL' | 'legR' | 'legL', SkinBox[]> = {
+  armR: [{ px: [4, 12, 4], uv: LX_UV.armR, p: [0, 0, -4] }, { px: [4, 12, 4], uv: LX_UV.sleeveR, p: [0, 0, -4], grow: 0.3 }],
+  armL: [{ px: [4, 12, 4], uv: LX_UV.armL, p: [0, 0, -4] }, { px: [4, 12, 4], uv: LX_UV.sleeveL, p: [0, 0, -4], grow: 0.3 }],
+  legR: [{ px: [4, 12, 4], uv: LX_UV.legR, p: [0, 0, -6] }],
+  legL: [{ px: [4, 12, 4], uv: LX_UV.legL, p: [0, 0, -6] }],
+};
+const LiuBentLimb: React.FC<{ limb: keyof typeof LX_LIMBS; pose: FigurePose }> = ({ limb, pose }) => {
+  const hurt = React.useContext(HurtContext);
+  const isArm = limb === 'armR' || limb === 'armL';
+  const deg = { armR: pose.elbowR, armL: pose.elbowL, legR: pose.kneeR, legL: pose.kneeL }[limb] ?? 0;
+  return <SkinBendLimb tex={LX_TEX} boxes={LX_LIMBS[limb]} joint={isArm ? figureJoints.elbow : figureJoints.knee} angle={isArm ? elbowBend(deg) : kneeBend(deg)} hurt={hurt} />;
+};
+const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand: rightHand, staffSide, staffCarry, jointed }) => (
   <Figure
     pose={pose}
     height={liuHeight}
@@ -174,25 +269,34 @@ const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand
         {lx('body', [8, 12, 6], [0, 0, 18])}
         {lx('belt', [8, 1, 6], [0, 0, 12.5], 0.3)}
         {lx('skirt', [8, 8, 6], [0, 0, 8], 0.25)}
+        <SkinNeck spec={LX_NECK} pose={pose} />
       </>
     }
     armR={
-      <>
-        {lx('armR', [4, 12, 4], [0, 0, -4])}
-        {lx('sleeveR', [4, 12, 4], [0, 0, -4], 0.3)}
-      </>
+      jointed ? (
+        <LiuBentLimb limb="armR" pose={pose} />
+      ) : (
+        <>
+          {lx('armR', [4, 12, 4], [0, 0, -4])}
+          {lx('sleeveR', [4, 12, 4], [0, 0, -4], 0.3)}
+        </>
+      )
     }
     armL={
-      <>
-        {lx('armL', [4, 12, 4], [0, 0, -4])}
-        {lx('sleeveL', [4, 12, 4], [0, 0, -4], 0.3)}
-      </>
+      jointed ? (
+        <LiuBentLimb limb="armL" pose={pose} />
+      ) : (
+        <>
+          {lx('armL', [4, 12, 4], [0, 0, -4])}
+          {lx('sleeveL', [4, 12, 4], [0, 0, -4], 0.3)}
+        </>
+      )
     }
-    legR={lx('legR', [4, 12, 4], [0, 0, -6])}
-    legL={lx('legL', [4, 12, 4], [0, 0, -6])}
+    legR={jointed ? <LiuBentLimb limb="legR" pose={pose} /> : lx('legR', [4, 12, 4], [0, 0, -6])}
+    legL={jointed ? <LiuBentLimb limb="legL" pose={pose} /> : lx('legL', [4, 12, 4], [0, 0, -6])}
     handR={
       rightHand ?? (
-        <group quaternion={liuStaffQuat(pose, staffSide)}>
+        <group quaternion={staffCarry === 'trail' ? liuTrailStaffQuat(pose) : liuStaffQuat(pose, staffSide)}>
           <ArtificerCane />
         </group>
       )

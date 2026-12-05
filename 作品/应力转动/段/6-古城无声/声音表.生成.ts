@@ -4,12 +4,6 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "配音/6-李樱-不是保护": {
-      "duration": 0.92,
-      "peakDb": -5.3,
-      "loudness": -18,
-      "sha": "0a4f45550258"
-    },
     "音效/ambient.cave.2": {
       "duration": 6.97585,
       "peakDb": -8.6,
@@ -28,11 +22,29 @@ const soundTable: SoundTable = {
       "loudness": -14.1,
       "sha": "6b9b0c3672b4"
     },
-    "音效/block.deepslate_bricks.break.1": {
-      "duration": 0.654771,
-      "peakDb": -3.1,
-      "loudness": -26.3,
-      "sha": "d781ffe75aff"
+    "音效/block.deepslate_bricks.break.6": {
+      "duration": 0.552125,
+      "peakDb": -3.2,
+      "loudness": -30.3,
+      "sha": "54fbeabc94cf"
+    },
+    "音效/block.lava.ambient": {
+      "duration": 8.181837,
+      "peakDb": -3.7,
+      "loudness": -28.1,
+      "sha": "bd2024d6210d"
+    },
+    "音效/block.lava.pop": {
+      "duration": 0.131497,
+      "peakDb": -5,
+      "loudness": -70,
+      "sha": "36ea4ed27e7c"
+    },
+    "音效/block.water.ambient": {
+      "duration": 2.578435,
+      "peakDb": -23.7,
+      "loudness": -43,
+      "sha": "80903e62e308"
     },
     "音效/block.wool.place.2": {
       "duration": 0.203469,
@@ -40,37 +52,25 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "139fc234e51f"
     },
-    "音效/efn.whoosh_heavy_3": {
-      "duration": 0.8,
-      "peakDb": -7.9,
-      "loudness": -26,
-      "sha": "c280a0b86fdb"
-    },
-    "音效/entity.generic.big_fall": {
-      "duration": 0.25,
-      "peakDb": -0.2,
+    "音效/block.wool.place.3": {
+      "duration": 0.203469,
+      "peakDb": -12.8,
       "loudness": -70,
-      "sha": "abd98f860210"
+      "sha": "ac49293ab32a"
     },
-    "音效/epicfight.skill.rocket_jump": {
-      "duration": 2.706644,
-      "peakDb": -3.7,
-      "loudness": -18.8,
-      "sha": "37714094bed5"
+    "音效/cataclysm.monstrosityland": {
+      "duration": 3.3161,
+      "peakDb": 0.5,
+      "loudness": -12.6,
+      "sha": "ebd5a257ed23"
     },
-    "音效/item.elytra.flying": {
-      "duration": 10.220333,
-      "peakDb": -12.3,
-      "loudness": -24.9,
-      "sha": "0f51f0fd6647"
+    "音效/epicfight.sfx.slam_light": {
+      "duration": 2.238617,
+      "peakDb": 1.9,
+      "loudness": -18.3,
+      "sha": "01ac7273dbd1"
     }
   },
-  "lines": {
-    "6-李樱-不是保护": {
-      "voice": "配音/6-李樱-不是保护",
-      "mouthOpen": 0,
-      "duration": 0.92
-    }
-  }
+  "lines": {}
 };
 export default soundTable;

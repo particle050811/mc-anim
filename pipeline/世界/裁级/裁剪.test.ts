@@ -87,6 +87,22 @@ describe('裁级', () => {
     expect((await compareTrimmed(full, out)).problems.some((p) => p.includes('字节和完整包不一样'))).toBe(true);
   });
 
+  it('要裁的几套：普通包一套、按 L3 以上整包留；世界底包每套模拟起级各一套、只铺最粗级，裁过的记在各自那套上', async () => {
+    const { trimTargets, trimHolder } = await import('./裁剪.ts');
+    const plain = { ...record.record, trimmed: { version: 'old', from: 'abc123abc123', keepSha256: '', method: '', fileCount: 0, size: 0, manifestSha256: '' } };
+    expect(trimTargets(plain)).toEqual([{ record: record.record, route: false }]);
+    expect(trimHolder(plain)).toBe(plain);
+    const copy = { ...record.record, version: 'c0c0c0c0c0c0', trimmed: plain.trimmed };
+    const world = { ...record.record, version: '0u0u0u0u0u0u', activePolicy: 'copy', policies: { copy }, trimmed: plain.trimmed };
+    const targets = trimTargets(world);
+    expect(targets.map((x) => [x.policy, x.record.version, x.route])).toEqual([['outside', '0u0u0u0u0u0u', true], ['copy', 'c0c0c0c0c0c0', true]]);
+    // 写进裁过的包里的完整包登记不带 trimmed、activePolicy、policies（同 bake-far）
+    for (const x of targets) expect(Object.keys(x.record).sort()).toEqual(Object.keys(record.record).sort());
+    expect(trimHolder(world, 'outside')).toBe(world);
+    expect(trimHolder(world, 'copy')).toBe(copy);
+    expect(trimHolder(world, '3')).toBeUndefined();
+  });
+
   it('裁过的包不能再当完整包裁', async () => {
     const full = makeFull();
     const out = tmp();
