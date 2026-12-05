@@ -3,13 +3,17 @@
 // 改模型：改 Blender 脚本 → 重跑导出、按 assets/kits/李樱.toml「生成链」重新入库，这个文件不用动。
 // 三个黄铜齿轮（左胸、左肩、左腿外侧）和左臂铜管不是体素：json 的 extras 里是参数，这里建成平滑几何（梯形齿齿轮、沿曲线圆管），用方块堆圆只会有锯齿。
 // 没有背包：背面只有背带和胸带交叉。扳手和枯石太刀不在这里：手上、腰上的东西由 handR / handL / hipL 传入。尺寸单位见 骨架.tsx。
-// 核对：作品的核对段 核对-角色包（新旧逐像素比）；量比例的是 核对-李樱对照（配套的 李樱对照.py 还在旧项目退役包里）。
-import React, { useContext, useMemo } from 'react';
+// 核对：作品的核对段 核对-角色包（新旧逐像素比）；量比例的是 核对-李樱对照（配套的 李樱对照.py 还在旧项目退役包里）；肘、脖子看 核对-李樱关节。
+// 肘弯了以后上臂、前臂合成一根连续地弯（BentArm），头仰俯时头和身子之间补一截脖子（Neck），都是用户 12-05 定的；角是 0 时照原来画，几何一点不变。
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { rad } from '../../engine/core/数学.ts';
 import { Ghost } from '../../engine/model/parts.tsx';
 import type { Mouth as MouthState } from './口型.ts';
 import { Figure, type FigurePose } from './骨架.tsx';
 import { type MouthSpec, TalkingMouth } from './嘴.tsx';
+import { bend, bendVertex, type Triangle, type Vertex } from './弯折.ts';
+import { elbowBend, figureJoints } from './皮肤弯肢.tsx';
 import raw from 'asset:体素/李樱';
 
 // 配色：Blender 脚本调色板 P 里各部位的基色（取自参考图正对镜头的面），给镜头里的特效、碎屑取色用
@@ -75,6 +79,8 @@ const liftForNeutral = (rgb: [number, number, number]): [number, number, number]
   return [rgb[0] + lift, rgb[1] + lift, rgb[2] + lift];
 };
 
+const faceColor = (fc: Uint8Array, face: number) => liftForNeutral([s2l(fc[face * 3] / 255), s2l(fc[face * 3 + 1] / 255), s2l(fc[face * 3 + 2] / 255)]);
+
 // 一块 = 同一材质的一批四边形。每个面四个顶点不共用，法线和颜色整面一致（干净的色块，不插值、不糊）
 const chunkGeo = (chunk: Chunk) => {
   const quad = new Float32Array(bytes(chunk.pos).buffer);
@@ -84,7 +90,7 @@ const chunkGeo = (chunk: Chunk) => {
   const col = new Float32Array(chunk.n * 12);
   const idx: number[] = [];
   for (let face = 0; face < chunk.n; face++) {
-    const rgb = liftForNeutral([s2l(fc[face * 3] / 255), s2l(fc[face * 3 + 1] / 255), s2l(fc[face * 3 + 2] / 255)]);
+    const rgb = faceColor(fc, face);
     for (let corner = 0; corner < 4; corner++) {
       for (let axis = 0; axis < 3; axis++) {
         nor[face * 12 + corner * 3 + axis] = fn[face * 3 + axis];
@@ -208,9 +214,8 @@ const partExtras = (name: PartName) => {
 };
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
-const Extras: React.FC<{ name: PartName }> = ({ name }) => {
+const ExtraItems: React.FC<{ items: readonly { pieces: Piece[]; pos?: number[]; dir?: number[] }[] }> = ({ items }) => {
   const ghost = useContext(Ghost);
-  const items = useMemo(() => partExtras(name), [name]);
   return (
     <>
       {items.map((it, i) => (
@@ -233,6 +238,7 @@ const Extras: React.FC<{ name: PartName }> = ({ name }) => {
     </>
   );
 };
+const Extras: React.FC<{ name: PartName }> = ({ name }) => <ExtraItems items={useMemo(() => partExtras(name), [name])} />;
 
 const geoCache = new Map<PartName, { mat: MatTag; geo: THREE.BufferGeometry }[]>();
 const partGeos = (name: PartName) => {
@@ -244,33 +250,191 @@ const partGeos = (name: PartName) => {
   return geos;
 };
 
-const Part: React.FC<{ name: PartName }> = ({ name }) => {
+const VoxelMesh: React.FC<{ mat: MatTag; geo: THREE.BufferGeometry }> = ({ mat, geo }) => {
   const ghost = useContext(Ghost);
+  const pbr = PBR[mat];
+  return (
+    <mesh geometry={geo} castShadow={!ghost} receiveShadow={!ghost}>
+      {ghost ? (
+        <meshBasicMaterial color={ghost.color} transparent opacity={ghost.opacity} depthWrite={false} />
+      ) : (
+        <meshStandardMaterial
+          vertexColors
+          roughness={pbr.rough}
+          metalness={pbr.metal ?? 0}
+          emissive={pbr.emissive ?? '#000000'}
+          emissiveIntensity={pbr.emit ?? 0}
+          // 金属件（护腕翻边上的黄铜块、护目镜框）贴在皮带上，导出时两份体素各出各的面，有几块面和皮带的面同一平面，互相抢着画（6-古城无声 383、384 手套后面一帧一样）：往镜头让一点，平面重叠处总是金属在上
+          {...(mat === 'metal' ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {})}
+        />
+      )}
+    </mesh>
+  );
+};
+
+const Part: React.FC<{ name: PartName }> = ({ name }) => {
   const geos = useMemo(() => partGeos(name), [name]);
   return (
     <>
-      {geos.map(({ mat, geo }) => {
-        const pbr = PBR[mat];
-        return (
-          <mesh key={mat} geometry={geo} castShadow={!ghost} receiveShadow={!ghost}>
-            {ghost ? (
-              <meshBasicMaterial color={ghost.color} transparent opacity={ghost.opacity} depthWrite={false} />
-            ) : (
-              <meshStandardMaterial
-                vertexColors
-                roughness={pbr.rough}
-                metalness={pbr.metal ?? 0}
-                emissive={pbr.emissive ?? '#000000'}
-                emissiveIntensity={pbr.emit ?? 0}
-              />
-            )}
-          </mesh>
-        );
-      })}
+      {geos.map(({ mat, geo }) => (
+        <VoxelMesh key={mat} mat={mat} geo={geo} />
+      ))}
       <Extras name={name} />
     </>
   );
 };
+
+// ---------- 会弯的胳膊（用户 12-05：「手肘还是要求自然弯曲的」）：上臂、前臂的面合成一根，用 弯折.ts 按骨架的肘角整段连续地弯，画在上臂插槽里，前臂插槽不画 ----------
+// 弯法、关节位置同 皮肤弯肢.tsx（追兵两人）：下段绕的铰链就是骨架的肘，手里的东西（handR / handL 插槽）和弯过去的前臂、手对得上。
+// 插槽坐标（肢体沿 −Z、前 +Y）和弯折坐标（y 顺着肢体往下、z 往后）互换：(x, y, z)弯 = (−x, −z, −y)插槽，是个转动，换回去是同一个式子。
+// 顶点颜色借弯折的贴图坐标那一格带过去（弯折照插值带，一个面三个角颜色一样，插出来不变）。
+const toBendFrame = (v: readonly number[]): number[] => [-v[0]!, -v[2]!, -v[1]!];
+const BEND_TO_SLOT = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
+// 前臂的面在肘插槽里，肘在肩下 4 像素（骨架.tsx 的 ELBOW、导出脚本的 ELBOW_Z）
+const ELBOW_DROP = 4;
+type ArmSide = 'R' | 'L';
+
+const armTriangleCache = new Map<ArmSide, { mat: MatTag; triangles: Triangle[] }[]>();
+/** 一只胳膊（上臂 + 下移到肩坐标的前臂）按材质分好的三角，弯折坐标。导出脚本在肘把胳膊切开时两半各封了口（上臂底、前臂顶），合成一根后在肢体里面，去掉：留着弯过去会在肘窝里冒出一片 */
+const armTriangles = (side: ArmSide) => {
+  const cached = armTriangleCache.get(side);
+  if (cached) return cached;
+  const byMat = new Map<MatTag, Triangle[]>();
+  const halves = [
+    { part: `arm${side}` as PartName, drop: 0, capZ: -ELBOW_DROP, capNormal: -1 },
+    { part: `forearm${side}` as PartName, drop: ELBOW_DROP, capZ: 0, capNormal: 1 },
+  ];
+  for (const { part, drop, capZ, capNormal } of halves)
+    for (const chunk of DATA[part]) {
+      const quad = new Float32Array(bytes(chunk.pos).buffer);
+      const fn = new Float32Array(bytes(chunk.nor).buffer);
+      const fc = bytes(chunk.col);
+      const list = byMat.get(chunk.mat) ?? [];
+      byMat.set(chunk.mat, list);
+      for (let face = 0; face < chunk.n; face++) {
+        const corners = [0, 1, 2, 3].map((c) => [quad[face * 12 + c * 3]!, quad[face * 12 + c * 3 + 1]!, quad[face * 12 + c * 3 + 2]! - drop]);
+        const normal = [fn[face * 3]!, fn[face * 3 + 1]!, fn[face * 3 + 2]!];
+        if (normal[2] === capNormal && corners.every((p) => p[2] === capZ - drop)) continue;
+        const color = faceColor(fc, face);
+        const n = toBendFrame(normal);
+        const [a, b, c, d] = corners.map((p): Vertex => ({ p: toBendFrame(p), uv: color, n }));
+        list.push([a!, b!, c!], [a!, c!, d!]);
+      }
+    }
+  const out = [...byMat].map(([mat, triangles]) => ({ mat, triangles }));
+  armTriangleCache.set(side, out);
+  return out;
+};
+
+const bentGeometry = (triangles: readonly Triangle[]) => {
+  const count = triangles.length * 3;
+  const [positions, normals, colors] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 3)];
+  let k = 0;
+  for (const triangle of triangles)
+    for (const v of triangle) {
+      const length = Math.hypot(v.n[0]!, v.n[1]!, v.n[2]!) || 1;
+      positions.set(v.p, k * 3);
+      normals.set([v.n[0]! / length, v.n[1]! / length, v.n[2]! / length], k * 3);
+      colors.set(v.uv, k * 3);
+      k++;
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+};
+
+// 左臂铜管：导出时在肘切成上下两段各挂一节，这里接回一根（前臂那段下移到肩坐标），轴线上的点按同一个弯法挪过去再扫管，弯完还是一根顺的管；钢箍同样挪。
+// 肩上的齿轮最低的齿尖只伸进弯曲区 0.25 像素（区头那一截几乎不动），不弯，照原样挂在上臂插槽
+const bentPipeItems = (side: ArmSide, angle: number) => {
+  const map = bendVertex({ ...figureJoints.elbow, angle });
+  const bendPoint = (p: readonly number[]) => toBendFrame(map({ p: toBendFrame(p), uv: [], n: [0, 0, 0] }).p);
+  const [upper, lower] = [`arm${side}`, `forearm${side}`];
+  const pipes = EXTRAS.pipes.filter((p) => !p.ring && (p.part === upper || p.part === lower));
+  const items: { pieces: Piece[] }[] = [];
+  if (pipes.length) {
+    const top = pipes.find((p) => p.part === upper);
+    const bottom = pipes.find((p) => p.part === lower);
+    const pts = [...(top?.pts ?? []), ...(bottom?.pts ?? []).slice(top ? 1 : 0).map((p) => [p[0]!, p[1]!, p[2]! - ELBOW_DROP])];
+    items.push({ pieces: pipePieces({ part: upper as PartName, pts: pts.map(bendPoint), r: (top ?? bottom)!.r }) });
+  }
+  for (const ring of EXTRAS.pipes.filter((p) => p.ring && (p.part === upper || p.part === lower))) {
+    const drop = ring.part === lower ? ELBOW_DROP : 0;
+    items.push({ pieces: pipePieces({ ...ring, pts: ring.pts.map((p) => bendPoint([p[0]!, p[1]!, p[2]! - drop])) }) });
+  }
+  return items;
+};
+
+const BentArm: React.FC<{ side: ArmSide; elbow: number }> = ({ side, elbow }) => {
+  const angle = elbowBend(elbow);
+  const meshes = useMemo(
+    () =>
+      armTriangles(side).map(({ mat, triangles }) => {
+        const { upper, lower } = bend(triangles, { ...figureJoints.elbow, angle });
+        return { mat, geo: bentGeometry([...upper, ...lower]) };
+      }),
+    [side, angle],
+  );
+  useEffect(() => () => meshes.forEach((m) => m.geo.dispose()), [meshes]);
+  const pipes = useMemo(() => bentPipeItems(side, angle), [side, angle]);
+  useEffect(() => () => pipes.forEach((it) => it.pieces.forEach((pc) => pc.geo.dispose())), [pipes]);
+  const gears = useMemo(() => partExtras(`arm${side}`).filter((it) => it.dir), [side]);
+  return (
+    <>
+      <group matrix={BEND_TO_SLOT} matrixAutoUpdate={false}>
+        {meshes.map(({ mat, geo }) => (
+          <VoxelMesh key={mat} mat={mat} geo={geo} />
+        ))}
+      </group>
+      <ExtraItems items={pipes} />
+      <ExtraItems items={gears} />
+    </>
+  );
+};
+
+// ---------- 脖子：头仰俯时头底和身子顶之间张开一道楔形的缝，低机位、侧面能透过去看到背景（用户 12-05 看 6-迫击炮 519：「头和身体有这么大的缝很诡异」） ----------
+// 补一截肤色的脖子：底面四角跟着身子（躯干插槽，插进身子顶 0.25），顶面四角跟着头（插进头底 1.5），头一仰一歪脖子跟着斜拉，缝里露的是脖子。
+// 截面 5 × 3.3 像素：比领口（宽 4、凹进夹克 0.25）宽一点，前沿在领口凹面后面，静止和只左右转头时整个藏在头和身子里（Agent 12-05 按仰俯 ±45°、转头 ±45° 逐点量过：
+// 只转头时一点不露，仰俯转头都到 45° 时最多戳出 0.06 像素）。头不仰不俯时头底贴着身子顶，没有缝，不画
+const NECK = { halfWidth: 2.5, front: 1.6, back: 1.7, intoTorso: 0.25, intoHead: 1.5 };
+const NECK_SKIN = liftHex('#C49377');
+const neckGeometry = (headPitch: number, headYaw: number) => {
+  // 头的转法同 骨架.tsx 头那组：颈点 (0, 0, 24)，rotation [headPitch, 0, headYaw, 'ZXY']
+  const head = new THREE.Matrix4().makeTranslation(0, 0, 24).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(headPitch), 0, rad(headYaw), 'ZXY')));
+  const ring = [
+    [-NECK.halfWidth, -NECK.back],
+    [NECK.halfWidth, -NECK.back],
+    [NECK.halfWidth, NECK.front],
+    [-NECK.halfWidth, NECK.front],
+  ] as const;
+  const bottom = ring.map(([x, y]) => new THREE.Vector3(x, y, 24 - NECK.intoTorso));
+  const top = ring.map(([x, y]) => new THREE.Vector3(x, y, NECK.intoHead).applyMatrix4(head));
+  const positions: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    for (const v of [bottom[i]!, bottom[j]!, top[j]!, bottom[i]!, top[j]!, top[i]!]) positions.push(v.x, v.y, v.z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+  geo.computeVertexNormals();
+  return geo;
+};
+const Neck: React.FC<{ headPitch: number; headYaw: number }> = ({ headPitch, headYaw }) => {
+  const ghost = useContext(Ghost);
+  const geo = useMemo(() => neckGeometry(headPitch, headYaw), [headPitch, headYaw]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  // 残影是半透明、不写深度的，藏在头和身子里的脖子会透出来一道，残影不画
+  if (ghost) return null;
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial color={NECK_SKIN} roughness={PBR.skin.rough} />
+    </mesh>
+  );
+};
+// 头仰俯时头侧面（x = ±4）转到身子侧面同一平面上，下巴、后脑插进身子的那一截两面互相抢着画（6-古城无声 383、384 头和肩交界那道缝一帧有一帧没）：
+// 仰俯时头在 x、y 上往里缩 0.025 像素，身子的面在外面。不仰不俯时两面不重叠，照原样
+const HEAD_INSET: [number, number, number] = [1 - 0.025 / 4, 1 - 0.025 / 4, 1];
 
 // ---------- 说话的嘴（台词口型 口型.ts，画法见 嘴.tsx） ----------
 // 脸上那道嘴（Blender 脚本的 MOUTH，颜色 P.mouth）在头插槽里是 x ±0.625、z 0.875～1.125，脸贴面在 y = 4.02、1/16 像素一格。
@@ -303,29 +467,40 @@ const Mouth: React.FC<{ mouth: MouthState }> = ({ mouth }) => {
 };
 
 // handR / handL：手里拿的东西（握持点坐标系）；hipL：挂在左腰的东西（刀鞘），跟着髋、不跟胸扭转；嘴：说话时的口型（见 口型.ts）
-export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL?: React.ReactNode; hipL?: React.ReactNode; mouth?: MouthState }> = ({ pose, handR, handL, hipL, mouth: mouth }) => (
-  <Figure
-    pose={pose}
-    // 玩家模型 32 像素高，游戏里按 0.9375 倍渲染，实际 1.875 格（碰撞箱才是 1.8）。李樱的身体就是史蒂夫的标准尺寸（头 8、身 12、腿 12）
-    height={1.875}
-    head={
-      <>
-        <Part name="head" />
-        {mouth && <Mouth mouth={mouth} />}
-      </>
-    }
-    torso={<Part name="torso" />}
-    // 左腰挂点：刀鞘等挂件
-    hip={<group position={[-5.3, 1.6, 12.6]}>{hipL}</group>}
-    armR={<Part name="armR" />}
-    armL={<Part name="armL" />}
-    legR={<Part name="legR" />}
-    legL={<Part name="legL" />}
-    forearmR={<Part name="forearmR" />}
-    forearmL={<Part name="forearmL" />}
-    shinR={<Part name="shinR" />}
-    shinL={<Part name="shinL" />}
-    handR={handR}
-    handL={handL}
-  />
-);
+export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL?: React.ReactNode; hipL?: React.ReactNode; mouth?: MouthState }> = ({ pose, handR, handL, hipL, mouth: mouth }) => {
+  const [elbowR, elbowL] = [pose.elbowR ?? 0, pose.elbowL ?? 0];
+  const tilted = pose.headPitch !== 0;
+  const head = (
+    <>
+      <Part name="head" />
+      {mouth && <Mouth mouth={mouth} />}
+    </>
+  );
+  return (
+    <Figure
+      pose={pose}
+      // 玩家模型 32 像素高，游戏里按 0.9375 倍渲染，实际 1.875 格（碰撞箱才是 1.8）。李樱的身体就是史蒂夫的标准尺寸（头 8、身 12、腿 12）
+      height={1.875}
+      head={tilted ? <group scale={HEAD_INSET}>{head}</group> : head}
+      torso={
+        <>
+          <Part name="torso" />
+          {tilted && <Neck headPitch={pose.headPitch} headYaw={pose.headYaw} />}
+        </>
+      }
+      // 左腰挂点：刀鞘等挂件
+      hip={<group position={[-5.3, 1.6, 12.6]}>{hipL}</group>}
+      // 肘弯了画整根会弯的胳膊（前臂插槽空着）；肘角 0 照原来上臂、前臂两块画
+      armR={elbowR ? <BentArm side="R" elbow={elbowR} /> : <Part name="armR" />}
+      armL={elbowL ? <BentArm side="L" elbow={elbowL} /> : <Part name="armL" />}
+      legR={<Part name="legR" />}
+      legL={<Part name="legL" />}
+      forearmR={elbowR ? undefined : <Part name="forearmR" />}
+      forearmL={elbowL ? undefined : <Part name="forearmL" />}
+      shinR={<Part name="shinR" />}
+      shinL={<Part name="shinL" />}
+      handR={handR}
+      handL={handL}
+    />
+  );
+};
