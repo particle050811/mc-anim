@@ -16,17 +16,23 @@ const soundTable: SoundTable = {
       "loudness": -29.4,
       "sha": "b528f625d518"
     },
-    "音效/block.amethyst_block.hit.11": {
-      "duration": 3.400542,
-      "peakDb": -17.5,
-      "loudness": -40.3,
-      "sha": "d35f188b53a2"
+    "音效/block.amethyst_block.hit.12": {
+      "duration": 2.868375,
+      "peakDb": -11.3,
+      "loudness": -38.4,
+      "sha": "b46fc3790415"
     },
-    "音效/block.amethyst_block.hit.7": {
-      "duration": 2.800979,
-      "peakDb": -16.8,
-      "loudness": -41.9,
-      "sha": "a4cfb4da7865"
+    "音效/block.amethyst_block.hit.4": {
+      "duration": 3.420063,
+      "peakDb": -14.5,
+      "loudness": -33.3,
+      "sha": "70d33ca533db"
+    },
+    "音效/block.amethyst_block.hit.8": {
+      "duration": 2.982375,
+      "peakDb": -13.8,
+      "loudness": -40.4,
+      "sha": "c4c3840b8272"
     },
     "音效/block.anvil.land": {
       "duration": 0.750023,
@@ -40,23 +46,11 @@ const soundTable: SoundTable = {
       "loudness": -24.4,
       "sha": "001ac70316ce"
     },
-    "音效/block.basalt.break.2": {
-      "duration": 0.500521,
-      "peakDb": -0.1,
-      "loudness": -27.7,
-      "sha": "f02c91f1ce51"
-    },
     "音效/block.basalt.break.3": {
       "duration": 0.5,
       "peakDb": -3.9,
       "loudness": -24.3,
       "sha": "fdf089a3962c"
-    },
-    "音效/block.basalt.break.4": {
-      "duration": 0.501083,
-      "peakDb": -0.1,
-      "loudness": -24.6,
-      "sha": "022d077e9e15"
     },
     "音效/block.basalt.break.5": {
       "duration": 0.508104,
@@ -64,11 +58,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.1": {
-      "duration": 0.622375,
+    "音效/block.chest.close.3": {
+      "duration": 0.623667,
       "peakDb": 0,
-      "loudness": -17.3,
-      "sha": "40f0b3212c9a"
+      "loudness": -18.4,
+      "sha": "b54ef7661015"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -340,12 +334,6 @@ const soundTable: SoundTable = {
       "loudness": -10.5,
       "sha": "1c5319f2ace4"
     },
-    "音效/cataclysm.ignis_impact.1": {
-      "duration": 0.776009,
-      "peakDb": -0.7,
-      "loudness": -23.4,
-      "sha": "2907456b0752"
-    },
     "音效/cataclysm.ignis_impact.2": {
       "duration": 0.996689,
       "peakDb": -0.8,
@@ -478,11 +466,23 @@ const soundTable: SoundTable = {
       "loudness": -18,
       "sha": "917fc4d35a36"
     },
-    "音效/entity.warden.angry.5": {
-      "duration": 4.106042,
-      "peakDb": -6.7,
-      "loudness": -21.7,
-      "sha": "6d6a95c28b7c"
+    "音效/entity.player.attack.knockback.4": {
+      "duration": 0.608,
+      "peakDb": 0.1,
+      "loudness": -19.5,
+      "sha": "8b4e500dd9a5"
+    },
+    "音效/entity.player.attack.strong.4": {
+      "duration": 0.193333,
+      "peakDb": 0.4,
+      "loudness": -70,
+      "sha": "d422289de1b1"
+    },
+    "音效/entity.warden.angry.2": {
+      "duration": 4.065854,
+      "peakDb": -7.2,
+      "loudness": -23.5,
+      "sha": "b3f615b54fb0"
     },
     "音效/entity.warden.attack_impact.1": {
       "duration": 0.906604,
@@ -592,6 +592,12 @@ const soundTable: SoundTable = {
       "loudness": -12.1,
       "sha": "1d05c0fdc85d"
     },
+    "音效/epicfight.entity.hit.blunt.2": {
+      "duration": 0.430454,
+      "peakDb": -1.8,
+      "loudness": -16.8,
+      "sha": "d57d23d186cb"
+    },
     "音效/epicfight.entity.hit.blunt.3": {
       "duration": 0.611814,
       "peakDb": -2.9,
@@ -640,6 +646,12 @@ const soundTable: SoundTable = {
       "loudness": -13.7,
       "sha": "3790c5c2efaa"
     },
+    "音效/item.armor.equip_generic.1": {
+      "duration": 0.177333,
+      "peakDb": -10.8,
+      "loudness": -70,
+      "sha": "b37a9bdf7794"
+    },
     "音效/item.armor.equip_generic.2": {
       "duration": 0.215333,
       "peakDb": -7.8,
@@ -652,17 +664,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "90485f3c3a5d"
     },
-    "音效/item.armor.equip_generic.4": {
-      "duration": 0.206667,
-      "peakDb": -7.6,
-      "loudness": -70,
-      "sha": "49f339045c4f"
-    },
-    "音效/item.book.page_turn.1": {
-      "duration": 0.729161,
-      "peakDb": -6.9,
-      "loudness": -28.2,
-      "sha": "ad2082e9f719"
+    "音效/item.book.page_turn.3": {
+      "duration": 0.537483,
+      "peakDb": -15.6,
+      "loudness": -36.3,
+      "sha": "4715e14e54c5"
     },
     "音效/item.elytra.flying": {
       "duration": 10.220333,
