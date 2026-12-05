@@ -77,13 +77,15 @@ const huangPanAt = (a: number): HuangPanState => {
     //   朝向也和它一样顺着飞扑线，切过去不跳；擦过女墙那一下右腿往外一扫
     // 接：人物动作：飞踢（30 米/秒朝人踹下去）
     const k = smoothstep01(win(c, hpTimes.takeoff, hpTimes.takeoff + 0.05));
-    //   过垛那 0.15 秒左腿再抱紧、往里收（垛在飞扑线左边，飞踢那条折着的左小腿正好低过垛顶 0.1 格）
+    //   过垛那 0.15 秒左腿再抱紧、往里收（垛在飞扑线左边，飞踢那条折着的左小腿正好低过垛顶 0.1 格）。
+    //   膝只折到 115°（原来 160°：超出真人活动度、小腿插进身子，方块腿折过 110～115° 小腿就埋进大腿，姿势体检，用户 12-05 要像真人）；
+    //   大腿还抬到 110°、往里收 25°，碰撞体检照旧不碰垛。大腿再抬到 115° 两条小腿就快插到一起（1.99 像素），不抬
     const sweep = bump(c, hpTimes.takeoff + KICK_T - 0.1, hpTimes.takeoff + KICK_T + 0.1);
     const tuck = 1 - smoothstep01(win(c, hpTimes.takeoff + 0.14, hpTimes.takeoff + 0.3));
     const fk = hpPoses.flyingKick;
     //   右腿照 6-拆恼鬼 的关键帧（它的 −1 秒 flyingKick → 0.3 秒踹到时 legR 70，ease in）往下压，切过去那一帧对得上
     const u05 = Math.min(1, Math.max(0, (a - endA + 1) / (handoffB1.huangPanImpact.story - handoffB1.story + 1)));
-    const kick = placePose({ ...full(fk), legR: lerp(fk.legR, 70, u05 * u05), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 160, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
+    const kick = placePose({ ...full(fk), legR: lerp(fk.legR, 70, u05 * u05), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 115, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
     //   扛弓的左臂（bowShoulder）单独 0.2 秒放成飞踢的手：原来从没扛弓的 p 混过去，起跳那一帧左臂先掉成疾跑的摆臂（armL 160 → −27，一帧 187°，
     //   姿势体检，用户 12-05 要像真人）。0.2 秒以后照旧是飞踢，段尾交接 B1 不变
     const lift = smoothstep01(win(c, hpTimes.takeoff, hpTimes.takeoff + 0.2));
