@@ -64,10 +64,10 @@ const liYingAt = (a: number): LiYingState => {
 // ---------- 黄叛 ----------
 const bowShoulder = { armL: 160, armLRoll: 20, elbowL: 120 };
 /**
- * 被炮崩出去：一下拍平、左肩在前（同肩撞往右拧），右臂护头，扛着弓的左手顺着往前伸，两腿拖在后面，头抬着看前面。
- * 撞进拱门照样顶着左肩；出门落墙顶前 0.07 秒腿往下放、身子立起来接滑
+ * 被炮崩出去：一下拍平、左肩在前（同肩撞往右拧 34°，脊柱扭转不过真人常态的 35°），扛着弓的左手顺着往前伸，右臂往后甩、贴着身子外侧，两腿拖在后面，头抬着看前面。
+ * 撞进拱门照样顶着左肩；出门落墙顶前 0.07 秒腿往下放、身子立起来接滑。右臂不往里收着护头：那样上臂插进胸口（姿势体检 2.7 像素）
  */
-const flung = { pitch: -78, headPitch: 46, twist: -50, armR: 34, armRRoll: 52, elbowR: 118, armL: 168, armLRoll: 16, elbowL: 30, legR: 6, kneeR: 22, legL: -8, kneeL: 46, ground: 0 };
+const flung = { pitch: -78, headPitch: 46, twist: -34, armR: -35, armRRoll: -15, elbowR: 25, armL: 168, armLRoll: 16, elbowL: 30, legR: 6, kneeR: 22, legL: -8, kneeL: 46, ground: 0 };
 const huangPanAt = (a: number): HuangPanState => {
   const c = C(a);
   const p = moverPose(hpTrack, c, { phase0: HP_PHASE, burst: HP_BURST });
