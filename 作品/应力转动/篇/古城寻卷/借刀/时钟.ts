@@ -17,10 +17,10 @@ export const segmentPlan = [
   { key: '7-监守者钻出', scene: scenes.second, sec: 5 },
   { key: '7-借刀', scene: scenes.second, sec: 5.5 },
   { key: '7-碎盾', scene: scenes.second, sec: 9.5 },
-  { key: '7-趁乱取卷', scene: scenes.second, sec: 3.8 },
+  { key: '7-趁乱取卷', scene: scenes.second, sec: 3.2 },
   { key: '7-交手', scene: scenes.second, sec: 8.8 },
-  { key: '7-传送脱身', scene: scenes.second, sec: 6.8 },
-  { key: '7-撤', scene: scenes.second, sec: 7.2 },
+  { key: '7-传送脱身', scene: scenes.second, sec: 256 / 60 },
+  { key: '7-撤', scene: scenes.second, sec: 6.2 },
 ] as const satisfies readonly { key: string; scene: SceneKey; sec: number }[];
 export type SegKey = (typeof segmentPlan)[number]['key'];
 

@@ -400,29 +400,6 @@ id = "6-黄叛-又出现了"
 "lip" = { "finishedSha" = "3e49dd7324dd" }
 
 [["lines"]]
-id = "7-黄叛-死了"
-"character" = "黄叛"
-"text" = "……死了？"
-"spoken" = "死了？"
-"tone" = "趴在墙沿看着冒烟的沟，愣住、不敢相信，小声：「……死了？」发虚，尾音往上挑"
-"voice" = "配音/7-黄叛-死了"
-"mouthOpen" = 0.0
-"textHash" = "66aef33b446e"
-"finishedSha" = "f3d1f1baf68a"
-"lip" = { "finishedSha" = "f3d1f1baf68a" }
-
-[["lines"]]
-id = "7-刘心忠-走"
-"character" = "刘心忠"
-"text" = "走！"
-"tone" = "监守者转过头朝墙头嗅过来，他一把拽住黄叛，短促急喝：「走！」压低声音但爆发"
-"voice" = "配音/7-刘心忠-走"
-"mouthOpen" = 0.0
-"textHash" = "acb3b2730d78"
-"finishedSha" = "206ae0536401"
-"lip" = { "finishedSha" = "206ae0536401" }
-
-[["lines"]]
 id = "7-黄叛-受死"
 "未用" = true
 "character" = "黄叛"

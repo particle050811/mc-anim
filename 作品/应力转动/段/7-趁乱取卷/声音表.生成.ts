@@ -58,11 +58,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
     },
-    "音效/block.chest.close.1": {
-      "duration": 0.622375,
+    "音效/block.chest.close.3": {
+      "duration": 0.623667,
       "peakDb": 0,
-      "loudness": -17.3,
-      "sha": "40f0b3212c9a"
+      "loudness": -18.4,
+      "sha": "b54ef7661015"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -382,17 +382,17 @@ const soundTable: SoundTable = {
       "loudness": -5.4,
       "sha": "f05c2516737f"
     },
-    "音效/efn.whoosh_heavy_1": {
-      "duration": 1.22,
-      "peakDb": -8.8,
-      "loudness": -23.3,
-      "sha": "95a84facdccc"
-    },
     "音效/efn.whoosh_heavy_2": {
       "duration": 1.3,
       "peakDb": -7.8,
       "loudness": -23.8,
       "sha": "1207a2cc64fa"
+    },
+    "音效/efn.whoosh_heavy_4": {
+      "duration": 1.3,
+      "peakDb": -9.3,
+      "loudness": -23.6,
+      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_2": {
       "duration": 0.97,
@@ -466,6 +466,12 @@ const soundTable: SoundTable = {
       "loudness": -14.8,
       "sha": "835aa60c8353"
     },
+    "音效/entity.warden.angry.6": {
+      "duration": 4.351958,
+      "peakDb": -8.1,
+      "loudness": -22.5,
+      "sha": "e37b35e400b2"
+    },
     "音效/entity.warden.attack_impact.1": {
       "duration": 0.906604,
       "peakDb": -5.5,
@@ -513,6 +519,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.3,
       "loudness": -15.5,
       "sha": "91c99a664d85"
+    },
+    "音效/entity.warden.roar.3": {
+      "duration": 3.357375,
+      "peakDb": -0.3,
+      "loudness": -15.9,
+      "sha": "413d47b1d639"
     },
     "音效/entity.warden.sniff.2": {
       "duration": 2.412604,
@@ -646,17 +658,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "90485f3c3a5d"
     },
-    "音效/item.armor.equip_generic.6": {
-      "duration": 0.297333,
-      "peakDb": -8.2,
-      "loudness": -70,
-      "sha": "ccd4edd1a756"
-    },
-    "音效/item.book.page_turn.2": {
-      "duration": 0.699773,
-      "peakDb": -20.9,
-      "loudness": -36.7,
-      "sha": "d16bd1c1a420"
+    "音效/item.book.page_turn.3": {
+      "duration": 0.537483,
+      "peakDb": -15.6,
+      "loudness": -36.3,
+      "sha": "4715e14e54c5"
     },
     "音效/item.elytra.flying": {
       "duration": 10.220333,

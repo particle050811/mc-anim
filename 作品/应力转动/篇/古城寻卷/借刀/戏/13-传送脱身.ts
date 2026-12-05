@@ -4,8 +4,8 @@
 // - 贯街级音爆贯通巨沟（1.55–2.95s）：1.60s（第 34 刻）监守者轰出贯街级 sonicTrench 音爆（顿 10 帧），粗壮冷青声波柱击穿空巷并向西直贯 20+ 米，
 //   将西巷尾整栋高 6 格深板岩废墟轰塌出爆楼级贯通豁口，滚滚烟海翻涌冲天！
 // - 百米外东逃惊回远望烟海（2.95–6.80s）：切至百米外北墙东豁口西沿（x≈-826..-822, y=-45, z=212.35）正背对西边全力东逃的二人，
-//   被身后撕破黑雾的冷青强光与扑背气浪震停急刹回头 → 同轴视线匹配中长焦望西（架于 x=-894 避开 48m 雾限黑屏，高大拱墙与翻涌烟海严遮西巷沟底、绝看不到掉落物）→
-//   5.55s 精准复用原配音 7-黄叛-死了（「……死了？」），二人沉默发虚不敢折返。纯函数。
+//   被身后撕破黑雾的冷青强光与扑背气浪震停急刹回头 → 同轴视线匹配中长焦望西 0.5 秒（架于 x=-894 避开 48m 雾限黑屏）就切 7-撤。
+// 第六轮（用户 12-05「音频生成挺烂的，能不搞就不搞」）：删「……死了？」整句和那一镜，回头看烟交代；空巷压到 0.25 秒、音爆后静烟切掉，段长 6.8 → 4.27 秒。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose } from '@库/角色/疾跑.ts';
@@ -29,7 +29,7 @@ import { actionTime, screenTime, type Beat, type BreakDef, type EnvDef, type Hit
 
 const key = '7-传送脱身';
 const f = (n: number) => n / 60;
-const SEC = 6.8;
+const SEC = 256 / 60;
 const up = (p: V3, h: number): V3 => [p[0], p[1], p[2] + h];
 const flat = (v: V3): V3 => norm3([v[0], v[1], 0]);
 const FLOOR_Z = G4(0, -51, 0)[2];
@@ -59,18 +59,19 @@ export const hitA = fireA + dist3(boomOrigin, boomTarget) / BOOM_SPEED;
 // 停顿：传走顿 3 帧 + 贯街音爆击中顿 10 帧 = 共 13 帧（0.2167s）
 const stops: HitStop[] = [{ t: warpA, hold: f(3) }, { t: hitA, hold: f(10) }];
 export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
-/** 精准对齐复用原台词 7-黄叛-死了（「……死了？」）在画面秒 5.55s 开口 */
-const deadA = 5.55 - stops.reduce((s, x) => s + x.hold, 0);
 
 // ---------- 镜头切点（动作秒，严格对齐 05 / 09 交卷 7 镜节奏） ----------
 const SHOT_PRESSURE = 0.45;
 const SHOT_WARP = 0.85;
-const SHOT_BOOM = 1.55;
-const SHOT_EAST_BRAKE = 2.75; // 画面秒 2.97s 切至百米外东豁口西沿
-const SHOT_FAR_SMOKE = 4.05; // 画面秒 4.27s 同轴远望烟海
-const SHOT_DEAD = 5.1333; // 画面秒 5.35s 双人近景「……死了？」
+// 传走后空巷只留 0.25 秒、音爆打完烟一停就切（看片丁 12-05 节奏 4、5）；东逃那一串整体比第五轮早 0.5 秒
+const SHOT_BOOM = warpA + 0.25;
+const SHOT_EAST_BRAKE = 2.25;
+const EAST_SHIFT = -0.5;
+const SHOT_FAR_SMOKE = 4.05 + EAST_SHIFT;
 
-export const times = { pressA, chargeA, warpA, fireA, hitA, deadA, endA };
+/** 背后气浪扫过触发急刹与回头的时刻（声音.ts 的远距气浪对这里） */
+export const SHOCK_WAVE_A = 3.05 + EAST_SHIFT;
+export const times = { pressA, chargeA, warpA, fireA, hitA, endA, shockWave: SHOCK_WAVE_A, farSmoke: SHOT_FAR_SMOKE };
 const storyOfA = (a: number) => storyAt(key, screenTime(a, stops));
 
 // ---------- 监守者：蓄音爆 → 贯街级音爆轰塌西巷尾整栋废墟 → 步至沟头东北实测整格 W_SNIFF 低头嗅探 ----------
@@ -82,7 +83,8 @@ export const trenchMid = add3(li, scale3(back, 5.5));
 const wBoomEnd = ground(b12.wardenBoom.end.p);
 /** 沟头东北侧实测完整实心格 (-924,-52,219)，距贯街音爆沟头 5.5m、距上段砸坑与次元斩坑均留安全余量，绝不悬空 */
 export const W_SNIFF = G4(-923.5, -51.0, 219.2);
-const walkA = [fireA + 1.3, fireA + 2.7] as const;
+// 段尾（远望烟海）前走到沟头开嗅，7-撤 段首从嗅接着演
+const walkA = [fireA + 1.0, fireA + 2.2] as const;
 const walkYaw = yawToward(wBoomEnd, W_SNIFF);
 const walk: WardenMove = {
   name: '迈至沟头',
@@ -108,8 +110,8 @@ const standFront: Pose = { ...poses.tense, ...b12.HILT_GRIP, ...b12.HAND_FRONT_W
 const liTrack = poseTrack([
   { t: 0, pose: pose12 as Partial<Joints> },
   { t: 0.25, pose: { ...standFront, pitch: -13 }, ease: 'inOut' },
-  { t: 0.85, pose: { ...standFront, pitch: -14, headPitch: 13, armL: 38, armLRoll: 24, elbowL: 82, legR: 24, kneeR: 36, legL: -18, kneeL: 28 }, ease: 'inOut' },
-  { t: warpA, pose: { ...standFront, pitch: -15, headPitch: 14, armL: 42, armLRoll: 26, elbowL: 84, legR: 26, kneeR: 38, legL: -18, kneeL: 30 }, ease: 'inOut' },
+  { t: 0.85, pose: { ...standFront, pitch: -14, headPitch: 13, armL: 30, armLRoll: 24, elbowL: 62, legR: 24, kneeR: 36, legL: -18, kneeL: 28 }, ease: 'inOut' },
+  { t: warpA, pose: { ...standFront, pitch: -15, headPitch: 14, armL: 32, armLRoll: 26, elbowL: 64, legR: 26, kneeR: 38, legL: -18, kneeL: 30 }, ease: 'inOut' },
 ]);
 export const liYingAt = (a: number): LiYingState => {
   const pose = placePose(liTrack(a), li, faceW);
@@ -117,16 +119,15 @@ export const liYingAt = (a: number): LiYingState => {
   const breathe = (1.2 - 0.8 * smoothstep01(win(a, 0, warpA))) * Math.sin(a * 7.5);
   return { pose: { ...pose, pitch: pose.pitch + 0.4 * breathe, headPitch: pose.headPitch + breathe * 0.3 }, blade: sheathed, handL: 'warp' };
 };
-const handAt = (a: number): V3 => pointAt(liYingAt(Math.min(a, warpA - 1e-4)).pose, 'handL') as V3;
+// 光点照 7-交手 一样落在晶石上（第五轮 13 用手心、12 用晶石，段缝 6065→6066 光点跳，看片丁 12-05 必改 6）
+const handAt = (a: number): V3 => b12.warpGemAt(liYingAt(Math.min(a, warpA - 1e-4)).pose);
 
-// ---------- 追兵：百米外东逃冲上北墙东豁口西沿 → 被身后冷青音爆气浪震停急刹回头 → 隔雾望烟海发虚「……死了？」 ----------
-const eastRunStart = 2.52;
+// ---------- 追兵：百米外东逃冲上北墙东豁口西沿 → 被身后冷青音爆气浪震停急刹回头望烟海 ----------
+const eastRunStart = 2.52 + EAST_SHIFT;
 const hpFrom13 = G4(-830.6, DECK_FEET, WALK_Z);
 const liuFrom13 = G4(-829.6, DECK_FEET, WALK_Z);
 const hpBrakeTrack = buildEastBrake13(hpFrom13, eastRunStart, hpBrakePos, 11.5);
 const liuBrakeTrack = buildEastBrake13(liuFrom13, eastRunStart, liuBrakePos, 11.8);
-/** 背后气浪扫过触发急刹与回头时刻（动作秒 3.05s = 画面秒 3.27s，正落在镜 5「东逃惊回」中段） */
-const SHOCK_WAVE_A = 3.05;
 const TURN_WEST_0 = Math.max(hpBrakeTrack.t1, liuBrakeTrack.t1) - 0.14;
 const TURN_WEST_1 = TURN_WEST_0 + 0.36;
 const westRuins = G4(-934.0, -44.0, 221.5);
@@ -150,7 +151,7 @@ const eastRunner = (track: ParkourTrack, a: number, vRef: number, height: number
 export const huangPanAt = (a: number): HuangPanState => {
   if (a < SHOT_EAST_BRAKE - 0.15) return { pose: placePose(poses.dash, hpFrom13, yawFromTo(hpFrom13, hpBrakePos)), bowPull: 0, hidden: true };
   if (a < hpBrakeTrack.t1 - 0.12) return { pose: eastRunner(hpBrakeTrack, a, 12, 1.875), bowPull: 0 };
-  // 急刹犁地滑停 → 惊骇转身回望西边烟海 → 喘息攥弓发虚问「……死了？」
+  // 急刹犁地滑停 → 惊骇转身回望西边烟海
   const p = hpBrakeTrack.at(a);
   const yawEast = hpBrakeTrack.yaw(hpBrakeTrack.t1 - 0.05);
   const yawWest = yawFromTo(hpBrakePos, westRuins);
@@ -160,16 +161,12 @@ export const huangPanAt = (a: number): HuangPanState => {
   const skid = bump(a, hpBrakeTrack.t1 - 0.28, hpBrakeTrack.t1 + 0.12);
   const settled = smoothstep01(win(a, TURN_WEST_1, TURN_WEST_1 + 0.3));
   const breathe = Math.sin(a * 6.5) * settled;
-  // 镜 7 问话「……死了？」时轻微偏头朝北侧刘心忠确认、伴随喘息起伏，消除 1.4 秒静止僵感
-  const askLook = smoothstep01(win(a, deadA - 0.18, deadA + 0.22)) * (1 - 0.45 * smoothstep01(win(a, deadA + 0.65, endA)));
-  const pose = drawBowPose(p, yaw, 0, lerp(-8, 6, turnK) + 2.2 * breathe + 4.5 * askLook, 0.12);
+  const pose = drawBowPose(p, yaw, 0, lerp(-8, 6, turnK) + 2.2 * breathe, 0.12);
   return {
     pose: onGround(
       {
         ...pose,
-        headYaw: (pose.headYaw ?? 0) - 22 * askLook,
-        pitch: lerp(-20, -10, turnK) + 14 * skid + 1.4 * breathe + 1.5 * askLook,
-        twist: (pose.twist ?? 0) - 8 * askLook,
+        pitch: lerp(-20, -10, turnK) + 14 * skid + 1.4 * breathe,
         legR: lerp(38, 18, turnK) + 16 * skid,
         kneeR: lerp(52, 22, turnK) + 18 * skid,
         legL: lerp(-24, -12, turnK),
@@ -192,13 +189,11 @@ export const liuAt = (a: number): LiuState => {
   const yaw = lerp(yawEast, yawEast + ((((yawWest - yawEast) % 360) + 360) % 360), turnK);
   const skid = bump(a, liuBrakeTrack.t1 - 0.28, liuBrakeTrack.t1 + 0.12);
   const breathe = Math.sin(a * 5.8 + 0.8) * smoothstep01(win(a, TURN_WEST_1, TURN_WEST_1 + 0.3));
-  const listenK = smoothstep01(win(a, deadA + 0.05, deadA + 0.5));
   const base = placePose(
     {
       ...poses.tense,
       pitch: lerp(-18, -9, turnK) + 12 * skid + 1.1 * breathe,
-      headPitch: lerp(-6, 5, turnK) - 2.5 * listenK + 1.0 * breathe,
-      headYaw: 10 * listenK,
+      headPitch: lerp(-6, 5, turnK) + 1.0 * breathe,
       legR: lerp(34, 16, turnK) + 14 * skid,
       kneeR: lerp(42, 18, turnK) + 14 * skid,
       legL: lerp(-20, -10, turnK),
@@ -253,10 +248,10 @@ const warpGlow = (t: number): ScreenFx => {
   return { glows, bloom, lights };
 };
 
-/** 镜 5「东逃惊回」背后冷青闪光气浪 + 镜 6「远望烟海」高空余辉 + 镜 7「死了？」面部远方幽匿青反光 */
+/** 镜 5「东逃惊回」背后冷青闪光气浪 + 镜 6「远望烟海」高空余辉 */
 const eastReactionLights = (t: number): FxLight[] => {
   const out: FxLight[] = [];
-  const sEast0 = storyOfA(SHOT_EAST_BRAKE), sSmoke0 = storyOfA(SHOT_FAR_SMOKE), sDead0 = storyOfA(SHOT_DEAD);
+  const sEast0 = storyOfA(SHOT_EAST_BRAKE), sSmoke0 = storyOfA(SHOT_FAR_SMOKE), sEnd = storyOfA(endA);
   // 镜 5：背后西边撕亮黑雾的冷青强闪光扫过东逃二人背影与脚下通道
   if (t >= sEast0 && t < sSmoke0) {
     const dt = t - shockS;
@@ -266,14 +261,10 @@ const eastReactionLights = (t: number): FxLight[] => {
     out.push({ at: G4(-821.2, -42.2, 215.0), color: '#86d6f0', intensity: 3.0, distance: 8, decay: 1.6 });
   }
   // 镜 6：远望烟海时西巷废墟上空的冷青音爆余辉，照亮滚滚翻涌的浓烟墙与残垣豁口（绝不黑屏！）
-  if (t >= sSmoke0 - 0.05 && t < sDead0 + 0.05) {
-    const k = 1 - 0.35 * smoothstep01((t - sSmoke0) / Math.max(0.1, sDead0 - sSmoke0));
+  if (t >= sSmoke0 - 0.05 && t < sEnd + 0.05) {
+    const k = 1 - 0.35 * smoothstep01((t - sSmoke0) / Math.max(0.1, sEnd - sSmoke0));
     out.push({ at: G4(-928.0, -41.0, 221.5), color: '#5ce6ff', intensity: 28 * k, distance: 34, decay: 1.25 });
     out.push({ at: G4(-912.0, -42.5, 219.5), color: '#7ad8f5', intensity: 14 * k, distance: 26, decay: 1.35 });
-  }
-  // 镜 7：「……死了？」双人侧前中近景，西边远方幽匿冷青反光勾出二人惊魂未定的面孔
-  if (t >= sDead0 - 0.05) {
-    out.push({ at: G4(-825.2, -43.0, 213.6), color: '#82e2ff', intensity: 4.8, distance: 6.5, decay: 1.5 });
   }
   return out;
 };
@@ -392,12 +383,12 @@ export const beat: Beat = {
   // 按住阶段靠腰前精致紫光（warpGlow）表达，1.10s 按满原版 128 颗传送门粒子轰然炸开
   warps: [{ t: pressA, feet: li, look: flat(sub3(W, li)), seed: 1302, useParticles: 'none' }],
   breaks,
-  lines: [{ id: '7-黄叛-死了', t: deadA, who: '黄叛' }],
   env,
   fx,
   shots: [
     // 1. 对峙起蓄：监守者左肩后方东南高机位缓推，越肩俯看 8.6m 外正面低姿戒备握传送石的李樱
-    { name: '对峙起蓄', t0: 0, t1: SHOT_PRESSURE, cam: dollyShot(0, SHOT_PRESSURE, { pos: add3(W, [2.2, -2.6, 3.6]), tgt: add3(up(li, 1.3), [0.5, 0.5, 0]), lens: 26 }, { pos: add3(W, [2.0, -2.5, 3.55]), tgt: add3(up(li, 1.3), [0.4, 0.45, 0]), lens: 27 }) },
+    //    起点就是 7-交手 镜 14「抢窗按石」的终点（同一构图跨段，机位、焦距不跳，看片丁 12-05 必改 6）
+    { name: '对峙起蓄', t0: 0, t1: SHOT_PRESSURE, cam: dollyShot(0, SHOT_PRESSURE, b12.HOLD_SHOT_END, { pos: add3(b12.HOLD_SHOT_END.pos, [0.3, 0.15, 0.1]), tgt: b12.HOLD_SHOT_END.tgt, lens: 26.5 }) },
     // 2. 蓄力压迫：监守者前侧偏南平稳推镜，胸口冷青强光爆发吸起大片碎石（绝不切墙头看戏！）
     { name: '蓄力压迫', t0: SHOT_PRESSURE, t1: SHOT_WARP, cam: dollyShot(SHOT_PRESSURE, SHOT_WARP, { pos: add3(wPress, [-5.6, -3.2, 2.3]), tgt: wChest, lens: 24 }, { pos: add3(wPress, [-5.2, -3.3, 2.3]), tgt: up(wPress, 1.75), lens: 26 }) },
     // 3. 满刻传走：李樱侧前方中近景（正面腰前左手传送石与冷峻面容同框，画右远见巨兽强光）→ 1.10s 紫光炸开 128 颗粒子果断传走（顿 3 帧）→ 留足 0.50s 空巷紫粒飘散
@@ -406,9 +397,7 @@ export const beat: Beat = {
     { name: '贯街音爆', t0: SHOT_BOOM, t1: SHOT_EAST_BRAKE, debrisCap: 0.22, cam: dollyShot(SHOT_BOOM, SHOT_EAST_BRAKE, { pos: G4(-921.6, -44.4, 227.6), tgt: G4(-932.2, -49.8, 221.2), lens: 16 }, { pos: G4(-920.6, -44.0, 228.0), tgt: G4(-933.5, -49.6, 221.4), lens: 16.5 }) },
     // 5. 东逃惊回：百米外北墙东豁口西沿平稳跟拍随刹——背对狂逃的二人被背后冷青强光气浪震停急刹回头
     { name: '东逃惊回', t0: SHOT_EAST_BRAKE, t1: SHOT_FAR_SMOKE, cam: eastBrakeCam },
-    // 6. 远望烟海：同轴视线匹配中长焦望西（架于 x=-894 距西巷 39m 避开 48m 黑暗雾黑屏；看点沿同轴射线取在拱墙上方烟海中段，纯景观镜且高大拱墙与翻涌烟海严遮西巷沟底、绝看不到掉落物）
-    { name: '远望烟海', t0: SHOT_FAR_SMOKE, t1: SHOT_DEAD, cam: dollyShot(SHOT_FAR_SMOKE, SHOT_DEAD, { pos: G4(-894.0, -43.0, 218.5), tgt: G4(-914.0, -43.4, 220.0), lens: 32 }, { pos: G4(-895.0, -43.0, 218.5), tgt: G4(-915.0, -43.3, 220.0), lens: 34 }) },
-    // 7. 死了？：东豁口西沿正西偏北高机位双人前侧中近景（避开 z=213..214 右下前景幽匿感测体，画右黄叛偏头问话清晰、画左刘心忠错开不遮挡）
-    { name: '死了？', t0: SHOT_DEAD, t1: 99, cam: dollyShot(SHOT_DEAD, endA, { pos: G4(-825.8, -42.2, 212.2), tgt: G4(-822.1, -43.3, 212.0), lens: 25 }, { pos: G4(-825.2, -42.2, 212.0), tgt: G4(-822.1, -43.3, 212.0), lens: 26.5 }) },
+    // 6. 远望烟海：同轴视线匹配中长焦望西 0.5 秒（架于 x=-894 距西巷 39m 避开 48m 黑暗雾黑屏），回头看烟交代完就切 7-撤
+    { name: '远望烟海', t0: SHOT_FAR_SMOKE, t1: 99, cam: dollyShot(SHOT_FAR_SMOKE, endA, { pos: G4(-894.0, -43.0, 218.5), tgt: G4(-914.0, -43.4, 220.0), lens: 32 }, { pos: G4(-894.6, -43.0, 218.5), tgt: G4(-914.6, -43.3, 220.0), lens: 33.5 }) },
   ],
 };

@@ -21,7 +21,9 @@ import { clearFloor, endB3, endB3LiWall, gaitTable, kneelSafe, runningPose, runS
 import type { Beat, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ScreenFx, WardenState } from './类型.ts';
 
 const key = '7-趁乱取卷';
-const SEC = 3.8;
+/** 第六轮抓卷提前 0.6 秒（手悬在古卷上 1.5 秒，整段只有这里慢，看片丙 12-05 第 17 条），后面跟着前移，段长 3.8 → 3.2 秒 */
+const TAKE_EARLIER = 0.6;
+const SEC = 3.8 - TAKE_EARLIER;
 const { chest, chestId } = spots.tomeChest;
 
 /** 爆发弧线：保持与原抛物弧完全一致的空间轨迹与安全弧顶（零穿墙、不撞顶），起跳瞬间拉升至 75–85 m/s 并在落点自然急刹 */
@@ -55,15 +57,15 @@ export const times = {
   lidOpen: 0.9, // 抬盖瞬间 Lootr 切换已开白蓝贴图 old_chest_opened
   uiIn: 1.04, // 原版箱子界面弹出（0.15s 渐入）
   hoverTome: 1.16, // 格 11 悬停高亮，古卷说明框出齐后稳停 0.6s+ 清晰可读
-  take: 2.65, // 左手抓出附魔紫光古卷，界面格 11 同帧变空、说明框收回
-  tuck: 2.8, // 压入怀中（2.80 → 2.98 收没；声音.ts 读 tuck + 0.4 = 3.20s 在段内）
-  uiOut: 2.83, // 箱子界面 0.15s 淡出收起
-  wallCut: 3.05, // 切镜 4「上墙」
-  jump1Start: 3.08, // 不等箱盖合严直接起跳
-  lidClose: 3.15, // 箱盖自然回落合上
-  wallKick: 3.28, // 脚尖轻点东北残墙角借力（77.5 m/s 第一跃）
-  jump2Start: 3.32, // 二段蹬出 80.4 m/s 爆发跃上 8 格高墙
-  wallLand: 3.62, // 轻巧落定 z=221 断梁东端半蹲收势
+  take: 2.65 - TAKE_EARLIER, // 左手抓出附魔紫光古卷，界面格 11 同帧变空、说明框收回
+  tuck: 2.8 - TAKE_EARLIER, // 压入怀中（tuck → tuck + 0.18 收没）
+  uiOut: 2.83 - TAKE_EARLIER, // 箱子界面 0.15s 淡出收起
+  wallCut: 3.05 - TAKE_EARLIER, // 切镜 4「上墙」
+  jump1Start: 3.08 - TAKE_EARLIER, // 不等箱盖合严直接起跳
+  lidClose: 3.15 - TAKE_EARLIER, // 箱盖自然回落合上
+  wallKick: 3.28 - TAKE_EARLIER, // 脚尖轻点东北残墙角借力（77.5 m/s 第一跃）
+  jump2Start: 3.32 - TAKE_EARLIER, // 二段蹬出 80.4 m/s 爆发跃上 8 格高墙
+  wallLand: 3.62 - TAKE_EARLIER, // 轻巧落定 z=221 断梁东端半蹲收势
   endA: SEC,
 };
 
@@ -140,22 +142,23 @@ export const liYingAt = (a: number): LiYingState => {
     return { pose: kneelSafe((w) => placePose(mixJoints(full(slidePose), full(poses.tense), w * 0.7), p, yaw), '李樱'), blade: sheathed, afterimage: k < 0.65 };
   }
   if (a < times.jump1Start) {
-    // 一把掀盖 → 扫描保护古卷 → 2.65s 左手快手抓出附魔紫光古卷 → 2.80–2.98s 压入怀中收起 → 2.98–3.08s 眼神转向东北蓄力起跳
+    // 一把掀盖 → 扫描保护古卷 → take 左手快手抓出附魔紫光古卷 → tuck 起 0.18s 压入怀中收起 → 眼神转向东北蓄力起跳
     const openK = smoothstep01(win(a, times.slideEnd, times.open + 0.14));
     const reachK = win(a, times.slideEnd, times.uiOut);
     const loot = lootLow(lootPose(STAND, faceChest, Math.min(0.62, reachK * 1.3), 1), openK);
     const base = mixPose(placePose(poses.tense, STAND, faceChest), loot, openK);
-    const tuckW = smoothstep01(win(a, times.tuck, 2.98));
-    const turnPrep = smoothstep01(win(a, 2.96, times.jump1Start));
+    const tuckEnd = times.tuck + 0.18;
+    const tuckW = smoothstep01(win(a, times.tuck, tuckEnd));
+    const turnPrep = smoothstep01(win(a, times.jump1Start - 0.12, times.jump1Start));
     const pose = tucked(base, tuckW);
     const yaw = lerp(faceChest, nearAngle(faceChest, cornerYaw), turnPrep);
     const finalPose = turnPrep > 0 ? mixPose({ ...pose, yaw }, placePose({ ...poses.dash, pitch: -24 }, STAND, yaw), turnPrep * 0.75) : pose;
     return {
       pose: { ...finalPose, headYaw: (finalPose.headYaw ?? 0) - 24 * turnPrep },
       blade: sheathed,
-      // 与 界面.ts 统一取 >= take - 1e-4，杜绝 lf=159（2.65s）因浮点边界差 1e-15 出现 1 帧双卷或空手交错
-      handL: a >= times.take - 1e-4 && a < 2.98 ? 'tome' : undefined,
-      handLScale: 1 - smoothstep01(win(a, 2.86, 2.98)),
+      // 与 界面.ts 统一取 >= take - 1e-4，杜绝抓卷那一帧因浮点边界差 1e-15 出现 1 帧双卷或空手交错
+      handL: a >= times.take - 1e-4 && a < tuckEnd ? 'tome' : undefined,
+      handLScale: 1 - smoothstep01(win(a, tuckEnd - 0.12, tuckEnd)),
     };
   }
   if (a < times.wallKick) {
