@@ -223,6 +223,8 @@ export const huangPanAt = (a: number): HuangPanState => {
       ...pose,
       ...hpLegs,
       armR: (pose.armR ?? 0) + 24 * recoil + 22 * gust,
+      // 撒放后右手往后上甩过头侧时往外让（举过水平 roll 正是往外）：方块人头大，贴着脸甩前臂插进头 2 像素（姿势体检）
+      armRRoll: (pose.armRRoll ?? 0) + 12 * recoil + 10 * gust,
       armL: (pose.armL ?? 0) + 18 * gust,
       pitch: lerp(28 * gust, -14, turnFlee),
       legR: 16 + 10 * gust + (right ? 16 * lift : 0) + 12 * turnFlee,
