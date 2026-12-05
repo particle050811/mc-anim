@@ -18,7 +18,7 @@ export const segmentPlan = [
   { key: '7-监守者钻出', scene: scenes.second, sec: 2.8 },
   // 用户 12-05 第 4 条：中箭以后的仰吼前摇压短
   { key: '7-借刀', scene: scenes.second, sec: 3.75 },
-  { key: '7-碎盾', scene: scenes.second, sec: 9.5 },
+  { key: '7-碎盾', scene: scenes.second, sec: 9.3 }, // 碎盾那一顿 16 帧压到 4 帧，段跟着短 12 帧（动作秒段尾不变，接 7-趁乱取卷 不动）
   { key: '7-趁乱取卷', scene: scenes.second, sec: 3.2 },
   { key: '7-交手', scene: scenes.second, sec: 8.8 },
   { key: '7-传送脱身', scene: scenes.second, sec: 256 / 60 },
