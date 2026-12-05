@@ -20,7 +20,7 @@ import { cityCellToGame, cityCovered, cityGrid, cityShapes } from '../古城戏�
 import { storyBreakPlan } from './崩碎.ts';
 import { segmentPlan, storyAt, type SegKey } from './时钟.ts';
 import { beats, woolAt } from './戏/全场.ts';
-import { actionTime, type Beat, type VexState, type WardenState } from './戏/类型.ts';
+import { actionTime, cameraTime, type Beat, type VexState, type WardenState } from './戏/类型.ts';
 
 const FPS = 60;
 const deg = Math.PI / 180;
@@ -154,7 +154,7 @@ const sampleFrame = (key: SegKey, frame: number): AuditFrame => {
   (beat.vexes?.(a) ?? []).forEach((v, i) => {
     if (v.secSinceDeath === undefined || v.secSinceDeath < 1) actors.push(vexActor(i, v));
   });
-  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(a), ...worldAt(storyAt(key, local)), actors, covered: cityCovered };
+  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(cameraTime(local, beat.stops)), ...worldAt(storyAt(key, local)), actors, covered: cityCovered };
 };
 
 const profile: CollisionProfile = {

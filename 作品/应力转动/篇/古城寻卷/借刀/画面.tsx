@@ -81,7 +81,7 @@ import { storyPressedHideAt, storyPressedPlan } from './受压方块.ts';
 import { PressedBlocks } from '@库/特效/受压方块.tsx';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
-import { actionTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './戏/类型.ts';
+import { actionTime, cameraTime, type Beat, type BlockPos, type BowFanSpec, type HandItem, type KnockbackDef, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type WardenState } from './戏/类型.ts';
 import { BowFans, bowFanLights, bowFanShocks } from './弓前风扇.tsx';
 import { maceAngleOf } from './动作/姿势库.ts';
 import { tameShakeImpacts } from './动作/镜头.ts';
@@ -100,7 +100,7 @@ export const camAt = (t: number): Cam => {
   const { key, local } = segmentAt(t);
   const beat = beats[key];
   const a = actionTime(local, beat.stops);
-  return shotAt(beat, a).cam(a);
+  return shotAt(beat, a).cam(cameraTime(local, beat.stops));
 };
 
 // 重锤的锤头在握持点坐标里沿 +Z（顺着手臂指回肩膀），要用 bladeInHand 转成顺着前臂往外伸（重锤.tsx 文件头的约定）
@@ -455,7 +455,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const hitBoostRings: BoostShockRingSpec[] = fx.flatMap((f) => (f.boostRing ? [f.boostRing] : []));
   const allBoostRings: BoostShockRingSpec[] = [...hitBoostRings, ...beatBoostRings];
   const darkLight = dark && darknessLighting(dark.sec, dark.durationSec, { normalFogNear: FOG_4X.near, normalFogFar: FOG_4X.far });
-  const cam = shakeCam(shotAt(beat, a).cam(a), t, tameShakeImpacts([...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)]), width / height);
+  const cam = shakeCam(shotAt(beat, a).cam(cameraTime(local, beat.stops)), t, tameShakeImpacts([...fx.flatMap((f) => f.impacts), ...booms.flatMap((b) => b.impacts), ...hitBurstImpacts(shieldBursts), ...envImpactsAt(t)]), width / height);
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);

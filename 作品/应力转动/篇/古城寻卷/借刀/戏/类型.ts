@@ -297,3 +297,14 @@ const wallStops = (stops: readonly HitStop[]) => {
 export const actionTime = (r: number, stops: readonly HitStop[] = []) => (stops.length ? hitStop(r, wallStops(stops)) : r);
 /** 动作秒 → 画面秒（打中那一刻 = 停顿开始那一帧） */
 export const screenTime = (a: number, stops: readonly HitStop[] = []) => (stops.length ? actionToWallSec(a, wallStops(stops)) : a);
+/**
+ * 镜头用的动作秒：停顿里人、特效照停，镜头不跟着死停——动作秒在前后 0.1 秒里取平均，停顿那几帧镜头放慢接着走，停完平滑接回。
+ * 看片乙 12-05：镜头按停顿冻住的动作秒求值，快摇里「摇 → 死停 2～6 帧 → 再摇」，借刀四段量到 14 处一顿一抖。用哪一镜仍按动作秒（切点不动）
+ */
+export const cameraTime = (r: number, stops: readonly HitStop[] = []) => {
+  if (!stops.length) return r;
+  const N = 6, W = 0.1;
+  let s = 0;
+  for (let i = -N; i <= N; i++) s += actionTime(r + (W * i) / N, stops);
+  return s / (2 * N + 1);
+};
