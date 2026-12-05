@@ -4,17 +4,17 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
+    "音效/ambient.cave.16": {
+      "duration": 8.146,
+      "peakDb": -1.7,
+      "loudness": -20.9,
+      "sha": "409492b94f6b"
+    },
     "音效/ambient.cave.2": {
       "duration": 6.97585,
       "peakDb": -8.6,
       "loudness": -23.4,
       "sha": "86589a436ade"
-    },
-    "音效/ambient.cave.5": {
-      "duration": 9.2,
-      "peakDb": -5.1,
-      "loudness": -17.6,
-      "sha": "f210f15abce8"
     },
     "音效/block.chest.close.3": {
       "duration": 0.623667,
@@ -63,12 +63,6 @@ const soundTable: SoundTable = {
       "peakDb": -6.3,
       "loudness": -28.8,
       "sha": "d0117ebce49e"
-    },
-    "音效/block.deepslate_bricks.step.2": {
-      "duration": 0.7,
-      "peakDb": -2.3,
-      "loudness": -26.8,
-      "sha": "bce7e98a5aae"
     },
     "音效/block.deepslate_bricks.step.3": {
       "duration": 0.788604,
@@ -142,12 +136,6 @@ const soundTable: SoundTable = {
       "loudness": -23,
       "sha": "0cf5bf9d988f"
     },
-    "音效/block.sculk_sensor.clicking.2": {
-      "duration": 1.448896,
-      "peakDb": -3.5,
-      "loudness": -19.4,
-      "sha": "cd05b445dea7"
-    },
     "音效/block.sculk_sensor.clicking.3": {
       "duration": 0.943896,
       "peakDb": -1.6,
@@ -177,12 +165,6 @@ const soundTable: SoundTable = {
       "peakDb": -16.3,
       "loudness": -37.4,
       "sha": "ec119c7a8526"
-    },
-    "音效/block.sculk_sensor.clicking_stop.2": {
-      "duration": 1.54,
-      "peakDb": -13.1,
-      "loudness": -36.3,
-      "sha": "f8eeca8f9244"
     },
     "音效/block.sculk_sensor.clicking_stop.3": {
       "duration": 1.424104,

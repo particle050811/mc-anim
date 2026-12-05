@@ -42,7 +42,7 @@ import sound36 from "asset:音效/block.sculk_sensor.clicking_stop.2";
 import sound37 from "asset:音效/block.sculk_sensor.clicking_stop.3";
 import sound38 from "asset:音效/block.sculk_sensor.clicking_stop.4";
 import sound39 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound40 from "asset:音效/block.sculk_shrieker.shriek.4";
+import sound40 from "asset:音效/block.sculk_shrieker.shriek.2";
 import sound41 from "asset:音效/block.stone.break.1";
 import sound42 from "asset:音效/block.stone.break.2";
 import sound43 from "asset:音效/block.stone.break.3";
@@ -62,20 +62,19 @@ import sound56 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound57 from "asset:音效/efn.whoosh_heavy_2";
 import sound58 from "asset:音效/efn.whoosh_light_1";
 import sound59 from "asset:音效/efn.whoosh_light_2";
-import sound60 from "asset:音效/efn.whoosh_light_3";
-import sound61 from "asset:音效/efn.whoosh_light_4";
-import sound62 from "asset:音效/entity.creeper.hurt.4";
-import sound63 from "asset:音效/entity.firework_rocket.large_blast";
-import sound64 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound65 from "asset:音效/entity.generic.big_fall";
-import sound66 from "asset:音效/entity.generic.explode.1";
-import sound67 from "asset:音效/entity.generic.explode.2";
-import sound68 from "asset:音效/entity.generic.explode.3";
-import sound69 from "asset:音效/entity.generic.explode.4";
-import sound70 from "asset:音效/entity.player.attack.knockback.4";
-import sound71 from "asset:音效/entity.player.attack.strong.1";
-import sound72 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound73 from "asset:音效/epicfight.sfx.slam_light";
+import sound60 from "asset:音效/efn.whoosh_light_4";
+import sound61 from "asset:音效/entity.creeper.hurt.2";
+import sound62 from "asset:音效/entity.firework_rocket.large_blast";
+import sound63 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound64 from "asset:音效/entity.generic.big_fall";
+import sound65 from "asset:音效/entity.generic.explode.1";
+import sound66 from "asset:音效/entity.generic.explode.2";
+import sound67 from "asset:音效/entity.generic.explode.3";
+import sound68 from "asset:音效/entity.generic.explode.4";
+import sound69 from "asset:音效/entity.player.attack.knockback.4";
+import sound70 from "asset:音效/entity.player.attack.strong.1";
+import sound71 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound72 from "asset:音效/epicfight.sfx.slam_light";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -119,7 +118,7 @@ const soundUrl: SoundUrl = {
     "音效/block.sculk_sensor.clicking_stop.3": sound37,
     "音效/block.sculk_sensor.clicking_stop.4": sound38,
     "音效/block.sculk_sensor.clicking_stop.5": sound39,
-    "音效/block.sculk_shrieker.shriek.4": sound40,
+    "音效/block.sculk_shrieker.shriek.2": sound40,
     "音效/block.stone.break.1": sound41,
     "音效/block.stone.break.2": sound42,
     "音效/block.stone.break.3": sound43,
@@ -139,20 +138,19 @@ const soundUrl: SoundUrl = {
     "音效/efn.whoosh_heavy_2": sound57,
     "音效/efn.whoosh_light_1": sound58,
     "音效/efn.whoosh_light_2": sound59,
-    "音效/efn.whoosh_light_3": sound60,
-    "音效/efn.whoosh_light_4": sound61,
-    "音效/entity.creeper.hurt.4": sound62,
-    "音效/entity.firework_rocket.large_blast": sound63,
-    "音效/entity.firework_rocket.large_blast_far": sound64,
-    "音效/entity.generic.big_fall": sound65,
-    "音效/entity.generic.explode.1": sound66,
-    "音效/entity.generic.explode.2": sound67,
-    "音效/entity.generic.explode.3": sound68,
-    "音效/entity.generic.explode.4": sound69,
-    "音效/entity.player.attack.knockback.4": sound70,
-    "音效/entity.player.attack.strong.1": sound71,
-    "音效/epicfight.entity.hit.blunt.3": sound72,
-    "音效/epicfight.sfx.slam_light": sound73,
+    "音效/efn.whoosh_light_4": sound60,
+    "音效/entity.creeper.hurt.2": sound61,
+    "音效/entity.firework_rocket.large_blast": sound62,
+    "音效/entity.firework_rocket.large_blast_far": sound63,
+    "音效/entity.generic.big_fall": sound64,
+    "音效/entity.generic.explode.1": sound65,
+    "音效/entity.generic.explode.2": sound66,
+    "音效/entity.generic.explode.3": sound67,
+    "音效/entity.generic.explode.4": sound68,
+    "音效/entity.player.attack.knockback.4": sound69,
+    "音效/entity.player.attack.strong.1": sound70,
+    "音效/epicfight.entity.hit.blunt.3": sound71,
+    "音效/epicfight.sfx.slam_light": sound72,
   },
   表: soundTable,
 };
