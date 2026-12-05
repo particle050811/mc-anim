@@ -7930,3 +7930,59 @@ id = "音效/item.armor.equip_iron.6"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/音效/item.armor.equip_iron.6.ogg）"
+
+[["asset"]]
+id = "音效/ambient.soul_sand_valley.additions.18"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/ambient.soul_sand_valley.additions.18.ogg）"
+
+[["asset"]]
+id = "音效/ambient.soul_sand_valley.additions.22"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/ambient.soul_sand_valley.additions.22.ogg）"
+
+[["asset"]]
+id = "音效/entity.ender_dragon.flap.3"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.ender_dragon.flap.3.ogg）"
+
+[["asset"]]
+id = "音效/entity.ender_dragon.flap.6"
+"category" = "音效"
+"source" = "提取:音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.ender_dragon.flap.6.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.spell.gust.cast.1"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.spell.gust.cast.1.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.spell.gust.cast.3"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.spell.gust.cast.3.ogg）"
+
+[["asset"]]
+id = "音效/irons_spellbooks.spell.gust.charge"
+"category" = "音效"
+"source" = "提取:音效@54b5aaa52887"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.spell.gust.charge.ogg）"
