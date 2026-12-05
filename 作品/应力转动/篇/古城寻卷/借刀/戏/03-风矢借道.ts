@@ -80,7 +80,7 @@ const liCut = (hit: number): Move => {
     name: '居合上撩', t0,
     keys: [
       { t: t0, pose: { ...poses.iaiReady }, ease: 'out' },
-      { t: draw, pose: { ...poses.iaiReady, pitch: -28, twist: 36, armR: 18, armRRoll: 52, elbowR: 78, headYaw: -30, legR: 54, kneeR: 82 }, ease: 'inOut' },
+      { t: draw, pose: { ...poses.iaiReady, pitch: -28, twist: 36, armR: 18, armRRoll: 18, elbowR: 78, headYaw: -30, legR: 54, kneeR: 82 }, ease: 'inOut' },
       { t: done, pose: { pitch: -2, twist: -12, armR: 132, armRRoll: -12, armRYaw: 0, elbowR: 16, armL: -30, armLRoll: -30, elbowL: 30, headYaw: 6, headPitch: 18, legR: 66, kneeR: 70, legL: -36, kneeL: 22 }, ease: 'linear' },
       { t: done + f(14), pose: { armR: 138, twist: -16, headPitch: 24 }, ease: 'out' },
     ],
