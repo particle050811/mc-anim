@@ -5,6 +5,7 @@
 //   自动平滑会把接触糊成漂移」；刀砍那几下原样，各段按原姿势算的斩击弧（strikeArc）才对得上刀。
 // 前后 3 帧里有一帧藏着（传送走、钻地）的不平滑。腿不平滑：落脚、蹬地是按这一帧的腿摆的（不少跑法 ground 填 0、自己算脚底），
 //   腿一平滑小腿就插进地（碰撞体检量过，落脚那帧插进去 0.1～0.25 格）；前后 3 帧里有一帧脚撑着地（ground > 0）时前倾也不平滑。
+// 分段拼起来的姿势函数（起跳、炸飞、落地各换一段）在接缝处一帧换姿势，由各段戏自己用 easeSeams 在接缝一侧缓过去（连腿），不靠这里的平滑。
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';
 import { nearAngle } from './关键帧.ts';
@@ -23,6 +24,42 @@ export const smoothWeight = (guard: readonly (readonly [number, number])[]) => (
   let w = 1;
   for (const [t0, t1] of guard) w = Math.min(w, smoothstep01((Math.max(t0 - a, a - t1, 0) - HOLD) / FADE));
   return w;
+};
+
+/** 一处接缝：分段拼起来的姿势函数（if (a < T) return 甲; return 乙）在动作秒 t 换一段。
+ *  before：缓在接缝前，lead 秒前缓完、之后定在接缝后那一帧（落地：腾空时腿先摆成着地那一帧，脚离地还远时就摆好，着地以后照原样）；
+ *  不给缓在接缝后（起跳、炸飞、挨打：从接缝前那一帧缓进去）。yaw：朝向也跟着缓（炸飞那一刻朝向一下转过去、脚还在地上时，不缓脚就在地上拧着滑）。dur 秒，不给用 easeSeams 的默认 */
+export type Seam = { t: number; before?: boolean; lead?: number; dur?: number; yaw?: boolean };
+/**
+ * 分段的姿势函数在接缝处一帧换姿势（姿势体检：一帧腿甩 90°、胳膊甩 120°，用户 12-05 要像真人）：关节角（连腿）在接缝一侧 dur 秒里按 smoothstep
+ * 从接缝另一侧那一帧缓过去。位置照这一刻原样，只把两段在接缝上差的那一点（疾跑的脚底按髋起伏算、站着的贴地，差零点几格）跟着缓掉；着地（ground）、
+ * 竖向压缩照这一刻原样：腾空那一侧照旧腾空，炸飞那一帧脚就离地、落地那一帧才着地（着地跟着缓，脚在落地前就贴地，跟着身子滑）。
+ * 走位、起跳落地、炸开的时刻都不变。接缝前后有藏着的不缓。两处接缝挨着、窗口叠着时，后一处在前一处缓过的样子上接着缓
+ */
+export const easeSeams = <S extends { pose: FigurePose; hidden?: boolean }>(at: (a: number) => S, seams: readonly Seam[], dur = 5 / 60) => {
+  const list = [...seams].sort((x, y) => x.t - y.t);
+  // 缓过前 n 处接缝的样子：每一处在前几处缓过的样子上接着缓（窗口叠着时不跳）
+  const upTo = (n: number, a: number): S => {
+    if (n === 0) return at(a);
+    const s = list[n - 1]!;
+    const st = upTo(n - 1, a);
+    const d = s.dur ?? dur, lead = s.before ? (s.lead ?? 0) : 0;
+    if (st.hidden || (s.before ? a < s.t - lead - d || a >= s.t : a < s.t || a >= s.t + d)) return st;
+    const prev = upTo(n - 1, s.t - 1e-6), next = upTo(n - 1, s.t + 1e-6);
+    if (prev.hidden || next.hidden) return st;
+    const w = smoothstep01(Math.min(1, s.before ? (a - s.t + lead + d) / d : (a - s.t) / d));
+    const [from, to] = s.before ? [st.pose, next.pose] : [prev.pose, st.pose];
+    const pose = { ...st.pose } as Record<string, unknown>;
+    const names = s.yaw ? [...JOINTS, 'yaw' as const] : JOINTS;
+    for (const name of names) {
+      const x = from[name] ?? 0, y = to[name] ?? 0;
+      pose[name] = name === 'pitch' || name === 'yaw' ? y + (nearAngle(y, x) - y) * (1 - w) : x + (y - x) * w;
+    }
+    const gap = prev.pose.loc.map((v, j) => v - next.pose.loc[j]!);
+    pose.loc = st.pose.loc.map((v, j) => v + gap[j]! * (s.before ? -w : 1 - w));
+    return { ...st, pose: pose as FigurePose };
+  };
+  return (a: number): S => upTo(list.length, a);
 };
 
 /** 人在动作秒 a 的状态，关节角按前后 3 帧平滑（weight 0～1） */
