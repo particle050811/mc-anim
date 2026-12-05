@@ -61,7 +61,7 @@ const segmentTable = (seg: PoseSegmentAudit, stills: ReadonlyMap<string, string>
     ...list.map((f) => `| ${f.level} | ${f.kind} | ${f.who} | ${f.joint} | ${shotsOf(f)} | ${frames(f)} | ${f.worstFrame} | ${f.frames} | ${f.seen} | ${(f.share * 100).toFixed(0)}% | ${fmtValue(f)} | ${cell(f.values)} | ${cell(f.why)} |`),
     '',
   ];
-  if (seen.length) lines.push(`看得见的（画里 3 帧以上、占画面高 6% 以上），按看得见的分（画里那几帧的画面占比加起来）排：`, '', ...table(seen));
+  if (seen.length) lines.push(`看得见的（画里 3 帧以上、占画面高 6% 以上），按分排（占画面 × 画里帧数 × 扎眼程度，见开头）：`, '', ...table(seen));
   if (hidden.length) lines.push(`看不见或太小的（${hidden.length} 条，先不急）：`, '', ...table(hidden));
   const shown = seen.filter((f) => stills.has(`${seg.key}|${f.worstFrame}`));
   for (const f of shown) lines.push(`![${seg.key} 第 ${f.worstFrame} 帧 ${f.who} ${f.kind}](${path.relative(outDir, stills.get(`${seg.key}|${f.worstFrame}`)!)})`, '');
@@ -78,10 +78,16 @@ const countRow = (seg: PoseSegmentAudit) => {
   return `| ${seg.key} | ${seen.filter((f) => f.level === '问题').length} | ${seen.filter((f) => f.level === '提示').length} | ${seg.findings.length} | ${kindOrder.map(n).join(' | ')} |`;
 };
 
-/** 最差的几帧：看得见的问题在前，按看得见的分排；同一段同一帧只算一次 */
+/** 排序的分：同 库/角色/姿势体检.ts 的 scoreOf（各段的表已经按它排好，这里跨段挑最差的几帧要再算一遍） */
+const severity: Record<PoseFindingKind, number> = { '空中坐姿': 3, '半空跪': 3, '反关节': 3, '团身没收腹': 2, '超出活动度': 1, '关节突跳': 1, '一闪而过': 2, '肢体穿身': 1, '脚滑': 1, '重心出脚': 1, '深蹲上身直': 0.7, '腾空直腿': 0.7, '两腿对称': 0.5, '两臂对称': 0.5 };
+const scoreOf = (f: PoseFinding) => {
+  const kindFactor = f.kind === '肢体穿身' ? Math.min(3, Math.max(0.5, f.worst / 2)) : (f.kind === '超出活动度' || f.kind === '关节突跳') && f.level === '问题' ? 2 : severity[f.kind];
+  return kindFactor * (f.level === '问题' ? 1 : 0.4) * f.share * (eventKinds.has(f.kind) ? 8 : Math.min(20, f.seen));
+};
+/** 最差的几帧：看得见的，按分排；同一段挨着的帧只算一次 */
 const worstFrames = (segments: readonly PoseSegmentAudit[], n: number) => {
   const all = segments.flatMap((seg) => seg.findings.filter(visible).map((f) => ({ seg: seg.key, f })));
-  all.sort((a, b) => (a.f.level === b.f.level ? 0 : a.f.level === '问题' ? -1 : 1) || b.f.weight - a.f.weight);
+  all.sort((a, b) => scoreOf(b.f) - scoreOf(a.f));
   const picked: typeof all = [];
   for (const x of all) if (picked.length < n && !picked.some((p) => p.seg === x.seg && Math.abs(p.f.worstFrame - x.f.worstFrame) < 3)) picked.push(x);
   return picked;
@@ -123,6 +129,7 @@ export const runPoseAudit = async (args: string[], runRecord?: RunRecord) => {
     '',
     `看得见的问题 ${total((f) => visible(f) && f.level === '问题')} 条、看得见的提示 ${total((f) => visible(f) && f.level === '提示')} 条，一共 ${total(() => true)} 条。`,
     '',
+    '- 排序：在画面上最大占几成 × 在画里几帧（封顶 20 帧；突跳、一闪而过、脚滑按 8 帧算）× 扎眼程度（坐在空中、跪在半空、反关节 3，团身没收腹、一闪而过、真人做不到的角度、一帧跳过去 2，穿身按插进去的像素 ÷ 2，别的 1 以下；提示再乘 0.4）。',
     '- 段内帧就是 `anim still <段> <帧>` 的帧号；「画里」是这一条的那几帧里这一节（关节那一节、穿插的两节）在画面里的帧数，「占画面」是这个人在画面上最高占画面高几成；画里 3 帧以上（突跳、一闪而过、脚滑这种一下子的事 1 帧）、占 6% 以上算看得见。',
     '- 关节约定同 库/角色/骨架.tsx：腿、臂正 = 往前抬，knee 小腿往后折，elbow 前臂往前折，roll 正 = 往中线收，twist 正 = 胸口转向左，pitch 负 = 前倾，headPitch 正 = 抬头。「大腿（世界）」「小腿」是这一节在身子的竖直面里离竖直往下转了多少（往前为正）。',
     '- 超出活动度：照 AAOS《Joint Motion: Method of Measuring and Recording》（1965）正常活动度换成骨架的角；过软限记提示（少见、要练过），过硬限记问题（真人做不到）。髋屈 125/140（躯干一整块，腰椎前屈算在里面）、髋伸 30/45、髋外展 45/70、内收 30/45、髋旋 45/65、膝屈 140/155、肩前屈过头 185/200、肩后伸 60/75、肩水平内收 140/155、肘屈 150/160、脊柱扭转 45/60、仰头 55/70、低头 50/65、转头 70/85（°）。',

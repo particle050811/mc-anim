@@ -157,6 +157,18 @@ export type PoseFinding = {
   values: string;
   why: string;
 };
+/**
+ * 排序用的分：在画面上最大占几成 × 在画里几帧（封顶 20 帧，一下子的事按 8 帧算）× 这种毛病有多扎眼。扎眼的数是 Agent 定的：
+ * 坐在空中、跪在半空、反关节一眼就假（3），团身没收腹、真人做不到的角度、一帧跳过去、一闪而过（2），穿身按插进去多深（每像素 1），别的 1 以下
+ */
+export const scoreOf = (f: Pick<PoseFinding, 'kind' | 'level' | 'seen' | 'share' | 'worst'>) => {
+  const severity: Record<PoseFindingKind, number> = { '空中坐姿': 3, '半空跪': 3, '反关节': 3, '团身没收腹': 2, '超出活动度': 1, '关节突跳': 1, '一闪而过': 2, '肢体穿身': 1, '脚滑': 1, '重心出脚': 1, '深蹲上身直': 0.7, '腾空直腿': 0.7, '两腿对称': 0.5, '两臂对称': 0.5 };
+  const level = f.level === '问题' ? 1 : 0.4;
+  const kindFactor = f.kind === '肢体穿身' ? clamp(f.worst / 2, 0.5, 3) : (f.kind === '超出活动度' || f.kind === '关节突跳') && f.level === '问题' ? 2 : severity[f.kind];
+  // 在画里的帧数到 20 帧（1/3 秒）就封顶：一处毛病看清楚了就是看清楚了，拖得长的不该压过一眼就假的
+  const seen = f.share * (eventKinds.has(f.kind) ? 8 : Math.min(20, f.seen));
+  return kindFactor * level * seen;
+};
 /** 一下子的事（突跳、一闪而过、脚滑）本来就只有一两帧：在画里 1 帧就算 */
 export const eventKinds: ReadonlySet<PoseFindingKind> = new Set(['关节突跳', '一闪而过', '脚滑']);
 /** 看得见：在画里 3 帧以上（一下子的事 1 帧）、占画面高 6% 以上（同碰撞体检的主体太小） */
@@ -517,7 +529,7 @@ export const auditPoses = (frames: readonly PoseFrame[], o: PoseAuditOptions): P
   for (const [who, list] of series) auditSeries(who, list, note, o.fps);
   // 对称、腾空直腿要撑一会儿才像假人（0.25 秒），重心出脚要撑 BALANCE.frames 帧才会倒；一两帧路过的是动作中间
   const minFrames: Partial<Record<PoseFindingKind, number>> = { '两腿对称': Math.round(o.fps * 0.25), '两臂对称': Math.round(o.fps * 0.25), '腾空直腿': Math.round(o.fps * 0.15), '重心出脚': BALANCE.frames };
-  return findings.filter((f) => f.frames >= (minFrames[f.kind] ?? 1)).sort((a, b) => b.weight - a.weight || a.first - b.first);
+  return findings.filter((f) => f.frames >= (minFrames[f.kind] ?? 1)).sort((a, b) => scoreOf(b) - scoreOf(a) || a.first - b.first);
 };
 
 type Note = (kind: PoseFindingKind, who: string, joint: string, frame: number, shot: string, value: number, level: '问题' | '提示', unit: PoseFinding['unit'], why: string, values: string, seen: boolean, share: number) => void;
