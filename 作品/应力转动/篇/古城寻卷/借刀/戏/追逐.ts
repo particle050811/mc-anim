@@ -17,6 +17,9 @@ import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WallCrack } from '@库/特效/环境交互计划.ts';
 import type { BlockPos, BreakDef, EnvDef, HitEvent, HitStop, PulseDef } from './类型.ts';
 import { burstSprint, footfalls, glide, hold, leap, sprint, styled, track, type Leg } from './起-走位.ts';
+import { moverPose } from './起-姿势.ts';
+import { liuStaffHead } from './杖头.ts';
+import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import { craterCells, sensorPulses } from './起-振动.ts';
 import { hpOnBeam, liuEnd as liuStart } from './02-追兵落城.ts';
 
@@ -443,8 +446,10 @@ export const liuMortarPaths = (offset: number, from: number, to: number): Homing
   liuBlasts
     .filter((b) => b.t >= from && b.t < to)
     .map((b) => {
-      const tip: V3 = [b.feet[0], b.feet[1], b.feet[2] + 1.3];
       const aim: V3 = [b.at[0], b.at[1], b.at[2] + 0.05];
+      // 从杖头出（戏/杖头.ts；6-风矢借道、6-破墙追击 这时都按 moverPose 画他）：出膛时刻按飞的距离反推，杖头跟着出膛那一刻的姿势，迭代两次。原来按脚底往上 1.3 估（用户 12-05：法术该从杖头发）
+      let tip: V3 = [b.feet[0], b.feet[1], b.feet[2] + 1.3];
+      for (let k = 0; k < 2; k++) tip = liuStaffHead({ pose: moverPose(liuTrack, b.t - dist3(tip, aim) / 30, { armRScale: 0.5, phase0: 0.4, height: liuHeight }) });
       return flyHoming({ from: tip, dir: [(aim[0] - tip[0]) / dist3(tip, aim), (aim[1] - tip[1]) / dist3(tip, aim), (aim[2] - tip[2]) / dist3(tip, aim)], launchSec: b.t - offset - dist3(tip, aim) / 30, target: () => aim, speed: 30, armSec: 0, proximity: 0.1, groundZ: b.at[2], maxSec: 0.5, seed: b.seed });
     });
 
