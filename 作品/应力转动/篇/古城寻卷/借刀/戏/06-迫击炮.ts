@@ -179,8 +179,9 @@ const HP_B = g(-891.0, -51.0, 219.2);
 // 回旋踢往他跟前跨半步（不跨，脚离他的刀还差一格多）
 const HP_KICK = add3(HP_A, scale3(flat(sub3(b5.handoff.li.feet, HP_A)), 0.55));
 const HP_C = g(-890.9, -51.0, 218.1);
-const HP_D = g(-888.4, -51.0, 215.6); // 被碎盾掀飞落地（北墙根）
-const HP_E = g(-887.6, -51.0, 215.3); // 仰面滑停
+// 被碎盾掀飞砸进地里（北墙根）：砸出的沟里低半格，仰面犁过去、滑停在沟外完好的地砖上爬起来
+const HP_D = g(-888.4, -51.4, 215.6);
+const HP_E = g(-886.4, -51.0, 215.3); // 仰面滑停
 const HP_E2 = g(-880.0, -51.0, 216.3); // 斜出去躲开 z 215 那两只感测体，再沿 z 216.3 直冲（路上他的羊毛一块块撞碎）
 const HP_F = g(-863.2, -51.0, 216.0); // 跑到北墙东段脚下
 const HP_WALK = g(-862.6, -45.0, 214.5); // 蹿上墙顶走道
@@ -838,8 +839,8 @@ const breaks: BreakDef[] = [
   { t: actionTime(116 / 60, stops), kind: 'sphere', center: g(-892.5, -49.5, 221.5), radius: 0.55, push: flat(sub3(C1, L3)), maxDebris: 6, chips: 60, seed: 609 },
   { t: actionTime(249 / 60, stops), kind: 'sphere', center: g(-873.5, -44.5, 222.5), radius: 0.55, push: norm3(liChaseSpline.vel(actionTime(249 / 60, stops))), maxDebris: 6, chips: 60, seed: 610 },
   // 掀翻：黄叛被碎盾掀飞砸在路边深板岩地上（用户 12-05，3367：「撞了方块，为什么不撞碎方块」）：落地砸出浅坑、坑沿地砖掀起，仰面滑过去犁开一道沟（爆墙级）
-  { t: 3.2, kind: 'sphere', center: g(-888.4, -51.45, 215.6), radius: 1.25, verticalScale: 0.5, preset: 'mortarBig', maxDebris: 40, chips: 220, rimTilt: { width: 1.2, maxDeg: 26, maxLift: 0.4, maxCount: 14 }, fling: { push: 8, spread: 6, lift: 7 }, seed: 607 },
-  { t: 3.2, t1: 3.36, kind: 'capsule', from: g(-888.4, -51.5, 215.6), to: g(-887.5, -51.5, 215.4), radius: 0.62, push: flat(sub3(HP_E, HP_D)), seed: 608 },
+  { t: 3.16, kind: 'sphere', center: g(-888.6, -51.45, 215.7), radius: 1.4, verticalScale: 0.5, preset: 'mortarBig', maxDebris: 40, chips: 220, rimTilt: { width: 1.2, maxDeg: 26, maxLift: 0.4, maxCount: 14 }, fling: { push: 8, spread: 6, lift: 7 }, seed: 607 },
+  { t: 3.17, t1: 3.24, kind: 'capsule', from: g(-888.8, -51.5, 215.6), to: g(-887.0, -51.5, 215.4), radius: 0.55, push: flat(sub3(HP_E, HP_D)), seed: 608 },
 ];
 // 超高速破风锥、3D 速度流线与动能缎带：刘心忠 117 m/s 火箭跳（远超原版激流 III 60 m/s 静止冲刺）、李樱 94 m/s 追跳与 80～96 m/s 全场折线闪冲、黄叛冲出/掀飞/疾跑踩墙
 const speedDashes: SpeedDashSpec[] = [
