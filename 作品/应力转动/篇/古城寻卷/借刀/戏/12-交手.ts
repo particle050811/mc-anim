@@ -476,7 +476,8 @@ export const huangPanAt = (a: number): HuangPanState => {
 
 const lob = lobCast(T.lob);
 const liuLobTrack = poseTrack([
-  { t: 0, pose: { ...poses.tense, pitch: -22, legR: 36, kneeR: 48, legL: 10, kneeL: 34, armR: 46, elbowR: 36 } },
+  // 墙头压低：两腿比原来各往前 8°（屁股往后坐），原来上身前压 22°、重心落在脚尖前 0.15 格（姿势体检：重心出脚，用户 12-05 要像真人）
+  { t: 0, pose: { ...poses.tense, pitch: -22, legR: 44, kneeR: 48, legL: 18, kneeL: 34, armR: 46, elbowR: 36 } },
   { t: T.lob - 0.1, pose: { ...poses.castForward, pitch: -14 }, ease: 'inOut' },
   ...lob.keys,
   // 2.18s 见监守者向西狂冲，抬左手急召黄叛立刻往东撤

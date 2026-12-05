@@ -196,10 +196,14 @@ export const huangPanAt = (a: number): HuangPanState => {
   const yaw = lerp(hpCoverYaw, nearAngle(hpCoverYaw, hpSpyYaw), spy);
   const look = lookAt(HP_COVER, yaw, add3(LI_SAFE, [0, 0, 1.4]));
   const base = hpCrouch(HP_COVER, yaw, lerp(0.8, 0.62, coil));
+  // 往前探多少，两腿就往前送多少（屁股往后坐）：原来腿照蹲姿不动、只把上身往前压 18°，重心落在脚尖前 0.24 格（姿势体检：重心出脚，用户 12-05 要像真人）
+  const lean = 10 * spy + 8 * coil;
   return {
     pose: {
       ...base,
-      pitch: (base.pitch ?? -6) - 10 * spy - 8 * coil,
+      pitch: (base.pitch ?? -6) - lean,
+      legR: base.legR + lean,
+      legL: base.legL + lean,
       twist: 14 * spy + 10 * coil,
       headYaw: lerp(28, look.headYaw, spy),
       headPitch: lerp(-2, look.headPitch, spy),
@@ -270,10 +274,14 @@ export const liuAt = (a: number): LiuState => {
   const lookW = lookAt(LIU_COVER, liuCoverYaw, add3(W, [0, 0, 2.2]), 1.72);
   const lookHp = lookAt(LIU_COVER, liuCoverYaw, add3(HP_COVER, [0, 0, 1.4]), 1.72);
   const base = liuCrouch(LIU_COVER, liuCoverYaw, lerp(0.82, 0.72, alarm));
+  // 往前压多少，两腿就往前送多少（喘气那一下起伏不算）：原来腿不动、上身多压 12°，重心落在脚尖前 0.18 格（姿势体检：重心出脚）
+  const lean = 4 + 8 * alarm;
   return {
     pose: {
       ...base,
-      pitch: (base.pitch ?? -6) - 4 + 2.8 * pant - 8 * alarm,
+      pitch: (base.pitch ?? -6) - lean + 2.8 * pant,
+      legR: base.legR + lean,
+      legL: base.legL + lean,
       headYaw: lerp(lookW.headYaw, lookHp.headYaw, alarm),
       headPitch: lerp(lookW.headPitch, lookHp.headPitch, alarm) + 3 * pant,
       armR: lerp(54, 44, alarm),
