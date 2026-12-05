@@ -235,15 +235,15 @@ export const beat: Beat = {
   hits: [
     ...chaseHits.filter((h) => h.t >= A3END).map(({ hold: _h, ...h }) => ({ ...h, t: A(h.t) })),
     // 弹射那一炮：炸在他脚后跟，爆山级炸坑、成片飞石、坑沿压斜，顺着他崩出去的方向推出三层冲击环。
-    //   机位离炸点 5 米、正在他崩出去那条线上：冲击环收到半径 3.4（头一环冲前 3.7 米，不扫过镜头），环带的炽金灯压到一半；
-    //   环按 5 米、两套叠着放时，灯把两边的深板岩照成砂岩黄，炸后 7 帧还没退（静帧核过；看片乙 该改 11 说过同一种）
+    //   机位离炸点 5 米、正在他崩出去那条线上：冲击环收到半径 3.4（头一环冲前 3.7 米，不扫过镜头），环亮一半，环带的炽金灯单压到 0.1；
+    //   两边深板岩被照成砂岩色的是环的灯（爆炸灯压到 0.01 照样黄，去掉环就不黄）：灯跟着环一半亮时炸后 7 帧还没退（静帧核过；看片乙 该改 11 说过同一种）
     {
       t: A(catapult.t),
       at: catapult.at,
       kind: 'explosion',
       strength: 2.0,
       dir: catapult.dir,
-      look: { tier: 'mountain', size: 2.8, crater: 2.4, verticalScale: 0.6, light: { scale: 0.22 }, embers: 0.45, trails: 0.55, rimTilt: true, rocketBoost: { dir: catapult.dir, radius: 3.4, rings: 3, style: 'rocket', intensity: 0.5 } },
+      look: { tier: 'mountain', size: 2.8, crater: 2.4, verticalScale: 0.6, light: { scale: 0.22 }, embers: 0.45, trails: 0.55, rimTilt: true, rocketBoost: { dir: catapult.dir, radius: 3.4, rings: 3, style: 'rocket', intensity: 0.5, light: 0.1 } },
     },
     // 刘心忠炸自己脚下平射上北墙顶（3 层炽金推冲环 + 炸碎柱顶外沿 + 近景压光杜绝洗白爆闪）
     ...liuRocketHits(A3END, A3END, 99),
