@@ -401,6 +401,16 @@ const shoulderTriangles = (triangles: readonly Triangle[], m: ShoulderMotion): T
   );
   return [...upper, ...lower].map((t): Triangle => [after(t[0]), after(t[1]), after(t[2])]);
 };
+/** 关节以下跟着胳膊的那截：摆角过了 90° 时它靠肩弯内侧的料会吃进肩那一段，而肩那一段在接口处已经照 bend 裁过，接口会裂一道缝透出背景。
+ *  照 bend 对区尾以下那段的裁法（转回去的角平分面，在摆轴转到铰链方向的坐标里）裁掉，两段的口对得上；摆角不到 90° 时裁不到胳膊本身 */
+const clipShoulderInside = (triangles: readonly Triangle[], m: ShoulderMotion): Triangle[] => {
+  if (!m.swing) return [...triangles];
+  const turn = m.twist - m.axis;
+  const turned = (list: readonly Triangle[], angle: number) =>
+    list.map((t): Triangle => [t[0], t[1], t[2]].map((v) => ({ p: turnAboutLimb(v.p, angle), uv: v.uv, n: turnAboutLimb(v.n, angle) })) as unknown as Triangle);
+  const half = -m.swing / 2;
+  return turned(clipByPlane(turned(triangles, turn), { ny: Math.cos(half), nz: -Math.sin(half), d: 0 }, 1), -turn);
+};
 const armPieceCache = new Map<ArmSide, { mat: MatTag; top: Triangle[]; rest: Triangle[] }[]>();
 /** 在关节以下 2 像素切一刀：上面一截走肩的弯法，下面跟着胳膊（肘照旧弯）。正好躺在刀口上的面（皮带、护腕的上下沿）只归下面，免得两边各一份 */
 const armPieces = (side: ArmSide) => {
@@ -452,7 +462,7 @@ const BentArm: React.FC<{ side: ArmSide; elbow: number; pose: FigurePose }> = ({
   const meshes = useMemo(
     () =>
       armPieces(side).map(({ mat, top, rest }) => {
-        const { upper, lower } = bend(rest, { ...figureJoints.elbow, angle });
+        const { upper, lower } = bend(clipShoulderInside(rest, motion), { ...figureJoints.elbow, angle });
         return { mat, geo: bentGeometry([...shoulderTriangles(top, motion), ...upper, ...lower]) };
       }),
     [side, angle, motion],
