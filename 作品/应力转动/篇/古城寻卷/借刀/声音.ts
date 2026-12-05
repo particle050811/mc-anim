@@ -207,8 +207,8 @@ const judgementCutACues = (): Cue[] =>
     const shock: Cue[] = [
       { story: round3(blast + 0.015), asset: '音效/cataclysm.remnant_stomp', lufs: -15, rate: 0.85, at: center, label: '次元斩震退低', tier: '中', len: 0.95, fade: 0.45 },
       { story: round3(blast + 0.03), asset: '音效/entity.generic.explode.3', lufs: -20, rate: 0.72, at: center, label: '次元斩震退轰', tier: '中', len: 0.85, fade: 0.45 },
-      { story: round3(blast + 0.04), asset: '音效/cataclysm.heavy_smash', peak: -11, rate: 0.7, at: center, label: '次元斩重低冲击', tier: '中', len: 1.2, fade: 0.6 },
-      { story: round3(blast + 0.07), asset: '音效/entity.generic.explode.1', lufs: -18, rate: 0.55, at: center, label: '次元斩低轰', tier: '中', len: 1.3, fade: 0.7 },
+      { story: round3(blast + 0.04), asset: '音效/cataclysm.heavy_smash', peak: -12, rate: 0.7, at: center, label: '次元斩重低冲击', tier: '中', len: 1.2, fade: 0.6 },
+      { story: round3(blast + 0.07), asset: '音效/entity.generic.explode.1', lufs: -19, rate: 0.55, at: center, label: '次元斩低轰', tier: '中', len: 1.3, fade: 0.7 },
       { story: round3(blast + 0.045), asset: '音效/block.deepslate_bricks.break.3', peak: -14, rate: 0.82, at: center, label: '次元斩碎石', tier: '中' },
       { story: round3(blast + 0.28), asset: '音效/block.deepslate.fall.2', peak: -18, rate: 1.05, at: center, label: '次元斩碎石', tier: '中' },
     ];
