@@ -2,7 +2,7 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/block.chest.close.3";
+import sound0 from "asset:音效/block.chest.close.1";
 import sound1 from "asset:音效/block.chest.open";
 import sound2 from "asset:音效/block.deepslate.fall.1";
 import sound3 from "asset:音效/block.deepslate.fall.2";
@@ -36,20 +36,20 @@ import sound30 from "asset:音效/entity.generic.explode.1";
 import sound31 from "asset:音效/entity.generic.explode.2";
 import sound32 from "asset:音效/entity.generic.explode.4";
 import sound33 from "asset:音效/entity.warden.heartbeat.1";
-import sound34 from "asset:音效/entity.warden.heartbeat.2";
+import sound34 from "asset:音效/entity.warden.heartbeat.3";
 import sound35 from "asset:音效/entity.warden.sonic_boom.4";
-import sound36 from "asset:音效/entity.warden.tendril_clicks.2";
+import sound36 from "asset:音效/entity.warden.tendril_clicks.1";
 import sound37 from "asset:音效/epicfight.sfx.slam_light";
 import sound38 from "asset:音效/epicfight.skill.rocket_jump";
 import sound39 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
 import sound40 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound41 from "asset:音效/item.armor.equip_generic.6";
-import sound42 from "asset:音效/item.book.page_turn.2";
+import sound41 from "asset:音效/item.armor.equip_generic.4";
+import sound42 from "asset:音效/item.book.page_turn.1";
 import sound43 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/block.chest.close.3": sound0,
+    "音效/block.chest.close.1": sound0,
     "音效/block.chest.open": sound1,
     "音效/block.deepslate.fall.1": sound2,
     "音效/block.deepslate.fall.2": sound3,
@@ -83,15 +83,15 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.2": sound31,
     "音效/entity.generic.explode.4": sound32,
     "音效/entity.warden.heartbeat.1": sound33,
-    "音效/entity.warden.heartbeat.2": sound34,
+    "音效/entity.warden.heartbeat.3": sound34,
     "音效/entity.warden.sonic_boom.4": sound35,
-    "音效/entity.warden.tendril_clicks.2": sound36,
+    "音效/entity.warden.tendril_clicks.1": sound36,
     "音效/epicfight.sfx.slam_light": sound37,
     "音效/epicfight.skill.rocket_jump": sound38,
     "音效/irons_spellbooks.spell.shockwave.cast": sound39,
     "音效/irons_spellbooks.spell.sonic_boom.cast": sound40,
-    "音效/item.armor.equip_generic.6": sound41,
-    "音效/item.book.page_turn.2": sound42,
+    "音效/item.armor.equip_generic.4": sound41,
+    "音效/item.book.page_turn.1": sound42,
     "音效/item.elytra.flying": sound43,
   },
   表: soundTable,

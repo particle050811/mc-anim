@@ -42,7 +42,7 @@ import sound36 from "asset:音效/block.sculk_sensor.clicking_stop.2";
 import sound37 from "asset:音效/block.sculk_sensor.clicking_stop.3";
 import sound38 from "asset:音效/block.sculk_sensor.clicking_stop.4";
 import sound39 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound40 from "asset:音效/block.sculk_shrieker.shriek.1";
+import sound40 from "asset:音效/block.sculk_shrieker.shriek.5";
 import sound41 from "asset:音效/block.stone.break.1";
 import sound42 from "asset:音效/block.stone.break.2";
 import sound43 from "asset:音效/block.stone.break.3";
@@ -51,7 +51,7 @@ import sound45 from "asset:音效/block.tuff.break.1";
 import sound46 from "asset:音效/block.tuff.break.2";
 import sound47 from "asset:音效/block.tuff.break.3";
 import sound48 from "asset:音效/block.tuff.break.4";
-import sound49 from "asset:音效/block.wood.break.1";
+import sound49 from "asset:音效/block.wood.break.3";
 import sound50 from "asset:音效/cataclysm.ignis_impact.1";
 import sound51 from "asset:音效/cataclysm.ignis_impact.2";
 import sound52 from "asset:音效/cataclysm.ignis_impact.3";
@@ -60,10 +60,10 @@ import sound54 from "asset:音效/cataclysm.remnant_shockwave";
 import sound55 from "asset:音效/cataclysm.remnant_stomp";
 import sound56 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound57 from "asset:音效/efn.whoosh_heavy_2";
-import sound58 from "asset:音效/efn.whoosh_light_2";
-import sound59 from "asset:音效/efn.whoosh_light_3";
-import sound60 from "asset:音效/efn.whoosh_light_4";
-import sound61 from "asset:音效/entity.creeper.hurt.4";
+import sound58 from "asset:音效/efn.whoosh_light_1";
+import sound59 from "asset:音效/efn.whoosh_light_2";
+import sound60 from "asset:音效/efn.whoosh_light_3";
+import sound61 from "asset:音效/entity.creeper.hurt.3";
 import sound62 from "asset:音效/entity.firework_rocket.large_blast";
 import sound63 from "asset:音效/entity.firework_rocket.large_blast_far";
 import sound64 from "asset:音效/entity.generic.big_fall";
@@ -118,7 +118,7 @@ const soundUrl: SoundUrl = {
     "音效/block.sculk_sensor.clicking_stop.3": sound37,
     "音效/block.sculk_sensor.clicking_stop.4": sound38,
     "音效/block.sculk_sensor.clicking_stop.5": sound39,
-    "音效/block.sculk_shrieker.shriek.1": sound40,
+    "音效/block.sculk_shrieker.shriek.5": sound40,
     "音效/block.stone.break.1": sound41,
     "音效/block.stone.break.2": sound42,
     "音效/block.stone.break.3": sound43,
@@ -127,7 +127,7 @@ const soundUrl: SoundUrl = {
     "音效/block.tuff.break.2": sound46,
     "音效/block.tuff.break.3": sound47,
     "音效/block.tuff.break.4": sound48,
-    "音效/block.wood.break.1": sound49,
+    "音效/block.wood.break.3": sound49,
     "音效/cataclysm.ignis_impact.1": sound50,
     "音效/cataclysm.ignis_impact.2": sound51,
     "音效/cataclysm.ignis_impact.3": sound52,
@@ -136,10 +136,10 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_stomp": sound55,
     "音效/cataclysm.remnant_tail_slam_3": sound56,
     "音效/efn.whoosh_heavy_2": sound57,
-    "音效/efn.whoosh_light_2": sound58,
-    "音效/efn.whoosh_light_3": sound59,
-    "音效/efn.whoosh_light_4": sound60,
-    "音效/entity.creeper.hurt.4": sound61,
+    "音效/efn.whoosh_light_1": sound58,
+    "音效/efn.whoosh_light_2": sound59,
+    "音效/efn.whoosh_light_3": sound60,
+    "音效/entity.creeper.hurt.3": sound61,
     "音效/entity.firework_rocket.large_blast": sound62,
     "音效/entity.firework_rocket.large_blast_far": sound63,
     "音效/entity.generic.big_fall": sound64,

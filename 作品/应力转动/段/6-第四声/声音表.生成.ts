@@ -4,23 +4,23 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 
 const soundTable: SoundTable = {
   "asset": {
-    "音效/ambient.cave.13": {
-      "duration": 3.75,
-      "peakDb": 0.1,
-      "loudness": -16.4,
-      "sha": "509c9516d708"
-    },
     "音效/ambient.cave.2": {
       "duration": 6.97585,
       "peakDb": -8.6,
       "loudness": -23.4,
       "sha": "86589a436ade"
     },
-    "音效/ambient.cave.5": {
-      "duration": 9.2,
-      "peakDb": -5.1,
-      "loudness": -17.6,
-      "sha": "f210f15abce8"
+    "音效/ambient.cave.4": {
+      "duration": 6.4,
+      "peakDb": -8.4,
+      "loudness": -24.7,
+      "sha": "d54c4c5037ed"
+    },
+    "音效/ambient.cave.7": {
+      "duration": 6.118707,
+      "peakDb": -5.5,
+      "loudness": -21.2,
+      "sha": "5db5d586a86d"
     },
     "音效/block.amethyst_block.break.2": {
       "duration": 1.282333,
@@ -34,23 +34,23 @@ const soundTable: SoundTable = {
       "loudness": -29.4,
       "sha": "b528f625d518"
     },
-    "音效/block.amethyst_block.hit.11": {
-      "duration": 3.400542,
-      "peakDb": -17.5,
-      "loudness": -40.3,
-      "sha": "d35f188b53a2"
-    },
-    "音效/block.amethyst_block.hit.12": {
-      "duration": 2.868375,
+    "音效/block.amethyst_block.hit.1": {
+      "duration": 2.800979,
       "peakDb": -11.3,
-      "loudness": -38.4,
-      "sha": "b46fc3790415"
+      "loudness": -36.1,
+      "sha": "68ef949f8218"
     },
-    "音效/block.amethyst_block.hit.6": {
-      "duration": 2.868375,
-      "peakDb": -10.8,
-      "loudness": -34.3,
-      "sha": "3b111be34b9f"
+    "音效/block.amethyst_block.hit.4": {
+      "duration": 3.420063,
+      "peakDb": -14.5,
+      "loudness": -33.3,
+      "sha": "70d33ca533db"
+    },
+    "音效/block.amethyst_block.hit.9": {
+      "duration": 2.849729,
+      "peakDb": -13.6,
+      "loudness": -41.2,
+      "sha": "db5236910c34"
     },
     "音效/block.basalt.break.1": {
       "duration": 0.501708,
@@ -418,11 +418,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
-    "音效/block.wood.break.1": {
+    "音效/block.wood.break.3": {
       "duration": 0.5,
-      "peakDb": -1.9,
-      "loudness": -26.3,
-      "sha": "cb6071c83a7f"
+      "peakDb": -5,
+      "loudness": -29.4,
+      "sha": "cf6be2314c08"
+    },
+    "音效/block.wool.break.1": {
+      "duration": 0.203469,
+      "peakDb": -6.9,
+      "loudness": -70,
+      "sha": "8a716f2a3cbf"
     },
     "音效/block.wool.break.2": {
       "duration": 0.203469,
@@ -544,11 +550,11 @@ const soundTable: SoundTable = {
       "loudness": -7.2,
       "sha": "a24049e0a859"
     },
-    "音效/efn.whoosh_heavy_2": {
-      "duration": 1.3,
-      "peakDb": -7.8,
-      "loudness": -23.8,
-      "sha": "1207a2cc64fa"
+    "音效/efn.whoosh_heavy_1": {
+      "duration": 1.22,
+      "peakDb": -8.8,
+      "loudness": -23.3,
+      "sha": "95a84facdccc"
     },
     "音效/efn.whoosh_heavy_3": {
       "duration": 0.8,
@@ -616,17 +622,17 @@ const soundTable: SoundTable = {
       "loudness": -21.4,
       "sha": "9492b5233938"
     },
-    "音效/entity.creeper.hurt.1": {
-      "duration": 0.461179,
-      "peakDb": 0.7,
-      "loudness": -17.8,
-      "sha": "a5f3b96b194f"
-    },
     "音效/entity.creeper.hurt.2": {
       "duration": 0.485442,
       "peakDb": -4.9,
       "loudness": -21.9,
       "sha": "1154ea9daaff"
+    },
+    "音效/entity.creeper.hurt.3": {
+      "duration": 0.461179,
+      "peakDb": -8.2,
+      "loudness": -28.3,
+      "sha": "ffcc84fa087b"
     },
     "音效/entity.creeper.hurt.4": {
       "duration": 0.515782,
@@ -778,11 +784,11 @@ const soundTable: SoundTable = {
       "loudness": -31.3,
       "sha": "a6641aa3076c"
     },
-    "音效/entity.warden.nearby_closest.2": {
-      "duration": 6.776438,
-      "peakDb": -2.5,
-      "loudness": -21.8,
-      "sha": "a35ab2d6f17e"
+    "音效/entity.warden.nearby_closest.3": {
+      "duration": 6.047521,
+      "peakDb": -1.8,
+      "loudness": -20.6,
+      "sha": "20dd036c9ff8"
     },
     "音效/epicfight.entity.hit.blade.1": {
       "duration": 0.552154,

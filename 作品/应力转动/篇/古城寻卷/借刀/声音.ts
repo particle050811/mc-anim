@@ -505,7 +505,7 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 // 6-古城无声 那一声从切进来那一刻起；7-传送脱身 那一声放在镜 6「远望烟海」（4.25s）并限 1.15s 淡净，在 5.55s 台词「……死了？」前归零且不拖进 7-撤
 const AMBIENT_SPECS: readonly { story: number; asset?: string; len?: number; fade?: number }[] = [
   { story: storyAt('6-古城无声', 0), asset: '音效/ambient.cave.2' },
-  { story: storyAt('6-追兵落城', 6.1) },
+  { story: storyAt('6-追兵落城', 4.85) },
   { story: storyAt('6-迫击炮', 7.2) },
   { story: storyAt('7-传送脱身', 4.25), len: 1.15, fade: 0.45 },
 ];

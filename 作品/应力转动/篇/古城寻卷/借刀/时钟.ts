@@ -8,7 +8,7 @@ export type SceneKey = (typeof scenes)[keyof typeof scenes];
 /** 段键、所属场、段长（秒）。顺序就是成片顺序（清单.ts 照这个排） */
 export const segmentPlan = [
   { key: '6-古城无声', scene: scenes.first, sec: 5 },
-  { key: '6-追兵落城', scene: scenes.first, sec: 8 },
+  { key: '6-追兵落城', scene: scenes.first, sec: 6.5 },
   { key: '6-风矢借道', scene: scenes.first, sec: 8 },
   { key: '6-破墙追击', scene: scenes.first, sec: 7 },
   { key: '6-拆恼鬼', scene: scenes.first, sec: 9 },
