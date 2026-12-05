@@ -51,7 +51,7 @@ import sound45 from "asset:音效/block.tuff.break.1";
 import sound46 from "asset:音效/block.tuff.break.2";
 import sound47 from "asset:音效/block.tuff.break.3";
 import sound48 from "asset:音效/block.tuff.break.4";
-import sound49 from "asset:音效/block.wood.break.4";
+import sound49 from "asset:音效/block.wood.break.1";
 import sound50 from "asset:音效/cataclysm.ignis_impact.1";
 import sound51 from "asset:音效/cataclysm.ignis_impact.2";
 import sound52 from "asset:音效/cataclysm.ignis_impact.3";
@@ -128,7 +128,7 @@ const soundUrl: SoundUrl = {
     "音效/block.tuff.break.2": sound46,
     "音效/block.tuff.break.3": sound47,
     "音效/block.tuff.break.4": sound48,
-    "音效/block.wood.break.4": sound49,
+    "音效/block.wood.break.1": sound49,
     "音效/cataclysm.ignis_impact.1": sound50,
     "音效/cataclysm.ignis_impact.2": sound51,
     "音效/cataclysm.ignis_impact.3": sound52,
