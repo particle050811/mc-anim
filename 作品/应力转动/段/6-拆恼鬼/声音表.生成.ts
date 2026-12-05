@@ -196,11 +196,11 @@ const soundTable: SoundTable = {
       "loudness": -22,
       "sha": "ec03b8fedb57"
     },
-    "音效/block.grindstone.use.1": {
-      "duration": 0.642979,
-      "peakDb": -7,
-      "loudness": -20,
-      "sha": "9c6f49cc006f"
+    "音效/block.grindstone.use.2": {
+      "duration": 0.869771,
+      "peakDb": -9.2,
+      "loudness": -21.9,
+      "sha": "6ac3593fc592"
     },
     "音效/block.lava.pop": {
       "duration": 0.131497,
@@ -370,11 +370,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
-    "音效/block.wood.break.3": {
+    "音效/block.wood.break.1": {
       "duration": 0.5,
-      "peakDb": -5,
-      "loudness": -29.4,
-      "sha": "cf6be2314c08"
+      "peakDb": -1.9,
+      "loudness": -26.3,
+      "sha": "cb6071c83a7f"
     },
     "音效/block.wool.break.2": {
       "duration": 0.203469,
@@ -525,6 +525,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.2,
       "loudness": -28.3,
       "sha": "ffcc84fa087b"
+    },
+    "音效/entity.creeper.hurt.4": {
+      "duration": 0.515782,
+      "peakDb": -0.5,
+      "loudness": -20.5,
+      "sha": "72dbbc987301"
     },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,

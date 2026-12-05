@@ -364,11 +364,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
-    "音效/block.wood.break.3": {
+    "音效/block.wood.break.1": {
       "duration": 0.5,
-      "peakDb": -5,
-      "loudness": -29.4,
-      "sha": "cf6be2314c08"
+      "peakDb": -1.9,
+      "loudness": -26.3,
+      "sha": "cb6071c83a7f"
     },
     "音效/block.wool.place.1": {
       "duration": 0.203469,
