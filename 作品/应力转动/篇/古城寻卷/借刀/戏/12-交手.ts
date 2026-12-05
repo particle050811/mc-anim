@@ -17,7 +17,7 @@ import { wardenSprint } from '@库/生物/监守者疾冲.ts';
 import { poseMove, wardenLeap, wardenPunch, wardenSonicBoom, wardenStagger, wardenTurn } from '@库/生物/监守者招式.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
-import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
+import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { flyHoming, homingStateAt, pathBlast } from '@库/特效/追踪弹道.ts';
 import { sparksGlows, type SparkEmitter } from '@库/特效/火星.ts';
 import { dustColors, dustJet, type Puff } from '@库/特效/烟尘计划.ts';
@@ -616,8 +616,20 @@ const hud = (): HudState => ({});
 
 // ---------- 拔刀剑剑技：被迫硬架弧 + 起手横弧 + 拔刀剑原样次元斩·甲（R=3.8m + 高对比度菲涅尔外轮廓壳） ----------
 const tipAt = (t: number) => bladePoints(liYingAt(t).pose, bladeAt(t)).tip;
+// 硬架那一刀的刀光：绕架住那一刻的刀根画、外半径取刀长的 1.2 倍（弧带落在刀身外半截、刀尖再出去一点，只有刀长太细看不见），从 5 帧前的刀身方向扫到架住那一刻的刀身方向，弧的收尾就是刀这一刻的位置、拳砸上来的地方，
+//   扫的方向就是刀真走的方向（从下往上迎拳）。原来用刀尖三点的外接圆放大 1.3 倍、最小 1.4 格，弧被推到刀下面一截，看着像刀砍到下面、白光却冒在上面（用户 12-05 发布版 4379）
+const guardArc = (): SlashArc => {
+  const [t0, t1] = [T.clash - f(5), T.clash];
+  const b0 = bladePoints(liYingAt(t0).pose, bladeAt(t0));
+  const b1 = bladePoints(liYingAt(t1).pose, bladeAt(t1));
+  const d0 = norm3(sub3(b0.tip, b0.root));
+  const d1 = norm3(sub3(b1.tip, b1.root));
+  const n = norm3([d0[1] * d1[2] - d0[2] * d1[1], d0[2] * d1[0] - d0[0] * d1[2], d0[0] * d1[1] - d0[1] * d1[0]]);
+  const cos = Math.max(-1, Math.min(1, d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2]));
+  return { sec: t0, center: b1.root, normal: n, from: d0, sweepDeg: (Math.acos(cos) * 180) / Math.PI, radius: 1.2 * dist3(b1.tip, b1.root), sweepSec: f(5), intensity: 1.0, seed: 1220 };
+};
 const swordArts: SwordArt[] = [
-  { kind: 'arc', arc: arcFromPoints(T.clash - f(5), tipAt(T.clash - f(5)), tipAt(T.clash - f(2.5)), tipAt(T.clash), { radiusScale: 1.3, minRadius: 1.4, sweepSec: f(5), intensity: 1.0, seed: 1220 }) },
+  { kind: 'arc', arc: guardArc() },
   { kind: 'arc', arc: arcFromPoints(T.jcDraw, tipAt(T.jcDraw), tipAt((T.jcDraw + T.jcArcEnd) / 2), tipAt(T.jcArcEnd), { radiusScale: 1.35, minRadius: 1.5, sweepSec: T.jcArcEnd - T.jcDraw, intensity: 0.95, seed: 1225 }) },
   // 球半径收敛至 3.2m（仍完整罩住 2.9m 监守者，同时压小外扩风月牙与径向模糊半径，避免糊住画左收刀李樱）
   { kind: 'jc', jc: { sec: T.click, center: jcCenter, radius: 3.2, buildSec: 0.8, variant: 'A', rimContrast: true, seed: 1230 } },
