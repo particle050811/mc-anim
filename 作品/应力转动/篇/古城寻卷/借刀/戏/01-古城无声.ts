@@ -170,8 +170,9 @@ const shotT = {
   wool: [SHOT_CITY_END, landC.t1 + 0.08],
   // 疾行切在她从 A 段朝北起跳那一刻（原来跟到起跳后 0.12 秒；机位按前后 0.6 秒的弦提前往北转，她在 A 段上就贴着画左边缘出画，看片甲 S7）。
   //   早切到落 A 也不行：入屋头 3 帧她还在南墙后面
-  sprint: [landC.t1 + 0.08, jumpRoom.t0 + 0.01],
-  room: [jumpRoom.t0 + 0.01, times.open - 0.2],
+  //   起跳那一帧她整个人朝北一转（跑跳轨），落在入屋头一帧（她在 22 米外）
+  sprint: [landC.t1 + 0.08, jumpRoom.t0],
+  room: [jumpRoom.t0, times.open - 0.2],
   // 开箱到提示框里的字出全，合上那一镜看她看提示、闷响
   open: [times.open - 0.2, times.hoverTome + 0.12],
   close: [times.hoverTome + 0.12, times.standUp + 0.05],
