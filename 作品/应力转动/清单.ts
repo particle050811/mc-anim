@@ -51,6 +51,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '核对-人物动作', 章: '核对' },
   { key: '核对-剑技', 章: '核对' },
   { key: '核对-爆山级破坏', 章: '核对' },
+  { key: '核对-李樱关节', 章: '核对' },
 ];
 
 /** 求解缓存的入口（名 → 相对本目录的模块）：打包时按它们的依赖闭包算代码层指纹（pipeline/指纹/求解指纹.ts、engine/core/求解缓存.ts） */
