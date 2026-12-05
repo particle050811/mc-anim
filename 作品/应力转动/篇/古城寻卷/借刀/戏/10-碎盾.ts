@@ -94,7 +94,8 @@ const S1 = leap.end.p;
 // 砸空起身立刻听见西南 12 米外正拼命西逃的刘心忠沉重脚步，拧身以 23.4 m/s（统一现片速度）压肩斜冲截杀
 const turnLiu = wardenTurn({ from: leap.end, startSec: T0.turnLiu0, lookAt: L1, sec: 0.28 });
 const PUNCH_DIR = flat(sub3(L1, G4(-867.26, -51.0, 224.06)));
-const P1 = add3(add3(L1, scale3(PUNCH_DIR, -3.15)), scale3([-PUNCH_DIR[1], PUNCH_DIR[0], 0], -0.4));
+// 停在离他 2.6 格：直拳最多够 2.7 格（库/生物/监守者招式.ts），拳头穿过护盾打到他本人（用户 12-05，3535：「手越过护盾打到本体击飞」；原来 3.15 格只够到盾面）
+const P1 = add3(add3(L1, scale3(PUNCH_DIR, -2.6)), scale3([-PUNCH_DIR[1], PUNCH_DIR[0], 0], -0.4));
 const shieldDir = norm3(sub3(add3(P1, [0, 0, 1.8]), add3(L1, [0, 0, 1.6])));
 const shieldAtP = add3(add3(L1, scale3(flat(shieldDir), 1.05)), [0, 0, 1.45]);
 
@@ -112,7 +113,11 @@ const timeAtDist = (m: WardenMove, d: number) => {
 };
 const ruinT = timeAtDist(wardenSprint(sprintOpts), alongToX(-858) - 0.9);
 const charge = wardenSprint({ ...sprintOpts, lookAt: shieldAtP, shoulder: { from: ruinT - 0.1, to: ruinT + 0.12, side: 'right' }, bumps: [{ sec: ruinT, slow: 0.2, dur: 0.1 }] });
-const punch = wardenPunch({ from: { p: P1, entityYaw: charge.end.entityYaw }, target: shieldAtP, startSec: charge.t1 - 0.03 });
+/** 拳头打到的地方：他胸口 */
+const LIU_CHEST = add3(L1, [0, 0, 1.25]);
+const punch = wardenPunch({ from: { p: P1, entityYaw: charge.end.entityYaw }, target: LIU_CHEST, startSec: charge.t1 - 0.03 });
+/** 拳头穿过盾面那一点（盾心往下挪到胸口高） */
+const FIST_ON_SHIELD = add3(LIU_CHEST, scale3(flat(shieldDir), 1.05));
 const strikeEv = evOf(punch, 'strike');
 const ramEv = evOf(charge, 'ram');
 
@@ -141,6 +146,9 @@ const tBase = {
   slam: slamEv.sec,
   ruin: ruinT,
   punch: strikeEv.sec,
+  // 拳头碰上盾面裂、下一帧碎，再一帧打到他本人（拳不在盾面停）
+  shieldCrack: strikeEv.sec - 3 / 60,
+  shieldBreak: strikeEv.sec - 2 / 60,
   shatter: strikeEv.sec + 0.001,
 };
 // 刘心忠以 109.2 m/s 3D 爆发初速（水平 82.1 m/s）撞断两根亭柱飞出废墟，撞柱骤减后滑停
@@ -172,7 +180,8 @@ const BOOM_HIT = t.fire + dist3(boomOrigin, boomTarget) / 120 - FIRE_HOLD;
 const stops: HitStop[] = [
   { t: t.slam, hold: 10 / 60 },
   { t: t.ruin, hold: 6 / 60 },
-  { t: t.punch, hold: 16 / 60 },
+  // 打中他本人那一下只顿 4 帧（用户 12-05，3535：原来拳停在盾面顿 16 帧，要力大砖飞）
+  { t: t.punch, hold: 4 / 60 },
   { t: t.liuPillar, hold: 6 / 60 },
   { t: t.blast, hold: 6 / 60 },
   { t: t.fire, hold: FIRE_HOLD },
@@ -418,7 +427,7 @@ const arrowsAt = (a: number): ArrowState[] => [b9.pinnedArrow(wardenMove.at(a), 
 
 // ---------- 护盾 ----------
 const shieldAt = (a: number): ShieldState | undefined => {
-  if (a < t.shieldUp || a >= t.shatter + 0.02) return undefined;
+  if (a < t.shieldUp || a >= t.shieldBreak + 0.02) return undefined;
   return { at: shieldAtP, dir: shieldDir, sec: a - t.shieldUp, fade: smoothstep01(win(a, t.shieldUp, t.shieldUp + 0.1)) };
 };
 
@@ -465,6 +474,8 @@ const rocket1Dir = norm3(sub3(liuRocket.at(t.rocket + 0.03), AS));
 const rocket2Dir = norm3(sub3(hpBlast.at(t.blast + 0.03), HL));
 
 const hits: HitEvent[] = [
+  // 拳头穿过碎盾打在他胸口：轰飞（后面接撞穿亭柱、撞墙）
+  { t: t.shatter, at: LIU_CHEST, kind: 'punch', strength: 2.4, dir: PUNCH_DIR },
   // 爆坑级跳砸双拳砸地（压低近景锤击火花防粗亮黄长条遮挡坑口与监守者，f=68-74）
   { t: t.slam, at: add3(slamEv.p, [0, 0, 0.3]), kind: 'hammer', strength: 2.4, dir: [0, 0, -1], look: { sparkScale: 0.16, light: { distance: 26, decaySec: 0.35 } } },
   // 23.4 m/s 贯墙级撞穿中东断墙（压低命中火花防粗亮黄长条盖死贯墙洞口，f=144-162）
@@ -736,8 +747,9 @@ export const beat: Beat = {
   shield: shieldAt,
   // 终结档一拳碎盾：16 帧停顿爬满裂纹 → 停完瞬间 3 帧反色 + 200 发光碎片崩飞
   shieldHits: [
-    { t: t.punch, at: shieldAtP, kind: 'fist', dir: PUNCH_DIR, strength: 2.0, shatter: false, look: { uncapped: true, cracks: true, cracksSec: 0.45, cracksWidth: 2.6 } },
-    { t: t.shatter, at: shieldAtP, kind: 'fist', dir: PUNCH_DIR, strength: 2.8, shatter: true, look: { uncapped: true, cracks: false, invertFrames: ['invert', 'threshold', 'threshold'] }, shards: { fine: 2.2, speed: 1.6, glow: 1, solid: 0.5, life: 1.5, drag: 4 } },
+    // 裂纹从拳头砸中盾面那一点往外裂、画在盾上（护盾裂纹.ts），不出整屏裂纹叠层（用户 12-05，3542：「裂纹长在了画面上而不是护盾上」）
+    { t: t.shieldCrack, at: FIST_ON_SHIELD, kind: 'fist', dir: PUNCH_DIR, strength: 2.0, shatter: false, look: { uncapped: true, cracks: false } },
+    { t: t.shieldBreak, at: FIST_ON_SHIELD, kind: 'fist', dir: PUNCH_DIR, strength: 2.8, shatter: true, look: { uncapped: true, cracks: false, invertFrames: ['invert', 'threshold', 'threshold'] }, shards: { fine: 2.2, speed: 1.6, glow: 1, solid: 0.5, life: 1.5, drag: 4 } },
   ],
   stops,
   hits,
