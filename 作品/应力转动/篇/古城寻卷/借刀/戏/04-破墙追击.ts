@@ -84,8 +84,13 @@ const huangPanAt = (a: number): HuangPanState => {
     //   右腿照 6-拆恼鬼 的关键帧（它的 −1 秒 flyingKick → 0.3 秒踹到时 legR 70，ease in）往下压，切过去那一帧对得上
     const u05 = Math.min(1, Math.max(0, (a - endA + 1) / (handoffB1.huangPanImpact.story - handoffB1.story + 1)));
     const kick = placePose({ ...full(fk), legR: lerp(fk.legR, 70, u05 * u05), legL: lerp(fk.legL, 110, tuck), kneeL: lerp(fk.kneeL, 160, tuck), legLRoll: 25 * tuck, legRRoll: -50 * sweep }, hpTrack.at(c), diveYaw);
+    //   扛弓的左臂（bowShoulder）单独 0.2 秒放成飞踢的手：原来从没扛弓的 p 混过去，起跳那一帧左臂先掉成疾跑的摆臂（armL 160 → −27，一帧 187°，
+    //   姿势体检，用户 12-05 要像真人）。0.2 秒以后照旧是飞踢，段尾交接 B1 不变
+    const lift = smoothstep01(win(c, hpTimes.takeoff, hpTimes.takeoff + 0.2));
+    const dive = mixPose({ ...p, ...bowShoulder }, kick, k);
+    const pose = lift >= 1 ? dive : { ...dive, armL: lerp(bowShoulder.armL, kick.armL, lift), armLRoll: lerp(bowShoulder.armLRoll, kick.armLRoll, lift), elbowL: lerp(bowShoulder.elbowL, kick.elbowL ?? 0, lift) };
     // 北墙顶飞扑（起跳接 6-拆恼鬼）开 5 槽高速破风残影
-    return { pose: { ...mixPose(p, kick, k), ground: 0 }, afterimage: 'highSpeed' };
+    return { pose: { ...pose, ground: 0 }, afterimage: 'highSpeed' };
   }
   const carry = act === 'run' || act === 'air' ? bowShoulder : {};
   const run = { ...p, ...carry };
