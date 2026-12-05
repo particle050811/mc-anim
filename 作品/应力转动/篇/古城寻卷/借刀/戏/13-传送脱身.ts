@@ -332,7 +332,8 @@ const eastBrakeCam = smoothShot(
     return {
       pos: lerpV(add3(mid, [3.6, -4.0, 4.3]), G4(-819.6, -39.9, 216.0), brakeK) as V3,
       tgt: add3(mid, [0, 0, 1.05]),
-      lens: lerp(21, 23, brakeK),
+      // 第六轮焦距收紧（21/23 → 27/31）：高俯拍两人太小，急刹回头读不清（看片丁 12-05 该改）
+      lens: lerp(27, 31, brakeK),
     };
   },
   { posSigmaSec: 0.08, posZSigmaSec: 0.14, dirSigmaSec: 0.09 },
