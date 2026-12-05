@@ -30,55 +30,57 @@ import sound24 from "asset:音效/block.pointed_dripstone.land.2";
 import sound25 from "asset:音效/block.pointed_dripstone.land.3";
 import sound26 from "asset:音效/block.pointed_dripstone.land.4";
 import sound27 from "asset:音效/block.pointed_dripstone.land.5";
-import sound28 from "asset:音效/block.sculk_sensor.clicking.1";
-import sound29 from "asset:音效/block.sculk_sensor.clicking.2";
-import sound30 from "asset:音效/block.sculk_sensor.clicking.3";
-import sound31 from "asset:音效/block.sculk_sensor.clicking.4";
-import sound32 from "asset:音效/block.sculk_sensor.clicking.5";
-import sound33 from "asset:音效/block.sculk_sensor.clicking_stop.1";
-import sound34 from "asset:音效/block.sculk_sensor.clicking_stop.4";
-import sound35 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound36 from "asset:音效/block.sculk_shrieker.shriek.2";
-import sound37 from "asset:音效/block.stone.break.1";
-import sound38 from "asset:音效/block.stone.break.2";
-import sound39 from "asset:音效/block.stone.break.4";
-import sound40 from "asset:音效/block.tuff.break.2";
-import sound41 from "asset:音效/block.tuff.break.3";
-import sound42 from "asset:音效/block.tuff.break.4";
-import sound43 from "asset:音效/cataclysm.ignis_impact.2";
-import sound44 from "asset:音效/cataclysm.ignis_impact.3";
-import sound45 from "asset:音效/cataclysm.monstrosityland";
-import sound46 from "asset:音效/cataclysm.remnant_stomp";
-import sound47 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound48 from "asset:音效/create.fwoomp";
-import sound49 from "asset:音效/efn.parry.1";
-import sound50 from "asset:音效/efn.whoosh_heavy_2";
-import sound51 from "asset:音效/efn.whoosh_heavy_4";
-import sound52 from "asset:音效/efn.whoosh_light_1";
-import sound53 from "asset:音效/efn.whoosh_light_2";
-import sound54 from "asset:音效/efn.yamato_in";
-import sound55 from "asset:音效/entity.arrow.shoot";
-import sound56 from "asset:音效/entity.creeper.hurt.1";
-import sound57 from "asset:音效/entity.ender_dragon.flap.3";
-import sound58 from "asset:音效/entity.firework_rocket.large_blast";
-import sound59 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound60 from "asset:音效/entity.generic.big_fall";
-import sound61 from "asset:音效/entity.generic.explode.1";
-import sound62 from "asset:音效/entity.generic.explode.2";
-import sound63 from "asset:音效/entity.generic.explode.3";
-import sound64 from "asset:音效/entity.illusioner.mirror_move.1";
-import sound65 from "asset:音效/entity.minecart.inside";
-import sound66 from "asset:音效/entity.warden.nearby_close.1";
-import sound67 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound68 from "asset:音效/epicfight.entity.hit.clash";
-import sound69 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound70 from "asset:音效/epicfight.sfx.slam_light";
-import sound71 from "asset:音效/epicfight.skill.rocket_jump";
-import sound72 from "asset:音效/irons_spellbooks.spell.gust.cast.1";
-import sound73 from "asset:音效/item.armor.equip_generic.1";
-import sound74 from "asset:音效/item.spyglass.use.4";
-import sound75 from "asset:音效/item.trident.hit.3";
-import sound76 from "asset:音效/item.trident.throw.2";
+import sound28 from "asset:音效/block.portal.trigger";
+import sound29 from "asset:音效/block.sculk_sensor.clicking.1";
+import sound30 from "asset:音效/block.sculk_sensor.clicking.2";
+import sound31 from "asset:音效/block.sculk_sensor.clicking.3";
+import sound32 from "asset:音效/block.sculk_sensor.clicking.4";
+import sound33 from "asset:音效/block.sculk_sensor.clicking.5";
+import sound34 from "asset:音效/block.sculk_sensor.clicking_stop.1";
+import sound35 from "asset:音效/block.sculk_sensor.clicking_stop.4";
+import sound36 from "asset:音效/block.sculk_sensor.clicking_stop.5";
+import sound37 from "asset:音效/block.sculk_shrieker.shriek.2";
+import sound38 from "asset:音效/block.stone.break.1";
+import sound39 from "asset:音效/block.stone.break.2";
+import sound40 from "asset:音效/block.stone.break.4";
+import sound41 from "asset:音效/block.tuff.break.2";
+import sound42 from "asset:音效/block.tuff.break.3";
+import sound43 from "asset:音效/block.tuff.break.4";
+import sound44 from "asset:音效/cataclysm.ignis_impact.2";
+import sound45 from "asset:音效/cataclysm.ignis_impact.3";
+import sound46 from "asset:音效/cataclysm.monstrosityland";
+import sound47 from "asset:音效/cataclysm.remnant_stomp";
+import sound48 from "asset:音效/cataclysm.remnant_tail_slam_3";
+import sound49 from "asset:音效/create.fwoomp";
+import sound50 from "asset:音效/efn.parry.1";
+import sound51 from "asset:音效/efn.whoosh_heavy_2";
+import sound52 from "asset:音效/efn.whoosh_heavy_4";
+import sound53 from "asset:音效/efn.whoosh_light_1";
+import sound54 from "asset:音效/efn.whoosh_light_2";
+import sound55 from "asset:音效/efn.yamato_in";
+import sound56 from "asset:音效/entity.arrow.shoot";
+import sound57 from "asset:音效/entity.creeper.hurt.1";
+import sound58 from "asset:音效/entity.ender_dragon.flap.3";
+import sound59 from "asset:音效/entity.firework_rocket.large_blast";
+import sound60 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound61 from "asset:音效/entity.generic.big_fall";
+import sound62 from "asset:音效/entity.generic.explode.1";
+import sound63 from "asset:音效/entity.generic.explode.2";
+import sound64 from "asset:音效/entity.generic.explode.3";
+import sound65 from "asset:音效/entity.illusioner.mirror_move.1";
+import sound66 from "asset:音效/entity.minecart.inside";
+import sound67 from "asset:音效/entity.warden.nearby_close.1";
+import sound68 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound69 from "asset:音效/epicfight.entity.hit.clash";
+import sound70 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound71 from "asset:音效/epicfight.sfx.slam_light";
+import sound72 from "asset:音效/epicfight.skill.rocket_jump";
+import sound73 from "asset:音效/irons_spellbooks.spell.gust.cast.1";
+import sound74 from "asset:音效/irons_spellbooks.spell.gust.charge";
+import sound75 from "asset:音效/item.armor.equip_generic.1";
+import sound76 from "asset:音效/item.spyglass.use.4";
+import sound77 from "asset:音效/item.trident.hit.3";
+import sound78 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -110,55 +112,57 @@ const soundUrl: SoundUrl = {
     "音效/block.pointed_dripstone.land.3": sound25,
     "音效/block.pointed_dripstone.land.4": sound26,
     "音效/block.pointed_dripstone.land.5": sound27,
-    "音效/block.sculk_sensor.clicking.1": sound28,
-    "音效/block.sculk_sensor.clicking.2": sound29,
-    "音效/block.sculk_sensor.clicking.3": sound30,
-    "音效/block.sculk_sensor.clicking.4": sound31,
-    "音效/block.sculk_sensor.clicking.5": sound32,
-    "音效/block.sculk_sensor.clicking_stop.1": sound33,
-    "音效/block.sculk_sensor.clicking_stop.4": sound34,
-    "音效/block.sculk_sensor.clicking_stop.5": sound35,
-    "音效/block.sculk_shrieker.shriek.2": sound36,
-    "音效/block.stone.break.1": sound37,
-    "音效/block.stone.break.2": sound38,
-    "音效/block.stone.break.4": sound39,
-    "音效/block.tuff.break.2": sound40,
-    "音效/block.tuff.break.3": sound41,
-    "音效/block.tuff.break.4": sound42,
-    "音效/cataclysm.ignis_impact.2": sound43,
-    "音效/cataclysm.ignis_impact.3": sound44,
-    "音效/cataclysm.monstrosityland": sound45,
-    "音效/cataclysm.remnant_stomp": sound46,
-    "音效/cataclysm.remnant_tail_slam_3": sound47,
-    "音效/create.fwoomp": sound48,
-    "音效/efn.parry.1": sound49,
-    "音效/efn.whoosh_heavy_2": sound50,
-    "音效/efn.whoosh_heavy_4": sound51,
-    "音效/efn.whoosh_light_1": sound52,
-    "音效/efn.whoosh_light_2": sound53,
-    "音效/efn.yamato_in": sound54,
-    "音效/entity.arrow.shoot": sound55,
-    "音效/entity.creeper.hurt.1": sound56,
-    "音效/entity.ender_dragon.flap.3": sound57,
-    "音效/entity.firework_rocket.large_blast": sound58,
-    "音效/entity.firework_rocket.large_blast_far": sound59,
-    "音效/entity.generic.big_fall": sound60,
-    "音效/entity.generic.explode.1": sound61,
-    "音效/entity.generic.explode.2": sound62,
-    "音效/entity.generic.explode.3": sound63,
-    "音效/entity.illusioner.mirror_move.1": sound64,
-    "音效/entity.minecart.inside": sound65,
-    "音效/entity.warden.nearby_close.1": sound66,
-    "音效/epicfight.entity.hit.blunt.1": sound67,
-    "音效/epicfight.entity.hit.clash": sound68,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound69,
-    "音效/epicfight.sfx.slam_light": sound70,
-    "音效/epicfight.skill.rocket_jump": sound71,
-    "音效/irons_spellbooks.spell.gust.cast.1": sound72,
-    "音效/item.armor.equip_generic.1": sound73,
-    "音效/item.spyglass.use.4": sound74,
-    "音效/item.trident.hit.3": sound75,
-    "音效/item.trident.throw.2": sound76,
+    "音效/block.portal.trigger": sound28,
+    "音效/block.sculk_sensor.clicking.1": sound29,
+    "音效/block.sculk_sensor.clicking.2": sound30,
+    "音效/block.sculk_sensor.clicking.3": sound31,
+    "音效/block.sculk_sensor.clicking.4": sound32,
+    "音效/block.sculk_sensor.clicking.5": sound33,
+    "音效/block.sculk_sensor.clicking_stop.1": sound34,
+    "音效/block.sculk_sensor.clicking_stop.4": sound35,
+    "音效/block.sculk_sensor.clicking_stop.5": sound36,
+    "音效/block.sculk_shrieker.shriek.2": sound37,
+    "音效/block.stone.break.1": sound38,
+    "音效/block.stone.break.2": sound39,
+    "音效/block.stone.break.4": sound40,
+    "音效/block.tuff.break.2": sound41,
+    "音效/block.tuff.break.3": sound42,
+    "音效/block.tuff.break.4": sound43,
+    "音效/cataclysm.ignis_impact.2": sound44,
+    "音效/cataclysm.ignis_impact.3": sound45,
+    "音效/cataclysm.monstrosityland": sound46,
+    "音效/cataclysm.remnant_stomp": sound47,
+    "音效/cataclysm.remnant_tail_slam_3": sound48,
+    "音效/create.fwoomp": sound49,
+    "音效/efn.parry.1": sound50,
+    "音效/efn.whoosh_heavy_2": sound51,
+    "音效/efn.whoosh_heavy_4": sound52,
+    "音效/efn.whoosh_light_1": sound53,
+    "音效/efn.whoosh_light_2": sound54,
+    "音效/efn.yamato_in": sound55,
+    "音效/entity.arrow.shoot": sound56,
+    "音效/entity.creeper.hurt.1": sound57,
+    "音效/entity.ender_dragon.flap.3": sound58,
+    "音效/entity.firework_rocket.large_blast": sound59,
+    "音效/entity.firework_rocket.large_blast_far": sound60,
+    "音效/entity.generic.big_fall": sound61,
+    "音效/entity.generic.explode.1": sound62,
+    "音效/entity.generic.explode.2": sound63,
+    "音效/entity.generic.explode.3": sound64,
+    "音效/entity.illusioner.mirror_move.1": sound65,
+    "音效/entity.minecart.inside": sound66,
+    "音效/entity.warden.nearby_close.1": sound67,
+    "音效/epicfight.entity.hit.blunt.1": sound68,
+    "音效/epicfight.entity.hit.clash": sound69,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound70,
+    "音效/epicfight.sfx.slam_light": sound71,
+    "音效/epicfight.skill.rocket_jump": sound72,
+    "音效/irons_spellbooks.spell.gust.cast.1": sound73,
+    "音效/irons_spellbooks.spell.gust.charge": sound74,
+    "音效/item.armor.equip_generic.1": sound75,
+    "音效/item.spyglass.use.4": sound76,
+    "音效/item.trident.hit.3": sound77,
+    "音效/item.trident.throw.2": sound78,
   },
   表: soundTable,
 };

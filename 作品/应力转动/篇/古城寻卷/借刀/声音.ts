@@ -722,7 +722,8 @@ const chargedShotCues = (): Cue[] => {
   const at = (t: number) => round3(storyOf('6-风矢借道', t));
   const release = fanRelease(f);
   const s0 = round3(f.spinStart);
-  const [notice, grip, charge] = [at(fanShots.notice), at(fanShots.grip), at(fanShots.charge)];
+  // 蓄满的切点按段内秒算回来是 0.8499…，落在上一镜「按刀」里（镜头在 370 米外的李樱那头），蓄满起的三条会按听不见丢掉：往后挪 1 毫秒进蓄满
+  const [notice, grip, charge] = [at(fanShots.notice), at(fanShots.grip), round3(at(fanShots.charge) + 0.001)];
   const li = beats['6-风矢借道'].liYing(fanShots.iai).pose.loc as V3;
   const hilt: V3 = [li[0], li[1], li[2] + 1.0];
   out.push(

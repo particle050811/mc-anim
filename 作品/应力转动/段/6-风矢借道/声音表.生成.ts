@@ -220,6 +220,12 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
     },
+    "音效/block.portal.trigger": {
+      "duration": 4,
+      "peakDb": -1.5,
+      "loudness": -17.7,
+      "sha": "58ec8b9d6c81"
+    },
     "音效/block.sculk_sensor.clicking.1": {
       "duration": 1.295333,
       "peakDb": -3.2,
@@ -513,6 +519,12 @@ const soundTable: SoundTable = {
       "peakDb": -1,
       "loudness": -15.4,
       "sha": "305b682145f6"
+    },
+    "音效/irons_spellbooks.spell.gust.charge": {
+      "duration": 1.105782,
+      "peakDb": -3.9,
+      "loudness": -21.2,
+      "sha": "6cd3d2184b1a"
     },
     "音效/item.armor.equip_generic.1": {
       "duration": 0.177333,
