@@ -1,8 +1,9 @@
-// 7-借刀（转 2，第五轮 5.5 秒，分镜见 剧本.md 与交卷 03 / 09）：严守第 3 / 9 条铁律——全程无人主动攻击监守者！
+// 7-借刀（转 3，3.75 秒，分镜见 剧本.md 与交卷 03 / 09）：严守第 3 / 9 条铁律——全程无人主动攻击监守者！
 // 黄叛自以为已在 16 米掩体脱险，见西边李樱从容欲走，恨急闪出残垣至黄金射界点 HP_SHOT（15.62m，仍在原版 16 格听觉内），
 // 刘心忠大惊扑出墙角伸手拦阻慢了半拍；黄叛仓促快射瞄向李樱（不开风扇）→ 箭擦过监守者身侧 2.07m 惊动它转西 →
 // 李樱居合弹回钉入监守者正胸口（停 10 帧、变红、伤害 1527，总血量框已由 界面.ts 隐藏），随后执行第 8 条完整四阶段收刀 →
-// 监守者按原版机制锁死射箭人黄叛、张肋爆发 8m 放大冲击环怒吼掀飞地上两块白羊毛 → 追兵骇退准备亡命逃窜（接 7-碎盾）。纯函数。
+// 监守者按原版机制锁死射箭人黄叛、张肋爆发 8m 放大冲击环怒吼掀飞地上两块白羊毛 → 追兵骇退准备亡命逃窜（接 7-碎盾）。
+// 用户 12-05 第 4 条：中箭以后的仰吼前摇压短——踉跄 0.2 秒就甩头转身、吼的举手后仰 3 倍速，中箭到吼出来 2.25 秒压到 1 秒，吼完推波 0.75 秒直接接起跳。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
@@ -22,11 +23,11 @@ import { deflectBack } from '../动作/招式-李樱.ts';
 import { buildKatanaSheathePlan } from '../动作/收刀.ts';
 import * as b8 from './08-监守者钻出.ts';
 import { bowTip } from './风矢.ts';
-import { bodyPinAt, flat, gaitTable, kneelSafe, pinToBody, pulseTrain, runningPose, runSample, runSteps, sprint, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
+import { bodyPinAt, flat, gaitTable, kneelSafe, pinToBody, pulseTrain, quickWindup, runningPose, runSample, runSteps, sprint, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
 import type { ArrowState, Beat, BlockPos, EnvDef, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-借刀';
-const SEC = 5.5;
+const SEC = 3.75;
 const b8End = b8.times.endA;
 const W = b8.wardenAt(b8End).p;
 const HP_COVER = b8.HP_COVER;
@@ -48,7 +49,6 @@ const ARROW_IN = 65; // 快射初速 65 m/s
 const ARROW_OUT = 46; // 弹回速度 46 m/s（16.6m 飞 0.36s，追箭可读）
 const PARRY_HOLD = 6 / 60; // 中档停顿 6 帧
 const IMPACT_HOLD = 10 / 60; // 重档停顿 10 帧
-const ROAR_GUST_ARRIVE = 4.48; // 气浪物理传抵东侧追兵的动作秒
 
 // ---------- 追兵跑位：黄叛绕出残垣抢射界、刘心忠扑出墙角伸手拦阻 ----------
 const hpOut = sprint([HP_COVER, G4(-851.5, -51.0, 228.0), G4(-851.2, -51.0, 224.8), HP_SHOT], HP_BREAK0, 22, 0.04, 0.1);
@@ -80,21 +80,25 @@ const outDir = norm3(sub3(wardenHitP, contact));
 export { impactA };
 
 const stagger = wardenStagger({ from: turnLi.end, startSec: impactA, kind: 'arrow', source: contact, hitAt: wardenHitP, strength: 1.3 });
-const TURN_BACK = impactA + 0.38;
-const ROAR0 = TURN_BACK + 0.37;
-const turnBack = wardenTurn({ from: turnLi.end, startSec: TURN_BACK, lookAt: HP_SHOT, sec: 0.32 });
-const roar = wardenRoar({ from: turnBack.end, startSec: ROAR0, lookAt: HP_SHOT });
+// 中箭一顿就甩头转向射箭的黄叛（原来踉跄完 0.38 秒才转），转到一半就起吼；吼的举手、后仰（原版 1.5 秒）3 倍速，吼出来以后照原速
+const TURN_BACK = impactA + 0.2;
+const ROAR0 = TURN_BACK + 0.24;
+const turnBack = wardenTurn({ from: turnLi.end, startSec: TURN_BACK, lookAt: HP_SHOT, sec: 0.26 });
+const roar = quickWindup(wardenRoar({ from: turnBack.end, startSec: ROAR0, lookAt: HP_SHOT }), ROAR0, 1.5, 3);
 /** 整段监守者动作（7-碎盾 接续同一个吼叫收势起跳） */
 export const wardenMove = wardenChain([sniff, listenBow, turnLi, stagger, turnBack, roar], 0.08);
 export { roar as roarMove };
 const roarEvent = roar.events.find((e) => e.kind === 'roar')!;
 export const roarPushA = roarEvent.sec;
+const ROAR_GUST_ARRIVE = roarPushA + 0.3; // 气浪传抵东侧追兵（15 米外）的动作秒
 
 const stops: HitStop[] = [
   { t: hitA, hold: PARRY_HOLD },
   { t: impactA, hold: IMPACT_HOLD },
 ];
 export const endA = SEC - PARRY_HOLD - IMPACT_HOLD;
+// 吼出来推波以后留 0.75 秒（追兵骇退两步），直接接 7-碎盾 起跳（看片丙表 B：原来吼完收尾还有 1.2 秒）
+if (Math.abs(endA - (roarPushA + 0.75)) > 0.02) throw new Error(`7-借刀：段尾离吼出来 ${(endA - roarPushA).toFixed(3)} 秒，段长该是 ${(roarPushA + 0.75 + PARRY_HOLD + IMPACT_HOLD).toFixed(3)}`);
 
 export const wardenAt = (a: number): WardenState => {
   const s = wardenFrameState(wardenMove, a, a < impactA ? 30 : 14);
@@ -172,11 +176,11 @@ export const huangPanAt = (a: number): HuangPanState => {
       bowPull: pull,
     };
   }
-  // 撒放回弹 → 见箭被弹进监守者胸口呆滞惊骇 → 4.48s 暴吼气浪拍来踉跄连退两步至 HP_END 并压低重心准备逃命
+  // 撒放回弹 → 见箭被弹进监守者胸口呆滞惊骇 → 暴吼气浪拍来踉跄连退两步至 HP_END 并压低重心准备逃命（段尾 0.75 秒里转身欲逃，接 7-碎盾）
   const recoil = bump(a, REL, REL + 0.24);
   const shock = smoothstep01(win(a, impactA, impactA + 0.22));
-  const gust = smoothstep01(win(a, ROAR_GUST_ARRIVE - 0.04, ROAR_GUST_ARRIVE + 0.18)) * (1 - 0.55 * smoothstep01(win(a, ROAR_GUST_ARRIVE + 0.42, endA)));
-  const turnFlee = smoothstep01(win(a, ROAR_GUST_ARRIVE + 0.42, endA));
+  const gust = smoothstep01(win(a, ROAR_GUST_ARRIVE - 0.04, ROAR_GUST_ARRIVE + 0.18)) * (1 - 0.55 * smoothstep01(win(a, ROAR_GUST_ARRIVE + 0.15, endA)));
+  const turnFlee = smoothstep01(win(a, ROAR_GUST_ARRIVE + 0.15, endA));
   const stepPhase = win(a, ROAR_GUST_ARRIVE, ROAR_GUST_ARRIVE + 0.42) * 2;
   const lift = a > ROAR_GUST_ARRIVE && a < ROAR_GUST_ARRIVE + 0.42 ? Math.abs(Math.sin(Math.PI * stepPhase)) : 0;
   const right = Math.floor(stepPhase) % 2 === 0;
@@ -230,7 +234,7 @@ export const liuAt = (a: number): LiuState => {
     };
   }
   const toW = smoothstep01(win(a, impactA - 0.05, impactA + 0.35));
-  const toFlee = smoothstep01(win(a, ROAR_GUST_ARRIVE + 0.35, endA));
+  const toFlee = smoothstep01(win(a, ROAR_GUST_ARRIVE + 0.12, endA));
   const yaw = lerp(lerp(liuEndYaw, nearAngle(liuEndYaw, liuFaceW), toW), nearAngle(liuFaceW, liuFleeYaw), toFlee * 0.6);
   const headYaw = toFlee > 0 ? lerp(0, Math.max(-65, Math.min(65, nearAngle(0, liuFaceW - yaw))), toFlee) : 0;
   return { pose: { ...placePose(liuTrack(a), LIU_END, yaw), headYaw }, hurt: false };
@@ -273,7 +277,7 @@ const liPose = (a: number): FigurePose => {
   let pose: FigurePose = { ...liTrack(a), loc: LI, yaw: lerp(li8.pose.yaw ?? liYaw, nearAngle(li8.pose.yaw ?? liYaw, liYaw), smoothstep01(win(a, PULL0, REL))) };
   if (a >= deflect.t0 && a <= deflect.end) pose = applyMove(pose, deflect, a);
   // 暴吼时冷眼瞥向西边 #240 方向，准备趁乱西撤
-  const glance = smoothstep01(win(a, 4.45, 4.95));
+  const glance = smoothstep01(win(a, roarPushA, roarPushA + 0.5));
   return { ...pose, headYaw: (pose.headYaw ?? 0) + 52 * glance };
 };
 export const liYingAt = (a: number): LiYingState => ({
@@ -311,8 +315,11 @@ const env: EnvDef[] = [
   { kind: 'gust', t: ROAR_GUST_ARRIVE, at: lerpV(W, HP_SHOT, 0.8) as V3, dir: roarEvent.dir, strength: 1.6, seed: 1904 },
 ];
 
+const AIM_CUT = 0.76; // 黄叛急停搭箭以后切去李樱身后看他瞄谁
 const PARRY_CUT = hitA + 0.055;
 const IMPACT_CUT = impactA - 0.02;
+const ROAR_CUT = ROAR0 - 0.03;
+const GUST_CUT = ROAR_GUST_ARRIVE - 0.06;
 
 export const beat: Beat = {
   key,
@@ -340,12 +347,20 @@ export const beat: Beat = {
       t1: 0.52,
       cam: dollyShot(0, 0.52, { pos: G4(-849.8, -48.8, 230.8), tgt: G4(-852.6, -49.6, 228.6), lens: 18 }, { pos: G4(-848.8, -48.8, 227.4), tgt: G4(-850.6, -49.6, 224.8), lens: 18 }),
     },
-    // 镜 2 急停快射：黄叛东南侧近景稳推，仓促拉普通弓瞄西边李樱撒放，画左后可见刘心忠伸手未及
+    // 镜 2 急停快射：黄叛东南侧近景稳推，急刹、抬弓搭箭，画左后可见刘心忠伸手未及
     {
       name: '急停快射',
       t0: 0.52,
+      t1: AIM_CUT,
+      cam: dollyShot(0.52, AIM_CUT, { pos: G4(-846.8, -49.2, 225.2), tgt: G4(-849.5, -49.5, 222.0), lens: 24 }, { pos: G4(-846.7, -49.25, 224.9), tgt: G4(-849.3, -49.5, 221.8), lens: 25 }),
+    },
+    // 镜 2b 瞄他：李樱身后过肩反打（看片丙必改 3：原来弓瞄的方向上只有监守者、李樱不在画里，读成黄叛射监守者，违反用户第 9 条）——
+    //   画左前景是李樱的肩背，正中远处是监守者，它右边更远处黄叛拉满弓正对着镜头（李樱），撒放
+    {
+      name: '瞄他',
+      t0: AIM_CUT,
       t1: 1.04,
-      cam: dollyShot(0.52, 1.04, { pos: G4(-846.8, -49.2, 225.2), tgt: G4(-849.5, -49.5, 222.0), lens: 24 }, { pos: G4(-846.6, -49.3, 224.6), tgt: G4(-849.2, -49.5, 221.6), lens: 26 }),
+      cam: dollyShot(AIM_CUT, 1.04, { pos: G4(-883.4, -48.45, 217.75), tgt: G4(-856.0, -49.6, 219.8), lens: 50 }, { pos: G4(-883.3, -48.45, 217.75), tgt: G4(-856.0, -49.6, 219.8), lens: 52 }),
     },
     // 镜 3 听箭甩头：监守者西南侧低中景，箭擦过身侧 2.07m 呼啸飞西，触须炸亮猛甩头转向李樱
     {
@@ -368,26 +383,27 @@ export const beat: Beat = {
       t1: IMPACT_CUT,
       cam: (a) => chaseShot(lerpV(contact, wardenHitP, (a - hitA) / (impactA - hitA)) as V3, outDir, 1.0, 0.32, 0.45, 8, 26),
     },
-    // 镜 6 箭钉胸口：监守者西南偏西中景微拉（机位微抬 0.35m 保持地面清透），钉胸停 10 帧变红飘 1527（总血量框已隐藏），随即转面朝东南锁死黄叛
+    // 镜 6 箭钉胸口：监守者西南偏西中景微拉（机位微抬 0.35m 保持地面清透），钉胸停 10 帧变红飘 1527（总血量框已隐藏），一顿就甩头转向东南锁死黄叛
     {
       name: '箭钉胸口',
       t0: IMPACT_CUT,
-      t1: 2.85,
-      cam: dollyShot(IMPACT_CUT, 2.85, { pos: G4(-869.0, -49.25, 220.5), tgt: G4(-864.3, -49.0, 217.6), lens: 21 }, { pos: G4(-869.4, -49.25, 220.6), tgt: G4(-864.3, -48.9, 217.6), lens: 21 }),
+      t1: ROAR_CUT,
+      cam: dollyShot(IMPACT_CUT, ROAR_CUT, { pos: G4(-869.0, -49.25, 220.5), tgt: G4(-864.3, -49.0, 217.6), lens: 21 }, { pos: G4(-869.2, -49.25, 220.55), tgt: G4(-864.3, -48.95, 217.6), lens: 21 }),
     },
-    // 镜 7 锁仇暴吼：监守者南偏东开阔位中远景微拉（机位微抬 0.65m 彻底避开前景地面并越过 (-861,221..222) 断墙），冲画右东南方黄叛张肋暴吼、8m 冲击环掀飞白羊毛
+    // 镜 7 锁仇暴吼：它正前偏右、东南边低机位仰拍（看片丙表 B：原来机位在它背后，吼得再凶也看不见脸），举手后仰 3 倍速，冲镜头张肋暴吼、8m 冲击环扑面；
+    //   视线从 (-861, 221..222) 断墙北边擦过
     {
       name: '锁仇暴吼',
-      t0: 2.85,
-      t1: 4.45,
-      cam: dollyShot(2.85, 4.45, { pos: G4(-863.2, -48.65, 223.4), tgt: G4(-864.1, -48.8, 217.8), lens: 19 }, { pos: G4(-862.6, -48.55, 223.8), tgt: G4(-863.8, -48.7, 217.8), lens: 20 }),
+      t0: ROAR_CUT,
+      t1: GUST_CUT,
+      cam: dollyShot(ROAR_CUT, GUST_CUT, { pos: G4(-857.0, -49.7, 221.6), tgt: G4(-864.3, -48.8, 217.7), lens: 24 }, { pos: G4(-857.5, -49.75, 221.35), tgt: G4(-864.3, -48.7, 217.7), lens: 25 }),
     },
     // 镜 8 追兵骇退：东侧东南退位双人同框中景平滑后拉，气浪尘雾拍面、黄叛连退两步、刘心忠横杖蓄势准备逃窜
     {
       name: '追兵骇退',
-      t0: 4.45,
+      t0: GUST_CUT,
       t1: 99,
-      cam: dollyShot(4.45, endA, { pos: G4(-845.4, -49.2, 227.8), tgt: G4(-849.8, -49.5, 223.8), lens: 20 }, { pos: G4(-844.6, -49.1, 228.6), tgt: G4(-849.2, -49.5, 224.2), lens: 21 }),
+      cam: dollyShot(GUST_CUT, endA, { pos: G4(-845.4, -49.2, 227.8), tgt: G4(-849.8, -49.5, 223.8), lens: 20 }, { pos: G4(-844.6, -49.1, 228.6), tgt: G4(-849.2, -49.5, 224.2), lens: 21 }),
     },
   ],
 };

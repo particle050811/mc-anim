@@ -240,6 +240,26 @@ export const bodyPinAt = (f: WardenMoveFrame, pin: BodyPin): { p: V3; dir: V3 } 
   return { p: wardenPointOn(mats, 'body', pin.p), dir: norm3(wardenDirOn(mats, 'body', pin.dir)) };
 };
 
+/**
+ * 原版动作的前摇快放：从 start 起头 fromSec 秒（动作秒）按 rate 倍速播，之后照原速（用户 12-05 第 4 条：监守者原版那种慢吞吞的前摇都压）。
+ * 事件、关键时刻跟着挪；帧里的 sec 照真秒（心跳按它数刻）
+ */
+export const quickWindup = (m: WardenMove, start: number, fromSec: number, rate: number): WardenMove => {
+  const head = fromSec / rate;
+  const warp = (t: number) => (t <= start ? t : t < start + head ? start + (t - start) * rate : t + fromSec - head);
+  const unwarp = (t: number) => (t <= start ? t : t < start + fromSec ? start + (t - start) / rate : t - fromSec + head);
+  return {
+    ...m,
+    t1: unwarp(m.t1),
+    at: (t) => {
+      const f = m.at(warp(t));
+      return { ...f, props: { ...f.props, sec: t } };
+    },
+    events: m.events.map((e) => ({ ...e, sec: unwarp(e.sec), ...('endSec' in e ? { endSec: unwarp(e.endSec) } : {}) })),
+    keys: m.keys.map((k) => ({ ...k, sec: unwarp(k.sec) })),
+  };
+};
+
 /** 监守者动作的落脚（疾冲每一步）换成环境交互：每步压个带细裂纹的浅坑、往后踢土（from～to 秒里的） */
 export const wardenStepsEnv = (m: WardenMove, seed: number, from = -Infinity, to = Infinity): EnvDef[] => {
   const steps = m.events.flatMap((e) => (e.kind === 'footfall' && e.sec >= from && e.sec <= to ? [{ t: e.sec, at: e.p, dir: e.dir }] : []));

@@ -16,7 +16,8 @@ export const segmentPlan = [
   // 6-第四声、7-监守者钻出 用户 12-05 第 3 条压短：叫完到破土原来 5 秒多，现在 2 秒
   { key: '6-第四声', scene: scenes.first, sec: 4 },
   { key: '7-监守者钻出', scene: scenes.second, sec: 2.8 },
-  { key: '7-借刀', scene: scenes.second, sec: 5.5 },
+  // 用户 12-05 第 4 条：中箭以后的仰吼前摇压短
+  { key: '7-借刀', scene: scenes.second, sec: 3.75 },
   { key: '7-碎盾', scene: scenes.second, sec: 9.5 },
   { key: '7-趁乱取卷', scene: scenes.second, sec: 3.8 },
   { key: '7-交手', scene: scenes.second, sec: 8.8 },
