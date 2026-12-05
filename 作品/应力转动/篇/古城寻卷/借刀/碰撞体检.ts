@@ -22,7 +22,7 @@ import { blockAt, cityCellToGame, cityCovered, cityGrid, cityShapes } from '../�
 import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
 import { segmentPlan, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { allHits, beats, woolAt } from './戏/全场.ts';
-import { actionTime, type Beat, type VexState, type WardenState } from './戏/类型.ts';
+import { actionTime, cameraTime, type Beat, type VexState, type WardenState } from './戏/类型.ts';
 
 const FPS = 60;
 const deg = Math.PI / 180;
@@ -193,7 +193,7 @@ const sampleFrame = (key: SegKey, frame: number): AuditFrame => {
     if (v.secSinceDeath === undefined || v.secSinceDeath < 1) actors.push(vexActor(i, v));
   });
   const story = storyAt(key, local);
-  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(a), ...worldAt(story), actors, covered: cityCovered, impact: impactWorld(story) };
+  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(cameraTime(local, beat.stops)), ...worldAt(story), actors, covered: cityCovered, impact: impactWorld(story) };
 };
 
 /** 撞墙打中了、贴着的方块却没碎（按事件查，逐帧的身子不一定碰得到：手臂、护盾、刀撞上的那一下） */

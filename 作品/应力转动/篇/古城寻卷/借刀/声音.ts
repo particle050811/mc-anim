@@ -1056,9 +1056,15 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const hitDelaySec = round3(allBoomFx[i]!.plan.hitSec - b.fireStory);
     if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec, wall: true, gainDb: SFX_TRIM_DB }));
   });
+  // 脚步、心跳这类轻档没有 durSec、不往下一场接：踩在场尾的那一步余音收在场尾（场 1 → 场 2 换地方硬切）。
+  //   脚步变体按故事秒挑，前面段长一变就可能挑到 1 秒长的那条、拖过场缝被硬截（6-破墙追击 改短时 6-第四声 末那一步就是）
+  const sceneDur = round3(sceneSpans[scene].end - sceneSpans[scene].start);
   allCues().forEach((c, i) => {
     const p = place(scene, c.story);
-    if (p) out.push(...cueToSfx(c, p.at, p.inSec, i));
+    if (p) {
+      const sfx = cueToSfx(c, p.at, p.inSec, i);
+      out.push(...(c.tier === '脚步' && scene !== lastScene ? sfx.flatMap((x) => trimSfxAt(x, sceneDur, SEAM_FADE, '场尾那一步的余音收在场缝：下一场换了地方')) : sfx));
+    }
     const carry = carryInSec(scene, c);
     const click = silenceClick();
     const silenced = click !== undefined && c.story < click - SILENCE_BEFORE && click < sceneSpans[scene].start;
