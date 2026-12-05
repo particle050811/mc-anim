@@ -1,4 +1,6 @@
-// 6-古城无声（起 1，8 秒，第三版）：城西，李樱一个人，快而无声。不说话。分镜见 剧本.md「6-古城无声」，下面写的是实际落的坐标和为什么。纯函数。
+// 6-古城无声（起 1，5 秒，第三版）：城西，李樱一个人，快而无声。不说话。分镜见 剧本.md「6-古城无声」，下面写的是实际落的坐标和为什么。纯函数。
+// 用户 12-05 定发布版从这段开头剪、紧跟 2.5 秒高光钩子：8 秒压到 5 秒（看片甲 S1）。段从她第一跃的半空里切进来（原来头 0.3 秒画里没人），
+//   跑跳原样只整体提前 HEAD 秒；屋里的站桩压掉：开箱提示 0.7 秒，闷响在她看提示时就来、她合箱起身望东一步跨上东墙。
 // 路线（片场存档逐格量过，起-核对：脚下实心、身子两格空）：城西那排墙（z 206～214，顶面 y −46、脚底 −45，墙里外两层是羊毛和砖；墙顶 z 207、213 两排隔一格一个垛口）
 //   东段 D 墙顶的羊毛上一跃 12 米过断口（x −1009～−1001 是空的）落在断了的桥上（z 211：x −1014～−1011 灰羊毛、上面长着幽匿脉，−1018～−1015 木板铺青地毯；
 //   原版 1.20 脚步的振动按托着人的那一格算，羊毛、地毯都压振动，桥边垛口上的感测体 (−1014, −44, 213) 听不见；断口东头那块幽匿块他跳过去不踩）
@@ -9,6 +11,7 @@
 //   脚下那块其实也在连线上，多垫这一块是他小心、也让观众看懂）。别的感测体都在箱子 8 格外。
 // 末尾东边远远一声闷响：追兵跳进竖井时带下来的碎石先砸到井底（6-追兵落城 第一镜碎石在人前面落），声从 380 米外来，洞顶落灰。
 import type { V3 } from '@engine/core/坐标.ts';
+import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { smoothPoint } from '@engine/core/机位.ts';
 import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
@@ -18,11 +21,11 @@ import { add3, bump, lerpV, nearAngle, norm3, scale3, win, yawToward } from '../
 import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { spots } from '../地点.ts';
-import { storyAt } from '../时钟.ts';
+import { segmentSpans, storyAt } from '../时钟.ts';
 import { DUST_LIT, fallingPuffs, motesAt, planMotes } from './落灰.ts';
 import type { Beat, BlockPos, LiYingState, ScreenFx } from './类型.ts';
 import { glide, hold, leap, sprint, styled, track, woolBefore } from './起-走位.ts';
-import { moverPose } from './起-姿势.ts';
+import { mixPose as blendPose, moverPose } from './起-姿势.ts';
 
 const { chestId } = spots.barracks;
 const gz = (x: number, y: number, z: number): V3 => G4(x, y, z);
@@ -41,10 +44,12 @@ export const shieldWool: BlockPos = [-1090, -47, 193];
 const standFeet = feetOnWool(standWool);
 
 // ---------- 走位（段内秒） ----------
-/** 他从画面右边进来那一刻（之前在画外） */
-const ENTER = 0.3;
+/** 跑跳整体比原来（第五轮）早多少秒：段第一帧她已在第一跃半空里、快落到桥上（原来 0.45 秒那一刻） */
+const HEAD = 0.45;
+/** 他从画面右边进来那一刻（之前在画外；现在在段开头以前） */
+const ENTER = 0.3 - HEAD;
 // 过断口：从 D 段墙顶羊毛 (−999, −46, 211) 上起跳，飞进画面落在桥东头的羊毛上，不停接着跑
-const jump0 = leap(gz(-998.3, -45, 211.5), gz(-1011.4, -45, 211.5), 0.15, { vh: 35 });
+const jump0 = leap(gz(-998.3, -45, 211.5), gz(-1011.4, -45, 211.5), 0.15 - HEAD, { vh: 35 });
 const run1 = sprint([gz(-1011.4, -45, 211.5), gz(-1017.9, -45, 211.5)], jump0.t1, { v: 35, v0: 35 });
 const jumpGap = leap(run1.at(run1.t1), feetOnWool(woolC), run1.t1, { vh: 35 });
 const landC = hold(feetOnWool(woolC), jumpGap.land, jumpGap.land + 0.06, 'land', yawToward(-1, 0));
@@ -59,27 +64,39 @@ const jumpRoom = leap(feetOnWool(woolA), standFeet, landA.t1, { vh: 30 });
 const landRoom = hold(standFeet, jumpRoom.land, jumpRoom.land + 0.12, 'land');
 export const liTrack = track([jump0, run1, jumpGap, landC, rollC, runC, jumpB, touchB, flipA, landA, jumpRoom, landRoom]);
 /** 落进屋子以后：刹住、转身朝东对着箱子 */
-const settle = { t0: landRoom.t1, t1: landRoom.t1 + 0.32 };
+const settle = { t0: landRoom.t1, t1: landRoom.t1 + 0.24 };
 
 const faceNorth = yawToward(-0.12, 1);
 const faceChest = nearAngle(faceNorth, yawToward(1, 0));
+// 屋里一拍接一拍（用户 12-05：压站桩）：转身时甩羊毛 → 甩完就开箱 → 提示 0.7 秒 → 闷响打断她 → 合箱起身、头转向东 → 一步跨上东墙，段尾站定
+const shieldAt = settle.t0 + 0.08;
+// 甩羊毛那一挥（shieldAt 前 0.1 到后 0.12）挥完才换开箱的姿势
+const open = shieldAt + 0.27;
+const uiIn = open + 0.08;
+const uiOut = uiIn + 0.7;
+const standUp = uiOut + 0.05;
+const stepUp = standUp + 0.2;
 export const times = {
   enter: ENTER,
   landC: jumpGap.land,
   landB: jumpB.land,
   landA: flipA.land,
   landRoom: jumpRoom.land,
-  shieldWool: settle.t0 + 0.12,
-  open: 4.2,
-  uiIn: 4.35,
-  hoverTome: 4.8,
-  uiOut: 6.0,
-  close: 6.2,
-  standUp: 6.4,
-  boom: 6.85,
-  lookEast: 7.0,
-  stepUp: 7.25,
+  shieldWool: shieldAt,
+  open,
+  uiIn,
+  hoverTome: uiIn + 0.12,
+  uiOut,
+  close: standUp + 0.05,
+  standUp,
+  boom: uiOut + 0.02,
+  lookEast: standUp,
+  stepUp,
+  /** 一步跨上东墙站定（段尾） */
+  onWall: stepUp + 0.3,
 };
+/** 段长（时钟.ts 定）：远声那一镜推到段尾 */
+const SEG_SEC = segmentSpans['6-古城无声'].end - segmentSpans['6-古城无声'].start;
 /** 东墙墙沿（一格高的断墙，墙顶 y −47）上他垫的一块羊毛：屋里感测体 (−1092, −47, 191) 离这儿 7 格，踩在石头上会出振动（它旁边就是尖啸体） */
 export const wallWool: BlockPos = [-1086, -46, 195];
 /** 站在墙沿羊毛上（脚底 −45）：6-追兵落城、6-风矢借道 里他站在这儿往东望，从门框底梁看过来没有挡（起-核对 量过视线） */
@@ -108,13 +125,17 @@ export const liYingAt = (t: number): LiYingState => {
     const fling = bump(t, times.shieldWool - 0.1, times.shieldWool + 0.12);
     const crouch = placePose({ ...poses.tense, pitch: -14, kneeR: 50, kneeL: 44, legR: 34, legL: 18 }, standFeet, yaw);
     // 接：人物动作：反手往身后甩方块（左手往后下方一挥，头不回）
-    return { pose: { ...crouch, armL: lerp(crouch.armL, -70, fling), armLRoll: lerp(crouch.armLRoll, -40, fling), headYaw: 12 * fling }, blade: sheathed };
+    const pose = { ...crouch, armL: lerp(crouch.armL, -70, fling), armLRoll: lerp(crouch.armLRoll, -40, fling), headYaw: 12 * fling };
+    // 落地卸力（跑跳轨）6 帧混进蹲姿：原来落地停住那一帧整个人一跳
+    const w = smoothstep01(win(t, settle.t0, settle.t0 + 0.1));
+    return { pose: w < 1 ? blendPose(moverPose(liTrack, t, { phase0: 0.15, burst: 0.6 }), pose, w) : pose, blade: sheathed };
   }
-  // 开箱：lootPose 的进度（掀盖、伸手、翻），合上以后站起来
+  // 开箱：lootPose 的进度（掀盖、伸手、翻），闷响以后站起来
   if (t < times.standUp) {
-    const k = win(t, times.open - 0.15, times.close + 0.1);
-    const loot = lootPose(standFeet, faceChest, Math.min(0.66, k * 1.25), 1);
-    const crouch = placePose({ ...poses.tense, pitch: -14, kneeR: 50, kneeL: 44, legR: 34, legL: 18 }, standFeet, faceChest);
+    const k = win(t, times.open - 0.15, times.uiOut);
+    // 转身转完以前就开箱：朝向接着上一支的 yaw 走（落地后 0.24 秒转完）
+    const loot = lootPose(standFeet, yaw, Math.min(0.66, k * 1.25), 1);
+    const crouch = placePose({ ...poses.tense, pitch: -14, kneeR: 50, kneeL: 44, legR: 34, legL: 18 }, standFeet, yaw);
     const p = mixPose(crouch, loot, smoothstep01(win(t, times.open - 0.15, times.open + 0.05)));
     // 看提示：眼睛扫过去（头微抬一下又低回），嘴角一撇（现在只能用头一偏代）
     // 接：人物动作：嘴角一撇（脸上的小表情，骨架只有张嘴，没有嘴角）
@@ -122,22 +143,21 @@ export const liYingAt = (t: number): LiYingState => {
     const scoff = bump(t, times.uiOut - 0.55, times.uiOut - 0.1);
     return { pose: { ...p, headPitch: (p.headPitch ?? 0) + 16 * glance, headYaw: (p.headYaw ?? 0) - 9 * scoff }, blade: sheathed };
   }
-  // 闷响：头一下转向东（城心在 x −720、z 240，东偏南），随即站起来一步跨上东墙（一格高的断墙，墙外低 5 格），站在墙沿上往东望
-  const look = smoothstep01(win(t, times.lookEast, times.lookEast + 0.2));
+  // 闷响：头一下转向东（城心在 x −720、z 240，东偏南），同时合箱站起来；右手往墙沿上一甩垫一块羊毛（踩上去不出振动），一步蹬上东墙（一格高的断墙，墙外低 5 格）。
+  //   站起、转头和跨步三样按权混成一路（原来分三支各算各的，跨步那一帧头、腰、左臂各跳一下）
+  const look = smoothstep01(win(t, times.lookEast, times.lookEast + 0.15));
+  const stand = smoothstep01(win(t, times.standUp, times.standUp + 0.2));
   const loot = lootPose(standFeet, faceChest, 0.66, 1);
-  if (t < times.stepUp) {
-    const stand = smoothstep01(win(t, times.standUp, times.standUp + 0.3));
-    const p = mixPose(loot, placePose(poses.tense, standFeet, faceChest), stand);
-    return { pose: { ...p, headYaw: -22 * look, headPitch: (p.headPitch ?? 0) + 8 * look, twist: -10 * look }, blade: sheathed };
-  }
-  // 跨上去以前右手往墙沿上一甩，垫一块羊毛（踩上去不出振动），一步蹬上去（高 1 格）
-  const k = smoothstep01(win(t, times.stepUp, times.stepUp + 0.32));
+  const up = mixPose(loot, placePose(poses.tense, standFeet, faceChest), stand);
+  const standing: FigurePose = { ...up, headYaw: lerp(up.headYaw ?? 0, -22, look), headPitch: (up.headPitch ?? 0) + 8 * look, twist: lerp(up.twist ?? 0, -10, look) };
+  const k = smoothstep01(win(t, times.stepUp, times.onWall));
+  const step = bump(t, times.stepUp, times.onWall);
   const loc = lerpV(standFeet, wallFeet, k) as V3;
-  const yawW = lerp(faceChest, faceEastWall, k);
-  const step = bump(t, times.stepUp, times.stepUp + 0.32);
+  const w = placePose({ ...poses.tense, legR: 14 + 55 * step, kneeR: 22 + 70 * step, pitch: -6 - 12 * step }, [loc[0], loc[1], loc[2] + 0.35 * step], lerp(faceChest, faceEastWall, k));
+  const onWall: FigurePose = { ...w, headYaw: -10 * (1 - k), headPitch: 8 + 4 * k, armL: 20, armLRoll: -10 };
+  const p = blendPose(standing, onWall, k);
   const fling = bump(t, times.stepUp - 0.2, times.stepUp + 0.05);
-  const p = placePose({ ...poses.tense, legR: 14 + 55 * step, kneeR: 22 + 70 * step, pitch: -6 - 12 * step }, [loc[0], loc[1], loc[2] + 0.35 * step], yawW);
-  return { pose: { ...p, headYaw: -10 * (1 - k), headPitch: 8 + 4 * k - 20 * fling, armR: lerp(p.armR, 70, fling), armRRoll: lerp(p.armRRoll, 10, fling), armL: 20, armLRoll: -10 }, blade: sheathed };
+  return { pose: { ...p, headPitch: (p.headPitch ?? 0) - 20 * fling, armR: lerp(p.armR, 70, fling), armRRoll: lerp(p.armRRoll, 10, fling) }, blade: sheathed };
 };
 
 // ---------- 镜头 ----------
@@ -148,10 +168,13 @@ const shotT = {
   // 滚翻往西南翻下羊毛那一下，从这个机位看正好躲在那块羊毛后面：一滚起来就切到身后跟拍
   // 落羊毛那一镜从他飞进画左上角那一刻起（见 SHOT_CITY_END）
   wool: [SHOT_CITY_END, landC.t1 + 0.08],
-  sprint: [landC.t1 + 0.08, jumpRoom.t0 + 0.12],
-  room: [jumpRoom.t0 + 0.12, times.open - 0.2],
-  open: [times.open - 0.2, 5.25],
-  close: [5.25, times.standUp + 0.05],
+  // 疾行切在她从 A 段朝北起跳那一刻（原来跟到起跳后 0.12 秒；机位按前后 0.6 秒的弦提前往北转，她在 A 段上就贴着画左边缘出画，看片甲 S7）。
+  //   早切到落 A 也不行：入屋头 3 帧她还在南墙后面
+  sprint: [landC.t1 + 0.08, jumpRoom.t0 + 0.01],
+  room: [jumpRoom.t0 + 0.01, times.open - 0.2],
+  // 开箱到提示框里的字出全，合上那一镜看她看提示、闷响
+  open: [times.open - 0.2, times.hoverTome + 0.12],
+  close: [times.hoverTome + 0.12, times.standUp + 0.05],
   far: [times.standUp + 0.05, 99],
 } as const;
 
@@ -173,8 +196,9 @@ export const beat: Beat = {
   shots: [
     // 城：南边大街上离地 2.4 米仰拍那排墙（离他跑的那条线 9 米；再低就被桥南边的垛口、桥墩挡），先是古城的尺度（洞顶、墙、断桥），黑影从右边桥上冲进来、一跃过豁口，镜头跟着往左甩
     //   机位慢慢升 1.4 米（他跑过桥边那只感测体时视线从它头上过去，头不被挡）；平滑甩镜消除跟拍起手尖峰
+    //   段从原来的 0.45 秒切进来（HEAD）：机位已升了大半、看点已跟上她
     { name: '城', t0: shotT.city[0], t1: shotT.city[1], cam: smoothShot(shotT.city[0], shotT.city[1], (t) => {
-      const pos = gz(-1014.0, lerp(-44.8, -43.4, smootherstep01(win(t, 0, 0.62))), 219.0);
+      const pos = gz(-1014.0, lerp(-44.8, -43.4, smootherstep01(win(t + HEAD, 0, 0.62))), 219.0);
       const idle = gz(-1013.0, -41.6, 211.0);
       const follow = smootherstep01(win(t, ENTER - 0.22, ENTER + 0.34));
       const tgt = lerpV(idle, add3(liChest(Math.max(ENTER, t + 0.06)), [0, 0, 0.3]), follow) as V3;
@@ -195,9 +219,11 @@ export const beat: Beat = {
     //   原来 1.6 米、0.15 秒退完，头几帧只看到他倒着的脸和护目镜（三看甲 轻 12）
     { name: '疾行', t0: shotT.sprint[0], t1: shotT.sprint[1], cam: smoothShot(shotT.sprint[0], shotT.sprint[1], (t) => {
       const trackAt = (x: number) => smoothPoint((u) => liTrack.at(u), x, { sigmaSec: 0.16, zSigmaSec: 0.24 });
+      // 往前看不过朝北起跳那一刻：这一镜切在起跳，机位、看点不跟着她转北
+      const ahead = (dt: number) => Math.min(t + dt, jumpRoom.t0);
       const p = trackAt(t - 0.03);
-      const q = trackAt(t + 0.1);
-      const a0 = trackAt(t - 0.6), a1 = trackAt(t + 0.6);
+      const q = trackAt(ahead(0.1));
+      const a0 = trackAt(t - 0.6), a1 = trackAt(ahead(0.6));
       const d = norm3([a1[0] - a0[0], a1[1] - a0[1], 0.0001]);
       const side: V3 = [d[1], -d[0], 0];
       const off = smootherstep01(win(t, shotT.sprint[0], shotT.sprint[0] + 0.35));
@@ -216,8 +242,8 @@ export const beat: Beat = {
     { name: '开箱', t0: shotT.open[0], t1: shotT.open[1], cam: dollyShot(shotT.open[0], shotT.open[1], { pos: gz(-1084.6, -44.55, 196.45), tgt: gz(-1087.4, -45.45, 195.0), lens: 22 }, { pos: gz(-1084.75, -44.6, 196.3), tgt: gz(-1087.4, -45.45, 195.0), lens: 22 }) },
     // 合上：箱沿上仰拍脸（他低头看提示），眼睛扫过去、头一偏，合上盖子
     { name: '合上', t0: shotT.close[0], t1: shotT.close[1], cam: dollyShot(shotT.close[0], shotT.close[1], { pos: gz(-1086.2, -45.7, 194.55), tgt: gz(-1087.55, -44.4, 195.5), lens: 30 }, { pos: gz(-1086.3, -45.65, 194.65), tgt: gz(-1087.55, -44.4, 195.5), lens: 30 }) },
-    // 远声：屋里他身后中景，东边一声闷响、洞顶落灰，他转头、一步跨上东墙，背影对着远处的城
-    { name: '远声', t0: shotT.far[0], t1: shotT.far[1], cam: dollyShot(shotT.far[0], 8, { pos: gz(-1090.2, -44.7, 197.3), tgt: gz(-1086.6, -44.6, 195.3), lens: 24 }, { pos: gz(-1090.6, -44.5, 197.4), tgt: gz(-1083.0, -44.6, 195.3), lens: 24 }) },
+    // 远声：屋里他身后中景，闷响刚过、洞顶落灰，他合箱起身转头、一步跨上东墙，背影对着远处的城
+    { name: '远声', t0: shotT.far[0], t1: shotT.far[1], cam: dollyShot(shotT.far[0], SEG_SEC, { pos: gz(-1090.2, -44.7, 197.3), tgt: gz(-1086.6, -44.6, 195.3), lens: 24 }, { pos: gz(-1090.6, -44.5, 197.4), tgt: gz(-1083.0, -44.6, 195.3), lens: 24 }) },
   ],
   wool: [
     { t: woolBefore(jumpGap.land), cell: woolC },
