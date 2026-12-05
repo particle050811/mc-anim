@@ -11,7 +11,7 @@ import { crackDecal, type CrackDecal } from './裂纹计划.ts';
 import { dustColors, dustJet, dustRing, type Puff, type Rgb } from './烟尘计划.ts';
 import type { Impact } from './震屏.ts';
 
-/** 破坏规模档位：normal 保持旧段默认；mountain 开启爆山级大破洞、成片飞石与坑沿压斜方块（用户 12-04 第 7 条） */
+/** 破坏规模档位：normal 保持旧段默认；mountain 是爆墙级（方块崩碎预设.ts 文件头）：洞比身子大一圈（最大 3 × 3.8 格）、坑到 TNT 量级、坑沿压斜方块 */
 export type EnvTier = 'normal' | 'mountain';
 
 export type EnvFx = { breaks: BreakEvent[]; puffs: Puff[]; cracks: CrackDecal[]; shocks: Shock[]; impacts: Impact[] };
@@ -34,7 +34,7 @@ const add = (a: readonly number[], b: readonly number[], k = 1): V3 => [a[0]! + 
 type Clip = (p: V3) => boolean;
 
 /** 重落地：一圈碎渣崩起来、尘浪贴地推开、地上一圈放射裂纹和压暗的浅坑；strength 1 ≈ 几格高跳下来，2 ≈ 从十几格砸下来；crater 再炸掉脚下一两格。
- *  tier: 'mountain' 启用爆山级落地深坑、坑沿压斜翘块与大范围飞石；cracks: false 可关掉黑条纹贴花 */
+ *  tier: 'mountain'（爆墙级）落地砸出半径 1.8～3.2 格的坑、坑沿压斜翘块；cracks: false 可关掉黑条纹贴花 */
 export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater?: boolean; tier?: EnvTier; cracks?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
   const s = o.strength ?? 1;
   const seed = o.seed ?? 1;
@@ -42,7 +42,7 @@ export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater
   const isMountain = o.tier === 'mountain';
   const showCracks = o.cracks ?? !isMountain;
   if (isMountain) {
-    const r = clamp(2.8 + 1.3 * s, 3.2, 6.2);
+    const r = clamp(1.4 + 0.8 * s, 1.8, 3.2);
     const breaks: BreakEvent[] = [
       mountainSphereBreak({
         preset: 'mortarBig',
@@ -50,28 +50,28 @@ export const heavyLanding = (o: { sec: number; at: V3; strength?: number; crater
         center: [o.at[0], o.at[1], o.at[2] - 0.5],
         radius: r,
         verticalScale: 0.55,
-        push: 26 + 6 * s,
-        spread: 14 + 4 * s,
-        lift: 14 + 5 * s,
-        maxDebris: Math.round(280 + 120 * s),
-        chips: Math.round(800 + 350 * s),
-        rimTilt: { width: 2.4, maxDeg: 28, maxLift: 0.48, density: 0.7, maxCount: 95 },
+        push: 11 + 3 * s,
+        spread: 5 + 2 * s,
+        lift: 7 + 2.5 * s,
+        maxDebris: Math.round(50 + 35 * s),
+        chips: Math.round(120 + 70 * s),
+        rimTilt: { width: 1.6, maxDeg: 24, maxLift: 0.36, density: 0.62, maxCount: 34 },
         dustColor: color,
         seed: seed * 7 + 2,
       }),
-      { kind: 'spray', sec: o.sec, at: o.at, count: Math.round(120 + 110 * s), radius: r + 2.2, ring: Math.max(1.2, r * 0.5), spreadSpeed: 28, speed: 8 + 5 * s, cone: 0.7, size: [0.08, 0.28 + 0.08 * s], dust: 0, dustColor: color, seed: seed * 7 + 1 },
+      { kind: 'spray', sec: o.sec, at: o.at, count: Math.round(60 + 50 * s), radius: r + 1.2, ring: Math.max(1.0, r * 0.5), spreadSpeed: 28, speed: 6 + 3 * s, cone: 0.7, size: [0.08, 0.24 + 0.06 * s], dust: 0, dustColor: color, seed: seed * 7 + 1 },
     ];
     return {
       breaks,
       puffs: [
-        ...dustRing({ sec: o.sec, at: o.at, radius: r * 2.1, height: 0.7 + 0.35 * s, count: Math.round(52 + 28 * s), color, floor: o.at[2], seed: seed * 7 + 3 }),
-        ...dustJet({ sec: o.sec, at: add(o.at, up, 0.3), dir: up, speed: 5 + 3 * s, count: Math.round(14 + 10 * s), cone: 1.1, size: 0.75 + 0.3 * s, life: 1.9, color, floor: o.at[2], seed: seed * 7 + 4 }),
+        ...dustRing({ sec: o.sec, at: o.at, radius: r * 1.9, height: 0.55 + 0.3 * s, count: Math.round(40 + 22 * s), color, floor: o.at[2], seed: seed * 7 + 3 }),
+        ...dustJet({ sec: o.sec, at: add(o.at, up, 0.3), dir: up, speed: 4 + 2 * s, count: Math.round(10 + 7 * s), cone: 1.1, size: 0.6 + 0.25 * s, life: 1.8, color, floor: o.at[2], seed: seed * 7 + 4 }),
       ],
       cracks: showCracks ? [crackDecal({ sec: o.sec, at: o.at, normal: up, radius: r * 1.4, inner: r * 0.55, branches: Math.round(10 + 3 * s), width: 0.08 + 0.03 * s, rings: 2, dent: { radius: r * 0.8, alpha: 0.25 }, growSpeed: 45 + 15 * s, seed: seed * 7 + 5, clip: o.clip })] : [],
       shocks: [
-        { at: add(o.at, up, 0.4), sec: o.sec, radius: r * 1.8, strength: 1.25, chroma: 0.16, blur: 0.04, rim: 0.28, rimColor: [0.95, 0.88, 0.78] },
+        { at: add(o.at, up, 0.4), sec: o.sec, radius: r * 1.6, strength: 1.1, chroma: 0.13, blur: 0.035, rim: 0.18, rimColor: [0.95, 0.88, 0.78] },
       ],
-      impacts: [{ sec: o.sec, strength: 0.014 * s, dir: [0, 0, -1], durationSec: 0.42 }],
+      impacts: [{ sec: o.sec, strength: 0.012 * s, dir: [0, 0, -1], durationSec: 0.38 }],
     };
   }
   const breaks: BreakEvent[] = [
@@ -130,15 +130,16 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
   const n = norm(o.normal);
   const isMountain = o.tier === 'mountain';
   const showCracks = o.cracks ?? !isMountain;
-  const width = o.width ?? (isMountain ? 6.0 : 1), height = o.height ?? (isMountain ? 5.0 : 2);
+  const width = o.width ?? (isMountain ? 2.4 : 1), height = o.height ?? (isMountain ? 3.4 : 2);
   const penetrate = o.penetrate ?? speed >= 10;
   const breaks: BreakEvent[] = [];
   const puffs: Puff[] = [];
   if (isMountain) {
-    const holeW = Math.max(width, 5.2);
-    const holeH = Math.max(height, 4.4);
+    // 爆墙级：洞比身子大一圈，给大了也按 3 × 3.8 格收
+    const holeW = clamp(width, 1.6, 3.0);
+    const holeH = clamp(height, 2.4, 3.8);
     if (penetrate) {
-      const depth = Math.max(o.depth ?? 4.5, 3.2);
+      const depth = Math.max(o.depth ?? 3, 1.5);
       breaks.push(
         mountainWallBreach({
           path: [
@@ -147,33 +148,33 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
           ],
           width: holeW,
           height: holeH,
-          push: clamp(speed * 1.15, 28, 48),
-          spread: 18,
-          lift: 11,
+          push: clamp(speed * 0.7, 12, 22),
+          spread: 5,
+          lift: 4,
           dustColor: color,
           seed: seed * 11 + 1,
         }),
       );
-      puffs.push(...dustJet({ sec: o.sec + 0.02, at: add(o.at, dir, 1.4), dir, speed: Math.max(14, speed * 0.55), count: 38, cone: 0.85, size: 1.1, life: 2.3, color, seed: seed * 11 + 2, spreadSec: 0.14 }));
+      puffs.push(...dustJet({ sec: o.sec + 0.02, at: add(o.at, dir, 1.2), dir, speed: Math.max(9, speed * 0.4), count: 22, cone: 0.75, size: 0.85, life: 2.0, color, seed: seed * 11 + 2, spreadSec: 0.12 }));
     } else if (o.crater ?? true) {
       breaks.push(
         mountainSphereBreak({
           preset: 'mortarBig',
           sec: o.sec,
           center: add(o.at, n, -0.5),
-          radius: Math.max(3.8, Math.max(holeW, holeH) * 0.65),
+          radius: Math.max(holeW, holeH) * 0.55,
           verticalScale: 0.85,
-          push: clamp(speed * 0.9, 20, 38),
-          spread: 15,
-          lift: 9,
+          push: clamp(speed * 0.55, 10, 18),
+          spread: 6,
+          lift: 4,
           dustColor: color,
           seed: seed * 11 + 3,
         }),
       );
     }
     const rimR = Math.max(holeW, holeH) * 0.5;
-    breaks.push({ kind: 'spray', sec: o.sec, at: o.at, normal: n, count: 180, ring: rimR * 0.7, radius: rimR + 2.4, spreadSpeed: 48, speed: 14, cone: 0.85, size: [0.07, 0.28], kick: [dir[0] * 4, dir[1] * 4, dir[2] * 4], dust: 0, dustColor: color, seed: seed * 11 + 4 });
-    puffs.push(...dustJet({ sec: o.sec, at: add(o.at, n, 0.4), dir: [n[0], n[1], n[2] + 0.3], speed: 8, count: 22, cone: 1.0, size: 0.95, life: 2.0, alpha: 0.65, color, seed: seed * 11 + 5 }));
+    breaks.push({ kind: 'spray', sec: o.sec, at: o.at, normal: n, count: 90, ring: rimR * 0.7, radius: rimR + 1.4, spreadSpeed: 44, speed: 10, cone: 0.75, size: [0.06, 0.24], kick: [dir[0] * 3, dir[1] * 3, dir[2] * 3], dust: 0, dustColor: color, seed: seed * 11 + 4 });
+    puffs.push(...dustJet({ sec: o.sec, at: add(o.at, n, 0.4), dir: [n[0], n[1], n[2] + 0.3], speed: 6, count: 14, cone: 1.0, size: 0.75, life: 1.8, alpha: 0.6, color, seed: seed * 11 + 5 }));
     const cracks: CrackDecal[] = [];
     if (showCracks) {
       const inner = rimR + 0.2;
@@ -186,17 +187,17 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
       const out = add(o.at, n, -o.exit.depth);
       const m: V3 = [-n[0], -n[1], -n[2]];
       const t = o.sec + o.exit.depth / speed;
-      breaks.push({ kind: 'spray', sec: t, at: out, normal: m, count: 280, ring: rimR * 0.7, radius: rimR + 3.0, spreadSpeed: 52, speed: 20, cone: 0.75, size: [0.08, 0.3], kick: [dir[0] * 14, dir[1] * 14, dir[2] * 14], dust: 0, dustColor: color, seed: seed * 11 + 7 });
+      breaks.push({ kind: 'spray', sec: t, at: out, normal: m, count: 140, ring: rimR * 0.7, radius: rimR + 1.8, spreadSpeed: 44, speed: 13, cone: 0.65, size: [0.06, 0.26], kick: [dir[0] * 9, dir[1] * 9, dir[2] * 9], dust: 0, dustColor: color, seed: seed * 11 + 7 });
     }
     return {
       breaks,
       puffs,
       cracks,
       shocks: [
-        { at: o.at, sec: o.sec, radius: 5.8, strength: 1.4, chroma: 0.18, blur: 0.055, rim: 0.3, rimColor: [1, 0.9, 0.72] },
-        { at: add(o.at, dir, 1.5), sec: o.sec + 0.05, radius: 8.2, ringSec: 0.42, strength: 0.75, chroma: 0.12 },
+        { at: o.at, sec: o.sec, radius: 3.6, strength: 1.2, chroma: 0.14, blur: 0.05, rim: 0.18, rimColor: [1, 0.9, 0.72] },
+        { at: add(o.at, dir, 1.2), sec: o.sec + 0.05, radius: 5.2, ringSec: 0.4, strength: 0.6, chroma: 0.1 },
       ],
-      impacts: [{ sec: o.sec, strength: clamp(0.0012 * speed, 0.012, 0.032), dir, durationSec: 0.45 }],
+      impacts: [{ sec: o.sec, strength: clamp(0.0009 * speed, 0.008, 0.022), dir, durationSec: 0.4 }],
     };
   }
   if (penetrate) {
@@ -251,10 +252,10 @@ export const wallImpact = (o: { sec: number; at: V3; normal: V3; velocity: V3; w
 };
 
 /** 砸地冲击（监守者跳起来砸、锤子砸地）：砸点炸一个小坑，一圈碎渣按 16 格/秒往外一路被掀起来，地上一大圈放射裂纹，尘浪推开；
- *  tier: 'mountain' 启用监守者灾变级砸地（半径 6.5～8.5 格震塌巨坑 + 成片压斜翘起地面方块 + 多层冲击波尘浪） */
+ *  tier: 'mountain'（爆墙级）监守者砸地：默认半径 3.6 格的坑（给大了按 4 格收）、坑沿压斜翘起、两层尘浪 */
 export const groundSmash = (o: { sec: number; at: V3; radius?: number; strength?: number; tier?: EnvTier; cracks?: boolean; dustColor?: Rgb; seed?: number; clip?: Clip }): EnvFx => {
   const isMountain = o.tier === 'mountain';
-  const r = o.radius ?? (isMountain ? 7.4 : 4);
+  const r = isMountain ? Math.min(o.radius ?? 3.6, 4) : (o.radius ?? 4);
   const s = o.strength ?? 1;
   const seed = o.seed ?? 1;
   const color = o.dustColor ?? dustColors.deepslate;
@@ -268,25 +269,25 @@ export const groundSmash = (o: { sec: number; at: V3; radius?: number; strength?
           center: [o.at[0], o.at[1], o.at[2] - 0.5],
           radius: r,
           verticalScale: 0.55,
-          push: 34 + 6 * s,
-          spread: 18 + 4 * s,
-          lift: 20 + 5 * s,
+          push: 14 + 3 * s,
+          spread: 6 + 2 * s,
+          lift: 8 + 3 * s,
           dustColor: color,
           seed: seed * 13 + 1,
         }),
-        { kind: 'spray', sec: o.sec, at: o.at, count: Math.round(320 * s + 60 * r), ring: Math.max(2.0, r * 0.5), radius: r * 1.45, spreadSpeed: 28, speed: 12 + 4 * s, cone: 0.55, size: [0.1, 0.38], dust: 0, dustColor: color, seed: seed * 13 + 2 },
+        { kind: 'spray', sec: o.sec, at: o.at, count: Math.round(140 * s + 30 * r), ring: Math.max(1.2, r * 0.5), radius: r * 1.3, spreadSpeed: 24, speed: 7 + 2 * s, cone: 0.5, size: [0.08, 0.3], dust: 0, dustColor: color, seed: seed * 13 + 2 },
       ],
       puffs: [
-        ...dustRing({ sec: o.sec, at: o.at, radius: r * 2.0, height: 1.1 + 0.35 * s, count: 90, color, floor: o.at[2], seed: seed * 13 + 3 }),
-        ...dustRing({ sec: o.sec + 0.08, at: o.at, radius: r * 2.8, height: 0.65 + 0.25 * s, count: 68, color, floor: o.at[2], seed: seed * 13 + 6 }),
-        ...dustJet({ sec: o.sec, at: add(o.at, up, 0.4), dir: up, speed: 9 + 3 * s, count: 28, cone: 1.0, size: 1.15, life: 2.6, color, floor: o.at[2], seed: seed * 13 + 4 }),
+        ...dustRing({ sec: o.sec, at: o.at, radius: r * 1.7, height: 0.8 + 0.25 * s, count: 64, color, floor: o.at[2], seed: seed * 13 + 3 }),
+        ...dustRing({ sec: o.sec + 0.08, at: o.at, radius: r * 2.3, height: 0.5 + 0.2 * s, count: 44, color, floor: o.at[2], seed: seed * 13 + 6 }),
+        ...dustJet({ sec: o.sec, at: add(o.at, up, 0.4), dir: up, speed: 6 + 2 * s, count: 18, cone: 1.0, size: 0.9, life: 2.2, color, floor: o.at[2], seed: seed * 13 + 4 }),
       ],
       cracks: showCracks ? [crackDecal({ sec: o.sec, at: o.at, normal: up, radius: r * 1.4, inner: r * 0.85, branches: 14, width: 0.12, rings: 2, growSpeed: 55, dent: { radius: r * 0.9, alpha: 0.25 }, seed: seed * 13 + 5, clip: o.clip })] : [],
       shocks: [
-        { at: add(o.at, up, 0.5), sec: o.sec, radius: r * 1.7, strength: 1.45, chroma: 0.19, blur: 0.06, rim: 0.32, rimColor: [0.65, 0.96, 1] },
-        { at: add(o.at, up, 0.5), sec: o.sec + 0.07, radius: r * 2.5, ringSec: 0.55, strength: 0.8, chroma: 0.12 },
+        { at: add(o.at, up, 0.5), sec: o.sec, radius: r * 1.5, strength: 1.25, chroma: 0.15, blur: 0.05, rim: 0.2, rimColor: [0.65, 0.96, 1] },
+        { at: add(o.at, up, 0.5), sec: o.sec + 0.07, radius: r * 2.1, ringSec: 0.5, strength: 0.65, chroma: 0.1 },
       ],
-      impacts: [{ sec: o.sec, strength: 0.028 * Math.min(1.6, s), dir: [0, 0, -1], durationSec: 0.65 }],
+      impacts: [{ sec: o.sec, strength: 0.02 * Math.min(1.6, s), dir: [0, 0, -1], durationSec: 0.55 }],
     };
   }
   return {

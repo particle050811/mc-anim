@@ -52,7 +52,7 @@ export type SonicBoomFxOptions = {
   /** 蓄力时往胸口收的东西从多远起的倍数，默认 1：能量线 4～8 格、吸起来的碎块串 3.3～5.5 格、吸进来的尘 5.5 格。
    *  有人站在它跟前、镜头从人背后拍时调小，这些就不从人身上、镜头跟前扫过去 */
   chargeRadius?: number;
-  /** 破坏规模档位：normal 保持原样；mountain 启用宽 5～8 格贯通巨沟、满屏多尺度飞石、沟沿翘块与加宽空气扭曲管（用户 12-04 第 7 条） */
+  /** 破坏规模档位：normal 保持原样；mountain 是爆墙级（方块崩碎预设.ts 文件头）：宽 3～5 格的沟、打到的墙开洞打穿、沟沿翘块、空气管比 normal 粗一点 */
   tier?: 'normal' | 'mountain';
 };
 
@@ -149,11 +149,11 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
   const isMountain = o.tier === 'mountain';
   // 出手前 1.3 秒起每 0.3 秒收一圈，每圈 0.42 秒，最后一圈正好收进出手那一下
   const convergeSecs = [0, 1, 2, 3].map((j) => fireSec - 1.3 + j * 0.3).filter((t) => t >= o.chargeStartSec);
-  const converging: Shock[] = convergeSecs.map((t) => ({ at: o.origin, sec: t, radius: (isMountain ? 4.8 : 3.2) * scale, ringSec: CONVERGE_RING_SEC, strength: 1.1, chroma: 0.12, implode: true }));
+  const converging: Shock[] = convergeSecs.map((t) => ({ at: o.origin, sec: t, radius: (isMountain ? 3.8 : 3.2) * scale, ringSec: CONVERGE_RING_SEC, strength: 1.1, chroma: 0.12, implode: true }));
   const shocks: Shock[] = [
     ...converging,
-    { at: o.origin, sec: fireSec, radius: (isMountain ? 8.5 : 5) * scale, ringSec: 0.34, strength: isMountain ? 1.35 : 1.1, chroma: 0.17, blur: 0.035, ...(isMountain ? { rim: 0.32, rimColor: [0.65, 0.96, 1] as const } : {}) },
-    { at: o.target, sec: hitSec, radius: (isMountain ? 9.5 : 4) * scale, ringSec: 0.38, strength: isMountain ? 1.5 : 1.2, chroma: 0.2, blur: 0.055, ...(isMountain ? { rim: 0.36, rimColor: [0.65, 0.96, 1] as const } : {}) },
+    { at: o.origin, sec: fireSec, radius: (isMountain ? 6 : 5) * scale, ringSec: 0.34, strength: isMountain ? 1.2 : 1.1, chroma: 0.17, blur: 0.035, ...(isMountain ? { rim: 0.2, rimColor: [0.65, 0.96, 1] as const } : {}) },
+    { at: o.target, sec: hitSec, radius: (isMountain ? 5.5 : 4) * scale, ringSec: 0.38, strength: isMountain ? 1.3 : 1.2, chroma: 0.2, blur: 0.055, ...(isMountain ? { rim: 0.22, rimColor: [0.65, 0.96, 1] as const } : {}) },
   ];
   // ---- 蓄力的能量线、尘、细碎 ----
   const ground = o.ground ?? o.origin[2] - 1.6;
@@ -206,8 +206,8 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     const start = t.from ?? 3;
     const flat = (d: number): V3 => [o.origin[0] + dir[0] * d, o.origin[1] + dir[1] * d, ground + (isMountain ? 0.2 : 0.45)];
     if (isMountain) {
-      const r0 = t.r0 ?? 2.6, r1 = t.r1 ?? 4.2;
-      const trails = { count: Math.round(115 * scale), dur: 0.55, color: [0.55, 0.95, 1] as Rgb, width: 0.038, len: 0.12, fall: 1.0, includeDebris: true };
+      const r0 = t.r0 ?? 1.5, r1 = t.r1 ?? 2.4;
+      const trails = { count: Math.round(40 * scale), dur: 0.45, color: [0.55, 0.95, 1] as Rgb, width: 0.03, len: 0.1, fall: 1.05, includeDebris: true };
       if (distance > start + 1)
         breakEvents.push(
           mountainSonicTrench({
@@ -217,10 +217,10 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
             r0,
             r1,
             speed,
-            push: 26,
-            spread: 24,
-            lift: 18,
-            dust: 0.85,
+            push: 14,
+            spread: 10,
+            lift: 8,
+            dust: 0.8,
             dustDelay: 0.28,
             trails,
             seed: seed * 7 + 11,
@@ -232,15 +232,15 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
           sec: hitSec - 1 / speed,
           from: at(distance - 1),
           to: at(reach),
-          r0: Math.max(2.6, 2.6 * scale),
-          r1: Math.max(4.4, 4.4 * scale),
+          r0: 1.6 * scale,
+          r1: 2.5 * scale,
           speed,
-          push: 34,
-          spread: 18,
-          lift: 14,
-          maxDebris: 420,
-          chips: 1200,
-          dust: 0.85,
+          push: 16,
+          spread: 8,
+          lift: 7,
+          maxDebris: 150,
+          chips: 320,
+          dust: 0.8,
           dustDelay: 0.22,
           trails,
           seed: seed * 7 + 13,
@@ -285,12 +285,12 @@ export const sonicBoomFx = (o: SonicBoomFxOptions): SonicBoomFxPlan => {
     convergeSecs,
     convergeLengthSec: CONVERGE_RING_SEC,
     shocks,
-    tube: { from: o.origin, to: at(reach), startSec: fireSec, speed, halfWidth: (isMountain ? 2.8 : 1.5) * scale, strength: isMountain ? 1.35 : 1.1, chroma: isMountain ? 0.18 : 0.14, decaySec: isMountain ? 0.5 : 0.4 },
+    tube: { from: o.origin, to: at(reach), startSec: fireSec, speed, halfWidth: (isMountain ? 2.0 : 1.5) * scale, strength: isMountain ? 1.2 : 1.1, chroma: isMountain ? 0.15 : 0.14, decaySec: isMountain ? 0.45 : 0.4 },
     rings,
-    sparks: [{ ...sparkPresets.blade, at: o.target, sec: hitSec, size: (isMountain ? 2.1 : 1.4) * scale, count: isMountain ? 24 : 14, color: '#bdf4ff', dir: [-dir[0], -dir[1], -dir[2]], focus: 0.2, seed: seed * 31 + 7 }],
+    sparks: [{ ...sparkPresets.blade, at: o.target, sec: hitSec, size: (isMountain ? 1.7 : 1.4) * scale, count: isMountain ? 18 : 14, color: '#bdf4ff', dir: [-dir[0], -dir[1], -dir[2]], focus: 0.2, seed: seed * 31 + 7 }],
     impacts: [
-      { sec: fireSec, strength: isMountain ? 0.015 : 0.008, dir: [-dir[0], -dir[1], -dir[2]], durationSec: isMountain ? 0.3 : 0.2 },
-      { sec: hitSec, strength: isMountain ? 0.032 : 0.018, dir, durationSec: isMountain ? 0.55 : 0.4 },
+      { sec: fireSec, strength: isMountain ? 0.011 : 0.008, dir: [-dir[0], -dir[1], -dir[2]], durationSec: isMountain ? 0.25 : 0.2 },
+      { sec: hitSec, strength: isMountain ? 0.024 : 0.018, dir, durationSec: isMountain ? 0.48 : 0.4 },
     ],
     ground,
     breakEvents,

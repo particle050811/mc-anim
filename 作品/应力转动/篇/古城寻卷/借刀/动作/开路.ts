@@ -14,9 +14,9 @@ export type ChargeLook = {
   maxDebris?: number;
   /** 比前沿碰上再早碎多少秒（默认一帧 1/60，免得身子先插进墙一帧） */
   leadSec?: number;
-  /** 'mountain' 一键升级为爆山级宽 5.5～7.5 格贯穿大洞（含锯齿边缘、成片飞石、坑沿压斜方块与金色亮线），默认 'normal' 兼容旧段 */
+  /** 'mountain' 是爆墙级（库/特效/方块崩碎预设.ts 文件头）：洞比身子大一圈、锯齿边、洞口压斜方块与金色亮线；默认 'normal' 兼容旧段 */
   tier?: 'normal' | 'mountain';
-  /** 爆山级撞墙时的洞口半径（默认 3.0，全宽 6.0 格）与高度（默认 5.0 格） */
+  /** mountain 档洞口半径、高度：不给是身子 radius + 0.6、height + 0.8，给大了也按这个收（爆墙级，用户 12-05 定） */
   breachRadius?: number;
   breachHeight?: number;
 };
@@ -26,8 +26,8 @@ export const chargeBreaks = (route: ChargeRoute, look: ChargeLook): Extract<Brea
   const dir = len > 1e-6 ? norm3(sub3(route.to, route.from)) : ([0, 0, 0] as V3);
   const speed = len / Math.max(1e-6, route.t1 - route.t0);
   const isMountain = look.tier === 'mountain';
-  const radius = isMountain ? (look.breachRadius ?? Math.max(route.radius, 3.0)) : route.radius;
-  const height = isMountain ? (look.breachHeight ?? Math.max(route.height, 5.0)) : route.height;
+  const radius = isMountain ? Math.min(look.breachRadius ?? Infinity, route.radius + 0.6) : route.radius;
+  const height = isMountain ? Math.min(look.breachHeight ?? Infinity, route.height + 0.8) : route.height;
   const lead = len > 1e-6 ? route.radius + 0.5 + speed * (look.leadSec ?? 1 / 60) : 0;
   // 胶囊中心在身子中心（脚底往上半个高度），截面的底贴齐脚底：脚下地板格不碎
   const lift: V3 = [0, 0, height / 2];

@@ -40,11 +40,11 @@ export type ExplosionOptions = {
   vanilla?: boolean;
   /** 余烬（火里出来慢慢落的）和发光小点留几成（0～1），默认 1。接连几发炸在同一处的，余烬叠起来铺满半个画面 */
   embers?: number;
-  /** 爆炸量级档位：normal 保持原样（兼容旧段）；mountain 启用爆山级巨坑、多尺度成片飞石、坑沿压斜块与强化火浪冲击（用户 12-04 第 7 条） */
+  /** 爆炸量级档位：normal 保持原样（兼容旧段）；mountain 是爆墙级（方块崩碎预设.ts 文件头）：TNT 量级的坑（半径最大 3.6）、坑沿压斜块、火和冲击比 normal 大一点 */
   tier?: 'normal' | 'mountain';
-  /** 爆山级炸坑竖直压扁系数（默认 0.65，防止巨坑挖穿古城底板） */
+  /** mountain 档炸坑竖直压扁系数（默认 0.7，防止坑挖穿古城底板） */
   verticalScale?: number;
-  /** 爆山级坑沿压斜翘起方块配置（传 false 关闭） */
+  /** mountain 档坑沿压斜翘起方块配置（传 false 关闭） */
   rimTilt?: RimTiltOptions | boolean;
 };
 
@@ -158,7 +158,8 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
     particles.push(...serverSendParticles('poof', tick0, o.at, 24, [size * 0.25, size * 0.25, size * 0.15], 0.35, seed * 13 + 1));
   }
   const isMountain = o.tier === 'mountain';
-  const crater = o.crater ?? (isMountain ? clamp(size * 1.18, 4.5, 6.8) : 0.7 * size);
+  // mountain 档（爆墙级）：坑到 TNT 量级，给大了也按 3.6 收
+  const crater = isMountain ? Math.min(o.crater ?? clamp(size * 0.75, 2.2, 3.4), 3.6) : (o.crater ?? 0.7 * size);
   const craterAt: V3 = o.craterAt ?? [o.at[0], o.at[1], ground + 0.3];
   const dustColor = o.dustColor ?? dustColors.deepslate;
   const trailRatio = o.trails ?? 1;
@@ -173,32 +174,32 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
             radius: crater,
             ...(o.verticalScale !== undefined ? { verticalScale: o.verticalScale } : {}),
             ...(o.rimTilt !== undefined ? { rimTilt: o.rimTilt } : {}),
-            maxDebris: Math.round(135 * size),
-            chips: Math.round(390 * size),
-            maxParticles: Math.round(Math.min(5400, 1100 * size)),
+            maxDebris: Math.round(Math.min(170, 40 * size)),
+            chips: Math.round(Math.min(320, 75 * size)),
+            maxParticles: Math.round(Math.min(2000, 450 * size)),
             seed: seed * 7 + 3,
             dustColor,
-            trails: trailRatio > 0 ? { count: Math.round(24 * size * trailRatio), dur: 0.48, color: [1, 0.82, 0.38], width: 0.026, fall: 1.0, includeDebris: true } : undefined,
+            trails: trailRatio > 0 ? { count: Math.round(6 * size * trailRatio), dur: 0.4, color: [1, 0.82, 0.38], width: 0.024, fall: 1.1, includeDebris: true } : undefined,
             dustDelay: 0.05,
           })
         : { kind: 'sphere', sec: o.sec, center: craterAt, radius: crater, seed: seed * 7 + 3, dustColor, trails: { count: Math.round(40 * size * trailRatio), dur: 0.5, width: 0.035, fall: 1 }, dustDelay: 0.05 }
       : null;
-  const fireRadius = (isMountain ? 0.96 : 0.62) * size;
-  const fire = fireBurst({ sec: o.sec, at: o.at, radius: fireRadius, count: Math.round((isMountain ? 26 : 16) + (isMountain ? 6 : 4) * size), floor: ground, seed });
-  const puffs: Puff[] = [...smokePlume({ sec: o.sec, at: o.at, radius: (isMountain ? 0.85 : 0.55) * size, count: Math.round((isMountain ? 38 : 26) + (isMountain ? 10 : 7) * size), floor: ground, seed: seed + 3 })];
+  const fireRadius = (isMountain ? 0.72 : 0.62) * size;
+  const fire = fireBurst({ sec: o.sec, at: o.at, radius: fireRadius, count: Math.round((isMountain ? 19 : 16) + (isMountain ? 4.5 : 4) * size), floor: ground, seed });
+  const puffs: Puff[] = [...smokePlume({ sec: o.sec, at: o.at, radius: (isMountain ? 0.64 : 0.55) * size, count: Math.round((isMountain ? 29 : 26) + (isMountain ? 8 : 7) * size), floor: ground, seed: seed + 3 })];
   if (o.smoke ?? true) {
-    puffs.push(...dustColumn({ sec: o.sec + 0.07, at: [o.at[0], o.at[1], ground], height: (isMountain ? 2.4 : 1.5) * size, radius: (isMountain ? 0.72 : 0.45) * size, count: Math.round((isMountain ? 38 : 24) + (isMountain ? 9 : 6) * size), color: dustColor, floor: ground, seed: seed + 1 }));
-    puffs.push(...dustRing({ sec: o.sec + 0.06, at: [o.at[0], o.at[1], ground], radius: (isMountain ? 4.8 : 3) * size, height: (isMountain ? 0.42 : 0.25) * size, count: Math.round((isMountain ? 72 : 44) + (isMountain ? 16 : 10) * size), color: dustColor, floor: ground, seed: seed + 2 }));
+    puffs.push(...dustColumn({ sec: o.sec + 0.07, at: [o.at[0], o.at[1], ground], height: (isMountain ? 1.8 : 1.5) * size, radius: (isMountain ? 0.52 : 0.45) * size, count: Math.round((isMountain ? 28 : 24) + (isMountain ? 7 : 6) * size), color: dustColor, floor: ground, seed: seed + 1 }));
+    puffs.push(...dustRing({ sec: o.sec + 0.06, at: [o.at[0], o.at[1], ground], radius: (isMountain ? 3.5 : 3) * size, height: (isMountain ? 0.3 : 0.25) * size, count: Math.round((isMountain ? 52 : 44) + (isMountain ? 12 : 10) * size), color: dustColor, floor: ground, seed: seed + 2 }));
   }
   // 火星：往外甩、偏上，越飞越慢、往下掉，亮线长跟着速度；余烬：火碎了的时候（0.1～0.3 秒）从火里出来，慢、飘、一闪一闪地落
   const er = mulberry32(seed * 3373 + 41);
   const embers: Ember[] = [];
-  const sparkCount = Math.round((isMountain ? 135 : 120) + (isMountain ? 38 : 40) * size);
+  const sparkCount = Math.round(120 + 40 * size);
   for (let i = 0; i < sparkCount; i++) {
     const d = unit(er);
     const dir: V3 = [d[0], d[1], Math.abs(d[2]) * 0.8 + 0.15];
     const n = Math.hypot(...dir);
-    const sp = ((isMountain ? 32 : 22) + (isMountain ? 54 : 40) * er() * er()) * Math.sqrt(k);
+    const sp = ((isMountain ? 25 : 22) + (isMountain ? 44 : 40) * er() * er()) * Math.sqrt(k);
     embers.push(
       new Ember(
         o.sec + 0.03 * er(),
@@ -253,8 +254,8 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
     ground,
     shocks: isMountain
       ? [
-          { at: o.at, sec: o.sec, radius: 3.4 * size, ringSec: clamp01(0.3 + 0.03 * size), strength: 1.45, chroma: 0.2, blur: 0.035, sphereFrac: 0.32, rim: 0.32, rimColor: [1, 0.86, 0.62] },
-          { at: o.at, sec: o.sec + 0.07, radius: 5.2 * size, ringSec: 0.58, strength: 0.78, chroma: 0.14, rim: 0.16, rimColor: [1, 0.78, 0.45] },
+          { at: o.at, sec: o.sec, radius: 2.4 * size, ringSec: clamp01(0.27 + 0.025 * size), strength: 1.3, chroma: 0.18, blur: 0.03, sphereFrac: 0.3, rim: 0.22, rimColor: [1, 0.86, 0.62] },
+          { at: o.at, sec: o.sec + 0.06, radius: 3.6 * size, ringSec: 0.52, strength: 0.66, chroma: 0.11, rim: 0.1, rimColor: [1, 0.78, 0.45] },
         ]
       : [
           { at: o.at, sec: o.sec, radius: 2 * size, ringSec: clamp01(0.25 + 0.025 * size), strength: 1.25, chroma: 0.18, blur: 0.025, sphereFrac: 0.3 },
@@ -262,9 +263,9 @@ export const explosionFx = (o: ExplosionOptions): ExplosionPlan => {
         ],
     particles,
     particleScale: size / 4,
-    blastwave: { at: [o.at[0], o.at[1], ground], sec: o.sec, size: (isMountain ? 2.4 : 1.5) * size },
-    sparks: [{ ...sparkPresets.blast, at: o.at, sec: o.sec, size: (isMountain ? 0.85 : 0.55) * size, count: isMountain ? 28 : 18, seed: seed * 17 + 5 }],
-    impacts: [{ sec: o.sec, strength: (isMountain ? 0.042 : 0.03) * Math.min(1.4, Math.sqrt(size / 4)), durationSec: isMountain ? 0.68 : 0.55, freq: 16 }],
+    blastwave: { at: [o.at[0], o.at[1], ground], sec: o.sec, size: (isMountain ? 1.8 : 1.5) * size },
+    sparks: [{ ...sparkPresets.blast, at: o.at, sec: o.sec, size: (isMountain ? 0.64 : 0.55) * size, count: isMountain ? 22 : 18, seed: seed * 17 + 5 }],
+    impacts: [{ sec: o.sec, strength: (isMountain ? 0.034 : 0.03) * Math.min(1.4, Math.sqrt(size / 4)), durationSec: isMountain ? 0.6 : 0.55, freq: 16 }],
     breakEvent,
     fire,
     puffs,
