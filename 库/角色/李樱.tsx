@@ -13,7 +13,7 @@ import type { Mouth as MouthState } from './口型.ts';
 import { Figure, type FigurePose } from './骨架.tsx';
 import { type MouthSpec, TalkingMouth } from './嘴.tsx';
 import { bend, bendVertex, type Triangle, type Vertex } from './弯折.ts';
-import { elbowBend, figureJoints } from './皮肤弯肢.tsx';
+import { elbowBend, figureJoints, kneeBend } from './皮肤弯肢.tsx';
 import raw from 'asset:体素/李樱';
 
 // 配色：Blender 脚本调色板 P 里各部位的基色（取自参考图正对镜头的面），给镜头里的特效、碎屑取色用
@@ -290,19 +290,20 @@ const Part: React.FC<{ name: PartName }> = ({ name }) => {
 // 顶点颜色借弯折的贴图坐标那一格带过去（弯折照插值带，一个面三个角颜色一样，插出来不变）。
 const toBendFrame = (v: readonly number[]): number[] => [-v[0]!, -v[2]!, -v[1]!];
 const BEND_TO_SLOT = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
-// 前臂的面在肘插槽里，肘在肩下 4 像素（骨架.tsx 的 ELBOW、导出脚本的 ELBOW_Z）
+// 前臂的面在肘插槽里，肘在肩下 4 像素（骨架.tsx 的 ELBOW、导出脚本的 ELBOW_Z）；小腿的面在膝插槽里，膝在髋下 6 像素（骨架.tsx 的 THIGH、导出脚本的 KNEE_Z）
 const ELBOW_DROP = 4;
+const KNEE_DROP = 6;
 type ArmSide = 'R' | 'L';
 
-const armTriangleCache = new Map<ArmSide, { mat: MatTag; triangles: Triangle[] }[]>();
-/** 一只胳膊（上臂 + 下移到肩坐标的前臂）按材质分好的三角，弯折坐标。导出脚本在肘把胳膊切开时两半各封了口（上臂底、前臂顶），合成一根后在肢体里面，去掉：留着弯过去会在肘窝里冒出一片 */
-const armTriangles = (side: ArmSide) => {
-  const cached = armTriangleCache.get(side);
+const limbTriangleCache = new Map<PartName, { mat: MatTag; triangles: Triangle[] }[]>();
+/** 一根肢体（上段 + 下移到上段坐标的下段）按材质分好的三角，弯折坐标。导出脚本在肘、膝把肢体切开时两半各封了口（上段底、下段顶，两边都是 4×4 的布面），合成一根后在肢体里面，去掉：留着弯过去会在肘窝、膝窝里冒出一片 */
+const limbTriangles = (upperPart: PartName, lowerPart: PartName, drop: number) => {
+  const cached = limbTriangleCache.get(upperPart);
   if (cached) return cached;
   const byMat = new Map<MatTag, Triangle[]>();
   const halves = [
-    { part: `arm${side}` as PartName, drop: 0, capZ: -ELBOW_DROP, capNormal: -1 },
-    { part: `forearm${side}` as PartName, drop: ELBOW_DROP, capZ: 0, capNormal: 1 },
+    { part: upperPart, drop: 0, capZ: -drop, capNormal: -1 },
+    { part: lowerPart, drop, capZ: 0, capNormal: 1 },
   ];
   for (const { part, drop, capZ, capNormal } of halves)
     for (const chunk of DATA[part]) {
@@ -322,9 +323,10 @@ const armTriangles = (side: ArmSide) => {
       }
     }
   const out = [...byMat].map(([mat, triangles]) => ({ mat, triangles }));
-  armTriangleCache.set(side, out);
+  limbTriangleCache.set(upperPart, out);
   return out;
 };
+const armTriangles = (side: ArmSide) => limbTriangles(`arm${side}`, `forearm${side}`, ELBOW_DROP);
 
 const bentGeometry = (triangles: readonly Triangle[]) => {
   const count = triangles.length * 3;
@@ -389,6 +391,32 @@ const BentArm: React.FC<{ side: ArmSide; elbow: number }> = ({ side, elbow }) =>
       </group>
       <ExtraItems items={pipes} />
       <ExtraItems items={gears} />
+    </>
+  );
+};
+
+// ---------- 会弯的腿（用户 12-05 看 6-风矢借道 收刀那一镜：「这膝盖这边怎么还是不连续的？」）：大腿、小腿合成一根，按骨架的膝角往后连续地弯，画在大腿插槽里，小腿插槽不画 ----------
+// 弯法同上面的胳膊，关节同 皮肤弯肢.tsx 的 knee（膝在髋下 6 像素，弯曲区上下各 2 像素）。腿上的皮带、靴子是体素面，跟着弯；
+// 左大腿外侧的齿轮（中心在髋下 3.25、半径 2）最低的齿尖伸进弯曲区 1.25 像素，盘面贴着腿外侧、腿外侧弯的时候只在自己那个平面里挪，戳不出来，不弯，照原样挂在大腿插槽
+const BentLeg: React.FC<{ side: ArmSide; knee: number }> = ({ side, knee }) => {
+  const angle = kneeBend(knee);
+  const meshes = useMemo(
+    () =>
+      limbTriangles(`leg${side}`, `shin${side}`, KNEE_DROP).map(({ mat, triangles }) => {
+        const { upper, lower } = bend(triangles, { ...figureJoints.knee, angle });
+        return { mat, geo: bentGeometry([...upper, ...lower]) };
+      }),
+    [side, angle],
+  );
+  useEffect(() => () => meshes.forEach((m) => m.geo.dispose()), [meshes]);
+  return (
+    <>
+      <group matrix={BEND_TO_SLOT} matrixAutoUpdate={false}>
+        {meshes.map(({ mat, geo }) => (
+          <VoxelMesh key={mat} mat={mat} geo={geo} />
+        ))}
+      </group>
+      <Extras name={`leg${side}`} />
     </>
   );
 };
@@ -469,6 +497,7 @@ const Mouth: React.FC<{ mouth: MouthState }> = ({ mouth }) => {
 // handR / handL：手里拿的东西（握持点坐标系）；hipL：挂在左腰的东西（刀鞘），跟着髋、不跟胸扭转；嘴：说话时的口型（见 口型.ts）
 export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL?: React.ReactNode; hipL?: React.ReactNode; mouth?: MouthState }> = ({ pose, handR, handL, hipL, mouth: mouth }) => {
   const [elbowR, elbowL] = [pose.elbowR ?? 0, pose.elbowL ?? 0];
+  const [kneeR, kneeL] = [pose.kneeR ?? 0, pose.kneeL ?? 0];
   const tilted = pose.headPitch !== 0;
   const head = (
     <>
@@ -493,12 +522,12 @@ export const LiYing: React.FC<{ pose: FigurePose; handR?: React.ReactNode; handL
       // 肘弯了画整根会弯的胳膊（前臂插槽空着）；肘角 0 照原来上臂、前臂两块画
       armR={elbowR ? <BentArm side="R" elbow={elbowR} /> : <Part name="armR" />}
       armL={elbowL ? <BentArm side="L" elbow={elbowL} /> : <Part name="armL" />}
-      legR={<Part name="legR" />}
-      legL={<Part name="legL" />}
+      legR={kneeR ? <BentLeg side="R" knee={kneeR} /> : <Part name="legR" />}
+      legL={kneeL ? <BentLeg side="L" knee={kneeL} /> : <Part name="legL" />}
       forearmR={elbowR ? undefined : <Part name="forearmR" />}
       forearmL={elbowL ? undefined : <Part name="forearmL" />}
-      shinR={<Part name="shinR" />}
-      shinL={<Part name="shinL" />}
+      shinR={kneeR ? undefined : <Part name="shinR" />}
+      shinL={kneeL ? undefined : <Part name="shinL" />}
       handR={handR}
       handL={handL}
     />

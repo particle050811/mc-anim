@@ -18,6 +18,10 @@ const ELBOWS = [0, 45, 90, 120, 150] as const;
 // 上臂往前抬 15°、往外张一点，前臂往前弯（四段收刀那样肘冲前、前臂冲镜头）
 const elbowRow = (along: 'x' | 'y'): Person[] =>
   ELBOWS.map((elbow, i) => ({ pose: facingSouth(slot(i, ELBOWS.length, along), { armR: 15, armL: 15, armRRoll: -8, armLRoll: -8, elbowR: elbow, elbowL: elbow }) }));
+// 膝（用户 12-05 看 6-风矢借道 收刀那一镜报膝不连续）：大腿往前抬膝角的一半、小腿往后折，像蹲下那样
+const KNEES = [0, 45, 90, 120, 150] as const;
+const kneeRow = (along: 'x' | 'y'): Person[] =>
+  KNEES.map((knee, i) => ({ pose: facingSouth(slot(i, KNEES.length, along), { legR: knee / 2, legL: knee / 2, kneeR: knee, kneeL: knee }) }));
 const PITCHES = [-40, -20, 0, 20, 40] as const;
 const headRow = (along: 'x' | 'y'): Person[] => PITCHES.map((headPitch, i) => ({ pose: facingSouth(slot(i, PITCHES.length, along), { headPitch }) }));
 // 仰俯 ±40° 和左右转 ±25° 的四种组合，外加只转头不仰俯（脖子不画、头不缩）
@@ -31,6 +35,13 @@ const TILT_TURN = [
 const tiltTurnRow = (along: 'x' | 'y', twist = 0): Person[] =>
   TILT_TURN.map(([headPitch, headYaw], i) => ({ pose: facingSouth(slot(i, TILT_TURN.length, along), { headPitch, headYaw, twist }) }));
 const single = (extra: Partial<FigurePose>): Person[] => [{ pose: facingSouth([0, 0, 0], extra) }];
+const SHOULDER_POSES: Partial<FigurePose>[] = [
+  { armR: 45, armL: 45 },
+  { armR: 90, armL: 90, armRRoll: -20, armLRoll: -20 },
+  { armR: 150, armL: 150, armRRoll: -10, armLRoll: -10 },
+  { armR: -40, armL: -40 },
+  { armR: -37, armRRoll: 14, elbowR: 116, armL: 43, armLRoll: 8, elbowL: 2, twist: 30 },
+];
 
 const front: CheckShot = { eye: [0, -16, 1.3], target: [0, 0, 1.0], fov: 30 };
 const rightSide: CheckShot = { eye: [-16, 0, 1.3], target: [0, 0, 1.0], fov: 30 };
@@ -53,5 +64,12 @@ export const views: readonly View[] = [
   { name: '仰俯加转头-右侧低机位', ...lowRight, people: tiltTurnRow('y') },
   { name: '仰俯加转头-胸扭30-正面低机位', ...lowFront, people: tiltTurnRow('x', 30), note: '同上，胸再扭 30°（头、胳膊跟着胸转）' },
   { name: '近看-仰40转-25-低机位', eye: [1.2, -2.6, 0.9], target: [0, 0, 1.6], fov: 30, people: single({ headPitch: 40, headYaw: -25 }), note: '6-迫击炮 519 那样从下往上拍' },
+  // 肩块（用户 12-05 看 1034 帧报肩和胳膊错开）：胳膊往前抬、往外张、往后摆，各从前斜、后斜看
+  { name: '肩-抬臂一排-右前斜', eye: [-9, -11, 2.6], target: [0, 0, 1.2], fov: 30, people: SHOULDER_POSES.map((extra, i) => ({ pose: facingSouth(slot(i, SHOULDER_POSES.length, 'x'), extra) })), note: '左到右：前抬 45、前抬 90 外张 20、上举 150、后摆 −40、6-风矢借道 211 收刀' },
+  { name: '肩-抬臂一排-左后斜', eye: [9, 11, 2.6], target: [0, 0, 1.2], fov: 30, people: SHOULDER_POSES.map((extra, i) => ({ pose: facingSouth(slot(i, SHOULDER_POSES.length, 'x'), extra) })) },
+  { name: '肩-近看-收刀', eye: [-2.4, -2.6, 1.9], target: [0, 0, 1.4], fov: 30, people: single(SHOULDER_POSES[4]!), note: '6-风矢借道 211 的胳膊：右臂 −37/roll 14/肘 116，左臂 43/roll 8' },
   { name: '近看-俯40-低机位侧', eye: [-2.2, -2.2, 0.9], target: [0, 0, 1.6], fov: 30, people: single({ headPitch: -40, armL: 15, armLRoll: 8, elbowL: 15 }), note: '6-古城无声 383 那样低头、从下往上拍头和肩' },
+  { name: '膝-右侧', ...rightSide, people: kneeRow('y'), note: '从他右手边看，左到右膝 0、45、90、120、150°（大腿前抬膝角一半）' },
+  { name: '膝-左前斜低机位', eye: [9, -11, 0.4], target: [0, 0, 0.6], fov: 30, people: kneeRow('x'), note: '左大腿外侧的齿轮那边' },
+  { name: '膝-近看120-右后斜', eye: [-2.4, 2.8, 0.7], target: [0, 0, 0.5], fov: 30, people: single({ legR: 60, legL: 60, kneeR: 120, kneeL: 120 }), note: '膝窝' },
 ];
