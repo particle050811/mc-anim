@@ -26,7 +26,7 @@ import { clearFloor, endB3, flat, gaitTable, kneelSafe, runningPose, runSample, 
 import { actionTime, screenTime, type ArrowState, type Beat, type BlockPos, type BoomDef, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type ScreenFx, type ShieldState, type WardenState } from './类型.ts';
 
 const key = '7-碎盾';
-export const SEC = 9.5;
+export const SEC = 9.3;
 const b9End = b9.endA;
 const W9 = b9.roarMove.end.p;
 const HP9 = b9.huangPanAt(b9End).pose.loc as V3;
@@ -176,7 +176,7 @@ const booms: BoomDef[] = [{ t: t.boom, fire: t.fire, origin: boomOrigin, target:
 const FIRE_HOLD = 7 / 60;
 const BOOM_HIT = t.fire + dist3(boomOrigin, boomTarget) / 120 - FIRE_HOLD;
 
-// 打击停顿总计 55 帧（0.9167s），endA = 9.50 - 55/60 = 8.5833s
+// 打击停顿总计 43 帧（0.7167s），endA = 9.30 - 43/60 = 8.5833s（碎盾那一顿压短 12 帧，段长跟着减，段尾动作秒不变）
 const stops: HitStop[] = [
   { t: t.slam, hold: 10 / 60 },
   { t: t.ruin, hold: 6 / 60 },
