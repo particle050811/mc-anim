@@ -4,9 +4,10 @@
 // - 黄叛：玩家体型（宽手臂，1.875 格），贴图 追兵.贴图/黄叛.png 是 64×64 皮肤，按 设定/角色/黄叛/黄叛三视图.png 取色；背箭袋（黄叛箭袋.png，插三支 模型/物品/箭.tsx），左手握 模型/物品/弓.tsx。
 // - 刘心忠：村民体型（头 8×10×8、长鼻子，身高约 1.95 格）。头和鼻子照抄原版村民贴图，兜帽长袍等按 设定/角色/刘心忠/刘心忠三视图.png 取色；法杖用铁魔法的匠师之杖（模型/物品/匠师之杖.tsx，用户 10-12 定）。
 // 坐标和李樱一样：原点在脚底，面朝 +Y，右手在 +X。插槽里 1 = 1 像素。
-import React from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { V3 } from '@engine/model/parts.tsx';
+import { rad } from '@engine/core/数学.ts';
+import { Ghost, type V3 } from '@engine/model/parts.tsx';
 import { TexBox } from '@engine/model/贴图方盒.tsx';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { Arrow } from '@库/物品/箭.tsx';
@@ -60,6 +61,49 @@ const Quiver: React.FC = () => (
   </group>
 );
 
+// ---------- 脖子：头仰俯时头底和身子顶之间张开楔形缝，低机位、侧面透得到背景（用户 12-05 看李樱报的同一种缝，追兵骨架一样） ----------
+// 做法同 库/角色/李樱.tsx 的 Neck（两份是同一个算法，下回动 李樱.tsx 时合到一处）：底面四角跟着身子（躯干插槽，插进身子顶 0.25），顶面四角跟着头（插进头底 1.5），
+// 头一仰一转脖子跟着斜拉。只在 headPitch 不为 0 时画（不仰俯时头底贴着身子顶，没有缝）；残影不画（半透明不写深度，藏在头和身子里的脖子会透出来）。
+type NeckSpec = { halfWidth: number; front: number; back: number; color: string };
+const NECK_INTO_TORSO = 0.25;
+const NECK_INTO_HEAD = 1.5;
+const neckGeometry = (spec: NeckSpec, headPitch: number, headYaw: number) => {
+  // 头的转法同 骨架.tsx 头那组：颈点 (0, 0, 24)，rotation [headPitch, 0, headYaw, 'ZXY']
+  const head = new THREE.Matrix4().makeTranslation(0, 0, 24).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(headPitch), 0, rad(headYaw), 'ZXY')));
+  const ring = [
+    [-spec.halfWidth, -spec.back],
+    [spec.halfWidth, -spec.back],
+    [spec.halfWidth, spec.front],
+    [-spec.halfWidth, spec.front],
+  ] as const;
+  const bottom = ring.map(([x, y]) => new THREE.Vector3(x, y, 24 - NECK_INTO_TORSO));
+  const top = ring.map(([x, y]) => new THREE.Vector3(x, y, NECK_INTO_HEAD).applyMatrix4(head));
+  const positions: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    for (const v of [bottom[i]!, bottom[j]!, top[j]!, bottom[i]!, top[j]!, top[i]!]) positions.push(v.x, v.y, v.z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+  geo.computeVertexNormals();
+  return geo;
+};
+const SkinNeck: React.FC<{ spec: NeckSpec; pose: FigurePose }> = ({ spec, pose }) => {
+  const ghost = useContext(Ghost);
+  const geo = useMemo(() => neckGeometry(spec, pose.headPitch, pose.headYaw), [spec, pose.headPitch, pose.headYaw]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  if (ghost || !pose.headPitch) return null;
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial color={spec.color} roughness={0.9} />
+    </mesh>
+  );
+};
+// 黄叛：身子 8×4、头 8×8，截面同李樱（宽 5、前后 3.3）；颜色取贴图头正面最下一行（深色头盔下沿）
+const HP_NECK: NeckSpec = { halfWidth: 2.5, front: 1.6, back: 1.7, color: '#272422' };
+// 刘心忠：长袍身子 8×6、村民头 8 宽 8 深，脖子前后放到 ±2.6（只转头 ±45° 时还在身子、头里面）；颜色取村民脸最下一行
+const LX_NECK: NeckSpec = { halfWidth: 2.5, front: 2.6, back: 2.6, color: '#AA745A' };
+
 // 头、身子（两种四肢共用）
 const hpHead = () => (
   <>
@@ -67,11 +111,12 @@ const hpHead = () => (
     {hp('hat', [8, 8, 8], [0, 0, 4], 0.5)}
   </>
 );
-const hpTorso = () => (
+const hpTorso = (pose: FigurePose) => (
   <>
     {hp('body', [8, 12, 4], [0, 0, 18])}
     {hp('jacket', [8, 12, 4], [0, 0, 18], 0.25)}
     <Quiver />
+    <SkinNeck spec={HP_NECK} pose={pose} />
   </>
 );
 
@@ -85,7 +130,7 @@ export const HuangPan: React.FC<{ pose: FigurePose; bow?: BowTexture; jointed?: 
       pose={pose}
       height={1.875}
       head={hpHead()}
-      torso={hpTorso()}
+      torso={hpTorso(pose)}
       armR={
         <>
           {hp('armR', [4, 12, 4], [0, 0, -4])}
@@ -128,7 +173,7 @@ const HuangPanJointed: React.FC<{ pose: FigurePose; bow: BowTexture }> = ({ pose
       pose={pose}
       height={1.875}
       head={hpHead()}
-      torso={hpTorso()}
+      torso={hpTorso(pose)}
       armR={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.armR} joint={figureJoints.elbow} angle={elbowBend(pose.elbowR ?? 0)} hurt={hurt} />}
       armL={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.armL} joint={figureJoints.elbow} angle={elbowBend(pose.elbowL ?? 0)} hurt={hurt} />}
       legR={<SkinBendLimb tex={HP_TEX} boxes={HP_LIMBS.legR} joint={figureJoints.knee} angle={kneeBend(pose.kneeR ?? 0)} hurt={hurt} />}
@@ -224,6 +269,7 @@ const LiuXinzhongBody: React.FC<LiuXinzhongProps> = ({ pose, leftHand, rightHand
         {lx('body', [8, 12, 6], [0, 0, 18])}
         {lx('belt', [8, 1, 6], [0, 0, 12.5], 0.3)}
         {lx('skirt', [8, 8, 6], [0, 0, 8], 0.25)}
+        <SkinNeck spec={LX_NECK} pose={pose} />
       </>
     }
     armR={
