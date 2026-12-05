@@ -658,12 +658,6 @@ const soundTable: SoundTable = {
       "loudness": -16.3,
       "sha": "0524d95e0f8d"
     },
-    "音效/entity.generic.small_fall": {
-      "duration": 0.25,
-      "peakDb": 0.3,
-      "loudness": -70,
-      "sha": "f6c607669ba7"
-    },
     "音效/entity.illusioner.prepare_mirror": {
       "duration": 2.794667,
       "peakDb": -11.5,
