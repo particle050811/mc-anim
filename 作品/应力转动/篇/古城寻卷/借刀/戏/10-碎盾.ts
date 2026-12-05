@@ -146,10 +146,10 @@ const tBase = {
   slam: slamEv.sec,
   ruin: ruinT,
   punch: strikeEv.sec,
-  // 拳头碰上盾面裂、下一帧碎，再一帧打到他本人（拳不在盾面停）
+  // 拳头碰上盾面裂、下一帧碎，紧跟着打到他本人、他飞出去（拳不在盾面停）。直拳的 strike 是出拳姿势摆满那一刻，拳头早 1.5 帧就到他胸口（逐帧量过拳面位置）
   shieldCrack: strikeEv.sec - 3 / 60,
   shieldBreak: strikeEv.sec - 2 / 60,
-  shatter: strikeEv.sec + 0.001,
+  shatter: strikeEv.sec - 1.5 / 60,
 };
 // 刘心忠以 109.2 m/s 3D 爆发初速（水平 82.1 m/s）撞断两根亭柱飞出废墟，撞柱骤减后滑停
 const KB_END = 19.8;
@@ -181,7 +181,7 @@ const stops: HitStop[] = [
   { t: t.slam, hold: 10 / 60 },
   { t: t.ruin, hold: 6 / 60 },
   // 打中他本人那一下只顿 4 帧（用户 12-05，3535：原来拳停在盾面顿 16 帧，要力大砖飞）
-  { t: t.punch, hold: 4 / 60 },
+  { t: t.shatter, hold: 4 / 60 },
   { t: t.liuPillar, hold: 6 / 60 },
   { t: t.blast, hold: 6 / 60 },
   { t: t.fire, hold: FIRE_HOLD },
