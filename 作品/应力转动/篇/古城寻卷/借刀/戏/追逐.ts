@@ -12,7 +12,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { chargeBreaks, type ChargeLook, type ChargeRoute } from '../动作/开路.ts';
 import { arcMoveTimed, dist3, nearAngle, yawFromTo, yawToward } from '../动作/关键帧.ts';
-import { handoffB1 } from './交接.ts';
+import { handoffB1, HP_TAKEOFF_LOCAL } from './交接.ts';
 import { flyHoming, type HomingPath } from '@库/特效/追踪弹道.ts';
 import type { WallCrack } from '@库/特效/环境交互计划.ts';
 import type { BlockPos, BreakDef, EnvDef, HitEvent, HitStop, PulseDef } from './类型.ts';
@@ -28,8 +28,8 @@ export const ARCH_HOLD = 0.067; // 4 帧：拱门是这一路最重的一撞
 export const A3END = 8 - PARRY_HOLD - WALL_HOLD;
 /** 6-破墙追击 里起跳以前的停顿（五根石柱、拱门） */
 const H4 = 5 * WALL_HOLD + ARCH_HOLD;
-/** 起跳（追逐的钟）：画面上是 6-破墙追击 第 6.6 秒 */
-export const TAKEOFF_C = A3END + 6.6 - H4;
+/** 起跳（追逐的钟）：画面上是 6-破墙追击 第 HP_TAKEOFF_LOCAL 秒（交接.ts） */
+export const TAKEOFF_C = A3END + HP_TAKEOFF_LOCAL - H4;
 
 const P = (x: number, y: number, z: number) => G4(x, y, z);
 
@@ -72,15 +72,19 @@ const hpPillars: Leg[] = [];
   }
 }
 const lastPillar = hpPillars[hpPillars.length - 1]!;
-/** 第五根石柱西边出来，一跃上高台（越过高台南翼西南角） */
+/**
+ * 第五根石柱西边出来，一跃上高台（越过高台南翼西南角：(−802, −46, 219～220)、(−801, −46～−45, 220)，飞到四分之一就得高过顶板）。
+ * 用户 12-05 定（第 7 条）：原来 1.1 秒、水平 12.7 米/秒，跳得比全片慢一大截；压到 0.5 秒（28 米/秒），重力 150（刘心忠火箭跳那一档）
+ * 才在前四分之一里蹿上 5 米、越过翼角，最高点比高台高 2.5 米，落下来砸在台面上
+ */
 const platformLand = P(-805.8, -45, 211.5);
-const hpLeap2 = leap(pillarWest(4), platformLand, lastPillar.t1, { T: 1.1 });
+const hpLeap2 = leap(pillarWest(4), platformLand, lastPillar.t1, { T: 0.5, g: 150 });
 const hpLand2 = hold(platformLand, hpLeap2.t1, hpLeap2.t1 + 0.06, 'land', yawFromTo(platformLand, P(-812, -45, 211.5)));
 const platformEdge = P(-810.6, -45, 211.5);
 const hpPlatform = sprint([platformLand, platformEdge], hpLand2.t1, { v: 24, v0: 8, v1: 24 });
-/** 跃过豁口（x −820～−812），落在墙顶羊毛上（x −823 那格是洞，落在它西边） */
+/** 跃过豁口（x −820～−812），落在墙顶羊毛上（x −823 那格是洞，落在它西边）。原来 1.15 秒、11.5 米/秒、弧高 5.3 米；压成 0.46 秒平扑（28.7 米/秒，弧高 1.7 米，用户 12-05 定） */
 const roofLand = P(-823.8, -45, 211.5);
-const hpGap = leap(platformEdge, roofLand, hpPlatform.t1, { T: 1.15 });
+const hpGap = leap(platformEdge, roofLand, hpPlatform.t1, { T: 0.46, g: 64 });
 const hpLand3 = hold(roofLand, hpGap.t1, hpGap.t1 + 0.05, 'land', yawFromTo(roofLand, P(-830, -45, 211.5)));
 const archFace = P(-833.4, -45, 211.5);
 const archOut = P(-841.3, -45, 211.5);
@@ -91,7 +95,10 @@ const hpHole = leap(holeEast, holeWest, hpToHole.t1, { T: 0.16 });
 const hpToArch = sprint([holeWest, archFace], hpHole.t1, { v: 26, v0: 24, v1: 26 });
 // 拱门是墙顶上一座深色橡木门楼：脚底那一层是一根横木（x −840～−834），横木底下 x −839、−838、−836 是空的（通到墙肚子里的走廊），
 //   所以他是腾空一肩撞进去的（离地 0.7 米的一跃），不落在那几个洞上
-const hpArch = leap(archFace, archOut, hpToArch.t1, { T: 0.44, act: 'crash' });
+//   原来 0.44 秒（18 米/秒）；跟着两跃一起提到 0.34 秒（23 米/秒），重力 48 保住离地 0.7 米（用户 12-05 定：跳跃、冲撞都提到快招那一档）
+const ARCH_T = 0.34;
+const hpArch = leap(archFace, archOut, hpToArch.t1, { T: ARCH_T, g: 48, act: 'crash' });
+const ARCH_V = dist3(archFace, archOut) / ARCH_T;
 /**
  * 拱门南边那一排的两根拱脚（z 212，x −835、−839，脚底 −44 起三格高的石墙）：左肩擦过去一根根撞碎，碎块往西偏北喷（6-破墙追击 拱门那一镜在西边迎着拍）。
  * 看片乙 12-03 #4：原来开路胶囊只碎脚底横木和身子那一条，拱脚、木顶都没动，画面上只有一个扭曲泡。碎的时刻 = 身子中心走到那一列；
@@ -164,7 +171,7 @@ const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius:
   { leg: hpWall, seed: 32, strength: 2.4, hold: WALL_HOLD, radius: 0.9, breachRadius: 3.1, breachHeight: 5.0, v0: 26, contact: true, crack: { width: 0.07, glowCool: 0.05, reach: 2.6, branches: 7, rim: 0.2 }, clip: onWallFace, look: { flash: 0.25, light: { scale: 0.3 }, shock: 0.5, sparkScale: 0.5 } },
   ...hpPillars.filter((l) => l.act === 'crash').map((leg, k) => ({ leg, seed: 41 + k, strength: 2.1, hold: WALL_HOLD, radius: 0.75, breachRadius: 2.8, breachHeight: 4.8, v0: CRASH_IN, crack: { width: 0.06, glowCool: 0.05 }, clip: onPillarFace })),
   // 拱门：breachHeight 5.4 从脚底 +0.15 起轰塌整座深色橡木门楼与四根立柱，绝不挖穿 y=-46 北墙顶板；toTrim 1.6 防胶囊圆头侵蚀西侧跑道
-  { leg: hpArch, seed: 47, strength: 2.3, hold: ARCH_HOLD, radius: 0.7, breachRadius: 3.1, breachHeight: 5.4, toTrim: 1.6, v0: 18, up: 0.8 },
+  { leg: hpArch, seed: 47, strength: 2.3, hold: ARCH_HOLD, radius: 0.7, breachRadius: 3.1, breachHeight: 5.4, toTrim: 1.6, v0: ARCH_V, up: 0.8 },
 ];
 /**
  * 撞墙开路：一条贯墙级主开路胶囊（底抬离脚底 0.15 格，脚下那层地板绝不碎）加一条贴脚的扫腿胶囊。
