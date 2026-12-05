@@ -52,26 +52,25 @@ import sound46 from "asset:音效/efn.whoosh_heavy_1";
 import sound47 from "asset:音效/efn.whoosh_heavy_3";
 import sound48 from "asset:音效/efn.whoosh_light_1";
 import sound49 from "asset:音效/efn.whoosh_light_2";
-import sound50 from "asset:音效/efn.whoosh_light_4";
-import sound51 from "asset:音效/efn.yamato_in";
-import sound52 from "asset:音效/entity.arrow.shoot";
-import sound53 from "asset:音效/entity.creeper.hurt.2";
-import sound54 from "asset:音效/entity.firework_rocket.large_blast";
-import sound55 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound56 from "asset:音效/entity.generic.big_fall";
-import sound57 from "asset:音效/entity.generic.explode.1";
-import sound58 from "asset:音效/entity.generic.explode.2";
-import sound59 from "asset:音效/entity.generic.explode.3";
-import sound60 from "asset:音效/entity.minecart.inside";
-import sound61 from "asset:音效/entity.warden.nearby_close.3";
-import sound62 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound63 from "asset:音效/epicfight.entity.hit.clash";
-import sound64 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound65 from "asset:音效/epicfight.sfx.slam_light";
-import sound66 from "asset:音效/epicfight.skill.rocket_jump";
-import sound67 from "asset:音效/item.elytra.flying";
-import sound68 from "asset:音效/item.trident.hit.3";
-import sound69 from "asset:音效/item.trident.throw.1";
+import sound50 from "asset:音效/efn.yamato_in";
+import sound51 from "asset:音效/entity.arrow.shoot";
+import sound52 from "asset:音效/entity.creeper.hurt.2";
+import sound53 from "asset:音效/entity.firework_rocket.large_blast";
+import sound54 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound55 from "asset:音效/entity.generic.big_fall";
+import sound56 from "asset:音效/entity.generic.explode.1";
+import sound57 from "asset:音效/entity.generic.explode.2";
+import sound58 from "asset:音效/entity.generic.explode.3";
+import sound59 from "asset:音效/entity.minecart.inside";
+import sound60 from "asset:音效/entity.warden.nearby_close.3";
+import sound61 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound62 from "asset:音效/epicfight.entity.hit.clash";
+import sound63 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound64 from "asset:音效/epicfight.sfx.slam_light";
+import sound65 from "asset:音效/epicfight.skill.rocket_jump";
+import sound66 from "asset:音效/item.elytra.flying";
+import sound67 from "asset:音效/item.trident.hit.3";
+import sound68 from "asset:音效/item.trident.throw.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -125,26 +124,25 @@ const soundUrl: SoundUrl = {
     "音效/efn.whoosh_heavy_3": sound47,
     "音效/efn.whoosh_light_1": sound48,
     "音效/efn.whoosh_light_2": sound49,
-    "音效/efn.whoosh_light_4": sound50,
-    "音效/efn.yamato_in": sound51,
-    "音效/entity.arrow.shoot": sound52,
-    "音效/entity.creeper.hurt.2": sound53,
-    "音效/entity.firework_rocket.large_blast": sound54,
-    "音效/entity.firework_rocket.large_blast_far": sound55,
-    "音效/entity.generic.big_fall": sound56,
-    "音效/entity.generic.explode.1": sound57,
-    "音效/entity.generic.explode.2": sound58,
-    "音效/entity.generic.explode.3": sound59,
-    "音效/entity.minecart.inside": sound60,
-    "音效/entity.warden.nearby_close.3": sound61,
-    "音效/epicfight.entity.hit.blunt.1": sound62,
-    "音效/epicfight.entity.hit.clash": sound63,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound64,
-    "音效/epicfight.sfx.slam_light": sound65,
-    "音效/epicfight.skill.rocket_jump": sound66,
-    "音效/item.elytra.flying": sound67,
-    "音效/item.trident.hit.3": sound68,
-    "音效/item.trident.throw.1": sound69,
+    "音效/efn.yamato_in": sound50,
+    "音效/entity.arrow.shoot": sound51,
+    "音效/entity.creeper.hurt.2": sound52,
+    "音效/entity.firework_rocket.large_blast": sound53,
+    "音效/entity.firework_rocket.large_blast_far": sound54,
+    "音效/entity.generic.big_fall": sound55,
+    "音效/entity.generic.explode.1": sound56,
+    "音效/entity.generic.explode.2": sound57,
+    "音效/entity.generic.explode.3": sound58,
+    "音效/entity.minecart.inside": sound59,
+    "音效/entity.warden.nearby_close.3": sound60,
+    "音效/epicfight.entity.hit.blunt.1": sound61,
+    "音效/epicfight.entity.hit.clash": sound62,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound63,
+    "音效/epicfight.sfx.slam_light": sound64,
+    "音效/epicfight.skill.rocket_jump": sound65,
+    "音效/item.elytra.flying": sound66,
+    "音效/item.trident.hit.3": sound67,
+    "音效/item.trident.throw.1": sound68,
   },
   表: soundTable,
 };
