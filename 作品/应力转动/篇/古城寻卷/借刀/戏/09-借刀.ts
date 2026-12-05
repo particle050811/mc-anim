@@ -303,8 +303,9 @@ export const times = { rel: REL, hitA, impactA, sheatheClick: SHEATHE_CLICK, roa
 
 // ---------- 暴吼掀飞东侧两块白羊毛（10-碎盾 不再重复拆 [-859,-51,218]） ----------
 const roarWoolGone = [
-  { t: roarPushA + 0.05, cell: [-861, -51, 216] as BlockPos, look: { from: roarEvent.origin, push: 11, spread: 2.5, lift: 4.5, dust: 0.14 } },
-  { t: roarPushA + 0.05, cell: [-859, -51, 218] as BlockPos, look: { from: roarEvent.origin, push: 11, spread: 2.5, lift: 4.5, dust: 0.14 } },
+  // 推得近一点：「锁仇暴吼」机位就在它们东边几格，推 11 格/秒会扑镜头
+  { t: roarPushA + 0.05, cell: [-861, -51, 216] as BlockPos, look: { from: roarEvent.origin, push: 5, spread: 2.5, lift: 3, dust: 0.14, particles: 0 } },
+  { t: roarPushA + 0.05, cell: [-859, -51, 218] as BlockPos, look: { from: roarEvent.origin, push: 5, spread: 2.5, lift: 3, dust: 0.14, particles: 0 } },
 ];
 
 const env: EnvDef[] = [
@@ -315,7 +316,6 @@ const env: EnvDef[] = [
   { kind: 'gust', t: ROAR_GUST_ARRIVE, at: lerpV(W, HP_SHOT, 0.8) as V3, dir: roarEvent.dir, strength: 1.6, seed: 1904 },
 ];
 
-const AIM_CUT = 0.76; // 黄叛急停搭箭以后切去李樱身后看他瞄谁
 const PARRY_CUT = hitA + 0.055;
 const IMPACT_CUT = impactA - 0.02;
 const ROAR_CUT = ROAR0 - 0.03;
@@ -347,20 +347,12 @@ export const beat: Beat = {
       t1: 0.52,
       cam: dollyShot(0, 0.52, { pos: G4(-849.8, -48.8, 230.8), tgt: G4(-852.6, -49.6, 228.6), lens: 18 }, { pos: G4(-848.8, -48.8, 227.4), tgt: G4(-850.6, -49.6, 224.8), lens: 18 }),
     },
-    // 镜 2 急停快射：黄叛东南侧近景稳推，急刹、抬弓搭箭，画左后可见刘心忠伸手未及
+    // 镜 2 急停快射：黄叛东南侧近景稳推，仓促拉普通弓瞄西边李樱撒放，画左后可见刘心忠伸手未及
     {
       name: '急停快射',
       t0: 0.52,
-      t1: AIM_CUT,
-      cam: dollyShot(0.52, AIM_CUT, { pos: G4(-846.8, -49.2, 225.2), tgt: G4(-849.5, -49.5, 222.0), lens: 24 }, { pos: G4(-846.7, -49.25, 224.9), tgt: G4(-849.3, -49.5, 221.8), lens: 25 }),
-    },
-    // 镜 2b 瞄他：李樱身后过肩反打（看片丙必改 3：原来弓瞄的方向上只有监守者、李樱不在画里，读成黄叛射监守者，违反用户第 9 条）——
-    //   画左前景是李樱的肩背，正中远处是监守者，它右边更远处黄叛拉满弓正对着镜头（李樱），撒放
-    {
-      name: '瞄他',
-      t0: AIM_CUT,
       t1: 1.04,
-      cam: dollyShot(AIM_CUT, 1.04, { pos: G4(-883.4, -48.45, 217.75), tgt: G4(-856.0, -49.6, 219.8), lens: 50 }, { pos: G4(-883.3, -48.45, 217.75), tgt: G4(-856.0, -49.6, 219.8), lens: 52 }),
+      cam: dollyShot(0.52, 1.04, { pos: G4(-846.8, -49.2, 225.2), tgt: G4(-849.5, -49.5, 222.0), lens: 24 }, { pos: G4(-846.6, -49.3, 224.6), tgt: G4(-849.2, -49.5, 221.6), lens: 26 }),
     },
     // 镜 3 听箭甩头：监守者西南侧低中景，箭擦过身侧 2.07m 呼啸飞西，触须炸亮猛甩头转向李樱
     {
@@ -390,13 +382,13 @@ export const beat: Beat = {
       t1: ROAR_CUT,
       cam: dollyShot(IMPACT_CUT, ROAR_CUT, { pos: G4(-869.0, -49.25, 220.5), tgt: G4(-864.3, -49.0, 217.6), lens: 21 }, { pos: G4(-869.2, -49.25, 220.55), tgt: G4(-864.3, -48.95, 217.6), lens: 21 }),
     },
-    // 镜 7 锁仇暴吼：它正前偏右、东南边低机位仰拍（看片丙表 B：原来机位在它背后，吼得再凶也看不见脸），举手后仰 3 倍速，冲镜头张肋暴吼、8m 冲击环扑面；
-    //   视线从 (-861, 221..222) 断墙北边擦过
+    // 镜 7 锁仇暴吼：它正前偏右、东南边 9 格外微仰（看片丙表 B：原来机位在它背后，吼得再凶也看不见脸），举手后仰 3 倍速，冲镜头张肋暴吼、8m 冲击环扑面；
+    //   视线从 (-861, 221..222) 断墙北边擦过（12-05 静帧：贴近了断墙占画左三成）
     {
       name: '锁仇暴吼',
       t0: ROAR_CUT,
       t1: GUST_CUT,
-      cam: dollyShot(ROAR_CUT, GUST_CUT, { pos: G4(-857.0, -49.7, 221.6), tgt: G4(-864.3, -48.8, 217.7), lens: 24 }, { pos: G4(-857.5, -49.75, 221.35), tgt: G4(-864.3, -48.7, 217.7), lens: 25 }),
+      cam: dollyShot(ROAR_CUT, GUST_CUT, { pos: G4(-855.8, -48.9, 220.4), tgt: G4(-864.3, -48.7, 217.7), lens: 28 }, { pos: G4(-856.2, -48.95, 220.25), tgt: G4(-864.3, -48.6, 217.7), lens: 29 }),
     },
     // 镜 8 追兵骇退：东侧东南退位双人同框中景平滑后拉，气浪尘雾拍面、黄叛连退两步、刘心忠横杖蓄势准备逃窜
     {
