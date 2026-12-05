@@ -622,6 +622,12 @@ const soundTable: SoundTable = {
       "loudness": -20.5,
       "sha": "72dbbc987301"
     },
+    "音效/entity.ender_dragon.flap.3": {
+      "duration": 0.875011,
+      "peakDb": -1.7,
+      "loudness": -19.8,
+      "sha": "caa228114ea1"
+    },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
       "peakDb": 0.5,
@@ -843,6 +849,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.4,
       "loudness": -22.9,
       "sha": "13d2bda18ea9"
+    },
+    "音效/irons_spellbooks.spell.gust.cast.1": {
+      "duration": 1.945624,
+      "peakDb": -1,
+      "loudness": -15.4,
+      "sha": "305b682145f6"
     },
     "音效/item.armor.equip_generic.1": {
       "duration": 0.177333,
