@@ -106,6 +106,8 @@ export const T = {
   retreat0: 7.10, // 收刀后借势退定安全位 LI_WARP
   retreat1: 7.50,
 } as const;
+/** 镜「欲传受阻」切「贯墙破洞」比钻出拱墙西面早多少秒 */
+const BREACH_CUT = 0.09;
 /** 镜 14「抢窗按石」收尾机位：7-传送脱身 镜 1 从这里接着推（跨段同构图，机位不能跳） */
 export const HOLD_SHOT_END = { pos: G4(-918.8, -47.4, 224.1), tgt: G4(-929.0, -49.7, 220.0), lens: 25 };
 /** 次元斩·甲无 0.4s 延迟：停顿结束首帧即亮白炸开 + 4 道「绝」斩击环 + 震退 3.8m */
@@ -391,8 +393,8 @@ const liTrack = poseTrack([
   { t: T.liRun + 0.1, pose: { ...poses.dash }, ease: 'out' },
   // 3.22–3.52：站稳左手前探亮出传送石欲脱身（右臂自然垂放不挡视线） → 东侧破墙轰鸣逼近，果断收石按柄！
   { t: T.liStop, pose: { ...poses.tense, pitch: -12, headPitch: 8, legR: 24, kneeR: 36, legL: -14, kneeL: 26, armR: 12, armRRoll: 10, elbowR: 24 }, ease: 'out' },
-  { t: T.warpReach + 0.08, pose: { ...poses.tense, pitch: -12, headPitch: 10, legR: 24, kneeR: 34, legL: -14, kneeL: 24, armR: 10, armRRoll: 12, elbowR: 22, armL: 40, armLRoll: 12, armLYaw: -6, elbowL: 55, headYaw: 6 }, ease: 'inOut' },
-  { t: T.warpAbort - 0.02, pose: { ...poses.tense, pitch: -14, headPitch: 10, legR: 24, kneeR: 36, legL: -16, kneeL: 26, armR: 12, armRRoll: 12, elbowR: 24, armL: 42, armLRoll: 12, armLYaw: -6, elbowL: 52, headYaw: -8 }, ease: 'inOut' },
+  { t: T.warpReach + 0.08, pose: { ...poses.tense, pitch: -12, headPitch: 10, legR: 24, kneeR: 34, legL: -14, kneeL: 24, armR: 10, armRRoll: 12, elbowR: 22, armL: 30, armLRoll: 12, armLYaw: -6, elbowL: 46, headYaw: 6 }, ease: 'inOut' },
+  { t: T.warpAbort - 0.02, pose: { ...poses.tense, pitch: -14, headPitch: 10, legR: 24, kneeR: 36, legL: -16, kneeL: 26, armR: 12, armRRoll: 12, elbowR: 24, armL: 32, armLRoll: 12, armLYaw: -6, elbowL: 44, headYaw: -8 }, ease: 'inOut' },
   { t: T.warpAbort + 0.12, pose: { ...poses.iaiReady, pitch: -22, headPitch: 18, kneeR: 66, kneeL: 48 }, ease: 'snap' },
   // 4.22：仓促居合横架巨爪 → 滑退 5.2m
   { t: T.clash - f(5), pose: iaiDraw, ease: 'inOut' },
@@ -827,9 +829,10 @@ export const beat: Beat = {
     {
       name: '欲传受阻',
       t0: 2.60,
-      t1: wallOutA - 0.04,
+      // 早 3 帧切：拱墙贯穿飞来的一大块碎石最后两三帧正好叠在李樱头上（看片丁 12-05 必改 4）
+      t1: wallOutA - BREACH_CUT,
       cam: (() => {
-        const tEnd = wallOutA - 0.04;
+        const tEnd = wallOutA - BREACH_CUT;
         const keys: readonly SplineKey[] = [
           [2.60, { pos: G4(-942.7, -48.8, 218.8), tgt: add3(liMove.at(2.60), [0.35, 0, 1.05]), lens: 20 }],
           [2.98, { pos: G4(-931.2, -48.8, 222.2), tgt: add3(liMove.at(2.98), [0.45, 0, 1.05]), lens: 20.5 }],
@@ -845,7 +848,7 @@ export const beat: Beat = {
       })(),
     },
     // 9. 贯墙破洞：钻出拱墙西面前 2～3 帧切入，280+ 深板岩整块朝镜头炸涌，巨兽 0.8s 扑脸！
-    { name: '贯墙破洞', t0: wallOutA - 0.04, t1: 4.16, debrisCap: 0.22, cam: smoothShot(wallOutA - 0.04, 4.16, (a) => {
+    { name: '贯墙破洞', t0: wallOutA - BREACH_CUT, t1: 4.16, debrisCap: 0.22, cam: smoothShot(wallOutA - BREACH_CUT, 4.16, (a) => {
       const k = smootherstep01(win(a, wallOutA, 4.16));
       return { pos: lerpV(G4(-920.8, -49.3, 224.0), G4(-921.6, -49.2, 224.1), k) as V3, tgt: lerpV(G4(-916.0, -49.2, 221.5), wChest(a), 0.58 * k) as V3, lens: 17 };
     }, { posSigmaSec: 0.09, dirSigmaSec: 0.11 }) },
