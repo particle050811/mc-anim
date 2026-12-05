@@ -122,7 +122,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   if (outputFrames !== totalFrames) throw new Error(`成片 ${outputFrames} 帧，剪辑表算的是 ${totalFrames} 帧`);
   checkFilmClock(writingPath, fps, totalFrames);
   fs.renameSync(writingPath, filmPath);
-  timer('画面');
+  timer('压成片');
 
   let shareInfo: { kbps: number; MB: number; truePeak: number; limitDbfs: number } | null = null;
   const shareFile = path.join(dir, `${opts.name}-分享版1080p60.mp4`);
