@@ -87,7 +87,7 @@ const storyOfScreen = (r: number): number => {
 /** 段内故事秒 → 段内画面秒（单调，二分） */
 const screenOfStory = (s: number): number => {
   if (s <= 0 || s >= WARP.end) return s;
-  let lo = 0, hi = WARP.end;
+  let lo = 0, hi: number = WARP.end;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
     if (storyOfScreen(mid) < s) lo = mid;

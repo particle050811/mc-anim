@@ -10,11 +10,11 @@ const soundTable: SoundTable = {
       "loudness": -23.4,
       "sha": "86589a436ade"
     },
-    "音效/block.chest.close.3": {
-      "duration": 0.623667,
+    "音效/block.chest.close.2": {
+      "duration": 0.631375,
       "peakDb": 0,
-      "loudness": -18.4,
-      "sha": "b54ef7661015"
+      "loudness": -16.5,
+      "sha": "08c2e383401f"
     },
     "音效/block.chest.open": {
       "duration": 0.515208,
@@ -46,23 +46,17 @@ const soundTable: SoundTable = {
       "loudness": -43,
       "sha": "80903e62e308"
     },
-    "音效/block.wool.place.1": {
+    "音效/block.wool.place.2": {
       "duration": 0.203469,
-      "peakDb": -6.9,
+      "peakDb": -13.8,
       "loudness": -70,
-      "sha": "8a716f2a3cbf"
+      "sha": "139fc234e51f"
     },
     "音效/block.wool.place.3": {
       "duration": 0.203469,
       "peakDb": -12.8,
       "loudness": -70,
       "sha": "ac49293ab32a"
-    },
-    "音效/block.wool.place.4": {
-      "duration": 0.203469,
-      "peakDb": -11,
-      "loudness": -70,
-      "sha": "09d5879722c5"
     },
     "音效/cataclysm.monstrosityland": {
       "duration": 3.3161,
