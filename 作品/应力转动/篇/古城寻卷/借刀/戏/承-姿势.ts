@@ -29,8 +29,8 @@ export const liPoses = {
   stamp: { pitch: 6, headPitch: -26, legR: -6, kneeR: 4, legL: 84, kneeL: 116, armR: 70, armRRoll: -30, elbowR: 16, armL: 60, armLRoll: -40, elbowL: 20, ground: 0 },
   /** 墙跑一步（脸朝墙、膝抬高） */
   wallStep: { pitch: 4, headPitch: 22, legR: 96, kneeR: 110, legL: -10, kneeL: 30, armR: -40, armRRoll: 6, elbowR: 30, armL: 50, armLRoll: 6, elbowL: 40, ground: 0 },
-  /** 后空翻（团身，翻转角另给）：上身略往前卷去抱膝，膝弯在 140° 以内（方块腿再折大腿小腿就互相插进去） */
-  flipTuck: { pitch: -14, headPitch: 12, legR: 124, kneeR: 132, legL: 116, kneeL: 138, armR: 52, armRRoll: 10, elbowR: 102, armL: 60, armLRoll: 14, elbowL: 96, ground: 0 },
+  /** 后空翻（团身，翻转角另给）：上身略往前卷去抱膝，膝封在 110° 以内、两膝分开（方块腿的膝一过 110° 小腿就埋进大腿；真人空中几乎从不两腿团紧，docs/方块人姿势.md） */
+  flipTuck: { pitch: -14, headPitch: 12, legR: 124, kneeR: 104, legL: 116, kneeL: 108, legRRoll: -8, legLRoll: -8, armR: 52, armRRoll: 10, elbowR: 102, armL: 60, armLRoll: 14, elbowL: 96, ground: 0 },
   /** 甩刀（血振）：刀往右下一甩 */
   chiburi: { pitch: -12, headPitch: 6, twist: -30, armR: 60, armRRoll: -36, elbowR: 6, armRYaw: -40, armL: 20, armLRoll: 12, elbowL: 60, legR: 26, kneeR: 34, legL: -18, kneeL: 22 },
   /** 收刀入鞘：右手把刀送回左腰 */

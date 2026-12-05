@@ -299,9 +299,12 @@ const liKeys: PoseKey[] = [
   ...riseMove.keys,
   // 反手不回头：刀从左肩往后一抡
   { t: BACKHAND - 0.11, pose: { twist: 60, armR: 84, armRRoll: 20, armRYaw: 70, elbowR: 30, headYaw: 0, headPitch: -6, pitch: -6 }, ease: 'out' },
+  // 封面那一帧（第 278 帧）的腿和左臂：收远腿（持刀侧右腿）、垂近腿，左臂往左后下拖（方法调研方案 A′，人体姿势调研-20261205.md：封面机位里两条大腿投影 5.4、5.8 像素，
+  //   满长 6，不再缩成短桩）。只给腿和左臂，前倾、扭身、持刀臂照原来（刀位、斩击弧不动）
+  { t: BACKHAND - 0.033, pose: { legR: 70, kneeR: 95, legRRoll: -4, legRYaw: 22, legL: 12, kneeL: 26, legLRoll: -6, armL: -40, armLRoll: -25, elbowL: 10 }, ease: 'out' },
   { t: BACKHAND, pose: { twist: -64, armR: 92, armRRoll: -40, armRYaw: -110, elbowR: 4, headYaw: 30 }, ease: 'linear' },
-  // 抡完右膝收、左腿往下探着找地（封面那一帧在这一截里；腿的角度同上面旋身，照 CMU 90_05）。前倾、抬头照原来的 tuck（0、−6）：这一键的前倾牵着反手那一刀的刀位
-  { t: BACKHAND + 0.18, pose: { ...liPoses.tuck, pitch: 0, headPitch: -6, legR: 88, kneeR: 72, legL: 24, kneeL: 40, armR: 40, armRYaw: -40 }, ease: 'out' },
+  // 抡完右膝收、左腿往下探着找地（腿的角度同上面旋身，照 CMU 90_05）。前倾、抬头照原来的 tuck（0、−6）：这一键的前倾牵着反手那一刀的刀位
+  { t: BACKHAND + 0.18, pose: { ...liPoses.tuck, pitch: 0, headPitch: -6, legR: 88, kneeR: 72, legRYaw: 0, legL: 24, kneeL: 40, armR: 40, armRYaw: -40 }, ease: 'out' },
   { t: LAND1 - 0.06, pose: { ...liPoses.spread, pitch: -14, legR: 30, legL: 10 }, ease: 'inOut' },
   { t: LAND1, pose: { ...liPoses.land, armRYaw: 0 }, ease: 'in' },
   { t: SPRINT0, pose: { ...liPoses.crouch, pitch: -40 }, ease: 'out' },
@@ -340,14 +343,14 @@ const liJoints = (a: number) => {
     return withGlance(a, mixJoints(a < (XUANZI.t0 + XUANZI.t1) / 2 ? XUANZI_WINDUP : full(liPoses.land), XUANZI_POSE, lay));
   }
   // 疾跑、扑墙根：每一跳的姿势（左右腿换着在前），回头瞟叠在头上
-  if (b.i >= 0) return withGlance(a, boundJoints(b.u, runSide(b.i), -30));
+  if (b.i >= 0) return withGlance(a, boundJoints(b.u, runSide(b.i), -24));
   // 两跳之间落脚那两三帧：上一跳收尾接下一跳起手、中间往下一压；旋子前压成起跳架势，旋子落地接扑墙根那一跳
   const next = runBounds.findIndex((r) => r.t0 > a);
   if (a > SPRINT0 && a < runEnd && next > 0) {
     const prev = runBounds[next - 1];
     const k = win(a, prev.t1, runBounds[next].t0);
-    const from = prev === runBounds[XZ] ? full(liPoses.land) : boundJoints(1, runSide(next - 1), -30);
-    const to = next === XZ ? XUANZI_WINDUP : boundJoints(0, runSide(next), -30);
+    const from = prev === runBounds[XZ] ? full(liPoses.land) : boundJoints(1, runSide(next - 1), -24);
+    const to = next === XZ ? XUANZI_WINDUP : boundJoints(0, runSide(next), -24);
     const land = next === XZ ? 0 : 0.5 * bump(k, 0, 1);
     return withGlance(a, mixJoints(mixJoints(from, to, smoothstep01(k)), full({ ...liPoses.crouch, pitch: -40 }), land));
   }
@@ -359,7 +362,7 @@ const liJoints = (a: number) => {
   if (a >= runEnd && a < LAUNCH) {
     // 扑墙根那一跳 0.06 秒接进墙跑的步子
     const k = smoothstep01(win(a, runEnd, runEnd + 0.06));
-    return k < 1 ? mixJoints(withGlance(runEnd, boundJoints(1, runSide(runBounds.length - 1), -30)), wallRunJoints(a), k) : wallRunJoints(a);
+    return k < 1 ? mixJoints(withGlance(runEnd, boundJoints(1, runSide(runBounds.length - 1), -24)), wallRunJoints(a), k) : wallRunJoints(a);
   }
   // 离墙那 0.06 秒从墙跑的步子收成团（不一帧换过去）
   if (a >= LAUNCH && a < 7.15) return mixJoints(mixJoints(wallRunJoints(LAUNCH), full(liPoses.flipTuck), smoothstep01(win(a, LAUNCH, LAUNCH + 0.06))), j, smoothstep01(win(a, 7.03, 7.15)));

@@ -371,7 +371,7 @@ const liTrack = poseTrack([
   // 1.42–1.64：耳畔尖啸，猛转头仰望东北上空绿焰并压低蹬砖
   { t: LOOK_SHOT + 0.1, pose: { ...poses.tense, pitch: -4, headPitch: 36, headYaw: -20, armR: 26, elbowR: 44, armL: 24, elbowL: 48 }, ease: 'out' },
   { t: T.liJump - 0.03, pose: { ...poses.iaiReady, pitch: -30, headPitch: 26, kneeR: 104, kneeL: 92, legR: 68, legL: 36, armR: -28, armL: -36 }, ease: 'in' },
-  { t: T.liJump + 0.06, pose: { ...poses.airSpread, pitch: -20, armR: 146, armL: 146, legR: 12, legL: -28, kneeR: 12, kneeL: 22 }, ease: 'snap' },
+  { t: T.liJump + 0.06, pose: { ...poses.airSpread, pitch: -20, armR: 146, armRRoll: 30, armL: 146, armLRoll: 30, legR: 12, legL: -28, kneeR: 12, kneeL: 22 }, ease: 'snap' },
   { t: T.liJump + 0.28, pose: { ...poses.tuck }, ease: 'inOut' },
   { t: T.liLand - 0.14, pose: { ...poses.airSpread, pitch: -14, legR: 50, kneeR: 50, legL: 20, kneeL: 60 }, ease: 'inOut' },
   { t: T.liLand, pose: { ...poses.heroLand }, ease: 'in' },

@@ -28,24 +28,25 @@ export const poses = {
   /** 中段：右手持刀在身前、刀尖斜向前上，左手护在刀柄后（左臂往里收 12°：收 40° 上臂插进胸口） */
   guard: { pitch: -8, headPitch: 6, legR: 22, kneeR: 28, legL: -16, kneeL: 22, legRRoll: -8, legLRoll: -10, armR: 52, armRRoll: 14, elbowR: 28, armL: 52, armLRoll: 12, elbowL: 55, twist: 16, headYaw: -12 },
   /** 居合：压低、右手虚扣在刀柄前、左手按鞘口。方块人右手够不着左腰刀柄（肩到刀柄约 13 像素、手只伸得到 9），两手只往里收 18°、6°，手悬在腹前：
-   *  再往里收去够，肘插进胸口（收 48° 插 2.5 像素）。别用 armRYaw 把前臂横过去够：关键帧按关节插值，没写 yaw 的键会跟着拧过去（出刀、磕箭的接触帧也会变） */
-  iaiReady: { pitch: -22, headPitch: 18, legR: 48, kneeR: 72, legL: -26, kneeL: 42, legRRoll: -6, legLRoll: -12, armR: 22, armRRoll: 18, elbowR: 72, armL: 8, armLRoll: 6, elbowL: 58, twist: 28, headYaw: -26 },
-  /** 落地卸力（超级英雄式三点着地）：右膝深屈、右手按地、左手往后张 */
-  heroLand: { pitch: -42, headPitch: 46, legR: 92, kneeR: 150, legL: 38, kneeL: 118, legLRoll: -18, legRRoll: -4, armR: -8, armRRoll: -26, elbowR: 4, armL: 62, armLRoll: -46, elbowL: 18, twist: -8 },
-  /** 冲刺前倾：身子压到 40°，两臂往后甩（后腿照真人蹬地和身子差不多一条线，髋伸不过 30°） */
-  dash: { pitch: -40, headPitch: 36, legR: 66, kneeR: 92, legL: -26, kneeL: 40, armR: -52, armRRoll: -12, elbowR: 18, armL: -48, armLRoll: -14, elbowL: 22, twist: 0, ground: 0.6 },
+   *  再往里收去够，肘插进胸口（收 48° 插 2.5 像素）。上身立直、重心靠前后腿拉开：真人双手持刀、居合躯干前倾只在 −9～+4°，前倾 22° 像弯腰扎头（docs/方块人姿势.md）。
+   *  别用 armRYaw 把前臂横过去够：关键帧按关节插值，没写 yaw 的键会跟着拧过去（出刀、磕箭的接触帧也会变） */
+  iaiReady: { pitch: -8, headPitch: 6, legR: 48, kneeR: 72, legL: -26, kneeL: 42, legRRoll: -6, legLRoll: -12, armR: 22, armRRoll: 18, elbowR: 72, armL: 8, armLRoll: 6, elbowL: 58, twist: 28, headYaw: -26 },
+  /** 落地卸力（超级英雄式三点着地）：右膝屈、右手按地、左手往后张。膝 125°：真人到不了 150°；膝再小、上身再前倾，6-迫击炮 刘心忠落地头撞进没碎的方块（碰撞体检量过） */
+  heroLand: { pitch: -42, headPitch: 46, legR: 92, kneeR: 125, legL: 38, kneeL: 110, legLRoll: -18, legRRoll: -4, armR: -8, armRRoll: -26, elbowR: 4, armL: 62, armLRoll: -46, elbowL: 18, twist: -8 },
+  /** 冲刺前倾：身子压到 40°（后腿照真人蹬地和身子差不多一条线，髋伸不过 30°）；手跟对侧腿走：右腿在前，左手往前、右手往后（两臂同向往后甩不像跑，人体姿势调研-20261205.md） */
+  dash: { pitch: -40, headPitch: 36, legR: 66, kneeR: 92, legL: -26, kneeL: 40, armR: -52, armRRoll: -12, elbowR: 18, armL: 40, armLRoll: -10, elbowL: 60, twist: 0, ground: 0.6 },
   /** 持刀冲刺：刀拖在身后下方 */
-  dashBlade: { pitch: -38, headPitch: 34, legR: 64, kneeR: 90, legL: -26, kneeL: 40, armR: -40, armRRoll: -18, elbowR: 10, armL: -46, armLRoll: -10, elbowL: 30, twist: -12, ground: 0.6 },
+  dashBlade: { pitch: -38, headPitch: 34, legR: 64, kneeR: 90, legL: -26, kneeL: 40, armR: -40, armRRoll: -18, elbowR: 10, armL: 40, armLRoll: -10, elbowL: 60, twist: -12, ground: 0.6 },
   /** 肩撞（撞穿墙）：侧身、左肩在前、两臂收紧（前臂抱在胸前；扭身 44° 在脊柱扭转范围里） */
   shoulderCharge: { pitch: -30, headPitch: 22, twist: -44, legR: 58, kneeR: 80, legL: -28, kneeL: 34, armR: 58, armRRoll: 16, elbowR: 112, armL: 62, armLRoll: 10, elbowL: 116, ground: 0.6 },
   /** 空中团身（翻跟头、被炸飞时）：上身往前卷去够膝盖、手抱小腿。上身直立只把大腿抬平，像坐在看不见的椅子上（用户 12-05 说像伪人） */
-  tuck: { pitch: -26, headPitch: 6, legR: 120, kneeR: 126, legL: 108, kneeL: 132, armR: 48, armRRoll: 10, elbowR: 104, armL: 56, armLRoll: 12, elbowL: 98, ground: 0 },
+  tuck: { pitch: -26, headPitch: 6, legR: 120, kneeR: 104, legL: 108, kneeL: 108, legRRoll: -10, legLRoll: -10, armR: 48, armRRoll: 10, elbowR: 104, armL: 56, armLRoll: 12, elbowL: 98, ground: 0 },
   /** 跑酷跨跳（越过沟、扑上墙头）：前腿提膝、后腿往后下方伸，上身前倾、两手往前找平衡。两腿一起团起来会经过两腿抬平、上身直着的坐姿（像伪人，用户 12-05） */
   leap: { pitch: -16, headPitch: 16, legR: 88, kneeR: 92, legL: -6, kneeL: 62, armR: 58, armRRoll: -16, elbowR: 40, armL: 76, armLRoll: -14, elbowL: 34, twist: 8, ground: 0 },
   /** 空中舒展 */
   airSpread: { pitch: 8, headPitch: 10, legR: 30, kneeR: 40, legL: -20, kneeL: 30, armR: 40, armRRoll: -50, elbowR: 20, armL: 40, armLRoll: -55, elbowL: 20, ground: 0 },
-  /** 挨了一下往后仰（受击）：上身后仰、两臂甩开、膝弯 */
-  recoil: { pitch: 26, headPitch: 32, legR: 36, kneeR: 64, legL: -8, kneeL: 40, armR: 60, armRRoll: -62, elbowR: 30, armL: 50, armLRoll: -74, elbowL: 44, twist: 12, ground: 0.4 },
+  /** 挨了一下往后仰（受击）：上身后仰、下巴往胸口收、两手往前甩、左脚后撤一步。真人往后摔下巴收向胸口（头 −31～−36°），方块人头大，头往后甩像脖子断了（docs/方块人姿势.md） */
+  recoil: { pitch: 26, headPitch: -30, legR: 36, kneeR: 64, legL: -22, kneeL: 30, armR: 72, armRRoll: -24, elbowR: 30, armL: 66, armLRoll: -20, elbowL: 44, twist: 12, ground: 0.4 },
   /** 被炸飞、乱翻：四肢散开 */
   flail: { pitch: 20, headPitch: -10, legR: 50, kneeR: 70, legL: -30, kneeL: 60, armR: 120, armRRoll: 34, elbowR: 40, armL: 140, armLRoll: 40, elbowL: 30, ground: 0, twist: 20 },
   /** 蹲下开箱、伸手进箱 */

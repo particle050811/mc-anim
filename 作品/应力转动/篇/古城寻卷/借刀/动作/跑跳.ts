@@ -127,14 +127,14 @@ export const cutTurn = (t0: number, dir: 'L' | 'R', angle = 90, o: { plant?: num
 /** 腾空时的几种形：团身（翻跟头，上身往前卷、同 姿势库 poses.tuck）、跨步（跳远那样一前一后）、舒展、下落（腿往下探、手张开找平衡）。
  *  手都举过水平，roll 正才是往外张（见 姿势库.ts 文件头） */
 export const airPoses = {
-  tuck: { pitch: -26, headPitch: 6, legR: 120, kneeR: 126, legL: 108, kneeL: 132, armR: 48, armRRoll: 10, elbowR: 104, armL: 56, armLRoll: 12, elbowL: 98, ground: 0 },
+  tuck: { pitch: -26, headPitch: 6, legR: 120, kneeR: 104, legL: 108, kneeL: 108, legRRoll: -10, legLRoll: -10, armR: 48, armRRoll: 10, elbowR: 104, armL: 56, armLRoll: 12, elbowL: 98, ground: 0 },
   stride: { pitch: -12, headPitch: 14, legR: 82, kneeR: 40, legL: -18, kneeL: 92, armR: -30, armRRoll: -10, elbowR: 40, armL: 140, armLRoll: 18, elbowL: 30, twist: -10, ground: 0 },
   spread: { pitch: 6, headPitch: 10, legR: 30, kneeR: 40, legL: -20, kneeL: 30, armR: 104, armRRoll: 38, elbowR: 24, armL: 114, armLRoll: 46, elbowL: 18, ground: 0 },
   fall: { pitch: -8, headPitch: -6, legR: 36, kneeR: 34, legL: 22, kneeL: 26, armR: 118, armRRoll: 30, elbowR: 26, armL: 124, armLRoll: 34, elbowL: 24, ground: 0 },
 } satisfies Record<string, Pose>;
 
 /**
- * 起跳：左脚落下一撑（plant 4 帧）、一压、蹬直（push 4 帧），右膝往上顶、两臂往上甩。launch 起人离地（ground 0），之后接腾空的形。
+ * 起跳：左脚落下一撑（plant 4 帧）、两腿一齐一压（右脚不悬在身后：真人蹲跳两腿一齐蹲，docs/方块人姿势.md）、蹬直（push 4 帧），右膝往上顶、两臂往上甩。launch 起人离地（ground 0），之后接腾空的形。
  * armSwing 两臂从身后往前上甩的幅度（1 = 甩到 165°/155° 举过头顶，默认；0.4 上下只甩到身前斜下）：往下跳、平着跃过去的别举过头顶（用户 12-05 第 8 条嫌诡异）
  */
 export const jumpTakeoff = (t0: number, o: { plant?: number; push?: number; armSwing?: number } = {}) => {
@@ -148,8 +148,8 @@ export const jumpTakeoff = (t0: number, o: { plant?: number; push?: number; armS
     ...move({
       name: '起跳', t0,
       keys: [
-        { t: t0, pose: { pitch: -8, ...legW(-8, 'L', 28, 22), ...legW(-8, 'R', -20, 80), armR: -55, armL: -60, elbowR: 40, elbowL: 40, armRRoll: -8, armLRoll: -8, ground: 1 }, ease: 'out' },
-        { t: t0 + plant, pose: { pitch: -12, ...legW(-12, 'L', 18, 48), ...legW(-12, 'R', 10, 110), armR: -70, armL: -72 }, ease: 'inOut' },
+        { t: t0, pose: { pitch: -8, ...legW(-8, 'L', 28, 22), ...legW(-8, 'R', 24, 28), armR: -55, armL: -60, elbowR: 40, elbowL: 40, armRRoll: -8, armLRoll: -8, ground: 1 }, ease: 'out' },
+        { t: t0 + plant, pose: { pitch: -12, ...legW(-12, 'L', 18, 48), ...legW(-12, 'R', 14, 52), armR: -70, armL: -72 }, ease: 'inOut' },
         { t: launch, pose: { pitch: -14, ...legW(-14, 'L', -18, 6), ...legW(-14, 'R', 85, 105), armR: -70 + 235 * swing, armL: -72 + 227 * swing, elbowR: 35, elbowL: 35, armRRoll: outRoll(-70 + 235 * swing), armLRoll: outRoll(-72 + 227 * swing), headPitch: 22, ground: 0 }, ease: 'snap' },
       ],
       hits: [launch], cancel: launch, end: launch + f(4), air: [launch, Infinity],
