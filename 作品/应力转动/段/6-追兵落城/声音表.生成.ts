@@ -255,6 +255,12 @@ const soundTable: SoundTable = {
       "peakDb": 1.9,
       "loudness": -18.3,
       "sha": "01ac7273dbd1"
+    },
+    "音效/item.spyglass.use.4": {
+      "duration": 0.629271,
+      "peakDb": -14.2,
+      "loudness": -32.3,
+      "sha": "28b93002ee6a"
     }
   },
   "lines": {}

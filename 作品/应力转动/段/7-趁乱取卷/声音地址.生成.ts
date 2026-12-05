@@ -10,24 +10,24 @@ import sound4 from "asset:音效/block.deepslate.fall.3";
 import sound5 from "asset:音效/block.deepslate.fall.4";
 import sound6 from "asset:音效/block.deepslate.fall.5";
 import sound7 from "asset:音效/block.deepslate_bricks.break.1";
-import sound8 from "asset:音效/block.deepslate_bricks.break.4";
-import sound9 from "asset:音效/block.deepslate_bricks.break.5";
-import sound10 from "asset:音效/block.deepslate_bricks.break.6";
-import sound11 from "asset:音效/block.deepslate_bricks.step.3";
-import sound12 from "asset:音效/block.gravel.break.2";
-import sound13 from "asset:音效/block.gravel.break.4";
-import sound14 from "asset:音效/block.grindstone.use.1";
-import sound15 from "asset:音效/block.pointed_dripstone.land.1";
-import sound16 from "asset:音效/block.pointed_dripstone.land.3";
-import sound17 from "asset:音效/block.stone.break.1";
-import sound18 from "asset:音效/block.stone.break.2";
-import sound19 from "asset:音效/block.stone.break.3";
-import sound20 from "asset:音效/block.tuff.break.2";
-import sound21 from "asset:音效/cataclysm.monstrosityland";
-import sound22 from "asset:音效/cataclysm.remnant_stomp";
-import sound23 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound24 from "asset:音效/efn.whoosh_heavy_3";
-import sound25 from "asset:音效/efn.whoosh_heavy_4";
+import sound8 from "asset:音效/block.deepslate_bricks.break.3";
+import sound9 from "asset:音效/block.deepslate_bricks.break.4";
+import sound10 from "asset:音效/block.deepslate_bricks.break.5";
+import sound11 from "asset:音效/block.deepslate_bricks.break.6";
+import sound12 from "asset:音效/block.deepslate_bricks.step.3";
+import sound13 from "asset:音效/block.gravel.break.2";
+import sound14 from "asset:音效/block.gravel.break.4";
+import sound15 from "asset:音效/block.grindstone.use.1";
+import sound16 from "asset:音效/block.pointed_dripstone.land.1";
+import sound17 from "asset:音效/block.pointed_dripstone.land.3";
+import sound18 from "asset:音效/block.stone.break.1";
+import sound19 from "asset:音效/block.stone.break.2";
+import sound20 from "asset:音效/block.stone.break.3";
+import sound21 from "asset:音效/block.tuff.break.2";
+import sound22 from "asset:音效/cataclysm.monstrosityland";
+import sound23 from "asset:音效/cataclysm.remnant_stomp";
+import sound24 from "asset:音效/cataclysm.remnant_tail_slam_3";
+import sound25 from "asset:音效/efn.whoosh_heavy_3";
 import sound26 from "asset:音效/efn.whoosh_light_2";
 import sound27 from "asset:音效/efn.whoosh_light_3";
 import sound28 from "asset:音效/entity.firework_rocket.large_blast";
@@ -59,24 +59,24 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.fall.4": sound5,
     "音效/block.deepslate.fall.5": sound6,
     "音效/block.deepslate_bricks.break.1": sound7,
-    "音效/block.deepslate_bricks.break.4": sound8,
-    "音效/block.deepslate_bricks.break.5": sound9,
-    "音效/block.deepslate_bricks.break.6": sound10,
-    "音效/block.deepslate_bricks.step.3": sound11,
-    "音效/block.gravel.break.2": sound12,
-    "音效/block.gravel.break.4": sound13,
-    "音效/block.grindstone.use.1": sound14,
-    "音效/block.pointed_dripstone.land.1": sound15,
-    "音效/block.pointed_dripstone.land.3": sound16,
-    "音效/block.stone.break.1": sound17,
-    "音效/block.stone.break.2": sound18,
-    "音效/block.stone.break.3": sound19,
-    "音效/block.tuff.break.2": sound20,
-    "音效/cataclysm.monstrosityland": sound21,
-    "音效/cataclysm.remnant_stomp": sound22,
-    "音效/cataclysm.remnant_tail_slam_3": sound23,
-    "音效/efn.whoosh_heavy_3": sound24,
-    "音效/efn.whoosh_heavy_4": sound25,
+    "音效/block.deepslate_bricks.break.3": sound8,
+    "音效/block.deepslate_bricks.break.4": sound9,
+    "音效/block.deepslate_bricks.break.5": sound10,
+    "音效/block.deepslate_bricks.break.6": sound11,
+    "音效/block.deepslate_bricks.step.3": sound12,
+    "音效/block.gravel.break.2": sound13,
+    "音效/block.gravel.break.4": sound14,
+    "音效/block.grindstone.use.1": sound15,
+    "音效/block.pointed_dripstone.land.1": sound16,
+    "音效/block.pointed_dripstone.land.3": sound17,
+    "音效/block.stone.break.1": sound18,
+    "音效/block.stone.break.2": sound19,
+    "音效/block.stone.break.3": sound20,
+    "音效/block.tuff.break.2": sound21,
+    "音效/cataclysm.monstrosityland": sound22,
+    "音效/cataclysm.remnant_stomp": sound23,
+    "音效/cataclysm.remnant_tail_slam_3": sound24,
+    "音效/efn.whoosh_heavy_3": sound25,
     "音效/efn.whoosh_light_2": sound26,
     "音效/efn.whoosh_light_3": sound27,
     "音效/entity.firework_rocket.large_blast": sound28,

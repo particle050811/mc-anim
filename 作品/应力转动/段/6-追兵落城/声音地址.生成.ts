@@ -40,6 +40,7 @@ import sound34 from "asset:音效/entity.generic.big_fall";
 import sound35 from "asset:音效/entity.generic.explode.1";
 import sound36 from "asset:音效/entity.generic.explode.2";
 import sound37 from "asset:音效/epicfight.sfx.slam_light";
+import sound38 from "asset:音效/item.spyglass.use.4";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -81,6 +82,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.1": sound35,
     "音效/entity.generic.explode.2": sound36,
     "音效/epicfight.sfx.slam_light": sound37,
+    "音效/item.spyglass.use.4": sound38,
   },
   表: soundTable,
 };

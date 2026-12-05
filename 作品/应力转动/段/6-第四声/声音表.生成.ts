@@ -46,6 +46,12 @@ const soundTable: SoundTable = {
       "loudness": -38.4,
       "sha": "b46fc3790415"
     },
+    "音效/block.amethyst_block.hit.4": {
+      "duration": 3.420063,
+      "peakDb": -14.5,
+      "loudness": -33.3,
+      "sha": "70d33ca533db"
+    },
     "音效/block.basalt.break.1": {
       "duration": 0.501708,
       "peakDb": -0.1,
@@ -69,6 +75,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.5,
       "loudness": -23.4,
       "sha": "efd129ec4cf8"
+    },
+    "音效/block.chain.hit.1": {
+      "duration": 0.609396,
+      "peakDb": -7.3,
+      "loudness": -28.8,
+      "sha": "5bc4079a3d3d"
     },
     "音效/block.chest.close.2": {
       "duration": 0.631375,
@@ -490,6 +502,12 @@ const soundTable: SoundTable = {
       "loudness": -17.3,
       "sha": "69af77045253"
     },
+    "音效/create.fwoomp": {
+      "duration": 1.23932,
+      "peakDb": -3.5,
+      "loudness": -24.8,
+      "sha": "4b6b3599d0c1"
+    },
     "音效/efn.parry.1": {
       "duration": 0.874667,
       "peakDb": 0.2,
@@ -639,6 +657,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -16.3,
       "sha": "0524d95e0f8d"
+    },
+    "音效/entity.illusioner.mirror_move.1": {
+      "duration": 2.201333,
+      "peakDb": -0.1,
+      "loudness": -22.8,
+      "sha": "a5aed63ca4e0"
     },
     "音效/entity.illusioner.prepare_mirror": {
       "duration": 2.794667,
@@ -814,6 +838,12 @@ const soundTable: SoundTable = {
       "loudness": -22.9,
       "sha": "13d2bda18ea9"
     },
+    "音效/item.armor.equip_generic.1": {
+      "duration": 0.177333,
+      "peakDb": -10.8,
+      "loudness": -70,
+      "sha": "b37a9bdf7794"
+    },
     "音效/item.elytra.flying": {
       "duration": 10.220333,
       "peakDb": -12.3,
@@ -825,6 +855,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.9,
       "loudness": -70,
       "sha": "5f6a07395aff"
+    },
+    "音效/item.spyglass.use.4": {
+      "duration": 0.629271,
+      "peakDb": -14.2,
+      "loudness": -32.3,
+      "sha": "28b93002ee6a"
     },
     "音效/item.trident.hit.1": {
       "duration": 0.489833,
