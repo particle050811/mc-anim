@@ -122,7 +122,7 @@ const beamSlam = move({
   name: '落梁-砸蹲', t0: BEAM_LAND - f(3),
   keys: [
     { t: BEAM_LAND - f(3), pose: { ...airPoses.fall }, ease: 'inOut' },
-    { t: BEAM_LAND, pose: { ...legsTo(-14, [2.5, 11.2], [-1.5, 11.4]), armR: 100, armRRoll: -40, elbowR: 20, armL: 104, armLRoll: -44, elbowL: 20, headPitch: -6, ground: 1 }, ease: 'linear' },
+    { t: BEAM_LAND, pose: { ...legsTo(-14, [2.5, 11.2], [-1.5, 11.4]), armR: 100, armRRoll: 12, elbowR: 20, armL: 104, armLRoll: 14, elbowL: 20, headPitch: -6, ground: 1 }, ease: 'linear' },
     { t: BEAM_LAND + f(4), pose: { ...legsTo(-46, [2.5, 5.2], [-1.5, 5.4]), armR: 58, armRRoll: -46, elbowR: 26, armL: 64, armLRoll: -50, elbowL: 24, headPitch: 8 }, ease: 'snap' },
     { t: BEAM_LAND + f(10), pose: { ...legsTo(-26, [2.5, 8.2], [-1.5, 8.4]), armR: 30, armRRoll: -14, elbowR: 44, armL: 40, armLRoll: -18, elbowL: 40, headPitch: 24 }, ease: 'inOut' },
   ],
