@@ -211,12 +211,12 @@ export const beat: Beat = {
     }, { posSigmaSec: 0.14, posZSigmaSec: 0, dirSigmaSec: 0.22 }) },
     // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台（压低 zSigmaSec 并抬高垂直 lead，消除跃起弧顶切头）。
     //   一跃压到 0.5 秒以后（用户 12-05 定）平滑窗收到 0.09 / 0.08 秒：原来 0.16 秒的窗把起跳后的路程平均进来，机位跑到他前头，开头那 0.2 秒他在镜头后面；
-    //   看点再贴紧一档（0.04 秒）：起跳那一蹬 0.1 秒蹿高 4 米，机位跟不上，看点跟上，他不出画顶
+    //   看点再贴紧一档（0.04 秒）：起跳那一蹬 0.1 秒蹿高 4 米，机位跟不上，看点跟上，他不出画顶；看点往前（西北）只领 0.6 米（原来 1.5 米，提速后起跳那几帧他贴在画右边上）
     { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => {
       const at = softMax(a, T.platformJump - 0.04, 0.09);
       const c = follow(at, [-3.5, 1.55, 2.2], 20, [-1.0, 0.45, -1.5], 0.09, 0.08);
       const q = smoothPoint((x) => hpAt(x), Math.max(a, T.platformJump - 0.04), { sigmaSec: 0.04, zSigmaSec: 0.04 });
-      return { ...c, tgt: add3(q, [-1.0, 1.5, 1.45]) };
+      return { ...c, tgt: add3(q, [-0.6, 0.6, 1.45]) };
     } },
     // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门（zSigmaSec 0.15 + 抬高垂直 lead 消除跃豁口弧顶切头）
     { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.65, 4.2], 20, [-1.2, 0.55, 0], 0.22, 0.15) },
