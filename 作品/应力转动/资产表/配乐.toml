@@ -1,0 +1,9 @@
+# 作品资产表：配乐（只有这部作品用的）。字段见 assets/README.md。
+
+[["asset"]]
+id = "配乐/古城借刀-史诗"
+"category" = "配乐"
+"source" = "手工:RunningHub 上 Suno V6 Custom 生成的纯音乐（12-05，85.6 秒，风格提示 dark cinematic hybrid orchestral、taiko war drums、staccato strings、brass、140 bpm），用户 12-05 从三首候选里挑的（预览/1205-0919-古城配乐试听）"
+"license" = "LicenseRef-待定"
+"visibility" = "发布"
+"note" = "古城发布版的配乐，作品/应力转动/发布/古城发布版.toml 的 配乐"
