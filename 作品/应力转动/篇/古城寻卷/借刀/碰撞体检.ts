@@ -298,8 +298,11 @@ const strikePlan = (key: SegKey): StrikePlan => {
   const beat = beats[key];
   const frameOf = (a: number) => Math.round(screenTime(a, beat.stops) * FPS);
   const shotOf = (a: number) => shotLabels(beat)[beat.shots.indexOf(shotAt(beat, a))]!;
-  // 打中点在不在这一帧的画里（镜头同 sampleFrame：用哪一镜按动作秒，机位按 cameraTime）
-  const seenAt = (frame: number, p: V3) => inFrame(projectPoint(viewOf(shotAt(beat, actionTime(frame / FPS, beat.stops)).cam(cameraTime(frame / FPS, beat.stops)), 16 / 9), p));
+  // 这一帧的镜头（同 sampleFrame：用哪一镜按动作秒，机位按 cameraTime）：打中点在不在画里、画面上差多少像素
+  const onCam = (frame: number, p: V3) => {
+    const view = viewOf(shotAt(beat, actionTime(frame / FPS, beat.stops)).cam(cameraTime(frame / FPS, beat.stops)), 16 / 9);
+    return { view, seen: inFrame(projectPoint(view, p)) };
+  };
   const aroundOf = (frame: number, solidsAt: (a: number) => StrikeSolid[]) => (k: number) => {
     const a = actionTime((frame + k) / FPS, beat.stops);
     return { blade: heldBlade(beat, a)?.line ?? null, solids: solidsAt(a) };
@@ -346,7 +349,7 @@ const strikePlan = (key: SegKey): StrikePlan => {
         for (const cut of v.cuts ?? [])
           if (cut && Math.abs(cut.sec - h.t) < 1e-3) cut.blasts.filter((b) => b.sec - cut.sec < 0.3).forEach((b, i) => marks.push({ what: `炸点${i + 1}（劈开后 ${Math.round((b.sec - cut.sec) * FPS)} 帧）`, points: [b.at], tol: BLAST_TOL, from: [cut.at] }));
     strikes.push({
-      frame, shot: shotOf(h.t), what: saya ? '连鞘抽中' : kill ? '砍死' : HIT_NAMES[h.kind]!, at: h.at, seen: seenAt(frame, h.at), who: '李樱', blade: blade?.line ?? null,
+      frame, shot: shotOf(h.t), what: saya ? '连鞘抽中' : kill ? '砍死' : HIT_NAMES[h.kind]!, at: h.at, ...onCam(frame, h.at), who: '李樱', blade: blade?.line ?? null,
       ...(target ? { target, around: aroundOf(frame, solidsAt!) } : {}), ...(h.kind === 'cleave' || kill ? { breaks: true } : {}), marks,
     });
   }
@@ -361,7 +364,7 @@ const strikePlan = (key: SegKey): StrikePlan => {
     const shatter = shatterSec !== null && Math.abs(storyOf(key, h.t) - shatterSec) < 1e-6;
     hold('护盾', h.t);
     strikes.push({
-      frame, shot: shotOf(h.t), what: shatter ? '碎盾' : '砍盾', at: h.at, seen: seenAt(frame, h.at), who: '李樱', blade: heldBlade(beat, h.t)?.line ?? null,
+      frame, shot: shotOf(h.t), what: shatter ? '碎盾' : '砍盾', at: h.at, ...onCam(frame, h.at), who: '李樱', blade: heldBlade(beat, h.t)?.line ?? null,
       target: { who: '护盾', solids: shieldSolids(f) }, around: aroundOf(frame, (a) => { const g = beat.shield?.(a); return g ? shieldSolids(g) : []; }),
       ...(shatter ? { breaks: true } : {}), marks: [{ what: '裂纹起点', points: [shieldToWorld(f, x, y, 0)] }],
     });
@@ -375,7 +378,7 @@ const strikePlan = (key: SegKey): StrikePlan => {
     const f = slashArcFrame(arc, end - 1e-6);
     if (!blade || !f) continue;
     const head = crescentPoint(f, f.a1, f.rOut);
-    strikes.push({ frame: frameOf(end), shot: shotOf(end), what: '斩击弧', at: head, seen: seenAt(frameOf(end), head), who: '李樱', blade: blade.line, marks: [{ what: '弧头', points: [f.center, head], fit: 'cover', tol: ARC_TOL }] });
+    strikes.push({ frame: frameOf(end), shot: shotOf(end), what: '斩击弧', at: head, ...onCam(frameOf(end), head), who: '李樱', blade: blade.line, marks: [{ what: '弧头', points: [f.center, head], fit: 'cover', tol: ARC_TOL }] });
   }
   strikes.sort((x, y) => x.frame - y.frame);
   const plan = { strikes, windows };

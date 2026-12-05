@@ -84,6 +84,8 @@ export type BladeStrike = {
   at?: V3;
   /** 打中点在不在画面里（报告的「画里」，0 = 这一镜看不见） */
   seen?: boolean;
+  /** 这一帧的镜头（viewOf）：给了就在说明里写画面上差多少像素（差在视线方向上的，这一镜看不出来） */
+  view?: View;
   /** 谁的刀；这一刻刀身（没出鞘给 null：记了刀的这一下刀却在鞘里，算够不着，值记 Infinity） */
   who: string;
   blade: BladeLine | null;
@@ -434,6 +436,54 @@ export const markOffset = (m: StrikeMark, blade: BladeLine): number => {
   return Math.max(...ref.map((p) => linePointDistance(m.points, p)));
 };
 
+// ---------- 投到画面上差多少（像素，画面高按 2160 算）：三维里够不着、离刀的那一截要是顺着视线，这一镜看不出来 ----------
+const SCREEN_H = 2160;
+const onScreen = (v: View, p: readonly number[]): V3 | null => {
+  const q = projectPoint(v, p);
+  return q ? [(q[0] * SCREEN_H * v.tanH) / (2 * v.tanV), (q[1] * SCREEN_H) / 2, 0] : null;
+};
+/** 平面凸包（单调链），逆时针 */
+const hull2 = (pts: readonly V3[]): V3[] => {
+  const sorted = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o: V3, a: V3, b: V3) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: V3[]) => {
+    const out: V3[] = [];
+    for (const q of list) {
+      while (out.length >= 2 && turn(out[out.length - 2]!, out[out.length - 1]!, q) <= 0) out.pop();
+      out.push(q);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+};
+const inHull = (h: readonly V3[], q: V3) => h.length >= 3 && h.every((a, i) => { const b = h[(i + 1) % h.length]!; return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0; });
+/** 画面上刀身离目标的轮廓多远（像素；方盒按 8 个角的凸包，带半径的线段按近的那头的深度折半径）；叠上是 0，都在镜头后面给 null */
+export const screenGap = (v: View, blade: BladeLine, solids: readonly StrikeSolid[]): number | null => {
+  const b = blade.map((p) => onScreen(v, p)).filter((q): q is V3 => !!q);
+  if (!b.length) return null;
+  let best = Infinity;
+  for (const s of solids) {
+    if ('box' in s) {
+      const h = hull2(boxCorners(s.box).map((p) => onScreen(v, p)).filter((q): q is V3 => !!q));
+      if (h.length < 3) continue;
+      if (b.some((q) => inHull(h, q))) return 0;
+      best = Math.min(best, linesDistance(b, [...h, h[0]!]));
+    } else {
+      const ends = s.seg.map((p) => projectPoint(v, p));
+      if (!ends[0] || !ends[1]) continue;
+      const r = (s.radius * SCREEN_H) / (2 * Math.min(ends[0][2], ends[1][2]) * v.tanV);
+      best = Math.min(best, Math.max(0, linesDistance(b, s.seg.map((p) => onScreen(v, p)!)) - r));
+    }
+  }
+  return Number.isFinite(best) ? best : null;
+};
+/** 画面上打出来的东西离刀（或 from）多远（像素），和 markOffset 同一种比法；有点在镜头后面给 null */
+export const screenMarkOffset = (v: View, m: StrikeMark, blade: BladeLine): number | null => {
+  const pts = m.points.map((p) => onScreen(v, p)), ref = (m.from ?? blade).map((p) => onScreen(v, p));
+  if (pts.some((q) => !q) || ref.some((q) => !q) || !ref.length) return null;
+  return markOffset({ ...m, points: pts as V3[], from: ref as V3[] }, []);
+};
+
 /** 刀没够着时，往前往后各找这么多帧看它哪一帧碰上 */
 const STRIKE_SEARCH = 15;
 /** 刀碰过以后这么多帧以内碎的，算刀刚走、不算碎早了（打击停顿外动作还在走，碎的那一刻刀常已扫过去一两帧） */
@@ -464,7 +514,8 @@ export const auditBladeStrikes = (strikes: readonly BladeStrike[], o: Pick<Audit
         if (!(s.breaks && s.blade && k !== null && k < 0 && k >= -JUST_PASSED)) {
           const when = !s.blade ? '这一刻刀在鞘里' : k === null ? `前后 ${STRIKE_SEARCH} 帧刀都没碰上` : k > 0 ? `刀晚 ${k} 帧（第 ${s.frame + k} 帧）才碰上` : `刀早 ${-k} 帧（第 ${s.frame + k} 帧）碰过，这一下记在刀走开以后`;
           const kind: FindingKind = s.breaks && (k === null || k > 0) ? '碎早了' : '砍中够不着';
-          add(s, kind, s.target.who, gap, s.what, `${Number.isFinite(gap) ? `刀离${s.target.who} ${gap.toFixed(2)} 格；` : ''}${when}`, s.at);
+          const px = s.view && s.blade ? screenGap(s.view, s.blade, s.target.solids) : null;
+          add(s, kind, s.target.who, gap, s.what, `${Number.isFinite(gap) ? `刀离${s.target.who} ${gap.toFixed(2)} 格；` : ''}${when}${px !== null ? `；画面上差 ${Math.round(px)} 像素` : ''}`, s.at);
         }
       }
     }
@@ -476,7 +527,8 @@ export const auditBladeStrikes = (strikes: readonly BladeStrike[], o: Pick<Audit
       .filter((x) => x.d > x.tol);
     if (!over.length) continue;
     const worst = over.reduce((x, y) => (y.d - y.tol > x.d - x.tol ? y : x));
-    add(s, '火花离刀', s.target?.who ?? s.who, worst.d, `${s.what}·${worst.m.what}`, over.map((x) => `${x.m.what}离${x.m.from ? '劈开处' : '刀'} ${x.d.toFixed(2)} 格（限 ${x.tol}）`).join('、'), worst.m.points[0]);
+    const px = s.view ? screenMarkOffset(s.view, worst.m, s.blade) : null;
+    add(s, '火花离刀', s.target?.who ?? s.who, worst.d, `${s.what}·${worst.m.what}`, over.map((x) => `${x.m.what}离${x.m.from ? '劈开处' : '刀'} ${x.d.toFixed(2)} 格（限 ${x.tol}）`).join('、') + (px !== null ? `；${worst.m.what}画面上差 ${Math.round(px)} 像素` : ''), worst.m.points[0]);
   }
   return out;
 };

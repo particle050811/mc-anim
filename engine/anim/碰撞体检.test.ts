@@ -10,6 +10,7 @@ import {
   pointBoxDistance,
   pointSegmentDistance,
   projectPoint,
+  screenGap,
   segmentBoxDepth,
   segmentBoxDistance,
   segmentSegmentDistance,
@@ -271,6 +272,19 @@ describe('刀的几何', () => {
         expect(got).toBeGreaterThan(brute - 0.05);
       }
     }
+  });
+
+  it('画面上差多少像素：顺着视线差开的是 0（这一镜看不出），横着差开的按画面高 2160 折像素', () => {
+    // 焦距 18 水平半视角 45°，16:9：一格在 10 米外是 1920 / 10 像素
+    const v = viewOf({ pos: [0, -10, 0], tgt: [0, 0, 0], lens: 18 }, 16 / 9);
+    const box = [{ name: '身', box: aabbBox([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]) }];
+    expect(lineSolidDistance([[-0.2, -2, 0], [0.2, -2, 0]], box[0]!)).toBeCloseTo(1.5);
+    expect(screenGap(v, [[-0.2, -2, 0], [0.2, -2, 0]], box)).toBe(0);
+    // 盒的右轮廓是近面的角（x 0.5、深 9.5），刀在 x 1.5、深 10
+    expect(screenGap(v, [[1.5, 0, -0.2], [1.5, 0, 0.2]], box)).toBeCloseTo(1920 * (1.5 / 10 - 0.5 / 9.5), 3);
+    // 带半径的球：近的那头的深度折半径
+    expect(screenGap(v, [[1.5, 0, -0.2], [1.5, 0, 0.2]], [{ name: '炮', seg: [[0, 0, 0], [0, 0, 0]], radius: 0.5 }])).toBeCloseTo(1920 * (1.5 - 0.5) / 10, 3);
+    expect(screenGap(v, [[0, -20, 0], [0, -15, 0]], box)).toBeNull();
   });
 
   it('刀身到带半径的线段（箭、杖、炮）：中心线距离减半径，碰上是 0', () => {
