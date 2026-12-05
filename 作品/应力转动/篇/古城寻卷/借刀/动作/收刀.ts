@@ -89,31 +89,31 @@ export const buildKatanaSheathePlan = (o: KatanaSheatheOptions): KatanaSheathePl
     // 起手蓄势：刀收在前下偏右，准备外甩（armRYaw = 0，避免与后续 IK 坐标系打架）
     {
       t: chiburiStart,
-      pose: { ...stance, pitch: -10, headPitch, headYaw, twist: 8, armR: 48, armRRoll: 18, armRYaw: 0, elbowR: 48, armL: 16, armLRoll: 22, armLYaw: 0, elbowL: 52 },
+      pose: { ...stance, pitch: -10, headPitch, headYaw, twist: 8, armR: 48, armRRoll: 18, armRYaw: 0, elbowR: 48, armL: 16, armLRoll: 10, armLYaw: 0, elbowL: 52 },
       ease: 'inOut',
     },
     // 血振爆发：右臂干脆利落往右外下方甩直，胸微右开，抖落残灰
     {
       t: chiburiPeak,
-      pose: { ...stance, pitch: -13, headPitch: headPitch + 2, headYaw: headYaw - 4, twist: -22, armR: 40, armRRoll: -52, armRYaw: 0, elbowR: 10, armL: 14, armLRoll: 24, armLYaw: 0, elbowL: 56 },
+      pose: { ...stance, pitch: -13, headPitch: headPitch + 2, headYaw: headYaw - 4, twist: -22, armR: 40, armRRoll: -52, armRYaw: 0, elbowR: 10, armL: 14, armLRoll: 10, armLYaw: 0, elbowL: 56 },
       ease: 'snap',
     },
     // 血振微顿收势：小臂轻回收 8°，armRYaw 保持 0，此处精确交棒给 sheathConstraint
     {
       t: chiburiEnd,
-      pose: { ...stance, pitch: -11, headPitch, headYaw, twist: -14, armR: 44, armRRoll: -44, armRYaw: 0, elbowR: 18, armL: 14, armLRoll: 26, armLYaw: 0, elbowL: 58 },
+      pose: { ...stance, pitch: -11, headPitch, headYaw, twist: -14, armR: 44, armRRoll: -44, armRYaw: 0, elbowR: 18, armL: 14, armLRoll: 10, armLYaw: 0, elbowL: 58 },
       ease: 'out',
     },
     // 找鞘口与入鞘期底层躯干：twist 回到微正 4°（sheathConstraint 另加 +25° 胸拧，合计约 29° 正好把右肩送到身前不穿肚）
     {
       t: tipIn,
-      pose: { ...stance, pitch: -8, headPitch: headPitch - 2, headYaw, twist: 4, armR: 42, armRRoll: 24, armRYaw: 0, elbowR: 46, armL: 14, armLRoll: 26, armLYaw: 0, elbowL: 58 },
+      pose: { ...stance, pitch: -8, headPitch: headPitch - 2, headYaw, twist: 4, armR: 42, armRRoll: 24, armRYaw: 0, elbowR: 46, armL: 14, armLRoll: 10, armLYaw: 0, elbowL: 58 },
       ease: 'inOut',
     },
     // 合锷「咔」：身子微微一沉定住，强化敲击手感
     {
       t: click,
-      pose: { ...stance, pitch: -10, headPitch: headPitch - 3, headYaw, twist: 6, armR: 28, armRRoll: 46, armRYaw: 0, elbowR: 68, armL: 14, armLRoll: 26, armLYaw: 0, elbowL: 58 },
+      pose: { ...stance, pitch: -10, headPitch: headPitch - 3, headYaw, twist: 6, armR: 28, armRRoll: 46, armRYaw: 0, elbowR: 68, armL: 14, armLRoll: 10, armLYaw: 0, elbowL: 58 },
       ease: 'inOut',
     },
     // 残心顿住（此时 wR=wL=1 由 IK 锁定双臂贴合柄头与鞘身；底层双臂提前摆向松手避让目标，确保 release 开始混合时右手顺势右收、左手左后外落避让刀柄，零互穿）
@@ -156,11 +156,12 @@ export const buildKatanaSheathePlan = (o: KatanaSheatheOptions): KatanaSheathePl
     // 合锷瞬间沿鞘轴向后 0.55 像素干脆微回弹，0.11 秒内阻尼收住
     clickRecoil: { px: 0.55, dur: 0.11 },
     // 近景迎刀几何：左手微提鞘口至肚脐偏左（让左右双臂都在 9 像素臂展内自然微屈肘，左手握在下绪绳圈偏刀背处、避开鞘口与刀刃，右手实握刀柄、不拉直耸肩、不穿腹）
+    // 鞘口在身前 7.4 像素、握点前移 2.6：贴着肚子收，右前臂、上臂插进身子 2～3.6 像素；左手扶鞘只往里收 10°，收 22～26° 左前臂插进身子（姿势体检，用户 12-05 要像真人）
     geometry: {
-      receiveMouth: [-3.4, 4.2, 15.8],
+      receiveMouth: [-3.4, 7.4, 15.8],
       tipInGrip: [12.4, 5.6, 20.6],
       pullBack: 0.8,
-      holdLocal: [0, 1.35, 3.3],
+      holdLocal: [0, 2.6, 3.3],
       maxGripSlide: 2.0,
     },
   };

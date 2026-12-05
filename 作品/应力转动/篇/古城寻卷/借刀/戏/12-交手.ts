@@ -393,8 +393,9 @@ const liTrack = poseTrack([
   { t: T.dodge1, pose: { ...poses.heroLand, armR: 72, armRYaw: 36, elbowR: 14, twist: 20 }, ease: 'in' },
   // 5.56–5.74：起手凌厉一记拔刀横弧，张开次元斩·甲空间球
   { t: T.jcDraw, pose: { ...poses.iaiReady, pitch: -22, twist: -48, armR: 90, armRYaw: -72, elbowR: 32, headYaw: 28 }, ease: 'inOut' },
-  { t: T.jcArcEnd, pose: { pitch: -16, twist: 44, armR: 88, armRYaw: 72, elbowR: 4, armL: -20, armLRoll: -20, elbowL: 30, headYaw: -26, legR: 38, kneeR: 46, legL: -22, kneeL: 24 }, ease: 'linear' },
-  { t: T.jcStart + 0.18, pose: { pitch: -12, twist: 36, armR: 76, armRYaw: 42, elbowR: 18, legR: 28, kneeR: 34, legL: -18, kneeL: 22 }, ease: 'out' },
+  // 横弧收尾少往对侧带（扭身 30、上臂转 44、略抬）：带到 44／72，右上臂、前臂插进身子 2.7～3.1 像素、肩水平内收 161°（姿势体检）
+  { t: T.jcArcEnd, pose: { pitch: -16, twist: 30, armR: 94, armRRoll: 0, armRYaw: 44, elbowR: 4, armL: -20, armLRoll: -20, elbowL: 30, headYaw: -26, legR: 38, kneeR: 46, legL: -22, kneeL: 24 }, ease: 'linear' },
+  { t: T.jcStart + 0.18, pose: { pitch: -12, twist: 30, armR: 76, armRYaw: 34, elbowR: 18, legR: 28, kneeR: 34, legL: -18, kneeL: 22 }, ease: 'out' },
   // 6.26–7.08：第 8 条完整四阶段收刀（sheathePlan.keys 内部无缝衔接两骨解析 IK）
   ...sheathePlan.keys,
   // 7.10–8.15：借势退定 LI_WARP，右手扣刀柄、正面低姿戒备，左手腰侧前自然攥紧传送石起按 32 刻
