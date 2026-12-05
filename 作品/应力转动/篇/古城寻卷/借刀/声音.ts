@@ -691,16 +691,17 @@ const fanCues = (): Cue[] =>
 //   - 身子：铁魔法疾风术（spell.gust.cast）：宽带风噪、低频厚，1.8 kHz 一条一直响的呼号；降调 0.85 后呼号落到 1.5 kHz 上下，正响的身子 1.2 秒、自己收尾
 //   - 底：原版灵魂沙峡谷的风（soulsand_valley/wind，环境音里那几声）从正响处切进来垫在底下，1.5 秒淡完
 //   不用幻翼俯冲（后半截是它自己的尖叫）、激流（带水声）、鞘翅（气流声）
+// 响度（cue 的，实放见下）：蓄满那一箭给到各自封顶那一档（扇翅 −25、疾风 −21.5、峡谷风 −22.5 LUFS 实放，叠起来 −18 上下）；
+//   急射那一箭小一号（疾风、峡谷风实放 −25）：放箭后 0.21 秒刀上就磕箭，招架声正叠在狂风最响的那截上，照蓄满那一档给，照 cue 表离线预混整段峰值 −0.3 dBFS，过了 −1 的线
 const GALE = {
-  charged: { flap: 3, gust: 1, wind: 18 },
-  hurried: { flap: 6, gust: 3, wind: 22 },
+  charged: { flap: 3, gust: 1, wind: 18, lufs: { burst: -22, body: -18.5, bed: -19.5 } },
+  hurried: { flap: 6, gust: 3, wind: 22, lufs: { burst: -23.5, body: -22, bed: -22 } },
 } as const;
 const galeCues = (story: number, at: V3, v: (typeof GALE)[keyof typeof GALE]): Cue[] => [
-  // 响度给到各自封顶那一档（扇翅 −25、疾风 −21～−22、峡谷风 −22～−23 LUFS 实放，叠起来 −18 上下）
-  { story, asset: `音效/entity.ender_dragon.flap.${v.flap}`, lufs: v.flap === 3 ? -22 : -23.5, rate: 0.8, at, label: '狂风爆', tier: '重' },
-  { story, asset: `音效/irons_spellbooks.spell.gust.cast.${v.gust}`, lufs: v.gust === 1 ? -18.5 : -19.5, rate: 0.85, at, label: '狂风', tier: '重' },
+  { story, asset: `音效/entity.ender_dragon.flap.${v.flap}`, lufs: v.lufs.burst, rate: 0.8, at, label: '狂风爆', tier: '重' },
+  { story, asset: `音效/irons_spellbooks.spell.gust.cast.${v.gust}`, lufs: v.lufs.body, rate: 0.85, at, label: '狂风', tier: '重' },
   // 峡谷风开头一秒多是慢慢起来的：从文件 2.5 秒（正响处）切进来（入点按放的秒给：2.5 ÷ 速率）
-  { story: round3(story + 0.03), asset: `音效/ambient.soul_sand_valley.additions.${v.wind}`, lufs: v.wind === 18 ? -19.5 : -20.5, rate: 0.9, at, label: '狂风底', tier: '重', inSec: round3(2.5 / 0.9), len: 1.5, fade: 1.0 },
+  { story: round3(story + 0.03), asset: `音效/ambient.soul_sand_valley.additions.${v.wind}`, lufs: v.lufs.bed, rate: 0.9, at, label: '狂风底', tier: '重', inSec: round3(2.5 / 0.9), len: 1.5, fade: 1.0 },
 ];
 /** 蓄力那一口吸气：疾风术的蓄力声（宽带的风往里收、越来越响，文件 0.7 秒最响）：切进来的入点让最响那一下落在放箭前 0.05 秒，到放箭收掉 */
 const intakeGustCues = (from: number, release: number, at: V3): Cue[] => {
@@ -770,7 +771,7 @@ const borrowShotCues = (): Cue[] => {
     { story: round3(pass - 0.04), asset: numbered('音效/efn.whoosh_heavy', 4, pass), lufs: -17, rate: 1.35, at: borrowPass, label: '风矢擦身', tier: '重' },
   ];
   if (head) out.push({ story: round3(pass + 0.02), asset: variant('音效/entity.warden.tendril_clicks', 6, pass), lufs: -24, at: [head[0], head[1], head[2] + 2.6], label: '触须', tier: '中' });
-  if (parry) out.push({ story: at(borrowTimes.hitA + 0.001), asset: '音效/entity.ender_dragon.flap.3', lufs: -22, rate: 0.95, at: parry.at, label: '风压', tier: '重' });
+  if (parry) out.push({ story: at(borrowTimes.hitA + 0.001), asset: '音效/entity.ender_dragon.flap.3', lufs: -25, rate: 0.95, at: parry.at, label: '风压', tier: '重' });
   return out;
 };
 
