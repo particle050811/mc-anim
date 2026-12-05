@@ -16,13 +16,13 @@ import type { WardenMove, WardenMoveFrame } from '@库/生物/监守者动作.ts
 import { sumLayers, wardenDirOn, wardenPartMatrices, wardenPointOn, type WardenLayer } from '@库/生物/监守者骨架.ts';
 import { wardenStateOf } from './监守者帧.ts';
 
-/** 7-监守者钻出 段首（handoffB2）：三人站位、钻出点；监守者在第四声叫完 90 刻（4.5 秒）开始钻（原版 SculkShriekerBlockEntity 召唤） */
+/** 7-监守者钻出 段首（handoffB2）：三人站位、钻出点；监守者在段首前 0.25 秒开始钻（原版 SculkShriekerBlockEntity 叫完 90 刻才召唤，用户 12-05 第 3 条嫌前摇太长：叫完 1.75 秒） */
 export const startB2 = {
   hp: handoffB2.huangPan,
   liu: handoffB2.liuXinzhong,
   li: handoffB2.liYing,
   warden: handoffB2.wardenEmerge,
-  emergeStory: handoffB2.fourthShriekStory + 4.5,
+  emergeStory: handoffB2.story - 0.25,
 };
 /** 7-趁乱取卷 段尾（handoffB3）：两人在北墙顶南沿（7-碎盾 段尾就崩上去了）、监守者在墙下；第五轮改由李樱跃上 #240 北侧 8 格高墙断梁东端欲撤（避免修改 交接.ts 引发并行冲突，合入时统一更新 handoffB3.liYing） */
 export const endB3 = {
