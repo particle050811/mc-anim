@@ -17,7 +17,7 @@ import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } f
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
 import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents, allSwordArts } from './剑技.ts';
-import { times as windArrowTimes } from './戏/03-风矢借道.ts';
+import { times as windArrowTimes, windClock } from './戏/03-风矢借道.ts';
 import { times as chaseTimes } from './戏/04-破墙追击.ts';
 import { times as vexTimes } from './戏/05-拆恼鬼.ts';
 import { times as mortarTimes } from './戏/06-迫击炮.ts';
@@ -463,7 +463,14 @@ const cueToSfx = (c: Cue, at: number, inSec: number, i: number, nameTail = ''): 
 };
 /** 这个声算在哪一场、场里第几秒放、文件从第几秒放起：开头落在下一场前半秒内的挪进下一场、跳过那一点（监守者钻出在第四声后 4.5 秒，比 7-监守者钻出 段首早 0.14 秒） */
 const lastScene = segmentPlan[segmentPlan.length - 1].scene;
-const place = (scene: SceneKey, story: number): { at: number; inSec: number } | undefined => {
+/** 6-风矢借道 段头的画面钟（蓄力快进、放箭慢放，03-风矢借道.ts 的 windClock）：声音落在画面放到那一故事秒的时刻，和画面对上 */
+const windSeg = segmentSpans['6-风矢借道'];
+const onScreen = (story: number) => {
+  const local = story - windSeg.start;
+  return local > 0 && local < windClock.end ? windSeg.start + windClock.screenOf(local) : story;
+};
+const place = (scene: SceneKey, storyIn: number): { at: number; inSec: number } | undefined => {
+  const story = onScreen(storyIn);
   const { start, end } = sceneSpans[scene];
   const handOff = scene !== lastScene && story >= end - 0.5;
   if (story >= start && story < end && !handOff) return { at: round3(story - start), inSec: 0 };
