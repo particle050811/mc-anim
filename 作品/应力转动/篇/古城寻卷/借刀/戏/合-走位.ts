@@ -45,10 +45,11 @@ export const breachBreaks = (route: { from: V3; to: V3; t0: number; t1: number }
 
 /** 避炮落北巷点（避开 [-942,-51,217] 感测体，实心平地） */
 export const LAND1 = G4(-944.2, -51.0, 215.5);
-/** 欲掏传送石被打断 → 仓促居合硬架点 */
-export const clashLi = G4(-922.8, -51.0, BREACH_Z);
+/** 欲掏传送石被打断 → 仓促居合硬架点（比冲到的巨爪退后 0.7m：拳停在头前、架在高举的刀上，不砸进头里，看片丁 12-05） */
+export const clashLi = G4(-923.5, -51.0, BREACH_Z);
 export const clashWarden = G4(-920.5, -51.0, BREACH_Z);
-export const clashPoint = G4(-921.65, -49.55, BREACH_Z + 0.25);
+/** 刀和监守者右拳在 T.clash 真正相交处（火花、震退方向都从这里算） */
+export const clashPoint = G4(-922.45, -49.68, BREACH_Z - 0.4);
 /** 被迫招架后顺巨力向西滑退 5.2m 停脚点 */
 export const slideStop = G4(-928.0, -51.0, BREACH_Z);
 /** 监守者跨步爆坑级砸地站位与砸坑心（偏西南避开 LI_WARP / W_END 脚底） */
@@ -64,8 +65,8 @@ export const liStand = G4(-929.5, -51.0, 220.5);
 // ---------- 北墙东逃路线（x −864 → −835 拱门废墟 → −822 豁口西沿平台 → 跃 x −820..−812 9 米东豁口 → 东高台） ----------
 export const DECK_FEET = -45;
 export const DECK_Z = G4(0, DECK_FEET, 0)[2];
-/** 北墙东段南沿（x −865..−828 无矮垛，z 213 隔格有矮垛） */
-export const WALK_Z = 214.4;
+/** 北墙东段南沿（x −865..−828 无矮垛，z 213 隔格有矮垛）。第六轮从 214.4 往南挪 0.2：原来跑过去身子贴着 z 213 那排矮垛（0.15 格内），撞了没碎清单 12-05 记了十来条 */
+export const WALK_Z = 214.6;
 /** 东豁口西沿宽敞无垛平台中线（实测 x −826..−821 在 z=212、东高台 x −810..−800 在 z=211 连续全满地板且无任何 y=−45 砖垛） */
 export const EAST_GAP_Z = 212.35;
 /** 拱门废墟东西起落 x（一跃跨过 x −842 缺口、x −840..−834 砖垛与 x −832 缺口，落上 x −831 实心地板） */

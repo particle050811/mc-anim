@@ -203,9 +203,12 @@ const judgementCutACues = (): Cue[] =>
       { story: round3(blast + 0.15), asset: '音效/epicfight.entity.hit.blade.2', peak: -13, rate: 1.05, at: center, label: '次元斩绝环', tier: '重' },
       { story: round3(blast + 0.065), asset: '音效/entity.player.attack.strong.4', peak: -14, rate: 0.85, at: center, label: '次元斩裂空', tier: '中' },
     ];
+    // 炸开那一下的重低音（Gemini 看片两遍都说撑不住大招，第六轮加厚）：踏地低频提 2 dB，再叠一层塌陷重击、一层压低八度的爆炸，同爆楼塌陷的叠法错峰几十毫秒
     const shock: Cue[] = [
-      { story: round3(blast + 0.015), asset: '音效/cataclysm.remnant_stomp', lufs: -17, rate: 0.9, at: center, label: '次元斩震退低', tier: '中', len: 0.9, fade: 0.45 },
+      { story: round3(blast + 0.015), asset: '音效/cataclysm.remnant_stomp', lufs: -15, rate: 0.85, at: center, label: '次元斩震退低', tier: '中', len: 0.95, fade: 0.45 },
       { story: round3(blast + 0.03), asset: '音效/entity.generic.explode.3', lufs: -20, rate: 0.72, at: center, label: '次元斩震退轰', tier: '中', len: 0.85, fade: 0.45 },
+      { story: round3(blast + 0.04), asset: '音效/cataclysm.heavy_smash', peak: -12, rate: 0.7, at: center, label: '次元斩重低冲击', tier: '中', len: 1.2, fade: 0.6 },
+      { story: round3(blast + 0.07), asset: '音效/entity.generic.explode.1', lufs: -19, rate: 0.55, at: center, label: '次元斩低轰', tier: '中', len: 1.3, fade: 0.7 },
       { story: round3(blast + 0.045), asset: '音效/block.deepslate_bricks.break.3', peak: -14, rate: 0.82, at: center, label: '次元斩碎石', tier: '中' },
       { story: round3(blast + 0.28), asset: '音效/block.deepslate.fall.2', peak: -18, rate: 1.05, at: center, label: '次元斩碎石', tier: '中' },
     ];
@@ -219,6 +222,25 @@ const judgementCutACues = (): Cue[] =>
       ...shock,
     ];
   });
+
+// 7-趁乱取卷 开箱到抓卷（第五轮段内 0.8～2.0 秒 −65～−94 LUFS 全静，看片丙 12-05）：外面监守者还在拆城，垫一串远处的低吼、碎墙、碎石、闷爆，
+// 压低、放慢（远、闷），不给位置（不跟镜头远近、48 格外也要听得见），都在抓卷翻纸声以下
+const LOOT_CHAOS: readonly { dt: number; base: string; n: number; lufs?: number; peak?: number; rate: number; len?: number; fade?: number; label: string }[] = [
+  { dt: 0.02, base: '音效/block.deepslate_bricks.break', n: 6, peak: -25, rate: 0.72, label: '远处碎墙' },
+  { dt: 0.1, base: '音效/entity.generic.explode', n: 4, lufs: -30, rate: 0.6, len: 1.3, fade: 0.7, label: '远处闷爆' },
+  { dt: 0.3, base: '音效/entity.warden.angry', n: 6, lufs: -29, rate: 0.85, len: 1.1, fade: 0.5, label: '远处低吼' },
+  { dt: 0.48, base: '音效/block.deepslate.fall', n: 5, peak: -27, rate: 0.8, label: '远处碎石' },
+  { dt: 0.66, base: '音效/block.deepslate_bricks.break', n: 6, peak: -26, rate: 0.66, label: '远处碎墙' },
+  { dt: 0.86, base: '音效/entity.warden.roar', n: 5, lufs: -29, rate: 0.92, len: 0.9, fade: 0.45, label: '远处吼' },
+  { dt: 1.0, base: '音效/block.deepslate.fall', n: 5, peak: -28, rate: 0.75, label: '远处碎石' },
+];
+const lootChaosCues = (): Cue[] => {
+  const s0 = storyOf('7-趁乱取卷', woolTimes.open);
+  return LOOT_CHAOS.map((c): Cue => {
+    const story = round3(s0 + c.dt);
+    return { story, asset: variant(c.base, c.n, story), ...(c.lufs !== undefined ? { lufs: c.lufs } : { peak: c.peak }), rate: c.rate, label: c.label, tier: '中', ...(c.len !== undefined ? { len: c.len, fade: c.fade } : {}) };
+  });
+};
 
 // 踩地：人每一步一声原版深板岩砖脚步（古城地面），强者重踩响一些；监守者的配原版 warden.step（同逐刻抽样里 walkCycle 出的那一声）
 const footstepCues = (): Cue[] =>
@@ -323,8 +345,8 @@ const sampledCues = (): Cue[] => {
   const hpRoll1 = storyOf('7-碎盾', shieldTimes.hpRoll1) + 0.08;
   const suppressTakeoff = (who: string, t: number) =>
     (who === 'liYing' && ((t >= woolJumpA0 && t <= woolJumpA1) || (t >= woolJumpB0 && t <= woolJumpB1))) || (who === 'huangPan' && t >= hpRoll0 && t <= hpRoll1);
-  // 7-传送脱身 镜 6「远望烟海」（4.27s 起）与镜 7「死了？」（5.35s 起）属百米外东豁口视角，屏蔽西巷监守者贴脸嗅探与心跳，保持「……死了？」干净清晰
-  const farSmokeStart = storyAt('7-传送脱身', 4.25);
+  // 7-传送脱身 镜 6「远望烟海」是百米外东豁口视角，屏蔽西巷监守者贴脸嗅探与心跳
+  const farSmokeStart = storyOf('7-传送脱身', warpTimes.farSmoke) - 0.02;
   const farSmokeEnd = segmentSpans['7-传送脱身'].end;
   const muteRemoteWarden = (t: number) => t >= farSmokeStart && t < farSmokeEnd;
   let prev: Prev | undefined;
@@ -502,12 +524,12 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 };
 
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
-// 6-古城无声 那一声从切进来那一刻起；7-传送脱身 那一声放在镜 6「远望烟海」（4.25s）并限 1.15s 淡净，在 5.55s 台词「……死了？」前归零且不拖进 7-撤
+// 6-古城无声 那一声从切进来那一刻起；7-传送脱身 那一声放在镜 6「远望烟海」起、0.9 秒淡净
 const AMBIENT_SPECS: readonly { story: number; asset?: string; len?: number; fade?: number }[] = [
   { story: storyAt('6-古城无声', 0), asset: '音效/ambient.cave.2' },
   { story: storyAt('6-追兵落城', 6.1) },
   { story: storyAt('6-迫击炮', 7.2) },
-  { story: storyAt('7-传送脱身', 4.25), len: 1.15, fade: 0.45 },
+  { story: storyOf('7-传送脱身', warpTimes.farSmoke), len: 0.9, fade: 0.45 },
 ];
 const ambientCues = (): Cue[] =>
   AMBIENT_SPECS.map((sp): Cue => ({
@@ -743,8 +765,8 @@ const detailCues = (): Cue[] => {
     { story: round3(dodgeStory + 0.01), asset: '音效/efn.whoosh_heavy_1', lufs: -17, rate: 1.38, at: dodgeAt, label: '侧闪破空', tier: '重', len: 0.3, fade: 0.14 },
   ];
   // 7-传送脱身 镜 5「东逃惊回」（动作秒 3.05s = 画面秒 3.267s）：百米外冷青音爆气浪扑背 + 双人急刹鞋底刮擦
-  const shockWave = storyOf('7-传送脱身', 3.05);
-  const brakeAt = beats['7-传送脱身'].huangPan(3.05).pose.loc as V3;
+  const shockWave = storyOf('7-传送脱身', warpTimes.shockWave);
+  const brakeAt = beats['7-传送脱身'].huangPan(warpTimes.shockWave).pose.loc as V3;
   const farWave: Cue[] = [
     { story: round3(shockWave), asset: '音效/cataclysm.remnant_shockwave', lufs: -20, rate: 0.72, at: brakeAt, label: '远距气浪', tier: '重', len: 0.75, fade: 0.35 },
     { story: round3(shockWave + 0.02), asset: '音效/item.elytra.flying', lufs: -22, rate: 0.85, at: brakeAt, label: '气浪掠风', tier: '中', len: 0.65, fade: 0.35 },
@@ -845,7 +867,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues(), ...highSpeedCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };
@@ -940,20 +962,20 @@ const trimSfxAt = (x: Sfx, cutAt: number, fadeSec: number, cutReason: string): S
   return [{ ...x, end: { sec: cutAt }, fadeOutSec: fade, cutReason }];
 };
 
-/** 场 2（7-监守者之怒）三处百米空间跳切与台词护航：
- *  1) 7-趁乱取卷 尾 → 7-交手 镜 1（79.80s）：#240 西侧跃墙声在段缝收 5 帧淡出，不串入 85m 外北墙东段；
- *  2) 7-传送脱身 镜 6 → 镜 7「……死了？」（93.95s）：西巷音爆长尾淡净，确保 5.55s 台词干净；
- *  3) 7-撤 镜 2「仰天狂吼」→ 镜 3「走！」（97.45s）：西巷沟头近距声与吼声在 2.15s 揪肩 / 2.25s 台词前退净，杜绝压声削波 */
+/** 场 2（7-监守者之怒）三处百米空间跳切：
+ *  1) 7-趁乱取卷 尾 → 7-交手 镜 1：#240 西侧跃墙声在段缝收 5 帧淡出，不串入 85m 外北墙东段；
+ *  2) 7-传送脱身 段尾（远望烟海）：西巷音爆长尾在段缝前淡净，不压 7-撤 开头的嗅；
+ *  3) 7-撤 镜 2「震天怒吼」→ 镜 3「揪肩」：西巷沟头近距声退净；吼声带过切点 0.45 秒再淡（远处一吼、两人拔腿就跑，第六轮删了「走！」） */
 const applyCutMargins = (scene: SceneKey, list: Sfx[]): Sfx[] => {
   if (scene !== lastScene) return list;
   const s0 = sceneSpans[scene].start;
   const lootEnd = round3(segmentSpans['7-趁乱取卷'].end - s0);
-  const lootTailStart = round3(segmentSpans['7-趁乱取卷'].start + 2.9 - s0);
-  const deadShot = round3(storyAt('7-传送脱身', 5.35) - s0);
+  const lootTailStart = round3(storyAt('7-趁乱取卷', woolTimes.wallCut - 0.15) - s0);
+  const deadShot = round3(segmentSpans['7-传送脱身'].end - s0);
   const retreatStart = round3(segmentSpans['7-撤'].start - s0);
-  const eastCut = round3(storyAt('7-撤', 2.0) - s0);
-  const eastVoiceFade = round3(storyAt('7-撤', 2.04) - s0);
-  const eastRoarFade = round3(storyAt('7-撤', 2.12) - s0);
+  const eastCut = round3(storyAt('7-撤', retreatTimes.shotGo) - s0);
+  const eastVoiceFade = round3(eastCut + 0.04);
+  const eastRoarFade = round3(eastCut + 0.45);
   const boom1Idx = allBooms.findIndex((b) => b.seg === '7-传送脱身');
   const boom1Prefix = boom1Idx >= 0 ? `音爆${boom1Idx}-` : undefined;
   return list.flatMap((x) => {
@@ -962,13 +984,13 @@ const applyCutMargins = (scene: SceneKey, list: Sfx[]): Sfx[] => {
     // 1) 7-趁乱取卷 末尾跃墙/落地（以及落在 7-交手 段首的延迟碎石）收在段缝 23.80s
     const fromLootWall = name.startsWith('起跳') && at >= lootTailStart && at < lootEnd;
     if (fromLootWall) return trimSfxAt(x, lootEnd, SEAM_FADE, '7-趁乱取卷 段尾硬切至 85m 外北墙东段，#240 跃墙尾音收在段缝');
-    // 2) 7-传送脱身 音爆 1 长尾在切「……死了？」前淡净
-    if (boom1Prefix && name.startsWith(boom1Prefix)) return trimSfxAt(x, deadShot, 0.35, '切回百米外东豁口「……死了？」前，西巷音爆长尾淡净让出台词');
-    // 3) 7-撤 镜 2→镜 3 瞬切百米外东豁口：西巷沟头近距声与吼声在揪肩与「走！」开口前退净
+    // 2) 7-传送脱身 音爆 1 长尾在段尾前淡净
+    if (boom1Prefix && name.startsWith(boom1Prefix)) return trimSfxAt(x, deadShot, 0.35, '7-传送脱身 段尾切 7-撤 西巷沟头，音爆长尾淡净');
+    // 3) 7-撤 镜 2→镜 3 瞬切百米外东豁口：西巷沟头近距声退净，吼声带过切点再淡
     if (at >= retreatStart - 0.05 && at < eastCut) {
-      if (name.startsWith('吼')) return trimSfxAt(x, eastRoarFade, 0.25, '7-撤 切回百米外东豁口「走！」，西巷吼声渐远收净不压台词');
+      if (name.startsWith('吼')) return trimSfxAt(x, eastRoarFade, 0.4, '7-撤 切回百米外东豁口，西巷吼声带过切点渐远收净');
       if (name.startsWith('嗅') || name.startsWith('心跳') || name.startsWith('触须') || name.startsWith('监守者脚步') || name.startsWith('landing环境')) {
-        return trimSfxAt(x, eastVoiceFade, 0.18, '7-撤 切回百米外东豁口，西巷近距声退净让出台词');
+        return trimSfxAt(x, eastVoiceFade, 0.18, '7-撤 切回百米外东豁口，西巷近距声退净');
       }
     }
     return [x];
@@ -994,7 +1016,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     out.push(...(s.shatter ? shieldShatter(p.at, o) : shieldPunch(p.at, o)));
   });
   const lootEndStory = segmentSpans['7-趁乱取卷'].end;
-  const lootTailStory = segmentSpans['7-趁乱取卷'].start + 2.9;
+  const lootTailStory = storyAt('7-趁乱取卷', woolTimes.wallCut - 0.15);
   envImpacts.forEach((e, i) => {
     const p = place(scene, e.story);
     if (!p || p.inSec > 0 || echoesHit(e)) return;

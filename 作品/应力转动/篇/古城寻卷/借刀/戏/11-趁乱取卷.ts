@@ -1,6 +1,6 @@
-// 7-趁乱取卷（转 4，第五轮 3.8 秒，分镜见 剧本.md 与交卷 04）：彻底删除全部 21 块羊毛（1 块脚下 padWool + 20 块 wallWool）与原地站桩叹气！
+// 7-趁乱取卷（转 4，第五轮 3.8 秒、第六轮抓卷提前 0.6 秒 → 3.2 秒，分镜见 剧本.md 与交卷 04）：彻底删除全部 21 块羊毛（1 块脚下 padWool + 20 块 wallWool）与原地站桩叹气！
 // 趁东边爆楼级音爆刚落之乱，李樱以 72–85 m/s 破风爆发残影冲入并凌空翻入 #240 残屋 → 零羊毛硬落踏裂深板岩起火星石屑、斜滑急刹至箱前 →
-// 一把掀盖箱子立刻变白蓝（Lootr 已开贴图），清晰露出两行「古卷 / +I 保护（最高为V）」（无顶边裁字），2.65s 抓出附魔紫光古卷并同帧清空槽位压入怀中 →
+// 一把掀盖箱子立刻变白蓝（Lootr 已开贴图），清晰露出两行「古卷 / +I 保护（最高为V）」（无顶边裁字），2.05s 抓出附魔紫光古卷并同帧清空槽位压入怀中 →
 // 不等箱盖合严，二段借力东北残墙角以 78–80 m/s 爆发跃上北侧 z=221 8 格高墙断梁东端 (-950.5, -42.0, 221.5) 半蹲欲撤，精准对接 7-交手「瞥见 / 炸屋」。
 // 画面外：监守者慢步至北墙根 handoffB3.warden 歪头听墙顶，黄叛与刘心忠伏低屏息于北墙东段顶。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -18,10 +18,12 @@ import { spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import * as b10 from './10-碎盾.ts';
 import { clearFloor, endB3, endB3LiWall, gaitTable, kneelSafe, runningPose, runSample, runSteps, sprint, tomeChestStand, wardenFrameState } from './转-共用.ts';
-import type { Beat, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ScreenFx, WardenState } from './类型.ts';
+import type { Beat, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ScreenFx, WardenState } from './类型.ts';
 
 const key = '7-趁乱取卷';
-const SEC = 3.8;
+/** 第六轮抓卷提前 0.6 秒（手悬在古卷上 1.5 秒，整段只有这里慢，看片丙 12-05 第 17 条），后面跟着前移，段长 3.8 → 3.2 秒 */
+const TAKE_EARLIER = 0.6;
+const SEC = 3.8 - TAKE_EARLIER;
 const { chest, chestId } = spots.tomeChest;
 
 /** 爆发弧线：保持与原抛物弧完全一致的空间轨迹与安全弧顶（零穿墙、不撞顶），起跳瞬间拉升至 75–85 m/s 并在落点自然急刹 */
@@ -55,20 +57,30 @@ export const times = {
   lidOpen: 0.9, // 抬盖瞬间 Lootr 切换已开白蓝贴图 old_chest_opened
   uiIn: 1.04, // 原版箱子界面弹出（0.15s 渐入）
   hoverTome: 1.16, // 格 11 悬停高亮，古卷说明框出齐后稳停 0.6s+ 清晰可读
-  take: 2.65, // 左手抓出附魔紫光古卷，界面格 11 同帧变空、说明框收回
-  tuck: 2.8, // 压入怀中（2.80 → 2.98 收没；声音.ts 读 tuck + 0.4 = 3.20s 在段内）
-  uiOut: 2.83, // 箱子界面 0.15s 淡出收起
-  wallCut: 3.05, // 切镜 4「上墙」
-  jump1Start: 3.08, // 不等箱盖合严直接起跳
-  lidClose: 3.15, // 箱盖自然回落合上
-  wallKick: 3.28, // 脚尖轻点东北残墙角借力（77.5 m/s 第一跃）
-  jump2Start: 3.32, // 二段蹬出 80.4 m/s 爆发跃上 8 格高墙
-  wallLand: 3.62, // 轻巧落定 z=221 断梁东端半蹲收势
+  take: 2.65 - TAKE_EARLIER, // 左手抓出附魔紫光古卷，界面格 11 同帧变空、说明框收回
+  tuck: 2.8 - TAKE_EARLIER, // 压入怀中（tuck → tuck + 0.18 收没）
+  uiOut: 2.83 - TAKE_EARLIER, // 箱子界面 0.15s 淡出收起
+  wallCut: 3.05 - TAKE_EARLIER, // 切镜 4「上墙」
+  jump1Start: 3.08 - TAKE_EARLIER, // 不等箱盖合严直接起跳
+  lidClose: 3.15 - TAKE_EARLIER, // 箱盖自然回落合上
+  wallKick: 3.28 - TAKE_EARLIER, // 脚尖轻点东北残墙角借力（77.5 m/s 第一跃）
+  jump2Start: 3.32 - TAKE_EARLIER, // 二段蹬出 80.4 m/s 爆发跃上 8 格高墙
+  wallLand: 3.62 - TAKE_EARLIER, // 轻巧落定 z=221 断梁东端半蹲收势
   endA: SEC,
 };
 
 // ---------- 李樱（男）位移轨：72 m/s 冲入 → 84.5 m/s 翻越残墙 → 零羊毛硬落斜滑急刹 → 开箱抢卷 → 78/80 m/s 二段借力跃上 8 格高墙 ----------
 const run = sprint([ENTRY_START, G4(-948.5, -51.0, 221.0), HOP_FROM], 0, 72, 0.02, 0.02);
+/** 冲到 z 223.6（路边那格幽匿块跟前）的时刻 */
+const RUN_SCRAPE_A = (() => {
+  let lo = run.t0, hi = run.t1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (run.at(mid)[1] > G4(0, 0, 223.6)[1]) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(0, hi - 0.02);
+})();
 const runS = runSample(run.at, gaitTable(run.at, run.t0, run.t1));
 // 飞越 #240 东北墙头（墙顶 y=-47），弧顶过 y=-45.8，脚底留足余量零穿墙，0.42s q=1.85 起跳峰速 84.5 m/s
 const vault = burstArcTimed(HOP_FROM, LAND_SPOT, times.hop, times.land, 4.2, 1.85);
@@ -140,22 +152,23 @@ export const liYingAt = (a: number): LiYingState => {
     return { pose: kneelSafe((w) => placePose(mixJoints(full(slidePose), full(poses.tense), w * 0.7), p, yaw), '李樱'), blade: sheathed, afterimage: k < 0.65 };
   }
   if (a < times.jump1Start) {
-    // 一把掀盖 → 扫描保护古卷 → 2.65s 左手快手抓出附魔紫光古卷 → 2.80–2.98s 压入怀中收起 → 2.98–3.08s 眼神转向东北蓄力起跳
+    // 一把掀盖 → 扫描保护古卷 → take 左手快手抓出附魔紫光古卷 → tuck 起 0.18s 压入怀中收起 → 眼神转向东北蓄力起跳
     const openK = smoothstep01(win(a, times.slideEnd, times.open + 0.14));
     const reachK = win(a, times.slideEnd, times.uiOut);
     const loot = lootLow(lootPose(STAND, faceChest, Math.min(0.62, reachK * 1.3), 1), openK);
     const base = mixPose(placePose(poses.tense, STAND, faceChest), loot, openK);
-    const tuckW = smoothstep01(win(a, times.tuck, 2.98));
-    const turnPrep = smoothstep01(win(a, 2.96, times.jump1Start));
+    const tuckEnd = times.tuck + 0.18;
+    const tuckW = smoothstep01(win(a, times.tuck, tuckEnd));
+    const turnPrep = smoothstep01(win(a, times.jump1Start - 0.12, times.jump1Start));
     const pose = tucked(base, tuckW);
     const yaw = lerp(faceChest, nearAngle(faceChest, cornerYaw), turnPrep);
     const finalPose = turnPrep > 0 ? mixPose({ ...pose, yaw }, placePose({ ...poses.dash, pitch: -24 }, STAND, yaw), turnPrep * 0.75) : pose;
     return {
       pose: { ...finalPose, headYaw: (finalPose.headYaw ?? 0) - 24 * turnPrep },
       blade: sheathed,
-      // 与 界面.ts 统一取 >= take - 1e-4，杜绝 lf=159（2.65s）因浮点边界差 1e-15 出现 1 帧双卷或空手交错
-      handL: a >= times.take - 1e-4 && a < 2.98 ? 'tome' : undefined,
-      handLScale: 1 - smoothstep01(win(a, 2.86, 2.98)),
+      // 与 界面.ts 统一取 >= take - 1e-4，杜绝抓卷那一帧因浮点边界差 1e-15 出现 1 帧双卷或空手交错
+      handL: a >= times.take - 1e-4 && a < tuckEnd ? 'tome' : undefined,
+      handLScale: 1 - smoothstep01(win(a, tuckEnd - 0.12, tuckEnd)),
     };
   }
   if (a < times.wallKick) {
@@ -295,6 +308,11 @@ const speedDashes: SpeedDashSpec[] = [
   },
 ];
 
+// 72 m/s 冲入时右半身擦上路边那格幽匿块（-950, -51, 224），撞出一个坑（撞了没碎清单 12-05）
+const breaks: BreakDef[] = [
+  { t: RUN_SCRAPE_A, kind: 'sphere', center: G4(-949.6, -50.4, 224.0), radius: 1.15, push: [0.6, -0.8, 0.3], scaleMode: 'mountain', maxDebris: 14, chips: 60, dust: 0.4, seed: 2207 },
+];
+
 export const beat: Beat = {
   key,
   liYing: liYingAt,
@@ -305,6 +323,7 @@ export const beat: Beat = {
   wool: [],
   chests: [{ chestId, open: times.lidOpen, close: times.lidClose }],
   pressedBlocks,
+  breaks,
   env,
   speedDashes,
   fx: slideFx,
