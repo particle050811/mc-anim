@@ -485,6 +485,9 @@ const estimateAssetDur = (asset?: string): number => {
   if (asset.includes('ambient.cave') || asset.includes('portal.travel') || asset.includes('warden.emerge') || asset.includes('sculk_shrieker')) return 10.5;
   if (
     asset.includes('warden.roar') ||
+    // 低吼最长的变体 angry.5 有 4.1 秒：按短音效估会漏掉场尾淡出，7-撤 段尾那声被硬截（12-05 六轮段长变了才挑到它）
+    asset.includes('warden.angry') ||
+    asset.includes('warden.agitated') ||
     asset.includes('warden.sonic') ||
     asset.includes('warden.sniff') ||
     asset.includes('warden.nearby') ||
