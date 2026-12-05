@@ -298,17 +298,17 @@ const soundTable: SoundTable = {
       "loudness": -35.2,
       "sha": "0c9fd5463340"
     },
+    "音效/block.sculk_shrieker.shriek.1": {
+      "duration": 6.484146,
+      "peakDb": -1.7,
+      "loudness": -17.9,
+      "sha": "c37d06dbd69b"
+    },
     "音效/block.sculk_shrieker.shriek.4": {
       "duration": 6.493375,
       "peakDb": -2.3,
       "loudness": -16.8,
       "sha": "38828b02caa7"
-    },
-    "音效/block.sculk_shrieker.shriek.5": {
-      "duration": 6.496146,
-      "peakDb": -2.5,
-      "loudness": -15.1,
-      "sha": "c4025e01c0cd"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -334,11 +334,11 @@ const soundTable: SoundTable = {
       "loudness": -27.7,
       "sha": "b164e7324510"
     },
-    "音效/block.stone.hit.4": {
-      "duration": 0.546893,
-      "peakDb": -5.9,
-      "loudness": -31.8,
-      "sha": "95820d0b75e8"
+    "音效/block.stone.hit.3": {
+      "duration": 0.421882,
+      "peakDb": -12,
+      "loudness": -36.4,
+      "sha": "c5d71e8d3251"
     },
     "音效/block.tuff.break.1": {
       "duration": 0.346667,
@@ -364,11 +364,11 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "1e17cd3a6cfb"
     },
-    "音效/block.wood.break.1": {
+    "音效/block.wood.break.4": {
       "duration": 0.5,
-      "peakDb": -1.9,
-      "loudness": -26.3,
-      "sha": "cb6071c83a7f"
+      "peakDb": -6,
+      "loudness": -29.3,
+      "sha": "de868b3119b0"
     },
     "音效/block.wool.place.1": {
       "duration": 0.203469,
@@ -448,12 +448,6 @@ const soundTable: SoundTable = {
       "loudness": -23.8,
       "sha": "1207a2cc64fa"
     },
-    "音效/efn.whoosh_heavy_3": {
-      "duration": 0.8,
-      "peakDb": -7.9,
-      "loudness": -26,
-      "sha": "c280a0b86fdb"
-    },
     "音效/efn.whoosh_light_1": {
       "duration": 0.8,
       "peakDb": -8.7,
@@ -471,12 +465,6 @@ const soundTable: SoundTable = {
       "peakDb": -8.6,
       "loudness": -23.5,
       "sha": "76d4d7e2b404"
-    },
-    "音效/efn.whoosh_light_4": {
-      "duration": 0.8,
-      "peakDb": -11.1,
-      "loudness": -25.5,
-      "sha": "54c16b85d6eb"
     },
     "音效/efn.yamato_in": {
       "duration": 0.424521,
