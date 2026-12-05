@@ -19,7 +19,7 @@ import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
 import { allSwordArtEvents, allSwordArts } from './剑技.ts';
 import { times as windArrowTimes, windClock } from './戏/03-风矢借道.ts';
 import { times as chaseTimes } from './戏/04-破墙追击.ts';
-import { times as vexTimes } from './戏/05-拆恼鬼.ts';
+import { chaseSounds, times as vexTimes } from './戏/05-拆恼鬼.ts';
 import { times as mortarTimes } from './戏/06-迫击炮.ts';
 import { times as emergeTimes } from './戏/08-监守者钻出.ts';
 import { times as borrowTimes } from './戏/09-借刀.ts';
@@ -788,6 +788,22 @@ const detailCues = (): Cue[] => {
 };
 
 // ---------- 第 7 条 100–120 m/s 极速火箭跳、爆墙/贯墙/爆楼厚度分层（按采样峰值控电并错峰 40–65 ms 避开主爆采样峰防削波） ----------
+// 6-拆恼鬼 甩炮：炮擦身而过一声破空（擦头顶、擦背、擦着过墙根那三下近的放重破空），炮撕 L1 那一下一舔火（羊毛炸开另有），旋子带一口风，刘心忠拿杖一指
+const dodgeCues = (): Cue[] => {
+  const story = (a: number) => storyOf('6-拆恼鬼', a);
+  return [
+    ...chaseSounds.passes.map((p): Cue => {
+      const at = story(p.t);
+      return p.near
+        ? { story: round3(at - 0.07), asset: numbered('音效/efn.whoosh_heavy', 4, at), lufs: -17, rate: 1.15, at: p.at, label: '炮擦身', tier: '重', len: 0.42, fade: 0.18 }
+        : { story: round3(at - 0.05), asset: numbered('音效/efn.whoosh_light', 4, at), lufs: -23, rate: 1.1, at: p.at, label: '炮掠过', tier: '中', len: 0.32, fade: 0.12 };
+    }),
+    { story: round3(story(chaseSounds.tear.t)), asset: '音效/entity.blaze.shoot', lufs: -21, rate: 1.25, at: chaseSounds.tear.at, label: '炮舔地', tier: '中', len: 0.45, fade: 0.2 },
+    { story: round3(story(chaseSounds.xuanzi.t) + 0.02), asset: '音效/efn.whoosh_light_3', lufs: -21, rate: 1.3, at: chaseSounds.xuanzi.at, label: '旋子带风', tier: '中', len: 0.3, fade: 0.12 },
+    { story: round3(story(chaseSounds.guide.t)), asset: variant('音效/entity.evoker.cast_spell', 2, story(chaseSounds.guide.t)), lufs: -21, at: chaseSounds.guide.at, label: '杖一指', tier: '中', len: 0.6, fade: 0.25 },
+  ];
+};
+
 const highSpeedCues = (): Cue[] => {
   const out: Cue[] = [];
   const pushRocket = (story: number, at: V3, peakBoost = -12, rate = 1.05) => {
@@ -879,7 +895,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...detailCues(), ...dodgeCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };

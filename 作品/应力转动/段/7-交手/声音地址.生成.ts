@@ -3,11 +3,11 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.amethyst_block.hit.1";
-import sound1 from "asset:音效/block.amethyst_block.hit.2";
+import sound1 from "asset:音效/block.amethyst_block.hit.7";
 import sound2 from "asset:音效/block.anvil.land";
 import sound3 from "asset:音效/block.basalt.break.1";
 import sound4 from "asset:音效/block.basalt.break.2";
-import sound5 from "asset:音效/block.chain.hit.1";
+import sound5 from "asset:音效/block.chain.hit.2";
 import sound6 from "asset:音效/block.deepslate.fall.1";
 import sound7 from "asset:音效/block.deepslate.fall.2";
 import sound8 from "asset:音效/block.deepslate.fall.3";
@@ -23,33 +23,33 @@ import sound17 from "asset:音效/block.deepslate_bricks.break.6";
 import sound18 from "asset:音效/block.deepslate_bricks.step.2";
 import sound19 from "asset:音效/block.deepslate_bricks.step.3";
 import sound20 from "asset:音效/block.deepslate_bricks.step.4";
-import sound21 from "asset:音效/block.deepslate_bricks.step.5";
-import sound22 from "asset:音效/block.gravel.break.2";
-import sound23 from "asset:音效/block.gravel.break.3";
-import sound24 from "asset:音效/block.grindstone.use.2";
-import sound25 from "asset:音效/block.grindstone.use.3";
-import sound26 from "asset:音效/block.pointed_dripstone.land.3";
-import sound27 from "asset:音效/block.pointed_dripstone.land.5";
-import sound28 from "asset:音效/block.portal.trigger";
-import sound29 from "asset:音效/block.stone.break.1";
-import sound30 from "asset:音效/block.stone.break.2";
-import sound31 from "asset:音效/block.tuff.break.1";
-import sound32 from "asset:音效/block.wool.break.1";
-import sound33 from "asset:音效/block.wool.break.2";
-import sound34 from "asset:音效/block.wool.break.3";
-import sound35 from "asset:音效/cataclysm.heavy_smash";
-import sound36 from "asset:音效/cataclysm.ignis_impact.1";
-import sound37 from "asset:音效/cataclysm.ignis_impact.2";
-import sound38 from "asset:音效/cataclysm.monstrosityland";
-import sound39 from "asset:音效/cataclysm.remnant_stomp";
-import sound40 from "asset:音效/cataclysm.remnant_tail_slam_3";
-import sound41 from "asset:音效/cataclysm.sword_stomp";
-import sound42 from "asset:音效/efn.parry.3";
-import sound43 from "asset:音效/efn.whoosh_heavy_1";
-import sound44 from "asset:音效/efn.whoosh_light_2";
-import sound45 from "asset:音效/efn.whoosh_light_4";
+import sound21 from "asset:音效/block.gravel.break.2";
+import sound22 from "asset:音效/block.gravel.break.3";
+import sound23 from "asset:音效/block.grindstone.use.2";
+import sound24 from "asset:音效/block.grindstone.use.3";
+import sound25 from "asset:音效/block.pointed_dripstone.land.3";
+import sound26 from "asset:音效/block.pointed_dripstone.land.5";
+import sound27 from "asset:音效/block.portal.trigger";
+import sound28 from "asset:音效/block.stone.break.1";
+import sound29 from "asset:音效/block.stone.break.2";
+import sound30 from "asset:音效/block.tuff.break.1";
+import sound31 from "asset:音效/block.wool.break.2";
+import sound32 from "asset:音效/block.wool.break.3";
+import sound33 from "asset:音效/block.wool.break.4";
+import sound34 from "asset:音效/cataclysm.heavy_smash";
+import sound35 from "asset:音效/cataclysm.ignis_impact.1";
+import sound36 from "asset:音效/cataclysm.ignis_impact.2";
+import sound37 from "asset:音效/cataclysm.monstrosityland";
+import sound38 from "asset:音效/cataclysm.remnant_stomp";
+import sound39 from "asset:音效/cataclysm.remnant_tail_slam_3";
+import sound40 from "asset:音效/cataclysm.sword_stomp";
+import sound41 from "asset:音效/efn.parry.3";
+import sound42 from "asset:音效/efn.whoosh_heavy_1";
+import sound43 from "asset:音效/efn.whoosh_heavy_4";
+import sound44 from "asset:音效/efn.whoosh_light_1";
+import sound45 from "asset:音效/efn.whoosh_light_2";
 import sound46 from "asset:音效/efn.yamato_in";
-import sound47 from "asset:音效/entity.creeper.hurt.4";
+import sound47 from "asset:音效/entity.creeper.hurt.1";
 import sound48 from "asset:音效/entity.firework_rocket.large_blast";
 import sound49 from "asset:音效/entity.generic.big_fall";
 import sound50 from "asset:音效/entity.generic.explode.1";
@@ -64,19 +64,19 @@ import sound58 from "asset:音效/entity.player.attack.sweep.2";
 import sound59 from "asset:音效/entity.player.attack.sweep.3";
 import sound60 from "asset:音效/entity.player.attack.sweep.4";
 import sound61 from "asset:音效/entity.player.attack.sweep.5";
-import sound62 from "asset:音效/entity.warden.attack_impact.2";
+import sound62 from "asset:音效/entity.warden.attack_impact.1";
 import sound63 from "asset:音效/entity.warden.heartbeat.1";
 import sound64 from "asset:音效/entity.warden.heartbeat.2";
 import sound65 from "asset:音效/entity.warden.heartbeat.3";
 import sound66 from "asset:音效/entity.warden.heartbeat.4";
-import sound67 from "asset:音效/entity.warden.hurt.2";
+import sound67 from "asset:音效/entity.warden.hurt.4";
 import sound68 from "asset:音效/entity.warden.sonic_charge.1";
-import sound69 from "asset:音效/entity.warden.step.1";
+import sound69 from "asset:音效/entity.warden.step.2";
 import sound70 from "asset:音效/entity.warden.step.3";
 import sound71 from "asset:音效/entity.warden.step.4";
-import sound72 from "asset:音效/entity.warden.tendril_clicks.3";
-import sound73 from "asset:音效/entity.warden.tendril_clicks.4";
-import sound74 from "asset:音效/entity.warden.tendril_clicks.5";
+import sound72 from "asset:音效/entity.warden.tendril_clicks.1";
+import sound73 from "asset:音效/entity.warden.tendril_clicks.2";
+import sound74 from "asset:音效/entity.warden.tendril_clicks.6";
 import sound75 from "asset:音效/entity.zombie.attack_iron_door.3";
 import sound76 from "asset:音效/epicfight.entity.hit.blade.1";
 import sound77 from "asset:音效/epicfight.entity.hit.blade.2";
@@ -88,17 +88,16 @@ import sound82 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_i
 import sound83 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
 import sound84 from "asset:音效/irons_spellbooks.entity.dead_king.attack_slam";
 import sound85 from "asset:音效/item.elytra.flying";
-import sound86 from "asset:音效/item.trident.throw.1";
-import sound87 from "asset:音效/item.trident.throw.2";
+import sound86 from "asset:音效/item.trident.throw.2";
 
 const soundUrl: SoundUrl = {
   urls: {
     "音效/block.amethyst_block.hit.1": sound0,
-    "音效/block.amethyst_block.hit.2": sound1,
+    "音效/block.amethyst_block.hit.7": sound1,
     "音效/block.anvil.land": sound2,
     "音效/block.basalt.break.1": sound3,
     "音效/block.basalt.break.2": sound4,
-    "音效/block.chain.hit.1": sound5,
+    "音效/block.chain.hit.2": sound5,
     "音效/block.deepslate.fall.1": sound6,
     "音效/block.deepslate.fall.2": sound7,
     "音效/block.deepslate.fall.3": sound8,
@@ -114,33 +113,33 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.step.2": sound18,
     "音效/block.deepslate_bricks.step.3": sound19,
     "音效/block.deepslate_bricks.step.4": sound20,
-    "音效/block.deepslate_bricks.step.5": sound21,
-    "音效/block.gravel.break.2": sound22,
-    "音效/block.gravel.break.3": sound23,
-    "音效/block.grindstone.use.2": sound24,
-    "音效/block.grindstone.use.3": sound25,
-    "音效/block.pointed_dripstone.land.3": sound26,
-    "音效/block.pointed_dripstone.land.5": sound27,
-    "音效/block.portal.trigger": sound28,
-    "音效/block.stone.break.1": sound29,
-    "音效/block.stone.break.2": sound30,
-    "音效/block.tuff.break.1": sound31,
-    "音效/block.wool.break.1": sound32,
-    "音效/block.wool.break.2": sound33,
-    "音效/block.wool.break.3": sound34,
-    "音效/cataclysm.heavy_smash": sound35,
-    "音效/cataclysm.ignis_impact.1": sound36,
-    "音效/cataclysm.ignis_impact.2": sound37,
-    "音效/cataclysm.monstrosityland": sound38,
-    "音效/cataclysm.remnant_stomp": sound39,
-    "音效/cataclysm.remnant_tail_slam_3": sound40,
-    "音效/cataclysm.sword_stomp": sound41,
-    "音效/efn.parry.3": sound42,
-    "音效/efn.whoosh_heavy_1": sound43,
-    "音效/efn.whoosh_light_2": sound44,
-    "音效/efn.whoosh_light_4": sound45,
+    "音效/block.gravel.break.2": sound21,
+    "音效/block.gravel.break.3": sound22,
+    "音效/block.grindstone.use.2": sound23,
+    "音效/block.grindstone.use.3": sound24,
+    "音效/block.pointed_dripstone.land.3": sound25,
+    "音效/block.pointed_dripstone.land.5": sound26,
+    "音效/block.portal.trigger": sound27,
+    "音效/block.stone.break.1": sound28,
+    "音效/block.stone.break.2": sound29,
+    "音效/block.tuff.break.1": sound30,
+    "音效/block.wool.break.2": sound31,
+    "音效/block.wool.break.3": sound32,
+    "音效/block.wool.break.4": sound33,
+    "音效/cataclysm.heavy_smash": sound34,
+    "音效/cataclysm.ignis_impact.1": sound35,
+    "音效/cataclysm.ignis_impact.2": sound36,
+    "音效/cataclysm.monstrosityland": sound37,
+    "音效/cataclysm.remnant_stomp": sound38,
+    "音效/cataclysm.remnant_tail_slam_3": sound39,
+    "音效/cataclysm.sword_stomp": sound40,
+    "音效/efn.parry.3": sound41,
+    "音效/efn.whoosh_heavy_1": sound42,
+    "音效/efn.whoosh_heavy_4": sound43,
+    "音效/efn.whoosh_light_1": sound44,
+    "音效/efn.whoosh_light_2": sound45,
     "音效/efn.yamato_in": sound46,
-    "音效/entity.creeper.hurt.4": sound47,
+    "音效/entity.creeper.hurt.1": sound47,
     "音效/entity.firework_rocket.large_blast": sound48,
     "音效/entity.generic.big_fall": sound49,
     "音效/entity.generic.explode.1": sound50,
@@ -155,19 +154,19 @@ const soundUrl: SoundUrl = {
     "音效/entity.player.attack.sweep.3": sound59,
     "音效/entity.player.attack.sweep.4": sound60,
     "音效/entity.player.attack.sweep.5": sound61,
-    "音效/entity.warden.attack_impact.2": sound62,
+    "音效/entity.warden.attack_impact.1": sound62,
     "音效/entity.warden.heartbeat.1": sound63,
     "音效/entity.warden.heartbeat.2": sound64,
     "音效/entity.warden.heartbeat.3": sound65,
     "音效/entity.warden.heartbeat.4": sound66,
-    "音效/entity.warden.hurt.2": sound67,
+    "音效/entity.warden.hurt.4": sound67,
     "音效/entity.warden.sonic_charge.1": sound68,
-    "音效/entity.warden.step.1": sound69,
+    "音效/entity.warden.step.2": sound69,
     "音效/entity.warden.step.3": sound70,
     "音效/entity.warden.step.4": sound71,
-    "音效/entity.warden.tendril_clicks.3": sound72,
-    "音效/entity.warden.tendril_clicks.4": sound73,
-    "音效/entity.warden.tendril_clicks.5": sound74,
+    "音效/entity.warden.tendril_clicks.1": sound72,
+    "音效/entity.warden.tendril_clicks.2": sound73,
+    "音效/entity.warden.tendril_clicks.6": sound74,
     "音效/entity.zombie.attack_iron_door.3": sound75,
     "音效/epicfight.entity.hit.blade.1": sound76,
     "音效/epicfight.entity.hit.blade.2": sound77,
@@ -179,8 +178,7 @@ const soundUrl: SoundUrl = {
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound83,
     "音效/irons_spellbooks.entity.dead_king.attack_slam": sound84,
     "音效/item.elytra.flying": sound85,
-    "音效/item.trident.throw.1": sound86,
-    "音效/item.trident.throw.2": sound87,
+    "音效/item.trident.throw.2": sound86,
   },
   表: soundTable,
 };
