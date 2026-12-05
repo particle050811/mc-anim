@@ -527,7 +527,7 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 // 6-古城无声 那一声从切进来那一刻起；7-传送脱身 那一声放在镜 6「远望烟海」起、0.9 秒淡净
 const AMBIENT_SPECS: readonly { story: number; asset?: string; len?: number; fade?: number }[] = [
   { story: storyAt('6-古城无声', 0), asset: '音效/ambient.cave.2' },
-  { story: storyAt('6-追兵落城', 6.1) },
+  { story: storyAt('6-追兵落城', 4.85) },
   { story: storyAt('6-迫击炮', 7.2) },
   { story: storyOf('7-传送脱身', warpTimes.farSmoke), len: 0.9, fade: 0.45 },
 ];
@@ -602,17 +602,18 @@ const slideCues = (): Cue[] =>
 
 // 6-古城无声 他贴着西边兵营那道大瀑布（游戏 x −1087～−1080、z 216～219，27 格高）跑过去，远处还有两道岩浆瀑：画面上看得见，原来一声没有（三轮听音两遍都说）。
 //   原版下落的水不出声，只有底下铺开的流水（非水源、非下落）偶尔一声 water.ambient；上面是空气的岩浆偶尔冒 lava.pop、lava.ambient，都只在 16 格里听得见。
-//   镜头离瀑布底那滩流水最近 8 格（段内 3.0 秒，(−1084, −50, 216)），离岩浆面 11～18 格（段内 0～1.5 秒，(−1008, −55, 218)）：各照原版疏密放两三声。
+//   镜头离瀑布底那滩流水最近 8 格（段内 2.55 秒，(−1084, −50, 216)），离岩浆面 11～18 格（段内 0～1.05 秒，(−1008, −55, 218)）：各照原版疏密放两三声。
+//   瀑布流水原来 −24 LUFS，听音两遍都听成贴耳的涉水声：压 9 dB，听得出是远处的水（用户 12-05 看片口径）
 //   坐标是拿打斗区方块格量出来的（声音.ts 不引方块格资产：anim cues 打包声音时解析不了）
 const WATERFALL_POOL: BlockPos = [-1084, -50, 216];
 const LAVA_POOL: BlockPos = [-1008, -55, 218];
 const fluidCues = (): Cue[] => {
   const at = (sec: number) => round3(storyAt('6-古城无声', sec));
   return [
-    { story: at(2.4), asset: '音效/block.water.ambient', lufs: -24, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.6, fade: 0.6 },
-    { story: at(0.45), asset: '音效/block.lava.pop', peak: -24, rate: 0.9, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
-    { story: at(1.35), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
-    { story: at(0.9), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 1.5, fade: 0.6 },
+    { story: at(1.95), asset: '音效/block.water.ambient', lufs: -33, at: cellMid(WATERFALL_POOL), label: '瀑布流水', tier: '中', len: 1.6, fade: 0.6 },
+    { story: at(0.05), asset: '音效/block.lava.pop', peak: -24, rate: 0.9, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(0.9), asset: '音效/block.lava.pop', peak: -25, rate: 1.1, at: cellMid(LAVA_POOL), label: '岩浆冒泡', tier: '中' },
+    { story: at(0.45), asset: '音效/block.lava.ambient', lufs: -29, at: cellMid(LAVA_POOL), label: '岩浆', tier: '中', len: 1.5, fade: 0.6 },
   ];
 };
 
@@ -962,6 +963,13 @@ const trimSfxAt = (x: Sfx, cutAt: number, fadeSec: number, cutReason: string): S
   return [{ ...x, end: { sec: cutAt }, fadeOutSec: fade, cutReason }];
 };
 
+/** 场尾还没放完的脚步声收 5 帧：段长一变，按故事秒挑的变体跟着换，换到长一点的那条就拖过场缝被截（12-05 六轮 6-第四声 段尾那一步）；脚步没有要带进下一场的余音 */
+const fadeStepsAtSceneEnd = (scene: SceneKey, list: Sfx[]): Sfx[] => {
+  if (scene === lastScene) return list;
+  const dur = round3(sceneSpans[scene].end - sceneSpans[scene].start);
+  return list.flatMap((x) => (x.name?.startsWith('脚步') || x.name?.startsWith('重踩') ? trimSfxAt(x, dur, SEAM_FADE, '脚步声收在场尾：下一场换了地方，脚步没有余音要带过去') : [x]));
+};
+
 /** 场 2（7-监守者之怒）三处百米空间跳切：
  *  1) 7-趁乱取卷 尾 → 7-交手 镜 1：#240 西侧跃墙声在段缝收 5 帧淡出，不串入 85m 外北墙东段；
  *  2) 7-传送脱身 段尾（远望烟海）：西巷音爆长尾在段缝前淡净，不压 7-撤 开头的嗅；
@@ -1056,5 +1064,5 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const silenced = click !== undefined && c.story < click - SILENCE_BEFORE && click < sceneSpans[scene].start;
     if (carry !== undefined && !silenced) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
   });
-  return endCut(scene, applyCutMargins(scene, applySilence(scene, dropEchoes(out))));
+  return endCut(scene, fadeStepsAtSceneEnd(scene, applyCutMargins(scene, applySilence(scene, dropEchoes(out)))));
 };

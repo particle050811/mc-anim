@@ -14,7 +14,8 @@ const slots = (fill: Record<number, Stack>): (Stack | null)[] => Array.from({ le
 const tomeTip = (enchant: string): TooltipLine[] => [{ text: '古卷', color: chatColors.yellow }, { text: enchant, color: chatColors.gray }];
 
 /** take：拿走古卷的那一刻（故事秒，不给 = 窗口收起前一直在格子里）：格子空掉、说明框 0.2 秒收回去 */
-type ChestUiDef = { block: BlockPos; tomeSlot: number; items: (Stack | null)[]; callout: TooltipLine[]; anchorX: number; uiIn: number; hover: number; uiOut: number; take?: number };
+/** calloutSec：说明框（引线、字）展开用几秒，默认 0.8；6-古城无声 提示只开 0.7 秒（用户 12-05 压站桩），给 0.35 */
+type ChestUiDef = { block: BlockPos; tomeSlot: number; items: (Stack | null)[]; callout: TooltipLine[]; anchorX: number; uiIn: number; hover: number; uiOut: number; take?: number; calloutSec?: number };
 const defs: ChestUiDef[] = [
   {
     block: spots.barracks.chest,
@@ -25,6 +26,7 @@ const defs: ChestUiDef[] = [
     uiIn: storyAt('6-古城无声', t01.uiIn),
     hover: storyAt('6-古城无声', t01.hoverTome),
     uiOut: storyAt('6-古城无声', t01.uiOut),
+    calloutSec: 0.35,
   },
   {
     block: spots.tomeChest.chest,
@@ -47,7 +49,7 @@ export const chestUiAt = (t: number) => {
   const visibility = Math.min(smoothstep01(win(t, d.uiIn, d.uiIn + 0.15)), 1 - smoothstep01(win(t, d.uiOut, d.uiOut + 0.15)));
   const taken = d.take !== undefined && t >= d.take - 1e-4; // 与 11-趁乱取卷 handL 统一取 >= take - 1e-4，消除 lf=159 浮点边界双卷交错
   const retract = d.take === undefined ? 0 : win(t, d.take, d.take + 0.2);
-  const calloutProgress = win(t, d.hover + 0.1, d.hover + 0.9) * (1 - retract);
+  const calloutProgress = win(t, d.hover + 0.1, d.hover + 0.1 + (d.calloutSec ?? 0.8)) * (1 - retract);
   return { ...d, items: taken ? d.items.map((x, i) => (i === d.tomeSlot ? null : x)) : d.items, visibility, hovered: t >= d.hover ? d.tomeSlot : undefined, calloutProgress };
 };
 

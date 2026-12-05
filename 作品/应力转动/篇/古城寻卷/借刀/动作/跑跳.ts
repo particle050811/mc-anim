@@ -132,18 +132,22 @@ export const airPoses = {
   fall: { pitch: -8, headPitch: -6, legR: 36, kneeR: 34, legL: 22, kneeL: 26, armR: 118, armRRoll: -48, elbowR: 26, armL: 124, armLRoll: -52, elbowL: 24, ground: 0 },
 } satisfies Record<string, Pose>;
 
-/** 起跳：左脚落下一撑（plant 4 帧）、一压、蹬直（push 4 帧），右膝往上顶、两臂往上甩。launch 起人离地（ground 0），之后接腾空的形 */
-export const jumpTakeoff = (t0: number, o: { plant?: number; push?: number } = {}) => {
+/**
+ * 起跳：左脚落下一撑（plant 4 帧）、一压、蹬直（push 4 帧），右膝往上顶、两臂往上甩。launch 起人离地（ground 0），之后接腾空的形。
+ * armSwing 两臂从身后往前上甩的幅度（1 = 甩到 165°/155° 举过头顶，默认；0.4 上下只甩到身前斜下）：往下跳、平着跃过去的别举过头顶（用户 12-05 第 8 条嫌诡异）
+ */
+export const jumpTakeoff = (t0: number, o: { plant?: number; push?: number; armSwing?: number } = {}) => {
   const plant = o.plant ?? f(4);
   const push = o.push ?? f(4);
   const launch = t0 + plant + push;
+  const swing = clamp(o.armSwing ?? 1, 0, 1);
   return {
     ...move({
       name: '起跳', t0,
       keys: [
         { t: t0, pose: { pitch: -8, ...legW(-8, 'L', 28, 22), ...legW(-8, 'R', -20, 80), armR: -55, armL: -60, elbowR: 40, elbowL: 40, armRRoll: -8, armLRoll: -8, ground: 1 }, ease: 'out' },
         { t: t0 + plant, pose: { pitch: -12, ...legW(-12, 'L', 18, 48), ...legW(-12, 'R', 10, 110), armR: -70, armL: -72 }, ease: 'inOut' },
-        { t: launch, pose: { pitch: -14, ...legW(-14, 'L', -18, 6), ...legW(-14, 'R', 85, 105), armR: 165, armL: 155, elbowR: 35, elbowL: 35, armRRoll: -10, armLRoll: -10, headPitch: 22, ground: 0 }, ease: 'snap' },
+        { t: launch, pose: { pitch: -14, ...legW(-14, 'L', -18, 6), ...legW(-14, 'R', 85, 105), armR: -70 + 235 * swing, armL: -72 + 227 * swing, elbowR: 35, elbowL: 35, armRRoll: -10, armLRoll: -10, headPitch: 22, ground: 0 }, ease: 'snap' },
       ],
       hits: [launch], cancel: launch, end: launch + f(4), air: [launch, Infinity],
     }),
