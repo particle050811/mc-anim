@@ -1,32 +1,36 @@
-// 6-拆恼鬼（承 1，9 秒）：黄叛从北墙顶飞扑下来（交接.ts handoffB1，起组拍起跳），李樱提前一侧身，他一脚踢进地里；拧身抡弓扫过来，李樱矮身绕到他背后，
+// 6-拆恼鬼（承 1，9.45 秒）：黄叛从北墙顶飞扑下来（交接.ts handoffB1，起组拍起跳），李樱提前一侧身，他一脚踢进地里；拧身抡弓扫过来，李樱矮身绕到他背后，
 //   连鞘一记横抽，把他抽飞三十多米：贴地仰面铲出一道沟，撞进西边那道矮墙，头顶的横梁塌下来把他埋了。墙头上刘心忠召出五只恼鬼扑他，他跃起一圈旋斩断三只、
-//   踩第四只的背再蹿起、上撩劈开第五只、反手不回头斩掉回扑的第四只；刘心忠趁他在半空甩出三发追踪炮，散开再拐回来；他落地就往西疾跑（每一步脚下一块羊毛），
-//   踩北墙面四步上墙、后空翻，两发拐不过来扎进墙；第三发兜回来，他半空劈开，两半往东炸在场子北边那只尖啸体旁的感测体边上：第三声（第二声的 10 秒冷却早过了）。
+//   踩第四只的背再蹿起、上撩劈开第五只、反手不回头斩掉回扑的第四只；刘心忠趁他在半空甩出三发追踪炮，散开再拐回来。他矮身落地，一发擦着头顶过去；
+//   往西疾跑（每一步脚下一块羊毛），一发扎进他刚离开的那块羊毛、撕碎了拉起来咬在身后，另两发在他背后交叉着追；咬到背上那一下他一个旋子让开，
+//   炮从背上擦过去、冲过头掉头；刘心忠杖一指，三发一齐拐回来。他踩北墙面四步上墙、后空翻，一发擦着脚后跟过去，两发扎进墙；
+//   第三发兜回来，他半空劈开，两半往东炸在场子北边那只尖啸体旁的感测体边上：第三声（第二声的 10 秒冷却早过了）。
 // 剧本.md 写的第三声尖啸体是东边 [−855, −51, 227]，这里改成北边 [−869, −51, 218]（墙跑放在北墙西段，第三发在北墙脚炸开，离北边那只最近；6-迫击炮 开场黄叛从西墙坑里冲出来就在跟前）。
 // 场子地面脚底 −51（羊毛上 −50），北墙南面：矮墙 z 213（两格高）、上面空一层廊、y −46 的顶板伸到 z 214、顶上走道脚底 −45；西边 x −909 一道两格高的矮墙、−46 一道横梁。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import { softMin } from '@engine/core/机位.ts';
 import { easeOutCubic, lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
-import { add3, arcMoveTimed, bump, dist3, lerpV, lineMove, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawTrack, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
+import { add3, arcMoveTimed, bump, dist3, lerpV, lineMove, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawTrack, type Joints, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, placePose, sheathed, slashDown, slashHorizontal, slashRising, type BladeAim } from '../动作/姿势库.ts';
-import { dollyShot, orbitShot, smoothShot } from '../动作/镜头.ts';
+import { dollyShot, glideShot, orbitShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
 import * as b4 from './04-破墙追击.ts';
-import { boundChain, boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, timedSpline, vibStart, woolAtOf, woolSpans, type VibSource } from './承-走位.ts';
+import { boundPhase, groundBlend, onWool, scriptedHomingPath, segmentVibrations, timedSpline, vibStart, woolAtOf, woolSpans, type Bound, type VibSource } from './承-走位.ts';
 import { craterCells } from './起-振动.ts';
 import { cellMid } from '../地点.ts';
 import { boundJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, seamIn, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
-import { cutShell } from '@库/特效/追踪弹道.ts';
+import { cutShell, homingStateAt } from '@库/特效/追踪弹道.ts';
+import { hexRgb, type GlowItem } from '@库/特效/命中火花状态.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
 import { arcFromPoints, type SlashArc } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { KnockbackPath, KnockEvent } from '@库/特效/受击位移.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime } from './类型.ts';
-import { liuStaffMuzzle } from './杖头.ts';
-import type { Beat, BlockPos, BoostRingDef, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, PressedBlockDef, ShotDef, VexState } from './类型.ts';
+import { liuStaffHead, liuStaffMuzzle } from './杖头.ts';
+import type { Beat, BlockPos, BoostRingDef, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, PressedBlockDef, ScreenFx, ShotDef, VexState } from './类型.ts';
 
 // 对齐 借刀/画面.tsx 的 MOUNTAIN_DEBRIS_SCREEN_CAP（戏文件为纯模块不反向 import 画面.tsx），防爆墙级 1.4 格大碎块贴镜头爆闪
 const BLAST_DEBRIS_CAP = 0.22;
@@ -66,10 +70,9 @@ const powerDragSeg = (p0: V3, p1: V3, t0: number, t1: number, v0: number, v1: nu
 };
 
 const key = '6-拆恼鬼';
-// 咬上去那一截快放：动作秒 5.0～5.8 的跑在画面上 0.5 秒放完（1.6 倍），人、炮、机位、事件一起快，段长从 9 秒省到 8.7 秒
-//   用户 12-05 定：「这一秒纯跑步而没有其他交互，感觉有点乏味。稍微加快一下节奏」
-const RUSH: HitStop = { t: 5.0, hold: 0.5, rate: 1.6 };
-const SEC = 8.7;
+// 甩炮那一截（动作秒 4.42～6.22）全程正常速度：三发炮真追、真咬到、他真躲，镜头 0.25～0.45 秒一切（用户 12-05 不要「简单粗暴时间缩放」，要编排分镜）。
+//   这一截给 1.8 秒，第三声到段尾、交给 6-迫击炮 的站位照旧
+const SEC = 9.45;
 const fr = (n: number) => n / 60;
 const s0 = storyAt(key, 0);
 const g = (x: number, y: number, z: number) => G4(x, y, z);
@@ -100,8 +103,8 @@ const BACKHAND = 4.3;
 const THROW = 3.95;
 const LAND1 = 4.8;
 const SPRINT0 = 4.86;
-const LAUNCH = 6.16; // 后空翻离墙
-const LAND2 = 7.1;
+const LAUNCH = 6.61; // 后空翻离墙
+const LAND2 = 7.55;
 
 // ---------- 李樱的路线 ----------
 const D1cell: BlockPos = [-876, -51, 219]; // 侧身闪到的那块：往西让开两格（跳过感测体 [-875, -51, 219]），抡过来的弓梢擦着他的头，得矮身；闪那一镜（东南）里两人左右分开
@@ -109,9 +112,10 @@ const D2cell: BlockPos = [-872, -51, 219]; // 绕到黄叛背后那块：离他�
 const B1cell: BlockPos = [-866, -51, 217];
 const B2cell: BlockPos = [-861, -51, 216];
 const B3cell: BlockPos = [-859, -51, 218]; // 第一只从东北扑来，往东南一跳让开；从这块起跳迎上去
-const L1cell: BlockPos = [-863, -51, 218];
+const L1cell: BlockPos = [-863, -51, 218]; // 落地这块：他一走，炮扎进来把它撕了
+// 疾跑踩的四块（6-迫击炮 黄叛冲回来撞碎 [-877, 216]、[-867, 216] 两块，格子不能挪）和墙根那块（北墙面从这里踩上去）
 const sprintCells: BlockPos[] = [[-867, -51, 216], [-872, -51, 217], [-877, -51, 216], [-882, -51, 217], [-886, -51, 215]];
-const L2cell: BlockPos = [-884, -51, 221]; // 后空翻落得离墙远些：两团火球的烟在墙根 2 格里，劈第三发要在烟外头
+const L2cell: BlockPos = [-884, -51, 221]; // 旋子落在这块，后空翻又落回来：两团火球的烟在墙根 2 格里，劈第三发要在烟外头
 const L3cell: BlockPos = [-890, -51, 219]; // 段尾往西一跳迎上去（黄叛要从西墙坑里出来了）
 const D1 = onWool(D1cell), D2 = onWool(D2cell), B1 = onWool(B1cell), B2 = onWool(B2cell), B3 = onWool(B3cell), L1 = onWool(L1cell), L2 = onWool(L2cell), L3 = onWool(L3cell);
 const P_STAMP = g(-860.8, -45.4, 217.0); // 再往西 0.2 格，脚底那只恼鬼就进了第四声感测体 [-868, -51, 218] 的 8 格（按方块格算）
@@ -133,26 +137,46 @@ const hop2 = burstArc(B1, B2, 1.69, 1.89, 0.5, 2.7);
 const hop3 = arcMoveTimed(B2, B3, LUNGE + 0.02, LUNGE + 0.2, 0.35);
 const air1 = arcMoveTimed(B3, P_STAMP, LEAP, STAMP, 0.7);
 const air2 = arcMoveTimed(P_STAMP, L1, STAMP, LAND1, 2.1);
-const sprint = boundChain(L1, sprintCells, SPRINT0, 0.15, 0.04, 0.45);
-// 羊毛高速连跳升级 80～90 m/s 瞬时闪冲峰速（保持每跳起落时刻与垫羊毛帧原封不动）
-const sprintSegs: MoveSeg[] = sprint.bounds.map((b) => burstArc(b.from, b.to, b.t0, b.t1, 0.45, 2.6));
+// 甩炮：L1 起跑往西四跳（每跳 80～90 m/s 瞬时闪冲峰速），第四跳一落地扭头看见那发扑上来，一个旋子往西南让开、落在 L2，再一跳到墙根上墙
+const XUANZI = { t0: 5.65, t1: 5.87 };
+const TO_WALL = { t0: 5.93, t1: 6.22 };
+// 甩炮中间三镜（切点见 shots）：「炮追」从他正后头、「正面」从他正前头、「擦身」贴着他的旋子拍，沿视线拖的破风锥、缎带糊在他身上，三镜里都关；
+//   残影「炮追」里一串叠在他背上，「擦身」里那发正从他前一刻的残影里穿过去、像打穿了他，这两镜关（开关都落在切点上）
+const TAIL_CAM = { t0: 5.06, t1: 5.4 }, FRONT_CAM = { t0: TAIL_CAM.t1, t1: XUANZI.t0 }, GRAZE_CAM = { t0: XUANZI.t0, t1: 5.94 };
+const inShot = (a: number, s: { t0: number; t1: number }) => a >= s.t0 && a < s.t1;
+const runPlan: { cell: BlockPos; t0: number; t1: number; apex: number; power?: number }[] = [
+  { cell: sprintCells[0], t0: SPRINT0, t1: 5.04, apex: 0.45 },
+  { cell: sprintCells[1], t0: 5.08, t1: 5.23, apex: 0.35 },
+  { cell: sprintCells[2], t0: 5.27, t1: 5.42, apex: 0.4 },
+  { cell: sprintCells[3], t0: 5.46, t1: 5.61, apex: 0.35 },
+  // 旋子贴着地皮转（弧高 0.3）：身子放平在离地一格上下，扑过来那发从背上过
+  { cell: L2cell, ...XUANZI, apex: 0.3, power: 2.0 },
+  { cell: sprintCells[4], ...TO_WALL, apex: 0.8, power: 2.2 },
+];
+const runBounds: Bound[] = [];
+for (const r of runPlan) {
+  const from = runBounds.length ? runBounds[runBounds.length - 1].to : L1, to = onWool(r.cell);
+  runBounds.push({ t0: r.t0, t1: r.t1, from, to, cell: r.cell, seg: burstArc(from, to, r.t0, r.t1, r.apex, r.power ?? 2.6) });
+}
+const XZ = 4; // runBounds 里旋子那一跳
+const runEnd = TO_WALL.t1;
 // 踩北墙面四步：羊毛 → 矮墙脸（z 214）→ 顶板前脸（z 215）→ 顶板上沿（脚底 −45），蹲住了往后翻
 const wallRun = timedSpline([
-  { t: sprint.end, p: sprint.endAt },
-  { t: 5.81, p: g(-885.6, -50.0, 215.4) },
-  { t: 5.88, p: g(-885.8, -49.3, 214.65) },
-  { t: 5.97, p: g(-886.0, -47.8, 215.15) },
-  { t: 6.05, p: g(-886.2, -46.5, 215.55) },
-  { t: 6.12, p: g(-886.4, -45.0, 214.85) },
+  { t: runEnd, p: runBounds[runBounds.length - 1].to },
+  { t: 6.26, p: g(-885.6, -50.0, 215.4) },
+  { t: 6.33, p: g(-885.8, -49.3, 214.65) },
+  { t: 6.42, p: g(-886.0, -47.8, 215.15) },
+  { t: 6.5, p: g(-886.2, -46.5, 215.55) },
+  { t: 6.57, p: g(-886.4, -45.0, 214.85) },
   { t: LAUNCH, p: g(-886.5, -45.0, 214.8) },
 ]);
 const flip = arcMoveTimed(g(-886.5, -45.0, 214.8), L2, LAUNCH, LAND2, 2.4);
-const HOP4 = 8.0;
-const SEC_A = SEC - 37 / 60 + (RUSH.rate! - 1) * RUSH.hold; // 段尾的动作秒（停顿一共 37 帧、咬上去快放多走 0.3 秒，见 stops）
+const HOP4 = 8.45;
+const SEC_A = SEC - 37 / 60; // 段尾的动作秒（停顿一共 37 帧，见 stops）
 const hop4 = burstArc(L2, L3, HOP4, SEC_A, 0.6, 2.7);
 const liSegs: MoveSeg[] = [
-  dodge, around, hop1, hop2, hop3, air1, air2, ...sprintSegs,
-  { t0: sprint.end, t1: LAUNCH, at: wallRun.at },
+  dodge, around, hop1, hop2, hop3, air1, air2, ...runBounds.map((b) => b.seg),
+  { t0: runEnd, t1: LAUNCH, at: wallRun.at },
   flip,
   hop4,
 ];
@@ -160,7 +184,7 @@ const liMove = moveTrack(liSegs);
 const liPos = (a: number): V3 => (a < dodge.t0 ? L0 : liMove.at(a));
 const liChest = (a: number) => up(liPos(a), 1.2);
 const airborne = (a: number) =>
-  [dodge, around, hop1, hop2, hop3].some((s) => a > s.t0 && a < s.t1) || (a > LEAP && a < LAND1) || boundPhase(sprint.bounds, a).i >= 0 || (a > sprint.end && a < LAND2) || a > HOP4;
+  [dodge, around, hop1, hop2, hop3].some((s) => a > s.t0 && a < s.t1) || (a > LEAP && a < LAND1) || boundPhase(runBounds, a).i >= 0 || (a > runEnd && a < LAND2) || a > HOP4;
 
 // ---------- 黄叛的路线（起组拍起跳，这里从半空接） ----------
 const dive = arcMoveTimed(T_TAKEOFF, I, tTakeoff, tImpact, 0.6);
@@ -200,22 +224,22 @@ const LIU2 = g(-857.8, -45.0, 214.5); // 墙顶前沿（z 214 一排都能站）
 // 跟着往西跑到 x −862.4 停：脚过了 x −864 就进了第四声那只感测体 [-868,-51,218] 8 格（第三声还没叫，踩那儿就先叫出来了）
 const LIU3 = g(-862.4, -45.0, 214.5);
 const LIU_A = g(-854.6, -45.0, 214.5);
-// 感测体亮了（7.62）才往西冲到墙头尽头那格墙沿上：踩进 8 格的那一步，振动到尖啸体已在第三声（7.97）之后，尖啸体正叫着不收
+// 感测体亮了（8.07）才往西冲到墙头尽头那格墙沿上：踩进 8 格的那一步，振动到尖啸体已在第三声（8.42）之后，尖啸体正叫着不收
 const LIU4 = g(-864.75, -45.0, 214.5);
 // 从墙沿蹬出去，半空里往自己脚下砸一发崩进场子。炸点离那格墙沿 (−865, −46, 214) 2.6 格：爆炸自带的坑半径 1.4（威力 2）、崩碎起伏再 ±0.82，
 // 挨着墙沿炸就把它炸掉了，7-碎盾 往后刘心忠站回这一格上（交接 B3）就悬空
 const LIU_AIR = g(-866.9, -44.6, 215.8);
 const LIU_BLAST = g(-866.8, -45.6, 215.7);
-const LIU_LEAP = 7.84;
+const LIU_LEAP = 8.29;
 /** 段尾炸自己脚下、借爆炸从半空崩进场子（6-迫击炮 接着用：动作秒按本段算，那一段 a + 本段 endA） */
-export const ROCKET = 8.06;
+export const ROCKET = 8.51;
 const liuLeap = arcMoveTimed(LIU4, LIU_AIR, LIU_LEAP, ROCKET, 0.3);
 // 落进场子的时刻、地方不动：6-迫击炮 按它接
-export const liuRocket = arcMoveTimed(LIU_AIR, g(-873.2, -51.0, 222.2), ROCKET, 9.31, 4.6);
-// 墙顶上一直挪：一开场就往后撤一步（交接那个站位身子蹭进 z 213 那排垛子 0.15 格）、召唤时跨到墙沿（场子里仰拍看得见）、甩炮前跨到墙沿、看炮时往东让一步、跟着往西跑、炮撞墙时往后一缩、再上前一步要甩第二发
+export const liuRocket = arcMoveTimed(LIU_AIR, g(-873.2, -51.0, 222.2), ROCKET, 9.76, 4.6);
+// 墙顶上一直挪：一开场就往后撤一步（交接那个站位身子蹭进 z 213 那排垛子 0.15 格）、召唤时跨到墙沿（场子里仰拍看得见）、甩炮前跨到墙沿、看炮时往东让一步、跟着往西跑（站定了拿杖指炮）、炮撞墙时往后一缩、再上前一步要甩第二发
 const liuPts: [number, number, V3][] = [
   [0, 0.3, g(-855.0, -45.0, 212.4)], [1.0, 1.25, LIU1], [1.7, 1.95, g(-855.5, -45.0, 214.5)], [2.6, 2.95, LIU_A], [3.75, 4.0, LIU2],
-  [4.45, 4.75, g(-856.2, -45.0, 214.5)], [5.3, 5.85, LIU3], [6.35, 6.6, g(-861.0, -45.0, 214.5)], [7.1, 7.3, g(-861.8, -45.0, 214.5)], [7.65, LIU_LEAP, LIU4],
+  [4.45, 4.75, g(-856.2, -45.0, 214.5)], [5.3, 5.85, LIU3], [6.8, 7.05, g(-861.0, -45.0, 214.5)], [7.55, 7.75, g(-861.8, -45.0, 214.5)], [8.1, LIU_LEAP, LIU4],
 ];
 const liuMove = moveTrack([...liuPts.map(([t0, t1, p], i) => lineMove(i ? liuPts[i - 1][2] : LIU0, p, t0, t1, i === 6 || i === 9 ? 'dash' : i === 0 ? 'out' : 'inOut')), liuLeap, liuRocket]);
 const liuPos = (a: number): V3 => liuMove.at(a);
@@ -227,7 +251,7 @@ const strikeMove = slashHorizontal(strikeT0, { holdFrames: 12 });
 const rise = slashRising(0);
 const riseMove = slashRising(RISE - rise.contact, { holdFrames: 5 });
 const cut = slashDown(0);
-const CUT = 6.93;
+const CUT = 7.38;
 const cutMove = slashDown(CUT - cut.contact, { holdFrames: 6 });
 // 3.38 往回拧、右手扣住刀柄（蓄），3.47 拔刀出手转一整圈，0.2 秒快起慢收（同斩击弧弧头的 easeOutCubic，月牙跟得上刀尖）
 const SPIN0 = 3.38, SPIN_REL = 3.47, SPIN1 = SPIN;
@@ -277,34 +301,63 @@ const liKeys: PoseKey[] = [
   { t: LAND1 - 0.06, pose: { ...liPoses.spread, pitch: -14, legR: 30, legL: 10 }, ease: 'inOut' },
   { t: LAND1, pose: { ...liPoses.land, armRYaw: 0 }, ease: 'in' },
   { t: SPRINT0, pose: { ...liPoses.crouch, pitch: -40 }, ease: 'out' },
-  // 墙跑、后空翻、劈炮：见 liJoints 里的覆盖
-  { t: 6.68, pose: { ...liPoses.spread, pitch: -4, twist: 0 } },
+  // 甩炮那几跳、旋子、墙跑、后空翻、劈炮：见 liJoints 里的覆盖
+  { t: 7.13, pose: { ...liPoses.spread, pitch: -4, twist: 0 } },
   ...cutMove.keys,
   { t: LAND2, pose: liPoses.land, ease: 'in' },
-  { t: 7.4, pose: { ...liPoses.iaiLoose, pitch: -16, kneeR: 60, kneeL: 50 }, ease: 'out' },
-  { t: 7.5, pose: { ...liPoses.iaiLoose, armR: 50, armRRoll: -10, elbowR: 30, headYaw: 40 }, ease: 'inOut' },
-  { t: 7.62, pose: { ...liPoses.chiburi, headYaw: 20 }, ease: 'snap' },
+  { t: 7.85, pose: { ...liPoses.iaiLoose, pitch: -16, kneeR: 60, kneeL: 50 }, ease: 'out' },
+  { t: 7.95, pose: { ...liPoses.iaiLoose, armR: 50, armRRoll: -10, elbowR: 30, headYaw: 40 }, ease: 'inOut' },
+  { t: 8.07, pose: { ...liPoses.chiburi, headYaw: 20 }, ease: 'snap' },
   { t: HOP4, pose: { ...liPoses.crouch, headYaw: 0 }, ease: 'in' },
   { t: HOP4 + 0.08, pose: { ...liPoses.spread, pitch: -10 }, ease: 'snap' },
   { t: SEC_A, pose: { ...liPoses.iaiLoose, pitch: -24, kneeR: 60, kneeL: 50 }, ease: 'in' },
 ];
 const liTrack = poseTrack(liKeys);
+/** 旋子：身子往前放平（趴 80°）、两臂平张、两腿剪开，整个人绕竖轴转（转在朝向里加） */
+const XUANZI_POSE = full({ pitch: -80, headPitch: 62, twist: 0, armR: 4, armRRoll: -86, elbowR: 8, armL: 4, armLRoll: -86, elbowL: 8, legR: -12, kneeR: 18, legL: 16, kneeL: 40, ground: 0 });
+/** 旋子起跳前一压：身子前探、胸口拧向身后那发 */
+const XUANZI_WINDUP = full({ ...liPoses.crouch, pitch: -46, twist: 30 });
+// 回头瞟：第二、三跳落脚往左后方瞟一眼（脸朝南边）。身子前探 30～40° 时光扭头，「正面」那一镜里看见的是他头顶，
+//   所以胸口跟着拧三成半、身子抬到前探 12°、头微抬（那几发在他身后上头）
+const peek = (a: number) => 70 * bump(a, 5.19, 5.31) + 80 * bump(a, 5.38, 5.5);
+// 第四跳落地一直盯着扑上来的那发（起跳架势里胸口已经拧过去），转起来才松
+const stare = (a: number) => 85 * smoothstep01(win(a, 5.55, 5.6)) * (1 - smoothstep01(win(a, XUANZI.t0, XUANZI.t0 + 0.05)));
+const withGlance = (a: number, j: Joints): Joints => {
+  const p = peek(a), k = p / 80;
+  return { ...j, pitch: lerp(j.pitch, Math.max(j.pitch, -12), k), headPitch: lerp(j.headPitch, 8, k), twist: (j.twist ?? 0) + 0.35 * p, headYaw: 0.65 * p + stare(a) };
+};
+const runSide = (i: number) => (i % 2 ? 1 : -1) as 1 | -1;
 const liJoints = (a: number) => {
   const j = liTrack(a);
-  // 疾跑：每一跳的姿势（左右腿换着在前）
-  const b = boundPhase(sprint.bounds, a);
-  if (b.i >= 0) return boundJoints(b.u, b.i % 2 ? 1 : -1, -30);
-  if (a >= sprint.end && a < LAUNCH) {
-    const step = Math.floor((a - sprint.end) / 0.095);
-    const k = ((a - sprint.end) % 0.095) / 0.095;
+  const b = boundPhase(runBounds, a);
+  if (b.i === XZ) {
+    // 起跳 0.04 秒里放平，落地前 0.06 秒收成落地的架势
+    const lay = smoothstep01(win(a, XUANZI.t0, XUANZI.t0 + 0.04)) * (1 - smoothstep01(win(a, XUANZI.t1 - 0.06, XUANZI.t1)));
+    return withGlance(a, mixJoints(a < (XUANZI.t0 + XUANZI.t1) / 2 ? XUANZI_WINDUP : full(liPoses.land), XUANZI_POSE, lay));
+  }
+  // 疾跑、扑墙根：每一跳的姿势（左右腿换着在前），回头瞟叠在头上
+  if (b.i >= 0) return withGlance(a, boundJoints(b.u, runSide(b.i), -30));
+  // 两跳之间落脚那两三帧：上一跳收尾接下一跳起手、中间往下一压；旋子前压成起跳架势，旋子落地接扑墙根那一跳
+  const next = runBounds.findIndex((r) => r.t0 > a);
+  if (a > SPRINT0 && a < runEnd && next > 0) {
+    const prev = runBounds[next - 1];
+    const k = win(a, prev.t1, runBounds[next].t0);
+    const from = prev === runBounds[XZ] ? full(liPoses.land) : boundJoints(1, runSide(next - 1), -30);
+    const to = next === XZ ? XUANZI_WINDUP : boundJoints(0, runSide(next), -30);
+    const land = next === XZ ? 0 : 0.5 * bump(k, 0, 1);
+    return withGlance(a, mixJoints(mixJoints(from, to, smoothstep01(k)), full({ ...liPoses.crouch, pitch: -40 }), land));
+  }
+  if (a >= runEnd && a < LAUNCH) {
+    const step = Math.floor((a - runEnd) / 0.095);
+    const k = ((a - runEnd) % 0.095) / 0.095;
     const s = step % 2 ? 1 : -1;
     return full({ ...liPoses.wallStep, legR: s > 0 ? 96 - 80 * k : -10 + 60 * k, legL: s > 0 ? -10 + 60 * k : 96 - 80 * k, kneeR: s > 0 ? 110 : 40, kneeL: s > 0 ? 40 : 110, armR: -40 * s, armL: 40 * s });
   }
-  if (a >= LAUNCH && a < 6.7) return mixJoints(full(liPoses.flipTuck), j, smoothstep01(win(a, 6.58, 6.7)));
+  if (a >= LAUNCH && a < 7.15) return mixJoints(full(liPoses.flipTuck), j, smoothstep01(win(a, 7.03, 7.15)));
   return j;
 };
 /** 段尾拿刀的样子（6-迫击炮 开头接着拿，切走以后收刀） */
-const END_AIM = (a: number): BladeAim => ({ drawn: true, angle: lerp(150, 200, smoothstep01(win(a, 7.52, 7.64))), side: 30 });
+const END_AIM = (a: number): BladeAim => ({ drawn: true, angle: lerp(150, 200, smoothstep01(win(a, 7.97, 8.09))), side: 30 });
 export const endBladeAim = END_AIM(99);
 const bladeAt = (a: number): BladeAim => {
   if (a < strikeT0) return sheathed;
@@ -317,7 +370,7 @@ const bladeAt = (a: number): BladeAim => {
   if (a < BACKHAND + 0.1) return { drawn: true, angle: 270, side: lerp(-60, 100, smoothstep01(win(a, BACKHAND - 0.11, BACKHAND))) };
   if (a < cutMove.keys[0].t) return blade.low;
   if (a < cutMove.end) return cutMove.blade!(a);
-  if (a < 7.52) return blade.low;
+  if (a < 7.97) return blade.low;
   // 甩完血刀一直拔着，收刀挪到 6-迫击炮「第三声」切走以后（画外）：看片乙 12-05，原来 7.86 一帧入鞘，第三声那一镜中景看得见他
   return END_AIM(a);
 };
@@ -335,37 +388,50 @@ const liYawTrack = yawTrack([
   { t: 3.0, yaw: yawFromTo(B3, LIU1) },
   { t: 3.3, yaw: yawFromTo(B3, LIU1) },
 ]);
+const yawBase = yawFromTo(B3, LIU1);
+const dirOf = (b: Bound) => yawFromTo(b.from, b.to);
+// 甩炮：每一跳脸朝跳的方向，落脚那几帧转过去
+const runYaw = yawTrack([
+  { t: LAND1, yaw: yawBase + 330 },
+  ...runBounds.slice(0, XZ).flatMap((b) => [{ t: b.t0, yaw: dirOf(b), ease: 'inOut' as const }, { t: b.t1, yaw: dirOf(b) }]),
+]);
+// 旋子往左转大半圈：从第四跳朝西转到正对墙根，落地就扑过去
+const spin0 = runYaw(XUANZI.t0);
+const spin1 = spin0 + ((((dirOf(runBounds[XZ + 1]) - spin0) % 360) + 360) % 360);
 const liYaw = (a: number) => {
   if (a < LEAP) return liYawTrack(a);
-  const base = yawFromTo(B3, LIU1);
+  const base = yawBase;
   if (a < SPIN_REL) return base - 30 * smoothstep01(win(a, SPIN0, SPIN_REL));
   if (a < SPIN1) return base - 30 + 360 * easeOutCubic(win(a, SPIN_REL, SPIN1));
   if (a < LAND1) return base + 330;
-  const b = boundPhase(sprint.bounds, a);
-  if (b.i >= 0) return nearAngle(base, yawFromTo(sprint.bounds[b.i].from, sprint.bounds[b.i].to));
+  if (a < XUANZI.t0) return runYaw(a);
+  if (a < XUANZI.t1) return lerp(spin0, spin1, smootherstep01(win(a, XUANZI.t0, XUANZI.t1)));
+  // 扑墙根那一跳后半转正，脸朝北墙
+  if (a < runEnd) return lerp(spin1, nearAngle(spin1, 0), smoothstep01(win(a, TO_WALL.t0 + 0.12, runEnd)));
   if (a < LAUNCH) return nearAngle(base, 0); // 脸朝北墙
-  if (a < 6.62) return nearAngle(base, 0);
-  return nearAngle(base, lerp(0, 90, smoothstep01(win(a, 6.62, 6.86)))); // 翻下来转身朝西（第三发从西边兜回来）；落地以后一直朝西
+  if (a < 7.07) return nearAngle(base, 0);
+  return nearAngle(base, lerp(0, 90, smoothstep01(win(a, 7.07, 7.31)))); // 翻下来转身朝西（第三发从西边兜回来）；落地以后一直朝西
 };
 export const liYingAt = (a: number): LiYingState => {
   const p = liPos(a);
   const j = liJoints(a);
   const air = airborne(a);
-  const flipDeg = a >= LAUNCH && a < 6.62 ? 360 * smoothstep01(win(a, LAUNCH, 6.62)) : 0;
+  const flipDeg = a >= LAUNCH && a < 7.07 ? 360 * smoothstep01(win(a, LAUNCH, 7.07)) : 0;
   const pose = seamIn(seamLi, liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg)), a, SEAM_IN);
   return {
     pose,
     blade: bladeAt(a),
     // 连鞘横抽：刀不出鞘，带鞘整把从腰上抄起来抡（看片乙 20：原来画成出鞘的刀）
     saya: a >= strikeT0 && a < strikeMove.end,
-    handL: [dodge, around, hop1, hop2, hop3, hop4].some((s) => a > s.t1 - 0.14 && a < s.t1 - 0.04) || (a > LAND1 - 0.16 && a < LAND1 - 0.05) || (a > LAND2 - 0.16 && a < LAND2 - 0.05) ? 'wool' : undefined,
-    // 闪避、空中旋斩五恼鬼与墙跑后空翻升级为 5 槽高速残影（低速自动隐形不糊画面）
+    // 后空翻落回旋子垫过的 L2，不再拿羊毛
+    handL: [dodge, around, hop1, hop2, hop3, hop4].some((s) => a > s.t1 - 0.14 && a < s.t1 - 0.04) || (a > LAND1 - 0.16 && a < LAND1 - 0.05) ? 'wool' : undefined,
+    // 闪避、空中旋斩五恼鬼、甩炮、墙跑后空翻升级为 5 槽高速残影（低速自动隐形不糊画面）
     afterimage:
       (a > dodge.t0 && a < dodge.t1 + 0.04) ||
       (a > around.t0 && a < around.t1) ||
       (a > hop1.t0 && a < hop3.t1) ||
       (a > LEAP && a < LAND1) ||
-      (a > SPRINT0 && a < LAND2) ||
+      (a > SPRINT0 && a < LAND2 && !inShot(a, TAIL_CAM) && !inShot(a, GRAZE_CAM)) ||
       a > HOP4
         ? 'highSpeed'
         : false,
@@ -414,10 +480,11 @@ const hpTrack = poseTrack([
 const hpJoints = (a: number) => {
   const j = hpTrack(a);
   if (a <= 3.0) return j;
-  // 埋着也在挣：一只手往外推碎块、腿蹬
-  const s = Math.sin((a - 3.0) * 5.5) * smoothstep01(win(a, 3.0, 3.4));
-  const hard = smoothstep01(win(a, 7.6, 8.3));
-  return { ...j, armR: (j.armR ?? 0) + 18 * s + 30 * hard, elbowR: (j.elbowR ?? 0) - 14 * s, legL: (j.legL ?? 0) + 10 * Math.sin((a - 3.0) * 3.7), headPitch: (j.headPitch ?? 0) + 8 * s };
+  // 埋着也在挣：一只手往外推碎块、腿蹬。甩炮那一截（4.42～6.22）挣得慢一点，段尾正好挣到 6-迫击炮 接的那一下
+  const ph = a - 3.0 - 0.45 * smoothstep01(win(a, 4.42, 6.22));
+  const s = Math.sin(ph * 5.5) * smoothstep01(win(a, 3.0, 3.4));
+  const hard = smoothstep01(win(a, 8.05, 8.75));
+  return { ...j, armR: (j.armR ?? 0) + 18 * s + 30 * hard, elbowR: (j.elbowR ?? 0) - 14 * s, legL: (j.legL ?? 0) + 10 * Math.sin(ph * 3.7), headPitch: (j.headPitch ?? 0) + 8 * s };
 };
 /** 段尾黄叛埋着挣的关节（6-迫击炮 头一帧接着用） */
 export const hpEndJoints = hpJoints(SEC_A);
@@ -431,6 +498,10 @@ export const huangPanAt = (a: number): HuangPanState => {
 };
 
 // ---------- 刘心忠的姿势 ----------
+/** 他旋子让开、扑空的那发往西冲过头的那会儿，刘心忠拿杖一指（「刘心忠」那一镜） */
+const GUIDE = 6.02;
+// 杖照持杖的规矩只能竖着拿（追兵姿势.ts 的 liuStaffLean，平端会戳回胳膊），一指靠整个人往前一压、杖头往前探
+const LIU_GUIDE = { ...liuPoses.summonThrust, pitch: -26, armR: 46, twist: 26, headPitch: -10 };
 const liuTrack = poseTrack([
   { t: 0, pose: liuPoses.watch },
   { t: KICK, pose: liuPoses.watch },
@@ -447,12 +518,18 @@ const liuTrack = poseTrack([
   { t: THROW, pose: liuPoses.lobRelease, ease: 'linear' },
   { t: THROW + 0.3, pose: { ...liuPoses.lobRelease, armR: 70 }, ease: 'out' },
   { t: 5.4, pose: { ...liuPoses.tense, headPitch: -20 }, ease: 'inOut' },
-  { t: 6.32, pose: { ...liuPoses.tense, headPitch: -20 } },
-  { t: 6.42, pose: { ...liuPoses.flinch, headPitch: -12 }, ease: 'snap' },
-  { t: 6.9, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
-  { t: 7.3, pose: liuPoses.lobWind, ease: 'inOut' },
-  { t: 7.6, pose: liuPoses.lobWind },
-  { t: 7.7, pose: { ...liuPoses.flinch, headPitch: -10 }, ease: 'snap' },
+  // 杖往他那边一戳：三发跟着一齐拐回来（杖头那一亮见 fxAt）
+  { t: GUIDE - 0.08, pose: { ...liuPoses.tense, headPitch: -20 } },
+  { t: GUIDE - 0.03, pose: { ...liuPoses.tense, pitch: 2, armR: 30, twist: -16, headPitch: -18 }, ease: 'out' },
+  { t: GUIDE, pose: LIU_GUIDE, ease: 'snap' },
+  { t: GUIDE + 0.18, pose: LIU_GUIDE },
+  { t: 6.4, pose: { ...liuPoses.tense, headPitch: -20 }, ease: 'inOut' },
+  { t: 6.77, pose: { ...liuPoses.tense, headPitch: -20 } },
+  { t: 6.87, pose: { ...liuPoses.flinch, headPitch: -12 }, ease: 'snap' },
+  { t: 7.35, pose: { ...liuPoses.watch, armR: 80 }, ease: 'inOut' },
+  { t: 7.75, pose: liuPoses.lobWind, ease: 'inOut' },
+  { t: 8.05, pose: liuPoses.lobWind },
+  { t: 8.15, pose: { ...liuPoses.flinch, headPitch: -10 }, ease: 'snap' },
   { t: ROCKET - 0.12, pose: liuPoses.castDown, ease: 'inOut' },
   { t: ROCKET + 0.08, pose: { ...liuPoses.flinch, ground: 0 }, ease: 'snap' },
   { t: SEC_A, pose: { ...liPoses.tuck, armR: 70 }, ease: 'inOut' }, // 段尾正好缩成团
@@ -472,7 +549,7 @@ export const liuAt = (a: number): LiuState => {
     j = { ...j, legR: s, legL: -s, kneeR: Math.max(0, -s) * 0.8 + 8, kneeL: Math.max(0, s) * 0.8 + 8 };
   }
   const lift = walking ? 0.09 : 0;
-  const look = a < STRIKE + 0.1 ? hpLoc(a) : a < 7.62 ? liPos(a) : SHRIEKER_N;
+  const look = a < STRIKE + 0.1 ? hpLoc(a) : a < 8.07 ? liPos(a) : SHRIEKER_N;
   const air = a > LIU_LEAP;
   // 半空里的朝向同 6-迫击炮（炸点那一下到落点）
   return { pose: seamIn(seamLiu, liftFeet({ ...placePose(j, up(p, lift), air ? yawFromTo(liuRocket.at(liuRocket.t0), liuRocket.at(liuRocket.t1)) : yawFromTo(p, look)), ground: groundBlend(a, (t) => t > LIU_LEAP) }, 1.95), a, SEAM_IN_LIU), hurt: a > ROCKET && a < ROCKET + 0.2, afterimage: a > ROCKET ? 'highSpeed' : false };
@@ -525,31 +602,118 @@ const vexesAt = (a: number): VexState[] => {
 // 弹道是按时刻编排的样条（卡着墙跑四步、后空翻、劈的那一刻和第三声的落点），按 HomingPath 格式采样交给追踪迫击炮那一路画；不是 flyHoming 积出来的 ----------
 // 从杖头出（画面上那根杖的真位置，戏/杖头.ts；用户 12-05：原来按往前 0.6、往上 2.1 估）
 const tip = liuStaffMuzzle(liuAt(THROW));
-const m2Hit = { t: 6.03, at: g(-885.9, -49.35, 214.15) }; // 矮墙脸（他第二步踩过的地方）
-const m1Hit = { t: 6.2, at: g(-886.3, -46.3, 215.1) }; // 顶板前脸（他刚离墙）
+// 两发扎进北墙：一发扎矮墙脸（他第二步踩过的地方，人已经在上面了），一发扎顶板前脸（他刚离墙）
+const lowHit = { t: 6.48, at: g(-885.9, -49.35, 214.15) };
+const slabHit = { t: 6.65, at: g(-886.3, -46.3, 215.1) };
 const C = add3(up(liPos(CUT), 1.05), scale3(liFwd(CUT), 0.95)); // 劈中那一点
-const m1 = timedSpline([
-  { t: THROW, p: tip }, { t: 4.14, p: g(-858.8, -35.6, 207.6) }, { t: 4.36, p: g(-868.4, -34.0, 207.8) }, { t: 4.6, p: g(-872.0, -42.0, 213.6) },
-  { t: 4.9, p: g(-863.0, -49.0, 218.3) }, { t: 5.05, p: g(-856.6, -48.6, 221.8) }, { t: 5.22, p: g(-856.0, -47.8, 228.2) }, { t: 5.4, p: g(-862.2, -47.6, 225.0) },
-  { t: 5.62, p: g(-872.4, -48.2, 219.4) }, { t: 5.84, p: g(-881.8, -48.4, 216.6) }, { t: m1Hit.t, p: m1Hit.at },
-]);
-const m2 = timedSpline([
-  { t: THROW + 0.03, p: tip }, { t: 4.18, p: g(-852.4, -37.6, 216.4) }, { t: 4.42, p: g(-855.4, -35.4, 225.4) }, { t: 4.66, p: g(-861.4, -41.6, 226.6) },
-  { t: 4.92, p: g(-862.4, -48.6, 219.4) }, { t: 5.08, p: g(-864.6, -48.8, 216.2) }, { t: 5.3, p: g(-871.6, -49.2, 216.8) }, { t: 5.55, p: g(-879.4, -49.4, 216.6) },
-  { t: 5.82, p: g(-884.6, -49.4, 215.4) }, { t: m2Hit.t, p: m2Hit.at },
-]);
-// 第三发在外圈，追到墙根从他脚下钻过去、往西冲过头，掉头从西边兜回来
-const m3Pts = [
-  { t: THROW + 0.06, p: tip }, { t: 4.2, p: g(-850.6, -44.0, 220.6) }, { t: 4.48, p: g(-851.6, -46.0, 230.6) }, { t: 4.72, p: g(-858.2, -48.0, 224.0) },
-  { t: 4.94, p: g(-862.0, -49.2, 218.0) }, { t: 5.12, p: g(-866.8, -49.6, 221.6) }, { t: 5.38, p: g(-875.6, -49.4, 221.0) }, { t: 5.66, p: g(-883.2, -49.0, 219.6) },
-  { t: 5.92, p: g(-889.6, -49.2, 218.0) }, { t: 6.14, p: g(-895.6, -48.4, 219.0) }, { t: 6.36, p: g(-898.4, -47.4, 223.0) }, { t: 6.58, p: g(-894.8, -46.8, 223.8) },
-  { t: 6.78, p: g(-889.6, -46.4, 221.2) }, { t: CUT, p: C },
+/** 游戏坐标的方向（东、上、南）× 速度 → 场景速度 */
+const gameVel = (dx: number, dy: number, dz: number, speed: number): V3 => scale3(norm3([dx, -dz, dy]), speed);
+/** 夹紧三次样条：过各点，头尾速度给定（尾不给 = 自然端）。追人那一截节点密，timedSpline 只到一阶连续，过节点速度一顿一顿；这个连弯度都不跳 */
+const c2Spline = (pts: readonly { t: number; p: V3 }[], v0: V3, v1?: V3) => {
+  const n = pts.length - 1;
+  const h = pts.slice(1).map((q, i) => q.t - pts[i].t);
+  const M = [0, 1, 2].map((k) => {
+    const y = pts.map((q) => q.p[k]);
+    const zero = () => new Array<number>(n + 1).fill(0);
+    const a = zero(), b = zero(), c = zero(), d = zero(), m = zero();
+    b[0] = 2 * h[0];
+    c[0] = h[0];
+    d[0] = 6 * ((y[1] - y[0]) / h[0] - v0[k]);
+    for (let i = 1; i < n; i++) [a[i], b[i], c[i], d[i]] = [h[i - 1], 2 * (h[i - 1] + h[i]), h[i], 6 * ((y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1])];
+    if (v1) [a[n], b[n], d[n]] = [h[n - 1], 2 * h[n - 1], 6 * (v1[k] - (y[n] - y[n - 1]) / h[n - 1])];
+    else b[n] = 1;
+    for (let i = 1; i <= n; i++) {
+      const w = a[i] / b[i - 1];
+      b[i] -= w * c[i - 1];
+      d[i] -= w * d[i - 1];
+    }
+    m[n] = d[n] / b[n];
+    for (let i = n - 1; i >= 0; i--) m[i] = (d[i] - c[i] * m[i + 1]) / b[i];
+    return m;
+  });
+  const eval3 = (t: number, deriv: boolean): V3 => {
+    const tt = Math.min(pts[n].t, Math.max(pts[0].t, t));
+    let i = 0;
+    while (i < n - 1 && tt > pts[i + 1].t) i++;
+    const hi = h[i], A = pts[i + 1].t - tt, B = tt - pts[i].t;
+    return [0, 1, 2].map((k) => {
+      const [m0, m1, y0, y1] = [M[k][i], M[k][i + 1], pts[i].p[k], pts[i + 1].p[k]];
+      const c0 = y0 / hi - (m0 * hi) / 6, c1 = y1 / hi - (m1 * hi) / 6;
+      return deriv ? (-m0 * A * A) / (2 * hi) + (m1 * B * B) / (2 * hi) - c0 + c1 : (m0 * A ** 3) / (6 * hi) + (m1 * B ** 3) / (6 * hi) + c0 * A + c1 * B;
+    }) as V3;
+  };
+  return { at: (t: number) => eval3(t, false), vel: (t: number) => eval3(t, true) };
+};
+/** 一段弯（兜圈、交叉、拐弯）只摆几何点，时刻按弧长给：过各点的均匀 Catmull-Rom，速度从 a 线性变到 b（相对值），t0 到 t1 走完；每 0.06 秒出一个节点（不含起点） */
+const paced = (pts: readonly V3[], t0: number, t1: number, a = 1, b = 1) => {
+  const n = pts.length;
+  const cr = (i: number, u: number) => {
+    const [p0, p1, p2, p3] = [pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(n - 1, i + 2)]];
+    return [0, 1, 2].map((k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * u ** 3)) as V3;
+  };
+  const dense: V3[] = [...Array.from({ length: (n - 1) * 40 }, (_, j) => cr(Math.floor(j / 40), (j % 40) / 40)), pts[n - 1]];
+  const cum = [0];
+  for (let i = 1; i < dense.length; i++) cum.push(cum[i - 1] + dist3(dense[i], dense[i - 1]));
+  const L = cum[cum.length - 1];
+  const at = (sl: number): V3 => {
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < sl) i++;
+    return lerpV(dense[i - 1], dense[i], (sl - cum[i - 1]) / (cum[i] - cum[i - 1] || 1)) as V3;
+  };
+  const m = Math.max(1, Math.round((t1 - t0) / 0.06));
+  return Array.from({ length: m }, (_, j) => {
+    const u = (j + 1) / m;
+    return { t: t0 + (t1 - t0) * u, p: at(((a * u + ((b - a) * u * u) / 2) / ((a + b) / 2)) * L) };
+  });
+};
+// 甩出去到 4.42（旋斩那一镜里）照原来的路，之后一发一发接着追他（从 4.42 那一刻的位置、速度接）
+const SPLIT = 4.42;
+const m1Sky = timedSpline([{ t: THROW, p: tip }, { t: 4.14, p: g(-858.8, -35.6, 207.6) }, { t: 4.36, p: g(-868.4, -34.0, 207.8) }, { t: 4.6, p: g(-872.0, -42.0, 213.6) }, { t: 4.9, p: g(-863.0, -49.0, 218.3) }]);
+const m2Sky = timedSpline([{ t: THROW + 0.03, p: tip }, { t: 4.18, p: g(-852.4, -37.6, 216.4) }, { t: 4.42, p: g(-855.4, -35.4, 225.4) }, { t: 4.66, p: g(-861.4, -41.6, 226.6) }]);
+const m3Sky = timedSpline([{ t: THROW + 0.06, p: tip }, { t: 4.2, p: g(-850.6, -44.0, 220.6) }, { t: 4.48, p: g(-851.6, -46.0, 230.6) }, { t: 4.72, p: g(-858.2, -48.0, 224.0) }]);
+const chase = (sky: { at: (t: number) => V3; vel: (t: number) => V3 }, knots: readonly { t: number; p: V3 }[], v1?: V3) => {
+  const mid = c2Spline([{ t: SPLIT, p: sky.at(SPLIT) }, ...knots], sky.vel(SPLIT), v1);
+  return { at: (t: number) => (t <= SPLIT ? sky.at(t) : mid.at(t)), vel: (t: number) => (t <= SPLIT ? sky.vel(t) : mid.vel(t)) };
+};
+const K = (t: number, x: number, y: number, z: number) => ({ t, p: g(x, y, z) });
+// m1：他一落地从头顶擦过去（他蹲着，离头 0.5 格），冲过头一勾拐回来；在他身后高处跟 m3 交叉着追；拐到亭子西边兜个弯，扎矮墙脸
+const m1 = chase(m1Sky, [
+  K(4.62, -869.2, -43.0, 214.6), K(4.74, -866.0, -46.4, 217.0), K(4.84, -862.5, -47.9, 218.6),
+  ...paced([g(-862.5, -47.9, 218.6), g(-860.0, -46.9, 219.8), g(-859.4, -45.7, 221.1), g(-860.6, -44.7, 221.8), g(-863.0, -44.2, 221.0)], 4.84, 5.12, 1.5, 0.9),
+  ...paced([g(-863.0, -44.2, 221.0), g(-866.6, -44.0, 218.4), g(-869.6, -44.3, 216.3), g(-873.0, -44.8, 217.2), g(-876.0, -44.6, 219.6), g(-879.4, -44.2, 220.7), g(-882.8, -44.0, 220.9)], 5.12, 5.92),
+  ...paced([g(-882.8, -44.0, 220.9), g(-886.2, -44.0, 222.8), g(-888.2, -44.6, 221.8), g(-887.8, -45.6, 219.4), g(-886.8, -47.2, 216.6), lowHit.at], 5.92, lowHit.t, 0.8, 1.6),
+], gameVel(0.35, -0.3, -1.0, 34));
+// m2：扎进他刚离开的 L1（晚他 0.12 秒），撕碎那块羊毛、贴地拉起来；咬在他身后一格多、胸口高（他每落一脚就近一截）；
+//   第四跳落地那一下扑上来，他旋子让开，从他背上半格擦过去，一过就往西斜着拉起来兜一个大圈，从南往北扎进顶板前脸
+//   （「擦身」那一镜顺着它往西看：过了他要是平着往西冲，就在画面上停在他身上好几帧、像穿过去了；斜着拉起来是往画面上方走、跟他分开）
+const m2 = chase(m2Sky, [
+  K(4.66, -861.4, -41.6, 226.6), K(4.84, -862.4, -45.6, 221.6), K(4.95, -862.5, -48.6, 219.8), K(5.02, -862.6, -50.3, 218.5),
+  K(5.08, -864.0, -49.85, 217.9), K(5.18, -866.6, -49.0, 217.2), K(5.28, -869.4, -48.6, 217.0), K(5.38, -872.2, -48.5, 216.9),
+  K(5.48, -875.0, -48.4, 217.0), K(5.58, -877.8, -48.3, 217.2), K(5.66, -880.0, -48.1, 217.4), K(5.72, -882.2, -48.0, 217.5),
+  ...paced([g(-882.2, -48.0, 217.5), g(-884.8, -46.9, 217.7), g(-887.2, -45.2, 218.1), g(-889.4, -43.2, 218.7), g(-890.9, -41.4, 219.6), g(-891.0, -40.3, 220.8), g(-889.6, -40.2, 221.6), g(-887.9, -41.6, 221.0), g(-886.9, -43.9, 219.0), slabHit.at], 5.72, slabHit.t, 1.25, 1.0),
+], gameVel(0.2, -0.55, -1.0, 25));
+// m3：从 L1 南边低低地掠过去，在他身后跟 m1 交叉着追；他旋子那会儿往上一拔、停在半空掉头（刘心忠那一指），俯冲下来擦着他脚后跟过墙根，
+//   往西冲过头，掉头从西边兜回来被劈开。劈之前那一截照原来（时刻晚 0.45）：劈中的那一刻、两半往哪炸、第三声都不变
+const m3TailPts = [
+  K(6.37, -889.6, -49.2, 218.0), K(6.59, -895.6, -48.4, 219.0), K(6.81, -898.4, -47.4, 223.0), K(7.03, -894.8, -46.8, 223.8), K(7.23, -889.6, -46.4, 221.2), { t: CUT, p: C },
 ];
 // 劈中以后接着往前飞一截：cutShell 要它在 CUT 那一刻还在飞
-const m3 = timedSpline([...m3Pts, { t: CUT + 0.3, p: add3(C, scale3(timedSpline(m3Pts).vel(CUT - 0.004), 0.3)) }]);
+const m3Tail = timedSpline([...m3TailPts, { t: CUT + 0.3, p: add3(C, scale3(timedSpline(m3TailPts).vel(CUT - 0.004), 0.3)) }]);
+const M3_JOIN = 6.81;
+const m3Chase = chase(m3Sky, [
+  K(4.48, -851.6, -46.0, 230.6), K(4.72, -858.4, -46.6, 225.2), K(4.94, -863.2, -47.0, 223.6),
+  ...paced([g(-863.2, -47.0, 223.6), g(-866.4, -46.9, 222.4), g(-869.4, -46.6, 221.2), g(-872.6, -46.2, 220.0), g(-875.6, -46.0, 217.4), g(-878.4, -46.4, 215.4)], 4.94, 5.68),
+  ...paced([g(-878.4, -46.4, 215.4), g(-880.6, -44.0, 215.0), g(-881.8, -41.8, 215.8), g(-882.2, -41.4, 216.8)], 5.68, 6.0, 1, 0.5),
+  ...paced([g(-882.2, -41.4, 216.8), g(-882.3, -43.2, 217.4), g(-882.9, -46.6, 217.3), g(-884.0, -49.0, 216.8), g(-885.6, -49.5, 216.4), g(-887.2, -49.4, 216.6)], 6.0, 6.28, 0.5, 1.6),
+  ...paced([g(-887.2, -49.4, 216.6), g(-889.8, -49.1, 217.4), g(-893.0, -48.6, 218.6)], 6.28, 6.54),
+  { t: M3_JOIN, p: m3Tail.at(M3_JOIN) },
+], m3Tail.vel(M3_JOIN));
+const m3 = { at: (t: number) => (t < M3_JOIN ? m3Chase.at(t) : m3Tail.at(t)), vel: (t: number) => (t < M3_JOIN ? m3Chase.vel(t) : m3Tail.vel(t)) };
+/** m2 擦到 L1 那块羊毛顶面的那一刻（炮按半径 0.3 的球） */
+const TEAR = 4.98;
 const GROUND = g(0, -51, 0)[2];
-const m1Path = scriptedHomingPath(m1, THROW, m1Hit.t, 'wall', 31);
-const m2Path = scriptedHomingPath(m2, THROW + 0.03, m2Hit.t, 'wall', 32);
+const m1Path = scriptedHomingPath(m1, THROW, lowHit.t, 'wall', 31);
+const m2Path = scriptedHomingPath(m2, THROW + 0.03, slabHit.t, 'wall', 32);
 const m3Path = scriptedHomingPath(m3, THROW + 0.06, CUT + 0.3, 'timeout', 33);
 // 刀从上往下劈：两半往南北两边分，保留八成往东的势头，半空各炸一团（炸点得在北边尖啸体那几只感测体 8 格里）
 const cutBlade = norm3(add3([0, 0, -1], scale3(liFwd(CUT), 0.3)));
@@ -566,14 +730,11 @@ const stops: HitStop[] = [
   { t: STAMP, hold: fr(2) },
   { t: RISE, hold: fr(4) },
   { t: BACKHAND, hold: fr(3) },
-  RUSH,
-  { t: m2Hit.t, hold: fr(3) },
-  { t: m1Hit.t, hold: fr(3) },
+  { t: lowHit.t, hold: fr(3) },
+  { t: slabHit.t, hold: fr(3) },
   { t: CUT, hold: fr(6) },
 ];
-export const endA = SEC - stops.reduce((s, x) => s + (1 - (x.rate ?? 0)) * x.hold, 0);
-/** 第五轮段内帧 → 动作秒（那时还没有咬上去快放；撞了没碎清单按五轮帧号报的） */
-const round5A = (frame: number) => actionTime(frame / 60, stops.filter((x) => x !== RUSH));
+export const endA = SEC - stops.reduce((s, x) => s + x.hold, 0);
 const contactBack = hpChest(STRIKE);
 const hits: HitEvent[] = [
   // 踢地、鞘击不出暗红碎块（复看乙 M6：喷出来像血肉）
@@ -591,8 +752,8 @@ const hits: HitEvent[] = [
   { t: BACKHAND, at: vexAt(3, BACKHAND).p, kind: 'slash', strength: 1.3, dir: scale3(liFwd(BACKHAND), -1), look: { debris: false } },
   // 两发追踪炮扎进北墙：控制火球尺寸与金线密度防近景「上墙」镜过曝遮挡李樱；真实贯墙大洞与成片连体飞石由 breaks 的爆墙级双大坑担纲主角
   //   看片乙 12-05：原来火球 3.2/3.4、灯 0.62，火球、冲击环、金线糊满「上墙」0.9 秒，李樱看不见、墙洞也看不出：火球收到画面三分之一以内、金线减半
-  { t: m2Hit.t, at: m2Hit.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 1.7, crater: 0, trails: 0.15, embers: 0.25, light: { scale: 0.35 } } },
-  { t: m1Hit.t, at: m1Hit.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 1.8, crater: 0, trails: 0.15, embers: 0.25, light: { scale: 0.35 } } },
+  { t: lowHit.t, at: lowHit.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 1.7, crater: 0, trails: 0.15, embers: 0.25, light: { scale: 0.35 } } },
+  { t: slabHit.t, at: slabHit.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 1.8, crater: 0, trails: 0.15, embers: 0.25, light: { scale: 0.35 } } },
   { t: CUT, at: m3Cut.at, kind: 'cleave', strength: 2.0, dir: liFwd(CUT), sweep: cutBlade, cutNormal: m3Cut.normal },
   // 劈开第三发半空双爆升级爆墙级火浪与双层冲击扭曲（不炸坑护感测体，光压 0.65 确保在第三声切镜前褪净）
   ...halfBlasts.map((b): HitEvent => ({ t: b.sec, at: b.at, kind: 'explosion', strength: 1.8, look: { tier: 'mountain', size: 3.0, crater: 0, trails: 0.45, embers: 0.45, light: { scale: 0.65 } } })),
@@ -661,10 +822,11 @@ const hpSlidePath: KnockbackPath = {
 };
 // 火星比默认密两倍多、粗一倍半、亮一些：贴地仰面铲三十米，原片那种一路喷金火
 const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
+const LIU_BRUSH = 3.8667, HEAD_BRUSH = 6.4333; // 刘心忠蹭过墙顶、他上墙头擦过顶板的那一刻
 const breaks: BreakDef[] = [
-  // 撞了没碎（12-05 自查，帧是第五轮段内帧）：旋斩时刘心忠蹭过墙顶那一格（250 帧，19 米/秒）、上墙时他头擦过矮墙顶板那一格（384 帧），各崩掉那一格
-  { t: round5A(250), kind: 'sphere', center: g(-856.5, -44.5, 213.5), radius: 0.55, push: norm3(sub3(liuPos(round5A(251)), liuPos(round5A(249)))), maxDebris: 6, chips: 60, seed: 541 },
-  { t: round5A(384), kind: 'sphere', center: g(-886.5, -45.5, 214.5), radius: 0.55, push: norm3(sub3(liPos(round5A(385)), liPos(round5A(383)))), maxDebris: 6, chips: 60, seed: 542 },
+  // 撞了没碎（12-05 自查）：旋斩时刘心忠蹭过墙顶那一格（19 米/秒）、上墙时他头擦过矮墙顶板那一格，各崩掉那一格
+  { t: LIU_BRUSH, kind: 'sphere', center: g(-856.5, -44.5, 213.5), radius: 0.55, push: norm3(sub3(liuPos(LIU_BRUSH + fr(1)), liuPos(LIU_BRUSH - fr(1)))), maxDebris: 6, chips: 60, seed: 541 },
+  { t: HEAD_BRUSH, kind: 'sphere', center: g(-886.5, -45.5, 214.5), radius: 0.55, push: norm3(sub3(liPos(HEAD_BRUSH + fr(1)), liPos(HEAD_BRUSH - fr(1)))), maxDebris: 6, chips: 60, seed: 542 },
   // 飞踢落空砸进高台：受控爆坑级多尺度飞石 + 坑沿压斜 + 金色亮线；竖直压扁至 0.45 保证坑底落在 y=-52 托住黄叛不悬空，且不挖塌 D1/D2 与下段刘心忠落点
   {
     t: KICK,
@@ -715,7 +877,7 @@ const breaks: BreakDef[] = [
   },
   // 两发追踪炮扎进北墙西段：定向贯墙级 mortarBig 双大坑轰炸（坑心落在北墙内部 z=211.4..211.8，轰塌十余格宽墙体与顶板并永久跨段留痕，同时保住 6-迫击炮 黄叛滑停地面）
   {
-    t: m2Hit.t,
+    t: lowHit.t,
     kind: 'sphere',
     center: g(-885.8, -49.0, 211.8),
     radius: 4.6,
@@ -726,7 +888,7 @@ const breaks: BreakDef[] = [
     seed: 505,
   },
   {
-    t: m1Hit.t,
+    t: slabHit.t,
     kind: 'sphere',
     center: g(-886.6, -46.0, 211.4),
     radius: 5.0,
@@ -776,18 +938,19 @@ const speedDashes: SpeedDashSpec[] = [
     ribbon: { lengthSec: 0.12, width: 0.32, opacity: 0.85 },
     seed: 553,
   },
-  {
-    t0: SPRINT0,
-    t1: LAND2,
+  // 「炮追」「正面」「擦身」三镜里破风锥是罩住人的一个玻璃泡、缎带糊在身上，只留流线（见 TAIL_CAM）
+  ...([[SPRINT0, TAIL_CAM.t0, true], [TAIL_CAM.t0, GRAZE_CAM.t1, false], [GRAZE_CAM.t1, LAND2, true]] as const).map(([t0, t1, full]): SpeedDashSpec => ({
+    t0,
+    t1,
     posAt: liChest,
     style: 'wind',
     minSpeed: 16,
     fullSpeed: 76,
-    cone: { radius: 1.35, length: 4.6, rings: 2, opacity: 0.88 },
+    cone: full && { radius: 1.35, length: 4.6, rings: 2, opacity: 0.88 },
     streaks: { count: 36, radiusRange: [1.0, 3.5], alpha: 0.92 },
-    ribbon: { lengthSec: 0.14, width: 0.4 },
+    ribbon: full && { lengthSec: 0.14, width: 0.4 },
     seed: 554,
-  },
+  })),
 ];
 // 鞘击瞬间把黄叛轰飞三十米的定向推冲气浪环（克制强度不洗白黄叛背）
 const boostRings: BoostRingDef[] = [
@@ -802,20 +965,24 @@ const woolPlaced = [
   { t: hop2.t1 - 0.07, cell: B2cell },
   { t: hop3.t1 - 0.07, cell: B3cell },
   { t: LAND1 - 0.07, cell: L1cell },
-  ...sprint.wool,
-  { t: LAND2 - 0.07, cell: L2cell },
+  ...runBounds.map((b) => ({ t: b.t1 - 0.07, cell: b.cell })),
   { t: SEC_A - 0.07, cell: L3cell },
 ];
 const woolGoneList = [
   { t: KICK - fr(0.5), cell: W0 }, // 错开半帧：KICK 正落整帧，那一帧 PlacedWool 不画了、碎块还没出来，空一帧（同 7-监守者钻出）
-  { t: m2Hit.t, cell: sprintCells[4] }, // 炮炸在墙根，把他最后踩的那块掀了
+  // 炮擦着地扎进 L1：那块羊毛撕碎，碎块顺着炮往西、往上崩
+  { t: TEAR, cell: L1cell, look: { from: m2.at(TEAR - 0.02), push: 8, spread: 3, lift: 3.5, dust: 0.2 } },
+  { t: lowHit.t, cell: sprintCells[4] }, // 炮炸在墙根，把他最后踩的那块掀了
 ];
 /** 到本段为止放着的羊毛（故事秒）：W0 是起组 6-破墙追击 里放的 */
 export const woolSpans05 = woolSpans(key, stops, woolPlaced, woolGoneList, [{ cell: W0, from: -Infinity, until: Infinity }]);
 
 // ---------- 振动：照原版（承-走位.ts）。李樱落脚都在羊毛上不出声；他墙跑踩的是北墙面，出声。恼鬼死了只亮感测体（不是玩家），他砍恼鬼、踩恼鬼背算他弄的。
-// 第二声的警告冷却到故事 33.6；从那到第三声，连着北边尖啸体的四只感测体 [-876,-51,215]、[-875,-51,214]、[-875,-51,219]、[-868,-51,218] 一只都不能被玩家的动静震亮
-// （核对脚本拿方块数据按原版推过）：踩恼鬼背那一下挪到它们 8 格外；劈开的北边那半往东多飞 0.1 秒，炸在 [-875,-51,214] 8 格内（[-876,-51,215] 到尖啸体那条线被 [-872,-51,217] 的羊毛挡着）----------
+// 第二声的警告冷却（10 秒）一过到劈开第三发，连着北边尖啸体的四只感测体 [-876,-51,215]、[-875,-51,214]、[-875,-51,219]、[-868,-51,218] 一只都不能被玩家的动静震亮
+// （核对脚本拿方块数据按原版推过）：踩恼鬼背那一下挪到它们 8 格外；甩炮那一截三发只碰羊毛、不在跑道上炸，扎墙的两发在它们 8 格外；
+// 劈开的北边那半往东多飞 0.1 秒，炸在 [-875,-51,214] 8 格内（[-876,-51,215] 到尖啸体那条线被 [-872,-51,217] 的羊毛挡着）。
+// 炮撕 L1 那块羊毛不记：原版 VibrationSystem.User#isValidVibration 里，振动带的方块（GameEvent.Context#affectedState）在 #minecraft:dampens_vibrations（羊毛、地毯）里就不收，
+// 方块被毁（Level#destroyBlock 发 BLOCK_DESTROY）带的正是这块羊毛 ----------
 const vibSources: (Omit<VibSource, 'story'> & { t: number })[] = [
   { t: KICK, at: I, byPlayer: true, what: '黄叛踢进地里' },
   { t: STRIKE, at: contactBack, byPlayer: true, what: '黄叛挨抽' },
@@ -833,11 +1000,11 @@ const vibSources: (Omit<VibSource, 'story'> & { t: number })[] = [
   ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: true, what: `李樱砍恼鬼${i}` })),
   ...vexPlans.map((p, i) => ({ t: p.kill, at: vexAt(i, p.kill).p, byPlayer: false, what: `恼鬼${i}死` })),
   { t: STAMP, at: vexAt(3, STAMP).p, byPlayer: true, what: '李樱踩恼鬼背' },
-  ...[5.81, 5.88, 5.97, 6.05, 6.12].map((t) => ({ t, at: liPos(t), byPlayer: true, what: '李樱墙跑' })),
-  { t: m2Hit.t, at: m2Hit.at, byPlayer: true, what: '炮撞矮墙' },
-  ...craterCells(m2Hit.at).map((at) => ({ t: m2Hit.t, at, byPlayer: true, what: '炮撞矮墙的坑' })),
-  { t: m1Hit.t, at: m1Hit.at, byPlayer: true, what: '炮撞顶板' },
-  ...craterCells(m1Hit.at).map((at) => ({ t: m1Hit.t, at, byPlayer: true, what: '炮撞顶板的坑' })),
+  ...[6.26, 6.33, 6.42, 6.5, 6.57].map((t) => ({ t, at: liPos(t), byPlayer: true, what: '李樱墙跑' })),
+  { t: lowHit.t, at: lowHit.at, byPlayer: true, what: '炮撞矮墙' },
+  ...craterCells(lowHit.at).map((at) => ({ t: lowHit.t, at, byPlayer: true, what: '炮撞矮墙的坑' })),
+  { t: slabHit.t, at: slabHit.at, byPlayer: true, what: '炮撞顶板' },
+  ...craterCells(slabHit.at).map((at) => ({ t: slabHit.t, at, byPlayer: true, what: '炮撞顶板的坑' })),
   ...halfBlasts.map((b, i) => ({ t: b.sec, at: b.at, byPlayer: true, what: `半个炮${i}炸` })),
 ];
 /** 这一段的动静（动作秒），核对脚本拿去照原版另推 */
@@ -904,30 +1071,81 @@ const shots: ShotDef[] = [
   { name: '让', t0: 2.8, t1: LEAP + 0.04, cam: dollyShot(2.8, LEAP, { pos: g(-855.2, -49.2, 218.8), tgt: g(-859.2, -48.0, 217.2), lens: 16 }, { pos: g(-855.4, -49.25, 219.0), tgt: g(-858.8, -47.2, 217.6), lens: 16 }) },
   // 旋斩：半空绕着他转，斩三只、踩、上撩、反手；极宽窗平滑圆心 + 外层平滑消除半空踩怪尾段折角
   { name: '旋斩', t0: LEAP + 0.04, t1: 4.42, cam: smoothShot(LEAP + 0.04, 4.42, orbitShot(LEAP, 4.42, (a) => liChest(a), [4.0, 3.6], [0.3, -0.4], [205, 290], 16, 0.2, { sigmaSec: 0.36, zSigmaSec: 0.45 }), { posSigmaSec: 0.18, posZSigmaSec: 0.22, dirSigmaSec: 0.18 }) },
-  // 追踪炮：他落地那块西南边贴地往上看，三发从天上拐下来扎向他，他一落地就蹿出画
-  { name: '追踪炮', t0: 4.42, t1: 5.0, cam: dollyShot(4.42, 5.0, { pos: g(-866.0, -49.5, 221.6), tgt: g(-862.4, -45.0, 216.6), lens: 16 }, { pos: g(-866.2, -49.6, 221.8), tgt: g(-863.6, -49.0, 218.0), lens: 16 }) },
-  // 咬上去：南边侧面跟拍，他一块羊毛一块羊毛往西蹿，三发拐着弯咬在后面（平滑跟拍滤除每跳一步的瞬时加速度尖峰）
-  { name: '咬上去', t0: 5.0, t1: 5.8, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(5.0, 5.8, (a) => {
-    const p = liPos(a);
-    return { pos: [p[0] + 1.8, 240 - 220.4, -48.5 + 50] as V3, tgt: [p[0] - 1.0, 240 - 217.0, -49.0 + 50] as V3, lens: 16 };
-  }, { posSigmaSec: 0.13, posZSigmaSec: 0, dirSigmaSec: 0.12 }) },
-  // 上墙：东南边，他踩墙四步上去、后空翻，两发扎进墙在他脚下炸开
+  // 甩炮（用户 12-05：时间缩放敷衍，要编排分镜）：一镜一下来回，0.25～0.45 秒一切；南边的机位里他往画左跑
+  // 追踪炮：他落地那块西南边贴地往上看（机位照原来，只摇到一半），他从半空落向 L1，三发从天上拐下来追他
+  { name: '追踪炮', t0: 4.42, t1: 4.74, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(4.42, 4.74, { pos: g(-866.0, -49.5, 221.6), tgt: g(-862.4, -45.0, 216.6), lens: 16 }, { pos: g(-866.1, -49.55, 221.7), tgt: g(-863.0, -47.0, 217.3), lens: 16 }) },
+  // 撕羊毛：同一边推近到 L1（跟「追踪炮」拆成两镜，合 0.25～0.45 秒一切）：他落地一蹲、一发从画左擦着他头顶过去，
+  //   他往画左一蹿，另一发从画右上扎进他刚离开的羊毛、撕碎了贴着地往画左追
+  { name: '撕羊毛', t0: 4.74, t1: TAIL_CAM.t0, debrisCap: BLAST_DEBRIS_CAP, cam: glideShot(4.74, TAIL_CAM.t0, { pos: g(-866.3, -49.6, 221.8), tgt: g(-863.4, -48.9, 218.2), lens: 22 }, { pos: g(-866.5, -49.65, 221.9), tgt: g(-864.0, -49.0, 218.0), lens: 22 }) },
+  // 炮追：跟在那发身后偏北一点半（正后头炮跟他叠成一团），苦力怕头在画左半、烟带往镜头左下拖，他在画中间一跳一跳，一落脚就被咬近一截、扭头瞟一眼
+  { name: '炮追', ...TAIL_CAM, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(TAIL_CAM.t0, TAIL_CAM.t1, (a) => {
+    const p = m2.at(a), v = norm3(m2.vel(a));
+    const north = norm3([v[1], -v[0], 0]);
+    return { pos: add3(add3(add3(p, scale3(v, -2.0)), scale3(north, 1.6)), [0, 0, 0.5]), tgt: liChest(a), lens: 18 };
+  }, { posSigmaSec: 0.06, posZSigmaSec: 0.08, dirSigmaSec: 0.1 }) },
+  // 正面：他前头贴地往后拉，他冲着镜头跑、扭头往后瞟；身后贴着一发，上头两发交叉着追
+  { name: '正面', ...FRONT_CAM, debrisCap: BLAST_DEBRIS_CAP, cam: glideShot(FRONT_CAM.t0, FRONT_CAM.t1, { pos: g(-883.6, -49.35, 217.0), tgt: g(-876.0, -47.7, 217.2), lens: 18 }, { pos: g(-886.0, -49.4, 217.3), tgt: g(-879.6, -47.9, 217.6), lens: 18 }) },
+  // 擦身：东南边贴地近景，扑上来那发从他背上擦过去、冲过头斜着往上拉；他一个旋子往镜头左前方让开、落地
+  { name: '擦身', ...GRAZE_CAM, debrisCap: BLAST_DEBRIS_CAP, cam: glideShot(GRAZE_CAM.t0, GRAZE_CAM.t1, { pos: g(-879.6, -49.55, 221.0), tgt: g(-881.8, -48.8, 217.9), lens: 17 }, { pos: g(-880.0, -49.5, 221.4), tgt: g(-883.0, -49.1, 219.8), lens: 17 }) },
+  // 刘心忠：墙头他身后过肩（偏北、长焦：旋斩那几只恼鬼死后的白烟在他东南边，别进画），杖往前一戳、杖头一亮，远处三发一齐拐回来
+  { name: '刘心忠', t0: GRAZE_CAM.t1, t1: 6.2, cam: glideShot(GRAZE_CAM.t1, 6.2, { pos: g(-859.2, -42.6, 212.2), tgt: g(-879.5, -47.4, 218.0), lens: 28 }, { pos: g(-859.4, -42.65, 212.3), tgt: g(-880.6, -47.6, 217.6), lens: 28 }) },
+  // 上墙：东南边，他落到墙根、一发从画右俯冲下来擦着他脚后跟过去，他踩墙四步上去、后空翻，两发扎进墙在他脚下炸开（机位照原来，切进来早 0.05 秒看那一发进画）
   // 机位顺着视线往后退 2.5 格、镜头放宽：两发炮扎墙时同框看得见他离墙、墙开洞（看片乙 12-05）
-  { name: '上墙', t0: 5.8, t1: 6.5, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(5.8, 6.5, { pos: g(-881.0, -48.7, 222.7), tgt: g(-886.0, -47.4, 215.2), lens: 18 }, { pos: g(-881.4, -48.5, 222.9), tgt: g(-885.8, -45.6, 216.4), lens: 18 }) },
+  { name: '上墙', t0: 6.2, t1: 6.95, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(6.25, 6.95, { pos: g(-881.0, -48.7, 222.7), tgt: g(-886.0, -47.4, 215.2), lens: 18 }, { pos: g(-881.4, -48.5, 222.9), tgt: g(-885.8, -45.6, 216.4), lens: 18 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上、站稳甩刀
   //   （复看乙 M1：原来落地就切去「第三声」，那一镜前 0.8 秒空等尖啸）
   //   看点跟着他往下落（原来往 L2 上方推，落下来那 0.3 秒他掉出画下沿只露头顶，三看乙 Y5）；平滑视线消除落地瞬停角加速度尖峰
-  { name: '劈开', t0: 6.5, t1: 7.75, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(6.5, 7.75, (a) => {
-    const k = smootherstep01(win(a, 6.5, 7.75));
+  { name: '劈开', t0: 6.95, t1: 8.2, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(6.95, 8.2, (a) => {
+    const k = smootherstep01(win(a, 6.95, 8.2));
     return { pos: lerpV(g(-882.4, -46.8, 224.6), g(-882.2, -47.9, 225.2), k) as V3, tgt: lerpV(C, up(liPos(a), 0.8), 0.4 + 0.4 * k) as V3, lens: 20 };
   }, { posSigmaSec: 0.08, dirSigmaSec: 0.16 }) },
   // 第三声（剧本收在这一镜，6-迫击炮 开头接着看 0.3 秒）：北边那只尖啸体东南边贴地，切进来时西边炸开那两半旁的感测体亮着，0.2 秒后尖啸体叫，
   //   一圈冲击环、声波环往上走；远处西边是他。
   //   慢慢推近尖啸体、不往上摇：尖啸体顶一直在画面下三分之一（看片乙 11：原来往上摇到天上那两团爆炸，尖啸体压到画底）
-  { name: '第三声', t0: 7.75, t1: 99, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(7.75, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.4, -49.95, 221.4), tgt: g(-869.3, -49.45, 218.0), lens: 18 }) },
+  { name: '第三声', t0: 8.2, t1: 99, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(8.2, endA, { pos: g(-866.0, -50.0, 221.6), tgt: g(-869.4, -49.4, 218.2), lens: 18 }, { pos: g(-866.4, -49.95, 221.4), tgt: g(-869.3, -49.45, 218.0), lens: 18 }) },
 ];
 
+// ---------- 戏自己配的光：刘心忠那一指杖头一亮、三发身上各一圈绿光往外扩（收到了、拐回来）；炮撕 L1 那一下地上一舔绿火 ----------
+const FIRE_GREEN = hexRgb('#46ff3c'), FIRE_CORE = hexRgb('#d9ff9a');
+const fxAt = (story: number): ScreenFx => {
+  const a = actionTime(story - s0, stops);
+  const glows: GlowItem[] = [], lights: FxLight[] = [];
+  const g0 = a - GUIDE;
+  if (g0 > -0.03 && g0 < 0.3) {
+    const k = g0 < 0 ? (g0 + 0.03) / 0.03 : Math.exp(-g0 / 0.08);
+    const head = liuStaffHead(liuAt(a));
+    glows.push({ a: head, w: 0.25 + 0.45 * k, color: FIRE_CORE, alpha: 0.9 * k, hot: 0.6 }, { a: head, w: 0.5 + 0.9 * k, color: FIRE_GREEN, alpha: 0.45 * k });
+    lights.push({ at: head, color: '#7dff5a', intensity: 28 * k, distance: 8 });
+  }
+  const r = a - (GUIDE + 0.05);
+  if (r > 0 && r < 0.22)
+    for (const path of [m1Path, m2Path, m3Path]) {
+      const st = homingStateAt(path, a);
+      if (st) glows.push({ a: st.p, w: 0.35 + 1.3 * (r / 0.22), color: FIRE_GREEN, alpha: 0.65 * (1 - r / 0.22) ** 2, shape: 'ring' });
+    }
+  const l0 = a - TEAR;
+  if (l0 > -0.01 && l0 < 0.2) {
+    const k = Math.exp(-Math.max(0, l0) / 0.07);
+    glows.push({ a: up(L1, -0.85), w: 0.4 + 0.9 * k, color: FIRE_GREEN, alpha: 0.5 * k, bias: 0.6 });
+    lights.push({ at: up(L1, -0.4), color: '#7dff5a', intensity: 16 * k, distance: 6 });
+  }
+  return { glows, lights };
+};
+
 export const times = { KICK, STRIKE, CRASH, SUMMON, LEAP, SPIN, STAMP, RISE, BACKHAND, THROW, LAND1, SPRINT0, LAUNCH, CUT, LAND2, endA };
+/** 甩炮那一截配声（声音.ts）：炮擦身而过的几下（近的放重破空）、炮撕 L1、旋子、刘心忠那一指；动作秒 */
+export const chaseSounds = {
+  passes: [
+    { t: 4.842, at: m1.at(4.842), near: true }, // m1 擦头顶（离头 0.3 格）
+    { t: 5.496, at: m2.at(5.496), near: false }, // m2 咬到腿后头（0.7 格）
+    { t: 5.692, at: m2.at(5.692), near: true }, // m2 从旋子背上擦过（0.5 格）
+    { t: 6.254, at: m3.at(6.254), near: true }, // m3 擦着他过墙根（0.6 格）
+    { t: 6.421, at: m1.at(6.421), near: false }, // m1 擦脚底扎矮墙（0.3 格，紧跟着炸）
+  ],
+  tear: { t: TEAR, at: L1 },
+  xuanzi: { t: XUANZI.t0, at: runBounds[XZ].from },
+  guide: { t: GUIDE, at: liuPos(GUIDE) },
+};
 
 export const beat: Beat = {
   key,
@@ -943,6 +1161,7 @@ export const beat: Beat = {
   boostRings,
   shots,
   stops,
+  fx: fxAt,
   // 第三声：尖啸体上一圈扭曲、震屏（比第四声小一档；看片乙 11：环只有原版一格大、注意力被天上两团爆炸抢走）
   // 第三声：尖啸体脚下一圈薄空气冲击波环（不从顶上起、缩短 ringSec 并压低 sphereFrac/rim，彻底消除 f=516 大透明玻璃泡，由 3.5x 发光声波环担纲主角）
   hits: [...hits, ...vib.shrieks.map((x): HitEvent => ({ t: x.t, at: [SHRIEKER_N[0], SHRIEKER_N[1], GROUND], kind: 'boom', strength: 1.4, look: { ring: { radius: 6.5, rim: 0.12, sphereSec: 0, sphereFrac: 0.04, ringSec: 0.11 } } }))],
