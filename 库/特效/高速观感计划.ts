@@ -111,6 +111,8 @@ export type BoostShockRingSpec = {
   style?: SpeedStyle;
   /** 强度倍数，默认 1 */
   intensity?: number;
+  /** 动态光倍数，默认同 intensity：机位贴着起爆点时单把灯压下去（金色灯会把两边的深板岩照成砂岩色），环照样亮 */
+  light?: number;
   seed?: number;
 };
 
@@ -394,7 +396,7 @@ export const boostRingLights = (specs: readonly BoostShockRingSpec[], sec: numbe
     const t = Math.max(0, tau);
     const pal = SPEED_STYLES[s.style ?? 'rocket'];
     const r = s.radius ?? 5.8;
-    const k = s.intensity ?? 1;
+    const k = s.light ?? s.intensity ?? 1;
     const intensity = (210 * Math.exp(-t / 0.035) + 75 * Math.exp(-t / 0.18)) * k;
     if (intensity > 1) out.push({ at: vMad(s.at, vNorm(s.dir), 0.5), color: pal.light, intensity, distance: r * 4.5, decay: 1.3 });
   }

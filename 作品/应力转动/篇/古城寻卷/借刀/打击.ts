@@ -140,6 +140,7 @@ const fxOf = (h: Placed<HitEvent>, i: number): HitFx => {
           radius: rb.radius ?? clamp(size * 1.45, 5.2, 8.5),
           rings: rb.rings ?? 3,
           intensity: rb.intensity ?? 1,
+          ...(rb.light !== undefined ? { light: rb.light } : {}),
           style: rb.style ?? 'rocket',
           seed: seed + 131,
         }

@@ -129,7 +129,7 @@ export type HitEvent = {
     /** explosion：坑沿压斜翘起方块配置（传 false 关闭） */
     rimTilt?: RimTiltOptions | boolean;
     /** explosion：火箭跳起爆定向气爆推冲环（自动叠加定向气环、推进火流、动态光与双层冲击扭曲） */
-    rocketBoost?: { dir: V3; radius?: number; rings?: number; intensity?: number; style?: SpeedStyle };
+    rocketBoost?: { dir: V3; radius?: number; rings?: number; intensity?: number; light?: number; style?: SpeedStyle };
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     /** sphereSec、sphereFrac、ringSec 同 冲击扭曲状态.ts 的 Shock（折射球停几秒、球占环多大、环跑开用几秒），不给照默认；sphereSec 0 = 不停球、一出来就是往外推的环 */
     ring?: { radius?: number; rim?: number; sphereSec?: number; sphereFrac?: number; ringSec?: number };
