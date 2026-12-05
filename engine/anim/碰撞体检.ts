@@ -4,8 +4,11 @@
 // 视线（主体被挡、前景挡屏）从镜头往外找方块时，镜头所在的那片实心不算（方块的面只朝外画，镜头入墙时看得穿），栅栏这类看得穿的按 sight 形状不算。
 // 撞了没碎（用户 12-05「这边撞了方块，为什么不撞碎方块？」）：人、怪这一刻够快、身子贴上还没碎的实心，前后一小段时间附近又没有方块碎，就记一条。
 // 脚（腿、监守者的臂）踩在脚底那一层上的不算（站、跑、落地）；身子、头碰到地面（被打飞砸地、滑过台阶）、哪一块碰到脚底以上的方块（撞墙、擦墙）算，正往外离开的那一面不算。
+// 刀（用户 12-05「刀碰撞逻辑很有问题……写一个刀的碰撞检查，方便一键排查所有问题」）：逐帧查刀身插进别人身子、那一刻又没在砍他（刀穿身）；
+// 按刀的每一下（体检表给的 BladeStrike）查刀够没够着目标（砍中够不着）、打碎打死劈开时刀到没到（碎早了）、火花裂纹斩击弧炸点落没落在刀上（火花离刀）。
 import { ASPECT_HALF_WIDTH, sightDir, type Cam } from '../core/机位.ts';
 import type { V3 } from '../core/坐标.ts';
+import { clamp01, lerpV } from '../core/数学.ts';
 import { boxCorners, boxDepth, boxPoint, escapeAlong, footGround, pointDepth, raycast, segmentHit, sightHit, solidAtPoint, type Cell, type CellShapes, type SolidBox } from '../core/体素碰撞.ts';
 
 /** 身上的一块（头、身子、腿……），摆好了姿势的方盒 */
@@ -13,6 +16,8 @@ export type BodyPart = { name: string; box: SolidBox };
 export type AuditActor = {
   who: string;
   parts: readonly BodyPart[];
+  /** 手臂：只给刀查（刀穿身、够不着），不查方块穿模（原版碰撞箱不含手臂，挥刀时手臂常扫过墙边） */
+  arms?: readonly BodyPart[];
   /** 身子本来就该在方块里（钻出、钻地、倒下）：不查穿模，别的照查 */
   noClip?: boolean;
   /** 站在地上（不是腾空、钻地）时给：脚底、脚下方形的半宽（原版碰撞箱宽的一半） */
@@ -39,15 +44,65 @@ export type AuditFrame = {
   covered?: (p: V3) => boolean;
   /** 给了才查撞了没碎 */
   impact?: ImpactWorld;
+  /** 这一刻出鞘（或连鞘握在手里）的刀：给了才查刀穿身 */
+  blades?: readonly AuditBlade[];
 };
 
-export type FindingKind = '穿模' | '陷地' | '悬空' | '撞了没碎' | '镜头入墙' | '镜头贴墙' | '主体被挡' | '前景挡屏' | '主体太小' | '主体出画' | '范围外';
+/** 刀身中心线：护手 → 刀尖的折线（弯刀按几段算），场景坐标 */
+export type BladeLine = readonly V3[];
+export type AuditBlade = {
+  /** 谁拿的：刀进他自己不查 */
+  who: string;
+  /** 报告里叫什么（刀、刀鞘） */
+  name: string;
+  line: BladeLine;
+  /** 这一刻正砍着、磕着、劈着的（AuditActor.who）：刀进它们的身子是该的，不报 */
+  striking?: readonly string[];
+};
+/** 刀要碰的东西：方盒（身上一块、护盾一块薄板），或带半径的线段（箭、杖；两端一样就是球：炮弹） */
+export type StrikeSolid = { name: string; box: SolidBox } | { name: string; seg: readonly [V3, V3]; radius: number };
+/**
+ * 一下打出来的东西落在哪（火花、刀刃上一溜火花、裂纹起点、炸点、斩击弧），和这一刻的刀身比：
+ * touch（默认）点或折线碰到刀就行，取最近；along 每一点都该在刀上（照刀刃画的一溜火花），取最远；cover 刀身每一点都该在这条线上（斩击弧弧头那条半径），取刀上最远的一点。tol 不给照 markOffset
+ */
+export type StrikeMark = {
+  what: string;
+  points: readonly V3[];
+  fit?: 'touch' | 'along' | 'cover';
+  tol?: number;
+  /** 不跟刀身比、跟这几点比（如劈开的炮炸在哪，比劈开的那一点）：刀没够着目标时照样查 */
+  from?: readonly V3[];
+};
+/** 刀的一下（砍中、磕箭、交锋、劈炮、砍盾、斩击弧……）：体检表按戏里记的打中、护盾挨打、剑技排出来 */
+export type BladeStrike = {
+  /** 段内帧（画面） */
+  frame: number;
+  shot: string;
+  /** 这一下叫什么（报告里写）：砍中、磕箭、交锋、劈开、砍盾、碎盾、砍死、斩击弧 */
+  what: string;
+  /** 戏里记的打中点：报告的格按它给 */
+  at?: V3;
+  /** 打中点在不在画面里（报告的「画里」，0 = 这一镜看不见） */
+  seen?: boolean;
+  /** 谁的刀；这一刻刀身（没出鞘给 null：记了刀的这一下刀却在鞘里，算够不着，值记 Infinity） */
+  who: string;
+  blade: BladeLine | null;
+  /** 打的是谁、这一刻什么形状：给了才查够不着、碎早了 */
+  target?: { who: string; solids: readonly StrikeSolid[] };
+  /** 这一下打碎、打死、劈开目标：刀没到就记碎早了 */
+  breaks?: boolean;
+  /** 刀没够着时往前往后找它哪一帧碰上（k 帧以后，负 = 以前）：那一刻的刀身、目标形状；不给就不找 */
+  around?: (k: number) => { blade: BladeLine | null; solids: readonly StrikeSolid[] } | null;
+  marks?: readonly StrikeMark[];
+};
+
+export type FindingKind = '穿模' | '陷地' | '悬空' | '撞了没碎' | '刀穿身' | '砍中够不着' | '碎早了' | '火花离刀' | '镜头入墙' | '镜头贴墙' | '主体被挡' | '前景挡屏' | '主体太小' | '主体出画' | '范围外';
 export type CollisionFinding = {
   kind: FindingKind;
   level: '问题' | '提示';
   who: string;
   shot: string;
-  /** 最坏那一帧是身上哪一块（穿模） */
+  /** 最坏那一帧是身上哪一块（穿模）；刀穿身是刀进了哪一块，刀的每一下是这一下叫什么 */
   part?: string;
   /** 段内帧（两头都含）、最坏那一帧、最坏的值和单位 */
   first: number;
@@ -57,11 +112,11 @@ export type CollisionFinding = {
   unit: '格' | '米' | '%' | '格/秒';
   /** 这一段里出问题的帧数（隔开不超过 mergeGap 帧的并成一条，中间没出问题的帧不算） */
   frames: number;
-  /** 人、怪的问题（穿模、陷地、悬空）：其中有几帧这个人在画面里（身上哪一块的角投进了画框，挡没挡住不管） */
+  /** 人、怪的问题（穿模、陷地、悬空、刀穿身）：其中有几帧这个人在画面里（身上哪一块的角投进了画框，挡没挡住不管）；刀的每一下是打中点在不在画里 */
   seen?: number;
   /** 最坏那一帧碰到的格（场景格） */
   cells: Cell[];
-  /** 撞了没碎：最坏那一帧碰的是什么方块、建议补成什么 */
+  /** 撞了没碎：最坏那一帧碰的是什么方块、建议补成什么；刀的每一下：差在哪（刀第几帧才碰上、哪样东西离刀多远） */
   hint?: string;
 };
 export type AuditOptions = {
@@ -86,14 +141,20 @@ export type AuditOptions = {
   /** 撞了没碎：快过这个才查（格/秒，默认 6，原版疾跑 5.6）、离方块这么近算贴上（格，默认 0.15） */
   impactSpeed?: number;
   impactTouch?: number;
+  /** 刀穿身：刀身中心线插进别人身上的方盒超过这么深才报（格，默认 0.08 ≈ 李樱的 1.4 像素；刀身半厚 0.03，贴着皮擦过不报） */
+  bladeDepth?: number;
+  /** 砍中够不着、碎早了：刀身中心线离目标表面超过这么远算没碰上（格，默认 0.2：刀身半厚 0.03 加上一帧里刀尖能走的一小截） */
+  bladeReach?: number;
+  /** 火花离刀：打出来的东西离刀身超过这么远才报（格，默认 0.25 ≈ 李樱的 4 像素，火星团本身有这么大） */
+  markOffset?: number;
 };
 export type ShotSubject = { shot: string; first: number; last: number; who: string | null };
 export type CollisionAudit = { findings: CollisionFinding[]; subjects: ShotSubject[]; frames: number };
 
-const problemKinds: ReadonlySet<FindingKind> = new Set(['穿模', '陷地', '悬空', '撞了没碎', '镜头入墙', '镜头贴墙', '主体被挡', '前景挡屏']);
+const problemKinds: ReadonlySet<FindingKind> = new Set(['穿模', '陷地', '悬空', '撞了没碎', '刀穿身', '砍中够不着', '碎早了', '火花离刀', '镜头入墙', '镜头贴墙', '主体被挡', '前景挡屏']);
 // 值越小越坏的几种（距离、占比），别的越大越坏
 const smallerIsWorse: ReadonlySet<FindingKind> = new Set(['镜头贴墙', '主体被挡', '主体太小']);
-const unitOf: Record<FindingKind, CollisionFinding['unit']> = { '穿模': '格', '陷地': '格', '悬空': '格', '撞了没碎': '格/秒', '镜头入墙': '格', '镜头贴墙': '米', '主体被挡': '米', '前景挡屏': '%', '主体太小': '%', '主体出画': '%', '范围外': '格' };
+const unitOf: Record<FindingKind, CollisionFinding['unit']> = { '穿模': '格', '陷地': '格', '悬空': '格', '撞了没碎': '格/秒', '刀穿身': '格', '砍中够不着': '格', '碎早了': '格', '火花离刀': '格', '镜头入墙': '格', '镜头贴墙': '米', '主体被挡': '米', '前景挡屏': '%', '主体太小': '%', '主体出画': '%', '范围外': '格' };
 
 const sub = (a: readonly number[], b: readonly number[]): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
 const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
@@ -127,7 +188,7 @@ export const projectPoint = (v: View, p: readonly number[], near = NEAR): V3 | n
   if (z <= near) return null;
   return [dot(d, v.right) / (z * v.tanH), dot(d, v.up) / (z * v.tanV), z];
 };
-const inFrame = (q: V3 | null) => !!q && Math.abs(q[0]) <= 1 && Math.abs(q[1]) <= 1;
+export const inFrame = (q: V3 | null) => !!q && Math.abs(q[0]) <= 1 && Math.abs(q[1]) <= 1;
 /** 过画面点 (x, y)（−1～1）的视线方向，沿视线的分量是 1：深度 d 对应沿它走 d × |dir| */
 const rayThrough = (v: View, x: number, y: number): V3 => [0, 1, 2].map((a) => v.forward[a]! + v.right[a]! * x * v.tanH + v.up[a]! * y * v.tanV) as V3;
 
@@ -225,11 +286,206 @@ const impactHint = (world: CellShapes, hits: readonly ImpactContact[], v: V3, sp
   return `${names}；${fix}`;
 };
 
+// ---------- 刀：几何（线段、折线对方盒、对带半径的线段）。方盒可以被拉歪成平行六面体（身子竖着压扁时），下面几样对平行六面体都是准的 ----------
+const at3 = (a: readonly number[], b: readonly number[], t: number): V3 => lerpV(a, b, t) as V3;
+const dist3 = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+
+/** 点到线段 ab 的距离 */
+export const pointSegmentDistance = (p: readonly number[], a: readonly number[], b: readonly number[]): number => {
+  const ab = sub(b, a);
+  const L = dot(ab, ab);
+  return dist3(p, at3(a, b, L > 0 ? clamp01(dot(sub(p, a), ab) / L) : 0));
+};
+/** 两条线段之间最近的距离（Ericson《Real-Time Collision Detection》5.1.9 的 ClosestPtSegmentSegment） */
+export const segmentSegmentDistance = (p1: readonly number[], q1: readonly number[], p2: readonly number[], q2: readonly number[]): number => {
+  const d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2);
+  const a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+  const eps = 1e-12;
+  if (a <= eps && e <= eps) return dist3(p1, p2);
+  let s: number, t: number;
+  if (a <= eps) [s, t] = [0, clamp01(f / e)];
+  else {
+    const c = dot(d1, r);
+    if (e <= eps) [s, t] = [clamp01(-c / a), 0];
+    else {
+      const b = dot(d1, d2), denom = a * e - b * b;
+      s = denom > eps ? clamp01((b * f - c * e) / denom) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) [s, t] = [clamp01(-c / a), 0];
+      else if (t > 1) [s, t] = [clamp01((b - c) / a), 1];
+    }
+  }
+  return dist3(at3(p1, q1, s), at3(p2, q2, t));
+};
+/** 方盒的六个面：朝里的单位法线 n 和偏移 d，点 p 在这个面里面多深 = n·p − d（六个都是正的才在盒里） */
+const boxFaces = (b: SolidBox): { n: V3; d: number }[] =>
+  [0, 1, 2].flatMap((i) => {
+    const e = b.edges[i]!;
+    let n = unit(cross(b.edges[(i + 1) % 3]!, b.edges[(i + 2) % 3]!));
+    if (dot(n, e) < 0) n = [-n[0], -n[1], -n[2]];
+    const far: V3 = [b.origin[0] + e[0], b.origin[1] + e[1], b.origin[2] + e[2]];
+    return [{ n, d: dot(n, b.origin) }, { n: [-n[0], -n[1], -n[2]] as V3, d: -dot(n, far) }];
+  });
+/**
+ * 线段 ab 插进方盒最深多少（格）：段上一点的深度是它到六个面里最近那个的距离，沿段是六条直线取最小（凹的折线），最大值落在端点或两条直线的交点上，挨个算准的；
+ * 没插进去 depth 是 0。at 是最深的那一点
+ */
+export const segmentBoxDepth = (a: readonly number[], b: readonly number[], box: SolidBox): { depth: number; at: V3 } => {
+  const ab = sub(b, a);
+  const lines = boxFaces(box).map((f) => ({ c: dot(f.n, a) - f.d, k: dot(f.n, ab) }));
+  const ts = [0, 1];
+  for (let i = 0; i < lines.length; i++)
+    for (let j = i + 1; j < lines.length; j++) {
+      const dk = lines[i]!.k - lines[j]!.k;
+      if (Math.abs(dk) < 1e-12) continue;
+      const t = (lines[j]!.c - lines[i]!.c) / dk;
+      if (t > 0 && t < 1) ts.push(t);
+    }
+  let best = { depth: -Infinity, t: 0 };
+  for (const t of ts) {
+    const d = Math.min(...lines.map((l) => l.c + l.k * t));
+    if (d > best.depth) best = { depth: d, t };
+  }
+  return { depth: Math.max(0, best.depth), at: at3(a, b, best.t) };
+};
+/** 解 n ≤ 3 元的线性方程组（高斯消元，选主元）；奇异给 null */
+const solveSmall = (m: number[][], r: number[]): number[] | null => {
+  const n = r.length;
+  const A = m.map((row, i) => [...row, r[i]!]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let i = c + 1; i < n; i++) if (Math.abs(A[i]![c]!) > Math.abs(A[piv]![c]!)) piv = i;
+    if (Math.abs(A[piv]![c]!) < 1e-12) return null;
+    [A[c], A[piv]] = [A[piv]!, A[c]!];
+    for (let i = 0; i < n; i++) {
+      if (i === c) continue;
+      const k = A[i]![c]! / A[c]![c]!;
+      for (let j = c; j <= n; j++) A[i]![j]! -= k * A[c]![j]!;
+    }
+  }
+  return A.map((row, i) => row[n]! / row[i]!);
+};
+/**
+ * 点到方盒的距离（在里面是 0）：方盒上的点是 origin + Σ cᵢ·edgeᵢ（cᵢ 在 0～1），离 p 最近的那组 c 每个分量要么在 0、要么在 1、要么由最小二乘定；
+ * 27 种组合挨个解、留落在盒上的取最近，平行六面体（棱不互相垂直）也准
+ */
+export const pointBoxDistance = (p: readonly number[], b: SolidBox): number => {
+  const E = b.edges, d = sub(p, b.origin);
+  const G = E.map((x) => E.map((y) => dot(x, y))), r = E.map((x) => dot(x, d));
+  let best = Infinity;
+  for (let mask = 0; mask < 27; mask++) {
+    // 0 自由、1 定在 0、2 定在 1
+    const mode = [mask % 3, Math.floor(mask / 3) % 3, Math.floor(mask / 9)];
+    const c: number[] = mode.map((m) => (m === 2 ? 1 : 0));
+    const free = [0, 1, 2].filter((i) => mode[i] === 0);
+    if (free.length) {
+      const fixed = [0, 1, 2].filter((i) => mode[i] !== 0);
+      const sol = solveSmall(free.map((i) => free.map((j) => G[i]![j]!)), free.map((i) => r[i]! - fixed.reduce((s, j) => s + G[i]![j]! * c[j]!, 0)));
+      if (!sol || sol.some((x) => x < -1e-9 || x > 1 + 1e-9)) continue;
+      free.forEach((i, k) => (c[i] = sol[k]!));
+    }
+    const q = boxPoint(b, c[0]!, c[1]!, c[2]!);
+    best = Math.min(best, dist3(p, q));
+  }
+  return best;
+};
+/** 线段到方盒的距离：碰上了是 0；没碰上时离盒的距离沿线段是凸的，三分找最小 */
+export const segmentBoxDistance = (a: readonly number[], b: readonly number[], box: SolidBox): number => {
+  if (segmentBoxDepth(a, b, box).depth > 0) return 0;
+  let [lo, hi] = [0, 1];
+  const f = (t: number) => pointBoxDistance(at3(a, b, t), box);
+  for (let i = 0; i < 48; i++) {
+    const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+    if (f(m1) <= f(m2)) hi = m2;
+    else lo = m1;
+  }
+  return Math.min(f((lo + hi) / 2), f(0), f(1));
+};
+/** 刀身（折线）离一样东西的表面多远（碰上、插进去都是 0） */
+export const lineSolidDistance = (line: BladeLine, s: StrikeSolid): number => {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const d = 'box' in s ? segmentBoxDistance(line[i - 1]!, line[i]!, s.box) : Math.max(0, segmentSegmentDistance(line[i - 1]!, line[i]!, s.seg[0], s.seg[1]) - s.radius);
+    best = Math.min(best, d);
+  }
+  return line.length === 1 ? ('box' in s ? pointBoxDistance(line[0]!, s.box) : Math.max(0, pointSegmentDistance(line[0]!, s.seg[0], s.seg[1]) - s.radius)) : best;
+};
+/** 点到折线（只有一点就是到那一点）的距离 */
+export const linePointDistance = (line: readonly (readonly number[])[], p: readonly number[]): number => {
+  if (line.length === 1) return dist3(p, line[0]!);
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) best = Math.min(best, pointSegmentDistance(p, line[i - 1]!, line[i]!));
+  return best;
+};
+/** 两条折线之间最近的距离 */
+const linesDistance = (x: readonly (readonly number[])[], y: readonly (readonly number[])[]): number => {
+  if (x.length === 1) return linePointDistance(y, x[0]!);
+  if (y.length === 1) return linePointDistance(x, y[0]!);
+  let best = Infinity;
+  for (let i = 1; i < x.length; i++) for (let j = 1; j < y.length; j++) best = Math.min(best, segmentSegmentDistance(x[i - 1]!, x[i]!, y[j - 1]!, y[j]!));
+  return best;
+};
+/** 打出来的东西离刀（给了 from 就是离那几点）多远（StrikeMark 的 fit 见类型） */
+export const markOffset = (m: StrikeMark, blade: BladeLine): number => {
+  const ref = m.from ?? blade;
+  const fit = m.fit ?? 'touch';
+  if (fit === 'touch') return linesDistance(m.points, ref);
+  if (fit === 'along') return Math.max(...m.points.map((p) => linePointDistance(ref, p)));
+  return Math.max(...ref.map((p) => linePointDistance(m.points, p)));
+};
+
+/** 刀没够着时，往前往后各找这么多帧看它哪一帧碰上 */
+const STRIKE_SEARCH = 15;
+/** 刀碰过以后这么多帧以内碎的，算刀刚走、不算碎早了（打击停顿外动作还在走，碎的那一刻刀常已扫过去一两帧） */
+const JUST_PASSED = 3;
+/** 刀的每一下（体检表的 strikes）：刀够没够着目标（砍中够不着）、打碎打死劈开时刀到没到（碎早了）、够着了的再看打出来的东西落没落在刀上（火花离刀） */
+export const auditBladeStrikes = (strikes: readonly BladeStrike[], o: Pick<AuditOptions, 'bladeReach' | 'markOffset'> = {}): CollisionFinding[] => {
+  const reach = o.bladeReach ?? 0.2, markTol = o.markOffset ?? 0.25;
+  const gapOf = (blade: BladeLine | null, solids: readonly StrikeSolid[]) => (blade && solids.length ? Math.min(...solids.map((s) => lineSolidDistance(blade, s))) : Infinity);
+  const out: CollisionFinding[] = [];
+  const add = (s: BladeStrike, kind: FindingKind, who: string, value: number, part: string, hint: string, at: readonly number[] | undefined) =>
+    out.push({ kind, level: '问题', who, shot: s.shot, part, first: s.frame, last: s.frame, worstFrame: s.frame, worst: value, unit: '格', frames: 1, ...(s.seen !== undefined ? { seen: s.seen ? 1 : 0 } : {}), cells: at ? [cellOf(at)] : [], hint });
+  for (const s of strikes) {
+    let reached = true;
+    if (s.target) {
+      const gap = gapOf(s.blade, s.target.solids);
+      if (gap > reach) {
+        // 离这一下最近的、刀碰上目标的那一帧（同样近先看以后）
+        let k: number | null = null;
+        for (let d = 1; d <= STRIKE_SEARCH && k === null && s.around; d++)
+          for (const kk of [d, -d]) {
+            const r = s.around(kk);
+            if (r && gapOf(r.blade, r.solids) <= reach) {
+              k = kk;
+              break;
+            }
+          }
+        reached = false;
+        if (!(s.breaks && s.blade && k !== null && k < 0 && k >= -JUST_PASSED)) {
+          const when = !s.blade ? '这一刻刀在鞘里' : k === null ? `前后 ${STRIKE_SEARCH} 帧刀都没碰上` : k > 0 ? `刀晚 ${k} 帧（第 ${s.frame + k} 帧）才碰上` : `刀早 ${-k} 帧（第 ${s.frame + k} 帧）碰过，这一下记在刀走开以后`;
+          const kind: FindingKind = s.breaks && (k === null || k > 0) ? '碎早了' : '砍中够不着';
+          add(s, kind, s.target.who, gap, s.what, `${Number.isFinite(gap) ? `刀离${s.target.who} ${gap.toFixed(2)} 格；` : ''}${when}`, s.at);
+        }
+      }
+    }
+    // 这一刻刀没碰着目标（报了够不着，或刀刚走）：跟刀身比的火花、裂纹离刀就是那一截，不再报；跟别处比的（from）照查
+    if (!s.blade) continue;
+    const over = (s.marks ?? [])
+      .filter((m) => reached || m.from)
+      .map((m) => ({ m, d: markOffset(m, s.blade!), tol: m.tol ?? markTol }))
+      .filter((x) => x.d > x.tol);
+    if (!over.length) continue;
+    const worst = over.reduce((x, y) => (y.d - y.tol > x.d - x.tol ? y : x));
+    add(s, '火花离刀', s.target?.who ?? s.who, worst.d, `${s.what}·${worst.m.what}`, over.map((x) => `${x.m.what}离${x.m.from ? '劈开处' : '刀'} ${x.d.toFixed(2)} 格（限 ${x.tol}）`).join('、'), worst.m.points[0]);
+  }
+  return out;
+};
+
 export const auditCollisions = (frames: readonly AuditFrame[], o: AuditOptions): CollisionAudit => {
   const minDepth = o.minDepth ?? 0.1, groundTol = o.groundTol ?? 0.1, nearClear = o.nearClear ?? 0.2;
   const minSubjectHeight = o.minSubjectHeight ?? 0.06, screenGrid = o.screenGrid ?? [16, 9], shareLimit = o.foregroundShare ?? 0.5;
   const emptyForeground = o.emptyForeground ?? 2, mergeGap = o.mergeGap ?? 2;
-  const impactSpeed = o.impactSpeed ?? 6, impactTouch = o.impactTouch ?? 0.15;
+  const impactSpeed = o.impactSpeed ?? 6, impactTouch = o.impactTouch ?? 0.15, bladeDepth = o.bladeDepth ?? 0.08;
   const findings: CollisionFinding[] = [];
   const open = new Map<string, CollisionFinding>();
   // seen：人、怪的问题给这一帧这个人在不在画面里
@@ -293,6 +549,19 @@ export const auditCollisions = (frames: readonly AuditFrame[], o: AuditOptions):
       const top = footGround(f.world, feet[0], feet[1], feet[2] + groundTol, a.standing.halfWidth, 8);
       const gap = top === null ? 8 : feet[2] - top;
       if (gap > groundTol) note('悬空', a.who, f, gap, top === null ? [] : [cellOf([feet[0], feet[1], top - 0.5])], undefined, seen);
+    }
+    // 刀穿身：不看方块，范围外的人怪照查；手臂算
+    for (const b of f.blades ?? []) {
+      for (const a of f.actors) {
+        if (a.who === b.who || b.striking?.includes(a.who)) continue;
+        let deepest = { depth: 0, part: '', at: null as V3 | null };
+        for (const p of [...a.parts, ...(a.arms ?? [])])
+          for (let i = 1; i < b.line.length; i++) {
+            const r = segmentBoxDepth(b.line[i - 1]!, b.line[i]!, p.box);
+            if (r.depth > deepest.depth) deepest = { depth: r.depth, part: p.name, at: r.at };
+          }
+        if (deepest.depth > bladeDepth) note('刀穿身', a.who, f, deepest.depth, [cellOf(deepest.at!)], `${b.name}进${deepest.part}`, [...a.parts, ...(a.arms ?? [])].some((p) => boxCorners(p.box).some((c) => inFrame(projectPoint(v, c)))));
+      }
     }
     if (!covered(f.cam.pos)) {
       note('范围外', '镜头', f, 0);
@@ -376,6 +645,8 @@ export type CollisionProfile = {
   notes?: readonly string[];
   /** 逐帧查不出、按事件查的（如戏里记了撞墙打中、打中点贴着的方块却没碎）：格是场景格，同逐帧的一起换成游戏坐标 */
   extraFindings?: (key: string) => CollisionFinding[];
+  /** 这一段里刀的每一下（auditBladeStrikes 查够不着、碎早了、火花离刀） */
+  strikes?: (key: string) => readonly BladeStrike[];
 };
 export type SegmentAudit = { key: string; sec: number; frames: number; findings: CollisionFinding[]; subjects: ShotSubject[] };
 /** 按体检表逐段采样、查（keys 不给 = 全部段）；格换成游戏坐标 */
@@ -385,6 +656,6 @@ export const auditProfile = (p: CollisionProfile, keys?: readonly string[], o: O
     .map((seg) => {
       const frames = Array.from({ length: seg.frames }, (_, n) => seg.sample(n));
       const r = auditCollisions(frames, { ...o, fps: p.fps, aspect: p.aspect });
-      const findings = [...r.findings, ...(p.extraFindings?.(seg.key) ?? [])].sort((x, y) => x.first - y.first || x.kind.localeCompare(y.kind));
+      const findings = [...r.findings, ...(p.extraFindings?.(seg.key) ?? []), ...auditBladeStrikes(p.strikes?.(seg.key) ?? [], o)].sort((x, y) => x.first - y.first || x.kind.localeCompare(y.kind));
       return { key: seg.key, sec: seg.sec, frames: seg.frames, findings: findings.map((f) => ({ ...f, cells: f.cells.map((c) => [...p.cellToGame(c)] as Cell) })), subjects: r.subjects };
     });
