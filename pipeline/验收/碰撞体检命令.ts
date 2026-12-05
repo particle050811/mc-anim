@@ -1,5 +1,5 @@
 // anim verify collide [<选择器…>] [--out <目录>] [--splice <拼接表.tsv>]：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件，默认导出 engine/anim/碰撞体检.ts 的 CollisionProfile）
-// 逐帧查穿模、站着时悬空陷地、镜头入墙贴墙、主体被挡、前景挡屏（问题），主体太小、出画、方块数据管不到（提示），每段出一张表（Markdown）和一份 JSON 给程序用。
+// 逐帧查穿模、站着时悬空陷地、撞了没碎、镜头入墙贴墙、主体被挡、前景挡屏（问题），主体太小、出画、方块数据管不到（提示），每段出一张表（Markdown）和一份 JSON 给程序用。
 // 只读代码：不渲染、不过闸。体检表连同 engine/anim/碰撞体检.ts 用 esbuild 打包在本进程跑（源码/打包加载.ts，和 verify motion 一样），渲染代码不引它们，改了不动段指纹。
 // 默认出到 <数据根>/run/草稿/<UTC>-工作-碰撞体检/；--splice 给成片的 拼接表.tsv 就多一列全片帧。有不止一两帧的问题时退出码 1。
 import fs from 'node:fs';
@@ -17,11 +17,11 @@ import { utcMonthDayTime } from '../运行记录/记录.ts';
 export const collideUsage = 'verify collide [<选择器…>] [--out <目录>] [--splice <拼接表.tsv>]';
 type ProfileRun = { file: string; name: string; notes: readonly string[]; segments: SegmentAudit[] };
 
-const problemOrder: FindingKind[] = ['穿模', '陷地', '悬空', '镜头入墙', '镜头贴墙', '主体被挡', '前景挡屏'];
+const problemOrder: FindingKind[] = ['穿模', '陷地', '悬空', '撞了没碎', '镜头入墙', '镜头贴墙', '主体被挡', '前景挡屏'];
 const hintOrder: FindingKind[] = ['主体太小', '主体出画', '范围外'];
-/** 不到这么多帧的算「一闪而过」，单列、不算进退出码 */
+/** 不到这么多帧的算「一闪而过」，单列、不算进退出码；撞了没碎撞上那一下本来就短，不算 */
 const briefFrames = 3;
-const isBrief = (f: CollisionFinding) => f.frames < briefFrames;
+const isBrief = (f: CollisionFinding) => f.kind !== '撞了没碎' && f.frames < briefFrames;
 
 /** 作品根下的碰撞体检表 */
 export const findCollisionProfiles = (root: string): string[] => {
@@ -61,11 +61,20 @@ const fmtCells = (f: CollisionFinding) => f.cells.slice(0, 4).map((c) => `(${c.j
 const whoOf = (f: CollisionFinding) => `${f.who}${f.part ? `（${f.part}）` : ''}`;
 
 const segmentTable = (seg: SegmentAudit, fps: number, filmStart: number | undefined): string[] => {
-  const rows = seg.findings.filter((f) => !isBrief(f));
+  const solid = seg.findings.filter((f) => !isBrief(f));
+  const rows = solid.filter((f) => f.kind !== '撞了没碎');
   const brief = seg.findings.filter(isBrief);
   const film = filmStart !== undefined;
   const lines = [`## ${seg.key}（${seg.sec} 秒，${seg.frames} 帧${film ? `，全片第 ${filmStart} 帧起` : ''}）`, ''];
   if (!seg.findings.length) lines.push('没查出问题。', '');
+  const impacts = solid.filter((f) => f.kind === '撞了没碎');
+  if (impacts.length) {
+    lines.push('撞了没碎：', '', `| 段内帧 | 最快帧 |${film ? ' 全片帧 |' : ''} 谁（碰到的部位） | 镜 | 帧数 | 画里 | 速度 | 哪几格（游戏坐标） | 方块；建议 |`);
+    lines.push(`|---|---|${film ? '---|' : ''}---|---|---|---|---|---|---|`);
+    for (const f of impacts)
+      lines.push(`| ${f.first}–${f.last} | ${f.worstFrame} |${film ? ` ${filmStart! + f.worstFrame} |` : ''} ${whoOf(f)} | ${f.shot} | ${f.frames} | ${f.seen ?? ''} | ${fmtValue(f)} | ${fmtCells(f)} | ${f.hint ?? ''} |`);
+    lines.push('');
+  }
   if (rows.length) {
     lines.push(`| 级 | 问题 | 谁 | 镜 | 段内秒 | 段内帧 | 帧数 | 画里 | 最深 / 值 | 最坏帧 |${film ? ' 全片帧 |' : ''} 哪几格（游戏坐标） |`);
     lines.push(`|---|---|---|---|---|---|---|---|---|---|${film ? '---|' : ''}---|`);
@@ -106,6 +115,7 @@ export const runCollisionAudit = async (args: string[]) => {
     `${stamp} UTC，代码 ${commit ? `${commit.commit.slice(0, 8)}${commit.dirty ? '（工作区有没提交的改动）' : ''}` : '（不在 git 里）'}，\`anim ${collideUsage}\`。`,
     '',
     '- 段内帧就是 `anim still <段> <帧>` 的帧号，段内秒是画面秒（打击停顿也算在里面）；格是游戏坐标，同 `anim world block` 和编排里的 `G4(x, y, z)`。',
+    '- 撞了没碎（用户 12-05）：人、怪够快（值是速度，格/秒）、身子贴上没碎的实心，前后一小段时间附近又没有方块碎；脚踩地面不算，被打飞砸地、滑过台阶、撞墙、擦墙算。「方块；建议」是碰到的方块和建议补成什么，只是建议。',
     '- 问题：穿模（身子插进方块多深）、陷地、悬空（站着时脚底离地面，格）、镜头入墙（镜头点陷进方块多深）、镜头贴墙（视锥里近裁面前不到 0.2 米就碰到方块，值是近裁面到方块多远；镜头背后、旁边的墙不算）、主体被挡（镜头到主体胸口、头两条线都被方块挡住，值是挡住处离镜头多远）、前景挡屏（镜头到主体的前一半、离主体 1 米以上的方块挡住画面的占比，朝上的地面不算）。挡视线时镜头所在的那片实心不算（从里面看得穿），栅栏、玻璃板、铁栏杆、梯子不算。',
     '- 「画里」：穿模、陷地、悬空那几帧里，这个人有几帧在画面里（身上哪一块投进了画框，被挡没挡不管）；0 = 这一镜看不见，先不急。',
     '- 提示：主体太小（投到画面上的高不到画面高 6%）、主体出画（胸口、头都不在画面里，值是近的那个离画面中心多远，100% = 画面边，在镜头背后记 100%）、范围外（方块数据管不到，没查）。',

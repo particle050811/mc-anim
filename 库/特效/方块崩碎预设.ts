@@ -1,10 +1,14 @@
-// 方块崩碎事件类型与爆山级破坏预设（零 asset: 纯模块，不引 react、three、真实方块表，可供纯模块时间线/声音/环境交互安全导入）。
-// 爆山级四档预设（mortarBig、wallBreach、wardenSlam、sonicTrench）对标《设身处地10》0:48、6:12、10:04、11:26.5（用户 12-04 第 7 条）。
-// 重击/爆山级大碎块默认留金色/冷青色亮线（用户 12-04 拍板第 6 条）。
+// 方块崩碎事件类型与 'mountain' 档的破坏预设（零 asset: 纯模块，不引 react、three、真实方块表，可供纯模块时间线/声音/环境交互安全导入）。
+// 'mountain' 这一档现在是爆墙级（用户 12-05 定：「我们的画面应该只能做出爆墙级，做不出爆山级，所以以爆墙级为目标去做」；名字发布后再改）：
+// - 人被打飞、强者冲撞撞墙：撞出比身子大一圈的洞（洞最大约 3 × 3.8 格），墙薄就撞穿；洞沿压斜翘起（rimTilt）；碎块顺冲击方向飞出去、落地。
+// - 砸地、炮落地：坑跟力度走，最重到原版 TNT（威力 4）炸在土里那么大（半径 3 格上下，最大 3.6）；坑沿崩开、压斜。
+// - 监守者撞墙、音爆：路径上的墙开洞、打穿，沟宽 3～5 格，不扫平整条街。
+// - 碎块读得清：整块、半块为主（不过一格大，看得出是哪种方块），一下一两百块以内、飞 10～25 格/秒；不要满屏成片的飞石幕，不要贴镜头一闪一闪的大块。
+// 四档（mortarBig 炮坑、wallBreach 撞墙洞、wardenSlam 监守者砸地、sonicTrench 音爆沟）是默认量，调用处显式给的优先。重击大碎块留金色/冷青色亮线（用户 12-04 拍板第 6 条）。
 import type { V3 } from '../../engine/core/坐标.ts';
 import type { Rgb } from './烟尘计划.ts';
 
-/** 爆山级破坏尺度档位：normal 保持原样（兼容旧段）；mountain 开启多尺度成片飞石、大碎块亮线与高速飞散 */
+/** 破坏尺度档位：normal 保持原样（兼容旧段）；mountain 是爆墙级（见文件头）：整块、半块为主的碎法、大碎块可留亮线 */
 export type BreakScaleMode = 'normal' | 'mountain';
 
 /** 坑沿/洞口受压倾斜翘起方块：破洞外沿暴露的实心表面方块被震歪翘起后永久卡在原地（对标《设身处地10》6:12.5 与 12-04 第 2 条） */
@@ -28,7 +32,7 @@ export type BreakTrailOptions = {
   width?: number;
   len?: number;
   fall?: number;
-  /** 也从大碎块里挑亮线（用户 12-04 拍板第 6 条：重击/爆山级大碎块留金色亮线），默认 false 兼容旧段 */
+  /** 也从大碎块里挑亮线（用户 12-04 拍板第 6 条：重击大碎块留金色亮线），默认 false 兼容旧段 */
   includeDebris?: boolean;
 };
 
@@ -46,13 +50,13 @@ export type BreakEventCommon = {
   push?: number;
   spread?: number;
   lift?: number;
-  /** 球形爆炸碎块速度封顶（格/秒），默认 1.45 × push（mountain 模式默认 1.85 × push） */
+  /** 球形爆炸碎块速度封顶（格/秒），默认 1.45 × push */
   maxSpeed?: number;
   /** 边缘抖多少（格） */
   jitter?: number;
   /** 边缘锯齿缺口增强（格，默认 0）：> 0 时在洞口/坑沿叠加多瓣撕裂起伏 */
   ragged?: number;
-  /** 破坏尺度档位，默认 normal（保持原样）；mountain 启用多尺度成片飞石与高速锥幕 */
+  /** 破坏尺度档位，默认 normal（保持原样）；mountain 是爆墙级（见 BreakScaleMode） */
   scaleMode?: BreakScaleMode;
   /** 坑沿受压倾斜翘起方块：true 用默认参数；仅 sphere / capsule / cone 生效 */
   rimTilt?: RimTiltOptions | boolean;
@@ -131,83 +135,83 @@ export const MOUNTAIN_BREAK_PRESETS: Record<
     trails: BreakTrailOptions;
   }
 > = {
-  /** 迫击炮爆山级炸坑：半径 5.2 格（直径 ~10.4 格）、深 3.5～4.5 格、满屏多尺度飞石与金色亮线 */
+  /** 炮坑：半径 3 格（TNT 量级）、深 2 格上下，碎块往上往外一个锥面飞 10～25 格/秒、落地 */
   mortarBig: {
-    radius: 5.2,
-    verticalScale: 0.65,
+    radius: 3.0,
+    verticalScale: 0.7,
     scaleMode: 'mountain',
-    jitter: 0.75,
-    ragged: 0.95,
-    push: 34,
-    spread: 16,
-    lift: 18,
-    maxSpeed: 54,
-    maxDebris: 520,
-    chips: 1500,
-    maxParticles: 4200,
+    jitter: 0.6,
+    ragged: 0.6,
+    push: 15,
+    spread: 6,
+    lift: 9,
+    maxSpeed: 24,
+    maxDebris: 150,
+    chips: 280,
+    maxParticles: 1800,
     shatter: 12,
     linger: 2.2,
-    rimTilt: { width: 2.3, maxDeg: 28, maxLift: 0.48, density: 0.68, maxCount: 95 },
-    trails: { count: 72, dur: 0.48, color: GOLD_TRAIL, width: 0.028, fall: 1.05, includeDebris: true },
+    rimTilt: { width: 1.6, maxDeg: 24, maxLift: 0.35, density: 0.6, maxCount: 36 },
+    trails: { count: 22, dur: 0.4, color: GOLD_TRAIL, width: 0.024, fall: 1.1, includeDebris: true },
   },
-  /** 强者撞穿整面厚墙：宽 6.2 格 × 高 5.2 格锯齿状贯穿大洞、成片砖墙向前喷涌翻滚 */
+  /** 撞墙洞：宽 2.4 × 高 3.4 格（比身子大一圈，调用处给了照给的），碎块顺冲击方向往前喷 */
   wallBreach: {
-    width: 6.2,
-    height: 5.2,
+    width: 2.4,
+    height: 3.4,
     scaleMode: 'mountain',
-    jitter: 0.65,
-    ragged: 1.15,
-    push: 34,
-    spread: 18,
-    lift: 11,
-    maxDebris: 460,
-    chips: 1300,
-    maxParticles: 3600,
+    jitter: 0.5,
+    ragged: 0.6,
+    push: 15,
+    spread: 5,
+    lift: 4,
+    maxDebris: 130,
+    chips: 260,
+    maxParticles: 1600,
     shatter: 12,
     linger: 2.2,
-    rimTilt: { width: 2.0, maxDeg: 26, maxLift: 0.4, density: 0.62, maxCount: 80 },
-    trails: { count: 68, dur: 0.44, color: GOLD_TRAIL, width: 0.026, fall: 1.1, includeDebris: true },
+    rimTilt: { width: 1.4, maxDeg: 22, maxLift: 0.3, density: 0.55, maxCount: 30 },
+    trails: { count: 18, dur: 0.38, color: GOLD_TRAIL, width: 0.022, fall: 1.15, includeDebris: true },
   },
-  /** 监守者灾变级砸地：半径 7.5 格（直径 15 格）震塌巨坑 + 宽阔压斜翘起地表带 */
+  /** 监守者砸地：半径 3.6 格的坑（比 TNT 略大），坑沿压斜翘起一圈 */
   wardenSlam: {
-    radius: 7.5,
-    verticalScale: 0.56,
+    radius: 3.6,
+    verticalScale: 0.6,
     scaleMode: 'mountain',
-    jitter: 0.85,
-    ragged: 1.15,
-    push: 38,
-    spread: 20,
-    lift: 22,
-    maxSpeed: 60,
-    maxDebris: 680,
-    chips: 2000,
-    maxParticles: 4800,
+    jitter: 0.6,
+    ragged: 0.7,
+    push: 16,
+    spread: 7,
+    lift: 10,
+    maxSpeed: 26,
+    maxDebris: 170,
+    chips: 320,
+    maxParticles: 2000,
     shatter: 12,
     linger: 2.4,
-    rimTilt: { width: 2.8, maxDeg: 32, maxLift: 0.56, density: 0.72, maxCount: 140 },
-    trails: { count: 88, dur: 0.5, color: GOLD_TRAIL, width: 0.03, fall: 1.0, includeDebris: true },
+    rimTilt: { width: 1.8, maxDeg: 26, maxLift: 0.4, density: 0.62, maxCount: 48 },
+    trails: { count: 26, dur: 0.42, color: GOLD_TRAIL, width: 0.026, fall: 1.05, includeDebris: true },
   },
-  /** 监守者音爆贯通巨沟：宽 5.4～8.4 格（r0=2.7 → r1=4.2）、深 4～6 格长数十米贯通沟 + 青色亮线与沟沿翘块 */
+  /** 音爆沟：宽 3～5 格（r0 1.5 → r1 2.4），碎块往两边翻、拖青色亮线 */
   sonicTrench: {
-    r0: 2.7,
-    r1: 4.2,
+    r0: 1.5,
+    r1: 2.4,
     scaleMode: 'mountain',
-    jitter: 0.55,
-    ragged: 0.85,
-    push: 30,
-    spread: 24,
-    lift: 16,
-    maxDebris: 640,
-    chips: 1800,
-    maxParticles: 4200,
+    jitter: 0.45,
+    ragged: 0.5,
+    push: 15,
+    spread: 9,
+    lift: 8,
+    maxDebris: 160,
+    chips: 340,
+    maxParticles: 2000,
     shatter: 12,
     linger: 2.2,
-    rimTilt: { width: 2.1, maxDeg: 26, maxLift: 0.42, density: 0.58, maxCount: 120 },
-    trails: { count: 85, dur: 0.5, color: SONIC_TRAIL, width: 0.03, len: 0.11, fall: 1.0, includeDebris: true },
+    rimTilt: { width: 1.5, maxDeg: 22, maxLift: 0.32, density: 0.52, maxCount: 40 },
+    trails: { count: 30, dur: 0.45, color: SONIC_TRAIL, width: 0.026, len: 0.1, fall: 1.05, includeDebris: true },
   },
 };
 
-/** 取出某个爆山级预设对应的通用 BreakEventCommon 参数，调用方显式传的项优先生效 */
+/** 取出某个预设对应的通用 BreakEventCommon 参数，调用方显式传的项优先生效 */
 export const mountainPresetCommon = (preset: MountainBreakPreset): BreakEventCommon => {
   const p = MOUNTAIN_BREAK_PRESETS[preset];
   return {
@@ -228,7 +232,7 @@ export const mountainPresetCommon = (preset: MountainBreakPreset): BreakEventCom
   };
 };
 
-/** 快捷生成爆山级迫击炮/砸地巨坑 SphereBreak */
+/** 快捷生成炮坑、砸地坑 SphereBreak */
 export const mountainSphereBreak = (o: Omit<SphereBreak, 'kind' | 'radius'> & { preset?: 'mortarBig' | 'wardenSlam'; radius?: number }): SphereBreak => {
   const preset = o.preset ?? 'mortarBig';
   const p = MOUNTAIN_BREAK_PRESETS[preset];
@@ -242,7 +246,7 @@ export const mountainSphereBreak = (o: Omit<SphereBreak, 'kind' | 'radius'> & { 
   };
 };
 
-/** 快捷生成爆山级撞穿整面厚墙 CapsuleBreak */
+/** 快捷生成撞墙洞 CapsuleBreak */
 export const mountainWallBreach = (o: Omit<CapsuleBreak, 'kind'>): CapsuleBreak => {
   const p = MOUNTAIN_BREAK_PRESETS.wallBreach;
   return {
@@ -254,7 +258,7 @@ export const mountainWallBreach = (o: Omit<CapsuleBreak, 'kind'>): CapsuleBreak 
   };
 };
 
-/** 快捷生成爆山级音爆贯通巨沟 ConeBreak */
+/** 快捷生成音爆沟 ConeBreak */
 export const mountainSonicTrench = (o: Omit<ConeBreak, 'kind' | 'r0' | 'r1'> & { r0?: number; r1?: number }): ConeBreak => {
   const p = MOUNTAIN_BREAK_PRESETS.sonicTrench;
   return {

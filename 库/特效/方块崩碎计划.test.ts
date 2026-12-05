@@ -228,7 +228,7 @@ describe('方块崩碎计划', () => {
     expect(cellBrokenAt(res, [6, 4, 4], 10)).toBe(false);
   });
 
-  it('爆山级预设：产出连体/整块大碎块、大碎块亮线、坑沿永久倾斜方块与洞壁补面', () => {
+  it('mountain 档（爆墙级）预设：整块、半块大碎块不过一格，大碎块亮线、坑沿永久倾斜方块与洞壁补面', () => {
     const w = makeWorld();
     const res = planBreaks(w, [
       mountainSphereBreak({ sec: 1, center: sc(10.5, 3.8, 6.5), radius: 3.5, maxDebris: 180, chips: 1500, seed: 88 }),
@@ -236,9 +236,11 @@ describe('方块崩碎计划', () => {
     ]);
     // 显式传的 chips > capsule 默认 maxChips(1000) 时不被截断
     expect(res.perEvent[1]!.chips.length).toBeGreaterThanOrEqual(1200);
-    // 产出 >1 格连体大块或整块
-    const maxDim = Math.max(...res.debris.map((d) => Math.max(d.size[0], d.size[1], d.size[2])));
-    expect(maxDim).toBeGreaterThan(1.0);
+    // 爆墙级：飞的大碎块有整块、不过一格（坑沿压斜的是原样一格，不算）
+    const tiltedPieces = new Set((res.tiltedCells ?? []).map((tc) => tc.debris));
+    const maxDim = Math.max(...res.debris.filter((_, i) => !tiltedPieces.has(i)).map((d) => Math.max(d.size[0], d.size[1], d.size[2])));
+    expect(maxDim).toBeGreaterThan(0.85);
+    expect(maxDim).toBeLessThanOrEqual(1.0);
     // includeDebris：存在大碎块被挂上金色亮线
     const bigSet = new Set(res.perEvent[0]!.debris);
     expect(res.trails.some((tr) => bigSet.has(tr.piece))).toBe(true);

@@ -23,6 +23,33 @@ const frame = (n: number, actor: AuditActor, cam: Cam = side, shot = '甲'): Aud
 const opts = { fps: 60, aspect: 16 / 9 };
 
 describe('碰撞体检', () => {
+  it('撞了没碎：快着贴上墙没碎的记一条；碎了的、慢的、脚踩地面的不记', () => {
+    const fast: V3 = [20, 0, 0];
+    // 人身子前沿离墙面 0.05（贴上），跑 20 格/秒
+    const runner = (feet: V3, v: V3, legs = false): AuditActor => ({
+      ...person(feet, true),
+      parts: [
+        { name: '右腿', box: aabbBox([feet[0] - 0.1, feet[1] - 0.1, feet[2]], [feet[0] + 0.1, feet[1] + 0.1, feet[2] + 0.75]) },
+        ...(legs ? [] : [{ name: '身子', box: aabbBox([feet[0] - 0.3, feet[1] - 0.3, feet[2] + 0.75], [feet[0] + 0.3, feet[1] + 0.3, feet[2] + 1.8]) }]),
+      ],
+      velocity: v,
+    });
+    const impact = (near: 'recent' | 'earlier' | null) => ({ brokeNear: () => near, blockName: () => 'minecraft:deepslate_bricks' });
+    const at = (n: number, a: AuditActor, near: 'recent' | 'earlier' | null) => ({ ...frame(n, a, { pos: [6, -8, 1.6], tgt: [9, 0, 1.2], lens: 24 }), impact: impact(near) });
+    const hit = auditCollisions([at(0, runner([9.65, 0, 0], fast), null)], opts).findings.filter((f) => f.kind === '撞了没碎');
+    expect(hit).toHaveLength(1);
+    expect(hit[0]).toMatchObject({ who: '甲', worst: expect.closeTo(20), unit: '格/秒' });
+    expect(hit[0]!.cells.every((c) => c[0] === 10)).toBe(true);
+    // 墙 3 格厚：撞不穿，建议撞出坑
+    expect(hit[0]!.hint).toContain('撞出一个坑');
+    // 这一下附近碎了、走得慢、只有腿踩着地板跑：都不算
+    expect(auditCollisions([at(0, runner([9.65, 0, 0], fast), 'recent')], opts).findings.filter((f) => f.kind === '撞了没碎')).toEqual([]);
+    expect(auditCollisions([at(0, runner([9.65, 0, 0], [3, 0, 0]), null)], opts).findings.filter((f) => f.kind === '撞了没碎')).toEqual([]);
+    expect(auditCollisions([at(0, runner([5, 0, 0], fast, true), null)], opts).findings.filter((f) => f.kind === '撞了没碎')).toEqual([]);
+    // 正往外离开墙的不算
+    expect(auditCollisions([at(0, runner([9.65, 0, 0], [-20, 0, 0]), null)], opts).findings.filter((f) => f.kind === '撞了没碎')).toEqual([]);
+  });
+
   it('走进墙里：连着的帧并成一条，报最深', () => {
     // 第 10 帧起前沿贴着墙面（9.7 + 0.3 = 10，不算），之后每帧往里 0.03：第 13 帧 0.09 不报，第 14 帧 0.12 起报
     const frames = Array.from({ length: 20 }, (_, n) => frame(n, person([n < 10 ? 5 : 9.7 + (n - 10) * 0.03, 0, 0]), { pos: [6, -8, 1.6], tgt: [9, 0, 1.2], lens: 24 }));

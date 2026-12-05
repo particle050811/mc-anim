@@ -56,7 +56,7 @@ export {
  *  collide：格里没有的实心（游戏坐标那一格、那一刻）：碎块撞墙、落地、破坏粒子找地面都算它，碎只碎格里的。
  *  只拿几格单算一份计划时给（炸开的羊毛不在地形里：格是那几格加一圈空气，不给的话碎块穿过那圈空气、落到格外，陷进真地面一格）；不给时格外当实心。
  *  protected：硬保护区（返回 true 的游戏格永不碎、永不被连带碎、永不被坑沿翘起，古城尖啸体/感测体/剧情箱子用）。
- *  minGameY：最低可碎游戏 Y 层（不给不限），爆山级巨坑防止挖穿底板露虚空 */
+ *  minGameY：最低可碎游戏 Y 层（不给不限），防大坑挖穿底板露虚空 */
 export type BreakWorld = {
   grid: BlockGrid;
   origin: readonly [number, number, number];
@@ -629,20 +629,12 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
       return { size, off, uv: [r2() * (1 - s), r2() * (1 - s), s] };
     });
   };
-  // 爆山级碎法（scaleMode === 'mountain'，对标《设身处地10》10:04 & 11:26.5）：
-  // 提高整块与成片连体飞石比例（少量 1.15～1.5 格连体大块 + 大量饱满整块/厚重半块），远景和近景都读得出“爆山/拆墙”的体量感
+  // 爆墙级碎法（scaleMode === 'mountain'，用户 12-05 定以爆墙级为目标）：整块、半块多（读得出是哪种方块），不出超过一格的连体大块（贴镜头一闪一闪）
   const mountainFragmentsOf = (near: number, r2: () => number): Frag[] => {
     const x = r2();
-    const pCluster = 0.08 + 0.08 * (1 - near);
-    if (x < pCluster) {
-      const ax = Math.floor(r2() * 3);
-      const size: V3 = [0.92 + 0.16 * r2(), 0.92 + 0.16 * r2(), 0.88 + 0.16 * r2()];
-      size[ax] = 1.28 + 0.28 * r2();
-      return [{ size, off: [0, 0, 0], uv: [0, 0, 1] }];
-    }
-    const pWhole = pCluster + 0.24 + 0.2 * (1 - near) ** 1.5;
+    const pWhole = 0.22 + 0.18 * (1 - near) ** 1.5;
     if (x < pWhole) {
-      const s = 0.9 + 0.14 * r2();
+      const s = 0.86 + 0.12 * r2();
       return [{ size: [s, s, s], off: [0, 0, 0], uv: [0, 0, 1] }];
     }
     if (x < pWhole + 0.32) {
@@ -848,11 +840,11 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
         // 从炸点往外、往上一个锥面（地里的格也往坑外飞，仰角五十度上下），离炸点近的快
         const away: V3 = [q[0] - ev.center[0], q[1] - ev.center[1], q[2] - ev.center[2]];
         const dist = Math.hypot(away[0], away[1], away[2]);
-        const dir = norm([away[0], away[1], away[2] + (isMountain ? 1.05 : 1.25) * Math.max(0.5, dist)]);
+        const dir = norm([away[0], away[1], away[2] + 1.25 * Math.max(0.5, dist)]);
         const k = push * (0.55 + 0.6 * r2()) * (1.3 - 0.7 * Math.min(1, dist / ev.radius)) * scale;
         const v: V3 = [dir[0] * k + (r2() - 0.5) * spread, dir[1] * k + (r2() - 0.5) * spread, dir[2] * k + lift * (0.5 + 0.7 * r2()) * scale];
-        // 封顶默认 1.45 × push（mountain 模式 1.85 × push，或调用方 maxSpeed）
-        const sp = Math.hypot(v[0], v[1], v[2]), vmax = ev.maxSpeed ?? (isMountain ? 1.85 : 1.45) * push;
+        // 封顶默认 1.45 × push（或调用方 maxSpeed）
+        const sp = Math.hypot(v[0], v[1], v[2]), vmax = ev.maxSpeed ?? 1.45 * push;
         return sp > vmax ? [(v[0] * vmax) / sp, (v[1] * vmax) / sp, (v[2] * vmax) / sp] : v;
       }
       // capsule、cone：沿冲击方向推 + 离开路径轴往外散
@@ -863,7 +855,7 @@ const buildPlan = (world: BreakWorld, events: readonly BreakEvent[]): BreakPlan 
       const kf = push * (0.5 + 0.6 * r2()) * scale, ko = spread * (0.4 + 0.8 * r2()) * scale;
       return [h.push[0] * kf + out[0] * ko + (r2() - 0.5) * 1.5, h.push[1] * kf + out[1] * ko + (r2() - 0.5) * 1.5, h.push[2] * kf + out[2] * ko + lift * (0.3 + 0.7 * r2()) * scale];
     };
-    // 大碎块：整格不透明的按 fragmentsOf（或爆山级 mountainFragmentsOf）碎；半砖、楼梯这类不满一格的整块飞（大小按模型）
+    // 大碎块：整格不透明的按 fragmentsOf（mountain 档 mountainFragmentsOf）碎；半砖、楼梯这类不满一格的整块飞（大小按模型）
     const maxBig = ev.maxDebris ?? d.maxDebris;
     for (const ci of chunkyCells) {
       if (pe.debris.length >= maxBig) break;

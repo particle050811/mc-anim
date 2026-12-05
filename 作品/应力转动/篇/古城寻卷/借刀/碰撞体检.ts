@@ -7,19 +7,21 @@
 // - 恼鬼：原版碰撞箱 0.4×0.8（原版恼鬼本来穿墙，报出来由编排定改不改）；死了在倒下的不查穿模。
 // 站着：人是姿势的 ground 不为 0、前后 0.15 秒里上下速度都不到 1.5 格/秒、上下加速度不到 8 格/秒²（跳到顶那一下速度是 0）；监守者是不在钻出挖地、速度限 1 格/秒。
 // 镜头不算震屏（震屏的平移只有几厘米）。
+// 撞了没碎另按事件查：戏里记了撞墙打中（kind wall，冒火星、出声），打中点 2 格以内（格心）还有没碎的实心、前后又没有方块碎的，也记一条（谁取离打中点最近的人、怪）。
+// 撞了没碎：人、监守者的速度按动作秒前后各 1/60 秒的脚底（监守者的位置）差算；碰到的格自己或挨着的六格在整部戏那份崩碎计划（碎的格、坑沿压斜的格）和炸开的羊毛里前后 0.25 秒以内碎了算碎了。
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { FULL_CELL, aabbBox, boxCenter, type CellShapes, type SolidBox } from '@engine/core/体素碰撞.ts';
-import type { AuditActor, AuditFrame, BodyPart, CollisionProfile } from '@engine/anim/碰撞体检.ts';
+import { FULL_CELL, aabbBox, boxCenter, type Cell, type CellShapes, type SolidBox } from '@engine/core/体素碰撞.ts';
+import type { AuditActor, AuditFrame, BodyPart, CollisionFinding, CollisionProfile, ImpactWorld } from '@engine/anim/碰撞体检.ts';
 import { MODEL_TO_ENTITY, type EntityModelData, type EntityPart } from '@engine/model/实体模型.tsx';
 import { hipMatrix, type FigurePose } from '@库/角色/骨架.tsx';
 import { WARDEN, wardenPose } from '@库/生物/监守者.tsx';
 import wardenRaw from 'asset:模型/角色/监守者';
 import { liuHeight } from '../../../角色/追兵姿势.ts';
-import { cityCellToGame, cityCovered, cityGrid, cityShapes } from '../古城戏台/古城碰撞.ts';
-import { storyBreakPlan } from './崩碎.ts';
-import { segmentPlan, storyAt, type SegKey } from './时钟.ts';
-import { beats, woolAt } from './戏/全场.ts';
+import { blockAt, cityCellToGame, cityCovered, cityGrid, cityShapes } from '../古城戏台/古城碰撞.ts';
+import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
+import { segmentPlan, segmentSpans, storyAt, type SegKey } from './时钟.ts';
+import { allHits, beats, woolAt } from './戏/全场.ts';
 import { actionTime, type Beat, type VexState, type WardenState } from './戏/类型.ts';
 
 const FPS = 60;
@@ -119,6 +121,40 @@ const worldAt = (story: number): { world: CellShapes; sight: CellShapes } => {
   return { world: cityShapes(o), sight: cityShapes({ ...o, sight: true }) };
 };
 
+// ---------- 撞了没碎：这一刻附近碎没碎（游戏格 → 碎的故事秒） ----------
+const brokeSecs = new Map<number, number[]>();
+const addBroke = ([x, y, z]: readonly number[], sec: number) => {
+  const k = cellKey(x!, y!, z!);
+  (brokeSecs.get(k) ?? brokeSecs.set(k, []).get(k)!).push(sec);
+};
+for (const plan of [storyBreakPlan, ...woolBreakPlans]) {
+  for (const c of plan.cells) addBroke(c.game, c.sec);
+  for (const c of plan.tiltedCells ?? []) addBroke(c.game, c.sec);
+}
+const IMPACT_WINDOW = 0.25;
+// 碰到的格自己或挨着它的六格（洞沿）前后 IMPACT_WINDOW 秒里碎了算碎了；更早碎的是旧洞沿
+const NEIGHBORS = [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+const impactWorld = (story: number): ImpactWorld => ({
+  brokeNear: (cells) => {
+    let earlier = false;
+    for (const c of cells) {
+      const [x, y, z] = cityCellToGame(c);
+      for (const [dx, dy, dz] of NEIGHBORS)
+        for (const sec of brokeSecs.get(cellKey(x + dx, y + dy, z + dz)) ?? []) {
+          if (Math.abs(sec - story) <= IMPACT_WINDOW) return 'recent';
+          if (sec < story) earlier = true;
+        }
+    }
+    return earlier ? 'earlier' : null;
+  },
+  blockName: (c) => blockAt(cityCellToGame(c)),
+});
+const velocityOf = (at: (x: number) => readonly number[] | null, a: number): V3 | undefined => {
+  const h = 1 / 60;
+  const p0 = at(a - h), p1 = at(a + h);
+  return p0 && p1 ? [(p1[0]! - p0[0]!) / (2 * h), (p1[1]! - p0[1]!) / (2 * h), (p1[2]! - p0[2]!) / (2 * h)] : undefined;
+};
+
 /** 同 画面.tsx 的 shotAt：这一段、动作秒 a 用哪一镜 */
 const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1]!;
 // 同一段里重名的镜头加序号，免得报告里并成一条
@@ -144,17 +180,85 @@ const sampleFrame = (key: SegKey, frame: number): AuditFrame => {
     if (st.hidden) continue;
     const standing = st.pose.ground !== 0 && !airborne((x) => (of(x).hidden ? NaN : of(x).pose.loc[2]!), 1.5);
     // 借刀里两个追兵都画成弯膝（画面.tsx 给 jointed），腿按两节算
-    actors.push(figureActor(who, st.pose, standing, { shins: true }));
+    const velocity = velocityOf((x) => (of(x).hidden ? null : of(x).pose.loc), a);
+    actors.push({ ...figureActor(who, st.pose, standing, { shins: true }), ...(velocity ? { velocity } : {}) });
   }
   const w = beat.warden?.(a);
   if (w && !w.hidden) {
     const buried = (w.anims.钻出 !== undefined && w.anims.钻出 < WARDEN.emergeSec) || (w.anims.挖地 !== undefined && w.anims.挖地 < WARDEN.digSec);
-    actors.push(wardenActor(w, !buried && !airborne((x) => (beat.warden!(x).hidden ? NaN : beat.warden!(x).p[2]), 1), buried));
+    const velocity = velocityOf((x) => (beat.warden!(x).hidden ? null : beat.warden!(x).p), a);
+    actors.push({ ...wardenActor(w, !buried && !airborne((x) => (beat.warden!(x).hidden ? NaN : beat.warden!(x).p[2]), 1), buried), ...(velocity ? { velocity } : {}) });
   }
   (beat.vexes?.(a) ?? []).forEach((v, i) => {
     if (v.secSinceDeath === undefined || v.secSinceDeath < 1) actors.push(vexActor(i, v));
   });
-  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(a), ...worldAt(storyAt(key, local)), actors, covered: cityCovered };
+  const story = storyAt(key, local);
+  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(a), ...worldAt(story), actors, covered: cityCovered, impact: impactWorld(story) };
+};
+
+/** 撞墙打中了、贴着的方块却没碎（按事件查，逐帧的身子不一定碰得到：手臂、护盾、刀撞上的那一下） */
+const wallHitFindings = (key: SegKey): CollisionFinding[] => {
+  const beat = beats[key];
+  return allHits
+    .filter((h) => h.seg === key && h.kind === 'wall')
+    .flatMap((h): CollisionFinding[] => {
+      const { world } = worldAt(h.story);
+      const cells: Cell[] = [];
+      const base = h.at.map(Math.floor);
+      // 打中点 2 格以内（格心）的实心：火星照在上面的那几格
+      for (let dx = -2; dx <= 2; dx++)
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dz = -2; dz <= 2; dz++) {
+            const c: Cell = [base[0]! + dx, base[1]! + dy, base[2]! + dz];
+            if (!world(...c)?.length) continue;
+            if (Math.hypot(c[0] + 0.5 - h.at[0], c[1] + 0.5 - h.at[1], c[2] + 0.5 - h.at[2]) <= 2) cells.push(c);
+          }
+      // 2 格内没有实心：火星冒在半空（7-碎盾 4962：刘心忠被一拳轰飞，火星照在身后那面幽匿墙前面，墙没碎），报最近的实心（4 格内）
+      let airDist = 0;
+      if (!cells.length) {
+        const around: { c: Cell; d: number }[] = [];
+        for (let dx = -4; dx <= 4; dx++)
+          for (let dy = -4; dy <= 4; dy++)
+            for (let dz = -4; dz <= 4; dz++) {
+              const c: Cell = [base[0]! + dx, base[1]! + dy, base[2]! + dz];
+              if (world(...c)?.length) around.push({ c, d: Math.hypot(c[0] + 0.5 - h.at[0], c[1] + 0.5 - h.at[1], c[2] + 0.5 - h.at[2]) });
+            }
+        around.sort((x, y) => x.d - y.d);
+        if (!around.length) return [];
+        airDist = around[0]!.d;
+        cells.push(...around.filter((x) => x.d <= airDist + 0.8).slice(0, 4).map((x) => x.c));
+      }
+      // 一格一格看：自己或挨着的格这一下碎了的不算（洞、洞沿），剩下没碎的才报
+      const iw = impactWorld(h.story);
+      const left = cells.map((c) => ({ c, near: iw.brokeNear([c]) })).filter((x) => x.near !== 'recent');
+      if (!left.length) return [];
+      const near = left.every((x) => x.near === 'earlier') ? 'earlier' : null;
+      cells.splice(0, cells.length, ...left.map((x) => x.c));
+      // 谁：打中那一刻离打中点最近的人、怪，速度取打中前一帧
+      const a = h.t - 1 / 60;
+      const bodies: { who: string; p: (x: number) => readonly number[] | null; lift: number }[] = [
+        { who: '李樱', p: (x) => (beat.liYing(x).hidden ? null : beat.liYing(x).pose.loc), lift: 1 },
+        { who: '黄叛', p: (x) => (beat.huangPan(x).hidden ? null : beat.huangPan(x).pose.loc), lift: 1 },
+        { who: '刘心忠', p: (x) => (beat.liuXinzhong(x).hidden ? null : beat.liuXinzhong(x).pose.loc), lift: 1 },
+        ...(beat.warden ? [{ who: '监守者', p: (x: number) => (beat.warden!(x).hidden ? null : beat.warden!(x).p), lift: 1.5 }] : []),
+      ];
+      let best: { who: string; d: number; v?: V3 } | null = null;
+      for (const b of bodies) {
+        const p = b.p(h.t);
+        if (!p) continue;
+        const d = Math.hypot(p[0]! - h.at[0], p[1]! - h.at[1], p[2]! + b.lift - h.at[2]);
+        if (!best || d < best.d) best = { who: b.who, d, v: velocityOf(b.p, a) };
+      }
+      const speed = best?.v ? Math.hypot(...best.v) : 0;
+      const frame = Math.round((h.story - segmentSpans[key].start) * FPS);
+      const names = [...new Set(cells.map((c) => (blockAt(cityCellToGame(c)) ?? '?').replace(/^minecraft:/, '').replace(/\[.*$/, '')))].slice(0, 3).join('、');
+      const fix = airDist
+        ? `撞墙打中冒在半空（离最近的实心格心 ${airDist.toFixed(1)} 格）：让他真撞上这面墙并撞碎（撞穿或撞出坑），或把打中挪到墙上`
+        : near === 'earlier'
+          ? '打在先前碎出的洞沿上：洞再开大一圈，或这一下再崩一圈'
+          : '撞墙打中冒火星、方块没碎：墙薄撞穿、墙厚撞出坑，碰到的几格崩飞';
+      return [{ kind: '撞了没碎', level: '问题', who: best && best.d < 4 ? best.who : '（打中事件）', shot: shotLabels(beat)[beat.shots.indexOf(shotAt(beat, h.t))]!, part: `撞墙打中 强度 ${h.strength}`, first: frame, last: frame, worstFrame: frame, worst: speed, unit: '格/秒', frames: 1, cells: cells.slice(0, 6), hint: `${names}；${fix}` }];
+    });
 };
 
 const profile: CollisionProfile = {
@@ -163,11 +267,13 @@ const profile: CollisionProfile = {
   aspect: 16 / 9,
   segments: segmentPlan.map((s) => ({ key: s.key, sec: s.sec, frames: Math.round(s.sec * FPS), sample: (n: number) => sampleFrame(s.key, n) })),
   cellToGame: cityCellToGame,
+  extraFindings: (key) => wallHitFindings(key as SegKey),
   notes: [
     '方块：动作区方块格（片场存档 片场-古城4x幽匿，游戏 x −1110～−690、y −58～−25、z 170～270），去掉 6-3-6 砸地挖走的坑、崩碎计划这一刻已碎的格，加上这一刻放着的羊毛；砸地落在坑外的散块没算',
     '人：头、身子、两腿（李樱分大腿小腿）照骨架按这一刻的姿势摆，手臂不算；监守者：原版模型按这一刻的动画、前栽摆头、身子、两臂、两腿；恼鬼：原版碰撞箱 0.4×0.8',
     '站着才查脚：人是姿势 ground 不为 0、前后 0.15 秒上下速度都不到 1.5 格/秒、上下加速度不到 8 格/秒²；监守者是不在钻出、挖地，速度限 1 格/秒',
     '镜头：不算震屏；主体是这一镜里离看点最近的次数最多的人或怪（离看点超过 max(4 米, 镜头到看点的一半) 就当这一镜没有主体）；挡视线时栅栏、玻璃板、铁栏杆、梯子看得穿，镜头所在的那片实心也看得穿',
+    '撞了没碎：人、监守者快过 6 格/秒、身子贴上（0.15 格以内）没碎的实心，碰到的格自己和挨着的六格前后 0.25 秒都没碎（崩碎计划的碎格、坑沿压斜格、炸开的羊毛）；腿（监守者连臂）踩在脚底那一层的不算，正往外离开的那一面不算',
     '没查：箭、迫击炮、护盾、残影穿不穿墙；身子和身子之间；手臂、刀',
   ],
 };
