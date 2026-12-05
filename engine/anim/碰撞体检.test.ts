@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { Cam } from '../core/机位.ts';
 import type { V3 } from '../core/坐标.ts';
-import { FULL_CELL, aabbBox, type CellShapes } from '../core/体素碰撞.ts';
-import { auditCollisions, projectPoint, viewOf, type AuditActor, type AuditFrame } from './碰撞体检.ts';
+import { FULL_CELL, aabbBox, boxPoint, type CellShapes, type SolidBox } from '../core/体素碰撞.ts';
+import {
+  auditBladeStrikes,
+  auditCollisions,
+  lineSolidDistance,
+  markOffset,
+  pointBoxDistance,
+  pointSegmentDistance,
+  projectPoint,
+  screenGap,
+  segmentBoxDepth,
+  segmentBoxDistance,
+  segmentSegmentDistance,
+  viewOf,
+  type AuditActor,
+  type AuditFrame,
+  type BladeLine,
+  type BladeStrike,
+} from './碰撞体检.ts';
 
 // 场景坐标（Z 朝上）：k = −1 一层地板；x 10～12 一堵三格厚、四格高的墙（k 0～3）；范围 x、y −60～60
 const world: CellShapes = (i, j, k) => {
@@ -149,5 +166,205 @@ describe('碰撞体检', () => {
     expect(projectPoint(v, [0, -20, 0])).toBeNull();
     // roll 180：画面倒过来
     expect(projectPoint(viewOf({ pos: [0, -10, 0], tgt: [0, 0, 0], lens: 18, roll: 180 }, 16 / 9), [0, 0, 1])![1]).toBeLessThan(0);
+  });
+});
+
+// ---------- 刀：几何和每一下 ----------
+const lcg = (seed: number) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+const lerp3 = (a: readonly number[], b: readonly number[], t: number): V3 => [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * t) as V3;
+const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+/** 随机的斜方盒（平行六面体，棱不互相垂直），边长 0.2～1.2 */
+const randomBox = (r: () => number): SolidBox => {
+  const v = (k: number): V3 => [(r() * 2 - 1) * k, (r() * 2 - 1) * k, (r() * 2 - 1) * k];
+  const edges = [0, 1, 2].map((i) => {
+    const e: V3 = [0, 0, 0];
+    e[i] = 0.2 + r();
+    return [0, 1, 2].map((k) => e[k]! + v(0.25)[k]!) as V3;
+  }) as unknown as readonly [V3, V3, V3];
+  return { origin: v(1), edges };
+};
+/** 方盒表面密铺的点（暴力参照：点到盒的距离 = 到表面最近的点） */
+const surface = (b: SolidBox, n = 48): V3[] => {
+  const out: V3[] = [];
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= n; j++) {
+      const [u, v] = [i / n, j / n];
+      out.push(boxPoint(b, 0, u, v), boxPoint(b, 1, u, v), boxPoint(b, u, 0, v), boxPoint(b, u, 1, v), boxPoint(b, u, v, 0), boxPoint(b, u, v, 1));
+    }
+  return out;
+};
+/** 点在不在盒里（按三个系数：解 origin + Σ cᵢ·edgeᵢ = p） */
+const inside = (b: SolidBox, p: readonly number[]) => {
+  const [a, c, e] = b.edges;
+  const d = [0, 1, 2].map((i) => p[i]! - b.origin[i]!);
+  const det = (x: readonly number[], y: readonly number[], z: readonly number[]) => x[0]! * (y[1]! * z[2]! - y[2]! * z[1]!) - y[0]! * (x[1]! * z[2]! - x[2]! * z[1]!) + z[0]! * (x[1]! * y[2]! - x[2]! * y[1]!);
+  const D = det(a, c, e);
+  const k = [det(d, c, e) / D, det(a, d, e) / D, det(a, c, d) / D];
+  return k.every((x) => x >= 0 && x <= 1);
+};
+
+describe('刀的几何', () => {
+  it('点到线段、线段到线段：和沿线密取点的暴力结果一样', () => {
+    expect(pointSegmentDistance([0, 1, 0], [-1, 0, 0], [1, 0, 0])).toBeCloseTo(1);
+    expect(pointSegmentDistance([3, 0, 0], [-1, 0, 0], [1, 0, 0])).toBeCloseTo(2);
+    // 平行、交叉、退化成点
+    expect(segmentSegmentDistance([0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0])).toBeCloseTo(1);
+    expect(segmentSegmentDistance([-1, 0, 0], [1, 0, 0], [0, -1, 0.5], [0, 1, 0.5])).toBeCloseTo(0.5);
+    expect(segmentSegmentDistance([0, 0, 0], [0, 0, 0], [2, 0, 0], [2, 0, 0])).toBeCloseTo(2);
+    const r = lcg(3);
+    const pt = (): V3 => [r() * 4 - 2, r() * 4 - 2, r() * 4 - 2];
+    for (let n = 0; n < 200; n++) {
+      const [a, b, c, d] = [pt(), pt(), pt(), pt()];
+      let brute = Infinity;
+      for (let i = 0; i <= 200; i++) brute = Math.min(brute, pointSegmentDistance(lerp3(a, b, i / 200), c, d));
+      const got = segmentSegmentDistance(a, b, c, d);
+      expect(got).toBeLessThanOrEqual(brute + 1e-9);
+      expect(got).toBeGreaterThan(brute - 0.03);
+    }
+  });
+
+  it('点到斜方盒的距离：在里面是 0，在外面和表面密铺的最近点一样', () => {
+    const r = lcg(11);
+    for (let n = 0; n < 40; n++) {
+      const box = randomBox(r);
+      const pts = surface(box);
+      for (let k = 0; k < 6; k++) {
+        const p: V3 = [r() * 5 - 2.5, r() * 5 - 2.5, r() * 5 - 2.5];
+        const got = pointBoxDistance(p, box);
+        if (inside(box, p)) expect(got).toBeLessThan(1e-9);
+        else {
+          const brute = Math.min(...pts.map((q) => dist(p, q)));
+          expect(got).toBeLessThanOrEqual(brute + 1e-9);
+          expect(got).toBeGreaterThan(brute - 0.03);
+        }
+      }
+    }
+  });
+
+  it('线段插进斜方盒多深：段上各点到表面最近距离的最大值；没碰上是 0，此时线段到盒的距离和暴力的一样', () => {
+    // 轴对齐 2×1×0.4 的盒，竖着穿过正中：最深 0.2（离上下面）
+    const slab = aabbBox([-1, -0.5, -0.2], [1, 0.5, 0.2]);
+    expect(segmentBoxDepth([0, 0, -1], [0, 0, 1], slab).depth).toBeCloseTo(0.2);
+    expect(segmentBoxDepth([0, 0, -1], [0, 0, 1], slab).at[2]).toBeCloseTo(0, 5);
+    // 横着从 x 中线穿过：最深 0.2（还是离上下面最近）
+    expect(segmentBoxDepth([-3, 0, 0], [3, 0, 0], slab).depth).toBeCloseTo(0.2);
+    // 擦着上面过、在外面
+    expect(segmentBoxDepth([-3, 0, 0.3], [3, 0, 0.3], slab).depth).toBe(0);
+    expect(segmentBoxDistance([-3, 0, 0.3], [3, 0, 0.3], slab)).toBeCloseTo(0.1);
+    const r = lcg(29);
+    for (let n = 0; n < 40; n++) {
+      const box = randomBox(r);
+      const pts = surface(box, 32);
+      const a: V3 = [r() * 4 - 2, r() * 4 - 2, r() * 4 - 2];
+      const b: V3 = [r() * 4 - 2, r() * 4 - 2, r() * 4 - 2];
+      const samples = Array.from({ length: 121 }, (_, i) => lerp3(a, b, i / 120));
+      const { depth } = segmentBoxDepth(a, b, box);
+      const inner = samples.filter((p) => inside(box, p));
+      if (inner.length) {
+        const brute = Math.max(...inner.map((p) => Math.min(...pts.map((q) => dist(p, q)))));
+        expect(depth).toBeGreaterThan(brute - 0.03);
+        expect(segmentBoxDistance(a, b, box)).toBe(0);
+      } else {
+        expect(depth).toBeLessThan(0.02);
+        const brute = Math.min(...samples.map((p) => Math.min(...pts.map((q) => dist(p, q)))));
+        const got = segmentBoxDistance(a, b, box);
+        expect(got).toBeLessThanOrEqual(brute + 1e-6);
+        expect(got).toBeGreaterThan(brute - 0.05);
+      }
+    }
+  });
+
+  it('画面上差多少像素：顺着视线差开的是 0（这一镜看不出），横着差开的按画面高 2160 折像素', () => {
+    // 焦距 18 水平半视角 45°，16:9：一格在 10 米外是 1920 / 10 像素
+    const v = viewOf({ pos: [0, -10, 0], tgt: [0, 0, 0], lens: 18 }, 16 / 9);
+    const box = [{ name: '身', box: aabbBox([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]) }];
+    expect(lineSolidDistance([[-0.2, -2, 0], [0.2, -2, 0]], box[0]!)).toBeCloseTo(1.5);
+    expect(screenGap(v, [[-0.2, -2, 0], [0.2, -2, 0]], box)).toBe(0);
+    // 盒的右轮廓是近面的角（x 0.5、深 9.5），刀在 x 1.5、深 10
+    expect(screenGap(v, [[1.5, 0, -0.2], [1.5, 0, 0.2]], box)).toBeCloseTo(1920 * (1.5 / 10 - 0.5 / 9.5), 3);
+    // 带半径的球：近的那头的深度折半径
+    expect(screenGap(v, [[1.5, 0, -0.2], [1.5, 0, 0.2]], [{ name: '炮', seg: [[0, 0, 0], [0, 0, 0]], radius: 0.5 }])).toBeCloseTo(1920 * (1.5 - 0.5) / 10, 3);
+    expect(screenGap(v, [[0, -20, 0], [0, -15, 0]], box)).toBeNull();
+  });
+
+  it('刀身到带半径的线段（箭、杖、炮）：中心线距离减半径，碰上是 0', () => {
+    const blade: BladeLine = [[0, 0, 0], [1, 0, 0]];
+    expect(lineSolidDistance(blade, { name: '炮', seg: [[0.5, 0, 1], [0.5, 0, 1]], radius: 0.3 })).toBeCloseTo(0.7);
+    expect(lineSolidDistance(blade, { name: '箭', seg: [[0.5, -1, 0.05], [0.5, 1, 0.05]], radius: 0.05 })).toBe(0);
+  });
+
+  it('打出来的东西离刀：touch 取最近、along 取最远、cover 看刀身离那条线；给了 from 就跟那几点比', () => {
+    const blade: BladeLine = [[0, 0, 0], [1, 0, 0]];
+    expect(markOffset({ what: '火花', points: [[0.5, 0.3, 0]] }, blade)).toBeCloseTo(0.3);
+    // 照刀刃画的一溜：一头贴着刀、一头偏出去 0.5
+    expect(markOffset({ what: '刀刃火花', points: [[0, 0, 0], [1, 0.5, 0]], fit: 'along' }, blade)).toBeCloseTo(0.5);
+    // 斩击弧弧头那条半径从刀根顺着刀身出去：刀身都在线上；半径转 90° 横过来：刀尖离线 1
+    expect(markOffset({ what: '弧头', points: [[0, 0, 0], [1.3, 0, 0]], fit: 'cover' }, blade)).toBeCloseTo(0);
+    expect(markOffset({ what: '弧头', points: [[0, 0, 0], [0, 1.3, 0]], fit: 'cover' }, blade)).toBeCloseTo(1);
+    expect(markOffset({ what: '炸点', points: [[3, 0, 0]], from: [[2, 0, 0]] }, blade)).toBeCloseTo(1);
+  });
+});
+
+describe('刀', () => {
+  // 刀从 (x, 0, 1.2) 沿 +y 伸出 1 格；靶子是站在原点的人（0.6 宽、1.8 高的一块）
+  const bladeAt = (x: number, y0 = -0.5): BladeLine => [[x, y0, 1.2], [x, y0 + 1, 1.2]];
+  const target = person([0, 0, 0], false);
+  const cam: Cam = { pos: [0, -6, 1.4], tgt: [0, 0, 1.2], lens: 24 };
+  const at = (n: number, line: BladeLine, striking: string[] = []): AuditFrame => ({ frame: n, shot: '砍', cam, world: () => null, actors: [target], blades: [{ who: '乙', name: '刀', line, striking }] });
+
+  it('刀穿身：插进别人身子、又不在砍他的帧连成一条；在砍他、自己拿的刀、擦着皮的不报', () => {
+    // 第 0～4 帧刀在 x = 0（身子正中，插进 0.3），第 5 帧贴着皮（x = 0.33），第 6 帧拔出来
+    const frames = [0, 1, 2, 3, 4].map((n) => at(n, bladeAt(0))).concat([at(5, bladeAt(0.33)), at(6, bladeAt(1))]);
+    const r = auditCollisions(frames, opts).findings.filter((f) => f.kind === '刀穿身');
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ who: '甲', part: '刀进身', first: 0, last: 4, frames: 5, seen: 5, worst: expect.closeTo(0.3) });
+    expect(auditCollisions([0, 1, 2].map((n) => at(n, bladeAt(0), ['甲'])), opts).findings.filter((f) => f.kind === '刀穿身')).toEqual([]);
+    const own = [0, 1, 2].map((n): AuditFrame => ({ ...at(n, bladeAt(0)), blades: [{ who: '甲', name: '刀', line: bladeAt(0) }] }));
+    expect(auditCollisions(own, opts).findings.filter((f) => f.kind === '刀穿身')).toEqual([]);
+    // 手臂也算
+    const armed: AuditActor = { ...person([5, 0, 0], false), who: '丙', parts: [], arms: [{ name: '右前臂', box: aabbBox([5.3, -0.1, 0.8], [5.5, 0.1, 1.5]) }] };
+    const arm = auditCollisions([0, 1, 2].map((n) => ({ ...at(n, bladeAt(5.4)), actors: [armed] })), opts).findings.filter((f) => f.kind === '刀穿身');
+    expect(arm).toMatchObject([{ who: '丙', part: '刀进右前臂', worst: expect.closeTo(0.1) }]);
+  });
+
+  const solids = target.parts.map((p) => ({ name: p.name, box: p.box }));
+  // 刀在第 frame + k 帧的 x：从 x0 起每帧往靶子挪 step
+  const strike = (o: Partial<BladeStrike> & { x0: number; step?: number }): BladeStrike => ({
+    frame: 10,
+    shot: '砍',
+    what: '砍中',
+    who: '乙',
+    blade: bladeAt(o.x0),
+    target: { who: '甲', solids },
+    around: (k) => ({ blade: bladeAt(o.x0 - (o.step ?? 0) * k), solids }),
+    ...o,
+  });
+
+  it('砍中够不着、碎早了：刀离目标表面超过 0.2；往后找到刀哪一帧才碰上；碎的那一下刀刚走 3 帧以内的不算', () => {
+    // 身子半宽 0.3：刀在 x = 0.4 离表面 0.1 算碰上，x = 0.9 离 0.6
+    expect(auditBladeStrikes([strike({ x0: 0.4 })])).toEqual([]);
+    const far = auditBladeStrikes([strike({ x0: 0.9, step: 0.1 })]);
+    expect(far).toMatchObject([{ kind: '砍中够不着', who: '甲', part: '砍中', first: 10, worst: expect.closeTo(0.6), frames: 1 }]);
+    // 每帧挪 0.1：第 4 帧以后到 x = 0.5（离表面 0.2）
+    expect(far[0]!.hint).toContain('刀晚 4 帧（第 14 帧）才碰上');
+    expect(auditBladeStrikes([strike({ x0: 0.9, step: 0.1, breaks: true, what: '砍死' })])).toMatchObject([{ kind: '碎早了', part: '砍死' }]);
+    // 刀往外走（2 帧前还在 x = 0.5）：碎的这一下不算早；没碎的照报够不着，写刀早几帧碰过
+    expect(auditBladeStrikes([strike({ x0: 0.7, step: -0.1, breaks: true })])).toEqual([]);
+    expect(auditBladeStrikes([strike({ x0: 0.7, step: -0.1 })])[0]!.hint).toContain('刀早 2 帧（第 8 帧）碰过');
+    // 刀在鞘里：值记 Infinity
+    expect(auditBladeStrikes([strike({ x0: 0, blade: null })])).toMatchObject([{ kind: '砍中够不着', worst: Infinity }]);
+  });
+
+  it('火花离刀：够着了才看跟刀比的火花；没够着时跟劈开处比的炸点照查', () => {
+    // 火花离刀身 0.1（刀尖外 0.1、刀面上 0.1）：不报
+    expect(auditBladeStrikes([strike({ x0: 0.4, marks: [{ what: '火花', points: [[0.4, 0.6, 1.2]] }, { what: '火花', points: [[0.4, 0.2, 1.3]] }] })])).toEqual([]);
+    // 火花偏出去 0.6：报；没够着时同一个火花不再另报
+    const off = [{ what: '火花', points: [[1.0, 0.5, 1.2]] as V3[] }];
+    expect(auditBladeStrikes([strike({ x0: 0.4, marks: off })])).toMatchObject([{ kind: '火花离刀', part: '砍中·火花', worst: expect.closeTo(0.6) }]);
+    expect(auditBladeStrikes([strike({ x0: 0.9, marks: off })]).map((f) => f.kind)).toEqual(['砍中够不着']);
+    const blast = [{ what: '炸点', points: [[3, 0, 1.2]] as V3[], from: [[0.3, 0, 1.2]] as V3[], tol: 0.6 }];
+    expect(auditBladeStrikes([strike({ x0: 0.9, breaks: true, marks: blast })]).map((f) => f.kind).sort()).toEqual(['火花离刀', '碎早了']);
+    // 没有目标（斩击弧）：只看打出来的东西
+    expect(auditBladeStrikes([{ frame: 3, shot: '砍', what: '斩击弧', who: '乙', blade: bladeAt(0), marks: [{ what: '弧头', points: [[0, -0.5, 1.2], [1.3, -0.5, 1.2]], fit: 'cover', tol: 0.55 }] }])).toMatchObject([{ kind: '火花离刀', who: '乙', part: '斩击弧·弧头', worst: expect.closeTo(1) }]);
   });
 });

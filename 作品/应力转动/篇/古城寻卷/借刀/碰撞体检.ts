@@ -1,8 +1,9 @@
 // 古城借刀 14 段的碰撞、机位体检表（anim verify collide 读；渲染代码不 import，改它不动段指纹）：按 1/60 秒把每段的人、怪摆成方盒，配上这一刻的方块，
-// 交给 engine/anim/碰撞体检.ts 查穿模、悬空陷地、镜头入墙贴墙、主体被挡太小出画、前景挡屏。时钟同 画面.tsx：人、镜头按动作秒，碎方块、羊毛按故事秒（画面秒）。
+// 交给 engine/anim/碰撞体检.ts 查穿模、悬空陷地、镜头入墙贴墙、主体被挡太小出画、前景挡屏，和李樱的刀（刀穿身、砍中够不着、碎早了、火花离刀，用户 12-05 要一键排查）。
+// 时钟同 画面.tsx：人、镜头、刀按动作秒，碎方块、羊毛按故事秒（画面秒）。
 // 身子怎么算（用户要原版碰撞箱 0.6×1.8、0.9×2.9、0.4×0.8，姿势压低、腾空时收一点）：
 // - 人：不用一个固定的箱子，照 库/角色/骨架.tsx 的骨架把头、身子、两腿（李樱分大腿小腿）的方盒按这一刻的姿势摆到世界里，蹲、前倾、腾空收腿时自然变矮变短、跟着前倾走；
-//   手臂不算（原版碰撞箱也不含手臂，挥刀时手臂常扫过墙边）。身子宽 8 像素 ≈ 0.47 格，比 0.6 的碰撞箱窄，贴着墙站不报。
+//   手臂查方块时不算（原版碰撞箱也不含手臂，挥刀时手臂常扫过墙边），只给刀查。身子宽 8 像素 ≈ 0.47 格，比 0.6 的碰撞箱窄，贴着墙站不报。
 // - 监守者：照原版模型（asset:模型/角色/监守者）和这一刻的动画（wardenPose：音爆弯腰、嗅、攻击）、前栽、头仰，摆头、身子、两臂、两腿；钻出、挖地时身子本来就在地下，不查穿模和脚。
 // - 恼鬼：原版碰撞箱 0.4×0.8（原版恼鬼本来穿墙，报出来由编排定改不改）；死了在倒下的不查穿模。
 // 站着：人是姿势的 ground 不为 0、前后 0.15 秒里上下速度都不到 1.5 格/秒、上下加速度不到 8 格/秒²（跳到顶那一下速度是 0）；监守者是不在钻出挖地、速度限 1 格/秒。
@@ -12,17 +13,25 @@
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { FULL_CELL, aabbBox, boxCenter, type Cell, type CellShapes, type SolidBox } from '@engine/core/体素碰撞.ts';
-import type { AuditActor, AuditFrame, BodyPart, CollisionFinding, CollisionProfile, ImpactWorld } from '@engine/anim/碰撞体检.ts';
+import { inFrame, linePointDistance, pointBoxDistance, pointSegmentDistance, projectPoint, viewOf, type AuditActor, type AuditFrame, type BladeLine, type BladeStrike, type BodyPart, type CollisionFinding, type CollisionProfile, type ImpactWorld, type StrikeMark, type StrikeSolid } from '@engine/anim/碰撞体检.ts';
 import { MODEL_TO_ENTITY, type EntityModelData, type EntityPart } from '@engine/model/实体模型.tsx';
-import { hipMatrix, type FigurePose } from '@库/角色/骨架.tsx';
+import { bladeInHand, handMatrix, hipMatrix, type FigurePose } from '@库/角色/骨架.tsx';
+import { pointAt } from '@库/角色/着地.ts';
 import { WARDEN, wardenPose } from '@库/生物/监守者.tsx';
+import { PART_Z, bladeCenterY } from '@库/物品/拔刀剑刀身.ts';
+import { SHEATH_MOUNT, sheathConstraint } from '@库/物品/拔刀剑收刀.ts';
+import { crescentPoint, slashArcFrame } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
+import { SHIELD_PLATES, shieldBasis, shieldToLocal, shieldToWorld, type ShieldFrame } from '@库/特效/护盾术状态.ts';
+import { halfStateAt, homingStateAt, type CutShell, type HomingPath } from '@库/特效/追踪弹道.ts';
 import wardenRaw from 'asset:模型/角色/监守者';
-import { liuHeight } from '../../../角色/追兵姿势.ts';
+import { liuHeight, liuHoldStaff } from '../../../角色/追兵姿势.ts';
 import { blockAt, cityCellToGame, cityCovered, cityGrid, cityShapes } from '../古城戏台/古城碰撞.ts';
 import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
+import { allShieldFx } from './护盾.ts';
 import { segmentPlan, segmentSpans, storyAt, type SegKey } from './时钟.ts';
-import { allHits, beats, woolAt } from './戏/全场.ts';
-import { actionTime, cameraTime, type Beat, type VexState, type WardenState } from './戏/类型.ts';
+import { allHits, beats, storyOf, woolAt } from './戏/全场.ts';
+import { liuStaffHead } from './戏/杖头.ts';
+import { actionTime, cameraTime, screenTime, type Beat, type HitEvent, type VexState, type WardenState } from './戏/类型.ts';
 
 const FPS = 60;
 const deg = Math.PI / 180;
@@ -59,9 +68,21 @@ export const figureActor = (who: keyof typeof figures, pose: FigurePose, standin
     const shin = thigh.clone().multiply(T(0, 0, -6)).multiply(euler(-knee * deg, 0, 0, 'XYZ'));
     return [{ name: `${sideName}大腿`, box: placed(thigh, [-2, -2, -6, 2, 2, 0]) }, { name: `${sideName}小腿`, box: placed(shin, [-2, -2, -6, 2, 2, 0]) }];
   };
+  // 手臂只给刀查：同 骨架.tsx 的 Figure（肩关节在胸扭转后的 (±6, 0, 22)，上臂从肩上 2 像素到肘、前臂从肘往下 6；刘心忠拿杖那只手照 追兵.tsx 先过 liuHoldStaff）
+  const armPose = who === '刘心忠' ? { ...liuHoldStaff(pose), elbowR: pose.elbowR } : pose;
+  const arm = (side: 'R' | 'L'): BodyPart[] => {
+    const [x, angle, roll, yaw, elbow] = side === 'R' ? [6, armPose.armR, armPose.armRRoll, armPose.armRYaw ?? 0, armPose.elbowR ?? 0] : [-6, armPose.armL, -armPose.armLRoll, armPose.armLYaw ?? 0, armPose.elbowL ?? 0];
+    const shoulder = chest.clone().multiply(T(x, 0, 22));
+    if (yaw) shoulder.multiply(euler(0, 0, yaw * deg, 'XYZ'));
+    shoulder.multiply(euler(angle * deg, roll * deg, 0, 'YXZ'));
+    const fore = shoulder.clone().multiply(T(0, 0, -4)).multiply(euler(elbow * deg, 0, 0, 'XYZ'));
+    const sideName = side === 'R' ? '右' : '左';
+    return [{ name: `${sideName}上臂`, box: placed(shoulder, [-2, -2, -4, 2, 2, 2]) }, { name: `${sideName}前臂`, box: placed(fore, [-2, -2, -6, 2, 2, 0]) }];
+  };
   return {
     who,
     parts: [{ name: '头', box: placed(head, [-4, -4, 0, 4, 4, spec.headH]) }, { name: '身子', box: placed(chest, [-4, -spec.torsoD / 2, 12, 4, spec.torsoD / 2, 24]) }, ...leg('R'), ...leg('L')],
+    arms: [...arm('R'), ...arm('L')],
     ...(standing ? { standing: { feet: [pose.loc[0]!, pose.loc[1]!, pose.loc[2]!] as V3, halfWidth: 0.3 } } : {}),
     chest: at(chest, [0, 0, 18]),
     head: at(head, [0, 0, spec.headH / 2]),
@@ -160,6 +181,211 @@ const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a 
 // 同一段里重名的镜头加序号，免得报告里并成一条
 const shotLabels = (beat: Beat) => beat.shots.map((s, i) => (beat.shots.findIndex((x) => x.name === s.name) === i ? s.name : `${s.name}#${i + 1}`));
 
+// ---------- 刀：同 画面.tsx 的 resolveLiYing（收刀那段手臂按约束重解、刀进鞘时跟着鞘走）、bladeAtFor（握持点 → 出鞘的刀身） ----------
+/** 刀身中心线上取的几点（拔刀剑出鞘坐标的 z，像素）：护手 → 刀尖，刀身往刀背弯，分四段 */
+const BLADE_Z = [PART_Z.tsuba, 7, 12, 17, PART_Z.tip];
+type HeldBlade = { name: '刀' | '刀鞘'; line: BladeLine };
+const bladeCache = new WeakMap<Beat, Map<number, HeldBlade | null>>();
+/** 李樱这一刻手里的刀（没出鞘、藏着给 null）；连鞘横抽（saya）照刀的方向摆，鞘按刀身那么长算 */
+const heldBlade = (beat: Beat, a: number): HeldBlade | null => {
+  const cache = bladeCache.get(beat) ?? bladeCache.set(beat, new Map()).get(beat)!;
+  if (cache.has(a)) return cache.get(a)!;
+  const raw = beat.liYing(a);
+  let out: HeldBlade | null = null;
+  if (!raw.hidden) {
+    let pose = raw.pose, drawn = raw.blade.drawn, m: THREE.Matrix4 | null = null;
+    if (raw.sheathing) {
+      pose = { ...raw.pose };
+      const c = sheathConstraint(pose, a, raw.sheathing, (sec) => {
+        const r = beat.liYing(sec);
+        return [r.pose, r.blade.angle, r.blade.side];
+      }, 1);
+      drawn = c.bladeOut ?? drawn;
+      if (c.blade) m = hipMatrix(pose, 1.875).multiply(T(SHEATH_MOUNT[0], SHEATH_MOUNT[1], SHEATH_MOUNT[2])).multiply(c.sheath).multiply(c.blade);
+    }
+    if (drawn || raw.saya) {
+      const hand = m ?? handMatrix(pose, 1.875, 'R').multiply(new THREE.Matrix4().makeRotationFromQuaternion(bladeInHand(pose, raw.blade.angle, raw.blade.side)));
+      out = { name: raw.saya ? '刀鞘' : '刀', line: BLADE_Z.map((z) => at(hand, [0, bladeCenterY(z), z])) };
+    }
+  }
+  cache.set(a, out);
+  return out;
+};
+
+// 刀要碰的人、怪：身上各块连手臂；黄叛左手的弓按手边半径 0.45 的球（弓身 0.9 格高、拿法随手臂），刘心忠的杖按握点下 13 像素到杖头晶体（同 戏/杖头.ts 的挂法）
+type Body = { who: string; solids: StrikeSolid[] };
+const solidsOf = (act: AuditActor): StrikeSolid[] => [...act.parts, ...(act.arms ?? [])].map((p) => ({ name: p.name, box: p.box }));
+const bodiesAt = (beat: Beat, a: number): Body[] => {
+  const out: Body[] = [];
+  const hp = beat.huangPan(a);
+  if (!hp.hidden) {
+    const hand = pointAt(hp.pose, 'handL') as unknown as V3;
+    out.push({ who: '黄叛', solids: [...solidsOf(figureActor('黄叛', hp.pose, false, { shins: true })), { name: '弓', seg: [hand, hand], radius: 0.45 }] });
+  }
+  const liu = beat.liuXinzhong(a);
+  if (!liu.hidden) {
+    const head = liuStaffHead(liu);
+    const grip = pointAt({ ...liuHoldStaff(liu.pose), elbowR: liu.pose.elbowR }, 'handR', liuHeight) as unknown as V3;
+    const tail: V3 = [0, 1, 2].map((i) => grip[i]! + ((grip[i]! - head[i]!) * 13) / 22.5) as V3;
+    out.push({ who: '刘心忠', solids: [...solidsOf(figureActor('刘心忠', liu.pose, false, { shins: true })), { name: '杖', seg: [tail, head], radius: 0.08 }] });
+  }
+  const w = beat.warden?.(a);
+  if (w && !w.hidden) out.push({ who: '监守者', solids: solidsOf(wardenActor(w, false, false)) });
+  (beat.vexes?.(a) ?? []).forEach((v, i) => {
+    if (v.secSinceDeath === undefined || v.secSinceDeath < 1) out.push({ who: `恼鬼${i + 1}`, solids: solidsOf(vexActor(i, v)) });
+  });
+  return out;
+};
+/** 箭：箭尖在实体位置前 0.225、箭尾在后 0.675（库/物品/箭.tsx），十字宽 0.225 */
+const arrowSolids = (beat: Beat, a: number): StrikeSolid[] =>
+  (beat.arrows?.(a) ?? []).map((ar) => {
+    const n = Math.hypot(...ar.dir) || 1;
+    const d = ar.dir.map((x) => x / n);
+    return { name: '箭', seg: [[0, 1, 2].map((i) => ar.p[i]! - 0.675 * d[i]!) as V3, [0, 1, 2].map((i) => ar.p[i]! + 0.225 * d[i]!) as V3], radius: 0.05 };
+  });
+/** 炮（苦力怕头，8 像素见方 = 0.5 格，按半径 0.3 的球）：飞着的按弹道，劈开以后按两半（各 0.2） */
+const shellSolids = (beat: Beat, a: number): StrikeSolid[] => {
+  const ball = (p: readonly number[], r: number): StrikeSolid => ({ name: '炮', seg: [p as V3, p as V3], radius: r });
+  const out: StrikeSolid[] = (beat.mortars?.(a) ?? []).map((m) => ball(m.at, 0.3));
+  for (const v of beat.homingMortars ?? [])
+    v.paths.forEach((path: HomingPath, i) => {
+      const cut: CutShell | undefined = v.cuts?.[i];
+      if (cut && a >= cut.sec) {
+        for (const half of cut.halves) {
+          const s = halfStateAt(cut, half, a);
+          if (s) out.push(ball(s.p, 0.2));
+        }
+        return;
+      }
+      const s = homingStateAt(path, a);
+      if (s) out.push(ball(s.p, 0.3));
+    });
+  return out;
+};
+/** 护盾：铁魔法护盾术那 7 块薄板（0.1 像素厚，护盾术状态.ts 的 SHIELD_PLATES），各当一个薄方盒 */
+const shieldSolids = (f: ShieldFrame): StrikeSolid[] => {
+  const { ex, ey, ez } = shieldBasis(f);
+  return SHIELD_PLATES.map(({ rect: [x0, y0, x1, y1] }) => ({
+    name: '护盾',
+    box: { origin: [0, 1, 2].map((i) => f.at[i]! + ex[i]! * x0 + ey[i]! * y0 - ez[i]! * 0.05) as V3, edges: [ex.map((v) => v * (x1 - x0)) as V3, ey.map((v) => v * (y1 - y0)) as V3, ez.map((v) => v * 0.1) as V3] },
+  }));
+};
+/** 这些东西里离 p 最近的（不超过 1.5 格）：认这一下打的是谁 */
+const nearest = <T,>(items: readonly T[], solids: (x: T) => readonly StrikeSolid[], p: V3, within = 1.5): T | null => {
+  let best: { x: T; d: number } | null = null;
+  for (const x of items) {
+    const d = Math.min(...solids(x).map((s) => ('box' in s ? pointBoxDistance(p, s.box) : Math.max(0, pointSegmentDistance(p, s.seg[0], s.seg[1]) - s.radius))));
+    if (d <= within && (!best || d < best.d)) best = { x, d };
+  }
+  return best?.x ?? null;
+};
+
+const HIT_NAMES: Partial<Record<HitEvent['kind'], string>> = { slash: '砍中', parry: '磕箭', clash: '交锋', cleave: '劈开' };
+/** 连鞘横抽记成拳脚（kick、punch）的那几下：这一刻手里是刀鞘、打中点离鞘不到这么远才算鞘打的 */
+const SAYA_REACH = 1;
+/** 刀的一下前后这么久（动作秒）刀进目标的身子不算刀穿身：砍进去前一两帧、砍过去以后跟着走一截 */
+const STRIKE_WINDOW = [-0.1, 0.25] as const;
+/** 斩击弧：扫完那一刻刀身每一点离弧头那条半径（环心 → 弧头外沿）不超过这么远（格）；李樱的刀身（护手到刀尖）1.09 格，0.55 ≈ 刀和半径夹 30° */
+const ARC_TOL = 0.55;
+/** 劈开的炮在刀上炸：炸点离劈开的那一点（这一刻炮在哪）不超过这么远（格），劈开后 0.3 秒以内炸的才看（用户 12-05：劈中那一刻就在刀上炸开） */
+const BLAST_TOL = 0.6;
+
+type StrikePlan = { strikes: BladeStrike[]; windows: { who: string; a0: number; a1: number }[] };
+const strikePlans = new Map<SegKey, StrikePlan>();
+const strikePlan = (key: SegKey): StrikePlan => {
+  const hit = strikePlans.get(key);
+  if (hit) return hit;
+  const beat = beats[key];
+  const frameOf = (a: number) => Math.round(screenTime(a, beat.stops) * FPS);
+  const shotOf = (a: number) => shotLabels(beat)[beat.shots.indexOf(shotAt(beat, a))]!;
+  // 这一帧的镜头（同 sampleFrame：用哪一镜按动作秒，机位按 cameraTime）：打中点在不在画里、画面上差多少像素
+  const onCam = (frame: number, p: V3) => {
+    const view = viewOf(shotAt(beat, actionTime(frame / FPS, beat.stops)).cam(cameraTime(frame / FPS, beat.stops)), 16 / 9);
+    return { view, seen: inFrame(projectPoint(view, p)) };
+  };
+  const aroundOf = (frame: number, solidsAt: (a: number) => StrikeSolid[]) => (k: number) => {
+    const a = actionTime((frame + k) / FPS, beat.stops);
+    return { blade: heldBlade(beat, a)?.line ?? null, solids: solidsAt(a) };
+  };
+  const strikes: BladeStrike[] = [];
+  const windows: StrikePlan['windows'] = [];
+  const hold = (who: string, t: number) => windows.push({ who, a0: t + STRIKE_WINDOW[0], a1: t + STRIKE_WINDOW[1] });
+  // 打中：刀砍、磕、交锋、劈，和拿刀鞘抽的拳脚
+  for (const h of beat.hits ?? []) {
+    const blade = heldBlade(beat, h.t);
+    const saya = blade?.name === '刀鞘' && (h.kind === 'kick' || h.kind === 'punch' || h.kind === 'slash' || h.kind === 'clash') && linePointDistance(blade.line, h.at) < SAYA_REACH;
+    if (!HIT_NAMES[h.kind] && !saya) continue;
+    const frame = frameOf(h.t);
+    // 认这一下打的是谁：磕的是箭、劈的是炮、砍和交锋的是人怪（连手里的弓、杖）
+    let target: BladeStrike['target'];
+    let solidsAt: ((a: number) => StrikeSolid[]) | null = null;
+    if (h.kind === 'parry') {
+      // 戏里的箭画到碰上那一刻为止（之后由画面按 arrowVel 画弹飞）：取碰上前一点的箭定方向，摆到打中点上；往后找时箭就停在打中点等刀
+      const ar = nearest(arrowSolids(beat, h.t - 1 / 240), (s) => [s], h.at, 3) ?? nearest(arrowSolids(beat, h.t), (s) => [s], h.at);
+      if (ar && 'seg' in ar) {
+        const d = ar.seg[1].map((v, i) => (v - ar.seg[0][i]!) / 0.9);
+        const placed: StrikeSolid = { name: '箭', seg: [h.at.map((v, i) => v - 0.675 * d[i]!) as V3, h.at.map((v, i) => v + 0.225 * d[i]!) as V3], radius: ar.radius };
+        [target, solidsAt] = [{ who: '箭', solids: [placed] }, (a) => (a >= h.t ? [placed] : [nearest(arrowSolids(beat, a), (s) => [s], h.at, 3)].filter((s): s is StrikeSolid => !!s))];
+      }
+    } else if (h.kind === 'cleave') {
+      const sh = nearest(shellSolids(beat, h.t), (s) => [s], h.at);
+      if (sh) [target, solidsAt] = [{ who: '炮', solids: [sh] }, (a) => [nearest(shellSolids(beat, a), (s) => [s], h.at, 3)].filter((s): s is StrikeSolid => !!s)];
+    } else {
+      const body = nearest(bodiesAt(beat, h.t), (b) => b.solids, h.at);
+      if (body) {
+        const vex = body.who.startsWith('恼鬼');
+        // 恼鬼按位置认（数组里死满 1 秒的会拿掉，序号会挪）；人、监守者按名字
+        const ref = (beat.vexes?.(h.t) ?? [])[Number(body.who.slice(2)) - 1]?.p;
+        target = { who: body.who, solids: body.solids };
+        solidsAt = (a) => (vex && ref ? (nearest(bodiesAt(beat, a).filter((b) => b.who.startsWith('恼鬼')), (b) => b.solids, ref as V3, 3)?.solids ?? []) : (bodiesAt(beat, a).find((b) => b.who === body.who)?.solids ?? []));
+      }
+    }
+    if (target) hold(target.who, h.t);
+    const kill = !!target && target.who.startsWith('恼鬼') && (beat.deaths ?? []).some((d) => Math.abs(d.t - h.t) < 0.02);
+    const marks: StrikeMark[] = [{ what: '火花', points: [h.at] }];
+    if (h.blade) marks.push({ what: '刀刃火花', points: [h.blade.root, h.blade.tip], fit: 'along' });
+    if (h.kind === 'cleave')
+      for (const v of beat.homingMortars ?? [])
+        for (const cut of v.cuts ?? [])
+          if (cut && Math.abs(cut.sec - h.t) < 1e-3) cut.blasts.filter((b) => b.sec - cut.sec < 0.3).forEach((b, i) => marks.push({ what: `炸点${i + 1}（劈开后 ${Math.round((b.sec - cut.sec) * FPS)} 帧）`, points: [b.at], tol: BLAST_TOL, from: [cut.at] }));
+    strikes.push({
+      frame, shot: shotOf(h.t), what: saya ? '连鞘抽中' : kill ? '砍死' : HIT_NAMES[h.kind]!, at: h.at, ...onCam(frame, h.at), who: '李樱', blade: blade?.line ?? null,
+      ...(target ? { target, around: aroundOf(frame, solidsAt!) } : {}), ...(h.kind === 'cleave' || kill ? { breaks: true } : {}), marks,
+    });
+  }
+  // 砍盾、碎盾：护盾那一份裂纹计划里碎的那一下（同 护盾.ts，按故事秒认）
+  const shatterSec = allShieldFx.find((f) => f.seg === key)?.plan.shatterSec ?? null;
+  for (const h of beat.shieldHits ?? []) {
+    if (h.kind !== 'blade') continue;
+    const f = beat.shield?.(h.t);
+    if (!f) continue;
+    const frame = frameOf(h.t);
+    const [x, y] = shieldToLocal(f, h.at);
+    const shatter = shatterSec !== null && Math.abs(storyOf(key, h.t) - shatterSec) < 1e-6;
+    hold('护盾', h.t);
+    strikes.push({
+      frame, shot: shotOf(h.t), what: shatter ? '碎盾' : '砍盾', at: h.at, ...onCam(frame, h.at), who: '李樱', blade: heldBlade(beat, h.t)?.line ?? null,
+      target: { who: '护盾', solids: shieldSolids(f) }, around: aroundOf(frame, (a) => { const g = beat.shield?.(a); return g ? shieldSolids(g) : []; }),
+      ...(shatter ? { breaks: true } : {}), marks: [{ what: '裂纹起点', points: [shieldToWorld(f, x, y, 0)] }],
+    });
+  }
+  // 斩击弧：扫完那一刻弧头那条半径该顺着刀身（7-交手 硬架那一刀：刀尖三点的外接圆放大 1.3 倍，弧被推到刀下面一截，用户 12-05）
+  for (const art of beat.swordArts ?? []) {
+    if (art.kind !== 'arc') continue;
+    const arc = art.arc;
+    const end = arc.sec + (arc.sweepSec ?? 5 / 60);
+    const blade = heldBlade(beat, end);
+    const f = slashArcFrame(arc, end - 1e-6);
+    if (!blade || !f) continue;
+    const head = crescentPoint(f, f.a1, f.rOut);
+    strikes.push({ frame: frameOf(end), shot: shotOf(end), what: '斩击弧', at: head, ...onCam(frameOf(end), head), who: '李樱', blade: blade.line, marks: [{ what: '弧头', points: [f.center, head], fit: 'cover', tol: ARC_TOL }] });
+  }
+  strikes.sort((x, y) => x.frame - y.frame);
+  const plan = { strikes, windows };
+  strikePlans.set(key, plan);
+  return plan;
+};
+
 const sampleFrame = (key: SegKey, frame: number): AuditFrame => {
   const beat = beats[key];
   const local = frame / FPS;
@@ -193,7 +419,10 @@ const sampleFrame = (key: SegKey, frame: number): AuditFrame => {
     if (v.secSinceDeath === undefined || v.secSinceDeath < 1) actors.push(vexActor(i, v));
   });
   const story = storyAt(key, local);
-  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(cameraTime(local, beat.stops)), ...worldAt(story), actors, covered: cityCovered, impact: impactWorld(story) };
+  const held = heldBlade(beat, a);
+  const striking = [...new Set(strikePlan(key).windows.filter((w) => a >= w.a0 && a <= w.a1).map((w) => w.who))];
+  const blades = held ? [{ who: '李樱', name: held.name, line: held.line, striking }] : [];
+  return { frame, shot: shotLabels(beat)[beat.shots.indexOf(shot)]!, cam: shot.cam(cameraTime(local, beat.stops)), ...worldAt(story), actors, covered: cityCovered, impact: impactWorld(story), blades };
 };
 
 /** 撞墙打中了、贴着的方块却没碎（按事件查，逐帧的身子不一定碰得到：手臂、护盾、刀撞上的那一下） */
@@ -268,13 +497,17 @@ const profile: CollisionProfile = {
   segments: segmentPlan.map((s) => ({ key: s.key, sec: s.sec, frames: Math.round(s.sec * FPS), sample: (n: number) => sampleFrame(s.key, n) })),
   cellToGame: cityCellToGame,
   extraFindings: (key) => wallHitFindings(key as SegKey),
+  strikes: (key) => strikePlan(key as SegKey).strikes,
   notes: [
     '方块：动作区方块格（片场存档 片场-古城4x幽匿，游戏 x −1110～−690、y −58～−25、z 170～270），去掉 6-3-6 砸地挖走的坑、崩碎计划这一刻已碎的格，加上这一刻放着的羊毛；砸地落在坑外的散块没算',
-    '人：头、身子、两腿（李樱分大腿小腿）照骨架按这一刻的姿势摆，手臂不算；监守者：原版模型按这一刻的动画、前栽摆头、身子、两臂、两腿；恼鬼：原版碰撞箱 0.4×0.8',
+    '人：头、身子、两腿（李樱分大腿小腿）照骨架按这一刻的姿势摆，手臂查方块时不算、只给刀查；监守者：原版模型按这一刻的动画、前栽摆头、身子、两臂、两腿；恼鬼：原版碰撞箱 0.4×0.8',
     '站着才查脚：人是姿势 ground 不为 0、前后 0.15 秒上下速度都不到 1.5 格/秒、上下加速度不到 8 格/秒²；监守者是不在钻出、挖地，速度限 1 格/秒',
     '镜头：不算震屏；主体是这一镜里离看点最近的次数最多的人或怪（离看点超过 max(4 米, 镜头到看点的一半) 就当这一镜没有主体）；挡视线时栅栏、玻璃板、铁栏杆、梯子看得穿，镜头所在的那片实心也看得穿',
     '撞了没碎：人、监守者快过 6 格/秒、身子贴上（0.15 格以内）没碎的实心，碰到的格自己和挨着的六格前后 0.25 秒都没碎（崩碎计划的碎格、坑沿压斜格、炸开的羊毛）；腿（监守者连臂）踩在脚底那一层的不算，正往外离开的那一面不算',
-    '没查：箭、迫击炮、护盾、残影穿不穿墙；身子和身子之间；手臂、刀',
+    '刀：刀身取护手到刀尖的中心线（照画面的握法、收刀约束，连鞘横抽那几帧按鞘算），人加上手臂；黄叛的弓按左手边半径 0.45 的球、刘心忠的杖按握点下 13 像素到杖头、箭按模型 0.9 长、炮按半径 0.3 的球（劈开后两半各 0.2）、护盾按 7 块薄板',
+    '刀的每一下：戏里记的 slash、parry、clash、cleave 打中，连鞘那几帧的拳脚（打中点离鞘不到 1 格），刀砍的护盾挨打，斩击弧；打的是谁按打中点认（磕的是箭、劈的是炮、别的是人怪，1.5 格以内最近的那个）；恼鬼同一刻死了的算砍死、劈炮算劈开、护盾裂纹计划里碎的那一下算碎盾，这几样记碎早了',
+    `阈值：刀穿身插进 0.08 格以上（前 0.1 秒到后 0.25 秒在砍他的不算），够不着、碎早了离目标表面 0.2 格以上（碎早了刀刚走 3 帧以内的不算），火花、刀刃火花、裂纹起点离刀 0.25 格以上，劈开后 0.3 秒内的炸点离劈开处 ${BLAST_TOL} 格以上，斩击弧扫完那一刻刀身离弧头那条半径 ${ARC_TOL} 格以上（≈ 刀和半径夹 30°）`,
+    '没查：箭、迫击炮、护盾、残影穿不穿墙；身子和身子之间（监守者的拳打进人头这类）；刀插进方块；别的剑技（迅冲斩、次元斩）的落点',
   ],
 };
 export default profile;
