@@ -76,12 +76,12 @@ const legPose = (tr: Track, i: number, t: number, o: MoverOpts): FigurePose => {
     case 'run':
       return runPose(tr, tc, o);
     case 'crash': {
-      // 肩撞：腿照疾跑，上身换成左肩在前（胸往右拧 62°）、两臂收紧护头；前倾按疾跑的腿换算，腿在世界里不动。
+      // 肩撞：腿照疾跑，上身换成左肩在前（胸往右拧 56°，脊柱扭转到 60° 就到头了）、两臂收紧护头；前倾按疾跑的腿换算，腿在世界里不动。
       //   髋不往左偏：前倾 30° 头在髋前 0.4 米，髋一偏头就横出撞线、插进开路胶囊边上没碎的格（碰撞体检量过）
       const run = runPose(tr, tc, o);
       const sc = poses.shoulderCharge;
       const dp = run.pitch - sc.pitch;
-      return { ...run, yaw, pitch: sc.pitch, legR: run.legR + dp, legL: run.legL + dp, twist: -62, headPitch: sc.headPitch, headYaw: 40, armR: sc.armR, armRRoll: sc.armRRoll, elbowR: sc.elbowR, armL: sc.armL, armLRoll: sc.armLRoll, elbowL: sc.elbowL };
+      return { ...run, yaw, pitch: sc.pitch, legR: run.legR + dp, legL: run.legL + dp, twist: -56, headPitch: sc.headPitch, headYaw: 40, armR: sc.armR, armRRoll: sc.armRRoll, elbowR: sc.elbowR, armL: sc.armL, armLRoll: sc.armLRoll, elbowL: sc.elbowL };
     }
     case 'air': {
       if (l.style === 'rocket') return rocketPose(tr, l, t, o);
