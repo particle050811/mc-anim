@@ -64,12 +64,6 @@ const soundTable: SoundTable = {
       "loudness": -24.3,
       "sha": "fdf089a3962c"
     },
-    "音效/block.basalt.break.4": {
-      "duration": 0.501083,
-      "peakDb": -0.1,
-      "loudness": -24.6,
-      "sha": "022d077e9e15"
-    },
     "音效/block.basalt.break.5": {
       "duration": 0.508104,
       "peakDb": -0.5,
@@ -754,18 +748,6 @@ const soundTable: SoundTable = {
       "loudness": -20.1,
       "sha": "90d28738336c"
     },
-    "音效/entity.warden.heartbeat.3": {
-      "duration": 1.271417,
-      "peakDb": -1.1,
-      "loudness": -19.9,
-      "sha": "ef4f0afb84ae"
-    },
-    "音效/entity.warden.heartbeat.4": {
-      "duration": 1.099167,
-      "peakDb": -1.2,
-      "loudness": -19.8,
-      "sha": "0b4e5b512905"
-    },
     "音效/entity.warden.nearby_close.4": {
       "duration": 5.099167,
       "peakDb": -8.8,
@@ -825,12 +807,6 @@ const soundTable: SoundTable = {
       "peakDb": 2.7,
       "loudness": -11.3,
       "sha": "9e60e547474f"
-    },
-    "音效/epicfight.sfx.slam_light": {
-      "duration": 2.238617,
-      "peakDb": 1.9,
-      "loudness": -18.3,
-      "sha": "01ac7273dbd1"
     },
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": {
       "duration": 0.761338,
