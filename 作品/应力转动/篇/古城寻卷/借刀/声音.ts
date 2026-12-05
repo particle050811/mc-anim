@@ -941,6 +941,13 @@ const trimSfxAt = (x: Sfx, cutAt: number, fadeSec: number, cutReason: string): S
   return [{ ...x, end: { sec: cutAt }, fadeOutSec: fade, cutReason }];
 };
 
+/** 场尾还没放完的脚步声收 5 帧：段长一变，按故事秒挑的变体跟着换，换到长一点的那条就拖过场缝被截（12-05 六轮 6-第四声 段尾那一步）；脚步没有要带进下一场的余音 */
+const fadeStepsAtSceneEnd = (scene: SceneKey, list: Sfx[]): Sfx[] => {
+  if (scene === lastScene) return list;
+  const dur = round3(sceneSpans[scene].end - sceneSpans[scene].start);
+  return list.flatMap((x) => (x.name?.startsWith('脚步') || x.name?.startsWith('重踩') ? trimSfxAt(x, dur, SEAM_FADE, '脚步声收在场尾：下一场换了地方，脚步没有余音要带过去') : [x]));
+};
+
 /** 场 2（7-监守者之怒）三处百米空间跳切与台词护航：
  *  1) 7-趁乱取卷 尾 → 7-交手 镜 1（79.80s）：#240 西侧跃墙声在段缝收 5 帧淡出，不串入 85m 外北墙东段；
  *  2) 7-传送脱身 镜 6 → 镜 7「……死了？」（93.95s）：西巷音爆长尾淡净，确保 5.55s 台词干净；
@@ -1035,5 +1042,5 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
     const silenced = click !== undefined && c.story < click - SILENCE_BEFORE && click < sceneSpans[scene].start;
     if (carry !== undefined && !silenced) out.push(...cueToSfx(c, 0, carry, i, '（接上场）'));
   });
-  return endCut(scene, applyCutMargins(scene, applySilence(scene, dropEchoes(out))));
+  return endCut(scene, fadeStepsAtSceneEnd(scene, applyCutMargins(scene, applySilence(scene, dropEchoes(out)))));
 };
