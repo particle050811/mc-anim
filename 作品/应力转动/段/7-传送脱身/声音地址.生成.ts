@@ -3,12 +3,12 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配音/7-黄叛-死了";
-import sound1 from "asset:音效/ambient.cave.8";
+import sound1 from "asset:音效/ambient.cave.17";
 import sound2 from "asset:音效/block.basalt.break.3";
 import sound3 from "asset:音效/block.deepslate.fall.5";
 import sound4 from "asset:音效/block.deepslate_bricks.break.3";
 import sound5 from "asset:音效/block.deepslate_bricks.break.4";
-import sound6 from "asset:音效/block.deepslate_bricks.step.3";
+import sound6 from "asset:音效/block.deepslate_bricks.step.1";
 import sound7 from "asset:音效/block.deepslate_bricks.step.4";
 import sound8 from "asset:音效/block.grindstone.use.2";
 import sound9 from "asset:音效/block.pointed_dripstone.land.2";
@@ -24,26 +24,25 @@ import sound18 from "asset:音效/cataclysm.sword_stomp";
 import sound19 from "asset:音效/entity.generic.explode.1";
 import sound20 from "asset:音效/entity.lightning_bolt.thunder.1";
 import sound21 from "asset:音效/entity.warden.heartbeat.1";
-import sound22 from "asset:音效/entity.warden.heartbeat.3";
+import sound22 from "asset:音效/entity.warden.heartbeat.2";
 import sound23 from "asset:音效/entity.warden.heartbeat.4";
-import sound24 from "asset:音效/entity.warden.hurt.4";
+import sound24 from "asset:音效/entity.warden.hurt.1";
 import sound25 from "asset:音效/entity.warden.sonic_boom.1";
 import sound26 from "asset:音效/entity.warden.sonic_charge.1";
 import sound27 from "asset:音效/entity.warden.tendril_clicks.1";
-import sound28 from "asset:音效/entity.warden.tendril_clicks.2";
-import sound29 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
-import sound30 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound31 from "asset:音效/item.elytra.flying";
+import sound28 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
+import sound29 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
+import sound30 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配音/7-黄叛-死了": sound0,
-    "音效/ambient.cave.8": sound1,
+    "音效/ambient.cave.17": sound1,
     "音效/block.basalt.break.3": sound2,
     "音效/block.deepslate.fall.5": sound3,
     "音效/block.deepslate_bricks.break.3": sound4,
     "音效/block.deepslate_bricks.break.4": sound5,
-    "音效/block.deepslate_bricks.step.3": sound6,
+    "音效/block.deepslate_bricks.step.1": sound6,
     "音效/block.deepslate_bricks.step.4": sound7,
     "音效/block.grindstone.use.2": sound8,
     "音效/block.pointed_dripstone.land.2": sound9,
@@ -59,16 +58,15 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.1": sound19,
     "音效/entity.lightning_bolt.thunder.1": sound20,
     "音效/entity.warden.heartbeat.1": sound21,
-    "音效/entity.warden.heartbeat.3": sound22,
+    "音效/entity.warden.heartbeat.2": sound22,
     "音效/entity.warden.heartbeat.4": sound23,
-    "音效/entity.warden.hurt.4": sound24,
+    "音效/entity.warden.hurt.1": sound24,
     "音效/entity.warden.sonic_boom.1": sound25,
     "音效/entity.warden.sonic_charge.1": sound26,
     "音效/entity.warden.tendril_clicks.1": sound27,
-    "音效/entity.warden.tendril_clicks.2": sound28,
-    "音效/irons_spellbooks.spell.shockwave.cast": sound29,
-    "音效/irons_spellbooks.spell.sonic_boom.cast": sound30,
-    "音效/item.elytra.flying": sound31,
+    "音效/irons_spellbooks.spell.shockwave.cast": sound28,
+    "音效/irons_spellbooks.spell.sonic_boom.cast": sound29,
+    "音效/item.elytra.flying": sound30,
   },
   表: soundTable,
 };

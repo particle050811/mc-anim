@@ -17,6 +17,7 @@ import { add3, bump, lerpV, mixJoints, nearAngle, norm3, scale3, sub3, win, yawF
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { cellMid } from '../地点.ts';
+import { segmentSpans } from '../时钟.ts';
 import { handoffB1 } from './交接.ts';
 import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, chaseStops, hpDive, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuRocketHits, liuTimes, liuTrack } from './追逐.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
@@ -29,7 +30,7 @@ const key = '6-破墙追击';
 /** 本段动作秒 ↔ 追逐的钟 */
 const C = (a: number) => A3END + a;
 const A = (c: number) => c - A3END;
-const SEG = 7;
+const SEG = segmentSpans[key].end - segmentSpans[key].start;
 const holds = chaseStops.filter((s) => s.t >= A3END);
 /** 本段动作秒一共多长 */
 export const endA = SEG - holds.reduce((s, h) => s + h.hold, 0);
@@ -144,10 +145,11 @@ const shot = {
   platform: [2.085, T.platformLand + 0.1],
   // 撞拱门那一下（撞上、停 4 帧、扎进去）留在豁口的侧面跟拍里，拱门那一镜切在他快从西面撞出来那一刻（撞上后 0.12 秒）：
   //   原来切在撞上前 2 帧，迎着拍前 0.3 秒只看得见黑亭子里一个黑影、一团冲击球（他一身幽匿色，背后是黑的墙顶，复看乙 M8）
-  gap: [T.platformLand + 0.1, T.arch + 0.12],
-  arch: [T.arch + 0.12, T.arch + 0.42],
+  //   （用户 12-05 定撞拱门提速到 0.34 秒以后，切点照同一处路程挪：撞上后 0.09 秒切进、出拱门 0.02 秒后切走）
+  gap: [T.platformLand + 0.1, T.arch + 0.09],
+  arch: [T.arch + 0.09, T.arch + 0.36],
   // 反打留 0.36 秒（看得清李樱抬头等着）；飞扑跟拍只要起跳前那 0.25 秒冲到墙沿
-  reverse: [T.arch + 0.42, T.takeoff - 0.25],
+  reverse: [T.arch + 0.36, T.takeoff - 0.25],
   dive: [T.takeoff - 0.25, 99],
 } as const;
 /** 黄叛的残影只在侧着跟拍的两镜给（看片甲 #4、乙 #16：正前、正后拍时残影夹在镜头和他中间，撞柱开头那几帧还贴着镜头） */
@@ -207,13 +209,20 @@ export const beat: Beat = {
       const l = smoothPoint(liuAtP, a, { sigmaSec: 0.28, zSigmaSec: 0.34, minSec: shot.rocket[0], maxSec: shot.rocket[1] });
       return { pos: [lerp(x0, x1, kx), G4(0, 0, 231.5)[1], G4(0, -34.6, 0)[2]], tgt: chest(l, 0.9), lens: 20 };
     }, { posSigmaSec: 0.14, posZSigmaSec: 0, dirSigmaSec: 0.22 }) },
-    // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台（压低 zSigmaSec 至 0.14 并抬高垂直 lead，消除跃起弧顶切头）
-    { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => follow(softMax(a, T.platformJump - 0.04, 0.09), [-3.5, 1.55, 2.2], 20, [-1.0, 0.45, -1.5], 0.16, 0.14) },
+    // 高台：第五根石柱西面贯墙级炸开冲出，一跃上高台（压低 zSigmaSec 并抬高垂直 lead，消除跃起弧顶切头）。
+    //   一跃压到 0.5 秒以后（用户 12-05 定）平滑窗收到 0.09 / 0.08 秒：原来 0.16 秒的窗把起跳后的路程平均进来，机位跑到他前头，开头那 0.2 秒他在镜头后面；
+    //   看点再贴紧一档（0.04 秒）：起跳那一蹬 0.1 秒蹿高 4 米，机位跟不上，看点跟上，他不出画顶；看点往前（西北）只领 0.6 米（原来 1.5 米，提速后起跳那几帧他贴在画右边上）
+    { name: '高台', t0: shot.platform[0], t1: shot.platform[1], debrisCap: 0.22, cam: (a) => {
+      const at = softMax(a, T.platformJump - 0.04, 0.09);
+      const c = follow(at, [-3.5, 1.55, 2.2], 20, [-1.0, 0.45, -1.5], 0.09, 0.08);
+      const q = smoothPoint((x) => hpAt(x), Math.max(a, T.platformJump - 0.04), { sigmaSec: 0.04, zSigmaSec: 0.04 });
+      return { ...c, tgt: add3(q, [-0.6, 0.6, 1.45]) };
+    } },
     // 豁口：侧面跟拍高速跃豁口、压肩撞穿北墙顶拱门（zSigmaSec 0.15 + 抬高垂直 lead 消除跃豁口弧顶切头）
     { name: '豁口', t0: shot.gap[0], t1: shot.gap[1], debrisCap: 0.22, cam: (a) => follow(a, [1.2, 1.65, 4.2], 20, [-1.2, 0.55, 0], 0.22, 0.15) },
     // 拱门：整座深色橡木拱门贯墙级贯穿炸飞朝镜头喷涌；debrisCap 0.22 防大碎块遮屏
     { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], debrisCap: 0.22, cam: smoothShot(shot.arch[0], shot.arch[1], (a) => {
-      const k = smootherstep01(win(a, T.arch + 0.15, shot.arch[1]));
+      const k = smootherstep01(win(a, T.arch + 0.11, shot.arch[1]));
       return { pos: G4(-844.0, -42.8, 209.9), tgt: lerpV(G4(-838.2, -43.6, 211.6), chest(hpAt(a), 1.0), k) as V3, lens: 20 };
     }, { posSigmaSec: 0, dirSigmaSec: 0.14 }) },
     // 反打：场子里李樱站在羊毛上，刀在鞘里，抬头看着墙顶冲过来的人

@@ -2,7 +2,7 @@
 // 本段 cue 要放的声音文件（资产 id → 打包后的地址；私有配乐不打进包，按 id 现取）和声音表。画面.tsx 交给 定义画面。
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
-import sound0 from "asset:音效/block.chest.close.1";
+import sound0 from "asset:音效/block.chest.close.3";
 import sound1 from "asset:音效/block.chest.open";
 import sound2 from "asset:音效/block.deepslate.fall.1";
 import sound3 from "asset:音效/block.deepslate.fall.2";
@@ -13,7 +13,7 @@ import sound7 from "asset:音效/block.deepslate.fall.6";
 import sound8 from "asset:音效/block.deepslate_bricks.break.1";
 import sound9 from "asset:音效/block.deepslate_bricks.break.3";
 import sound10 from "asset:音效/block.deepslate_bricks.break.4";
-import sound11 from "asset:音效/block.deepslate_bricks.step.2";
+import sound11 from "asset:音效/block.deepslate_bricks.step.5";
 import sound12 from "asset:音效/block.gravel.break.1";
 import sound13 from "asset:音效/block.gravel.break.2";
 import sound14 from "asset:音效/block.gravel.break.4";
@@ -35,21 +35,21 @@ import sound29 from "asset:音效/entity.generic.big_fall";
 import sound30 from "asset:音效/entity.generic.explode.1";
 import sound31 from "asset:音效/entity.generic.explode.2";
 import sound32 from "asset:音效/entity.generic.explode.4";
-import sound33 from "asset:音效/entity.warden.heartbeat.1";
-import sound34 from "asset:音效/entity.warden.heartbeat.4";
+import sound33 from "asset:音效/entity.warden.heartbeat.2";
+import sound34 from "asset:音效/entity.warden.heartbeat.3";
 import sound35 from "asset:音效/entity.warden.sonic_boom.4";
-import sound36 from "asset:音效/entity.warden.tendril_clicks.3";
+import sound36 from "asset:音效/entity.warden.tendril_clicks.5";
 import sound37 from "asset:音效/epicfight.sfx.slam_light";
 import sound38 from "asset:音效/epicfight.skill.rocket_jump";
 import sound39 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
 import sound40 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound41 from "asset:音效/item.armor.equip_generic.6";
+import sound41 from "asset:音效/item.armor.equip_generic.3";
 import sound42 from "asset:音效/item.book.page_turn.2";
 import sound43 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
-    "音效/block.chest.close.1": sound0,
+    "音效/block.chest.close.3": sound0,
     "音效/block.chest.open": sound1,
     "音效/block.deepslate.fall.1": sound2,
     "音效/block.deepslate.fall.2": sound3,
@@ -60,7 +60,7 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate_bricks.break.1": sound8,
     "音效/block.deepslate_bricks.break.3": sound9,
     "音效/block.deepslate_bricks.break.4": sound10,
-    "音效/block.deepslate_bricks.step.2": sound11,
+    "音效/block.deepslate_bricks.step.5": sound11,
     "音效/block.gravel.break.1": sound12,
     "音效/block.gravel.break.2": sound13,
     "音效/block.gravel.break.4": sound14,
@@ -82,15 +82,15 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.1": sound30,
     "音效/entity.generic.explode.2": sound31,
     "音效/entity.generic.explode.4": sound32,
-    "音效/entity.warden.heartbeat.1": sound33,
-    "音效/entity.warden.heartbeat.4": sound34,
+    "音效/entity.warden.heartbeat.2": sound33,
+    "音效/entity.warden.heartbeat.3": sound34,
     "音效/entity.warden.sonic_boom.4": sound35,
-    "音效/entity.warden.tendril_clicks.3": sound36,
+    "音效/entity.warden.tendril_clicks.5": sound36,
     "音效/epicfight.sfx.slam_light": sound37,
     "音效/epicfight.skill.rocket_jump": sound38,
     "音效/irons_spellbooks.spell.shockwave.cast": sound39,
     "音效/irons_spellbooks.spell.sonic_boom.cast": sound40,
-    "音效/item.armor.equip_generic.6": sound41,
+    "音效/item.armor.equip_generic.3": sound41,
     "音效/item.book.page_turn.2": sound42,
     "音效/item.elytra.flying": sound43,
   },
