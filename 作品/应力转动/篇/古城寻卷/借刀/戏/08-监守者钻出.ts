@@ -12,7 +12,7 @@ import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { liuHeight } from '../../../../角色/追兵姿势.ts';
 import { storyAt } from '../时钟.ts';
 import { clearFloor, flat, gaitTable, kneelSafe, pulseTrain, runningPose, runSample, runSteps, sprint, startB2, wardenFrameState } from './转-共用.ts';
-import type { Beat, BlockPos, BreakDef, EnvDef, HitEvent, HuangPanState, LiuState, LiYingState, PressedBlockDef, PulseDef, WardenState } from './类型.ts';
+import { actionTime, type Beat, type BlockPos, type BreakDef, type EnvDef, type HitEvent, type HuangPanState, type LiuState, type LiYingState, type PressedBlockDef, type PulseDef, type ScreenFx, type WardenState } from './类型.ts';
 
 const key = '7-监守者钻出';
 const SEC = 2.8;
@@ -421,7 +421,7 @@ const burstPit = (c: V3, radius: number, seed: number, lift = false): BreakDef =
   chips: 320,
   particles: 700,
   // 尘只给一半：三个坑的尘叠上破土那股尘浪会把正中的监守者整个糊住
-  dust: 0.3,
+  dust: 0.15,
   fling: { push: 9, spread: 4, lift: 7 },
   rimTilt: { width: 1.6, maxDeg: 32, maxLift: 0.45, density: 0.7, maxCount: 30 },
   seed,
@@ -432,17 +432,26 @@ const hits: HitEvent[] = [{ t: BURST, at: W, kind: 'land', strength: 2.4, sound:
 
 const env: EnvDef[] = [
   // 破土扬起的一圈尘浪往东、往南（三个坑那边）扑，不往西糊镜头（和上面打中同一刻同一处的落地算同一下，声音只跟打中那份）
-  { kind: 'landing', t: BURST, at: W, strength: 1.2, crater: false, cracks: false, seed: 1805 },
-  { kind: 'gust', t: BURST, at: W, dir: [1, 0, 0], strength: 1.8, seed: 1806 },
-  { kind: 'gust', t: BURST, at: W, dir: [0, -1, 0], strength: 1.5, seed: 1807 },
+  { kind: 'landing', t: BURST, at: W, strength: 0.7, crater: false, cracks: false, seed: 1805 },
+  { kind: 'gust', t: BURST, at: W, dir: [1, 0, 0], strength: 1.4, seed: 1806 },
   { kind: 'landing', t: HP_JUMP1, at: HP_LAND, strength: 0.9, cracks: false, seed: 1803 },
   { kind: 'landing', t: LIU_JUMP1, at: LIU_LAND, strength: 0.9, cracks: false, seed: 1804 },
   ...runSteps(hpRunS, hpSprint.t0, hpSprint.t1, 1801),
   ...runSteps(liuRunS, liuSprint.t0, liuSprint.t1, 1802),
 ];
 
+// 破土那一镜给它胸前挂一盏冷光（12-05 静帧：暗青的身子衬着尘和幽匿地面整镜读不出），切去「站起威压」前收掉
+const s0 = storyAt(key, 0);
+const fx = (t: number): ScreenFx => {
+  const a = actionTime(t - s0, []);
+  if (a < 0 || a > CUT) return {};
+  const k = smoothstep01(win(a, 0, BURST + 0.04)) * (1 - smoothstep01(win(a, CUT - 0.12, CUT)));
+  return { lights: [{ at: add3(W, [0.6, -1.6, 1.6]), color: '#bfe6ff', intensity: 5 * k, distance: 6, decay: 1.4 }] };
+};
+
 export const beat: Beat = {
   key,
+  fx,
   liYing: liYingAt,
   huangPan: huangPanAt,
   liuXinzhong: liuAt,
@@ -456,15 +465,16 @@ export const beat: Beat = {
   // 扩大版幽匿碎屑，一直跳到站直以后
   crumbs: [{ t: emergeA, at: W, durationSec: STAND + 0.4 - emergeA, shade: 1, perTick: 36 }],
   shots: [
-    // 镜 1 破土：南偏西、离地五格往下看三十度（看片丙必改 1、2、7：原来东南机位在刘心忠落点正上方、法杖穿镜，右边前景 (-861, 221..222) 断墙挡画，
-    //   监守者又小又被羊毛挡；这一镜还要拿去当发布版开头高光）。往西挪 2 格，断墙出画右；高处往下看，看得见地上东、东南两个坑炸开、碎块往外上方掀，
-    //   碎块不挡在镜头和它中间；刘心忠在它左前、黄叛在它右后，破土一掀两人往画右飞出去；跟着它往上抬头
+    // 镜 1 破土：正南偏西、离地 1.3 格低机位广角（看片丙必改 1、2、7：原来东南机位在刘心忠落点正上方、法杖穿镜，右边前景 (-861, 221..222) 断墙挡画，
+    //   监守者又小又被羊毛挡；这一镜还要拿去当发布版开头高光）。断墙在画右外；它衬着北边灰砖墙炸出来（12-05 静帧：高处往下看它和幽匿地面一个颜色，读不出）；
+    //   东、东南两个坑在它右手边炸开、碎块往画右上方掀，不挡在镜头和它中间；刘心忠在它左前、黄叛在它右后，破土一掀两人往画右飞出去；
+    //   下一镜「站起威压」同一条轴收紧（20 → 24mm）；机位再近半格刘心忠被掀起来那几帧会从镜头右边擦过去（12-05 静帧）
     {
       name: '破土',
       t0: 0,
       t1: CUT,
       debrisCap: 0.14,
-      cam: dollyShot(0, CUT, { pos: G4(-865.6, -46.2, 224.6), tgt: G4(-863.6, -50.0, 218.2), lens: 20 }, { pos: G4(-865.8, -46.0, 225.0), tgt: G4(-863.8, -49.0, 218.0), lens: 21 }),
+      cam: dollyShot(0, CUT, { pos: G4(-865.4, -49.5, 225.4), tgt: G4(-864.1, -49.3, 217.8), lens: 20 }, { pos: G4(-865.3, -49.4, 225.0), tgt: G4(-864.2, -48.5, 217.7), lens: 21 }),
     },
     // 镜 2 站起威压：正南低机位仰拍收紧（看片丙该改 7：原来 15mm 监守者在画里很小），前景是炸开的南坑，它 3 倍速撑起站直、仰头嗅
     {
@@ -474,12 +484,12 @@ export const beat: Beat = {
       debrisCap: 0.16,
       cam: dollyShot(CUT, LI_SHOT, { pos: G4(-864.5, -49.6, 224.4), tgt: G4(-864.3, -48.9, 217.6), lens: 24 }, { pos: G4(-864.4, -49.5, 224.9), tgt: G4(-864.3, -48.2, 217.6), lens: 26 }),
     },
-    // 镜 3 李樱退开：李樱南侧平滑横摇跟拍，从容无声西跃至 17.2m 外既有羊毛
+    // 镜 3 李樱退开：李樱南侧平滑横摇跟拍，从容无声西跃至 17.2m 外既有羊毛（起跳那块羊毛 12-05 往东挪了 2 格，开头看点跟着往东摆，不出画）
     {
       name: '李樱退开',
       t0: LI_SHOT,
       t1: SPY_SHOT,
-      cam: dollyShot(LI_SHOT, SPY_SHOT, { pos: G4(-877.8, -48.6, 221.2), tgt: G4(-878.8, -48.7, 215.6), lens: 20 }, { pos: G4(-880.0, -48.6, 221.8), tgt: G4(-881.5, -48.6, 217.5), lens: 22 }),
+      cam: dollyShot(LI_SHOT, SPY_SHOT, { pos: G4(-877.6, -48.6, 221.2), tgt: G4(-876.4, -48.8, 215.0), lens: 20 }, { pos: G4(-880.0, -48.6, 221.8), tgt: G4(-881.5, -48.6, 217.5), lens: 22 }),
     },
     // 镜 4 掩体盯梢：石墙东侧双人近景微推，黄叛探头盯西、刘心忠察觉异动猛绷
     {
