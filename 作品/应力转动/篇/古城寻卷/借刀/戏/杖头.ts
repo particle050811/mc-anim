@@ -13,8 +13,8 @@ const HEAD_Y = 20.5;
 /** 杖尖在握点下面多少像素（同 追兵.tsx 的 staffTailPx） */
 const TAIL_PX = CANE_GRIP_Y + 15;
 
-/** 杖头（世界坐标）。st 是戏交给画面的 LiuState：借刀里刘心忠都画成 jointed（右臂过 liuHoldStaff、肘照编排）、不拎杖跑 */
-export const liuStaffHead = (st: { pose: FigurePose; staffSide?: number }): V3 => {
+/** 杖身轴线上离握点 z 像素那一点（世界坐标）。st 是戏交给画面的 LiuState：借刀里刘心忠都画成 jointed（右臂过 liuHoldStaff、肘照编排）、不拎杖跑 */
+const staffPoint = (st: { pose: FigurePose; staffSide?: number }, z: number): V3 => {
   const held: FigurePose = { ...liuHoldStaff(st.pose), elbowR: st.pose.elbowR };
   const side = st.staffSide ?? 0;
   const at = (lean: number, z: number) => heldPointAt(held, { angle: -lean, side }, [0, 0, z], liuHeight, 'handR') as unknown as V3;
@@ -30,5 +30,12 @@ export const liuStaffHead = (st: { pose: FigurePose; staffSide?: number }): V3 =
     }
     lean = hi;
   }
-  return at(lean, HEAD_Y - CANE_GRIP_Y);
+  return at(lean, z);
 };
+
+/** 杖头晶体中心（世界坐标） */
+export const liuStaffHead = (st: { pose: FigurePose; staffSide?: number }): V3 => staffPoint(st, HEAD_Y - CANE_GRIP_Y);
+
+/** 炮、法术出膛的点：顺着杖身出了晶体再往外 MUZZLE_PX。炮是 8 像素见方的方块，从晶体中心出会和杖头叠在一起（用户 12-05 看 6-迫击炮 470「应该在法杖尖端再往前面一点」；铁魔法原版也是眼前 1 格出炮） */
+const MUZZLE_PX = 9;
+export const liuStaffMuzzle = (st: { pose: FigurePose; staffSide?: number }): V3 => staffPoint(st, HEAD_Y - CANE_GRIP_Y + MUZZLE_PX);
