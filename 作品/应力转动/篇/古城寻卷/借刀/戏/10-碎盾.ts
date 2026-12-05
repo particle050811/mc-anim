@@ -432,9 +432,10 @@ const liuRaw = (a: number): LiuState => {
   const up = smoothstep01(win(a, t.topLand + 0.02, t.topLand + 0.5));
   return { pose: { ...liuCrouch(endB3.liu, yaw, up), headPitch: -26 } };
 };
-// 同黄叛：起跑、跑到巷口站住、挨拳飞出去、趴着撑起、再跑、蹲下指脚下、两发火箭跳炸飞和团身，接缝处缓过去；两次落地缓在落地前
+// 同黄叛：起跑、跑到巷口站住、挨拳飞出去、趴着撑起、再跑、蹲下指脚下、两发火箭跳炸飞和团身，接缝处缓过去；两次落地缓在落地前。
+//   两次跑停（巷口回身对着监守者、墙根转向火箭跳的方向）朝向也跟着 0.1 秒转过去：原来一帧转 128°、90°，腿缓过去以后脚贴着地，转那一帧脚跟着拧着滑（姿势体检 28、24 格/秒）
 export const liuAt = easeSeams(liuRaw, [
-  { t: liuRun.t0 }, { t: liuRun.t1 }, { t: t.shatter }, { t: t.liuStop }, { t: liuRun2.t0 }, { t: liuRun2.t1 },
+  { t: liuRun.t0 }, { t: liuRun.t1, yaw: true, dur: 0.1 }, { t: t.shatter }, { t: t.liuStop }, { t: liuRun2.t0 }, { t: liuRun2.t1, yaw: true, dur: 0.1 },
   { t: t.rocket }, { t: t.rocket + 0.18 }, { t: t.rocketLand, before: true, lead: LAND_LEAD }, { t: t.rocketLand + 0.03 }, { t: t.blast + 0.01, yaw: true }, { t: t.topLand + 0.02, before: true, lead: t.topLand + 0.02 - t.fire, dur: 0.1 },
 ]);
 
