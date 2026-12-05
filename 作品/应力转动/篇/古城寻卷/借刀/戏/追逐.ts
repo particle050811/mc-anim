@@ -194,8 +194,9 @@ const hitTime = (c: (typeof crashes)[number]) => (c.contact ? c.leg.t0 - c.radiu
 export const chaseHits: ChaseHit[] = [
   ...crashes.map((c) => ({ t: hitTime(c), at: [c.leg.at(c.leg.t0)[0], c.leg.at(c.leg.t0)[1], c.leg.at(c.leg.t0)[2] + 1.1] as V3, kind: 'wall' as const, strength: c.strength, dir: dirOf(c.leg), hold: c.hold, ...(c.look ? { look: c.look } : {}) })),
   { t: hpLeap1.t1, at: plazaLand, kind: 'land', strength: 1.6, dir: [0, 0, -1] },
-  { t: hpLeap2.t1, at: platformLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
-  { t: hpGap.t1, at: roofLand, kind: 'land', strength: 1.1, dir: [0, 0, -1] },
+  // 两跃提速以后落得更重（跃高台落下时竖直 27 米/秒）：打中、落地都加一档（用户 12-05 第 7 条）
+  { t: hpLeap2.t1, at: platformLand, kind: 'land', strength: 1.5, dir: [0, 0, -1] },
+  { t: hpGap.t1, at: roofLand, kind: 'land', strength: 1.3, dir: [0, 0, -1] },
 ];
 /**
  * 撞墙碎格的振动（原版每碎一格出一个 BLOCK_DESTROY）：沿撞线每 0.5 米一点（身子中心高），
@@ -288,8 +289,8 @@ export const chaseEnv: EnvDef[] = [
     };
   }),
   { kind: 'landing', t: hpLeap1.t1, at: plazaLand, strength: 1.8, cracks: false, seed: 226 },
-  { kind: 'landing', t: hpLeap2.t1, at: platformLand, strength: 1.1, cracks: false, seed: 227 },
-  { kind: 'landing', t: hpGap.t1, at: roofLand, strength: 1.1, cracks: false, seed: 228 },
+  { kind: 'landing', t: hpLeap2.t1, at: platformLand, strength: 1.5, cracks: false, seed: 227 },
+  { kind: 'landing', t: hpGap.t1, at: roofLand, strength: 1.3, cracks: false, seed: 228 },
 ];
 /** 黄叛的步态起点（周期数）：起-核对 扫过 0～1，0.2～0.25 这一档跑的那几段每一脚都踩在实地上（广场、石柱间、北墙顶有几个塌了的单格坑） */
 export const HP_PHASE = 0.225;
