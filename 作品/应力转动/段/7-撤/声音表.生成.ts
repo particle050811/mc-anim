@@ -28,6 +28,12 @@ const soundTable: SoundTable = {
       "loudness": -37,
       "sha": "5877aa40d57d"
     },
+    "音效/block.amethyst_block.hit.2": {
+      "duration": 2.982375,
+      "peakDb": -12.6,
+      "loudness": -36.9,
+      "sha": "21806d31b55f"
+    },
     "音效/block.amethyst_block.hit.8": {
       "duration": 2.982375,
       "peakDb": -13.8,
@@ -406,6 +412,12 @@ const soundTable: SoundTable = {
       "loudness": -11.9,
       "sha": "2d4d0c1fbd94"
     },
+    "音效/create.fwoomp": {
+      "duration": 1.23932,
+      "peakDb": -3.5,
+      "loudness": -24.8,
+      "sha": "4b6b3599d0c1"
+    },
     "音效/efn.parry.2": {
       "duration": 0.874667,
       "peakDb": 0.4,
@@ -429,6 +441,12 @@ const soundTable: SoundTable = {
       "peakDb": -7.9,
       "loudness": -26,
       "sha": "c280a0b86fdb"
+    },
+    "音效/efn.whoosh_heavy_4": {
+      "duration": 1.3,
+      "peakDb": -9.3,
+      "loudness": -23.6,
+      "sha": "29d9b3f7894a"
     },
     "音效/efn.whoosh_light_3": {
       "duration": 0.8,
@@ -472,6 +490,18 @@ const soundTable: SoundTable = {
       "loudness": -20.5,
       "sha": "72dbbc987301"
     },
+    "音效/entity.ender_dragon.flap.3": {
+      "duration": 0.875011,
+      "peakDb": -1.7,
+      "loudness": -19.8,
+      "sha": "caa228114ea1"
+    },
+    "音效/entity.ender_dragon.flap.6": {
+      "duration": 1,
+      "peakDb": -1.7,
+      "loudness": -21.3,
+      "sha": "3152395288f2"
+    },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
       "peakDb": 0.5,
@@ -513,6 +543,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -16.3,
       "sha": "0524d95e0f8d"
+    },
+    "音效/entity.illusioner.mirror_move.2": {
+      "duration": 3.314667,
+      "peakDb": -0.4,
+      "loudness": -20.7,
+      "sha": "6fdf13659e6f"
     },
     "音效/entity.illusioner.prepare_mirror": {
       "duration": 2.794667,
@@ -819,6 +855,12 @@ const soundTable: SoundTable = {
       "peakDb": -8.4,
       "loudness": -22.9,
       "sha": "13d2bda18ea9"
+    },
+    "音效/irons_spellbooks.spell.gust.cast.3": {
+      "duration": 1.886032,
+      "peakDb": -0.5,
+      "loudness": -15.8,
+      "sha": "4e936eee11fc"
     },
     "音效/irons_spellbooks.spell.sonic_boom.cast": {
       "duration": 2.319841,

@@ -22,7 +22,7 @@ import { times as chaseTimes } from './戏/04-破墙追击.ts';
 import { times as vexTimes } from './戏/05-拆恼鬼.ts';
 import { times as mortarTimes } from './戏/06-迫击炮.ts';
 import { times as emergeTimes } from './戏/08-监守者钻出.ts';
-import { times as borrowTimes } from './戏/09-借刀.ts';
+import { passPoint as borrowPass, times as borrowTimes } from './戏/09-借刀.ts';
 import { times as shieldTimes } from './戏/10-碎盾.ts';
 import { times as woolTimes } from './戏/11-趁乱取卷.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
@@ -717,7 +717,7 @@ const intakeGustCues = (from: number, release: number, at: V3): Cue[] => {
 const chargedShotCues = (): Cue[] => {
   const zoom = round3(storyOf('6-追兵落城', fallTimes.povIn));
   const out: Cue[] = [{ story: zoom, asset: variant('音效/item.spyglass.use', 4, zoom), lufs: -27, label: '望远', tier: '中' }];
-  const f = bowFanSpecs().find((g) => g.materialize);
+  const f = bowFanSpecs().find((g) => g.materialize && segmentAt(g.spinStart).key === '6-风矢借道');
   if (!f) return out;
   const at = (t: number) => round3(storyOf('6-风矢借道', t));
   const release = fanRelease(f);
@@ -740,6 +740,36 @@ const chargedShotCues = (): Cue[] => {
   );
   const hit = allHits.find((h) => h.kind === 'parry' && h.story > release && h.story - release < 1.6);
   if (hit) out.push({ story: round3(hit.story - 0.2), asset: numbered('音效/efn.whoosh_heavy', 4, hit.story), lufs: -17, rate: 1.2, at: hit.at, label: '风矢来', tier: '重' });
+  return out;
+};
+
+// 7-借刀 黄叛急射那一箭加了弓前风扇（用户 12-05：「这边射出的箭怎么没有鼓风机加速？」），照 6-风矢借道 那一箭的配法、按急射排短：
+// - 化扇：镜像术的「嗡」、紫水晶脆响；转速声一条接到放箭后
+// - 急蓄：传送门触发声压在风底下、疾风术蓄力那口吸气；放箭：机械动力的「噗」+ 狂风（galeCues 另一套文件，不和 6-风矢借道 那一箭同一组）
+// - 擦身：风矢贴着监守者身侧过去那一下一声重破风（提速、声源在擦过的那一点），触须炸亮一串咔哒
+// - 弹回：停顿完刀上炸开的风压一拍（末影龙扇翅），箭带着风飞回去
+const borrowShotCues = (): Cue[] => {
+  const f = bowFanSpecs().find((g) => g.materialize && segmentAt(g.spinStart).key === '7-借刀');
+  if (!f) return [];
+  const at = (a: number) => round3(storyOf('7-借刀', a));
+  const release = fanRelease(f);
+  const s0 = round3(f.spinStart);
+  const charge = round3(release - 0.42);
+  const pass = at(borrowTimes.pass);
+  const head = beats['7-借刀'].warden?.(borrowTimes.pass)?.p;
+  const parry = allHits.find((h) => h.seg === '7-借刀' && h.kind === 'parry');
+  const out: Cue[] = [
+    { story: s0, asset: variant('音效/entity.illusioner.mirror_move', 2, s0), lufs: -23, rate: 1.25, at: f.tip, label: '风扇化出', tier: '中' },
+    { story: s0, asset: variant('音效/block.amethyst_block.hit', 12, s0), peak: -22, rate: 1.35, at: f.tip, label: '风扇化出', tier: '中' },
+    { story: round3(s0 + 0.06), asset: '音效/entity.minecart.inside', lufs: -23, rate: 0.95, at: f.tip, label: '风扇转', tier: '中', len: round3(release - s0 + 0.06), fade: 0.1 },
+    { story: charge, asset: '音效/block.portal.trigger', lufs: -27, rate: 1.7, at: f.tip, label: '蓄力', tier: '中', len: round3(release - charge + 0.02), fade: 0.04 },
+    ...intakeGustCues(charge, release, f.tip),
+    { story: release, asset: '音效/create.fwoomp', lufs: -18, at: f.tip, label: '风矢出', tier: '重' },
+    ...galeCues(release, f.tip, GALE.hurried),
+    { story: round3(pass - 0.04), asset: numbered('音效/efn.whoosh_heavy', 4, pass), lufs: -17, rate: 1.35, at: borrowPass, label: '风矢擦身', tier: '重' },
+  ];
+  if (head) out.push({ story: round3(pass + 0.02), asset: variant('音效/entity.warden.tendril_clicks', 6, pass), lufs: -24, at: [head[0], head[1], head[2] + 2.6], label: '触须', tier: '中' });
+  if (parry) out.push({ story: at(borrowTimes.hitA + 0.001), asset: '音效/entity.ender_dragon.flap.3', lufs: -22, rate: 0.95, at: parry.at, label: '风压', tier: '重' });
   return out;
 };
 
@@ -932,7 +962,7 @@ const allCues = () => {
   if (!cached) {
     const sampled = alignWindArrowShots(sampledCues());
     const emerge = sampled.find((c) => c.label === '钻出')?.story;
-    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...chargedShotCues(), ...detailCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
+    cached = { cues: declutter([...eventCues(), ...sampled, ...ambientCues(), ...undergroundBeatCues(emerge), ...overheadWhooshCues(), ...takeoffCues(), ...slideCues(), ...fluidCues(), ...fanCues(), ...chargedShotCues(), ...borrowShotCues(), ...detailCues(), ...highSpeedCues(), ...lootChaosCues()].sort((p, q) => p.story - q.story)) };
   }
   return cached.cues;
 };
