@@ -26,7 +26,7 @@ import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import { pointAt } from '@库/角色/着地.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime } from './类型.ts';
-import { liuStaffHead } from './杖头.ts';
+import { liuStaffMuzzle } from './杖头.ts';
 import type { ArrowState, Beat, BlockPos, BoostRingDef, BowFanSpec, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ShieldHitDef, ShieldState, ShotDef } from './类型.ts';
 
 // 对齐 借刀/画面.tsx 的 MOUNTAIN_DEBRIS_SCREEN_CAP（戏文件纯模块不反向 import 画面.tsx），防爆墙级 1.4 格大碎块贴镜头爆闪
@@ -305,7 +305,7 @@ export const liuAt = (a: number): LiuState => {
 };
 
 /** 杖头：炮、法术都从这里出（画面上那根杖的真位置，戏/杖头.ts；用户 12-05 发布版 2587：原来按脚底往上 2.4 格估，绿光冒在头顶上方） */
-const liuStaffTip = (a: number): V3 => liuStaffHead(liuAt(a));
+const liuStaffTip = (a: number): V3 => liuStaffMuzzle(liuAt(a));
 
 // ---------- 箭（80 米/秒，直线；砍断的打着转往两边飞开，扎地的留在地上） ----------
 const ARROW_V = 80;

@@ -7,7 +7,7 @@
 //   启动拔刀剑原样次元斩·甲（R=3.8m 亮边暗蓝球 + 44 斩线 + 完整四段收刀「咔」顿 10 帧 + 4 道「绝」斩击环），强硬直震退巨兽 3.8m 至 W_END，
 //   全段仅飘唯一大伤害数字 3791（无总血量框）→ 退定实测完好整格 LI_WARP，右手扣柄正面低姿戒备、左手腰侧前自然攥紧传送石起按 32 刻（PRESS_A=7.65），对上 8.05s 起蓄音爆。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { liuStaffHead } from './杖头.ts';
+import { liuStaffMuzzle } from './杖头.ts';
 import { smoothRigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
 import { clamp01, lerp, rad, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
@@ -489,7 +489,7 @@ export const liuAt = (a: number): LiuState => {
   return { pose: runnerPose(liuEastEscape, a, 10, 1.95), afterimage: false };
 };
 // 追踪炮从杖头出（戏/杖头.ts，出手那一刻的姿势；用户 12-05：法术该从杖头发，原来是估的定点）：要 liuAt，所以挪到它后面
-const mortarFrom = liuStaffHead(liuAt(T.release));
+const mortarFrom = liuStaffMuzzle(liuAt(T.release));
 const MORTAR_V = (() => {
   const dir = norm3(sub3(mortarAim, mortarFrom));
   let lo = 95, hi = 135;

@@ -25,7 +25,7 @@ import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { KnockbackPath, KnockEvent } from '@库/特效/受击位移.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime } from './类型.ts';
-import { liuStaffHead } from './杖头.ts';
+import { liuStaffMuzzle } from './杖头.ts';
 import type { Beat, BlockPos, BoostRingDef, BreakDef, EnvDef, HitEvent, HitStop, HomingVolleyDef, HuangPanState, KnockbackDef, LiuState, LiYingState, PressedBlockDef, ShotDef, VexState } from './类型.ts';
 
 // 对齐 借刀/画面.tsx 的 MOUNTAIN_DEBRIS_SCREEN_CAP（戏文件为纯模块不反向 import 画面.tsx），防爆墙级 1.4 格大碎块贴镜头爆闪
@@ -524,7 +524,7 @@ const vexesAt = (a: number): VexState[] => {
 // ---------- 追踪炮：三发散开再拐回来追他，两发拐不过来扎进北墙，第三发兜回来被他半空劈开（cutShell，两半往东各炸一团）。
 // 弹道是按时刻编排的样条（卡着墙跑四步、后空翻、劈的那一刻和第三声的落点），按 HomingPath 格式采样交给追踪迫击炮那一路画；不是 flyHoming 积出来的 ----------
 // 从杖头出（画面上那根杖的真位置，戏/杖头.ts；用户 12-05：原来按往前 0.6、往上 2.1 估）
-const tip = liuStaffHead(liuAt(THROW));
+const tip = liuStaffMuzzle(liuAt(THROW));
 const m2Hit = { t: 6.03, at: g(-885.9, -49.35, 214.15) }; // 矮墙脸（他第二步踩过的地方）
 const m1Hit = { t: 6.2, at: g(-886.3, -46.3, 215.1) }; // 顶板前脸（他刚离墙）
 const C = add3(up(liPos(CUT), 1.05), scale3(liFwd(CUT), 0.95)); // 劈中那一点
