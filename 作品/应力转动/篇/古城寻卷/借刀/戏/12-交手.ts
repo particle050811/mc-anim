@@ -31,6 +31,7 @@ import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, ne
 import { blade, lobCast, placePose, poses, sheathed, type BladeAim, type Pose } from '../动作/姿势库.ts';
 import { buildKatanaSheathePlan } from '../动作/收刀.ts';
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
+import { easeSeams } from '../动作/去跳.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
@@ -404,7 +405,8 @@ const liTrack = poseTrack([
   { t: endA, pose: { ...poses.tense, ...HILT_GRIP, ...HAND_FRONT_WARP, pitch: -13, kneeR: 36, kneeL: 28 }, ease: 'inOut' },
 ]);
 
-const LI_SPRINT = { crouch: 0.6, burst: 1 };
+// 撑地不到 3 帧就不屈膝缓冲、不蹬直（疾跑.ts 的 shortStanceSec，同 起-姿势.ts）：原来每一落步膝一帧 112 → 141 → 115、另一条 75 → 12 → 67 一闪（姿势体检）
+const LI_SPRINT = { crouch: 0.6, burst: 1, shortStanceSec: 3 / 60 };
 const leap1Flip = (a: number) => (a > T.liJump && a < T.liLand ? 360 * smoothstep01(win(a, T.liJump + 0.1, T.liLand - 0.16)) : 0);
 
 const bladeAt = (a: number): BladeAim => {
@@ -463,7 +465,7 @@ const runnerPose = (track: ParkourTrack, a: number, vRef: number, height: number
   return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(4.5, track.speed(a)), { height });
 };
 
-export const huangPanAt = (a: number): HuangPanState => {
+const huangPanRaw = (a: number): HuangPanState => {
   if (a < T.eastGo) {
     // 墙头压低屏息，炮出膛后目光随绿焰掠西，随后听刘心忠招呼起身转身往东
     const yaw = lerp(yawFromTo(hp0, W0), nearAngle(yawFromTo(hp0, W0), yawFromTo(hp0, mortarAt)), smoothstep01(win(a, T.release, T.release + 0.35)));
@@ -473,23 +475,28 @@ export const huangPanAt = (a: number): HuangPanState => {
   }
   return { pose: runnerPose(hpEastEscape, a, 10, 1.875), bowPull: 0, afterimage: false };
 };
+// 转身东撤那一下从墙头压低缓进跑步，朝向也跟着 0.12 秒转过去（原来一帧换：左膝一帧折 92°、两肘甩 85°，人一帧转 170°、脚在地上拧着滑，姿势体检）
+export const huangPanAt = easeSeams(huangPanRaw, [{ t: T.eastGo, yaw: true, dur: 0.12 }]);
 
 const lob = lobCast(T.lob);
 const liuLobTrack = poseTrack([
-  { t: 0, pose: { ...poses.tense, pitch: -22, legR: 36, kneeR: 48, legL: 10, kneeL: 34, armR: 46, elbowR: 36 } },
+  // 墙头压低：两腿比原来各往前 8°（屁股往后坐），原来上身前压 22°、重心落在脚尖前 0.15 格（姿势体检：重心出脚，用户 12-05 要像真人）
+  { t: 0, pose: { ...poses.tense, pitch: -22, legR: 44, kneeR: 48, legL: 18, kneeL: 34, armR: 46, elbowR: 36 } },
   { t: T.lob - 0.1, pose: { ...poses.castForward, pitch: -14 }, ease: 'inOut' },
   ...lob.keys,
   // 2.18s 见监守者向西狂冲，抬左手急召黄叛立刻往东撤
   { t: 2.18, pose: { ...poses.tense, pitch: -10, armR: 48, armL: 84, armLRoll: -18, elbowL: 24, twist: -22 }, ease: 'out' },
   { t: T.eastGo + 0.08, pose: { ...poses.tense, pitch: -16, armR: 36, armL: 26 }, ease: 'inOut' },
 ]);
-export const liuAt = (a: number): LiuState => {
+const liuRaw = (a: number): LiuState => {
   if (a < T.eastGo + 0.08) {
     const yaw = lerp(yawFromTo(liu0, mortarAim), nearAngle(yawFromTo(liu0, mortarAim), yawFromTo(liu0, hp0)), smoothstep01(win(a, 2.05, T.eastGo)));
     return { pose: onGround(placePose(liuLobTrack(a), liu0, yaw), DECK_Z, 1.95) };
   }
   return { pose: runnerPose(liuEastEscape, a, 10, 1.95), afterimage: false };
 };
+// 同黄叛（原来左膝一帧折 86°）
+export const liuAt = easeSeams(liuRaw, [{ t: T.eastGo + 0.08 }]);
 // 追踪炮从杖头出（戏/杖头.ts，出手那一刻的姿势；用户 12-05：法术该从杖头发，原来是估的定点）：要 liuAt，所以挪到它后面
 const mortarFrom = liuStaffMuzzle(liuAt(T.release));
 const MORTAR_V = (() => {

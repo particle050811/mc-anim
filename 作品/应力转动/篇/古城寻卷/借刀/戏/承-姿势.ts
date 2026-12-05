@@ -98,6 +98,41 @@ export const boundJoints = (u: number, side: 1 | -1, lean = -24): Joints => {
   return mixJoints(j, full(liPoses.tuck), tuckK * 0.3);
 };
 
+/** 一跳：腾空 t0～t1 秒，side 同 boundJoints（左右腿谁在前） */
+export type Hop = { t0: number; t1: number; side: 1 | -1 };
+/**
+ * 一串跳的姿势（boundJoints），接上跳以外的姿势 base：两跳之间落脚不到 shortGap 秒的，上一跳收尾直接接下一跳起手、落脚那一下往下一压：
+ * 换腿一半在上一跳最后三成半里、一半在下一跳头三成半里，落脚那两三帧姿势不动（落脚时换腿，腿一帧甩 40～60°、膝一压一弹成一闪，脚也在地上滑）；
+ * 从 base 起跳的，腾空头 takeoff 秒里从起跳那一刻的 base 缓过来；落回 base 的，腾空最后 landing 秒里缓到落地那一刻的 base。
+ * 只动腾空那几帧和短落脚：着地的帧（砍、磕、站着打的那几下）照 base 原样。不在这些时段给 null。
+ * 用户 12-05 要方块人动作像真人：原来跳和跳以外一帧硬切，起跳、落地那一帧腿一下甩 70～110°、膝折 90°（姿势体检）
+ */
+export const hopJoints = (hops: readonly Hop[], base: (t: number) => Joints, a: number, o: { lean?: number; shortGap?: number; takeoff?: number; landing?: number } = {}): Joints | null => {
+  const lean = o.lean ?? -24, shortGap = o.shortGap ?? 0.1, takeoff = o.takeoff ?? 0.08, landing = o.landing ?? 0.08;
+  const linked = (i: number) => i + 1 < hops.length && hops[i + 1]!.t0 - hops[i]!.t1 <= shortGap;
+  const bound = (h: Hop, t: number) => boundJoints(Math.min(1, Math.max(0, (t - h.t0) / (h.t1 - h.t0))), h.side, lean);
+  // 两跳接着跳：换腿那一截（上一跳尾、落脚、下一跳头）
+  const reach = (h: Hop) => Math.min(0.07, 0.35 * (h.t1 - h.t0));
+  for (let i = 0; i + 1 < hops.length; i++) {
+    if (!linked(i)) continue;
+    const h = hops[i]!, n = hops[i + 1]!;
+    const s = h.t1 - reach(h), e = n.t0 + reach(n);
+    if (a <= s || a >= e) continue;
+    const down = a < h.t1 ? smoothstep01((a - s) / (h.t1 - s)) : a <= n.t0 ? 1 : 1 - smoothstep01((a - n.t0) / (e - n.t0));
+    const k = a < h.t1 ? 0.5 * down : a <= n.t0 ? 0.5 : 1 - 0.5 * down;
+    return mixJoints(mixJoints(bound(h, a), bound(n, a), k), full({ ...liPoses.crouch, pitch: -40 }), 0.3 * down);
+  }
+  for (let i = 0; i < hops.length; i++) {
+    const h = hops[i]!;
+    if (!(a > h.t0 && a < h.t1)) continue;
+    let j = bound(h, a);
+    if (!(i > 0 && linked(i - 1))) j = mixJoints(base(h.t0), j, smoothstep01(Math.min(1, (a - h.t0) / Math.min(takeoff, 0.45 * (h.t1 - h.t0)))));
+    if (!linked(i)) j = mixJoints(j, base(h.t1), smoothstep01(Math.max(0, 1 - (h.t1 - a) / Math.min(landing, 0.45 * (h.t1 - h.t0)))));
+    return j;
+  }
+  return null;
+};
+
 const D2R = Math.PI / 180;
 
 /** 一刀的斩击弧：刀尖在出手、中间、收刀三刻的位置定一道（同 核对/剑技/画面.tsx 的 builtOf：半径 × 1.3、至少 1.4 格，弧头扫的时间 = 出手到收刀）；

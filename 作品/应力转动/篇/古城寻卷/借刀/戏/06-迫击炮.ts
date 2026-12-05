@@ -10,15 +10,16 @@ import { smoothPoint, softMax, softMin } from '@engine/core/机位.ts';
 import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4, toGame4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
-import { add3, arcMoveTimed, dist3, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
+import { add3, arcMoveTimed, dist3, lerpV, lineMove, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg, type PoseKey } from '../动作/关键帧.ts';
 import { blade, full, parryDown, parryFlick, placePose, poses, roundhouseKick, sheathed, slashHorizontal, slashRising, type BladeAim, type MoveKeys } from '../动作/姿势库.ts';
+import { easeSeams } from '../动作/去跳.ts';
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
 import { storyAt } from '../时钟.ts';
 import * as b5 from './05-拆恼鬼.ts';
 import { bowTip } from './风矢.ts';
 import { bowAimAt, groundBlend, onWool, scriptedHomingPath, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
 import { craterCells } from './起-振动.ts';
-import { boundJoints, gaitAlong, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip } from './承-姿势.ts';
+import { gaitAlong, hopJoints, hpPoses, liftFeet, liPoses, liuPoses, lyingLoc, strikeArc, strikeWindow, withFlip, type Hop } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { sprintPose, sprintSteps, type SprintOpts, type SprintSample } from '@库/角色/疾跑.ts';
 import { cutShell, flyHoming, homingStateAt, homingVolley, pathBlast, type HomingPath } from '@库/特效/追踪弹道.ts';
@@ -221,8 +222,9 @@ const hpLoc = (a: number): V3 => (a < BURST ? lyingLoc(H3) : hpMove.at(a));
 const hpGait1 = gaitAlong(hpLoc, 0.2, 1.15);
 const hpGait2 = gaitAlong(hpLoc, 3.62, 4.52);
 // 边冲边射压一半劲；被碎盾掀翻爬起来那一冲压满（动漫冲刺：多压 12°、腾空高一半）
-const HP_RUN1: SprintOpts = { burst: 0.5 };
-const HP_RUN2: SprintOpts = { burst: 1 };
+// 撑地不到 3 帧就不屈膝缓冲、不蹬直（疾跑.ts 的 shortStanceSec，同 起-姿势.ts）：原来每一落步膝一帧 50° → 12° 一闪（姿势体检）
+const HP_RUN1: SprintOpts = { burst: 0.5, shortStanceSec: 3 / 60 };
+const HP_RUN2: SprintOpts = { burst: 1, shortStanceSec: 3 / 60 };
 const hpChest = (a: number) => up(hpLoc(a), 1.2);
 
 // ---------- 刘心忠 ----------
@@ -416,6 +418,8 @@ const s3 = slashHorizontal(S3 - 0.179, { holdFrames: 1 });
 const s4 = slashBack(S4 - (fr(3) + fr(5) * 0.55), { holdFrames: 6 });
 const a2Parry = parryFlick(A2_PARRY - 0.092, 30, { holdFrames: 8 });
 const NOTO = 6.3; // 折线跑着收刀
+// 落地时右手虚扣刀柄：同 poses.iaiReady 只往里收 18°（原来收 48° 去够左腰刀柄，右上臂插进身子 2.6 像素，姿势体检）
+const LAND_HILT = { armR: 22, armRRoll: 18, elbowR: 72 };
 const cut5 = slashRising(CUT5 - 0.1667, { holdFrames: 6 });
 const NOTO5 = feintC.t0 + 0.06; // 往回纵、半空里收刀
 const GLANCE = endA - 0.3;
@@ -425,18 +429,21 @@ const liKeys: PoseKey[] = [
   ...cutMove.keys,
   ...clubParry.keys,
   ...duckUnderKick,
-  { t: 1.76, pose: { ...liPoses.tuck, armR: 50, armRRoll: 10, elbowR: 30 }, ease: 'out' },
-  { t: 1.86, pose: { ...liPoses.land, armR: 40, armRRoll: 10 }, ease: 'in' },
+  // 钻过去、落到 C1 这两键只管身子和腿：手从撩完那一下（头顶）直接接三连第一刀的起手（右后），
+  //   原来中间两键手先收到身前、0.01 秒后又甩到右后，一帧甩 40～80°（姿势体检）
+  { t: 1.76, pose: pick(liPoses.tuck, (j) => !isArm(j)), ease: 'out' },
+  { t: 1.86, pose: pick(liPoses.land, (j) => !isArm(j)), ease: 'in' },
   ...s1.keys,
   ...s2.keys,
   ...s3.keys,
   ...s4.keys,
   // 扑：两跳加一纵（跳的腿在 liJoints 里覆盖）
+  // 起跳舒展用 out 不用 snap：snap 4～6 帧里头一帧就走五六成，蹲着一帧蹬直（姿势体检）
   { t: 3.43, pose: { ...liPoses.crouch, pitch: -40 }, ease: 'in' },
-  { t: 3.5, pose: { ...liPoses.spread, pitch: -20, armR: 30, armRRoll: -40 }, ease: 'snap' },
+  { t: 3.5, pose: { ...liPoses.spread, pitch: -20, armR: 30, armRRoll: -40 }, ease: 'out' },
   { t: 3.66, pose: { ...liPoses.land, armRYaw: 0 }, ease: 'in' },
   // 往上纵追崩上天的刘心忠：起跳舒展、收腿往上蹿，两发炮从两边兜回来时半空一拧身，从中间落下去
-  { t: 3.76, pose: { ...liPoses.spread, pitch: 8, headPitch: 40, armR: 40, armRRoll: -20, elbowR: 30, legR: -10, legL: -20 }, ease: 'snap' },
+  { t: 3.76, pose: { ...liPoses.spread, pitch: 8, headPitch: 40, armR: 40, armRRoll: -20, elbowR: 30, legR: -10, legL: -20 }, ease: 'out' },
   { t: 4.02, pose: { ...liPoses.tuck, headPitch: 44, armR: 60, armRRoll: 10, elbowR: 60 }, ease: 'out' },
   { t: 4.26, pose: { ...liPoses.tuck, twist: -50, pitch: -20, headPitch: 20, headYaw: 30, armR: 30, armRRoll: 40, elbowR: 90, armL: 30, armLRoll: 40, elbowL: 90 }, ease: 'inOut' },
   { t: 4.42, pose: { ...liPoses.spread, pitch: -14, twist: 0, headYaw: 0, legR: 30, kneeR: 40, legL: 10, kneeL: 30 }, ease: 'inOut' },
@@ -446,15 +453,15 @@ const liKeys: PoseKey[] = [
   // 拉满对峙：手按刀柄来回纵（腿在 liJoints 里换成跳的），每落一块压低一下再起
   { t: 6.45, pose: { ...poses.iaiReady, headPitch: 14 }, ease: 'inOut' },
   { t: 6.62, pose: { ...poses.iaiReady, headPitch: 22, pitch: -26 }, ease: 'inOut' }, // 看着炮过来，一沉
-  { t: feintA.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
+  { t: feintA.t1, pose: { ...liPoses.land, ...LAND_HILT }, ease: 'in' },
   { t: 6.98, pose: { ...poses.iaiReady, headPitch: 14, headYaw: -8 }, ease: 'out' }, // 身后炸开那一下，头往后一偏
   { t: 7.12, pose: { ...poses.iaiReady, headPitch: 12 }, ease: 'inOut' },
-  { t: feintB.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
+  { t: feintB.t1, pose: { ...liPoses.land, ...LAND_HILT }, ease: 'in' },
   // 刘心忠又甩一发：落地一起身就盯着炮，居合逆袈裟一刀劈开（停 2 帧），刀还没收完就往回纵、半空里收刀入鞘
   { t: cut5.keys[0].t - 0.06, pose: { ...poses.iaiReady, headPitch: 24, pitch: -18 }, ease: 'out' },
   ...cut5.keys,
   { t: NOTO5, pose: { ...liPoses.noto, headPitch: 20 }, ease: 'inOut' },
-  { t: feintC.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
+  { t: feintC.t1, pose: { ...liPoses.land, ...LAND_HILT }, ease: 'in' },
   // 起身抬眼盯着垛柱顶的黄叛（他高出六格：身子前倾 22°，头再仰 40°）；段尾最后 0.3 秒往刘心忠脚边那只感测体一瞟（头往右下：
   //   从这块看它在黄叛右手 15°、往下 15°），瞟着切 6-第四声「他看见」（三看乙 Z1：原来一瞟和「他看见」中间夹着黄叛的「瞄」）
   //   头只仰 15°（看片乙 12-05 #2：前倾 22° 再仰 40°、机位在下巴高往上拍，头和身子中间一道大缝）
@@ -464,28 +471,26 @@ const liKeys: PoseKey[] = [
   { t: endA, pose: { ...poses.iaiReady, headPitch: 5, headYaw: -41 } },
 ];
 const liTrack = poseTrack(liKeys);
-const zigBound = (a: number) => {
-  for (let i = 0; i < liHops.length; i++) {
-    const s = liHops[i];
-    if (a > s.t0 && a < s.t1 && s !== slipC1 && s !== leapR && s !== zigs[0]) return { u: (a - s.t0) / (s.t1 - s.t0), side: (i % 2 ? 1 : -1) as 1 | -1 };
-  }
-  return null;
-};
+// 按跳的进度摆腿、手的那几跳（钻腿、扑刘那一纵、追刘心忠那一纵照关键帧；钻到黄叛南边以后那一小步只有 0.1 秒，蹲着挪过去，不劈腿）
+const liBounds: Hop[] = liHops.flatMap((s, i) => (s === slipC1 || s === stepC2 || s === leapR || s === zigs[0] ? [] : [{ t0: s.t0, t1: s.t1, side: (i % 2 ? 1 : -1) as 1 | -1 }]));
 // 三连、砍盾那几刀站成弓步（右腿在前弯、左腿往后蹬直），不是落在 C2 那一蹲（姿势库的斩只写上身）
 const SLASH_STANCE = { legR: 46, kneeR: 58, legL: -32, kneeL: 22, legRRoll: -4, legLRoll: -8 } as const;
+const liBase = (a: number) => {
+  const j = liTrack(a);
+  if (!(a > stepC2.t1 && a < LUNGE0)) return j;
+  const w = smoothstep01(win(a, stepC2.t1, stepC2.t1 + 0.08)) * (1 - smoothstep01(win(a, LUNGE0 - 0.12, LUNGE0)));
+  const jj = j as Record<string, number>;
+  return { ...j, ...Object.fromEntries(Object.entries(SLASH_STANCE).map(([k, v]) => [k, lerp(jj[k] ?? 0, v, w)])) };
+};
+// 跳着砍、跳着收刀时手上照关键帧的动作，腿换成跳的；进出这几段前后 0.06 秒缓过去（原来一帧换：6.0 秒那一跳右臂一帧甩 104°），段里照原样
+const ARM_SPANS: [number, number][] = [[s1.keys[0].t, s4.end], [a2Parry.keys[0].t, a2Parry.end], [NOTO - 0.3, SEC]];
+const armsFromTrack = (a: number) => Math.max(...ARM_SPANS.map(([t0, t1]) => smoothstep01(win(a, t0 - 0.06, t0)) * (1 - smoothstep01(win(a, t1, t1 + 0.06)))));
 const liJoints = (a: number) => {
-  const b = zigBound(a);
-  let j = liTrack(a);
-  if (a > stepC2.t1 && a < LUNGE0) {
-    const w = smoothstep01(win(a, stepC2.t1, stepC2.t1 + 0.08)) * (1 - smoothstep01(win(a, LUNGE0 - 0.12, LUNGE0)));
-    const jj = j as Record<string, number>;
-    j = { ...j, ...Object.fromEntries(Object.entries(SLASH_STANCE).map(([k, v]) => [k, lerp(jj[k] ?? 0, v, w)])) };
-  }
-  if (!b) return j;
-  // 跳着砍、跳着收刀时保留手上的动作，腿换成跳的
-  const legs = boundJoints(b.u, b.side, -28);
-  const armsFromTrack = (a > s1.keys[0].t && a < s4.end) || (a > a2Parry.keys[0].t && a < a2Parry.end) || a > NOTO - 0.3;
-  return armsFromTrack ? { ...legs, armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist } : legs;
+  const j = liBase(a);
+  const legs = hopJoints(liBounds, liBase, a, { lean: -28 });
+  if (!legs) return j;
+  const w = armsFromTrack(a);
+  return w > 0 ? mixJoints(legs, { ...legs, armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist }, w) : legs;
 };
 const bladeAt = (a: number): BladeAim => {
   // 6-拆恼鬼 段尾刀还拔着：「第三声」这一镜接着拿着，切走以后（画外）才入鞘（看片乙 12-05：原来 6-拆恼鬼 里一帧入鞘）
@@ -554,17 +559,20 @@ const swordArts: SwordArt[] = [cutMove, s1, s2, s3, s4, cut5].map((m, i): SwordA
 // ---------- 黄叛的姿势 ----------
 const hpBlock = { pitch: -10, headPitch: 8, armL: 98, armLRoll: 26, armLYaw: 34, elbowL: 24, armR: 92, armRRoll: -26, armRYaw: -30, elbowR: 30, legR: 34, kneeR: 44, legL: -18, kneeL: 30, twist: 8 };
 const kick = roundhouseKick(KICK2 - 0.1467, { holdFrames: 6 });
+const CLUB_WIND = { pitch: 6, headPitch: 12, armL: 184, armLRoll: 14, elbowL: 20, armR: 120, armRRoll: 10, elbowR: 60, twist: 34, legR: 34, kneeR: 40, legL: -20, kneeL: 26 };
 const hpKeys: PoseKey[] = [
   { t: 0, pose: b5.hpEndJoints },
   { t: 0.07, pose: { ...hpPoses.buried, armR: 160, legL: 40 }, ease: 'out' },
   { t: 0.2, pose: { ...hpPoses.craterCrouch, twist: 0 }, ease: 'snap' },
-  // 0.2～1.15 跑、边跑边射：腿在 huangPanAt 里覆盖
-  { t: 1.15, pose: { pitch: 6, headPitch: 12, armL: 196, armLRoll: -16, elbowL: 30, armR: 120, armRRoll: 10, elbowR: 60, twist: 34, legR: 34, kneeR: 40, legL: -20, kneeL: 26 }, ease: 'out' },
+  // 0.2～1.15 跑、边跑边射：腿在 huangPanAt 里覆盖。弓抡到头顶顿 3 帧再砸（原来到顶一帧就往下砸，胳膊一闪）；
+  //   左臂举过头往外张（roll +14、肘弯 20）：原来往里收 16°、肘弯 30，前臂插进头 4.6 像素（姿势体检）
+  { t: 1.15, pose: CLUB_WIND, ease: 'out' },
+  { t: 1.2, pose: CLUB_WIND },
   // 弓梢正砸在他刀身中段（弓.tsx 的 bowPointWorld 量的：左臂压到 90°、往外翻 20°）
   { t: CLUB, pose: { pitch: -20, headPitch: 18, armL: 90, armLRoll: -20, armLYaw: 29, elbowL: 6, armR: 40, armRRoll: -20, elbowR: 40, twist: -30, legR: 46, kneeR: 60, legL: -24, kneeL: 30 }, ease: 'snap' },
   { t: CLUB + 0.1, pose: { pitch: -14, armL: 70, twist: -40 }, ease: 'out' },
+  // 踢完收腿（最后一键 1.94）直接抬弓挡：原来 1.95 再给一键，0.6 帧里右臂外展 36°、左肘 46° 一帧甩过去（姿势体检）
   ...kick.keys,
-  { t: 1.95, pose: { ...hpBlock, armL: 70, armR: 70 }, ease: 'inOut' },
   { t: S1 - 0.04, pose: hpBlock, ease: 'out' },
   { t: S1 + 0.05, pose: { ...hpBlock, pitch: 8, headPitch: -4 }, ease: 'snap' },
   { t: S2 - 0.04, pose: { ...hpBlock, armL: 120, armR: 116 }, ease: 'inOut' },
@@ -596,6 +604,14 @@ const bowPull = (a: number) => {
   if (a < 6.35) return 0;
   return smoothstep01(win(a, 6.35, DRAW_FULL));
 };
+/** 举弓的胳膊举几成（和弦拉几成分开：放箭那一帧弦一松，胳膊不跟着掉下来再举起来；原来按拉弦摆，每放一箭两臂一帧掉 70°，姿势体检）。
+ *  边冲边射：举到射完一直举着，接抡弓那一下（easeSeams）；墙顶边走边射：三箭射完放到一成五，6.35 起跟着拉满举起来 */
+const bowRaise = (a: number) => {
+  if (a < 1.15) return smoothstep01(win(a, 0.25, shotRel[0] - 0.02));
+  if (a < wallRel[2] + 0.05) return lerp(0.15, 1, smoothstep01(win(a, 4.9, wallRel[0] - 0.03)));
+  if (a < 6.35) return lerp(1, 0.15, smoothstep01(win(a, wallRel[2] + 0.05, wallRel[2] + 0.25)));
+  return Math.max(0.15, bowPull(a));
+};
 const hpYawRaw = (a: number) => {
   if (a < BURST) return 90; // 埋着：脸朝西（6-拆恼鬼 末）
   if (a < 0.2) return lerp(90, -90 + 360, smoothstep01(win(a, BURST, 0.2))) - 360; // 拧过来朝东
@@ -622,7 +638,7 @@ const hpAim = (a: number) => {
   const k = smoothstep01(win(a, HP_POST, HP_POST + 0.2));
   return { yaw: lerp(before.yaw, nearAngle(before.yaw, now.yaw), k), pitch: lerp(before.pitch, now.pitch, k) };
 };
-export const huangPanAt = (a: number): HuangPanState => {
+const huangPanRaw = (a: number): HuangPanState => {
   const p = hpLoc(a);
   const yaw = hpYaw(a);
   let pose;
@@ -630,7 +646,7 @@ export const huangPanAt = (a: number): HuangPanState => {
     // 疾跑拉弓：腿用跑步、两臂照拉弓
     const gait = hpGait1(a);
     const run = sprintPose(p, yaw, gait.cycles, gait.v, HP_RUN1);
-    const d = drawBowPose(p, yaw, 0, 0, bowPull(a));
+    const d = drawBowPose(p, yaw, 0, 0, bowRaise(a));
     pose = { ...run, armL: d.armL, armLYaw: d.armLYaw, armLRoll: 0, armR: d.armR, armRYaw: d.armRYaw, armRRoll: 0, headYaw: 0 };
   } else if (a >= 3.62 && a < 4.52) {
     const gait = hpGait2(a);
@@ -641,7 +657,7 @@ export const huangPanAt = (a: number): HuangPanState => {
     pose = placePose(full({ ...liPoses.wallStep, legR: s > 0 ? 96 - 80 * k : -10 + 60 * k, legL: s > 0 ? -10 + 60 * k : 96 - 80 * k, armR: -40 * s, armL: 40 * s }), p, yaw);
   } else if (a >= 4.9) {
     const aim = hpAim(a);
-    pose = drawBowPose(p, aim.yaw, 0, aim.pitch, Math.max(0.15, bowPull(a)));
+    pose = drawBowPose(p, aim.yaw, 0, aim.pitch, bowRaise(a));
     if (a > 4.9 && a < 5.6) {
       const s = Math.sin((a - 4.9) * 18) * 24;
       pose = { ...pose, legR: s, legL: -s, kneeR: 10 + Math.max(0, -s), kneeL: 10 + Math.max(0, s) };
@@ -657,6 +673,9 @@ export const huangPanAt = (a: number): HuangPanState => {
     afterimage: (a > 0.2 && a < 1.15) || (a > S4 && a < 3.22) || (a > 3.62 && a < 4.84) ? 'highSpeed' : false,
   };
 };
+// 几段姿势接缝处缓过去（原来一帧换：起跑、收住抡弓、爬起来疾跑、蹿墙、上墙站起、边走边射，腿一帧甩 50～70°、胳膊 100～200°，姿势体检）：
+//   收住抡弓那一下缓在接缝前（抡弓从 1.15 那一键起照原样，砸刀那一下不动），别的缓在接缝后
+export const huangPanAt = easeSeams(huangPanRaw, [{ t: 0.2 }, { t: 1.15, before: true, dur: 0.1 }, { t: 3.62 }, { t: 4.52 }, { t: 4.84 }, { t: 4.9, dur: 0.1 }]);
 
 // ---------- 弓前鼓风机（黄叛拉满风矢；6-第四声 放箭，同一个种子接着转） ----------
 /** 风扇开始转的故事秒、种子（6-第四声 接着转、放箭后 0.25 秒不再出风） */

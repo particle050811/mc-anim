@@ -18,7 +18,7 @@ import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, bowAimAt, groundBlend, onWool, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
-import { boundJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
+import { hopJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime, type ArrowState, type Beat, type BlockPos, type BoostRingDef, type BowFanSpec, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type PressedBlockDef, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
@@ -145,7 +145,8 @@ const liEndPose = { ...poses.rest, armR: 30, armRRoll: 10, elbowR: 40, legR: 5, 
 const liTrack = poseTrack([
   { t: 0, pose: b6.liEndJoints },
   { t: 0.28, pose: { ...poses.iaiReady, headPitch: 14 }, ease: 'inOut' },
-  { t: HOP_IN.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
+  // 落地右手虚扣刀柄：同 poses.iaiReady 只往里收 18°（原来收 48°，右上臂插进身子 2.6 像素，姿势体检）
+  { t: HOP_IN.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 18, elbowR: 72 }, ease: 'in' },
   { t: 0.86, pose: { ...poses.iaiReady, headPitch: 10 }, ease: 'out' },
   // 站定，压低重心等那一箭
   { t: 1.3, pose: { ...poses.iaiReady, headPitch: 12, pitch: -26, kneeR: 80 }, ease: 'inOut' },
@@ -169,11 +170,12 @@ const bladeAt = (a: number): BladeAim => {
 // 一直对着垛柱顶的黄叛；切出「收刀」镜以后转向两个追兵中间裂开的地方（7-监守者钻出 头一帧的朝向）
 const liYawRaw = (a: number) => (a < SHEATHE_CUT ? yawFromTo(liPos(a), HP_POST) : yawFromTo(LI0, handoffB2.wardenEmerge));
 const liYaw = (a: number) => smoothYaw(liYawRaw, a);
-// 纵那一下腿换成跳的（同 6-迫击炮 的 boundJoints），手上照关键帧（手按刀柄）
+// 纵那一下腿换成跳的（同 6-迫击炮 的 hopJoints：起跳、落地在腾空里缓过去），手上照关键帧（手按刀柄）
 const liJoints = (a: number) => {
   const j = liTrack(a);
-  if (!(a > HOP_IN.t0 && a < HOP_IN.t1)) return j;
-  return { ...boundJoints((a - HOP_IN.t0) / (HOP_IN.t1 - HOP_IN.t0), 1, -28), armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist };
+  const legs = hopJoints([{ t0: HOP_IN.t0, t1: HOP_IN.t1, side: 1 }], liTrack, a, { lean: -28 });
+  if (!legs) return j;
+  return { ...legs, armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist };
 };
 export const liYingAt = (a: number): LiYingState => {
   const j = liJoints(a);
