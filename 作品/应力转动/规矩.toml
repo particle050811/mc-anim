@@ -555,7 +555,7 @@ id = "配乐"
 "quotes" = ["我什么时候有要求过压低了 你直接叠加不就完了"]
 "appliesTo" = "配乐闪避（10-10）；一首歌是 10-05 定"
 "provenance" = ["用户 10-05、10-10", "5ab0301d", "M/chapter6-sound-mix.md", "M/border-town-fall.md"]
-"placement" = ["engine/audio/混音.ts musicVolume"]
+"placement" = ["engine/audio/混音.ts musicVolume", "pipeline/出片/剪成片.ts cutMusicGain"]
 "exceptions" = []
 
 [["rule"]]

@@ -1,7 +1,7 @@
 // anim film --cut <剪辑表>：照作品 发布/<名>.toml 的剪辑表出片（用户 12-05 定古城单独发布：截段头尾、开头借后面的高光、黑场、定格；决策/0019）。
 // 和整段接（拼成片.ts）是同一条出片路：表里用到的段缺切片照常渲（渲段.ts），有就复用；不同的是画面要截，不能拷流，按各截从切片截出来重压（同切片的编码参数），再拷流接起来。
 //   画面：每截单独压一个小片（trim 按段内帧号截，黑场 lavfi 纯黑，定格 tpad 复制最后一帧），压完用 concat 拷流接、套成片时钟（视频时钟.ts）；重压在渲染闸里排；
-//   声音：各段 wav 按样本截、接，截点淡（剪辑表.ts 的 mixCutSound），再走整片那套拉响度（合成/成片.ts 的 normalizeFilmSound）；
+//   声音：各段 wav 按样本截、接，截点淡（剪辑表.ts 的 mixCutSound），表里写了 配乐 就整条叠上（mixMusicBed），再走整片那套拉响度（合成/成片.ts 的 normalizeFilmSound）；
 //   字幕已画在切片里，SRT、字幕表按逐截重算；交付夹的拼接表换成 逐截表.tsv，manifest 记剪辑表原文和各段指纹，时间轴按逐截搬（剪辑表.ts 的 remapTimeline）。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,12 +20,13 @@ import { filmProfile, renderParams } from '../渲/设置.ts';
 import { probeDurationSec, videoInfo } from '../渲/探测.ts';
 import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import { stageTiming } from '../运行记录/阶段.ts';
+import { readWorkAssetLock, resolveAsset } from '../资产/资产锁.ts';
 import { unnormalizedFile } from '../合成/交付.ts';
 import { toFloat32 } from '../合成/音频.ts';
 import { shareAudioKbps, compressShareAudio, encodeShareVersion, measureLoudness, normalizeFilmSound } from '../合成/成片.ts';
 import { placeFilmSubtitles } from '../合成/段字幕.ts';
 import { srt, subtitleTableTsv } from '../合成/字幕.ts';
-import { cutSampleRate, cutTableTsv, expandCutList, mixCutSound, parseCutList, remapScreens, remapTimeline, type CutPiece, type CutSegInfo } from './剪辑表.ts';
+import { cutSampleRate, cutTableTsv, expandCutList, mixCutSound, mixMusicBed, parseCutList, parseCutMusic, remapScreens, remapTimeline, type CutPiece, type CutSegInfo } from './剪辑表.ts';
 import { renderSegments } from './渲段.ts';
 import { draftFilmDir, resolveFilmTarget, type FilmOutputTarget } from './拼成片.ts';
 import { checkFilmClock, packetClockArgs } from './视频时钟.ts';
@@ -33,6 +34,8 @@ import { timelineFileName } from './时间轴.ts';
 import { buildFilmTimeline } from './时间轴文件.ts';
 
 const truePeakLimit = -1;
+/** 剪辑表配乐的增益：规矩「配乐」整条固定 −12 dB，和 engine/audio/混音.ts 的 musicVolume 同一条规矩（那个模块读渲染输入、不纯，pipeline 引不了，所以在这里另写） */
+const cutMusicGain = 10 ** (-12 / 20);
 
 /** --cut 的值：带 .toml 或路径分隔符的当文件路径，否则是作品 发布/ 下的表名 */
 export const resolveCutFile = (arg: string, root = workRoot()) => (/\.toml$/i.test(arg) || /[\\/]/.test(arg) ? path.resolve(arg) : path.join(root, '发布', `${arg}.toml`));
@@ -57,6 +60,9 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   if (!fs.existsSync(cutFile)) throw new Error(`剪辑表 ${cutFile} 不存在（表放在作品目录 发布/<名>.toml，--cut 给表名或路径）`);
   const cutText = fs.readFileSync(cutFile, 'utf8');
   const entries = parseCutList(cutText, path.basename(cutFile));
+  // 配乐的字节先找到，缺了在渲段之前就报
+  const music = parseCutMusic(cutText, path.basename(cutFile));
+  const musicFile = music ? resolveAsset(music.asset, readWorkAssetLock(workRoot())).file : null;
   const allSegments = await loadAllSegments();
   const fps = filmProfile().fps;
   const mainCut = allSegments.filter((s) => s.章 !== '核对');
@@ -95,6 +101,12 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
     return x;
   };
   const sound = mixCutSound(pieces, read, fps);
+  if (music && musicFile) {
+    // 配乐整条固定 −12 dB 直接叠（规矩「配乐」），再和音效一起拉响度
+    const bed = toFloat32(runCaptureBytes([ffmpeg, '-v', 'error', '-i', musicFile, '-vn', '-ac', '2', '-ar', String(cutSampleRate), '-f', 'f32le', '-']));
+    const span = mixMusicBed(sound, bed, music, cutMusicGain);
+    console.log(`== 配乐 ${music.asset}：成片第 ${(span.fromSample / cutSampleRate).toFixed(2)}～${(span.toSample / cutSampleRate).toFixed(2)} 秒`);
+  }
   const unnormalizedPath = path.join(dir, unnormalizedFile);
   runCaptureBytes([ffmpeg, '-v', 'error', '-y', '-f', 'f32le', '-ar', String(cutSampleRate), '-ac', '2', '-i', '-', '-c:a', 'flac', '-sample_fmt', 's16', unnormalizedPath], { input: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength) });
   const { loudness, silent, margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);

@@ -60,7 +60,7 @@ export const parseCutList = (text: string, label = '剪辑表'): CutEntry[] => {
   } catch (e) {
     throw new Error(`${label} 不是合法的 TOML：${(e as Error).message}`);
   }
-  for (const k of Object.keys(doc)) if (k !== '片段' && k !== '说明') throw new Error(`${label}：顶层只认 片段、说明，不认识「${k}」`);
+  for (const k of Object.keys(doc)) if (k !== '片段' && k !== '说明' && k !== '配乐') throw new Error(`${label}：顶层只认 片段、说明、配乐，不认识「${k}」`);
   const raw = doc['片段'];
   if (!Array.isArray(raw) || !raw.length) throw new Error(`${label}：要有 片段 = [ … ]，至少一条`);
   return raw.map((item, i): CutEntry => {
@@ -84,6 +84,55 @@ export const parseCutList = (text: string, label = '剪辑表'): CutEntry[] => {
     if (entry.freezeSec !== null && !(entry.freezeSec > 0)) throw new Error(`${label} 第 ${at} 条：定格要大于 0 秒`);
     return entry;
   });
+};
+
+/** 剪辑表的配乐：一首曲子整条叠在成片声音上（规矩「配乐」：一个视频只用一首、一次放完、整条固定增益、不闪避） */
+export type CutMusic = { asset: string; startSec: number; fromSec: number; fadeInSec: number; fadeOutSec: number; note: string | null };
+const musicKeys = new Set(['资产', '起', '曲起', '淡入', '淡出', '注']);
+
+/** 读剪辑表顶层的 配乐 = { 资产 = "配乐/…", 起?, 曲起?, 淡入?, 淡出?, 注? }，没写是 null。
+ *  起：成片第几秒开始放（默认 0）；曲起：从曲子第几秒放起（默认 0，对拍用）；淡入、淡出：秒，线性（默认 0）。淡出落在放出来的最后一段：曲子比成片长就在成片结尾淡掉 */
+export const parseCutMusic = (text: string, label = '剪辑表'): CutMusic | null => {
+  let doc: Record<string, unknown>;
+  try {
+    doc = parse(text) as Record<string, unknown>;
+  } catch (e) {
+    throw new Error(`${label} 不是合法的 TOML：${(e as Error).message}`);
+  }
+  const raw = doc['配乐'];
+  if (raw === undefined) return null;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error(`${label}：配乐 写成一张表 { "资产" = "配乐/…" }（一个视频只用一首）`);
+  const o = raw as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (!musicKeys.has(k)) throw new Error(`${label}：配乐 不认识「${k}」（认 ${[...musicKeys].join('、')}）`);
+  const asset = o['资产'];
+  if (typeof asset !== 'string' || !asset) throw new Error(`${label}：配乐 要写 资产 = "<资产 id>"`);
+  const sec = (k: string): number => {
+    const v = o[k];
+    if (v === undefined) return 0;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`${label}：配乐 的 ${k} 要写不小于 0 的秒数，现在是 ${JSON.stringify(v)}`);
+    return v;
+  };
+  const note = o['注'];
+  if (note !== undefined && typeof note !== 'string') throw new Error(`${label}：配乐 的 注 要写字符串`);
+  return { asset, startSec: sec('起'), fromSec: sec('曲起'), fadeInSec: sec('淡入'), fadeOutSec: sec('淡出'), note: note ?? null };
+};
+
+/** 配乐就地加到成片声音上（双声道交错 float）：曲子第 曲起 秒对成片第 起 秒，整条乘 gain，头尾线性淡，超出成片或曲子放完就停。返回实际放到的成片样本区间 */
+export const mixMusicBed = (sound: Float32Array, music: Float32Array, m: CutMusic, gain: number, rate = cutSampleRate): { fromSample: number; toSample: number } => {
+  const at = Math.round(m.startSec * rate);
+  const from = Math.round(m.fromSec * rate);
+  const n = Math.min(sound.length / 2 - at, music.length / 2 - from);
+  if (!(n > 0)) throw new Error(`配乐 ${m.asset}：起 ${m.startSec} 秒、曲起 ${m.fromSec} 秒放不出声（成片 ${(sound.length / 2 / rate).toFixed(2)} 秒，曲子 ${(music.length / 2 / rate).toFixed(2)} 秒）`);
+  const fadeIn = Math.min(n, Math.round(m.fadeInSec * rate));
+  const fadeOut = Math.min(n, Math.round(m.fadeOutSec * rate));
+  for (let i = 0; i < n; i++) {
+    let g = gain;
+    if (i < fadeIn) g *= i / fadeIn;
+    if (n - i <= fadeOut) g *= (n - 1 - i) / fadeOut;
+    sound[(at + i) * 2] += music[(from + i) * 2]! * g;
+    sound[(at + i) * 2 + 1] += music[(from + i) * 2 + 1]! * g;
+  }
+  return { fromSample: at, toSample: at + n };
 };
 
 /** 秒 → 帧：对到最近的一帧（2.10 秒 = 第 126 帧）；加一点余量免得 0.1×60 这类浮点误差舍错 */
