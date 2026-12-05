@@ -69,7 +69,7 @@ const slashBack = (t0: number, { wind = fr(3), strike = fr(5), holdFrames = 6 } 
 /** 两个刀位之间缓过去（角度走近的那边） */
 const lerpAim = (x: BladeAim, y: BladeAim, u: number): BladeAim => {
   if (!x.drawn || !y.drawn) return u < 0.5 ? x : y;
-  const k = smoothstep01(u);
+  const k = smoothstep01(Math.min(1, Math.max(0, u)));
   const d = ((((y.angle - x.angle) % 360) + 540) % 360) - 180;
   return { drawn: true, angle: x.angle + d * k, side: lerp(x.side, y.side, k) };
 };
@@ -437,19 +437,18 @@ const bladeAt = (a: number): BladeAim => {
   if (a < 0.3) return b5.endBladeAim;
   if (a < cutMove.keys[0].t) return sheathed;
   if (a < cutMove.end) return cutMove.blade!(a);
-  if (a < clubParry.keys[0].t) return blade.guard;
-  if (a < clubParry.end) return clubParry.blade!(a);
-  if (a >= kickCut.keys[0].t && a < kickCut.end) return kickCut.blade!(a);
-  if (a < s1.keys[0].t) return blade.low;
-  if (a < s1.end) return bridgeAim(blade.low, s1.keys[0].t, s1, a) ?? s1.blade!(a);
+  // 招与招之间刀位都缓过去（原来收招一帧跳回 guard / low、下一招起手又一帧跳到预备刀位）
+  if (a < clubParry.end) return bridgeAim(cutMove.blade!(cutMove.end), cutMove.end, clubParry, a) ?? clubParry.blade!(a);
+  if (a < kickCut.end) return bridgeAim(clubParry.blade!(clubParry.end), clubParry.end, kickCut, a) ?? kickCut.blade!(a);
+  if (a < s1.end) return bridgeAim(kickCut.blade!(kickCut.end), kickCut.end, s1, a) ?? s1.blade!(a);
   if (a < s2.end) return bridgeAim(s1.blade!(s1.end), s1.end, s2, a) ?? s2.blade!(a);
   if (a < s3.end) return bridgeAim(s2.blade!(s2.end), s2.end, s3, a) ?? s3.blade!(a);
   if (a < s4.end) return bridgeAim(s3.blade!(s3.end), s3.end, s4, a) ?? s4.blade!(a);
-  if (a < a2Parry.keys[0].t) return blade.low;
-  if (a < a2Parry.end) return a2Parry.blade!(a);
-  if (a < NOTO) return blade.low;
+  if (a < a2Parry.keys[0].t) return lerpAim(s4.blade!(s4.end), blade.low, (a - s4.end) / 0.12);
+  if (a < a2Parry.end) return bridgeAim(blade.low, a2Parry.keys[0].t, a2Parry, a) ?? a2Parry.blade!(a);
+  if (a < NOTO) return lerpAim(a2Parry.blade!(a2Parry.end), blade.low, (a - a2Parry.end) / 0.12);
   if (a >= cut5.keys[0].t && a < cut5.end) return cut5.blade!(a);
-  if (a >= cut5.end && a < NOTO5) return blade.low;
+  if (a >= cut5.end && a < NOTO5) return lerpAim(cut5.blade!(cut5.end), blade.low, (a - cut5.end) / Math.max(1e-3, NOTO5 - cut5.end));
   return sheathed;
 };
 const ZIG_END = zigs[zigs.length - 1].t1;
