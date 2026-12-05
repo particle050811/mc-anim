@@ -25,7 +25,7 @@ import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import { wallFeet } from './01-古城无声.ts';
-import { fanSpinStart, hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
+import { hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
 import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuRocketHits, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
 import { firstShot } from './风矢.ts';
 import { DUST_LIT, fallingPuffs, PEBBLE } from './落灰.ts';
@@ -52,6 +52,9 @@ const arcTips = [onBody([0.799, -0.885, 0.456]), bladeTip, onBody([0.689, 1.042,
 const contact = lerpV(bladeRoot, bladeTip, 0.45) as V3;
 const arrowDir = norm3(sub3(contact, nockedTip));
 const release = firstShot.release - storyAt(key, 0);
+/** 鼓风机在段头化出来开始转（6-追兵落城 末只拉满弓，用户 12-05：时间靠分镜分） */
+const FAN_IN = 0.02;
+const fanSpinStart = storyAt(key, FAN_IN);
 const hitT = release + dist3(nockedTip, contact) / firstShot.speed;
 // 挑飞：箭由画面按 交锋.ts 画（弹飞速度 = 来箭速度 × 0.35、重力 20、按故事秒飞，打击停顿里照飞）。要它 52 米/秒挑上去，
 //   arrowVel 只好给 52 / 0.35 的大小（方向照真的来箭；HitEvent 没有弹飞速度的字段）。瞄 (−1095.5, −29.9, 195.6)，

@@ -8,7 +8,8 @@ export type SceneKey = (typeof scenes)[keyof typeof scenes];
 /** 段键、所属场、段长（秒）。顺序就是成片顺序（清单.ts 照这个排） */
 export const segmentPlan = [
   { key: '6-古城无声', scene: scenes.first, sec: 2.95 },
-  { key: '6-追兵落城', scene: scenes.first, sec: 5.35 },
+  // 用户 12-05：上梁、望、搭箭不再快进慢放，按分镜排（上梁砸梁 0.55 秒、主观望 0.3 秒、搭箭拉满 0.3 秒），5.35 → 4.55 秒
+  { key: '6-追兵落城', scene: scenes.first, sec: 4.55 },
   { key: '6-风矢借道', scene: scenes.first, sec: 8 },
   { key: '6-破墙追击', scene: scenes.first, sec: 5.65 }, // 原来 7 秒：黄叛跃高台、跃豁口、撞拱门提速（用户 12-05 定）
   { key: '6-拆恼鬼', scene: scenes.first, sec: 8.7 }, // 用户 12-05：咬上去那一秒纯跑步乏味，快放压掉 0.3 秒
