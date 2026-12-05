@@ -286,11 +286,11 @@ const shot = {
   parry: [2.36, hitT + 0.153],
   roof: [hitT + 0.153, chiburiStart - 0.03],
   flick: [chiburiStart - 0.03, leapOff.t0 + 0.25],
-  // 他越过塔东边飞出画面就切（看片乙 可留 5：原来到 5.05，梁上空镜 0.33 秒）
-  takeoff: [leapOff.t0 + 0.25, hpTimes.jump + 0.2],
+  // 不提前切（看片乙 可留 5 嫌梁上空镜 0.33 秒）：「跳广场」开头 14 帧他在暗处只有 6% 高，比空梁更像黑帧（静帧核过）
+  takeoff: [leapOff.t0 + 0.25, 5.05],
   // 「跳广场」落地后 0.1 秒（他起跑那一刻）就切，「冲」从他已经跑起来拍：落地以后 0.5 秒里刘心忠头一炮炸在画下沿、金色放射线扫满画、
   //   镜头往西摇只剩翻滚碎块（第三版二轮复看甲 严重 2）
-  dive: [hpTimes.jump + 0.2, hpTimes.runStart],
+  dive: [5.05, hpTimes.runStart],
   // 「冲」跟到他以 91.0 m/s 爆发冲穿广场南边柱廊的豁口（7.04）：撞墙那一镜的机位在柱廊南边，他还在柱廊北边时被柱子挡着
   run: [hpTimes.runStart, 7.04],
   // 撞墙另给一镜：原来「冲」一直跟到墙根，机位停在墙根台阶前，他转向墙那几帧擦着镜头过、半屏糊块（看片甲 轻 441–444）；
@@ -502,8 +502,8 @@ export const beat: Beat = {
     // 放箭：出风口顺着箭炸出两层气浪环，近的一层快、远的一层大（用户 12-05 第 13 条，看片乙 该改 4）
     { t: release, at: add3(nockedTip, scale3(arrowDir, 0.35)), dir: arrowDir, radius: 3.4, durationSec: 0.34, rings: 3, style: 'wind', intensity: 0.8, seed: 391 },
     { t: release + 0.04, at: add3(nockedTip, scale3(arrowDir, 1.2)), dir: arrowDir, radius: 6.5, durationSec: 0.55, rings: 2, style: 'wind', intensity: 0.5, seed: 392 },
-    // 磕箭：刀碰上那一点炸开一圈风压（亮度压低，招架闪光已经压到一半防盖脸）
-    { t: hitT, at: contact, dir: arrowDir, radius: 3.0, durationSec: 0.3, rings: 2, style: 'wind', intensity: 0.42, seed: 393 },
+    // 磕箭：停顿完、招架那一闪褪下去时刀碰上那一点再炸开一圈风压（和闪光叠在一起把他整个人照白，静帧核过）
+    { t: hitT + 0.02, at: contact, dir: arrowDir, radius: 3.2, durationSec: 0.32, rings: 2, style: 'wind', intensity: 0.3, seed: 393 },
     // 黄叛从门框 16 米砸落广场时的冲击气环
     { t: hpTimes.plazaLand, at: hpTrack.at(hpTimes.plazaLand), dir: [0, 0, 1], radius: 4.8, durationSec: 0.36, rings: 2, style: 'knockback', intensity: 0.78, seed: 381 },
   ],
@@ -525,7 +525,7 @@ export const beat: Beat = {
     const t = s - storyAt(key, 0);
     const charge = smoothstep01(win(t, release - 0.6, release)) * (t < release ? 1 : 0);
     const flash = t >= release ? 1 - smoothstep01(win(t, release, release + 0.18)) : 0;
-    const lights = charge + flash > 0.01 ? [{ at: add3(nockedTip, scale3(arrowDir, 0.4)), color: '#c8ecff', intensity: 4 * charge + 9 * flash, distance: 7 + 5 * flash }] : [];
+    const lights = charge + flash > 0.01 ? [{ at: add3(nockedTip, scale3(arrowDir, 0.4)), color: '#c8ecff', intensity: 11 * charge + 9 * flash, distance: 9 + 3 * flash }] : [];
     return { puffs: roofDust, lights };
   },
   wool: [{ t: leapOff.t1 - 0.16, cell: outWool }],
