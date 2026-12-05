@@ -7,6 +7,7 @@
 //   启动拔刀剑原样次元斩·甲（R=3.8m 亮边暗蓝球 + 44 斩线 + 完整四段收刀「咔」顿 10 帧 + 4 道「绝」斩击环），强硬直震退巨兽 3.8m 至 W_END，
 //   全段仅飘唯一大伤害数字 3791（无总血量框）→ 退定实测完好整格 LI_WARP，右手扣柄正面低姿戒备、左手腰侧前自然攥紧传送石起按 32 刻（PRESS_A=7.65），对上 8.05s 起蓄音爆。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
+import { liuStaffHead } from './杖头.ts';
 import { smoothRigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
 import { clamp01, lerp, rad, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose, sprintSteps, sprintStride } from '@库/角色/疾跑.ts';
@@ -115,24 +116,8 @@ const T_BLAST = T.click + 0.001;
 export const times = T;
 
 // ---------- 112 m/s 高抛追踪迫击炮（高抛掠过监守者头顶 5.5m，命中高墙断梁与残屋东北角） ----------
-const mortarFrom = G4(-865.3, -43.25, 214.45);
 const mortarAim = G4(-900.0, -35.0, 214.0);
 export const mortarAt = G4(-949.5, -45.0, 222.5);
-const MORTAR_V = (() => {
-  const dir = norm3(sub3(mortarAim, mortarFrom));
-  let lo = 95, hi = 135;
-  for (let i = 0; i < 18; i++) {
-    const mid = (lo + hi) / 2;
-    const p = flyHoming({ from: mortarFrom, dir, launchSec: T.release, target: () => mortarAt, speed: mid, maxTurnDegPerSec: 220, seed: 1210 });
-    if (p.end.sec > T.mortarHit) lo = mid;
-    else hi = mid;
-  }
-  return (lo + hi) / 2;
-})();
-const mortarPath = flyHoming({ from: mortarFrom, dir: norm3(sub3(mortarAim, mortarFrom)), launchSec: T.release, target: () => mortarAt, speed: MORTAR_V, maxTurnDegPerSec: 220, seed: 1210 });
-if (Math.abs(mortarPath.end.sec - T.mortarHit) > 0.012) throw new Error(`7-交手：追踪炮 ${mortarPath.end.sec.toFixed(3)}s 打中，偏离 T.mortarHit ${T.mortarHit}`);
-const mortarBlast = pathBlast(mortarPath) ?? { at: mortarAt, sec: T.mortarHit, size: 5.0, seed: 1210, cause: 'hit' as const };
-const blastAt = mortarBlast.at;
 /** 04 交卷实测安全爆楼级炸屋球心：R=6.0 轰塌 125 格高墙+半壁残屋，距 #240 箱底 7.3m > 6.0m 绝不浮空 */
 const HOUSE_BLAST_CENTER = G4(-948.5, -46.5, 224.0);
 
@@ -503,6 +488,23 @@ export const liuAt = (a: number): LiuState => {
   }
   return { pose: runnerPose(liuEastEscape, a, 10, 1.95), afterimage: false };
 };
+// 追踪炮从杖头出（戏/杖头.ts，出手那一刻的姿势；用户 12-05：法术该从杖头发，原来是估的定点）：要 liuAt，所以挪到它后面
+const mortarFrom = liuStaffHead(liuAt(T.release));
+const MORTAR_V = (() => {
+  const dir = norm3(sub3(mortarAim, mortarFrom));
+  let lo = 95, hi = 135;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2;
+    const p = flyHoming({ from: mortarFrom, dir, launchSec: T.release, target: () => mortarAt, speed: mid, maxTurnDegPerSec: 220, seed: 1210 });
+    if (p.end.sec > T.mortarHit) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+})();
+const mortarPath = flyHoming({ from: mortarFrom, dir: norm3(sub3(mortarAim, mortarFrom)), launchSec: T.release, target: () => mortarAt, speed: MORTAR_V, maxTurnDegPerSec: 220, seed: 1210 });
+if (Math.abs(mortarPath.end.sec - T.mortarHit) > 0.012) throw new Error(`7-交手：追踪炮 ${mortarPath.end.sec.toFixed(3)}s 打中，偏离 T.mortarHit ${T.mortarHit}`);
+const mortarBlast = pathBlast(mortarPath) ?? { at: mortarAt, sec: T.mortarHit, size: 5.0, seed: 1210, cause: 'hit' as const };
+const blastAt = mortarBlast.at;
 
 // ---------- 事件：爆楼炸屋 125 格 · 贯墙破拱墙 · 被迫硬架 · 爆坑砸地 · 次元斩·甲爆发 ----------
 const west = flat(sub3(wallWest, wallEast));
