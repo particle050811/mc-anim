@@ -106,6 +106,8 @@ export const T = {
   retreat0: 7.10, // 收刀后借势退定安全位 LI_WARP
   retreat1: 7.50,
 } as const;
+/** 镜 14「抢窗按石」收尾机位：7-传送脱身 镜 1 从这里接着推（跨段同构图，机位不能跳） */
+export const HOLD_SHOT_END = { pos: G4(-918.8, -47.4, 224.1), tgt: G4(-929.0, -49.7, 220.0), lens: 25 };
 /** 次元斩·甲无 0.4s 延迟：停顿结束首帧即亮白炸开 + 4 道「绝」斩击环 + 震退 3.8m */
 const T_BLAST = T.click + 0.001;
 export const times = T;
@@ -333,7 +335,8 @@ export const liPosAt = liMove.at;
 
 // 右手扣刀柄 + 左手腰侧前自然攥紧传送石（第 5 / 9 条：正面低姿戒备，彻底废除旧版背手藏掖！）
 export const HILT_GRIP: Pose = { pitch: -11, headPitch: 12, armR: 28, armRRoll: 54, armRYaw: 8, elbowR: 68, twist: 14, legR: 22, kneeR: 32, legL: -16, kneeL: 24 };
-export const HAND_FRONT_WARP: Pose = { armL: 34, armLRoll: 22, elbowL: 78, armLYaw: 8 };
+// 传送石握在胸前（原 elbowL 78 把晶石举到嘴边，看片丁 12-05 必改 7）
+export const HAND_FRONT_WARP: Pose = { armL: 28, armLRoll: 22, elbowL: 58, armLYaw: 8 };
 
 // 接入第 8 条共用完整四阶段收刀（血振 → 回引找鞘口 → 两段式推刀入鞘 → 合锷「咔」精确落在 T.click = 6.70s）
 const sheathePlan = buildKatanaSheathePlan({
@@ -369,7 +372,8 @@ const liYawAt = (a: number) => {
 };
 
 const iaiDraw: Pose = { pitch: -30, headPitch: 22, twist: -46, legR: 64, kneeR: 88, legL: -36, kneeL: 40, legRRoll: -8, legLRoll: -12, armR: 86, armRYaw: -64, armRRoll: 10, elbowR: 30, armL: 30, armLRoll: 30, elbowL: 60, headYaw: 30 };
-const iaiHit: Pose = { pitch: -24, headPitch: 18, twist: 30, legR: 70, kneeR: 96, legL: -40, kneeL: 46, armR: 92, armRYaw: 34, armRRoll: 0, elbowR: 6, armL: -10, armLRoll: -30, elbowL: 30, headYaw: -18 };
+// 高位横架：右手举到额前、刀身朝左前横在头和巨拳之间（原来平端在胸口，拳越过刀砸进头里，看片丁 12-05 必改 1）
+const iaiHit: Pose = { pitch: -24, headPitch: 18, twist: 30, legR: 70, kneeR: 96, legL: -40, kneeL: 46, armR: 130, armRYaw: -10, armRRoll: 0, elbowR: 35, armL: -10, armLRoll: -30, elbowL: 30, headYaw: -18 };
 const slideLow: Pose = { pitch: -30, headPitch: 26, squash: 0.94, legR: 44, kneeR: 110, legL: -10, kneeL: 70, legRRoll: -24, legLRoll: -24, armR: 70, armRYaw: 10, armRRoll: 16, elbowR: 30, armL: 52, armLRoll: 40, elbowL: 70, twist: 10 };
 
 const liTrack = poseTrack([
@@ -387,8 +391,8 @@ const liTrack = poseTrack([
   { t: T.liRun + 0.1, pose: { ...poses.dash }, ease: 'out' },
   // 3.22–3.52：站稳左手前探亮出传送石欲脱身（右臂自然垂放不挡视线） → 东侧破墙轰鸣逼近，果断收石按柄！
   { t: T.liStop, pose: { ...poses.tense, pitch: -12, headPitch: 8, legR: 24, kneeR: 36, legL: -14, kneeL: 26, armR: 12, armRRoll: 10, elbowR: 24 }, ease: 'out' },
-  { t: T.warpReach + 0.08, pose: { ...poses.tense, pitch: -12, headPitch: 10, legR: 24, kneeR: 34, legL: -14, kneeL: 24, armR: 10, armRRoll: 12, elbowR: 22, armL: 64, armLRoll: 12, armLYaw: -6, elbowL: 26, headYaw: 6 }, ease: 'inOut' },
-  { t: T.warpAbort - 0.02, pose: { ...poses.tense, pitch: -14, headPitch: 10, legR: 24, kneeR: 36, legL: -16, kneeL: 26, armR: 12, armRRoll: 12, elbowR: 24, armL: 66, armLRoll: 12, armLYaw: -6, elbowL: 24, headYaw: -8 }, ease: 'inOut' },
+  { t: T.warpReach + 0.08, pose: { ...poses.tense, pitch: -12, headPitch: 10, legR: 24, kneeR: 34, legL: -14, kneeL: 24, armR: 10, armRRoll: 12, elbowR: 22, armL: 40, armLRoll: 12, armLYaw: -6, elbowL: 55, headYaw: 6 }, ease: 'inOut' },
+  { t: T.warpAbort - 0.02, pose: { ...poses.tense, pitch: -14, headPitch: 10, legR: 24, kneeR: 36, legL: -16, kneeL: 26, armR: 12, armRRoll: 12, elbowR: 24, armL: 42, armLRoll: 12, armLYaw: -6, elbowL: 52, headYaw: -8 }, ease: 'inOut' },
   { t: T.warpAbort + 0.12, pose: { ...poses.iaiReady, pitch: -22, headPitch: 18, kneeR: 66, kneeL: 48 }, ease: 'snap' },
   // 4.22：仓促居合横架巨爪 → 滑退 5.2m
   { t: T.clash - f(5), pose: iaiDraw, ease: 'inOut' },
@@ -416,8 +420,8 @@ const leap1Flip = (a: number) => (a > T.liJump && a < T.liLand ? 360 * smoothste
 
 const bladeAt = (a: number): BladeAim => {
   if (a < T.clash - f(5)) return sheathed;
-  if (a < T.clash) return { drawn: true, angle: 270, side: lerp(-100, 26, (a - (T.clash - f(5))) / f(5)) };
-  if (a < T.clash + 0.12) return { drawn: true, angle: 272, side: lerp(26, 8, win(a, T.clash, T.clash + 0.12)) };
+  if (a < T.clash) return { drawn: true, angle: lerp(270, 290, (a - (T.clash - f(5))) / f(5)), side: lerp(-100, -60, (a - (T.clash - f(5))) / f(5)) };
+  if (a < T.clash + 0.12) return { drawn: true, angle: lerp(290, blade.guard.angle, win(a, T.clash, T.clash + 0.12)), side: lerp(-60, blade.guard.side, win(a, T.clash, T.clash + 0.12)) };
   if (a < T.jcDraw) return blade.guard;
   if (a < T.jcArcEnd) return { drawn: true, angle: 270, side: lerp(102, -104, (a - T.jcDraw) / (T.jcArcEnd - T.jcDraw)) };
   if (a < T.sheathe0) return { drawn: true, angle: lerp(270, 162, smoothstep01(win(a, T.jcArcEnd, T.sheathe0))), side: lerp(-104, 12, smoothstep01(win(a, T.jcArcEnd, T.sheathe0))) };
@@ -573,9 +577,10 @@ const breaks: BreakDef[] = [
     maxDebris: 150,
     chips: 420,
     dust: 0,
-    fling: { push: 15, spread: 10, lift: 11 },
+    // 第六轮加猛：碎块飞得更远更高、拖尾更多（大招该是全片最炸的一下之一）
+    fling: { push: 19, spread: 12, lift: 14 },
     rimTilt: { width: 1.2, maxDeg: 24 },
-    trails: { count: 38, includeDebris: true, color: [0.58, 0.88, 1.0] },
+    trails: { count: 56, includeDebris: true, color: [0.58, 0.88, 1.0] },
     seed: 1208,
   },
 ];
@@ -711,7 +716,7 @@ const emberBackLight = (t: number): FxLight[] => {
 /** 欲传受阻（3.25–3.52s）+ 抢窗按石（7.65–8.15s）左手传送石紫光：精确绑定骨架 handL + HeldWarpStone 宝石中心偏移 [-1, 6, -0.5] 像素，随抬手与呼吸走不漂移 */
 const PURPLE_CORE = hexRgb('#e9c8ff');
 const PURPLE = hexRgb('#b45cff');
-const warpGemAt = (pose: LiYingState['pose']): V3 => {
+export const warpGemAt = (pose: LiYingState['pose']): V3 => {
   const grip = pointAt(pose, 'handL') as V3;
   const k = 1.875 / 32;
   let [x, y, z]: V3 = [-1, 6, -0.5];
@@ -861,9 +866,28 @@ export const beat: Beat = {
     { name: '避爆坑砸地', t0: 4.75, t1: 5.55, debrisCap: 0.22, cam: glideShot(4.75, 5.55, { pos: G4(-927.5, -49.0, 224.1), tgt: G4(-926.4, -49.4, 221.0), lens: 15.5 }, { pos: G4(-929.2, -49.0, 224.1), tgt: G4(-927.4, -49.6, 220.8), lens: 16 }, 0.35) },
     // 12. 次元斩·甲 蓄势与收刀：西巷南偏西低仰角双主体构图——画左完整四段收刀李樱清晰不糊不切边，画右整颗 R=3.2m 亮银蓝菲涅尔暗蓝空间球 + 44 斩线
     { name: '次元斩·甲蓄势', t0: 5.55, t1: T_BLAST, debrisCap: 0.22, cam: dollyShot(5.55, T.click, { pos: G4(-933.2, -49.3, 224.0), tgt: G4(-927.3, -49.6, 220.6), lens: 17.0 }, { pos: G4(-932.8, -49.35, 224.0), tgt: G4(-927.1, -49.5, 220.7), lens: 18.0 }) },
-    // 13. 斩开·震退：同侧平稳宽广角并收小东移，完整收进左端李樱全身（绝不在左下角裁出半截断手）+ 全球亮白 + 4 道「绝」斩击环 + 震退 3.8m + 唯一红字 3791
-    { name: '斩开·震退', t0: T_BLAST, t1: 7.55, debrisCap: 0.22, cam: dollyShot(T_BLAST, 7.55, { pos: G4(-933.4, -49.1, 224.0), tgt: G4(-926.8, -49.4, 221.0), lens: 15.5 }, { pos: G4(-932.2, -49.1, 224.1), tgt: G4(-926.2, -49.4, 221.1), lens: 16.0 }) },
+    // 13. 斩开·震退：接着蓄势那一镜的机位往前顶、焦距收紧，看点跟着被震飞的监守者走（第五轮这里切到更广的 15.5，斩击环、3791 缩成画面中间一小块，看片丁 12-05 特效 1）
+    {
+      name: '斩开·震退',
+      t0: T_BLAST,
+      t1: 7.55,
+      debrisCap: 0.22,
+      cam: smoothShot(
+        T_BLAST,
+        7.55,
+        (a) => {
+          const k = 1 - Math.exp(-Math.max(0, a - T_BLAST) / 0.12);
+          const drift = smoothstep01(win(a, T_BLAST + 0.3, 7.55));
+          return {
+            pos: add3(lerpV(G4(-932.8, -49.35, 224.0), G4(-931.9, -49.25, 223.75), k) as V3, [0.35 * drift, 0, 0]),
+            tgt: lerpV(G4(-927.1, -49.5, 220.7), wChest(a), 0.3 * k) as V3,
+            lens: lerp(18.0, 20.0, k) - 0.6 * drift,
+          };
+        },
+        { posSigmaSec: 0.03, dirSigmaSec: 0.05, lensSigmaSec: 0.03 },
+      ),
+    },
     // 14. 抢窗按石·蓄音爆：监守者左肩后方东南越肩对峙双人镜（无缝顺接 7-传送脱身 镜 1），画左中李樱正面低姿戒备左手攥紧亮紫传送石，画右前景监守者胸口爆发冷青光起蓄音爆
-    { name: '抢窗按石', t0: 7.55, t1: 99, cam: dollyShot(7.55, endA, { pos: G4(-919.3, -47.7, 224.0), tgt: G4(-929.0, -49.7, 220.2), lens: 23 }, { pos: G4(-918.8, -47.4, 224.1), tgt: G4(-929.0, -49.7, 220.0), lens: 25 }) },
+    { name: '抢窗按石', t0: 7.55, t1: 99, cam: dollyShot(7.55, endA, { pos: G4(-919.3, -47.7, 224.0), tgt: G4(-929.0, -49.7, 220.2), lens: 23 }, HOLD_SHOT_END) },
   ],
 };

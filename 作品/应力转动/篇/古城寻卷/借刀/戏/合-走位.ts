@@ -45,10 +45,11 @@ export const breachBreaks = (route: { from: V3; to: V3; t0: number; t1: number }
 
 /** 避炮落北巷点（避开 [-942,-51,217] 感测体，实心平地） */
 export const LAND1 = G4(-944.2, -51.0, 215.5);
-/** 欲掏传送石被打断 → 仓促居合硬架点 */
-export const clashLi = G4(-922.8, -51.0, BREACH_Z);
+/** 欲掏传送石被打断 → 仓促居合硬架点（比冲到的巨爪退后 0.7m：拳停在头前、架在高举的刀上，不砸进头里，看片丁 12-05） */
+export const clashLi = G4(-923.5, -51.0, BREACH_Z);
 export const clashWarden = G4(-920.5, -51.0, BREACH_Z);
-export const clashPoint = G4(-921.65, -49.55, BREACH_Z + 0.25);
+/** 刀和监守者右拳在 T.clash 真正相交处（火花、震退方向都从这里算） */
+export const clashPoint = G4(-922.45, -49.68, BREACH_Z - 0.4);
 /** 被迫招架后顺巨力向西滑退 5.2m 停脚点 */
 export const slideStop = G4(-928.0, -51.0, BREACH_Z);
 /** 监守者跨步爆坑级砸地站位与砸坑心（偏西南避开 LI_WARP / W_END 脚底） */
