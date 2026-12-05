@@ -7,12 +7,42 @@ import { lowPriority, runCmd, runCapture } from '../环境/子进程.ts';
 import { measureEbur128 } from '../资产/音频量.ts';
 
 const truePeakLimit = -1;
+const targetLoudness = -16;
+const sampleRate = 48000;
 
 /** 积分响度（LUFS）和真峰值（dBTP） */
 export const measureLoudness = (file: string) => {
   const { lufs, peak, stderr } = measureEbur128(file, { peak: 'true' });
   if (lufs === undefined || peak === undefined) throw new Error(`量不出 ${file} 的响度：${stderr.slice(-300)}`);
   return { lufs, truePeak: peak };
+};
+
+/**
+ * 整片声音拉响度（anim film 整段接、剪辑表出片共用）：整片一个固定增益拉到 −16 LUFS + 限幅，压 AAC 192k 量真峰值，超 −1 dBTP 就压低限幅重做（最多 4 次）。
+ * 返回压好的 m4a、量的数；progress 给分享版按同样的增益、限幅另压声音（compressShareAudio）
+ */
+export const normalizeFilmSound = (unnormalizedPath: string, workDir: string) => {
+  const ffmpeg = config('ffmpeg');
+  const loudness = measureLoudness(unnormalizedPath);
+  const silent = !Number.isFinite(loudness.lufs) || loudness.lufs < -70;
+  const gain = silent ? 0 : targetLoudness - loudness.lufs;
+  const normalizedPath = path.join(workDir, '全片声音.wav');
+  const finishedAudioPath = path.join(workDir, '全片声音.m4a');
+  let margin = 0.5;
+  let finalSound = loudness;
+  const progress = (levelDb: number, outPath: string) => {
+    const limit = 10 ** ((truePeakLimit - levelDb) / 20);
+    runCapture([ffmpeg, '-v', 'error', '-y', '-i', unnormalizedPath, '-vn', '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit.toFixed(4)}:attack=1:release=50:level=disabled:asc=0`, '-ar', String(sampleRate), '-c:a', 'pcm_s24le', outPath]);
+  };
+  for (let i = 0; i < 4; i++) {
+    progress(margin, normalizedPath);
+    runCapture([ffmpeg, '-v', 'error', '-y', '-i', normalizedPath, '-c:a', 'aac', '-b:a', '192k', finishedAudioPath]);
+    finalSound = measureLoudness(finishedAudioPath);
+    console.log(`响度：原 ${loudness.lufs.toFixed(1)} LUFS → 加 ${gain.toFixed(1)} dB、限幅 ${(truePeakLimit - margin).toFixed(1)} dBFS → ${finalSound.lufs.toFixed(1)} LUFS、真峰值 ${finalSound.truePeak.toFixed(1)} dBTP`);
+    if (finalSound.truePeak <= truePeakLimit) break;
+    margin += finalSound.truePeak - truePeakLimit + 0.2;
+  }
+  return { loudness, silent, gain, margin, finalSound, finishedAudioPath, progress, manifestEntry: { sourceLufs: loudness.lufs, gainDb: Number(gain.toFixed(2)), limitDbfs: Number((truePeakLimit - margin).toFixed(2)), filmLufs: finalSound.lufs, truePeakDbtp: finalSound.truePeak } };
 };
 
 // 分享版从成片压：段已按 BT.709 压好（渲/设置.ts，用户 11-05 定「成品颜色标签改成规范的」），这里只补标签

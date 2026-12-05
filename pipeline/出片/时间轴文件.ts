@@ -10,24 +10,26 @@ import { dataRoot } from '../环境/配置.ts';
 import { codeRoot, commitStatus } from '../环境/路径.ts';
 import { atomicWrite } from '../渲/母版.ts';
 import { timelineWaveforms } from './波形.ts';
-import { computeTimeline, timelineDoc, timelineFileName, type FilmTimeline } from './时间轴.ts';
+import { computeTimeline, timelineDoc, timelineFileName, type FilmTimeline, type TimelineBody } from './时间轴.ts';
 import { loadWorkSource } from './作品源.ts';
 
 /** manifest.json 里用到的几项（拼成片.ts 写的 v4） */
-export type FilmManifest = { work: string; name: string; fps: number; totalFrameCount: number; code: { commit: string; dirty: boolean } | null; trial?: unknown; frames?: unknown; segment: { key: string; frameCount: number; filmStartFrame: number }[]; file: { film: string } };
+export type FilmManifest = { work: string; name: string; fps: number; totalFrameCount: number; code: { commit: string; dirty: boolean } | null; trial?: unknown; frames?: unknown; cut?: unknown; segment: { key: string; frameCount: number; filmStartFrame: number }[]; file: { film: string } };
 
 const readManifest = (dir: string): FilmManifest | null => {
   const f = path.join(dir, 'manifest.json');
   return fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as FilmManifest) : null;
 };
 
-/** 按当前代码算一部片的时间轴；manifestCode 是出片时的代码（不给 = 就是现在出的片） */
-export const buildFilmTimeline = async (o: { work: string; workRoot: string; film: string; video: string; keys: readonly string[]; fps: number; manifestCode?: FilmManifest['code'] }): Promise<FilmTimeline> => {
+/** 按当前代码算一部片的时间轴；manifestCode 是出片时的代码（不给 = 就是现在出的片）。
+ *  remap：剪辑表出的片（出片/剪辑表.ts 的 remapTimeline），keys 给整部作品正片，算完整部的再按逐截搬到成片上 */
+export const buildFilmTimeline = async (o: { work: string; workRoot: string; film: string; video: string; keys: readonly string[]; fps: number; manifestCode?: FilmManifest['code']; remap?: (body: TimelineBody) => TimelineBody }): Promise<FilmTimeline> => {
   const src = await loadWorkSource({ codeRoot: codeRoot(), workRoot: o.workRoot, work: o.work, dataRoot: dataRoot() });
   if (src.motionError) console.warn(`== 时间轴：${src.motionError}`);
   const code = commitStatus();
   const stale = o.manifestCode === undefined ? false : !code || !o.manifestCode || code.commit !== o.manifestCode.commit || code.dirty || o.manifestCode.dirty;
-  const body = computeTimeline(src, o.keys, o.fps);
+  const whole = computeTimeline(src, o.keys, o.fps);
+  const body = o.remap ? o.remap(whole) : whole;
   // 波形：台词的 asset 是台词 id，按声音表里它的配音资产找字节
   const voiceOf = new Map(src.segments.flatMap((s) => Object.entries(s.soundTable?.lines ?? {}).map(([id, t]) => [id, t.voice] as const)));
   const { waveforms, missing } = timelineWaveforms(body.audio, (a) => src.lock?.[a.kind === '台词' ? (voiceOf.get(a.asset) ?? '') : a.asset], dataRoot());
@@ -97,6 +99,7 @@ export const backfillTimeline = async (target: string): Promise<{ file: string; 
     notes.push(`出自 ${found}`);
   }
   if (manifest.trial !== undefined || manifest.frames) throw new Error(`${manifestDir} 是试看片，不补时间轴`);
+  if (manifest.cut !== undefined) throw new Error(`${manifestDir} 是剪辑表出的片，时间轴出片时已经写了；要按现在的代码重算就照 manifest 里的剪辑表重新出片（anim film --cut）`);
   const video = isDir ? manifest.file.film : path.basename(abs);
   if (!fs.existsSync(path.join(dir, video))) throw new Error(`${dir} 里没有 ${video}`);
   const workRoot = listWorks().get(manifest.work);

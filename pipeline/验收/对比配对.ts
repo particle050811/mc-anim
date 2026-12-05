@@ -94,7 +94,7 @@ const probeFps = (file: string) => {
   return n && d ? n / d : 60;
 };
 
-type FilmManifest = { file?: { film?: string }; trial?: Record<string, string>; frames?: [number, number]; segment?: { key: string; frameCount: number; filmStartFrame: number }[] };
+type FilmManifest = { file?: { film?: string }; trial?: Record<string, string>; frames?: [number, number]; segment?: { key: string; frameCount: number; filmStartFrame: number; inFrame?: number; freeze?: boolean }[] };
 
 /** 视频旁边 anim film 写的 manifest.json（要写的就是这个文件）；没有、对不上返回 null */
 export const readFilmManifest = (video: string): FilmManifest | null => {
@@ -106,11 +106,12 @@ export const readFilmManifest = (video: string): FilmManifest | null => {
   }
 };
 
-/** 成片第 filmFrame 帧是哪段第几帧（试看片 --frames 出的一截，段内帧号从 frames[0] 起） */
+/** 成片第 filmFrame 帧是哪段第几帧（试看片 --frames 出的一截，段内帧号从 frames[0] 起；剪辑表出的片一截一项，inFrame 是段内起帧，定格每帧都是 inFrame） */
 export const segFrameFromManifest = (m: FilmManifest, filmFrame: number): SegFrame | null => {
   const s = m.segment?.find((x) => filmFrame >= x.filmStartFrame && filmFrame < x.filmStartFrame + x.frameCount);
   if (!s) return null;
-  return { segKey: s.key, frame: filmFrame - s.filmStartFrame + (m.frames && m.segment!.length === 1 ? m.frames[0] : 0) };
+  if (s.freeze) return { segKey: s.key, frame: s.inFrame ?? 0 };
+  return { segKey: s.key, frame: filmFrame - s.filmStartFrame + (s.inFrame ?? 0) + (m.frames && m.segment!.length === 1 ? m.frames[0] : 0) };
 };
 
 /** 视频要比的帧：--frames 给范围或列表，--every 给间隔；都没给是每秒一帧（含首尾） */
