@@ -484,6 +484,12 @@ const soundTable: SoundTable = {
       "loudness": -21.9,
       "sha": "1154ea9daaff"
     },
+    "音效/entity.creeper.hurt.3": {
+      "duration": 0.461179,
+      "peakDb": -8.2,
+      "loudness": -28.3,
+      "sha": "ffcc84fa087b"
+    },
     "音效/entity.firework_rocket.large_blast": {
       "duration": 2,
       "peakDb": 0.5,

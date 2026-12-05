@@ -9,6 +9,7 @@
 //   起跳那一脚感测体又亮一下（冷却过了），尖啸体还在叫的 90 刻里、10 秒的警告冷却里，不叫。
 // - 李樱这时站在兵营东墙沿上（6-古城无声 末尾跨上去的），从梁上看过去 370 米没有挡（起-核对 量过视线）。
 import type { V3 } from '@engine/core/坐标.ts';
+import { liuStaffHead } from './杖头.ts';
 import { softMax, softMin } from '@engine/core/机位.ts';
 import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
@@ -208,7 +209,8 @@ export const liuAt = (t: number): LiuState => {
 };
 
 // ---------- 炮：杖尖往脚下直打（库/特效/追踪弹道.ts 的 flyHoming，按到新 blastAt 的斜距反推初速确保正好在 blastT 撞地起爆） ----------
-const brakeFrom: V3 = [liuLand[0], liuLand[1], liuZ(mortarT) + 0.6];
+// 从杖头出（戏/杖头.ts；用户 12-05：法术该从杖头发，原来按落点往上 0.6 估）
+const brakeFrom: V3 = liuStaffHead(liuAt(mortarT));
 const brakeAim = add3(blastAt, [0, 0, 0.05]);
 const brakeShell = flyHoming({ from: brakeFrom, dir: norm3(sub3(brakeAim, brakeFrom)), launchSec: mortarT, target: () => brakeAim, speed: dist3(brakeFrom, brakeAim) / Math.max(0.05, blastT - mortarT), armSec: 0, proximity: 0.1, groundZ: blastAt[2], maxSec: 1, seed: 25 });
 
