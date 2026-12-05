@@ -149,6 +149,12 @@ describe('配对', () => {
     const film = { segment: [{ key: 'a', frameCount: 100, filmStartFrame: 0 }, { key: 'b', frameCount: 50, filmStartFrame: 100 }] };
     expect(segFrameFromManifest(film, 120)).toEqual({ segKey: 'b', frame: 20 });
     expect(segFrameFromManifest(film, 150)).toBeNull();
+    // 剪辑表出的片：一截一项，inFrame 是段内起帧；定格每帧都是停住的那帧
+    const cut = { segment: [{ key: 'b', frameCount: 45, filmStartFrame: 0, inFrame: 99 }, { key: 'a', frameCount: 30, filmStartFrame: 47, inFrame: 0 }, { key: 'a', frameCount: 36, filmStartFrame: 77, inFrame: 29, freeze: true }] };
+    expect(segFrameFromManifest(cut, 10)).toEqual({ segKey: 'b', frame: 109 });
+    expect(segFrameFromManifest(cut, 46)).toBeNull();
+    expect(segFrameFromManifest(cut, 50)).toEqual({ segKey: 'a', frame: 3 });
+    expect(segFrameFromManifest(cut, 100)).toEqual({ segKey: 'a', frame: 29 });
   });
 
   it('视频抽哪几帧：默认每秒一帧含末帧，--frames 截到视频里，和 --every 一起时从起点隔 n 帧', () => {
