@@ -134,8 +134,8 @@ const grid = cityGrid();
 const breakSec = new Float64Array(grid.cells.length).fill(Infinity);
 for (const [index, sec] of storyBreakPlan.breakSecOf) breakSec[index] = sec;
 const cellKey = (x: number, y: number, z: number) => ((x + 4096) * 8192 + (y + 4096)) * 8192 + (z + 4096);
-/** 挡人的、挡视线的（栅栏这些看得穿的当空）两份 */
-const worldAt = (story: number): { world: CellShapes; sight: CellShapes } => {
+/** 挡人的、挡视线的（栅栏这些看得穿的当空）两份；姿势体检.ts 拿挡人的那份找地面 */
+export const worldAt = (story: number): { world: CellShapes; sight: CellShapes } => {
   const { placed: down, growing } = woolAt(story);
   const wool = new Set([...down, ...growing.map((g) => g.w)].map(([x, y, z]) => cellKey(x, y, z)));
   const o = { removed: (i: number) => breakSec[i]! <= story, ...(wool.size ? { placed: (x: number, y: number, z: number) => (wool.has(cellKey(x, y, z)) ? FULL_CELL : undefined) } : {}) };
@@ -177,9 +177,9 @@ const velocityOf = (at: (x: number) => readonly number[] | null, a: number): V3 
 };
 
 /** 同 画面.tsx 的 shotAt：这一段、动作秒 a 用哪一镜 */
-const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1]!;
+export const shotAt = (beat: Beat, a: number) => beat.shots.find((s) => a >= s.t0 && a < s.t1) ?? beat.shots[beat.shots.length - 1]!;
 // 同一段里重名的镜头加序号，免得报告里并成一条
-const shotLabels = (beat: Beat) => beat.shots.map((s, i) => (beat.shots.findIndex((x) => x.name === s.name) === i ? s.name : `${s.name}#${i + 1}`));
+export const shotLabels = (beat: Beat) => beat.shots.map((s, i) => (beat.shots.findIndex((x) => x.name === s.name) === i ? s.name : `${s.name}#${i + 1}`));
 
 // ---------- 刀：同 画面.tsx 的 resolveLiYing（收刀那段手臂按约束重解、刀进鞘时跟着鞘走）、bladeAtFor（握持点 → 出鞘的刀身） ----------
 /** 刀身中心线上取的几点（拔刀剑出鞘坐标的 z，像素）：护手 → 刀尖，刀身往刀背弯，分四段 */

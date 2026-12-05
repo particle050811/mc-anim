@@ -39,6 +39,7 @@ import { planDiff, type SegFrame } from './对比配对.ts';
 import { runDiff } from './对比报告.ts';
 import { runMotionAudit } from './动作体检命令.ts';
 import { collideUsage, runCollisionAudit } from './碰撞体检命令.ts';
+import { poseUsage, runPoseAudit } from './姿势体检命令.ts';
 
 const level = '视频' as const;
 
@@ -87,10 +88,11 @@ const perFrameNote = '只用来查同一份代码走不同路径（单帧、跳�
 
 const verifyCmd: Command = {
   usage: 'verify [<选择器…>] [--render] [--to-preview <主题>]；verify accept <段…> --reason <…> [--render]；verify backfill [<选择器…>]；verify frames <选择器…> [--frames <a-b|帧,帧>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
-  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。${collideUsage}：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件）逐帧查人怪穿模、站着时悬空陷地、撞了没碎、刀穿身、镜头入墙贴墙、主体被挡、前景挡屏，按刀的每一下查砍中够不着、碎早了、火花离刀，主体太小、出画当提示，出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-碰撞体检/，--splice 给成片的 拼接表.tsv 多一列全片帧）；只读代码、不渲染，有不止一两帧的问题退出码 1。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
+  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。${collideUsage}：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件）逐帧查人怪穿模、站着时悬空陷地、撞了没碎、刀穿身、镜头入墙贴墙、主体被挡、前景挡屏，按刀的每一下查砍中够不着、碎早了、火花离刀，主体太小、出画当提示，出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-碰撞体检/，--splice 给成片的 拼接表.tsv 多一列全片帧）；只读代码、不渲染，有不止一两帧的问题退出码 1。${poseUsage}：按作品里的姿势体检表（作品根下名叫 姿势体检.ts 的文件）逐帧逐人查方块人的姿势：关节超出真人活动度（AAOS）、肘膝反关节、空中坐姿半空跪这些看着怪的组合、四肢穿身、关节突跳一闪而过、脚滑、重心出脚，按看得见的分排（观众看得见的在前），出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-姿势体检/）；--stills n 把看得见的最差 n 帧渲出来附进报告（过渲染闸，不给就不渲染），有看得见的问题退出码 1。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
   跑: async (args, runRecord) => {
     if (args[0] === 'motion') return runMotionAudit(args.slice(1));
     if (args[0] === 'collide') return runCollisionAudit(args.slice(1));
+    if (args[0] === 'pose') return runPoseAudit(args.slice(1), runRecord);
     if (args[0] === 'accept') return acceptCmd.跑(args.slice(1), runRecord);
     if (args[0] === 'backfill') return backfillRef.跑(args.slice(1), runRecord);
     if (args[0] === 'frames') return perFrameCmd.跑(args.slice(1), runRecord);

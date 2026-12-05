@@ -321,7 +321,8 @@ const liMove = moveTrack([
 export const liPosAt = liMove.at;
 
 // 右手扣刀柄 + 左手腰侧前自然攥紧传送石（第 5 / 9 条：正面低姿戒备，彻底废除旧版背手藏掖！）
-export const HILT_GRIP: Pose = { pitch: -11, headPitch: 12, armR: 28, armRRoll: 54, armRYaw: 8, elbowR: 68, twist: 14, legR: 22, kneeR: 32, legL: -16, kneeL: 24 };
+// 右手只往里收 20°：收 54° 上臂插进身子 2.8 像素（姿势体检），同 姿势库 poses.iaiReady 的说明
+export const HILT_GRIP: Pose = { pitch: -11, headPitch: 12, armR: 28, armRRoll: 20, armRYaw: 8, elbowR: 68, twist: 14, legR: 22, kneeR: 32, legL: -16, kneeL: 24 };
 // 传送石握在胸前（原 elbowL 78 把晶石举到嘴边，看片丁 12-05 必改 7）
 export const HAND_FRONT_WARP: Pose = { armL: 28, armLRoll: 22, elbowL: 58, armLYaw: 8 };
 
@@ -361,7 +362,7 @@ const liYawAt = (a: number) => {
 const iaiDraw: Pose = { pitch: -30, headPitch: 22, twist: -46, legR: 64, kneeR: 88, legL: -36, kneeL: 40, legRRoll: -8, legLRoll: -12, armR: 86, armRYaw: -64, armRRoll: 10, elbowR: 30, armL: 30, armLRoll: 30, elbowL: 60, headYaw: 30 };
 // 高位横架：右手举到额前、刀身朝左前横在头和巨拳之间（原来平端在胸口，拳越过刀砸进头里，看片丁 12-05 必改 1）
 const iaiHit: Pose = { pitch: -24, headPitch: 18, twist: 30, legR: 70, kneeR: 96, legL: -40, kneeL: 46, armR: 130, armRYaw: -10, armRRoll: 0, elbowR: 35, armL: -10, armLRoll: -30, elbowL: 30, headYaw: -18 };
-const slideLow: Pose = { pitch: -30, headPitch: 26, squash: 0.94, legR: 44, kneeR: 110, legL: -10, kneeL: 70, legRRoll: -24, legLRoll: -24, armR: 70, armRYaw: 10, armRRoll: 16, elbowR: 30, armL: 52, armLRoll: 40, elbowL: 70, twist: 10 };
+const slideLow: Pose = { pitch: -30, headPitch: 26, squash: 0.94, legR: 44, kneeR: 110, legL: -10, kneeL: 70, legRRoll: -24, legLRoll: -24, armR: 70, armRYaw: 10, armRRoll: 16, elbowR: 30, armL: 52, armLRoll: 14, elbowL: 70, twist: 10 };
 
 const liTrack = poseTrack([
   // 0.00–1.42：高墙断梁半蹲收势冷眼瞥东
@@ -370,7 +371,7 @@ const liTrack = poseTrack([
   // 1.42–1.64：耳畔尖啸，猛转头仰望东北上空绿焰并压低蹬砖
   { t: LOOK_SHOT + 0.1, pose: { ...poses.tense, pitch: -4, headPitch: 36, headYaw: -20, armR: 26, elbowR: 44, armL: 24, elbowL: 48 }, ease: 'out' },
   { t: T.liJump - 0.03, pose: { ...poses.iaiReady, pitch: -30, headPitch: 26, kneeR: 104, kneeL: 92, legR: 68, legL: 36, armR: -28, armL: -36 }, ease: 'in' },
-  { t: T.liJump + 0.06, pose: { ...poses.airSpread, pitch: -20, armR: 146, armL: 146, legR: 12, legL: -28, kneeR: 12, kneeL: 22 }, ease: 'snap' },
+  { t: T.liJump + 0.06, pose: { ...poses.airSpread, pitch: -20, armR: 146, armRRoll: 30, armL: 146, armLRoll: 30, legR: 12, legL: -28, kneeR: 12, kneeL: 22 }, ease: 'snap' },
   { t: T.liJump + 0.28, pose: { ...poses.tuck }, ease: 'inOut' },
   { t: T.liLand - 0.14, pose: { ...poses.airSpread, pitch: -14, legR: 50, kneeR: 50, legL: 20, kneeL: 60 }, ease: 'inOut' },
   { t: T.liLand, pose: { ...poses.heroLand }, ease: 'in' },
@@ -452,7 +453,7 @@ const runnerPose = (track: ParkourTrack, a: number, vRef: number, height: number
   if (air >= 0) {
     const j = poseTrack([
       { t: 0, pose: { ...poses.dash, pitch: -20 } },
-      { t: 0.35, pose: { ...poses.tuck, pitch: -10 }, ease: 'out' },
+      { t: 0.35, pose: { ...poses.leap, pitch: -10 }, ease: 'out' },
       { t: 0.8, pose: { ...poses.airSpread, pitch: -16, legR: 46, kneeR: 50 }, ease: 'inOut' },
       { t: 1, pose: { ...poses.dash, pitch: -26 }, ease: 'inOut' },
     ])(air);

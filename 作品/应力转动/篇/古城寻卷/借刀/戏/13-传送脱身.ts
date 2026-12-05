@@ -139,7 +139,7 @@ const eastRunner = (track: ParkourTrack, a: number, vRef: number, height: number
   if (air >= 0) {
     const j = poseTrack([
       { t: 0, pose: { ...poses.dash, pitch: -20 } },
-      { t: 0.4, pose: { ...poses.tuck, pitch: -10 }, ease: 'out' },
+      { t: 0.4, pose: { ...poses.leap, pitch: -10 }, ease: 'out' },
       { t: 0.85, pose: { ...poses.airSpread, pitch: -14, legR: 42, kneeR: 46 }, ease: 'inOut' },
       { t: 1, pose: { ...poses.dash, pitch: -24 }, ease: 'inOut' },
     ])(air);

@@ -454,7 +454,7 @@ export const liYingAt = (a: number): LiYingState => {
     const k = win(a, seg.t0, seg.t1);
     const yaw = yawFromTo(seg.at(seg.t0), seg.at(seg.t1));
     return {
-      pose: clearFloor({ ...placePose(mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k)), p, yaw), ground: 0, pitch: -18 }, '李樱', LI_MID[2]),
+      pose: clearFloor({ ...placePose(mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k)), p, yaw), ground: 0, pitch: -18 }, '李樱', LI_MID[2]),
       blade: sheathed,
       afterimage: 'highSpeed',
       hidden: seg === jump2 && k > 0.65,

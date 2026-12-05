@@ -284,20 +284,27 @@ const liKeys: PoseKey[] = [
   { t: 2.95, pose: { ...liPoses.iaiLoose, pitch: -12, headPitch: 26 }, ease: 'out' },
   { t: 3.27, pose: liPoses.crouch, ease: 'in' },
   { t: 3.36, pose: { ...liPoses.spread, pitch: 4, legR: -10, legL: -16 }, ease: 'snap' },
-  // 拔刀旋身：先拧回去扣住刀柄，出手那两帧右臂甩平、刀平着往外，整个人转一圈（转身在朝向里加）；转的时候胸不再拧，刀尖扫的是一个圈
-  { t: SPIN0, pose: { pitch: -6, headPitch: 6, twist: -46, armR: 26, armRRoll: 44, elbowR: 70, armRYaw: 0, armL: 50, armLRoll: -60, elbowL: 30, legR: 70, kneeR: 100, legL: 40, kneeL: 90, ground: 0 }, ease: 'snap' },
+  // 拔刀旋身：先拧回去扣住刀柄，出手那两帧右臂甩平、刀平着往外，整个人转一圈（转身在朝向里加）；转的时候胸不再拧，刀尖扫的是一个圈。
+  //   转的时候右膝收着、左腿往下伸。照真人腾空旋踢：CMU 90_05（540 旋踢，离地 0.5 秒）收的那条腿髋屈 70～97°、膝只弯 58～72°，另一条腿髋 −14～52°、膝 16～46°。
+  //   两腿一起抬平、膝折过 90°、上身直着，像坐在看不见的椅子上（用户 12-05 说像伪人）；转的途中两腿别对换：线性插值会经过两腿一样高的坐姿
+  { t: SPIN0, pose: { pitch: -6, headPitch: 6, twist: -46, armR: 26, armRRoll: 44, elbowR: 70, armRYaw: 0, armL: 50, armLRoll: -60, elbowL: 30, legR: 84, kneeR: 70, legL: 10, kneeL: 30, ground: 0 }, ease: 'snap' },
   { t: SPIN_REL - 0.03, pose: { armR: 30, armRRoll: 46, elbowR: 74 }, ease: 'out' },
   { t: SPIN_REL, pose: { twist: -40, armR: 92, armRRoll: -80, elbowR: 4 }, ease: 'snap' },
-  { t: SPIN1, pose: { twist: -40, legR: 50, kneeR: 80, legL: 60, kneeL: 100 }, ease: 'linear' },
+  { t: SPIN1, pose: { twist: -40, legR: 74, kneeR: 64, legL: 18, kneeL: 38 }, ease: 'linear' },
   { t: SPIN1 + 0.05, pose: { twist: 30 }, ease: 'out' },
-  { t: STAMP - 0.05, pose: { ...liPoses.tuck, armR: 60, armRRoll: -30 }, ease: 'inOut' },
+  // 踩之前右膝提起来蓄（左腿垂着），踩那一下右腿蹬直、左腿收：两腿剪着换，不是两腿一起团起来。前倾照原来的 tuck（0）：牵着旋斩那几刀的刀位
+  { t: STAMP - 0.05, pose: { ...liPoses.tuck, pitch: 0, legR: 104, kneeR: 120, legL: 50, kneeL: 80, armR: 60, armRRoll: -30, elbowR: 110 }, ease: 'inOut' },
   { t: STAMP, pose: liPoses.stamp, ease: 'snap' },
   { t: STAMP + 0.05, pose: { ...liPoses.spread, legL: -20 }, ease: 'out' },
   ...riseMove.keys,
   // 反手不回头：刀从左肩往后一抡
   { t: BACKHAND - 0.11, pose: { twist: 60, armR: 84, armRRoll: 20, armRYaw: 70, elbowR: 30, headYaw: 0, headPitch: -6, pitch: -6 }, ease: 'out' },
+  // 封面那一帧（第 278 帧）的腿和左臂：收远腿（持刀侧右腿）、垂近腿，左臂往左后下拖（方法调研方案 A′，人体姿势调研-20261205.md：封面机位里两条大腿投影 5.4、5.8 像素，
+  //   满长 6，不再缩成短桩）。只给腿和左臂，前倾、扭身、持刀臂照原来（刀位、斩击弧不动）
+  { t: BACKHAND - 0.033, pose: { legR: 70, kneeR: 95, legRRoll: -4, legRYaw: 22, legL: 12, kneeL: 26, legLRoll: -6, armL: -40, armLRoll: -25, elbowL: 10 }, ease: 'out' },
   { t: BACKHAND, pose: { twist: -64, armR: 92, armRRoll: -40, armRYaw: -110, elbowR: 4, headYaw: 30 }, ease: 'linear' },
-  { t: BACKHAND + 0.18, pose: { ...liPoses.tuck, armR: 40, armRYaw: -40 }, ease: 'out' },
+  // 抡完右膝收、左腿往下探着找地（腿的角度同上面旋身，照 CMU 90_05）。前倾、抬头照原来的 tuck（0、−6）：这一键的前倾牵着反手那一刀的刀位
+  { t: BACKHAND + 0.18, pose: { ...liPoses.tuck, pitch: 0, headPitch: -6, legR: 88, kneeR: 72, legRYaw: 0, legL: 24, kneeL: 40, armR: 40, armRYaw: -40 }, ease: 'out' },
   { t: LAND1 - 0.06, pose: { ...liPoses.spread, pitch: -14, legR: 30, legL: 10 }, ease: 'inOut' },
   { t: LAND1, pose: { ...liPoses.land, armRYaw: 0 }, ease: 'in' },
   { t: SPRINT0, pose: { ...liPoses.crouch, pitch: -40 }, ease: 'out' },
@@ -336,24 +343,29 @@ const liJoints = (a: number) => {
     return withGlance(a, mixJoints(a < (XUANZI.t0 + XUANZI.t1) / 2 ? XUANZI_WINDUP : full(liPoses.land), XUANZI_POSE, lay));
   }
   // 疾跑、扑墙根：每一跳的姿势（左右腿换着在前），回头瞟叠在头上
-  if (b.i >= 0) return withGlance(a, boundJoints(b.u, runSide(b.i), -30));
+  if (b.i >= 0) return withGlance(a, boundJoints(b.u, runSide(b.i), -24));
   // 两跳之间落脚那两三帧：上一跳收尾接下一跳起手、中间往下一压；旋子前压成起跳架势，旋子落地接扑墙根那一跳
   const next = runBounds.findIndex((r) => r.t0 > a);
   if (a > SPRINT0 && a < runEnd && next > 0) {
     const prev = runBounds[next - 1];
     const k = win(a, prev.t1, runBounds[next].t0);
-    const from = prev === runBounds[XZ] ? full(liPoses.land) : boundJoints(1, runSide(next - 1), -30);
-    const to = next === XZ ? XUANZI_WINDUP : boundJoints(0, runSide(next), -30);
+    const from = prev === runBounds[XZ] ? full(liPoses.land) : boundJoints(1, runSide(next - 1), -24);
+    const to = next === XZ ? XUANZI_WINDUP : boundJoints(0, runSide(next), -24);
     const land = next === XZ ? 0 : 0.5 * bump(k, 0, 1);
     return withGlance(a, mixJoints(mixJoints(from, to, smoothstep01(k)), full({ ...liPoses.crouch, pitch: -40 }), land));
   }
+  // 墙跑：一步 0.095 秒，两腿、两臂照余弦连续换（按步硬切的话膝一帧折 70°）
+  const wallRunJoints = (t: number) => {
+    const c = Math.cos((Math.PI * (t - runEnd)) / 0.095);
+    return full({ ...liPoses.wallStep, legR: 43 - 53 * c, legL: 43 + 53 * c, kneeR: 75 - 35 * c, kneeL: 75 + 35 * c, armR: 40 * c, armL: -40 * c });
+  };
   if (a >= runEnd && a < LAUNCH) {
-    const step = Math.floor((a - runEnd) / 0.095);
-    const k = ((a - runEnd) % 0.095) / 0.095;
-    const s = step % 2 ? 1 : -1;
-    return full({ ...liPoses.wallStep, legR: s > 0 ? 96 - 80 * k : -10 + 60 * k, legL: s > 0 ? -10 + 60 * k : 96 - 80 * k, kneeR: s > 0 ? 110 : 40, kneeL: s > 0 ? 40 : 110, armR: -40 * s, armL: 40 * s });
+    // 扑墙根那一跳 0.06 秒接进墙跑的步子
+    const k = smoothstep01(win(a, runEnd, runEnd + 0.06));
+    return k < 1 ? mixJoints(withGlance(runEnd, boundJoints(1, runSide(runBounds.length - 1), -24)), wallRunJoints(a), k) : wallRunJoints(a);
   }
-  if (a >= LAUNCH && a < 7.15) return mixJoints(full(liPoses.flipTuck), j, smoothstep01(win(a, 7.03, 7.15)));
+  // 离墙那 0.06 秒从墙跑的步子收成团（不一帧换过去）
+  if (a >= LAUNCH && a < 7.15) return mixJoints(mixJoints(wallRunJoints(LAUNCH), full(liPoses.flipTuck), smoothstep01(win(a, LAUNCH, LAUNCH + 0.06))), j, smoothstep01(win(a, 7.03, 7.15)));
   return j;
 };
 /** 段尾拿刀的样子（6-迫击炮 开头接着拿，切走以后收刀） */
