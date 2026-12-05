@@ -23,7 +23,7 @@ import {
   buildMechDistricts,
   USE_MECH_DISTRICTS,
 } from './布局/街区.ts';
-import { mergeMechParts, type MechScenePart } from './机械动力/类型.ts';
+import { mergeMechParts, type MechCuboid, type MechScenePart } from './机械动力/类型.ts';
 
 export { BORDER_TOWN, innerBounds, TOWN_ELEVATIONS, TOWN_REDLINES, TOWN_ZONE_CONTRACT } from './布局/共用.ts';
 export { HIDE_LEGACY_FALL_POOL };
@@ -83,6 +83,68 @@ export const buildTown = () => {
   return { v: grid, g: houseGrid };
 };
 
-/** 第五轮机械动力全城三层总装（零冲突汇合 B1 城墙 + B2 地标动力 + B3 工坊街区） */
-export const buildMechTown = (): MechScenePart =>
-  mergeMechParts([buildMechWalls(), buildMechLandmarks(), buildMechDistricts()]);
+// 从 a 里挖掉和 b 相交的那块：剩下的最多 6 块（先切 x 两头，再切 y 两头，最后 z 两头）
+const subtractBox = (a: MechCuboid, b: MechCuboid): MechCuboid[] => {
+  const [ax, ay, az, aw, ad, ah, m] = a;
+  const ax1 = ax + aw, ay1 = ay + ad, az1 = az + ah;
+  const bx1 = b[0] + b[3], by1 = b[1] + b[4], bz1 = b[2] + b[5];
+  const ix0 = Math.max(ax, b[0]), ix1 = Math.min(ax1, bx1);
+  const iy0 = Math.max(ay, b[1]), iy1 = Math.min(ay1, by1);
+  const iz0 = Math.max(az, b[2]), iz1 = Math.min(az1, bz1);
+  const eps = 1e-6;
+  if (ix1 - ix0 <= eps || iy1 - iy0 <= eps || iz1 - iz0 <= eps) return [a];
+  const out: MechCuboid[] = [];
+  const push = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+    if (x1 - x0 > eps && y1 - y0 > eps && z1 - z0 > eps) out.push([x0, y0, z0, x1 - x0, y1 - y0, z1 - z0, m]);
+  };
+  push(ax, ay, az, ix0, ay1, az1);
+  push(ix1, ay, az, ax1, ay1, az1);
+  push(ix0, ay, az, ix1, iy0, az1);
+  push(ix0, iy1, az, ix1, ay1, az1);
+  push(ix0, iy0, az, ix1, iy1, iz0);
+  push(ix0, iy0, iz1, ix1, iy1, az1);
+  return out;
+};
+
+/**
+ * 体积相交的长方体从小的那块里挖掉相交部分。几层（城墙段和塔基、街区楼的地坪和楼身）各画各的，叠在一起的地方侧面共面、抢深度，
+ * 远处一排砖一帧一帧换贴图（7-回城报告 段内 29～67、442/443，用户 12-05 报「画面左上角有闪烁」）。并集不变，只去掉看不见的重叠。
+ */
+const carveOverlaps = (cuboids: readonly MechCuboid[]): MechCuboid[] => {
+  const vol = (c: MechCuboid) => c[3] * c[4] * c[5];
+  const sorted = [...cuboids].sort((p, q) => vol(q) - vol(p));
+  const CELL = 8;
+  const placed: MechCuboid[] = [];
+  const hash = new Map<string, number[]>();
+  const keys = (c: MechCuboid): string[] => {
+    const out: string[] = [];
+    for (let gx = Math.floor(c[0] / CELL); gx <= Math.floor((c[0] + c[3] - 1e-6) / CELL); gx++)
+      for (let gy = Math.floor(c[1] / CELL); gy <= Math.floor((c[1] + c[4] - 1e-6) / CELL); gy++)
+        for (let gz = Math.floor(c[2] / CELL); gz <= Math.floor((c[2] + c[5] - 1e-6) / CELL); gz++) out.push(`${gx},${gy},${gz}`);
+    return out;
+  };
+  for (const c of sorted) {
+    const near = new Set<number>();
+    for (const k of keys(c)) for (const i of hash.get(k) ?? []) near.add(i);
+    let pieces: MechCuboid[] = [c];
+    for (const i of near) {
+      pieces = pieces.flatMap((p) => subtractBox(p, placed[i]!));
+      if (pieces.length === 0) break;
+    }
+    for (const p of pieces) {
+      const idx = placed.push(p) - 1;
+      for (const k of keys(p)) {
+        let list = hash.get(k);
+        if (!list) hash.set(k, (list = []));
+        list.push(idx);
+      }
+    }
+  }
+  return placed;
+};
+
+/** 第五轮机械动力全城三层总装（汇合 B1 城墙 + B2 地标动力 + B3 工坊街区；叠在一起的长方体挖掉重叠，见 carveOverlaps） */
+export const buildMechTown = (): MechScenePart => {
+  const merged = mergeMechParts([buildMechWalls(), buildMechLandmarks(), buildMechDistricts()]);
+  return { ...merged, cuboids: carveOverlaps(merged.cuboids) };
+};
