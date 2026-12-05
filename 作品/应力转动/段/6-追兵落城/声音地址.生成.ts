@@ -29,24 +29,22 @@ import sound23 from "asset:音效/block.sculk_sensor.clicking.6";
 import sound24 from "asset:音效/block.sculk_sensor.clicking_stop.1";
 import sound25 from "asset:音效/block.sculk_sensor.clicking_stop.2";
 import sound26 from "asset:音效/block.sculk_sensor.clicking_stop.3";
-import sound27 from "asset:音效/block.sculk_sensor.clicking_stop.4";
-import sound28 from "asset:音效/block.sculk_sensor.clicking_stop.5";
-import sound29 from "asset:音效/block.sculk_shrieker.shriek.4";
-import sound30 from "asset:音效/block.stone.break.3";
-import sound31 from "asset:音效/block.stone.break.4";
-import sound32 from "asset:音效/block.tuff.break.2";
-import sound33 from "asset:音效/block.tuff.break.4";
-import sound34 from "asset:音效/cataclysm.monstrosityland";
-import sound35 from "asset:音效/cataclysm.remnant_stomp";
-import sound36 from "asset:音效/efn.whoosh_light_2";
-import sound37 from "asset:音效/entity.creeper.hurt.2";
-import sound38 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound39 from "asset:音效/entity.generic.big_fall";
-import sound40 from "asset:音效/entity.generic.explode.1";
-import sound41 from "asset:音效/entity.generic.explode.2";
-import sound42 from "asset:音效/entity.minecart.inside";
-import sound43 from "asset:音效/entity.warden.nearby_close.3";
-import sound44 from "asset:音效/epicfight.sfx.slam_light";
+import sound27 from "asset:音效/block.sculk_sensor.clicking_stop.5";
+import sound28 from "asset:音效/block.sculk_shrieker.shriek.4";
+import sound29 from "asset:音效/block.stone.break.3";
+import sound30 from "asset:音效/block.stone.break.4";
+import sound31 from "asset:音效/block.tuff.break.2";
+import sound32 from "asset:音效/block.tuff.break.4";
+import sound33 from "asset:音效/cataclysm.monstrosityland";
+import sound34 from "asset:音效/cataclysm.remnant_stomp";
+import sound35 from "asset:音效/efn.whoosh_light_2";
+import sound36 from "asset:音效/entity.creeper.hurt.2";
+import sound37 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound38 from "asset:音效/entity.generic.big_fall";
+import sound39 from "asset:音效/entity.generic.explode.1";
+import sound40 from "asset:音效/entity.generic.explode.2";
+import sound41 from "asset:音效/entity.minecart.inside";
+import sound42 from "asset:音效/epicfight.sfx.slam_light";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -77,24 +75,22 @@ const soundUrl: SoundUrl = {
     "音效/block.sculk_sensor.clicking_stop.1": sound24,
     "音效/block.sculk_sensor.clicking_stop.2": sound25,
     "音效/block.sculk_sensor.clicking_stop.3": sound26,
-    "音效/block.sculk_sensor.clicking_stop.4": sound27,
-    "音效/block.sculk_sensor.clicking_stop.5": sound28,
-    "音效/block.sculk_shrieker.shriek.4": sound29,
-    "音效/block.stone.break.3": sound30,
-    "音效/block.stone.break.4": sound31,
-    "音效/block.tuff.break.2": sound32,
-    "音效/block.tuff.break.4": sound33,
-    "音效/cataclysm.monstrosityland": sound34,
-    "音效/cataclysm.remnant_stomp": sound35,
-    "音效/efn.whoosh_light_2": sound36,
-    "音效/entity.creeper.hurt.2": sound37,
-    "音效/entity.firework_rocket.large_blast_far": sound38,
-    "音效/entity.generic.big_fall": sound39,
-    "音效/entity.generic.explode.1": sound40,
-    "音效/entity.generic.explode.2": sound41,
-    "音效/entity.minecart.inside": sound42,
-    "音效/entity.warden.nearby_close.3": sound43,
-    "音效/epicfight.sfx.slam_light": sound44,
+    "音效/block.sculk_sensor.clicking_stop.5": sound27,
+    "音效/block.sculk_shrieker.shriek.4": sound28,
+    "音效/block.stone.break.3": sound29,
+    "音效/block.stone.break.4": sound30,
+    "音效/block.tuff.break.2": sound31,
+    "音效/block.tuff.break.4": sound32,
+    "音效/cataclysm.monstrosityland": sound33,
+    "音效/cataclysm.remnant_stomp": sound34,
+    "音效/efn.whoosh_light_2": sound35,
+    "音效/entity.creeper.hurt.2": sound36,
+    "音效/entity.firework_rocket.large_blast_far": sound37,
+    "音效/entity.generic.big_fall": sound38,
+    "音效/entity.generic.explode.1": sound39,
+    "音效/entity.generic.explode.2": sound40,
+    "音效/entity.minecart.inside": sound41,
+    "音效/epicfight.sfx.slam_light": sound42,
   },
   表: soundTable,
 };

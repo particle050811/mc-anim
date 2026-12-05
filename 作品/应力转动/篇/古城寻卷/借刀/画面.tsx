@@ -525,11 +525,11 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   );
 };
 
-/** 各段 画面.tsx 用：段内秒换成故事秒交给 StoryPicture（14 段的画面都是这一份） */
-export const storySegPicture = (key: SegKey, seg: SegmentDef, soundUrl: SoundUrl, sentences: readonly LineSentence[] = []) => {
+/** 各段 画面.tsx 用：段内秒换成故事秒交给 StoryPicture（14 段的画面都是这一份）。clock：这一段的画面钟（段内画面秒 → 段内故事秒，慢放、快进用，两头要恒等；6-风矢借道 放箭慢放） */
+export const storySegPicture = (key: SegKey, seg: SegmentDef, soundUrl: SoundUrl, sentences: readonly LineSentence[] = [], clock?: (sec: number) => number) => {
   const talk = talkCues(sentences);
   return definePicture(seg, soundUrl, () => {
     const { sec } = useSeg(seg);
-    return <StoryPicture t={storyAt(key, sec)} width={seg.width} height={seg.height} talk={talk} />;
+    return <StoryPicture t={storyAt(key, clock ? clock(sec) : sec)} width={seg.width} height={seg.height} talk={talk} />;
   });
 };

@@ -82,11 +82,12 @@ export const times = {
   hpLookUp: 2.87,
   hpCrouch: 3.0,
   hpJump: HP_JUMP,
-  povIn: END - 1.7,
-  povOut: END - 1.3,
-  nock: END - 1.2,
-  fanIn: END - 0.85,
-  fullDraw: END - 0.3,
+  // 用户 12-05 看发布版（769 附近）：没特效的跃上门框、望、拉弓太长。落梁后 0.05 秒就切「望」（0.3 秒），拉弓 0.6 秒（搭箭正落在切镜那一帧，卸力姿势换拉弓姿势藏在切点里）
+  povIn: END - 0.9,
+  povOut: END - 0.6,
+  nock: END - 0.6,
+  fanIn: END - 0.45,
+  fullDraw: END - 0.12,
   liuRun: HP_JUMP + 0.3,
 };
 /** 段内动作秒 → 故事秒（落地那一停 LAND_HOLD 秒之后的动作秒要加回去） */
