@@ -11,7 +11,7 @@ export const segmentPlan = [
   { key: '6-追兵落城', scene: scenes.first, sec: 6.5 },
   { key: '6-风矢借道', scene: scenes.first, sec: 8 },
   { key: '6-破墙追击', scene: scenes.first, sec: 5.65 }, // 原来 7 秒：黄叛跃高台、跃豁口、撞拱门提速（用户 12-05 定）
-  { key: '6-拆恼鬼', scene: scenes.first, sec: 9 },
+  { key: '6-拆恼鬼', scene: scenes.first, sec: 8.7 }, // 用户 12-05：咬上去那一秒纯跑步乏味，快放压掉 0.3 秒
   { key: '6-迫击炮', scene: scenes.first, sec: 9 },
   // 6-第四声、7-监守者钻出 用户 12-05 第 3 条压短：叫完到破土原来 5 秒多，现在 2 秒
   { key: '6-第四声', scene: scenes.first, sec: 4 },

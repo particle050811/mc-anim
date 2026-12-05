@@ -136,8 +136,9 @@ export type HitEvent = {
     shock?: number;
   };
 };
-/** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
-export type HitStop = { t: number; hold: number };
+/** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走。
+ *  rate 是这 hold 秒里动作走多快：不给 = 0 定住；大于 1 = 快放（6-拆恼鬼「咬上去」，用户 12-05 嫌那一秒纯跑步乏味） */
+export type HitStop = { t: number; hold: number; rate?: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
 /** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
@@ -289,8 +290,8 @@ const wallStops = (stops: readonly HitStop[]) => {
   let lost = 0;
   return stops.map((s) => {
     const sec = s.t + lost;
-    lost += s.hold;
-    return { sec, holdSec: s.hold };
+    lost += (1 - (s.rate ?? 0)) * s.hold;
+    return { sec, holdSec: s.hold, rate: s.rate };
   });
 };
 /** 画面秒 → 动作秒：停顿那几帧动作秒不走，之后接上。Beat 里的时刻（人、镜头、事件）都写动作秒，停顿也按动作秒给（打中那一刻） */
