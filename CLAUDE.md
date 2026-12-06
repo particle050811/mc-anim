@@ -36,9 +36,9 @@ anim diff <A旧> <B新> [--to-preview <主题>] [--frames …|--every n] [--offs
 anim impact [--vs <检出|分支|提交>] [--at …] [<段选择器…>] [--json]   改动影响面：两份代码各算全片快照（段长、声音、切镜、动作轨），不渲染列出连锁平移和平移以外真变了的（docs/时间轴.md）
 anim assets add <id> <文件> | measure [--check] | vendor | seed | pack [--upload] | pull   （0005、0006）
 anim extract <配方|组…> | --all [--print-only|--check] [--register] | --licenses | --backfill-mesh | --download | --particle-frames […]
-anim preview new <主题> | preview clean [--apply]   anim cache gc [--apply]
+anim preview new <主题> | preview clean [--apply] | preview frames <视频> <帧…> --to-preview <主题> [--full]   anim cache gc [--apply]
 anim new work <作品> | new seg <段键> [--scene <场键>]   anim cues [--check]   段框架（docs/新段.md）
-anim wt new <名> [--from <分支>]          开 worktree 并备好依赖
+anim wt new <名> [--from <分支>] | wt list | wt done <名> --message <说明> | --merged-into <分支> [--apply]   开 worktree 并备好依赖；盘点；照收尾流程合并、清点、删（默认预演）
 anim voice list|check|gen|review|use|lip|backends   配音链（台词.toml 一句一处）
 anim world <子命令>   世界：烘焙（含远景、叠层）、预生成、取材服务端、编辑、切片等，子命令多、以 anim help world 为准（docs/世界.md）
 anim mcai <动作…>  |  anim gamedata export|verify    取材 mod 的命令行、从游戏导群系色和方块表
@@ -54,7 +54,7 @@ Remotion 官方 skill `remotion-best-practices` 只当 API 参考：它说的 `n
 
 ## 工作纪律
 - 逐文件 `git add <文件>`，不用 `-A` 或 `.`；按逻辑拆提交。不 push，要推送先问用户。
-- 并行任务（包括子 Agent）各开 worktree，一律用 `anim wt new <名>`：不手动 `git worktree add`、不在 worktree 里自己装依赖、不整份克隆 `node_modules`（缓存会跟过去，一个 worktree 涨到 25 GB）、不软链主检出的（用户 11-06 定）。worktree 里不用 `git stash`：stash 列表各 worktree 共用，别人会 pop 走你的改动；要暂存就提交临时提交或拷到 scratchpad（用户 11-17 定）。依赖用 pnpm（用户 11-06 定），只留 `pnpm-lock.yaml`，加减依赖用 `pnpm add`，不用 npm 装。做完当次 `git merge --no-ff` 合进 main，`git cherry main <分支>` 没有 `+` 才删分支和 worktree，删前先清点被忽略的文件。不留没合并的分支。
+- 并行任务（包括子 Agent）各开 worktree，一律用 `anim wt new <名>`：不手动 `git worktree add`、不在 worktree 里自己装依赖、不整份克隆 `node_modules`（缓存会跟过去，一个 worktree 涨到 25 GB）、不软链主检出的（用户 11-06 定）。worktree 里不用 `git stash`：stash 列表各 worktree 共用，别人会 pop 走你的改动；要暂存就提交临时提交或拷到 scratchpad（用户 11-17 定）。依赖用 pnpm（用户 11-06 定），只留 `pnpm-lock.yaml`，加减依赖用 `pnpm add`，不用 npm 装。做完当次用 `anim wt done <名> --message …` 收尾，先预演，没问题再加 `--apply`：跑完整检查、`git merge --no-ff` 合进 main、`git cherry main <分支>` 没有 `+` 才删分支和 worktree，删前清点被忽略的文件。不留没合并的分支。
 - 子 Agent 在 worktree 里只出静帧看效果（看动作可 `anim still` 连出几帧），不渲整段、不做逐帧校验；这些由主 Agent 合并后用 `anim --low-priority …` 排（用户 11-06 定，依据见 `docs/决策/0012-调度.md`）。改渲染管线本身、必须真渲才验得了的活例外，派活时写明。
 - 合并前在 worktree 里跑完整的 `anim check --all-works`（不加 `--fast`），必须过：它会跑和 main 分叉以来改动相关的 vitest，改到 `py/` 等再跑 pytest；合进 main 后再跑就没有改动、测试不会跑（基建梳理 12-05，用户 12-06 让做）。说「改好了」之前在 main 上核对：用户这次定的每一条都要在代码里查到，或者出静帧确认。
 - 预期不改画面的改动（重构、搬代码、提速）用 `anim reuse` 验收，不要求逐字节不变（用户 11-11 定）；认不下的出改前改后并排静帧给用户定。`anim verify frames` 只用来查同一份代码走不同路径出的图是否一致。
