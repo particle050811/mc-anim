@@ -10,6 +10,7 @@ import { segFrameCount } from '../../engine/段/段定义.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
 import { deliveryRoot } from '../环境/作品数据.ts';
 import { config } from '../环境/配置.ts';
+import { sweepDraftsOnce } from '../环境/草稿.ts';
 import { commitStatus, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { lowPriority, runCaptureBytes, runCmd } from '../环境/子进程.ts';
@@ -84,6 +85,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   timer('渲段');
 
   const outputTarget = resolveFilmTarget(opts.name, opts.target);
+  if (outputTarget === 'draft') sweepDraftsOnce();
   const dir = outputTarget === 'draft' ? draftFilmDir(startMs, opts.name) : path.join(deliveryRoot(), `${utcMonthDayTime(startMs)}-${opts.name}`);
   if (fs.existsSync(dir)) throw new Error(`${dir} 已经有了，不覆盖（过一分钟再出或换 --name）`);
   const workDir = path.join(dir, '_工作');

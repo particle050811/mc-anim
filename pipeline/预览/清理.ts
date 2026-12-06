@@ -1,14 +1,13 @@
 // 预览清理：用户 11-02 定预览里冗余的要删，不靠人记着删。anim preview new 每次顺手做一遍，也能单独 anim preview clean [--apply]。
 // 过时的夹（名字里的 UTC 时间早于 保留天数）：文字挪进数据根 archive/预览/<夹>/（说明里有用户的答复，规矩表的出处引它），图、视频、声音删掉；
 // archive/预览/ 里已有的夹同样只留文字。Git 管的文件按完整路径引用的（比如代码注释引的参照图）照留。发 B 站的成片不放预览，放数据根 发布/<作品>/。
-// 草稿（run/草稿/）只顺手删按日期起名、超过 cache gc 草稿天数没动的；配音候选这类不按日期起名的归 anim cache gc 管。
+// 草稿（run/草稿/）按 环境/草稿.ts 清：按日期起名、5 小时没动的删，预览 .md 引用的留；配音候选这类不按日期起名的归 anim cache gc 管。
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dataPath, draftRoot } from '../环境/配置.ts';
 import { mainCheckout } from '../环境/路径.ts';
-import { listDir, planDrafts, type DirEntry } from '../缓存/回收.ts';
-import { defaultDays } from '../缓存/计划.ts';
+import { draftKeepHours, executeDraftSweep, folderTime, planDraftSweep, previewDraftRefs, type DraftSweepPlan } from '../环境/草稿.ts';
 
 /** Agent 定的：用户常回头看前一两天的图，留 3 天 */
 export const previewKeepDays = 3;
@@ -20,17 +19,6 @@ const textSuffixes = new Set(['.md', '.txt', '.toml', '.tsv', '.csv', '.json', '
 const textMaxBytes = 2 * 1024 * 1024;
 
 export const isTextFile = (fileName: string, byteSize: number) => textSuffixes.has(path.extname(fileName).toLowerCase()) && byteSize <= textMaxBytes;
-
-/** 夹名开头的 UTC「月日-时分」换成毫秒；没写年份，取不晚于明天的最近一年。认不出返回 null */
-export const folderTime = (dirName: string, now: number): number | null => {
-  const m = /^(\d{2})(\d{2})-(\d{2})(\d{2})-/.exec(dirName);
-  if (!m) return null;
-  const [month, day, hour, minute] = m.slice(1).map(Number) as [number, number, number, number];
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
-  const year = new Date(now).getUTCFullYear();
-  const t = Date.UTC(year, month - 1, day, hour, minute);
-  return t > now + dayMs ? Date.UTC(year - 1, month - 1, day, hour, minute) : t;
-};
 
 /** git grep 的输出里取「预览/<夹>/<文件>」，返回「<夹>/<文件>」；中文标点、通配符处截断 */
 export const parseReferences = (text: string): Set<string> =>
@@ -81,10 +69,6 @@ export const planPreviewCleanup = (o: { previewRoot: string; archiveRoot: string
   return plan;
 };
 
-/** 草稿里按日期起名、超过天数没动的 */
-export const planDraftCleanup = (draftRoot: string, now: number, days = defaultDays.draftDays): DirEntry[] =>
-  planDrafts(listDir(draftRoot, 2, (entryName) => /^\d{4}-\d{4}-/.test(entryName)), { now, days }).filter((d) => !d.reason.length);
-
 const uniqueName = (p: string) => {
   if (!fs.existsSync(p)) return p;
   const { dir, name, ext } = path.parse(p);
@@ -119,7 +103,8 @@ const removeEmptyDir = (dir: string): boolean => {
 
 export type CleanResult = { archivedFolders: number; deletedFiles: number; deletedBytes: number; deletedDrafts: number; draftBytes: number };
 
-export const executeCleanup = (plan: FolderPlan[], drafts: DirEntry[]): CleanResult => {
+/** drafts：环境/草稿.ts 的计划，cutoff 是它算的时候的「现在 − 保留时长」（删前再核一眼） */
+export const executeCleanup = (plan: FolderPlan[], drafts?: { plan: Pick<DraftSweepPlan, 'remove'>; cutoff: number }): CleanResult => {
   const r: CleanResult = { archivedFolders: 0, deletedFiles: 0, deletedBytes: 0, deletedDrafts: 0, draftBytes: 0 };
   for (const p of plan) {
     for (const f of p.removed) {
@@ -138,18 +123,27 @@ export const executeCleanup = (plan: FolderPlan[], drafts: DirEntry[]): CleanRes
       r.archivedFolders++;
     } else removeEmptyDir(p.目录);
   }
-  for (const d of drafts) {
-    fs.rmSync(d.path, { recursive: true, force: true });
-    r.deletedDrafts++;
-    r.draftBytes += d.size;
+  if (drafts) {
+    const d = executeDraftSweep(drafts.plan, drafts.cutoff);
+    r.deletedDrafts = d.count;
+    r.draftBytes = d.bytes;
   }
   return r;
 };
 
-export const planDefaultCleanup = (now = Date.now(), days = previewKeepDays) => ({
-  plan: planPreviewCleanup({ previewRoot: path.join(mainCheckout(), '预览'), archiveRoot: previewArchiveRoot(), now, days, 引用: referencedPreviewFiles() }),
-  drafts: planDraftCleanup(draftRoot(), now),
-});
+/** anim preview clean：预览过时的夹，和草稿（同 环境/草稿.ts 的规矩：按日期起名、5 小时没动、没被预览引用的） */
+export const planDefaultCleanup = (now = Date.now(), days = previewKeepDays) => {
+  const previewRoot = path.join(mainCheckout(), '预览');
+  const keepMs = draftKeepHours * 3600 * 1000;
+  return {
+    plan: planPreviewCleanup({ previewRoot, archiveRoot: previewArchiveRoot(), now, days, 引用: referencedPreviewFiles() }),
+    drafts: { plan: planDraftSweep({ root: draftRoot(), now, keepMs, references: () => previewDraftRefs(previewRoot) }), cutoff: now - keepMs },
+  };
+};
+
+/** 只清预览（anim preview new 用；草稿由 newPreviewDir、各建草稿夹的入口清，环境/草稿.ts） */
+export const planPreviewOnlyCleanup = (now = Date.now(), days = previewKeepDays) =>
+  planPreviewCleanup({ previewRoot: path.join(mainCheckout(), '预览'), archiveRoot: previewArchiveRoot(), now, days, 引用: referencedPreviewFiles() });
 
 const MB = (n: number) => `${(n / 1024 / 1024).toFixed(0)} MB`;
 export const cleanupSummary = (r: CleanResult) =>

@@ -7,7 +7,8 @@ import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { runForeground } from '../环境/子进程.ts';
 import { newPreviewDir } from './预览.ts';
-import { cleanupSummary, planDefaultCleanup, executeCleanup, previewKeepDays } from './清理.ts';
+import { cleanupSummary, planDefaultCleanup, planPreviewOnlyCleanup, executeCleanup, previewKeepDays } from './清理.ts';
+import { referencedDraftHint, sweepDraftsOnce } from '../环境/草稿.ts';
 import { dataRoot } from '../环境/配置.ts';
 import { loadAllSegments } from '../清单/清单.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
@@ -93,10 +94,19 @@ export const previewCommands: Record<string, Command> = {
   preview: {
     usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${gridUsage}`,
     note:
-      'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。' +
-      'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、超过 cache gc 草稿天数的。默认只打印。' +
+      'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下（只留 5 小时：最新改动超过 5 小时的草稿夹建草稿夹时顺手删，给人看的挪进预览夹）。每次 new 先顺手清理一遍。' +
+      'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、5 小时没动、预览 .md 没引用的。默认只打印。' +
       'grid：把几张图拼成一张，每格写自定标签（名字 + 说明两行）、可加标题；成对给「图 标签」或 --from 清单 toml，详见 anim help preview',
-    help: () => [`用法：anim preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}]`, '', 'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。', 'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、超过 cache gc 草稿天数的。默认只打印', '', gridHelp()].join('\n'),
+    help: () =>
+      [
+        `用法：anim preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}]`,
+        '',
+        'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。',
+        '草稿只留 5 小时（用户 12-06 定）：按日期起名、夹里最新改动超过 5 小时的草稿夹，每次建草稿夹（new、still、film --draft、verify、diff……）时顺手删；主检出 预览/ 里的 .md 按路径引用的不删，提示挪进预览夹。给人看的从草稿挪进预览夹（同盘 mv 不占空间）。',
+        'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿照上面的规矩删。默认只打印',
+        '',
+        gridHelp(),
+      ].join('\n'),
     跑: async (args, runRecord) => {
       if (args[0] === 'grid') return runGrid(args, runRecord);
       const p = parseArgs(args, { toggles: ['--apply'], value: ['--days'] });
@@ -105,21 +115,22 @@ export const previewCommands: Record<string, Command> = {
         if (!Number.isFinite(days) || days < 0) throw new UsageError('--days 要非负的数');
         const { plan, drafts } = planDefaultCleanup(Date.now(), days);
         for (const x of plan) console.log(`${x.archiveTo ? '归档' : '瘦身'}  ${x.name}：留 ${x.留.length} 个文字，删 ${x.removed.length} 个（${(x.removed.reduce((n, f) => n + f.size, 0) / 1024 / 1024).toFixed(0)} MB）`);
-        for (const d of drafts) console.log(`删草稿  ${d.name}（${(d.size / 1024 / 1024).toFixed(0)} MB）`);
-        if (!plan.length && !drafts.length) return console.log('没有要清理的');
+        for (const d of drafts.plan.remove) console.log(`删草稿  ${d.name}（${(d.size / 1024 / 1024).toFixed(0)} MB）`);
+        for (const x of drafts.plan.referenced) console.log(`留草稿  ${referencedDraftHint(x)}`);
+        if (!plan.length && !drafts.plan.remove.length) return console.log('没有要清理的');
         if (!p.toggles.has('--apply')) return console.log('只打印了；加 --apply 才动手');
         console.log(cleanupSummary(executeCleanup(plan, drafts)));
         return;
       }
       if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题>、anim preview clean [--apply] [--days N] 或 anim preview grid …');
-      // 清理出错不挡建预览
+      // 清理出错不挡建预览；草稿每次建夹前清（环境/草稿.ts），这里只清预览，再顺手清一遍草稿
       try {
-        const { plan, drafts } = planDefaultCleanup();
-        const summary = cleanupSummary(executeCleanup(plan, drafts));
+        const summary = cleanupSummary(executeCleanup(planPreviewOnlyCleanup()));
         if (summary) console.error(`预览清理：${summary}`);
       } catch (e) {
         console.error(`!! 预览清理没做成（预览照建）：${(e as Error).message}`);
       }
+      sweepDraftsOnce();
       const dir = newPreviewDir(p.位置[1]!);
       runRecord.artifacts.push(dir);
       console.log(dir);

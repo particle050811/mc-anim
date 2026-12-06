@@ -9,6 +9,7 @@ import type { CollisionFinding, FindingKind, SegmentAudit } from '../../engine/a
 import { parseArgs, UsageError } from '../cli/参数.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { draftRoot } from '../环境/配置.ts';
+import { sweepDraftsOnce } from '../环境/草稿.ts';
 import { codeRoot, commitStatus } from '../环境/路径.ts';
 import { selectSegs } from '../清单/清单.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
@@ -118,6 +119,7 @@ export const runCollisionAudit = async (args: string[]) => {
   const segments = runs.flatMap((r) => r.segments);
   if (keys && !segments.length) throw new UsageError(`选的段（${keys.join('、')}）都不在碰撞体检表里：${runs.map((r) => `${r.name} 管 ${r.segments.length} 段`).join('、')}`);
 
+  if (!parsed.value['--out']) sweepDraftsOnce();
   const outDir = parsed.value['--out'] ? path.resolve(parsed.value['--out']) : path.join(draftRoot(), `${utcMonthDayTime()}-工作-碰撞体检`);
   fs.mkdirSync(outDir, { recursive: true });
   const commit = commitStatus();

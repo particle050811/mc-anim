@@ -161,7 +161,7 @@ export const solveCacheDir = () => dataPath('cache', '求解');
 /** Remotion 的 public 目录：里面只放指向 terrain/、cache/求解/ 等的链接（见 pipeline/渲/public目录.ts） */
 export const publicDir = () => dataPath('run', 'public');
 export const runDir = () => dataPath('run');
-/** Agent 的中间稿：run/草稿/<UTC 月日-时分>-工作-<主题>/（见 pipeline/预览/预览.ts） */
+/** Agent 的中间稿：run/草稿/<UTC 月日-时分>-工作-<主题>/（见 pipeline/预览/预览.ts），只留 5 小时（环境/草稿.ts） */
 export const draftRoot = () => dataPath('run', '草稿');
 export const timingLogPath = () => dataPath('run', 'logs', '耗时.tsv');
 export const runLogDir = () => dataPath('run', '运行记录');
