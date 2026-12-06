@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
@@ -6,7 +7,8 @@ import { UsageError, parseArgs } from '../cli/参数.ts';
 import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { runForeground } from '../环境/子进程.ts';
-import { newPreviewDir } from './预览.ts';
+import { isDraft, newPreviewDir } from './预览.ts';
+import { decodedFrames, extractFrames, gateAboveFrames, parseFrameSpec, probeVideo } from './抽帧.ts';
 import { cleanupSummary, planDefaultCleanup, planPreviewOnlyCleanup, executeCleanup, previewKeepDays } from './清理.ts';
 import { referencedDraftHint, sweepDraftsOnce } from '../环境/草稿.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
@@ -19,6 +21,8 @@ import { runCuesBeforeRender } from '../段框架/自动.ts';
 import { fullTableEnv } from '../渲/地形注入.ts';
 import { studioPlanEnv } from '../渲/加载计划.ts';
 import { gridTilesFromPairs, readGridManifest, writeGrid, type GridSpec } from '../渲/拼图.ts';
+import { passGate } from '../闸/闸.ts';
+import { readFilmManifest, segFrameFromManifest } from '../验收/对比配对.ts';
 
 /** Remotion CLI 的 js 入口：用 node 直接跑，不经 npx（Windows 上 npx 是 .cmd） */
 const remotionEntry = () => {
@@ -27,6 +31,55 @@ const remotionEntry = () => {
 };
 
 const gridUsage = 'preview grid --out <png|jpg> [--title <标题>] [--cols <每行几张>] [--width <每格宽>] <图> <标签> [<图> <标签>…] | preview grid --from <清单.toml> [--out <png>] [--title …] [--cols …] [--width …]';
+
+const framesUsage = 'preview frames <视频> <帧号|起-止[:步长]…> --to-preview <主题> [--full]';
+const framesHelp = () =>
+  [
+    `用法：anim ${framesUsage}`,
+    '',
+    '从成片（或任何 ffmpeg 读得了的视频）按帧号抽图，代替自己写 ffmpeg。帧号是视频里的第几帧（从 0 数），空格或逗号隔开，起-止是闭区间，:步长 隔几帧取一张（300-600:30）。',
+    '主题以「工作-」开头（出到 run/草稿/，Agent 自己看）默认长边缩到 1920（4K 成片出 1920×1080）、JPEG；--full 出原样 PNG（原分辨率、无损），要当证据时用；给用户看的主题（预览/）一律出原样。',
+    '文件名 <视频名>-第NNNN帧.jpg（或 .png）。视频旁边有 anim film 的 manifest.json 就另写 00-帧表.tsv：成片帧、段、段内帧，接着用 anim still <段> <段内帧> --tele … 看细节。',
+    '恒定帧率的视频按帧号算时刻跳着解（和从头解逐字节一样，隔得远的几帧各跳一次），帧率不恒定的从头解。一次要解的超过 600 帧才排放行闸。',
+    '',
+    '  anim preview frames ~/mc-anim-data/交付/应力转动/1205-1035-古城发布版/古城发布版.mp4 120 300-900:60 --to-preview 工作-看片-古城',
+  ].join('\n');
+
+/** anim preview frames：看片抽帧（预览/抽帧.ts） */
+const runFrames = async (args: string[], runRecord: { artifacts: string[] }) => {
+  const p = parseArgs(args, { value: ['--to-preview'], toggles: ['--full'] });
+  const [, videoArg, ...frameArgs] = p.位置;
+  const topic = p.value['--to-preview'];
+  if (!videoArg || !frameArgs.length || !topic) throw new UsageError(`要 anim ${framesUsage}`);
+  const video = path.resolve(videoArg);
+  if (!fs.existsSync(video) || !fs.statSync(video).isFile()) throw new UsageError(`没有 ${video} 这个视频文件`);
+  let frames: number[];
+  try {
+    frames = parseFrameSpec(frameArgs);
+  } catch (e) {
+    throw new UsageError((e as Error).message);
+  }
+  const probe = probeVideo(video);
+  const over = frames.filter((f) => f >= probe.frameCount);
+  if (over.length) throw new UsageError(`${path.basename(video)} 只有 ${probe.frameCount} 帧（0～${probe.frameCount - 1}），没有第 ${over.join('、')} 帧`);
+  const full = p.toggles.has('--full') || !isDraft(topic);
+  const dir = newPreviewDir(topic);
+  // 跳着抽几帧一两秒就完，不排放行闸（12-06 负载高时 9 帧排了 13 分钟）；从头解或一次要解一大段（同 anim verify motion 解整片）才排
+  const run = () => extractFrames(video, frames, dir, { full, probe });
+  const files = await (decodedFrames(frames, probe.fps) > gateAboveFrames ? passGate(run) : run());
+  runRecord.artifacts.push(...files);
+  const manifest = readFilmManifest(video);
+  if (manifest) {
+    const rows = frames.map((f, i) => {
+      const s = segFrameFromManifest(manifest, f);
+      return `${f}\t${s?.segKey ?? ''}\t${s?.frame ?? ''}\t${path.basename(files[i]!)}`;
+    });
+    const table = path.join(dir, '00-帧表.tsv');
+    fs.writeFileSync(table, `成片帧\t段\t段内帧\t文件\n${rows.join('\n')}\n`);
+    runRecord.artifacts.push(table);
+  }
+  console.log(`抽帧在 ${dir}（${files.length} 张，${full ? `原样 PNG ${probe.width}×${probe.height}` : `长边缩到 1920 的 JPEG；要原样加 --full`}${probe.fps === null ? '；帧率不恒定，从头解的' : ''}${manifest ? '；成片帧对段内帧见 00-帧表.tsv' : ''}）`);
+};
 
 const positiveInt = (v: string | undefined, flag: string) => {
   if (v === undefined) return undefined;
@@ -93,23 +146,27 @@ const gridHelp = () =>
 
 export const previewCommands: Record<string, Command> = {
   preview: {
-    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${gridUsage}`,
+    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${framesUsage} | ${gridUsage}`,
     note:
       'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下（只留 5 小时：最新改动超过 5 小时的草稿夹建草稿夹时顺手删，给人看的挪进预览夹）。每次 new 先顺手清理一遍。' +
       'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、5 小时没动、预览 .md 没引用的。默认只打印。' +
+      'frames：从成片按帧号抽图，Agent 自己看的默认长边 1920 的 JPEG，--full 出原样 PNG，详见 anim help preview。' +
       'grid：把几张图拼成一张，每格写自定标签（名字 + 说明两行）、可加标题；成对给「图 标签」或 --from 清单 toml，详见 anim help preview',
     help: () =>
       [
         `用法：anim preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}]`,
         '',
         'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。',
-        '草稿只留 5 小时（用户 12-06 定）：按日期起名、夹里最新改动超过 5 小时的草稿夹，每次建草稿夹（new、still、film --draft、verify、diff……）时顺手删；主检出 预览/ 里的 .md 按路径引用的不删，提示挪进预览夹。给人看的从草稿挪进预览夹（同盘 mv 不占空间）。',
+        '草稿只留 5 小时（用户 12-06 定）：按日期起名、夹里最新改动超过 5 小时的草稿夹，每次建草稿夹（new、still、film --draft、verify、diff、frames……）时顺手删；主检出 预览/ 里的 .md 按路径引用的不删，提示挪进预览夹。给人看的从草稿挪进预览夹（同盘 mv 不占空间）。',
         'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿照上面的规矩删。默认只打印',
+        '',
+        framesHelp(),
         '',
         gridHelp(),
       ].join('\n'),
     跑: async (args, runRecord) => {
       if (args[0] === 'grid') return runGrid(args, runRecord);
+      if (args[0] === 'frames') return runFrames(args, runRecord);
       const p = parseArgs(args, { toggles: ['--apply'], value: ['--days'] });
       if (p.位置[0] === 'clean' && p.位置.length === 1) {
         const days = p.value['--days'] === undefined ? previewKeepDays : Number(p.value['--days']);
@@ -123,7 +180,7 @@ export const previewCommands: Record<string, Command> = {
         console.log(cleanupSummary(executeCleanup(plan, drafts)));
         return;
       }
-      if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题>、anim preview clean [--apply] [--days N] 或 anim preview grid …');
+      if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题>、anim preview clean [--apply] [--days N]、anim preview frames … 或 anim preview grid …');
       // 清理出错不挡建预览；草稿每次建夹前清（环境/草稿.ts），这里只清预览，再顺手清一遍草稿
       try {
         const summary = cleanupSummary(executeCleanup(planPreviewOnlyCleanup()));
