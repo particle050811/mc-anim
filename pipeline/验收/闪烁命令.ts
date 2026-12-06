@@ -14,6 +14,7 @@ import { config, draftRoot, isMac } from '../环境/配置.ts';
 import { sweepDraftsOnce } from '../环境/草稿.ts';
 import { codeRoot, commitStatus } from '../环境/路径.ts';
 import { lowPriority } from '../环境/子进程.ts';
+import { registerCleanup } from '../环境/收尾.ts';
 import { loadAllSegments, selectSegs } from '../清单/清单.ts';
 import { passGate } from '../闸/闸.ts';
 import { segmentProducts } from '../渲/段产物.ts';
@@ -105,11 +106,16 @@ const runFlickerPy = (input: FlickerInput, cropDir: string | null, cropTop: numb
     delete env.VIRTUAL_ENV; // 外面激活的别的 venv 不管（uv 会对着它打警告）
     const cmd = lowPriority(['uv', 'run', '-q', '--no-project', ...flickerPyDeps.flatMap((d) => ['--with', d]), 'python', '-I', script, requestFile]);
     const child = spawn(cmd[0]!, cmd.slice(1), { env, stdio: ['ignore', 'pipe', 'inherit'] });
+    // 调度取消、Ctrl-C 直接退出不等 close：一并停掉 Python（同 子进程.ts 的 runCmd）
+    const undo = registerCleanup(() => {
+      child.kill('SIGTERM');
+    });
     let stdout = '';
     child.stdout!.setEncoding('utf8');
     child.stdout!.on('data', (d: string) => (stdout += d));
     child.on('error', reject);
     child.on('close', (code) => {
+      undo();
       try {
         if (code !== 0) return reject(new Error(`闪烁.py 失败（退出码 ${code}）${stdout.trim() ? '：' + stdout.trim().slice(-500) : ''}`));
         resolve(JSON.parse(fs.readFileSync(out, 'utf8')) as FlickerResult);
