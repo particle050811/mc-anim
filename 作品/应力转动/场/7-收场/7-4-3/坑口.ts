@@ -196,6 +196,10 @@ const airPose = (leap: Jump, t: number, armRScale: number): FigurePose => {
     armLRoll: lerp(p.armLRoll, Math.min(p.armLRoll, 6), reach),
   };
 };
+// 着地：腿先是空中伸着找地的样子，LAND_IN 秒里压进深蹲卸力（不缓就是一着地那一帧蹲到底，膝 19 → 98、上身 5 → −33，看片 12-05）；
+//   膝最多屈到 LAND_KNEE_MAX（landPoseSec 压到最深是 139，姿势体检超出活动度）
+const LAND_IN = 0.1;
+const LAND_KNEE_MAX = 112;
 
 export const leaperPose = (who: '刘' | '黄', t: number): FigurePose | null => {
   if (t >= pitShot1End) return shot2ActorPose(who, t);
@@ -210,7 +214,9 @@ export const leaperPose = (who: '刘' | '黄', t: number): FigurePose | null => 
   foot[2] = surfaceZ(foot[0], foot[1]);
   if (s < SKID_SEC) {
     const land = landPoseSec(foot, leap.yaw, s, SKID_SEC, 0.35);
-    return { ...land, pitch: land.pitch - 12 * (1 - skidProgress) };
+    const pressed = { ...land, pitch: land.pitch - 12 * (1 - skidProgress), kneeR: Math.min(LAND_KNEE_MAX, land.kneeR ?? 0), kneeL: Math.min(LAND_KNEE_MAX, land.kneeL ?? 0) };
+    if (s >= LAND_IN) return pressed;
+    return { ...mixPose(airPose(leap, leap.f1 - 1e-6, armRScale), pressed, smoothstep01(s / LAND_IN)), loc: pressed.loc };
   }
   const c = shaftCellCenter();
   const facePitYaw = yawTo(skidTo, add(c, [0, 0.3, -1.5]));
