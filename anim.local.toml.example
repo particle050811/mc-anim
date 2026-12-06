@@ -59,6 +59,12 @@
 # agent-context 里本作品的记忆目录（规矩表出处 M/ 的根，anim check 查引用的记忆在不在；不在本机就跳过）。环境变量 ANIM_MEMORY。默认 ~/Developer/company/agent-context/memory/projects/stress-rotation-comic
 # memory = "/Users/me/Developer/company/agent-context/memory/projects/stress-rotation-comic"
 
+# anim backup 的外置盘挂载点，备份放在它下面的 mc-anim-备份/数据根/。环境变量 ANIM_BACKUP_DISK。默认 /Volumes/永冬之壁
+# backup_disk = "/Volumes/永冬之壁"
+
+# anim backup 同步数据根里的哪几块（相对数据根，逗号分隔）。环境变量 ANIM_BACKUP_BLOCKS。默认是丢了拿不回来的几块
+# backup_blocks = "game,认可参考,发布,archive,run/logs"
+
 # 外部作品（放在 作品/ 以外）的位置：作品名 = 目录（中文名要加引号；相对路径相对本文件）。作品/<名>/ 下的作品不用登记（默认进 Git；要私有的在 .gitignore 逐个挡 /作品/<名>/，做成嵌套仓库时 worktree 里用它自己的 worktree，见 docs/决策/0004-多作品.md）
 # [works]
 # "私有甲" = "../私有甲"

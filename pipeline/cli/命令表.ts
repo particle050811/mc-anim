@@ -22,5 +22,6 @@ import { cacheCommands } from '../缓存/命令.ts';
 import { segFrameCommands } from '../段框架/命令.ts';
 import { impactCommands } from '../出片/命令.ts';
 import { releaseCommands } from '../发布夹/命令.ts';
+import { backupCommands } from '../备份/命令.ts';
 
-export const commandTable: Record<string, Command> = { ...batchCommands, ...schedulerCommands, ...envCommands, ...worktreeCommands, ...assetCommands, ...renderCommands, ...trialCommands, ...fingerprintCommands, ...composeCommands, ...previewCommands, ...checkCommands, ...verifyCommands, ...sourcingCommands, ...gameExportCommands, ...worldCommand, ...platformCommands, ...voiceCommands, ...cacheCommands, ...segFrameCommands, ...impactCommands, ...releaseCommands };
+export const commandTable: Record<string, Command> = { ...batchCommands, ...schedulerCommands, ...envCommands, ...worktreeCommands, ...assetCommands, ...renderCommands, ...trialCommands, ...fingerprintCommands, ...composeCommands, ...previewCommands, ...checkCommands, ...verifyCommands, ...sourcingCommands, ...gameExportCommands, ...worldCommand, ...platformCommands, ...voiceCommands, ...cacheCommands, ...segFrameCommands, ...impactCommands, ...releaseCommands, ...backupCommands };

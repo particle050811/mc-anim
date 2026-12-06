@@ -71,6 +71,14 @@ const configItems = {
     isPath: true,
     默认: () => path.join(mainCheckout(), '.agents', 'memory'),
   },
+  // 数据根没有备份，用户 12-06 定做同步命令、插上外置盘时手动跑（pipeline/备份/备份.ts）
+  backup_disk: { 变量: 'ANIM_BACKUP_DISK', note: 'anim backup 的外置盘挂载点，备份放在它下面的 mc-anim-备份/数据根/', isPath: true, 默认: () => '/Volumes/永冬之壁' },
+  backup_blocks: {
+    变量: 'ANIM_BACKUP_BLOCKS',
+    note: 'anim backup 同步哪几块：相对数据根的路径，逗号分隔；默认是丢了拿不回来的几块（为什么是这几块见 pipeline/备份/备份.ts 文件头）',
+    isPath: false,
+    默认: () => 'game,认可参考,发布,archive,run/logs',
+  },
 } satisfies Record<string, ItemDef>;
 
 export type ConfigKey = keyof typeof configItems;
