@@ -1,0 +1,7 @@
+# 给 Codex、Gemini 这类非 Claude 的 Agent
+
+本仓库的规矩以 `CLAUDE.md` 为准，动手前先读它（再按它说的读 `docs/架构.md`、`docs/命名.md`）。和你自己的全局配置冲突时，照本仓库的做。
+
+最容易出错的两条：
+- worktree 一律在主检出跑 `./anim wt new <名>`（Windows 用 `anim.cmd`），开在 `../mc-anim-wt/<名>` 并备好依赖；不开在 `~/.codex/worktrees`，不手动 `git worktree add`。
+- 不自己合进 main，不 push：在自己的分支上提交，合并交给用户或主 Agent。
