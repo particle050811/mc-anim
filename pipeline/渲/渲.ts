@@ -1,4 +1,4 @@
-// 渲染的共用件：标签、出片计时、找 Composition、静帧（PNG）。会话（打包、开浏览器、读组合）在 会话.ts，碰 Remotion 和闸都经 后端.ts 的 RenderBackend。
+// 渲染的共用件：标签、出片计时、找 Composition、静帧（默认 PNG；anim still 给 Agent 自己看的出 1080P JPEG）。会话（打包、开浏览器、读组合）在 会话.ts，碰 Remotion 和闸都经 后端.ts 的 RenderBackend。
 // 分阶段计时和每帧明细见 运行记录/阶段.ts、渲染明细.ts（anim timing 看）。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -94,15 +94,22 @@ export const missingLocalTerrain = (s: Pick<SegInfo, '目录'>, terrainDir = pat
   return fs.existsSync(path.join(terrainDir, pack)) ? null : pack;
 };
 
+/** 静帧的图：PNG 无损（给人看、逐像素比）；JPEG 有损，只给 Agent 自己看 */
+export type StillImage = { format: 'png' } | { format: 'jpeg'; quality: number };
+/** 一次 still 出成什么样：scale 不给照会话（成片档的倍数）；给了就按它开浏览器、算加载计划 */
+export type StillOutput = { image: StillImage; scale?: number };
+export const stillExt = (image: StillImage) => (image.format === 'jpeg' ? 'jpg' : 'png');
+const imageOptions = (image: StillImage = { format: 'png' }) => (image.format === 'jpeg' ? { imageFormat: 'jpeg' as const, jpegQuality: image.quality } : { imageFormat: 'png' as const });
+
 /**
- * 同一页面、并发 1 按帧号升序出 PNG（Remotion 自己排序，帧号不能重复）；不写母版、不编码。
+ * 同一页面、并发 1 按帧号升序出图（默认 PNG；Remotion 自己排序，帧号不能重复）；不写母版、不编码。
  * 打开声音：renderStill 是关的、renderMedia 是开的。静帧照 renderStill（声音文件也不用下），逐帧校验照 renderMedia
  */
 export const renderFramesSamePage = (
   h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>,
   composition: Composition,
   frames: readonly number[],
-  o: { withAudio: boolean; env: Record<string, string>; onFrame: (png: Buffer, frame: number) => void | Promise<void> },
+  o: { withAudio: boolean; env: Record<string, string>; onFrame: (png: Buffer, frame: number) => void | Promise<void>; image?: StillImage },
   backend: RenderBackend = realBackend,
 ) =>
   backend.renderFrames({
@@ -114,7 +121,7 @@ export const renderFramesSamePage = (
     envVariables: o.env,
     puppeteerInstance: h.browser,
     chromiumOptions: { gl: h.params.gl },
-    imageFormat: 'png',
+    ...imageOptions(o.image),
     scale: h.params.scale,
     concurrency: 1,
     muted: !o.withAudio,
@@ -125,22 +132,25 @@ export const renderFramesSamePage = (
     onFrameBuffer: o.onFrame,
   });
 
-export const stillFile = (outDir: string, segKey: string, frame: number, suffix = '') => path.join(outDir, `${segKey}-第${String(frame).padStart(4, '0')}帧${suffix}.png`);
+/** 静帧文件名：<段键>-第NNNN帧<后缀>.png；Agent 自己看的是 .jpg，和原样的不会互相顶掉 */
+export const stillFile = (outDir: string, segKey: string, frame: number, suffix = '', ext = 'png') => path.join(outDir, `${segKey}-第${String(frame).padStart(4, '0')}帧${suffix}.${ext}`);
 
 /**
  * 多帧默认同页连出（第一帧之后不用从头读地形）；逐帧 = 每帧一个新页面，等于旧做法。两边文件名一样，已有的文件都不覆盖。
  * 用户 10-31 定做连出。同一帧单出和连出已知的例外见 连出提醒（docs/渲染性能.md「同一帧的像素取决于之前渲过哪些帧」）。
  */
 // planOf：这一页出这几帧的加载计划（加载计划.ts 的 pagePlanEnv），逐帧时每页一份
-export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; planOf?: (pageFrames: readonly number[]) => Promise<Record<string, string>>; completed: (emitted: number) => void; suffix?: string }, backend: RenderBackend = realBackend) => {
+export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; planOf?: (pageFrames: readonly number[]) => Promise<Record<string, string>>; completed: (emitted: number) => void; suffix?: string; image?: StillImage }, backend: RenderBackend = realBackend) => {
   const pageEnv = async (pageFrames: readonly number[]) => ({ ...o.env, ...(await o.planOf?.(pageFrames)) });
+  const ext = stillExt(o.image ?? { format: 'png' });
   if (frames.length > 1 && !o.frameByFrame) {
     let emitted = 0;
     await renderFramesSamePage(h, composition, frames, {
       withAudio: false,
       env: await pageEnv(frames),
-      onFrame: (png, f) => {
-        fs.writeFileSync(stillFile(outDir, segKey, f, o.suffix), png, { flag: 'wx' });
+      image: o.image,
+      onFrame: (image, f) => {
+        fs.writeFileSync(stillFile(outDir, segKey, f, o.suffix, ext), image, { flag: 'wx' });
         o.completed(++emitted);
       },
     }, backend);
@@ -150,13 +160,13 @@ export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser'
     await backend.renderStill({
       serveUrl: h.serveUrl,
       composition,
-      output: stillFile(outDir, segKey, f, o.suffix),
+      output: stillFile(outDir, segKey, f, o.suffix, ext),
       frame: f,
       inputProps: h.params.inputProps,
       envVariables: await pageEnv([f]),
       puppeteerInstance: h.browser,
       chromiumOptions: { gl: h.params.gl },
-      imageFormat: 'png',
+      ...imageOptions(o.image),
       scale: h.params.scale,
       timeoutInMilliseconds: frameTimeoutMs,
       overwrite: false,
@@ -175,11 +185,15 @@ export const batchHint = (segKey: string, frames: readonly number[], frameByFram
 /** 一组变体出完：后缀、这组的试看参数（--trial）、这几帧的文件、用了几秒（开页到出完） */
 export type StillVariantDone = { suffix: string; trial?: TrialGroup; channelSuffix: string; files: string[]; seconds: number };
 
-/** 静帧（PNG），给预览核对用。帧号重复的只出一次；返回的文件按给的帧号顺序 */
+/** 静帧，给预览核对用（output 不给出原样 PNG）。帧号重复的只出一次；返回的文件按给的帧号顺序 */
+/** 不按成片倍数出的（Agent 看的 1080P）不记地形用量：挑的区段和成片不一样（会话.ts 的 terrainUsage） */
 /** 光影：每份配置各出一遍这几帧，文件名带「-光影-<名>」（光影试看.ts）；望远：每块矩形各出一遍，文件名带「-望远-<名>」（望远.ts）。两样不同时给 */
 /** 试看：每组各出一遍（试看组.ts），文件名带「-试看<序号>-<短名>」，和光影、望远叉乘；同一会话，一组一页 */
-export const renderStillFrames = async (s: SegInfo, frames: number[], level: RenderLevel, outDir: string, runRecord?: RunRecord, o: { frameByFrame?: boolean; shading?: ShadingConfig[]; telescope?: TelescopeConfig[]; trial?: TrialGroup[]; onVariantDone?: (v: StillVariantDone) => void; backend?: RenderBackend } = {}) => {
+export const renderStillFrames = async (s: SegInfo, frames: number[], level: RenderLevel, outDir: string, runRecord?: RunRecord, o: { frameByFrame?: boolean; shading?: ShadingConfig[]; telescope?: TelescopeConfig[]; trial?: TrialGroup[]; onVariantDone?: (v: StillVariantDone) => void; backend?: RenderBackend; output?: StillOutput } = {}) => {
   const backend = o.backend ?? realBackend;
+  const output: StillOutput = o.output ?? { image: { format: 'png' } };
+  const ext = stillExt(output.image);
+  const filmScale = output.scale === undefined;
   const toEmit = [...new Set(frames)];
   const hint = batchHint(s.key, toEmit, o.frameByFrame);
   if (hint) runRecord?.log('警告', hint);
@@ -199,8 +213,8 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
     for (const f of toEmit) {
       if (!(f >= 0 && f < composition.durationInFrames)) throw new Error(`${s.key} 只有 ${composition.durationInFrames} 帧，没有第 ${f} 帧`);
     }
-    // 段里画的字幕（母版 = 成片切片，用户 11-05 定）静帧也画上，和成片这一帧一样
-    const subtitled = { ...h, params: segPictureParams(allSegments, [s], level)[0]! };
+    // 段里画的字幕（母版 = 成片切片，用户 11-05 定）静帧也画上，和成片这一帧一样；倍数照会话（Agent 看的 1080P 只少像素，字幕卡由浏览器缩小）
+    const subtitled = { ...h, params: { ...segPictureParams(allSegments, [s], level)[0]!, scale: h.params.scale } };
     const label = `still:${workName()}/${s.key}:${level}`;
     const queueStartMs = Date.now();
     await backend.passRenderGate(async () => {
@@ -220,17 +234,17 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
           if (i) await waitSolveCacheWrites();
           const variantStartMs = Date.now();
           const env = { ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };
-          await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env, planOf: (pageFrames) => pagePlanEnv(s, env, subtitled.params, pageFrames), suffix: v.suffix, completed: (emitted) => detail.frameDone(i * toEmit.length + emitted) }, backend);
-          o.onVariantDone?.({ suffix: v.suffix, trial: v.trial, channelSuffix: v.channelSuffix, files: toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix)), seconds: (Date.now() - variantStartMs) / 1000 });
+          await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env, planOf: (pageFrames) => pagePlanEnv(s, env, subtitled.params, pageFrames), suffix: v.suffix, image: output.image, completed: (emitted) => detail.frameDone(i * toEmit.length + emitted) }, backend);
+          o.onVariantDone?.({ suffix: v.suffix, trial: v.trial, channelSuffix: v.channelSuffix, files: toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)), seconds: (Date.now() - variantStartMs) / 1000 });
         }
       });
-      await recordMeasuredFrames(s.key, toEmit);
+      if (filmScale) await recordMeasuredFrames(s.key, toEmit);
       const outputTime = recordPhase(records, label, '出帧', t0, (Date.now() - t0) / 1000);
       await detail.writeOut(records ?? []);
       console.log(`${stageSummary([gateWait, outputTime])}（${toEmit.length} 帧${variants.length > 1 ? ` × ${variants.length} 组` : ''}）`);
     }, undefined, {}, {kind:'still',work:workName(),segment:s.key,level: level,frameCount:toEmit.length * variants.length,frame:toEmit.join(',').slice(0,60),purpose:process.env.ANIM_PURPOSE??'核对'});
     // 没有读列表那一页替它先算，缺的求解是出帧的页面自己算的，关页面时才收走写盘；连出（renderFrames）关页面不等，这里等写完再关浏览器
     await waitSolveCacheWrites();
-  }, runRecord, { shading: !!o.shading, telescope: !!o.telescope, skipCompositions: true }));
-  return variants.flatMap((v) => toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix)));
+  }, runRecord, { shading: !!o.shading, telescope: !!o.telescope, skipCompositions: true, scale: output.scale, terrainUsage: filmScale }));
+  return variants.flatMap((v) => toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)));
 };

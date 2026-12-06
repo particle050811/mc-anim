@@ -27,6 +27,17 @@ export const masterSize = (level: RenderLevel): [number, number] => {
   return [1280 * renderScale, 720 * renderScale];
 };
 
+/**
+ * Agent 自己看的静帧（anim still 主题以「工作-」开头、视频级）：和成片同一级别、同一套渲染参数，只是出 1080P、有损 JPEG
+ * （用户 12-06「渲染的时候就只渲染 1080P，然后再进行一些有损压缩，再给 AI 看」：Claude 看图长边超过约 1568 像素先缩小，4K PNG 多不出信息）。
+ * 倍数照 1080p60 成片档（页面 1280×720 × 1.5）；细分门槛按输出像素算（engine/core/渲染级别.ts），远处地形比 4K 成片粗一级，就是 1080P 成片的样子。
+ * 质量 85 是 Agent 定的：量过同几帧的体积和清楚程度（见 docs/望远.md「Agent 自己看的图」）。
+ */
+export const agentStillScale = () => Math.min(filmTierTable['1080p60'].renderMultiplier, filmProfile().renderMultiplier);
+export const agentJpegQuality = 85;
+/** 设成 1 等于每条 anim still 都加 --full；still --vs 拿它让对方检出出原样（旧代码的检出不认 --full，环境变量它不看、本来就出原样） */
+export const fullStillEnv = 'ANIM_STILL_FULL';
+
 export const frameTimeoutMs = 10 * 60 * 1000; // 体素世界第一帧要建几十秒的区段，默认 30 秒不够；不影响画面，不进指纹
 
 const glBackend = () => config('gl') as 'angle' | 'swangle' | 'egl' | 'swiftshader' | 'vulkan' | 'angle-egl';

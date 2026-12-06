@@ -26,7 +26,7 @@ const remotionEntry = () => {
   return path.join(path.dirname(pkgJsonPath), 'remotion-cli.js');
 };
 
-const gridUsage = 'preview grid --out <png> [--title <标题>] [--cols <每行几张>] [--width <每格宽>] <图> <标签> [<图> <标签>…] | preview grid --from <清单.toml> [--out <png>] [--title …] [--cols …] [--width …]';
+const gridUsage = 'preview grid --out <png|jpg> [--title <标题>] [--cols <每行几张>] [--width <每格宽>] <图> <标签> [<图> <标签>…] | preview grid --from <清单.toml> [--out <png>] [--title …] [--cols …] [--width …]';
 
 const positiveInt = (v: string | undefined, flag: string) => {
   if (v === undefined) return undefined;
@@ -52,14 +52,14 @@ const runGrid = async (args: string[], runRecord: { artifacts: string[] }) => {
     spec = m;
     out ??= m.out;
   } else {
-    if (!out) throw new UsageError('成对给图和标签时要 --out <png>');
+    if (!out) throw new UsageError('成对给图和标签时要 --out <png|jpg>');
     try {
       spec = { tiles: gridTilesFromPairs(pairs) };
     } catch (e) {
       throw new UsageError((e as Error).message);
     }
   }
-  if (!/\.png$/i.test(out)) throw new UsageError(`--out 要是 .png：${out}`);
+  if (!/\.(png|jpe?g)$/i.test(out)) throw new UsageError(`--out 要是 .png（给人看）或 .jpg（Agent 自己看，有损、小）：${out}`);
   const cols = positiveInt(p.value['--cols'], '--cols'), width = positiveInt(p.value['--width'], '--width');
   spec = { ...spec, ...(p.value['--title'] !== undefined ? { title: p.value['--title'].replaceAll('\\n', '\n') } : {}), ...(cols ? { cols } : {}), ...(width ? { tileWidth: width } : {}) };
   const resolved = path.resolve(out);
@@ -72,7 +72,7 @@ const gridHelp = () =>
   [
     `用法：anim ${gridUsage}`,
     '',
-    '把几张图按行列拼成一张 PNG：每格上方写标签（第一行名字，第二行起是说明），整张可加标题。拿渲染用的浏览器排字截图，Mac、Windows 都一样跑，不过资源闸。',
+    '把几张图按行列拼成一张 PNG（--out 写 .jpg 出 JPEG，Agent 自己看用）：每格上方写标签（第一行名字，第二行起是说明），整张可加标题。拿渲染用的浏览器排字截图，Mac、Windows 都一样跑，不过资源闸。',
     '每行几张不给就排成近似方阵（2 张并排、4 张 2×2、5～9 张每行 3 格）；每格宽不给取第一张图的宽、最多 1920。图认 PNG、JPEG、WebP，大小不一样也行（一行里图顶对齐）。',
     '',
     '命令行成对给：标签里写 \\n 分两行（单引号里照写），图按当前目录解析：',

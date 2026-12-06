@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RunRecord } from '../运行记录/记录.ts';
-import { recordVsDiffFailure, stillFrameList } from './命令.ts';
+import { recordVsDiffFailure, stillFrameList, stillOutputFor } from './命令.ts';
 
 it('接受独立位置参数、单个参数内的空格、逗号和闭区间，保持首次请求顺序', () => {
   expect(stillFrameList(['5  1', '2, 3-5', '0'], '甲', 6)).toEqual([5, 1, 2, 3, 4, 0]);
@@ -48,5 +48,20 @@ describe('recordVsDiffFailure', () => {
       results: [1, 2, 3, 4, 5, 6].map((n) => ({ pair: pair(`f${n}`), verdict: '变了' as const })),
     });
     expect(r.events[0]!.text).toContain('6 对变了（f1、f2、f3、f4、f5…）');
+  });
+});
+
+describe('静帧出给谁看', () => {
+  const base = { topic: '工作-看动作', level: '视频' as const, full: false, comparing: false, telescope: false };
+  it('「工作-」开头、视频级、不比像素的给 Agent 看：1080P JPEG；望远照 4K 原帧渲、只换 JPEG', () => {
+    expect(stillOutputFor(base)).toEqual({ image: { format: 'jpeg', quality: 85 }, scale: 1.5 });
+    expect(stillOutputFor({ ...base, telescope: true })).toEqual({ image: { format: 'jpeg', quality: 85 } });
+  });
+  it('给人看的、要逐像素比的、--full、预览级出原样 PNG', () => {
+    const png = { image: { format: 'png' } };
+    expect(stillOutputFor({ ...base, topic: '看动作' })).toEqual(png);
+    expect(stillOutputFor({ ...base, comparing: true })).toEqual(png);
+    expect(stillOutputFor({ ...base, full: true })).toEqual(png);
+    expect(stillOutputFor({ ...base, level: '预览' })).toEqual(png);
   });
 });

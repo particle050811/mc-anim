@@ -29,6 +29,9 @@ export type DiffPlan = {
 
 const videoExts = new Set(['.mp4', '.mov', '.mkv', '.webm']);
 const imageExts = new Set(['.png']);
+const jpegExts = new Set(['.jpg', '.jpeg']);
+/** anim still 给 Agent 自己看的是 1080P JPEG（渲/设置.ts）：有损、倍数也不一样，不拿来逐像素比 */
+const jpegHint = '给 Agent 自己看的 JPEG（有损，still 默认 1080P）不拿来逐像素比：两边都用 anim still … --full 出原样 PNG 再比';
 
 const stillName = /^(.+)-第(\d+)帧(.*)\.png$/i;
 
@@ -133,9 +136,17 @@ export const planDiff = (a: string, b: string, o: PlanOptions = {}): DiffPlan =>
   const [sa, sb] = [fs.statSync(a), fs.statSync(b)];
   const kindOf = (p: string, st: fs.Stats) => (st.isDirectory() ? '目录' : videoExts.has(path.extname(p).toLowerCase()) ? '视频' : imageExts.has(path.extname(p).toLowerCase()) ? '图' : null);
   const [ka, kb] = [kindOf(a, sa), kindOf(b, sb)];
+  if ([a, b].some((p) => jpegExts.has(path.extname(p).toLowerCase()))) throw new Error(jpegHint);
   if (!ka || !kb || ka !== kb) throw new Error(`A、B 要是两个目录、两张 PNG 或两个视频（mp4/mov/mkv/webm）：A 是${ka ?? '认不出的文件'}，B 是${kb ?? '认不出的文件'}`);
   if ((o.frames || o.every || o.offset) && ka !== '视频') throw new Error('--frames、--every、--offset 只给视频用：目录按文件配对');
-  if (ka === '目录') return { kind: '图', ...pairDirs(a, b) };
+  if (ka === '目录') {
+    const jpegOnly = [a, b].filter((d) => {
+      const names = fs.readdirSync(d);
+      return names.some((n) => jpegExts.has(path.extname(n).toLowerCase())) && !names.some((n) => imageExts.has(path.extname(n).toLowerCase()));
+    });
+    if (jpegOnly.length) throw new Error(`${jpegOnly.join('、')} 里只有 JPEG：${jpegHint}`);
+    return { kind: '图', ...pairDirs(a, b) };
+  }
   if (ka === '图') return { kind: '图', pairs: [pairOf(path.basename(b).replace(/\.png$/i, ''), a, b)], onlyA: [], onlyB: [], notes: [] };
   const [ia, ib] = [videoInfo(a), videoInfo(b)];
   if (ia.width !== ib.width || ia.height !== ib.height) throw new Error(`两个视频尺寸不同：A ${ia.width}×${ia.height}，B ${ib.width}×${ib.height}`);

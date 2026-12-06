@@ -4,7 +4,7 @@ import { UsageError, type ParsedArgs } from '../cli/参数.ts';
 import { shellTrialTable } from './地形注入.ts';
 import { parseTrialGroups, trialParamLine, trialTitle, writeTrialReadme, type TrialGroup } from './试看组.ts';
 import { writeGrid, type GridTile } from './拼图.ts';
-import type { StillVariantDone } from './渲.ts';
+import { stillExt, type StillImage, type StillVariantDone } from './渲.ts';
 
 export const trialStillFlags = { multiValue: ['--trial'], value: ['--baseline-name'], toggles: ['--baseline', '--contact'] } as const;
 export const trialStillUsage = "[--trial '[<名字>=]<JSON>'…] [--baseline | --baseline-name <名字>] [--contact]";
@@ -29,7 +29,8 @@ export const contactTile = (g: TrialGroup, file: string): GridTile =>
   g.name !== undefined ? { file, name: `${g.index}  ${g.name}`, note: trialParamLine(g) } : { file, name: `${g.index}  ${g.shortName}` };
 
 /** 出完：按帧（再按光影、望远的变体）拼接触表，写说明底稿，打各组耗时；返回多出来的文件 */
-export const finishTrialStills = async (plan: TrialStillPlan, o: { dir: string; segKey: string; frames: readonly number[] }): Promise<string[]> => {
+/** image：这次静帧出的图（Agent 看的 JPEG 接触表也出 JPEG） */
+export const finishTrialStills = async (plan: TrialStillPlan, o: { dir: string; segKey: string; frames: readonly number[]; image?: StillImage }): Promise<string[]> => {
   const extra: string[] = [];
   const contactSheets: string[] = [];
   // 没起名的照旧只标组号和短名、不加标题；有一组起了名就加标题
@@ -39,7 +40,7 @@ export const finishTrialStills = async (plan: TrialStillPlan, o: { dir: string; 
     for (const ch of channelSuffixes)
       for (const [fi, f] of o.frames.entries()) {
         const tiles = plan.done.filter((d) => d.channelSuffix === ch).map((d) => contactTile(d.trial!, d.files[fi]!));
-        const out = path.join(o.dir, `${o.segKey}-第${String(f).padStart(4, '0')}帧${ch}-接触表.png`);
+        const out = path.join(o.dir, `${o.segKey}-第${String(f).padStart(4, '0')}帧${ch}-接触表.${stillExt(o.image ?? { format: 'png' })}`);
         await writeGrid({ tiles, title: named ? `${o.segKey} 第 ${f} 帧${ch}` : undefined }, out);
         contactSheets.push(out);
       }

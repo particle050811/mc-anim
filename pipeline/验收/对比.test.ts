@@ -104,6 +104,14 @@ describe('配对', () => {
     expect(r.onlyB.sort()).toEqual(['r-第0007帧.png', '多出来.png']);
   });
 
+  it('Agent 看的 JPEG 不拿来逐像素比：目录里只有 JPEG、给的是 JPEG 都报要 --full', () => {
+    const [a, b] = [tmp(), tmp()];
+    fs.writeFileSync(path.join(a, 's-第0001帧.jpg'), 'jpg');
+    fs.writeFileSync(path.join(b, 's-第0001帧.png'), png(4, 4, 1));
+    expect(() => planDiff(a, b)).toThrow(/只有 JPEG.*--full/);
+    expect(() => planDiff(path.join(a, 's-第0001帧.jpg'), path.join(b, 's-第0001帧.png'))).toThrow(/--full/);
+  });
+
   it('字节一样的不解码、判一样；不一样的照常比，00-说明.md 带汇总和「你的回复：」', async () => {
     const [a, b, out] = [tmp(), tmp(), tmp()];
     fs.writeFileSync(path.join(a, 's-第0001帧.png'), png(64, 36, 9));

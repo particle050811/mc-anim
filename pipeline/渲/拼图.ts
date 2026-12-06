@@ -1,4 +1,4 @@
-// 拼图：任意几张图按行列拼一张 PNG，每格上方标名字（可再带一行说明），整张可加标题。anim preview grid 和 still --contact 都用它。
+// 拼图：任意几张图按行列拼一张 PNG（out 是 .jpg/.jpeg 就出 JPEG，Agent 自己看的接触表用），每格上方标名字（可再带一行说明），整张可加标题。anim preview grid 和 still --contact 都用它。
 // 用户 11-24 定渲染和拼图分开：接触表只标组号和短名看不懂，要能自己写标签另拼。
 // 中文要字体（ffmpeg 没带 drawtext），所以拿渲染用的浏览器截一张本地 HTML（经渲染后端的 launchBrowser，不打包）、CDP 截图；
 // 字体只写字体族名，Mac、Windows、Linux 各取各的。chrome-headless-shell 自己的 --screenshot 在这台 Mac 上不退出或不出文件（11-17 试过）。
@@ -7,6 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'smol-toml';
 import { realBackend, type RenderBackend } from './后端.ts';
+import { agentJpegQuality } from './设置.ts';
 
 export type GridTile = { file: string; name: string; note?: string };
 /** cols 不给排成近似方阵（2 张并排、4 张 2×2、5～9 张每行 3 格）；tileWidth 不给取第一张的宽、最多 1920（4K 原图缩一半） */
@@ -99,7 +100,9 @@ type ShotPage = {
 /** Remotion 的 CDPSession.send 把结果包在 value 里（求解缓存收集.ts 同样这么取） */
 const unwrap = <T>(r: unknown): T => ((r as { value?: T }).value ?? r) as T;
 
-/** 拼图写到 out（PNG）；返回整张的宽高 */
+export const isJpegFile = (file: string) => /\.jpe?g$/i.test(file);
+
+/** 拼图写到 out（按扩展名出 PNG 或 JPEG）；返回整张的宽高 */
 export const writeGrid = async (spec: GridSpec, out: string, backend: RenderBackend = realBackend): Promise<[number, number]> => {
   if (!spec.tiles.length) throw new Error('拼图至少要一张图');
   const missing = spec.tiles.filter((t) => !fs.existsSync(t.file)).map((t) => t.file);
@@ -126,7 +129,8 @@ export const writeGrid = async (spec: GridSpec, out: string, backend: RenderBack
     if (measured.exceptionDetails || !measured.result.value) throw new Error(`拼图页没排出来（多半有图解不了码）：${measured.exceptionDetails?.exception?.description ?? '没量到尺寸'}`);
     const [width, height] = measured.result.value;
     await page.setViewport({ width, height, deviceScaleFactor: 1 });
-    const shot = unwrap<{ data: string }>(await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale: 1 }, captureBeyondViewport: true }));
+    const format = isJpegFile(out) ? { format: 'jpeg', quality: agentJpegQuality } : { format: 'png' };
+    const shot = unwrap<{ data: string }>(await cdp.send('Page.captureScreenshot', { ...format, clip: { x: 0, y: 0, width, height, scale: 1 }, captureBeyondViewport: true }));
     fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
     return [width, height];
   } finally {
