@@ -2,7 +2,8 @@
 // 前（PreToolUse Bash）：拦 pgrep -f / pkill -f 和手写 until/while + sleep 等待循环。
 //   pgrep -f 会匹配到外层 shell 自己的命令行（里面也写着那串字），循环永远停不下来；pkill -f 会杀掉自己。
 //   用户 11-03 发现后台挂了两个 2.5 小时停不下来的循环、渲染卡在资源闸 13 分钟没人管，说「把那个 bug 修复一下 以后不要再出现这种情况」。
-// 后（PostToolUse Bash）：后台开了 anim 重活、又没挂 盯，就提醒挂上：资源闸告警只写渲染日志的 stderr，不挂 盯 没人知道。
+// 后（PostToolUse Bash）：后台开了 anim 重活、机器上又没有 盯 在跑，就提醒一句：资源闸告警只写渲染日志的 stderr，没有 盯 没人知道。
+//   盯 由 自动盯.mjs 替主会话挂（docs/调度.md「盯与等」），提醒里不叫人手挂 Monitor。
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -35,7 +36,8 @@ if (segmentKey === '前') {
   if (reasons.length)
     emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `${reasons.join('\n')}\n改用：\n${alternatives}` } });
 } else if (segmentKey === '后') {
-  const heavyJob = /(?:^|[\s;&|(])(?:\S*\/)?anim(?:\.cmd)?\s+(?:render|film|still|bench|verify|world\s+(?:bake|pregen|transcode)|extract|mcai)\b/;
+  // 子命令前可以有全局选项（--low-priority、--debug、--work <名>），照样算重活
+  const heavyJob = /(?:^|[\s;&|(])(?:\S*\/)?anim(?:\.cmd)?(?:\s+--(?:low-priority|debug)|\s+--work(?:=|\s+)\S+)*\s+(?:film|still|bench|verify|world\s+(?:bake|pregen|transcode)|extract|mcai)\b/;
   if (payload.tool_input?.run_in_background && heavyJob.test(command)) {
     let alreadyWatching = false;
     try {
@@ -46,8 +48,8 @@ if (segmentKey === '前') {
         hookSpecificOutput: {
           hookEventName: 'PostToolUse',
           additionalContext:
-            '后台开了 anim 重活，现在还没有 盯 挂着。马上用 Monitor 挂 `./anim sched watch --max-sec 1740`（timeout_ms 1800000），每次收到通知、处理完再挂。' +
-            '资源闸等内存、排队长、「请主 Agent 决定」这类告警只写进渲染日志的 stderr，不挂 盯 就没人知道，任务会一直卡在闸前（docs/调度.md「盯与等」）。',
+            '后台开了 anim 重活，这会儿机器上没有 `sched watch` 在跑。不用自己拿 Monitor 挂：主会话的钩子 自动盯 在下一次工具调用或用户发话时补挂（子 Agent、非交互的 `claude -p` 不挂）；放了 `.静音` 文件停挂的，开工前删掉。' +
+            '资源闸等内存、排队长、「请主 Agent 决定」这类告警只写进渲染日志的 stderr，没有 盯 就没人知道，任务会一直卡在闸前（docs/调度.md「盯与等」）。',
         },
       });
   }

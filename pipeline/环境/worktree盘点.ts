@@ -100,7 +100,7 @@ const regenerableDirNames = new Set(['node_modules', '.venv', '__pycache__', '.p
 
 /**
  * 被忽略的东西里能重新生成的：依赖（node_modules，webpack 缓存在里面）、Python 环境和缓存、Gradle 构建产物、IDE 自动生成的、.DS_Store、
- * wt new 从主检出拷来的 .claude/skills。别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）都当有用的，收尾时挪进 archive
+ * wt new 拷来的 .claude/skills。别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）都当有用的，收尾时挪进 archive
  */
 export const isRegenerable = (relPath: string): boolean => {
   const parts = relPath.replace(/\/+$/, '').split('/');

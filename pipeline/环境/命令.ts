@@ -14,6 +14,7 @@ import { readMemory, readingNote } from './资源.ts';
 import { expectedVersion, browserLocation } from '../渲/浏览器.ts';
 import { runForeground, tryRun } from './子进程.ts';
 import { installDeps, openWorktree, worktreeDir } from './开worktree.ts';
+import { skillCopyChecks } from './技能拷贝.ts';
 import { commandLineText } from './命令文本.ts';
 import { collectInventory, formatInventory, memoryDirPrefix } from './worktree盘点.ts';
 import { finishCheckArgs, finishWorktree } from './worktree收尾.ts';
@@ -147,6 +148,7 @@ const healthCheck = (): CheckResult[] => {
 
   const browser = browserLocation();
   addCheck('渲染浏览器', fs.existsSync(browser.exePath), fs.existsSync(browser.exePath) ? browser.目录 : `数据根还没有 ${expectedVersion()}（第一次渲染时补：从 node_modules/.remotion 克隆，没有就从国内镜像或 Remotion 下载）`, false);
+  for (const s of skillCopyChecks(mainCheckout())) addCheck(`技能·${s.name}`, s.ok, s.note, false);
 
   const m = readMemory();
   addCheck('内存读数', m !== null, m ? readingNote(m) : '读不到（资源闸不等内存，直接放行）', false);
@@ -167,7 +169,7 @@ export const envCommands: Record<string, Command> = {
   },
   doctor: {
     usage: 'doctor',
-    note: '体检：Node、依赖版本、ffmpeg（和版本锁定值比）、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节',
+    note: '体检：Node、依赖版本、ffmpeg（和版本锁定值比）、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节、主检出 .claude/skills 里从别的仓库拷来的技能（image-flow）和源仓库一不一样（不一样给同步命令）',
     跑: async (args, runRecord) => {
       parseArgs(args, {});
       const r = healthCheck();
@@ -186,7 +188,7 @@ const wtHelp = () =>
   [
     `用法：anim ${wtUsage}`,
     '',
-    'new：开 worktree（../mc-anim-wt/<名>，新分支 <名>，默认从 main）并备好依赖：pnpm install --frozen-lockfile（从全机共用的 store 克隆或硬链接，几秒）；不进 Git 的 .claude/skills 复制过去。并行任务、子 Agent 开 worktree 都用它。',
+    'new：开 worktree（../mc-anim-wt/<名>，新分支 <名>，默认从 main）并备好依赖：pnpm install --frozen-lockfile（从全机共用的 store 克隆或硬链接，几秒）；不进 Git 的 .claude/skills 复制过去，image-flow 从它的源仓库现拷（不拷主检出那份，那份新旧由 anim doctor 比）。并行任务、子 Agent 开 worktree 都用它。',
     '',
     'list：盘点每个 worktree、分支（主检出排第一行，没有 worktree 的分支也列），只读：',
     '  比 main：领先/落后几个提交；cherry：git cherry main <分支> 里 + 的个数（main 里没有等价改动的提交，「无」就是都在 main 里了）；',
