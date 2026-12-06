@@ -34,8 +34,8 @@ type DebrisPiece = {
 };
 
 const gravity = 9.81;
-// 一块碎块在时刻 w 的位置和转动（落到 floor 以后停住）
-const state = (piece: DebrisPiece, physSec: number): { p: V3; q: THREE.Quaternion } | null => {
+// 一块碎块在时刻 w 的位置和转动（落到 floor 以后停住）；rest：落地以后摆正（restUpright）
+const state = (piece: DebrisPiece, physSec: number, rest = false): { p: V3; q: THREE.Quaternion } | null => {
   const t = physSec - piece.t0;
   if (t < 0 || t > piece.life) return null;
   // 落地时刻：p0.z + v0.z t − g t²/2 = floor
@@ -57,7 +57,17 @@ const state = (piece: DebrisPiece, physSec: number): { p: V3; q: THREE.Quaternio
     }
   }
   const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...piece.axis), piece.spin * tt);
-  return { p: pos, q: quat };
+  return { p: pos, q: rest && tl > 0 && t > tl ? restUpright(quat) : quat };
+};
+// 落地的碎块摆正：哪条本地轴最接近竖直，就绕最小的角把它转成正竖直，水平朝向不变，底面平贴地面（块心本来就在 floor = 地面 + 半块）。
+//   照 库/特效/方块崩碎计划.ts 的碎块规矩（落地弹几下再摆正）；停在翻滚的角度是一个角斜插进地、别的边翘着，远看像悬在半空（7-回城报告 坑口，看片 12-05）
+const restUpright = (q: THREE.Quaternion): THREE.Quaternion => {
+  let up = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+  for (const axis of [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)]) {
+    const d = axis.applyQuaternion(q);
+    if (Math.abs(d.z) > Math.abs(up.z)) up = d;
+  }
+  return new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 0, up.z < 0 ? -1 : 1)).multiply(q);
 };
 
 const unit = (rand: () => number): V3 => {
@@ -193,7 +203,7 @@ const getAtlasDebrisMaterial = (): THREE.MeshStandardMaterial => {
   return mat;
 };
 
-const RoughBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = ({ all, w: physSec }) => {
+const RoughBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number; rest?: boolean }> = ({ all, w: physSec, rest }) => {
   const built = useMemo(() => {
     if (all.length === 0) return null;
     const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -219,7 +229,7 @@ const RoughBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = (
   // 按原始下标写入，确保与 per-instance iTexId 一一对应不串贴图
   for (let i = 0; i < all.length; i++) {
     const piece = all[i]!;
-    const placed = state(piece, physSec);
+    const placed = state(piece, physSec, rest);
     if (!placed) {
       matArr.fill(0, i * 16, i * 16 + 16);
       continue;
@@ -235,7 +245,7 @@ const RoughBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = (
 };
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const LegacyBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = ({ all, w: physSec }) => {
+const LegacyBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number; rest?: boolean }> = ({ all, w: physSec, rest }) => {
   const meshes = useMemo(() => {
     const byTex = new Map<TexName, DebrisPiece[]>();
     for (const piece of all) {
@@ -252,7 +262,7 @@ const LegacyBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = 
   for (const { m: mesh, list } of meshes) {
     let count = 0;
     for (const piece of list) {
-      const placed = state(piece, physSec);
+      const placed = state(piece, physSec, rest);
       if (!placed) continue;
       dummy.position.set(...placed.p);
       dummy.quaternion.copy(placed.q);
@@ -272,7 +282,8 @@ const LegacyBlockDebris: React.FC<{ all: readonly DebrisPiece[]; w: number }> = 
   );
 };
 
-export const BlockDebris: React.FC<{ P: FxParams; w: number }> = ({ P: fx, w: physSec }) => {
+/** rest：落地的碎块摆正（不给 = 落地停在翻滚的角度，6-3 下坠、边城追兵照旧） */
+export const BlockDebris: React.FC<{ P: FxParams; w: number; rest?: boolean }> = ({ P: fx, w: physSec, rest }) => {
   const all = useMemo(() => build(fx), [fx]);
-  return USE_ROUGH_SHAFT ? <RoughBlockDebris all={all} w={physSec} /> : <LegacyBlockDebris all={all} w={physSec} />;
+  return USE_ROUGH_SHAFT ? <RoughBlockDebris all={all} w={physSec} rest={rest} /> : <LegacyBlockDebris all={all} w={physSec} rest={rest} />;
 };
