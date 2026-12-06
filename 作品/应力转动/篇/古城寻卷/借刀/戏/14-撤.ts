@@ -371,9 +371,10 @@ const liuRaw = (a: number): LiuState => {
     hidden: offStage(a),
   };
 };
-// 同黄叛；另有起跑前蹲下杖指脚下、井底举杖那两下。杖指脚下那一下缓在接缝前：火箭跳那发按 rocketA − 0.1 的杖头出膛，缓在接缝后杖头就挪了，炸的时刻跟着差 2 毫秒
+// 同黄叛；另有起跑前蹲下杖指脚下、井底举杖那两下。杖指脚下那一下缓在接缝前：火箭跳那发按 rocketA − 0.1 的杖头出膛，缓在接缝后杖头就挪了，炸的时刻跟着差 2 毫秒。
+//   这一处连朝向缓、拉长到 0.15 秒：拧身向东（liuYawPre，到 liuRunA + 0.1 才拧完）被杖指脚下截断，不缓就一帧补转 42°，近景占画面六成（看片 12-05）
 export const liuAt = easeSeams(liuRaw, [
-  { t: liuRunA }, { t: rocketA - 0.12, before: true }, ...leapSeams(liuRun), { t: liuDrop.t1, before: true, lead: LAND_LEAD }, { t: castA, dur: 0.1 }, { t: blastA },
+  { t: liuRunA }, { t: rocketA - 0.12, before: true, yaw: true, dur: 0.15 }, ...leapSeams(liuRun), { t: liuDrop.t1, before: true, lead: LAND_LEAD }, { t: castA, dur: 0.1 }, { t: blastA },
 ]);
 
 // ---------- 迫击炮与 100–120 m/s 超高速火箭跳特效（爆坑级 + 破风锥 + 定向推冲环！） ----------

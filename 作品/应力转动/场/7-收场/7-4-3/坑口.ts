@@ -175,18 +175,38 @@ const shot2ActorPose = (who: '刘' | '黄', t: number): FigurePose => {
   return pose;
 };
 
+// 腾空：蹿出井口腿往下蹬直 → 上升时右膝收到胸前、左腿往后下方伸（跨步那样剪开）、上身前倾，过了顶点也这么剪着 → 落地前 REACH_SEC 秒两腿往前下伸出去找地。
+//   过了顶点两腿一起收、上身又直着，就像坐在半空的椅子上（用户 12-05 嫌像伪人，姿势体检空中坐姿）；右膝最多收到 110°（方块腿折过 110 小腿就埋进大腿）
+const REACH_SEC = 0.26;
+const AIR_KNEE_MAX = 110;
+const airPose = (leap: Jump, t: number, armRScale: number): FigurePose => {
+  const p = flightPose(leap, t, { place: false, armRScale });
+  const u = clamp01((t - leap.f0) / leap.T);
+  const split = smoothstep01((u - 0.28) / 0.24);
+  const reach = smoothstep01((REACH_SEC - (leap.f1 - t)) / 0.2);
+  return {
+    ...p,
+    pitch: lerp(p.pitch - 22 * split, -8, reach),
+    legR: lerp(p.legR, 46, reach),
+    kneeR: lerp(Math.min(AIR_KNEE_MAX, (p.kneeR ?? 0) + 28 * split), 28, reach),
+    legL: lerp(p.legL - 44 * split, 24, reach),
+    kneeL: lerp(Math.max(0, (p.kneeL ?? 0) - 10 * split), 40, reach),
+    // 找地时两臂往两边张着保持平衡：flightPose 伸手找地那段往里收 20～30°，前臂、上臂插进身子
+    armRRoll: lerp(p.armRRoll, Math.min(p.armRRoll, 6), reach),
+    armLRoll: lerp(p.armLRoll, Math.min(p.armLRoll, 6), reach),
+  };
+};
+// 着地：腿先是空中伸着找地的样子，LAND_IN 秒里压进深蹲卸力（不缓就是一着地那一帧蹲到底，膝 19 → 98、上身 5 → −33，看片 12-05）；
+//   膝最多屈到 LAND_KNEE_MAX（landPoseSec 压到最深是 139，姿势体检超出活动度）
+const LAND_IN = 0.1;
+const LAND_KNEE_MAX = 112;
+
 export const leaperPose = (who: '刘' | '黄', t: number): FigurePose | null => {
   if (t >= pitShot1End) return shot2ActorPose(who, t);
   const spec = who === '刘' ? liuSpec : huangSpec;
   const { leap, skidTo, armRScale } = spec;
   if (t < leap.f0) return null; // 还在百米竖井下
-  if (t < leap.f1) {
-    // 高速冲出井口带空中前倾翻身收腿姿态（不僵直）：右膝收、左腿往后下方伸。两腿一起再收，上身前倾又不够，就成了坐在半空（用户 12-05 嫌像伪人）
-    const p = flightPose(leap, t, { place: false, armRScale });
-    const u = clamp01((t - leap.f0) / leap.T);
-    const flip = Math.sin(Math.PI * clamp01((u - 0.28) / 0.48));
-    return { ...p, pitch: p.pitch - 22 * flip, kneeR: (p.kneeR ?? 0) + 28 * flip, legL: (p.legL ?? 0) - 44 * flip, kneeL: Math.max(0, (p.kneeL ?? 0) - 10 * flip) };
-  }
+  if (t < leap.f1) return airPose(leap, t, armRScale);
   const s = t - leap.f1;
   // 重落滑刹：沿北沿地面滑行 1.2~1.4m（先快后慢减速），同时深蹲卸力
   const skidProgress = 1 - (1 - clamp01(s / SKID_SEC)) ** 2;
@@ -194,7 +214,9 @@ export const leaperPose = (who: '刘' | '黄', t: number): FigurePose | null => 
   foot[2] = surfaceZ(foot[0], foot[1]);
   if (s < SKID_SEC) {
     const land = landPoseSec(foot, leap.yaw, s, SKID_SEC, 0.35);
-    return { ...land, pitch: land.pitch - 12 * (1 - skidProgress) };
+    const pressed = { ...land, pitch: land.pitch - 12 * (1 - skidProgress), kneeR: Math.min(LAND_KNEE_MAX, land.kneeR ?? 0), kneeL: Math.min(LAND_KNEE_MAX, land.kneeL ?? 0) };
+    if (s >= LAND_IN) return pressed;
+    return { ...mixPose(airPose(leap, leap.f1 - 1e-6, armRScale), pressed, smoothstep01(s / LAND_IN)), loc: pressed.loc };
   }
   const c = shaftCellCenter();
   const facePitYaw = yawTo(skidTo, add(c, [0, 0.3, -1.5]));
