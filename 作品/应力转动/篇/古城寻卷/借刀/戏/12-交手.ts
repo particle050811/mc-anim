@@ -364,6 +364,10 @@ const iaiDraw: Pose = { pitch: -30, headPitch: 22, twist: -46, legR: 64, kneeR: 
 // 高位横架：右手举到额前、刀身朝左前横在头和巨拳之间（原来平端在胸口，拳越过刀砸进头里，看片丁 12-05 必改 1）
 const iaiHit: Pose = { pitch: -24, headPitch: 18, twist: 30, legR: 70, kneeR: 96, legL: -40, kneeL: 46, armR: 130, armRYaw: -10, armRRoll: 0, elbowR: 35, armL: -10, armLRoll: -30, elbowL: 30, headYaw: -18 };
 const slideLow: Pose = { pitch: -30, headPitch: 26, squash: 0.94, legR: 44, kneeR: 110, legL: -10, kneeL: 70, legRRoll: -24, legLRoll: -24, armR: 70, armRYaw: 10, armRRoll: 16, elbowR: 30, armL: 52, armLRoll: 14, elbowL: 70, twist: 10 };
+const ARM_R = ['armR', 'armRRoll', 'armRYaw', 'elbowR'];
+const ARM_L = ['armL', 'armLRoll', 'armLYaw', 'elbowL'];
+/** 去掉几个关节：这几个关节另用自己的关键帧排，不跟这一帧走 */
+const without = (p: Pose, names: readonly string[]): Pose => Object.fromEntries(Object.entries(p).filter(([k]) => !names.includes(k))) as Pose;
 
 const liTrack = poseTrack([
   // 0.00–1.42：高墙断梁半蹲收势冷眼瞥东
@@ -371,8 +375,12 @@ const liTrack = poseTrack([
   { t: LOOK_SHOT, pose: { ...poses.tense, pitch: -14, headPitch: 12, kneeR: 44, kneeL: 34, legR: 30, legL: -14 }, ease: 'linear' },
   // 1.42–1.64：耳畔尖啸，猛转头仰望东北上空绿焰并压低蹬砖
   { t: LOOK_SHOT + 0.1, pose: { ...poses.tense, pitch: -4, headPitch: 36, headYaw: -20, armR: 26, elbowR: 44, armL: 24, elbowL: 48 }, ease: 'out' },
-  { t: T.liJump - 0.03, pose: { ...poses.iaiReady, pitch: -30, headPitch: 26, kneeR: 104, kneeL: 92, legR: 68, legL: 36, armR: -28, armL: -36 }, ease: 'in' },
-  { t: T.liJump + 0.06, pose: { ...poses.airSpread, pitch: -20, armR: 146, armRRoll: 30, armL: 146, armLRoll: 30, legR: 12, legL: -28, kneeR: 12, kneeL: 22 }, ease: 'snap' },
+  // 两手另排、不跟腿一起 snap：下蹲时往后摆，蹬地时 0.15 秒一路甩过头顶（近景，跟腿一起 snap 就是两拳一帧从垂着蹿到脸前，每帧 75°，看片 12-05）。
+  //   右臂这一段 armRYaw 一直是 −64（轨上头一个写它的是交锋的 iaiDraw），armR 往后摆会斜着扫进后腰，所以右臂靠外展（roll 负）往后带
+  { t: T.liJump - 0.075, pose: { armR: -4, armRRoll: -20, elbowR: 24, armL: -22, armLRoll: -10, elbowL: 26 } },
+  { t: T.liJump - 0.03, pose: { ...without(poses.iaiReady, [...ARM_R, ...ARM_L]), pitch: -30, headPitch: 26, kneeR: 104, kneeL: 92, legR: 68, legL: 36 }, ease: 'in' },
+  { t: T.liJump + 0.06, pose: { ...without(poses.airSpread, [...ARM_R, ...ARM_L]), pitch: -20, legR: 12, legL: -28, kneeR: 12, kneeL: 22 }, ease: 'snap' },
+  { t: T.liJump + 0.075, pose: { armR: 146, armRRoll: 30, elbowR: 20, armL: 146, armLRoll: 30, elbowL: 20 } },
   { t: T.liJump + 0.28, pose: { ...poses.tuck }, ease: 'inOut' },
   { t: T.liLand - 0.14, pose: { ...poses.airSpread, pitch: -14, legR: 50, kneeR: 50, legL: 20, kneeL: 60 }, ease: 'inOut' },
   { t: T.liLand, pose: { ...poses.heroLand }, ease: 'in' },
