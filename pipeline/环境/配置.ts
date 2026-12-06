@@ -67,9 +67,9 @@ const configItems = {
   主机: { 变量: 'ANIM_HOST', note: '本机名（写进锁和运行记录）', isPath: false, 默认: () => os.hostname() },
   记忆: {
     变量: 'ANIM_MEMORY',
-    note: 'agent-context 里本作品的记忆目录（规矩表出处 M/ 的根；anim check 查引用的记忆在不在，不在本机就跳过）',
+    note: '项目记忆目录：主检出的 .agents/memory/（用户 12-06 定记忆搬进项目文件夹）。规矩表出处 M/ 的根，anim check 查引用的记忆在不在',
     isPath: true,
-    默认: () => path.join(os.homedir(), 'Developer', 'company', 'agent-context', 'memory', 'projects', 'stress-rotation-comic'),
+    默认: () => path.join(mainCheckout(), '.agents', 'memory'),
   },
 } satisfies Record<string, ItemDef>;
 
