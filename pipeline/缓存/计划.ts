@@ -4,7 +4,8 @@ import path from 'node:path';
 import { codeRoot, mainCheckout } from '../环境/路径.ts';
 import { listWorks } from '../环境/作品.ts';
 import { masterDir } from '../环境/作品数据.ts';
-import { config, dataRoot, dataPath, draftRoot, runDir, terrainRoot } from '../环境/配置.ts';
+import { config, dataRoot, dataPath, draftRoot, runDir, runLogDir, terrainRoot } from '../环境/配置.ts';
+import { draftKeepHours, previewDraftRefs } from '../环境/草稿.ts';
 import { runCapture } from '../环境/子进程.ts';
 import { scanBundles, bundleKeepReasons } from './打包.ts';
 import { 读进程 } from '../闸/孤儿.ts';
@@ -18,12 +19,12 @@ import { collectTerrainRefs, scanTerrainDir, planTerrainVersions, type TerrainCh
 import { defaultDeliveryKeep, scanDeliveriesDir, planDeliveries, type DeliveryEntry } from './旧交付.ts';
 import { releaseDir } from '../分发/发布.ts';
 import {
-  KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planLegacyMedia, planTemp, planDrafts, planWebpack, planStaging, scanStaging,
-  type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type WebpackEntry,
+  KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planLegacyMedia, planTemp, planDrafts, planDraftDir, planRunRecords, planWebpack, planStaging, scanStaging,
+  type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type DraftDirEntry, type WebpackEntry,
 } from './回收.ts';
 
 export { defaultDeliveryKeep };
-export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '列段', '逐帧校验', 'webpack', '发布', '旧地形', '旧交付', '去重'] as const;
+export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '运行记录', '列段', '逐帧校验', 'webpack', '发布', '旧地形', '旧交付', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
@@ -31,24 +32,33 @@ export type ReclaimOptions = {
   work: string[];
   type: ReadonlySet<ReclaimClass>;
   recentDays: number;
+  /** 按日期起名的草稿（Agent 的中间稿）几小时没动删 */
+  draftHours: number;
+  /** 不按日期起名的草稿（配音候选、合包暂存）几天没动删 */
   draftDays: number;
+  runRecordDays: number;
   webpackDays: number;
   columnSegDays: number;
   frameCheckDays: number;
   deliveryKeep: number;
   now: number;
 };
-// 草稿默认留 4 天（用户 11-30 定收紧到 3～5 天）；列段重解存档只要几分钟，不长期屯（用户 11-30 定收紧到 14 天）；
-// 逐帧校验的基准图 4K 整段一段约 0.5～1 GB，一般存完当天就比
-export const defaultDays = { recent: 2, draftDays: 4, webpack: 3, columnSeg: 14, frameCheck: 7 };
+// 草稿：按日期起名的 5 小时（用户 12-06 定，数在 环境/草稿.ts，建草稿夹时顺手清用同一个）；不按日期起名的（配音候选、合包暂存）照 11-30 定的 4 天（用户定收紧到 3～5 天）。
+// 列段重解存档只要几分钟，不长期屯（用户 11-30 定收紧到 14 天）；逐帧校验的基准图 4K 整段一段约 0.5～1 GB，一般存完当天就比。
+// 运行记录 30 天是 Agent 定的（12-06）：它是复盘近期出错、查谁占着资源用的，一个月够回头查；长期的耗时统计在 run/logs/耗时.tsv（一条命令一行，不删）。
+//   现在每月约 1.3 万份、约 60 MB，留 30 天约 1.3 万份。出片（film、render）的不删：认指纹要翻（回收.ts 的 planRunRecords）
+export const defaultDays = { recent: 2, draftHours: draftKeepHours, draftDays: 4, runRecord: 30, webpack: 3, columnSeg: 14, frameCheck: 7 };
 
 export type WebpackRootPlan = { root: string; currentVersion: string | null; entryList: WithReasons<WebpackEntry>[] };
 export type ReclaimPlan = {
-  media: WithReasons<MediaFile>[];
+  /** segmentGone：清单里没有了的段（回收.ts 的 planMedia） */
+  media: (WithReasons<MediaFile> & { segmentGone?: boolean })[];
   /** 已退役 CRF1 时代旧母版（.mkv / .x264.mkv，11-06 决策/0014 后不再使用） */
   legacyMedia: WithReasons<LegacyMediaFile>[];
   tempFiles: WithReasons<PlainFile>[];
-  drafts: WithReasons<DirEntry>[];
+  drafts: WithReasons<DraftDirEntry>[];
+  /** run/运行记录/ 的 JSON（回收.ts 的 planRunRecords） */
+  runRecords: WithReasons<PlainFile & { keepMs: number }>[];
   columnSegs: WithReasons<DirEntry>[];
   /** anim verify frames --save 留的基准图目录（run/逐帧校验/<作品>/<名>/<段键>/） */
   frameCheckImages: WithReasons<DirEntry>[];
@@ -172,8 +182,9 @@ export const planFrameCheckImages = (dir: string, o: Pick<ReclaimOptions, 'work'
     { now: o.now, days: o.frameCheckDays },
   );
 
-export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}): Promise<ReclaimPlan> => {
-  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+/** reportOnly：false 时不量只报大小的目录、不列 run/、cache/ 下不认识的（顺手回收只要删的那几类，见 顺手.ts） */
+export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: string) => void = () => {}, extra: { reportOnly?: boolean } = {}): Promise<ReclaimPlan> => {
+  const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
   const warn = (s: string) => plan.warnings.push(s);
   const isWanted = (c: ReclaimClass) => o.type.has(c);
 
@@ -184,6 +195,8 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
     const cacheEntries = new Set(fs.existsSync(masterRoot) ? fs.readdirSync(masterRoot, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : []);
     const targetWorks = o.work.length ? o.work : [...new Set([...knownWorks.keys(), ...cacheEntries])].sort();
     const keep = new KeepSet();
+    /** 各作品清单里现有的段（已删段的切片不按「最近一份」留）；清单读不出的作品不在表里 */
+    const liveKeys = new Map<string, Set<string>>();
     const needMasterKeep = isWanted('母版') || isWanted('去重');
     // 自足的交付、有认可参考的认可不再钉（用户 10-30 定「这个未来用不到的就删」）
     if (needMasterKeep) addDelivery(keep, dataPath('交付'), dataRoot(), warn, { unpin: true });
@@ -197,12 +210,13 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
       }
       if (needMasterKeep) {
         addApprovals(keep, workRoot, (segKey) => masterDir(segKey, work), warn, { unpin: true, referenceFile: referenceFileLookup(work) });
-        await addCurrentFingerprints(keep, work, warn, onProgress);
+        const keys = await addCurrentFingerprints(keep, work, warn, onProgress);
+        if (keys) liveKeys.set(work, keys);
       }
     }
     for (const work of targetWorks) {
       const mediaScan = scanMedia(dataPath('cache', '母版', work), '母版', work, { now: o.now });
-      if (needMasterKeep) plan.media.push(...planMedia(mediaScan.media, keep, { now: o.now, recentDays: o.recentDays }));
+      if (needMasterKeep) plan.media.push(...planMedia(mediaScan.media, keep, { now: o.now, recentDays: o.recentDays, liveKeys: liveKeys.get(work) }));
       if (isWanted('旧母版')) plan.legacyMedia.push(...planLegacyMedia(mediaScan.legacyMedia, keep, { now: o.now, recentDays: o.recentDays }));
       if (isWanted('残留')) plan.tempFiles.push(...planTemp(mediaScan.tempFiles, o.now));
       if (mediaScan.unknownFiles.length) plan.unknownGroups.push({ 位置: `cache/母版/${work}`, entryList: mediaScan.unknownFiles.map((f) => ({ ...f, name: path.relative(dataPath('cache', '母版', work), f.path) })) });
@@ -213,7 +227,8 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
 
   if (isWanted('残留')) plan.打包 = scanBundles(o.now);
   if (isWanted('残留')) plan.staging = planStaging(scanStaging(stagingRoot(), config('主机')), o.now);
-  if (isWanted('草稿')) plan.drafts = planDrafts(listDir(draftRoot()), { now: o.now, days: o.draftDays });
+  if (isWanted('草稿')) plan.drafts = planDraftDir(draftRoot(), { now: o.now, hours: o.draftHours, days: o.draftDays, references: () => previewDraftRefs() });
+  if (isWanted('运行记录')) plan.runRecords = planRunRecords(runLogDir(), { now: o.now, days: o.runRecordDays });
   // 区域源 读时记用过；按区域 sha 寻址，一个文件一个文件算
   if (isWanted('列段')) plan.columnSegs = planDrafts(listDir(dataPath('cache', '列段')).flatMap((d) => listDir(d.path)), { now: o.now, days: o.columnSegDays });
   if (isWanted('逐帧校验')) plan.frameCheckImages = planFrameCheckImages(dataPath('run', '逐帧校验'), o);
@@ -276,11 +291,13 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
     if (scan.unknownEntries.length) plan.unknownGroups.push({ 位置: '交付', entryList: scan.unknownEntries });
   }
 
-  for (const [posDir, purpose] of Object.entries(reportOnlyDirs)) {
-    const p = path.join(dataRoot(), ...posDir.split('/'));
-    if (fs.existsSync(p)) plan.reportOnly.push({ 位置: posDir, purpose: purpose, size: dirSize(p) });
+  if (extra.reportOnly !== false) {
+    for (const [posDir, purpose] of Object.entries(reportOnlyDirs)) {
+      const p = path.join(dataRoot(), ...posDir.split('/'));
+      if (fs.existsSync(p)) plan.reportOnly.push({ 位置: posDir, purpose: purpose, size: dirSize(p) });
+    }
+    plan.unknownGroups.push({ 位置: 'run', entryList: unrecognizedEntries(runDir(), runKnownNames) }, { 位置: 'cache', entryList: unrecognizedEntries(dataPath('cache'), cacheKnownNames) });
   }
-  plan.unknownGroups.push({ 位置: 'run', entryList: unrecognizedEntries(runDir(), runKnownNames) }, { 位置: 'cache', entryList: unrecognizedEntries(dataPath('cache'), cacheKnownNames) });
   plan.unknownGroups = plan.unknownGroups.filter((x) => x.entryList.length);
 
   if (isWanted('去重')) {
@@ -300,8 +317,8 @@ export type ExecResult = { deletedCount: number; deletedSize: number; skipped: s
 
 const dayMs = 24 * 3600 * 1000;
 
-/** 照计划删、克隆。删之前再看一眼：文件这会儿又被改过（近期天数内）就跳过；去重在删完以后按现状重找一遍（sha 用账本里的，不重算） */
-export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'recentDays' | 'draftDays' | 'webpackDays' | 'columnSegDays' | 'frameCheckDays'>, now = Date.now()): Promise<ExecResult> => {
+/** 照计划删、克隆。删之前再看一眼：文件这会儿又被改过（近期天数内；草稿、运行记录照各项的 keepMs）就跳过；去重在删完以后按现状重找一遍（sha 用账本里的，不重算） */
+export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'recentDays' | 'webpackDays' | 'columnSegDays' | 'frameCheckDays'>, now = Date.now()): Promise<ExecResult> => {
   const r: ExecResult = { deletedCount: 0, deletedSize: 0, skipped: [], failed: [], cloneCount: 0, cloneSavedBytes: 0 };
   const removeFile = (p: string, byteSize: number, isRecent: (modifiedAt: number) => boolean, recursive: boolean) => {
     try {
@@ -337,7 +354,8 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const f of plan.tempFiles) if (!f.reason.length) removeFile(f.path, f.size, withinDays(1), false);
   // 计划算完到删之间可能有人开始烘焙同一个包：删前再看一眼锁
   for (const d of plan.staging) if (!d.reason.length) removeFile(d.path, d.size, (modifiedAt) => withinDays(1)(modifiedAt) || isLockHeld(`${d.path}.写入.lock`, config('主机')), true);
-  for (const d of plan.drafts) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.draftDays), true);
+  for (const d of plan.drafts) if (!d.reason.length) removeFile(d.path, d.size, (modifiedAt) => now - modifiedAt < d.keepMs, true);
+  for (const f of plan.runRecords) if (!f.reason.length) removeFile(f.path, f.size, (modifiedAt) => now - modifiedAt < f.keepMs, false);
   for (const d of plan.columnSegs) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.columnSegDays), false);
   for (const d of plan.frameCheckImages) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.frameCheckDays), true);
   for (const w of plan.webpack) for (const e of w.entryList) if (!e.reason.length) removeFile(e.path, e.size, e.hash === null ? () => false : withinDays(o.webpackDays), true);

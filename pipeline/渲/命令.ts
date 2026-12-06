@@ -7,6 +7,7 @@ import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { selectSegs } from '../清单/清单.ts';
 import { newPreviewDir } from '../预览/预览.ts';
+import { casualReclaim } from '../缓存/顺手.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
 import { renderStillFrames } from './渲.ts';
 import { bench } from './测速.ts';
@@ -81,6 +82,7 @@ export const renderCommands: Record<string, Command> = {
       }
       const [selector, ...frameArgs] = p.位置;
       if (!selector || !frameArgs.length || !p.value['--to-preview']) throw new UsageError('要 anim still <段> <帧…> --to-preview <主题>');
+      await casualReclaim();
       const cues = await runCuesBeforeRender();
       const segments = await selectSegs([selector]);
       if (segments.length !== 1) throw new UsageError(`still 一次只渲一段，「${selector}」对上了 ${segments.length} 段`);

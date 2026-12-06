@@ -9,6 +9,7 @@ import { runForeground } from '../环境/子进程.ts';
 import { newPreviewDir } from './预览.ts';
 import { cleanupSummary, planDefaultCleanup, planPreviewOnlyCleanup, executeCleanup, previewKeepDays } from './清理.ts';
 import { referencedDraftHint, sweepDraftsOnce } from '../环境/草稿.ts';
+import { casualReclaim } from '../缓存/顺手.ts';
 import { dataRoot } from '../环境/配置.ts';
 import { loadAllSegments } from '../清单/清单.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
@@ -131,6 +132,7 @@ export const previewCommands: Record<string, Command> = {
         console.error(`!! 预览清理没做成（预览照建）：${(e as Error).message}`);
       }
       sweepDraftsOnce();
+      await casualReclaim();
       const dir = newPreviewDir(p.位置[1]!);
       runRecord.artifacts.push(dir);
       console.log(dir);

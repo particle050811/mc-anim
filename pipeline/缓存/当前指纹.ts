@@ -12,8 +12,8 @@ import type { KeepSet } from './回收.ts';
 /** 缺字节时打进包的是占位，出片会先补字节再算指纹，这里没补，算出来的和渲染时的对不上 */
 const untrustedReason = (fp: SegFingerprint) => (fp.items.缺字节?.length ? `指纹里记了缺字节 ${fp.items.缺字节.length} 件（先 anim assets seed / pull）` : null);
 
-/** 作品 的各段在各渲染级别下的当前切片进保留集；算的时候临时切到这部作品，算完切回去 */
-export const addCurrentFingerprints = async (keep: KeepSet, work: string, warn: (s: string) => void = () => {}, onProgress: (s: string) => void = () => {}) => {
+/** 作品 的各段在各渲染级别下的当前切片进保留集；算的时候临时切到这部作品，算完切回去。返回清单里的段键（gc 认已删段），清单读不出返回 null */
+export const addCurrentFingerprints = async (keep: KeepSet, work: string, warn: (s: string) => void = () => {}, onProgress: (s: string) => void = () => {}): Promise<Set<string> | null> => {
   const prevWork = getSpecifiedWork();
   setSpecifiedWork(work);
   try {
@@ -23,7 +23,7 @@ export const addCurrentFingerprints = async (keep: KeepSet, work: string, warn: 
     } catch (e) {
       warn(`${work} 的清单读不出（${(e as Error).message.split('\n')[0]}），这部作品的母版整个留着`);
       keep.addDir(dataPath('cache', '母版', work), { type: '算不出', note: '清单读不出' });
-      return;
+      return null;
     }
     onProgress(`${work}：算 ${segments.length} 段 ${renderLevels.join('、')} 级的指纹`);
     const addOne = (r: SegArtifact, level: RenderLevel) => {
@@ -57,6 +57,7 @@ export const addCurrentFingerprints = async (keep: KeepSet, work: string, warn: 
         }
       }
     }
+    return new Set(segments.map((s) => s.key));
   } finally {
     setSpecifiedWork(prevWork);
   }

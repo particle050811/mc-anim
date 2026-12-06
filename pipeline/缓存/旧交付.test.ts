@@ -90,9 +90,9 @@ describe('旧交付', () => {
     // 删前二次检查：modifiedA 刚被改过，应跳过
     writeFile('交付/甲/1102-0000-将更新A/补充.txt', 'new', now);
     const plan: ReclaimPlan = {
-      media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: planned, reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [],
+      media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: planned, reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [],
     };
-    const r = await runReclaim(plan, { recentDays: 2, draftDays: defaultDays.draftDays, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
+    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
     expect(r.deletedCount).toBe(1);
     expect(r.skipped).toHaveLength(1);
     expect(r.failed).toEqual([]);
