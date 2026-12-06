@@ -393,7 +393,7 @@ export type BlockResult = { block: string; ok: boolean; files: number; bytes: nu
 export type ApplyOptions = { machine: string; commit: string; log: (line: string) => void; now?: () => number; progressEverySec?: number };
 
 /** 逐块 rsync（不带 -n），每块报传了几个、多少、用时；全部跑完往盘上 00-备份记录.md 追加一行。一块失败接着跑下一块 */
-export const applyBackup = async (plan: BackupPlan, o: ApplyOptions): Promise<{ ok: boolean; results: BlockResult[]; recordFile: string; sec: number }> => {
+export const applyBackup = async (plan: BackupPlan, o: ApplyOptions): Promise<{ ok: boolean; results: BlockResult[]; recordFile: string; sec: number; cleaned: { files: number; bytes: number } }> => {
   if (plan.blockers.length) throw new Error(`有 ${plan.blockers.length} 项 ✗，不同步：${plan.blockers.join('；')}`);
   const now = o.now ?? Date.now;
   const started = now();
