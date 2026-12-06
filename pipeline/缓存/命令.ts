@@ -50,7 +50,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
   if (plan.打包.length) total += printSubtotal('系统打包', plan.打包, '个目录');
   if (plan.staging.length) total += printSubtotal('地形暂存', plan.staging, '个目录');
   if (plan.drafts.length) total += printSubtotal('草稿', plan.drafts, '个目录');
-  // 只因为被预览引用才留的：提示挪进预览夹（同 环境/草稿.ts 建夹时顺手清的提示）
+  // 只因为被预览引用才留的：列出来（引用就是留着的标记，跟着预览夹留，见 环境/草稿.ts）
   for (const d of plan.drafts) if (d.referencedBy && d.reason.length === 1) console.log(`         ${referencedDraftHint({ name: d.name, by: d.referencedBy })}`);
   if (plan.runRecords.length) total += printSubtotal('运行记录', plan.runRecords, '份');
   if (plan.columnSegs.length) total += printSubtotal('列段', plan.columnSegs, '个');
@@ -115,7 +115,7 @@ export const cacheCommands: Record<string, Command> = {
     note:
       '缓存回收，默认只打印要删什么、能省多少，--apply 才删。母版（切片 mp4、声音 wav）只删旧指纹的媒体文件（.指纹.json 留着），当前指纹不删；留还没有认可参考的认可那版、还没自足的交付引用的、每段每级别画面声音各最近一份（这个检出的清单里没有了的段不算这条）、近期渲的、近 2 小时用过的、别的还在的检出用过的；' +
       '旧母版是 11-06 退役的 CRF1 时代 .mkv、.x264.mkv（只删媒体文件，不碰 .指纹.json 和现行 mp4、wav）；' +
-      '留下的内容相同的克隆成共享块（Mac，sha 按路径、大小、修改时间缓存在 cache/sha缓存.json）；草稿：按日期起名的（Agent 的中间稿）最新改动超过 --draft-hours 小时的删（和建草稿夹时顺手清的同一条），不按日期起名的（配音候选、合包暂存）超过 --draft-days 天的删，预览 .md 按路径引用的留、提示挪进预览夹；运行记录（run/运行记录/）超过 --run-record-days 天的删，film、render 的出片记录留着（anim reuse 查旧切片是哪个提交渲的）；地形烘焙中断留下的暂存删；系统临时打包超过 24 小时且能确认无进程使用才删（归残留）；webpack 缓存旧 Remotion 版本的整个删、超过天数没用的删；列段缓存超过天数没读过的删；anim verify frames --save 留的基准图（run/逐帧校验/<作品>/<名>/<段键>/）超过天数没动的删、.tsv 留着（之后只能比 sha）；发布附件（cache/发布/*.tar）各检出各作品的发布锁都不引用、又不是近期打的删（不看 --work）；旧地形（terrain/<包>/<版本>/）各检出 assets/地形版本.json 与各作品发布锁都不引用、且非近期改动的删，任一检出或锁读不出就整类留着（不看 --work）；旧交付（交付/<作品>/<目录>/，绝不碰 发布/）默认保留每部作品最新 N 份、含定稿、未自足、近期及异常目录；' +
+      '留下的内容相同的克隆成共享块（Mac，sha 按路径、大小、修改时间缓存在 cache/sha缓存.json）；草稿：按日期起名的（Agent 的中间稿）最新改动超过 --draft-hours 小时的删（和建草稿夹时顺手清的同一条），不按日期起名的（配音候选、合包暂存）超过 --draft-days 天的删，预览 .md 按路径引用的留（跟着引用它的预览夹留，归档以后再删）；运行记录（run/运行记录/）超过 --run-record-days 天的删，film、render 的出片记录留着（anim reuse 查旧切片是哪个提交渲的）；地形烘焙中断留下的暂存删；系统临时打包超过 24 小时且能确认无进程使用才删（归残留）；webpack 缓存旧 Remotion 版本的整个删、超过天数没用的删；列段缓存超过天数没读过的删；anim verify frames --save 留的基准图（run/逐帧校验/<作品>/<名>/<段键>/）超过天数没动的删、.tsv 留着（之后只能比 sha）；发布附件（cache/发布/*.tar）各检出各作品的发布锁都不引用、又不是近期打的删（不看 --work）；旧地形（terrain/<包>/<版本>/）各检出 assets/地形版本.json 与各作品发布锁都不引用、且非近期改动的删，任一检出或锁读不出就整类留着（不看 --work）；旧交付（交付/<作品>/<目录>/，绝不碰 发布/）默认保留每部作品最新 N 份、含定稿、未自足、近期及异常目录；' +
       '音频数等只报大小，run/、cache/ 下不认识的只报告。--apply 过渲染闸。--work 只限定母版、旧母版、旧交付、逐帧校验、去重。草稿、运行记录、列段、webpack 每天第一次 anim still、anim preview new 时顺手回收（只 stat，不过闸，结果记在 run/logs/顺手回收.tsv）。',
     跑: async (args, runRecord) => {
       const p = parseArgs(args, { toggles: ['--apply', '--verbose'], value: ['--recent-days', '--draft-hours', '--draft-days', '--run-record-days', '--webpack-days', '--list-days', '--frame-check-days', '--delivery-keep'], multiValue: ['--only'] });

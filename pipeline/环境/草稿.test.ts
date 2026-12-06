@@ -117,7 +117,7 @@ describe('草稿只留 5 小时', () => {
     expect(treeStat(path.join(root, '没有'))).toEqual({ size: 0, latest: 0 });
   });
 
-  it('一个进程每个草稿根只清一次，打删了多少和引用提示；出错只报一行', () => {
+  it('一个进程每个草稿根只清一次，打删了多少；预览引用着的留下、不提示；出错只报一行', () => {
     const root = tempRoot();
     const preview = tempRoot();
     const old = Date.now() - 6 * hourMs;
@@ -128,9 +128,9 @@ describe('草稿只留 5 小时', () => {
     const lines: string[] = [];
     sweepDraftsOnce(root, { previewRoot: preview, log: (l) => lines.push(l) });
     expect(fs.readdirSync(root)).toEqual([`${stamp(old)}-工作-留`]);
-    expect(lines).toEqual([`草稿清理：删了 1 个超过 5 小时没动的草稿夹（0 MB）`, `草稿 ${stamp(old)}-工作-留 被预览夹 1206-0000-给人看 引用，没删：挪进预览夹（同盘 mv 不占空间），链接跟着改`]);
+    expect(lines).toEqual([`草稿清理：删了 1 个超过 5 小时没动的草稿夹（0 MB）`]);
     sweepDraftsOnce(root, { previewRoot: preview, log: (l) => lines.push(l) });
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(1);
     // 草稿根是个文件：读不了目录，只报一行
     sweepDraftsOnce(writeAt(tempRoot(), '是文件', old), { log: (l) => lines.push(l) });
     expect(lines.at(-1)).toMatch(/^!! 草稿清理没做成（照常建夹）：/);

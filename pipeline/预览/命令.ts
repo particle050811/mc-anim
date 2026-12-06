@@ -148,7 +148,7 @@ export const previewCommands: Record<string, Command> = {
   preview: {
     usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${framesUsage} | ${gridUsage}`,
     note:
-      'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下（只留 5 小时：最新改动超过 5 小时的草稿夹建草稿夹时顺手删，给人看的挪进预览夹）。每次 new 先顺手清理一遍。' +
+      'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下（只留 5 小时：最新改动超过 5 小时的草稿夹建草稿夹时顺手删；给人看的在预览 .md 里按绝对路径引用，引用着的跟着预览夹留）。每次 new 先顺手清理一遍。' +
       'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、5 小时没动、预览 .md 没引用的。默认只打印。' +
       'frames：从成片按帧号抽图，Agent 自己看的默认长边 1920 的 JPEG，--full 出原样 PNG，详见 anim help preview。' +
       'grid：把几张图拼成一张，每格写自定标签（名字 + 说明两行）、可加标题；成对给「图 标签」或 --from 清单 toml，详见 anim help preview',
@@ -157,7 +157,7 @@ export const previewCommands: Record<string, Command> = {
         `用法：anim preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}]`,
         '',
         'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下。每次 new 先顺手清理一遍。',
-        '草稿只留 5 小时（用户 12-06 定）：按日期起名、夹里最新改动超过 5 小时的草稿夹，每次建草稿夹（new、still、film --draft、verify、diff、frames……）时顺手删；主检出 预览/ 里的 .md 按路径引用的不删，提示挪进预览夹。给人看的从草稿挪进预览夹（同盘 mv 不占空间）。',
+        '草稿只留 5 小时（用户 12-06 定）：按日期起名、夹里最新改动超过 5 小时的草稿夹，每次建草稿夹（new、still、film --draft、verify、diff、frames……）时顺手删；主检出 预览/ 里的 .md 按路径引用的不删：引用就是留着的标记，跟着引用它的预览夹留，预览夹归档以后再删。给人看的草稿不用挪，在预览 .md 里照交付的成片那样按绝对路径引用（用户 12-06）。',
         'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿照上面的规矩删。默认只打印',
         '',
         framesHelp(),

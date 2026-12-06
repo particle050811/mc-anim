@@ -167,6 +167,6 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   opts.runRecord.artifacts.push(filmPath);
   console.log(`成片 ${filmPath}：${manifest.durationSec.toFixed(2)} 秒，${totalFrames} 帧，${finalSound.lufs.toFixed(1)} LUFS`);
   if (trial) console.log(`试看片（草稿，没进切片缓存、交付）在 ${dir}`);
-  else if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付；5 小时没动就删，要给人看挪进预览夹）在 ${dir}`);
+  else if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付；5 小时没动就删，要给人看就在预览 .md 里按绝对路径引用，引用着的跟着预览夹留）在 ${dir}`);
   return { dir, film: filmPath, manifest };
 };
