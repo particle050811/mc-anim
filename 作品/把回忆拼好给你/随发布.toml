@@ -4,3 +4,5 @@
 "repo" = "particle050811/mc-anim"
 "label" = "assets-v1"
 "segment" = ["全部"]
+# 成片发布夹挂 Release 的 tag 前缀：tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，docs/决策/0020-发布命令.md；11-03 起用）
+"filmTag" = "film-huiyi"

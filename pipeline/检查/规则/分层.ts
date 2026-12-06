@@ -28,7 +28,7 @@ export const pipelineLayers: { layer: string; paths: string[]; why: string }[] =
   { layer: '验收', paths: ['验收/'], why: '段签、认指纹、逐帧校验：拿渲出来的东西比' },
   { layer: '缓存', paths: ['缓存/'], why: '缓存回收：要知道哪些切片还被段签、成片引着' },
   { layer: '出片', paths: ['出片/'], why: '渲段、拼成片：唯一的出片路，用到上面所有层' },
-  { layer: '工具', paths: ['检查/', '预览/', '适配器/'], why: '检查、预览、平台适配：站在管线顶上看全局，管线本身不引它们' },
+  { layer: '工具', paths: ['检查/', '预览/', '适配器/', '发布夹/'], why: '检查、预览、平台适配、发布夹（开夹核交付要算指纹，挂 Release 前要跑 check assets --release）：站在管线顶上看全局，管线本身不引它们' },
   { layer: '入口', paths: ['cli/'], why: '命令行入口和各目录的 命令.ts：只有 cli 引它们' },
 ];
 
