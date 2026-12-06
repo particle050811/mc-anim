@@ -369,6 +369,8 @@ const ARM_L = ['armL', 'armLRoll', 'armLYaw', 'elbowL'];
 /** 去掉几个关节：这几个关节另用自己的关键帧排，不跟这一帧走 */
 const without = (p: Pose, names: readonly string[]): Pose => Object.fromEntries(Object.entries(p).filter(([k]) => !names.includes(k))) as Pose;
 
+/** 收石：左手从中止那一刻起这么久按到腰间，传送石跟着手到腰间才收掉 */
+const STONE_STOW = 0.06;
 const liTrack = poseTrack([
   // 0.00–1.42：高墙断梁半蹲收势冷眼瞥东
   { t: 0, pose: { ...poses.tense, pitch: -16, headPitch: 10, kneeR: 48, kneeL: 38, legR: 32, legL: -14 } },
@@ -390,7 +392,10 @@ const liTrack = poseTrack([
   { t: T.liStop, pose: { ...poses.tense, pitch: -12, headPitch: 8, legR: 24, kneeR: 36, legL: -14, kneeL: 26, armR: 12, armRRoll: 10, elbowR: 24 }, ease: 'out' },
   { t: T.warpReach + 0.08, pose: { ...poses.tense, pitch: -12, headPitch: 10, legR: 24, kneeR: 34, legL: -14, kneeL: 24, armR: 10, armRRoll: 12, elbowR: 22, armL: 30, armLRoll: 12, armLYaw: -6, elbowL: 46, headYaw: 6 }, ease: 'inOut' },
   { t: T.warpAbort - 0.02, pose: { ...poses.tense, pitch: -14, headPitch: 10, legR: 24, kneeR: 36, legL: -16, kneeL: 26, armR: 12, armRRoll: 12, elbowR: 24, armL: 32, armLRoll: 12, armLYaw: -6, elbowL: 44, headYaw: -8 }, ease: 'inOut' },
-  { t: T.warpAbort + 0.12, pose: { ...poses.iaiReady, pitch: -22, headPitch: 18, kneeR: 66, kneeL: 48 }, ease: 'snap' },
+  // 左手攥着传送石按回腰间、石头到腰间才收掉（见 handL），再去扣鞘：不在胸前一帧没了（看片 12-05）
+  { t: T.warpAbort + STONE_STOW, pose: { armL: 10, armLRoll: 0, elbowL: 40 }, ease: 'out' },
+  { t: T.warpAbort + 0.12, pose: { ...without(poses.iaiReady, ARM_L), pitch: -22, headPitch: 18, kneeR: 66, kneeL: 48 }, ease: 'snap' },
+  { t: T.warpAbort + 0.16, pose: { armL: poses.iaiReady.armL, armLRoll: poses.iaiReady.armLRoll, elbowL: poses.iaiReady.elbowL } },
   // 4.22：仓促居合横架巨爪 → 滑退 5.2m
   { t: T.clash - f(5), pose: iaiDraw, ease: 'inOut' },
   { t: T.clash, pose: iaiHit, ease: 'linear' },
@@ -454,7 +459,7 @@ export const liYingAt = (a: number): LiYingState => {
     trail: [{ start: sheathePlan.trail.start, end: sheathePlan.trail.end }],
     afterimage: (a > T.liJump + 0.04 && a < T.liStop - 0.04) || (a >= T.dodge0 && a <= T.dodge1 + 0.04) ? 'highSpeed' : false,
     // 3.25–3.52s 探手摸出传送石一瞬 + 7.65s 起正面低姿戒备握紧传送石读条
-    handL: (a >= T.warpReach && a <= T.warpAbort) || a >= PRESS_A - 0.05 ? 'warp' : undefined,
+    handL: (a >= T.warpReach && a <= T.warpAbort + STONE_STOW) || a >= PRESS_A - 0.05 ? 'warp' : undefined,
   };
 };
 
