@@ -310,7 +310,7 @@ export const scanWorktreeRoot = async (wtRoot: string, registered: readonly Work
       const inner = innerDirs(dir);
       out.push({
         dir,
-        text: `多出来的数据根（真的在 ${dataRoot}）：里面有 ${inner.join('、') || '（空）'}，${sizeText(await pathSize(dir))}，最后改动 ${utcShort(latestMtime(dir, 4))}。多半是哪次把数据根算成了 worktree 的上一级；核对后并进真数据根或删掉`,
+        text: `多出来的数据根（真的在 ${dataRoot}）：里面有 ${inner.join('、') || '（空）'}，${sizeText(await pathSize(dir))}，最后改动 ${utcShort(latestMtime(dir, 4))}。多半是数据根算错留下的（12-01 那次是相对路径的 ANIM_DATA，现在直接报错，见 环境/配置.ts）；核对后并进真数据根或删掉`,
       });
     } else out.push({ dir, text: '不是 git worktree（git worktree list 里没有）：多半是删 worktree 没删干净，看过没用就删' });
   }
