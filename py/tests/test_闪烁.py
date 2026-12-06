@@ -14,7 +14,7 @@ W, H = 160, 90
 
 
 def texture():
-    from scipy import ndimage
+    from scipy import ndimage  # pyright: ignore[reportMissingImports]
     rng = np.random.default_rng(0)
     big = ndimage.gaussian_filter(rng.random((H + 40, W + 120)).astype(np.float32), 2.0)
     return (big - big.min()) / (big.max() - big.min()) * 200 + 20
