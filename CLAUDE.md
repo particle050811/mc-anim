@@ -33,6 +33,8 @@ anim reuse <选择器…> --reason "…" [--sample N] [--accept-within-threshold
 anim verify [<段>] [--render]  |  verify accept <段…> --reason …  |  verify backfill [<选择器>]
 anim verify frames <选择器…> [--frames a-b] --save <名> | --compare <名> [--keep-images <目录>]   不写切片，不碰段签和认可
 anim verify collide [<段…>]   古城借刀的碰撞、机位体检：穿模、悬空陷地、撞了没碎、镜头入墙贴墙、主体被挡太小出画，刀的刀穿身、砍中够不着、碎早了、火花离刀（用户 12-05），不渲染（用户 12-03 定留）
+anim verify flicker <成片|段…> | verify loudness <成片|段…>   复看用：闪烁检测（光流对齐后找一两帧跳变的像素团，按段内帧报、带 --tele 复查命令，粒子会误报）、逐段响度（积分、真峰、最响最静、长静），报告出到 run/草稿/
+anim probe <脚本.ts> [参数…]   跑一段探针 TS（认 @engine/、@库/ 和 JSON 的 asset:，作品文件按 ANIM_WORK_ROOT 拼路径）查数，不自己写加载脚本
 anim diff <A旧> <B新> [--to-preview <主题>] [--frames …|--every n] [--offset ±n]  |  anim still <段> <帧…> --to-preview <主题> --vs <检出|分支|main>   改前改后对比：出旧｜新｜差、块统计、最差几处的 --tele 复查命令
 anim impact [--vs <检出|分支|提交>] [--at …] [<段选择器…>] [--json]   改动影响面：两份代码各算全片快照（段长、声音、切镜、动作轨），不渲染列出连锁平移和平移以外真变了的（docs/时间轴.md）
 anim assets add <id> <文件> | measure [--check] | vendor | seed | pack [--upload] | pull   （0005、0006）

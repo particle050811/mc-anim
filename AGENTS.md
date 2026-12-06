@@ -7,3 +7,5 @@
 - 不自己合进 main，不 push：在自己的分支上提交，合并交给用户或主 Agent。
 
 用户说「发布」时照 `.claude/skills/film-release/SKILL.md` 的顺序做（命令是 `anim release`，推送、挂 Release 每次先问用户）。
+
+其余流程技能也在 `.claude/skills/`，每个一份 `SKILL.md`，碰到对应的事照里面的步骤做：`review-round`（复看一轮：试看片、成片交给用户前怎么复看画面和声音）、`subagent-brief`（派活任务书的通用部分）、`intake-check`（收货核查：审别人交回来的活）。

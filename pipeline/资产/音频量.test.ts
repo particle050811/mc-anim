@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { withAudioMetadata, parseEbur128 } from './音频量.ts';
+import { withAudioMetadata, parseEbur128, parseEbur128Blocks, measureEbur128 } from './音频量.ts';
 
 // ffmpeg 7 的 ebur128 汇总（entity.warden.roar.1.ogg）
 const ebuSummary = `[Parsed_ebur128_0 @ 0x1] t: 3.299979   TARGET:-23 LUFS    M: -71.0 S: -16.6     I: -15.5 LUFS       LRA:  20.0 LU  SPK:  -0.3 dBFS
@@ -54,5 +54,34 @@ describe('音频元数据', () => {
     expect(r.duration).toBeCloseTo(1, 2);
     expect(r.peakDb).toBeCloseTo(-24.08, 0);
     expect(r.loudness).toBeLessThan(r.peakDb!);
+  });
+
+  it('逐块行：t、瞬时、短时、各声道里最大的帧峰值；窗没满的 -120.7 照给；累计的 SPK、TPK 不当帧峰值', () => {
+    const log = `[Parsed_ebur128_1 @ 0x9] t: 0.0999792  TARGET:-23 LUFS    M:-120.7 S:-120.7     I: -70.0 LUFS       LRA:   0.0 LU  FTPK:  -5.6  -5.4 dBFS  TPK:  -5.6  -5.4 dBFS
+[Parsed_ebur128_1 @ 0x9] t: 0.399979   TARGET:-23 LUFS    M: -14.2 S:-120.7     I: -14.2 LUFS       LRA:   0.0 LU  FTPK:  -6.8  -inf dBFS  TPK:  -5.6  -5.4 dBFS
+${ebuSummary}`;
+    expect(parseEbur128Blocks(log)).toEqual([
+      { t: 0.0999792, momentary: -120.7, shortTerm: -120.7, framePeak: -5.4 },
+      { t: 0.399979, momentary: -14.2, shortTerm: -120.7, framePeak: -6.8 },
+      { t: 3.299979, momentary: -71, shortTerm: -16.6 },
+    ]);
+  });
+
+  // 前 1 秒静音、后 1 秒正弦：截后一截量和单独一段正弦量的一样（atrim 按样本截）；整条的积分响度被静段边上的块拉低；逐块 20 块
+  it.skipIf(!hasFfmpeg)('range 按样本截一截量，blocks 给逐 100 毫秒块', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), '音频量-'));
+    const [f, sine] = [path.join(d, '半静.flac'), path.join(d, '正弦.flac')];
+    spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=1:sample_rate=48000', '-af', 'adelay=1000:all=1,volume=0.5', f]);
+    spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=1:sample_rate=48000', '-af', 'volume=0.5', sine]);
+    const whole = measureEbur128(f, { peak: 'true', blocks: true });
+    const tail = measureEbur128(f, { peak: 'true', range: { startSec: 1, endSec: 2 } });
+    const head = measureEbur128(f, { range: { startSec: 0, endSec: 1 } });
+    expect(tail.lufs).toBe(measureEbur128(sine, { peak: 'true' }).lufs);
+    expect(whole.lufs).toBeLessThan(tail.lufs!);
+    expect(head.peak).toBe(-Infinity);
+    expect(whole.blocks).toHaveLength(20);
+    expect(whole.blocks![5]!.momentary).toBeLessThan(-100);
+    expect(whole.blocks![19]!.momentary).toBeCloseTo(tail.lufs!, 0);
+    expect(tail.blocks).toBeUndefined();
   });
 });
