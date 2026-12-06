@@ -5,6 +5,8 @@
 // 做法照 12-06 主 Agent 第一次手动同步：盘上 <盘>/mc-anim-备份/数据根/ 下保持数据根里的原路径，每块跑一次 rsync -rt --modify-window=1。
 // 盘是 exFAT：没有符号链接、硬链接、克隆、Unix 权限，修改时间精度 10 毫秒（所以 --modify-window=1）。不带 -l，符号链接跳过（archive/ 里有指向已删 Codex worktree 的断链）；
 // 不带 -pgo。只增不删：不加 --delete，本机删了的盘上照留。
+// 例外是 Mac 往 exFAT 写文件时另写的 ._ 文件（AppleDouble，存扩展属性，每个占一簇，12-06 盘上 3.9 万个、5 GB）：不是备份的数据，
+// 用户 12-06 定只清备份目录里的、同步完顺手清（cleanAppleDouble）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { isInside, sizeText } from '../环境/worktree盘点.ts';
@@ -440,7 +442,43 @@ export const applyBackup = async (plan: BackupPlan, o: ApplyOptions): Promise<{ 
   const sec = (now() - started) / 1000;
   const ok = results.every((r) => r.ok);
   const recordFile = appendRecord(plan.backupRoot, { time: utcTime(started), machine: o.machine, commit: o.commit, sec, results });
-  return { ok, results, recordFile, sec };
+  // 写记录也会再生一个 ._，所以放在最后
+  const cleaned = cleanAppleDouble(plan.backupRoot, plan.mirrorRoot, plan.dataRoot);
+  if (cleaned.files) o.log(`清掉盘上备份目录里 Mac 写的 ._ 文件 ${cleaned.files} 个、${sizeText(cleaned.bytes)}`);
+  return { ok, results, recordFile, sec, cleaned };
+};
+
+/** AppleDouble 文件头的魔数（00 05 16 07） */
+const appleDoubleMagic = Buffer.from([0x00, 0x05, 0x16, 0x07]);
+
+const isAppleDouble = (file: string) => {
+  const head = Buffer.alloc(4);
+  const fd = fs.openSync(file, 'r');
+  try {
+    return fs.readSync(fd, head, 0, 4, 0) === 4 && head.equals(appleDoubleMagic);
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+/**
+ * 删备份目录（backupRoot）里 Mac 写的 ._ 文件：名字 ._ 开头、文件头是 AppleDouble 的魔数、本机数据根同一路径没有这个文件（真有 ._ 开头的数据文件就照留）。
+ * 只动 backupRoot 底下，盘上别的目录不碰（用户 12-06 定）
+ */
+export const cleanAppleDouble = (backupRoot: string, mirrorRoot: string, dataRoot: string): { files: number; bytes: number } => {
+  if (!fs.existsSync(backupRoot)) return { files: 0, bytes: 0 };
+  let files = 0;
+  let bytes = 0;
+  for (const e of fs.readdirSync(backupRoot, { recursive: true, withFileTypes: true })) {
+    if (!e.isFile() || !e.name.startsWith('._')) continue;
+    const f = path.join(e.parentPath, e.name);
+    if (isInside(f, mirrorRoot) && fs.existsSync(path.join(dataRoot, path.relative(mirrorRoot, f)))) continue;
+    if (!isAppleDouble(f)) continue;
+    bytes += fs.statSync(f).size;
+    fs.rmSync(f);
+    files++;
+  }
+  return { files, bytes };
 };
 
 export const recordRow = (r: { time: string; machine: string; commit: string; sec: number; results: readonly BlockResult[] }) => {

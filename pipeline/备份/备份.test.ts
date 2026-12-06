@@ -68,6 +68,26 @@ describe.skipIf(!hasRsync)('anim backup（真 rsync）', () => {
     expect(listAll(disk)).toEqual([]);
   });
 
+  it('--apply 完清掉备份目录里 Mac 写的 ._ 文件：要 AppleDouble 魔数、本机没有同名文件，备份目录外的不碰', async () => {
+    const appleDouble = Buffer.concat([Buffer.from([0x00, 0x05, 0x16, 0x07]), Buffer.alloc(60)]);
+    write('game/a.txt', '数据');
+    fs.mkdirSync(path.join(dataRoot, 'game'), { recursive: true });
+    fs.writeFileSync(path.join(dataRoot, 'game', '._真数据'), appleDouble);
+    await applyBackup(await planBackup({ dataRoot, disk, blocks }, deps()), quiet);
+    const root = path.join(disk, backupDirName);
+    fs.writeFileSync(mirror('game/._a.txt'), appleDouble);
+    fs.writeFileSync(mirror('game/._不是AppleDouble'), '普通文本');
+    fs.writeFileSync(path.join(root, `._${recordFileName}`), appleDouble);
+    fs.writeFileSync(path.join(disk, '._盘上别处'), appleDouble);
+    const r = await applyBackup(await planBackup({ dataRoot, disk, blocks }, deps()), quiet);
+    expect(r.cleaned).toEqual({ files: 2, bytes: 128 });
+    expect(fs.existsSync(mirror('game/._a.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(root, `._${recordFileName}`))).toBe(false);
+    expect(fs.existsSync(mirror('game/._真数据'))).toBe(true);
+    expect(fs.existsSync(mirror('game/._不是AppleDouble'))).toBe(true);
+    expect(fs.existsSync(path.join(disk, '._盘上别处'))).toBe(true);
+  });
+
   it('--apply：逐块同步、保留修改时间，只增不删；盘上记录每次追加一行', async () => {
     write('game/世界/level.dat', '旧', 1_700_000_000);
     write('run/logs/耗时.tsv', '一行', 1_700_000_100);
