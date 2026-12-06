@@ -22,6 +22,7 @@ anim --low-priority <命令>                      排在全部普通票后面，
 anim env | doctor | check [--fast|--deep|--all-works] | studio   全局 --debug 打调用栈（或 ANIM_DEBUG=1）
 anim film <选择器…> [--rerender] [--level 视频|预览] [--share] [--draft|--delivery] [--name <名>]   唯一的出片路：缺的段当场渲成切片再接成片；--draft（或 --name 以「工作-」开头）直出草稿夹不写交付（docs/决策/0014-单一出片路.md）
 anim film --cut <剪辑表> [--draft|--delivery] [--name <名>] [--share]   发布版剪辑：照作品 发布/<名>.toml 截段头尾、插高光、黑场、定格，各截从切片截出重压再接（docs/决策/0019-发布剪辑表.md）
+anim release new <交付夹> --name <一句话> --cover <图> | release upload <发布夹> [--apply]   开发布夹（交付和代码对不上不开），挂 GitHub Release 留存（默认预演，--apply 每次先问用户）；顺序见技能 film-release（docs/决策/0020-发布命令.md）
 REMOTION_ANIM_TRIAL='{…}' anim film <段> [--frames a-b]   试看片：编码同切片、能和成片比，出到数据根 run/草稿/，不写切片、段签、交付（engine/core/试看.ts）
 anim trial list                                 试看名字、「关」能关的项、调试环境变量的登记表（engine/core/调试开关.ts，新名字先登记）
 anim still <段> <帧…> --to-preview <主题> [--per-frame] [--tele …]   多帧默认同页连出，逐像素比用 --per-frame；看远处细节用 --tele 原生渲，不要裁图放大（docs/望远.md）

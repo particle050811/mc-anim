@@ -20,19 +20,22 @@ import { computeRepoBundle } from './随仓库.ts';
 import { terrainDir, readReleaseLock, missingAttachmentCount, type ReleaseLock, type Attachment } from './发布锁.ts';
 
 export const releaseTableName = '随发布.toml';
-export type ReleaseManifest = { repo: string; label: string; segment: string[] };
+/** filmTag：成片发布夹挂 Release 的 tag 前缀，tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，docs/决策/0020-发布命令.md）；只有字节要发的作品可以不写 */
+export type ReleaseManifest = { repo: string; label: string; segment: string[]; filmTag?: string };
 
 /** GitHub 一个 Release 附件要小于 2 GiB */
-const attachmentLimitBytes = 2 * 1024 ** 3;
+export const attachmentLimitBytes = 2 * 1024 ** 3;
 
-/** 随发布.toml：仓库 = "<owner>/<repo>"，标签 = "<tag>"，段 = [段键或章, …]（章写成字符串） */
+/** 随发布.toml：仓库 = "<owner>/<repo>"，标签 = "<tag>"，段 = [段键或章, …]（章写成字符串），可选 filmTag */
 export const readReleaseManifest = (text: string): ReleaseManifest => {
   const d = parse(text) as Record<string, unknown>;
   const expectedShape = `${releaseTableName} 要写 "repo" = "<owner>/<repo>"、"label" = "<tag>"、"segment" = ["<段键或章>", …]`;
   if (typeof d.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(d.repo)) throw new Error(expectedShape);
   if (typeof d.label !== 'string' || !/^[\x21-\x7e]+$/.test(d.label)) throw new Error(`${expectedShape}（标签只用 ASCII）`);
   if (!Array.isArray(d.segment) || !d.segment.length || d.segment.some((x) => typeof x !== 'string' || !x)) throw new Error(expectedShape);
-  return { repo: d.repo, label: d.label, segment: d.segment as string[] };
+  // tag 和附件名都从它来：GitHub 会改掉附件名里的非 ASCII，所以只许小写 ASCII
+  if (d.filmTag !== undefined && (typeof d.filmTag !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(d.filmTag))) throw new Error(`${releaseTableName} 的 "filmTag" 只用小写 ASCII 字母、数字和 -（成片 Release 的 tag 前缀，如 "film-huiyi"）`);
+  return { repo: d.repo, label: d.label, segment: d.segment as string[], ...(typeof d.filmTag === 'string' ? { filmTag: d.filmTag } : {}) };
 };
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');

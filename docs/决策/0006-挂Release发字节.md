@@ -15,7 +15,7 @@
 
 | 什么 | 在哪 |
 |---|---|
-| 发哪些段 | `<作品根>/随发布.toml`：`仓库`、`标签`、`段`；应力转动写的是 `particle050811/mc-anim`、`assets-v1`、`["6", "7", "核对"]` |
+| 发哪些段 | `<作品根>/随发布.toml`：`仓库`、`标签`、`段`；应力转动写的是 `particle050811/mc-anim`、`assets-v1`、`["6", "7", "核对"]`。另有 `filmTag`：成片发布夹挂 Release 的 tag 前缀（`anim release upload`，`0020-发布命令.md`） |
 | 发哪些字节 | 和随仓库发同一个算法（`随仓库.ts` 的 `算随仓库`），加这些段 `段.ts` 声明的地形包，版本取 `assets/地形版本.json` |
 | 附件 | 字节一个 tar `bytes-<sha 列表的 sha 前 12 位>.tar`，布局同 `store/`；地形每个包版本一个 tar `terrain-<版本>.tar`，布局同 `terrain/<包>/<版本>/`。名字只用 ASCII（GitHub 会改掉非 ASCII 的附件名），单个附件不超过 2 GiB |
 | 锁 | `<作品根>/发布锁.json`（`anim assets pack` 生成，不手改）：仓库、标签，每个附件的名字、sha256、大小、里面是什么 |
