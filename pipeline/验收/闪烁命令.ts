@@ -161,23 +161,22 @@ const fmtLoc = (input: FlickerInput, first: number, last: number) => {
 const fmtSec = (frame: number, fps: number) => (frame / fps).toFixed(2);
 const fmtScore = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 
-/** 各段：串数、分（面积 × 强度之和，比两轮片子用）、整帧数；按串的第一帧归段 */
+/** 各段：串数、分（面积 × 强度之和，比两轮片子用）、整帧数；按串的第一帧归段，按片里先后排。剪辑表的片里同一段隔开又出现（开头钩子、收尾）的另起一行 */
 export const segmentTotals = (runs: readonly Pick<FlickerRun, 'first' | 'weight'>[], globals: readonly Pick<FlickerGlobal, 'frame'>[], locate: FlickerInput['locate']) => {
-  const rows = new Map<string, { seg: string; firstFrame: number; runs: number; weight: number; globals: number }>();
-  const row = (frame: number) => {
-    const seg = locate(frame)?.segKey ?? '（不在段里）';
-    let r = rows.get(seg);
-    if (!r) rows.set(seg, (r = { seg, firstFrame: frame, runs: 0, weight: 0, globals: 0 }));
-    r.firstFrame = Math.min(r.firstFrame, frame);
-    return r;
-  };
-  for (const r of runs) {
-    const x = row(r.first);
-    x.runs++;
-    x.weight += r.weight;
+  const items = [...runs.map((r) => ({ frame: r.first, weight: r.weight, isGlobal: false })), ...globals.map((g) => ({ frame: g.frame, weight: 0, isGlobal: true }))].sort((a, b) => a.frame - b.frame);
+  const rows: { seg: string; firstFrame: number; lastFrame: number; runs: number; weight: number; globals: number }[] = [];
+  for (const x of items) {
+    const seg = locate(x.frame)?.segKey ?? '（不在段里）';
+    let r = rows.at(-1);
+    if (r?.seg !== seg) rows.push((r = { seg, firstFrame: x.frame, lastFrame: x.frame, runs: 0, weight: 0, globals: 0 }));
+    r.lastFrame = x.frame;
+    if (x.isGlobal) r.globals++;
+    else {
+      r.runs++;
+      r.weight += x.weight;
+    }
   }
-  for (const g of globals) row(g.frame).globals++;
-  return [...rows.values()].sort((a, b) => a.firstFrame - b.firstFrame);
+  return rows;
 };
 
 /** 一路输入的报告段落 */
@@ -194,7 +193,7 @@ export const flickerSection = (input: FlickerInput, r: FlickerResult, o: { list:
     '',
   ];
   if (totals.length > 1 || totals[0]?.seg !== '（不在段里）') {
-    lines.push('各段（串按第一帧归段；分 = 面积 × 强度之和，同一段两轮比着看）：', '', '| 段 | 串 | 分 | 整帧 |', '|---|---|---|---|', ...totals.map((t) => `| ${t.seg} | ${t.runs} | ${fmtScore(t.weight)} | ${t.globals || ''} |`), '');
+    lines.push('各段（串按第一帧归段；分 = 面积 × 强度之和，同一段两轮比着看；剪辑表的片里同一段出现两次的分两行）：', '', '| 段 | 片里帧（报的） | 串 | 分 | 整帧 |', '|---|---|---|---|---|', ...totals.map((t) => `| ${t.seg} | ${t.firstFrame}–${t.lastFrame} | ${t.runs} | ${fmtScore(t.weight)} | ${t.globals || ''} |`), '');
   }
   if (r.globals.length) {
     lines.push('整帧（报的像素超过画面的一成半：闪白、反色、一两帧的短镜、震屏，多半是设计的，复看时确认）：', '', '| 帧 | 秒 | 段 段内帧 | 宽 | 占 | 强度 | 亮暗 |', '|---|---|---|---|---|---|---|');

@@ -47,12 +47,13 @@ describe('recheckCommand', () => {
 });
 
 describe('segmentTotals', () => {
-  it('串按第一帧归段、按片里先后排，整帧另数', () => {
-    const rows = segmentTotals([{ first: 300, weight: 5 }, { first: 10, weight: 2 }, { first: 20, weight: 3 }, { first: 285, weight: 1 }], [{ frame: 299 }], locate);
+  it('串按第一帧归段、按片里先后排，整帧另数；同一段隔开又出现的另起一行', () => {
+    const rows = segmentTotals([{ first: 300, weight: 5 }, { first: 10, weight: 2 }, { first: 20, weight: 3 }, { first: 285, weight: 1 }, { first: 480, weight: 7 }], [{ frame: 299 }], (f) => (f >= 470 ? { segKey: '9-测甲', frame: f } : locate(f)));
     expect(rows).toEqual([
-      { seg: '9-测甲', firstFrame: 10, runs: 2, weight: 5, globals: 0 },
-      { seg: '（不在段里）', firstFrame: 285, runs: 1, weight: 1, globals: 0 },
-      { seg: '9-测乙', firstFrame: 299, runs: 1, weight: 5, globals: 1 },
+      { seg: '9-测甲', firstFrame: 10, lastFrame: 20, runs: 2, weight: 5, globals: 0 },
+      { seg: '（不在段里）', firstFrame: 285, lastFrame: 285, runs: 1, weight: 1, globals: 0 },
+      { seg: '9-测乙', firstFrame: 299, lastFrame: 300, runs: 1, weight: 5, globals: 1 },
+      { seg: '9-测甲', firstFrame: 480, lastFrame: 480, runs: 1, weight: 7, globals: 0 },
     ]);
   });
 });
