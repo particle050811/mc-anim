@@ -23,18 +23,17 @@ import sound17 from "asset:音效/cataclysm.remnant_tail_slam_3";
 import sound18 from "asset:音效/cataclysm.sword_stomp";
 import sound19 from "asset:音效/entity.generic.explode.1";
 import sound20 from "asset:音效/entity.lightning_bolt.thunder.2";
-import sound21 from "asset:音效/entity.warden.heartbeat.1";
-import sound22 from "asset:音效/entity.warden.heartbeat.2";
-import sound23 from "asset:音效/entity.warden.heartbeat.3";
-import sound24 from "asset:音效/entity.warden.heartbeat.4";
-import sound25 from "asset:音效/entity.warden.hurt.3";
-import sound26 from "asset:音效/entity.warden.sonic_boom.1";
-import sound27 from "asset:音效/entity.warden.sonic_charge.1";
-import sound28 from "asset:音效/entity.warden.tendril_clicks.1";
-import sound29 from "asset:音效/entity.warden.tendril_clicks.2";
-import sound30 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
-import sound31 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound32 from "asset:音效/item.elytra.flying";
+import sound21 from "asset:音效/entity.warden.heartbeat.2";
+import sound22 from "asset:音效/entity.warden.heartbeat.3";
+import sound23 from "asset:音效/entity.warden.heartbeat.4";
+import sound24 from "asset:音效/entity.warden.hurt.3";
+import sound25 from "asset:音效/entity.warden.sonic_boom.1";
+import sound26 from "asset:音效/entity.warden.sonic_charge.1";
+import sound27 from "asset:音效/entity.warden.tendril_clicks.1";
+import sound28 from "asset:音效/entity.warden.tendril_clicks.2";
+import sound29 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
+import sound30 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
+import sound31 from "asset:音效/item.elytra.flying";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -59,18 +58,17 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.sword_stomp": sound18,
     "音效/entity.generic.explode.1": sound19,
     "音效/entity.lightning_bolt.thunder.2": sound20,
-    "音效/entity.warden.heartbeat.1": sound21,
-    "音效/entity.warden.heartbeat.2": sound22,
-    "音效/entity.warden.heartbeat.3": sound23,
-    "音效/entity.warden.heartbeat.4": sound24,
-    "音效/entity.warden.hurt.3": sound25,
-    "音效/entity.warden.sonic_boom.1": sound26,
-    "音效/entity.warden.sonic_charge.1": sound27,
-    "音效/entity.warden.tendril_clicks.1": sound28,
-    "音效/entity.warden.tendril_clicks.2": sound29,
-    "音效/irons_spellbooks.spell.shockwave.cast": sound30,
-    "音效/irons_spellbooks.spell.sonic_boom.cast": sound31,
-    "音效/item.elytra.flying": sound32,
+    "音效/entity.warden.heartbeat.2": sound21,
+    "音效/entity.warden.heartbeat.3": sound22,
+    "音效/entity.warden.heartbeat.4": sound23,
+    "音效/entity.warden.hurt.3": sound24,
+    "音效/entity.warden.sonic_boom.1": sound25,
+    "音效/entity.warden.sonic_charge.1": sound26,
+    "音效/entity.warden.tendril_clicks.1": sound27,
+    "音效/entity.warden.tendril_clicks.2": sound28,
+    "音效/irons_spellbooks.spell.shockwave.cast": sound29,
+    "音效/irons_spellbooks.spell.sonic_boom.cast": sound30,
+    "音效/item.elytra.flying": sound31,
   },
   表: soundTable,
 };

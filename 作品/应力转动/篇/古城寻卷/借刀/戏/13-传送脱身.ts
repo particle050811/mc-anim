@@ -103,7 +103,10 @@ const walk: WardenMove = {
 };
 const sniff = wardenSniff({ from: { p: W_SNIFF, entityYaw: walkYaw }, startSec: walkA[1] });
 const wMove = wardenChain([tail, walk, sniff]);
-export const wardenAt = (a: number): WardenState => ({ ...wardenStateOf(wMove.at(a), { heartbeatTicks: 10 }), sec: storyAt(key, a) });
+// 监守者的游戏秒（待机晃动、心跳、脉动斑纹）接着 7-交手 段尾往下走：两段同一机位顺接，按本段故事秒算比 7-交手 段尾多出 0.65 秒（7-交手 的顿帧），
+//   接缝那一帧头往左上跳、触须上的斑纹变样（看片 12-05）。本段段尾切镜接 7-撤，那里跳一下看不出
+const WARDEN_SEC0 = storyAt('7-交手', T12);
+export const wardenAt = (a: number): WardenState => ({ ...wardenStateOf(wMove.at(a), { heartbeatTicks: 10 }), sec: WARDEN_SEC0 + a });
 
 // ---------- 李樱：正面低姿戒备（绝不背手演假死），右手扣刀柄、左手腰侧前攥传送石，1.10s 按满 32 刻果断传走 ----------
 const faceW = yawFromTo(li, W);
