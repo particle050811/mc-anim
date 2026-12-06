@@ -120,6 +120,12 @@ const faceEastWall = nearAngle(yawToward(1, 0), yawToward(1, -0.11));
 /** 「城」那一镜到这儿为止：落羊毛那一镜的机位在他飞的那条线边上 1.4 米，再早切过去他还在镜头背后，头 4 帧画里只有一块羊毛（复看甲 轻）；
  *  这几帧他在「城」画心里往远处飞，看得见 */
 const SHOT_CITY_END = jumpGap.land - 0.14;
+// 弯腰开箱屁股往后坐一点：两腿各往前 8°。lootPose 原样上身前倾 18°、两条大腿几乎竖直，站着翻箱子那一秒重心落在脚尖前 0.15 格（姿势体检：重心出脚，用户 12-05 要像真人）
+const lootStance = (foot: V3, yaw: number, progress: number): FigurePose => {
+  const p = lootPose(foot, yaw, progress, 1);
+  const bend = -p.pitch / 18;
+  return { ...p, legR: p.legR + 8 * bend, legL: p.legL + 8 * bend };
+};
 export const liYingAt = (t: number): LiYingState => {
   if (t < jump0.t0) return { pose: placePose(poses.tense, jump0.at(jump0.t0), yawToward(-1, 0)), blade: sheathed, hidden: true };
   if (t < landRoom.t1) {
@@ -148,7 +154,7 @@ export const liYingAt = (t: number): LiYingState => {
   if (t < T.standUp) {
     const k = win(t, T.open - 0.15, T.uiOut);
     // 转身转完以前就开箱：朝向接着上一支的 yaw 走（落地后 0.24 秒转完）
-    const loot = lootPose(standFeet, yaw, Math.min(0.66, k * 1.25), 1);
+    const loot = lootStance(standFeet, yaw, Math.min(0.66, k * 1.25));
     const crouch = placePose({ ...poses.tense, pitch: -14, kneeR: 50, kneeL: 44, legR: 34, legL: 18 }, standFeet, yaw);
     const p = mixPose(crouch, loot, smoothstep01(win(t, T.open - 0.15, T.open + 0.05)));
     // 看提示：眼睛扫过去（头微抬一下又低回），嘴角一撇（现在只能用头一偏代）
@@ -161,7 +167,7 @@ export const liYingAt = (t: number): LiYingState => {
   //   站起、转头和跨步三样按权混成一路（原来分三支各算各的，跨步那一帧头、腰、左臂各跳一下）
   const look = smoothstep01(win(t, T.lookEast, T.lookEast + 0.15));
   const stand = smoothstep01(win(t, T.standUp, T.standUp + 0.2));
-  const loot = lootPose(standFeet, faceChest, 0.66, 1);
+  const loot = lootStance(standFeet, faceChest, 0.66);
   const up = mixPose(loot, placePose(poses.tense, standFeet, faceChest), stand);
   const standing: FigurePose = { ...up, headYaw: lerp(up.headYaw ?? 0, -22, look), headPitch: (up.headPitch ?? 0) + 8 * look, twist: lerp(up.twist ?? 0, -10, look) };
   const k = smoothstep01(win(t, T.stepUp, T.onWall));

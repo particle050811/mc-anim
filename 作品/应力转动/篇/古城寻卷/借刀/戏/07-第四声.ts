@@ -18,7 +18,7 @@ import { storyAt } from '../时钟.ts';
 import * as b6 from './06-迫击炮.ts';
 import { handoffB2 } from './交接.ts';
 import { SENSOR4, SHRIEKERS, bowAimAt, groundBlend, onWool, segmentVibrations, smoothYaw, timedSpline, trackPoint, woolAtOf, woolSpans } from './承-走位.ts';
-import { boundJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
+import { hopJoints, liftFeet, liPoses, liuPoses, strikeArc, strikeWindow } from './承-姿势.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { actionTime, type ArrowState, type Beat, type BlockPos, type BoostRingDef, type BowFanSpec, type BreakDef, type EnvDef, type HitEvent, type HitStop, type HuangPanState, type LiuState, type LiYingState, type PressedBlockDef, type ScreenFx, type ShieldState, type ShotDef } from './类型.ts';
@@ -142,11 +142,19 @@ const liAir = (t: number) => t > HOP_IN.t0 && t < HOP_IN.t1;
 const breathe = (a: number) => Math.sin(a * 5.2) * 2.2;
 // 段尾接 7-监守者钻出 头一帧：手虚搭刀柄，重心落在一条腿上（他知道不出声它就找不到人）
 const liEndPose = { ...poses.rest, armR: 30, armRRoll: 10, elbowR: 40, legR: 5, kneeR: 9, legL: -3, headYaw: 0, headPitch: 0, pitch: -2 };
+// 落地：脚着地那一刻两腿还伸着去接地（前腿往前探、膝只弯 30 多度），着地以后 0.1 秒屈膝往下坐、上身往前压（缓冲），再 0.2 秒起成居合架势。
+//   原来腾空里就蹲到底、着地那一帧已是最深的蹲（膝 125°），之后不动：看着一帧蹲下去（看片 12-05）。蹲到底膝封在 108°（方块腿过 110° 小腿埋进大腿，docs/方块人姿势.md）
+//   右手一直虚扣刀柄：同 poses.iaiReady 只往里收 18°（原来收 48°，右上臂插进身子 2.6 像素，姿势体检）；左手往外张着找平衡
+const LAND_HAND = { armR: 22, armRRoll: 18, elbowR: 72, armL: 44, armLRoll: -48, elbowL: 20 };
+const LAND_TOUCH = { pitch: -18, headPitch: 22, legR: 40, kneeR: 34, legL: 4, kneeL: 30, legRRoll: -4, legLRoll: -14, twist: 0, ...LAND_HAND };
+const LAND_ABSORB = { pitch: -34, headPitch: 36, legR: 84, kneeR: 108, legL: 34, kneeL: 104, legRRoll: -4, legLRoll: -18, twist: -6, ...LAND_HAND };
+const ABSORB = HOP_IN.t1 + 0.1;
 const liTrack = poseTrack([
   { t: 0, pose: b6.liEndJoints },
   { t: 0.28, pose: { ...poses.iaiReady, headPitch: 14 }, ease: 'inOut' },
-  { t: HOP_IN.t1, pose: { ...liPoses.land, armR: 22, armRRoll: 48, elbowR: 72 }, ease: 'in' },
-  { t: 0.86, pose: { ...poses.iaiReady, headPitch: 10 }, ease: 'out' },
+  { t: HOP_IN.t1, pose: LAND_TOUCH, ease: 'in' },
+  { t: ABSORB, pose: LAND_ABSORB, ease: 'out' },
+  { t: 0.9, pose: { ...poses.iaiReady, headPitch: 10 }, ease: 'inOut' },
   // 站定，压低重心等那一箭
   { t: 1.3, pose: { ...poses.iaiReady, headPitch: 12, pitch: -26, kneeR: 80 }, ease: 'inOut' },
   ...parryMove.keys,
@@ -169,11 +177,12 @@ const bladeAt = (a: number): BladeAim => {
 // 一直对着垛柱顶的黄叛；切出「收刀」镜以后转向两个追兵中间裂开的地方（7-监守者钻出 头一帧的朝向）
 const liYawRaw = (a: number) => (a < SHEATHE_CUT ? yawFromTo(liPos(a), HP_POST) : yawFromTo(LI0, handoffB2.wardenEmerge));
 const liYaw = (a: number) => smoothYaw(liYawRaw, a);
-// 纵那一下腿换成跳的（同 6-迫击炮 的 boundJoints），手上照关键帧（手按刀柄）
+// 纵那一下腿换成跳的（同 6-迫击炮 的 hopJoints：起跳、落地在腾空里缓过去），手上照关键帧（手按刀柄）
 const liJoints = (a: number) => {
   const j = liTrack(a);
-  if (!(a > HOP_IN.t0 && a < HOP_IN.t1)) return j;
-  return { ...boundJoints((a - HOP_IN.t0) / (HOP_IN.t1 - HOP_IN.t0), 1, -28), armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist };
+  const legs = hopJoints([{ t0: HOP_IN.t0, t1: HOP_IN.t1, side: 1 }], liTrack, a, { lean: -28 });
+  if (!legs) return j;
+  return { ...legs, armR: j.armR, armRRoll: j.armRRoll, armRYaw: j.armRYaw, elbowR: j.elbowR, armL: j.armL, armLRoll: j.armLRoll, elbowL: j.elbowL, twist: j.twist };
 };
 export const liYingAt = (a: number): LiYingState => {
   const j = liJoints(a);

@@ -74,7 +74,7 @@ const capsulePath = (b: Extract<(typeof allBreaks)[number], { kind: 'capsule' }>
   for (const s of beats[b.seg].stops ?? []) {
     if (s.t < b.t || s.t >= b.t1) continue;
     const start = storyOf(b.seg, s.t);
-    pts.push({ sec: start, p: at(s.t) }, { sec: start + s.hold, p: at(s.t + (s.rate ?? 0) * s.hold) });
+    pts.push({ sec: start, p: at(s.t) }, { sec: start + s.hold, p: at(s.t) });
   }
   pts.push({ sec: storyOf(b.seg, b.t1), p: b.to });
   return pts.filter((p, i) => i === 0 || p.sec > pts[i - 1].sec);

@@ -43,10 +43,13 @@ const woolFlick = (p: FigurePose, t: number, land: number): FigurePose => {
   return { ...p, armR: lerp(p.armR, 28, k), armRRoll: lerp(p.armRRoll, 8, k), elbowR: lerp(p.elbowR ?? 0, 12, k), headPitch: lerp(p.headPitch ?? 0, 30, k) };
 };
 
+/** 撑地不到 3 帧（60 帧下）就不屈膝缓冲、不蹬直（疾跑.ts 的 shortStanceSec）：黄叛 36 米/秒撑地只有 1.9 帧，每一落步膝一帧 63° → 9° 一闪、髋一帧甩 50°（姿势体检，用户 12-05 要像真人）。
+ *  只动撑地和蹬离那一下的膝、髋，落地那一刻的脚不变：footfalls（脚步特效、声音）不用跟着传 */
+const SHORT_STANCE_SEC = 3 / 60;
 /** 疾跑（李樱、黄叛、刘心忠都用 sprintPose；刘心忠拿杖的右臂少摆） */
 const runPose = (tr: Track, t: number, o: MoverOpts): FigurePose => {
   const v = Math.max(3, tr.hSpeed(t));
-  const p = sprintPose(tr.at(t), tr.yaw(t), (o.phase0 ?? 0) + tr.cycles(t), v, { height: o.height ?? 1.875, burst: o.burst ?? 0 });
+  const p = sprintPose(tr.at(t), tr.yaw(t), (o.phase0 ?? 0) + tr.cycles(t), v, { height: o.height ?? 1.875, burst: o.burst ?? 0, shortStanceSec: SHORT_STANCE_SEC });
   return o.armRScale !== undefined ? { ...p, armR: lerp(14, p.armR, o.armRScale) } : p;
 };
 
@@ -76,12 +79,12 @@ const legPose = (tr: Track, i: number, t: number, o: MoverOpts): FigurePose => {
     case 'run':
       return runPose(tr, tc, o);
     case 'crash': {
-      // 肩撞：腿照疾跑，上身换成左肩在前（胸往右拧 62°）、两臂收紧护头；前倾按疾跑的腿换算，腿在世界里不动。
+      // 肩撞：腿照疾跑，上身换成左肩在前（胸往右拧 56°，脊柱扭转到 60° 就到头了）、两臂收紧护头；前倾按疾跑的腿换算，腿在世界里不动。
       //   髋不往左偏：前倾 30° 头在髋前 0.4 米，髋一偏头就横出撞线、插进开路胶囊边上没碎的格（碰撞体检量过）
       const run = runPose(tr, tc, o);
       const sc = poses.shoulderCharge;
       const dp = run.pitch - sc.pitch;
-      return { ...run, yaw, pitch: sc.pitch, legR: run.legR + dp, legL: run.legL + dp, twist: -62, headPitch: sc.headPitch, headYaw: 40, armR: sc.armR, armRRoll: sc.armRRoll, elbowR: sc.elbowR, armL: sc.armL, armLRoll: sc.armLRoll, elbowL: sc.elbowL };
+      return { ...run, yaw, pitch: sc.pitch, legR: run.legR + dp, legL: run.legL + dp, twist: -56, headPitch: sc.headPitch, headYaw: 40, armR: sc.armR, armRRoll: sc.armRRoll, elbowR: sc.elbowR, armL: sc.armL, armLRoll: sc.armLRoll, elbowL: sc.elbowL };
     }
     case 'air': {
       if (l.style === 'rocket') return rocketPose(tr, l, t, o);

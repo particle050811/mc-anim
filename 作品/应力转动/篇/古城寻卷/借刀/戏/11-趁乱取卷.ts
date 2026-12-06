@@ -5,19 +5,22 @@
 // 画面外：监守者慢步至北墙根 handoffB3.warden 歪头听墙顶，黄叛与刘心忠伏低屏息于北墙东段顶。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
 import type { FigurePose } from '@库/角色/骨架姿势.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
+import { pointAt } from '@库/角色/着地.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { wardenChain, wardenStand, type WardenMove } from '@库/生物/监守者动作.ts';
 import { sparksGlows, type SparkEmitter } from '@库/特效/火星.ts';
 import type { SpeedDashSpec } from '@库/特效/高速观感计划.ts';
 import { lootPose, mixPose } from '../../古城戏台/古城戏.ts';
-import { add3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
+import { add3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, sub3, win, yawFromTo, yawTrack, type MoveSeg } from '../动作/关键帧.ts';
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
+import { scalarTrack } from '../动作/招式.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
+import { bodyOf, footPath, hipPxOf, legTo, placeFeet, type Body } from '../动作/迈步.ts';
 import { spots } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import * as b10 from './10-碎盾.ts';
-import { clearFloor, endB3, endB3LiWall, gaitTable, kneelSafe, runningPose, runSample, runSteps, sprint, tomeChestStand, wardenFrameState } from './转-共用.ts';
+import { clearFloor, endB3, endB3LiWall, forwardOf, gaitTable, kneelSafe, rightOf, runningPose, runSample, runSteps, sprint, tomeChestStand, wardenFrameState } from './转-共用.ts';
 import type { Beat, BreakDef, EnvDef, HuangPanState, LiuState, LiYingState, PressedBlockDef, ScreenFx, WardenState } from './类型.ts';
 
 const key = '7-趁乱取卷';
@@ -84,11 +87,11 @@ const RUN_SCRAPE_A = (() => {
 const runS = runSample(run.at, gaitTable(run.at, run.t0, run.t1));
 // 飞越 #240 东北墙头（墙顶 y=-47），弧顶过 y=-45.8，脚底留足余量零穿墙，0.42s q=1.85 起跳峰速 84.5 m/s
 const vault = burstArcTimed(HOP_FROM, LAND_SPOT, times.hop, times.land, 4.2, 1.85);
-const slide = {
-  t0: times.land,
-  t1: times.slideEnd,
-  at: (a: number): V3 => lerpV(LAND_SPOT, STAND, 1 - Math.pow(1 - win(a, times.land, times.slideEnd), 2.2)) as V3,
-};
+// 落地以后：落点蹲下卸力，PUSH 起朝箱子一窜，STOP 停在箱前。落点在箱前站位顺着来势再往前 1 米、往东 1.6 米，从落点直接滑过去就是倒着往回滑，
+//   落点、站位、抓卷时刻又不挪：空中转身朝箱子、落地蹲稳，再顺着这一窜铲地滑停（用户 12-05：方块人肢体要像真人）
+const PUSH = 0.6;
+const STOP = 0.855;
+const toChest: MoveSeg = { t0: times.land, t1: times.slideEnd, at: (a) => lerpV(LAND_SPOT, STAND, smootherstep01(win(a, PUSH, STOP))) as V3 };
 // 第一跳：箱前 77.5 m/s 斜窜上东北残墙角；第二跳：脚尖轻点借力 80.4 m/s 跃上北侧 8 格高墙断梁东端
 const hopCorner = burstArcTimed(STAND, WALL_STEP, times.jump1Start, times.wallKick, 1.35, 1.75);
 const hopWall = burstArcTimed(WALL_STEP, HANDOFF_WALL, times.jump2Start, times.wallLand, 1.85, 1.75);
@@ -96,7 +99,7 @@ const move = moveTrack([
   run,
   holdAt(HOP_FROM, run.t1, times.hop),
   vault,
-  slide,
+  toChest,
   holdAt(STAND, times.slideEnd, times.jump1Start),
   hopCorner,
   holdAt(WALL_STEP, times.wallKick, times.jump2Start),
@@ -129,52 +132,144 @@ const tucked = (p: FigurePose, w: number): FigurePose => ({
   elbowL: lerp(p.elbowL ?? 0, 105, w),
   headPitch: (p.headPitch ?? 0) + 18 * w,
 });
+/** 开箱蹲下（掀盖到抓卷）：openK 混进来的那一份 */
+const lootAt = (a: number) => lootLow(lootPose(STAND, faceChest, Math.min(0.62, win(a, times.slideEnd, times.uiOut) * 1.3), 1), smoothstep01(win(a, times.slideEnd, times.open + 0.14)));
 
+// ---------- 翻进残屋：左脚起跳 → 右膝领着跨过墙角、左腿收过来 → 下落那半截空中转身朝箱子、两腿往下探 → 落地 ----------
+// 不两腿一齐抬平（上身直、大腿平、小腿垂，像坐在空中的椅子上，用户 12-05 说像伪人）：跨的时候一腿收一腿伸（docs/方块人姿势.md）
+const FLOOR = LAND_SPOT[2];
+const flightJoints = poseTrack([
+  { t: times.hop, pose: { pitch: -18, headPitch: 16, headYaw: 0, twist: -4, legR: 34, kneeR: 104, legL: 36, kneeL: 44, armR: -8, armRRoll: 0, elbowR: 66, armL: 38, armLRoll: 0, elbowL: 72 } },
+  { t: 0.155, pose: { pitch: -20, headPitch: 18, twist: -6, legR: 56, kneeR: 98, legL: 10, kneeL: 20, armR: 10, armRRoll: -6, elbowR: 60, armL: 64, armLRoll: -6, elbowL: 54 } },
+  { t: 0.19, pose: { pitch: -18, headPitch: 14, twist: -4, legR: 80, kneeR: 94, legL: -8, kneeL: 46, armR: 34, armRRoll: -18, elbowR: 48, armL: 84, armLRoll: -14, elbowL: 38 } },
+  { t: 0.255, pose: { pitch: -10, headPitch: -4, twist: 0, legR: 58, kneeR: 36, legL: 34, kneeL: 92, armR: 66, armRRoll: -36, elbowR: 26, armL: 76, armLRoll: -40, elbowL: 24 } },
+  { t: 0.31, pose: { pitch: -8, headPitch: -14, twist: 2, legR: 40, kneeR: 28, legL: 46, kneeL: 74, armR: 74, armRRoll: -42, elbowR: 22, armL: 82, armLRoll: -46, elbowL: 22 } },
+  // 转身：头先、胸跟着往右转（twist 负），两腿往下伸着去接地
+  { t: 0.39, pose: { pitch: -6, headPitch: -18, headYaw: -18, twist: -10, legR: 28, kneeR: 24, legL: 30, kneeL: 52, armR: 66, armRRoll: -38, elbowR: 26, armL: 74, armLRoll: -42, elbowL: 24 } },
+  { t: 0.47, pose: { pitch: -8, headPitch: -20, headYaw: -10, twist: -6, legR: 22, kneeR: 22, legL: 18, kneeL: 36, armR: 58, armRRoll: -32, elbowR: 30, armL: 64, armLRoll: -36, elbowL: 28 } },
+  { t: 0.545, pose: { pitch: -10, headPitch: -20, headYaw: 0, twist: 0, legR: 20, kneeR: 24, legL: 14, kneeL: 30, armR: 52, armRRoll: -28, elbowR: 34, armL: 58, armLRoll: -30, elbowL: 32 } },
+]);
+const flightYaw = yawTrack([{ t: times.hop, yaw: vaultYaw }, { t: 0.32, yaw: vaultYaw }, { t: 0.55, yaw: slideYaw }]);
+const flightPose = (a: number): FigurePose => {
+  const j = flightJoints(a);
+  if (a < times.hop) {
+    // 跑步最后一步左脚一落就蹬：起跳这一帧两脚已离地 0.13 格（停在地上的话，左脚得从跑步的落脚点平挪到身子底下，体检算脚滑）
+    const p = placePose(j, HOP_FROM, flightYaw(a));
+    return { ...p, ground: 0, loc: [HOP_FROM[0], HOP_FROM[1], HOP_FROM[2] + 0.13 - ((12 - hipPxOf({ ...p, ground: 1 })) * 1.875) / 32] };
+  }
+  return clearFloor({ ...placePose(j, move.at(a), flightYaw(a)), ground: 0 }, '李樱', FLOOR);
+};
+
+// ---------- 落地 → 蹲稳 → 左脚蹬、右脚迈出去落地铲着滑 → 左脚落在箱前 → 右脚挪一步、身子转正对箱子 ----------
+// 两脚轮着来（左蹬、右落、左落、右挪），同真人跑两步急停；铲地的脚滑完要抬一下再踩实，一直不抬就成了站着往前飘
+const goF = forwardOf(slideYaw), goR = rightOf(slideYaw);
+const onFloor = (p: readonly number[], fwd: number, right: number): V3 => [p[0]! + goF[0] * fwd + goR[0] * right, p[1]! + goF[1] * fwd + goR[1] * right, FLOOR];
+/** 下落末尾两脚往落脚点伸：REACH 起往落脚点挪，REACH_XY 挪到正上方，之后只往下 */
+const REACH = 0.5;
+const REACH_XY = 0.53;
+const R_LIFT = 0.62; // 右脚先离地往前迈
+const L_LIFT = 0.655; // 左脚蹬完离地
+const TOUCH = 0.74; // 右脚着地开始铲
+const SKID_END = 0.82;
+const L_PLANT = 0.835; // 左脚落在箱前
+const R_RESET = 0.825; // 右脚抬起来挪一步
+/** 右脚挪好、身子转正对箱子到这一刻；开箱蹲下从这一路混过去 */
+const SETTLE = 0.95;
+const landR = onFloor(LAND_SPOT, 0.1, 0.13);
+const landL = onFloor(LAND_SPOT, -0.07, -0.13);
+// 停在箱前两脚照开箱蹲到底那一刻的脚，开箱蹲下、抓卷、起跳前转身都钉在这两点；右脚往前、左脚往后各错开一点（并排蹲两腿一模一样，体检算两腿对称）
+const lootFull = lootAt(times.open + 0.14);
+const toFace = forwardOf(faceChest);
+const onStand = (side: 'footR' | 'footL', fwd: number): V3 => {
+  const s = pointAt(lootFull, side);
+  return [s[0]! + toFace[0] * fwd, s[1]! + toFace[1] * fwd, FLOOR];
+};
+const standR = onStand('footR', 0.05);
+const standL = onStand('footL', -0.06);
+// 起跳前身子转向东北墙角 45°：右脚跟着往右前挪一步（钉着不挪，转过去右腿收到身子中线上，两条小腿插在一起）
+const [cornerR, cornerF] = [rightOf(cornerYaw), forwardOf(cornerYaw)];
+const standR2: V3 = [STAND[0] + cornerR[0] * 0.14 + cornerF[0] * 0.08, STAND[1] + cornerR[1] * 0.14 + cornerF[1] * 0.08, FLOOR];
+// 铲到最后脚停在身子稍后、离箱子留出一拳（膝盖往前顶着蹭上箱子，体检算撞了没碎）
+const skidR = (a: number) => onFloor(toChest.at(a), lerp(0.18, -0.05, smoothstep01(win(a, TOUCH, SKID_END))), 0.1);
+const footR = footPath([
+  { t0: times.land, t1: R_LIFT, at: landR },
+  { t0: TOUCH, t1: R_RESET, at: landR, slide: (a) => skidR(Math.min(a, SKID_END)) },
+  { t0: SETTLE, t1: times.jump1Start - 0.15, at: standR, lift: 0.13 },
+  { t0: times.jump1Start - 0.05, t1: 9, at: standR2, lift: 0.13 },
+], 0.15, toChest.at);
+// 左脚蹬完从身后摆上来
+const footL = footPath([{ t0: times.land, t1: L_LIFT, at: landL }, { t0: L_PLANT, t1: 9, at: standL }], 0.14, toChest.at);
+// 髋离地多高（像素）：蹬地那只脚在身后时髋不能高过腿够得着的（伸直了还够不着，脚就离了地）
+const hipPx = scalarTrack([[times.land, 11.4], [0.575, 10.3], [0.59, 9.1], [0.605, 8.5], [0.615, 8.3], [R_LIFT, 8.4], [L_LIFT, 9.4], [0.7, 10.2], [TOUCH, 9.9], [0.77, 9.5], [0.8, 9.4], [L_PLANT, 9.3], [0.86, 9.4], [SETTLE, 9.6]]);
+const landYaw = yawTrack([{ t: SKID_END, yaw: slideYaw }, { t: SETTLE, yaw: faceChest }]);
+// 上身：落地前倾压低、抬头看箱子；左腿蹬右腿迈，左手往前右手往后摆；铲地上身往后靠、两手张开；停下右手伸向箱盖
+const landUpper = poseTrack([
+  { t: times.land, pose: { pitch: -10, headPitch: -20, headYaw: 0, twist: 0, armR: 52, armRRoll: -28, elbowR: 34, armL: 58, armLRoll: -30, elbowL: 32 } },
+  { t: 0.6, pose: { pitch: -30, headPitch: 16, armR: 34, armRRoll: -16, elbowR: 46, armL: 42, armLRoll: -20, elbowL: 42 } },
+  { t: 0.615, pose: { pitch: -32, headPitch: 18, twist: 0 } },
+  { t: L_LIFT, pose: { pitch: -24, headPitch: 14, twist: -8, armR: -14, armRRoll: -6, elbowR: 52, armL: 62, armLRoll: -10, elbowL: 44 } },
+  { t: TOUCH, pose: { pitch: -12, headPitch: 2, twist: -2, armR: 40, armRRoll: -30, elbowR: 34, armL: 50, armLRoll: -24, elbowL: 36 } },
+  { t: 0.79, pose: { pitch: -4, headPitch: -8, twist: 0, armR: 52, armRRoll: -20, elbowR: 30, armL: 36, armLRoll: -22, elbowL: 36 } },
+  { t: SETTLE, pose: { pitch: -14, headPitch: -18, headYaw: 0, twist: 0, armR: 34, armRRoll: 2, elbowR: 18, armL: 14, armLRoll: 2, elbowL: 24 } },
+]);
+const landPose = (a: number): FigurePose => {
+  const j = landUpper(a);
+  const body: Body = { loc: toChest.at(a), yaw: landYaw(a), pitch: j.pitch, hipPx: hipPx(a) };
+  return placeFeet(placePose(j, toChest.at(a)), body, footR(a), footL(a));
+};
+/** 停在箱前（开箱蹲下从它混过去）：ground 1 才和开箱姿势接得上 */
+const arriveAt = (a: number): FigurePose => ({ ...landPose(Math.min(a, SETTLE)), loc: STAND, ground: 1 });
+
+/**
+ * 箱前：一把掀盖 → 扫描保护古卷 → take 左手快手抓出附魔紫光古卷 → tuck 起 0.18s 压入怀中收起 → 眼神转向东北蓄力起跳。
+ * 两脚钉在箱前（蹲下、起跳前转身时脚不滑），腿按这一刻的髋高重解；起跳前最后几帧髋往上顶、两腿蹬直（不蹬就飞起来像被吊起来）
+ */
+const atChest = (a: number): LiYingState => {
+  const openK = smoothstep01(win(a, times.slideEnd, times.open + 0.14));
+  const base = mixPose(arriveAt(a), lootAt(a), openK);
+  const tuckEnd = times.tuck + 0.18;
+  const tuckW = smoothstep01(win(a, times.tuck, tuckEnd));
+  const turnPrep = smoothstep01(win(a, times.jump1Start - 0.12, times.jump1Start));
+  const pose = tucked(base, tuckW);
+  const yaw = lerp(faceChest, nearAngle(faceChest, cornerYaw), turnPrep);
+  const mixed = turnPrep > 0 ? mixPose({ ...pose, yaw }, placePose({ ...poses.dash, pitch: -24 }, STAND, yaw), turnPrep * 0.75) : pose;
+  const body = bodyOf(mixed, FLOOR);
+  const push = smoothstep01(win(a, times.jump1Start - 0.07, times.jump1Start));
+  const finalPose = placeFeet(mixed, { ...body, hipPx: lerp(body.hipPx, 11.8, push) }, footR(a), footL(a));
+  return {
+    pose: { ...finalPose, headYaw: (finalPose.headYaw ?? 0) - 24 * turnPrep },
+    blade: sheathed,
+    // 与 界面.ts 统一取 >= take - 1e-4，杜绝抓卷那一帧因浮点边界差 1e-15 出现 1 帧双卷或空手交错
+    handL: a >= times.take - 1e-4 && a < tuckEnd ? 'tome' : undefined,
+    handLScale: 1 - smoothstep01(win(a, tuckEnd - 0.12, tuckEnd)),
+  };
+};
+/** 蹬离地那一刻的姿势 */
+const takeoffPose = atChest(times.jump1Start - 1e-6).pose;
 export const liYingAt = (a: number): LiYingState => {
   const p = move.at(a);
   if (a < run.t1) return { pose: runningPose(runS, a), blade: sheathed, afterimage: 'highSpeed' };
-  if (a < times.hop) return { pose: { ...placePose(poses.dash, p, vaultYaw), pitch: -32 }, blade: sheathed, afterimage: 'highSpeed' };
+  if (a < REACH) return { pose: flightPose(a), blade: sheathed, afterimage: 'highSpeed' };
   if (a < times.land) {
-    // 凌空翻入残屋，全程零羊毛（手空、身姿紧凑敏捷）
-    const k = win(a, times.hop, times.land);
-    const j = mixJoints(full(poses.tuck), full(poses.airSpread), smoothstep01(win(k, 0.35, 0.82)));
-    return {
-      pose: clearFloor({ ...placePose(j, p, vaultYaw), ground: 0, pitch: lerp(-22, -8, k) }, '李樱', LAND_SPOT[2]),
-      blade: sheathed,
-      afterimage: 'highSpeed',
-    };
+    // 下落末尾两脚往落脚点伸：先挪到落脚点正上方，再只往下（贴着地平挪体检算脚滑）
+    const air = flightPose(a);
+    const w = smoothstep01(win(a, REACH, REACH_XY));
+    const toward = (s: readonly number[], g: V3) => [lerp(s[0]!, g[0], w), lerp(s[1]!, g[1], w), Math.max(FLOOR, s[2]!)];
+    return { pose: placeFeet(air, bodyOf(air, FLOOR), toward(pointAt(air, 'footR'), landR), toward(pointAt(air, 'footL'), landL)), blade: sheathed, afterimage: 'highSpeed' };
   }
-  if (a < times.slideEnd) {
-    // 零羊毛硬落深板岩低重心斜滑急刹至箱前，顺势单膝微沉伸手探向箱盖
-    const k = smoothstep01(win(a, times.land, times.slideEnd));
-    const yaw = lerp(slideYaw, nearAngle(slideYaw, faceChest), smoothstep01(win(a, times.land + 0.08, times.slideEnd)));
-    const slidePose = { ...poses.heroLand, pitch: lerp(-34, -20, k), armR: lerp(-6, 56, k), elbowR: lerp(12, 26, k), armL: lerp(54, 24, k) };
-    return { pose: kneelSafe((w) => placePose(mixJoints(full(slidePose), full(poses.tense), w * 0.7), p, yaw), '李樱'), blade: sheathed, afterimage: k < 0.65 };
-  }
-  if (a < times.jump1Start) {
-    // 一把掀盖 → 扫描保护古卷 → take 左手快手抓出附魔紫光古卷 → tuck 起 0.18s 压入怀中收起 → 眼神转向东北蓄力起跳
-    const openK = smoothstep01(win(a, times.slideEnd, times.open + 0.14));
-    const reachK = win(a, times.slideEnd, times.uiOut);
-    const loot = lootLow(lootPose(STAND, faceChest, Math.min(0.62, reachK * 1.3), 1), openK);
-    const base = mixPose(placePose(poses.tense, STAND, faceChest), loot, openK);
-    const tuckEnd = times.tuck + 0.18;
-    const tuckW = smoothstep01(win(a, times.tuck, tuckEnd));
-    const turnPrep = smoothstep01(win(a, times.jump1Start - 0.12, times.jump1Start));
-    const pose = tucked(base, tuckW);
-    const yaw = lerp(faceChest, nearAngle(faceChest, cornerYaw), turnPrep);
-    const finalPose = turnPrep > 0 ? mixPose({ ...pose, yaw }, placePose({ ...poses.dash, pitch: -24 }, STAND, yaw), turnPrep * 0.75) : pose;
-    return {
-      pose: { ...finalPose, headYaw: (finalPose.headYaw ?? 0) - 24 * turnPrep },
-      blade: sheathed,
-      // 与 界面.ts 统一取 >= take - 1e-4，杜绝抓卷那一帧因浮点边界差 1e-15 出现 1 帧双卷或空手交错
-      handL: a >= times.take - 1e-4 && a < tuckEnd ? 'tome' : undefined,
-      handLScale: 1 - smoothstep01(win(a, tuckEnd - 0.12, tuckEnd)),
-    };
-  }
+  // 零羊毛硬落深板岩，蹲稳了朝箱子一窜，鞋底铲着地滑到箱前、伸手探向箱盖
+  if (a < times.slideEnd) return { pose: landPose(a), blade: sheathed, afterimage: smoothstep01(win(a, times.land, times.slideEnd)) < 0.65 };
+  if (a < times.jump1Start) return atChest(a);
   if (a < times.wallKick) {
     const k = win(a, times.jump1Start, times.wallKick);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k));
-    return { pose: clearFloor({ ...placePose(j, p, cornerYaw), ground: 0, pitch: -16 }, '李樱', STAND[2]), blade: sheathed, afterimage: 'highSpeed' };
+    const air = { ...mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k)), ground: 0, pitch: -16 };
+    // 蹬离地那几帧从蹬直的起跳姿势收成腾空姿势（一帧换过去，腿、手一下就跳到别处）：两腿先还伸向蹬地的那两点（够不着，伸直了指过去），再收起来
+    const tk = smoothstep01(win(a, times.jump1Start, times.jump1Start + 0.08));
+    const j = { ...mixJoints(full(takeoffPose), air, tk), ground: 0 };
+    const body: Body = { loc: [p[0], p[1], FLOOR], yaw: cornerYaw, pitch: j.pitch, hipPx: 12 + ((p[2] - FLOOR) * 32) / 1.875 };
+    const [r, l] = [legTo(body, 'R', standR2), legTo(body, 'L', standL)];
+    const legs = { legR: lerp(r.leg, air.legR, tk), kneeR: lerp(r.knee, air.kneeR ?? 0, tk), legRRoll: lerp(r.roll, air.legRRoll ?? 0, tk), legL: lerp(l.leg, air.legL, tk), kneeL: lerp(l.knee, air.kneeL ?? 0, tk), legLRoll: lerp(l.roll, air.legLRoll ?? 0, tk) };
+    return { pose: clearFloor(placePose({ ...j, ...legs }, p, cornerYaw), '李樱', STAND[2]), blade: sheathed, afterimage: 'highSpeed' };
   }
   if (a < times.jump2Start) {
     // 0.05s 脚尖轻点东北残墙角瞬间借力蹬出（窄墙顶保持微蹲不深跪，防止小腿擦边）
@@ -185,7 +280,7 @@ export const liYingAt = (a: number): LiYingState => {
   if (a < times.wallLand) {
     // 30 m/s 二段斜跃直扑北侧 8 格高墙断梁东端
     const k = win(a, times.jump2Start, times.wallLand);
-    const j = mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k));
+    const j = mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k));
     return { pose: clearFloor({ ...placePose(j, p, wallYaw), ground: 0, pitch: -14 }, '李樱', WALL_STEP[2]), blade: sheathed, afterimage: 'highSpeed' };
   }
   // 轻巧落定 z=221 高墙断梁东端半蹲收势，头微转向东边战场准备脱身（完美对接 7-交手「瞥见」）
@@ -255,11 +350,11 @@ const pressedBlocks: PressedBlockDef[] = [
   },
 ];
 
-// 滑刹鞋底摩擦溅起一小簇亮橙火星（故事秒）
+// 硬落踏地、右脚铲地鞋底摩擦溅起一小簇亮橙火星（故事秒）：落地一下，铲地那几帧跟着右脚
 const slideDirBack = norm3(sub3(LAND_SPOT, STAND));
-const slideSparks: SparkEmitter[] = [0, 0.06, 0.13, 0.2].map((dt, i) => ({
-  sec: storyAt(key, times.land + dt),
-  at: add3(slide.at(times.land + dt), [0, 0, 0.08]),
+const slideSparks: SparkEmitter[] = [times.land, TOUCH + 0.005, TOUCH + 0.03, TOUCH + 0.055].map((t, i) => ({
+  sec: storyAt(key, t),
+  at: add3(i ? (footR(t) as V3) : LAND_SPOT, [0, 0, 0.08]),
   dir: norm3(add3(slideDirBack, [0, 0, 0.35])),
   count: 7,
   speed: [2.8, 5.8],

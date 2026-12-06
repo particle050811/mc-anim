@@ -9,7 +9,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Shock, ShockTube } from '@库/特效/冲击扭曲状态.ts';
 import { WindArrowFx, type WindFanLook } from '@库/特效/风矢.tsx';
-import { windArrowImpact, windArrowLights, windArrowPlan, windArrowShocks, windArrowTubes, type WindArrowPlan, type WindSurfaceDust } from '@库/特效/风矢计划.ts';
+import { windArrowImpact, windArrowLights, windArrowPlan, windArrowShocks, windArrowTubes, type WindArrowOptions, type WindArrowPlan, type WindSurfaceDust } from '@库/特效/风矢计划.ts';
 import type { ImpactEvent } from '@库/特效/追踪弹道.ts';
 import { actionAreaBlocks } from '../../../地点/古城4x/动作区方块.ts';
 import { G4, toGame4 } from '../../../地点/古城4x/古城4x坐标.ts';
@@ -41,6 +41,13 @@ export type BowWindFan = {
   nearFade?: readonly [number, number];
   farTrail?: number;
   spiral?: number;
+  /** 远看那一点冷光的光晕宽（格，风矢计划.ts 的 WindGlowOptions.beacon）：只在远远看风扇的那一镜给 */
+  beacon?: number;
+  /** 起转到满速几秒、化出来散掉、大吸气、蓄力的长短圈数亮度（风矢计划.ts 的 WindArrowOptions，都可不给，不给照旧） */
+  spinUpSec?: number;
+  materialize?: boolean;
+  gather?: WindArrowOptions['gather'];
+  charge?: WindArrowOptions['charge'];
 };
 
 const WIND_AFTER_RELEASE = 0.25;
@@ -83,7 +90,7 @@ const planCache = new WeakMap<BowWindFan, WindArrowPlan>();
 export const bowFanPlan = (f: BowWindFan): WindArrowPlan => {
   let plan = planCache.get(f);
   if (!plan) {
-    plan = windArrowPlan({ tip: f.tip, dir: f.dir, hitAt: f.hitAt, spinStart: f.spinStart, release: f.windStop - WIND_AFTER_RELEASE, arrowSpeed: f.arrowSpeed, groundZ: f.groundZ, sparkSpan: f.sparkSpan, dustSpan: f.dustSpan, surfaceDust: f.scanSurfaces && f.hitAt ? scanSurfaces(f.tip, f.hitAt, f.scanSurfaces.below, f.scanSurfaces.above) : undefined, sparkScale: f.sparkScale, flight: f.hitAt !== undefined, seed: f.seed });
+    plan = windArrowPlan({ tip: f.tip, dir: f.dir, hitAt: f.hitAt, spinStart: f.spinStart, release: f.windStop - WIND_AFTER_RELEASE, arrowSpeed: f.arrowSpeed, groundZ: f.groundZ, sparkSpan: f.sparkSpan, dustSpan: f.dustSpan, surfaceDust: f.scanSurfaces && f.hitAt ? scanSurfaces(f.tip, f.hitAt, f.scanSurfaces.below, f.scanSurfaces.above) : undefined, sparkScale: f.sparkScale, flight: f.hitAt !== undefined, seed: f.seed, spinUpSec: f.spinUpSec, materialize: f.materialize, gather: f.gather, charge: f.charge });
     planCache.set(f, plan);
   }
   return plan;
@@ -92,7 +99,7 @@ export const bowFanPlan = (f: BowWindFan): WindArrowPlan => {
 export const BowFans: React.FC<{ t: number; fans: readonly BowWindFan[] }> = ({ t, fans }) => (
   <>
     {fans.map((f) => (
-      <WindArrowFx key={f.seed} plan={bowFanPlan(f)} sec={t} look={f.look} arrow={false} visibility={f.visibility} nearFade={f.nearFade} glow={{ farTrail: f.farTrail, spiral: f.spiral }} />
+      <WindArrowFx key={f.seed} plan={bowFanPlan(f)} sec={t} look={f.look} arrow={false} visibility={f.visibility} nearFade={f.nearFade} glow={{ farTrail: f.farTrail, spiral: f.spiral, beacon: f.beacon }} />
     ))}
   </>
 );

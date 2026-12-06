@@ -331,7 +331,8 @@ export const deflectBack = (arrive: number): Move => {
       { t: t0, pose: { ...poses.guard }, ease: 'out' },
       { t: ws, pose: { twist: -46, armR: 90, armRYaw: -84, armRRoll: 0, elbowR: 30, armL: 50, armLRoll: 20, elbowL: 60, pitch: -10, headYaw: 40 }, ease: 'inOut' },
       { t: we, pose: { twist: 40, armR: 86, armRYaw: 64, elbowR: 4, armL: -20, armLRoll: -24, elbowL: 30, pitch: -14, headYaw: -34, legR: 36, kneeR: 40, legL: -20, kneeL: 22 }, ease: 'linear' },
-      { t: we + f(12), pose: { twist: 44, armRYaw: 68 }, ease: 'out' },
+      // 磕完往回带只带到扭身 34、上臂转 54：再往里带上臂插进胸口（姿势体检 2.8 像素）；接触那两键不动
+      { t: we + f(12), pose: { twist: 34, armRYaw: 54 }, ease: 'out' },
       { t: we + f(28), pose: { ...poses.guard, armRYaw: 0 }, ease: 'inOut' },
     ],
     hits: [arrive], cancel: we + f(8), end: we + f(28),

@@ -21,6 +21,7 @@ import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Puff } from '@库/特效/烟尘计划.ts';
 import type { ShieldHit } from '@库/特效/护盾裂纹.ts';
 import type { SheathTiming } from '@库/物品/拔刀剑收刀时刻.ts';
+import type { WindArrowOptions } from '@库/特效/风矢计划.ts';
 
 export type { BlockPos };
 export type HandItem = 'mace' | 'tome' | 'warp' | 'wool';
@@ -128,7 +129,7 @@ export type HitEvent = {
     /** explosion：坑沿压斜翘起方块配置（传 false 关闭） */
     rimTilt?: RimTiltOptions | boolean;
     /** explosion：火箭跳起爆定向气爆推冲环（自动叠加定向气环、推进火流、动态光与双层冲击扭曲） */
-    rocketBoost?: { dir: V3; radius?: number; rings?: number; intensity?: number; style?: SpeedStyle };
+    rocketBoost?: { dir: V3; radius?: number; rings?: number; intensity?: number; light?: number; style?: SpeedStyle };
     /** boom：冲击环跑多大（格）、亮边多亮（0～1，冲击扭曲状态.ts 的 rim；不给照原样只有扭曲、看不见环） */
     /** sphereSec、sphereFrac、ringSec 同 冲击扭曲状态.ts 的 Shock（折射球停几秒、球占环多大、环跑开用几秒），不给照默认；sphereSec 0 = 不停球、一出来就是往外推的环 */
     ring?: { radius?: number; rim?: number; sphereSec?: number; sphereFrac?: number; ringSec?: number };
@@ -136,9 +137,8 @@ export type HitEvent = {
     shock?: number;
   };
 };
-/** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走。
- *  rate 是这 hold 秒里动作走多快：不给 = 0 定住；大于 1 = 快放（6-拆恼鬼「咬上去」，用户 12-05 嫌那一秒纯跑步乏味） */
-export type HitStop = { t: number; hold: number; rate?: number };
+/** 打击停顿：动作秒 t（打中那一刻）起，人和镜头定住 hold 秒（画面秒），震屏、粒子、扭曲照走 */
+export type HitStop = { t: number; hold: number };
 /** 碎方块事件（交给方块崩碎的计划）：t 段内动作秒，坐标同别处一样是场景坐标（G4 换算） */
 /** maxDebris 照传给方块崩碎（最多几块整块飞）。不给原版烟（方块崩碎的 smoke）：原版只有爆炸冒 explosion、poof，人、怪撞碎踩碎方块只掉碎屑；
  *  爆炸另记成 kind: 'explosion' 的打中，烟走打中那条线。放大的原版烟一颗大半格，机位一近就是白底透黑窟窿的像素团压在人身上（7-撤 撞拱墙、6-破墙追击 飞扑） */
@@ -198,7 +198,9 @@ export type ShriekDef = { t: number; shrieker: BlockPos; warning: number; ringSc
  *  visibility 只管鼓风机本体，箭飞那一截不乘（放箭后风扇收掉，尾迹照画到打中）；sparkSpan、dustSpan 见 弓前风扇.tsx 的 BowWindFan */
 export type BowFanSpec = { tip: V3; dir: V3; spinStart: number; windStop: number; seed: number; visibility: number; hitAt?: V3; arrowSpeed?: number; groundZ?: number; sparkSpan?: readonly [number, number]; dustSpan?: readonly [number, number];
   /** 沿路掀灰的面（往下、往上各找几格）、贴地火花的量、随镜头取的光片近淡、尾迹远看层亮度、螺旋风痕亮度：见 弓前风扇.tsx 的 BowWindFan（都可不给） */
-  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number; spiral?: number };
+  scanSurfaces?: { below: number; above: number }; sparkScale?: number; nearFade?: readonly [number, number]; farTrail?: number; spiral?: number;
+  /** 远看光晕、起转快慢、化出来散掉、大吸气、蓄力：同 BowWindFan（都可不给，不给照旧） */
+  beacon?: number; spinUpSec?: number; materialize?: boolean; gather?: WindArrowOptions['gather']; charge?: WindArrowOptions['charge'] };
 /** 打在护盾上的一下（库/特效/护盾裂纹.ts）：裂纹从打中点往外爬，第二刀或拳 ≥ 2.2 整面碎成发光碎片（shatter 硬定这一下碎；look、shards 只管这一下的画法、碎片，见那边）。
  *  护盾的位置朝向取这段 shield(第一下的 t)；碎了以后护盾不再画。这几下不再记成 HitEvent（打中的闪光、火星、灯由护盾计划给） */
 export type ShieldHitDef = { t: number; at: V3; kind: 'blade' | 'fist'; dir: V3; strength: number; shatter?: boolean } & Pick<ShieldHit, 'look' | 'shards'>;
@@ -290,8 +292,8 @@ const wallStops = (stops: readonly HitStop[]) => {
   let lost = 0;
   return stops.map((s) => {
     const sec = s.t + lost;
-    lost += (1 - (s.rate ?? 0)) * s.hold;
-    return { sec, holdSec: s.hold, rate: s.rate };
+    lost += s.hold;
+    return { sec, holdSec: s.hold };
   });
 };
 /** 画面秒 → 动作秒：停顿那几帧动作秒不走，之后接上。Beat 里的时刻（人、镜头、事件）都写动作秒，停顿也按动作秒给（打中那一刻） */

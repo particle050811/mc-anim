@@ -114,6 +114,8 @@ export const mortarVolley = (t0: number, o: { n?: number; aimYaws?: readonly num
 /**
  * 火箭跳：6 帧蹲下、杖头朝下对着脚前的地，第 8 帧炸（接触），人笔直往上崩出去（腿并着往下伸、左手往上、杖甩到身后），
  * 16 帧后在空中收腿、身子往前探、两手张开找平衡。root 给建议的升高（rise 米，默认 5）、前冲（fwd 米，默认 3），24 帧到顶；落下由编排接（landAbsorb / landHero）。
+ * 左臂举过水平以后 roll 正才是往外张（docs/方块人姿势.md「坑」）：原来 −10、−60、−56 是往里收，举着的左臂横过脸前，前臂插进头 3.3 像素、上臂插进身子 2.4 像素
+ * （姿势体检 6-风矢借道「冲」、6-破墙追击「拱门」，用户 12-05 要像真人），改成 +10、+30、+30 往外张
  */
 export const rocketJump = (t0: number, o: { rise?: number; fwd?: number } = {}): Move => {
   const aimAt = t0 + f(6);
@@ -126,9 +128,9 @@ export const rocketJump = (t0: number, o: { rise?: number; fwd?: number } = {}):
       { t: t0, pose: { ...ready }, ease: 'out' },
       { t: aimAt, pose: { ...legsTo(-30, [2.5, 8.2], [-2.5, 8.4]), armR: 34, armRRoll: 10, elbowR: 6, armL: 62, armLRoll: 40, elbowL: 70, twist: 10, headPitch: -6, ground: 1 }, ease: 'inOut' },
       { t: blast, pose: { ...legsTo(-26, [2.5, 7.8], [-2.5, 8.0]), armR: 30 }, ease: 'linear' },
-      { t: blast + f(3), pose: { pitch: -6, legR: 8, kneeR: 8, legL: 2, kneeL: 14, armR: -26, armRRoll: -8, elbowR: 10, armL: 164, armLRoll: -10, elbowL: 10, twist: 0, headPitch: 26, ground: 0 }, ease: 'snap' },
-      { t: blast + f(16), pose: { pitch: -22, legR: 54, kneeR: 92, legL: 28, kneeL: 104, armR: -10, armRRoll: -40, elbowR: 20, armL: 120, armLRoll: -60, elbowL: 20, headPitch: 30 }, ease: 'inOut' },
-      { t: blast + f(30), pose: { pitch: -16, legR: 40, kneeR: 60, legL: 20, kneeL: 70, armR: 60, armRRoll: -50, armL: 110, armLRoll: -56 }, ease: 'inOut' },
+      { t: blast + f(3), pose: { pitch: -6, legR: 8, kneeR: 8, legL: 2, kneeL: 14, armR: -26, armRRoll: -8, elbowR: 10, armL: 164, armLRoll: 10, elbowL: 10, twist: 0, headPitch: 26, ground: 0 }, ease: 'snap' },
+      { t: blast + f(16), pose: { pitch: -22, legR: 54, kneeR: 92, legL: 28, kneeL: 104, armR: -10, armRRoll: -40, elbowR: 20, armL: 120, armLRoll: 30, elbowL: 20, headPitch: 30 }, ease: 'inOut' },
+      { t: blast + f(30), pose: { pitch: -16, legR: 40, kneeR: 60, legL: 20, kneeL: 70, armR: 60, armRRoll: -50, armL: 110, armLRoll: 30 }, ease: 'inOut' },
     ],
     hits: [blast], cancel: blast + f(16), end: blast + f(30), air: [blast, Infinity],
     staff: staffTrack([[t0, AUTO_ANGLE, 0], [aimAt, staffElev(-90, -30), 0], [blast + f(1), staffElev(-90, -26), 0], [blast + f(5), 130, 0], [blast + f(30), 60, 0]], t0, Infinity),

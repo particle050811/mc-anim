@@ -19,6 +19,7 @@ import { mixPose } from '../../古城戏台/古城戏.ts';
 import { chargeBreaks } from '../动作/开路.ts';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type MoveSeg } from '../动作/关键帧.ts';
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
+import { easeSeams } from '../动作/去跳.ts';
 import { storyAt } from '../时钟.ts';
 import { full, placePose, poses, sheathed } from '../动作/姿势库.ts';
 import * as b9 from './09-借刀.ts';
@@ -131,8 +132,16 @@ const boom = wardenSonicBoom({ from: turnHp.end, target: boomAim, startSec: T0.b
 const topMid = lerpV(endB3.hp, endB3.liu, 0.5) as V3;
 const listenTop = wardenListen({ from: boom.end, startSec: boom.t1 - 0.15, source: topMid, sec: SEC - boom.t1 + 0.6 });
 export const wardenMove = wardenChain([roar10, leap, turnLiu, charge, punch, hopBack, listenLiu, turnHp, boom, listenTop], 0.1);
+// 直拳拉拳时左臂往前送的那一份（比 READY 的 −8° 更往前的部分）只留三成：盾面离它根只有 1.6 格，照招式往前甩 54°，
+//   左拳 181～188 帧穿过还没裂的盾、伸到刘心忠脸前（看片 12-05：拳头穿过完好的盾）；留三成时左臂方盒离盾面最近 0.05 格。出拳的右手、裂碎的时刻不动
+const PUNCH_OFF_ARM = 0.3;
+const punchOffArm = (s: WardenState, a: number): WardenState => {
+  const arm = s.layer?.left_arm?.rot;
+  if (!arm || a < punch.t0 - 0.1 || a > strikeEv.sec || arm[0] >= -8) return s;
+  return { ...s, layer: { ...s.layer, left_arm: { ...s.layer!.left_arm, rot: [-8 + (arm[0] + 8) * PUNCH_OFF_ARM, arm[1], arm[2]] } } };
+};
 export const wardenAt = (a: number): WardenState => {
-  const s = wardenFrameState(wardenMove, a, 10);
+  const s = punchOffArm(wardenFrameState(wardenMove, a, 10), a);
   // 听见刘心忠脚步与墙沿碎砖时触须高亮闪烁
   const alert = (a >= T0.turnLiu0 - 0.12 && a < T0.charge0 + 0.2) || (a >= T0.hpSlipBrick && a < T0.boom + 0.15);
   return alert ? { ...s, tendril: 1 } : s;
@@ -225,12 +234,12 @@ const hpMove = moveTrack([
   hpBlast,
   holdAt(endB3.hp, t.topLand, SEC),
 ]);
-const hpRun2S = runSample(hpRun2.at, gaitTable(hpRun2.at, hpRun2.t0, hpRun2.t1));
+const hpRun2S = runSample(hpRun2.at, gaitTable(hpRun2.at, hpRun2.t0, hpRun2.t1), undefined, { shortStanceSec: 3 / 60 });
 const belly = { pitch: -86, headPitch: 62, legR: 6, legL: -10, kneeR: 0, kneeL: 0, armR: 160, armRRoll: -8, elbowR: 6, armL: 150, armLRoll: -10, elbowL: 10, ground: 0 };
 const crouchAt = (loc: V3, yaw: number, up: number) => kneelSafe((w) => placePose(mixJoints(mixJoints(full(poses.heroLand), full(poses.tense), up), full(poses.tense), w), loc, yaw), '黄叛');
 const rollYaw = yawFromTo(HP_PRE, HP_ROLL_TO);
 
-export const huangPanAt = (a: number): HuangPanState => {
+const huangPanRaw = (a: number): HuangPanState => {
   const p = hpMove.at(a);
   if (a < t.hpRoll0) {
     // 刚转起跑就觉头顶天黑，惊骇抬头
@@ -318,11 +327,21 @@ export const huangPanAt = (a: number): HuangPanState => {
   const yaw = lerp(flyYaw, nearAngle(flyYaw, yawFromTo(endB3.hp, endB3.warden)), smoothstep01(win(a, t.topLand, t.topLand + 0.3)));
   return { pose: { ...crouchAt(endB3.hp, yaw, up), headPitch: -24 }, bowPull: 0 };
 };
+// 几段姿势接缝处缓过去（原来一帧换：起滚、滚完撑起、起跳上墙沿、攀扒回身、炸飞、团身，腿一帧甩 75～105°、胳膊 80～120°，姿势体检）。
+//   落上墙沿、墙顶缓在落地前、落地前 2 帧缓完（脚离地还远时摆好；落地以后再缓，脚踩着地跟着腿一起滑）；落墙顶的赶在音爆出手那一顿前缓完
+//   （停在半路，两条大腿一齐抬着、小腿垂着，定 7 帧像坐在空中）。炸飞那一下朝向也跟着缓（一下转 46°，脚还贴着地就拧着滑）
+const LAND_LEAD = 2 / 60;
+export const huangPanAt = easeSeams(huangPanRaw, [
+  { t: t.hpRoll0 }, { t: t.hpSlideEnd + 0.1, dur: 0.1 }, { t: hpRun2.t0 }, { t: hpRun2.t1 }, { t: hpLedge, before: true, lead: LAND_LEAD }, { t: t.wTurnHp + 0.15, dur: 0.1 },
+  { t: t.blast, yaw: true }, { t: t.blast + 0.2 }, { t: t.topLand, before: true, lead: t.topLand - t.fire, dur: 0.1 },
+]);
 
 // ---------- 刘心忠：零还手全速西逃（沿实测全通 z=223 走廊）→ 被迫立盾碎盾 109 m/s 撞穿亭子 → 爬起连轰两记 114 / 103 m/s 超高速火箭跳崩上北墙顶 ----------
 // 过 (-861, 221..222) 断墙那一截往南让 0.35 格：原来身子擦着断墙南面 (-861, -51..-50, 222) 跑过去、墙没碎（撞了没碎清单 12-05）
 const liuRun = sprint([LIU9, G4(-855.5, -51.0, 223.9), G4(-862.5, -51.0, 223.65), G4(-867.5, -51.0, 223.4), L1], t.liuRun0, 22, 0.05, 0.1);
-const liuRunS = runSample(liuRun.at, gaitTable(liuRun.at, liuRun.t0, liuRun.t1), undefined, { height: liuHeight });
+// 撑地不到 3 帧就不屈膝缓冲、不蹬直（疾跑.ts 的 shortStanceSec，同 起-姿势.ts）：原来每一落步膝一帧折 40° 又弹回去（姿势体检）
+const SHORT_STANCE = 3 / 60;
+const liuRunS = runSample(liuRun.at, gaitTable(liuRun.at, liuRun.t0, liuRun.t1), undefined, { height: liuHeight, shortStanceSec: SHORT_STANCE });
 
 const KB_DROP = 17.2;
 const kbDrop = (s: number) => Math.min(1, Math.max(0, (s - KB_DROP) / 1.0)) ** 2;
@@ -339,7 +358,7 @@ const kbAt = (s: number): V3 => {
 const LS = kbAt(KB_END);
 const liuFly: MoveSeg = { t0: t.shatter, t1: t.liuStop, at: (x) => kbAt(kbS(x)) };
 const liuRun2 = sprint([LS, G4(-875.0, -51.0, 239.9), AS], t.liuRun2, 28, 0.05, 0.08);
-const liuRun2S = runSample(liuRun2.at, gaitTable(liuRun2.at, liuRun2.t0, liuRun2.t1), undefined, { height: liuHeight });
+const liuRun2S = runSample(liuRun2.at, gaitTable(liuRun2.at, liuRun2.t0, liuRun2.t1), undefined, { height: liuHeight, shortStanceSec: SHORT_STANCE });
 // 第一发救场火箭跳：q=2.05 瞬时峰速 113.6 m/s（水平 95.1 m/s），弧顶 4.2m 绝不撞洞顶
 const liuRocket = burstArcTimed(AS, LL, t.rocket, t.rocketLand, 4.2, 2.05);
 // 第二发双人崩上墙：q=2.65 瞬时峰速 103.3 m/s，精准落定 endB3.liu
@@ -366,7 +385,7 @@ const liuTrack = poseTrack([
 const liuTopYaw = yawFromTo(endB3.liu, add3(endB3.liu, [-1, 0, 0]));
 const liuCrouch = (loc: V3, yaw: number, up: number) => kneelSafe((w) => placePose(mixJoints(mixJoints(full(poses.heroLand), full(poses.tense), up), full(poses.tense), w), loc, yaw), '刘心忠');
 
-export const liuAt = (a: number): LiuState => {
+const liuRaw = (a: number): LiuState => {
   const p = liuMove.at(a);
   if (a < liuRun.t0) return b9.liuAt(b9End);
   if (a < liuRun.t1) return { pose: runningPose(liuRunS, a), afterimage: 'highSpeed' };
@@ -378,7 +397,8 @@ export const liuAt = (a: number): LiuState => {
   const kbYaw = yawFromTo(L1, P1);
   if (a < t.liuLand) {
     const s = kbS(a);
-    const pose = { ...placePose(poses.flail, p, kbYaw), pitch: 30 + 330 * win(a, t.shatter, t.liuLand), ground: 0 };
+    // 翻到落地正好转满到 380°（= flail 的 20°），接下一段从 flail 缓成趴着不跳（原来转到 360° 再一帧跳回 20°，姿势体检）
+    const pose = { ...placePose(poses.flail, p, kbYaw), pitch: 30 + 350 * win(a, t.shatter, t.liuLand), ground: 0 };
     return { pose: clearFloor(pose, '刘心忠', kbFloor(s)), hurt: a < t.shatter + 0.3, afterimage: 'highSpeed' };
   }
   if (a < t.liuStop) {
@@ -420,6 +440,12 @@ export const liuAt = (a: number): LiuState => {
   const up = smoothstep01(win(a, t.topLand + 0.02, t.topLand + 0.5));
   return { pose: { ...liuCrouch(endB3.liu, yaw, up), headPitch: -26 } };
 };
+// 同黄叛：起跑、跑到巷口站住、挨拳飞出去、趴着撑起、再跑、蹲下指脚下、两发火箭跳炸飞和团身，接缝处缓过去；两次落地缓在落地前。
+//   两次跑停（巷口回身对着监守者、墙根转向火箭跳的方向）朝向也跟着 0.1 秒转过去：原来一帧转 128°、90°，腿缓过去以后脚贴着地，转那一帧脚跟着拧着滑（姿势体检 28、24 格/秒）
+export const liuAt = easeSeams(liuRaw, [
+  { t: liuRun.t0 }, { t: liuRun.t1, yaw: true, dur: 0.1 }, { t: t.shatter }, { t: t.liuStop }, { t: liuRun2.t0 }, { t: liuRun2.t1, yaw: true, dur: 0.1 },
+  { t: t.rocket }, { t: t.rocket + 0.18 }, { t: t.rocketLand, before: true, lead: LAND_LEAD }, { t: t.rocketLand + 0.03 }, { t: t.blast + 0.01, yaw: true }, { t: t.topLand + 0.02, before: true, lead: t.topLand + 0.02 - t.fire, dur: 0.1 },
+]);
 
 // ---------- 箭：只保留 7-借刀 钉在胸口的那一支，彻底删除冷箭 ----------
 const chestImpale = planImpale({ sec: -10, at: [0, 0, 0], dir: b9.chestPin.dir, strength: 0 });
@@ -454,7 +480,7 @@ export const liYingAt = (a: number): LiYingState => {
     const k = win(a, seg.t0, seg.t1);
     const yaw = yawFromTo(seg.at(seg.t0), seg.at(seg.t1));
     return {
-      pose: clearFloor({ ...placePose(mixJoints(full(poses.airSpread), full(poses.tuck), Math.sin(Math.PI * k)), p, yaw), ground: 0, pitch: -18 }, '李樱', LI_MID[2]),
+      pose: clearFloor({ ...placePose(mixJoints(full(poses.airSpread), full(poses.leap), Math.sin(Math.PI * k)), p, yaw), ground: 0, pitch: -18 }, '李樱', LI_MID[2]),
       blade: sheathed,
       afterimage: 'highSpeed',
       hidden: seg === jump2 && k > 0.65,

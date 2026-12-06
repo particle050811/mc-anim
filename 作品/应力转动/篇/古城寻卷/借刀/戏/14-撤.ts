@@ -22,6 +22,7 @@ import type { FxLight } from '@库/特效/动态光.tsx';
 import { add3, arcMoveTimed, bump, dist3, holdAt, lerpV, lineMove, moveTrack, nearAngle, norm3, poseTrack, sub3, win, yawFromTo } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed } from '../动作/姿势库.ts';
 import { dollyShot, glideShot, smoothShot } from '../动作/镜头.ts';
+import { easeSeams } from '../动作/去跳.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
@@ -270,17 +271,18 @@ const runner = (track: ParkourTrack, a: number, vRef: number, height: number) =>
   if (air >= 0) {
     const j = poseTrack([
       { t: 0, pose: { ...poses.dash, pitch: -20 } },
-      { t: 0.35, pose: { ...poses.tuck, pitch: -10 }, ease: 'out' },
+      { t: 0.35, pose: { ...poses.leap, pitch: -10 }, ease: 'out' },
       { t: 0.8, pose: { ...poses.airSpread, pitch: -16, legR: 46, kneeR: 50 }, ease: 'inOut' },
       { t: 1, pose: { ...poses.dash, pitch: -26 }, ease: 'inOut' },
     ])(air);
     return { ...placePose(j, p, yaw), ground: air < 0.04 || air > 0.96 ? 1 : 0 };
   }
-  return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(6, track.speed(a)), { height });
+  // 撑地不到 3 帧就不屈膝缓冲、不蹬直（疾跑.ts 的 shortStanceSec，同 起-姿势.ts）：原来每一落步膝一帧 25° → 53° 又弹回去（姿势体检）
+  return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(6, track.speed(a)), { height, shortStanceSec: 3 / 60 });
 };
 const offStage = (a: number) => a >= SHOT_BREAK_WALL && a < cutA;
 
-export const huangPanAt = (a: number): HuangPanState => {
+const huangPanRaw = (a: number): HuangPanState => {
   if (a >= cutA) {
     if (a < blastA) {
       const pose = a < hpDrop.t1 ? { ...placePose(poses.airSpread, hpDrop.at(a), 180), ground: 0 } : onGround(placePose({ ...poses.tense, pitch: -14, legR: 26, legL: 2 }, hpShaft, 175), hpShaft[2]);
@@ -313,6 +315,11 @@ export const huangPanAt = (a: number): HuangPanState => {
   const yaw = turnK < 1 ? lerp(y0, y0 + ((((runYaw - y0) % 360) + 360) % 360), turnK) : runYaw;
   return { pose: { ...run, yaw }, bowPull: 0, afterimage: a >= SHOT_LEAP_GAP && hpRun.speed(a) > 16 ? 'highSpeed' : false, hidden: offStage(a) };
 };
+// 几段姿势接缝处缓过去（原来一帧换：起跑、跑着起跳、落地接着跑、落进井底、炸飞，腿一帧甩 50～95°、胳膊 30～120°，姿势体检）：
+//   落地缓在落地前、落地前 2 帧缓完（脚离地还远时摆好，落地以后不跟着腿滑），别的缓在接缝后。切镜那一下（进井底）不缓
+const LAND_LEAD = 2 / 60;
+const leapSeams = (track: ParkourTrack) => track.leaps.flatMap((l) => [{ t: l.t0 }, { t: l.t1, before: true, lead: LAND_LEAD }]);
+export const huangPanAt = easeSeams(huangPanRaw, [{ t: hpRunA }, ...leapSeams(hpRun), { t: hpDrop.t1, before: true, lead: LAND_LEAD }, { t: blastA }]);
 
 // 揪肩时右臂持杖顺右手外侧（画左，正 armRRoll / 正 staffSide）立在肩外，不挡刘心忠自己全脸、不穿黄叛头颅；左臂自然探南揪住黄叛肩头
 const liuTalk = poseTrack([
@@ -332,12 +339,13 @@ const liuYawPre = (a: number) => {
   const yr = liuRun.yaw(liuRunA + 0.05);
   return lerp(yg, yg + ((((yr - yg) % 360) + 360) % 360), smoothstep01(win(a, turn0, liuRunA + 0.1)));
 };
-export const liuAt = (a: number): LiuState => {
+const liuRaw = (a: number): LiuState => {
   if (a >= cutA) {
     if (a < blastA) {
       if (a < liuDrop.t1) return { pose: { ...placePose(poses.airSpread, liuDrop.at(a), 185), ground: 0 } };
       const k = smoothstep01(win(a, castA, blastA - 0.08));
-      return { pose: onGround({ ...placePose(k > 0 ? poses.castDown : poses.tense, liuShaft, 190), pitch: lerp(-14, -40, k), legR: lerp(22, 44, k), legL: lerp(6, 34, k) }, liuShaft[2], 1.95) };
+      // 杖指脚下蹲得更深、少弯腰（原来前倾 40°、大腿竖着，重心在脚前 0.5 格，炸开前定住那几帧要往前栽，姿势体检）
+      return { pose: onGround({ ...placePose(k > 0 ? poses.castDown : poses.tense, liuShaft, 190), pitch: lerp(-14, -32, k), legR: lerp(22, 58, k), legL: lerp(6, 40, k) }, liuShaft[2], 1.95) };
     }
     const pose = launched(liuShaft, a, 0, 190);
     return { pose, hidden: pose.loc[2] > shaftTopZ, hurt: a < blastA + 0.25, afterimage: 'highSpeed' };
@@ -363,6 +371,11 @@ export const liuAt = (a: number): LiuState => {
     hidden: offStage(a),
   };
 };
+// 同黄叛；另有起跑前蹲下杖指脚下、井底举杖那两下。杖指脚下那一下缓在接缝前：火箭跳那发按 rocketA − 0.1 的杖头出膛，缓在接缝后杖头就挪了，炸的时刻跟着差 2 毫秒。
+//   这一处连朝向缓、拉长到 0.15 秒：拧身向东（liuYawPre，到 liuRunA + 0.1 才拧完）被杖指脚下截断，不缓就一帧补转 42°，近景占画面六成（看片 12-05）
+export const liuAt = easeSeams(liuRaw, [
+  { t: liuRunA }, { t: rocketA - 0.12, before: true, yaw: true, dur: 0.15 }, ...leapSeams(liuRun), { t: liuDrop.t1, before: true, lead: LAND_LEAD }, { t: castA, dur: 0.1 }, { t: blastA },
+]);
 
 // ---------- 迫击炮与 100–120 m/s 超高速火箭跳特效（爆坑级 + 破风锥 + 定向推冲环！） ----------
 const pointBlank = (from: V3, to: V3, t1: number, sec: number, seed: number) =>

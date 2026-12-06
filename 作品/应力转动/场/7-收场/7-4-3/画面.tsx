@@ -135,7 +135,8 @@ const PitPicture: React.FC<{ sec: number }> = ({ sec }) => {
           <BlockCrumbs center={fx.blastAt} sec={sec - fx.blastSec} tex={PIT_CRUMB_TEX} seed={7431} perTick={14} durationSec={0.45} shade={0.78} />
           <BlockCrumbs center={fx.liuLandAt} sec={sec - fx.liuLandSec} tex={PIT_CRUMB_TEX} seed={7432} perTick={10} durationSec={0.28} shade={0.75} />
           <BlockCrumbs center={fx.huangLandAt} sec={sec - fx.huangLandSec} tex={PIT_CRUMB_TEX} seed={7433} perTick={10} durationSec={0.28} shade={0.75} />
-          <BlockDebris P={fxParams} w={Math.min(physSec, fxParams.impact + 29)} />
+          {/* 砸穿十几秒后的碎块早该躺平：落地的摆正（碎块.tsx 的 rest） */}
+          <BlockDebris P={fxParams} w={Math.min(physSec, fxParams.impact + 29)} rest />
         </group>
       </ThreeCanvas>
     </AbsoluteFill>

@@ -6,7 +6,7 @@
 //   大腿往前抬到 82°（接近水平）、小腿往前甩开再落地。前倾 15～30°（按速度）；两臂肘弯 90° 上下、和对侧腿同相大幅前后摆；胸、髋反着拧，头的朝向把这两样抵掉，头稳。
 // 数都是 Agent 取的（照短跑的生物力学曲线往大里夸，参考 YSM 默认动作 run 的幅度：大腿 −42～35°、膝 12～118°、上身前倾 16°、拧 ±17°），用户没看过。
 // 关节约定同 骨架.tsx：腿、臂的角相对躯干，这里先按世界竖直算腿再扣掉前倾。髋高自己算（ground 0），pose.loc 的 z 已经含起伏。
-import { clamp, clamp01, hermite, lerp, mod } from '../../engine/core/数学.ts';
+import { clamp, clamp01, hermite, lerp, mod, smoothstep01 } from '../../engine/core/数学.ts';
 import { runCadence } from './跑步.ts';
 import { pointAt } from './着地.ts';
 import { standPose, type FigurePose } from './骨架姿势.ts';
@@ -28,6 +28,10 @@ export type SprintOpts = {
   /** 步子拉开（0～1）：蹬地那一下后腿再往后伸 10°、几乎蹬直，腾空时后腿劈得更开（大腿到 −55°、膝只弯 16°），摆动腿小腿少往臀下收（112°）、大腿抬到 86°，
    *  撑地正中少屈 18°。默认 0 照原样；侧着跟拍时步幅横着读得出（6-追进竖井：两腿一起蜷在胯下，像蹲着往前扑，第三版三看甲 严重 1） */
   stride?: number;
+  /** 撑地短于这么多秒（一步撑地 = 撑地占比 ÷ 步频）时撑地正中不屈膝缓冲、蹬离也不蹬直：蹬离地的膝停在摆动第一个关键姿态（冲刺 32°），撑地正中照落地、蹬离两头连直线。
+   *  在这个数的 0.7～1 倍之间渐变，跑着跑着跨过去不跳。不给照原样（默认）。
+   *  6-破墙追击 36 米/秒撑地只有 1.9 帧：落地一帧屈到 63°、下一帧蹬直到 9° 再收回去，抽成膝盖一伸一屈的一闪、髋一帧甩 50°（姿势体检，用户 12-05 要像真人）；古城传 3 帧（3/60 秒） */
+  shortStanceSec?: number;
 };
 
 /** 步频（周期/秒）：同 跑步.ts 的 runCadence（规矩「步态」） */
@@ -65,24 +69,29 @@ const SWING_KNOTS = [0.14, 0.38, 0.62, 0.8];
 const SWING_THIGH = { jog: [-32, 8, 55, 42], sprint: [-42, 14, 82, 62], long: [-55, 6, 86, 64] };
 const SWING_KNEE = { jog: [40, 105, 85, 35], sprint: [32, 138, 105, 42], long: [16, 112, 92, 36] };
 
-const gaitFor = (v: number, cadence: number, height: number, crouch: number, burst: number, stride = 0): Gait => {
+const gaitFor = (v: number, cadence: number, height: number, crouch: number, burst: number, stride = 0, shortStanceSec?: number): Gait => {
   const k = Math.max(intensity(v), burst);
   const duty = sprintDuty(v, cadence, height);
   const pxPerM = 32 / height;
   // 撑地这一段髋往前走多远（像素）：落地时脚在髋前 42%、蹬地时在髋后 58%，各自够不着就停在最远处（脚滑）
   const travel = ((v * duty) / cadence) * pxPerM;
   const kneeTd = lerp(22, 18, k) + 6 * crouch;
-  const kneeTo = lerp(16, 8, k) + 6 * crouch - 4 * stride;
+  const swingKnee = SWING_KNEE.jog.map((a, i) => lerp(lerp(a, SWING_KNEE.sprint[i]!, k), SWING_KNEE.long[i]!, stride) + (i === 1 ? 8 * crouch : 0));
+  // 撑地太短（opts.shortStanceSec）：flat 0 照原样，1 蹬离不蹬直、撑地正中不屈
+  const flat = shortStanceSec === undefined ? 0 : smoothstep01((shortStanceSec - duty / cadence) / (0.3 * shortStanceSec));
+  const kneeTo0 = lerp(16, 8, k) + 6 * crouch - 4 * stride;
+  const kneeTo = flat > 0 ? lerp(kneeTo0, Math.max(kneeTo0, swingKnee[0]!), flat) : kneeTo0;
   const reachAt = (knee: number) => LEG * Math.cos((knee / 2) * D2R) * 0.97;
   const xTd = Math.min(travel * 0.42, reachAt(kneeTd) * Math.sin(TD_LINE * D2R));
   const xTo = -Math.min(travel * 0.58, reachAt(kneeTo) * Math.sin((TO_LINE + 10 * stride) * D2R));
   const apexM = (lerp(0.03, 0.12, k) + 0.06 * clamp01((v - 20) / 20)) * (1 - 0.5 * crouch) * (1 + 0.5 * burst);
+  const kneeMid0 = lerp(50, 58, k) + 12 * crouch + 10 * burst - 18 * stride;
   return {
     duty,
     // 撑地正中膝屈到 50～58°：这时髋比落地、蹬地两头都低（跑的缓冲；屈得少就成了走路那种撑地正中髋最高）
-    stance: { kneeTd, kneeMid: lerp(50, 58, k) + 12 * crouch + 10 * burst - 18 * stride, kneeTo, xTd, xTo },
+    stance: { kneeTd, kneeMid: flat > 0 ? lerp(kneeMid0, (kneeTd + kneeTo) / 2, flat) : kneeMid0, kneeTo, xTd, xTo },
     swingThigh: SWING_THIGH.jog.map((a, i) => lerp(lerp(a, SWING_THIGH.sprint[i]!, k), SWING_THIGH.long[i]!, stride)),
-    swingKnee: SWING_KNEE.jog.map((a, i) => lerp(lerp(a, SWING_KNEE.sprint[i]!, k), SWING_KNEE.long[i]!, stride) + (i === 1 ? 8 * crouch : 0)),
+    swingKnee,
     apex: apexM * pxPerM,
     k,
   };
@@ -150,7 +159,7 @@ export const sprintState = (loc: readonly number[], yaw: number, cycles: number,
   const cadence = opts.cadence ?? sprintCadence(v);
   const crouch = clamp01(opts.crouch ?? 0);
   const burst = clamp01(opts.burst ?? 0);
-  const g = gaitFor(Math.max(3, v), Math.max(0.5, cadence), height, crouch, burst, clamp01(opts.stride ?? 0));
+  const g = gaitFor(Math.max(3, v), Math.max(0.5, cadence), height, crouch, burst, clamp01(opts.stride ?? 0), opts.shortStanceSec);
   const phi = mod(cycles, 1);
   const phiL = mod(cycles + 0.5, 1);
   const legR = legAt(g, phi);

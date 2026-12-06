@@ -20,10 +20,12 @@ export default defineSeg({
     { sec: 0.24, asset: '音效/efn.whoosh_heavy_2', name: '黄叛破风窜出', 档: '中 -20', 长秒: 0.72, 速率: 1.1, 增益: 0.56, fadeOutSec: 0.18 },
     { sec: 0.52, asset: '音效/item.armor.equip_iron.2', name: '卫兵惊退甲响', 档: '脚步 -30', 长秒: 0.43, 增益: 0.45 },
     { sec: 0.68, asset: '音效/block.stone.step.5', name: '卫兵惊退步', 档: '脚步 -30', 长秒: 0.48, 增益: 0.24 },
-    { sec: 1.56, asset: '音效/entity.generic.big_fall', name: '刘心忠重落', 档: '中 -20', 长秒: 0.25, 增益: 0.42 },
-    { sec: 1.58, asset: '音效/block.stone.fall.2', name: '刘心忠滑刹', 档: '脚步 -30', 长秒: 0.48, 速率: 0.92, 增益: 0.32, fadeOutSec: 0.12 },
-    { sec: 1.62, asset: '音效/entity.generic.small_fall', name: '黄叛重落', 档: '中 -20', 长秒: 0.25, 增益: 0.38 },
-    { sec: 1.64, asset: '音效/block.stone.fall.5', name: '黄叛滑刹', 档: '脚步 -30', 长秒: 0.52, 速率: 0.95, 增益: 0.28, fadeOutSec: 0.12 },
+    // 重落、滑刹对着画面落地：坑口.ts 的 pitFxEvents() 里 liuLandSec 1.127、huangLandSec 1.187（落地碎屑也用它）。
+    //   原来写死在 1.56～1.64 秒，比画面落地晚 0.43 秒，声音响时两人已经滑完在起身（看片 12-06 复看）
+    { sec: 1.13, asset: '音效/entity.generic.big_fall', name: '刘心忠重落', 档: '中 -20', 长秒: 0.25, 增益: 0.42 },
+    { sec: 1.15, asset: '音效/block.stone.fall.2', name: '刘心忠滑刹', 档: '脚步 -30', 长秒: 0.48, 速率: 0.92, 增益: 0.32, fadeOutSec: 0.12 },
+    { sec: 1.19, asset: '音效/entity.generic.small_fall', name: '黄叛重落', 档: '中 -20', 长秒: 0.25, 增益: 0.38 },
+    { sec: 1.21, asset: '音效/block.stone.fall.5', name: '黄叛滑刹', 档: '脚步 -30', 长秒: 0.52, 速率: 0.95, 增益: 0.28, fadeOutSec: 0.12 },
     { sec: 2.02, asset: '音效/block.stone.step.2', name: '卫兵围拢步', 档: '脚步 -30', 长秒: 0.42, 增益: 0.22 },
 
     // ── 镜 2：惊魂定调（2.400～10.950s，按定稿实配对齐，字幕在切进镜 3 前自然收完） ──

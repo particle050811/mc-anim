@@ -51,14 +51,23 @@ const fanToScene = (p: WindArrowPlan, [x, y, z]: V3): V3 => {
   return v.add(p.fanCenter, v.add(v.add(v.scale(p.side, x * s), v.scale(p.dir, y * s)), v.scale(p.up, z * s)));
 };
 
-/** 外壳的发光轮廓：外框 12 条棱、出风口内框、格栅十字和中间一圈、叶尖一圈（随转速变亮） */
+/** 外壳的发光轮廓：外框 12 条棱、出风口内框、格栅十字和中间一圈、叶尖一圈（随转速变亮）。
+ *  化出来、散掉（风矢计划 materialize）时棱从中点往两头长、往回缩（fan.build），亮一层（fan.forming） */
 export const fanOutlineGlows = (p: WindArrowPlan, fan: WindFanState, look: WindFanLook): GlowItem[] => {
   if (look === 'solid' || fan.visible <= 0) return [];
   const strong = look === 'energy';
   const out: GlowItem[] = [];
-  const line = (a: V3, b: V3, alpha: number, w = 0.006) => {
+  const boost = 1 + 1.2 * fan.forming;
+  const line = (a0: V3, b0: V3, alpha: number, w0 = 0.006) => {
+    if (fan.build <= 0.01) return;
+    let [a, b] = [a0, b0];
+    if (fan.build < 1) {
+      const mid = lerpV3(a0, b0, 0.5);
+      [a, b] = [lerpV3(mid, a0, fan.build), lerpV3(mid, b0, fan.build)];
+    }
+    const w = fan.forming > 0 ? w0 * (1 + 0.8 * fan.forming) : w0;
     const [a2, b2] = insetSegment(fanToScene(p, a), fanToScene(p, b), w);
-    out.push({ a: a2, b: b2, w, color: EDGE, alpha: alpha * fan.visible, hot: 0.5 });
+    out.push({ a: a2, b: b2, w, color: EDGE, alpha: (fan.forming > 0 ? Math.min(1, alpha * boost) : alpha) * fan.visible, hot: 0.5 });
   };
   const h = 0.5;
   const edgeAlpha = strong ? 0.95 : 0.7;
@@ -97,14 +106,16 @@ export const fanOutlineGlows = (p: WindArrowPlan, fan: WindFanState, look: WindF
   return out;
 };
 
-/** 鼓风机本体（三种外观） */
+const lerpV3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+/** 鼓风机本体（三种外观）：显隐按 fan.bodyVisible（化出来时外壳比发光轮廓晚成形、早散） */
 export const WindFan: React.FC<{ plan: WindArrowPlan; fan: WindFanState; look: WindFanLook; visibility?: number }> = ({ plan, fan, look, visibility = 1 }) => {
   const matrix = useMemo(() => {
     const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...plan.side), new THREE.Vector3(...plan.dir), new THREE.Vector3(...plan.up));
     m.setPosition(...plan.fanCenter);
     return m.multiply(new THREE.Matrix4().makeScale(plan.fanSize, plan.fanSize, plan.fanSize));
   }, [plan]);
-  const vis = fan.visible * visibility;
+  const vis = fan.bodyVisible * visibility;
   if (vis <= 0) return null;
   // 淡入淡出只在头尾那 0.2 秒：不透明度量化到 0.05 一档，免得每帧重建材质
   const op = Math.round(Math.min(1, vis) * 20) / 20;

@@ -7,6 +7,7 @@
 //   被身后撕破黑雾的冷青强光与扑背气浪震停急刹回头 → 同轴视线匹配中长焦望西 0.5 秒（架于 x=-894 避开 48m 雾限黑屏）就切 7-撤。
 // 第六轮（用户 12-05「音频生成挺烂的，能不搞就不搞」）：删「……死了？」整句和那一镜，回头看烟交代；空巷压到 0.25 秒、音爆后静烟切掉，段长 6.8 → 4.27 秒。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
+import type { FigurePose } from '@库/角色/骨架姿势.ts';
 import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { sprintPose } from '@库/角色/疾跑.ts';
 import { onGround, pointAt } from '@库/角色/着地.ts';
@@ -17,8 +18,9 @@ import { Glow } from '@库/特效/光片项.ts';
 import { hexRgb, type GlowItem } from '@库/特效/命中火花状态.ts';
 import { dustColors, dustJet, type Puff } from '@库/特效/烟尘计划.ts';
 import { drawBowPose } from '../../../../角色/追兵姿势.ts';
-import { add3, bump, dist3, lerpV, norm3, poseTrack, scale3, sub3, win, yawFromTo, type Joints } from '../动作/关键帧.ts';
+import { add3, bump, dist3, lerpV, mixJoints, norm3, poseTrack, restJoints, scale3, sub3, win, yawFromTo, type Joints } from '../动作/关键帧.ts';
 import { placePose, poses, sheathed, type Pose } from '../动作/姿势库.ts';
+import { easeSeams } from '../动作/去跳.ts';
 import { dollyShot, smoothShot } from '../动作/镜头.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
@@ -100,8 +102,38 @@ const walk: WardenMove = {
   end: { p: W_SNIFF, entityYaw: walkYaw },
 };
 const sniff = wardenSniff({ from: { p: W_SNIFF, entityYaw: walkYaw }, startSec: walkA[1] });
-const wMove = wardenChain([tail, walk, sniff]);
-export const wardenAt = (a: number): WardenState => ({ ...wardenStateOf(wMove.at(a), { heartbeatTicks: 10 }), sec: storyAt(key, a) });
+// 触须发光照原版（库/生物/监守者.tsx 文件头：实体事件 61 把 tendrilAnimation 置 10、每刻减 1）：灭是 0.5 秒线性淡出，不是一下没。
+//   音爆蓄力（wardenSonicBoom）给的是 0/1 台阶，灭那头照原版淡出；亮那头本体正被音爆蓄力的青光照得比全亮贴图还亮，发光层一叠上去触须反倒一下暗了
+//   （看片 12-05 第 12 帧「一帧熄灭」），所以亮也缓 TENDRIL_IN 秒
+const TENDRIL_IN = 0.2;
+const TENDRIL_OUT = 0.5;
+const glowLikeVanilla = (m: WardenMove): WardenMove => {
+  const raw = (t: number) => m.at(t).props.tendril ?? 0;
+  // 台阶亮、灭那一刻（二分）：本段只有音爆蓄力这一回亮
+  const edge = (lo: number, hi: number, rising: boolean) => {
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (raw(mid) > 0.5 === rising) hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  };
+  const on = edge(chargeA, fireA, true);
+  const off = edge(fireA, endA, false);
+  const glow = (t: number) => (t < on ? 0 : t < off ? smoothstep01((t - on) / TENDRIL_IN) : Math.max(0, 1 - (t - off) / TENDRIL_OUT));
+  return {
+    ...m,
+    at: (t) => {
+      const fr = m.at(t);
+      return { ...fr, props: { ...fr.props, tendril: glow(t) } };
+    },
+  };
+};
+const wMove = glowLikeVanilla(wardenChain([tail, walk, sniff]));
+// 监守者的游戏秒（待机晃动、心跳、脉动斑纹）接着 7-交手 段尾往下走：两段同一机位顺接，按本段故事秒算比 7-交手 段尾多出 0.65 秒（7-交手 的顿帧），
+//   接缝那一帧头往左上跳、触须上的斑纹变样（看片 12-05）。本段段尾切镜接 7-撤，那里跳一下看不出
+const WARDEN_SEC0 = storyAt('7-交手', T12);
+export const wardenAt = (a: number): WardenState => ({ ...wardenStateOf(wMove.at(a), { heartbeatTicks: 10 }), sec: WARDEN_SEC0 + a });
 
 // ---------- 李樱：正面低姿戒备（绝不背手演假死），右手扣刀柄、左手腰侧前攥传送石，1.10s 按满 32 刻果断传走 ----------
 const faceW = yawFromTo(li, W);
@@ -139,7 +171,7 @@ const eastRunner = (track: ParkourTrack, a: number, vRef: number, height: number
   if (air >= 0) {
     const j = poseTrack([
       { t: 0, pose: { ...poses.dash, pitch: -20 } },
-      { t: 0.4, pose: { ...poses.tuck, pitch: -10 }, ease: 'out' },
+      { t: 0.4, pose: { ...poses.leap, pitch: -10 }, ease: 'out' },
       { t: 0.85, pose: { ...poses.airSpread, pitch: -14, legR: 42, kneeR: 46 }, ease: 'inOut' },
       { t: 1, pose: { ...poses.dash, pitch: -24 }, ease: 'inOut' },
     ])(air);
@@ -148,10 +180,39 @@ const eastRunner = (track: ParkourTrack, a: number, vRef: number, height: number
   return sprintPose(p, yaw, strideCycles(track, a, vRef), Math.max(5, track.speed(a)), { height });
 };
 
-export const huangPanAt = (a: number): HuangPanState => {
-  if (a < SHOT_EAST_BRAKE - 0.15) return { pose: placePose(poses.dash, hpFrom13, yawFromTo(hpFrom13, hpBrakePos)), bowPull: 0, hidden: true };
-  if (a < hpBrakeTrack.t1 - 0.12) return { pose: eastRunner(hpBrakeTrack, a, 12, 1.875), bowPull: 0 };
-  // 急刹犁地滑停 → 惊骇转身回望西边烟海
+// 急刹铲地（看片 12-05：疾跑一帧换成直身站定，用户 12-05 要像真人）：落地前在空中把前腿往前伸，落地就铲着地滑、后腿屈膝、上身往后坐，
+//   滑到停前 SKID_OUT 秒缓成停下的弓步（settle）、接着回头。刹车那段不照疾跑减速摆腿：那样是慢动作迈步，停前还得一帧换成站姿
+const SKID_OUT = 0.2;
+// 着地那一下（前腿往前伸、后腿微屈，上身直起来）→ SKID_SET 秒压成铲地（前腿伸直往前铲、后腿屈膝、上身后坐）→ 滑到快停时坐得更低。
+//   着地时腿还长（髋高 10.7 像素），空中缓进来时身子不用先往下沉（多沉就擦着 -827 缺口那块幽匿块）；铲地两条腿配成两脚都贴着地（髋高 8.6 → 8 像素）
+const SKID_SET = 0.12;
+const hpSkid: readonly [Pose, Pose, Pose] = [
+  { pitch: 0, headPitch: -2, legR: 30, kneeR: 8, legL: -8, kneeL: 30, twist: -6, armR: 40, armRRoll: -24, elbowR: 26, armL: 48, armLRoll: -28, elbowL: 30 },
+  { pitch: 6, headPitch: -6, legR: 44, kneeR: 12, legL: -6, kneeL: 64, twist: -8, armR: 40, armRRoll: -24, elbowR: 26, armL: 48, armLRoll: -28, elbowL: 30 },
+  { pitch: 3, headPitch: -2, legR: 53, kneeR: 12, legL: -5, kneeL: 72, twist: -4, armR: 28, armRRoll: -16, elbowR: 34, armL: 36, armLRoll: -20, elbowL: 40 },
+];
+const liuSkid: readonly [Pose, Pose, Pose] = [
+  { pitch: 0, headPitch: -2, legR: 30, kneeR: 8, legL: -8, kneeL: 30, twist: -4, armR: 54, armRRoll: 10, elbowR: 30, armL: 52, armLRoll: -14, elbowL: 36 },
+  { pitch: 4, headPitch: -4, legR: 44, kneeR: 12, legL: -6, kneeL: 59, twist: -6, armR: 54, armRRoll: 10, elbowR: 30, armL: 52, armLRoll: -14, elbowL: 36 },
+  { pitch: 2, headPitch: 0, legR: 52, kneeR: 12, legL: -5, kneeL: 68, twist: -3, armR: 46, armRRoll: 10, elbowR: 34, armL: 42, armLRoll: -8, elbowL: 44 },
+];
+/** 落地到停：着地 → 铲地 → 停下以后（settle）；朝向照 settle、位置照跑跳轨。落地前怎么从空中摆成着地那一下交给 hopSeams 的落地那处 */
+const brakePose = (a: number, track: ParkourTrack, skid: readonly [Pose, Pose, Pose], settle: (a: number) => FigurePose, height: number): FigurePose => {
+  const after = settle(a);
+  const kOut = smoothstep01(win(a, track.t1 - SKID_OUT, track.t1 + 0.04));
+  if (kOut >= 1) return after;
+  const land = track.leaps[0]!.t1;
+  const [touch, set, sink] = skid.map((p) => ({ ...restJoints, ...p }));
+  const slide = a < land + SKID_SET ? mixJoints(touch!, set!, smoothstep01(win(a, land, land + SKID_SET))) : mixJoints(set!, sink!, smoothstep01(win(a, land + SKID_SET, track.t1 - SKID_OUT)));
+  const j = mixJoints(slide, after, kOut);
+  return onGround({ ...j, yaw: after.yaw, loc: track.at(a) }, DECK_Z, height, true);
+};
+// 起跳、落地两处接缝连朝向缓过去（跑的朝向和这一跳差 40°、落地又转回刹车方向 50°，不缓就一帧转过去、腿一帧甩 80～100°，姿势体检）。
+//   落地那处在落地前 0.07 秒里转完、摆成着地那一下：再早腿就往下伸着扫到 -827 缺口那块幽匿块（anim verify collide）
+const hopSeams = (track: ParkourTrack) => track.leaps.flatMap((l) => [{ t: l.t0, yaw: true, dur: 0.1 }, { t: l.t1, before: true, yaw: true, dur: 0.07 }]);
+
+// 停下以后：弓步刹住 → 惊骇转身回望西边烟海
+const hpSettle = (a: number): FigurePose => {
   const p = hpBrakeTrack.at(a);
   const yawEast = hpBrakeTrack.yaw(hpBrakeTrack.t1 - 0.05);
   const yawWest = yawFromTo(hpBrakePos, westRuins);
@@ -162,26 +223,27 @@ export const huangPanAt = (a: number): HuangPanState => {
   const settled = smoothstep01(win(a, TURN_WEST_1, TURN_WEST_1 + 0.3));
   const breathe = Math.sin(a * 6.5) * settled;
   const pose = drawBowPose(p, yaw, 0, lerp(-8, 6, turnK) + 2.2 * breathe, 0.12);
-  return {
-    pose: onGround(
-      {
-        ...pose,
-        pitch: lerp(-20, -10, turnK) + 14 * skid + 1.4 * breathe,
-        legR: lerp(38, 18, turnK) + 16 * skid,
-        kneeR: lerp(52, 22, turnK) + 18 * skid,
-        legL: lerp(-24, -12, turnK),
-        kneeL: lerp(28, 16, turnK),
-        armL: (pose.armL ?? 0) + 18 * skid + 2.5 * breathe,
-      },
-      DECK_Z,
-    ),
-    bowPull: 0,
-  };
+  return onGround(
+    {
+      ...pose,
+      pitch: lerp(-20, -10, turnK) + 14 * skid + 1.4 * breathe,
+      legR: lerp(38, 18, turnK) + 16 * skid,
+      kneeR: lerp(52, 22, turnK) + 18 * skid,
+      legL: lerp(-24, -12, turnK),
+      kneeL: lerp(28, 16, turnK),
+      armL: (pose.armL ?? 0) + 18 * skid + 2.5 * breathe,
+    },
+    DECK_Z,
+  );
 };
+const huangPanRaw = (a: number): HuangPanState => {
+  if (a < SHOT_EAST_BRAKE - 0.15) return { pose: placePose(poses.dash, hpFrom13, yawFromTo(hpFrom13, hpBrakePos)), bowPull: 0, hidden: true };
+  if (a < hpBrakeTrack.leaps[0]!.t1) return { pose: eastRunner(hpBrakeTrack, a, 12, 1.875), bowPull: 0 };
+  return { pose: brakePose(a, hpBrakeTrack, hpSkid, hpSettle, 1.875), bowPull: 0 };
+};
+export const huangPanAt = easeSeams(huangPanRaw, hopSeams(hpBrakeTrack));
 
-export const liuAt = (a: number): LiuState => {
-  if (a < SHOT_EAST_BRAKE - 0.15) return { pose: placePose(poses.dash, liuFrom13, yawFromTo(liuFrom13, liuBrakePos)), hidden: true };
-  if (a < liuBrakeTrack.t1 - 0.12) return { pose: eastRunner(liuBrakeTrack, a, 12, 1.95) };
+const liuSettle = (a: number): FigurePose => {
   const p = liuBrakeTrack.at(a);
   const yawEast = liuBrakeTrack.yaw(liuBrakeTrack.t1 - 0.05);
   const yawWest = yawFromTo(liuBrakePos, westRuins);
@@ -208,8 +270,14 @@ export const liuAt = (a: number): LiuState => {
     p,
     yaw,
   );
-  return { pose: onGround(base, DECK_Z, 1.95) };
+  return onGround(base, DECK_Z, 1.95);
 };
+const liuRaw = (a: number): LiuState => {
+  if (a < SHOT_EAST_BRAKE - 0.15) return { pose: placePose(poses.dash, liuFrom13, yawFromTo(liuFrom13, liuBrakePos)), hidden: true };
+  if (a < liuBrakeTrack.leaps[0]!.t1) return { pose: eastRunner(liuBrakeTrack, a, 12, 1.95) };
+  return { pose: brakePose(a, liuBrakeTrack, liuSkid, liuSettle, 1.95) };
+};
+export const liuAt = easeSeams(liuRaw, hopSeams(liuBrakeTrack));
 
 // ---------- 戏自配光与遮天烟海（故事秒） ----------
 const PURPLE_CORE = hexRgb('#e9c8ff');

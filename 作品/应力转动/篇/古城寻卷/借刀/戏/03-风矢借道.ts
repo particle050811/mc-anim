@@ -1,6 +1,8 @@
-// 6-风矢借道（起 3，8 秒，第三版；12-05 六轮加重放箭、磕箭的特效，起转特写压到 0.8 秒）：鼓风机起转、放箭，风矢 300 米/秒横穿全城，370 米外的李樱站在兵营东墙沿的羊毛上居合一刀上撩，把箭挑上洞顶；
-//   甩刀、收刀、往东迎上去。黄叛从门框底梁跳进广场往西冲、一肩撞穿广场西墙（第二声），刘心忠一路火箭跳跟上。不说话。纯函数。
+// 6-风矢借道（起 3，8 秒）：弓前的鼓风机化出来、起转，370 米外的李樱看见那一点冷光、压腰按刀，风扇蓄满、放箭，风矢 300 米/秒横穿全城，
+//   李樱站在兵营东墙沿的羊毛上居合一刀上撩，把箭挑上洞顶；甩刀、收刀、往东迎上去。黄叛从门框底梁跳进广场往西冲、一肩撞穿广场西墙（第二声），刘心忠一路火箭跳跟上。不说话。纯函数。
 // 分镜见 剧本.md「6-风矢借道」；下面是实际落的秒和改动的原因：
+// - 全段原速，不快进慢放（用户 12-05：蓄力射箭不能「通过简单粗暴时间缩放，而不是编排分镜」）。放箭前 1.4 秒切成化扇、李樱察觉（远光、按刀）、蓄满、放，
+//   放完接迎面气浪的反打；看清蓄力、放箭靠换机位和交叉剪辑，特效按原速设计长度。放箭在 1.4 秒（第一声、第二声的间隔照旧）
 // - 箭路（起-核对 逐米量过）大部分离城里的房顶十几米高，只有放箭后 0.27 秒掠过第五根石柱顶（0.8 米），所以「掠过屋顶」挪到「城的大远景」前面。
 // - 兵营上头没有屋顶（屋子没顶），往上 12～15 米是一大块从洞顶垂下来的岩体：箭挑上去扎进它的底面（离屋里感测体 17 格，原版听不见）。
 //   「连穿两层屋顶」这里做不出来；40 米处的真洞顶在方块格外，碎不了。
@@ -10,7 +12,7 @@
 // - 两个追兵从起跳往后的路线在 追逐.ts（6-破墙追击 接着用），这里的动作秒就是追逐的钟。李樱、黄叛的动作是 动作/ 的招式和跑跳，见各处注释。
 import type { V3 } from '@engine/core/坐标.ts';
 import { smoothPoint, softMax, softMin } from '@engine/core/机位.ts';
-import { lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, rad, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { feetOnWool } from '../../../../地点/古城4x/布局/换算.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
@@ -21,11 +23,12 @@ import { aimTrack, applyMove, f, move, type Move } from '../动作/招式.ts';
 import { buildKatanaSheathePlan } from '../动作/收刀.ts';
 import { jumpTakeoff } from '../动作/跑跳.ts';
 import { onGround } from '@库/角色/着地.ts';
+import type { SheathTiming } from '@库/物品/拔刀剑收刀时刻.ts';
 import { arcFromPoints } from '@库/特效/拔刀剑剑技/斩击弧状态.ts';
 import { cellMid } from '../地点.ts';
 import { storyAt } from '../时钟.ts';
 import { wallFeet } from './01-古城无声.ts';
-import { fanSpinStart, hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
+import { hpOnBeam, liuEnd, nockedTip } from './02-追兵落城.ts';
 import { A3END, chaseBreaks, chaseEnv, chaseHits, chasePulses, hpSteps, hpTimes, HP_BURST, HP_PHASE, hpTrack, liuMortarPaths, liuRocketHits, liuTimes, liuTrack, PARRY_HOLD, WALL_HOLD } from './追逐.ts';
 import { firstShot } from './风矢.ts';
 import { DUST_LIT, fallingPuffs, PEBBLE } from './落灰.ts';
@@ -52,6 +55,9 @@ const arcTips = [onBody([0.799, -0.885, 0.456]), bladeTip, onBody([0.689, 1.042,
 const contact = lerpV(bladeRoot, bladeTip, 0.45) as V3;
 const arrowDir = norm3(sub3(contact, nockedTip));
 const release = firstShot.release - storyAt(key, 0);
+/** 鼓风机在段头化出来开始转（6-追兵落城 末只拉满弓）：头 3 帧是空弓，再一闪化出来 */
+const FAN_IN = 0.05;
+const fanSpinStart = storyAt(key, FAN_IN);
 const hitT = release + dist3(nockedTip, contact) / firstShot.speed;
 // 挑飞：箭由画面按 交锋.ts 画（弹飞速度 = 来箭速度 × 0.35、重力 20、按故事秒飞，打击停顿里照飞）。要它 52 米/秒挑上去，
 //   arrowVel 只好给 52 / 0.35 的大小（方向照真的来箭；HitEvent 没有弹飞速度的字段）。瞄 (−1095.5, −29.9, 195.6)，
@@ -61,41 +67,6 @@ const deflectAim = norm3(sub3(G4(-1095.5, -29.9, 195.6), contact));
 const ceilingHit = G4(-1095.56, -30.99, 195.6);
 const ceilingT = hitT + 0.34 - PARRY_HOLD;
 const deflectDir = norm3(sub3(ceilingHit, contact));
-
-// ---------- 画面钟：蓄力快进、放箭慢放 ----------
-// 用户 12-05 看发布版：放箭那一下（冷光、气浪环）「给的时间太短，逐帧才看清」，前面没特效的又太长。画面钟在段头快进蓄力（约 1.6 倍），
-//   放箭前后慢到 0.3 倍（慢进慢出），追箭那一镜里提回原速，到 WARP.end 和故事钟对齐：段长不变，磕箭、撞墙、第二声都不动。
-//   只缩钟：人、镜头、特效、粒子都按缩过的故事秒走（借刀/画面.tsx 的 storySegPicture 收 clock），声音按反过来的钟放（声音.ts 的 place）
-const WARP = { r1: 0.75, r2: 1.0, r3: 1.5, end: 1.73, slow: 0.3 } as const;
-const WARP_FAST = (WARP.end - ((WARP.r2 - WARP.r1) * WARP.slow) / 2 - WARP.slow * (WARP.r3 - WARP.r2) - ((WARP.end - WARP.r3) * (WARP.slow + 1)) / 2) / (WARP.r1 + (WARP.r2 - WARP.r1) / 2);
-/** 一段 smoothstep 变速（速度从 a 变到 b、长 L）走了 x 秒画面时走过的故事秒 */
-const rampArea = (a: number, b: number, L: number, x: number) => {
-  const u = Math.min(1, Math.max(0, x / L));
-  return L * (a * u + (b - a) * (u ** 3 - u ** 4 / 2));
-};
-/** 段内画面秒 → 段内故事秒（0 和 WARP.end 以后是恒等） */
-const storyOfScreen = (r: number): number => {
-  if (r <= 0 || r >= WARP.end) return r;
-  const { r1, r2, r3, end, slow } = WARP;
-  if (r < r1) return WARP_FAST * r;
-  const a1 = WARP_FAST * r1;
-  if (r < r2) return a1 + rampArea(WARP_FAST, slow, r2 - r1, r - r1);
-  const a2 = a1 + rampArea(WARP_FAST, slow, r2 - r1, r2 - r1);
-  if (r < r3) return a2 + slow * (r - r2);
-  return a2 + slow * (r3 - r2) + rampArea(slow, 1, end - r3, r - r3);
-};
-/** 段内故事秒 → 段内画面秒（单调，二分） */
-const screenOfStory = (s: number): number => {
-  if (s <= 0 || s >= WARP.end) return s;
-  let lo = 0, hi: number = WARP.end;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (storyOfScreen(mid) < s) lo = mid;
-    else hi = mid;
-  }
-  return (lo + hi) / 2;
-};
-export const windClock = { storyOf: storyOfScreen, screenOf: screenOfStory, end: WARP.end };
 
 // ---------- 李樱 ----------
 // 居合上撩（拔刀即撩，逆袈裟）：iaiReady 压腰按刀，箭到前 12 帧再压（同 招式-李樱.ts 的 iaiSlash 那一压），前 4 帧刀从左腰出鞘、刀尖从左下往右上撩
@@ -110,7 +81,7 @@ const liCut = (hit: number): Move => {
     name: '居合上撩', t0,
     keys: [
       { t: t0, pose: { ...poses.iaiReady }, ease: 'out' },
-      { t: draw, pose: { ...poses.iaiReady, pitch: -28, twist: 36, armR: 18, armRRoll: 52, elbowR: 78, headYaw: -30, legR: 54, kneeR: 82 }, ease: 'inOut' },
+      { t: draw, pose: { ...poses.iaiReady, pitch: -28, twist: 36, armR: 18, armRRoll: 18, elbowR: 78, headYaw: -30, legR: 54, kneeR: 82 }, ease: 'inOut' },
       { t: done, pose: { pitch: -2, twist: -12, armR: 132, armRRoll: -12, armRYaw: 0, elbowR: 16, armL: -30, armLRoll: -30, elbowL: 30, headYaw: 6, headPitch: 18, legR: 66, kneeR: 70, legL: -36, kneeL: 22 }, ease: 'linear' },
       { t: done + f(14), pose: { armR: 138, twist: -16, headPitch: 24 }, ease: 'out' },
     ],
@@ -118,10 +89,70 @@ const liCut = (hit: number): Move => {
     blade: (t) => (t < draw ? sheathed : { drawn: true, ...aim(t) }),
   });
 };
-const iaiT = release + 0.2; // 看见那一点光就压腰按刀
+// 看见那一点冷光（「远光」一镜开头）身子一绷、上身拧过来，切到「按刀」近景时扣鞘、推锷、压腰，0.2 秒压到底，一直绷到箭到前 12 帧再压
+const noticeT = 0.4;
+const iaiT = 0.64;
 const cutMove = liCut(hitT);
 const cutDraw = hitT - DRAW;
 const cutDone = cutDraw + STRIKE;
+// 按刀（用户 12-05：方块人肢体要像真人。看片：这一镜两拳悬在胸腹前，响着扣鞘、推锷两声却读不出按刀）：左手扣住鞘口、把鞘连刀提到身前，
+//   右手握上刀柄，绷到拔刀。方块人胳膊 9 像素，鞘挂在腰上时刀柄离右肩 12 像素以上（姿势库 iaiReady），要左手把鞘提过来。
+//   鞘、刀、两手照收刀那套约束摆（库/物品/拔刀剑收刀.ts 的 sheathConstraint：start = tipIn = sheathed，没有对口、入鞘两段）：
+//   - 扣鞘（声音.ts：按刀一镜起 + 0.04）：左手正好扣上鞘口，鞘跟着左手往身前提（约束的 prepare 段）
+//   - 推锷（+ 0.13）：鞘提到位、右手同时握上刀柄，整把刀往刀柄那头一磕（clickRecoil 取负）
+//   - 提到哪：方块人的胳膊没有往外甩肘那一下（约束的 IK 只有前摆、roll、肘），手放在身前正中，胳膊就斜着插进肚子；扶鞘的左手要在左胯外侧、
+//     握柄的右手要在柄头（离开两手 9.8 像素），鞘口提到左胯前、鞘朝左后横过去、柄朝右前上翘。用两手 IK 以后整身姿势体检搜出来的：
+//     左手不穿身，右上臂贴着肚子插进 1.4 像素（改前垂着的两拳 1.3）。拇指抵锷：左拳前沿离鞘口 1.4 像素（扶点往里 3.4）、拳在刀背那一侧
+//   - 拔刀那一下鞘弹回腰上（鞘引き），刀从右手里出来接着撩：比起鞘里的刀，拔刀那一帧的刀握点差 1.4 像素、刀向差 17°，一帧里看不出来
+const CLASP = 0.66;
+const PUSH = 0.75;
+/** 鞘口提到哪、往刀柄那头朝哪（髋坐标系、像素）：水平朝右前 30°、往上 15° */
+const HOLD_MOUTH = [-5, 5.5, 16] as const;
+const HOLD_DIR = [Math.cos(rad(15)) * Math.cos(rad(30)), Math.cos(rad(15)) * Math.sin(rad(30)), Math.sin(rad(15))] as const;
+export const holdSheath: SheathTiming = {
+  sheathStart: CLASP,
+  start: PUSH,
+  tipIn: PUSH,
+  sheathed: PUSH,
+  // 拔刀前一刻松开（这两刻之间没有帧）：鞘弹回腰上，刀改由右手拿着（居合上撩的刀位）
+  release: [cutDraw - 0.002, cutDraw - 0.001],
+  clickRecoil: { px: -0.8, dur: 0.12 },
+  // tipInGrip 在这里只定鞘的朝向（没有对口、入鞘）；握点滑到 3.8 = 合锷以后右手顺柄滑到柄头（约束里滑多少按刀进鞘多深算，全进是 3.8）
+  geometry: { receiveMouth: HOLD_MOUTH, tipInGrip: [0, 1, 2].map((i) => HOLD_MOUTH[i]! + 5 * HOLD_DIR[i]!) as [number, number, number], pullBack: 0, holdLocal: [0, 2.6, 3.4], maxGripSlide: 3.8 },
+};
+/** sheathConstraint 推锷以后给胸多拧 25°、头少转 25°（收刀入鞘时右手够刀柄用的）。按刀两手的解按不多拧算，这里先扣掉，画出来的胸、头照关键帧 */
+const holdExtraTwist = (t: number) => (t < PUSH || t >= holdSheath.release[1] ? 0 : 25 * (1 - smoothstep01((t - holdSheath.release[0]) / (holdSheath.release[1] - holdSheath.release[0]))));
+/** 手臂照约束的解（[臂, roll, 肘]，按刀.test.ts 核）：左手扶鞘，鞘提起来 k = 0、¼、½、¾、1；右手推锷那一刻握柄；都按胸拧 28° 算。左手拔刀前一刻另算（胸拧到 36°） */
+const CLASP_ARM_L = [
+  [-10.73, 0.51, 21.08],
+  [-19.45, -0.64, 53.28],
+  [-15.69, -1.05, 68.07],
+  [-3.85, 0, 72.75],
+  [14.79, 3.91, 66.59],
+] as const;
+const PUSH_ARM_R = [42.92, 20.85, 26.97] as const;
+const RELEASE_ARM_L = [27.48, 14.6, 48.5] as const;
+/** 鞘提起来的进度：同 sheathConstraint（扣鞘到推锷 smoothstep） */
+const liftK = (t: number) => smoothstep01(win(t, CLASP, PUSH));
+const armAlong = (table: readonly (readonly [number, number, number])[], k: number) => {
+  const x = k * (table.length - 1);
+  const i = Math.min(table.length - 2, Math.floor(x));
+  return [0, 1, 2].map((c) => lerp(table[i]![c]!, table[i + 1]![c]!, x - i)) as [number, number, number];
+};
+/** 两手往刀上去：左手 0.52 起往鞘口去、扣鞘时到（扣鞘到推锷照约束的解跟着鞘走），右手 0.56 起往刀柄去、推锷时到 */
+const gripArms = (t: number) => {
+  const L = t < CLASP ? CLASP_ARM_L[0] : armAlong(CLASP_ARM_L, liftK(t));
+  const reachL = smoothstep01(win(t, 0.52, CLASP));
+  const reachR = smoothstep01(win(t, 0.56, PUSH));
+  return {
+    armL: lerp(poses.tense.armL, L[0], reachL),
+    armLRoll: lerp(poses.tense.armLRoll, L[1], reachL),
+    elbowL: lerp(poses.tense.elbowL, L[2], reachL),
+    armR: lerp(poses.tense.armR, PUSH_ARM_R[0], reachR),
+    armRRoll: lerp(poses.tense.armRRoll, PUSH_ARM_R[1], reachR),
+    elbowR: lerp(poses.tense.elbowR, PUSH_ARM_R[2], reachR),
+  };
+};
 // 完整四阶段拔刀剑收刀（用户 12-04 第 8 条推广）：血振甩刀 → 举弧找鞘口 → 沿鞘弧两段推入 → 合锷「咔」+ 微回弹 → 松手鞘回腰；
 // click 锚定原第 219 帧收刀音效时刻（动作秒 3.5374 / 画面秒 3.6374 / 故事秒 19.650s 逐刻触发 efn.yamato_in），一毫秒不漂移
 const chiburiStart = cutMove.end + 0.2;
@@ -164,10 +195,20 @@ const bladeAt = (t: number): BladeAim => {
 const eastYaw = nearAngle(toShooter, yawToward(1, 0));
 const liStand = (t: number) => {
   if (t >= cutMove.end) return placePose(sheathePoseTrack(t), liFeet, toShooter);
-  // 站着望东 → 压腰按刀 → 居合上撩 → 残心
-  const ready = smoothstep01(win(t, iaiT, iaiT + 0.25));
-  const base = placePose(mixJoints(full({ ...poses.tense, headPitch: 6 }), full(poses.iaiReady), ready), liFeet, toShooter);
-  return applyMove(base, cutMove, t);
+  // 站着望东 → 看见那一点冷光，身子往前一压、上身拧过来 → 扣鞘、推锷、压腰 → 居合上撩 → 残心
+  const notice = smoothstep01(win(t, noticeT, noticeT + 0.2));
+  const ready = smoothstep01(win(t, iaiT, iaiT + 0.2));
+  // 上身先拧过来（「远光」从背后看得到肩一转）：胸不拧时刀柄提到位也离右肩 11 像素，够不着
+  const turn = smoothstep01(win(t, 0.48, iaiT));
+  const watch = full({ ...poses.tense, pitch: -6 - 4 * notice, headPitch: 6 + 4 * notice });
+  const body = { ...mixJoints(watch, full(poses.iaiReady), ready), twist: poses.iaiReady.twist * turn, headYaw: poses.iaiReady.headYaw * turn, ...gripArms(t) };
+  const p = applyMove(placePose(body, liFeet, toShooter), cutMove, t);
+  const extra = holdExtraTwist(t);
+  if (extra) return { ...p, twist: (p.twist ?? 0) - extra, headYaw: p.headYaw + extra };
+  if (t < holdSheath.release[1] || t >= hitT) return p;
+  // 拔出来以后左手离开鞘口：从扶鞘那个解混到居合上撩的左手，磕上那一刻混完（那一刻的姿势照原样，刀位、斩击弧都按它算的）
+  const free = smoothstep01(win(t, holdSheath.release[1], hitT));
+  return { ...p, armL: lerp(RELEASE_ARM_L[0], p.armL, free), armLRoll: lerp(RELEASE_ARM_L[1], p.armLRoll, free), elbowL: lerp(RELEASE_ARM_L[2], p.elbowL ?? 0, free) };
 };
 export const liYingAt = (t: number): LiYingState => {
   if (t < leapOff.t0) {
@@ -178,7 +219,7 @@ export const liYingAt = (t: number): LiYingState => {
     return {
       pose,
       blade: bladeAt(t),
-      sheathing: t >= chiburiStart - 0.05 ? sheathePlan.timing : undefined,
+      sheathing: t >= chiburiStart - 0.05 ? sheathePlan.timing : t > CLASP - 0.05 && t < holdSheath.release[1] ? holdSheath : undefined,
       trail: [{ start: hitT - 0.08, end: cutDone + f(12) }, sheathePlan.trail],
     };
   }
@@ -200,18 +241,20 @@ const bowShoulder = { armL: 160, armLRoll: 20, elbowL: 120 };
 const hpTakeoff = jumpTakeoff(hpTimes.jump - f(8), { armSwing: 0.6 });
 export const huangPanAt = (t: number): HuangPanState => {
   if (t < release) {
-    // 拉满等风扇转起来：拉弦的右臂绷着抖
-    // 接：人物动作：拉满时手臂绷紧、微抖
-    const shake = 0.8 * Math.sin(t * 61) * smoothstep01(win(t, 0.4, release));
+    // 拉满等风扇转起来；蓄满那一截拉弦的右手绷着抖，越到放箭抖得越凶（两个频率叠，不是一条正弦）。弓在左手、箭跟着弓，只抖右手，箭尖和风扇不错开
+    const strain = smoothstep01(win(t, 0.75, release));
+    const shake = strain * (1.6 * Math.sin(t * 61) + 0.9 * Math.sin(t * 89 + 1.3));
     const p = drawBowPose(beamFeet, aimYaw, 0, aimPitch, 1);
-    return { pose: { ...p, armR: p.armR + shake, legR: 18, kneeR: 16, legL: -14, kneeL: 10 }, bowPull: 1 };
+    return { pose: { ...p, armR: p.armR + shake, armRYaw: (p.armRYaw ?? 0) + 0.6 * shake, legR: 18, kneeR: 16, legL: -14, kneeL: 10 }, bowPull: 1 };
   }
   if (t < shoulderT) {
-    // 撒放：弓手往前一送、拉弦手甩到耳后；看见那一点火星以后愣住、放下弓
-    const recoil = bump(t, release, release + 0.35);
+    // 撒放：拉弦的右手 0.07 秒从脸前甩到右后方、略高过肩（追兵的胳膊是一整根没有肘，往后甩只能整条胳膊往外后摆；armRYaw 正 = 往里收），
+    //   停住（迎面气浪那一镜从他左前方看，右臂在他头的画左边伸出去），0.3 秒后慢慢收；弓手往前一送、身子往后一仰；看见那一点火星以后愣住、放下弓
+    const fling = smoothstep01(win(t, release, release + 0.07)) * (1 - 0.7 * smoothstep01(win(t, release + 0.3, release + 0.75)));
+    const push = bump(t, release, release + 0.3);
     const lower = smoothstep01(win(t, stunT, stunT + 0.5));
     const p = drawBowPose(beamFeet, aimYaw, 0, aimPitch * (1 - lower), 1 - 0.8 * lower);
-    return { pose: { ...p, armR: p.armR + 25 * recoil, armRYaw: (p.armRYaw ?? 0) + 30 * recoil, pitch: 4 * recoil - 3 * lower, legR: 18, kneeR: 16, legL: -14, kneeL: 10 }, bowPull: 0 };
+    return { pose: { ...p, armR: p.armR + 20 * fling, armRYaw: (p.armRYaw ?? 0) - 115 * fling, armRRoll: -10 * fling, armL: p.armL + 5 * push, pitch: 6 * push - 3 * lower, legR: 18, kneeR: 16, legL: -14, kneeL: 10 }, bowPull: 0 };
   }
   if (t < hpTimes.jump) {
     // 扛起弓、咬牙，一压一蹬（跑跳.ts 的 jumpTakeoff，左手扛着弓不甩）
@@ -272,10 +315,8 @@ const roofDust = (() => {
   ];
 })();
 
-// 第五根石柱西南角那格（−800, −37, 226）的顶面（场景 z）；箭擦过它那一截（离放箭点的距离，箭下 0.5 米一查只在 80 米那一下 4 格内有实心）
-const PILLAR_TOP_Z = G4(0, -36, 0)[2];
-const SKIM_SPAN = [79.2, 81.0] as const;
-const CHASE_DUST = [44, 160] as const;
+// 「追」那一截（放箭后 0.4～0.53 秒，离放箭点 120～160 米）沿路悬着的灰和幽匿粒子：箭过的那一刻被风推开
+const CHASE_DUST = [100, 175] as const;
 // ---------- 墙上的振动、第二声 ----------
 const wallSensor: BlockPos = [-746, -51, 219];
 const wallShrieker: BlockPos = [-747, -51, 222];
@@ -298,23 +339,33 @@ const fanDir = norm3(sub3(chestOf(liFeet, 1.1), nockedTip));
 /** 顺着箭往前看的右手边（水平） */
 const arrowRight = norm3([arrowDir[1], -arrowDir[0], 0]);
 const arrowUp = norm3([-arrowDir[0] * arrowDir[2], -arrowDir[1] * arrowDir[2], arrowDir[0] ** 2 + arrowDir[1] ** 2]);
-const fanSide = norm3([fanDir[1], -fanDir[0], 0]);
 /** 箭身中点（箭尖往回 0.45 格） */
 const arrowMid = (t: number): V3 => add3(arrowTipAt(t), scale3(arrowDir, -0.45));
-// 箭飞的 1.22 秒切五镜：放 → 追 → 擦柱 → 远 → 迎 → 磕。
-//   第三版二轮复看甲（12-03）：「追」机位在箭正后方、贴着螺旋飞，箭只是一个白叉、右下四分之一一团每帧换样的白螺旋；「远」箭只露六七帧小点加细线；「迎」正对着拍成一颗过曝的白胶囊；
-//   擦柱火星只有一帧（机位 300 米/秒跟着箭，火星一出来就甩到身后）。照参考片 6:46.67～6:47.73：箭本身最显眼，箭杆、箭羽看得清。
-//   所以「追」「迎」都偏开箭轴 28° 斜着拍、螺旋箭尾后 9 米里不画（风矢计划）；擦柱另给一镜定机位，看火星和灰留在柱顶（箭在「追」里擦过去）；「远」箭入画就切进来
-// 起转 1.4 秒同一个中景太拖（看片乙 该改 4、用户 12-05 第 13 条）：特写只留 0.8 秒，后 0.6 秒蓄力挪进「放」那一镜的侧面中景（慢推），
-//   放完多留 9 帧看气浪环、梁上的灰被吹出去（原来放箭只有 6 帧）
-const LOOSE_AT = 0.8;
+/** 风矢计划 的鼓风机中心：箭尖前 0.04 + 半个边长（0.3 格） */
+const fanCenter = add3(nockedTip, scale3(fanDir, 0.19));
+/** 黄叛拉弓的朝向：前（朝李樱）、左（南，「放」那一边；这一截机位都在箭路南边，箭一直往画左飞，不越轴） */
+const aimF: V3 = [-Math.sin(rad(aimYaw)), Math.cos(rad(aimYaw)), 0];
+const aimL: V3 = [-Math.cos(rad(aimYaw)), -Math.sin(rad(aimYaw)), 0];
+const hpFace = add3(beamFeet, [0, 0, 1.65]);
+/** 「远光」：李樱背后 8 米看 370 米外那一点冷光——风扇压在画面上方 3°（135 mm 竖着半幅 4.3°），他的后脑勺、肩在左下压一角 */
+const glintAim = (from: V3): V3 => add3(fanCenter, [0, 0, -dist3(from, fanCenter) * Math.tan(rad(3))]);
+const noticePos = add3(add3(liFeet, scale3(dH, -8)), add3(scale3(liRight, 0.8), [0, 0, 2.1]));
+/** 「蓄满」「迎面气浪」看的那一点：风扇和他的脸中间 */
+const fanFaceMid = (k: number) => lerpV(fanCenter, hpFace, k) as V3;
+// 6-追兵落城 末拉满弓，这一段从风扇化出来开始（用户 12-05「编排分镜」：时间靠换机位、交叉剪辑分，不快进慢放）：
+//   化扇 0.4 → 李樱察觉（远光 0.22、按刀 0.23）→ 蓄满 0.45 → 放 0.18 → 迎面气浪 0.32 → 追 0.13 → 远 → 迎 → 磕。
+//   放箭后的气浪环（0.34、0.55 秒）、梁上被吹飞的灰（1 秒多）、风扇散掉（0.36 秒）都按原速设计，「放」「迎面气浪」两镜一共 0.4 秒看得完。
+//   箭在放箭后 0.27 秒擦过第五根石柱顶，那时是「迎面气浪」（机位朝东、柱子在镜头背后），看不见，不给擦柱的火星和声。
+// 「追」「远」「迎」的机位见各镜注释（第三版二轮、三轮复看定的）
 const shot = {
-  spin: [0, LOOSE_AT],
-  loose: [LOOSE_AT, release + 0.2],
-  // 「追」0.23 秒（14 帧）：箭杆、箭羽认出来以后还跟着飞一阵，箭在这一镜里擦过柱角（1.667），擦柱那一镜接着拍柱顶的火星和灰（第三版三看甲 中 1：原来 10 帧，箭刚认出来就切）。
-  //   不拉到 1.78：第 104 帧（1.733）机位擦着箭路南边一根垂岩（游戏 −819, −36, 226）过去，离 0.47 米，左半边画面盖上一格黑青块，所以切在它前一帧
-  chase: [release + 0.2, 1.73],
-  skim: [1.73, 1.93],
+  form: [0, 0.4],
+  notice: [0.4, 0.62],
+  grip: [0.62, 0.85],
+  charge: [0.85, 1.3],
+  loose: [1.3, 1.48],
+  blast: [1.48, 1.8],
+  // 「追」从箭飞出 120 米拍到 159 米：1.733 那一下机位擦着箭路南边一根垂岩（游戏 −819, −36, 226）过去、左半边画面盖上一格黑青块，从 1.8 开拍已经过了它
+  chase: [1.8, 1.93],
   wide: [1.93, 2.17],
   meet: [2.17, 2.36],
   // 磕多留 8 帧看他撩完、箭往上飞：破顶那一镜头 8 帧箭还没到、岩底几乎全黑（复看甲 轻），裁掉
@@ -335,6 +386,23 @@ const shot = {
   //   原来墙内 0.2 秒、第二声 0.28 秒分两镜，都太短读不出（复看甲 中 2）；段长不动，两样都要 0.35 秒以上只能并成一镜
   wall: [7.36, 99],
 } as const;
+const inShot = (t: number, [a, b]: readonly [number, number]) => t >= a && t < b;
+/** 声音.ts 照分镜配鼓风机那几声：化出来、切到李樱（远光、按刀）、切回来蓄满（段内动作秒） */
+export const fanShots = { fanIn: FAN_IN, notice: shot.notice[0], grip: shot.grip[0], iai: iaiT, charge: shot.charge[0] };
+// 风扇在段头化出来（materialize：一圈冷光环、轮廓的棱长出来、外壳成形），0.5 秒转到满速；蓄满那一截大吸气，梁面、西边台阶上 1.2～3 格外的灰和幽匿粒子
+//   打着旋卷进进风口（脚边 0.7 格里不起，不从他身后、脚底下绕：用户 10-10「人身上怎么也全都是粒子效果 这个不对吧？」）；出风口五圈压缩光环一圈圈往里缩、越来越亮。
+//   梁面 = 游戏 x −720 那一格宽的加固深板岩（z 230～248，顶面 y −34）；西边台阶 = 底下 y −36 那层露出来的 x −721（顶面 y −35）
+const FAN_GATHER = {
+  rate: 320,
+  lead: 0.75,
+  reach: [1.2, 3] as const,
+  floors: [
+    { min: [G4(-720, 0, 0)[0], G4(0, 0, 248)[1]] as const, max: [G4(-719, 0, 0)[0], G4(0, 0, 230)[1]] as const, z: G4(0, -34, 0)[2] },
+    { min: [G4(-721, 0, 0)[0], G4(0, 0, 248)[1]] as const, max: [G4(-720, 0, 0)[0], G4(0, 0, 230)[1]] as const, z: G4(0, -35, 0)[2] },
+  ],
+  avoid: { at: beamFeet, radius: 0.7 },
+};
+const FAN_CHARGE = { sec: 0.55, rings: 5, gain: 1.5 };
 
 export const beat: Beat = {
   key,
@@ -343,49 +411,54 @@ export const beat: Beat = {
   liuXinzhong: liuAt,
   arrows: arrowsAt,
   homingMortars: [{ paths: mortarPaths }],
-  // 鼓风机接着 6-追兵落城 转，放箭以后 0.3 秒收掉（visibility 只管鼓风机本体）；箭飞那一截（自转、螺旋风痕、尾迹、风套）一直画到刀碰上、尾迹褪完
-  //   （原来 visibility 到 0 就整条不给，飞出去那 1.2 秒什么都没画，看片甲 12-03）
-  // 起转、吸气、出风口的压缩光环、放箭的气流锥和风痕尾迹都是 风矢计划 画的（bowFans）
-  //   groundZ + sparkSpan：箭只在离放箭点 80 米那一下擦过第五根石柱西南角那格（−800, −37, 226）顶上 0.87 格，风压在那格顶上擦出一把火星、扬一团灰；
-  //   dustSpan：「追」那一截（44～160 米）沿路悬着的灰和幽匿粒子，箭过的那一刻被风推开（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」）
-  //   scanSurfaces：沿路往下 7 格、往上 5 格里的面被风压掀起灰（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」，第三版二轮复看甲「风矢掠过的城几乎没反应」；
-  //   箭路 36～144 米离洞顶只有 2～5 米，192～258 米离城西的房顶 4～6 米）；sparkScale 3：擦柱那一把火星放到三倍（原来十来颗，一帧就没了）
+  // 鼓风机：化出来、起转、大吸气、压缩光环、放箭的气流锥、散掉都是 风矢计划 画的（materialize、gather、charge，见上）；箭飞那一截（自转、螺旋风痕、尾迹、风套）一直画到刀碰上、尾迹褪完
+  //   dustSpan：「追」那一截沿路悬着的灰和幽匿粒子，箭过的那一刻被风推开（剧本「它掠过的屋顶上灰和幽匿粒子被掀起来」）
+  //   scanSurfaces：沿路往下 7 格、往上 5 格里的面被风压掀起灰（第三版二轮复看甲「风矢掠过的城几乎没反应」；箭路 36～144 米离洞顶只有 2～5 米，192～258 米离城西的房顶 4～6 米）
+  //   beacon：「远光」那一镜 370 米外看风扇只剩几个像素，风扇中心加一团 2.4 格宽的冷光晕（只这一镜给）
   //   随镜头取的（BowFanSpec 的 nearFade、farTrail、spiral）：「追」光片离镜头 0.8 格内不画、2 格画全（机位跟着箭飞，尾迹从镜头身边穿过去）；尾迹远看那层（宽 0.8 格）只在「远」给，
   //   1.5 倍（4K 下金线只有 6 像素高，三看甲 轻 2），近景里给两成（离镜头几米时它是一大片橙光）；「迎」顺着箭路往回看，箭后的螺旋压成一团白圈跟着箭（三看甲 轻 1），螺旋只给两成
-  bowFans: (t): readonly BowFanSpec[] => {
-    const visibility = 1 - smoothstep01((storyAt(key, t) - firstShot.release) / 0.3);
-    const chase = t >= shot.chase[0] && t < shot.chase[1];
-    const wide = t >= shot.wide[0] && t < shot.wide[1];
-    const meet = t >= shot.meet[0] && t < shot.meet[1];
-    return t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart
-      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility, hitAt: contact, arrowSpeed: firstShot.speed, groundZ: PILLAR_TOP_Z, sparkSpan: SKIM_SPAN, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, sparkScale: 5, ...(chase ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: wide ? 1.5 : 0.2, ...(meet ? { spiral: 0.2 } : {}) }]
-      : [];
-  },
+  bowFans: (t): readonly BowFanSpec[] =>
+    t < hitT + 0.15 && storyAt(key, t) >= fanSpinStart - 0.01
+      ? [{ tip: nockedTip, dir: fanDir, spinStart: fanSpinStart, windStop: firstShot.release + 0.25, seed: firstShot.seed, visibility: 1, hitAt: contact, arrowSpeed: firstShot.speed, dustSpan: CHASE_DUST, scanSurfaces: { below: 7, above: 5 }, materialize: true, spinUpSec: 0.5, gather: FAN_GATHER, charge: FAN_CHARGE, ...(inShot(t, shot.notice) ? { beacon: 2.4 } : {}), ...(inShot(t, shot.chase) ? { nearFade: [0.8, 2.0] as const } : {}), farTrail: inShot(t, shot.wide) ? 1.5 : 0.2, ...(inShot(t, shot.meet) ? { spiral: 0.2 } : {}) }]
+      : [],
   shots: [
-    // 起转：弓前鼓风机大特写，从风扇前侧往回看，扇叶后面是他拉满的手臂；慢推
-    { name: '起转', t0: shot.spin[0], t1: shot.spin[1], cam: (t) => {
-      const k = smootherstep01(win(t, 0, release));
-      const d = lerp(1.25, 0.95, k);
-      return { pos: add3(add3(nockedTip, scale3(fanDir, d)), add3(scale3(fanSide, 0.5), [0, 0, 0.14])), tgt: add3(nockedTip, scale3(fanDir, -0.3)), lens: 22 };
-    } },
+    // 化扇：弓前大特写，机位在风扇前偏南、略高往回看，风扇在左下、他拉满的手臂和脸在后面：冷光一闪，轮廓的棱长出来、外壳成形，扇叶转快了糊成盘、吸气开始；镜头绕着风扇往正面挪、往前推
+    { name: '化扇', t0: shot.form[0], t1: shot.form[1], cam: glideShot(shot.form[0], shot.form[1],
+      { pos: add3(add3(add3(fanCenter, scale3(fanDir, 1.0)), scale3(aimL, 0.7)), [0, 0, 0.35]), tgt: add3(add3(fanCenter, scale3(fanDir, -0.35)), [0, 0, 0.22]), lens: 22 },
+      { pos: add3(add3(add3(fanCenter, scale3(fanDir, 0.8)), scale3(aimL, 0.45)), [0, 0, 0.3]), tgt: add3(add3(fanCenter, scale3(fanDir, -0.35)), [0, 0, 0.2]), lens: 24 }) },
+    // 远光：李樱背后 8 米、偏右 0.8、高 2.1，135 mm 长焦越过他右肩看东边：370 米外门框底梁上那一点冷光（真位置，加了光晕）压在画面上方，他的后脑勺、肩在左下；焦距慢推
+    { name: '远光', t0: shot.notice[0], t1: shot.notice[1], cam: dollyShot(shot.notice[0], shot.notice[1], { pos: noticePos, tgt: glintAim(noticePos), lens: 125 }, { pos: noticePos, tgt: glintAim(noticePos), lens: 140 }) },
+    // 按刀：他左前方中近景（同「磕」那一边，略低于脸）：两手落到刀前、压腰沉下去（poses.iaiReady，全片「手按刀柄」都是这一下），一直绷着；慢推
+    { name: '按刀', t0: shot.grip[0], t1: shot.grip[1], cam: dollyShot(shot.grip[0], shot.grip[1],
+      { pos: add3(add3(liFeet, scale3(dH, 1.85)), add3(scale3(liLeft, 1.05), [0, 0, 1.3])), tgt: add3(liFeet, [0, 0, 1.22]), lens: 28 },
+      { pos: add3(add3(liFeet, scale3(dH, 1.7)), add3(scale3(liLeft, 0.97), [0, 0, 1.25])), tgt: add3(liFeet, [0, 0, 1.15]), lens: 30 }) },
+    // 蓄满：回到黄叛，他左前方 40°、和风扇一样高（比脸低 0.4 米，微仰）：风扇满速在左下，梁面、台阶上的灰和幽匿粒子打着旋卷进进风口，出风口的光环一圈圈往里缩、越缩越亮，
+    //   冷光照上脸和弓，拉弦的手在抖；慢推。
+    //   不照剧本放到梁底下仰拍：比梁面低时梁的侧面一大块横在前景、他只剩上半截，正前方仰拍风扇又正挡脸；偏开 40° 风扇在左下、脸在右上，压缩光环看得出是圈
+    { name: '蓄满', t0: shot.charge[0], t1: shot.charge[1], cam: dollyShot(shot.charge[0], shot.charge[1],
+      { pos: add3(add3(add3(beamFeet, scale3(aimF, 2.5)), scale3(aimL, 2.0)), [0, 0, 1.2]), tgt: fanFaceMid(0.5), lens: 22 },
+      { pos: add3(add3(add3(beamFeet, scale3(aimF, 2.25)), scale3(aimL, 1.8)), [0, 0, 1.22]), tgt: fanFaceMid(0.5), lens: 24 }) },
     // 放：梁南边侧面中景，出风口炸出一锥气流、一圈冲击扭曲，箭没了
     // 接：爆炸环境：梁上的灰被风矢吹飞、蜡烛一排灭掉
-    //   蓄力那 0.6 秒慢推 20 → 23 mm；放箭那一下机位被风往后推 0.45 米（0.12 秒缓出，不是震）
+    //   放箭那一下机位被风往后推 0.45 米（0.12 秒缓出，不是震）
     { name: '放', t0: shot.loose[0], t1: shot.loose[1], cam: (t) => {
       const pos0 = G4(-721.3, -32.45, 239.4);
       const tgt = G4(-720.6, -32.75, 235.4);
       const blown = smoothstep01(win(t, release, release + 0.12));
-      return { pos: add3(pos0, scale3(norm3(sub3(pos0, tgt)), 0.45 * blown)), tgt, lens: lerp(20, 23, smootherstep01(win(t, shot.loose[0], release))) };
+      return { pos: add3(pos0, scale3(norm3(sub3(pos0, tgt)), 0.45 * blown)), tgt, lens: 22 };
     } },
+    // 迎面气浪：他正前方偏南的反打（前 4.6、左 2.6、比梁面高 3 米，离箭路两米多；箭这时已在 24 米外）：两层气浪环迎着镜头扩开、从镜头身边扫过，
+    //   梁面上的灰被吹飞、碎渣从梁沿往镜头这边崩，风扇崩成光点散掉，他撒放的右手甩到身后。机位偏南、抬高：正对着拍时顺着箭往外喷的那股灰
+    //   0.3 秒后整个罩住他，偏开以后灰从画左边过去。头 0.15 秒机位被气浪往后推 0.35 米。debrisCap 0.22 防碎块贴镜头
+    { name: '迎面气浪', t0: shot.blast[0], t1: shot.blast[1], debrisCap: 0.22, cam: glideShot(shot.blast[0], shot.blast[0] + 0.15,
+      { pos: add3(add3(add3(beamFeet, scale3(aimF, 4.6)), scale3(aimL, 2.6)), [0, 0, 3.0]), tgt: add3(fanFaceMid(0.6), [0, 0, -0.17]), lens: 30 },
+      { pos: add3(add3(add3(beamFeet, scale3(aimF, 4.95)), scale3(aimL, 2.65)), [0, 0, 3.02]), tgt: add3(fanFaceMid(0.6), [0, 0, -0.17]), lens: 30 }, 0.6) },
     // 追：跟着箭飞（参考片 6:46.67～6:47.07）。机位在箭身中点后 2.0 米、左（南）1.0、下 0.25，偏开箭轴 28°、一样 300 米/秒：箭杆、四片箭羽斜着看得清，
-    //   箭朝画左飞，和「放」（梁南边）、「远」「迎」（都在箭路南边）同一边不越轴（原来在箭北边，一秒里箭先往左、再往右、再往左，第三版三看甲 中 1）；
-    //   洞顶离箭只有两三米，从画上沿往后刷；看着箭前 5 米
+    //   箭朝画左飞，和「放」（梁南边）、「远」「迎」（都在箭路南边）同一边不越轴（原来在箭北边，一秒里箭先往左、再往右、再往左，第三版三看甲 中 1）；看着箭前 5 米
     { name: '追', t0: shot.chase[0], t1: shot.chase[1], cam: (t) => {
       const mid = arrowMid(t);
       return { pos: add3(mid, add3(scale3(arrowDir, -2.0), add3(scale3(arrowRight, -1.0), scale3(arrowUp, -0.25)))), tgt: add3(mid, add3(scale3(arrowDir, 5), scale3(arrowUp, -0.1))), lens: 26 };
     } },
-    // 擦柱：第五根石柱西南角西南边 5 米、柱顶上 0.7 米定着。箭在「追」里擦过柱角（离顶 0.87 格），这一镜从擦过以后 0.06 秒拍起：一把火星往前、往上崩着落回柱顶，柱顶、洞顶扬灰，尾迹和螺旋往画左退去
-    { name: '擦柱', t0: shot.skim[0], t1: shot.skim[1], cam: () => ({ pos: G4(-804.6, -35.3, 230.0), tgt: G4(-800.3, -35.8, 226.4), lens: 26 }) },
     // 远：城的大远景（箭路南边 38 米、贴着洞顶往北看城），箭从画右入画那一刻切进来（第 116 帧，离镜头 30 米），一道亮线从右往左横穿，城西房顶一路被掀起灰；
     //   第 130 帧出画左就切（逐帧投过）
     { name: '远', t0: shot.wide[0], t1: shot.wide[1], cam: () => ({ pos: G4(-900.0, -33.8, 252.0), tgt: G4(-906.0, -41.5, 214.0), lens: 20 }) },
@@ -535,9 +608,8 @@ export const beat: Beat = {
   ],
   boostRings: [
     // 放箭：出风口顺着箭炸出两层气浪环，近的一层快、远的一层大（用户 12-05 第 13 条，看片乙 该改 4）
-    //   画面钟在这里慢到 0.3 倍：故事秒里 0.17、0.2 秒散完，画面上约 0.55～0.65 秒（放镜到放箭后 0.2 故事秒才切）
-    { t: release, at: add3(nockedTip, scale3(arrowDir, 0.35)), dir: arrowDir, radius: 3.4, durationSec: 0.17, rings: 3, style: 'wind', intensity: 0.8, seed: 391 },
-    { t: release + 0.03, at: add3(nockedTip, scale3(arrowDir, 1.2)), dir: arrowDir, radius: 6.5, durationSec: 0.2, rings: 2, style: 'wind', intensity: 0.5, seed: 392 },
+    { t: release, at: add3(nockedTip, scale3(arrowDir, 0.35)), dir: arrowDir, radius: 3.4, durationSec: 0.34, rings: 3, style: 'wind', intensity: 0.8, seed: 391 },
+    { t: release + 0.04, at: add3(nockedTip, scale3(arrowDir, 1.2)), dir: arrowDir, radius: 6.5, durationSec: 0.55, rings: 2, style: 'wind', intensity: 0.5, seed: 392 },
     // 磕箭：停顿完、招架那一闪褪下去时刀碰上那一点再炸开一圈风压（和闪光叠在一起把他整个人照白，静帧核过）
     { t: hitT + 0.02, at: contact, dir: arrowDir, radius: 3.2, durationSec: 0.32, rings: 2, style: 'wind', intensity: 0.3, seed: 393 },
     // 黄叛从门框 16 米砸落广场时的冲击气环
@@ -560,7 +632,7 @@ export const beat: Beat = {
   fx: (s) => {
     const t = s - storyAt(key, 0);
     const charge = smoothstep01(win(t, release - 0.6, release)) * (t < release ? 1 : 0);
-    const flash = t >= release ? 1 - smoothstep01(win(t, release, release + 0.14)) : 0;
+    const flash = t >= release ? 1 - smoothstep01(win(t, release, release + 0.18)) : 0;
     const lights = charge + flash > 0.01 ? [{ at: add3(nockedTip, scale3(arrowDir, 0.4)), color: '#c8ecff', intensity: 11 * charge + 9 * flash, distance: 9 + 3 * flash }] : [];
     return { puffs: roofDust, lights };
   },
