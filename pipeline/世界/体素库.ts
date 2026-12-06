@@ -2,11 +2,10 @@
 // 格式和规则只有 engine 里那一份，这里不抄。它们 import 了 asset:（方块表、群系色 JSON），Node 里要先注册 资产/node资产钩子.ts 才执行得了，
 // 所以按路径动态 import（静态 import 会在注册前就解析）；类型照常静态引，tsc 照查。
 // 这几个模块的闭包不许有 react、three、remotion（存档.test.ts 的「体素库」用 esbuild 守）。
-import { register } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { codeRoot } from '../环境/路径.ts';
-import { assetJsonTable } from '../资产/node资产.ts';
+import { registerAssetHook } from '../资产/node资产.ts';
 import type * as sectionPackModule from '../../engine/voxel/区段包.ts';
 import type * as sectionModule from '../../engine/voxel/区段.ts';
 import type * as sectionDecodeModule from '../../engine/voxel/区段解码.ts';
@@ -44,14 +43,6 @@ export type BlockKnowledge = {
 };
 
 export type VoxelLib = { sectionPack: typeof sectionPackModule; sections: typeof sectionModule; sectionDecoder: typeof sectionDecodeModule; generated: typeof generateModule; biomeColor: typeof biomeColorModule; blockTable: typeof blockTableModule; knowledge: BlockKnowledge };
-
-const ASSET_HOOK_MARK = Symbol.for('mc-anim.node资产钩子');
-export const registerAssetHook = () => {
-  const g = globalThis as { [ASSET_HOOK_MARK]?: true };
-  if (g[ASSET_HOOK_MARK]) return;
-  g[ASSET_HOOK_MARK] = true;
-  register('../资产/node资产钩子.ts', { parentURL: import.meta.url, data: { 表: assetJsonTable() } });
-};
 
 const loadModule = <T>(moduleName: (typeof VOXEL_MODULES | typeof FAR_MODULES)[number]) => import(pathToFileURL(path.join(codeRoot(), 'engine', 'voxel', moduleName)).href) as Promise<T>;
 

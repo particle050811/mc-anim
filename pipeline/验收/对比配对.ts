@@ -91,7 +91,8 @@ export const pairDirs = (aDir: string, bDir: string): Pick<DiffPlan, 'pairs' | '
   return { pairs, onlyA: [...onlyA], onlyB: [...restB], notes };
 };
 
-const probeFps = (file: string) => {
+/** 视频的帧率（r_frame_rate）；读不出按 60 */
+export const probeFps = (file: string) => {
   const r = runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', file]).trim();
   const [n, d] = r.split('/').map(Number);
   return n && d ? n / d : 60;

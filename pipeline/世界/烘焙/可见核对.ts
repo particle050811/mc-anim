@@ -12,7 +12,8 @@ import type * as meshModule from '../../../engine/voxel/网格.ts';
 import type * as importSectionModule from '../../../engine/voxel/导入区段.ts';
 import type { FaceGroup, SectionMesh } from '../../../engine/voxel/网格.ts';
 import { codeRoot } from '../../环境/路径.ts';
-import { registerAssetHook, type VoxelLib } from '../体素库.ts';
+import { registerAssetHook } from '../../资产/node资产.ts';
+import type { VoxelLib } from '../体素库.ts';
 import { windowEdge, type CellGrid, type TransformRecord } from './可见.ts';
 import { toColumnMajor } from './区段编码.ts';
 

@@ -185,8 +185,8 @@ export const renamedFlags: Record<string, string> = {
   '--列': '--column',
 };
 
-/** 参数原样转给别的程序的命令（和命令表里 passThrough 的一致，旧名.test.ts 核对）：它后面的不查 */
-export const passThroughCommands: readonly string[] = ['mcai', 'studio'];
+/** 参数原样转给别的程序（probe 是转给探针脚本）的命令（和命令表里 passThrough 的一致，旧名.test.ts 核对）：它后面的不查 */
+export const passThroughCommands: readonly string[] = ['mcai', 'studio', 'probe'];
 
 const globalValueFlags = new Set(['--work']);
 const globalToggles = new Set(['--debug', '--low-priority']);
