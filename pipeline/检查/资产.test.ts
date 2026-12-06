@@ -152,15 +152,59 @@ describe('资产', () => {
       '作品/应力转动/段/7-甲/画面.tsx':
         "import image from 'asset:贴图/甲';\nimport { packDir } from '@engine/voxel/区段包位置.ts';\nimport { 主世界名 } from '../../地点/名.ts';\nexport default () => <img src={image + packDir(主世界名)} />;\n",
     });
-    const narrow = await runRule('assets', makeRepo(base(), filesFor('["主世界"]')));
-    expect(narrow.violations).toEqual([]);
-    expect(narrow.report.infoLines.join('\n')).toMatch(/7-甲 的闭包写到了 暮色/);
-    const report = await runRule('assets', makeRepo(base(), filesFor('["主世界", "暮色"]')));
-    expect(report.violations).toEqual([]);
-    expect(report.report.infoLines.join('\n')).not.toMatch(/闭包写到了/);
-    const notTaken = filesFor('[]');
-    notTaken['作品/应力转动/段/7-甲/画面.tsx'] = "import image from 'asset:贴图/甲';\nimport { 主世界名 } from '../../地点/名.ts';\nexport default () => <img src={image + 主世界名} />;\n";
-    expect((await runRule('assets', makeRepo(base(), notTaken))).violations).toEqual([]);
+    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-检查数据根-'));
+    try {
+      const narrow = await runRule('assets', makeRepo(base(), filesFor('["主世界"]')), { dataRoot });
+      expect(narrow.violations).toEqual([]);
+      expect(narrow.report.infoLines.join('\n')).toMatch(/1 段的闭包写到了 暮色，段.ts 的 地形 里没有，还没有整段渲过的记录证明没读.*：7-甲/);
+      const report = await runRule('assets', makeRepo(base(), filesFor('["主世界", "暮色"]')), { dataRoot });
+      expect(report.violations).toEqual([]);
+      expect(report.report.infoLines.join('\n')).not.toMatch(/闭包写到了/);
+      const notTaken = filesFor('[]');
+      notTaken['作品/应力转动/段/7-甲/画面.tsx'] = "import image from 'asset:贴图/甲';\nimport { 主世界名 } from '../../地点/名.ts';\nexport default () => <img src={image + 主世界名} />;\n";
+      expect((await runRule('assets', makeRepo(base(), notTaken), { dataRoot })).violations).toEqual([]);
+    } finally {
+      fs.rmSync(dataRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('闭包写到了没声明的包：用量记录读过的逐段提示；最近一次整段渲染的闭包里就有写到它的文件、当时也没声明的算没读，只记段数', async () => {
+    const files = {
+      'assets/地形版本.json': JSON.stringify({ pack: { 主世界: { version: 'v1', license: 'MIT', visibility: '发布' }, 暮色: { version: 'v2', license: 'MIT', visibility: '发布' } } }),
+      'engine/voxel/区段包位置.ts': "export const packDir = (name: string) => `terrain/${name}`;\n",
+      '作品/应力转动/地点/名.ts': "export const 主世界名 = '主世界';\nexport const 暮色名 = '暮色';\n",
+      '作品/应力转动/段/7-甲/段.ts': "import { defineSeg } from '@engine/段/段定义.ts';\nexport default defineSeg({ scene: '7-场一', sec: 10, width: 4, height: 4, terrain: ['主世界'] });\n",
+      '作品/应力转动/段/7-甲/画面.tsx':
+        "import image from 'asset:贴图/甲';\nimport { packDir } from '@engine/voxel/区段包位置.ts';\nimport { 主世界名 } from '../../地点/名.ts';\nexport default () => <img src={image + packDir(主世界名)} />;\n",
+    };
+    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-检查数据根-'));
+    const writeJson = (p: string, value: unknown) => {
+      fs.mkdirSync(path.dirname(path.join(dataRoot, p)), { recursive: true });
+      fs.writeFileSync(path.join(dataRoot, p), JSON.stringify(value));
+    };
+    const lastRender = (modules: Record<string, string>) =>
+      writeJson('cache/母版/应力转动/7-甲/aaaaaaaaaaaaaaaa.指纹.json', { items: { terrain: { 主世界: 'v1' } }, detail: { modules }, computedAt: '2026-12-05T00:00:00Z', renderCommit: { commit: 'c', dirty: false } });
+    const run = async () => {
+      const r = await runRule('assets', makeRepo(base(), files), { dataRoot });
+      expect(r.violations).toEqual([]);
+      return { info: r.report.infoLines.join('\n'), notices: r.report.notices.map((q) => q.text).join('\n') };
+    };
+    try {
+      // 那次渲染的闭包里还没有写到 暮色 的文件：证明不了
+      lastRender({ '作品/应力转动/段/7-甲/画面.tsx': 'h' });
+      expect((await run()).info).toMatch(/1 段的闭包写到了 暮色，.*还没有整段渲过的记录证明没读.*：7-甲/);
+      lastRender({ '作品/应力转动/段/7-甲/画面.tsx': 'h', '作品/应力转动/地点/名.ts': 'h' });
+      const notRead = await run();
+      expect(notRead.info).toMatch(/另 1 段的闭包写到了没声明的 暮色，最近一次整段渲染当时也没声明、渲完了，就是没读/);
+      expect(notRead.info).not.toMatch(/还没有整段渲过/);
+      expect(notRead.notices).toBe('');
+      writeJson('run/地形用量/应力转动/7-甲.json', { pack: { 暮色: { version: 'v2', sections: [] } }, updatedAt: '2026-12-04T10:00:00Z' });
+      const read = await run();
+      expect(read.notices).toMatch(/7-甲 的闭包写到了 暮色，段.ts 的 地形 里没有，地形用量记录里却读过它（2026-12-04）：再渲读到会报错/);
+      expect(read.info).not.toMatch(/闭包写到了/);
+    } finally {
+      fs.rmSync(dataRoot, { recursive: true, force: true });
+    }
   });
 
   it('SPDX 表达式和角色包通配', () => {
