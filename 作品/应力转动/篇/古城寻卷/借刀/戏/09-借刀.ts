@@ -8,7 +8,7 @@
 // 用户 12-05 定这一箭加鼓风机（「这边射出的箭怎么没有鼓风机加速？没有加速怎么弹反出来打出 1500 多伤害？」）：刀碰上箭的那一刻不动，
 //   中箭以后整截照旧，只重排它以前的——急停拉满、化扇、急蓄放箭、擦身、弹箭，不快进慢放，时间靠换机位分。纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
+import { hermite, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { bladePoints } from '@库/特效/拔刀剑剑技/刀位.ts';
 import type { SprintSample } from '@库/角色/疾跑.ts';
 import { pointAt } from '@库/角色/着地.ts';
@@ -21,16 +21,16 @@ import { impaleArrowDir, planImpale } from '@库/特效/交锋.ts';
 import { drawBowPose, liuHeight } from '../../../../角色/追兵姿势.ts';
 import { G4 } from '../../../../地点/古城4x/古城4x坐标.ts';
 import { storyAt } from '../时钟.ts';
-import { add3, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, type Joints } from '../动作/关键帧.ts';
+import { add3, bump, dist3, holdAt, lerpV, mixJoints, moveTrack, nearAngle, norm3, poseTrack, scale3, sub3, win, yawFromTo, yawTrack, type Joints } from '../动作/关键帧.ts';
 import { chaseShot, dollyShot, glideShot } from '../动作/镜头.ts';
 import { full, placePose, poses, sheathed, type BladeAim } from '../动作/姿势库.ts';
-import { applyMove } from '../动作/招式.ts';
+import { applyMove, scalarTrack } from '../动作/招式.ts';
 import { deflectBack } from '../动作/招式-李樱.ts';
 import { buildKatanaSheathePlan } from '../动作/收刀.ts';
 import { bodyOf, footPath, placeFeet, type Body } from '../动作/迈步.ts';
 import * as b8 from './08-监守者钻出.ts';
 import { bowTip } from './风矢.ts';
-import { bodyPinAt, flat, gaitTable, kneelSafe, pinToBody, pulseTrain, quickWindup, rightOf, runningPose, runSample, runSteps, sprint, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
+import { bodyPinAt, flat, forwardOf, gaitTable, kneelSafe, pinToBody, pulseTrain, quickWindup, rightOf, runningPose, runSample, runSteps, sprint, tremble, wardenFrameState, type BodyPin } from './转-共用.ts';
 import type { ArrowState, Beat, BlockPos, BoostRingDef, BowFanSpec, EnvDef, HitStop, HuangPanState, LiuState, LiYingState, WardenState } from './类型.ts';
 
 const key = '7-借刀';
@@ -275,17 +275,91 @@ const hpAfterRel = (a: number): HuangPanState => {
   };
 };
 
+// ---------- 黄叛急停（滑步急刹半蹲）：左脚提早一步落地撑住，右脚往前一伸落地铲着滑、蹲下去刹住；转身时右脚挪到身前、左脚往后撤，起身拉弓 ----------
+// 原来一帧从跑步姿势换成拉弓站姿（腿、手一下跳过去），身子 0.08 秒转 117°、两脚跟着身子贴地转过去（用户 12-05：方块人肢体要像真人）。拉满、化扇、放箭的时刻不动，身子怎么减速照原来的跑（hpOut）。
+// 往左转 117° 站成右脚在前的拉弓站姿，两脚得换边：刹住时右脚在右前、左脚在身后，转身时右脚先挪到身前、左脚再往左后撤，两腿不绞。
+// 铲地滑的右脚刹住不久就抬：姿势体检把同一次着地里身子停了以后还钉着的帧也算进这一滑，拖久了就不算「跟着身子一起滑」。
+// 站直那一刻两脚落在原来拉弓站姿（hpLegs）的脚上，从那一刻起照原来的拉弓、放箭、中箭、退两步接 7-碎盾
+const FLOOR9 = HP_SHOT[2];
+const L_FROM = 0.433; // 左脚这一步提早往前够：照跑的步子它 0.56 秒才落地，那时身子已经停了
+const STOP_TURN = 0.455; // 右脚蹬离地，身子开始压低、往左拧
+const L_TOUCH = 0.5; // 左脚落地钉住撑着刹，身子从它上面过去
+const [R_TOUCH, R_UP, R_DOWN] = [0.525, 0.578, 0.64]; // 右脚往前一伸落地铲着滑到停；抬起来随转身挪到身前
+const [L_UP, L_DOWN] = [0.65, 0.74]; // 左脚从身后撤到左后
+const STOP_END = 0.76; // 起身站直
+const moveYaw = yawFromTo(hpOut.at(L_TOUCH), hpOut.at(hpOut.t1 - 0.01));
+const [mvR, mvF] = [rightOf(moveYaw), forwardOf(moveYaw)];
+const bodyAt = (a: number) => hpOut.at(Math.min(a, hpOut.t1));
+const nearBody = (a: number, fwd: number, right: number): V3 => {
+  const b = bodyAt(a);
+  return [b[0] + mvF[0] * fwd + mvR[0] * right, b[1] + mvF[1] * fwd + mvR[1] * right, FLOOR9];
+};
+const [standR, standL] = (() => {
+  const p = hpDraw(STOP_END, aimYaw, 2).pose;
+  return [pointAt(p, 'footR'), pointAt(p, 'footL')];
+})();
+const gaitFoot = (a: number, side: 'footR' | 'footL') => pointAt(hpRunPose(a), side) as V3;
+/**
+ * 左脚：跑的那一步从 L_FROM 起提早往前落到 lPlant。接着跑步里那只脚的位置和速度（三次埃尔米特，速度乘上这段时长），平挪越来越慢、落地那一刻停住，
+ * 竖直方向一直抬着、最后一帧才踩下去（离地 0.12 格以内还在平挪，体检算脚滑）
+ */
+const lPlant = nearBody(L_TOUCH, 0.13, -0.1);
+const lReach = (() => {
+  const [p0, dt] = [gaitFoot(L_FROM, 'footL'), L_TOUCH - L_FROM];
+  const v0 = sub3(gaitFoot(L_FROM + 1e-3, 'footL'), gaitFoot(L_FROM - 1e-3, 'footL')).map((x) => 0.8 * (x / 2e-3) * dt);
+  const v1 = [0, 0, -12 * dt]; // 踩下去：落地那一刻往下 12 格/秒
+  return (a: number) => [0, 1, 2].map((k) => hermite(p0[k]!, v0[k]!, lPlant[k]!, v1[k]!, win(a, L_FROM, L_TOUCH)));
+})();
+// 身子压过左脚、蹲下去，左腿伸到身后、小腿往后斜：脚跟离地、脚尖撑着（脚底中心抬一点），不然斜着的小腿方盒下角插进地里
+const lToe = (a: number): V3 => [lPlant[0], lPlant[1], FLOOR9 + 0.06 * smoothstep01(win(a, L_TOUCH + 0.01, 0.55))];
+const pathL = footPath([{ t0: L_TOUCH, t1: L_UP, at: lPlant, slide: lToe }, { t0: L_DOWN, t1: 99, at: standL }], 0.12);
+const stopL = (a: number) => (a < L_FROM ? gaitFoot(a, 'footL') : a < L_TOUCH ? lReach(a) : pathL(a));
+/** 右脚铲地：落在身子右前，跟着身子滑，身子慢慢压过来一点 */
+const rSkid = (a: number) => nearBody(a, lerp(0.18, 0.1, smoothstep01(win(a, R_TOUCH, hpOut.t1))), 0.1);
+/**
+ * 右脚从跑步里蹬离地甩到身子右前：相对身子接着蹬地那一刻的位置、速度甩过去，落地前一帧就跟上身子，
+ * 最后一帧跟着身子往下踩进铲地滑（落地比身子还快就像往前踢了一脚）
+ */
+const rSwing = (() => {
+  const [dt, dz] = [R_TOUCH - 0.017 - STOP_TURN, R_TOUCH - STOP_TURN];
+  const rel = (a: number) => sub3(gaitFoot(a, 'footR'), bodyAt(a));
+  const [r0, r1] = [rel(STOP_TURN), sub3(rSkid(R_TOUCH), bodyAt(R_TOUCH))];
+  const v0 = sub3(r1, r0).map((x) => 0.45 * x); // 一离地就往前甩（跑步里蹬完那一下脚还往后带，急停没那么长的一步）
+  const vz0 = 0.3 * ((gaitFoot(STOP_TURN + 1e-3, 'footR')[2] - gaitFoot(STOP_TURN - 1e-3, 'footR')[2]) / 2e-3) * dz;
+  const z0 = gaitFoot(STOP_TURN, 'footR')[2] - FLOOR9;
+  return (a: number) => {
+    const [b, u, uz] = [bodyAt(a), win(a, STOP_TURN, STOP_TURN + dt), win(a, STOP_TURN, R_TOUCH)];
+    return [b[0] + hermite(r0[0], v0[0]!, r1[0], 0, u), b[1] + hermite(r0[1], v0[1]!, r1[1], 0, u), FLOOR9 + hermite(z0, vz0, 0, -0.6 * dz, uz) + 0.06 * Math.sin(Math.PI * uz)];
+  };
+})();
+const pathR = footPath([{ t0: R_TOUCH, t1: R_UP, at: rSkid(R_TOUCH), slide: rSkid }, { t0: R_DOWN, t1: 99, at: standR }], 0.16);
+const stopR = (a: number) => (a < STOP_TURN ? gaitFoot(a, 'footR') : a < R_TOUCH ? rSwing(a) : pathR(a));
+const gaitAtStop = runningPose(hpRunS, STOP_TURN);
+const holdHip = bodyOf(hpDraw(STOP_END, aimYaw, 2).pose, FLOOR9).hipPx;
+const stopYaw = yawTrack([{ t: STOP_TURN, yaw: gaitAtStop.yaw ?? 0 }, { t: hpOut.t1, yaw: moveYaw + 15 }, { t: 0.69, yaw: aimYaw }]);
+const stopPitch = scalarTrack([[STOP_TURN, gaitAtStop.pitch], [L_TOUCH, -12], [R_TOUCH, -7], [hpOut.t1, -12], [0.62, -10], [0.7, 2]]);
+const stopHip = scalarTrack([[STOP_TURN, 12 + ((gaitAtStop.loc[2]! - FLOOR9) * 32) / 1.875], [L_TOUCH, 10.3], [R_TOUCH, 9.8], [hpOut.t1, 8.8], [0.6, 9.3], [L_UP, 9.5], [L_DOWN, 10.2], [STOP_END, holdHip]]);
+/** 画出来没写的关节是 0（骨架.tsx），不是 restJoints 的站姿：拉弓姿势两肘是直的 */
+const drawn = (p: FigurePose) => ({ ...full(p), elbowR: p.elbowR ?? 0, elbowL: p.elbowL ?? 0, twist: p.twist ?? 0 });
+const hpStop = (a: number): HuangPanState => {
+  const draw = hpDraw(a, stopYaw(a), stopPitch(a));
+  const j = mixJoints(full(hpRunPose(a)), drawn(draw.pose), smoothstep01(win(a, STOP_TURN, 0.62)));
+  const at = bodyAt(a);
+  const loc: V3 = [at[0], at[1], FLOOR9];
+  const body: Body = { loc, yaw: stopYaw(a), pitch: stopPitch(a), hipPx: stopHip(a) };
+  return { pose: placeFeet({ ...j, loc }, body, stopR(a), stopL(a)), bowPull: draw.bowPull, ...(a < hpOut.t1 ? { afterimage: 'highSpeed' as const } : {}) };
+};
+
 export const huangPanAt = (a: number): HuangPanState => {
   if (a <= 0) return b8.huangPanAt(b8End);
   if (a < hpOut.t0) return { ...b8.huangPanAt(b8End), pose: hpStart.at(a) };
-  // 爆发侧冲绕出残垣
-  if (a < hpOut.t1) return { pose: hpRunPose(a), bowPull: 0, afterimage: 'highSpeed' };
-  if (a < REL) {
-    const arriveYaw = yawFromTo(G4(-851.2, -51.0, 224.8), HP_SHOT);
-    const settleK = smoothstep01(win(a, hpOut.t1, hpOut.t1 + 0.08));
-    return hpDraw(a, lerp(arriveYaw, nearAngle(arriveYaw, aimYaw), settleK), lerp(-12, 2, settleK));
+  // 爆发侧冲绕出残垣，最后左脚这一步提早落
+  if (a < STOP_TURN) {
+    const run = hpRunPose(a);
+    return { pose: a < L_FROM ? run : placeFeet(run, bodyOf(run, FLOOR9), gaitFoot(a, 'footR'), stopL(a)), bowPull: 0, afterimage: 'highSpeed' };
   }
-  return hpAfterRel(a);
+  if (a < STOP_END) return hpStop(a);
+  return a < REL ? hpDraw(a, aimYaw, 2) : hpAfterRel(a);
 };
 
 // ---------- 刘心忠：扑出残垣伸手拦黄叛慢半拍 → 绝不还手 → 暴吼气浪中横杖扎地压重心准备西逃 ----------
