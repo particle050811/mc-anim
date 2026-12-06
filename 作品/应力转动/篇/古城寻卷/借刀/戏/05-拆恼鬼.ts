@@ -260,6 +260,10 @@ const SPIN_AIM: BladeAim = { drawn: true, angle: 270, side: 90 };
 // 段头接 6-破墙追击 末帧画出来的姿势、朝向（接缝核：原来切过来李樱右臂一下扭 74°、黄叛左臂 50°、刘心忠身子转 55°、头转 71°）。
 //   李樱、黄叛 0.1 秒缓过来（0.11 秒他就开始闪，黄叛 0.3 秒踢到）；刘心忠不在头一镜里，0.3 秒慢慢转过来
 const SEAM_IN = 0.1, SEAM_IN_LIU = 0.3;
+// L1 落脚（见 liKeys）：着地接地的架势（手照 liPoses.land）、蹬直的架势（两腿一齐伸、身子前探，接第一跳）；蹬地几秒；落地前几秒开始往第一跳的方向转
+const L1_TOUCH = { ...liPoses.land, armRYaw: 0, pitch: -24, headPitch: 26, legR: 44, kneeR: 56, legL: 24, kneeL: 60 };
+const L1_PUSH = { pitch: -32, headPitch: 22, legR: 16, kneeR: 38, legL: 26, kneeL: 42, legRRoll: 0, legLRoll: -6, armR: 24, armRRoll: 12, elbowR: 40, armL: -24, armLRoll: 10, elbowL: 30, twist: 12 };
+const PUSH = 0.06, TURN0 = LAND1 - 0.14;
 const pick = (pose: PoseKey['pose'], keep: (j: string) => boolean) => Object.fromEntries(Object.entries(pose).filter(([j]) => keep(j))) as PoseKey['pose'];
 const isArm = (j: string) => /^(arm|elbow|twist)/.test(j);
 const seamLi = b4.beat.liYing(b4.endA).pose, seamHp = b4.beat.huangPan(b4.endA).pose, seamLiu = b4.beat.liuXinzhong(b4.endA).pose;
@@ -316,8 +320,13 @@ const liKeys: PoseKey[] = [
   // 抡完右膝收、左腿往下探着找地（腿的角度同上面旋身，照 CMU 90_05）。前倾、抬头照原来的 tuck（0、−6）：这一键的前倾牵着反手那一刀的刀位
   { t: BACKHAND + 0.18, pose: { ...liPoses.tuck, pitch: 0, headPitch: -6, legR: 88, kneeR: 72, legRYaw: 0, legL: 24, kneeL: 40, armR: 40, armRYaw: -40 }, ease: 'out' },
   { t: LAND1 - 0.06, pose: { ...liPoses.spread, pitch: -14, legR: 30, legL: 10 }, ease: 'inOut' },
-  { t: LAND1, pose: { ...liPoses.land, armRYaw: 0 }, ease: 'in' },
-  { t: SPRINT0, pose: { ...liPoses.crouch, pitch: -40 }, ease: 'out' },
+  // 落在 L1（撕羊毛）：着地那一刻两腿还伸着接地，0.05 秒压成蹲（m1 擦头顶在 4.842，那时已蹲低），手跟着收到 SPRINT0，
+  //   再两腿一齐蹬直 PUSH 秒（脚贴着羊毛、髋往上走）才腾空换成跑的步子。原来腾空里就蹲到底、落脚 0.06 秒人浮在羊毛上，
+  //   起跳一帧离地还蹲着、腾空里才伸腿，像弹起来（看片 12-05）
+  { t: LAND1, pose: L1_TOUCH, ease: 'in' },
+  { t: LAND1 + 0.05, pose: pick({ ...liPoses.crouch, pitch: -40 }, (j) => !isArm(j)), ease: 'inOut' },
+  { t: SPRINT0, pose: { ...liPoses.crouch, pitch: -40 }, ease: 'inOut' },
+  { t: SPRINT0 + PUSH, pose: L1_PUSH, ease: 'inOut' },
   // 甩炮那几跳、旋子、墙跑、后空翻、劈炮：见 liJoints 里的覆盖
   { t: 7.13, pose: { ...liPoses.spread, pitch: -4, twist: 0 } },
   ...cutMove.keys,
@@ -346,7 +355,8 @@ const withGlance = (a: number, j: Joints): Joints => {
 const runSide = (i: number) => (i % 2 ? 1 : -1) as 1 | -1;
 // 疾跑那四跳：换腿缓在两跳之间（原来落脚那一两帧两腿一下对换，髋一帧甩 50～100°、膝一压一弹），头一跳从落地的蹲缓过去，
 //   第四跳最后几帧就收成旋子的起跳架势（原来落脚 0.04 秒里蹲下去、紧接着蹬直，膝一闪 36 → 116 → 25）
-const sprintHops: Hop[] = runBounds.slice(0, XZ).map((b, i) => ({ t0: b.t0, t1: b.t1, side: runSide(i) }));
+//   第一跳从 L1 蹬直以后才算腾空（蹬地那 PUSH 秒照 liKeys）
+const sprintHops: Hop[] = runBounds.slice(0, XZ).map((b, i) => ({ t0: i ? b.t0 : b.t0 + PUSH, t1: b.t1, side: runSide(i) }));
 const sprintBase = (t: number) => (t >= runBounds[XZ - 1].t1 ? XUANZI_WINDUP : liTrack(t));
 const liJoints = (a: number) => {
   const j = liTrack(a);
@@ -356,6 +366,7 @@ const liJoints = (a: number) => {
     const lay = smoothstep01(win(a, XUANZI.t0, XUANZI.t0 + 0.04)) * (1 - smoothstep01(win(a, XUANZI.t1 - 0.06, XUANZI.t1)));
     return withGlance(a, mixJoints(a < (XUANZI.t0 + XUANZI.t1) / 2 ? XUANZI_WINDUP : full(liPoses.land), XUANZI_POSE, lay));
   }
+  if (a >= SPRINT0 && a <= SPRINT0 + PUSH) return withGlance(a, j);
   const sprint = hopJoints(sprintHops, sprintBase, a);
   if (sprint) return withGlance(a, sprint);
   // 扑墙根那一跳（左右腿换着在前），回头瞟叠在头上
@@ -414,10 +425,11 @@ const liYawTrack = yawTrack([
 ]);
 const yawBase = yawFromTo(B3, LIU1);
 const dirOf = (b: Bound) => yawFromTo(b.from, b.to);
-// 甩炮：每一跳脸朝跳的方向，落脚那几帧转过去
+// 甩炮：每一跳脸朝跳的方向，落脚那几帧转过去。落 L1 那一下要转 120°：落地前 0.14 秒在半空里转过去，着地就朝着第一跳
+//   （原来落脚 0.06 秒里转完，一帧转 48°；脚踩实了再转，脚在羊毛上拧着滑）
 const runYaw = yawTrack([
-  { t: LAND1, yaw: yawBase + 330 },
-  ...runBounds.slice(0, XZ).flatMap((b) => [{ t: b.t0, yaw: dirOf(b), ease: 'inOut' as const }, { t: b.t1, yaw: dirOf(b) }]),
+  { t: TURN0, yaw: yawBase + 330 },
+  ...runBounds.slice(0, XZ).flatMap((b, i) => [{ t: i ? b.t0 : LAND1, yaw: dirOf(b), ease: 'inOut' as const }, { t: b.t1, yaw: dirOf(b) }]),
 ]);
 // 旋子往左转大半圈：从第四跳朝西转到正对墙根，落地就扑过去
 const spin0 = runYaw(XUANZI.t0);
@@ -427,7 +439,7 @@ const liYaw = (a: number) => {
   const base = yawBase;
   if (a < SPIN_REL) return base - 30 * smoothstep01(win(a, SPIN0, SPIN_REL));
   if (a < SPIN1) return base - 30 + 360 * easeOutCubic(win(a, SPIN_REL, SPIN1));
-  if (a < LAND1) return base + 330;
+  if (a < TURN0) return base + 330;
   if (a < XUANZI.t0) return runYaw(a);
   if (a < XUANZI.t1) return lerp(spin0, spin1, smootherstep01(win(a, XUANZI.t0, XUANZI.t1)));
   // 扑墙根那一跳后半转正，脸朝北墙
@@ -436,12 +448,17 @@ const liYaw = (a: number) => {
   if (a < 7.07) return nearAngle(base, 0);
   return nearAngle(base, lerp(0, 90, smoothstep01(win(a, 7.07, 7.31)))); // 翻下来转身朝西（第三发从西边兜回来）；落地以后一直朝西
 };
+/** 着地程度：L1 那 0.06 秒落脚照 groundBlend 的 0.06 秒坡最多踩实一半（人浮在羊毛上），这里着地 0.02 秒踩实、蹬地那 PUSH 秒里慢慢离地 */
+const liGround = (a: number) => {
+  if (a <= LAND1 || a >= SPRINT0 + PUSH) return groundBlend(a, airborne);
+  return a < SPRINT0 ? smoothstep01((a - LAND1) / 0.02) : 1 - smoothstep01((a - SPRINT0) / PUSH);
+};
 export const liYingAt = (a: number): LiYingState => {
   const p = liPos(a);
   const j = liJoints(a);
   const air = airborne(a);
   const flipDeg = a >= LAUNCH && a < 7.07 ? 360 * smoothstep01(win(a, LAUNCH, 7.07)) : 0;
-  const pose = seamIn(seamLi, liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: groundBlend(a, airborne) }, flipDeg)), a, SEAM_IN);
+  const pose = seamIn(seamLi, liftFeet(withFlip({ ...placePose(j, p, liYaw(a)), ground: liGround(a) }, flipDeg)), a, SEAM_IN);
   return {
     pose,
     blade: bladeAt(a),
