@@ -163,10 +163,12 @@ type ChaseHit = HitEvent & { hold?: number };
 //   原来照库默认，墙上五到八条粗金缝分叉像藤蔓，他在白光球心里只剩一个带红青边的黑影，看不出肩先撞上（第三版三看甲 中 3）
 const WALL_FACE = { z: [G4(0, 0, 231)[1] + 0.05, G4(0, 0, 209)[1] - 0.05], y: [G4(0, -50, 0)[2], G4(0, -45, 0)[2] - 0.05] } as const;
 const onWallFace = (p: V3) => p[1] >= WALL_FACE.z[0] && p[1] <= WALL_FACE.z[1] && p[2] >= WALL_FACE.y[0] && p[2] <= WALL_FACE.y[1];
-const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius: number; breachRadius: number; breachHeight: number; toTrim?: number; v0: number; up?: number; contact?: boolean; crack?: WallCrack; clip?: (p: V3) => boolean; look?: HitEvent['look'] }[] = [
+const crashes: { leg: Leg; seed: number; strength: number; hold: number; radius: number; breachRadius: number; breachHeight: number; toTrim?: number; v0: number; /** 环境交互（撞墙那份）按这个速度给，不给按 v0 */ envV?: number; up?: number; contact?: boolean; crack?: WallCrack; clip?: (p: V3) => boolean; look?: HitEvent['look'] }[] = [
   { leg: hpWall, seed: 32, strength: 2.4, hold: WALL_HOLD, radius: 0.9, breachRadius: 3.1, breachHeight: 5.0, v0: 26, contact: true, crack: { width: 0.07, glowCool: 0.05, reach: 2.6, branches: 7, rim: 0.2 }, clip: onWallFace, look: { flash: 0.25, light: { scale: 0.3 }, shock: 0.5, sparkScale: 0.5 } },
-  // 拱门：被炮崩过来一头撞上，比西墙那一肩重一档。breachHeight 5.4 从脚底 +0.15 起轰塌整座深色橡木门楼与四根立柱，绝不挖穿 y=-46 北墙顶板；toTrim 1.6 防胶囊圆头侵蚀西侧跑道
-  { leg: archCrash, seed: 47, strength: 2.6, hold: ARCH_HOLD, radius: 0.7, breachRadius: 3.1, breachHeight: 5.4, toTrim: 1.6, v0: ARCH_V_IN, up: 0.8 },
+  // 拱门：被炮崩过来一头撞上，比西墙那一肩重一档。breachHeight 5.4 从脚底 +0.15 起轰塌整座深色橡木门楼与四根立柱，绝不挖穿 y=-46 北墙顶板；toTrim 1.6 防胶囊圆头侵蚀西侧跑道。
+  //   环境交互那份按 25 米/秒给（他撞上时 85）：按 85 给，它的贯墙胶囊在停顿那 4 帧里就把门楼里那一截整截崩开，碎块 22 米/秒、尘柱 34 米/秒顺着他的路往西喷，
+  //   他穿出来、落墙顶一路裹在里面（看片 12-05：拱门撞穿后看不见黄叛）。按 25 给，那一截改由开路胶囊在他穿过时碎：碎的格、大碎块一样多，小碎渣还多一成，震屏照样到顶（0.022），声音只跟打中那份
+  { leg: archCrash, seed: 47, strength: 2.6, hold: ARCH_HOLD, radius: 0.7, breachRadius: 3.1, breachHeight: 5.4, toTrim: 1.6, v0: ARCH_V_IN, up: 0.8, envV: 25 },
 ];
 /**
  * 撞墙开路：一条贯墙级主开路胶囊（底抬离脚底 0.15 格，脚下那层地板绝不碎）加一条贴脚的扫腿胶囊。
@@ -273,7 +275,7 @@ export const chaseEnv: EnvDef[] = [
       t: hitTime(c),
       at: [a[0], a[1], a[2] + 2.4],
       normal: n,
-      velocity: [d[0] * c.v0, d[1] * c.v0, 0],
+      velocity: [d[0] * (c.envV ?? c.v0), d[1] * (c.envV ?? c.v0), 0],
       width: c.breachRadius * 2,
       height: 4.5,
       penetrate: true,

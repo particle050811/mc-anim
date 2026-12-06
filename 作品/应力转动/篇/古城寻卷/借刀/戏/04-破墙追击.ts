@@ -217,8 +217,16 @@ export const beat: Beat = {
     { name: '第二声', t0: shot.shriek[0], t1: shot.shriek[1], cam: dollyShot(shot.shriek[0], shot.shriek[1], { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.4, 222.5), lens: 20 }, { pos: G4(-749.2, -47.2, 226.4), tgt: G4(-746.5, -49.0, 222.5), lens: 20 }) },
     // 弹射：定机位，不跟（用户 12-05：「机位跟不上」——炸那一下他两帧冲出画）；debrisCap 0.22 防贴镜头的碎块闪白
     { name: '弹射', t0: shot.launch[0], t1: shot.launch[1], debrisCap: 0.22, cam: () => ({ pos: G4(-806.3, -48.7, 228.4), tgt: G4(-781.0, -46.4, 226.4), lens: 20 }) },
-    // 拱门：定机位，墙南边柱廊顶上 8.5 米外侧着拍门楼；debrisCap 0.22 防大碎块遮屏
-    { name: '拱门', t0: shot.arch[0], t1: shot.arch[1], debrisCap: 0.22, cam: () => ({ pos: G4(-837.8, -42.6, 219.8), tgt: G4(-838.6, -43.4, 211.3), lens: 20 }) },
+    // 拱门：定机位，墙南边柱廊顶上 8.5 米外侧着拍门楼；debrisCap 0.22 防大碎块遮屏。
+    //   他穿出门楼以后（1.70 起）往左摇 25°，跟着他落墙顶一滑（看片 12-05：原来不摇，他从左边出画，夹在碎块里看不见）。
+    //   看点取同一方向上门楼一半远（画面不变）：他 1.62 才从画右射进来，体检按离看点最近的人认主体会把头 5 帧记成主体出画；这一镜跟原来一样不认主体
+    {
+      name: '拱门',
+      t0: shot.arch[0],
+      t1: shot.arch[1],
+      debrisCap: 0.22,
+      cam: dollyShot(1.7, shot.arch[1], { pos: G4(-837.8, -42.6, 219.8), tgt: G4(-838.2, -43.0, 215.55), lens: 20 }, { pos: G4(-837.8, -42.6, 219.8), tgt: G4(-840.2, -43.1, 215.55) }),
+    },
     // 反打：场子里李樱站在羊毛上，刀在鞘里，抬头看着墙顶冲过来的人
     { name: '反打', t0: shot.reverse[0], t1: shot.reverse[1], cam: smoothShot(shot.reverse[0], shot.reverse[1], (a) => {
       const dir = norm3([hpAt(a)[0] - liFeet[0], hpAt(a)[1] - liFeet[1], 0]);
