@@ -870,6 +870,9 @@ const hpSlidePath: KnockbackPath = {
 // 火星比默认密两倍多、粗一倍半、亮一些：贴地仰面铲三十米，原片那种一路喷金火
 const knockbacks: KnockbackDef[] = [{ path: hpSlidePath, seed: 22, sparksPerMeter: 70, sparkWidth: 0.018, sparkIntensity: 1.6 }];
 const LIU_BRUSH = 3.8667, HEAD_BRUSH = 6.4333; // 刘心忠蹭过墙顶、他上墙头擦过顶板的那一刻
+// 北墙那两坑的碎块崩得慢、堆在他脚下：速度封顶 13 格/秒（最高冒 2.6 格），大碎块回到预设上下，尘减半。原来 380、420 块照预设 15 格/秒往上崩，
+//   跟着后空翻的他一起往上冒，「上墙」末到「劈开」头 0.6 秒满屏碎块和烟，他混在被火光照成褐色的碎块里找不着（看片 12-05）
+const WALL_BLAST = { preset: 'mortarBig', fling: { push: 11, lift: 5 }, maxSpeed: 13, dust: 0.5 } as const;
 const breaks: BreakDef[] = [
   // 撞了没碎（12-05 自查）：旋斩时刘心忠蹭过墙顶那一格（19 米/秒）、上墙时他头擦过矮墙顶板那一格，各崩掉那一格
   { t: LIU_BRUSH, kind: 'sphere', center: g(-856.5, -44.5, 213.5), radius: 0.55, push: norm3(sub3(liuPos(LIU_BRUSH + fr(1)), liuPos(LIU_BRUSH - fr(1)))), maxDebris: 6, chips: 60, seed: 541 },
@@ -923,28 +926,8 @@ const breaks: BreakDef[] = [
     seed: 504,
   },
   // 两发追踪炮扎进北墙西段：定向贯墙级 mortarBig 双大坑轰炸（坑心落在北墙内部 z=211.4..211.8，轰塌十余格宽墙体与顶板并永久跨段留痕，同时保住 6-迫击炮 黄叛滑停地面）
-  {
-    t: lowHit.t,
-    kind: 'sphere',
-    center: g(-885.8, -49.0, 211.8),
-    radius: 4.6,
-    verticalScale: 0.72,
-    preset: 'mortarBig',
-    maxDebris: 380,
-    chips: 1100,
-    seed: 505,
-  },
-  {
-    t: slabHit.t,
-    kind: 'sphere',
-    center: g(-886.6, -46.0, 211.4),
-    radius: 5.0,
-    verticalScale: 0.68,
-    preset: 'mortarBig',
-    maxDebris: 420,
-    chips: 1200,
-    seed: 506,
-  },
+  { t: lowHit.t, kind: 'sphere', center: g(-885.8, -49.0, 211.8), radius: 4.6, verticalScale: 0.72, ...WALL_BLAST, maxDebris: 140, chips: 380, seed: 505 },
+  { t: slabHit.t, kind: 'sphere', center: g(-886.6, -46.0, 211.4), radius: 5.0, verticalScale: 0.68, ...WALL_BLAST, maxDebris: 150, chips: 400, seed: 506 },
 ];
 // 超高速破风锥、3D 速度流线与动能缎带：黄叛 30 m/s 飞踢、106 m/s 鞘击爆轰抽飞铲地、李樱空中旋斩五恼鬼与 80～90 m/s 羊毛闪冲墙跑
 const speedDashes: SpeedDashSpec[] = [
@@ -1019,7 +1002,8 @@ const woolGoneList = [
   { t: KICK - fr(0.5), cell: W0 }, // 错开半帧：KICK 正落整帧，那一帧 PlacedWool 不画了、碎块还没出来，空一帧（同 7-监守者钻出）
   // 炮擦着地扎进 L1：那块羊毛撕碎，碎块顺着炮往西、往上崩
   { t: TEAR, cell: L1cell, look: { from: m2.at(TEAR - 0.02), push: 8, spread: 3, lift: 3.5, dust: 0.2 } },
-  { t: lowHit.t, cell: sprintCells[4] }, // 炮炸在墙根，把他最后踩的那块掀了
+  // 炮炸在墙根，把他最后踩的那块掀了；崩得矮（白羊毛块原来跟着他往上飞、挡在他身前，看片 12-05）
+  { t: lowHit.t, cell: sprintCells[4], look: { push: 6, spread: 3, lift: 3 } },
 ];
 /** 到本段为止放着的羊毛（故事秒）：W0 是起组 6-破墙追击 里放的 */
 export const woolSpans05 = woolSpans(key, stops, woolPlaced, woolGoneList, [{ cell: W0, from: -Infinity, until: Infinity }]);
@@ -1094,6 +1078,7 @@ const slideCam = (t0: number, t1: number, camY: number, camZ: number, lens: numb
     { posSigmaSec: 0.22, posZSigmaSec: 0, dirSigmaSec: 0.26 },
   );
 const SLIDE_CUT = 1.32, SLIDE_BACK = 1.58;
+const wallCam = dollyShot(6.25, 6.95, { pos: g(-881.0, -48.7, 222.7), tgt: g(-886.0, -47.4, 215.2), lens: 18 }, { pos: g(-881.4, -48.5, 222.9), tgt: g(-885.8, -45.6, 216.4), lens: 18 });
 const shots: ShotDef[] = [
   // 闪：他东南边低机位，黄叛从右上扑进来，他一侧身，一脚踢进他刚站的地方
   { name: '闪', t0: -1, t1: 0.74, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(0, 0.74, { pos: g(-870.6, -48.6, 223.2), tgt: g(-874.3, -49.1, 219.4), lens: 18 }, { pos: g(-870.8, -48.5, 223.4), tgt: g(-874.5, -49.4, 219.2), lens: 18 }) },
@@ -1138,7 +1123,12 @@ const shots: ShotDef[] = [
   { name: '刘心忠', t0: GRAZE_CAM.t1, t1: 6.2, cam: glideShot(GRAZE_CAM.t1, 6.2, { pos: g(-859.2, -42.6, 212.2), tgt: g(-879.5, -47.4, 218.0), lens: 28 }, { pos: g(-859.4, -42.65, 212.3), tgt: g(-880.6, -47.6, 217.6), lens: 28 }) },
   // 上墙：东南边，他落到墙根、一发从画右俯冲下来擦着他脚后跟过去，他踩墙四步上去、后空翻，两发扎进墙在他脚下炸开（机位照原来，切进来早 0.05 秒看那一发进画）
   // 机位顺着视线往后退 2.5 格、镜头放宽：两发炮扎墙时同框看得见他离墙、墙开洞（看片乙 12-05）
-  { name: '上墙', t0: 6.2, t1: 6.95, debrisCap: BLAST_DEBRIS_CAP, cam: dollyShot(6.25, 6.95, { pos: g(-881.0, -48.7, 222.7), tgt: g(-886.0, -47.4, 215.2), lens: 18 }, { pos: g(-881.4, -48.5, 222.9), tgt: g(-885.8, -45.6, 216.4), lens: 18 }) },
+  // 他踩墙往上起，看点七成五跟到他腰上、焦距 18 推到 26（原来看点只抬 2 格、焦距不动，后空翻那几帧他贴着画上沿、只占画高一成上下，
+  //   混在往上崩的碎块里找不着，看片 12-05）
+  { name: '上墙', t0: 6.2, t1: 6.95, debrisCap: BLAST_DEBRIS_CAP, cam: smoothShot(6.2, 6.95, (a) => {
+    const c = wallCam(a), k = smoothstep01(win(a, 6.3, 6.6));
+    return { ...c, tgt: lerpV(c.tgt, up(liPos(a), 0.9), 0.75 * k) as V3, lens: lerp(18, 26, k) };
+  }, { dirSigmaSec: 0.12 }) },
   // 劈开：南边，他从最高点往镜头这边翻下来，第三发从西边兜回来，半空一刀劈开，两半从他两边往东飞，他落在镜头前的羊毛上、站稳甩刀
   //   （复看乙 M1：原来落地就切去「第三声」，那一镜前 0.8 秒空等尖啸）
   //   看点跟着他往下落（原来往 L2 上方推，落下来那 0.3 秒他掉出画下沿只露头顶，三看乙 Y5）；平滑视线消除落地瞬停角加速度尖峰
