@@ -149,13 +149,20 @@ describe('规矩', () => {
       fs.mkdirSync(path.join(memoryDir, '..', path.basename(memoryDir) + '-旁'), { recursive: true });
       fs.writeFileSync(path.join(memoryDir, '..', path.basename(memoryDir) + '-旁', '合并.md'), '一\n');
       fs.writeFileSync(path.join(memoryDir, 'fight.md'), '一\n二\n三\n');
+      // 记忆分子目录：只写文件名的按名字找（要唯一），重名的要写子目录
+      for (const d of ['画面', '甲', '乙']) fs.mkdirSync(path.join(memoryDir, d));
+      fs.writeFileSync(path.join(memoryDir, '画面', 'limbs.md'), '一\n二\n');
+      fs.writeFileSync(path.join(memoryDir, '甲', 'dup.md'), '一\n');
+      fs.writeFileSync(path.join(memoryDir, '乙', 'dup.md'), '一\n');
       const sidePath = `M/../${path.basename(memoryDir)}-旁/合并.md`;
-      const cleanResult = await runRule('rules', makeRepo(base(), makeRuleTable(`["用户 10-18", "M/fight.md", "M/fight.md:3", "${sidePath}"]`, 'M/fight.md；7d077904')), { memoryRoot: memoryDir });
+      const cleanResult = await runRule('rules', makeRepo(base(), makeRuleTable(`["用户 10-18", "M/fight.md", "M/fight.md:3", "${sidePath}", "M/limbs.md:2", "M/甲/dup.md"]`, 'M/fight.md；7d077904')), { memoryRoot: memoryDir });
       expect(cleanResult.violations).toEqual([]);
       expect(cleanResult.report.skipped).toEqual([]);
 
-      const violationText = (await runRule('rules', makeRepo(base(), makeRuleTable('["M/fight.md:9", "M/删了.md"]', 'M/改名了.md')), { memoryRoot: memoryDir })).violations.join('\n');
+      const violationText = (await runRule('rules', makeRepo(base(), makeRuleTable('["M/fight.md:9", "M/删了.md", "M/dup.md", "M/limbs.md:5"]', 'M/改名了.md')), { memoryRoot: memoryDir })).violations.join('\n');
       expect(violationText).toMatch(/规矩「打击停顿」的出处 M\/fight.md:9 超出文件行数/);
+      expect(violationText).toMatch(/规矩「打击停顿」的出处 M\/dup.md 在记忆目录里有 2 份同名的（.*）：写成 M\/<子目录>\/dup.md/);
+      expect(violationText).toMatch(/规矩「打击停顿」的出处 M\/limbs.md:5 超出文件行数/);
       expect(violationText).toMatch(/规矩「打击停顿」的出处 M\/删了.md 在记忆目录里找不到/);
       expect(violationText).toMatch(/规矩「打击停顿」的出处 M\/改名了.md 在记忆目录里找不到/);
 

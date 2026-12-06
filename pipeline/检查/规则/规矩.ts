@@ -3,6 +3,7 @@
 // 通用表的例外多写 work（哪部作品），查哪部作品就核它那几条；同一个 id 两张表都登记算违规（例外认不清是哪条）。
 // 落点以「旧:」或「待迁移:」开头的是还在旧项目里的，算待迁移，搬完改成新路径。
 // 出处里 M/<名>.md 指的记忆（根是主检出的 .agents/memory/，配置 记忆、ANIM_MEMORY 可改）要在；ANIM_MEMORY 指到本机没有的目录就跳过，不算违规。
+// 记忆分了子目录（用户 12-06 要分门别类）：只写文件名的在整个记忆目录里按名字找、要唯一，重名就写成 M/<子目录>/<名>.md；挪目录不用改出处。
 // 两张表都没有、代码里也没用 例外 就跳过；别的作品目录里的 例外 不归这里查。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,9 +119,19 @@ export const parseLanding = (s: string): { pendingMigration: true } | { path: st
   return { path: filePath.replace(/\/$/, ''), symbols: restTokens.join(' ').split(/[、，,\s]+/).filter(Boolean) };
 };
 
-/** 出处文本里的记忆引用：M/<相对记忆根的路径>.md，可带 :行号 */
+/** 出处文本里的记忆引用：M/<相对记忆根的路径或文件名>.md，可带 :行号 */
 export const parseMemoryRefs = (s: string): { path: string; 行?: number }[] =>
   [...s.matchAll(/(?<![\p{L}\p{N}_/])M\/([\p{L}\p{N}._/-]+?\.md)(?::(\d+))?/gu)].map((m) => ({ path: m[1]!, ...(m[2] ? { 行: Number(m[2]) } : {}) }));
+
+/** 记忆目录（连子目录）里的 .md：文件名 → 路径（重名的都列） */
+const memoryFilesByName = (memoryRoot: string): Map<string, string[]> => {
+  const byName = new Map<string, string[]>();
+  for (const e of fs.readdirSync(memoryRoot, { recursive: true, withFileTypes: true })) {
+    if (!e.isFile() || !e.name.endsWith('.md')) continue;
+    byName.set(e.name, [...(byName.get(e.name) ?? []), path.join(e.parentPath, e.name)]);
+  }
+  return byName;
+};
 
 /** 出处里 M/ 引用的记忆都在、带行号的没超出文件；错报在引用它的那张表上 */
 const checkMemoryRefs = (c: CheckContext, report: CheckReport, ruleRefs: { rule: string; provenance: string; table: string }[]) => {
@@ -128,10 +139,20 @@ const checkMemoryRefs = (c: CheckContext, report: CheckReport, ruleRefs: { rule:
   if (!allRefs.length) return;
   const memoryRoot = c.memoryRoot ?? config('记忆');
   if (!fs.existsSync(memoryRoot)) return void report.skipped.push(`出处的记忆引用（${allRefs.length} 处）：记忆目录 ${memoryRoot} 不在本机（ANIM_MEMORY 指定）`);
+  let byName: Map<string, string[]> | null = null;
   for (const m of allRefs) {
-    const f = path.resolve(memoryRoot, ...m.path.split('/'));
     const displayName = `规矩「${m.rule}」的出处 M/${m.path}`;
-    if (!fs.existsSync(f) || !fs.statSync(f).isFile()) report.错(`${displayName} 在记忆目录里找不到（记忆删了、改名或合并了就改出处）`, m.table);
+    const direct = path.resolve(memoryRoot, ...m.path.split('/'));
+    let f: string | undefined = fs.existsSync(direct) && fs.statSync(direct).isFile() ? direct : undefined;
+    if (!f && !m.path.includes('/')) {
+      const found = (byName ??= memoryFilesByName(memoryRoot)).get(m.path) ?? [];
+      if (found.length > 1) {
+        report.错(`${displayName} 在记忆目录里有 ${found.length} 份同名的（${found.map((p) => path.relative(memoryRoot, p)).join('、')}）：写成 M/<子目录>/${m.path}`, m.table);
+        continue;
+      }
+      f = found[0];
+    }
+    if (!f) report.错(`${displayName} 在记忆目录里找不到（记忆删了、改名或合并了就改出处）`, m.table);
     else if (m.行 !== undefined && fs.readFileSync(f, 'utf8').split('\n').length < m.行) report.错(`${displayName}:${m.行} 超出文件行数`, m.table);
   }
 };
