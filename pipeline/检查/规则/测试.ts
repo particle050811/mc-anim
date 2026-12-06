@@ -1,6 +1,6 @@
 // tests：和 main 分叉以来的改动相关的 vitest；改到 Python 那几处时跑 pytest。完整 check 才跑，--fast 不跑；有测试没过算违规（12-06 基建梳理 3.2 节：合并闸不跑测试）。
 // 口径：全量 vitest（359 个文件）机器忙时要两分多钟，所以只跑相关的：vitest --changed <分叉点>，vitest 自己沿 import 图反查哪些测试引到了改动的文件；
-//   什么都没改就不起 vitest；改了 package.json、vitest.config 这类会全跑（vitest 的 forceRerunTriggers）。
+//   什么都没改就不起 vitest；改了 package.json、vitest.config（vitest 自己的 forceRerunTriggers）或下面 fullRunTriggers 里的全局输入就全跑。
 //   只认 import 图：测试拿 fs 读的表（toml、tsv、夹具 json）改了，图里看不出来，不会被选上。
 // 不跑 pipeline/检查/仓库.test.ts：它就是对每部作品跑一遍 check --fast，和 check 自己重复（别的作品用 --all-works 查）。
 // 耗时记进 run/logs/阶段耗时.tsv（标签 check，阶段 vitest、pytest）和这条命令的运行记录。
@@ -17,6 +17,8 @@ import { recordPhase, type StageName } from '../../运行记录/阶段.ts';
 export const baseBranch = 'main';
 /** check 里不跑的测试文件 */
 export const skippedTestFiles = ['pipeline/检查/仓库.test.ts'];
+/** 改到这些就全跑 vitest：依赖、编译选项和 vitest.config 引的资产插件、别名表，哪个测试都可能受影响，import 图里却连不到 */
+export const fullRunTriggers = ['pnpm-lock.yaml', 'tsconfig.json', 'pipeline/资产/vitest插件.ts', 'pipeline/环境/别名.ts'];
 /** 改到这些才跑 pytest：py/（anim_py 和 py/tests）、py/tests/test_mcai直连.py 测的 sourcing/mcai/、Python 依赖 */
 export const pytestTriggers = ['py/', 'sourcing/mcai/', 'pyproject.toml', 'uv.lock'];
 
@@ -80,12 +82,13 @@ const timed = <T>(c: CheckContext, stage: StageName, fn: () => T): { result: T; 
   return { result, sec };
 };
 
-const runVitest = (c: CheckContext, report: CheckReport, base: string, forkPoint: string, changedCount: number) => {
+const runVitest = (c: CheckContext, report: CheckReport, base: string, forkPoint: string, changed: readonly string[]) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-检查-vitest-'));
   try {
     const jsonFile = path.join(tmp, '结果.json');
+    const fullRunBy = changed.filter((f) => fullRunTriggers.includes(f));
     // 机器上常有别的 Agent 在渲染：只占一半的核，单个用例、钩子放宽到 120 秒（12-06 实测负载 12 时照 vitest.config 的 30 秒有 6 个用例超时误报）
-    const args = ['run', '--changed', forkPoint, '--passWithNoTests', ...skippedTestFiles.flatMap((f) => ['--exclude', f]), '--maxWorkers=50%', '--testTimeout=120000', '--hookTimeout=120000', '--reporter=json', `--outputFile=${jsonFile}`];
+    const args = ['run', ...(fullRunBy.length ? [] : ['--changed', forkPoint]), '--passWithNoTests', ...skippedTestFiles.flatMap((f) => ['--exclude', f]), '--maxWorkers=50%', '--testTimeout=120000', '--hookTimeout=120000', '--reporter=json', `--outputFile=${jsonFile}`];
     // vitest 自己调 git 列改动的文件：路径要原样出中文，不能被 core.quotepath 转义（转义了就一个都对不上）
     const env = { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.quotepath', GIT_CONFIG_VALUE_0: 'false' };
     const { result: r, sec } = timed(c, 'vitest', () => tryRun([process.execPath, vitestEntry(), ...args], { cwd: c.root, env }));
@@ -101,7 +104,7 @@ const runVitest = (c: CheckContext, report: CheckReport, base: string, forkPoint
     if (summary) {
       const shown = summary.files.slice(0, 6).join('、');
       report.infoLines.push(
-        `vitest：和 ${base} 的分叉点 ${forkPoint.slice(0, 8)} 以来改了 ${changedCount} 个文件，相关的 ${summary.files.length} 个测试文件、${summary.testCount} 个用例${summary.failures.length ? `，${summary.failures.length} 处没过` : '全过'}（${sec.toFixed(1)} 秒）` +
+        `vitest：和 ${base} 的分叉点 ${forkPoint.slice(0, 8)} 以来改了 ${changed.length} 个文件，${fullRunBy.length ? `其中有 ${fullRunBy.join('、')}，全跑` : '相关的'} ${summary.files.length} 个测试文件、${summary.testCount} 个用例${summary.failures.length ? `，${summary.failures.length} 处没过` : '全过'}（${sec.toFixed(1)} 秒）` +
           (summary.files.length ? `：${shown}${summary.files.length > 6 ? ' 等' : ''}` : ''),
       );
     }
@@ -125,7 +128,7 @@ export const runTestsAgainst = (c: CheckContext, report: CheckReport, base: stri
   const changed = changedSinceFork(c.root, base);
   if ('failure' in changed) return void report.skipped.push(`vitest、pytest：${changed.failure}；要全跑用 node_modules/.bin/vitest run、uv run pytest`);
   if (!changed.files.length) return void report.infoLines.push(`和 ${base} 的分叉点 ${changed.forkPoint.slice(0, 8)} 以来没有改动，vitest、pytest 都不用跑`);
-  runVitest(c, report, base, changed.forkPoint, changed.files.length);
+  runVitest(c, report, base, changed.forkPoint, changed.files);
   if (needsPytest(changed.files)) runPytest(c, report);
   else report.infoLines.push(`pytest：没改到 ${pytestTriggers.join('、')}，不跑`);
 };
