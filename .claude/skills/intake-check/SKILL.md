@@ -18,7 +18,7 @@ description: 收货核查：子 Agent 或 Gemini、Codex 交回来的活怎么�
 
 ## 2. 照测量和抽帧，不照自评
 
-- 画面：`anim still <段> <帧…> --to-preview 工作-收货-… --vs <基线>`（旧｜新｜差），细处 `--tele`；动起来才看得出的连出几帧，或从片子 `anim preview frames` 抽。
+- 画面：在它的 worktree 里 `anim still <段> <帧…> --to-preview 工作-收货-… --vs main`（旧｜新｜差；`--vs` 认检出、分支，不认提交，基线不是 main 就给基线所在的检出），细处 `--tele`；动起来才看得出的连出几帧，或从片子 `anim preview frames` 抽。
 - 机器量：`anim verify flicker`、`verify loudness`、`verify collide`、`verify pose`，和基线那一版的报告比；声音的说法拿 `anim probe` 列的声单核。
 - 改动面：`anim impact --vs <基线>` 看哪些段真变了（连锁平移和平移以外真变的分开列），`anim stale` 看过期段；任务范围以外的段变了要查清为什么。
 - 说「画面不变」的（重构、提速、搬代码）：`anim reuse` 验，认不下的出改前改后并排给用户定。

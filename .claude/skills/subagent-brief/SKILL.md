@@ -40,7 +40,7 @@ description: 派子 Agent（或交给 Gemini、Codex）时任务书的通用部�
 
 按这次要干的挑几样写进任务书，用法让它看 `anim help <命令>`：
 
-- 看画面：`anim still … --tele`、`--vs <分支>`（旧｜新｜差）、`--trial` 和 `--contact`（一次出几组参数）；`anim preview frames`（从成片按帧号抽图）、`anim preview grid`（拼接触表）；`anim diff`（改前改后比，给复查命令）。
+- 看画面：`anim still … --tele`、`--vs <检出|分支>`（旧｜新｜差）、`--trial` 和 `--contact`（一次出几组参数）；`anim preview frames`（从成片按帧号抽图）、`anim preview grid`（拼接触表）；`anim diff`（改前改后比，给复查命令）。
 - 查问题：`anim verify collide`、`verify pose`、`verify flicker`、`verify loudness`；`anim probe`（跑探针脚本查数）。
 - 看改动面：`anim impact --vs <基线>`、`anim stale`；预期不改画面的用 `anim reuse` 验。
 
