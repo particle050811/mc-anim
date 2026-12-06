@@ -28,6 +28,9 @@ describe('挂 Release 发字节', () => {
     expect(() => readReleaseManifest('"repo" = "a"\n"label" = "v1"\n"segment" = ["6"]')).toThrow();
     expect(() => readReleaseManifest('"repo" = "a/b"\n"label" = "版本一"\n"segment" = ["6"]')).toThrow();
     expect(() => readReleaseManifest('"repo" = "a/b"\n"label" = "v1"\n"segment" = []')).toThrow();
+    expect(readReleaseManifest('"repo" = "a/b"\n"label" = "v1"\n"segment" = ["6"]\n"filmTag" = "film-huiyi"').filmTag).toBe('film-huiyi');
+    expect(() => readReleaseManifest('"repo" = "a/b"\n"label" = "v1"\n"segment" = ["6"]\n"filmTag" = "film-回忆"')).toThrow(/filmTag/);
+    expect(() => readReleaseManifest('"repo" = "a/b"\n"label" = "v1"\n"segment" = ["6"]\n"filmTag" = "Film"')).toThrow(/filmTag/);
   });
 
   it('附件名只用 ASCII，字节附件名跟着内容变', () => {

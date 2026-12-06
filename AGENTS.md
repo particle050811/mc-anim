@@ -5,3 +5,5 @@
 最容易出错的两条：
 - worktree 一律在主检出跑 `./anim wt new <名>`（Windows 用 `anim.cmd`），开在 `../mc-anim-wt/<名>` 并备好依赖；不开在 `~/.codex/worktrees`，不手动 `git worktree add`。
 - 不自己合进 main，不 push：在自己的分支上提交，合并交给用户或主 Agent。
+
+用户说「发布」时照 `.claude/skills/film-release/SKILL.md` 的顺序做（命令是 `anim release`，推送、挂 Release 每次先问用户）。
