@@ -201,7 +201,13 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
         stats.encodeSec += sec;
         // 压一截存一截：中途被杀，下次从没压完的那截接着压
         const c = keyed[k];
-        if (c) storeCutPiece(cacheDir, c.key, piecePaths[k]!, { format: cutPieceFormat, key: c.key, work: workName(), segment: p.segment, slice: sliceRef(p), input: c.input, encodeSec: Number(sec.toFixed(2)), createdAt: utcTime() });
+        if (c) {
+          try {
+            storeCutPiece(cacheDir, c.key, piecePaths[k]!, { format: cutPieceFormat, key: c.key, work: workName(), segment: p.segment, slice: sliceRef(p), input: c.input, encodeSec: Number(sec.toFixed(2)), createdAt: utcTime() });
+          } catch (e) {
+            opts.runRecord.log('警告', `第 ${k + 1} 截没存进截缓存（${(e as Error).message}），这次出片照常`);
+          }
+        }
         done += p.frameCount;
         backend.gateHeartbeat(done);
       }
