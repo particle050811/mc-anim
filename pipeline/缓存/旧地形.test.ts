@@ -131,9 +131,9 @@ describe('旧地形', () => {
     // 算完计划后 modifiedDir 被更新，删前二次检查应跳过
     writeFile('terrain/主世界/abcdef012345/新文件.bin', 'new', now);
     const plan: ReclaimPlan = {
-      media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain, deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [],
+      media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], cutPieces: [], webpack: [], release: [], oldTerrain, deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [],
     };
-    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
+    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7, cutPieceDays: 7 }, now);
     expect(r).toMatchObject({ deletedCount: 1, deletedSize: 100, failed: [] });
     expect(r.skipped).toHaveLength(1);
     expect(fs.existsSync(oldDir)).toBe(false);

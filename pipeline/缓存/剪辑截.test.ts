@@ -1,10 +1,12 @@
-// 剪辑表按截缓存（剪辑截.ts）：键的每一项都进键、存不覆盖、取时改记源切片。小片用几个字节的假文件，不跑 ffmpeg（真压在 出片/剪成片.test.ts）。
+// 剪辑表按截缓存（剪辑截.ts）：键的每一项都进键、存不覆盖、取时改记源切片、gc 怎么留。小片用几个字节的假文件，不跑 ffmpeg（真压在 出片/剪成片.test.ts）。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cutPieceFormat, cutPieceKey, storeCutPiece, takeCutPiece, type CutPieceKeyInput, type CutPieceMeta } from './剪辑截.ts';
+import { cutPieceFormat, cutPieceKey, planCutPieces, scanCutPieces, storeCutPiece, takeCutPiece, type CutPieceKeyInput, type CutPieceMeta } from './剪辑截.ts';
+import { runReclaim, type ReclaimPlan } from './计划.ts';
 
+const dayMs = 24 * 3600 * 1000;
 const now = Date.parse('2026-12-06T12:00:00Z');
 let root = '';
 beforeEach(() => {
@@ -86,5 +88,53 @@ describe('存、取', () => {
     storeCutPiece(workDir(), key, writeFile('工作/截.mp4', 'x'), meta(key, 'cache/母版/作品甲/6-甲/旧.mp4'));
     takeCutPiece(workDir(), key, path.join(root, '工作', '截2.mp4'), 'cache/母版/作品甲/6-甲/新.mp4', now);
     expect((JSON.parse(fs.readFileSync(path.join(workDir(), `${key}.json`), 'utf8')) as CutPieceMeta).slice).toBe('cache/母版/作品甲/6-甲/新.mp4');
+  });
+});
+
+describe('回收', () => {
+  const k = (c: string) => c.repeat(32);
+  /** 一个小片：几天前最后用的，源切片在不在 */
+  const makePiece = (key: string, daysAgo: number, slice: string | null, work = '作品甲') => {
+    writeFile(`cache/剪辑截/${work}/${key}.json`, JSON.stringify(meta(key, slice)), now - 10 * dayMs);
+    return writeFile(`cache/剪辑截/${work}/${key}.mp4`, '小片', now - daysAgo * dayMs);
+  };
+  const plan = (works: string[] = []) => planCutPieces(scanCutPieces(path.join(root, 'cache', '剪辑截'), root, works).entries, { now, days: 7 });
+  const deleted = (works: string[] = []) => plan(works).filter((e) => !e.reason.length).map((e) => path.relative(path.join(root, 'cache', '剪辑截'), e.path)).sort();
+
+  it('7 天内用过、源切片还在的留；超过 7 天的删；源切片没了的不等天数就删；黑场只看天数', () => {
+    writeFile('cache/母版/作品甲/6-甲/aaaa.mp4', '切片');
+    makePiece(k('1'), 1, 'cache/母版/作品甲/6-甲/aaaa.mp4');
+    makePiece(k('2'), 8, 'cache/母版/作品甲/6-甲/aaaa.mp4');
+    makePiece(k('3'), 1, 'cache/母版/作品甲/6-甲/没了.mp4');
+    makePiece(k('4'), 3, null);
+    makePiece(k('5'), 9, null);
+    expect(deleted()).toEqual([`作品甲/${k('2')}.mp4`, `作品甲/${k('3')}.mp4`, `作品甲/${k('5')}.mp4`]);
+    expect(plan().find((e) => e.path.includes(k('3')))!.sliceGone).toBe(true);
+  });
+
+  it('没有 mp4 的 .json、写到一半的临时文件 1 天后删；不认识的只报告；--work 只看那几部', () => {
+    writeFile(`cache/剪辑截/作品甲/${k('6')}.json`, '{}', now - 2 * dayMs);
+    writeFile(`cache/剪辑截/作品甲/${k('7')}.json`, '{}', now - 3600 * 1000);
+    writeFile(`cache/剪辑截/作品甲/${k('8')}.写入中-123.mp4`, '半截', now - 2 * dayMs);
+    writeFile('cache/剪辑截/作品甲/说明.txt', '人放的');
+    makePiece(k('9'), 30, null, '作品乙');
+    expect(deleted()).toEqual([`作品乙/${k('9')}.mp4`, `作品甲/${k('6')}.json`, `作品甲/${k('8')}.写入中-123.mp4`]);
+    expect(deleted(['作品甲'])).toEqual([`作品甲/${k('6')}.json`, `作品甲/${k('8')}.写入中-123.mp4`]);
+    expect(scanCutPieces(path.join(root, 'cache', '剪辑截'), root).unknownFiles.map((f) => f.name)).toEqual(['作品甲/说明.txt']);
+  });
+
+  it('执行：mp4 和旁边的 .json 一起删；计划算完以后又被命中过（修改时间新了）的跳过', async () => {
+    const old = makePiece(k('a'), 8, null);
+    const rehit = makePiece(k('b'), 8, null);
+    const cutPieces = plan();
+    expect(cutPieces.filter((e) => !e.reason.length)).toHaveLength(2);
+    fs.utimesSync(rehit, new Date(now), new Date(now));
+    const reclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], cutPieces, webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
+    const r = await runReclaim(reclaimPlan, { recentDays: 2, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7, cutPieceDays: 7 }, now);
+    expect(r.deletedCount).toBe(1);
+    expect(fs.existsSync(old)).toBe(false);
+    expect(fs.existsSync(old.replace(/\.mp4$/, '.json'))).toBe(false);
+    expect(fs.existsSync(rehit)).toBe(true);
+    expect(fs.existsSync(rehit.replace(/\.mp4$/, '.json'))).toBe(true);
   });
 });
