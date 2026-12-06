@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from './配置.ts';
-import { codeRoot, mainCheckout } from './路径.ts';
+import { codeRoot, mainCheckout, resolveMainCheckout } from './路径.ts';
 import { enoughMemory, parseVmStat, parseSwap } from './资源.ts';
 
 describe('配置', () => {
@@ -37,6 +38,28 @@ describe('路径', () => {
   it('代码根有 package.json，主检出有 .git', () => {
     expect(fs.existsSync(path.join(codeRoot(), 'package.json'))).toBe(true);
     expect(fs.existsSync(path.join(mainCheckout(), '.git'))).toBe(true);
+  });
+
+  it('worktree 在主检出的登记没了：报错，不回退成代码根；不在 git 里的照旧用代码根', () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'anim-主检出-')));
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, '-c', 'user.name=测试', '-c', 'user.email=t@example.invalid', ...args], { stdio: 'ignore' });
+    try {
+      const main = path.join(dir, 'mc-anim');
+      const worktree = path.join(dir, 'mc-anim-wt', '甲');
+      fs.mkdirSync(main);
+      git(main, 'init', '-q', '-b', 'main');
+      git(main, 'commit', '-q', '--allow-empty', '-m', '起');
+      git(main, 'worktree', 'add', '-q', worktree, '-b', '甲');
+      expect(resolveMainCheckout(worktree)).toBe(main);
+      // 登记被删（手删、prune 掉）以后 git 在 worktree 里问不出来
+      fs.rmSync(path.join(main, '.git', 'worktrees'), { recursive: true });
+      expect(() => resolveMainCheckout(worktree)).toThrow(/是 git worktree，却问不出主检出在哪.*不回退成代码根/);
+      const unpacked = path.join(dir, '解压包');
+      fs.mkdirSync(unpacked);
+      expect(resolveMainCheckout(unpacked)).toBe(unpacked);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

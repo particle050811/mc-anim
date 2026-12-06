@@ -29,22 +29,44 @@ export const codeRoot = (): string => {
   }
 };
 
-/** git 公共目录的上一级；不在 git 里（公开版解压包）就是代码根 */
-export const mainCheckout = (): string => {
-  if (mainCheckoutCache) return mainCheckoutCache;
-  const root = codeRoot();
+/** git 对代码根的回答：所在仓库的根和 git 公共目录；问不出来时是原因 */
+export type GitCheckoutAnswer = { top: string; common: string } | { failure: string };
+
+const askGit = (root: string): GitCheckoutAnswer => {
   try {
     const [top, common] = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], {
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     }).split('\n');
-    // 代码根要正好是那个仓库的根：解压在别的仓库里面时，不能把那个仓库当成主检出
-    if (common && top && fs.realpathSync(top) === fs.realpathSync(root)) return (mainCheckoutCache = path.dirname(fs.realpathSync(common)));
-  } catch {
-    // 没装 git、不在仓库里
+    return top && common ? { top, common } : { failure: 'git rev-parse 没答出仓库根和公共目录' };
+  } catch (e) {
+    // 没装 git、不在仓库里，或 worktree 在主检出的登记没了
+    const stderr = String((e as { stderr?: unknown }).stderr ?? '').trim();
+    return { failure: stderr.split('\n')[0] || (e as Error).message.split('\n')[0]! };
   }
-  return (mainCheckoutCache = root);
 };
+
+/**
+ * git 公共目录的上一级；不在 git 里（公开版解压包、被别的仓库当依赖装进 node_modules）就是代码根。
+ * 代码根是 worktree（.git 是文件）却问不出主检出就报错、不回退：回退成代码根的话，数据根的默认值（主检出同级的 mc-anim-data）
+ * 会算成 mc-anim-wt/mc-anim-data，锁目录、调度日志都和主检出分了家，两边能同时渲（12-06 基建梳理 1.3 节）。
+ */
+export const resolveMainCheckout = (root: string, ask: (root: string) => GitCheckoutAnswer = askGit): string => {
+  const answer = ask(root);
+  // 代码根要正好是那个仓库的根：解压在别的仓库里面时，不能把那个仓库当成主检出
+  if ('common' in answer && fs.realpathSync(answer.top) === fs.realpathSync(root)) return path.dirname(fs.realpathSync(answer.common));
+  const dotGit = path.join(root, '.git');
+  if (fs.existsSync(dotGit) && fs.statSync(dotGit).isFile()) {
+    const why = 'failure' in answer ? answer.failure : `git 说这份检出的根是 ${answer.top}`;
+    throw new Error(
+      `${root} 是 git worktree，却问不出主检出在哪（${why}）。不回退成代码根：那样数据根会算成 ${path.join(path.dirname(root), 'mc-anim-data')}。` +
+        `先看 ${dotGit} 里写的 gitdir 还在不在、主检出里 git worktree list 有没有它`,
+    );
+  }
+  return root;
+};
+
+export const mainCheckout = (): string => (mainCheckoutCache ??= resolveMainCheckout(codeRoot()));
 
 const canonicalCheckout = (p: string) => {
   const r = path.resolve(fs.realpathSync(p)).normalize('NFC');
