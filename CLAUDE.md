@@ -38,6 +38,7 @@ anim impact [--vs <检出|分支|提交>] [--at …] [<段选择器…>] [--json
 anim assets add <id> <文件> | measure [--check] | vendor | seed | pack [--upload] | pull   （0005、0006）
 anim extract <配方|组…> | --all [--print-only|--check] [--register] | --licenses | --backfill-mesh | --download | --particle-frames […]
 anim preview new <主题> | preview clean [--apply] | preview frames <视频> <帧…> --to-preview <主题> [--full]   anim cache gc [--apply]
+anim backup [--only <块>]… [--apply]   数据根里丢了拿不回来的几块 rsync 到外置盘，只增不删；默认预演（要传多少、盘、exFAT 存不了的名字、符号链接、取材服务端开没开），--apply 才写盘（用户 12-06 定插上盘手动跑）
 anim new work <作品> | new seg <段键> [--scene <场键>]   anim cues [--check]   段框架（docs/新段.md）
 anim wt new <名> [--from <分支>] | wt list | wt done <名> --message <说明> | --merged-into <分支> [--apply]   开 worktree 并备好依赖；盘点；照收尾流程合并、清点、删（默认预演）
 anim voice list|check|gen|review|use|lip|backends   配音链（台词.toml 一句一处）
