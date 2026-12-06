@@ -9,8 +9,8 @@ import { codeRoot, mainCheckout } from '../环境/路径.ts';
 import { getSpecifiedWork } from '../环境/作品.ts';
 import { runForeground } from '../环境/子进程.ts';
 import { commandLineText } from '../环境/命令文本.ts';
-import { collectInventory, formatInventory, memoryDirPrefix } from './worktree盘点.ts';
-import { finishWorktree } from './worktree收尾.ts';
+import { collectInventory, formatInventory, memoryDirPrefix } from '../环境/worktree盘点.ts';
+import { finishWorktree } from '../环境/worktree收尾.ts';
 
 const usage = 'wt new <名> [--from <分支>] | wt list | wt done <名> [--message <说明>] [--merged-into <分支>] [--apply]';
 

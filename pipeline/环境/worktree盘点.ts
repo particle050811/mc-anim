@@ -2,11 +2,10 @@
 // 比 main 领先落后、git cherry main 有没有 +、未提交几处、占多大（webpack 缓存单列）、最后提交和最后改动（UTC）、并进了谁；另列 stash 和 mc-anim-wt/ 下的异常目录。
 // 只读。git 一律带 --no-optional-locks：别的会话正在这些 worktree 里提交，status 不去抢 index.lock。
 // 「并进」按首父链分：X 含 B 的提交、B 又不在 X 的首父链上才算 B 并进了 X；B 在 X 的首父链上是 X 开在 B 上接着做，不算并进。
-// 只靠 环境/ 和 cli/参数.ts，挪进 环境/ 不用改依赖（wt new 在那，这次 环境/ 有别的子 Agent 在改，先放在 cli/）。
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { runCapture, tryRun } from '../环境/子进程.ts';
+import { runCapture, tryRun } from './子进程.ts';
 
 export const mainBranch = 'main';
 /** 主检出里这下面的改动不挡 wt done 的合并：项目记忆放在这，按规矩只改文件、由用户统一整理提交，所以常有没提交的改动 */

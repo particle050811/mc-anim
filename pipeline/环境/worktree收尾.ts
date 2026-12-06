@@ -7,7 +7,7 @@
 // 删分支用 -D：能不能删看第 3 步的 cherry（CLAUDE.md 的规矩），git branch -d 只认并进主检出当前分支的，主检出不在 main 上时会在删完 worktree 后才失败。
 import fs from 'node:fs';
 import path from 'node:path';
-import { tryRun } from '../环境/子进程.ts';
+import { tryRun } from './子进程.ts';
 import {
   aheadBehind,
   branchExists,

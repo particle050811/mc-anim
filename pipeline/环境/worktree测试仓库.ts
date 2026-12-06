@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runCapture } from '../环境/子进程.ts';
+import { runCapture } from './子进程.ts';
 
 export type TestRepo = { root: string; mainDir: string; wtRoot: string; dataRoot: string };
 
