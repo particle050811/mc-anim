@@ -508,10 +508,10 @@ const FAN_SEED = 93;
 const outRelease = storyAt(key, hitA + PARRY_HOLD);
 const bowFans = (a: number): readonly BowFanSpec[] => {
   const out: BowFanSpec[] = [];
-  // 「风矢擦身」一镜箭贴着镜头过，尾迹远看那层（宽 0.8 格的淡金光）整片盖在墙上，把深板岩染成砂岩黄（看片 12-05）；
-  //   这一镜压到 0.2（弹回那一箭的近景同值），墙回灰、尾迹的金色还在
+  // 「风矢擦身」一镜箭贴着镜头过，尾迹远看那层（宽 0.8 格的淡金光）会把墙照成金色：照 0.6 不压。12-05 压到 0.2 过，
+  //   用户 12-06 定调回来，同爆炸的灯「就应该那么亮啊，不然的话怎么体现特效呢？」
   if (a >= FAN_IN - 0.01 && a < hitA + 0.15)
-    out.push({ tip, dir: inDir, spinStart: storyAt(key, FAN_IN), windStop: storyAt(key, REL) + 0.25, seed: FAN_SEED, visibility: 1, hitAt: contact, arrowSpeed: ARROW_IN, materialize: true, spinUpSec: 0.25, gather: FAN_GATHER, scanSurfaces: { below: 3, above: 2 }, farTrail: a >= LOOSE_CUT && a < PARRY_IN ? 0.2 : 0.6 });
+    out.push({ tip, dir: inDir, spinStart: storyAt(key, FAN_IN), windStop: storyAt(key, REL) + 0.25, seed: FAN_SEED, visibility: 1, hitAt: contact, arrowSpeed: ARROW_IN, materialize: true, spinUpSec: 0.25, gather: FAN_GATHER, scanSurfaces: { below: 3, above: 2 }, farTrail: 0.6 });
   if (a > hitA && a < impactA + 0.3)
     out.push({ tip: add3(contact, scale3(outDir, ARROW_TIP_AHEAD)), dir: outDir, spinStart: outRelease, windStop: outRelease + 0.25, seed: FAN_SEED + 1, visibility: 0, hitAt: add3(wardenHitP, scale3(outDir, ARROW_TIP_AHEAD)), arrowSpeed: ARROW_OUT, ...(a < impactA - 0.02 ? { nearFade: [0.8, 2.0] as const, farTrail: 0.2 } : { farTrail: 0.6 }) });
   return out;
