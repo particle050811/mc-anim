@@ -6,7 +6,7 @@ import { UsageError, parseArgs } from '../cli/参数.ts';
 import { readAssetRegistry } from '../资产/资产表.ts';
 import { bytesPath, readAssetLock } from '../资产/资产锁.ts';
 import { readReleaseLock, missingAttachmentCount } from '../分发/发布锁.ts';
-import { allConfig, config, dataPath } from './配置.ts';
+import { allConfig, config, dataPath, isMac } from './配置.ts';
 import { codeRoot, mainCheckout } from './路径.ts';
 import { currentWork, listWorks } from './作品.ts';
 import { readMemory, readingNote } from './资源.ts';
@@ -24,6 +24,14 @@ const isWritable = (dir: string) => {
     return false;
   }
 };
+
+/**
+ * 本机 ffmpeg、ffprobe 该是的版本。它们不归 pnpm 管（Mac 上是 Homebrew 装的，brew upgrade 会悄悄换掉），拼片、拉响度、剪辑表重压、分享版都用它们。
+ * 锁的是 12-06 基建梳理时本机在用的版本（7.1 节）；换版本先确认出片没差，再改这里
+ */
+export const lockedFfmpegVersion = '9.0.2';
+/** `ffmpeg -version` 第一行里的版本号（ffmpeg version 9.0.2 Copyright…） */
+export const ffmpegVersionOf = (firstLine: string) => /^\S+ version (\S+)/.exec(firstLine)?.[1];
 
 /** 目录下的文件（相对它、正斜杠）和大小 */
 const listFiles = (dir: string): { file: string; size: number }[] =>
@@ -59,6 +67,16 @@ const healthCheck = (): CheckResult[] => {
   for (const tool of ['ffmpeg', 'ffprobe'] as const) {
     const v = tryRun([config(tool), '-version']);
     addCheck(tool, v.exitCode === 0, v.exitCode === 0 ? v.stdout.split('\n')[0]! : `跑不起来：${config(tool)}（装上或设 ANIM_${tool.toUpperCase()}）`);
+    if (v.exitCode !== 0) continue;
+    const version = ffmpegVersionOf(v.stdout.split('\n')[0]!);
+    addCheck(
+      `${tool} 版本`,
+      version === lockedFfmpegVersion,
+      version === lockedFfmpegVersion
+        ? `${version}，和锁定的一样`
+        : `是 ${version ?? '（认不出）'}，锁定的是 ${lockedFfmpegVersion}：换回这一版，或确认新版出片没差后改 pipeline/环境/命令.ts 的 lockedFfmpegVersion${isMac ? '（Homebrew 装的先 brew pin ffmpeg，免得 brew upgrade 换掉）' : ''}`,
+      false,
+    );
   }
   const encoderTable = tryRun([config('ffmpeg'), '-hide_banner', '-encoders']).stdout;
   const hasEncoder = (encoderName: string) => new RegExp(`\\s${encoderName}\\s`).test(encoderTable);
@@ -144,7 +162,7 @@ export const envCommands: Record<string, Command> = {
   },
   doctor: {
     usage: 'doctor',
-    note: '体检：Node、依赖版本、ffmpeg、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节',
+    note: '体检：Node、依赖版本、ffmpeg（和版本锁定值比）、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节',
     跑: async (args, runRecord) => {
       parseArgs(args, {});
       const r = healthCheck();

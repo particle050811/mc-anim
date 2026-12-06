@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from './配置.ts';
+import { ffmpegVersionOf } from './命令.ts';
 import { codeRoot, mainCheckout, resolveMainCheckout } from './路径.ts';
 import { enoughMemory, parseVmStat, parseSwap } from './资源.ts';
 
@@ -66,6 +67,14 @@ describe('路径', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('doctor', () => {
+  it('从 ffmpeg -version 第一行取版本号：Homebrew、gyan.dev 两种写法', () => {
+    expect(ffmpegVersionOf('ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers')).toBe('9.0.2');
+    expect(ffmpegVersionOf('ffprobe version 7.1-full_build-www.gyan.dev Copyright (c) 2007-2024 the FFmpeg developers')).toBe('7.1-full_build-www.gyan.dev');
+    expect(ffmpegVersionOf('不是 ffmpeg')).toBeUndefined();
   });
 });
 
