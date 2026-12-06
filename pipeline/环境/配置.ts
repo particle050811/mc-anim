@@ -67,9 +67,9 @@ const configItems = {
   主机: { 变量: 'ANIM_HOST', note: '本机名（写进锁和运行记录）', isPath: false, 默认: () => os.hostname() },
   记忆: {
     变量: 'ANIM_MEMORY',
-    note: 'agent-context 里本作品的记忆目录（规矩表出处 M/ 的根；anim check 查引用的记忆在不在，不在本机就跳过）',
+    note: '项目记忆目录：主检出的 .agents/memory/（用户 12-06 定记忆搬进项目文件夹）。规矩表出处 M/ 的根，anim check 查引用的记忆在不在',
     isPath: true,
-    默认: () => path.join(os.homedir(), 'Developer', 'company', 'agent-context', 'memory', 'projects', 'stress-rotation-comic'),
+    默认: () => path.join(mainCheckout(), '.agents', 'memory'),
   },
 } satisfies Record<string, ItemDef>;
 
@@ -112,6 +112,11 @@ export const readConfig = (env: NodeJS.ProcessEnv = process.env, localFile: stri
     if (env[definition.变量]) {
       v = env[definition.变量]!;
       source = '环境变量';
+      // 环境变量里的相对路径只能按当前目录算，换个 worktree 就指到别处：12-01 有子 Agent 在 worktree 里设 ANIM_DATA=../mc-anim-data，
+      // 调度日志写进了 mc-anim-wt/mc-anim-data。报错不猜；anim.local.toml 里的相对路径按 toml 所在目录算，照旧
+      if (definition.isPath && !path.isAbsolute(v)) {
+        throw new Error(`环境变量 ${definition.变量}=${v} 是相对路径，按当前目录会算成 ${path.resolve(v)}，换个目录、换个 worktree 就指到别处：写绝对路径，或写进主检出的 anim.local.toml（键 ${tomlKey(definition.变量)}，相对路径按 toml 所在目录算）`);
+      }
       if (definition.isPath) v = path.resolve(v);
     } else if (typeof localConfig[tomlKey(definition.变量)] === 'string' || typeof localConfig[tomlKey(definition.变量)] === 'number') {
       v = String(localConfig[tomlKey(definition.变量)]);

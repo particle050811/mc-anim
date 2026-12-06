@@ -38,7 +38,7 @@ const checkOneWork = async (
   root: string,
   work: string,
   dir: string,
-  opts: { rules: RuleKind[]; fast: boolean; deep: boolean; release: boolean; verbose: boolean; skipTypesReason?: string; prefixEvent: boolean; headerStyle: 'single' | 'section' },
+  opts: { rules: RuleKind[]; fast: boolean; deep: boolean; release: boolean; verbose: boolean; skipTypesReason?: string; skipTestsReason?: string; prefixEvent: boolean; headerStyle: 'single' | 'section' },
   runRecord: RunRecord,
   log: (line: string) => void,
 ): Promise<SingleWorkSummary> => {
@@ -51,10 +51,12 @@ const checkOneWork = async (
     只: opts.rules,
     快: opts.fast,
     skipTypesReason: opts.skipTypesReason,
+    skipTestsReason: opts.skipTestsReason,
     depthCheck: opts.deep,
     release: opts.release,
     work,
     externalWorkRoot,
+    stageLog: runRecord.stage,
   });
   for (const [ruleName, r] of reports) {
     const status = r.violations.length ? `✗ ${r.violations.length} 处违规` : '✓';
@@ -108,6 +110,9 @@ export const executeCheckCommand = async (args: string[], runRecord: RunRecord, 
   const totalStart = performance.now();
   const wantsTypes = !fast && (!rules.length || rules.includes('types'));
   let typesCheckedBy: string | undefined;
+  // tests 跑的是全仓的测试，和查哪部作品无关：只在第一部跑
+  const wantsTests = !fast && (!rules.length || rules.includes('tests'));
+  let testsRunBy: string | undefined;
   const runner = deps.runEachWork ?? runEachWork;
   const results = await runner(names, async (w) => {
     const dir = worksMap.get(w)!;
@@ -115,7 +120,9 @@ export const executeCheckCommand = async (args: string[], runRecord: RunRecord, 
     // 仓库内作品的 types 查同一份根 tsconfig、ruff、pyright、mod，只在首部仓库内作品跑一次，外部作品照常各自跑
     const skipTypesReason = wantsTypes && isInRepo && typesCheckedBy ? `全仓 types 已在 ${typesCheckedBy} 查过` : undefined;
     if (wantsTypes && isInRepo && !typesCheckedBy) typesCheckedBy = w;
-    return checkOneWork(root, w, dir, { rules, fast, deep, release, verbose, skipTypesReason, prefixEvent: true, headerStyle: 'section' }, runRecord, log);
+    const skipTestsReason = wantsTests && testsRunBy ? `全仓的测试已在 ${testsRunBy} 跑过` : undefined;
+    if (wantsTests && !testsRunBy) testsRunBy = w;
+    return checkOneWork(root, w, dir, { rules, fast, deep, release, verbose, skipTypesReason, skipTestsReason, prefixEvent: true, headerStyle: 'section' }, runRecord, log);
   });
 
   const totalSec = (performance.now() - totalStart) / 1000;
@@ -138,7 +145,7 @@ export const executeCheckCommand = async (args: string[], runRecord: RunRecord, 
 export const checkCommands: Record<string, Command> = {
   check: {
     usage: `check [${ruleNames.join('|')}…] [--all-works] [--fast] [--deep] [--release] [--verbose]`,
-    note: '查类型、结构、分层和循环引用、清单、加载、台词、资产、规矩、平台卫生、共用函数副本、按秒写、新增中文标识符；--all-works 依次查全部作品并汇总状态与耗时（任一违规返回 1），--fast 不跑类型检查，--deep 逐个核对资产字节、tsc 不用增量缓存从头查，--release 发布前、推送前用（发布锁和当前代码对不上算违规，平时只提示；还用 gh 查 Release 上附件齐不齐），--verbose 列出全部待迁移',
+    note: '查类型、结构、分层和循环引用、清单、加载、台词、资产、规矩、平台卫生、共用函数副本、按秒写、新增中文标识符，跑和改动相关的测试（vitest、pytest）；--all-works 依次查全部作品并汇总状态与耗时（任一违规返回 1、测试只跑一遍），--fast 不跑类型检查和测试，--deep 逐个核对资产字节、tsc 不用增量缓存从头查，--release 发布前、推送前用（发布锁和当前代码对不上算违规，平时只提示；还用 gh 查 Release 上附件齐不齐），--verbose 列出全部待迁移',
     跑: (args, runRecord) => executeCheckCommand(args, runRecord),
   },
 };

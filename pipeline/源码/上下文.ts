@@ -14,8 +14,9 @@ import { parse } from 'smol-toml';
 import { esbuildAliasPlugin, nonCodeLoaders } from '../资产/esbuild插件.ts';
 import { readAssetLock, type AssetLock } from '../资产/资产锁.ts';
 import { WorkSelectError } from '../环境/作品.ts';
+import type { StageRecord } from '../运行记录/阶段.ts';
 
-export const ruleNames = ['types', 'structure', 'layers', 'manifest', 'load', 'lines', 'assets', 'rules', 'platform', 'dupes', 'time', 'idents', 'debug', 'terrain'] as const;
+export const ruleNames = ['types', 'structure', 'layers', 'manifest', 'load', 'lines', 'assets', 'rules', 'platform', 'dupes', 'time', 'idents', 'debug', 'terrain', 'tests'] as const;
 export type RuleKind = (typeof ruleNames)[number];
 
 export type Issue = { file?: string; 行?: number; text: string };
@@ -115,6 +116,8 @@ export class CheckContext {
   readonly dataRoot: string | undefined;
   /** 规矩表出处 M/ 的根；不给就用配置 记忆（ANIM_MEMORY） */
   readonly memoryRoot: string | undefined;
+  /** 分阶段耗时收到这里（这条命令运行记录的 阶段 字段，tests 记 vitest、pytest 用了多久） */
+  readonly stageLog: StageRecord[] | undefined;
   #cachedFiles?: string[];
   #graphCache?: Promise<DepGraph>;
   #loadCache = new Map<string, Promise<LoadResult>>();
@@ -124,12 +127,13 @@ export class CheckContext {
   /** 外部作品的根（realpath）：作品/<名>/… 映射到这里；作品在 作品/ 下时是 undefined */
   readonly externalWorkRoot: string | undefined;
 
-  constructor(root: string, options: { depthCheck?: boolean; release?: boolean; dataRoot?: string; memoryRoot?: string; work?: string; externalWorkRoot?: string } = {}) {
+  constructor(root: string, options: { depthCheck?: boolean; release?: boolean; dataRoot?: string; memoryRoot?: string; work?: string; externalWorkRoot?: string; stageLog?: StageRecord[] } = {}) {
     this.root = fs.realpathSync(root);
     this.deep = options.depthCheck ?? false;
     this.release = options.release ?? false;
     this.dataRoot = options.dataRoot;
     this.memoryRoot = options.memoryRoot;
+    this.stageLog = options.stageLog;
     this.#workName = options.work;
     if (options.externalWorkRoot !== undefined) {
       if (options.work === undefined) throw new Error('查外部作品要给作品名');

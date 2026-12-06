@@ -9,7 +9,8 @@ import { timingLogPath, config } from '../环境/配置.ts';
 export type StageName =
   | '准备' | '算指纹' | '清旧' | '打包' | '备素材' | 'webpack' | '开浏览器' | '读组合' | '等求解缓存' | '等闸' | '出帧' | '编码' | '查帧数' | '段签' | '删旧'
   | '段签：算字节' | '段签：扫切片' | '段签：存声音' | '段签：写入'
-  | '取母版' | '取段签' | '取叠层' | '排字幕' | '做字幕层' | '拼声音' | '拉响度' | '压成片' | '写表' | '核对声音' | '分享版' | '写清单' | '渲段' | '声音' | '接画面';
+  | '取母版' | '取段签' | '取叠层' | '排字幕' | '做字幕层' | '拼声音' | '拉响度' | '压成片' | '写表' | '核对声音' | '分享版' | '写清单' | '渲段' | '声音' | '接画面'
+  | 'vitest' | 'pytest';
 export type StageRecord = { label: string; stage: StageName; startedAt: string; sec: number };
 
 const headerLine = '开始（UTC）\t标签\t阶段\t秒\t主机\tpid\n';

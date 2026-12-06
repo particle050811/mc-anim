@@ -103,4 +103,23 @@ describe('anim check --all-works', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('tests 跑的是全仓的测试：只在第一部作品跑，后面的跳过', async () => {
+    const root = makeRepo(base(), secondWork);
+    const lines: string[] = [];
+    try {
+      const code = await executeCheckCommand(['--all-works', 'tests'], new RunRecord('check', ['--all-works', 'tests']), {
+        root,
+        specifiedWork: () => undefined,
+        listWorks: () => listWorks(root, {}),
+        log: (line) => lines.push(line),
+      });
+      expect(code).toBe(0);
+      const output = lines.join('\n');
+      // 样例仓库不在 git 里：第一部报算不出改动，第二部不再跑
+      expect(output).toMatch(/=== 作品 应力转动[\s\S]*找不到和 main 的分叉点[\s\S]*=== 作品 示例[\s\S]*跳过：全仓的测试已在 应力转动 跑过/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

@@ -6,13 +6,13 @@ import { UsageError, parseArgs } from '../cli/参数.ts';
 import { readAssetRegistry } from '../资产/资产表.ts';
 import { bytesPath, readAssetLock } from '../资产/资产锁.ts';
 import { readReleaseLock, missingAttachmentCount } from '../分发/发布锁.ts';
-import { allConfig, config, dataPath } from './配置.ts';
+import { allConfig, config, dataPath, isMac } from './配置.ts';
 import { codeRoot, mainCheckout } from './路径.ts';
 import { currentWork, listWorks } from './作品.ts';
 import { readMemory, readingNote } from './资源.ts';
 import { expectedVersion, browserLocation } from '../渲/浏览器.ts';
 import { tryRun } from './子进程.ts';
-import { installDeps, openWorktree } from './开worktree.ts';
+import { installDeps, openWorktree, worktreeDir } from './开worktree.ts';
 
 type CheckResult = { items: string; 过: boolean; required: boolean; note: string };
 
@@ -24,6 +24,21 @@ const isWritable = (dir: string) => {
     return false;
   }
 };
+
+/**
+ * 本机 ffmpeg、ffprobe 该是的版本。它们不归 pnpm 管（Mac 上是 Homebrew 装的，brew upgrade 会悄悄换掉），拼片、拉响度、剪辑表重压、分享版都用它们。
+ * 锁的是 12-06 基建梳理时本机在用的版本（7.1 节）；换版本先确认出片没差，再改这里
+ */
+export const lockedFfmpegVersion = '9.0.2';
+/** `ffmpeg -version` 第一行里的版本号（ffmpeg version 9.0.2 Copyright…） */
+export const ffmpegVersionOf = (firstLine: string) => /^\S+ version (\S+)/.exec(firstLine)?.[1];
+
+/** 目录下的文件（相对它、正斜杠）和大小 */
+const listFiles = (dir: string): { file: string; size: number }[] =>
+  fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => {
+    const abs = path.join(e.parentPath, e.name);
+    return { file: path.relative(dir, abs).split(path.sep).join('/'), size: fs.statSync(abs).size };
+  }).sort((a, b) => a.file.localeCompare(b.file));
 
 const installedVersion = (pkg: string): string | null => {
   try {
@@ -52,6 +67,16 @@ const healthCheck = (): CheckResult[] => {
   for (const tool of ['ffmpeg', 'ffprobe'] as const) {
     const v = tryRun([config(tool), '-version']);
     addCheck(tool, v.exitCode === 0, v.exitCode === 0 ? v.stdout.split('\n')[0]! : `跑不起来：${config(tool)}（装上或设 ANIM_${tool.toUpperCase()}）`);
+    if (v.exitCode !== 0) continue;
+    const version = ffmpegVersionOf(v.stdout.split('\n')[0]!);
+    addCheck(
+      `${tool} 版本`,
+      version === lockedFfmpegVersion,
+      version === lockedFfmpegVersion
+        ? `${version}，和锁定的一样`
+        : `是 ${version ?? '（认不出）'}，锁定的是 ${lockedFfmpegVersion}：换回这一版，或确认新版出片没差后改 pipeline/环境/命令.ts 的 lockedFfmpegVersion${isMac ? '（Homebrew 装的先 brew pin ffmpeg，免得 brew upgrade 换掉）' : ''}`,
+      false,
+    );
   }
   const encoderTable = tryRun([config('ffmpeg'), '-hide_banner', '-encoders']).stdout;
   const hasEncoder = (encoderName: string) => new RegExp(`\\s${encoderName}\\s`).test(encoderTable);
@@ -71,6 +96,13 @@ const healthCheck = (): CheckResult[] => {
     const d = dataPath(subdir);
     if (fs.existsSync(d)) addCheck(`数据根/${subdir}`, isWritable(d), isWritable(d) ? d : `${d} 不可写`);
     else addCheck(`数据根/${subdir}`, false, `${d} 还不在（用到时自动建；要换位置设 ANIM_DATA）`, false);
+  }
+  // 数据根算错过的痕迹：worktree 里数据根落到 mc-anim-wt/mc-anim-data（12-01 那次是相对路径的 ANIM_DATA，见 配置.ts）。只列出来，看过再挪进数据根或删
+  const strayDataRoot = worktreeDir(mainCheckout(), 'mc-anim-data');
+  if (fs.existsSync(strayDataRoot)) {
+    const files = listFiles(strayDataRoot);
+    const shown = files.slice(0, 5).map((f) => `${f.file}（${f.size} 字节）`).join('、');
+    addCheck('错位的数据根', false, `${strayDataRoot} 不该在（数据根是 ${dataPath()}），是数据根算错时写进去的：${files.length ? `${files.length} 个文件：${shown}${files.length > 5 ? '…' : ''}` : '空目录'}。看过后有用的挪进数据根，再删掉它`, false);
   }
   const lockDir = config('锁目录');
   addCheck('锁目录', fs.existsSync(lockDir) && isWritable(lockDir), fs.existsSync(lockDir) ? lockDir : `${lockDir} 不在（第一次拿锁时会建）`, false);
@@ -130,7 +162,7 @@ export const envCommands: Record<string, Command> = {
   },
   doctor: {
     usage: 'doctor',
-    note: '体检：Node、依赖版本、ffmpeg、编码器、git 设置、数据根、资产字节',
+    note: '体检：Node、依赖版本、ffmpeg（和版本锁定值比）、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节',
     跑: async (args, runRecord) => {
       parseArgs(args, {});
       const r = healthCheck();
