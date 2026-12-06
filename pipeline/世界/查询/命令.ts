@@ -5,6 +5,7 @@ import path from 'node:path';
 import { UsageError, parseArgs, type ParsedArgs } from '../../cli/参数.ts';
 import type { Command } from '../../cli/命令.ts';
 import { draftRoot } from '../../环境/配置.ts';
+import { sweepDraftsOnce } from '../../环境/草稿.ts';
 import { utcMonthDayTime } from '../../运行记录/记录.ts';
 import { passGate } from '../../闸/闸.ts';
 import { columnSegmentCacheDir, defaultThreads, loadEdits } from '../烘焙/流程.ts';
@@ -31,6 +32,7 @@ const toInt = (s: string | undefined, fieldName: string) => {
 
 /** 草稿输出目录：<数据根>/run/草稿/<UTC 月日-时分>-工作-世界/（同一分钟的放一起，文件名带参数不重名） */
 export const worldDraftDir = () => {
+  sweepDraftsOnce();
   const d = path.join(draftRoot(), `${utcMonthDayTime(Date.now())}-工作-世界`);
   fs.mkdirSync(d, { recursive: true });
   return d;

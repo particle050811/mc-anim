@@ -64,8 +64,8 @@ describe('发布附件', () => {
     expect(reasonTypes(plan)).toEqual({ 'bytes-old.tar': [], 'bytes-x.tar.写入中-123': ['近期'], 'bytes-y.tar.列表': [] });
     // 算完计划以后又被 pack 重打了一份：删前再看修改时间，跳过
     fs.utimesSync(old, new Date(now), new Date(now));
-    const reclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: plan, oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
-    const r = await runReclaim(reclaimPlan, { recentDays: 2, draftDays: 4, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7 }, now);
+    const reclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: plan, oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
+    const r = await runReclaim(reclaimPlan, { recentDays: 2, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7 }, now);
     expect(r.deletedCount).toBe(1);
     expect(fs.existsSync(old)).toBe(true);
     expect(fs.existsSync(work('cache/发布/bytes-y.tar.列表'))).toBe(false);

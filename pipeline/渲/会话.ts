@@ -96,9 +96,11 @@ export type Composition = Compositions[number];
 /**
  * skipCompositions：不读 Composition 列表（compositions 是空的），调用方自己用 expectedComposition 算。
  * preload：读列表那一页顺带求值这几段的画面模块（注册工厂.tsx 按段懒加载，不点名的一段也不求值），缺的求解在闸外算好。
- * logLevel、browserExecutable、shaderCache 只给 bench：开浏览器、读列表的日志级别（默认 error），换浏览器（--browser），不接着色器缓存（bench 一直没接，测出来的数和以前比得上）
+ * logLevel、browserExecutable、shaderCache 只给 bench：开浏览器、读列表的日志级别（默认 error），换浏览器（--browser），不接着色器缓存（bench 一直没接，测出来的数和以前比得上）。
+ * scale 只给 still：Agent 自己看的出 1080P（设置.ts 的 agentStillScale），浏览器按它开；不给照渲染参数（成片档的倍数）。
+ * terrainUsage 给 false 不收地形用量：不按成片倍数出的页面挑的区段和成片不一样（细分门槛按输出像素算），记进去 anim world plan --check 会报计划里没有的区段
  */
-export type SessionOpts = BundleOpts & { skipCompositions?: boolean; preload?: readonly string[]; logLevel?: LogLevel; browserExecutable?: string; shaderCache?: boolean };
+export type SessionOpts = BundleOpts & { skipCompositions?: boolean; preload?: readonly string[]; logLevel?: LogLevel; browserExecutable?: string; shaderCache?: boolean; scale?: number; terrainUsage?: boolean };
 
 /** 打包、开浏览器、读 Composition 列表；fn 结束后关浏览器。渲染和编码降低优先级（nice 10），浏览器子进程跟着继承；会话期间不让电脑闲置睡眠 */
 export const openSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promise<T>, runRecord?: RunRecord, sessionOpts: SessionOpts = {}): Promise<T> => {
@@ -110,13 +112,13 @@ export const openSession = async <T>(level: RenderLevel, fn: (h: RenderSession) 
   }
 };
 
-const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promise<T>, runRecord?: RunRecord, { skipCompositions, preload, logLevel = 'error', browserExecutable, shaderCache = true, ...bundleOpts }: SessionOpts = {}): Promise<T> => {
+const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promise<T>, runRecord?: RunRecord, { skipCompositions, preload, logLevel = 'error', browserExecutable, shaderCache = true, scale, terrainUsage = true, ...bundleOpts }: SessionOpts = {}): Promise<T> => {
   try {
     os.setPriority(10);
   } catch {
     // 没权限改优先级就照常跑
   }
-  const params = renderParams(level);
+  const params = scale === undefined ? renderParams(level) : { ...renderParams(level), scale };
   const label = `会话:${workName()}:${level}`;
   const records = runRecord?.stage;
   const startIndex = records?.length ?? 0;
@@ -143,7 +145,7 @@ const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promis
     // 读 Composition 列表的页面先把点名预载的段里、模块初始化时没命中缓存的求解算一遍，关页面时收走写盘，后面各段的页面直接读；
     // 不读列表、没点名的段由出帧的页面自己算、关页面时收走
     const solveCache = collectSolveCache(browser);
-    collectTerrainUsage(browser);
+    if (terrainUsage) collectTerrainUsage(browser);
     const b = browser;
     const readCompositions = () =>
       watchdog.pack(() =>

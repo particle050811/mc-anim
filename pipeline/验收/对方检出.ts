@@ -8,6 +8,7 @@ import { isWindows } from '../环境/配置.ts';
 import { codeRoot, currentCheckout } from '../环境/路径.ts';
 import { runTee } from '../环境/子进程.ts';
 import { ancestorLockEnv } from '../闸/闸.ts';
+import { fullStillEnv } from '../渲/设置.ts';
 
 export type Checkout = { dir: string; label: string };
 
@@ -56,7 +57,8 @@ export const runStillThere = async (c: Checkout, work: string, args: string[]): 
   const anim = path.join(c.dir, isWindows ? 'anim.cmd' : 'anim');
   const cmd = [anim, '--work', work, 'still', ...args];
   console.log(`== --vs：先在 ${c.dir} 出（${c.label} 的代码）：${cmd.slice(1).join(' ')}`);
-  const env = { ...process.env };
+  // 对方出原样（成片档倍数的 PNG）好逐像素比：新代码看 ANIM_STILL_FULL，旧代码不认 --full、本来就出原样
+  const env: NodeJS.ProcessEnv = { ...process.env, [fullStillEnv]: '1' };
   delete env[ancestorLockEnv];
   const r = await runTee(cmd, { cwd: c.dir, env });
   if (r.exitCode !== 0) throw new Error(`${c.label} 那边的 anim still 失败（退出码 ${r.exitCode}），见上面的输出`);

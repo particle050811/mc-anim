@@ -10,7 +10,7 @@ import { sampleKey, approvalText, readApproval, type ApprovalRecord } from '../�
 import { addCurrentFingerprints } from './当前指纹.ts';
 import { runReclaim, defaultDays, cacheKnownNames, runKnownNames, reportOnlyDirs, planFrameCheckImages, type ReclaimPlan } from './计划.ts';
 import {
-  KeepSet, addDelivery, addApprovals, deliveryRefs, scanMedia, scanWebpack, listDir, isTempName, planMedia, planLegacyMedia, planTemp, planDrafts, planWebpack, readApprovedFingerprint, Subtotal, mainReason, unrecognizedEntries, scanStaging, planStaging,
+  KeepSet, addDelivery, addApprovals, deliveryRefs, scanMedia, scanWebpack, listDir, isTempName, planMedia, planLegacyMedia, planTemp, planDrafts, planDraftDir, planRunRecords, planWebpack, readApprovedFingerprint, Subtotal, mainReason, unrecognizedEntries, scanStaging, planStaging,
 } from './回收.ts';
 
 const dayMs = 24 * 3600 * 1000;
@@ -39,7 +39,7 @@ const makeMaster = (segKey: string, fingerprint: string, level: string, daysAgo:
 };
 const masterDir = (segKey: string) => path.join(root, 'cache', '母版', '作品甲', segKey);
 const planKeep = (keep: KeepSet, recentDays = 2) => planMedia(scanMedia(path.join(root, 'cache', '母版', '作品甲'), '母版', '作品甲').media, keep, { now, recentDays });
-const deletedFingerprints = (r: ReturnType<typeof planKeep>) => r.filter((f) => !f.reason.length).map((f) => f.fingerprint).sort();
+const deletedFingerprints = (r: readonly { reason: readonly unknown[]; fingerprint: string }[]) => r.filter((f) => !f.reason.length).map((f) => f.fingerprint).sort();
 
 const ApprovalRecord = (segKey: string, fingerprint: string): ApprovalRecord => ({
   segment: segKey, fingerprint: fingerprint, platform: 'darwin-arm64', renderLevel: '视频', approvedAt: '2026-10-22T00:00:00Z', commit: 'abc', reason: '测试', prevFingerprint: 'b'.repeat(64),
@@ -102,8 +102,8 @@ describe('扫键目录：列完目录文件才没', () => {
       'ffffffffffffffff.mkv': ['在用'],
       '1111111111111111.x264.mkv': ['算不出'],
     });
-    const plan: ReclaimPlan = { media: [], legacyMedia: planned, tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
-    const res = await runReclaim(plan, { recentDays: 2, draftDays: defaultDays.draftDays, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
+    const plan: ReclaimPlan = { media: [], legacyMedia: planned, tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+    const res = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
     expect(res).toMatchObject({ deletedCount: 2, deletedSize: 300, failed: [] });
     expect(fs.existsSync(oldMkv)).toBe(false);
     expect(fs.existsSync(oldX264)).toBe(false);
@@ -239,6 +239,22 @@ describe('保留集：母版', () => {
     expect(latestFingerprint()).toBe('bbbbbbbbbbbbbbbb');
   });
 
+  it('已删段（清单里没有了）不按最近一份留；近期、别的检出用过、认可的照留；清单读不出（不给 liveKeys）照旧', () => {
+    makeMaster('6-甲', 'aaaaaaaaaaaaaaaa', '视频', 9);
+    makeMaster('6-甲', 'bbbbbbbbbbbbbbbb', '视频', 8); // 还在清单里：最近一份留
+    makeMaster('6-已删', 'cccccccccccccccc', '视频', 9);
+    makeMaster('6-已删', 'dddddddddddddddd', '视频', 8); // 清单里没有了：最近一份不算
+    makeMaster('6-刚删', 'eeeeeeeeeeeeeeee', '视频', 1); // 近期
+    makeMaster('6-别处在用', 'ffffffffffffffff', '视频', 9);
+    const otherCheckout = fs.mkdtempSync(path.join(root, '别的检出-'));
+    writeFile('cache/母版/作品甲/6-别处在用/ffffffffffffffff.检出-12345678', `${otherCheckout}\n`);
+    const media = scanMedia(path.join(root, 'cache', '母版', '作品甲'), '母版', '作品甲').media;
+    const r = planMedia(media, new KeepSet(), { now, recentDays: 2, liveKeys: new Set(['6-甲']) });
+    expect(deletedFingerprints(r)).toEqual(['aaaaaaaaaaaaaaaa', 'cccccccccccccccc', 'dddddddddddddddd']);
+    expect(r.filter((f) => f.segmentGone).map((f) => f.key).sort()).toEqual(['6-刚删', '6-别处在用', '6-已删', '6-已删']);
+    expect(deletedFingerprints(planMedia(media, new KeepSet(), { now, recentDays: 2 }))).toEqual(['aaaaaaaaaaaaaaaa', 'cccccccccccccccc']);
+  });
+
   it('当前指纹算不出的段整个目录留着', () => {
     makeMaster('6-甲', 'aaaaaaaaaaaaaaaa', '视频', 9);
     makeMaster('6-甲', 'bbbbbbbbbbbbbbbb', '视频', 8);
@@ -263,10 +279,10 @@ describe('保留集：母版', () => {
     const oldMaster = makeMaster('6-甲', 'aaaaaaaaaaaaaaaa', '视频', 9);
     const justModified = makeMaster('6-甲', 'bbbbbbbbbbbbbbbb', '视频', 8);
     makeMaster('6-甲', 'cccccccccccccccc', '视频', 7);
-    const plan: ReclaimPlan = { media: planKeep(new KeepSet()), legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+    const plan: ReclaimPlan = { media: planKeep(new KeepSet()), legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
     expect(deletedFingerprints(plan.media)).toEqual(['aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb']);
     fs.utimesSync(justModified, new Date(), new Date());
-    const r = await runReclaim(plan, { recentDays: 2, draftDays: defaultDays.draftDays, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 });
+    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 });
     expect(r).toMatchObject({ deletedCount: 1, deletedSize: 100, failed: [] });
     expect(r.skipped).toHaveLength(1);
     expect(fs.existsSync(oldMaster)).toBe(false);
@@ -301,16 +317,45 @@ describe('残留、草稿、webpack', () => {
     expect(r.map((x) => x.reason.length)).toEqual([0, 1]);
   });
 
-  it('草稿默认留 4 天（用户 11-30 定收紧到 3～5 天），按目录里最近改动的时间算，超过天数的删', () => {
-    expect(defaultDays.draftDays).toBe(4);
-    writeFile('run/草稿/1001-0000-工作-旧/01.png', 'x', now - 5 * dayMs);
-    writeFile('run/草稿/1028-0000-工作-新/01.png', 'x', now - 2 * dayMs);
-    writeFile('run/草稿/1001-0000-工作-旧但刚加/01.png', 'x', now - 20 * dayMs);
-    writeFile('run/草稿/1001-0000-工作-旧但刚加/02.png', 'x', now - 1 * dayMs);
+  it('草稿：按日期起名的 5 小时没动删（用户 12-06 定），不按日期起名的照 4 天；最新改动连子目录算；预览引用的留', async () => {
+    expect([defaultDays.draftHours, defaultDays.draftDays]).toEqual([5, 4]);
+    const hourMs = 3600 * 1000;
+    writeFile('run/草稿/1029-1500-工作-旧/01.png', 'xy', now - 6 * hourMs);
+    writeFile('run/草稿/1029-2100-工作-新/01.png', 'x', now - 2 * hourMs);
+    writeFile('run/草稿/1029-0000-工作-旧但刚加/a/b/c/02.png', 'x', now - 1 * hourMs);
+    writeFile('run/草稿/1029-0000-工作-被引用/01.png', 'x', now - 20 * hourMs);
+    writeFile('run/草稿/配音/作品甲/句/种子1.wav', 'x', now - 3 * dayMs);
+    writeFile('run/草稿/工作-暮色合包/包.bin', 'x', now - 5 * dayMs);
     // 目录自己的修改时间是刚建的，拨回去，只看里面的文件
-    for (const e of listDir(path.join(root, 'run', '草稿'))) fs.utimesSync(e.path, new Date(now - 30 * dayMs), new Date(now - 30 * dayMs));
-    const r = planDrafts(listDir(path.join(root, 'run', '草稿')), { now, days: defaultDays.draftDays });
-    expect(r.filter((x) => !x.reason.length).map((x) => x.name)).toEqual(['1001-0000-工作-旧']);
+    const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [path.join(d, e.name), ...walk(path.join(d, e.name))] : []));
+    for (const d of [...walk(path.join(root, 'run', '草稿'))].reverse()) fs.utimesSync(d, new Date(now - 30 * dayMs), new Date(now - 30 * dayMs));
+    const refs = new Map([['1029-0000-工作-被引用', ['1029-1200-给人看']]]);
+    const r = planDraftDir(path.join(root, 'run', '草稿'), { now, hours: defaultDays.draftHours, days: defaultDays.draftDays, references: () => refs });
+    expect(r.filter((x) => !x.reason.length).map((x) => [x.name, x.size])).toEqual([['1029-1500-工作-旧', 2], ['工作-暮色合包', 1]]);
+    expect(r.find((x) => x.name === '1029-0000-工作-被引用')).toMatchObject({ referencedBy: ['1029-1200-给人看'], reason: [{ type: '在用', note: '被预览夹 1029-1200-给人看 引用' }] });
+    expect(r.find((x) => x.name === '配音')!.reason).toEqual([{ type: '近期', note: '4 天内动过' }]);
+    // 执行照各项自己的时长再核：按日期起名的 5 小时、别的 4 天
+    const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: r, runRecords: [], columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+    const res = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7 }, now);
+    expect(res).toMatchObject({ deletedCount: 2, deletedSize: 3, failed: [] });
+    expect(fs.readdirSync(path.join(root, 'run', '草稿')).sort()).toEqual(['1029-0000-工作-旧但刚加', '1029-0000-工作-被引用', '1029-2100-工作-新', '配音']);
+  });
+
+  it('运行记录：按名字里的时间超过 30 天的删（Agent 12-06 定），film、render 的出片记录留着，名字认不出的不动', async () => {
+    expect(defaultDays.runRecord).toBe(30);
+    const dir = path.join(root, 'run', '运行记录');
+    writeFile('run/运行记录/20260901-120000-still-123.json', 'xx', now - 59 * dayMs);
+    writeFile('run/运行记录/20260901-120000-edit-package-9.json', 'x', now - 59 * dayMs);
+    writeFile('run/运行记录/20260901-120001-film-124.json', 'x', now - 59 * dayMs);
+    writeFile('run/运行记录/20260902-120001-render-125.json', 'x', now - 58 * dayMs);
+    writeFile('run/运行记录/20261020-120000-check-126.json', 'x', now - 10 * dayMs);
+    writeFile('run/运行记录/说明.txt', 'x', now - 90 * dayMs);
+    const r = planRunRecords(dir, { now, days: defaultDays.runRecord });
+    expect(r.filter((x) => !x.reason.length).map((x) => path.basename(x.path))).toEqual(['20260901-120000-edit-package-9.json', '20260901-120000-still-123.json']);
+    expect(r.map((x) => path.basename(x.path))).not.toContain('说明.txt');
+    const plan: ReclaimPlan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: r, columnSegs: [], frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] };
+    expect(await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7 }, now)).toMatchObject({ deletedCount: 2, deletedSize: 3 });
+    expect(fs.readdirSync(dir).sort()).toEqual(['20260901-120001-film-124.json', '20260902-120001-render-125.json', '20261020-120000-check-126.json', '说明.txt']);
   });
 
   it('不认识的条目只列出来（带大小），认识的不列', () => {
@@ -360,9 +405,9 @@ describe('列段', () => {
     expect(defaultDays.columnSeg).toBe(14);
     writeFile('cache/列段/ab/ab旧.列段', 'xx', now - 15 * dayMs);
     writeFile('cache/列段/ab/ab新.列段', 'x', now - 10 * dayMs);
-    const plan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: planDrafts(listDir(path.join(root, 'cache', '列段')).flatMap((d) => listDir(d.path)), { now, days: defaultDays.columnSeg }), frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
+    const plan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: planDrafts(listDir(path.join(root, 'cache', '列段')).flatMap((d) => listDir(d.path)), { now, days: defaultDays.columnSeg }), frameCheckImages: [], webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
     expect(plan.columnSegs.filter((f) => !f.reason.length).map((f) => f.name)).toEqual(['ab旧.列段']);
-    const r = await runReclaim(plan, { recentDays: 2, draftDays: defaultDays.draftDays, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
+    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
     expect(r.deletedCount).toBe(1);
     expect(fs.existsSync(path.join(root, 'cache/列段/ab/ab旧.列段'))).toBe(false);
     expect(fs.existsSync(path.join(root, 'cache/列段/ab/ab新.列段'))).toBe(true);
@@ -380,8 +425,8 @@ describe('逐帧校验的基准图', () => {
     expect(deleted([])).toEqual(['作品乙/改前/7-甲', '作品甲/改前/6-甲']);
     const frameCheckImages = planFrameCheckImages(dir, { work: ['作品甲'], now, frameCheckDays: 7 });
     expect(frameCheckImages.map((f) => [f.name, f.reason.map((x) => x.type).join(',')])).toEqual([['作品甲/改前/6-乙', '近期'], ['作品甲/改前/6-甲', '']]);
-    const plan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], columnSegs: [], frameCheckImages, webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
-    const r = await runReclaim(plan, { recentDays: 2, draftDays: defaultDays.draftDays, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
+    const plan = { media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages, webpack: [], release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [] } as ReclaimPlan;
+    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: defaultDays.columnSeg, frameCheckDays: 7 }, now);
     expect(r).toMatchObject({ deletedCount: 1, deletedSize: 2, failed: [] });
     expect(fs.readdirSync(path.join(dir, '作品甲', '改前')).sort()).toEqual(['6-乙', '6-甲.tsv']);
   });

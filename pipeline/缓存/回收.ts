@@ -3,7 +3,8 @@
 //   留：各渲染级别的当前指纹（画面、声音各一份）、还没有认可参考的认可那版（accept 后补参考从它抽）、还没自足的交付 manifest 引用的、
 //   每段每级别画面、声音各最近渲的一份、近 N 天渲的、近 2 小时用过的（.用过）、别的还在的检出用过的（.检出-*，它的当前指纹这边算不出来）、这段当前指纹算不出时整个目录。
 // CRF1 时代的 .mkv、.x264.mkv 单独归「旧母版」类可回收（不进现行母版与删旧，旁边 .指纹.json 留着）；cache/叠层/ 归只报大小；母版目录里其余不认识的只报告。
-// 草稿（run/草稿/<目录>）超过 N 天删；webpack 缓存（<检出>/node_modules/.cache/webpack/remotion-<环境>-<版本>/<哈希>/）换了 Remotion 版本的整个删，
+// 已删段（gc 这个检出的清单里没有了）的切片不按「最近一份」留，别的钉理由照旧。
+// 草稿（run/草稿/<目录>）：按日期起名的 5 小时没动删（环境/草稿.ts），不按日期起名的超过 N 天删，预览 .md 引用的留；运行记录超过 N 天删，出片的留；webpack 缓存（<检出>/node_modules/.cache/webpack/remotion-<环境>-<版本>/<哈希>/）换了 Remotion 版本的整个删，
 // 同版本的每个环境留最近用的一份，其余超过 N 天没用的删。地形烘焙的暂存目录（run/暂存/terrain/<包>）写入锁没人拿、1 天没动的删。
 // 列段、音频数这类认得但不自动删的只报大小（计划.ts 的 只报目录）；不认识的目录只报告。
 // 解钉（01-推荐方案.md 第四节 D 的顺序）：交付自足了（有 全片-未拉响度.flac，不再读母版）才不再钉它引用的母版；
@@ -11,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { currentCheckout } from '../环境/路径.ts';
+import { folderTime, treeStat } from '../环境/草稿.ts';
 import { holderPid, holderHost, processAlive } from '../闸/锁.ts';
 import { recentUseMs } from '../渲/母版.ts';
 
@@ -202,10 +204,14 @@ export const pinReasons = (f: MediaFile, keep: KeepSet, now: number): KeepReason
 /**
  * 给每个媒体文件定留不留：钉理由 有的留；另外每个（种、作品、键、级别，画面声音分开）记于最新的那个指纹留（理由「最近一份」；
  * 每个级别的都留），近 近期天数 天里改过的留（「近期」）。理由为空的就是要删的。
+ * liveKeys：这部作品清单里现有的段（gc 这个检出的清单）。给了，清单里没有了的段（删了、改了名没挪目录）不再按「最近一份」留，标 segmentGone；
+ * 别的检出还在用的靠 .检出-* 记号留（钉理由「在用」），刚渲的靠「近期」。不给（清单读不出）照旧都按「最近一份」留
  */
-export const planMedia = (mediaFiles: readonly MediaFile[], keep: KeepSet, o: { now: number; recentDays: number }): WithReasons<MediaFile>[] => {
+export const planMedia = (mediaFiles: readonly MediaFile[], keep: KeepSet, o: { now: number; recentDays: number; liveKeys?: ReadonlySet<string> }): (WithReasons<MediaFile> & { segmentGone: boolean })[] => {
+  const isGone = (f: MediaFile) => !!o.liveKeys && !o.liveKeys.has(f.key);
   const recentMedia = new Map<string, MediaFile>();
   for (const f of mediaFiles) {
+    if (isGone(f)) continue;
     const k = [f.kind, f.work, f.key, f.level ?? '?', f.storeKind === '声音' ? '声音' : '画面'].join('\0');
     const existing = recentMedia.get(k);
     if (!existing || f.recordedAt > existing.recordedAt) recentMedia.set(k, f);
@@ -215,7 +221,7 @@ export const planMedia = (mediaFiles: readonly MediaFile[], keep: KeepSet, o: { 
     const reasons = pinReasons(f, keep, o.now);
     if (recentFingerprints.has([f.kind, f.work, f.key, f.fingerprint].join('\0'))) reasons.push({ type: '最近一份', note: f.level ?? '级别不明' });
     if (o.now - f.modifiedAt < o.recentDays * dayMs) reasons.push({ type: '近期', note: `${o.recentDays} 天内` });
-    return { ...f, reason: reasons };
+    return { ...f, reason: reasons, segmentGone: isGone(f) };
   });
 };
 
@@ -378,9 +384,56 @@ export const listDir = (root: string, depth = 2, keepName: (entryName: string) =
     ? fs.readdirSync(root).filter(keepName).map((entryName) => ({ path: path.join(root, entryName), name: entryName, size: dirSize(path.join(root, entryName)), modifiedAt: latestModifiedAt(path.join(root, entryName), depth) }))
     : [];
 
-/** 草稿：最近改动超过 天数 天的删 */
+/** 按最近改动留：超过 天数 天的删（列段、逐帧校验的基准图） */
 export const planDrafts = (entries: readonly DirEntry[], o: { now: number; days: number }): WithReasons<DirEntry>[] =>
   entries.map((e) => ({ ...e, reason: o.now - e.modifiedAt < o.days * dayMs ? [{ type: '近期' as const, note: `${o.days} 天内` }] : [] }));
+
+/** keepMs：最新改动离现在不到这么久就不删（runReclaim 删前照它再核一遍）；referencedBy：引用它的预览夹 */
+export type DraftDirEntry = DirEntry & { keepMs: number; referencedBy?: string[] };
+
+/**
+ * run/草稿/ 下各项：按日期起名的（Agent 的中间稿）最新改动超过 hours 小时删，和建草稿夹时顺手清的同一条（环境/草稿.ts）；
+ * 不按日期起名的（配音候选、合包暂存这些）超过 days 天删。预览 .md 按路径引用的留（「在用」）。大小、最新改动连子目录走完整棵，只 stat
+ */
+export const planDraftDir = (root: string, o: { now: number; hours: number; days: number; references: () => Map<string, string[]> }): WithReasons<DraftDirEntry>[] => {
+  if (!fs.existsSync(root)) return [];
+  const refs = o.references();
+  return fs.readdirSync(root).sort().map((name) => {
+    const p = path.join(root, name);
+    const s = treeStat(p)!;
+    const dated = folderTime(name, o.now) !== null;
+    const keepMs = dated ? o.hours * 3600 * 1000 : o.days * dayMs;
+    const reasons: KeepReason[] = [];
+    if (o.now - s.latest < keepMs) reasons.push({ type: '近期', note: dated ? `${o.hours} 小时内动过` : `${o.days} 天内动过` });
+    const by = refs.get(name.normalize('NFC'));
+    if (by) reasons.push({ type: '在用', note: `被预览夹 ${by.join('、')} 引用` });
+    return { path: p, name, size: s.size, modifiedAt: s.latest, keepMs, ...(by ? { referencedBy: by } : {}), reason: reasons };
+  });
+};
+
+// ---------- 运行记录 ----------
+
+const runRecordName = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(.+)-\d+\.json$/;
+/** 出切片的命令（film，早先叫 render）的记录留着：认指纹找 11-17 以前渲的切片是哪个提交渲的要翻它们（验收/旧代码出帧.ts 的 findRunRecordCommit，那时 .指纹.json 还没记 renderCommit） */
+const renderCommands = new Set(['film', 'render']);
+
+/** run/运行记录/<UTC>-<命令>-<pid>.json：按名字里的时间算，超过 天数 天的删；出片的留；名字认不出的不列（不动） */
+export const planRunRecords = (dir: string, o: { now: number; days: number }): WithReasons<PlainFile & { keepMs: number }>[] => {
+  if (!fs.existsSync(dir)) return [];
+  const r: WithReasons<PlainFile & { keepMs: number }>[] = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const m = runRecordName.exec(name);
+    if (!m) continue;
+    const st = readOrNull(() => fs.lstatSync(path.join(dir, name)));
+    if (!st?.isFile()) continue;
+    const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number) as [number, number, number, number, number, number];
+    const reasons: KeepReason[] = [];
+    if (renderCommands.has(m[7]!)) reasons.push({ type: '在用', note: '出片记录，anim reuse 查旧切片是哪个提交渲的' });
+    if (o.now - Date.UTC(year, month - 1, day, hour, minute, second) < o.days * dayMs) reasons.push({ type: '近期', note: `${o.days} 天内` });
+    r.push({ path: path.join(dir, name), size: st.size, modifiedAt: st.mtimeMs, keepMs: o.days * dayMs, reason: reasons });
+  }
+  return r;
+};
 
 /** 只报不删：根下不在 认识 里的条目 */
 export const unrecognizedEntries = (root: string, knownNames: readonly string[]): DirEntry[] => listDir(root, 1, (entryName) => !knownNames.includes(entryName));

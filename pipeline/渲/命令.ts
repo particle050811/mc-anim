@@ -1,4 +1,5 @@
-// anim still <段> <帧…> --to-preview <主题> [--level …] [--per-frame]；anim bench（测速.ts）；anim timing [<段>] [--last <n>] [--verbose]（运行记录/渲染明细.ts）。
+// anim still <段> <帧…> --to-preview <主题> [--level …] [--per-frame] [--full]；anim bench（测速.ts）；anim timing [<段>] [--last <n>] [--verbose]（运行记录/渲染明细.ts）。
+// still 出给谁看（stillOutputFor）：主题以「工作-」开头、视频级、不比像素的是 Agent 自己看的，出 1080P JPEG（用户 12-06，设置.ts 的 agentStillScale）；别的出原样。
 // 出片（渲段、接成片）只有 anim film（合成/命令.ts）：anim render 用户 11-06 定删掉（「那个 render 不用了 可以直接删了吧」，决策/0014）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,9 +7,10 @@ import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { selectSegs } from '../清单/清单.ts';
-import { newPreviewDir } from '../预览/预览.ts';
+import { isDraft, newPreviewDir } from '../预览/预览.ts';
+import { casualReclaim } from '../缓存/顺手.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
-import { renderStillFrames } from './渲.ts';
+import { renderStillFrames, type StillOutput } from './渲.ts';
 import { bench } from './测速.ts';
 import { parseShading } from './光影试看.ts';
 import { parseTelescope } from './望远.ts';
@@ -16,7 +18,7 @@ import { finishTrialStills, trialStillFlags, trialStillNote, trialStillPlan, tri
 import { detailOverview, detailReport, readDetailList } from '../运行记录/渲染明细.ts';
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
 import { segFrameCount } from '../../engine/段/段定义.ts';
-import { filmProfile } from './设置.ts';
+import { agentJpegQuality, agentStillScale, filmProfile, fullStillEnv } from './设置.ts';
 import { workName } from '../环境/作品.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
 import { readThresholds } from '../验收/比较.ts';
@@ -59,6 +61,22 @@ export const stillFrameList = (params: string[], segKey: string, totalFrames: nu
   return [...frames];
 };
 
+/**
+ * 出原样（成片档倍数的 PNG）：给用户看的（主题不以「工作-」开头）、要逐像素比的（--per-frame、--vs、--baseline、--baseline-name）、
+ * 预览级（本来就 720p、不放大）、点名 --full 或 ANIM_STILL_FULL=1 的。
+ * 别的是 Agent 自己看的：JPEG；--tele 照 4K 原帧渲（望远照原帧的分级、坐标也按 4K，1080P 的原帧粗一级就看不到成片的细节了），只换 JPEG
+ */
+export const stillOutputFor = (o: { topic: string; level: RenderLevel; full: boolean; comparing: boolean; telescope: boolean }): StillOutput => {
+  if (!isDraft(o.topic) || o.level !== '视频' || o.full || o.comparing) return { image: { format: 'png' } };
+  const image = { format: 'jpeg' as const, quality: agentJpegQuality };
+  return o.telescope ? { image } : { image, scale: agentStillScale() };
+};
+
+const outputNote = (o: StillOutput, size: { width: number; height: number }) =>
+  o.image.format === 'png'
+    ? null
+    : `给 Agent 自己看：${o.scale === undefined ? '望远照 4K 原帧渲' : `出 ${size.width * o.scale}×${size.height * o.scale}`}、JPEG 质量 ${o.image.quality}；要原样（PNG、逐像素比、当证据）加 --full`;
+
 const parseLevel = (v: string | undefined): RenderLevel => {
   const level = (v ?? '视频') as RenderLevel;
   if (!renderLevels.includes(level)) throw new UsageError(`--level 只能是 ${renderLevels.join('、')}`);
@@ -67,10 +85,10 @@ const parseLevel = (v: string | undefined): RenderLevel => {
 
 export const renderCommands: Record<string, Command> = {
   still: {
-    usage: `still <段> <帧…（空格、逗号或起-止）> --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main>] ${trialStillUsage}`,
-    note: '渲几帧静帧（PNG）进预览。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 docs/望远.md。--vs <检出|分支|main>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
+    usage: `still <段> <帧…（空格、逗号或起-止）> --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--full] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main>] ${trialStillUsage}`,
+    note: '渲几帧静帧进预览。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 docs/望远.md。--vs <检出|分支|main>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: trialStillFlags.multiValue });
+      const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--full', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: trialStillFlags.multiValue });
       // 只接收静帧已有的级别设置，不能把未登记的任意 inputProps 偷渡进对照页。
       if (p.value['--props'] !== undefined) {
         let props;
@@ -81,6 +99,7 @@ export const renderCommands: Record<string, Command> = {
       }
       const [selector, ...frameArgs] = p.位置;
       if (!selector || !frameArgs.length || !p.value['--to-preview']) throw new UsageError('要 anim still <段> <帧…> --to-preview <主题>');
+      await casualReclaim();
       const cues = await runCuesBeforeRender();
       const segments = await selectSegs([selector]);
       if (segments.length !== 1) throw new UsageError(`still 一次只渲一段，「${selector}」对上了 ${segments.length} 段`);
@@ -98,6 +117,11 @@ export const renderCommands: Record<string, Command> = {
         throw new UsageError((e as Error).message);
       }
       const vs = p.value['--vs'];
+      const full = p.toggles.has('--full') || process.env[fullStillEnv] === '1';
+      const comparing = p.toggles.has('--per-frame') || !!vs || p.toggles.has('--baseline') || p.value['--baseline-name'] !== undefined;
+      const output = stillOutputFor({ topic: p.value['--to-preview'], level, full, comparing, telescope: !!telescope });
+      const note = outputNote(output, seg.segment);
+      if (note) console.error(note);
       if (vs) {
         // --trial 多组和 --vs 两边各出一遍没接到一起：要比试看参数用 --trial … --baseline
         if (trialStillPlan(p)) throw new UsageError('--vs 和 --trial 不能一起用：比试看参数用 --trial … --baseline，比两份代码用 --vs');
@@ -106,11 +130,12 @@ export const renderCommands: Record<string, Command> = {
         const self = selfLabel();
         const topic = p.value['--to-preview'];
         const base = topic.replace(/^工作-/, '');
+        // 对方出原样靠 ANIM_STILL_FULL（对方检出.ts），不转 --full：旧代码的检出不认
         const passOn = [selector, ...frameArgs, ...(['--level', '--shading', '--tele'] as const).flatMap((k) => (p.value[k] ? [k, p.value[k]!] : [])), ...(['--per-frame', '--finer', '--truth'] as const).filter((k) => p.toggles.has(k))];
         const otherDir = await runStillThere(other, workName(), [...passOn, '--to-preview', `工作-${base}-${other.label}`]);
         const selfDir = newPreviewDir(`工作-${base}-${other.label === self ? `${self}-这边` : self}`);
         console.log(`== --vs：再在这边出（${self} 的代码）`);
-        runRecord.artifacts.push(...(await renderStillFrames(seg, frames, level, selfDir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope })));
+        runRecord.artifacts.push(...(await renderStillFrames(seg, frames, level, selfDir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope, output })));
         const outDir = newPreviewDir(topic);
         const { code, results } = await runDiff(planDiff(otherDir, selfDir), { outDir, threshold: readThresholds(), aName: other.label, bName: self, vsTarget: vs, recheckTopic: `工作-${base}-复查` });
         runRecord.artifacts.push(outDir);
@@ -120,9 +145,9 @@ export const renderCommands: Record<string, Command> = {
       }
       const trial = trialStillPlan(p);
       const dir = newPreviewDir(p.value['--to-preview']);
-      const products = await renderStillFrames(segments[0]!, frames, level, dir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)) });
+      const products = await renderStillFrames(segments[0]!, frames, level, dir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)), output });
       runRecord.artifacts.push(...products);
-      if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames })));
+      if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames, image: output.image })));
       console.log(`静帧在 ${dir}`);
     },
   },

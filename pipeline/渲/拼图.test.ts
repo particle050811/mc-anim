@@ -88,6 +88,10 @@ describe('拼图', () => {
     expect(calls[1]!.params['clip']).toEqual({ x: 0, y: 0, width: 806, height: 500, scale: 1 });
     expect(viewports.at(-1)).toEqual({ width: 806, height: 500, deviceScaleFactor: 1 });
     expect(closed).toBe(true);
+    expect(calls[1]!.params['format']).toBe('png');
+    // .jpg 出 JPEG（Agent 自己看的接触表）
+    await writeGrid({ tiles: [{ file: img, name: '甲' }] }, path.join(dir, '拼.jpg'), backend);
+    expect(calls[3]!.params).toMatchObject({ format: 'jpeg', quality: 85 });
     expect(fs.readdirSync(path.join(dir, '出'))).toEqual(['拼.png']);
     await expect(writeGrid({ tiles: [{ file: path.join(dir, '没有.png'), name: '乙' }] }, out, backend)).rejects.toThrow(/不在/);
     fs.rmSync(dir, { recursive: true });

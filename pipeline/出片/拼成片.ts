@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { deliveryRoot } from '../环境/作品数据.ts';
 import { config, draftRoot } from '../环境/配置.ts';
+import { sweepDraftsOnce } from '../环境/草稿.ts';
 import { commitStatus, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { lowPriority, runCmd } from '../环境/子进程.ts';
@@ -39,7 +40,7 @@ const sampleRate = 48000;
 /** 试看片的草稿夹：Agent 自己看、也拿来给用户比的中间稿，不进 交付/（CLAUDE.md：工作- 开头写到 run/草稿/） */
 const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
 
-/** 普通出片直出到草稿夹（用户 11-30 定：直接指定落到交付或草稿，不写两份不复制；复用切片缓存，4 天随 cache gc 回收） */
+/** 普通出片直出到草稿夹（用户 11-30 定：直接指定落到交付或草稿，不写两份不复制；复用切片缓存）。和别的草稿一样 5 小时没动就删（环境/草稿.ts） */
 export const draftFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-${name.startsWith('工作-') ? name : `工作-${name}`}`);
 
 export type FilmOutputTarget = 'delivery' | 'draft';
@@ -53,6 +54,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   const allSegments = await loadAllSegments();
   const trial = opts.trial;
   const outputTarget: FilmOutputTarget = trial ? 'draft' : resolveFilmTarget(opts.name, opts.target);
+  if (outputTarget === 'draft') sweepDraftsOnce();
   const mainCut = allSegments.filter(segment => segment.章 !== '核对');
   if (!trial && segments.length === mainCut.length && segments.every((segment, index) => segment.key === mainCut[index]?.key)) await verifyWorkMotion();
   const timer = stageTiming(opts.runRecord.stage, `${trial ? 'film试看' : 'film'}:${workName()}/${opts.name}:${opts.level}`);
@@ -165,6 +167,6 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   opts.runRecord.artifacts.push(filmPath);
   console.log(`成片 ${filmPath}：${manifest.durationSec.toFixed(2)} 秒，${totalFrames} 帧，${finalSound.lufs.toFixed(1)} LUFS`);
   if (trial) console.log(`试看片（草稿，没进切片缓存、交付）在 ${dir}`);
-  else if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付，按草稿天数自动回收）在 ${dir}`);
+  else if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付；5 小时没动就删，要给人看挪进预览夹）在 ${dir}`);
   return { dir, film: filmPath, manifest };
 };
