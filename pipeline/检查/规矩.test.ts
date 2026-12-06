@@ -168,6 +168,65 @@ describe('规矩', () => {
     }
   });
 
+  describe('rules/通用.toml', () => {
+    const generalTable = (fields: { id?: string; placement?: string; exceptions?: string; provenance?: string } = {}) => ({
+      'rules/通用.toml': [
+        '[["rule"]]',
+        `id = "${fields.id ?? '自制风格'}"`,
+        '"defaultValue" = "往细腻做"',
+        '"level" = "原话"',
+        '"quotes" = ["往细腻做"]',
+        '"appliesTo" = "自制模型"',
+        `"provenance" = ${fields.provenance ?? '["11-10 会话"]'}`,
+        `"placement" = ${fields.placement ?? '[]'}`,
+        `"exceptions" = ${fields.exceptions ?? '[]'}`,
+      ].join('\n'),
+    });
+
+    it('没有作品表的作品也查通用表：字段、落点照查，例外写了 work 就和这部作品的代码双向核对', async () => {
+      const noWorkTable = { '作品/应力转动/规矩.toml': null };
+      const clean = await runRule(
+        'rules',
+        makeRepo(
+          base(),
+          noWorkTable,
+          generalTable({ exceptions: '[{ "work" = "应力转动", "segment" = "7-甲", "value" = 2, "cause" = "看过的版本", "provenance" = "用户 12-06" }, { "work" = "别的作品", "segment" = "1-乙", "value" = 1, "cause" = "x", "provenance" = "y" }]' }),
+          pictureSource("exception('自制风格', 2, { segment: '7-甲', cause: '看过的版本' })"),
+        ),
+      );
+      expect(clean.violations).toEqual([]);
+      expect(clean.report.skipped.join()).toMatch(/没有 作品\/应力转动\/规矩.toml，只查 rules\/通用.toml/);
+
+      const v = (
+        await runRule(
+          'rules',
+          makeRepo(
+            base(),
+            noWorkTable,
+            generalTable({ placement: '["engine/core/没有.ts"]', exceptions: '[{ "segment" = "7-甲", "value" = 2, "cause" = "x", "provenance" = "y" }, { "work" = "应力转动", "scene" = "7-场一", "value" = 1, "cause" = "x", "provenance" = "y" }]' }),
+            pictureSource("[exception('自制风格', 3, { segment: '7-甲', cause: 'x' }), exception('哪张表都没有', 1, { segment: '7-甲', cause: 'x' })]"),
+          ),
+        )
+      ).violations.join('\n');
+      expect(v).toMatch(/rules\/通用.toml 规矩「自制风格」 的例外（段 7-甲）要写 work（哪部作品）/);
+      expect(v).toMatch(/rules\/通用.toml 规矩「自制风格」 的落点 engine\/core\/没有.ts 不存在/);
+      expect(v).toMatch(/画面.tsx:2 规矩「自制风格」对 段 7-甲 的例外没在 rules\/通用.toml 登记（例外列表里加一条，写 work = "应力转动"/);
+      expect(v).toMatch(/例外用的规矩「哪张表都没有」不在 rules\/通用.toml 里（这部作品没有 作品\/应力转动\/规矩.toml）/);
+      expect(v).toMatch(/rules\/通用.toml 规矩「自制风格」登记了对 场 7-场一 的例外，代码里却没有/);
+    });
+
+    it('同一个 id 作品表和通用表都登记了就拦；出处的记忆照查', async () => {
+      const memoryDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'anim-记忆-')));
+      try {
+        const v = (await runRule('rules', makeRepo(base(), generalTable({ id: '打击停顿', provenance: '["M/没有.md"]' })), { memoryRoot: memoryDir })).violations.join('\n');
+        expect(v).toMatch(/作品\/应力转动\/规矩.toml 规矩「打击停顿」rules\/通用.toml 里已经有了，作品\/应力转动\/规矩.toml 里不要再登记一条/);
+        expect(v).toMatch(/rules\/通用.toml 规矩「打击停顿」的出处 M\/没有.md 在记忆目录里找不到/);
+      } finally {
+        fs.rmSync(memoryDir, { recursive: true, force: true });
+      }
+    });
+  });
+
   it('记忆引用的写法', () => {
     expect(parseMemoryRefs('M/manju-adaptation.md:18「可写」')).toEqual([{ path: 'manju-adaptation.md', 行: 18 }]);
     expect(parseMemoryRefs('M/a.md、M/../image-flow/b-c.md')).toEqual([{ path: 'a.md' }, { path: '../image-flow/b-c.md' }]);

@@ -1,8 +1,9 @@
-// 规矩：所查作品的 规矩.toml 的格式（只管这部作品；全片通用的在 rules/通用.toml）；代码里每个 exception('规矩id', 值, { segment|scene, cause }) 都在表里那条规矩的 exceptions 里登记过、值对得上，
+// 规矩：所查作品的 规矩.toml 和各作品都守的 rules/通用.toml 的格式；代码里每个 exception('规矩id', 值, { segment|scene, cause }) 都在表里那条规矩的 exceptions 里登记过、值对得上，
 // 表里登记的例外代码里也都找得到（段或场还没搬进来的算待迁移）；默认值的落点（<路径> [符号、符号…]）文件和符号都在。
+// 通用表的例外多写 work（哪部作品），查哪部作品就核它那几条；同一个 id 两张表都登记算违规（例外认不清是哪条）。
 // 落点以「旧:」或「待迁移:」开头的是还在旧项目里的，算待迁移，搬完改成新路径。
 // 出处里 M/<名>.md 指的记忆（根是主检出的 .agents/memory/，配置 记忆、ANIM_MEMORY 可改）要在；ANIM_MEMORY 指到本机没有的目录就跳过，不算违规。
-// 作品没有 规矩.toml 也没用 例外 就跳过；别的作品目录里的 例外 不归这里查。
+// 两张表都没有、代码里也没用 例外 就跳过；别的作品目录里的 例外 不归这里查。
 import fs from 'node:fs';
 import path from 'node:path';
 import { readContent } from '../../源码/内容.ts';
@@ -13,9 +14,11 @@ import type * as exceptionModuleType from '../../../engine/core/例外.ts';
 import type { RuleExceptionBasis } from '../../../engine/core/例外.ts';
 
 export const ruleTablePath = (c: CheckContext) => c.workPath('规矩.toml');
+/** 各作品都守的规矩（升格要用户逐条定，CLAUDE.md） */
+export const generalRuleTablePath = 'rules/通用.toml';
 const landingRoots = ['engine', '库', '作品', 'pipeline', 'sourcing', 'py', 'assets', 'rules', 'docs', 'verify'];
 
-type RuleExceptionEntry = { segment?: string; scene?: string; value?: unknown; cause?: string; provenance?: string };
+type RuleExceptionEntry = { work?: string; segment?: string; scene?: string; value?: unknown; cause?: string; provenance?: string };
 type RuleEntry = { id?: unknown; defaultValue?: unknown; level?: unknown; quotes?: unknown; appliesTo?: unknown; provenance?: unknown; placement?: unknown; exceptions?: unknown };
 
 export type CodeException = { rule: string; segment?: string; scene?: string; value: unknown; file: string; 行: number };
@@ -119,18 +122,17 @@ export const parseLanding = (s: string): { pendingMigration: true } | { path: st
 export const parseMemoryRefs = (s: string): { path: string; 行?: number }[] =>
   [...s.matchAll(/(?<![\p{L}\p{N}_/])M\/([\p{L}\p{N}._/-]+?\.md)(?::(\d+))?/gu)].map((m) => ({ path: m[1]!, ...(m[2] ? { 行: Number(m[2]) } : {}) }));
 
-/** 出处里 M/ 引用的记忆都在、带行号的没超出文件 */
-const checkMemoryRefs = (c: CheckContext, report: CheckReport, ruleRefs: { rule: string; provenance: string }[]) => {
-  const ruleTable = ruleTablePath(c);
-  const allRefs = ruleRefs.flatMap((x) => parseMemoryRefs(x.provenance).map((m) => ({ ...m, rule: x.rule })));
+/** 出处里 M/ 引用的记忆都在、带行号的没超出文件；错报在引用它的那张表上 */
+const checkMemoryRefs = (c: CheckContext, report: CheckReport, ruleRefs: { rule: string; provenance: string; table: string }[]) => {
+  const allRefs = ruleRefs.flatMap((x) => parseMemoryRefs(x.provenance).map((m) => ({ ...m, rule: x.rule, table: x.table })));
   if (!allRefs.length) return;
   const memoryRoot = c.memoryRoot ?? config('记忆');
   if (!fs.existsSync(memoryRoot)) return void report.skipped.push(`出处的记忆引用（${allRefs.length} 处）：记忆目录 ${memoryRoot} 不在本机（ANIM_MEMORY 指定）`);
   for (const m of allRefs) {
     const f = path.resolve(memoryRoot, ...m.path.split('/'));
     const displayName = `规矩「${m.rule}」的出处 M/${m.path}`;
-    if (!fs.existsSync(f) || !fs.statSync(f).isFile()) report.错(`${displayName} 在记忆目录里找不到（记忆删了、改名或合并了就改出处）`, ruleTable);
-    else if (m.行 !== undefined && fs.readFileSync(f, 'utf8').split('\n').length < m.行) report.错(`${displayName}:${m.行} 超出文件行数`, ruleTable);
+    if (!fs.existsSync(f) || !fs.statSync(f).isFile()) report.错(`${displayName} 在记忆目录里找不到（记忆删了、改名或合并了就改出处）`, m.table);
+    else if (m.行 !== undefined && fs.readFileSync(f, 'utf8').split('\n').length < m.行) report.错(`${displayName}:${m.行} 超出文件行数`, m.table);
   }
 };
 
@@ -141,56 +143,87 @@ const hasSymbol = (c: CheckContext, filePath: string, symbol: string) => {
   return new RegExp(`(?<![\\p{L}\\p{N}_$])${rootName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_$])`, 'u').test(sourceText);
 };
 
-export const ruleCheck = async (c: CheckContext, report: CheckReport) => {
-  const path = ruleTablePath(c);
-  if (!c.exists(path)) {
-    const codeExceptions = findCodeExceptions(c, report);
-    for (const x of codeExceptions) report.错(`例外用的规矩「${x.rule}」，这部作品却没有 ${path}`, x.file, x.行);
-    if (!codeExceptions.length) report.skipped.push(`没有 ${path}，代码里也没有 例外`);
-    return;
-  }
-  let doc: Record<string, unknown>;
-  try {
-    doc = c.readToml(path)!;
-  } catch (e) {
-    return report.错(`TOML 解析失败：${(e as Error).message.split('\n')[0]}`, path);
-  }
+/**
+ * 查一张规矩表的字段和落点，出处收进 sources；返回 规矩 id → 登记的例外。
+ * 通用表（general）的例外要多写 work，只把这部作品的那几条交回去核代码
+ */
+const validateRuleTable = (
+  c: CheckContext,
+  report: CheckReport,
+  tablePath: string,
+  doc: Record<string, unknown>,
+  general: boolean,
+  sources: { rule: string; provenance: string; table: string }[],
+): Map<string, RuleExceptionEntry[]> => {
   const exceptionMap = new Map<string, RuleExceptionEntry[]>();
-  const sources: { rule: string; provenance: string }[] = [];
   for (const r of (doc['rule'] ?? []) as RuleEntry[]) {
     const displayName = `规矩「${String(r.id)}」`;
     if (typeof r.id !== 'string' || !r.id) {
-      report.错('有一条规矩没写 id', path);
+      report.错('有一条规矩没写 id', tablePath);
       continue;
     }
-    if (exceptionMap.has(r.id)) report.错(`${displayName} 重复`, path);
-    if (r.defaultValue === undefined || r.defaultValue === '') report.错(`${displayName}：要写 defaultValue（默认值）`, path);
-    if (r.level !== '原话' && r.level !== '参考') report.错(`${displayName}：level（级别）只能是 原话 或 参考`, path);
-    if (!Array.isArray(r.quotes) || r.quotes.some((x) => typeof x !== 'string')) report.错(`${displayName}：quotes（原话）要是字符串数组（没有就写 []）`, path);
-    else if (r.level === '原话' && r.quotes.length === 0) report.错(`${displayName}：level 是 原话，quotes 却是空的`, path);
-    if (typeof r.appliesTo !== 'string' || !r.appliesTo) report.错(`${displayName}：要写 appliesTo（针对）`, path);
-    if (!Array.isArray(r.provenance) || r.provenance.length === 0) report.错(`${displayName}：provenance（出处）要是非空数组`, path);
-    else for (const s of r.provenance) if (typeof s === 'string') sources.push({ rule: r.id, provenance: s });
-    if (!Array.isArray(r.placement) || r.placement.some((x) => typeof x !== 'string')) report.错(`${displayName}：placement（落点）要是字符串数组（没有共用落点写 []）`, path);
+    if (exceptionMap.has(r.id)) report.错(`${displayName} 重复`, tablePath);
+    if (r.defaultValue === undefined || r.defaultValue === '') report.错(`${displayName}：要写 defaultValue（默认值）`, tablePath);
+    if (r.level !== '原话' && r.level !== '参考') report.错(`${displayName}：level（级别）只能是 原话 或 参考`, tablePath);
+    if (!Array.isArray(r.quotes) || r.quotes.some((x) => typeof x !== 'string')) report.错(`${displayName}：quotes（原话）要是字符串数组（没有就写 []）`, tablePath);
+    else if (r.level === '原话' && r.quotes.length === 0) report.错(`${displayName}：level 是 原话，quotes 却是空的`, tablePath);
+    if (typeof r.appliesTo !== 'string' || !r.appliesTo) report.错(`${displayName}：要写 appliesTo（针对）`, tablePath);
+    if (!Array.isArray(r.provenance) || r.provenance.length === 0) report.错(`${displayName}：provenance（出处）要是非空数组`, tablePath);
+    else for (const s of r.provenance) if (typeof s === 'string') sources.push({ rule: r.id, provenance: s, table: tablePath });
+    if (!Array.isArray(r.placement) || r.placement.some((x) => typeof x !== 'string')) report.错(`${displayName}：placement（落点）要是字符串数组（没有共用落点写 []）`, tablePath);
     if (!Array.isArray(r.exceptions)) {
-      report.错(`${displayName}：exceptions（例外）要是数组（没有写 []）`, path);
+      report.错(`${displayName}：exceptions（例外）要是数组（没有写 []）`, tablePath);
       exceptionMap.set(r.id, []);
     } else {
       for (const x of r.exceptions as RuleExceptionEntry[]) {
-        if ((typeof x.segment === 'string') === (typeof x.scene === 'string')) report.错(`${displayName} 的例外要写 segment（段）或 scene（场），二选一`, path);
-        if (x.value === undefined || typeof x.cause !== 'string' || !x.cause || typeof x.provenance !== 'string' || !x.provenance) report.错(`${displayName} 的例外（${describeScope(x)}）要写 value（值）、cause（原因）、provenance（出处）`, path);
-        else sources.push({ rule: r.id, provenance: x.provenance });
+        if (general && (typeof x.work !== 'string' || !x.work)) report.错(`${displayName} 的例外（${describeScope(x)}）要写 work（哪部作品）：通用规矩各作品都守，段键、场键只在作品里唯一`, tablePath);
+        if ((typeof x.segment === 'string') === (typeof x.scene === 'string')) report.错(`${displayName} 的例外要写 segment（段）或 scene（场），二选一`, tablePath);
+        if (x.value === undefined || typeof x.cause !== 'string' || !x.cause || typeof x.provenance !== 'string' || !x.provenance) report.错(`${displayName} 的例外（${describeScope(x)}）要写 value（值）、cause（原因）、provenance（出处）`, tablePath);
+        else sources.push({ rule: r.id, provenance: x.provenance, table: tablePath });
       }
-      exceptionMap.set(r.id, r.exceptions as RuleExceptionEntry[]);
+      exceptionMap.set(r.id, general ? (r.exceptions as RuleExceptionEntry[]).filter((x) => x.work === c.workName) : (r.exceptions as RuleExceptionEntry[]));
     }
 
     for (const item of Array.isArray(r.placement) ? (r.placement as string[]) : []) {
       const l = parseLanding(item);
-      if ('pendingMigration' in l) report.待(`${displayName} 的落点 ${item}`, path);
-      else if ('错' in l) report.错(`${displayName}：${l.错}`, path);
-      else if (!c.exists(l.path)) report.错(`${displayName} 的落点 ${l.path} 不存在（还没搬就写 旧: 或 待迁移: 开头）`, path);
-      else if (l.symbols.length && !fs.statSync(c.absPath(l.path)).isFile()) report.错(`${displayName} 的落点 ${l.path} 是目录，写了符号就要落到具体文件`, path);
-      else for (const s of l.symbols) if (!hasSymbol(c, l.path, s)) report.错(`${displayName} 的落点 ${l.path} 里找不到符号 ${s}`, path);
+      if ('pendingMigration' in l) report.待(`${displayName} 的落点 ${item}`, tablePath);
+      else if ('错' in l) report.错(`${displayName}：${l.错}`, tablePath);
+      else if (!c.exists(l.path)) report.错(`${displayName} 的落点 ${l.path} 不存在（还没搬就写 旧: 或 待迁移: 开头）`, tablePath);
+      else if (l.symbols.length && !fs.statSync(c.absPath(l.path)).isFile()) report.错(`${displayName} 的落点 ${l.path} 是目录，写了符号就要落到具体文件`, tablePath);
+      else for (const s of l.symbols) if (!hasSymbol(c, l.path, s)) report.错(`${displayName} 的落点 ${l.path} 里找不到符号 ${s}`, tablePath);
+    }
+  }
+  return exceptionMap;
+};
+
+export const ruleCheck = async (c: CheckContext, report: CheckReport) => {
+  const workTable = ruleTablePath(c);
+  const tables = [
+    { path: workTable, general: false },
+    { path: generalRuleTablePath, general: true },
+  ].filter((t) => c.exists(t.path));
+  if (!tables.length) {
+    const codeExceptions = findCodeExceptions(c, report);
+    for (const x of codeExceptions) report.错(`例外用的规矩「${x.rule}」，这部作品却没有 ${workTable}`, x.file, x.行);
+    if (!codeExceptions.length) report.skipped.push(`没有 ${workTable}，代码里也没有 例外`);
+    return;
+  }
+  if (!c.exists(workTable)) report.skipped.push(`没有 ${workTable}，只查 ${generalRuleTablePath}`);
+  /** 规矩 id → 登记它的表和例外；作品表在前，同一个 id 两张表都有时按作品表核（另报重复） */
+  const registered = new Map<string, { table: string; exceptions: RuleExceptionEntry[] }>();
+  const sources: { rule: string; provenance: string; table: string }[] = [];
+  for (const t of tables) {
+    let doc: Record<string, unknown>;
+    try {
+      doc = c.readToml(t.path)!;
+    } catch (e) {
+      report.错(`TOML 解析失败：${(e as Error).message.split('\n')[0]}`, t.path);
+      continue;
+    }
+    for (const [id, exceptions] of validateRuleTable(c, report, t.path, doc, t.general, sources)) {
+      const earlier = registered.get(id);
+      if (earlier) report.错(`规矩「${id}」${t.path} 里已经有了，${earlier.table} 里不要再登记一条（升格成通用后从作品表删掉；例外认不清是哪条）`, earlier.table);
+      else registered.set(id, { table: t.path, exceptions });
     }
   }
 
@@ -202,13 +235,14 @@ export const ruleCheck = async (c: CheckContext, report: CheckReport) => {
   for (const x of codeExceptions) {
     const k = ruleKey(x.rule, x);
     codeExceptionByKey.set(k, x);
-    const registeredEntries = exceptionMap.get(x.rule);
-    if (!registeredEntries) {
-      report.错(`例外用的规矩「${x.rule}」不在 ${path} 里`, x.file, x.行);
+    const entry = registered.get(x.rule);
+    if (!entry) {
+      report.错(`例外用的规矩「${x.rule}」不在 ${tables.map((t) => t.path).join('、')} 里${c.exists(workTable) ? '' : `（这部作品没有 ${workTable}）`}`, x.file, x.行);
       continue;
     }
-    const ruleEntry = registeredEntries.find((y) => ruleKey(x.rule, y) === k);
-    if (!ruleEntry) report.错(`规矩「${x.rule}」对 ${describeScope(x)} 的例外没在 ${path} 登记（例外列表里加一条，写值、原因、出处）`, x.file, x.行);
+    const ruleEntry = entry.exceptions.find((y) => ruleKey(x.rule, y) === k);
+    const howToRegister = entry.table === generalRuleTablePath ? `写 work = "${c.workName}"、值、原因、出处` : '写值、原因、出处';
+    if (!ruleEntry) report.错(`规矩「${x.rule}」对 ${describeScope(x)} 的例外没在 ${entry.table} 登记（例外列表里加一条，${howToRegister}）`, x.file, x.行);
     else if (['number', 'string', 'boolean'].includes(typeof x.value) && typeof ruleEntry.value === typeof x.value && ruleEntry.value !== x.value) {
       report.错(`规矩「${x.rule}」对 ${describeScope(x)} 的例外：代码里的值是 ${JSON.stringify(x.value)}，表里登记的是 ${JSON.stringify(ruleEntry.value)}`, x.file, x.行);
     }
@@ -217,13 +251,13 @@ export const ruleCheck = async (c: CheckContext, report: CheckReport) => {
   // 表 → 代码
   const parsedContent = await readContent(c);
   const scenes = new Set(['errors' in parsedContent ? [] : parsedContent.segments.flatMap((s) => (s.definition ? [s.definition.scene] : []))].flat());
-  for (const [id, exceptionList] of exceptionMap) {
-    for (const x of exceptionList) {
+  for (const [id, { table, exceptions }] of registered) {
+    for (const x of exceptions) {
       if ((typeof x.segment === 'string') === (typeof x.scene === 'string')) continue;
       if (codeExceptionByKey.has(ruleKey(id, x))) continue;
       const moved = x.segment !== undefined ? c.exists(c.workPath(`段/${x.segment}`)) : c.exists(c.workPath(`场/${x.scene}`)) || scenes.has(x.scene!);
-      if (moved) report.错(`规矩「${id}」登记了对 ${describeScope(x)} 的例外，代码里却没有 ${exceptionName}('${id}', …, { ${x.segment !== undefined ? 'segment' : 'scene'}: '${x.segment ?? x.scene}', … })`, path);
-      else report.待(`规矩「${id}」对 ${describeScope(x)} 的例外（${describeScope(x)} 还没搬）`, path);
+      if (moved) report.错(`规矩「${id}」登记了对 ${describeScope(x)} 的例外，代码里却没有 ${exceptionName}('${id}', …, { ${x.segment !== undefined ? 'segment' : 'scene'}: '${x.segment ?? x.scene}', … })`, table);
+      else report.待(`规矩「${id}」对 ${describeScope(x)} 的例外（${describeScope(x)} 还没搬）`, table);
     }
   }
 };

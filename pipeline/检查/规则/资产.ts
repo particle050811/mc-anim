@@ -27,6 +27,7 @@ import { lacksAudioMetadata } from '../../资产/补量.ts';
 import { parseManifest } from '../../取材/清单.ts';
 import { generatedFiles, buildSourceTable, checkParticleFrames } from '../../取材/粒子帧.ts';
 import { checkBlockTableSupersets } from '../方块表超集.ts';
+import { undeclaredPackEvidence } from '../没声明的地形包.ts';
 
 /**
  * 搬来的代码还没改走 cue 的私有资产：import 那一行往上连着的 import 块顶上写一行「// 待迁移（私有资产）：原因」，算待迁移、不算违规。
@@ -287,20 +288,36 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     }
   }
   // 取了地形包的段（闭包里有 packDir）：闭包里写到的登记过的包名没在 段.地形 里，只提示。真读到时页面直接报错（engine/voxel/区段包位置.ts）；
-  // 闭包里写到不等于会读（共用的 主世界地形.ts 带默认包名），报错的话段就收窄不了声明
+  // 闭包里写到不等于会读（共用的 主世界地形.ts 带默认包名），报错的话段就收窄不了声明。按数据根里的记录分读过、没读、不知道（../没声明的地形包.ts）：
+  // 读过的逐段提示，不知道的按包并成一行，没读的只记段数
   if (!('errors' in parsedContent) && !depGraph.errors.length) {
     const packNames = new Set(Object.keys(terrainTable.pack ?? {}));
     const stringsCache = new Map<string, Set<string>>();
+    const evidenceRoot = c.dataRoot ?? configDataRoot();
+    const unknownSegsByPack = new Map<string, string[]>();
+    const notRead = { segs: new Set<string>(), packs: new Set<string>() };
     for (const s of parsedContent.segments) {
       if (!s.definition) continue;
       const entries = [`${s.目录}/画面.tsx`, s.segmentFile, ...(s.definition.overlay ?? []).map((l) => `${s.目录}/${l.entry}`)].filter((p) => depGraph.edges.has(p));
       const reachableFiles = closure(depGraph, entries);
       if (!reachableFiles.has(sectionPackModule)) continue;
-      const usedAssets = new Set<string>();
-      for (const f of reachableFiles) if (/\.[cm]?[jt]sx?$/.test(f) && c.exists(f)) for (const t of stringLiterals(c, f, stringsCache)) if (packNames.has(t)) usedAssets.add(t);
-      const missing = [...usedAssets].filter((packName) => !s.definition!.terrain.includes(packName)).sort();
-      if (missing.length) report.infoLines.push(`${s.key} 的闭包写到了 ${missing.join('、')}，段.ts 的 地形 里没有：真读到时渲染会报错`);
+      /** 没声明的包 → 闭包里写到它的文件 */
+      const mentions = new Map<string, string[]>();
+      for (const f of reachableFiles) {
+        if (!/\.[cm]?[jt]sx?$/.test(f) || !c.exists(f)) continue;
+        for (const t of stringLiterals(c, f, stringsCache)) if (packNames.has(t) && !s.definition.terrain.includes(t)) (mentions.get(t) ?? mentions.set(t, []).get(t)!).push(f);
+      }
+      if (!mentions.size) continue;
+      for (const [packName, evidence] of [...undeclaredPackEvidence(evidenceRoot, c.workName, s.key, mentions)].sort(([a], [b]) => a.localeCompare(b))) {
+        if (evidence.kind === 'read') report.notice(`${s.key} 的闭包写到了 ${packName}，段.ts 的 地形 里没有，地形用量记录里却读过它（${evidence.recordedAt.slice(0, 10)}）：再渲读到会报错，补回 地形 或查清为什么读`, s.segmentFile);
+        else if (evidence.kind === 'notRead') notRead.segs.add(s.key), notRead.packs.add(packName);
+        else (unknownSegsByPack.get(packName) ?? unknownSegsByPack.set(packName, []).get(packName)!).push(s.key);
+      }
     }
+    for (const [packName, segKeys] of [...unknownSegsByPack].sort(([a], [b]) => a.localeCompare(b))) {
+      report.infoLines.push(`${segKeys.length} 段的闭包写到了 ${packName}，段.ts 的 地形 里没有，还没有整段渲过的记录证明没读（真读到时渲染会报错）：${segKeys.join('、')}`);
+    }
+    if (notRead.segs.size) report.infoLines.push(`另 ${notRead.segs.size} 段的闭包写到了没声明的 ${[...notRead.packs].sort().join('、')}，最近一次整段渲染当时也没声明、渲完了，就是没读，不逐段列`);
   }
   for (const [packName, v] of Object.entries(terrainTable.pack ?? {})) {
     if (!v.version || !v.license || !v.visibility) report.错(`地形包「${packName}」要写 版本、许可、可见性`, 'assets/地形版本.json');
