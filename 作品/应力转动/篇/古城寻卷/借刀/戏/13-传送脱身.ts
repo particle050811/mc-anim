@@ -102,7 +102,34 @@ const walk: WardenMove = {
   end: { p: W_SNIFF, entityYaw: walkYaw },
 };
 const sniff = wardenSniff({ from: { p: W_SNIFF, entityYaw: walkYaw }, startSec: walkA[1] });
-const wMove = wardenChain([tail, walk, sniff]);
+// 触须发光照原版（库/生物/监守者.tsx 文件头：实体事件 61 把 tendrilAnimation 置 10、每刻减 1）：灭是 0.5 秒线性淡出，不是一下没。
+//   音爆蓄力（wardenSonicBoom）给的是 0/1 台阶，灭那头照原版淡出；亮那头本体正被音爆蓄力的青光照得比全亮贴图还亮，发光层一叠上去触须反倒一下暗了
+//   （看片 12-05 第 12 帧「一帧熄灭」），所以亮也缓 TENDRIL_IN 秒
+const TENDRIL_IN = 0.2;
+const TENDRIL_OUT = 0.5;
+const glowLikeVanilla = (m: WardenMove): WardenMove => {
+  const raw = (t: number) => m.at(t).props.tendril ?? 0;
+  // 台阶亮、灭那一刻（二分）：本段只有音爆蓄力这一回亮
+  const edge = (lo: number, hi: number, rising: boolean) => {
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (raw(mid) > 0.5 === rising) hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  };
+  const on = edge(chargeA, fireA, true);
+  const off = edge(fireA, endA, false);
+  const glow = (t: number) => (t < on ? 0 : t < off ? smoothstep01((t - on) / TENDRIL_IN) : Math.max(0, 1 - (t - off) / TENDRIL_OUT));
+  return {
+    ...m,
+    at: (t) => {
+      const fr = m.at(t);
+      return { ...fr, props: { ...fr.props, tendril: glow(t) } };
+    },
+  };
+};
+const wMove = glowLikeVanilla(wardenChain([tail, walk, sniff]));
 // 监守者的游戏秒（待机晃动、心跳、脉动斑纹）接着 7-交手 段尾往下走：两段同一机位顺接，按本段故事秒算比 7-交手 段尾多出 0.65 秒（7-交手 的顿帧），
 //   接缝那一帧头往左上跳、触须上的斑纹变样（看片 12-05）。本段段尾切镜接 7-撤，那里跳一下看不出
 const WARDEN_SEC0 = storyAt('7-交手', T12);
