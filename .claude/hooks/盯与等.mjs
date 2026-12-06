@@ -36,7 +36,8 @@ if (segmentKey === '前') {
   if (reasons.length)
     emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `${reasons.join('\n')}\n改用：\n${alternatives}` } });
 } else if (segmentKey === '后') {
-  const heavyJob = /(?:^|[\s;&|(])(?:\S*\/)?anim(?:\.cmd)?\s+(?:film|still|bench|verify|world\s+(?:bake|pregen|transcode)|extract|mcai)\b/;
+  // 子命令前可以有全局选项（--low-priority、--debug、--work <名>），照样算重活
+  const heavyJob = /(?:^|[\s;&|(])(?:\S*\/)?anim(?:\.cmd)?(?:\s+--(?:low-priority|debug)|\s+--work(?:=|\s+)\S+)*\s+(?:film|still|bench|verify|world\s+(?:bake|pregen|transcode)|extract|mcai)\b/;
   if (payload.tool_input?.run_in_background && heavyJob.test(command)) {
     let alreadyWatching = false;
     try {
