@@ -17,3 +17,6 @@ __pycache__/
 /.claude/skills/image-flow/
 # Remotion 官方 skill（remotion-dev/skills，仓库没写许可证）不进本仓库，来源和哈希记在 skills-lock.json，`npx skills experimental_install` 还原
 /.claude/skills/remotion-best-practices/
+
+# 项目记忆里不进公开仓库的（用户 10-30 定的开源内部口径等），只在本机
+/.agents/memory/私有/
