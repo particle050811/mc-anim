@@ -12,7 +12,7 @@ import { currentWork, listWorks } from './作品.ts';
 import { readMemory, readingNote } from './资源.ts';
 import { expectedVersion, browserLocation } from '../渲/浏览器.ts';
 import { tryRun } from './子进程.ts';
-import { installDeps, openWorktree } from './开worktree.ts';
+import { installDeps, openWorktree, worktreeDir } from './开worktree.ts';
 
 type CheckResult = { items: string; 过: boolean; required: boolean; note: string };
 
@@ -24,6 +24,13 @@ const isWritable = (dir: string) => {
     return false;
   }
 };
+
+/** 目录下的文件（相对它、正斜杠）和大小 */
+const listFiles = (dir: string): { file: string; size: number }[] =>
+  fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => {
+    const abs = path.join(e.parentPath, e.name);
+    return { file: path.relative(dir, abs).split(path.sep).join('/'), size: fs.statSync(abs).size };
+  }).sort((a, b) => a.file.localeCompare(b.file));
 
 const installedVersion = (pkg: string): string | null => {
   try {
@@ -71,6 +78,13 @@ const healthCheck = (): CheckResult[] => {
     const d = dataPath(subdir);
     if (fs.existsSync(d)) addCheck(`数据根/${subdir}`, isWritable(d), isWritable(d) ? d : `${d} 不可写`);
     else addCheck(`数据根/${subdir}`, false, `${d} 还不在（用到时自动建；要换位置设 ANIM_DATA）`, false);
+  }
+  // 数据根算错过的痕迹：worktree 里数据根落到 mc-anim-wt/mc-anim-data（12-01 那次是相对路径的 ANIM_DATA，见 配置.ts）。只列出来，看过再挪进数据根或删
+  const strayDataRoot = worktreeDir(mainCheckout(), 'mc-anim-data');
+  if (fs.existsSync(strayDataRoot)) {
+    const files = listFiles(strayDataRoot);
+    const shown = files.slice(0, 5).map((f) => `${f.file}（${f.size} 字节）`).join('、');
+    addCheck('错位的数据根', false, `${strayDataRoot} 不该在（数据根是 ${dataPath()}），是数据根算错时写进去的：${files.length ? `${files.length} 个文件：${shown}${files.length > 5 ? '…' : ''}` : '空目录'}。看过后有用的挪进数据根，再删掉它`, false);
   }
   const lockDir = config('锁目录');
   addCheck('锁目录', fs.existsSync(lockDir) && isWritable(lockDir), fs.existsSync(lockDir) ? lockDir : `${lockDir} 不在（第一次拿锁时会建）`, false);
@@ -130,7 +144,7 @@ export const envCommands: Record<string, Command> = {
   },
   doctor: {
     usage: 'doctor',
-    note: '体检：Node、依赖版本、ffmpeg、编码器、git 设置、数据根、资产字节',
+    note: '体检：Node、依赖版本、ffmpeg、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节',
     跑: async (args, runRecord) => {
       parseArgs(args, {});
       const r = healthCheck();
