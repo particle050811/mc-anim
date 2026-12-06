@@ -1,9 +1,9 @@
 // 草稿夹：Agent 自己看的中间稿，在数据根 run/草稿/<UTC 月日-时分>-<主题>/（主题以「工作-」开头；用户 10-24 定不进 预览/）。
 // 只留 5 小时（用户 12-06「大部分都应该自动清除掉，不需要保留那么久，保留 5 个小时差不多。有需要的话，移动到预览文件夹」）：
 //   按日期起名的夹，夹里（连子目录）最新的改动时间离现在超过 5 小时就整夹删。看最新改动、不只看夹名的时间：长任务做到一半不会被删。
-//   主检出 预览/ 里的 .md（连子夹）按路径引用的（绝对路径或 run/草稿/<夹> 写法）不删：引用就是「留着」的标记，跟着引用它的预览夹留，
-//   预览夹 3 天后归档（只留文字，预览/清理.ts）引用就没了，下次再删。给人看的草稿照交付的成片那样在预览 .md 里按绝对路径引用，不用挪
-//   （用户 12-06 问「为什么就直接把原片复制一份过来，而不是像之前的引用？……那要不加一个标记，加了标记以后能够被清理得慢一点」）。
+//   草稿只给 Agent 自己看：给用户看的片子出到交付、预览里按绝对路径引用（用户 12-06「既然要给我看的 就放交付里面保存  AI Agent 自己看的 放草稿里面」）。
+//   主检出 预览/ 里的 .md（连子夹）万一按路径引用了草稿（绝对路径或 run/草稿/<夹> 写法），兜底不删，跟着引用它的预览夹留，
+//   预览夹 3 天后归档（只留文字，预览/清理.ts）引用就没了，下次再删。
 //   不按日期起名的（配音候选、合包暂存这些）不归这里，归 anim cache gc 的「草稿」（缓存/计划.ts）。
 // 新建草稿夹的入口建夹前都调 sweepDraftsOnce（一个进程每个草稿根只清一次）：预览/预览.ts 的 newPreviewDir（still、preview new、verify、diff、
 // gamedata、preview frames）、出片的 --draft 和试看片（出片/拼成片.ts、剪成片.ts）、碰撞体检、世界查询。新加建草稿夹的地方也要调。
@@ -150,7 +150,7 @@ export const executeDraftSweep = (plan: Pick<DraftSweepPlan, 'remove'>, cutoff: 
   return { count, bytes };
 };
 
-export const referencedDraftHint = (x: ReferencedDraft) => `草稿 ${x.name} 被预览夹 ${x.by.join('、')} 引用，留着：跟着预览夹留，预览夹归档以后再删`;
+export const referencedDraftHint = (x: ReferencedDraft) => `草稿 ${x.name} 被预览夹 ${x.by.join('、')} 引用，先留着（预览夹归档以后再删）；给人看的片子要出到交付（anim film 不加 --draft），预览里引交付的路径`;
 
 const megabytes = (n: number) => `${(n / 1024 / 1024).toFixed(0)} MB`;
 const sweptRoots = new Set<string>();
