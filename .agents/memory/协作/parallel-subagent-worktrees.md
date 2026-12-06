@@ -4,7 +4,7 @@ description: 派并行子 Agent 时文档没写的经验：整合分支、任务
 type: project
 ---
 
-worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `CLAUDE.md`、`docs/调度.md`、`docs/决策/0012-调度.md`；`anim cues` 生成表的合并冲突见 `docs/新段.md`「anim cues 和生成的两份文件」；子 Agent 的预览怎么并见 [给用户看东西](review-folder-preference.md)。
+worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `CLAUDE.md`、`docs/调度.md`、`docs/决策/0012-调度.md`；`anim cues` 生成表的合并冲突见 `docs/新段.md`「anim cues 和生成的两份文件」；子 Agent 的预览怎么并见 [给用户看东西](review-folder-preference.md)。任务书的通用部分见技能 subagent-brief，审交回来的活见技能 intake-check（12-06 起），这里只记技能里没有的教训。
 
 ## 派活和合并
 - 多分支时先合进一条整合分支，在上面做配音、完整参考，再合进 main。
