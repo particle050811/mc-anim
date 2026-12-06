@@ -545,7 +545,8 @@ export const huangPanAt = (a: number): HuangPanState => {
 /** 他旋子让开、扑空的那发往西冲过头的那会儿，刘心忠拿杖一指（「刘心忠」那一镜） */
 const GUIDE = 6.02;
 // 杖照持杖的规矩只能竖着拿（追兵姿势.ts 的 liuStaffLean，平端会戳回胳膊），一指靠整个人往前一压、杖头往前探
-const LIU_GUIDE = { ...liuPoses.summonThrust, pitch: -26, armR: 46, twist: 26, headPitch: -10 };
+// 往前一压多少，两腿就往前送多少（屁股往后坐）：原来腿照站姿不动、上身压 26°，戳到以后定住那 0.3 秒重心落在脚尖前 0.21 格（姿势体检：重心出脚）
+const LIU_GUIDE = { ...liuPoses.summonThrust, pitch: -26, armR: 46, twist: 26, headPitch: -10, legR: 34, legL: 2 };
 const liuTrack = poseTrack([
   { t: 0, pose: liuPoses.watch },
   { t: KICK, pose: liuPoses.watch },
@@ -563,10 +564,11 @@ const liuTrack = poseTrack([
   { t: THROW + 0.3, pose: { ...liuPoses.lobRelease, armR: 70 }, ease: 'out' },
   { t: 5.4, pose: { ...liuPoses.tense, headPitch: -20 }, ease: 'inOut' },
   // 杖往他那边一戳：三发跟着一齐拐回来（杖头那一亮见 fxAt）
-  // 往回一拧蓄 0.07 秒、戳出去 0.06 秒（原来 0.05、0.03 秒 snap，胳膊、腰一帧甩 30°）
-  { t: GUIDE - 0.13, pose: { ...liuPoses.tense, headPitch: -20 } },
-  { t: GUIDE - 0.06, pose: { ...liuPoses.tense, pitch: 2, armR: 30, twist: -16, headPitch: -18 }, ease: 'out' },
-  { t: GUIDE, pose: LIU_GUIDE, ease: 'out' },
+  // 往回一拧蓄 0.13 秒（在上一镜，他在画外）、戳出去 0.11 秒：切进「刘心忠」这一镜时杖已经在往前走，镜里 5 帧戳到、缓缓停住。
+  //   原来蓄完紧接着 0.06 秒 out 戳出去，镜里头两帧还竖着、两帧就到位，越肩近景里杖一下从身子右边甩到左边（看片 12-05）；戳到的时刻 GUIDE 不动
+  { t: GUIDE - 0.24, pose: { ...liuPoses.tense, headPitch: -20 } },
+  { t: GUIDE - 0.11, pose: { ...liuPoses.tense, pitch: 2, armR: 30, twist: -16, headPitch: -18 }, ease: 'inOut' },
+  { t: GUIDE, pose: LIU_GUIDE, ease: 'inOut' },
   { t: GUIDE + 0.18, pose: LIU_GUIDE },
   { t: 6.4, pose: { ...liuPoses.tense, headPitch: -20 }, ease: 'inOut' },
   { t: 6.77, pose: { ...liuPoses.tense, headPitch: -20 } },
