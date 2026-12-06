@@ -1,6 +1,7 @@
 // anim film --cut <剪辑表>：照作品 发布/<名>.toml 的剪辑表出片（用户 12-05 定古城单独发布：截段头尾、开头借后面的高光、黑场、定格；决策/0019）。
 // 和整段接（拼成片.ts）是同一条出片路：表里用到的段缺切片照常渲（渲段.ts），有就复用；不同的是画面要截，不能拷流，按各截从切片截出来重压（同切片的编码参数），再拷流接起来。
 //   画面：每截单独压一个小片（trim 按段内帧号截，黑场 lavfi 纯黑，定格 tpad 复制最后一帧），压完用 concat 拷流接、套成片时钟（视频时钟.ts）；重压在渲染闸里排；
+//     小片按内容键缓存（缓存/剪辑截.ts）：截和源切片都没变就直接用上次压的，只重压没命中的；--no-cut-cache 不读也不写；
 //   声音：各段 wav 按样本截、接，截点淡（剪辑表.ts 的 mixCutSound），表里写了 配乐 就整条叠上（mixMusicBed），再走整片那套拉响度（合成/成片.ts 的 normalizeFilmSound）；
 //   字幕已画在切片里，SRT、字幕表按逐截重算；交付夹的拼接表换成 逐截表.tsv，manifest 记剪辑表原文和各段指纹，时间轴按逐截搬（剪辑表.ts 的 remapTimeline）。
 import fs from 'node:fs';
@@ -8,8 +9,9 @@ import path from 'node:path';
 import { filmStartFrameTable } from '../../engine/段/出帧.ts';
 import { segFrameCount } from '../../engine/段/段定义.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
-import { deliveryRoot } from '../环境/作品数据.ts';
-import { config } from '../环境/配置.ts';
+import { cutPieceCacheDir, deliveryRoot } from '../环境/作品数据.ts';
+import { config, dataRoot } from '../环境/配置.ts';
+import { fileSha } from '../环境/去重.ts';
 import { sweepDraftsOnce } from '../环境/草稿.ts';
 import { commitStatus, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
@@ -27,6 +29,7 @@ import { toFloat32 } from '../合成/音频.ts';
 import { shareAudioKbps, compressShareAudio, encodeShareVersion, measureLoudness, normalizeFilmSound } from '../合成/成片.ts';
 import { placeFilmSubtitles } from '../合成/段字幕.ts';
 import { srt, subtitleTableTsv } from '../合成/字幕.ts';
+import { cutPieceFormat, cutPieceKey, encoderIdentity, storeCutPiece, takeCutPiece, type CutPieceKeyInput } from '../缓存/剪辑截.ts';
 import { cutSampleRate, cutTableTsv, expandCutList, mixCutSound, mixMusicBed, parseCutList, parseCutMusic, remapScreens, remapTimeline, type CutPiece, type CutSegInfo } from './剪辑表.ts';
 import { renderSegments } from './渲段.ts';
 import { draftFilmDir, resolveFilmTarget, type FilmOutputTarget } from './拼成片.ts';
@@ -60,8 +63,22 @@ const encodePieceArgs = (p: CutPiece, slice: string | null, out: string, fps: nu
   return ['-i', slice!, '-vf', [base, ...fades].join(','), ...encode];
 };
 
-/** checkSegments：渲之前查用到的段（命令里查段框架的声音表和 cue 对没对齐）；backend 默认真的（渲/后端.ts），测试传假的 */
-export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLevel; name: string; rerender?: boolean; shareVersion?: boolean; target?: FilmOutputTarget; loadLimit?: number; runRecord: RunRecord; backend?: RenderBackend; checkSegments?: (segments: SegInfo[]) => void }) => {
+/** 一截的缓存键各项（缓存/剪辑截.ts）：参数照 encodePieceArgs 现拼、路径换成占位，影响输出字节的都在里面；成片里的位置、注、声淡不影响画面，不进键 */
+export const pieceKeyInput = (p: CutPiece, sliceSha: string | null, fps: number, size: { width: number; height: number }, level: RenderLevel, encoder: string): CutPieceKeyInput => ({
+  encoder, sliceSha, level, fps, width: size.width, height: size.height,
+  kind: p.kind, from: p.from, to: p.to, frameCount: p.frameCount, pictureFadeInFrames: p.pictureFadeInFrames, pictureFadeOutFrames: p.pictureFadeOutFrames,
+  args: encodePieceArgs(p, p.kind === 'black' ? null : '<源切片>', '<小片>', fps, size, level),
+});
+
+/** 这次各截用没用上缓存：hits 命中几截、几帧、当初一共压了几秒（就是这次省下的）；misses 重压几截、几帧、几秒 */
+export type PieceCacheStats = { enabled: boolean; hits: number; hitFrames: number; savedSec: number; misses: number; missFrames: number; encodeSec: number };
+const pieceCacheLine = (s: PieceCacheStats, total: number) =>
+  !s.enabled
+    ? `截缓存没开（--no-cut-cache）：${s.misses} 截全部重压，${s.missFrames} 帧，${s.encodeSec.toFixed(1)} 秒`
+    : `截缓存：命中 ${s.hits}/${total} 截（${s.hitFrames} 帧，省约 ${s.savedSec.toFixed(1)} 秒），重压 ${s.misses} 截（${s.missFrames} 帧，${s.encodeSec.toFixed(1)} 秒）`;
+
+/** checkSegments：渲之前查用到的段（命令里查段框架的声音表和 cue 对没对齐）；backend 默认真的（渲/后端.ts），测试传假的；pieceCache: false 不读也不写截缓存 */
+export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLevel; name: string; rerender?: boolean; shareVersion?: boolean; target?: FilmOutputTarget; loadLimit?: number; pieceCache?: boolean; runRecord: RunRecord; backend?: RenderBackend; checkSegments?: (segments: SegInfo[]) => void }) => {
   const startMs = Date.now();
   if (!fs.existsSync(cutFile)) throw new Error(`剪辑表 ${cutFile} 不存在（表放在作品目录 发布/<名>.toml，--cut 给表名或路径）`);
   const cutText = fs.readFileSync(cutFile, 'utf8');
@@ -120,27 +137,85 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
   timer('声音');
 
-  // 画面：一截一个小片重压（在渲染闸里排，4K 重压吃满 CPU），再拷流接上、和声音封进一个 mp4
+  // 画面：一截一个小片，缓存里有的直接链接过来，没有的重压（在渲染闸里排，4K 重压吃满 CPU），再拷流接上、和声音封进一个 mp4
   const size = videoInfo(outputs[0]!.画面);
   const piecePaths = pieces.map((_, k) => path.join(workDir, `截${String(k + 1).padStart(3, '0')}.mp4`));
-  const backend = opts.backend ?? realBackend;
-  await backend.passRenderGate(async () => {
-    // 帧进度报给闸（-progress 每半秒一行 frame=N），调度才看得到在出帧、不报「无帧」
-    let done = 0;
+  const pieceLabel = (p: CutPiece) => (p.kind === 'black' ? '黑场' : `${p.kind === 'freeze' ? '定格 ' : ''}${p.segment} ${p.from}-${p.to - 1}`);
+  const sliceOf = (p: CutPiece) => (p.segment ? artifact.get(p.segment)!.画面 : null);
+  const useCache = opts.pieceCache !== false;
+  const cacheDir = cutPieceCacheDir();
+  const stats: PieceCacheStats = { enabled: useCache, hits: 0, hitFrames: 0, savedSec: 0, misses: 0, missFrames: 0, encodeSec: 0 };
+  // 源切片记相对数据根的路径（gc 看它还在不在）
+  const sliceRef = (p: CutPiece) => {
+    const slice = sliceOf(p);
+    return slice === null ? null : path.relative(dataRoot(), slice).split(path.sep).join('/');
+  };
+  const keyed: ({ input: CutPieceKeyInput; key: string } | null)[] = pieces.map(() => null);
+  const todo: number[] = [];
+  if (useCache) {
+    const encoder = encoderIdentity(ffmpeg);
+    const sliceSha = new Map<string, string>();
+    for (const r of outputs) sliceSha.set(r.画面, await fileSha(r.画面));
     for (const [k, p] of pieces.entries()) {
-      const label = p.kind === 'black' ? '黑场' : `${p.kind === 'freeze' ? '定格 ' : ''}${p.segment} ${p.from}-${p.to - 1}`;
-      console.log(`== 重压 第 ${k + 1}/${pieces.length} 截：${label}（${p.frameCount} 帧）`);
-      const progress = (line: string) => {
-        const m = /^frame=(\d+)/.exec(line);
-        if (m) backend.gateHeartbeat(done + Math.min(Number(m[1]), p.frameCount));
-      };
-      await runCmd(lowPriority([ffmpeg, '-v', 'error', '-nostats', '-progress', 'pipe:1', '-y', ...encodePieceArgs(p, p.segment ? artifact.get(p.segment)!.画面 : null, piecePaths[k]!, fps, size, opts.level)]), { onStdoutLine: progress });
-      const got = videoInfo(piecePaths[k]!).frameCount;
-      if (got !== p.frameCount) throw new Error(`第 ${k + 1} 截（${label}）压出来 ${got} 帧，应该是 ${p.frameCount} 帧`);
-      done += p.frameCount;
-      backend.gateHeartbeat(done);
+      const slice = sliceOf(p);
+      const input = pieceKeyInput(p, slice === null ? null : sliceSha.get(slice)!, fps, size, opts.level, encoder);
+      const key = cutPieceKey(input);
+      keyed[k] = { input, key };
+      const hit = takeCutPiece(cacheDir, key, piecePaths[k]!, sliceRef(p));
+      // 存进去的都核过帧数；这里再核一遍（ffprobe 数包，很快），对不上当没命中
+      if (hit && videoInfo(piecePaths[k]!).frameCount === p.frameCount) {
+        stats.hits++;
+        stats.hitFrames += p.frameCount;
+        stats.savedSec += hit.encodeSec ?? 0;
+        console.log(`== 第 ${k + 1}/${pieces.length} 截：${pieceLabel(p)}（${p.frameCount} 帧）命中截缓存${hit.encodeSec === null ? '' : `，当初压了 ${hit.encodeSec.toFixed(1)} 秒`}`);
+        continue;
+      }
+      if (hit) {
+        fs.rmSync(piecePaths[k]!, { force: true });
+        opts.runRecord.log('警告', `截缓存 ${key} 帧数不对，当没命中、重压`);
+      }
+      todo.push(k);
     }
-  }, undefined, {}, { kind: '剪辑重压', work: workName(), frameCount: totalFrames, itemCount: pieces.length, purpose: process.env.ANIM_PURPOSE ?? '产出' });
+  } else todo.push(...pieces.keys());
+  const backend = opts.backend ?? realBackend;
+  const todoFrames = todo.reduce((n, k) => n + pieces[k]!.frameCount, 0);
+  if (todo.length) {
+    await backend.passRenderGate(async () => {
+      // 帧进度报给闸（-progress 每半秒一行 frame=N），调度才看得到在出帧、不报「无帧」
+      let done = 0;
+      for (const k of todo) {
+        const p = pieces[k]!;
+        const label = pieceLabel(p);
+        console.log(`== 重压 第 ${k + 1}/${pieces.length} 截：${label}（${p.frameCount} 帧）`);
+        const progress = (line: string) => {
+          const m = /^frame=(\d+)/.exec(line);
+          if (m) backend.gateHeartbeat(done + Math.min(Number(m[1]), p.frameCount));
+        };
+        const t0 = Date.now();
+        await runCmd(lowPriority([ffmpeg, '-v', 'error', '-nostats', '-progress', 'pipe:1', '-y', ...encodePieceArgs(p, sliceOf(p), piecePaths[k]!, fps, size, opts.level)]), { onStdoutLine: progress });
+        const got = videoInfo(piecePaths[k]!).frameCount;
+        if (got !== p.frameCount) throw new Error(`第 ${k + 1} 截（${label}）压出来 ${got} 帧，应该是 ${p.frameCount} 帧`);
+        const sec = (Date.now() - t0) / 1000;
+        stats.misses++;
+        stats.missFrames += p.frameCount;
+        stats.encodeSec += sec;
+        // 压一截存一截：中途被杀，下次从没压完的那截接着压
+        const c = keyed[k];
+        if (c) {
+          try {
+            storeCutPiece(cacheDir, c.key, piecePaths[k]!, { format: cutPieceFormat, key: c.key, work: workName(), segment: p.segment, slice: sliceRef(p), input: c.input, encodeSec: Number(sec.toFixed(2)), createdAt: utcTime() });
+          } catch (e) {
+            opts.runRecord.log('警告', `第 ${k + 1} 截没存进截缓存（${(e as Error).message}），这次出片照常`);
+          }
+        }
+        done += p.frameCount;
+        backend.gateHeartbeat(done);
+      }
+    }, undefined, {}, { kind: '剪辑重压', work: workName(), frameCount: todoFrames, itemCount: todo.length, purpose: process.env.ANIM_PURPOSE ?? '产出' });
+  }
+  const cacheLine = pieceCacheLine(stats, pieces.length);
+  console.log(`== ${cacheLine}`);
+  opts.runRecord.log('信息', cacheLine);
   const concatListPath = path.join(workDir, '接.txt');
   fs.writeFileSync(concatListPath, pieces.map((p, k) => `file '${piecePaths[k]!.replace(/'/g, "'\\''")}'\nduration ${(p.frameCount / fps).toFixed(9)}\n`).join(''));
   const filmPath = path.join(dir, `${opts.name}.mp4`);
@@ -212,5 +287,5 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   opts.runRecord.artifacts.push(filmPath);
   console.log(`成片 ${filmPath}：${manifest.durationSec.toFixed(3)} 秒，${totalFrames} 帧，${finalSound.lufs.toFixed(1)} LUFS，真峰值 ${finalSound.truePeak.toFixed(1)} dBTP`);
   if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付：草稿只给 Agent 自己看，5 小时没动就删；给人看的不加 --draft，出到交付）在 ${dir}`);
-  return { dir, film: filmPath, manifest, pieces };
+  return { dir, film: filmPath, manifest, pieces, pieceCache: stats };
 };

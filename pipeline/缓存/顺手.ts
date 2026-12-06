@@ -39,7 +39,7 @@ export const casualReclaim = async (o: { now?: number; logFile?: string; log?: (
     const options = {
       work: [], type: new Set(o.kinds ?? casualKinds), now,
       recentDays: defaultDays.recent, draftHours: defaultDays.draftHours, draftDays: defaultDays.draftDays, runRecordDays: defaultDays.runRecord,
-      webpackDays: defaultDays.webpack, columnSegDays: defaultDays.columnSeg, frameCheckDays: defaultDays.frameCheck, deliveryKeep: defaultDeliveryKeep,
+      webpackDays: defaultDays.webpack, columnSegDays: defaultDays.columnSeg, frameCheckDays: defaultDays.frameCheck, cutPieceDays: defaultDays.cutPiece, deliveryKeep: defaultDeliveryKeep,
     };
     const plan = await computeReclaimPlan(options, () => {}, { reportOnly: false });
     const byKind = deletionsByKind(plan);
