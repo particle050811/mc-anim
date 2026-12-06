@@ -341,13 +341,15 @@ const liKeys: PoseKey[] = [
 const liTrack = poseTrack(liKeys);
 /** 旋子：身子往前放平（趴 80°）、两臂平张、两腿剪开，整个人绕竖轴转（转在朝向里加） */
 const XUANZI_POSE = full({ pitch: -80, headPitch: 62, twist: 0, armR: 4, armRRoll: -86, elbowR: 8, armL: 4, armLRoll: -86, elbowL: 8, legR: -12, kneeR: 18, legL: 16, kneeL: 40, ground: 0 });
-/** 旋子起跳前一压：身子前探、胸口拧向身后那发 */
-const XUANZI_WINDUP = full({ ...liPoses.crouch, pitch: -46, twist: 30 });
+/** 旋子起跳前一压：身子前探、胸口拧向身后那发。前探 38°、膝 104°、胸口拧 34°、头抬 20°（原来前探 46°、膝 116°、拧 30° 再扭头 85°：
+ *  「正面」那一镜第四跳落地几帧里一下扑下去，迎着镜头只剩头顶，颈也转到真人上限，看片 12-05） */
+const XUANZI_WINDUP = full({ ...liPoses.crouch, pitch: -38, kneeR: 104, twist: 34, headPitch: 20 });
 // 回头瞟：第二、三跳落脚往左后方瞟一眼（脸朝南边）。身子前探 30～40° 时光扭头，「正面」那一镜里看见的是他头顶，
 //   所以胸口跟着拧三成半、身子抬到前探 12°、头微抬（那几发在他身后上头）
 const peek = (a: number) => 70 * bump(a, 5.19, 5.31) + 80 * bump(a, 5.38, 5.5);
-// 第四跳落地一直盯着扑上来的那发（起跳架势里胸口已经拧过去），转起来才松
-const stare = (a: number) => 85 * smoothstep01(win(a, 5.55, 5.6)) * (1 - smoothstep01(win(a, XUANZI.t0, XUANZI.t0 + 0.05)));
+// 第四跳落地一直盯着扑上来的那发（起跳架势里胸口已经拧过去 34°，头再转 40°；再多方盒头的角就插进右上臂），
+//   第四跳后半就开始转、0.1 秒转过去，转起来才松
+const stare = (a: number) => 40 * smoothstep01(win(a, 5.5, 5.6)) * (1 - smoothstep01(win(a, XUANZI.t0, XUANZI.t0 + 0.05)));
 const withGlance = (a: number, j: Joints): Joints => {
   const p = peek(a), k = p / 80;
   return { ...j, pitch: lerp(j.pitch, Math.max(j.pitch, -12), k), headPitch: lerp(j.headPitch, 8, k), twist: (j.twist ?? 0) + 0.35 * p, headYaw: 0.65 * p + stare(a) };
