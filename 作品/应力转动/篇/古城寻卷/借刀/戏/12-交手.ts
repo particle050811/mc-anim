@@ -407,6 +407,10 @@ const liTrack = poseTrack([
 
 // 撑地不到 3 帧就不屈膝缓冲、不蹬直（疾跑.ts 的 shortStanceSec，同 起-姿势.ts）：原来每一落步膝一帧 112 → 141 → 115、另一条 75 → 12 → 67 一闪（姿势体检）
 const LI_SPRINT = { crouch: 0.6, burst: 1, shortStanceSec: 3 / 60 };
+// 摆动腿的膝只压 45° 以上那截，峰值 143 → 110：方块腿折过 110～115 小腿就埋进大腿（docs/方块人姿势.md），膝每步甩过 140 再落回来就是一步抽一下
+//   （姿势体检超出活动度、一闪而过，用户 12-05 要像真人）。45° 以下不动（撑地的腿在 16～32），落脚、脚步声照旧
+const SWING_KNEE_FROM = 45;
+const swingKnee = (knee = 0) => (knee <= SWING_KNEE_FROM ? knee : SWING_KNEE_FROM + (knee - SWING_KNEE_FROM) * ((110 - SWING_KNEE_FROM) / (143 - SWING_KNEE_FROM)));
 const leap1Flip = (a: number) => (a > T.liJump && a < T.liLand ? 360 * smoothstep01(win(a, T.liJump + 0.1, T.liLand - 0.16)) : 0);
 
 const bladeAt = (a: number): BladeAim => {
@@ -427,7 +431,8 @@ export const liYingAt = (a: number): LiYingState => {
   if (a >= T.liRun && a < T.liStop) {
     const k = smoothstep01(win(a, T.liRun, T.liRun + 0.06)) * (1 - smoothstep01(win(a, T.liStop - 0.08, T.liStop)));
     if (k > 0) {
-      const legs = sprintPose(p, yaw, dist3(run1.from, p) / sprintStride(run1.v), run1.v, LI_SPRINT);
+      const sprint = sprintPose(p, yaw, dist3(run1.from, p) / sprintStride(run1.v), run1.v, LI_SPRINT);
+      const legs = { ...sprint, kneeR: swingKnee(sprint.kneeR), kneeL: swingKnee(sprint.kneeL) };
       const mixed = mixPose(keyed, legs, k);
       pose = { ...mixed, loc: lerpV(keyed.loc, legs.loc, k) as V3, armR: lerp(keyed.armR ?? 0, legs.armR ?? 0, k * 0.5), armL: lerp(keyed.armL ?? 0, legs.armL ?? 0, k * 0.4) };
     }
