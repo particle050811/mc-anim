@@ -132,8 +132,16 @@ const boom = wardenSonicBoom({ from: turnHp.end, target: boomAim, startSec: T0.b
 const topMid = lerpV(endB3.hp, endB3.liu, 0.5) as V3;
 const listenTop = wardenListen({ from: boom.end, startSec: boom.t1 - 0.15, source: topMid, sec: SEC - boom.t1 + 0.6 });
 export const wardenMove = wardenChain([roar10, leap, turnLiu, charge, punch, hopBack, listenLiu, turnHp, boom, listenTop], 0.1);
+// 直拳拉拳时左臂往前送的那一份（比 READY 的 −8° 更往前的部分）只留三成：盾面离它根只有 1.6 格，照招式往前甩 54°，
+//   左拳 181～188 帧穿过还没裂的盾、伸到刘心忠脸前（看片 12-05：拳头穿过完好的盾）；留三成时左臂方盒离盾面最近 0.05 格。出拳的右手、裂碎的时刻不动
+const PUNCH_OFF_ARM = 0.3;
+const punchOffArm = (s: WardenState, a: number): WardenState => {
+  const arm = s.layer?.left_arm?.rot;
+  if (!arm || a < punch.t0 - 0.1 || a > strikeEv.sec || arm[0] >= -8) return s;
+  return { ...s, layer: { ...s.layer, left_arm: { ...s.layer!.left_arm, rot: [-8 + (arm[0] + 8) * PUNCH_OFF_ARM, arm[1], arm[2]] } } };
+};
 export const wardenAt = (a: number): WardenState => {
-  const s = wardenFrameState(wardenMove, a, 10);
+  const s = punchOffArm(wardenFrameState(wardenMove, a, 10), a);
   // 听见刘心忠脚步与墙沿碎砖时触须高亮闪烁
   const alert = (a >= T0.turnLiu0 - 0.12 && a < T0.charge0 + 0.2) || (a >= T0.hpSlipBrick && a < T0.boom + 0.15);
   return alert ? { ...s, tendril: 1 } : s;
