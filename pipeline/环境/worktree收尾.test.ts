@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { finishWorktree, type FinishOptions } from './worktree收尾.ts';
+import { finishCheckArgs, finishWorktree, type FinishOptions } from './worktree收尾.ts';
 import { addWorktree, commitFile, git, makeTestRepo, mergeInto, writeFile, type TestRepo } from './worktree测试仓库.ts';
 
 const repos: TestRepo[] = [];
@@ -34,7 +34,7 @@ const run = async (repo: TestRepo, o: Partial<FinishOptions> & { branch: string 
       checked.push(dir);
       return 0;
     },
-    checkCommandText: (dir) => `cd ${dir} && ./anim check`,
+    checkCommandText: (dir) => `cd ${dir} && ./anim ${finishCheckArgs.join(' ')}`,
     log: (l) => lines.push(l),
     now: Date.UTC(2026, 11, 6, 4, 5),
     ...o,
@@ -58,7 +58,7 @@ describe('anim wt done', () => {
     expect(fs.existsSync(path.join(wtDir, '预览', '图.png'))).toBe(true);
     expect(fs.existsSync(path.join(repo.dataRoot, 'archive'))).toBe(false);
     expect(text).toMatch(/^预演：anim wt done 功能（只看不动，加 --apply 才动手）/);
-    expect(text).toMatch(/会在 worktree 里跑：cd .*功能 && \.\/anim check（预演不跑）/);
+    expect(text).toMatch(/1\. anim check --all-works\n\s+会在 worktree 里跑：cd .*功能 && \.\/anim check --all-works（预演不跑）/);
     expect(text).toMatch(/试合（git merge-tree）没有冲突/);
     expect(text).toMatch(/会在主检出跑：git merge --no-ff -m '合并 功能：加功能' 功能/);
     expect(text).toMatch(/不要，随 worktree 一起删：.*node_modules\/.*（webpack 缓存 2 KB）/);
@@ -135,7 +135,7 @@ describe('anim wt done', () => {
     const before = mainTip(repo);
     const { result, text } = await run(repo, { branch: '功能', message: '加功能', apply: true, runCheck: async () => 1 });
     expect(result).toMatchObject({ ok: false, stoppedAtStep: 1 });
-    expect(text).toMatch(/✗ 停在第 1 步（anim check）：anim check 没过（退出码 1）/);
+    expect(text).toMatch(/✗ 停在第 1 步（anim check --all-works）：anim check --all-works 没过（退出码 1）/);
     expect(text).toMatch(/已做：无\n\s+没做：第 1 步到第 6 步/);
     expect(mainTip(repo)).toBe(before);
     expect(fs.existsSync(wtDir)).toBe(true);
@@ -169,7 +169,7 @@ describe('anim wt done', () => {
     expect(result).toMatchObject({ ok: false, stoppedAtStep: 2 });
     expect(text).toMatch(/合并有冲突，已经 git merge --abort 退回去了，主检出没动/);
     expect(text).toMatch(/冲突：共用\.txt/);
-    expect(text).toMatch(/已做：anim check 过了\n\s+没做：第 2 步到第 6 步/);
+    expect(text).toMatch(/已做：anim check --all-works 过了\n\s+没做：第 2 步到第 6 步/);
     expect(merging(repo)).toBe(false);
     expect(git(repo.mainDir, 'status', '--porcelain')).toBe('');
     expect(git(repo.mainDir, 'log', '-1', '--format=%s')).toBe('check 时 main 改共用');

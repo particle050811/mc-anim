@@ -1,6 +1,6 @@
 // anim wt done <名>：照 CLAUDE.md 的收尾流程一步步做（用户 12-06 让做成命令：以前全靠手，会话里写过 git worktree remove 的 231 份、清点被忽略文件的只有 40 份）。
 // 默认只预演，--apply 才动手；哪一步不过就停，打印做到了哪一步。步骤：
-//   1. 在 worktree 里跑 anim check  2. 在主检出 git merge --no-ff（主检出要在 main 上、没有没提交的改动；.agents/memory/ 下的放过）
+//   1. 在 worktree 里跑完整的 anim check --all-works  2. 在主检出 git merge --no-ff（主检出要在 main 上、没有没提交的改动；.agents/memory/ 下的放过）
 //   3. git cherry main <分支> 没有 +  4. 清点被忽略的文件，node_modules、缓存以外的挪进数据根 archive/wt/<名>/
 //   5. git worktree remove  6. 删分支
 // --merged-into <分支>：已经并进别的分支的只收尾不合并：跳过 1、2，第 3 步对那个分支核 cherry。
@@ -32,7 +32,10 @@ import {
   type StatusEntry,
 } from './worktree盘点.ts';
 
-export const finishStepNames = ['anim check', '合并进 main', 'cherry 核对', '清点被忽略的文件', '删 worktree', '删分支'] as const;
+/** 第 1 步跑的 check：完整那档、全部作品（改 engine/、库/ 会动到各部作品；完整档会跑和 main 分叉以来改动相关的测试）。--all-works 不能带 --work */
+export const finishCheckArgs = ['check', '--all-works'] as const;
+const checkStepName = `anim ${finishCheckArgs.join(' ')}`;
+export const finishStepNames = [checkStepName, '合并进 main', 'cherry 核对', '清点被忽略的文件', '删 worktree', '删分支'] as const;
 
 export type FinishOptions = {
   mainDir: string;
@@ -45,7 +48,7 @@ export type FinishOptions = {
   apply: boolean;
   /** 跑这条命令的代码根和当前目录：在要删的 worktree 里就不干 */
   runningIn: readonly string[];
-  /** 在 worktree 里跑 anim check，返回退出码 */
+  /** 在 worktree 里跑 anim <finishCheckArgs>，返回退出码 */
   runCheck: (worktreeDir: string) => Promise<number>;
   /** 打印给人看的 check 命令 */
   checkCommandText: (worktreeDir: string) => string;
@@ -181,7 +184,7 @@ export const finishWorktree = async (o: FinishOptions): Promise<FinishResult> =>
   };
   if (needsMerge) {
     if (!wt || wtGone) {
-      block(0, `${branch} 没有 worktree，跑不了 anim check：已经并进别的分支就用 --merged-into <分支>，不然先开个检出跑过 check 再合`);
+      block(0, `${branch} 没有 worktree，跑不了 ${checkStepName}：已经并进别的分支就用 --merged-into <分支>，不然先开个检出跑过 check 再合`);
       return finish();
     }
     if (!o.message?.trim() && block(0, '合并要写说明：--message <一句话>，合并提交写成「合并 <分支>：<说明>」')) return finish();
@@ -189,8 +192,8 @@ export const finishWorktree = async (o: FinishOptions): Promise<FinishResult> =>
     if (o.apply && conflicts?.length && block(0, conflictText, listSome(conflicts.map((f) => `冲突：${f}`)))) return finish();
   }
 
-  // ---------- 1. anim check ----------
-  log('1. anim check');
+  // ---------- 1. check ----------
+  log(`1. ${checkStepName}`);
   if (!mergeMode) log(`   跳过：--merged-into ${target}，不合并就不用 check`);
   else if (alreadyInMain) log('   跳过：分支已经在 main 里了，不用合并');
   else {
@@ -199,10 +202,10 @@ export const finishWorktree = async (o: FinishOptions): Promise<FinishResult> =>
       log(`   ${o.checkCommandText(wt!.dir)}`);
       const code = await o.runCheck(wt!.dir);
       if (code !== 0) {
-        block(1, `anim check 没过（退出码 ${code}），见上面的输出`);
+        block(1, `${checkStepName} 没过（退出码 ${code}），见上面的输出`);
         return finish();
       }
-      doneSteps.push('anim check 过了');
+      doneSteps.push(`${checkStepName} 过了`);
     }
   }
 

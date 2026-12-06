@@ -9,14 +9,14 @@ import { bytesPath, readAssetLock } from '../资产/资产锁.ts';
 import { readReleaseLock, missingAttachmentCount } from '../分发/发布锁.ts';
 import { allConfig, config, dataPath, dataRoot, isMac, isWindows } from './配置.ts';
 import { codeRoot, mainCheckout } from './路径.ts';
-import { currentWork, getSpecifiedWork, listWorks } from './作品.ts';
+import { currentWork, listWorks } from './作品.ts';
 import { readMemory, readingNote } from './资源.ts';
 import { expectedVersion, browserLocation } from '../渲/浏览器.ts';
 import { runForeground, tryRun } from './子进程.ts';
 import { installDeps, openWorktree, worktreeDir } from './开worktree.ts';
 import { commandLineText } from './命令文本.ts';
 import { collectInventory, formatInventory, memoryDirPrefix } from './worktree盘点.ts';
-import { finishWorktree } from './worktree收尾.ts';
+import { finishCheckArgs, finishWorktree } from './worktree收尾.ts';
 import { utcTime } from '../运行记录/记录.ts';
 
 type CheckResult = { items: string; 过: boolean; required: boolean; note: string };
@@ -197,7 +197,7 @@ const wtHelp = () =>
     '',
     'done：照 CLAUDE.md 的收尾流程走，默认只预演（打印每一步会做什么、哪里会挡），加 --apply 才动手；任何一步不过就停，打印做到了哪一步、哪些没做：',
     '  开始前：分支和 worktree 要在；worktree 里没有没提交的改动（不会跟着合并，git worktree remove 也不删）；不在要删的 worktree 里跑（到主检出跑）；要合并的得有 --message。',
-    '  1. 在 worktree 里跑它自己的 anim check（给了 --work 就带上）；预演不跑。',
+    '  1. 在 worktree 里跑它自己的完整 anim check --all-works：三部作品都查（改 engine/、库/ 会动到各部作品），完整档会跑和 main 分叉以来改动相关的测试；预演不跑。',
     `  2. 在主检出 git merge --no-ff -m '合并 <名>：<说明>' <名>（--message 写说明，已经以「合并 <名>」开头的原样用）。主检出要在 main 上、没有没提交的改动，否则停；${memoryDirPrefix} 下的改动放过（项目记忆只改文件、由用户统一整理提交），另列一行「放过：${memoryDirPrefix} 的 N 处改动」；合并要碰到那些文件时 git 自己会拒绝，就停在这步。有冲突就 git merge --abort 退回去，主检出不留半截合并。分支已经在 main 里的跳过 1、2。`,
     '  3. git cherry main <名> 核对没有 +。',
     `  4. 清点被忽略的文件（git status --ignored）：node_modules（含 webpack 缓存）、.venv、__pycache__ 这类缓存、Gradle 构建产物、.DS_Store、wt new 拷来的 .claude/skills 随 worktree 删；别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）挪进数据根 archive/wt/<名>/（已经有同名的就加 -<UTC 月日-时分>），旁边写 来源.txt。`,
@@ -212,15 +212,11 @@ const wtHelp = () =>
   ].join('\n');
 
 const animIn = (dir: string) => path.join(dir, isWindows ? 'anim.cmd' : 'anim');
-const checkArgs = () => {
-  const work = getSpecifiedWork();
-  return [...(work ? ['--work', work] : []), 'check'];
-};
 
 export const worktreeCommands: Record<string, Command> = {
   wt: {
     usage: wtUsage,
-    note: 'new：开 worktree 并备好依赖（并行任务、子 Agent 都用它）。list：盘点各 worktree、分支（比 main 领先落后、cherry、未提交、占多大和 webpack 缓存、最后提交和改动、并进了谁）、stash、mc-anim-wt/ 下的异常目录。done：收尾，默认只预演，--apply 依次 check、合进 main、cherry 核对、被忽略的有用文件挪进 archive/wt/<名>/、删 worktree、删分支，哪步不过就停；--merged-into 只收尾不合并。详见 anim help wt',
+    note: 'new：开 worktree 并备好依赖（并行任务、子 Agent 都用它）。list：盘点各 worktree、分支（比 main 领先落后、cherry、未提交、占多大和 webpack 缓存、最后提交和改动、并进了谁）、stash、mc-anim-wt/ 下的异常目录。done：收尾，默认只预演，--apply 依次 anim check --all-works、合进 main、cherry 核对、被忽略的有用文件挪进 archive/wt/<名>/、删 worktree、删分支，哪步不过就停；--merged-into 只收尾不合并。详见 anim help wt',
     help: wtHelp,
     跑: async (args, runRecord) => {
       const sub = args[0];
@@ -253,8 +249,8 @@ export const worktreeCommands: Record<string, Command> = {
           message: p.value['--message'],
           apply,
           runningIn: [codeRoot(), process.cwd()],
-          runCheck: (dir) => runForeground([animIn(dir), ...checkArgs()], { cwd: dir }),
-          checkCommandText: (dir) => `cd ${commandLineText([dir])} && ${commandLineText([`.${path.sep}${path.basename(animIn(dir))}`, ...checkArgs()])}`,
+          runCheck: (dir) => runForeground([animIn(dir), ...finishCheckArgs], { cwd: dir }),
+          checkCommandText: (dir) => `cd ${commandLineText([dir])} && ${commandLineText([`.${path.sep}${path.basename(animIn(dir))}`, ...finishCheckArgs])}`,
           log: (line) => console.log(line),
         });
         // 屏幕上 finishWorktree 已经打过，结果直接记进运行记录，不经 runRecord.log 再打一遍
