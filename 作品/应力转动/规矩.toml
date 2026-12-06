@@ -618,7 +618,7 @@ id = "响度"
 "level" = "参考"
 "quotes" = []
 "appliesTo" = "整片合成"
-"provenance" = ["M/chapter6-sound-mix.md"]
+"provenance" = ["M/chapter6-sound-mix.md", "docs/架构.md「指纹、过期和验收」（整片拉到 −16 LUFS）"]
 "placement" = ["pipeline/合成/成片.ts targetLoudness、truePeakLimit（台词每句 −18 LUFS 是配音时定的，不在本仓库）"]
 "exceptions" = []
 
