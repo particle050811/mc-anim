@@ -14,13 +14,14 @@ const segMap = new Map(segs.map((s) => [s.key, s]));
 const expand = (toml: string) => expandCutList(parseCutList(toml), segs, 60);
 
 describe('剪辑表：读表', () => {
-  it('片段数组里的段、到、起、止、定格、声淡、注、黑场都认；[[片段]] 写法一样', () => {
+  it('片段数组里的段、到、起、止、定格、声淡、画淡、注、黑场都认；[[片段]] 写法一样', () => {
     const a = parseCutList('"片段" = [\n  { "段" = "1-乙", "起" = 0.5, "止" = 1.5, "注" = "高光" },\n  { "黑场" = 0.1 },\n  { "段" = "1-甲", "到" = "1-丙", "止" = 0.5, "定格" = 1, "声淡出" = 0.2 },\n]');
     expect(a).toEqual([
-      { kind: 'segment', segment: '1-乙', until: null, startSec: 0.5, endSec: 1.5, freezeSec: null, fadeInSec: null, fadeOutSec: null, note: '高光' },
+      { kind: 'segment', segment: '1-乙', until: null, startSec: 0.5, endSec: 1.5, freezeSec: null, fadeInSec: null, fadeOutSec: null, pictureFadeInSec: null, pictureFadeOutSec: null, note: '高光' },
       { kind: 'black', sec: 0.1, note: null },
-      { kind: 'segment', segment: '1-甲', until: '1-丙', startSec: null, endSec: 0.5, freezeSec: 1, fadeInSec: null, fadeOutSec: 0.2, note: null },
+      { kind: 'segment', segment: '1-甲', until: '1-丙', startSec: null, endSec: 0.5, freezeSec: 1, fadeInSec: null, fadeOutSec: 0.2, pictureFadeInSec: null, pictureFadeOutSec: null, note: null },
     ]);
+    expect(parseCutList('"片段" = [ { "段" = "1-甲", "画淡入" = 0.5, "画淡出" = 0.25 } ]')[0]).toMatchObject({ pictureFadeInSec: 0.5, pictureFadeOutSec: 0.25 });
     expect(parseCutList('[["片段"]]\n"段" = "1-甲"\n[["片段"]]\n"黑场" = 0.05\n')).toHaveLength(2);
   });
 
@@ -28,6 +29,8 @@ describe('剪辑表：读表', () => {
     expect(() => parseCutList('"片段" = [ { "段" = "1-甲", "至" = 1 } ]')).toThrow(/不认识「至」/);
     expect(() => parseCutList('"片段" = [ { "起" = 1 } ]')).toThrow(/要写 段/);
     expect(() => parseCutList('"片段" = [ { "段" = "1-甲", "起" = -1 } ]')).toThrow(/负数/);
+    expect(() => parseCutList('"片段" = [ { "段" = "1-甲", "画淡出" = -0.1 } ]')).toThrow(/画淡出 不能是负数/);
+    expect(() => parseCutList('"片段" = [ { "黑场" = 0.1, "画淡入" = 0.1 } ]')).toThrow(/黑场只写/);
     expect(() => parseCutList('"片段" = [ { "黑场" = 0 } ]')).toThrow(/大于 0/);
     expect(() => parseCutList('"片段" = [ { "黑场" = 0.1, "段" = "1-甲" } ]')).toThrow(/黑场只写/);
     expect(() => parseCutList('"段落" = []')).toThrow(/顶层只认/);
@@ -75,6 +78,18 @@ describe('剪辑表：展开逐截', () => {
     ]);
   });
 
+  it('画淡入给头一截、画淡出给末一截（按帧）；有定格时画淡出给定格那截；黑场不淡；画淡比截长报错', () => {
+    const p = expand('"片段" = [ { "段" = "1-甲", "到" = "1-乙", "画淡入" = 0.5, "画淡出" = 0.25 }, { "黑场" = 0.25 }, { "段" = "1-丙", "止" = 0.5, "定格" = 0.6, "画淡出" = 0.4 } ]');
+    expect(p.map((x) => [x.kind, x.segment, x.pictureFadeInFrames, x.pictureFadeOutFrames])).toEqual([
+      ['segment', '1-甲', 30, 0],
+      ['segment', '1-乙', 0, 15],
+      ['black', null, 0, 0],
+      ['segment', '1-丙', 0, 0],
+      ['freeze', '1-丙', 0, 24],
+    ]);
+    expect(() => expand('"片段" = [ { "段" = "1-甲", "止" = 0.1, "画淡入" = 0.5 } ]')).toThrow(/画淡 0.5 秒比这一截/);
+  });
+
   it('清单里没有的段、到排在前面、止超出段长、不到一帧、声淡比截还长都报错', () => {
     expect(() => expand('"片段" = [ { "段" = "1-丁" } ]')).toThrow(/清单里没有段「1-丁」/);
     expect(() => expand('"片段" = [ { "段" = "1-乙", "到" = "1-甲" } ]')).toThrow(/排在「1-乙」前面/);
@@ -86,7 +101,7 @@ describe('剪辑表：展开逐截', () => {
   it('逐截表：一截一行，段内、成片的帧和秒', () => {
     const p = expand('"片段" = [ { "段" = "1-乙", "起" = 0.5, "止" = 1.5, "注" = "高光" }, { "黑场" = 0.05 } ]');
     const rows = cutTableTsv(p, 60, new Map([['1-乙', 'f'.repeat(64)]])).trim().split('\n').map((l) => l.split('\t'));
-    expect(rows[1]).toEqual(['1', '1', '段', '1-02', '1-乙', 'f'.repeat(16), '30', '90', '0.500', '1.500', '0', '60', '0.000', '1.000', '60', '5.0', '5.0', '高光']);
+    expect(rows[1]).toEqual(['1', '1', '段', '1-02', '1-乙', 'f'.repeat(16), '30', '90', '0.500', '1.500', '0', '60', '0.000', '1.000', '60', '5.0', '5.0', '0', '0', '高光']);
     expect(rows[2]!.slice(0, 5)).toEqual(['2', '2', '黑场', '', '']);
   });
 });

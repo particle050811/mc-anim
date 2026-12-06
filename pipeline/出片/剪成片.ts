@@ -50,8 +50,13 @@ const encodePieceArgs = (p: CutPiece, slice: string | null, out: string, fps: nu
     '-fps_mode', 'passthrough', '-frames:v', String(p.frameCount), out];
   const retime = `settb=1/${fps},setpts=N`;
   if (p.kind === 'black') return ['-f', 'lavfi', '-i', `color=c=black:s=${size.width}x${size.height}:r=${fps}`, '-vf', retime, ...encode];
-  const vf = p.kind === 'freeze' ? `trim=start_frame=${p.from}:end_frame=${p.to},${retime},tpad=stop_mode=clone:stop=${p.frameCount - 1}` : `trim=start_frame=${p.from}:end_frame=${p.to},${retime}`;
-  return ['-i', slice!, '-vf', vf, ...encode];
+  const base = p.kind === 'freeze' ? `trim=start_frame=${p.from}:end_frame=${p.to},${retime},tpad=stop_mode=clone:stop=${p.frameCount - 1}` : `trim=start_frame=${p.from}:end_frame=${p.to},${retime}`;
+  // 画淡入、画淡出：截好（定格补好帧）以后按这一截自己的帧号淡，黑是 tv 范围的黑（Y=16），和黑场一样
+  const fades = [
+    ...(p.pictureFadeInFrames > 0 ? [`fade=t=in:s=0:n=${p.pictureFadeInFrames}`] : []),
+    ...(p.pictureFadeOutFrames > 0 ? [`fade=t=out:s=${p.frameCount - p.pictureFadeOutFrames}:n=${p.pictureFadeOutFrames}`] : []),
+  ];
+  return ['-i', slice!, '-vf', [base, ...fades].join(','), ...encode];
 };
 
 /** checkSegments：渲之前查用到的段（命令里查段框架的声音表和 cue 对没对齐）；backend 默认真的（渲/后端.ts），测试传假的 */

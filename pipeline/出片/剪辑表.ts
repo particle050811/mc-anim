@@ -13,7 +13,7 @@ export const blackKey = '黑场';
 export const freezeKey = '定格';
 
 export type CutEntry =
-  | { kind: 'segment'; segment: string; until: string | null; startSec: number | null; endSec: number | null; freezeSec: number | null; fadeInSec: number | null; fadeOutSec: number | null; note: string | null }
+  | { kind: 'segment'; segment: string; until: string | null; startSec: number | null; endSec: number | null; freezeSec: number | null; fadeInSec: number | null; fadeOutSec: number | null; pictureFadeInSec: number | null; pictureFadeOutSec: number | null; note: string | null }
   | { kind: 'black'; sec: number; note: string | null };
 
 /** 一段在整部作品正片里的位置（帧是成片帧率的帧） */
@@ -33,12 +33,15 @@ export type CutPiece = {
   /** 这截声音开头、结尾淡几个样本（和前后一截在整部作品里本来就接着的是 0） */
   fadeInSamples: number;
   fadeOutSamples: number;
+  /** 画面开头从黑淡入、结尾淡到黑各几帧（画淡入、画淡出；没写是 0） */
+  pictureFadeInFrames: number;
+  pictureFadeOutFrames: number;
   note: string | null;
   /** 剪辑表第几条（从 1 起） */
   entry: number;
 };
 
-const segmentKeys = new Set(['段', '到', '起', '止', '定格', '声淡入', '声淡出', '注']);
+const segmentKeys = new Set(['段', '到', '起', '止', '定格', '声淡入', '声淡出', '画淡入', '画淡出', '注']);
 const blackKeys = new Set(['黑场', '注']);
 
 const num = (v: unknown, label: string, at: string): number | null => {
@@ -78,9 +81,10 @@ export const parseCutList = (text: string, label = '剪辑表'): CutEntry[] => {
     if (!segment) throw new Error(`${label} 第 ${at} 条要写 段 = "<段键>" 或 黑场 = 秒`);
     const entry: CutEntry = {
       kind: 'segment', segment, until: str(o['到'], '到', at), startSec: num(o['起'], '起', at), endSec: num(o['止'], '止', at), freezeSec: num(o['定格'], '定格', at),
-      fadeInSec: num(o['声淡入'], '声淡入', at), fadeOutSec: num(o['声淡出'], '声淡出', at), note: str(o['注'], '注', at),
+      fadeInSec: num(o['声淡入'], '声淡入', at), fadeOutSec: num(o['声淡出'], '声淡出', at),
+      pictureFadeInSec: num(o['画淡入'], '画淡入', at), pictureFadeOutSec: num(o['画淡出'], '画淡出', at), note: str(o['注'], '注', at),
     };
-    for (const [k, v] of [['定格', entry.freezeSec], ['声淡入', entry.fadeInSec], ['声淡出', entry.fadeOutSec], ['起', entry.startSec]] as const) if (v !== null && v < 0) throw new Error(`${label} 第 ${at} 条：${k} 不能是负数`);
+    for (const [k, v] of [['定格', entry.freezeSec], ['声淡入', entry.fadeInSec], ['声淡出', entry.fadeOutSec], ['画淡入', entry.pictureFadeInSec], ['画淡出', entry.pictureFadeOutSec], ['起', entry.startSec]] as const) if (v !== null && v < 0) throw new Error(`${label} 第 ${at} 条：${k} 不能是负数`);
     if (entry.freezeSec !== null && !(entry.freezeSec > 0)) throw new Error(`${label} 第 ${at} 条：定格要大于 0 秒`);
     return entry;
   });
@@ -156,14 +160,14 @@ export const expandCutList = (entries: readonly CutEntry[], segs: readonly CutSe
     if (i === undefined) throw new Error(`剪辑表第 ${at} 条：清单里没有段「${key}」（写段键，如 ${segs.slice(0, 2).map((s) => s.key).join('、')}）`);
     return i;
   };
-  type Draft = Omit<CutPiece, 'filmStart' | 'fadeInSamples' | 'fadeOutSamples'> & { fadeInSec: number | null; fadeOutSec: number | null };
+  type Draft = Omit<CutPiece, 'filmStart' | 'fadeInSamples' | 'fadeOutSamples' | 'pictureFadeInFrames' | 'pictureFadeOutFrames'> & { fadeInSec: number | null; fadeOutSec: number | null; pictureFadeInSec: number | null; pictureFadeOutSec: number | null };
   const drafts: Draft[] = [];
   entries.forEach((e, k) => {
     const at = k + 1;
     if (e.kind === 'black') {
       const frameCount = secToFrame(e.sec, fps);
       if (frameCount < 1) throw new Error(`剪辑表第 ${at} 条：黑场 ${e.sec} 秒不到半帧`);
-      drafts.push({ kind: 'black', segment: null, serial: null, from: 0, to: 0, frameCount, note: e.note, entry: at, fadeInSec: null, fadeOutSec: null });
+      drafts.push({ kind: 'black', segment: null, serial: null, from: 0, to: 0, frameCount, note: e.note, entry: at, fadeInSec: null, fadeOutSec: null, pictureFadeInSec: null, pictureFadeOutSec: null });
       return;
     }
     const first = find(e.segment, at);
@@ -175,7 +179,10 @@ export const expandCutList = (entries: readonly CutEntry[], segs: readonly CutSe
       const to = i === last && e.endSec !== null ? secToFrame(e.endSec, fps) : s.frameCount;
       if (to > s.frameCount) throw new Error(`剪辑表第 ${at} 条：${s.key} 只有 ${s.frameCount} 帧（${(s.frameCount / fps).toFixed(3)} 秒），止 ${e.endSec} 秒是第 ${to} 帧`);
       if (to - from < 1) throw new Error(`剪辑表第 ${at} 条：${s.key} 起 ${e.startSec ?? 0} 秒（第 ${from} 帧）到止 ${e.endSec ?? '段尾'}（第 ${to} 帧）不到一帧`);
-      drafts.push({ kind: 'segment', segment: s.key, serial: s.serial, from, to, frameCount: to - from, note: e.note, entry: at, fadeInSec: i === first ? e.fadeInSec : null, fadeOutSec: i === last && e.freezeSec === null ? e.fadeOutSec : null });
+      drafts.push({
+        kind: 'segment', segment: s.key, serial: s.serial, from, to, frameCount: to - from, note: e.note, entry: at, fadeInSec: i === first ? e.fadeInSec : null, fadeOutSec: i === last && e.freezeSec === null ? e.fadeOutSec : null,
+        pictureFadeInSec: i === first ? e.pictureFadeInSec : null, pictureFadeOutSec: i === last && e.freezeSec === null ? e.pictureFadeOutSec : null,
+      });
     }
     if (e.freezeSec !== null) {
       const prev = drafts[drafts.length - 1]!;
@@ -183,7 +190,8 @@ export const expandCutList = (entries: readonly CutEntry[], segs: readonly CutSe
       if (frameCount < 1) throw new Error(`剪辑表第 ${at} 条：定格 ${e.freezeSec} 秒不到半帧`);
       // 定格静音：声淡出给在前一截的末尾（声音停在 止，画面停住）
       prev.fadeOutSec = e.fadeOutSec;
-      drafts.push({ kind: 'freeze', segment: prev.segment, serial: prev.serial, from: prev.to - 1, to: prev.to, frameCount, note: e.note, entry: at, fadeInSec: null, fadeOutSec: null });
+      // 画淡出给在定格这一截：停住以后再暗下去
+      drafts.push({ kind: 'freeze', segment: prev.segment, serial: prev.serial, from: prev.to - 1, to: prev.to, frameCount, note: e.note, entry: at, fadeInSec: null, fadeOutSec: null, pictureFadeInSec: null, pictureFadeOutSec: e.pictureFadeOutSec });
     }
   });
   const workAt = (d: Draft, frame: number) => segs[index.get(d.segment!)!]!.workStartFrame + frame;
@@ -197,6 +205,12 @@ export const expandCutList = (entries: readonly CutEntry[], segs: readonly CutSe
     }
     return cut ? Math.min(Math.round(defaultDeclickSec * rate), Math.floor(max / 2)) : 0;
   };
+  const toFrames = (sec: number | null, d: Draft) => {
+    if (sec === null) return 0;
+    const n = secToFrame(sec, fps);
+    if (n > d.frameCount) throw new Error(`剪辑表第 ${d.entry} 条：画淡 ${sec} 秒比这一截（${(d.frameCount / fps).toFixed(3)} 秒）还长`);
+    return n;
+  };
   let filmStart = 0;
   return drafts.map((d, i) => {
     const silent = d.kind !== 'segment';
@@ -204,6 +218,7 @@ export const expandCutList = (entries: readonly CutEntry[], segs: readonly CutSe
       kind: d.kind, segment: d.segment, serial: d.serial, from: d.from, to: d.to, filmStart, frameCount: d.frameCount,
       fadeInSamples: silent ? 0 : toSamples(d.fadeInSec, !joined(drafts[i - 1], d), d),
       fadeOutSamples: silent ? 0 : toSamples(d.fadeOutSec, !joined(d, drafts[i + 1]), d),
+      pictureFadeInFrames: toFrames(d.pictureFadeInSec, d), pictureFadeOutFrames: toFrames(d.pictureFadeOutSec, d),
       note: d.note, entry: d.entry,
     };
     filmStart += d.frameCount;
@@ -343,9 +358,9 @@ export const remapTimeline = (body: TimelineBody, pieces: readonly CutPiece[], s
 export const cutTableTsv = (pieces: readonly CutPiece[], fps: number, fingerprints: ReadonlyMap<string, string>) => {
   const sec = (f: number) => (f / fps).toFixed(3);
   const kindName = { segment: '段', black: blackKey, freeze: freezeKey } as const;
-  return '截\t条\t类\t编号\t段\t画面指纹\t段内起帧\t段内止帧\t段内起秒\t段内止秒\t成片起帧\t成片止帧\t成片起秒\t成片止秒\t帧数\t声淡入毫秒\t声淡出毫秒\t注\n' +
+  return '截\t条\t类\t编号\t段\t画面指纹\t段内起帧\t段内止帧\t段内起秒\t段内止秒\t成片起帧\t成片止帧\t成片起秒\t成片止秒\t帧数\t声淡入毫秒\t声淡出毫秒\t画淡入帧\t画淡出帧\t注\n' +
     pieces.map((p, i) => [i + 1, p.entry, kindName[p.kind], p.serial ?? '', p.segment ?? '', p.segment ? (fingerprints.get(p.segment)?.slice(0, 16) ?? '') : '',
       p.kind === 'black' ? '' : p.from, p.kind === 'black' ? '' : p.to, p.kind === 'black' ? '' : sec(p.from), p.kind === 'black' ? '' : sec(p.to),
       p.filmStart, p.filmStart + p.frameCount, sec(p.filmStart), sec(p.filmStart + p.frameCount), p.frameCount,
-      ((p.fadeInSamples / cutSampleRate) * 1000).toFixed(1), ((p.fadeOutSamples / cutSampleRate) * 1000).toFixed(1), p.note ?? ''].join('\t') + '\n').join('');
+      ((p.fadeInSamples / cutSampleRate) * 1000).toFixed(1), ((p.fadeOutSamples / cutSampleRate) * 1000).toFixed(1), p.pictureFadeInFrames, p.pictureFadeOutFrames, p.note ?? ''].join('\t') + '\n').join('');
 };
