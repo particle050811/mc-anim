@@ -211,6 +211,6 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   timer('写表');
   opts.runRecord.artifacts.push(filmPath);
   console.log(`成片 ${filmPath}：${manifest.durationSec.toFixed(3)} 秒，${totalFrames} 帧，${finalSound.lufs.toFixed(1)} LUFS，真峰值 ${finalSound.truePeak.toFixed(1)} dBTP`);
-  if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付；5 小时没动就删，要给人看挪进预览夹）在 ${dir}`);
+  if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付：草稿只给 Agent 自己看，5 小时没动就删；给人看的不加 --draft，出到交付）在 ${dir}`);
   return { dir, film: filmPath, manifest, pieces };
 };
