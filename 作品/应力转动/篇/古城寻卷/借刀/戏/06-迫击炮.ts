@@ -471,12 +471,33 @@ const liKeys: PoseKey[] = [
   { t: endA, pose: { ...poses.iaiReady, headPitch: 5, headYaw: -41 } },
 ];
 const liTrack = poseTrack(liKeys);
-// 按跳的进度摆腿、手的那几跳（钻腿、扑刘那一纵、追刘心忠那一纵照关键帧；钻到黄叛南边以后那一小步只有 0.1 秒，蹲着挪过去，不劈腿）
+// 按跳的进度摆腿、手的那几跳（钻腿、扑刘那一纵、追刘心忠那一纵照关键帧；落 C1 再纵上 C2 那一下只有 0.14 秒，在 liBase 里另排）
 const liBounds: Hop[] = liHops.flatMap((s, i) => (s === slipC1 || s === stepC2 || s === leapR || s === zigs[0] ? [] : [{ t0: s.t0, t1: s.t1, side: (i % 2 ? 1 : -1) as 1 | -1 }]));
 // 三连、砍盾那几刀站成弓步（右腿在前弯、左腿往后蹬直），不是落在 C2 那一蹲（姿势库的斩只写上身）
 const SLASH_STANCE = { legR: 46, kneeR: 58, legL: -32, kneeL: 22, legRRoll: -4, legLRoll: -8 } as const;
+// 钻过回旋踢落 C1、一蹬纵上 C2、落成三连的弓步（复看 12-06：原来腿一直是落地那一深蹲，人悬在两块羊毛中间蹲着平移过去，像坐在空中的椅子上）：
+//   左脚落 C1 就蹬直、右膝往前提，空中右腿往前伸去够 C2、左腿蹬完往后收，右脚落 C2 屈膝缓冲、第一刀砍中时最深，再起成弓步。
+//   坑：落 C1 只着地 0.04 秒，ground 只到 0.07～0.26，髋差不多照腾空的高度放，撑地那条腿膝过 40 脚就够不着羊毛；
+//   撑地那几帧脚相对髋前后挪不到 1 像素，不然脚在羊毛上滑。只管腿和前倾：手照三连第一刀的起手，砍中那一刻前倾照关键帧
+const LEAP_T0 = 1.8, LEAP_T1 = stepC2.t1 + 0.08;
+const isLeapJoint = (j: string) => /^(pitch|leg|knee)/.test(j);
+/** 前倾 pitch 下两条大腿在世界里离竖直往前转多少（= 髋角 + pitch）、两膝 */
+const leapLegs = (pitch: number, thighR: number, kneeR: number, thighL: number, kneeL: number) => ({ pitch, legR: thighR - pitch, kneeR, legL: thighL - pitch, kneeL, legRRoll: -4, legLRoll: -8 });
+const leapTrack = poseTrack([
+  { t: LEAP_T0, pose: pick(liTrack(LEAP_T0), isLeapJoint) },
+  // 左腿伸下去够 C1：上身压着往前（钻过来是往后退着落，上身直着两腿往前下伸就是坐姿）
+  { t: slipC1.t1 - 0.01, pose: leapLegs(-32, 60, 95, 22, 60) },
+  { t: slipC1.t1, pose: leapLegs(-28, 57, 92, 8, 38), ease: 'linear' }, // 左脚落 C1
+  { t: stepC2.t0, pose: leapLegs(-23, 50, 85, -8, 14), ease: 'linear' }, // 蹬直、右膝往前提
+  { t: 1.94, pose: leapLegs(-20, 42, 52, -21, 45), ease: 'linear' },
+  { t: 1.975, pose: leapLegs(-17, 31, 31, -22, 58), ease: 'linear' }, // 右腿伸出去够 C2、左腿收
+  { t: stepC2.t1, pose: leapLegs(-16, 22, 40, -20, 58), ease: 'linear' }, // 右脚落 C2
+  { t: S1, pose: leapLegs(liTrack(S1).pitch, 40, 80, -42, 28) }, // 缓冲最深：髋高同改前（刀砍在弓上那一下刀位不动）
+  { t: LEAP_T1, pose: { ...SLASH_STANCE, pitch: liTrack(LEAP_T1).pitch } },
+]);
 const liBase = (a: number) => {
   const j = liTrack(a);
+  if (a > LEAP_T0 && a < LEAP_T1) return { ...j, ...pick(leapTrack(a), isLeapJoint) };
   if (!(a > stepC2.t1 && a < LUNGE0)) return j;
   const w = smoothstep01(win(a, stepC2.t1, stepC2.t1 + 0.08)) * (1 - smoothstep01(win(a, LUNGE0 - 0.12, LUNGE0)));
   const jj = j as Record<string, number>;
@@ -564,12 +585,14 @@ const hpKeys: PoseKey[] = [
   { t: 0, pose: b5.hpEndJoints },
   { t: 0.07, pose: { ...hpPoses.buried, armR: 160, legL: 40 }, ease: 'out' },
   { t: 0.2, pose: { ...hpPoses.craterCrouch, twist: 0 }, ease: 'snap' },
-  // 0.2～1.15 跑、边跑边射：腿在 huangPanAt 里覆盖。弓抡到头顶顿 3 帧再砸（原来到顶一帧就往下砸，胳膊一闪）；
+  // 0.2～1.15 跑、边跑边射：腿在 huangPanAt 里覆盖。弓抡到头顶以后越砸越快（in）：到顶那两三帧几乎不动，砸到刀上那一帧最快、一帧不过 20°
+  //   （复看 12-06：原来顶上定 3 帧再 snap，头一帧就甩完一半、身子一帧从侧对转成背对）；
   //   左臂举过头往外张（roll +14、肘弯 20）：原来往里收 16°、肘弯 30，前臂插进头 4.6 像素（姿势体检）
   { t: 1.15, pose: CLUB_WIND, ease: 'out' },
-  { t: 1.2, pose: CLUB_WIND },
   // 弓梢正砸在他刀身中段（弓.tsx 的 bowPointWorld 量的：左臂压到 90°、往外翻 20°）
-  { t: CLUB, pose: { pitch: -20, headPitch: 18, armL: 90, armLRoll: -20, armLYaw: 29, elbowL: 6, armR: 40, armRRoll: -20, elbowR: 40, twist: -30, legR: 46, kneeR: 60, legL: -24, kneeL: 30 }, ease: 'snap' },
+  { t: CLUB, pose: { pitch: -20, headPitch: 18, armL: 90, armLRoll: -20, elbowL: 6, armR: 40, armRRoll: -20, elbowR: 40, twist: -30, legR: 46, kneeR: 60, legL: -24, kneeL: 30 }, ease: 'in' },
+  // armLYaw 上一键在段头（抡到头顶那一键没写它）：照原来 snap 过来，段头炸出来那几帧、抡弓时这一转都不变
+  { t: CLUB, pose: { armLYaw: 29 }, ease: 'snap' },
   { t: CLUB + 0.1, pose: { pitch: -14, armL: 70, twist: -40 }, ease: 'out' },
   // 踢完收腿（最后一键 1.94）直接抬弓挡：原来 1.95 再给一键，0.6 帧里右臂外展 36°、左肘 46° 一帧甩过去（姿势体检）
   ...kick.keys,
