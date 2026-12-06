@@ -585,12 +585,14 @@ const hpKeys: PoseKey[] = [
   { t: 0, pose: b5.hpEndJoints },
   { t: 0.07, pose: { ...hpPoses.buried, armR: 160, legL: 40 }, ease: 'out' },
   { t: 0.2, pose: { ...hpPoses.craterCrouch, twist: 0 }, ease: 'snap' },
-  // 0.2～1.15 跑、边跑边射：腿在 huangPanAt 里覆盖。弓抡到头顶顿 3 帧再砸（原来到顶一帧就往下砸，胳膊一闪）；
+  // 0.2～1.15 跑、边跑边射：腿在 huangPanAt 里覆盖。弓抡到头顶以后越砸越快（in）：到顶那两三帧几乎不动，砸到刀上那一帧最快、一帧不过 20°
+  //   （复看 12-06：原来顶上定 3 帧再 snap，头一帧就甩完一半、身子一帧从侧对转成背对）；
   //   左臂举过头往外张（roll +14、肘弯 20）：原来往里收 16°、肘弯 30，前臂插进头 4.6 像素（姿势体检）
   { t: 1.15, pose: CLUB_WIND, ease: 'out' },
-  { t: 1.2, pose: CLUB_WIND },
   // 弓梢正砸在他刀身中段（弓.tsx 的 bowPointWorld 量的：左臂压到 90°、往外翻 20°）
-  { t: CLUB, pose: { pitch: -20, headPitch: 18, armL: 90, armLRoll: -20, armLYaw: 29, elbowL: 6, armR: 40, armRRoll: -20, elbowR: 40, twist: -30, legR: 46, kneeR: 60, legL: -24, kneeL: 30 }, ease: 'snap' },
+  { t: CLUB, pose: { pitch: -20, headPitch: 18, armL: 90, armLRoll: -20, elbowL: 6, armR: 40, armRRoll: -20, elbowR: 40, twist: -30, legR: 46, kneeR: 60, legL: -24, kneeL: 30 }, ease: 'in' },
+  // armLYaw 上一键在段头（抡到头顶那一键没写它）：照原来 snap 过来，段头炸出来那几帧、抡弓时这一转都不变
+  { t: CLUB, pose: { armLYaw: 29 }, ease: 'snap' },
   { t: CLUB + 0.1, pose: { pitch: -14, armL: 70, twist: -40 }, ease: 'out' },
   // 踢完收腿（最后一键 1.94）直接抬弓挡：原来 1.95 再给一键，0.6 帧里右臂外展 36°、左肘 46° 一帧甩过去（姿势体检）
   ...kick.keys,
