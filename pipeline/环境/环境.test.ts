@@ -25,6 +25,12 @@ describe('配置', () => {
     expect(values.锁目录!.value).toBe(path.resolve('/数据/run/locks'));
   });
 
+  it('路径类的环境变量写相对路径就报错（换个 worktree 就指到别处），anim.local.toml 里的相对路径照旧按 toml 所在目录算', () => {
+    expect(() => readConfig({ ANIM_DATA: '../mc-anim-data' }, null)).toThrow(/ANIM_DATA=\.\.\/mc-anim-data 是相对路径.*写绝对路径/);
+    expect(() => readConfig({ ANIM_LOCK_DIR: 'locks' }, null)).toThrow(/ANIM_LOCK_DIR=locks 是相对路径/);
+    expect(readConfig({ ANIM_PYTHON: 'python3' }, null).value.python!.value).toBe('python3');
+  });
+
   it('anim.local.toml 里写错项名就报错', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-配置-'));
     const toml = path.join(dir, 'anim.local.toml');
