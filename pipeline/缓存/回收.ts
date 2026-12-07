@@ -5,7 +5,7 @@
 // CRF1 时代的 .mkv、.x264.mkv 单独归「旧母版」类可回收（不进现行母版与删旧，旁边 .指纹.json 留着）；cache/叠层/ 归只报大小；母版目录里其余不认识的只报告。
 // 已删段（gc 这个检出的清单里没有了）的切片不按「最近一份」留，别的钉理由照旧。
 // 草稿（run/草稿/<目录>）：按日期起名的 5 小时没动删（环境/草稿.ts），不按日期起名的超过 N 天删，预览 .md 引用的留；运行记录超过 N 天删，出片的留；webpack 缓存（<检出>/node_modules/.cache/webpack/remotion-<环境>-<版本>/<哈希>/）换了 Remotion 版本的整个删，
-// 同版本的每个环境留最近用的一份，其余超过 N 天没用的删。地形烘焙的暂存目录（run/暂存/terrain/<包>）写入锁没人拿、1 天没动的删。
+// 同版本主检出每环境保底留最近 1 份（worktree 不保底）、其余超过 N 天没用的删，单目录超过上限且非刚写过的也删（防 webpack 多代 .pack 滚到十几 GB）。地形烘焙的暂存目录（run/暂存/terrain/<包>）写入锁没人拿、1 天没动的删。
 // 列段、音频数这类认得但不自动删的只报大小（计划.ts 的 只报目录）；不认识的目录只报告。
 // 解钉（01-推荐方案.md 第四节 D 的顺序）：交付自足了（有 全片-未拉响度.flac，不再读母版）才不再钉它引用的母版；
 // 认可有了认可参考（文件名绑定认可记录的抽样哈希）才不再钉认可那版的母版。用户 10-30 定「这个未来用不到的就删」，gc 和渲段自动删旧都开着解钉（钉.ts）。
@@ -465,6 +465,11 @@ export const planStaging = (entries: readonly StagingEntry[], now: number): With
 // webpack 缓存：Remotion 按 remotion-<environment>-<VERSION>/<webpack 配置的 md5> 起名（@remotion/bundler 的 webpack-cache.js）
 
 export type WebpackEntry = DirEntry & { env: string; version: string; hash: string | null };
+export type PlannedWebpackEntry = WithReasons<WebpackEntry> & { overLimit?: boolean };
+/** 单目录大小上限（2 GB）：正常单代打包约 300～600 MB；webpack 5 默认 60 天不合并旧 .pack，高频迭代会把单目录滚到 10 GB+ */
+export const defaultWebpackMaxBytes = 2 * 1e9;
+/** 超上限删除前的活跃保护窗（15 分钟）：避免删到正在写入打包缓存的目录 */
+export const webpackActiveGuardMs = 15 * 60 * 1000;
 const envDirPattern = /^remotion-([a-z]+)-(\d+\.\d+\.\d+(?:[-+][\w.]+)?)$/;
 
 /** 扫一个 node_modules/.cache/webpack：认得的环境目录逐个哈希列出（版本不对的整个一条），认不得的另列 */
@@ -487,15 +492,26 @@ export const scanWebpack = (root: string, currentVersion: string | null): { entr
 };
 
 /**
- * 换了 Remotion 版本的整个删；同版本每个环境留最近用的 每环境留 份，其余 天数 天内用过的留。
- * 每部作品的打包入口、资产锁不同，各有各的缓存目录，所以 每环境留 默认取作品数。
+ * 换了 Remotion 版本的整个删；同版本每个环境保底留最近用的 keepPerEnv 份（允许 0），其余 days 天内用过的留。
+ * 单目录超过 maxEntryBytes 且不在活跃保护窗（webpackActiveGuardMs）内的标成 overLimit 待删，下次打包从头建回几百 MB。
  */
-export const planWebpack = (entries: readonly WebpackEntry[], o: { currentVersion: string | null; now: number; days: number; keepPerEnv?: number }): WithReasons<WebpackEntry>[] => {
+export const planWebpack = (
+  entries: readonly WebpackEntry[],
+  o: { currentVersion: string | null; now: number; days: number; keepPerEnv?: number; maxEntryBytes?: number },
+): PlannedWebpackEntry[] => {
   const byEnv = new Map<string, WebpackEntry[]>();
   for (const e of entries) if (e.hash !== null) byEnv.set(`${e.env}-${e.version}`, [...(byEnv.get(`${e.env}-${e.version}`) ?? []), e]);
-  const recentFiles = new Set([...byEnv.values()].flatMap((es) => [...es].sort((a, b) => b.modifiedAt - a.modifiedAt).slice(0, Math.max(1, o.keepPerEnv ?? 1))));
+  const keepCount = Math.max(0, o.keepPerEnv ?? 1);
+  const recentFiles = new Set([...byEnv.values()].flatMap((es) => [...es].sort((a, b) => b.modifiedAt - a.modifiedAt).slice(0, keepCount)));
+  const maxBytes = o.maxEntryBytes ?? 0;
   return entries.map((e) => {
     if (e.hash === null) return { ...e, reason: o.currentVersion === null ? [{ type: '算不出' as const, note: '不知道装的 Remotion 版本' }] : [] };
+    if (maxBytes > 0 && e.size > maxBytes) {
+      if (o.now - e.modifiedAt < webpackActiveGuardMs) {
+        return { ...e, overLimit: true, reason: [{ type: '在用' as const, note: `刚写过（${Math.round(webpackActiveGuardMs / 60_000)} 分钟内），超上限 ${sizeText(maxBytes)} 暂不删` }] };
+      }
+      return { ...e, overLimit: true, reason: [] };
+    }
     const reasons: KeepReason[] = [];
     if (recentFiles.has(e)) reasons.push({ type: '最近一份', note: e.env });
     if (o.now - e.modifiedAt < o.days * dayMs) reasons.push({ type: '近期', note: `${o.days} 天内用过` });

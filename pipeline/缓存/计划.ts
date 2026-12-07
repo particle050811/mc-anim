@@ -21,10 +21,11 @@ import { releaseDir } from '../分发/发布.ts';
 import { cutPieceSliceGone, planCutPieces, scanCutPieces, type CutPieceEntry } from './剪辑截.ts';
 import {
   KeepSet, addDelivery, addApprovals, unrecognizedEntries, listDir, scanMedia, scanWebpack, latestModifiedAt, dirSize, isLockHeld, planMedia, planLegacyMedia, planTemp, planDrafts, planDraftDir, planRunRecords, planWebpack, planStaging, scanStaging,
-  type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type DraftDirEntry, type WebpackEntry,
+  defaultWebpackMaxBytes, webpackActiveGuardMs,
+  type WithReasons, type MediaFile, type LegacyMediaFile, type PlainFile, type DirEntry, type DraftDirEntry, type PlannedWebpackEntry,
 } from './回收.ts';
 
-export { defaultDeliveryKeep };
+export { defaultDeliveryKeep, defaultWebpackMaxBytes };
 export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '运行记录', '列段', '逐帧校验', '剪辑截', 'webpack', '发布', '旧地形', '旧交付', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
@@ -39,6 +40,8 @@ export type ReclaimOptions = {
   draftDays: number;
   runRecordDays: number;
   webpackDays: number;
+  /** 单个 webpack 缓存目录上限（字节）；0 表示不限，缺省用 defaultWebpackMaxBytes */
+  webpackMaxBytes?: number;
   columnSegDays: number;
   frameCheckDays: number;
   /** 剪辑表出片各截的小片几天没用删（剪辑截.ts 的 planCutPieces） */
@@ -53,7 +56,7 @@ export type ReclaimOptions = {
 // 剪辑截 7 天是 Agent 定的（12-06），为什么见 剪辑截.ts 的 planCutPieces。
 export const defaultDays = { recent: 2, draftHours: draftKeepHours, draftDays: 4, runRecord: 30, webpack: 3, columnSeg: 14, frameCheck: 7, cutPiece: 7 };
 
-export type WebpackRootPlan = { root: string; currentVersion: string | null; entryList: WithReasons<WebpackEntry>[] };
+export type WebpackRootPlan = { root: string; currentVersion: string | null; entryList: PlannedWebpackEntry[] };
 export type ReclaimPlan = {
   /** segmentGone：清单里没有了的段（回收.ts 的 planMedia） */
   media: (WithReasons<MediaFile> & { segmentGone?: boolean })[];
@@ -245,12 +248,16 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
   }
 
   if (isWanted('webpack')) {
+    const mainDir = path.resolve(mainCheckout());
+    const maxEntryBytes = o.webpackMaxBytes ?? defaultWebpackMaxBytes;
     for (const checkout of allCheckouts()) {
       const webpackCacheDir = path.join(checkout, 'node_modules', '.cache', 'webpack');
       if (!fs.existsSync(webpackCacheDir)) continue;
       const currentVersion = installedRemotionVersion(checkout);
       const webpackScan = scanWebpack(webpackCacheDir, currentVersion);
-      plan.webpack.push({ root: webpackCacheDir, currentVersion, entryList: planWebpack(webpackScan.entryList, { currentVersion, now: o.now, days: o.webpackDays, keepPerEnv: listWorks().size }) });
+      // 主检出每环境保底留最近 1 份（别的作品在 webpackDays 内用过的仍按「近期」留）；worktree 超过 webpackDays 没用过不再保底占盘
+      const keepPerEnv = path.resolve(checkout) === mainDir ? 1 : 0;
+      plan.webpack.push({ root: webpackCacheDir, currentVersion, entryList: planWebpack(webpackScan.entryList, { currentVersion, now: o.now, days: o.webpackDays, keepPerEnv, maxEntryBytes }) });
       if (webpackScan.unknownEntries.length) plan.unknownGroups.push({ 位置: webpackCacheDir, entryList: webpackScan.unknownEntries });
     }
   }
@@ -374,7 +381,14 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
     removeFile(f.path, f.size, f.type === '残留' ? withinDays(1) : (modifiedAt) => withinDays(o.cutPieceDays)(modifiedAt) && !cutPieceSliceGone(f.metaPath, dataRoot()), false);
     if (f.metaPath && !fs.existsSync(f.path)) fs.rmSync(f.metaPath, { force: true });
   }
-  for (const w of plan.webpack) for (const e of w.entryList) if (!e.reason.length) removeFile(e.path, e.size, e.hash === null ? () => false : withinDays(o.webpackDays), true);
+  for (const w of plan.webpack) {
+    for (const e of w.entryList) {
+      if (!e.reason.length) {
+        const guard = e.hash === null ? () => false : e.overLimit ? (modifiedAt: number) => now - modifiedAt < webpackActiveGuardMs : withinDays(o.webpackDays);
+        removeFile(e.path, e.size, guard, true);
+      }
+    }
+  }
   for (const f of plan.release) if (!f.reason.length) removeFile(f.path, f.size, withinDays(f.path.endsWith('.tar') ? o.recentDays : 1), false);
   for (const d of plan.oldTerrain) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.recentDays), true);
   for (const d of plan.deliveries) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.recentDays), true);

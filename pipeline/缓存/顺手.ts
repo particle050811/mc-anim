@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dataPath } from '../环境/配置.ts';
 import { sizeText } from './回收.ts';
-import { computeReclaimPlan, defaultDays, defaultDeliveryKeep, runReclaim, type ReclaimClass, type ReclaimPlan } from './计划.ts';
+import { computeReclaimPlan, defaultDays, defaultDeliveryKeep, defaultWebpackMaxBytes, runReclaim, type ReclaimClass, type ReclaimPlan } from './计划.ts';
 
 export const casualKinds: readonly ReclaimClass[] = ['运行记录', '列段', 'webpack'];
 const intervalMs = 24 * 3600 * 1000;
@@ -39,7 +39,7 @@ export const casualReclaim = async (o: { now?: number; logFile?: string; log?: (
     const options = {
       work: [], type: new Set(o.kinds ?? casualKinds), now,
       recentDays: defaultDays.recent, draftHours: defaultDays.draftHours, draftDays: defaultDays.draftDays, runRecordDays: defaultDays.runRecord,
-      webpackDays: defaultDays.webpack, columnSegDays: defaultDays.columnSeg, frameCheckDays: defaultDays.frameCheck, cutPieceDays: defaultDays.cutPiece, deliveryKeep: defaultDeliveryKeep,
+      webpackDays: defaultDays.webpack, webpackMaxBytes: defaultWebpackMaxBytes, columnSegDays: defaultDays.columnSeg, frameCheckDays: defaultDays.frameCheck, cutPieceDays: defaultDays.cutPiece, deliveryKeep: defaultDeliveryKeep,
     };
     const plan = await computeReclaimPlan(options, () => {}, { reportOnly: false });
     const byKind = deletionsByKind(plan);
