@@ -3569,3 +3569,27 @@
 ]
 ["sourcing"."artifacts"]
 "音效/雪傀儡泰坦/*" = "src/音效/雪傀儡泰坦/*.ogg"
+
+# 雪傀儡泰坦决战血肉：在全局方块表之上追加 Biomancy 2 血肉上山方块（作品侧附加表，不动全局图集）
+[["sourcing"]]
+"displayName" = "方块附加-雪傀儡泰坦决战血肉"
+"work" = "雪傀儡泰坦决战血肉"
+"requires" = ["client-1.20.1", "twilightforest", "iceandfire", "tconstruct", "mantle", "create", "quark", "zeta", "biomancy"]
+"publicVersion" = "不提取"
+"visibility" = "发布"
+"source" = "原版 Minecraft 1.20.1 + 血肉重铸 2.8.19.0（附加方块表）"
+"license" = "CC-BY-NC-4.0 AND LicenseRef-Minecraft-EULA"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/关键帧方块.py",
+    "--jar", "{jar:client-1.20.1,twilightforest,iceandfire,tconstruct,mantle,create,quark,zeta,biomancy}",
+    "--基", "基/方块表.json", "基/方块表.png",
+    "--状态表", "{脚本}/../方块状态/血肉上山.txt",
+    "--出", "附加",
+    "--来源", "{产物来源}"],
+]
+["sourcing"."input"]
+"数据/场景/关键帧/方块表" = "基/方块表.json"
+"贴图/场景/关键帧/方块表" = "基/方块表.png"
+["sourcing"."artifacts"]
+"数据/方块附加/方块表" = "附加/方块表.json"
+"贴图/方块附加/方块表" = "附加/方块表.png"

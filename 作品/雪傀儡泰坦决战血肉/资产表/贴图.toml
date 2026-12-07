@@ -360,3 +360,11 @@ id = "贴图/泰坦/雪傀儡泰坦血条"
 "license" = "LicenseRef-All-Rights-Reserved"
 "visibility" = "发布"
 "note" = "雪傀儡泰坦专属 Boss 血条贴图（256x256）"
+
+[["asset"]]
+id = "贴图/方块附加/方块表"
+"category" = "贴图"
+"source" = "提取:方块附加-雪傀儡泰坦决战血肉@56b71336d2b4+69c5ea80dba2"
+"license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-4.0"
+"visibility" = "发布"
+"note" = "anim extract --register 自动登记（附加/方块表.png）"

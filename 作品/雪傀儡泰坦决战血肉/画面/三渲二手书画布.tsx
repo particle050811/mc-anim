@@ -13,6 +13,10 @@ import * as THREE from 'three';
 import type { Cam } from '@engine/core/机位.ts';
 import { placeCamera } from '@engine/core/three换算.ts';
 import { canvasDpr } from '@engine/core/渲染级别.ts';
+import { FxLightPool, type FxLight } from '@库/特效/动态光.tsx';
+import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
+import type { Shock, ShockTube } from '@库/特效/冲击扭曲状态.ts';
+import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 
 export type ToonPostConfig = {
   /** 焦平面距相机距离（格） */
@@ -384,10 +388,21 @@ export type ToonHandDrawnCanvasProps = {
   near?: number;
   far?: number;
   post: ToonPostConfig;
+  /** 古城重做同款屏幕空间折射冲击环列表（在三渲二后处理完成之后叠加！） */
+  shocks?: readonly Shock[];
+  /** 古城重做同款管状射线空间扭曲列表 */
+  shockTubes?: readonly ShockTube[];
+  /** 古城重做同款动态点光池（点亮周围真实雪山、血肉墙与角色！） */
+  fxLights?: readonly FxLight[];
   children: React.ReactNode;
 };
 
-/** 三渲二手书主画布：内嵌 Z-up → Three Y-up 坐标变换、阴影、大气雾效与双 Pass 漫画描边/DOF/泛光后处理 */
+const emptyShocks: readonly Shock[] = [];
+const emptyTubes: readonly ShockTube[] = [];
+const emptyLights: readonly FxLight[] = [];
+const nearFadeRange = [1.2, 3.0] as const;
+
+/** 三渲二手书主画布：内嵌 Z-up → Three Y-up 坐标变换、阴影、大气雾效、双 Pass 漫画描边/DOF/泛光后处理，并原生接入古城重做冲击扭曲与动态光池 */
 export const ToonHandDrawnCanvas: React.FC<ToonHandDrawnCanvasProps> = ({
   width,
   height,
@@ -396,10 +411,13 @@ export const ToonHandDrawnCanvas: React.FC<ToonHandDrawnCanvasProps> = ({
   skyColor,
   fogColor,
   fogNear = 18,
-  fogFar = 160,
+  fogFar = 220,
   near = 0.25,
-  far = 420,
+  far = 680,
   post,
+  shocks = emptyShocks,
+  shockTubes = emptyTubes,
+  fxLights = emptyLights,
   children,
 }) => {
   return (
@@ -414,7 +432,15 @@ export const ToonHandDrawnCanvas: React.FC<ToonHandDrawnCanvasProps> = ({
       <color attach="background" args={[skyColor]} />
       {fogColor && <fog attach="fog" args={[fogColor, fogNear, fogFar]} />}
       <PostRig cam={cam} post={post} sec={sec} near={near} far={far} />
-      <group rotation={[-Math.PI / 2, 0, 0]}>{children}</group>
+      {(shocks.length > 0 || shockTubes.length > 0) && (
+        <ShockDistortion shocks={shocks} tubes={shockTubes} sec={sec} drawsScene={false} />
+      )}
+      <ParticleNearFade.Provider value={nearFadeRange}>
+        <group rotation={[-Math.PI / 2, 0, 0]}>
+          {fxLights.length > 0 && <FxLightPool lights={fxLights} />}
+          {children}
+        </group>
+      </ParticleNearFade.Provider>
     </ThreeCanvas>
   );
 };
