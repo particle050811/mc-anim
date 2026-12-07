@@ -11,8 +11,9 @@ import { checkTerrainChanges } from '../地形改动.ts';
 
 export const checkLoad = async (c: CheckContext, report: CheckReport) => {
   const pureFiles = c.workFiles().filter(isPureModule);
+  const loaded = await c.loadModules(pureFiles);
   for (const p of pureFiles) {
-    const r = await c.loadModule(p);
+    const r = loaded.get(p)!;
     if (r.errors) report.错(`执行出错：${r.errors}`, p);
   }
   const parsedContent = await readContent(c);

@@ -7,7 +7,7 @@
 // 只查 engine、库 和这次查的作品（渲染代码，不含测试）；别的作品的行留给查那部作品时比。pipeline 不能 import 渲染层，不查。
 import { execFileSync } from 'node:child_process';
 import { isRenderCode, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { walk, lineNo, ts } from '../语法.ts';
+import { cachedSourceFile, walk, lineNo, ts } from '../语法.ts';
 import { FileFunctions, isFnNode, isSameBehavior } from '../副本识别.ts';
 import { canonicalFiles, canonicalTable, type CanonicalItem } from '../正本表.ts';
 
@@ -43,9 +43,10 @@ export const readCopyTable = (text: string): { 表: Map<string, Map<string, numb
 /** 加载正本模块，拿出各个行为认法要比的函数（正本是 three 一类的模块也行：esbuild 打包后在 Node 里执行） */
 const canonicalFns = async (c: CheckContext, report: CheckReport) => {
   const canonicalFuncMap = new Map<CanonicalItem, { canonicalFn: CanonicalFn; probes: readonly (readonly unknown[])[]; paramCount: number }[]>();
-  for (const z of canonicalTable) {
-    if (!z.behaviors) continue;
-    const { modules: moduleExports, errors: error } = await c.loadModule(z.位置);
+  const behaviorItems = canonicalTable.filter((z) => z.behaviors);
+  const loaded = await c.loadModules(behaviorItems.map((z) => z.位置));
+  for (const z of behaviorItems) {
+    const { modules: moduleExports, errors: error } = loaded.get(z.位置)!;
     const exportValue = moduleExports?.[z.exportName];
     if (typeof exportValue !== 'function') {
       report.错(`正本 ${z.id} 加载不了（${z.位置} 的 ${z.exportName}）：${error ?? '没有这个导出函数'}`, z.位置);
@@ -53,7 +54,7 @@ const canonicalFns = async (c: CheckContext, report: CheckReport) => {
     }
     canonicalFuncMap.set(
       z,
-      z.behaviors.map((r) => ({ canonicalFn: (r.adapt ? r.adapt(exportValue as never) : exportValue) as CanonicalFn, probes: r.probes, paramCount: r.probes[0]!.length })),
+      z.behaviors!.map((r) => ({ canonicalFn: (r.adapt ? r.adapt(exportValue as never) : exportValue) as CanonicalFn, probes: r.probes, paramCount: r.probes[0]!.length })),
     );
   }
   return canonicalFuncMap;
@@ -66,16 +67,19 @@ const spotOf = (n: ts.Node): ts.Node => {
 };
 
 /** 查一个文件：每个正本在这里有几处副本 */
-export const scanCopies = (file: string, source: string, canonicalMap: Awaited<ReturnType<typeof canonicalFns>>): Map<string, Spot[]> => {
-  const fileFuncs = new FileFunctions(file, source);
+export const scanCopies = (file: string, source: string, canonicalMap: Awaited<ReturnType<typeof canonicalFns>>, preParsed?: ts.SourceFile): Map<string, Spot[]> => {
+  const fileFuncs = new FileFunctions(file, source, {}, preParsed);
   const spotMap = new Map<string, Map<ts.Node, Spot>>();
   const report = (id: string, n: ts.Node, occurrence: Spot) => {
     const m = spotMap.get(id) ?? spotMap.set(id, new Map()).get(id)!;
     for (let p: ts.Node | undefined = n; p; p = p.parent) if (m.has(p)) return;
     m.set(n, occurrence);
   };
+  // 只有参数个数对得上某个正本行为探针的函数才需要 esbuild 编译求值，省掉大量 0 参组件与长参辅助函数的编译开销
+  const canonicalParamCounts = new Set<number>();
+  for (const list of canonicalMap.values()) for (const r of list) canonicalParamCounts.add(r.paramCount);
   for (const f of fileFuncs.functions) {
-    const g = fileFuncs.wrap(f);
+    const g = canonicalParamCounts.has(f.paramCount) ? fileFuncs.wrap(f) : null;
     const candidates = g ? canonicalTable.filter((z) => canonicalMap.get(z)?.some((r) => r.paramCount === f.paramCount && isSameBehavior(g, r.canonicalFn, r.probes))) : [];
     for (const z of candidates) report(z.id, f.节点, { 行: f.行, name: f.name, matchBy: '行为' });
     if (candidates.length || !f.name) continue;
@@ -106,7 +110,7 @@ export const currentState = async (c: CheckContext, report: CheckReport): Promis
   const canonicalMap = await canonicalFns(c, report);
   const byId = new Map<string, Map<string, Spot[]>>();
   for (const p of filesToCheck(c)) {
-    for (const [id, spots] of scanCopies(p, c.读(p), canonicalMap)) (byId.get(id) ?? byId.set(id, new Map()).get(id)!).set(p, spots);
+    for (const [id, spots] of scanCopies(p, c.读(p), canonicalMap, cachedSourceFile(c, p))) (byId.get(id) ?? byId.set(id, new Map()).get(id)!).set(p, spots);
   }
   return byId;
 };

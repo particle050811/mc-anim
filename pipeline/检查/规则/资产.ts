@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readContent, lineTablePath, readLineTable } from '../../源码/内容.ts';
 import { isRenderCode, closure, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { parseSource, walk, ts } from '../语法.ts';
+import { cachedSourceFile, walk, ts } from '../语法.ts';
 import { mergeAssetRegistry, readAssetRegistry, type AssetSide, type AssetEntry } from '../../资产/资产表.ts';
 import { workResourcePackTablePath, workResourcePackSelections, bytesPath, applyResourcePack, readResourcePackTable, type AssetLock } from '../../资产/资产锁.ts';
 import { dataRoot as configDataRoot } from '../../环境/配置.ts';
@@ -95,7 +95,7 @@ const stringLiterals = (c: CheckContext, p: string, stringsCache: Map<string, Se
   let r = stringsCache.get(p);
   if (!r) {
     r = new Set();
-    const sf = parseSource(p, c.读(p));
+    const sf = cachedSourceFile(c, p);
     walk(sf, (n) => {
       if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && !ts.isImportDeclaration(n.parent) && !ts.isExportDeclaration(n.parent)) r!.add(n.text);
     });

@@ -52,8 +52,7 @@ export const lockedVersion = (pack: string): string | null => {
 
 const transformCache = new Map<string, string>();
 /** 去掉注释、类型和格式差异后的文本（同一份源码只转一次） */
-export const normalizeSource = async (source: string, loader: Loader): Promise<string> => {
-  const options = compileOptions();
+export const normalizeSource = async (source: string, loader: Loader, options: Record<string, unknown> = compileOptions()): Promise<string> => {
   const key = sha(`${loader}\0${JSON.stringify(options)}\0${source}`);
   let t = transformCache.get(key);
   if (t === undefined) {
@@ -100,6 +99,7 @@ export const computeMerkle = async (entries: string[], options: MerkleOptions = 
  */
 export const buildMerkleGraph = async (allEntries: string[], options: MerkleOptions = {}): Promise<MerkleGraph> => {
   const root = codeRoot();
+  const tsconfigOpts = compileOptions();
   const assets: AssetRecordMap = new Map();
   const edgesByImporter = new Map<string, Edge[]>();
   const extraEntries = new Set<string>();
@@ -123,7 +123,7 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
       jsx: 'automatic',
       packages: 'external',
       loader: nonCodeLoaders,
-      tsconfigRaw: { compilerOptions: compileOptions() as never },
+      tsconfigRaw: { compilerOptions: tsconfigOpts as never },
       plugins: [edgeRecordPlugin(edgesByImporter), esbuildAliasPlugin(root), esbuildAssetPlugin(readWorkAssetLock(workRoot()), assets)],
       logLevel: 'silent',
     });
@@ -162,7 +162,7 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
     const cached = modules.get(f);
     if (cached) return cached;
     const loader = codeLoaders[path.extname(f)]!;
-    const sourceText = stripBasis(await normalizeSource(fs.readFileSync(f, 'utf8'), loader));
+    const sourceText = stripBasis(await normalizeSource(fs.readFileSync(f, 'utf8'), loader, tsconfigOpts));
     const relPath = path.relative(root, f).split(path.sep).join('/');
     if (/\bimport\(\s*`/.test(sourceText)) throw new Error(`${relPath}：import() 的说明符要写字面量，不能用模板字符串`);
     if (/\bimport\.meta\.webpackContext\b|\brequire\.context\b/.test(sourceText) && path.basename(f) !== '注册.tsx') throw new Error(`${relPath}：webpackContext 只许在作品的 注册.tsx 里用（指纹按代码文本记它的参数）`);
@@ -208,6 +208,34 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
     }
     return out + m.text.slice(i);
   };
+
+  // 先沿 esbuild 依赖边（遵守 options.skip）BFS 算出所有可达代码文件，并发做 esbuild.transform，再跑 Tarjan
+  const reachableCode = new Set<string>();
+  const bfsQueue: string[] = [];
+  for (const e of entries) {
+    const f = path.resolve(root, e);
+    if (codeLoaders[path.extname(f)] && !reachableCode.has(f)) {
+      reachableCode.add(f);
+      bfsQueue.push(f);
+    }
+  }
+  while (bfsQueue.length) {
+    const f = bfsQueue.shift()!;
+    for (const edge of edgesByImporter.get(f) ?? []) {
+      if (follow(f, edge.target) && !reachableCode.has(edge.target.path)) {
+        reachableCode.add(edge.target.path);
+        bfsQueue.push(edge.target.path);
+      }
+    }
+    for (const targetPath of rawNewUrls.get(f) ?? []) {
+      const target: Target = { path: targetPath, namespaceName: 'file', external: false };
+      if (follow(f, target) && !reachableCode.has(targetPath)) {
+        reachableCode.add(targetPath);
+        bfsQueue.push(targetPath);
+      }
+    }
+  }
+  await Promise.all([...reachableCode].map((f) => readModule(f)));
 
   // Tarjan：强连通分量按依赖在前的顺序出来，依次算哈希
   const indexByKey = new Map<string, number>();

@@ -5,18 +5,20 @@
 // 查全仓的代码（engine、库、所有作品、pipeline），测试不算。
 import { debugSwitches, nonDebugEnvNames, type DebugSwitch } from '../../../engine/core/调试开关.ts';
 import { codeExtRegex, isTestOrDecl, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { lineNo, literalValue, parseSource, walk, ts } from '../语法.ts';
+import { cachedSourceFile, lineNo, literalValue, parseSource, walk, ts } from '../语法.ts';
 
 const registry = 'engine/core/调试开关.ts';
 const callKinds = { trialParams: 'trial', trialKey: 'trial', trialOff: 'off' } as const;
 type Use = { kind: 'trial' | 'off' | 'channel'; name: string; file: string; line: number };
 
+const switchUseRe = /trialParams|trialOff|trialKey|REMOTION_ANIM_/;
+
 /** 一个文件里用到的名字；参数不是字面量的记进 bad */
-export const findSwitchUses = (file: string, source: string): { uses: Use[]; bad: { file: string; line: number; text: string }[] } => {
+export const findSwitchUses = (file: string, source: string, preParsed?: ts.SourceFile): { uses: Use[]; bad: { file: string; line: number; text: string }[] } => {
   const uses: Use[] = [];
   const bad: { file: string; line: number; text: string }[] = [];
-  if (!/trialParams|trialOff|trialKey|REMOTION_ANIM_/.test(source)) return { uses, bad };
-  const sf = parseSource(file, source);
+  if (!switchUseRe.test(source)) return { uses, bad };
+  const sf = preParsed ?? parseSource(file, source);
   walk(sf, (n) => {
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text in callKinds) {
       const fn = n.expression.text as keyof typeof callKinds;
@@ -42,7 +44,9 @@ export const checkDebugSwitches = (c: CheckContext, report: CheckReport) => {
   const uses: Use[] = [];
   for (const p of c.file()) {
     if (!/^(engine|库|作品|pipeline)\//.test(p) || !codeExtRegex.test(p) || isTestOrDecl(p) || p === registry) continue;
-    const r = findSwitchUses(p, c.读(p));
+    const src = c.读(p);
+    if (!switchUseRe.test(src)) continue;
+    const r = findSwitchUses(p, src, cachedSourceFile(c, p));
     uses.push(...r.uses);
     for (const b of r.bad) report.错(b.text, b.file, b.line);
   }

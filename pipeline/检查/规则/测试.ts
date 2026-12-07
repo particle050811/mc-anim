@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import type { CheckContext, CheckReport } from '../../源码/上下文.ts';
-import { tryRun } from '../../环境/子进程.ts';
+import { CheckReport, type CheckContext } from '../../源码/上下文.ts';
+import { tryRun, tryRunAsync } from '../../环境/子进程.ts';
 import { isWindows } from '../../环境/配置.ts';
 import { recordPhase, type StageName } from '../../运行记录/阶段.ts';
 
@@ -32,6 +32,17 @@ export const changedSinceFork = (root: string, base = baseBranch): { forkPoint: 
   const commit = forkPoint.stdout.trim();
   const diff = git('diff', '--name-only', '-z', commit);
   const untracked = git('ls-files', '--others', '--exclude-standard', '-z');
+  const failed = [diff, untracked].find((r) => r.exitCode !== 0);
+  if (failed) return { failure: `git 没答出改了哪些文件（${failed.stderr.trim().split('\n')[0]}）` };
+  return { forkPoint: commit, files: [...new Set([...diff.stdout.split('\0'), ...untracked.stdout.split('\0')].filter(Boolean))].sort() };
+};
+
+const changedSinceForkAsync = async (root: string, base = baseBranch): Promise<{ forkPoint: string; files: string[] } | { failure: string }> => {
+  const git = (...args: string[]) => tryRunAsync(['git', '-C', root, '-c', 'core.quotepath=false', ...args]);
+  const forkPoint = await git('merge-base', base, 'HEAD');
+  if (forkPoint.exitCode !== 0) return { failure: `找不到和 ${base} 的分叉点（${forkPoint.stderr.trim().split('\n')[0] || '不在 git 里'}），算不出改了哪些文件` };
+  const commit = forkPoint.stdout.trim();
+  const [diff, untracked] = await Promise.all([git('diff', '--name-only', '-z', commit), git('ls-files', '--others', '--exclude-standard', '-z')]);
   const failed = [diff, untracked].find((r) => r.exitCode !== 0);
   if (failed) return { failure: `git 没答出改了哪些文件（${failed.stderr.trim().split('\n')[0]}）` };
   return { forkPoint: commit, files: [...new Set([...diff.stdout.split('\0'), ...untracked.stdout.split('\0')].filter(Boolean))].sort() };
@@ -74,15 +85,15 @@ const pytestCommand = (root: string) => {
   return fs.existsSync(localBin) ? [localBin] : ['uv', 'run', '--frozen', '--project', root, 'pytest'];
 };
 
-const timed = <T>(c: CheckContext, stage: StageName, fn: () => T): { result: T; sec: number } => {
+const timedAsync = async <T>(c: CheckContext, stage: StageName, fn: () => Promise<T>): Promise<{ result: T; sec: number }> => {
   const t0 = Date.now();
-  const result = fn();
+  const result = await fn();
   const sec = (Date.now() - t0) / 1000;
   recordPhase(c.stageLog, 'check', stage, t0, sec, c.dataRoot ? path.join(c.dataRoot, 'run', 'logs', '阶段耗时.tsv') : undefined);
   return { result, sec };
 };
 
-const runVitest = (c: CheckContext, report: CheckReport, base: string, forkPoint: string, changed: readonly string[]) => {
+const runVitest = async (c: CheckContext, report: CheckReport, base: string, forkPoint: string, changed: readonly string[]) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-检查-vitest-'));
   try {
     const jsonFile = path.join(tmp, '结果.json');
@@ -91,9 +102,9 @@ const runVitest = (c: CheckContext, report: CheckReport, base: string, forkPoint
     const args = ['run', ...(fullRunBy.length ? [] : ['--changed', forkPoint]), '--passWithNoTests', ...skippedTestFiles.flatMap((f) => ['--exclude', f]), '--maxWorkers=50%', '--testTimeout=120000', '--hookTimeout=120000', '--reporter=json', `--outputFile=${jsonFile}`];
     // vitest 自己调 git 列改动的文件：路径要原样出中文，不能被 core.quotepath 转义（转义了就一个都对不上）
     const env = { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.quotepath', GIT_CONFIG_VALUE_0: 'false' };
-    const { result: r, sec } = timed(c, 'vitest', () => tryRun([process.execPath, vitestEntry(), ...args], { cwd: c.root, env }));
+    const { result: r, sec } = await timedAsync(c, 'vitest', () => tryRunAsync([process.execPath, vitestEntry(), ...args], { cwd: c.root, env }));
     const json = fs.existsSync(jsonFile) ? (JSON.parse(fs.readFileSync(jsonFile, 'utf8')) as VitestJson) : null;
-    if (r.exitCode === null) return report.skipped.push(`vitest：跑不起来（${firstLine(r.stderr)}）`);
+    if (r.exitCode === null) return void report.skipped.push(`vitest：跑不起来（${firstLine(r.stderr)}）`);
     const summary = json ? summarizeVitest(json, c.root) : null;
     for (const f of summary?.failures.slice(0, 30) ?? []) report.错(`vitest：${f.text}`, f.file);
     if (summary && summary.failures.length > 30) report.错(`vitest：另有 ${summary.failures.length - 30} 处没过，没列出`);
@@ -113,24 +124,32 @@ const runVitest = (c: CheckContext, report: CheckReport, base: string, forkPoint
   }
 };
 
-const runPytest = (c: CheckContext, report: CheckReport) => {
+const runPytest = async (c: CheckContext, report: CheckReport) => {
   const cmd = pytestCommand(c.root);
-  const { result: r, sec } = timed(c, 'pytest', () => tryRun([...cmd, '-q', '-rfE', '-p', 'no:cacheprovider'], { cwd: c.root }));
-  if (r.exitCode === null) return report.skipped.push(`pytest：跑不起来（${firstLine(r.stderr)}；装 uv 后 uv sync）`);
+  const { result: r, sec } = await timedAsync(c, 'pytest', () => tryRunAsync([...cmd, '-q', '-rfE', '-p', 'no:cacheprovider'], { cwd: c.root }));
+  if (r.exitCode === null) return void report.skipped.push(`pytest：跑不起来（${firstLine(r.stderr)}；装 uv 后 uv sync）`);
   const { summary, failures } = summarizePytest(r.stdout);
-  if (r.exitCode === 0 || r.exitCode === 5) return report.infoLines.push(`pytest：改到了 Python 那几处（${pytestTriggers.join('、')}），${summary || '没有测试'}（${sec.toFixed(1)} 秒）`);
+  if (r.exitCode === 0 || r.exitCode === 5) return void report.infoLines.push(`pytest：改到了 Python 那几处（${pytestTriggers.join('、')}），${summary || '没有测试'}（${sec.toFixed(1)} 秒）`);
   for (const f of failures.slice(0, 30)) report.错(`pytest：${f}`);
   if (!failures.length) report.错(`pytest 退出码 ${r.exitCode}：${summary || firstLine(r.stderr) || r.stdout.trim().split('\n').slice(-3).join(' ⏎ ')}`);
 };
 
 /** base 只给量耗时的脚本换（比 HEAD 就是只看没提交的改动）；check 一律比 main */
-export const runTestsAgainst = (c: CheckContext, report: CheckReport, base: string) => {
-  const changed = changedSinceFork(c.root, base);
+export const runTestsAgainst = async (c: CheckContext, report: CheckReport, base: string) => {
+  const changed = await changedSinceForkAsync(c.root, base);
   if ('failure' in changed) return void report.skipped.push(`vitest、pytest：${changed.failure}；要全跑用 node_modules/.bin/vitest run、uv run pytest`);
   if (!changed.files.length) return void report.infoLines.push(`和 ${base} 的分叉点 ${changed.forkPoint.slice(0, 8)} 以来没有改动，vitest、pytest 都不用跑`);
-  runVitest(c, report, base, changed.forkPoint, changed.files);
-  if (needsPytest(changed.files)) runPytest(c, report);
-  else report.infoLines.push(`pytest：没改到 ${pytestTriggers.join('、')}，不跑`);
+  const vitestSub = new CheckReport();
+  const pytestSub = new CheckReport();
+  const jobs: Promise<void>[] = [runVitest(c, vitestSub, base, changed.forkPoint, changed.files)];
+  if (needsPytest(changed.files)) jobs.push(runPytest(c, pytestSub));
+  else pytestSub.infoLines.push(`pytest：没改到 ${pytestTriggers.join('、')}，不跑`);
+  await Promise.all(jobs);
+  for (const sub of [vitestSub, pytestSub]) {
+    report.violations.push(...sub.violations);
+    report.skipped.push(...sub.skipped);
+    report.infoLines.push(...sub.infoLines);
+  }
 };
 
 export const runTests = async (c: CheckContext, report: CheckReport) => runTestsAgainst(c, report, baseBranch);

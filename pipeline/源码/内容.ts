@@ -21,14 +21,17 @@ export const readContent = (c: CheckContext): Promise<ParsedContent> => {
       const manifestRows = m.modules.manifest as ManifestLine[] | undefined;
       const segDir = m.modules.segDir as ((segKey: string) => string) | undefined;
       if (!Array.isArray(manifestRows) || typeof segDir !== 'function') return { errors: `${manifestPath} 要导出 manifest 数组和 segDir 函数` };
-      const segments: SegItem[] = [];
-      for (const t of manifestRows) {
+      const segmentSpecs = manifestRows.map((t) => {
         const absSegDir = c.workPath(segDir(t.key));
-        const segFile = `${absSegDir}/段.ts`;
+        return { row: t, dir: absSegDir, segFile: `${absSegDir}/段.ts` };
+      });
+      const loadedSegs = await c.loadModules(segmentSpecs.filter((s) => c.exists(s.segFile)).map((s) => s.segFile));
+      const segments: SegItem[] = [];
+      for (const { row: t, dir: absSegDir, segFile } of segmentSpecs) {
         const item: SegItem = { ...t, 目录: absSegDir, segmentFile: segFile };
         if (!c.exists(segFile)) item.errors = `缺 ${segFile}`;
         else {
-          const d = await c.loadModule(segFile);
+          const d = loadedSegs.get(segFile)!;
           if (!d.modules) item.errors = `${segFile} 执行出错：${d.errors}`;
           else if (!d.modules.default) item.errors = `${segFile} 没有 export default defineSeg(...)`;
           else item.definition = d.modules.default as SegmentDef;

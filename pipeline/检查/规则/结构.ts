@@ -7,7 +7,7 @@ import path from 'node:path';
 import { checkSectionModelReg } from '../区段模型登记.ts';
 import { readContent } from '../../源码/内容.ts';
 import { codeExtRegex, isRenderCode, isPureModule, isTestOrDecl, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { dotPath, lineNo, parseSource, walk, ts } from '../语法.ts';
+import { cachedSourceFile, dotPath, lineNo, parseSource, walk, ts } from '../语法.ts';
 import { basisKey } from '../../指纹/去依据.ts';
 import type * as assetDirModule from '../../../engine/core/资产目录.ts';
 
@@ -171,7 +171,7 @@ export const checkCode = (c: CheckContext, report: CheckReport, localHostname = 
     const isRender = isRenderCode(p);
     const sourceText = c.读(p);
     if (!isRender && !sourceText.includes('getInputProps')) continue;
-    const sf = parseSource(p, sourceText);
+    const sf = cachedSourceFile(c, p);
     walk(sf, (n) => {
       if (ts.isIdentifier(n) && n.text === 'getInputProps' && p !== 'engine/段/设置.ts') {
         report.错('getInputProps 只能在 engine/段/设置.ts 里用（别处从 useSettings() 取渲染设置）', p, lineNo(sf, n));
@@ -197,11 +197,11 @@ const rendererEntry = 'pipeline/渲/渲染器.ts';
 const entryHint = `值导入必须通过 ${rendererEntry}（绑定 CJS 混音补丁；类型可直引）`;
 
 /** vitest 和 anim check 共用；不追踪拼接或变量，只守可直接识别的入口绕行。 */
-export const checkRendererEntry = (file: string, sourceText: string): { 行: number; text: string }[] => {
+export const checkRendererEntry = (file: string, sourceText: string, preParsed?: ts.SourceFile): { 行: number; text: string }[] => {
   if (!file.startsWith('pipeline/') || !/\.[cm]?[jt]s$/.test(file) || /\.d\.[cm]?ts$/.test(file)) return [];
   const issues: { 行: number; text: string }[] = [];
   const isTest = /\.test\.[cm]?[jt]s$/.test(file);
-  const sf = parseSource(file, sourceText);
+  const sf = preParsed ?? parseSource(file, sourceText);
   const isRendererSpec = (n: ts.Node | undefined) => n && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) &&
     (n.text === rendererPkg || n.text.startsWith(`${rendererPkg}/`));
   const isValueImport = (n: ts.ImportDeclaration) => {
@@ -250,10 +250,10 @@ const viModuleMethods = new Set(['mock', 'doMock', 'unmock', 'doUnmock', 'import
  * engine/、库/、作品/ 下的测试不许引 pipeline/（用户 11-17 定：不加别名，用检查拦越层）。测试不在 esbuild 打包图里，edgeIssue 查不到，这里解析源码单查：
  * import / export from、import()、require、import x = require、import('…') 类型、vi.mock 一类的模块路径都算，类型导入也算（同 edgeIssue 渲染层不许引 pipeline 的类型）。
  */
-export const checkTestPipelineImport = (file: string, sourceText: string): { 行: number; text: string }[] => {
+export const checkTestPipelineImport = (file: string, sourceText: string, preParsed?: ts.SourceFile): { 行: number; text: string }[] => {
   if (!renderTestRegex.test(file)) return [];
   const issues: { 行: number; text: string }[] = [];
-  const sf = parseSource(file, sourceText);
+  const sf = preParsed ?? parseSource(file, sourceText);
   const check = (n: ts.Node, spec: ts.Node | undefined) => {
     if (!spec || !ts.isStringLiteralLike(spec)) return;
     const target = spec.text.startsWith('.') ? path.posix.join(path.posix.dirname(file), spec.text) : spec.text;
@@ -277,9 +277,9 @@ export const checkStructure = async (c: CheckContext, report: CheckReport) => {
   await checkLayers(c, report);
   checkCode(c, report);
   for (const p of c.file()) {
-    if (renderTestRegex.test(p)) for (const q of checkTestPipelineImport(p, c.读(p))) report.错(q.text, p, q.行);
+    if (renderTestRegex.test(p)) for (const q of checkTestPipelineImport(p, c.读(p), cachedSourceFile(c, p))) report.错(q.text, p, q.行);
     if (!p.startsWith('pipeline/') || !/\.[cm]?[jt]s$/.test(p)) continue;
-    for (const q of checkRendererEntry(p, c.读(p))) report.错(q.text, p, q.行);
+    for (const q of checkRendererEntry(p, c.读(p), cachedSourceFile(c, p))) report.错(q.text, p, q.行);
   }
   checkSectionModelReg(c, report);
 };

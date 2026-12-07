@@ -7,7 +7,7 @@
 // 查全仓的代码（所有作品、测试也算），基线是全仓一张；Python 不查。
 import { execFileSync } from 'node:child_process';
 import { codeExtRegex, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { lineNo, parseSource, ts } from '../语法.ts';
+import { cachedSourceFile, lineNo, parseSource, ts } from '../语法.ts';
 
 export const hanBaselinePath = 'pipeline/检查/中文标识符基线.txt';
 
@@ -17,10 +17,10 @@ const HAN = /[㐀-鿿豈-﫿]/;
 export const readHanBaseline = (text: string): string[] => text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
 
 /** 一个文件里含汉字的标识符：名字 → 出现的行号 */
-export const hanIdentifiers = (file: string, source: string): Map<string, number[]> => {
+export const hanIdentifiers = (file: string, source: string, preParsed?: ts.SourceFile): Map<string, number[]> => {
   const found = new Map<string, number[]>();
   if (!HAN.test(source)) return found;
-  const sf = parseSource(file, source);
+  const sf = preParsed ?? parseSource(file, source);
   const visit = (n: ts.Node) => {
     if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && HAN.test(n.text)) {
       (found.get(n.text) ?? found.set(n.text, []).get(n.text)!).push(lineNo(sf, n));
@@ -36,7 +36,9 @@ export const currentHanIdentifiers = (c: CheckContext): Map<string, Map<string, 
   const byName = new Map<string, Map<string, number[]>>();
   for (const p of c.file()) {
     if (!codeExtRegex.test(p)) continue;
-    for (const [name, lines] of hanIdentifiers(p, c.读(p))) (byName.get(name) ?? byName.set(name, new Map()).get(name)!).set(p, lines);
+    const src = c.读(p);
+    if (!HAN.test(src)) continue;
+    for (const [name, lines] of hanIdentifiers(p, src, cachedSourceFile(c, p))) (byName.get(name) ?? byName.set(name, new Map()).get(name)!).set(p, lines);
   }
   return byName;
 };

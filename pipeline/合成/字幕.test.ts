@@ -9,7 +9,7 @@ import { dataPath } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { readAssetLock } from '../资产/资产锁.ts';
 import { voicedSegments, placeSubtitles, subtitleTableTsv, srt, type LineLanding } from './字幕.ts';
-import { breakScreens } from './字幕卡.ts';
+import { breakScreens, drawFullFrameCard, setGlyphLibrary } from './字幕卡.ts';
 import { readMono } from './音频.ts';
 
 const tableDir = path.join(baselineRoot(), '_表');
@@ -91,4 +91,20 @@ describe('字幕', () => {
     const oldSrt = fs.readFileSync(path.join(tableDir, '字幕.srt'), 'utf8');
     expect(srt(screens, 24).split('\n\n').length).toBe(oldSrt.split('\n\n').length);
   }, 120_000);
+
+  it('字幕卡缓存：同输入返回逐字节一致的 PNG，字库改动时自动失效', () => {
+    const glyphA = { w: 2, h: 2, scale: 1, adv: 3, shadow: 0, top: 0, rows: [0b10, 0b01] };
+    const glyphB = { w: 2, h: 2, scale: 1, adv: 3, shadow: 0, top: 0, rows: [0b11, 0b11] };
+    try {
+      setGlyphLibrary({ A: glyphA });
+      const first = drawFullFrameCard('A', '下', 160, 90);
+      const second = drawFullFrameCard('A', '下', 160, 90);
+      expect(second.equals(first)).toBe(true);
+      setGlyphLibrary({ A: glyphB });
+      const changed = drawFullFrameCard('A', '下', 160, 90);
+      expect(changed.equals(first)).toBe(false);
+    } finally {
+      setGlyphLibrary(undefined);
+    }
+  });
 });

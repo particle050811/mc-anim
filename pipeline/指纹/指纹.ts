@@ -95,17 +95,17 @@ export type FingerprintTask = { segment: SegInfo; renderSettings: Record<string,
 
 /** 一批段一次打包算指纹（建一张默克尔图，按段取闭包），顺序和任务一样；每一份都和单独算这一段的一样。
  *  材质包按段选的（资产锁.ts）按选用分组，一组一张图：asset: 叶子是这一段选用下的 sha */
-export const computeSegFingerprints = async (tasks: readonly FingerprintTask[]): Promise<SegFingerprint[]> => {
+export const computeSegFingerprints = async (tasks: readonly FingerprintTask[], allSegments?: readonly SegInfo[]): Promise<SegFingerprint[]> => {
   const groups = groupByResourcePackSelection(workRoot(), tasks.map((t, i) => ({ t, i })), (x) => x.t.segment.key);
   const fingerprints: SegFingerprint[] = [];
   for (const g of groups) {
-    const r = await withResourcePackSelection(g.选, () => computeGroupFingerprints(g.items.map((x) => x.t)));
+    const r = await withResourcePackSelection(g.选, () => computeGroupFingerprints(g.items.map((x) => x.t), allSegments));
     g.items.forEach((x, j) => (fingerprints[x.i] = r[j]!));
   }
   return fingerprints;
 };
 
-const computeGroupFingerprints = async (tasks: readonly FingerprintTask[]): Promise<SegFingerprint[]> => {
+const computeGroupFingerprints = async (tasks: readonly FingerprintTask[], allSegments?: readonly SegInfo[]): Promise<SegFingerprint[]> => {
   if (!tasks.length) return [];
   const merkleTree = await buildMerkleGraph(
     tasks.flatMap((t) => segEntries(t.segment)),
@@ -119,8 +119,8 @@ const computeGroupFingerprints = async (tasks: readonly FingerprintTask[]): Prom
   // 先把整把锁里缺的挑出来，各段再按自己闭包里的 id 取（和逐段 缺字节(闭包 id) 同一个判据，只是不重复查盘）
   const lockMissing = new Set(missingBytes(Object.keys(assetLock), assetLock, dataRoot()));
   const closures = tasks.map(({ segment: s }) => merkleTree.取(segEntries(s)));
-  // 场内起秒要整张清单（前面同一场的段），有段用到云才读
-  const sceneStart = closures.some((c) => sceneClockModule in c.detail.modules) ? sceneStartSecTable(await loadAllSegments()) : null;
+  // 场内起秒要整张清单（前面同一场的段），有段用到云才读；调用方已经载过清单时直接复用
+  const sceneStart = closures.some((c) => sceneClockModule in c.detail.modules) ? sceneStartSecTable(allSegments ?? (await loadAllSegments())) : null;
   return tasks.map(({ segment: s, renderSettings: renderSettings }, i) => {
     const { root: roots, detail: detail } = closures[i]!;
     const fingerprintItems: FingerprintItem = {
