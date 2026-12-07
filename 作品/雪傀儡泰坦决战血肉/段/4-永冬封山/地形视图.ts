@@ -75,78 +75,78 @@ const SUMMIT_Z = ANCHORS.buriedSummit[2] + 3.0;
 const camForPanel = (panel: Act4PanelId, sec: number, extraZoom: number, extraRoll: number): Cam => {
   switch (panel) {
     case 'p4aCounterClash':
-      // 4A：零距紫核反噬同框神图（18条巨触须+紫核星爆震碎泰坦右臂，零黑裂纹零血条！）
+      // 4A：零距紫核反噬同框神图（左中遭星爆震碎右臂后仰的纯白泰坦 + 右侧暴走紫核与18条骨刃紫红巨触须，无前景冰脊遮挡！）
       return steadyPosterCam(
         sec,
-        { pos: [792, -616, 94], tgt: [834, -570, 94], lens: 19.2, roll: 0 },
+        { pos: [776, -616, 94], tgt: [827, -571, 93], lens: 18.8, roll: 0 },
         { start: 0, end: A4.p4aEnd, pushZoom: 0.12, entryZoomOut: 0.36, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p4bBrokenWide':
-      // 4B-1：独臂战损纯白泰坦残立白毛风凝望血肉巨山
+      // 4B-1：完整留白呈现左三分线断臂战损纯白泰坦傲立白毛风雪坡、遥望右三分线再生咆哮的百格血肉巨山，剪影干净凄美
       return steadyPosterCam(
         sec,
-        { pos: [778, -608, 78], tgt: [824, -571, 86], lens: 19.6, roll: 0 },
+        { pos: [762, -606, 79], tgt: [818, -572, 79.5], lens: 18.2, roll: 0 },
         { start: A4.p4aEnd, end: A4.p4bMid, pushZoom: 0.12, entryZoomOut: 0.24, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p4bBrokenClose':
-      // 4B-2（3.890s 零帧 1.35× 突进硬切！）：裂纹南瓜头独眼怒燃近景特写
+      // 4B-2（3.890s 零帧突进硬切）：完整框住焦橙裂纹南瓜头 + 熊熊冰蓝独眼 + 下方破损右肩雪块，零挡镜触须
       return steadyPosterCam(
         sec,
-        { pos: [814, -592, 86], tgt: [805, -574, 83], lens: 27.5, roll: 0 },
+        { pos: [817.5, -593.5, 81.8], tgt: [803.6, -575.6, 79.4], lens: 21.6, roll: 0 },
         { start: A4.p4bMid, end: A4.p4bEnd, pushZoom: 0.14, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p4cEmbrace':
-      // 4C（5f 径向白闪切入）：残存左臂死死怀抱山腹暴走紫核，极寒冰霜逆向封冻！
+      // 4C（5f 径向白闪切入）：无遮挡西北偏高英雄机位，100% 清晰直视中右独臂泰坦 3/4 侧颜冰蓝独眼与金棕左树枝臂横抱左侧咆哮紫核！
       return steadyPosterCam(
         sec,
-        { pos: [804, -606, 98], tgt: [838, -568, 99], lens: 21.8, roll: 0 },
+        { pos: [803, -536, 105], tgt: [834.0, -570.5, 97.5], lens: 19.2, roll: 0 },
         { start: A4.p4bEnd, end: A4.p4cEnd, pushZoom: 0.12, entryZoomOut: 0.28, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p4dSkyConverge': {
-      // 4D：永冬天穹合围广角（极广角压迫，末段鱼眼吸聚汇聚向紫核）
+      // 4D：永冬天穹合围史诗对称广角（苍穹风暴云涡压顶 + 毁灭级雪崩巨浪合围，末段鱼眼加速吸聚向紫核）
       const u = clamp01((sec - A4.p4cEnd) / (A4.vacuumStart - A4.p4cEnd));
       return steadyPosterCam(
         sec,
-        { pos: [754, -622, 92], tgt: [848, -568, 108], lens: 17.5 + u * 2.5, roll: 0 },
+        { pos: [746, -596, 91], tgt: [848, -568, 114], lens: 16.4 + u * 2.4, roll: 0 },
         { start: A4.p4cEnd, end: A4.vacuumStart, pushZoom: 0.1, entryZoomOut: 0.22, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
     }
 
     case 'p4eVacuumFreeze':
-      // 4E（0.65s 真空死寂定格！）：完全静止特写裂纹焦橙南瓜头，冰蓝独眼最后回光！
+      // 4E（0.65s 真空死寂定格！）：架于南瓜正前方平视偏低处（实测占屏高 ~57%），完整呈现裂纹焦橙正面人脸 + 冰蓝独眼回光 + 满屏悬停雪粒！
       return {
-        pos: [822.4, -584.2, 104.0],
-        tgt: [835, -568, 104.0],
-        lens: 21.2,
+        pos: [822.9, -589.9, 99.6],
+        tgt: [835.0, -568.0, 101.2],
+        lens: 20.8,
         roll: 0,
       };
 
     case 'p4fBurialWave1':
-      // 4F-1（三段二值反相冲击帧后）：万丈雪崩巨浪吞没血肉巨山山腰！
+      // 4F-1（三段二值反相冲击帧后）：万丈体素白雪巨浪汹涌厚重吞没血肉巨山山腰，第一波封埋大高潮！
       return steadyPosterCam(
         sec,
-        { pos: [752, -618, 96], tgt: [852, -568, 108], lens: 18.2, roll: 0 },
+        { pos: [750, -612, 97], tgt: [852, -568, 109], lens: 17.8, roll: 0 },
         { start: A4.finalBar, end: A4.burial2, pushZoom: 0.12, entryZoomOut: 0.34, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p4fBurialWave2':
-      // 4F-2（5f 白闪切入）：皑皑厚雪峰顶合拢彻底封死整座血肉三峰！
+      // 4F-2（5f 白闪切入）：皑皑厚雪三峰彻底合拢封顶，轮廓雄浑立体，形成两步封埋大高潮！
       return steadyPosterCam(
         sec,
-        { pos: [744, -622, 108], tgt: [856, -568, 118], lens: 18.8, roll: 0 },
+        { pos: [744, -618, 105], tgt: [858, -568, 117], lens: 18.6, roll: 0 },
         { start: A4.burial2, end: A4.outro, pushZoom: 0.12, entryZoomOut: 0.24, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p4gSunnyOutro':
-      // 4G（62.25–65.40s 低音骤断·尾声）：晴空清雾宁静雪山，由巍峨三峰全景柔推向山巅孤零裂纹南瓜头
+      // 4G（62.25–65.40s 低音骤断·尾声）：晴空清雾宁静雪山，由巍峨清朗三峰全景柔美推进至山巅孤零歪斜裂纹南瓜头
       return steadyPosterCam(
         sec,
-        { pos: [766, -616, 120], tgt: [SUMMIT_X, SUMMIT_Y, SUMMIT_Z - 4], lens: 20.5, roll: 0 },
-        { start: A4.outro, end: A4.end, driftPos: [44, 18, 18], pushZoom: 0.26, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: [762, -618, 118], tgt: [SUMMIT_X, SUMMIT_Y, SUMMIT_Z - 2.2], lens: 19.6, roll: 0 },
+        { start: A4.outro, end: A4.end, driftPos: [58, 25, 22], pushZoom: 0.38, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
   }
 };
