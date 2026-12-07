@@ -36,8 +36,10 @@ export default definePicture(seg, soundUrl, () => {
           vignette: 0.35,
         }}
       >
-        <ambientLight intensity={stage === 3 && burial === 0 ? 0.52 : 0.85} color={stage === 3 && burial === 0 ? '#8c4260' : '#dceeff'} />
-        <directionalLight position={[740, -640, 210]} intensity={stage === 3 && burial === 0 ? 1.25 : 1.55} color={stage === 3 && burial === 0 ? '#ff99b8' : '#fff7eb'} castShadow />
+        {/* Three.js directionalLight 的 position 是指向原点的方向向量：[-120, -90, 160] 表示太阳自西南上方斜照东北，正面侧光照亮山体西崖(-X)、南坡(-Y)与顶面(+Z)！ */}
+        <ambientLight intensity={stage === 3 && burial === 0 ? 0.55 : 0.48} color={stage === 3 && burial === 0 ? '#9c4268' : '#b8dcff'} />
+        <directionalLight position={[-120, -95, 155]} intensity={stage === 3 && burial === 0 ? 2.1 : 1.85} color={stage === 3 && burial === 0 ? '#ff9ebb' : '#fff8ee'} />
+        <directionalLight position={[110, 85, 90]} intensity={stage === 3 && burial === 0 ? 0.5 : 0.35} color={stage === 3 && burial === 0 ? '#9a3cff' : '#7cb4ed'} />
         <RealSnowFleshWorld cam={checkCam} corruptionStage={stage} burialProgress={burial} />
       </ToonHandDrawnCanvas>
     </AbsoluteFill>

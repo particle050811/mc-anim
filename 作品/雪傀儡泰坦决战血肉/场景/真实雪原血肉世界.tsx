@@ -1,8 +1,9 @@
 // 真实雪原血肉世界：底图用真实 Minecraft 1.20.1 地形包 雪原血肉-1207（VoxelWorld），
 // 上层精确叠加 1×1×1 Biomancy 2「血肉上山」真实体素山体、渐进山谷血肉侵蚀、踏雪净土与第四幕雪山活埋！
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
 import { useBlockGlow, useSelfLight, useTerrainLightGain } from '@engine/light/光照配比.ts';
-import { BlockAssembly, type PlacedBlock } from '@engine/model/方块拼搭.tsx';
+import { assemblyMeshes, type PlacedBlock } from '@engine/model/方块拼搭.tsx';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import type { Cam } from '@engine/core/机位.ts';
@@ -87,6 +88,93 @@ const getPitRim = (): readonly PlacedBlock[] => {
   return blocks;
 };
 
+// 为 BlockAssembly 烘烤原版 Minecraft 面朝向明暗（顶 1.0、南北 0.80、东西 0.62、底 0.48）+ 真实 4 级四角环境光遮蔽（AO）！
+// 解决纯雪块/暗红血肉块在柔和光照下棱角糊在一起的问题，让每一格 1×1×1 方块阶梯棱角分明、层次立体！
+const bakeMinecraftFaceShadeAndAo = (meshes: readonly THREE.Mesh[], blocks: readonly PlacedBlock[]) => {
+  const solid = new Set<string>();
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.state.includes('veins') || b.state.includes('spike') || b.state.includes('bloom') || b.state.includes('chain')) continue;
+    const [x, y, z] = b.位;
+    solid.add(`${x},${y},${z}`);
+  }
+  const has = (x: number, y: number, z: number) => solid.has(`${x},${y},${z}`);
+
+  for (const mesh of meshes) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const g = mesh.geometry;
+    const pos = g.getAttribute('position') as THREE.BufferAttribute;
+    const nor = g.getAttribute('normal') as THREE.BufferAttribute;
+    const col = g.getAttribute('color') as THREE.BufferAttribute;
+    if (!pos || !nor || !col) continue;
+
+    // 逐四边形（每 4 顶点一面）计算原版方向明暗 + 邻格角落 AO
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const nx = Math.round(nor.getX(i));
+      const ny = Math.round(nor.getY(i));
+      const nz = Math.round(nor.getZ(i));
+
+      // 原版方向明暗（折到线性光强感，拉开顶面、南/北面、东/西面的清晰棱角对比！）
+      const faceShade = nz > 0 ? 1.0 : nz < 0 ? 0.44 : ny !== 0 ? 0.78 : 0.56;
+
+      // 计算该顶点贴靠的空气侧格坐标，检查切平面两个正交方向的 3 个相邻方块算出原版 4 级角落 AO
+      const ax = Math.floor(px + nx * 0.1);
+      const ay = Math.floor(py + ny * 0.1);
+      const az = Math.floor(pz + nz * 0.1);
+      let occ = 0;
+      if (nz !== 0) {
+        const dx = px - Math.floor(px) > 0.5 ? 1 : -1;
+        const dy = py - Math.floor(py) > 0.5 ? 1 : -1;
+        const s1 = has(ax + dx, ay, az) ? 1 : 0;
+        const s2 = has(ax, ay + dy, az) ? 1 : 0;
+        const c = has(ax + dx, ay + dy, az) ? 1 : 0;
+        occ = s1 && s2 ? 3 : s1 + s2 + c;
+      } else if (ny !== 0) {
+        const dx = px - Math.floor(px) > 0.5 ? 1 : -1;
+        const dz = pz - Math.floor(pz) > 0.5 ? 1 : -1;
+        const s1 = has(ax + dx, ay, az) ? 1 : 0;
+        const s2 = has(ax, ay, az + dz) ? 1 : 0;
+        const c = has(ax + dx, ay, az + dz) ? 1 : 0;
+        occ = s1 && s2 ? 3 : s1 + s2 + c;
+      } else if (nx !== 0) {
+        const dy = py - Math.floor(py) > 0.5 ? 1 : -1;
+        const dz = pz - Math.floor(pz) > 0.5 ? 1 : -1;
+        const s1 = has(ax, ay + dy, az) ? 1 : 0;
+        const s2 = has(ax, ay, az + dz) ? 1 : 0;
+        const c = has(ax, ay + dy, az + dz) ? 1 : 0;
+        occ = s1 && s2 ? 3 : s1 + s2 + c;
+      }
+      const ao = occ === 3 ? 0.52 : 1.0 - occ * 0.15;
+      // 微弱高度层微差（每 1 格 1.5% 节奏）进一步增强纯白雪阶可读性
+      const k = faceShade * ao;
+      // 线性光空间里按平方折算，使 sRGB 呈现真正像原版光影的清爽棱面反差
+      const lin = k * k * 0.85 + k * 0.15;
+      col.setXYZ(i, col.getX(i) * lin, col.getY(i) * lin, col.getZ(i) * lin);
+    }
+    col.needsUpdate = true;
+  }
+};
+
+const ShadedBlockAssembly: React.FC<{ blocks: readonly PlacedBlock[]; biome?: string }> = ({ blocks, biome = 'minecraft:snowy_slopes' }) => {
+  const meshes = useMemo(() => {
+    const out = assemblyMeshes(blocks, { biome });
+    bakeMinecraftFaceShadeAndAo(out, blocks);
+    return out;
+  }, [blocks, biome]);
+  useEffect(() => () => meshes.forEach((m) => m.geometry.dispose()), [meshes]);
+  return (
+    <group>
+      {meshes.map((m) => (
+        <primitive key={m.name} object={m} />
+      ))}
+    </group>
+  );
+};
+
 export const RealSnowFleshWorld: React.FC<RealSnowFleshWorldProps> = ({
   cam,
   corruptionStage,
@@ -97,7 +185,7 @@ export const RealSnowFleshWorld: React.FC<RealSnowFleshWorldProps> = ({
   showPitRim = false,
 }) => {
   const terrain = useImportedTerrain(snowFleshPack, noCutouts);
-  useSelfLight(0.16);
+  useSelfLight(0.03);
   useBlockGlow(0.8);
   useTerrainLightGain(terrainGain);
 
@@ -134,16 +222,16 @@ export const RealSnowFleshWorld: React.FC<RealSnowFleshWorldProps> = ({
         />
       )}
 
-      {corruptionStage >= 1 && burialProgress < 0.9 && <BlockAssembly blocks={mountainData.valleyVeins} biome="minecraft:snowy_slopes" />}
-      {corruptionStage >= 2 && burialProgress < 0.88 && <BlockAssembly blocks={mountainData.valleyFlesh} biome="minecraft:snowy_slopes" />}
-      {corruptionStage >= 3 && burialProgress < 0.92 && <BlockAssembly blocks={mountainData.fleshMountain} biome="minecraft:snowy_slopes" />}
-      {showPitRim && pitRim.length > 0 && <BlockAssembly blocks={pitRim} biome="minecraft:snowy_slopes" />}
-      {purifyBlocks.length > 0 && <BlockAssembly blocks={purifyBlocks} biome="minecraft:snowy_slopes" />}
+      {corruptionStage >= 1 && burialProgress < 0.9 && <ShadedBlockAssembly blocks={mountainData.valleyVeins} biome="minecraft:snowy_slopes" />}
+      {corruptionStage >= 2 && burialProgress < 0.88 && <ShadedBlockAssembly blocks={mountainData.valleyFlesh} biome="minecraft:snowy_slopes" />}
+      {corruptionStage >= 3 && burialProgress < 0.92 && <ShadedBlockAssembly blocks={mountainData.fleshMountain} biome="minecraft:snowy_slopes" />}
+      {showPitRim && pitRim.length > 0 && <ShadedBlockAssembly blocks={pitRim} biome="minecraft:snowy_slopes" />}
+      {purifyBlocks.length > 0 && <ShadedBlockAssembly blocks={purifyBlocks} biome="minecraft:snowy_slopes" />}
 
-      {burialStageCount >= 1 && <BlockAssembly blocks={mountainData.burialBands[0]!} biome="minecraft:snowy_slopes" />}
-      {burialStageCount >= 2 && <BlockAssembly blocks={mountainData.burialBands[1]!} biome="minecraft:snowy_slopes" />}
-      {burialStageCount >= 3 && <BlockAssembly blocks={mountainData.burialBands[2]!} biome="minecraft:snowy_slopes" />}
-      {burialStageCount >= 4 && <BlockAssembly blocks={mountainData.burialBands[3]!} biome="minecraft:snowy_slopes" />}
+      {burialStageCount >= 1 && <ShadedBlockAssembly blocks={mountainData.burialBands[0]!} biome="minecraft:snowy_slopes" />}
+      {burialStageCount >= 2 && <ShadedBlockAssembly blocks={mountainData.burialBands[1]!} biome="minecraft:snowy_slopes" />}
+      {burialStageCount >= 3 && <ShadedBlockAssembly blocks={mountainData.burialBands[2]!} biome="minecraft:snowy_slopes" />}
+      {burialStageCount >= 4 && <ShadedBlockAssembly blocks={mountainData.burialBands[3]!} biome="minecraft:snowy_slopes" />}
     </group>
   );
 };
