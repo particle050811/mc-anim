@@ -12,7 +12,8 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import { hexRgb } from '@库/特效/命中火花状态.ts';
-import { getBlockMaterial } from '../画面/贴图集.ts';
+import { png } from '@engine/model/贴图.ts';
+import { getBlockMaterial, pngToTexture, rawUris } from '../画面/贴图集.ts';
 
 export type SnowGolemPose = {
   loc: [number, number, number];
@@ -60,6 +61,148 @@ const PX = 1 / 16;
 const ICE_CORE_RGB = hexRgb('#d8fbff');
 const ICE_MID_RGB = hexRgb('#64dcff');
 const HOLY_RGB = hexRgb('#f2faff');
+
+// 基于原版 16×16 carved_pumpkin 与 jack_o_lantern 逐像素差值生成的「纯原版体素像素级冰焰南瓜灯 / 战损裂纹南瓜」贴图缓存：
+// 彻底杜绝外贴青蓝塑料块、蓝方块鼻子、斜画黑棍与黑方块帽等破坏 MC 像素美学的诡异假贴片！
+type PumpkinTexSet = {
+  faceMap: THREE.DataTexture;
+  faceEmissive: THREE.DataTexture;
+  sideMap: THREE.DataTexture;
+};
+
+// 100% 对齐 16×16 像素网格的原版方块裂纹坐标：仅落在南瓜外侧表皮（绝不在双眉上方对称画“愤怒黑眉”或横穿鼻梁！）
+const FACE_CRACK_CORE: ReadonlySet<string> = new Set([
+  '13,0', '13,1', '14,1', '14,2', '15,2', '15,3',
+  '1,12', '2,13', '1,14', '2,15',
+]);
+const FACE_CRACK_EDGE: ReadonlySet<string> = new Set([
+  '12,0', '14,0', '12,1', '13,2', '14,3', '15,4',
+  '0,12', '2,12', '1,13', '3,13', '2,14', '1,15',
+]);
+const SIDE_CRACK_CORE: ReadonlySet<string> = new Set([
+  '2,0', '2,1', '3,1', '3,2', '4,2', '4,3', '5,4',
+  '13,10', '12,11', '12,12', '11,13',
+]);
+
+const pumpkinTexCache = new Map<string, PumpkinTexSet>();
+
+const getSoulPumpkinTextures = (mode: 'vanilla' | 'lit' | 'crackedLit' | 'crackedOff'): PumpkinTexSet => {
+  const hit = pumpkinTexCache.get(mode);
+  if (hit) return hit;
+
+  const carved = png(rawUris.carvedPumpkin);
+  const jack = png(rawUris.jackOLantern);
+  const side = png(rawUris.pumpkinSide);
+  const w = carved.w;
+  const h = carved.h;
+
+  const facePx = new Uint8Array(w * h * 4);
+  const emisPx = new Uint8Array(w * h * 4);
+  const sidePx = new Uint8Array(side.px);
+
+  const isCracked = mode === 'crackedLit' || mode === 'crackedOff';
+  const isLit = mode === 'lit' || mode === 'crackedLit';
+  // 战损阶段对橙皮略微压沉增加历经苦战的质感（仅作用于南瓜外皮，不压脏冰焰眼眸）
+  const rindShade = isCracked ? 0.88 : 1.0;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const cr = carved.px[idx]!;
+      const cg = carved.px[idx + 1]!;
+      const cb = carved.px[idx + 2]!;
+      const ca = carved.px[idx + 3]!;
+
+      const jr = jack.px[idx]!;
+      const jg = jack.px[idx + 1]!;
+      const jb = jack.px[idx + 2]!;
+
+      const cLum = cr * 0.3 + cg * 0.59 + cb * 0.11;
+      const jLum = jr * 0.3 + jg * 0.59 + jb * 0.11;
+      // 严格遵循原版 carved_pumpkin 像素结构：
+      // - 嘴部 (y>=9) 100% 保持纯正原版深褐雕刻镂空（绝不涂成灰青色堵嘴条！）
+      // - 眼眶最外沿阴影切边 (cLum <= 22) 100% 保持原版深褐雕刻厚度，锁定经典 MC 锐利眼形
+      // - 仅在双眼内镂空像素 (y 3..7, 22 < cLum < 55, jLum >= 210) 点亮清冽冰蓝-圣白霜焰，外圈深青、瞳心雪白
+      const isEyeCutout = y >= 3 && y <= 7 && cLum > 22 && cLum < 55 && jLum >= 210;
+
+      let outR = Math.round(cr * rindShade);
+      let outG = Math.round(cg * rindShade);
+      let outB = Math.round(cb * rindShade);
+      let emR = 0;
+      let emG = 0;
+      let emB = 0;
+
+      if (isLit && isEyeCutout) {
+        const isHotCore = jLum >= 235;
+        const dim = mode === 'crackedLit' ? 0.86 : 1.0;
+        if (isHotCore) {
+          outR = Math.round(224 * dim);
+          outG = Math.round(252 * dim);
+          outB = Math.round(255 * dim);
+          emR = Math.round(180 * dim);
+          emG = Math.round(244 * dim);
+          emB = Math.round(255 * dim);
+        } else {
+          outR = Math.round(46 * dim);
+          outG = Math.round(188 * dim);
+          outB = Math.round(246 * dim);
+          emR = Math.round(26 * dim);
+          emG = Math.round(166 * dim);
+          emB = Math.round(238 * dim);
+        }
+      }
+
+      // 战损 16×16 原版风表皮裂纹（温润深褐沟壑，仅落在右上额角与左下颊缘，绝不遮眼也不成假眉）
+      if (isCracked && !isEyeCutout && cLum > 60) {
+        const key = `${x},${y}`;
+        if (FACE_CRACK_CORE.has(key)) {
+          outR = 54;
+          outG = 26;
+          outB = 10;
+        } else if (FACE_CRACK_EDGE.has(key)) {
+          outR = Math.round(outR * 0.68);
+          outG = Math.round(outG * 0.64);
+          outB = Math.round(outB * 0.6);
+        }
+      }
+
+      facePx[idx] = outR;
+      facePx[idx + 1] = outG;
+      facePx[idx + 2] = outB;
+      facePx[idx + 3] = ca;
+
+      emisPx[idx] = emR;
+      emisPx[idx + 1] = emG;
+      emisPx[idx + 2] = emB;
+      emisPx[idx + 3] = 255;
+    }
+  }
+
+  if (isCracked) {
+    for (let y = 0; y < side.h; y++) {
+      for (let x = 0; x < side.w; x++) {
+        const idx = (y * side.w + x) * 4;
+        if (SIDE_CRACK_CORE.has(`${x},${y}`)) {
+          sidePx[idx] = 52;
+          sidePx[idx + 1] = 25;
+          sidePx[idx + 2] = 10;
+        } else {
+          sidePx[idx] = Math.round(sidePx[idx]! * rindShade);
+          sidePx[idx + 1] = Math.round(sidePx[idx + 1]! * rindShade);
+          sidePx[idx + 2] = Math.round(sidePx[idx + 2]! * rindShade);
+        }
+      }
+    }
+  }
+
+  const res: PumpkinTexSet = {
+    faceMap: pngToTexture({ w, h, px: facePx }),
+    faceEmissive: pngToTexture({ w, h, px: emisPx }),
+    sideMap: pngToTexture({ w: side.w, h: side.h, px: sidePx }),
+  };
+  pumpkinTexCache.set(mode, res);
+  return res;
+};
 
 // 重伤右肩崩缺处散裂剥离的雪块残渣（确定性分布）
 const SHATTER_CHUNKS: readonly {
@@ -187,6 +330,16 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
   const hurtBucket = hurt > 0.1 ? Math.round(clamp(hurt, 0, 1) * 4) / 4 : 0;
   const holyBucket = Math.round(clamp(holyGlow, 0, 1.2) * 10) / 10;
   const dmgBucket = dmg > 0.55 ? 2 : dmg > 0.3 ? 1 : 0;
+  const headCracked = dmg > 0.36 || headOnly;
+  const faceMode: 'vanilla' | 'lit' | 'crackedLit' | 'crackedOff' =
+    headCracked
+      ? titan && effectiveFlame > 0.04
+        ? 'crackedLit'
+        : 'crackedOff'
+      : titan && effectiveFlame > 0.03
+        ? 'lit'
+        : 'vanilla';
+  const flameBucket = faceMode === 'lit' || faceMode === 'crackedLit' ? Math.round(clamp(effectiveFlame, 0.1, 2.2) * 5) / 5 : 0;
 
   const mats = useMemo(() => {
     // 原版小雪傀儡保持温润微暖雪质（不过曝死白），泰坦带清冽冷白高质感
@@ -221,26 +374,31 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
       emissiveIntensity: 0.24,
       roughness: 0.82,
     });
-    // 温润侧面阳光金橙南瓜质感（受损时略焦暗）
-    const pumpkinSide = getBlockMaterial('pumpkinSide', {
-      color: dmgBucket >= 2 ? '#b86c2c' : dmgBucket === 1 ? '#dc8932' : '#ffb83c',
-      emissive: titan ? '#5e3208' : '#8a4606',
-      emissiveIntensity: titan ? 0.24 : 0.34,
-      roughness: 0.74,
+    const pTex = getSoulPumpkinTextures(faceMode);
+    // 全 6 面以纯白正乘保持原版南瓜贴图原生亮橙色（绝不再用橙色 color 正乘导致冰蓝眼眸丢蓝发灰或面侧色差！）
+    const pumpkinSide = new THREE.MeshStandardMaterial({
+      map: pTex.sideMap,
+      color: '#ffffff',
+      emissive: new THREE.Color(titan ? '#3a1a02' : '#582804'),
+      emissiveIntensity: titan ? 0.16 : 0.24,
+      roughness: 0.78,
+      metalness: 0.04,
     });
     const pumpkinTop = getBlockMaterial('pumpkinTop', {
-      color: dmgBucket >= 2 ? '#a46026' : '#f2a434',
-      emissive: '#582c04',
-      emissiveIntensity: 0.22,
+      color: dmgBucket >= 2 ? '#e2e2e2' : '#ffffff',
+      emissive: '#3a1a02',
+      emissiveIntensity: 0.18,
       roughness: 0.78,
     });
-    // 正面南瓜皮始终保持温暖焦橙色雕刻南瓜本底，绝不给整张脸加青白自发光导致脸部过曝糊白；
-    // 泰坦冰蓝霜焰双眸与锯齿口缝由独立内嵌发光条（iceFlameCore/emberDim）精准呈现，反差锐利！
-    const pumpkinFace = getBlockMaterial('carvedPumpkin', {
-      color: dmgBucket >= 2 ? '#b86c2c' : dmgBucket === 1 ? '#dc8932' : '#f5a638',
-      emissive: titan ? '#522604' : '#783b05',
-      emissiveIntensity: titan ? 0.22 : 0.3,
-      roughness: 0.74,
+    // 正面 100% 原版 16×16 雕刻南瓜：嘴部保持纯正深褐镂空，仅双眼内镂空像素清冽自发光
+    const pumpkinFace = new THREE.MeshStandardMaterial({
+      map: pTex.faceMap,
+      color: '#ffffff',
+      emissive: new THREE.Color(flameBucket > 0 ? '#ffffff' : titan ? '#3a1a02' : '#582804'),
+      emissiveMap: flameBucket > 0 ? pTex.faceEmissive : null,
+      emissiveIntensity: flameBucket > 0 ? clamp(0.68 + 0.34 * flameBucket, 0.68, 1.25) : titan ? 0.16 : 0.24,
+      roughness: 0.76,
+      metalness: 0.04,
     });
     return {
       snowBody,
@@ -248,9 +406,17 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
       packedIceMat,
       powderSnowMat,
       stickMat,
+      ownedMats: [pumpkinSide, pumpkinFace] as THREE.Material[],
       pumpkinMaterials: [pumpkinSide, pumpkinSide, pumpkinTop, pumpkinTop, pumpkinSide, pumpkinFace],
     };
-  }, [titan, holyBucket, hurtBucket, dmgBucket]);
+  }, [titan, holyBucket, hurtBucket, dmgBucket, faceMode, flameBucket]);
+
+  useEffect(
+    () => () => {
+      mats.ownedMats.forEach((m) => m.dispose());
+    },
+    [mats],
+  );
 
   // 小雪傀儡圣洁胸腹辉光（不写深度，绝不被漫画描边误框）
   const bodyGlows = useMemo(() => {
@@ -264,27 +430,26 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
     return out;
   }, [headOnly, titan, holyGlow, s]);
 
-  // 残破眼眶微弱上飘的冰蓝余烬微粒（挂在头部组内，严格随 headRot 贴合眼眶）
+  // 仅尾声山顶半埋残破南瓜头 (headOnly) 时，眼眶外轻飘极细微冰蓝余烬，大特写战斗中绝不往额头上叠糊白圆点
   const headEmberGlows = useMemo(() => {
     const out: Glow[] = [];
-    if ((dmg > 0.36 || headOnly) && effectiveFlame > 0.04) {
+    if (headOnly && effectiveFlame > 0.04) {
       const headW = titan ? 0.74 : 0.66;
-      for (let i = 0; i < 6; i++) {
-        const u = (((sec * 0.75 + i * 0.19) % 1) + 1) % 1;
-        const ex = (i % 2 === 0 ? -0.18 : 0.18) * headW + Math.sin(sec * 2.4 + i * 2.1) * 0.08 * headW;
-        const ey = headW * 0.52 + u * 0.16 * headW;
-        const ez = 0.08 * headW + u * 0.62 * headW;
-        const alpha = Math.sin(u * Math.PI) * 0.58 * clamp(effectiveFlame, 0, 1.4);
-        out.push(new Glow([ex, ey, ez], undefined, clamp(0.065 * s, 0.04, 0.45), ICE_MID_RGB, alpha, 0.75, 0.1));
+      for (let i = 0; i < 4; i++) {
+        const u = (((sec * 0.65 + i * 0.24) % 1) + 1) % 1;
+        const ex = (i % 2 === 0 ? -0.18 : 0.18) * headW + Math.sin(sec * 2.1 + i * 2.1) * 0.06 * headW;
+        const ey = headW * 0.56 + u * 0.14 * headW;
+        const ez = 0.14 * headW + u * 0.58 * headW;
+        const alpha = Math.sin(u * Math.PI) * 0.46 * clamp(effectiveFlame, 0, 1.2);
+        out.push(new Glow([ex, ey, ez], undefined, clamp(0.032 * s, 0.03, 0.12), ICE_MID_RGB, alpha, 0.75, 0.1));
       }
     }
     return out;
-  }, [dmg, headOnly, effectiveFlame, titan, s, sec]);
+  }, [headOnly, effectiveFlame, titan, s, sec]);
 
   const headWidth = titan ? 0.74 : 0.66;
   const heavyChestDmg = dmg > 0.35;
   const brokenRightArm = dmg > 0.58;
-  const headCracked = dmg > 0.36 || headOnly;
 
   return (
     <group
@@ -441,73 +606,8 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
             <boxGeometry args={[headWidth * 0.15, headWidth * 0.15, headWidth * (headCracked ? 0.13 : 0.2)]} />
           </mesh>
 
-          {/* 头顶保持原版南瓜干净廓形与小瓜蒂，绝不额外乱插蓝色冰刺角！ */}
-
-          {/* 泰坦冰蓝霜焰双眸与锯齿口缝（嵌在正面 +Y 眼窝处，自带高强自发光触发 Bloom） */}
-          {titan && effectiveFlame > 0.03 && (
-            <group position={[0, headWidth * 0.506, 0]}>
-              {/* 左眼炽亮霜焰 */}
-              <mesh position={[-headWidth * 0.21, 0, headWidth * 0.11]} material={dynMats.iceFlameCore}>
-                <boxGeometry args={[headWidth * 0.19, 0.022, headWidth * 0.14]} />
-              </mesh>
-              {/* 右眼（重伤破口时偏暗并呈裂焰） */}
-              <mesh position={[headWidth * 0.21, 0, headWidth * 0.11]} material={headCracked ? dynMats.emberDim : dynMats.iceFlameCore}>
-                <boxGeometry args={[headWidth * (headCracked ? 0.14 : 0.19), 0.022, headWidth * (headCracked ? 0.1 : 0.14)]} />
-              </mesh>
-              {/* 鼻隙微光 */}
-              <mesh position={[0, 0, -headWidth * 0.03]} material={dynMats.emberDim}>
-                <boxGeometry args={[headWidth * 0.08, 0.018, headWidth * 0.08]} />
-              </mesh>
-              {/* 锯齿微笑口部多段冰焰 */}
-              <mesh position={[0, 0, -headWidth * 0.2]} material={headCracked ? dynMats.emberDim : dynMats.iceFlameCore}>
-                <boxGeometry args={[headWidth * 0.44, 0.02, headWidth * 0.095]} />
-              </mesh>
-              <mesh position={[-headWidth * 0.24, 0, -headWidth * 0.15]} material={dynMats.emberDim}>
-                <boxGeometry args={[headWidth * 0.1, 0.02, headWidth * 0.08]} />
-              </mesh>
-              <mesh position={[headWidth * 0.24, 0, -headWidth * 0.15]} material={dynMats.emberDim}>
-                <boxGeometry args={[headWidth * 0.1, 0.02, headWidth * 0.08]} />
-              </mesh>
-            </group>
-          )}
-
-          {/* 重伤/山顶半埋残破南瓜头：克制贴面的锯齿缺角 + 细锐暗裂纹 + 内部微弱冰蓝余烬（避免粗黑条悬浮糊脸） */}
-          {headCracked && (
-            <group>
-              {/* 右上角利落体素缺角（紧贴瓜壳表层不穿脸） */}
-              <mesh position={[headWidth * 0.38, headWidth * 0.39, headWidth * 0.38]} material={dynMats.crackInner}>
-                <boxGeometry args={[headWidth * 0.26, headWidth * 0.24, headWidth * 0.26]} />
-              </mesh>
-              {/* 破口边缘微翘断裂南瓜皮小茬 */}
-              <mesh position={[headWidth * 0.22, headWidth * 0.495, headWidth * 0.43]} rotation={[-0.3, 0.2, 0.18]} material={mats.pumpkinMaterials[0]!}>
-                <boxGeometry args={[headWidth * 0.11, headWidth * 0.04, headWidth * 0.12]} />
-              </mesh>
-              {effectiveFlame > 0.04 && (
-                <mesh position={[headWidth * 0.33, headWidth * 0.43, headWidth * 0.33]} material={dynMats.iceCrackGlow}>
-                  <boxGeometry args={[headWidth * 0.08, headWidth * 0.08, headWidth * 0.08]} />
-                </mesh>
-              )}
-              {/* 正面紧贴表皮的细锐分叉裂纹 */}
-              <group position={[0, headWidth * 0.503, 0]}>
-                <mesh position={[headWidth * 0.16, 0, headWidth * 0.22]} rotation={[0, 0.52, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.028, 0.012, headWidth * 0.34]} />
-                </mesh>
-                <mesh position={[headWidth * 0.04, 0, headWidth * 0.04]} rotation={[0, -0.35, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.022, 0.012, headWidth * 0.26]} />
-                </mesh>
-                <mesh position={[-headWidth * 0.18, 0, -headWidth * 0.08]} rotation={[0, -0.44, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.024, 0.012, headWidth * 0.28]} />
-                </mesh>
-                <mesh position={[-headWidth * 0.26, 0, headWidth * 0.24]} rotation={[0, 0.65, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.02, 0.012, headWidth * 0.2]} />
-                </mesh>
-              </group>
-              {/* 左侧颊部侧面细裂口 */}
-              <mesh position={[-headWidth * 0.503, headWidth * 0.12, headWidth * 0.05]} rotation={[0.42, 0, 0]} material={dynMats.crackInner}>
-                <boxGeometry args={[0.012, headWidth * 0.026, headWidth * 0.34]} />
-              </mesh>
-            </group>
-          )}
+          {/* 头部全部霜焰双眸、锯齿口缝与战损裂纹已由 16×16 像素级 emissiveMap 精准呈现在原版南瓜贴图内：
+              绝不再外贴任何蓝色塑料块、蓝鼻子、黑方块角或斜画黑棍！ */}
 
           {/* headOnly 山顶半埋电影叙事雪堆包边：阶梯状新雪半掩瓜底 + 碎裂南瓜片与晶莹残冰 */}
           {headOnly && (
