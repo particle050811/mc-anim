@@ -3410,3 +3410,162 @@
 "模型/场景/边城链轮口" = "src/模型/场景/边城链轮口.模型.json"
 "贴图/场景/边城链轮口" = "src/模型/场景/边城链轮口.模型.png"
 "贴图/场景/边城无缝窗/*" = "src/模型/场景/边城无缝窗.贴图/*.png"
+
+# === 作品：雪傀儡泰坦决战血肉 ===
+
+[["sourcing"]]
+"displayName" = "血肉重铸生物"
+"work" = "雪傀儡泰坦决战血肉"
+"requires" = ["biomancy"]
+"publicVersion" = "提取"
+"source" = "血肉重铸 2 Biomancy 2.8.19.0"
+"license" = "CC-BY-NC-4.0"
+"steps" = [
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/肉块.模型.json",
+    "assets/biomancy/geo/entity/mob/flesh_blob.geo.json",
+    "assets/biomancy/textures/entity/mob/flesh_blob/primordial_flesh_blob_hostile.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/血肉牛.模型.json",
+    "assets/biomancy/geo/entity/mob/flesh_cow.geo.json",
+    "assets/biomancy/textures/entity/mob/flesh_cow.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/血肉猪.模型.json",
+    "assets/biomancy/geo/entity/mob/flesh_pig.geo.json",
+    "assets/biomancy/textures/entity/mob/flesh_pig.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/血肉羊.模型.json",
+    "assets/biomancy/geo/entity/mob/flesh_sheep.geo.json",
+    "assets/biomancy/textures/entity/mob/flesh_sheep.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/血肉鸡.模型.json",
+    "assets/biomancy/geo/entity/mob/flesh_chicken.geo.json",
+    "assets/biomancy/textures/entity/mob/flesh_chicken.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/本源温床.模型.json",
+    "assets/biomancy/geo/block/primordial_cradle.geo.json",
+    "assets/biomancy/textures/block/primordial_cradle.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/巨舌.模型.json",
+    "assets/biomancy/geo/block/tongue.geo.json",
+    "assets/biomancy/textures/block/tongue.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/酸液球.模型.json",
+    "assets/biomancy/geo/entity/projectile/acid_blob.geo.json",
+    "assets/biomancy/textures/entity/projectile/acid_blob.png"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_blob.animation.json", "src/动画/血肉重铸/肉块.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_cow.animation.json", "src/动画/血肉重铸/血肉牛.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_pig.animation.json", "src/动画/血肉重铸/血肉猪.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_sheep.animation.json", "src/动画/血肉重铸/血肉羊.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_chicken.animation.json", "src/动画/血肉重铸/血肉鸡.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/block/primordial_cradle.animation.json", "src/动画/血肉重铸/本源温床.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/block/tongue.animation.json", "src/动画/血肉重铸/巨舌.animation.json"],
+]
+["sourcing"."artifacts"]
+"模型/血肉重铸/肉块" = "src/模型/血肉重铸/肉块.模型.json"
+"贴图/血肉重铸/肉块" = "src/模型/血肉重铸/肉块.模型.png"
+"模型/血肉重铸/血肉牛" = "src/模型/血肉重铸/血肉牛.模型.json"
+"贴图/血肉重铸/血肉牛" = "src/模型/血肉重铸/血肉牛.模型.png"
+"模型/血肉重铸/血肉猪" = "src/模型/血肉重铸/血肉猪.模型.json"
+"贴图/血肉重铸/血肉猪" = "src/模型/血肉重铸/血肉猪.模型.png"
+"模型/血肉重铸/血肉羊" = "src/模型/血肉重铸/血肉羊.模型.json"
+"贴图/血肉重铸/血肉羊" = "src/模型/血肉重铸/血肉羊.模型.png"
+"模型/血肉重铸/血肉鸡" = "src/模型/血肉重铸/血肉鸡.模型.json"
+"贴图/血肉重铸/血肉鸡" = "src/模型/血肉重铸/血肉鸡.模型.png"
+"模型/血肉重铸/本源温床" = "src/模型/血肉重铸/本源温床.模型.json"
+"贴图/血肉重铸/本源温床" = "src/模型/血肉重铸/本源温床.模型.png"
+"模型/血肉重铸/巨舌" = "src/模型/血肉重铸/巨舌.模型.json"
+"贴图/血肉重铸/巨舌" = "src/模型/血肉重铸/巨舌.模型.png"
+"模型/血肉重铸/酸液球" = "src/模型/血肉重铸/酸液球.模型.json"
+"贴图/血肉重铸/酸液球" = "src/模型/血肉重铸/酸液球.模型.png"
+"动画/血肉重铸/肉块" = "src/动画/血肉重铸/肉块.animation.json"
+"动画/血肉重铸/血肉牛" = "src/动画/血肉重铸/血肉牛.animation.json"
+"动画/血肉重铸/血肉猪" = "src/动画/血肉重铸/血肉猪.animation.json"
+"动画/血肉重铸/血肉羊" = "src/动画/血肉重铸/血肉羊.animation.json"
+"动画/血肉重铸/血肉鸡" = "src/动画/血肉重铸/血肉鸡.animation.json"
+"动画/血肉重铸/本源温床" = "src/动画/血肉重铸/本源温床.animation.json"
+"动画/血肉重铸/巨舌" = "src/动画/血肉重铸/巨舌.animation.json"
+
+[["sourcing"]]
+"displayName" = "血肉重铸贴图"
+"work" = "雪傀儡泰坦决战血肉"
+"requires" = ["biomancy"]
+"publicVersion" = "提取"
+"source" = "血肉重铸 2 Biomancy 2.8.19.0"
+"license" = "CC-BY-NC-4.0"
+"steps" = [
+  ["导出模型", "{jar:biomancy}", "src/贴图/血肉方块",
+    "malignant_flesh=assets/biomancy/textures/block/malignant_flesh.png",
+    "malignant_flesh_veins=assets/biomancy/textures/block/malignant_flesh_veins.png",
+    "primal_flesh=assets/biomancy/textures/block/primal_flesh.png",
+    "porous_primal_flesh=assets/biomancy/textures/block/porous_primal_flesh.png",
+    "smooth_primal_flesh=assets/biomancy/textures/block/smooth_primal_flesh.png",
+    "flesh=assets/biomancy/textures/block/flesh.png",
+    "packed_flesh=assets/biomancy/textures/block/packed_flesh.png",
+    "fibrous_flesh=assets/biomancy/textures/block/fibrous_flesh.png",
+    "flesh_spikes=assets/biomancy/textures/block/flesh_spikes.png",
+    "primal_orifice_leaking=assets/biomancy/textures/block/primal_orifice_leaking.png",
+    "primal_orifice_full=assets/biomancy/textures/block/primal_orifice_full.png",
+    "acid_flat=assets/biomancy/textures/block/acid_flat.png",
+    "flesh_blob_hostile=assets/biomancy/textures/entity/mob/flesh_blob/flesh_blob_hostile.png",
+    "flesh_blob_watcher=assets/biomancy/textures/entity/mob/flesh_blob/flesh_blob_watcher.png"],
+]
+["sourcing"."artifacts"]
+"贴图/血肉方块/*" = "src/贴图/血肉方块/*.png"
+
+[["sourcing"]]
+"displayName" = "雪傀儡泰坦原版贴图"
+"work" = "雪傀儡泰坦决战血肉"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1"
+"license" = "Mojang EULA"
+"steps" = [
+  ["导出模型", "{jar:client-1.20.1}", "src/贴图/雪原方块",
+    "snow=assets/minecraft/textures/block/snow.png",
+    "powder_snow=assets/minecraft/textures/block/powder_snow.png",
+    "ice=assets/minecraft/textures/block/ice.png",
+    "packed_ice=assets/minecraft/textures/block/packed_ice.png",
+    "blue_ice=assets/minecraft/textures/block/blue_ice.png",
+    "carved_pumpkin=assets/minecraft/textures/block/carved_pumpkin.png",
+    "jack_o_lantern=assets/minecraft/textures/block/jack_o_lantern.png",
+    "pumpkin_side=assets/minecraft/textures/block/pumpkin_side.png",
+    "pumpkin_top=assets/minecraft/textures/block/pumpkin_top.png",
+    "spruce_log=assets/minecraft/textures/block/spruce_log.png",
+    "spruce_leaves=assets/minecraft/textures/block/spruce_leaves.png",
+    "grass_block_snow=assets/minecraft/textures/block/grass_block_snow.png",
+    "dirt=assets/minecraft/textures/block/dirt.png",
+    "crying_obsidian=assets/minecraft/textures/block/crying_obsidian.png",
+    "snow_golem=assets/minecraft/textures/entity/snow_golem.png",
+    "zombie=assets/minecraft/textures/entity/zombie/zombie.png",
+    "nether_star=assets/minecraft/textures/item/nether_star.png",
+    "icons=assets/minecraft/textures/gui/icons.png"],
+]
+["sourcing"."artifacts"]
+"贴图/雪原方块/*" = "src/贴图/雪原方块/*.png"
+
+[["sourcing"]]
+"displayName" = "雪傀儡泰坦音效"
+"work" = "雪傀儡泰坦决战血肉"
+"requires" = ["biomancy", "资源索引-1.20.1"]
+"publicVersion" = "提取"
+"source" = "血肉重铸 2.8.19.0 + 原版 Minecraft 1.20.1"
+"license" = "CC-BY-NC-4.0 AND LicenseRef-Minecraft-EULA"
+"steps" = [
+  ["python3", "{脚本}/导出音效.py", "src/音效/雪傀儡泰坦", "--jar", "{jar:biomancy}", "--来源", "{产物来源}",
+    "biomancy:flesh_block.break",
+    "biomancy:flesh_block.hit",
+    "biomancy:flesh_block.step",
+    "biomancy:flesh_block.place",
+    "biomancy:entity.flesh_blob.growl",
+    "biomancy:entity.flesh_blob.ambient",
+    "biomancy:flesh_door.open",
+    "block.snow.step",
+    "block.snow.break",
+    "entity.snowball.throw",
+    "block.glass.break",
+    "entity.generic.explode",
+    "entity.lightning_bolt.thunder",
+    "weather.rain",
+    "entity.wither.spawn",
+    "entity.wither.shoot",
+    "entity.generic.eat",
+    "entity.player.burp",
+    "item.totem.use",
+    "entity.warden.sonic_boom",
+    "entity.warden.roar"],
+]
+["sourcing"."artifacts"]
+"音效/雪傀儡泰坦/*" = "src/音效/雪傀儡泰坦/*.ogg"

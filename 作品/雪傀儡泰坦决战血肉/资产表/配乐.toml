@@ -1,0 +1,9 @@
+# 作品资产表：配乐。只有本作品用的资产登记在这里，锁是作品根的 资产锁/（anim --work 雪傀儡泰坦决战血肉 assets add 写）。
+
+[["asset"]]
+id = "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE"
+"category" = "配乐"
+"source" = "手工:从参考视频 B 站 BV1gjaU6qELg（古早剪辑意识神《我很庆幸我只是弱小，而不是懦弱“BAIXO XEQUE”》，mp4 sha256 286aa7435327c8989019207dd18896162137467eb2ef307bfcff001ce0f1fcc9）无损解码为 48 kHz 立体声 PCM WAV（65.411s），供四幕卡点使用"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "用户 2026-12-07 拍板主配乐：0–10.0s 前奏、10.0s Drop 1、31.5–41.0s 二段蓄力、41.0s Drop 2、62.2–65.4s 自然淡出"
