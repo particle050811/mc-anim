@@ -28,7 +28,7 @@ export type Act1ShotState = {
 /** 第一幕分镜站位与机位（纯函数）：0–9.72s 4 拍污染递增近中景肖像切景，10–16s 3 拍居中背影压迫递增 */
 export const act1ShotAt = (sec: number): Act1ShotState => {
   if (sec < 2.5) {
-    // Cut 1（0.0–2.5s，复刻 f_01/f_03）：纯净真实高山雪坡，主角居画左 ~36%、纵向占 ~69%
+    // Cut 1（0.0–2.5s，复刻 f_01/f_03）：纯净真实高山雪坡，微仰转为平视略俯拍向东侧雪坡与针叶林背景，避免大片空蓝天
     const u = clamp(sec / 2.5, 0, 1);
     const gx = lerp(ANCHORS.act1Pure[0] - 0.7, ANCHORS.act1Pure[0] + 0.7, u);
     const gy = ANCHORS.act1Pure[1];
@@ -39,9 +39,9 @@ export const act1ShotAt = (sec: number): Act1ShotState => {
       corruptionStage: 0,
       golemPos,
       cam: {
-        pos: [gx + 0.5, gy - 2.24, golemPos[2] + 1.15],
-        tgt: [gx + 0.36, gy + 0.5, golemPos[2] + 1.66],
-        lens: 29,
+        pos: [gx - 1.15, gy - 2.02, golemPos[2] + 1.38],
+        tgt: [gx + 0.55, gy + 0.45, golemPos[2] + 1.16],
+        lens: 28,
         roll: 0,
       },
     };

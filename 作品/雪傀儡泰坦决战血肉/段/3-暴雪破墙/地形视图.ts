@@ -41,62 +41,107 @@ export const ACT3_IMPACTS: readonly Impact[] = [
   { sec: 11.7, strength: 0.044, durationSec: 0.78, freq: 18, dir: [0.9, 0.15, 0.3] },
 ];
 
-/** 第三幕基础机位（切镜按故事秒锁死节拍，镜内运镜走 act3CamTime 顺滑穿行停顿） */
+/** 第三幕基础机位（漫画分镜硬切留白：跳过变身与法术飞行，每切一镜就是一张高冲击漫画构图！） */
 export const act3BaseCamAt = (sec: number): Cam => {
   const ct = act3CamTime(sec);
 
+  if (sec < 1.7) {
+    // 画格 3A-1（0.0–1.7s）：省略变身过程！一开场即已满形态 30 格泰坦背影巍然矗立于雪谷，避开右侧雪脊无遮挡！
+    const u = smoothstep(0, 1.7, ct);
+    return {
+      pos: onGround(lerp(767, 763, u), lerp(-586, -590, u), lerp(19, 22, u)),
+      tgt: [808, -572, lerp(69, 73, u)],
+      lens: lerp(20.5, 19.2, u),
+      roll: -1.0,
+    };
+  }
+
   if (sec < 4.1) {
-    // 镜 1（0.0–4.1s）：低机位大广角仰拍 30 格雪傀儡泰坦在 [796, -574] 破雪暴涨落地，东方血肉巨岳压阵背景
-    const u = smoothstep(0, 4.1, ct);
-    const awakenU = smoothstep(0.45, 1.75, ct);
+    // 画格 3A-2（1.7–4.1s）：漫画硬切！越过云杉树冠的英雄低仰大广角，泰坦张臂爆发永冬暴风雪 + 干雷劈天！
+    const u = smoothstep(1.7, 4.1, ct);
     return {
-      pos: onGround(lerp(784, 756, u), lerp(-588, -604, u), lerp(4.5, 13.5, u)),
-      tgt: [lerp(796, 806, u), -574, lerp(52, 69, awakenU)],
-      lens: lerp(25, 18, u),
-      roll: lerp(2.2, -1.8, u),
+      pos: onGround(lerp(768, 756, u), lerp(-604, -614, u), lerp(18, 22, u)),
+      tgt: [lerp(802, 810, u), -573, lerp(70, 74, u)],
+      lens: lerp(19, 17.8, u),
+      roll: lerp(1.6, -1.4, u),
     };
   }
 
-  if (sec < 6.5) {
-    // 镜 2（4.1–6.5s）：西南谷反打史诗大远景仰拍整座三峰 Biomancy 血肉巨山苏醒咆哮、8 条崖壁巨触臂撕裂狂舞
-    const u = smoothstep(4.1, 6.5, ct);
+  if (sec < 5.85) {
+    // 画格 3B（4.1–5.85s）：硬切反打！史诗广角仰拍整座三峰 Biomancy 血肉巨山苏醒咆哮、8 条崖壁巨触臂撕裂狂舞！
+    const u = smoothstep(4.1, 5.85, ct);
     return {
-      pos: [lerp(778, 768, u), lerp(-604, -612, u), lerp(60, 74, u)],
-      tgt: [852, -568, lerp(96, 108, u)],
-      lens: lerp(19.5, 17.5, u),
-      roll: lerp(-1.5, 1.8, u),
+      pos: [lerp(776, 768, u), lerp(-606, -612, u), lerp(64, 74, u)],
+      tgt: [852, -568, lerp(98, 108, u)],
+      lens: lerp(19, 17.6, u),
+      roll: lerp(-1.5, 1.6, u),
     };
   }
 
-  if (sec < 9.5) {
-    // 镜 3（6.5–9.5s）：高侧南翼动态绕拍全景——左侧泰坦连珠炮轰炸 + 中景雪傀儡军团对撞肉块潮 + 右侧血肉峭壁炸火花
-    const u = smoothstep(6.5, 9.5, ct);
+  if (sec < 7.0) {
+    // 画格 3C（5.85–7.0s，漫画留白镜 A · 万锥环绕！）：
+    // 硬切雪傀儡泰坦斜前侧英雄定格——周身环绕 16 根悬浮巨型冰锥直指东方！
+    const u = smoothstep(5.85, 7.0, ct);
     return {
-      pos: [lerp(782, 822, u), lerp(-616, -602, u), lerp(84, 96, u)],
-      tgt: [lerp(812, 830, u), -571, lerp(68, 84, u)],
-      lens: lerp(20, 22, u),
-      roll: lerp(-2.2, 1.5, u),
+      pos: [lerp(824, 820, u), lerp(-608, -603, u), lerp(74, 78, u)],
+      tgt: [796, -574, lerp(73, 76, u)],
+      lens: lerp(18.5, 20.5, u),
+      roll: lerp(-2.2, -1.2, u),
     };
   }
 
-  if (sec < 12.2) {
-    // 镜 4（9.5–12.2s）：Drop 2 南侧高广角核爆对撞——左侧 26 格雪崩巨浪与右侧 20 格活体血肉墙正面轰碎于 x=817
-    const u = smoothstep(9.5, 12.2, ct);
+  if (sec < 8.7) {
+    // 画格 3D（7.0–8.7s，漫画留白镜 B · 冰锥贯岳！）：
+    // 省略飞行过程，直接硬切血肉巨山全景——24 根巨型冰锥已密密麻麻斜扎满整座血肉三峰，爆裂冰霜与猩红血花！
+    const u = smoothstep(7.0, 8.7, ct);
     return {
-      pos: [lerp(808, 818, u), lerp(-626, -616, u), lerp(92, 86, u)],
-      tgt: [819, -572, lerp(74, 82, u)],
-      lens: lerp(19, 17.5, u),
-      roll: lerp(-2.0, 2.8, u),
+      pos: [lerp(774, 782, u), lerp(-612, -606, u), lerp(82, 92, u)],
+      tgt: [846, -568, lerp(104, 108, u)],
+      lens: lerp(18.5, 19.5, u),
+      roll: lerp(2.4, 0.8, u),
     };
   }
 
-  // 镜 5（12.2–16.5s）：狂风暴雪与崩飞碎肉间动态侧跟拍，雪傀儡泰坦踏雪逼近血肉巨山
-  const u = smoothstep(12.2, 16.5, ct);
+  if (sec < 10.6) {
+    // 画格 3E（8.7–10.6s）：硬切战场中远景——14 只强化雪傀儡已结阵齐射对撞肉块潮，22 格活体血肉墙拔地压顶！
+    const u = smoothstep(8.7, 10.6, ct);
+    return {
+      pos: [lerp(788, 814, u), lerp(-616, -606, u), lerp(86, 92, u)],
+      tgt: [lerp(816, 824, u), -572, lerp(70, 78, u)],
+      lens: lerp(19.5, 20.5, u),
+      roll: lerp(-1.8, 1.2, u),
+    };
+  }
+
+  if (sec < 11.7) {
+    // 画格 3F-1（10.6–11.7s）：硬切双浪对峙——26 格覆世雪崩巨浪与 22 格活体血肉墙迎面迫近！
+    const u = smoothstep(10.6, 11.7, ct);
+    return {
+      pos: [lerp(804, 814, u), lerp(-628, -620, u), lerp(94, 88, u)],
+      tgt: [818, -572, lerp(74, 80, u)],
+      lens: lerp(18.5, 18, u),
+      roll: lerp(-2.2, 2.0, u),
+    };
+  }
+
+  if (sec < 14.2) {
+    // 画格 3F-2（11.7–14.2s，Drop 2 核爆定格）：硬切直接切入轰碎瞬间（8 帧打击停顿 + 空间折射波 + 冰肉漫天炸裂！）
+    const u = smoothstep(11.7, 14.2, ct);
+    return {
+      pos: [lerp(816, 806, u), lerp(-618, -624, u), lerp(86, 92, u)],
+      tgt: [820, -572, lerp(80, 84, u)],
+      lens: lerp(17.8, 19.2, u),
+      roll: lerp(2.8, 0.5, u),
+    };
+  }
+
+  // 画格 3G（14.2–16.5s）：硬切沉稳漫画全景——雪傀儡泰坦踏雪逼近浑身扎满冰锥的血肉巨山！
+  const u = smoothstep(14.2, 16.5, ct);
   return {
-    pos: [lerp(768, 784, u), lerp(-606, -618, u), lerp(68, 78, u)],
-    tgt: [lerp(816, 828, u), -571, lerp(76, 86, u)],
-    lens: lerp(19, 21, u),
-    roll: lerp(1.5, -0.5, u),
+    pos: [lerp(766, 774, u), lerp(-612, -618, u), lerp(74, 80, u)],
+    tgt: [lerp(820, 828, u), -570, lerp(80, 86, u)],
+    lens: lerp(19, 20, u),
+    roll: 0,
   };
 };
 

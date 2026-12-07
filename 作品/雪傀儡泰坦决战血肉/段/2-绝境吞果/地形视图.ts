@@ -28,55 +28,36 @@ export const act2Impacts: readonly Impact[] = [
   { sec: 13.25, strength: 0.018, durationSec: 0.75, dir: [0, 0, 1] },
 ];
 
-/** 第二幕小雪傀儡精确轨迹（全程贴合真实地表与净土白雪面，抛物线飞行保证高于地表不穿地） */
+/** 第二幕小雪傀儡精确轨迹（漫画式硬切留白：跳过 2 秒拖沓空中翻滚，7.85s 血肉巨浪撞击后直接硬切入净土残血吞果！） */
 export const act2GolemPosAt = (sec: number): V3 => {
-  if (sec < 6.0) return ACT2_STARE_POS;
+  if (sec < 5.9) return ACT2_STARE_POS;
 
-  if (sec < 6.38) {
-    // 察觉血肉巨浪扑来，惊退半步
-    const backU = smoothstep(6.0, 6.38, sec);
-    const gx = lerp(ACT2_STARE_POS[0], ACT2_STARE_POS[0] - 0.8, backU);
+  if (sec < 7.85) {
+    // 5.9–7.65s 血肉巨浪压顶：小雪傀儡受惊后撤半步护前，随后黑切留白直接跳至净土！
+    const backU = smoothstep(5.9, 6.5, sec);
+    const gx = lerp(ACT2_STARE_POS[0], ACT2_STARE_POS[0] - 0.9, backU);
     return onGround(gx, ACT2_STARE_POS[1], 0);
   }
 
-  if (sec < 7.85) {
-    // 6.38s 被血肉巨浪轰飞，划过高空抛物线砸向山脚净土 (784, -594)
-    const flyU = clamp((sec - 6.38) / (7.85 - 6.38), 0, 1);
-    const landX = ANCHORS.act2Pit[0] - 0.7;
-    const landY = ANCHORS.act2Pit[1] - 0.8;
-    const gx = lerp(ACT2_STARE_POS[0] - 0.8, landX, flyU);
-    const gy = lerp(ACT2_STARE_POS[1], landY, flyU);
-    const arcZ = lerp(ACT2_STARE_POS[2], ACT2_PIT_SNOW_Z, flyU) + Math.sin(flyU * Math.PI) * 11.5;
-    const minZ = Math.max(groundSceneZ(gx, gy) + 0.15, ACT2_PIT_SNOW_Z);
-    return [gx, gy, Math.max(minZ, arcZ)];
+  // 7.85–15.5s 漫画留白硬切至山脚残雪净土：残血靠向怡人花 → 阴郁果 → 12.5s 直接硬切霜焰觉醒正面特写！
+  if (sec < 12.5) {
+    const toPleasant = smoothstep(8.4, 10.6, sec);
+    const toMalgrum = smoothstep(11.0, 12.3, sec);
+    const midX = ANCHORS.act2Pit[0] - 0.65;
+    const midY = ANCHORS.act2Pit[1] - 0.05;
+    const gx = sec < 10.9 ? lerp(ACT2_PIT_START[0], midX, toPleasant) : lerp(midX, ACT2_PIT_AWAKEN[0], toMalgrum);
+    const gy = sec < 10.9 ? lerp(ACT2_PIT_START[1], midY, toPleasant) : lerp(midY, ACT2_PIT_AWAKEN[1], toMalgrum);
+    return [gx, gy, ACT2_PIT_SNOW_Z];
   }
-
-  if (sec < 9.0) {
-    // 砸落纯白雪地后翻滚滑行半格停下
-    const slideU = smoothstep(7.85, 8.65, sec);
-    return [
-      lerp(ANCHORS.act2Pit[0] - 0.7, ACT2_PIT_START[0], slideU),
-      lerp(ANCHORS.act2Pit[1] - 0.8, ACT2_PIT_START[1], slideU),
-      ACT2_PIT_SNOW_Z,
-    ];
-  }
-
-  // 9.0–15.5s 在净土白雪上爬向怡人花 → 阴郁果 → 站直觉醒
-  const toPleasant = smoothstep(9.2, 10.8, sec);
-  const toMalgrum = smoothstep(11.3, 12.55, sec);
-  const midX = ANCHORS.act2Pit[0] - 0.65;
-  const midY = ANCHORS.act2Pit[1] - 0.05;
-  const gx = sec < 11.1 ? lerp(ACT2_PIT_START[0], midX, toPleasant) : lerp(midX, ACT2_PIT_AWAKEN[0], toMalgrum);
-  const gy = sec < 11.1 ? lerp(ACT2_PIT_START[1], midY, toPleasant) : lerp(midY, ACT2_PIT_AWAKEN[1], toMalgrum);
-  return [gx, gy, ACT2_PIT_SNOW_Z];
+  return ACT2_PIT_AWAKEN;
 };
 
 const act2BaseCamAt = (sec: number): Cam => {
   if (sec < 3.2) {
-    // 0.0–3.2s：宏伟广角自真实雪谷仰扫整座三峰 1×1×1 Biomancy 血肉巨山与山腹紫核
+    // 画格 2A（0.0–3.2s）：宏伟广角自真实雪谷仰扫整座三峰 1×1×1 Biomancy 血肉巨山与山腹紫核
     const u = smoothstep(0, 3.2, sec);
     const p0 = onGround(764, -594, 12);
-    const p1 = onGround(776, -584, 22);
+    const p1 = onGround(774, -586, 20);
     return {
       pos: [lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u), lerp(p0[2], p1[2], u)],
       tgt: [lerp(848, 856, u), lerp(-570, -568, u), lerp(86, 99, u)],
@@ -85,52 +66,52 @@ const act2BaseCamAt = (sec: number): Cam => {
     };
   }
 
-  if (sec < 6.0) {
-    // 3.2–6.0s：100% 复刻 BV1rZgw6qEBn_1fps.jpg 构图！
-    // 小雪傀儡稳居画面右下角（占右下 ~32% 宽、~53% 高，头顶悬浮 2 颗像素红心），整个画左至顶部天穹被百格暗红三峰血肉巨山与紫核填满
-    const u = clamp((sec - 3.2) / 2.8, 0, 1);
+  if (sec < 5.9) {
+    // 画格 2B（3.2–5.9s）：100% 复刻 BV1rZgw6qEBn_1fps.jpg 构图（右下角 2 心小雪傀儡 + 完整三峰血肉巨山不切顶！）
+    const u = clamp((sec - 3.2) / 2.7, 0, 1);
     return {
       pos: [
-        ACT2_STARE_POS[0] - lerp(1.5, 1.44, u),
-        ACT2_STARE_POS[1] + lerp(0.9, 0.86, u),
-        ACT2_STARE_POS[2] + 0.96,
+        ACT2_STARE_POS[0] - lerp(2.08, 1.98, u),
+        ACT2_STARE_POS[1] + lerp(1.18, 1.12, u),
+        ACT2_STARE_POS[2] + 0.86,
       ],
-      tgt: [856, -583, lerp(87.5, 88.5, u)],
-      lens: 21,
-      roll: -1.6,
+      tgt: [858, -579, lerp(95.5, 97.0, u)],
+      lens: 18.2,
+      roll: -1.4,
     };
   }
 
-  if (sec < 9.0) {
-    // 6.0–9.0s：南侧开阔斜侧高机位（Y ∈ [-626, -620]，完全避开肉墙 Y ∈ [-599, -553]，绝不贴脸挡镜！）
-    const u = smoothstep(6.0, 8.8, sec);
-    const cx = lerp(802, 785, u);
-    const cy = lerp(-626, -620, u);
-    const cz = groundSceneZ(cx, cy) + lerp(18, 11, u);
-    const g = act2GolemPosAt(sec);
-    const baseTgtZ = groundSceneZ(806, -580) + 7;
+  if (sec < 7.85) {
+    // 画格 2C（5.9–7.85s）：漫画硬切——南侧高广角直接捕捉 26 格活体血肉巨浪吞天扑压的压迫定格，省略拖沓击飞过程！
+    const u = smoothstep(5.9, 7.65, sec);
+    const cx = lerp(804, 796, u);
+    const cy = lerp(-624, -618, u);
+    const cz = groundSceneZ(cx, cy) + lerp(16, 13, u);
     return {
       pos: [cx, cy, cz],
-      tgt: [lerp(806, g[0] + 1.5, u), lerp(-580, g[1] + 2.0, u), lerp(baseTgtZ, Math.max(ACT2_PIT_SNOW_Z + 2.5, g[2] + 1.2), u)],
-      lens: lerp(20, 23, u),
-      roll: lerp(2.5, -2.0, u),
+      tgt: [lerp(810, 801, u), -578, groundSceneZ(806, -578) + 9],
+      lens: lerp(19.5, 21, u),
+      roll: lerp(2.2, -1.2, u),
     };
   }
 
-  // 9.0–15.5s：山脚净土（南面 Y < -597 完全敞开无遮挡！先斜俯中近景看吞服双神物，13.0s 后从右前方弧线绕正面微仰特写）
-  const pushU = smoothstep(13.0, 14.9, sec);
+  if (sec < 12.5) {
+    // 画格 2D（7.85–12.5s）：漫画硬切留白——直接切到净土残雪，残血半心小雪傀儡在怡人花与阴郁果旁吃下双神物！
+    const u = smoothstep(7.85, 12.5, sec);
+    return {
+      pos: [lerp(786.8, 785.9, u), lerp(-600.0, -599.2, u), ACT2_PIT_SNOW_Z + lerp(2.95, 2.55, u)],
+      tgt: [lerp(783.8, 784.2, u), -594.0, ACT2_PIT_SNOW_Z + 0.95],
+      lens: lerp(28, 30, u),
+      roll: 0,
+    };
+  }
+
+  // 画格 2E（12.5–15.5s）：漫画硬切正面微仰特写——忽略缓慢转身变大，直接切正面特写冰蓝霜焰双眸燃亮！
+  const u = smoothstep(12.5, 15.3, sec);
   return {
-    pos: [
-      lerp(786.6, 784.4, pushU) + Math.sin(pushU * Math.PI) * 1.4,
-      lerp(-599.8, -597.5, pushU) - Math.sin(pushU * Math.PI) * 0.6,
-      lerp(ACT2_PIT_SNOW_Z + 2.85, ACT2_PIT_SNOW_Z + 1.12, pushU),
-    ],
-    tgt: [
-      lerp(783.9, ACT2_PIT_AWAKEN[0], pushU),
-      lerp(-594.1, ACT2_PIT_AWAKEN[1], pushU),
-      lerp(ACT2_PIT_SNOW_Z + 1.0, ACT2_PIT_SNOW_Z + 1.9, pushU),
-    ],
-    lens: lerp(29, 32, pushU),
+    pos: [ACT2_PIT_AWAKEN[0] + lerp(0.25, 0.05, u), ACT2_PIT_AWAKEN[1] - lerp(3.55, 3.05, u), ACT2_PIT_SNOW_Z + lerp(1.18, 1.05, u)],
+    tgt: [ACT2_PIT_AWAKEN[0], ACT2_PIT_AWAKEN[1], ACT2_PIT_SNOW_Z + 1.55],
+    lens: lerp(30, 34, u),
     roll: 0,
   };
 };

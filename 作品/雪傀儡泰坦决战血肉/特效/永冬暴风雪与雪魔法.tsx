@@ -19,6 +19,8 @@ import type {
   BlizzardDomainProps,
   BlizzardGolemLegionProps,
   BlizzardVortexProps,
+  GlacialIceSpearHaloProps,
+  ImpaledBossIceSpearsProps,
   PermafrostSlamSpikesProps,
   TitanSnowballBarrageProps,
 } from '../画面/演出契约.ts';
@@ -419,11 +421,12 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
         continue;
       }
       const ang = c.ang + simSec * c.speed * (1 + collapse * 1.4);
-      const r = c.r * lerp(1, 0.34, easeOutQuad(collapse));
-      const z = center[2] + c.zOff - collapse * (48 + c.ring * 12) + Math.sin(simSec * 1.6 + c.wobble) * 1.8;
+      const r = c.r * lerp(1, 0.52, easeOutQuad(collapse));
+      // 保持风暴云涡高悬天穹，绝不砸落到前景镜头前遮挡被雪活埋的三峰巨山，并在坍塌中后段平滑消散
+      const z = center[2] + c.zOff - collapse * (16 + c.ring * 4) + Math.sin(simSec * 1.6 + c.wobble) * 1.8;
       dummy.position.set(center[0] + Math.cos(ang) * r, center[1] + Math.sin(ang) * r, z);
       dummy.rotation.set(collapse * 0.4, collapse * 0.3, ang);
-      const fadeOut = clamp01(1 - Math.max(0, collapse - 0.85) * 4);
+      const fadeOut = clamp01(1 - smoothstep(0.45, 0.88, collapse));
       dummy.scale.set(c.sx * showCloud * fadeOut, c.sy * showCloud * fadeOut, c.sz * showCloud * fadeOut);
       dummy.updateMatrix();
       if (c.ring === 0) {
@@ -444,11 +447,14 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
     const mPacked = collapsePackedRef.current;
     const mBlue = collapseBlueRef.current;
     if (!mSnow || !mPacked || !mBlue) return;
+    const camX = avoidCam ? avoidCam[0] : 1e9;
+    const camY = avoidCam ? avoidCam[1] : 1e9;
+    const camZ = avoidCam ? avoidCam[2] : 1e9;
 
     for (let i = 0; i < COLLAPSE_CHUNKS.length; i++) {
       const c = COLLAPSE_CHUNKS[i]!;
       const u = clamp01((collapse - c.delay) / Math.max(0.18, 1 - c.delay));
-      if (collapse <= 0.01 || u <= 0.005) {
+      if (collapse <= 0.01 || collapse >= 0.96 || u <= 0.005) {
         hideInstance(mSnow, i);
         hideInstance(mPacked, i);
         hideInstance(mBlue, i);
@@ -456,12 +462,19 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
       }
       const fallU = u * u;
       const swirlAng = c.ang + (1 - u) * 1.8 + simSec * 0.7;
-      const r = c.r * lerp(1.15, 0.58, fallU);
+      const r = c.r * lerp(1.05, 0.5, fallU);
       const x = center[0] + Math.cos(swirlAng) * r;
       const y = center[1] + Math.sin(swirlAng) * r;
       const gZ = terrainZ(x, y, center[2]);
       const z = lerp(center[2] + c.zStart, gZ + 1.5, fallU);
-      const sc = c.size * smoothstep(0, 0.14, u) * (1 - smoothstep(0.92, 1.0, u) * 0.25);
+      const camDist = avoidCam ? Math.hypot(x - camX, y - camY, z - camZ) : 999;
+      if (camDist < 22) {
+        hideInstance(mSnow, i);
+        hideInstance(mPacked, i);
+        hideInstance(mBlue, i);
+        continue;
+      }
+      const sc = c.size * smoothstep(0, 0.14, u) * (1 - smoothstep(0.75, 0.96, collapse)) * smoothstep(22, 34, camDist);
 
       dummy.position.set(x, y, z);
       dummy.rotation.set(simSec * c.rotSpeed + i, simSec * c.rotSpeed * 0.7, swirlAng);
@@ -561,13 +574,14 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
       }
     }
 
-    // 天穹坍塌俯冲雪暴光束
-    if (collapse > 0.04) {
+    // 天穹坍塌俯冲雪暴光束（仅坍塌进行中可见，平息后彻底归零绝不残留竖直光柱）
+    if (collapse > 0.04 && collapse < 0.96) {
       const rng = mulberry32(776611);
-      const streakCount = 84;
+      const streakCount = 72;
+      const collapseEnv = smoothstep(0.04, 0.22, collapse) * (1 - smoothstep(0.76, 0.96, collapse));
       for (let i = 0; i < streakCount; i++) {
         const ang = rng() * Math.PI * 2;
-        const r = Math.sqrt(rng()) * 66 * lerp(1.1, 0.55, collapse);
+        const r = Math.sqrt(rng()) * 62 * lerp(1.05, 0.52, collapse);
         const phase = rng();
         const u = mod(collapse * 2.4 + phase, 1);
         const x = center[0] + Math.cos(ang) * r;
@@ -575,8 +589,10 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
         const gz = terrainZ(x, y, center[2]);
         const zHead = lerp(center[2] + 95, gz, u);
         const zTail = zHead + 10 + rng() * 14;
-        const alpha = Math.sin(u * Math.PI) * 0.68 * smoothstep(0.04, 0.25, collapse);
-        out.push(new Glow([x, y, zTail], [x, y, zHead], 0.34, i % 2 === 0 ? RGB_WHITE : RGB_ICE_BRIGHT, alpha, 0.7, 0.3));
+        const alpha = Math.sin(u * Math.PI) * 0.62 * collapseEnv;
+        if (alpha > 0.02) {
+          out.push(new Glow([x, y, zTail], [x, y, zHead], 0.3, i % 2 === 0 ? RGB_WHITE : RGB_ICE_BRIGHT, alpha, 0.65, 0.3));
+        }
       }
     }
 
@@ -1525,6 +1541,7 @@ export const BlizzardVortex: React.FC<BlizzardVortexProps> = ({
   strength,
   radius = 16,
   height = 96,
+  avoidCam,
 }) => {
   const blueRef = useRef<THREE.InstancedMesh>(null);
   const snowRef = useRef<THREE.InstancedMesh>(null);
@@ -1536,14 +1553,17 @@ export const BlizzardVortex: React.FC<BlizzardVortexProps> = ({
 
   const s = clamp01(strength);
 
-  // 更新 1260 块三层逆时针螺旋体素雪龙卷
+  // 更新 1260 块三层逆时针螺旋体素雪龙卷（收紧漏斗外扩并避让镜头 20 格，绝不贴脸遮挡视角！）
   useLayoutEffect(() => {
     const bm = blueRef.current;
     const sm = snowRef.current;
     const pm = packedRef.current;
     if (!bm || !sm || !pm) return;
 
-    const topR = radius * 2.85;
+    const topR = radius * 1.85;
+    const camX = avoidCam ? avoidCam[0] : 1e9;
+    const camY = avoidCam ? avoidCam[1] : 1e9;
+    const camZ = avoidCam ? avoidCam[2] : 1e9;
     for (let i = 0; i < VORTEX_SEEDS.length; i++) {
       const v = VORTEX_SEEDS[i]!;
       if (s <= 0.02) {
@@ -1555,10 +1575,11 @@ export const BlizzardVortex: React.FC<BlizzardVortexProps> = ({
 
       const hRatio = mod(v.hNorm + sec * v.climb, 1);
       const h = hRatio * height * s;
-      // 漏斗壁：下紧收、中段蓄势、上空宏阔张开；外加轻微蛇形风柱摆动
-      const swayX = Math.sin(sec * 2.2 + hRatio * 3.8) * (2.6 * hRatio);
-      const swayY = Math.cos(sec * 1.9 + hRatio * 3.2) * (2.6 * hRatio);
-      const funnelR = (lerp(radius, topR, Math.pow(hRatio, 0.8)) * v.rScale + v.rJitter) * (0.45 + 0.55 * s);
+      // 漏斗壁：下紧收、中段蓄势、上空收束成挺拔巨柱，避免外圈飘到镜头脸上
+      const swayX = Math.sin(sec * 2.2 + hRatio * 3.8) * (2.2 * hRatio);
+      const swayY = Math.cos(sec * 1.9 + hRatio * 3.2) * (2.2 * hRatio);
+      const rScaleCompact = v.tier === 2 ? Math.min(1.26, v.rScale) : v.rScale;
+      const funnelR = (lerp(radius, topR, Math.pow(hRatio, 0.85)) * rScaleCompact + v.rJitter * 0.72) * (0.45 + 0.55 * s);
       // 逆时针高速旋升（+角度）：底层角速度更快
       const ang = (v.arm / 4) * Math.PI * 2 + v.angJitter + sec * v.speed * (1.42 - hRatio * 0.5) + hRatio * 6.4;
 
@@ -1568,8 +1589,16 @@ export const BlizzardVortex: React.FC<BlizzardVortexProps> = ({
       const groundDelta = (terrainZ(x, y, center[2]) - center[2]) * (1 - smoothstep(0, 0.28, hRatio));
       const z = center[2] + groundDelta + h;
 
-      const env = smoothstep(0, 0.08, hRatio) * (1 - smoothstep(0.9, 1.0, hRatio) * 0.35);
-      const sc = v.size * s * (0.65 + 0.55 * hRatio) * env;
+      const camDist = avoidCam ? Math.hypot(x - camX, y - camY, z - camZ) : 999;
+      if (camDist < 20) {
+        hideInstance(bm, i);
+        hideInstance(sm, i);
+        hideInstance(pm, i);
+        continue;
+      }
+
+      const env = smoothstep(0, 0.08, hRatio) * (1 - smoothstep(0.9, 1.0, hRatio) * 0.35) * smoothstep(20, 32, camDist);
+      const sc = v.size * s * (0.58 + 0.42 * hRatio) * env;
 
       dummy.position.set(x, y, z);
       if (v.tier === 0) {
@@ -1602,7 +1631,7 @@ export const BlizzardVortex: React.FC<BlizzardVortexProps> = ({
     bm.instanceMatrix.needsUpdate = true;
     sm.instanceMatrix.needsUpdate = true;
     pm.instanceMatrix.needsUpdate = true;
-  }, [center[0], center[1], center[2], sec, s, radius, height]);
+  }, [center[0], center[1], center[2], sec, s, radius, height, avoidCam?.[0], avoidCam?.[1], avoidCam?.[2]]);
 
   // 120 条逆时针螺旋上升冰蓝风带（每条 2 段切线光丝 = 240 片 GlowQuads）
   const vortexGlows = useMemo(() => {
@@ -2308,4 +2337,436 @@ export const snowFxShocks = (opts: {
   }
 
   return out;
+};
+
+// =========================================================================
+// 九、漫画留白双镜核心雪冰魔法：巨型体素冰锥环绕阵列（GlacialIceSpearHalo）
+//     & Boss 血肉巨山浑身扎满巨型冰锥（ImpaledBossIceSpears）
+//     按用户漫画硬切节奏设计：镜 A 泰坦周身万锥蓄势 → 下一瞬直接硬切镜 B 血肉巨山满身贯冰！
+// =========================================================================
+const SPEAR_AXIS_Y = new THREE.Vector3(0, 1, 0);
+const spearQuat = new THREE.Quaternion();
+const spearDirVec = new THREE.Vector3();
+const spearPosVec = new THREE.Vector3();
+const spearScaleVec = new THREE.Vector3();
+const spearMat4 = new THREE.Matrix4();
+const spearRollQ = new THREE.Quaternion();
+
+const writeSpearBox = (
+  mesh: THREE.InstancedMesh,
+  idx: number,
+  a: V3,
+  b: V3,
+  wx: number,
+  wz: number,
+  roll = 0,
+) => {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-4) {
+    hideInstance(mesh, idx);
+    return;
+  }
+  spearPosVec.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5);
+  spearDirVec.set(dx / len, dy / len, dz / len);
+  spearQuat.setFromUnitVectors(SPEAR_AXIS_Y, spearDirVec);
+  if (Math.abs(roll) > 1e-4) {
+    spearRollQ.setFromAxisAngle(spearDirVec, roll);
+    spearQuat.premultiply(spearRollQ);
+  }
+  spearScaleVec.set(wx, len, wz);
+  spearMat4.compose(spearPosVec, spearQuat, spearScaleVec);
+  mesh.setMatrixAt(idx, spearMat4);
+};
+
+// 16 根环绕雪傀儡泰坦的巨型多节冰锥排布（双层扇弧圣环：内圈 8 根 + 外圈 8 根，全数指向东方血肉巨山！）
+type HaloSpearSpec = {
+  ang: number;
+  ringR: number;
+  xBack: number;
+  len: number;
+  width: number;
+  phase: number;
+  roll: number;
+};
+
+const HALO_SPEARS: readonly HaloSpearSpec[] = (() => {
+  const rng = mulberry32(20261209);
+  const out: HaloSpearSpec[] = [];
+  // 内环 8 根：从左下方到头顶上方再到右下方排成极具漫画威压的扇弧
+  for (let i = 0; i < 8; i++) {
+    const frac = i / 7;
+    const ang = lerp(-Math.PI * 0.62, Math.PI * 0.62, frac);
+    out.push({
+      ang,
+      ringR: 15.5 + (i % 2) * 2.4 + rng() * 1.6,
+      xBack: -3.5 - (i % 2) * 2.8,
+      len: 14.5 + rng() * 4.5,
+      width: 1.9 + rng() * 0.55,
+      phase: rng() * Math.PI * 2,
+      roll: (rng() - 0.5) * 0.8,
+    });
+  }
+  // 外环 8 根：更宏伟的 18~23 格巨型冰枪高悬后侧天穹！
+  for (let i = 0; i < 8; i++) {
+    const frac = (i + 0.5) / 8;
+    const ang = lerp(-Math.PI * 0.7, Math.PI * 0.7, frac);
+    out.push({
+      ang,
+      ringR: 23.5 + (i % 2) * 3.2 + rng() * 2.2,
+      xBack: -9.5 - rng() * 4.5,
+      len: 18.5 + rng() * 5.2,
+      width: 2.35 + rng() * 0.65,
+      phase: rng() * Math.PI * 2,
+      roll: (rng() - 0.5) * 0.9,
+    });
+  }
+  return out;
+})();
+
+/** 漫画分镜 A：雪傀儡泰坦周身环绕 16 根巨型多节冰锥（阶梯蓝冰核心 + 浮冰棱刃 + 雪霜护柄 + 冰蓝魔法阵光环） */
+export const GlacialIceSpearHalo: React.FC<GlacialIceSpearHaloProps> = ({
+  center,
+  aimAt,
+  sec,
+  strength = 1,
+}) => {
+  const s = clamp01(strength);
+  const blueRef = useRef<THREE.InstancedMesh>(null);
+  const packedRef = useRef<THREE.InstancedMesh>(null);
+  const snowRef = useRef<THREE.InstancedMesh>(null);
+
+  const mats = useMemo(
+    () => ({
+      blue: getBlockMaterial('blueIce', { color: '#9ceeff', emissive: '#2cb8ff', emissiveIntensity: 0.78, roughness: 0.22 }),
+      packed: getBlockMaterial('packedIce', { color: '#d4f3ff', emissive: '#4cc4ff', emissiveIntensity: 0.42, roughness: 0.32 }),
+      snow: getBlockMaterial('snow', { color: '#f4fcff', emissive: '#a8e2ff', emissiveIntensity: 0.34, roughness: 0.78 }),
+    }),
+    [],
+  );
+
+  // 每根冰锥包含：blue 4 块（主刃 + 尖锋 + 双倒刺翼）、packed 2 块（中段 + 上锥）、snow 1 块（尾柄霜簇）
+  const blueCount = HALO_SPEARS.length * 4;
+  const packedCount = HALO_SPEARS.length * 2;
+  const snowCount = HALO_SPEARS.length;
+
+  useLayoutEffect(() => {
+    const bm = blueRef.current;
+    const pm = packedRef.current;
+    const sm = snowRef.current;
+    if (!bm || !pm || !sm) return;
+
+    let bIdx = 0;
+    let pIdx = 0;
+    let sIdx = 0;
+
+    for (let i = 0; i < HALO_SPEARS.length; i++) {
+      const sp = HALO_SPEARS[i]!;
+      if (s <= 0.01) {
+        for (let k = 0; k < 4; k++) hideInstance(bm, bIdx++);
+        for (let k = 0; k < 2; k++) hideInstance(pm, pIdx++);
+        hideInstance(sm, sIdx++);
+        continue;
+      }
+
+      const hover = Math.sin(sec * 5.2 + sp.phase) * 0.75;
+      const jitter = Math.sin(sec * 22 + sp.phase * 2) * 0.14;
+      const bx = center[0] + sp.xBack + jitter;
+      const by = center[1] + Math.sin(sp.ang) * sp.ringR;
+      const bz = center[2] + Math.cos(sp.ang) * sp.ringR * 0.88 + 5.5 + hover;
+      const tail: V3 = [bx, by, bz];
+      // 全部直指东方血肉巨山核心，并略带汇聚威压
+      const dir = vNorm(vSub(aimAt, tail));
+      const [right, up] = vBasis(dir);
+
+      const L = sp.len * s;
+      const W = sp.width * s;
+      const p0 = tail;
+      const p1 = vMad(p0, dir, L * 0.18);
+      const p2 = vMad(p0, dir, L * 0.42);
+      const p3 = vMad(p0, dir, L * 0.7);
+      const p4 = vMad(p0, dir, L * 0.88);
+      const p5 = vMad(p0, dir, L);
+
+      // 1. 尾柄白雪霜晶簇
+      writeSpearBox(sm, sIdx++, p0, p1, W * 0.62, W * 0.62, sp.roll + sec * 0.8);
+      // 2. 下段与上锥浮冰棱
+      writeSpearBox(pm, pIdx++, p1, p2, W * 1.02, W * 1.02, sp.roll);
+      writeSpearBox(pm, pIdx++, p3, p4, W * 0.56, W * 0.56, sp.roll + Math.PI * 0.25);
+      // 3. 中段蓝冰巨刃 + 针尖锋刃 + 两侧后掠锯齿晶翼
+      writeSpearBox(bm, bIdx++, p2, p3, W * 0.86, W * 0.86, sp.roll + Math.PI * 0.25);
+      writeSpearBox(bm, bIdx++, p4, p5, W * 0.28, W * 0.28, sp.roll);
+
+      const wingRoot = vMad(p0, dir, L * 0.34);
+      const wingL = vAdd(vMad(wingRoot, dir, -L * 0.18), vScale(right, W * 1.45));
+      const wingR = vAdd(vMad(wingRoot, dir, -L * 0.18), vScale(right, -W * 1.45));
+      writeSpearBox(bm, bIdx++, wingRoot, wingL, W * 0.42, W * 0.34, sp.roll);
+      writeSpearBox(bm, bIdx++, wingRoot, wingR, W * 0.42, W * 0.34, sp.roll);
+      void up;
+    }
+
+    bm.instanceMatrix.needsUpdate = true;
+    pm.instanceMatrix.needsUpdate = true;
+    sm.instanceMatrix.needsUpdate = true;
+  }, [center[0], center[1], center[2], aimAt[0], aimAt[1], aimAt[2], sec, s]);
+
+  // 冰锥尾部六角魔法霜环 + 尖端流出的凛冽寒气光丝（GlowQuads）
+  const glows = useMemo(() => {
+    const out: Glow[] = [];
+    if (s <= 0.02) return out;
+    for (let i = 0; i < HALO_SPEARS.length; i++) {
+      const sp = HALO_SPEARS[i]!;
+      const hover = Math.sin(sec * 5.2 + sp.phase) * 0.75;
+      const tail: V3 = [
+        center[0] + sp.xBack,
+        center[1] + Math.sin(sp.ang) * sp.ringR,
+        center[2] + Math.cos(sp.ang) * sp.ringR * 0.88 + 5.5 + hover,
+      ];
+      const dir = vNorm(vSub(aimAt, tail));
+      const [right, up] = vBasis(dir);
+      const ringCenter = vMad(tail, dir, sp.len * 0.22 * s);
+      const ringR = sp.width * 1.45 * s;
+      // 六角冰霜法阵环
+      for (let k = 0; k < 6; k++) {
+        const a0 = (k / 6) * Math.PI * 2 + sec * 1.8 + sp.phase;
+        const a1 = ((k + 1) / 6) * Math.PI * 2 + sec * 1.8 + sp.phase;
+        const q0 = vAdd(ringCenter, vAdd(vScale(right, Math.cos(a0) * ringR), vScale(up, Math.sin(a0) * ringR)));
+        const q1 = vAdd(ringCenter, vAdd(vScale(right, Math.cos(a1) * ringR), vScale(up, Math.sin(a1) * ringR)));
+        out.push(new Glow(q0, q1, 0.24 * s, RGB_ICE_CYAN, 0.78 * s, 0.7, 0.25));
+      }
+      // 锥尖炽亮寒光星芒 + 沿锥身拉出的冰蓝流线
+      const tip = vMad(tail, dir, sp.len * s);
+      const back = vMad(tail, dir, sp.len * 0.35 * s);
+      out.push(new Glow(back, tip, 0.26 * s, RGB_WHITE, 0.92 * s, 0.95, 0.35));
+      out.push(new Glow(tip, undefined, 1.9 * s, RGB_ICE_BRIGHT, 0.88 * s, 0.9, 0.5));
+    }
+    return out;
+  }, [center[0], center[1], center[2], aimAt[0], aimAt[1], aimAt[2], sec, s]);
+
+  if (s <= 0.01) return null;
+
+  return (
+    <group>
+      <instancedMesh ref={blueRef} args={[UNIT_BOX, mats.blue, blueCount]} castShadow frustumCulled={false} />
+      <instancedMesh ref={packedRef} args={[UNIT_BOX, mats.packed, packedCount]} castShadow frustumCulled={false} />
+      <instancedMesh ref={snowRef} args={[UNIT_BOX, mats.snow, snowCount]} castShadow frustumCulled={false} />
+      {glows.length > 0 && <GlowQuads items={glows} nearFade={[3.5, 7.0]} renderOrder={34} />}
+    </group>
+  );
+};
+
+// 24 根直接扎入血肉巨山 Boss 三峰与巨口崖壁的巨型冰锥位置表（精准咬合 场景/血肉上山体素.ts 山崖轮廓！）
+type ImpaledSpearSpec = {
+  /** 冰锥扎入血肉山崖的创口锚点（场景坐标） */
+  hit: V3;
+  /** 入射方向（由西向东斜插进山体） */
+  dir: V3;
+  len: number;
+  width: number;
+  roll: number;
+  phase: number;
+};
+
+const IMPALED_SPEARS: readonly ImpaledSpearSpec[] = [
+  // 中央主峰与巨口上缘（8 根超巨型贯岳冰锥，外露 22+ 格直刺天空与西谷，一眼读出「Boss 浑身扎满冰锥」！）
+  { hit: [844, -567, 118], dir: vNorm([0.84, 0.04, -0.38]), len: 34, width: 3.1, roll: 0.2, phase: 0.1 },
+  { hit: [847, -561, 125], dir: vNorm([0.82, 0.2, -0.42]), len: 32, width: 2.9, roll: 0.7, phase: 0.4 },
+  { hit: [846, -574, 123], dir: vNorm([0.82, -0.18, -0.4]), len: 33, width: 3.0, roll: 1.1, phase: 0.8 },
+  { hit: [840, -557, 108], dir: vNorm([0.86, 0.24, -0.26]), len: 30, width: 2.8, roll: 0.4, phase: 1.2 },
+  { hit: [840, -579, 107], dir: vNorm([0.86, -0.26, -0.28]), len: 30, width: 2.8, roll: 0.9, phase: 1.6 },
+  { hit: [843, -563, 113], dir: vNorm([0.88, 0.12, -0.3]), len: 28, width: 2.6, roll: 1.4, phase: 2.0 },
+  { hit: [843, -573, 112], dir: vNorm([0.88, -0.14, -0.28]), len: 28, width: 2.65, roll: 0.3, phase: 2.4 },
+  { hit: [850, -567, 131], dir: vNorm([0.8, 0.02, -0.48]), len: 30, width: 2.8, roll: 0.8, phase: 2.8 },
+  // 巨口下颚与西墙宽阔肉壁（6 根横斜穿刺，鲜明蓝冰衬在深绛红血肉墙上！）
+  { hit: [837, -568, 86], dir: vNorm([0.92, 0.02, -0.2]), len: 31, width: 3.0, roll: 0.5, phase: 3.1 },
+  { hit: [838, -560, 93], dir: vNorm([0.9, 0.18, -0.24]), len: 29, width: 2.75, roll: 1.2, phase: 3.5 },
+  { hit: [838, -576, 92], dir: vNorm([0.9, -0.2, -0.22]), len: 29, width: 2.75, roll: 0.6, phase: 3.9 },
+  { hit: [835, -564, 77], dir: vNorm([0.93, 0.1, -0.18]), len: 27, width: 2.6, roll: 1.0, phase: 4.2 },
+  { hit: [835, -574, 76], dir: vNorm([0.93, -0.12, -0.18]), len: 27, width: 2.6, roll: 0.15, phase: 4.6 },
+  { hit: [839, -552, 85], dir: vNorm([0.88, 0.28, -0.2]), len: 28, width: 2.65, roll: 0.85, phase: 5.0 },
+  // 北翼高塔肉峰（5 根贯峰！）
+  { hit: [848, -545, 112], dir: vNorm([0.8, 0.36, -0.34]), len: 31, width: 2.85, roll: 0.35, phase: 5.3 },
+  { hit: [844, -548, 99], dir: vNorm([0.84, 0.32, -0.26]), len: 29, width: 2.7, roll: 1.15, phase: 5.7 },
+  { hit: [851, -541, 120], dir: vNorm([0.78, 0.38, -0.4]), len: 28, width: 2.6, roll: 0.65, phase: 6.0 },
+  { hit: [841, -550, 88], dir: vNorm([0.86, 0.3, -0.2]), len: 27, width: 2.55, roll: 0.25, phase: 0.5 },
+  { hit: [849, -552, 122], dir: vNorm([0.82, 0.26, -0.38]), len: 28, width: 2.65, roll: 0.95, phase: 1.1 },
+  // 南翼高塔肉峰（5 根贯峰！）
+  { hit: [849, -591, 111], dir: vNorm([0.8, -0.37, -0.34]), len: 31, width: 2.85, roll: 0.55, phase: 1.7 },
+  { hit: [844, -588, 98], dir: vNorm([0.84, -0.34, -0.26]), len: 29, width: 2.7, roll: 1.35, phase: 2.3 },
+  { hit: [852, -595, 119], dir: vNorm([0.78, -0.4, -0.4]), len: 28, width: 2.6, roll: 0.75, phase: 2.9 },
+  { hit: [841, -586, 87], dir: vNorm([0.86, -0.3, -0.2]), len: 27, width: 2.55, roll: 0.45, phase: 3.4 },
+  { hit: [850, -583, 121], dir: vNorm([0.82, -0.27, -0.38]), len: 28, width: 2.65, roll: 1.05, phase: 4.1 },
+];
+
+const RGB_GORE_SPARK: Rgb = hexRgb('#ff3462');
+
+/** 漫画分镜 B：血肉巨山 Boss 浑身扎满 24 根巨型冰锥 + 创口冻霜晶簇 + 寒血飞溅火花与雾气！ */
+export const ImpaledBossIceSpears: React.FC<ImpaledBossIceSpearsProps> = ({
+  sec,
+  impactAgeSec,
+  strength = 1,
+}) => {
+  const s = clamp01(strength);
+  const age = Math.max(0, impactAgeSec);
+  const blueRef = useRef<THREE.InstancedMesh>(null);
+  const packedRef = useRef<THREE.InstancedMesh>(null);
+  const snowRef = useRef<THREE.InstancedMesh>(null);
+
+  const mats = useMemo(
+    () => ({
+      blue: getBlockMaterial('blueIce', { color: '#9eefff', emissive: '#2cb8ff', emissiveIntensity: 0.76, roughness: 0.22 }),
+      packed: getBlockMaterial('packedIce', { color: '#d4f3ff', emissive: '#4cc4ff', emissiveIntensity: 0.44, roughness: 0.34 }),
+      snow: getBlockMaterial('snow', { color: '#f5fcff', emissive: '#b4e6ff', emissiveIntensity: 0.36, roughness: 0.8 }),
+    }),
+    [],
+  );
+
+  // 每根扎入冰锥：blue 4 块（主刃 + 倒刺双翼 + 创口炸冰刺）、packed 2 块（中段 + 创口冻结冰冠）、snow 2 块（尾柄 + 创口冻雪环）
+  const blueCount = IMPALED_SPEARS.length * 4;
+  const packedCount = IMPALED_SPEARS.length * 2;
+  const snowCount = IMPALED_SPEARS.length * 2;
+
+  useLayoutEffect(() => {
+    const bm = blueRef.current;
+    const pm = packedRef.current;
+    const sm = snowRef.current;
+    if (!bm || !pm || !sm) return;
+
+    let bIdx = 0;
+    let pIdx = 0;
+    let sIdx = 0;
+
+    // 切入前 0.22 秒带极强刚体钉入余震颤动！
+    const vibAmp = Math.exp(-age * 11) * 0.42;
+
+    for (let i = 0; i < IMPALED_SPEARS.length; i++) {
+      const sp = IMPALED_SPEARS[i]!;
+      if (s <= 0.01) {
+        for (let k = 0; k < 4; k++) hideInstance(bm, bIdx++);
+        for (let k = 0; k < 2; k++) hideInstance(pm, pIdx++);
+        for (let k = 0; k < 2; k++) hideInstance(sm, sIdx++);
+        continue;
+      }
+
+      const [right, up] = vBasis(sp.dir);
+      const vib = Math.sin(sec * 72 + sp.phase) * vibAmp;
+      const hit: V3 = [
+        sp.hit[0] + right[0] * vib * 0.25,
+        sp.hit[1] + right[1] * vib * 0.25,
+        sp.hit[2] + up[2] * vib * 0.25,
+      ];
+      // 35% 锥尖已深扎进血肉山体内部，65% 雄壮锥身与锯齿冰翼斜刺裸露在山崖外！
+      const L = sp.len * s;
+      const W = sp.width * s;
+      const tail = vMad(hit, sp.dir, -L * 0.68);
+      const tip = vMad(hit, sp.dir, L * 0.32);
+      const p1 = vMad(tail, sp.dir, L * 0.2);
+      const p2 = vMad(tail, sp.dir, L * 0.48);
+      const p3 = vMad(tail, sp.dir, L * 0.78);
+
+      // 尾柄冻雪 + 创口冻雪霜圈
+      writeSpearBox(sm, sIdx++, tail, p1, W * 0.68, W * 0.68, sp.roll);
+      writeSpearBox(sm, sIdx++, vMad(hit, sp.dir, -1.6), vMad(hit, sp.dir, 0.8), W * 2.15, W * 2.15, sp.roll + 0.5);
+      // 下段浮冰 + 创口放射冰冠
+      writeSpearBox(pm, pIdx++, p1, p2, W * 1.08, W * 1.08, sp.roll);
+      writeSpearBox(pm, pIdx++, vMad(hit, sp.dir, -2.4), vMad(hit, sp.dir, 0.4), W * 1.68, W * 1.68, sp.roll + Math.PI * 0.25);
+      // 主蓝冰刃 + 两侧后掠晶翼 + 创口崩裂冰棱
+      writeSpearBox(bm, bIdx++, p2, tip, W * 0.88, W * 0.88, sp.roll + Math.PI * 0.25);
+      const wingRoot = vMad(tail, sp.dir, L * 0.34);
+      writeSpearBox(bm, bIdx++, wingRoot, vAdd(vMad(wingRoot, sp.dir, -L * 0.16), vScale(right, W * 1.45)), W * 0.44, W * 0.34, sp.roll);
+      writeSpearBox(bm, bIdx++, wingRoot, vAdd(vMad(wingRoot, sp.dir, -L * 0.16), vScale(right, -W * 1.45)), W * 0.44, W * 0.34, sp.roll);
+      writeSpearBox(bm, bIdx++, vMad(hit, sp.dir, -1.2), vAdd(vMad(hit, sp.dir, -4.6), vScale(up, W * 1.55)), W * 0.5, W * 0.42, sp.roll + 0.4);
+      void p3;
+    }
+
+    bm.instanceMatrix.needsUpdate = true;
+    pm.instanceMatrix.needsUpdate = true;
+    sm.instanceMatrix.needsUpdate = true;
+  }, [sec, age, s]);
+
+  // 24 处穿刺创口的爆裂冰蓝环光 + 溅射暗红血花与寒霜流线（GlowQuads）
+  const glows = useMemo(() => {
+    const out: Glow[] = [];
+    if (s <= 0.02) return out;
+    const burst = Math.exp(-age * 2.2);
+    const rng = mulberry32(20269914);
+
+    for (let i = 0; i < IMPALED_SPEARS.length; i++) {
+      const sp = IMPALED_SPEARS[i]!;
+      const wound = vMad(sp.hit, sp.dir, -1.2);
+      const [right, up] = vBasis(sp.dir);
+
+      // 创口冰冻炽光（刚切入最爆裂，随后保留寒冰辉芒）
+      out.push(new Glow(wound, undefined, (2.4 + burst * 3.8) * s, RGB_ICE_BRIGHT, (0.35 + burst * 0.95) * s, 0.85, 0.7));
+      if (burst > 0.08) {
+        out.push(new Glow(wound, undefined, lerp(2.2, 8.2, clamp01(age * 2.5)) * s, RGB_ICE_CYAN, burst * 0.72 * s, 0.5, 0.5, 'ring'));
+      }
+
+      // 每处创口向外飙射 4 条冰蓝冻晶 & 猩红血光飞沫
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + rng() * 0.8 + sp.phase;
+        const radDir = vAdd(vScale(right, Math.cos(ang)), vScale(up, Math.sin(ang)));
+        const sprayDir = vNorm(vAdd(vScale(radDir, 0.85), vScale(sp.dir, -0.65)));
+        const travel = (1.6 + age * (14 + rng() * 12)) * s;
+        const pHead = vMad(wound, sprayDir, travel);
+        const pTail = vMad(wound, sprayDir, Math.max(0.2, travel - (2.4 + burst * 3.2)));
+        const isBlood = k % 2 === 1;
+        const alpha = (isBlood ? 0.88 * burst : 0.32 + 0.68 * burst) * s;
+        if (alpha > 0.03) {
+          out.push(new Glow(pTail, pHead, (isBlood ? 0.2 : 0.24) * s, isBlood ? RGB_GORE_SPARK : RGB_WHITE, alpha, isBlood ? 0.45 : 0.9, 0.4));
+        }
+      }
+    }
+    return out;
+  }, [age, s]);
+
+  // 穿刺创口翻涌的冰雾与暗红血雾（DustPuffs，出生在 localSec=0）
+  const woundPuffs = useMemo(() => {
+    const out: Puff[] = [];
+    const rng = mulberry32(20265541);
+    for (let i = 0; i < IMPALED_SPEARS.length; i++) {
+      const sp = IMPALED_SPEARS[i]!;
+      const wound = vMad(sp.hit, sp.dir, -1.6);
+      for (let k = 0; k < 2; k++) {
+        out.push(
+          new Puff({
+            sec: rng() * 0.14,
+            p: [wound[0] + (rng() - 0.5) * 2.4, wound[1] + (rng() - 0.5) * 2.4, wound[2] + (rng() - 0.5) * 2.4],
+            v: [-sp.dir[0] * (5 + rng() * 8), -sp.dir[1] * (5 + rng() * 8) + (rng() - 0.5) * 4, 3.5 + rng() * 5.5],
+            drag: 1.8,
+            rise: 1.2,
+            r0: 1.8 + rng() * 1.4,
+            r1: 5.8 + rng() * 3.8,
+            grow: 0.45,
+            life: 1.8 + rng() * 0.9,
+            alpha: 0.42,
+            fadeIn: 0.05,
+            fadeOut: 0.65,
+            color: k === 0 ? RGB_SNOW_MIST : [0.55, 0.2, 0.3],
+            colorEnd: RGB_SNOW_MIST_END,
+            angle: rng() * Math.PI * 2,
+            spin: (rng() - 0.5) * 1.8,
+            tex: (i + k) % 4,
+            floor: wound[2] - 24,
+            stretch: 0.1,
+          }),
+        );
+      }
+    }
+    return out;
+  }, []);
+
+  if (s <= 0.01) return null;
+
+  return (
+    <group>
+      <instancedMesh ref={blueRef} args={[UNIT_BOX, mats.blue, blueCount]} castShadow frustumCulled={false} />
+      <instancedMesh ref={packedRef} args={[UNIT_BOX, mats.packed, packedCount]} castShadow frustumCulled={false} />
+      <instancedMesh ref={snowRef} args={[UNIT_BOX, mats.snow, snowCount]} castShadow frustumCulled={false} />
+      {woundPuffs.length > 0 && <DustPuffs puffs={woundPuffs} sec={age} renderOrder={22} />}
+      {glows.length > 0 && <GlowQuads items={glows} nearFade={[3.5, 7.0]} renderOrder={34} />}
+    </group>
+  );
 };

@@ -299,7 +299,6 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
   const hurtBucket = hurt > 0.1 ? Math.round(clamp(hurt, 0, 1) * 4) / 4 : 0;
   const holyBucket = Math.round(clamp(holyGlow, 0, 1.2) * 10) / 10;
   const dmgBucket = dmg > 0.55 ? 2 : dmg > 0.3 ? 1 : 0;
-  const flameBucket = Math.round(clamp(effectiveFlame, 0, 2) * 5) / 5;
 
   const mats = useMemo(() => {
     // 原版小雪傀儡保持温润微暖雪质（不过曝死白），泰坦带清冽冷白高质感
@@ -347,11 +346,13 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
       emissiveIntensity: 0.22,
       roughness: 0.78,
     });
-    const pumpkinFace = getBlockMaterial(titan ? 'jackOLantern' : 'carvedPumpkin', {
-      color: titan ? '#ffe2a6' : '#ffb43b',
-      emissive: titan ? '#4ad4ff' : '#ff941f',
-      emissiveIntensity: titan ? 0.78 * clamp(flameBucket, 0.05, 1.8) : 0.46,
-      roughness: 0.72,
+    // 正面南瓜皮始终保持温暖焦橙色雕刻南瓜本底，绝不给整张脸加青白自发光导致脸部过曝糊白；
+    // 泰坦冰蓝霜焰双眸与锯齿口缝由独立内嵌发光条（iceFlameCore/emberDim）精准呈现，反差锐利！
+    const pumpkinFace = getBlockMaterial('carvedPumpkin', {
+      color: dmgBucket >= 2 ? '#b86c2c' : dmgBucket === 1 ? '#dc8932' : '#f5a638',
+      emissive: titan ? '#522604' : '#783b05',
+      emissiveIntensity: titan ? 0.22 : 0.3,
+      roughness: 0.74,
     });
     return {
       snowBody,
@@ -361,7 +362,7 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
       stickMat,
       pumpkinMaterials: [pumpkinSide, pumpkinSide, pumpkinTop, pumpkinTop, pumpkinSide, pumpkinFace],
     };
-  }, [titan, holyBucket, hurtBucket, dmgBucket, flameBucket]);
+  }, [titan, holyBucket, hurtBucket, dmgBucket]);
 
   // 小雪傀儡圣洁胸腹辉光（不写深度，绝不被漫画描边误框）
   const bodyGlows = useMemo(() => {
@@ -796,8 +797,8 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
             <boxGeometry args={[headWidth * 0.15, headWidth * 0.15, headWidth * (headCracked ? 0.13 : 0.2)]} />
           </mesh>
 
-          {/* 泰坦冰霜冠刺（头顶后两侧微翘 4 根冰棱，重伤/半埋时仅残余左侧一角） */}
-          {titan && (
+          {/* 泰坦冰霜冠刺（头顶后两侧微翘 4 根冰棱，山顶半埋尾声时已崩尽不再突兀翘出） */}
+          {titan && !headOnly && (
             <group>
               <mesh position={[-headWidth * 0.34, -headWidth * 0.12, headWidth * 0.58]} rotation={[-0.28, -0.32, 0]} material={mats.frostArmor} castShadow>
                 <boxGeometry args={[headWidth * 0.16, headWidth * 0.22, headWidth * (headCracked ? 0.24 : 0.42)]} />
@@ -846,46 +847,40 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
             </group>
           )}
 
-          {/* 重伤/山顶半埋残破南瓜头：立体棱角破口 + 翻卷断皮 + 分叉裂纹 + 内部明灭冰蓝余烬 */}
+          {/* 重伤/山顶半埋残破南瓜头：克制贴面的锯齿缺角 + 细锐暗裂纹 + 内部微弱冰蓝余烬（避免粗黑条悬浮糊脸） */}
           {headCracked && (
             <group>
-              {/* 右上角紧贴表面的锯齿破口空腔（露出漆黑内部壳腔与冰蓝裂焰） */}
-              <mesh position={[headWidth * 0.34, headWidth * 0.36, headWidth * 0.35]} material={dynMats.crackInner}>
-                <boxGeometry args={[headWidth * 0.34, headWidth * 0.3, headWidth * 0.32]} />
+              {/* 右上角利落体素缺角（紧贴瓜壳表层不穿脸） */}
+              <mesh position={[headWidth * 0.38, headWidth * 0.39, headWidth * 0.38]} material={dynMats.crackInner}>
+                <boxGeometry args={[headWidth * 0.26, headWidth * 0.24, headWidth * 0.26]} />
               </mesh>
-              <mesh position={[headWidth * 0.24, headWidth * 0.44, headWidth * 0.25]} rotation={[0.25, 0.18, 0.36]} material={dynMats.crackInner}>
-                <boxGeometry args={[headWidth * 0.2, headWidth * 0.16, headWidth * 0.22]} />
-              </mesh>
-              {/* 破口边缘微翘翻卷的两片断裂南瓜皮断茬 */}
-              <mesh position={[headWidth * 0.16, headWidth * 0.49, headWidth * 0.42]} rotation={[-0.4, 0.25, 0.22]} material={mats.pumpkinMaterials[0]!}>
-                <boxGeometry args={[headWidth * 0.14, headWidth * 0.05, headWidth * 0.16]} />
-              </mesh>
-              <mesh position={[headWidth * 0.47, headWidth * 0.22, headWidth * 0.45]} rotation={[0.32, 0.55, -0.2]} material={mats.pumpkinMaterials[0]!}>
-                <boxGeometry args={[headWidth * 0.06, headWidth * 0.16, headWidth * 0.14]} />
+              {/* 破口边缘微翘断裂南瓜皮小茬 */}
+              <mesh position={[headWidth * 0.22, headWidth * 0.495, headWidth * 0.43]} rotation={[-0.3, 0.2, 0.18]} material={mats.pumpkinMaterials[0]!}>
+                <boxGeometry args={[headWidth * 0.11, headWidth * 0.04, headWidth * 0.12]} />
               </mesh>
               {effectiveFlame > 0.04 && (
-                <mesh position={[headWidth * 0.28, headWidth * 0.41, headWidth * 0.28]} material={dynMats.iceCrackGlow}>
-                  <boxGeometry args={[headWidth * 0.11, headWidth * 0.11, headWidth * 0.11]} />
+                <mesh position={[headWidth * 0.33, headWidth * 0.43, headWidth * 0.33]} material={dynMats.iceCrackGlow}>
+                  <boxGeometry args={[headWidth * 0.08, headWidth * 0.08, headWidth * 0.08]} />
                 </mesh>
               )}
-              {/* 正面分叉棱角暗裂纹 */}
-              <group position={[0, headWidth * 0.512, 0]}>
-                <mesh position={[headWidth * 0.14, 0, headWidth * 0.2]} rotation={[0, 0.52, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.055, 0.024, headWidth * 0.44]} />
+              {/* 正面紧贴表皮的细锐分叉裂纹 */}
+              <group position={[0, headWidth * 0.503, 0]}>
+                <mesh position={[headWidth * 0.16, 0, headWidth * 0.22]} rotation={[0, 0.52, 0]} material={dynMats.crackInner}>
+                  <boxGeometry args={[headWidth * 0.028, 0.012, headWidth * 0.34]} />
                 </mesh>
-                <mesh position={[headWidth * 0.02, 0, headWidth * 0.02]} rotation={[0, -0.35, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.042, 0.024, headWidth * 0.34]} />
+                <mesh position={[headWidth * 0.04, 0, headWidth * 0.04]} rotation={[0, -0.35, 0]} material={dynMats.crackInner}>
+                  <boxGeometry args={[headWidth * 0.022, 0.012, headWidth * 0.26]} />
                 </mesh>
-                <mesh position={[-headWidth * 0.2, 0, -headWidth * 0.08]} rotation={[0, -0.44, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.045, 0.024, headWidth * 0.36]} />
+                <mesh position={[-headWidth * 0.18, 0, -headWidth * 0.08]} rotation={[0, -0.44, 0]} material={dynMats.crackInner}>
+                  <boxGeometry args={[headWidth * 0.024, 0.012, headWidth * 0.28]} />
                 </mesh>
-                <mesh position={[-headWidth * 0.28, 0, headWidth * 0.26]} rotation={[0, 0.65, 0]} material={dynMats.crackInner}>
-                  <boxGeometry args={[headWidth * 0.038, 0.024, headWidth * 0.24]} />
+                <mesh position={[-headWidth * 0.26, 0, headWidth * 0.24]} rotation={[0, 0.65, 0]} material={dynMats.crackInner}>
+                  <boxGeometry args={[headWidth * 0.02, 0.012, headWidth * 0.2]} />
                 </mesh>
               </group>
-              {/* 左侧颊部侧面裂口 */}
-              <mesh position={[-headWidth * 0.51, headWidth * 0.12, headWidth * 0.05]} rotation={[0.42, 0, 0]} material={dynMats.crackInner}>
-                <boxGeometry args={[0.024, headWidth * 0.045, headWidth * 0.42]} />
+              {/* 左侧颊部侧面细裂口 */}
+              <mesh position={[-headWidth * 0.503, headWidth * 0.12, headWidth * 0.05]} rotation={[0.42, 0, 0]} material={dynMats.crackInner}>
+                <boxGeometry args={[0.012, headWidth * 0.026, headWidth * 0.34]} />
               </mesh>
             </group>
           )}

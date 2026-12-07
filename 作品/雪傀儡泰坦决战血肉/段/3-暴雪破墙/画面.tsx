@@ -8,14 +8,13 @@ import { AbsoluteFill } from 'remotion';
 import * as THREE from 'three';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp, clamp01, easeInOutQuad, easeOutCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { clamp, clamp01, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Shock, ShockTube } from '@库/特效/冲击扭曲状态.ts';
 import { HitBursts } from '@库/特效/打中.tsx';
 import { hitBurstLights, hitBurstShocks, planHitBurst, type HitBurstPlan } from '@库/特效/打中计划.ts';
 import { BoostShockRingFx, WindConeFx, boostRingLights, boostRingShocks, type BoostShockRingSpec, type SpeedDashSpec } from '@库/特效/高速观感.tsx';
 import { ToonHandDrawnCanvas, type ToonPostConfig } from '../../画面/三渲二手书画布.tsx';
-import { HudOverlay } from '../../画面/界面演出.tsx';
 import { SnowGolem } from '../../实体/雪傀儡.tsx';
 import { FleshBlob } from '../../实体/血肉生物.tsx';
 import { LivingFleshMountainBoss } from '../../实体/原始血肉泰坦.tsx';
@@ -25,7 +24,8 @@ import {
   AvalancheTide,
   BlizzardDomain,
   BlizzardGolemLegion,
-  TitanSnowballBarrage,
+  GlacialIceSpearHalo,
+  ImpaledBossIceSpears,
   snowFxLights,
   snowFxShocks,
 } from '../../特效/永冬暴风雪与雪魔法.tsx';
@@ -258,96 +258,96 @@ export default definePicture(seg, soundUrl, () => {
   const actionSec = act3ActionTime(sec);
   const cam = act3CamAt(sec);
 
-  // 1.7s 泰坦轰然落地，强制锁定永冬暴风雪 + 踏雪净土瞬间推开至 45 格，11.7s 破墙再推过 60 格！
-  const awakenU = easeOutCubic(clamp01((actionSec - 0.45) / 1.25));
-  const blizzardPower = smoothstep(1.35, 2.35, sec);
-  const snowPurifyRadius = lerp(0, 45, smoothstep(1.62, 3.3, sec)) + lerp(0, 19, smoothstep(11.68, 13.8, sec));
+  // 漫画式硬切留白：省略缓慢变身！0.0s 开场即已满身 30 格雪傀儡泰坦、暴雪锁天、踏雪净土立现！
+  const blizzardPower = lerp(0.55, 1.05, smoothstep(1.55, 1.95, sec));
+  const snowPurifyRadius = sec < 11.7 ? 45 : 64;
 
-  // 4.1–6.5s 血肉巨山活化咆哮（全程真实 Biomancy 山体 + LivingFleshMountainBoss 动态器官层）
-  const awakeProgress = lerp(0.25, 1.0, smoothstep(4.1, 6.2, actionSec));
-  const coreOverload = 1.15 + smoothstep(4.1, 6.2, actionSec) * 0.45 + smoothstep(9.3, 11.7, actionSec) * 0.75;
-  const tentacleSweep = smoothstep(4.2, 6.0, actionSec) * (0.45 + 0.55 * smoothstep(9.2, 11.6, actionSec));
+  // 4.1s 硬切血肉巨山彻底活化咆哮；5.85–8.7s 冰锥留白双镜期间触手微收后仰，绝不遮挡泰坦脸部与山崖 24 根扎入冰锥！
+  const awakeProgress = sec < 4.1 ? 0.35 : sec >= 5.85 && sec < 8.7 ? 0.45 : 1.0;
+  const coreOverload = sec < 4.1 ? 1.15 : sec < 9.5 ? 1.65 : 2.25;
+  const tentacleSweep = sec < 4.1 ? 0.2 : sec >= 5.85 && sec < 8.7 ? 0.14 : sec < 9.5 ? 0.72 : 0.95;
   const regenPulse = sec > 12.0 ? (Math.sin((sec - 12.0) * 5.5) * 0.5 + 0.5) * 0.65 : 0;
 
-  // Boss 受击红闪（每次巨型雪球砸崖 + Drop 2 破墙瞬闪）
+  // Boss 受击红闪（7.0s 冰锥贯岳硬切瞬间最剧烈，随后伴随冰爆余震 + Drop 2 破墙瞬闪）
   let bossHurt = sec > 11.68 && sec < 12.45 ? 1 - (sec - 11.68) / 0.77 : 0;
+  if (sec >= 7.0 && sec < 7.65) {
+    bossHurt = Math.max(bossHurt, 1 - (sec - 7.0) / 0.65);
+  }
   for (const h of BARRAGE_HITS) {
     if (sec >= h.sec && sec < h.sec + 0.24) {
       bossHurt = Math.max(bossHurt, (1 - (sec - h.sec) / 0.24) * 0.68);
     }
   }
 
-  // 雪傀儡泰坦动作编排（落脚真实雪谷 onGround，面朝正东 yaw = -90 直面百格血肉巨山！）
-  const titanScale = lerp(1.6, 15.5, awakenU);
-  let titanX: number = TITAN_BASE_X;
+  // 雪傀儡泰坦漫画分镜姿态（全程固定 30 格满体型 scale=15.5，一镜一尊标志性定格姿态，零拖沓变身与走位！）
+  const titanScale = 15.5;
+  const titanX: number = sec >= 14.2 ? 804 : TITAN_BASE_X;
   const titanY: number = TITAN_BASE_Y;
-  let titanDz = 0;
-  let titanPitch = 0;
+  const titanDz = Math.sin(actionSec * 2.4) * 0.28;
+  let titanPitch = 4;
   let torsoYaw = 0;
-  let waddleRoll = Math.sin(actionSec * 3.4) * 1.8;
-  let laPitch = 18;
-  let raPitch = 18;
-  let laRoll = 22;
-  let raRoll = -22;
+  let waddleRoll = Math.sin(actionSec * 2.6) * 1.4;
+  let laPitch = 42;
+  let raPitch = 42;
+  let laRoll = 26;
+  let raRoll = -26;
 
-  if (actionSec < 4.1) {
-    // 0.0–1.7s 破雪暴涨跃起 → 1.7s 重踏落地震波 + 双臂张开召唤永冬暴风雪！
-    const leapArc = Math.sin(clamp01((actionSec - 0.55) / 1.15) * Math.PI) * 7.5;
-    const landSquash = actionSec > 1.7 && actionSec < 2.15 ? -Math.sin(((actionSec - 1.7) / 0.45) * Math.PI) * 1.8 : 0;
-    titanDz = leapArc + landSquash;
-    const spreadU = smoothstep(1.65, 2.35, actionSec);
-    laPitch = lerp(45, 78, spreadU);
-    raPitch = lerp(45, 78, spreadU);
-    laRoll = lerp(18, 42, spreadU);
-    raRoll = lerp(-18, -42, spreadU);
-    titanPitch = lerp(10, -6, spreadU);
-  } else if (actionSec < 6.2) {
-    // 4.1–6.2s 凝神迎战苏醒血肉巨山，双拳蓄势微沉呼吸，绝不站桩发呆
-    const guardU = smoothstep(4.1, 4.9, actionSec);
-    laPitch = lerp(78, 56, guardU) + Math.sin(actionSec * 4.2) * 5;
-    raPitch = lerp(78, 62, guardU) - Math.sin(actionSec * 4.2) * 5;
-    laRoll = 20;
-    raRoll = -20;
-    titanPitch = 6 + Math.sin(actionSec * 3.2) * 2;
-  } else if (actionSec < 9.5) {
-    // 6.2–9.5s 高速轮臂轰出 12 颗冰棘巨球（带肩腰联动扭转，发力干脆利落！）
-    const rapid = actionSec - 6.2;
-    const punchWave = Math.sin(rapid * 15.5);
-    laPitch = 82 + punchWave * 44;
-    raPitch = 82 - punchWave * 44;
-    torsoYaw = punchWave * 16;
-    titanPitch = 10 + Math.abs(punchWave) * 4;
-    waddleRoll = punchWave * 4.5;
-  } else if (actionSec < 12.05) {
-    // 9.5–10.2s 深蹲插手雪地蓄力 → 10.2–10.75s 爆发双臂狂掀 26 格雪崩巨浪 → 11.7s 停顿定格巅峰张力！
-    const squatU = smoothstep(9.5, 10.15, actionSec);
-    const heaveU = easeOutCubic(clamp01((actionSec - 10.2) / 0.58));
-    titanDz = lerp(0, -2.4, squatU) + lerp(0, 3.6, heaveU) - smoothstep(10.9, 11.5, actionSec) * 1.2;
-    laPitch = lerp(58, -32, squatU) + lerp(0, 180, heaveU);
-    raPitch = laPitch;
-    laRoll = lerp(20, 30, heaveU);
-    raRoll = lerp(-20, -30, heaveU);
-    titanPitch = lerp(8, 24, squatU) - lerp(0, 38, heaveU);
+  if (sec < 1.7) {
+    // 画格 3A-1：巍然矗立的满体型背影，蓄势待发
+    laPitch = 34;
+    raPitch = 34;
+    laRoll = 24;
+    raRoll = -24;
+    titanPitch = 6;
+  } else if (sec < 4.1) {
+    // 画格 3A-2：张开双臂召唤永冬暴风雪锁天！
+    laPitch = 76 + Math.sin(actionSec * 3.5) * 4;
+    raPitch = 76 + Math.sin(actionSec * 3.5) * 4;
+    laRoll = 44;
+    raRoll = -44;
+    titanPitch = -6;
+  } else if (sec < 7.0) {
+    // 画格 3C（5.85–7.0s 万锥环绕！）：右臂前指东方、左臂微扬掌控周身 16 根悬浮巨型冰锥阵列！
+    laPitch = 68 + Math.sin(actionSec * 4.0) * 3;
+    raPitch = 104 + Math.sin(actionSec * 4.0) * 3;
+    laRoll = 36;
+    raRoll = -16;
+    torsoYaw = -12;
+    titanPitch = -4;
+  } else if (sec < 11.7) {
+    // 画格 3E/3F-1：双臂高举掀翻 26 格覆世雪崩巨浪！
+    laPitch = 128;
+    raPitch = 128;
+    laRoll = 32;
+    raRoll = -32;
+    titanPitch = -10;
+  } else if (sec < 14.2) {
+    // 画格 3F-2：双拳前推定格轰碎血肉墙！
+    laPitch = 96;
+    raPitch = 96;
+    laRoll = 18;
+    raRoll = -18;
+    titanPitch = 16;
   } else {
-    // 12.2–16.5s 暴雪破墙后迈出沉重有力的步伐踏雪东进（796 → 804），无缝衔接到第四幕！
-    const marchU = easeInOutQuad(clamp01((actionSec - 12.05) / 4.2));
-    titanX = lerp(TITAN_BASE_X, 804, marchU);
-    const stride = (actionSec - 12.05) * 4.8;
-    titanDz = Math.abs(Math.sin(stride)) * 1.05;
-    waddleRoll = Math.sin(stride) * 4.2;
-    laPitch = 64 + Math.sin(stride) * 26;
-    raPitch = 64 - Math.sin(stride) * 26;
-    torsoYaw = Math.sin(stride) * 7;
+    // 画格 3G：踏雪前移至 x=804 沉稳对峙满身扎冰的血肉巨山
+    laPitch = 58;
+    raPitch = 52;
+    laRoll = 24;
+    raRoll = -24;
     titanPitch = 8;
+    waddleRoll = Math.sin(actionSec * 2.2) * 1.6;
   }
 
   const titanPos: V3 = onGround(titanX, titanY, titanDz);
   const titanZ = titanPos[2];
 
-  // 20 格血肉墙 vs 26 格覆世雪崩巨浪（沿 X 轴贴合真实地形起伏推进，11.70s 精确碰撞并停顿 8 帧！）
-  const wallProgress = actionSec < 9.5 ? 0 : (actionSec - 9.5) / 2.2;
-  const avalancheProgress = actionSec < 10.2 ? 0 : (actionSec - 10.2) / 1.5;
-  const tongueProgress = clamp01((actionSec - 9.65) / 2.2);
+  // 漫画硬切节奏：8.7s 起血肉墙立现压境，10.6s 起雪崩巨浪迎面拍去，11.7s 硬切撞碎！
+  const wallProgress = actionSec < 8.7 ? 0 : (actionSec - 8.7) / 3.0;
+  const avalancheProgress = actionSec < 10.5 ? 0 : (actionSec - 10.5) / 1.2;
+  const tongueProgress = clamp01((actionSec - 9.2) / 2.2);
+  // 5.85–7.0s 镜 A：泰坦周身环绕 16 根巨型冰锥；7.0s 起镜 B（及后续镜头持续保留扎在 Boss 身上增强连贯感！）
+  const showSpearHalo = sec >= 5.85 && sec < 7.0;
+  const showImpaledSpears = sec >= 7.0;
 
   // 合并古城重做全链路动态点光池（雪魔法灯 + 血肉核心灯 + HitBursts 瞬爆灯 + BoostShockRing 灯）
   const fxLights: FxLight[] = [
@@ -370,8 +370,8 @@ export default definePicture(seg, soundUrl, () => {
   const skyColor = blendHex('#1a0712', '#17304b', blizzardPower);
   const fogColor = blendHex('#2d0b1a', '#5383b0', blizzardPower);
   const impactFlash =
-    (sec > 1.67 && sec < 1.98 ? (1 - Math.abs(sec - 1.75) / 0.23) * 0.48 : 0) +
-    (sec > 11.68 && sec < 12.02 ? (1 - Math.abs(sec - 11.74) / 0.28) * 0.34 : 0);
+    (sec > 1.67 && sec < 1.92 ? (1 - Math.abs(sec - 1.74) / 0.18) * 0.28 : 0) +
+    (sec > 11.68 && sec < 11.92 ? (1 - Math.abs(sec - 11.73) / 0.19) * 0.16 : 0);
 
   const post: ToonPostConfig = {
     focusDist: sec < 4.1 ? 38 : sec < 6.5 ? 86 : 62,
@@ -380,13 +380,13 @@ export default definePicture(seg, soundUrl, () => {
     outlinePx: 1.95,
     outlineMaxDist: 230,
     outlineColor: '#0c101c',
-    bloomThreshold: 0.72,
-    bloomIntensity: 0.8,
+    bloomThreshold: 0.76,
+    bloomIntensity: 0.66,
     vignette: 0.42,
-    frostVignette: blizzardPower * 0.68,
+    frostVignette: blizzardPower * 0.62,
     colorGrade: [lerp(1.06, 0.94, blizzardPower), lerp(0.92, 1.03, blizzardPower), lerp(0.96, 1.14, blizzardPower)],
-    exposure: 1.05,
-    flash: clamp(impactFlash, 0, 0.85),
+    exposure: 1.03,
+    flash: clamp(impactFlash, 0, 0.55),
   };
 
   return (
@@ -405,8 +405,9 @@ export default definePicture(seg, soundUrl, () => {
         shockTubes={ACT3_SHOCK_TUBES}
         fxLights={fxLights}
       >
-        <ambientLight intensity={0.6} color={blizzardPower > 0.45 ? '#96cbf5' : '#7a2f4d'} />
-        <directionalLight position={[730, -640, 215]} intensity={1.55} color="#d8f0ff" castShadow />
+        <ambientLight intensity={0.56} color={blizzardPower > 0.45 ? '#96cbf5' : '#7a2f4d'} />
+        {/* 西南斜照主光向量：照亮泰坦正面与血肉巨山西侧崖壁方块棱角 */}
+        <directionalLight position={[-120, -95, 155]} intensity={1.6} color="#d8f0ff" castShadow />
 
         {/* 真实 Minecraft 1.20.1 雪山地形 + Biomancy 2 血肉上山体素 + 踏雪净土实时推进 */}
         <RealSnowFleshWorld
@@ -456,14 +457,21 @@ export default definePicture(seg, soundUrl, () => {
           hurt={bossHurt}
         />
 
-        {/* 原生 Biomancy 血肉块潮沿真实雪坡倾巢冲锋，与强化雪傀儡军团正面绞杀！ */}
-        {actionSec > 5.0 && actionSec < 11.75 && (
+        {/* 漫画留白双镜核心魔法：5.85–7.0s 泰坦周身环绕 16 根巨型冰锥 → 7.0s 硬切直接呈现 Boss 浑身扎满 24 根巨型冰锥！ */}
+        {showSpearHalo && (
+          <GlacialIceSpearHalo center={[titanX, titanY, titanZ + 17]} aimAt={FLESH_CORE} sec={actionSec} strength={1} />
+        )}
+        {showImpaledSpears && (
+          <ImpaledBossIceSpears sec={actionSec} impactAgeSec={Math.max(0, sec - 7.0)} strength={1} />
+        )}
+
+        {/* 原生 Biomancy 血肉块潮 + 强化雪傀儡军团（8.7s 硬切直接呈现双军对轰战场，跳过召唤塑形前摇！） */}
+        {actionSec >= 8.7 && actionSec < 11.75 && (
           <group>
             {BLOB_SWARM.map((b, i) => {
-              const u = clamp01((actionSec - 5.0 - b.delay) / b.dur);
-              if (u <= 0.001) return null;
+              const u = clamp01(0.45 + (actionSec - 8.7) * 0.16 + (i % 4) * 0.08);
               const bx = lerp(b.startX, b.endX, u);
-              const hopZ = Math.abs(Math.sin(actionSec * b.hopFreq + i * 1.7)) * 1.85;
+              const hopZ = Math.abs(Math.sin(actionSec * b.hopFreq + i * 1.7)) * 1.65;
               return (
                 <group key={`blob-${i}`} position={onGround(bx, b.y, hopZ)} scale={[b.scale, b.scale, b.scale]}>
                   <FleshBlob
@@ -474,27 +482,15 @@ export default definePicture(seg, soundUrl, () => {
                 </group>
               );
             })}
+            <BlizzardGolemLegion originX={806} centerY={-574} localSec={2.4 + (actionSec - 8.7)} facingYaw={-90} />
           </group>
         )}
 
-        {/* 暴雪塑军强化雪傀儡团（沿真雪坡向东冲锋）+ 12 颗冰棘巨型雪球连珠炮 */}
-        {actionSec > 6.0 && (
-          <BlizzardGolemLegion originX={806} centerY={-574} localSec={actionSec - 6.0} facingYaw={-90} />
-        )}
-        {actionSec > 6.2 && (
-          <TitanSnowballBarrage
-            from={[titanX + 7, titanY, titanZ + 17]}
-            to={FLESH_CORE}
-            localSec={actionSec - 6.2}
-            count={12}
-          />
-        )}
-
-        {/* Drop 2 核爆对撞：20 格活体血肉墙 + 山崖骨刺巨舌 vs 26 格覆世雪崩巨浪 */}
-        {actionSec > 9.5 && (
+        {/* Drop 2 核爆对撞：8.7s 活体血肉墙压境 + 10.5s 覆世雪崩巨浪扑来 → 11.7s 轰然撞碎！ */}
+        {actionSec >= 8.7 && (
           <LivingFleshWall startX={838} endX={816} centerY={-572} progress={wallProgress} sec={actionSec} width={54} height={22} />
         )}
-        {actionSec > 9.65 && actionSec < 14.2 && (
+        {actionSec >= 9.2 && actionSec < 14.2 && (
           <MountainTongueAndSpikes
             origin={[840, -568, 94]}
             target={[804, -574, groundSceneZ(804, -574) + 10]}
@@ -502,7 +498,7 @@ export default definePicture(seg, soundUrl, () => {
             sec={actionSec}
           />
         )}
-        {actionSec > 10.2 && (
+        {actionSec >= 10.5 && (
           <AvalancheTide startX={800} endX={818} centerY={-572} progress={avalancheProgress} sec={actionSec} width={56} height={26} />
         )}
 
@@ -511,16 +507,6 @@ export default definePicture(seg, soundUrl, () => {
         <BoostShockRingFx specs={ACT3_BOOST_RINGS} sec={sec} />
         <WindConeFx specs={ACT3_WIND_CONES} sec={sec} />
       </ToonHandDrawnCanvas>
-
-      {/* 精简界面：严禁字幕与 Boss 血条！仅开头 0–1.8s 淡出残余满屏红黄心 */}
-      <HudOverlay
-        sec={sec}
-        malgrumHearts={
-          sec < 1.8
-            ? { redCount: 72, goldCount: 64, opacity: 1 - smoothstep(1.15, 1.8, sec) }
-            : null
-        }
-      />
     </AbsoluteFill>
   );
 });

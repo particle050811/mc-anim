@@ -123,9 +123,10 @@ export default definePicture(seg, soundUrl, () => {
   const stepSec = Math.floor(sec * 15) / 15;
 
   const isReveal = sec < 3.2;
-  const isStare = sec >= 3.2 && sec < 6.0;
-  const isKnock = sec >= 6.0 && sec < 9.0;
-  const isPit = sec >= 9.0;
+  const isStare = sec >= 3.2 && sec < 5.9;
+  const isKnock = sec >= 5.9 && sec < 7.85;
+  const isPit = sec >= 7.85;
+  const isAwakenPanel = sec >= 12.5;
 
   const golemPos = act2GolemPosAt(sec);
   const cam = act2CamAt(sec);
@@ -150,41 +151,26 @@ export default definePicture(seg, soundUrl, () => {
     leftArm = [14, 28];
   } else if (isKnock) {
     golemYaw = -86;
-    if (sec < 6.38) {
-      // 迎面巨浪扑来，惊慌双臂护前
-      const brace = smoothstep(6.0, 6.35, sec);
-      leftArm = [lerp(12, 110, brace), 18];
-      rightArm = [lerp(12, 110, brace), -18];
-      golemPitch = lerp(0, 16, brace);
-    } else if (sec < 7.85) {
-      // 被血肉巨浪狠狠轰飞空中翻滚
-      const flyU = clamp((sec - 6.38) / (7.85 - 6.38), 0, 1);
-      golemPitch = -flyU * 74;
-      golemRoll = flyU * 62;
-      leftArm = [125, 42];
-      rightArm = [115, -42];
-      hurt = clamp(1 - (sec - 6.38) / 0.75, 0, 1);
-    } else {
-      // 砸入净土白雪后艰难伏地微颤
-      const recoverU = smoothstep(7.85, 8.9, sec);
-      golemYaw = lerp(-60, -32, recoverU);
-      golemPitch = lerp(-44, -30, recoverU);
-      golemRoll = lerp(24, 10, recoverU);
-      leftArm = [58, 18];
-      rightArm = [64, -18];
-      hurt = sec < 8.15 ? clamp(1 - (sec - 7.85) / 0.3, 0, 1) * 0.65 : 0;
-    }
+    const brace = smoothstep(5.9, 6.4, sec);
+    leftArm = [lerp(12, 112, brace), 18];
+    rightArm = [lerp(12, 112, brace), -18];
+    golemPitch = lerp(0, 18, brace);
+    hurt = sec > 6.38 ? clamp(1 - (sec - 6.38) / 0.55, 0, 1) : 0;
+  } else if (isAwakenPanel) {
+    // 12.5–15.5s 漫画硬切正面觉醒特写：已正面朝镜头站定，冰蓝霜焰双眸骤燃（省略变大过程，下一幕直接满身 30 格泰坦！）
+    golemYaw = -180;
+    golemPitch = 0;
+    golemRoll = Math.sin(sec * 2.4) * 1.1;
+    headRot = [8, 0, 0];
+    leftArm = [28, 30];
+    rightArm = [28, -30];
   } else if (isPit) {
-    // 9.0–12.6s 爬向怡人花与阴郁果；12.6–13.6s 撑起站直转身正面朝南（yaw = 180°）迎向微仰特写镜头！
-    const turnToMalgrum = smoothstep(11.1, 12.1, sec);
-    const turnToCam = smoothstep(12.6, 13.7, sec);
-    const crawlYaw = lerp(-32, -74, turnToMalgrum);
-    // 从 -74° 逆时针经 -180°（与 +180° 同向，正面朝南面向镜头）顺滑转身，不绕远路
-    golemYaw = lerp(crawlYaw, -180, turnToCam);
-    golemPitch = lerp(-28, 0, smoothstep(12.2, 13.4, sec));
-    golemRoll = lerp(Math.sin(sec * 7.5) * 4.5, Math.sin(sec * 2.5) * 1.4, turnToCam);
-    headRot = [lerp(-8, 10, smoothstep(12.7, 14.2, sec)), 0, 0];
-    const reach = smoothstep(9.5, 11.0, sec) * (1 - smoothstep(12.7, 13.5, sec));
+    const turnToMalgrum = smoothstep(10.8, 11.7, sec);
+    golemYaw = lerp(-32, -74, turnToMalgrum);
+    golemPitch = lerp(-26, -12, smoothstep(8.2, 11.8, sec));
+    golemRoll = Math.sin(sec * 7.2) * 4.0;
+    headRot = [-6, 0, 0];
+    const reach = smoothstep(8.5, 10.6, sec);
     leftArm = [lerp(14, 78, reach), 22];
     rightArm = [lerp(14, 86, reach), -22];
   }
@@ -208,16 +194,16 @@ export default definePicture(seg, soundUrl, () => {
   const landDustT = sec - 7.85;
   const showLandDust = landDustT >= 0 && landDustT < 0.7;
 
-  // 吞服怡人花（10.8s）与阴郁果（12.5s）进度 + 冰蓝觉醒氛围
-  const eatPleasantU = smoothstep(10.7, 11.35, sec);
-  const eatMalgrumU = smoothstep(12.45, 13.05, sec);
-  const auraGlow = smoothstep(12.65, 14.85, sec);
-  const eyeFlame = sec > 13.25 ? smoothstep(13.25, 14.8, sec) * 1.8 : 0;
-  const heartSurge = smoothstep(13.0, 15.1, sec);
-  const endTransition = -smoothstep(15.18, 15.48, sec) * 0.72;
+  // 吞服怡人花（10.8s）与阴郁果（12.4s）进度 + 12.5s 硬切霜焰觉醒氛围 + 7.65–7.85s 漫画黑切留白
+  const eatPleasantU = smoothstep(10.65, 11.2, sec);
+  const eatMalgrumU = smoothstep(12.05, 12.48, sec);
+  const auraGlow = isAwakenPanel ? smoothstep(12.5, 13.8, sec) : 0;
+  const eyeFlame = isAwakenPanel ? smoothstep(12.55, 13.4, sec) * 1.35 : 0;
+  const midBlackCut = sec >= 7.65 && sec < 7.85 ? -1 : 0;
+  const endTransition = midBlackCut < 0 ? midBlackCut : -smoothstep(15.24, 15.48, sec) * 0.92;
 
-  // 6.0–9.0s 血肉巨浪推进进度（startX=836 → endX=792，6.38s 撞击主角！）
-  const wallProgress = sec < 5.85 || sec >= 9.0 ? 0 : clamp((sec - 5.85) / 1.45, 0, 1.15);
+  // 5.9–7.85s 血肉巨浪推进进度（startX=836 → endX=792）
+  const wallProgress = sec < 5.85 || sec >= 7.85 ? 0 : clamp((sec - 5.85) / 1.45, 0, 1.15);
   const wallFrontX = lerp(836, 792, clamp(wallProgress, 0, 1));
 
   // 动态光池：山腹紫核脉动光 + 血肉巨浪前锋暗红光 + 净土吞果翠绿/暗紫/冰蓝觉醒光
@@ -230,11 +216,11 @@ export default definePicture(seg, soundUrl, () => {
     },
   ];
   if (isStare) {
-    // 柔白补光让右下角小雪傀儡与树枝手臂轮廓在压顶暗红巨山前干净立体
+    // 轻度补光勾出右下角小雪傀儡与树枝手臂立体感，不过曝纯白雪身
     fxLights.push({
       at: [ACT2_STARE_POS[0] - 0.8, ACT2_STARE_POS[1] + 0.6, ACT2_STARE_POS[2] + 1.5],
       color: '#eef8ff',
-      intensity: 4.2,
+      intensity: 1.6,
       distance: 8,
     });
   }
@@ -248,16 +234,16 @@ export default definePicture(seg, soundUrl, () => {
   }
   if (isPit) {
     fxLights.push({
-      at: [golemPos[0], golemPos[1] - 1.2, ACT2_PIT_SNOW_Z + 2.2],
+      at: [golemPos[0], golemPos[1] - 1.4, ACT2_PIT_SNOW_Z + 2.0],
       color: sec > 13.2 ? '#60e2ff' : sec > 12.45 ? '#d062ff' : '#66ffaa',
-      intensity: 6.5 + eatPleasantU * 8 + auraGlow * 18,
-      distance: 22,
+      intensity: 4.2 + eatPleasantU * 4.5 + auraGlow * 6.5,
+      distance: 20,
     });
   }
 
-  // 精算悬浮红心屏幕坐标（3.2–6.0s 2 颗满红心，9.0–11.05s 残血抖动半颗心，11.05–12.95s 恢复 2 颗满红心）
+  // 精算悬浮红心屏幕坐标（仅原版 4 血小雪傀儡：3.2–5.9s 2 颗满红心，7.85–11.0s 残血抖动半颗心，11.0–12.5s 恢复 2 颗红心；12.5s 觉醒后零红心！）
   let floatingHearts: { xPct: number; yPct: number; mode: 'twoFull' | 'halfCritical' } | null = null;
-  if (isStare || (isPit && sec < 12.95)) {
+  if (isStare || (isPit && !isAwakenPanel)) {
     const persp = makeCamera(cam, seg.width, seg.height, { near: 0.25, far: 680 });
     const headAnchorZ = golemPos[2] + (isStare ? 2.08 : 1.98);
     const proj = projectToPicture(persp, [golemPos[0], golemPos[1], headAnchorZ], seg.width, seg.height);
@@ -277,16 +263,16 @@ export default definePicture(seg, soundUrl, () => {
     outlinePx: isPit ? 2.4 : isStare ? 2.2 : 1.9,
     outlineMaxDist: 185,
     outlineColor: '#10040a',
-    bloomThreshold: 0.68,
-    bloomIntensity: 0.66 + auraGlow * 0.56,
+    bloomThreshold: 0.74,
+    bloomIntensity: 0.56 + auraGlow * 0.24,
     vignette: 0.52,
     frostVignette: smoothstep(13.3, 15.3, sec) * 0.36,
     colorGrade: [
-      lerp(1.07, 0.91, auraGlow),
-      lerp(0.89, 1.04, auraGlow),
-      lerp(0.95, 1.18, auraGlow),
+      lerp(1.07, 0.93, auraGlow),
+      lerp(0.89, 1.03, auraGlow),
+      lerp(0.95, 1.14, auraGlow),
     ],
-    exposure: 1.02 + auraGlow * 0.14,
+    exposure: 1.0 + auraGlow * 0.04,
     flash: endTransition,
   };
 
@@ -306,7 +292,8 @@ export default definePicture(seg, soundUrl, () => {
         fxLights={fxLights}
       >
         <ambientLight intensity={0.46} color={auraGlow > 0.4 ? '#4d6f96' : '#6e2846'} />
-        <directionalLight position={[742, -638, 215]} intensity={1.18} color={auraGlow > 0.4 ? '#a6e4ff' : '#ff7a9e'} castShadow />
+        {/* 西南斜照主光向量：照亮血肉巨山西侧崖壁与小雪傀儡正面方块棱角 */}
+        <directionalLight position={[-120, -95, 155]} intensity={1.25} color={auraGlow > 0.4 ? '#a6e4ff' : '#ff86a8'} castShadow />
 
         {/* 真实雪原与完整 1×1×1 Biomancy 血肉上山巨岳（6.5s 起在山脚 784,-594 亮出净土白雪与三面血肉唇壁） */}
         <RealSnowFleshWorld
@@ -359,9 +346,9 @@ export default definePicture(seg, soundUrl, () => {
             rightArm,
             scale: 1,
           }}
-          titan={sec > 13.25}
+          titan={isAwakenPanel}
           eyeFlame={eyeFlame}
-          holyGlow={0.36 + auraGlow * 0.38}
+          holyGlow={0.22 + auraGlow * 0.2}
           hurt={hurt}
         />
 
@@ -428,20 +415,8 @@ export default definePicture(seg, soundUrl, () => {
         )}
       </ToonHandDrawnCanvas>
 
-      {/* 极简像素心形 HUD：仅保留 2 颗红心 / 残血半颗心与满屏红黄心暴涨，零字幕、零 Boss 血条！ */}
-      <HudOverlay
-        sec={sec}
-        floatingHearts={floatingHearts}
-        malgrumHearts={
-          heartSurge > 0.02
-            ? {
-                redCount: 2 + Math.floor(heartSurge * 72),
-                goldCount: Math.floor(Math.max(0, heartSurge - 0.16) * 96),
-                opacity: smoothstep(13.0, 13.38, sec),
-              }
-            : null
-        }
-      />
+      {/* 极简像素心形：仅保留未变身原版 4 血小雪傀儡头顶 2 颗红心 / 残血半颗心（还原 BV1rZgw6qEBn），变身泰坦后绝不显示任何血条/满屏心！ */}
+      <HudOverlay sec={sec} floatingHearts={floatingHearts} />
     </AbsoluteFill>
   );
 });

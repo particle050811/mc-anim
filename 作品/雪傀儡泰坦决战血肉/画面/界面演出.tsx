@@ -55,8 +55,9 @@ const PixelHeart: React.FC<{
 };
 
 export const HudOverlay: React.FC<MinimalHeartsHudProps> = ({ sec, floatingHearts, malgrumHearts }) => {
-  const redCount = malgrumHearts ? Math.min(80, Math.max(0, Math.round(malgrumHearts.redCount))) : 0;
-  const goldCount = malgrumHearts ? Math.min(90, Math.max(0, Math.round(malgrumHearts.goldCount))) : 0;
+  // 紧致排布在屏幕底部中央（原版 MC 玩家血量区），彻底避免像顶部 Boss 血条，同时保留吞服泰坦双果后心数暴涨与碎裂的爽感！
+  const redCount = malgrumHearts ? Math.min(40, Math.max(0, Math.round(malgrumHearts.redCount))) : 0;
+  const goldCount = malgrumHearts ? Math.min(40, Math.max(0, Math.round(malgrumHearts.goldCount))) : 0;
 
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
@@ -87,15 +88,15 @@ export const HudOverlay: React.FC<MinimalHeartsHudProps> = ({ sec, floatingHeart
         </div>
       )}
 
-      {/* 二、吞服怡人花与阴郁果后的满屏红心与金黄吸收心暴涨（及终战碎裂），锚于屏幕顶部安全区 top: 44 不遮挡角色双眼 */}
+      {/* 二、吞服怡人花与阴郁果后的红心与金黄吸收心暴涨（及终战碎裂），锚于底部玩家状态区 bottom: 38，绝不占顶部天空也不像 Boss 血条 */}
       {malgrumHearts && malgrumHearts.opacity > 0.01 && (redCount > 0 || goldCount > 0) && (
         <div
           style={{
             position: 'absolute',
-            top: 44,
+            bottom: 38,
             left: '50%',
             transform: 'translateX(-50%)',
-            width: 1100,
+            width: 780,
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'center',

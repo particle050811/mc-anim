@@ -223,15 +223,15 @@ void main() {
     col *= clamp(vig, 0.08, 1.0);
   }
 
-  // 暴风雪锁定时的屏幕边缘晶莹霜纹暗角（柔光冰蓝寒雾 + 细腻微晶雪霜，无粗马赛克）
+  // 暴风雪锁定时的屏幕边缘晶莹霜纹暗角（柔光冰蓝寒雾 + 细腻微晶雪霜，克制收边不抢主体）
   if (uFrostVignette > 0.001) {
     vec2 edgeD = abs(vUv - 0.5) * 2.0;
     float radial = length(centered);
-    float border = max(smoothstep(0.68, 1.05, max(edgeD.x, edgeD.y)), smoothstep(0.58, 1.08, radial));
+    float border = max(smoothstep(0.78, 1.08, max(edgeD.x, edgeD.y)), smoothstep(0.68, 1.14, radial));
     float fineFrost = hash21(floor(vUv * vec2(320.0, 180.0))) * 0.55 + hash21(floor(vUv * vec2(160.0, 90.0))) * 0.45;
-    float crystal = smoothstep(0.32, 0.96, border * (0.72 + fineFrost * 0.55));
+    float crystal = smoothstep(0.36, 0.98, border * (0.7 + fineFrost * 0.5));
     vec3 frostCol = mix(vec3(0.46, 0.82, 1.0), vec3(0.92, 0.98, 1.0), fineFrost);
-    col = mix(col, frostCol, crystal * uFrostVignette * 0.52);
+    col = mix(col, frostCol, crystal * uFrostVignette * 0.34);
   }
 
   // 极高对比黑白剪影 + RGB 蓝红撕裂 Impact Frame（终战核爆 3 帧！）
@@ -267,6 +267,8 @@ void main() {
 
 const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: number; far: number }> = ({ cam, post, sec, near, far }) => {
   const { gl, scene, camera, size } = useThree();
+  // 在 React 同步渲染阶段立即摆好相机矩阵与投影，保证同帧下游 <VoxelWorld> 挑区段时视锥体与地形加载计划 100% 一致！
+  placeCamera(camera as THREE.PerspectiveCamera, cam, size.width / size.height, { near, far });
   const dpr = gl.getPixelRatio();
   const w = Math.max(2, Math.round(size.width * dpr));
   const h = Math.max(2, Math.round(size.height * dpr));

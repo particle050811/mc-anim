@@ -129,6 +129,7 @@ export type BlizzardVortexProps = {
   strength: number;
   radius?: number;
   height?: number;
+  avoidCam?: V3;
 };
 
 /** 凝雪巨拳·霜脊钉岳 360° 放射锯齿冰脊 */
@@ -137,4 +138,26 @@ export type PermafrostSlamSpikesProps = {
   progress: number;
   sec: number;
   scale?: number;
+};
+
+/** 漫画分镜留白 · 镜 A：雪傀儡泰坦周身环绕悬浮的巨型体素冰锥阵列 */
+export type GlacialIceSpearHaloProps = {
+  /** 泰坦胸腹中心（场景坐标） */
+  center: V3;
+  /** 瞄准方向目标点（例如血肉巨山核心） */
+  aimAt: V3;
+  /** 段内时间（秒，用于驱动冰锥悬浮微颤与霜环流光） */
+  sec: number;
+  /** 显影强度 0~1 */
+  strength?: number;
+};
+
+/** 漫画分镜留白 · 镜 B：血肉巨山 Boss 浑身扎满的巨型冰锥（硬切直接呈现贯岳结果，零拖沓飞行过程） */
+export type ImpaledBossIceSpearsProps = {
+  /** 段内时间（秒） */
+  sec: number;
+  /** 本镜刚切入瞬间的本地时间（秒，用于驱动初刺冰爆火花与震颤；0~0.5s 爆裂最猛，之后保留扎穿冻霜） */
+  impactAgeSec: number;
+  /** 冰锥显现强度 0~1 */
+  strength?: number;
 };

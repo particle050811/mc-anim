@@ -200,25 +200,25 @@ type CystSpec = { pos: V3; size: V3; rot: V3; phase: number; kind: 'flesh' | 'pu
 const CLIFF_CYSTS: readonly CystSpec[] = (() => {
   const rng = mulberry32(20260803);
   const out: CystSpec[] = [];
-  // 沿巨腔四周与南北翼峭壁分布 28 处脉动肉瘤囊肿（95% 暗红多孔肉瘤 + 少量深紫脉核）
+  // 沿巨腔四周与南北翼峭壁分布 28 处脉动肉瘤囊肿，严格嵌在实心肉崖面上（绝不悬空凸出峰隙天空！）
   for (let i = 0; i < 28; i++) {
     const a = (i / 28) * Math.PI * 2 + (rng() - 0.5) * 0.22;
-    const ring = i < 12 ? 15.5 + rng() * 4.5 : 22 + rng() * 11;
-    const py = ANCHORS.fleshCore[1] + Math.cos(a) * ring * 1.05;
-    const pz = clamp(ANCHORS.fleshCore[2] + Math.sin(a) * ring * 0.85, 76, 126);
-    // 越偏离中线，山崖面越略往东收进，贴合真实肉峰曲面
-    const distFromCenter = Math.hypot(py - ANCHORS.fleshCore[1], (pz - ANCHORS.fleshCore[2]) * 0.9);
-    const px = clamp(838 + distFromCenter * 0.42 + (rng() - 0.5) * 3.5, 834, 862);
-    const s = 2.0 + rng() * 2.8;
     const pick = rng();
-    const kind: CystSpec['kind'] = pick < 0.7 ? 'flesh' : pick < 0.9 ? 'purple' : 'orifice';
+    const kind: CystSpec['kind'] = pick < 0.72 ? 'flesh' : pick < 0.9 ? 'purple' : 'orifice';
+    // 深紫结晶囊肿紧贴巨腔内缘（ring 12.5~16），肉瘤紧贴峭壁（ring 14~21），彻底杜绝空中飘浮紫方块
+    const ring = kind === 'purple' ? 12.5 + rng() * 3.6 : i < 14 ? 14.5 + rng() * 3.5 : 18.0 + rng() * 5.0;
+    const py = ANCHORS.fleshCore[1] + Math.cos(a) * ring * 0.95;
+    const pz = clamp(ANCHORS.fleshCore[2] + Math.sin(a) * ring * 0.78, 80, 117);
+    const distFromCenter = Math.hypot(py - ANCHORS.fleshCore[1], (pz - ANCHORS.fleshCore[2]) * 0.9);
+    const px = clamp(841 + distFromCenter * 0.45 + (rng() - 0.5) * 2.2, 839, 859);
+    const s = kind === 'purple' ? 1.35 + rng() * 1.05 : 1.9 + rng() * 2.1;
     out.push({
       pos: [px, py, pz],
-      size: [s * (0.75 + rng() * 0.4), s * (0.9 + rng() * 0.45), s * (0.9 + rng() * 0.45)],
+      size: [s * (0.75 + rng() * 0.35), s * (0.85 + rng() * 0.38), s * (0.85 + rng() * 0.38)],
       rot: [rng() * 0.6, rng() * 0.6, rng() * 0.6],
       phase: rng() * Math.PI * 2,
       kind,
-      shade: 0.76 + rng() * 0.28,
+      shade: 0.76 + rng() * 0.24,
     });
   }
   return out;
@@ -398,10 +398,10 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
     });
     const purpleCrystal = new THREE.MeshStandardMaterial({
       map: obsidianTex,
-      color: '#8834b8',
-      emissive: new THREE.Color('#6614a8'),
-      emissiveIntensity: 0.68,
-      roughness: 0.36,
+      color: '#5a1d82',
+      emissive: new THREE.Color('#440d78'),
+      emissiveIntensity: 0.48,
+      roughness: 0.4,
       metalness: 0.14,
     });
     const orificeDark = new THREE.MeshStandardMaterial({

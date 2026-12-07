@@ -50,7 +50,7 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id']): ShotVisualTheme 
         sunColor: '#fff9eb',
         terrainGain: 1.05,
         snowIntensity: 0.22,
-        holyGlow: 0.14,
+        holyGlow: 0.04,
         post: {
           focusDist: 2.3,
           focusRange: 1.35,
@@ -77,7 +77,7 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id']): ShotVisualTheme 
         sunColor: '#ffe0d4',
         terrainGain: 0.96,
         snowIntensity: 0.12,
-        holyGlow: 0.2,
+        holyGlow: 0.06,
         post: {
           focusDist: 2.3,
           focusRange: 1.35,
@@ -104,7 +104,7 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id']): ShotVisualTheme 
         sunColor: '#ff96ae',
         terrainGain: 0.92,
         snowIntensity: 0.06,
-        holyGlow: 0.28,
+        holyGlow: 0.14,
         post: {
           focusDist: 2.3,
           focusRange: 1.35,
@@ -310,8 +310,9 @@ export default definePicture(seg, soundUrl, () => {
         fxLights={fxLights}
       >
         <ambientLight intensity={theme.ambientIntensity} color={theme.ambientColor} />
+        {/* 方向光位置为相对原点方向向量：[-120, -95, 155] 自西南上方斜照雪山与主角正面，避免用世界坐标造成全山逆光！ */}
         <directionalLight
-          position={[golemPos[0] + 24, golemPos[1] - 28, golemPos[2] + 44]}
+          position={[-120, -95, 155]}
           intensity={theme.sunIntensity}
           color={theme.sunColor}
           castShadow

@@ -228,7 +228,7 @@ export const LivingFleshWall: React.FC<LivingFleshWallProps> = ({
       primal: getBlockMaterial('primalFlesh', { color: '#b5304b', emissive: '#380716', emissiveIntensity: 0.3, roughness: 0.7 }),
       porous: getBlockMaterial('porousPrimalFlesh', { color: '#8f2640', emissive: '#2c0615', emissiveIntensity: 0.26, roughness: 0.76 }),
       fibrous: getBlockMaterial('fibrousFlesh', { color: '#bd3853', emissive: '#42091b', emissiveIntensity: 0.32, roughness: 0.65 }),
-      bone: new THREE.MeshStandardMaterial({ color: '#ede0d2', emissive: '#32141e', emissiveIntensity: 0.16, roughness: 0.6 }),
+      bone: new THREE.MeshStandardMaterial({ color: '#d8c7b4', emissive: '#220b12', emissiveIntensity: 0.12, roughness: 0.66 }),
     }),
     [],
   );
@@ -449,9 +449,9 @@ export const LivingFleshWall: React.FC<LivingFleshWallProps> = ({
           pA = [pA[0] + offX, pA[1] + offY, Math.max(gz + 0.2, pA[2] + offZ)];
           pB = [pB[0] + offX + Math.sin(t * 9 + i) * 1.8, pB[1] + offY + Math.cos(t * 8 + i) * 1.8, Math.max(gz + 0.2, pB[2] + offZ)];
         }
-        const w = th.thickness * shatterFade;
-        setSegmentMatrix(tm, i, pA, pB, w, w * 0.85, 1.0);
-        tmpColor.set('#dfd0c2').lerp(tmpColorB.set('#f5eee6'), th.uZ);
+        const w = th.thickness * 0.58 * shatterFade;
+        setSegmentMatrix(tm, i, pA, pB, w, w * 0.72, 1.0);
+        tmpColor.set('#c4a998').lerp(tmpColorB.set('#eadfd2'), th.uZ);
         tm.setColorAt(i, tmpColor);
       }
       tm.instanceMatrix.needsUpdate = true;

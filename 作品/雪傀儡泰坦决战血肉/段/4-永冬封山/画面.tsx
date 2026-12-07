@@ -10,15 +10,13 @@ import { AbsoluteFill } from 'remotion';
 import * as THREE from 'three';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp, clamp01, easeInOutQuad, easeOutCubic, lerp, smoothstep } from '@engine/core/数学.ts';
+import { clamp, clamp01, easeInOutQuad, lerp, smoothstep } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Shock, ShockTube } from '@库/特效/冲击扭曲状态.ts';
 import { HitBursts } from '@库/特效/打中.tsx';
 import { hitBurstLights, hitBurstShocks, planHitBurst, type HitBurstPlan } from '@库/特效/打中计划.ts';
-import { ScreenCracks } from '@库/特效/屏幕裂纹叠层.tsx';
 import { BoostShockRingFx, WindConeFx, boostRingLights, boostRingShocks, type BoostShockRingSpec, type SpeedDashSpec } from '@库/特效/高速观感.tsx';
 import { ToonHandDrawnCanvas, type ToonPostConfig } from '../../画面/三渲二手书画布.tsx';
-import { HudOverlay } from '../../画面/界面演出.tsx';
 import { SnowGolem } from '../../实体/雪傀儡.tsx';
 import { LivingFleshMountainBoss } from '../../实体/原始血肉泰坦.tsx';
 import { ANCHORS, groundSceneZ, onGround } from '../../场景/雪原血肉坐标.ts';
@@ -52,10 +50,7 @@ const COUNTER_HIT_AT: V3 = [826, -572, 88];
 const BURIED_HEAD_LOC: V3 = [ANCHORS.buriedSummit[0], ANCHORS.buriedSummit[1], ANCHORS.buriedSummit[2] + 1.4];
 const ACT4_LIGHTNING_TIMES: readonly number[] = [0.6, 2.8, 5.2, 6.42, 8.95, 12.32, 13.1];
 
-// 墙上时刻 → 对应动作秒（确保两处打击停顿后 8.6s / 9.0s / 10.5s / 11.9s / 12.3s 依然严丝合缝卡准时间线音效！）
-const aAt = (wallSec: number): number => act4ActionTime(wallSec);
-
-// 第四幕古城级 HitBurstPlan（6.40s 砸核 & 9.00s 紫核反扑均开启 ScreenCracks 放射裂屏！）
+// 第四幕古城级 HitBurstPlan（纯 3D 爆闪、折射冲击波与碎屑，不用 2D 画面中心黑裂纹！）
 const ACT4_PRIMARY_BURSTS: readonly HitBurstPlan[] = [
   // 1.40s 强酸柱撞入百格雪龙卷冻碎爆晶
   planHitBurst({
@@ -73,7 +68,7 @@ const ACT4_PRIMARY_BURSTS: readonly HitBurstPlan[] = [
     sparkScale: 1.0,
     light: { scale: 5.0, distance: 68, decaySec: 0.2 },
   }),
-  // 6.40s 凝雪巨拳凌空砸穿护核骨齿笼（终结档 + ScreenCracks 放射裂纹！）
+  // 6.40s 凝雪巨拳凌空砸穿护核骨齿笼（终结档 3D 冲击波与爆闪，不加 2D 裂屏黑线）
   planHitBurst({
     kind: 'shield',
     at: FIST_SLAM_AT,
@@ -84,14 +79,12 @@ const ACT4_PRIMARY_BURSTS: readonly HitBurstPlan[] = [
     ground: groundSceneZ(838, -568),
     seed: 410,
     invert: false,
-    cracks: true,
-    cracksSec: 0.72,
-    cracksWidth: 1.35,
+    cracks: false,
     flash: 7.5,
     sparkScale: 1.5,
     light: { scale: 10.0, distance: 120, decaySec: 0.32 },
   }),
-  // 9.00s 紫核无限再生反扑轰碎泰坦半身（终结档 + ScreenCracks 裂屏重创！）
+  // 9.00s 紫核无限再生反扑轰碎泰坦半身（终结档 3D 冲击波与飞溅碎块，不加 2D 裂屏黑线）
   planHitBurst({
     kind: 'strike',
     at: COUNTER_HIT_AT,
@@ -102,9 +95,7 @@ const ACT4_PRIMARY_BURSTS: readonly HitBurstPlan[] = [
     ground: groundSceneZ(826, -572),
     seed: 420,
     invert: false,
-    cracks: true,
-    cracksSec: 0.85,
-    cracksWidth: 1.5,
+    cracks: false,
     debris: true,
     flash: 7.2,
     sparkScale: 1.4,
@@ -279,17 +270,18 @@ export default definePicture(seg, soundUrl, () => {
   // 11.9–12.3s 暴雪骤停真空定格：锁死暴风雪模拟时钟为 11.9，万千雪粒悬停半空！
   const blizzardSimSec = isFreeze ? 11.9 : sec >= 12.3 ? sec - 0.4 : sec;
   const blizzardIntensity = isPeace
-    ? lerp(1.0, 0.22, smoothstep(14.4, 16.5, sec))
+    ? lerp(0.55, 0.18, smoothstep(14.4, 16.5, sec))
     : isBurial
-      ? 1.28
-      : 1.1;
-  const skyCollapse = smoothstep(12.3, 14.2, sec);
+      ? 1.22
+      : 1.05;
+  // 晴空尾声彻底清零天穹坍塌（防止竖直白光柱残留在晴空雪山画面上！）
+  const skyCollapse = isPeace ? 0 : smoothstep(12.3, 13.85, sec) * (1 - smoothstep(13.9, 14.38, sec));
 
   // 12.35–14.7s 真实雪山 4 波厚雪壳活埋进度 + 全谷踏雪净土彻底复白
   const burialProgress = smoothstep(12.35, 14.7, sec);
   const snowPurifyRadius = lerp(64, 160, smoothstep(12.3, 14.4, sec));
 
-  // 雪傀儡泰坦动作与姿态（落脚真实斜坡，yaw = -90 正东直面山腹温床核，11.2–11.9s 抱核回眸正对近中景镜头！）
+  // 漫画硬切留白姿态：跳过缓慢蓄力/击退/攀爬过程，每切一镜直接给最强张力漫画姿势！
   let titanX = 804;
   let titanY = -574;
   let titanZ = groundSceneZ(804, -574);
@@ -304,94 +296,79 @@ export default definePicture(seg, soundUrl, () => {
   let raRoll = -22;
   let frostFist = 0;
   let damage = 0;
-  let eyeFlame = 1.55;
+  let eyeFlame = 1.45;
   let hurt = 0;
 
   if (isVortex) {
-    // 0.0–4.4s 稳扎雪坡展开双臂扯起 WinterElegy 级百格体素雪龙卷！
-    const braceU = smoothstep(0, 3.8, actionSec);
-    titanX = lerp(804, 798, braceU);
+    // 画格 4A（0–1.4s 酸雨）→ 画格 4B（1.4–4.4s 硬切雪龙卷已成）：泰坦稳扎雪坡展开双臂掌控百格体素雪龙卷
+    titanX = sec < 1.4 ? 802 : 798;
     titanY = -574;
     titanZ = groundSceneZ(titanX, titanY);
-    laPitch = 96 + Math.sin(actionSec * 5.2) * 8;
-    raPitch = 96 - Math.sin(actionSec * 5.2) * 8;
+    laPitch = 96 + Math.sin(actionSec * 4.5) * 6;
+    raPitch = 96 - Math.sin(actionSec * 4.5) * 6;
     laRoll = 38;
     raRoll = -38;
     titanPitch = -6;
-    torsoYaw = Math.sin(actionSec * 3.8) * 10;
+    torsoYaw = Math.sin(actionSec * 3.2) * 8;
   } else if (isFistSlam) {
-    // 4.4–6.4s 硬顶紫光破风突进（x: 798 → 828）腾空蓄拳 → 6.4s 凝雪巨拳砸穿护核骨齿笼（10 帧打击停顿）→ 6.57–8.6s 落坡蓄势
-    const a44 = aAt(4.4);
-    const a64 = aAt(6.4);
-    const a86 = aAt(8.6);
-    if (actionSec <= a64) {
-      const chargeU = easeInOutQuad(clamp01((actionSec - a44) / Math.max(0.01, a64 - a44)));
-      titanX = lerp(798, 828, chargeU);
-      titanY = lerp(-574, -568, chargeU);
-      const jumpArc = Math.sin(clamp01((actionSec - (a44 + 0.5)) / 1.8) * Math.PI) * 10;
-      titanZ = groundSceneZ(titanX, titanY) + jumpArc;
-      frostFist = smoothstep(a44 + 0.15, a44 + 1.15, actionSec);
-      const windUp = smoothstep(a44 + 0.2, a64 - 0.35, actionSec);
-      const slamWhip = easeOutCubic(clamp01((actionSec - (a64 - 0.32)) / 0.32));
-      laPitch = lerp(52, 156, windUp) - lerp(0, 114, slamWhip);
-      raPitch = laPitch;
-      laRoll = lerp(24, 10, slamWhip);
-      raRoll = lerp(-24, -10, slamWhip);
-      titanPitch = lerp(14, -12, windUp) + lerp(0, 36, slamWhip);
-      torsoYaw = lerp(-10, 8, slamWhip);
+    if (sec < 6.4) {
+      // 画格 4C（4.4–6.4s）：硬切强闯吞星紫光，凝雪巨拳早已满形态亮起蓄势俯冲！
+      const u = clamp01((sec - 4.4) / 2.0);
+      titanX = lerp(810, 824, u);
+      titanY = lerp(-572, -568, u);
+      titanZ = groundSceneZ(titanX, titanY) + 4.5;
+      frostFist = 1.0;
+      laPitch = 148;
+      raPitch = 148;
+      laRoll = 22;
+      raRoll = -22;
+      titanPitch = -8;
+      torsoYaw = -8;
     } else {
-      const landU = smoothstep(a64, a64 + 0.52, actionSec);
-      const recoilU = smoothstep(a64 + 0.4, a86, actionSec);
-      titanX = lerp(828, 826, recoilU);
+      // 画格 4D（6.4–8.6s）：漫画硬切结果！凝雪巨拳已深深砸进护核骨齿笼，霜脊钉岳爆发！
+      titanX = 828;
       titanY = -568;
-      titanZ = groundSceneZ(titanX, titanY) + lerp(5.0, 0, landU);
-      frostFist = lerp(1.0, 0.38, smoothstep(a64 + 1.1, a86, actionSec));
-      laPitch = lerp(42, 68, landU);
-      raPitch = lerp(42, 62, landU);
-      titanPitch = lerp(24, 8, landU);
+      titanZ = groundSceneZ(828, -568) + 2.2;
+      frostFist = 1.0;
+      laPitch = 84;
+      raPitch = 84;
+      laRoll = 12;
+      raRoll = -12;
+      titanPitch = 28;
+      torsoYaw = 8;
     }
   } else if (isCounter) {
-    // 8.6–10.5s 紫核反扑轰碎半身、被震退跪地 → 10.5–11.9s 拖残躯硬冲至 [835, -568] 贴近巨腔口死死抱住温床核！
-    const a895 = aAt(8.95);
-    const a96 = aAt(9.6);
-    const a105 = aAt(10.5);
-    const a119 = aAt(11.9);
-    const knockU = easeOutCubic(clamp01((actionSec - a895) / Math.max(0.01, a96 - a895)));
-    const embraceU = clamp01((actionSec - a105) / Math.max(0.01, a119 - a105));
-    const embraceEase = easeInOutQuad(embraceU);
-    const turnU = smoothstep(aAt(11.15), a119, actionSec);
-
-    damage = smoothstep(a895, a96, actionSec) * 0.88;
-    hurt = sec > 8.95 && sec < 9.8 ? 1 - (sec - 8.95) / 0.85 : 0;
-
-    if (actionSec < a105) {
-      titanX = lerp(826, 820, knockU);
-      titanY = lerp(-568, -572, knockU);
-      titanZ = groundSceneZ(titanX, titanY) - lerp(0, 2.5, knockU);
-      titanPitch = lerp(8, 30, knockU);
-      waddleRoll = Math.sin(sec * 14) * 3.8 * knockU;
-      laPitch = lerp(62, 24, knockU);
-      raPitch = lerp(58, 12, knockU);
-      headRot = [lerp(-6, 20, knockU), 0, lerp(0, -14, knockU)];
+    if (sec < 10.8) {
+      // 画格 4E-1/2（8.6–10.8s）：硬切紫核反扑后残躯重创定格（右臂与半肩已崩碎，省略漫长击飞翻滚！）
+      damage = sec >= 9.0 ? 0.88 : 0.15;
+      hurt = sec >= 9.0 && sec < 9.75 ? 1 - (sec - 9.0) / 0.75 : 0;
+      titanX = 822;
+      titanY = -571;
+      titanZ = groundSceneZ(822, -571) - (sec >= 9.0 ? 2.0 : 0);
+      titanPitch = sec >= 9.0 ? 26 : 8;
+      waddleRoll = sec >= 9.0 ? Math.sin(sec * 11) * 2.5 : 0;
+      laPitch = sec >= 9.0 ? 32 : 66;
+      raPitch = sec >= 9.0 ? 14 : 62;
+      headRot = sec >= 9.0 ? [18, 0, -12] : [-6, 0, 0];
+      eyeFlame = sec >= 9.0 ? 0.85 : 1.4;
     } else {
-      titanX = lerp(820, 835, embraceEase);
-      titanY = lerp(-572, -568, embraceEase);
-      const startZ = groundSceneZ(820, -572) - 2.5;
-      // 11.9s 脚底攀抵 z=79.3：胸口贴紧巨腔口 [835, -568, 92]，南瓜头精准落在 [835, -568, 104]！
-      titanZ = lerp(startZ, 79.3, embraceEase);
-      titanYaw = lerp(-90, -118, turnU);
-      torsoYaw = lerp(0, -22, turnU);
-      titanPitch = lerp(30, 10, embraceEase);
-      waddleRoll = Math.sin(sec * 12) * 3.0 * (1 - turnU * 0.7);
-      laPitch = lerp(24, 114, embraceEase);
-      raPitch = lerp(12, 102, embraceEase);
-      laRoll = lerp(22, 34, embraceEase);
-      raRoll = lerp(-22, -30, embraceEase);
-      headRot = [lerp(20, -6, embraceEase), lerp(0, -62, turnU), lerp(-14, -8, embraceEase)];
+      // 画格 4F-1（10.8–11.9s）：漫画硬切留白！跳过攀爬，残躯泰坦已死死抱紧山腹暴走紫核！
+      damage = 0.88;
+      titanX = 835;
+      titanY = -568;
+      titanZ = 79.3;
+      titanYaw = -114;
+      torsoYaw = -18;
+      titanPitch = 10;
+      laPitch = 114;
+      raPitch = 102;
+      laRoll = 34;
+      raRoll = -30;
+      headRot = [-6, -54, -8];
+      eyeFlame = 1.35;
     }
-    eyeFlame = lerp(1.4, 0.45, smoothstep(a895, a105, actionSec)) + embraceEase * 1.9;
   } else if (isFreeze) {
-    // 11.9–12.3s 真空定格：残破身躯死死抱核，半碎南瓜头正脸面向 [822, -584, 104]，冰蓝眼焰回光返照燃至最亮！
+    // 画格 4F-2（11.9–12.3s）：暴雪骤停真空定格，焦橙裂纹南瓜头正对近中景，冰蓝独眼回光返照！
     damage = 0.88;
     titanX = 835;
     titanY = -568;
@@ -404,7 +381,7 @@ export default definePicture(seg, soundUrl, () => {
     laRoll = 34;
     raRoll = -30;
     headRot = [-6, -62, -8];
-    eyeFlame = 2.35;
+    eyeFlame = 1.45;
   } else if (isBurial) {
     damage = 0.92;
     titanX = 835;
@@ -416,65 +393,61 @@ export default definePicture(seg, soundUrl, () => {
     laPitch = 114;
     raPitch = 102;
     headRot = [-6, -62, -8];
-    eyeFlame = (1 - burialProgress) * 2.1;
+    eyeFlame = (1 - burialProgress) * 1.4;
   }
 
   const titanPos: V3 = [titanX, titanY, titanZ];
 
   // Boss 状态（LivingFleshMountainBoss 严密嵌合在真实 Biomancy 血肉巨山上，绝不变形！）
-  const mawDamage = smoothstep(6.38, 6.98, sec);
-  const coreOverload = isCounter || isFreeze ? 2.8 : isFistSlam ? 2.1 : 1.35;
-  const regenPulse = smoothstep(8.55, 9.25, sec) * (1 - burialProgress);
+  const mawDamage = sec >= 6.4 ? clamp01(0.45 + (sec - 6.4) * 0.9) : 0;
+  const coreOverload = isCounter || isFreeze ? 2.6 : isFistSlam ? 2.1 : 1.35;
+  const regenPulse = smoothstep(8.55, 9.0, sec) * (1 - burialProgress);
   const tentacleSweep = (isCounter || isFreeze ? 1.0 : isFistSlam ? 0.72 : 0.65) * (1 - burialProgress);
   const bossHurt =
     (sec > 6.38 && sec < 7.25 ? 1 - (sec - 6.38) / 0.87 : 0) +
     (sec > 1.38 && sec < 1.8 ? (1 - (sec - 1.38) / 0.42) * 0.45 : 0);
 
-  // 技能活跃强度与精确坐标
-  const acidStrength = sec < 4.6 ? 1 - smoothstep(3.8, 4.5, actionSec) : 0;
-  const acidFrozenRatio = smoothstep(0.85, 2.6, actionSec) * 0.92;
-  const vortexStrength =
-    sec > 0.35 && sec < 4.7
-      ? smoothstep(0.35, 1.3, actionSec) * (1 - smoothstep(4.0, 4.6, actionSec))
-      : 0;
-  const beamIntensity =
-    sec >= 4.4 && sec < 6.45
-      ? smoothstep(4.4, 4.72, actionSec) * (1 - smoothstep(6.36, 6.44, sec))
-      : 0;
+  // 技能活跃强度（漫画硬切：0–1.4s 强酸直喷，1.4s 硬切雪龙卷瞬间满载冻碎酸液！）
+  const acidStrength = sec < 4.4 ? 1.0 : 0;
+  const acidFrozenRatio = sec < 1.4 ? 0.06 : 0.92;
+  const vortexStrength = sec >= 1.4 && sec < 4.4 ? 1.0 : 0;
+  const beamIntensity = sec >= 4.4 && sec < 6.4 ? 1.0 : 0;
   const beamTo: V3 = [titanX + 4, titanY, titanZ + 18];
-  const counterProgress = sec > 8.9 && sec < 11.4 ? clamp01((sec - 8.9) / 1.9) : 0;
+  const counterProgress = sec >= 9.0 && sec < 11.4 ? clamp01(0.28 + (sec - 9.0) * 0.42) : 0;
   const counterTarget: V3 = [titanX, titanY, titanZ + 18];
 
-  // 合并古城重做全链路动态点光池（停顿中依旧照亮整片真实雪山与血肉峭壁！）
-  const fxLights: FxLight[] = isPeace
-    ? []
-    : [
-        ...snowFxLights({
-          sec,
-          titanPos: [titanX, titanY, titanZ + 18],
-          blizzardIntensity,
-          lightningTimes: ACT4_LIGHTNING_TIMES,
-          ...(vortexStrength > 0.02 ? { vortexCenter: VORTEX_CENTER, vortexStrength } : {}),
-          slamSec: 6.4,
-          slamAt: FIST_SLAM_AT,
-        }),
-        ...fleshFxLights({
-          sec,
-          corePos: FLESH_CORE,
-          coreIntensity: coreOverload * (1 - burialProgress),
-          ...(beamIntensity > 0.02 ? { beam: { from: BEAM_FROM, to: beamTo, intensity: beamIntensity } } : {}),
-          ...(counterProgress > 0.01 && counterProgress < 1
-            ? { counter: { center: FLESH_CORE, target: counterTarget, progress: counterProgress } }
-            : {}),
-        }),
-        ...ACT4_HIT_BURSTS.flatMap((p) => hitBurstLights(p, sec)),
-        ...boostRingLights(ACT4_BOOST_RINGS, sec),
-      ];
+  // 合并古城重做全链路动态点光池（不用条件展开对象字面量，规避 V8 15.7 CreateObjectLiteral MigrateToMap 断言！）
+  const fxLights: FxLight[] = [];
+  if (!isPeace) {
+    const snowLightOpts = {
+      sec,
+      titanPos: [titanX, titanY, titanZ + 18] as V3,
+      blizzardIntensity,
+      lightningTimes: ACT4_LIGHTNING_TIMES,
+      vortexCenter: vortexStrength > 0.02 ? VORTEX_CENTER : undefined,
+      vortexStrength: vortexStrength > 0.02 ? vortexStrength : undefined,
+      slamSec: 6.4,
+      slamAt: FIST_SLAM_AT,
+    };
+    const fleshLightOpts = {
+      sec,
+      corePos: FLESH_CORE,
+      coreIntensity: coreOverload * (1 - burialProgress),
+      beam: beamIntensity > 0.02 ? { from: BEAM_FROM, to: beamTo, intensity: beamIntensity } : undefined,
+      counter:
+        counterProgress > 0.01 && counterProgress < 1
+          ? { center: FLESH_CORE, target: counterTarget, progress: counterProgress }
+          : undefined,
+    };
+    fxLights.push(...snowFxLights(snowLightOpts), ...fleshFxLights(fleshLightOpts));
+    for (const p of ACT4_HIT_BURSTS) fxLights.push(...hitBurstLights(p, sec));
+    fxLights.push(...boostRingLights(ACT4_BOOST_RINGS, sec));
+  }
 
-  // 3 帧极高对比黑白剪影 RGB 撕裂 Impact Frame（12.30–12.385s）+ 砸核瞬闪 + 暴雪白屏 + 静默淡黑尾声
+  // 3 帧极高对比黑白剪影 RGB 撕裂 Impact Frame（12.30–12.385s）+ 极克制砸核瞬闪（不发灰发白！）+ 暴雪白屏 + 静默淡黑尾声
   const impactFrame = sec >= 12.3 && sec <= 12.385 ? 1.0 : 0;
-  const fistFlash = sec >= 6.4 && sec < 6.52 ? (1 - (sec - 6.4) / 0.12) * 0.38 : 0;
-  const whiteoutFlash = sec > 12.385 && sec < 12.98 ? (1 - (sec - 12.385) / 0.595) * 0.85 : 0;
+  const fistFlash = sec >= 6.4 && sec < 6.45 ? (1 - (sec - 6.4) / 0.05) * 0.1 : 0;
+  const whiteoutFlash = sec > 12.385 && sec < 12.88 ? (1 - (sec - 12.385) / 0.495) * 0.72 : 0;
   const endFadeBlack = -smoothstep(16.65, 17.38, sec);
   const flashVal = whiteoutFlash > 0.01 ? whiteoutFlash : fistFlash > 0.01 ? fistFlash : endFadeBlack;
 
@@ -497,19 +470,15 @@ export default definePicture(seg, soundUrl, () => {
     outlinePx: isPeace ? 2.1 : 1.9,
     outlineMaxDist: 230,
     outlineColor: '#0e111a',
-    bloomThreshold: 0.68,
-    bloomIntensity: isPeace ? 0.46 : isFreeze ? 0.95 : 0.86,
-    vignette: isPeace ? 0.3 : isFreeze ? 0.54 : 0.46,
-    frostVignette: isPeace ? lerp(0.5, 0.08, smoothstep(14.4, 16.2, sec)) : 0.76,
+    bloomThreshold: 0.74,
+    bloomIntensity: isPeace ? 0.38 : isFreeze ? 0.56 : 0.66,
+    vignette: isPeace ? 0.28 : isFreeze ? 0.54 : 0.46,
+    frostVignette: isPeace ? lerp(0.32, 0.04, smoothstep(14.4, 15.8, sec)) : 0.66,
     impactFrame,
     colorGrade: isPeace ? [0.97, 1.01, 1.06] : isCounter || isFreeze ? [1.1, 0.86, 1.08] : [0.94, 1.02, 1.13],
-    exposure: 1.04,
+    exposure: 1.02,
     flash: flashVal,
   };
-
-  // 精简心形状态：仅 9.0–10.8s 红黄心剧烈碎裂、10.8–12.3s 残血抖动半颗心，其余全屏纯净零 UI！
-  const shatterRedCount = Math.max(1, Math.floor(lerp(68, 1, smoothstep(9.0, 10.65, sec))));
-  const shatterGoldCount = Math.max(0, Math.floor(lerp(54, 0, smoothstep(9.0, 9.95, sec))));
 
   // 尾声山巅半埋裂纹南瓜头的最后一缕冰蓝眼焰余光（15.78s 轻微回闪一次后彻底熄灭）
   const epilogueBaseFlame = lerp(1.15, 0, smoothstep(14.55, 16.35, sec));
@@ -532,10 +501,11 @@ export default definePicture(seg, soundUrl, () => {
         shockTubes={isPeace ? [] : ACT4_SHOCK_TUBES}
         fxLights={fxLights}
       >
-        <ambientLight intensity={isPeace ? 0.84 : 0.58} color={isPeace ? '#dcefff' : isCounter || isFreeze ? '#8e3568' : '#8ec4f5'} />
+        <ambientLight intensity={isPeace ? 0.78 : 0.54} color={isPeace ? '#dcefff' : isCounter || isFreeze ? '#8e3568' : '#8ec4f5'} />
+        {/* 西南斜照主光向量：让终战雪山、泰坦与血肉巨山西崖都呈现锐利 MC 方块明暗棱角！ */}
         <directionalLight
-          position={[730, -640, 220]}
-          intensity={isPeace ? 1.7 : 1.48}
+          position={[-120, -95, 155]}
+          intensity={isPeace ? 1.78 : 1.55}
           color={isPeace ? '#fff7eb' : '#d6efff'}
           castShadow
         />
@@ -577,7 +547,7 @@ export default definePicture(seg, soundUrl, () => {
             titan
             frostFist={frostFist}
             damage={damage}
-            holyGlow={isFreeze ? 1.0 : 0.46}
+            holyGlow={isFreeze ? 0.34 : 0.36}
             eyeFlame={eyeFlame}
             hurt={hurt}
           />
@@ -606,7 +576,7 @@ export default definePicture(seg, soundUrl, () => {
           />
         )}
         {vortexStrength > 0.02 && (
-          <BlizzardVortex center={VORTEX_CENTER} sec={actionSec} strength={vortexStrength} radius={26} height={82} />
+          <BlizzardVortex center={VORTEX_CENTER} sec={actionSec} strength={vortexStrength} radius={22} height={82} avoidCam={cam.pos} />
         )}
 
         {/* 4.4–8.6s：吞星紫光射线 + 凝雪巨拳·霜脊钉岳 12 道 360° 放射锯齿冰脊 */}
@@ -659,29 +629,6 @@ export default definePicture(seg, soundUrl, () => {
           />
         )}
       </ToonHandDrawnCanvas>
-
-      {/* 古城重做同款屏幕放射裂纹叠层：6.4s 凝雪巨拳砸穿护核骨齿笼 + 9.0s 紫核反扑轰碎半身！ */}
-      <ScreenCracks plans={ACT4_HIT_BURSTS} sec={sec} cam={cam} width={seg.width} height={seg.height} />
-
-      {/* 精简界面：零字幕、零 Boss 血条！仅保留 9.0–10.8s 红黄心碎裂与 10.8–12.3s 残血抖动半颗心 */}
-      <HudOverlay
-        sec={sec}
-        malgrumHearts={
-          sec >= 9.0 && sec < 10.8
-            ? {
-                redCount: shatterRedCount,
-                goldCount: shatterGoldCount,
-                opacity: 1 - smoothstep(10.55, 10.8, sec),
-                shattering: true,
-              }
-            : null
-        }
-        floatingHearts={
-          sec >= 10.8 && sec < 12.3
-            ? { xPct: 0.5, yPct: isFreeze ? 0.16 : 0.24, mode: 'halfCritical' }
-            : null
-        }
-      />
     </AbsoluteFill>
   );
 });
