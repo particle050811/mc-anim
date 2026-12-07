@@ -1,163 +1,160 @@
-// 第四幕（4-永冬封山）纯机位与地形视图模块（不引 React/Three，供加载计划与画面共用同一台机位）。
-// - 6.40s 凝雪巨拳砸穿护核骨齿笼（10 帧打击停顿）、9.00s 紫核反扑轰碎半身（8 帧打击停顿）：动作按 actionSec 瞬定，镜头按均值滤波平滑放缓；
-// - 11.90–12.30s 暴雪骤停真空定格：正面斜侧近中景从 [822, -584, 104] 凝视残破南瓜头 [835, -568, 104]；
-// - 14.40–17.40s 尾声：保形样条（smoothRigSpline）由全景巍峨白雪山缓缓推进至山巅 ANCHORS.buriedSummit 半埋裂纹南瓜头。
-import type { Cam, SplineKey } from '@engine/core/机位.ts';
-import { smoothRigSpline } from '@engine/core/机位.ts';
-import { lerp, smoothstep } from '@engine/core/数学.ts';
+// 第四幕（4-永冬封山，全局 48.955 – 65.400s，段内 0.000 – 16.445s）：
+// 100% 纯正「少量关键帧 Live2D 燃剪 + 9f A/B 碎切 + 真空死寂定格 + WinterElegy 三段二值反相冲击帧 + 晴日雪山尾声」！
+// - 0.000–2.595s（Bar 4）：零距反噬同框神图（18 条紫红巨触手+紫核星爆震碎泰坦右臂，零黑裂纹零血条！）+ 末尾 9f A/B 碎切；
+// - 2.595–5.190s（Bar 5）：独臂泰坦残立白毛风 + 3.890s 零帧 1.35× 突进裂纹南瓜特写硬切；
+// - 5.190–7.790s（Bar 6）：5f 径向白闪 → 燃尽拥抱神图（独臂死抱暴走紫核，极寒霜晶蔓延血肉）；
+// - 7.790–9.735s（Bar 7前3拍）：1f 冰青闪 → 永冬天穹合围广角（极广角鱼眼加速汇聚）；
+// - 9.735–10.385s（Bar 7第4拍，精确 0.65s 真空定格！）：音频抽真空 -30dB + 万千雪粒完全凝滞，焦橙裂纹南瓜独眼回光特写；
+// - 10.385–13.295s（Bar 8终结小节）：WinterElegy 三段二值反相冲击帧(+1→-1→+1)+RGB撕裂 → 两波万丈雪山活埋神图（11.78s 5f 白闪切换）；
+// - 13.295–16.445s（低音骤断·尾声）：晴空清雾宁静三峰雪山 + 山巅半埋歪斜裂纹南瓜头，柔推淡黑收尾！
+import type { Cam } from '@engine/core/机位.ts';
+import { clamp01 } from '@engine/core/数学.ts';
 import { defineTerrainView } from '@engine/voxel/地形视图.ts';
-import { hitStop, shakeCam, shakePresets, type HitStop, type Impact } from '@库/特效/震屏.ts';
 import { ANCHORS } from '../../场景/雪原血肉坐标.ts';
 import { snowFleshTerrainView } from '../../场景/雪原血肉视图.ts';
+import { bv4ABStutter, steadyPosterCam } from '../../画面/手书节奏.ts';
 import seg from './段.ts';
 
-/** 第四幕打击停顿表：6.40s 凝雪巨拳砸穿护核骨齿笼（10 帧）+ 9.00s 紫核反扑轰碎半身（8 帧） */
-export const ACT4_STOPS: readonly HitStop[] = [
-  { sec: 6.4, holdSec: 10 / 60 },
-  { sec: 9.0, holdSec: 8 / 60 },
-];
+export const A4 = {
+  p4aEnd: 2.595, // 51.550s -> 4B 独臂残立
+  p4bMid: 3.89, // 52.845s -> 4B-2 零帧 1.35× 突进裂纹南瓜特写
+  p4bEnd: 5.19, // 54.145s -> 4C 燃尽拥抱紫核
+  p4cEnd: 7.79, // 56.745s -> 4D 永冬天穹合围
+  vacuumStart: 9.735, // 58.690s -> 4E 0.65s 真空暴雪骤停定格
+  finalBar: 10.385, // 59.340s -> 4F1 三段二值冲击帧 + 第一波封山雪浪
+  burial2: 11.78, // 60.735s -> 4F2 5f白闪 + 第二波峰顶雪山合拢
+  outro: 13.295, // 62.250s -> 4G 晴日清雾宁静雪山孤南瓜尾声
+  end: 16.445, // 65.400s -> 全片结束
+} as const;
 
-/** 故事秒 → 动作秒（停顿内角色动作瞬定，停顿后精准接续） */
-export const act4ActionTime = (sec: number): number => hitStop(sec, ACT4_STOPS);
+export type Act4PanelId =
+  | 'p4aCounterClash'
+  | 'p4bBrokenWide'
+  | 'p4bBrokenClose'
+  | 'p4cEmbrace'
+  | 'p4dSkyConverge'
+  | 'p4eVacuumFreeze'
+  | 'p4fBurialWave1'
+  | 'p4fBurialWave2'
+  | 'p4gSunnyOutro';
 
-/** 故事秒 → 镜头缓走秒（照古城重做 12-05 定法：停顿窗前后 0.1s 均值滤波，镜头放慢不停死） */
-export const act4CamTime = (sec: number): number => {
-  const half = 6;
-  const span = 0.1;
-  let acc = 0;
-  for (let i = -half; i <= half; i++) acc += hitStop(sec + (span * i) / half, ACT4_STOPS);
-  return acc / (2 * half + 1);
+export const act4VisualAt = (sec: number): {
+  panel: Act4PanelId;
+  radialBlur: number;
+  stutterZoom: number;
+  stutterTilt: number;
+} => {
+  // 2.295–2.595s：4A 紫核反噬 ↔ 4B 独臂残立 9f A/B 碎切撞击！
+  const st1 = bv4ABStutter(sec, A4.p4aEnd);
+  if (st1.active) {
+    return {
+      panel: st1.useNext ? 'p4bBrokenWide' : 'p4aCounterClash',
+      radialBlur: st1.radialBlur,
+      stutterZoom: st1.zoomMul,
+      stutterTilt: st1.tiltDeg,
+    };
+  }
+
+  let panel: Act4PanelId = 'p4gSunnyOutro';
+  if (sec < A4.p4aEnd) panel = 'p4aCounterClash';
+  else if (sec < A4.p4bMid) panel = 'p4bBrokenWide';
+  else if (sec < A4.p4bEnd) panel = 'p4bBrokenClose';
+  else if (sec < A4.p4cEnd) panel = 'p4cEmbrace';
+  else if (sec < A4.vacuumStart) panel = 'p4dSkyConverge';
+  else if (sec < A4.finalBar) panel = 'p4eVacuumFreeze';
+  else if (sec < A4.burial2) panel = 'p4fBurialWave1';
+  else if (sec < A4.outro) panel = 'p4fBurialWave2';
+
+  return { panel, radialBlur: 0, stutterZoom: 1, stutterTilt: 0 };
 };
-
-/** 第四幕震屏冲击表：11.9–12.3s 真空定格与 14.4–17.4s 雪山尾声保持零抖动 */
-export const ACT4_IMPACTS: readonly Impact[] = [
-  { sec: 1.4, strength: 0.011, durationSec: 0.32, freq: 20, dir: [-0.4, 0.3, 0.85] },
-  { sec: 4.45, ...shakePresets.heavy, dir: [-0.95, 0, 0.15] },
-  { sec: 6.4, strength: 0.046, durationSec: 0.72, freq: 18, dir: [0.9, 0.15, -0.3] },
-  { sec: 9.0, strength: 0.052, durationSec: 0.86, freq: 16, dir: [-0.92, -0.18, 0.25] },
-  { sec: 12.32, strength: 0.058, durationSec: 1.02, freq: 14, dir: [0, 0, -1] },
-];
 
 const SUMMIT_X = ANCHORS.buriedSummit[0];
 const SUMMIT_Y = ANCHORS.buriedSummit[1];
-const SUMMIT_LOOK_Z = ANCHORS.buriedSummit[2] + 3.1;
+const SUMMIT_Z = ANCHORS.buriedSummit[2] + 3.0;
 
-// 尾声（14.4–17.4s）保形平滑推进样条：全景巍峨洁白雪山 → 留出宏阔山体轮廓 → 轻柔收束于山巅半埋裂纹南瓜头
-const EPILOGUE_SPLINE: readonly SplineKey[] = [
-  [14.4, { pos: [736, -624, 108], tgt: [858, -568, 118], lens: 18, roll: 0 }],
-  [15.85, { pos: [792, -606, 134], tgt: [862, -567, 138.0], lens: 22, roll: 0 }],
-  [17.4, { pos: [835, -586, 145.6], tgt: [SUMMIT_X, SUMMIT_Y, SUMMIT_LOOK_Z], lens: 29, roll: 0 }],
-];
+const camForPanel = (panel: Act4PanelId, sec: number, extraZoom: number, extraRoll: number): Cam => {
+  switch (panel) {
+    case 'p4aCounterClash':
+      // 4A：零距紫核反噬同框神图（18条巨触须+紫核星爆震碎泰坦右臂，零黑裂纹零血条！）
+      return steadyPosterCam(
+        sec,
+        { pos: [792, -616, 94], tgt: [834, -570, 94], lens: 19.2, roll: 0 },
+        { start: 0, end: A4.p4aEnd, pushZoom: 0.12, entryZoomOut: 0.36, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
 
-/** 第四幕基础机位（漫画分镜硬切留白：跳过施法前摇、击退翻滚与攀爬过渡，每切一镜直给最高张力结果画面！） */
-export const act4BaseCamAt = (sec: number): Cam => {
-  const ct = act4CamTime(sec);
+    case 'p4bBrokenWide':
+      // 4B-1：独臂战损纯白泰坦残立白毛风凝望血肉巨山
+      return steadyPosterCam(
+        sec,
+        { pos: [778, -608, 78], tgt: [824, -571, 86], lens: 19.6, roll: 0 },
+        { start: A4.p4aEnd, end: A4.p4bMid, pushZoom: 0.12, entryZoomOut: 0.24, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
 
-  if (sec < 1.4) {
-    // 画格 4A（0.0–1.4s）：硬切山腹巨口喷吐暗绿强酸胃液洪流席卷雪坡！
-    const u = smoothstep(0, 1.4, ct);
-    return {
-      pos: [lerp(786, 794, u), lerp(-608, -604, u), lerp(90, 96, u)],
-      tgt: [834, -569, lerp(96, 92, u)],
-      lens: lerp(19.5, 20.5, u),
-      roll: -1.4,
-    };
+    case 'p4bBrokenClose':
+      // 4B-2（3.890s 零帧 1.35× 突进硬切！）：裂纹南瓜头独眼怒燃近景特写
+      return steadyPosterCam(
+        sec,
+        { pos: [814, -592, 86], tgt: [805, -574, 83], lens: 27.5, roll: 0 },
+        { start: A4.p4bMid, end: A4.p4bEnd, pushZoom: 0.14, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
+
+    case 'p4cEmbrace':
+      // 4C（5f 径向白闪切入）：残存左臂死死怀抱山腹暴走紫核，极寒冰霜逆向封冻！
+      return steadyPosterCam(
+        sec,
+        { pos: [804, -606, 98], tgt: [838, -568, 99], lens: 21.8, roll: 0 },
+        { start: A4.p4bEnd, end: A4.p4cEnd, pushZoom: 0.12, entryZoomOut: 0.28, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
+
+    case 'p4dSkyConverge': {
+      // 4D：永冬天穹合围广角（极广角压迫，末段鱼眼吸聚汇聚向紫核）
+      const u = clamp01((sec - A4.p4cEnd) / (A4.vacuumStart - A4.p4cEnd));
+      return steadyPosterCam(
+        sec,
+        { pos: [754, -622, 92], tgt: [848, -568, 108], lens: 17.5 + u * 2.5, roll: 0 },
+        { start: A4.p4cEnd, end: A4.vacuumStart, pushZoom: 0.1, entryZoomOut: 0.22, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
+    }
+
+    case 'p4eVacuumFreeze':
+      // 4E（0.65s 真空死寂定格！）：完全静止特写裂纹焦橙南瓜头，冰蓝独眼最后回光！
+      return {
+        pos: [822.4, -584.2, 104.0],
+        tgt: [835, -568, 104.0],
+        lens: 21.2,
+        roll: 0,
+      };
+
+    case 'p4fBurialWave1':
+      // 4F-1（三段二值反相冲击帧后）：万丈雪崩巨浪吞没血肉巨山山腰！
+      return steadyPosterCam(
+        sec,
+        { pos: [752, -618, 96], tgt: [852, -568, 108], lens: 18.2, roll: 0 },
+        { start: A4.finalBar, end: A4.burial2, pushZoom: 0.12, entryZoomOut: 0.34, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
+
+    case 'p4fBurialWave2':
+      // 4F-2（5f 白闪切入）：皑皑厚雪峰顶合拢彻底封死整座血肉三峰！
+      return steadyPosterCam(
+        sec,
+        { pos: [744, -622, 108], tgt: [856, -568, 118], lens: 18.8, roll: 0 },
+        { start: A4.burial2, end: A4.outro, pushZoom: 0.12, entryZoomOut: 0.24, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
+
+    case 'p4gSunnyOutro':
+      // 4G（62.25–65.40s 低音骤断·尾声）：晴空清雾宁静雪山，由巍峨三峰全景柔推向山巅孤零裂纹南瓜头
+      return steadyPosterCam(
+        sec,
+        { pos: [766, -616, 120], tgt: [SUMMIT_X, SUMMIT_Y, SUMMIT_Z - 4], lens: 20.5, roll: 0 },
+        { start: A4.outro, end: A4.end, driftPos: [44, 18, 18], pushZoom: 0.26, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+      );
   }
-
-  if (sec < 4.4) {
-    // 画格 4B（1.4–4.4s）：漫画硬切留白！跳过施法前摇，82 格 WinterElegy 体素雪龙卷已拔地吞山、将酸液实时冻成冰晶！
-    const u = smoothstep(1.4, 4.4, ct);
-    return {
-      pos: [lerp(760, 788, u), lerp(-638, -626, u), lerp(102, 114, u)],
-      tgt: [lerp(824, 834, u), -570, lerp(88, 96, u)],
-      lens: lerp(18.5, 19.5, u),
-      roll: Math.sin(u * Math.PI) * 1.6,
-    };
-  }
-
-  if (sec < 6.4) {
-    // 画格 4C（4.4–6.4s）：漫画硬切！吞星紫光等离子吐息轰出，雪傀儡泰坦已高举冰棘凝雪巨拳强顶紫光！
-    const u = smoothstep(4.4, 6.4, ct);
-    return {
-      pos: [lerp(792, 808, u), lerp(-614, -608, u), lerp(82, 92, u)],
-      tgt: [lerp(824, 834, u), -570, lerp(84, 94, u)],
-      lens: lerp(19.5, 18.8, u),
-      roll: -2.4,
-    };
-  }
-
-  if (sec < 8.6) {
-    // 画格 4D（6.4–8.6s）：漫画硬切结果！凝雪巨拳已深深砸穿护核骨齿笼，12 道 360° 霜脊冰刃拔地钉岳！
-    const u = smoothstep(6.4, 8.6, ct);
-    return {
-      pos: [lerp(804, 792, u), lerp(-612, -622, u), lerp(96, 102, u)],
-      tgt: [838, -568, 96],
-      lens: lerp(21, 18.5, u),
-      roll: lerp(2.2, 0.4, u),
-    };
-  }
-
-  if (sec < 9.0) {
-    // 画格 4E-1（8.6–9.0s）：硬切紧逼暴露的深紫本源核——160 条再生恶脉疯狂倒灌狂暴闪耀！
-    const u = smoothstep(8.6, 9.0, ct);
-    return {
-      pos: [lerp(818, 814, u), lerp(-592, -590, u), lerp(100, 102, u)],
-      tgt: [842, -568, 102],
-      lens: lerp(25, 28, u),
-      roll: 1.5,
-    };
-  }
-
-  if (sec < 10.8) {
-    // 画格 4E-2（9.0–10.8s）：漫画硬切悲壮逆转结果！18 条紫红巨触手撕裂苍穹，泰坦右臂与半肩已当场崩碎！
-    const u = smoothstep(9.0, 10.8, ct);
-    return {
-      pos: [lerp(792, 800, u), lerp(-618, -610, u), lerp(92, 97, u)],
-      tgt: [832, -571, lerp(90, 94, u)],
-      lens: lerp(19.5, 20.5, u),
-      roll: lerp(-3.0, -1.2, u),
-    };
-  }
-
-  if (sec < 11.9) {
-    // 画格 4F-1（10.8–11.9s）：漫画硬切留白！跳过缓慢攀爬，残躯泰坦已用仅存左臂死死抱住山腹暴走紫核！
-    const u = smoothstep(10.8, 11.9, ct);
-    return {
-      pos: [lerp(802, 808, u), lerp(-606, -600, u), lerp(96, 100, u)],
-      tgt: [838, -568, 98],
-      lens: lerp(21.5, 23, u),
-      roll: 0.8,
-    };
-  }
-
-  if (sec < 12.3) {
-    // 画格 4F-2（11.9–12.3s）：0.4 秒暴雪骤停真空定格——正面斜侧特写焦橙裂纹南瓜头，冰蓝独眼回光返照！
-    const u = smoothstep(11.9, 12.3, sec);
-    return {
-      pos: [lerp(823.0, 821.0, u), lerp(-585.0, -583.0, u), lerp(103.8, 104.2, u)],
-      tgt: [835, -568, 104],
-      lens: lerp(19.5, 22.5, u),
-      roll: 0,
-    };
-  }
-
-  if (sec < 14.4) {
-    // 画格 4G-1/2（12.3–14.4s）：3 帧黑白 RGB 冲击帧后大远景震撼见证 4 波厚雪活埋三峰血肉巨山！
-    const u = smoothstep(12.3, 14.4, sec);
-    return {
-      pos: [lerp(752, 744, u), lerp(-614, -620, u), lerp(88, 108, u)],
-      tgt: [854, -568, lerp(104, 115, u)],
-      lens: lerp(18.5, 19, u),
-      roll: 0,
-    };
-  }
-
-  // 画格 4G-3（14.4–17.4s）：晴空雪山长眠尾声——由宏伟洁白雪山全景轻柔推至山巅半埋裂纹南瓜头
-  return smoothRigSpline(EPILOGUE_SPLINE, sec, { startMode: 'moving', endMode: 'stop', tangentMode: 'monotone' });
 };
 
-/** 第四幕最终机位（叠入震屏偏移，画面与地形加载计划共用） */
-export const act4CamAt = (sec: number): Cam => shakeCam(act4BaseCamAt(sec), sec, ACT4_IMPACTS);
+export const act4CamAt = (sec: number): Cam => {
+  const v = act4VisualAt(sec);
+  return camForPanel(v.panel, sec, v.stutterZoom, v.stutterTilt);
+};
 
 export default defineTerrainView({
   width: seg.width,

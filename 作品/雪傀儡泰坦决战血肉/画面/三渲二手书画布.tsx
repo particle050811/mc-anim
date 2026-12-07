@@ -41,12 +41,24 @@ export type ToonPostConfig = {
   frostVignette?: number;
   /** 黑白剪影冲击帧强度（0=正常，1=极致黑白反差 + RGB 色差撕裂） */
   impactFrame?: number;
+  /** WinterElegy 0 灰度三段二值极性反相冲击帧（0=关闭，+1=白空黑体正相，-1=黑空白体反相） */
+  impactPolarity?: 0 | 1 | -1;
+  /** 水平甩镜动态模糊强度（0~1，用于 BV1TkhX6VEvz 切景甩镜） */
+  whipBlur?: number;
+  /** 径向缩放动态模糊强度（0~1，用于 BV1gjaU6qELg A/B 碎切撞击与砸镜） */
+  radialBlur?: number;
+  /** 桶形鱼眼畸变强度（0~1，用于 bv2 泰坦亮相吸镜与 WinterElegy 极广角压迫） */
+  fisheye?: number;
+  /** 全局去饱和黑白滤镜（0=全彩，1=纯黑白高反差） */
+  desaturate?: number;
   /** 全局色调微调（如暗红恐怖、极寒蔚蓝） */
   colorGrade?: [number, number, number];
   /** 整体曝光倍率 */
   exposure?: number;
-  /** 闪白/闪暗叠层（+1 纯白，-1 纯黑） */
+  /** 闪白/闪暗叠层（+1 叠 uFlashColor 且位于暗角层之下保留柔边，-1 纯黑真空） */
   flash?: number;
+  /** 正向闪光颜色（默认 #ffffff，支持 #e00000 血红警告闪、#d8fbff 冰青爆发闪） */
+  flashColor?: string;
 };
 
 const postVertexShader = /* glsl */ `
@@ -78,9 +90,15 @@ uniform float uBloomIntensity;
 uniform float uVignette;
 uniform float uFrostVignette;
 uniform float uImpactFrame;
+uniform float uImpactPolarity;
+uniform float uWhipBlur;
+uniform float uRadialBlur;
+uniform float uFisheye;
+uniform float uDesaturate;
 uniform vec3 uColorGrade;
 uniform float uExposure;
 uniform float uFlash;
+uniform vec3 uFlashColor;
 uniform float uSec;
 
 float linearDepth(vec2 uv) {
@@ -199,23 +217,68 @@ float computeOutline(vec2 uv, float centerDepth, float pixelScale) {
 
 void main() {
   float pixelScale = uResolution.y / 720.0;
-  float centerDepth = linearDepth(vUv);
+
+  // 鱼眼鼓包吸镜（bv2 泰坦亮相 / WinterElegy 极广角速度感）
+  vec2 uv = vUv;
+  if (uFisheye > 0.001) {
+    vec2 p = uv - 0.5;
+    float d2 = dot(p, p);
+    uv = clamp(0.5 + p * (1.0 + uFisheye * 1.45 * d2) / (1.0 + uFisheye * 0.36), 0.001, 0.999);
+  }
+
+  float centerDepth = linearDepth(uv);
 
   // 基础景深融合
-  vec3 col = sampleDof(vUv, centerDepth, pixelScale);
+  vec3 col = sampleDof(uv, centerDepth, pixelScale);
 
   // 叠加漫画粗黑外轮廓（先于泛光，让圣光能从黑线外缘柔和晕出）
-  float edge = computeOutline(vUv, centerDepth, pixelScale);
+  float edge = computeOutline(uv, centerDepth, pixelScale);
   col = mix(col, uOutlineColor, edge * 0.92);
 
   // 叠加戏剧单色泛光
-  col += sampleBloom(vUv, pixelScale);
+  col += sampleBloom(uv, pixelScale);
+
+  // 水平甩镜动态模糊（BV1TkhX6VEvz 换景前 4–5 帧高速横甩）
+  if (uWhipBlur > 0.005) {
+    vec3 acc = col;
+    float span = uWhipBlur * 0.068;
+    for (int i = 1; i <= 4; i++) {
+      float t = float(i) * 0.25 * span;
+      acc += texture2D(tColor, clamp(uv + vec2(t, 0.0), 0.001, 0.999)).rgb;
+      acc += texture2D(tColor, clamp(uv - vec2(t, 0.0), 0.001, 0.999)).rgb;
+    }
+    col = mix(col, acc / 9.0, clamp(uWhipBlur * 1.15, 0.0, 1.0));
+  }
+
+  // 径向缩放模糊（BV1gjaU6qELg A/B 碎切爆冲与 bv2 砸镜）
+  if (uRadialBlur > 0.005) {
+    vec3 acc = col;
+    vec2 dir = (uv - 0.5) * uRadialBlur * 0.11;
+    for (int i = 1; i <= 6; i++) {
+      float k = float(i) / 6.0;
+      acc += texture2D(tColor, clamp(uv - dir * k, 0.001, 0.999)).rgb;
+    }
+    col = mix(col, acc / 7.0, clamp(uRadialBlur * 1.1, 0.0, 1.0));
+  }
 
   // 色调微调与轻微胶片对比曲线
   col *= uColorGrade * uExposure;
   col = col / (col + vec3(0.85)) * 1.65;
 
-  // 四周电影暗角
+  // 可选黑白高反差（bv2 弱小绝境期用，切满彩时直接 0 帧归零）
+  if (uDesaturate > 0.001) {
+    float g = dot(col, vec3(0.299, 0.587, 0.114));
+    g = smoothstep(0.06, 0.92, g);
+    col = mix(col, vec3(g), clamp(uDesaturate, 0.0, 1.0));
+  }
+
+  // 正向闪光（白闪 / 血红警告闪 / 冰青爆发闪）压在永久暗角层「之下」：
+  // 精准还原 BV1TkhX6VEvz 白闪四角带浅灰柔边、绝不死白刺眼的电影质感！
+  if (uFlash > 0.001) {
+    col = mix(col, uFlashColor, clamp(uFlash, 0.0, 1.0));
+  }
+
+  // 四周永久电影暗角（位于白闪层之上！）
   vec2 centered = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
   float r2 = dot(centered, centered);
   if (uVignette > 0.001) {
@@ -234,25 +297,40 @@ void main() {
     col = mix(col, frostCol, crystal * uFrostVignette * 0.34);
   }
 
-  // 极高对比黑白剪影 + RGB 蓝红撕裂 Impact Frame（终战核爆 3 帧！）
-  if (uImpactFrame > 0.01) {
+  // WinterElegy 教科书级 0 灰度二值极性反相冲击帧（+1 白空黑体正相 / -1 黑空白体反相！）
+  if (abs(uImpactPolarity) > 0.1) {
+    float isSky = step(uFar * 0.82, centerDepth);
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    float bin = max(isSky, step(0.76, lum));
+    bin = clamp(bin - edge * 0.95, 0.0, 1.0);
+    if (uImpactPolarity < 0.0) {
+      bin = 1.0 - bin;
+    }
+    vec2 split = vec2(0.010, 0.002);
+    float lumR = dot(texture2D(tColor, clamp(uv + split, 0.001, 0.999)).rgb, vec3(0.333));
+    float lumB = dot(texture2D(tColor, clamp(uv - split, 0.001, 0.999)).rgb, vec3(0.333));
+    vec3 binCol = vec3(bin);
+    if (uImpactFrame > 0.05) {
+      float rRim = max(0.0, step(0.70, lumR) - step(0.70, lum));
+      float bRim = max(0.0, step(0.70, lumB) - step(0.70, lum));
+      binCol = clamp(binCol + vec3(rRim * 0.9, bRim * 0.45, bRim * 1.0), 0.0, 1.0);
+    }
+    col = binCol;
+  } else if (uImpactFrame > 0.01) {
     vec2 split = vec2(0.012, 0.003) * uImpactFrame;
     float lumC = dot(col, vec3(0.299, 0.587, 0.114));
-    float lumR = dot(texture2D(tColor, clamp(vUv + split, 0.001, 0.999)).rgb, vec3(0.333));
-    float lumB = dot(texture2D(tColor, clamp(vUv - split, 0.001, 0.999)).rgb, vec3(0.333));
+    float lumR = dot(texture2D(tColor, clamp(uv + split, 0.001, 0.999)).rgb, vec3(0.333));
+    float lumB = dot(texture2D(tColor, clamp(uv - split, 0.001, 0.999)).rgb, vec3(0.333));
     float bw = smoothstep(0.28, 0.34, lumC);
     vec3 bwCol = vec3(bw);
-    // 边缘极细微冰蓝/猩红撕裂高光
     float rimR = smoothstep(0.26, 0.33, lumR) - bw;
     float rimB = smoothstep(0.26, 0.33, lumB) - bw;
     bwCol += vec3(max(0.0, rimR) * 0.95, max(0.0, rimB) * 0.55, max(0.0, rimB) * 1.1);
     col = mix(col, clamp(bwCol, 0.0, 1.0), uImpactFrame);
   }
 
-  // 闪白或黑屏骤停转场
-  if (uFlash > 0.001) {
-    col = mix(col, vec3(1.0), clamp(uFlash, 0.0, 1.0));
-  } else if (uFlash < -0.001) {
+  // 黑屏真空骤停（位于最顶层确保纯黑 luma=0）
+  if (uFlash < -0.001) {
     col = mix(col, vec3(0.0), clamp(-uFlash, 0.0, 1.0));
   }
 
@@ -311,9 +389,15 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
         uVignette: { value: post.vignette },
         uFrostVignette: { value: post.frostVignette ?? 0 },
         uImpactFrame: { value: post.impactFrame ?? 0 },
+        uImpactPolarity: { value: post.impactPolarity ?? 0 },
+        uWhipBlur: { value: post.whipBlur ?? 0 },
+        uRadialBlur: { value: post.radialBlur ?? 0 },
+        uFisheye: { value: post.fisheye ?? 0 },
+        uDesaturate: { value: post.desaturate ?? 0 },
         uColorGrade: { value: new THREE.Vector3(...(post.colorGrade ?? [1, 1, 1])) },
         uExposure: { value: post.exposure ?? 1.0 },
         uFlash: { value: post.flash ?? 0 },
+        uFlashColor: { value: new THREE.Color(post.flashColor ?? '#ffffff') },
         uSec: { value: sec },
       },
       depthTest: false,
@@ -366,9 +450,15 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
     u.uVignette.value = post.vignette;
     u.uFrostVignette.value = post.frostVignette ?? 0;
     u.uImpactFrame.value = post.impactFrame ?? 0;
+    u.uImpactPolarity.value = post.impactPolarity ?? 0;
+    u.uWhipBlur.value = post.whipBlur ?? 0;
+    u.uRadialBlur.value = post.radialBlur ?? 0;
+    u.uFisheye.value = post.fisheye ?? 0;
+    u.uDesaturate.value = post.desaturate ?? 0;
     (u.uColorGrade.value as THREE.Vector3).set(...(post.colorGrade ?? [1, 1, 1]));
     u.uExposure.value = post.exposure ?? 1.0;
     u.uFlash.value = post.flash ?? 0;
+    (u.uFlashColor.value as THREE.Color).set(post.flashColor ?? '#ffffff');
     u.uSec.value = sec;
 
     gl.setRenderTarget(null);

@@ -22,6 +22,12 @@ const soundTable: SoundTable = {
       "loudness": -23.5,
       "sha": "e4c92e592f35"
     },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.1": {
+      "duration": 0.346145,
+      "peakDb": -7.1,
+      "loudness": -70,
+      "sha": "46a8ca9fb1d7"
+    },
     "音效/雪傀儡泰坦/biomancy.flesh_block.step.1": {
       "duration": 0.230771,
       "peakDb": -9.6,
@@ -63,6 +69,12 @@ const soundTable: SoundTable = {
       "peakDb": -14.4,
       "loudness": -36.6,
       "sha": "c7918a0b58c4"
+    },
+    "音效/雪傀儡泰坦/entity.wither.spawn": {
+      "duration": 12,
+      "peakDb": 0.3,
+      "loudness": -10.4,
+      "sha": "c18e5e35b6c6"
     }
   },
   "lines": {}

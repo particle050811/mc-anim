@@ -52,12 +52,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "10443fe5e2bb"
     },
-    "音效/雪傀儡泰坦/biomancy.flesh_door.open.1": {
-      "duration": 0.346145,
-      "peakDb": -4.9,
-      "loudness": -70,
-      "sha": "39eef0ef2501"
-    },
     "音效/雪傀儡泰坦/block.glass.break.1": {
       "duration": 0.691497,
       "peakDb": 2.5,
@@ -70,11 +64,11 @@ const soundTable: SoundTable = {
       "loudness": -22.8,
       "sha": "7288bb874add"
     },
-    "音效/雪傀儡泰坦/block.snow.break.1": {
-      "duration": 0.437506,
-      "peakDb": -12.7,
-      "loudness": -33,
-      "sha": "f7e03bb5bcc4"
+    "音效/雪傀儡泰坦/block.glass.break.3": {
+      "duration": 0.691497,
+      "peakDb": -0.4,
+      "loudness": -19.5,
+      "sha": "062c3175b3ab"
     },
     "音效/雪傀儡泰坦/block.snow.step.1": {
       "duration": 0.437506,
@@ -106,12 +100,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "b2c679f3a7c1"
     },
-    "音效/雪傀儡泰坦/entity.generic.eat.2": {
-      "duration": 0.278027,
-      "peakDb": -10,
-      "loudness": -70,
-      "sha": "71a4b8035a72"
-    },
     "音效/雪傀儡泰坦/entity.generic.explode.1": {
       "duration": 2.5,
       "peakDb": -0.3,
@@ -124,11 +112,11 @@ const soundTable: SoundTable = {
       "loudness": -13.6,
       "sha": "c6438fb756b6"
     },
-    "音效/雪傀儡泰坦/entity.generic.explode.3": {
+    "音效/雪傀儡泰坦/entity.generic.explode.4": {
       "duration": 3.25,
-      "peakDb": 1.2,
-      "loudness": -14.7,
-      "sha": "6178b31e2001"
+      "peakDb": -0.1,
+      "loudness": -16.3,
+      "sha": "0524d95e0f8d"
     },
     "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1": {
       "duration": 7,
@@ -159,6 +147,18 @@ const soundTable: SoundTable = {
       "peakDb": -1,
       "loudness": -15.3,
       "sha": "4bba573e07f6"
+    },
+    "音效/雪傀儡泰坦/entity.warden.sonic_boom.2": {
+      "duration": 4,
+      "peakDb": -0.9,
+      "loudness": -15,
+      "sha": "4c0b7cdee5cf"
+    },
+    "音效/雪傀儡泰坦/entity.wither.shoot": {
+      "duration": 1,
+      "peakDb": 1.9,
+      "loudness": -10.7,
+      "sha": "a29d10700537"
     },
     "音效/雪傀儡泰坦/entity.wither.spawn": {
       "duration": 12,

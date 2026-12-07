@@ -1,116 +1,68 @@
-// 第四幕：永冬封山（全局 48.00 – 65.40s，段内 0.00 – 17.40s，原生 60fps 古城重做级终战收官！）
-// - 0.0–4.4s：暗绿强酸胃液洪流 vs WinterElegy 级百格体素雪龙卷，实时冻碎酸柱卷飞；
-// - 4.4–8.6s：吞星紫光射线 vs 雪傀儡泰坦开启 WindConeFx 破风锥硬冲，6.4s 凝雪巨拳砸穿护核骨齿笼（10 帧打击停顿 + 终结 HitBursts + ScreenCracks 放射裂屏 + ShockDistortion + 12 道 360° 霜脊钉岳！）；
-// - 8.6–11.9s（悲壮逆转）：紫核无限再生反扑，9.0s 18 条巨触手 + 紫核星爆轰碎泰坦半身（8 帧打击停顿 + ScreenCracks + 红黄心碎裂跌回残血半颗心），10.5s 拖残躯硬冲死死抱核；
-// - 11.9–12.3s：0.4 秒暴雪骤停真空定格，正面斜侧近中景凝视半碎南瓜头冰蓝眼焰回光返照 + 头顶半颗红心剧烈颤抖；
-// - 12.3–14.4s：3 帧黑白剪影 RGB 撕裂 Impact Frame + 整片暴雪云穹坍塌 + 4 波 1×1×1 厚雪山壳活埋血肉巨山；
-// - 14.4–17.4s（尾声）：晴空雪山长眠，零字幕纯画面推进至山巅半埋裂纹南瓜头，最后一缕冰蓝余光轻闪熄灭，静默淡黑收尾。
+// 第四幕：永冬封山（全局 48.955 – 65.400s，段内 0.000 – 16.445s）
+// 100% 纯正「少量关键帧 Live2D 燃剪 + 9f A/B 碎切 + 真空死寂定格 + WinterElegy 三段二值反相冲击帧 + 晴日雪山孤南瓜尾声」：
+// - 全程零字幕、零泰坦/Boss 血条、零 2D 画面中心黑裂纹（ScreenCracks 已彻底移除）！
+// - 4A 零距紫核反噬同框神图（18 条巨触须绞缠+紫核星爆震碎泰坦右臂）→ 9f A/B 碎切
+// - 4B 独臂泰坦残立白毛风 + 零帧 1.35× 突进裂纹南瓜特写
+// - 4C 5f 径向白闪 → 残存左臂死抱暴走紫核、寒霜蔓延
+// - 4D 永冬天穹合围鱼眼蓄力 → 4E 精确 1 拍 0.65s 真空死寂（8000 雪粒完全静止！）
+// - 4F 三段二值反相冲击帧 (+1→-1→+1) + RGB 撕裂 → 两波万丈雪山活埋血肉巨山
+// - 4G 低音骤断·晴空清雾三峰雪山（fogFar=340）+ 山顶半埋歪斜裂纹南瓜头静默淡黑收尾！
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
-import * as THREE from 'three';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp, clamp01, easeInOutQuad, lerp, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
-import type { Shock, ShockTube } from '@库/特效/冲击扭曲状态.ts';
 import { HitBursts } from '@库/特效/打中.tsx';
 import { hitBurstLights, hitBurstShocks, planHitBurst, type HitBurstPlan } from '@库/特效/打中计划.ts';
-import { BoostShockRingFx, WindConeFx, boostRingLights, boostRingShocks, type BoostShockRingSpec, type SpeedDashSpec } from '@库/特效/高速观感.tsx';
 import { ToonHandDrawnCanvas, type ToonPostConfig } from '../../画面/三渲二手书画布.tsx';
 import { SnowGolem } from '../../实体/雪傀儡.tsx';
 import { LivingFleshMountainBoss } from '../../实体/原始血肉泰坦.tsx';
-import { ANCHORS, groundSceneZ, onGround } from '../../场景/雪原血肉坐标.ts';
+import { ANCHORS, groundSceneZ } from '../../场景/雪原血肉坐标.ts';
 import { RealSnowFleshWorld } from '../../场景/真实雪原血肉世界.tsx';
+import { AvalancheTide, BlizzardDomain, PermafrostSlamSpikes } from '../../特效/永冬暴风雪与雪魔法.tsx';
+import { MalignantCounterExplosion } from '../../特效/血肉技能特效.tsx';
 import {
-  BlizzardDomain,
-  BlizzardVortex,
-  PermafrostSlamSpikes,
-  snowFxLights,
-  snowFxShocks,
-} from '../../特效/永冬暴风雪与雪魔法.tsx';
-import {
-  GastricAcidDeluge,
-  MalignantCounterExplosion,
-  NetherStarBeam,
-  fleshFxLights,
-  fleshFxShocks,
-} from '../../特效/血肉技能特效.tsx';
-import { act4ActionTime, act4CamAt } from './地形视图.ts';
+  accentFlash,
+  bv1RadialWhiteFlash,
+  live2dFreezeSec,
+  winterImpactPolarity,
+} from '../../画面/手书节奏.ts';
+import { A4, act4CamAt, act4VisualAt } from './地形视图.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 
 const FLESH_CORE: V3 = [...ANCHORS.fleshCore];
-const ACID_FROM: V3 = [840, -568, 105];
-const ACID_TO: V3 = [802, -574, 58];
-const ACID_FREEZE_AT: V3 = [822, -571, 82];
-const BEAM_FROM: V3 = [841, -568, 102];
-const VORTEX_CENTER: V3 = [838, -568, groundSceneZ(838, -568)];
-const FIST_SLAM_AT: V3 = [838, -568, 98];
 const COUNTER_HIT_AT: V3 = [826, -572, 88];
 const BURIED_HEAD_LOC: V3 = [ANCHORS.buriedSummit[0], ANCHORS.buriedSummit[1], ANCHORS.buriedSummit[2] + 1.4];
-const ACT4_LIGHTNING_TIMES: readonly number[] = [0.6, 2.8, 5.2, 6.42, 8.95, 12.32, 13.1];
 
-// 第四幕古城级 HitBurstPlan（纯 3D 爆闪、折射冲击波与碎屑，不用 2D 画面中心黑裂纹！）
-const ACT4_PRIMARY_BURSTS: readonly HitBurstPlan[] = [
-  // 1.40s 强酸柱撞入百格雪龙卷冻碎爆晶
-  planHitBurst({
-    kind: 'shield',
-    at: ACID_FREEZE_AT,
-    sec: 1.4,
-    strength: 1.65,
-    dir: [-0.8, 0.2, 0.55],
-    normal: [-0.7, 0.3, 0.65],
-    ground: groundSceneZ(822, -571),
-    seed: 401,
-    invert: false,
-    cracks: false,
-    flash: 4.5,
-    sparkScale: 1.0,
-    light: { scale: 5.0, distance: 68, decaySec: 0.2 },
-  }),
-  // 6.40s 凝雪巨拳凌空砸穿护核骨齿笼（终结档 3D 冲击波与爆闪，不加 2D 裂屏黑线）
-  planHitBurst({
-    kind: 'shield',
-    at: FIST_SLAM_AT,
-    sec: 6.4,
-    strength: 3.0,
-    dir: [1, 0, -0.15],
-    normal: [-1, 0, 0.25],
-    ground: groundSceneZ(838, -568),
-    seed: 410,
-    invert: false,
-    cracks: false,
-    flash: 7.5,
-    sparkScale: 1.5,
-    light: { scale: 10.0, distance: 120, decaySec: 0.32 },
-  }),
-  // 9.00s 紫核无限再生反扑轰碎泰坦半身（终结档 3D 冲击波与飞溅碎块，不加 2D 裂屏黑线）
+// 纯 3D 爆闪与空间折射（绝不加 2D 画面中心黑裂纹！）
+const ACT4_BURSTS: readonly HitBurstPlan[] = [
   planHitBurst({
     kind: 'strike',
     at: COUNTER_HIT_AT,
-    sec: 9.0,
+    sec: 0.02,
     strength: 3.0,
     dir: [-1, -0.15, 0.15],
     normal: [1, 0.1, 0.25],
     ground: groundSceneZ(826, -572),
-    seed: 420,
+    seed: 4401,
     invert: false,
     cracks: false,
     debris: true,
-    flash: 7.2,
+    flash: 7.0,
     sparkScale: 1.4,
-    light: { scale: 9.5, distance: 115, decaySec: 0.34 },
+    light: { scale: 9.5, distance: 115, decaySec: 0.32 },
   }),
-  // 12.30s 永冬云穹坍塌封山瞬间极寒核爆
   planHitBurst({
     kind: 'warden',
     at: FLESH_CORE,
-    sec: 12.3,
+    sec: A4.finalBar + 0.23,
     strength: 3.0,
     dir: [0, 0, -1],
     normal: [-0.4, 0, 0.9],
     ground: groundSceneZ(842, -568),
-    seed: 430,
+    seed: 4402,
     invert: false,
     cracks: false,
     flash: 8.5,
@@ -119,371 +71,171 @@ const ACT4_PRIMARY_BURSTS: readonly HitBurstPlan[] = [
   }),
 ];
 
-// 次级伴随碎屑/火花爆发（不额外占用 ShockDistortion 8 槽预算，确保所有主冲击环清晰折射）
-const ACT4_EXTRA_BURSTS: readonly HitBurstPlan[] = [
-  // 6.41s 骨齿与暗红肉屑从山腹巨腔喷溅而出
-  planHitBurst({
-    kind: 'strike',
-    at: [840, -568, 100],
-    sec: 6.41,
-    strength: 2.5,
-    dir: [-0.85, 0.1, 0.45],
-    normal: [-1, 0, 0.2],
-    ground: groundSceneZ(840, -568),
-    seed: 411,
-    invert: false,
-    cracks: false,
-    debris: true,
-    flash: 2.2,
-    sparkScale: 0.45,
-    light: { scale: 0, distance: 1, decaySec: 0.05 },
-  }),
-  // 9.01s 泰坦雪躯崩碎金白电弧火花
-  planHitBurst({
-    kind: 'clash',
-    at: [827, -572, 91],
-    sec: 9.01,
-    strength: 2.3,
-    dir: [-1, 0, 0.3],
-    normal: [-1, 0, 0.3],
-    ground: groundSceneZ(827, -572),
-    seed: 421,
-    invert: false,
-    cracks: false,
-    flash: 4.0,
-    sparkScale: 0.85,
-    light: { scale: 4.5, distance: 72, decaySec: 0.22 },
-  }),
-];
-
-const ACT4_HIT_BURSTS: readonly HitBurstPlan[] = [...ACT4_PRIMARY_BURSTS, ...ACT4_EXTRA_BURSTS];
-
-// 古城重做同款定向气爆推冲环：6.4s 砸穿巨腔 + 9.0s 紫核反扑 + 12.3s 暴雪天穹坍塌
-const ACT4_BOOST_RINGS: readonly BoostShockRingSpec[] = [
-  {
-    sec: 6.4,
-    at: FIST_SLAM_AT,
-    dir: [1, 0, 0.18],
-    radius: 26,
-    durationSec: 0.68,
-    rings: 4,
-    style: 'wind',
-    intensity: 1.25,
-    seed: 441,
-  },
-  {
-    sec: 9.0,
-    at: [834, -570, 95],
-    dir: [-1, -0.15, 0.12],
-    radius: 28,
-    durationSec: 0.72,
-    rings: 4,
-    style: 'knockback',
-    intensity: 1.25,
-    seed: 442,
-  },
-  {
-    sec: 12.3,
-    at: [842, -568, 118],
-    dir: [0, 0, -1],
-    radius: 42,
-    durationSec: 0.9,
-    rings: 4,
-    style: 'wind',
-    intensity: 1.3,
-    seed: 443,
-  },
-];
-
-// 4.4–6.4s 雪傀儡泰坦硬顶吞星紫光射线的高速破风锥轨（按 30 格泰坦体型定制半径与速度流线！）
-const titanChargeTorsoAt = (t: number): V3 => {
-  const u = easeInOutQuad(clamp01((t - 4.4) / 2.0));
-  const x = lerp(798, 828, u);
-  const y = lerp(-574, -568, u);
-  const jumpArc = Math.sin(clamp01((t - 4.9) / 1.8) * Math.PI) * 10;
-  return [x, y, groundSceneZ(x, y) + jumpArc + 16];
-};
-
-const ACT4_WIND_CONES: readonly SpeedDashSpec[] = [
-  {
-    t0: 4.45,
-    t1: 6.42,
-    posAt: titanChargeTorsoAt,
-    minSpeed: 10,
-    fullSpeed: 24,
-    style: 'wind',
-    cone: { radius: 13.5, length: 34, lead: 10, rings: 3, opacity: 1.05 },
-    streaks: { count: 48, radiusRange: [8, 22], length: 2.2, width: 0.16, alpha: 1.1 },
-    ribbon: { lengthSec: 0.22, width: 4.5, opacity: 0.9 },
-    intensity: 1.1,
-    seed: 450,
-  },
-];
-
-// 吞星射线空间扭曲管波 + 凝雪巨拳砸穿空气折射管波
-const ACT4_SHOCK_TUBES: readonly ShockTube[] = [
-  {
-    from: BEAM_FROM,
-    to: [796, -574, groundSceneZ(796, -574) + 18],
-    startSec: 4.42,
-    speed: 140,
-    halfWidth: 3.6,
-    strength: 1.15,
-    chroma: 0.16,
-    decaySec: 1.85,
-  },
-  {
-    from: [828, -568, 92],
-    to: [865, -567, 114],
-    startSec: 6.4,
-    speed: 110,
-    halfWidth: 5.0,
-    strength: 1.35,
-    chroma: 0.18,
-    decaySec: 0.45,
-  },
-];
-
-const ACT4_BASE_SHOCKS: readonly Shock[] = [
-  ...snowFxShocks({ slamSec: 6.4, slamAt: FIST_SLAM_AT, burialSec: 12.3, burialAt: FLESH_CORE }),
-  ...fleshFxShocks({ counterSec: 9.0, counterAt: COUNTER_HIT_AT }),
-  ...hitBurstShocks(ACT4_PRIMARY_BURSTS),
-  ...boostRingShocks(ACT4_BOOST_RINGS),
-];
-
-const blendHex = (a: string, b: string, t: number): string =>
-  `#${new THREE.Color(a).lerp(new THREE.Color(b), clamp01(t)).getHexString()}`;
+const ACT4_SHOCKS = hitBurstShocks(ACT4_BURSTS);
 
 export default definePicture(seg, soundUrl, () => {
   const { sec } = useSeg(seg);
-  const actionSec = act4ActionTime(sec);
+  const vis = act4VisualAt(sec);
+  const { panel } = vis;
   const cam = act4CamAt(sec);
 
-  // 剧情六阶段界定（按故事秒严格对齐时间线配乐与音效）
-  const isVortex = sec < 4.4;
-  const isFistSlam = sec >= 4.4 && sec < 8.6;
-  const isCounter = sec >= 8.6 && sec < 11.9;
-  const isFreeze = sec >= 11.9 && sec < 12.3;
-  const isBurial = sec >= 12.3 && sec < 14.4;
-  const isPeace = sec >= 14.4;
+  const isFreeze = panel === 'p4eVacuumFreeze';
+  const isBurial1 = panel === 'p4fBurialWave1';
+  const isBurial2 = panel === 'p4fBurialWave2';
+  const isBurial = isBurial1 || isBurial2;
+  const isOutro = panel === 'p4gSunnyOutro';
 
-  // 11.9–12.3s 暴雪骤停真空定格：锁死暴风雪模拟时钟为 11.9，万千雪粒悬停半空！
-  const blizzardSimSec = isFreeze ? 11.9 : sec >= 12.3 ? sec - 0.4 : sec;
-  const blizzardIntensity = isPeace
-    ? lerp(0.45, 0.12, smoothstep(14.4, 16.2, sec))
-    : isBurial
-      ? 1.25
-      : 1.12;
-  // 晴空尾声彻底清零天穹坍塌（防止竖直白光柱残留在晴空雪山画面上！）
-  const skyCollapse = isPeace ? 0 : smoothstep(12.3, 13.85, sec) * (1 - smoothstep(13.9, 14.38, sec));
+  // ====== WinterElegy 终结三段二值反相冲击帧（59.34s：+1 白空黑体 → -1 黑空白体 → +1 碎裂！） ======
+  const impactPolarity = winterImpactPolarity(sec, [A4.finalBar]);
 
-  // 12.35–14.7s 真实雪山 4 波厚雪壳活埋进度 + 全谷踏雪净土彻底复白
-  const burialProgress = smoothstep(12.35, 14.7, sec);
-  const snowPurifyRadius = lerp(64, 160, smoothstep(12.3, 14.4, sec));
+  // ====== 转场闪光与结尾柔和淡黑 ======
+  const radWhite = bv1RadialWhiteFlash(sec, [A4.p4bEnd, A4.burial2, A4.outro]); // 4C / 4F2 / 4G 5f 径向白闪
+  const entryPop = accentFlash(sec, 0, 0.04, 0.16);
+  const cyanPop = accentFlash(sec, A4.p4cEnd, 0.034, 0.14); // 4D 天穹合围 1f 冰青闪
+  const endFadeBlack = sec >= A4.end - 0.65 ? -smoothstep(A4.end - 0.65, A4.end, sec) : 0;
 
-  // 漫画硬切留白姿态：跳过缓慢蓄力/击退/攀爬过程，每切一镜直接给最强张力漫画姿势！
-  let titanX = 804;
-  let titanY = -574;
-  let titanZ = groundSceneZ(804, -574);
+  let flash = 0;
+  let flashColor = '#ffffff';
+  if (endFadeBlack < -0.001) {
+    flash = endFadeBlack;
+  } else if (cyanPop > Math.max(radWhite, entryPop)) {
+    flash = cyanPop;
+    flashColor = '#d8fbff';
+  } else {
+    flash = Math.max(radWhite, entryPop);
+  }
+
+  // 4D 天穹合围蓄力微鱼眼
+  const fisheye =
+    panel === 'p4dSkyConverge'
+      ? clamp01((sec - A4.p4cEnd) / (A4.vacuumStart - A4.p4cEnd)) * 0.45
+      : impactPolarity !== 0
+        ? 0.38
+        : 0;
+
+  // ====== 4E 真空死寂定格：锁死暴风雪时钟，8000 雪粒完全静止悬空！ ======
+  const blizzardSimSec = isFreeze ? A4.vacuumStart : sec >= A4.finalBar ? sec - 0.65 : sec;
+  const blizzardIntensity = isOutro ? 0.18 : isBurial ? 1.28 : 1.16;
+
+  // 雕塑定格时钟（仅 5% Live2D 极微呼吸；真空段完全 0% 静止！）
+  const freezeSec = isFreeze ? 8.2 : live2dFreezeSec(sec, Math.floor(sec / 2.6) * 2.6, 8.2, 0.05);
+
+  // 真实雪山活埋进度（两波定格大跨跃 + 尾声彻底合拢为巍峨洁白三峰雪山！）
+  const burialProgress = isOutro
+    ? 1.0
+    : isBurial2
+      ? lerp(0.84, 1.0, clamp01((sec - A4.burial2) / (A4.outro - A4.burial2)))
+      : isBurial1
+        ? lerp(0.36, 0.62, clamp01((sec - A4.finalBar) / (A4.burial2 - A4.finalBar)))
+        : 0;
+  const snowPurifyRadius = isOutro || isBurial2 ? 160 : isBurial1 ? 115 : 64;
+
+  // ====== 按画格定格泰坦雕塑姿态（纯白本体，零蓝冰甲、零血条！） ======
+  let titanLoc: V3 = [824, -572, groundSceneZ(824, -572) + 2];
   let titanYaw = -90;
-  let torsoYaw = 0;
-  let titanPitch = 0;
-  let waddleRoll = 0;
-  let headRot: [number, number, number] = [-6, 0, 0];
-  let laPitch = 40;
-  let raPitch = 40;
-  let laRoll = 22;
-  let raRoll = -22;
-  let frostFist = 0;
-  let damage = 0;
-  let eyeFlame = 1.45;
+  let titanPitch = -16;
+  let torsoYaw = 14;
+  let headRot: [number, number, number] = [-10, -8, 12];
+  let laPitch = 56;
+  let raPitch = 108;
+  let laRoll = 32;
+  let raRoll = -42;
+  let damage = 0.72;
+  let eyeFlame = 1.35;
   let hurt = 0;
 
-  if (isVortex) {
-    // 画格 4A（0–1.4s 酸雨）→ 画格 4B（1.4–4.4s 硬切雪龙卷已成）：泰坦稳扎雪坡展开双臂掌控百格体素雪龙卷
-    titanX = sec < 1.4 ? 802 : 798;
-    titanY = -574;
-    titanZ = groundSceneZ(titanX, titanY);
-    laPitch = 96 + Math.sin(actionSec * 4.5) * 6;
-    raPitch = 96 - Math.sin(actionSec * 4.5) * 6;
-    laRoll = 38;
-    raRoll = -38;
-    titanPitch = -6;
-    torsoYaw = Math.sin(actionSec * 3.2) * 8;
-  } else if (isFistSlam) {
-    if (sec < 6.4) {
-      // 画格 4C（4.4–6.4s）：硬切强闯吞星紫光，凝雪巨拳早已满形态亮起蓄势俯冲！
-      const u = clamp01((sec - 4.4) / 2.0);
-      titanX = lerp(810, 824, u);
-      titanY = lerp(-572, -568, u);
-      titanZ = groundSceneZ(titanX, titanY) + 4.5;
-      frostFist = 1.0;
-      laPitch = 148;
-      raPitch = 148;
-      laRoll = 22;
-      raRoll = -22;
-      titanPitch = -8;
-      torsoYaw = -8;
-    } else {
-      // 画格 4D（6.4–8.6s）：漫画硬切结果！凝雪巨拳已深深砸进护核骨齿笼，霜脊钉岳爆发！
-      titanX = 828;
-      titanY = -568;
-      titanZ = groundSceneZ(828, -568) + 2.2;
-      frostFist = 1.0;
-      laPitch = 84;
-      raPitch = 84;
-      laRoll = 12;
-      raRoll = -12;
-      titanPitch = 28;
-      torsoYaw = 8;
-    }
-  } else if (isCounter) {
-    if (sec < 10.8) {
-      // 画格 4E-1/2（8.6–10.8s）：硬切紫核反扑后残躯重创定格（右臂与半肩已崩碎，省略漫长击飞翻滚！）
-      damage = sec >= 9.0 ? 0.88 : 0.15;
-      hurt = sec >= 9.0 && sec < 9.75 ? 1 - (sec - 9.0) / 0.75 : 0;
-      titanX = 822;
-      titanY = -571;
-      titanZ = groundSceneZ(822, -571) - (sec >= 9.0 ? 2.0 : 0);
-      titanPitch = sec >= 9.0 ? 26 : 8;
-      waddleRoll = sec >= 9.0 ? Math.sin(sec * 11) * 2.5 : 0;
-      laPitch = sec >= 9.0 ? 32 : 66;
-      raPitch = sec >= 9.0 ? 14 : 62;
-      headRot = sec >= 9.0 ? [18, 0, -12] : [-6, 0, 0];
-      eyeFlame = sec >= 9.0 ? 0.85 : 1.4;
-    } else {
-      // 画格 4F-1（10.8–11.9s）：漫画硬切留白！跳过攀爬，残躯泰坦已死死抱紧山腹暴走紫核！
-      damage = 0.88;
-      titanX = 835;
-      titanY = -568;
-      titanZ = 79.3;
-      titanYaw = -114;
-      torsoYaw = -18;
-      titanPitch = 10;
-      laPitch = 114;
-      raPitch = 102;
-      laRoll = 34;
-      raRoll = -30;
-      headRot = [-6, -54, -8];
-      eyeFlame = 1.35;
-    }
-  } else if (isFreeze) {
-    // 画格 4F-2（11.9–12.3s）：暴雪骤停真空定格，焦橙裂纹南瓜头正对近中景，冰蓝独眼回光返照！
-    damage = 0.88;
-    titanX = 835;
-    titanY = -568;
-    titanZ = 79.3;
-    titanYaw = -118;
-    torsoYaw = -22;
+  if (panel === 'p4aCounterClash') {
+    // 4A：零距紫核星爆震碎右臂定格！
+    titanLoc = [824, -572, groundSceneZ(824, -572) + 3.2];
+    titanPitch = -22;
+    torsoYaw = 18;
+    damage = 0.74;
+    hurt = 0.65;
+    eyeFlame = 1.4;
+  } else if (panel === 'p4bBrokenWide' || panel === 'p4bBrokenClose') {
+    // 4B：独臂战损纯白泰坦撑立白毛风，残缺南瓜抬头直视巨山！
+    titanLoc = [805, -574, groundSceneZ(805, -574)];
     titanPitch = 10;
-    laPitch = 114;
-    raPitch = 102;
-    laRoll = 34;
-    raRoll = -30;
-    headRot = [-6, -62, -8];
-    eyeFlame = 1.45;
-  } else if (isBurial) {
+    torsoYaw = -8;
+    headRot = [12, 6, 8];
+    laPitch = 78;
+    raPitch = 18;
+    laRoll = 26;
+    raRoll = -16;
+    damage = 0.84;
+    eyeFlame = panel === 'p4bBrokenClose' ? 1.85 : 1.25;
+  } else if (panel === 'p4cEmbrace' || panel === 'p4dSkyConverge' || isFreeze) {
+    // 4C / 4D / 4E：残存左臂死死怀抱山腹暴走紫核！
+    titanLoc = [835, -568, 76.5];
+    titanYaw = isFreeze ? -128 : -96;
+    titanPitch = 14;
+    torsoYaw = 0;
+    headRot = isFreeze ? [4, 8, 14] : [18, 0, 10];
+    laPitch = 128;
+    raPitch = 28;
+    laRoll = -16;
+    raRoll = -24;
     damage = 0.92;
-    titanX = 835;
-    titanY = -568;
-    titanZ = 79.3 - burialProgress * 12;
-    titanYaw = -118;
-    torsoYaw = -22;
-    titanPitch = 12;
-    laPitch = 114;
-    raPitch = 102;
-    headRot = [-6, -62, -8];
-    eyeFlame = (1 - burialProgress) * 1.4;
+    eyeFlame = isFreeze ? 2.1 : 1.55;
   }
 
-  const titanPos: V3 = [titanX, titanY, titanZ];
-
-  // Boss 状态（LivingFleshMountainBoss 严密嵌合在真实 Biomancy 血肉巨山上，绝不变形！）
-  const mawDamage = sec >= 6.4 ? clamp01(0.45 + (sec - 6.4) * 0.9) : 0;
-  const coreOverload = isCounter || isFreeze ? 2.6 : isFistSlam ? 2.1 : 1.35;
-  const regenPulse = smoothstep(8.55, 9.0, sec) * (1 - burialProgress);
-  const tentacleSweep = (isCounter || isFreeze ? 1.0 : isFistSlam ? 0.72 : 0.65) * (1 - burialProgress);
-  const bossHurt =
-    (sec > 6.38 && sec < 7.25 ? 1 - (sec - 6.38) / 0.87 : 0) +
-    (sec > 1.38 && sec < 1.8 ? (1 - (sec - 1.38) / 0.42) * 0.45 : 0);
-
-  // 技能活跃强度（漫画硬切：0–1.4s 强酸直喷，1.4s 硬切雪龙卷瞬间满载冻碎酸液！）
-  const acidStrength = sec < 4.4 ? 1.0 : 0;
-  const acidFrozenRatio = sec < 1.4 ? 0.06 : 0.92;
-  const vortexStrength = sec >= 1.4 && sec < 4.4 ? 1.0 : 0;
-  const beamIntensity = sec >= 4.4 && sec < 6.4 ? 1.0 : 0;
-  const beamTo: V3 = [titanX + 4, titanY, titanZ + 18];
-  const counterProgress = sec >= 9.0 && sec < 11.4 ? clamp01(0.28 + (sec - 9.0) * 0.42) : 0;
-  const counterTarget: V3 = [titanX, titanY, titanZ + 18];
-
-  // 合并古城重做全链路动态点光池（不用条件展开对象字面量，规避 V8 15.7 CreateObjectLiteral MigrateToMap 断言！）
-  const fxLights: FxLight[] = [];
-  if (!isPeace) {
-    const snowLightOpts = {
-      sec,
-      titanPos: [titanX, titanY, titanZ + 18] as V3,
-      blizzardIntensity,
-      lightningTimes: ACT4_LIGHTNING_TIMES,
-      vortexCenter: vortexStrength > 0.02 ? VORTEX_CENTER : undefined,
-      vortexStrength: vortexStrength > 0.02 ? vortexStrength : undefined,
-      slamSec: 6.4,
-      slamAt: FIST_SLAM_AT,
-    };
-    const fleshLightOpts = {
-      sec,
-      corePos: FLESH_CORE,
-      coreIntensity: coreOverload * (1 - burialProgress),
-      beam: beamIntensity > 0.02 ? { from: BEAM_FROM, to: beamTo, intensity: beamIntensity } : undefined,
-      counter:
-        counterProgress > 0.01 && counterProgress < 1
-          ? { center: FLESH_CORE, target: counterTarget, progress: counterProgress }
-          : undefined,
-    };
-    fxLights.push(...snowFxLights(snowLightOpts), ...fleshFxLights(fleshLightOpts));
-    for (const p of ACT4_HIT_BURSTS) fxLights.push(...hitBurstLights(p, sec));
-    fxLights.push(...boostRingLights(ACT4_BOOST_RINGS, sec));
+  // 动态光池（定形数组构造，无条件对象展开避免 V8 CreateObjectLiteral 退化）
+  const fxLights: FxLight[] = [...ACT4_BURSTS.flatMap((b) => hitBurstLights(b, sec))];
+  if (!isOutro) {
+    fxLights.push({
+      at: FLESH_CORE,
+      color: isBurial ? '#b8f2ff' : '#d846ff',
+      intensity: isBurial2 ? 60 : isBurial1 ? 180 : 240,
+      distance: 195,
+    });
+    if (!isBurial) {
+      fxLights.push({
+        at: [titanLoc[0] - 4, titanLoc[1] - 6, titanLoc[2] + 22],
+        color: '#9ceeff',
+        intensity: isFreeze ? 130 : 92,
+        distance: 95,
+      });
+    }
+  } else {
+    // 晴日清雾雪山尾声：山顶裂纹南瓜最后一丝极微弱的温柔冰蓝余光
+    const emberFade = 1 - smoothstep(A4.outro + 0.6, A4.outro + 2.4, sec);
+    fxLights.push({
+      at: [BURIED_HEAD_LOC[0], BURIED_HEAD_LOC[1] - 2.5, BURIED_HEAD_LOC[2] + 2.2],
+      color: '#9ee8ff',
+      intensity: emberFade * 14,
+      distance: 22,
+    });
   }
 
-  // 3 帧极高对比黑白剪影 RGB 撕裂 Impact Frame（12.30–12.385s）+ 极克制砸核瞬闪（不发灰发白！）+ 暴雪白屏 + 静默淡黑尾声
-  const impactFrame = sec >= 12.3 && sec <= 12.385 ? 1.0 : 0;
-  const fistFlash = sec >= 6.4 && sec < 6.45 ? (1 - (sec - 6.4) / 0.05) * 0.1 : 0;
-  const whiteoutFlash = sec > 12.385 && sec < 12.88 ? (1 - (sec - 12.385) / 0.495) * 0.72 : 0;
-  const endFadeBlack = -smoothstep(16.65, 17.38, sec);
-  const flashVal = whiteoutFlash > 0.01 ? whiteoutFlash : fistFlash > 0.01 ? fistFlash : endFadeBlack;
-
-  // 天空与白毛风雪雾：终战暴雪期压低能见度（远山彻底没入风雪，80 格主战场轮廓穿透风雪清晰锐利），14.4s 封山后豁然放晴湛蓝！
-  const skyColor = isPeace
-    ? blendHex('#76a4ca', '#98c9f5', smoothstep(14.4, 16.0, sec))
-    : isCounter || isFreeze
-      ? blendHex('#47627d', '#3e1e3b', smoothstep(8.6, 9.5, sec))
-      : '#5b7d9e';
-  const fogColor = isPeace
-    ? blendHex('#b2d3ec', '#d2ebff', smoothstep(14.4, 16.0, sec))
-    : isCounter || isFreeze
-      ? '#5b3056'
-      : '#87acc9';
+  const skyColor = isOutro ? '#9fd0f5' : isBurial ? '#b4d2e8' : '#7ea6cc';
+  const fogColor = isOutro ? '#d2e9fa' : isBurial ? '#d2e6f5' : '#b2cee4';
+  const fogNear = isOutro ? 42 : 16;
+  const fogFar = isOutro ? 340 : 170;
 
   const post: ToonPostConfig = {
-    focusDist: isPeace ? lerp(115, 19, smoothstep(14.4, 17.1, sec)) : isFreeze ? 20.5 : 58,
-    focusRange: isPeace ? 28 : isFreeze ? 16 : 62,
-    dofBlur: isPeace ? 2.4 : isFreeze ? 1.8 : 1.2,
-    outlinePx: isPeace ? 2.1 : 1.9,
-    outlineMaxDist: 230,
-    outlineColor: '#0e111a',
-    bloomThreshold: 0.74,
-    bloomIntensity: isPeace ? 0.38 : isFreeze ? 0.56 : 0.66,
-    vignette: isPeace ? 0.28 : isFreeze ? 0.54 : 0.46,
-    frostVignette: isPeace ? lerp(0.32, 0.04, smoothstep(14.4, 15.8, sec)) : 0.66,
-    impactFrame,
-    colorGrade: isPeace ? [0.97, 1.01, 1.06] : isCounter || isFreeze ? [1.1, 0.86, 1.08] : [0.94, 1.02, 1.13],
-    exposure: 1.02,
-    flash: flashVal,
+    focusDist: isFreeze ? 20 : isOutro ? 82 : 52,
+    focusRange: isFreeze ? 16 : 145,
+    dofBlur: isFreeze ? 2.8 : isOutro ? 0.45 : 0.45,
+    outlinePx: isOutro ? 1.85 : 2.0,
+    outlineMaxDist: 250,
+    outlineColor: isOutro ? '#1c2c42' : '#0b1222',
+    bloomThreshold: isOutro ? 0.84 : 0.72,
+    bloomIntensity: isOutro ? 0.34 : isFreeze ? 0.92 : 0.78,
+    vignette: isOutro ? 0.24 : 0.44,
+    frostVignette: isOutro ? 0 : isBurial ? 0.52 : 0.44,
+    impactPolarity,
+    impactFrame: impactPolarity !== 0 ? 1.0 : 0,
+    radialBlur: vis.radialBlur,
+    fisheye,
+    colorGrade: isOutro ? [1.01, 1.02, 1.05] : [0.94, 1.01, 1.12],
+    exposure: isOutro ? 1.08 : 1.02,
+    flash,
+    flashColor,
   };
 
-  // 尾声山巅半埋裂纹南瓜头的最后一缕冰蓝眼焰余光（15.78s 轻微回闪一次后彻底熄灭）
-  const epilogueBaseFlame = lerp(1.15, 0, smoothstep(14.55, 16.35, sec));
-  const lastSpark = Math.exp(-(((sec - 15.78) / 0.16) ** 2)) * 0.42;
-  const summitEyeFlame = sec < 16.5 ? clamp(epilogueBaseFlame + lastSpark, 0, 1.4) : 0;
+  const showTitanFull = !isBurial && !isOutro;
+  const showMountainBoss = !isOutro && !isBurial2;
+  const outroEmber = isOutro ? (1 - smoothstep(A4.outro + 0.8, A4.outro + 2.5, sec)) * 0.9 : 0;
 
   return (
     <AbsoluteFill>
@@ -494,50 +246,87 @@ export default definePicture(seg, soundUrl, () => {
         sec={sec}
         skyColor={skyColor}
         fogColor={fogColor}
-        fogNear={isPeace ? lerp(18, 42, smoothstep(14.4, 16.0, sec)) : isFreeze ? 18 : 16}
-        fogFar={isPeace ? lerp(155, 340, smoothstep(14.4, 16.0, sec)) : isFreeze ? 185 : 172}
+        fogNear={fogNear}
+        fogFar={fogFar}
         post={post}
-        shocks={isPeace ? [] : ACT4_BASE_SHOCKS}
-        shockTubes={isPeace ? [] : ACT4_SHOCK_TUBES}
+        shocks={ACT4_SHOCKS}
         fxLights={fxLights}
       >
-        <ambientLight intensity={isPeace ? 0.78 : 0.54} color={isPeace ? '#dcefff' : isCounter || isFreeze ? '#8e3568' : '#8ec4f5'} />
-        {/* 西南斜照主光向量：让终战雪山、泰坦与血肉巨山西崖都呈现锐利 MC 方块明暗棱角！ */}
+        <ambientLight intensity={isOutro ? 1.06 : 0.86} color={isOutro ? '#e6f4ff' : '#b8d4ec'} />
         <directionalLight
           position={[-120, -95, 155]}
-          intensity={isPeace ? 1.78 : 1.55}
-          color={isPeace ? '#fff7eb' : '#d6efff'}
+          intensity={isOutro ? 1.88 : 1.56}
+          color={isOutro ? '#fff8ea' : '#e6f5ff'}
           castShadow
         />
 
-        {/* 真实 Minecraft 1.20.1 雪山地形 + Biomancy 2 血肉上山 + 12.35–14.7s 4 波厚雪活埋封山！ */}
+        {/* 真实 MC 雪原 + Biomancy 血肉巨山 + 第四幕厚雪活埋雪山壳 */}
         <RealSnowFleshWorld
           cam={cam}
           corruptionStage={3}
           snowPurifyRadius={snowPurifyRadius}
           burialProgress={burialProgress}
-          terrainGain={isPeace ? 1.08 : 0.98}
+          terrainGain={isOutro ? 1.08 : 1.02}
         />
 
-        {/* 永冬暴风雪领域（11.9–12.3s 锁时钟骤停定格 0.4s → 12.3s 云穹坍塌 → 14.4s 温柔飘雪） */}
+        {/* 8000 粒子白毛风暴雪（4E 真空定格完全静止，4G 晴日雪山化为稀疏柔雪） */}
         <BlizzardDomain
           simSec={blizzardSimSec}
           intensity={blizzardIntensity}
-          center={[834, -570, groundSceneZ(834, -570)]}
-          stormSky={!isPeace}
-          skyCollapse={skyCollapse}
+          center={[830, -570, 96]}
           avoidCam={cam.pos}
-          lightningTimes={isPeace || isFreeze ? [] : ACT4_LIGHTNING_TIMES}
         />
 
-        {/* 雪傀儡泰坦本体（12.35s 后随漫天厚雪一同封埋山体） */}
-        {burialProgress < 0.72 && (
+        {/* 活体血肉巨山 Boss（4A–4F1 在雪层下挣扎咆哮，4F2 起彻底被万丈白雪封死！） */}
+        {showMountainBoss && (
+          <LivingFleshMountainBoss
+            sec={freezeSec}
+            awakeProgress={1.0}
+            coreOverload={panel === 'p4aCounterClash' ? 3.0 : isBurial1 ? 1.2 : 2.3}
+            tentacleSweep={panel === 'p4aCounterClash' ? 1.15 : 0.72}
+            mawDamage={0.95}
+            regenPulse={panel === 'p4aCounterClash' ? 1.0 : 0.55}
+            hurt={panel === 'p4cEmbrace' || isBurial1 ? 0.6 : 0}
+          />
+        )}
+
+        {/* 4A 零距反噬神图：18 条紫红巨触手 + 紫核星爆（纯 3D 爆发，零 2D 裂屏！） */}
+        {panel === 'p4aCounterClash' && (
+          <group>
+            <MalignantCounterExplosion
+              center={FLESH_CORE}
+              target={titanLoc}
+              progress={0.78}
+              sec={freezeSec}
+            />
+            <PermafrostSlamSpikes
+              center={[838, -568, groundSceneZ(838, -568)]}
+              progress={0.85}
+              sec={freezeSec}
+            />
+          </group>
+        )}
+
+        {/* 4D 天穹合围 & 4F1 永冬封山第一波：覆世雪崩巨浪从四面八方席卷活埋血肉巨山！ */}
+        {(panel === 'p4dSkyConverge' || isBurial1) && (
+          <AvalancheTide
+            startX={786}
+            endX={846}
+            centerY={-569}
+            progress={isBurial1 ? 0.86 : 0.48}
+            sec={freezeSec}
+            width={62}
+            height={36}
+          />
+        )}
+
+        {/* 战损独臂纯白雪傀儡泰坦（零蓝冰甲、零血条！） */}
+        {showTitanFull && (
           <SnowGolem
             pose={{
-              loc: titanPos,
+              loc: titanLoc,
               yaw: titanYaw,
               pitch: titanPitch,
-              waddleRoll,
               torsoYaw,
               headRot,
               leftArm: [laPitch, laRoll],
@@ -545,89 +334,33 @@ export default definePicture(seg, soundUrl, () => {
               scale: 15.5,
             }}
             titan
-            frostFist={frostFist}
             damage={damage}
-            holyGlow={isFreeze ? 0.34 : 0.36}
             eyeFlame={eyeFlame}
+            holyGlow={isFreeze ? 0.52 : 0.34}
             hurt={hurt}
+            sec={isFreeze ? A4.vacuumStart : sec}
           />
         )}
 
-        {/* 统一 Boss 形象：真实 Biomancy 血肉巨山动态器官层（随雪埋收束冻结，绝不变形机器人！） */}
-        <LivingFleshMountainBoss
-          sec={isFreeze ? 11.9 : actionSec}
-          awakeProgress={1.0}
-          coreOverload={coreOverload}
-          mawDamage={mawDamage}
-          tentacleSweep={tentacleSweep}
-          regenPulse={regenPulse}
-          burialProgress={burialProgress}
-          hurt={clamp01(bossHurt)}
-        />
-
-        {/* 0.0–4.4s：强酸胃液洪流 vs WinterElegy 级百格体素雪龙卷实时冻碎甩飞！ */}
-        {acidStrength > 0.02 && (
-          <GastricAcidDeluge
-            from={ACID_FROM}
-            to={ACID_TO}
-            sec={actionSec}
-            strength={acidStrength}
-            frozenRatio={acidFrozenRatio}
-          />
-        )}
-        {vortexStrength > 0.02 && (
-          <BlizzardVortex center={VORTEX_CENTER} sec={actionSec} strength={vortexStrength} radius={22} height={82} avoidCam={cam.pos} />
-        )}
-
-        {/* 4.4–8.6s：吞星紫光射线 + 凝雪巨拳·霜脊钉岳 12 道 360° 放射锯齿冰脊 */}
-        {beamIntensity > 0.02 && (
-          <NetherStarBeam
-            from={BEAM_FROM}
-            to={beamTo}
-            sec={actionSec}
-            intensity={beamIntensity}
-            chargeU={smoothstep(3.95, 4.42, actionSec)}
-          />
-        )}
-        {sec > 6.38 && sec < 9.8 && (
-          <PermafrostSlamSpikes
-            center={VORTEX_CENTER}
-            progress={clamp01((sec - 6.38) / 2.2)}
-            sec={sec}
-            scale={1.35}
-          />
-        )}
-
-        {/* 8.9–11.4s：紫核无限再生反扑（18 条巨触手 + 紫核星爆冲击波） */}
-        {counterProgress > 0.01 && counterProgress < 1 && (
-          <MalignantCounterExplosion center={FLESH_CORE} target={counterTarget} progress={counterProgress} sec={sec} />
-        )}
-
-        {/* 古城重做同款战斗特效层：HitBursts + 破风锥 + 气爆推冲环（按故事秒持续爆裂扩散！） */}
-        {!isPeace && (
-          <>
-            <HitBursts plans={ACT4_HIT_BURSTS} sec={sec} cam={cam} bloom={false} smoke={false} />
-            <BoostShockRingFx specs={ACT4_BOOST_RINGS} sec={sec} />
-            <WindConeFx specs={ACT4_WIND_CONES} sec={sec} />
-          </>
-        )}
-
-        {/* 14.4–17.4s 尾声：真实新雪山之巅 ANCHORS.buriedSummit 半埋在厚雪中的孤零零裂纹南瓜头，正对镜头微微歪斜！ */}
-        {burialProgress > 0.72 && (
+        {/* 4G 晴日雪山尾声：巍峨三峰白雪山巅孤零半埋的歪斜裂纹南瓜头！ */}
+        {isOutro && (
           <SnowGolem
             pose={{
               loc: BURIED_HEAD_LOC,
-              yaw: 128,
-              pitch: 10,
-              waddleRoll: -14,
-              scale: 6.4,
+              yaw: -145,
+              pitch: 14,
+              waddleRoll: 16,
+              scale: 4.8,
             }}
             titan
             headOnly
-            damage={0.92}
-            eyeFlame={summitEyeFlame}
+            damage={0.95}
+            eyeFlame={outroEmber}
+            sec={sec}
           />
         )}
+
+        <HitBursts plans={ACT4_BURSTS} sec={sec} />
       </ToonHandDrawnCanvas>
     </AbsoluteFill>
   );

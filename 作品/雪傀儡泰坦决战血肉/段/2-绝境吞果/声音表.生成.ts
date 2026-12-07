@@ -46,12 +46,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "10443fe5e2bb"
     },
-    "音效/雪傀儡泰坦/block.snow.break.1": {
-      "duration": 0.437506,
-      "peakDb": -12.7,
-      "loudness": -33,
-      "sha": "f7e03bb5bcc4"
-    },
     "音效/雪傀儡泰坦/block.snow.step.1": {
       "duration": 0.437506,
       "peakDb": -12.7,
@@ -82,17 +76,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "b2c679f3a7c1"
     },
-    "音效/雪傀儡泰坦/entity.generic.eat.2": {
-      "duration": 0.278027,
-      "peakDb": -10,
-      "loudness": -70,
-      "sha": "71a4b8035a72"
-    },
     "音效/雪傀儡泰坦/entity.generic.explode.1": {
       "duration": 2.5,
       "peakDb": -0.3,
       "loudness": -12.6,
       "sha": "ec6fe52205a8"
+    },
+    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1": {
+      "duration": 7,
+      "peakDb": 0.4,
+      "loudness": -17.5,
+      "sha": "a361a1586e1c"
     },
     "音效/雪傀儡泰坦/entity.player.burp": {
       "duration": 0.330658,
@@ -111,6 +105,18 @@ const soundTable: SoundTable = {
       "peakDb": 0.3,
       "loudness": -10.4,
       "sha": "c18e5e35b6c6"
+    },
+    "音效/雪傀儡泰坦/item.totem.use": {
+      "duration": 3.422667,
+      "peakDb": 1.7,
+      "loudness": -10.7,
+      "sha": "9d3a53dd9c60"
+    },
+    "音效/雪傀儡泰坦/weather.rain.1": {
+      "duration": 2.010667,
+      "peakDb": -9.1,
+      "loudness": -25.2,
+      "sha": "44d72c5a4419"
     }
   },
   "lines": {}
