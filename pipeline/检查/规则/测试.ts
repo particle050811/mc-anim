@@ -10,7 +10,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CheckReport, type CheckContext } from '../../源码/上下文.ts';
 import { tryRun, tryRunAsync } from '../../环境/子进程.ts';
-import { isWindows } from '../../环境/配置.ts';
+import { resolveVenvBin } from '../../环境/python环境.ts';
 import { recordPhase, type StageName } from '../../运行记录/阶段.ts';
 
 /** 和哪个分支的分叉点比 */
@@ -79,10 +79,10 @@ export const summarizePytest = (output: string) => {
 };
 
 const vitestEntry = () => path.join(path.dirname(createRequire(import.meta.url).resolve('vitest/package.json')), 'vitest.mjs');
-/** 本机 .venv 里有 pytest 就直接用，没有（worktree）走 uv run，uv 照 uv.lock 建 .venv */
+/** 本检出或 uv.lock 一致的主检出 .venv 里有 pytest 就直接用，没有才走 uv run 按 uv.lock 建 .venv */
 const pytestCommand = (root: string) => {
-  const localBin = path.join(root, '.venv', isWindows ? 'Scripts' : 'bin', isWindows ? 'pytest.exe' : 'pytest');
-  return fs.existsSync(localBin) ? [localBin] : ['uv', 'run', '--frozen', '--project', root, 'pytest'];
+  const venvBin = resolveVenvBin(root, 'pytest');
+  return venvBin ? [venvBin] : ['uv', 'run', '--frozen', '--project', root, 'pytest'];
 };
 
 const timedAsync = async <T>(c: CheckContext, stage: StageName, fn: () => Promise<T>): Promise<{ result: T; sec: number }> => {
@@ -126,7 +126,12 @@ const runVitest = async (c: CheckContext, report: CheckReport, base: string, for
 
 const runPytest = async (c: CheckContext, report: CheckReport) => {
   const cmd = pytestCommand(c.root);
-  const { result: r, sec } = await timedAsync(c, 'pytest', () => tryRunAsync([...cmd, '-q', '-rfE', '-p', 'no:cacheprovider'], { cwd: c.root }));
+  // 复用主检出 .venv 时，其 editable .pth 指向主检出的 py/；把当前检出 py/ 放进 PYTHONPATH 最前面，确保测的是本检出代码
+  const pyDir = path.join(c.root, 'py');
+  const pythonPath = process.env.PYTHONPATH ? `${pyDir}${path.delimiter}${process.env.PYTHONPATH}` : pyDir;
+  const { result: r, sec } = await timedAsync(c, 'pytest', () =>
+    tryRunAsync([...cmd, '-q', '-rfE', '-p', 'no:cacheprovider'], { cwd: c.root, env: { ...process.env, PYTHONPATH: pythonPath } }),
+  );
   if (r.exitCode === null) return void report.skipped.push(`pytest：跑不起来（${firstLine(r.stderr)}；装 uv 后 uv sync）`);
   const { summary, failures } = summarizePytest(r.stdout);
   if (r.exitCode === 0 || r.exitCode === 5) return void report.infoLines.push(`pytest：改到了 Python 那几处（${pytestTriggers.join('、')}），${summary || '没有测试'}（${sec.toFixed(1)} 秒）`);

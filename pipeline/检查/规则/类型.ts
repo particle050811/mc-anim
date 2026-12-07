@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { CheckReport, type CheckContext } from '../../源码/上下文.ts';
 import { tryRun, tryRunAsync } from '../../环境/子进程.ts';
 import { isWindows, config } from '../../环境/配置.ts';
-import { codeRoot } from '../../环境/路径.ts';
+import { resolveVenvBin, resolveVenvRoot } from '../../环境/python环境.ts';
 
 const packageDir = (pkg: string) => path.dirname(createRequire(import.meta.url).resolve(`${pkg}/package.json`));
 
@@ -88,25 +88,35 @@ const runTscAsync = async (c: CheckContext, report: CheckReport) => {
   if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'tsc', /error TS\d+/, linkDir);
 };
 
-const ruffCmd = () => {
-  const localBin = path.join(codeRoot(), '.venv', isWindows ? 'Scripts' : 'bin', isWindows ? 'ruff.exe' : 'ruff');
-  const commandArgs = fs.existsSync(localBin) ? [localBin] : ['uv', 'run', '--frozen', '--project', codeRoot(), 'ruff'];
+const ruffCmd = (c: CheckContext) => {
+  const venvBin = resolveVenvBin(c.root, 'ruff');
+  const commandArgs = venvBin ? [venvBin] : ['uv', 'run', '--frozen', '--project', c.root, 'ruff'];
   return [...commandArgs, 'check', '--no-cache', '--output-format', 'concise', '.'];
 };
 
 export const runRuff = (c: CheckContext, report: CheckReport) => {
-  const r = tryRun(ruffCmd(), { cwd: c.root });
+  const r = tryRun(ruffCmd(c), { cwd: c.root });
   if (r.exitCode === null) return report.skipped.push(`ruff：跑不起来（${r.stderr.trim().split('\n')[0]}；装 uv 后 uv sync）`);
   if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'ruff', /:\d+:\d+: /);
 };
 
 const runRuffAsync = async (c: CheckContext, report: CheckReport) => {
-  const r = await tryRunAsync(ruffCmd(), { cwd: c.root });
+  const r = await tryRunAsync(ruffCmd(c), { cwd: c.root });
   if (r.exitCode === null) return void report.skipped.push(`ruff：跑不起来（${r.stderr.trim().split('\n')[0]}；装 uv 后 uv sync）`);
   if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'ruff', /:\d+:\d+: /);
 };
 
-const pyrightCmd = (c: CheckContext) => [process.execPath, path.join(packageDir('pyright'), 'index.js'), '--project', c.root];
+const pyrightCmd = (c: CheckContext) => {
+  // pyproject.toml 里 venvPath = "."；worktree 没建 .venv 时通过 --venvpath 复用主检出（uv.lock 一致）
+  const sharedVenvRoot = fs.existsSync(path.join(c.root, '.venv')) ? null : resolveVenvRoot(c.root);
+  return [
+    process.execPath,
+    path.join(packageDir('pyright'), 'index.js'),
+    '--project',
+    c.root,
+    ...(sharedVenvRoot ? ['--venvpath', sharedVenvRoot] : []),
+  ];
+};
 
 export const runPyright = (c: CheckContext, report: CheckReport) => {
   const r = tryRun(pyrightCmd(c), { cwd: c.root });
