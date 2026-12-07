@@ -1,106 +1,299 @@
-// 第一幕：污染漫行（0.00 – 16.00s）
-// 0.0–10.0s（前奏 1）：15fps 手书抽帧摇摆小雪傀儡横拍穿过纯净雪原 → 恶性脉络 → 血肉荒原与 Biomancy 原生血肉牛/猪/羊/鸡/肉块；
-// 9.7–10.0s：黑屏重音蓄力；
-// 10.0–16.0s（Drop 1）：切至 BV1TkhX6VEvz 标志性居中背影泛纯白圣光，迎战重重围堵的血肉寄生僵尸与敌对原生肉块大军！
+// 第一幕：污染漫行（0.00 – 16.00s），严格复刻 BV1TkhX6VEvz 原片站位与卡点切景，全面落地真实 雪原血肉-1207 地形！
+// - 0.00–9.72s（前奏 1，4 拍污染递增近中景肖像跟拍，复刻 f_01/f_03/f_05）：
+//   Cut 1 纯净积雪高山斜坡 → Cut 2 草雪恶脉+血肉鸡猪 → Cut 3 重度血肉谷+血肉牛羊 → Cut 4 血肉荒原+敌对肉块/红眼僵尸+远景血肉巨山；
+// - 9.72–10.00s：黑屏重音顿挫；
+// - 10.00–16.00s（Drop 1，复刻 f_11/f_14 居中近中景背影）：
+//   红眼血肉寄生僵尸与肉块潮围堵 → 畸变血肉牛羊与原生肉块大军蜂拥 → 略压低仰拍居中孤勇背影直面拔地而起的 1×1×1 三峰血肉巨山！
+// - 零字幕、零 Boss 血条！
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
-import * as THREE from 'three';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { clamp, lerp, smoothstep } from '@engine/core/数学.ts';
-import type { Cam } from '@engine/core/机位.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
 import { ToonHandDrawnCanvas, type ToonPostConfig } from '../../画面/三渲二手书画布.tsx';
-import { HudOverlay } from '../../画面/界面演出.tsx';
+import { ANCHORS, onGround } from '../../场景/雪原血肉坐标.ts';
+import { RealSnowFleshWorld } from '../../场景/真实雪原血肉世界.tsx';
 import { SnowGolem } from '../../实体/雪傀儡.tsx';
 import { FleshBlob, FleshChicken, FleshCow, FleshParasiteZombie, FleshPig, FleshSheep } from '../../实体/血肉生物.tsx';
-import { PrimordialFleshTitan } from '../../实体/原始血肉泰坦.tsx';
-import { ProgressiveCorridorTerrain } from '../../场景/渐进血肉雪原.tsx';
+import { LivingFleshMountainBoss } from '../../实体/原始血肉泰坦.tsx';
 import { BlizzardDomain } from '../../特效/永冬暴风雪与雪魔法.tsx';
+import { act1ShotAt } from './地形视图.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 
-const lerpColorHex = (hexA: string, hexB: string, t: number): string => {
-  const c = new THREE.Color(hexA).lerp(new THREE.Color(hexB), clamp(t, 0, 1));
-  return `#${c.getHexString()}`;
+type ShotVisualTheme = {
+  skyColor: string;
+  fogColor: string;
+  fogNear: number;
+  fogFar: number;
+  ambientIntensity: number;
+  ambientColor: string;
+  sunIntensity: number;
+  sunColor: string;
+  terrainGain: number;
+  snowIntensity: number;
+  holyGlow: number;
+  post: Omit<ToonPostConfig, 'flash'>;
+};
+
+const themeForShot = (id: ReturnType<typeof act1ShotAt>['id']): ShotVisualTheme => {
+  switch (id) {
+    case 'cut1Pure':
+      return {
+        skyColor: '#98cef8',
+        fogColor: '#cce6fc',
+        fogNear: 28,
+        fogFar: 260,
+        ambientIntensity: 0.92,
+        ambientColor: '#dff0ff',
+        sunIntensity: 1.72,
+        sunColor: '#fff9eb',
+        terrainGain: 1.05,
+        snowIntensity: 0.22,
+        holyGlow: 0.14,
+        post: {
+          focusDist: 2.3,
+          focusRange: 1.35,
+          dofBlur: 7.5,
+          outlinePx: 2.4,
+          outlineMaxDist: 36,
+          outlineColor: '#15121c',
+          bloomThreshold: 0.84,
+          bloomIntensity: 0.36,
+          vignette: 0.26,
+          colorGrade: [0.98, 1.01, 1.04],
+          exposure: 1.06,
+        },
+      };
+    case 'cut2Vein':
+      return {
+        skyColor: '#697a99',
+        fogColor: '#7d8ba6',
+        fogNear: 22,
+        fogFar: 185,
+        ambientIntensity: 0.72,
+        ambientColor: '#b4c0d8',
+        sunIntensity: 1.35,
+        sunColor: '#ffe0d4',
+        terrainGain: 0.96,
+        snowIntensity: 0.12,
+        holyGlow: 0.2,
+        post: {
+          focusDist: 2.3,
+          focusRange: 1.35,
+          dofBlur: 7.5,
+          outlinePx: 2.4,
+          outlineMaxDist: 36,
+          outlineColor: '#150d16',
+          bloomThreshold: 0.8,
+          bloomIntensity: 0.44,
+          vignette: 0.36,
+          colorGrade: [1.02, 0.96, 1.0],
+          exposure: 1.02,
+        },
+      };
+    case 'cut3Heavy':
+      return {
+        skyColor: '#371e36',
+        fogColor: '#482038',
+        fogNear: 16,
+        fogFar: 145,
+        ambientIntensity: 0.54,
+        ambientColor: '#8c5070',
+        sunIntensity: 1.08,
+        sunColor: '#ff96ae',
+        terrainGain: 0.92,
+        snowIntensity: 0.06,
+        holyGlow: 0.28,
+        post: {
+          focusDist: 2.3,
+          focusRange: 1.35,
+          dofBlur: 7.5,
+          outlinePx: 2.4,
+          outlineMaxDist: 38,
+          outlineColor: '#120812',
+          bloomThreshold: 0.76,
+          bloomIntensity: 0.54,
+          vignette: 0.46,
+          colorGrade: [1.06, 0.9, 0.96],
+          exposure: 0.98,
+        },
+      };
+    case 'cut4Wasteland':
+      return {
+        skyColor: '#1d0713',
+        fogColor: '#2c0a19',
+        fogNear: 18,
+        fogFar: 195,
+        ambientIntensity: 0.44,
+        ambientColor: '#6e2a48',
+        sunIntensity: 0.95,
+        sunColor: '#ff6e92',
+        terrainGain: 0.92,
+        snowIntensity: 0.04,
+        holyGlow: 0.36,
+        post: {
+          focusDist: 2.25,
+          focusRange: 1.45,
+          dofBlur: 6.8,
+          outlinePx: 2.4,
+          outlineMaxDist: 56,
+          outlineColor: '#10050c',
+          bloomThreshold: 0.74,
+          bloomIntensity: 0.64,
+          vignette: 0.54,
+          colorGrade: [1.08, 0.87, 0.94],
+          exposure: 0.98,
+        },
+      };
+    case 'drop1Zombies':
+      return {
+        skyColor: '#16050c',
+        fogColor: '#280914',
+        fogNear: 12,
+        fogFar: 92,
+        ambientIntensity: 0.42,
+        ambientColor: '#66263c',
+        sunIntensity: 0.92,
+        sunColor: '#ff667a',
+        terrainGain: 0.94,
+        snowIntensity: 0.04,
+        holyGlow: 0.44,
+        post: {
+          focusDist: 2.2,
+          focusRange: 1.8,
+          dofBlur: 5.2,
+          outlinePx: 2.3,
+          outlineMaxDist: 44,
+          outlineColor: '#0c0409',
+          bloomThreshold: 0.76,
+          bloomIntensity: 0.66,
+          vignette: 0.6,
+          colorGrade: [1.08, 0.92, 0.94],
+          exposure: 1.03,
+        },
+      };
+    case 'drop1Horde':
+      return {
+        skyColor: '#13040b',
+        fogColor: '#260716',
+        fogNear: 11,
+        fogFar: 86,
+        ambientIntensity: 0.4,
+        ambientColor: '#632242',
+        sunIntensity: 0.88,
+        sunColor: '#ff5278',
+        terrainGain: 0.92,
+        snowIntensity: 0.04,
+        holyGlow: 0.46,
+        post: {
+          focusDist: 2.1,
+          focusRange: 1.85,
+          dofBlur: 5.0,
+          outlinePx: 2.3,
+          outlineMaxDist: 46,
+          outlineColor: '#0b0408',
+          bloomThreshold: 0.75,
+          bloomIntensity: 0.7,
+          vignette: 0.62,
+          colorGrade: [1.1, 0.88, 0.95],
+          exposure: 1.02,
+        },
+      };
+    case 'drop1Mountain':
+      return {
+        skyColor: '#14050d',
+        fogColor: '#240816',
+        fogNear: 26,
+        fogFar: 260,
+        ambientIntensity: 0.46,
+        ambientColor: '#6d2a48',
+        sunIntensity: 1.02,
+        sunColor: '#ff6b8f',
+        terrainGain: 0.98,
+        snowIntensity: 0.05,
+        holyGlow: 0.48,
+        post: {
+          focusDist: 2.1,
+          focusRange: 2.8,
+          dofBlur: 3.4,
+          outlinePx: 2.1,
+          outlineMaxDist: 140,
+          outlineColor: '#0b0409',
+          bloomThreshold: 0.74,
+          bloomIntensity: 0.7,
+          vignette: 0.58,
+          colorGrade: [1.08, 0.89, 0.96],
+          exposure: 1.03,
+        },
+      };
+  }
 };
 
 export default definePicture(seg, soundUrl, () => {
   const { sec } = useSeg(seg);
-  const isStandOff = sec >= 10.0;
+  const shot = act1ShotAt(sec);
+  const theme = themeForShot(shot.id);
+  const { golemPos, cam, isStandOff } = shot;
 
   // 15fps 手书抽帧时钟，复刻 BV1TkhX6VEvz 摇摆蹒跚的手书动画质感
   const stepSec = Math.floor(sec * 15) / 15;
-  const waddle = Math.sin(stepSec * 7.8) * 8.5;
-  const armSwing = Math.sin(stepSec * 7.8) * 18;
-  const headTilt = Math.sin(stepSec * 3.9) * 5.5;
+  const waddle = isStandOff ? Math.sin(stepSec * 4.4) * 3.0 : Math.sin(stepSec * 7.6) * 7.8;
+  const armSwing = Math.sin(stepSec * 7.6) * 16;
+  const headSway = Math.sin(stepSec * 3.8) * 4.5;
 
-  // 0–10s 小雪傀儡沿 +X 从 -4 走到 +62；10–16s 切到血肉深处 x=68 居中背影对峙！
-  const walkX = isStandOff ? 68 : lerp(-4, 62, clamp(sec / 9.8, 0, 1));
-  const walkY = isStandOff ? 0 : 1.0;
-  const corruptT = clamp((walkX - 4) / 56, 0, 1);
+  // 9.72–10.00s 黑屏重音顿挫（精准复刻 BV1TkhX6VEvz 黑切转 Drop 1）
+  const blackCut =
+    sec >= 9.72 && sec < 10.0 ? -1 : sec >= 9.66 && sec < 9.72 ? -smoothstep(9.66, 9.72, sec) : 0;
 
-  // 环境色阶从明朗冷白雪原 → 暮紫灰 → 暗红血肉地狱步步压暗
-  const skyColor = isStandOff
-    ? '#10040a'
-    : corruptT < 0.45
-      ? lerpColorHex('#b6dcfa', '#554c73', corruptT / 0.45)
-      : lerpColorHex('#554c73', '#1d0710', (corruptT - 0.45) / 0.55);
+  // 动态光池：为主角胸腹柔白圣光 + 暗红/紫红围堵逆光与血肉山腹紫核提供层次光照
+  const fxLights: FxLight[] = [];
+  if (isStandOff) {
+    // 居中背影胸腹柔和圣白光（不过曝橘纹南瓜头）
+    fxLights.push({
+      at: [golemPos[0] - 0.55, golemPos[1], golemPos[2] + 0.95],
+      color: '#e8f6ff',
+      intensity: 4.8,
+      distance: 8,
+    });
+    if (shot.id === 'drop1Zombies') {
+      // 呼应 f_11：正前方暖金暗红逆光衬出红眼僵尸左右围堵剪影
+      fxLights.push(
+        { at: [golemPos[0] + 10, golemPos[1], golemPos[2] + 6.5], color: '#ff5c38', intensity: 36, distance: 32 },
+        { at: [golemPos[0] + 6, golemPos[1] + 5.5, golemPos[2] + 3.8], color: '#ff1e4a', intensity: 22, distance: 22 },
+        { at: [golemPos[0] + 6, golemPos[1] - 5.5, golemPos[2] + 3.8], color: '#ff1e4a', intensity: 22, distance: 22 },
+      );
+    } else if (shot.id === 'drop1Horde') {
+      fxLights.push(
+        { at: [golemPos[0] + 9, golemPos[1], golemPos[2] + 6.0], color: '#ff285a', intensity: 40, distance: 34 },
+        { at: [golemPos[0] + 7, golemPos[1] + 5.0, golemPos[2] + 3.5], color: '#bf26ff', intensity: 26, distance: 24 },
+        { at: [golemPos[0] + 7, golemPos[1] - 5.0, golemPos[2] + 3.5], color: '#ff244e', intensity: 26, distance: 24 },
+      );
+    } else {
+      // 呼应 f_14：血肉巨山山腹深紫微光 + 前崖暗红背光
+      fxLights.push(
+        { at: [...ANCHORS.fleshCore], color: '#d442ff', intensity: 95, distance: 120 },
+        { at: [golemPos[0] + 18, golemPos[1], golemPos[2] + 18], color: '#ff2454', intensity: 48, distance: 65 },
+      );
+    }
+  } else if (shot.id === 'cut4Wasteland') {
+    fxLights.push(
+      { at: [golemPos[0] - 0.3, golemPos[1] - 0.9, golemPos[2] + 1.15], color: '#eef8ff', intensity: 3.4, distance: 7 },
+      { at: [golemPos[0] + 8, golemPos[1] + 3, golemPos[2] + 4.5], color: '#ff2250', intensity: 26, distance: 28 },
+      { at: [...ANCHORS.fleshCore], color: '#cc3aff', intensity: 80, distance: 110 },
+    );
+  } else {
+    // 前 3 拍轻微主角塑形补光，让雪球与南瓜头在景深背景前更立体清晰
+    fxLights.push({
+      at: [golemPos[0] + 0.6, golemPos[1] - 1.2, golemPos[2] + 1.3],
+      color: shot.id === 'cut1Pure' ? '#fffaf0' : '#eef7ff',
+      intensity: shot.id === 'cut1Pure' ? 2.2 : 3.2,
+      distance: 7,
+    });
+  }
 
-  const fogColor = isStandOff
-    ? '#1e0610'
-    : corruptT < 0.45
-      ? lerpColorHex('#cde7fc', '#4e3f63', corruptT / 0.45)
-      : lerpColorHex('#4e3f63', '#290914', (corruptT - 0.45) / 0.55);
-
-  // 9.72–10.0s 黑屏重音蓄力转场（复刻 BV1TkhX6VEvz 第 10 秒黑切）
-  const blackCut = sec > 9.68 && sec < 10.06 ? -smoothstep(9.68, 9.85, sec) * (1 - smoothstep(9.96, 10.06, sec)) : 0;
-
-  // 机位：0–10s 经典侧拍平滑跟进（主角在画左 1/3）；10–16s 标志性正后方微仰居中背影！
-  const cam: Cam = isStandOff
-    ? {
-        pos: [walkX - lerp(3.6, 2.75, clamp((sec - 10) / 6, 0, 1)), walkY + 0.15, 1.38],
-        tgt: [walkX + 12, walkY, 2.15],
-        lens: 28,
-        roll: Math.sin((sec - 10) * 1.2) * 0.9,
-      }
-    : {
-        pos: [walkX + 1.15, walkY - 4.3, 1.48],
-        tgt: [walkX + 1.55, walkY + 1.4, 1.35],
-        lens: 36,
-        roll: 0,
-      };
-
-  const post: ToonPostConfig = isStandOff
-    ? {
-        focusDist: 3.5,
-        focusRange: 2.6,
-        dofBlur: 5.5,
-        outlinePx: 2.3,
-        outlineMaxDist: 42,
-        outlineColor: '#0c050a',
-        bloomThreshold: 0.74,
-        bloomIntensity: 0.72,
-        vignette: 0.62,
-        colorGrade: [1.06, 0.92, 0.98],
-        exposure: 1.05,
-        flash: blackCut,
-      }
-    : {
-        focusDist: 4.6,
-        focusRange: 2.4,
-        dofBlur: 6.2,
-        outlinePx: 2.4,
-        outlineMaxDist: 34,
-        outlineColor: '#130c14',
-        bloomThreshold: 0.78,
-        bloomIntensity: 0.45 + corruptT * 0.35,
-        vignette: 0.34 + corruptT * 0.24,
-        colorGrade: [lerp(0.98, 1.08, corruptT), lerp(1.01, 0.86, corruptT), lerp(1.04, 0.9, corruptT)],
-        exposure: lerp(1.08, 0.96, corruptT),
-        flash: blackCut,
-      };
-
-  // Drop 1 后极简手书字幕
-  const captionAlpha = smoothstep(10.4, 11.1, sec) * (1 - smoothstep(14.8, 15.6, sec));
+  // Drop 1 怪物随时间微微逼近（0.7 格缓慢压迫）
+  const dropPush = clamp((sec - 10.0) / 4.0, 0, 1) * 0.7;
 
   return (
     <AbsoluteFill>
@@ -109,95 +302,162 @@ export default definePicture(seg, soundUrl, () => {
         height={seg.height}
         cam={cam}
         sec={sec}
-        skyColor={skyColor}
-        fogColor={fogColor}
-        fogNear={isStandOff ? 10 : 12}
-        fogFar={isStandOff ? 76 : 52}
-        post={post}
+        skyColor={theme.skyColor}
+        fogColor={theme.fogColor}
+        fogNear={theme.fogNear}
+        fogFar={theme.fogFar}
+        post={{ ...theme.post, flash: blackCut }}
+        fxLights={fxLights}
       >
-        {/* 场景灯光：随污染从清冷日光切换为戏剧性红紫暗光 + 雪傀儡圣洁纯白聚光！ */}
-        <ambientLight intensity={isStandOff ? 0.38 : lerp(0.85, 0.36, corruptT)} color={isStandOff ? '#522238' : '#d8ebff'} />
+        <ambientLight intensity={theme.ambientIntensity} color={theme.ambientColor} />
         <directionalLight
-          position={[walkX - 18, -22, 32]}
-          intensity={isStandOff ? 0.9 : lerp(1.65, 0.75, corruptT)}
-          color={isStandOff ? '#ff5577' : corruptT < 0.5 ? '#fff8eb' : '#ff8ca4'}
+          position={[golemPos[0] + 24, golemPos[1] - 28, golemPos[2] + 44]}
+          intensity={theme.sunIntensity}
+          color={theme.sunColor}
           castShadow
         />
-        {/* 复刻 BV1TkhX6VEvz 孤勇雪傀儡周身自带的纯白聚光圣辉（与暗红恶土强烈对比！） */}
-        <pointLight
-          position={[walkX - (isStandOff ? 0.8 : 0), walkY - (isStandOff ? 0.2 : 1.2), 1.4]}
-          color="#eef9ff"
-          intensity={isStandOff ? 6.8 : 2.2 + corruptT * 3.5}
-          distance={isStandOff ? 12 : 7}
+
+        {/* 真实 Minecraft 雪山与 Biomancy 血肉上山地形 */}
+        <RealSnowFleshWorld
+          cam={cam}
+          corruptionStage={shot.corruptionStage}
+          terrainGain={theme.terrainGain}
         />
-        {isStandOff && (
-          <>
-            <pointLight position={[walkX + 10, -5, 3]} color="#ff1e4a" intensity={24} distance={26} />
-            <pointLight position={[walkX + 11, 5.5, 3.5]} color="#b824ff" intensity={22} distance={26} />
-            <pointLight position={[walkX + 26, 0, 12]} color="#d430ff" intensity={65} distance={60} />
-          </>
-        )}
 
-        {/* 渐进污染雪原长卷 */}
-        <ProgressiveCorridorTerrain sec={sec} />
+        {/* 开头雪原温柔飘雪，越深入污染区雪花越稀疏 */}
+        <BlizzardDomain
+          simSec={sec}
+          intensity={theme.snowIntensity}
+          center={[golemPos[0] + 4, golemPos[1], golemPos[2]]}
+          avoidCam={cam.pos}
+        />
 
-        {/* 开头雪原温柔飘雪，越入污染区雪花越稀疏 */}
-        <BlizzardDomain simSec={sec} intensity={isStandOff ? 0.08 : lerp(0.28, 0.06, corruptT)} center={[walkX + 4, 2, 0]} avoidCam={cam.pos} />
-
-        {/* 主角：小雪傀儡（0–10s 朝 +X 摇摆前行，10–16s 正面向 +X 傲立于怪物群前！） */}
+        {/* 主角：小雪傀儡（前奏 4 拍 15fps 摇摆朝 +X 行进，Drop 1 居中背影迎战） */}
         <SnowGolem
           pose={{
-            loc: [walkX, walkY, 0.05],
+            loc: golemPos,
             yaw: -90,
-            waddleRoll: isStandOff ? Math.sin(stepSec * 3.6) * 2.5 : waddle,
-            headRot: [isStandOff ? -6 : 2, isStandOff ? Math.sin(stepSec * 2.2) * 4 : -14 + headTilt, isStandOff ? 0 : headTilt * 0.6],
-            leftArm: [isStandOff ? 10 : armSwing, 28],
-            rightArm: [isStandOff ? 10 : -armSwing, -28],
+            waddleRoll: waddle,
+            headRot: isStandOff
+              ? [shot.id === 'drop1Mountain' ? 10 : 2, Math.sin(stepSec * 2.2) * 3.5, 0]
+              : [shot.id === 'cut4Wasteland' ? 5 : 2, -10 + headSway, headSway * 0.5],
+            leftArm: isStandOff ? [10, 34] : [armSwing, 26],
+            rightArm: isStandOff ? [10, -34] : [-armSwing, -26],
+            scale: 1,
           }}
-          holyGlow={isStandOff ? 0.45 : 0.14 + corruptT * 0.3}
+          holyGlow={theme.holyGlow}
         />
 
-        {/* 中段渐进遭遇：Biomancy 2 原生血肉污染动物（血肉猪/鸡/牛/羊与原生肉块！） */}
-        <FleshPig pose={{ loc: [24, 5.5, 0.2], yaw: -145 }} sec={sec} />
-        <FleshChicken pose={{ loc: [29, 4.2, 0.2], yaw: 165 }} sec={sec + 0.5} />
-        <FleshCow pose={{ loc: [41, 6.2, 0.2], yaw: -160 }} sec={sec} />
-        <FleshSheep pose={{ loc: [46, -4.2, 0.2], yaw: 20 }} sec={sec + 0.8} />
-        <FleshBlob pose={{ loc: [51, 4.6, 0.2], yaw: -135 }} variant={{ skin: 'hostile' }} sec={sec} />
-        <FleshBlob pose={{ loc: [56, -3.5, 0.2], yaw: 45 }} variant={{ skin: 'watcher' }} sec={sec + 0.4} />
-        <FleshParasiteZombie loc={[58, 5.8, 0.2]} yaw={-145} sec={sec} phase={0.7} />
-
-        {/* Drop 1（10–16s）重重围堵的血肉生物军团 + 远处雾中隐现的 72 格血肉巨山剪影！ */}
-        {isStandOff && (
+        {/* Cut 2（2.5–5.0s）：草雪恶脉虚化背景中游荡真实 Biomancy 血肉鸡与血肉猪 */}
+        {shot.id === 'cut2Vein' && (
           <group>
-            {/* 左侧与右侧红眼血肉寄生僵尸围堵 */}
-            {[
-              [74.5, -4.4, 70, 0.2],
-              [76.8, -2.5, 82, 1.3],
-              [78.5, -5.8, 65, 2.1],
-              [75.2, 4.6, 112, 0.9],
-              [77.4, 2.7, 98, 2.7],
-              [79.6, 5.4, 120, 1.7],
-              [81.0, -1.2, 92, 3.1],
-              [82.2, 1.6, 86, 0.5],
-            ].map(([zx, zy, zyaw, ph], idx) => (
-              <FleshParasiteZombie key={`st-z-${idx}`} loc={[zx!, zy!, 0.2]} yaw={zyaw!} sec={sec} phase={ph!} scale={1.12} />
+            <FleshChicken pose={{ loc: onGround(787.2 + (sec - 2.5) * 0.25, -557.5, 0), yaw: -115 }} sec={sec} />
+            <FleshChicken pose={{ loc: onGround(785.6, -556.0, 0), yaw: 145 }} sec={sec + 0.6} />
+            <FleshPig pose={{ loc: onGround(789.4 - (sec - 2.5) * 0.2, -555.0, 0), yaw: 120 }} sec={sec + 0.2} />
+            <FleshPig pose={{ loc: onGround(784.0, -554.2, 0), yaw: -155 }} sec={sec + 0.9} />
+          </group>
+        )}
+
+        {/* Cut 3（5.0–7.5s）：重度血肉侵蚀山坡背景浮现血肉牛与血肉羊 */}
+        {shot.id === 'cut3Heavy' && (
+          <group>
+            <FleshCow pose={{ loc: onGround(801.4, -566.2, 0), yaw: 155 }} sec={sec} />
+            <FleshCow pose={{ loc: onGround(804.6, -564.0, 1.0), yaw: 135 }} sec={sec + 0.7} />
+            <FleshSheep pose={{ loc: onGround(800.6, -565.0, 0), yaw: -145 }} sec={sec + 0.35} />
+            <FleshSheep pose={{ loc: onGround(802.8, -567.8, 0), yaw: 168 }} sec={sec + 1.0} />
+          </group>
+        )}
+
+        {/* Cut 4（7.5–10.0s）：血肉荒原中景敌对肉块 + 红眼寄生僵尸，远处血肉巨山压迫现形 */}
+        {shot.id === 'cut4Wasteland' && (
+          <group>
+            <FleshBlob pose={{ loc: onGround(818.6, -570.6, 1.0), yaw: 112 }} variant={{ skin: 'hostile' }} sec={sec} />
+            <FleshBlob pose={{ loc: onGround(820.2, -567.2, 1.0), yaw: 128 }} variant={{ skin: 'watcher' }} sec={sec + 0.45} />
+            <FleshParasiteZombie loc={onGround(820.6, -568.4, 1.0)} yaw={118} sec={sec} phase={0.4} scale={1.08} />
+            <FleshParasiteZombie loc={onGround(822.4, -570.8, 1.0)} yaw={102} sec={sec} phase={1.7} scale={1.12} />
+            <LivingFleshMountainBoss sec={sec} awakeProgress={0.05} coreOverload={0.75} tentacleSweep={0.05} />
+          </group>
+        )}
+
+        {/* Drop 1A（10.0–12.0s，呼应 f_11）：红眼血肉寄生僵尸群 + 监视者/敌对 FleshBlob 潮左右对称夹击逼近！ */}
+        {shot.id === 'drop1Zombies' && (
+          <group>
+            {(
+              [
+                [810.4 - dropPush, -571.0, 74, 0.2, 1.12],
+                [810.4 - dropPush, -577.0, 106, 1.1, 1.12],
+                [812.6 - dropPush, -569.6, 68, 2.0, 1.14],
+                [812.6 - dropPush, -578.4, 112, 0.8, 1.14],
+                [814.8 - dropPush, -570.5, 76, 1.6, 1.16],
+                [814.8 - dropPush, -577.5, 104, 2.7, 1.16],
+                [816.8 - dropPush, -572.2, 84, 0.5, 1.15],
+                [816.8 - dropPush, -575.8, 96, 3.1, 1.15],
+              ] as const
+            ).map(([zx, zy, zyaw, ph, sc], idx) => (
+              <FleshParasiteZombie
+                key={`d1z-${idx}`}
+                loc={onGround(zx, zy, 1.0)}
+                yaw={zyaw}
+                sec={sec}
+                phase={ph}
+                scale={sc}
+              />
             ))}
-            {/* 原生敌对肉块、监视者肉块与血肉牛羊压阵 */}
-            <FleshBlob pose={{ loc: [73.2, 2.6, 0.2], yaw: 120 }} variant={{ skin: 'primordial' }} sec={sec} />
-            <FleshBlob pose={{ loc: [73.8, -2.3, 0.2], yaw: 65 }} variant={{ skin: 'watcher' }} sec={sec + 0.3} />
-            <FleshBlob pose={{ loc: [79.0, 0.2, 0.2], yaw: 90 }} variant={{ skin: 'hostile' }} sec={sec + 0.6} />
-            <FleshCow pose={{ loc: [77.5, -4.8, 0.2], yaw: 55 }} sec={sec} />
-            <FleshSheep pose={{ loc: [78.0, 4.5, 0.2], yaw: 130 }} sec={sec + 0.4} />
-            {/* 极远处血雾中若隐若现的巨大血肉山体剪影（为第二幕拉远埋钩子！） */}
-            <PrimordialFleshTitan loc={[126, 0, -2]} yaw={90} sec={sec} standUp={0} coreOverload={0.9} />
+            <FleshBlob
+              pose={{ loc: onGround(809.4 - dropPush * 0.6, -572.2, 1.0), yaw: 70 }}
+              variant={{ skin: 'watcher' }}
+              sec={sec}
+            />
+            <FleshBlob
+              pose={{ loc: onGround(809.6 - dropPush * 0.6, -575.8, 1.0), yaw: 112 }}
+              variant={{ skin: 'hostile' }}
+              sec={sec + 0.35}
+            />
+            <FleshBlob
+              pose={{ loc: onGround(813.4 - dropPush * 0.8, -573.9, 1.0), yaw: 90 }}
+              variant={{ skin: 'primordial' }}
+              sec={sec + 0.7}
+            />
+          </group>
+        )}
+
+        {/* Drop 1B（12.0–14.0s）：畸变血肉牛羊 + 原生肉块大军蜂拥围堵，暗红逆光拉满剪影张力！ */}
+        {shot.id === 'drop1Horde' && (
+          <group>
+            <FleshCow pose={{ loc: onGround(811.2 - dropPush * 0.5, -570.8, 1.0), yaw: 72 }} sec={sec} />
+            <FleshCow pose={{ loc: onGround(811.4 - dropPush * 0.5, -577.2, 1.0), yaw: 108 }} sec={sec + 0.5} />
+            <FleshCow pose={{ loc: onGround(815.2 - dropPush * 0.6, -573.8, 1.0), yaw: 90 }} sec={sec + 0.9} />
+            <FleshSheep pose={{ loc: onGround(810.0 - dropPush * 0.4, -572.3, 1.0), yaw: 68 }} sec={sec + 0.2} />
+            <FleshSheep pose={{ loc: onGround(810.2 - dropPush * 0.4, -575.7, 1.0), yaw: 114 }} sec={sec + 0.8} />
+            <FleshPig pose={{ loc: onGround(813.2 - dropPush * 0.5, -571.6, 1.0), yaw: 80 }} sec={sec + 0.4} />
+            <FleshPig pose={{ loc: onGround(813.2 - dropPush * 0.5, -576.4, 1.0), yaw: 100 }} sec={sec + 1.1} />
+            <FleshBlob pose={{ loc: onGround(809.2, -572.6, 1.0), yaw: 76 }} variant={{ skin: 'primordial' }} sec={sec} />
+            <FleshBlob pose={{ loc: onGround(809.4, -575.4, 1.0), yaw: 104 }} variant={{ skin: 'hostile' }} sec={sec + 0.3} />
+            <FleshBlob pose={{ loc: onGround(812.0, -573.9, 1.0), yaw: 90 }} variant={{ skin: 'watcher' }} sec={sec + 0.6} />
+            <FleshBlob pose={{ loc: onGround(814.5, -569.8, 1.0), yaw: 66 }} variant={{ skin: 'hostile' }} sec={sec + 0.85} />
+            <FleshBlob pose={{ loc: onGround(814.5, -578.2, 1.0), yaw: 116 }} variant={{ skin: 'primordial' }} sec={sec + 1.1} />
+            <FleshParasiteZombie loc={onGround(813.8, -569.2, 1.0)} yaw={65} sec={sec} phase={0.6} scale={1.14} />
+            <FleshParasiteZombie loc={onGround(813.8, -578.8, 1.0)} yaw={115} sec={sec} phase={2.1} scale={1.14} />
+          </group>
+        )}
+
+        {/* Drop 1C（14.0–16.0s，呼应 f_14）：居中背影正前方拔地而起整座 1×1×1 Biomancy 三峰血肉巨山 + 蛰伏山腹动态器官层！ */}
+        {shot.id === 'drop1Mountain' && (
+          <group>
+            <LivingFleshMountainBoss
+              sec={sec}
+              awakeProgress={lerp(0.08, 0.2, clamp((sec - 14.0) / 2.0, 0, 1))}
+              coreOverload={lerp(0.85, 1.15, clamp((sec - 14.0) / 2.0, 0, 1))}
+              tentacleSweep={0.12}
+            />
+            {/* 近中景两翼少量暗影生物勾勒空间纵深，中心视野彻底让位给遮天血肉巨山 */}
+            <FleshParasiteZombie loc={onGround(811.8, -569.4, 1.0)} yaw={68} sec={sec} phase={0.3} scale={1.1} />
+            <FleshParasiteZombie loc={onGround(811.8, -578.6, 1.0)} yaw={112} sec={sec} phase={1.9} scale={1.1} />
+            <FleshBlob pose={{ loc: onGround(810.5, -570.8, 1.0), yaw: 72 }} variant={{ skin: 'watcher' }} sec={sec} />
+            <FleshBlob pose={{ loc: onGround(810.5, -577.2, 1.0), yaw: 108 }} variant={{ skin: 'hostile' }} sec={sec + 0.5} />
           </group>
         )}
       </ToonHandDrawnCanvas>
-
-      <HudOverlay
-        sec={sec}
-        caption={captionAlpha > 0.02 ? { text: '即便弱小无知，也不曾退缩', opacity: captionAlpha, tone: 'white' } : null}
-      />
     </AbsoluteFill>
   );
 });
