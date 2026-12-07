@@ -366,9 +366,9 @@ export default definePicture(seg, soundUrl, () => {
     ...boostRingLights(ACT3_BOOST_RINGS, sec),
   ];
 
-  // 天色在泰坦落地瞬间骤转为狂啸永冬暴风雪冰青暗天
-  const skyColor = blendHex('#1a0712', '#17304b', blizzardPower);
-  const fogColor = blendHex('#2d0b1a', '#5383b0', blizzardPower);
+  // 永冬暴风雪锁天：厚重冷灰蓝白毛风浓雾压低能见度（远山彻底没入风雪，但 80 格内血肉巨山与冰锥仍能从风雪中锐利穿透！）
+  const skyColor = blendHex('#283c54', '#5c7e9e', blizzardPower);
+  const fogColor = blendHex('#3b5169', '#88adc9', blizzardPower);
   const impactFlash =
     (sec > 1.67 && sec < 1.92 ? (1 - Math.abs(sec - 1.74) / 0.18) * 0.28 : 0) +
     (sec > 11.68 && sec < 11.92 ? (1 - Math.abs(sec - 11.73) / 0.19) * 0.16 : 0);
@@ -398,8 +398,8 @@ export default definePicture(seg, soundUrl, () => {
         sec={sec}
         skyColor={skyColor}
         fogColor={fogColor}
-        fogNear={34}
-        fogFar={310}
+        fogNear={lerp(24, 16, blizzardPower)}
+        fogFar={lerp(195, 168, blizzardPower)}
         post={post}
         shocks={ACT3_BASE_SHOCKS}
         shockTubes={ACT3_SHOCK_TUBES}

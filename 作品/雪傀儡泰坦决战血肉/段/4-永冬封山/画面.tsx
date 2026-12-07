@@ -270,10 +270,10 @@ export default definePicture(seg, soundUrl, () => {
   // 11.9–12.3s 暴雪骤停真空定格：锁死暴风雪模拟时钟为 11.9，万千雪粒悬停半空！
   const blizzardSimSec = isFreeze ? 11.9 : sec >= 12.3 ? sec - 0.4 : sec;
   const blizzardIntensity = isPeace
-    ? lerp(0.55, 0.18, smoothstep(14.4, 16.5, sec))
+    ? lerp(0.45, 0.12, smoothstep(14.4, 16.2, sec))
     : isBurial
-      ? 1.22
-      : 1.05;
+      ? 1.25
+      : 1.12;
   // 晴空尾声彻底清零天穹坍塌（防止竖直白光柱残留在晴空雪山画面上！）
   const skyCollapse = isPeace ? 0 : smoothstep(12.3, 13.85, sec) * (1 - smoothstep(13.9, 14.38, sec));
 
@@ -451,17 +451,17 @@ export default definePicture(seg, soundUrl, () => {
   const endFadeBlack = -smoothstep(16.65, 17.38, sec);
   const flashVal = whiteoutFlash > 0.01 ? whiteoutFlash : fistFlash > 0.01 ? fistFlash : endFadeBlack;
 
-  // 天空色彩：永冬暗青 → 过载紫红绝境 → 暴雪封山 → 晴空冬日湛蓝（与第一幕首尾呼应！）
+  // 天空与白毛风雪雾：终战暴雪期压低能见度（远山彻底没入风雪，80 格主战场轮廓穿透风雪清晰锐利），14.4s 封山后豁然放晴湛蓝！
   const skyColor = isPeace
-    ? blendHex('#4f7fa8', '#98c9f5', smoothstep(14.4, 16.0, sec))
+    ? blendHex('#76a4ca', '#98c9f5', smoothstep(14.4, 16.0, sec))
     : isCounter || isFreeze
-      ? blendHex('#192d46', '#2b0b25', smoothstep(8.6, 9.5, sec))
-      : '#162b42';
+      ? blendHex('#47627d', '#3e1e3b', smoothstep(8.6, 9.5, sec))
+      : '#5b7d9e';
   const fogColor = isPeace
-    ? blendHex('#7baad1', '#d2ebff', smoothstep(14.4, 16.0, sec))
+    ? blendHex('#b2d3ec', '#d2ebff', smoothstep(14.4, 16.0, sec))
     : isCounter || isFreeze
-      ? '#481637'
-      : '#4d7ca8';
+      ? '#5b3056'
+      : '#87acc9';
 
   const post: ToonPostConfig = {
     focusDist: isPeace ? lerp(115, 19, smoothstep(14.4, 17.1, sec)) : isFreeze ? 20.5 : 58,
@@ -494,8 +494,8 @@ export default definePicture(seg, soundUrl, () => {
         sec={sec}
         skyColor={skyColor}
         fogColor={fogColor}
-        fogNear={34}
-        fogFar={340}
+        fogNear={isPeace ? lerp(18, 42, smoothstep(14.4, 16.0, sec)) : isFreeze ? 18 : 16}
+        fogFar={isPeace ? lerp(155, 340, smoothstep(14.4, 16.0, sec)) : isFreeze ? 185 : 172}
         post={post}
         shocks={isPeace ? [] : ACT4_BASE_SHOCKS}
         shockTubes={isPeace ? [] : ACT4_SHOCK_TUBES}

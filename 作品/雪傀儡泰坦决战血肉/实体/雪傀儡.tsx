@@ -7,7 +7,7 @@
 // 3. 强化雪傀儡（暴雪塑军单兵：冰棱护甲与逐层方块堆叠塑形入场）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { clamp, lerp, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
@@ -59,32 +59,7 @@ const PX = 1 / 16;
 
 const ICE_CORE_RGB = hexRgb('#d8fbff');
 const ICE_MID_RGB = hexRgb('#64dcff');
-const ICE_EDGE_RGB = hexRgb('#269bff');
 const HOLY_RGB = hexRgb('#f2faff');
-
-type OrbitCrystal = {
-  ang0: number;
-  radius: number;
-  zOff: number;
-  speed: number;
-  size: [number, number, number];
-  tilt: [number, number, number];
-  isIce: boolean;
-};
-
-// 凝雪巨拳周围确定性螺旋轨道雪晶碎片（12 颗，纯种子生成）
-const FIST_CRYSTALS: readonly OrbitCrystal[] = (() => {
-  const rng = mulberry32(20261207);
-  return Array.from({ length: 12 }, (_, i) => ({
-    ang0: (i / 12) * Math.PI * 2 + (rng() - 0.5) * 0.28,
-    radius: (6.4 + rng() * 3.6) * PX,
-    zOff: (-5.5 - rng() * 11.5) * PX,
-    speed: 2.2 + rng() * 2.4,
-    size: [(0.9 + rng() * 0.8) * PX, (0.9 + rng() * 0.8) * PX, (1.4 + rng() * 1.4) * PX],
-    tilt: [rng() * Math.PI, rng() * Math.PI, rng() * Math.PI],
-    isIce: i % 3 !== 0,
-  }));
-})();
 
 // 重伤右肩崩缺处散裂剥离的雪块残渣（确定性分布）
 const SHATTER_CHUNKS: readonly {
@@ -95,32 +70,14 @@ const SHATTER_CHUNKS: readonly {
   minDmg: number;
 }[] = [
   { pos: [4.2 * PX, 2.2 * PX, 7.6 * PX], rot: [0.35, -0.45, 0.2], size: [2.1 * PX, 2.2 * PX, 2.0 * PX], isIce: false, minDmg: 0.35 },
-  { pos: [5.4 * PX, -1.6 * PX, 6.2 * PX], rot: [-0.28, 0.52, -0.3], size: [1.8 * PX, 2.0 * PX, 2.4 * PX], isIce: true, minDmg: 0.4 },
+  { pos: [5.4 * PX, -1.6 * PX, 6.2 * PX], rot: [-0.28, 0.52, -0.3], size: [1.8 * PX, 2.0 * PX, 2.4 * PX], isIce: false, minDmg: 0.4 },
   { pos: [3.6 * PX, -3.4 * PX, 4.1 * PX], rot: [0.42, 0.25, 0.4], size: [2.2 * PX, 1.9 * PX, 2.1 * PX], isIce: false, minDmg: 0.45 },
   { pos: [6.0 * PX, 0.8 * PX, 3.0 * PX], rot: [-0.5, -0.3, 0.6], size: [1.5 * PX, 1.5 * PX, 1.8 * PX], isIce: false, minDmg: 0.5 },
-  { pos: [4.8 * PX, 3.5 * PX, 1.8 * PX], rot: [0.22, 0.65, -0.25], size: [1.9 * PX, 1.6 * PX, 1.6 * PX], isIce: true, minDmg: 0.55 },
+  { pos: [4.8 * PX, 3.5 * PX, 1.8 * PX], rot: [0.22, 0.65, -0.25], size: [1.9 * PX, 1.6 * PX, 1.6 * PX], isIce: false, minDmg: 0.55 },
   { pos: [6.5 * PX, -2.5 * PX, 8.6 * PX], rot: [0.6, -0.4, 0.5], size: [1.4 * PX, 1.7 * PX, 1.4 * PX], isIce: false, minDmg: 0.6 },
 ];
 
-// 背部外翘锯齿冰脊翼刺定义（左右镜像各 4 根，从肩背向上外展成极具威慑力的冰山轮廓）
-const BACK_SPINES: readonly {
-  x: number;
-  y: number;
-  z: number;
-  rotX: number;
-  rotY: number;
-  rotZ: number;
-  w: number;
-  d: number;
-  h: number;
-}[] = [
-  { x: 3.1, y: -5.4, z: 8.8, rotX: -0.58, rotY: 0.28, rotZ: -0.18, w: 1.8, d: 2.0, h: 6.4 },
-  { x: 4.5, y: -5.0, z: 6.4, rotX: -0.68, rotY: 0.42, rotZ: -0.22, w: 1.6, d: 1.8, h: 5.5 },
-  { x: 3.6, y: -5.3, z: 3.6, rotX: -0.78, rotY: 0.34, rotZ: -0.14, w: 1.5, d: 1.7, h: 4.6 },
-  { x: 2.2, y: -5.5, z: 1.2, rotX: -0.84, rotY: 0.2, rotZ: -0.1, w: 1.4, d: 1.5, h: 3.8 },
-];
-
-/** 凝雪巨拳（单侧）：多层棱角雪块 + 6 根外凸蓝冰指节/倒钩棘刺 + 环绕旋转雪晶 + GlowQuads 寒气光丝 */
+// 凝雪巨拳（单侧，仅第四幕挥拳砸核时短暂显现）：以纯白厚重积雪巨拳为主体，仅指节边缘点缀克制冰霜棱角，杜绝花哨青蓝塑料块
 const FrostFistAssembly: React.FC<{
   side: -1 | 1;
   grow: number;
@@ -130,105 +87,36 @@ const FrostFistAssembly: React.FC<{
   frostArmor: THREE.Material;
   packedIceMat: THREE.Material;
   iceFlameCore: THREE.Material;
-}> = ({ side, grow, worldScale, sec, snowMat, frostArmor, packedIceMat, iceFlameCore }) => {
-  // 拳锋环绕的螺旋寒气光丝：GlowQuads 线宽按世界空间（格）计算，不随父级 scale 缩放
+}> = ({ side, grow, worldScale, sec, snowMat, packedIceMat }) => {
   const auraGlows = useMemo(() => {
     const out: Glow[] = [];
-    const streakCount = 14;
-    const widthWorld = clamp(0.11 * (worldScale / 15.5), 0.02, 0.16) * grow;
+    const streakCount = 8;
+    const widthWorld = clamp(0.08 * (worldScale / 15.5), 0.02, 0.12) * grow;
     for (let i = 0; i < streakCount; i++) {
       const f = i / streakCount;
-      const baseAng = f * Math.PI * 2 + sec * (3.4 + (i % 3) * 0.65) * side;
-      const arcSpan = 0.72 + (i % 4) * 0.12;
-      const r0 = (5.4 + (i % 3) * 1.45) * PX;
-      const r1 = r0 + 0.9 * PX;
-      const z0 = (3.8 - f * 12.2) * PX;
-      const z1 = z0 - 2.6 * PX;
+      const baseAng = f * Math.PI * 2 + sec * (3.2 + (i % 3) * 0.5) * side;
+      const r0 = (5.6 + (i % 2) * 1.1) * PX;
+      const z0 = (2.5 - f * 9.5) * PX;
       const a: V3 = [Math.cos(baseAng) * r0, Math.sin(baseAng) * r0, z0];
-      const b: V3 = [Math.cos(baseAng + arcSpan * side) * r1, Math.sin(baseAng + arcSpan * side) * r1, z1];
-      const col = i % 3 === 0 ? ICE_CORE_RGB : i % 2 === 0 ? ICE_MID_RGB : ICE_EDGE_RGB;
-      out.push(new Glow(a, b, widthWorld, col, (0.55 + 0.3 * (i % 2)) * grow, i % 3 === 0 ? 0.8 : 0.35, 0.15));
+      const b: V3 = [Math.cos(baseAng + 0.65 * side) * (r0 + 0.6 * PX), Math.sin(baseAng + 0.65 * side) * (r0 + 0.6 * PX), z0 - 2.2 * PX];
+      out.push(new Glow(a, b, widthWorld, i % 2 === 0 ? HOLY_RGB : ICE_CORE_RGB, 0.48 * grow, 0.5, 0.15));
     }
-    // 拳锋冰核爆发微辉
-    out.push(new Glow([0, 0, -7.8 * PX], undefined, clamp(0.95 * (worldScale / 15.5), 0.12, 1.3) * grow, ICE_MID_RGB, 0.42 * grow, 0.55, 0.2));
     return out;
   }, [side, grow, worldScale, sec]);
 
   return (
-    <group position={[0, 0, -11.4 * PX]} scale={[grow, grow, grow]}>
-      {/* 腕部阶梯冰锁环（衔接前臂与巨拳） */}
-      <mesh position={[0, 0, 5.4 * PX]} material={packedIceMat} castShadow>
-        <boxGeometry args={[6.8 * PX, 6.8 * PX, 2.4 * PX]} />
+    <group position={[0, 0, -11.2 * PX]} scale={[grow, grow, grow]}>
+      {/* 凝雪重拳主体：纯白棱角厚雪块叠加（干练厚重，绝不挂满花哨蓝冰刺） */}
+      <mesh position={[0, 0, -0.8 * PX]} material={snowMat} castShadow receiveShadow>
+        <boxGeometry args={[8.8 * PX, 8.8 * PX, 9.6 * PX]} />
       </mesh>
-      <mesh position={[0, 0, 3.8 * PX]} material={frostArmor} castShadow>
-        <boxGeometry args={[8.2 * PX, 8.2 * PX, 2.2 * PX]} />
+      <mesh position={[side * 1.0 * PX, 0.9 * PX, -2.2 * PX]} material={snowMat} castShadow>
+        <boxGeometry args={[7.4 * PX, 7.6 * PX, 7.2 * PX]} />
       </mesh>
-
-      {/* 多层立体棱角雪块拳身（主核 + 错位叠咬拳壳，杜绝单一死板正方体） */}
-      <mesh position={[0, 0, -1.2 * PX]} material={snowMat} castShadow receiveShadow>
-        <boxGeometry args={[9.4 * PX, 9.4 * PX, 10.6 * PX]} />
+      {/* 拳锋薄层结霜压雪棱面 */}
+      <mesh position={[0, 0, -6.0 * PX]} material={packedIceMat} castShadow>
+        <boxGeometry args={[6.4 * PX, 6.4 * PX, 2.0 * PX]} />
       </mesh>
-      <mesh position={[side * 1.4 * PX, 1.2 * PX, -2.6 * PX]} rotation={[0.06, side * 0.08, 0.04]} material={snowMat} castShadow>
-        <boxGeometry args={[8.4 * PX, 8.6 * PX, 8.2 * PX]} />
-      </mesh>
-      <mesh position={[-side * 1.1 * PX, -1.1 * PX, -0.4 * PX]} rotation={[-0.05, -side * 0.06, 0]} material={packedIceMat} castShadow>
-        <boxGeometry args={[8.2 * PX, 7.6 * PX, 7.4 * PX]} />
-      </mesh>
-      {/* 拳背厚重浮冰装甲板 */}
-      <mesh position={[0, 4.9 * PX, -1.8 * PX]} rotation={[0.14, 0, 0]} material={frostArmor} castShadow>
-        <boxGeometry args={[7.4 * PX, 2.2 * PX, 8.0 * PX]} />
-      </mesh>
-      <mesh position={[side * 4.8 * PX, 0.4 * PX, -2.4 * PX]} rotation={[0, side * 0.16, 0]} material={frostArmor} castShadow>
-        <boxGeometry args={[2.3 * PX, 6.4 * PX, 7.2 * PX]} />
-      </mesh>
-
-      {/* 外凸锐利蓝冰指节棘刺（4 根正面指节撞角 + 2 根侧边斜刺冰刃） */}
-      {[-2.8, -0.95, 0.95, 2.8].map((kx, idx) => {
-        const len = idx === 1 || idx === 2 ? 4.8 : 3.7;
-        return (
-          <group key={`knuckle-${idx}`} position={[kx * PX, 2.6 * PX, (-6.2 - (idx === 1 || idx === 2 ? 0.6 : 0)) * PX]}>
-            <mesh rotation={[0.26, 0, 0]} material={frostArmor} castShadow>
-              <boxGeometry args={[1.55 * PX, 1.9 * PX, len * PX]} />
-            </mesh>
-            <mesh position={[0, 0.35 * PX, -len * 0.48 * PX]} rotation={[0.26, 0, 0]} material={iceFlameCore}>
-              <boxGeometry args={[0.85 * PX, 1.05 * PX, len * 0.55 * PX]} />
-            </mesh>
-          </group>
-        );
-      })}
-      {/* 外侧斜翘蓝冰肘刃 */}
-      <mesh position={[side * 5.6 * PX, -0.8 * PX, 1.2 * PX]} rotation={[0.32, side * 0.52, 0]} material={frostArmor} castShadow>
-        <boxGeometry args={[1.6 * PX, 2.2 * PX, 5.4 * PX]} />
-      </mesh>
-      <mesh position={[side * 6.0 * PX, 1.8 * PX, -3.6 * PX]} rotation={[-0.25, side * 0.44, 0]} material={packedIceMat} castShadow>
-        <boxGeometry args={[1.4 * PX, 1.8 * PX, 4.4 * PX]} />
-      </mesh>
-
-      {/* 拳锋底部冲击冰核晶簇 */}
-      <mesh position={[0, 0, -7.2 * PX]} material={iceFlameCore}>
-        <boxGeometry args={[4.4 * PX, 4.4 * PX, 3.0 * PX]} />
-      </mesh>
-      <mesh position={[0, 0, -8.8 * PX]} rotation={[0, 0, Math.PI / 4]} material={frostArmor}>
-        <boxGeometry args={[2.8 * PX, 2.8 * PX, 2.4 * PX]} />
-      </mesh>
-
-      {/* 环绕拳锋螺旋旋转的 12 颗微型雪晶碎片 */}
-      {FIST_CRYSTALS.map((c, idx) => {
-        const ang = c.ang0 + sec * c.speed * side;
-        const bob = Math.sin(sec * 4.5 + idx) * 0.55 * PX;
-        return (
-          <mesh
-            key={`fc-${idx}`}
-            position={[Math.cos(ang) * c.radius, Math.sin(ang) * c.radius, c.zOff + 4 * PX + bob]}
-            rotation={[c.tilt[0] + sec * 2.2, c.tilt[1] + sec * 1.8, c.tilt[2] + ang]}
-            material={c.isIce ? frostArmor : snowMat}
-          >
-            <boxGeometry args={c.size} />
-          </mesh>
-        );
-      })}
-
-      {/* 环绕拳锋的 GlowQuads 冰蓝寒气光丝 */}
       <GlowQuads items={auraGlows} nearFade={[2.2, 4.8]} />
     </group>
   );
@@ -395,7 +283,6 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
 
   const headWidth = titan ? 0.74 : 0.66;
   const heavyChestDmg = dmg > 0.35;
-  const lostRightShoulder = dmg > 0.52;
   const brokenRightArm = dmg > 0.58;
   const headCracked = dmg > 0.36 || headOnly;
 
@@ -407,58 +294,10 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
     >
       {!headOnly && (
         <>
-          {/* 底部大雪球（12×12×10 px） */}
+          {/* 底部大雪球（12×12×10 px）：忠实还原泰坦模组纯白雪傀儡泰坦干净廓形，绝不在身上乱挂杂乱青冰裙甲！ */}
           <mesh position={[0, 0, 5 * PX]} castShadow receiveShadow material={mats.snowBody}>
             <boxGeometry args={[12 * PX, 12 * PX, 10 * PX]} />
           </mesh>
-          {/* 泰坦底盘：多层阶梯冰霜重甲护裙 + 冰蓝霜脉底沿 */}
-          {titan && (
-            <group position={[0, 0, 5 * PX]}>
-              {/* 正面三段阶梯浮冰前裙甲 */}
-              <mesh position={[0, 6.2 * PX, -1.2 * PX]} material={mats.packedIceMat} castShadow>
-                <boxGeometry args={[10.8 * PX, 1.4 * PX, 6.6 * PX]} />
-              </mesh>
-              <mesh position={[0, 6.8 * PX, -2.0 * PX]} material={mats.frostArmor} castShadow>
-                <boxGeometry args={[4.4 * PX, 1.1 * PX, 6.2 * PX]} />
-              </mesh>
-              <mesh position={[0, 7.1 * PX, -4.4 * PX]} material={dynMats.iceFlameCore}>
-                <boxGeometry args={[1.6 * PX, 0.7 * PX, 2.2 * PX]} />
-              </mesh>
-              {/* 左侧宽厚斜倾双层冰胯甲 */}
-              <mesh position={[-6.3 * PX, 0, -0.8 * PX]} rotation={[0, 0.1, 0]} material={mats.frostArmor} castShadow>
-                <boxGeometry args={[1.8 * PX, 9.6 * PX, 7.4 * PX]} />
-              </mesh>
-              <mesh position={[-7.1 * PX, -0.5 * PX, -1.8 * PX]} rotation={[0, 0.18, 0]} material={mats.packedIceMat} castShadow>
-                <boxGeometry args={[1.2 * PX, 6.4 * PX, 5.2 * PX]} />
-              </mesh>
-              {/* 右侧冰胯甲（高伤时残破大半） */}
-              {dmg < 0.72 && (
-                <>
-                  <mesh position={[6.3 * PX, 0, -0.8 * PX]} rotation={[0, -0.1, 0]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[1.8 * PX, 9.6 * PX, 7.4 * PX]} />
-                  </mesh>
-                  <mesh position={[7.1 * PX, -0.5 * PX, -1.8 * PX]} rotation={[0, -0.18, 0]} material={mats.packedIceMat} castShadow>
-                    <boxGeometry args={[1.2 * PX, 6.4 * PX, 5.2 * PX]} />
-                  </mesh>
-                </>
-              )}
-              {/* 背面阶梯厚雪尾裙与外翘冻雪披风下摆 */}
-              <mesh position={[0, -6.3 * PX, -1.2 * PX]} rotation={[-0.12, 0, 0]} material={mats.packedIceMat} castShadow>
-                <boxGeometry args={[10.4 * PX, 1.5 * PX, 7.4 * PX]} />
-              </mesh>
-              {[-3.4, 0, 3.4].map((cx, i) => (
-                <mesh
-                  key={`skirt-cape-${i}`}
-                  position={[cx * PX, (-7.1 - (i === 1 ? 0.4 : 0)) * PX, -1.6 * PX]}
-                  rotation={[-0.26, 0, 0]}
-                  material={i === 1 ? mats.frostArmor : mats.powderSnowMat}
-                  castShadow
-                >
-                  <boxGeometry args={[(i === 1 ? 3.2 : 2.5) * PX, 1.0 * PX, (i === 1 ? 8.2 : 6.6) * PX]} />
-                </mesh>
-              ))}
-            </group>
-          )}
         </>
       )}
 
@@ -506,205 +345,67 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
               </group>
             )}
 
-            {/* 原版小雪傀儡专属细节：胸前 3 颗竖排炭黑纽扣 + 柔和圣白辉光内衬（不写深度不误触发黑描边） */}
-            {!titan && (
-              <group position={[0, 0, 5 * PX]}>
-                {[2.6, 0, -2.6].map((bz, i) => (
-                  <mesh key={`btn-${i}`} position={[0, 5.08 * PX, bz * PX]} material={dynMats.buttonMat}>
-                    <boxGeometry args={[1.1 * PX, 0.35 * PX, 1.1 * PX]} />
-                  </mesh>
-                ))}
-                {holyGlow > 0.18 && (
-                  <mesh position={[0, 0, -0.4 * PX]} material={dynMats.holyHalo}>
-                    <boxGeometry args={[10.8 * PX, 10.8 * PX, 10.6 * PX]} />
-                  </mesh>
-                )}
-              </group>
-            )}
-
-            {/* 泰坦形态：精致多层冰霜重胸甲 + 冰霜符文核心 + 双侧阶梯蓝冰肩甲 + 背部外翘锯齿冰脊与披风！ */}
-            {titan && (
-              <group position={[0, 0, 5 * PX]}>
-                {/* 多层胸甲护板（上下浮冰护胸 + 锁骨冰领） */}
-                <mesh position={[heavyChestDmg ? -1.4 * PX : 0, 5.1 * PX, 2.8 * PX]} rotation={[-0.14, 0, 0]} material={mats.packedIceMat} castShadow>
-                  <boxGeometry args={[(heavyChestDmg ? 6.8 : 9.4) * PX, 1.3 * PX, 3.2 * PX]} />
+            {/* 胸前 3 颗经典原版竖排炭黑纽扣（小雪傀儡与泰坦形态均保留纯正原版雪傀儡气质，绝不在胸背乱贴青冰盔甲刺！） */}
+            <group position={[0, 0, 5 * PX]}>
+              {[2.6, 0, -2.6].map((bz, i) => (
+                <mesh key={`btn-${i}`} position={[0, 5.08 * PX, bz * PX]} material={dynMats.buttonMat}>
+                  <boxGeometry args={[1.1 * PX, 0.35 * PX, 1.1 * PX]} />
                 </mesh>
-                <mesh position={[heavyChestDmg ? -1.2 * PX : 0, 5.0 * PX, -2.7 * PX]} rotation={[0.12, 0, 0]} material={mats.frostArmor} castShadow>
-                  <boxGeometry args={[(heavyChestDmg ? 7.0 : 8.8) * PX, 1.2 * PX, 2.8 * PX]} />
+              ))}
+              {!titan && holyGlow > 0.18 && (
+                <mesh position={[0, 0, -0.4 * PX]} material={dynMats.holyHalo}>
+                  <boxGeometry args={[10.8 * PX, 10.8 * PX, 10.6 * PX]} />
                 </mesh>
-                {/* 锁骨厚重冰晶高领 */}
-                <mesh position={[0, 3.6 * PX, 4.9 * PX]} rotation={[-0.25, 0, 0]} material={mats.frostArmor} castShadow>
-                  <boxGeometry args={[8.4 * PX, 2.0 * PX, 1.8 * PX]} />
-                </mesh>
+              )}
+            </group>
 
-                {/* 胸口冰霜符文核心（暗冰八角外框 + 蓝冰十字星芒 + 发光冰核棱晶 + 肋部导能符文条） */}
-                <group position={[0, 5.28 * PX, 0.2 * PX]}>
-                  <mesh material={dynMats.darkRuneFrame}>
-                    <boxGeometry args={[4.4 * PX, 0.8 * PX, 4.4 * PX]} />
-                  </mesh>
-                  <mesh position={[0, 0.18 * PX, 0]} rotation={[0, Math.PI / 4, 0]} material={mats.frostArmor}>
-                    <boxGeometry args={[3.4 * PX, 0.9 * PX, 3.4 * PX]} />
-                  </mesh>
-                  <mesh position={[0, 0.34 * PX, 0]} material={dynMats.iceFlameCore}>
-                    <boxGeometry args={[1.4 * PX, 0.8 * PX, 3.6 * PX]} />
-                  </mesh>
-                  <mesh position={[0, 0.34 * PX, 0]} material={dynMats.iceFlameCore}>
-                    <boxGeometry args={[3.6 * PX, 0.8 * PX, 1.4 * PX]} />
-                  </mesh>
-                  <mesh position={[0, 0.48 * PX, 0]} rotation={[0, Math.PI / 4, 0]} material={dynMats.iceFlameCore}>
-                    <boxGeometry args={[1.8 * PX, 0.7 * PX, 1.8 * PX]} />
-                  </mesh>
-                  {/* 左侧护肋导能冰纹 */}
-                  <mesh position={[-3.4 * PX, -0.1 * PX, 0.9 * PX]} rotation={[0, 0.12, 0]} material={dynMats.emberDim}>
-                    <boxGeometry args={[2.4 * PX, 0.5 * PX, 0.55 * PX]} />
-                  </mesh>
-                  <mesh position={[-3.2 * PX, -0.1 * PX, -0.9 * PX]} rotation={[0, 0.12, 0]} material={dynMats.emberDim}>
-                    <boxGeometry args={[2.1 * PX, 0.5 * PX, 0.55 * PX]} />
-                  </mesh>
-                  {!heavyChestDmg && (
-                    <>
-                      <mesh position={[3.4 * PX, -0.1 * PX, 0.9 * PX]} rotation={[0, -0.12, 0]} material={dynMats.emberDim}>
-                        <boxGeometry args={[2.4 * PX, 0.5 * PX, 0.55 * PX]} />
-                      </mesh>
-                      <mesh position={[3.2 * PX, -0.1 * PX, -0.9 * PX]} rotation={[0, -0.12, 0]} material={dynMats.emberDim}>
-                        <boxGeometry args={[2.1 * PX, 0.5 * PX, 0.55 * PX]} />
-                      </mesh>
-                    </>
-                  )}
-                </group>
-
-                {/* 左侧多层阶梯蓝冰/浮冰重肩甲 + 3 根锯齿肩棘 */}
-                <group position={[-5.9 * PX, 0, 3.4 * PX]}>
-                  <mesh rotation={[0, -0.22, 0]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[3.4 * PX, 8.8 * PX, 3.8 * PX]} />
-                  </mesh>
-                  <mesh position={[-1.0 * PX, 0, 1.8 * PX]} rotation={[0, -0.32, 0]} material={mats.packedIceMat} castShadow>
-                    <boxGeometry args={[2.6 * PX, 7.2 * PX, 2.2 * PX]} />
-                  </mesh>
-                  <mesh position={[-1.4 * PX, 2.2 * PX, 3.8 * PX]} rotation={[0.18, -0.42, 0]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[1.4 * PX, 1.8 * PX, 4.6 * PX]} />
-                  </mesh>
-                  <mesh position={[-1.8 * PX, -0.2 * PX, 4.4 * PX]} rotation={[0.04, -0.48, 0]} material={mats.packedIceMat} castShadow>
-                    <boxGeometry args={[1.6 * PX, 2.1 * PX, 5.8 * PX]} />
-                  </mesh>
-                  <mesh position={[-1.3 * PX, -2.4 * PX, 3.4 * PX]} rotation={[-0.2, -0.38, 0]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[1.3 * PX, 1.7 * PX, 4.2 * PX]} />
-                  </mesh>
-                </group>
-
-                {/* 右侧多层阶梯重肩甲（重伤时崩碎，只剩残留冰茬） */}
-                {!lostRightShoulder ? (
-                  <group position={[5.9 * PX, 0, 3.4 * PX]}>
-                    <mesh rotation={[0, 0.22, 0]} material={mats.frostArmor} castShadow>
-                      <boxGeometry args={[3.4 * PX, 8.8 * PX, 3.8 * PX]} />
-                    </mesh>
-                    <mesh position={[1.0 * PX, 0, 1.8 * PX]} rotation={[0, 0.32, 0]} material={mats.packedIceMat} castShadow>
-                      <boxGeometry args={[2.6 * PX, 7.2 * PX, 2.2 * PX]} />
-                    </mesh>
-                    <mesh position={[1.4 * PX, 2.2 * PX, 3.8 * PX]} rotation={[0.18, 0.42, 0]} material={mats.frostArmor} castShadow>
-                      <boxGeometry args={[1.4 * PX, 1.8 * PX, 4.6 * PX]} />
-                    </mesh>
-                    <mesh position={[1.8 * PX, -0.2 * PX, 4.4 * PX]} rotation={[0.04, 0.48, 0]} material={mats.packedIceMat} castShadow>
-                      <boxGeometry args={[1.6 * PX, 2.1 * PX, 5.8 * PX]} />
-                    </mesh>
-                    <mesh position={[1.3 * PX, -2.4 * PX, 3.4 * PX]} rotation={[-0.2, 0.38, 0]} material={mats.frostArmor} castShadow>
-                      <boxGeometry args={[1.3 * PX, 1.7 * PX, 4.2 * PX]} />
-                    </mesh>
-                  </group>
-                ) : (
-                  <mesh position={[4.2 * PX, -0.6 * PX, 3.8 * PX]} rotation={[0.25, 0.5, -0.3]} material={mats.frostArmor}>
-                    <boxGeometry args={[1.8 * PX, 3.2 * PX, 2.0 * PX]} />
-                  </mesh>
-                )}
-
-                {/* 背部外翘锯齿冰脊翼刺 + 阶梯冻雪重披风轮廓 */}
-                <group>
-                  {/* 脊柱中央冰核背甲 */}
-                  <mesh position={[0, -5.3 * PX, 1.2 * PX]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[3.2 * PX, 1.6 * PX, 9.2 * PX]} />
-                  </mesh>
-                  <mesh position={[0, -6.0 * PX, 2.0 * PX]} material={dynMats.emberDim}>
-                    <boxGeometry args={[1.1 * PX, 0.7 * PX, 6.2 * PX]} />
-                  </mesh>
-                  {/* 左右两排 8 根外翘锯齿冰脊（重伤时右侧上部 2 根折断） */}
-                  {BACK_SPINES.map((sp, i) => (
-                    <React.Fragment key={`spine-pair-${i}`}>
-                      {/* 左侧完整冰脊 */}
-                      <group position={[-sp.x * PX, sp.y * PX, (sp.z - 5) * PX]} rotation={[sp.rotX, -sp.rotY, -sp.rotZ]}>
-                        <mesh position={[0, 0, sp.h * 0.45 * PX]} material={i % 2 === 0 ? mats.frostArmor : mats.packedIceMat} castShadow>
-                          <boxGeometry args={[sp.w * PX, sp.d * PX, sp.h * PX]} />
-                        </mesh>
-                        <mesh position={[0, 0, sp.h * 0.92 * PX]} material={mats.packedIceMat}>
-                          <boxGeometry args={[sp.w * 0.56 * PX, sp.d * 0.56 * PX, sp.h * 0.42 * PX]} />
-                        </mesh>
-                      </group>
-                      {/* 右侧冰脊 */}
-                      {(!lostRightShoulder || i >= 2) && (
-                        <group position={[sp.x * PX, sp.y * PX, (sp.z - 5) * PX]} rotation={[sp.rotX, sp.rotY, sp.rotZ]}>
-                          <mesh position={[0, 0, sp.h * 0.45 * PX]} material={i % 2 === 0 ? mats.frostArmor : mats.packedIceMat} castShadow>
-                            <boxGeometry args={[sp.w * PX, sp.d * PX, sp.h * PX]} />
-                          </mesh>
-                          <mesh position={[0, 0, sp.h * 0.92 * PX]} material={mats.packedIceMat}>
-                            <boxGeometry args={[sp.w * 0.56 * PX, sp.d * 0.56 * PX, sp.h * 0.42 * PX]} />
-                          </mesh>
-                        </group>
-                      )}
-                    </React.Fragment>
-                  ))}
-                  {/* 上背五片错落阶梯状冻雪披风肩垂 */}
-                  {[-3.8, -1.9, 0, 1.9, 3.8].map((px, i) => {
-                    if (lostRightShoulder && px > 1.5) return null;
-                    const len = i === 2 ? 9.6 : i === 1 || i === 3 ? 8.2 : 6.4;
-                    return (
-                      <mesh
-                        key={`cape-${i}`}
-                        position={[px * PX, (-5.8 - (i === 2 ? 0.5 : 0.2)) * PX, (4.2 - len * 0.46) * PX]}
-                        rotation={[-0.22 - (i === 2 ? 0.05 : 0), 0, 0]}
-                        material={i % 2 === 0 ? mats.powderSnowMat : mats.packedIceMat}
-                        castShadow
-                      >
-                        <boxGeometry args={[1.95 * PX, 0.95 * PX, len * PX]} />
-                      </mesh>
-                    );
-                  })}
-                </group>
-              </group>
-            )}
-
-            {/* 左臂（-X 侧）：小雪傀儡精修肩节+分杈树枝臂；泰坦多层冰棱战臂 + 凝雪巨拳 */}
+            {/* 左臂（-X 侧）：忠实还原原版与泰坦模组经典木质树枝手臂（不挂蓝冰筒甲），仅第四幕挥拳时末端凝出纯白凝雪巨拳 */}
             <group position={[-4.95 * PX, 0, 8.25 * PX]} rotation={[rad(laPitch), rad(laRoll), 0]}>
-              {!titan ? (
+              <mesh position={[0.4 * PX, 0, -0.3 * PX]} material={mats.stickMat}>
+                <boxGeometry args={[1.4 * PX, 1.4 * PX, 1.4 * PX]} />
+              </mesh>
+              <mesh position={[0, 0, -5.6 * PX]} castShadow material={mats.stickMat}>
+                <boxGeometry args={[1.25 * PX, 1.25 * PX, 11.4 * PX]} />
+              </mesh>
+              <mesh position={[-0.75 * PX, 0.35 * PX, -9.8 * PX]} rotation={[0.22, 0.55, 0]} material={mats.stickMat}>
+                <boxGeometry args={[0.7 * PX, 0.7 * PX, 2.8 * PX]} />
+              </mesh>
+              <mesh position={[0.55 * PX, -0.45 * PX, -10.4 * PX]} rotation={[-0.35, -0.42, 0]} material={mats.stickMat}>
+                <boxGeometry args={[0.65 * PX, 0.65 * PX, 2.4 * PX]} />
+              </mesh>
+              {titan && fistGrow > 0.05 && (
+                <FrostFistAssembly
+                  side={-1}
+                  grow={fistGrow}
+                  worldScale={s}
+                  sec={sec}
+                  snowMat={mats.snowBody}
+                  frostArmor={mats.frostArmor}
+                  packedIceMat={mats.packedIceMat}
+                  iceFlameCore={dynMats.iceFlameCore}
+                />
+              )}
+            </group>
+
+            {/* 右臂（+X 侧，重伤濒死时半截折断露断枝） */}
+            <group position={[4.95 * PX, 0, 8.25 * PX]} rotation={[rad(raPitch), rad(raRoll), 0]}>
+              <mesh position={[-0.4 * PX, 0, -0.3 * PX]} material={mats.stickMat}>
+                <boxGeometry args={[1.4 * PX, 1.4 * PX, 1.4 * PX]} />
+              </mesh>
+              <mesh position={[0, 0, -(titan && brokenRightArm ? 2.9 : 5.6) * PX]} castShadow material={mats.stickMat}>
+                <boxGeometry args={[1.25 * PX, 1.25 * PX, (titan && brokenRightArm ? 5.8 : 11.4) * PX]} />
+              </mesh>
+              {!(titan && brokenRightArm) && (
                 <>
-                  {/* 小雪傀儡肩节嵌块，摆臂时不脱节 */}
-                  <mesh position={[0.4 * PX, 0, -0.3 * PX]} material={mats.stickMat}>
-                    <boxGeometry args={[1.4 * PX, 1.4 * PX, 1.4 * PX]} />
-                  </mesh>
-                  <mesh position={[0, 0, -5.6 * PX]} castShadow material={mats.stickMat}>
-                    <boxGeometry args={[1.25 * PX, 1.25 * PX, 11.4 * PX]} />
-                  </mesh>
-                  {/* 末端两根极细树杈 */}
-                  <mesh position={[-0.75 * PX, 0.35 * PX, -9.8 * PX]} rotation={[0.22, 0.55, 0]} material={mats.stickMat}>
+                  <mesh position={[0.75 * PX, 0.35 * PX, -9.8 * PX]} rotation={[0.22, -0.55, 0]} material={mats.stickMat}>
                     <boxGeometry args={[0.7 * PX, 0.7 * PX, 2.8 * PX]} />
                   </mesh>
-                  <mesh position={[0.55 * PX, -0.45 * PX, -10.4 * PX]} rotation={[-0.35, -0.42, 0]} material={mats.stickMat}>
+                  <mesh position={[-0.55 * PX, -0.45 * PX, -10.4 * PX]} rotation={[-0.35, 0.42, 0]} material={mats.stickMat}>
                     <boxGeometry args={[0.65 * PX, 0.65 * PX, 2.4 * PX]} />
                   </mesh>
-                </>
-              ) : (
-                <>
-                  <mesh position={[-0.4 * PX, 0, -5.6 * PX]} castShadow material={mats.packedIceMat}>
-                    <boxGeometry args={[2.8 * PX, 2.8 * PX, 12.2 * PX]} />
-                  </mesh>
-                  {/* 肘部与护腕蓝冰重甲 */}
-                  <mesh position={[-1.2 * PX, -0.6 * PX, -4.8 * PX]} rotation={[0.2, -0.25, 0]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[2.0 * PX, 3.2 * PX, 3.6 * PX]} />
-                  </mesh>
-                  <mesh position={[-0.4 * PX, 0, -9.2 * PX]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[3.5 * PX, 3.5 * PX, 3.4 * PX]} />
-                  </mesh>
-                  {fistGrow > 0.05 && (
+                  {titan && fistGrow > 0.05 && (
                     <FrostFistAssembly
-                      side={-1}
+                      side={1}
                       grow={fistGrow}
                       worldScale={s}
                       sec={sec}
@@ -713,63 +414,6 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
                       packedIceMat={mats.packedIceMat}
                       iceFlameCore={dynMats.iceFlameCore}
                     />
-                  )}
-                </>
-              )}
-            </group>
-
-            {/* 右臂（+X 侧，重伤濒死时半截折断并露冰茬） */}
-            <group position={[4.95 * PX, 0, 8.25 * PX]} rotation={[rad(raPitch), rad(raRoll), 0]}>
-              {!titan ? (
-                <>
-                  <mesh position={[-0.4 * PX, 0, -0.3 * PX]} material={mats.stickMat}>
-                    <boxGeometry args={[1.4 * PX, 1.4 * PX, 1.4 * PX]} />
-                  </mesh>
-                  <mesh position={[0, 0, -5.6 * PX]} castShadow material={mats.stickMat}>
-                    <boxGeometry args={[1.25 * PX, 1.25 * PX, 11.4 * PX]} />
-                  </mesh>
-                  <mesh position={[0.75 * PX, 0.35 * PX, -9.8 * PX]} rotation={[0.22, -0.55, 0]} material={mats.stickMat}>
-                    <boxGeometry args={[0.7 * PX, 0.7 * PX, 2.8 * PX]} />
-                  </mesh>
-                  <mesh position={[-0.55 * PX, -0.45 * PX, -10.4 * PX]} rotation={[-0.35, 0.42, 0]} material={mats.stickMat}>
-                    <boxGeometry args={[0.65 * PX, 0.65 * PX, 2.4 * PX]} />
-                  </mesh>
-                </>
-              ) : (
-                <>
-                  <mesh position={[0.4 * PX, 0, -(brokenRightArm ? 3.0 : 5.6) * PX]} castShadow material={mats.packedIceMat}>
-                    <boxGeometry args={[2.8 * PX, 2.8 * PX, (brokenRightArm ? 6.2 : 12.2) * PX]} />
-                  </mesh>
-                  {brokenRightArm ? (
-                    <group position={[0.4 * PX, 0, -6.2 * PX]}>
-                      <mesh position={[-0.6 * PX, 0.4 * PX, -0.8 * PX]} rotation={[0.3, 0.25, 0]} material={mats.frostArmor}>
-                        <boxGeometry args={[1.2 * PX, 1.4 * PX, 2.2 * PX]} />
-                      </mesh>
-                      <mesh position={[0.7 * PX, -0.5 * PX, -0.5 * PX]} rotation={[-0.25, -0.3, 0]} material={dynMats.iceCrackGlow}>
-                        <boxGeometry args={[0.9 * PX, 0.9 * PX, 1.6 * PX]} />
-                      </mesh>
-                    </group>
-                  ) : (
-                    <>
-                      <mesh position={[1.2 * PX, -0.6 * PX, -4.8 * PX]} rotation={[0.2, 0.25, 0]} material={mats.frostArmor} castShadow>
-                        <boxGeometry args={[2.0 * PX, 3.2 * PX, 3.6 * PX]} />
-                      </mesh>
-                      <mesh position={[0.4 * PX, 0, -9.2 * PX]} material={mats.frostArmor} castShadow>
-                        <boxGeometry args={[3.5 * PX, 3.5 * PX, 3.4 * PX]} />
-                      </mesh>
-                      {fistGrow > 0.05 && (
-                        <FrostFistAssembly
-                          side={1}
-                          grow={fistGrow}
-                          worldScale={s}
-                          sec={sec}
-                          snowMat={mats.snowBody}
-                          frostArmor={mats.frostArmor}
-                          packedIceMat={mats.packedIceMat}
-                          iceFlameCore={dynMats.iceFlameCore}
-                        />
-                      )}
-                    </>
                   )}
                 </>
               )}
@@ -797,27 +441,7 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
             <boxGeometry args={[headWidth * 0.15, headWidth * 0.15, headWidth * (headCracked ? 0.13 : 0.2)]} />
           </mesh>
 
-          {/* 泰坦冰霜冠刺（头顶后两侧微翘 4 根冰棱，山顶半埋尾声时已崩尽不再突兀翘出） */}
-          {titan && !headOnly && (
-            <group>
-              <mesh position={[-headWidth * 0.34, -headWidth * 0.12, headWidth * 0.58]} rotation={[-0.28, -0.32, 0]} material={mats.frostArmor} castShadow>
-                <boxGeometry args={[headWidth * 0.16, headWidth * 0.22, headWidth * (headCracked ? 0.24 : 0.42)]} />
-              </mesh>
-              {!headCracked && (
-                <>
-                  <mesh position={[headWidth * 0.34, -headWidth * 0.12, headWidth * 0.58]} rotation={[-0.28, 0.32, 0]} material={mats.frostArmor} castShadow>
-                    <boxGeometry args={[headWidth * 0.16, headWidth * 0.22, headWidth * 0.42]} />
-                  </mesh>
-                  <mesh position={[-headWidth * 0.2, -headWidth * 0.34, headWidth * 0.55]} rotation={[-0.45, -0.18, 0]} material={mats.packedIceMat}>
-                    <boxGeometry args={[headWidth * 0.13, headWidth * 0.16, headWidth * 0.34]} />
-                  </mesh>
-                  <mesh position={[headWidth * 0.2, -headWidth * 0.34, headWidth * 0.55]} rotation={[-0.45, 0.18, 0]} material={mats.packedIceMat}>
-                    <boxGeometry args={[headWidth * 0.13, headWidth * 0.16, headWidth * 0.34]} />
-                  </mesh>
-                </>
-              )}
-            </group>
-          )}
+          {/* 头顶保持原版南瓜干净廓形与小瓜蒂，绝不额外乱插蓝色冰刺角！ */}
 
           {/* 泰坦冰蓝霜焰双眸与锯齿口缝（嵌在正面 +Y 眼窝处，自带高强自发光触发 Bloom） */}
           {titan && effectiveFlame > 0.03 && (
@@ -924,7 +548,7 @@ export type ReinforcedSnowGolemProps = {
   sec?: number;
 };
 
-/** 强化雪傀儡（暴雪塑军技能召唤的冰棱护甲雪傀儡，buildProgress 0~1 实现从暴风雪中方块逐层堆叠塑形） */
+/** 暴雪塑军召唤雪傀儡（保持经典干净原版纯白雪球 + 竖纹南瓜头 + 树枝臂轮廓，不挂杂乱蓝冰护甲） */
 export const ReinforcedSnowGolem: React.FC<ReinforcedSnowGolemProps> = ({
   loc,
   yaw,
@@ -934,11 +558,10 @@ export const ReinforcedSnowGolem: React.FC<ReinforcedSnowGolemProps> = ({
   sec = 0,
 }) => {
   const p = clamp(buildProgress, 0, 1);
-  const snowMat = getBlockMaterial('snow', { color: '#f5fbff', emissive: '#b4eaff', emissiveIntensity: 0.3 });
-  const iceMat = getBlockMaterial('blueIce', { color: '#c4f0ff', emissive: '#42c4ff', emissiveIntensity: 0.62, roughness: 0.28 });
-  const packedMat = getBlockMaterial('packedIce', { color: '#d4f2ff', emissive: '#48b8f0', emissiveIntensity: 0.34, roughness: 0.36 });
-  const faceMat = getBlockMaterial('jackOLantern', { color: '#ffe3a8', emissive: '#58deff', emissiveIntensity: 0.92 });
-  const sideMat = getBlockMaterial('pumpkinSide', { color: '#ffae42', emissive: '#663400', emissiveIntensity: 0.26 });
+  const snowMat = getBlockMaterial('snow', { color: '#f6fbff', emissive: '#cdeeff', emissiveIntensity: 0.28 });
+  const stickMat = getBlockMaterial('spruceLog', { color: '#b47a32', emissive: '#422406', emissiveIntensity: 0.22, roughness: 0.82 });
+  const faceMat = getBlockMaterial('carvedPumpkin', { color: '#f6a838', emissive: '#6a3204', emissiveIntensity: 0.28 });
+  const sideMat = getBlockMaterial('pumpkinSide', { color: '#ffae42', emissive: '#663400', emissiveIntensity: 0.24 });
   const topMat = getBlockMaterial('pumpkinTop', { color: '#f09c30', emissive: '#4d2600', emissiveIntensity: 0.2 });
   const pumpkinMats = useMemo(() => [sideMat, sideMat, topMat, topMat, sideMat, faceMat], [sideMat, topMat, faceMat]);
 
@@ -950,84 +573,38 @@ export const ReinforcedSnowGolem: React.FC<ReinforcedSnowGolemProps> = ({
   const dropOffset1 = (1 - tier1) * 0.45;
   const dropOffset2 = (1 - tier2) * 0.65;
   const dropOffset3 = (1 - tier3) * 0.75;
-
   const spinBuild = (1 - tier2) * Math.PI * 0.8 + Math.sin(sec * 6) * 0.02;
 
   return (
-    <group position={loc} rotation={[0, rad(waddleRoll), rad(yaw)]} scale={[1.42, 1.42, 1.42]}>
-      {/* 第一层：厚雪底盘 + 蓝冰护裙边 */}
+    <group position={loc} rotation={[0, rad(waddleRoll), rad(yaw)]} scale={[1.38, 1.38, 1.38]}>
       {tier1 > 0.01 && (
         <group position={[0, 0, dropOffset1]} scale={[lerp(0.65, 1, tier1), lerp(0.65, 1, tier1), tier1]}>
           <mesh position={[0, 0, 5 * PX]} material={snowMat} castShadow receiveShadow>
             <boxGeometry args={[12 * PX, 12 * PX, 10 * PX]} />
           </mesh>
-          <mesh position={[0, 6.1 * PX, 3.2 * PX]} material={packedMat}>
-            <boxGeometry args={[8.4 * PX, 1.2 * PX, 5.2 * PX]} />
-          </mesh>
-          <mesh position={[-6.1 * PX, 0, 3.4 * PX]} material={iceMat}>
-            <boxGeometry args={[1.3 * PX, 7.6 * PX, 5.6 * PX]} />
-          </mesh>
-          <mesh position={[6.1 * PX, 0, 3.4 * PX]} material={iceMat}>
-            <boxGeometry args={[1.3 * PX, 7.6 * PX, 5.6 * PX]} />
-          </mesh>
         </group>
       )}
-
-      {/* 第二层：胸雪球 + 胸前冰晶徽记 + 蓝冰棱肩甲 + 背部双冰刺 + 冰棱战臂 */}
       {tier2 > 0.01 && (
         <group position={[0, 0, 10 * PX + dropOffset2]} rotation={[0, 0, spinBuild]} scale={[lerp(0.7, 1, tier2), lerp(0.7, 1, tier2), tier2]}>
           <mesh position={[0, 0, 5 * PX]} material={snowMat} castShadow receiveShadow>
             <boxGeometry args={[10 * PX, 10 * PX, 10 * PX]} />
           </mesh>
-          {/* 胸前蓝冰核心 */}
-          <mesh position={[0, 5.2 * PX, 5.2 * PX]} rotation={[0, Math.PI / 4, 0]} material={iceMat}>
-            <boxGeometry args={[2.6 * PX, 0.9 * PX, 2.6 * PX]} />
-          </mesh>
-          {/* 双侧蓝冰棱肩甲 */}
-          <mesh position={[-5.7 * PX, 0, 8.2 * PX]} rotation={[0, -0.26, 0]} material={iceMat} castShadow>
-            <boxGeometry args={[2.8 * PX, 7.2 * PX, 2.8 * PX]} />
-          </mesh>
-          <mesh position={[5.7 * PX, 0, 8.2 * PX]} rotation={[0, 0.26, 0]} material={iceMat} castShadow>
-            <boxGeometry args={[2.8 * PX, 7.2 * PX, 2.8 * PX]} />
-          </mesh>
-          {/* 背部双外翘冰刺 */}
-          <mesh position={[-2.6 * PX, -5.2 * PX, 7.6 * PX]} rotation={[-0.55, -0.25, 0]} material={packedMat}>
-            <boxGeometry args={[1.5 * PX, 1.5 * PX, 4.8 * PX]} />
-          </mesh>
-          <mesh position={[2.6 * PX, -5.2 * PX, 7.6 * PX]} rotation={[-0.55, 0.25, 0]} material={packedMat}>
-            <boxGeometry args={[1.5 * PX, 1.5 * PX, 4.8 * PX]} />
-          </mesh>
-          {/* 强化冰棱双臂 */}
-          <group position={[-5.6 * PX, 0, 7.2 * PX]} rotation={[rad(armRaise), rad(20), 0]}>
-            <mesh position={[0, 0, -4.8 * PX]} material={packedMat} castShadow>
-              <boxGeometry args={[2.1 * PX, 2.1 * PX, 10.6 * PX]} />
-            </mesh>
-            <mesh position={[0, 0, -9.2 * PX]} material={iceMat}>
-              <boxGeometry args={[2.8 * PX, 2.8 * PX, 2.8 * PX]} />
+          <group position={[-5.1 * PX, 0, 7.6 * PX]} rotation={[rad(armRaise), rad(22), 0]}>
+            <mesh position={[0, 0, -5.2 * PX]} material={stickMat} castShadow>
+              <boxGeometry args={[1.25 * PX, 1.25 * PX, 11 * PX]} />
             </mesh>
           </group>
-          <group position={[5.6 * PX, 0, 7.2 * PX]} rotation={[rad(armRaise), rad(-20), 0]}>
-            <mesh position={[0, 0, -4.8 * PX]} material={packedMat} castShadow>
-              <boxGeometry args={[2.1 * PX, 2.1 * PX, 10.6 * PX]} />
-            </mesh>
-            <mesh position={[0, 0, -9.2 * PX]} material={iceMat}>
-              <boxGeometry args={[2.8 * PX, 2.8 * PX, 2.8 * PX]} />
+          <group position={[5.1 * PX, 0, 7.6 * PX]} rotation={[rad(armRaise), rad(-22), 0]}>
+            <mesh position={[0, 0, -5.2 * PX]} material={stickMat} castShadow>
+              <boxGeometry args={[1.25 * PX, 1.25 * PX, 11 * PX]} />
             </mesh>
           </group>
         </group>
       )}
-
-      {/* 第三层：冰焰南瓜头扣顶 + 迷你双冰角 */}
       {tier3 > 0.01 && (
         <group position={[0, 0, 20 * PX + 5.2 * PX * tier3 + dropOffset3]} scale={[tier3, tier3, tier3]}>
           <mesh rotation={[Math.PI / 2, 0, 0]} material={pumpkinMats} castShadow receiveShadow>
-            <boxGeometry args={[11 * PX, 11 * PX, 11 * PX]} />
-          </mesh>
-          <mesh position={[-3.6 * PX, -1.0 * PX, 6.2 * PX]} rotation={[-0.25, -0.32, 0]} material={iceMat}>
-            <boxGeometry args={[1.5 * PX, 1.8 * PX, 3.6 * PX]} />
-          </mesh>
-          <mesh position={[3.6 * PX, -1.0 * PX, 6.2 * PX]} rotation={[-0.25, 0.32, 0]} material={iceMat}>
-            <boxGeometry args={[1.5 * PX, 1.8 * PX, 3.6 * PX]} />
+            <boxGeometry args={[10.8 * PX, 10.8 * PX, 10.8 * PX]} />
           </mesh>
         </group>
       )}

@@ -203,9 +203,10 @@ const buildFlakePool = (count: number, seedBase: number): BlizzardFlakeSeed[] =>
   const out: BlizzardFlakeSeed[] = [];
   for (let i = 0; i < count; i++) {
     const f = i / count;
-    const layer: 0 | 1 | 2 = f < 0.14 ? 0 : f < 0.69 ? 1 : 2;
-    const spanXY = layer === 0 ? 74 : layer === 1 ? 156 : 236;
-    const spanZ = layer === 0 ? 34 : layer === 1 ? 86 : 126;
+    // 更紧凑密集的三层雪暴幕（前景 22% 高速斜掠细雪 + 中景 56% 密实狂雪 + 远景 22% 遮天雪幕）
+    const layer: 0 | 1 | 2 = f < 0.22 ? 0 : f < 0.78 ? 1 : 2;
+    const spanXY = layer === 0 ? 58 : layer === 1 ? 116 : 184;
+    const spanZ = layer === 0 ? 32 : layer === 1 ? 76 : 112;
     const zBase = layer === 0 ? -4 : layer === 1 ? -10 : -14;
     out.push({
       layer,
@@ -215,9 +216,10 @@ const buildFlakePool = (count: number, seedBase: number): BlizzardFlakeSeed[] =>
       spanXY,
       spanZ,
       zBase,
-      speed: layer === 0 ? 40 + rng() * 24 : layer === 1 ? 26 + rng() * 28 : 20 + rng() * 22,
-      size: layer === 0 ? 0.11 + rng() * 0.12 : layer === 1 ? 0.16 + rng() * 0.24 : 0.34 + rng() * 0.42,
-      streak: layer === 0 ? 4.4 + rng() * 3.8 : layer === 1 ? 1.8 + rng() * 2.8 : 1.4 + rng() * 2.0,
+      speed: layer === 0 ? 52 + rng() * 28 : layer === 1 ? 34 + rng() * 30 : 26 + rng() * 22,
+      // 细腻轻盈的暴雪微粒尺寸（彻底杜绝巨型白纸片糊屏），配合 depthWrite: false 绝不触发漫画黑描边！
+      size: layer === 0 ? 0.055 + rng() * 0.055 : layer === 1 ? 0.085 + rng() * 0.11 : 0.16 + rng() * 0.18,
+      streak: layer === 0 ? 4.8 + rng() * 3.8 : layer === 1 ? 2.4 + rng() * 2.8 : 1.8 + rng() * 2.2,
       phase: rng() * Math.PI * 2,
       spin: (rng() - 0.5) * 6.5,
     });
@@ -225,9 +227,9 @@ const buildFlakePool = (count: number, seedBase: number): BlizzardFlakeSeed[] =>
   return out;
 };
 
-// 三层景深共 2560 颗高速雪暴（1920 纯白雪粒 + 640 冰蓝晶雪）
-const WHITE_FLAKES = buildFlakePool(1920, 88001207);
-const BLUE_FLAKES = buildFlakePool(640, 88009913);
+// 三层景深共 8000 颗高密度狂啸雪暴（6400 纯白雪粒 + 1600 冰蓝晶雪，彻底做出低能见度暴风雪压迫感！）
+const WHITE_FLAKES = buildFlakePool(6400, 88001207);
+const BLUE_FLAKES = buildFlakePool(1600, 88009913);
 
 type CloudRingSeed = {
   ring: 0 | 1 | 2;
@@ -298,19 +300,21 @@ type GroundMistSlot = {
   tex: number;
 };
 
-// 64 个贴地白毛风雪雾循环槽（固定数组长度，DustPuffs 不重建 GPU 缓冲）
-const GROUND_MIST_SLOTS: readonly GroundMistSlot[] = (() => {
+// 140 团高密度贴地与中空席卷白毛风雪雾循环槽（形成层层滚涌的暴风雪白茫幕布，大幅压低能见度！）
+const GROUND_MIST_SLOTS: readonly (GroundMistSlot & { zLift: number })[] = (() => {
   const rng = mulberry32(310077);
-  return Array.from({ length: 64 }, (_, i) => ({
-    period: 2.6 + rng() * 1.9,
-    phase: rng() * 4.5,
+  return Array.from({ length: 140 }, (_, i) => ({
+    period: 2.2 + rng() * 1.6,
+    phase: rng() * 4.2,
     wxBase: rng() * 1200,
     wyBase: rng() * 1200,
-    r0: 2.4 + rng() * 2.2,
-    r1: 6.4 + rng() * 5.2,
-    speed: 14 + rng() * 14,
-    alpha: 0.24 + rng() * 0.16,
+    r0: 3.6 + rng() * 3.2,
+    r1: 9.8 + rng() * 7.2,
+    speed: 20 + rng() * 18,
+    alpha: i < 75 ? 0.34 + rng() * 0.18 : 0.24 + rng() * 0.16,
     tex: i % 4,
+    // 前 75 团贴地狂卷白毛风，后 65 团横扫中空（+8~+42 格），在泰坦、巨山与镜头之间拉开厚重雪雾层次！
+    zLift: i < 75 ? 1.0 + rng() * 4.5 : 8.0 + rng() * 34.0,
   }));
 })();
 
@@ -334,8 +338,22 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
   const collapseBlueRef = useRef<THREE.InstancedMesh>(null);
 
   const mats = useMemo(() => {
-    const whiteFlake = new THREE.MeshBasicMaterial({ color: '#f2fbff', transparent: true, opacity: 0.9, toneMapped: false });
-    const blueFlake = new THREE.MeshBasicMaterial({ color: '#8ae8ff', transparent: true, opacity: 0.84, toneMapped: false });
+    // depthWrite: false 是核心！确保 8000 颗暴雪微粒绝不写入深度图、绝不被漫画黑描边框成黑边白纸片，
+    // 呈现真正漫天飞舞、半透明柔纱般的极寒暴风雪！
+    const whiteFlake = new THREE.MeshBasicMaterial({
+      color: '#f5fcff',
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const blueFlake = new THREE.MeshBasicMaterial({
+      color: '#9cecff',
+      transparent: true,
+      opacity: 0.54,
+      depthWrite: false,
+      toneMapped: false,
+    });
     return {
       whiteFlake,
       blueFlake,
@@ -380,11 +398,11 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
         const z = mod(f.z0 - simSec * sp * 0.62, f.spanZ) + f.zBase + center[2];
 
         const camDist = avoidCam ? Math.hypot(x - camX, y - camY, z - camZ) : 999;
-        if (camDist < 3.8) {
+        if (camDist < 5.5) {
           hideInstance(mesh, i);
           continue;
         }
-        const nearScale = avoidCam ? smoothstep(3.8, 6.2, camDist) : 1;
+        const nearScale = avoidCam ? smoothstep(5.5, 10.5, camDist) : 1;
         const sc = f.size * nearScale;
         dummy.position.set(x, y, z);
         if (f.layer === 1) {
@@ -523,24 +541,24 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
       out.push(
         new Puff({
           sec: birthSec,
-          p: [px, py, gz + 0.8 + rng() * 2.2],
-          v: [sl.speed * 1.12, -sl.speed * 0.28, 1.4 + rng() * 1.8],
-          drag: 0.32,
-          rise: 0.35,
-          r0: sl.r0 * (0.7 + 0.4 * mistStrength),
-          r1: sl.r1 * (0.75 + 0.45 * mistStrength),
-          grow: sl.period * 0.48,
+          p: [px, py, gz + sl.zLift],
+          v: [sl.speed * 1.24, -sl.speed * 0.34, 1.0 + rng() * 1.6],
+          drag: 0.26,
+          rise: 0.25,
+          r0: sl.r0 * (0.75 + 0.45 * mistStrength),
+          r1: sl.r1 * (0.8 + 0.5 * mistStrength),
+          grow: sl.period * 0.45,
           life: sl.period * 0.96,
           alpha: sl.alpha * mistStrength,
-          fadeIn: 0.45,
-          fadeOut: 0.45,
+          fadeIn: 0.38,
+          fadeOut: 0.42,
           color: RGB_SNOW_MIST,
           colorEnd: RGB_SNOW_MIST_END,
           angle: rng() * Math.PI * 2,
-          spin: (rng() - 0.5) * 0.9,
+          spin: (rng() - 0.5) * 1.1,
           tex: sl.tex,
           floor: gz - 0.5,
-          stretch: 0.14,
+          stretch: 0.22,
         }),
       );
     }
@@ -550,27 +568,28 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
   // 冰蓝狂风气流流线 + 天穹坍塌俯冲光丝 + 真实分支锯齿干雷闪电（统一走 GlowQuads 一次批画）
   const domainGlows = useMemo(() => {
     const out: Glow[] = [];
-    const gustStrength = smoothstep(0.32, 0.95, k);
+    const gustStrength = smoothstep(0.28, 0.92, k);
     if (gustStrength > 0.01) {
-      const gustCount = 72;
+      // 220 道高频斜劈狂风雪丝，配合 8000 颗雪粒与 140 团雪雾，真正拉出暴风雪呼啸白毛风质感！
+      const gustCount = 220;
       const rng = mulberry32(441122);
       for (let i = 0; i < gustCount; i++) {
-        const span = i < 42 ? 118 : 175;
-        const speed = (i < 42 ? 42 : 56) + rng() * 26;
+        const span = i < 120 ? 96 : 155;
+        const speed = (i < 120 ? 52 : 66) + rng() * 30;
         const x0 = (rng() - 0.5) * span;
         const y0 = (rng() - 0.5) * span;
-        const zOff = (i < 42 ? 1.5 + rng() * 16 : 18 + rng() * 52);
-        const len = (5.5 + rng() * 8.5) * (0.65 + 0.55 * gustStrength);
+        const zOff = i < 120 ? 1.5 + rng() * 22 : 20 + rng() * 56;
+        const len = (7.5 + rng() * 11.5) * (0.7 + 0.55 * gustStrength);
         const phase = rng() * Math.PI * 2;
 
-        const hx = mod(x0 + simSec * speed * 1.15, span) - span * 0.5 + center[0];
-        const hy = mod(y0 - simSec * speed * 0.32 + Math.sin(simSec * 1.8 + phase) * 2.2, span) - span * 0.5 + center[1];
+        const hx = mod(x0 + simSec * speed * 1.22, span) - span * 0.5 + center[0];
+        const hy = mod(y0 - simSec * speed * 0.36 + Math.sin(simSec * 2.2 + phase) * 2.6, span) - span * 0.5 + center[1];
         const gz = terrainZ(hx, hy, center[2]);
-        const hz = (i < 42 ? gz + zOff : center[2] + zOff);
-        const a: V3 = [hx - len * 0.92, hy + len * 0.25, hz + len * 0.28];
+        const hz = i < 120 ? gz + zOff : center[2] + zOff;
+        const a: V3 = [hx - len * 0.92, hy + len * 0.28, hz + len * 0.34];
         const b: V3 = [hx, hy, hz];
         const col = i % 3 === 0 ? RGB_WHITE : i % 2 === 0 ? RGB_ICE_BRIGHT : RGB_ICE_CYAN;
-        out.push(new Glow(a, b, (i < 42 ? 0.14 : 0.22) * gustStrength, col, (0.28 + 0.24 * (i % 2)) * gustStrength, i % 3 === 0 ? 0.65 : 0.25, 0.2));
+        out.push(new Glow(a, b, (i < 120 ? 0.18 : 0.28) * gustStrength, col, (0.34 + 0.26 * (i % 2)) * gustStrength, i % 3 === 0 ? 0.68 : 0.28, 0.2));
       }
     }
 
