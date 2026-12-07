@@ -130,9 +130,9 @@ export class FileFunctions {
   #compiledCache = new Map<FnNode, ((...a: unknown[]) => unknown) | null>();
   readonly #options: CompileOptions;
 
-  constructor(file: string, source: string, options: CompileOptions = {}) {
+  constructor(file: string, source: string, options: CompileOptions = {}, preParsed?: ts.SourceFile) {
     this.#options = options;
-    this.sf = parseSource(file, source);
+    this.sf = preParsed ?? parseSource(file, source);
     walk(this.sf, (n) => {
       if (isFnNode(n)) {
         const fnInfo = analyzeFunction(this.sf, n);

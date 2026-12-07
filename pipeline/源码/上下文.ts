@@ -110,6 +110,10 @@ const looseAssetPlugin = (importRecord?: Map<string, string[]>): Plugin => ({
 
 export type LoadResult = { modules?: Record<string, unknown>; errors?: string };
 
+/** 同一轮 --all-works 跨作品复用的只读缓存（以绝对路径为键，避免不同作品或外部作品撞键） */
+export type SharedCheckCache = { texts: Map<string, string> };
+export const createSharedCheckCache = (): SharedCheckCache => ({ texts: new Map() });
+
 export class CheckContext {
   readonly root: string;
   readonly deep: boolean;
@@ -120,22 +124,28 @@ export class CheckContext {
   readonly memoryRoot: string | undefined;
   /** 分阶段耗时收到这里（这条命令运行记录的 阶段 字段，tests 记 vitest、pytest 用了多久） */
   readonly stageLog: StageRecord[] | undefined;
+  /** 跨作品复用缓存（不给时每部作品独立缓存，供 语法.ts 复挂 AST 缓存用） */
+  readonly sharedCache: SharedCheckCache | undefined;
   #cachedFiles?: string[];
+  #textCache: Map<string, string>;
   #graphCache?: Promise<DepGraph>;
   #loadCache = new Map<string, Promise<LoadResult>>();
   #tmp?: string;
+  #batchSeq = 0;
   #workName?: string;
   #workPrivateCache?: boolean;
   /** 外部作品的根（realpath）：作品/<名>/… 映射到这里；作品在 作品/ 下时是 undefined */
   readonly externalWorkRoot: string | undefined;
 
-  constructor(root: string, options: { depthCheck?: boolean; release?: boolean; dataRoot?: string; memoryRoot?: string; work?: string; externalWorkRoot?: string; stageLog?: StageRecord[] } = {}) {
+  constructor(root: string, options: { depthCheck?: boolean; release?: boolean; dataRoot?: string; memoryRoot?: string; work?: string; externalWorkRoot?: string; stageLog?: StageRecord[]; sharedCache?: SharedCheckCache } = {}) {
     this.root = fs.realpathSync(root);
     this.deep = options.depthCheck ?? false;
     this.release = options.release ?? false;
     this.dataRoot = options.dataRoot;
     this.memoryRoot = options.memoryRoot;
     this.stageLog = options.stageLog;
+    this.sharedCache = options.sharedCache;
+    this.#textCache = options.sharedCache?.texts ?? new Map();
     this.#workName = options.work;
     if (options.externalWorkRoot !== undefined) {
       if (options.work === undefined) throw new Error('查外部作品要给作品名');
@@ -184,7 +194,15 @@ export class CheckContext {
   absPath = (p: string) =>
     this.externalWorkRoot && this.#inWorkDir(p) ? path.join(this.externalWorkRoot, ...p.slice(this.workDir.length).split('/').filter(Boolean)) : path.join(this.root, ...p.split('/'));
   exists = (p: string) => fs.existsSync(this.absPath(p));
-  读 = (p: string) => fs.readFileSync(this.absPath(p), 'utf8');
+  读 = (p: string) => {
+    const abs = this.absPath(p);
+    let text = this.#textCache.get(abs);
+    if (text === undefined) {
+      text = fs.readFileSync(abs, 'utf8');
+      this.#textCache.set(abs, text);
+    }
+    return text;
+  };
   相对 = (abs: string) => {
     if (this.externalWorkRoot) {
       const r = path.relative(this.externalWorkRoot, abs);
@@ -269,6 +287,7 @@ export class CheckContext {
           entryPoints: entryPoints.map((p) => this.absPath(p)),
           absWorkingDir: this.root,
           bundle: true,
+          splitting: true,
           write: false,
           metafile: true,
           outdir: 'out',
@@ -315,17 +334,76 @@ export class CheckContext {
     })());
   }
 
+  #ensureTmp() {
+    return (this.#tmp ??= fs.mkdtempSync(path.join(os.tmpdir(), 'anim-检查-')));
+  }
+
+  async #buildSingleModule(p: string): Promise<LoadResult> {
+    try {
+      const out = await build({
+        entryPoints: [this.absPath(p)],
+        absWorkingDir: this.root,
+        bundle: true,
+        write: false,
+        platform: 'node',
+        format: 'esm',
+        jsx: 'automatic',
+        ...(this.externalWorkRoot ? { nodePaths: [path.join(this.root, 'node_modules')] } : {}),
+        loader: { ...nonCodeLoaders, '.json': 'json' },
+        plugins: [esbuildAliasPlugin(this.root), looseAssetPlugin()],
+        logLevel: 'silent',
+      });
+      const file = path.join(this.#ensureTmp(), `${crypto.createHash('sha256').update(p).digest('hex').slice(0, 16)}.mjs`);
+      fs.writeFileSync(file, out.outputFiles[0]!.text, 'utf8');
+      return { modules: (await import(pathToFileURL(file).href)) as Record<string, unknown> };
+    } catch (e) {
+      const errs = (e as { errors?: { text: string }[] }).errors;
+      return { errors: errs?.length ? errs.map((x) => x.text).join('；') : e instanceof Error ? e.message : String(e) };
+    }
+  }
+
   /** 在 Node 里执行一个纯模块（esbuild 连依赖打成一个文件再 import），拿到导出；throw 了就记下错误 */
   loadModule(p: string): Promise<LoadResult> {
     let r = this.#loadCache.get(p);
     if (!r) {
-      r = (async (): Promise<LoadResult> => {
+      r = this.#buildSingleModule(p);
+      this.#loadCache.set(p, r);
+    }
+    return r;
+  }
+
+  /**
+   * 批量在 Node 里执行一批纯模块：用一次带 splitting 的 esbuild 打包代替几十次串行打包（省下约二十秒重复编译）；
+   * 同步登记 #loadCache，避免并发规则重复打包同一批模块。若整批打包失败，自动回退逐个入口打包，保证健康模块照常加载、坏模块报准错误。
+   */
+  async loadModules(paths: readonly string[]): Promise<Map<string, LoadResult>> {
+    const uniquePaths = [...new Set(paths)];
+    const todo = uniquePaths.filter((p) => !this.#loadCache.has(p));
+    if (todo.length === 1) {
+      this.loadModule(todo[0]!);
+    } else if (todo.length > 1) {
+      const resolvers = new Map<string, (res: LoadResult) => void>();
+      for (const p of todo) {
+        this.#loadCache.set(
+          p,
+          new Promise<LoadResult>((resolve) => {
+            resolvers.set(p, resolve);
+          }),
+        );
+      }
+      const batchDir = path.join(this.#ensureTmp(), `b${++this.#batchSeq}`);
+      fs.mkdirSync(batchDir, { recursive: true });
+      const entryPoints = Object.fromEntries(todo.map((p, i) => [`m${i}`, this.absPath(p)]));
+      void (async () => {
         try {
-          const out = await build({
-            entryPoints: [this.absPath(p)],
+          await build({
+            entryPoints,
             absWorkingDir: this.root,
             bundle: true,
-            write: false,
+            splitting: true,
+            write: true,
+            outdir: batchDir,
+            outExtension: { '.js': '.mjs' },
             platform: 'node',
             format: 'esm',
             jsx: 'automatic',
@@ -334,18 +412,23 @@ export class CheckContext {
             plugins: [esbuildAliasPlugin(this.root), looseAssetPlugin()],
             logLevel: 'silent',
           });
-          this.#tmp ??= fs.mkdtempSync(path.join(os.tmpdir(), 'anim-检查-'));
-          const file = path.join(this.#tmp, `${crypto.createHash('sha256').update(p).digest('hex').slice(0, 16)}.mjs`);
-          fs.writeFileSync(file, out.outputFiles[0]!.text, 'utf8');
-          return { modules: (await import(pathToFileURL(file).href)) as Record<string, unknown> };
-        } catch (e) {
-          const errs = (e as { errors?: { text: string }[] }).errors;
-          return { errors: errs?.length ? errs.map((x) => x.text).join('；') : e instanceof Error ? e.message : String(e) };
+          await Promise.all(
+            todo.map(async (p, i) => {
+              try {
+                const mod = (await import(pathToFileURL(path.join(batchDir, `m${i}.mjs`)).href)) as Record<string, unknown>;
+                resolvers.get(p)!({ modules: mod });
+              } catch (e) {
+                resolvers.get(p)!({ errors: e instanceof Error ? e.message : String(e) });
+              }
+            }),
+          );
+        } catch {
+          await Promise.all(todo.map(async (p) => resolvers.get(p)!(await this.#buildSingleModule(p))));
         }
       })();
-      this.#loadCache.set(p, r);
     }
-    return r;
+    const entries = await Promise.all(uniquePaths.map(async (p) => [p, await this.#loadCache.get(p)!] as const));
+    return new Map(entries);
   }
 
   finalize() {

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { readContent } from '../../源码/内容.ts';
 import { config } from '../../环境/配置.ts';
 import { codeExtRegex, isRenderCode, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { declaredNames, literalValue, propertyName, lineNo, parseSource, walk, ts } from '../语法.ts';
+import { cachedSourceFile, declaredNames, literalValue, propertyName, lineNo, walk, ts } from '../语法.ts';
 import type * as exceptionModuleType from '../../../engine/core/例外.ts';
 import type { RuleExceptionBasis } from '../../../engine/core/例外.ts';
 
@@ -50,7 +50,7 @@ export const findCodeExceptions = (c: CheckContext, report: CheckReport): CodeEx
     const sourceText = c.读(p);
     // 只 import/转出模块、不写导出名的（export * from '…/例外.ts'）也要查：文本里有名字或模块文件名就解析
     if (!sourceText.includes(exceptionName) && !sourceText.includes(path.posix.basename(exceptionModule))) continue;
-    const sf = parseSource(p, sourceText);
+    const sf = cachedSourceFile(c, p);
     for (const s of sf.statements) {
       if (ts.isImportDeclaration(s) && pointsToExceptionModule(p, s.moduleSpecifier)) {
         const b = s.importClause?.namedBindings;
@@ -160,7 +160,7 @@ const checkMemoryRefs = (c: CheckContext, report: CheckReport, ruleRefs: { rule:
 const hasSymbol = (c: CheckContext, filePath: string, symbol: string) => {
   const rootName = symbol.split('.')[0]!;
   const sourceText = c.读(filePath);
-  if (codeExtRegex.test(filePath)) return declaredNames(parseSource(filePath, sourceText)).has(rootName);
+  if (codeExtRegex.test(filePath)) return declaredNames(cachedSourceFile(c, filePath)).has(rootName);
   return new RegExp(`(?<![\\p{L}\\p{N}_$])${rootName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_$])`, 'u').test(sourceText);
 };
 

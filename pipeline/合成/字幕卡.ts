@@ -3,8 +3,11 @@
 // 黑底 0.5 不透明的框 + 白色游戏像素字，1 个界面像素 = 画面高 / 90，下方居中、框底离画面底 6 个界面像素（框位的数在 engine/段/字幕框.ts，画面上的界面躲字幕也读它）；思索界面开着时挪到思索按钮上沿以上。
 // 用户 10-10 要的样式，参考资产 设定图/界面/字幕样式参考（量法的细节见 git 里已删的 库/界面/字幕.tsx 文件头）。一屏只放一行，最宽 0.86 × 画面宽，不缩字、不折行。
 // 旧项目在 Chrome 的 canvas 上画（字幕卡 Composition），这里用只会 fillRect 的小画布在 Node 里画：字幕只用整像素的 fillRect，结果一样。
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
+import { dataPath } from '../环境/配置.ts';
 import { readAssetLock, resolveAsset } from '../资产/资产锁.ts';
 import { subtitleBoxHeightUi, subtitleBoxMarginUi, subtitleBoxTopPx, subtitleUiPerPictureHeight } from '../../engine/段/字幕框.ts';
 
@@ -14,8 +17,8 @@ type Glyph = { w: number; h: number; scale: number; adv: number; shadow: number;
 let glyphLibrary: Record<string, Glyph> | undefined;
 /** 字幕卡的点阵（共用资产表登记）；有台词的段随仓库发字节时也带上它（分发/随仓库.ts） */
 export const pixelFontAsset = '字体/像素字';
-/** 像素字点阵（资产 字体/像素字）；测试可以先 设字库 */
-export const setGlyphLibrary = (x: Record<string, Glyph>) => (glyphLibrary = x);
+/** 像素字点阵（资产 字体/像素字）；测试可以先 设字库，传 undefined 恢复读资产 */
+export const setGlyphLibrary = (x: Record<string, Glyph> | undefined) => (glyphLibrary = x);
 const getGlyphLibrary = () => (glyphLibrary ??= JSON.parse(fs.readFileSync(resolveAsset(pixelFontAsset, readAssetLock()).file, 'utf8')) as Record<string, Glyph>);
 const getGlyph = (ch: string): Glyph => {
   const g = getGlyphLibrary()[ch];
@@ -100,16 +103,61 @@ const drawText = (c: Canvas, text: string, x: number, y: number, color: Rgba, s:
   }
 };
 
+const cardMemCache = new Map<string, Buffer>();
+
+const subtitleCardCacheKey = (text: string, subtitlePos: SubtitlePosition, pictureWidth: number, pictureHeight: number) => {
+  // 把本屏用到的每个字的真实点阵打进键里：字库资产或测试 setGlyphLibrary 变了都不会撞旧缓存
+  const usedGlyphs = [...new Set(text)].map((ch) => [ch, getGlyph(ch)]);
+  return crypto.createHash('sha256').update(JSON.stringify({ v: 1, text, subtitlePos, pictureWidth, pictureHeight, usedGlyphs })).digest('hex');
+};
+
+const readDiskCard = (key: string): Buffer | null => {
+  try {
+    const file = dataPath('cache', '字幕卡', `${key}.png`);
+    return fs.existsSync(file) ? fs.readFileSync(file) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeDiskCard = (key: string, png: Buffer) => {
+  try {
+    // 只有数据根存在时才写盘缓存，避免测试临时环境顺手建出多余目录
+    if (!fs.existsSync(dataPath())) return;
+    const dir = dataPath('cache', '字幕卡');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${key}.png`);
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, png);
+    fs.renameSync(tmp, file);
+  } catch {
+    // 盘不可写时退回纯内存计算，不影响正确性
+  }
+};
+
 /** 整帧大小的字幕卡（框外全透明）：段里铺满画面画（engine/段/设置值.ts 的 段字幕），一个 PNG 像素正好对一个成片像素 */
 export const drawFullFrameCard = (text: string, subtitlePos: SubtitlePosition, pictureWidth: number, pictureHeight: number) => {
+  const key = subtitleCardCacheKey(text, subtitlePos, pictureWidth, pictureHeight);
+  const memHit = cardMemCache.get(key);
+  if (memHit) return memHit;
+  const diskHit = readDiskCard(key);
+  if (diskHit) {
+    cardMemCache.set(key, diskHit);
+    return diskHit;
+  }
   const box = subtitleBox(text, subtitlePos, pictureWidth, pictureHeight);
   const c = new Canvas(box.w, box.h);
   c.fillBox(0, 0, box.w, box.h, baseColor);
   drawText(c, text, box.x / box.s + margin, box.y / box.s + margin, textColor, box.s, box);
   const caption = c.rgba();
-  const fullFrame = Buffer.alloc(pictureWidth * pictureHeight * 4);
-  for (let y = 0; y < box.h; y++) caption.copy(fullFrame, ((box.y + y) * pictureWidth + box.x) * 4, y * box.w * 4, (y + 1) * box.w * 4);
-  return encodePng(pictureWidth, pictureHeight, fullFrame);
+  // 直接把字幕块拷进 PNG 扫描行（行首滤波字节 0 已由 Buffer.alloc 置零），省掉一份 33MB 的整帧中间缓冲
+  const stride = pictureWidth * 4 + 1;
+  const scanline = Buffer.alloc(stride * pictureHeight);
+  for (let y = 0; y < box.h; y++) caption.copy(scanline, (box.y + y) * stride + 1 + box.x * 4, y * box.w * 4, (y + 1) * box.w * 4);
+  const png = encodePngScanline(pictureWidth, pictureHeight, scanline);
+  cardMemCache.set(key, png);
+  writeDiskCard(key, png);
+  return png;
 };
 
 // ---------- PNG（8 位 RGBA，不滤波） ----------
@@ -131,14 +179,12 @@ const pngChunk = (chunkType: string, payload: Buffer) => {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 };
-const encodePng = (width: number, height: number, rgba: Buffer) => {
+const encodePngScanline = (width: number, height: number, scanline: Buffer) => {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
-  const scanline = Buffer.alloc((width * 4 + 1) * height);
-  for (let y = 0; y < height; y++) rgba.copy(scanline, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4);
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(scanline)), pngChunk('IEND', Buffer.alloc(0))]);
 };
 

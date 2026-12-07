@@ -3,7 +3,7 @@
 // 只认相对路径和 @engine/、@库/ 两个别名（tsconfig paths）；包名、node: 内置不进图，解析不到的（tsc 会报）也不进。
 import path from 'node:path';
 import { codeExtRegex, type CheckContext } from '../源码/上下文.ts';
-import { parseSource, walk, lineNo, ts } from './语法.ts';
+import { cachedSourceFile, walk, lineNo, ts } from './语法.ts';
 
 /** value：运行时要加载；type：import type、export type、import('x') 类型，擦掉后不加载；dynamic：import() 调用 */
 export type RefKind = 'value' | 'type' | 'dynamic';
@@ -37,7 +37,7 @@ export const buildRefGraph = (c: CheckContext): RefGraph => {
   };
   const graph: RefGraph = { edges: new Map() };
   for (const from of c.codeFiles()) {
-    const sf = parseSource(from, c.读(from), false);
+    const sf = cachedSourceFile(c, from);
     const edges: RefEdge[] = [];
     walk(sf, (n) => {
       const found = specOf(n);

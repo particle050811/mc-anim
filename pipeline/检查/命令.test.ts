@@ -164,4 +164,46 @@ describe('anim check 自选规则与耗时', () => {
     await expect(executeCheckCommand(['--skip', 'no-such-rule'], new RunRecord('check', ['--skip', 'no-such-rule']))).rejects.toThrow(UsageError);
     await expect(executeCheckCommand(['manifest,time', '--skip', 'manifest', '--skip', 'time'], new RunRecord('check', ['manifest,time']))).rejects.toThrow(UsageError);
   });
+
+  it('--all-works 下全仓规则 idents 与 debug 只在首部仓库内作品跑一次', async () => {
+    const root = makeRepo(base(), secondWork, {
+      'pipeline/检查/中文标识符基线.txt': '# 测试\n键\n',
+    });
+    const lines: string[] = [];
+    try {
+      await executeCheckCommand(['--all-works', 'idents,debug'], new RunRecord('check', ['--all-works', 'idents,debug']), {
+        root,
+        specifiedWork: () => undefined,
+        listWorks: () => listWorks(root, {}),
+        log: (line) => lines.push(line),
+      });
+      const output = lines.join('\n');
+      expect(output).toMatch(/=== 作品 应力转动[\s\S]*=== 作品 示例[\s\S]*跳过：全仓 idents 已在 应力转动 查过[\s\S]*跳过：全仓 debug 已在 应力转动 查过/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('CheckContext.loadModules 批量加载中含坏模块时回退单文件加载，健康模块不受影响', async () => {
+    const { CheckContext } = await import('../源码/上下文.ts');
+    const root = makeRepo(base(), {
+      '作品/应力转动/段/7-甲/好模块.ts': 'export const ok = 42;\n',
+      '作品/应力转动/段/7-甲/语法坏.ts': 'export const bad = ;\n',
+      '作品/应力转动/段/7-甲/运行炸.ts': 'throw new Error("boom");\n',
+    });
+    const c = new CheckContext(root, { work: '应力转动' });
+    try {
+      const res = await c.loadModules([
+        '作品/应力转动/段/7-甲/好模块.ts',
+        '作品/应力转动/段/7-甲/语法坏.ts',
+        '作品/应力转动/段/7-甲/运行炸.ts',
+      ]);
+      expect(res.get('作品/应力转动/段/7-甲/好模块.ts')?.modules?.ok).toBe(42);
+      expect(res.get('作品/应力转动/段/7-甲/语法坏.ts')?.errors).toBeTruthy();
+      expect(res.get('作品/应力转动/段/7-甲/运行炸.ts')?.errors).toMatch(/boom/);
+    } finally {
+      c.finalize();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

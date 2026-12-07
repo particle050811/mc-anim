@@ -3,7 +3,7 @@
 // 代码里不开 shell：JS/TS 的 shell 选项、exec/execSync（传字符串命令，Node 隐式起 sh/cmd.exe）、spawn/execFile 不带参数数组，
 // Python 的 shell=True、os.system/os.popen、subprocess.getoutput/getstatusoutput；Python 不用 fcntl（Windows 没有）。
 import { codeExtRegex, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
-import { propertyName, lineNo, parseSource, walk, ts } from '../语法.ts';
+import { cachedSourceFile, propertyName, lineNo, walk, ts } from '../语法.ts';
 
 const reservedNameRegex = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 
@@ -102,7 +102,7 @@ export const checkPlatform = async (c: CheckContext, report: CheckReport) => {
     if (codeExtRegex.test(p) && !/\.d\.[cm]?ts$/.test(p)) {
       const sourceText = c.读(p);
       if (!/shell|child_process|cross-spawn/.test(sourceText)) continue;
-      const sf = parseSource(p, sourceText);
+      const sf = cachedSourceFile(c, p);
       const bindings = childProcessBindings(sf);
       walk(sf, (n) => {
         const shellProblem = bindings.size && ts.isCallExpression(n) ? spawnProblem(n, bindings) : null;

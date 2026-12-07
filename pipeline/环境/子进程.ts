@@ -41,6 +41,34 @@ export const tryRun = (cmd: readonly string[], opts: SpawnOptions = {}) => {
   return { exitCode: r.error ? null : r.status, stdout: String(r.stdout ?? ''), stderr: r.error ? String(r.error.message) : String(r.stderr ?? '') };
 };
 
+/** 异步版 tryRun：不阻塞事件循环，适合 anim check 并发跑 tsc、ruff、pyright、vitest、pytest */
+export const tryRunAsync = (cmd: readonly string[], opts: SpawnOptions = {}): Promise<{ exitCode: number | null; stdout: string; stderr: string }> =>
+  new Promise((resolve) => {
+    const child = spawn(cmd[0]!, cmd.slice(1), { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const finish = (exitCode: number | null, errText?: string) => {
+      if (settled) return;
+      settled = true;
+      undo();
+      resolve({ exitCode, stdout, stderr: errText ?? stderr });
+    };
+    const undo = registerCleanup(() => {
+      child.kill('SIGTERM');
+    });
+    child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (d: string) => {
+      stdout += d;
+    });
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (d: string) => {
+      stderr += d;
+    });
+    child.on('error', (err) => finish(null, err.message));
+    child.on('close', (code) => finish(code));
+  });
+
 /** 异步跑；输出继承到终端（ffmpeg 进度、报错直接给人看），stderr 另收一份放进报错。给了 onStdoutLine 就不接终端，stdout 一行一行交给它（ffmpeg -progress pipe:1 报帧数） */
 export const runCmd = (cmd: readonly string[], opts: SpawnOptions & { quiet?: boolean; onStdoutLine?: (line: string) => void } = {}): Promise<void> =>
   new Promise((resolve, reject) => {

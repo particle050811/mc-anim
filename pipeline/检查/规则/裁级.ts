@@ -9,12 +9,38 @@ import { terrainPolicies } from '../../世界/版本.ts';
 import path from 'node:path';
 import { codeRoot } from '../../环境/路径.ts';
 import { dataPath } from '../../环境/配置.ts';
-import { loadAllSegments } from '../../清单/清单.ts';
+import { loadAllSegments, type SegInfo } from '../../清单/清单.ts';
 import { freshPlans, inWork, packsMissingLocally, segsUsingPacks } from '../../渲/加载计划.ts';
+import { readContent } from '../../源码/内容.ts';
 import type { CheckContext, CheckReport } from '../../源码/上下文.ts';
 
 type Entry = { version: string; trimmed?: { version: string; from: string }; policyFrom?: string; policies?: Record<string, Entry> };
 const tablePath = 'assets/地形版本.json';
+
+/** 优先复用 CheckContext 已批打包载入的清单与各段定义，省掉 loadAllSegments 逐文件 tsx 动态 import 的几秒开销 */
+const loadSegmentsFast = async (c: CheckContext): Promise<SegInfo[]> => {
+  const manifestRes = await c.loadModule(c.workPath('清单.ts'));
+  const content = await readContent(c);
+  const segNameFn = manifestRes.modules?.segmentName;
+  const segCodeFn = manifestRes.modules?.segmentCode;
+  if ('segments' in content && typeof segNameFn === 'function' && typeof segCodeFn === 'function' && content.segments.every((s) => s.definition)) {
+    return content.segments.map((s) => {
+      const absDir = c.absPath(s.目录);
+      return {
+        key: s.key,
+        章: s.章,
+        ...(s.集 !== undefined ? { 集: s.集 } : {}),
+        serial: (segCodeFn as (k: string) => string | null)(s.key),
+        segmentName: (segNameFn as (t: typeof s) => string)(s),
+        目录: absDir,
+        画面: path.join(absDir, '画面.tsx'),
+        segmentFile: c.absPath(s.segmentFile),
+        segment: s.definition!,
+      };
+    });
+  }
+  return loadAllSegments();
+};
 
 export const checkTerrainTrim = async (c: CheckContext, report: CheckReport) => {
   const table = ((c.readJson(tablePath) ?? {}) as { pack?: Record<string, Entry> }).pack ?? {};
@@ -46,7 +72,7 @@ export const checkTerrainTrim = async (c: CheckContext, report: CheckReport) => 
     return keepOf.get(pack)!;
   };
   await inWork(c.workName, async () => {
-    const allSegments = await loadAllSegments();
+    const allSegments = await loadSegmentsFast(c);
     const declared = segsUsingPacks(allSegments, trimmed.map(([p]) => p));
     if (!declared.length) return;
     // 没拉地形包的检出（刚 clone）算不了计划，只提示，不算违规

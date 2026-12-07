@@ -8,7 +8,7 @@ import { UsageError, parseArgs } from '../cli/参数.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { getSpecifiedWork, listWorks, runEachWork, workName, workRoot, WorkSelectError } from '../环境/作品.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
-import { ruleNames, type RuleKind } from '../源码/上下文.ts';
+import { createSharedCheckCache, ruleNames, type RuleKind, type SharedCheckCache } from '../源码/上下文.ts';
 import { fastSkippedRules, resolveSelectedRules, ruleTable, runChecks, violationCount, noticeCount } from './检查.ts';
 
 export type CheckCommandDeps = {
@@ -46,7 +46,21 @@ const checkOneWork = async (
   root: string,
   work: string,
   dir: string,
-  opts: { rules: RuleKind[]; fast: boolean; deep: boolean; release: boolean; verbose: boolean; timing: boolean; skipTypesReason?: string; skipTestsReason?: string; prefixEvent: boolean; headerStyle: 'single' | 'section' },
+  opts: {
+    rules: RuleKind[];
+    fast: boolean;
+    deep: boolean;
+    release: boolean;
+    verbose: boolean;
+    timing: boolean;
+    skipTypesReason?: string;
+    skipTestsReason?: string;
+    skipIdentsReason?: string;
+    skipDebugReason?: string;
+    sharedCache?: SharedCheckCache;
+    prefixEvent: boolean;
+    headerStyle: 'single' | 'section';
+  },
   runRecord: RunRecord,
   log: (line: string) => void,
 ): Promise<SingleWorkSummary> => {
@@ -60,11 +74,14 @@ const checkOneWork = async (
     快: opts.fast,
     skipTypesReason: opts.skipTypesReason,
     skipTestsReason: opts.skipTestsReason,
+    skipIdentsReason: opts.skipIdentsReason,
+    skipDebugReason: opts.skipDebugReason,
     depthCheck: opts.deep,
     release: opts.release,
     work,
     externalWorkRoot,
     stageLog: runRecord.stage,
+    sharedCache: opts.sharedCache,
   });
   for (const [ruleName, r] of reports) {
     const status = r.violations.length ? `✗ ${r.violations.length} 处违规` : '✓';
@@ -136,11 +153,17 @@ export const executeCheckCommand = async (args: string[], runRecord: RunRecord, 
   if (!names.length) throw new WorkSelectError('一部作品都没有（作品/<名>/清单.ts）');
 
   const totalStart = performance.now();
+  const sharedCache = createSharedCheckCache();
   const wantsTypes = !fast && rules.includes('types');
   let typesCheckedBy: string | undefined;
   // tests 跑的是全仓的测试，和查哪部作品无关：只在第一部跑
   const wantsTests = !fast && rules.includes('tests');
   let testsRunBy: string | undefined;
+  // idents 与 debug 扫的都是全仓代码：仓库内作品只在首部跑一次，外部作品照常各自跑
+  const wantsIdents = rules.includes('idents');
+  let identsCheckedBy: string | undefined;
+  const wantsDebug = rules.includes('debug');
+  let debugCheckedBy: string | undefined;
   const runner = deps.runEachWork ?? runEachWork;
   const results = await runner(names, async (w) => {
     const dir = worksMap.get(w)!;
@@ -150,7 +173,11 @@ export const executeCheckCommand = async (args: string[], runRecord: RunRecord, 
     if (wantsTypes && isInRepo && !typesCheckedBy) typesCheckedBy = w;
     const skipTestsReason = wantsTests && testsRunBy ? `全仓的测试已在 ${testsRunBy} 跑过` : undefined;
     if (wantsTests && !testsRunBy) testsRunBy = w;
-    return checkOneWork(root, w, dir, { rules, fast, deep, release, verbose, timing, skipTypesReason, skipTestsReason, prefixEvent: true, headerStyle: 'section' }, runRecord, log);
+    const skipIdentsReason = wantsIdents && isInRepo && identsCheckedBy ? `全仓 idents 已在 ${identsCheckedBy} 查过` : undefined;
+    if (wantsIdents && isInRepo && !identsCheckedBy) identsCheckedBy = w;
+    const skipDebugReason = wantsDebug && isInRepo && debugCheckedBy ? `全仓 debug 已在 ${debugCheckedBy} 查过` : undefined;
+    if (wantsDebug && isInRepo && !debugCheckedBy) debugCheckedBy = w;
+    return checkOneWork(root, w, dir, { rules, fast, deep, release, verbose, timing, skipTypesReason, skipTestsReason, skipIdentsReason, skipDebugReason, sharedCache, prefixEvent: true, headerStyle: 'section' }, runRecord, log);
   });
 
   const totalSec = (performance.now() - totalStart) / 1000;

@@ -1,7 +1,7 @@
 // anim check 的十五类规则（方案三-6，副本是 10-30 整体优化方案 0.6 加的，时间是 11-06 原生 60 帧加的，标识符是 11-15 代码名改英文加的，分层是 11-16 查循环引用加的，调试开关、裁级是 11-17 加的，测试是 12-06 基建梳理加的）：类型、结构、分层、清单、加载、台词、资产、规矩、平台、副本、时间、标识符、调试开关、裁级、测试。没有白名单：违规就改代码或改表。
 // 一次查一部作品（选项 作品；不给且只有一部就查它）；漫剧专属的表（台词、旧名、规矩）作品里没有、也没用到就跳过。
 // 「待迁移」不算违规：落点、例外还在旧项目、对应的段或场没搬进来的，列出来提醒，搬完自然消失。
-import { CheckReport, CheckContext, ruleNames, type RuleKind } from '../源码/上下文.ts';
+import { CheckReport, CheckContext, isPureModule, ruleNames, type RuleKind, type SharedCheckCache } from '../源码/上下文.ts';
 import type { StageRecord } from '../运行记录/阶段.ts';
 import { typeCheck } from './规则/类型.ts';
 import { checkStructure } from './规则/结构.ts';
@@ -47,32 +47,64 @@ export const resolveSelectedRules = (only?: readonly RuleKind[], skip?: readonly
   return base.filter((r) => !skipSet.has(r));
 };
 
-export type CheckOptions = { 只?: readonly RuleKind[]; skip?: readonly RuleKind[]; 快?: boolean; skipTypesReason?: string; skipTestsReason?: string; depthCheck?: boolean; release?: boolean; dataRoot?: string; work?: string; externalWorkRoot?: string; stageLog?: StageRecord[] };
+export type CheckOptions = {
+  只?: readonly RuleKind[];
+  skip?: readonly RuleKind[];
+  快?: boolean;
+  skipTypesReason?: string;
+  skipTestsReason?: string;
+  skipIdentsReason?: string;
+  skipDebugReason?: string;
+  depthCheck?: boolean;
+  release?: boolean;
+  dataRoot?: string;
+  work?: string;
+  externalWorkRoot?: string;
+  stageLog?: StageRecord[];
+  sharedCache?: SharedCheckCache;
+};
 
 export const runChecks = async (root: string, options: CheckOptions = {}): Promise<Map<RuleKind, CheckReport>> => {
-  const c = new CheckContext(root, { depthCheck: options.depthCheck, release: options.release, dataRoot: options.dataRoot, work: options.work, externalWorkRoot: options.externalWorkRoot, stageLog: options.stageLog });
-  const reports = new Map<RuleKind, CheckReport>();
+  const c = new CheckContext(root, {
+    depthCheck: options.depthCheck,
+    release: options.release,
+    dataRoot: options.dataRoot,
+    work: options.work,
+    externalWorkRoot: options.externalWorkRoot,
+    stageLog: options.stageLog,
+    sharedCache: options.sharedCache,
+  });
   const selectedRules = resolveSelectedRules(options.只, options.skip);
+  // 预热文件表，且包含 load 时先同步把全部纯模块打进一次 esbuild 批包，让并发跑的 structure/manifest/lines/assets/rules/terrain 直接命中缓存
+  c.file();
+  const preloadPure = selectedRules.includes('load') ? c.loadModules(c.workFiles().filter(isPureModule)) : undefined;
+  const reports = new Map<RuleKind, CheckReport>();
   try {
-    for (const ruleName of selectedRules) {
-      const report = new CheckReport();
-      const ruleStart = performance.now();
-      if (options.快 && ruleName === 'types') report.skipped.push('--fast：不跑 tsc、ruff、pyright、gradle');
-      else if (options.skipTypesReason && ruleName === 'types') report.skipped.push(options.skipTypesReason);
-      else if (options.快 && ruleName === 'terrain') report.skipped.push('--fast：不算段指纹、不查裁级');
-      else if (options.快 && ruleName === 'tests') report.skipped.push('--fast：不跑 vitest、pytest');
-      else if (options.skipTestsReason && ruleName === 'tests') report.skipped.push(options.skipTestsReason);
-      else {
-        try {
-          await ruleTable[ruleName].跑(c, report);
-        } catch (e) {
-          report.错(`检查本身出错：${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    const entries = await Promise.all(
+      selectedRules.map(async (ruleName): Promise<[RuleKind, CheckReport]> => {
+        const report = new CheckReport();
+        const ruleStart = performance.now();
+        if (options.快 && ruleName === 'types') report.skipped.push('--fast：不跑 tsc、ruff、pyright、gradle');
+        else if (options.skipTypesReason && ruleName === 'types') report.skipped.push(options.skipTypesReason);
+        else if (options.快 && ruleName === 'terrain') report.skipped.push('--fast：不算段指纹、不查裁级');
+        else if (options.快 && ruleName === 'tests') report.skipped.push('--fast：不跑 vitest、pytest');
+        else if (options.skipTestsReason && ruleName === 'tests') report.skipped.push(options.skipTestsReason);
+        else if (options.skipIdentsReason && ruleName === 'idents') report.skipped.push(options.skipIdentsReason);
+        else if (options.skipDebugReason && ruleName === 'debug') report.skipped.push(options.skipDebugReason);
+        else {
+          try {
+            await ruleTable[ruleName].跑(c, report);
+          } catch (e) {
+            report.错(`检查本身出错：${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+          }
         }
-      }
-      report.elapsedMs = performance.now() - ruleStart;
-      reports.set(ruleName, report);
-    }
+        report.elapsedMs = performance.now() - ruleStart;
+        return [ruleName, report];
+      }),
+    );
+    for (const [ruleName, report] of entries) reports.set(ruleName, report);
   } finally {
+    await preloadPure?.catch(() => {});
     c.finalize();
   }
   return reports;

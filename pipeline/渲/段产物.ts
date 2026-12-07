@@ -53,7 +53,7 @@ export const segPictureParams = (allSegments: readonly SegInfo[], segments: read
 /** 算各段的画面、声音指纹和输出窗（全部 = 整部作品的段） */
 export const segmentProducts = async (allSegments: readonly SegInfo[], segments: readonly SegInfo[], level: RenderLevel): Promise<SegArtifact[]> => {
   const pictureParams = segPictureParams(allSegments, segments, level);
-  const fingerprints = await computeSegFingerprints(segments.map((s, i) => ({ segment: s, renderSettings: pictureParams[i]! })));
+  const fingerprints = await computeSegFingerprints(segments.map((s, i) => ({ segment: s, renderSettings: pictureParams[i]! })), allSegments);
   const fps = filmProfile().fps;
   return segments.map((s, i) => {
     const outputWindow = segOutputWindow(allSegments, s);

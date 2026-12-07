@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import type { CheckReport, CheckContext } from '../../源码/上下文.ts';
-import { tryRun } from '../../环境/子进程.ts';
+import { CheckReport, type CheckContext } from '../../源码/上下文.ts';
+import { tryRun, tryRunAsync } from '../../环境/子进程.ts';
 import { isWindows, config } from '../../环境/配置.ts';
 import { codeRoot } from '../../环境/路径.ts';
 
@@ -56,26 +56,67 @@ export const externalTsconfig = (c: CheckContext): { file: string; linkDir: stri
   return { file, linkDir };
 };
 
-export const runTsc = (c: CheckContext, report: CheckReport) => {
-  if (!c.exists('tsconfig.json')) return report.skipped.push('tsc：没有 tsconfig.json');
+const mergeReport = (target: CheckReport, sub: CheckReport) => {
+  target.violations.push(...sub.violations);
+  target.pendingMigration.push(...sub.pendingMigration);
+  target.notices.push(...sub.notices);
+  target.skipped.push(...sub.skipped);
+  target.infoLines.push(...sub.infoLines);
+};
+
+const prepareTsc = (c: CheckContext) => {
   const external = c.externalWorkRoot ? externalTsconfig(c) : undefined;
   const tsconfig = external?.file ?? c.absPath('tsconfig.json');
   const incrementalFlags = c.deep ? [] : ['--incremental', '--tsBuildInfoFile', tscCacheFile(c)];
-  const r = tryRun([process.execPath, path.join(packageDir('typescript'), 'bin', 'tsc'), '-p', tsconfig, '--noEmit', '--pretty', 'false', ...incrementalFlags], { cwd: c.root });
-  if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'tsc', /error TS\d+/, external?.linkDir);
+  return {
+    cmd: [process.execPath, path.join(packageDir('typescript'), 'bin', 'tsc'), '-p', tsconfig, '--noEmit', '--pretty', 'false', ...incrementalFlags],
+    linkDir: external?.linkDir,
+  };
+};
+
+export const runTsc = (c: CheckContext, report: CheckReport) => {
+  if (!c.exists('tsconfig.json')) return report.skipped.push('tsc：没有 tsconfig.json');
+  const { cmd, linkDir } = prepareTsc(c);
+  const r = tryRun(cmd, { cwd: c.root });
+  if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'tsc', /error TS\d+/, linkDir);
+};
+
+const runTscAsync = async (c: CheckContext, report: CheckReport) => {
+  if (!c.exists('tsconfig.json')) return void report.skipped.push('tsc：没有 tsconfig.json');
+  const { cmd, linkDir } = prepareTsc(c);
+  const r = await tryRunAsync(cmd, { cwd: c.root });
+  if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'tsc', /error TS\d+/, linkDir);
+};
+
+const ruffCmd = () => {
+  const localBin = path.join(codeRoot(), '.venv', isWindows ? 'Scripts' : 'bin', isWindows ? 'ruff.exe' : 'ruff');
+  const commandArgs = fs.existsSync(localBin) ? [localBin] : ['uv', 'run', '--frozen', '--project', codeRoot(), 'ruff'];
+  return [...commandArgs, 'check', '--no-cache', '--output-format', 'concise', '.'];
 };
 
 export const runRuff = (c: CheckContext, report: CheckReport) => {
-  const localBin = path.join(codeRoot(), '.venv', isWindows ? 'Scripts' : 'bin', isWindows ? 'ruff.exe' : 'ruff');
-  const commandArgs = fs.existsSync(localBin) ? [localBin] : ['uv', 'run', '--frozen', '--project', codeRoot(), 'ruff'];
-  const r = tryRun([...commandArgs, 'check', '--no-cache', '--output-format', 'concise', '.'], { cwd: c.root });
+  const r = tryRun(ruffCmd(), { cwd: c.root });
   if (r.exitCode === null) return report.skipped.push(`ruff：跑不起来（${r.stderr.trim().split('\n')[0]}；装 uv 后 uv sync）`);
   if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'ruff', /:\d+:\d+: /);
 };
 
+const runRuffAsync = async (c: CheckContext, report: CheckReport) => {
+  const r = await tryRunAsync(ruffCmd(), { cwd: c.root });
+  if (r.exitCode === null) return void report.skipped.push(`ruff：跑不起来（${r.stderr.trim().split('\n')[0]}；装 uv 后 uv sync）`);
+  if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'ruff', /:\d+:\d+: /);
+};
+
+const pyrightCmd = (c: CheckContext) => [process.execPath, path.join(packageDir('pyright'), 'index.js'), '--project', c.root];
+
 export const runPyright = (c: CheckContext, report: CheckReport) => {
-  const r = tryRun([process.execPath, path.join(packageDir('pyright'), 'index.js'), '--project', c.root], { cwd: c.root });
+  const r = tryRun(pyrightCmd(c), { cwd: c.root });
   if (r.exitCode === null) return report.skipped.push(`pyright：跑不起来（${r.stderr.trim().split('\n')[0]}）`);
+  if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'pyright', / - error: /);
+};
+
+const runPyrightAsync = async (c: CheckContext, report: CheckReport) => {
+  const r = await tryRunAsync(pyrightCmd(c), { cwd: c.root });
+  if (r.exitCode === null) return void report.skipped.push(`pyright：跑不起来（${r.stderr.trim().split('\n')[0]}）`);
   if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'pyright', / - error: /);
 };
 
@@ -105,11 +146,40 @@ export const runGradle = (c: CheckContext, report: CheckReport) => {
   if (g.exitCode !== 0) collectErrors(c, g.stdout + g.stderr, report, '游戏导表出表核对', /没过|error:|Exception/);
 };
 
-export const typeCheck = async (c: CheckContext, report: CheckReport) => {
-  runTsc(c, report);
-  if (c.file().some((p) => p.endsWith('.py'))) {
-    runRuff(c, report);
-    runPyright(c, report);
+const runGradleAsync = async (c: CheckContext, report: CheckReport) => {
+  const mod = 'sourcing/mod';
+  const wrapper = `${mod}/${isWindows ? 'gradlew.bat' : 'gradlew'}`;
+  if (!c.exists(wrapper)) return void report.skipped.push(`mod 编译：还没有 ${wrapper}`);
+  const diffProbes = await Promise.all([
+    tryRunAsync(['git', '-C', c.root, 'diff', '--name-only', 'main...HEAD']),
+    tryRunAsync(['git', '-C', c.root, 'status', '--porcelain']),
+  ]);
+  const notInGit = diffProbes.some((x) => x.exitCode !== 0);
+  if (!notInGit && !diffProbes.some((x) => x.stdout.includes(`${mod}/`))) return void report.skipped.push('mod 编译和核对：这次没改到 sourcing/mod/');
+  const java = config('java_home');
+  const env = { ...process.env, MCAI_GAME: config('游戏'), ...(java ? { JAVA_HOME: java, MCAI_JAVA_HOME: java } : {}) };
+  if (isWindows) {
+    const r = await tryRunAsync([c.absPath(wrapper), 'build', '--console=plain'], { cwd: c.absPath(mod), env });
+    if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'mod 编译', /FAILED|error:/);
+    return void report.skipped.push('mod 核对：Windows 上没有 sh，只编译，test/twilight-grid-test.sh 没跑');
   }
-  runGradle(c, report);
+  const r = await tryRunAsync(['sh', 'test/twilight-grid-test.sh'], { cwd: c.absPath(mod), env });
+  if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'mod 编译和暮色网格核对', /FAILED|error:|错误|Exception/);
+  const g = await tryRunAsync(['sh', 'test/game-data-test.sh'], { cwd: c.absPath(mod), env });
+  if (g.exitCode !== 0) collectErrors(c, g.stdout + g.stderr, report, '游戏导表出表核对', /没过|error:|Exception/);
+};
+
+export const typeCheck = async (c: CheckContext, report: CheckReport) => {
+  const hasPy = c.file().some((p) => p.endsWith('.py'));
+  const tasks: Promise<CheckReport>[] = [
+    (async () => { const sub = new CheckReport(); await runTscAsync(c, sub); return sub; })(),
+    ...(hasPy
+      ? [
+          (async () => { const sub = new CheckReport(); await runRuffAsync(c, sub); return sub; })(),
+          (async () => { const sub = new CheckReport(); await runPyrightAsync(c, sub); return sub; })(),
+        ]
+      : []),
+    (async () => { const sub = new CheckReport(); await runGradleAsync(c, sub); return sub; })(),
+  ];
+  for (const sub of await Promise.all(tasks)) mergeReport(report, sub);
 };

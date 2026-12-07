@@ -1,11 +1,34 @@
 // 用 TypeScript 的解析器读语法树（只解析不做类型检查）：查调用、属性、字符串字面量时不会把注释和字符串里的字误当成代码。
 import ts from 'typescript';
+import type { CheckContext } from '../源码/上下文.ts';
 
 const scriptKind = (file: string) =>
   file.endsWith('.tsx') ? ts.ScriptKind.TSX : file.endsWith('.jsx') ? ts.ScriptKind.JSX : /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
 
 /** withParents：要用 node.parent 的规则才要；只读 import 的引用图不建父指针，解析快一截 */
 export const parseSource = (file: string, source: string, withParents = true) => ts.createSourceFile(file, source, ts.ScriptTarget.Latest, withParents, scriptKind(file));
+
+const sourceFileCache = new WeakMap<object, Map<string, ts.SourceFile>>();
+
+/**
+ * 同一轮检查（及 --all-works 跨作品）复用带父指针的 SourceFile，避免 structure/layers/dupes/idents/assets/platform/time/debug/rules 对同批文件反复解析 6～8 遍。
+ * 键用绝对路径，确保外部作品与仓内同名路径不会撞缓存。
+ */
+export const cachedSourceFile = (c: CheckContext, file: string): ts.SourceFile => {
+  const owner: object = c.sharedCache ?? c;
+  let byAbs = sourceFileCache.get(owner);
+  if (!byAbs) {
+    byAbs = new Map();
+    sourceFileCache.set(owner, byAbs);
+  }
+  const abs = c.absPath(file);
+  let sf = byAbs.get(abs);
+  if (!sf) {
+    sf = parseSource(file, c.读(file), true);
+    byAbs.set(abs, sf);
+  }
+  return sf;
+};
 
 export const walk = (n: ts.Node, fn: (n: ts.Node) => void) => {
   fn(n);
