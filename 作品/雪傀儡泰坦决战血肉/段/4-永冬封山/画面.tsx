@@ -24,8 +24,11 @@ import { AvalancheTide, BlizzardDomain, PermafrostSlamSpikes } from '../../特�
 import { MalignantCounterExplosion } from '../../特效/血肉技能特效.tsx';
 import {
   accentFlash,
+  beatGroove,
   bv1RadialWhiteFlash,
+  leanForYaw,
   live2dFreezeSec,
+  MUSIC,
   winterImpactPolarity,
 } from '../../画面/手书节奏.ts';
 import { A4, act4CamAt, act4VisualAt } from './地形视图.ts';
@@ -79,6 +82,12 @@ export default definePicture(seg, soundUrl, () => {
   const { panel } = vis;
   const cam = act4CamAt(sec);
 
+  const isCounter = panel === 'p4aCounterClash' || panel === 'p4aRecoilClose';
+  const isRecoil = panel === 'p4aRecoilClose';
+  const isEmbrace = panel === 'p4cEmbrace' || panel === 'p4cFrostSurge';
+  const isFrostSurge = panel === 'p4cFrostSurge';
+  const isSkyConverge = panel === 'p4dSkyConverge' || panel === 'p4dAvalancheDrop';
+  const isAvalancheDrop = panel === 'p4dAvalancheDrop';
   const isFreeze = panel === 'p4eVacuumFreeze';
   const isBurial1 = panel === 'p4fBurialWave1';
   const isBurial2 = panel === 'p4fBurialWave2';
@@ -88,16 +97,25 @@ export default definePicture(seg, soundUrl, () => {
   // ====== WinterElegy 终结三段二值反相冲击帧（59.34s：+1 白空黑体 → -1 黑空白体 → +1 碎裂！） ======
   const impactPolarity = winterImpactPolarity(sec, [A4.finalBar]);
 
-  // ====== 转场闪光与结尾柔和淡黑 ======
+  // ====== 转场闪光 / 每个高潮重音 1f 切镜闪光 / 结尾柔和淡黑 ======
   const radWhite = bv1RadialWhiteFlash(sec, [A4.p4bEnd, A4.burial2, A4.outro]); // 4C / 4F2 / 4G 5f 径向白闪
   const entryPop = accentFlash(sec, 0, 0.04, 0.16);
-  const cyanPop = accentFlash(sec, A4.p4cEnd, 0.034, 0.14); // 4D 天穹合围 1f 冰青闪
+  const violetPop = accentFlash(sec, A4.p4aMid, 0.034, 0.14); // 4A-2 50.25s 触须震退 1f 紫白闪
+  const cyanPop = Math.max(
+    accentFlash(sec, A4.p4bMid, 0.034, 0.12), // 4B-2 52.85s 裂纹南瓜突进 1f 冰青闪
+    accentFlash(sec, A4.p4cMid, 0.034, 0.14), // 4C-2 55.44s 极寒霜涌反切 1f 冰青闪
+    accentFlash(sec, A4.p4cEnd, 0.034, 0.14), // 4D-1 56.75s 天穹合围 1f 冰青闪
+    accentFlash(sec, A4.p4dMid, 0.034, 0.12), // 4D-2 58.04s 雪崩压顶 1f 冰青白闪
+  );
   const endFadeBlack = sec >= A4.end - 0.65 ? -smoothstep(A4.end - 0.65, A4.end, sec) : 0;
 
   let flash = 0;
   let flashColor = '#ffffff';
   if (endFadeBlack < -0.001) {
     flash = endFadeBlack;
+  } else if (violetPop > Math.max(cyanPop, radWhite, entryPop)) {
+    flash = violetPop;
+    flashColor = '#f0a8ff';
   } else if (cyanPop > Math.max(radWhite, entryPop)) {
     flash = cyanPop;
     flashColor = '#d8fbff';
@@ -106,31 +124,26 @@ export default definePicture(seg, soundUrl, () => {
   }
 
   // 4D 天穹合围蓄力微鱼眼
-  const fisheye =
-    panel === 'p4dSkyConverge'
-      ? clamp01((sec - A4.p4cEnd) / (A4.vacuumStart - A4.p4cEnd)) * 0.45
-      : impactPolarity !== 0
-        ? 0.38
-        : 0;
+  const fisheye = isSkyConverge
+    ? clamp01((sec - A4.p4cEnd) / (A4.vacuumStart - A4.p4cEnd)) * 0.45
+    : impactPolarity !== 0
+      ? 0.38
+      : 0;
 
   // ====== 4E 真空死寂定格：锁死暴风雪时钟，8000 雪粒完全静止悬空！ ======
   const blizzardSimSec = isFreeze ? A4.vacuumStart : sec >= A4.finalBar ? sec - 0.65 : sec;
-  const blizzardIntensity = isOutro ? 0.18 : panel === 'p4dSkyConverge' ? 1.32 : isBurial1 ? 1.24 : isBurial2 ? 1.06 : 1.16;
+  const blizzardIntensity = isOutro ? 0.18 : isSkyConverge ? 1.32 : isBurial1 ? 1.24 : isBurial2 ? 1.06 : 1.16;
   const u4d = clamp01((sec - A4.p4cEnd) / (A4.vacuumStart - A4.p4cEnd));
   const u4f1 = clamp01((sec - A4.finalBar) / (A4.burial2 - A4.finalBar));
   const u4f2 = clamp01((sec - A4.burial2) / (A4.outro - A4.burial2));
-  // 4D 天穹合围与三段二值冲击帧窗口启用苍穹风暴云涡与倾泻雪块洪流，4F1 浪涌主体期平稳退隐让天空辽阔干净，4F2/4G 彻底关闭（绝无晴空竖直白光柱！）
   const inImpactBurst = impactPolarity !== 0;
-  const stormSky = panel === 'p4dSkyConverge' || inImpactBurst;
-  const skyCollapse =
-    panel === 'p4dSkyConverge'
-      ? lerp(0.12, 0.3, u4d)
-      : inImpactBurst
-        ? 0.22
-        : 0;
+  const stormSky = isSkyConverge || inImpactBurst;
+  const skyCollapse = isSkyConverge ? lerp(0.12, 0.34, u4d) : inImpactBurst ? 0.22 : 0;
 
-  // 雕塑定格时钟（仅 5% Live2D 极微呼吸；真空段完全 0% 静止！）
-  const freezeSec = isFreeze ? 8.2 : live2dFreezeSec(sec, Math.floor(sec / 2.6) * 2.6, 8.2, 0.05);
+  // 全局节拍时钟：战损纯白泰坦与血肉巨山 Boss 全程跟随音乐摆动，唯独 4E 真空定格（0.65s）与 4G 晴日尾声完全静止！
+  const globalSec = isFreeze ? A4.vacuumStart + MUSIC.act4Start : sec + MUSIC.act4Start;
+  const g = beatGroove(globalSec);
+  const fxSlowSec = isFreeze ? 8.2 : live2dFreezeSec(sec, Math.floor(sec / 1.3) * 1.3, 8.2, 0.22);
 
   // 真实雪山活埋进度（两波定格大跨跃：4F1 封埋山腰 38%→58% 露出半截血肉峰脊与万丈雪浪对撞，4F2 合拢封顶 88%→100%，4G 晴日巍峨洁白三峰雪山！）
   const burialProgress = isOutro
@@ -158,8 +171,8 @@ export default definePicture(seg, soundUrl, () => {
   let eyeFlame = 1.45;
   let hurt = 0;
 
-  if (panel === 'p4aCounterClash') {
-    // 4A：零距紫核星爆震碎右臂定格！保持纯白雪体（hurt=0 杜绝粉染），右肩崩裂雪块飞散、向西后仰与右侧暴走紫核正面对峙！
+  if (isCounter && !isRecoil) {
+    // 4A-1：零距紫核星爆震碎右臂定格！保持纯白雪体（hurt=0 杜绝粉染），右肩崩裂雪块飞散、向西后仰与右侧暴走紫核正面对峙！
     titanLoc = [813, -576, groundSceneZ(813, -576) + 2.5];
     titanYaw = -126;
     titanPitch = -3;
@@ -173,6 +186,21 @@ export default definePicture(seg, soundUrl, () => {
     damage = 0.8;
     hurt = 0;
     eyeFlame = 1.55;
+  } else if (isRecoil) {
+    // 4A-2（50.25s 高潮切镜）：被紫红巨触须震退半步，左树枝臂横格护颜、怒目稳住身形！
+    titanLoc = [809, -576, groundSceneZ(809, -576) + 3.4];
+    titanYaw = -118;
+    titanPitch = -5;
+    titanRoll = -20;
+    torsoYaw = 16;
+    headRot = [4, -18, 6];
+    laPitch = 96;
+    raPitch = 82;
+    laRoll = 14;
+    raRoll = -38;
+    damage = 0.84;
+    hurt = 0;
+    eyeFlame = 1.78;
   } else if (panel === 'p4bBrokenWide' || panel === 'p4bBrokenClose') {
     // 4B：独臂战损纯白泰坦稳立开阔雪坡（抬脚避开净土厚雪不陷地），微仰头直视远方再生咆哮的百格血肉巨山！
     titanLoc = [801, -575, groundSceneZ(801, -575) + 1.8];
@@ -187,34 +215,34 @@ export default definePicture(seg, soundUrl, () => {
     raRoll = -14;
     damage = 0.86;
     eyeFlame = panel === 'p4bBrokenClose' ? 1.92 : 1.35;
-  } else if (panel === 'p4cEmbrace') {
-    // 4C：战损独臂纯白泰坦微偏南侧站位、朝东北斜身前倾，完整金棕左树枝臂居前横伸死死环抱左侧暴走紫核，3/4 侧颜冰蓝独眼怒燃！
+  } else if (isEmbrace) {
+    // 4C-1（西北视角）→ 4C-2（55.44s 西南反切）：左臂越抱越紧、冰蓝独眼燃到极致、寒霜蔓延紫核！
     titanLoc = [828.8, -575.0, 79.5];
-    titanYaw = -54;
+    titanYaw = isFrostSurge ? -62 : -54;
     titanPitch = 0;
-    titanRoll = 8;
-    torsoYaw = 8;
-    headRot = [8, 22, 4];
-    laPitch = 104;
+    titanRoll = isFrostSurge ? 12 : 8;
+    torsoYaw = isFrostSurge ? 14 : 8;
+    headRot = isFrostSurge ? [10, 14, 6] : [8, 22, 4];
+    laPitch = isFrostSurge ? 116 : 104;
     raPitch = 22;
-    laRoll = 12;
+    laRoll = isFrostSurge ? 4 : 12;
     raRoll = -22;
     damage = 0.92;
-    eyeFlame = 1.9;
-  } else if (panel === 'p4dSkyConverge') {
-    // 4D：天穹合围广角中的抱核泰坦剪影
+    eyeFlame = isFrostSurge ? 2.25 : 1.9;
+  } else if (isSkyConverge) {
+    // 4D-1 / 4D-2：天穹合围与雪崩压顶中的抱核泰坦剪影
     titanLoc = [831, -568, 77.5];
     titanYaw = -90;
     titanPitch = 0;
-    titanRoll = 12;
+    titanRoll = isAvalancheDrop ? 16 : 12;
     torsoYaw = 0;
     headRot = [12, 0, 8];
-    laPitch = 118;
+    laPitch = isAvalancheDrop ? 126 : 118;
     raPitch = 24;
     laRoll = -26;
     raRoll = -24;
     damage = 0.92;
-    eyeFlame = 1.65;
+    eyeFlame = isAvalancheDrop ? 2.1 : 1.65;
   } else if (isFreeze) {
     // 4E（0.65s 真空死寂定格！）：正脸朝西南 (+152°) 面对相机，完整呈现焦橙裂纹正面雕刻人脸与清澈冰蓝回光！
     titanLoc = [835, -568, 76.5];
@@ -231,26 +259,48 @@ export default definePicture(seg, soundUrl, () => {
     eyeFlame = 2.05;
   }
 
+  // 非真空、非尾声段：给战损纯白泰坦叠加与音乐严密咬合的左右摆动 + 呼吸起伏！
+  const grooveAmp = isFreeze || isOutro ? 0 : panel === 'p4bBrokenClose' ? 0.55 : isEmbrace ? 0.72 : 0.95;
+  const grooveDelta = leanForYaw(titanYaw, g.pulse * 3.8 * grooveAmp, g.sway * 7.2 * grooveAmp);
+  const finalTitanLoc: V3 = [titanLoc[0], titanLoc[1], titanLoc[2] + g.hop * 0.72 * grooveAmp];
+  const finalTitanPitch = titanPitch + grooveDelta.pitch;
+  const finalTitanRoll = titanRoll + grooveDelta.waddleRoll;
+  const finalTorsoYaw = torsoYaw + g.sway * 6.5 * grooveAmp;
+  const finalHeadRot: [number, number, number] = [
+    headRot[0] + g.pulse * 4.5 * grooveAmp,
+    headRot[1] + g.sway * 4.5 * grooveAmp,
+    headRot[2] + g.sway * 5.5 * grooveAmp,
+  ];
+  const finalLeftArm: [number, number] = [
+    laPitch + (g.pulse * 10 + g.sway * 7) * grooveAmp,
+    laRoll + g.sway * 5 * grooveAmp,
+  ];
+  const finalRightArm: [number, number] = [
+    raPitch + g.pulse * 8 * grooveAmp,
+    raRoll - g.sway * 4 * grooveAmp,
+  ];
+  const finalEyeFlame = eyeFlame + g.pulse * 0.22 * grooveAmp;
+
   // 动态光池（定形数组构造，无条件对象展开避免 V8 CreateObjectLiteral 退化）
   const fxLights: FxLight[] = [...ACT4_BURSTS.flatMap((b) => hitBurstLights(b, sec))];
   if (!isOutro) {
     fxLights.push({
       at: FLESH_CORE,
       color: isBurial ? '#b8f2ff' : '#d846ff',
-      intensity: isBurial2 ? 60 : isBurial1 ? 175 : panel === 'p4cEmbrace' ? 265 : 240,
+      intensity: isBurial2 ? 60 : isBurial1 ? 175 : isEmbrace ? 265 : 240,
       distance: 195,
     });
     if (!isBurial) {
-      // 克制照亮泰坦冰蓝轮廓光，避免近距强灯把纯白雪胸轰成过曝白块
       fxLights.push({
-        at:
-          panel === 'p4cEmbrace'
-            ? [821, -552, 99]
-            : isFreeze
-              ? [828, -580, 106]
-              : [titanLoc[0] - 6, titanLoc[1] - 8, titanLoc[2] + 22],
+        at: isEmbrace
+          ? isFrostSurge
+            ? [818, -550, 96]
+            : [821, -552, 99]
+          : isFreeze
+            ? [828, -580, 106]
+            : [titanLoc[0] - 6, titanLoc[1] - 8, titanLoc[2] + 22],
         color: '#8eeeff',
-        intensity: isFreeze ? 48 : panel === 'p4cEmbrace' ? 52 : 76,
+        intensity: isFreeze ? 48 : isEmbrace ? 64 : 76,
         distance: 110,
       });
     }
@@ -278,9 +328,9 @@ export default definePicture(seg, soundUrl, () => {
     outlineMaxDist: 250,
     outlineColor: isOutro ? '#1c2c42' : '#0b1222',
     bloomThreshold: isOutro ? 0.84 : 0.72,
-    bloomIntensity: isOutro ? 0.34 : isFreeze ? 0.88 : panel === 'p4cEmbrace' ? 0.76 : 0.78,
+    bloomIntensity: isOutro ? 0.34 : isFreeze ? 0.88 : isEmbrace ? 0.76 : 0.78,
     vignette: isOutro ? 0.24 : 0.44,
-    frostVignette: isOutro ? 0 : isBurial ? 0.52 : 0.44,
+    frostVignette: isOutro ? 0 : isBurial ? 0.52 : isFrostSurge ? 0.52 : 0.44,
     impactPolarity,
     impactFrame: impactPolarity !== 0 ? 1.0 : 0,
     radialBlur: vis.radialBlur,
@@ -296,35 +346,33 @@ export default definePicture(seg, soundUrl, () => {
   const outroEmber = isOutro ? (1 - smoothstep(A4.outro + 0.8, A4.outro + 2.5, sec)) * 0.9 : 0;
 
   // 按画格精细控制活体血肉巨山的触须张开与雪埋冻结度，避免近中景无关红触须横挡视线
-  const bossAwake =
-    panel === 'p4aCounterClash'
-      ? 1.0
-      : panel === 'p4bBrokenWide'
-        ? 0.72
-        : panel === 'p4bBrokenClose'
-          ? 0.45
-          : panel === 'p4cEmbrace'
-            ? 0.42
-            : isFreeze
-              ? 0.36
-              : isBurial1
-                ? 0.34
-                : 0.84;
-  const bossSweep =
-    panel === 'p4aCounterClash'
-      ? 1.05
-      : panel === 'p4bBrokenWide'
-        ? 0.18
-        : panel === 'p4bBrokenClose'
-          ? 0.05
-          : panel === 'p4cEmbrace'
-            ? 0.04
-            : isFreeze
-              ? 0.03
-              : isBurial1
-                ? 0.04
-                : 0.34;
-  const bossBurial = isBurial1 ? burialProgress : panel === 'p4cEmbrace' ? 0.25 : 0;
+  const bossAwake = isCounter
+    ? 1.0
+    : panel === 'p4bBrokenWide'
+      ? 0.74
+      : panel === 'p4bBrokenClose'
+        ? 0.45
+        : isEmbrace
+          ? 0.46
+          : isFreeze
+            ? 0.36
+            : isBurial1
+              ? 0.34
+              : 0.84;
+  const bossSweep = isCounter
+    ? 1.05
+    : panel === 'p4bBrokenWide'
+      ? 0.24
+      : panel === 'p4bBrokenClose'
+        ? 0.06
+        : isEmbrace
+          ? 0.08
+          : isFreeze
+            ? 0.03
+            : isBurial1
+              ? 0.04
+              : 0.34;
+  const bossBurial = isBurial1 ? burialProgress : isFrostSurge ? 0.42 : isEmbrace ? 0.25 : 0;
 
   return (
     <AbsoluteFill>
@@ -368,69 +416,79 @@ export default definePicture(seg, soundUrl, () => {
           avoidCam={cam.pos}
         />
 
-        {/* 活体血肉巨山 Boss（mawDamage=1.0 令第三幕已崩毁的护核骨齿碎片彻底退场避免细线残片穿镜，传入 burialProgress 随雪埋收束结霜） */}
+        {/* 活体血肉巨山 Boss（全程跟全局拍点 globalSec 摆动；4E 真空定格自动锁死静止！） */}
         {showMountainBoss && (
           <LivingFleshMountainBoss
-            sec={freezeSec}
+            sec={globalSec}
             awakeProgress={bossAwake}
-            coreOverload={panel === 'p4aCounterClash' ? 3.0 : isBurial1 ? 1.15 : panel === 'p4cEmbrace' ? 2.65 : 2.3}
+            coreOverload={isCounter ? 3.0 : isBurial1 ? 1.15 : isEmbrace ? 2.65 : 2.3}
             tentacleSweep={bossSweep}
             mawDamage={1.0}
-            regenPulse={panel === 'p4aCounterClash' ? 1.0 : panel === 'p4bBrokenWide' ? 0.85 : 0.52}
+            regenPulse={isCounter ? 1.0 : panel === 'p4bBrokenWide' ? 0.85 : 0.52}
             burialProgress={bossBurial}
-            hurt={panel === 'p4cEmbrace' ? 0.78 : isBurial1 ? 0.68 : 0}
+            hurt={isEmbrace ? 0.78 : isBurial1 ? 0.68 : 0}
           />
         )}
 
-        {/* 4A 零距反噬神图：progress=0.79 避开半透明大紫球糊脸，18 条骨刃巨触须直扑泰坦崩碎右肩，前景冰脊缩至山脚点缀零遮挡！ */}
-        {panel === 'p4aCounterClash' && (
+        {/* 4A-1 / 4A-2 零距反噬神图：18 条骨刃巨触须狂抽泰坦崩碎右肩 */}
+        {isCounter && (
           <group>
             <MalignantCounterExplosion
               center={FLESH_CORE}
               target={[titanLoc[0] + 6, titanLoc[1] - 2, titanLoc[2] + 18]}
-              progress={0.79}
-              sec={freezeSec}
+              progress={isRecoil ? 0.83 : 0.79}
+              sec={fxSlowSec}
             />
             <PermafrostSlamSpikes
               center={[841, -563, groundSceneZ(841, -563)]}
               progress={0.62}
-              sec={freezeSec}
+              sec={fxSlowSec}
               scale={0.36}
             />
           </group>
         )}
 
-        {/* 4D 天穹合围 & 4F1 永冬封山第一波：万丈体素白雪巨浪在山腰正前方排山倒海翻卷吞没血肉巨山！ */}
-        {(panel === 'p4dSkyConverge' || isBurial1) && (
+        {/* 4C-2 极寒霜涌反切：泰坦抱核冻裂山基 */}
+        {isFrostSurge && (
+          <PermafrostSlamSpikes
+            center={[840, -568, groundSceneZ(840, -568)]}
+            progress={0.74}
+            sec={fxSlowSec}
+            scale={0.58}
+          />
+        )}
+
+        {/* 4D-1/2 天穹合围 & 4F-1 永冬封山第一波：万丈体素白雪巨浪排山倒海吞没血肉巨山！ */}
+        {(isSkyConverge || isBurial1) && (
           <AvalancheTide
             startX={isBurial1 ? 768 : 778}
             endX={isBurial1 ? 842 : 856}
             centerY={-568}
-            progress={isBurial1 ? lerp(0.58, 0.9, u4f1) : lerp(0.52, 0.68, u4d)}
-            sec={freezeSec}
+            progress={isBurial1 ? lerp(0.58, 0.9, u4f1) : isAvalancheDrop ? lerp(0.68, 0.84, (sec - A4.p4dMid) / (A4.vacuumStart - A4.p4dMid)) : lerp(0.52, 0.68, u4d)}
+            sec={fxSlowSec}
             width={isBurial1 ? 104 : 94}
             height={isBurial1 ? 64 : 54}
           />
         )}
 
-        {/* 战损独臂纯白雪傀儡泰坦（零蓝冰甲、零血条！） */}
+        {/* 战损独臂纯白雪傀儡泰坦（全程跟音乐摆动、4E 真空完全静止、零蓝冰甲、零血条！） */}
         {showTitanFull && (
           <SnowGolem
             pose={{
-              loc: titanLoc,
+              loc: finalTitanLoc,
               yaw: titanYaw,
-              pitch: titanPitch,
-              waddleRoll: titanRoll,
-              torsoYaw,
-              headRot,
-              leftArm: [laPitch, laRoll],
-              rightArm: [raPitch, raRoll],
+              pitch: finalTitanPitch,
+              waddleRoll: finalTitanRoll,
+              torsoYaw: finalTorsoYaw,
+              headRot: finalHeadRot,
+              leftArm: finalLeftArm,
+              rightArm: finalRightArm,
               scale: 15.5,
             }}
             titan
             damage={damage}
-            eyeFlame={eyeFlame}
-            holyGlow={panel === 'p4cEmbrace' ? 0.32 : isFreeze ? 0.36 : 0.34}
+            eyeFlame={finalEyeFlame}
+            holyGlow={isEmbrace ? 0.32 : isFreeze ? 0.36 : 0.34}
             hurt={hurt}
             sec={isFreeze ? A4.vacuumStart : sec}
           />

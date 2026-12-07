@@ -15,6 +15,7 @@ import { Glow } from '@库/特效/光片项.ts';
 import { hexRgb, type GlowItem, type Rgb } from '@库/特效/命中火花状态.ts';
 import { vAdd, vCross, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
 import { ANCHORS } from '../场景/雪原血肉坐标.ts';
+import { beatGroove } from '../画面/手书节奏.ts';
 import type { LivingFleshMountainProps } from '../画面/演出契约.ts';
 import { getBlockMaterial, getPixelTexture, getSquareFrameTexture } from '../画面/贴图集.ts';
 import { FleshTongue, PrimordialCradle } from './血肉生物.tsx';
@@ -333,8 +334,9 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
   // 终战雪山彻底活埋后隐藏全部动态器官，避免穿透外层 1×1×1 皑皑白雪壳
   const aliveScale = 1 - smoothstep(0.68, 0.96, uBurial);
 
-  // 心跳与受击震颤
-  const heartBeat = Math.pow(0.5 + 0.5 * Math.sin(sec * (2.6 + uOverload * 1.4)), 2.5);
+  // 音乐踩拍律动 + 心跳与受击震颤（让整座血肉巨山、巨口、8 条巨触须与紫核始终跟随 BAIXO XEQUE 节拍摆动；4E 真空定格传入常值 sec 时自动纹丝不动）
+  const groove = beatGroove(sec);
+  const heartBeat = clamp01(groove.pulse * 0.85 + Math.pow(0.5 + 0.5 * Math.sin(sec * (2.6 + uOverload * 1.4)), 2.5) * 0.25);
   const hurtJitterX = uHurt > 0.01 ? Math.sin(sec * 58) * 0.45 * uHurt : 0;
   const hurtJitterY = uHurt > 0.01 ? Math.cos(sec * 47) * 0.55 * uHurt : 0;
 
@@ -527,9 +529,9 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
           hideInstance(linerMesh, i);
           continue;
         }
-        const breath = 1 + Math.sin(sec * 2.4 + l.phase) * (0.04 + uAwake * 0.06);
-        tmpPos.set(l.pos[0] + hurtJitterX, l.pos[1] + hurtJitterY, l.pos[2]);
-        tmpObj.rotation.set(l.rotX, 0.12 * Math.sin(sec * 1.6 + l.phase), 0);
+        const breath = 1 + groove.pulse * (0.09 + uAwake * 0.08) + Math.sin(sec * 2.4 + l.phase) * 0.03;
+        tmpPos.set(l.pos[0] + hurtJitterX, l.pos[1] + hurtJitterY + groove.sway * 0.75 * (1 - frostK), l.pos[2] + groove.pulse * 0.45 * (1 - frostK));
+        tmpObj.rotation.set(l.rotX + groove.sway * 0.14 * (1 - frostK), 0.12 * Math.sin(sec * 1.6 + l.phase), 0);
         tmpObj.updateMatrix();
         tmpQuat.setFromEuler(tmpObj.rotation);
         tmpScale.set(l.size[0] * breath * aliveScale, l.size[1] * breath * aliveScale, l.size[2] * breath * aliveScale);
@@ -560,9 +562,13 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
         // 本瓣碎裂崩飞进度（0=完整护核，>0=从根部崩断向外西侧砸飞翻滚）
         const localBreak = clamp01((uDamage - sp.breakDelay) / Math.max(0.18, 1 - sp.breakDelay));
         const breakEase = easeOutCubic(localBreak);
-        // 呼吸张合：awakeProgress=0 时向中心紧扣护核，awakeProgress=1 时狰狞外张露出紫核
-        const breathOsc = Math.sin(sec * (2.2 + uAwake * 1.8) + sp.phase) * (0.06 + uAwake * 0.08);
+        // 踩拍咀嚼张合与左右摆动：每记重鼓巨口猛张咬合，肉瓣随节拍左右晃荡！
+        const breathOsc =
+          (groove.pulse * (0.16 + uAwake * 0.14) + groove.sway * (0.07 + uAwake * 0.06) * Math.sin(sp.angle)) * (1 - frostK * 0.8) +
+          Math.sin(sec * (2.2 + uAwake * 1.8) + sp.phase) * 0.03;
         const openAngle = lerp(0.18, 0.72, uAwake) + breathOsc + uOverload * 0.07;
+        const petalSwayY = groove.sway * (1.8 + uAwake * 1.6) * (1 - frostK * 0.85);
+        const petalHopZ = groove.pulse * (1.4 + uAwake * 1.2) * (1 - frostK * 0.85);
 
         // 根部起点严密扎在山腹巨腔口缘内侧
         const rootPos: V3 = [
@@ -579,18 +585,18 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
 
         const p1: V3 = [
           rootPos[0] - midPush * 0.52,
-          rootPos[1] + radialY * (flareMid * 0.55),
-          rootPos[2] + radialZ * (flareMid * 0.55),
+          rootPos[1] + radialY * (flareMid * 0.55) + petalSwayY * 0.35,
+          rootPos[2] + radialZ * (flareMid * 0.55) + petalHopZ * 0.35,
         ];
         const p2: V3 = [
           rootPos[0] - midPush * 1.05,
-          rootPos[1] + radialY * flareMid,
-          rootPos[2] + radialZ * flareMid,
+          rootPos[1] + radialY * flareMid + petalSwayY * 0.75,
+          rootPos[2] + radialZ * flareMid + petalHopZ * 0.75,
         ];
         const p3: V3 = [
           rootPos[0] - tipPush,
-          rootPos[1] + radialY * hookTip,
-          rootPos[2] + radialZ * hookTip,
+          rootPos[1] + radialY * hookTip + petalSwayY,
+          rootPos[2] + radialZ * hookTip + petalHopZ,
         ];
 
         // 飞散位移与翻滚旋转（当 localBreak > 0，前 80% 崩断飞散，根部留残桩！）
@@ -735,38 +741,41 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
 
       for (let a = 0; a < TENTACLE_COUNT; a++) {
         const arm = TENTACLES[a]!;
+        const armG = beatGroove(sec, (a % 4) * 0.14);
         const root: V3 = [arm.root[0] + hurtJitterX * 0.5, arm.root[1] + hurtJitterY * 0.5, arm.root[2]];
-        // 挥击波相（8 条错峰疯狂向西谷鞭砸，绝不同步僵硬！）
+        // 挥击波相 + 强音乐踩拍摆动（8 条触臂始终随 BAIXO XEQUE 左右狂摆与拍点抽打，同时主要在山壁 Y/Z 平面摆动不乱挡镜头！）
         const whipPhase = sec * (arm.freq + uSweep * 1.85) + arm.phase;
         const slamWave = Math.sin(whipPhase);
         const slamCos = Math.cos(whipPhase * 0.78 + a);
-        const reach = arm.length * emerge * (1 + uSweep * 0.22);
+        const beatSway = armG.sway * (1 - frostK * 0.85);
+        const beatPump = armG.pulse * (1 - frostK * 0.85);
+        const reach = arm.length * emerge * (1 + uSweep * 0.22 + beatPump * 0.08);
 
-        // 构造 4 控制点平滑有机三次贝塞尔曲线：根部扎进山崖 → 外拱肉肘 → 前扑弯曲 → 鞭梢猛砸西谷
+        // 构造 4 控制点平滑有机三次贝塞尔曲线：根部扎进山崖 → 外拱肉肘 → 前扑弯曲 → 鞭梢随拍挥砸
         const p1: V3 = [
           root[0] - reach * 0.34,
-          root[1] + arm.flareY * (0.58 - uSweep * 0.22) + slamCos * (1.8 + uSweep * 3.5),
-          root[2] + arm.archZ * 0.65 + slamWave * (1.6 + uSweep * 3.2),
+          root[1] + arm.flareY * (0.58 - uSweep * 0.22) + slamCos * (1.8 + uSweep * 3.5) + beatSway * 2.4,
+          root[2] + arm.archZ * 0.65 + slamWave * (1.6 + uSweep * 3.2) + beatPump * 2.0,
         ];
         const p2: V3 = [
           root[0] - reach * 0.72 + uSweep * arm.sweepTargetOff[0] * 0.24,
-          root[1] + arm.flareY * (0.85 - uSweep * 0.52) + uSweep * arm.sweepTargetOff[1] * 0.45 + slamWave * (2.6 + uSweep * 6.0) * arm.side,
-          root[2] + arm.archZ * 0.48 + uSweep * arm.sweepTargetOff[2] * 0.4 + slamCos * (2.5 + uSweep * 6.5),
+          root[1] + arm.flareY * (0.85 - uSweep * 0.52) + uSweep * arm.sweepTargetOff[1] * 0.45 + slamWave * (2.2 + uSweep * 5.2) * arm.side + beatSway * (5.2 + uSweep * 3.8),
+          root[2] + arm.archZ * 0.48 + uSweep * arm.sweepTargetOff[2] * 0.4 + slamCos * (2.2 + uSweep * 5.5) + beatPump * (4.2 + uSweep * 3.2),
         ];
         const p3: V3 = [
           root[0] - reach + uSweep * arm.sweepTargetOff[0] * 0.42,
-          root[1] + arm.flareY * (0.35 - uSweep * 0.55) + uSweep * arm.sweepTargetOff[1] * 0.85 + Math.sin(whipPhase - 0.9) * (3.8 + uSweep * 9.5),
-          root[2] + arm.archZ * 0.08 + uSweep * arm.sweepTargetOff[2] * 0.85 + Math.cos(whipPhase - 0.8) * (3.4 + uSweep * 8.5),
+          root[1] + arm.flareY * (0.35 - uSweep * 0.55) + uSweep * arm.sweepTargetOff[1] * 0.85 + Math.sin(whipPhase - 0.9) * (3.0 + uSweep * 7.5) + beatSway * (7.8 + uSweep * 5.5),
+          root[2] + arm.archZ * 0.08 + uSweep * arm.sweepTargetOff[2] * 0.85 + Math.cos(whipPhase - 0.8) * (2.8 + uSweep * 6.8) + beatPump * (6.0 + uSweep * 4.2),
         ];
 
-        // 预采样 13 个脊柱关节坐标（叠加上二阶行波扭动）
+        // 预采样 13 个脊柱关节坐标（叠加上二阶行波扭动与鼓点波纹）
         const joints: V3[] = [];
         for (let k = 0; k <= TENTACLE_SEGS; k++) {
           const u = k / TENTACLE_SEGS;
           const basePt = sampleCubic(root, p1, p2, p3, u);
-          const waveAmp = u * u * (1.1 + uSweep * 3.2) * (1 - frostK * 0.85);
-          const waveY = Math.sin(whipPhase * 1.45 - u * 4.2) * waveAmp;
-          const waveZ = Math.cos(whipPhase * 1.25 - u * 3.8) * waveAmp * 0.85;
+          const waveAmp = u * u * (1.4 + uSweep * 3.0) * (1 - frostK * 0.85);
+          const waveY = Math.sin(whipPhase * 1.45 - u * 4.2) * waveAmp + beatSway * u * u * 2.8;
+          const waveZ = Math.cos(whipPhase * 1.25 - u * 3.8) * waveAmp * 0.85 + beatPump * u * u * 2.2;
           joints.push([basePt[0], basePt[1] + waveY, basePt[2] + waveZ]);
         }
 
@@ -852,18 +861,19 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
       const stretchBase = lerp(0.16, 1.0, smoothstep(0.05, 0.9, uAwake)) * (1 - smoothstep(0.35, 0.92, uBurial) * 0.8);
       for (let t = 0; t < TONGUE_COUNT; t++) {
         const tg = MOUNTAIN_TONGUES[t]!;
-        const lickOsc = 0.78 + 0.32 * Math.sin(sec * (2.3 + uSweep * 1.6) + tg.phase);
+        const tgG = beatGroove(sec, t * 0.25);
+        const lickOsc = 0.78 + 0.24 * Math.sin(sec * (2.3 + uSweep * 1.6) + tg.phase) + tgG.pulse * 0.24 * (1 - frostK * 0.8);
         const curLen = tg.length * stretchBase * lickOsc;
         const root: V3 = [tg.root[0] + hurtJitterX * 0.5, tg.root[1] + hurtJitterY * 0.5, tg.root[2]];
         const dirY = Math.sin(tg.yawBias);
         const dirX = -Math.cos(tg.yawBias);
 
-        const p1: V3 = [root[0] + dirX * curLen * 0.35, root[1] + dirY * curLen * 0.35 + Math.sin(sec * 3.1 + tg.phase) * 2.2, root[2] - 1.2];
-        const p2: V3 = [root[0] + dirX * curLen * 0.72, root[1] + dirY * curLen * 0.72 + Math.cos(sec * 3.8 + tg.phase) * 3.4, root[2] + tg.droopZ * 0.62];
+        const p1: V3 = [root[0] + dirX * curLen * 0.35, root[1] + dirY * curLen * 0.35 + Math.sin(sec * 3.1 + tg.phase) * 2.2 + tgG.sway * 1.8, root[2] - 1.2 + tgG.pulse * 1.2];
+        const p2: V3 = [root[0] + dirX * curLen * 0.72, root[1] + dirY * curLen * 0.72 + Math.cos(sec * 3.8 + tg.phase) * 3.4 + tgG.sway * 3.8, root[2] + tg.droopZ * 0.62 + tgG.pulse * 2.2];
         const p3: V3 = [
           root[0] + dirX * curLen,
-          root[1] + dirY * curLen + Math.sin(sec * 4.6 + tg.phase) * (3.8 + uSweep * 4.5),
-          root[2] + tg.droopZ + Math.sin(sec * 3.5 + tg.phase) * 3.2,
+          root[1] + dirY * curLen + Math.sin(sec * 4.6 + tg.phase) * (3.2 + uSweep * 4.0) + tgG.sway * 5.2,
+          root[2] + tg.droopZ + Math.sin(sec * 3.5 + tg.phase) * 2.6 + tgG.pulse * 3.2,
         ];
 
         for (let s = 0; s < TONGUE_SEGS; s++) {
@@ -900,7 +910,7 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
           hideInstance(mesh, i);
           continue;
         }
-        const beat = 1 + Math.sin(sec * (2.8 + uRegen * 3.2) + c.phase) * pulseGain;
+        const beat = 1 + groove.pulse * (pulseGain * 1.5) * (1 - frostK * 0.8) + Math.sin(sec * (2.8 + uRegen * 3.2) + c.phase) * (pulseGain * 0.5);
         tmpPos.set(c.pos[0], c.pos[1], c.pos[2]);
         tmpObj.rotation.set(c.rot[0], c.rot[1], c.rot[2]);
         tmpQuat.setFromEuler(tmpObj.rotation);
@@ -1022,9 +1032,14 @@ export const LivingFleshMountainBoss: React.FC<LivingFleshMountainProps> = ({
 
   if (aliveScale <= 0.01) return null;
 
-  const corePos: V3 = [ANCHORS.fleshCore[0] + hurtJitterX, ANCHORS.fleshCore[1] + hurtJitterY, ANCHORS.fleshCore[2]];
-  const starPulse = 1 + heartBeat * (0.14 + uOverload * 0.09);
-  const cradleScale = 11.2 * aliveScale;
+  const frostKNow = smoothstep(0.35, 0.92, uBurial);
+  const corePos: V3 = [
+    ANCHORS.fleshCore[0] + hurtJitterX,
+    ANCHORS.fleshCore[1] + hurtJitterY + groove.sway * 1.15 * (1 - frostKNow),
+    ANCHORS.fleshCore[2] + groove.pulse * 0.95 * (1 - frostKNow),
+  ];
+  const starPulse = 1 + groove.pulse * (0.28 + uOverload * 0.14) + heartBeat * 0.08;
+  const cradleScale = 11.2 * aliveScale * (1 + groove.pulse * 0.075 * (1 - frostKNow));
 
   return (
     <group>

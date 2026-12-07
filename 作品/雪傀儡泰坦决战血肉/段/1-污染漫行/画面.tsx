@@ -9,13 +9,22 @@ import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { clamp, lerp } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { ToonHandDrawnCanvas, type ToonPostConfig } from '../../画面/三渲二手书画布.tsx';
-import { ANCHORS, onGround } from '../../场景/雪原血肉坐标.ts';
+import { ANCHORS } from '../../场景/雪原血肉坐标.ts';
+import { exactGroundPos } from '../../场景/血肉上山体素.ts';
 import { RealSnowFleshWorld } from '../../场景/真实雪原血肉世界.tsx';
 import { SnowGolem } from '../../实体/雪傀儡.tsx';
-import { FleshBlob, FleshChicken, FleshCow, FleshParasiteZombie, FleshPig, FleshSheep } from '../../实体/血肉生物.tsx';
+import {
+  BeatGrooveCreature,
+  FleshBlob,
+  FleshChicken,
+  FleshCow,
+  FleshParasiteZombie,
+  FleshPig,
+  FleshSheep,
+} from '../../实体/血肉生物.tsx';
 import { LivingFleshMountainBoss } from '../../实体/原始血肉泰坦.tsx';
 import { BlizzardDomain } from '../../特效/永冬暴风雪与雪魔法.tsx';
-import { bv1DropGait, bv1IntroGait, live2dFreezeSec, MUSIC } from '../../画面/手书节奏.ts';
+import { bv1DropGait, bv1IntroGait, leanForYaw, MUSIC } from '../../画面/手书节奏.ts';
 import { act1ShotAt } from './地形视图.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
@@ -160,7 +169,8 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id'], sec: number): Sho
         sunColor: '#ff5d64',
         terrainGain: 0.94,
         snowIntensity: 0.04,
-        holyGlow: 0.44,
+        // Drop 1 保持纯白雪躯与锐利像素描边，杜绝强自发光与 Bloom 外溢发糊！
+        holyGlow: 0.15,
         post: {
           focusDist: 3.5,
           focusRange: 12.0,
@@ -168,8 +178,8 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id'], sec: number): Sho
           outlinePx: 2.8,
           outlineMaxDist: 44,
           outlineColor: '#0a0308',
-          bloomThreshold: 0.82,
-          bloomIntensity: 0.54,
+          bloomThreshold: 0.92,
+          bloomIntensity: 0.22,
           vignette: 0.56,
           colorGrade: [1.1, 0.92, 0.93],
           exposure: 1.04,
@@ -187,7 +197,7 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id'], sec: number): Sho
         sunColor: '#ff4e74',
         terrainGain: 0.92,
         snowIntensity: 0.04,
-        holyGlow: 0.48,
+        holyGlow: 0.16,
         post: {
           focusDist: 3.5,
           focusRange: 12.0,
@@ -195,30 +205,14 @@ const themeForShot = (id: ReturnType<typeof act1ShotAt>['id'], sec: number): Sho
           outlinePx: 2.8,
           outlineMaxDist: 46,
           outlineColor: '#0a0308',
-          bloomThreshold: 0.82,
-          bloomIntensity: 0.58,
+          bloomThreshold: 0.92,
+          bloomIntensity: 0.24,
           vignette: 0.58,
           colorGrade: [1.1, 0.89, 0.96],
           exposure: 1.04,
         },
       };
   }
-};
-
-/**
- * SnowGolem 根节点用 Three 默认 XYZ 欧拉（Rx(pitch)*Ry(waddleRoll)*Rz(yaw)），
- * 旋转到任意 yaw 后再施加世界 X/Y 倾角；按当前 yaw 精确拆出「前进前倾」与「左右摇摆」分量，
- * 避免前奏误向后仰倒，同时让 Drop 1 居中背影真正实现 BV1TkhX6VEvz ±8.8° 左右踏步摆动！
- */
-const leanForYaw = (yawDeg: number, fwdDeg: number, sideDeg: number): { pitch: number; waddleRoll: number } => {
-  const r = (yawDeg * Math.PI) / 180;
-  const fx = -Math.sin(r);
-  const fy = Math.cos(r);
-  const rx = Math.cos(r);
-  const ry = Math.sin(r);
-  const dx = fwdDeg * fx + sideDeg * rx;
-  const dy = fwdDeg * fy + sideDeg * ry;
-  return { pitch: -dy, waddleRoll: dx };
 };
 
 export default definePicture(seg, soundUrl, () => {
@@ -250,10 +244,10 @@ export default definePicture(seg, soundUrl, () => {
   // 动态光池
   const fxLights: FxLight[] = [];
   if (isStandOff) {
-    // 柔润纯白圣光紧贴主角胸腹（z+0.58），南瓜头顶与颈缝绝不过曝，脚下血肉地面泛出青白圣辉
+    // 克制塑形圣光照亮主角背影与脚下血肉地，既纯净发亮又保持雪块棱角与树枝臂 100% 锐利不糊！
     fxLights.push(
-      { at: [golemPos[0] - 0.62, golemPos[1], golemPos[2] + 0.58], color: '#edf9ff', intensity: 3.1, distance: 5.8 },
-      { at: [golemPos[0] + 0.15, golemPos[1], golemPos[2] + 0.22], color: '#d8ffea', intensity: 3.4, distance: 4.8 },
+      { at: [golemPos[0] - 0.7, golemPos[1], golemPos[2] + 0.65], color: '#edf9ff', intensity: 1.0, distance: 5.0 },
+      { at: [golemPos[0] + 0.15, golemPos[1], golemPos[2] + 0.22], color: '#d8ffea', intensity: 1.1, distance: 4.5 },
     );
     if (shot.id === 'drop1Zombies') {
       // 暗红暖橙强逆光打在尸墙后方偏高处，勾出红眼尸墙刀刻轮廓且不在侧面方块打出粉白光斑
@@ -316,10 +310,9 @@ export default definePicture(seg, soundUrl, () => {
     });
   }
 
-  // Drop 1 背景怪物：极低幅度单向威压推移（随子镜硬切同步重置，绝不乱演走位打斗！）
+  // Drop 1 背景怪物：极低幅度单向威压推移 + 全程实时跟随 BAIXO XEQUE 鼓点摆动！
   const subU = clamp((sec - shot.subStart) / Math.max(0.1, shot.subDur), 0, 1);
   const dropPush = subU * 0.42;
-  const monsterSec = live2dFreezeSec(sec, shot.subStart, shot.subStart + 1.2, 0.14);
 
   return (
     <AbsoluteFill>
@@ -381,91 +374,143 @@ export default definePicture(seg, soundUrl, () => {
           holyGlow={holyGlowNow}
         />
 
-        {/* Cut 2（2.875–5.470s）：雪草交界开阔满脉台地背景血肉鸡与血肉猪（居主角右侧无遮挡贴地脉络坡面） */}
+        {/* Cut 2（2.875–5.470s）：雪草交界开阔满脉台地背景血肉鸡与血肉猪（5 只按透视水平车道严格错开零叠压、exactGroundPos 严丝合缝踩地、全程随拍摆动！） */}
         {shot.id === 'cut2Vein' && (
           <group>
-            <FleshChicken pose={{ loc: onGround(794.1, -539.2, 0.08), yaw: -125 }} sec={monsterSec} />
-            <FleshChicken pose={{ loc: onGround(792.9, -536.8, 0.08), yaw: -95 }} sec={monsterSec + 0.6} />
-            <FleshPig pose={{ loc: onGround(792.3, -539.7, 0.08), yaw: -110 }} sec={monsterSec + 0.2} />
-            <FleshPig pose={{ loc: onGround(791.2, -537.2, 0.08), yaw: -140 }} sec={monsterSec + 0.9} />
-            <FleshPig pose={{ loc: onGround(790.8, -542.8, 0.08), yaw: -85 }} sec={monsterSec + 0.5} />
+            <BeatGrooveCreature loc={exactGroundPos(793.5, -539.6, 1)} yaw={-110} globalSec={sec} phaseBeats={0} hopAmp={0.12} rockDeg={10}>
+              <FleshPig pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(794.8, -539.0, 1)} yaw={-125} globalSec={sec} phaseBeats={0.5} hopAmp={0.16} rockDeg={12}>
+              <FleshChicken pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.55 + 0.2} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(793.5, -536.8, 1)} yaw={-140} globalSec={sec} phaseBeats={0.25} hopAmp={0.12} rockDeg={10}>
+              <FleshPig pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 0.6} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(795.2, -536.9, 1)} yaw={-95} globalSec={sec} phaseBeats={0.75} hopAmp={0.16} rockDeg={12}>
+              <FleshChicken pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.55 + 0.9} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(791.4, -543.6, 1)} yaw={-85} globalSec={sec} phaseBeats={0.5} hopAmp={0.12} rockDeg={10}>
+              <FleshPig pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 0.4} />
+            </BeatGrooveCreature>
           </group>
         )}
 
-        {/* Cut 3（5.470–8.070s）：连片猩红血肉山坡背景血肉牛与血肉羊（四只清晰错开，贴地稳站猩红脊线） */}
+        {/* Cut 3（5.470–8.070s）：连片猩红血肉山坡背景血肉牛与血肉羊（四只清晰错开、exactGroundPos 贴地、踩拍左右摇摆） */}
         {shot.id === 'cut3Heavy' && (
           <group>
-            <FleshCow pose={{ loc: onGround(826.4, -571.6, 0.88), yaw: 42 }} sec={monsterSec} />
-            <FleshSheep pose={{ loc: onGround(823.0, -568.8, 0.88), yaw: 28 }} sec={monsterSec + 0.35} />
-            <FleshSheep pose={{ loc: onGround(817.8, -568.8, 0.88), yaw: -35 }} sec={monsterSec + 1.0} />
-            <FleshCow pose={{ loc: onGround(815.2, -572.4, 0.88), yaw: -52 }} sec={monsterSec + 0.7} />
+            <BeatGrooveCreature loc={exactGroundPos(826.4, -571.6, 2)} yaw={42} globalSec={sec} phaseBeats={0} hopAmp={0.12} rockDeg={9}>
+              <FleshCow pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.35} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(823.0, -568.8, 2)} yaw={28} globalSec={sec} phaseBeats={0.5} hopAmp={0.14} rockDeg={11}>
+              <FleshSheep pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 0.35} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(817.8, -568.8, 2)} yaw={-35} globalSec={sec} phaseBeats={0.25} hopAmp={0.14} rockDeg={11}>
+              <FleshSheep pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 1.0} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(815.2, -572.4, 2)} yaw={-52} globalSec={sec} phaseBeats={0.75} hopAmp={0.12} rockDeg={9}>
+              <FleshCow pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.35 + 0.7} />
+            </BeatGrooveCreature>
           </group>
         )}
 
-        {/* Cut 4（8.070–10.010s）：实心血肉荒原中景红眼僵尸与敌对肉块 + 远方完整三峰血肉巨山现形 */}
+        {/* Cut 4（8.070–10.010s）：实心血肉荒原中景红眼僵尸与敌对肉块 + 远方完整三峰血肉巨山现形（全员踩拍摆动！） */}
         {shot.id === 'cut4Wasteland' && (
           <group>
-            <FleshBlob pose={{ loc: onGround(816.4, -572.9, 1.0), yaw: 105 }} variant={{ skin: 'hostile' }} sec={monsterSec} />
-            <FleshBlob pose={{ loc: onGround(818.1, -570.3, 1.0), yaw: 122 }} variant={{ skin: 'watcher' }} sec={monsterSec + 0.45} />
-            <FleshParasiteZombie loc={onGround(817.9, -572.0, 1.0)} yaw={102} sec={monsterSec} phase={0.4} scale={1.18} />
-            <FleshParasiteZombie loc={onGround(819.2, -574.7, 1.0)} yaw={96} sec={monsterSec} phase={1.7} scale={1.2} />
-            <FleshParasiteZombie loc={onGround(819.3, -569.6, 1.0)} yaw={116} sec={monsterSec} phase={2.5} scale={1.18} />
-            <FleshParasiteZombie loc={onGround(818.6, -566.8, 1.0)} yaw={124} sec={monsterSec} phase={1.1} scale={1.16} />
-            <LivingFleshMountainBoss sec={monsterSec} awakeProgress={0.14} coreOverload={1.32} tentacleSweep={0.05} />
+            <BeatGrooveCreature loc={exactGroundPos(816.4, -572.9, 3)} yaw={105} globalSec={sec} phaseBeats={0} hopAmp={0.18} rockDeg={12}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'hostile' }} sec={sec * 1.45} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(818.1, -570.3, 3)} yaw={122} globalSec={sec} phaseBeats={0.5} hopAmp={0.18} rockDeg={12}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'watcher' }} sec={sec * 1.45 + 0.45} />
+            </BeatGrooveCreature>
+            <FleshParasiteZombie loc={exactGroundPos(817.9, -572.0, 3)} yaw={102} sec={sec} phase={0.4} scale={1.18} />
+            <FleshParasiteZombie loc={exactGroundPos(819.2, -574.7, 3)} yaw={96} sec={sec} phase={1.7} scale={1.2} />
+            <FleshParasiteZombie loc={exactGroundPos(819.3, -569.6, 3)} yaw={116} sec={sec} phase={2.5} scale={1.18} />
+            <FleshParasiteZombie loc={exactGroundPos(818.6, -566.8, 3)} yaw={124} sec={sec} phase={1.1} scale={1.16} />
+            <LivingFleshMountainBoss sec={sec} awakeProgress={0.18} coreOverload={1.32} tentacleSweep={0.12} />
           </group>
         )}
 
-        {/* Drop 1 Bar 1（10.010–12.600s，奇数段 60:40 回跳硬切）：五排对称红眼血肉寄生僵尸墙单向慢逼近 */}
+        {/* Drop 1 Bar 1（10.010–12.600s）：三层宽阔实心血肉看台（gx 816..817 / 818..819 / 820..822），全员立于台心零悬脚 + 整齐踩拍狂摆！ */}
         {shot.id === 'drop1Zombies' && (
           <group>
             {(
               [
-                [815.6 - dropPush, -570.9, 74, 0.2, 1.12],
-                [815.6 - dropPush, -575.5, 106, 1.1, 1.12],
-                [817.2 - dropPush, -568.9, 68, 2.0, 1.15],
-                [817.2 - dropPush, -577.5, 112, 0.8, 1.15],
-                [818.6 - dropPush, -571.5, 80, 1.6, 1.18],
-                [818.6 - dropPush, -574.9, 100, 2.7, 1.18],
-                [820.0 - dropPush, -569.8, 72, 0.5, 1.2],
-                [820.0 - dropPush, -576.6, 108, 3.1, 1.2],
-                [821.0 - dropPush, -572.3, 86, 1.3, 1.2],
-                [821.0 - dropPush, -574.1, 94, 2.4, 1.2],
+                // 第 1 阶实心宽台（gx 816..817，台心 x≈816.85）
+                [816.9 - dropPush * 0.45, -571.0, 74, 0.2, 1.14],
+                [816.9 - dropPush * 0.45, -575.4, 106, 1.1, 1.14],
+                // 第 2 阶实心宽台（gx 818..819，台心 x≈818.95）
+                [819.0 - dropPush * 0.45, -569.1, 68, 2.0, 1.16],
+                [819.0 - dropPush * 0.45, -571.6, 80, 1.6, 1.18],
+                [819.0 - dropPush * 0.45, -574.8, 100, 2.7, 1.18],
+                [819.0 - dropPush * 0.45, -577.3, 112, 0.8, 1.16],
+                // 第 3 阶实心宽台（gx 820..822，台心 x≈821.1）
+                [821.2 - dropPush * 0.45, -569.9, 72, 0.5, 1.2],
+                [821.2 - dropPush * 0.45, -572.3, 86, 1.3, 1.2],
+                [821.2 - dropPush * 0.45, -574.1, 94, 2.4, 1.2],
+                [821.2 - dropPush * 0.45, -576.5, 108, 3.1, 1.2],
               ] as const
             ).map(([zx, zy, zyaw, ph, sc], idx) => (
               <FleshParasiteZombie
                 key={`d1z-${idx}`}
-                loc={onGround(zx, zy, 1.0)}
+                loc={exactGroundPos(zx, zy, 3, -0.02)}
                 yaw={zyaw}
-                sec={monsterSec}
+                sec={sec}
                 phase={ph}
                 scale={sc}
               />
             ))}
-            {/* 外翼贴地低伏血肉肉块衬边，绝不浮空、绝不遮挡正面红眼僵尸墙 */}
-            <FleshBlob pose={{ loc: onGround(816.4 - dropPush * 0.5, -567.6, 0.85), yaw: 64 }} variant={{ skin: 'watcher' }} sec={monsterSec} />
-            <FleshBlob pose={{ loc: onGround(816.4 - dropPush * 0.5, -578.8, 0.85), yaw: 116 }} variant={{ skin: 'hostile' }} sec={monsterSec + 0.35} />
+            {/* 外翼实心台心低伏血肉肉块衬边，零浮空且随鼓点弹跳！ */}
+            <BeatGrooveCreature loc={exactGroundPos(816.9 - dropPush * 0.3, -567.8, 3, -0.02)} yaw={64} globalSec={sec} phaseBeats={0.5} hopAmp={0.12} rockDeg={11}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'watcher' }} sec={sec * 1.45} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(816.9 - dropPush * 0.3, -578.6, 3, -0.02)} yaw={116} globalSec={sec} phaseBeats={0} hopAmp={0.12} rockDeg={11}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'hostile' }} sec={sec * 1.45 + 0.35} />
+            </BeatGrooveCreature>
           </group>
         )}
 
-        {/* Drop 1 Bar 2（12.600–15.195s，偶数段 40:60 突进 1.30× 近景硬切）：对称血肉牛羊 + 原生肉块 + 红眼僵尸大军 */}
+        {/* Drop 1 Bar 2（12.600–15.195s）：对称血肉牛羊 + 原生肉块 + 红眼僵尸大军全员立于三层实心宽台心，零浮空悬蹄、随拍狂摆！ */}
         {shot.id === 'drop1Horde' && (
           <group>
-            <FleshSheep pose={{ loc: onGround(815.5 - dropPush * 0.4, -570.8, 1.0), yaw: 72 }} sec={monsterSec + 0.2} />
-            <FleshSheep pose={{ loc: onGround(815.5 - dropPush * 0.4, -575.6, 1.0), yaw: 108 }} sec={monsterSec + 0.8} />
-            <FleshBlob pose={{ loc: onGround(815.9 - dropPush * 0.4, -569.1, 0.9), yaw: 68 }} variant={{ skin: 'hostile' }} sec={monsterSec} />
-            <FleshBlob pose={{ loc: onGround(815.9 - dropPush * 0.4, -577.3, 0.9), yaw: 112 }} variant={{ skin: 'primordial' }} sec={monsterSec + 0.35} />
-            <FleshCow pose={{ loc: onGround(817.3 - dropPush * 0.5, -569.8, 1.0), yaw: 74 }} sec={monsterSec} />
-            <FleshCow pose={{ loc: onGround(817.3 - dropPush * 0.5, -576.6, 1.0), yaw: 106 }} sec={monsterSec + 0.5} />
-            <FleshPig pose={{ loc: onGround(818.4 - dropPush * 0.5, -571.5, 1.0), yaw: 80 }} sec={monsterSec + 0.4} />
-            <FleshPig pose={{ loc: onGround(818.4 - dropPush * 0.5, -574.9, 1.0), yaw: 100 }} sec={monsterSec + 1.1} />
-            <FleshBlob pose={{ loc: onGround(818.6 - dropPush * 0.5, -573.2, 1.0), yaw: 90 }} variant={{ skin: 'watcher' }} sec={monsterSec + 0.6} />
-            <FleshCow pose={{ loc: onGround(820.2 - dropPush * 0.6, -573.2, 1.0), yaw: 90 }} sec={monsterSec + 0.9} />
-            <FleshParasiteZombie loc={onGround(818.8 - dropPush * 0.5, -568.8, 1.0)} yaw={68} sec={monsterSec} phase={0.6} scale={1.16} />
-            <FleshParasiteZombie loc={onGround(818.8 - dropPush * 0.5, -577.6, 1.0)} yaw={112} sec={monsterSec} phase={2.1} scale={1.16} />
-            <FleshParasiteZombie loc={onGround(819.8 - dropPush * 0.6, -570.9, 1.0)} yaw={78} sec={monsterSec} phase={1.3} scale={1.18} />
-            <FleshParasiteZombie loc={onGround(819.8 - dropPush * 0.6, -575.5, 1.0)} yaw={102} sec={monsterSec} phase={2.8} scale={1.18} />
-            <FleshParasiteZombie loc={onGround(820.4 - dropPush * 0.6, -572.3, 1.0)} yaw={86} sec={monsterSec} phase={0.9} scale={1.18} />
-            <FleshParasiteZombie loc={onGround(820.4 - dropPush * 0.6, -574.1, 1.0)} yaw={94} sec={monsterSec} phase={1.9} scale={1.18} />
+            {/* 第 1 阶实心宽台（gx 816..817，台心 x≈816.9）：血肉羊 + 肉块 */}
+            <BeatGrooveCreature loc={exactGroundPos(816.9 - dropPush * 0.35, -571.0, 3, -0.02)} yaw={72} globalSec={sec} phaseBeats={0} hopAmp={0.07} rockDeg={10}>
+              <FleshSheep pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 0.2} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(816.9 - dropPush * 0.35, -575.4, 3, -0.02)} yaw={108} globalSec={sec} phaseBeats={0.5} hopAmp={0.07} rockDeg={10}>
+              <FleshSheep pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 0.8} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(816.9 - dropPush * 0.35, -568.7, 3, -0.02)} yaw={68} globalSec={sec} phaseBeats={0.25} hopAmp={0.12} rockDeg={11}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'hostile' }} sec={sec * 1.45} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(816.9 - dropPush * 0.35, -577.7, 3, -0.02)} yaw={112} globalSec={sec} phaseBeats={0.75} hopAmp={0.12} rockDeg={11}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'primordial' }} sec={sec * 1.45 + 0.35} />
+            </BeatGrooveCreature>
+            {/* 第 2 阶实心宽台（gx 818..819，台心 x≈819.0）：血肉牛 + 血肉猪 + 中央监视肉块 */}
+            <BeatGrooveCreature loc={exactGroundPos(819.0 - dropPush * 0.35, -569.5, 3, -0.02)} yaw={74} globalSec={sec} phaseBeats={0.5} hopAmp={0.06} rockDeg={9}>
+              <FleshCow pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.35} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(819.0 - dropPush * 0.35, -576.9, 3, -0.02)} yaw={106} globalSec={sec} phaseBeats={0} hopAmp={0.06} rockDeg={9}>
+              <FleshCow pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.35 + 0.5} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(819.0 - dropPush * 0.35, -571.6, 3, -0.02)} yaw={80} globalSec={sec} phaseBeats={0.25} hopAmp={0.07} rockDeg={10}>
+              <FleshPig pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 0.4} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(819.0 - dropPush * 0.35, -574.8, 3, -0.02)} yaw={100} globalSec={sec} phaseBeats={0.75} hopAmp={0.07} rockDeg={10}>
+              <FleshPig pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.45 + 1.1} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(819.1 - dropPush * 0.35, -573.2, 3, -0.02)} yaw={90} globalSec={sec} phaseBeats={0.5} hopAmp={0.12} rockDeg={11}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'watcher' }} sec={sec * 1.45 + 0.6} />
+            </BeatGrooveCreature>
+            {/* 第 3 阶实心宽台（gx 820..822，台心 x≈821.2）：中央巨牛 + 6 只红眼寄生僵尸护卫 */}
+            <BeatGrooveCreature loc={exactGroundPos(821.3 - dropPush * 0.35, -573.2, 3, -0.02)} yaw={90} globalSec={sec} phaseBeats={0} hopAmp={0.06} rockDeg={9}>
+              <FleshCow pose={{ loc: [0, 0, 0], yaw: 0 }} sec={sec * 1.35 + 0.9} />
+            </BeatGrooveCreature>
+            <FleshParasiteZombie loc={exactGroundPos(821.2 - dropPush * 0.35, -568.9, 3, -0.02)} yaw={68} sec={sec} phase={0.6} scale={1.16} />
+            <FleshParasiteZombie loc={exactGroundPos(821.2 - dropPush * 0.35, -577.5, 3, -0.02)} yaw={112} sec={sec} phase={2.1} scale={1.16} />
+            <FleshParasiteZombie loc={exactGroundPos(821.2 - dropPush * 0.35, -570.8, 3, -0.02)} yaw={78} sec={sec} phase={1.3} scale={1.18} />
+            <FleshParasiteZombie loc={exactGroundPos(821.2 - dropPush * 0.35, -575.6, 3, -0.02)} yaw={102} sec={sec} phase={2.8} scale={1.18} />
+            <FleshParasiteZombie loc={exactGroundPos(821.5 - dropPush * 0.35, -572.2, 3, -0.02)} yaw={86} sec={sec} phase={0.9} scale={1.18} />
+            <FleshParasiteZombie loc={exactGroundPos(821.5 - dropPush * 0.35, -574.2, 3, -0.02)} yaw={94} sec={sec} phase={1.9} scale={1.18} />
           </group>
         )}
       </ToonHandDrawnCanvas>

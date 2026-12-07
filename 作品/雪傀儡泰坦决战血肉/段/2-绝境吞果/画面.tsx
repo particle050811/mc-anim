@@ -14,19 +14,23 @@ import { makeCamera, projectToPicture } from '@engine/core/three换算.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { ToonHandDrawnCanvas, type ToonPostConfig } from '../../画面/三渲二手书画布.tsx';
 import { HudOverlay } from '../../画面/界面演出.tsx';
-import { ANCHORS, onGround } from '../../场景/雪原血肉坐标.ts';
+import { ANCHORS } from '../../场景/雪原血肉坐标.ts';
+import { exactGroundPos } from '../../场景/血肉上山体素.ts';
 import { RealSnowFleshWorld } from '../../场景/真实雪原血肉世界.tsx';
 import { SnowGolem } from '../../实体/雪傀儡.tsx';
-import { FleshBlob, FleshParasiteZombie, TitanMiraclePlant } from '../../实体/血肉生物.tsx';
+import { BeatGrooveCreature, FleshBlob, FleshParasiteZombie, TitanMiraclePlant } from '../../实体/血肉生物.tsx';
 import { LivingFleshMountainBoss } from '../../实体/原始血肉泰坦.tsx';
 import { LivingFleshWall } from '../../特效/血肉技能特效.tsx';
 import { BlizzardDomain } from '../../特效/永冬暴风雪与雪魔法.tsx';
 import {
   accentFlash,
+  beatGroove,
   bv1DropGait,
   bv1RadialWhiteFlash,
   bv3Live2dSquash,
+  leanForYaw,
   live2dFreezeSec,
+  MUSIC,
 } from '../../画面/手书节奏.ts';
 import {
   A2,
@@ -149,7 +153,9 @@ export default definePicture(seg, soundUrl, () => {
   const bar3SubStart = sec >= bar3Mid ? bar3Mid : 0;
   const bar3Gait = bv1DropGait(Math.max(0, sec - bar3SubStart), sec >= bar3Mid ? Math.PI * 0.5 : 0);
 
-  // ====== 角色姿势（100% 雕塑定格 / Live2D 分层挤压，零 3D 笨重走位！） ======
+  // ====== 角色姿势（全程跟随 BAIXO XEQUE 音乐节拍摆动，保持手书精准构图与律动活力！） ======
+  const globalSec = sec + MUSIC.act2Start;
+  const golemGroove = beatGroove(globalSec);
   const isTitanFull = panel === 'bar8TitanFull';
   const isEyesClose = panel === 'bar8EyesIgnite';
   const isPitPanel = panel === 'bar6PitPlants' || panel === 'bar7EatClose' || isEyesClose || isBlackStar;
@@ -157,8 +163,9 @@ export default definePicture(seg, soundUrl, () => {
 
   let golemLoc: [number, number, number] = ACT2_STARE_POS;
   let golemYaw = -78;
-  let golemPitch = 0;
-  let golemRoll = 0;
+  let fwdLean = 0;
+  let sideSway = 0;
+  let torsoYaw = 0;
   let headRot: [number, number, number] = [26, 8, -3];
   let leftArm: [number, number] = [12, 26];
   let rightArm: [number, number] = [12, -26];
@@ -169,73 +176,82 @@ export default definePicture(seg, soundUrl, () => {
   if (panel === 'bar3Mountain') {
     golemLoc = [ACT2_STANDOFF_POS[0], ACT2_STANDOFF_POS[1], ACT2_STANDOFF_POS[2] + bar3Gait.dz];
     golemYaw = -90;
-    golemRoll = bar3Gait.rollDeg;
+    sideSway = bar3Gait.rollDeg;
     headRot = [12, 0, bar3Gait.headExtraRoll];
-    leftArm = [10, 30];
-    rightArm = [10, -30];
-    holyGlow = 0.26;
+    leftArm = [10 + golemGroove.pulse * 8, 30];
+    rightArm = [10 + golemGroove.pulse * 8, -30];
+    holyGlow = 0.24;
   } else if (panel === 'bar4TwoHearts') {
-    // bv3 Live2D 踩拍压扁回弹：原地不动，每记鼓点微微下沉点头、树枝臂外弹！
-    golemLoc = [ACT2_STARE_POS[0], ACT2_STARE_POS[1], ACT2_STARE_POS[2] - squash * 0.08];
+    // bv3 Live2D 踩拍挤压回弹 + 左右摇摆：每记鼓点压扁回弹、头部左右摇晃、树枝臂外弹！
+    golemLoc = [ACT2_STARE_POS[0], ACT2_STARE_POS[1], ACT2_STARE_POS[2] - squash * 0.07 + golemGroove.hop * 0.05];
     golemYaw = -72;
-    golemPitch = squash * 6.5;
-    golemRoll = -squash * 5.0;
-    headRot = [30 - squash * 8, 6, -4 - squash * 6];
-    leftArm = [24 + squash * 16, 38 + squash * 14];
-    rightArm = [12 + squash * 16, -26 - squash * 14];
-    holyGlow = 0.24;
+    fwdLean = squash * 6.5;
+    sideSway = golemGroove.sway * 7.5;
+    torsoYaw = golemGroove.sway * 6;
+    headRot = [30 - squash * 8, 6 + golemGroove.sway * 5, -4 + golemGroove.sway * 6];
+    leftArm = [24 + squash * 16 + golemGroove.sway * 8, 38 + squash * 14];
+    rightArm = [12 + squash * 16 - golemGroove.sway * 8, -26 - squash * 14];
+    holyGlow = 0.22;
   } else if (isWavePanel) {
-    // 血肉巨浪压顶定格：纯白小雪傀儡立于左下前景，3/4 转向巨浪、双木臂呈 V 形高举抵抗（不遮南瓜头）！
-    golemLoc = ACT2_WAVE_GOLEM_POS;
+    // 血肉巨浪压顶：纯白小雪傀儡立于左下前景，双木臂高举并随鼓点左右摇摆抵抗！
+    golemLoc = [ACT2_WAVE_GOLEM_POS[0], ACT2_WAVE_GOLEM_POS[1], ACT2_WAVE_GOLEM_POS[2] + golemGroove.hop * 0.08];
     golemYaw = -138;
-    golemPitch = 10;
-    headRot = [26, -8, 0];
-    leftArm = [132, 32];
-    rightArm = [132, -32];
-    holyGlow = 0.24;
+    fwdLean = -8 + golemGroove.pulse * 4.5;
+    sideSway = golemGroove.sway * 7.2;
+    torsoYaw = golemGroove.sway * 6;
+    headRot = [26 + golemGroove.pulse * 4, -8, golemGroove.sway * 5];
+    leftArm = [132 + golemGroove.pulse * 12 + golemGroove.sway * 7, 32 + golemGroove.sway * 5];
+    rightArm = [132 + golemGroove.pulse * 12 - golemGroove.sway * 7, -32 + golemGroove.sway * 5];
+    holyGlow = 0.22;
   } else if (panel === 'bar6PitPlants') {
-    // 残血半心静帧：跌坐雪面微倾探臂望向发光双神物（微转出雕刻南瓜侧颜，更显楚楚动人）
+    // 残血半心：微倾探臂望向发光双神物，保持轻柔跟拍呼吸摇摆
     golemLoc = [ACT2_PIT_GOLEM[0], ACT2_PIT_GOLEM[1], ACT2_PIT_GOLEM[2] - squash * 0.04];
     golemYaw = -96;
-    golemPitch = -11 + squash * 3;
-    golemRoll = -4;
-    headRot = [-8, 10, 0];
-    leftArm = [54, 18];
-    rightArm = [72, -16];
+    fwdLean = 11 + squash * 3;
+    sideSway = -3 + golemGroove.sway * 5.2;
+    headRot = [-8 + golemGroove.pulse * 4, 10 + golemGroove.sway * 4, golemGroove.sway * 4];
+    leftArm = [54 + golemGroove.pulse * 8, 18];
+    rightArm = [72 + golemGroove.pulse * 8, -16];
     holyGlow = 0.14;
   } else if (panel === 'bar7EatClose') {
-    // 吞果爆发 2 拍定格：正面微倾面向双神物，双木臂清晰外展伸向两侧翡翠怡人花与深紫阴郁果，胸口 3 颗炭黑纽扣锐利不过曝
-    golemLoc = ACT2_EAT_GOLEM_POS;
+    // 吞果爆发 2 拍：正面微倾面向双神物，随鼓点律动捧果蓄力
+    golemLoc = [ACT2_EAT_GOLEM_POS[0], ACT2_EAT_GOLEM_POS[1], ACT2_EAT_GOLEM_POS[2] + golemGroove.hop * 0.05];
     golemYaw = -172;
-    golemPitch = -4;
-    headRot = [-10, 0, 0];
-    leftArm = [62, 36];
-    rightArm = [62, -36];
+    fwdLean = 4 + golemGroove.pulse * 4;
+    sideSway = golemGroove.sway * 6.5;
+    headRot = [-10 + golemGroove.pulse * 5, 0, golemGroove.sway * 5];
+    leftArm = [62 + golemGroove.pulse * 12, 36 + golemGroove.sway * 5];
+    rightArm = [62 + golemGroove.pulse * 12, -36 + golemGroove.sway * 5];
     holyGlow = 0.1;
   } else if (isEyesClose) {
-    // 满彩霜焰燃瞳正面特写定格（压低躯干泛蓝自发光，保留焦橙木纹南瓜与极亮冰蓝眼焰反差）
+    // 满彩霜焰燃瞳正面特写：眼焰随重鼓爆亮，头肩微随节拍蓄势晃动
     golemLoc = ACT2_PIT_GOLEM;
     golemYaw = -176;
-    headRot = [6, 0, 0];
-    leftArm = [28, 30];
-    rightArm = [28, -30];
+    fwdLean = golemGroove.pulse * 2.5;
+    sideSway = golemGroove.sway * 3.8;
+    headRot = [6 + golemGroove.pulse * 3.5, 0, golemGroove.sway * 3.5];
+    leftArm = [28 + golemGroove.pulse * 8, 30];
+    rightArm = [28 + golemGroove.pulse * 8, -30];
     holyGlow = 0.16;
-    eyeFlame = 1.92;
+    eyeFlame = 1.92 + golemGroove.pulse * 0.26;
   } else if (isTitanFull) {
-    // 30 格纯白雪傀儡泰坦低仰 3/4 正面英雄满身定格（西北平雪原零遮挡：全身纯白雪躯 + 3 颗炭黑纽扣 + 焦橙冰蓝南瓜头 + 对称高举双木棍臂！）
-    golemLoc = ACT2_TITAN_POS;
+    // 30 格纯白雪傀儡泰坦低仰 3/4 正面英雄降临：变身瞬间即跟随音乐豪迈左右摇摆、高举木臂踩拍！
+    golemLoc = [ACT2_TITAN_POS[0], ACT2_TITAN_POS[1], ACT2_TITAN_POS[2] + golemGroove.hop * 0.7];
     golemYaw = 22;
-    golemPitch = -3;
-    headRot = [5, 14, 0];
-    leftArm = [48, 48];
-    rightArm = [48, -48];
+    fwdLean = 3 + golemGroove.pulse * 3.5;
+    sideSway = golemGroove.sway * 6.8;
+    torsoYaw = golemGroove.sway * 7.5;
+    headRot = [5 + golemGroove.pulse * 4.5, 14 + golemGroove.sway * 5, golemGroove.sway * 5.5];
+    leftArm = [48 + golemGroove.pulse * 14 + golemGroove.sway * 8, 48 + golemGroove.sway * 6];
+    rightArm = [48 + golemGroove.pulse * 14 - golemGroove.sway * 8, -48 + golemGroove.sway * 6];
     golemScale = 15.5;
     holyGlow = 0.22;
-    eyeFlame = 1.8;
+    eyeFlame = 1.8 + golemGroove.pulse * 0.22;
   }
+  const bodyLean = leanForYaw(golemYaw, fwdLean, sideSway);
 
-  // 3D 巨山与血肉浪锁死 Live2D 微呼吸时钟（仅 5% 极慢呼吸，绝不 60fps 木讷乱扭！）
-  const bossFreezeSec = live2dFreezeSec(sec, Math.floor(sec / 2.6) * 2.6, 2.4, 0.06);
+  // 血肉巨浪用低速稳滑时钟防尖刺边缘高速闪动，而血肉巨山 Boss 本体与生物军团全程跟全局拍点 globalSec 摆动！
+  const wallSlowSec = live2dFreezeSec(sec, A2.bar4End, 2.4, 0.22);
 
   // 悬浮红心（严格遵循用户铁律：仅 Bar 4 2 颗红心 + Bar 6 残血半颗红心，变身泰坦后 0 血条 0 红心！）
   let floatingHearts: { xPct: number; yPct: number; mode: 'twoFull' | 'halfCritical' } | null = null;
@@ -386,32 +402,36 @@ export default definePicture(seg, soundUrl, () => {
           showPitRim={isPitPanel}
         />
 
-        {/* 活体三峰 Biomancy 血肉巨山（锁住雕塑微呼吸，绝不变形机器人） */}
+        {/* 活体三峰 Biomancy 血肉巨山（全程随 BAIXO XEQUE 节拍张合巨口、甩动 8 条触臂、脉动紫核，绝不变形机器人） */}
         <LivingFleshMountainBoss
-          sec={bossFreezeSec}
-          awakeProgress={isWavePanel ? 0.68 : panel === 'bar4TwoHearts' ? 0.38 : 0.25}
+          sec={globalSec}
+          awakeProgress={isWavePanel ? 0.68 : panel === 'bar4TwoHearts' ? 0.42 : 0.32}
           coreOverload={bossGhostPulse > 0 ? 2.8 : isWavePanel ? 1.85 : 1.35}
-          tentacleSweep={isWavePanel ? 0.82 : 0.2}
+          tentacleSweep={isWavePanel ? 0.82 : 0.28}
         />
 
-        {/* Bar 3 两侧暗影血肉卫队（与第一幕无缝衔接） */}
+        {/* Bar 3 两侧暗影血肉卫队（exactGroundPos 严密踩地 + 全员跟全局拍点摆动，与第一幕无缝衔接） */}
         {panel === 'bar3Mountain' && (
           <group>
-            <FleshParasiteZombie loc={onGround(811.8, -569.4, 1.0)} yaw={68} sec={bossFreezeSec} phase={0.3} scale={1.1} />
-            <FleshParasiteZombie loc={onGround(811.8, -578.6, 1.0)} yaw={112} sec={bossFreezeSec} phase={1.9} scale={1.1} />
-            <FleshBlob pose={{ loc: onGround(810.5, -570.8, 1.0), yaw: 72 }} variant={{ skin: 'watcher' }} sec={bossFreezeSec} />
-            <FleshBlob pose={{ loc: onGround(810.5, -577.2, 1.0), yaw: 108 }} variant={{ skin: 'hostile' }} sec={bossFreezeSec + 0.5} />
+            <FleshParasiteZombie loc={exactGroundPos(811.8, -569.4, 3)} yaw={68} sec={globalSec} phase={0.3} scale={1.1} />
+            <FleshParasiteZombie loc={exactGroundPos(811.8, -578.6, 3)} yaw={112} sec={globalSec} phase={1.9} scale={1.1} />
+            <BeatGrooveCreature loc={exactGroundPos(810.5, -570.8, 3)} yaw={72} globalSec={globalSec} phaseBeats={0} hopAmp={0.18} rockDeg={12}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'watcher' }} sec={globalSec * 1.45} />
+            </BeatGrooveCreature>
+            <BeatGrooveCreature loc={exactGroundPos(810.5, -577.2, 3)} yaw={108} globalSec={globalSec} phaseBeats={0.5} hopAmp={0.18} rockDeg={12}>
+              <FleshBlob pose={{ loc: [0, 0, 0], yaw: 0 }} variant={{ skin: 'hostile' }} sec={globalSec * 1.45 + 0.5} />
+            </BeatGrooveCreature>
           </group>
         )}
 
-        {/* Bar 5 血肉巨浪压顶单帧定格（浪头前倾翻卷悬在左下前景小雪傀儡头顶数格处！） */}
+        {/* Bar 5 血肉巨浪压顶（浪头前倾翻卷悬在左下前景小雪傀儡头顶数格处，抗锯齿粗骨齿 + 稳滑时钟杜绝边缘闪烁！） */}
         {isWavePanel && (
           <LivingFleshWall
             startX={836}
             endX={805}
             centerY={-576}
             progress={0.85}
-            sec={bossFreezeSec}
+            sec={wallSlowSec}
             width={48}
             height={24}
           />
@@ -433,8 +453,9 @@ export default definePicture(seg, soundUrl, () => {
             pose={{
               loc: golemLoc,
               yaw: golemYaw,
-              pitch: golemPitch,
-              waddleRoll: golemRoll,
+              pitch: bodyLean.pitch,
+              torsoYaw,
+              waddleRoll: bodyLean.waddleRoll,
               headRot,
               leftArm,
               rightArm,

@@ -36,9 +36,12 @@ import {
 } from '../../特效/血肉技能特效.tsx';
 import {
   accentFlash,
+  beatGroove,
   bv1RadialWhiteFlash,
   bv4BlackoutStrobe,
+  leanForYaw,
   live2dFreezeSec,
+  MUSIC,
   winterImpactPolarity,
 } from '../../画面/手书节奏.ts';
 import { A3, act3CamAt, act3VisualAt } from './地形视图.ts';
@@ -112,12 +115,21 @@ export default definePicture(seg, soundUrl, () => {
   // ====== WinterElegy 三段二值反相冲击帧（3D 冰锥贯岳 + 3F 凝雪巨拳砸核！） ======
   const impactPolarity = winterImpactPolarity(sec, [A3.drop2, A3.splash3]);
 
-  // ====== 转场闪光 / 黑闪断奏 / 3f 血红警告闪 ======
+  // ====== 转场闪光 / 每个高潮重音 1f 切镜闪光 / 黑闪断奏 / 3f 血红警告闪 ======
   const strobeBlack = bv4BlackoutStrobe(sec, A3.drop2); // Drop 2 前 1-3-3-2-1 断奏黑闪！
   const radWhite = bv1RadialWhiteFlash(sec, [A3.p3aEnd]); // 3B 5f 径向白闪
   const cyanFlash = Math.max(
-    accentFlash(sec, A3.p3bEnd, 0.034, 0.14), // 3C 冰锥环绕 1f 冰青闪
-    accentFlash(sec, A3.splash2, 0.04, 0.16), // 3E 同框对轰 1f 冰青爆闪
+    accentFlash(sec, A3.p3aMid, 0.034, 0.12), // 3A-2 32.72s 高潮切镜 1f 冰青闪
+    accentFlash(sec, A3.p3bEnd, 0.034, 0.14), // 3C-1 36.62s 冰锥环绕 1f 冰青闪
+    accentFlash(sec, A3.p3cMid, 0.034, 0.12), // 3C-2 37.92s 万锥齐指 1f 冰青闪
+    accentFlash(sec, A3.drop2Mid, 0.034, 0.14), // 3D-2 42.47s 压阵重击 1f 冰青闪
+    accentFlash(sec, A3.splash2, 0.04, 0.16), // 3E-1 43.76s 同框对轰 1f 冰青爆闪
+    accentFlash(sec, A3.splash2Mid, 0.034, 0.14), // 3E-2 45.06s 震碎血肉墙 1f 冰青闪
+    accentFlash(sec, A3.splash3Mid, 0.034, 0.14), // 3F-2 47.66s 巨拳破笼 1f 冰青白闪
+  );
+  const violetFlash = Math.max(
+    accentFlash(sec, A3.p3bMid, 0.034, 0.12), // 3B-2 35.32s 骨齿巨口突进 1f 紫红闪
+    accentFlash(sec, A3.splash3Peak, 0.034, 0.12), // 3F-3 48.31s 紫核反扑双击 1f 紫白闪
   );
   const endRedWarn = accentFlash(sec, A3.end - 0.1, 0.1, 0.02); // 撞进幕 4 紫核反噬前 3f 血红预警！
 
@@ -128,6 +140,9 @@ export default definePicture(seg, soundUrl, () => {
   } else if (endRedWarn > 0.01) {
     flash = endRedWarn;
     flashColor = '#e00000';
+  } else if (violetFlash > Math.max(cyanFlash, radWhite)) {
+    flash = violetFlash;
+    flashColor = '#f0a8ff';
   } else if (cyanFlash > radWhite) {
     flash = cyanFlash;
     flashColor = '#d8fbff';
@@ -143,22 +158,33 @@ export default definePicture(seg, soundUrl, () => {
         ? 0.32
         : 0;
 
-  // Live2D 雕塑定格时钟：巨山、技能全锁在最具冲击力峰值形态（只给 5% 极微呼吸，暴雪仍走全速 sec！）
-  const freezeSec = live2dFreezeSec(sec, Math.floor(sec / 2.6) * 2.6, 5.2, 0.05);
+  // 全局节拍时钟：让纯白雪傀儡泰坦与活体血肉巨山 Boss 全程跟随 BAIXO XEQUE 音乐摆动！
+  // 静态爆炸/冰脊体素则用稳滑时钟防尖刺闪烁
+  const globalSec = sec + MUSIC.breakdownStart;
+  const g = beatGroove(globalSec);
+  const fxSlowSec = live2dFreezeSec(sec, Math.floor(sec / 1.3) * 1.3, 5.2, 0.25);
 
-  // ====== 按画格切换雕塑级关键姿态（零中间拖沓走位！） ======
+  // ====== 按每个高潮切镜切换鲜明动作姿态 + 全程叠加踩拍摇摆律动！ ======
   const isTitanStill = panel === 'p3aTitanStill';
-  const isBossRoar = panel === 'p3bBossRoar';
-  const isSpearOnly = panel === 'p3cSpearHalo';
+  const isTitanReady = panel === 'p3aTitanReady';
+  const isBossRoar = panel === 'p3bBossRoar' || panel === 'p3bBossMaw';
+  const isBossMaw = panel === 'p3bBossMaw';
+  const isSpearOnly = panel === 'p3cSpearHalo' || panel === 'p3cSpearAim';
+  const isSpearAim = panel === 'p3cSpearAim';
   const isEyeStrobe = panel === 'p3cEyeStrobe';
   const isSpearHalo = isSpearOnly || isEyeStrobe;
-  const isImpaled = panel === 'p3dImpaledBoss';
-  const isTornadoWall = panel === 'p3eClashTornadoWall';
-  const isFistClash = panel === 'p3fClashFistCore';
+  const isImpaledSolo = panel === 'p3dImpaledBoss';
+  const isImpaledSlam = panel === 'p3dFollowSlam';
+  const isImpaled = isImpaledSolo || isImpaledSlam;
+  const isTornadoWall = panel === 'p3eClashTornadoWall' || panel === 'p3eClashShatter';
+  const isTornadoShatter = panel === 'p3eClashShatter';
+  const isFistClash = panel === 'p3fClashFistCore' || panel === 'p3fFistBreak' || panel === 'p3fCoreOverload';
+  const isFistBreak = panel === 'p3fFistBreak';
+  const isCoreOverload = panel === 'p3fCoreOverload';
 
   let titanLoc: V3 = TITAN_BASE;
-  // SnowGolem 本地 +Z 朝上、正面朝 +Y：绕 X 轴负 pitch = 向前倾，正 pitch = 后仰
-  let titanPitch = -4;
+  const titanYaw = -90;
+  let fwdLean = 4;
   let torsoYaw = 0;
   let headRot: [number, number, number] = [-4, 0, 0];
   let laPitch = 36;
@@ -168,34 +194,62 @@ export default definePicture(seg, soundUrl, () => {
   let frostFist = 0;
 
   if (isTitanStill) {
-    // 3A：上身朝南东侧开 38° 且木棍双臂自然微外展（不挡胸口），完整呈现 3 颗炭黑纽扣与纯白身躯，头部凝视东方巨山
+    // 3A-1：三分法宿命对峙，双臂微展蓄势并随鼓点沉稳摇摆
     laPitch = 44;
     raPitch = 30;
     laRoll = 38;
     raRoll = -38;
     torsoYaw = -38;
     headRot = [-2, 30, 0];
-    titanPitch = -5;
-  } else if (isSpearOnly) {
-    // 3C 万锥环绕：上身侧开 18° 让正面雕刻南瓜与三颗炭黑纽扣完全清晰，右臂直指东方、左臂高举控阵
+    fwdLean = 5;
+  } else if (isTitanReady) {
+    // 3A-2（32.72s 高潮切镜）：双臂高举迎战起势，俯冲凝视前方！
+    laPitch = 94;
+    raPitch = 88;
+    laRoll = 48;
+    raRoll = -48;
+    torsoYaw = -22;
+    headRot = [6, 12, 0];
+    fwdLean = 8;
+  } else if (isSpearOnly && !isSpearAim) {
+    // 3C-1 万锥环绕：右臂直指东方、左臂高举控阵，露出雕刻南瓜与 3 颗纽扣
     laPitch = 82;
     raPitch = 104;
     laRoll = 36;
     raRoll = -18;
     torsoYaw = -18;
     headRot = [0, 4, 0];
-    titanPitch = -4;
+    fwdLean = 4;
+  } else if (isSpearAim) {
+    // 3C-2（37.92s 高潮切镜）：前倾双臂齐指东方，催动 16 根冰锥锁定血肉巨山！
+    laPitch = 118;
+    raPitch = 124;
+    laRoll = 22;
+    raRoll = -22;
+    torsoYaw = -12;
+    headRot = [-4, 8, 0];
+    fwdLean = 12;
   } else if (isEyeStrobe) {
-    // 3C-Eye 燃瞳蓄力：微抬头直锁对手与镜头，形成极强正面压迫
+    // 3C-Eye 燃瞳蓄力：微抬头直锁对手与镜头
     laPitch = 76;
     raPitch = 102;
     laRoll = 34;
     raRoll = -18;
     torsoYaw = -10;
     headRot = [2, 0, 0];
-    titanPitch = -2;
-  } else if (isTornadoWall) {
-    // 3E 同框对轰①：踏上雪谷前沿大张双臂高举催动暴雪（外展 roll=±52° 不遮南瓜），微侧脸露冰蓝眸光与炭黑纽扣
+    fwdLean = 2;
+  } else if (isImpaledSlam) {
+    // 3D-2（42.47s 高潮切镜）：双臂猛力下砸压阵，把 24 根冰锥轰得更深！
+    titanLoc = onGround(798, -574, 0);
+    laPitch = 56;
+    raPitch = 58;
+    laRoll = 38;
+    raRoll = -38;
+    torsoYaw = -26;
+    headRot = [6, 14, 0];
+    fwdLean = 14;
+  } else if (isTornadoWall && !isTornadoShatter) {
+    // 3E-1 同框对轰①：高举双臂催动雪龙卷与雪崩巨浪
     titanLoc = onGround(799, -574, 0);
     laPitch = 128;
     raPitch = 124;
@@ -203,19 +257,52 @@ export default definePicture(seg, soundUrl, () => {
     raRoll = -52;
     torsoYaw = -36;
     headRot = [4, 6, 0];
-    titanPitch = -5;
+    fwdLean = 5;
+  } else if (isTornadoShatter) {
+    // 3E-2（45.06s 高潮切镜）：大步前扑双臂怒张震碎血肉巨墙、瞬间冻裂胃酸！
+    titanLoc = [803, -574, groundSceneZ(803, -574) + 3.5];
+    laPitch = 140;
+    raPitch = 136;
+    laRoll = 62;
+    raRoll = -62;
+    torsoYaw = -24;
+    headRot = [8, 12, 0];
+    fwdLean = 14;
   } else if (isFistClash) {
-    // 3F 同框对轰②：凌空前冲俯身（titanPitch = -22° 为前倾），侧开 26° 露出雕刻南瓜燃眸与纽扣，右凝雪巨拳直贯紫核、左拳后拉蓄力
-    titanLoc = [810, -571, groundSceneZ(810, -571) + 15];
+    // 3F-1/2/3 同框对轰②：3F-1 凌空出拳 → 3F-2 凝雪巨拳贯破骨齿笼 → 3F-3 震击蓄顶直迎紫核反扑！
+    titanLoc = isFistBreak
+      ? [814, -570, groundSceneZ(814, -570) + 16]
+      : isCoreOverload
+        ? [811, -571, groundSceneZ(811, -571) + 14]
+        : [810, -571, groundSceneZ(810, -571) + 15];
     frostFist = 1.0;
-    laPitch = 28;
-    raPitch = 110;
-    laRoll = 44;
-    raRoll = -12;
-    titanPitch = -22;
-    torsoYaw = -26;
+    laPitch = isFistBreak ? 18 : isCoreOverload ? 56 : 28;
+    raPitch = isFistBreak ? 128 : isCoreOverload ? 116 : 110;
+    laRoll = isFistBreak ? 52 : 44;
+    raRoll = isFistBreak ? -6 : -12;
+    fwdLean = isFistBreak ? 26 : isCoreOverload ? 16 : 22;
+    torsoYaw = isFistBreak ? -18 : -26;
     headRot = [12, 14, 0];
   }
+
+  // 全程叠加 BAIXO XEQUE 音乐摆动（通过 leanForYaw 精确映射到任意朝向的左右肩摇摆 + 踩拍弹性起伏！）
+  const grooveAmp = isEyeStrobe ? 0.45 : 1.0;
+  const titanGrooveLoc: V3 = [titanLoc[0], titanLoc[1], titanLoc[2] + g.hop * 0.9 * grooveAmp];
+  const titanLean = leanForYaw(titanYaw, fwdLean + g.pulse * 4.2 * grooveAmp, g.sway * 7.8 * grooveAmp);
+  const titanTorsoYaw = torsoYaw + g.sway * 7.5 * grooveAmp;
+  const titanHeadRot: [number, number, number] = [
+    headRot[0] + g.pulse * 5.0 * grooveAmp,
+    headRot[1] + g.sway * 5.0 * grooveAmp,
+    headRot[2] + g.sway * 6.5 * grooveAmp,
+  ];
+  const titanLeftArm: [number, number] = [
+    laPitch + (g.pulse * 12 + g.sway * 8) * grooveAmp,
+    laRoll + g.sway * 6 * grooveAmp,
+  ];
+  const titanRightArm: [number, number] = [
+    raPitch + (g.pulse * 12 - g.sway * 8) * grooveAmp,
+    raRoll + g.sway * 6 * grooveAmp,
+  ];
 
   const showImpaledSpears = isImpaled || isTornadoWall;
 
@@ -223,9 +310,9 @@ export default definePicture(seg, soundUrl, () => {
   const fxLights: FxLight[] = [
     ...ACT3_BURSTS.flatMap((b) => hitBurstLights(b, sec)),
     {
-      at: [titanLoc[0] + 6, titanLoc[1] - 10, titanLoc[2] + 22],
+      at: [titanLoc[0] + 10, titanLoc[1] - 18, titanLoc[2] + 24],
       color: isSpearHalo ? '#d8f4ff' : '#a8ecff',
-      intensity: isEyeStrobe ? 95 : isSpearOnly ? 105 : 88,
+      intensity: isEyeStrobe ? 95 : isSpearOnly ? 92 : 76,
       distance: 105,
     },
     {
@@ -337,70 +424,131 @@ export default definePicture(seg, soundUrl, () => {
           avoidCam={cam.pos}
         />
 
-        {/* 三峰活体 Biomancy 血肉巨山 Boss（3D/3E/3F 适度收束触臂与崩瓣距，绝不前景挡镜、绝不变形机器人！） */}
+        {/* 三峰活体 Biomancy 血肉巨山 Boss（全程跟全局拍点 globalSec 摆动：巨口咬合、8 条触臂狂摆、紫核脉动！） */}
         <LivingFleshMountainBoss
-          sec={freezeSec}
-          awakeProgress={isTitanStill ? 0.4 : isSpearHalo ? 0.48 : isImpaled ? 0.46 : isFistClash ? 0.4 : isTornadoWall ? 0.56 : 1.0}
-          coreOverload={isFistClash ? 2.75 : isImpaled ? 2.1 : isBossRoar ? 2.15 : isTornadoWall ? 2.1 : 1.75}
-          tentacleSweep={isImpaled ? 0.04 : isFistClash ? 0.04 : isSpearHalo ? 0.16 : isTornadoWall ? 0.2 : isBossRoar ? 0.78 : 0.72}
-          mawDamage={isFistClash ? 0.32 : 0}
-          hurt={isFistClash ? 0.5 : isImpaled ? 0.36 : isBossRoar ? 0.24 : isTornadoWall ? 0.22 : 0}
+          sec={globalSec}
+          awakeProgress={
+            isTitanStill || isTitanReady
+              ? 0.45
+              : isSpearHalo
+                ? 0.52
+                : isImpaled
+                  ? 0.52
+                  : isFistClash
+                    ? 0.46
+                    : isTornadoWall
+                      ? 0.6
+                      : 1.0
+          }
+          coreOverload={
+            isCoreOverload
+              ? 3.15
+              : isFistClash
+                ? 2.75
+                : isBossMaw
+                  ? 2.65
+                  : isImpaled
+                    ? 2.15
+                    : isBossRoar
+                      ? 2.2
+                      : isTornadoWall
+                        ? 2.15
+                        : 1.75
+          }
+          tentacleSweep={
+            isFistBreak
+              ? 0.02
+              : isCoreOverload
+                ? 0.04
+                : isImpaled
+                  ? 0.1
+                  : isFistClash
+                    ? 0.04
+                    : isSpearHalo
+                      ? 0.2
+                      : isTornadoWall
+                        ? 0.24
+                        : isBossMaw
+                          ? 0.42
+                          : isBossRoar
+                            ? 0.78
+                            : 0.72
+          }
+          mawDamage={isCoreOverload ? 0.92 : isFistBreak ? 0.68 : isFistClash ? 0.32 : 0}
+          hurt={
+            isFistBreak
+              ? 0.8
+              : isImpaledSlam
+                ? 0.72
+                : isFistClash
+                  ? 0.5
+                  : isImpaled
+                    ? 0.36
+                    : isBossRoar
+                      ? 0.24
+                      : isTornadoShatter
+                        ? 0.48
+                        : isTornadoWall
+                          ? 0.22
+                          : 0
+          }
         />
 
-        {/* 纯白雪傀儡泰坦本体（零蓝冰甲、零血条、仅 3F 砸核显露纯白压实雪拳！） */}
-        {!isBossRoar && !isImpaled && (
+        {/* 纯白雪傀儡泰坦本体（全程跟 BAIXO XEQUE 摆动、零蓝冰甲、零血条、仅 3F 显露纯白压实雪拳！） */}
+        {!isBossRoar && !isImpaledSolo && (
           <SnowGolem
             pose={{
-              loc: titanLoc,
-              yaw: -90,
-              pitch: titanPitch,
-              torsoYaw,
-              headRot,
-              leftArm: [laPitch, laRoll],
-              rightArm: [raPitch, raRoll],
+              loc: titanGrooveLoc,
+              yaw: titanYaw,
+              pitch: titanLean.pitch,
+              torsoYaw: titanTorsoYaw,
+              waddleRoll: titanLean.waddleRoll,
+              headRot: titanHeadRot,
+              leftArm: titanLeftArm,
+              rightArm: titanRightArm,
               scale: 15.5,
             }}
             titan
             frostFist={frostFist}
-            eyeFlame={isEyeStrobe ? 2.1 : 1.7}
-            holyGlow={0.34}
+            eyeFlame={(isEyeStrobe ? 2.1 : 1.7) + g.pulse * 0.22}
+            holyGlow={0.32}
             sec={sec}
           />
         )}
 
-        {/* 面板 3C & 3C-Eye：3C 中景微移至 X-11/Z+16 让左颊轮廓完全脱离光球，3C-Eye 保持 X-9/Z+15 锁定燃瞳大特写 */}
+        {/* 面板 3C & 3C-Eye：16 根悬浮冰锥随音乐实时旋转脉动 */}
         {isSpearHalo && (
           <GlacialIceSpearHalo
             center={[titanLoc[0] - (isSpearOnly ? 11 : 9), titanLoc[1], titanLoc[2] + (isSpearOnly ? 16 : 15)]}
             aimAt={FLESH_CORE}
-            sec={sec}
+            sec={globalSec}
             strength={1.0}
           />
         )}
 
-        {/* 面板 3D & 3E：24 根巨型冰锥密密麻麻深扎血肉三峰，用 Live2D 慢冻年龄平衡爆裂霜冠、红血花与蓝冰锥锐度 */}
+        {/* 面板 3D & 3E：24 根巨型冰锥深扎血肉三峰 */}
         {showImpaledSpears && (
           <ImpaledBossIceSpears
-            sec={freezeSec}
-            impactAgeSec={isImpaled ? 0.34 + Math.max(0, sec - A3.drop2) * 0.1 : 0.75}
+            sec={fxSlowSec}
+            impactAgeSec={isImpaledSlam ? 0.62 : isImpaled ? 0.34 + Math.max(0, sec - A3.drop2) * 0.1 : 0.75}
             strength={1.0}
           />
         )}
 
-        {/* 面板 3E 同框对轰①：胃酸洪流 + 活体血肉墙 vs 挺拔体素雪龙卷 + 覆世雪崩巨浪 + 原版小雪傀儡军团，四股力量层次分明 */}
+        {/* 面板 3E-1/2 同框对轰①：3E-1 势均力敌对撞 → 3E-2 血肉墙震碎飞散、胃酸瞬间冰封！ */}
         {isTornadoWall && (
           <group>
             <GastricAcidDeluge
               from={[840, -568, 105]}
               to={[808, -576, 72]}
               strength={1.12}
-              frozenRatio={0.36}
-              sec={freezeSec}
+              frozenRatio={isTornadoShatter ? 0.78 : 0.32}
+              sec={fxSlowSec}
             />
             <BlizzardVortex
               center={VORTEX_CENTER}
-              strength={0.8}
-              sec={freezeSec}
+              strength={isTornadoShatter ? 0.96 : 0.8}
+              sec={globalSec}
               height={78}
               radius={11.5}
               avoidCam={cam.pos}
@@ -409,8 +557,8 @@ export default definePicture(seg, soundUrl, () => {
               startX={838}
               endX={821}
               centerY={-572}
-              progress={0.96}
-              sec={freezeSec}
+              progress={isTornadoShatter ? 1.03 : 0.96}
+              sec={fxSlowSec}
               width={42}
               height={24}
             />
@@ -418,29 +566,29 @@ export default definePicture(seg, soundUrl, () => {
               startX={798}
               endX={820}
               centerY={-572}
-              progress={0.92}
-              sec={freezeSec}
+              progress={isTornadoShatter ? 1.0 : 0.9}
+              sec={fxSlowSec}
               width={38}
               height={24}
             />
-            <BlizzardGolemLegion originX={801} centerY={-574} localSec={2.4} />
+            <BlizzardGolemLegion originX={801} centerY={-574} localSec={2.4 + (sec - A3.splash2) * 0.4} />
           </group>
         )}
 
-        {/* 面板 3F 同框对轰②：被巨拳砸偏直穿左上天际出画的吞星紫光 + 凝雪巨拳砸穿骨齿笼 + 12 道 360° 霜脊爆发 */}
+        {/* 面板 3F-1/2/3 同框对轰②：3F-1 砸偏紫光 → 3F-2 凝雪巨拳轰穿骨齿笼 + 霜脊怒爆 → 3F-3 紫核暴走反扑！ */}
         {isFistClash && (
           <group>
             <NetherStarBeam
               from={[841, -568, 102]}
-              to={[730, -525, 148]}
-              intensity={0.9}
-              sec={freezeSec}
+              to={isCoreOverload ? [752, -555, 134] : [730, -525, 148]}
+              intensity={isCoreOverload ? 1.2 : 0.9}
+              sec={globalSec}
             />
             <PermafrostSlamSpikes
               center={[842, -568, groundSceneZ(842, -568)]}
-              progress={0.84}
-              sec={freezeSec}
-              scale={0.76}
+              progress={isFistBreak || isCoreOverload ? 0.96 : 0.82}
+              sec={fxSlowSec}
+              scale={isFistBreak ? 0.84 : 0.76}
             />
           </group>
         )}
