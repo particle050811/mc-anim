@@ -123,3 +123,45 @@ describe('anim check --all-works', () => {
     }
   });
 });
+
+describe('anim check 自选规则与耗时', () => {
+  it('--list 列出全部规则并标注 --fast 跳过的规则', async () => {
+    const lines: string[] = [];
+    const code = await executeCheckCommand(['--list'], new RunRecord('check', ['--list']), {
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    const output = lines.join('\n');
+    expect(output).toContain('可用检查规则');
+    expect(output).toContain('types');
+    expect(output).toContain('terrain');
+    expect(output).toContain('tests');
+    expect(output).toContain('[--fast 跳过]');
+  });
+
+  it('位置参数和 --skip 均支持逗号分隔、重复传参，且只运行筛选后的规则', async () => {
+    const root = makeRepo(base());
+    const lines: string[] = [];
+    try {
+      const code = await executeCheckCommand(['manifest,time,lines', '--skip', 'lines', '--timing'], new RunRecord('check', ['manifest,time,lines', '--skip', 'lines', '--timing']), {
+        root,
+        workName: () => '应力转动',
+        workRoot: () => path.join(root, '作品', '应力转动'),
+        log: (line) => lines.push(line),
+      });
+      expect(code).toBe(0);
+      const output = lines.join('\n');
+      expect(output).toMatch(/✓ manifest（\d+\.\d{2}s）/);
+      expect(output).toMatch(/✓ time（\d+\.\d{2}s）/);
+      expect(output).not.toContain('✓ lines');
+      expect(output).toContain('耗时排行：');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('--skip 传入未知规则或把选中规则全部排除时抛 UsageError', async () => {
+    await expect(executeCheckCommand(['--skip', 'no-such-rule'], new RunRecord('check', ['--skip', 'no-such-rule']))).rejects.toThrow(UsageError);
+    await expect(executeCheckCommand(['manifest,time', '--skip', 'manifest', '--skip', 'time'], new RunRecord('check', ['manifest,time']))).rejects.toThrow(UsageError);
+  });
+});

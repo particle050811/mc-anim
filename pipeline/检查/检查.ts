@@ -37,15 +37,26 @@ export const ruleTable: Record<RuleKind, { note: string; 跑: (c: CheckContext, 
   tests: { note: '跑和 main 分叉以来的改动相关的 vitest（不含 pipeline/检查/仓库.test.ts）；改到 py/、sourcing/mcai/、pyproject.toml、uv.lock 时跑 pytest；有测试没过算违规；--fast 跳过', 跑: runTests },
 };
 
-export type CheckOptions = { 只?: readonly RuleKind[]; 快?: boolean; skipTypesReason?: string; skipTestsReason?: string; depthCheck?: boolean; release?: boolean; dataRoot?: string; work?: string; externalWorkRoot?: string; stageLog?: StageRecord[] };
+export const fastSkippedRules: readonly RuleKind[] = ['types', 'terrain', 'tests'];
+
+/** 按位置参数和 --skip 算出最终要跑的规则列表（保持 ruleNames 固定顺序） */
+export const resolveSelectedRules = (only?: readonly RuleKind[], skip?: readonly RuleKind[]): RuleKind[] => {
+  const base = only?.length ? ruleNames.filter((r) => only.includes(r)) : [...ruleNames];
+  if (!skip?.length) return base;
+  const skipSet = new Set(skip);
+  return base.filter((r) => !skipSet.has(r));
+};
+
+export type CheckOptions = { 只?: readonly RuleKind[]; skip?: readonly RuleKind[]; 快?: boolean; skipTypesReason?: string; skipTestsReason?: string; depthCheck?: boolean; release?: boolean; dataRoot?: string; work?: string; externalWorkRoot?: string; stageLog?: StageRecord[] };
 
 export const runChecks = async (root: string, options: CheckOptions = {}): Promise<Map<RuleKind, CheckReport>> => {
   const c = new CheckContext(root, { depthCheck: options.depthCheck, release: options.release, dataRoot: options.dataRoot, work: options.work, externalWorkRoot: options.externalWorkRoot, stageLog: options.stageLog });
   const reports = new Map<RuleKind, CheckReport>();
+  const selectedRules = resolveSelectedRules(options.只, options.skip);
   try {
-    for (const ruleName of ruleNames) {
-      if (options.只?.length && !options.只.includes(ruleName)) continue;
+    for (const ruleName of selectedRules) {
       const report = new CheckReport();
+      const ruleStart = performance.now();
       if (options.快 && ruleName === 'types') report.skipped.push('--fast：不跑 tsc、ruff、pyright、gradle');
       else if (options.skipTypesReason && ruleName === 'types') report.skipped.push(options.skipTypesReason);
       else if (options.快 && ruleName === 'terrain') report.skipped.push('--fast：不算段指纹、不查裁级');
@@ -58,6 +69,7 @@ export const runChecks = async (root: string, options: CheckOptions = {}): Promi
           report.错(`检查本身出错：${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
         }
       }
+      report.elapsedMs = performance.now() - ruleStart;
       reports.set(ruleName, report);
     }
   } finally {

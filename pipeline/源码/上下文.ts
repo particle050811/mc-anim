@@ -28,6 +28,8 @@ export class CheckReport {
   notices: Issue[] = [];
   skipped: string[] = [];
   infoLines: string[] = [];
+  /** 该条规则实际耗时（毫秒，runChecks 填，供 --timing 展示） */
+  elapsedMs?: number;
   错(messageText: string, file?: string, lineNo?: number) {
     this.violations.push({ text: messageText, file: file, 行: lineNo });
   }
