@@ -1,0 +1,26 @@
+# 世界声明：雪原血肉-1207，作品「雪傀儡泰坦决战血肉」用的真实主世界积雪云杉林与积雪高山地形。
+# 严格遵循世界生成规则：原版群系大小（不套放大包）、关结构生成（generateStructures = false）、不整平；
+# 专用精简服务端 取材服务端-血肉 只装 biomancy + geckolib，零无关模组地形干扰，同时可在副本存档内真实运行 Biomancy 2 本源温床扩散「血肉上山」。
+# /locate 实测：jagged_peaks 在 (832, 496)，snowy_slopes 在 (768, 720)，两者相距约 230 格，天然形成雪山峰峦与积雪斜坡谷地。
+
+"displayName" = "雪原血肉-1207"
+"server" = "取材服务端-血肉"
+"dimension" = "minecraft:overworld"
+"seed" = 12072026
+"generateStructures" = false
+"Forge" = "1.20.1-47.4.10"
+"mods" = ["biomancy", "geckolib"]
+
+[["pregen"."tile"]]
+"name" = "雪峰山谷"
+"center" = [800, 624]
+"halfSide" = [384, 384]
+"basis" = "覆盖 jagged_peaks (832, 496) 与 snowy_slopes (768, 720) 及其四周 384 格山谷林带，供选址、漫行、血肉上山与决战全片使用"
+
+["bake"]
+"origin" = [0, 64, 0]
+
+[["bake"."pack"]]
+"name" = "雪原血肉-1207"
+"region" = { "RX" = [0, 2], "RZ" = [0, 2] }
+"source" = "取材服务端-血肉 雪原血肉-1207 存档的 RX 0～2、RZ 0～2（原版主世界无结构，积雪高峰与雪坡云杉林），anim world bake 烘焙"

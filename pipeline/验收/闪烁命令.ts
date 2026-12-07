@@ -179,11 +179,38 @@ export const segmentTotals = (runs: readonly Pick<FlickerRun, 'first' | 'weight'
   return rows;
 };
 
+/** 各段独立挑出分最高的 perSeg 串（按片里首次出现顺序排段），防止某一段高分粒子（如暴雪/火星）把其它段的真实背景闪烁挤出全局榜单 */
+export const perSegmentTopRuns = <T extends Pick<FlickerRun, 'first' | 'weight'>>(
+  runs: readonly T[],
+  locate: FlickerInput['locate'],
+  perSeg = 5,
+): { seg: string; totalRuns: number; totalWeight: number; top: T[] }[] => {
+  const order: string[] = [];
+  const buckets = new Map<string, T[]>();
+  const sortedByTime = [...runs].sort((a, b) => a.first - b.first);
+  for (const r of sortedByTime) {
+    const seg = locate(r.first)?.segKey ?? '（不在段里）';
+    let list = buckets.get(seg);
+    if (!list) {
+      order.push(seg);
+      buckets.set(seg, (list = []));
+    }
+    list.push(r);
+  }
+  return order.map((seg) => {
+    const list = buckets.get(seg)!;
+    const totalWeight = list.reduce((s, x) => s + x.weight, 0);
+    const top = [...list].sort((a, b) => b.weight - a.weight).slice(0, perSeg);
+    return { seg, totalRuns: list.length, totalWeight, top };
+  });
+};
+
 /** 一路输入的报告段落 */
-export const flickerSection = (input: FlickerInput, r: FlickerResult, o: { list: number; topic: string; multi: boolean }): string[] => {
+export const flickerSection = (input: FlickerInput, r: FlickerResult, o: { list: number; topic: string; multi: boolean; perSeg?: number }): string[] => {
   const fps = input.fps;
   const top = [...r.runs].sort((a, b) => b.weight - a.weight).slice(0, o.list);
   const totals = segmentTotals(r.runs, r.globals, input.locate);
+  const perSeg = perSegmentTopRuns(r.runs, input.locate, o.perSeg ?? 5);
   const lines = [
     `${o.multi ? '## ' : '## 概况：'}${input.label}`,
     '',
@@ -200,7 +227,19 @@ export const flickerSection = (input: FlickerInput, r: FlickerResult, o: { list:
     for (const g of r.globals) lines.push(`| ${g.frame} | ${fmtSec(g.frame, fps)} | ${fmtLoc(input, g.frame, g.frame)} | ${g.pulse} | ${g.frac} | ${g.mean} | ${g.polarity} |`);
     lines.push('');
   }
-  lines.push(`分最高的 ${top.length} 串（框是原图像素 x0,y0,x1,y1；宽 = 脉冲几帧；局部图是峰值那一下前后几帧按原像素裁的，只用来定位）：`, '');
+  if (perSeg.length > 1) {
+    lines.push(`各段独立 Top ${o.perSeg ?? 5}（防止高分粒子段掩盖其它段的真实背景闪烁）：`, '');
+    for (const g of perSeg) {
+      lines.push(`### ${g.seg}（${g.totalRuns} 串，总分 ${fmtScore(g.totalWeight)}）`, '');
+      lines.push('| # | 帧 | 秒 | 段内帧 | 有几帧 | 框 | 面积 | 强度 | 分 | 峰值帧 宽 亮暗 | 复查命令 |', '|---|---|---|---|---|---|---|---|---|---|---|');
+      g.top.forEach((x, idx) => {
+        const c = recheckCommand(x, input, r.meta, o.topic);
+        lines.push(`| ${idx + 1} | ${x.first}–${x.last} | ${fmtSec(x.first, fps)} | ${fmtLoc(input, x.first, x.last)} | ${x.frames} | ${x.bbox_src.join(',')} | ${x.area} | ${x.mean} | ${fmtScore(x.weight)} | ${x.peak.frame} 宽${x.peak.pulse} ${x.peak.polarity} | ${c.command ? `\`${c.command}\`` : '—'} |`);
+      });
+      lines.push('');
+    }
+  }
+  lines.push(`全局分最高的 ${top.length} 串（框是原图像素 x0,y0,x1,y1；宽 = 脉冲几帧；局部图是峰值那一下前后几帧按原像素裁的，只用来定位）：`, '');
   lines.push('| # | 帧 | 秒 | 段 段内帧 | 有几帧 | 框 | 面积 | 强度 | 分 | 峰值帧 宽 亮暗 | 局部图 |', '|---|---|---|---|---|---|---|---|---|---|---|');
   top.forEach((x, i) => {
     lines.push(`| ${i + 1} | ${x.first}–${x.last} | ${fmtSec(x.first, fps)} | ${fmtLoc(input, x.first, x.last)} | ${x.frames} | ${x.bbox_src.join(',')} | ${x.area} | ${x.mean} | ${fmtScore(x.weight)} | ${x.peak.frame} 宽${x.peak.pulse} ${x.peak.polarity} | ${x.crop ?? ''} |`);
@@ -274,10 +313,19 @@ export const runFlickerAudit = async (args: string[]) => {
   };
   fs.writeFileSync(jsonFile, JSON.stringify(json) + '\n', 'utf8');
   for (const [i, r] of results.entries()) {
-    const top = [...r.runs].sort((a, b) => b.weight - a.weight).slice(0, 10);
-    console.log(`\n${inputs[i]!.label}：${r.runs.length} 串，整帧 ${r.globals.length} 帧，总分 ${fmtScore(r.total)}`);
-    for (const x of top) console.log(`  帧 ${x.first}–${x.last}（${fmtSec(x.first, inputs[i]!.fps)} 秒，${x.frames} 帧有）${fmtLoc(inputs[i]!, x.first, x.last)}  框 ${x.bbox_src.join(',')}  分 ${fmtScore(x.weight)}`);
-    for (const g of r.globals) console.log(`  整帧 ${g.frame} ${fmtLoc(inputs[i]!, g.frame, g.frame)} 占 ${g.frac} ${g.polarity}`);
+    const input = inputs[i]!;
+    const perSeg = perSegmentTopRuns(r.runs, input.locate, 2);
+    console.log(`\n${input.label}：${r.runs.length} 串，整帧 ${r.globals.length} 帧，总分 ${fmtScore(r.total)}`);
+    if (perSeg.length > 1) {
+      for (const g of perSeg) {
+        console.log(`  [${g.seg}] ${g.totalRuns} 串，总分 ${fmtScore(g.totalWeight)}`);
+        for (const x of g.top) console.log(`    帧 ${x.first}–${x.last}（${fmtSec(x.first, input.fps)} 秒，${x.frames} 帧有）${fmtLoc(input, x.first, x.last)}  框 ${x.bbox_src.join(',')}  分 ${fmtScore(x.weight)}`);
+      }
+    } else {
+      const top = [...r.runs].sort((a, b) => b.weight - a.weight).slice(0, 10);
+      for (const x of top) console.log(`  帧 ${x.first}–${x.last}（${fmtSec(x.first, input.fps)} 秒，${x.frames} 帧有）${fmtLoc(input, x.first, x.last)}  框 ${x.bbox_src.join(',')}  分 ${fmtScore(x.weight)}`);
+    }
+    for (const g of r.globals) console.log(`  整帧 ${g.frame} ${fmtLoc(input, g.frame, g.frame)} 占 ${g.frac} ${g.polarity}`);
   }
   console.log(`\n报告：${mdFile}\nJSON：${jsonFile}`);
   return 0;

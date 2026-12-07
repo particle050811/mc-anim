@@ -372,6 +372,15 @@
           }
         }
       }
+    },
+    "雪原血肉-1207": {
+      "version": "1865c918247e",
+      "source": "取材服务端-血肉 雪原血肉-1207 存档的 RX 0～2、RZ 0～2（原版主世界无结构，积雪高峰与雪坡云杉林），anim world bake 烘焙",
+      "license": "LicenseRef-Minecraft-Derived",
+      "visibility": "发布",
+      "fileCount": 5,
+      "size": 1367764,
+      "manifestSha256": "eafaafbe35e25ffd07ab833cde53a01ca901c9e0d00173ddf7b887e023b1a7f1"
     }
   }
 }

@@ -1,0 +1,506 @@
+# 资产表：音效。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.break.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.break.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.break.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.break.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.break.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.break.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.break.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.break.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.hit.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.hit.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.hit.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.hit.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.hit.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.hit.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.hit.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.hit.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.place.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.place.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.place.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.place.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.step.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.step.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.step.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.step.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.step.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.step.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_block.step.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_block.step.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_door.open.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_door.open.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/biomancy.flesh_door.open.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/biomancy.flesh_door.open.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.glass.break.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.glass.break.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.glass.break.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.glass.break.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.glass.break.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.glass.break.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.break.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.break.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.break.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.break.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.break.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.break.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.break.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.break.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.step.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.step.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.step.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.step.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.step.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.step.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/block.snow.step.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/block.snow.step.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.eat.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.eat.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.eat.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.eat.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.eat.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.eat.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.explode.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.explode.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.explode.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.explode.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.explode.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.explode.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.generic.explode.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.generic.explode.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.lightning_bolt.thunder.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.player.burp"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.player.burp.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.snowball.throw"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.snowball.throw.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.roar.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.roar.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.roar.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.roar.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.roar.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.roar.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.roar.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.roar.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.roar.5"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.roar.5.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.sonic_boom.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.sonic_boom.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.sonic_boom.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.sonic_boom.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.sonic_boom.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.sonic_boom.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.warden.sonic_boom.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.warden.sonic_boom.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.wither.shoot"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.wither.shoot.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/entity.wither.spawn"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/entity.wither.spawn.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/item.totem.use"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/item.totem.use.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.1"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.1.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.2"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.2.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.3"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.3.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.4"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.4.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.5"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.5.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.6"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.6.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.7"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.7.ogg）"
+
+[["asset"]]
+id = "音效/雪傀儡泰坦/weather.rain.8"
+"category" = "音效"
+"source" = "提取:雪傀儡泰坦音效@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/雪傀儡泰坦/weather.rain.8.ogg）"

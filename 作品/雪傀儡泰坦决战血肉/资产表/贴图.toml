@@ -1,0 +1,370 @@
+# 资产表：贴图。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "贴图/血肉重铸/巨舌"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/巨舌.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/本源温床"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/肉块"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/血肉牛"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/血肉猪"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/血肉羊"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉羊.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/血肉鸡"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉鸡.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉重铸/酸液球"
+"category" = "贴图"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/酸液球.模型.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/acid_flat"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/acid_flat.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/fibrous_flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/fibrous_flesh.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/flesh.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/flesh_blob_hostile"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/flesh_blob_hostile.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/flesh_blob_watcher"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/flesh_blob_watcher.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/flesh_spikes"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/flesh_spikes.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/malignant_flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/malignant_flesh.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/malignant_flesh_veins"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/malignant_flesh_veins.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/packed_flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/packed_flesh.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/porous_primal_flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/porous_primal_flesh.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/primal_flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/primal_flesh.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/primal_orifice_full"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/primal_orifice_full.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/primal_orifice_leaking"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/primal_orifice_leaking.png）"
+
+[["asset"]]
+id = "贴图/血肉方块/smooth_primal_flesh"
+"category" = "贴图"
+"source" = "提取:血肉重铸贴图@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/血肉方块/smooth_primal_flesh.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/blue_ice"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/blue_ice.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/carved_pumpkin"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/carved_pumpkin.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/crying_obsidian"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/crying_obsidian.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/dirt"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/dirt.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/grass_block_snow"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/grass_block_snow.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/ice"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/ice.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/icons"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/icons.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/jack_o_lantern"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/jack_o_lantern.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/nether_star"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/nether_star.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/packed_ice"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/packed_ice.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/powder_snow"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/powder_snow.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/pumpkin_side"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/pumpkin_side.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/pumpkin_top"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/pumpkin_top.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/snow"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/snow.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/snow_golem"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/snow_golem.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/spruce_leaves"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/spruce_leaves.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/spruce_log"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/spruce_log.png）"
+
+[["asset"]]
+id = "贴图/雪原方块/zombie"
+"category" = "贴图"
+"source" = "提取:雪傀儡泰坦原版贴图@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/贴图/雪原方块/zombie.png）"
+
+[["asset"]]
+id = "贴图/泰坦/怡人花"
+"category" = "贴图"
+"source" = "手工:The Titans Mod 官方仓 Mrbt0907/The-Titans-Mod assets/thetitans/textures/items/pleasant_blade_flower.png"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "mcmod.cn/item/76615.html 怡人花原物品贴图（16x16）"
+
+[["asset"]]
+id = "贴图/泰坦/怡人花植株"
+"category" = "贴图"
+"source" = "手工:The Titans Mod 官方仓 Mrbt0907/The-Titans-Mod assets/thetitans/textures/blocks/pleasant_blade_stage_7.png"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "怡人花成熟期作物方块贴图（16x16）"
+
+[["asset"]]
+id = "贴图/泰坦/阴郁果"
+"category" = "贴图"
+"source" = "手工:The Titans Mod 官方仓 Mrbt0907/The-Titans-Mod assets/thetitans/textures/items/malgrum_fruit.png"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "mcmod.cn/item/76627.html 阴郁果原物品贴图（16x16）"
+
+[["asset"]]
+id = "贴图/泰坦/阴郁果植株"
+"category" = "贴图"
+"source" = "手工:The Titans Mod 官方仓 Mrbt0907/The-Titans-Mod assets/thetitans/textures/blocks/malgrum_stage_7.png"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "阴郁果成熟期作物方块贴图（16x16）"
+
+[["asset"]]
+id = "贴图/泰坦/雪傀儡泰坦血条"
+"category" = "贴图"
+"source" = "手工:The Titans Mod 官方仓 Mrbt0907/The-Titans-Mod assets/thetitans/textures/gui/titanbars/snow_golem_titan.png"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "雪傀儡泰坦专属 Boss 血条贴图（256x256）"
+
+[["asset"]]
+id = "贴图/方块附加/方块表"
+"category" = "贴图"
+"source" = "提取:方块附加-雪傀儡泰坦决战血肉@56b71336d2b4+69c5ea80dba2"
+"license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-4.0"
+"visibility" = "发布"
+"note" = "anim extract --register 自动登记（附加/方块表.png）"

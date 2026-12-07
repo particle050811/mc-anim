@@ -1,7 +1,7 @@
 // anim verify flicker 的 TS 这边：望远块、复查命令（帧对到段、段界、试看参数）、各段汇总。闪烁.py 本身的测试在 py/tests/test_闪烁.py。
 import { describe, expect, it } from 'vitest';
 import { segFrameFromManifest } from './对比配对.ts';
-import { recheckCommand, segmentTotals, teleBlock } from './闪烁命令.ts';
+import { flickerSection, perSegmentTopRuns, recheckCommand, segmentTotals, teleBlock } from './闪烁命令.ts';
 
 // 剪辑表出的片：开头一截段内 222 起 276 帧，黑 15 帧，再接另一段。段键用哪部作品都没有的，复查命令不带 --work
 const manifest = { segment: [{ key: '9-测甲', frameCount: 276, filmStartFrame: 0, inFrame: 222 }, { key: '9-测乙', frameCount: 177, filmStartFrame: 291, inFrame: 0 }] };
@@ -55,5 +55,47 @@ describe('segmentTotals', () => {
       { seg: '9-测乙', firstFrame: 299, lastFrame: 300, runs: 1, weight: 5, globals: 1 },
       { seg: '9-测甲', firstFrame: 480, lastFrame: 480, runs: 1, weight: 7, globals: 0 },
     ]);
+  });
+});
+
+describe('perSegmentTopRuns', () => {
+  it('按段独立挑高分串，高分粒子段不淹没低分段真实背景闪烁', () => {
+    const runs = [
+      { first: 10, weight: 500 },
+      { first: 30, weight: 200 },
+      { first: 50, weight: 900 },
+      { first: 300, weight: 50_000_000 },
+      { first: 310, weight: 40_000_000 },
+      { first: 320, weight: 30_000_000 },
+    ];
+    const grouped = perSegmentTopRuns(runs, locate, 2);
+    expect(grouped.map((g) => ({ seg: g.seg, totalRuns: g.totalRuns, topFrames: g.top.map((x) => x.first) }))).toEqual([
+      { seg: '9-测甲', totalRuns: 3, topFrames: [50, 10] },
+      { seg: '9-测乙', totalRuns: 3, topFrames: [300, 310] },
+    ]);
+  });
+
+  it('flickerSection 在多段成片中输出各段独立 Top 表和复查命令', () => {
+    const mkRun = (first: number, weight: number) => ({
+      first,
+      last: first + 2,
+      bbox: [10, 10, 20, 20],
+      bbox_src: [40, 40, 80, 80],
+      frames: 3,
+      area: 100,
+      mean: 30,
+      weight,
+      events: [],
+      ...peak(first, 1, [40, 40, 80, 80]),
+    });
+    const md = flickerSection(
+      { label: '试片.mp4', video: '/tmp/a.mp4', start: 0, end: 400, fps: 60, locate, cropPrefix: '' },
+      { meta: meta4k, params: { thr: 16, radius: 1, maxPulse: 2, minArea: 8, globalFrac: 0.15 }, frames: 401, elapsedSec: 12, runs: [mkRun(20, 800), mkRun(300, 9_000_000)], globals: [], events: 6, total: 9_000_800 },
+      { list: 1, topic: '工作-闪烁复查', multi: false, perSeg: 2 },
+    ).join('\n');
+    expect(md).toContain('各段独立 Top 2');
+    expect(md).toContain('### 9-测甲');
+    expect(md).toContain('### 9-测乙');
+    expect(md).toContain('anim still 9-测甲');
   });
 });

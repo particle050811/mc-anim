@@ -1,0 +1,66 @@
+# 资产表：模型。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "模型/血肉重铸/巨舌"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/巨舌.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/本源温床"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/肉块"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/血肉牛"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/血肉猪"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/血肉羊"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉羊.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/血肉鸡"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉鸡.模型.json）"
+
+[["asset"]]
+id = "模型/血肉重铸/酸液球"
+"category" = "模型"
+"source" = "提取:血肉重铸生物@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/酸液球.模型.json）"

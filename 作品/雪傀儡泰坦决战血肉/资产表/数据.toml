@@ -1,0 +1,10 @@
+# 资产表：数据。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "数据/方块附加/方块表"
+"category" = "数据"
+"source" = "提取:方块附加-雪傀儡泰坦决战血肉@56b71336d2b4+69c5ea80dba2"
+"license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-4.0"
+"visibility" = "发布"
+"note" = "anim extract --register 自动登记（附加/方块表.json）"
