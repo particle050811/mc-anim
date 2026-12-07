@@ -32,7 +32,7 @@ const filterLog = (p: ParsedArgs, now: number) => {
     return { inWindow, matches };
 };
 export const runScheduler = async (args: string[], env?: SchedulerEnv, output: (s: string) => void = console.log): Promise<number> => {
-    const p = parseArgs(args, { toggles: ['--json', '--oneline', '--force', '--kill-holder', '--orig-order', '--gate-empty', '--undo'], value: ['--yield', '--max-sec', '--task', '--from', '--to', '--event', '--ticket', '--seg', '--route', '--day', '--why', '--minutes', '--saw', '--decision', '--note', '--result', '--pid', '--file', '--memory', '--level'] });
+    const p = parseArgs(args, { toggles: ['--json', '--oneline', '--force', '--kill-holder', '--orig-order', '--gate-empty', '--undo', '--once', '--all'], value: ['--yield', '--max-sec', '--task', '--source', '--session', '--host-pid', '--from', '--to', '--event', '--ticket', '--seg', '--route', '--day', '--why', '--minutes', '--saw', '--decision', '--note', '--result', '--pid', '--file', '--memory', '--level'] });
     const e = env ?? resolveSchedulerEnv(), [cmd = 'show', ...rest] = p.位置;
     if (modifyCommands.has(cmd)) {
         changeScheduler(cmd, rest[0], p, e, { output: output });
@@ -68,8 +68,23 @@ export const runScheduler = async (args: string[], env?: SchedulerEnv, output: (
         return 0;
     }
     if (cmd === 'watch') {
-        if(p.value['--max-sec']&&(!Number.isFinite(Number(p.value['--max-sec']))||Number(p.value['--max-sec'])<=0))throw new UsageError('--max-sec 要正秒数');
-        return watchSched(e, { maxSec: p.value['--max-sec'] ? Number(p.value['--max-sec']) : undefined, task: p.value['--task'], output: output });
+        if (p.value['--max-sec'] && (!Number.isFinite(Number(p.value['--max-sec'])) || Number(p.value['--max-sec']) <= 0))
+            throw new UsageError('--max-sec 要正秒数');
+        if (p.value['--host-pid'] && (!Number.isInteger(Number(p.value['--host-pid'])) || Number(p.value['--host-pid']) <= 0))
+            throw new UsageError('--host-pid 要正整数');
+        const overrideSource = p.value['--source']?.trim();
+        const overrideSession = p.value['--session']?.trim();
+        const watchEnv: SchedulerEnv = overrideSource || overrideSession
+            ? { ...e, caller: { ...e.caller, ...(overrideSource ? { source: overrideSource } : {}), ...(overrideSession ? { session: overrideSession.slice(0, 8) } : {}) } }
+            : e;
+        return watchSched(watchEnv, {
+            maxSec: p.value['--max-sec'] ? Number(p.value['--max-sec']) : undefined,
+            task: p.value['--task'],
+            once: p.toggles.has('--once'),
+            all: p.toggles.has('--all'),
+            hostPid: p.value['--host-pid'] ? Number(p.value['--host-pid']) : undefined,
+            output: output,
+        });
     }
     if (cmd === 'lock-waits') {
         output(JSON.stringify(lockWaitTable(readSchedulerEvents(e.logDir), filterLog(p, e.nowMs()).matches), null, 2));

@@ -101,25 +101,47 @@ export const openTask = (e: SchedulerEnv, taskDecl: TaskDecl, onDone?: (exitCode
     }
     return t;
 };
+export type WatchRecord = {
+    pid: number;
+    session: string;
+    source?: string;
+    mode?: 'watch' | 'hook';
+    hostPid?: number;
+    start?: number;
+    updatedAt?: number;
+};
+/** 同步钩子（Antigravity / Gemini CLI）每轮刷新登记，2 小时内且宿主进程存活即视为已挂看守。 */
+export const hookLeaseTtlMs = 7_200_000;
+export const isWatchRecordAlive = (x: WatchRecord | null | undefined, nowMs: number): x is WatchRecord => {
+    if (!x)
+        return false;
+    if (x.mode === 'hook') {
+        const last = x.updatedAt ?? x.start ?? 0;
+        if (nowMs - last > hookLeaseTtlMs)
+            return false;
+        return x.hostPid ? processAlive(x.hostPid) : true;
+    }
+    return x.pid > 0 && processAlive(x.pid);
+};
 export const checkWatch = (e: SchedulerEnv, taskInfo: TaskInfo) => {
-    // 挂盯是 CLAUDE.md 给作者的 Claude、Codex 会话定的纪律；别人照 docs/从零渲染.md 跑（人或别家 AI 助手，来源都是「人」）看到这句只会困惑（11-14 在 Windows 上从 GitHub 走一遍时见到）
-    if (e.caller.source === '人')
+    // 挂盯是给接入通用告警钩子的 Agent 会话（Claude Code、Antigravity/Gemini、Codex）定的纪律；人手在终端跑看到这句只会困惑（11-14 在 Windows 上从 GitHub 走一遍时见到）
+    if (e.caller.source === '人' || !e.caller.session)
         return;
-    const dir = path.join(e.schedulerDir, '盯');
-    if (listFiles(dir).some(n => { const x = readJson<{
-        pid: number;
-        session: string;
-    }>(path.join(dir, n)); return x && processAlive(x.pid) && x.session === e.caller.session; }))
+    const dir = path.join(e.schedulerDir, '盯'), now = e.nowMs();
+    if (listFiles(dir).some(n => {
+        const x = readJson<WatchRecord>(path.join(dir, n));
+        return isWatchRecordAlive(x, now) && x.session === e.caller.session && (!x.source || x.source === e.caller.source);
+    }))
         return;
     const f = path.join(e.schedulerDir, `未挂-${e.caller.session || process.pid}.json`);
     const prevCheck = readJson<{
         timestamp: number;
     }>(f);
-    if (prevCheck && e.nowMs() - prevCheck.timestamp < 600000)
+    if (prevCheck && now - prevCheck.timestamp < 600000)
         return;
-    writeJson(f, { timestamp: e.nowMs() });
-    console.error('!! 盯未挂：请主 Agent 挂 anim sched watch；任务照常排队');
-    recordSchedulerEvent(e.logDir, '盯未挂', { task: taskInfo.task, initiator: e.caller }, e.nowMs());
+    writeJson(f, { timestamp: now });
+    console.error('!! 盯未挂：请主 Agent 挂 anim sched watch（或确认通用告警钩子已启用）；任务照常排队');
+    recordSchedulerEvent(e.logDir, '盯未挂', { task: taskInfo.task, initiator: e.caller }, now);
 };
 /** unlink 的胜者才记崩溃，多个等待者不会重复归因；跨主机不按本机 pid 猜死。 */
 export const cleanCrashed = (e: SchedulerEnv, isAlive = (pid: number, heartbeat: number) => processAlive(pid) && !pidReplaced(pid, heartbeat)) => {

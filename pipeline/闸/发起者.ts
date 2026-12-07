@@ -189,18 +189,65 @@ export const maskCommand = (argv: readonly string[]) => {
         return /^--?[^=]+$/.test(argv[i - 1] ?? '') && sensitiveRe.test(argv[i - 1]!) ? maskedLabel : maskText(maskSpacedHeader(isPipeline ? maskInlineLogin(a) : a, argv[i - 1]));
     }).join(' ');
 };
+type ClientSource = 'codex' | 'antigravity' | 'gemini' | 'claude';
+type ClientCandidate = { source: ClientSource; session: string };
+
+const matchAncestorClient = (comm: string): ClientSource | null => {
+    const base = path.basename(comm.trim()).replace(/\.exe$/i, '').toLowerCase();
+    if (!base) return null;
+    if (base === 'codex') return 'codex';
+    if (base === 'claude') return 'claude';
+    if (base === 'agy' || base.startsWith('antigravity')) return 'antigravity';
+    if (base === 'gemini') return 'gemini';
+    return null;
+};
+
+/**
+ * 识别任务发起客户端与会话 id（用户 12-07 定：准确区分 Claude Code / Gemini / Antigravity / Codex，不误归为人或串台）。
+ * 嵌套调用（如 Claude Code 调 agy/codex，或 Antigravity 调 claude）时环境里会同时存在多组变量，
+ * 优先按最近的祖先进程名裁决；没有进程表（测试、Windows）时按 codex > gemini > antigravity > claude 回退。
+ * 不看 CLAUDE_AGENT_SDK_VERSION（Antigravity 环境也会带）和 CLAUDE_PROJECT_DIR（Gemini CLI 兼容别名）。
+ */
+export const detectCallerIdentity = (
+    env: NodeJS.ProcessEnv = process.env,
+    ancestorCommands: readonly string[] = [],
+): { source: ClientSource | '人'; session: string } => {
+    const candidates: ClientCandidate[] = [];
+    if (env.CODEX_THREAD_ID)
+        candidates.push({ source: 'codex', session: env.CODEX_THREAD_ID.slice(0, 8) });
+    if (env.GEMINI_SESSION_ID || env.GEMINI_CLI)
+        candidates.push({ source: 'gemini', session: (env.GEMINI_SESSION_ID ?? '').slice(0, 8) });
+    if (env.ANTIGRAVITY_CONVERSATION_ID || env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_TRAJECTORY_ID)
+        candidates.push({ source: 'antigravity', session: (env.ANTIGRAVITY_CONVERSATION_ID ?? env.ANTIGRAVITY_TRAJECTORY_ID ?? '').slice(0, 8) });
+    if (env.CLAUDE_CODE_SESSION_ID || env.CLAUDECODE === '1' || env.CLAUDE_PID)
+        candidates.push({ source: 'claude', session: (env.CLAUDE_CODE_SESSION_ID ?? '').slice(0, 8) });
+    if (!candidates.length)
+        return { source: '人', session: '' };
+    if (candidates.length > 1 && ancestorCommands.length) {
+        const bySource = new Map(candidates.map(c => [c.source, c]));
+        for (const comm of ancestorCommands) {
+            const matched = matchAncestorClient(comm);
+            if (matched && bySource.has(matched))
+                return bySource.get(matched)!;
+        }
+    }
+    return candidates[0]!;
+};
+
 export const readCaller = (env: NodeJS.ProcessEnv = process.env, argv = process.argv, cwd = process.cwd(), git = true): Caller => {
     const root=git?codeRoot():cwd;
     const parentChain:number[]=[process.ppid];
-    if(git){try{const table=new Map(execFileSync('ps',['-A','-o','pid=,ppid='],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim().split('\n').map(l=>l.trim().split(/\s+/).map(Number) as [number,number]));for(let p=table.get(process.ppid);p&&p>1&&parentChain.length<8&&!parentChain.includes(p);p=table.get(p))parentChain.push(p);}catch{/* 不支持 ps 的平台只记直接父进程 */}}
+    const ancestorCommands:string[]=[];
+    if(git){try{const table=new Map<number,{ppid:number;comm:string}>();for(const line of execFileSync('ps',['-A','-o','pid=,ppid=,comm='],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim().split('\n')){const m=/^\s*(\d+)\s+(\d+)\s*(.*)$/.exec(line);if(m)table.set(Number(m[1]),{ppid:Number(m[2]),comm:m[3]!.trim()});}const first=table.get(process.ppid);if(first?.comm)ancestorCommands.push(first.comm);for(let p=first?.ppid;p&&p>1&&parentChain.length<8&&!parentChain.includes(p);p=table.get(p)?.ppid){parentChain.push(p);const comm=table.get(p)?.comm;if(comm)ancestorCommands.push(comm);}}catch{/* 不支持 ps 的平台只记直接父进程 */}}
     const runGit = (args: string[]) => { try {
         return execFileSync('git', args, { cwd:root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     }
     catch {
         return '?';
     } };
-    return { source: env.CODEX_THREAD_ID ? 'codex' : env.CLAUDE_CODE_SESSION_ID ? 'claude' : '人',
-        session: (env.CODEX_THREAD_ID ?? env.CLAUDE_CODE_SESSION_ID ?? '').slice(0, 8), lane: maskSecret(env.ANIM_ROUTE ?? '').slice(0, 80),
+    const identity = detectCallerIdentity(env, ancestorCommands);
+    return { source: identity.source,
+        session: identity.session, lane: maskSecret(env.ANIM_ROUTE ?? '').slice(0, 80),
         workspace: path.basename(root), cwd, branch: git ? runGit(['branch', '--show-current']) : '?', commit: git ? runGit(['rev-parse', '--short', 'HEAD']) : '?',
         pid: process.pid, ppid: process.ppid, parentChain: parentChain, command: maskCommand(argv).slice(0, 200), childSession: env.CLAUDE_CODE_CHILD_SESSION === '1', agentTag: maskSecret(env.AI_AGENT ?? '').slice(0, 80) };
 };

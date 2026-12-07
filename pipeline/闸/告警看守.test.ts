@@ -268,61 +268,84 @@ describe('盯', () => {
   it('崩溃、回收死锁都叫醒；普通事件不叫醒但游标前进', async () => {
     const e = makeSchedEnv(); await pinCursor(e);
     recordSchedulerEvent(e.logDir, '任务起', { task: 'X' }); expect((await runWatch(e)).code).toBe(124);
-    recordSchedulerEvent(e.logDir, '崩溃', { task: 'X', initiator: { pid: 123 }, decl: { segment: '6-斩娜迦' } });
+    recordSchedulerEvent(e.logDir, '崩溃', { task: 'X', initiator: { pid: 123, source: 'claude', session: 'sess0001' }, decl: { segment: '6-斩娜迦' } });
     expect((await runWatch(e)).out[0]).toContain('崩溃 #123 6-斩娜迦');
-    recordSchedulerEvent(e.logDir, '回收死锁', { task: 'Y', prevHolder: { pid: 123 } });
+    recordSchedulerEvent(e.logDir, '回收死锁', { task: 'Y', prevHolder: { pid: 123, initiator: { source: 'claude', session: 'sess0001' } } });
     expect((await runWatch(e)).out[0]).toContain('回收死锁 #123');
   });
-  describe('按归属分发', () => {
-    const taskAlert = (e: SchedulerEnv, session: string) => recordSchedulerEvent(e.logDir, '告警', { type: '排队长', subject: 'T9', attempts: 1, pid: 9, session: session });
-    /** 让会话 k 看起来挂着 盯（本测试进程的 pid 是活的）。 */
-    const addWatch = (e: SchedulerEnv, k: string) => { fs.mkdirSync(path.join(e.schedulerDir, '盯'), { recursive: true }); fs.writeFileSync(path.join(e.schedulerDir, '盯', `其他-${k}.json`), JSON.stringify({ pid: process.pid, session: k })); };
-    const leftWatch = (e: SchedulerEnv, k: string, msAgo: number) => { fs.mkdirSync(e.schedulerDir, { recursive: true }); fs.writeFileSync(path.join(e.schedulerDir, `离盯-${k}.json`), JSON.stringify({ timestamp: Date.now() - msAgo })); };
-    it('任务类：自己的醒；别人的、主人在盯就不醒', async () => {
-      const e = makeSchedEnv(); await pinCursor(e); addWatch(e, 'other');
-      taskAlert(e, 'other'); expect((await runWatch(e)).code).toBe(124);
-      taskAlert(e, 'sess0001'); const r = await runWatch(e); expect(r.code).toBe(0); expect(r.out[0]).toContain('排队长');
-    });
-    it('任务类兜底：主人没挂 盯、没有会话（人手起的）都照旧醒', async () => {
+  describe('按归属严格分发（不跨客户端、不跨会话误告）', () => {
+    const taskAlert = (e: SchedulerEnv, session: string, source?: string) => recordSchedulerEvent(e.logDir, '告警', { type: '排队长', subject: 'T9', attempts: 1, pid: 9, session, ...(source ? { source } : {}) });
+    const machineAlert = (e: SchedulerEnv, activeOwners?: Array<{ source: string; session: string }>) => recordSchedulerEvent(e.logDir, '告警', { type: '负载', subject: '机器', attempts: 1, ...(activeOwners ? { activeOwners } : {}) });
+    it('任务类：只醒同客户端同会话，别人的（即使没挂 盯）和无会话/人手任务都不误告 Claude Code', async () => {
       const e = makeSchedEnv(); await pinCursor(e);
-      taskAlert(e, 'other'); expect((await runWatch(e)).out[0]).toContain('排队长');
-      taskAlert(e, ''); expect((await runWatch(e)).out[0]).toContain('排队长');
+      taskAlert(e, 'other', 'claude'); expect((await runWatch(e)).code).toBe(124);
+      taskAlert(e, 'ag000001', 'antigravity'); expect((await runWatch(e)).code).toBe(124);
+      taskAlert(e, 'gm000001', 'gemini'); expect((await runWatch(e)).code).toBe(124);
+      taskAlert(e, '', '人'); expect((await runWatch(e)).code).toBe(124);
+      taskAlert(e, ''); expect((await runWatch(e)).code).toBe(124);
+      // 即使会话串巧合相同，客户端不同也不串台
+      taskAlert(e, 'sess0001', 'antigravity'); expect((await runWatch(e)).code).toBe(124);
+      taskAlert(e, 'sess0001', 'claude');
+      const r = await runWatch(e); expect(r.code).toBe(0); expect(r.out[0]).toContain('排队长');
     });
-    it('主人刚离开 盯（重挂空档）：先不广播、游标停住，过了宽限还没回来再醒', async () => {
-      const e = makeSchedEnv(); await pinCursor(e); leftWatch(e, 'other', 10_000);
-      taskAlert(e, 'other'); expect((await runWatch(e)).code).toBe(124);
-      leftWatch(e, 'other', 600_000); expect((await runWatch(e)).out[0]).toContain('排队长');
-    });
-    it('主人在宽限里时，停在它前面的自己的告警照报', async () => {
-      const e = makeSchedEnv(); await pinCursor(e); leftWatch(e, 'other', 10_000);
-      taskAlert(e, 'sess0001'); taskAlert(e, 'other');
-      const r = await runWatch(e); expect(r.code).toBe(0); expect(r.out[0]!.match(/排队长/g)).toHaveLength(1);
+    it('回收死锁按原持有者的客户端和会话算，不按回收者', async () => {
+      const e = makeSchedEnv(); await pinCursor(e);
+      recordSchedulerEvent(e.logDir, '回收死锁', { initiator: { source: 'claude', session: 'sess0001' }, prevHolder: { pid: 5, initiator: { source: 'antigravity', session: 'other' } } });
       expect((await runWatch(e)).code).toBe(124);
     });
-    it('回收死锁按原持有者的会话算，不按回收者', async () => {
-      const e = makeSchedEnv(); await pinCursor(e); addWatch(e, 'other');
-      recordSchedulerEvent(e.logDir, '回收死锁', { initiator: { session: 'sess0001' }, prevHolder: { pid: 5, initiator: { session: 'other' } } }); expect((await runWatch(e)).code).toBe(124);
-    });
-    it('机器类：谁都没活不醒；只有别人有活且在盯不醒；自己有活醒', async () => {
-      const e = makeSchedEnv(); await pinCursor(e); addWatch(e, 'other');
-      recordAlert(e, '负载'); expect((await runWatch(e, { 读: () => hasActive() })).code).toBe(124);
-      recordAlert(e, '负载'); expect((await runWatch(e, { 读: () => hasActive('other') })).code).toBe(124);
-      recordAlert(e, '负载'); expect((await runWatch(e, { 读: () => hasActive('other', 'sess0001') })).out[0]).toContain('负载');
-    });
-    it('机器类兜底：有活的会话没挂 盯 就照旧醒', async () => {
+    it('机器类：只有别人（含 Antigravity/Gemini）有活时不误告闲着的 Claude Code；自己有活才醒', async () => {
       const e = makeSchedEnv(); await pinCursor(e);
-      recordAlert(e, '负载'); expect((await runWatch(e, { 读: () => hasActive('other') })).out[0]).toContain('负载');
+      machineAlert(e); expect((await runWatch(e, { 读: () => hasActive() })).code).toBe(124);
+      machineAlert(e); expect((await runWatch(e, { 读: () => hasActive('other') })).code).toBe(124);
+      machineAlert(e, [{ source: 'antigravity', session: 'ag000001' }]);
+      expect((await runWatch(e, { 读: () => hasActive('sess0001') })).code).toBe(124);
+      machineAlert(e, [{ source: 'antigravity', session: 'ag000001' }, { source: 'claude', session: 'sess0001' }]);
+      expect((await runWatch(e, { 读: () => hasActive() })).out[0]).toContain('负载');
     });
-    it('没有会话的 盯（人手挂的）什么都看', async () => {
-      const e = makeSchedEnv({ caller: readCaller({}, [], dir, false) }); await pinCursor(e); addWatch(e, 'other');
-      taskAlert(e, 'other'); expect((await runWatch(e)).out[0]).toContain('排队长');
+    it('同步钩子 --once：Antigravity 任务已结束仍能收到期间的机器告警，无告警时不读机器快照并刷新租约', async () => {
+      const agEnv = makeSchedEnv({ caller: readCaller({ ANTIGRAVITY_CONVERSATION_ID: 'ag000001-ffff' }, [], dir, false) });
+      const claudeEnv = makeSchedEnv();
+      let readCount = 0;
+      const countingRead = () => { readCount++; return hasActive(); };
+      // 首次空轮询：定下游标、写租约，且不调 readState
+      expect(await watchSched(agEnv, { once: true, hostPid: process.pid, 读: countingRead, output: () => {} })).toBe(124);
+      expect(readCount).toBe(0);
+      expect(fs.existsSync(path.join(agEnv.schedulerDir, '盯', 'hook-antigravity-ag000001.json'))).toBe(true);
+      await pinCursor(claudeEnv);
+      // 写入一条属于 Antigravity 的机器告警和静帧重复失败
+      machineAlert(agEnv, [{ source: 'antigravity', session: 'ag000001' }]);
+      taskAlert(agEnv, 'ag000001', 'antigravity');
+      // Claude Code 完全不受打扰
+      expect((await runWatch(claudeEnv)).code).toBe(124);
+      // Antigravity 在同步钩子 --once 中两条都准确收到
+      const out: string[] = [];
+      expect(await watchSched(agEnv, { once: true, hostPid: process.pid, 读: countingRead, output: s => out.push(s) })).toBe(0);
+      expect(out[0]).toContain('负载');
+      expect(out[0]).toContain('排队长');
+      // 再检一次为空，且不读机器快照
+      const before = readCount;
+      expect(await watchSched(agEnv, { once: true, hostPid: process.pid, 读: countingRead, output: () => {} })).toBe(124);
+      expect(readCount).toBe(before);
+    });
+    it('没有会话的 盯（人手挂的）和显式 --all 什么都看', async () => {
+      const e = makeSchedEnv({ caller: readCaller({}, [], dir, false) }); await pinCursor(e);
+      taskAlert(e, 'ag000001', 'antigravity'); expect((await runWatch(e)).out[0]).toContain('排队长');
+      const claudeAll = makeSchedEnv(); await pinCursor(claudeAll);
+      taskAlert(claudeAll, 'ag000001', 'antigravity');
+      expect((await runWatch(claudeAll, { all: true })).out[0]).toContain('排队长');
     });
   });
-  it('告警记下任务主人的会话：排队的取票上的发起者，持锁的取锁信息上的', () => {
-    const s = baseState(10_000_000), otherInitiator = readCaller({ CLAUDE_CODE_SESSION_ID: 'other123' }, [], dir, false);
-    s.ticket = [Ticket('001-h-7', { start: 0, initiator: otherInitiator })]; s.lockHolders = [holdLock({ lockAcquiredAt: 0, frameTime: 0, initiator: otherInitiator })];
-    const a = judgeAlerts(s, s.timestamp); expect(a.length).toBeGreaterThan(1);
-    expect(a.every(x => x.session === 'other123')).toBe(true);
+  it('告警记下任务主人的会话、客户端和工作区；机器类记下 activeOwners', () => {
+    const s = baseState(10_000_000), otherInitiator = readCaller({ ANTIGRAVITY_CONVERSATION_ID: 'ag123456-9999' }, [], dir, false);
+    s.ticket = [Ticket('001-h-7', { start: 0, initiator: otherInitiator })];
+    s.lockHolders = [holdLock({ lockAcquiredAt: 0, frameTime: 0, initiator: otherInitiator })];
+    s.machine.pressure = 4;
+    const a = judgeAlerts(s, s.timestamp);
+    const taskAlerts = a.filter(x => x.subject !== '机器' && x.subject !== '全局');
+    expect(taskAlerts.length).toBeGreaterThan(1);
+    expect(taskAlerts.every(x => x.session === 'ag123456' && x.source === 'antigravity' && x.workspace === path.basename(dir))).toBe(true);
+    const memAlert = a.find(x => x.type === '内存压力');
+    expect(memAlert?.activeOwners).toEqual([{ source: 'antigravity', session: 'ag123456' }]);
   });
   it('别的会话的路完不叫醒，同会话的叫醒', async () => {
     const e = makeSchedEnv(); await pinCursor(e);
@@ -404,7 +427,14 @@ process.exitCode=await watchSched(e,{maxSec:4,parentAlive:()=>true,读:()=>({tim
     expect((await runWatch(e)).code).toBe(124);
   }, 15000);
   it('持锁者真被 SIGKILL：没有等待者时，盯 靠崩溃和持锁者死叫醒', async () => {
-    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'fixtures/持锁子进程.ts'), dir], { stdio: ['ignore', 'pipe', 'inherit'] }); children.push(c);
+    const cleanEnv: NodeJS.ProcessEnv = { ...process.env, CLAUDE_CODE_SESSION_ID: 'sess0001' };
+    delete cleanEnv.ANTIGRAVITY_CONVERSATION_ID;
+    delete cleanEnv.ANTIGRAVITY_AGENT;
+    delete cleanEnv.ANTIGRAVITY_TRAJECTORY_ID;
+    delete cleanEnv.GEMINI_SESSION_ID;
+    delete cleanEnv.GEMINI_CLI;
+    delete cleanEnv.CODEX_THREAD_ID;
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'fixtures/持锁子进程.ts'), dir], { stdio: ['ignore', 'pipe', 'inherit'], env: cleanEnv }); children.push(c);
     await new Promise<void>(r => { c.stdout!.on('data', d => { if (String(d).includes('ready')) r(); }); });
     const e = makeSchedEnv(); await runWatch(e, { 读: () => readState(e, () => baseState().machine) });
     const wakeRun = runWatch(e, { maxSec: 8, 读: () => readState(e, () => baseState().machine) });

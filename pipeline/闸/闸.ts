@@ -294,7 +294,7 @@ export const queueAcquire = async (lockName: string, opts: QueueOptions = {}): P
             // 中断时在退出钩子里，不开子进程读内存，要快。被杀事件靠 当时 说明，所以不清。
             logEvent('放锁', { lockHoldSec: (e.nowMs() - acquiredAt) / 1000, result: outcome, framesDone: framesDone, queue: readQueueState(), machine: interrupted ? { load: e.load1Min() } : machineReading(e) });
             if (outcome !== '成')
-                promptOnly('重复失败', () => { const a = reportRepeatedStillFail(e.logDir, { decl: taskDecl, workspace: task.info.initiator.workspace, task: task.info.task, pid: process.pid, session: task.info.initiator.session }, e.nowMs()); if (a)
+                promptOnly('重复失败', () => { const a = reportRepeatedStillFail(e.logDir, { decl: taskDecl, workspace: task.info.initiator.workspace, task: task.info.task, pid: process.pid, session: task.info.initiator.session, source: task.info.initiator.source }, e.nowMs()); if (a)
                     console.error(`!! 告警 静帧重复失败 ${a.subject}：同一批帧连着 ${a.value} 次没出来，别再原样重跑`); });
             if (!interrupted)
                 task.update(taskDecl, t.name, '');
