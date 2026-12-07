@@ -1,0 +1,10 @@
+# 作品资产表：配乐。只有本作品用的资产登记在这里，锁是作品根的 资产锁/（anim --work 我参加了我的葬礼 assets add 写，不手改）。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "配乐/我参加了我的葬礼-去杂音"
+"category" = "配乐"
+"source" = "手工:抖音原创 demo《我参加了我的葬礼》（作者「小猫小猫（写歌版）」，作品 7704882515224457321，原片 mp4 sha256 af7f119d4e6483cef11a552311f790077ec0c42ebe7f2aac0d4b64ee666e1aaf）。原音轨 AAC 44.1 kHz 解码后从 2.980 秒截起（去除开头作者口播「昨天晚上做了一个梦，梦醒后我把它写成了歌」与杂音），重置 PTS 后开头加 12 ms 防爆音淡入、末尾 17.559 秒加 80 ms 防爆音淡出，存 PCM s16le 44.1 kHz 立体声 wav（17.639 秒，sha256 480db984fcba29d0e92ca38519bc7b3041a26cadb4f54bfd07d28259d9945d13）"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "用户 12-07 定裁掉开头作者杂音只留正歌；节拍由 beat_this 实测 109.09 BPM（首拍 0.035 秒，每拍 0.55003 秒，每小节 2.200 秒，8 小节对应 8 句歌词），见 配乐/网格.ts"

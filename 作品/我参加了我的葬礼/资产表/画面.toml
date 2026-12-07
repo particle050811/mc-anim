@@ -1,0 +1,93 @@
+# 作品资产表：画面（路线 03 洁净电影级 3D Minecraft 风：8 镜背景均经 GPT Image 2.6 定锚结构后交 nano-banana-2.1 2K 去噪提纯重绘，4 项透明前景为 GPT Image 2.6 RGBA）。
+# 锁由 anim --work 我参加了我的葬礼 assets add 写进 作品/我参加了我的葬礼/资产锁/，不手改。
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s1-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1942-95jd+261207-1949-3da4 (基于第 0 轮底图单次提纯严格按 刹三视图 与原片 08:22.5 还原白额纹/大号2×2品红眼/无猫耳温和「刹」，并仅对右下角头盔局部贴片替换为官方 Minecraft Wiki 薄壁空心原版钻石头盔)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s1-fg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1201-kr9e (gpt-image-2.6-sunburst 2K 透明底路线03，原版 MC 旁观者模式无头盔无身体半透明天穹星辉眼纯头颅，全片镜1/镜2/镜4/镜7统一复用)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s2-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1741-wphj+261207-1949-ix9b (镜 2 主体逐像素保留，仅对右侧头盔局部贴片替换为官方 Minecraft Wiki 薄壁空心原版钻石头盔，彻底去除假头错觉)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s3-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1905-9axa+261207-1949-4wnf (镜 3 兼 B 站封面主体逐像素保留，仅对右上角头盔局部贴片替换为官方 Minecraft Wiki 侧卧露空心内腔的原版空心钻石头盔)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s3-fg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1226-8egu (gpt-image-2.6-sunburst 2K 透明底路线03，镜 3 3D 像素蓝兰花与白铃兰前景花丛)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s4-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1551-3gww (nano-banana-2.1 2K 基于 261207-1356-t9z6 1:1 去噪提纯：镜 4 极净冷峻钢灰东区高架大桥与冒烟浮空基地)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s4-baizhou"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1732-czxv (gpt-image-2.6-sunburst 2K 1:1 透明底路线03，镜 4 右侧白昼——朝左高抬右手发动 Tickrate error occured 时停大招，左手持附魔紫光下界合金剑)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s4-fg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1759-cf72 (gpt-image-2.6-sunburst 2K 1:1 透明底路线03，镜 4 左侧天穹——对齐星瞳主三视图与官方 Minecraft Wiki 原版鞘翅，裂纹钻石盔、蓝紫星光闪烁眼、清晰立体原版鞘翅、双持仓库 3D 重锤挨时停大招向左后仰)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s5-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1551-cebz (nano-banana-2.1 2K 基于 261207-1427-avqk 1:1 去噪提纯：镜 5 清爽通透三年前樱花草坡天穹伸手初遇)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s6-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1601-ujq4 (nano-banana-2.1 2K 基于 261207-1431-uej8 与新镜 5 像素锁定去噪提纯：镜 6 洁净冷雨枯樱墓园天穹化碑)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s7-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1551-itqn (nano-banana-2.1 2K 基于 261207-1427-ctuw 1:1 去噪提纯：镜 7 洁净通透纯 3D MC 浮空基地破晓云海)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s8-bg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1551-8f94 (nano-banana-2.1 2K 基于 261207-1226-kcic 1:1 去噪提纯：镜 8 洁净绚烂黄金樱花悬崖彩虹与浮空基地)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+
+[["asset"]]
+id = "画面/我参加了我的葬礼/s8-fg"
+"category" = "贴图"
+"source" = "手工:aigen:261207-1744-e78v (gpt-image-2.6-sunburst 2K 1:1 透明底路线03，严格锁定星瞳主三视图纯方块人女性 Alex 天穹夕阳回眸透明前景)"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
