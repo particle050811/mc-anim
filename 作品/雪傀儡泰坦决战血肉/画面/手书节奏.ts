@@ -331,3 +331,64 @@ export const steadyPosterCam = (
 /** Live2D 关键帧定格时钟：把 3D 巨兽与技能锁死在最具冲击力的雕塑单帧，仅留极微 5% 活态呼吸 */
 export const live2dFreezeSec = (sec: number, panelStart: number, anchorSec: number, rate = 0.05): number =>
   anchorSec + Math.max(0, sec - panelStart) * rate;
+
+/**
+ * 12) 全片统一音乐踩拍律动（供血肉生物、小雪傀儡、30 格雪傀儡泰坦与血肉巨山 Boss 全程随 BAIXO XEQUE 摆动！）：
+ *     - globalSec：全局成片秒（或已加段起点的全局时间），严格锁定 MUSIC.intro0 = 0.275s、BEAT = 0.64917s；
+ *     - phaseBeats：可选拍数相位偏移（如 0.5 让不同生物交错踩拍，或 0 让军团整齐划一摇摆）；
+ *     - pulse ∈ [0,1]：每记重鼓瞬间冲击脉冲；
+ *     - sway ∈ [-1,1]：每拍交替左右摆动（极值端滞留，中段干脆甩过，复刻手书顿挫摇摆！）；
+ *     - hop ∈ [0,1]：脚底踩地 0 → 拍间轻盈弹起 1；
+ *     - squashZ / stretchXY：鼓点瞬间弹性挤压回弹。
+ */
+export const beatGroove = (
+  globalSec: number,
+  phaseBeats = 0,
+): {
+  pulse: number;
+  sway: number;
+  hop: number;
+  squashZ: number;
+  stretchXY: number;
+  beatIndex: number;
+} => {
+  const shifted = globalSec - MUSIC.intro0 + phaseBeats * BEAT;
+  const beatPos = shifted / BEAT;
+  const beatIndex = Math.floor(beatPos);
+  const u = beatPos - beatIndex; // [0, 1)
+  // 鼓点重击脉冲（首 2 帧猛压，随后弹性回弹）
+  const pulse = u < 0.09 ? u / 0.09 : Math.pow(1 - (u - 0.09) / 0.91, 2.5);
+  // 每拍交替左右摆动（左 ↔ 右，带手书极值滞留）
+  const s = Math.sin(beatPos * Math.PI);
+  const sway = Math.sign(s) * Math.pow(Math.abs(s), 0.72);
+  // 踩拍弹跳：落拍瞬间贴地 (0)，半拍处轻跃 (1)
+  const hop = Math.pow(Math.abs(Math.sin(u * Math.PI)), 0.85);
+  return {
+    pulse,
+    sway,
+    hop,
+    squashZ: 1 - 0.11 * pulse,
+    stretchXY: 1 + 0.065 * pulse,
+    beatIndex,
+  };
+};
+
+/**
+ * 13) SnowGolem 根节点欧拉换算（Three 默认 XYZ：Rx(pitch)*Ry(waddleRoll)*Rz(yaw)）：
+ *     将角色自身坐标系下的「前倾 fwdDeg」与「左右摇摆 sideDeg」精确转为世界 X/Y 倾角，
+ *     确保任意 yaw 朝向下的前倾与左右跟拍摆动方向 100% 准确！
+ */
+export const leanForYaw = (
+  yawDeg: number,
+  fwdDeg: number,
+  sideDeg: number,
+): { pitch: number; waddleRoll: number } => {
+  const r = (yawDeg * Math.PI) / 180;
+  const fx = -Math.sin(r);
+  const fy = Math.cos(r);
+  const rx = Math.cos(r);
+  const ry = Math.sin(r);
+  const dx = fwdDeg * fx + sideDeg * rx;
+  const dy = fwdDeg * fy + sideDeg * ry;
+  return { pitch: -dy, waddleRoll: dx };
+};

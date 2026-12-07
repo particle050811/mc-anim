@@ -117,6 +117,9 @@ export type BiomancyMountainData = {
   fleshMountain: readonly PlacedBlock[];
   /** 第四幕终战永冬封埋：包覆整座血肉巨山的 4 层递进真实 1×1×1 雪山积雪厚壳 */
   burialBands: readonly (readonly PlacedBlock[])[];
+  /** 每个整数块 (gx,gz) 在 stage1 / stage2 实际生成的最高实心方块游戏 Y，供实体 100% 精准贴地零浮空 */
+  stage1Top: ReadonlyMap<string, number>;
+  stage2Top: ReadonlyMap<string, number>;
 };
 
 let cachedData: BiomancyMountainData | null = null;
@@ -201,6 +204,13 @@ export const getBiomancyMountainData = (): BiomancyMountainData => {
 
   // 2. 山谷渐进血肉侵蚀层（从真实雪峰山脚 x=825 向西蔓延至 x=756，保留 784,594 吞果净土一小片白雪不被盖死！）
   const usedValley = new Set<string>();
+  const stage1Top = new Map<string, number>();
+  const stage2Top = new Map<string, number>();
+  const recordTop = (map: Map<string, number>, gx: number, gz: number, gy: number) => {
+    const k = `${gx},${gz}`;
+    const prev = map.get(k);
+    if (prev === undefined || gy > prev) map.set(k, gy);
+  };
   const rng = mulberry32(884422);
   for (let gz = 518; gz <= 618; gz++) {
     for (let gx = 756; gx <= 834; gx++) {
@@ -214,20 +224,46 @@ export const getBiomancyMountainData = (): BiomancyMountainData => {
       const web = fbm3(gx * 0.14, 0.5, gz * 0.14);
       const tendril = Math.abs(Math.sin(gx * 0.16 + Math.cos(gz * 0.15) * 2.2));
       const corruptScore = clamp(1.38 - distFromMountain / 62 + (web - 0.5) * 0.55 - tendril * 0.18, 0, 1.5);
+      // Drop 1 红眼尸墙与血肉大军高台区（x 810..823, z 565..581）建三层实心宽台并向下实心封裙，彻底杜绝雪缝与生物悬脚！
+      const inDrop1Stage = gx >= 810 && gx <= 823 && gz >= 565 && gz <= 581;
 
-      if (corruptScore > 0.68) {
-        // 重度区：紧贴真实地表铺设 1 格厚暗红血肉壳（+1 避免与 VoxelWorld 原地面共面闪烁）
-        const k = keyOf(gx, gy + 1, gz);
-        if (!usedValley.has(k)) {
-          usedValley.add(k);
-          const state = rng() < 0.6 ? 'biomancy:malignant_flesh' : rng() < 0.85 ? 'biomancy:primal_flesh' : 'biomancy:porous_primal_flesh';
-          valleyFlesh.push({ state, 位: snowBlockCell(gx, gy + 1, gz), brightness: 0.94 });
-          if (rng() < 0.035) {
-            const k2 = keyOf(gx, gy + 2, gz);
-            if (!usedValley.has(k2)) {
-              usedValley.add(k2);
-              valleyFlesh.push({ state: `biomancy:flesh_spike[facing=up,spikes=${rng() < 0.5 ? 1 : 2}]`, 位: snowBlockCell(gx, gy + 2, gz), brightness: 0.92 });
-            }
+      if (inDrop1Stage) {
+        const tierTop =
+          gx <= 815
+            ? gy + 1
+            : gx <= 817
+              ? Math.max(gy + 1, 130)
+              : gx <= 819
+                ? Math.max(gy + 1, 132)
+                : gx <= 822
+                  ? Math.max(gy + 1, 134)
+                  : Math.max(gy + 1, 135);
+        const skirtBot = Math.min(gy, tierTop - 2);
+        for (let fy = skirtBot; fy <= tierTop; fy++) {
+          const k = keyOf(gx, fy, gz);
+          if (!usedValley.has(k)) {
+            usedValley.add(k);
+            const state = rng() < 0.6 ? 'biomancy:malignant_flesh' : rng() < 0.85 ? 'biomancy:primal_flesh' : 'biomancy:porous_primal_flesh';
+            valleyFlesh.push({ state, 位: snowBlockCell(gx, fy, gz), brightness: 0.94 });
+          }
+        }
+        recordTop(stage2Top, gx, gz, tierTop);
+      } else if (corruptScore > 0.68) {
+        // 重度区：紧贴真实地表铺设 2 格实心封裙暗红血肉壳（消除斜坡底缘露白雪缝！）
+        for (let fy = gy; fy <= gy + 1; fy++) {
+          const k = keyOf(gx, fy, gz);
+          if (!usedValley.has(k)) {
+            usedValley.add(k);
+            const state = rng() < 0.6 ? 'biomancy:malignant_flesh' : rng() < 0.85 ? 'biomancy:primal_flesh' : 'biomancy:porous_primal_flesh';
+            valleyFlesh.push({ state, 位: snowBlockCell(gx, fy, gz), brightness: 0.94 });
+          }
+        }
+        recordTop(stage2Top, gx, gz, gy + 1);
+        if (rng() < 0.035) {
+          const k2 = keyOf(gx, gy + 2, gz);
+          if (!usedValley.has(k2)) {
+            usedValley.add(k2);
+            valleyFlesh.push({ state: `biomancy:flesh_spike[facing=up,spikes=${rng() < 0.5 ? 1 : 2}]`, 位: snowBlockCell(gx, gy + 2, gz), brightness: 0.92 });
           }
         }
       } else if (corruptScore > 0.32) {
@@ -250,6 +286,8 @@ export const getBiomancyMountainData = (): BiomancyMountainData => {
               位: snowBlockCell(gx, gy + 1, gz),
               brightness: 0.94,
             });
+            recordTop(stage1Top, gx, gz, gy + 1);
+            recordTop(stage2Top, gx, gz, gy + 1);
           }
         }
       }
@@ -293,6 +331,31 @@ export const getBiomancyMountainData = (): BiomancyMountainData => {
     }
   }
 
-  cachedData = { valleyVeins, valleyFlesh, fleshMountain, burialBands };
+  cachedData = { valleyVeins, valleyFlesh, fleshMountain, burialBands, stage1Top, stage2Top };
   return cachedData;
+};
+
+/**
+ * 精确查询任意场景水平坐标 (sx, sy) 在指定血肉侵蚀阶段下的「实际整数体素顶面」场景 Z（零浮空、零陷地！）。
+ * 规则与 blockToSceneCell 完全一致：gx = floor(sx), gz = floor(-sy), 顶面 Z = topGy - 64 + 1。
+ */
+export const exactGroundPos = (
+  sx: number,
+  sy: number,
+  corruptionStage: 0 | 1 | 2 | 3,
+  dz = 0,
+): [number, number, number] => {
+  const gx = Math.floor(sx);
+  const gz = Math.floor(-sy);
+  const baseGy = Math.floor(groundGameY(gx, gz));
+  const data = getBiomancyMountainData();
+  const key = `${gx},${gz}`;
+  const topGy =
+    corruptionStage >= 2
+      ? (data.stage2Top.get(key) ?? baseGy)
+      : corruptionStage === 1
+        ? (data.stage1Top.get(key) ?? baseGy)
+        : baseGy;
+  // 游戏原点 oy = 64，方块 [topGy, topGy + 1) 的顶面精确位于 topGy - 64 + 1
+  return [sx, sy, topGy - 64 + 1 + dz];
 };

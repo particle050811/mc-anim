@@ -196,7 +196,8 @@ const WALL_DATA = (() => {
       uY,
       uZ,
       len: band === 2 ? 4.2 + rng() * 3.4 : 2.6 + rng() * 2.8,
-      thickness: band === 2 ? 0.85 + rng() * 0.45 : 0.65 + rng() * 0.42,
+      // 适当加粗骨齿宽度，配合 5-tap 抗锯齿描边消除远中景细尖刺 1px 边缘闪烁
+      thickness: band === 2 ? 0.96 + rng() * 0.44 : 0.84 + rng() * 0.42,
       pitchBias: band === 2 ? -0.38 - rng() * 0.35 : 0.08 + (rng() - 0.5) * 0.3,
       yawBias: (rng() - 0.5) * 0.45,
       flyDir: vNorm([0.55 + rng() * 0.6, uY * 1.5 + (rng() - 0.5) * 0.5, 0.5 + rng() * 0.85]),

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { rad } from '@engine/core/数学.ts';
 import { defineCreature } from '@库/生物/定义生物.ts';
 import { getBlockMaterial } from '../画面/贴图集.ts';
+import { beatGroove } from '../画面/手书节奏.ts';
 
 import fleshBlobModel from 'asset:模型/血肉重铸/肉块';
 import fleshBlobTex from 'asset:贴图/血肉重铸/肉块';
@@ -124,11 +125,32 @@ export const AcidBlobEntity = defineCreature({
   贴图: acidBlobTex,
 });
 
+/** 包装原生 Biomancy 血肉动物/肉块，让其脚底精准踩地并严格随 BAIXO XEQUE 鼓点左右摇摆 + 弹性弹跳 + 挤压律动！ */
+export const BeatGrooveCreature: React.FC<{
+  loc: [number, number, number];
+  yaw: number;
+  globalSec: number;
+  phaseBeats?: number;
+  hopAmp?: number;
+  rockDeg?: number;
+  children: React.ReactNode;
+}> = ({ loc, yaw, globalSec, phaseBeats = 0, hopAmp = 0.14, rockDeg = 11, children }) => {
+  const g = beatGroove(globalSec, phaseBeats);
+  return (
+    <group
+      position={[loc[0], loc[1], loc[2] + g.hop * hopAmp]}
+      rotation={[rad(g.pulse * 5.5), rad(g.sway * rockDeg), rad(yaw)]}
+      scale={[g.stretchXY, g.stretchXY, g.squashZ]}
+    >
+      {children}
+    </group>
+  );
+};
+
 const PX = 1 / 16;
-const redEyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2233').multiplyScalar(1.8), toneMapped: false });
 const boneSpikeMat = new THREE.MeshStandardMaterial({ color: '#e6d8cc', emissive: '#3a1a22', emissiveIntensity: 0.15, roughness: 0.7 });
 
-/** 被血肉寄生的红眼畸变僵尸（呼应 BV1TkhX6VEvz 红眼围堵名场面，身上长满 Biomancy 恶性血肉囊肿与惨白骨刺） */
+/** 被血肉寄生的红眼畸变僵尸（双脚 100% 踩实地面原点 z=0，全身随 BAIXO XEQUE 鼓点整齐摇摆、踩拍弹跳、双臂高举律动、猩红双眼随拍闪烁！） */
 export const FleshParasiteZombie: React.FC<{
   loc: [number, number, number];
   yaw: number;
@@ -136,22 +158,39 @@ export const FleshParasiteZombie: React.FC<{
   phase?: number;
   scale?: number;
 }> = ({ loc, yaw, sec, phase = 0, scale = 1 }) => {
-  const walk = Math.sin(sec * 5.2 + phase) * 24;
-  const sway = Math.cos(sec * 2.6 + phase) * 6;
+  // 严格跟随 BAIXO XEQUE 拍点律动（phase 为轻拍微偏，保持军团整齐压迫感又有鲜活个体差）
+  const g = beatGroove(sec, phase * 0.12);
+  const legSwing = g.sway * 26;
+  const armPump = g.pulse * 22 + g.sway * 10;
+  const rockRoll = g.sway * 11.0;
+  const headNod = 6 + g.pulse * 12;
+  // 贴实地面轻微踏拍弹跳（0.06 格），视觉脚底牢牢踩实绝不浮空！
+  const hopZ = g.hop * 0.06;
   const fleshMat = getBlockMaterial('malignantFlesh', { emissive: '#4d081c', emissiveIntensity: 0.28 });
-  const cystMat = getBlockMaterial('cryingObsidian', { color: '#cc55ff', emissive: '#9922dd', emissiveIntensity: 0.7, squareFrame: 0 });
+  const cystMat = getBlockMaterial('cryingObsidian', { color: '#cc55ff', emissive: '#9922dd', emissiveIntensity: 0.7 + g.pulse * 0.45, squareFrame: 0 });
   const skinMat = getBlockMaterial('flesh', { color: '#6b7e5e', emissive: '#22080e', emissiveIntensity: 0.18 });
   const shirtMat = getBlockMaterial('porousPrimalFlesh', { color: '#4c5f68', emissive: '#2b0912', emissiveIntensity: 0.2 });
+  const eyeIntensity = 1.65 + g.pulse * 1.15;
+  const eyeColor = useMemo(() => new THREE.Color('#ff2233'), []);
+  eyeColor.set('#ff2233').multiplyScalar(eyeIntensity);
 
   return (
-    <group position={loc} rotation={[0, rad(sway), rad(yaw)]} scale={[scale, scale, scale]}>
-      {/* 双腿 */}
-      <mesh position={[-2 * PX, 0, 6 * PX]} rotation={[rad(walk), 0, 0]} material={fleshMat} castShadow>
-        <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
-      </mesh>
-      <mesh position={[2 * PX, 0, 6 * PX]} rotation={[rad(-walk), 0, 0]} material={fleshMat} castShadow>
-        <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
-      </mesh>
+    <group
+      position={[loc[0], loc[1], loc[2] + hopZ]}
+      rotation={[rad(g.pulse * 5), rad(rockRoll), rad(yaw)]}
+      scale={[scale * g.stretchXY, scale * g.stretchXY, scale * g.squashZ]}
+    >
+      {/* 双腿（铰链严格置于髋部 z=12*PX，保证站立时脚底 100% 踩实 z=0 零浮空！） */}
+      <group position={[-2 * PX, 0, 12 * PX]} rotation={[rad(legSwing), 0, 0]}>
+        <mesh position={[0, 0, -6 * PX]} material={fleshMat} castShadow>
+          <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
+        </mesh>
+      </group>
+      <group position={[2 * PX, 0, 12 * PX]} rotation={[rad(-legSwing), 0, 0]}>
+        <mesh position={[0, 0, -6 * PX]} material={fleshMat} castShadow>
+          <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
+        </mesh>
+      </group>
       {/* 躯干 + 血肉寄生肿瘤与骨刺 */}
       <mesh position={[0, 0, 18 * PX]} material={shirtMat} castShadow>
         <boxGeometry args={[8 * PX, 4 * PX, 12 * PX]} />
@@ -165,23 +204,29 @@ export const FleshParasiteZombie: React.FC<{
       <mesh position={[-3.2 * PX, -2.5 * PX, 23 * PX]} rotation={[-0.45, -0.35, 0]} material={boneSpikeMat}>
         <boxGeometry args={[1.5 * PX, 1.5 * PX, 7 * PX]} />
       </mesh>
-      {/* 前伸双臂 */}
-      <mesh position={[-6 * PX, 4 * PX, 22 * PX]} rotation={[rad(84 + walk * 0.25), 0, 0]} material={skinMat} castShadow>
-        <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
-      </mesh>
-      <mesh position={[6 * PX, 4 * PX, 22 * PX]} rotation={[rad(86 - walk * 0.25), 0, 0]} material={fleshMat} castShadow>
-        <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
-      </mesh>
-      {/* 头部 + 标志性发光猩红双眼 */}
-      <group position={[0, 0, 28 * PX]} rotation={[rad(6), rad(sway * 1.4), 0]}>
+      {/* 肩部铰链前伸双臂：随鼓点上下挥舞压迫！ */}
+      <group position={[-6 * PX, 0, 22 * PX]} rotation={[rad(78 + armPump), rad(g.sway * 8), 0]}>
+        <mesh position={[0, 0, -5 * PX]} material={skinMat} castShadow>
+          <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
+        </mesh>
+      </group>
+      <group position={[6 * PX, 0, 22 * PX]} rotation={[rad(82 + armPump * 0.85), rad(-g.sway * 8), 0]}>
+        <mesh position={[0, 0, -5 * PX]} material={fleshMat} castShadow>
+          <boxGeometry args={[4 * PX, 4 * PX, 12 * PX]} />
+        </mesh>
+      </group>
+      {/* 头部 + 随鼓点脉动爆亮的猩红双眼 */}
+      <group position={[0, 0, 28 * PX]} rotation={[rad(headNod), rad(rockRoll * 0.85), 0]}>
         <mesh material={skinMat} castShadow>
           <boxGeometry args={[8 * PX, 8 * PX, 8 * PX]} />
         </mesh>
-        <mesh position={[-1.9 * PX, 4.08 * PX, 0.5 * PX]} material={redEyeMat}>
+        <mesh position={[-1.9 * PX, 4.08 * PX, 0.5 * PX]}>
           <boxGeometry args={[1.7 * PX, 0.15 * PX, 1.1 * PX]} />
+          <meshBasicMaterial color={eyeColor} toneMapped={false} />
         </mesh>
-        <mesh position={[1.9 * PX, 4.08 * PX, 0.5 * PX]} material={redEyeMat}>
+        <mesh position={[1.9 * PX, 4.08 * PX, 0.5 * PX]}>
           <boxGeometry args={[1.7 * PX, 0.15 * PX, 1.1 * PX]} />
+          <meshBasicMaterial color={eyeColor} toneMapped={false} />
         </mesh>
         {/* 头顶寄生肉块 */}
         <mesh position={[2.2 * PX, -1 * PX, 4.5 * PX]} material={fleshMat}>

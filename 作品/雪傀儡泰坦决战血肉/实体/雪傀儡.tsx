@@ -418,17 +418,8 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
     [mats],
   );
 
-  // 小雪傀儡圣洁胸腹辉光（不写深度，绝不被漫画描边误框）
-  const bodyGlows = useMemo(() => {
-    const out: Glow[] = [];
-    if (!headOnly && !titan && holyGlow > 0.22) {
-      const k = clamp((holyGlow - 0.2) / 0.5, 0, 1);
-      // 胸腹部柔和纯白圣辉（复刻 BV1TkhX6VEvz f_11.jpg 背影发纯白柔光）
-      out.push(new Glow([0, 0, 13.5 * PX], undefined, 0.62 * s, HOLY_RGB, 0.22 * k, 0.45, 0.05));
-      out.push(new Glow([0, 0, 8.5 * PX], undefined, 0.52 * s, HOLY_RGB, 0.14 * k, 0.3, 0.05));
-    }
-    return out;
-  }, [headOnly, titan, holyGlow, s]);
+  // 小雪傀儡保留纯白雪块自身微暖圣光与后处理平滑高斯泛光，不在胸口叠半透明白雾片避免边缘发糊
+  const bodyGlows = useMemo<Glow[]>(() => [], []);
 
   // 仅尾声山顶半埋残破南瓜头 (headOnly) 时，眼眶外轻飘极细微冰蓝余烬，大特写战斗中绝不往额头上叠糊白圆点
   const headEmberGlows = useMemo(() => {
@@ -510,18 +501,13 @@ export const SnowGolem: React.FC<SnowGolemProps> = ({
               </group>
             )}
 
-            {/* 胸前 3 颗经典原版竖排炭黑纽扣（小雪傀儡与泰坦形态均保留纯正原版雪傀儡气质，绝不在胸背乱贴青冰盔甲刺！） */}
+            {/* 胸前 3 颗经典原版竖排炭黑纽扣（小雪傀儡与泰坦形态均保留纯正原版雪傀儡气质，绝不在胸背乱贴青冰盔甲刺或外溢虚盒！） */}
             <group position={[0, 0, 5 * PX]}>
               {[2.6, 0, -2.6].map((bz, i) => (
                 <mesh key={`btn-${i}`} position={[0, 5.08 * PX, bz * PX]} material={dynMats.buttonMat}>
                   <boxGeometry args={[1.1 * PX, 0.35 * PX, 1.1 * PX]} />
                 </mesh>
               ))}
-              {!titan && holyGlow > 0.18 && (
-                <mesh position={[0, 0, -0.4 * PX]} material={dynMats.holyHalo}>
-                  <boxGeometry args={[10.8 * PX, 10.8 * PX, 10.6 * PX]} />
-                </mesh>
-              )}
             </group>
 
             {/* 左臂（-X 侧）：忠实还原原版与泰坦模组经典木质树枝手臂（不挂蓝冰筒甲），仅第四幕挥拳时末端凝出纯白凝雪巨拳 */}

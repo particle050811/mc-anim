@@ -133,12 +133,50 @@ void main() {
 }
 `;
 
+// 1/4 分辨率阈值提取 + 9-tap 可分离高斯泛光 Pass：
+// 彻底消灭旧版 8 点稀疏大环采样在强发光雪傀儡周围印出的“8 个重影模糊方块”，
+// 保证雪傀儡主体轮廓 100% 锐利清晰，同时获得丝滑柔和的电影圣光光晕！
+const bloomBlurFragmentShader = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+
+uniform sampler2D tInput;
+uniform vec2 uTexel;
+uniform vec2 uDir;
+uniform float uThreshold;
+uniform float uExtract;
+
+void main() {
+  float weights[5];
+  weights[0] = 0.2270270;
+  weights[1] = 0.1945946;
+  weights[2] = 0.1216216;
+  weights[3] = 0.0540541;
+  weights[4] = 0.0162162;
+
+  vec3 acc = vec3(0.0);
+  for (int i = -4; i <= 4; i++) {
+    int idx = i < 0 ? -i : i;
+    vec2 su = clamp(vUv + uDir * uTexel * float(i), 0.001, 0.999);
+    vec3 c = texture2D(tInput, su).rgb;
+    if (uExtract > 0.5) {
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float over = smoothstep(uThreshold, uThreshold + 0.45, lum);
+      c *= over;
+    }
+    acc += c * weights[idx];
+  }
+  gl_FragColor = vec4(acc, 1.0);
+}
+`;
+
 const postFragmentShader = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
 
 uniform sampler2D tColor;
 uniform sampler2D tBlur;
+uniform sampler2D tBloom;
 uniform sampler2D tDepth;
 uniform vec2 uResolution;
 uniform float uNear;
@@ -189,46 +227,13 @@ vec3 sampleDof(vec2 uv, float centerDepth) {
   return mix(sharp, blurred, blend);
 }
 
-// 多环宽柔戏剧泛光（还原 BV1TkhX6VEvz 雪傀儡圣洁白光与发光怪物辉晕）
-vec3 sampleBloom(vec2 uv, float pixelScale) {
-  if (uBloomIntensity <= 0.001) return vec3(0.0);
-  vec2 texel = 1.0 / uResolution;
-  vec3 bloom = vec3(0.0);
-  float totalW = 0.0;
-
-  float radii[3];
-  radii[0] = 5.0;
-  radii[1] = 14.0;
-  radii[2] = 28.0;
-  float weights[3];
-  weights[0] = 0.55;
-  weights[1] = 0.32;
-  weights[2] = 0.16;
-
-  for (int r = 0; r < 3; r++) {
-    float radPx = radii[r] * pixelScale;
-    float rw = weights[r];
-    for (int i = 0; i < 8; i++) {
-      float a = float(i) * 0.78539816 + float(r) * 0.26;
-      vec2 su = clamp(uv + vec2(cos(a), sin(a)) * radPx * texel, 0.001, 0.999);
-      vec3 c = texture2D(tColor, su).rgb;
-      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      float over = smoothstep(uBloomThreshold, uBloomThreshold + 0.45, lum);
-      bloom += c * over * rw;
-      totalW += rw;
-    }
-  }
-  return (bloom / max(1.0, totalW)) * uBloomIntensity * 3.6;
-}
-
-// 基于对数深度的漫画外轮廓粗描边：只画跳变明显的外沿，忽略远景细小台阶避免亚像素黑边闪烁
-float computeOutline(vec2 uv, float centerDepth, float pixelScale) {
-  if (uOutlinePx <= 0.01) return 0.0;
-  float distFade = 1.0 - smoothstep(uOutlineMaxDist * 0.55, uOutlineMaxDist, centerDepth);
+// 单点深度外轮廓计算（平缓抗锯齿过渡 + 仅近景 ≤9m 保留折角线，避免中远景细骨刺与方块斜坡 1px 锯齿爬行闪烁）
+float outlineAt(vec2 uv, float pixelScale) {
+  float centerDepth = linearDepth(uv);
+  float distFade = 1.0 - smoothstep(uOutlineMaxDist * 0.5, uOutlineMaxDist, centerDepth);
   if (distFade <= 0.01) return 0.0;
 
-  // 近处主角线条略厚实、远处渐细，贴合手书动画透视感
-  float stepPx = uOutlinePx * pixelScale * mix(0.65, 1.15, 1.0 - smoothstep(3.0, 28.0, centerDepth));
+  float stepPx = uOutlinePx * pixelScale * mix(0.62, 1.1, 1.0 - smoothstep(3.0, 26.0, centerDepth));
   vec2 texel = stepPx / uResolution;
 
   float dL = linearDepth(uv + vec2(-texel.x, 0.0));
@@ -241,17 +246,30 @@ float computeOutline(vec2 uv, float centerDepth, float pixelScale) {
   float dLD = linearDepth(uv + vec2(-texel.x, -texel.y) * 0.75);
 
   float minD = min(min(min(dL, dR), min(dU, dD)), min(min(dLU, dRD), min(dRU, dLD)));
-  // 只有当前像素比邻居更远且相对深度跃变大于阈值时，涂外轮廓黑线（绝不吞噬细树枝手臂，也不在远景台阶毛边跳闪）
-  float relJump = (centerDepth - minD) / max(0.8, minD);
-  // 也检测显著二阶折角（方块台阶与雪傀儡头部外廓）
-  float lap = abs(log(max(0.1, dL)) + log(max(0.1, dR)) - 2.0 * log(max(0.1, centerDepth)))
-            + abs(log(max(0.1, dU)) + log(max(0.1, dD)) - 2.0 * log(max(0.1, centerDepth)));
+  float relJump = (centerDepth - minD) / max(0.85, minD);
 
-  float outerEdge = smoothstep(0.095, 0.19, relJump);
-  float creaseEdge = smoothstep(0.32, 0.54, lap) * (1.0 - smoothstep(2.0, 22.0, centerDepth));
-  // 景深糊掉的背景少描边，保持前景漫画主体锋利突出
+  // 柔和过渡斜坡避免 1-bit 锯齿在镜推时逐帧跳闪；仅近景 (<=9m) 保留方块折角线
+  float outerEdge = smoothstep(0.11, 0.27, relJump);
+  float creaseEdge = 0.0;
+  if (centerDepth < 9.5) {
+    float lap = abs(log(max(0.1, dL)) + log(max(0.1, dR)) - 2.0 * log(max(0.1, centerDepth)))
+              + abs(log(max(0.1, dU)) + log(max(0.1, dD)) - 2.0 * log(max(0.1, centerDepth)));
+    creaseEdge = smoothstep(0.36, 0.62, lap) * (1.0 - smoothstep(3.0, 9.5, centerDepth));
+  }
   float cocFade = 1.0 - 0.78 * clamp((abs(minD - uFocusDist) - uFocusRange) / max(2.5, uFocusRange * 1.4), 0.0, 1.0);
-  return clamp(max(outerEdge, creaseEdge * 0.8) * distFade * cocFade, 0.0, 1.0);
+  return clamp(max(outerEdge, creaseEdge * 0.68) * distFade * cocFade, 0.0, 1.0);
+}
+
+// 5 点十字抗锯齿漫画外轮廓（消除单采样 depthRT 1px 硬边在慢推镜时的锯齿爬行闪烁！）
+float computeOutline(vec2 uv, float pixelScale) {
+  if (uOutlinePx <= 0.01) return 0.0;
+  vec2 aa = (0.65 * pixelScale) / uResolution;
+  float e = outlineAt(uv, pixelScale) * 0.44
+          + outlineAt(uv + vec2( aa.x, 0.0), pixelScale) * 0.14
+          + outlineAt(uv + vec2(-aa.x, 0.0), pixelScale) * 0.14
+          + outlineAt(uv + vec2(0.0,  aa.y), pixelScale) * 0.14
+          + outlineAt(uv + vec2(0.0, -aa.y), pixelScale) * 0.14;
+  return clamp(e, 0.0, 1.0);
 }
 
 void main() {
@@ -270,12 +288,14 @@ void main() {
   // 基础景深融合（平滑可分离高斯）
   vec3 col = sampleDof(uv, centerDepth);
 
-  // 叠加漫画粗黑外轮廓（先于泛光，让圣光能从黑线外缘柔和晕出）
-  float edge = computeOutline(uv, centerDepth, pixelScale);
-  col = mix(col, uOutlineColor, edge * 0.92);
+  // 叠加抗锯齿漫画粗黑外轮廓（先于泛光，让圣光能从黑线外缘柔和晕出）
+  float edge = computeOutline(uv, pixelScale);
+  col = mix(col, uOutlineColor, edge * 0.88);
 
-  // 叠加戏剧单色泛光
-  col += sampleBloom(uv, pixelScale);
+  // 叠加双轮可分离高斯戏剧泛光（丝滑无重影，绝不糊掉雪傀儡主体轮廓！）
+  if (uBloomIntensity > 0.001) {
+    col += texture2D(tBloom, uv).rgb * uBloomIntensity * 1.38;
+  }
 
   // 水平甩镜动态模糊（BV1TkhX6VEvz 换景前 4–5 帧高速横甩）
   if (uWhipBlur > 0.005) {
@@ -387,6 +407,8 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
   const h = Math.max(2, Math.round(size.height * dpr));
   const bw = Math.max(2, Math.floor(w / 2));
   const bh = Math.max(2, Math.floor(h / 2));
+  const bw4 = Math.max(2, Math.floor(w / 4));
+  const bh4 = Math.max(2, Math.floor(h / 4));
   const samples = Math.min(4, gl.capabilities.maxSamples);
 
   const targets = useMemo(() => {
@@ -400,7 +422,7 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
       type: THREE.HalfFloatType,
       depthBuffer: true,
     });
-    // 2. 纯净深度目标（samples=0 + NearestFilter）：专供描边与景深采样，完整保留草叶 alphaTest 镂空且零伪影
+    // 2. 纯净深度目标（samples=0 + NearestFilter）：专供抗锯齿描边与景深采样，完整保留草叶 alphaTest 镂空且零伪影
     const depthTexture = new THREE.DepthTexture(w, h);
     depthTexture.type = THREE.UnsignedIntType;
     depthTexture.format = THREE.DepthFormat;
@@ -424,12 +446,15 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
     };
     const blurH = new THREE.WebGLRenderTarget(bw, bh, blurOpts);
     const blurV = new THREE.WebGLRenderTarget(bw, bh, blurOpts);
-    return { main, depthRT, blurH, blurV };
-  }, [w, h, bw, bh, samples]);
+    const bloomA = new THREE.WebGLRenderTarget(bw4, bh4, blurOpts);
+    const bloomB = new THREE.WebGLRenderTarget(bw4, bh4, blurOpts);
+    return { main, depthRT, blurH, blurV, bloomA, bloomB };
+  }, [w, h, bw, bh, bw4, bh4, samples]);
 
   const quad = useMemo(() => {
     const postScene = new THREE.Scene();
     const blurScene = new THREE.Scene();
+    const bloomScene = new THREE.Scene();
     const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const blurMat = new THREE.ShaderMaterial({
       vertexShader: postVertexShader,
@@ -448,12 +473,26 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
       depthTest: false,
       depthWrite: false,
     });
+    const bloomMat = new THREE.ShaderMaterial({
+      vertexShader: postVertexShader,
+      fragmentShader: bloomBlurFragmentShader,
+      uniforms: {
+        tInput: { value: null },
+        uTexel: { value: new THREE.Vector2(1 / bw4, 1 / bh4) },
+        uDir: { value: new THREE.Vector2(1, 0) },
+        uThreshold: { value: post.bloomThreshold },
+        uExtract: { value: 1.0 },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
     const mat = new THREE.ShaderMaterial({
       vertexShader: postVertexShader,
       fragmentShader: postFragmentShader,
       uniforms: {
         tColor: { value: null },
         tBlur: { value: null },
+        tBloom: { value: null },
         tDepth: { value: null },
         uResolution: { value: new THREE.Vector2(w, h) },
         uNear: { value: near },
@@ -486,7 +525,8 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
     const geom = new THREE.PlaneGeometry(2, 2);
     postScene.add(new THREE.Mesh(geom, mat));
     blurScene.add(new THREE.Mesh(geom, blurMat));
-    return { postScene, blurScene, postCam, mat, blurMat, geom };
+    bloomScene.add(new THREE.Mesh(geom, bloomMat));
+    return { postScene, blurScene, bloomScene, postCam, mat, blurMat, bloomMat, geom };
   }, []);
 
   useEffect(() => {
@@ -496,6 +536,8 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
       targets.depthRT.dispose();
       targets.blurH.dispose();
       targets.blurV.dispose();
+      targets.bloomA.dispose();
+      targets.bloomB.dispose();
     };
   }, [targets]);
 
@@ -504,6 +546,7 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
       quad.geom.dispose();
       quad.mat.dispose();
       quad.blurMat.dispose();
+      quad.bloomMat.dispose();
     };
   }, [quad]);
 
@@ -549,10 +592,44 @@ const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: num
       blurTex = targets.blurV.texture;
     }
 
+    // 2b. 1/4 分辨率两轮可分离高斯泛光（零 8 点重影方块，让发光雪傀儡边缘刀刻锐利 + 圣光柔和自然！）
+    let bloomTex: THREE.Texture = targets.bloomB.texture;
+    if (post.bloomIntensity > 0.001) {
+      const bl = quad.bloomMat.uniforms;
+      bl.uThreshold.value = post.bloomThreshold;
+      bl.uTexel.value.set(1 / bw4, 1 / bh4);
+
+      // 第 1 轮：高亮阈值提取 + 水平高斯 → 垂直高斯
+      bl.tInput.value = targets.main.texture;
+      bl.uExtract.value = 1.0;
+      bl.uDir.value.set(1.2, 0);
+      gl.setRenderTarget(targets.bloomA);
+      gl.render(quad.bloomScene, quad.postCam);
+
+      bl.tInput.value = targets.bloomA.texture;
+      bl.uExtract.value = 0.0;
+      bl.uDir.value.set(0, 1.2);
+      gl.setRenderTarget(targets.bloomB);
+      gl.render(quad.bloomScene, quad.postCam);
+
+      // 第 2 轮：更宽柔的水平 + 垂直高斯，彻底丝滑扩散
+      bl.tInput.value = targets.bloomB.texture;
+      bl.uDir.value.set(2.4, 0);
+      gl.setRenderTarget(targets.bloomA);
+      gl.render(quad.bloomScene, quad.postCam);
+
+      bl.tInput.value = targets.bloomA.texture;
+      bl.uDir.value.set(0, 2.4);
+      gl.setRenderTarget(targets.bloomB);
+      gl.render(quad.bloomScene, quad.postCam);
+      bloomTex = targets.bloomB.texture;
+    }
+
     // 3. 更新最终合成 Uniform 并输出到主画布
     const u = quad.mat.uniforms;
     u.tColor.value = targets.main.texture;
     u.tBlur.value = blurTex;
+    u.tBloom.value = bloomTex;
     u.tDepth.value = targets.depthRT.depthTexture;
     u.uResolution.value.set(w, h);
     u.uNear.value = near;
