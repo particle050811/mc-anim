@@ -31,6 +31,8 @@
 - [打戏怎么做](画面/fight-choreography.md) — 照古城重做来，之前的打戏经验不作参考；做打斗前必读
 - [方块人肢体](画面/blocky-figure-limbs.md) — 摆姿势前读
 - [渲染风格](画面/render-style-preference.md) — 做模型、灯光、特效前读
+- [三渲二渲染避坑](画面/three-toon-rendering-pitfalls.md) — MSAA 深度、Z-fighting、高斯泛光/景深、实体贴地与细边排查；写自定义画布或叠体素前读
+- [AI 手书生图血缘与防漂移](画面/ai-mv-asset-hierarchy.md) — L0→L3 四层资产血缘、严禁叠改与借构图不垫外部图；做 AI 分层图 MV 前必读
 - [李樱 3D 模型](画面/li-ying-3d-model.md)
 - [佩刀弯向](画面/katana-orientation.md) — 动刀、鞘前读
 
@@ -45,6 +47,8 @@
 - [打戏参考片《设身处地10》](参考/fight-reference-shenshechudi.md)
 - [飞行镜头灵感](参考/flight-reference-video.md)
 - [终端 MV 灵感](参考/terminal-mv-reference.md) — 做字幕、界面前读
+- [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 《设身处地 9.0》与《我参加了我的葬礼》原片、AI 素材和音频口径
+- [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 三渲二手书画风、血肉山体、WinterElegy 体素冰雪魔法与反差变身 6 条参考视频拆解
 
 ## 应力转动
 - [待办](应力转动/pending-work.md) — 问「还剩什么」时读
