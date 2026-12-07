@@ -89,4 +89,53 @@ describe('随仓库', () => {
     // 没有 字节/ 的作品什么都不做
     expect(fillBytes(tmp('无字节作品'), emptyRoot)).toEqual({ copied: 0, total: 0 });
   });
+
+  it('可压缩的大字节存确定性 .gz（体积显著缩小），seed 透明解压并核对未压缩 sha；损坏或重复两份都报错', () => {
+    const sourceRoot = tmp('随仓库压缩源');
+    const workDir = tmp('随仓库压缩作品');
+    const bigJson = JSON.stringify(Array.from({ length: 400 }, (_, i) => ({ id: i, block: 'minecraft:stone', state: 'normal' })));
+    const bigEntry = putFile(sourceRoot, 'store', bigJson);
+    const tinyEntry = putFile(sourceRoot, 'store', '不可压缩小文件');
+    const c = makeBundleSet(['表/大表', bigEntry], ['贴图/小', tinyEntry]);
+
+    const res = writeRepoBundle(c, workDir, sourceRoot);
+    const gzRel = `${bigEntry.sha256.slice(0, 2)}/${bigEntry.sha256}.gz`;
+    const rawRel = `${tinyEntry.sha256.slice(0, 2)}/${tinyEntry.sha256}`;
+    expect(res.added.sort()).toEqual([gzRel, rawRel].sort());
+    const gzFile = path.join(bytesDir(workDir), ...gzRel.split('/'));
+    const gzBytes = fs.readFileSync(gzFile);
+    expect(gzBytes.length).toBeLessThan(bigEntry.size / 5);
+    // RFC 1952 确定性头：mtime=0，OS=0xff
+    expect([...gzBytes.subarray(4, 8)]).toEqual([0, 0, 0, 0]);
+    expect(gzBytes[9]).toBe(0xff);
+    expect(compareBytes(c, workDir)).toMatchObject({ added: [], changed: [], removed: [] });
+
+    // seed 透明解压写入 store，内容与原始未压缩字节逐字节一致
+    const targetRoot = tmp('随仓库解压目标');
+    expect(fillBytes(workDir, targetRoot)).toEqual({ copied: 2, total: 2 });
+    const unpackedPath = path.join(targetRoot, 'store', bigEntry.sha256.slice(0, 2), bigEntry.sha256);
+    expect(fs.readFileSync(unpackedPath, 'utf8')).toBe(bigJson);
+
+    // 同一 sha 同时放未压缩与 .gz 两份：compareBytes 报多余、fillBytes 拒绝、vendor 自动清掉多余那份
+    const dupRawPath = path.join(bytesDir(workDir), bigEntry.sha256.slice(0, 2), bigEntry.sha256);
+    fs.writeFileSync(dupRawPath, bigJson);
+    expect(compareBytes(c, workDir).removed).toEqual([`${bigEntry.sha256.slice(0, 2)}/${bigEntry.sha256}`]);
+    expect(() => fillBytes(workDir, tmp('重复校验'))).toThrow(/不能同时放/);
+    writeRepoBundle(c, workDir, sourceRoot);
+    expect(fs.existsSync(dupRawPath)).toBe(false);
+
+    // 旧未压缩可压缩文件经 vendor 自动升级为 .gz
+    fs.rmSync(gzFile);
+    fs.writeFileSync(dupRawPath, bigJson);
+    expect(compareBytes(c, workDir)).toMatchObject({ added: [], changed: [], removed: [] });
+    const upgraded = writeRepoBundle(c, workDir, sourceRoot);
+    expect(upgraded.changed).toEqual([gzRel]);
+    expect(fs.existsSync(gzFile)).toBe(true);
+    expect(fs.existsSync(dupRawPath)).toBe(false);
+
+    // 损坏 .gz：compareBytes 标 changed，fillBytes 报解压失败
+    fs.writeFileSync(gzFile, '不是合法 gzip');
+    expect(compareBytes(c, workDir).changed).toEqual([gzRel]);
+    expect(() => fillBytes(workDir, tmp('坏gz目标'))).toThrow(/解压失败/);
+  });
 });
