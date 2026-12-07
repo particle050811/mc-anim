@@ -1,0 +1,66 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "anim-sched-register",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client gemini --event session-start",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "name": "anim-sched-guard",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client gemini --event pre-tool",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "name": "anim-sched-after-tool",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client gemini --event post-tool",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "anim-sched-poll",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client gemini --event pre-invocation",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "anim-sched-stop",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client gemini --event stop",
+            "timeout": 10000
+          }
+        ]
+      }
+    ]
+  }
+}

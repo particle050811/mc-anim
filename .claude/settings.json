@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/盯与等.mjs\" 前",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client claude --event pre-tool",
             "timeout": 10
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/盯与等.mjs\" 后",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client claude --event post-tool",
             "timeout": 10
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/自动盯.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client claude --event watch",
             "asyncRewake": true,
             "timeout": 86400
           }
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/自动盯.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/sched-hook.mjs\" --client claude --event watch",
             "asyncRewake": true,
             "timeout": 86400
           }
