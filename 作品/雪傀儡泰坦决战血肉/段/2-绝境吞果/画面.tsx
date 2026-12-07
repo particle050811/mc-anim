@@ -353,8 +353,8 @@ export default definePicture(seg, soundUrl, () => {
     focusDist: panel === 'bar3Mountain' ? 3.2 : isPitPanel ? 3.5 : isTitanFull ? 44 : 4.5,
     focusRange: panel === 'bar3Mountain' ? 14.0 : isPitPanel ? 4.8 : 110,
     dofBlur: isEyesClose ? 1.0 : isPitPanel ? 0.8 : 0.0,
-    outlinePx: isEyesClose ? 2.8 : isTitanFull ? 2.3 : 2.5,
-    outlineMaxDist: 195,
+    outlinePx: isEyesClose ? 2.8 : isWavePanel ? 1.65 : isTitanFull ? 2.3 : 2.5,
+    outlineMaxDist: isWavePanel ? 68 : 195,
     outlineColor: isBlueAwaken ? '#080e1c' : '#10040a',
     bloomThreshold: panel === 'bar7EatClose' ? 0.85 : panel === 'bar6PitPlants' ? 0.8 : isEyesClose ? 0.68 : 0.74,
     bloomIntensity:

@@ -159,13 +159,45 @@ const bakeMinecraftFaceShadeAndAo = (meshes: readonly THREE.Mesh[], blocks: read
   }
 };
 
-const ShadedBlockAssembly: React.FC<{ blocks: readonly PlacedBlock[]; biome?: string }> = ({ blocks, biome = 'minecraft:snowy_slopes' }) => {
-  const meshes = useMemo(() => {
+const ShadedBlockAssembly: React.FC<{
+  blocks: readonly PlacedBlock[];
+  biome?: string;
+  /** 叠加体素层相对底图 VoxelWorld 的深度偏移，彻底消除斜坡共面 Z-fighting 闪烁（层越靠上绝对值越大） */
+  depthBias?: number;
+}> = ({ blocks, biome = 'minecraft:snowy_slopes', depthBias = -2 }) => {
+  const { meshes, ownedMats } = useMemo(() => {
     const out = assemblyMeshes(blocks, { biome });
     bakeMinecraftFaceShadeAndAo(out, blocks);
-    return out;
-  }, [blocks, biome]);
-  useEffect(() => () => meshes.forEach((m) => m.geometry.dispose()), [meshes]);
+    // 克隆材质避免篡改 engine 共享材质缓存，并开启 polygonOffset 彻底杜绝与底图方块六面共面闪烁！
+    const cloned: THREE.Material[] = [];
+    for (const m of out) {
+      if (Array.isArray(m.material)) {
+        m.material = m.material.map((mat) => {
+          const c = mat.clone();
+          c.polygonOffset = true;
+          c.polygonOffsetFactor = depthBias;
+          c.polygonOffsetUnits = depthBias * 2;
+          cloned.push(c);
+          return c;
+        });
+      } else {
+        const c = m.material.clone();
+        c.polygonOffset = true;
+        c.polygonOffsetFactor = depthBias;
+        c.polygonOffsetUnits = depthBias * 2;
+        m.material = c;
+        cloned.push(c);
+      }
+    }
+    return { meshes: out, ownedMats: cloned };
+  }, [blocks, biome, depthBias]);
+  useEffect(
+    () => () => {
+      meshes.forEach((m) => m.geometry.dispose());
+      ownedMats.forEach((mat) => mat.dispose());
+    },
+    [meshes, ownedMats],
+  );
   return (
     <group>
       {meshes.map((m) => (
@@ -222,16 +254,22 @@ export const RealSnowFleshWorld: React.FC<RealSnowFleshWorldProps> = ({
         />
       )}
 
-      {corruptionStage >= 1 && burialProgress < 0.9 && <ShadedBlockAssembly blocks={mountainData.valleyVeins} biome="minecraft:snowy_slopes" />}
-      {corruptionStage >= 2 && burialProgress < 0.88 && <ShadedBlockAssembly blocks={mountainData.valleyFlesh} biome="minecraft:snowy_slopes" />}
-      {corruptionStage >= 3 && burialProgress < 0.92 && <ShadedBlockAssembly blocks={mountainData.fleshMountain} biome="minecraft:snowy_slopes" />}
-      {showPitRim && pitRim.length > 0 && <ShadedBlockAssembly blocks={pitRim} biome="minecraft:snowy_slopes" />}
-      {purifyBlocks.length > 0 && <ShadedBlockAssembly blocks={purifyBlocks} biome="minecraft:snowy_slopes" />}
+      {corruptionStage >= 1 && burialProgress < 0.9 && (
+        <ShadedBlockAssembly blocks={mountainData.valleyVeins} biome="minecraft:snowy_slopes" depthBias={-1} />
+      )}
+      {corruptionStage >= 2 && burialProgress < 0.88 && (
+        <ShadedBlockAssembly blocks={mountainData.valleyFlesh} biome="minecraft:snowy_slopes" depthBias={-2} />
+      )}
+      {corruptionStage >= 3 && burialProgress < 0.92 && (
+        <ShadedBlockAssembly blocks={mountainData.fleshMountain} biome="minecraft:snowy_slopes" depthBias={-3} />
+      )}
+      {showPitRim && pitRim.length > 0 && <ShadedBlockAssembly blocks={pitRim} biome="minecraft:snowy_slopes" depthBias={-3} />}
+      {purifyBlocks.length > 0 && <ShadedBlockAssembly blocks={purifyBlocks} biome="minecraft:snowy_slopes" depthBias={-4} />}
 
-      {burialStageCount >= 1 && <ShadedBlockAssembly blocks={mountainData.burialBands[0]!} biome="minecraft:snowy_slopes" />}
-      {burialStageCount >= 2 && <ShadedBlockAssembly blocks={mountainData.burialBands[1]!} biome="minecraft:snowy_slopes" />}
-      {burialStageCount >= 3 && <ShadedBlockAssembly blocks={mountainData.burialBands[2]!} biome="minecraft:snowy_slopes" />}
-      {burialStageCount >= 4 && <ShadedBlockAssembly blocks={mountainData.burialBands[3]!} biome="minecraft:snowy_slopes" />}
+      {burialStageCount >= 1 && <ShadedBlockAssembly blocks={mountainData.burialBands[0]!} biome="minecraft:snowy_slopes" depthBias={-5} />}
+      {burialStageCount >= 2 && <ShadedBlockAssembly blocks={mountainData.burialBands[1]!} biome="minecraft:snowy_slopes" depthBias={-5} />}
+      {burialStageCount >= 3 && <ShadedBlockAssembly blocks={mountainData.burialBands[2]!} biome="minecraft:snowy_slopes" depthBias={-5} />}
+      {burialStageCount >= 4 && <ShadedBlockAssembly blocks={mountainData.burialBands[3]!} biome="minecraft:snowy_slopes" depthBias={-5} />}
     </group>
   );
 };
