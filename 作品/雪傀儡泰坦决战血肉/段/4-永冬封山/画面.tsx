@@ -272,8 +272,8 @@ export default definePicture(seg, soundUrl, () => {
 
   const post: ToonPostConfig = {
     focusDist: isFreeze ? 25.0 : isOutro ? 82 : 52,
-    focusRange: isFreeze ? 10 : 145,
-    dofBlur: isFreeze ? 2.5 : isOutro ? 0.45 : 0.45,
+    focusRange: isFreeze ? 12 : 145,
+    dofBlur: isFreeze ? 1.0 : 0.0,
     outlinePx: isOutro ? 1.85 : 2.0,
     outlineMaxDist: 250,
     outlineColor: isOutro ? '#1c2c42' : '#0b1222',

@@ -334,9 +334,9 @@ export default definePicture(seg, soundUrl, () => {
         : [1.08, 0.9, 0.96];
 
   const post: ToonPostConfig = {
-    focusDist: panel === 'bar3Mountain' ? 2.8 : isPitPanel ? 3.5 : isTitanFull ? 44 : 4.5,
-    focusRange: panel === 'bar3Mountain' ? 8.0 : isPitPanel ? 3.6 : 110,
-    dofBlur: panel === 'bar3Mountain' ? 1.1 : isEyesClose ? 2.6 : isPitPanel ? 2.6 : 0.7,
+    focusDist: panel === 'bar3Mountain' ? 3.2 : isPitPanel ? 3.5 : isTitanFull ? 44 : 4.5,
+    focusRange: panel === 'bar3Mountain' ? 14.0 : isPitPanel ? 4.8 : 110,
+    dofBlur: isEyesClose ? 1.0 : isPitPanel ? 0.8 : 0.0,
     outlinePx: isEyesClose ? 2.8 : isTitanFull ? 2.3 : 2.5,
     outlineMaxDist: 195,
     outlineColor: isBlueAwaken ? '#080e1c' : '#10040a',

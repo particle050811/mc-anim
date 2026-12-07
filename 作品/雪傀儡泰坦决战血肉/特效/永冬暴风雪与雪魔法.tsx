@@ -216,12 +216,13 @@ const buildFlakePool = (count: number, seedBase: number): BlizzardFlakeSeed[] =>
       spanXY,
       spanZ,
       zBase,
-      speed: layer === 0 ? 52 + rng() * 28 : layer === 1 ? 34 + rng() * 30 : 26 + rng() * 22,
-      // 细腻轻盈的暴雪微粒尺寸（彻底杜绝巨型白纸片糊屏），配合 depthWrite: false 绝不触发漫画黑描边！
-      size: layer === 0 ? 0.055 + rng() * 0.055 : layer === 1 ? 0.085 + rng() * 0.11 : 0.16 + rng() * 0.18,
-      streak: layer === 0 ? 4.8 + rng() * 3.8 : layer === 1 ? 2.4 + rng() * 2.8 : 1.8 + rng() * 2.2,
+      // 人眼 60fps 顺滑可追踪的狂风雪速（10–22 格/秒，每帧只移动十几到几十像素，彻底杜绝每帧瞬移几百像素造成的电视雪花频闪！）
+      speed: layer === 0 ? 15 + rng() * 7 : layer === 1 ? 12 + rng() * 7 : 10 + rng() * 6,
+      // 柔和饱满的暴雪微粒尺寸，配合 depthWrite: false 绝不触发漫画黑描边，也不拉成高频刺眼白针
+      size: layer === 0 ? 0.068 + rng() * 0.05 : layer === 1 ? 0.1 + rng() * 0.1 : 0.18 + rng() * 0.18,
+      streak: layer === 0 ? 1.8 + rng() * 1.2 : layer === 1 ? 1.2 + rng() * 0.9 : 1.1 + rng() * 0.7,
       phase: rng() * Math.PI * 2,
-      spin: (rng() - 0.5) * 6.5,
+      spin: (rng() - 0.5) * 3.2,
     });
   }
   return out;
@@ -300,18 +301,18 @@ type GroundMistSlot = {
   tex: number;
 };
 
-// 140 团高密度贴地与中空席卷白毛风雪雾循环槽（形成层层滚涌的暴风雪白茫幕布，大幅压低能见度！）
+// 140 团高密度贴地与中空席卷白毛风雪雾循环槽（稳步翻涌的厚实暴雪雾幕，靠连续体积雾而非高频刺眼白线撑起低能见度！）
 const GROUND_MIST_SLOTS: readonly (GroundMistSlot & { zLift: number })[] = (() => {
   const rng = mulberry32(310077);
   return Array.from({ length: 140 }, (_, i) => ({
-    period: 2.2 + rng() * 1.6,
-    phase: rng() * 4.2,
+    period: 3.4 + rng() * 2.0,
+    phase: rng() * 5.2,
     wxBase: rng() * 1200,
     wyBase: rng() * 1200,
-    r0: 3.6 + rng() * 3.2,
-    r1: 9.8 + rng() * 7.2,
-    speed: 20 + rng() * 18,
-    alpha: i < 75 ? 0.34 + rng() * 0.18 : 0.24 + rng() * 0.16,
+    r0: 4.0 + rng() * 3.6,
+    r1: 11.2 + rng() * 7.8,
+    speed: 9 + rng() * 7,
+    alpha: i < 75 ? 0.36 + rng() * 0.18 : 0.28 + rng() * 0.16,
     tex: i % 4,
     // 前 75 团贴地狂卷白毛风，后 65 团横扫中空（+8~+42 格），在泰坦、巨山与镜头之间拉开厚重雪雾层次！
     zLift: i < 75 ? 1.0 + rng() * 4.5 : 8.0 + rng() * 34.0,
@@ -343,14 +344,14 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
     const whiteFlake = new THREE.MeshBasicMaterial({
       color: '#f5fcff',
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.56,
       depthWrite: false,
       toneMapped: false,
     });
     const blueFlake = new THREE.MeshBasicMaterial({
       color: '#9cecff',
       transparent: true,
-      opacity: 0.54,
+      opacity: 0.44,
       depthWrite: false,
       toneMapped: false,
     });
@@ -398,11 +399,11 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
         const z = mod(f.z0 - simSec * sp * 0.62, f.spanZ) + f.zBase + center[2];
 
         const camDist = avoidCam ? Math.hypot(x - camX, y - camY, z - camZ) : 999;
-        if (camDist < 5.5) {
+        if (camDist < 8.5) {
           hideInstance(mesh, i);
           continue;
         }
-        const nearScale = avoidCam ? smoothstep(5.5, 10.5, camDist) : 1;
+        const nearScale = avoidCam ? smoothstep(8.5, 16.5, camDist) : 1;
         const sc = f.size * nearScale;
         dummy.position.set(x, y, z);
         if (f.layer === 1) {
@@ -570,26 +571,26 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
     const out: Glow[] = [];
     const gustStrength = smoothstep(0.28, 0.92, k);
     if (gustStrength > 0.01) {
-      // 220 道高频斜劈狂风雪丝，配合 8000 颗雪粒与 140 团雪雾，真正拉出暴风雪呼啸白毛风质感！
-      const gustCount = 220;
+      // 64 道柔和低速斜飘雪风气流丝（16–28 格/秒，丝滑掠过绝不造成 60fps 激光条狂闪）
+      const gustCount = 64;
       const rng = mulberry32(441122);
       for (let i = 0; i < gustCount; i++) {
-        const span = i < 120 ? 96 : 155;
-        const speed = (i < 120 ? 52 : 66) + rng() * 30;
+        const span = i < 36 ? 96 : 155;
+        const speed = (i < 36 ? 16 : 20) + rng() * 8;
         const x0 = (rng() - 0.5) * span;
         const y0 = (rng() - 0.5) * span;
-        const zOff = i < 120 ? 1.5 + rng() * 22 : 20 + rng() * 56;
-        const len = (7.5 + rng() * 11.5) * (0.7 + 0.55 * gustStrength);
+        const zOff = i < 36 ? 2.5 + rng() * 22 : 20 + rng() * 56;
+        const len = (6.0 + rng() * 8.5) * (0.7 + 0.45 * gustStrength);
         const phase = rng() * Math.PI * 2;
 
-        const hx = mod(x0 + simSec * speed * 1.22, span) - span * 0.5 + center[0];
-        const hy = mod(y0 - simSec * speed * 0.36 + Math.sin(simSec * 2.2 + phase) * 2.6, span) - span * 0.5 + center[1];
+        const hx = mod(x0 + simSec * speed * 1.15, span) - span * 0.5 + center[0];
+        const hy = mod(y0 - simSec * speed * 0.32 + Math.sin(simSec * 1.5 + phase) * 2.0, span) - span * 0.5 + center[1];
         const gz = terrainZ(hx, hy, center[2]);
-        const hz = i < 120 ? gz + zOff : center[2] + zOff;
+        const hz = i < 36 ? gz + zOff : center[2] + zOff;
         const a: V3 = [hx - len * 0.92, hy + len * 0.28, hz + len * 0.34];
         const b: V3 = [hx, hy, hz];
         const col = i % 3 === 0 ? RGB_WHITE : i % 2 === 0 ? RGB_ICE_BRIGHT : RGB_ICE_CYAN;
-        out.push(new Glow(a, b, (i < 120 ? 0.18 : 0.28) * gustStrength, col, (0.34 + 0.26 * (i % 2)) * gustStrength, i % 3 === 0 ? 0.68 : 0.28, 0.2));
+        out.push(new Glow(a, b, (i < 36 ? 0.16 : 0.24) * gustStrength, col, (0.13 + 0.09 * (i % 2)) * gustStrength, 0.18, 0.2));
       }
     }
 
@@ -633,7 +634,7 @@ export const BlizzardDomain: React.FC<BlizzardDomainProps> = ({
       <instancedMesh ref={collapsePackedRef} args={[UNIT_BOX, mats.collapsePacked, COLLAPSE_CHUNKS.length]} frustumCulled={false} />
       <instancedMesh ref={collapseBlueRef} args={[UNIT_BOX, mats.collapseBlue, COLLAPSE_CHUNKS.length]} frustumCulled={false} />
       {groundMistPuffs.length > 0 && <DustPuffs puffs={groundMistPuffs} sec={simSec} renderOrder={18} />}
-      {domainGlows.length > 0 && <GlowQuads items={domainGlows} nearFade={[3.8, 7.5]} renderOrder={32} />}
+      {domainGlows.length > 0 && <GlowQuads items={domainGlows} nearFade={[9.5, 19.0]} renderOrder={32} />}
     </group>
   );
 };

@@ -285,7 +285,7 @@ export default definePicture(seg, soundUrl, () => {
   const post: ToonPostConfig = {
     focusDist: isEyeStrobe ? 21.5 : 54,
     focusRange: isEyeStrobe ? 16 : 135,
-    dofBlur: isEyeStrobe ? 1.4 : 0.4,
+    dofBlur: isEyeStrobe ? 0.8 : 0.0,
     outlinePx: 1.95,
     outlineMaxDist: 235,
     outlineColor: '#0c1526',

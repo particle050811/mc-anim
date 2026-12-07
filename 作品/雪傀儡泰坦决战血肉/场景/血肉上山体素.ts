@@ -231,15 +231,26 @@ export const getBiomancyMountainData = (): BiomancyMountainData => {
           }
         }
       } else if (corruptScore > 0.32) {
-        // 轻中度区：真实 Biomancy 暗红恶性脉络像血管网般匍匐在真实白雪与草坡上！
-        const k = keyOf(gx, gy + 1, gz);
-        if (!usedValley.has(k)) {
-          usedValley.add(k);
-          valleyVeins.push({
-            state: 'biomancy:malignant_flesh_veins[down=true,east=false,north=false,south=false,up=false,west=false]',
-            位: snowBlockCell(gx, gy + 1, gz),
-            brightness: 0.94,
-          });
+        // 给第一幕景 2 机位脚下与右侧动物立足点留出视野净空，避免镜头贴脸被 1 格高实心血肉块挡住鸡猪群
+        if (Math.hypot(gx - 796.8, gz - 540.6) < 5.2) continue;
+        // 轻中度区：用实心紧贴缓坡的暗红血肉脉络块取代悬空薄片（彻底杜绝陡坡悬浮黑方块与草叶深度描边闪烁！）
+        const n1 = Math.floor(groundGameY(gx + 1, gz));
+        const n2 = Math.floor(groundGameY(gx - 1, gz));
+        const n3 = Math.floor(groundGameY(gx, gz + 1));
+        const n4 = Math.floor(groundGameY(gx, gz - 1));
+        const maxSlope = Math.max(Math.abs(n1 - gy), Math.abs(n2 - gy), Math.abs(n3 - gy), Math.abs(n4 - gy));
+        const isVeinRibbon = tendril < 0.38 || corruptScore > 0.54;
+        if (maxSlope <= 1 && isVeinRibbon) {
+          const k = keyOf(gx, gy + 1, gz);
+          if (!usedValley.has(k)) {
+            usedValley.add(k);
+            const state = rng() < 0.55 ? 'biomancy:fibrous_flesh' : 'biomancy:malignant_flesh';
+            valleyVeins.push({
+              state,
+              位: snowBlockCell(gx, gy + 1, gz),
+              brightness: 0.94,
+            });
+          }
         }
       }
     }
