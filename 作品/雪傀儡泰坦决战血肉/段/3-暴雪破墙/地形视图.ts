@@ -85,61 +85,61 @@ export const act3VisualAt = (sec: number): {
 const camForPanel = (panel: Act3PanelId, sec: number, extraZoom: number, extraRoll: number): Cam => {
   switch (panel) {
     case 'p3aTitanStill':
-      // 3A：纯白雪傀儡泰坦孤立白毛风，水平线死稳、极慢推进 12%
+      // 3A：三分法宿命对峙——微退抬高越过前景雪包，完整展现纯白泰坦（含 3 颗炭黑纽扣与木棍臂）直面远山紫核
       return steadyPosterCam(
         sec,
-        { pos: onGround(764, -592, 20), tgt: [812, -572, 72], lens: 19.8, roll: 0 },
-        { start: 0, end: A3.p3aEnd, pushZoom: 0.12, entryZoomOut: 0.22, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: onGround(776, -616, 25), tgt: [822, -571, 74], lens: 15.6, roll: 0 },
+        { start: 0, end: A3.p3aEnd, pushZoom: 0.1, entryZoomOut: 0.22, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p3bBossRoar':
-      // 3B：反打三峰 Biomancy 血肉巨山在白毛风中张口咆哮定格
+      // 3B：微退广角仰拍三峰 Biomancy 血肉巨山咆哮，触臂狂舞不裁顶且三峰轮廓清晰震撼
       return steadyPosterCam(
         sec,
-        { pos: [772, -610, 70], tgt: [850, -568, 102], lens: 18.2, roll: 0 },
-        { start: A3.p3aEnd, end: A3.p3bEnd, pushZoom: 0.14, entryZoomOut: 0.26, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: [770, -616, 75], tgt: [845, -566, 105], lens: 16.0, roll: 0 },
+        { start: A3.p3aEnd, end: A3.p3bEnd, pushZoom: 0.11, entryZoomOut: 0.24, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p3cSpearHalo':
-      // 3C（用户点名名场面 A · 万锥环绕！）：纯白泰坦周身悬浮 16 根巨型冰锥直指血肉巨山！
+      // 3C（名场面 A · 万锥环绕）：16.2mm 留足顶部与四周呼吸空间，16 根悬浮冰锥+六芒环与纯白泰坦正面 100% 完整舒展
       return steadyPosterCam(
         sec,
-        { pos: [822, -606, 76], tgt: [796, -574, 75], lens: 19.2, roll: 0 },
-        { start: A3.p3bEnd, end: A3.p3cEnd, pushZoom: 0.14, entryZoomOut: 0.24, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: [811, -615, 76], tgt: [798, -574, 76], lens: 16.2, roll: 0 },
+        { start: A3.p3bEnd, end: A3.p3cEnd, pushZoom: 0.1, entryZoomOut: 0.22, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p3cEyeStrobe': {
-      // 3C-Eye（Drop 2 前蓄力推近）：锁紧泰坦燃烧冰蓝双眸 + 极广角压迫
+      // 3C-Eye（Drop 2 前燃瞳蓄力）：略退 8% 保留南瓜顶缘与雪肩呼吸感，锁定冰蓝霜焰双眼与四周冰锥尖锋
       const u = clamp01((sec - A3.p3cEnd) / (A3.drop2 - A3.p3cEnd));
       return steadyPosterCam(
         sec,
-        { pos: [810, -586, 82], tgt: [797, -574, 80.5], lens: 27 + u * 8, roll: 0 },
+        { pos: [815, -584.5, 72.2], tgt: [798.5, -574.2, 73.4], lens: 19.8 + u * 6.0, roll: 0 },
         { start: A3.p3cEnd, end: A3.drop2, pushZoom: 0.08, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
     }
 
     case 'p3dImpaledBoss':
-      // 3D（Drop 2 核爆 · 用户点名名场面 B · 冰锥贯岳！）：省略飞行，血肉巨山已扎满 24 根巨型冰锥！
+      // 3D（Drop 2 核爆 · 名场面 B · 冰锥贯岳）：英雄仰角完整定格暗红三峰血肉巨山扎满 24 根巨型冰锥
       return steadyPosterCam(
         sec,
-        { pos: [778, -610, 88], tgt: [846, -568, 106], lens: 18.8, roll: 0 },
-        { start: A3.drop2, end: A3.splash2, pushZoom: 0.12, entryZoomOut: 0.36, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: [778, -606, 81], tgt: [846, -568, 108], lens: 16.8, roll: 0 },
+        { start: A3.drop2, end: A3.splash2, pushZoom: 0.11, entryZoomOut: 0.34, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p3eClashTornadoWall':
-      // 3E（同框对轰①）：全幅跨页构图——百格雪龙卷 + 覆世雪崩巨浪同时撞碎血肉墙与强酸胃液！
+      // 3E（同框对轰①）：高视野横幅跨页构图——左泰坦完整举臂施法、中雪龙卷雪崩撞碎血肉墙胃酸、右三峰巨山对称对峙
       return steadyPosterCam(
         sec,
-        { pos: [786, -634, 98], tgt: [826, -571, 86], lens: 17.6, roll: 0 },
-        { start: A3.splash2, end: A3.splash3, pushZoom: 0.12, entryZoomOut: 0.34, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: [794, -638, 86], tgt: [823, -571, 86], lens: 15.8, roll: 0 },
+        { start: A3.splash2, end: A3.splash3, pushZoom: 0.09, entryZoomOut: 0.3, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
 
     case 'p3fClashFistCore':
-      // 3F（同框对轰②）：纯白泰坦顶破吞星紫光、凝雪巨拳深砸护核骨齿笼 + 12 道 360° 霜脊钉岳爆发！
+      // 3F（同框对轰②）：开阔横侧英雄视角彻底越过冰脊与触须，定格左泰坦凌空俯冲→纯白凝雪巨拳砸穿紫核与骨齿笼+12道霜脊爆发
       return steadyPosterCam(
         sec,
-        { pos: [796, -616, 98], tgt: [836, -568, 96], lens: 19.6, roll: 0 },
-        { start: A3.splash3, end: A3.end, pushZoom: 0.12, entryZoomOut: 0.36, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
+        { pos: [806, -634, 93], tgt: [828, -568, 96], lens: 16.4, roll: 0 },
+        { start: A3.splash3, end: A3.end, pushZoom: 0.09, entryZoomOut: 0.3, extraZoomMul: extraZoom, extraRollDeg: extraRoll },
       );
   }
 };
