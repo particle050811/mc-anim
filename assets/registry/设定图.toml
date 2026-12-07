@@ -561,15 +561,6 @@ id = "设定图/物品/重锤"
 "note" = "现用"
 
 [["asset"]]
-id = "设定图/物品/重锤-像素格子版"
-"category" = "设定图"
-"source" = "手工:用户用 image-flow（AI 出图）做的设定图"
-"license" = "LicenseRef-用户保留"
-"visibility" = "发布"
-"oldPath" = "设定/物品/重锤-像素格子版.png"
-"note" = "被嫌弃的旧版"
-
-[["asset"]]
 id = "设定图/物品/重锤-纯色光滑版"
 "category" = "设定图"
 "source" = "手工:用户用 image-flow（AI 出图）做的设定图"

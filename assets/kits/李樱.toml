@@ -61,7 +61,7 @@ const 刃朝外 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0
 "purpose" = "重锤设定"
 "asset" = "设定图/物品/重锤"
 "state" = "当前"
-"note" = "像素格子版、纯色光滑版是被否掉的旧版"
+"note" = "纯色光滑版是被否掉的旧版；像素格子版已按用户要求删除"
 
 # ===== 资产分组 =====
 [["assetGroups"]]
@@ -100,7 +100,6 @@ const 刃朝外 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0
   "设定图/物品/扳手",
   "设定图/物品/护目镜",
   "设定图/物品/重锤",
-  "设定图/物品/重锤-像素格子版",
   "设定图/物品/重锤-纯色光滑版",
   "设定图/物品/结构指南针",
 ]
