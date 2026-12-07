@@ -1,0 +1,420 @@
+// 三渲二手书透视画布：专供本作品，精准复刻 BV1TkhX6VEvz（我是侯鸟呀三渲二雪傀儡）画风，不碰 engine/三渲二 旧段指纹。
+// 单帧确定性 GPU 双 Pass 渲染：
+// 1. 场景渲染到带 DepthTexture 的浮点/RGBA FBO（保留清晰像素贴图、点光/主光照明与强烈自发光）；
+// 2. 全屏后处理合成：
+//    - 深度边缘粗黑漫画描边（Sobel Depth + 近距加强，前景主角/地面/巨兽轮廓清晰利落，远处柔和不糊黑）；
+//    - 基于焦平面与焦深的平滑圆盘景深虚化（DOF Bokeh，第一幕营造大光圈手书感，决战幕适度收浅看清体素奇观）；
+//    - 多环宽柔单色戏剧泛光（Bloom，雪傀儡圣洁白光 / 血肉紫核 / 毒绿胃酸 / 冰蓝霜焰）；
+//    - 暗角 + 暴风雪冰霜镜框暗角（frostVignette）+ 终战 3 帧极高对比黑白剪影 & RGB 撕裂 Impact Frame！
+import { ThreeCanvas } from '@remotion/three';
+import { useFrame, useThree } from '@react-three/fiber';
+import React, { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import type { Cam } from '@engine/core/机位.ts';
+import { placeCamera } from '@engine/core/three换算.ts';
+import { canvasDpr } from '@engine/core/渲染级别.ts';
+
+export type ToonPostConfig = {
+  /** 焦平面距相机距离（格） */
+  focusDist: number;
+  /** 清晰景深半宽（格） */
+  focusRange: number;
+  /** 景深最大模糊半径（成片基准像素，0=关闭） */
+  dofBlur: number;
+  /** 漫画黑边宽度（基准像素，按分辨率自动缩放） */
+  outlinePx: number;
+  /** 描边最大有效深度（超出后平滑衰减，避免远景噪成一团黑） */
+  outlineMaxDist: number;
+  /** 漫画黑边颜色（十六进制） */
+  outlineColor?: string;
+  /** 泛光触发亮度阈值 */
+  bloomThreshold: number;
+  /** 泛光强度 */
+  bloomIntensity: number;
+  /** 四周暗角强度（0~1） */
+  vignette: number;
+  /** 镜头边缘冰霜暗角（暴风雪锁定开启时 0~1） */
+  frostVignette?: number;
+  /** 黑白剪影冲击帧强度（0=正常，1=极致黑白反差 + RGB 色差撕裂） */
+  impactFrame?: number;
+  /** 全局色调微调（如暗红恐怖、极寒蔚蓝） */
+  colorGrade?: [number, number, number];
+  /** 整体曝光倍率 */
+  exposure?: number;
+  /** 闪白/闪暗叠层（+1 纯白，-1 纯黑） */
+  flash?: number;
+};
+
+const postVertexShader = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const postFragmentShader = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+
+uniform sampler2D tColor;
+uniform sampler2D tDepth;
+uniform vec2 uResolution;
+uniform float uNear;
+uniform float uFar;
+
+uniform float uFocusDist;
+uniform float uFocusRange;
+uniform float uDofBlur;
+uniform float uOutlinePx;
+uniform float uOutlineMaxDist;
+uniform vec3 uOutlineColor;
+uniform float uBloomThreshold;
+uniform float uBloomIntensity;
+uniform float uVignette;
+uniform float uFrostVignette;
+uniform float uImpactFrame;
+uniform vec3 uColorGrade;
+uniform float uExposure;
+uniform float uFlash;
+uniform float uSec;
+
+float linearDepth(vec2 uv) {
+  float d = texture2D(tDepth, clamp(uv, 0.001, 0.999)).r;
+  float z = d * 2.0 - 1.0;
+  return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+}
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+// 12 方向两环圆盘景深采样，避免前景渗色污染清晰主体
+vec3 sampleDof(vec2 uv, float centerDepth, float pixelScale) {
+  vec3 center = texture2D(tColor, uv).rgb;
+  if (uDofBlur <= 0.01) return center;
+  float coc = clamp((abs(centerDepth - uFocusDist) - uFocusRange) / max(1.0, uFocusRange * 1.4), 0.0, 1.0);
+  if (coc <= 0.02) return center;
+
+  float radius = coc * uDofBlur * pixelScale;
+  vec2 texel = 1.0 / uResolution;
+  vec3 acc = center;
+  float wSum = 1.0;
+
+  // 8 个外环 + 4 个内环确定性圆盘分布
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.78539816 + 0.392699;
+    vec2 off = vec2(cos(a), sin(a)) * radius * texel;
+    vec2 su = clamp(uv + off, 0.001, 0.999);
+    float sd = linearDepth(su);
+    // 前景清晰物体不应被背景拉糊；只吸收景深之外的样本
+    float sCoc = clamp((abs(sd - uFocusDist) - uFocusRange) / max(1.0, uFocusRange * 1.4), 0.0, 1.0);
+    float w = (sd + 0.35 >= centerDepth) ? 0.85 : sCoc * 0.65;
+    acc += texture2D(tColor, su).rgb * w;
+    wSum += w;
+  }
+  for (int i = 0; i < 4; i++) {
+    float a = float(i) * 1.5707963;
+    vec2 off = vec2(cos(a), sin(a)) * radius * 0.5 * texel;
+    vec2 su = clamp(uv + off, 0.001, 0.999);
+    float sd = linearDepth(su);
+    float sCoc = clamp((abs(sd - uFocusDist) - uFocusRange) / max(1.0, uFocusRange * 1.4), 0.0, 1.0);
+    float w = (sd + 0.35 >= centerDepth) ? 1.0 : sCoc * 0.75;
+    acc += texture2D(tColor, su).rgb * w;
+    wSum += w;
+  }
+  return acc / wSum;
+}
+
+// 多环宽柔戏剧泛光（还原 BV1TkhX6VEvz 雪傀儡圣洁白光与发光怪物辉晕）
+vec3 sampleBloom(vec2 uv, float pixelScale) {
+  if (uBloomIntensity <= 0.001) return vec3(0.0);
+  vec2 texel = 1.0 / uResolution;
+  vec3 bloom = vec3(0.0);
+  float totalW = 0.0;
+
+  float radii[3];
+  radii[0] = 5.0;
+  radii[1] = 14.0;
+  radii[2] = 28.0;
+  float weights[3];
+  weights[0] = 0.55;
+  weights[1] = 0.32;
+  weights[2] = 0.16;
+
+  for (int r = 0; r < 3; r++) {
+    float radPx = radii[r] * pixelScale;
+    float rw = weights[r];
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.78539816 + float(r) * 0.26;
+      vec2 su = clamp(uv + vec2(cos(a), sin(a)) * radPx * texel, 0.001, 0.999);
+      vec3 c = texture2D(tColor, su).rgb;
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float over = smoothstep(uBloomThreshold, uBloomThreshold + 0.45, lum);
+      bloom += c * over * rw;
+      totalW += rw;
+    }
+  }
+  return (bloom / max(1.0, totalW)) * uBloomIntensity * 3.6;
+}
+
+// 基于对数深度的漫画外轮廓粗描边：只画跳变明显的外沿，忽略平面斜率
+float computeOutline(vec2 uv, float centerDepth, float pixelScale) {
+  if (uOutlinePx <= 0.01) return 0.0;
+  float distFade = 1.0 - smoothstep(uOutlineMaxDist * 0.55, uOutlineMaxDist, centerDepth);
+  if (distFade <= 0.01) return 0.0;
+
+  // 近处主角线条略厚实、远处渐细，贴合手书动画透视感
+  float stepPx = uOutlinePx * pixelScale * mix(0.65, 1.15, 1.0 - smoothstep(3.0, 28.0, centerDepth));
+  vec2 texel = stepPx / uResolution;
+
+  float dL = linearDepth(uv + vec2(-texel.x, 0.0));
+  float dR = linearDepth(uv + vec2( texel.x, 0.0));
+  float dU = linearDepth(uv + vec2(0.0,  texel.y));
+  float dD = linearDepth(uv + vec2(0.0, -texel.y));
+  float dLU = linearDepth(uv + vec2(-texel.x,  texel.y) * 0.75);
+  float dRD = linearDepth(uv + vec2( texel.x, -texel.y) * 0.75);
+  float dRU = linearDepth(uv + vec2( texel.x,  texel.y) * 0.75);
+  float dLD = linearDepth(uv + vec2(-texel.x, -texel.y) * 0.75);
+
+  float minD = min(min(min(dL, dR), min(dU, dD)), min(min(dLU, dRD), min(dRU, dLD)));
+  // 只有当前像素比邻居更远且相对深度跃变大于阈值时，涂外轮廓黑线（绝不吞噬细树枝手臂）
+  float relJump = (centerDepth - minD) / max(0.8, minD);
+  // 也检测显著二阶折角（方块台阶与雪傀儡头部外廓）
+  float lap = abs(log(max(0.1, dL)) + log(max(0.1, dR)) - 2.0 * log(max(0.1, centerDepth)))
+            + abs(log(max(0.1, dU)) + log(max(0.1, dD)) - 2.0 * log(max(0.1, centerDepth)));
+
+  float outerEdge = smoothstep(0.075, 0.16, relJump);
+  float creaseEdge = smoothstep(0.22, 0.42, lap) * (1.0 - smoothstep(2.0, 26.0, centerDepth));
+  // 景深糊掉的背景少描边，保持前景漫画主体锋利突出
+  float cocFade = 1.0 - 0.78 * clamp((abs(minD - uFocusDist) - uFocusRange) / max(1.5, uFocusRange * 1.4), 0.0, 1.0);
+  return clamp(max(outerEdge, creaseEdge * 0.85) * distFade * cocFade, 0.0, 1.0);
+}
+
+void main() {
+  float pixelScale = uResolution.y / 720.0;
+  float centerDepth = linearDepth(vUv);
+
+  // 基础景深融合
+  vec3 col = sampleDof(vUv, centerDepth, pixelScale);
+
+  // 叠加漫画粗黑外轮廓（先于泛光，让圣光能从黑线外缘柔和晕出）
+  float edge = computeOutline(vUv, centerDepth, pixelScale);
+  col = mix(col, uOutlineColor, edge * 0.92);
+
+  // 叠加戏剧单色泛光
+  col += sampleBloom(vUv, pixelScale);
+
+  // 色调微调与轻微胶片对比曲线
+  col *= uColorGrade * uExposure;
+  col = col / (col + vec3(0.85)) * 1.65;
+
+  // 四周电影暗角
+  vec2 centered = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
+  float r2 = dot(centered, centered);
+  if (uVignette > 0.001) {
+    float vig = 1.0 - smoothstep(0.32, 1.05, r2) * uVignette;
+    col *= clamp(vig, 0.08, 1.0);
+  }
+
+  // 暴风雪锁定时的屏幕边缘晶莹霜纹暗角（柔光冰蓝寒雾 + 细腻微晶雪霜，无粗马赛克）
+  if (uFrostVignette > 0.001) {
+    vec2 edgeD = abs(vUv - 0.5) * 2.0;
+    float radial = length(centered);
+    float border = max(smoothstep(0.68, 1.05, max(edgeD.x, edgeD.y)), smoothstep(0.58, 1.08, radial));
+    float fineFrost = hash21(floor(vUv * vec2(320.0, 180.0))) * 0.55 + hash21(floor(vUv * vec2(160.0, 90.0))) * 0.45;
+    float crystal = smoothstep(0.32, 0.96, border * (0.72 + fineFrost * 0.55));
+    vec3 frostCol = mix(vec3(0.46, 0.82, 1.0), vec3(0.92, 0.98, 1.0), fineFrost);
+    col = mix(col, frostCol, crystal * uFrostVignette * 0.52);
+  }
+
+  // 极高对比黑白剪影 + RGB 蓝红撕裂 Impact Frame（终战核爆 3 帧！）
+  if (uImpactFrame > 0.01) {
+    vec2 split = vec2(0.012, 0.003) * uImpactFrame;
+    float lumC = dot(col, vec3(0.299, 0.587, 0.114));
+    float lumR = dot(texture2D(tColor, clamp(vUv + split, 0.001, 0.999)).rgb, vec3(0.333));
+    float lumB = dot(texture2D(tColor, clamp(vUv - split, 0.001, 0.999)).rgb, vec3(0.333));
+    float bw = smoothstep(0.28, 0.34, lumC);
+    vec3 bwCol = vec3(bw);
+    // 边缘极细微冰蓝/猩红撕裂高光
+    float rimR = smoothstep(0.26, 0.33, lumR) - bw;
+    float rimB = smoothstep(0.26, 0.33, lumB) - bw;
+    bwCol += vec3(max(0.0, rimR) * 0.95, max(0.0, rimB) * 0.55, max(0.0, rimB) * 1.1);
+    col = mix(col, clamp(bwCol, 0.0, 1.0), uImpactFrame);
+  }
+
+  // 闪白或黑屏骤停转场
+  if (uFlash > 0.001) {
+    col = mix(col, vec3(1.0), clamp(uFlash, 0.0, 1.0));
+  } else if (uFlash < -0.001) {
+    col = mix(col, vec3(0.0), clamp(-uFlash, 0.0, 1.0));
+  }
+
+  // 极轻微细腻手书颗粒
+  float grain = (hash21(floor(gl_FragCoord.xy * 0.5) + vec2(floor(uSec * 24.0) * 17.3, 9.1)) - 0.5) * 0.011;
+  col = clamp(col + grain, 0.0, 1.0);
+
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const PostRig: React.FC<{ cam: Cam; post: ToonPostConfig; sec: number; near: number; far: number }> = ({ cam, post, sec, near, far }) => {
+  const { gl, scene, camera, size } = useThree();
+  const dpr = gl.getPixelRatio();
+  const w = Math.max(2, Math.round(size.width * dpr));
+  const h = Math.max(2, Math.round(size.height * dpr));
+
+  const target = useMemo(() => {
+    const depthTexture = new THREE.DepthTexture(w, h);
+    depthTexture.type = THREE.UnsignedIntType;
+    depthTexture.format = THREE.DepthFormat;
+    const rt = new THREE.WebGLRenderTarget(w, h, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.HalfFloatType,
+      depthBuffer: true,
+      depthTexture,
+    });
+    return rt;
+  }, [w, h]);
+
+  const quad = useMemo(() => {
+    const postScene = new THREE.Scene();
+    const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: postVertexShader,
+      fragmentShader: postFragmentShader,
+      uniforms: {
+        tColor: { value: null },
+        tDepth: { value: null },
+        uResolution: { value: new THREE.Vector2(w, h) },
+        uNear: { value: near },
+        uFar: { value: far },
+        uFocusDist: { value: post.focusDist },
+        uFocusRange: { value: post.focusRange },
+        uDofBlur: { value: post.dofBlur },
+        uOutlinePx: { value: post.outlinePx },
+        uOutlineMaxDist: { value: post.outlineMaxDist },
+        uOutlineColor: { value: new THREE.Color(post.outlineColor ?? '#110d14') },
+        uBloomThreshold: { value: post.bloomThreshold },
+        uBloomIntensity: { value: post.bloomIntensity },
+        uVignette: { value: post.vignette },
+        uFrostVignette: { value: post.frostVignette ?? 0 },
+        uImpactFrame: { value: post.impactFrame ?? 0 },
+        uColorGrade: { value: new THREE.Vector3(...(post.colorGrade ?? [1, 1, 1])) },
+        uExposure: { value: post.exposure ?? 1.0 },
+        uFlash: { value: post.flash ?? 0 },
+        uSec: { value: sec },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    const geom = new THREE.PlaneGeometry(2, 2);
+    const mesh = new THREE.Mesh(geom, mat);
+    postScene.add(mesh);
+    return { postScene, postCam, mat, geom };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      target.depthTexture?.dispose();
+      target.dispose();
+    };
+  }, [target]);
+
+  useEffect(() => {
+    return () => {
+      quad.geom.dispose();
+      quad.mat.dispose();
+    };
+  }, [quad]);
+
+  useFrame(() => {
+    const persp = camera as THREE.PerspectiveCamera;
+    placeCamera(persp, cam, size.width / size.height, { near, far });
+
+    // 1. 先渲染完整 3D 场景到 FBO
+    gl.setRenderTarget(target);
+    gl.clear();
+    gl.render(scene, persp);
+
+    // 2. 更新后处理 Uniform 并输出到主画布
+    const u = quad.mat.uniforms;
+    u.tColor.value = target.texture;
+    u.tDepth.value = target.depthTexture;
+    u.uResolution.value.set(w, h);
+    u.uNear.value = near;
+    u.uFar.value = far;
+    u.uFocusDist.value = post.focusDist;
+    u.uFocusRange.value = post.focusRange;
+    u.uDofBlur.value = post.dofBlur;
+    u.uOutlinePx.value = post.outlinePx;
+    u.uOutlineMaxDist.value = post.outlineMaxDist;
+    (u.uOutlineColor.value as THREE.Color).set(post.outlineColor ?? '#110d14');
+    u.uBloomThreshold.value = post.bloomThreshold;
+    u.uBloomIntensity.value = post.bloomIntensity;
+    u.uVignette.value = post.vignette;
+    u.uFrostVignette.value = post.frostVignette ?? 0;
+    u.uImpactFrame.value = post.impactFrame ?? 0;
+    (u.uColorGrade.value as THREE.Vector3).set(...(post.colorGrade ?? [1, 1, 1]));
+    u.uExposure.value = post.exposure ?? 1.0;
+    u.uFlash.value = post.flash ?? 0;
+    u.uSec.value = sec;
+
+    gl.setRenderTarget(null);
+    gl.render(quad.postScene, quad.postCam);
+  }, 1);
+
+  return null;
+};
+
+export type ToonHandDrawnCanvasProps = {
+  width: number;
+  height: number;
+  cam: Cam;
+  sec: number;
+  skyColor: string;
+  fogColor?: string;
+  fogNear?: number;
+  fogFar?: number;
+  near?: number;
+  far?: number;
+  post: ToonPostConfig;
+  children: React.ReactNode;
+};
+
+/** 三渲二手书主画布：内嵌 Z-up → Three Y-up 坐标变换、阴影、大气雾效与双 Pass 漫画描边/DOF/泛光后处理 */
+export const ToonHandDrawnCanvas: React.FC<ToonHandDrawnCanvasProps> = ({
+  width,
+  height,
+  cam,
+  sec,
+  skyColor,
+  fogColor,
+  fogNear = 18,
+  fogFar = 160,
+  near = 0.25,
+  far = 420,
+  post,
+  children,
+}) => {
+  return (
+    <ThreeCanvas
+      width={width}
+      height={height}
+      dpr={canvasDpr(1)}
+      shadows
+      gl={{ antialias: false, powerPreference: 'high-performance' }}
+      camera={{ fov: 45, near, far }}
+    >
+      <color attach="background" args={[skyColor]} />
+      {fogColor && <fog attach="fog" args={[fogColor, fogNear, fogFar]} />}
+      <PostRig cam={cam} post={post} sec={sec} near={near} far={far} />
+      <group rotation={[-Math.PI / 2, 0, 0]}>{children}</group>
+    </ThreeCanvas>
+  );
+};
