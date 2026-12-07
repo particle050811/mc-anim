@@ -30,6 +30,9 @@ import {
 } from '../../画面/手书节奏.ts';
 import {
   A2,
+  ACT2_EAT_GOLEM_POS,
+  ACT2_EAT_MALGRUM_POS,
+  ACT2_EAT_PLEASANT_POS,
   ACT2_MALGRUM_POS,
   ACT2_PIT_GOLEM,
   ACT2_PIT_SNOW_Z,
@@ -37,6 +40,7 @@ import {
   ACT2_STANDOFF_POS,
   ACT2_STARE_POS,
   ACT2_TITAN_POS,
+  ACT2_WAVE_GOLEM_POS,
   act2CamAt,
   act2PanelAt,
 } from './地形视图.ts';
@@ -167,67 +171,67 @@ export default definePicture(seg, soundUrl, () => {
     golemYaw = -90;
     golemRoll = bar3Gait.rollDeg;
     headRot = [12, 0, bar3Gait.headExtraRoll];
-    leftArm = [8, 28];
-    rightArm = [8, -28];
-    holyGlow = 0.78;
+    leftArm = [10, 30];
+    rightArm = [10, -30];
+    holyGlow = 0.26;
   } else if (panel === 'bar4TwoHearts') {
     // bv3 Live2D 踩拍压扁回弹：原地不动，每记鼓点微微下沉点头、树枝臂外弹！
     golemLoc = [ACT2_STARE_POS[0], ACT2_STARE_POS[1], ACT2_STARE_POS[2] - squash * 0.08];
-    golemYaw = -76;
+    golemYaw = -72;
     golemPitch = squash * 6.5;
     golemRoll = -squash * 5.0;
-    headRot = [30 - squash * 8, 8, -4 - squash * 6];
-    leftArm = [12 + squash * 16, 26 + squash * 14];
+    headRot = [30 - squash * 8, 6, -4 - squash * 6];
+    leftArm = [24 + squash * 16, 38 + squash * 14];
     rightArm = [12 + squash * 16, -26 - squash * 14];
-    holyGlow = 0.28;
+    holyGlow = 0.24;
   } else if (isWavePanel) {
-    // 血肉巨浪压顶定格：小雪傀儡举臂抵挡雕塑姿态，100% 锁死不乱飘
-    golemLoc = [ACT2_STARE_POS[0] - 0.6, ACT2_STARE_POS[1], ACT2_STARE_POS[2]];
-    golemYaw = -86;
-    golemPitch = 16;
-    headRot = [18, 0, 0];
-    leftArm = [118, 16];
-    rightArm = [118, -16];
-    holyGlow = 0.3;
+    // 血肉巨浪压顶定格：纯白小雪傀儡立于左下前景，3/4 转向巨浪、双木臂呈 V 形高举抵抗（不遮南瓜头）！
+    golemLoc = ACT2_WAVE_GOLEM_POS;
+    golemYaw = -138;
+    golemPitch = 10;
+    headRot = [26, -8, 0];
+    leftArm = [132, 32];
+    rightArm = [132, -32];
+    holyGlow = 0.24;
   } else if (panel === 'bar6PitPlants') {
-    // 残血半心静帧：跌坐雪面微倾望向发光花果（零走位！）
+    // 残血半心静帧：跌坐雪面微倾探臂望向发光双神物（微转出雕刻南瓜侧颜，更显楚楚动人）
     golemLoc = [ACT2_PIT_GOLEM[0], ACT2_PIT_GOLEM[1], ACT2_PIT_GOLEM[2] - squash * 0.04];
-    golemYaw = -54;
-    golemPitch = -16 + squash * 3;
-    golemRoll = -6;
+    golemYaw = -96;
+    golemPitch = -11 + squash * 3;
+    golemRoll = -4;
     headRot = [-8, 10, 0];
-    leftArm = [52, 22];
-    rightArm = [68, -20];
-    holyGlow = 0.2;
+    leftArm = [54, 18];
+    rightArm = [72, -16];
+    holyGlow = 0.14;
   } else if (panel === 'bar7EatClose') {
-    // 吞果爆发 2 拍定格：双手捧果光芒四射
-    golemLoc = [ACT2_PIT_GOLEM[0] + 0.35, ACT2_PIT_GOLEM[1] + 0.15, ACT2_PIT_SNOW_Z];
-    golemYaw = -125;
-    golemPitch = -8;
-    headRot = [-14, 0, 0];
-    leftArm = [92, 10];
-    rightArm = [92, -10];
-    holyGlow = 0.55;
+    // 吞果爆发 2 拍定格：正面微倾面向双神物，双木臂清晰外展伸向两侧翡翠怡人花与深紫阴郁果，胸口 3 颗炭黑纽扣锐利不过曝
+    golemLoc = ACT2_EAT_GOLEM_POS;
+    golemYaw = -172;
+    golemPitch = -4;
+    headRot = [-10, 0, 0];
+    leftArm = [62, 36];
+    rightArm = [62, -36];
+    holyGlow = 0.1;
   } else if (isEyesClose) {
-    // 满彩霜焰燃瞳正面特写定格
+    // 满彩霜焰燃瞳正面特写定格（压低躯干泛蓝自发光，保留焦橙木纹南瓜与极亮冰蓝眼焰反差）
     golemLoc = ACT2_PIT_GOLEM;
-    golemYaw = -180;
-    headRot = [8, 0, 0];
+    golemYaw = -176;
+    headRot = [6, 0, 0];
     leftArm = [28, 30];
     rightArm = [28, -30];
-    holyGlow = 0.45;
-    eyeFlame = 1.5;
+    holyGlow = 0.16;
+    eyeFlame = 1.92;
   } else if (isTitanFull) {
-    // 30 格纯白雪傀儡泰坦低仰英雄满身定格（零蓝冰甲、零血条！）
+    // 30 格纯白雪傀儡泰坦低仰 3/4 正面英雄满身定格（西北平雪原零遮挡：全身纯白雪躯 + 3 颗炭黑纽扣 + 焦橙冰蓝南瓜头 + 对称高举双木棍臂！）
     golemLoc = ACT2_TITAN_POS;
-    golemYaw = -90;
-    golemPitch = -5;
-    headRot = [6, 0, 0];
-    leftArm = [62, 38];
-    rightArm = [62, -38];
+    golemYaw = 22;
+    golemPitch = -3;
+    headRot = [5, 14, 0];
+    leftArm = [48, 48];
+    rightArm = [48, -48];
     golemScale = 15.5;
-    holyGlow = 0.32;
-    eyeFlame = 1.65;
+    holyGlow = 0.22;
+    eyeFlame = 1.8;
   }
 
   // 3D 巨山与血肉浪锁死 Live2D 微呼吸时钟（仅 5% 极慢呼吸，绝不 60fps 木讷乱扭！）
@@ -248,66 +252,103 @@ export default definePicture(seg, soundUrl, () => {
     }
   }
 
-  // 动态光池
+  // 动态光池（分镜专属塑形光：消除洗白/发青，拉开主体与暗红血肉背景层次）
   const isBlueAwaken = isEyesClose || isTitanFull;
   const fxLights: FxLight[] = [
     {
       at: [...ANCHORS.fleshCore],
-      color: bossGhostPulse > 0 ? '#ffffff' : '#d442ff',
-      intensity: bossGhostPulse > 0 ? 280 : 120,
-      distance: 160,
+      color: bossGhostPulse > 0 ? '#ffffff' : '#d84aff',
+      intensity: bossGhostPulse > 0 ? 310 : 155,
+      distance: 175,
     },
   ];
   if (panel === 'bar3Mountain') {
     fxLights.push(
-      { at: [ACT2_STANDOFF_POS[0] - 0.5, ACT2_STANDOFF_POS[1], ACT2_STANDOFF_POS[2] + 0.95], color: '#f2faff', intensity: 6.8, distance: 9 },
-      { at: [ACT2_STANDOFF_POS[0] + 18, ACT2_STANDOFF_POS[1], ACT2_STANDOFF_POS[2] + 18], color: '#ff2454', intensity: 52, distance: 68 },
+      { at: [ACT2_STANDOFF_POS[0] - 1.5, ACT2_STANDOFF_POS[1], ACT2_STANDOFF_POS[2] + 1.4], color: '#fff8f0', intensity: 1.4, distance: 7.5 },
+      { at: [ACT2_STANDOFF_POS[0] + 22, ACT2_STANDOFF_POS[1], ACT2_STANDOFF_POS[2] + 26], color: '#ff285c', intensity: 76, distance: 86 },
+      { at: [ANCHORS.fleshSummit[0] - 8, ANCHORS.fleshSummit[1], ANCHORS.fleshSummit[2] + 10], color: '#c446ff', intensity: 145, distance: 135 },
     );
   } else if (panel === 'bar4TwoHearts') {
-    fxLights.push({
-      at: [ACT2_STARE_POS[0] - 0.8, ACT2_STARE_POS[1] + 0.6, ACT2_STARE_POS[2] + 1.5],
-      color: '#eef8ff',
-      intensity: 1.8,
-      distance: 8,
-    });
+    fxLights.push(
+      { at: [ACT2_STARE_POS[0] - 1.1, ACT2_STARE_POS[1] + 0.8, ACT2_STARE_POS[2] + 1.6], color: '#fff6ee', intensity: 2.2, distance: 8 },
+      { at: [ANCHORS.fleshSummit[0] - 12, ANCHORS.fleshSummit[1], ANCHORS.fleshSummit[2] + 6], color: '#ff2c62', intensity: 115, distance: 130 },
+    );
   } else if (isWavePanel) {
-    fxLights.push({
-      at: [797, -576, ACT2_STARE_POS[2] + 13],
-      color: '#ff1f4c',
-      intensity: 95,
-      distance: 70,
-    });
-  } else if (isPitPanel && !isBlackStar) {
-    fxLights.push({
-      at: [golemLoc[0], golemLoc[1] - 1.5, ACT2_PIT_SNOW_Z + 2.1],
-      color: isEyesClose ? '#64e6ff' : panel === 'bar7EatClose' ? '#d474ff' : '#68ffaa',
-      intensity: isEyesClose ? 11 : panel === 'bar7EatClose' ? 12 : 5.5,
-      distance: 22,
-    });
+    fxLights.push(
+      // 小雪傀儡冷白轮廓主光，让纯白躯干与举起的木棍双臂从暗红海啸前锐利跳出
+      { at: [ACT2_WAVE_GOLEM_POS[0] - 1.4, ACT2_WAVE_GOLEM_POS[1] - 1.5, ACT2_WAVE_GOLEM_POS[2] + 1.8], color: '#f5fbff', intensity: 4.8, distance: 10 },
+      // 翻卷浪头暗红塑形光，照亮血肉体素阶梯与惨白獠牙骨刺
+      { at: [798, -576, ACT2_WAVE_GOLEM_POS[2] + 15], color: '#ff244e', intensity: 160, distance: 68 },
+      { at: [806, -568, ACT2_WAVE_GOLEM_POS[2] + 24], color: '#d43eff', intensity: 85, distance: 62 },
+    );
+  } else if (panel === 'bar6PitPlants') {
+    // 配合 TitanMiraclePlant 自带点光，叠加克制翡翠/深紫/暗红崖光，杜绝雪地过曝，保留梦幻像素通透感
+    fxLights.push(
+      { at: [ACT2_PLEASANT_POS[0] - 0.1, ACT2_PLEASANT_POS[1] - 0.3, ACT2_PIT_SNOW_Z + 1.4], color: '#38ff90', intensity: 1.9, distance: 7.5 },
+      { at: [ACT2_MALGRUM_POS[0] + 0.1, ACT2_MALGRUM_POS[1] - 0.3, ACT2_PIT_SNOW_Z + 1.45], color: '#c44aff', intensity: 2.4, distance: 8.5 },
+      { at: [784, -589, ACT2_PIT_SNOW_Z + 4.4], color: '#c81c48', intensity: 9.0, distance: 15 },
+    );
+  } else if (panel === 'bar7EatClose') {
+    // 翠绿 + 紫金圣光在暗红肉崖间爆发交织（偏后补亮崖壁，前面轻补不冲白雪球躯干，3 颗纽扣清晰锐利！）
+    fxLights.push(
+      { at: [ACT2_EAT_PLEASANT_POS[0] - 0.9, ACT2_EAT_PLEASANT_POS[1] + 0.9, ACT2_PIT_SNOW_Z + 1.45], color: '#38ff90', intensity: 3.4, distance: 9 },
+      { at: [ACT2_EAT_MALGRUM_POS[0] + 0.9, ACT2_EAT_MALGRUM_POS[1] + 0.9, ACT2_PIT_SNOW_Z + 1.45], color: '#d452ff', intensity: 4.0, distance: 9.5 },
+      { at: [ACT2_EAT_GOLEM_POS[0], ACT2_EAT_GOLEM_POS[1] - 1.85, ACT2_PIT_SNOW_Z + 2.05], color: '#ffca52', intensity: 1.25, distance: 7.5 },
+      { at: [784, -589, ACT2_PIT_SNOW_Z + 4.2], color: '#c81844', intensity: 9.5, distance: 15 },
+    );
+  } else if (isEyesClose) {
+    // 零正面冰蓝洗白光！暖橙侧光塑出浓郁焦橙木纹南瓜皮，冰蓝背光只勾暗崖与外轮廓，让自发光冰蓝眼焰极度刺目！
+    fxLights.push(
+      { at: [ACT2_PIT_GOLEM[0] - 1.5, ACT2_PIT_GOLEM[1] - 1.6, ACT2_PIT_SNOW_Z + 2.15], color: '#ff8a28', intensity: 6.4, distance: 9.5 },
+      { at: [ACT2_PIT_GOLEM[0] + 1.1, ACT2_PIT_GOLEM[1] + 1.3, ACT2_PIT_SNOW_Z + 2.35], color: '#46d4ff', intensity: 7.5, distance: 11 },
+    );
   } else if (isTitanFull) {
-    fxLights.push({
-      at: [ACT2_TITAN_POS[0] - 8, ACT2_TITAN_POS[1] - 10, ACT2_TITAN_POS[2] + 22],
-      color: '#9ee8ff',
-      intensity: 95,
-      distance: 95,
-    });
+    // 西北正面圣光侧主光 + 冰蓝与暖金圣辉背侧轮廓，让纯白 30 格泰坦、3 颗炭黑纽扣与焦橙南瓜在呼啸暮雪中霸气降临！
+    fxLights.push(
+      { at: [ACT2_TITAN_POS[0] - 18, ACT2_TITAN_POS[1] + 18, ACT2_TITAN_POS[2] + 30], color: '#fff3de', intensity: 92, distance: 108 },
+      { at: [ACT2_TITAN_POS[0] + 12, ACT2_TITAN_POS[1] - 12, ACT2_TITAN_POS[2] + 34], color: '#9ee8ff', intensity: 95, distance: 110 },
+      { at: [ACT2_TITAN_POS[0] + 4, ACT2_TITAN_POS[1] + 14, ACT2_TITAN_POS[2] + 36], color: '#fff0c8', intensity: 65, distance: 95 },
+    );
   }
 
+  const skyColor = isTitanFull
+    ? '#34557a'
+    : isEyesClose
+      ? '#0a1426'
+      : panel === 'bar3Mountain' || panel === 'bar4TwoHearts'
+        ? '#2c0b1f'
+        : '#16050f';
+  const fogColor = isTitanFull
+    ? '#4a6c92'
+    : isEyesClose
+      ? '#101f38'
+      : panel === 'bar3Mountain' || panel === 'bar4TwoHearts'
+        ? '#3b1028'
+        : '#240816';
+  const colorGrade: [number, number, number] = isTitanFull
+    ? [1.02, 1.02, 1.06]
+    : isEyesClose
+      ? [1.06, 0.96, 1.04]
+      : panel === 'bar6PitPlants' || panel === 'bar7EatClose'
+        ? [1.02, 0.99, 1.04]
+        : [1.08, 0.9, 0.96];
+
   const post: ToonPostConfig = {
-    focusDist: panel === 'bar3Mountain' ? 2.1 : isPitPanel ? 3.5 : isTitanFull ? 44 : 2.1,
-    focusRange: panel === 'bar3Mountain' ? 2.8 : isPitPanel ? 3.2 : 110,
-    dofBlur: panel === 'bar3Mountain' ? 3.6 : isPitPanel ? 4.4 : 1.0,
-    outlinePx: isTitanFull ? 2.2 : 2.5,
+    focusDist: panel === 'bar3Mountain' ? 2.8 : isPitPanel ? 3.5 : isTitanFull ? 44 : 4.5,
+    focusRange: panel === 'bar3Mountain' ? 8.0 : isPitPanel ? 3.6 : 110,
+    dofBlur: panel === 'bar3Mountain' ? 1.1 : isEyesClose ? 2.6 : isPitPanel ? 2.6 : 0.7,
+    outlinePx: isEyesClose ? 2.8 : isTitanFull ? 2.3 : 2.5,
     outlineMaxDist: 195,
-    outlineColor: isBlueAwaken ? '#0a1020' : '#10040a',
-    bloomThreshold: 0.72,
-    bloomIntensity: isBlueAwaken ? 0.82 : 0.62,
-    vignette: 0.54,
-    frostVignette: isTitanFull ? 0.42 : isEyesClose ? 0.25 : 0,
+    outlineColor: isBlueAwaken ? '#080e1c' : '#10040a',
+    bloomThreshold: panel === 'bar7EatClose' ? 0.85 : panel === 'bar6PitPlants' ? 0.8 : isEyesClose ? 0.68 : 0.74,
+    bloomIntensity:
+      isEyesClose ? 0.9 : isTitanFull ? 0.64 : panel === 'bar6PitPlants' ? 0.42 : panel === 'bar7EatClose' ? 0.34 : 0.56,
+    vignette: isTitanFull ? 0.42 : 0.52,
+    frostVignette: isTitanFull ? 0.3 : isEyesClose ? 0.12 : 0,
     fisheye,
     radialBlur,
-    colorGrade: isBlueAwaken ? [0.92, 1.04, 1.15] : [1.08, 0.89, 0.95],
-    exposure: isBlueAwaken ? 1.06 : 1.02,
+    colorGrade,
+    exposure: isTitanFull ? 1.03 : isEyesClose ? 1.04 : panel === 'bar6PitPlants' || panel === 'bar7EatClose' ? 0.98 : 1.02,
     flash,
     flashColor,
   };
@@ -319,18 +360,21 @@ export default definePicture(seg, soundUrl, () => {
         height={seg.height}
         cam={cam}
         sec={sec}
-        skyColor={isTitanFull ? '#8ab4d8' : isEyesClose ? '#0d182b' : '#14050e'}
-        fogColor={isTitanFull ? '#a6c6df' : isEyesClose ? '#14243e' : '#240816'}
-        fogNear={isTitanFull ? 22 : isPitPanel ? 16 : 34}
-        fogFar={isTitanFull ? 195 : isPitPanel ? 135 : 320}
+        skyColor={skyColor}
+        fogColor={fogColor}
+        fogNear={isTitanFull ? 46 : isPitPanel ? 16 : 36}
+        fogFar={isTitanFull ? 245 : isPitPanel ? 135 : 320}
         post={post}
         fxLights={fxLights}
       >
-        <ambientLight intensity={isTitanFull ? 0.88 : 0.46} color={isBlueAwaken ? '#8ac0e8' : '#6e2846'} />
+        <ambientLight
+          intensity={isTitanFull ? 0.6 : isEyesClose ? 0.22 : panel === 'bar6PitPlants' || panel === 'bar7EatClose' ? 0.24 : 0.44}
+          color={isTitanFull ? '#9ec0e0' : isEyesClose ? '#6e5c6e' : '#6e2846'}
+        />
         <directionalLight
-          position={[-120, -95, 155]}
-          intensity={isTitanFull ? 1.55 : 1.25}
-          color={isBlueAwaken ? '#d8f2ff' : '#ff86a8'}
+          position={isTitanFull ? [-115, 115, 165] : [-120, -95, 155]}
+          intensity={isTitanFull ? 1.42 : isEyesClose ? 0.72 : panel === 'bar6PitPlants' || panel === 'bar7EatClose' ? 0.68 : 1.25}
+          color={isTitanFull ? '#fff3e2' : isEyesClose ? '#ffd8b0' : '#ff8ca8'}
           castShadow
         />
 
@@ -338,16 +382,16 @@ export default definePicture(seg, soundUrl, () => {
           cam={cam}
           corruptionStage={3}
           snowPurifyRadius={isTitanFull ? 44 : 0}
-          terrainGain={isTitanFull ? 1.05 : 0.96}
+          terrainGain={isTitanFull ? 1.0 : panel === 'bar6PitPlants' || panel === 'bar7EatClose' ? 0.8 : 0.96}
           showPitRim={isPitPanel}
         />
 
         {/* 活体三峰 Biomancy 血肉巨山（锁住雕塑微呼吸，绝不变形机器人） */}
         <LivingFleshMountainBoss
           sec={bossFreezeSec}
-          awakeProgress={isWavePanel ? 0.55 : panel === 'bar4TwoHearts' ? 0.35 : 0.22}
-          coreOverload={bossGhostPulse > 0 ? 2.8 : isWavePanel ? 1.7 : 1.25}
-          tentacleSweep={isWavePanel ? 0.65 : 0.16}
+          awakeProgress={isWavePanel ? 0.68 : panel === 'bar4TwoHearts' ? 0.38 : 0.25}
+          coreOverload={bossGhostPulse > 0 ? 2.8 : isWavePanel ? 1.85 : 1.35}
+          tentacleSweep={isWavePanel ? 0.82 : 0.2}
         />
 
         {/* Bar 3 两侧暗影血肉卫队（与第一幕无缝衔接） */}
@@ -360,25 +404,25 @@ export default definePicture(seg, soundUrl, () => {
           </group>
         )}
 
-        {/* Bar 5 血肉巨浪压顶单帧定格（progress 锁在最震撼压顶瞬间 0.86！） */}
+        {/* Bar 5 血肉巨浪压顶单帧定格（浪头前倾翻卷悬在左下前景小雪傀儡头顶数格处！） */}
         {isWavePanel && (
           <LivingFleshWall
             startX={836}
-            endX={794}
+            endX={805}
             centerY={-576}
-            progress={0.86}
+            progress={0.85}
             sec={bossFreezeSec}
-            width={46}
-            height={28}
+            width={48}
+            height={24}
           />
         )}
 
-        {/* Bar 8 满彩泰坦觉醒：8000 粒子白毛风初起，画面立刻鲜活！ */}
+        {/* Bar 8 满彩泰坦觉醒：呼啸初雪鲜活飘卷，克制密度不糊泰坦面容与纽扣 */}
         {isBlueAwaken && (
           <BlizzardDomain
             simSec={sec}
-            intensity={isTitanFull ? 0.88 : 0.38}
-            center={isTitanFull ? [ACT2_TITAN_POS[0] + 10, ACT2_TITAN_POS[1], ACT2_TITAN_POS[2] + 16] : [ACT2_PIT_GOLEM[0], ACT2_PIT_GOLEM[1], ACT2_PIT_SNOW_Z + 1.5]}
+            intensity={isTitanFull ? 0.45 : 0.32}
+            center={isTitanFull ? [ACT2_TITAN_POS[0] + 6, ACT2_TITAN_POS[1] + 4, ACT2_TITAN_POS[2] + 16] : [ACT2_PIT_GOLEM[0], ACT2_PIT_GOLEM[1], ACT2_PIT_SNOW_Z + 1.5]}
             avoidCam={cam.pos}
           />
         )}
@@ -403,11 +447,17 @@ export default definePicture(seg, soundUrl, () => {
           />
         )}
 
-        {/* Bar 6–7A 净土残雪双神物：怡人花 & 阴郁果 */}
-        {(panel === 'bar6PitPlants' || panel === 'bar7EatClose') && (
+        {/* Bar 6–7A 净土残雪双神物：Bar 6 独立绽放于残雪，Bar 7A 置于双臂两侧被温柔捧近完整同框 */}
+        {panel === 'bar6PitPlants' && (
           <group>
-            <TitanMiraclePlant kind="pleasant" loc={ACT2_PLEASANT_POS} sec={sec} eatenProgress={panel === 'bar7EatClose' ? 0.55 : 0} scale={1.12} />
-            <TitanMiraclePlant kind="malgrum" loc={ACT2_MALGRUM_POS} sec={sec} eatenProgress={panel === 'bar7EatClose' ? 0.45 : 0} scale={1.18} />
+            <TitanMiraclePlant kind="pleasant" loc={ACT2_PLEASANT_POS} sec={sec} eatenProgress={0} scale={1.12} />
+            <TitanMiraclePlant kind="malgrum" loc={ACT2_MALGRUM_POS} sec={sec} eatenProgress={0} scale={1.16} />
+          </group>
+        )}
+        {panel === 'bar7EatClose' && (
+          <group>
+            <TitanMiraclePlant kind="pleasant" loc={ACT2_EAT_PLEASANT_POS} sec={sec} eatenProgress={0.04} scale={0.82} />
+            <TitanMiraclePlant kind="malgrum" loc={ACT2_EAT_MALGRUM_POS} sec={sec} eatenProgress={0.04} scale={0.85} />
           </group>
         )}
       </ToonHandDrawnCanvas>

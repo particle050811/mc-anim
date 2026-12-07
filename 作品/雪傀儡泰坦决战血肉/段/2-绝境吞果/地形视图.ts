@@ -30,11 +30,18 @@ export const A2 = {
 } as const;
 
 export const ACT2_STANDOFF_POS: V3 = onGround(ANCHORS.act1StandOff[0], ANCHORS.act1StandOff[1], 1.0);
-export const ACT2_STARE_POS: V3 = onGround(ANCHORS.act2Stare[0], ANCHORS.act2Stare[1], 0);
+// Bar 4 仰视巨山落点略上移至纯净雪坡（避开山脚右下杂草遮挡，并进一步拉近血肉巨山压迫感）
+export const ACT2_STARE_POS: V3 = onGround(799.0, -574.5, 0.15);
+// Bar 5 血肉巨浪压顶专用雪坡落点（避开山脚杂草花丛，让翻卷浪头直接压在小雪傀儡头顶数格处）
+export const ACT2_WAVE_GOLEM_POS: V3 = onGround(794.0, -576.0, 0.25);
 export const ACT2_PIT_SNOW_Z = Math.floor(groundGameY(ANCHORS.act2Pit[0], -ANCHORS.act2Pit[1])) - 64 + 2;
-export const ACT2_PIT_GOLEM: V3 = [ANCHORS.act2Pit[0] - 0.55, ANCHORS.act2Pit[1] - 0.15, ACT2_PIT_SNOW_Z];
-export const ACT2_PLEASANT_POS: V3 = [ANCHORS.act2Pit[0] + 0.15, ANCHORS.act2Pit[1] + 0.45, ACT2_PIT_SNOW_Z];
-export const ACT2_MALGRUM_POS: V3 = [ANCHORS.act2Pit[0] + 1.05, ANCHORS.act2Pit[1] + 0.55, ACT2_PIT_SNOW_Z];
+export const ACT2_PIT_GOLEM: V3 = [ANCHORS.act2Pit[0] - 0.86, ANCHORS.act2Pit[1] - 0.18, ACT2_PIT_SNOW_Z];
+export const ACT2_PLEASANT_POS: V3 = [ANCHORS.act2Pit[0] + 0.25, ANCHORS.act2Pit[1] + 0.35, ACT2_PIT_SNOW_Z];
+export const ACT2_MALGRUM_POS: V3 = [ANCHORS.act2Pit[0] + 1.15, ANCHORS.act2Pit[1] + 0.25, ACT2_PIT_SNOW_Z];
+// Bar 7A 吞果特写专用捧物坐标：小雪傀儡正面微仰居中，双木臂清晰伸向左右两旁完整入画的翡翠怡人花与深紫阴郁果
+export const ACT2_EAT_GOLEM_POS: V3 = [ANCHORS.act2Pit[0], ANCHORS.act2Pit[1] + 0.5, ACT2_PIT_SNOW_Z];
+export const ACT2_EAT_PLEASANT_POS: V3 = [ANCHORS.act2Pit[0] - 0.58, ANCHORS.act2Pit[1] - 0.06, ACT2_PIT_SNOW_Z + 0.1];
+export const ACT2_EAT_MALGRUM_POS: V3 = [ANCHORS.act2Pit[0] + 0.58, ANCHORS.act2Pit[1] - 0.04, ACT2_PIT_SNOW_Z + 0.1];
 export const ACT2_TITAN_POS: V3 = onGround(ANCHORS.titanBase[0], ANCHORS.titanBase[1], 0);
 
 export type Act2PanelId =
@@ -60,7 +67,7 @@ export const act2PanelAt = (sec: number): Act2PanelId => {
 
 /** 第二幕纯机位（完全锁死地平线 roll=0，每张关键帧如海报定格 + 精准 2D 疾推甩镜与鱼眼弹回） */
 export const act2CamAt = (sec: number): Cam => {
-  // Bar 3（0.000–2.600s）：BV1TkhX6VEvz 奇数段 60:40 零帧硬切回跳，居中背影仰拍三峰血肉巨山！
+  // Bar 3（0.000–2.600s）：BV1TkhX6VEvz 奇数段 60:40 零帧硬切回跳，居中背影仰拍完整三峰血肉巨山与紫核！
   if (sec < A2.bar3End) {
     const midCut = A2.bar3End * 0.6; // 1.560s 零帧硬切回跳！
     const isB = sec >= midCut;
@@ -70,9 +77,10 @@ export const act2CamAt = (sec: number): Cam => {
     const gx = ACT2_STANDOFF_POS[0];
     const gy = ACT2_STANDOFF_POS[1];
     return {
-      pos: [gx - 1.92, gy, ACT2_STANDOFF_POS[2] + 0.88],
-      tgt: [gx + 6.5, gy, ACT2_STANDOFF_POS[2] + 4.95],
-      lens: 17.6 * (1 + 0.15 * u),
+      // 广角低仰并抬高目标 Z，完整框进三峰血肉冠顶、触须弧拱、脉动紫核与居中发光小雪傀儡背影
+      pos: [gx - 2.95, gy, ACT2_STANDOFF_POS[2] + 0.42],
+      tgt: [gx + 6.5, gy, ACT2_STANDOFF_POS[2] + 7.6],
+      lens: 14.5 * (1 + 0.1 * u),
       roll: 0,
     };
   }
@@ -80,9 +88,10 @@ export const act2CamAt = (sec: number): Cam => {
   // Bar 4（2.600–5.195s）：BV1rZgw6qEBn 2 心小雪傀儡仰视巨山！
   // 基准机位纹丝不动；中段 3.85–4.55s 复刻 bv2「疾推紫核 → 6f 对角甩镜 2 心雪傀儡 → 7f 拉回全景」
   if (sec < A2.bar4End) {
-    const basePos: V3 = [ACT2_STARE_POS[0] - 2.02, ACT2_STARE_POS[1] + 1.15, ACT2_STARE_POS[2] + 0.88];
-    const baseTgt: V3 = [858, -579, 96.2];
-    const baseLens = 18.2;
+    // 坡下低仰 + 中长焦压缩：右下完整呈现南瓜头+纯白胸球+木棍臂+2红心（零杂草遮挡），左上占满完整三峰巨山冠顶与紫核（留天际余韵）！
+    const basePos: V3 = [ACT2_STARE_POS[0] - 3.3, ACT2_STARE_POS[1] + 1.65, ACT2_STARE_POS[2] - 0.5];
+    const baseTgt: V3 = [856, -576.8, 101.2];
+    const baseLens = 19.4;
 
     // 2.60–2.95s 3f 红闪后 1.35× 砸入急拉回 1.0×（复刻 bv3 f036–f046！）
     const entryMul = 1 + 0.35 * Math.exp(-Math.max(0, sec - A2.bar3End) / 0.11);
@@ -138,38 +147,45 @@ export const act2CamAt = (sec: number): Cam => {
     };
   }
 
-  // Bar 5（5.195–7.790s）：血肉巨浪压顶定格漫画画格（100% 锁姿，仅慢推 12% + 首帧 1.28× 拉远）
+  // Bar 5（5.195–7.790s）：戏剧性低角度对角线机位——左下前景举臂抵抗的大清晰纯白小雪傀儡（零杂草！）直面头顶完整翻卷血肉海啸！
   if (sec < A2.bar5End) {
-    const cx = 801;
-    const cy = -620;
-    const cz = groundSceneZ(cx, cy) + 14.5;
     return steadyPosterCam(
       sec,
-      { pos: [cx, cy, cz], tgt: [808, -577, groundSceneZ(806, -578) + 9.5], lens: 19.8, roll: 0 },
-      { start: A2.bar4End, end: A2.bar5End, pushZoom: 0.12, entryZoomOut: 0.28 },
+      {
+        pos: [791.0, -579.2, 48.5],
+        tgt: [803.5, -573.8, ACT2_WAVE_GOLEM_POS[2] + 11.8],
+        lens: 13.8,
+        roll: 0,
+      },
+      { start: A2.bar4End, end: A2.bar5End, pushZoom: 0.1, entryZoomOut: 0.28 },
     );
   }
 
-  // Bar 6（7.790–10.390s）：净土残雪半心发现双神物定格画格（零 3D 走位！）
+  // Bar 6（7.790–10.390s）：低贴雪面近中景——暗红血肉裂崖严密环抱满框（零角落树梢/远坡露角），凸显最后一片净雪与翡翠/深紫双神物！
   if (sec < A2.bar6End) {
     return steadyPosterCam(
       sec,
-      { pos: [786.3, -599.5, ACT2_PIT_SNOW_Z + 2.65], tgt: [784.1, -593.9, ACT2_PIT_SNOW_Z + 0.95], lens: 28.5, roll: 0 },
-      { start: A2.bar5End, end: A2.bar6End, pushZoom: 0.1, entryZoomOut: 0.18 },
+      {
+        pos: [784.42, -597.8, ACT2_PIT_SNOW_Z + 1.0],
+        tgt: [784.38, -593.55, ACT2_PIT_SNOW_Z + 1.03],
+        lens: 29.8,
+        roll: 0,
+      },
+      { start: A2.bar5End, end: A2.bar6End, pushZoom: 0.08, entryZoomOut: 0.18 },
     );
   }
 
-  // Bar 7A（10.390–11.685s）：吞果爆发紧景定格（2 拍）
+  // Bar 7A（10.390–11.685s）：低仰英雄近景——正面双臂张开捧近翡翠怡人花与紫光阴郁果，暗红血肉裂崖完整铺满背景！
   if (sec < A2.blackStart) {
     return steadyPosterCam(
       sec,
       {
-        pos: [ACT2_PIT_GOLEM[0] + 0.45, ACT2_PIT_GOLEM[1] - 3.05, ACT2_PIT_SNOW_Z + 1.35],
-        tgt: [ACT2_PIT_GOLEM[0] + 0.45, ACT2_PIT_GOLEM[1] + 0.3, ACT2_PIT_SNOW_Z + 1.15],
-        lens: 32,
+        pos: [784.08, -597.15, ACT2_PIT_SNOW_Z + 0.78],
+        tgt: [784.0, -593.55, ACT2_PIT_SNOW_Z + 1.02],
+        lens: 31.6,
         roll: 0,
       },
-      { start: A2.bar6End, end: A2.blackStart, pushZoom: 0.14, entryZoomOut: 0.22 },
+      { start: A2.bar6End, end: A2.blackStart, pushZoom: 0.09, entryZoomOut: 0.22 },
     );
   }
 
@@ -183,32 +199,33 @@ export const act2CamAt = (sec: number): Cam => {
     };
   }
 
-  // Bar 8A（12.985–14.283s）：白闪满彩——正面霜焰双眸骤燃特写定格！
+  // Bar 8A（12.985–14.283s）：白闪满彩——低仰正面焦橙雕刻南瓜 + 刺目冰蓝霜焰双眸骤燃特写定格（暗红肉崖与夜雪满框零杂角）！
   if (sec < A2.titanFull) {
     // 14.08–14.283s 末尾 6f@30fps bv2 鱼眼猛推蓄力
     const preWarp = clamp01((sec - (A2.titanFull - 0.2)) / 0.2);
     return steadyPosterCam(
       sec,
       {
-        pos: [ACT2_PIT_GOLEM[0] + 0.08, ACT2_PIT_GOLEM[1] - 2.95, ACT2_PIT_SNOW_Z + 1.25],
-        tgt: [ACT2_PIT_GOLEM[0], ACT2_PIT_GOLEM[1], ACT2_PIT_SNOW_Z + 1.56],
-        lens: 33 * (1 + preWarp * 0.42),
+        pos: [ACT2_PIT_GOLEM[0] - 0.08, ACT2_PIT_GOLEM[1] - 2.85, ACT2_PIT_SNOW_Z + 1.14],
+        tgt: [ACT2_PIT_GOLEM[0], ACT2_PIT_GOLEM[1], ACT2_PIT_SNOW_Z + 1.54],
+        lens: 38.5 * (1 + preWarp * 0.42),
         roll: 0,
       },
-      { start: A2.bar7End, end: A2.titanFull, pushZoom: 0.1, entryZoomOut: 0.32 },
+      { start: A2.bar7End, end: A2.titanFull, pushZoom: 0.08, entryZoomOut: 0.32 },
     );
   }
 
-  // Bar 8B（14.283–16.225s）：bv2 鱼眼吸镜弹回 → 30 格纯白雪傀儡泰坦低仰英雄满身定格（零蓝冰甲、零血条！）
+  // Bar 8B（14.283–16.225s）：bv2 鱼眼吸镜弹回 → 西北开阔平雪原低仰大广角（彻底甩开右缘云杉树与左缘土坡，0% 遮挡！），
+  // 完整拍出顶天立地的 30 格纯白雪傀儡泰坦全身 + 3 颗炭黑纽扣 + 焦橙冰蓝南瓜头 + 经典双木棍臂 + 远方血肉巨山！
   return steadyPosterCam(
     sec,
     {
-      pos: onGround(764, -606, 17),
-      tgt: [ANCHORS.titanBase[0] + 4, ANCHORS.titanBase[1], groundSceneZ(ANCHORS.titanBase[0], ANCHORS.titanBase[1]) + 18],
-      lens: 18.8,
+      pos: [768, -536, 51.0],
+      tgt: [808, -560, groundSceneZ(ANCHORS.titanBase[0], ANCHORS.titanBase[1]) + 19.0],
+      lens: 18.0,
       roll: 0,
     },
-    { start: A2.titanFull, end: A2.end, pushZoom: 0.14, entryZoomOut: 0.48 },
+    { start: A2.titanFull, end: A2.end, pushZoom: 0.08, entryZoomOut: 0.48 },
   );
 };
 
