@@ -1,5 +1,6 @@
-// 资产锁 assets/资产锁/（工具生成，人不手改）：一件资产一个文件 <id>.json（id 里的 / 就是子目录），内容 { lib, sha256, size, suffix }，键排序、UTF-8、缩进 2。
-// 一件一个文件是为了并行的 Agent 各自登记资产时不撞同一个文件（以前整份一个 JSON，合并冲突 26 次，用户 11-06「按你的想法优化」）。
+// 资产锁 assets/资产锁/（工具生成，人不手改）：按 id 首段大类分片为 <类>.jsonl（每行一条紧凑 JSON，id 在首位、其余键排序、按 id 码位排序、UTF-8 末尾换行）。
+// 以前单文件 资产锁.json 合并冲突 26 次，改成一件一文件后又产生 3,500+ 个小文件占 ~14 MB APFS 块和数千次读盘；
+// 改为按大类分片 .jsonl + .gitattributes merge=union：全仓从 3,541 个文件降到 ~43 个，并行追加不同资产免冲突，同 id 改出两行时 readAssetLock 立即报重复。
 // 登记在作品资产表（<作品根>/资产表/）的 id 写在 <作品根>/资产锁/，格式一样；一部作品用的是两份并起来（读作品资产锁）。
 // 字节按内容寻址放在数据根：可见性=私有 的进 私有/，其余进 store/，路径 <库>/<sha 前 2 位>/<sha256>，无后缀，只增不改。
 // 这个文件也被 remotion.config.ts 打进 Remotion 的配置包，只能用 Node 自带模块和本仓库的纯 TS。
@@ -18,35 +19,72 @@ export type AssetLock = Record<string, LockEntry>;
 /** 锁目录 */
 export const assetLockPath = () => path.join(codeRoot(), 'assets', '资产锁');
 export const workAssetLockPath = (workRoot: string) => path.join(workRoot, '资产锁');
-/** 一件资产的锁文件 */
-export const lockFilePath = (lockDir: string, id: string) => `${path.join(lockDir, ...id.split('/'))}.json`;
+/** 资产 id 归属的分片名（取首段大类，同 assets/registry/<类>.toml） */
+export const lockShardName = (id: string) => {
+  const slash = id.indexOf('/');
+  return slash > 0 ? id.slice(0, slash) : '_';
+};
+/** 一件资产所在的分片锁文件（<锁目录>/<大类>.jsonl） */
+export const lockShardPath = (lockDir: string, id: string) => path.join(lockDir, `${lockShardName(id)}.jsonl`);
 
-const lockText = (entry: LockEntry) => {
-  // 字段排序，和 Python json.dumps(sort_keys=True, ensure_ascii=False, indent=2) 写出的逐字节一样
-  const sortedLock = Object.fromEntries(Object.keys(entry).sort().map((k) => [k, (entry as Record<string, unknown>)[k]]));
-  return JSON.stringify(sortedLock, null, 2) + '\n';
+/** 单条锁记录的规范化 JSON 行：id 在首位，其余非 undefined 字段按键名排序，无多余空格（和 Python json.dumps(..., separators=(",", ":")) 逐字节一致） */
+export const formatLockLine = (id: string, entry: LockEntry): string => {
+  const ordered: Record<string, unknown> = { id };
+  for (const k of Object.keys(entry).sort()) {
+    const v = (entry as Record<string, unknown>)[k];
+    if (v !== undefined) ordered[k] = v;
+  }
+  return JSON.stringify(ordered);
 };
 
-/** 整份一个文件的旧格式还在（老分支合进来又带回来）就报错，不悄悄漏掉它里面的条目 */
+const codepointCompare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** 旧格式还在（老分支合进来又带回来）就报错，不悄悄漏掉它里面的条目 */
 const rejectOldFormat = (lockDir: string) => {
-  if (fs.existsSync(`${lockDir}.json`)) throw new Error(`${lockDir}.json 是整份一个文件的旧资产锁，现在一件资产一个文件放 ${lockDir}/：把它的条目并进去（写资产锁）再删掉它`);
+  if (fs.existsSync(`${lockDir}.json`)) throw new Error(`${lockDir}.json 是整份一个文件的旧资产锁，现在按大类分片为 <类>.jsonl 放 ${lockDir}/：把它的条目并进去（writeAssetLock）再删掉它`);
+  if (!fs.existsSync(lockDir)) return;
+  for (const rel of fs.readdirSync(lockDir, { recursive: true }) as string[]) {
+    if (rel.endsWith('.json')) {
+      throw new Error(`${path.join(lockDir, rel)} 是旧版单件 .json 资产锁，现在按大类分片为 <类>.jsonl 放 ${lockDir}/ 顶层：把条目并进去再删掉旧 .json`);
+    }
+    if (rel.endsWith('.jsonl') && (rel.includes(path.sep) || rel.includes('/'))) {
+      throw new Error(`${path.join(lockDir, rel)} 放错了层级：分片锁文件只能放在 ${lockDir}/ 顶层`);
+    }
+  }
 };
 
 export const readAssetLock = (lockDir = assetLockPath()): AssetLock => {
   rejectOldFormat(lockDir);
   if (!fs.existsSync(lockDir)) return {};
   const entries: [string, LockEntry][] = [];
-  for (const rel of fs.readdirSync(lockDir, { recursive: true }) as string[]) {
-    if (!rel.endsWith('.json')) continue;
-    const f = path.join(lockDir, rel);
-    try {
-      entries.push([rel.slice(0, -'.json'.length).split(path.sep).join('/'), JSON.parse(fs.readFileSync(f, 'utf8')) as LockEntry]);
-    } catch (e) {
-      throw new Error(`${f} 读不了：${(e as Error).message}`);
+  const seen = new Map<string, string>();
+  for (const name of fs.readdirSync(lockDir).sort()) {
+    if (!name.endsWith('.jsonl')) continue;
+    const shard = name.slice(0, -'.jsonl'.length);
+    const f = path.join(lockDir, name);
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!.trim();
+      if (!line) continue;
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(line) as Record<string, unknown>;
+      } catch (e) {
+        throw new Error(`${f}:${i + 1} 读不了：${(e as Error).message}`);
+      }
+      const id = parsed.id;
+      if (typeof id !== 'string' || !id) throw new Error(`${f}:${i + 1} 缺字符串字段 id`);
+      if (lockShardName(id) !== shard) throw new Error(`${f}:${i + 1} 的「${id}」不该放在 ${name}（应放 ${lockShardName(id)}.jsonl）`);
+      if (seen.has(id)) {
+        throw new Error(`${f}:${i + 1}：资产锁里重复出现了「${id}」（先前出现在 ${seen.get(id)}；若是 git merge=union 合并同一件资产改出的两行，请保留要的那一行）`);
+      }
+      seen.set(id, `${name}:${i + 1}`);
+      const { id: _ignored, ...rest } = parsed;
+      entries.push([id, rest as unknown as LockEntry]);
     }
   }
-  // 键按 id 排（和以前整份 JSON 的键序一样），不按文件路径排
-  return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  // 键按 id 码位排（和以前整份 JSON、单件 .json 的键序完全一致）
+  return Object.fromEntries(entries.sort(([a], [b]) => codepointCompare(a, b)));
 };
 
 /** 打包一部作品用的锁：共用的 assets/资产锁/ 并上 <作品根>/资产锁/（没有就只用共用的）；同一个 id 两边都有就报错。
@@ -258,21 +296,35 @@ export const applyResourcePack = (assetLock: AssetLock, workRoot: string, packSe
   return { ...assetLock, ...resourcePackLock.overrides };
 };
 
-/** 让目录里的锁文件和 锁 一样：内容变了的才重写，锁里没有的删掉（空目录一并删），没变的文件不碰 */
+/** 让目录里的分片锁文件和 assetLock 一样：内容变了的分片才重写，没变的不碰，已空的分片删掉 */
 export const writeAssetLock = (assetLock: AssetLock, lockDir = assetLockPath()) => {
   rejectOldFormat(lockDir);
-  const existing = readAssetLock(lockDir);
+  const byShard = new Map<string, [string, LockEntry][]>();
   for (const [id, entry] of Object.entries(assetLock)) {
-    const f = lockFilePath(lockDir, id);
-    const text = lockText(entry);
-    if (existing[id] && fs.readFileSync(f, 'utf8') === text) continue;
-    fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, text, 'utf8');
+    const shard = lockShardName(id);
+    const list = byShard.get(shard);
+    if (list) list.push([id, entry]);
+    else byShard.set(shard, [[id, entry]]);
   }
-  for (const id of Object.keys(existing)) {
-    if (id in assetLock) continue;
-    fs.rmSync(lockFilePath(lockDir, id));
-    for (let d = path.dirname(lockFilePath(lockDir, id)); d !== lockDir && !fs.readdirSync(d).length; d = path.dirname(d)) fs.rmdirSync(d);
+  for (const [shard, pairs] of byShard) {
+    pairs.sort(([a], [b]) => codepointCompare(a, b));
+    const text = `${pairs.map(([id, entry]) => formatLockLine(id, entry)).join('\n')}\n`;
+    const target = path.join(lockDir, `${shard}.jsonl`);
+    if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === text) continue;
+    fs.mkdirSync(lockDir, { recursive: true });
+    const tmp = `${target}.写入中-${process.pid}`;
+    try {
+      fs.writeFileSync(tmp, text, 'utf8');
+      fs.renameSync(tmp, target);
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  }
+  if (!fs.existsSync(lockDir)) return;
+  for (const name of fs.readdirSync(lockDir)) {
+    if (!name.endsWith('.jsonl')) continue;
+    const shard = name.slice(0, -'.jsonl'.length);
+    if (!byShard.has(shard)) fs.rmSync(path.join(lockDir, name));
   }
 };
 

@@ -208,9 +208,16 @@ def organize(raw, spell=None, work_root=None, extra=None):
     class_summaries = sorted(by_class.values(), key=lambda k: -k["数量"])
     registered = set()
     if work_root:
+        lock_ids: set[str] = set()
+        for lock_dir in (Path(work_root) / "资产锁", Path(__file__).resolve().parents[2] / "assets" / "资产锁"):
+            if not lock_dir.is_dir():
+                continue
+            for shard in lock_dir.glob("*.jsonl"):
+                for line in shard.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        lock_ids.add(json.loads(line)["id"])
         for texture_name in texture_names:
-            id = texture_asset_id(texture_name)
-            if (Path(work_root) / "资产锁" / f"{id}.json").is_file() or (Path(__file__).resolve().parents[2] / "assets" / "资产锁" / f"{id}.json").is_file():
+            if texture_asset_id(texture_name) in lock_ids:
                 registered.add(texture_name)
     summary = {
         "粒子数": len(particles),
