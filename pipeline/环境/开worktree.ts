@@ -2,7 +2,7 @@
 // 依赖：在 worktree 里 pnpm install --frozen-lockfile（用户 11-06 定换 pnpm、三系统一个做法）。pnpm 从全机共用的 store 导进来，
 //   macOS 是 APFS 克隆、Windows 和 Linux 是硬链接，store 里有的不下载，几秒装完、几乎不多占盘；各 worktree 的 node_modules 互相独立，
 //   分支改了依赖也只装自己的。缓存（.cache）各检出自己生，浏览器在数据根（渲/浏览器.ts），都不跟过来。
-// anim.local.toml 不拷（worktree 里没有就读主检出那份）；.venv 不拷（没有就走 uv run，uv 自己有全局缓存）；
+// anim.local.toml 不拷（worktree 里没有就读主检出那份）；.venv 不拷（uv.lock 和主检出一致时 ruff、pyright、pytest、日常配音直接只读复用主检出的 .venv，改了锁再走 uv run）；
 // 不进 Git 的 .claude/skills 复制过去，从别的仓库拷来的技能（image-flow）直接从源仓库现拷（技能拷贝.ts）。
 import fs from 'node:fs';
 import path from 'node:path';

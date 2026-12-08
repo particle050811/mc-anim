@@ -124,16 +124,18 @@ const checkRepoBundle = async (c: CheckContext, report: CheckReport, assetLock: 
   if (bundleSet.issues.length) return;
   const r = compareBytes(bundleSet, c.absPath(c.workDir));
   const privateSha = new Map(Object.entries(assetLock).filter(([, l]) => l.lib === '私有').map(([id, l]) => [l.sha256, id]));
+  const stripGz = (name: string) => name.replace(/\.gz$/, '');
   const fixHint = '（anim assets vendor 照当前代码重写）';
-  if (r.added.length) report.错(`${bytesDir}/ 缺 ${r.added.length} 件：${r.added.slice(0, 5).map((rel) => bundleSet.files.get(rel.split('/')[1]!)!.ids.join('、')).join('；')}${r.added.length > 5 ? ' 等' : ''}${fixHint}`, bytesDir);
+  if (r.added.length) report.错(`${bytesDir}/ 缺 ${r.added.length} 件：${r.added.slice(0, 5).map((rel) => bundleSet.files.get(stripGz(rel.split('/')[1]!))!.ids.join('、')).join('；')}${r.added.length > 5 ? ' 等' : ''}${fixHint}`, bytesDir);
   for (const rel of r.changed) report.错(`${bytesDir}/${rel} 的内容 sha256 和文件名对不上${fixHint}`, `${bytesDir}/${rel}`);
   for (const rel of r.removed) {
-    const privateAsset = privateSha.get(rel.split('/').at(-1)!);
+    const privateAsset = privateSha.get(stripGz(rel.split('/').at(-1)!));
     if (privateAsset) report.错(`${bytesDir}/${rel} 是私有资产「${privateAsset}」的字节，不能随仓库发${fixHint}`, `${bytesDir}/${rel}`);
-    else report.错(`${bytesDir}/${rel} 多余：${repoTableName} 的段现在用不到，或不是 <sha 前两位>/<sha256>${fixHint}`, `${bytesDir}/${rel}`);
+    else report.错(`${bytesDir}/${rel} 多余：${repoTableName} 的段现在用不到，或不是 <sha 前两位>/<sha256>[.gz]${fixHint}`, `${bytesDir}/${rel}`);
   }
   if (!r.added.length && !r.changed.length && !r.removed.length) {
-    report.infoLines.push(`随仓库：${bundleSet.segKeys.length} 段要的 ${r.fileCount} 件字节（${(r.size / 1e6).toFixed(1)} MB）都在 ${bytesDir}/、sha 对；私有不带 ${bundleSet.privateFiles.length} 件${bundleSet.privateLibItems.size ? `，私有/ 库的 ${bundleSet.privateLibItems.size} 件不随仓库（挂 Release 的才带）` : ''}`);
+    const diskNote = r.diskSize !== undefined && r.diskSize < r.size ? `，盘上 ${(r.diskSize / 1e6).toFixed(1)} MB` : '';
+    report.infoLines.push(`随仓库：${bundleSet.segKeys.length} 段要的 ${r.fileCount} 件字节（${(r.size / 1e6).toFixed(1)} MB${diskNote}）都在 ${bytesDir}/、sha 对；私有不带 ${bundleSet.privateFiles.length} 件${bundleSet.privateLibItems.size ? `，私有/ 库的 ${bundleSet.privateLibItems.size} 件不随仓库（挂 Release 的才带）` : ''}`);
   }
 };
 

@@ -7,6 +7,7 @@ import { CheckReport, type CheckContext } from '../../源码/上下文.ts';
 import { tryRun, tryRunAsync } from '../../环境/子进程.ts';
 import { isWindows, config } from '../../环境/配置.ts';
 import { codeRoot } from '../../环境/路径.ts';
+import { resolveVenvBin, resolveVenvRoot } from '../../环境/python环境.ts';
 
 const packageDir = (pkg: string) => path.dirname(createRequire(import.meta.url).resolve(`${pkg}/package.json`));
 
@@ -89,8 +90,9 @@ const runTscAsync = async (c: CheckContext, report: CheckReport) => {
 };
 
 const ruffCmd = () => {
-  const localBin = path.join(codeRoot(), '.venv', isWindows ? 'Scripts' : 'bin', isWindows ? 'ruff.exe' : 'ruff');
-  const commandArgs = fs.existsSync(localBin) ? [localBin] : ['uv', 'run', '--frozen', '--project', codeRoot(), 'ruff'];
+  // ruff 是工具二进制（同 tsc、pyright 取自本仓库 codeRoot()），不在 c.root 找：测试夹具的临时仓库没有 uv.lock，只靠 cwd: c.root 扫样例文件
+  const venvBin = resolveVenvBin(codeRoot(), 'ruff');
+  const commandArgs = venvBin ? [venvBin] : ['uv', 'run', '--frozen', '--project', codeRoot(), 'ruff'];
   return [...commandArgs, 'check', '--no-cache', '--output-format', 'concise', '.'];
 };
 
@@ -106,7 +108,17 @@ const runRuffAsync = async (c: CheckContext, report: CheckReport) => {
   if (r.exitCode !== 0) collectErrors(c, r.stdout + r.stderr, report, 'ruff', /:\d+:\d+: /);
 };
 
-const pyrightCmd = (c: CheckContext) => [process.execPath, path.join(packageDir('pyright'), 'index.js'), '--project', c.root];
+const pyrightCmd = (c: CheckContext) => {
+  // pyproject.toml 里 venvPath = "."；worktree 没建 .venv 时通过 --venvpath 复用主检出（uv.lock 一致）
+  const sharedVenvRoot = fs.existsSync(path.join(c.root, '.venv')) ? null : resolveVenvRoot(c.root);
+  return [
+    process.execPath,
+    path.join(packageDir('pyright'), 'index.js'),
+    '--project',
+    c.root,
+    ...(sharedVenvRoot ? ['--venvpath', sharedVenvRoot] : []),
+  ];
+};
 
 export const runPyright = (c: CheckContext, report: CheckReport) => {
   const r = tryRun(pyrightCmd(c), { cwd: c.root });

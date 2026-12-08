@@ -1,15 +1,18 @@
 // 随仓库发的字节（用户 10-25 定「这个渲片用到的贴图 音频都放上去」，见 docs/决策/0005-随仓库发字节.md）：
-// <作品根>/字节/<sha 前两位>/<sha256> 只放 <作品根>/随仓库.toml 列的段渲片要用的非私有资产（用户点名的范围，不扩大），布局同数据根 store/，按内容寻址。
+// <作品根>/字节/<sha 前两位>/<sha256>[.gz] 只放 <作品根>/随仓库.toml 列的段渲片要用的非私有资产（用户点名的范围，不扩大），布局同数据根 store/，按内容寻址。
+// 可压缩的字节（如大 JSON 方块表）由 vendor 存成确定性 .gz（固定 gzip 头 mtime=0、OS=0xff，跨平台逐字节一致），文件名仍用原始未压缩内容的 sha256；
+// 补字节（fillBytes）透明解压并核对解压后 sha256，写进数据根 store/ 的永远是未压缩原始字节，段指纹不受任何影响。
 // 集合按当前代码现算：这些段的 画面、段.ts、设置.ts、作品外壳（和段指纹同一组入口）沿依赖图走到的 asset:，加 cue 里的资产、台词的配音，
 // 加 anim film 自己要读的（音效起音；有台词时字幕卡的像素字）。可见性是私有的一律不带：私有配乐缺了换静音（资产/私有配乐.ts）。
 // 字节在 私有/ 库、可见性已改成公开的（用户 11-13 定全部公开，库不搬，见 docs/决策/0017-全部公开.md）记进 私有库件：随仓库的 字节/ 只放 store 布局，不带它们，挂 Release 的带。
 // 选了材质包的段按它的选用取字节（材质包.toml，资产锁.ts 套材质包）：带的是换过的那份；环境变量的试样不算。
 // 同一个包里别的段（核对段等）import、又不在集合里的字节，公开仓库没有，打包时换成占位（缺字节.ts）。
 // anim assets vendor 照它重写 字节/（从数据根 store 拷、逐件核 sha），anim check 核对 字节/ 和集合一致；
-// anim film/still/studio 开头 补字节：字节/ 里数据根 store/ 还没有的核过 sha 补进去（APFS 克隆，别的文件系统退成普通复制），已有的不动。
+// anim film/still/studio 开头 补字节：字节/ 里数据根 store/ 还没有的核过 sha 补进去（未压缩件用 APFS 克隆，.gz 解压写入），已有的不动。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { parse } from 'smol-toml';
 import { closure, type CheckContext } from '../源码/上下文.ts';
 import { readContent, readLineTable } from '../源码/内容.ts';
@@ -22,8 +25,38 @@ export const repoTableName = '随仓库.toml';
 export const bytesDirName = '字节';
 export const bytesDir = (workRoot: string) => path.join(workRoot, bytesDirName);
 
-const fileSha = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-const shaNamePattern = /^[0-9a-f]{64}$/;
+const bufferSha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+const fileSha = (f: string) => bufferSha(fs.readFileSync(f));
+const bytesEntryPattern = /^([0-9a-f]{2})\/([0-9a-f]{64})(\.gz)?$/;
+/** gzip 压缩后体积不到原始 90% 且至少省 256 字节时存 .gz；已压缩的 png/ogg/m4a 保持原样不增耗 */
+const gzipMaxRatio = 0.9;
+const gzipMinSavingsBytes = 256;
+
+/** RFC 1952 确定性 gzip：清零头里的 mtime（4..7 字节）并将 OS 字节（第 9 字节）设为 0xff，确保 macOS/Linux/Windows 输出逐字节一致 */
+const deterministicGzip = (raw: Buffer): Buffer => {
+  const gz = zlib.gzipSync(raw, { level: 9 });
+  if (gz.length >= 10) {
+    gz[4] = 0;
+    gz[5] = 0;
+    gz[6] = 0;
+    gz[7] = 0;
+    gz[9] = 0xff;
+  }
+  return gz;
+};
+
+const chooseVendorPayload = (raw: Buffer): { gz: boolean; bytes: Buffer } => {
+  const gz = deterministicGzip(raw);
+  if (gz.length < raw.length * gzipMaxRatio && raw.length - gz.length >= gzipMinSavingsBytes) {
+    return { gz: true, bytes: gz };
+  }
+  return { gz: false, bytes: raw };
+};
+
+const readVendorRaw = (filePath: string, isGz: boolean): Buffer => {
+  const disk = fs.readFileSync(filePath);
+  return isGz ? zlib.gunzipSync(disk) : disk;
+};
 
 /** 随仓库.toml：段 = [段键或章, …]（章写成字符串，如 "2"；「全部」是清单里的每一段） */
 export const readRepoManifest = (text: string): { segment: string[] } => {
@@ -142,94 +175,157 @@ const existingBytes = (dir: string): Map<string, string> => {
 };
 
 /** 字节/ 里一件该在的相对路径 */
-const bytesRelPath = (sha: string) => `${sha.slice(0, 2)}/${sha}`;
+const bytesRelPath = (sha: string, gz = false) => `${sha.slice(0, 2)}/${sha}${gz ? '.gz' : ''}`;
 
-export type CompareResult = { added: string[]; changed: string[]; removed: string[]; fileCount: number; size: number };
+export type CompareResult = { added: string[]; changed: string[]; removed: string[]; fileCount: number; size: number; diskSize?: number };
 
-/** 字节/ 和集合比：缺的（添）、内容和文件名对不上的（改）、多余或放错位置的（删），都是相对 字节/ 的正斜杠路径 */
+/** 字节/ 和集合比：缺的（添）、内容和文件名对不上的（改）、多余或放错位置的（删），都是相对 字节/ 的正斜杠路径；未压缩与 .gz 均认，同一 sha 不能同时放两份 */
 export const compareBytes = (bundleSet: BundleSet, workRoot: string): CompareResult => {
   const dir = bytesDir(workRoot);
   const existing = existingBytes(dir);
-  const r: CompareResult = { added: [], changed: [], removed: [], fileCount: bundleSet.files.size, size: 0 };
+  const r: CompareResult = { added: [], changed: [], removed: [], fileCount: bundleSet.files.size, size: 0, diskSize: 0 };
   for (const [sha, { entry }] of bundleSet.files) {
     r.size += entry.size;
-    const rel = bytesRelPath(sha);
-    if (!existing.has(rel)) r.added.push(rel);
-    else if (fileSha(existing.get(rel)!) !== sha) r.changed.push(rel);
+    const rawRel = bytesRelPath(sha, false);
+    const gzRel = bytesRelPath(sha, true);
+    const hasRaw = existing.has(rawRel);
+    const hasGz = existing.has(gzRel);
+    if (!hasRaw && !hasGz) {
+      r.added.push(rawRel);
+      continue;
+    }
+    if (hasRaw && hasGz) r.removed.push(rawRel);
+    const primaryRel = hasGz ? gzRel : rawRel;
+    const primaryPath = existing.get(primaryRel)!;
+    r.diskSize! += fs.statSync(primaryPath).size;
+    try {
+      const raw = readVendorRaw(primaryPath, hasGz);
+      if (bufferSha(raw) !== sha) r.changed.push(primaryRel);
+    } catch {
+      r.changed.push(primaryRel);
+    }
   }
   for (const rel of existing.keys()) {
-    const m = /^([0-9a-f]{2})\/([0-9a-f]{64})$/.exec(rel);
+    const m = bytesEntryPattern.exec(rel);
     if (!m || !bundleSet.files.has(m[2]!) || m[1] !== m[2]!.slice(0, 2)) r.removed.push(rel);
   }
   return r;
 };
 
 /**
- * 照集合重写 <作品根>/字节/：缺的从数据根 store 拷（先核 store 里那份的 sha），内容不对的重拷，多余的删掉。
- * 只查 = true 时不写，只返回要做的改动。数据根里缺字节就报错，列出全部缺的。
+ * 照集合重写 <作品根>/字节/：缺的从数据根 store 拷（先核 store 里那份的 sha），可压缩的存确定性 .gz，内容不对或可压缩但仍是未压缩的重拷，多余的删掉。
+ * checkOnly = true 时不写，只返回 compareBytes 结果。数据根里缺字节就报错，列出全部缺的。
  */
 export const writeRepoBundle = (bundleSet: BundleSet, workRoot: string, dataRoot: string, checkOnly = false): CompareResult => {
   const dir = bytesDir(workRoot);
   const r = compareBytes(bundleSet, workRoot);
   if (checkOnly) return r;
+  const existing = existingBytes(dir);
+  const needsUpdate = new Set([...r.added, ...r.changed].map((rel) => bytesEntryPattern.exec(rel)![2]!));
+  // 已有未压缩件若压缩后能显著缩小，vendor 一并升级成 .gz（旧未压缩件随之删掉）
+  const upgradedShas = new Set<string>();
+  for (const [sha] of bundleSet.files) {
+    if (needsUpdate.has(sha)) continue;
+    const rawRel = bytesRelPath(sha, false);
+    const gzRel = bytesRelPath(sha, true);
+    if (existing.has(rawRel) && !existing.has(gzRel)) {
+      const rawBuf = fs.readFileSync(existing.get(rawRel)!);
+      if (chooseVendorPayload(rawBuf).gz) {
+        needsUpdate.add(sha);
+        upgradedShas.add(sha);
+      }
+    }
+  }
   const missingSources: string[] = [];
-  const toCopy: { 源: string; target: string }[] = [];
-  for (const rel of [...r.added, ...r.changed]) {
-    const sha = rel.split('/')[1]!;
+  const toWrite: { sha: string; sourcePath: string; targetRel: string; targetPath: string; gzBytes: Buffer | null; removeAfter: string[] }[] = [];
+  for (const sha of needsUpdate) {
     const { entry, ids } = bundleSet.files.get(sha)!;
     const sourcePath = bytesPath(entry, dataRoot);
     if (!fs.existsSync(sourcePath)) {
       missingSources.push(`${ids.join('、')}（${sourcePath}）`);
       continue;
     }
-    const actualSha = fileSha(sourcePath);
+    const rawBuf = fs.readFileSync(sourcePath);
+    const actualSha = bufferSha(rawBuf);
     if (actualSha !== sha) throw new Error(`数据根里 ${ids.join('、')} 的字节 ${sourcePath} sha256 是 ${actualSha.slice(0, 12)}，资产锁记的是 ${sha.slice(0, 12)}（anim check --deep 查一遍数据根）`);
-    toCopy.push({ 源: sourcePath, target: path.join(dir, ...rel.split('/')) });
+    const payload = chooseVendorPayload(rawBuf);
+    const targetRel = bytesRelPath(sha, payload.gz);
+    const otherRel = bytesRelPath(sha, !payload.gz);
+    const removeAfter = existing.has(otherRel) ? [path.join(dir, ...otherRel.split('/'))] : [];
+    toWrite.push({ sha, sourcePath, targetRel, targetPath: path.join(dir, ...targetRel.split('/')), gzBytes: payload.gz ? payload.bytes : null, removeAfter });
   }
   if (missingSources.length) throw new Error(`数据根里缺这些资产的字节，拷不进 字节/：\n  ${missingSources.join('\n  ')}`);
-  for (const { 源: sourcePath, target: targetPath } of toCopy) {
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    const tmp = `${targetPath}.写入中-${process.pid}`;
+  const writtenRelBySha = new Map<string, string>();
+  for (const item of toWrite) {
+    fs.mkdirSync(path.dirname(item.targetPath), { recursive: true });
+    const tmp = `${item.targetPath}.写入中-${process.pid}`;
     try {
-      fs.copyFileSync(sourcePath, tmp, fs.constants.COPYFILE_FICLONE);
+      if (item.gzBytes) fs.writeFileSync(tmp, item.gzBytes);
+      else fs.copyFileSync(item.sourcePath, tmp, fs.constants.COPYFILE_FICLONE);
       // 库里是只读的；进 Git 的文件照常可写（Windows 上改名盖不掉只读文件）
       fs.chmodSync(tmp, 0o644);
-      fs.renameSync(tmp, targetPath);
+      fs.renameSync(tmp, item.targetPath);
     } finally {
       fs.rmSync(tmp, { force: true });
     }
+    for (const oldPath of item.removeAfter) fs.rmSync(oldPath, { force: true });
+    writtenRelBySha.set(item.sha, item.targetRel);
   }
   for (const rel of r.removed) fs.rmSync(path.join(dir, ...rel.split('/')), { force: true });
   // 删空了的子目录
   if (fs.existsSync(dir)) for (const d of fs.readdirSync(dir)) if (fs.statSync(path.join(dir, d)).isDirectory() && !fs.readdirSync(path.join(dir, d)).length) fs.rmdirSync(path.join(dir, d));
-  return r;
+  const mapRel = (rel: string) => {
+    const sha = bytesEntryPattern.exec(rel)?.[2];
+    return (sha && writtenRelBySha.get(sha)) || rel;
+  };
+  const added = r.added.map(mapRel);
+  const changed = [...r.changed.map(mapRel), ...[...upgradedShas].map((sha) => writtenRelBySha.get(sha)!)];
+  let diskSize = 0;
+  for (const p of existingBytes(dir).values()) diskSize += fs.statSync(p).size;
+  return { ...r, added, changed, diskSize };
 };
 
 export type FillBytesResult = { copied: number; total: number };
 
 /**
- * 把 <作品根>/字节/ 里数据根 store/ 还没有的补进去：先核文件内容的 sha256 和文件名一致，不一致就报错（字节/ 被改坏或换行被改了）。
+ * 把 <作品根>/字节/ 里数据根 store/ 还没有的补进去：先核文件内容的 sha256 和文件名一致（.gz 透明解压后再核），不一致就报错（字节/ 被改坏或换行被改了）。
  * store 只增不改：已有的不动、不重核（anim check --deep 核数据根）。先写临时名再改名，几个命令同时补也不会留下半个文件。
  */
 export const fillBytes = (workRoot: string, dataRoot: string): FillBytesResult => {
   const dir = bytesDir(workRoot);
   const r: FillBytesResult = { copied: 0, total: 0 };
   const parts = [...existingBytes(dir)];
+  const seenDigests = new Set<string>();
+  const parsed: { sourcePath: string; hashPrefix: string; digest: string; isGz: boolean }[] = [];
   for (const [rel, sourcePath] of parts) {
-    const [hashPrefix, digest, ...extraSegments] = rel.split('/');
-    if (extraSegments.length || !digest || !shaNamePattern.test(digest) || hashPrefix !== digest.slice(0, 2)) throw new Error(`${sourcePath}：${bytesDirName}/ 里只放 <sha 前两位>/<sha256>（anim assets vendor 重写一遍）`);
+    const m = bytesEntryPattern.exec(rel);
+    if (!m || m[1] !== m[2]!.slice(0, 2)) throw new Error(`${sourcePath}：${bytesDirName}/ 里只放 <sha 前两位>/<sha256>[.gz]（anim assets vendor 重写一遍）`);
+    if (seenDigests.has(m[2]!)) throw new Error(`${sourcePath}：${bytesDirName}/ 里同一 sha256 不能同时放未压缩和 .gz 两份（anim assets vendor 重写一遍）`);
+    seenDigests.add(m[2]!);
+    parsed.push({ sourcePath, hashPrefix: m[1]!, digest: m[2]!, isGz: Boolean(m[3]) });
   }
-  for (const [rel, sourcePath] of parts) {
-    const [hashPrefix, digest] = rel.split('/') as [string, string];
+  for (const { sourcePath, hashPrefix, digest, isGz } of parsed) {
     r.total++;
     const targetPath = path.join(dataRoot, 'store', hashPrefix, digest);
     if (fs.existsSync(targetPath)) continue;
-    const actualSha = fileSha(sourcePath);
-    if (actualSha !== digest) throw new Error(`${sourcePath} 的内容 sha256 是 ${actualSha.slice(0, 12)}，和文件名对不上（字节/ 被改过？git 要按二进制检出，见 .gitattributes；或重新 clone）`);
+    let unpacked: Buffer | null = null;
+    if (isGz) {
+      try {
+        unpacked = zlib.gunzipSync(fs.readFileSync(sourcePath));
+      } catch (e) {
+        throw new Error(`${sourcePath} 解压失败（.gz 文件损坏或被改动，见 .gitattributes；或重新 clone）：${(e as Error).message}`);
+      }
+      const actualSha = bufferSha(unpacked);
+      if (actualSha !== digest) throw new Error(`${sourcePath} 解压后的内容 sha256 是 ${actualSha.slice(0, 12)}，和文件名对不上（字节/ 被改过？git 要按二进制检出，见 .gitattributes；或重新 clone）`);
+    } else {
+      const actualSha = fileSha(sourcePath);
+      if (actualSha !== digest) throw new Error(`${sourcePath} 的内容 sha256 是 ${actualSha.slice(0, 12)}，和文件名对不上（字节/ 被改过？git 要按二进制检出，见 .gitattributes；或重新 clone）`);
+    }
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     const tmp = `${targetPath}.写入中-${process.pid}`;
     try {
-      fs.copyFileSync(sourcePath, tmp, fs.constants.COPYFILE_FICLONE);
+      if (unpacked) fs.writeFileSync(tmp, unpacked);
+      else fs.copyFileSync(sourcePath, tmp, fs.constants.COPYFILE_FICLONE);
       fs.chmodSync(tmp, 0o444);
       try {
         fs.renameSync(tmp, targetPath);

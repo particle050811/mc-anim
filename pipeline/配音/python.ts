@@ -7,14 +7,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { config } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
+import { resolveVenvBin } from '../环境/python环境.ts';
 
 /** 和 pyproject.toml 的 pypinyin 钉的版本一样（测试核对） */
 export const pypinyinVersion = '0.55.0';
 export const reviewGroup = 'voice-review';
 
-export const voicePyCommand = (action: string, requestFile: string, groups: readonly string[] = []) => [
-  'uv', 'run', '-q', '--frozen', '--project', codeRoot(), ...groups.flatMap((g) => ['--group', g]), 'python', '-m', 'anim_py.配音', action, requestFile,
-];
+export const voicePyCommand = (action: string, requestFile: string, groups: readonly string[] = []) => {
+  // 不带可选依赖组时只读复用本检出或主检出（uv.lock 一致时）已有的 .venv，免得每个 worktree 各自建一份 .venv；
+  // 带 --group（如 voice-review 的 torch）仍走本检出 uv run，避免跨 worktree 并发改写主检出的 .venv。
+  if (!groups.length) {
+    const pyBin = resolveVenvBin(codeRoot(), 'python');
+    if (pyBin) return [pyBin, '-m', 'anim_py.配音', action, requestFile];
+  }
+  return ['uv', 'run', '-q', '--frozen', '--project', codeRoot(), ...groups.flatMap((g) => ['--group', g]), 'python', '-m', 'anim_py.配音', action, requestFile];
+};
 
 export const runVoicePy = <T>(action: string, request: unknown, groups: readonly string[] = []): Promise<T> =>
   new Promise((resolve, reject) => {

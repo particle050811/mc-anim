@@ -383,6 +383,34 @@ describe('残留、草稿、webpack', () => {
     // 不知道装的版本：不按版本删，各版本各留最近的
     const undecided = planWebpack(scanWebpack(wp, null).entryList, { currentVersion: null, now, days: 3 });
     expect(undecided.filter((e) => !e.reason.length).map((e) => e.name).sort()).toEqual(['remotion-production-4.0.537/h2', 'remotion-production-4.0.537/h3', 'remotion-production-4.0.537/h4']);
+    // keepPerEnv = 0（worktree 不保底）：只留天数内用过的（h5），超过天数的全删（含 development/h6）
+    expect(planRemove(0)).toEqual(['remotion-development-4.0.537/h6', 'remotion-production-4.0.530', 'remotion-production-4.0.537/h2', 'remotion-production-4.0.537/h3', 'remotion-production-4.0.537/h4']);
+  });
+
+  it('webpack：单目录超过上限且非刚写过的照删（防多代 .pack 滚到十几 GB）；15 分钟内刚写过的暂留', async () => {
+    const wp = path.join(root, 'webpack-cap');
+    const big = 'x'.repeat(200);
+    writeFile('webpack-cap/remotion-production-4.0.537/bloated-idle/0.pack', big, now - 3600 * 1000);
+    writeFile('webpack-cap/remotion-production-4.0.537/bloated-active/0.pack', big, now - 5 * 60 * 1000);
+    writeFile('webpack-cap/remotion-production-4.0.537/normal/0.pack', 'x'.repeat(20), now - 3600 * 1000);
+    const scanned = scanWebpack(wp, '4.0.537').entryList;
+    const planned = planWebpack(scanned, { currentVersion: '4.0.537', now, days: 3, keepPerEnv: 3, maxEntryBytes: 100 });
+    const byName = Object.fromEntries(planned.map((e) => [path.basename(e.path), { del: !e.reason.length, over: !!e.overLimit, kind: e.reason[0]?.type ?? null }]));
+    expect(byName).toEqual({
+      'bloated-idle': { del: true, over: true, kind: null },
+      'bloated-active': { del: false, over: true, kind: '在用' },
+      normal: { del: false, over: false, kind: '最近一份' },
+    });
+    const plan: ReclaimPlan = {
+      media: [], legacyMedia: [], tempFiles: [], staging: [], 打包: [], drafts: [], runRecords: [], columnSegs: [], frameCheckImages: [], cutPieces: [],
+      webpack: [{ root: wp, currentVersion: '4.0.537', entryList: planned }],
+      release: [], oldTerrain: [], deliveries: [], reportOnly: [], unknownGroups: [], dedupePlan: null, warnings: [],
+    };
+    const r = await runReclaim(plan, { recentDays: 2, webpackDays: 3, columnSegDays: 14, frameCheckDays: 7, cutPieceDays: 7 }, now);
+    expect(r.deletedCount).toBe(1);
+    expect(fs.existsSync(path.join(wp, 'remotion-production-4.0.537', 'bloated-idle'))).toBe(false);
+    expect(fs.existsSync(path.join(wp, 'remotion-production-4.0.537', 'bloated-active'))).toBe(true);
+    expect(fs.existsSync(path.join(wp, 'remotion-production-4.0.537', 'normal'))).toBe(true);
   });
 });
 
