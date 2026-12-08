@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把旧项目的资产按 assets/registry/*.toml 导进数据根，生成 assets/资产锁/（一件资产一个 <id>.json）和 assets/旧路径.tsv。
+"""把旧项目的资产按 assets/registry/*.toml 导进数据根，生成 assets/资产锁/（按大类分片 <类>.jsonl）和 assets/旧路径.tsv。
 
 用法：python3 assets/tools/导入旧项目.py [--旧项目 <目录>] [--数据根 <目录>] [--只核对]
   旧项目默认取环境变量 ANIM_OLD，没有就是本仓库同级的 机械动力应力转动-AI漫画/；数据根默认 ANIM_DATA，没有就是同级的 mc-anim-data/。
@@ -223,7 +223,15 @@ def main() -> None:
         if not p.exists() and (REPO.parent.parent / name).exists():
             setattr(a, attr, REPO.parent.parent / name)
     lock_dir = ASSETS / '资产锁'
-    existing_lock = {f.relative_to(lock_dir).with_suffix('').as_posix(): json.loads(f.read_text(encoding='utf-8')) for f in sorted(lock_dir.rglob('*.json'))}
+    existing_lock: dict[str, dict] = {}
+    if lock_dir.is_dir():
+        for f in sorted(lock_dir.glob('*.jsonl')):
+            for line in f.read_text(encoding='utf-8').splitlines():
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                id_ = row.pop('id')
+                existing_lock[id_] = row
     pairs: list[tuple[str, str]] = []
     if a.只核对:
         asset_lock = existing_lock
@@ -232,12 +240,20 @@ def main() -> None:
         pairs = [(e['oldPath'], e['id']) for e in read_asset_registry() if e.get('oldPath')] + copy_text_sources(a.旧项目)
     terrain_pairs = import_terrain(a.旧项目, a.数据根, a.只核对)
     if not a.只核对:
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        by_shard: dict[str, list[tuple[str, dict]]] = {}
         for id_, v in asset_lock.items():
-            f = lock_dir / f'{id_}.json'
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(json.dumps(v, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-        for f in lock_dir.rglob('*.json'):
-            if f.relative_to(lock_dir).with_suffix('').as_posix() not in asset_lock:
+            shard = id_.split('/', 1)[0] if '/' in id_ else '_'
+            by_shard.setdefault(shard, []).append((id_, v))
+        for shard, items in by_shard.items():
+            items.sort(key=lambda x: x[0])
+            text = ''.join(
+                json.dumps({'id': id_, **{k: v[k] for k in sorted(v)}}, ensure_ascii=False, separators=(',', ':')) + '\n'
+                for id_, v in items
+            )
+            (lock_dir / f'{shard}.jsonl').write_text(text, encoding='utf-8')
+        for f in lock_dir.glob('*.jsonl'):
+            if f.stem not in by_shard:
                 f.unlink()
         lines = ['旧路径\t新\n'] + [f'{o}\t{n}\n' for o, n in sorted(pairs + terrain_pairs)]
         (ASSETS / '旧路径.tsv').write_text(''.join(lines), encoding='utf-8')

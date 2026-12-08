@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { codeRoot } from '../环境/路径.ts';
 import { CheckReport, CheckContext, type RuleKind } from '../源码/上下文.ts';
+import { formatLockLine, lockShardName, type LockEntry } from '../资产/资产锁.ts';
 import { ruleTable } from './检查.ts';
 
 export type FileTable = Record<string, string | Buffer | null>;
@@ -37,7 +38,7 @@ export const base = (): FileTable => ({
   'assets/地形版本.json': JSON.stringify({ pack: {} }),
 });
 
-/** 文件表里的 '<目录>/资产锁.json' 是整份锁的简写（后面的层整份顶掉前面的），写进仓库时展开成 <目录>/资产锁/<id>.json 一件一个文件 */
+/** 文件表里的 '<目录>/资产锁.json' 是整份锁的简写（后面的层整份顶掉前面的），写进仓库时展开成 <目录>/资产锁/<大类>.jsonl 分片文件 */
 const expandLocks = (files: FileTable): FileTable => {
   const expanded: FileTable = {};
   for (const [p, content] of Object.entries(files)) {
@@ -45,7 +46,18 @@ const expandLocks = (files: FileTable): FileTable => {
       expanded[p] = content;
       continue;
     }
-    for (const [id, entry] of Object.entries(JSON.parse(content) as Record<string, unknown>)) expanded[`${p.slice(0, -'.json'.length)}/${id}.json`] = JSON.stringify(entry);
+    const baseDir = p.slice(0, -'.json'.length);
+    const byShard = new Map<string, [string, LockEntry][]>();
+    for (const [id, entry] of Object.entries(JSON.parse(content) as Record<string, LockEntry>)) {
+      const shard = lockShardName(id);
+      const list = byShard.get(shard);
+      if (list) list.push([id, entry]);
+      else byShard.set(shard, [[id, entry]]);
+    }
+    for (const [shard, pairs] of byShard) {
+      pairs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      expanded[`${baseDir}/${shard}.jsonl`] = `${pairs.map(([id, entry]) => formatLockLine(id, entry)).join('\n')}\n`;
+    }
   }
   return expanded;
 };

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { boneGeometry, type BedrockBone, type BedrockModel } from '@engine/model/基岩模型.tsx';
 import native from './YSM原生/亚波伦头脸.geo.json';
 import blink from './YSM原生/亚波伦眨眼.animation.json';
-import portraitLock from '../资产锁/贴图/角色/娘化亚波伦/YSM头脸.json';
 import { png } from '@engine/model/贴图.ts';
 import modelRaw from 'asset:模型/角色/娘化亚波伦';
 import skin2 from 'asset:贴图/角色/娘化亚波伦/2default';
@@ -21,6 +20,11 @@ const sheet = native['minecraft:geometry'][0];
 const authored = (sheet.bones as BedrockBone[]).filter(part => part.cubes !== undefined);
 
 it('正片头脸的贴图锁与可编辑皮肤逐字节一致', () => {
+  const lockRows = readFileSync(new URL('../资产锁/贴图.jsonl', import.meta.url), 'utf8')
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { id: string; size: number; sha256: string });
+  const portraitLock = lockRows.find((row) => row.id === '贴图/角色/娘化亚波伦/YSM头脸')!;
   const source = readFileSync(new URL('./YSM原生/亚波伦头脸.png', import.meta.url));
   expect(source.byteLength).toBe(portraitLock.size);
   expect(createHash('sha256').update(source).digest('hex')).toBe(portraitLock.sha256);

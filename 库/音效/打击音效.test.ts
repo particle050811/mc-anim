@@ -41,7 +41,15 @@ describe('打击音效预设', () => {
 
   it('用到的音效都登记了（资产锁里有）', () => {
     const ids = new Set(Object.values(presets).flatMap((f) => [0.5, 5, 12.345, 60].flatMap((at) => f(at).map((x) => x.asset))));
-    const unregistered = [...ids].filter((id) => !fs.existsSync(path.join(repoRoot, 'assets/资产锁', `${id}.json`)));
+    const lockDir = path.join(repoRoot, 'assets/资产锁');
+    const lockedIds = new Set<string>();
+    for (const name of fs.readdirSync(lockDir)) {
+      if (!name.endsWith('.jsonl')) continue;
+      for (const line of fs.readFileSync(path.join(lockDir, name), 'utf8').split(/\r?\n/)) {
+        if (line.trim()) lockedIds.add((JSON.parse(line) as { id: string }).id);
+      }
+    }
+    const unregistered = [...ids].filter((id) => !lockedIds.has(id));
     expect(unregistered).toEqual([]);
   });
 

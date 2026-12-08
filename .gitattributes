@@ -23,3 +23,6 @@
 *.blend binary
 # 随仓库发的字节（内容寻址、文件名就是 sha256，没有扩展名）：一律按二进制，不转换行、不做文本 diff，checkout 出来 sha 才对得上
 /作品/*/字节/** binary
+# 资产锁按大类分片（一行一条 JSON）：并行分支往同一大类追加不同资产时自动 union 合并，不撞冲突；同一 id 改出两行由 readAssetLock 报重复
+/assets/资产锁/*.jsonl merge=union
+/作品/*/资产锁/*.jsonl merge=union

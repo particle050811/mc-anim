@@ -12,29 +12,49 @@ import { isValidId, importToStore, writeAssetLock, resolveAsset, readWorkAssetLo
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anim-资产-'));
 
 describe('资产锁', () => {
-  it('一件一个文件：字段排序、缩进 2、末尾换行（和 Python sort_keys 一致）；读回来键按 id 排', () => {
+  it('按大类分片为 <类>.jsonl：id 在首位、其余字段排序、单行紧凑 JSON（和 Python 写出逐字节一致）；读回来键按 id 码位排', () => {
     const d = path.join(tmp(), '资产锁');
     writeAssetLock({ 'b/乙': { lib: 'store', suffix: '.png', size: 1, sha256: 'b'.repeat(64) }, 'b/甲/深': { sha256: 'a'.repeat(64), size: 2, lib: '私有', suffix: '.wav' }, 'b-c/丙': { sha256: 'c'.repeat(64), size: 3, lib: 'store', suffix: '.png' } }, d);
-    const f = path.join(d, 'b', '甲', '深.json');
+    const f = path.join(d, 'b.jsonl');
     const text = fs.readFileSync(f, 'utf8');
-    expect(text).toBe(JSON.stringify({ lib: '私有', sha256: 'a'.repeat(64), size: 2, suffix: '.wav' }, null, 2) + '\n');
-    // 按 id 的码位排：'-' U+002D 在 '/' U+002F 前面（按文件路径排就会反过来）；乙 U+4E59 在 甲 U+7532 前面
+    expect(text).toBe(
+      [
+        JSON.stringify({ id: 'b/乙', lib: 'store', sha256: 'b'.repeat(64), size: 1, suffix: '.png' }),
+        JSON.stringify({ id: 'b/甲/深', lib: '私有', sha256: 'a'.repeat(64), size: 2, suffix: '.wav' }),
+      ].join('\n') + '\n',
+    );
+    // 按 id 的码位排：'-' U+002D 在 '/' U+002F 前面；乙 U+4E59 在 甲 U+7532 前面
     expect(Object.keys(readAssetLock(d))).toEqual(['b-c/丙', 'b/乙', 'b/甲/深']);
-    const py = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); sys.stdout.buffer.write((json.dumps(d,sort_keys=True,ensure_ascii=False,indent=2)+"\\n").encode())', f], { encoding: 'utf8' });
+    const py = spawnSync(
+      process.platform === 'win32' ? 'python' : 'python3',
+      ['-c', 'import json,sys; lines=[json.loads(l) for l in open(sys.argv[1],encoding="utf-8") if l.strip()]; out="".join(json.dumps({"id":r["id"],**{k:r[k] for k in sorted(r) if k!="id"}},ensure_ascii=False,separators=(",",":"))+"\\n" for r in lines); sys.stdout.buffer.write(out.encode())', f],
+      { encoding: 'utf8' },
+    );
     if (py.status === 0) expect(py.stdout).toBe(text);
   });
 
-  it('写锁只动变了的文件：没变的不重写，删掉的连空目录一起删；整份一个文件的旧格式在就报错', () => {
+  it('写锁只动变了的分片：没变的不重写，空分片删除；同 id 重复行与旧格式（整份 .json 或单件 .json）都报错', () => {
     const root = tmp();
     const d = path.join(root, '资产锁');
     const lockEntry = (c: string) => ({ sha256: c.repeat(64), size: 1, lib: 'store' as const, suffix: '.png' });
-    writeAssetLock({ '贴图/甲': lockEntry('a'), '贴图/深/乙': lockEntry('b') }, d);
-    const textureFile = path.join(d, '贴图', '甲.json');
+    writeAssetLock({ '贴图/甲': lockEntry('a'), '模型/深/乙': lockEntry('b') }, d);
+    const textureFile = path.join(d, '贴图.jsonl');
     fs.utimesSync(textureFile, 0, 0);
     writeAssetLock({ '贴图/甲': lockEntry('a'), '音效/丙': lockEntry('c') }, d);
     expect(fs.statSync(textureFile).mtimeMs).toBe(0);
-    expect(fs.existsSync(path.join(d, '贴图', '深'))).toBe(false);
+    expect(fs.existsSync(path.join(d, '模型.jsonl'))).toBe(false);
     expect(Object.keys(readAssetLock(d))).toEqual(['贴图/甲', '音效/丙']);
+    // 模拟 git merge=union 合并同一 id 的两处不同改动：立即报重复，不悄悄覆盖
+    const dupLine = JSON.stringify({ id: '贴图/甲', ...lockEntry('d') }) + '\n';
+    fs.appendFileSync(textureFile, dupLine, 'utf8');
+    expect(() => readAssetLock(d)).toThrow(/重复出现了「贴图\/甲」/);
+    writeAssetLock({ '贴图/甲': lockEntry('a'), '音效/丙': lockEntry('c') }, d);
+    // 旧版单件 .json 混进来就报错
+    fs.mkdirSync(path.join(d, '贴图'), { recursive: true });
+    fs.writeFileSync(path.join(d, '贴图', '旧.json'), '{}');
+    expect(() => readAssetLock(d)).toThrow(/旧版单件 \.json/);
+    fs.rmSync(path.join(d, '贴图'), { recursive: true, force: true });
+    // 旧版整份 资产锁.json 在就报错
     fs.writeFileSync(`${d}.json`, '{}');
     expect(() => readAssetLock(d)).toThrow(/旧资产锁/);
   });
@@ -117,14 +137,14 @@ describe('作品资产表', () => {
 
   it('assets add：作品资产表登记的只写作品的锁，共用锁一个字节不变；共用表登记的写共用锁', () => {
     const t = makeSides([assetToml('贴图/共用甲'), assetToml('贴图/共用乙')], [assetToml('配乐/曲', '私有')]);
-    const sharedAssetFile = path.join(t.sharedLockPath, '贴图', '共用甲.json');
+    const sharedAssetFile = path.join(t.sharedLockPath, '贴图.jsonl');
     const sharedLockOriginal = fs.readFileSync(sharedAssetFile);
     const r = registerAsset('配乐/曲', t.源, t);
     expect(r.lockFile).toBe(path.join(t.workRoot, '资产锁'));
     expect(readAssetLock(r.lockFile)).toEqual({ '配乐/曲': r.entry });
     expect(r.entry.lib).toBe('私有');
     expect(fs.existsSync(bytesPath(r.entry, t.dataRoot))).toBe(true);
-    expect(fs.readdirSync(t.sharedLockPath, { recursive: true })).toEqual(['贴图', path.join('贴图', '共用甲.json')]);
+    expect(fs.readdirSync(t.sharedLockPath, { recursive: true })).toEqual(['贴图.jsonl']);
     expect(fs.readFileSync(sharedAssetFile)).toEqual(sharedLockOriginal);
 
     const pngPath = path.join(path.dirname(t.源), '图.png');

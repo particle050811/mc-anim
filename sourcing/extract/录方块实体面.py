@@ -28,8 +28,21 @@ def data_root():
     return os.path.join(os.path.dirname(os.path.dirname(common)), "mc-anim-data")
 
 
+def read_lock_entry(aid):
+    shard = os.path.join(ROOT, "assets", "资产锁", aid.split("/", 1)[0] + ".jsonl")
+    with open(shard, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            if row.get("id") == aid:
+                return row
+    raise KeyError(f"资产锁里没有 {aid}（查了 {shard}）")
+
+
 def asset_bytes(aid):
-    lock = json.load(open(os.path.join(ROOT, "assets", "资产锁", aid + ".json"), encoding="utf-8"))
+    lock = read_lock_entry(aid)
     h = lock["sha256"]
     raw = open(os.path.join(data_root(), "store", h[:2], h), "rb").read()
     return gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
