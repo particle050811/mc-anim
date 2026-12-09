@@ -1,5 +1,6 @@
 // B 站高质感手书电影感歌词层：照 配乐/逐字.ts 逐字墨迹柔现，按每镜实测画面留白精准落位，绝不遮挡人物面部与主体。
 // 竖排采用外层 row-reverse 横向排布 + 内层双独立 vertical-rl 列，确保两短语左右错落成双列、永不堆叠出画。
+// 画面底部不放出处署名小字，原片与配乐出处写在投稿简介里（用户 12-08 定）。
 import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
 import { beatGrid, sentences, songDurSec } from '../配乐/网格.ts';
 import { perChar } from '../配乐/逐字.ts';
@@ -25,7 +26,7 @@ const slotStyles: readonly LyricSlotStyle[] = [
 
 const barDurSec = beatGrid.beatSec * beatGrid.beatsPerBar;
 
-export const LyricOverlay: React.FC<{ sec: number; totalSec: number }> = ({ sec, totalSec }) => {
+export const LyricOverlay: React.FC<{ sec: number }> = ({ sec }) => {
   // 末句「终点前风景 多么靓丽」的「丽」唱至 17.60s，让歌词顺着静默樱雨留韵至 18.08s 再柔和消散
   const lastLyricEnd = songDurSec + 0.44;
   const inCoda = sec >= lastLyricEnd;
@@ -87,13 +88,6 @@ export const LyricOverlay: React.FC<{ sec: number; totalSec: number }> = ({ sec,
 
   const fontSize = slot.layout === 'bottom-center' ? 46 : isVertical ? 38 : 42;
 
-  // 署名条在片尾最后 0.20s 彻底淡出至 0，保证黑场收尾干干净净
-  const tailFade = clamp01((totalSec - 0.20 - sec) / 0.36);
-  const creditAlpha =
-    sec >= songDurSec - 0.1
-      ? clamp01((sec - (songDurSec - 0.1)) / 0.35) * tailFade * 0.72
-      : clamp01(sec / 0.6) * 0.36;
-
   return (
     <div
       style={{
@@ -134,25 +128,6 @@ export const LyricOverlay: React.FC<{ sec: number; totalSec: number }> = ({ sec,
           )}
         </div>
       )}
-
-      {/* 极克制的底部手书出处署名条 */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 18,
-          left: 0,
-          right: 0,
-          textAlign: 'center',
-          fontSize: 13,
-          letterSpacing: 3,
-          color: 'rgba(235, 242, 255, 0.92)',
-          opacity: creditAlpha,
-          textShadow: '0 1px 8px rgba(0,0,0,0.9)',
-          fontFamily: '"PingFang SC", "Hiragino Sans GB", sans-serif',
-        }}
-      >
-        设身处地 · 天穹二创手书　|　原片《设身处地 9.0》敲萌豹风党　|　曲《我参加了我的葬礼》小猫小猫
-      </div>
     </div>
   );
 };

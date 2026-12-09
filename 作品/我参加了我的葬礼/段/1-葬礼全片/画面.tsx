@@ -32,8 +32,8 @@ export default definePicture(seg, soundUrl, () => {
         t78={events.shot8}
       />
 
-      {/* 剧场版逐字墨迹歌词与极淡出处署名条 */}
-      <LyricOverlay sec={sec} totalSec={totalSec} />
+      {/* 剧场版逐字墨迹歌词 */}
+      <LyricOverlay sec={sec} />
     </AbsoluteFill>
   );
 });
