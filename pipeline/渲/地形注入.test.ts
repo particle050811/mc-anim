@@ -1,4 +1,4 @@
-// 试看参数（engine/core/试看.ts）里要多读的地形包：still、bench、试看的 film 都从这里取；页面读裁过的包还是完整包（docs/世界.md「裁级」）
+// 试看参数（engine/core/试看.ts）里要多读的地形包：still、bench、试看的 film 都从这里取；页面读裁过的包还是完整包（.agents/memory/取材/世界.md「裁级」）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

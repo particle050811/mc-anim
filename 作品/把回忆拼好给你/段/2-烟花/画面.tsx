@@ -18,7 +18,7 @@ const startFrame = segClock('2-烟花').起帧;
 const lyricLines = Array.from({ length: 15 }, (_, i) => mainCutLyricLine(i + 1, startFrame));
 const lyricStyle = { ...runeLyricDefault, outlineColor: palette.夜.outlineColor };
 
-/** 前帧 取上一帧：屋后远景按它算画布高，学的是顺序渲染「读上一帧的高度」（docs/渲染性能.md 的 E）。原来取 1/24 秒以前，用户 11-03「统统改成 60 帧」 */
+/** 前帧 取上一帧：屋后远景按它算画布高，学的是顺序渲染「读上一帧的高度」（.agents/memory/优化/渲染性能.md 的 E）。原来取 1/24 秒以前，用户 11-03「统统改成 60 帧」 */
 const picture: React.FC = () => {
   const f = useSnappedFrame();
   return (

@@ -46,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * 录制（record 动作）：从开始到停，逐刻记下客户端看到的粒子、实体、声音，给画面里回放（docs/决策/0016-法术录制.md）。
+ * 录制（record 动作）：从开始到停，逐刻记下客户端看到的粒子、实体、声音，给画面里回放（.agents/memory/决策/0016-法术录制.md）。
  * 只在客户端线程上读写（粒子引擎、声音引擎、客户端刻都在这个线程）；服务端那边只有两样：实体首次出现时取一份存档 NBT、模组法术事件打点。
  *
  * 钟：「刻号」= 已经记完的客户端刻数。客户端刻开头处理服务端发来的包（runAllTasks），然后 tick()；

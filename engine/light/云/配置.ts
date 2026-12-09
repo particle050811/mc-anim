@@ -8,7 +8,7 @@ import { clamp01, easeOutQuad, lerp, linearstep, smoothstep, smoothstep01 } from
 /** 方块到云空间的倍数（同 大气/云.ts 的 CLOUDS_SCALE，用户 10-14 定的 3） */
 export const cloudSpaceMult = 3;
 
-// 算法表（编号和出处见 docs/云.md 第 1 节；用户 11-04「可以配置算法」）。前四种在光影层画（./着色器.ts 一种一段 GLSL）；
+// 算法表（编号和出处见 .agents/memory/画面/云.md 第 1 节；用户 11-04「可以配置算法」）。前四种在光影层画（./着色器.ts 一种一段 GLSL）；
 // 原版方块是场景里的网格，光影层跳过它，由场景挂 ./原版方块.tsx；叠片、拉伸2D、烘焙体素只占了名字，配了报错（还没做）。
 export const cloudAlgorithms = {
   Photon积云: { serial: 'A', 画法: '光影层', note: '体积：2D 覆盖 × 高度剖面 − 3D Worley 侵蚀，多八度多散射（Photon cumulus.glsl）' },
@@ -24,7 +24,7 @@ export type CloudAlgorithm = keyof typeof cloudAlgorithms;
 export type ShadingLayerCloudAlgorithm = 'Photon积云' | 'Photon高积云' | 'Photon卷云' | '贴图层';
 export const isShadingLayerAlgorithm = (a: CloudAlgorithm): a is ShadingLayerCloudAlgorithm => cloudAlgorithms[a].画法 === '光影层';
 
-// 层的字段照 UE、Photon、Bliss 的通行叫法起名（对照表见 docs/云.md 第 2 节），单位一律世界格（组件里乘 云空间倍 进云空间）
+// 层的字段照 UE、Photon、Bliss 的通行叫法起名（对照表见 .agents/memory/画面/云.md 第 2 节），单位一律世界格（组件里乘 云空间倍 进云空间）
 export type CloudLayer = {
   algorithm: CloudAlgorithm;
   /** 云底的世界高度（格）。积云是各团里最低的那团的云底 */
@@ -73,9 +73,9 @@ export type CloudQuality = {
   lightStep: number;
   /** 多次散射的内循环几次（Photon 积云、高积云 8） */
   scatterCount: number;
-  /** 步进起点错开：Bayer = 4×4 固定格子（合成时 4×4 平均掉）；交错梯度 = Jimenez 的交错梯度噪声；蓝噪声 = ./蓝噪声.ts（docs/云.md 第 3 节） */
+  /** 步进起点错开：Bayer = 4×4 固定格子（合成时 4×4 平均掉）；交错梯度 = Jimenez 的交错梯度噪声；蓝噪声 = ./蓝噪声.ts（.agents/memory/画面/云.md 第 3 节） */
   dither: CloudDither;
-  /** 积云每一步比上一步长几倍（1 = 等长，同 Photon）：近处细、远处粗（docs/云.md 第 3 节） */
+  /** 积云每一步比上一步长几倍（1 = 等长，同 Photon）：近处细、远处粗（.agents/memory/画面/云.md 第 3 节） */
   farStepGrowth: number;
   /** 积云的壳顶按 高低差 收紧：false 照 Photon 写死 800 格（高低差改小了，壳上面一大截空跑） */
   tightShell: boolean;
@@ -84,7 +84,7 @@ export type CloudQuality = {
 };
 
 /** 精确 = 同 大气/云.ts（2-日落划船 等用户看过的画面逐字节一样）；快 = 用户 11-04 定的 B 类（画面会变，要过目）。
- *  快 留 Bayer、不开远步增、步数倍 3：半分辨率时放大的 4×4 帐篷权正好把 Bayer 的 16 档平均掉，蓝噪声、远步增 1.02、步数倍 2 在 2-收集快乐 地平线那团背光的云上都起颗粒（静帧比过，见 docs/云.md 第 3 节） */
+ *  快 留 Bayer、不开远步增、步数倍 3：半分辨率时放大的 4×4 帐篷权正好把 Bayer 的 16 档平均掉，蓝噪声、远步增 1.02、步数倍 2 在 2-收集快乐 地平线那团背光的云上都起颗粒（静帧比过，见 .agents/memory/画面/云.md 第 3 节） */
 export const qualityTiers = {
   精确: { resolution: 1, stepMult: 4, lightStep: 6, scatterCount: 8, dither: 'Bayer', farStepGrowth: 1, tightShell: false, reuse: true },
   快: { resolution: 0.5, stepMult: 3, lightStep: 4, scatterCount: 4, dither: 'Bayer', farStepGrowth: 1, tightShell: true, reuse: true },

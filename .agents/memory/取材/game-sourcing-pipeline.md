@@ -4,7 +4,7 @@ description: 游戏只取材的分工（用户定）、运行环境、取材 mod
 type: project
 ---
 
-用法和行为以 `sourcing/mod/MANUAL.md`、`sourcing/mod/README.md`、`anim mcai --help`、`docs/世界.md` 为准，这里只记用户定的分工和手册没写的坑；坐标换算在 `engine/core/坐标.ts` 文件头（各世界的原点在 `sourcing/worlds/*.toml` 的 `bake`），机位格式和 36 mm 画幅在 `engine/core/机位.ts` 文件头。jar 里抄模型贴图见 [模组资产取材](mod-asset-extraction-playbook.md)，地形见 [世界地形](world-real-terrain.md)、[世界生成规则](world-generation-rules.md)。
+用法和行为以 `sourcing/mod/MANUAL.md`、`sourcing/mod/README.md`、`anim mcai --help`、[世界.md](世界.md) 为准，这里只记用户定的分工和手册没写的坑；坐标换算在 `engine/core/坐标.ts` 文件头（各世界的原点在 `sourcing/worlds/*.toml` 的 `bake`），机位格式和 36 mm 画幅在 `engine/core/机位.ts` 文件头。jar 里抄模型贴图见 [模组资产取材](mod-asset-extraction-playbook.md)，地形见 [世界地形](world-real-terrain.md)、[世界生成规则](world-generation-rules.md)。
 
 ## 用户定的分工
 - 游戏只取材，成片由渲染器出（[纯渲染路线](../旧路线/pure-render-route.md)）：游戏里统一光影、做流畅动作、物理化方块都难，别再提议拍游戏画面当成片、用演员实体回放编排、逐帧录游戏视频。
@@ -29,7 +29,7 @@ type: project
 - G1 下看堆用 `jstat -gc` 的 OU ÷ `-gccapacity` 的 OGCMX，别看 `-gcutil` 的 O 列（起服就八九成）。
 
 ## 地形导入
-- 方块画不对就修地形这条路的兼容，不退回叠画游戏导出的网格（12-01）；做法见 `docs/世界.md`「给方块表加模组方块」，还不画的方块和萤火虫要画先问（`docs/待办.md`）。
+- 方块画不对就修地形这条路的兼容，不退回叠画游戏导出的网格（12-01）；做法见 [世界.md](世界.md)「给方块表加模组方块」，还不画的方块和萤火虫要画先问（[待办.md](../代码/待办.md)）。
 - 不过资源闸的 `anim studio` 管不到烘焙，重烘时别开。
 - 远看地面有 64 米一格的直线：对数深度 + MSAA 下裙边抢了地面采样（已改成同级邻居在画时不画裙边）；再出现就分别关对数深度、关 MSAA、不画裙边来定位。
 - 整平取整：被城地面盖住的填方往下取整，露在外面的往上取整，反了会把城埋成一块棕方块。

@@ -1,6 +1,6 @@
 // 区段工人：在 Web Worker 里取区段包的区段（见 区段工人池.ts）。一次活是块文件里挨着的几个区段：按 Range 一次取回、逐个解码（区段解码.ts）成 SectionData；
 // 活里登记了来源的区段再换成体素块（导入区段.ts，和主线程同一份纯函数）。类型数组都转交回去，不拷贝。
-// 为什么放工人：一帧要新取上百个区段，放主线程上逐个取、解会和建网格、画抢主线程（docs/渲染性能.md）。
+// 为什么放工人：一帧要新取上百个区段，放主线程上逐个取、解会和建网格、画抢主线程（.agents/memory/优化/渲染性能.md）。
 import { buildPackTables, type SectionData } from './区段包.ts';
 import { readModel, modelFileName, type SectionModel } from './区段模型.ts';
 import { decodeSection } from './区段解码.ts';

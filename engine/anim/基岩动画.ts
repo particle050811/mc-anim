@@ -4,7 +4,7 @@
 //   'TLM'：照车万女仆 1.5.3 自带的 GeckoLib 3 分支（JsonKeyFrameUtils、BoneKeyFrameProcessor、AnimationProcessor、AnimationController 反汇编），
 //          魔法酒狐的手抄版都按这个口径对过（作品/把回忆拼好给你/核对/基岩动画/对照.test.ts）。
 //   '通用'：Blockbench / 基岩版 / GeckoLib 4 的写法（step、bezier、缓动名、hold_on_last_frame 停在末帧、blend_weight 权重）。
-//          缓动名照 GeckoLib 4.8.4 源码（插值.ts）；catmullrom 的控制点、lerp_mode step、pre/post 按基岩版写法，和 GeckoLib 4 不一样（docs/新生物.md）。
+//          缓动名照 GeckoLib 4.8.4 源码（插值.ts）；catmullrom 的控制点、lerp_mode step、pre/post 按基岩版写法，和 GeckoLib 4 不一样（.agents/memory/取材/新生物.md）。
 // 输出的骨骼姿势同 engine/model/基岩模型.tsx 的 BonePose（度、像素，数值约定同动画文件），这里不 import 它，免得带上 three。
 import { lerp } from '../core/数学.ts';
 import { catmullRom, applyEasing, bezier, step, type InterpMode } from './插值.ts';
@@ -263,7 +263,7 @@ const MAX_LOOP_ITER = 100000;
  * 带 start_delay、loop_delay 的 动画时间（'通用' 口径；TLM 不读这两个，同 动画时间）。
  * 基岩版文档：start_delay 开播前求一次；loop_delay 每遍播完求一次、只对循环动画。
  * 等开播时 等待 是 true（这段动画不给骨骼）；两遍之间的 loop_delay 里停在末帧（anim_time = 长度）。
- * 这两处「等的时候给什么姿势」是推断的，没在游戏里核过（docs/新生物.md）。求值时 q.anim_time 是 0（开播前）或长度（每遍末）
+ * 这两处「等的时候给什么姿势」是推断的，没在游戏里核过（.agents/memory/取材/新生物.md）。求值时 q.anim_time 是 0（开播前）或长度（每遍末）
  */
 export const animProgress = (anim: BedrockAnimation, sec: number, options: PlayOptions = {}): { timestamp: number; stopped: boolean; waiting: boolean } => {
   const convention = options.口径 ?? defaultProfile;

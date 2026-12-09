@@ -1,4 +1,4 @@
-// anim still 的 --tele：照原镜头只把原帧里的一个矩形用整张画布原生渲出来（docs/望远.md，用户 11-15 定做）。
+// anim still 的 --tele：照原镜头只把原帧里的一个矩形用整张画布原生渲出来（.agents/memory/代码/望远.md，用户 11-15 定做）。
 // 同 --shading 的做法：只在 still 的包里把 engine/段/望远.ts 加进入口，矩形经页面环境变量传；段的闭包、inputProps、打包规则都不动，不进指纹，
 // film 不认，切片不会混进望远的画面。入口多一项，webpack 缓存目录另起一个（Remotion 按整份配置算缓存名），不和平时的包互相冲。
 import path from 'node:path';

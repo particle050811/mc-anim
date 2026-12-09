@@ -86,7 +86,7 @@ const parseLevel = (v: string | undefined): RenderLevel => {
 export const renderCommands: Record<string, Command> = {
   still: {
     usage: `still <段> <帧…（空格、逗号或起-止）> --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--full] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main>] ${trialStillUsage}`,
-    note: '渲几帧静帧进预览。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 docs/望远.md。--vs <检出|分支|main>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
+    note: '渲几帧静帧进预览。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 .agents/memory/代码/望远.md。--vs <检出|分支|main>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
     跑: async (args, runRecord) => {
       const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--full', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: trialStillFlags.multiValue });
       // 只接收静帧已有的级别设置，不能把未登记的任意 inputProps 偷渡进对照页。
@@ -153,7 +153,7 @@ export const renderCommands: Record<string, Command> = {
   },
   bench: {
     usage: 'bench <段> [--frames <起>-<止>] [--level 视频|预览] [--runs <n>] [--verbose] [--out <json>] [--no-shm] [--browser <chrome-headless-shell>] [--no-logs] [--keep-out <目录>] [--shading <配置>]',
-    note: '测速：照切片参数（带字幕、输出帧）渲一段帧（默认前 100 帧），按打包、开浏览器、首帧、出帧、收尾计时，不写母版缓存，缺求解缓存时先补齐（docs/渲染性能.md）',
+    note: '测速：照切片参数（带字幕、输出帧）渲一段帧（默认前 100 帧），按打包、开浏览器、首帧、出帧、收尾计时，不写母版缓存，缺求解缓存时先补齐（.agents/memory/优化/渲染性能.md）',
     跑: async (args) => {
       const p = parseArgs(args, { value: ['--frames', '--level', '--runs', '--out', '--browser', '--keep-out', '--shading'], toggles: ['--verbose', '--no-shm', '--no-logs'] });
       const shading = p.value['--shading'] ? parseShading(p.value['--shading']) : undefined;
@@ -178,7 +178,7 @@ export const renderCommands: Record<string, Command> = {
   },
   timing: {
     usage: 'timing [<段>] [--last <n>] [--verbose]',
-    note: '看渲染耗时：不给段列最近几次；给段（标签里含这几个字）报最近一次的阶段、每帧、等得最多的、最慢的帧、机器负载（docs/渲染性能.md）',
+    note: '看渲染耗时：不给段列最近几次；给段（标签里含这几个字）报最近一次的阶段、每帧、等得最多的、最慢的帧、机器负载（.agents/memory/优化/渲染性能.md）',
     跑: async (args) => {
       const p = parseArgs(args, { value: ['--last'], toggles: ['--verbose'] });
       if (p.位置.length > 1) throw new UsageError('最多给一段');

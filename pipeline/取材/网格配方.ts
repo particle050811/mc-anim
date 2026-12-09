@@ -1,6 +1,6 @@
 // anim extract --backfill-mesh [--write]：资产锁里有、却没有哪条配方产出的场景网格（网格/<名>/头），按网格头里的 dim、from、to、origin、markers
 // 反填一条 mcai 配方，标「不重导」：只记下是从哪个维度、哪块范围导的，下回要重导、或照着导一块相邻的，有据可查。
-// 锁里那一版是旧项目当时导的，存档、mcai 都变过，按这条重导字节对不上（docs/迁移.md「旧网格不重导」），所以这类配方 anim extract 不跑。
+// 锁里那一版是旧项目当时导的，存档、mcai 都变过，按这条重导字节对不上（.agents/memory/旧路线/迁移.md「旧网格不重导」），所以这类配方 anim extract 不跑。
 // 头里有「取材」（新 mcai 导的，记了原样参数）就照抄参数，不再按 from/to 反推。
 import fs from 'node:fs';
 import { bytesPath, type AssetLock } from '../资产/资产锁.ts';
@@ -11,7 +11,7 @@ type Vec3 = [number, number, number];
 export type MeshHeader = { dim: string; from: Vec3; to: Vec3; origin: Vec3; markers?: Record<string, unknown>; 取材?: { 参数?: Record<string, unknown> } };
 
 const noReExtractReason =
-  '步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）';
+  '步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）';
 
 /** 一块网格：基 id（网格/<名>）、头、产物（id → 暂存目录里的文件）、属于哪一侧的锁 */
 export type PendingMesh = { meshName: string; 头: MeshHeader; artifacts: Record<string, string>; work?: string };

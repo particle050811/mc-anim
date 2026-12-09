@@ -1,6 +1,6 @@
 // anim impact 的两边：本检出，和 --vs 给的对方（检出的工作区，或 git 提交解出来的临时目录）。各自按自己的代码根打包加载作品源（作品源.ts），
 // 再用本检出的 时间轴.ts 算全片快照：对方没有 impact、没有声音接缝判断也能比，比出来的只是作品数据（段、cue、场时间线、动作）的差别。
-// 不在对方检出起它自己的 anim：旧提交根本没有这些命令（见 docs/时间轴.md「anim impact」的取舍）。
+// 不在对方检出起它自己的 anim：旧提交根本没有这些命令（见 .agents/memory/代码/时间轴.md「anim impact」的取舍）。
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,7 +1,7 @@
-# 挂 GitHub Release 发的字节（docs/决策/0006-挂Release发字节.md）：本作品段渲片要用的素材字节。
+# 挂 GitHub Release 发的字节（.agents/memory/决策/0006-挂Release发字节.md）：本作品段渲片要用的素材字节。
 # 「全部」= 清单里每一段；改了段的引用，重跑 anim assets pack --upload，anim check 核对。
 "repo" = "particle050811/mc-anim"
 "label" = "assets-v1"
 "segment" = ["全部"]
-# 成片发布夹挂 Release 的 tag 前缀：tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，docs/决策/0020-发布命令.md）
+# 成片发布夹挂 Release 的 tag 前缀：tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，.agents/memory/决策/0020-发布命令.md）
 "filmTag" = "film-zangli"

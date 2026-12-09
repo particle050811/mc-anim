@@ -4,7 +4,7 @@ description: 判「画面变没变」的来历和理由：块平均差比法、�
 type: project
 ---
 
-公式、门槛、余量实测在 `verify/阈值.toml` 文件头，两边用同一个换算的理由在 `pipeline/验收/比较.ts` 文件头，`anim reuse` 四档和 `verify frames` 的分工在 `docs/决策/0013`；11-02 的数据和脚本在数据根 `archive/verify比法-1102/`。
+公式、门槛、余量实测在 `verify/阈值.toml` 文件头，两边用同一个换算的理由在 `pipeline/验收/比较.ts` 文件头，`anim reuse` 四档和 `verify frames` 的分工在 `.agents/memory/决策/0013`；11-02 的数据和脚本在数据根 `archive/verify比法-1102/`。
 
 ## 块平均差比法（11-02 换）
 - 换的原因：压缩肉眼看不出却被比了出来，说明旧比法（单像素差 >16 级占比 >1e-3）有问题：一碰压缩就误报，小于约 61×61 的改动又看不见。

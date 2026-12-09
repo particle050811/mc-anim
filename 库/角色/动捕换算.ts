@@ -9,7 +9,7 @@
 //   折的那一边定出肢体自己绕长轴转了多少（大腿内外旋、上臂内外旋）。腿、臂快伸直时折向量不准：腿改看脚尖朝哪，臂取不绕竖轴转（yaw 0）的解。
 // - 头：脸朝的方向（BVH 头关节的本地轴，按数据集登记在 BVH_PROFILES）在胸坐标里拆成 headPitch（正 = 抬头）、headYaw（正 = 往左）。
 // - 脚：最低那只脚底离地不到腿长的 5% 算着地（ground 1，骨架自己让脚贴地）；腾空时 ground 0，髋高按「站直时真人髋高 = 方块人 12 像素」换算成 loc 的 z。
-// 用法、拿它和全片姿势比出来的结论见 docs/方块人姿势.md；核对段 核对-真人姿势 把换算结果和全片姿势并排画。
+// 用法、拿它和全片姿势比出来的结论见 .agents/memory/画面/方块人姿势.md；核对段 核对-真人姿势 把换算结果和全片姿势并排画。
 import { gameToScene, type V3 } from '../../engine/core/坐标.ts';
 import { clamp, deg, rad, smoothstep } from '../../engine/core/数学.ts';
 import { bvhJointIndex, bvhWorld, mulMat3Vec, type Bvh } from '../../engine/anim/BVH.ts';

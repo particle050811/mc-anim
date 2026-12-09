@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * 录制：从现在起录 ticks 个客户端刻，粒子（构造完的实例字段 + 每刻快照）、半径内的实体（每刻位姿 + 服务端存档 NBT）、声音、诡厄的施法事件，
- * 写成一份 JSON（格式见 docs/决策/0016-法术录制.md）。use=1 时第 pre 刻「按一下右键」（走游戏的 startUseItem），
+ * 写成一份 JSON（格式见 .agents/memory/决策/0016-法术录制.md）。use=1 时第 pre 刻「按一下右键」（走游戏的 startUseItem），
  * 蓄力、引导的物品按住到不再使用或 hold 刻。施法者就是当前玩家：先 tp 好、hold 好法杖再录。
  * 世界冻着（mcai game start 进存档默认冻结）就在录的这段里解冻，录完（成功、出错都算）冻回去。
  */

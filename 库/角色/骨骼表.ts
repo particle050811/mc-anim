@@ -1,5 +1,5 @@
 // 骨骼表（基岩模型各骨骼的动画量，engine/model/基岩模型.tsx 的 BonePose）的插值、合并、叠加的正本（10-30 整体优化方案 0.6）。
-// 新代码一律从这里 import；旧代码里的 插骨、mixBones、合并 副本原样不动，登记在 docs/副本表.tsv。纯模块。
+// 新代码一律从这里 import；旧代码里的 插骨、mixBones、合并 副本原样不动，登记在 pipeline/检查/副本表.tsv。纯模块。
 // 数值约定同基岩动画文件：rot 是度、加在骨骼自带转角上；pos 是像素；scale 是倍数（数或三元组）。没写的字段：rot、pos 当 0，scale 当 1。
 import type { BonePose } from '../../engine/model/基岩模型.tsx';
 

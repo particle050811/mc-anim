@@ -1,6 +1,6 @@
 // anim verify frames --compare 的「差多少」（用户 11-16 要：只改 pipeline/ 的改动段不过期、认指纹管不到，只能靠逐帧比，以前只报哪几帧 sha 不同）。
 // 两张无损 PNG 逐像素比：差像素占比（任一通道差 > 0、> 8、> 32）、最大差，加 anim verify 同一套块平均差（比较.ts 的 computeBlockDiff、judgeBlockDiff，门槛 verify/阈值.toml）。
-// 只报数，判过不过还是逐字节（预期差是 0，见 docs/决策/0013）；--tolerance 才按最大差放行。只比 RGB：Remotion 出的帧不透明，alpha 不看。
+// 只报数，判过不过还是逐字节（预期差是 0，见 .agents/memory/决策/0013）；--tolerance 才按最大差放行。只比 RGB：Remotion 出的帧不透明，alpha 不看。
 import { convertIndexedToRgb, decode } from 'fast-png';
 import { computeBlockDiff, judgeBlockDiff, type BlockDiff, type BlockVerdict, type DiffIntegral, type Threshold } from './比较.ts';
 

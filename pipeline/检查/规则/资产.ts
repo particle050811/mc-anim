@@ -5,7 +5,7 @@ import { readModel, modelFileName, sectionFormatVersion, isReadableFormat } from
 // 代码里 asset:、cue、台词表、角色包引用的 id 都已登记；段声明的地形包登记了版本；公开构建（渲染代码，私有作品自己的目录除外）的闭包里没有私有资产。
 // 写了 随仓库.toml 的作品：字节/ 和按当前代码算的集合一一对上、逐件核 sha，私有的不在里面（分发/随仓库.ts）。
 // 写了 随发布.toml 的作品：发布锁.json 和按当前代码算的该发的（字节、地形包）对上（分发/发布.ts）。对不上平时只提示，--release（发布前、推送前）才算违规，
-//   还用 gh 查 Release 上附件齐不齐：补锁要上传 Release、每次要用户批，合并门槛卡它 check 就一直红、真违规混在里面（用户 11-16 定，docs/决策/0006）。
+//   还用 gh 查 Release 上附件齐不齐：补锁要上传 Release、每次要用户批，合并门槛卡它 check 就一直红、真违规混在里面（用户 11-16 定，.agents/memory/决策/0006）。
 // 写了 材质包.toml 的作品：[segment] 里的段键在清单里，每一种选用的覆盖层锁都建了、和现在登记的包对得上（资产/资产锁.ts 套材质包）。
 // 粒子帧/ 下 anim extract --particle-frames 生成的模块和定义、配方、锁对得上（取材/粒子帧.ts）。
 // --deep：逐个核对库里字节的 sha256 和大小，地形包按整包清单指纹核对。
@@ -223,7 +223,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     if (!l) {
       // 写错了一侧的，下面按锁报一次就够
       if (!assetLock[e.id]) report.错(`「${e.id}」登记了但不在资产锁里（入库：anim assets add 或导入工具）`, tableLocation(e));
-      // 反过来不查：用户 11-13 定全部公开，以前私有的可见性改了、字节留在 私有/ 库（搬库会让按 cue 现取的配乐改走打包、指纹全变），挂 Release 照发（docs/决策/0017-全部公开.md）
+      // 反过来不查：用户 11-13 定全部公开，以前私有的可见性改了、字节留在 私有/ 库（搬库会让按 cue 现取的配乐改走打包、指纹全变），挂 Release 照发（.agents/memory/决策/0017-全部公开.md）
     } else if (e.visibility === '私有' && l.lib !== '私有') report.错(`「${e.id}」可见性是私有，资产锁里却在 ${l.lib} 库（私有的只进 私有/）`, lockFiles[e.side]);
   }
   for (const s of ['共用', '作品'] as const) {
@@ -365,7 +365,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     else if (actualSha !== l.sha256) report.错(`「${id}」库里的字节 sha256 是 ${actualSha!.slice(0, 12)}，资产锁记的是 ${l.sha256.slice(0, 12)}`);
     else if (fs.statSync(f).size !== l.size) report.错(`「${id}」库里的字节大小和资产锁不一致`);
   }
-  // 裁过了的包：正式出片读裁过的，它必须在；完整包只往细里看时读，不在只提示（笔记本生成的世界只传裁过的回来，docs/世界.md「裁级」）
+  // 裁过了的包：正式出片读裁过的，它必须在；完整包只往细里看时读，不在只提示（笔记本生成的世界只传裁过的回来，.agents/memory/取材/世界.md「裁级」）
   const terrainDirs = Object.entries(terrainTable.pack ?? {}).flatMap(([packName, v]) => [{ packName, v, backup: !!v.trimmed }, ...(v.trimmed ? [{ packName, v: v.trimmed, backup: false }] : [])]);
   for (const { packName, v, backup } of terrainDirs) {
     const dir = path.join(dataRoot, 'terrain', packName, v.version);

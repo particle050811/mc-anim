@@ -1,5 +1,5 @@
 // 副本：共用函数（lerp、smoothstep、toThree、Cam、插骨、原版挥手、原版下落……，表在 正本表.ts）只许有一份正本，新代码 import 它，不再自己写。
-// 现有的旧副本登记在 docs/副本表.tsv（按 正本 × 文件 记处数）：迁移不改画面，旧段的代码原样不动（改了会让段过期），所以先冻住。
+// 现有的旧副本登记在 pipeline/检查/副本表.tsv（按 正本 × 文件 记处数）：迁移不改画面，旧段的代码原样不动（改了会让段过期），所以先冻住。
 // - 代码里某个文件的副本比表里登记的多 → 违规（新写的副本，改成 import 正本）。
 // - 比登记的少、文件没了 → 违规（把表改小：表只许减少，删掉的副本不许再加回来）。
 // - 表本身和 main 的分叉点比，每个正本的总处数只许减少；改名、挪文件不加总数就行。不在 git 里（测试的样例仓库）就不比。
@@ -11,7 +11,7 @@ import { cachedSourceFile, walk, lineNo, ts } from '../语法.ts';
 import { FileFunctions, isFnNode, isSameBehavior } from '../副本识别.ts';
 import { canonicalFiles, canonicalTable, type CanonicalItem } from '../正本表.ts';
 
-export const copyTablePath = 'docs/副本表.tsv';
+export const copyTablePath = 'pipeline/检查/副本表.tsv';
 
 export type Spot = { 行: number; name?: string; matchBy: '名字' | '行为' | '记号' };
 /** 正本 id → 文件 → 各处 */

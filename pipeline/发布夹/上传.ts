@@ -175,7 +175,7 @@ export const planUpload = async (o: UploadInput, deps: UploadDeps): Promise<Uplo
     else blockers.push(`查不了 Release ${tag}（gh 装了、登录了吗）：${existing.stderr.trim().split('\n')[0]}`);
   }
 
-  // 发布前那套：发布锁和代码对得上、assets Release 上附件齐（docs/决策/0006「只在发布时卡」）
+  // 发布前那套：发布锁和代码对得上、assets Release 上附件齐（.agents/memory/决策/0006「只在发布时卡」）
   const assets = await deps.assetCheck(o.work);
   if (assets.violations.length) for (const v of assets.violations) blockers.push(`check assets --release（${o.work}）：${v}`);
   else passed.push(`check assets --release（${o.work}）：${assets.infos.filter((x) => x.startsWith('随发布')).join('；') || '通过'}`);

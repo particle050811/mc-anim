@@ -65,7 +65,7 @@ export const stableJson = (x: unknown): string => {
   return JSON.stringify(x);
 };
 
-/** 登记表里每个包的完整包版本，和裁过的版本（有的话，docs/世界.md「裁级」） */
+/** 登记表里每个包的完整包版本，和裁过的版本（有的话，.agents/memory/取材/世界.md「裁级」） */
 export const registeredTerrainEntries = (): Record<string, TerrainRecord> => {
   const file = path.join(codeRoot(), 'assets', '地形版本.json');
   if (!fs.existsSync(file)) return {};

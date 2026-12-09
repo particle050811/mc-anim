@@ -137,7 +137,7 @@ export const stillFile = (outDir: string, segKey: string, frame: number, suffix 
 
 /**
  * 多帧默认同页连出（第一帧之后不用从头读地形）；逐帧 = 每帧一个新页面，等于旧做法。两边文件名一样，已有的文件都不覆盖。
- * 用户 10-31 定做连出。同一帧单出和连出已知的例外见 连出提醒（docs/渲染性能.md「同一帧的像素取决于之前渲过哪些帧」）。
+ * 用户 10-31 定做连出。同一帧单出和连出已知的例外见 连出提醒（.agents/memory/优化/渲染性能.md「同一帧的像素取决于之前渲过哪些帧」）。
  */
 // planOf：这一页出这几帧的加载计划（加载计划.ts 的 pagePlanEnv），逐帧时每页一份
 export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; planOf?: (pageFrames: readonly number[]) => Promise<Record<string, string>>; completed: (emitted: number) => void; suffix?: string; image?: StillImage }, backend: RenderBackend = realBackend) => {

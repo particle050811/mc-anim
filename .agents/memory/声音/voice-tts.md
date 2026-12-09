@@ -4,7 +4,7 @@ description: 角色配音的定论和坑：统一 IndexTTS、生成配音能不�
 type: project
 ---
 
-现行入口 `anim voice`（默认后端和流程见 `docs/架构.md`「配音」、`docs/决策/0009-配音走image-flow.md`）和 `imgflow speak`；旧脚本和本机模型只在外置固态上（全局 [外置固态](~/Developer/company/agent-context/memory/global/external-ssd-yongdong.md)）。
+现行入口 `anim voice`（默认后端和流程见 [架构.md](../代码/架构.md)「配音」、[0009-配音走image-flow.md](../决策/0009-配音走image-flow.md)）和 `imgflow speak`；旧脚本和本机模型只在外置固态上（全局 [外置固态](~/Developer/company/agent-context/memory/global/external-ssd-yongdong.md)）。
 
 ## 定论
 - 都用 IndexTTS，不用 Gemini TTS，不限 mc-anim（11-01）；没有音色参考就先做参考，不因此换模型。

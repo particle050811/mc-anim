@@ -1,4 +1,4 @@
-// 格式 3 的逐格预测模型；状态类、条件字面值先验见 docs/决策/0011-地形压缩.md。
+// 格式 3 的逐格预测模型；状态类、条件字面值先验见 .agents/memory/决策/0011-地形压缩.md。
 import type { VoxelLib } from '../体素库.ts';
 import type { SectionModel } from '../../../engine/voxel/区段模型.ts';
 import type { SectionId } from '../../../engine/voxel/区段.ts';

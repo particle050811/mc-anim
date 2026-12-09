@@ -20,12 +20,12 @@ description: 派子 Agent（或交给 Gemini、Codex）时任务书的通用部�
 ## 通用部分（照贴，或写「照仓库 `.claude/skills/subagent-brief/SKILL.md` 的通用部分」）
 
 ```
-- 先读仓库 CLAUDE.md、docs/架构.md、docs/命名.md；和你自己的全局配置冲突时照仓库的。
+- 先读仓库 CLAUDE.md、.agents/memory/代码/架构.md、.agents/memory/代码/命名.md；和你自己的全局配置冲突时照仓库的。
 - 只在派给你的 worktree 里改。不手动 git worktree add、不自己装依赖、不软链 node_modules、不 git stash；要加依赖先停下来问。
 - 逐文件 git add，按逻辑拆提交，提交信息用中文写清做了什么、为什么；不合 main、不 push、不删分支。
 - 代码标识符用英文（anim check idents 拦），注释只写用途、为什么、出处、坑，文件头 10 行以内。
 - 只出静帧看效果（anim still；看动作一次给一串帧号连出），不渲整段、不 anim film、不做逐帧校验（用户 11-06 定）。
-- 看远处、小处一律 anim still --tele 原生渲，不把整张静帧裁一块放大，裁图放大的图不能当证据（用户 11-15 定，docs/望远.md）。
+- 看远处、小处一律 anim still --tele 原生渲，不把整张静帧裁一块放大，裁图放大的图不能当证据（用户 11-15 定，.agents/memory/代码/望远.md）。
 - 草稿主题以「工作-<组名>-」开头（出到数据根 run/草稿/，只给 Agent 自己看，5 小时没动就删）；给用户看的照 CLAUDE.md 出到预览。
 - 用户针对一处说的只改那一处；觉得该全片通用的写进交卷的「提议」，不改全片默认值、共用模块（元规则 2）。用户看过的现状优先，冲突时留现状、列出来（元规则 1）。
 - 不写项目记忆；觉得该记的写进交卷。
@@ -56,5 +56,5 @@ description: 派子 Agent（或交给 Gemini、Codex）时任务书的通用部�
 ## 派给谁、几个
 
 - 看画面派 Max 档（effort max，用户 12-03 定）；别的照默认，用户点名档位才设。
-- 并行几个按机器负载定（`docs/决策/0012-调度.md`）：显卡只有一块，几个都要出图的同时派不会变快。
+- 并行几个按机器负载定（`.agents/memory/决策/0012-调度.md`）：显卡只有一块，几个都要出图的同时派不会变快。
 - 交给 Gemini、Codex：它们先读 `AGENTS.md`；任务书另附一段能直接贴给它的开场提示词，交接夹放 agent-context 的 `references/<项目>/`（会话临时目录会被清）。审它交回来的照 `intake-check` 技能。

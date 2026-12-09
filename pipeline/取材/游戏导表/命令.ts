@@ -1,6 +1,6 @@
 // anim gamedata export [--to <目录>] [--only 群系|方块] [--blocks <通配>]：游戏开着时，用取材 mod 的 biomes、blocks 两个动作导群系色表、方块表，导完接着核对。
 // anim gamedata verify <目录>：拿目录里的 群系色.json、方块表.json 和资产锁里的手写表比，写 核对.md、核对.json。
-// 导出表不入库、不替换手写表（迁移期不改画面）；新章节要用，按 docs/游戏导表.md 登记成新资产。
+// 导出表不入库、不替换手写表（迁移期不改画面）；新章节要用，按 .agents/memory/取材/游戏导表.md 登记成新资产。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

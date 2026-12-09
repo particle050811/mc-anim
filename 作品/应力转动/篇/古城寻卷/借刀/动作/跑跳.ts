@@ -134,7 +134,7 @@ export const airPoses = {
 } satisfies Record<string, Pose>;
 
 /**
- * 起跳：左脚落下一撑（plant 4 帧）、两腿一齐一压（右脚不悬在身后：真人蹲跳两腿一齐蹲，docs/方块人姿势.md）、蹬直（push 4 帧），右膝往上顶、两臂往上甩。launch 起人离地（ground 0），之后接腾空的形。
+ * 起跳：左脚落下一撑（plant 4 帧）、两腿一齐一压（右脚不悬在身后：真人蹲跳两腿一齐蹲，.agents/memory/画面/方块人姿势.md）、蹬直（push 4 帧），右膝往上顶、两臂往上甩。launch 起人离地（ground 0），之后接腾空的形。
  * armSwing 两臂从身后往前上甩的幅度（1 = 甩到 165°/155° 举过头顶，默认；0.4 上下只甩到身前斜下）：往下跳、平着跃过去的别举过头顶（用户 12-05 第 8 条嫌诡异）
  */
 export const jumpTakeoff = (t0: number, o: { plant?: number; push?: number; armSwing?: number } = {}) => {

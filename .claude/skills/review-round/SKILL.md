@@ -21,7 +21,7 @@ description: 复看一轮：试看片或成片出来以后、交给用户之前�
 | 逐段响度 | `anim verify loudness <片>` | 每截积分、真峰、最响最静、长静；和上一轮、`规矩.toml` 的响度规矩比 |
 | 碰撞 | `anim verify collide [<段…>] [--splice <拼接表>]` | 只读代码不渲染；剪辑表出的片不认 `--splice`，用段内帧 |
 | 姿势 | `anim verify pose [<段…>]` | 看得见的问题在前 |
-| 动作 | `anim verify motion --video <片> --out <新.json>` | 只有登记了 `动作体检.ts` 的作品（`docs/动作体检.md`） |
+| 动作 | `anim verify motion --video <片> --out <新.json>` | 只有登记了 `动作体检.ts` 的作品（`.agents/memory/代码/动作体检.md`） |
 | 声单、时刻 | `anim probe <脚本.ts>` | 列一场的全部音效、某一下的时刻，核听音结论用（`anim help probe`） |
 
 ## 2. 画面：Max 档子 Agent 看

@@ -44,7 +44,7 @@ const help = () =>
     `  - 打包：COPYFILE_DISABLE=1 tar --no-mac-metadata --exclude .DS_Store，附件名 <tag>.tar 只用 ASCII，打在 <数据根>/run/暂存/成片发布/；`,
     '  - Release 说明：--notes 给的内容摘要（不放用户原话，仓库是公开的）、成片规格、提交、每个文件的 sha256；',
     '  - 检查：夹里有成片、封面、标题和简介，00-说明 有这一条且还没写 Release 地址，「（待填）」填完没有，Release 撞没撞名，提交在不在 GitHub，',
-    '    这部作品的 check assets --release（发布锁和代码对得上、assets-v1 上附件齐，docs/决策/0006「只在发布时卡」），在不在主检出。有 ✗ 的 --apply 会拒绝。',
+    '    这部作品的 check assets --release（发布锁和代码对得上、assets-v1 上附件齐，.agents/memory/决策/0006「只在发布时卡」），在不在主检出。有 ✗ 的 --apply 会拒绝。',
     '  --apply：打 tar → gh release create（带附件）→ gh release view 核附件 digest 和本地 tar 一致 → Release 地址写进 00-说明 这一条 → 删本地 tar。',
     '  建 Release 是对外的事，每次先给用户看预演、点头再 --apply。这条命令不推送、不跑 anim assets pack --upload：那两步也是每次先问用户，推送前跑 anim check --all-works --release（三部的发布锁对上、Release 附件齐）。',
     '',

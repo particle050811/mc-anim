@@ -4,7 +4,7 @@ description: 应力转动世界地形的用户决定：真实地貌加修整（1
 type: project
 ---
 
-所有作品通用的见 [世界生成规则](world-generation-rules.md)，服务端和取材的坑见 [游戏取材管线](game-sourcing-pipeline.md)。已登记的（真实地貌、主世界无结构、航线不绕路、转弯半径、不要湍流、巡航高度）以 `作品/应力转动/规矩.toml` 为准，这里只记规矩表没写的。做法和定值在 `sourcing/mod/MANUAL.md`（暮色放大 4 倍、主世界专用服务端、`主世界-116`、龙巢和人造地物的数据包、为什么分两个世界）、`sourcing/datapacks/主世界修整/说明.md`、`sourcing/worlds/*.toml`、`docs/世界.md`、`engine/voxel/主世界地形.ts` 文件头；Terralith、Continents 禁止 AI 用途不用（`docs/决策/0002`）。
+所有作品通用的见 [世界生成规则](world-generation-rules.md)，服务端和取材的坑见 [游戏取材管线](game-sourcing-pipeline.md)。已登记的（真实地貌、主世界无结构、航线不绕路、转弯半径、不要湍流、巡航高度）以 `作品/应力转动/规矩.toml` 为准，这里只记规矩表没写的。做法和定值在 `sourcing/mod/MANUAL.md`（暮色放大 4 倍、主世界专用服务端、`主世界-116`、龙巢和人造地物的数据包、为什么分两个世界）、`sourcing/datapacks/主世界修整/说明.md`、`sourcing/worlds/*.toml`、[世界.md](世界.md)、`engine/voxel/主世界地形.ts` 文件头；Terralith、Continents 禁止 AI 用途不用（`.agents/memory/决策/0002`）。
 
 ## 总原则（10-04）
 - 不再 16 倍；种子只定大体地貌，具体要求（大洋、山、平地、峡湾）都加一个修整区域或一种操作，不写特例。
@@ -33,7 +33,7 @@ type: project
 - 布局的硬约束（城墙中线、墙高、竖井口、6-城墙瞭望 卫兵站的缺口）在 `布局.ts` 文件头，别的镜头在用，不能改。
 
 ## 远景、地形模组、备份
-- Voxy 在这台 Mac 跑不了，照它的思路自己做（`docs/世界.md`「暮色超远景」「主世界底包」）。
+- Voxy 在这台 Mac 跑不了，照它的思路自己做（[世界.md](世界.md)「暮色超远景」「主世界底包」）。
 - 地形模组选型（10-04）：史诗地形（选定；最高峰 435～444，群系 2.4～3.4 km²，ARR、无 AI 条款）；Tectonic（约 302、顶是平台，约 0.3 km²，MIT）；Lithosphere（440～461，约 9 km²，ARR）；Larion 只有 Fabric 版、mixin 让暮色满是岩浆，不用。
 - 改地形前的存档备份：`game/存档备份/*-20261004-换真实地貌前`。
 

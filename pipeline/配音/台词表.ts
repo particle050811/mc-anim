@@ -23,7 +23,7 @@ export type VoiceSettings = { backend: string; seed: number[]; targetLoudness: n
 export type Timbre = { reference: string; transcript: string };
 export type WorkLines = { lines: VoiceLineRow[]; voice: VoiceSettings; timbre: Record<string, Timbre> };
 
-// 用户 10-31 定：统一默认 IndexTTS2 云端（本机模型占内存太多），调模型的事交给 image-flow（docs/决策/0009）
+// 用户 10-31 定：统一默认 IndexTTS2 云端（本机模型占内存太多），调模型的事交给 image-flow（.agents/memory/决策/0009）
 export const defaultVoice: VoiceSettings = { backend: 'image-flow', seed: [1234, 20261010, 7, 42], targetLoudness: -18, peakCeilingDb: -1.5, license: 'LicenseRef-待定', visibility: '私有', 后端参数: {} };
 
 /** 字的 sha256 前 12 位 */

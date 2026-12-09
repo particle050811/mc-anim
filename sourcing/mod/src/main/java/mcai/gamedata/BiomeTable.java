@@ -33,7 +33,7 @@ public final class BiomeTable {
     public static JsonObject build(GameData game, BiomeSource src, int sampleCount, JsonObject params) {
         int[][] pts = samplePoints(sampleCount);
         JsonObject out = new JsonObject();
-        out.addProperty("说明", "mcai biomes 从游戏里导出的群系色（取色函数在采样点上的值），不要手改；结构和规则见 docs/游戏导表.md");
+        out.addProperty("说明", "mcai biomes 从游戏里导出的群系色（取色函数在采样点上的值），不要手改；结构和规则见 .agents/memory/取材/游戏导表.md");
         out.add("取材", provenance(game, params));
         JsonArray ptsJson = new JsonArray();
         for (int[] p : pts) ptsJson.add(pair(p[0], p[1]));

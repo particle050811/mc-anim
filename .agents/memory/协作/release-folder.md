@@ -15,13 +15,13 @@ type: project
 - 投稿前提醒用户：补原著作者名；投稿页勾「含 AI 生成内容」（画面是 AI 写代码渲的，古城一战配乐是 Suno 生成）；分 P 变了改简介末句。
 
 ## GitHub 留存（11-03）
-- 一版一个 Release，整个夹打成一个 tar 挂 mc-anim，不设 Latest（留给 `assets-v1`）。12-06 起开夹、挂 Release 用 `anim release new|upload`（tag 前缀在各作品 `随发布.toml` 的 `filmTag`，顺序见技能 film-release，细节 `anim help release`、`docs/决策/0020`）。
+- 一版一个 Release，整个夹打成一个 tar 挂 mc-anim，不设 Latest（留给 `assets-v1`）。12-06 起开夹、挂 Release 用 `anim release new|upload`（tag 前缀在各作品 `随发布.toml` 的 `filmTag`，顺序见技能 film-release，细节 `anim help release`、`.agents/memory/决策/0020`）。
 - 推送 main、上传 Release 每次都先问用户；一次点头只管那一版。
 - Release 说明只写内容和比上一版改了什么，不放用户原话（仓库公开）。
 - 坑（12-06）：GitHub Release 接口 502 时，`gh release create` 发布草稿那步失败会把草稿连附件删掉，等接口恢复重跑整条即可。
 
 ## 发布版怎么剪
-- 用剪辑表出：`anim film --cut <表>`，表在 `作品/<名>/发布/<名>.toml`，写法见 `docs/决策/0019-发布剪辑表.md`。
+- 用剪辑表出：`anim film --cut <表>`，表在 `作品/<名>/发布/<名>.toml`，写法见 [0019-发布剪辑表.md](../决策/0019-发布剪辑表.md)。
 - 为平台数据剪：完播率、两秒跳出率、五秒留存、互动率，目标是播放量，手段自由发挥（12-05）。
 - 应力转动古城发布版，剪法和理由在 `作品/应力转动/发布/古城发布版.toml` 的注里：
   - 只留古城那一截（12-05）。

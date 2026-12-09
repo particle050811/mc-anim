@@ -102,7 +102,7 @@ export const readWorkAssetLock = (workRoot: string, packSelection = currentResou
 
 // 按作品换用：<作品根>/换用.toml 一行一条 "<共用 id>" = "<本作品资产 id>"，这部作品里引用左边 id 的地方（asset:、打包、指纹）拿到的是右边那件的字节，
 // 别的作品不受影响。现在只给体素方块表用：全局表、图集公开发且别的作品的画面钉在它上面，作品要的模组方块做成「全局表 + 追加」的附加表登记在作品侧
-// （sourcing/extract.toml「方块附加-…」，docs/世界.md「给方块表加模组方块」）。
+// （sourcing/extract.toml「方块附加-…」，.agents/memory/取材/世界.md「给方块表加模组方块」）。
 export const swapTablePath = (workRoot: string) => path.join(workRoot, '换用.toml');
 
 /** 换用.toml 的条目；没有这个文件是空的。随 remotion.config.ts 打包不能用 TOML 库，只认 "…" = "…" 和 # 注释 */

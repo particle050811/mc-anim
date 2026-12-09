@@ -17,7 +17,7 @@ import type { RuleExceptionBasis } from '../../../engine/core/例外.ts';
 export const ruleTablePath = (c: CheckContext) => c.workPath('规矩.toml');
 /** 各作品都守的规矩（升格要用户逐条定，CLAUDE.md） */
 export const generalRuleTablePath = 'rules/通用.toml';
-const landingRoots = ['engine', '库', '作品', 'pipeline', 'sourcing', 'py', 'assets', 'rules', 'docs', 'verify'];
+const landingRoots = ['engine', '库', '作品', 'pipeline', 'sourcing', 'py', 'assets', 'rules', '.agents', 'verify'];
 
 type RuleExceptionEntry = { work?: string; segment?: string; scene?: string; value?: unknown; cause?: string; provenance?: string };
 type RuleEntry = { id?: unknown; defaultValue?: unknown; level?: unknown; quotes?: unknown; appliesTo?: unknown; provenance?: unknown; placement?: unknown; exceptions?: unknown };

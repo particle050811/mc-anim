@@ -1,6 +1,6 @@
 // 加载计划：照段的地形视图（<段目录>/地形视图.ts，engine/voxel/地形视图.ts）在 Node 里逐帧挑区段，记每个区段头一次用到的帧和用到的帧段，不开页面。两种用处：
 // - 裁级（anim world trim）、暮色航线烘焙（bake-far）、check 的缺级：按正式参数、读完整包优先（本机只有裁过的就读裁过的，readVersions 的 完整优先），
-//   存 <数据根>/cache/加载计划/<作品>/<段>.json，按计划指纹（段画面指纹去掉平台）认，旧了当场重算（一段几秒）（docs/世界.md「裁级」）；
+//   存 <数据根>/cache/加载计划/<作品>/<段>.json，按计划指纹（段画面指纹去掉平台）认，旧了当场重算（一段几秒）（.agents/memory/取材/世界.md「裁级」）；
 // - 渲染页照它备区段、放区段（用户 11-22 定，engine/voxel/页面计划.ts）：每个开页的入口照这一页的渲染参数、地形版本、试看、望远算一份（pagePlanEnv），
 //   存 <段>/<快照>.json，快照名是这几样和计划代码打包出来的字的哈希：内容寻址，各 worktree 共用数据根也不会互相盖掉。
 import crypto from 'node:crypto';
@@ -44,7 +44,7 @@ export const defaultPlanVariant: PlanVariant = { level: '视频', fps: segFps, s
 
 /** 声明了地形包的段都要有地形视图：没有就不知道它读哪些区段，裁包、查缺级都没法算 */
 const requireView = (s: SegInfo) => {
-  if (!fs.existsSync(viewFile(s))) throw new Error(`${workName()}/${s.key} 声明了地形包（段.ts 的 terrain），没有 地形视图.ts：照 docs/新段.md「地形视图」写一份，画面读同一份`);
+  if (!fs.existsSync(viewFile(s))) throw new Error(`${workName()}/${s.key} 声明了地形包（段.ts 的 terrain），没有 地形视图.ts：照 .agents/memory/代码/新段.md「地形视图」写一份，画面读同一份`);
 };
 
 /** 计划指纹：段画面指纹去掉平台（Mac 和 Windows 算的一样）；段改了、引擎改了、地形包版本改了都会变 */

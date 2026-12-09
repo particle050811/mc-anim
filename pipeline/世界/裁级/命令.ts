@@ -1,4 +1,4 @@
-// anim world trim | plan：按全片的加载计划裁地形包（docs/世界.md「裁级」）。
+// anim world trim | plan：按全片的加载计划裁地形包（.agents/memory/取材/世界.md「裁级」）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { UsageError, parseArgs } from '../../cli/参数.ts';

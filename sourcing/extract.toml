@@ -958,7 +958,7 @@
 # 白旗帜 12-02 重导：旗面染底色（关键帧方块.py 的 BANNER_DYES），别的颜色的旗帜套它
 # 通用模组（资源许可允许再分发：Goety、Alex 的洞穴、BOMD、星月核心等）和原版新状态按批并进全局表（11-30 已并第一批并 --重判类别，
 # 334 种真半透明方块改判半透明，7 种不透明主体误标 translucent 的留回原类）；作品专用、保留所有权益的方块留在按作品的附加表。
-# 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 docs/世界.md「给方块表加模组方块」
+# 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 .agents/memory/取材/世界.md「给方块表加模组方块」
 [["sourcing"]]
 "displayName" = "关键帧方块"
 "requires" = ["client-1.20.1", "twilightforest", "iceandfire", "tconstruct", "mantle", "create", "quark", "zeta", "goety", "alexscaves", "bosses_of_mass_destruction", "celestial_core"]
@@ -1996,7 +1996,7 @@
 ["sourcing"."artifacts"]
 "字体/把回忆拼好给你/告示牌字" = "告示牌字.json"
 
-# 原版生物的 setupAnim 自动翻成姿态程序（docs/决策/0007-字节码翻译动作.md）：混淆客户端 + 官方映射，engine/anim/姿态程序.ts 求值。
+# 原版生物的 setupAnim 自动翻成姿态程序（.agents/memory/决策/0007-字节码翻译动作.md）：混淆客户端 + 官方映射，engine/anim/姿态程序.ts 求值。
 # 只给新内容用；库/生物 里已有的手抄版不动（对照见 库/生物/姿态程序对照.test.ts）
 [["sourcing"]]
 "displayName" = "苦力怕动作"
@@ -2043,7 +2043,7 @@
 "displayName" = "传送门海岛网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=1373.5,130,192.5", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2058,7 +2058,7 @@
 "displayName" = "古城4x网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-592,34,240", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2293,7 +2293,7 @@
 "displayName" = "古城洞口网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-788.5,33,217", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2308,7 +2308,7 @@
 "displayName" = "古城西洞网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-916,100,215.5", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2323,7 +2323,7 @@
 "displayName" = "城主府书房网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=25.5,217,4.5", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2338,7 +2338,7 @@
 "displayName" = "城门卫兵室网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=44.5,216,3", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2353,7 +2353,7 @@
 "displayName" = "基地窗户网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=0.5,271,0", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2383,7 +2383,7 @@
 "displayName" = "娜迦庭院网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=180,100,497", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],
@@ -2398,7 +2398,7 @@
 "displayName" = "巫妖怪塔网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=0,125,235.5", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],
@@ -2427,7 +2427,7 @@
 "displayName" = "暮色传送门网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=1373,94,200", "pitch=90", "yaw=180", "dim=minecraft:overworld"],
@@ -2456,7 +2456,7 @@
 "displayName" = "终焉高原城堡网格"
 "requires" = []
 "needsGame" = true
-"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（docs/迁移.md 旧网格不重导）"
+"noReExtract" = "步骤按网格头（dim、from、to、origin、markers）反填，只记范围；锁里是旧项目导的那一版，当时的存档、mcai 都变了，重导字节对不上（.agents/memory/旧路线/迁移.md 旧网格不重导）"
 "publicVersion" = "不提取"  # 网格走 Release、图集走「网格图集」
 "steps" = [
   ["mcai", "cam", "pos=-87,235,-482", "pitch=90", "yaw=180", "dim=twilightforest:twilight_forest"],

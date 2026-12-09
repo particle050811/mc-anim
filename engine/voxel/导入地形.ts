@@ -119,7 +119,7 @@ const storeSection = (pack: TerrainPack, section: SectionId, data: SectionData, 
   pack.bytes += bytes;
   pack.inflight.delete(sectionKey(section));
 };
-// 包里没有这个区段（块头里没有）、粗高度图又说有：裁过的包（包.json 的 trim）是缺级，留表没跟上镜头（docs/世界.md「裁级」）
+// 包里没有这个区段（块头里没有）、粗高度图又说有：裁过的包（包.json 的 trim）是缺级，留表没跟上镜头（.agents/memory/取材/世界.md「裁级」）
 const missingSectionError = (pack: TerrainPack, fileName: string, section: SectionId) =>
   new Error(
     pack.info.trim

@@ -1,5 +1,5 @@
 // 姿态程序：py/anim_py/动作翻译 从生物模型类 setupAnim（连同 prepareMobModel）的字节码自动翻出的表达式图，这里照 JVM 语义求值（float 每步舍入到 float32、
-// int 32 位补码、Mth.sin/cos 查 65536 格的表、(int) 强转饱和）。格式和边界见 docs/决策/0007-字节码翻译动作.md。
+// int 32 位补码、Mth.sin/cos 查 65536 格的表、(int) 强转饱和）。格式和边界见 .agents/memory/决策/0007-字节码翻译动作.md。
 // 用法：const 求 = 姿态求值器(程序, MODEL.root)；<EntityModel pose={求部件姿态(程序, MODEL.root, { limbSwing, limbSwingAmount, ageInTicks, … })} />
 // 输入名照程序的「输入」表：setupAnim 参数（limbSwing、limbSwingAmount、ageInTicks、netHeadYaw、headPitch，单位同原版：度、刻）、
 // 实体上的查询（entity.isAggressive()）、模型字段（model.attackTime）；没给的取「默认」，再没有取 0。枚举给常量名或序号，布尔给 true/false。

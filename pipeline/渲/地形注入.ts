@@ -23,7 +23,7 @@ export const segRenderEnv = (segKey: string, terrainFiles: Record<string, string
 });
 
 /**
- * 页面读哪一版（docs/世界.md「裁级」）：正式出片（film、still、bench、reuse、verify）读裁过的包，各机器出图一致；往细里看的（试看里会挑到别的区段的项、
+ * 页面读哪一版（.agents/memory/取材/世界.md「裁级」）：正式出片（film、still、bench、reuse、verify）读裁过的包，各机器出图一致；往细里看的（试看里会挑到别的区段的项、
  * still --tele 的细一级和真值、Studio）读完整包。段签的地形项一律是完整包的版本，这里按登记表把它换成要读的目录：
  * 完整包版本和登记的一样、又登记了裁过的，正式就读裁过的；不一样（表在批次中途改了）照旧读完整包那一版（只增不改，还在）。
  */

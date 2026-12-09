@@ -2,7 +2,7 @@
 // 外观变体：每个键列可选值（第一个是默认），贴图写成「变体 → 几层贴图（从下到上）」，按选中的值合成一张（engine/model/贴图合成.ts），
 // 例：村民 群系 × 职业 × 等级 = 底图 + 职业层 + 徽章层。每种组合只合成一次。
 // 动画：动画文件在定义时解析一次（Molang 能算的当场烘成数）；组件按 秒 取样各层、混合（engine/model/基岩实体.tsx 的 动画姿势）。
-// 坐标同 骨架.tsx：原点在脚底，Z 朝上，朝向 +Y；pose.yaw 绕 Z 转（度）。新加一只的步骤见 docs/新生物.md。
+// 坐标同 骨架.tsx：原点在脚底，Z 朝上，朝向 +Y；pose.yaw 绕 Z 转（度）。新加一只的步骤见 .agents/memory/取材/新生物.md。
 import { createElement, type FC, type ReactNode } from 'react';
 import type { MolangEnv } from '../../engine/anim/Molang.ts';
 import { parseAnimationFile, type Convention, type BedrockAnimation } from '../../engine/anim/基岩动画.ts';

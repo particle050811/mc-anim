@@ -1,5 +1,5 @@
 // 透视机位的正本（10-30 整体优化方案 0.6）：Cam 类型、焦距和视角换算、机位插值。新代码一律从这里 import；
-// 旧代码里的 `type Cam`、lerpCam、aimCamera 一类副本原样不动，登记在 docs/副本表.tsv。三渲二的正交像素机位在 engine/三渲二/机位.tsx。
+// 旧代码里的 `type Cam`、lerpCam、aimCamera 一类副本原样不动，登记在 pipeline/检查/副本表.tsv。三渲二的正交像素机位在 engine/三渲二/机位.tsx。
 // 纯模块（只有类型 import，不碰 three）：段.ts、时间线.ts 和它们引的编排也能用。把 three 相机摆到机位上（aimCamera 的正本 摆相机）、投到画面在 three换算.ts。
 //
 // 约定（照应力转动各镜头的 Rig，例如 作品/应力转动/地点/古城4x/6-4-1/古城画面.tsx 的 aimCamera）：

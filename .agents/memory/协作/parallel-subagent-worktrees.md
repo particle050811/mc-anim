@@ -4,7 +4,7 @@ description: 派并行子 Agent 时文档没写的经验：整合分支、任务
 type: project
 ---
 
-worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `CLAUDE.md`、`docs/调度.md`、`docs/决策/0012-调度.md`；`anim cues` 生成表的合并冲突见 `docs/新段.md`「anim cues 和生成的两份文件」；子 Agent 的预览怎么并见 [给用户看东西](review-folder-preference.md)。任务书的通用部分见技能 subagent-brief，审交回来的活见技能 intake-check（12-06 起），这里只记技能里没有的教训。
+worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `CLAUDE.md`、[调度.md](../优化/调度.md)、[0012-调度.md](../决策/0012-调度.md)；`anim cues` 生成表的合并冲突见 [新段.md](../代码/新段.md)「anim cues 和生成的两份文件」；子 Agent 的预览怎么并见 [给用户看东西](review-folder-preference.md)。任务书的通用部分见技能 subagent-brief，审交回来的活见技能 intake-check（12-06 起），这里只记技能里没有的教训。
 
 ## 派活和合并
 - 多分支时先合进一条整合分支，在上面做配音、完整参考，再合进 main。
@@ -28,4 +28,4 @@ worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `CL
 - 范围止损与长会话分拆（12-04～06 复盘）：单轮交付完就收口验收，不在同一会话或临睡前顺手扩改未立项范围（12-04 晚做完古城五轮后顺手重做 `第一集前半段` 烧掉 16 个子 Agent、2.87 亿 tokens、2.72h 渲染，次日单发古城后至今未合）；未获用户点名的「疑似画面问题」（如 12-06 爆炸灯压暗 B 版烧 151.5M cache 后全弃）先出单镜对比图让用户判是不是问题，不直接整片重渲；长会话多次压缩后主动换新会话，避免语种漂移和遗忘已定事实（如角色性别）。
 
 ## 资源
-- 资源允许就并行，负载太大就一个一个来，子 Agent 个数也按负载定（10-04、10-05，`docs/决策/0012`）；见全局 [并发看资源](~/Developer/company/agent-context/memory/global/resource-concurrency-preference.md)、[Claude Code 工作流的坑](~/Developer/company/agent-context/memory/global/claude-code-workflow-pitfalls.md)。长任务加 `caffeinate -i`。
+- 资源允许就并行，负载太大就一个一个来，子 Agent 个数也按负载定（10-04、10-05，`.agents/memory/决策/0012`）；见全局 [并发看资源](~/Developer/company/agent-context/memory/global/resource-concurrency-preference.md)、[Claude Code 工作流的坑](~/Developer/company/agent-context/memory/global/claude-code-workflow-pitfalls.md)。长任务加 `caffeinate -i`。

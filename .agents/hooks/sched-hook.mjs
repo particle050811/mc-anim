@@ -1,7 +1,7 @@
 // 通用渲染/调度告警钩子：一套实现同时接入 Claude Code、Antigravity（Gemini App/IDE/agy）与 Gemini CLI（用户 12-07 定）。
 // 职责：
 // 1. 严格识别并核验接入客户端（claude / antigravity / gemini）及本会话 id，客户端与载荷冲突时拒绝串台；
-// 2. 命令守卫（pre-tool）：拦 pgrep -f / pkill -f 与手写 until/while + sleep 等待循环（docs/调度.md「盯与等」）；
+// 2. 命令守卫（pre-tool）：拦 pgrep -f / pkill -f 与手写 until/while + sleep 等待循环（.agents/memory/优化/调度.md「盯与等」）；
 // 3. 调度告警接入：
 //    - Claude Code：沿用 asyncRewake 后台常驻 `anim sched watch --max-sec 300 --source claude --session <id>`，有本会话告警退 2 叫醒模型；
 //    - Antigravity / Gemini CLI（同步钩子，不支持 asyncRewake）：每轮快检 `anim sched watch --once --source <client> --session <id>`，
@@ -160,7 +160,7 @@ export const checkForbiddenCommand = (command) => {
   if (/\bp(?:grep|kill)\b[^|;&\n]*\s-[A-Za-z]*f/.test(stripped))
     reasons.push('pgrep -f / pkill -f 会匹配到这条命令外层 shell 自己的命令行（里面也写着同一串字）：拿它判「进程没了」永远不成立，pkill 会把自己杀掉。');
   if (/\b(?:until|while)\b[\s\S]*?\bdo\b[\s\S]*?\bsleep\b[\s\S]*?\bdone\b/.test(stripped))
-    reasons.push('不要手写 until/while + sleep 的等待循环（docs/调度.md「盯与等」）：条件写偏就永远停不下来，资源闸告警也盖不住。');
+    reasons.push('不要手写 until/while + sleep 的等待循环（.agents/memory/优化/调度.md「盯与等」）：条件写偏就永远停不下来，资源闸告警也盖不住。');
   return reasons;
 };
 
@@ -501,7 +501,7 @@ export const runMain = (argv = process.argv.slice(2), env = process.env) => {
               additionalContext:
                 `后台开了 anim 重活，这会儿机器上没有 \`sched watch\` 在跑（当前会话 ${id.client}:${id.shortSession || '?'}）。` +
                 '不用自己拿 Monitor 挂：通用告警钩子会在下一次工具调用或用户发话时补挂（子 Agent、非交互 `claude -p` 不挂）；放了 `.静音` 文件停挂的，开工前删掉。' +
-                '资源闸等内存、排队长、「请主 Agent 决定」这类告警只写进渲染日志的 stderr，没有 盯 就没人知道（docs/调度.md「盯与等」）。',
+                '资源闸等内存、排队长、「请主 Agent 决定」这类告警只写进渲染日志的 stderr，没有 盯 就没人知道（.agents/memory/优化/调度.md「盯与等」）。',
             },
           });
         }

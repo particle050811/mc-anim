@@ -4,7 +4,7 @@ import type { FigurePose } from '@库/角色/骨架姿势.ts';
 
 /**
  * 认的真人动捕数据集：BVH 在数据根 game/缓存/人体动作/ 下哪个目录、许可、署名。
- * repo：换算出来的数能不能进仓库（方块风.ts 引的数、单测的样本帧、docs 里引的数）。LaFAN1（CC BY-NC-ND，禁改编）、SFU（只许研究）
+ * repo：换算出来的数能不能进仓库（方块风.ts 引的数、单测的样本帧、文档里引的数）。LaFAN1（CC BY-NC-ND，禁改编）、SFU（只许研究）
  * 只出本地对比图、格子上写明来源，换算产物不进仓库（12-05 派活时定的许可边界）。
  */
 export const MOCAP_SETS = {

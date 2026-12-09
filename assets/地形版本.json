@@ -3,7 +3,7 @@
   "pack": {
     "暮色放大-1752-扩展": {
       "version": "39162e9ecbe3",
-      "source": "手工:取材服务端生成的暮色森林（放大 4 倍）存档，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 b29dfba0d167 转成逐格预测压缩（docs/决策/0011-地形压缩.md）；anim world 转码 从 d85050c74ee2 转成格式 3（每包状态条件模型；docs/决策/0011-地形压缩.md）；anim world 转码 从 c42d60d01992 过可见变换（只保真看得见的格子；docs/决策/0011-地形压缩.md）；盘键迁移从 a5acd7e9165b 改键名；anim world transcode 从 a5acd7e9165b 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；docs/决策/0011-地形压缩.md）；anim world transcode 从 4b8aed73c49f 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 5b27077759e7 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "手工:取材服务端生成的暮色森林（放大 4 倍）存档，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 b29dfba0d167 转成逐格预测压缩（.agents/memory/决策/0011-地形压缩.md）；anim world 转码 从 d85050c74ee2 转成格式 3（每包状态条件模型；.agents/memory/决策/0011-地形压缩.md）；anim world 转码 从 c42d60d01992 过可见变换（只保真看得见的格子；.agents/memory/决策/0011-地形压缩.md）；盘键迁移从 a5acd7e9165b 改键名；anim world transcode 从 a5acd7e9165b 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 4b8aed73c49f 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 5b27077759e7 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 20,
@@ -12,7 +12,7 @@
     },
     "主世界-116-存档": {
       "version": "5fadea8f4eb5",
-      "source": "取材服务端-主世界 主世界-116 存档的 RX 11～82、RZ -20～2（岛、边城、航线三批的外接矩形），anim world bake 烘焙；anim world transcode 从 6f92a49a7250 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "取材服务端-主世界 主世界-116 存档的 RX 11～82、RZ -20～2（岛、边城、航线三批的外接矩形），anim world bake 烘焙；anim world transcode 从 6f92a49a7250 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 28,
@@ -31,7 +31,7 @@
     },
     "暮色-远景片场": {
       "version": "d03128e4e18c",
-      "source": "手工:取材客户端-远景 片场存档里原版尺寸的暮色森林，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 dd06ec2eff1c 转成逐格预测压缩（docs/决策/0011-地形压缩.md）；anim world 转码 从 16e7bc057f0d 转成格式 3（每包状态条件模型；docs/决策/0011-地形压缩.md）；盘键迁移从 df4e879500e6 改键名；anim world transcode 从 e53f7a675223 转成格式 4（64×64 区段、每包状态条件模型；docs/决策/0011-地形压缩.md）；anim world transcode 从 95ce837a0421 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 d432fe222176 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "手工:取材客户端-远景 片场存档里原版尺寸的暮色森林，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 dd06ec2eff1c 转成逐格预测压缩（.agents/memory/决策/0011-地形压缩.md）；anim world 转码 从 16e7bc057f0d 转成格式 3（每包状态条件模型；.agents/memory/决策/0011-地形压缩.md）；盘键迁移从 df4e879500e6 改键名；anim world transcode 从 e53f7a675223 转成格式 4（64×64 区段、每包状态条件模型；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 95ce837a0421 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 d432fe222176 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "note": "地标网格就是从这片地导出的；正式段不用，旧项目 地貌导入预览、地标巡检 用",
@@ -41,7 +41,7 @@
     },
     "测试-修整-岛": {
       "version": "270c80f9a0a5",
-      "source": "手工:取材服务端-主世界 测试-修整-种子116 存档的 RX 75～79、RZ -5～0，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 887d3c5c1b89 转成逐格预测压缩（docs/决策/0011-地形压缩.md）；anim world 转码 从 ea8e4fb3f0a4 转成格式 3（每包状态条件模型；docs/决策/0011-地形压缩.md）；盘键迁移从 2ee8d068d56b 改键名；anim world transcode 从 f50e095335df 转成格式 4（64×64 区段、每包状态条件模型，过可见变换；docs/决策/0011-地形压缩.md）；anim world transcode 从 59f6f772db5a 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 234a397ff4a3 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "手工:取材服务端-主世界 测试-修整-种子116 存档的 RX 75～79、RZ -5～0，经旧项目 工具/导入 烘焙成区段包；anim world 转码 从 887d3c5c1b89 转成逐格预测压缩（.agents/memory/决策/0011-地形压缩.md）；anim world 转码 从 ea8e4fb3f0a4 转成格式 3（每包状态条件模型；.agents/memory/决策/0011-地形压缩.md）；盘键迁移从 2ee8d068d56b 改键名；anim world transcode 从 f50e095335df 转成格式 4（64×64 区段、每包状态条件模型，过可见变换；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 59f6f772db5a 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 234a397ff4a3 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "note": "主世界修整的试验包；正式段不用，旧项目 主世界修整窗外、主世界远景预览 用",
@@ -60,7 +60,7 @@
     },
     "暮色放大-1752-远地标": {
       "version": "4ffc91228014",
-      "source": "取材服务端 暮色放大-1752-远地标 存档（只预生成了远处地标周围的区块），anim world bake 烘焙；盘键迁移从 cda55bb7f0a2 改键名；anim world transcode 从 cda55bb7f0a2 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；docs/决策/0011-地形压缩.md）；anim world transcode 从 3dc2980684fe 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 5d0045d626ce 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "取材服务端 暮色放大-1752-远地标 存档（只预生成了远处地标周围的区块），anim world bake 烘焙；盘键迁移从 cda55bb7f0a2 改键名；anim world transcode 从 cda55bb7f0a2 转成格式 4（64×64 区段、每包状态条件模型，过可见变换，转完包.json 照盘键迁移改英文键；试转在 run/草稿/1116-1005-工作-地形64，用户 11-16 定直接登记；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 3dc2980684fe 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 5d0045d626ce 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 55,
@@ -69,7 +69,7 @@
     },
     "下界-无结构-1110": {
       "version": "12f844c93057",
-      "source": "取材服务端 下界-无结构-1110 存档的下界 RX -1～3、RZ -3～1，套编辑层（场地一带的模组岩层换成下界岩，地形不动），anim world bake 烘焙（全高），套编辑 sourcing/worlds/下界-无结构-1110.编辑.toml（2 条命令，sha256 5969307f3e6f）；anim world transcode 从 a46cc3db62a3 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 6ff1215ac1f2 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "取材服务端 下界-无结构-1110 存档的下界 RX -1～3、RZ -3～1，套编辑层（场地一带的模组岩层换成下界岩，地形不动），anim world bake 烘焙（全高），套编辑 sourcing/worlds/下界-无结构-1110.编辑.toml（2 条命令，sha256 5969307f3e6f）；anim world transcode 从 a46cc3db62a3 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 6ff1215ac1f2 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 8,
@@ -87,7 +87,7 @@
     },
     "古城放大幽匿-20260930": {
       "version": "7e336344a7aa",
-      "source": "取材服务端 古城放大幽匿-20260930 存档的主世界 RX -3～-1、RZ -1～1，anim world bake 烘焙（全高），只给光体试看用；anim world transcode 从 e999b9049c82 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 f2b6046d6fb9 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "取材服务端 古城放大幽匿-20260930 存档的主世界 RX -3～-1、RZ -1～1，anim world bake 烘焙（全高），只给光体试看用；anim world transcode 从 e999b9049c82 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 f2b6046d6fb9 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 6,
@@ -96,7 +96,7 @@
     },
     "珠峰-真实地球": {
       "version": "b3b2666efec8",
-      "source": "外来存档 real world.zip（sha256 aba2de33737b3e8c3cbad5048e71820e2ddb7f1a1eb35eac9bb2ecff1f896146）的 cubes/*.mcr3d，生成完的全部 cube，anim world bake 烘焙；anim world transcode 从 ad0112abd115 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 7cd9b2c60f9e 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "外来存档 real world.zip（sha256 aba2de33737b3e8c3cbad5048e71820e2ddb7f1a1eb35eac9bb2ecff1f896146）的 cubes/*.mcr3d，生成完的全部 cube，anim world bake 烘焙；anim world transcode 从 ad0112abd115 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 7cd9b2c60f9e 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Origin-Unverified",
       "visibility": "私有",
       "fileCount": 18,
@@ -105,7 +105,7 @@
     },
     "珠峰-真实地球-DH": {
       "version": "43b101bd4b79",
-      "source": "外来存档 real world.zip（sha256 aba2de33737b3e8c3cbad5048e71820e2ddb7f1a1eb35eac9bb2ecff1f896146）的 data/DistantHorizons.sqlite，anim world bake-dh 烘焙；anim world transcode 从 9789420f0cbe 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；docs/决策/0011-地形压缩.md）；anim world transcode 从 261d5acdcffb 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "外来存档 real world.zip（sha256 aba2de33737b3e8c3cbad5048e71820e2ddb7f1a1eb35eac9bb2ecff1f896146）的 data/DistantHorizons.sqlite，anim world bake-dh 烘焙；anim world transcode 从 9789420f0cbe 换成格式 5 的容器（块头只记有的区段、粗图挪出 包.json，区段字节不变；.agents/memory/决策/0011-地形压缩.md）；anim world transcode 从 261d5acdcffb 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Origin-Unverified",
       "visibility": "私有",
       "fileCount": 1444,
@@ -114,7 +114,7 @@
     },
     "暮色放大-1752": {
       "version": "876f8af20059",
-      "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 outside；anim world transcode 从 a00ed5666c71 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 outside；anim world transcode 从 a00ed5666c71 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 107,
@@ -133,7 +133,7 @@
       "policies": {
         "2": {
           "version": "8d2b7cbb6341",
-          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 2；anim world transcode 从 bfb8dec52030 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 2；anim world transcode 从 bfb8dec52030 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 107,
@@ -151,7 +151,7 @@
         },
         "3": {
           "version": "9097e2939726",
-          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 3；anim world transcode 从 343252004c9b 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 3；anim world transcode 从 343252004c9b 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 107,
@@ -169,7 +169,7 @@
         },
         "4": {
           "version": "b9a705f4e1c8",
-          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 4；anim world transcode 从 d3b23568488d 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 4；anim world transcode 从 d3b23568488d 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 107,
@@ -187,7 +187,7 @@
         },
         "5": {
           "version": "141e23256512",
-          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 5；anim world transcode 从 0b80392afb23 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；模拟起级 5；anim world transcode 从 0b80392afb23 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 107,
@@ -205,7 +205,7 @@
         },
         "copy": {
           "version": "e4ced76a1264",
-          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；存档边外照抄；anim world transcode 从 ec24f83d2959 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+          "source": "暮色放大-1752-扩展@5b27077759e7、暮色放大-1752-远地标@5d0045d626ce、暮色放大-1752-远景@7d762d294e6a；存档边外照抄；anim world transcode 从 ec24f83d2959 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 107,
@@ -336,7 +336,7 @@
     },
     "主世界-116": {
       "version": "0ed159c39d2d",
-      "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；模拟起级 outside；粗级补色；anim world transcode 从 71fc85ebc9b0 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+      "source": "主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；模拟起级 outside；粗级补色；anim world transcode 从 71fc85ebc9b0 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 779,
@@ -355,7 +355,7 @@
       "policies": {
         "copy": {
           "version": "265f6213e21e",
-          "source": "主世界-116-存档@6f92a49a7250、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；anim world transcode 从 fce98e872ae6 转成格式 7（去邻圈；docs/决策/0011-地形压缩.md）",
+          "source": "主世界-116-存档@6f92a49a7250、主世界-116-远景@458f3b1c5245；存档边外照抄；粗级补色；粗级海底照子级、真实高度；存档里的粗级地面、海底照子级真实高度；照抄样本池按 主世界-116-存档@9507da09100d、主世界-116-远景@811fc551250c；anim world transcode 从 fce98e872ae6 转成格式 7（去邻圈；.agents/memory/决策/0011-地形压缩.md）",
           "license": "LicenseRef-Minecraft-Derived",
           "visibility": "发布",
           "fileCount": 779,

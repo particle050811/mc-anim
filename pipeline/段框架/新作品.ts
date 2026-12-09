@@ -233,7 +233,7 @@ export default defineSceneTimeline({
       written,
     );
   } else if (!/export default (defineSceneTimeline|continueOldSeg)\(/.test(fs.readFileSync(timelineFile, 'utf8'))) {
-    throw new Error(`${timelineFile} 不是 defineSceneTimeline 或 continueOldSeg 做的（老写法的时间线），新段接不上；先给这场写一条 export default defineSceneTimeline(…)（老段要接上的用 continueOldSeg，见 docs/新段.md）`);
+    throw new Error(`${timelineFile} 不是 defineSceneTimeline 或 continueOldSeg 做的（老写法的时间线），新段接不上；先给这场写一条 export default defineSceneTimeline(…)（老段要接上的用 continueOldSeg，见 .agents/memory/代码/新段.md）`);
   }
   const timelineImport = `import { windowSeg } from '@engine/段/窗口段.ts';\nimport timeline from '../../场/${scene}/时间线.ts';\nimport soundTable from './声音表.生成.ts';\n`;
   writeNewFile(

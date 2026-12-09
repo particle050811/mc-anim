@@ -31,7 +31,7 @@ export const masterSize = (level: RenderLevel): [number, number] => {
  * Agent 自己看的静帧（anim still 主题以「工作-」开头、视频级）：和成片同一级别、同一套渲染参数，只是出 1080P、有损 JPEG
  * （用户 12-06「渲染的时候就只渲染 1080P，然后再进行一些有损压缩，再给 AI 看」：Claude 看图长边超过约 1568 像素先缩小，4K PNG 多不出信息）。
  * 倍数照 1080p60 成片档（页面 1280×720 × 1.5）；细分门槛按输出像素算（engine/core/渲染级别.ts），远处地形比 4K 成片粗一级，就是 1080P 成片的样子。
- * 质量 85 是 Agent 定的：量过同几帧的体积和清楚程度（见 docs/望远.md「Agent 自己看的图」）。
+ * 质量 85 是 Agent 定的：量过同几帧的体积和清楚程度（见 .agents/memory/代码/望远.md「Agent 自己看的图」）。
  */
 export const agentStillScale = () => Math.min(filmTierTable['1080p60'].renderMultiplier, filmProfile().renderMultiplier);
 export const agentJpegQuality = 85;
@@ -46,7 +46,7 @@ const glBackend = () => config('gl') as 'angle' | 'swangle' | 'egl' | 'swiftshad
  * x264 的线程数（ANIM_X264_THREADS）。空（默认）不传，x264 按核数自己定（10 核开 15 条帧线程）：快，但同一份画面压两遍码流不一样、
  * 解出来的像素也不一样。原因是码率上限（VBV）加帧线程：规划一帧的大小要读前面还没压完的帧「目前估计多大」
  * （x264 encoder/ratecontrol.c 的 update_vbv_plan），读到多少看那几条线程跑到哪。1 = 单线程，逐字节确定，慢。
- * 数字和别的办法见 docs/渲染性能.md「同一份画面压两遍，切片不一样」。设了才进渲染参数（也就进指纹）：线程数不同码流不同。
+ * 数字和别的办法见 .agents/memory/优化/渲染性能.md「同一份画面压两遍，切片不一样」。设了才进渲染参数（也就进指纹）：线程数不同码流不同。
  */
 const x264Threads = (): number | undefined => {
   const text = config('x264_threads');

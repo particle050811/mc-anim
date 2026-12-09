@@ -1,5 +1,5 @@
 // 方块网格工人：在 Web Worker 里取、解 .bin，藏面补边（方块网格补面.ts）、展开顶点（方块网格展开.ts），见 方块网格工人池.ts。
-// 为什么放工人：首帧主线程上这三步约 3.5 秒（穿塔、斩娜迦，docs/渲染性能.md「首帧」），和主线程上别的活、别的网格并行才省得到。
+// 为什么放工人：首帧主线程上这三步约 3.5 秒（穿塔、斩娜迦，.agents/memory/优化/渲染性能.md「首帧」），和主线程上别的活、别的网格并行才省得到。
 // 同一个 .bin 总派给同一个工人：字节、藏面补边的结果留在这里，块出了视野再进来、拼段切到下一截时只重新展开。
 import { arrangeFaces, type ArrangeFacesResult } from './方块网格补面.ts';
 import { expandMeshes, meshTransfers } from './方块网格展开.ts';

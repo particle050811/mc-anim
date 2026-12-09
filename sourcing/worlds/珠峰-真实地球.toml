@@ -1,8 +1,8 @@
 # 世界声明：珠峰-真实地球。别人做的 1.21.1 Fabric 存档（用户 11-17 给的 real world.zip，1.6 GB，sha256 aba2de33737b…，原样存在数据根 game/外来存档/珠峰-真实地球.zip；
 # 两个包烘好后解压的 31 GB 删了（11-17），要重烘就解回 game/外来存档/珠峰-真实地球/），
 # 不是我们生成的：生成器 cubicearth:earth（真实地球高程，原点北纬 27.9881、东经 86.925 = 珠峰顶，比例 1:1，海平面 y 63），
-# 立方区块模组 Better Cubic Chunks 存成 cubes/*.mcr3d（格式和取舍规则见 docs/世界.md「立方区块存档」）。从头生成不了，[预生成]、模组都不写。
-# 存档里玩家实际走到、生成完的只有约 13 km²：绒布河谷一条约 10 km 的走廊、峰顶一小块、南面一小块；更远的只在 data/DistantHorizons.sqlite 的 LOD 里（见 docs/世界.md）。
+# 立方区块模组 Better Cubic Chunks 存成 cubes/*.mcr3d（格式和取舍规则见 .agents/memory/取材/世界.md「立方区块存档」）。从头生成不了，[预生成]、模组都不写。
+# 存档里玩家实际走到、生成完的只有约 13 km²：绒布河谷一条约 10 km 的走廊、峰顶一小块、南面一小块；更远的只在 data/DistantHorizons.sqlite 的 LOD 里（见 .agents/memory/取材/世界.md）。
 # 用途：高山、高速飞行的测试段（作品/应力转动/核对/珠峰十马赫），不进成片。
 
 "displayName" = "珠峰-真实地球"
@@ -25,7 +25,7 @@
 "license" = "LicenseRef-Origin-Unverified"
 "visibility" = "私有"
 
-# 从存档里 Distant Horizons 的 LOD 库烘的包（anim world bake-dh，docs/世界.md「DH 的 LOD 库」）：cube 只有 13 km²，飞行测试用的大范围地形只有这里有。
+# 从存档里 Distant Horizons 的 LOD 库烘的包（anim world bake-dh，.agents/memory/取材/世界.md「DH 的 LOD 库」）：cube 只有 13 km²，飞行测试用的大范围地形只有这里有。
 # 库里 1 米一列的有 19.7 km²，往外 2、4、8、16、32、64 米一列的分别到 57、168、420、832、1598、3758 km²，128 米一列的 13422 km²，256 米一列的铺到 ±1048 km。
 # 范围：走廊（x −12800～2047、z −20480～11775）四周各留 64 km 多，147 × 164 km；高度从 y −64（南面平原在海平面上下）到 8959
 ["dh"]
