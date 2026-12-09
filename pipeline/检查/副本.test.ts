@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { codeRoot } from '../环境/路径.ts';
 import { base, runRule, makeRepo, type FileTable } from './测试夹具.ts';
-import { readCopyTable } from './规则/副本.ts';
+import { copyTablePath, readCopyTable } from './规则/副本.ts';
 
 const readSource = (p: string) => fs.readFileSync(path.join(codeRoot(), ...p.split('/')), 'utf8');
 /** 正本（行为认法要执行 数学.ts、坐标.ts、three换算.ts）；样例仓库里没有 node_modules，给一个只有 Vector3 的 three */
@@ -16,7 +16,7 @@ const canonicalFiles = (): FileTable => ({
   'node_modules/three/package.json': '{ "name": "three", "type": "module", "main": "index.js" }',
   'node_modules/three/index.js': 'export class Vector3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } }\n',
 });
-const copyTableFiles = (...lines: string[]) => ({ 'docs/副本表.tsv': ['# 测试', '正本\t文件\t处数', ...lines].join('\n') + '\n' });
+const copyTableFiles = (...lines: string[]) => ({ 'pipeline/检查/副本表.tsv': ['# 测试', '正本\t文件\t处数', ...lines].join('\n') + '\n' });
 const oldSegFiles = {
   '作品/应力转动/段/7-甲/编排.ts': 'export const ss = (t: number) => t * t * (3 - 2 * t);\nexport const 插 = (a: number, b: number, k: number) => a * (1 - k) + b * k;\n',
 };
@@ -67,14 +67,14 @@ describe('副本', () => {
       'mod\t库/x.ts\t0',
     ));
     const v = (await runRule('dupes', root)).violations.join('\n');
-    expect(v).toMatch(/7-甲\/编排.ts lerp 的副本现在 1 处，副本表登记 2 处：把 docs\/副本表.tsv 这一行改成 1/);
+    expect(v).toMatch(/7-甲\/编排.ts lerp 的副本现在 1 处，副本表登记 2 处：把 pipeline\/检查\/副本表.tsv 这一行改成 1/);
     expect(v).toMatch(/副本表登记 clamp01 在 库\/没了.ts 有 1 处，现在文件都没了：删掉这一行/);
     expect(v).toMatch(/正本表里没有 没这个/);
     expect(v).toMatch(/第 7 行：要三列，处数是正整数/);
   });
 
   it('没有副本表报错；表头不对报错', async () => {
-    expect((await runRule('dupes', makeRepo(base(), canonicalFiles()))).violations.join('\n')).toMatch(/没有 docs\/副本表.tsv/);
+    expect((await runRule('dupes', makeRepo(base(), canonicalFiles()))).violations.join('\n')).toMatch(/没有 pipeline\/检查\/副本表.tsv/);
     expect(readCopyTable('正本\t文件\n').错).toEqual(['第 1 行：表头应是「正本<TAB>文件<TAB>处数」']);
   });
 
@@ -89,7 +89,7 @@ describe('副本', () => {
     // 多写一份 smoothstep01 并登记进表：表比 main 上多了一处
     fs.mkdirSync(path.join(root, '库'), { recursive: true });
     fs.writeFileSync(path.join(root, '库', '多.ts'), 'export const 缓 = (t: number) => t * t * (3 - 2 * t);\n');
-    fs.appendFileSync(path.join(root, 'docs', '副本表.tsv'), 'smoothstep01\t库/多.ts\t1\n');
+    fs.appendFileSync(path.join(root, copyTablePath), 'smoothstep01\t库/多.ts\t1\n');
     const v = (await runRule('dupes', root)).violations.join('\n');
     expect(v).toMatch(/副本表里 smoothstep01 从 1 处加到 2 处：表只许减少/);
     expect(v).not.toMatch(/lerp/);
@@ -108,7 +108,7 @@ describe('副本', () => {
       git('add', '-A');
       git('commit', '-q', '-m', '基线');
       git('checkout', '-q', '-b', '分支');
-      fs.appendFileSync(path.join(root, 'docs', '副本表.tsv'), 'clamp01\t库/夹.ts\t1\n');
+      fs.appendFileSync(path.join(root, copyTablePath), 'clamp01\t库/夹.ts\t1\n');
       mutate(root);
       return root;
     };
@@ -118,7 +118,7 @@ describe('副本', () => {
     // 老正本加一处还是拦
     const root = onBranch((r) => {
       fs.writeFileSync(path.join(r, '库', '多.ts'), 'export const 缓 = (t: number) => t * t * (3 - 2 * t);\n');
-      fs.appendFileSync(path.join(r, 'docs', '副本表.tsv'), 'smoothstep01\t库/多.ts\t1\n');
+      fs.appendFileSync(path.join(r, copyTablePath), 'smoothstep01\t库/多.ts\t1\n');
     });
     expect((await runRule('dupes', root)).violations.join('\n')).toMatch(/副本表里 smoothstep01 从 1 处加到 2 处：表只许减少/);
   });

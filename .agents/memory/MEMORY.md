@@ -1,6 +1,6 @@
 # mc-anim 项目记忆
 
-用户定的规矩、偏好、教训、背景，按类分子目录，写成简洁的规矩、不堆原话（12-06 定）。新记忆放进对应子目录、在这里加一行。怎么做以 `CLAUDE.md`、`docs/`、规矩表为准，同一件事只写一处。只改文件、不单独提交；不进公开仓库的放 `私有/`（不进 Git）。旧段号查 `作品/应力转动/旧名.tsv`。
+项目的文档和记忆都在这里（12-08 起不另设 `docs/`）：用户定的规矩、偏好、教训、背景，和架构、各管线的做法、决策记录，按类分子目录。规矩写简洁、不堆原话（12-06 定），做法文档写全；同一件事只写一处。新文件放进对应子目录、在这里加一行。规矩、偏好只改文件、不单独提交，跟代码一起改的文档随代码提交；不进公开仓库的放 `私有/`（不进 Git）。旧段号查 `作品/应力转动/旧名.tsv`。
 
 ## 协作
 - [给用户看东西](协作/review-folder-preference.md) — 先给成片再要意见、预览夹规矩；交付预览前读
@@ -15,9 +15,11 @@
 - [代码怎么写不攒债](代码/code-health-lessons.md) — 写代码、迁移前读
 - [验收比法](代码/verify-comparison.md) — 优化用 `anim reuse` 验；认指纹前读
 - [段长不锁定](代码/segment-length-decoupled.md)
+- 文档：[架构](代码/架构.md)、[命名](代码/命名.md)（动手前读）、[新段](代码/新段.md)、[时间轴](代码/时间轴.md)、[望远](代码/望远.md)、[动作体检](代码/动作体检.md)、[外部复用](代码/外部复用.md)、[从零渲染](代码/从零渲染.md)、[二次开发](代码/二次开发.md)、[管线待办](代码/待办.md)
 
 ## 优化
 - [总地图](优化/optimization-map.md) — 流程和代码先于渲染时间；分页 [渲染速度](优化/optimization-render-speed.md)、[体积和编码](优化/optimization-storage.md)、[画面一致](优化/optimization-determinism.md)、[流程和调度](优化/optimization-flow-scheduling.md)
+- 文档：[渲染性能](优化/渲染性能.md)、[第三轮实测](优化/第三轮实测.md)（原始数据在 `优化/实测/`）、[调度](优化/调度.md)
 
 ## 取材
 - [世界生成](取材/world-generation-rules.md) — 导入真实游戏世界、不整平；建存档前读
@@ -26,6 +28,7 @@
 - [模组高清材质包](取材/mod-hd-texture-packs.md)
 - [世界地形](取材/world-real-terrain.md) — 暮色 4 倍、主世界史诗地形、边城
 - [主世界地面色差](取材/main-world-forest-edge.md) — 没修好的原因
+- 文档：[世界和地形](取材/世界.md)、[地形调试](取材/地形调试.md)、[游戏导表](取材/游戏导表.md)、[新生物](取材/新生物.md)
 
 ## 画面
 - [打戏怎么做](画面/fight-choreography.md) — 照古城重做来，之前的打戏经验不作参考；做打斗前必读
@@ -35,6 +38,7 @@
 - [AI 手书生图血缘与防漂移](画面/ai-mv-asset-hierarchy.md) — L0→L3 四层资产血缘、严禁叠改与借构图不垫外部图；做 AI 分层图 MV 前必读
 - [李樱 3D 模型](画面/li-ying-3d-model.md)
 - [佩刀弯向](画面/katana-orientation.md) — 动刀、鞘前读
+- 文档：[云和天](画面/云.md)、[方块人姿势](画面/方块人姿势.md)
 
 ## 声音
 - [角色配音](声音/voice-tts.md) — 生成配音能不用就不用；配音前读
@@ -43,7 +47,7 @@
 - [配乐卡点](声音/music-sync-workflow.md)
 
 ## 参考
-- [Linker](参考/linker-blender-plugin.md) — 同定位的开源 Blender 插件；定做法前读
+- [Linker](参考/linker-blender-plugin.md) — 同定位的开源 Blender 插件；定做法前读；报问题见 [给 Linker 报问题](参考/给Linker报问题.md)
 - [打戏参考片《设身处地10》](参考/fight-reference-shenshechudi.md)
 - [飞行镜头灵感](参考/flight-reference-video.md)
 - [终端 MV 灵感](参考/terminal-mv-reference.md) — 做字幕、界面前读
@@ -63,3 +67,7 @@
 ## 旧路线
 - [纯渲染路线](旧路线/pure-render-route.md) — 想用 AI 视频模型前读
 - [资产清单](旧路线/asset-inventory.md) — 旧仓库资料位置
+- [迁移](旧路线/迁移.md) — 旧项目退役、搬过来改了什么
+
+## 决策
+- [决策记录 0001～0020](决策/) — 一篇一个定下的做法和为什么，文件名就是题目；改相关系统前读那篇

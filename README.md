@@ -2,7 +2,7 @@
 
 <p align="center">用 <a href="https://www.remotion.dev/">Remotion</a> + <a href="https://threejs.org/">three.js</a> 逐帧渲 Minecraft 动画<br>方块、模型、贴图、动作、音效、地形都取自原版和模组的真实资源</p>
 
-<p align="center"><a href="https://www.bilibili.com/video/BV1Rqsh6yEka"><img src="docs/readme/亚波伦不放水.jpg" width="49%" alt="假如下界亚波伦不放水"></a> <a href="https://www.bilibili.com/video/BV1WjHg6ZEPy"><img src="docs/readme/把回忆拼好给你.jpg" width="49%" alt="摇铃唤樱开，故人持花待"></a></p>
+<p align="center"><a href="https://www.bilibili.com/video/BV1Rqsh6yEka"><img src=".github/readme/亚波伦不放水.jpg" width="49%" alt="假如下界亚波伦不放水"></a> <a href="https://www.bilibili.com/video/BV1WjHg6ZEPy"><img src=".github/readme/把回忆拼好给你.jpg" width="49%" alt="摇铃唤樱开，故人持花待"></a></p>
 
 | 作品 | 简介 | 时长 | 视频 |
 |---|---|---|---|
@@ -14,9 +14,9 @@
 
 ## 在自己电脑上渲出来
 
-步骤都在 [docs/从零渲染.md](docs/从零渲染.md)，从一台什么都没装的 Windows 电脑写起，Mac / Linux 的差别在最后一节。
+步骤都在 [从零渲染.md](.agents/memory/代码/从零渲染.md)，从一台什么都没装的 Windows 电脑写起，Mac / Linux 的差别在最后一节。
 
-不用自己敲命令：交给 Claude Code、Codex、Cursor 这类能在终端里跑命令的 AI 编程助手，跟它说「照这个仓库的 docs/从零渲染.md 把作品渲出来」就行。想改作品、做自己的，也一样交给它，从 [docs/二次开发.md](docs/二次开发.md) 读起。
+不用自己敲命令：交给 Claude Code、Codex、Cursor 这类能在终端里跑命令的 AI 编程助手，跟它说「照这个仓库的 .agents/memory/代码/从零渲染.md 把作品渲出来」就行。想改作品、做自己的，也一样交给它，从 [二次开发.md](.agents/memory/代码/二次开发.md) 读起。
 
 ## 要准备什么
 
@@ -33,18 +33,20 @@
 - **国内镜像（不用代理）**：Git、Node、ffmpeg 的安装包，pnpm 和全部 npm 依赖，渲染用的浏览器。都从 [npmmirror](https://npmmirror.com/) 下。
 - **只在 GitHub 上（国外，最好走代理）**：代码、一个 npm 依赖（`gelatin-game-engine`）、素材（Release 附件）。直连有时也能下，只是慢、容易断，断了重跑会接着下；素材每个附件都核 sha256，换个下载地址也不怕下到被改过的。
 
-怎么设代理、没代理怎么办，见 [docs/从零渲染.md](docs/从零渲染.md)「6. 代理」。
+怎么设代理、没代理怎么办，见 [从零渲染.md](.agents/memory/代码/从零渲染.md)「6. 代理」。
 
 ## 文档
 
+文档和项目记忆放在一处：`.agents/memory/`，按类分子目录（代码、取材、优化、画面、决策等），索引是 [MEMORY.md](.agents/memory/MEMORY.md)。
+
 | 文档 | 给谁看 |
 |---|---|
-| [docs/从零渲染.md](docs/从零渲染.md) | 想在自己电脑上渲出成片的人（和他们的 AI 助手） |
-| [docs/二次开发.md](docs/二次开发.md) | 想改作品、加素材、做自己作品的人 |
-| [docs/架构.md](docs/架构.md)、[docs/命名.md](docs/命名.md) | 要读代码的人，先看这两篇 |
-| [docs/新段.md](docs/新段.md)、[docs/世界.md](docs/世界.md)、[docs/游戏导表.md](docs/游戏导表.md) | 写新段、改地形、从游戏取数据 |
-| [动作体检](docs/动作体检.md)、[亚波伦 YSM 往返](作品/亚波伦不放水/制作/ysm/README.md) | 查同镜跳位、穿裙和视频帧距，或编辑 YSM 模型、贴图与舞轨 |
-| [docs/决策/](docs/决策/) | 每个大决定为什么这样做；公开素材的来龙去脉在 [0017-全部公开.md](docs/决策/0017-全部公开.md) |
+| [从零渲染.md](.agents/memory/代码/从零渲染.md) | 想在自己电脑上渲出成片的人（和他们的 AI 助手） |
+| [二次开发.md](.agents/memory/代码/二次开发.md) | 想改作品、加素材、做自己作品的人 |
+| [架构.md](.agents/memory/代码/架构.md)、[命名.md](.agents/memory/代码/命名.md) | 要读代码的人，先看这两篇 |
+| [新段.md](.agents/memory/代码/新段.md)、[世界.md](.agents/memory/取材/世界.md)、[游戏导表.md](.agents/memory/取材/游戏导表.md) | 写新段、改地形、从游戏取数据 |
+| [动作体检](.agents/memory/代码/动作体检.md)、[亚波伦 YSM 往返](作品/亚波伦不放水/制作/ysm/README.md) | 查同镜跳位、穿裙和视频帧距，或编辑 YSM 模型、贴图与舞轨 |
+| [决策记录](.agents/memory/决策/) | 每个大决定为什么这样做；公开素材的来龙去脉在 [0017-全部公开.md](.agents/memory/决策/0017-全部公开.md) |
 | [assets/README.md](assets/README.md) | 素材怎么登记、存在哪、怎么核对 |
 
 `anim help` 列出全部命令，单条命令看 `anim <命令> --help`（Windows 用 `.\anim.cmd`）。

@@ -99,7 +99,7 @@ export const startWholeMeasure = (segKey: string, fingerprint: string, work = wo
 
 const collectPageExpr = `JSON.stringify({ segment: window.process?.env?.[${JSON.stringify(terrainUsageSegEnv)}] ?? null, pack: Object.fromEntries([...(window.terrainUsage ?? new Map())].map(([name, v]) => [name, { version: v.version, sections: [...v.sections] }])) })`;
 
-/** 页面读的是裁过的包时记成它的完整包版本：正式出片读裁过的、往细里看读完整的，记录不因此来回清零（docs/世界.md「裁级」） */
+/** 页面读的是裁过的包时记成它的完整包版本：正式出片读裁过的、往细里看读完整的，记录不因此来回清零（.agents/memory/取材/世界.md「裁级」） */
 const asFullVersions = (packs: PageUsage): PageUsage => {
   const entries = readTerrainEntries();
   return Object.fromEntries(Object.entries(packs).map(([p, u]) => [p, entries[p]?.trimmed?.version === u.version ? { ...u, version: entries[p]!.version } : u]));

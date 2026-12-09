@@ -1,4 +1,4 @@
-# 资产表：姿态程序（py/anim_py/动作翻译 从生物模型类 setupAnim 字节码自动翻出的表达式图，engine/anim/姿态程序.ts 求值；格式见 docs/决策/0007-字节码翻译动作.md）。
+# 资产表：姿态程序（py/anim_py/动作翻译 从生物模型类 setupAnim 字节码自动翻出的表达式图，engine/anim/姿态程序.ts 求值；格式见 .agents/memory/决策/0007-字节码翻译动作.md）。
 # 人写；字节由 anim extract 按 sourcing/extract.toml 的配方生成。字段和取值见 assets/README.md。
 
 [["asset"]]

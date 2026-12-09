@@ -266,7 +266,7 @@
 "download" = "https://cdn.modrinth.com/data/86xjpqqS/versions/Zqooxsd2/ysm-2.6.5-forge%2Bmc1.20.1-release.jar"
 "sha256" = "25b5e902b96f4c298690208f8b433cbc31737c23f87590354dbd86f00207bc8f"
 "sha1" = "151ac7b24da8beeca1a20864565743cfd77af286"
-"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "模型" = "CC-BY-NC-SA-4.0", "原文" = "jar ARR；所用模型 CC-NC-SA", "依据" = "旧模组清单 jar ARR、所用模型 CC-NC-SA；mods.toml license = All rights reserved；内置酒狐模型 CC BY-NC-SA 4.0（docs/决策/0002，用户 10-21）" }
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "模型" = "CC-BY-NC-SA-4.0", "原文" = "jar ARR；所用模型 CC-NC-SA", "依据" = "旧模组清单 jar ARR、所用模型 CC-NC-SA；mods.toml license = All rights reserved；内置酒狐模型 CC BY-NC-SA 4.0（.agents/memory/决策/0002，用户 10-21）" }
 "sourcePage" = "https://modrinth.com/mod/yes-steve-model"
 
 [["mods"]]

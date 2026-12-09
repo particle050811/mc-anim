@@ -3,7 +3,7 @@
 // （yesstevemodel.github.io/wiki/molang/ref）只给了签名和「二阶系统函数」一句。这里照参数名一样的通行写法（t3ssel8r「Giving Personality to
 // Procedural Animations using Math」的 SecondOrderDynamics）：f 固有频率（赫兹）、ζ 阻尼比、r 初始响应，
 //   k1 = ζ/(πf)，k2 = 1/(2πf)²，k3 = rζ/(2πf)；每步 y += T·y′；y′ += T·(x + k3·x′ − y − k1·y′)/k2，k2 取不小于 T²/2 + T·k1/2、T·k1（步长大了也不发散）。
-// 游戏里每渲染一帧推一步，结果跟帧率走。这里要「结果只看时间」（docs/新生物.md 控制器一节）：从第 0 秒起按固定步长推到要的时刻，
+// 游戏里每渲染一帧推一步，结果跟帧率走。这里要「结果只看时间」（.agents/memory/取材/新生物.md 控制器一节）：从第 0 秒起按固定步长推到要的时刻，
 // 中途每隔一段存一份状态，最近推过的各步也留着，倒着取、跳着取都从留着的最近一步接着推，推出来的数和一口气从 0 推到底逐位相同。
 import type { MolangValue } from './Molang.ts';
 

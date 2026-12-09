@@ -14,7 +14,7 @@ export type { Clip } from '../core/拼段时序.ts';
 export type PictureCut = Clip & { picture: React.ComponentType; preload?: (firstFrame: number) => void };
 
 // 切点前几帧开始先取：穿塔 188 帧前取齐一镜到底新挂的 5 个 .bin（城堡 129 MB 那份最慢）量到 1.16 秒，这一段每帧中位 0.23～0.29 秒，
-// 8 帧约 2 秒，留了近一倍（11-23 量，docs/渲染性能.md「切点预取」）
+// 8 帧约 2 秒，留了近一倍（11-23 量，.agents/memory/优化/渲染性能.md「切点预取」）
 const LEAD_FRAMES = 8;
 const PreloadNext: React.FC<{ spans: readonly ClipSpan<PictureCut>[] }> = ({ spans }) => {
   const frame = useOutputFrame();

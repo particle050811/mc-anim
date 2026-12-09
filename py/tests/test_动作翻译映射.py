@@ -1,5 +1,5 @@
 """动作翻译的名字映射：client.txt（ProGuard）和三种 tsrg（SRG）都换回官方名。表是照真文件的格式手写的小样，不含 Mojang 的映射内容。
-真 jar 上的核对（client-1.20.1-srg.jar 配这三种表翻出的苦力怕、僵尸和 ProGuard 版一样）记在 docs/决策/0007-字节码翻译动作.md。
+真 jar 上的核对（client-1.20.1-srg.jar 配这三种表翻出的苦力怕、僵尸和 ProGuard 版一样）记在 .agents/memory/决策/0007-字节码翻译动作.md。
 """
 
 from __future__ import annotations

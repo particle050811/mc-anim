@@ -1,4 +1,4 @@
-// 段框架示范（docs/新段.md）：3 秒，一发烟花。段键不写在这里（只在目录名和清单里），段长、画幅由时间线推；
+// 段框架示范（.agents/memory/代码/新段.md）：3 秒，一发烟花。段键不写在这里（只在目录名和清单里），段长、画幅由时间线推；
 // 每个声音只在这里写一次，时长、峰值来自 anim cues 生成的 声音表，画面.tsx 不 import 声音字节。
 import { windowSeg } from '@engine/段/窗口段.ts';
 import timeline from './时间线.ts';

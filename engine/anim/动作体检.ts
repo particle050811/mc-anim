@@ -1,4 +1,4 @@
-// 动作体检（docs/动作体检.md）：按正片帧采样，同一镜里查速度、加速度、骤降再起、停顿、隔帧停走、穿模；切镜清历史，段缝不切镜照常连着查。
+// 动作体检（.agents/memory/代码/动作体检.md）：按正片帧采样，同一镜里查速度、加速度、骤降再起、停顿、隔帧停走、穿模；切镜清历史，段缝不切镜照常连着查。
 // 只给验收用：渲染代码不 import 本文件，改它不动段指纹。
 export type MotionPoint = readonly [number, number, number];
 export type MotionSample = {

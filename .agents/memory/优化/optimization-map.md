@@ -4,12 +4,12 @@ description: mc-anim 优化总入口：用户定的优先级（流程、代码�
 type: project
 ---
 
-实验数据和做法在 `docs/渲染性能.md`，没做的管线项在 `docs/待办.md`。分页：[流程和代码](optimization-flow-scheduling.md)、[渲染速度](optimization-render-speed.md)、[体积和编码](optimization-storage.md)、[画面一致](optimization-determinism.md)、[验收比法](../代码/verify-comparison.md)。
+实验数据和做法在 [渲染性能.md](渲染性能.md)，没做的管线项在 [待办.md](../代码/待办.md)。分页：[流程和代码](optimization-flow-scheduling.md)、[渲染速度](optimization-render-speed.md)、[体积和编码](optimization-storage.md)、[画面一致](optimization-determinism.md)、[验收比法](../代码/verify-comparison.md)。
 
 ## 用户定的
 - 优化先看流程和代码，渲染时间排后（11-11）。
 - 各角度的优化都记下来留给更强的模型；「否决」要带数字，再试要赢过它并说清不同在哪（11-01）。
-- 验收用 `anim reuse` 四档放行，不要求逐字节不变（11-11、11-30，`docs/决策/0013`）。
+- 验收用 `anim reuse` 四档放行，不要求逐字节不变（11-11、11-30，`.agents/memory/决策/0013`）。
 
 ## 不能破的
 - CLAUDE.md 的元规则 1（看过的画面不能看出变化，看得出的列给用户定）、版本锁死、推送和传 Release 先问。
@@ -21,6 +21,6 @@ type: project
 - 三部作品的 4K60 认可基线 11-30 重建（`2d43729a`）；古城重做的 14 段（6-古城无声～7-撤）还没有认可记录。
 
 ## 量法（每条都造成过错结论）
-- 交替跑、看温度、等待项会重叠、比内存看 `top` 的 MEM 不看 RSS（`docs/渲染性能.md`「平时怎么看」「怎么测」）。
+- 交替跑、看温度、等待项会重叠、比内存看 `top` 的 MEM 不看 RSS（[渲染性能.md](渲染性能.md)「平时怎么看」「怎么测」）。
 - 基准段：`6-穿塔斩首领`（地形重）、`6-斩娜迦`（网格重）、`6-飞越主世界俯冲边城`（切点）。
 - 对比前先核两边范围相同；估算不算数，验收抽查关键数字；算总账要算重渲。

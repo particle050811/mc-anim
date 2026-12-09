@@ -1,4 +1,4 @@
-// 挂 GitHub Release 发的字节的锁 <作品根>/发布锁.json（anim assets pack 生成，人不手改；见 docs/决策/0006-挂Release发字节.md）：
+// 挂 GitHub Release 发的字节的锁 <作品根>/发布锁.json（anim assets pack 生成，人不手改；见 .agents/memory/决策/0006-挂Release发字节.md）：
 // 仓库、标签和这一版的附件，每个附件记名字、sha256、大小，和里面是什么（store/ 的一批字节，或一个地形包的一个版本）。
 // 这里只读锁、查数据根还缺什么（film 这些命令开头提示要不要 anim assets pull）；打包、下载在 发布.ts。
 import fs from 'node:fs';
@@ -12,9 +12,9 @@ export type Attachment = {
   size: number;
   /** 一批 store/ 字节：sha256 */
   bytes?: string[];
-  /** 同一个 tar 里 私有/ 库的字节（可见性已公开、库没搬的，docs/决策/0017-全部公开.md）：sha256 */
+  /** 同一个 tar 里 私有/ 库的字节（可见性已公开、库没搬的，.agents/memory/决策/0017-全部公开.md）：sha256 */
   privateLibBytes?: string[];
-  /** 一个地形包：解开是 terrain/<包>/<版本>/ 下的文件。backup：裁过了的包的完整包，只当备份，anim assets pull 默认不下（--full 才下，docs/世界.md「裁级」） */
+  /** 一个地形包：解开是 terrain/<包>/<版本>/ 下的文件。backup：裁过了的包的完整包，只当备份，anim assets pull 默认不下（--full 才下，.agents/memory/取材/世界.md「裁级」） */
   terrain?: { pack: string; version: string; backup?: true };
 };
 export type ReleaseLock = { repo: string; label: string; attachments: Attachment[] };

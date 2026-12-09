@@ -5,7 +5,7 @@ description: 用户说「发布」「发这一版」「挂 Release 留存」时�
 
 # 发布一版成片
 
-命令是 `anim release new|upload`，每一步查什么、做什么只写在 `anim help release`（设计和没做的见 `docs/决策/0020-发布命令.md`）。封面、标题、简介、发布版剪法的规矩在项目记忆 `.agents/memory/协作/release-folder.md`。
+命令是 `anim release new|upload`，每一步查什么、做什么只写在 `anim help release`（设计和没做的见 `.agents/memory/决策/0020-发布命令.md`）。封面、标题、简介、发布版剪法的规矩在项目记忆 `.agents/memory/协作/release-folder.md`。
 
 ## 顺序
 

@@ -151,7 +151,7 @@ export type BehindHouseViewProps = BackViewOptions & {
   framing: SideFraming;
   /** 同一段时间线上上一帧的取景，段首给当前取景；不是上次实际渲染的帧。
    *  @remotion/three 提交后才 setSize，旧机位和雾读取的是上次渲染的高度。显式重现顺序渲染的高度，保留已看过的画面。
-   *  不给时保留既有行为：静帧核对里也会切换取景，不在这里顺带改它们（docs/渲染性能.md）。 */
+   *  不给时保留既有行为：静帧核对里也会切换取景，不在这里顺带改它们（.agents/memory/优化/渲染性能.md）。 */
   frontFraming?: SideFraming;
   /** 整块画面的页面尺寸（同 门口画布） */
   width: number;

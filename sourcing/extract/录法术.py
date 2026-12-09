@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在开着的取材客户端里放一发诡厄法术、录下粒子、实体、声音，整理成回放用的录制资产（docs/决策/0016-法术录制.md）。只用标准库。
+"""在开着的取材客户端里放一发诡厄法术、录下粒子、实体、声音，整理成回放用的录制资产（.agents/memory/决策/0016-法术录制.md）。只用标准库。
 
 用法（anim extract 按 sourcing/extract.录制.toml 在暂存目录里调；游戏要先开着：MCAI_INSTANCE=取材客户端-诡厄 anim mcai game start world=法术录制）：
   python 录法术.py <法术注册名> <输出.json> [--距离 12] [--刻 100] [--按住 <刻>] [--种子 1] [--半径 32] [--法杖 goety:nether_staff]

@@ -4,7 +4,7 @@ description: 从游戏和模组 jar 照抄模型、贴图、动作、特效、�
 type: project
 ---
 
-能从游戏或模组文件照抄的就照抄（尺寸、贴图、动作都有出处），不凭感觉手搭；导出结果不手改，重导用 `anim extract`。步骤和产物以 `sourcing/extract.toml`、`anim extract --help`、`docs/新生物.md` 为准；做过的资产（九头蛇、九胡、弓、箱子、结构指南针、夜幕刀光、方块崩碎、像素字等）取法和坑在各自文件头（`库/`），基岩模型的轴和旋转换算在 `engine/model/基岩模型.tsx` 文件头；旧仓库路径查数据根 `迁移/搬家表.tsv`。取材 mod 见 [游戏取材管线](game-sourcing-pipeline.md)，李樱见 [李樱 3D 模型](../画面/li-ying-3d-model.md)。
+能从游戏或模组文件照抄的就照抄（尺寸、贴图、动作都有出处），不凭感觉手搭；导出结果不手改，重导用 `anim extract`。步骤和产物以 `sourcing/extract.toml`、`anim extract --help`、[新生物.md](新生物.md) 为准；做过的资产（九头蛇、九胡、弓、箱子、结构指南针、夜幕刀光、方块崩碎、像素字等）取法和坑在各自文件头（`库/`），基岩模型的轴和旋转换算在 `engine/model/基岩模型.tsx` 文件头；旧仓库路径查数据根 `迁移/搬家表.tsv`。取材 mod 见 [游戏取材管线](game-sourcing-pipeline.md)，李樱见 [李樱 3D 模型](../画面/li-ying-3d-model.md)。
 
 ## 通用
 - 贴图存 PNG 文件，不把 base64 塞进 JSON（09-30，为长期好维护）；贴图同步加载，别改异步（Remotion 逐帧渲会漏帧）。
@@ -43,4 +43,4 @@ type: project
 
 ## 动作（史诗战斗）
 - 新式动画的 `Coord` 轨道不处理会躺平；别直接拆欧拉角，先正向运动学再反算骨架参数；手臂 `(angle, roll)` 与 `(180-angle, roll+180)` 等价，插值时挑连续那组。
-- 导出脚本还在旧仓库，见 `docs/待办.md`「搬家收尾」。
+- 导出脚本还在旧仓库，见 [待办.md](../代码/待办.md)「搬家收尾」。

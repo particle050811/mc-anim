@@ -1,4 +1,4 @@
-// 标识符：代码里不新增含汉字的标识符（用户 11-15 定代码名改英文，docs/命名.md「代码标识符」）。
+// 标识符：代码里不新增含汉字的标识符（用户 11-15 定代码名改英文，.agents/memory/代码/命名.md「代码标识符」）。
 // 现有的冻在 pipeline/检查/中文标识符基线.txt，一行一个名字：
 // - 代码里出现基线以外的中文名 → 违规，起英文名；
 // - 基线里的名字代码里已经没有了（改掉了）→ 违规，从基线删掉这一行；表和 main 的分叉点比只许减少，删掉的不许再加回来。
@@ -63,7 +63,7 @@ export const hanIdentifierRule = (c: CheckContext, report: CheckReport) => {
     if (allowed.has(name)) continue;
     const spots = [...files].flatMap(([p, lines]) => lines.map((l) => `${p}:${l}`));
     const [firstFile, firstLines] = [...files][0]!;
-    report.错(`新的中文标识符「${name}」（${spots.length} 处：${spots.slice(0, 3).join('、')}${spots.length > 3 ? ' …' : ''}）：代码名用英文，见 docs/命名.md「代码标识符」`, firstFile, firstLines[0]);
+    report.错(`新的中文标识符「${name}」（${spots.length} 处：${spots.slice(0, 3).join('、')}${spots.length > 3 ? ' …' : ''}）：代码名用英文，见 .agents/memory/代码/命名.md「代码标识符」`, firstFile, firstLines[0]);
   }
   const gone = baseline.filter((name) => !current.has(name));
   if (gone.length) report.错(`基线里有 ${gone.length} 个名字代码里已经没有了，从 ${hanBaselinePath} 删掉这几行：${gone.join('、')}`, hanBaselinePath);

@@ -1,7 +1,7 @@
-// 挂 GitHub Release 发字节（用户 10-25「地形太大了 放 release」「应力转动所有素材都公开」，见 docs/决策/0006-挂Release发字节.md）：
+// 挂 GitHub Release 发字节（用户 10-25「地形太大了 放 release」「应力转动所有素材都公开」，见 .agents/memory/决策/0006-挂Release发字节.md）：
 // <作品根>/随发布.toml 写 仓库、标签、段；anim assets pack 照它现算要发的字节（随仓库.ts 的 算随仓库，和随仓库发同一个集合）和这些段声明的地形包，
 // 在 <数据根>/cache/发布/ 打成 tar、写 <作品根>/发布锁.json；--upload 用 gh 建 Release、传还没传的附件。anim assets pull 按发布锁下载、核 sha、解进数据根。
-// 字节在 私有/ 库、可见性不是私有的（用户 11-13 定全部公开，库不搬，docs/决策/0017-全部公开.md）也发：tar 里放在 私有/<sha 前两位>/<sha256>，锁记在 私有字节，pull 放回 私有/。
+// 字节在 私有/ 库、可见性不是私有的（用户 11-13 定全部公开，库不搬，.agents/memory/决策/0017-全部公开.md）也发：tar 里放在 私有/<sha 前两位>/<sha256>，锁记在 私有字节，pull 放回 私有/。
 // 附件名只用 ASCII（GitHub 会改掉非 ASCII 的附件名）、按内容取：字节 bytes-<sha 列表的 sha 前 12 位>.tar，地形 terrain-<版本>.tar。内容变了名字跟着变，
 // 旧附件留在 Release 上，和 store/ 一样只增不改；tar 每次打出来字节都不同（时间戳），所以发布锁里已有的同名附件不重打。
 // 下载用系统的 curl、解包用系统的 tar（Windows 10 起自带 curl.exe 和 bsdtar），代理认 HTTPS_PROXY 这类环境变量。
@@ -20,7 +20,7 @@ import { computeRepoBundle } from './随仓库.ts';
 import { terrainDir, readReleaseLock, missingAttachmentCount, type ReleaseLock, type Attachment } from './发布锁.ts';
 
 export const releaseTableName = '随发布.toml';
-/** filmTag：成片发布夹挂 Release 的 tag 前缀，tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，docs/决策/0020-发布命令.md）；只有字节要发的作品可以不写 */
+/** filmTag：成片发布夹挂 Release 的 tag 前缀，tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，.agents/memory/决策/0020-发布命令.md）；只有字节要发的作品可以不写 */
 export type ReleaseManifest = { repo: string; label: string; segment: string[]; filmTag?: string };
 
 /** GitHub 一个 Release 附件要小于 2 GiB */

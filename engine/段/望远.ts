@@ -1,11 +1,11 @@
-// 望远（anim still --tele，docs/望远.md）：照原镜头的位置、朝向和投影，只把原帧里的一个矩形用整张画布原生渲出来，
+// 望远（anim still --tele，.agents/memory/代码/望远.md）：照原镜头的位置、朝向和投影，只把原帧里的一个矩形用整张画布原生渲出来，
 // 像素是真的多出来，不是渲完再放大（用户 11-15 定做，看远处细节用）。
 // 只在 --tele 的包里：pipeline/渲/望远.ts 打包时把本文件加进入口，正式段的闭包里没有它，不进指纹；别的文件一个字不改，靠这里接管。
 // 做法：镜头平时还是原整帧的投影，只在 R3F 画一帧的那一段（useFrame + 出图）换成「原投影 × 裁剪」。
 // - 组件渲染时读投影的（体素世界挑区段、分级）拿到的是原整帧：画哪些区段、每块用哪一级和原帧一样；
 // - 画的时候读投影的（屏幕 AO、云、反推世界坐标）拿到的是望远的，和画出来的像素对得上；
 // - 画的时候要按原整帧算的，在下面逐个接管：阴影级联、屏幕 AO 的屏幕半径上限、点的大小、着色器里按屏幕像素求的导数。
-// 做不到的偏差见 docs/望远.md。
+// 做不到的偏差见 .agents/memory/代码/望远.md。
 import './设置.ts';
 import { _roots, addAfterEffect, addEffect } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -89,7 +89,7 @@ const applyConfig = (config: TeleConfig) => {
     }
   });
 
-  // 2D 叠层、字幕、不望远的画布：藏掉。望远画布的祖先留着（纯色背景还对；垫在后面的图片、渐变不会跟着放大，见 docs/望远.md）
+  // 2D 叠层、字幕、不望远的画布：藏掉。望远画布的祖先留着（纯色背景还对；垫在后面的图片、渐变不会跟着放大，见 .agents/memory/代码/望远.md）
   const style = document.createElement('style');
   style.textContent = 'body *:not(:has(canvas[data-anim-tele])):not(canvas[data-anim-tele]) { visibility: hidden !important; }';
   document.head.appendChild(style);

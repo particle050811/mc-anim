@@ -1,4 +1,4 @@
-// 世界底包（一个维度一个包，docs/决策/0018-统一渲染存档格式.md）只合并存档、远地标（暮色）和存档外照抄或模拟的区段，不读作品登记。
+// 世界底包（一个维度一个包，.agents/memory/决策/0018-统一渲染存档格式.md）只合并存档、远地标（暮色）和存档外照抄或模拟的区段，不读作品登记。
 // 主世界另把交界修正带进存档外的地面（farView.seamOf），粗级补水面、海草、地面草（farView.coarseColor，engine/voxel/粗级补色.ts）烘进包里，渲染时不再补。
 import fs from 'node:fs';
 import path from 'node:path';

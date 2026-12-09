@@ -1,4 +1,4 @@
-// anim impact [--vs <检出|分支|提交>] [--at <检出|分支|提交>] [<段选择器…>] [--json]：改动影响面（用户 11-19 要像单元测试那样防「顾头不顾尾」），做法见 docs/时间轴.md「anim impact」。
+// anim impact [--vs <检出|分支|提交>] [--at <检出|分支|提交>] [<段选择器…>] [--json]：改动影响面（用户 11-19 要像单元测试那样防「顾头不顾尾」），做法见 .agents/memory/代码/时间轴.md「anim impact」。
 import type { Command } from '../cli/命令.ts';
 import { parseArgs } from '../cli/参数.ts';
 import { workName, workRoot } from '../环境/作品.ts';

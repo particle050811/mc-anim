@@ -1,5 +1,5 @@
 // 原版玩家挥手（1.20.1 HumanoidModel.setupAttackAnimation）的正本（10-30 整体优化方案 0.6）。新代码一律从这里 import；
-// 旧代码里的四份（库/角色/挥手.ts，把回忆 2-祭坛/人物.tsx、2-末地/角色.tsx、2-第一晚/史蒂夫.tsx）原样不动，登记在 docs/副本表.tsv。纯模块。
+// 旧代码里的四份（库/角色/挥手.ts，把回忆 2-祭坛/人物.tsx、2-末地/角色.tsx、2-第一晚/史蒂夫.tsx）原样不动，登记在 pipeline/检查/副本表.tsv。纯模块。
 //
 // 原版（attackTime = t，0～1；出手那只手是 HumanoidArm）：
 //   body.yRot = sin(√t·2π)·0.2（左手出手取反）；两肩绕身子中线转：右肩 (x, z) = (−cos·5, sin·5)、左肩 (cos·5, −sin·5)；

@@ -24,7 +24,7 @@
 | `cmd` | 以最高权限执行任意游戏命令并返回输出 |
 | `batch` | 几步按顺序执行，合成一次撤销（「摆机位 + 截图」不会被别人插队） |
 | `ui` | 操作、截取游戏界面（透明底 PNG） |
-| `biomes` / `blocks` | 导出群系色表（草、叶、水、天空、雾）和方块表（每个方块状态烘焙好的面、贴图、染色），模组和资源包的都带上；见 `docs/游戏导表.md` |
+| `biomes` / `blocks` | 导出群系色表（草、叶、水、天空、雾）和方块表（每个方块状态烘焙好的面、贴图、染色），模组和资源包的都带上；见 `.agents/memory/取材/游戏导表.md` |
 
 游戏窗口默认藏起来、锁住鼠标键盘，不抢前台；`mcai input on` 放开给人操作。
 一个实例一个端口，几个 AI 可以各开一个实例同时取材。完整的动作和参数用 `anim mcai help` 看（游戏开着时从 mod 实时生成）。
@@ -68,11 +68,11 @@ anim mcai game stop                                 # 忘了也行，空闲 30 �
 ## 生成地形包
 
 漫剧的地形（暮色森林、主世界）是用取材服务端生成世界、再烘焙成「区段包」读进渲染的。地形包不进 Git，挂在仓库的 GitHub Release 上，
-**只想渲染的话直接下载就行**：`anim assets pull`（核过 sha 放进数据根的 `terrain/<包>/<版本>/`，见 `docs/决策/0006-挂Release发字节.md`）。
+**只想渲染的话直接下载就行**：`anim assets pull`（核过 sha 放进数据根的 `terrain/<包>/<版本>/`，见 `.agents/memory/决策/0006-挂Release发字节.md`）。
 
 想从头自己生成：照世界声明（`sourcing/worlds/<世界>.toml`：种子、模组、数据包、预生成范围、烘焙范围）依次
 `anim world install-server <世界>` → `anim world new <世界>` → `anim world pregen <世界> --apply` → `anim world bake <世界>`，`anim mcai build` 把 mcai 装进服务端。
-用法见 `docs/世界.md`，各世界为什么这么建、踩过的坑见 [MANUAL.md](MANUAL.md)。预生成要几个小时、十几 GB 硬盘。
+用法见 `.agents/memory/取材/世界.md`，各世界为什么这么建、踩过的坑见 [MANUAL.md](MANUAL.md)。预生成要几个小时、十几 GB 硬盘。
 同一个种子、同一版模组和数据包生成的地形是一样的，所以生成出来的和成片里的是同一片地；不过现有世界声明还没在全新环境里从头生成核对过。
 
 ## 许可

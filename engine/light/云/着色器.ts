@@ -125,7 +125,7 @@ const uniformMarch = (D: string): MarchPlan => ({
   samplePoint: 'vec3 p = ro + st * float(i);',
 });
 
-/** 几何增步长（质量.远步增，docs/云.md 第 3 节）：第一步约 slP，往后每步乘 G，几何级数正好加到 len */
+/** 几何增步长（质量.远步增，.agents/memory/画面/云.md 第 3 节）：第一步约 slP，往后每步乘 G，几何级数正好加到 len */
 const geometricMarch = (D: string, growth: number): MarchPlan => {
   const G = f(growth);
   return {

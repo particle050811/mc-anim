@@ -1,5 +1,5 @@
 // 读 Distant Horizons 的 LOD 库（立方区块版，表 FullDataCubic；存档里的 data/DistantHorizons.sqlite）：一个 (级, PosX, PosZ) 的各 PosY 行叠成 64 × 64 列。
-// 这个分支没公开源码，格式是照库逆向、和 .mcr3d 读出的方块逐列对过的（docs/世界.md「DH 的 LOD 库」）：
+// 这个分支没公开源码，格式是照库逆向、和 .mcr3d 读出的方块逐列对过的（.agents/memory/取材/世界.md「DH 的 LOD 库」）：
 // - 第 L 级一列 2^L 米见方，一个区段 64 × 64 列；竖直方向始终 1 格一档，一行管 min(64·2^L, 2048) 格高，PosY 是行号（y = PosY·行高 起）。
 // - Mapping（zstd）：u32 大端条数，每条 Java UTF「<群系>_DH-BSW_<方块>_STATE_{属性:值}…」，空气是「<群系>_DH-BSW_AIR」。
 // - Data（zstd）：内圈 62 × 62 列，下标 (x − 1)·62 + (z − 1)；四条边在 North（z = 0，按 x）、South（z = 63）、East（x = 63，按 z）、West（x = 0）AdjData 里，各 64 列。

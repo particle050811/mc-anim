@@ -22,7 +22,7 @@ export const codeRoot = (): string => {
   const startDir = (import.meta as { dirname?: string }).dirname ?? process.cwd();
   for (let dir = path.resolve(startDir); ; dir = path.dirname(dir)) {
     if (isCodeRoot(dir)) return (codeRootCache = dir);
-    // 别的仓库把 mc-anim 当依赖、配置被打成 CJS 时，从它的根往上找 node_modules/mc-anim（见 docs/外部复用.md）
+    // 别的仓库把 mc-anim 当依赖、配置被打成 CJS 时，从它的根往上找 node_modules/mc-anim（见 .agents/memory/代码/外部复用.md）
     const depPath = path.join(dir, 'node_modules', packageName);
     if (isCodeRoot(depPath)) return (codeRootCache = fs.realpathSync(depPath));
     if (path.dirname(dir) === dir) throw new Error(`从 ${startDir} 往上找不到 package.json 名为 ${packageName} 的目录，要在仓库里跑`);

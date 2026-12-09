@@ -1,6 +1,6 @@
 // anim [--work <名>] check [<规则,…>] [--skip <规则,…>] [--list] [--timing] [--all-works] [--fast] [--deep] [--release] [--verbose]：合并前必须过。规则名见 规则表；不给就全跑，可按需点选或 --skip 排除。
 // 默认只查选中的那部作品（环境/作品.ts），外部作品也查；加 --all-works 依次查全部作品并汇总状态与耗时，任一作品违规返回 1。
-// 提示不算违规、不改退出码，结尾单独数出来；--release 是发布前、推送前的严格档：发布锁对不上算违规、查 Release 上附件齐不齐（用户 11-16 定，docs/决策/0006）。
+// 提示不算违规、不改退出码，结尾单独数出来；--release 是发布前、推送前的严格档：发布锁对不上算违规、查 Release 上附件齐不齐（用户 11-16 定，.agents/memory/决策/0006）。
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Command } from '../cli/命令.ts';

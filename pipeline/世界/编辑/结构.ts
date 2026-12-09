@@ -162,7 +162,7 @@ const transformRailShape = (v: string, r: Rotation, m: Mirror) => {
 };
 
 /** 方块状态跟着转：facing、axis、rotation（0～15）、四个水平方向的连接属性、铁轨 shape；镜像时门的 hinge 左右对调（照 DoorBlock.mirror）。
- * 楼梯 shape 镜像时左右没换（游戏里分朝向轴有特例，没照搬；记在 docs/世界.md） */
+ * 楼梯 shape 镜像时左右没换（游戏里分朝向轴有特例，没照搬；记在 .agents/memory/取材/世界.md） */
 export const transformState = (s: string, r: Rotation, m: Mirror) => {
   if ((r === 'none' && m === 'none') || !s.includes('[')) return s;
   const i = s.indexOf('[');

@@ -4,7 +4,7 @@ description: 音效与混音里规矩表和代码文件头没写的决定和坑�
 type: project
 ---
 
-已登记的（游戏原声、配乐、音效分档、听不见就删、画外脚步、余音淡出、声音从头放、响度）以规矩表为准；三条总线和分档的定值、来由在 `engine/audio/混音.ts` 文件头，cue 怎么放在 `engine/段/放法.ts`，整片合成见 `docs/决策/0014-单一出片路.md`。配音见 [角色配音](voice-tts.md)，配乐见 [配乐卡点](music-sync-workflow.md)。
+已登记的（游戏原声、配乐、音效分档、听不见就删、画外脚步、余音淡出、声音从头放、响度）以规矩表为准；三条总线和分档的定值、来由在 `engine/audio/混音.ts` 文件头，cue 怎么放在 `engine/段/放法.ts`，整片合成见 [0014-单一出片路.md](../决策/0014-单一出片路.md)。配音见 [角色配音](voice-tts.md)，配乐见 [配乐卡点](music-sync-workflow.md)。
 
 ## 音效来源
 - 只用游戏和模组原声，`anim extract 音效` 导，各从哪取见 [模组资产取材做法](../取材/mod-asset-extraction-playbook.md)。

@@ -29,7 +29,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
   群系色.json（只全量）：{群系: {草, 叶, 水, 草修饰?, 叶修饰?}}（#rrggbb），规则见 biome_colors()。
   --来源 <json>：写 {输出文件: [新追加的内容取自哪些 jar]}（anim extract 的 {产物来源}，--register 照它记来源）。
 
-用法：anim extract 关键帧方块（全局表，增量）、anim extract 关键帧方块-全量；按作品的附加表见 docs/世界.md「给方块表加模组方块」。
+用法：anim extract 关键帧方块（全局表，增量）、anim extract 关键帧方块-全量；按作品的附加表见 .agents/memory/取材/世界.md「给方块表加模组方块」。
   关键帧方块.py --列状态 <结构.nbt>…：只把结构里用到的方块状态按字典序打出来（做 --状态表 用），不读 jar。
 """
 import argparse, gzip, io, itertools, json, math, os, re, shutil, struct, sys, zipfile

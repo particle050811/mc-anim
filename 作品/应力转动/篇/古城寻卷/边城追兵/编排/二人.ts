@@ -414,7 +414,7 @@ const huangZipPoseOnChain = (chainLocal: V3, progress: number, speedSway: number
   };
 };
 
-// ---------- 入井后的原版重力下坠表（保留 1 处原版下落公式以匹配 docs/副本表.tsv 登记） ----------
+// ---------- 入井后的原版重力下坠表（保留 1 处原版下落公式以匹配 pipeline/检查/副本表.tsv 登记） ----------
 const shaftDropTables = new Map<number, number[]>();
 const shaftDropTable = (vz0: number): number[] => {
   const cached = shaftDropTables.get(vz0);

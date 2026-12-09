@@ -168,7 +168,7 @@ const transcodeVersion = async (pack: string, oldVersion: string, o: TranscodeOp
   if (visible) o.log(`  改了的 ${result.changedSectionCount} 个区段核过格（只换埋住的、封死的）和网格（${result.meshCheckCount} 个区段原样、改后各建一遍：前八组不变或只少腔壁，裙边只换贴图）`);
   o.log(`  区段字节 ${result.旧字节} → ${result.新字节}（${ratioPct}%），平均解一个区段 ${(result.decodeMs / result.sections).toFixed(3)} 毫秒（工人并行时测的，机器忙时偏大）`);
 
-  const note = `anim world transcode 从 ${oldVersion} ${formatVersion === libFormat ? '过可见变换（只保真看得见的格子' : stripOnly ? `转成格式 ${libFormat}（去邻圈` : `转成格式 ${libFormat}（64×64 区段、每包状态条件模型${visible ? '，过可见变换' : ''}`}；docs/决策/0011-地形压缩.md）`;
+  const note = `anim world transcode 从 ${oldVersion} ${formatVersion === libFormat ? '过可见变换（只保真看得见的格子' : stripOnly ? `转成格式 ${libFormat}（去邻圈` : `转成格式 ${libFormat}（64×64 区段、每包状态条件模型${visible ? '，过可见变换' : ''}`}；.agents/memory/决策/0011-地形压缩.md）`;
   return { pack: pack, oldVersion, version: version, 目录: dir, existed, note, 块文件: blockFileNames.length, ...training, ...result, verifySec };
 };
 

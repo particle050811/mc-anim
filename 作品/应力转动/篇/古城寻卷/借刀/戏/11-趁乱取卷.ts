@@ -136,7 +136,7 @@ const tucked = (p: FigurePose, w: number): FigurePose => ({
 const lootAt = (a: number) => lootLow(lootPose(STAND, faceChest, Math.min(0.62, win(a, times.slideEnd, times.uiOut) * 1.3), 1), smoothstep01(win(a, times.slideEnd, times.open + 0.14)));
 
 // ---------- 翻进残屋：左脚起跳 → 右膝领着跨过墙角、左腿收过来 → 下落那半截空中转身朝箱子、两腿往下探 → 落地 ----------
-// 不两腿一齐抬平（上身直、大腿平、小腿垂，像坐在空中的椅子上，用户 12-05 说像伪人）：跨的时候一腿收一腿伸（docs/方块人姿势.md）
+// 不两腿一齐抬平（上身直、大腿平、小腿垂，像坐在空中的椅子上，用户 12-05 说像伪人）：跨的时候一腿收一腿伸（.agents/memory/画面/方块人姿势.md）
 const FLOOR = LAND_SPOT[2];
 const flightJoints = poseTrack([
   { t: times.hop, pose: { pitch: -18, headPitch: 16, headYaw: 0, twist: -4, legR: 34, kneeR: 104, legL: 36, kneeL: 44, armR: -8, armRRoll: 0, elbowR: 66, armL: 38, armLRoll: 0, elbowL: 72 } },

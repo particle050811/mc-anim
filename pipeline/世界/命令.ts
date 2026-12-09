@@ -1,4 +1,4 @@
-// anim world <子命令>：世界声明（sourcing/worlds/<世界>.toml）→ 编辑层（<世界>.编辑.toml）→ 区段包。数据流和各字段见 docs/世界.md。
+// anim world <子命令>：世界声明（sourcing/worlds/<世界>.toml）→ 编辑层（<世界>.编辑.toml）→ 区段包。数据流和各字段见 .agents/memory/取材/世界.md。
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Command } from '../cli/命令.ts';

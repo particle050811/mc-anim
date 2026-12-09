@@ -1,5 +1,5 @@
 // 世界声明 sourcing/worlds/<世界>.toml：一个存档里的一个维度，从头生成它要的东西（服务端、种子、模组、数据包、预生成范围），
-// 和从它烘出哪些地形包（区域范围、场景原点）。同名的 <世界>.编辑.toml 是编辑层（编辑/）。字段说明见 docs/世界.md。
+// 和从它烘出哪些地形包（区域范围、场景原点）。同名的 <世界>.编辑.toml 是编辑层（编辑/）。字段说明见 .agents/memory/取材/世界.md。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'smol-toml';
@@ -20,7 +20,7 @@ export type PackDecl = {
   applyEdits: boolean;
   /** false = 烘了也不登记进 assets/地形版本.json（演示、试验用的包） */
   entries: boolean;
-  /** 第一次登记时写进 assets/地形版本.json 的许可、可见性（docs/决策/0002-资产标准.md）；不写 = 自己游戏里生成的世界那一套（LicenseRef-Minecraft-Derived、发布）。别人给的存档要写 */
+  /** 第一次登记时写进 assets/地形版本.json 的许可、可见性（.agents/memory/决策/0002-资产标准.md）；不写 = 自己游戏里生成的世界那一套（LicenseRef-Minecraft-Derived、发布）。别人给的存档要写 */
   license?: string;
   visibility?: string;
 };

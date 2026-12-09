@@ -14,7 +14,7 @@ import { videoInfo } from '../渲/探测.ts';
 export const agentLongEdge = 1920;
 /**
  * ffmpeg mjpeg 编码器的 -q:v（2～31，越小越好）。Agent 定的：和 anim still 的 JPEG 质量 85（Chrome 截图，libjpeg 的质量刻度）同几帧比过体积、清楚程度，
- * 取 3（见 docs/望远.md「Agent 自己看的图」）
+ * 取 3（见 .agents/memory/代码/望远.md「Agent 自己看的图」）
  */
 export const agentMjpegQscale = 3;
 /** 两帧隔得比这远就分开跳（一次跳转只省掉前面的解码，隔得近的连着解更快） */
