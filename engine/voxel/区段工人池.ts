@@ -15,9 +15,11 @@ export type SectionTask = { off: number; len: number; ctx?: number; id: SectionI
 export type SectionResult = { data: SectionData; voxels: VoxelGrid | null };
 export type WorkerReply = { id: number; out: SectionResult[]; transfers: ArrayBuffer[] };
 
-// 工人数：解码与网格池流式并行，3 个工人足以喂饱网格池，同时少占一份工人隔离堆内存
+// 工人数：解码与网格池流式并行；3 个足以喂饱 5～8 个网格工人，一般无需超过 3～4（每个工人约占 150～200 MB 隔离堆）。
+// 低内存设备（≤ 16 GB）可降到 2 以进一步压低峰值内存。
 const workerCount = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
-// 每个区段工人最多同时排 2 批 Range 活：既保持工人满载，又防止首帧/大硬切把上千块体素块一次性解码堆进主线程 ready 缓存
+// 每个区段工人最多同时排几批 Range 活（背压上限）：既掩盖本地 HTTP I/O 等待、保持工人满载，又防止首帧/大硬切把上千块原始体素块一次性解码堆进主线程 ready 缓存。
+// 按设备调参参考：默认 2（16～24 GB 均衡）；32 GB+ 且配 7～8 网格工人时可调至 3；≤ 16 GB 极度吃紧时可降到 1（首帧会略慢）。
 const maxInFlightPerWorker = 2;
 
 type PendingJob = { worker: Worker; resolve: (out: SectionResult[]) => void; reject: (err: unknown) => void };

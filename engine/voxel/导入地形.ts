@@ -36,9 +36,10 @@ export type { LandmarkCutout, FlattenArea } from './导入区段.ts';
 const dimensionMinY: Record<string, number> = { 暮色: -32, 主世界: -64 };
 
 // 解开的区段总共留多少（字节，一个标签页）：取过的全留着会一直涨。
-// 区段建成网格后数据就用不到了，只有网格被体素世界缓存挤掉、镜头又回来时要重建。超了即时或在下一次 `prefetch` 时丢最久没用到的，这一次要的不丢（一帧要的比上限多也不会来回丢了重取）
+// 区段建成网格后数据就用不到了，只有网格被体素世界缓存挤掉、镜头又回来时要重建。超了即时或在下一次 `prefetch` 时丢最久没用到的，这一次要的不丢（一帧要的比上限多也不会来回丢了重取）。
+// 按设备调参参考：默认 96 MB（有页面加载计划时会按帧即时回收过期区段，通常够用）；32 GB+ 内存且经常来回扫镜头（无加载计划交互预览）可放宽至 192～256 MB；≤ 16 GB 可收紧至 64 MB。
 const maxCachedBytes = 96 * 1024 * 1024;
-/** 地形挂上之前预热首帧区段的上限：避免体素世界尚未开始流式消费网格前把上千块原始体素块一次性塞进 ready 缓存 */
+/** 地形挂上之前预热首帧区段的上限：避免体素世界尚未开始流式消费网格前把上千块原始体素块一次性塞进 ready 缓存（默认 64；32 GB+ 可放宽至 128～256） */
 const initialWarmupSections = 64;
 type CachedSection = { d: SectionData; bytes: number; lastRound: number }; // 次：最后一次被 预取 要到是第几次
 type TerrainPack = {

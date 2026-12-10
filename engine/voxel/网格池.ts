@@ -5,7 +5,12 @@ import type { EdgeStrip, SectionMesh } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 import type { MeshJob } from './网格工人.ts';
 
-// 工人数：留核给主线程、区段工人池（3 个）和 GPU 进程，封顶 5 个网格工人避免在多核机器上超订核数与多开 3 份 V8 隔离堆
+// 工人数：留核给主线程、区段工人池（3 个）和 GPU 进程。
+// 按设备调参参考（只影响首帧/硬切冷建速度，不影响稳态逐帧渲染）：
+//   - 16～24 GB 内存、8～10 核笔记本（如 Apple Silicon 4P+6E，默认 5）：内存与温控最均衡；每多开 1 个工人约增 150～250 MB V8 隔离堆，
+//     在 10 核轻薄本上开到 7～8 易与 3 个区段工人超订核数触发热节流降频。
+//   - 24～32 GB、日常高频单帧静帧（anim still）调试可调至 6（首帧冷建快约 1 秒，峰值内存约增 250～350 MB）。
+//   - 32 GB+ 内存且性能核 ≥ 8 的桌面机/高配本可放宽至 7～8，换取更快的超大场景首帧冷建。
 const workerCount = Math.max(1, Math.min(5, (navigator.hardwareConcurrency || 4) - 2));
 
 type Reply = { m: SectionMesh; e?: EdgeStrip[] };

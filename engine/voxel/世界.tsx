@@ -31,7 +31,8 @@ import { doneOnPage, loadedPlan, nextPageFrames, outsidePlan, plannedSections, t
 import { coarsenessStats, switchStats, type FramePick } from './航线定级统计.ts';
 
 // 缓存的总面数上限：超过就丢最久没用的区段（Remotion 每个并发标签页各有一份）。
-// 下面两个上限都至少放大到装得下这一帧要画的面（`frameSlack` 倍）：有页面加载计划时精确驱逐不再用到的区段，不需要留过多盲余量
+// 下面两个上限都至少放大到装得下这一帧要画的面（`frameSlack` 倍）：有页面加载计划时精确驱逐不再用到的区段，不需要留过多盲余量。
+// 按设备调参参考：默认 450 万面、余量 1.1×（16～24 GB 内存/统一显存均衡）；32 GB+ 大内存且频繁往返切镜（无加载计划交互预览）可放大到 600 万面、余量 1.25× 减少回看重传。
 const maxCachedFaces = 4_500_000;
 const frameSlack = { cache: 1.1, kept: 1.1 };
 const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '水', '花草', '半透明'];
@@ -42,6 +43,7 @@ const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '�
 // edges：四条边列，seams[d]：朝 d 的拼缝（网格.ts 文件头；同一个世界里邻段不变，拼缝也不变，跟着本段留）
 type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; edges: EdgeStrip[] | null; seams?: (SectionMesh | undefined)[]; used: number };
 const kept = new Map<string, Kept>();
+// 按设备调参参考：每面约 88 字节，500 万面 ≈ 440 MB CPU 内存；32 GB+ 内存且多段拼段复用量大时可调回 700 万面，≤ 16 GB 可降至 350 万面。
 const maxKeptFaces = 5_000_000;
 let keptFaces = 0;
 let keptClock = 0;
