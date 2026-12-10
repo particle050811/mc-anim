@@ -1,17 +1,15 @@
-// 天空与日光：天空穹顶、太阳、星星、云、直射光与天光。放在 Z 朝上的场景坐标系里使用；sun 为指向太阳的方向。两套：
+// 天空与日光：天空穹顶、太阳、星星、直射光与天光。放在 Z 朝上的场景坐标系里使用；sun 为指向太阳的方向。两套：
 // - 主世界（默认）：渐变天空（地平线偏暖、太阳方向有光晕），太阳是原版的方形太阳（environment/sun.png，加色混合）。
 // - 暮色森林（twilight）：照游戏实拍（10-01 在片场存档截图取色）。维度把时间固定在 13000（刚日落），模组的天空渲染器（`TFSkyRenderer`）只画天色和星星、不画太阳月亮晚霞，
 //   所以头顶深蓝、往下渐亮，地平线一圈很亮的薄荷绿（就是雾色），满天星星，云是灰青色。
-// 云照原版：environment/clouds.png 每个不透明像素是一块 12×12 格、4 格厚的云，四面按原版明暗（顶 1.0、东西 0.9、南北 0.8、底 0.7）。贴图用 npm run 取材 -- 天空 从 client jar 导出到 天空.贴图/。
-import { useFrame, useThree } from '@react-three/fiber';
-import React, { useEffect, useMemo, useState } from 'react';
-import { cancelRender, continueRender, delayRender } from 'remotion';
+// 原版方块云已统一归口到 ./云/原版方块云.tsx（VanillaBlockCloud / SceneVanillaClouds）。
+import { useFrame } from '@react-three/fiber';
+import React, { useEffect, useMemo } from 'react';
 import { useWriter, newWriteSlot } from '../core/写入者.ts';
 import { skyBandCount, waterSky, skyReflMax, resetWaterSky, wantSea } from '../voxel/水面.ts';
 import * as THREE from 'three';
 import { overworldMix, brighten, twilightSunDir, twilightDusk } from './光照配比.ts';
 import { ATMO_FN_GLSL, ATMO_PARS_GLSL, atmoOn, atmoUniforms, atmosphere } from './大气.ts';
-import cloudsPng from 'asset:贴图/场景/天空/clouds';
 import sunPng from 'asset:贴图/场景/天空/sun';
 import { useCurrentSec } from '../段/时间.tsx';
 import { pinDepthFar } from '../core/光栅深度.ts';
@@ -238,85 +236,6 @@ export const SkyDome: React.FC<{ sun?: [number, number, number]; twilight?: bool
       {twilight ? <Stars /> : <Sun sun={sun} />}
     </group>
   );
-};
-
-// ---------- 云 ----------
-const CLOUD_CELL = 12;
-const CLOUD_THICK = 4;
-let cloudBits: Uint8Array | null = null;
-const loadCloudBits = () =>
-  new Promise<Uint8Array>((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(img, 0, 0);
-      const pixels = ctx.getImageData(0, 0, img.width, img.height).data;
-      const bits = new Uint8Array(img.width * img.height);
-      for (let i = 0; i < bits.length; i++) bits[i] = pixels[i * 4 + 3] > 0 ? 1 : 0;
-      resolve(bits);
-    };
-    img.onerror = reject;
-    img.src = cloudsPng;
-  });
-
-// height：云底离场景原点的高度（场景 z）；radius：只铺到离原点多远；color：云顶的颜色；offset：贴图在世界里的平移（格）
-export const Clouds: React.FC<{ height?: number; radius?: number; color?: string; offset?: [number, number] }> = ({
-  height = 129,
-  radius = 460,
-  color = '#ffffff',
-  offset = [0, 0],
-}) => {
-  const [bits, setBits] = useState(cloudBits);
-  const [handle] = useState(() => (cloudBits ? null : delayRender('取云的贴图')));
-  useEffect(() => {
-    if (handle === null) return;
-    loadCloudBits()
-      .then((loaded) => {
-        cloudBits = loaded;
-        setBits(loaded);
-      })
-      .catch((e) => cancelRender(e));
-  }, [handle]);
-  const mesh = useMemo(() => {
-    if (!bits) return null;
-    const geo = new THREE.BoxGeometry(CLOUD_CELL, CLOUD_CELL, CLOUD_THICK);
-    // 原版的四面明暗：顶 1.0、底 0.7、东西 0.9、南北 0.8（`BoxGeometry` 的面依次是 +x -x +y -y +z -z）
-    const shade = [0.9, 0.9, 0.8, 0.8, 1.0, 0.7];
-    const cols: number[] = [];
-    for (let face = 0; face < 6; face++) for (let vert = 0; vert < 4; vert++) cols.push(shade[face], shade[face], shade[face]);
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    const cells: [number, number][] = [];
-    const halfCells = Math.ceil(radius / CLOUD_CELL);
-    for (let i = -halfCells; i <= halfCells; i++)
-      for (let j = -halfCells; j <= halfCells; j++) {
-        if (Math.hypot(i, j) * CLOUD_CELL > radius) continue;
-        const texU = (((i + Math.floor(offset[0] / CLOUD_CELL)) % 256) + 256) % 256;
-        const texV = (((j + Math.floor(offset[1] / CLOUD_CELL)) % 256) + 256) % 256;
-        if (bits[texV * 256 + texU]) cells.push([i, j]);
-      }
-    const mat = new THREE.MeshBasicMaterial({ color, vertexColors: true });
-    const instanced = new THREE.InstancedMesh(geo, mat, cells.length);
-    const dummy = new THREE.Object3D();
-    cells.forEach(([i, j], k) => {
-      // 贴图的 v 往南（游戏 +Z）增大，场景南是 -Y
-      dummy.position.set(i * CLOUD_CELL, -j * CLOUD_CELL, height + CLOUD_THICK / 2);
-      dummy.updateMatrix();
-      instanced.setMatrixAt(k, dummy.matrix);
-    });
-    instanced.frustumCulled = false;
-    return instanced;
-  }, [bits, height, radius, color, offset[0], offset[1]]);
-  const advance = useThree((s) => s.advance);
-  useEffect(() => {
-    if (!mesh || handle === null) return;
-    advance(performance.now());
-    continueRender(handle);
-  }, [mesh, handle, advance]);
-  // 试看 {"关": ["云"]}：贴图照取、照放行，只是不挂进场景
-  return mesh && !trialOff('云') ? <primitive object={mesh} /> : null;
 };
 
 // 直射光（带软阴影，阴影范围以 center 为中心、半径 extent）+ 天光，主世界的。暮色森林的灯是 lib/暮色光照.tsx 的 `TwilightSunLight`

@@ -31,7 +31,7 @@ export type Fog = { 种类: '线性'; near: number; far: number; 色?: string } 
 export type HeightFog = { start: number; halfLife: number; density: number };
 
 /** 云：photon = 大气/云.ts 的 PhotonClouds（场景坐标；加 [x, y, 半径] 最多 4 朵，让开 [x, y, 半径, 软边]，镜头周围 [半径, 软边]，天气 0～1）；
- *  原版 = 天空.tsx 的方块云 Clouds（高 = 云底的场景 z，半径 = 铺多远，色 = 云顶色，偏移 = 贴图平移格数） */
+ *  原版 = 云/原版方块云.tsx 的方块云 SceneVanillaClouds（高 = 云底的场景 z，半径 = 铺多远，色 = 云顶色，偏移 = 贴图平移格数） */
 export type Cloud =
   | {
       种类: 'photon';

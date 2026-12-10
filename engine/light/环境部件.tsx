@@ -6,7 +6,7 @@ import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
 import { CascadedShadow } from './级联阴影.ts';
 import { useDirFog, useFarFog, useHeightFog, useSkyFog } from './高度雾.ts';
 import { useSelfLight } from './光照配比.ts';
-import { Clouds } from './天空.tsx';
+import { SceneVanillaClouds } from './云/原版方块云.tsx';
 import type { V3, EnvDescription, Cloud, Fog, LightCoeffs } from './环境.ts';
 
 /** 画法组件拿到的：这一帧的描述、灯光系数（环境.ts 的 灯光系数）、镜头、离地、穹顶中心 */
@@ -101,5 +101,5 @@ export const ParallelMainLight: React.FC<{ lightDir: V3; 色: string; strength: 
 };
 
 export const vanillaCloud = (c: Extract<Cloud, { 种类: '原版' }>, defaultColor: string) => (
-  <Clouds height={c.height} radius={c.radius} color={c.色 ?? defaultColor} offset={c.offset ? [c.offset[0], c.offset[1]] : undefined} />
+  <SceneVanillaClouds height={c.height} radius={c.radius} color={c.色 ?? defaultColor} offset={c.offset} />
 );
