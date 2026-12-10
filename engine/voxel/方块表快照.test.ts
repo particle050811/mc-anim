@@ -26,7 +26,7 @@ const sampleData: BlockTableData = {
     'minecraft:blue_stained_glass': [2 + 8 + 16, null, 2],
     'twilightforest:pink_castle_door[vanished=false]': [4 + 8 + 16, null, 3],
   },
-  变体: {
+  '变体': {
     'minecraft:stone': [0, [1, 0], [1, 1]],
   },
 };
