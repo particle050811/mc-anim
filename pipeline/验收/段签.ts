@@ -18,6 +18,7 @@ import { workName } from '../环境/作品.ts';
 import { lowPriority, runCmd } from '../环境/子进程.ts';
 import { registerTempFile } from '../环境/收尾.ts';
 import { atomicWrite } from '../渲/母版.ts';
+import { hasAudioTrack } from '../渲/探测.ts';
 import { audioStream } from './帧流.ts';
 import { compareBlockMeans, readThresholds, type BlockVerdict } from './比较.ts';
 import { scanMaster } from './验收.ts';
@@ -207,8 +208,10 @@ export const makeSegStamp = async (pictureMp4: string, soundSource: string | nul
     return { byteSha: await fileSha(f), size: st.size, modifiedAt: st.mtimeMs };
   };
   const timer = o.计时 ? stageTiming(o.计时.收, o.计时.label) : () => {};
-  const master = await fileSnapshot(pictureMp4);
-  const soundSnapshot = soundSource ? await fileSnapshot(soundSource) : undefined;
+  const [master, soundSnapshot] = await Promise.all([
+    fileSnapshot(pictureMp4),
+    soundSource ? fileSnapshot(soundSource) : Promise.resolve(undefined),
+  ]);
   timer('段签：算字节');
   const ffmpeg = config('ffmpeg');
   const tempFiles: string[] = [];
@@ -220,7 +223,26 @@ export const makeSegStamp = async (pictureMp4: string, soundSource: string | nul
   try {
     const thumbFile = tempName(dir, '首尾.gray');
     trackTemp(thumbFile);
-    const { signature: signature } = await scanMaster(pictureMp4, { headTailThumb: thumbFile, sound: soundSource });
+    const audioSource = soundSource;
+    const encodeFlac = async (): Promise<{ tmp: string; pcm: string; sha: string; size: number } | null> => {
+      if (!audioSource || !hasAudioTrack(audioSource)) return null;
+      const tmp = tempName(dir, soundFileName);
+      trackTemp(tmp);
+      await runCmd(lowPriority([ffmpeg, '-v', 'error', '-nostdin', '-y', '-i', audioSource, '-map', '0:a:0', '-c:a', 'flac', tmp]), { quiet: true });
+      const [pcm, flacSha] = await Promise.all([
+        (async () => {
+          const h = crypto.createHash('sha256');
+          for await (const c of audioStream(tmp)) h.update(c);
+          return h.digest('hex');
+        })(),
+        fileSha(tmp),
+      ]);
+      return { tmp, pcm, sha: flacSha, size: fs.statSync(tmp).size };
+    };
+    const [{ signature: signature }, flacResult] = await Promise.all([
+      scanMaster(pictureMp4, { headTailThumb: thumbFile, sound: soundSource }),
+      encodeFlac(),
+    ]);
     const thumbBuf = fs.readFileSync(thumbFile);
     const thumbArea = thumbWidth * thumbHeight;
     if (thumbBuf.length !== (signature.frameCount > 1 ? 2 : 1) * thumbArea) throw new Error(`${pictureMp4} 的首尾帧小图只出了 ${thumbBuf.length} 字节`);
@@ -228,16 +250,12 @@ export const makeSegStamp = async (pictureMp4: string, soundSource: string | nul
     timer('段签：扫切片');
     let soundRecord: SegStamp['sound'] = null;
     let soundTempFile: string | null = null;
-    const audioSource = soundSource;
     if (audioSource && signature.audioSha) {
-      const tmp = (soundTempFile = tempName(dir, soundFileName));
-      trackTemp(tmp);
-      await runCmd(lowPriority([ffmpeg, '-v', 'error', '-nostdin', '-y', '-i', audioSource, '-map', '0:a:0', '-c:a', 'flac', tmp]), { quiet: true });
-      const h = crypto.createHash('sha256');
-      for await (const c of audioStream(tmp)) h.update(c);
-      const pcm = h.digest('hex');
-      if (pcm !== signature.audioSha) throw new Error(`${audioSource} 的声音存成 FLAC 再解回来对不上（PCM sha ${pcm.slice(0, 12)}，原来 ${signature.audioSha.slice(0, 12)}）`);
-      soundRecord = { file: soundFileName, sha: await fileSha(tmp), size: fs.statSync(tmp).size };
+      if (!flacResult || flacResult.pcm !== signature.audioSha) {
+        throw new Error(`${audioSource} 的声音存成 FLAC 再解回来对不上（PCM sha ${(flacResult?.pcm ?? '').slice(0, 12)}，原来 ${signature.audioSha.slice(0, 12)}）`);
+      }
+      soundTempFile = flacResult.tmp;
+      soundRecord = { file: soundFileName, sha: flacResult.sha, size: flacResult.size };
     }
     timer('段签：存声音');
 

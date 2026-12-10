@@ -145,29 +145,47 @@ export const audioStream = (file: string) =>
 
 export const sha = (buf: Buffer) => crypto.createHash('sha256').update(buf).digest('hex');
 
-/** 16×9 块均值：每行一个十六进制串（16 块 × RGB 各一字节） */
+/** 16×9 块均值：每行一个十六进制串（16 块 × RGB 各一字节）。按扫描行顺序累加整排 16 块，避免大帧跨列跳行抖动缓存 */
 export const blockMeans = (rgb: Buffer, width: number, height: number): string[] => {
   const hexLines: string[] = [];
+  const x0s = new Int32Array(blockCols);
+  const x1s = new Int32Array(blockCols);
+  for (let bx = 0; bx < blockCols; bx++) {
+    const x0 = Math.floor((bx * width) / blockCols);
+    x0s[bx] = x0;
+    x1s[bx] = Math.max(x0 + 1, Math.floor(((bx + 1) * width) / blockCols));
+  }
+  const sums = new Float64Array(blockCols * 3);
+  const rowStride = width * 3;
   for (let by = 0; by < blockRows; by++) {
     const y0 = Math.floor((by * height) / blockRows);
     const y1 = Math.max(y0 + 1, Math.floor(((by + 1) * height) / blockRows));
-    const rowBuf = Buffer.alloc(blockCols * 3);
-    for (let bx = 0; bx < blockCols; bx++) {
-      const x0 = Math.floor((bx * width) / blockCols);
-      const x1 = Math.max(x0 + 1, Math.floor(((bx + 1) * width) / blockCols));
-      let r = 0, g = 0, b = 0;
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          const i = (y * width + x) * 3;
+    sums.fill(0);
+    for (let y = y0; y < y1; y++) {
+      const rowBase = y * rowStride;
+      for (let bx = 0; bx < blockCols; bx++) {
+        let r = 0, g = 0, b = 0;
+        let i = rowBase + x0s[bx]! * 3;
+        const end = rowBase + x1s[bx]! * 3;
+        for (; i < end; i += 3) {
           r += rgb[i]!;
           g += rgb[i + 1]!;
           b += rgb[i + 2]!;
         }
+        const o = bx * 3;
+        sums[o] += r;
+        sums[o + 1] += g;
+        sums[o + 2] += b;
       }
-      const n = (y1 - y0) * (x1 - x0);
-      rowBuf[bx * 3] = Math.round(r / n);
-      rowBuf[bx * 3 + 1] = Math.round(g / n);
-      rowBuf[bx * 3 + 2] = Math.round(b / n);
+    }
+    const rowBuf = Buffer.allocUnsafe(blockCols * 3);
+    const rowsInBlock = y1 - y0;
+    for (let bx = 0; bx < blockCols; bx++) {
+      const n = rowsInBlock * (x1s[bx]! - x0s[bx]!);
+      const o = bx * 3;
+      rowBuf[o] = Math.round(sums[o]! / n);
+      rowBuf[o + 1] = Math.round(sums[o + 1]! / n);
+      rowBuf[o + 2] = Math.round(sums[o + 2]! / n);
     }
     hexLines.push(rowBuf.toString('hex'));
   }

@@ -303,4 +303,41 @@ describe('换算和块差', () => {
     expect(pixelAt(width * 2 + 10, 10)).toEqual([0, 0, 0]);
     expect(pixelAt(width + 37, 25)).toEqual([255, 0, 0]); // 框在窗口外 3 像素
   });
+
+  it('blockMeans 按扫描行顺序累加与逐块笨算逐字节一致（含窄图与非整除宽高）', () => {
+    const naiveBlockMeans = (rgb: Buffer, width: number, height: number): string[] => {
+      const hexLines: string[] = [];
+      for (let by = 0; by < 9; by++) {
+        const y0 = Math.floor((by * height) / 9);
+        const y1 = Math.max(y0 + 1, Math.floor(((by + 1) * height) / 9));
+        const rowBuf = Buffer.alloc(16 * 3);
+        for (let bx = 0; bx < 16; bx++) {
+          const x0 = Math.floor((bx * width) / 16);
+          const x1 = Math.max(x0 + 1, Math.floor(((bx + 1) * width) / 16));
+          let r = 0, g = 0, b = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              const i = (y * width + x) * 3;
+              r += rgb[i]!;
+              g += rgb[i + 1]!;
+              b += rgb[i + 2]!;
+            }
+          }
+          const n = (y1 - y0) * (x1 - x0);
+          rowBuf[bx * 3] = Math.round(r / n);
+          rowBuf[bx * 3 + 1] = Math.round(g / n);
+          rowBuf[bx * 3 + 2] = Math.round(b / n);
+        }
+        hexLines.push(rowBuf.toString('hex'));
+      }
+      return hexLines;
+    };
+    let seed = 42;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 16) & 255;
+    for (const [w, h] of [[8, 5], [64, 36], [137, 79], [320, 180]] as const) {
+      const rgb = Buffer.alloc(w * h * 3);
+      for (let i = 0; i < rgb.length; i++) rgb[i] = rand();
+      expect(blockMeans(rgb, w, h)).toEqual(naiveBlockMeans(rgb, w, h));
+    }
+  });
 });

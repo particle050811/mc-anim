@@ -160,14 +160,14 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
           recordTiming(label, t0, elapsedSec, code, `anim film ${segKey}`);
           if (code === 0) console.log(`   ${segKey}：${elapsedSec.toFixed(0)} 秒 → ${r.画面}、${path.basename(r.sound)}`);
         }
-        // 段签在闸里当场派生（要解一遍切片；不计进耗时表）：之后 verify、认指纹 不用再解
-        const segStampStartMs = Date.now();
-        const segStamp = await deriveSegStamp(r, { derive: '渲染', 计时: { 收: opts.runRecord.stage, label: label } });
-        if (segStamp.自查?.verdict === '漂移') opts.runRecord.log('警告', driftHint(segKey, segStamp.自查));
-        recordPhase(opts.runRecord.stage, label, '段签', segStampStartMs, (Date.now() - segStampStartMs) / 1000);
         deleteOld('母版', segKey, level, currentFingerprints(r), { runRecord: opts.runRecord });
         return holder.detail;
       }, undefined, {}, { kind: 'render', work: workName(), segment: segKey, level: level, frameCount: r.outputFrames, itemCount: toRender.length, canYield: toRender.length > 1, ...(loadLimit > 0 ? { needsLoad: true, loadLimit } : {}), purpose: process.env.ANIM_PURPOSE ?? '产出' });
+      // 段签派生（只读已落盘切片与 wav、只写段签目录）放在渲染闸外跑，尽早释放渲染闸给同机等待的任务
+      const segStampStartMs = Date.now();
+      const segStamp = await deriveSegStamp(r, { derive: '渲染', 计时: { 收: opts.runRecord.stage, label: label } });
+      if (segStamp.自查?.verdict === '漂移') opts.runRecord.log('警告', driftHint(segKey, segStamp.自查));
+      recordPhase(opts.runRecord.stage, label, '段签', segStampStartMs, (Date.now() - segStampStartMs) / 1000);
       await detail?.writeOut(opts.runRecord.stage, { fingerprint: r.pictureFingerprint.fingerprint.slice(0, 16) });
       opts.runRecord.artifacts.push(r.画面, r.sound);
     }

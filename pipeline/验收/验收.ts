@@ -10,7 +10,7 @@ import path from 'node:path';
 import { encode } from 'fast-png';
 import { videoInfo, hasAudioTrack } from '../渲/探测.ts';
 import { frameStream, audioStream, sampleFrames, blockMeans, sha, defaultFrameStep } from './帧流.ts';
-import { Envelope, findOnsets, measureLoudness, computeBlockDiff, judgeBlockDiff, blockDiffNote, blocksToView, sideBySide, compareBlockMeans, compareOnsets, yuvToRgb, type Threshold } from './比较.ts';
+import { Envelope, findOnsets, measureLoudnessAsync, computeBlockDiff, judgeBlockDiff, blockDiffNote, blocksToView, sideBySide, compareBlockMeans, compareOnsets, yuvToRgb, type Threshold } from './比较.ts';
 import { refPixels } from './参考像素.ts';
 import { grayFilter } from '../合成/接缝.ts';
 import type { ApprovalRecord, AudioSig, Signature, FrameSig } from './认可.ts';
@@ -44,15 +44,19 @@ export type RefData = {
 
 const writePng = (file: string, rgb: Buffer, width: number, height: number) => fs.writeFileSync(file, encode({ width: width, height: height, data: new Uint8Array(rgb.buffer, rgb.byteOffset, rgb.length), channels: 3, depth: 8 }));
 
-/** 母版的声音签名：PCM 的 sha、积分响度、起音 */
+/** 母版的声音签名：PCM 的 sha、积分响度、起音（PCM 流解码与 ebur128 响度并发跑） */
 export const scanAudio = async (file: string): Promise<AudioSig> => {
-  const h = crypto.createHash('sha256');
-  const envelope = new Envelope();
-  for await (const c of audioStream(file)) {
-    h.update(c);
-    envelope.加(c);
-  }
-  return { audioSha: h.digest('hex'), loudness: measureLoudness(file), onsets: findOnsets(envelope.finish()) };
+  const scanPcm = async () => {
+    const h = crypto.createHash('sha256');
+    const envelope = new Envelope();
+    for await (const c of audioStream(file)) {
+      h.update(c);
+      envelope.加(c);
+    }
+    return { audioSha: h.digest('hex'), onsets: findOnsets(envelope.finish()) };
+  };
+  const [{ audioSha, onsets }, loudness] = await Promise.all([scanPcm(), measureLoudnessAsync(file)]);
+  return { audioSha, loudness, onsets };
 };
 
 /** 母版解成 yuv420p、按固定公式交出这几帧的 rgb24（升序） */
@@ -171,17 +175,22 @@ export const scanMaster = async (newMaster: string, opts: CompareOpts & { headTa
   const frames = [...new Set([...sigFrames, ...compareFrames])].sort((a, b) => a - b);
   const extraOutputs = opts.headTailThumb ? ['-map', '0:v:0', '-vf', `select='eq(n,0)+eq(n,${frameCount - 1})',${grayFilter}`, '-fps_mode', 'passthrough', '-frames:v', String(frameCount > 1 ? 2 : 1), '-f', 'rawvideo', opts.headTailThumb] : undefined;
 
-  const frameSignatures = new Map<number, FrameSig>();
-  for await (const rgb of frameStream(newMaster, frames, width, height, { extraOutputs })) {
-    const frame = frames[frameSignatures.size]!;
-    frameSignatures.set(frame, { frame: frame, hash: sha(rgb), blockMeans: blockMeans(rgb, width, height) });
-  }
-  if (frameSignatures.size !== frames.length) throw new Error(`${newMaster} 只抽出 ${frameSignatures.size}/${frames.length} 帧`);
-  const frameVerdicts = referenceParams ? await compareFrameSet(compareFrames, frameSignatures, (wantedFrames) => masterPixels(newMaster, wantedFrames, width, height), referenceParams, threshold!, width, height, opts.预览) : [];
-
-  // 切片不带声音，声音在旁边的 wav（段产物.ts）：给了 声音 就从它算
+  // 切片不带声音，声音在旁边的 wav（段产物.ts）：给了 声音 就从它算，与视频解帧并行
   const audioSource = opts.sound ?? (hasAudioTrack(newMaster) ? newMaster : null);
-  const newAudio = audioSource && hasAudioTrack(audioSource) ? await scanAudio(audioSource) : null;
+  const scanVideo = async () => {
+    const sigs = new Map<number, FrameSig>();
+    for await (const rgb of frameStream(newMaster, frames, width, height, { extraOutputs })) {
+      const frame = frames[sigs.size]!;
+      sigs.set(frame, { frame: frame, hash: sha(rgb), blockMeans: blockMeans(rgb, width, height) });
+    }
+    if (sigs.size !== frames.length) throw new Error(`${newMaster} 只抽出 ${sigs.size}/${frames.length} 帧`);
+    return sigs;
+  };
+  const [frameSignatures, newAudio] = await Promise.all([
+    scanVideo(),
+    audioSource && hasAudioTrack(audioSource) ? scanAudio(audioSource) : Promise.resolve(null),
+  ]);
+  const frameVerdicts = referenceParams ? await compareFrameSet(compareFrames, frameSignatures, (wantedFrames) => masterPixels(newMaster, wantedFrames, width, height), referenceParams, threshold!, width, height, opts.预览) : [];
   const soundVerdict = referenceParams && !sizeChanged ? judgeAudio(newAudio, referenceParams, threshold) : { audioVerdict: '没有音轨' as const };
   return {
     signature: { width: width, height: height, frameCount: frameCount, interval: defaultFrameStep, frame: sigFrames.map((f) => frameSignatures.get(f)!), audioSha: newAudio?.audioSha ?? null, loudness: newAudio?.loudness ?? null, onsets: newAudio?.onsets ?? null },
