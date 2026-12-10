@@ -98,7 +98,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
       const composition = findComposition(h, r.segment, allSegments);
       const label = renderLabel(segKey, level);
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
-      const env = await withPagePlan(r.segment, segRenderEnv(segKey, r.pictureFingerprint.items.terrain), r.params, wholeSegFrames(composition.durationInFrames));
+      const env = await withPagePlan(r.segment, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(segKey, r.pictureFingerprint.items.terrain) }, r.params, wholeSegFrames(composition.durationInFrames));
       const queueStartMs = Date.now();
       const loadLimit = resolveFilmLoadLimit(opts.loadLimit);
       const detail = await backend.passRenderGate(async () => {

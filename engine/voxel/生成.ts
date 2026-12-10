@@ -20,6 +20,8 @@ export type VoxelSource = {
   prefetch?: (qs: SectionId[], onReady?: (section: SectionId) => void) => Promise<void> | undefined;
   /** 按页面计划即时释放本页不再使用的解压区段与体素块，降低峰值内存 */
   evictDone?: (isDone: (sectionKey: string) => boolean) => void;
+  /** 本机磁盘区段网格缓存键（确定性纯函数：地形包版本 + 挖洞/平整/水位 + 区段键 + 实心树叶），缺省不走盘缓存 */
+  meshCacheKey?: (section: SectionId) => string;
   recordUse?: (qs: SectionId[]) => void;
   // 转交：`区段` 每次返回新建的体素块、自己不留着，体素世界把它转交给网格工人（不拷贝，交完这边就用不了了）
   transferOwnership?: boolean;

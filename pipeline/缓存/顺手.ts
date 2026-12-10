@@ -10,7 +10,7 @@ import { dataPath } from '../环境/配置.ts';
 import { sizeText } from './回收.ts';
 import { computeReclaimPlan, defaultDays, defaultDeliveryKeep, defaultWebpackMaxBytes, runReclaim, type ReclaimClass, type ReclaimPlan } from './计划.ts';
 
-export const casualKinds: readonly ReclaimClass[] = ['运行记录', '列段', 'webpack'];
+export const casualKinds: readonly ReclaimClass[] = ['运行记录', '列段', '区段网格', 'webpack'];
 const intervalMs = 24 * 3600 * 1000;
 export const casualLogFile = () => dataPath('run', 'logs', '顺手回收.tsv');
 
@@ -20,6 +20,7 @@ const deletionsByKind = (plan: ReclaimPlan): [string, number][] =>
     [
       ['运行记录', plan.runRecords.filter((x) => !x.reason.length).length],
       ['列段', plan.columnSegs.filter((x) => !x.reason.length).length],
+      ['区段网格', (plan.sectionMeshes ?? []).filter((x) => !x.reason.length).length],
       ['webpack', plan.webpack.flatMap((w) => w.entryList).filter((x) => !x.reason.length).length],
     ] as [string, number][]
   ).filter(([, n]) => n);

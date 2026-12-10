@@ -55,7 +55,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
       const composition = findComposition(h, s, allSegments);
       const label = trialLabel(s.key, level);
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
-      const env = await withPagePlan(s, { ...terrainOnlyEnv(segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv() }, p, whole ? wholeSegFrames(composition.durationInFrames) : wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
+      const env = await withPagePlan(s, { ...(h.meshCacheEnv ?? {}), ...terrainOnlyEnv(segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv() }, p, whole ? wholeSegFrames(composition.durationInFrames) : wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
       const queueStartMs = Date.now();
       const loadLimit = opts.loadLimit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
       const detail = await backend.passRenderGate(async () => {

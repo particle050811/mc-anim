@@ -57,7 +57,7 @@ const browserVersionOf = (exePath: string | undefined) => {
   }
 };
 
-export const bench = async (opts: { segment: string; frame?: [number, number]; level?: RenderLevel; count?: number; verbose?: boolean; logPath?: string; disableSharedMemory?: boolean; browser?: string; noLogCollect?: boolean; keepOutput?: string; shading?: ShadingConfig; backend?: RenderBackend }): Promise<BenchResult> => {
+export const bench = async (opts: { segment: string; frame?: [number, number]; level?: RenderLevel; count?: number; verbose?: boolean; logPath?: string; disableSharedMemory?: boolean; browser?: string; noLogCollect?: boolean; keepOutput?: string; shading?: ShadingConfig; meshCache?: boolean; backend?: RenderBackend }): Promise<BenchResult> => {
   const backend = opts.backend ?? realBackend;
   const level = opts.level ?? '视频';
   const [s] = await selectSegs([opts.segment]);
@@ -90,7 +90,7 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
         await waitTerrainUsageWrites();
       }
       const composition = findComposition({ compositions }, s, allSegments);
-      const env = await withPagePlan(s, { ...segRenderEnv(s.key, segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv(), ...(opts.shading ? { [shadingEnvName]: opts.shading.value } : {}) }, params, wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
+      const env = await withPagePlan(s, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(s.key, segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv(), ...(opts.shading ? { [shadingEnvName]: opts.shading.value } : {}) }, params, wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
       const rounds: BenchResult['轮'] = [];
       const audioCache = new AudioDecodeCache();
       try {
@@ -176,7 +176,7 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
       // 会话关浏览器前只等地形用量；最后一轮的页面新算的求解缓存也等写完
       await waitSolveCacheWrites();
       return result;
-    }, undefined, { shading: !!opts.shading, preload: [s.key], logLevel: earlyLogLevel, browserExecutable: opts.browser, shaderCache: false }));
+    }, undefined, { shading: !!opts.shading, preload: [s.key], logLevel: earlyLogLevel, browserExecutable: opts.browser, shaderCache: false, meshCache: !!opts.meshCache }));
   } finally {
     console.log = origLog;
     logStream?.end();

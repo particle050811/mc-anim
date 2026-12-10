@@ -27,6 +27,7 @@ import { variesByPos } from './群系色.ts';
 import { globRegex, importedSectionVoxels, type CutBox, type FlattenArea, type LandmarkCutout, type SectionContext, type SectionPackInfo } from './导入区段.ts';
 import { fetchSectionsInPool, registerSource, registerModel, type SectionResult } from './区段工人池.ts';
 import { warmMeshPool } from './网格池.ts';
+import { sectionMeshCacheEnabled } from './区段网格缓存.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
 import { onlyPlanSegment, pagePlan, plannedSections } from './页面计划.ts';
 
@@ -216,7 +217,31 @@ export type ImportedTerrain = {
   voxelContext: { info: SectionPackInfo; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] };
 };
 
+// 64 位双 FNV-1a：给同一地形来源（包版本 + 覆盖层 + 挖洞 + 整平 + 水位）生成确定性 16 位 hex 缓存前缀
+const hashSourcePrefix = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas: FlattenArea[]): string => {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  const mixByte = (b: number) => {
+    h1 = Math.imul(h1 ^ b, 0x01000193);
+    h2 = Math.imul(h2 ^ (b + 31), 0x85ebca6b);
+  };
+  const mixStr = (s: string) => {
+    for (let i = 0; i < s.length; i++) mixByte(s.charCodeAt(i) & 0xff);
+    mixByte(0);
+  };
+  mixStr(pack.dir);
+  mixStr(pack.overlay?.pack.dir ?? '');
+  mixStr(JSON.stringify(cutouts));
+  mixStr(pack.route ? `${pack.route.waterLevelEverywhere ? 1 : 0}:${pack.route.waterLevel}` : 'no-route');
+  for (const a of flattenAreas) {
+    mixStr(`${a.x0},${a.z0},${a.nx},${a.nz},${a.groundY},${a.fillBlocks.join('|')},${(a.covered ?? []).join(',')}`);
+    for (let i = 0; i < a.mask.length; i++) mixByte(a.mask[i]!);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+};
+
 const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas: FlattenArea[]): ImportedTerrain => {
+  const sourceCachePrefix = hashSourcePrefix(pack, cutouts, flattenAreas);
   const [ox, oy, oz] = pack.info.origin;
   // 游戏方块范围（from、to 都含）→ 场景盒子 [x0, y0, z0, x1, y1, z1]
   const toSceneBox = (m: { from: number[]; to: number[] }) => [m.from[0] - ox, oz - 1 - m.to[2], m.from[1] - oy, m.to[0] + 1 - ox, oz - m.from[2], m.to[1] + 1 - oy];
@@ -302,6 +327,11 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
         pack.bytes -= cached.bytes;
       }
       for (const k of ready.keys()) if (isDone(k)) ready.delete(k);
+    },
+    meshCacheKey: (section) => {
+      const sk = sectionKey(section);
+      const simWater = pack.route && !pack.route.waterLevelEverywhere && pack.route.simulated.has(sk) ? 'w' : '';
+      return `${sourceCachePrefix}_${section.L}_${section.i}_${section.j}_${section.L >= 1 ? 1 : 0}${simWater}`;
     },
     recordUse: (qs) => recordReads(qs.filter(contains).map(sectionKey)),
     plan: { pack: pack.name, keysOf: (picked) => (pack.route ? picked : picked.filter(contains)).map(sectionKey) },
@@ -394,11 +424,13 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
   const frame = useRef(0);
   frame.current = Internals.Timeline.useTimelinePosition();
   useEffect(() => {
-    warmMeshPool(); // 和取区段一起开网格工人（体素世界才走这里；旁路读者不建网格，不开）
+    // 开启区段网格盘缓存时按需懒开网格池（全部命中盘缓存时无需白开 5 个 Worker 与拷方块表快照）
+    if (!sectionMeshCacheEnabled()) warmMeshPool();
     Promise.all([openImportedTerrain(packName, cutouts, flattenAreas, overlayName), pagePlan(segment)])
       .then(([t, plan]) => {
         const first = plannedSections(plan, t.source, frame.current);
-        if (first.length) void t.source.prefetch!(first.slice(0, initialWarmupSections));
+        // 开了区段网格盘缓存时让体素世界先查盘缓存，命中就不用再从 .块 解码这批预热区段
+        if (first.length && !sectionMeshCacheEnabled()) void t.source.prefetch!(first.slice(0, initialWarmupSections));
         setTerrain(t);
       })
       .catch((e) => cancelRender(e));

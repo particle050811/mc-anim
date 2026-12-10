@@ -23,7 +23,9 @@ import { clearBufferPool } from './容器池.ts';
 import { useTerrainDebug, TerrainMarkers } from './调试.tsx';
 import { posScale, crossGroup, visibleDirs, buildSeamMesh, type EdgeStrip, type SectionMesh } from './网格.ts';
 import { buildMeshInPool, buildSeamInPool, promoteMeshJob } from './网格池.ts';
+import { fetchCachedSections, saveCachedSection, sectionMeshCacheEnabled } from './区段网格缓存.ts';
 import { outputScale } from '../core/渲染级别.ts';
+import { scenePending } from '../core/首帧挂起.ts';
 import { sectionKey, sectionBounds, type SectionId } from './区段.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
 import { prepareSelection, routeTrial, statCamera, ownFrustumTest, baselineMaxCellPixels, type RouteState, type Route, type Lookahead } from './选区段.ts';
@@ -90,8 +92,8 @@ type Entry = Draws & { box: number[]; V: Pick<VoxelGrid, 'origin' | 'cell'> | nu
 type World = { route?: RouteState; routeStatsFrame?: number; routeScanned?: boolean; aheadFrom?: number; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
 // 按渲染器分：three 网格的顶点在显存里，属于这个 WebGL 上下文（容器池.ts），换了上下文（拼段的下一截是新的 Canvas）要重建（区段网格还在 `kept` 里就从那里拿）
 const worlds = new WeakMap<THREE.WebGLRenderer, Map<string, World>>();
-// 还在后台建区段、这一帧画不全的体素世界：屏幕AO 看到不空就跳过这一次绘制（反正截图前建齐了还要再画一次），省掉一整遍画半截场景的 GPU 活
-export const voxelsPending = new Set<object>();
+// 还在后台建区段、这一帧画不全的体素世界：屏幕AO 与大气/云看到不空就跳过这一次无效早绘（截图前体素建齐后由体素世界统一重画），省掉首帧多遍半截绘制
+export const voxelsPending = scenePending;
 
 // 区段直接用包里解出来的（没有这一块就是空的，见 体素来源.区段）
 const emptyEntry = (rec: Kept): Entry => ({ items: [], casters: [], shadowOnly: null, water: null, translucent: null, plants: null, box: [], V: null, faceCount: 0, used: 0, kept: rec, edges: null, seams: [] });
@@ -259,6 +261,7 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
     const V = voxels && { origin: voxels.origin, cell: voxels.cell, nz: voxels.nz };
     if (!voxels) {
       const rec = keep(k, { mesh: null, V, edges: null, used: usedStamp });
+      if (source.meshCacheKey) saveCachedSection(source.meshCacheKey(q), { V: null, mesh: null, edges: null });
       prefetchInFlight.delete(k);
       slot.resolve();
       scheduleNeighborSeams(worldKey, q, rec);
@@ -269,6 +272,7 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
       .then(
         (built) => {
           const rec = keep(k, { mesh: built?.mesh ?? null, V, edges: built?.edges ?? null, used: usedStamp });
+          if (source.meshCacheKey) saveCachedSection(source.meshCacheKey(q), { V, mesh: built?.mesh ?? null, edges: built?.edges ?? null });
           prefetchInFlight.delete(k);
           slot.resolve();
           scheduleNeighborSeams(worldKey, q, rec);
@@ -302,21 +306,53 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
     }
   };
   if (source.prefetch) {
-    const fetchP = source.prefetch(toPrefetch, enqueueOne);
-    if (fetchP) {
-      prefetchSourcePending.add(fetchP);
-      fetchP
-        .catch((err) => {
-          for (const [k, slot] of deferred) {
-            if (slot.started) continue;
+    const startSourceFetch = (sections: SectionId[]) => {
+      if (!sections.length) return;
+      const fetchP = source.prefetch!(sections, enqueueOne);
+      if (fetchP) {
+        prefetchSourcePending.add(fetchP);
+        fetchP
+          .catch((err) => {
+            for (const [k, slot] of deferred) {
+              if (slot.started) continue;
+              slot.started = true;
+              prefetchPromoters.delete(k);
+              prefetchInFlight.delete(k);
+              slot.reject(err);
+            }
+            cancelRender(err);
+          })
+          .finally(() => prefetchSourcePending.delete(fetchP));
+      }
+    };
+    if (sectionMeshCacheEnabled() && source.meshCacheKey) {
+      const cacheKeyOf = source.meshCacheKey;
+      const keys = toPrefetch.map(cacheKeyOf);
+      const probeP = fetchCachedSections(keys).then((hits) => {
+        const misses: SectionId[] = [];
+        for (let i = 0; i < toPrefetch.length; i++) {
+          const q = toPrefetch[i]!;
+          const k = keptKey(worldKey, q);
+          const slot = deferred.get(k);
+          if (!slot || slot.started) continue;
+          const hit = hits.get(keys[i]!);
+          if (hit) {
             slot.started = true;
             prefetchPromoters.delete(k);
+            const rec = keep(k, { mesh: hit.mesh, V: hit.V, edges: hit.edges, used: usedStamp });
             prefetchInFlight.delete(k);
-            slot.reject(err);
+            slot.resolve();
+            scheduleNeighborSeams(worldKey, q, rec);
+          } else {
+            misses.push(q);
           }
-          cancelRender(err);
-        })
-        .finally(() => prefetchSourcePending.delete(fetchP));
+        }
+        startSourceFetch(misses);
+      });
+      prefetchSourcePending.add(probeP);
+      void probeP.finally(() => prefetchSourcePending.delete(probeP));
+    } else {
+      startSourceFetch(toPrefetch);
     }
   } else {
     for (const q of toPrefetch) enqueueOne(q);
@@ -493,7 +529,25 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
             }
             toFetch.push(q);
           }
-          if (toFetch.length) {
+          let missedFetch = toFetch;
+          if (toFetch.length && sectionMeshCacheEnabled() && source.meshCacheKey) {
+            const cacheKeyOf = source.meshCacheKey;
+            const keys = toFetch.map(cacheKeyOf);
+            const hits = await fetchCachedSections(keys);
+            if (hits.size) {
+              missedFetch = [];
+              for (let i = 0; i < toFetch.length; i++) {
+                const q = toFetch[i]!;
+                const hit = hits.get(keys[i]!);
+                if (hit) {
+                  readyPromises.set(sectionKey(q), Promise.resolve({ V: hit.V, built: hit.mesh ? { mesh: hit.mesh, edges: hit.edges } : null, rec: null }));
+                } else {
+                  missedFetch.push(q);
+                }
+              }
+            }
+          }
+          if (missedFetch.length) {
             if (source.prefetch) {
               // 流式：区段工人每解完一批 Range 就立刻排进网格池，两个工人池完全重叠；
               // 优先建 qs 里排在前面的区段，使消费循环尽快把已建好的网格传进显存并释放引用；同时在网格池里的体素块按 maxMeshInFlight 封顶
@@ -504,7 +558,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
               qs.forEach((q, idx) => qsOrder.set(sectionKey(q), idx));
               const readySections: SectionId[] = [];
               const deferred = new Map<string, { resolve: (v: BuiltItem | null) => void; reject: (err: unknown) => void; started: boolean }>();
-              for (const q of toFetch) {
+              for (const q of missedFetch) {
                 const sk = sectionKey(q);
                 let resolve!: (v: BuiltItem | null) => void;
                 let reject!: (err: unknown) => void;
@@ -534,6 +588,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
                   slot.started = true;
                   const voxels = source.sections(section);
                   if (!voxels) {
+                    if (source.meshCacheKey) saveCachedSection(source.meshCacheKey(section), { V: null, mesh: null, edges: null });
                     slot.resolve({ V: null, built: null, rec: null });
                     continue;
                   }
@@ -541,7 +596,10 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
                   meshInFlight++;
                   buildMeshInPool(voxels, section.L >= 1, source.transferOwnership, true)
                     .then(
-                      (built) => slot.resolve({ V, built, rec: null }),
+                      (built) => {
+                        if (source.meshCacheKey) saveCachedSection(source.meshCacheKey(section), { V, mesh: built.mesh, edges: built.edges });
+                        slot.resolve({ V, built, rec: null });
+                      },
                       (err) => slot.reject(err),
                     )
                     .finally(() => {
@@ -550,7 +608,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
                     });
                 }
               };
-              const fetchP = source.prefetch(toFetch, (section) => {
+              const fetchP = source.prefetch(missedFetch, (section) => {
                 if (cancelled) return;
                 readySections.push(section);
                 drainReady();

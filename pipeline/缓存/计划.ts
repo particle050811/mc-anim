@@ -26,7 +26,7 @@ import {
 } from './回收.ts';
 
 export { defaultDeliveryKeep, defaultWebpackMaxBytes };
-export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '运行记录', '列段', '逐帧校验', '剪辑截', 'webpack', '发布', '旧地形', '旧交付', '去重'] as const;
+export const reclaimKinds = ['母版', '旧母版', '残留', '草稿', '运行记录', '列段', '区段网格', '逐帧校验', '剪辑截', 'webpack', '发布', '旧地形', '旧交付', '去重'] as const;
 export type ReclaimClass = (typeof reclaimKinds)[number];
 
 export type ReclaimOptions = {
@@ -43,6 +43,7 @@ export type ReclaimOptions = {
   /** 单个 webpack 缓存目录上限（字节）；0 表示不限，缺省用 defaultWebpackMaxBytes */
   webpackMaxBytes?: number;
   columnSegDays: number;
+  sectionMeshDays?: number;
   frameCheckDays: number;
   /** 剪辑表出片各截的小片几天没用删（剪辑截.ts 的 planCutPieces） */
   cutPieceDays: number;
@@ -54,7 +55,7 @@ export type ReclaimOptions = {
 // 运行记录 30 天是 Agent 定的（12-06）：它是复盘近期出错、查谁占着资源用的，一个月够回头查；长期的耗时统计在 run/logs/耗时.tsv（一条命令一行，不删）。
 //   现在每月约 1.3 万份、约 60 MB，留 30 天约 1.3 万份。出片（film、render）的不删：认指纹要翻（回收.ts 的 planRunRecords）
 // 剪辑截 7 天是 Agent 定的（12-06），为什么见 剪辑截.ts 的 planCutPieces。
-export const defaultDays = { recent: 2, draftHours: draftKeepHours, draftDays: 4, runRecord: 30, webpack: 3, columnSeg: 14, frameCheck: 7, cutPiece: 7 };
+export const defaultDays = { recent: 2, draftHours: draftKeepHours, draftDays: 4, runRecord: 30, webpack: 3, columnSeg: 14, sectionMesh: 14, frameCheck: 7, cutPiece: 7 };
 
 export type WebpackRootPlan = { root: string; currentVersion: string | null; entryList: PlannedWebpackEntry[] };
 export type ReclaimPlan = {
@@ -67,6 +68,8 @@ export type ReclaimPlan = {
   /** run/运行记录/ 的 JSON（回收.ts 的 planRunRecords） */
   runRecords: WithReasons<PlainFile & { keepMs: number }>[];
   columnSegs: WithReasons<DirEntry>[];
+  /** 体素区段网格本机磁盘缓存（cache/区段网格/<版本>/<分片>/*.gz，写时自带 2 GB LRU 限额，gc 按天数清陈旧项） */
+  sectionMeshes?: WithReasons<DirEntry>[];
   /** anim verify frames --save 留的基准图目录（run/逐帧校验/<作品>/<名>/<段键>/） */
   frameCheckImages: WithReasons<DirEntry>[];
   /** 剪辑表出片各截的小片（cache/剪辑截/<作品>/，剪辑截.ts） */
@@ -115,7 +118,7 @@ export const runKnownNames = [
   ...Object.keys(reportOnlyDirs).filter((k) => k.startsWith('run/')).map((k) => k.slice('run/'.length)),
 ];
 export const cacheKnownNames = [
-  '母版', '求解', '私有配乐', '剪映解密', '发布', '缺字节', '接缝.json', '去重账.json', 'sha缓存.json', '列段', '剪辑截',
+  '母版', '求解', '私有配乐', '剪映解密', '发布', '缺字节', '接缝.json', '去重账.json', 'sha缓存.json', 'cues快检.json', '列段', '区段网格', '剪辑截',
   ...Object.keys(reportOnlyDirs).filter((k) => k.startsWith('cache/')).map((k) => k.slice('cache/'.length)),
 ];
 export const dedupLedgerFile = () => dataPath('cache', '去重账.json');
@@ -265,6 +268,13 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
   if (isWanted('运行记录')) plan.runRecords = planRunRecords(runLogDir(), { now: o.now, days: o.runRecordDays });
   // 区域源 读时记用过；按区域 sha 寻址，一个文件一个文件算
   if (isWanted('列段')) plan.columnSegs = planDrafts(listDir(dataPath('cache', '列段')).flatMap((d) => listDir(d.path)), { now: o.now, days: o.columnSegDays });
+  if (isWanted('区段网格')) {
+    const meshRoot = dataPath('cache', '区段网格');
+    const meshFiles = listDir(meshRoot)
+      .flatMap((verDir) => (fs.statSync(verDir.path).isDirectory() ? listDir(verDir.path) : []))
+      .flatMap((shardDir) => (fs.statSync(shardDir.path).isDirectory() ? listDir(shardDir.path) : []));
+    plan.sectionMeshes = planDrafts(meshFiles, { now: o.now, days: o.sectionMeshDays ?? defaultDays.sectionMesh });
+  }
   if (isWanted('逐帧校验')) plan.frameCheckImages = planFrameCheckImages(dataPath('run', '逐帧校验'), o);
   if (isWanted('剪辑截')) {
     const scan = scanCutPieces(dataPath('cache', '剪辑截'), dataRoot(), o.work);
@@ -362,7 +372,7 @@ export type ExecResult = { deletedCount: number; deletedSize: number; skipped: s
 const dayMs = 24 * 3600 * 1000;
 
 /** 照计划删、克隆。删之前再看一眼：文件这会儿又被改过（近期天数内；草稿、运行记录照各项的 keepMs）就跳过；去重在删完以后按现状重找一遍（sha 用账本里的，不重算） */
-export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'recentDays' | 'webpackDays' | 'columnSegDays' | 'frameCheckDays' | 'cutPieceDays'>, now = Date.now()): Promise<ExecResult> => {
+export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'recentDays' | 'webpackDays' | 'columnSegDays' | 'sectionMeshDays' | 'frameCheckDays' | 'cutPieceDays'>, now = Date.now()): Promise<ExecResult> => {
   const r: ExecResult = { deletedCount: 0, deletedSize: 0, skipped: [], failed: [], cloneCount: 0, cloneSavedBytes: 0 };
   const removeFile = (p: string, byteSize: number, isRecent: (modifiedAt: number) => boolean, recursive: boolean) => {
     try {
@@ -401,6 +411,7 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const d of plan.drafts) if (!d.reason.length) removeFile(d.path, d.size, (modifiedAt) => now - modifiedAt < d.keepMs, true);
   for (const f of plan.runRecords) if (!f.reason.length) removeFile(f.path, f.size, (modifiedAt) => now - modifiedAt < f.keepMs, false);
   for (const d of plan.columnSegs) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.columnSegDays), false);
+  for (const d of plan.sectionMeshes ?? []) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.sectionMeshDays ?? defaultDays.sectionMesh), false);
   for (const d of plan.frameCheckImages) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.frameCheckDays), true);
   // 小片删前再看：这期间又被命中过（修改时间新了），源切片也还在（命中时改记了新路径）就留；mp4 删掉了才删旁边的 .json
   for (const f of plan.cutPieces) if (!f.reason.length) {

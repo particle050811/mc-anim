@@ -92,7 +92,7 @@ describe('测速', () => {
   it('会话：预载这一段（注册工厂按段懒加载，求解在读组合那页算）、不接着色器缓存，--browser、--verbose 转给开浏览器；一轮一张低优先、要空机器的票', async () => {
     const f = setup(false);
     await bench({ segment: '核对-冒烟', count: 2, verbose: true, browser: '/别的/chrome', backend: f.backend });
-    expect(f.sessions).toEqual([{ level: '视频', opts: { shading: false, preload: ['核对-冒烟'], logLevel: 'verbose', browserExecutable: '/别的/chrome', shaderCache: false } }]);
+    expect(f.sessions).toEqual([{ level: '视频', opts: { shading: false, preload: ['核对-冒烟'], logLevel: 'verbose', browserExecutable: '/别的/chrome', shaderCache: false, meshCache: false } }]);
     expect(f.tickets).toHaveLength(2);
     expect(f.tickets[0]).toEqual({ gate: 'render', decl: expect.objectContaining({ kind: 'bench', lowPriority: true, needsLoad: true, loadLimit: 0.6, segment: '核对-冒烟', frameCount: 2, frame: '0-1' }) });
   });

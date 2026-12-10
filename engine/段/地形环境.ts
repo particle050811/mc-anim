@@ -11,3 +11,9 @@ export const terrainPlanEnv = 'REMOTION_ANIM_TERRAIN_PLAN';
 export type PlanEnv = { plans: Record<string, string>; frames?: [number, number][] };
 /** 计划文件的格式（pipeline/渲/加载计划.ts 写、页面读）：改了记法就加一，旧的当旧了重算 */
 export const terrainPlanFormat = 2;
+/**
+ * 体素区段网格本机磁盘缓存（JSON，MeshCacheEnv）：pipeline/渲/区段网格缓存.ts 在会话期起本机 HTTP 端点，
+ * 页面按 (地形包版本, 区段键, 挖洞平整哈希, 实心树叶) 批量取已建好的二进制 SectionMesh + EdgeStrip，命中跳过解码与贪婪合面。
+ */
+export const sectionMeshCacheEnv = 'REMOTION_ANIM_MESH_CACHE';
+export type MeshCacheEnv = { url: string; ver: string };

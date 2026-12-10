@@ -54,6 +54,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
   for (const d of plan.drafts) if (d.referencedBy && d.reason.length === 1) console.log(`         ${referencedDraftHint({ name: d.name, by: d.referencedBy })}`);
   if (plan.runRecords.length) total += printSubtotal('运行记录', plan.runRecords, '份');
   if (plan.columnSegs.length) total += printSubtotal('列段', plan.columnSegs, '个');
+  if (plan.sectionMeshes?.length) total += printSubtotal('区段网格', plan.sectionMeshes, '个');
   if (plan.release.length) total += printSubtotal('发布附件', plan.release, '个');
   if (plan.oldTerrain.length) total += printSubtotal('旧地形', plan.oldTerrain, '个版本');
   if (plan.deliveries.length) total += printSubtotal('旧交付', plan.deliveries, '个目录');
@@ -110,6 +111,7 @@ const printReport = (plan: ReclaimPlan, verbose: boolean) => {
     colReport('草稿', plan.drafts);
     colReport('运行记录', plan.runRecords);
     colReport('列段', plan.columnSegs);
+    if (plan.sectionMeshes) colReport('区段网格', plan.sectionMeshes);
     colReport('剪辑截', plan.cutPieces);
     for (const w of plan.webpack) colReport('webpack', w.entryList);
     colReport('发布附件', plan.release);
