@@ -11,6 +11,7 @@ import { isDraft, newPreviewDir } from '../预览/预览.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
 import { renderStillFrames, type StillOutput } from './渲.ts';
+import { renderStillViaDaemon, stopStillDaemons } from './静帧守护.ts';
 import { bench } from './测速.ts';
 import { parseShading } from './光影试看.ts';
 import { parseTelescope } from './望远.ts';
@@ -85,10 +86,15 @@ const parseLevel = (v: string | undefined): RenderLevel => {
 
 export const renderCommands: Record<string, Command> = {
   still: {
-    usage: `still <段> <帧…（空格、逗号或起-止）> --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--full] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main>] ${trialStillUsage}`,
-    note: '渲几帧静帧进预览。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 .agents/memory/代码/望远.md。--vs <检出|分支|main>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
+    usage: `still <段> <帧…（空格、逗号或起-止）> --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--full] [--no-daemon | --stop-daemon] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main>] ${trialStillUsage}`,
+    note: '渲几帧静帧进预览。默认自动启用短周期常驻热守护（闲置 5 分钟自动退出，连续看图免重复打包与冷启浏览器，可加 --no-daemon 或 ANIM_STILL_DAEMON=0 禁用，--stop-daemon 手动关闭）。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 .agents/memory/代码/望远.md。--vs <检出|分支|main>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--full', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: trialStillFlags.multiValue });
+      const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--full', '--no-daemon', '--stop-daemon', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: trialStillFlags.multiValue });
+      if (p.toggles.has('--stop-daemon')) {
+        const n = await stopStillDaemons();
+        console.log(n ? `已停止 ${n} 个静帧热守护` : '当前检出没有运行中的静帧热守护');
+        return;
+      }
       // 只接收静帧已有的级别设置，不能把未登记的任意 inputProps 偷渡进对照页。
       if (p.value['--props'] !== undefined) {
         let props;
@@ -145,17 +151,24 @@ export const renderCommands: Record<string, Command> = {
       }
       const trial = trialStillPlan(p);
       const dir = newPreviewDir(p.value['--to-preview']);
-      const products = await renderStillFrames(segments[0]!, frames, level, dir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)), output });
+      const useDaemon = !p.toggles.has('--no-daemon') && process.env.ANIM_STILL_DAEMON !== '0' && !p.value['--shading'] && !telescope;
+      let products: string[] | null = null;
+      if (useDaemon) {
+        products = await renderStillViaDaemon(segments[0]!, frames, level, dir, { frameByFrame: p.toggles.has('--per-frame'), trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)), output });
+      }
+      if (!products) {
+        products = await renderStillFrames(segments[0]!, frames, level, dir, runRecord, { frameByFrame: p.toggles.has('--per-frame'), shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined, telescope, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)), output });
+      }
       runRecord.artifacts.push(...products);
       if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames, image: output.image })));
       console.log(`静帧在 ${dir}`);
     },
   },
   bench: {
-    usage: 'bench <段> [--frames <起>-<止>] [--level 视频|预览] [--runs <n>] [--verbose] [--out <json>] [--no-shm] [--browser <chrome-headless-shell>] [--no-logs] [--keep-out <目录>] [--shading <配置>]',
+    usage: 'bench <段> [--frames <起>-<止>] [--level 视频|预览] [--runs <n>] [--verbose] [--out <json>] [--no-shm] [--browser <chrome-headless-shell>] [--no-logs] [--keep-out <目录>] [--shading <配置>] [--mesh-cache]',
     note: '测速：照切片参数（带字幕、输出帧）渲一段帧（默认前 100 帧），按打包、开浏览器、首帧、出帧、收尾计时，不写母版缓存，缺求解缓存时先补齐（.agents/memory/优化/渲染性能.md）',
     跑: async (args) => {
-      const p = parseArgs(args, { value: ['--frames', '--level', '--runs', '--out', '--browser', '--keep-out', '--shading'], toggles: ['--verbose', '--no-shm', '--no-logs'] });
+      const p = parseArgs(args, { value: ['--frames', '--level', '--runs', '--out', '--browser', '--keep-out', '--shading'], toggles: ['--verbose', '--no-shm', '--no-logs', '--mesh-cache'] });
       const shading = p.value['--shading'] ? parseShading(p.value['--shading']) : undefined;
       if (shading && shading.length !== 1) throw new UsageError('bench 的 --shading 只给一份配置');
       if (p.位置.length !== 1) throw new UsageError('要给一段（段键、段名或编号）');
@@ -168,7 +181,7 @@ export const renderCommands: Record<string, Command> = {
       const verbose = p.toggles.has('--verbose');
       const r = await bench({
         segment: p.位置[0]!, frame: m ? [Number(m[1]), Number(m[2])] : undefined, level: p.value['--level'] ? parseLevel(p.value['--level']) : undefined, count: repeats, verbose,
-        disableSharedMemory: p.toggles.has('--no-shm'), browser: p.value['--browser'], noLogCollect: p.toggles.has('--no-logs'), keepOutput: p.value['--keep-out'], shading: shading?.[0],
+        disableSharedMemory: p.toggles.has('--no-shm'), browser: p.value['--browser'], noLogCollect: p.toggles.has('--no-logs'), keepOutput: p.value['--keep-out'], shading: shading?.[0], meshCache: p.toggles.has('--mesh-cache'),
         logPath: verbose ? (outPath ? outPath.replace(/\.json$/, '') : path.join(os.tmpdir(), `mc-anim-测速-${process.pid}`)) + '.log' : undefined,
       });
       const text = JSON.stringify(r, null, 2);
