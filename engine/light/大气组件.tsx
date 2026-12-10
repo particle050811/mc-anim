@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber';
 import React, { useEffect, useState } from 'react';
 import { cancelRender, continueRender, delayRender } from 'remotion';
 import { useWriter } from '../core/写入者.ts';
+import { scenePending } from '../core/首帧挂起.ts';
 import { applyAtmosphere, applyCloudOnly, atmoSwitchOff, atmosphere, disableAtmosphere } from './大气.ts';
 import { atmoLutNow, atmosphereSlot, cloudTexturesNow, loadAtmoLut, loadCloudTextures } from './天/资源.ts';
 
@@ -41,7 +42,7 @@ export const Atmosphere: React.FC<{ sun: [number, number, number]; far: number; 
   if (!enabled) atmoSwitchOff();
   useEffect(() => {
     if (!data) return;
-    advance(performance.now());
+    if (!scenePending.size) advance(performance.now());
     release();
   }, [data, advance, release]);
   return null;
@@ -76,7 +77,7 @@ export const CloudOnlyAtmosphere: React.FC<{ sun: [number, number, number]; skyA
   applyCloudOnly({ sun, skyAt, light, ambient, skyKey });
   useEffect(() => {
     if (!ready) return;
-    advance(performance.now());
+    if (!scenePending.size) advance(performance.now());
     release();
   }, [ready, advance, release]);
   return null;

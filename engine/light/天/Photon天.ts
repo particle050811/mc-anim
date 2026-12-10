@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { cancelRender, continueRender, delayRender } from 'remotion';
 import * as THREE from 'three';
 import { useWriter } from '../../core/写入者.ts';
+import { scenePending } from '../../core/首帧挂起.ts';
 import { ATMO_GAIN, ATMO_GEOM, ATMO_LUMA_2020, ATMO_M2020_709, ATMO_MIE_HALO, applyAtmosphere, atmosphere, disableAtmosphere, type CloudTextures } from '../大气.ts';
 import { SKY_H, SKY_W } from './天色图.ts';
 import { atmoLutNow, atmosphereSlot, cloudTexturesNow, loadAtmoLut, loadCloudTextures } from './资源.ts';
@@ -203,7 +204,7 @@ export const PhotonSky: React.FC<{ sun: readonly [number, number, number]; far: 
   }
   useEffect(() => {
     if (!data) return;
-    advance(performance.now());
+    if (!scenePending.size) advance(performance.now());
     release();
   }, [data, advance, release]);
   return null;

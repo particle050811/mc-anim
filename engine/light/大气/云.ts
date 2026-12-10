@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { continueRender, delayRender } from 'remotion';
 import * as THREE from 'three';
 import { useWriter, newWriteSlot } from '../../core/写入者.ts';
+import { scenePending } from '../../core/首帧挂起.ts';
 import { trialOff } from '../../core/试看.ts';
 import { useSceneClockSec } from '../../段/时间.tsx';
 import { registerMidPass, type MidPassContext } from '../../voxel/中间步骤.ts';
@@ -199,7 +200,7 @@ export const PhotonClouds: React.FC<{
       },
     });
     cloudCanvases.set(gl, (cloudCanvases.get(gl) ?? 0) + 1);
-    advance(performance.now());
+    if (!scenePending.size) advance(performance.now());
     release();
     return () => {
       off();

@@ -51,3 +51,17 @@ export const loadCloudTextures = () =>
 
 // <Atmosphere>、<CloudOnlyAtmosphere>、<PhotonSky> 共用同一写入槽，切画布时自动复位且不互相打架
 export const atmosphereSlot = newWriteSlot();
+
+// 浏览器渲染页加载模块时立即并行预拉云噪声与散射表（和 包.json、ThreeCanvas 创建并发），避免等 ThreeCanvas 挂完才串行发起 fetch
+if (typeof window !== 'undefined' && typeof fetch === 'function') {
+  if (/^(https?:|\/|data:)/.test(noiseBin)) {
+    void loadCloudTextures().catch(() => {
+      cloudLoading = null;
+    });
+  }
+  if (/^(https?:|\/|data:)/.test(scatteringBin)) {
+    void loadAtmoLut().catch(() => {
+      lutLoading = null;
+    });
+  }
+}
