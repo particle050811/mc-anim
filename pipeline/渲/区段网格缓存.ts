@@ -357,8 +357,8 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
 
   const attachBrowser = (browser: HeadlessBrowser) => {
     beforeClose(browser, browserFlushes, async (evaluate) => {
-      // beforeClose 的 Runtime.evaluate 不开 awaitPromise：短轮询浏览器端待发队列直至清空（封顶 3 秒）
-      const deadline = Date.now() + 3000;
+      // beforeClose 的 Runtime.evaluate 不开 awaitPromise：短轮询浏览器端待发队列直至清空（封顶 5 秒，容下冷帧整批区段与拼缝）
+      const deadline = Date.now() + 5000;
       while (Date.now() < deadline) {
         const idle = await evaluate('typeof globalThis.__sectionMeshPutsIdle === "function" ? (globalThis.__sectionMeshPutsIdle() ? "1" : "0") : "1"');
         if (idle === '1') break;

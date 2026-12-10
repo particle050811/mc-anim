@@ -25,10 +25,10 @@ const getConfig = (): MeshCacheEnv | null => {
 
 export const sectionMeshCacheEnabled = (): boolean => getConfig() !== null;
 
-const batchSize = 64;
+const batchSize = 128;
 const maxParallelBatches = 4;
 
-/** 批量查询本机磁盘缓存：一次 HTTP 请求拉回最多 64 块已建好区段的裸二进制并切片解码（返回 键 → Payload） */
+/** 批量查询本机磁盘缓存：一次 HTTP 请求拉回最多 128 块已建好区段/拼缝的裸二进制并切片解码（返回 键 → Payload） */
 export const fetchCachedSections = async (keys: readonly string[]): Promise<Map<string, CachedSectionPayload>> => {
   const out = new Map<string, CachedSectionPayload>();
   const cfg = getConfig();
@@ -72,9 +72,9 @@ export const fetchCachedSections = async (keys: readonly string[]): Promise<Map<
   return out;
 };
 
-// 控制浏览器端回写并发，避免首帧大量并发编码占满临时内存；队列容下整帧所有区段并在页关前冲刷落盘
-const maxInFlightPuts = 6;
-const maxPendingPuts = 2048;
+// 控制浏览器端回写并发，避免首帧大量并发编码占满临时内存；队列容下整帧所有区段与拼缝并在页关前冲刷落盘
+const maxInFlightPuts = 8;
+const maxPendingPuts = 6144;
 let activePuts = 0;
 const pendingPuts: { key: string; payload: CachedSectionPayload }[] = [];
 let idleResolvers: (() => void)[] = [];
