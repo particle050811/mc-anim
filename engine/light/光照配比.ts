@@ -3,6 +3,7 @@
 // 暮色森林游戏里没有太阳（维度把时间固定在 13000），主光是艺术选择。
 import type { V3 } from '../model/parts.tsx';
 import { useWriter, newWriteSlot } from '../core/写入者.ts';
+import { linearToSrgb, srgbToLinear } from '../core/数学.ts';
 
 export type LightMix = {
   direct: number; // 主光（暮色是 SunLight，主世界是 DirectionalLight）强度
@@ -24,8 +25,6 @@ export const twilightMix: LightMix = Object.fromEntries(Object.entries(duskMix).
 // `skyGain`：天空渐变、雾色、余晖、云的颜色一起提亮（这些是直接写的颜色，不吃灯光，`lightGain` 乘不到）。
 // 线性空间里乘，某个通道超过 1 就整体按比例压回去（色相、饱和度不变，天边不会冲成白的）
 export const skyGain = 2;
-const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const linearToSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 export const brighten = (hex: string, k = skyGain) => {
   if (k === 1) return hex;
   const channels = [1, 3, 5].map((i) => srgbToLinear(parseInt(hex.slice(i, i + 2), 16) / 255) * k);

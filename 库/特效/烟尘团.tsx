@@ -7,7 +7,7 @@
 //   同时进夜幕泛光那一层（夜幕刀光/共用.tsx 的 bloomLayer，画布挂着 NightfallBloom 才有柔光；泛光那一遍按 0.35 倍亮度画）。
 import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { mulberry32, smoothstep01 } from '../../engine/core/数学.ts';
+import { mulberry32, smoothstep01, srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import { puffsAt, type Puff, type PuffState } from './烟尘计划.ts';
 import { bloomLayer } from './夜幕刀光/共用.tsx';
 import { beforeProject, type BeforeProject } from '../../engine/core/稳定排序.ts';
@@ -226,7 +226,6 @@ void main() {
   gl_FragColor = vec4(col * vNear, 0.0);
 }`;
 
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const camLocal = new THREE.Vector3();
 
 // 一批方片的实例网格：three 投影场景之前（engine/core/稳定排序.ts 的 beforeProject，拿这一帧真正的镜头）把 userData.states 写进实例属性；sort 就从远到近排（半透明的烟尘要，加色的火不要）。

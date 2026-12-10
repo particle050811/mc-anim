@@ -7,7 +7,8 @@
 // 肘弯了以后上臂、前臂合成一根连续地弯（BentArm），头仰俯时头和身子之间补一截脖子（Neck），都是用户 12-05 定的；角是 0 时照原来画，几何一点不变。
 import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { rad, smoothstep01 } from '../../engine/core/数学.ts';
+import { rad, smoothstep01, srgbToLinear as s2l } from '../../engine/core/数学.ts';
+import { liftForNeutral } from '../../engine/core/色调映射.ts';
 import { Ghost } from '../../engine/model/parts.tsx';
 import type { Mouth as MouthState } from './口型.ts';
 import { Figure, type FigurePose } from './骨架.tsx';
@@ -67,16 +68,6 @@ const bytes = (b64: string) => {
   const u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return u8;
-};
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-
-// 各镜头都用 NeutralToneMapping，它会从每个像素里减一份"镜面反射底色"（最暗通道 x < 0.08 时减 x − 6.25x²，否则减 0.04）。这里没有环境贴图，
-// 深色衣服（夹克线性值只有 0.04）会被压到接近黑，所以在顶点色里先把这份底色加回去：受光系数为 1 的面，出图正好是调色板颜色。
-const liftForNeutral = (rgb: [number, number, number]): [number, number, number] => {
-  const x = Math.min(...rgb);
-  const lift = (x < 0.04 ? 0.4 * Math.sqrt(x) : x + 0.04) - x;
-  return [rgb[0] + lift, rgb[1] + lift, rgb[2] + lift];
 };
 
 const faceColor = (fc: Uint8Array, face: number) => liftForNeutral([s2l(fc[face * 3] / 255), s2l(fc[face * 3 + 1] / 255), s2l(fc[face * 3 + 2] / 255)]);

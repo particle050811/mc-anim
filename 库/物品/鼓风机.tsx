@@ -18,6 +18,7 @@
 //   叶片视觉转角(帧, 每帧, {起帧?, 上限?}) → 从 起帧 累加到 帧 的画面转角（度），每帧 = (f) => ({ rpm, 剧情秒 })
 //   例：6-4-3 慢放：spin={叶片视觉转角(F, (f) => ({ rpm: 转速(T(f)), 剧情秒: T(f + 1) - T(f) }))}
 import React, { useMemo } from 'react';
+import { srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import * as THREE from 'three';
 import { BlockModel, type BlockModelData } from '../../engine/model/方块模型.tsx';
 import { crop, png, type Png } from '../../engine/model/贴图.ts';
@@ -65,8 +66,6 @@ const additivePatch = (mat: THREE.MeshStandardMaterial) => {
   mat.transparent = true;
   mat.depthWrite = false;
 };
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 // 厚叶片的几何：贴图像素 → 小方块，按所在叶片扭转
 const thickBlades = () => {

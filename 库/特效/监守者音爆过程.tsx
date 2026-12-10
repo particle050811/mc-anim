@@ -6,6 +6,7 @@
 // 环的贴图和原版粒子同一张图集（原版粒子.tsx 的 vanillaParticleAtlas），满亮、镂空、吃雾、过色调映射，和 VanillaParticles 一样。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import type { V3 } from '../../engine/core/坐标.ts';
 import { wardenBodyPinAt, type WardenFrame } from '../生物/监守者.tsx';
 import { GlowQuads } from './光片.tsx';
@@ -64,8 +65,6 @@ void main() {
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 /** 原版 sonic_boom 贴图：朝镜头的（同原版）或平面垂直于线的环 */
 export const BoomSprites: React.FC<{ items: readonly BoomSprite[]; dir: V3 }> = ({ items, dir }) => {

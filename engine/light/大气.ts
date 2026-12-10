@@ -7,6 +7,7 @@
 // 接入：<Atmosphere /> 放进画布打开；带雾的材质（lib/高度雾.ts 的 fog_* 着色块）、屏幕AO 第 2 遍、云（大气/云.ts）、穹顶读这里的共用 uniform。
 // 坐标：GLSL 里是 three 的世界坐标（Y 朝上），JS 接口和天色图按场景坐标（Z 朝上）。高度起点 = 海平面 = 世界 y 0。
 import * as THREE from 'three';
+import { neutralDisplayGlsl } from '../core/色调映射.ts';
 import { skyColorMap } from './天/天色图.ts';
 
 // 画面增益：Photon 的天色在它自己的曝光下出色，我们是 three 的 NeutralToneMapping、曝光 1，按天顶、天边的画面值对到参考视频
@@ -338,22 +339,8 @@ vec3 atmoHorizon(vec3 v) {
   i0 = ((i0 % ${HOR_N}) + ${HOR_N}) % ${HOR_N};
   return mix(atmoHor[i0], atmoHor[(i0 + 1) % ${HOR_N}], w);
 }
-// three 的 NeutralToneMapping（曝光 1）+ sRGB 编码：线性 → 画面值
-vec3 atmoNeutral(vec3 color) {
-  float x = min(color.r, min(color.g, color.b));
-  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
-  color -= offset;
-  float peak = max(color.r, max(color.g, color.b));
-  if (peak < 0.76) return color;
-  float newPeak = 1.0 - 0.0576 / (peak - 0.52);
-  color *= newPeak / peak;
-  float g = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
-  return mix(color, vec3(newPeak), g);
-}
-vec3 atmoDisp(vec3 L) {
-  vec3 c = clamp(atmoNeutral(max(L, vec3(0.0))), 0.0, 1.0);
-  return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
-}
+// three 的 NeutralToneMapping（曝光 1）+ sRGB 编码：线性 → 画面值（正本在 engine/core/色调映射.ts）
+${neutralDisplayGlsl('atmoDisp', 'atmoNeutral')}
 // 画面值上的雾（材质的雾在出色之后混）：画面 = 出色 × keep + 返回值。keep = 边界雾留下的 × 透过率
 vec3 atmoFogParts(vec3 o, vec3 e, out vec3 keep) {
   vec3 T;

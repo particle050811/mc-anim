@@ -7,6 +7,7 @@
 import { useThree } from '@react-three/fiber';
 import React, { useContext, useLayoutEffect } from 'react';
 import * as THREE from 'three';
+import { liftForNeutral } from '../../engine/core/色调映射.ts';
 import { ArmFrame } from './第一人称.tsx';
 import { LIYING, LiYing } from './李樱.tsx';
 import { type FigurePose, handMatrix, standPose } from './骨架.tsx';
@@ -26,15 +27,12 @@ const PLACE = Q_TO_P.clone().multiply(SHOULDER.clone().invert());
 /** 只留 q.z ≤ CUT 的部分（肩关节往下）。平举后身子最外到 x = 4.25（胸带）、头发到 5.25，都在肩关节 x = 6 以内 */
 const CUT = 0;
 
-// 同 李樱.tsx 的 liftForNeutral（没导出）：NeutralToneMapping 会从暗色里减掉一份底色，先加回去，封口才和袖子一个颜色
-const liftForNeutral = (hex: string) => {
-  const color = new THREE.Color(hex);
-  const x = Math.min(color.r, color.g, color.b);
-  const lift = (x < 0.04 ? 0.4 * Math.sqrt(x) : x + 0.04) - x;
-  return new THREE.Color(color.r + lift, color.g + lift, color.b + lift);
-};
-// 封口用袖子顶面的颜色（体素 armR 顶面大多是夹克色），粗糙度同 李樱.tsx 的 cloth
-const CAP_COLOR = liftForNeutral(LIYING.jacket);
+// 封口用袖子顶面的颜色（体素 armR 顶面大多是夹克色），粗糙度同 李樱.tsx 的 cloth，共用 NeutralToneMapping 暗部预抬升
+const CAP_COLOR = (() => {
+  const c = new THREE.Color(LIYING.jacket);
+  const [r, g, b] = liftForNeutral([c.r, c.g, c.b]);
+  return new THREE.Color(r, g, b);
+})();
 
 /** clip：关掉裁剪看整个人摆在哪（只给核对用） */
 export const LiYingFirstPersonArm: React.FC<{ clip?: boolean }> = ({ clip = true }) => {

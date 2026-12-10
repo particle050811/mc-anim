@@ -6,7 +6,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { Png } from './贴图.ts';
-import { rad } from '../core/数学.ts';
+import { linearToSrgb, rad } from '../core/数学.ts';
 
 export type ItemLayer = { tex: Png; tint?: string }; // tint：染色（游戏里 tintindex 对应的颜色，药水颜色）
 
@@ -18,7 +18,7 @@ const composite = (layers: ItemLayer[]): Png => {
     if (layer.tex.w !== width || layer.tex.h !== height) throw new Error('物品各层贴图尺寸不一致');
     const tintColor = layer.tint ? new THREE.Color(layer.tint) : null;
     // 染色在 sRGB 数值上乘（游戏里顶点色就是这样乘的）
-    const t = tintColor ? [tintColor.r, tintColor.g, tintColor.b].map((v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)) : [1, 1, 1];
+    const t = tintColor ? [tintColor.r, tintColor.g, tintColor.b].map(linearToSrgb) : [1, 1, 1];
     for (let i = 0; i < width * height; i++) {
       const alpha = layer.tex.px[i * 4 + 3] / 255;
       if (alpha === 0) continue;

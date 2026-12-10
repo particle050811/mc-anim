@@ -7,7 +7,7 @@
 // 录制是一次随机结果：每次放都是同一份，不认 种子。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { lerp } from '@engine/core/数学.ts';
+import { lerp, srgbToLinear as s2l } from '@engine/core/数学.ts';
 import type { Png } from '@engine/model/贴图.ts';
 import { interpPathPos, particlePath } from '@库/特效/粒子面片.tsx';
 import type { Vec3 } from '../接口.ts';
@@ -153,8 +153,6 @@ export const RecordingReplay: React.FC<RecordingReplayProps> = ({ 录制: record
     </>
   );
 };
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 /** 一刻录下的顶点（每 4 个一个方片），和下一刻的按分刻插值（顶点数不同就不插） */
 const RecordedMesh: React.FC<{ image: Png; blend: Blend; curRow: TrackRow; nextRow: TrackRow; f: number; place: ReturnType<typeof placement> }> = ({ image: image, blend: blend, curRow, nextRow, f, place }) => {

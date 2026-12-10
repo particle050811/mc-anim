@@ -4,6 +4,7 @@
 // 朝镜头的偏移在顶点着色器里用 cameraPosition 现算，组件不用知道机位。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear as s2l } from '@engine/core/数学.ts';
 import type { Png } from '@engine/model/贴图.ts';
 import type { Vec3 } from '../../接口.ts';
 import { blendParams, toTexture, type Blend, type RgbColor } from '../材质.ts';
@@ -54,8 +55,6 @@ void main() {
   #include <fog_fragment>
 }
 `;
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 /** 弹的尾迹点列（新的在前）：当前插值位置，再往回每刻一个旧位置。偏 = 加在每个点上的偏移（渲染器记的是 位置 + 半高） */
 export const trailPoints = (trajectory: Trajectory, tick: number, opts: { startTick?: number; 最多?: number; offset?: Vec3 } = {}): Vec3[] => {

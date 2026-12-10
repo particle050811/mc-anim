@@ -5,6 +5,7 @@
 // 粒子是始终朝向镜头的贴片，不受光。sec = 砸中以后经过的秒数（< 0 不显示），1 秒 20 刻。出生参数和逐刻位置在纯模块 药水炸开粒子.ts，这里只管贴图、材质。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
+import { linearToSrgb } from '../../engine/core/数学.ts';
 import type { V3 } from '../../engine/core/坐标.ts';
 import { pngDir } from '../../engine/model/贴图.ts';
 import { POTION_TEX } from '../物品/喷溅药水.tsx';
@@ -67,7 +68,6 @@ const chipMat = (uo: number, vo: number, color: string) => {
     const bottle = POTION_TEX.bottle;
     const overlay = POTION_TEX.overlay;
     const potionColor = new THREE.Color(color);
-    const linearToSrgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
     const tint = [linearToSrgb(potionColor.r), linearToSrgb(potionColor.g), linearToSrgb(potionColor.b)];
     const px = new Uint8Array(4 * 4 * 4);
     for (let y = 0; y < 4; y++)

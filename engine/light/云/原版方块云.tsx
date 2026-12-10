@@ -4,6 +4,7 @@
 // 撞 = 光柱撞的那一片云底往光柱色亮（作品/把回忆拼好给你 第 7 句，演绎）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear } from '../../core/数学.ts';
 import { trialOff } from '../../core/试看.ts';
 import { png } from '../../model/贴图.ts';
 import cloudsUri from 'asset:贴图/场景/天空/clouds';
@@ -25,7 +26,6 @@ export const allCloudCells = (offset: readonly [number, number], extent: CloudEx
 };
 
 const faceShade = { top: 1.0, bottom: 0.7, eastWest: 0.9, northSouth: 0.8 } as const;
-const srgbToLinear = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
 const cloudOpacity = 0.8;
 
 export type CloudMaterials = { depthMaterial: THREE.MeshBasicMaterial; 颜色: THREE.MeshBasicMaterial };
