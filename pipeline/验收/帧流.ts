@@ -64,9 +64,10 @@ export async function* readStream(cmd: string[], chunkSize: number | null): Asyn
 
 // ffmpeg 的表达式有嵌套预算：连加超过 100 项就报「Cannot allocate memory」退出 244，括号里连的项也占预算。每 10 项包一层括号，深度只随帧数的对数涨
 const itemsPerLevel = 10;
-/** select 用的表达式：n 是这些帧号之一时非 0 */
-export const frameSelectExpr = (frames: readonly number[]) => {
-  let itemExprs = frames.map((f) => `eq(n,${f})`);
+/** select 用的表达式：n 是这些帧号之一时非 0；escapeComma 为 true 时转义逗号（供 -vf select='…' 单引号外/嵌套场景） */
+export const frameSelectExpr = (frames: readonly number[], escapeComma = false) => {
+  const sep = escapeComma ? '\\,' : ',';
+  let itemExprs = frames.map((f) => `eq(n${sep}${f})`);
   while (itemExprs.length > itemsPerLevel) {
     const upperLevel: string[] = [];
     for (let i = 0; i < itemExprs.length; i += itemsPerLevel) upperLevel.push(`(${itemExprs.slice(i, i + itemsPerLevel).join('+')})`);

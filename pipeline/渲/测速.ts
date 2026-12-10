@@ -20,8 +20,9 @@ import { findComposition } from './渲.ts';
 import { realBackend, type RenderBackend } from './后端.ts';
 import { segPictureParams, segOutputWindow } from './段产物.ts';
 import { shadingEnvName, type ShadingConfig } from './光影试看.ts';
-import { encoderArgsOverride, frameTimeoutMs } from './设置.ts';
-import { AudioDecodeCache, prepareOfflineMix } from './离线混音.ts';
+import { encoderArgsOverride } from './设置.ts';
+import { AudioDecodeCache } from './离线混音.ts';
+import { renderSegmentMedia } from './出媒体.ts';
 import { segRenderEnv, segTerrainNow, trialEnv, trialTerrain, shellTrialMode } from './地形注入.ts';
 import { withPagePlan, wholeSegFrames } from './加载计划.ts';
 import { recordMeasuredFrames, waitTerrainUsageWrites } from './地形用量.ts';
@@ -106,22 +107,22 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
           let firstFrameMs = 0, lastFrameAt = 0, lastFrameCount = 0;
           let sharedMemory = false;
           const detail = new DetailCollector(label, frameRange[0]);
-          const offlineAudio = prepareOfflineMix(s, {
-            workDir: workRoot(),
-            fps: composition.fps,
-            frameRange,
-            inputProps: params.inputProps as Record<string, unknown>,
-            cache: audioCache,
-          });
           const run = async () => {
-            const audioTask = offlineAudio ? offlineAudio.renderTo(outAudio) : null;
-            try {
-              const renderTask = backend.renderMedia({
-                serveUrl: h.serveUrl, composition, outputLocation: out, inputProps: params.inputProps, envVariables: env, puppeteerInstance: h.browser, chromiumOptions: { gl: params.gl },
-                codec: params.codec, muted: offlineAudio ? true : params.muted, crf: params.crf, x264Preset: params.x264Preset,
-                encodingMaxRate: params.encodingMaxRate, encodingBufferSize: params.encodingBufferSize, colorSpace: params.colorSpace, pixelFormat: params.pixelFormat,
-                imageFormat: params.imageFormat, jpegQuality: params.jpegQuality, scale: params.scale, concurrency: params.concurrency,
-                timeoutInMilliseconds: frameTimeoutMs, overwrite: true, logLevel: renderLogLevel, frameRange: frameRange,
+            await renderSegmentMedia({
+              segment: s,
+              workDir: workRoot(),
+              serveUrl: h.serveUrl,
+              composition,
+              browser: h.browser,
+              params,
+              envVariables: env,
+              outputLocation: out,
+              audioLocation: outAudio,
+              audioFrameRange: frameRange,
+              renderFrameRange: frameRange,
+              audioCache,
+              extraOptions: {
+                logLevel: renderLogLevel,
                 ...(opts.disableSharedMemory ? { disableSharedMemoryCapture: true } : {}),
                 // Remotion 在 FFmpeg 探测和浏览器回退之后才确定输入格式；原样返回参数，只记录实际出帧路径，不靠平台或日志级别猜。
                 ffmpegOverride: ({ type, args }) => {
@@ -136,11 +137,9 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
                   detail.frameDone(p.renderedFrames, now);
                   if (p.renderedFrames === frameRange[1] - frameRange[0] + 1) lastFrameAt = now;
                 },
-              });
-              await Promise.all([renderTask, audioTask]);
-            } finally {
-              if (audioTask) await audioTask.catch(() => undefined);
-            }
+              },
+              runRender: (options) => backend.renderMedia(options),
+            });
           };
           try {
             if (opts.noLogCollect) await run();

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { config } from '../环境/配置.ts';
 import { lowPriority, runCapture, runCmd } from '../环境/子进程.ts';
 import { videoInfo } from '../渲/探测.ts';
+import { frameSelectExpr } from '../验收/帧流.ts';
 
 /** 给 Agent 看的长边（Claude 看图长边超过约 1568 像素先缩小，再大没用） */
 export const agentLongEdge = 1920;
@@ -52,8 +53,8 @@ export const gateAboveFrames = 600;
 export const decodedFrames = (frames: readonly number[], fps: number | null) =>
   fps === null ? (frames.at(-1) ?? -1) + 1 : clusterFrames(frames).reduce((n, g) => n + g.at(-1)! - g[0]! + 1, 0);
 
-/** select 表达式：帧序号 n（跳转后从 0 数）是不是要的 */
-export const selectExpr = (frames: readonly number[], offset: number) => frames.map((f) => `eq(n\\,${f - offset})`).join('+');
+/** select 表达式：帧序号 n（跳转后从 0 数）是不是要的（复用帧流分层括号，避免超过 100 帧爆 ffmpeg 嵌套预算） */
+export const selectExpr = (frames: readonly number[], offset: number) => frameSelectExpr(frames.map((f) => f - offset), true);
 
 export type VideoProbe = { frameCount: number; fps: number | null; width: number; height: number };
 

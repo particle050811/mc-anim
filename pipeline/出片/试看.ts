@@ -16,8 +16,9 @@ import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segOutputWindow, segPictureParams, type FilmPiece } from '../渲/段产物.ts';
-import { encoderArgsOverride, filmProfile, frameTimeoutMs } from '../渲/设置.ts';
-import { AudioDecodeCache, prepareOfflineMix } from '../渲/离线混音.ts';
+import { filmProfile } from '../渲/设置.ts';
+import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { renderSegmentMedia } from '../渲/出媒体.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 /** 试看片的耗时另记一个标签，不混进切片的预计耗时（render:…） */
@@ -64,47 +65,23 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
         const holder: { detail?: DetailCollector } = {};
         try {
           console.log(`== 试看 ${s.key} 第 ${frameRange[0]}-${frameRange[1]} 帧（${piece.outputFrames} 帧）画面、声音`);
-          const offlineAudio = prepareOfflineMix(s, {
+          const { result: detailResult } = await renderSegmentMedia({
+            segment: s,
             workDir: workRoot(),
-            fps: composition.fps,
-            frameRange,
-            inputProps: p.inputProps as Record<string, unknown>,
-            cache: audioCache,
+            serveUrl: h.serveUrl,
+            composition,
+            browser: h.browser,
+            params: p,
+            envVariables: env,
+            outputLocation: piece.画面,
+            audioLocation: piece.sound,
+            audioFrameRange: frameRange,
+            renderFrameRange: whole ? null : frameRange,
+            separateAudioFallback: true,
+            audioCache,
+            runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks })),
           });
-          const audioTask = offlineAudio ? offlineAudio.renderTo(piece.sound) : null;
-          try {
-            const renderTask = measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({
-              ...(offlineAudio ? {} : { separateAudioTo: piece.sound, audioCodec: p.audioCodec }),
-              serveUrl: h.serveUrl,
-              composition,
-              frameRange: whole ? null : frameRange,
-              outputLocation: piece.画面,
-              inputProps: p.inputProps,
-              envVariables: env,
-              puppeteerInstance: h.browser,
-              chromiumOptions: { gl: p.gl },
-              codec: p.codec,
-              crf: p.crf,
-              x264Preset: p.x264Preset,
-              encodingMaxRate: p.encodingMaxRate,
-              encodingBufferSize: p.encodingBufferSize,
-              colorSpace: p.colorSpace,
-              pixelFormat: p.pixelFormat,
-              muted: offlineAudio ? true : p.muted,
-              imageFormat: p.imageFormat,
-              jpegQuality: p.jpegQuality,
-              scale: p.scale,
-              concurrency: p.concurrency,
-              ffmpegOverride: encoderArgsOverride(p),
-              timeoutInMilliseconds: frameTimeoutMs,
-              overwrite: true,
-              ...hooks,
-            }));
-            const [detailResult] = await Promise.all([renderTask, audioTask]);
-            holder.detail = detailResult;
-          } finally {
-            if (audioTask) await audioTask.catch(() => undefined);
-          }
+          holder.detail = detailResult;
           const frameCount = videoInfo(piece.画面).frameCount;
           if (frameCount !== piece.outputFrames) throw new Error(`${s.key} 试看渲出来 ${frameCount} 帧，应该是 ${piece.outputFrames} 帧`);
           code = 0;

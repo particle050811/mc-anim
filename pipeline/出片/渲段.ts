@@ -29,8 +29,8 @@ import { writeFingerprint, markUsed } from '../渲/母版.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, renderLabel, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
-import { encoderArgsOverride, frameTimeoutMs } from '../渲/设置.ts';
-import { AudioDecodeCache, prepareOfflineMix } from '../渲/离线混音.ts';
+import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { renderSegmentMedia } from '../渲/出媒体.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 export { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
@@ -116,46 +116,22 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
             const cleanupSound = registerTempFile(soundTempFile);
             try {
               await writeTo(r.画面, segKey, r.pictureFingerprint.fingerprint, async (tmp) => {
-                const offlineAudio = prepareOfflineMix(r.segment, {
+                const { result: detailResult } = await renderSegmentMedia({
+                  segment: r.segment,
                   workDir: workRoot(),
-                  fps: composition.fps,
-                  frameRange: [0, r.outputFrames - 1],
-                  inputProps: p.inputProps as Record<string, unknown>,
-                  cache: audioCache,
+                  serveUrl: h.serveUrl,
+                  composition,
+                  browser: h.browser,
+                  params: p,
+                  envVariables: env,
+                  outputLocation: tmp,
+                  audioLocation: soundTempFile,
+                  audioFrameRange: [0, r.outputFrames - 1],
+                  separateAudioFallback: true,
+                  audioCache,
+                  runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks })),
                 });
-                const audioTask = offlineAudio ? offlineAudio.renderTo(soundTempFile) : null;
-                try {
-                  const renderTask = measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({
-                    ...(offlineAudio ? {} : { separateAudioTo: soundTempFile, audioCodec: p.audioCodec }),
-                    serveUrl: h.serveUrl,
-                    composition,
-                    outputLocation: tmp,
-                    inputProps: p.inputProps,
-                    envVariables: env,
-                    puppeteerInstance: h.browser,
-                    chromiumOptions: { gl: p.gl },
-                    codec: p.codec,
-                    crf: p.crf,
-                    x264Preset: p.x264Preset,
-                    encodingMaxRate: p.encodingMaxRate,
-                    encodingBufferSize: p.encodingBufferSize,
-                    colorSpace: p.colorSpace,
-                    pixelFormat: p.pixelFormat,
-                    muted: offlineAudio ? true : p.muted,
-                    imageFormat: p.imageFormat,
-                    jpegQuality: p.jpegQuality,
-                    scale: p.scale,
-                    concurrency: p.concurrency,
-                    ffmpegOverride: encoderArgsOverride(p),
-                    timeoutInMilliseconds: frameTimeoutMs,
-                    overwrite: true,
-                    ...hooks,
-                  }));
-                  const [detailResult] = await Promise.all([renderTask, audioTask]);
-                  holder.detail = detailResult;
-                } finally {
-                  if (audioTask) await audioTask.catch(() => undefined);
-                }
+                holder.detail = detailResult;
                 const frameCountStartMs = Date.now();
                 const frameCount = videoInfo(tmp).frameCount;
                 recordPhase(opts.runRecord.stage, label, '查帧数', frameCountStartMs, (Date.now() - frameCountStartMs) / 1000);
