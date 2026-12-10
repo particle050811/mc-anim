@@ -78,6 +78,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
             audioFrameRange: frameRange,
             renderFrameRange: whole ? null : frameRange,
             separateAudioFallback: true,
+            fastEncode: true,
             audioCache,
             runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks })),
           });

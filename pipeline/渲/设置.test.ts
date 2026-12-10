@@ -41,3 +41,58 @@ describe('编码线程', () => {
     expect(() => renderParams('视频')).toThrow('编码线程');
   });
 });
+
+describe('预览级与试看片快速/硬件编码', () => {
+  const prevHw = process.env.ANIM_HW_ENCODE;
+  afterEach(() => {
+    if (prevHw === undefined) delete process.env.ANIM_HW_ENCODE;
+    else process.env.ANIM_HW_ENCODE = prevHw;
+    withThreads(before);
+  });
+
+  it('预览级与试看片在 macOS 默认切换 h264_videotoolbox 并剥离 x264 专用参数，正式视频级原样不动', () => {
+    withThreads(undefined);
+    delete process.env.ANIM_HW_ENCODE;
+    const video = renderParams('视频');
+    const preview = renderParams('预览');
+
+    // 正式视频级保持 libx264 medium 原样
+    expect(encoderArgsOverride(video, { platform: 'darwin' })({ args: encodeArgs })).toBe(encodeArgs);
+
+    // 预览级与试看片切硬件编码
+    for (const args of [
+      encoderArgsOverride(preview, { platform: 'darwin' })({ args: encodeArgs }),
+      encoderArgsOverride(video, { fastEncode: true, platform: 'darwin' })({ args: encodeArgs }),
+    ]) {
+      expect(args).toContain('h264_videotoolbox');
+      expect(args).toContain('-allow_sw');
+      expect(args).not.toContain('libx264');
+      expect(args).not.toContain('-preset');
+      expect(args).not.toContain('-crf');
+      expect(args).not.toContain('-bufsize');
+      expect(args).not.toContain('-maxrate');
+    }
+    // mux 命令原样返回
+    expect(encoderArgsOverride(preview, { platform: 'darwin' })({ args: muxArgs })).toBe(muxArgs);
+  });
+
+  it('非 macOS 或 ANIM_HW_ENCODE=0 回落 libx264 -preset veryfast；设了 ANIM_X264_THREADS 优先守确定性 x264', () => {
+    withThreads(undefined);
+    const preview = renderParams('预览');
+    const linuxArgs = encoderArgsOverride(preview, { platform: 'linux' })({ args: encodeArgs });
+    expect(linuxArgs).toContain('libx264');
+    expect(linuxArgs[linuxArgs.indexOf('-preset') + 1]).toBe('veryfast');
+
+    process.env.ANIM_HW_ENCODE = '0';
+    const disabledHwArgs = encoderArgsOverride(preview, { platform: 'darwin' })({ args: encodeArgs });
+    expect(disabledHwArgs).toContain('libx264');
+    expect(disabledHwArgs[disabledHwArgs.indexOf('-preset') + 1]).toBe('veryfast');
+
+    delete process.env.ANIM_HW_ENCODE;
+    withThreads('1');
+    const deterministicPreview = renderParams('预览');
+    const detArgs = encoderArgsOverride(deterministicPreview, { platform: 'darwin' })({ args: encodeArgs });
+    expect(detArgs).toContain('libx264');
+    expect(detArgs).toContain('-threads');
+  });
+});

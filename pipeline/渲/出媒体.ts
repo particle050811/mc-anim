@@ -24,6 +24,8 @@ export type SegmentMediaInput<R> = {
   renderFrameRange?: RenderMediaParams['frameRange'];
   /** 是否在非离线混音路径上向 Remotion 传 separateAudioTo / audioCodec（测速不需要落盘 WAV） */
   separateAudioFallback?: boolean;
+  /** 是否启用快速/硬件编码（试看片传 true；预览级由 params.inputProps.level 自动判定；正式视频级切片永不开启） */
+  fastEncode?: boolean;
   audioCache: AudioDecodeCache;
   extraOptions?: Partial<RenderMediaParams>;
   runRender: (options: RenderMediaParams) => Promise<R>;
@@ -62,7 +64,7 @@ export const renderSegmentMedia = async <R>(input: SegmentMediaInput<R>): Promis
     jpegQuality: params.jpegQuality,
     scale: params.scale,
     concurrency: params.concurrency,
-    ffmpegOverride: encoderArgsOverride(params),
+    ffmpegOverride: encoderArgsOverride(params, { fastEncode: input.fastEncode }),
     timeoutInMilliseconds: frameTimeoutMs,
     overwrite: true,
     ...input.extraOptions,
