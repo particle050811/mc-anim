@@ -151,7 +151,9 @@ const sideStep = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 // 最近一批不封顶：那一帧到时候反正要取这么多块，早取不多压内存（穿塔 649 帧一下进来 189 块，封顶时这一帧照旧要等近两秒）
 const aheadFrames = 4;
 const prefetchMaxSections = 128;
+const maxPrefetchMeshInFlight = 16;
 const prefetchInFlight = new Map<string, Promise<void>>(); // keptKey → 这一块备好（进了 kept）
+const prefetchPromoters = new Map<string, () => void>(); // keptKey → 仍在预取等待队列里时，立刻提进紧急队
 const prefetchSourcePending = new Set<Promise<void>>(); // 仍在取/解区段的后台源预取，避免与当前帧交错调 source.prefetch
 const seamPrefetchInFlight = new Set<string>(); // `${keptKey}|${side}` 正在后台预建的拼缝
 
@@ -195,6 +197,8 @@ const scheduleNeighborSeams = (worldKey: string, q: SectionId, rec: Kept) => {
 // 记下的「最近用过」是往后第 k 帧的时钟（`keptClock + k`）：`trimKept` 先挤掉画过的、后挤掉还没轮到的
 const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[], usedStamp: number) => {
   const deferred = new Map<string, { resolve: () => void; reject: (err: unknown) => void; started: boolean }>();
+  const readyQueue: SectionId[] = [];
+  let inFlight = 0;
   for (const q of toPrefetch) {
     const k = keptKey(worldKey, q);
     let resolve!: () => void;
@@ -207,30 +211,60 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
     deferred.set(k, { resolve, reject, started: false });
     prefetchInFlight.set(k, promise);
   }
-  const buildOne = (q: SectionId) => {
+  const startOne = (q: SectionId, urgent: boolean) => {
     const k = keptKey(worldKey, q);
     const slot = deferred.get(k);
     if (!slot || slot.started) return;
     slot.started = true;
+    prefetchPromoters.delete(k);
     const voxels = source.sections(q);
     const V = voxels && { origin: voxels.origin, cell: voxels.cell, nz: voxels.nz };
-    const task = voxels ? buildMeshInPool(voxels, q.L >= 1, source.transferOwnership, false, k) : Promise.resolve(null);
-    task.then(
-      (built) => {
-        const rec = keep(k, { mesh: built?.mesh ?? null, V, edges: built?.edges ?? null, used: usedStamp });
-        prefetchInFlight.delete(k);
-        slot.resolve();
-        scheduleNeighborSeams(worldKey, q, rec);
-      },
-      (err) => {
-        prefetchInFlight.delete(k);
-        slot.reject(err);
-        cancelRender(err);
-      },
-    );
+    if (!voxels) {
+      const rec = keep(k, { mesh: null, V, edges: null, used: usedStamp });
+      prefetchInFlight.delete(k);
+      slot.resolve();
+      scheduleNeighborSeams(worldKey, q, rec);
+      return;
+    }
+    inFlight++;
+    buildMeshInPool(voxels, q.L >= 1, source.transferOwnership, urgent, k)
+      .then(
+        (built) => {
+          const rec = keep(k, { mesh: built?.mesh ?? null, V, edges: built?.edges ?? null, used: usedStamp });
+          prefetchInFlight.delete(k);
+          slot.resolve();
+          scheduleNeighborSeams(worldKey, q, rec);
+        },
+        (err) => {
+          prefetchInFlight.delete(k);
+          slot.reject(err);
+          cancelRender(err);
+        },
+      )
+      .finally(() => {
+        inFlight--;
+        drainPrefetch();
+      });
+  };
+  const drainPrefetch = () => {
+    while (inFlight < maxPrefetchMeshInFlight && readyQueue.length) {
+      const q = readyQueue.shift()!;
+      startOne(q, false);
+    }
+  };
+  const enqueueOne = (q: SectionId) => {
+    const k = keptKey(worldKey, q);
+    const slot = deferred.get(k);
+    if (!slot || slot.started) return;
+    if (inFlight < maxPrefetchMeshInFlight) {
+      startOne(q, false);
+    } else {
+      readyQueue.push(q);
+      prefetchPromoters.set(k, () => startOne(q, true));
+    }
   };
   if (source.prefetch) {
-    const fetchP = source.prefetch(toPrefetch, buildOne);
+    const fetchP = source.prefetch(toPrefetch, enqueueOne);
     if (fetchP) {
       prefetchSourcePending.add(fetchP);
       fetchP
@@ -238,6 +272,7 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
           for (const [k, slot] of deferred) {
             if (slot.started) continue;
             slot.started = true;
+            prefetchPromoters.delete(k);
             prefetchInFlight.delete(k);
             slot.reject(err);
           }
@@ -246,7 +281,7 @@ const prefetch = (worldKey: string, source: VoxelSource, toPrefetch: SectionId[]
         .finally(() => prefetchSourcePending.delete(fetchP));
     }
   } else {
-    for (const q of toPrefetch) buildOne(q);
+    for (const q of toPrefetch) enqueueOne(q);
   }
 };
 
@@ -406,7 +441,9 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
             }
             const inFlight = prefetchInFlight.get(kk);
             if (inFlight) {
-              promoteMeshJob(kk);
+              const promote = prefetchPromoters.get(kk);
+              if (promote) promote();
+              else promoteMeshJob(kk);
               readyPromises.set(
                 sk,
                 inFlight.then(() => {
@@ -421,10 +458,12 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
           if (toFetch.length) {
             if (source.prefetch) {
               // 流式：区段工人每解完一批 Range 就立刻排进网格池，两个工人池完全重叠；
-              // 同时在网格池里的体素块按 maxMeshInFlight 封顶，避免压内存；写进 cache 仍严格按 qs 顺序，three 物体编号和画面逐像素不变
-              const maxMeshInFlight = 48;
+              // 优先建 qs 里排在前面的区段，使消费循环尽快把已建好的网格传进显存并释放引用；同时在网格池里的体素块按 maxMeshInFlight 封顶
+              const maxMeshInFlight = 24;
               let meshInFlight = 0;
               let cancelled = false;
+              const qsOrder = new Map<string, number>();
+              qs.forEach((q, idx) => qsOrder.set(sectionKey(q), idx));
               const readySections: SectionId[] = [];
               const deferred = new Map<string, { resolve: (v: BuiltItem | null) => void; reject: (err: unknown) => void; started: boolean }>();
               for (const q of toFetch) {
@@ -441,7 +480,16 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
               }
               const drainReady = () => {
                 while (!cancelled && meshInFlight < maxMeshInFlight && readySections.length) {
-                  const section = readySections.shift()!;
+                  let bestIdx = 0;
+                  let bestOrder = qsOrder.get(sectionKey(readySections[0]!)) ?? Infinity;
+                  for (let i = 1; i < readySections.length; i++) {
+                    const o = qsOrder.get(sectionKey(readySections[i]!)) ?? Infinity;
+                    if (o < bestOrder) {
+                      bestOrder = o;
+                      bestIdx = i;
+                    }
+                  }
+                  const section = readySections.splice(bestIdx, 1)[0]!;
                   const sk = sectionKey(section);
                   const slot = deferred.get(sk);
                   if (!slot || slot.started) continue;
@@ -486,7 +534,10 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
                   }
                   break;
                 }
-                const res = await readyPromises.get(sectionKey(section))!;
+                const sk = sectionKey(section);
+                const res = await readyPromises.get(sk)!;
+                readyPromises.delete(sk);
+                deferred.delete(sk);
                 if (!res) continue;
                 const rec = res.rec ?? keep(keptKey(worldKey, section), { mesh: res.built?.mesh ?? null, V: res.V, edges: res.built?.edges ?? null, used: keptClock });
                 putEntry(section, res.V && res.built ? meshToEntry(ctx, res.built.mesh, res.V, section, rec, res.built.edges) : emptyEntry(rec));

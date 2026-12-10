@@ -48,13 +48,13 @@ const VERT_HEAD = `
 ${displacementDecl}
 attribute vec4 tex;
 attribute vec4 col;
-varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; flat varying vec3 vTint; varying vec3 vW; varying float vTop;`;
+varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vTint; varying vec3 vW; varying float vTop;`;
 const FRAG_HEAD = `
 uniform sampler2D blockAtlas;
 uniform float selfLight;
 uniform float blockGlow;
 ${terrainLightGainHead}
-varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; flat varying vec3 vTint; varying vec3 vW; varying float vTop;
+varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vTint; varying vec3 vW; varying float vTop;
 float specMask;
 float farK;
 // 标了满亮的叠加层（暮色城堡符文砖的符文，游戏里 block_light 15）这一点盖了多少（fragMap 里设）：照叠画网格时画（用户 12-02 要符文和以前一致），
@@ -75,7 +75,7 @@ const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, useSpecMask
     vec2 uv = vBUv;${twoSided ? `
     if (!gl_FrontFacing) {
       if (vSide < 0.5) discard;
-      if (vSide > 1.5) uv.x = (vSide - 1.0) / 16.0 - uv.x;
+      if (vSide > 1.5) uv.x = (floor(vSide + 0.5) - 1.0) / 16.0 - uv.x;
     }` : ''}
     vec2 tc = uv * ${cell}.0;
     float lod = clamp(log2(max(max(length(dFdx(tc)), length(dFdy(tc))), 1e-6)), 0.0, ${top}.0);
@@ -133,7 +133,8 @@ const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, useSpecMask
 const exactVariantGlsl = `
 uniform highp ivec3 uGame;
 uniform highp sampler2D uVariants;
-flat varying float vVar;
+// 不用 flat varying：四顶点同值，去掉 flat 可避免 ANGLE Metal 为 LAST 激发顶点每帧重写索引缓冲
+varying float vVar;
 varying vec3 vLoc;
 highp uvec2 vrMulFull(highp uint a, highp uint b) {
   highp uint a0 = a & 0xffffu, a1 = a >> 16u, b0 = b & 0xffffu, b1 = b >> 16u;
@@ -165,9 +166,8 @@ highp uint vrRoll(highp ivec3 g, float mode) {
   return vrNext();
 }
 void exactVariant(inout float layer, inout vec2 f) {
-  float tag = vVar - 1.0;
-  float dirF = mod(tag, 8.0);
-  int row = int((tag - dirF) / 8.0 + 0.5), dir = int(dirF + 0.5);
+  int tag = int(floor(vVar + 0.5)) - 1;
+  int row = tag >> 3, dir = tag & 7;
   vec3 n = dir == 0 ? vec3(1.0, 0.0, 0.0) : dir == 1 ? vec3(-1.0, 0.0, 0.0) : dir == 2 ? vec3(0.0, 1.0, 0.0) : dir == 3 ? vec3(0.0, -1.0, 0.0) : dir == 4 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -1.0);
   highp ivec3 c = ivec3(floor(vLoc / 64.0 - 0.5 * n));
   highp ivec3 g = uGame + ivec3(c.x, c.z, -c.y);
@@ -284,20 +284,20 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     if (materialClass === '实心') {
       sh.uniforms.uGame = sectionGame;
       sh.uniforms.uVariants = variantUniform();
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vVar; varying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVar = tex.w; vLoc = transformed;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vVar; varying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVar = tex.w; vLoc = transformed;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${exactVariantGlsl}`);
     }
     if (materialClass === '花草') {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nflat varying float vSide;\n${plantClearVertexHead}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n  vSide = mod(tex.w, 32.0);\n${plantClearVertex}`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vSide;\n${plantClearVertexHead}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n  vSide = mod(tex.w, 32.0);\n${plantClearVertex}`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nflat varying float vSide; varying float vClear;')
+        .replace('#include <common>', '#include <common>\nvarying float vSide; varying float vClear;')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vClear > 0.5) discard;');
     }
     // 半透明、镂空里标了满亮的面（暮色力场、城堡门的符文层，模型 forge_data block_light 15，网格.ts 记在顶点「两面」那格）：不受光照，贴图 × 染色原样出，同导出网格的 unlit（方块网格.tsx 的 MeshBasicMaterial）
     const unlitFlag = materialClass === '半透明' || materialClass === '镂空';
     if (unlitFlag) {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vUnlit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vUnlit = tex.w;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vUnlit;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUnlit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vUnlit = tex.w;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUnlit;');
     }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)

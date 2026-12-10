@@ -15,8 +15,8 @@ export type SectionTask = { off: number; len: number; ctx?: number; id: SectionI
 export type SectionResult = { data: SectionData; voxels: VoxelGrid | null };
 export type WorkerReply = { id: number; out: SectionResult[]; transfers: ArrayBuffer[] };
 
-// 工人数：首帧与切点会和网格池流式并行，4 个工人足够喂饱网格池
-const workerCount = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
+// 工人数：解码与网格池流式并行，3 个工人足以喂饱网格池，同时少占一份工人隔离堆内存
+const workerCount = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
 
 type PendingJob = { worker: Worker; resolve: (out: SectionResult[]) => void; reject: (err: unknown) => void };
 let workers: Worker[] | null = null;
