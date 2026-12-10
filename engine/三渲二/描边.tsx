@@ -68,7 +68,7 @@ const swapToMask = (scene: THREE.Scene) => {
   let hasMask = false;
   const walk = (o: THREE.Object3D, outline: boolean) => {
     if (!o.visible) return;
-    const d = typeof o.userData.描边 === 'boolean' ? (o.userData.描边 as boolean) : outline;
+    const d = typeof o.userData.outline === 'boolean' ? (o.userData.outline as boolean) : typeof o.userData.描边 === 'boolean' ? (o.userData.描边 as boolean) : outline;
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) {
       const originalMaterial = mesh.material;

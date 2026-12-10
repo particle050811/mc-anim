@@ -13,7 +13,7 @@ export type SegmentMediaInput<R> = {
   serveUrl: string;
   composition: RenderMediaParams['composition'];
   browser: RenderMediaParams['puppeteerInstance'];
-  params: RenderParamsTable;
+  params: RenderParamsTable & { audioCodec?: RenderMediaParams['audioCodec'] };
   envVariables: Record<string, string>;
   outputLocation: string;
   /** 写入声音 WAV 的路径；纯声明段由 Node 并发混音，非声明段交给 Remotion separateAudioTo */

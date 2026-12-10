@@ -6,7 +6,8 @@
 // - 光：暮色主光（方向 `twilightSunDir`，强度见 lib/光照配比.ts 的 `twilightMix`：以直射为主，照 Photon；地形和人物都投软影子，见 lib/级联阴影.ts）；
 // - 雾：线性雾，颜色 `twilightFogColor`（天空.tsx），林子里（6-1-1、6-1-2、6-1-3 起飞前）照全片的满视距只在 512 米边上淡出（lib/视距.ts）；飞上天后按镜头高度放远（`twilightFogFar`、`twilightFogNear`），再叠一层高度雾（`twilightHeightFog`，lib/高度雾.ts）；
 // - 云：`TwilightClouds`（Photon 的云 + 暮色光照，用户 10-15 定，暮色所有镜头都用它）。
-import React from 'react';
+import React, { useMemo } from 'react';
+import * as THREE from 'three';
 import { CloudOnlyAtmosphere } from './大气组件.tsx';
 import { PhotonClouds } from './大气/云.ts';
 import type { V3 } from '../model/parts.tsx';
