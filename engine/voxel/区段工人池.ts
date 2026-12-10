@@ -2,13 +2,16 @@
 // 活里的区段按给的先后回来，主线程照旧按体素世界要的先后建网格，画面不变。
 // 来源（挖法、平整不同的同一个包）先 `登记来源` 广播给每个工人，之后的活带上它的号，工人顺手把区段换成体素块。
 import type { SectionId } from './区段.ts';
-import type { SectionData } from './区段包.ts';
-import type { CutBox, FlattenArea, SectionPackInfo } from './导入区段.ts';
+import type { SectionData } from './区段数据.ts';
+import type { CutBox, FlattenArea, SectionPackInfo } from './导入区段核心.ts';
+import { defaultBlockTable } from './真实方块表.ts';
+import { packSectionBlockTable, serializePackTables, type SectionBlockTableSnapshot, type SerializedPackTable } from './方块表快照.ts';
 import type { VoxelGrid } from './生成.ts';
 
 export type WorkerMessage =
+  | { type: '表'; snap: SectionBlockTableSnapshot }
   | { type: '模型'; url: string; bytes: Uint8Array }
-  | { type: '来源'; ctx: number; info: SectionPackInfo; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] }
+  | { type: '来源'; ctx: number; info: SectionPackInfo; tables: SerializedPackTable; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] }
   | { type: '取'; id: number; url: string; start: number; len: number; parts: SectionTask[] };
 /** 块文件里的一段：off 相对这次活的 start，id 是它在索引里的位置定的（文件里不存） */
 export type SectionTask = { off: number; len: number; ctx?: number; id: SectionId };
@@ -54,8 +57,11 @@ const dispatchQueued = () => {
 
 const openPool = () => {
   if (workers) return workers;
+  const snap = packSectionBlockTable(defaultBlockTable);
+  const initMsg: WorkerMessage = { type: '表', snap };
   workers = Array.from({ length: workerCount }, () => {
     const worker = new Worker(new URL('./区段工人.ts', import.meta.url));
+    worker.postMessage(initMsg);
     worker.onmessage = (event: MessageEvent<{ id: number; out?: SectionResult[]; err?: string }>) => {
       const job = pendingJobs.get(event.data.id);
       pendingJobs.delete(event.data.id);
@@ -76,10 +82,12 @@ const openPool = () => {
   return workers;
 };
 
-/** 登记一个来源，返回它的号；每个工人都收到（消息按发送先后到，之后带这个号的活一定在它后面） */
+/** 登记一个来源，返回它的号；主线程先算好包查表与填方体素号再发给每个工人，免去工人群体重复加载 9.1 MB 方块表 */
 export const registerSource = (info: SectionPackInfo, cutBoxes: CutBox[], flattenAreas: FlattenArea[]): number => {
   const ctx = nextCtx++;
-  for (const w of openPool()) w.postMessage({ type: '来源', ctx, info, cutBoxes, flattenAreas } satisfies WorkerMessage);
+  const tables = serializePackTables(info, defaultBlockTable);
+  const resolvedFlattens = flattenAreas.map((area) => (area.fillVoxels ? area : { ...area, fillVoxels: area.fillBlocks.map((b) => defaultBlockTable.voxelFromState(b)) }));
+  for (const w of openPool()) w.postMessage({ type: '来源', ctx, info, tables, cutBoxes, flattenAreas: resolvedFlattens } satisfies WorkerMessage);
   return ctx;
 };
 

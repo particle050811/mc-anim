@@ -296,6 +296,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const isLeaves = (v: number) => LEAF[v] === 1;
   const isFullCube = (v: number) => FULL[v] === 1;
   const variants = { base: variantBase, count: variantCount, shaderSet };
+  const variantTables = { from: variantFrom, count: variantCount, mode: variantMode, weightEnd: variantWeightEnd, base: variantBase };
 
   // ---------- 群系染色 ----------
   const biomeNames = biomeIds;
@@ -325,7 +326,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     const leafColor = foliageColor(biome, x, z);
     return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
   };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
+  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, variantTables, fixedColorValues, pickVariant, variantShader, stateName, pinState };
 };
 
 // 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null

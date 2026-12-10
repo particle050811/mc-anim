@@ -4,7 +4,7 @@
 import { wasmBase64 } from './区段解码器.生成.ts';
 import { sectionCells } from './区段.ts';
 import type { SectionModel } from './区段模型.ts';
-import { padRing, type SectionData } from './区段包.ts';
+import { padRing, type SectionData } from './区段数据.ts';
 import { base64Bytes } from '../core/base64.ts';
 
 const columnCount = sectionCells * sectionCells; // 要和 wasm/区段解码.ts 的 sectionSide 一致

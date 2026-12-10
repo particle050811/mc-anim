@@ -1,9 +1,11 @@
 // 网格池：几个 Web Worker 并行跑 区段出网格（纯函数，在哪个线程算结果都一样）；建好的网格交回主线程后仍按原先后建 three 网格（见 世界.tsx），画面逐像素不变。
 // 体素块默认拷给工人：来源要是缓存了体素块，转交会把缓存清空；来源声明了 `转交`（生成.ts，`区段` 每次给新的）才转交。建好的网格是工人新建的数组，转交回来。
 // 调度分两队：当前帧要画的进紧急队，后台预取进背景队；每个工人同时只接一件，回件时优先派紧急队，避免后台预取把当前帧堵在队尾。
-import type { EdgeStrip, SectionMesh } from './网格.ts';
+import type { EdgeStrip, SectionMesh } from './网格核心.ts';
 import type { VoxelGrid } from './生成.ts';
-import type { MeshJob } from './网格工人.ts';
+import { defaultBlockTable } from './真实方块表.ts';
+import { packMeshBlockTable } from './方块表快照.ts';
+import type { MeshJob, MeshWorkerInit } from './网格工人.ts';
 
 // 工人数：留核给主线程、区段工人池（3 个）和 GPU 进程。
 // 按设备调参参考（只影响首帧/硬切冷建速度，不影响稳态逐帧渲染）：
@@ -49,8 +51,11 @@ const failAll = (err: unknown) => {
 
 const openPool = () => {
   if (slots) return slots;
+  const snap = packMeshBlockTable(defaultBlockTable);
+  const initMsg: MeshWorkerInit = { type: '表', snap };
   slots = Array.from({ length: workerCount }, () => {
     const worker = new Worker(new URL('./网格工人.ts', import.meta.url));
+    worker.postMessage(initMsg);
     const slot: WorkerSlot = { worker, active: null };
     worker.onmessage = (event: MessageEvent<{ id: number } & Reply>) => {
       const done = slot.active;
@@ -64,7 +69,7 @@ const openPool = () => {
   return slots;
 };
 
-/** 先把工人开起来：每个工人开头要载方块表（约 1 秒），等第一件区段到了再开，区段要干等这 1 秒 */
+/** 先把工人开起来并下发紧凑方块表二进制快照（不再在每个 Worker 里各自解析 9.1 MB 方块表 JSON） */
 export const warmMeshPool = () => void openPool();
 
 /** 把仍在背景队里排着的指定任务提进紧急队（后台预取还没开工、当前帧已用到它时调用） */
