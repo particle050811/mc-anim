@@ -13,6 +13,8 @@ type QueuedJob = { job: MeshJob; transfers: ArrayBuffer[]; tag?: string; resolve
 type WorkerSlot = { worker: Worker; active: QueuedJob | null };
 let slots: WorkerSlot[] | null = null;
 const urgentQueue: QueuedJob[] = [];
+// 后台拼缝优先于后台整段建网：单条拼缝极轻（数毫秒），插在重型区段前面可避免切帧时撞上大量未建拼缝
+const bgSeamQueue: QueuedJob[] = [];
 const bgQueue: QueuedJob[] = [];
 let nextId = 0;
 
@@ -20,7 +22,7 @@ const pump = () => {
   if (!slots) return;
   for (const slot of slots) {
     if (slot.active) continue;
-    const next = urgentQueue.shift() ?? bgQueue.shift();
+    const next = urgentQueue.shift() ?? bgSeamQueue.shift() ?? bgQueue.shift();
     if (!next) return;
     slot.active = next;
     slot.worker.postMessage(next.job, next.transfers);
@@ -28,7 +30,7 @@ const pump = () => {
 };
 
 const failAll = (err: unknown) => {
-  for (const q of [urgentQueue, bgQueue]) {
+  for (const q of [urgentQueue, bgSeamQueue, bgQueue]) {
     while (q.length) q.shift()!.reject(err);
   }
   if (!slots) return;
@@ -63,29 +65,31 @@ export const warmMeshPool = () => void openPool();
 /** 把仍在背景队里排着的指定任务提进紧急队（后台预取还没开工、当前帧已用到它时调用） */
 export const promoteMeshJob = (tag: string): void => {
   let moved = false;
-  for (let i = bgQueue.length - 1; i >= 0; i--) {
-    if (bgQueue[i]!.tag !== tag) continue;
-    urgentQueue.push(bgQueue.splice(i, 1)[0]!);
-    moved = true;
+  for (const q of [bgSeamQueue, bgQueue]) {
+    for (let i = q.length - 1; i >= 0; i--) {
+      if (q[i]!.tag !== tag) continue;
+      urgentQueue.push(q.splice(i, 1)[0]!);
+      moved = true;
+    }
   }
   if (moved) pump();
 };
 
-const send = (job: MeshJob, transfers: ArrayBuffer[], urgent: boolean, tag?: string): Promise<Reply> => {
+const send = (job: MeshJob, transfers: ArrayBuffer[], urgent: boolean, tag?: string, bgTarget = bgQueue): Promise<Reply> => {
   openPool();
   return new Promise((resolve, reject) => {
     const item: QueuedJob = { job, transfers, tag, resolve, reject };
     if (urgent) urgentQueue.push(item);
-    else bgQueue.push(item);
+    else bgTarget.push(item);
     pump();
   });
 };
 // 区段网格和它的四条边列（拼缝用，网格.ts 文件头）
 export const buildMeshInPool = async (voxels: VoxelGrid, solidLeaves: boolean, transfer = false, urgent = true, tag?: string): Promise<{ mesh: SectionMesh; edges: EdgeStrip[] }> => {
   const transfers = transfer ? [voxels.vox.buffer as ArrayBuffer, ...[voxels.carveMask, voxels.floorRaise].filter((a) => a).map((a) => a!.buffer as ArrayBuffer)] : [];
-  const reply = await send({ id: nextId++, V: voxels, 实心树叶: solidLeaves }, transfers, urgent, tag);
+  const reply = await send({ id: nextId++, V: voxels, 实心树叶: solidLeaves }, transfers, urgent, tag, bgQueue);
   return { mesh: reply.m, edges: reply.e! };
 };
 // 拼缝：a 是本段朝 side 的边列，b 是同级邻段朝回来的（边列拷过去，两段的记录里还留着）
-export const buildSeamInPool = async (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean, urgent = true): Promise<SectionMesh> =>
-  (await send({ id: nextId++, seam: { a, b, side }, 实心树叶: solidLeaves }, [], urgent)).m;
+export const buildSeamInPool = async (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean, urgent = true, tag?: string): Promise<SectionMesh> =>
+  (await send({ id: nextId++, seam: { a, b, side }, 实心树叶: solidLeaves }, [], urgent, tag, bgSeamQueue)).m;

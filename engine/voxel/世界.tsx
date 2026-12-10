@@ -155,42 +155,77 @@ const maxPrefetchMeshInFlight = 16;
 const prefetchInFlight = new Map<string, Promise<void>>(); // keptKey → 这一块备好（进了 kept）
 const prefetchPromoters = new Map<string, () => void>(); // keptKey → 仍在预取等待队列里时，立刻提进紧急队
 const prefetchSourcePending = new Set<Promise<void>>(); // 仍在取/解区段的后台源预取，避免与当前帧交错调 source.prefetch
-const seamPrefetchInFlight = new Set<string>(); // `${keptKey}|${side}` 正在后台预建的拼缝
+type SeamPrefetchJob = { tag: string; rec: Kept; a: EdgeStrip; b: EdgeStrip; side: number; solidLeaves: boolean; resolve: () => void; reject: (err: unknown) => void; started: boolean };
+const seamPrefetchInFlight = new Map<string, Promise<void>>(); // `${keptKey}|${side}` 正在后台预建的拼缝
+const seamPrefetchPromoters = new Map<string, () => void>();
+const seamPrefetchQueue: SeamPrefetchJob[] = [];
+let seamPrefetchRunning = 0;
 
-// 新备进 kept 的区段顺手在背景队里和已有同级邻居把拼缝预建好（不挡当前帧，也不阻塞区段本身的 prefetchInFlight；并发封顶免得背景队压大量边列）
+// 新备进 kept 的区段顺手在背景队里和已有同级邻居把拼缝预建好（排队限并发但不丢弃，避免飞越等场景大量拼缝回落主线程同步单核建）
 const maxSeamPrefetchInFlight = 32;
+const startSeamPrefetchJob = (job: SeamPrefetchJob, urgent: boolean) => {
+  if (job.started) return;
+  job.started = true;
+  seamPrefetchPromoters.delete(job.tag);
+  if (!job.rec.V || job.rec.seams?.[job.side]) {
+    seamPrefetchInFlight.delete(job.tag);
+    job.resolve();
+    return;
+  }
+  seamPrefetchRunning++;
+  buildSeamInPool(job.a, job.b, job.side, job.solidLeaves, urgent, job.tag)
+    .then(
+      (mesh) => {
+        keepSeam(job.rec, job.side, mesh);
+        seamPrefetchInFlight.delete(job.tag);
+        job.resolve();
+      },
+      (err) => {
+        seamPrefetchInFlight.delete(job.tag);
+        job.reject(err);
+        cancelRender(err);
+      },
+    )
+    .finally(() => {
+      seamPrefetchRunning--;
+      drainSeamPrefetch();
+    });
+};
+const drainSeamPrefetch = () => {
+  while (seamPrefetchRunning < maxSeamPrefetchInFlight && seamPrefetchQueue.length) {
+    startSeamPrefetchJob(seamPrefetchQueue.shift()!, false);
+  }
+};
+const enqueueSeamPrefetch = (tag: string, rec: Kept, a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean) => {
+  if (rec.seams?.[side] || seamPrefetchInFlight.has(tag)) return;
+  let resolve!: () => void;
+  let reject!: (err: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  promise.catch(() => undefined);
+  seamPrefetchInFlight.set(tag, promise);
+  const job: SeamPrefetchJob = { tag, rec, a, b, side, solidLeaves, resolve, reject, started: false };
+  if (seamPrefetchRunning < maxSeamPrefetchInFlight) {
+    startSeamPrefetchJob(job, false);
+  } else {
+    seamPrefetchQueue.push(job);
+    seamPrefetchPromoters.set(tag, () => startSeamPrefetchJob(job, true));
+  }
+};
 const scheduleNeighborSeams = (worldKey: string, q: SectionId, rec: Kept) => {
-  if (!rec.edges || !rec.V || seamPrefetchInFlight.size >= maxSeamPrefetchInFlight) return;
+  if (!rec.edges || !rec.V) return;
   const selfKey = keptKey(worldKey, q);
   for (let side = 0; side < 4; side++) {
-    if (seamPrefetchInFlight.size >= maxSeamPrefetchInFlight) return;
     const [di, dj] = sideStep[side]!;
     const nb: SectionId = { L: q.L, i: q.i + di, j: q.j + dj };
     const nbKey = keptKey(worldKey, nb);
     const nbRec = kept.get(nbKey);
     if (!nbRec?.edges || !nbRec.V) continue;
     const opp = side ^ 1;
-    if (!rec.seams?.[side]) {
-      const tag = `${selfKey}|${side}`;
-      if (!seamPrefetchInFlight.has(tag)) {
-        seamPrefetchInFlight.add(tag);
-        buildSeamInPool(rec.edges[side]!, nbRec.edges[opp]!, side, q.L >= 1, false)
-          .then((mesh) => keepSeam(rec, side, mesh))
-          .catch((err) => cancelRender(err))
-          .finally(() => seamPrefetchInFlight.delete(tag));
-      }
-    }
-    if (seamPrefetchInFlight.size >= maxSeamPrefetchInFlight) return;
-    if (!nbRec.seams?.[opp]) {
-      const tag = `${nbKey}|${opp}`;
-      if (!seamPrefetchInFlight.has(tag)) {
-        seamPrefetchInFlight.add(tag);
-        buildSeamInPool(nbRec.edges[opp]!, rec.edges[side]!, opp, nb.L >= 1, false)
-          .then((mesh) => keepSeam(nbRec, opp, mesh))
-          .catch((err) => cancelRender(err))
-          .finally(() => seamPrefetchInFlight.delete(tag));
-      }
-    }
+    enqueueSeamPrefetch(`${selfKey}|${side}`, rec, rec.edges[side]!, nbRec.edges[opp]!, side, q.L >= 1);
+    enqueueSeamPrefetch(`${nbKey}|${opp}`, nbRec, nbRec.edges[opp]!, rec.edges[side]!, opp, nb.L >= 1);
   }
 };
 
@@ -598,7 +633,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
             seamTasks.push({ entry, side, a: entry.edges[side]!, b: nb.edges[side ^ 1]!, solidLeaves: q.L >= 1 });
           }
         }
-        if (seamTasks.length > 16) {
+        if (seamTasks.length > 4) {
           let cursor = 0;
           const seamWorkers = Math.min(16, seamTasks.length);
           await Promise.all(
@@ -614,6 +649,66 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
         building.current = false;
         forceRedraw((v) => v + 1);
       })().catch((err) => cancelRender(err));
+    }
+  }
+  // 本帧区段全齐但缺的拼缝超过 4 条（例如后台拼缝尚未全完成时镜头急转）：交回多核网格池并行算完，不让主线程单核同步算几十条拼缝卡住 R3F
+  let seamsPending = false;
+  if (!unbuilt.length) {
+    const curKeys = new Set(list.map(sectionKey));
+    const missingSeams: { tag: string; entry: Entry; side: number; a: EdgeStrip; b: EdgeStrip; solidLeaves: boolean }[] = [];
+    for (const q of list) {
+      const entry = cache.get(sectionKey(q));
+      if (!entry?.edges || !entry.kept.V) continue;
+      const sk = keptKey(worldKey, q);
+      for (let side = 0; side < 4; side++) {
+        if (entry.seams[side] !== undefined || entry.kept.seams?.[side]) continue;
+        const [di, dj] = sideStep[side]!;
+        const nbKey = sectionKey({ L: q.L, i: q.i + di, j: q.j + dj });
+        const nb = curKeys.has(nbKey) ? cache.get(nbKey) : undefined;
+        if (!nb?.edges) continue;
+        missingSeams.push({ tag: `${sk}|${side}`, entry, side, a: entry.edges[side]!, b: nb.edges[side ^ 1]!, solidLeaves: q.L >= 1 });
+      }
+    }
+    if (missingSeams.length > 4) {
+      seamsPending = true;
+      if (delayHandle.current === null) {
+        delayHandle.current = delayRender(`体素世界：还有 ${missingSeams.length} 条拼缝`, { timeoutInMilliseconds: 30 * 60 * 1000 });
+        voxelsPending.add(delayHandle);
+      }
+      if (!building.current) {
+        building.current = true;
+        (async () => {
+          const waits: Promise<void>[] = [];
+          const fresh: typeof missingSeams = [];
+          for (const t of missingSeams) {
+            const inFlight = seamPrefetchInFlight.get(t.tag);
+            if (inFlight) {
+              const promote = seamPrefetchPromoters.get(t.tag);
+              if (promote) promote();
+              else promoteMeshJob(t.tag);
+              waits.push(inFlight);
+            } else {
+              fresh.push(t);
+            }
+          }
+          if (fresh.length) {
+            let cursor = 0;
+            const seamWorkers = Math.min(16, fresh.length);
+            waits.push(
+              ...Array.from({ length: seamWorkers }, async () => {
+                while (cursor < fresh.length) {
+                  const t = fresh[cursor++]!;
+                  const mesh = await buildSeamInPool(t.a, t.b, t.side, t.solidLeaves, true);
+                  keepSeam(t.entry.kept, t.side, mesh);
+                }
+              }),
+            );
+          }
+          await Promise.all(waits);
+          building.current = false;
+          forceRedraw((v) => v + 1);
+        })().catch((err) => cancelRender(err));
+      }
     }
   }
   // 不用 group.clear()：three 的 remove 对每个子物体 indexOf + splice，水面多时是平方级
@@ -639,6 +734,8 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
       if (entry.seams[side] === undefined) {
         let mesh = entry.kept.seams?.[side];
         if (!mesh) {
+          // 超过阈值已派给多核网格池，跳过同步建等下一轮重画直接挂齐
+          if (seamsPending) return undefined;
           mesh = buildSeamMesh(entry.edges[side]!, nb.edges[side ^ 1]!, side, q.L >= 1);
           keepSeam(entry.kept, side, mesh);
         }
@@ -811,7 +908,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     }
   }
   // 异步建完、这一次全都挂上了：手动再画一次，画完才放行截图
-  const allBuilt = unbuilt.length === 0;
+  const allBuilt = unbuilt.length === 0 && !seamsPending;
   useEffect(() => () => void voxelsPending.delete(delayHandle), []);
   useEffect(() => {
     if (!allBuilt || delayHandle.current === null) return;
