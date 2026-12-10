@@ -2,10 +2,9 @@
 // 再压成格码按 来源|区段 留着（主线程记着这边有哪些、让丢哪些）；建一次按层拼窗口格码，出各层的光照级场（光体.ts 的 levelField），转交回去。
 // 同一层窗口没变就不重拼格码。方块网格（光体网格.ts）的格码在主线程算好发来（'网格'），只有一层。
 import { buildPackTables, type SectionData } from '../voxel/区段包.ts';
-import { variesByPos } from '../voxel/群系色.ts';
 import { importedSectionVoxels, type SectionContext, type SectionPackInfo, type CutBox, type FlattenArea } from '../voxel/导入区段.ts';
 import { sectionKey } from '../voxel/区段.ts';
-import { emitColors, levelField, fillWindow, sectionCodes, stampExtra, windowKey, type ExtraCell, type LayerCodes, type LightWindow } from './光体.ts';
+import { emitColors, levelField, fillWindow, sectionCodes, sectionCodesFromData, stampExtra, windowKey, type ExtraCell, type LayerCodes, type LightWindow } from './光体.ts';
 
 export type LightWorkerMessage =
   | { type: '来源'; ctx: number; info: SectionPackInfo; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] }
@@ -24,9 +23,11 @@ const build = (msg: Extract<LightWorkerMessage, { type: '建' }>): (Float32Array
   const ctx = contexts.get(msg.ctx);
   if (!ctx) throw new Error(`光体工人没有登记来源 ${msg.ctx}`);
   for (const k of msg.drop) codes.delete(k);
+  const direct = ctx.cutBoxes.length === 0 && ctx.flattenAreas.length === 0;
   for (const { data } of msg.sections) {
     const w = msg.windows.find((x) => x.L === data.L)!;
-    codes.set(`${msg.ctx}|${sectionKey(data)}`, sectionCodes(importedSectionVoxels(data, ctx), w.z0, w.D));
+    const secCodes = direct ? sectionCodesFromData(data, ctx.tables.value, w.z0, w.D) : sectionCodes(importedSectionVoxels(data, ctx), w.z0, w.D);
+    codes.set(`${msg.ctx}|${sectionKey(data)}`, secCodes);
   }
   const layers = msg.windows.map((w, n) => {
     const key = `${msg.ctx}|${msg.extraKey}|${windowKey(w)}`;
@@ -44,7 +45,8 @@ let queue = Promise.resolve();
 self.onmessage = (event: MessageEvent<LightWorkerMessage>) => {
   const msg = event.data;
   if (msg.type === '来源') {
-    contexts.set(msg.ctx, { info: msg.info, tables: buildPackTables(msg.info), variesByPos: msg.info.biome.map(variesByPos), cutBoxes: msg.cutBoxes, flattenAreas: msg.flattenAreas });
+    // 光体格码只读方块种类不看群系色，关闭按位置重算群系色省去逐格噪声查询
+    contexts.set(msg.ctx, { info: msg.info, tables: buildPackTables(msg.info), variesByPos: msg.info.biome.map(() => false), cutBoxes: msg.cutBoxes, flattenAreas: msg.flattenAreas });
     return;
   }
   queue = queue.then(() => handle(msg));
