@@ -68,7 +68,7 @@ export type ReclaimPlan = {
   /** run/运行记录/ 的 JSON（回收.ts 的 planRunRecords） */
   runRecords: WithReasons<PlainFile & { keepMs: number }>[];
   columnSegs: WithReasons<DirEntry>[];
-  /** 体素区段网格本机磁盘缓存（cache/区段网格/<版本>/<分片>/*.gz，写时自带 2 GB LRU 限额，gc 按天数清陈旧项） */
+  /** 体素区段网格本机磁盘缓存（cache/区段网格/<版本>/<分片>/*.gz，写时自带 8 GB LRU 限额，gc 按天数清陈旧项） */
   sectionMeshes?: WithReasons<DirEntry>[];
   /** anim verify frames --save 留的基准图目录（run/逐帧校验/<作品>/<名>/<段键>/） */
   frameCheckImages: WithReasons<DirEntry>[];

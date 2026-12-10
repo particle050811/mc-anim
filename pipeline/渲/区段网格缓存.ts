@@ -20,11 +20,12 @@ const gunzipAsync = promisify(zlib.gunzip);
 export const sectionMeshCacheDir = () => dataPath('cache', '区段网格');
 
 /**
- * 区段网格磁盘缓存硬上限（默认 2 GB）：
- * 按设备调参参考：重体素镜头每套约 130～200 MB（gzip level 1），2 GB 可常驻 10+ 组重镜头供 AI 反复秒开；
- * 硬盘紧张（≤ 512 GB）可收到 1 GB，1 TB+ 硬盘可放宽到 4 GB；也可用环境变量 ANIM_MESH_CACHE_MAX_GB 覆盖，设为 0 关闭缓存。
+ * 区段网格磁盘缓存硬上限（默认 8 GB）：
+ * 按设备调参参考：全仓 5 部作品所有 4K 体素段去重后约 3.5～4 万块、gzip-1 压缩后约 4.5～6.8 GB；
+ * 默认 8 GB 可完整装下全片热缓存而不被 LRU 挤掉，同时挡住改体素核心代码后的多代膨胀；
+ * 硬盘紧张（≤ 512 GB）可收到 2～4 GB，也可用环境变量 ANIM_MESH_CACHE_MAX_GB 覆盖，设为 0 关闭缓存。
  */
-export const defaultSectionMeshCacheMaxBytes = 2 * 1e9;
+export const defaultSectionMeshCacheMaxBytes = 8 * 1e9;
 
 const voxelVersionFiles = [
   'engine/voxel/网格核心.ts',
