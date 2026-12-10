@@ -31,8 +31,8 @@ export const soundUrlFile = '声音地址.生成.ts';
 /** 台词.toml 的一条里生成要用的字段 */
 export type LineRow = { id: string; voice?: string; mouthOpen?: number };
 
-/** 在 Node 里执行一个纯模块，拿默认导出；每次都是新打的一份 */
-export const freshExec = async (file: string, root: string): Promise<Record<string, unknown>> => {
+/** 在 Node 里执行一个纯模块，拿默认导出与 esbuild 收集到的精确输入文件列表；每次都是新打的一份 */
+export const freshExecWithMeta = async (file: string, root: string): Promise<{ mod: Record<string, unknown>; inputs: string[] }> => {
   let out;
   try {
     out = await build({
@@ -40,6 +40,7 @@ export const freshExec = async (file: string, root: string): Promise<Record<stri
       absWorkingDir: root,
       bundle: true,
       write: false,
+      metafile: true,
       platform: 'node',
       format: 'esm',
       jsx: 'automatic',
@@ -51,27 +52,32 @@ export const freshExec = async (file: string, root: string): Promise<Record<stri
     const errs = (e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors;
     throw new Error(errs?.length ? errs.map((x) => (x.location ? `${x.location.file}:${x.location.line}：${x.text}` : x.text)).join('；') : String(e));
   }
+  const inputs = Object.keys(out.metafile?.inputs ?? {}).map((rel) => path.resolve(root, rel));
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-cues-'));
   try {
     const f = path.join(workDir, 'm.mjs');
     fs.writeFileSync(f, out.outputFiles[0]!.text, 'utf8');
-    return (await import(pathToFileURL(f).href)) as Record<string, unknown>;
+    return { mod: (await import(pathToFileURL(f).href)) as Record<string, unknown>, inputs };
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 };
 
-const execSeg = async (segFile: string, root: string): Promise<SegmentDef> => {
-  const m = await freshExec(segFile, root);
-  if (!m.default) throw new Error(`${segFile} 没有 export default`);
-  return m.default as SegmentDef;
+/** 在 Node 里执行一个纯模块，拿默认导出；每次都是新打的一份 */
+export const freshExec = async (file: string, root: string): Promise<Record<string, unknown>> => (await freshExecWithMeta(file, root)).mod;
+
+const execSegWithMeta = async (segFile: string, root: string): Promise<{ segment: SegmentDef; inputs: string[] }> => {
+  const { mod, inputs } = await freshExecWithMeta(segFile, root);
+  if (!mod.default) throw new Error(`${segFile} 没有 export default`);
+  return { segment: mod.default as SegmentDef, inputs };
 };
 
 /** 收集模式执行：要过数的 id 都记下来（表里没有的不报错） */
-export const collectExec = async (segFile: string, root: string): Promise<{ segment: SegmentDef; collected: Set<string> }> => {
+export const collectExec = async (segFile: string, root: string): Promise<{ segment: SegmentDef; collected: Set<string>; inputs: string[] }> => {
   const collected = startCollect();
   try {
-    return { segment: await execSeg(segFile, root), collected };
+    const { segment, inputs } = await execSegWithMeta(segFile, root);
+    return { segment, collected, inputs };
   } finally {
     endCollect();
   }
@@ -192,7 +198,7 @@ export const soundUrlText = (assetIds: readonly string[], assetLock: AssetLock) 
   return lines.join('\n');
 };
 
-export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: string[] };
+export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: string[]; deps: string[] };
 
 const writeIfChanged = (file: string, contentText: string): boolean => {
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === contentText) return false;
@@ -217,12 +223,14 @@ export const generateSeg = async (segFile: string, root: string, env: GenerateEn
   }
   const soundTable = await computeSoundTable(collected.segment, collected.collected, env, onDisk);
   if (writeIfChanged(soundTablePath, soundTableText(soundTable)) && !changed.includes(soundTableFile)) changed.push(soundTableFile);
-  const seg = await execSeg(segFile, root);
+  const { segment: seg, inputs: execInputs } = await execSegWithMeta(segFile, root);
   // 正常执行的 cue 要放的文件都得在表里；段.ts 要是按声音的数分了支、用到收集时没碰到的声音，这里会缺
   const missing = requiredFiles(seg, soundTable).filter((id) => !(id in soundTable.asset));
   if (missing.length) throw new Error(`${segFile}：正常执行用到了收集时没碰到的声音 ${missing.join('、')}（段.ts 按声音的数分了支？），再跑一次 anim cues`);
-  if (writeIfChanged(path.join(segDir, soundUrlFile), soundUrlText(requiredFiles(seg, soundTable), env.assetLock))) changed.push(soundUrlFile);
-  return { segment: seg, 表: soundTable, changed };
+  const soundUrlPath = path.join(segDir, soundUrlFile);
+  if (writeIfChanged(soundUrlPath, soundUrlText(requiredFiles(seg, soundTable), env.assetLock))) changed.push(soundUrlFile);
+  const deps = [...new Set([...collected.inputs, ...execInputs, soundTablePath, soundUrlPath])];
+  return { segment: seg, 表: soundTable, changed, deps };
 };
 
 /**
