@@ -22,9 +22,9 @@ const parseColor = (s: string) => {
 };
 // 按 sRGB 数值插（像素画的渐变）
 /** 太阳、月亮贴图一格 32×32 像素，画出来一个贴图像素 = 方块的一个贴图像素。本体是正中 8×8（第 12～19 个贴图像素，半格见方），外面是光晕 */
-const celestialTile = 32;
-const sunBodyStart = 12;
-const sunBodyLength = 8;
+export const celestialTile = 32;
+export const sunBodyStart = 12;
+export const sunBodyLength = 8;
 
 /** 原版光晕（本体外一圈一圈淡下去，从 40/255 淡到 1/255）不画，换成本体外面这几圈硬边色阶：每圈 宽 个贴图像素，对齐贴图像素格，
  *  颜色 = 原版光晕紧挨本体那一格的颜色 × 亮（叠加上去，太阳偏暖黄、月亮偏蓝）。
@@ -34,23 +34,35 @@ const halo: readonly { width: number; bright: number }[] = [
   { width: 1, bright: 0.5 },
 ];
 
-/** 画一个太阳或月亮：(u0, v0) 是贴图里那一格的左上角，(x0, y0) 是这一格 32×32 画在画布上的左上角，n = 一个贴图像素几个画布像素（坐标都按原版尺寸）。
- *  列 = 贴图横着几格（太阳 1、月相 4）：材质包的高清贴图是原版的 k 倍（k = 宽 ÷ (列 × 32)），一个高清像素画 n / k，光圈也按高清像素宽 */
-const drawCelestial = (ctx: CanvasRenderingContext2D, tex: Png, cols: number, u0: number, v0: number, x0: number, y0: number, n: number, alpha = 1, withHalo = true) => {
+/** 画一个太阳或月亮本体与硬边光圈（全片统一画法，地点/天空.tsx 与 场/2-海上/天.tsx 共用）：
+ *  (u0, v0) 是贴图里那一格（按原版 32×32 计）的左上角；(bx, by) 是正中 8×8 本体画在画布上的左上角；
+ *  m = 一个高清贴图像素占几个画布像素（材质包高清 k 倍时 k = tex.w / (cols * 32)）；调用前需把 ctx.globalCompositeOperation 设为 'lighter'。 */
+export const drawCelestialBody = (
+  ctx: CanvasRenderingContext2D,
+  tex: Png,
+  cols: number,
+  u0: number,
+  v0: number,
+  bx: number,
+  by: number,
+  m: number,
+  alpha = 1,
+  withHalo = true,
+) => {
   const k = tex.w / (cols * celestialTile);
-  const m = n / k;
-  for (let v = sunBodyStart * k; v < (sunBodyStart + sunBodyLength) * k; v++)
-    for (let u = sunBodyStart * k; u < (sunBodyStart + sunBodyLength) * k; u++) {
-      const o = ((v0 * k + v) * tex.w + u0 * k + u) * 4;
+  const bodyPx = sunBodyLength * k;
+  const side = bodyPx * m;
+  for (let dv = 0; dv < bodyPx; dv++)
+    for (let du = 0; du < bodyPx; du++) {
+      const o = (((v0 + sunBodyStart) * k + dv) * tex.w + (u0 + sunBodyStart) * k + du) * 4;
       const a = tex.px[o + 3]!;
       if (!a || !(tex.px[o]! | tex.px[o + 1]! | tex.px[o + 2]!)) continue;
       ctx.fillStyle = `rgba(${tex.px[o]},${tex.px[o + 1]},${tex.px[o + 2]},${(a / 255) * alpha})`;
-      ctx.fillRect(x0 + u * m, y0 + v * m, m, m);
+      ctx.fillRect(bx + du * m, by + dv * m, m, m);
     }
   if (!withHalo) return;
   const haloIndex = (((v0 + sunBodyStart) * k - 1) * tex.w + (u0 + celestialTile / 2) * k) * 4; // 本体正上方紧挨着的那格光晕
   const color = [tex.px[haloIndex]!, tex.px[haloIndex + 1]!, tex.px[haloIndex + 2]!];
-  const bx = x0 + sunBodyStart * n, by = y0 + sunBodyStart * n, side = sunBodyLength * n;
   let inset = 0; // 这一圈内沿离本体几个画布像素
   for (const { width: width, bright } of halo) {
     const t = width * m;
@@ -62,6 +74,12 @@ const drawCelestial = (ctx: CanvasRenderingContext2D, tex: Png, cols: number, u0
     ctx.fillRect(bx + side + inset, by - inset, t, side + 2 * inset);
     inset += t;
   }
+};
+
+/** 画一整格 32×32 天体（(x0, y0) 为整格左上角，n 为一个原版贴图像素占几个画布像素） */
+const drawCelestial = (ctx: CanvasRenderingContext2D, tex: Png, cols: number, u0: number, v0: number, x0: number, y0: number, n: number, alpha = 1, withHalo = true) => {
+  const k = tex.w / (cols * celestialTile);
+  drawCelestialBody(ctx, tex, cols, u0, v0, x0 + sunBodyStart * n, y0 + sunBodyStart * n, n / k, alpha, withHalo);
 };
 
 export type SideSkyProps = {

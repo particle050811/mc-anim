@@ -4,26 +4,24 @@
 // 寿命：系数 = clamp((1 − 年龄/200) × 10, 0, 1)²，字的不透明度 int(255 × 系数 × (1.0 × 0.9F + 0.1F))（聊天不透明度默认 1，float 相加后满亮是 254），
 //   ≤ 3 整行不画。年龄按整刻。不折行：超过聊天宽直接报错（原版会折）。
 import React, { useLayoutEffect, useRef } from 'react';
-import type { ChatLine, ChatSpan } from './聊天栏.tsx';
+import {
+  chatBottomGap,
+  chatLineOpacity255,
+  chatMaxLines,
+  chatSystemBarColor,
+  visibleChatLines,
+  type ChatLine,
+  type ChatSpan,
+} from './聊天栏.tsx';
 import { filmScale, lineHeight, type PixelFont, type TextRun } from './像素字表.ts';
 
 /** 原版设置「聊天栏宽度」（0～1）对应的聊天宽（界面像素）：ChatComponent.getWidth = floor(设置 × 280 + 40)，默认 1 → 320 */
 export const vanillaChatWidth = (setting: number) => Math.floor(setting * 280 + 40);
-const maxLines = 10;
-const bottomGap = 40;
 // ChatComponent：chatOpacity × (double)0.9F + (double)0.1F，默认 chatOpacity 1
 const chatOpacity = Math.fround(0.9) + Math.fround(0.1);
-const panelOpacity = 0.5; // textBackgroundOpacity 默认
-const systemBarColor = '#D0D0D0'; // GuiMessageTag.system()、systemSinglePlayer() 都是 13684944
 
 /** 一行在第几刻（年龄）的不透明度，0～255 整数；null = 不画 */
-export const chatLineOpacity = (age: number): { char: number; bottomAlpha: number } | null => {
-  if (age < 0 || age >= 200) return null;
-  const k = Math.min(1, Math.max(0, (1 - age / 200) * 10)) ** 2;
-  const textAlpha = Math.trunc(255 * k * chatOpacity);
-  if (textAlpha <= 3) return null;
-  return { char: textAlpha, bottomAlpha: Math.trunc(255 * k * panelOpacity) };
-};
+export const chatLineOpacity = (age: number): { char: number; bottomAlpha: number } | null => chatLineOpacity255(age, chatOpacity);
 
 const floatComponent = (c: number) => Math.trunc(Math.fround(Math.fround(c / 255) * 255));
 const fillBox = (ctx: CanvasRenderingContext2D, color: string, a: number, x0: number, y0: number, x1: number, y1: number, s: number, originY: number) => {
@@ -52,16 +50,12 @@ export const PixelChatBar: React.FC<PixelChatBarProps> = ({ lines, 刻: tick, sc
   if (!Number.isInteger(s) || s < 1) throw new Error(`像素聊天栏的缩放要是正整数（成片像素），给的是 ${s}`);
   const ref = useRef<HTMLCanvasElement>(null);
   const uiHeight = Math.ceil((height * filmScale) / s);
-  const bottomRowEdge = uiHeight - bottomGap;
+  const bottomRowEdge = uiHeight - chatBottomGap;
   // 画布盖住 10 行（往下多 1 像素给最底一行的阴影），横向到底板右沿
-  const topY = bottomRowEdge - maxLines * lineHeight;
+  const topY = bottomRowEdge - chatMaxLines * lineHeight;
   const canvasWidth = Math.min(chatWidth + 12, Math.ceil((width * filmScale) / s)) * s;
-  const canvasHeight = (maxLines * lineHeight + 1) * s;
-  const enteredLines = lines
-    .map((line, i) => ({ line, i }))
-    .filter(({ line }) => line.startTick <= tick)
-    .sort((a, b) => b.line.startTick - a.line.startTick || b.i - a.i)
-    .slice(0, maxLines);
+  const canvasHeight = (chatMaxLines * lineHeight + 1) * s;
+  const enteredLines = visibleChatLines(lines, tick);
   useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -75,7 +69,7 @@ export const PixelChatBar: React.FC<PixelChatBarProps> = ({ lines, 刻: tick, sc
       const w = font.textWidth(spans);
       if (w > chatWidth) throw new Error(`聊天行「${spans.map((sp) => sp.text).join('')}」宽 ${w}，超过 ${chatWidth}：原版会折行，像素聊天栏还没做折行`);
       fillBox(ctx, '#000000', a.bottomAlpha, 0, lineBottom - lineHeight, chatWidth + 12, lineBottom, s, topY);
-      if (line.system !== false) fillBox(ctx, systemBarColor, a.char, 0, lineBottom - lineHeight, 2, lineBottom, s, topY);
+      if (line.system !== false) fillBox(ctx, chatSystemBarColor, a.char, 0, lineBottom - lineHeight, 2, lineBottom, s, topY);
       font.draw(ctx, spans, { x: 0, y: 0 }, 4, lineBottom - 8 - topY, line.color ?? '#FFFFFF', s, { shadow: true, opacity: a.char });
     });
   });
