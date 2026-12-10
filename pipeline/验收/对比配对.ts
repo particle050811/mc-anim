@@ -4,9 +4,7 @@
 // 帧是哪段第几帧（复查命令要）：静帧看文件名 <段键>-第N帧；视频看旁边 anim film 写的 manifest.json（试看片带 frames 起点），也可以 --seg 指定。
 import fs from 'node:fs';
 import path from 'node:path';
-import { config } from '../环境/配置.ts';
-import { runCapture } from '../环境/子进程.ts';
-import { videoInfo } from '../渲/探测.ts';
+import { probeFps, videoInfo } from '../渲/探测.ts';
 import { yuvToRgb } from './比较.ts';
 import { pngToRgb } from './帧差.ts';
 import { frameStream, sampleFrames } from './帧流.ts';
@@ -91,12 +89,7 @@ export const pairDirs = (aDir: string, bDir: string): Pick<DiffPlan, 'pairs' | '
   return { pairs, onlyA: [...onlyA], onlyB: [...restB], notes };
 };
 
-/** 视频的帧率（r_frame_rate）；读不出按 60 */
-export const probeFps = (file: string) => {
-  const r = runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', file]).trim();
-  const [n, d] = r.split('/').map(Number);
-  return n && d ? n / d : 60;
-};
+export { probeFps };
 
 type FilmManifest = { file?: { film?: string }; trial?: Record<string, string>; frames?: [number, number]; segment?: { key: string; frameCount: number; filmStartFrame: number; inFrame?: number; freeze?: boolean }[] };
 

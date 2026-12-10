@@ -4,8 +4,9 @@
 import crypto from 'node:crypto';
 import spawn from 'cross-spawn';
 import { config } from '../环境/配置.ts';
-import { lowPriority, runCapture } from '../环境/子进程.ts';
+import { lowPriority } from '../环境/子进程.ts';
 import { registerCleanup } from '../环境/收尾.ts';
+import { probePixelFormat } from '../渲/探测.ts';
 
 export const defaultFrameStep = 24;
 export const blockCols = 16;
@@ -91,7 +92,7 @@ export const frameBytes = (width: number, height: number, pixelFormat: PixelForm
 
 /** 源不是 yuv420p 时 -pix_fmt yuv420p 会经 swscale 换，就不是逐位一样了：拒 */
 export const needsYuv420p = (file: string) => {
-  const f = runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', file]).trim();
+  const f = probePixelFormat(file);
   if (f !== 'yuv420p') throw new Error(`${file} 的像素格式是 ${f}，比画面要 yuv420p（换算公式只认它）`);
 };
 

@@ -6,11 +6,11 @@ import { UsageError, parseArgs } from '../cli/参数.ts';
 import { readReleaseManifest, releaseTableName } from '../分发/发布.ts';
 import { getSpecifiedWork, listWorks, runEachWork, workName } from '../环境/作品.ts';
 import { deliveryRoot } from '../环境/作品数据.ts';
-import { config, dataPath, dataRoot } from '../环境/配置.ts';
+import { dataPath, dataRoot } from '../环境/配置.ts';
 import { codeRoot, commitStatus, inMainCheckout } from '../环境/路径.ts';
-import { runCapture, runCmd, tryRun } from '../环境/子进程.ts';
+import { runCmd, tryRun } from '../环境/子进程.ts';
 import { runChecks } from '../检查/检查.ts';
-import { probeVideo } from '../预览/抽帧.ts';
+import { probeImage, probeVideo } from '../渲/探测.ts';
 import { utcTime } from '../运行记录/记录.ts';
 import { fileSha } from '../验收/段签.ts';
 import { cloneFile } from '../验收/认指纹.ts';
@@ -52,13 +52,6 @@ const help = () =>
     "  anim release new 1206-0654-古城发布版 --name 古城激战 --cover ~/Downloads/封面.png",
     '  anim release upload 应力转动/1206-0702-古城激战 --notes /tmp/说明.md           先预演，用户点头再加 --apply',
   ].join('\n');
-
-const probeImage = (file: string) => {
-  const out = runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file]);
-  const s = (JSON.parse(out) as { streams?: { width: number; height: number }[] }).streams?.[0];
-  if (!s) throw new Error(`${file} 读不出宽高`);
-  return { width: s.width, height: s.height };
-};
 
 const codeState = (): CodeState | null => {
   const s = commitStatus();

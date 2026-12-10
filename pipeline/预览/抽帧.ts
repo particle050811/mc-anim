@@ -7,8 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../环境/配置.ts';
-import { lowPriority, runCapture, runCmd } from '../环境/子进程.ts';
-import { videoInfo } from '../渲/探测.ts';
+import { lowPriority, runCmd } from '../环境/子进程.ts';
+import { probeVideo, type VideoProbe } from '../渲/探测.ts';
 import { frameSelectExpr } from '../验收/帧流.ts';
 
 /** 给 Agent 看的长边（Claude 看图长边超过约 1568 像素先缩小，再大没用） */
@@ -56,21 +56,7 @@ export const decodedFrames = (frames: readonly number[], fps: number | null) =>
 /** select 表达式：帧序号 n（跳转后从 0 数）是不是要的（复用帧流分层括号，避免超过 100 帧爆 ffmpeg 嵌套预算） */
 export const selectExpr = (frames: readonly number[], offset: number) => frameSelectExpr(frames.map((f) => f - offset), true);
 
-export type VideoProbe = { frameCount: number; fps: number | null; width: number; height: number };
-
-/** 帧数和帧率；r_frame_rate、avg_frame_rate 一样才算恒定帧率（fps 不是 null），不一样的从头解 */
-export const probeVideo = (file: string): VideoProbe => {
-  const out = runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate,avg_frame_rate,nb_frames', '-of', 'json', file]);
-  const s = (JSON.parse(out) as { streams?: { width: number; height: number; r_frame_rate?: string; avg_frame_rate?: string; nb_frames?: string }[] }).streams?.[0];
-  if (!s) throw new Error(`${file} 里没有视频流`);
-  const rate = (r?: string) => {
-    const [n, d] = (r ?? '').split('/').map(Number);
-    return n && d ? n / d : null;
-  };
-  const fps = rate(s.r_frame_rate) !== null && s.r_frame_rate === s.avg_frame_rate ? rate(s.r_frame_rate) : null;
-  const frameCount = Number(s.nb_frames) || videoInfo(file).frameCount;
-  return { frameCount, fps, width: s.width, height: s.height };
-};
+export { probeVideo, type VideoProbe };
 
 /** 一组帧的 ffmpeg 参数：给了 fps 就先跳到 (第一帧 − 半帧) 秒，跳完从这一帧数 n */
 export const extractArgs = (o: { video: string; frames: readonly number[]; fps: number | null; full: boolean; pattern: string }): string[] => {

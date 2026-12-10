@@ -26,18 +26,23 @@ import { stageTiming } from '../运行记录/阶段.ts';
 import { readWorkAssetLock, resolveAsset } from '../资产/资产锁.ts';
 import { unnormalizedFile } from '../合成/交付.ts';
 import { toFloat32 } from '../合成/音频.ts';
-import { shareAudioKbps, compressShareAudio, encodeShareVersion, measureLoudness, normalizeFilmSound } from '../合成/成片.ts';
 import { placeFilmSubtitles } from '../合成/段字幕.ts';
-import { srt, subtitleTableTsv } from '../合成/字幕.ts';
 import { cutPieceFormat, cutPieceKey, encoderIdentity, storeCutPiece, takeCutPiece, type CutPieceKeyInput } from '../缓存/剪辑截.ts';
 import { cutSampleRate, cutTableTsv, expandCutList, mixCutSound, mixMusicBed, parseCutList, parseCutMusic, remapScreens, remapTimeline, type CutPiece, type CutSegInfo } from './剪辑表.ts';
 import { renderSegments } from './渲段.ts';
-import { draftFilmDir, resolveFilmTarget, type FilmOutputTarget } from './拼成片.ts';
-import { checkFilmClock, packetClockArgs } from './视频时钟.ts';
+import {
+  draftFilmDir,
+  finalizeFilmDelivery,
+  maybeEncodeShareVersion,
+  muxConcatFilm,
+  normalizeFilmTrack,
+  resolveFilmTarget,
+  writeSubtitleFiles,
+  type FilmOutputTarget,
+} from './成片落地.ts';
 import { timelineFileName } from './时间轴.ts';
 import { buildFilmTimeline } from './时间轴文件.ts';
 
-const truePeakLimit = -1;
 /** 剪辑表配乐的增益：规矩「配乐」整条固定 −12 dB，和 engine/audio/混音.ts 的 musicVolume 同一条规矩（那个模块读渲染输入、不纯，pipeline 引不了，所以在这里另写） */
 const cutMusicGain = 10 ** (-12 / 20);
 
@@ -133,8 +138,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   }
   const unnormalizedPath = path.join(dir, unnormalizedFile);
   runCaptureBytes([ffmpeg, '-v', 'error', '-y', '-f', 'f32le', '-ar', String(cutSampleRate), '-ac', '2', '-i', '-', '-c:a', 'flac', '-sample_fmt', 's16', unnormalizedPath], { input: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength) });
-  const { loudness, silent, margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
-  if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
+  const { margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmTrack(unnormalizedPath, workDir, opts.runRecord);
   timer('声音');
 
   // 画面：一截一个小片，缓存里有的直接链接过来，没有的重压（在渲染闸里排，4K 重压吃满 CPU），再拷流接上、和声音封进一个 mp4
@@ -216,38 +220,27 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   const cacheLine = pieceCacheLine(stats, pieces.length);
   console.log(`== ${cacheLine}`);
   opts.runRecord.log('信息', cacheLine);
-  const concatListPath = path.join(workDir, '接.txt');
-  fs.writeFileSync(concatListPath, pieces.map((p, k) => `file '${piecePaths[k]!.replace(/'/g, "'\\''")}'\nduration ${(p.frameCount / fps).toFixed(9)}\n`).join(''));
-  const filmPath = path.join(dir, `${opts.name}.mp4`);
-  const writingPath = path.join(workDir, '成片.写入中.mp4');
-  await runCmd(lowPriority([ffmpeg, '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concatListPath, '-i', finishedAudioPath, '-map', '0:v', '-map', '1:a', '-c', 'copy', ...packetClockArgs(fps), '-movflags', '+faststart', writingPath]));
-  const outputFrames = videoInfo(writingPath).frameCount;
-  if (outputFrames !== totalFrames) throw new Error(`成片 ${outputFrames} 帧，剪辑表算的是 ${totalFrames} 帧`);
-  checkFilmClock(writingPath, fps, totalFrames);
-  fs.renameSync(writingPath, filmPath);
+  const filmPath = await muxConcatFilm({
+    dir,
+    workDir,
+    name: opts.name,
+    fps,
+    totalFrames,
+    entries: pieces.map((p, k) => ({ file: piecePaths[k]!, frames: p.frameCount })),
+    finishedAudioPath,
+    frameMismatchLabel: '剪辑表算的',
+  });
   timer('压成片');
 
-  let shareInfo: { kbps: number; MB: number; truePeak: number; limitDbfs: number } | null = null;
-  const shareFile = path.join(dir, `${opts.name}-分享版1080p60.mp4`);
-  if (opts.shareVersion) {
-    const shareAudio = compressShareAudio(progress, margin, workDir);
-    shareInfo = { ...(await encodeShareVersion(filmPath, shareAudio.sound, shareFile)), truePeak: measureLoudness(shareFile).truePeak, limitDbfs: shareAudio.limitDbfs };
-    if (shareInfo.truePeak > truePeakLimit) opts.runRecord.log('警告', `分享版真峰值 ${shareInfo.truePeak.toFixed(1)} dBTP，压低限幅 6 次还超过 ${truePeakLimit}`);
-    opts.runRecord.artifacts.push(shareFile);
-    timer('分享版');
-  }
+  const share = await maybeEncodeShareVersion({ dir, workDir, name: opts.name, filmPath, enabled: opts.shareVersion, progress, margin, runRecord: opts.runRecord, timer });
 
   // 表：逐截表、字幕表、SRT（成片帧，从 0 起）
   const fingerprints = new Map(outputs.map((r) => [r.segment.key, r.pictureFingerprint.fingerprint]));
   atomicWrite(path.join(dir, '逐截表.tsv'), cutTableTsv(pieces, fps, fingerprints));
   const files: Record<string, string> = { film: path.basename(filmPath), cutTable: '逐截表.tsv', unnormalizedAudio: unnormalizedFile };
-  if (shareInfo) files.shareVersion = path.basename(shareFile);
+  if (share) files.shareVersion = share.fileName;
   const screens = remapScreens(placeFilmSubtitles(allSegments, fps).屏们, pieces, segMap);
-  if (screens.length) {
-    atomicWrite(path.join(dir, '字幕表.tsv'), subtitleTableTsv(screens, fps));
-    atomicWrite(path.join(dir, `${opts.name}.srt`), srt(screens, fps));
-    Object.assign(files, { subtitleTable: '字幕表.tsv', SRT: `${opts.name}.srt` });
-  }
+  writeSubtitleFiles(dir, opts.name, screens, fps, files);
   try {
     const doc = await buildFilmTimeline({ work: workName(), workRoot: workRoot(), film: opts.name, video: path.basename(filmPath), keys: mainCut.map((s) => s.key), fps, remap: (body) => remapTimeline(body, pieces, segMap, fps) });
     if (doc.frameCount !== totalFrames) throw new Error(`时间轴 ${doc.frameCount} 帧，成片 ${totalFrames} 帧`);
@@ -278,13 +271,10 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
       return { serial: r.segment.serial, key: p.segment!, segmentFile: relativeToCodeRoot(r.segment.segmentFile), pictureFingerprint: r.pictureFingerprint.fingerprint, soundFingerprint: r.soundFingerprint.fingerprint, frameCount: p.frameCount, filmStartFrame: p.filmStart, inFrame: p.from, ...(p.kind === 'freeze' ? { freeze: true } : {}) };
     }),
     subtitles: { screenCount: screens.length },
-    shareVersion: shareInfo && { videoKbps: shareInfo.kbps, audioKbps: shareAudioKbps, MB: Number(shareInfo.MB.toFixed(2)), limitDbfs: Number(shareInfo.limitDbfs.toFixed(2)), truePeakDbtp: shareInfo.truePeak },
+    shareVersion: share ? share.manifestEntry : null,
     file: files,
   };
-  atomicWrite(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  fs.rmSync(workDir, { recursive: true, force: true });
-  timer('写表');
-  opts.runRecord.artifacts.push(filmPath);
+  finalizeFilmDelivery({ dir, workDir, filmPath, manifest, runRecord: opts.runRecord, timer });
   console.log(`成片 ${filmPath}：${manifest.durationSec.toFixed(3)} 秒，${totalFrames} 帧，${finalSound.lufs.toFixed(1)} LUFS，真峰值 ${finalSound.truePeak.toFixed(1)} dBTP`);
   if (outputTarget === 'draft') console.log(`成片已直出草稿（没进交付：草稿只给 Agent 自己看，5 小时没动就删；给人看的不加 --draft，出到交付）在 ${dir}`);
   return { dir, film: filmPath, manifest, pieces, pieceCache: stats };
