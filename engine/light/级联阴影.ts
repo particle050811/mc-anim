@@ -210,19 +210,20 @@ const diskPoints = Array.from({ length: sampleCount }, (_, i) => {
   return `vec2(${(radius * Math.cos(t)).toFixed(6)}, ${(radius * Math.sin(t)).toFixed(6)})`;
 }).join(', ');
 
-// 换掉 three 的 getSunShadow（从函数头到它的 return shadow; 后面那个右括号；打包过的 three 去掉了空行，按正则找）
-const cascadeDefine = /#define SUN_LIGHT_CASCADES \d+/;
-if (!cascadeDefine.test(THREE.ShaderChunk.shadowmap_pars_fragment)) throw new Error('级联阴影：three 的 shadowmap_pars_fragment 变了，SUN_LIGHT_CASCADES 找不到');
-const origChunk = THREE.ShaderChunk.shadowmap_pars_fragment.replace(cascadeDefine, `#define SUN_LIGHT_CASCADES ${cascadeCount}`);
-const funcStart = origChunk.indexOf('float getSunShadow(');
-const tailPattern = /return shadow;\s*\}/g;
-tailPattern.lastIndex = funcStart;
-const tailMatch = funcStart < 0 ? null : tailPattern.exec(origChunk);
-if (!tailMatch) throw new Error('级联阴影：three 的 shadowmap_pars_fragment 变了，getSunShadow 找不到');
-const funcEnd = tailMatch.index + tailMatch[0].length;
-THREE.ShaderChunk.shadowmap_pars_fragment =
-  origChunk.slice(0, funcStart) +
-  /* glsl */ `
+// 换掉 three 的 getSunShadow（从函数头到它的 return shadow; 后面那个右括号；打包过的 three 去掉了空行，按正则找；单测重载模块时已改过则跳过）
+if (!THREE.ShaderChunk.shadowmap_pars_fragment.includes('getSunShadowMasked')) {
+  const cascadeDefine = /#define SUN_LIGHT_CASCADES \d+/;
+  if (!cascadeDefine.test(THREE.ShaderChunk.shadowmap_pars_fragment)) throw new Error('级联阴影：three 的 shadowmap_pars_fragment 变了，SUN_LIGHT_CASCADES 找不到');
+  const origChunk = THREE.ShaderChunk.shadowmap_pars_fragment.replace(cascadeDefine, `#define SUN_LIGHT_CASCADES ${cascadeCount}`);
+  const funcStart = origChunk.indexOf('float getSunShadow(');
+  const tailPattern = /return shadow;\s*\}/g;
+  tailPattern.lastIndex = funcStart;
+  const tailMatch = funcStart < 0 ? null : tailPattern.exec(origChunk);
+  if (!tailMatch) throw new Error('级联阴影：three 的 shadowmap_pars_fragment 变了，getSunShadow 找不到');
+  const funcEnd = tailMatch.index + tailMatch[0].length;
+  THREE.ShaderChunk.shadowmap_pars_fragment =
+    origChunk.slice(0, funcStart) +
+    /* glsl */ `
 		#if defined( SHADOWMAP_TYPE_PCF )
 
 			const vec2 SUN_PCF_DISK[ ${sampleCount} ] = vec2[ ${sampleCount} ]( ${diskPoints} );
@@ -257,19 +258,21 @@ THREE.ShaderChunk.shadowmap_pars_fragment =
 
 		#endif
 
-		float getSunShadow(
+		float getSunShadowMasked(
 			#if defined( SHADOWMAP_TYPE_PCF )
 				sampler2DShadow shadowMap,
 			#else
 				sampler2D shadowMap,
 			#endif
 			SunLightShadow sunLightShadow,
-			int shadowIndex
+			int shadowIndex,
+			bool needShadow
 		) {
 
 			vec4 shadowWorldPosition = vec4( vSunShadowWorldPosition.xyz + vSunShadowWorldNormal * sunLightShadow.shadowNormalBias, 1.0 );
 			vec3 dpx = dFdx( shadowWorldPosition.xyz );
 			vec3 dpy = dFdy( shadowWorldPosition.xyz );
+			if ( !needShadow ) return 1.0;
 			float viewDepth = vSunShadowWorldPosition.w;
 			int cascadeOffset = shadowIndex * SUN_LIGHT_CASCADES;
 			// 半影（米）：近处 ${nearPenumbra} 米，深度从渐变止的一半到渐变止渐变到远一级的半影（第一级的 w 是渐变止，最后一级的 w 是远一级的半影）
@@ -289,5 +292,43 @@ THREE.ShaderChunk.shadowmap_pars_fragment =
 			}
 			return shadow;
 
+		}
+
+		float getSunShadow(
+			#if defined( SHADOWMAP_TYPE_PCF )
+				sampler2DShadow shadowMap,
+			#else
+				sampler2D shadowMap,
+			#endif
+			SunLightShadow sunLightShadow,
+			int shadowIndex
+		) {
+			return getSunShadowMasked( shadowMap, sunLightShadow, shadowIndex, true );
 		}` +
-  origChunk.slice(funcEnd);
+    origChunk.slice(funcEnd);
+}
+
+// 背光面（dot(N, L) <= 0）在 RE_Direct_Physical 中直射光必乘 0，跳过 24/48 次 PCF 阴影采样；
+// 树叶透光（LEAF_TRANSLUCENCY）在 leafIs 为真时背面仍需要阴影值，照常采样。dFdx/dFdy 留在 getSunShadowMasked 分支之前保证 2×2 四元组导数一致。
+if (!THREE.ShaderChunk.lights_fragment_begin.includes('getSunShadowMasked')) {
+  const sunShadowCall = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ) : 1.0;';
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(sunShadowCall)) {
+    throw new Error('级联阴影：three 的 lights_fragment_begin 变了，getSunShadow 调用点找不到');
+  }
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+    sunShadowCall,
+    /* glsl */ `
+		#ifdef TOON
+			bool needSunShadow = true;
+		#else
+			bool needSunShadow = dot( geometryNormal, directLight.direction ) > 0.0;
+			#ifdef USE_CLEARCOAT
+				needSunShadow = needSunShadow || dot( geometryClearcoatNormal, directLight.direction ) > 0.0;
+			#endif
+			#ifdef LEAF_TRANSLUCENCY
+				needSunShadow = needSunShadow || leafIs;
+			#endif
+		#endif
+		directLight.color *= ( directLight.visible && receiveShadow ) ? getSunShadowMasked( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX, needSunShadow ) : 1.0;`,
+  );
+}

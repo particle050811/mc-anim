@@ -9,6 +9,7 @@ import type * as THREE from 'three';
 export const translucencyStrength = 0.25;
 
 const leafLightGlsl = /* glsl */ `
+#define LEAF_TRANSLUCENCY
 bool leafIs;
 void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );

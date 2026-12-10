@@ -233,8 +233,10 @@ float pcCuCoverage(vec2 xz) {
   }
   return mix(cu, st, pcL0B.w);
 }
-float pcCuDensity(vec3 pos, bool detail) {
+float pcCuDensityAt(vec3 pos, bool detail, out float outH, out float outR) {
   float r = length(pos);
+  outR = r;
+  outH = 0.0;
   if (r < PC_CU_R || r > PC_CU_TOP) return 0.0;
   vec2 xz = pos.xz + pcCamXZ;
   vec2 keep = pcKeep(pos, xz);
@@ -242,6 +244,7 @@ float pcCuDensity(vec3 pos, bool detail) {
   if (d < PC_EPS) return 0.0;
   float h = r - pcCuBase(xz);
   if (h < 0.0 || h > PC_CU_T) return 0.0;
+  outH = h;
   float af = h * pcL0B.z;
   if (pcL0B.w > PC_EPS) d = mix(d, clamp(d * pcDampen(clamp(2.0 * af, 0.0, 1.0) * pcLs(0.0, 0.1, af) * pcLs(0.0, 0.6, 1.0 - af)), 0.0, 1.0), pcL0B.w);
   d -= smoothstep(0.2, 1.0, af) * (0.6 - 0.3 * pcL0B.w);
@@ -257,6 +260,10 @@ float pcCuDensity(vec3 pos, bool detail) {
   d = max(d, 0.0);
   d = pcLift(d, mix(pcL0B.x, pcL0B.y, af));
   return d * (0.1 + 0.9 * smoothstep(0.2, 0.7, af));
+}
+float pcCuDensity(vec3 pos, bool detail) {
+  float _h, _r;
+  return pcCuDensityAt(pos, detail, _h, _r);
 }
 
 // ---- 高积云 ----
@@ -399,7 +406,8 @@ PcRes pcCumulus(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
   for (int i = 0; i < PC_CU_MAX; i++) {
     if (i >= steps || T < 0.075) break;
     vec3 p = ro + st * float(i);
-    float dens = pcCuDensity(p, true);
+    float cuH, cuR;
+    float dens = pcCuDensityAt(p, true, cuH, cuR);
     if (dens < PC_EPS) continue;
     float dist = distance(ro, p);
     dens *= smoothstep(1.0, 0.95, dist / 2e4);
@@ -408,7 +416,7 @@ PcRes pcCumulus(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
     vec2 h = pcHash2(fract(p));
     float lod = pcCuOD(p, L, h.x, PC_CU_LIGHT);
     float sod = pcCuOD(p, vec3(0.0, 1.0, 0.0), h.y, PC_CU_AMB);
-    float af = (length(p) - pcCuBase(p.xz + pcCamXZ)) / PC_CU_T;
+    float af = cuH / PC_CU_T;
     float god = mix(dens, 1.0, clamp(af * 2.0 - 1.0, 0.0, 1.0)) * af * PC_CU_T;
     // clouds_cumulus_scattering
     vec2 s = vec2(0.0);
@@ -432,7 +440,7 @@ PcRes pcCumulus(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
     // 不按「离云底多高」衰减：积云从云底往上 0.2 层厚才浓起来（方块 80 格），仰看时看到的是那一截
     if (pcGlow.w > 0.0) {
       vec2 gd = p.xz + pcCamXZ - pcGlow.xy;
-      float gh = length(p) - glowBase;
+      float gh = cuR - glowBase;
       glow += (1.0 - sT) * T / (1.0 + (dot(gd, gd) + gh * gh) / (pcGlow.z * pcGlow.z));
     }
     T *= sT;
@@ -621,14 +629,24 @@ void main() {
   float fwdK = -vdir.z;
   vec3 wdir = mat3(uCamWorld) * vdir;
   float tScene = d >= 1.0 ? -1.0 : (exp2(d * uLogFar) - 1.0) / fwdK;
+  // 远雾（engine/light/高度雾.ts 的 useFarFog）：地形在远雾里染成了天色，云还按深度停在它前面的话，D 外露出地平线的地形会把后面的云挡成
+  // 一块块区段形的缺口（用户 11-16 看到窗外 30 km 的低云被挖成方块）。远雾浓度 a：a = 1 当天空、云一直步进到底；0 < a < 1 停在地形前面的和当天空的两份按 a 混
+  float a = tScene > 0.0 && fogEdge.y > 0.0 ? smoothstep(fogEdge.x, fogEdge.y, tScene * length(wdir.xz)) : 0.0;
+  // 镜头在最低云壳以下且不受远雾透出时，视线撞地或被低于云底的地形完全挡住则三层必全空，提前退出省去天空查表与三层求交
+  if (pcCamR < PC_CU_R && a <= 0.0) {
+    vec3 co = vec3(0.0, pcCamR, 0.0);
+    bool hitPlanet = pcSphere(co, wdir, min(pcCamR - 10.0, PC_R)).y >= 0.0;
+    if (hitPlanet || (tScene >= 0.0 && tScene * PC_S < pcSphere(co, wdir, PC_CU_R).y)) {
+      oCol = vec4(0.0);
+      oDep = vec4(1.0);
+      return;
+    }
+  }
   // 错开量：4×4 Bayer（不随帧变），合成时 4×4 平均掉（见 COMPOSITE_FS）
   const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
   ivec2 bq = ivec2(gl_FragCoord.xy) & 3;
   float dither = (BAYER[bq.y * 4 + bq.x] + 0.5) / 16.0;
   vec3 sky = atmoSkyAt(atmoSky, vec3(wdir.x, -wdir.z, wdir.y));
-  // 远雾（engine/light/高度雾.ts 的 useFarFog）：地形在远雾里染成了天色，云还按深度停在它前面的话，D 外露出地平线的地形会把后面的云挡成
-  // 一块块区段形的缺口（用户 11-16 看到窗外 30 km 的低云被挖成方块）。远雾浓度 a：a = 1 当天空、云一直步进到底；0 < a < 1 停在地形前面的和当天空的两份按 a 混
-  float a = tScene > 0.0 && fogEdge.y > 0.0 ? smoothstep(fogEdge.x, fogEdge.y, tScene * length(wdir.xz)) : 0.0;
   float apparent;
   vec4 c = pcDrawClouds(wdir, sky, a >= 1.0 ? -1.0 : tScene, dither, apparent);
   if (a > 0.0 && a < 1.0) {
@@ -658,9 +676,10 @@ void main() {
 const COMPOSITE_FS = /* glsl */ `
 precision highp float;
 uniform sampler2D tCloud;
+#if DEPTH_ONLY != 0
 uniform sampler2D tCloudDepth;
+#endif
 uniform sampler2D tDepth;
-const bool uDepthOnly = DEPTH_ONLY != 0;
 #if DEPTH_ONLY == 2
 uniform vec2 uAB;
 uniform float uLogFar;
@@ -669,24 +688,35 @@ void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
   ivec2 hi = textureSize(tDepth, 0) - 1;
   float dc = texelFetch(tDepth, c, 0).r;
-  vec4 sum = vec4(0.0);
+#if DEPTH_ONLY != 0
   float wsum = 0.0, dsum = 0.0, asum = 0.0;
   for (int y = -2; y < 2; y++)
     for (int x = -2; x < 2; x++) {
       ivec2 q = clamp(c + ivec2(x, y), ivec2(0), hi);
       float w = exp(-200.0 * abs(texelFetch(tDepth, q, 0).r - dc));
-      vec4 col = texelFetch(tCloud, q, 0);
-      sum += w * col;
+      float ca = texelFetch(tCloud, q, 0).a;
       wsum += w;
-      dsum += w * col.a * texelFetch(tCloudDepth, q, 0).r;
-      asum += w * col.a;
+      dsum += w * ca * texelFetch(tCloudDepth, q, 0).r;
+      asum += w * ca;
     }
-  gl_FragColor = sum / wsum;
-  if (uDepthOnly && gl_FragColor.a < 0.5) discard;
+  if (asum / wsum < 0.5) discard;
+  gl_FragColor = vec4(0.0);
 #if DEPTH_ONLY == 2
   gl_FragDepth = uAB.x / (exp2(min(dsum / asum, dc) * uLogFar) - 1.0) - uAB.y;
 #else
-  gl_FragDepth = uDepthOnly ? min(dsum / asum, dc) : gl_FragCoord.z;
+  gl_FragDepth = min(dsum / asum, dc);
+#endif
+#else
+  vec4 sum = vec4(0.0);
+  float wsum = 0.0;
+  for (int y = -2; y < 2; y++)
+    for (int x = -2; x < 2; x++) {
+      ivec2 q = clamp(c + ivec2(x, y), ivec2(0), hi);
+      float w = exp(-200.0 * abs(texelFetch(tDepth, q, 0).r - dc));
+      sum += w * texelFetch(tCloud, q, 0);
+      wsum += w;
+    }
+  gl_FragColor = sum / wsum;
 #endif
 }`;
 
