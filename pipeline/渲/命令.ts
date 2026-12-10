@@ -10,8 +10,9 @@ import { selectSegs } from '../清单/清单.ts';
 import { isDraft, newPreviewDir } from '../预览/预览.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
-import { renderStillFrames, type StillOutput } from './渲.ts';
-import { renderStillViaDaemon, stopStillDaemons } from './静帧守护.ts';
+import { renderStillFrames, stillFrameList, type StillOutput } from './渲.ts';
+import { renderStillViaDaemon, stopStillDaemons, tryFastDaemonStill } from './静帧守护.ts';
+export { stillFrameList };
 import { bench } from './测速.ts';
 import { parseShading } from './光影试看.ts';
 import { parseTelescope } from './望远.ts';
@@ -47,20 +48,7 @@ export const recordVsDiffFailure = (
   });
 };
 
-export const stillFrameList = (params: string[], segKey: string, totalFrames: number) => {
-  const frames = new Set<number>();
-  for (const argItem of params) {
-    for (const item of argItem.trim().split(/\s*,\s*|\s+/)) {
-      const frameMatch = /^(\d+)(?:-(\d+))?$/.exec(item);
-      if (!frameMatch) throw new UsageError(`帧号要是非负整数或闭区间：${item}`);
-      const startFrame = Number(frameMatch[1]), endFrame = Number(frameMatch[2] ?? frameMatch[1]);
-      if (startFrame > endFrame) throw new UsageError(`帧范围起点比终点大：${item}`);
-      if (endFrame >= totalFrames) throw new UsageError(`${segKey} 只有 ${totalFrames} 帧，没有第 ${endFrame} 帧`);
-      for (let frame = startFrame; frame <= endFrame; frame++) frames.add(frame);
-    }
-  }
-  return [...frames];
-};
+// stillFrameList 正本在 渲.ts，上方 re-export 保持对外一致
 
 /**
  * 出原样（成片档倍数的 PNG）：给用户看的（主题不以「工作-」开头）、要逐像素比的（--per-frame、--vs、--baseline、--baseline-name）、
@@ -107,14 +95,48 @@ export const renderCommands: Record<string, Command> = {
       if (!selector || !frameArgs.length || !p.value['--to-preview']) throw new UsageError('要 anim still <段> <帧…> --to-preview <主题>');
       await casualReclaim();
       const cues = await runCuesBeforeRender();
+      const level = parseLevel(p.value['--level']);
+      for (const flag of ['--finer', '--truth']) if (p.toggles.has(flag) && !p.value['--tele']) throw new UsageError(`${flag} 要和 --tele 一起给（整帧看就写 --tele 0,0,<全宽>）`);
+      if (p.value['--shading'] && p.value['--tele']) throw new UsageError('--shading 和 --tele 不能同时给');
+      const vs = p.value['--vs'];
+      const full = p.toggles.has('--full') || process.env[fullStillEnv] === '1';
+      const comparing = p.toggles.has('--per-frame') || !!vs || p.toggles.has('--baseline') || p.value['--baseline-name'] !== undefined;
+      const output = stillOutputFor({ topic: p.value['--to-preview'], level, full, comparing, telescope: !!p.value['--tele'] });
+      const useDaemon = !vs && !p.toggles.has('--no-daemon') && process.env.ANIM_STILL_DAEMON !== '0' && !p.value['--shading'] && !p.value['--tele'];
+      if (useDaemon) {
+        const trial = trialStillPlan(p);
+        const dir = newPreviewDir(p.value['--to-preview']);
+        const fast = await tryFastDaemonStill({
+          selector,
+          frameArgs,
+          level,
+          outDir: dir,
+          frameByFrame: p.toggles.has('--per-frame'),
+          output,
+          trial: trial?.groups,
+          onVariantDone: trial && ((v) => trial.done.push(v)),
+          cuesFailed: cues.failed,
+        });
+        if (fast) {
+          const note = outputNote(output, fast.segSize);
+          if (note) console.error(note);
+          runRecord.artifacts.push(...fast.files);
+          if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: fast.segKey, frames: fast.frames, image: output.image })));
+          console.log(`静帧在 ${dir}`);
+          return;
+        }
+        // 未命中快路径时删掉刚才建的空预览目录，让常规路径正常走
+        try {
+          if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+        } catch {
+          // 忽略
+        }
+      }
       const segments = await selectSegs([selector]);
       if (segments.length !== 1) throw new UsageError(`still 一次只渲一段，「${selector}」对上了 ${segments.length} 段`);
       checkSelectedSegCues(cues, segments);
       const seg = segments[0]!;
       const frames = stillFrameList(frameArgs, seg.key, segFrameCount(seg.segment, filmProfile().fps));
-      const level = parseLevel(p.value['--level']);
-      for (const flag of ['--finer', '--truth']) if (p.toggles.has(flag) && !p.value['--tele']) throw new UsageError(`${flag} 要和 --tele 一起给（整帧看就写 --tele 0,0,<全宽>）`);
-      if (p.value['--shading'] && p.value['--tele']) throw new UsageError('--shading 和 --tele 不能同时给');
       const outputScale = level === '预览' ? 1 : filmProfile().renderMultiplier;
       let telescope;
       try {
@@ -122,10 +144,6 @@ export const renderCommands: Record<string, Command> = {
       } catch (e) {
         throw new UsageError((e as Error).message);
       }
-      const vs = p.value['--vs'];
-      const full = p.toggles.has('--full') || process.env[fullStillEnv] === '1';
-      const comparing = p.toggles.has('--per-frame') || !!vs || p.toggles.has('--baseline') || p.value['--baseline-name'] !== undefined;
-      const output = stillOutputFor({ topic: p.value['--to-preview'], level, full, comparing, telescope: !!telescope });
       const note = outputNote(output, seg.segment);
       if (note) console.error(note);
       if (vs) {
@@ -151,7 +169,6 @@ export const renderCommands: Record<string, Command> = {
       }
       const trial = trialStillPlan(p);
       const dir = newPreviewDir(p.value['--to-preview']);
-      const useDaemon = !p.toggles.has('--no-daemon') && process.env.ANIM_STILL_DAEMON !== '0' && !p.value['--shading'] && !telescope;
       let products: string[] | null = null;
       if (useDaemon) {
         products = await renderStillViaDaemon(segments[0]!, frames, level, dir, { frameByFrame: p.toggles.has('--per-frame'), trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)), output });

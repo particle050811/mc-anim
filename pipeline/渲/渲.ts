@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { UsageError } from '../cli/参数.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { shadingEnvName, type ShadingConfig } from './光影试看.ts';
 import { telescopeEnvName, type TelescopeConfig } from './望远.ts';
@@ -134,6 +135,22 @@ export const renderFramesSamePage = (
 
 /** 静帧文件名：<段键>-第NNNN帧<后缀>.png；Agent 自己看的是 .jpg，和原样的不会互相顶掉 */
 export const stillFile = (outDir: string, segKey: string, frame: number, suffix = '', ext = 'png') => path.join(outDir, `${segKey}-第${String(frame).padStart(4, '0')}帧${suffix}.${ext}`);
+
+/** 解析 anim still 的帧参数（空格、逗号或闭区间起-止）并校验范围 */
+export const stillFrameList = (params: string[], segKey: string, totalFrames: number) => {
+  const frames = new Set<number>();
+  for (const argItem of params) {
+    for (const item of argItem.trim().split(/\s*,\s*|\s+/)) {
+      const frameMatch = /^(\d+)(?:-(\d+))?$/.exec(item);
+      if (!frameMatch) throw new UsageError(`帧号要是非负整数或闭区间：${item}`);
+      const startFrame = Number(frameMatch[1]), endFrame = Number(frameMatch[2] ?? frameMatch[1]);
+      if (startFrame > endFrame) throw new UsageError(`帧范围起点比终点大：${item}`);
+      if (endFrame >= totalFrames) throw new UsageError(`${segKey} 只有 ${totalFrames} 帧，没有第 ${endFrame} 帧`);
+      for (let frame = startFrame; frame <= endFrame; frame++) frames.add(frame);
+    }
+  }
+  return [...frames];
+};
 
 /**
  * 多帧默认同页连出（第一帧之后不用从头读地形）；逐帧 = 每帧一个新页面，等于旧做法。两边文件名一样，已有的文件都不覆盖。
