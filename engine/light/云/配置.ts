@@ -5,8 +5,28 @@
 // 这部分移植自 Photon：Photon Shaders License Agreement, Copyright © 2021-2025 Benjamin Stott ("SixthSurge")，许可证全文见 engine/light/大气/Photon-LICENSE.txt。
 import { clamp01, easeOutQuad, lerp, linearstep, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
 
-/** 方块到云空间的倍数（同 大气/云.ts 的 CLOUDS_SCALE，用户 10-14 定的 3） */
+/** 方块到云空间的倍数（用户 10-14 定的 3） */
 export const cloudSpaceMult = 3;
+
+/** Photon 默认三层风（settings.glsl）：速度为云空间米/秒，角度为世界 (x, z) 方向角（度） */
+export const photonCloudWind = {
+  cumulus: { speed: 25, angleDeg: 30 },
+  altocumulus: { speed: 25, angleDeg: 60 },
+  cirrus: { speed: 40, angleDeg: 90 },
+} as const;
+
+/** 把 Photon 云空间风（米/秒、度）换算成云层配置的场景坐标风速（格/秒，x 东、y 北） */
+export const photonWindToScene = ({ speed, angleDeg }: { speed: number; angleDeg: number }): readonly [number, number] => {
+  const rad = (angleDeg * Math.PI) / 180;
+  return [(speed * Math.cos(rad)) / cloudSpaceMult, (-speed * Math.sin(rad)) / cloudSpaceMult];
+};
+
+/** 三个默认层在第 sec 秒的云空间位移（米，世界 (x, z)） */
+export const photonWindOffsets = (sec: number): [number, number][] =>
+  [photonCloudWind.cumulus, photonCloudWind.altocumulus, photonCloudWind.cirrus].map(({ speed, angleDeg }) => {
+    const a = (angleDeg * Math.PI) / 180;
+    return [speed * Math.cos(a) * sec, speed * Math.sin(a) * sec];
+  });
 
 // 算法表（编号和出处见 .agents/memory/画面/云.md 第 1 节；用户 11-04「可以配置算法」）。前四种在光影层画（./着色器.ts 一种一段 GLSL）；
 // 原版方块是场景里的网格，光影层跳过它，由场景挂 ./原版方块.tsx；叠片、拉伸2D、烘焙体素只占了名字，配了报错（还没做）。
@@ -81,13 +101,15 @@ export type CloudQuality = {
   tightShell: boolean;
   /** 输入一样时复用上一帧的云（逐像素比深度）：字节不变，乱序出帧就现算 */
   reuse: boolean;
+  /** 首层积云朝太阳光学厚度预烘进 128×128×32 表（静态/慢机位省 13%～16%；3D 飞行移动机位每帧重烘反而引入粗格误差，默认关） */
+  sunBake?: boolean;
 };
 
-/** 精确 = 同 大气/云.ts（2-日落划船 等用户看过的画面逐字节一样）；快 = 用户 11-04 定的 B 类（画面会变，要过目）。
+/** 精确 = 原版全分辨率步数；快 = 用户 11-04 定的 B 类（画面会变，要过目）。
  *  快 留 Bayer、不开远步增、步数倍 3：半分辨率时放大的 4×4 帐篷权正好把 Bayer 的 16 档平均掉，蓝噪声、远步增 1.02、步数倍 2 在 2-收集快乐 地平线那团背光的云上都起颗粒（静帧比过，见 .agents/memory/画面/云.md 第 3 节） */
 export const qualityTiers = {
-  精确: { resolution: 1, stepMult: 4, lightStep: 6, scatterCount: 8, dither: 'Bayer', farStepGrowth: 1, tightShell: false, reuse: true },
-  快: { resolution: 0.5, stepMult: 3, lightStep: 4, scatterCount: 4, dither: 'Bayer', farStepGrowth: 1, tightShell: true, reuse: true },
+  精确: { resolution: 1, stepMult: 4, lightStep: 6, scatterCount: 8, dither: 'Bayer', farStepGrowth: 1, tightShell: false, reuse: true, sunBake: true },
+  快: { resolution: 0.5, stepMult: 3, lightStep: 4, scatterCount: 4, dither: 'Bayer', farStepGrowth: 1, tightShell: true, reuse: true, sunBake: true },
 } as const satisfies Record<string, CloudQuality>;
 export type QualityTierName = keyof typeof qualityTiers;
 
@@ -108,9 +130,15 @@ export type CloudConfig = {
   quality?: QualityTierName | ({ 档?: QualityTierName } & Partial<CloudQuality>);
 };
 
-/** 一帧里场景给的事（光影场.云）：洞 = 让开的竖直圆柱 [x, y, 半径, 软边]（格），亮 = 云底被照亮的一块，曝光倍 乘在曝光上 */
+/** 一帧里场景给的事（光影场.云 / 3D 场景云）：洞 = 让开的竖直圆柱 [x, y, 半径, 软边]（格），亮 = 云底被照亮的一块，曝光倍 乘在曝光上；add = 高积云层加云圈 [x, y, 半径]（最多 4 朵）；near = 镜头周围去云 [半径, 软边] */
 export type CloudBaseLight = { 心: readonly [number, number]; radius: number; strength: number; 色: string };
-export type CloudScene = { hole?: readonly [number, number, number, number]; brightness?: CloudBaseLight; exposureMult?: number };
+export type CloudScene = {
+  hole?: readonly [number, number, number, number];
+  brightness?: CloudBaseLight;
+  exposureMult?: number;
+  add?: readonly (readonly [number, number, number])[];
+  near?: readonly [number, number];
+};
 
 export const defaultWeather = { temperature: 0.5, humidity: 0.55, wind: 0.6 } as const;
 
