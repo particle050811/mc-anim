@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { PackageInfo, TrimInfo } from '../../../engine/voxel/区段包.ts';
+import { cloneOrCopy } from '../../环境/去重.ts';
 import { loadVoxelLib } from '../体素库.ts';
 import { decodeTileFile, readTileIndex } from '../烘焙/读区段.ts';
 import { tileHeadsOf } from '../烘焙/包信息.ts';
@@ -71,14 +72,20 @@ export const writeTrimmed = async (fullDir: string, full: FullRecordFile, table:
     const src = path.join(fullDir, f);
     if (!fs.statSync(src).isFile() || f.startsWith('.') || f === '包.json') continue;
     if (!f.endsWith('.块')) {
-      fs.copyFileSync(src, path.join(to, f));
+      cloneOrCopy(src, path.join(to, f));
       continue;
     }
     const [ti, tj] = tileOf(f);
     const buf = fs.readFileSync(src), index = decodeTileFile(voxelLib, src, buf);
+    const allSections = [...P.tileSections(index)];
+    // 整块区段全留时直接 APFS 克隆原块文件，零额外磁盘块且省去重编开销
+    const kept = allSections.filter((s) => want.has(sectionKey(s.id)));
+    if (kept.length === allSections.length) {
+      cloneOrCopy(src, path.join(to, f));
+      continue;
+    }
     // encodeTile 按级、级内项号排，和完整包里的先后一样，挨着的区段还挨着（页面并成一次 Range）
-    const kept = [...P.tileSections(index)].filter((s) => want.has(sectionKey(s.id))).map((s) => ({ id: s.id, bytes: buf.subarray(s.off, s.off + s.len) }));
-    fs.writeFileSync(path.join(to, f), Buffer.concat(P.encodeTile(ti, tj, index.coarsestLevel, kept)));
+    fs.writeFileSync(path.join(to, f), Buffer.concat(P.encodeTile(ti, tj, index.coarsestLevel, kept.map((s) => ({ id: s.id, bytes: buf.subarray(s.off, s.off + s.len) })))));
   }
   const info = JSON.parse(fs.readFileSync(path.join(fullDir, '包.json'), 'utf8')) as PackageInfo;
   if (info.trim) throw new Error(`${fullDir} 已经是裁过的包（从 ${info.trim.from} 裁），要从完整包裁`);

@@ -466,8 +466,8 @@ export const planStaging = (entries: readonly StagingEntry[], now: number): With
 
 export type WebpackEntry = DirEntry & { env: string; version: string; hash: string | null };
 export type PlannedWebpackEntry = WithReasons<WebpackEntry> & { overLimit?: boolean };
-/** 单目录大小上限（2 GB）：正常单代打包约 300～600 MB；webpack 5 默认 60 天不合并旧 .pack，高频迭代会把单目录滚到 10 GB+ */
-export const defaultWebpackMaxBytes = 2 * 1e9;
+/** 单目录大小上限（1.2 GB）：正常单代打包约 300～600 MB；webpack 5 默认 60 天不合并旧 .pack，高频迭代会把单目录滚到数 GB */
+export const defaultWebpackMaxBytes = 1.2 * 1e9;
 /** 超上限删除前的活跃保护窗（15 分钟）：避免删到正在写入打包缓存的目录 */
 export const webpackActiveGuardMs = 15 * 60 * 1000;
 const envDirPattern = /^remotion-([a-z]+)-(\d+\.\d+\.\d+(?:[-+][\w.]+)?)$/;

@@ -85,7 +85,7 @@ export type ReclaimPlan = {
   reportOnly: { 位置: string; purpose: string; size: number }[];
   /** 只报告不删 */
   unknownGroups: { 位置: string; entryList: DirEntry[] }[];
-  dedupePlan: { group: DedupGroup[]; ledger: DedupLedger; canDedupe: boolean; sha: ShaCache['stats'] } | null;
+  dedupePlan: { group: DedupGroup[]; ledger: DedupLedger; canDedupe: boolean; sha: ShaCache['stats']; includeTerrain?: boolean } | null;
   warnings: string[];
 };
 
@@ -172,6 +172,31 @@ const installedRemotionVersion = (checkout: string): string | null => {
 };
 
 const keptMedia = (plan: ReclaimPlan) => plan.media.filter((f) => f.reason.length);
+/** 保留中的地形版本目录里的实体文件（≥ 4 KB，跳过本轮待删旧地形），参与 APFS 块克隆去重 */
+const keptTerrainFiles = (plan: ReclaimPlan, skipTerrain: boolean): { path: string; size: number; modifiedAt: number }[] => {
+  if (skipTerrain) return [];
+  const root = terrainRoot();
+  if (!fs.existsSync(root)) return [];
+  const deletingDirs = new Set(plan.oldTerrain.filter((d) => !d.reason.length).map((d) => path.resolve(d.path)));
+  const out: { path: string; size: number; modifiedAt: number }[] = [];
+  for (const packEntry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!packEntry.isDirectory() || packEntry.name.startsWith('.')) continue;
+    const packDir = path.join(root, packEntry.name);
+    for (const verEntry of fs.readdirSync(packDir, { withFileTypes: true })) {
+      if (!verEntry.isDirectory() || verEntry.name.startsWith('.')) continue;
+      const verDir = path.join(packDir, verEntry.name);
+      if (deletingDirs.has(path.resolve(verDir))) continue;
+      for (const f of fs.readdirSync(verDir, { withFileTypes: true })) {
+        if (!f.isFile() || f.name.startsWith('.')) continue;
+        const p = path.join(verDir, f.name);
+        const st = fs.statSync(p);
+        if (st.size >= 4096) out.push({ path: p, size: st.size, modifiedAt: st.mtimeMs });
+      }
+    }
+  }
+  return out;
+};
+const dedupTargets = (plan: ReclaimPlan, workFiltered: boolean) => [...keptMedia(plan), ...keptTerrainFiles(plan, workFiltered)];
 const pendingDeleteByInode = (plan: ReclaimPlan) => {
   const m = new Map<string, number>();
   for (const f of plan.media) if (!f.reason.length) m.set(f.inode, (m.get(f.inode) ?? 0) + 1);
@@ -322,11 +347,12 @@ export const computeReclaimPlan = async (o: ReclaimOptions, onProgress: (s: stri
     const ledger = readLedger(dedupLedgerFile());
     const shaCache = new ShaCache(shaCacheFile(), dataRoot());
     // 克隆不了的平台连 sha 也不算：同大小的有几十 GB，算了也只是报个做不了的数
+    const includeTerrain = !o.work.length;
     if (canClone()) {
-      const dupGroups = await findDuplicates(keptMedia(plan), ledger, relativeDataKey, { progress: onProgress, extraDeletes: pendingDeleteByInode(plan), shaCache: shaCache });
+      const dupGroups = await findDuplicates(dedupTargets(plan, !includeTerrain), ledger, relativeDataKey, { progress: onProgress, extraDeletes: pendingDeleteByInode(plan), shaCache: shaCache });
       shaCache.存();
-      plan.dedupePlan = { group: dupGroups, ledger, canDedupe: true, sha: shaCache.stats };
-    } else plan.dedupePlan = { group: [], ledger, canDedupe: false, sha: shaCache.stats };
+      plan.dedupePlan = { group: dupGroups, ledger, canDedupe: true, sha: shaCache.stats, includeTerrain };
+    } else plan.dedupePlan = { group: [], ledger, canDedupe: false, sha: shaCache.stats, includeTerrain };
   }
   return plan;
 };
@@ -394,7 +420,8 @@ export const runReclaim = async (plan: ReclaimPlan, o: Pick<ReclaimOptions, 'rec
   for (const d of plan.deliveries) if (!d.reason.length) removeFile(d.path, d.size, withinDays(o.recentDays), true);
   if (plan.dedupePlan?.canDedupe && plan.dedupePlan.group.length) {
     const shaCache = new ShaCache(shaCacheFile(), dataRoot());
-    const dupGroups = await findDuplicates(keptMedia(plan).filter((f) => fs.existsSync(f.path)), plan.dedupePlan.ledger, relativeDataKey, { shaCache: shaCache });
+    const targets = dedupTargets(plan, plan.dedupePlan.includeTerrain === false).filter((f) => fs.existsSync(f.path));
+    const dupGroups = await findDuplicates(targets, plan.dedupePlan.ledger, relativeDataKey, { shaCache: shaCache });
     const d = executeDedup(dupGroups, plan.dedupePlan.ledger, relativeDataKey);
     r.cloneCount = d.cloneCount;
     r.cloneSavedBytes = d.省;

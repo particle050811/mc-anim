@@ -105,6 +105,19 @@ export const findDuplicates = async (dedupFiles: readonly DedupFile[], ledger: D
 
 export const savableBytes = (groups: readonly DedupGroup[]) => groups.reduce((n, g) => n + g.省, 0);
 
+/** 优先用 APFS 块克隆复制文件（零额外磁盘块），不支持或跨卷时自动回退普通拷贝 */
+export const cloneOrCopy = (sourcePath: string, targetPath: string) => {
+  if (canClone()) {
+    try {
+      runCapture(['cp', '-c', sourcePath, targetPath]);
+      return;
+    } catch {
+      fs.rmSync(targetPath, { force: true });
+    }
+  }
+  fs.copyFileSync(sourcePath, targetPath);
+};
+
 /** 把 目标 换成 源 的克隆（APFS 共享块），保留 目标 原来的修改时间；返回新的 stat */
 export const cloneReplace = (sourcePath: string, targetPath: string): fs.Stats => {
   const st = fs.statSync(targetPath);
