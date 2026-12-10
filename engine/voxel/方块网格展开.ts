@@ -107,7 +107,7 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
           col[cc + 1] = LIN[data[atB + 21]!]!;
           col[cc + 2] = LIN[data[atB + 22]!]!;
           if (cn === 4) col[cc + 3] = data[atB + 23]! / 255;
-          if (hasRect) {
+          if (flatRects) {
             const rectIdx = u32[atF + 6]!;
             if (rectIdx > 0) {
               const rOff = (rectIdx - 1) * 4;

@@ -186,6 +186,7 @@ export const decodeAudioToS16 = (filePath: string): Promise<Int16Array> =>
 
 /** 这段是否能走纯声明离线混音：有生成的声音表和声音地址、画面通过声音地址放声且未手挂音频组件、叠层不含音频组件。能则返回解析后的 SoundTable，否则返回 null 回退 Remotion */
 export const readOfflineSoundTable = (seg: SegInfo): SoundTable | null => {
+  if (!seg.目录) return null;
   const tablePath = path.join(seg.目录, soundTableFile);
   const urlPath = path.join(seg.目录, soundUrlFile);
   const picPath = path.join(seg.目录, '画面.tsx');
