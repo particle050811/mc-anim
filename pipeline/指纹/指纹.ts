@@ -45,7 +45,7 @@ export { lockedVersion };
 const keyDependencies = ['remotion', '@remotion/bundler', '@remotion/renderer', '@remotion/media', '@remotion/three', 'three', 'react', 'react-dom', 'webpack', 'esbuild'];
 /** 外壳入口是所选作品的 index.ts（和 渲.ts 的 entryPoint 同一个） */
 const shellEntry = () => relativeToCodeRoot(path.join(workRoot(), 'index.ts'));
-const bundleRuleFiles = ['pipeline/资产/webpack.ts', 'pipeline/资产/ogg解码.cjs', 'pipeline/资产/媒体字面量.cjs'];
+const bundleRuleFiles = ['pipeline/资产/webpack.ts', 'pipeline/资产/ogg解码.cjs', 'pipeline/资产/媒体字面量.cjs', 'pipeline/资产/方块表编译.cjs'];
 /** 闭包里有它的段记场内起秒（云随风） */
 export const sceneClockModule = 'engine/light/大气/云.ts';
 

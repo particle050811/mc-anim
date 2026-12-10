@@ -30,6 +30,7 @@ export const defaultSectionMeshCacheMaxBytes = 8 * 1e9;
 const voxelVersionFiles = [
   'engine/voxel/网格核心.ts',
   'engine/voxel/真实方块表.ts',
+  'engine/voxel/方块表编译.ts',
   'engine/voxel/方块表快照.ts',
   'engine/voxel/导入区段核心.ts',
   'engine/voxel/区段数据.ts',

@@ -3,6 +3,7 @@
 // 本模块不引 真实方块表.ts（只做 import type），因此不会把 方块表.json 拉进 Worker 包。
 import { defaultBiomeColors } from './群系色.ts';
 import { pickWeighted } from './方块随机.ts';
+import { createLazyFaceTable, type CompactFaceStore } from './方块表编译.ts';
 import type { BlockTable } from './真实方块表.ts';
 import type { PackTable } from './区段数据.ts';
 import { noBiome } from './区段数据.ts';
@@ -11,6 +12,9 @@ import { noBiome } from './区段数据.ts';
 export type MesherBlockTable = {
   voxelFromState: (state: string) => number;
   faceTable: readonly Float32Array[];
+  /** 惰性展开后的普通数组缓存与取面函数（网格热循环直读，绕开 Proxy 开销） */
+  faceCache?: (Float32Array | undefined)[];
+  getFaces?: (voxel: number) => Float32Array;
   textureGlow: Uint8Array;
   blockNames: readonly string[];
   pickVariant: (voxel: number, x: number, y: number, z: number) => number;
@@ -47,9 +51,7 @@ export type MeshBlockTableSnapshot = {
   variantWeightEnd: Int32Array;
   variantBase: Int32Array;
   shaderSet: Int32Array;
-  facePool: Float32Array;
-  faceOffset: Int32Array;
-  faceLength: Int32Array;
+  compactFaces: CompactFaceStore;
   blockBaseId: Int32Array;
   doorFlag: Uint8Array;
 };
@@ -81,32 +83,11 @@ const castleDoorRe = /^twilightforest:(pink|yellow|blue|violet)_castle_door(\[|$
 const meshSnapshotCache = new WeakMap<BlockTable, MeshBlockTableSnapshot>();
 const sectionSnapshotCache = new WeakMap<BlockTable, SectionBlockTableSnapshot>();
 
-/** 把主线程已建好的 BlockTable 打包成网格工人快照（按引用去重共用 Float32Array 面池） */
+/** 把主线程已建好的 BlockTable 打包成网格工人快照（仅传 ~2.9 MB 紧凑几何面组，较旧 83.9 MB 展开池小 29×） */
 export const packMeshBlockTable = (table: BlockTable): MeshBlockTableSnapshot => {
   const cached = meshSnapshotCache.get(table);
   if (cached) return cached;
   const totalSize = table.faceTable.length;
-  const uniquePools = new Map<Float32Array, number>();
-  let totalFloats = 0;
-  const faceOffset = new Int32Array(totalSize);
-  const faceLength = new Int32Array(totalSize);
-  for (let v = 0; v < totalSize; v++) {
-    const buf = table.faceTable[v]!;
-    faceLength[v] = buf.length;
-    if (!buf.length) {
-      faceOffset[v] = 0;
-      continue;
-    }
-    let off = uniquePools.get(buf);
-    if (off === undefined) {
-      off = totalFloats;
-      uniquePools.set(buf, off);
-      totalFloats += buf.length;
-    }
-    faceOffset[v] = off;
-  }
-  const facePool = new Float32Array(totalFloats);
-  for (const [buf, off] of uniquePools) facePool.set(buf, off);
 
   const baseNameIds = new Map<string, number>();
   const blockBaseId = new Int32Array(totalSize);
@@ -138,9 +119,7 @@ export const packMeshBlockTable = (table: BlockTable): MeshBlockTableSnapshot =>
     variantWeightEnd: table.variantTables.weightEnd,
     variantBase: table.variantTables.base,
     shaderSet: table.variants.shaderSet,
-    facePool,
-    faceOffset,
-    faceLength,
+    compactFaces: table.compactFaces,
     blockBaseId,
     doorFlag,
   };
@@ -148,15 +127,10 @@ export const packMeshBlockTable = (table: BlockTable): MeshBlockTableSnapshot =>
   return snap;
 };
 
-/** 网格工人侧：零拷贝 subarray 视图还原 MesherBlockTable（约 < 1 ms） */
+/** 网格工人侧：零拷贝挂接紧凑面存储并按需展开（约 < 0.1 ms，仅展开本区段实际用到的几百种体素） */
 export const unpackMeshBlockTable = (snap: MeshBlockTableSnapshot): MesherBlockTable => {
-  const totalSize = snap.faceOffset.length;
-  const empty = new Float32Array(0);
-  const faceTable: Float32Array[] = new Array(totalSize);
-  for (let v = 0; v < totalSize; v++) {
-    const len = snap.faceLength[v]!;
-    faceTable[v] = len ? snap.facePool.subarray(snap.faceOffset[v]!, snap.faceOffset[v]! + len) : empty;
-  }
+  const totalSize = snap.full.length;
+  const { faceTable, faceCache, getFaces } = createLazyFaceTable(snap.compactFaces, totalSize);
   const { voxelCount: tableSize, variantFrom, variantCount, variantMode, variantWeightEnd, variantBase, shaderSet, stoneVoxel } = snap;
   const pickVariant = (voxel: number, x: number, y: number, z: number) => {
     const count = voxel < tableSize ? variantCount[voxel]! : 0;
@@ -167,6 +141,8 @@ export const unpackMeshBlockTable = (snap: MeshBlockTableSnapshot): MesherBlockT
   return {
     voxelFromState: (state: string) => (state === 'minecraft:stone' ? stoneVoxel : 0),
     faceTable,
+    faceCache,
+    getFaces,
     textureGlow: snap.textureGlow,
     blockNames: [],
     pickVariant,

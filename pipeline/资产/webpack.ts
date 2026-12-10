@@ -20,6 +20,7 @@ type Compiler = { hooks: { normalModuleFactory: { tap: (name: string, fn: (nmf: 
 type NMF = { hooks: { beforeResolve: { tap: (name: string, fn: (data: { request: string }) => void) => void } } };
 
 const queryKey = 'anim资产';
+const blockTableAssetId = '数据/场景/关键帧/方块表';
 
 /** asset:<id> → <库文件>?anim资产=<后缀> */
 export class AssetResolvePlugin {
@@ -32,8 +33,10 @@ export class AssetResolvePlugin {
     compiler.hooks.normalModuleFactory.tap('anim-资产', (nmf) => {
       nmf.hooks.beforeResolve.tap('anim-资产', (data) => {
         if (!data.request.startsWith('asset:')) return;
-        const { entry, file: file } = resolveAsset(data.request.slice('asset:'.length), assetLock);
-        data.request = `${file}?${queryKey}=${entry.suffix || '.无后缀'}`;
+        const assetId = data.request.slice('asset:'.length);
+        const { entry, file: file } = resolveAsset(assetId, assetLock);
+        const suffix = assetId === blockTableAssetId && entry.suffix === '.json' ? '.blocktable' : entry.suffix || '.无后缀';
+        data.request = `${file}?${queryKey}=${suffix}`;
       });
     });
   }
@@ -44,10 +47,12 @@ const assetSuffixMatcher = (suffix: string) => new RegExp(`[?&]${queryKey}=${suf
 const contentHashName = (dir: string, suffix: string) => ({ filename: `${dir}/[contenthash:16]${suffix}` });
 
 export const oggDecodeLoader = () => ({ loader: path.join(codeRoot(), 'pipeline', '资产', 'ogg解码.cjs'), options: { ffmpeg: config('ffmpeg') } });
+export const blockTableCompileLoader = () => ({ loader: path.join(codeRoot(), 'pipeline', '资产', '方块表编译.cjs') });
 
 /** asset: 资产的规则：按查询串里的后缀分 */
 const assetRules = (): Rule[] => [
   { resourceQuery: assetSuffixMatcher('.png'), type: 'asset/inline', generator: { dataUrl: { mimetype: 'image/png' } } },
+  { resourceQuery: assetSuffixMatcher('.blocktable'), type: 'asset/resource', generator: contentHashName('data', '.bin'), use: [blockTableCompileLoader()] },
   { resourceQuery: assetSuffixMatcher('.json'), type: 'json' },
   { resourceQuery: assetSuffixMatcher('.bin'), type: 'asset/resource', generator: contentHashName('data', '.bin') },
   ...['.wav', '.m4a', '.mp3'].map((ext): Rule => ({ resourceQuery: assetSuffixMatcher(ext), type: 'asset/resource', generator: contentHashName('audio', ext) })),

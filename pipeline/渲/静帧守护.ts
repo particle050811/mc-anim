@@ -115,6 +115,9 @@ export const computeSourceStamps = (codeDir: string, workDir: string): { pipelin
     path.join(codeDir, 'pipeline'),
     path.join(codeDir, 'assets', '资产锁'),
     path.join(codeDir, 'assets', '地形版本.json'),
+    path.join(codeDir, 'engine', 'voxel', '方块表编译.ts'),
+    path.join(codeDir, 'engine', 'voxel', '方块发光.ts'),
+    path.join(codeDir, 'engine', 'voxel', '面格式.ts'),
     path.join(workDir, '资产锁'),
   ], pipeHash);
   hashTreeMeta([workDir], pipeHash, isWorkMetadataFile);
