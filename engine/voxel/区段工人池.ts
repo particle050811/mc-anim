@@ -17,13 +17,38 @@ export type WorkerReply = { id: number; out: SectionResult[]; transfers: ArrayBu
 
 // 工人数：解码与网格池流式并行，3 个工人足以喂饱网格池，同时少占一份工人隔离堆内存
 const workerCount = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
+// 每个区段工人最多同时排 2 批 Range 活：既保持工人满载，又防止首帧/大硬切把上千块体素块一次性解码堆进主线程 ready 缓存
+const maxInFlightPerWorker = 2;
 
 type PendingJob = { worker: Worker; resolve: (out: SectionResult[]) => void; reject: (err: unknown) => void };
+type QueuedFetch = { url: string; start: number; len: number; parts: SectionTask[]; resolve: (out: SectionResult[]) => void; reject: (err: unknown) => void };
 let workers: Worker[] | null = null;
 const pendingJobs = new Map<number, PendingJob>();
 const busyCount = new Map<Worker, number>();
+const fetchQueue: QueuedFetch[] = [];
 let nextId = 0;
 let nextCtx = 0;
+
+const dispatchQueued = () => {
+  if (!workers || !fetchQueue.length) return;
+  while (fetchQueue.length) {
+    let best: Worker | null = null;
+    let minBusy = maxInFlightPerWorker;
+    for (const w of workers) {
+      const b = busyCount.get(w) ?? 0;
+      if (b < minBusy) {
+        minBusy = b;
+        best = w;
+      }
+    }
+    if (!best) return;
+    const next = fetchQueue.shift()!;
+    const id = nextId++;
+    busyCount.set(best, minBusy + 1);
+    pendingJobs.set(id, { worker: best, resolve: next.resolve, reject: next.reject });
+    best.postMessage({ type: '取', id, url: next.url, start: next.start, len: next.len, parts: next.parts } satisfies WorkerMessage);
+  }
+};
 
 const openPool = () => {
   if (workers) return workers;
@@ -32,11 +57,13 @@ const openPool = () => {
     worker.onmessage = (event: MessageEvent<{ id: number; out?: SectionResult[]; err?: string }>) => {
       const job = pendingJobs.get(event.data.id);
       pendingJobs.delete(event.data.id);
-      if (job) busyCount.set(job.worker, (busyCount.get(job.worker) ?? 1) - 1);
+      if (job) busyCount.set(job.worker, Math.max(0, (busyCount.get(job.worker) ?? 1) - 1));
+      dispatchQueued();
       if (event.data.err !== undefined) job?.reject(new Error(`区段工人：${event.data.err}`));
       else job?.resolve(event.data.out!);
     };
     worker.onerror = (err) => {
+      while (fetchQueue.length) fetchQueue.shift()!.reject(err);
       for (const job of pendingJobs.values()) job.reject(err);
       pendingJobs.clear();
       for (const w of busyCount.keys()) busyCount.set(w, 0);
@@ -56,21 +83,10 @@ export const registerSource = (info: SectionPackInfo, cutBoxes: CutBox[], flatte
 
 /** 按 Range 取 [start, start + len) 这一段，parts 是段里各区段（off 相对 start）；回来的和 parts 一一对应 */
 export const fetchSectionsInPool = (url: string, start: number, len: number, parts: SectionTask[]): Promise<SectionResult[]> => {
-  const ws = openPool();
-  const id = nextId++;
-  let worker = ws[0]!;
-  let minBusy = busyCount.get(worker) ?? 0;
-  for (let i = 1; i < ws.length; i++) {
-    const b = busyCount.get(ws[i]!) ?? 0;
-    if (b < minBusy) {
-      minBusy = b;
-      worker = ws[i]!;
-    }
-  }
-  busyCount.set(worker, minBusy + 1);
+  openPool();
   return new Promise((resolve, reject) => {
-    pendingJobs.set(id, { worker, resolve, reject });
-    worker.postMessage({ type: '取', id, url, start, len, parts } satisfies WorkerMessage);
+    fetchQueue.push({ url, start, len, parts, resolve, reject });
+    dispatchQueued();
   });
 };
 

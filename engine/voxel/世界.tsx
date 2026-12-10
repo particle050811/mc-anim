@@ -31,9 +31,9 @@ import { doneOnPage, loadedPlan, nextPageFrames, outsidePlan, plannedSections, t
 import { coarsenessStats, switchStats, type FramePick } from './航线定级统计.ts';
 
 // 缓存的总面数上限：超过就丢最久没用的区段（Remotion 每个并发标签页各有一份）。
-// 下面两个上限都至少放大到装得下这一帧要画的面（`frameSlack` 倍）：照一帧 560 万面定的，穿塔一帧已过千万面，定死的话每帧都在挤
-const maxCachedFaces = 6_000_000;
-const frameSlack = { cache: 1.25, kept: 1.5 };
+// 下面两个上限都至少放大到装得下这一帧要画的面（`frameSlack` 倍）：有页面加载计划时精确驱逐不再用到的区段，不需要留过多盲余量
+const maxCachedFaces = 4_500_000;
+const frameSlack = { cache: 1.1, kept: 1.1 };
 const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '水', '花草', '半透明'];
 
 // 区段网格（CPU 这边的数组）按世界键跨渲染器留着：拼段的下一截是新的 Canvas、新的 WebGL 上下文，前一截建过的区段不用再取、再换体素块、再建网格，只重新上传。
@@ -42,7 +42,7 @@ const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '�
 // edges：四条边列，seams[d]：朝 d 的拼缝（网格.ts 文件头；同一个世界里邻段不变，拼缝也不变，跟着本段留）
 type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; edges: EdgeStrip[] | null; seams?: (SectionMesh | undefined)[]; used: number };
 const kept = new Map<string, Kept>();
-const maxKeptFaces = 7_000_000;
+const maxKeptFaces = 5_000_000;
 let keptFaces = 0;
 let keptClock = 0;
 const keptKey = (worldKey: string, section: SectionId) => `${worldKey}|${sectionKey(section)}`;
@@ -69,10 +69,11 @@ const keepSeam = (rec: Kept, side: number, mesh: SectionMesh) => {
   (rec.seams ??= [])[side] = mesh;
   keptFaces += mesh.faceCount;
 };
-const trimKept = (limit: number) => {
+const trimKept = (limit: number, minKeep = 0) => {
   if (keptFaces <= limit) return;
+  const target = Math.max(minKeep, limit * 0.85);
   for (const [k, rec] of [...kept.entries()].sort((a, b) => a[1].used - b[1].used)) {
-    if (keptFaces <= limit * 0.8) break;
+    if (keptFaces <= target) break;
     dropKept(k, rec);
   }
 };
@@ -770,9 +771,10 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   for (const batch of batches) if (batch?.items.length) group.add(batch);
   if (shadowBatch.items.length && !debug.noShadow) group.add(shadowBatch);
   // 这一帧用到的块不能被清掉
+  const allBuilt = unbuilt.length === 0 && !seamsPending;
   let drawnFaces = 0;
   for (const section of list) drawnFaces += cache.get(sectionKey(section))?.faceCount ?? 0;
-  // 照计划这一页往后再也用不到的（最后一次用在这一帧之前）：显存、`kept` 里的都放掉。上限照旧兜着计划不认的键（航线包换上来的祖先）
+  // 照计划这一页往后再也用不到的（最后一次用在这一帧之前）：显存、`kept` 与源解压数据里的都放掉；本帧已建齐且最后一帧正是本帧的，立刻卸掉 `kept` CPU 副本（显存副本留给本帧画完）
   if (plan?.frames && source.plan) {
     const pack = source.plan.pack;
     for (const [k, entry] of cache) {
@@ -782,22 +784,24 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
       cache.delete(k);
     }
     const prefix = `${worldKey}|`;
-    for (const [k, rec] of kept) if (k.startsWith(prefix) && !prefetchInFlight.has(k) && doneOnPage(plan, pack, k.slice(prefix.length), frame - 1)) dropKept(k, rec);
+    for (const [k, rec] of kept) {
+      if (!k.startsWith(prefix) || prefetchInFlight.has(k)) continue;
+      const sk = k.slice(prefix.length);
+      if (doneOnPage(plan, pack, sk, frame - 1) || (allBuilt && cache.has(sk) && doneOnPage(plan, pack, sk, frame))) dropKept(k, rec);
+    }
+    source.evictDone?.((sk) => doneOnPage(plan, pack, sk, frame - 1));
   }
   const cacheLimit = Math.max(maxCachedFaces, drawnFaces * frameSlack.cache);
   if (world.faceCount > cacheLimit) {
     const all = [...cache.entries()].sort((a, b) => a[1].used - b[1].used);
     for (const [k, entry] of all) {
-      if (world.faceCount <= cacheLimit * 0.8 || entry.used > frameClock) break;
+      if (world.faceCount <= cacheLimit * 0.85 || entry.used > frameClock) break;
       releaseEntry(ctx, entry);
       world.faceCount -= entry.faceCount;
       cache.delete(k);
     }
   }
-  // 照计划这一帧和往后几帧要的（全部，不只新起头的）先护住：记成要用那一帧的时钟，`trimKept` 最后才挤；上限也放大到装得下它们（挤到上限的 0.8，所以除 0.8）。
-  // 切到新画布（拼段的下一截，新的 WebGL 上下文）时这个世界的 `cache` 是空的，整帧的区段都从 `kept` 拿：以前上限只按这一帧画上的面算（新画布上是 0），
-  // 往后备的又记成将来的时钟，正要用的网格先被挤掉，穿塔 188 帧 826 块里 139 块要重取、重建，多等 2～3 秒。
-  // 代价是切画布前后几帧 `kept` 多压一截：穿塔 185～187 帧到 2400 万面（每面 88 字节，约 2.1 GB），平时和这一帧画的差不多
+  // 照计划这一帧和往后几帧要的（全部，不只新起头的）先护住：记成要用那一帧的时钟，`trimKept` 不会挤掉 neededFaces，也不再多放大 25% 空壳余量
   let neededFaces = 0;
   if (plan && getRemotionEnvironment().isRendering) {
     const counted = new Set<Kept>();
@@ -813,7 +817,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     for (const q of list) guard(q, keptStamp);
     nextPageFrames(plan, frame, aheadFrames).forEach((f, k) => plannedSections(plan, source, f).forEach((q) => guard(q, keptStamp + k + 1)));
   }
-  trimKept(Math.max(maxKeptFaces, drawnFaces * frameSlack.kept, neededFaces / 0.8));
+  trimKept(Math.max(maxKeptFaces, drawnFaces * frameSlack.kept, neededFaces), neededFaces);
   // 试看 航线定级统计（只算、只打日志，不动画面）
   if (statsTrial && look) {
     const scale = outputScale();
@@ -908,7 +912,6 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     }
   }
   // 异步建完、这一次全都挂上了：手动再画一次，画完才放行截图
-  const allBuilt = unbuilt.length === 0 && !seamsPending;
   useEffect(() => () => void voxelsPending.delete(delayHandle), []);
   useEffect(() => {
     if (!allBuilt || delayHandle.current === null) return;

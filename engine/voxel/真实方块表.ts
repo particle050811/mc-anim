@@ -47,14 +47,20 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   // ---------- 方块表 ----------
   const blockNames = Object.keys(DATA.方块);
   const indexByState = new Map(blockNames.map((n, i) => [n, i]));
-  // 同一个方块 id 导出的各个状态（按导出顺序，第一个是 jar 里 blockstates 写的第一个变体）
-  const statesById = new Map<string, number[]>();
-  blockNames.forEach((stateName, i) => {
-    const id = stateName.split('[')[0];
-    const stateList = statesById.get(id);
-    if (stateList) stateList.push(i);
-    else statesById.set(id, [i]);
-  });
+  // 同一个方块 id 导出的各个状态（按需懒建：网格工人只查精确全名，省去每个 Worker 启动时 1.3 万次 split 与数组分配）
+  let statesById: Map<string, number[]> | null = null;
+  const getStatesById = () => {
+    if (!statesById) {
+      statesById = new Map<string, number[]>();
+      blockNames.forEach((stateName, i) => {
+        const id = stateName.split('[')[0]!;
+        const stateList = statesById!.get(id);
+        if (stateList) stateList.push(i);
+        else statesById!.set(id, [i]);
+      });
+    }
+    return statesById;
+  };
   // 1.20.3 以后改名的方块（jar 是 1.20.1）
   const legacyIds: Record<string, string> = { 'minecraft:short_grass': 'minecraft:grass' };
   const parseProps = (s: string): [string, string][] => (s.includes('[') ? s.slice(s.indexOf('[') + 1, -1).split(',').filter(Boolean).map((kv) => kv.split('=') as [string, string]) : []);
@@ -72,9 +78,9 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       lookupCache.set(state, voxel);
       return voxel;
     }
-    let id = state.split('[')[0];
+    let id = state.split('[')[0]!;
     id = legacyIds[id] ?? id;
-    const cand = statesById.get(id);
+    const cand = getStatesById().get(id);
     voxel = 0;
     if (cand) {
       // 属性值按小写对：DH 的 LOD 库把有的枚举写成大写（type=SINGLE、face=WALL、attachment=FLOOR），游戏的键都是小写
@@ -363,4 +369,13 @@ const sameFaceUpToUv = (a: Float32Array, ai: number, b: Float32Array, bi: number
 };
 export type BlockTable = ReturnType<typeof buildBlockTable>;
 export const defaultBlockTable = buildBlockTable(raw as unknown as BlockTableData);
+// buildBlockTable 已将面组、方块属性与变体全部展开进紧凑类型数组；释放静态 JSON 模块上的原始嵌套对象，避免主线程与每个 Worker 长期多留一份约 30～40 MB 死对象图
+try {
+  const rawTable = raw as unknown as Partial<BlockTableData>;
+  rawTable.面组 = [];
+  rawTable.方块 = {};
+  delete rawTable['变体'];
+} catch {
+  // 模块导出只读时忽略
+}
 export const { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, stateName, pinState } = defaultBlockTable;

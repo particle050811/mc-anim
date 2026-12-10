@@ -36,8 +36,10 @@ export type { LandmarkCutout, FlattenArea } from './导入区段.ts';
 const dimensionMinY: Record<string, number> = { 暮色: -32, 主世界: -64 };
 
 // 解开的区段总共留多少（字节，一个标签页）：取过的全留着会一直涨。
-// 区段建成网格后数据就用不到了，只有网格被体素世界缓存挤掉、镜头又回来时要重建。超了在下一次 `prefetch` 时丢最久没用到的，这一次要的不丢（一帧要的比上限多也不会来回丢了重取）
-const maxCachedBytes = 256 * 1024 * 1024;
+// 区段建成网格后数据就用不到了，只有网格被体素世界缓存挤掉、镜头又回来时要重建。超了即时或在下一次 `prefetch` 时丢最久没用到的，这一次要的不丢（一帧要的比上限多也不会来回丢了重取）
+const maxCachedBytes = 96 * 1024 * 1024;
+/** 地形挂上之前预热首帧区段的上限：避免体素世界尚未开始流式消费网格前把上千块原始体素块一次性塞进 ready 缓存 */
+const initialWarmupSections = 64;
 type CachedSection = { d: SectionData; bytes: number; lastRound: number }; // 次：最后一次被 预取 要到是第几次
 type TerrainPack = {
   name: string;
@@ -114,10 +116,23 @@ const mergeGapBytes = 16 * 1024;
 const absoluteUrl = (rel: string) => new URL(dataUrl(rel), location.href).href;
 
 const storeSection = (pack: TerrainPack, section: SectionId, data: SectionData, requestRound: number) => {
+  const k = sectionKey(section);
+  const prev = pack.data.get(k);
+  if (prev) {
+    pack.bytes -= prev.bytes;
+    pack.data.delete(k);
+  }
   const bytes = data.palette.byteLength + data.runCounts.byteLength + data.paletteIndex.byteLength + data.runLengths.byteLength;
-  pack.data.set(sectionKey(section), { d: data, bytes: bytes, lastRound: requestRound });
+  pack.data.set(k, { d: data, bytes: bytes, lastRound: requestRound });
   pack.bytes += bytes;
-  pack.inflight.delete(sectionKey(section));
+  pack.inflight.delete(k);
+  if (pack.bytes > maxCachedBytes) {
+    for (const [oldKey, cached] of pack.data) {
+      if (pack.bytes <= maxCachedBytes || cached.lastRound === pack.round) break;
+      pack.data.delete(oldKey);
+      pack.bytes -= cached.bytes;
+    }
+  }
 };
 // 包里没有这个区段（块头里没有）、粗高度图又说有：裁过的包（包.json 的 trim）是缺级，留表没跟上镜头（.agents/memory/取材/世界.md「裁级」）
 const missingSectionError = (pack: TerrainPack, fileName: string, section: SectionId) =>
@@ -279,6 +294,14 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
       if (onReady) for (const section of alreadyReady) onReady(section);
       return waits.size ? Promise.all(waits).then(() => undefined) : undefined;
     },
+    evictDone: (isDone) => {
+      for (const [k, cached] of pack.data) {
+        if (!isDone(k)) continue;
+        pack.data.delete(k);
+        pack.bytes -= cached.bytes;
+      }
+      for (const k of ready.keys()) if (isDone(k)) ready.delete(k);
+    },
     recordUse: (qs) => recordReads(qs.filter(contains).map(sectionKey)),
     plan: { pack: pack.name, keysOf: (picked) => (pack.route ? picked : picked.filter(contains)).map(sectionKey) },
   };
@@ -374,7 +397,7 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
     Promise.all([openImportedTerrain(packName, cutouts, flattenAreas, overlayName), pagePlan(segment)])
       .then(([t, plan]) => {
         const first = plannedSections(plan, t.source, frame.current);
-        if (first.length) void t.source.prefetch!(first);
+        if (first.length) void t.source.prefetch!(first.slice(0, initialWarmupSections));
         setTerrain(t);
       })
       .catch((e) => cancelRender(e));

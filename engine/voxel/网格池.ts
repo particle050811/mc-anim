@@ -5,8 +5,8 @@ import type { EdgeStrip, SectionMesh } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 import type { MeshJob } from './网格工人.ts';
 
-// 工人数：留两个核给主线程和 GPU 进程。Remotion 开几个并发标签页就有几个池，几个池抢同一批核，并发 1（remotion.config.ts）时正合适
-const workerCount = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
+// 工人数：留核给主线程、区段工人池（3 个）和 GPU 进程，封顶 5 个网格工人避免在多核机器上超订核数与多开 3 份 V8 隔离堆
+const workerCount = Math.max(1, Math.min(5, (navigator.hardwareConcurrency || 4) - 2));
 
 type Reply = { m: SectionMesh; e?: EdgeStrip[] };
 type QueuedJob = { job: MeshJob; transfers: ArrayBuffer[]; tag?: string; resolve: (reply: Reply) => void; reject: (err: unknown) => void };
