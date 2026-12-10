@@ -46,6 +46,20 @@ describe('体素区段网格本机磁盘缓存服务端', () => {
       expect(buf.readUInt32LE(0)).toBe(1);
       expect(buf.readUInt32LE(4)).toBe(rawA.byteLength);
       expect(buf.subarray(8)).toEqual(rawA);
+
+      // 图集二进制缓存 GET / POST 往返
+      const atlasMiss = await fetch(`${server.url}/atlas?ver=${server.ver}&key=atlas_test`);
+      expect(atlasMiss.status).toBe(204);
+      const atlasPayload = Buffer.alloc(8192, 0x5c);
+      const atlasPut = await fetch(`${server.url}/atlas?ver=${server.ver}&key=atlas_test`, {
+        method: 'POST',
+        body: atlasPayload,
+      });
+      expect(atlasPut.status).toBe(204);
+      await server.flush();
+      const atlasHit = await fetch(`${server.url}/atlas?ver=${server.ver}&key=atlas_test`);
+      expect(atlasHit.status).toBe(200);
+      expect(Buffer.from(await atlasHit.arrayBuffer())).toEqual(atlasPayload);
     } finally {
       await server.close();
     }

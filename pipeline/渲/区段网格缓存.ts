@@ -41,6 +41,7 @@ const voxelVersionFiles = [
   'engine/voxel/方块随机.ts',
   'engine/voxel/面格式.ts',
   'engine/voxel/区段网格编解码.ts',
+  'engine/voxel/真实方块图集.ts',
 ] as const;
 
 /** 计算区段网格缓存版本（12 位 hex）：体素建网代码或作品方块表资产任一变化即自动换版本，杜绝命中旧网格 */
@@ -196,7 +197,7 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
 
   const server = http.createServer((req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -289,6 +290,56 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
         }
       })();
       return;
+    }
+    if (parsed.pathname === '/atlas') {
+      const reqVer = parsed.searchParams.get('ver') ?? '';
+      const key = parsed.searchParams.get('key') ?? '';
+      if (!safeVer(reqVer) || !key) {
+        res.writeHead(400);
+        res.end();
+        return;
+      }
+      const fp = keyFilePath(dir, reqVer, `atlas:${key}`);
+      if (req.method === 'GET') {
+        void (async () => {
+          try {
+            const compressed = await fs.promises.readFile(fp);
+            const raw = await gunzipAsync(compressed);
+            res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': raw.byteLength });
+            res.end(raw);
+          } catch {
+            res.writeHead(204);
+            res.end();
+          }
+        })();
+        return;
+      }
+      if (req.method === 'POST') {
+        void (async () => {
+          try {
+            const raw = await readBody(req);
+            res.writeHead(204);
+            res.end();
+            const task = runGzipLimited(async () => {
+              if (fs.existsSync(fp)) return;
+              const compressed = await gzipAsync(raw, { level: 1 });
+              await fs.promises.mkdir(path.dirname(fp), { recursive: true });
+              const tmp = `${fp}.${process.pid}.${Math.random().toString(16).slice(2, 8)}.tmp`;
+              await fs.promises.writeFile(tmp, compressed);
+              await fs.promises.rename(tmp, fp);
+              writtenSinceTrim += compressed.byteLength;
+            }).catch(() => {});
+            pendingWrites.add(task);
+            void task.finally(() => pendingWrites.delete(task));
+          } catch {
+            if (!res.headersSent) {
+              res.writeHead(500);
+              res.end();
+            }
+          }
+        })();
+        return;
+      }
     }
     res.writeHead(404);
     res.end();

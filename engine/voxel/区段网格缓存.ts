@@ -134,6 +134,51 @@ export const waitSectionMeshPuts = (): Promise<void> => {
   return new Promise((resolve) => idleResolvers.push(resolve));
 };
 
+/** 同步从本机缓存服务拉取二进制资源（仅浏览器主线程可用，供同步初始化路径使用；未配置或未命中返回 null） */
+export const fetchCachedBinarySync = (urlPath: string): ArrayBuffer | null => {
+  const cfg = getConfig();
+  if (!cfg || typeof XMLHttpRequest === 'undefined') return null;
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', `${cfg.url}${urlPath}${urlPath.includes('?') ? '&' : '?'}ver=${encodeURIComponent(cfg.ver)}`, false);
+    xhr.overrideMimeType('text/plain; charset=x-user-defined');
+    xhr.send();
+    if (xhr.status !== 200) return null;
+    const text = xhr.responseText;
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
+    return bytes.buffer;
+  } catch {
+    return null;
+  }
+};
+
+/** 从本机缓存服务拉取已预计算的方块图集 mip 二进制（未配置或未命中返回 null） */
+export const fetchCachedAtlas = async (key: string): Promise<ArrayBuffer | null> => {
+  const cfg = getConfig();
+  if (!cfg || !key) return null;
+  try {
+    const res = await fetch(`${cfg.url}/atlas?ver=${encodeURIComponent(cfg.ver)}&key=${encodeURIComponent(key)}`);
+    if (res.status !== 200) return null;
+    return await res.arrayBuffer();
+  } catch {
+    return null;
+  }
+};
+
+/** 异步回写方块图集 mip 二进制到本机缓存服务 */
+export const saveCachedAtlas = (key: string, body: ArrayBuffer): void => {
+  const cfg = getConfig();
+  if (!cfg || !key) return;
+  activePuts++;
+  void fetch(`${cfg.url}/atlas?ver=${encodeURIComponent(cfg.ver)}&key=${encodeURIComponent(key)}`, { method: 'POST', body })
+    .catch(() => undefined)
+    .finally(() => {
+      activePuts--;
+      notifyIfIdle();
+    });
+};
+
 if (typeof globalThis !== 'undefined') {
   const g = globalThis as { __waitSectionMeshPuts?: () => Promise<void>; __sectionMeshPutsIdle?: () => boolean };
   g.__waitSectionMeshPuts = waitSectionMeshPuts;
