@@ -128,8 +128,9 @@ const missingSectionError = (pack: TerrainPack, fileName: string, section: Secti
       : `${pack.dir}/${fileName} 里没有区段 ${sectionKey(section)}（粗高度图说有）`,
   );
 // 取这几个区段：按块文件分组，块里按偏移排好、挨着的并成一次活交给工人；给了来源 `ctx` 的工人顺手换好体素块，放进 `ready`。返回每个区段取齐的 Promise。
+// 每批 Range 活回来后立刻通过 onSectionReady 通知调用方（不必等整张瓦片或整帧取齐才开始建网格）。
 // 包里没有的区段单独失败，不连累同一块里别的区段（旁路读者 sectionData 照常取到同一块里在的）
-const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: number, ctx: number | undefined, ready: Map<string, ReadyVoxels>): Map<string, Promise<void>> => {
+const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: number, ctx: number | undefined, ready: Map<string, ReadyVoxels>, onSectionReady?: (section: SectionId) => void): Map<string, Promise<void>> => {
   const byFile = new Map<string, { storage: TerrainPack; fileName: string; ti: number; tj: number; list: SectionId[] }>();
   for (const section of sections) {
     const { ti, tj } = sectionInTile(section, pack.info.coarsestLevel);
@@ -155,17 +156,18 @@ const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: nu
         } else jobs.push({ start: part.off, len: part.len, parts: [part] });
       }
       const url = absoluteUrl(`${storage.dir}/${fileName}`);
-      const loaded = Promise.all(
-        jobs.map((job) =>
-          fetchSectionsInPool(url, job.start, job.len, job.parts.map((part) => ({ off: part.off - job.start, len: part.len, ctx, id: part.section }))).then((out: SectionResult[]) =>
-            job.parts.forEach((part, i) => {
-              storeSection(pack, part.section, out[i].data, requestRound);
-              if (out[i].voxels) ready.set(sectionKey(part.section), { voxels: out[i].voxels!, lastRound: requestRound });
-            }),
-          ),
-        ),
-      ).then(() => undefined);
-      return { missing, loaded };
+      const jobPromises = new Map<string, Promise<void>>();
+      for (const job of jobs) {
+        const jobDone = fetchSectionsInPool(url, job.start, job.len, job.parts.map((part) => ({ off: part.off - job.start, len: part.len, ctx, id: part.section }))).then((out: SectionResult[]) => {
+          job.parts.forEach((part, i) => {
+            storeSection(pack, part.section, out[i].data, requestRound);
+            if (out[i].voxels) ready.set(sectionKey(part.section), { voxels: out[i].voxels!, lastRound: requestRound });
+            onSectionReady?.(part.section);
+          });
+        });
+        for (const part of job.parts) jobPromises.set(sectionKey(part.section), jobDone);
+      }
+      return { missing, jobPromises };
     });
     for (const section of list) {
       const k = sectionKey(section);
@@ -173,7 +175,7 @@ const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: nu
         k,
         done.then((r) => {
           if (r.missing.has(k)) throw missingSectionError(storage, fileName, section);
-          return r.loaded;
+          return r.jobPromises.get(k);
         }),
       );
     }
@@ -231,10 +233,11 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
     },
     transferOwnership: true,
     ...(pack.canSplit ? { canSplit: pack.canSplit } : {}),
-    prefetch: (qs) => {
+    prefetch: (qs, onReady) => {
       const round = ++pack.round;
       const waits = new Set<Promise<void>>();
       const toLoad: SectionId[] = [];
+      const alreadyReady: SectionId[] = [];
       for (const section of qs) {
         const k = sectionKey(section);
         const done = ready.get(k);
@@ -244,15 +247,21 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
           pack.data.delete(k); // 挪到最后
           pack.data.set(k, cached);
           cached.lastRound = round;
+          if (onReady) alreadyReady.push(section);
           continue;
         }
-        if (!contains(section)) continue;
+        if (!contains(section)) {
+          if (onReady) alreadyReady.push(section);
+          continue;
+        }
         const promise = pack.inflight.get(k);
-        if (promise) waits.add(promise);
-        else toLoad.push(section);
+        if (promise) {
+          waits.add(promise);
+          if (onReady) void promise.then(() => onReady(section), () => undefined);
+        } else toLoad.push(section);
       }
       if (toLoad.length) {
-        const loading = loadSections(pack, toLoad, round, workerCtx, ready);
+        const loading = loadSections(pack, toLoad, round, workerCtx, ready, onReady);
         for (const [k, promise] of loading) {
           pack.inflight.set(k, promise);
           // 照计划备的也是计划里要的，取不到（缺级）就是真缺，当场停
@@ -267,6 +276,7 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
       }
       // 换好的体素块这两次都没人要（镜头走了）就丢掉，再要时在主线程上从区段数据重换
       for (const [k, done] of ready) if (done.lastRound < round - 1) ready.delete(k);
+      if (onReady) for (const section of alreadyReady) onReady(section);
       return waits.size ? Promise.all(waits).then(() => undefined) : undefined;
     },
     recordUse: (qs) => recordReads(qs.filter(contains).map(sectionKey)),

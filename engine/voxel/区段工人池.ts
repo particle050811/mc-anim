@@ -15,14 +15,14 @@ export type SectionTask = { off: number; len: number; ctx?: number; id: SectionI
 export type SectionResult = { data: SectionData; voxels: VoxelGrid | null };
 export type WorkerReply = { id: number; out: SectionResult[]; transfers: ArrayBuffer[] };
 
-// 工人数：取、解一个区段都很快，三个够；网格池另有自己的工人
-const workerCount = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
+// 工人数：首帧与切点会和网格池流式并行，4 个工人足够喂饱网格池
+const workerCount = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
 
-type PendingJob = { resolve: (out: SectionResult[]) => void; reject: (err: unknown) => void };
+type PendingJob = { worker: Worker; resolve: (out: SectionResult[]) => void; reject: (err: unknown) => void };
 let workers: Worker[] | null = null;
 const pendingJobs = new Map<number, PendingJob>();
+const busyCount = new Map<Worker, number>();
 let nextId = 0;
-let nextWorker = 0;
 let nextCtx = 0;
 
 const openPool = () => {
@@ -32,13 +32,16 @@ const openPool = () => {
     worker.onmessage = (event: MessageEvent<{ id: number; out?: SectionResult[]; err?: string }>) => {
       const job = pendingJobs.get(event.data.id);
       pendingJobs.delete(event.data.id);
+      if (job) busyCount.set(job.worker, (busyCount.get(job.worker) ?? 1) - 1);
       if (event.data.err !== undefined) job?.reject(new Error(`区段工人：${event.data.err}`));
       else job?.resolve(event.data.out!);
     };
     worker.onerror = (err) => {
       for (const job of pendingJobs.values()) job.reject(err);
       pendingJobs.clear();
+      for (const w of busyCount.keys()) busyCount.set(w, 0);
     };
+    busyCount.set(worker, 0);
     return worker;
   });
   return workers;
@@ -55,9 +58,18 @@ export const registerSource = (info: SectionPackInfo, cutBoxes: CutBox[], flatte
 export const fetchSectionsInPool = (url: string, start: number, len: number, parts: SectionTask[]): Promise<SectionResult[]> => {
   const ws = openPool();
   const id = nextId++;
-  const worker = ws[nextWorker++ % ws.length];
+  let worker = ws[0]!;
+  let minBusy = busyCount.get(worker) ?? 0;
+  for (let i = 1; i < ws.length; i++) {
+    const b = busyCount.get(ws[i]!) ?? 0;
+    if (b < minBusy) {
+      minBusy = b;
+      worker = ws[i]!;
+    }
+  }
+  busyCount.set(worker, minBusy + 1);
   return new Promise((resolve, reject) => {
-    pendingJobs.set(id, { resolve, reject });
+    pendingJobs.set(id, { worker, resolve, reject });
     worker.postMessage({ type: '取', id, url, start, len, parts } satisfies WorkerMessage);
   });
 };

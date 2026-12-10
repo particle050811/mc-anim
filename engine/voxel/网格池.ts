@@ -1,5 +1,6 @@
 // 网格池：几个 Web Worker 并行跑 区段出网格（纯函数，在哪个线程算结果都一样）；建好的网格交回主线程后仍按原先后建 three 网格（见 世界.tsx），画面逐像素不变。
 // 体素块默认拷给工人：来源要是缓存了体素块，转交会把缓存清空；来源声明了 `转交`（生成.ts，`区段` 每次给新的）才转交。建好的网格是工人新建的数组，转交回来。
+// 调度分两队：当前帧要画的进紧急队，后台预取进背景队；每个工人同时只接一件，回件时优先派紧急队，避免后台预取把当前帧堵在队尾。
 import type { EdgeStrip, SectionMesh } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
 import type { MeshJob } from './网格工人.ts';
@@ -8,47 +9,83 @@ import type { MeshJob } from './网格工人.ts';
 const workerCount = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
 
 type Reply = { m: SectionMesh; e?: EdgeStrip[] };
-type PendingJob = { resolve: (reply: Reply) => void; reject: (err: unknown) => void };
-let workers: Worker[] | null = null;
-const pendingJobs = new Map<number, PendingJob>();
+type QueuedJob = { job: MeshJob; transfers: ArrayBuffer[]; tag?: string; resolve: (reply: Reply) => void; reject: (err: unknown) => void };
+type WorkerSlot = { worker: Worker; active: QueuedJob | null };
+let slots: WorkerSlot[] | null = null;
+const urgentQueue: QueuedJob[] = [];
+const bgQueue: QueuedJob[] = [];
 let nextId = 0;
-let nextWorker = 0;
+
+const pump = () => {
+  if (!slots) return;
+  for (const slot of slots) {
+    if (slot.active) continue;
+    const next = urgentQueue.shift() ?? bgQueue.shift();
+    if (!next) return;
+    slot.active = next;
+    slot.worker.postMessage(next.job, next.transfers);
+  }
+};
+
+const failAll = (err: unknown) => {
+  for (const q of [urgentQueue, bgQueue]) {
+    while (q.length) q.shift()!.reject(err);
+  }
+  if (!slots) return;
+  for (const slot of slots) {
+    if (!slot.active) continue;
+    const active = slot.active;
+    slot.active = null;
+    active.reject(err);
+  }
+};
 
 const openPool = () => {
-  if (workers) return workers;
-  workers = Array.from({ length: workerCount }, () => {
+  if (slots) return slots;
+  slots = Array.from({ length: workerCount }, () => {
     const worker = new Worker(new URL('./网格工人.ts', import.meta.url));
+    const slot: WorkerSlot = { worker, active: null };
     worker.onmessage = (event: MessageEvent<{ id: number } & Reply>) => {
-      const job = pendingJobs.get(event.data.id);
-      pendingJobs.delete(event.data.id);
-      job?.resolve(event.data);
+      const done = slot.active;
+      slot.active = null;
+      pump();
+      done?.resolve(event.data);
     };
-    worker.onerror = (err) => {
-      for (const job of pendingJobs.values()) job.reject(err);
-      pendingJobs.clear();
-    };
-    return worker;
+    worker.onerror = (err) => failAll(err);
+    return slot;
   });
-  return workers;
+  return slots;
 };
 
 /** 先把工人开起来：每个工人开头要载方块表（约 1 秒），等第一件区段到了再开，区段要干等这 1 秒 */
 export const warmMeshPool = () => void openPool();
-// 交给下一个工人（轮流派，不按忙闲挑：12-02 试过主线程排队、谁闲给谁，2-开盘、6-斩娜迦 的首帧交替各测四轮没有稳定差别，首帧卡在区段和建 three 网格上）
-const send = (job: MeshJob, transfers: ArrayBuffer[]): Promise<Reply> => {
-  const ws = openPool();
-  const worker = ws[nextWorker++ % ws.length];
+
+/** 把仍在背景队里排着的指定任务提进紧急队（后台预取还没开工、当前帧已用到它时调用） */
+export const promoteMeshJob = (tag: string): void => {
+  let moved = false;
+  for (let i = bgQueue.length - 1; i >= 0; i--) {
+    if (bgQueue[i]!.tag !== tag) continue;
+    urgentQueue.push(bgQueue.splice(i, 1)[0]!);
+    moved = true;
+  }
+  if (moved) pump();
+};
+
+const send = (job: MeshJob, transfers: ArrayBuffer[], urgent: boolean, tag?: string): Promise<Reply> => {
+  openPool();
   return new Promise((resolve, reject) => {
-    pendingJobs.set(job.id, { resolve: resolve, reject: reject });
-    worker.postMessage(job, transfers);
+    const item: QueuedJob = { job, transfers, tag, resolve, reject };
+    if (urgent) urgentQueue.push(item);
+    else bgQueue.push(item);
+    pump();
   });
 };
 // 区段网格和它的四条边列（拼缝用，网格.ts 文件头）
-export const buildMeshInPool = async (voxels: VoxelGrid, solidLeaves: boolean, transfer = false): Promise<{ mesh: SectionMesh; edges: EdgeStrip[] }> => {
+export const buildMeshInPool = async (voxels: VoxelGrid, solidLeaves: boolean, transfer = false, urgent = true, tag?: string): Promise<{ mesh: SectionMesh; edges: EdgeStrip[] }> => {
   const transfers = transfer ? [voxels.vox.buffer as ArrayBuffer, ...[voxels.carveMask, voxels.floorRaise].filter((a) => a).map((a) => a!.buffer as ArrayBuffer)] : [];
-  const reply = await send({ id: nextId++, V: voxels, 实心树叶: solidLeaves }, transfers);
+  const reply = await send({ id: nextId++, V: voxels, 实心树叶: solidLeaves }, transfers, urgent, tag);
   return { mesh: reply.m, edges: reply.e! };
 };
 // 拼缝：a 是本段朝 side 的边列，b 是同级邻段朝回来的（边列拷过去，两段的记录里还留着）
-export const buildSeamInPool = async (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean): Promise<SectionMesh> =>
-  (await send({ id: nextId++, seam: { a, b, side }, 实心树叶: solidLeaves }, [])).m;
+export const buildSeamInPool = async (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean, urgent = true): Promise<SectionMesh> =>
+  (await send({ id: nextId++, seam: { a, b, side }, 实心树叶: solidLeaves }, [], urgent)).m;

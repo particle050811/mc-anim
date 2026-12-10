@@ -17,7 +17,7 @@ export type VoxelSource = {
   // 预取：要用的区段（这一帧的，或照加载计划替后几帧备的），没取到的开始取，返回取齐的 Promise；都在手上返回 undefined（体素世界据此决定同步建还是先等）。
   // 预取不记地形用量：画面真用到的由体素世界另调 `recordUse`（照计划备的不一定是这个世界画的，同一个包的计划是各画布并起来的）
   sections: (section: SectionId) => VoxelGrid | null;
-  prefetch?: (qs: SectionId[]) => Promise<void> | undefined;
+  prefetch?: (qs: SectionId[], onReady?: (section: SectionId) => void) => Promise<void> | undefined;
   recordUse?: (qs: SectionId[]) => void;
   // 转交：`区段` 每次返回新建的体素块、自己不留着，体素世界把它转交给网格工人（不拷贝，交完这边就用不了了）
   transferOwnership?: boolean;
