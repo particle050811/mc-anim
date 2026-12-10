@@ -27,6 +27,7 @@ import type { RunRecord } from '../运行记录/记录.ts';
 import { recordPhase, measureStage, stageSummary } from '../运行记录/阶段.ts';
 import { ensurePublicDir } from './public目录.ts';
 import { removeBundles, registerBundle } from './打包残留.ts';
+import { patchBundleMediaFlags } from './静音页修补.ts';
 import { collectSolveCache } from './求解缓存收集.ts';
 import { collectTerrainUsage, waitTerrainUsageWrites } from './地形用量.ts';
 import { renderParams, frameTimeoutMs, type RenderParamsTable } from './设置.ts';
@@ -64,6 +65,7 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
     onSymlinkDetected: () => {},
   });
   registerBundle(serveUrl);
+  patchBundleMediaFlags(serveUrl);
   recordPhase(runRecord?.stage, label, 'webpack', t0, (Date.now() - t0) / 1000);
   console.log(`打包 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
   return serveUrl;
