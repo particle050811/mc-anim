@@ -478,8 +478,8 @@ const setValue = (u: Record<string, THREE.IUniform>, uniformName: string, v: num
   (u[uniformName].value as THREE.Vector2 | THREE.Vector3 | THREE.Vector4).fromArray(v as number[]);
 };
 
-const newOffscreen = (w: number, h: number) =>
-  new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+const newOffscreen = (w: number, h: number, type: THREE.TextureDataType = THREE.FloatType) =>
+  new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 
 const placeResources = (width: number, height: number, halfRes: boolean, slotName: string) => {
   const w = halfRes ? Math.ceil(width / 2) : width, h = halfRes ? Math.ceil(height / 2) : height;
@@ -490,7 +490,8 @@ const placeResources = (width: number, height: number, halfRes: boolean, slotNam
     resource.spareTargets[0].dispose();
     resource.spareTargets[1].dispose();
   }
-  const freshResource: Resource = { width: width, height: height, halfRes, cloudTarget: newOffscreen(w, h), spareTargets: [newOffscreen(w, h), newOffscreen(w, h)], 轮: 0, key: '' };
+  // cloudTarget 存预乘 sRGB 颜色用 HalfFloat（省 50% 显存）；spareTargets 的 r 通道存精确对数深度用于跨帧相等判定，保留 FloatType
+  const freshResource: Resource = { width: width, height: height, halfRes, cloudTarget: newOffscreen(w, h, THREE.HalfFloatType), spareTargets: [newOffscreen(w, h), newOffscreen(w, h)], 轮: 0, key: '' };
   resources.set(slotName, freshResource);
   return freshResource;
 };

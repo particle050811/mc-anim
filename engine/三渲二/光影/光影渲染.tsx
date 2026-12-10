@@ -203,11 +203,11 @@ const drawReflectCloud = (gl: THREE.WebGLRenderer, r: Resource, cam: THREE.Persp
 
 const buildResources = () => {
   const u = newShadingUniforms();
-  const shadowMap = new THREE.WebGLRenderTarget(DEFAULT_SHADOW_MAP_SIZE, DEFAULT_SHADOW_MAP_SIZE, {
+  const shadowMap = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
     depthBuffer: true,
-    depthTexture: new THREE.DepthTexture(DEFAULT_SHADOW_MAP_SIZE, DEFAULT_SHADOW_MAP_SIZE, THREE.UnsignedIntType),
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   });
   const shadowCam = new THREE.OrthographicCamera();
   const floatOpts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const;
@@ -222,16 +222,16 @@ const buildResources = () => {
   // 只有标成 XR 的离屏图才按它贴图的色彩空间输出；场景里有接在 colorspace_fragment 后面、按 sRGB 数值混的补丁（原版柱形雾），输出线性时雾色会发白
   mainTarget.texture.colorSpace = THREE.SRGBColorSpace;
   (mainTarget as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
-  // 云：对数深度（浮点，一像素一值）、云画好的图（画面值、预乘）
-  const depthTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-  const cloudTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+  // 云：对数深度（单通道 R32F，比 RGBA32F 省 75% 显存）、云画好的图（画面值、预乘，不建无用深度缓冲）
+  const depthTarget = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const cloudTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
   const logDepth = newFullscreen(logDepthFrag, { tDepth: { value: null }, cNear: { value: 0.1 }, cFar: { value: 1000 } });
   // 透水：先画水以外的，抄成这张（rgb 画面、a 视深），水面再取它
   const underwater = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-  // 水面反射的云：朝天另画一张（半宽半高的那么多像素，不用全分辨率：反射本来就被浪揉碎了）
+  // 水面反射的云：朝天另画一张（半宽半高的那么多像素，不用全分辨率：反射本来就被浪揉碎了）；深度用单通道 R32F，透明天空占位用 RGBA8
   const reflectCloud = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-  const reflectCloudDepth = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-  const reflectCloudSky = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const reflectCloudDepth = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const reflectCloudSky = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
   const reflectCloudCam = new THREE.PerspectiveCamera();
   const copyUnderwater = newFullscreen(underwaterFrag, { tColor: { value: null }, tDepth: { value: null }, cNear: { value: 0.1 }, cFar: { value: 1000 } });
   // 泛光六层：1/2 到 1/64，每层一对（糊的时候来回倒）；后两层只在 泛光.宽 大于 0 时有分量（烟花那种大光晕）
@@ -662,7 +662,6 @@ export const ShadingRender: React.FC<ShadingRenderProps> = ({ options, tint }) =
     srgbMul(u.gyLampCol.value, timeLight.lampLight.色, timeLight.lampLight.strength * baseBrightness);
     u.gyPixel.value = shadingParams.pixelShadow ? 1 : 0;
     const shadowSize = shadingParams.shadowMapSize ?? DEFAULT_SHADOW_MAP_SIZE;
-    if (r.shadowMap.width !== shadowSize) r.shadowMap.setSize(shadowSize, shadowSize);
     u.gyShadowFilter.value = !shadingParams.pixelShadow && shadingParams.shadowFilter ? 1 / shadowSize : 0;
     u.gyTime.value = sec;
     const waterStyle = options.水 ?? '原版贴图';
@@ -720,6 +719,7 @@ export const ShadingRender: React.FC<ShadingRenderProps> = ({ options, tint }) =
     const rayOn = lightingEnabled && shadingParams.shadowAlgo === '光线' && !shadingParams.pixelShadow;
     if (rayOn) u.gyShadowOn.value = litMeshes.length && setRayShadow(r.rayResources, litMeshes, options.clipNoBlockLight ? nearClipPlane(camera, r.crossSection) : null) > 0 ? 1 : 0;
     else if (lightingEnabled && litMeshes.length && setShadowCam(r, scene, camera, u.gySun.value, litMeshes, shadingParams.pixelShadow ? 1 / 32 : 1 / 256, !shadingParams.pixelShadow && !!shadingParams.shadowAlign)) {
+      setSize(r.shadowMap, shadowSize, shadowSize);
       const hiddenObjects = others.filter((o) => o.visible);
       for (const o of hiddenObjects) o.visible = false;
       scene.background = null;
@@ -864,7 +864,7 @@ export const ShadingRender: React.FC<ShadingRenderProps> = ({ options, tint }) =
       du.cFar!.value = perspCamera.far;
       renderPass(r.logDepth, r.depthTarget);
       gl.setRenderTarget(r.cloudTarget);
-      gl.clear(true, true, true);
+      gl.clear(true, false, false);
       const n = cu.sunN!.value as number, b = cu.sunBody!.value as number, m = cu.sunMin!.value as THREE.Vector2;
       drawCloudLayer({
         gl,
