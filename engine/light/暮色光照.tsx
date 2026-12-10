@@ -6,16 +6,15 @@
 // - 光：暮色主光（方向 `twilightSunDir`，强度见 lib/光照配比.ts 的 `twilightMix`：以直射为主，照 Photon；地形和人物都投软影子，见 lib/级联阴影.ts）；
 // - 雾：线性雾，颜色 `twilightFogColor`（天空.tsx），林子里（6-1-1、6-1-2、6-1-3 起飞前）照全片的满视距只在 512 米边上淡出（lib/视距.ts）；飞上天后按镜头高度放远（`twilightFogFar`、`twilightFogNear`），再叠一层高度雾（`twilightHeightFog`，lib/高度雾.ts）；
 // - 云：`TwilightClouds`（Photon 的云 + 暮色光照，用户 10-15 定，暮色所有镜头都用它）。
-import React, { useEffect, useMemo } from 'react';
-import * as THREE from 'three';
-import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
+import React from 'react';
 import { CloudOnlyAtmosphere } from './大气组件.tsx';
 import { PhotonClouds } from './大气/云.ts';
 import type { V3 } from '../model/parts.tsx';
 import { VIEW_DISTANCE, VIEW_FOG } from '../voxel/视距.ts';
 import { SkyDome, twilightFogColor } from './天空.tsx';
 import { useSelfLight, twilightSunDir, twilightMix, twilightDusk } from './光照配比.ts';
-import { CascadedShadow, quarterOctaveCeil } from './级联阴影.ts';
+import { quarterOctaveCeil } from './级联阴影.ts';
+import { ShadowMainLight } from './环境部件.tsx';
 import { useDirFog, useFarFog, useHeightFog, useSkyFog, type HeightFogParams } from './高度雾.ts';
 import { smoothstep } from '../core/数学.ts';
 
@@ -53,29 +52,12 @@ export const useTwilightFog = (sunDir: V3 = twilightSunDir, heightFogScale = 1) 
 // 光向：指向光源（不给就是 `twilightSunDir`）；远：投影远端（米）；切分：中、远两级大约在哪切（米，最多切到远端的一半）。影子边近处 0.18 米，往远渐变到远一级的一像素上下（见 级联阴影.ts）。
 // 画面里的东西要投影得自己开 castShadow（体素世界给 `shadowLightDir` 才建投影网格，见 lib/体素/世界.tsx；光向要和这里一样）
 // 倍：这一场的灯（直射、天光、环境光、自发光）一起乘，同 lib/光照配比.ts 的 `lightGain`，只管这一处（6-1-2 太阳抬高后庭院大片受光，压一点免得冲白）
-export const TwilightSunLight: React.FC<{ lightDir?: V3; shadowFar: number; splitDist?: number; gain?: number }> = ({ lightDir = twilightSunDir, shadowFar: shadowFar, splitDist = 300, gain: gain = 1 }) => {
+export const TwilightSunLight: React.FC<{ lightDir?: V3; shadowFar: number; splitDist?: number; gain?: number }> = ({ lightDir = twilightSunDir, shadowFar, splitDist = 300, gain = 1 }) => {
   useSelfLight(twilightMix.selfLight * gain);
-  const light = useMemo(() => {
-    const sunLight = new SunLight(twilightDusk.keyLight, twilightMix.direct);
-    const sh = new CascadedShadow();
-    // 每级 3072（原 4096；用户 11-14 看过 穿塔 对照定采用，静帧看不出运动中的闪烁）
-    sh.mapSize.set(3072, 3072);
-    // 阴影遍画的是背光面（three 对正面材质画背面），受光面不会被自己的影子盖住，偏移只留一点点
-    sh.bias = 0;
-    sh.normalBias = 0.02;
-    sunLight.shadow = sh;
-    sunLight.castShadow = true;
-    return sunLight;
-  }, []);
-  useEffect(() => () => light.dispose(), [light]);
-  light.position.set(...lightDir);
-  light.intensity = twilightMix.direct * gain;
-  const sh = light.shadow as CascadedShadow;
-  sh.camera.far = shadowFar;
-  sh.splitDist = splitDist;
   return (
     <>
-      <primitive object={light} />
+      {/* 每级 3072（用户 11-14 看过 穿塔 对照定采用）；底层共用 环境部件.tsx 的 ShadowMainLight */}
+      <ShadowMainLight lightDir={lightDir} normalize={false} 色={twilightDusk.keyLight} strength={twilightMix.direct * gain} shadowFar={shadowFar} splitDist={splitDist} mapSize={3072} />
       {/* 天光的"上"是灯的位置方向，场景坐标 Z 朝上 */}
       <hemisphereLight args={[twilightDusk.skyLight, twilightDusk.groundLight, twilightMix.skylight * gain]} position={[0, 0, 1]} />
       <ambientLight intensity={twilightMix.ambient * gain} />

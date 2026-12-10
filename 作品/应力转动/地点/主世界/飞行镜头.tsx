@@ -2,10 +2,10 @@
 // 机位 { pos, tgt, lens, roll }：pos / tgt 是场景坐标（Z 朝上），lens 按 36mm 横向画幅换算。
 // 飞行镜头不要横滚（用户 10-01 定），各镜头不填 `roll`，留着只是接口兼容。扫帚转弯的内倾见 lib/飞行路径.ts 的 `bankAngle`。
 import { useThree } from '@react-three/fiber';
-import React, { useEffect, useMemo } from 'react';
+import React from 'react';
 import * as THREE from 'three';
-import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
-import { CascadedShadow, quarterOctaveCeil } from '@engine/light/级联阴影.ts';
+import { quarterOctaveCeil } from '@engine/light/级联阴影.ts';
+import { ParallelMainLight, ShadowMainLight } from '@engine/light/环境部件.tsx';
 import { SKY, SkyDome } from '@engine/light/天空.tsx';
 import { overworldMix } from '@engine/light/光照配比.ts';
 import { OverworldSky, SUN_OW } from './主世界光照.tsx';
@@ -29,61 +29,34 @@ export const FlightRig: React.FC<{ c: CamPose; near?: number; far?: number; ahea
 // 远端取能见度的 1.5 倍、不超过 3 公里，按四分之一个八度取整（级联大小不每帧变，影子边不游动），最后 40% 淡掉；切分在 max(300, 2 × 离地) 米。
 // 体素地形要投影得在 `VoxelWorld` 上给同一个 `shadowLightDir`（见 lib/体素/材质.ts），画布要开 shadows。
 export const overworldShadowFar = (visibility: number) => quarterOctaveCeil(Math.min(visibility * 1.5, 3000));
-export const OverworldSunLight: React.FC<{ sun?: [number, number, number]; shadowFar: number; aboveGround: number; intensity?: number }> = ({ sun = SUN_OW, shadowFar: shadowFar, aboveGround: heightAgl, intensity: intensity = overworldMix.direct }) => {
-  const light = useMemo(() => {
-    const sunLight = new SunLight(SKY.sunLight, intensity);
-    const sh = new CascadedShadow();
-    sh.mapSize.set(4096, 4096);
-    sh.bias = 0;
-    sh.normalBias = 0.02;
-    sunLight.shadow = sh;
-    sunLight.castShadow = true;
-    return sunLight;
-  }, []);
-  useEffect(() => () => light.dispose(), [light]);
-  const sunDir = new THREE.Vector3(...sun).normalize();
-  light.position.set(sunDir.x, sunDir.y, sunDir.z);
-  light.intensity = intensity;
-  const sh = light.shadow as CascadedShadow;
-  sh.camera.far = shadowFar;
-  sh.splitDist = Math.max(300, 2 * heightAgl);
-  return <primitive object={light} />;
-};
+export const OverworldSunLight: React.FC<{ sun?: [number, number, number]; shadowFar: number; aboveGround: number; intensity?: number }> = ({ sun = SUN_OW, shadowFar, aboveGround: heightAgl, intensity = overworldMix.direct }) => (
+  <ShadowMainLight lightDir={sun} normalize 色={SKY.sunLight} strength={intensity} shadowFar={shadowFar} splitDist={Math.max(300, 2 * heightAgl)} mapSize={4096} />
+);
 
 // 主世界的天和灯（lib/主世界光照.tsx）：穹顶跟着镜头走（穹顶半径只有 480），Photon 的天、雾、云（`photon` 给 false 就不开：钻到地下时），灯的配比 `overworldMix`。
 // 日光默认不投影（公里尺度的阴影贴图盖不住），要投影的镜头传 `shadow`（换成 `OverworldSunLight`；`shadowFar` = 投影远端，`aboveGround` = 镜头离地高，米）。
 // cloudLift：云整体抬高多少米（见 主世界光照.tsx 的 OverworldSky），主世界各段不给
 export const FlightSky: React.FC<{ camPos: number[]; sun?: [number, number, number]; shadow?: { shadowFar: number; aboveGround: number }; photon?: boolean; cloudLift?: number }> = ({
-  camPos: camPos,
+  camPos,
   sun = SUN_OW,
   shadow,
   photon = true,
   cloudLift,
-}) => {
-  const light = useMemo(() => new THREE.DirectionalLight(SKY.sunLight, overworldMix.direct), []);
-  const sunOffset = new THREE.Vector3(...sun).normalize().multiplyScalar(1000);
-  light.position.set(camPos[0] + sunOffset.x, camPos[1] + sunOffset.y, camPos[2] + sunOffset.z);
-  light.target.position.set(camPos[0], camPos[1], camPos[2]);
-  light.target.updateMatrixWorld();
-  return (
-    <>
-      {photon && <OverworldSky cloudLift={cloudLift} />}
-      <group position={camPos as [number, number, number]}>
-        <SkyDome sun={sun} />
-      </group>
-      {shadow ? (
-        <OverworldSunLight sun={sun} shadowFar={shadow.shadowFar} aboveGround={shadow.aboveGround} />
-      ) : (
-        <>
-          <primitive object={light} />
-          <primitive object={light.target} />
-        </>
-      )}
-      <hemisphereLight args={[SKY.skyLight, SKY.groundLight, overworldMix.skylight]} position={[0, 0, 1]} />
-      <ambientLight intensity={overworldMix.ambient} />
-    </>
-  );
-};
+}) => (
+  <>
+    {photon && <OverworldSky cloudLift={cloudLift} />}
+    <group position={camPos as [number, number, number]}>
+      <SkyDome sun={sun} />
+    </group>
+    {shadow ? (
+      <OverworldSunLight sun={sun} shadowFar={shadow.shadowFar} aboveGround={shadow.aboveGround} />
+    ) : (
+      <ParallelMainLight lightDir={sun} 色={SKY.sunLight} strength={overworldMix.direct} cameraPos={camPos} />
+    )}
+    <hemisphereLight args={[SKY.skyLight, SKY.groundLight, overworldMix.skylight]} position={[0, 0, 1]} />
+    <ambientLight intensity={overworldMix.ambient} />
+  </>
+);
 
 // 公里尺度的雾：指数平方雾，能见度 = 雾浓到一半的距离（米）。开着 Photon 大气（FlightSky、OverworldSky）时材质的雾整个换成 Photon 的空气雾和边界雾，这条指数平方不起作用，能见度只管投影远端。
 // 远：这个镜头的地形最远距离（米，VoxelWorld 的 far），给了就开远雾（engine/light/高度雾.ts 的 useFarFog：起 × 远 以内不加、到 远 拉满成穹顶色）
