@@ -7,19 +7,68 @@
 //
 // 坐标：.bin 里是游戏坐标减 origin（y 朝上、南 = +z），叫「bin 坐标」；盒子（`hide`、`hideBlocks`、`clearPlants`）是参考模型坐标（Z 朝上、南 = −Y，同 `BlockMesh`）。
 import type { BlockMeshInfo } from './方块网格信息.ts';
-import { BoxBuckets, cellCount, cellHi, cellLo, dot, emitSubFace, HORIZ_DIRS, innerPoint, NORMALS, readFace, splitIntoCells, TV, type ExtraFaces, type Face } from './方块网格面.ts';
+import { BoxBuckets, cellCount, cellHi, cellLo, dot, emitSubFace, HORIZ_DIRS, innerPoint, isLittleEndian, NORMALS, readFace, splitIntoCells, TimedBoxBuckets, TV, type ExtraFaces, type Face } from './方块网格面.ts';
 
 export type { ExtraFaces } from './方块网格面.ts';
+
+/** 按时刻分批藏格（同 BreakPlan.hideGroups / PressedBlockPlan.hideGroups：到 sec 时刻起隐藏这些盒子，且之后一直隐藏） */
+export type TimedHideGroup = { sec: number; boxes: readonly number[][] };
+
+/** 从分批藏格中抽出升序去重后的切换时刻（空盒组跳过），主线程与工人共用同一份映射，避免 float32 比较误差 */
+export const sortedTimedHideTimes = (groups: readonly TimedHideGroup[] | undefined): number[] => {
+  if (!groups?.length) return [];
+  const set = new Set<number>();
+  for (const g of groups) if (g.boxes.length) set.add(g.sec);
+  return set.size ? [...set].sort((a, b) => a - b) : [];
+};
+
+/** 合并累积型 TimedHideGroup，每个盒子只保留最早出现的时刻（大幅缩减传给工人的负载与分桶查询） */
+export const dedupeTimedHideGroups = (groups: readonly TimedHideGroup[]): TimedHideGroup[] => {
+  if (!groups.length) return [];
+  const ordered = [...groups].filter((g) => g.boxes.length).sort((a, b) => a.sec - b.sec);
+  const seen = new Set<string>();
+  const out: TimedHideGroup[] = [];
+  for (const g of ordered) {
+    const fresh: number[][] = [];
+    for (const b of g.boxes) {
+      const key = `${b[0]},${b[1]},${b[2]},${b[3]},${b[4]},${b[5]}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      fresh.push(b);
+    }
+    if (!fresh.length) continue;
+    const prev = out[out.length - 1];
+    if (prev && prev.sec === g.sec) prev.boxes = [...prev.boxes, ...fresh];
+    else out.push({ sec: g.sec, boxes: fresh });
+  }
+  return out;
+};
+
+/** 把分批藏格按当前段的时间窗 [startSec, endSec] 切分：段前已藏的归静态 hideBlocks 直接剔除，段内才藏的留给着色器，段后才藏的直接忽略 */
+export const partitionTimedHideGroups = (groups: readonly TimedHideGroup[], startSec: number, endSec: number): { staticBoxes: number[][]; timedGroups: TimedHideGroup[] } => {
+  const deduped = dedupeTimedHideGroups(groups);
+  const staticBoxes: number[][] = [];
+  const timedGroups: TimedHideGroup[] = [];
+  for (const g of deduped) {
+    if (g.sec <= startSec) staticBoxes.push(...(g.boxes as number[][]));
+    else if (g.sec <= endSec) timedGroups.push(g);
+  }
+  return { staticBoxes, timedGroups };
+};
 
 export type ArrangeFacesResult = {
   keep: (number[] | null)[]; // 每层：留下的原始面的序号；null = 整层都留
   extra: ExtraFaces[]; // 每层另加的面（`hideBlocks` 切开的大面里留下的几格、补边补的面）
+  /** 每层与 keep 一一对应的定时藏格分组号（1-based，0 = 永不藏）；整层都永不藏时为 null */
+  keepHideGroup?: (Uint16Array | null)[];
   stats: Record<string, number>;
 };
 export type ArrangeFacesParams = {
   clearPlants?: number[][];
   hide?: number[][];
   hideBlocks?: number[][];
+  /** 按时刻在顶点着色器里隐藏的方块盒（不重建网格）；不可与 patchEdges 同时开启 */
+  timedHideBlocks?: readonly TimedHideGroup[];
   // true：补边，裙边往下最多 裙深默认 格；数字：裙边最多往下这么多格
   patchEdges?: boolean | number;
 };
@@ -29,9 +78,11 @@ export const defaultSkirtDepth = 16;
 
 // ---------- 主函数 ----------
 export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' | 'vertexBytes' | 'atlas' | 'layers' | 'rects'>, dv: DataView, params: ArrangeFacesParams): ArrangeFacesResult => {
-  const { clearPlants, hide, hideBlocks } = params;
+  const { clearPlants, hide, hideBlocks, timedHideBlocks } = params;
   const skirtDepth = params.patchEdges === true ? defaultSkirtDepth : typeof params.patchEdges === 'number' ? params.patchEdges : 0;
   const doPatchEdges = !!params.patchEdges;
+  const timedTimes = sortedTimedHideTimes(timedHideBlocks);
+  if (timedTimes.length && doPatchEdges) throw new Error('BlockMesh：timedHideBlocks 不能与 patchEdges 同时使用');
   const stride = info.vertexBytes;
   const origin = info.origin;
   const fromPos = info.from, toPos = info.to;
@@ -39,12 +90,25 @@ export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' 
   const extra: ExtraFaces[] = info.layers.map(() => ({ pos: [], uv: [], col: [], r: [] }));
   const stats: Record<string, number> = {};
   const tally = (k: string, n = 1) => (stats[k] = (stats[k] ?? 0) + n);
-  if (!clearPlants?.length && !hide?.length && !hideBlocks?.length && !doPatchEdges) return { keep: info.layers.map(() => null), extra, stats: stats };
+  if (!clearPlants?.length && !hide?.length && !hideBlocks?.length && !timedTimes.length && !doPatchEdges) return { keep: info.layers.map(() => null), extra, stats: stats };
+
+  // 小端且 4 字节对齐时直接走 Float32Array 读顶点，结果与 DataView.getFloat32 逐位一致
+  const f32 = isLittleEndian && dv.byteOffset % 4 === 0 && stride % 4 === 0 ? new Float32Array(dv.buffer, dv.byteOffset, dv.byteLength >> 2) : undefined;
+  const strideF = stride >> 2;
 
   // 方块列的格子：网格范围外扩 1 列
   const gx0 = fromPos[0] - 1, gz0 = fromPos[2] - 1, nx = toPos[0] - fromPos[0] + 3, nz = toPos[2] - fromPos[2] + 3;
   const hideBoxes = new BoxBuckets(hide ?? [], gx0, gz0, nx, nz, origin);
   const hideBlockBoxes = new BoxBuckets(hideBlocks ?? [], gx0, gz0, nx, nz, origin);
+  const timedEntries: { box: readonly number[]; group: number }[] = [];
+  if (timedTimes.length && timedHideBlocks) {
+    const timeToGroup = new Map<number, number>(timedTimes.map((t, i) => [t, i + 1]));
+    for (const g of dedupeTimedHideGroups(timedHideBlocks)) {
+      const group = timeToGroup.get(g.sec)!;
+      for (const box of g.boxes) timedEntries.push({ box, group });
+    }
+  }
+  const timedBoxes = new TimedBoxBuckets(timedEntries, gx0, gz0, nx, nz, origin);
   // 一格（游戏方块格）按方块藏不藏：格心在 hideBlocks 盒子里
   const blockHidden = (x: number, y: number, z: number) => !hideBlockBoxes.empty && hideBlockBoxes.has(x + 0.5 - origin[0], y + 0.5 - origin[1], z + 0.5 - origin[2]);
   // 格心在 `hide` 盒子里的格：补边、补光都不碰（核心外藏还放在 `hide` 里时，导出边上藏不掉的面不能再提亮；碎块洞里也不补）
@@ -110,6 +174,8 @@ export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' 
   };
 
   const keep: (number[] | null)[] = [];
+  const keepHideGroup: (Uint16Array | null)[] = [];
+  let hasAnyKeepHideGroup = false;
   // 逐面读出来的面、算「所属格」用的点各复用一个，不逐面新建对象（每个面都过这里，新建的话时间大半花在分配和回收上）；
   // 面要记下来（recordCell）时拷一份，一个面拷一次
   const innerPt = [0, 0, 0];
@@ -117,46 +183,80 @@ export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' 
   let faceCopy: Face | null = null;
   // 按方块藏切开过的大面（层 → 面序号）：补光不重画它们（整张重画会把藏掉的格画回来）
   const splitQuads: Set<number>[] = info.layers.map(() => new Set());
+  const diagonalInner = (at: number) => {
+    let x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number;
+    if (f32) {
+      const o0 = at >> 2, o1 = o0 + strideF, o2 = o1 + strideF, o3 = o2 + strideF;
+      x0 = f32[o0]!; y0 = f32[o0 + 1]!; z0 = f32[o0 + 2]!;
+      x1 = f32[o1]!; y1 = f32[o1 + 1]!; z1 = f32[o1 + 2]!;
+      x2 = f32[o2]!; y2 = f32[o2 + 1]!; z2 = f32[o2 + 2]!;
+      x3 = f32[o3]!; y3 = f32[o3 + 1]!; z3 = f32[o3 + 2]!;
+    } else {
+      const at1 = at + stride, at2 = at + 2 * stride, at3 = at + 3 * stride;
+      x0 = dv.getFloat32(at, true); y0 = dv.getFloat32(at + 4, true); z0 = dv.getFloat32(at + 8, true);
+      x1 = dv.getFloat32(at1, true); y1 = dv.getFloat32(at1 + 4, true); z1 = dv.getFloat32(at1 + 8, true);
+      x2 = dv.getFloat32(at2, true); y2 = dv.getFloat32(at2 + 4, true); z2 = dv.getFloat32(at2 + 8, true);
+      x3 = dv.getFloat32(at3, true); y3 = dv.getFloat32(at3 + 4, true); z3 = dv.getFloat32(at3 + 8, true);
+    }
+    const cx = (x0 + x1 + x2 + x3) / 4, cy = (y0 + y1 + y2 + y3) / 4, cz = (z0 + z1 + z2 + z3) / 4;
+    const ux = x1 - x0, uy = y1 - y0, uz = z1 - z0;
+    const vx = x3 - x0, vy = y3 - y0, vz = z3 - z0;
+    const nx2 = uy * vz - uz * vy, ny2 = uz * vx - ux * vz, nz2 = ux * vy - uy * vx;
+    const normalLen = Math.hypot(nx2, ny2, nz2) || 1;
+    innerPt[0] = cx - (0.01 * nx2) / normalLen;
+    innerPt[1] = cy - (0.01 * ny2) / normalLen;
+    innerPt[2] = cz - (0.01 * nz2) / normalLen;
+  };
   for (let li = 0; li < layerCount; li++) {
     const layer = info.layers[li];
     const plants = layer.name === 'plants';
     const doClear = plants && !!clearPlants?.length;
     const shouldRecord = doPatchEdges && !plants && !layer.doubleSide;
-    if (!doClear && !hide?.length && !hideBlocks?.length && !shouldRecord) {
+    const hasTimed = !timedBoxes.empty;
+    if (!doClear && !hide?.length && !hideBlocks?.length && !hasTimed && !shouldRecord) {
       keep.push(null);
+      keepHideGroup.push(null);
       continue;
     }
     const k: number[] = [];
+    const kGroups: number[] | null = hasTimed ? [] : null;
+    let anyLayerGroup = false;
+    const exGroups: number[] | null = hasTimed ? (extra[li].hideGroup = []) : null;
     for (let quadIdx = 0; quadIdx < layer.quads; quadIdx++) {
       const at = layer.byteOffset + quadIdx * 4 * stride;
       if (doClear) {
         // 按面的第一个顶点（参考模型坐标）
-        const x = dv.getFloat32(at, true), y = -dv.getFloat32(at + 8, true);
+        const x = f32 ? f32[at >> 2]! : dv.getFloat32(at, true);
+        const y = -(f32 ? f32[(at >> 2) + 2]! : dv.getFloat32(at + 8, true));
         if (clearPlants!.some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1)) continue;
       }
       if (hide?.length) {
         // 面心（四个顶点各除 4 再加）严格在盒子里就藏
         let cx = 0, cy = 0, cz = 0;
-        for (let vert = 0; vert < 4; vert++) {
-          cx += dv.getFloat32(at + vert * stride, true) / 4;
-          cy += dv.getFloat32(at + vert * stride + 4, true) / 4;
-          cz += dv.getFloat32(at + vert * stride + 8, true) / 4;
+        if (f32) {
+          let o = at >> 2;
+          for (let vert = 0; vert < 4; vert++, o += strideF) {
+            cx += f32[o]! / 4;
+            cy += f32[o + 1]! / 4;
+            cz += f32[o + 2]! / 4;
+          }
+        } else {
+          for (let vert = 0; vert < 4; vert++) {
+            cx += dv.getFloat32(at + vert * stride, true) / 4;
+            cy += dv.getFloat32(at + vert * stride + 4, true) / 4;
+            cz += dv.getFloat32(at + vert * stride + 8, true) / 4;
+          }
         }
         if (hideBoxes.has(cx, cy, cz)) continue;
       }
-      const needFace = !hideBlockBoxes.empty || shouldRecord;
-      const face = needFace ? readFace(dv, at, stride, scratchFace) : null;
+      const needFace = !hideBlockBoxes.empty || hasTimed || shouldRecord;
+      const face = needFace ? readFace(dv, at, stride, scratchFace, f32) : null;
       faceCopy = null;
       if (!hideBlockBoxes.empty && face) {
         if (face.d < 0) {
           // 斜面（花草十字面等）：面心沿法向往里退 0.01（法向 (v1 − v0) × (v3 − v0)，同 方块网格.tsx）
-          const corners: number[][] = [];
-          for (let vert = 0; vert < 4; vert++) corners.push([dv.getFloat32(at + vert * stride, true), dv.getFloat32(at + vert * stride + 4, true), dv.getFloat32(at + vert * stride + 8, true)]);
-          const center = [0, 1, 2].map((i) => (corners[0][i] + corners[1][i] + corners[2][i] + corners[3][i]) / 4);
-          const edgeU = [0, 1, 2].map((i) => corners[1][i] - corners[0][i]), edgeV = [0, 1, 2].map((i) => corners[3][i] - corners[0][i]);
-          const normal = [edgeU[1] * edgeV[2] - edgeU[2] * edgeV[1], edgeU[2] * edgeV[0] - edgeU[0] * edgeV[2], edgeU[0] * edgeV[1] - edgeU[1] * edgeV[0]];
-          const normalLen = Math.hypot(normal[0], normal[1], normal[2]) || 1;
-          if (hideBlockBoxes.has(center[0] - (0.01 * normal[0]) / normalLen, center[1] - (0.01 * normal[1]) / normalLen, center[2] - (0.01 * normal[2]) / normalLen)) { tally('按方块藏'); continue; }
+          diagonalInner(at);
+          if (hideBlockBoxes.has(innerPt[0], innerPt[1], innerPt[2])) { tally('按方块藏'); continue; }
         } else {
           // 先数有几格在盒子里（不建数组）：全在、全不在的占绝大多数
           const ns = cellCount(face.s0, face.s1), nt = cellCount(face.t0, face.t1);
@@ -175,13 +275,50 @@ export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' 
               innerPoint(face, sa, sb, ta, tb, innerPt);
               if (hideBlockBoxes.has(innerPt[0], innerPt[1], innerPt[2])) continue;
               emitSubFace(dv, at, stride, face, sa, sb, ta, tb, extra[li]);
+              if (exGroups) exGroups.push(timedBoxes.groupAt(innerPt[0], innerPt[1], innerPt[2]));
               if (shouldRecord) recordCell(li, at, face, sa, sb, ta, tb);
             }
             continue;
           }
         }
       }
+      if (hasTimed && face) {
+        if (face.d < 0) {
+          diagonalInner(at);
+          const g = timedBoxes.groupAt(innerPt[0], innerPt[1], innerPt[2]);
+          k.push(quadIdx);
+          kGroups!.push(g);
+          if (g > 0) anyLayerGroup = true;
+          continue;
+        }
+        const ns = cellCount(face.s0, face.s1), nt = cellCount(face.t0, face.t1);
+        let firstGroup = -1;
+        let mixed = false;
+        for (let si = 0; si < ns && !mixed; si++)
+          for (let ti = 0; ti < nt; ti++) {
+            innerPoint(face, cellLo(face.s0, face.s1, si), cellHi(face.s0, face.s1, ns, si), cellLo(face.t0, face.t1, ti), cellHi(face.t0, face.t1, nt, ti), innerPt);
+            const g = timedBoxes.groupAt(innerPt[0], innerPt[1], innerPt[2]);
+            if (firstGroup < 0) firstGroup = g;
+            else if (g !== firstGroup) { mixed = true; break; }
+          }
+        if (mixed) {
+          tally('定时藏切开');
+          splitQuads[li].add(quadIdx);
+          for (const [sa, sb, ta, tb] of splitIntoCells(face)) {
+            innerPoint(face, sa, sb, ta, tb, innerPt);
+            const g = timedBoxes.groupAt(innerPt[0], innerPt[1], innerPt[2]);
+            emitSubFace(dv, at, stride, face, sa, sb, ta, tb, extra[li]);
+            exGroups!.push(g);
+          }
+          continue;
+        }
+        k.push(quadIdx);
+        kGroups!.push(firstGroup > 0 ? firstGroup : 0);
+        if (firstGroup > 0) anyLayerGroup = true;
+        continue;
+      }
       k.push(quadIdx);
+      if (kGroups) kGroups.push(0);
       if (shouldRecord && face && face.d >= 0) {
         const ns = cellCount(face.s0, face.s1), nt = cellCount(face.t0, face.t1);
         for (let si = 0; si < ns; si++)
@@ -189,6 +326,13 @@ export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' 
       }
     }
     keep.push(k.length === layer.quads ? null : k);
+    if (anyLayerGroup && kGroups) {
+      keepHideGroup.push(Uint16Array.from(kGroups));
+      hasAnyKeepHideGroup = true;
+    } else {
+      keepHideGroup.push(null);
+    }
+    if (exGroups && !exGroups.some((g) => g > 0)) extra[li].hideGroup = undefined;
   }
 
   function recordCell(layerIdx: number, at: number, face: Face, sa: number, sb: number, ta: number, tb: number) {
@@ -228,7 +372,7 @@ export const arrangeFaces = (info: Pick<BlockMeshInfo, 'from' | 'to' | 'origin' 
       keep[li] = (k ?? Array.from({ length: info.layers[li].quads }, (_, q) => q)).filter((q) => !removed.has(q));
     });
   }
-  return { keep, extra, stats: stats };
+  return { keep, extra, ...(hasAnyKeepHideGroup ? { keepHideGroup } : {}), stats: stats };
 
   // ---------- 补边 ----------
   // 对贴着导出边、`hideBlocks` 边（核心边）的格：有面但朝外那面没有的，照同一格另一面的贴图补；

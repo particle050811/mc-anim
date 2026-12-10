@@ -16,7 +16,9 @@ import { GuchengLight } from '../../../地点/古城4x/古城.tsx';
 import { FOG_4X, Gucheng4x, partAt, tilesInView, VIEW_DISTANCE_4X } from '../../../地点/古城4x/古城4x.tsx';
 import { SlamGround, slamHideBlocks } from '../边城砸地/震地.tsx';
 import { AncientCityLightTrial } from '../../../地点/古城4x/光体试看.tsx';
-import { BlockBreaks, cellBrokenAt, DebrisFaceShade, DebrisScreenCap, hideBoxesAt, type BreakPlan } from '@库/特效/方块崩碎.tsx';
+import { BlockBreaks, cellBrokenAt, DebrisFaceShade, DebrisScreenCap, type BreakPlan } from '@库/特效/方块崩碎.tsx';
+import type { TimedHideGroup } from '@engine/voxel/方块网格.tsx';
+import { partitionTimedHideGroups } from '@engine/voxel/方块网格补面.ts';
 import { FxLightPool, type FxLight } from '@库/特效/动态光.tsx';
 import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 import { SelfLightLayer } from '@engine/light/环境部件.tsx';
@@ -165,6 +167,11 @@ export const AncientCity4xCanvas: React.FC<{
   chestOpening?: ChestOpening;
   hide?: number[][];
   hideBlocks?: number[][];
+  /** 随同一时钟分批藏格（如受压方块计划的 hideGroups）：经着色器按时刻隐藏，不重建网格 */
+  timedHideBlocks?: readonly TimedHideGroup[];
+  timedHideSec?: number;
+  /** 本段在定时藏格时钟上的 [起, 止] 秒：段前已藏的并进静态 hideBlocks，段后才藏的跳过，避免切开本段用不到的合并大面 */
+  timedHideWindow?: readonly [number, number];
   /** 开过的箱子号（给了就不按 段 查老的开箱账本，也不核对 开箱 登没登记：古城借刀那几段自己记账，见 篇/古城寻卷/借刀/戏/全场.ts） */
   openedChests?: readonly number[];
   breaks?: { plan: BreakPlan; sec: number };
@@ -176,15 +183,33 @@ export const AncientCity4xCanvas: React.FC<{
   /** 碎块在画面上超过画高几成就缩没（库/特效/方块崩碎.tsx 的 DebrisScreenCap）；不给就和原来一样 */
   debrisScreenCap?: number;
   children?: React.ReactNode;
-}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, openedChests, breaks, lightLevel, fxLights, particleNearFade, debrisFaceShade, debrisScreenCap, children }) => {
+}> = ({ cam, width, height, segment: segment, wool: wool = [], growingWool = [], chestOpening: chestOpening, hide, hideBlocks, timedHideBlocks, timedHideSec, timedHideWindow, openedChests, breaks, lightLevel, fxLights, particleNearFade, debrisFaceShade, debrisScreenCap, children }) => {
   // 每帧按视锥重挑；块名没变就用同一个数组（Gucheng4x 不重挂网格）
   const inView = tilesInView(viewCamera(cam, width / height)).join();
   const drawParts = useMemo(() => inView.split(','), [inView]);
   const drawnSet = useMemo(() => new Set(drawParts), [drawParts]);
   const hideBoxes = useMemo(() => (hide?.length ? [...CHEST_HIDE_4X, ...hide] : CHEST_HIDE_4X), [hide]);
-  // 6-3-6 砸地震飞的方块是真挪走的（../6-3-6/震地.tsx）：画到「中」块就藏掉原位、画落定后的坑、落块和裂纹
+  // 6-3-6 砸地震飞的方块是真挪走的（../6-3-6/震地.tsx）：Gucheng4x 已按块筛盒子，固定并进 hideBlockBoxes 不再因「中」进出视锥重建整城
   const slamShown = drawnSet.has('中');
-  const hideBlockBoxes = useMemo(() => (slamShown ? [...slamHideBlocks, ...(hideBlocks ?? [])] : hideBlocks), [slamShown, hideBlocks]);
+  const breakHideGroups = breaks?.plan.hideGroups;
+  const winStart = timedHideWindow?.[0];
+  const winEnd = timedHideWindow?.[1];
+  const { staticHideBlocks, activeTimedHides } = useMemo(() => {
+    const merged: TimedHideGroup[] = [];
+    if (timedHideBlocks?.length) merged.push(...timedHideBlocks);
+    if (breakHideGroups?.length) merged.push(...breakHideGroups);
+    const base = hideBlocks?.length ? [...slamHideBlocks, ...hideBlocks] : slamHideBlocks;
+    if (!merged.length) return { staticHideBlocks: base, activeTimedHides: undefined };
+    if (winStart !== undefined && winEnd !== undefined) {
+      const { staticBoxes, timedGroups } = partitionTimedHideGroups(merged, winStart, winEnd);
+      return {
+        staticHideBlocks: staticBoxes.length ? [...base, ...staticBoxes] : base,
+        activeTimedHides: timedGroups.length ? timedGroups : undefined,
+      };
+    }
+    return { staticHideBlocks: base, activeTimedHides: merged };
+  }, [hideBlocks, timedHideBlocks, breakHideGroups, winStart, winEnd]);
+  const hideTimeSec = breaks?.sec ?? timedHideSec;
   if (chestOpening && !openedChests) checkChestEvent(segment, chestOpening.chestId);
   const openedIds = openedChests ?? openedBefore(segment);
   const own = chestOpening && { chestId: chestOpening.chestId, ...chestState(chestOpening) };
@@ -201,7 +226,7 @@ export const AncientCity4xCanvas: React.FC<{
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <GuchengLight brightness={lightLevel ?? 1} />
         {fxLights && <FxLightPool lights={fxLights} />}
-        <Gucheng4x parts={drawParts} hide={hideBoxes} hideBlocks={hideBlockBoxes} extraHideBlocks={breaks && hideBoxesAt(breaks.plan, breaks.sec)} />
+        <Gucheng4x parts={drawParts} hide={hideBoxes} hideBlocks={staticHideBlocks} timedHideBlocks={activeTimedHides} timeSec={hideTimeSec} />
         <AncientCityLightTrial camPos={cam.pos} />
         {slamShown && <SlamGround />}
         {chests4x
