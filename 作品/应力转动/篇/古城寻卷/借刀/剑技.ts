@@ -20,11 +20,16 @@ const toStory = (seg: SegKey, a: SwordArt): SwordArt => {
   }
 };
 
-export const allSwordArts: readonly SwordArt[] = segmentPlan.flatMap((s) => (beats[s.key].swordArts ?? []).map((a) => toStory(s.key, a)));
+// 按需惰性求值并缓存：声音.ts 在开页阶段只静态引用本模块，渲染其他段时不提前算崩碎/事件/冲击波表
+let cachedSwordArts: readonly SwordArt[] | undefined;
+let cachedBreakEvents: ReturnType<typeof swordArtBreaks> | undefined;
+let cachedEvents: ReturnType<typeof swordArtEvents> | undefined;
+let cachedShocks: readonly Shock[] | undefined;
+
+export const getAllSwordArts = (): readonly SwordArt[] => (cachedSwordArts ??= segmentPlan.flatMap((s) => (beats[s.key].swordArts ?? []).map((a) => toStory(s.key, a))));
 /** 碎方块事件（迅冲斩一路撞碎、次元斩炸坑），崩碎.ts 并进全场那份计划 */
-export const swordArtBreakEvents = swordArtBreaks(allSwordArts);
+export const getSwordArtBreakEvents = () => (cachedBreakEvents ??= swordArtBreaks(getAllSwordArts()));
 /** 出手、打中、炸开的时刻（给声音对点） */
-export const allSwordArtEvents = swordArtEvents(allSwordArts);
-const shocks = swordArtShocks(allSwordArts);
+export const getAllSwordArtEvents = () => (cachedEvents ??= swordArtEvents(getAllSwordArts()));
 /** 故事秒 t 还在演的扭曲（提前 1 帧取，同 hitFxAt） */
-export const swordArtShocksAt = (t: number): Shock[] => shocks.filter((s) => s.sec <= t + 1 / 120 && t < shockEndSec(s));
+export const swordArtShocksAt = (t: number): Shock[] => (cachedShocks ??= swordArtShocks(getAllSwordArts())).filter((s) => s.sec <= t + 1 / 120 && t < shockEndSec(s));

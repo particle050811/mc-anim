@@ -65,7 +65,7 @@ import { hitFxAt } from './打击.ts';
 import { darknessAt } from './黑暗.ts';
 import { allEnvFx, envImpactsAt, envShocksAt } from './环境.ts';
 import { EnvFxLayer } from '@库/特效/环境交互.tsx';
-import { allSwordArts, swordArtShocksAt } from './剑技.ts';
+import { getAllSwordArts, swordArtShocksAt } from './剑技.ts';
 import { swordArtFrame, type SwordArtFrame } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
 import { SpaceShatter } from '@库/特效/拔刀剑剑技/画面后期.tsx';
@@ -454,7 +454,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const shieldBursts = shields.flatMap((s) => s.plan.bursts);
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
   const dark = darknessAt(t);
-  const sword = swordArtFrame(allSwordArts, t);
+  const sword = swordArtFrame(getAllSwordArts(), t);
   const own = beat.fx?.(t);
   // 段内手配的起爆推冲环（换故事秒）+ 迫击炮火箭跳自动挂出的推冲环
   const beatBoostRings: BoostShockRingSpec[] = (beat.boostRings ?? []).map(({ t: bt, ...rest }) => ({ ...rest, sec: storyOf(key, bt) }));

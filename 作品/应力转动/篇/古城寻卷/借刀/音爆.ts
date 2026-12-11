@@ -4,9 +4,11 @@ import { sonicBoomFx, type SonicBoomFxPlan } from '@库/特效/监守者音爆�
 import { allBooms } from './戏/全场.ts';
 
 export type BoomFx = { boom: (typeof allBooms)[number]; plan: SonicBoomFxPlan; end: number };
-export const allBoomFx: readonly BoomFx[] = allBooms.map((b) => {
-  const plan = sonicBoomFx({ origin: b.origin, target: b.target, chargeStartSec: b.story, fireSec: b.fireStory, seed: b.seed, ...(b.overshoot !== undefined ? { overshoot: b.overshoot } : {}), ...(b.trench !== undefined ? { trench: b.trench } : {}), ...(b.chargeRadius !== undefined ? { chargeRadius: b.chargeRadius } : {}), ...(b.tier !== undefined ? { tier: b.tier } : {}) });
-  return { boom: b, plan, end: b.cutStory ?? plan.endSec };
-});
+let cachedBoomFx: readonly BoomFx[] | undefined;
+export const getAllBoomFx = (): readonly BoomFx[] =>
+  (cachedBoomFx ??= allBooms.map((b) => {
+    const plan = sonicBoomFx({ origin: b.origin, target: b.target, chargeStartSec: b.story, fireSec: b.fireStory, seed: b.seed, ...(b.overshoot !== undefined ? { overshoot: b.overshoot } : {}), ...(b.trench !== undefined ? { trench: b.trench } : {}), ...(b.chargeRadius !== undefined ? { chargeRadius: b.chargeRadius } : {}), ...(b.tier !== undefined ? { tier: b.tier } : {}) });
+    return { boom: b, plan, end: b.cutStory ?? plan.endSec };
+  }));
 /** 故事秒 t 还在演的音爆 */
-export const boomFxAt = (t: number) => allBoomFx.filter((f) => t >= f.plan.chargeStartSec - 1 / 120 && t < f.end);
+export const boomFxAt = (t: number) => getAllBoomFx().filter((f) => t >= f.plan.chargeStartSec - 1 / 120 && t < f.end);
