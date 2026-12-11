@@ -2,7 +2,7 @@
 // 组件里用 useSeg() 取段、当前秒、事件的段内秒。段.ts 里每条 cue 只写一次，画面里不再 import 音效字节、不再手挂音轨。
 // 声音的放法在 放法.ts；用 @remotion/media 的 Audio（不用 remotion 自带的：变速时那个只变速不变调）。
 import { Audio } from '@remotion/media';
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Internals, Sequence } from 'remotion';
 import { lineVolume } from '../audio/混音.ts';
 import { tagSrc } from '../audio/同源区分.ts';
@@ -53,7 +53,7 @@ const PlaySound: React.FC<{ 声: SoundItem; src: string }> = ({ 声: sound, src 
 export const SegSound: React.FC = () => {
   const c = useContext(segContext);
   if (!c) throw new Error('<段声音> 要放在 定义画面(…) 包着的画面里');
-  const sounds = segPlayPlan(c.segment, c.sound.表, { lineGain: lineVolume });
+  const sounds = useMemo(() => segPlayPlan(c.segment, c.sound.表, { lineGain: lineVolume }), [c.segment, c.sound.表]);
   return (
     <>
       {sounds.map((sound, i) => {

@@ -3,4 +3,4 @@ import { defineSceneTimeline } from '@engine/段/窗口段.ts';
 import { sceneDuration, sceneEvents } from '../../篇/古城寻卷/借刀/场表.ts';
 import { sceneSounds } from '../../篇/古城寻卷/借刀/声音.ts';
 
-export default defineSceneTimeline({ scene: '6-古城借刀', events: sceneEvents('6-古城借刀'), duration: sceneDuration('6-古城借刀'), sound: sceneSounds('6-古城借刀') });
+export default defineSceneTimeline({ scene: '6-古城借刀', events: sceneEvents('6-古城借刀'), duration: sceneDuration('6-古城借刀'), sound: () => sceneSounds('6-古城借刀') });

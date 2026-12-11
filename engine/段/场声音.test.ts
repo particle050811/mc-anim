@@ -162,4 +162,43 @@ describe('场时间线的 声音 + 窗口段', () => {
     expect(() => defineSceneTimeline({ scene: '9-试', events: { a: { 在: { sec: 0 } } }, sound: [{ asset: '音效/x', 在: 'a', 循环: true }] })).toThrow(/要给 end/);
     expect(() => defineSceneTimeline({ scene: '9-试', events: { a: { 在: { sec: 1 } } }, sound: [{ asset: '音效/x', 在: 'a', end: { sec: 0 } }] })).toThrow(/空的或反了/);
   });
+  it('惰性场声音工厂：定义时间线与窗口段时不求值，首次读 sound 或收集模式下才算一次并缓存', () => {
+    let calls = 0;
+    const lazyTimeline = defineSceneTimeline({
+      scene: '9-惰性',
+      events: { a: { '在': { sec: 0 } }, b: { '在': { sec: 2 } } },
+      sound: () => {
+        calls++;
+        return [{ asset: '配乐/底', '在': 'a', name: '底乐' }];
+      },
+    });
+    const seg = windowSeg(lazyTimeline, { start: 'a', end: 'b', soundTable });
+    // 定义与注册阶段零求值
+    expect(calls).toBe(0);
+    expect(seg.sec).toBe(2);
+    // 首次读 seg.sound 触发一次并缓存
+    expect(seg.sound?.map((c) => c.lines === undefined && c.name)).toEqual(['底乐']);
+    expect(calls).toBe(1);
+    expect(seg.sound?.length).toBe(1);
+    expect(calls).toBe(1);
+
+    // 收集模式下立即求值以便 anim cues 收集资产 id
+    let collectCalls = 0;
+    const lazy2 = defineSceneTimeline({
+      scene: '9-惰性收',
+      events: { a: { '在': { sec: 0 } }, b: { '在': { sec: 2 } } },
+      sound: () => {
+        collectCalls++;
+        return [{ asset: '配乐/底', '在': 'a', name: '底乐' }];
+      },
+    });
+    const collected = startCollect();
+    try {
+      windowSeg(lazy2, { start: 'a', end: 'b' });
+      expect(collectCalls).toBe(1);
+      expect([...collected]).toEqual(['配乐/底']);
+    } finally {
+      endCollect();
+    }
+  });
 });
