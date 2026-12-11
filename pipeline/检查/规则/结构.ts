@@ -2,6 +2,7 @@
 // pipeline 只 import 纯模块、渲染器取值只走统一入口、纯模块闭包无 react/three/remotion、getInputProps 只在 engine/段/设置.ts、渲染代码里不许有
 // Math.random、Date.now、相对路径引的资产、写死的路径或主机名；不许 import 地形版本表、不许读时刻的 依据。依赖边取自 esbuild metafile（真实打包用到的），不用文本 grep。
 // engine、库、作品下的测试不许引 pipeline（测试不在打包图里，单独解析源码查）。
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSectionModelReg } from '../区段模型登记.ts';
@@ -274,14 +275,53 @@ export const checkTestPipelineImport = (file: string, sourceText: string, prePar
 };
 
 const staticPictureImportRegex = /(?:^|\/)(?:段|核对)\/[^/]+\/(?:画面|叠层[^/]*)\.tsx$/;
-const heavySegClosureThreshold = 40;
+export const heavySegClosureThreshold = 40;
+export const heavySegBaselinePath = 'pipeline/检查/重闭包段基线.tsv';
+const baselineSegPathRegex = /^作品\/[^/]+\/段\/[^/]+\/段\.ts$/;
+
+/** 读重闭包段基线：# 开头是注释，第一行非注释是表头（文件<TAB>作品文件数），每行记冻结的作品文件数上限（≥阈值） */
+export const readHeavySegBaseline = (text: string): { entries: Map<string, number>; errors: string[] } => {
+  const entries = new Map<string, number>();
+  const errors: string[] = [];
+  let headerSeen = false;
+  text.split(/\r?\n/).forEach((line, idx) => {
+    if (!line.trim() || line.startsWith('#')) return;
+    if (!headerSeen) {
+      headerSeen = true;
+      if (line !== '文件\t作品文件数') errors.push(`第 ${idx + 1} 行：表头应是「文件<TAB>作品文件数」`);
+      return;
+    }
+    const cols = line.split('\t');
+    const file = cols[0];
+    const count = Number(cols[1]);
+    if (cols.length !== 2 || !file || !baselineSegPathRegex.test(file) || !Number.isInteger(count) || count < heavySegClosureThreshold) {
+      errors.push(`第 ${idx + 1} 行：要两列（作品/<作品>/段/<段>/段.ts<TAB>≥${heavySegClosureThreshold} 的整数）`);
+      return;
+    }
+    if (entries.has(file)) {
+      errors.push(`第 ${idx + 1} 行：${file} 重复`);
+      return;
+    }
+    entries.set(file, count);
+  });
+  return { entries, errors };
+};
+
+const heavySegBaselineAtMergeBase = (c: CheckContext): string | null => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', c.root, '-c', 'core.quotepath=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    return git('show', `${git('merge-base', 'HEAD', 'main').trim()}:${heavySegBaselinePath}`);
+  } catch {
+    return null;
+  }
+};
 
 /**
- * 懒加载与跨镜头耦合门禁（防开页同步拉起无关重模块）：
+ * 懒加载与跨镜头耦合强制门禁（防开页同步拉起无关重模块）：
  * 1. 注册.tsx 不许静态 import 画面/叠层组件，且画面/叠层的 import.meta.webpackContext 必须设 mode: 'lazy'；
  * 2. defineSceneTimeline 的 sound 不许直接写同步函数调用（如 sound: sceneSounds(...)），必须包成惰性工厂 sound: () => ...；
  * 3. 场内被 ≥2 个段共用的模块不许同时静态 import ≥2 个同场不同子目录的 .tsx 画面组件（跨镜头静态汇总桶文件）；
- * 4. 顺带汇总闭包 ≥40 个作品文件的重型 段.ts（开页同步进主包），供按需继续瘦身。
+ * 4. 开页同步求值的 段.ts 静态闭包不得 ≥40 个作品文件；已登记在 pipeline/检查/重闭包段基线.tsv 的历史段只许减少不许新增或膨胀。
  */
 export const checkLazyAndCoupling = async (c: CheckContext, report: CheckReport) => {
   const regPath = c.workPath('注册.tsx');
@@ -383,12 +423,26 @@ export const checkLazyAndCoupling = async (c: CheckContext, report: CheckReport)
     }
   }
 
-  // 4. 统计开页同步求值的 段.ts 静态闭包规模，汇总偏重的项（仅信息输出，不阻断已有段）
+  // 4. 强制门禁：开页同步求值的 段.ts 静态闭包不得 ≥40 个作品文件（历史段冻在 pipeline/检查/重闭包段基线.tsv，只许减少不许新增或膨胀）
+  let baseline = new Map<string, number>();
+  if (c.exists(heavySegBaselinePath)) {
+    const parsed = readHeavySegBaseline(c.读(heavySegBaselinePath));
+    for (const err of parsed.errors) report.错(`重闭包段基线格式错：${err}`, heavySegBaselinePath);
+    baseline = parsed.entries;
+    const oldText = heavySegBaselineAtMergeBase(c);
+    if (oldText !== null) {
+      const prev = readHeavySegBaseline(oldText).entries;
+      const added = [...baseline.keys()].filter((f) => !prev.has(f));
+      if (added.length) report.错(`重闭包段基线比 main 分叉点新增了 ${added.length} 段（${added.join('、')}）：表只许减少，新段闭包必须 <${heavySegClosureThreshold} 个作品文件`, heavySegBaselinePath);
+      const raised = [...baseline].filter(([f, n]) => prev.has(f) && n > prev.get(f)!).map(([f, n]) => `${f}（${prev.get(f)}→${n}）`);
+      if (raised.length) report.错(`重闭包段基线比 main 分叉点调高了上限（${raised.join('、')}）：表只许减少，不许把上限改大`, heavySegBaselinePath);
+    }
+  }
+
   const segDefRe = new RegExp(`^${workPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}段/([^/]+)/段\\.ts$`);
-  const heavySegs: { segKey: string; workCount: number }[] = [];
+  const segCounts = new Map<string, number>();
   for (const p of c.workFiles()) {
-    const dm = segDefRe.exec(p);
-    if (!dm || !depGraph.edges.has(p)) continue;
+    if (!segDefRe.test(p) || !depGraph.edges.has(p)) continue;
     const seen = new Set<string>([p]);
     const q = [p];
     let workCount = 1;
@@ -401,12 +455,42 @@ export const checkLazyAndCoupling = async (c: CheckContext, report: CheckReport)
         q.push(e.dest);
       }
     }
-    if (workCount >= heavySegClosureThreshold) heavySegs.push({ segKey: dm[1]!, workCount });
+    segCounts.set(p, workCount);
+    const allowed = baseline.get(p);
+    if (workCount >= heavySegClosureThreshold) {
+      if (allowed === undefined) {
+        report.错(
+          `重闭包 段.ts（${workCount} 个作品文件 ≥ 上限 ${heavySegClosureThreshold}）：${p} 会在开页登记时同步打进主包，请拆分纯时刻/元数据模块，不要连带引入重型编排、特效或批量资产表`,
+          p,
+        );
+      } else if (workCount > allowed) {
+        report.错(
+          `重闭包 段.ts 膨胀：${p} 现有 ${workCount} 个作品文件，超过 ${heavySegBaselinePath} 冻结上限 ${allowed}（只许减少不许增加）`,
+          p,
+        );
+      } else if (workCount < allowed) {
+        report.错(
+          `重闭包 段.ts 已瘦身：${p} 现有 ${workCount} 个作品文件（基线 ${allowed}），请同步把 ${heavySegBaselinePath} 的上限改小到 ${workCount}`,
+          heavySegBaselinePath,
+        );
+      }
+    }
   }
-  if (heavySegs.length) {
-    heavySegs.sort((a, b) => b.workCount - a.workCount);
-    const preview = heavySegs.slice(0, 6).map((x) => `${x.segKey}(${x.workCount})`).join('、');
-    report.infoLines.push(`重闭包 段.ts（开页进主包，≥${heavySegClosureThreshold} 个作品文件，共 ${heavySegs.length} 段）：${preview}${heavySegs.length > 6 ? ' 等' : ''}`);
+
+  let workBaselineCount = 0;
+  for (const [file] of baseline) {
+    if (!file.startsWith(workPrefix)) continue;
+    workBaselineCount++;
+    const actual = segCounts.get(file);
+    if (actual === undefined || actual < heavySegClosureThreshold) {
+      report.错(
+        `重闭包段基线里 ${file} 已不存在或瘦身至 <${heavySegClosureThreshold} 个作品文件（现有 ${actual ?? 0}），请从 ${heavySegBaselinePath} 删掉该行`,
+        heavySegBaselinePath,
+      );
+    }
+  }
+  if (workBaselineCount > 0) {
+    report.infoLines.push(`重闭包 段.ts 基线：本作品登记 ${workBaselineCount} 段（${heavySegBaselinePath}，只许减少不许新增）`);
   }
 };
 
