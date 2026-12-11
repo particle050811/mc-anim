@@ -337,4 +337,49 @@ describe('pipeline 渲染器统一入口', () => {
     };
     for (const [p, sourceText] of Object.entries(fine)) expect(checkTestPipelineImport(p, String(sourceText)), p).toEqual([]);
   });
+
+  it('懒加载与跨镜头耦合门禁：拦注册非懒加载、拦 defineSceneTimeline 同步调 sound、拦跨镜头静态汇总桶文件', async () => {
+    const bad: FileTable = {
+      '作品/应力转动/注册.tsx': [
+        "import P from './段/7-甲/画面.tsx';",
+        "export const p = P;",
+        "export const ctx = import.meta.webpackContext('./段', { recursive: true, regExp: /^\\.\\/[^/]+\\/(画面\\.tsx|叠层[^/]*\\.tsx)$/ });",
+      ].join('\n'),
+      '作品/应力转动/场/7-场一/时间线.ts': [
+        'const buildSounds = () => [];',
+        'const defineSceneTimeline = (x: unknown) => x;',
+        "export default defineSceneTimeline({ scene: '7-场一', events: {}, sound: buildSounds() });",
+      ].join('\n'),
+      '作品/应力转动/场/7-场一/镜一/画.tsx': 'export const A = () => null;\n',
+      '作品/应力转动/场/7-场一/镜二/画.tsx': 'export const B = () => null;\n',
+      '作品/应力转动/场/7-场一/总/分段.tsx': [
+        "import { A } from '../镜一/画.tsx';",
+        "import { B } from '../镜二/画.tsx';",
+        'export const pick = (k: string) => (k === "a" ? A : B);',
+      ].join('\n'),
+      '作品/应力转动/段/7-甲/画面.tsx': "import { pick } from '../../场/7-场一/总/分段.tsx';\nexport default pick('a');\n",
+      '作品/应力转动/段/7-乙/画面.tsx': "import { pick } from '../../场/7-场一/总/分段.tsx';\nexport default pick('b');\n",
+    };
+    const v = (await runRule('structure', makeRepo(base(), twoScenes, bad))).violations.join('\n');
+    expect(v).toMatch(/注册\.tsx 不许静态 import 画面或叠层组件/);
+    expect(v).toMatch(/注册\.tsx 的画面\/叠层 webpackContext 必须设 mode: 'lazy'/);
+    expect(v).toMatch(/defineSceneTimeline 的 sound 不许写同步函数调用/);
+    expect(v).toMatch(/跨镜头静态汇总桶文件：作品\/应力转动\/场\/7-场一\/总\/分段\.tsx.*镜一、镜二.*7-乙、7-甲/);
+
+    // 合规写法：mode: 'lazy'、sound: () => buildSounds()、各段直引自己用的子镜头组件
+    const good: FileTable = {
+      '作品/应力转动/注册.tsx': "export const ctx = import.meta.webpackContext('./段', { recursive: true, regExp: /^\\.\\/[^/]+\\/(画面\\.tsx|叠层[^/]*\\.tsx)$/, mode: 'lazy' });\n",
+      '作品/应力转动/场/7-场一/时间线.ts': [
+        'const buildSounds = () => [];',
+        'const defineSceneTimeline = (x: unknown) => x;',
+        "export default defineSceneTimeline({ scene: '7-场一', events: {}, sound: () => buildSounds() });",
+      ].join('\n'),
+      '作品/应力转动/场/7-场一/镜一/画.tsx': 'export const A = () => null;\n',
+      '作品/应力转动/场/7-场一/镜二/画.tsx': 'export const B = () => null;\n',
+      '作品/应力转动/场/7-场一/总/分段.tsx': 'export const stitch = (c: () => null) => c;\n',
+      '作品/应力转动/段/7-甲/画面.tsx': "import { stitch } from '../../场/7-场一/总/分段.tsx';\nimport { A } from '../../场/7-场一/镜一/画.tsx';\nexport default stitch(A);\n",
+      '作品/应力转动/段/7-乙/画面.tsx': "import { stitch } from '../../场/7-场一/总/分段.tsx';\nimport { B } from '../../场/7-场一/镜二/画.tsx';\nexport default stitch(B);\n",
+    };
+    expect((await runRule('structure', makeRepo(base(), twoScenes, good))).violations).toEqual([]);
+  });
 });
