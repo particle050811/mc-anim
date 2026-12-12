@@ -1,0 +1,73 @@
+# 本片程序合成的立体声音效，采样率 48 kHz。
+
+[["asset"]]
+id = "音效/天陨/离弦穿云"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "离弦、掠树、穿云和进入星空，最后留出撞击前的一瞬"
+
+[["asset"]]
+id = "音效/天陨/血月碎裂"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "穿入、主裂、高频撕裂、内核低频返场与飞石"
+
+[["asset"]]
+id = "音效/天陨/天际金雨"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "先远后近的成片箭雨"
+
+[["asset"]]
+id = "音效/天陨/熔岩迸裂"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "下界石层与熔岩"
+
+[["asset"]]
+id = "音效/天陨/虚空回震"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "外岛崩解的低频长尾"
+
+[["asset"]]
+id = "音效/天陨/浮岛崩散"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "浮岛撞碎的高频碎屑"
+
+[["asset"]]
+id = "音效/天陨/晨光震地"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "主世界山坡的土石掉落"
+
+[["asset"]]
+id = "音效/天陨/星尘铸成"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "将弓臂送入装配区、旋转汇合和催化闪光"
+
+[["asset"]]
+id = "音效/天陨/水晶蓄势"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "从掌中转弓至离弦的蓄力音景"
