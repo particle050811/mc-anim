@@ -111,3 +111,147 @@ id = "音效/天陨/天岛风铃"
 "license" = "LicenseRef-用户保留"
 "visibility" = "发布"
 "note" = "空心晶片、风鸣与岛屿碎裂的余音"
+
+[["asset"]]
+id = "音效/天陨/铸台合扣"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "工具方格依次咬合，材料碰响"
+
+[["asset"]]
+id = "音效/天陨/弦光过林"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "成弓的弦振、金属泛音与林间回声"
+
+[["asset"]]
+id = "音效/天陨/掠树破云"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "树梢风压、破云冲击和骤然抽去的高频"
+
+[["asset"]]
+id = "音效/天陨/母星断层"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "撞入母体、壳层起裂和低频返响"
+
+[["asset"]]
+id = "音效/天陨/血月爆响"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/血月爆响.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "壳层爆开的直达声、反射和内核第二击"
+
+[["asset"]]
+id = "音效/天陨/裂隙分流"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "碎片掠镜和箭光分向四界"
+
+[["asset"]]
+id = "音效/天陨/岩顶泄压"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "下界顶层迸裂和熔岩涌出"
+
+[["asset"]]
+id = "音效/天陨/外环俯冲"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "从末地环飞向外岛的变调风声"
+
+[["asset"]]
+id = "音效/天陨/空岛回震"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "末地石的短振和虚空长尾"
+
+[["asset"]]
+id = "音效/天陨/晶层倾泻"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "浮岛晶层解体和高空回声"
+
+[["asset"]]
+id = "音效/天陨/山林塌陷"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "林间土石与深层岩体相继崩落"
+
+[["asset"]]
+id = "音效/天陨/日照林梢"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "余烬、晨风与可辨的弦音回响"
+
+[["asset"]]
+id = "音效/天陨/血月轰裂"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "母体破口、壳层震裂及内核回击"
+
+[["asset"]]
+id = "音效/天陨/岩海崩腾"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "下界岩层和高温喷发"
+
+[["asset"]]
+id = "音效/天陨/环带闷雷"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "群岛间远处传来的低沉回响"
+
+[["asset"]]
+id = "音效/天陨/空岛炸裂"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "末地岛体的空腔和大块石层崩落"
+
+[["asset"]]
+id = "音效/天陨/晶岩破空"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "高处晶质断面崩开"
+
+[["asset"]]
+id = "音效/天陨/山林轰塌"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "主世界植被、泥层与基岩合震"

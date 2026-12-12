@@ -22,12 +22,6 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "51b7b453134f"
     },
-    "音效/block.glass.break.2": {
-      "duration": 0.691497,
-      "peakDb": -1,
-      "loudness": -22.8,
-      "sha": "7288bb874add"
-    },
     "音效/cataclysm.ignis_impact.2": {
       "duration": 0.996689,
       "peakDb": -0.8,
@@ -58,17 +52,11 @@ const soundTable: SoundTable = {
       "loudness": -21.4,
       "sha": "9492b5233938"
     },
-    "音效/entity.ender_dragon.flap.3": {
-      "duration": 0.875011,
-      "peakDb": -1.7,
-      "loudness": -19.8,
-      "sha": "caa228114ea1"
-    },
-    "音效/entity.lightning_bolt.thunder.2": {
-      "duration": 7.25,
-      "peakDb": -0.4,
-      "loudness": -22.4,
-      "sha": "c6618caf8747"
+    "音效/entity.generic.explode.2": {
+      "duration": 3.25,
+      "peakDb": 0.6,
+      "loudness": -13.6,
+      "sha": "c6438fb756b6"
     },
     "音效/item.armor.equip_iron.1": {
       "duration": 0.456,
@@ -82,11 +70,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "f69421ba0522"
     },
-    "音效/天陨/天际金雨": {
-      "duration": 3.6,
+    "音效/天陨/弦光过林": {
+      "duration": 3.1,
       "peakDb": -3.5,
-      "loudness": -14.2,
-      "sha": "c85acbda954e"
+      "loudness": -15.8,
+      "sha": "0494a7117c2c"
+    },
+    "音效/天陨/掠树破云": {
+      "duration": 3.48,
+      "peakDb": -3.5,
+      "loudness": -17.2,
+      "sha": "08232386631e"
     },
     "音效/天陨/星尘铸成": {
       "duration": 4.92,
@@ -94,29 +88,29 @@ const soundTable: SoundTable = {
       "loudness": -17.3,
       "sha": "4a632f5da756"
     },
-    "音效/天陨/星弦回鸣": {
-      "duration": 2.63,
-      "peakDb": -3.5,
-      "loudness": -14.1,
-      "sha": "c4dcda4973c8"
-    },
     "音效/天陨/水晶蓄势": {
       "duration": 6.42,
       "peakDb": -3.5,
       "loudness": -15.3,
       "sha": "db44db3b455b"
     },
-    "音效/天陨/离弦穿云": {
-      "duration": 3.45,
-      "peakDb": -3.5,
-      "loudness": -14.8,
-      "sha": "bfeee5a8f3d5"
+    "音效/天陨/血月轰裂": {
+      "duration": 3.08,
+      "peakDb": -8.5,
+      "loudness": -13.5,
+      "sha": "86d3b54f4677"
     },
-    "音效/天陨/血月碎裂": {
+    "音效/天陨/裂隙分流": {
+      "duration": 2.13,
+      "peakDb": -3.5,
+      "loudness": -16.7,
+      "sha": "847e0eabfc6c"
+    },
+    "音效/天陨/铸台合扣": {
       "duration": 2.87,
       "peakDb": -3.5,
-      "loudness": -16.2,
-      "sha": "5d9765c50c9d"
+      "loudness": -17.4,
+      "sha": "e07ab0a70188"
     }
   },
   "lines": {}

@@ -3,22 +3,20 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/天堂陨落长弓-MI-RESPIRAR";
-import sound1 from "asset:音效/block.glass.break.2";
-import sound2 from "asset:音效/entity.arrow.shoot";
-import sound3 from "asset:音效/entity.lightning_bolt.thunder.2";
-import sound4 from "asset:音效/天陨/天际金雨";
-import sound5 from "asset:音效/天陨/离弦穿云";
-import sound6 from "asset:音效/天陨/血月碎裂";
+import sound1 from "asset:音效/entity.arrow.shoot";
+import sound2 from "asset:音效/entity.generic.explode.2";
+import sound3 from "asset:音效/天陨/掠树破云";
+import sound4 from "asset:音效/天陨/血月轰裂";
+import sound5 from "asset:音效/天陨/裂隙分流";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/天堂陨落长弓-MI-RESPIRAR": sound0,
-    "音效/block.glass.break.2": sound1,
-    "音效/entity.arrow.shoot": sound2,
-    "音效/entity.lightning_bolt.thunder.2": sound3,
-    "音效/天陨/天际金雨": sound4,
-    "音效/天陨/离弦穿云": sound5,
-    "音效/天陨/血月碎裂": sound6,
+    "音效/entity.arrow.shoot": sound1,
+    "音效/entity.generic.explode.2": sound2,
+    "音效/天陨/掠树破云": sound3,
+    "音效/天陨/血月轰裂": sound4,
+    "音效/天陨/裂隙分流": sound5,
   },
   表: soundTable,
 };

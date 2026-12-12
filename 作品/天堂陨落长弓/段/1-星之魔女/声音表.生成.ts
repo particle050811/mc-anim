@@ -52,12 +52,6 @@ const soundTable: SoundTable = {
       "loudness": -21.4,
       "sha": "9492b5233938"
     },
-    "音效/entity.ender_dragon.flap.3": {
-      "duration": 0.875011,
-      "peakDb": -1.7,
-      "loudness": -19.8,
-      "sha": "caa228114ea1"
-    },
     "音效/item.armor.equip_iron.1": {
       "duration": 0.456,
       "peakDb": -7.3,
@@ -70,17 +64,23 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "f69421ba0522"
     },
+    "音效/天陨/弦光过林": {
+      "duration": 3.1,
+      "peakDb": -3.5,
+      "loudness": -15.8,
+      "sha": "0494a7117c2c"
+    },
+    "音效/天陨/掠树破云": {
+      "duration": 3.48,
+      "peakDb": -3.5,
+      "loudness": -17.2,
+      "sha": "08232386631e"
+    },
     "音效/天陨/星尘铸成": {
       "duration": 4.92,
       "peakDb": -3.5,
       "loudness": -17.3,
       "sha": "4a632f5da756"
-    },
-    "音效/天陨/星弦回鸣": {
-      "duration": 2.63,
-      "peakDb": -3.5,
-      "loudness": -14.1,
-      "sha": "c4dcda4973c8"
     },
     "音效/天陨/水晶蓄势": {
       "duration": 6.42,
@@ -88,11 +88,11 @@ const soundTable: SoundTable = {
       "loudness": -15.3,
       "sha": "db44db3b455b"
     },
-    "音效/天陨/离弦穿云": {
-      "duration": 3.45,
+    "音效/天陨/铸台合扣": {
+      "duration": 2.87,
       "peakDb": -3.5,
-      "loudness": -14.8,
-      "sha": "bfeee5a8f3d5"
+      "loudness": -17.4,
+      "sha": "e07ab0a70188"
     }
   },
   "lines": {}

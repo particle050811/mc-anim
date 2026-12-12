@@ -4,21 +4,17 @@ import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/天堂陨落长弓-MI-RESPIRAR";
 import sound1 from "asset:音效/block.glass.break.1";
-import sound2 from "asset:音效/entity.generic.explode.4";
-import sound3 from "asset:音效/天陨/天岛风铃";
-import sound4 from "asset:音效/天陨/天际金雨";
-import sound5 from "asset:音效/天陨/浮岛崩散";
-import sound6 from "asset:音效/天陨/群岛回声";
+import sound2 from "asset:音效/天陨/天岛风铃";
+import sound3 from "asset:音效/天陨/晶岩破空";
+import sound4 from "asset:音效/天陨/空岛炸裂";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/天堂陨落长弓-MI-RESPIRAR": sound0,
     "音效/block.glass.break.1": sound1,
-    "音效/entity.generic.explode.4": sound2,
-    "音效/天陨/天岛风铃": sound3,
-    "音效/天陨/天际金雨": sound4,
-    "音效/天陨/浮岛崩散": sound5,
-    "音效/天陨/群岛回声": sound6,
+    "音效/天陨/天岛风铃": sound2,
+    "音效/天陨/晶岩破空": sound3,
+    "音效/天陨/空岛炸裂": sound4,
   },
   表: soundTable,
 };

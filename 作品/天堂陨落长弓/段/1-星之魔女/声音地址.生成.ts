@@ -7,12 +7,11 @@ import sound1 from "asset:音效/block.amethyst_block.hit.3";
 import sound2 from "asset:音效/cataclysm.ignis_impact.2";
 import sound3 from "asset:音效/create.crafter_craft";
 import sound4 from "asset:音效/entity.arrow.shoot";
-import sound5 from "asset:音效/entity.ender_dragon.flap.3";
-import sound6 from "asset:音效/item.armor.equip_iron.1";
-import sound7 from "asset:音效/天陨/星尘铸成";
-import sound8 from "asset:音效/天陨/星弦回鸣";
+import sound5 from "asset:音效/item.armor.equip_iron.1";
+import sound6 from "asset:音效/天陨/弦光过林";
+import sound7 from "asset:音效/天陨/掠树破云";
+import sound8 from "asset:音效/天陨/星尘铸成";
 import sound9 from "asset:音效/天陨/水晶蓄势";
-import sound10 from "asset:音效/天陨/离弦穿云";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -21,12 +20,11 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.ignis_impact.2": sound2,
     "音效/create.crafter_craft": sound3,
     "音效/entity.arrow.shoot": sound4,
-    "音效/entity.ender_dragon.flap.3": sound5,
-    "音效/item.armor.equip_iron.1": sound6,
-    "音效/天陨/星尘铸成": sound7,
-    "音效/天陨/星弦回鸣": sound8,
+    "音效/item.armor.equip_iron.1": sound5,
+    "音效/天陨/弦光过林": sound6,
+    "音效/天陨/掠树破云": sound7,
+    "音效/天陨/星尘铸成": sound8,
     "音效/天陨/水晶蓄势": sound9,
-    "音效/天陨/离弦穿云": sound10,
   },
   表: soundTable,
 };

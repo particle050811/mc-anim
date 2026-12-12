@@ -10,6 +10,7 @@ import sound4 from "asset:音效/create.crafter_click.4";
 import sound5 from "asset:音效/create.crafter_craft";
 import sound6 from "asset:音效/ui.button.click";
 import sound7 from "asset:音效/天陨/星尘铸成";
+import sound8 from "asset:音效/天陨/铸台合扣";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -21,6 +22,7 @@ const soundUrl: SoundUrl = {
     "音效/create.crafter_craft": sound5,
     "音效/ui.button.click": sound6,
     "音效/天陨/星尘铸成": sound7,
+    "音效/天陨/铸台合扣": sound8,
   },
   表: soundTable,
 };

@@ -51,6 +51,12 @@ const soundTable: SoundTable = {
       "peakDb": -3.5,
       "loudness": -17.3,
       "sha": "4a632f5da756"
+    },
+    "音效/天陨/铸台合扣": {
+      "duration": 2.87,
+      "peakDb": -3.5,
+      "loudness": -17.4,
+      "sha": "e07ab0a70188"
     }
   },
   "lines": {}
