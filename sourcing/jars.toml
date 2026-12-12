@@ -657,3 +657,27 @@
 "license" = { "代码" = "MIT", "资源" = "CC-BY-NC-4.0", "声音" = "CC-BY-NC-4.0", "原文" = "MIT & CC-BY-NC-4.0", "依据" = "jar 里 META-INF/mods.toml license = MIT & CC-BY-NC-4.0，LICENSE.txt 写代码 MIT、美术声音模型动画 CC BY-NC 4.0（2026-12-07 核）" }
 "sourcePage" = "https://modrinth.com/mod/biomancy"
 "purpose" = "雪傀儡泰坦决战血肉：提取血肉重铸方块贴图、原生血肉生物模型动画与血肉音效"
+
+[["mods"]]
+"id" = "avaritia_legacy"
+"displayName" = "无尽贪婪 Avaritia 1.1x"
+"file" = "Avaritia-1.12.2-3.3.0.37-universal.jar"
+"version" = "1.12.2-3.3.0.37"
+"dest" = "缓存/mods/Avaritia-1.12.2-3.3.0.37-universal.jar"
+"download" = "https://mediafilez.forgecdn.net/files/3143/349/Avaritia-1.12.2-3.3.0.37-universal.jar"
+"sha256" = "e37b89bf89d5cb75d0605cf03863537b7e52a73e2ff6fb033161989c43d33876"
+"sha1" = "7b60729ab6e144803160c955fcb1e6d695a1aba6"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT License", "依据" = "https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/license" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349"
+
+[["mods"]]
+"id" = "tconstruct_legacy"
+"displayName" = "匠魂 2 Tinkers' Construct"
+"file" = "TConstruct-1.12.2-2.13.0.183.jar"
+"version" = "1.12.2-2.13.0.183"
+"dest" = "缓存/mods/TConstruct-1.12.2-2.13.0.183.jar"
+"download" = "https://mediafilez.forgecdn.net/files/2902/483/TConstruct-1.12.2-2.13.0.183.jar"
+"sha256" = "707107f746ffc9d2bf35912953ae1ce780f7b7c4b7cf86b4821a1a151bcf9f6f"
+"sha1" = "e37e1f05ad0eaf567497ce655bc877dc1778bd0f"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT License", "依据" = "https://github.com/SlimeKnights/TinkersConstruct/blob/1.12/LICENSE" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483"

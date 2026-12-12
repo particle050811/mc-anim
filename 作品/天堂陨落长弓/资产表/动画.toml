@@ -1,0 +1,18 @@
+# 资产表：动画。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "动画/角色/星之魔女"
+"category" = "动画"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/星之魔女.animation.json）"
+
+[["asset"]]
+id = "动画/角色/星之魔女施法"
+"category" = "动画"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/星之魔女施法.animation.json）"

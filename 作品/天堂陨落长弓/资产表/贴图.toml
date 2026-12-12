@@ -1,0 +1,162 @@
+# 资产表：贴图。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "贴图/物品/梦云光环"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/梦云光环.png）"
+
+[["asset"]]
+id = "贴图/物品/梦云水晶"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/梦云水晶.png）"
+
+[["asset"]]
+id = "贴图/角色/星之魔女"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/星之魔女.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/待机"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/待机.png）"
+
+[["asset"]]
+id = "贴图/天陨/待机遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/待机遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/无尽催化剂"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/无尽催化剂.png）"
+
+[["asset"]]
+id = "贴图/天陨/无尽块"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/无尽块.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力中"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力中.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力中遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力中遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力初"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力初.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力初遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力初遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力满"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力满.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力满遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力满遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/冶炼炉"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/冶炼炉.png）"
+
+[["asset"]]
+id = "贴图/天陨/台面"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/台面.png）"
+
+[["asset"]]
+id = "贴图/天陨/弓臂底图"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/弓臂底图.png）"
+
+[["asset"]]
+id = "贴图/天陨/材料栏"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/材料栏.png）"
+
+[["asset"]]
+id = "贴图/天陨/浇铸台"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/浇铸台.png）"
+
+[["asset"]]
+id = "贴图/天陨/焦黑砖"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/焦黑砖.png）"
+
+[["asset"]]
+id = "贴图/天陨/装配台"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/装配台.png）"

@@ -3593,3 +3593,96 @@
 ["sourcing"."artifacts"]
 "数据/方块附加/方块表" = "附加/方块表.json"
 "贴图/方块附加/方块表" = "附加/方块表.png"
+
+# 内置模型包 star_witch_winefox-1.0.0，星海境。动作由 TLM 播放器取样，舞台只覆盖视线和手持物。
+[["sourcing"]]
+"displayName" = "星之魔女与梦云"
+"work" = "天堂陨落长弓"
+"requires" = ["maidspell"]
+"publicVersion" = "提取"
+"source" = "万法皆通 1.9.3（yimeng261）内置星之魔女酒狐（星海境）、梦云水晶及光环"
+"license" = "MIT"
+"steps" = [
+  ["python", "-m", "zipfile", "-e", "{jar:maidspell}", "外层"],
+  ["导出模型", "外层/META-INF/maidspell/maidspell-mod.jar", "src/星之魔女.模型.json", "assets/touhou_little_maid_spell/tlm_custom_pack/star_witch_winefox-1.0.0/assets/touhou_little_maid_spell/models/entity/stellar_witch.json", "assets/touhou_little_maid_spell/tlm_custom_pack/star_witch_winefox-1.0.0/assets/touhou_little_maid_spell/textures/entity/stellar_witch.png"],
+  ["python", "{脚本}/拷jar文件.py", "外层/META-INF/maidspell/maidspell-mod.jar", "assets/touhou_little_maid_spell/tlm_custom_pack/star_witch_winefox-1.0.0/assets/touhou_little_maid_spell/animation/touhou_little_maid_spell.stellar_witch.main.animation.json", "src/星之魔女.animation.json"],
+  ["python", "{脚本}/拷jar文件.py", "外层/META-INF/maidspell/maidspell-mod.jar", "assets/touhou_little_maid_spell/tlm_custom_pack/star_witch_winefox-1.0.0/assets/touhou_little_maid_spell/animation/touhou_little_maid_spell.stellar_witch.arm.animation.json", "src/星之魔女施法.animation.json"],
+  ["导出模型", "外层/META-INF/maidspell/maidspell-mod.jar", "src/梦云水晶.png", "梦云水晶=assets/touhou_little_maid_spell/textures/item/dream_cat_crystal.png"],
+  ["导出模型", "外层/META-INF/maidspell/maidspell-mod.jar", "src/梦云光环.png", "梦云光环=assets/touhou_little_maid_spell/textures/entity/maid/halo/dream_halo_1.png"],
+]
+["sourcing"."artifacts"]
+"模型/角色/星之魔女" = "src/星之魔女.模型.json"
+"贴图/角色/星之魔女" = "src/星之魔女.模型.png"
+"动画/角色/星之魔女" = "src/星之魔女.animation.json"
+"动画/角色/星之魔女施法" = "src/星之魔女施法.animation.json"
+"贴图/物品/梦云水晶" = "src/梦云水晶.png"
+"贴图/物品/梦云光环" = "src/梦云光环.png"
+
+[["sourcing"]]
+"displayName" = "天陨无尽贪婪"
+"work" = "天堂陨落长弓"
+"requires" = ["avaritia_legacy"]
+"publicVersion" = "提取"
+"source" = "Avaritia 1.12.2-3.3.0.37 原始动图与对应的星空遮罩"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:avaritia_legacy}", "src/待机.png", "待机=assets/avaritia/textures/items/tools/infinity_bow/idle.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/蓄力初.png", "蓄力初=assets/avaritia/textures/items/tools/infinity_bow/pull_0.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/蓄力中.png", "蓄力中=assets/avaritia/textures/items/tools/infinity_bow/pull_1.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/蓄力满.png", "蓄力满=assets/avaritia/textures/items/tools/infinity_bow/pull_2.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/待机遮罩.png", "待机遮罩=assets/avaritia/textures/items/tools/infinity_bow/idle_mask.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/蓄力初遮罩.png", "蓄力初遮罩=assets/avaritia/textures/items/tools/infinity_bow/pull_0_mask.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/蓄力中遮罩.png", "蓄力中遮罩=assets/avaritia/textures/items/tools/infinity_bow/pull_1_mask.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/蓄力满遮罩.png", "蓄力满遮罩=assets/avaritia/textures/items/tools/infinity_bow/pull_2_mask.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/无尽催化剂.png", "无尽催化剂=assets/avaritia/textures/items/resource/infinity_catalyst.png"],
+  ["导出模型", "{jar:avaritia_legacy}", "src/无尽块.png", "无尽块=assets/avaritia/textures/blocks/resource/infinity.png"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/待机" = "src/待机.png"
+"贴图/天陨/蓄力初" = "src/蓄力初.png"
+"贴图/天陨/蓄力中" = "src/蓄力中.png"
+"贴图/天陨/蓄力满" = "src/蓄力满.png"
+"贴图/天陨/待机遮罩" = "src/待机遮罩.png"
+"贴图/天陨/蓄力初遮罩" = "src/蓄力初遮罩.png"
+"贴图/天陨/蓄力中遮罩" = "src/蓄力中遮罩.png"
+"贴图/天陨/蓄力满遮罩" = "src/蓄力满遮罩.png"
+"贴图/天陨/无尽块" = "src/无尽块.png"
+"贴图/天陨/无尽催化剂" = "src/无尽催化剂.png"
+
+[["sourcing"]]
+"displayName" = "天陨匠魂台"
+"work" = "天堂陨落长弓"
+"requires" = ["tconstruct_legacy"]
+"publicVersion" = "提取"
+"source" = "匠魂 2.13.0.183 金属工具装配台、弓臂、焦黑砖及冶炼炉"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:tconstruct_legacy}", "src/装配台.png", "装配台=assets/tconstruct/textures/gui/toolstation.png"],
+  ["导出模型", "{jar:tconstruct_legacy}", "src/材料栏.png", "材料栏=assets/tconstruct/textures/gui/panel.png"],
+  ["导出模型", "{jar:tconstruct_legacy}", "src/弓臂底图.png", "弓臂底图=assets/tconstruct/textures/items/shortbow/limb_bottom.png"],
+  ["导出模型", "{jar:tconstruct_legacy}", "src/台面.png", "台面=assets/tconstruct/textures/blocks/toolforge_top.png"],
+  ["导出模型", "{jar:tconstruct_legacy}", "src/焦黑砖.png", "焦黑砖=assets/tconstruct/textures/blocks/smeltery/seared_brick_small.png"],
+  ["导出模型", "{jar:tconstruct_legacy}", "src/冶炼炉.png", "冶炼炉=assets/tconstruct/textures/blocks/smeltery/smeltery_active.png"],
+  ["导出模型", "{jar:tconstruct_legacy}", "src/浇铸台.png", "浇铸台=assets/tconstruct/textures/blocks/smeltery/castingtable_side.png"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/装配台" = "src/装配台.png"
+"贴图/天陨/材料栏" = "src/材料栏.png"
+"贴图/天陨/弓臂底图" = "src/弓臂底图.png"
+"贴图/天陨/台面" = "src/台面.png"
+"贴图/天陨/焦黑砖" = "src/焦黑砖.png"
+"贴图/天陨/冶炼炉" = "src/冶炼炉.png"
+"贴图/天陨/浇铸台" = "src/浇铸台.png"
+
+[["sourcing"]]
+"displayName" = "天陨像素字"
+"work" = "天堂陨落长弓"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1 默认字体；GNU Unifont 15.0.06（资源索引 5 里的 unifont.zip）"
+"license" = "位图字 Mojang EULA；Unifont OFL-1.1 / GPL-2+ 带字体例外"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出像素字.py", "{jar:client-1.20.1}", "像素字.json", "{作品根}/界面/像素字文案.txt"],
+]
+["sourcing"."artifacts"]
+"字体/天堂陨落长弓/像素字" = "像素字.json"
