@@ -53,6 +53,7 @@
 - [终端 MV 灵感](参考/terminal-mv-reference.md) — 做字幕、界面前读
 - [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 原片、AI 素材和音频口径
 - [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 画风、血肉山体、冰雪魔法与变身
+- [酒狐摇曲柄与 Live2D 评估](参考/live2d-jiuhu-crank-eval.md) — BV1XVrvBREPB（摇曲柄）与 BV1vgCez2Ekv（`langcore-live2d-studio`）拆解及可行性结论
 
 ## 应力转动
 - [待办](应力转动/pending-work.md) — 问「还剩什么」时读
