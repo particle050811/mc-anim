@@ -758,3 +758,29 @@
 "license" = { "代码" = "GPL-3.0-only", "资源" = "LicenseRef-用户保留", "原文" = "Code: GPLv3 / Assets: All Rights Reserved", "依据" = "https://www.curseforge.com/minecraft/mc-mods/harken-scythe-resharpened/license 及 https://github.com/Elite-Modding-Team/HarkenScytheResharpened/blob/main/LICENSE_ASSETS 。本次只核对材料注册事实，未提取或使用贴图。" }
 "sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/harken-scythe-resharpened/files/6842654"
 "purpose" = "天陨装配试样。仅查材料适用条件、色号、名称和特性，不运行或分发模组。"
+
+[["mods"]]
+"id" = "gregstinkering_legacy"
+"displayName" = "Greg's Tinkering"
+"file" = "gregstinkering-1.12.2-1.0.6.jar"
+"version" = "1.12.2-1.0.6"
+"download" = "https://mediafilez.forgecdn.net/files/6621/632/gregstinkering-1.12.2-1.0.6.jar"
+"sha256" = "6885dca87f3fd91a75c524251a6a60133388ab048b857b74d93b9eaf2676b47e"
+"sha1" = "6978b84aa882c5ba3122b7fb37945351749ed983"
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/gregs-tinkering/files/6621632"
+"dest" = "缓存/mods/gregstinkering-1.12.2-1.0.6.jar"
+"license" = { "代码" = "LicenseRef-待核实", "资源" = "LicenseRef-待核实", "原文" = "CC-BY-NC-3.0 / LGPL-3.0", "依据" = "PismenoK（GitHub pismeno）。源码与发布页许可标示不同，仅读静态材料参数。https://github.com/pismeno/GregsTinkering/blob/63b0e2f86253747dc2a53492b771cfeabbf09cef/LICENSE.md 与 https://www.curseforge.com/minecraft/mc-mods/gregs-tinkering/license" }
+"purpose" = "核对 1.12.2 弦材是否注册、颜色和特性。只查数值，不运行程序或取用其素材。"
+
+[["mods"]]
+"id" = "tinkerbetweenlands_legacy"
+"displayName" = "Betweenlands’ Tinker"
+"file" = "tinkerbetweenlands-0.6.10.jar"
+"version" = "0.6.10"
+"download" = "https://cdn.modrinth.com/data/v4YlHUA8/versions/ueGSGldf/tinkerbetweenlands-0.6.10.jar"
+"sha256" = "6aa87dc943f106674135907c58dd3f48369596555a288b23cb0d94147f626def"
+"sha1" = "242cce6c7c4b443b5b0d5e74c9f4ccee9b319959"
+"sourcePage" = "https://modrinth.com/mod/betweenlands-tinker/version/ueGSGldf"
+"dest" = "缓存/mods/tinkerbetweenlands-0.6.10.jar"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "moos2333。https://github.com/moos2333/Betweenlands-Tinker/blob/c4b0af3f97f8daf0fc8c90fc0498ded1abd5ef72/LICENSE" }
+"purpose" = "核对 1.12.2 弦材是否注册、颜色和特性。只查数值，不运行程序或取用其素材。"
