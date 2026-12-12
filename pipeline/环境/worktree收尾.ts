@@ -172,7 +172,7 @@ export const finishWorktree = async (o: FinishOptions): Promise<FinishResult> =>
   const conflictText = '试合（git merge-tree）有冲突：在 worktree 里先 git merge main 解决冲突、提交，再收';
 
   /**
-   * 主检出要在 main 上，.agents/memory/ 以外没有没提交的改动（记忆按规矩只改文件、由用户统一整理提交，主检出里常有没提交的；
+   * 主检出要在 main 上，.agents/memory/ 以外没有没提交的改动（记忆分批提交，主检出里可能还有零散笔记；
    * git merge 本来就只在要碰到本地改动的文件时才拒绝）。放过的照样列一行。--apply 时开始前先看一遍（不白跑 check），合并前再看一遍
    */
   const checkMainCheckout = (step: number, announce: boolean): boolean => {

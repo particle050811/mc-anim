@@ -8,7 +8,7 @@ import path from 'node:path';
 import { runCapture, tryRun } from './子进程.ts';
 
 export const mainBranch = 'main';
-/** 主检出里这下面的改动不挡 wt done 的合并：项目记忆放在这，按规矩只改文件、由用户统一整理提交，所以常有没提交的改动 */
+/** 主检出里这下面的改动不挡 wt done 的合并：项目记忆按主题分批提交，收尾时可能还有零散笔记 */
 export const memoryDirPrefix = '.agents/memory/';
 
 /** 只读的 git：不拿可选锁 */

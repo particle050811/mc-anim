@@ -200,7 +200,7 @@ const wtHelp = () =>
     'done：由负责整合的主 Agent 按 AGENTS.md 收尾，默认只预演（打印每一步会做什么、哪里会挡），加 --apply 才动手；任何一步不过就停，打印做到了哪一步、哪些没做：',
     '  开始前：分支和 worktree 要在；worktree 里没有没提交的改动（不会跟着合并，git worktree remove 也不删）；不在要删的 worktree 里跑（到主检出跑）；要合并的得有 --message。',
     '  1. 在 worktree 里跑它自己的完整 anim check --all-works：所有作品都查（改 engine/、库/ 会动到各部作品），完整档会跑和 main 分叉以来改动相关的测试；预演不跑。',
-    `  2. 在主检出 git merge --no-ff -m '合并 <名>：<说明>' <名>（--message 写说明，已经以「合并 <名>」开头的原样用）。主检出要在 main 上、没有没提交的改动，否则停；${memoryDirPrefix} 下的改动放过（项目记忆只改文件、由用户统一整理提交），另列一行「放过：${memoryDirPrefix} 的 N 处改动」；合并要碰到那些文件时 git 自己会拒绝，就停在这步。有冲突就 git merge --abort 退回去，主检出不留半截合并。分支已经在 main 里的跳过 1、2。`,
+    `  2. 在主检出 git merge --no-ff -m '合并 <名>：<说明>' <名>（--message 写说明，已经以「合并 <名>」开头的原样用）。主检出要在 main 上、没有没提交的改动，否则停；${memoryDirPrefix} 下的改动放过（项目记忆可积累后按主题分批提交），另列一行「放过：${memoryDirPrefix} 的 N 处改动」；合并要碰到那些文件时 git 自己会拒绝，就停在这步。有冲突就 git merge --abort 退回去，主检出不留半截合并。分支已经在 main 里的跳过 1、2。`,
     '  3. git cherry main <名> 核对没有 +。',
     `  4. 清点被忽略的文件（git status --ignored）：node_modules（含 webpack 缓存）、.venv、__pycache__ 这类缓存、Gradle 构建产物、.DS_Store、wt new 创建的技能链接和副本随 worktree 删，源目录保留；别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）挪进数据根 archive/wt/<名>/（已经有同名的就加 -<UTC 月日-时分>），旁边写 来源.txt。`,
     '  5. git worktree remove（不加 --force）。',
