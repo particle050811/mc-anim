@@ -344,3 +344,11 @@ id = "贴图/天陨/天堂之箭"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/天堂之箭.png）"
+
+[["asset"]]
+id = "贴图/星空/银河赤道8K"
+"category" = "贴图"
+"source" = "派生:NASA SVS 4851 milkyway_2020_8k.exr@361d1961647a+sourcing/天堂陨落长弓/银河转码.mjs"
+"license" = "LicenseRef-NASA-SVS"
+"visibility" = "发布"
+"note" = "NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC. https://svs.gsfc.nasa.gov/4851/ 许可见 https://svs.gsfc.nasa.gov/help/ 。赤道暗星底图，去除 Hipparcos 与 Tycho 亮星。RGB8 数值按 (exp2(13*x)-1)/4096 还原线性光。"

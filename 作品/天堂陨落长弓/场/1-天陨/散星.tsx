@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
 import { clamp, mulberry32, rad, smoothstep, type Rng } from '@engine/core/数学.ts';
-import { Arrow, ARROW } from '@库/物品/箭.tsx';
+import { Arrow, ARROW, heavenArrowGeometry, heavenArrowMaterial, heavenLength } from './星冠箭.tsx';
 import { halfSide, rupture, solarDistance, strikeLens, sunHalf, viewTilt } from './天体.ts';
 
 const vec = (x:number, y:number, z:number) => new T.Vector3(x,y,z);
@@ -83,6 +83,9 @@ const passes = [
   [2.48,  .04,-.08,  .65, -1.09, -.53, .04, .244],
 ] as const;
 
+// 过镜前锋和普通分流共用同一套贴图宽度比例。
+const trailRadius=.126;
+
 function outriders() {
   const rand=mulberry32(351124);
   return passes.map(([time,x,y,depth,vx,vy,vz,scale],i):Star=>{
@@ -98,7 +101,7 @@ function outriders() {
     const s=elapsed(time,at,bend);
     const flight=gate.sub(origin).addScaledVector(drift,s-time).divideScalar(s*(1+s*boost));
     return {origin,drift,flight,at,bend,boost,scale,
-      width:scale*.126,span:.071,light:1.69,tone:i===2 || i===5 ? .96 : .47};
+      width:scale*trailRadius,span:.071,light:1.69,tone:i===2 || i===5 ? .96 : .47};
   });
 }
 
@@ -180,8 +183,55 @@ void main(){
   gl_FragColor=vec4(light,tint.x*fading*shaft);
 }`;
 
+// 普通分流沿用光片的时钟和曲线。只把尺寸可辨的一小部分补成实体，九支特写仍由 Front 单独画。
+function makeBodies(stars:readonly Star[]){
+  const bodies=new T.InstancedMesh(heavenArrowGeometry(),heavenArrowMaterial(),stars.length);
+  bodies.frustumCulled=false;
+  bodies.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const local=vec(1,0,0);
+  const mount=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,Math.PI/2));
+  const facing=new T.Quaternion(),spin=new T.Quaternion();
+  const size=vec(1,1,1),matrix=new T.Matrix4(),ray=vec(0,0,0);
+  const update=(age:number)=>{
+    const lens=strikeLens(rupture+age);
+    const eye=vec(...lens.eye),forward=vec(...lens.target).sub(eye).normalize();
+    const half=Math.tan(rad(lens.fov)*.5);
+    const finish=1-.67*smoothstep(1.92,2.42,age);
+    let count=0;
+    for(let i=0;i<stars.length;i++){
+      const q=stars[i],life=age-q.at;
+      if(life<=-.082||life>=.276)continue;
+      const {tip,dir}=pose(q,age);
+      ray.copy(tip).sub(eye);
+      const depth=ray.dot(forward);
+      if(depth<=.22)continue;
+      const scale=q.width/trailRadius;
+      const pixels=heavenLength*.25*scale*360/(depth*half);
+      if(pixels<=1.5)continue;
+      // 同光片一样给日轮留出空隙。贴近镜头的普通分流最多占画高 4.5%，不盖过主角。
+      const plane=(-solarDistance-eye.z)/Math.min(-.001,ray.z);
+      const gap=Math.max(Math.abs(eye.x+ray.x*plane),Math.abs(eye.y+ray.y*plane))/sunHalf;
+      const detail=smoothstep(1.5,4,pixels)*smoothstep(1,3.8,gap)*smoothstep(.22,.93,depth);
+      const lifeScale=smoothstep(-.082,.043,life)*(1-smoothstep(.077,.276,life));
+      const visible=Math.min(scale,.09*depth*half/heavenLength)*detail*lifeScale*finish;
+      if(visible<.00001)continue;
+      facing.setFromUnitVectors(local,dir).multiply(spin.setFromAxisAngle(local,rad(i*53+age*191))).multiply(mount);
+      bodies.setMatrixAt(count++,matrix.compose(tip,facing,size.setScalar(visible)));
+    }
+    bodies.count=count;
+    bodies.instanceMatrix.clearUpdateRanges();
+    if(count>0){
+      bodies.instanceMatrix.addUpdateRange(0,count*16);
+      bodies.instanceMatrix.needsUpdate=true;
+    }
+  };
+  return {bodies,update};
+}
+
 function showerBatch() {
-  const stars=streams().concat(scouts);
+  const ordinary=streams();
+  const {bodies,update}=makeBodies(ordinary);
+  const stars=ordinary.concat(scouts);
   const base=new T.PlaneGeometry(1,1,1,7);
   const geo=new T.InstancedBufferGeometry();
   geo.setIndex(base.index);
@@ -205,7 +255,7 @@ function showerBatch() {
   const mesh=new T.Mesh(geo,material), viewport=new T.Vector4();
   mesh.frustumCulled=false;
   mesh.onBeforeRender=renderer=>{ uniforms.screenHeight.value=renderer.getCurrentViewport(viewport).w; };
-  return {mesh,uniforms,dispose:()=>{geo.dispose();material.dispose();}};
+  return {mesh,bodies,update,uniforms,dispose:()=>{bodies.dispose();geo.dispose();material.dispose();}};
 }
 
 export function StarShower({sec}:{sec:number}) {
@@ -214,5 +264,6 @@ export function StarShower({sec}:{sec:number}) {
   const age=sec-rupture;
   batch.uniforms.age.value=age;
   if(age<.12) return null;
-  return <><primitive object={batch.mesh}/><Front age={age}/></>;
+  batch.update(age);
+  return <><primitive object={batch.mesh}/><primitive object={batch.bodies} dispose={null}/><Front age={age}/></>;
 }

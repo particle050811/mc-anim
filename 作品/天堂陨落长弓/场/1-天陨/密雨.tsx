@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { smoothstep } from '@engine/core/数学.ts';
+import { rad, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { CrownArrow, crownLength } from './星冠箭.tsx';
@@ -20,7 +20,14 @@ function trace(scar:Scar,index:number,sec:number){
   return new T.Vector3(scar.x+bend*Math.cos(angle),scar.y+distance,scar.z+bend*Math.sin(angle));
 }
 
-function Shaft({site,index,sec,eye}:{site:Scar;index:number;sec:number;eye:V3}){
+// 以 720 行的画幅为准，按 4:16 的原图面宽估算。小于 1 像素只留光片，至 4 像素恢复全长。
+// 不读输出倍率，预览、视频和望远的切换时刻相同，光片与实体始终以同一尖端定位。
+export function crownDetail(distance:number,fov:number){
+  const width=crownLength*.25*360/(Math.max(.001,distance)*Math.tan(rad(fov)*.5));
+  return smoothstep(1,4,width);
+}
+
+function Shaft({site,index,sec,eye,fov}:{site:Scar;index:number;sec:number;eye:V3;fov:number}){
   const t=sec-site.at;
   const tip=trace(site,index,sec);
   const prev=trace(site,index,sec-.0001);
@@ -29,8 +36,9 @@ function Shaft({site,index,sec,eye}:{site:Scar;index:number;sec:number;eye:V3}){
   const small=smoothstep(23,110,d);
   const halo=Math.hypot(index?.105:.159,d*.00188);
   const fade=smoothstep(-.31,-.21,t)*(1-smoothstep(.021,.104,t));
+  const length=crownLength*crownDetail(d,fov)*fade;
   const ray:GlowItem[]=[];
-  const first=tip.clone().addScaledVector(axis.clone().applyQuaternion(aim),crownLength*.88*(1-small));
+  const first=tip.clone().addScaledVector(axis.clone().applyQuaternion(aim),length*.88*(1-small));
   let a=first.toArray();
   for(let j=0;j<14;j++){
     const u=(j+1)/14;
@@ -44,18 +52,20 @@ function Shaft({site,index,sec,eye}:{site:Scar;index:number;sec:number;eye:V3}){
   ray.push({a:tip.toArray(),w:halo*2.42,color:silver,alpha:fade*(1.65+1.1*small),hot:.9},
     {a:tip.toArray(),w:halo*8.3,color:ice,alpha:fade*.42});
   return <>
-    <group position={tip} quaternion={aim}><CrownArrow spin={sec*7.48+index}/></group>
+    {length>0&&<group position={tip} quaternion={aim}>
+      <CrownArrow spin={sec*7.48+index} length={length} main={index===0} sec={sec}/>
+    </group>}
     <GlowQuads items={ray} nearFade={[.3,1.4]}/>
   </>;
 }
 
 export function Curtain({realm,sec}:{realm:Realm;sec:number}){
-  const eye=shots(realm,sec).eye;
+  const {eye,fov}=shots(realm,sec);
   return <>{scars(realm).map((site,index)=>{
     // 末地主箭从全环就已入镜，全程使用独立的同一轨迹。
     if(index===0&&realm==='end')return null;
     const age=sec-site.at;
     if(age<-.31||age>.106)return null;
-    return <Shaft key={index} site={site} index={index} sec={sec} eye={eye}/>;
+    return <Shaft key={index} site={site} index={index} sec={sec} eye={eye} fov={fov}/>;
   })}</>;
 }

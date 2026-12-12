@@ -44,12 +44,24 @@ void main(){
   float pearls=pow(max(0.,field(a*24.+.16*sec)-.63)*2.7,2.);
   vec3 c=vec3(1.46,.245,.047)*(knot+hair)*(.57+1.26*vivid);
   c+=vec3(1.92,.86,.38)*membrane*(.28+6.3*pearls+.79*fur);
-  c*=rim*(1.-taper);
+  // 远处只剩十几个像素时保住最亮的一束光，近月只让左上缘透出弧状日珥。
+  float farView=smoothstep(.013,.098,resolution);
+  float plume=pow(max(.0,field(a*19.+.12*sec+.31*h)),2.);
+  float keylight=smoothstep(.04,.84,vivid);
+  float plasma=dust(a*9.047+3.82*h+.5*gas+.07*sec);
+  float radial=dust(p*3.74+.35*gas+vec2(0.,.19)*sec);
+  float filament=exp(-abs(h-.083-.115*plasma)*31.)*pow(plasma,3.);
+  c=mix(c,vec3(1.65,.53,.156)*knot+vec3(.9,.25,.081)*hair,.43);
+  c+=vec3(1.59,.28,.09)*(filament+.72*plasma*radial)*exp(-3.6*h);
+  c*=rim*(1.-taper)*(.011+(.16+.63*plume+.53*radial*plasma)*keylight+.19*farView);
+  c+=vec3(1.4,.68,.38)*membrane*rim*(.08+7.6*pearls+.4*fur)*smoothstep(.13,.72,vivid)*(1.-taper);
+  c+=vec3(.48,.133,.041)*keylight*rim*exp(-h*2.7)*pow(fur,3.)*(1.-taper);
+
   float edge=max(.002,fwidth(limb)*.65);
   float face=1.-smoothstep(1.-edge,1.+edge,limb);
   float diffuse=exp(-max(limb-1.,0.)*.72);
   c+=vec3(1.,.64,.25)*(face*5.8+.59*diffuse+.07*exp(-.069*limb))*smoothstep(.018,.23,age);
-  c+=vec3(1.,.14,.031)*exp(-1.33*length(p))*(.19+vivid*.21)*(1.-taper);
+  c+=vec3(1.,.14,.031)*exp(-1.33*length(p))*(.012+vivid*.28)*(1.-taper);
   gl_FragColor=vec4(c,1.-smoothstep(5.1,6.2,max(abs(p.x),abs(p.y))));
 }`;
 
@@ -66,7 +78,7 @@ void main(){
   vec3 sq=floor(shell*60.+.5);
   float v=field(sq.xy+sq.z*.765);
   if(age>.015+.116*v)discard;
-  vec3 c=vec3(.008,.0006,.002)+vec3(.036,.003,.006)*v*v;
+  vec3 c=vec3(.016,.0014,.004)+vec3(.108,.009,.017)*v*v;
   c+=vec3(.96,.127,.011)*smoothstep(-.02,.124,age)*(.38+v);
   gl_FragColor=vec4(c,1.);
 }`;

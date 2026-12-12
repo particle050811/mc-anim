@@ -1,73 +1,87 @@
-import { useEffect, useMemo } from 'react';
+// 无尽贪婪 1.12.2-3.3.0.37，ProxyClient 将主箭和子箭都交给 RenderHeavenArrow。
+// 渲染类自己提交六张四边形，贴图行号固定为 0。第 10 行开始的紫色箭未被采样。
 import * as T from 'three';
-import type { Rgb } from '@库/特效/命中火花状态.ts';
+import type { V3 } from '@engine/core/坐标.ts';
+import { rad } from '@engine/core/数学.ts';
+import { png } from '@engine/model/贴图.ts';
+import { entityTexture } from '@engine/model/贴图方盒.tsx';
+import heavenPng from 'asset:贴图/天陨/天堂之箭';
 
-const sea: Rgb=[.056,.73,1.83], amber: Rgb=[1.85,.69,.092], pearl: Rgb=[2.65,2.19,1.42];
-const ink: Rgb=[.032,.018,.094], dusk: Rgb=[.13,.07,.29], bronze: Rgb=[.44,.17,.036];
-const ice: Rgb=[.22,1.43,2.08];
-const step=.12;
-const rows=38;
-export const crownLength=rows*step;
+const unit = .05625;
+export const ARROW = { scale: unit, tipAhead: 4*unit, tailBehind: 12*unit, shakeTicks: 7, hitBack: .05 } as const;
+export const heavenLength = 16*unit;
+// 密雨、末地主箭的光迹从旧镜头里的展示长度取起点。只在这一入口做等比放大。
+export const crownLength = 4.56;
 
-// 小格雕出的箭簇和四瓣尾羽沿用母箭的冷芯与暖边。仅写边界面，俯视时能看见暗面和羽片间隙。
-function facets(){
-  const voxels=new Map<number,Rgb>();
-  const id=(x:number,y:number,z:number)=>(y*16+z+7)*16+x+7;
-  const tip=[0,0,1,1,2,2,3,4,4];
-  for(let y=0;y<rows;y++)for(let z=-4;z<=4;z++)for(let x=-4;x<=4;x++){
-    const radius=Math.abs(x)+Math.abs(z), cross=x===0||z===0;
-    let tint:Rgb|undefined;
-    if(y<tip.length){
-      const width=tip[y];
-      if(radius<=width && (cross||radius<=2)) tint=radius===width?pearl:radius+1===width?ice:dusk;
-    } else if(y<12){
-      if(radius===0)tint=bronze;
-      if(cross&&radius===1)tint=amber;
-      if(cross&&radius>=y-7&&radius<=4)tint=radius===4?amber:ink;
-    } else if(y<27){
-      if(radius===0)tint=ink;
-      if(cross&&radius===1)tint=y===12||y===14||y===25||y===26?amber:
-        y>=17&&y<=21?(y===19?pearl:sea):y%3===0?dusk:ink;
-      if(radius===2&&x!==0&&z!==0&&(y===12||y===25))tint=bronze;
-    } else {
-      if(radius===0)tint=y===37?pearl:ink;
-      if(cross&&radius===1&&y<37)tint=y===35?amber:dusk;
-      if(cross&&radius>=2&&radius<=4) {
-        const line=y-26-radius;
-        if(line>=0&&line<=5)tint=line===0?amber:line===1||line===5?ice:line===4?sea:ink;
-      }
-    }
-    if(tint)voxels.set(id(x,y,z),tint);
+let body: T.BufferGeometry | undefined;
+let cutout: T.MeshBasicMaterial | undefined;
+let ordered: T.MeshBasicMaterial | undefined;
+
+/** 共用的自然尺寸几何。局部原点为尖端，+Y 指向尾部，实例化时不再平移。 */
+export function heavenArrowGeometry() {
+  if (body) return body;
+  const xyz: number[] = [], uv: number[] = [], indices: number[] = [];
+  const face = (angle: number, v: number, width: number, points: readonly V3[]) => {
+    const start = xyz.length/3;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    // 原模型 Rx(angle) · S(.05625) · Tx(-4)，尖端在实体前 4 单位。
+    // 再把尖端移到原点、绕 Z 轴转 -90°，便可直接挂在影片的轨迹上。
+    for (const [x,y,z] of points) xyz.push((y*c-z*s)*unit, (8-x)*unit, (y*s+z*c)*unit);
+    uv.push(0,v/32, width/32,v/32, width/32,(v+5)/32, 0,(v+5)/32);
+    indices.push(start,start+1,start+2, start,start+2,start+3);
+  };
+  const roll = Math.PI/4;
+  face(roll,5,5,[[-7,-2,-2],[-7,-2,2],[-7,2,2],[-7,2,-2]]);
+  face(roll,5,5,[[-7,2,-2],[-7,2,2],[-7,-2,2],[-7,-2,-2]]);
+  for (let i = 1; i <= 4; i++) {
+    face(roll+i*Math.PI/2,0,16,[[-8,-2,0],[8,-2,0],[8,2,0],[-8,2,0]]);
   }
-  const box=new T.BoxGeometry(),pos=box.getAttribute('position'),nor=box.getAttribute('normal');
-  const coords:number[]=[], colors:number[]=[], indices:number[]=[];
-  for(const [k,color] of voxels){
-    const x=(k%16)-7,z=(Math.floor(k/16)%16)-7,y=Math.floor(k/256);
-    for(let face=0;face<6;face++){
-      const i=face*4,nx=nor.getX(i),ny=nor.getY(i),nz=nor.getZ(i);
-      if(voxels.has(id(x+nx,y+ny,z+nz)))continue;
-      const shade=.78+.21*ny+.11*nx-.16*nz;
-      const offset=coords.length/3;
-      for(let j=i;j<i+4;j++){
-        coords.push(step*(x+pos.getX(j)),step*(y+.5+pos.getY(j)),step*(z+pos.getZ(j)));
-        colors.push(color[0]*shade,color[1]*shade,color[2]*shade);
-      }
-      for(let j=face*6;j<(face+1)*6;j++)indices.push(offset+box.index!.getX(j)-i);
-    }
-  }
-  box.dispose();
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geo.setIndex(indices);
-  return geo;
+  body = new T.BufferGeometry();
+  body.setAttribute('position', new T.Float32BufferAttribute(xyz,3));
+  body.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
+  body.setIndex(indices);
+  body.computeVertexNormals();
+  return body;
 }
 
-/** 尖端在局部原点，箭尾沿 +Y。绕纵轴的角度给弧度。 */
-export function CrownArrow({spin}:{spin:number}){
-  const geometry=useMemo(facets,[]);
-  useEffect(()=>()=>geometry.dispose(),[geometry]);
-  return <mesh geometry={geometry} rotation={[0,spin,0]}>
-    <meshBasicMaterial vertexColors fog={false} toneMapped={false}/>
-  </mesh>;
+/** 原渲染器关闭亮度图和场景光。正反面分别有 UV，逐面剔除背面。 */
+export function heavenArrowMaterial() {
+  return cutout ??= new T.MeshBasicMaterial({
+    map: entityTexture(png(heavenPng)), alphaTest: .1, toneMapped: false, side: T.FrontSide,
+  });
+}
+
+function orderedMaterial() {
+  if (!ordered) {
+    ordered = heavenArrowMaterial().clone();
+    ordered.transparent = true;
+  }
+  return ordered;
+}
+
+// 主箭与子箭共享同一帧全亮材质。时间和角色只影响外层轨迹，不切换贴图或添加附魔闪光。
+type Display = { main?: boolean; sec?: number; spin?: number };
+
+/** 尖端在原点，箭尾沿 +Y。保留星冠箭的弧度自转约定。 */
+export function CrownArrow({spin = 0, length = crownLength}: Display & {length?: number}) {
+  return <mesh geometry={heavenArrowGeometry()} material={heavenArrowMaterial()}
+    scale={length/heavenLength} rotation={[0,spin,0]} dispose={null}/>;
+}
+
+/** 离弦和近景分流沿用场景坐标（Z 朝上），p 为实体原点，spin 为度数。 */
+export function Arrow({p,dir,spin = 0,shake = -1,onTopOrder}: Display & {
+  p: V3; dir: V3; shake?: number; onTopOrder?: number;
+}) {
+  const [x,y,z] = dir, flat = Math.hypot(x,y);
+  const yaw = flat ? Math.atan2(y,x) : z > 0 ? Math.PI : 0;
+  const pitch = Math.atan2(z,flat);
+  const ticks = ARROW.shakeTicks-shake*20;
+  const wobble = shake >= 0 && ticks > 0 ? rad(-Math.sin(3*ticks)*ticks) : 0;
+  return <group position={p} rotation={[Math.PI/2,-pitch,yaw,'ZYX']}>
+    <group rotation={[0,0,wobble]}>
+      <mesh position={[ARROW.tipAhead,0,0]} rotation={[rad(spin),0,Math.PI/2]}
+        geometry={heavenArrowGeometry()} material={onTopOrder === undefined ? heavenArrowMaterial() : orderedMaterial()}
+        renderOrder={onTopOrder ?? 0} dispose={null}/>
+    </group>
+  </group>;
 }

@@ -21,7 +21,7 @@ import { ItemLore } from './物品提示.tsx';
 import { AbsoluteFill } from 'remotion';
 import { releaseSec, poseOrigin } from '../../场/1-天陨/时间线.ts';
 import { mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
-import { Arrow, ARROW } from '@库/物品/箭.tsx';
+import { Arrow, ARROW, heavenLength } from '../../场/1-天陨/星冠箭.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 
@@ -71,7 +71,7 @@ function Spell({time, state}:{time:number; state:ReturnType<typeof witchAt>}) {
   const gate = hand.clone().addScaledVector(forward,.47);
   // 特效的光芯覆盖到实际弦心。离弦帧与持弓最后一帧等长，之后顺势拉出尾迹。
   const core = launched ? tip.clone().addScaledVector(moonRay,-headOffset-hand.distanceTo(nock)) : nock;
-  const scale = tip.distanceTo(core)/(ARROW.tailBehind+ARROW.tipAhead);
+  const scale = tip.distanceTo(core)/heavenLength;
   const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0), axis);
   const latch=Math.exp(-(((sec-.559)/.063)**2));
   glow(hand,.224,mint,.37*latch);
