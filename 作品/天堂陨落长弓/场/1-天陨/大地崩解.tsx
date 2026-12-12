@@ -1,5 +1,5 @@
 // 完整地表与实际挖开后的地形使用各自的区段网格。两者在同一个世界坐标判定
-// 冲击抵达时刻，保留坑壁和底面；倒放、跳帧时不会把渲染顺序当作物理状态。
+// 冲击抵达时刻，保留侧壁、彻底移除洞底。倒放、跳帧时不会把渲染顺序当作物理状态。
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
@@ -12,7 +12,7 @@ import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import malignant from 'asset:贴图/天陨/malignant_flesh';
 import tendon from 'asset:贴图/天陨/fibrous_flesh';
 import { anchor, locations, terrainIds, type Realm } from './地形.ts';
-import { cuts, scars, waveRadius } from './地壳.ts';
+import { cuts, frontRadius, scarCapacity, scars, waveRadius } from './地壳.ts';
 
 const none: LandmarkCutout[]=[];
 type WorldProps={
@@ -20,9 +20,9 @@ type WorldProps={
 };
 const surfaceGLSL=/* glsl */ `
 varying vec3 localHit;
-uniform vec4 wounds[8];
+uniform vec4 wounds[${scarCapacity}];
 uniform vec3 boundaryColor;
-uniform float groundTime, cave, allClear;
+uniform float groundTime, cave, allClear, cloudIsland;
 uniform sampler2D infectionTex, tendonTex;
 float colonyHash(vec2 xy){
   vec3 p=fract(xy.xyx*vec3(.1031,.1030,.0973));
@@ -39,7 +39,7 @@ float colonyValue(vec2 p){
 const fracture=/* glsl */ `
   vec2 bed=floor(localHit.xz+.5);
   float front=1.e6, spread=1.e6, waveHot=0., falloff=1.;
-  for(int i=0;i<8;i++){
+  for(int i=0;i<${scarCapacity};i++){
     vec4 point=wounds[i];
     if(point.w<1.)continue;
     float d=length(bed-point.xy);
@@ -52,7 +52,7 @@ const fracture=/* glsl */ `
       front=min(front,k);
     }
   }
-  // 下界天花板本来就保留。只切地面，不让穹顶染上大面积鲜红。
+  // 寄染和热光局限在熔岩海附近。挖除则不受高度限制，连下界岩顶一起贯穿。
   if(cave>.5) falloff=smoothstep(-18.,-16.,localHit.y)*(1.-smoothstep(15.,23.,localHit.y));
   #ifdef POST_IMPACT
     if(front>0. && allClear<.5) discard;
@@ -62,8 +62,8 @@ const fracture=/* glsl */ `
 `;
 
 const pigment=/* glsl */ `
+  vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
   #ifndef POST_IMPACT
-    vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
     vec2 uv=side.y>.5?localHit.xz:(side.z>.5?localHit.xy:localHit.zy);
     float grain=colonyHash(bed);
     float lobes=colonyValue(bed*.041+3.7)+.41*colonyValue(bed*.18);
@@ -85,7 +85,7 @@ const pigment=/* glsl */ `
     outgoingLight*=mix(vec3(1.),vec3(.51,.28,.28),stone*.8);
     outgoingLight+=.086*boundaryColor*stone;
   #endif
-  outgoingLight+=boundaryColor*waveHot*falloff*3.1;
+  outgoingLight+=boundaryColor*waveHot*falloff*3.1*mix(1.,.28+.72*side.y,cloudIsland);
 `;
 
 // 只给本片实例的材质副本加寄染和冲击判定。三维引擎与其他作品继续共用原始图集。
@@ -94,7 +94,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
   const fx=useMemo(()=>{
     const sources=new Map<T.Material,T.Material>();
     const originals=new Map<T.Material,T.Material>();
-    const wounds=Array.from({length:8},()=>new T.Vector4());
+    const wounds=Array.from({length:scarCapacity},()=>new T.Vector4());
     const clock={value:0}, done={value:0};
     const palette={nether:[1,.19,.021],sky:[.38,.91,1],end:[.86,.32,1],earth:[1,.47,.085]};
     const color=new T.Color().fromArray(palette[realm]);
@@ -117,7 +117,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
         Object.assign(sh.uniforms,{
           wounds:{value:wounds},groundTime:clock,allClear:done,blockOrigin:{value:origin},boundaryColor:{value:color},
           infectionTex:{value:entityTexture(png(malignant))},tendonTex:{value:entityTexture(png(tendon))},
-          cave:{value:realm==='nether'?1:0},
+          cave:{value:realm==='nether'?1:0}, cloudIsland:{value:realm==='sky'?1:0},
         });
         sh.vertexShader='varying vec3 localHit; uniform vec3 blockOrigin;\n'+sh.vertexShader
           .replace('#include <project_vertex>', 'localHit=(modelMatrix*vec4(transformed,1.)).xyz-blockOrigin;\n#include <project_vertex>');
@@ -146,8 +146,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
     fx.clock.value=sec;
     fx.done.value=scars(realm).every(s=>waveRadius(realm,s,sec)>=s.r)?1:0;
     scars(realm).forEach((site,i)=>{
-      const r=waveRadius(realm,site,sec);
-      fx.wounds[i].set(site.x,site.z,r*(1+5/site.r),site.r);
+      fx.wounds[i].set(site.x,site.z,frontRadius(realm,site,sec),site.r);
     });
     ref.current?.traverse(node=>fx.update(node));
   },-.1);

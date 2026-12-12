@@ -5,7 +5,7 @@ import path from 'node:path';
 
 // 共享代码开始
 // 地表在场内一律取方块顶面中心，挖框则是游戏格号，from 和 to 两端都含。
-// 冲击点、挖框和碎块来自同一组实地落点。L0 只做减法，保留天然悬崖、熔岩海及残余岛体。
+// 冲击点、挖框和碎块来自同一组实地落点。所有击中列整列清空，包括下界的岩顶、熔岩和主世界的基岩。
 import { base64Bytes } from '@engine/core/base64.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInOutQuad, mulberry32 } from '@engine/core/数学.ts';
@@ -22,13 +22,12 @@ const origins: Record<Realm, V3> = {
 const strike = (x: number, y: number, z: number, r: number, at: number): Scar => ({ x, y, z, r, at });
 const sites: Record<Realm, Scar[]> = {
   nether: [
-    strike(0, 0, 0, 68, 1.4),
-    strike(-77, 0, 34, 43, 1.66),
-    strike(89, 9, 12, 40, 1.77),
-    strike(64, 7, -89, 48, 1.93),
-    strike(-82, -10, -99, 46, 2.09),
-    strike(-171, 8, 0, 47, 2.42),
-    strike(-113, -1, -136, 53, 2.63),
+    strike(0, 0, 0, 121, 1.4),
+    strike(-215, -11, 122, 142, 1.75),
+    strike(150, 13, -217, 148, 1.93),
+    strike(-225, -5, -238, 152, 2.18),
+    strike(51, 2, 296, 151, 2.38),
+    strike(308, -15, 28, 158, 2.64),
   ],
   end: [
     strike(0, 0, 0, 422, 1.4),
@@ -40,26 +39,28 @@ const sites: Record<Realm, Scar[]> = {
   ],
   sky: [
     strike(0, 0, 0, 182, 1.4),
-    strike(-189, 8, 48, 69, 1.69),
-    strike(145, -1, -138, 74, 1.84),
-    strike(178, 16, 106, 81, 1.97),
-    strike(-67, 12, -213, 86, 2.13),
-    strike(-108, 12, 200, 77, 2.36),
-    strike(-311, 16, -135, 88, 2.62),
+    strike(142, 17, -201, 140, 1.73),
+    strike(63, 16, 273, 146, 2.02),
+    strike(-325, 0, -157, 146, 2.28),
+    strike(-315, 3, 202, 150, 2.59),
   ],
   earth: [
-    strike(0, 0, 0, 100, 1.4),
-    strike(59, -5, -93, 59, 1.67),
-    strike(-112, 11, -7, 61, 1.82),
-    strike(-77, 4, 87, 48, 1.94),
-    strike(-36, 4, -119, 51, 2.09),
-    strike(117, -22, -66, 42, 2.2),
-    strike(-171, 13, -102, 58, 2.48),
-    strike(-178, -2, 100, 64, 2.66),
+    strike(0, 0, 0, 228, 1.4),
+    strike(-295, -3, -295, 157, 1.82),
+    strike(-416, -12, 106, 164, 2.05),
+    strike(87, -34, 413, 143, 2.27),
+    strike(293, -36, -295, 151, 2.5),
+    strike(-271, -30, 397, 150, 2.73),
+    strike(-12, -20, -416, 144, 2.98),
+    strike(392, -40, 179, 166, 3.23),
+    strike(-580, -23, -210, 150, 3.5),
+    strike(-550, -28, 542, 183, 3.78),
+    strike(-108, -36, 679, 154, 4.07),
   ],
 };
 
 export const scars = (realm: Realm) => sites[realm];
+export const scarCapacity = Math.max(...Object.values(sites).map(list => list.length));
 
 const duration = (realm: Realm, scar: Scar) => {
   const main = scar.x === 0 && scar.z === 0;
@@ -75,79 +76,76 @@ export const waveDelay = (realm: Realm, scar: Scar, distance: number) => {
   return duration(realm, scar) * (q < .5 ? Math.sqrt(q / 2) : 1 - Math.sqrt((1 - q) / 2));
 };
 
-// 共用四米格，按弧度起伏，边缘以内再退几级台阶。重叠区取较深的一次，避免把同一格挖两次。
+// 天堂使用主世界维度类型。游戏维度高度按整格首尾包含，下界虽有基岩顶仍把顶上方算在内。
+const limits: Record<Realm, [number, number]> = {
+  nether: [0, 255],
+  end: [0, 255],
+  sky: [-64, 319],
+  earth: [-64, 319],
+};
 const step = 4;
-const cap: Record<Realm, number> = { nether: 72, end: 159, sky: 207, earth: 215 };
-const bottom = (realm: Realm, scar: Scar, dx: number, dz: number): number | null => {
+const within = (realm: Realm, scar: Scar, x: number, z: number) => {
+  const dx = x + (step - 1) / 2 - scar.x, dz = z + (step - 1) / 2 - scar.z;
   const a = Math.atan2(dz, dx), phase = scar.at * 9;
   const ripple = .5 + .18 * Math.sin(3 * a + phase) + .15 * Math.cos(7 * a - phase)
     + .1 * Math.sin(11 * a + phase) + .07 * Math.cos(23 * a + 2 * phase);
   const extent = scar.r * (1 - ripple * (realm === 'end' ? .062 : .137));
-  const t = Math.hypot(dx, dz) / extent;
-  if (t > 1) return null;
-  if (realm === 'end') return 0;
-  const surface = origins[realm][1] + scar.y;
-  if (realm === 'sky') {
-    if (t < .78) return -64;
-    return surface - (t < .84 ? 33 : t < .89 ? 18 : t < .94 ? 10 : 4);
-  }
-  if (realm === 'nether') return Math.max(32, surface - 3 - 3 * Math.round(9 * (1 - t * t)));
-  return surface - 3 - 4 * Math.round(.136 * scar.r * (1 - t ** 1.25) ** 1.25);
+  return dx * dx + dz * dz <= extent * extent;
 };
 
-function excavation(realm: Realm) {
-  const rows = new Map<number, Map<number, number>>();
-  for (const scar of sites[realm]) {
-    const z0 = Math.floor((scar.z - scar.r) / step) * step;
-    const x0 = Math.floor((scar.x - scar.r) / step) * step;
-    for (let z = z0; z <= scar.z + scar.r; z += step) {
-      const row = rows.get(z) ?? new Map<number, number>();
-      for (let x = x0; x <= scar.x + scar.r; x += step) {
-        const h = bottom(realm, scar, x + 1.5 - scar.x, z + 1.5 - scar.z);
-        if (h !== null && h < (row.get(x) ?? Infinity)) row.set(x, h);
-      }
-      if (row.size) rows.set(z, row);
-    }
+// 大地崩解的染色器在可见波前外再留五米，盖过边缘整格取整和粗级边界。
+export const frontRadius = (realm: Realm, scar: Scar, sec: number) =>
+  waveRadius(realm, scar, sec) * (1 + 5 / scar.r);
+
+/** 该局部坐标第一次贯穿的段内秒数，覆盖范围外为 Infinity。多个冲击相交时先到的一支生效。 */
+export function cutTime(realm: Realm, x: number, z: number): number {
+  const i = Math.floor(x + .5), j = Math.floor(z + .5);
+  const gx = Math.floor(i / step) * step, gz = Math.floor(j / step) * step;
+  let inside = false, first = Infinity;
+  for (const s of sites[realm]) {
+    const d = Math.hypot(i - s.x, j - s.z);
+    if (d > s.r + 5) continue;
+    if (!inside) inside = within(realm, s, gx, gz);
+    first = Math.min(first, s.at + waveDelay(realm, s, d / (1 + 5 / s.r)));
   }
-  return rows;
+  return inside ? first : Infinity;
 }
+
+export const cutAt = (realm: Realm, x: number, z: number, sec: number) =>
+  sec >= cutTime(realm, x, z);
 
 const cachedCuts = new Map<Realm, LandmarkCutout[]>();
 
-/** 输出游戏格号。把同高的横向连续格合并为条，再向南合并相同的条。 */
+/** 先合并不规则边缘内的重叠列，再把每行的连续格合成长条、前后相同的条并成盒。 */
 export function cuts(realm: Realm): LandmarkCutout[] {
   const cached = cachedCuts.get(realm);
   if (cached) return cached;
   const [cx, , cz] = origins[realm];
-  const rows = excavation(realm);
-  if (realm === 'nether') {
-    // 每小格任选十六列都处在空气中的一层收口。没有同一层空气的山脊不动，以免切平岩顶。
-    let n = 0;
-    for (const row of rows.values()) {
-      for (const [x, floor] of row) {
-        const ceiling = ceilings[n++]!;
-        if (ceiling) row.set(x, floor * 256 + ceiling);
-        else row.delete(x);
+  const [floor, ceiling] = limits[realm];
+  const rows = new Map<number, Set<number>>();
+  for (const scar of sites[realm]) {
+    const z0 = Math.floor((scar.z - scar.r) / step) * step;
+    const x0 = Math.floor((scar.x - scar.r) / step) * step;
+    for (let z = z0; z <= scar.z + scar.r; z += step) {
+      const row = rows.get(z) ?? new Set<number>();
+      for (let x = x0; x <= scar.x + scar.r; x += step) {
+        if (within(realm, scar, x, z)) row.add(x);
       }
+      if (row.size) rows.set(z, row);
     }
-    if (n !== ceilings.length) throw new Error('下界地形变化，请重查岩顶');
   }
   const boxes: LandmarkCutout[] = [];
   const above = new Map<string, LandmarkCutout>();
   for (const z of [...rows.keys()].sort((a, b) => a - b)) {
-    const row = rows.get(z)!;
-    const xs = [...row.keys()].sort((a, b) => a - b);
+    const xs = [...rows.get(z)!].sort((a, b) => a - b);
     for (let i = 0; i < xs.length;) {
-      const left = xs[i]!, h = row.get(left)!;
+      const left = xs[i++]!;
       let right = left;
-      i++;
-      while (xs[i] === right + step && row.get(xs[i]!) === h) right = xs[i++]!;
-      const key = [left, right, h].join(',');
+      while (xs[i] === right + step) right = xs[i++]!;
+      const key = [left, right].join(',');
       const up = above.get(key);
       if (up && up.to[2] === cz + z - 1) up.to[2] += step;
       else {
-        const floor = realm === 'nether' ? h >>> 8 : h;
-        const ceiling = realm === 'nether' ? h & 255 : cap[realm];
         const box = { from: [cx + left, floor, cz + z], to: [cx + right + step - 1, ceiling, cz + z + step - 1] };
         boxes.push(box);
         above.set(key, box);
@@ -183,40 +181,13 @@ const ids = { nether: '天陨下界', end: '天陨末地', sky: '天陨天堂', 
 const shared = (key: string) => readFileSync(import.meta.filename, 'utf8').replaceAll('\r\n', '\n')
   .split('// ' + key + '开始\n')[1]!.split('// ' + key + '结束')[0]!;
 type Slice = { state: string; topY: number; bottom: number };
-const rock = new PackBlockSource(versionDir(ids.nether, tables[ids.nether].version), lib, ids.nether);
-const ceilings: number[] = [];
-const [nx, , nz] = origins.nether;
-for (const [z, row] of excavation('nether')) {
-  for (const [x, floor] of row) {
-    const cells: Slice[][] = Array.from({ length: step * step }, (_, k) =>
-      rock.列(nx + x + k % step, nz + z + Math.floor(k / step))?.segment ?? []);
-    let ceiling = 0;
-    for (let y = cap.nether; y >= floor; y -= 2) {
-      if (cells.every((col) => col.some((s) => s.state === 'minecraft:air' && s.bottom <= y && s.topY >= y))) {
-        ceiling = y;
-        break;
-      }
-    }
-    const land = cells.some((col) => col.some((s) => s.state !== 'minecraft:air' && s.topY >= floor && s.bottom <= ceiling));
-    ceilings.push(land ? ceiling : 0);
-  }
-}
-const mask = Buffer.from(ceilings).toString('base64').match(/.{1,180}/g)!.map((s) => "  '" + s + "'").join(' +\n');
-let source = '// 由生成地壳.ts 从四个保真包生成。画面侧只读挖框和采样结果。\n' + shared('共享代码')
-  + '\nconst ceilings = base64Bytes(\n' + mask + ',\n);\n\nconst heights: Record<Realm, string[]> = {\n';
+let source = '// 由生成地壳.ts 实查原始地表。画面侧只读挖框和采样结果。\n' + shared('共享代码')
+  + '\nconst heights: Record<Realm, string[]> = {\n';
 for (const realm of Object.keys(ids) as Realm[]) {
   const pack = ids[realm], version = tables[pack].version;
   const w = new PackBlockSource(versionDir(pack, version), lib, pack);
-  const [cx, cy, cz] = origins[realm];
+  const [cx, , cz] = origins[realm];
   const used = new Set<string>();
-  const netherBounds = new Map<string, [number, number]>();
-  if (realm === 'nether') {
-    for (const { from: [x0, floor, z0], to: [x1, ceiling, z1] } of cuts(realm)) {
-      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-        netherBounds.set([x - cx, z - cz].join(','), [floor, ceiling]);
-      }
-    }
-  }
   source += '  // ' + pack + ' ' + version + '\n  ' + realm + ': [\n';
   for (const scar of scars(realm)) {
     const count = realm === 'end' || scar.at === 1.4 ? 1200 : 500;
@@ -224,13 +195,12 @@ for (const realm of Object.keys(ids) as Realm[]) {
     let n = 0, tries = 0, missed = 0, near = 0;
     const sample = (x: number, z: number) => {
       if (used.has(x + ',' + z)) return;
-      const minY = bottom(realm, scar, Math.floor(x / step) * step + 1.5 - scar.x, Math.floor(z / step) * step + 1.5 - scar.z);
-      if (minY === null) return;
-      const at = scar.at + waveDelay(realm, scar, Math.hypot(x - scar.x, z - scar.z));
+      if (!within(realm, scar, Math.floor(x / step) * step, Math.floor(z / step) * step)) return;
+      const at = scar.at + waveDelay(realm, scar, Math.hypot(x - scar.x, z - scar.z) / (1 + 5 / scar.r));
       for (const other of scars(realm)) {
         if (other === scar) continue;
         const d = Math.hypot(x - other.x, z - other.z);
-        if (d <= other.r && other.at + waveDelay(realm, other, d) < at) return;
+        if (d <= other.r + 5 && other.at + waveDelay(realm, other, d / (1 + 5 / other.r)) < at) return;
       }
       const col: Slice[] = w.列(cx + x, cz + z)?.segment ?? [];
       let ground = col.find((s) => s.state && s.state !== 'minecraft:air');
@@ -241,11 +211,7 @@ for (const realm of Object.keys(ids) as Realm[]) {
         if (!ground || !/^minecraft:(netherrack|basalt|blackstone|magma_block|crimson_nylium|nether_gold_ore|nether_quartz_ore|gravel|smooth_basalt|soul_sand|soul_soil)(?:\[|$)/.test(ground.state)) return;
       } else if (!ground || (realm === 'end' ? ground.state !== 'minecraft:end_stone'
         : !/^minecraft:(grass_block|gravel|dirt|stone|andesite|granite|diorite)(?:\[|$)/.test(ground.state))) return;
-      if (ground.topY < minY || ground.topY > cap[realm] || ground.topY + 1 >= 208 || ground.topY < 0) return;
-      if (realm === 'nether') {
-        const range = netherBounds.get([x, z].join(','));
-        if (!range || ground.topY < range[0] || ground.topY > range[1]) return;
-      }
+      if (ground.topY + 1 >= 208 || ground.topY < 0) return;
       return ground.topY + 1;
     };
     while (n < count) {

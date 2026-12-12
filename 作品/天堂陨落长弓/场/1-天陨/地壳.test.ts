@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cuts, ejectaSites, scars, waveDelay, waveRadius } from './地壳.ts';
+import { cutAt, cuts, cutTime, ejectaSites, scarCapacity, scars, waveDelay, waveRadius } from './地壳.ts';
 import { endRainSites } from './末地远雨点.ts';
 import { rainSites } from './雨点.ts';
 import timeline, { scoreIn } from './时间线.ts';
@@ -21,11 +21,16 @@ it('四界冲击面经过碎块的格心时才抛起该格，末地能贯穿大�
   for(const realm of realmList){
     const sites=scars(realm);
     expect(sites[0].at).toBe(1.4);
-    expect(sites.length).toBeLessThanOrEqual(8);
+    expect(sites.length).toBeLessThanOrEqual(scarCapacity);
+    const [floor,top]=realm==='end'||realm==='nether'?[0,255]:[-64,319];
+    expect(cuts(realm).every(({from,to})=>from[1]===floor&&to[1]===top)).toBe(true);
+    expect(cutTime(realm,0,0)).toBeCloseTo(1.4,6);
+    expect(cutTime(realm,4096,4096)).toBe(Infinity);
     expect(cuts(realm).every(({from,to})=>from.every((v,i)=>v<=to[i]))).toBe(true);
     for(const hole of sites){
       const sampled=ejectaSites(realm,hole);
       expect(sampled.length).toBeGreaterThan(0);
+      expect(sampled.every(([x,,z])=>!cutAt(realm,x,z,1.39)&&cutAt(realm,x,z,realm==='earth'?5.1:3.6))).toBe(true);
       const worst=Math.max(...sampled.map(([x,,z])=>{
         const d=Math.hypot(x-hole.x,z-hole.z);
         const t=hole.at+waveDelay(realm,hole,d);
@@ -34,5 +39,7 @@ it('四界冲击面经过碎块的格心时才抛起该格，末地能贯穿大�
       expect(worst).toBeLessThan(1e-6);
     }
   }
+  expect(scars('earth')[0].r).toBeGreaterThanOrEqual(205);
+  expect(scars('earth').at(-1)!.at).toBeGreaterThanOrEqual(3.5);
   expect(scars('end').every(s=>s.r*2>17*16)).toBe(true);
 });
