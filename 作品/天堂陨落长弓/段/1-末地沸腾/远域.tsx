@@ -62,8 +62,9 @@ void main() {
   float shelf=.5+.48*veil(world,13400.,footprint)+.66*veil(world,3150.,footprint)
        +.61*veil(world,701.,footprint)+.42*veil(world,158.,footprint);
   float basins=smoothstep(.25,.68,shelf);
-  float density=mix(clamp(.72+ridge*.88+.15*(regional-.5),.28,.94),.05+.91*basins,
-                    1.-smoothstep(97.,1940.,footprint));
+  // 环带的色调先收束到各岛的面积平均。面积只按镜头高度变化，4K 与 720p 同时换层。
+  float density=mix(clamp(.65+ridge*.73+.1*(regional-.5),.26,.91),.19+.33*basins,
+                    1.-smoothstep(212.,2300.,nominal));
 
   // 实存档覆盖范围用原坐标采样。用岛弧间隙做边界，避免方形粗图边缘浮在镜头下。
   vec2 bed=floor(world-origin+.5);
@@ -74,6 +75,8 @@ void main() {
   float edge=length(basin)+.28*(field(world/361.)-.5)+.12*(field(world/128.)-.5);
   float survey=1.-smoothstep(.69,.935,edge);
   survey=max(survey,max(1.-smoothstep(135.,240.,metres),1.-smoothstep(.61,1.1,spread)));
+  vec2 margin=min(raw,region.zw-raw);
+  survey*=smoothstep(61.,409.,min(margin.x,margin.y)+82.*(field(world/102.)-.5));
   float cover=texture2D(coast,raw/region.zw).r;
 
   // 用 Java 版实际世界生成器在各自原坐标采样。内圈沿 X、Z 正向各 4096 列，每列相隔八格。
@@ -84,12 +87,12 @@ void main() {
   float distant=texture2D(farMap,world/131072.+.5).r;
   float outer=mix(inner,distant,smoothstep(12800.,16200.,areaLimit));
   outer=mix(outer,density,smoothstep(49300.,64900.,areaLimit));
-  float blocks=1.-smoothstep(4.,15.,nominal);
+  float blocks=1.-smoothstep(1.3,5.9,nominal);
   float fleck=hash21(floor(world/6.));
   float observed=mix(outer,cover,survey);
-  float local=1.-smoothstep(24.,228.,nominal);
+  float local=smoothstep(1.58,2.42,time);
   float area=mix(density,observed,local);
-  float macro=smoothstep(46.,610.,footprint);
+  float macro=smoothstep(72.,920.,nominal);
   float front=.15+6.7*time;
   float spent=1.-smoothstep(front-.49,front+.16,radius+.14*ridge);
   float rim=exp(-abs(radius-front+.087*ridge)*14.);
@@ -107,20 +110,20 @@ void main() {
   vec3 tissue=vec3(.114,.009,.033)*(.21+growth.z*1.32)+vec3(.026,.003,.008)*growth.y;
   // 末地石上的紫颂斑点在同一世界格内保持不动，随纹素逐步可辨。
   float chorus=smoothstep(.54,.75,.56*field(floor(world/6.)*.089)+.44*fleck);
-  rock=mix(rock,vec3(.071,.039,.115),blocks*chorus*.59);
+  rock=mix(rock,vec3(.071,.039,.115),blocks*chorus*.34);
   rock*=1.+blocks*(fleck-.5)*.089;
-  vec3 island=mix(rock,tissue,.92*red)*(.39+.61*(1.-smoothstep(8.,102.,nominal)));
-  vec3 archipelago=mix(vec3(.062,.052,.124),vec3(.147,.179,.111),basins);
-  archipelago+=vec3(.046,.125,.234)*max(0.,ridge);
-  archipelago=mix(archipelago,vec3(.252,.016,.044),smoothstep(.67,.88,shelf)*.83);
-  vec3 color=mix(mix(island,archipelago,smoothstep(16.,141.,nominal)),farStone,macro);
+  vec3 island=mix(rock,tissue,.92*red)*(.42+.58*smoothstep(1.97,2.79,time));
+  vec3 archipelago=mix(vec3(.088,.067,.115),vec3(.155,.136,.098),basins);
+  archipelago+=vec3(.046,.071,.102)*max(0.,ridge);
+  archipelago=mix(archipelago,vec3(.154,.041,.053),smoothstep(.67,.88,shelf)*.42);
+  vec3 color=mix(mix(archipelago,island,smoothstep(1.61,2.47,time)),farStone,macro);
   float horizon=exp(-abs(ray.y+.035)*5.);
   vec3 abyss=vec3(.015,.003,.033)+.24*cosmos(ray)+horizon*vec3(.11,.028,.156);
   abyss=mix(abyss,vec3(.012,.009,.023),macro*.75);
   vec3 pigment=mix(abyss,color,area*land);
-  // 岛面尚远时就交给体素。中心不再叠图，视野外缘只保留存档覆盖区外的岛链。
-  float detail=1.-smoothstep(6360.,13020.,height);
-  float alpha=(1.-detail*survey)*smoothstep(1310.,2100.,height);
+  // 粗级区段尚在视野中央时沿用同种子的八格投影。等实际岛面占满画幅，再从岸线内向外交给体素。
+  float detail=1.-smoothstep(1090.,2480.,height);
+  float alpha=(1.-detail*survey)*smoothstep(780.,1380.,height);
   gl_FragColor=vec4(pigment,alpha);
 }`;
 
@@ -139,7 +142,7 @@ function Horizon({sec}:{sec:number}){
     };
     const map=new T.DataTexture(islandCoverage(),endCoast.width,endCoast.height,T.RedFormat);
     map.minFilter=T.LinearMipmapLinearFilter;
-    map.magFilter=T.NearestFilter;
+    map.magFilter=T.LinearFilter;
     map.generateMipmaps=true;
     map.needsUpdate=true;
     return {coast:map,near:sampleMap(nearField),far:sampleMap(farField)};
@@ -238,7 +241,7 @@ function Rains({sec}:{sec:number}){
 export function EndOrbit({sec}:{sec:number}){
   const local=toIsland(sec);
   return <Purge realm="end" sec={local}>
-    {local<-.4&&<Horizon sec={sec}/>}
+    {local<0&&<Horizon sec={sec}/>}
     {sec<2.66&&<Rains sec={sec}/>}
   </Purge>;
 }

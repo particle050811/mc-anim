@@ -44,6 +44,23 @@ it('四界冲击面经过碎块的格心时才抛起该格，末地能贯穿大�
   expect(scars('end').every(s=>s.r*2>17*16)).toBe(true);
 });
 
+it('主世界第二与第九个破口各自贯穿，镜头右侧留下的岩梁不被远侧的波前误删',()=>{
+  const land=scars('earth');
+  for(const i of [1,8]){
+    const site=land[i];
+    expect(cutAt('earth',site.x,site.z,5.1)).toBe(true);
+  }
+  // 斜看后壁时原岩梁与虚空同向。两端的出射采样都保留，不靠补一层暗面遮洞。
+  for(let z=-284;z<=-229;z++){
+    let run=0, peak=0;
+    for(let x=-500;x<=-382;x++){
+      run=cutAt('earth',x,z,5.1)?0:run+1;
+      peak=Math.max(peak,run);
+    }
+    expect(peak).toBeGreaterThanOrEqual(12);
+  }
+});
+
 it('三界主落点在触地后一帧掀开近身地表，余波到达外围前保留原地形',()=>{
   for(const realm of ['nether','end','sky'] as const){
     const main=scars(realm)[0];

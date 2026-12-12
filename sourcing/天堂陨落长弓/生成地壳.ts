@@ -91,6 +91,11 @@ const limits: Record<Realm, [number, number]> = {
 const step = 4;
 const within = (realm: Realm, scar: Scar, x: number, z: number) => {
   const dx = x + (step - 1) / 2 - scar.x, dz = z + (step - 1) / 2 - scar.z;
+  // 主世界第九坑靠第二坑的一侧留下连续岩梁，避免两个全高切口之间只剩一条直通虚空的窄缝。
+  if (realm === 'earth' && scar === sites.earth[8]) {
+    const neighbor = sites.earth[1]!;
+    if (Math.hypot(dx + scar.x - neighbor.x, dz + scar.z - neighbor.z) < neighbor.r + 8) return false;
+  }
   const a = Math.atan2(dz, dx), phase = scar.at * 9;
   const ripple = .5 + .18 * Math.sin(3 * a + phase) + .15 * Math.cos(7 * a - phase)
     + .1 * Math.sin(11 * a + phase) + .07 * Math.cos(23 * a + 2 * phase);

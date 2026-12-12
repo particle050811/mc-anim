@@ -23,6 +23,7 @@ type WorldProps={
 const surfaceGLSL=/* glsl */ `
 varying vec3 localHit;
 uniform vec4 wounds[${scarCapacity}];
+uniform float woundLevels[${scarCapacity}];
 uniform vec3 boundaryColor;
 uniform float groundTime, cave, allClear, cloudIsland, homeland;
 uniform sampler2D infectionTex, tendonTex;
@@ -30,6 +31,8 @@ ${infectionPattern}
 `;
 const fracture=/* glsl */ `
   vec2 bed=floor(localHit.xz+.5);
+  vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
+  float wallReveal=0., movingFront=1.e6;
   float front=1.e6, spread=1.e6, waveHot=0., falloff=1.;
   for(int i=0;i<${scarCapacity};i++){
     vec4 point=wounds[i];
@@ -40,21 +43,26 @@ const fracture=/* glsl */ `
       float k=d-point.z;
       float band=clamp(.012*point.w,.55,6.);
       float endPulse=1.-smoothstep(.84,1.,point.z/point.w);
-      waveHot=max(waveHot,exp(-abs(k)/band)*endPulse);
+      // 挖除按整列推进；辐光只沿断面的表层熔脉流动，不跟着同一列一路照到基岩。
+      float veinHeight=7.*(colonyValue(bed*.043)-.5);
+      float warmth=exp(-abs(localHit.y-woundLevels[i]-veinHeight)/10.);
+      waveHot=max(waveHot,exp(-abs(k)/band)*endPulse*mix(.19*warmth,1.,side.y));
+      if(endPulse>.01) movingFront=min(movingFront,k);
+      if(d>point.w*.76 && d<point.w+9.) wallReveal=max(wallReveal,point.z/point.w);
       front=min(front,k);
     }
   }
   // 寄染和热光局限在熔岩海附近。挖除则不受高度限制，连下界岩顶一起贯穿。
   if(cave>.5) falloff=smoothstep(-18.,-16.,localHit.y)*(1.-smoothstep(15.,23.,localHit.y));
   #ifdef POST_IMPACT
-    if(front>0. && allClear<.5) discard;
+    // 斜看时开口会先露出背壁。用最终体素剖面衬在还没塌落的原地表下，让深度测试决定可见部分。
+    if(front>0. && allClear<.5 && (side.y>.5 || wallReveal<.025)) discard;
   #else
     if(front<=0.) discard;
   #endif
 `;
 
 const pigment=/* glsl */ `
-  vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
   #ifndef POST_IMPACT
     vec2 uv=side.y>.5?localHit.xz:(side.z>.5?localHit.xy:localHit.zy);
     vec2 wallBed=bed+(1.-side.y)*floor(localHit.y)*vec2(.52,.83);
@@ -97,9 +105,10 @@ const pigment=/* glsl */ `
   // 正面开裂先传出一道不规则亮缝。细密的热斑只贴住断口，留下岩层厚度和飞石轮廓。
   float branch=colonyValue(.112*bed)+.32*colonyValue(.47*bed);
   float seam=1.-smoothstep(.019,.074,abs(branch-.637));
-  float advance=step(0.,front)*(1.-smoothstep(0.,11.+5.*seam,front));
+  float advance=step(0.,movingFront)*(1.-smoothstep(0.,11.+5.*seam,movingFront))*side.y;
   #ifdef POST_IMPACT
-    // POST 始终只在波前内可见；全部贯穿后，原波前外的部分也不能残留常亮的圆圈。
+    // 断壁先见冷暗的岩层，随冲击前沿经过逐步受光。正面始终不重复绘制裂缝。
+    if(allClear<.5) outgoingLight*=mix(.18,1.,1.-smoothstep(-1.,43.,front));
     advance=0.;
   #endif
   outgoingLight+=boundaryColor*falloff*(waveHot*(.41+1.23*branch*branch)+seam*advance*1.24)
@@ -113,6 +122,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
     const sources=new Map<T.Material,T.Material>();
     const originals=new Map<T.Material,T.Material>();
     const wounds=Array.from({length:scarCapacity},()=>new T.Vector4());
+    const levels=Float32Array.from(wounds,(_,i)=>scars(realm)[i]?.y??0);
     const clock={value:0}, done={value:0};
     const palette={nether:[1,.19,.021],sky:[.38,.91,1],end:[.86,.32,1],earth:[1,.47,.085]};
     const color=new T.Color().fromArray(palette[realm]);
@@ -123,6 +133,8 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
       const prev=sources.get(base);
       if(prev)return prev;
       const patch=base.clone();
+      // 原岩与切面在未贯穿的区域共面，原表皮优先，避免两种材质交替闪烁。
+      if(after){patch.polygonOffset=true;patch.polygonOffsetUnits=1;}
       const lava=realm==='nether'&&base===water;
       if(lava){
         patch.roughness=.96;
@@ -133,7 +145,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
         base.onBeforeCompile(sh,renderer);
         if(lava)sh.uniforms.waterReflMax={value:0};
         Object.assign(sh.uniforms,{
-          wounds:{value:wounds},groundTime:clock,allClear:done,blockOrigin:{value:origin},boundaryColor:{value:color},
+          wounds:{value:wounds},woundLevels:{value:levels},groundTime:clock,allClear:done,blockOrigin:{value:origin},boundaryColor:{value:color},
           infectionTex:{value:entityTexture(png(malignant))},tendonTex:{value:entityTexture(png(tendon))},
           homeland:{value:realm==='earth'?1:0}, cave:{value:realm==='nether'?1:0}, cloudIsland:{value:realm==='sky'?1:0},
         });

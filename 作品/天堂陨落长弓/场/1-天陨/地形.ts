@@ -45,7 +45,8 @@ const tracks: Record<Realm, SplineKey[]> = {
     key(2.56, [20, 52, 38], [-13, -11, -18], 65, -6),
     key(2.9, [39, 149, 53], [-18, -10, -23], 67, -3.1),
     key(3.27, [77, 242, 66], [-29, 2, -29], 62, -.6),
-    key(3.60, [98, 285, 73], [-47, 12, -43], 57, 1.8),
+    // 收束到五个破口的内部地层，岩顶包外沿不进入左上角。
+    key(3.60, [98, 285, 73], [-39, 12, -36], 50, 1.8),
   ],
   end: [
     // 末地跟拍在 1.14 秒开始接入，保留箭下方的落区。触地以后俯角打开，侧向掠过飞散的方块。
@@ -279,7 +280,8 @@ export const domainView = (realm: Realm, sec: number): TerrainCanvasView => {
     world: importedPlanWorld(terrainIds(realm)[0]),
     farM,
     heightRange,
-    pixel: LevelParams.视频.pixel,
+    // 回望林地时抬高山脊的采样精度，避免镜头收住的瞬间把树冠换成整片土色。
+    pixel: LevelParams.视频.pixel*(realm==='earth'?1-.34*smoothstep(6.26,7.32,sec):1),
     place(camera, ratio) {
       placeCamera(camera, { ...rig, pos, tgt }, ratio, { near: Math.max(.075,rig.pos[2]/2500,realm==='earth'?2*dawnZoom(sec)*smoothstep(4.05,4.46,sec):0), far: Math.max(realm==='earth'&&sec>4?3400:520,farM*1.3,realm==='end'?rig.pos[2]*3.82*(1-smoothstep(.03,.37,sec)):0) });
       return pos;
