@@ -94,6 +94,12 @@ const soundTable: SoundTable = {
       "loudness": -27.2,
       "sha": "0cc22f07f8d4"
     },
+    "音效/twilightforest.block.twilightforest.portal.whoosh": {
+      "duration": 4.970952,
+      "peakDb": -0.2,
+      "loudness": -18.6,
+      "sha": "e99e59707905"
+    },
     "音效/ui.button.click": {
       "duration": 0.279637,
       "peakDb": 0.4,
@@ -127,14 +133,14 @@ const soundTable: SoundTable = {
     "音效/天陨/离弦穿云": {
       "duration": 3.45,
       "peakDb": -3.5,
-      "loudness": -15.4,
-      "sha": "c7a17778b1aa"
+      "loudness": -14.8,
+      "sha": "bfeee5a8f3d5"
     },
     "音效/天陨/血月碎裂": {
       "duration": 2.87,
       "peakDb": -3.5,
-      "loudness": -15.4,
-      "sha": "5b261abb256e"
+      "loudness": -16.2,
+      "sha": "5d9765c50c9d"
     }
   },
   "lines": {}

@@ -10,12 +10,6 @@ const soundTable: SoundTable = {
       "loudness": -5.9,
       "sha": "d6a18ecbb91c"
     },
-    "音效/block.amethyst_block.hit.2": {
-      "duration": 2.982375,
-      "peakDb": -12.6,
-      "loudness": -36.9,
-      "sha": "21806d31b55f"
-    },
     "音效/block.amethyst_block.hit.3": {
       "duration": 2.849729,
       "peakDb": -11.5,
@@ -124,6 +118,12 @@ const soundTable: SoundTable = {
       "loudness": -27.2,
       "sha": "0cc22f07f8d4"
     },
+    "音效/twilightforest.block.twilightforest.portal.whoosh": {
+      "duration": 4.970952,
+      "peakDb": -0.2,
+      "loudness": -18.6,
+      "sha": "e99e59707905"
+    },
     "音效/ui.button.click": {
       "duration": 0.279637,
       "peakDb": 0.4,
@@ -135,6 +135,12 @@ const soundTable: SoundTable = {
       "peakDb": -3.5,
       "loudness": -14.2,
       "sha": "c85acbda954e"
+    },
+    "音效/天陨/日出微风": {
+      "duration": 2.72,
+      "peakDb": -3.5,
+      "loudness": -14.7,
+      "sha": "3c5e389ae15b"
     },
     "音效/天陨/星尘铸成": {
       "duration": 4.92,
@@ -169,8 +175,14 @@ const soundTable: SoundTable = {
     "音效/天陨/离弦穿云": {
       "duration": 3.45,
       "peakDb": -3.5,
-      "loudness": -15.4,
-      "sha": "c7a17778b1aa"
+      "loudness": -14.8,
+      "sha": "bfeee5a8f3d5"
+    },
+    "音效/天陨/群岛回声": {
+      "duration": 2.16,
+      "peakDb": -3.5,
+      "loudness": -14.9,
+      "sha": "7097430e177b"
     },
     "音效/天陨/虚空回震": {
       "duration": 1.56,
@@ -181,8 +193,8 @@ const soundTable: SoundTable = {
     "音效/天陨/血月碎裂": {
       "duration": 2.87,
       "peakDb": -3.5,
-      "loudness": -15.4,
-      "sha": "5b261abb256e"
+      "loudness": -16.2,
+      "sha": "5d9765c50c9d"
     }
   },
   "lines": {}

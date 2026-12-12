@@ -85,8 +85,8 @@ const soundTable: SoundTable = {
     "音效/天陨/离弦穿云": {
       "duration": 3.45,
       "peakDb": -3.5,
-      "loudness": -15.4,
-      "sha": "c7a17778b1aa"
+      "loudness": -14.8,
+      "sha": "bfeee5a8f3d5"
     }
   },
   "lines": {}

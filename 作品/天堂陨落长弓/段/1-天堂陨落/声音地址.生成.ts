@@ -7,6 +7,7 @@ import sound1 from "asset:音效/block.glass.break.1";
 import sound2 from "asset:音效/entity.generic.explode.4";
 import sound3 from "asset:音效/天陨/天际金雨";
 import sound4 from "asset:音效/天陨/浮岛崩散";
+import sound5 from "asset:音效/天陨/群岛回声";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -15,6 +16,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.4": sound2,
     "音效/天陨/天际金雨": sound3,
     "音效/天陨/浮岛崩散": sound4,
+    "音效/天陨/群岛回声": sound5,
   },
   表: soundTable,
 };

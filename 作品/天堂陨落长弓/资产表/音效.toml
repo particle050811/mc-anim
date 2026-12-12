@@ -71,3 +71,19 @@ id = "音效/天陨/水晶蓄势"
 "license" = "LicenseRef-用户保留"
 "visibility" = "发布"
 "note" = "从掌中转弓至离弦的蓄力音景"
+
+[["asset"]]
+id = "音效/天陨/群岛回声"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "末地群岛被打穿时的低频共振和两侧回声"
+
+[["asset"]]
+id = "音效/天陨/日出微风"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "尘土落定，立体声风、碎石和水晶余音"
