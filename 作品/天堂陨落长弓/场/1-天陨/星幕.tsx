@@ -8,20 +8,27 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { canvasDpr } from '@engine/core/渲染级别.ts';
 
-function LightPass({ strength, exposure }: { strength: number; exposure:number }) {
+import { createOptics, type Optics } from './光学.ts';
+
+function LightPass({strength,exposure,optics}:{strength:number;exposure:number;optics?:Optics}){
+  const enabled=!!optics;
   const { gl, scene, camera } = useThree();
   const pipeline = useMemo(() => {
     const size = gl.getDrawingBufferSize(new T.Vector2());
     const target = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: 4 });
+    const lens=enabled?createOptics():null;
+    if(lens)target.depthTexture=new T.DepthTexture(size.x,size.y);
     const composer = new EffectComposer(gl, target);
     const bloom = new UnrealBloomPass(size, 0.6, 0.38, 1.01);
     const output = new OutputPass();
     composer.addPass(new RenderPass(scene, camera));
+    if(lens)composer.addPass(lens.pass);
     composer.addPass(bloom);
     composer.addPass(output);
-    return { composer, bloom, output };
-  }, [gl, scene, camera]);
+    return { composer, bloom, output, lens };
+  }, [gl, scene, camera, enabled]);
   useEffect(() => () => {
+    pipeline.lens?.pass.dispose();
     pipeline.bloom.dispose();
     pipeline.output.dispose();
     pipeline.composer.dispose();
@@ -29,15 +36,16 @@ function LightPass({ strength, exposure }: { strength: number; exposure:number }
   useFrame(() => {
     gl.toneMappingExposure = exposure;
     pipeline.bloom.strength = strength;
+    if(optics)pipeline.lens?.prepare(pipeline.composer.readBuffer,camera as T.PerspectiveCamera,optics);
     pipeline.composer.render(0);
   }, 1);
   return null;
 }
 
-export function Stage({ children, strength = 0.52, exposure = 1 }: { children: ReactNode; strength?: number; exposure?:number }) {
+export function Stage({ children, strength = 0.52, exposure = 1, optics }: { children: ReactNode; strength?: number; exposure?:number; optics?:Optics }) {
   const camera = useMemo(() => new T.PerspectiveCamera(38, 16 / 9, 0.025, 600), []);
   return <ThreeCanvas width={1280} height={720} camera={camera} dpr={canvasDpr(1)} gl={{ antialias: false, toneMapping: T.ACESFilmicToneMapping }}>
-    <LightPass strength={strength} exposure={exposure} />
+    <LightPass strength={strength} exposure={exposure} optics={optics}/>
     {children}
   </ThreeCanvas>;
 }

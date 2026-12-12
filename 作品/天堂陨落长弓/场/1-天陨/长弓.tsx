@@ -1,6 +1,7 @@
-import { mod } from '@engine/core/数学.ts';
+import { mod, lerp } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import { ItemSprite } from '@engine/model/物品贴图.tsx';
+import { Relic } from './神弓.tsx';
+import type { V3 } from '@engine/core/坐标.ts';
 import idle from 'asset:贴图/天陨/待机';
 import early from 'asset:贴图/天陨/蓄力初';
 import mid from 'asset:贴图/天陨/蓄力中';
@@ -29,17 +30,39 @@ const masks=[idleMask,earlyMask,midMask,fullMask].map(animated);
 
 export const bowAt = (sec:number, phase=0) => bows[phase](sec);
 
-export function HeavenBow({sec, phase=0, charge=0}: {sec:number; phase?:number; charge?:number}) {
-  // 原物品沿左下到右上摆放。黑色遮罩是禁区，辉光只加在遮罩亮像素，弓的主体和外轮廓保留。
-  const base=bowAt(sec,phase);
-  const mask=masks[phase](sec);
-  const glow={...mask,px:new Uint8Array(mask.px)};
-  for(let i=0;i<glow.px.length;i+=4) {
-    const opacity=Math.max(mask.px[i],mask.px[i+1],mask.px[i+2]);
-    glow.px.set([112,245,255, Math.round(opacity*base.px[i+3]/255)],i);
+// 八道彩芒沿弦交替流动。白闪取自催化剂自身的动画，弓背只借用原遮罩的明度脉冲。
+const rays=[[8,0],[13,2],[15,8],[13,13],[7,15],[2,13],[0,7],[2,2]];
+const toneMap=new WeakMap<Png,V3[]>();
+function colors(frame:Png){
+  const saved=toneMap.get(frame);
+  if(saved)return saved;
+  const palette=rays.map(([x,y]):V3=>{
+    const i=4*(x+y*frame.w);
+    const channel=(n:number)=>(frame.px[i+n]/255)**2.55;
+    return [channel(0),channel(1),channel(2)];
+  });
+  toneMap.set(frame,palette);
+  return palette;
+}
+const pulse=new WeakMap<Png,number>();
+function luminance(mask:Png):number{
+  const saved=pulse.get(mask);
+  if(saved!==undefined)return saved;
+  let sum=0,alpha=0;
+  for(let i=0;i<mask.px.length;i+=4){
+    sum+=Math.max(mask.px[i],mask.px[i+1],mask.px[i+2])*mask.px[i+3];
+    alpha+=mask.px[i+3];
   }
-  return <group>
-    <ItemSprite layers={[{tex:base}]} emissive={.66}/>
-    {charge>0 && <group position={[0,0,.002]}><ItemSprite layers={[{tex:glow}]} emissive={1+charge*4} opacity={charge*.63}/></group>}
-  </group>;
+  const value=alpha?sum/(255*alpha):0;
+  pulse.set(mask,value);
+  return value;
+}
+export function HeavenBow({sec,phase=0,charge=0,draw=0}:{
+  sec:number;phase?:number;charge?:number;draw?:number;
+}){
+  const a=colors(catalystAt(sec)),b=colors(catalystAt(sec+.05));
+  const f=mod(sec*20,1);
+  const tones=a.map((v,i):V3=>[lerp(v[0],b[i][0],f),lerp(v[1],b[i][1],f),lerp(v[2],b[i][2],f)]);
+  return <Relic time={sec} charge={charge} draw={draw} tones={tones}
+    breath={luminance(masks[phase](sec))}/>;
 }

@@ -58,26 +58,41 @@ float fogAt(vec3 p,bool fine,out vec2 edge){
   q.z+=clockSec*.015;
   float hold=1.;
   #ifdef SURGE
+    // 气流在斜贯的轴线上逐点到达。近侧先翻，背风面随后升起，缺口沿云脊撕开。
+    vec2 fore=normalize(path.xz);
+    vec3 across=vec3(-fore.y,0.,fore.x);
+    vec3 lift=cross(across,path);
     vec3 dif=p-tip;
     float behind=-dot(dif,path);
-    vec3 ortho=dif+path*behind;
-    float radius=length(ortho);
-    float ramp=smoothstep(-.062,.085,behind);
-    float reach=1.49*(1.-exp(-1.04*max(0.,behind+.074)));
-    vec3 wind=vec3(.067,-.24,-.13)*clockSec;
-    float grit=billow(q*4.1+wind+1.62)-.45;
-    float warp=billow(q*1.59+wind)-.46;
-    float shred=textureLod(pcNoise,q.xz*.024+q.y*.006+wind.xz*.009,0.).w-.5;
-    float r=reach*(.97+.27*warp+.11*shred+.087*grit);
-    float ridge=(radius-r)/(.084+.155*r);
-    float roll=exp(-ridge*ridge);
-    float spin=roll*ramp;
-    float front=sin(2.15*ridge+behind*1.9);
-    q-=ortho/max(.0001,radius)*r*(.32+.15*front)*spin;
-    q.y-=(.046+.096*r+.047*front+.51*warp+.215*grit+.118*shred)*spin;
-    hold=mix(1.,smoothstep(.77*r,.997*r+.009,radius),ramp);
+    float side=dot(dif,across);
+    float above=dot(dif,lift);
+    float wing=smoothstep(-.27,.19,side);
+    float age=behind+.064-.14*(1.-wing);
+    float ramp=smoothstep(-.047,.129,age);
+    float reach=1.19*(1.-exp(-1.21*max(0.,age)));
+    vec3 wind=vec3(.083,-.32,-.14)*clockSec;
+    float grit=billow(q*4.12+wind+1.62)-.521;
+    float warp=billow(q*1.38+wind)-.52;
+    float shred=textureLod(pcNoise,q.xz*.024+q.y*.006+wind.xz*.009,0.).w-.478;
+    vec2 plane=vec2(side-.21*reach,above+.41*side-.085*reach);
+    plane+=reach*vec2(.56*warp+.19*grit,.48*shred-.39*warp);
+    vec2 axis=plane*vec2(.86+.14*wing,1.39-.31*wing);
+    float radius=length(axis);
+    float breakage=1.11*warp+.37*grit+.53*shred;
+    float r=reach*(.97+breakage+.18*sin(3.7*side-1.9*above+1.31*behind));
+    float ridge=(radius-r)/(.084+.164*reach);
+    float spin=exp(-ridge*ridge)*ramp;
+    float curl=2.23*ridge-3.48*age+1.7*warp+1.3*wing;
+    vec3 normal=(across*axis.x+lift*axis.y)/max(.0001,radius);
+    q-=normal*reach*(.37+.17*cos(curl))*spin;
+    q+=path*(.12+.19*sin(curl))*spin;
+    q.y-=(.054+.19*reach+.11*cos(curl)+.58*warp+.29*grit+.16*shred)*spin;
+    hold=mix(1.,smoothstep(.55*r,1.012*r+.047,radius),ramp);
     edge.x=spin;
-    edge.y=(.44*spin+exp(-2.9*radius))*ramp*exp(-.72*max(0.,behind));
+    // 尾迹最亮的一截扫过近侧的云底。背面接不到整束冷光，避免沿着缺口描成一圈。
+    float underside=smoothstep(-.17,.26,.64*side-.87*above);
+    float trailing=1.-smoothstep(.65,2.69,behind);
+    edge.y=spin*(.12+.88*underside)*trailing;
   #endif
   #ifdef LAUNCH
     // 月面前留一条有限宽的薄云带，追拍机位抬起时，透过它能看到远处的日冕。
@@ -89,7 +104,7 @@ float fogAt(vec3 p,bool fine,out vec2 edge){
   #ifdef EARTH
     // 日轮周围的天空在冲击过后重新打开。
     float off=length(p.xz-observer.xz-(p.y-observer.y)*sun.xz/sun.y);
-    hold*=mix(1.,smoothstep(.73,2.82,off),daylight);
+    hold*=mix(1.,smoothstep(.73,2.82,off),smoothstep(3.82,4.75,clockSec));
   #endif
   #ifdef ISLANDS
     for(int j=0;j<5;j++){
@@ -102,23 +117,29 @@ float fogAt(vec3 p,bool fine,out vec2 edge){
   vec3 where=vec3(q.x*PC_CU0_T,PC_R+q.y*PC_CU0_T,q.z*PC_CU0_T);
   float density=pcCu0Density(where,fine);
   #ifdef SURGE
-    // 只有飞行路线穿过的这一团保持厚实。外围沿山脊散开，云隙直接透出主世界地形。
-    vec2 fore=normalize(path.xz);
-    vec2 local=vec2(dot(q.xz,fore),dot(q.xz,vec2(-fore.y,fore.x)));
+    // 两股错开的积云与远处断云。受压面仍从原气团取密度，只有一部分雾被抬过云顶。
+    vec2 local=vec2(dot(q.xz,fore),dot(q,across));
     float bankWarp=billow(vec3(q.x*.35,.28,q.z*.35))-.55;
     float swirl=billow(vec3(q.x*.84,.59,q.z*.84))-.44;
-    float island=length(local*vec2(.67,1.14)+vec2(.07,.09));
-    float bank=1.-smoothstep(.38,1.18,island+bankWarp*.94+swirl*.52);
+    float lane=local.y+.32*sin(1.8*local.x+.47)+.28*local.x;
+    float farRidge=length(vec2((local.x+.37)*.62,(lane+.36)*1.51));
+    float nearRidge=length(vec2((local.x-.35)*1.12,(lane-.47)*1.62));
+    float weather=1.38*bankWarp+.91*(swirl-.074);
+    float bank=1.-smoothstep(.24,1.13,min(farRidge,nearRidge)+weather);
     float pattern=textureLod(pcNoise,q.xz*.0038+vec2(.12,.567),0.).a;
-    float gaps=smoothstep(.61,.765,pattern+.24*swirl+.55*bankWarp);
-    float mass=max(bank,gaps);
-    mass*=1.-.57*smoothstep(1.12,1.89,island);
-    float warpTop=billow(q*.76)*.58+billow(q*2.48)*.182;
-    float top=.298+warpTop+swirl*.23+.087*shred;
-    float base=smoothstep(.025,.23,q.y)*(1.-smoothstep(top-.13,top+.036,q.y));
-    density=max(density,base*(.84*bank+.46*gaps))*mass;
-    density*=max(.1,.96-.56*shred+.33*edge.x+.33*grit);
-    density*=1.-smoothstep(.55,.875,clockSec)*edge.x*.44;
+    float gaps=smoothstep(.605,.755,pattern+.35*swirl+.68*bankWarp);
+    float mass=max(bank,.63*gaps);
+    // 两张沃利场的混合均值约 .52、标准差约 .07。把起伏带进上下表面和内部消光，保留空气夹层。
+    float crest=billow(q*.72)-.52;
+    float eddy=billow(q*2.48)-.52;
+    float top=.612+1.01*crest+.49*eddy+.31*(swirl-.08)+.24*shred+.068*edge.x;
+    float floorY=.092+.48*warp-.27*shred+.17*grit;
+    float base=smoothstep(floorY-.047,floorY+.138,q.y)*(1.-smoothstep(top-.22,top+.069,q.y));
+    float clump=.56+2.26*warp+1.28*grit+1.79*shred+.89*eddy;
+    if(fine)clump+=.54*(textureLod(pcWorleyS,q*vec3(2.8,3.7,2.8)+.39,0.).r-.5);
+    float pockets=smoothstep(.16,.81,clump);
+    density=max(density,.72*base*(bank+.43*gaps))*mass*(.083+.96*pockets);
+    density*=1.+edge.x*(.64-.41*smoothstep(.59,.86,clockSec));
   #endif
   return max(0.,density*hold);
 }
@@ -137,6 +158,13 @@ void main(){
   float a=max(.002,min(nearHit,farHit));
   float b=min(45.,max(nearHit,farHit));
   if(b<=a){ result=vec4(0.); return; }
+  #ifdef SURGE
+    // 镜头在云里平看时，远交点可到四十多层云厚。沿视深等比取样，近处首步保持在一格左右。
+    float openAir=smoothstep(.146,.288,clockSec);
+    b=min(b,a+mix(6.6,45.,openAir));
+    float focus=mix(.157,2.31,openAir);
+    float span=log(1.+(b-a)/focus);
+  #endif
   float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   float forward=max(.0,dot(rd,sun));
   vec3 cloud=vec3(0.);
@@ -147,13 +175,24 @@ void main(){
     float q=(float(i)+.12+.76*jitter)/float(STEPS);
     float delta=h*(.56+.88*q);
     float u=a+(b-a)*q*(.56+.44*q);
+    #ifdef SURGE
+      float depth=focus*exp(q*span);
+      u=a+depth-focus;
+      delta=depth*span/float(STEPS);
+    #endif
     vec3 p=observer+u*rd;
     vec2 edge;
     float mass=fogAt(p,true,edge);
-    if(mass<.004)continue;
-    float shadow=shadeAt(p,.046)*.083+shadeAt(p,.16)*.15+shadeAt(p,.405)*.35;
     #ifdef SURGE
-      shadow+=shadeAt(p,.74)*.38;
+      // 镜头穿过稀薄雾丝，压暗遮住它们的云底。不能连向日的光路也一并变薄。
+      mass*=mix(.18*smoothstep(.035,.27,u),1.,openAir);
+    #endif
+    if(mass<.004)continue;
+    #ifdef SURGE
+      float sunward=shadeAt(p,.046);
+      float shadow=sunward*.083+shadeAt(p,.16)*.15+shadeAt(p,.405)*.35+shadeAt(p,.74)*.38;
+    #else
+      float shadow=shadeAt(p,.046)*.083+shadeAt(p,.16)*.15+shadeAt(p,.405)*.35;
     #endif
     float lit=.68*exp(-shadow*13.2)+.32*exp(-shadow*3.5);
     float height=smoothstep(.02,1.22,p.y);
@@ -164,12 +203,20 @@ void main(){
     sky+=vec3(1.12,1.035,.93)*lit*(.79+.68*pow(forward,7.));
     vec3 c=mix(tint,sky,daylight);
     #ifdef SURGE
-      c+=vec3(.006,.072,.23)*edge.y*.54+vec3(.15,.27,.42)*edge.x*(.23+.57*lit);
-      c+=vec3(.008,.047,.091)*.61/(.115+7.3*dot(p-tip,p-tip));
-    #endif
-    #ifdef SURGE
-      c*=mix(.26,.48,smoothstep(.01,.49,p.y));
-      c=mix(c,vec3(.011,.038,.098),.43*(1.-smoothstep(.245,.66,p.y)));
+      // 迎向月冕的表层向光走四格就出云，只有这种斜面留金边。深处由暗紫天光填充。
+      float dusk=.11+.89*smoothstep(.1,.82,p.y);
+      float direct=pow(lit,1.51)*(.25+.75*dusk);
+      float normalLight=smoothstep(-.017,.126,mass-sunward);
+      float skin=normalLight*exp(-2.62*max(.0,mass-.18));
+      float rim=direct*lit*(.15+.85*skin)*(.33+.67*openAir);
+      c=vec3(.019,.005,.049)+vec3(.057,.01,.071)*dusk*(1.-.76*lit);
+      c+=vec3(.54,.047,.032)*direct;
+      c+=vec3(1.16,.49,.091)*rim;
+      c+=vec3(.11,.016,.033)*edge.x*(.23+.77*lit);
+      float sweep=edge.y*(1.-.73*lit)*smoothstep(.131,.28,clockSec);
+      c+=vec3(.046,.238,.63)*sweep;
+      float halo=1./(1.+218.*dot(p-tip,p-tip));
+      c+=vec3(.058,.32,.59)*halo*(.41+.59*openAir);
     #endif
     float energy=trans*(1.-exp(-mass*delta*13.4));
     distanceSum+=u*energy;
@@ -180,10 +227,10 @@ void main(){
   float alpha=1.-trans;
   float distance=distanceSum/max(.0001,alpha);
   vec3 mist=mix(vec3(.172,.042,.089),vec3(.252,.337,.486),daylight);
-  cloud=mix(cloud,mist*alpha,1.-exp(-.063*max(.0,distance-3.)));
   #ifdef SURGE
-    cloud*=.68+.32*smoothstep(.0,.165,clockSec);
+    mist=vec3(.126,.015,.059);
   #endif
+  cloud=mix(cloud,mist*alpha,1.-exp(-.063*max(.0,distance-3.)));
   result=vec4(cloud,alpha)*(1.-smoothstep(19.,44.,distance));
 }`;
 
@@ -203,7 +250,8 @@ void main(){
   float dy=(mat3(cam)*d).y;
   float layer=dy>=0.?base:base+thickness*1.15;
   float z=clamp(-d.z*(layer-cameraPosition.y)/(abs(dy)>.00001?dy:.00001),nearM+.013,.999*farM);
-  if(inside>0.)z=max(z,inside);
+  // 云内看地平线时 dy 可能是极小负数，被正的最小分母夹到远平面后会穿出一行底色。
+  if(inside>0.)z=cameraPosition.y>=base?inside:max(z,inside);
   gl_FragDepth=farM/(farM-nearM)*(1.-nearM/z);
   gl_FragColor=color*gain;
 }`;
@@ -265,7 +313,7 @@ function Volume({data,mode,sec,origin,bottom,thickness,day=1,light,direction,tip
       const r=frontRadius('sky',site,sec-.094);
       wave.bores.value[i].set(site.x/thickness,site.z/thickness,r/thickness,Math.min(1,r*.082));
     });
-    mix.inside.value=mode==='flight'&&sec<.2?thickness*.422:0;
+    mix.inside.value=mode==='flight'&&wave.observer.value.y<1.15?thickness*.422:0;
     mix.nearM.value=eye.near; mix.farM.value=eye.far;
     mix.base.value=origin[1]+bottom; mix.thickness.value=thickness; mix.gain.value=alpha;
     const prev=gl.getRenderTarget();

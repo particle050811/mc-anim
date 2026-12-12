@@ -16,7 +16,7 @@ function makeTurbulence(){
 }
 let turbulence: T.Data3DTexture | undefined;
 let consumers=0;
-function useTurbulence(){
+export function useTurbulence(){
   const tex=turbulence??=makeTurbulence();
   useEffect(()=>{
     consumers++;

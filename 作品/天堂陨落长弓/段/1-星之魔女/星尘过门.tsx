@@ -1,8 +1,6 @@
 import { space } from '../../场/1-天陨/星幕.tsx';
-import { smoothstep } from '@engine/core/数学.ts';
-import { apertureDistance } from './机位.ts';
 
-// 沿视锥在弓背后隔开一层星尘。弓身、手和前景可以穿过它，弓弦扫过处先透出真实林地。
+// 在成弓前保留炉台的黑场。最后一个星空帧用完整弓身压住下一个画面。
 const vertex=/* glsl */ `
 varying vec2 p;
 uniform float depth;
@@ -13,9 +11,9 @@ void main(){
 }`;
 const fragment=space+/* glsl */ `
 varying vec2 p;
-uniform float sec,reveal;
+uniform float sec;
 void main(){
-  vec2 a=p+vec2(.485,-.04), drift=vec2(sec*.039,.017*sec);
+  vec2 a=p+vec2(.017,-.04), drift=vec2(sec*.039,.017*sec);
   vec2 v=mat2(.772,-.636,.636,.772)*a;
   float eddy=dust(v*1.7+drift+4.99)-.48;
   float film=dust(v*vec2(1.44,3.7)-drift+3.72*eddy);
@@ -28,20 +26,13 @@ void main(){
   nebula+=vec3(.42,.092,.034)*strip*exp(-abs(.39+chasm+.39*v.x)*6.4);
   nebula+=vec3(.021,.095,.117)*rim*rim;
   nebula+=vec3(.41,.64,1.)*(stars(v*36.+drift,.043)+.58*stars(v*114.+drift*2.,.051));
-  float front=dot(p,vec2(.381,.384))+.32+.22*eddy+.218*film;
-  float opening=smoothstep(front-1.27,front+.27,-.78+2.4*reveal);
-  float edge=4.*opening*(1.-opening);
-  nebula=mix(vec3(.00091,.00030,.00304),nebula,smoothstep(5.25,5.91,sec));
-  nebula+=vec3(.18,.037,.059)*edge*(.29+.71*film)*smoothstep(6.2,7.92,sec);
-  gl_FragColor=vec4(nebula,1.-opening*smoothstep(6.65,8.6,sec));
+  gl_FragColor=vec4(mix(vec3(.00091,.00030,.00304),nebula,smoothstep(5.25,5.69,sec)),1.);
 }`;
 
 export function Stardust({time}:{time:number}){
-  const reveal=smoothstep(6.74,8.58,time);
-  if(time>8.7)return null;
-  return <mesh frustumCulled={false} renderOrder={11}>
+  return <mesh frustumCulled={false} renderOrder={-50}>
     <planeGeometry args={[2,2]}/>
-    <shaderMaterial transparent depthWrite={false} vertexShader={vertex} fragmentShader={fragment}
-      uniforms={{depth:{value:apertureDistance+.51},reveal:{value:reveal},sec:{value:time}}}/>
+    <shaderMaterial depthWrite={false} vertexShader={vertex} fragmentShader={fragment}
+      uniforms={{depth:{value:4.5},sec:{value:time}}}/>
   </mesh>;
 }

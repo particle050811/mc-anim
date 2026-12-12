@@ -1,5 +1,5 @@
 import type { V3 } from '@engine/core/坐标.ts';
-import { mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem,Rgb } from '@库/特效/命中火花状态.ts';
@@ -84,30 +84,4 @@ export function Kindling({time,ratio=1,showCore=true}:{time:number;ratio?:number
     </group>}
     <GlowQuads items={trails(time,ratio)} nearFade={[.05,.19]}/>
   </group>;
-}
-
-// 贴图坐标只用于取得金属嵌线和弓弦的位置。扫光一直跟着弓转，到握持时收回，避免遮眼。
-export function EdgeSweep({time,scale}:{time:number;scale:number}){
-  const points:V3[]=[[-.344,-.43,.041],[-.332,-.213,.045],[-.274,-.021,.045],[-.128,.148,.045],
-    [.045,.274,.045],[.254,.331,.045],[.409,.376,.045]];
-  const g:GlowItem[]=[];
-  const scan=(q:number)=>Math.exp(-q*q*94);
-  for(let i=0;i<2;i++){
-    const u=mod((time-5.43)*.92+.37*i,1.66);
-    const row:V3[]=i===0?points:[[.344,.219,.04],[.156,.031,.04],[-.032,-.157,.04],[-.219,-.344,.04]];
-    for(let j=0;j<row.length-1;j++){
-      const p=row[j], q=row[j+1];
-      const at=(x:number):V3=>[p[0]+(q[0]-p[0])*x,p[1]+(q[1]-p[1])*x,.043];
-      for(let k=0;k<11;k++){
-        const x=(j+k/11)/(row.length-1);
-        const w=scan(u-x);
-        if(w<.004)continue;
-        const hot=w*(.75+.85*smoothstep(7.15,7.86,time))*(1-smoothstep(8.08,8.83,time));
-        const a=at(k/11);
-        g.push({a,b:at((k+1)/11),color:i?silver:[.24,.59,1],w:scale*.009,alpha:hot*.73,hot:.6});
-        if(k===4&&j%2===1)g.push({a,w:scale*.055,color:silver,alpha:hot*.84,hot:.63});
-      }
-    }
-  }
-  return <GlowQuads items={g}/>;
 }

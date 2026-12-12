@@ -18,7 +18,7 @@ const panelHeight = 48;
 const pixel = 8;
 export function ItemLore({sec}:{sec:number}){
   const ref=useRef<HTMLCanvasElement>(null);
-  const opacity=smoothstep(5.71,5.88,sec)*(1-smoothstep(7.65,7.92,sec));
+  const opacity=smoothstep(5.79,5.93,sec)*(1-smoothstep(7.245,7.415,sec));
   useLayoutEffect(()=>{
     const ctx=ref.current!.getContext('2d')!;
     const w=panelWidth, h=panelHeight;
@@ -41,5 +41,5 @@ export function ItemLore({sec}:{sec:number}){
     lore.forEach(([words,ink],i)=>font.draw(ctx,words,{x:0,y:0},4,4+10*i+(i===0?0:2),ink,pixel,{shadow:true}));
   },[]);
   return <canvas ref={ref} width={panelWidth*pixel} height={panelHeight*pixel}
-    style={{position:'absolute',left:737,top:360-panelHeight*pixel/6,width:panelWidth*pixel/3,height:panelHeight*pixel/3,opacity,imageRendering:'pixelated'}}/>;
+    style={{position:'absolute',left:1040,top:318-panelHeight*pixel/6,width:panelWidth*pixel/3,height:panelHeight*pixel/3,opacity,imageRendering:'pixelated'}}/>;
 }

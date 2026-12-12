@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { deg } from '@engine/core/数学.ts';
+import { deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { gameToScene, sceneToGame, threeToScene, type V3 } from '@engine/core/坐标.ts';
 import { placeCamera } from '@engine/core/three换算.ts';
 import { fovToLens } from '@engine/core/机位.ts';
@@ -9,7 +9,7 @@ import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形�
 import { clearing, stageYaw, moonDir, skyAngle, cloudBase, cloudDepth } from './起弓点.ts';
 import { locations } from './地形.ts';
 import { flightPack } from './地形包.ts';
-import { spaceCut } from './天体.ts';
+import { chase, cloudTime, escapeAge, flight, handAtRelease, headOffset, launchScale, lightScale, nearGlow, range, spaceCut } from './轨道.ts';
 
 export const overland=(sec:number)=>sec<spaceCut;
 // 延续离弦时的 37° 仰角。破云时换到侧后方，随后回到箭羽旁，整段都朝飞行方向取景。
@@ -21,28 +21,64 @@ const thickness=10;
 export const vent=new T.Vector3(0,.82*thickness,0);
 export const point=(p:T.Vector3,f:number,h:number,v:number)=>p.clone().addScaledVector(path,f).addScaledVector(side,h).addScaledVector(up,v);
 
-export function trajectory(sec:number){
-  const y=-.048+.13*Math.exp(-13*sec)+1.94*sec+.86*sec**2+9*Math.max(0,sec-.72)**2+26*Math.max(0,sec-1)**3;
-  const tip=vent.clone().addScaledVector(path,thickness*(y-.82)/path.y);
-  if(sec<.20){
-    const eye=point(tip,-2.8,1.51,.97);
-    const target=point(tip,.04,-.75,-.39);
-    return {tip,eye,target,scale:1.73,fov:45,roll:-.025,wide:false};
-  }
-  const u=(sec-.2)/.68;
-  const eye=new T.Vector3(7.37+5.36*u,17.81+20.21*u,26.6-2.98*u);
-  const target=new T.Vector3(1.61+4.61*u,9.16+.38*u,0);
-  return {tip,eye,target,scale:1.83,fov:50.1+6.62*u,roll:-.028+.027*u,wide:true};
+// 指定箭尖在画幅中的落点，反解相机横摇、俯仰。卷转后仍能用同一条亮线接两侧镜头。
+function frameTip(eye:T.Vector3,tip:T.Vector3,fov:number,roll:number,x:number,y:number){
+  const ray=tip.clone().sub(eye).normalize();
+  const half=Math.tan(rad(fov)*.5);
+  const h=(2*x-1)*half*16/9, v=(1-2*y)*half;
+  const right=h*Math.cos(roll)-v*Math.sin(roll), top=v*Math.cos(roll)+h*Math.sin(roll);
+  const pitch=Math.asin(ray.y*Math.hypot(1,right,top)/Math.hypot(1,top))-Math.atan(top);
+  const yaw=Math.atan2(ray.x,-ray.z)-Math.atan2(right,Math.cos(pitch)-top*Math.sin(pitch));
+  return eye.clone().add(new T.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)));
 }
 
-// 局部穿云坐标只用于摆镜头。转回起弓点所在的地形包，原点落在云层底面，正对箭轨穿出云顶的位置。
+// 主世界内的发射点、破云点和月心全部固定。只在这一层把格换算成片场单位。
 const yAxis=new T.Vector3(0,1,0);
 const ray=new T.Vector3(...moonDir).applyAxisAngle(yAxis,stageYaw);
 export const cloudRotation=new T.Quaternion().setFromAxisAngle(yAxis,Math.atan2(ray.x,ray.z)-Math.atan2(path.x,path.z));
 export const cloudScale=cloudDepth/thickness;
 const lift=new T.Vector3(...sceneToGame(gameToScene(clearing,locations.earth.origin)));
-const ground=lift.clone().addScaledVector(ray,(cloudBase+.82*cloudDepth-1.26)/ray.y);
+const hand=new T.Vector3(...handAtRelease).applyAxisAngle(yAxis,stageYaw);
+const ventDistance=(cloudBase+.82*cloudDepth-hand.y)/ray.y;
+const ground=lift.clone().add(hand).addScaledVector(ray,ventDistance);
 export const cloudOrigin:V3=[ground.x,lift.y+cloudBase,ground.z];
+export const lunarCenter=vent.clone().multiplyScalar(cloudScale).applyQuaternion(cloudRotation).addScaledVector(ray,range-ventDistance);
+export function tipAt(sec:number){
+  return vent.clone().addScaledVector(path,(headOffset+flight(sec+escapeAge)-ventDistance)/cloudScale);
+}
+
+// 出云时镜头的真实偏移决定亮点落在画面哪里，转成太空坐标也用这组格数。
+const halfFrame=2*chase.back*Math.tan(rad(chase.fov)*.5);
+const endX=.5-(chase.right*Math.cos(chase.roll)+chase.up*Math.sin(chase.roll))/(halfFrame*16/9);
+const endY=.5+(chase.up*Math.cos(chase.roll)-chase.right*Math.sin(chase.roll))/halfFrame;
+export function trajectory(sec:number){
+  const tip=tipAt(sec);
+  const phase=cloudTime(sec);
+  const crane=smoothstep(.063,.366,phase);
+  const breakOut=smoothstep(.216,.646,phase);
+  // 在大气层结束前半秒开始横移。先看压开的云，再沿斜线抬升，提早露出向下退的地平线。
+  const pursuit=smoothstep(.2,spaceCut,sec);
+  const bank=smoothstep(.217,.593,sec)*(1-smoothstep(.593,spaceCut,sec));
+  const u=(phase-.2)/.68;
+  const wide=new T.Vector3(6.84+5.16*u,16.76+19.38*u,22.54-2.68*u);
+  // 入口精确对齐离弦追拍的相机距离。先向侧后方拉开，再俯看正在张开的云口，最后沿轨道追上。
+  const gap=nearGlow(phase)*lerp(1/launchScale,1.84/.67,smoothstep(0,.128,phase))/cloudScale;
+  const close=point(tip,-.6779594083*gap,1.5681547408*gap,.5583204308*gap);
+  const follow=point(tip,-chase.back/cloudScale,chase.right/cloudScale,chase.up/cloudScale);
+  const eye=close.lerp(wide,crane);
+  const height=lerp(eye.y,follow.y,pursuit);
+  eye.lerp(follow,smoothstep(.217,.609,sec));
+  eye.y=lerp(height,tip.y-.90,.48*bank);
+  eye.addScaledVector(path,1.82*smoothstep(.248,.408,sec)*(1-smoothstep(.425,.637,sec)));
+  const scale=lightScale(sec+escapeAge)/cloudScale;
+  const roll=lerp(.02-.175*crane+.211*breakOut,chase.roll,pursuit);
+  const fov=lerp(41+18.9*crane+4.86*breakOut,chase.fov,smoothstep(.511,spaceCut,sec));
+  const x=lerp(.6216-.1806*crane+.16*breakOut,endX,pursuit);
+  const screenY=lerp(.36495+.20605*crane-.204*breakOut,endY,pursuit);
+  const target=frameTip(eye,tip,fov,roll,x,screenY);
+  return {tip,eye,target,scale,fov,roll};
+}
+
 const absolute=(v:T.Vector3)=>threeToScene(v.clone().applyQuaternion(cloudRotation)
   .multiplyScalar(cloudScale).add(new T.Vector3(...cloudOrigin)));
 export function cloudView(sec:number):TerrainCanvasView{
@@ -52,7 +88,7 @@ export function cloudView(sec:number):TerrainCanvasView{
   return {canvas:'主',world:importedPlanWorld(flightPack),pixel:LevelParams.视频.pixel,
     heightRange:locations.earth.heightRange,farM:2240,
     place(camera,aspect){
-      placeCamera(camera,rig,aspect,{near:.14,far:2980});
+      placeCamera(camera,rig,aspect,{near:.055,far:range+620});
       return pos;
     },
   };

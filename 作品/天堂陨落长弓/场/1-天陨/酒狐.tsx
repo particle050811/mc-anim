@@ -15,7 +15,7 @@ import arms from 'asset:动画/角色/星之魔女施法';
 import crystal from 'asset:贴图/物品/梦云水晶';
 import halo from 'asset:贴图/物品/梦云光环';
 import { HeavenBow } from './长弓.tsx';
-import { EdgeSweep } from './成弓.tsx';
+import { gripDepth,threadAt } from './神弓.tsx';
 import { releaseSec, poseOrigin } from './时间线.ts';
 
 // 万法皆通 1.9.3 的 stellar_witch，按 maid_model.json 的 0.7 缩放。
@@ -65,14 +65,13 @@ function poseLimb(pose: SkeletonTable, side: 'Left'|'Right', aim: T.Vector3, pol
   return joint(boneMatrixTable(model.bones, [hand], pose)(hand));
 }
 
-type CastProps = { artScale: number; skyAngle: number; bearing: number; openingBow: T.Vector3Tuple };
+type CastProps = { artScale: number; skyAngle: number; bearing: number };
 const sole = (2.13148-.02398)*units;
 const leftBoot = vec(-.158,sole,-.149), rightBoot = vec(.126,sole,.205);
 
 export const witchAt = (time: number, props: CastProps) => {
   const { artScale, skyAngle, bearing } = props;
-  const openingBow = vec(...props.openingBow);
-  const gripOffset = Math.SQRT2*2/16*artScale;
+  const gripOffset = gripDepth*artScale;
   const sec = time-poseOrigin, age = time-releaseSec;
   const lock = smoothstep(4.97, 5.86, sec);
   const summon = smoothstep(1.52, 2.26, sec);
@@ -94,11 +93,13 @@ export const witchAt = (time: number, props: CastProps) => {
   for (const name of ['Mweapon','weapon2','weapon3','mofazhang2','ysmGlowdamofazhen','ysmGlowdamofazhen2',
     'ysmGlowdamofazhen3','mofazhen_','MfazhenL','MfazhenR']) pose[name] = { scale: 0 };
   for (const name of ['AllHead','Arm','MAllbody','AllBody','DownBody','rightshou']) pose[name] = {};
-  const catchWeight=smoothstep(-.08,.82,sec)*(1-smoothstep(.82,1.4,sec));
-  const shock=smoothstep(.814,.915,sec)*(1-smoothstep(.92,1.25,sec));
+  // 成形后直接落在手中。手腕承重下沉后抬眼，脚下始终贴地。
+  const revealPose=1-smoothstep(1.71,2.72,sec);
+  const catchWeight=1-smoothstep(.63,1.39,sec);
+  const shock=smoothstep(.50,.644,sec)*(1-smoothstep(.644,1.16,sec));
   pose.UpBody = { rot: [-3-22*lift-6*recoil+6*catchWeight-6*shock, -6*catchWeight, 3*(1-draw)+3*shock] };
   pose.UpperBody = { rot: [0, 34+21*draw+8*recoil-8*catchWeight+9*shock, -4*draw] };
-  pose.Head = { rot: [4+5*catchWeight-4*shock-13*smoothstep(1.36, 2.42, sec)-4*lift+4*recoil, 10-11*catchWeight-34*lift-41*lock-8*recoil, -3+3*lift] };
+  pose.Head = { rot: [4+5*catchWeight-4*shock-13*smoothstep(1.36, 2.42, sec)-4*lift+4*recoil, 10-11*catchWeight-34*lift-41*lock-8*recoil+12*revealPose, -3+3*lift] };
   // 原包 idle 将整个人抬起五像素。两个脚踝固定到草方块顶面，由膝盖消化重心变化。
   pose.Root = { pos:[0,-1.31-.38*draw-.55*recoil+.047*Math.sin(3.2*sec),.36*draw+.34*recoil] };
   poseLimb(pose,'Left',leftBoot,vec(-.31,0,-1),rad(7));
@@ -112,47 +113,32 @@ export const witchAt = (time: number, props: CastProps) => {
   const head = joint(base('Head'));
   const left = joint(base('LeftArm'));
   const right = joint(base('RightArm'));
-  const pitch = lerp(rad(-13), skyAngle, lift) + rad(4)*recoil;
-  const forward = vec(Math.sin(bearing)*Math.cos(pitch), Math.sin(pitch), -Math.cos(bearing)*Math.cos(pitch));
-  const up = vec(-Math.sin(bearing)*Math.sin(pitch), Math.cos(pitch), Math.cos(bearing)*Math.sin(pitch));
-  // 转腕时弓梢绕过帽檐，近景暂时回正，让出眼睛。
-  const turn = smoothstep(1.72,2.2,sec)*(1-smoothstep(2.47,3.19,sec));
-  up.applyAxisAngle(forward, rad(28-12*turn+5*lift+7*smoothstep(4.72,5.34,sec)));
+  const closePose=1-smoothstep(2.50,4.05,sec);
+  const pitch=lerp(rad(8),skyAngle,lift)+rad(4)*recoil+
+    rad(2)*revealPose+rad(9)*smoothstep(2.08,2.80,sec)*(1-smoothstep(3.13,3.73,sec));
+  const yaw=bearing-rad(16)*closePose-rad(21)*revealPose;
+  const forward=vec(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
+  const up=vec(-Math.sin(yaw)*Math.sin(pitch), Math.cos(pitch), Math.cos(yaw)*Math.sin(pitch));
+  // 握着弓时让出眼睛，举起后弓梢绕开帽檐。
+  up.applyAxisAngle(forward,rad(28-7*closePose-6*revealPose+5*lift+7*smoothstep(4.72,5.34,sec)));
   const normal = up.clone().cross(forward);
   const grip = left.clone().add(vec(
     .17+.065*catchWeight+.083*draw+.082*reach*(1-draw)+.11*lock,
-    -.13+.114*catchWeight-.115*shock+.358*lift-.026*lock+.019*recoil,
-    -.367-.093*catchWeight+.064*shock-.064*(1-reach)+.028*lift+.063*lock+.032*recoil,
+    -.13+.114*catchWeight-.115*shock+.358*lift-.026*lock+.019*recoil+.02*revealPose,
+    -.367-.093*catchWeight+.064*shock-.064*(1-reach)+.028*lift+.063*lock+.032*recoil-.12*revealPose,
   ));
   const hand = poseLimb(pose, 'Left', grip, vec(-.76,-1,.12));
   const phase = age>=0 ? 0 : draw>.77 ? 3 : draw>.44 ? 2 : draw>.13 ? 1 : 0;
-  const nock = hand.clone().addScaledVector(forward, -Math.SQRT2*(3+3*draw)/16*artScale);
+  const nock = hand.clone().addScaledVector(forward, (threadAt(draw)-gripDepth)*artScale);
   const ready = right.clone().add(vec(.27-.09*summon, -.31+.24*summon, -.09-.24*summon));
-  const pull = poseLimb(pose, 'Right', ready.lerp(nock, reach).add(vec(.045*recoil, -.021*recoil, .138*recoil)), vec(.92, .52, 1.46));
+  const pull = poseLimb(pose, 'Right', ready.lerp(nock, reach).add(vec(.045*recoil, -.021*recoil, .138*recoil)), vec(.92,.52-1.3*smoothstep(1.7,2.4,sec)*(1-smoothstep(3.8,4.6,sec)),1.46));
   // 物品正面的左上角顺时针转向右上。对角线两端互换，整段保持正面朝镜头。
   const x = up.clone().add(forward).normalize().negate(), y = forward.clone().sub(up).normalize();
   const held = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, normal.clone().negate()));
-  const sweep = (t:number) => {
-    const form=smoothstep(-2.66,-2.14,t);
-    const caught=smoothstep(-.19,.883,t);
-    const arc=Math.sin(caught*Math.PI);
-    const swing=1-smoothstep(-.41,.74,t);
-    const bowRotation=new T.Quaternion().setFromEuler(new T.Euler(
-      .11*(1-form),Math.PI/2+1.32*(1-form)+.182*Math.sin(3.38*t+.8)*swing,
-      -.07*swing+.033*Math.cos(2.94*t)*swing,'YXZ',
-    )).slerp(held,smoothstep(-.148,.831,t));
-    bowRotation.premultiply(new T.Quaternion().setFromAxisAngle(vec(0,1,0),-.24*arc));
-    const center=openingBow.clone().add(vec(.042*Math.sin(t*2.1)*form,
-      (.028+.018*Math.sin(3.9*t))*form,.426*form));
-    center.lerp(hand.clone().addScaledVector(forward,-gripOffset),caught);
-    center.y+=.142*arc;
-    center.x+=.134*arc;
-    return {center,bowRotation};
-  };
-  const {center,bowRotation}=sweep(sec);
-  const wake=sec>-.19 && sec<1.28?Array.from({length:19},(_,i)=>sweep(sec-.011*i)):[];
+  const center=hand.clone().addScaledVector(forward,-gripOffset);
+  const bowRotation=held;
   const jewel = vec(.11+.06*Math.sin(sec*.98), 1.62+.047*Math.sin(sec*2.75)+.035*summon, 1.03+.018*draw);
-  return { pose, hand, head, center, bowRotation, phase, power, forward, up, normal, nock, pull, jewel, draw, recoil, artScale, wake };
+  return { pose, hand, head, center, bowRotation, phase, power, forward, up, normal, nock, pull, jewel, draw, recoil, artScale };
 };
 
 // 软影压在脚底。草面整块同高，靠内的两块短影跟鞋底同向。
@@ -184,12 +170,14 @@ const skinMap = entityTexture(model.texture);
 // 九尾本身偏白，保留原来的材质图，让夜景的天光与逆光决定明暗。
 const glowBone = (name: string) => name.startsWith('ysmGlow') && !name.includes('Tail');
 
-export function WineFox({ time, state, armed = true }: { time: number; state: ReturnType<typeof witchAt>; armed?: boolean }) {
+export const grasp=poseOrigin+.5;
+export function WineFox({time,state}:{time:number;state:ReturnType<typeof witchAt>}) {
   const { pose, center, phase, power, bowRotation, jewel, artScale } = state;
   const sec = time-poseOrigin;
-  const blade=smoothstep(5.337,5.818,time);
+  const blade=smoothstep(5.335,grasp-1/60,time);
   const ignite = smoothstep(1.8, 2.14, sec)*(1-smoothstep(2.14, 2.75, sec));
   return <group>
+    <group visible={time>=grasp}>
     <GroundShadow at={leftBoot} yaw={rad(7)} wide={.35} long={.50} shade={.92}/>
     <GroundShadow at={rightBoot} yaw={rad(-31)} wide={.35} long={.50} shade={.92}/>
     <GroundShadow at={vec(-.09,0,.13)} yaw={-.4} wide={1.68} long={2.18} shade={.65}/>
@@ -197,10 +185,6 @@ export function WineFox({ time, state, armed = true }: { time: number; state: Re
     <group rotation={[-Math.PI/2, 0, 0]}>
       <BedrockEntity model={model} scale={units} bonePose={pose} bendChains={chains} isGlowSkeleton={glowBone}/>
     </group>
-    {armed && blade>0 && <group position={center} quaternion={bowRotation} scale={artScale*blade}>
-      <HeavenBow sec={time} phase={phase} charge={power*.32+.43*(1-blade)}/>
-      {time<8.83&&<EdgeSweep time={time} scale={artScale*blade}/>}
-    </group>}
     <group position={jewel} rotation={[0, 1.96+.23*Math.sin(sec*1.12), 0]}>
       <group scale={.43+.032*ignite} rotation={[0, .27*Math.sin(sec*2), .13*Math.cos(sec*2.3)]}>
         <ItemSprite layers={[{tex:gem}]} emissive={.22+.17*power}/>
@@ -216,5 +200,9 @@ export function WineFox({ time, state, armed = true }: { time: number; state: Re
       <GlowQuads items={[{a:[0,0,-.08], w:.43, color:[.064,.21,1.36], alpha:.16+.11*power+.18*ignite}]}/>
       <pointLight color="#68aaff" position={[.1,.075,-.48]} intensity={.13+.24*power+.27*ignite} distance={2.15}/>
     </group>
+    </group>
+    {blade>0 && <group position={center} quaternion={bowRotation} scale={artScale*blade}>
+      <HeavenBow sec={Math.max(grasp,time)} phase={phase} draw={state.draw} charge={power*.32+.43*(1-blade)}/>
+    </group>}
   </group>;
 }

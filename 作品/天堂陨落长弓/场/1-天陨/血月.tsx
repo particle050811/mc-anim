@@ -2,7 +2,7 @@
 // 母体先沿立方体表面分区，每块的外壳、筋脉、骨刺共用自转中心。主裂缝跑完后才甩开整块，再剥落细屑。
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { clamp01, lerp, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { lerp, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { threeToScene, type V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Arrow, ARROW } from '@库/物品/箭.tsx';
@@ -10,9 +10,11 @@ import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { Stage, Sky, Lens, space } from './星幕.tsx';
 import { Ascent } from './穿云.tsx';
+import { escapeAge, groundScale, launchScale, orbitAt } from './轨道.ts';
 import { moonSide, satellite, satelliteTilt, solarDistance, sunHalf, sunX, sunY, sunPerspective,
-  spaceCut as cut, rupture, contact, halfSide, spacing, viewTilt, atCore, incoming, target, forward,
+  spaceCut as cut, rupture, contact, halfSide, spacing, viewTilt, atCore, target,
   shockTurn, coreAxis, strikeLens } from './天体.ts';
+import { StarShower } from './散星.tsx';
 import { Supernova } from './星爆.tsx';
 
 const tau = Math.PI * 2;
@@ -433,9 +435,20 @@ function Comet({sec,tip,dir,scale,wakeLimit=4}:{sec:number;tip:T.Vector3;dir:T.V
   };
   line([-.19,0,0],[-.77,0,0],.13,blue,.27);
   line([-.005,0,0],[-.62,0,0],.042,ice,1.12,.67);
-  line([-.65,0,0],[-wake,0,0],.14,blue,.48);
-  line([-.67,0,0],[-wake,0,0],.054,ice,1.17,.36);
-  line([-.88,0,0],[-wake,0,0],.015,pearl,3.16,.84);
+  // 跟拍稍慢时会看见尾光的末端。把同一束光的终点摊开，近处的总亮度不变，尾端逐渐收细。
+  const taper=smoothstep(cut,cut+.31,sec)*(1-smoothstep(contact-.25,contact,sec));
+  const plume=(span:number,width:number,share:number)=>{
+    const tail:V3=[-span,0,0];
+    line([-.65,0,0],tail,.14*width,blue,.48*share);
+    line([-.67,0,0],tail,.054*width,ice,1.17*share,.36);
+    line([-.88,0,0],tail,.015*width,pearl,3.16*share,.84);
+  };
+  if(taper<1)plume(wake,1,1-taper);
+  if(taper>0)for(let i=0;i<12;i++){
+    const u=(i+.5)/12;
+    const share=smoothstep(0,1,(i+1)/12)-smoothstep(0,1,i/12);
+    plume(wake*(.77+.31*u),1.29-.58*u,share*taper);
+  }
   g.push({a:[0,0,0],w:.145*scale,color:ice,alpha:.76*travel},
     {a:[0,0,0],w:.047*scale,color:pearl,alpha:4.6*travel,bias:.025*scale});
   for (let arm=0;arm<3;arm++) {
@@ -457,23 +470,25 @@ function Comet({sec,tip,dir,scale,wakeLimit=4}:{sec:number;tip:T.Vector3;dir:T.V
       i%7?ice:pearl,1.78*sin(Math.PI*t)**.7);
   }
   return <group position={tip} quaternion={roll}>
-    {age<.08 && <group scale={scale}>
+    {/* 实体保持离弦长度，发光区随离地气流扩展。 */}
+    {age<.08 && <group scale={far?launchScale/groundScale:launchScale}>
       <Arrow p={[-ARROW.tipAhead,0,0]} dir={[1,0,0]} spin={146*sec}/>
     </group>}
-    <group scale={scale}><GlowQuads items={g} nearFade={[.24,.67]}/></group>
+    <group scale={scale}><GlowQuads items={g} nearFade={far?[.026,.075]:[.24,.67]}/></group>
   </group>;
 }
 
 const orbitSky=/* glsl */ `
 void main(){
   vec3 d=normalize(direction);
-  vec3 c=cosmos(d)*.39;
+  vec3 c=cosmos(d)*.34;
   float v=dust(d.xy*3.7+d.zy*1.27+2.9);
   c+=vec3(.18,.021,.029)*smoothstep(.38,.86,v)*exp(-abs(d.y-.39*d.x-.05)*4.);
   c+=vec3(.008,.022,.066)*exp(-abs(d.y+.27)*5.);
-  float blue=1.-smoothstep(.86,1.42,time);
-  vec3 thinAir=vec3(.008,.047,.162)+vec3(.062,.13,.21)*exp(-abs(d.y+.52)*9.);
-  gl_FragColor=vec4(mix(c,thinAir,blue*.94),1.);
+  float mist=1.-smoothstep(.845,1.55,time);
+  vec3 thinAir=vec3(.043,.004,.022)+vec3(.14,.012,.026)*exp(-abs(d.y+.5)*5.);
+  thinAir+=vec3(.089,.006,.023)*pow(max(0.,-d.z),26.);
+  gl_FragColor=vec4(mix(c,thinAir,mist*.92),1.);
 }`;
 
 // 先打到裂口，再从内侧扯开。高音第一帧就亮，外沿和低频分两拍跟上。
@@ -500,148 +515,24 @@ function splitGlows(sec:number):GlowItem[] {
     }
     return list;
   }
-  const flash=exp(-t*6.5), tear=exp(-(((t-.232)/.104)**2));
-  spark(.23+.44*t,4.52*flash+.19*tear,pearl,.89);
-  spark(.79+.18*t,.68*flash+.07*tear,gold,.34);
+  const flash=exp(-t*31.5), tear=exp(-(((t-.183)/.064)**2));
+  spark(.206+.44*t,3.9*flash+.067*tear,pearl,.89);
+  spark(.73+.18*t,.53*flash+.046*tear,gold,.34);
   spark(1.62,.08*flash+.032*tear,gold);
   for(const side of [-1,1]){
     list.push({a:source,b:[side*(.98+.38*t),.078*side,1.1],w:.016,color:pearl,
-      alpha:1.73*flash+.12*tear,hot:.92});
-    list.push({a:source,b:[side*1.64,.13*side,1.1],w:.043,color:gold,alpha:.16*flash+.064*tear});
+      alpha:1.44*flash+.016*tear,hot:.92});
+    list.push({a:source,b:[side*1.64,.13*side,1.1],w:.043,color:gold,alpha:.135*flash+.003*tear});
   }
 
-  // 从裂隙飞出的火星比抛离的壳快，只留一小批闪点。
-  for(let i=0;i<376;i++) {
-    const a=rand()*tau, rise=rand()-.46;
-    const age=t-rand()**2*.224;
-    const speed=3.3+rand()**2*11.7;
-    const life=.29+rand()*.86;
-    const w=.0017+.009*rand()**5;
-    const tail=.043+.35*rand()**4;
-    if(age<0 || age>life) continue;
-    const r=.13+speed*age/(1+age*.38);
-    const point=(rho:number):V3=>[rho*cos(a),rho*sin(a),1.06+rise*rho];
-    list.push({a:point(r),b:point(r-tail*(1-age/life)),w,alpha:1.89*(1-age/life),
-      color:i%5===0?ice:i%3?gold:pearl,hot:.29});
-  }
   return list;
 }
 
 
-// 前锋先从日面两侧射出，穿过各自的两个转向点，锁定四组远处的目标；后发的箭从侧面切进同一批航路。
-// 把两段速度变化的积分相加。两次变向只占各自附近很短的时间，转向结束后沿目标方向匀速疾飞。
-const departures=[
-  [-2.36, 3.06,-4.83, 2.19,0], [ 2.53, 3.32, 4.93, 2.87,3],
-  [-3.47, 1.43,-4.06,-.67,2], [ 3.73, 1.57, 4.24,-.73,1],
-  [-3.92,-.52,-5.32,-2.37,0], [ 3.53,-.77, 5.39,-2.56,3],
-  [-2.03,-1.71,-2.85,-3.69,2], [ 2.31,-1.62, 3.16,-3.35,1],
-  [-1.24, 2.61,-3.64, 3.73,1], [ 1.37, 2.74, 3.72, 3.58,2],
-  [-2.95, .34,-2.25,-2.71,0], [ 2.58,.31,2.39,-2.41,3],
-] as const;
-const destinations=[-8.7,-3.66,3.44,8.54];
-const bankSeconds=.041;
-const guidedCount=17280;
-
-function pursuitRoute(i:number,rand:()=>number,beacon=false) {
-  const lane=i%departures.length;
-  const [ax,ay,bx,by,flock]=departures[lane];
-  const primary=beacon && i<departures.length;
-  const salvo=i%4;
-  const born=primary?.41+.044*salvo:.386+1.752*rand()**.805;
-  const pursuit=smoothstep(.78,1.37,born);
-  const stage=rand();
-  const depth=stage<.59?-5.2+rand()*4.02:stage<.91?-1.24+rand()*2.36:1.15+rand()*1.39;
-  const noise=(s:number)=>(rand()-.5)*s;
-  const spread=primary?.02:lerp(.39,1.24,pursuit);
-  const side=Math.sign(ax);
-  const across=(Math.floor(i/departures.length)%5-2)*1.45;
-  const group=Math.min(3,Math.floor((across+3.55)/1.79));
-  const family=born<1.02||i%5===0?flock:group;
-  const chase=destinations[family]+(i%7===0?-Math.sign(destinations[family])*3.1:0);
-  const gate=lerp(bx,across,pursuit)+noise(spread)+.37*sin(2.81*born+lane)*pursuit;
-  const cross=gate>0?1:gate<0?-1:side;
-  const turn=vec(lerp(ax,gate+cross*(1.68+noise(.58)),pursuit)+noise(spread*.55),
-    lerp(ay,2.25+.43*salvo,pursuit)+noise(spread*.56),depth*.66);
-  const lock=vec(gate,lerp(by,.47+.21*salvo,pursuit)+noise(spread*.65),depth);
-  const goal=vec(chase+noise(.71),-14+noise(1.28),depth+noise(.97));
-  const launch=vec(turn.x,turn.y,.21*depth).normalize().multiplyScalar(.49+rand()*.41);
-  const first=lerp(.195,.137,pursuit)+noise(.046);
-  const second=first+lerp(.166,.113,pursuit)+noise(.036);
-  const speed=lerp(14.6,19.8,pursuit)+noise(4.2);
-  const outward=turn.clone().sub(launch).multiplyScalar(1/first);
-  const peel=lock.clone().sub(turn).multiplyScalar(1/(second-first));
-  const strike=goal.clone().sub(lock).normalize().multiplyScalar(speed);
-  const width=(primary?.032:beacon?.0087+.0121*rand()**3:.0021+.0038*rand()**4)*(1+.21*depth/5);
-  const span=(primary?.184:beacon?.069+rand()*.067:.032+rand()**2*.058);
-  const light=primary?2.24:beacon?.74+.53*rand():.32+.47*rand();
-  return {launch,born,outward,first,peel,second,strike,width,span,light,family,primary};
-}
-
-type Pursuit=ReturnType<typeof pursuitRoute>;
-
-function pursuitPoint(route:Pursuit,t:number) {
-  const bank=(time:number)=>{
-    const s=t-time;
-    return s<=-bankSeconds?0:s>=bankSeconds?s:(s+bankSeconds)**2/(4*bankSeconds);
-  };
-  const a=bank(route.first),b=bank(route.second);
-  return route.launch.clone().addScaledVector(route.outward,t-a)
-    .addScaledVector(route.peel,a-b).addScaledVector(route.strike,b);
-}
-
-const leaders=(()=>{
-  const rand=mulberry32(66249);
-  return Array.from({length:610},(_,i)=>pursuitRoute(i,rand,true));
-})();
-
-// 较近的箭用折线串出实际走过的路径。发光箭尖始终贴着运动切线，两次改向时会有很短的侧向亮点。
-function falling(sec:number):GlowItem[] {
-  const age=sec-rupture;
-  const items:GlowItem[]=[];
-  if(age<.386) return items;
-  for(const [i,q] of leaders.entries()) {
-    const t=age-q.born;
-    if(t<.018 || t>1.27) continue;
-    const point=pursuitPoint(q,t);
-    if(point.y< -12.5) continue;
-    const p:V3=point.toArray();
-    const direction=point.clone().sub(pursuitPoint(q,t-.006)).normalize();
-    const wing=vec(-direction.y,direction.x,0).normalize();
-    const turn=1-smoothstep(.0,.051,Math.min(abs(t-q.first),abs(t-q.second)));
-    const power=smoothstep(.017,.102,t)*(1-smoothstep(1.09,1.27,t));
-    const strength=q.light*power;
-    const tone=i%13===0?ice:q.family===1?pearl:gold;
-    const w=q.width;
-    items.push({a:p,w:w*(2.41+1.3*turn),alpha:strength*(.22+.17*turn),color:tone},
-      {a:p,w:w*1.28,alpha:strength*2.48,color:pearl,hot:.88});
-    if(q.primary || i%3===0){
-      for(const s of [-1,1]) {
-        const tip=point.clone().addScaledVector(direction,-7.8*w).addScaledVector(wing,s*w*2.4);
-        items.push({a:p,b:tip.toArray(),w:w*.73,color:tone,alpha:strength*1.18});
-      }
-    }
-    let last=p;
-    const segments=q.primary?14:7;
-    for(let j=1;j<=segments;j++){
-      const f=j/segments;
-      const next:V3=pursuitPoint(q,Math.max(0,t-q.span*f)).toArray();
-      items.push({a:last,b:next,w:w*(1.15-.72*f),alpha:strength*(1.11-f),color:tone,hot:.38*(1-f)});
-      last=next;
-    }
-  }
-  return items;
-}
-
 function Strike({sec}:{sec:number}) {
   const t=sec-rupture;
-  const u=clamp01((sec-cut)/(contact-cut));
   const lens=strikeLens(sec);
-  const chase=incoming.clone().setY(lens.eye[1]-.605).setZ(lens.eye[2]-3.12);
-  const approach=smoothstep(contact-.79,contact-.05,sec);
-  const tip=chase.lerp(incoming,approach).lerp(target,pow(u,4.22))
-    .addScaledVector(forward,Math.max(0,sec-contact)*2.77);
-  const dir=target.clone().sub(tip).normalize().lerp(forward,.23+.77*approach).normalize();
-  const rain=falling(sec);
+  const {tip,dir,scale}=orbitAt(sec+escapeAge);
   const glows=splitGlows(sec);
   return <>
     <Lens {...lens}/>
@@ -650,10 +541,9 @@ function Strike({sec}:{sec:number}) {
     <LivingMoon sec={sec}/>
     {t>0 && t<1.78 && <Supernova age={t} turn={shockTurn} center={target.clone().lerp(coreAxis,smoothstep(.0,.145,t)).toArray()}/>}
     {t>.015 && <Ejecta age={t}/>}
-    {t<0 && <Comet sec={sec} tip={tip} dir={dir} scale={lerp(.74,.17,pow(u,3.1))}/>}
+    {t<0 && <Comet sec={sec} tip={tip} dir={dir} scale={scale}/>}
     <GlowQuads items={glows} nearFade={[.28,.68]}/>
-    {t>.34 && <Cascade sec={sec}/>}
-    <GlowQuads items={rain} nearFade={[.27,.81]}/>
+    {t>0&&<StarShower sec={sec}/>}
     <ShockDistortion drawsScene={false} sec={sec} shocks={[
       {at:threeToScene(target),sec:contact,radius:.71,strength:.86,ringSec:.25,rim:.18,blur:.021},
       {at:threeToScene(target),sec:rupture,radius:3.16,strength:.83,ringSec:.28,sphereFrac:.032,ringFrac:.023,
@@ -667,107 +557,35 @@ function Strike({sec}:{sec:number}) {
 export function EclipseSequence({sec}:{sec:number}) {
   const t=sec-rupture;
   const bloom=.36+(t>=0?.22*exp(-t*12)-.216*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
-  return <Stage strength={bloom*(.41+.59*smoothstep(.84,1.25,sec))} exposure={.81+.19*smoothstep(.84,1.27,sec)}>
+  const pulse=(t:number,w:number)=>Math.exp(-(t*t)/(w*w));
+  const thrust=-.019*pulse(sec-.42,.27)-.024*pulse(sec-contact+.26,.21)-.069*pulse(sec-rupture-.089,.078)
+    -.032*pulse(sec-rupture-.49,.09)-.046*pulse(sec-5.94,.18);
+  return <Stage optics={{shutter:thrust,falloff:.47,centre:[.49,.48]}} strength={bloom*(.41+.59*smoothstep(.84,1.25,sec))} exposure={.81+.19*smoothstep(.84,1.27,sec)}>
+    {sec>=cut && <>
     <hemisphereLight args={['#ddf6ff','#fea684',1.63]}/>
     <directionalLight color="#c4f7ff" position={[-2,3,1]} intensity={2.35}/>
-    {sec<cut?<Ascent sec={sec} comet={props=><Comet {...props} sec={sec}/>}/>:<Strike sec={sec}/>}
+    </>}
+    {sec<cut?<Ascent sec={sec} moons={<LivingMoon sec={sec}/>} sky={orbitSky} comet={props=><Comet {...props} sec={sec}/>}/>:<Strike sec={sec}/>}
   </Stage>;
 }
 
-// 同一条追踪路径上取九个样点，尾部会真正绕过转向点。箭头经过太阳前方时局部降光，避免几束重叠盖住日面。
-function Cascade({sec}:{sec:number}) {
-  const geo=useMemo(()=>{
-    const rand=mulberry32(93741);
-    const base=new T.PlaneGeometry(1,1,1,8);
-    const g=new T.InstancedBufferGeometry();
-    g.setIndex(base.index);
-    for (const [k,v] of Object.entries(base.attributes)) g.setAttribute(k,v);
-    const launch:number[]=[],outward:number[]=[],peel:number[]=[],strike:number[]=[],style:number[]=[];
-    for(let i=0;i<guidedCount;i++){
-      const q=pursuitRoute(i,rand);
-      launch.push(q.launch.x,q.launch.y,q.launch.z,q.born);
-      outward.push(q.outward.x,q.outward.y,q.outward.z,q.first);
-      peel.push(q.peel.x,q.peel.y,q.peel.z,q.second);
-      strike.push(q.strike.x,q.strike.y,q.strike.z,q.span);
-      style.push(q.width,q.light,rand(),q.family);
-    }
-    for(const [name,arr] of Object.entries({launch,outward,peel,strike,style})){
-      g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(arr),4));
-    }
-    g.instanceCount=guidedCount;
-    return g;
-  },[]);
-  useEffect(()=>()=>geo.dispose(),[geo]);
-  return <mesh geometry={geo} frustumCulled={false}>
-    <shaderMaterial uniforms={{age:{value:sec-rupture},bank:{value:bankSeconds}}} transparent blending={T.AdditiveBlending}
-      depthWrite={false} side={T.DoubleSide} forceSinglePass
-      vertexShader={`
-        attribute vec4 launch,outward,peel,strike,style;
-        uniform float age,bank;
-        varying vec4 tint;
-        varying vec2 coord;
-        float distanceAfter(float s) {
-          if(s<=-bank) return 0.;
-          if(s>=bank) return s;
-          return (s+bank)*(s+bank)/(4.*bank);
-        }
-        void main(){
-          float life=age-launch.w;
-          if(life<.021 || life>1.37) { gl_Position=vec4(2.,2.,2.,1.); return; }
-          float t=max(0.,life-uv.y*strike.w);
-          float a=distanceAfter(t-outward.w);
-          float b=distanceAfter(t-peel.w);
-          vec3 d0=peel.xyz-outward.xyz;
-          vec3 d1=strike.xyz-peel.xyz;
-          vec3 path=launch.xyz+outward.xyz*t+a*d0+b*d1;
-          vec3 velocity=outward.xyz+d0*clamp(.5+(t-outward.w)/(2.*bank),0.,1.)
-            +d1*clamp(.5+(t-peel.w)/(2.*bank),0.,1.);
-          vec3 pos=(modelViewMatrix*vec4(path,1.)).xyz;
-          vec3 along=mat3(modelViewMatrix)*velocity;
-          vec2 axis=pos.xy*along.z-along.xy*pos.z;
-          vec2 side=vec2(-axis.y,axis.x)/max(.0001,length(axis));
-          float w=max(style.x,-pos.z*.00117);
-          coord=vec2(uv.x*2.-1.,uv.y);
-          float taper=1.-.58*uv.y;
-          pos.xy+=side*coord.x*w*taper;
-          vec3 sun=(modelViewMatrix*vec4(0.,0.,-${solarDistance},1.)).xyz;
-          vec2 gap=pos.xy*(-sun.z)/max(.1,-pos.z)-sun.xy;
-          float clear=smoothstep(.51,1.43,max(abs(gap.x),abs(gap.y)));
-          float spread=smoothstep(.015,.17,t);
-          float alpha=spread*smoothstep(.36,1.3,-pos.z)*style.x/w;
-          alpha*=mix(.13,1.,clear)*(1.-smoothstep(1.13,1.36,life));
-          float lateral=.29+.21*style.z+.062*style.w;
-          vec3 gold=vec3(2.32,2.3*lateral,.087+.21*style.z);
-          float gain=mix(.49,.71,smoothstep(.81,1.63,age));
-          tint=vec4(gold,alpha*gain*style.y);
-          gl_Position=projectionMatrix*vec4(pos,1.);
-        }`}
-      fragmentShader={`
-        varying vec4 tint;
-        varying vec2 coord;
-        void main(){
-          float u=clamp(coord.y,0.,1.);
-          float thin=exp(-5.6*coord.x*coord.x);
-          float head=exp(-u*39.);
-          float line=thin*(1.-u)*(1.-.35*u);
-          gl_FragColor=vec4(tint.rgb+vec3(2.1,2.1,1.06)*head,line*tint.a*(1.+head));
-        }`}/>
-  </mesh>;
-}
-
+// 星尘保持在世界中。只在越出取景范围时重新分配，拖线长度取决于这帧相机实际掠过的距离。
+const orbitEyeZ=strikeLens(cut).eye[2];
 function Transit({sec,eye}:{sec:number;eye:V3}) {
   const rand=mulberry32(6317);
   const g:GlowItem[]=[];
-  const k=smoothstep(cut-.04,cut+.38,sec)*(1-smoothstep(contact-.32,contact,sec));
-  const u=clamp01((sec-cut)/(contact-cut));
-  for(let i=0;i<520;i++){
+  const k=smoothstep(cut,cut+.31,sec)*(1-smoothstep(contact-.69,contact-.19,sec));
+  const travel=orbitEyeZ-eye[2];
+  const shutter=Math.max(0,strikeLens(Math.max(cut,sec-.013)).eye[2]-eye[2]);
+  for(let i=0;i<278;i++){
     const a=rand()*tau;
-    const f=mod(rand()+(1+rand())*(u+1.85*u*u),1);
-    const r=.18+f*f*3.8;
-    const l=(.08+rand()**2*.9)*(1+.93*u);
-    const p=(s:number):V3=>[eye[0]+s*cos(a),eye[1]+s*sin(a),eye[2]-3.13];
-    const alpha=k*sin(f*Math.PI)**2*(.19+rand()**3*.71);
-    g.push({a:p(r),b:p(r+l),alpha,w:.0017+rand()**3*.005,color:i%5?ice:pearl});
+    const z=.36+mod(rand()*6.7-travel,6.7);
+    const radius=.24+rand()*2.31;
+    const length=shutter*(.66+1.46*rand());
+    const fade=smoothstep(.36,1.24,z)*(1-smoothstep(5.65,7.06,z));
+    const power=k*fade*(.068+.38*rand()**4);
+    const x=radius*cos(a),y=radius*sin(a);
+    g.push({a:[x,y,eye[2]-z],b:[x,y,eye[2]-z-length],alpha:power,w:.0015+rand()**3*.005,color:i%5?ice:pearl});
   }
   return <GlowQuads items={g} nearFade={[.25,.61]}/>;
 }

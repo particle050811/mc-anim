@@ -4,6 +4,7 @@ import { LevelParams } from '@engine/core/渲染级别.ts';
 import { placeCamera } from '@engine/core/three换算.ts';
 import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形视图.ts';
+import { range } from '../../场/1-天陨/轨道.ts';
 import { locations, terrainIds } from '../../场/1-天陨/地形.ts';
 import { poseOrigin, handoverSec } from '../../场/1-天陨/时间线.ts';
 import { castRig, clearing } from './机位.ts';
@@ -17,7 +18,7 @@ export const castView = (sec:number): TerrainCanvasView => {
   return {
     canvas:'主', world:importedPlanWorld(castPack), farM, heightRange, pixel:LevelParams.视频.pixel,
     place(camera,ratio) {
-      placeCamera(camera,rig,ratio,{near:.055,far:2200});
+      placeCamera(camera,rig,ratio,{near:.055,far:range+620});
       return rig.pos;
     },
   };

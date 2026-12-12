@@ -2,6 +2,7 @@
 import { gameToScene, type Origin, type V3 } from '@engine/core/坐标.ts';
 import { fovToLens, lensToFov, rigSpline, type SplineKey } from '@engine/core/机位.ts';
 import { deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
+import { flight, headOffset } from '../../场/1-天陨/轨道.ts';
 import { releaseSec, poseOrigin } from '../../场/1-天陨/时间线.ts';
 
 import { clearing, stageYaw, skyAngle, bearing, moonDir } from '../../场/1-天陨/起弓点.ts';
@@ -11,28 +12,21 @@ const c = Math.cos(stageYaw), s = Math.sin(stageYaw);
 export const toWorld = ([x,y,z]: V3): V3 =>
   [clearing[0]+c*x+s*z, clearing[1]+y, clearing[2]-s*x+c*z];
 
-const openingBow: V3 = [.87,1.755,-2.52];
 const artScale = 1.035;
-export const apertureDistance = 2.56;
-export const castProps = {skyAngle,bearing,openingBow,artScale};
-export const flight = (age:number) => Math.max(0,age)*389;
+export const castProps = {skyAngle,bearing,artScale};
+export { flight };
 const release = releaseSec-poseOrigin;
 const lens = (eye: V3,target: V3,fov:number,roll=0) => ({eye,target,fov,roll});
 
 const mark=(t:number,pos:V3,tgt:V3,fov:number,roll:number):SplineKey=>
   [t,{pos,tgt,lens:fovToLens(fov,16/9),roll}];
-// 交到手里之前和之后沿同一条摄影轨。弓转腕时镜头快半步从弦侧绕开，弦不会钉在眼前。
+// 成弓和接弓两帧取同一个样本，之后才由腕部平稳向后摇到脸和身后的水晶。
 const receive:SplineKey[]=[
-  mark(-2.75,[openingBow[0]+apertureDistance,openingBow[1],openingBow[2]],openingBow,36,0),
-  mark(-1.48,[3.41,1.74,-2.56],openingBow,36,.004),
-  mark(-.5,[3.12,1.57,-2.77],[.831,1.717,-2.5],36,.028),
-  mark(-.06,[3.,1.42,-2.69],[.752,1.606,-2.07],37,.019),
-  mark(.27,[3.05,1.33,-2.04],[.518,1.411,-1.344],41,-.008),
-  mark(.62,[2.81,1.14,-1.06],[.357,1.204,-.524],39,-.049),
-  mark(.884,[2.54,1.012,-.49],[.178,1.034,-.182],35,-.034),
-  mark(1.31,[2.768,.89,-.32],[.078,.932,.13],39,-.018),
-  mark(1.85,[2.84,.837,-.312],[.059,1.01,.232],39,-.006),
-  mark(2.25,[2.12,1.113,-.278],[.029,1.302,.326],31,-.041),
+  mark(.5,[2.1835,1.1291,-.8931],[.1398,1.0411,-.3018],38.58,-.0578),
+  mark(.79,[2.294,1.0449,-.8931],[.119,.9778,-.2315],38.97,-.0418),
+  mark(1.31,[2.5804,.9036,-.8165],[.0594,.9308,.009],39,-.0162),
+  mark(1.85,[2.7435,.855,-.5798],[.054,1.0091,.1397],39,-.0057),
+  mark(2.25,[2.48,1.019,-.412],[.048,1.102,.175],37.5,-.033),
   mark(2.92,[1.83,1.147,.052],[.016,1.304,.339],31.2,-.054),
   mark(3.45,[2.31,1.039,.295],[0,1.219,.132],35.2,-.045),
   mark(3.74,[2.38,.998,.382],[0,1.228,.072],35.9,-.035),
@@ -63,7 +57,7 @@ export function cameraAt(sec: number) {
   }
   // 三帧后切到树梢外，保持原速，逐渐追近到下一镜的贴箭景别。
   const chase = smoothstep(.073,.387,age);
-  const run = flight(age)+.48;
+  const run = flight(age)+headOffset;
   const x = .27+moonDir[0]*run, y = 1.26+moonDir[1]*run, z = -.15+moonDir[2]*run;
   return lens([x+lerp(7.4,1.71,chase),y+lerp(-1.8,.06,chase),z+lerp(7.1,.58,chase)],
     [x-.11,y-lerp(1.16,.172,chase),z+lerp(2.03,.285,chase)],lerp(59,41,chase),-.035+.055*chase);
