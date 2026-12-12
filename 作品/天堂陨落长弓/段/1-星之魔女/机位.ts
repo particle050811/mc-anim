@@ -4,17 +4,16 @@ import { fovToLens } from '@engine/core/机位.ts';
 import { deg, lerp, lerpV, rad, smoothstep } from '@engine/core/数学.ts';
 import { releaseSec } from '../../场/1-天陨/时间线.ts';
 
-export const clearing: V3 = [7952.5,110,-5505.5];
-export const stageYaw = rad(135);
+import { clearing, stageYaw, skyAngle, bearing, moonDir } from '../../场/1-天陨/起弓点.ts';
+export { clearing, stageYaw, moonDir };
+
 const c = Math.cos(stageYaw), s = Math.sin(stageYaw);
 export const toWorld = ([x,y,z]: V3): V3 =>
   [clearing[0]+c*x+s*z, clearing[1]+y, clearing[2]-s*x+c*z];
 
-const skyAngle = rad(37), bearing = rad(-11);
 const openingBow: V3 = [.87,1.087,-2.82];
 const artScale = 1.035;
 export const castProps = {skyAngle,bearing,openingBow,artScale};
-export const moonDir: V3 = [Math.sin(bearing)*Math.cos(skyAngle), Math.sin(skyAngle), -Math.cos(bearing)*Math.cos(skyAngle)];
 export const flight = (age:number) => Math.max(0,age)*389;
 const release = releaseSec-8;
 const lens = (eye: V3,target: V3,fov:number,roll=0) => ({eye,target,fov,roll});

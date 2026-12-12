@@ -583,8 +583,8 @@ const ditherCode: Record<CloudDither, string> = {
   蓝噪声: `float dither = texelFetch(tBlue, ivec2(gl_FragCoord.xy) & ${blueNoiseEdge - 1}, 0).r;`,
 };
 
-/** 片元着色器（GLSL3）：tPrep 是这一遍分辨率上的 (对数深度, 这一帧要不要算)；要算的才步进，别的像素 discard、离屏图里留着上一帧的 */
-export const cloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean) => /* glsl */ `
+/** 可在云中另作光路积分的场景（例如穿云）也从同一套气象、密度和细节函数取样。 */
+export const cloudField = (layers: readonly ExpandedLayer[], S: number) => /* glsl */ `
 precision highp float;
 ${ATMO_PARS_GLSL}
 ${ATMO_FN_GLSL}
@@ -596,7 +596,10 @@ float bakeOD(vec3 pos,float bottom,float thick) {
  vec2 vlo=vec2(uv.x,(lo+uv.y)/32.0), vhi=vec2(uv.x,(hi+uv.y)/32.0);
  return mix(texture(tSunBake,vlo).r,texture(tSunBake,vhi).r,fract(z)); }` : ''}
 ${layers.map((l) => layerCode[l.algorithm](l)).join('\n')}
-${drawCloudGlsl(layers)}
+${drawCloudGlsl(layers)}`;
+
+/** 片元着色器（GLSL3）：tPrep 是这一遍分辨率上的 (对数深度, 这一帧要不要算)；要算的才步进，别的像素 discard、离屏图里留着上一帧的 */
+export const cloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean) => /* glsl */ `${cloudField(layers,S)}
 uniform sampler2D tPrep;
 uniform sampler2D atmoSky;
 ${dither === '蓝噪声' ? 'uniform sampler2D tBlue;' : ''}

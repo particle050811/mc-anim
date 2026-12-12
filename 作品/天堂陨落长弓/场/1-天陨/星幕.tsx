@@ -47,6 +47,8 @@ export function Lens({ eye, target, fov, roll = 0 }: {
 }) {
   useFrame(({ camera }) => {
     const lens = camera as T.PerspectiveCamera;
+    lens.near=.025;
+    lens.far=600;
     lens.fov = fov;
     lens.position.set(...eye);
     lens.lookAt(...target);

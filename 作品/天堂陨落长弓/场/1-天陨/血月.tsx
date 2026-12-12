@@ -10,11 +10,12 @@ import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { Stage, Sky, Lens, space } from './星幕.tsx';
 import timeline from './时间线.ts';
+import { Ascent, spaceCut } from './穿云.tsx';
 import { Supernova } from './星爆.tsx';
 
 const rupture = timeline.events.rupture.sec - timeline.events.escape.sec;
 const contact = rupture - .37;
-const cut = 1.03;
+const cut = spaceCut;
 const tau = Math.PI * 2;
 const { sin, cos, abs, pow, exp } = Math;
 const vec = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -256,15 +257,15 @@ void main(){
   float pulse=pow(max(0.,.5+.5*cos(sec*7.38-coreDistance*5.6)),6.);
   float pre=smoothstep(-.37,-.07,age)*(1.-smoothstep(.0,.1,age));
   float mass=strata.y;
-  float start=.253+.089*mass+.061*(1.-plate.z)+.034*plate.w;
+  float start=.062+.073*mass+.042*(1.-plate.z)+.031*plate.w;
   float elapsed=max(0.,age-start);
-  float kick=1.-exp(-elapsed*7.);
-  float flight=kick*(.82-.33*mass)+elapsed*(2.32-.84*mass+.24*plate.w);
-  float opening=smoothstep(.036,.33,age+.046*plate.z);
+  float kick=1.-exp(-elapsed*13.8);
+  float flight=kick*(1.18-.48*mass)+elapsed*(3.94-1.48*mass+.54*plate.w);
+  float opening=smoothstep(.001,.144,age+.009*plate.z);
   vec3 axis=normalize(vec3(.31+sin(plate.w*53.),cos(plate.w*18.),plate.x-.28));
   vec3 tilt=normalize(vec3(.369,.241,.896));
   vec3 outDir=normalize(plate.xyz-.48*dot(plate.xyz,tilt)*tilt+.094*axis);
-  float angle=(.83+plate.w*.96+1.33*(1.-mass))*elapsed+.12*kick;
+  float angle=(1.28+plate.w*1.37+2.27*(1.-mass))*elapsed+.26*kick;
   vec4 rotation=vec4(axis*sin(angle*.5),cos(angle*.5));
   float outer=max(abs(plate.x),max(abs(plate.y),abs(plate.z)));
   vec3 pivot=plate.xyz*(.716-.039*mass)/outer;
@@ -272,16 +273,16 @@ void main(){
   // 刚脱离时整块翻转。走过一段惯性行程，层理不牢的部分才沿较小的块体掉渣。
   vec3 section=floor(r*7.13+.5);
   float bond=fract(dot(section,vec3(.739,.337,.171))+.54*plate.w);
-  float scatter=max(0.,elapsed-.84-.41*bond);
-  float erode=smoothstep(1.08+.4*bond,1.63+.39*bond,elapsed);
+  float scatter=max(0.,elapsed-.53-.44*bond);
+  float erode=smoothstep(.97+.26*bond,1.33+.36*bond,elapsed);
   vec3 n=turn(orientation,normal);
   vec3 local=turn(orientation,position*extent)*(1.+.109*pulse*tissue.w)*(1.-erode);
   float wave=sec*2.45+motion.z-4.5*motion.y;
   r+=motion.y*vec3(.124*cos(wave),.16*sin(wave),.17*sin(wave*.77));
   r*=1.+.007*sin(sec*7.38)-.023*pre;
   vec3 p=pivot+turn(rotation,r+local-pivot);
-  p+=outDir*(flight+.051*opening);
-  p+=vec3(sin(bond*123.),cos(bond*81.),sin(bond*43.))*.81*scatter;
+  p+=outDir*(flight+.091*opening);
+  p+=vec3(sin(bond*123.),cos(bond*81.),sin(bond*43.))*1.69*scatter;
   n=turn(rotation,n);
   vec3 radial=turn(rotation,normalize(r));
   vec3 key=normalize(vec3(-.56,.72,.34));
@@ -303,21 +304,21 @@ void main(){
 
   // 主裂缝先亮，旁支后亮。方块表层保持深色，熔岩只出现在侧壁和向心的内壁。
   float path=acos(clamp(normalize(r).z,-1.,1.));
-  float arrival=age-.139*path+.012*sin(r.x*11.+r.y*6.);
+  float arrival=age-.057*path+.008*sin(r.x*11.+r.y*6.);
   float crack=motion.x*smoothstep(-.055,.009,arrival);
   float branch=strata.z*smoothstep(.002,.064,arrival);
   float tear=(crack+.55*branch)*(1.-smoothstep(.078,.41,arrival));
   float flash=smoothstep(-.016,.018,age)*(1.-smoothstep(.06,.29,age));
   lit+=vec3(.46,.103,.026)*flash/(.69+4.*coreDistance);
   lit+=vec3(2.39,.81,.168)*tear;
-  float slab=smoothstep(.025,.28,elapsed+.052*opening);
+  float slab=smoothstep(.014,.176,elapsed+.043*opening);
   vec3 toCore=-normalize(p);
   float inward=max(0.,dot(n,toCore));
   float wall=max(0.,dot(n,-radial));
   float stone=smoothstep(.13,.97,strata.x);
   float grain=.47+.21*sin(r.x*31.+2.1*cos(r.y*18.))+ .18*cos(r.z*47.+r.y*17.)+.23*rest.w;
   float fire=stone*max(wall,.18+.56*motion.x)*smoothstep(.27,.92,grain);
-  float back=smoothstep(.08,.39,age)*(1.-smoothstep(.84,1.91,age));
+  float back=smoothstep(.036,.19,age)*(1.-smoothstep(.84,1.91,age));
   float warmth=back*(.42+.5*exp(-elapsed*1.8));
   float edge=pow(max(0.,1.-abs(dot(n,tilt))),5.);
   vec3 basalt=vec3(.016,.004,.006)*(.57+grain)+vec3(.032,.041,.075)*max(0.,dot(n,key))*.48;
@@ -373,7 +374,7 @@ void main(){
   float corona=exp(-h*45.)*(1.16+1.64*rays)+exp(-h*9.6)*(.41+1.38*flare);
   corona+=exp(-h*(2.+4.*(1.-plasma)))*(.11+.7*rays*rays+.3*wisps*wisps)*fuzz;
   corona*=1.-.52*smoothstep(.11,.96,radial.x);
-  float exposed=smoothstep(.055,.62,age);
+  float exposed=smoothstep(.037,.39,age);
   float limb=max(abs(p.x),abs(p.y));
   float sun=1.-smoothstep(.274,.289,limb);
   float aureole=exp(-max(0.,limb-.28)*10.);
@@ -405,11 +406,11 @@ export function LivingMoon({sec}:{sec:number}) {
 
 // 主箭和尾迹共用一个局部系，箭尖在原点。光片按视深估宽，需要手动乘模型缩放。
 // 原版箭身由十字面和镂空贴图组成，保留箭羽轮廓，把辉光让到箭杆和尾后。
-function Comet({sec,tip,dir,scale}:{sec:number;tip:T.Vector3;dir:T.Vector3;scale:number}) {
+function Comet({sec,tip,dir,scale,wakeLimit=4}:{sec:number;tip:T.Vector3;dir:T.Vector3;scale:number;wakeLimit?:number}) {
   const roll = new T.Quaternion().setFromUnitVectors(vec(1,0,0),dir);
   const g: GlowItem[] = [];
   const far=sec>=cut;
-  const wake=far ? 3.37 : 3.5;
+  const wake=far ? 3.37 : Math.min(wakeLimit,3.5);
   const age=sec-contact;
   const travel=1-smoothstep(0,.34,age);
   const line=(a:V3,b:V3,w:number,color:Rgb,alpha:number,hot=0)=>{
@@ -448,147 +449,6 @@ function Comet({sec,tip,dir,scale}:{sec:number;tip:T.Vector3;dir:T.Vector3;scale
   </group>;
 }
 
-const escapeSky=/* glsl */ `
-void main(){
-  vec3 ray=normalize(direction);
-  float leave=smoothstep(.02,.83,time);
-  float bank=dust(ray.xy*4.7+vec2(.7,.43)*time);
-  vec3 air=mix(vec3(.27,.013,.041),vec3(.058,.25,.55),smoothstep(.02,.91,time));
-  vec3 edge=vec3(.045,.186,.57)*exp(-abs(ray.y+.42)*6.);
-  gl_FragColor=vec4(cosmos(ray)*(.2+.41*leave)+air*(.19+bank)*(1.-leave)+edge,1.);
-}`;
-
-// 主世界和远处月球都是独立的三维方块。采样落在模型局部格上，隔着棱看陆地、云带仍能接起来。
-const worldVertex=/* glsl */ `
-varying vec3 ground, face;
-void main(){
-  ground=position*2.;
-  face=normal;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-}`;
-const worldPixel=space+/* glsl */ `
-varying vec3 ground, face;
-uniform float small,sec;
-void main(){
-  float cells=small>.5?14.:67.;
-  vec3 p=floor(ground*cells+.5)/cells;
-  vec2 uv=vec2(p.x+.53*p.z,p.y-.32*p.z+.21*p.x);
-  float sun=.37+.41*max(face.z,0.)+.85*max(face.y,0.)+.31*max(-face.x,0.);
-  vec3 c;
-  if(small>.5){
-    float crater=field(uv*5.71+7.6);
-    float tone=.34+.048*floor(crater*4.);
-    tone-=.046*(1.-step(.32,crater));
-    c=vec3(.83,.88,.94)*tone;
-    sun=.6+.51*max(face.z,0.)+.73*max(face.y,0.);
-  }else{
-    float h=dust(uv*2.79+vec2(2.42,8.15));
-    float reef=field(uv*8.76-3.5);
-    float dry=field(uv*4.33-.2);
-    float level=floor((h+.086*reef)*23.)/23.;
-    c=mix(vec3(.004,.048,.38),vec3(.028,.49,.96),smoothstep(.22,.53,level));
-    if(level>.51) c=mix(vec3(.024,.173,.052),vec3(.16,.53,.07),reef);
-    if(level>.57 && dry>.58) c=mix(vec3(.48,.272,.051),vec3(.52,.51,.11),reef);
-    if(level>.67) c=mix(vec3(.14,.21,.061),vec3(.48,.39,.16),dry);
-    if(abs(p.y)>.92 && face.y<.5) c=mix(c,vec3(.68,.84,.92),.58*reef);
-    vec2 band=vec2(uv.x+sec*.025,uv.y*1.67+.34*field(uv*1.81));
-    float cloud=dust(band*4.1+vec2(6.83,-3.2));
-    float white=step(.616,cloud)*.51+step(.703,cloud)*.18;
-    c=mix(c,vec3(.77,.86,.94),white);
-    vec3 d=(1.-abs(ground))+abs(face)*2.;
-    float edge=min(d.x,min(d.y,d.z));
-    c+=vec3(.023,.26,.68)*exp(-max(0.,edge)*54.);
-  }
-  gl_FragColor=vec4(c*sun,1.);
-}`;
-
-function Worlds({sec}:{sec:number}) {
-  const leave=smoothstep(.03,1.06,sec);
-  const width=lerp(7.6,.81,leave);
-  return <>
-    <mesh position={[lerp(1.89,1.68,leave),lerp(-4.52,-1.66,leave),-5.91]}
-      rotation={[.285,-.61+leave*.14,-.071]} scale={width}>
-      <boxGeometry/>
-      <shaderMaterial vertexShader={worldVertex} fragmentShader={worldPixel} uniforms={{sec:{value:sec},small:{value:0}}}/>
-    </mesh>
-    <mesh position={[-3.57,1.61,-7.31]} rotation={[.24,-.4,.04]} scale={.41}>
-      <boxGeometry/>
-      <shaderMaterial vertexShader={worldVertex} fragmentShader={worldPixel} uniforms={{sec:{value:sec},small:{value:1}}}/>
-    </mesh>
-  </>;
-}
-
-// 分层的方块云让箭从近景空隙冲出，近层向镜头下方掠过，地平线和薄蓝气层同时退下。
-function cloudBank() {
-  const rand=mulberry32(91626);
-  const geo=new T.InstancedBufferGeometry();
-  const base=new T.BoxGeometry();
-  geo.setIndex(base.index);
-  for (const [name,attr] of Object.entries(base.attributes)) geo.setAttribute(name,attr);
-  const rest:number[]=[],sizes:number[]=[];
-  for (let row=0;row<14;row++) {
-    const t=rand()*.99-.09;
-    const z=-.83-rand()**1.35*4.2;
-    const x=rand()*5-2.5;
-    const y=(rand()-.59)*2.6;
-    for (let n=0;n<22;n++) {
-      const dx=rand()*2.4-1.2,dz=rand()*1.5-.75;
-      rest.push(x+dx+t*10.35, y+Math.round((rand()*.44-dx*dx*.2)/.12)*.12+t*7.4,z+dz-t*2.6,rand());
-      sizes.push(.34+rand()*.96,.12+rand()*.33,.31+rand()*.98);
-    }
-  }
-  geo.setAttribute('rest',new T.InstancedBufferAttribute(new Float32Array(rest),4));
-  geo.setAttribute('extent',new T.InstancedBufferAttribute(new Float32Array(sizes),3));
-  geo.instanceCount=rest.length/4;
-  return geo;
-}
-
-function Ascent({sec}:{sec:number}) {
-  const clouds=useMemo(cloudBank,[]);
-  useEffect(()=>()=>clouds.dispose(),[clouds]);
-  const high=smoothstep(.03,cut,sec);
-  const direction=vec(.78,.58,-.36-.67*high).normalize();
-  const tip=vec(.26-.664*high,.16-.494*high,0);
-  const rand=mulberry32(373);
-  const wind: GlowItem[]=[];
-  for(let i=0;i<124;i++) {
-    const phase=mod(rand()+(sec+sec*sec)*(1.41+rand()*1.26),1);
-    const drift=(.5-phase)*5;
-    const x=drift+(rand()-.5)*3,y=drift*.71+(rand()-.5)*3,z=.31-rand()*2.23;
-    const length=.081+rand()**3*.83;
-    wind.push({a:[x,y,z],b:[x-length,y-length*.71,z],w:.0015+rand()*.003,
-      color:i%4?ice:pearl,alpha:sin(phase*Math.PI)*(.19+.62*rand())*(1-.71*high)});
-  }
-  return <>
-    <Lens eye={[.19-.31*high,.04,1.64+high*.83]} target={[0,0,0]} fov={41+5*high} roll={.021-.105*high}/>
-    <Sky sec={sec} fragment={escapeSky}/>
-    <Worlds sec={sec}/>
-    <mesh geometry={clouds} frustumCulled={false}>
-      <shaderMaterial uniforms={{sec:{value:sec*2.17}}} vertexShader={`
-        attribute vec4 rest;
-        attribute vec3 extent;
-        uniform float sec;
-        varying vec3 col;
-        void main(){
-          vec3 p=rest.xyz+position*extent+vec3(-10.35,-7.4,2.6)*sec;
-          float h=smoothstep(.03,1.03,sec);
-          float fill=.14+.37*max(0.,normal.y)+.14*normal.z+.22*rest.w;
-          vec3 base=mix(vec3(.23,.13,.17),vec3(.25,.46,.72),h);
-          col=fill*base+vec3(.24,.037,.013)*max(0.,normal.x)*(1.-h);
-          col+=vec3(.034,.66,1.32)/(1.+dot(p,p)*2.);
-          col+=vec3(.082,.16,.27)*smoothstep(1.,4.,-p.z);
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-        }`} fragmentShader={`
-        varying vec3 col;
-        void main(){gl_FragColor=vec4(col,1.);}
-      `}/>
-    </mesh>
-    <GlowQuads items={wind} nearFade={[.28,.65]}/>
-    <Comet sec={sec} dir={direction} tip={tip} scale={.94-.27*high}/>
-  </>;
-}
-
-
 const orbitSky=/* glsl */ `
 void main(){
   vec3 d=normalize(direction);
@@ -602,30 +462,34 @@ void main(){
 const incoming=vec(-1.07,-.68,2.66);
 const target=vec(...atCore);
 const forward=target.clone().sub(incoming).normalize();
+// 环形网格在局部 XY 面。两次压缩波沿同一条入射轴出发，随摄影机绕行自然产生透视缩短。
+const normalTurn=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,0,1),forward));
+const shockTurn:V3=[normalTurn.x,normalTurn.y,normalTurn.z];
+const coreAxis=target.clone().addScaledVector(forward,-target.dot(forward));
 
-// 拉退接住先冲出来的小碎块，再向右绕过翻滚的大壳。5.55 秒已跟回下坠的主光点，沿用倾泻的轨迹。
+// 首波掠过近景才退开，给破壳留出一段快速扩张的行程。转向后贴着中间一束加速跟入箭群。
 function strikeLens(sec:number) {
   const far=1-clamp01((sec-cut)/(contact-cut));
   const u=smoothstep(contact-1.41,rupture+.2,sec);
   const passage=72*far**2.42;
   const t=sec-rupture;
   const shock=t<0 ? 0 : sin(t*61)*exp(-t*8);
-  const open=smoothstep(.03,1.06,t);
-  const dive=smoothstep(.93,2.56,t);
-  const pull=smoothstep(.055,.978,t)*(1-smoothstep(1.192,2.05,t));
-  const orbit=smoothstep(.03,1.83,t);
+  const open=smoothstep(.025,.71,t);
+  const dive=smoothstep(.92,2.53,t);
+  const pull=smoothstep(.039,.82,t)*(1-smoothstep(1.054,2.01,t));
+  const orbit=smoothstep(.03,1.58,t);
   const eye:V3=[
-    lerp(-.57+.68*u-.24*open,.71+1.19*orbit,pull),
+    lerp(-.57+.68*u-.24*open,1.12+1.82*orbit,pull),
     lerp(.25-.29*u-2.19*dive,.26+.14*orbit,pull),
-    lerp(6.39+passage-2.81*u+2.19*open-1.94*dive,10.55+.46*(orbit-.66),pull),
+    lerp(6.39+passage-2.81*u+2.19*open-1.94*dive,13.61+1.05*(orbit-.66),pull),
   ];
   const target:V3=[
     (-.55*(1-u)-.15*u*(1-open)-.47*dive)*(1-pull),
     (-.31*(1-u)-.08*u*(1-open)-3.77*dive)*(1-pull)+.023*shock,
     (.09+.29*dive)*(1-pull),
   ];
-  const fov=lerp(38.2+10*far-1.9*u+4.35*open+2.2*dive,43,pull)+1.53*shock;
-  const roll=.078*(1-u)-.068*open-.124*dive;
+  const fov=lerp(38.2+10*far-1.9*u+4.35*open+2.2*dive,44,pull)+1.53*shock;
+  const roll=.078*(1-u)-.061*open-.134*dive+.065*pull*orbit;
   return {eye,target,fov,roll};
 }
 
@@ -653,7 +517,7 @@ function splitGlows(sec:number):GlowItem[] {
     }
     return list;
   }
-  const flash=exp(-t*6.5), tear=exp(-(((t-.48)/.17)**2));
+  const flash=exp(-t*6.5), tear=exp(-(((t-.232)/.104)**2));
   spark(.23+.44*t,4.52*flash+.19*tear,pearl,.89);
   spark(.79+.18*t,.68*flash+.07*tear,gold,.34);
   spark(1.62,.08*flash+.032*tear,gold);
@@ -666,13 +530,13 @@ function splitGlows(sec:number):GlowItem[] {
   // 从裂隙飞出的火星比抛离的壳快，只留一小批闪点。
   for(let i=0;i<376;i++) {
     const a=rand()*tau, rise=rand()-.46;
-    const age=t-rand()**2*.48;
-    const speed=1.1+rand()**2*5.71;
+    const age=t-rand()**2*.224;
+    const speed=3.3+rand()**2*11.7;
     const life=.29+rand()*.86;
     const w=.0017+.009*rand()**5;
-    const tail=.016+.21*rand()**4;
+    const tail=.043+.35*rand()**4;
     if(age<0 || age>life) continue;
-    const r=.13+speed*age/(1+age*.75);
+    const r=.13+speed*age/(1+age*.38);
     const point=(rho:number):V3=>[rho*cos(a),rho*sin(a),1.06+rise*rho];
     list.push({a:point(r),b:point(r-tail*(1-age/life)),w,alpha:1.89*(1-age/life),
       color:i%5===0?ice:i%3?gold:pearl,hot:.29});
@@ -680,37 +544,105 @@ function splitGlows(sec:number):GlowItem[] {
   return list;
 }
 
-// 碎星甩出壳外，再向下弯折。每颗箭的尾迹取同一条弹道上稍早的位置，只画出能看清的亮尖。
-function falling(sec:number):GlowItem[] {
-  const t=sec-rupture;
-  const items:GlowItem[]=[];
-  if (t<.43) return items;
+
+// 前锋先从日面两侧射出，穿过各自的两个转向点，锁定四组远处的目标；后发的箭从侧面切进同一批航路。
+// 把两段速度变化的积分相加。两次变向只占各自附近很短的时间，转向结束后沿目标方向匀速疾飞。
+const departures=[
+  [-2.36, 3.06,-4.83, 2.19,0], [ 2.53, 3.32, 4.93, 2.87,3],
+  [-3.47, 1.43,-4.06,-.67,2], [ 3.73, 1.57, 4.24,-.73,1],
+  [-3.92,-.52,-5.32,-2.37,0], [ 3.53,-.77, 5.39,-2.56,3],
+  [-2.03,-1.71,-2.85,-3.69,2], [ 2.31,-1.62, 3.16,-3.35,1],
+  [-1.24, 2.61,-3.64, 3.73,1], [ 1.37, 2.74, 3.72, 3.58,2],
+  [-2.95, .34,-2.25,-2.71,0], [ 2.58,.31,2.39,-2.41,3],
+] as const;
+const destinations=[-8.7,-3.66,3.44,8.54];
+const bankSeconds=.041;
+const guidedCount=17280;
+
+function pursuitRoute(i:number,rand:()=>number,beacon=false) {
+  const lane=i%departures.length;
+  const [ax,ay,bx,by,flock]=departures[lane];
+  const primary=beacon && i<departures.length;
+  const salvo=i%4;
+  const born=primary?.41+.044*salvo:.386+1.752*rand()**.805;
+  const pursuit=smoothstep(.78,1.37,born);
+  const stage=rand();
+  const depth=stage<.59?-5.2+rand()*4.02:stage<.91?-1.24+rand()*2.36:1.15+rand()*1.39;
+  const noise=(s:number)=>(rand()-.5)*s;
+  const spread=primary?.02:lerp(.39,1.24,pursuit);
+  const side=Math.sign(ax);
+  const across=(Math.floor(i/departures.length)%5-2)*1.45;
+  const group=Math.min(3,Math.floor((across+3.55)/1.79));
+  const family=born<1.02||i%5===0?flock:group;
+  const chase=destinations[family]+(i%7===0?-Math.sign(destinations[family])*3.1:0);
+  const gate=lerp(bx,across,pursuit)+noise(spread)+.37*sin(2.81*born+lane)*pursuit;
+  const cross=gate>0?1:gate<0?-1:side;
+  const turn=vec(lerp(ax,gate+cross*(1.68+noise(.58)),pursuit)+noise(spread*.55),
+    lerp(ay,2.25+.43*salvo,pursuit)+noise(spread*.56),depth*.66);
+  const lock=vec(gate,lerp(by,.47+.21*salvo,pursuit)+noise(spread*.65),depth);
+  const goal=vec(chase+noise(.71),-14+noise(1.28),depth+noise(.97));
+  const launch=vec(turn.x,turn.y,.21*depth).normalize().multiplyScalar(.49+rand()*.41);
+  const first=lerp(.195,.137,pursuit)+noise(.046);
+  const second=first+lerp(.166,.113,pursuit)+noise(.036);
+  const speed=lerp(14.6,19.8,pursuit)+noise(4.2);
+  const outward=turn.clone().sub(launch).multiplyScalar(1/first);
+  const peel=lock.clone().sub(turn).multiplyScalar(1/(second-first));
+  const strike=goal.clone().sub(lock).normalize().multiplyScalar(speed);
+  const width=(primary?.032:beacon?.0087+.0121*rand()**3:.0021+.0038*rand()**4)*(1+.21*depth/5);
+  const span=(primary?.184:beacon?.069+rand()*.067:.032+rand()**2*.058);
+  const light=primary?2.24:beacon?.74+.53*rand():.32+.47*rand();
+  return {launch,born,outward,first,peel,second,strike,width,span,light,family,primary};
+}
+
+type Pursuit=ReturnType<typeof pursuitRoute>;
+
+function pursuitPoint(route:Pursuit,t:number) {
+  const bank=(time:number)=>{
+    const s=t-time;
+    return s<=-bankSeconds?0:s>=bankSeconds?s:(s+bankSeconds)**2/(4*bankSeconds);
+  };
+  const a=bank(route.first),b=bank(route.second);
+  return route.launch.clone().addScaledVector(route.outward,t-a)
+    .addScaledVector(route.peel,a-b).addScaledVector(route.strike,b);
+}
+
+const leaders=(()=>{
   const rand=mulberry32(66249);
-  for(let i=0;i<610;i++) {
-    const main=i===0;
-    const a=rand()*tau;
-    const age=t-(main?.78:.43+rand()*.96);
-    const dx=main?-.079:cos(a)*(.66+2.41*rand());
-    const dy=main?.27:sin(a)*(.5+1.47*rand());
-    const dz=main?1.59:rand()*2.81-1.4;
-    const gravity=main?1.34:1.56+rand()*2.53;
-    const w=main?.024:.0022+rand()**5*.01;
-    const span=main?.31:.03+rand()*.135;
-    const tone=main?gold:i%5===0?ice:i%3===0?pearl:gold;
-    if(age<0) continue;
-    const point=(s:number):V3=>{
-      const r=1-exp(-2.37*s);
-      return [dx*r-s*s*.17,dy*r-gravity*s*s,.41+dz*r+.18*s];
-    };
-    const p=point(age);
-    const strength=smoothstep(0,.13,age);
-    const alpha=strength*(main?4.1:1.42);
-    items.push({a:p,w:w*2.7,alpha:alpha*.31,color:tone}, {a:p,w:w*1.33,alpha:alpha*2,color:pearl,hot:.82});
+  return Array.from({length:610},(_,i)=>pursuitRoute(i,rand,true));
+})();
+
+// 较近的箭用折线串出实际走过的路径。发光箭尖始终贴着运动切线，两次改向时会有很短的侧向亮点。
+function falling(sec:number):GlowItem[] {
+  const age=sec-rupture;
+  const items:GlowItem[]=[];
+  if(age<.386) return items;
+  for(const [i,q] of leaders.entries()) {
+    const t=age-q.born;
+    if(t<.018 || t>1.27) continue;
+    const point=pursuitPoint(q,t);
+    if(point.y< -12.5) continue;
+    const p:V3=point.toArray();
+    const direction=point.clone().sub(pursuitPoint(q,t-.006)).normalize();
+    const wing=vec(-direction.y,direction.x,0).normalize();
+    const turn=1-smoothstep(.0,.051,Math.min(abs(t-q.first),abs(t-q.second)));
+    const power=smoothstep(.017,.102,t)*(1-smoothstep(1.09,1.27,t));
+    const strength=q.light*power;
+    const tone=i%13===0?ice:q.family===1?pearl:gold;
+    const w=q.width;
+    items.push({a:p,w:w*(2.41+1.3*turn),alpha:strength*(.22+.17*turn),color:tone},
+      {a:p,w:w*1.28,alpha:strength*2.48,color:pearl,hot:.88});
+    if(q.primary || i%3===0){
+      for(const s of [-1,1]) {
+        const tip=point.clone().addScaledVector(direction,-7.8*w).addScaledVector(wing,s*w*2.4);
+        items.push({a:p,b:tip.toArray(),w:w*.73,color:tone,alpha:strength*1.18});
+      }
+    }
     let last=p;
-    for(let j=1;j<=4;j++) {
-      const f=j/4;
-      const next=point(Math.max(0,age-span*f));
-      items.push({a:last,b:next,w:w*(1.11-.73*f),alpha:alpha*(1.2-f),color:tone,hot:.41*(1-f)});
+    const segments=q.primary?14:7;
+    for(let j=1;j<=segments;j++){
+      const f=j/segments;
+      const next:V3=pursuitPoint(q,Math.max(0,t-q.span*f)).toArray();
+      items.push({a:last,b:next,w:w*(1.15-.72*f),alpha:strength*(1.11-f),color:tone,hot:.38*(1-f)});
       last=next;
     }
   }
@@ -733,81 +665,98 @@ function Strike({sec}:{sec:number}) {
     {sec<contact && <Transit sec={sec} eye={lens.eye}/>}
     <Sky sec={sec} fragment={orbitSky}/>
     <LivingMoon sec={sec}/>
-    {t>0 && t<1.78 && <Supernova age={t}/>}
-    {t>.204 && <Ejecta age={t}/>}
+    {t>0 && t<1.78 && <Supernova age={t} turn={shockTurn} center={target.clone().lerp(coreAxis,smoothstep(.0,.145,t)).toArray()}/>}
+    {t>.015 && <Ejecta age={t}/>}
     {t<0 && <Comet sec={sec} tip={tip} dir={dir} scale={lerp(.74,.17,pow(u,3.1))}/>}
     <GlowQuads items={glows} nearFade={[.28,.68]}/>
     {t>.34 && <Cascade sec={sec}/>}
     <GlowQuads items={rain} nearFade={[.27,.81]}/>
     <ShockDistortion drawsScene={false} sec={sec} shocks={[
       {at:threeToScene(target),sec:contact,radius:.71,strength:.86,ringSec:.25,rim:.18,blur:.021},
-      {at:threeToScene(target),sec:rupture,radius:2.68,strength:1.16,ringSec:.72,sphereFrac:.11,ringFrac:.074,
-        rim:.31,rimColor:pearl,blur:.056,blurSec:.095},
-      {at:[0,0,0],sec:rupture+.41,radius:3.83,strength:1.34,ringSec:.81,sphereFrac:.19,ringFrac:.082,
-        rim:.23,rimColor:gold,blur:.047},
+      {at:threeToScene(target),sec:rupture,radius:3.16,strength:.83,ringSec:.28,sphereFrac:.032,ringFrac:.023,
+        rim:.032,rimColor:pearl,blur:.038,blurSec:.073},
+      {at:[0,0,0],sec:rupture+.175,radius:4.56,strength:.72,ringSec:.36,sphereFrac:.035,ringFrac:.025,
+        rim:.026,rimColor:gold,blur:.021},
     ]}/>
   </>;
 }
 
 export function EclipseSequence({sec}:{sec:number}) {
   const t=sec-rupture;
-  const bloom=.36+(t>=0?.22*exp(-t*12)-.15*smoothstep(.01,.19,t)*(1-smoothstep(.58,.91,t)):0);
-  return <Stage strength={bloom}>
+  const bloom=.36+(t>=0?.22*exp(-t*12)-.216*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
+  return <Stage strength={bloom*(.41+.59*smoothstep(.84,1.25,sec))} exposure={.81+.19*smoothstep(.84,1.27,sec)}>
     <hemisphereLight args={['#ddf6ff','#fea684',1.63]}/>
     <directionalLight color="#c4f7ff" position={[-2,3,1]} intensity={2.35}/>
-    {sec<cut?<Ascent sec={sec}/>:<Strike sec={sec}/>}
+    {sec<cut?<Ascent sec={sec} comet={props=><Comet {...props} sec={sec}/>} eclipse={<LivingMoon sec={sec}/>}/>:<Strike sec={sec}/>}
   </Stage>;
 }
 
-// 流星分为靠近镜头、壳片之间、太阳之后三层。每条光线只占一片，GPU 沿同一条抛物线取头尾。
+// 同一条追踪路径上取九个样点，尾部会真正绕过转向点。箭头经过太阳前方时局部降光，避免几束重叠盖住日面。
 function Cascade({sec}:{sec:number}) {
   const geo=useMemo(()=>{
     const rand=mulberry32(93741);
-    const base=new T.PlaneGeometry();
+    const base=new T.PlaneGeometry(1,1,1,8);
     const g=new T.InstancedBufferGeometry();
     g.setIndex(base.index);
     for (const [k,v] of Object.entries(base.attributes)) g.setAttribute(k,v);
-    const launch:number[]=[],look:number[]=[];
-    for (let i=0;i<6850;i++) {
-      const z=i<4300?-4.7+rand()*4.15:i<6480?-.55+rand()*1.68:1.13+rand()*1.54;
-      const angle=rand()*tau;
-      const depth=(z+4.7)/7.4;
-      launch.push(cos(angle)*(.68+rand()*(5.92-depth*3.28)),sin(angle)*(.55+rand()*1.74),z,.36+rand()**1.4*1.66);
-      look.push(1.47+rand()*3.82,.044+rand()**2*.17+.051*depth,.0016+depth**3*.0059+rand()**7*.004,rand());
+    const launch:number[]=[],outward:number[]=[],peel:number[]=[],strike:number[]=[],style:number[]=[];
+    for(let i=0;i<guidedCount;i++){
+      const q=pursuitRoute(i,rand);
+      launch.push(q.launch.x,q.launch.y,q.launch.z,q.born);
+      outward.push(q.outward.x,q.outward.y,q.outward.z,q.first);
+      peel.push(q.peel.x,q.peel.y,q.peel.z,q.second);
+      strike.push(q.strike.x,q.strike.y,q.strike.z,q.span);
+      style.push(q.width,q.light,rand(),q.family);
     }
-    g.setAttribute('launch',new T.InstancedBufferAttribute(new Float32Array(launch),4));
-    g.setAttribute('look',new T.InstancedBufferAttribute(new Float32Array(look),4));
-    g.instanceCount=launch.length/4;
+    for(const [name,arr] of Object.entries({launch,outward,peel,strike,style})){
+      g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(arr),4));
+    }
+    g.instanceCount=guidedCount;
     return g;
   },[]);
   useEffect(()=>()=>geo.dispose(),[geo]);
   return <mesh geometry={geo} frustumCulled={false}>
-    <shaderMaterial uniforms={{age:{value:sec-rupture}}} transparent blending={T.AdditiveBlending}
+    <shaderMaterial uniforms={{age:{value:sec-rupture},bank:{value:bankSeconds}}} transparent blending={T.AdditiveBlending}
       depthWrite={false} side={T.DoubleSide} forceSinglePass
       vertexShader={`
-        attribute vec4 launch, look;
-        uniform float age;
+        attribute vec4 launch,outward,peel,strike,style;
+        uniform float age,bank;
         varying vec4 tint;
         varying vec2 coord;
-        vec3 curve(float t){
-          float r=1.-exp(-3.25*t);
-          return launch.xyz*r+vec3(-.21*t*t,-look.x*t*t,.12);
+        float distanceAfter(float s) {
+          if(s<=-bank) return 0.;
+          if(s>=bank) return s;
+          return (s+bank)*(s+bank)/(4.*bank);
         }
         void main(){
-          float t=max(0.,age-launch.w);
-          // 同一个发射点上尚未出发的箭全都退到裁面外，避免退化的三角形在强光上累加。
-          if (t<.086) { gl_Position=vec4(2.,2.,2.,1.); return; }
-          vec3 a=(modelViewMatrix*vec4(curve(t),1.)).xyz;
-          vec3 b=(modelViewMatrix*vec4(curve(max(0.,t-look.y)),1.)).xyz;
-          vec3 pos=mix(a,b,uv.y);
-          vec2 delta=b.xy*a.z-a.xy*b.z;
-          vec2 side=vec2(-delta.y,delta.x)/max(.00001,length(delta));
-          float w=max(look.z,-pos.z*.00141);
+          float life=age-launch.w;
+          if(life<.021 || life>1.37) { gl_Position=vec4(2.,2.,2.,1.); return; }
+          float t=max(0.,life-uv.y*strike.w);
+          float a=distanceAfter(t-outward.w);
+          float b=distanceAfter(t-peel.w);
+          vec3 d0=peel.xyz-outward.xyz;
+          vec3 d1=strike.xyz-peel.xyz;
+          vec3 path=launch.xyz+outward.xyz*t+a*d0+b*d1;
+          vec3 velocity=outward.xyz+d0*clamp(.5+(t-outward.w)/(2.*bank),0.,1.)
+            +d1*clamp(.5+(t-peel.w)/(2.*bank),0.,1.);
+          vec3 pos=(modelViewMatrix*vec4(path,1.)).xyz;
+          vec3 along=mat3(modelViewMatrix)*velocity;
+          vec2 axis=pos.xy*along.z-along.xy*pos.z;
+          vec2 side=vec2(-axis.y,axis.x)/max(.0001,length(axis));
+          float w=max(style.x,-pos.z*.00117);
           coord=vec2(uv.x*2.-1.,uv.y);
-          pos.xy+=side*coord.x*w;
-          float alpha=smoothstep(.085,.36,t)*smoothstep(.35,1.23,-pos.z)*look.z/w;
-          vec3 gold=mix(vec3(2.6,.51,.039),vec3(4.,2.56,.65),look.w);
-          tint=vec4(gold,alpha*.77);
+          float taper=1.-.58*uv.y;
+          pos.xy+=side*coord.x*w*taper;
+          vec3 sun=(modelViewMatrix*vec4(0.,0.,-1.16,1.)).xyz;
+          vec2 gap=pos.xy*(-sun.z)/max(.1,-pos.z)-sun.xy;
+          float clear=smoothstep(.51,1.43,max(abs(gap.x),abs(gap.y)));
+          float spread=smoothstep(.015,.17,t);
+          float alpha=spread*smoothstep(.36,1.3,-pos.z)*style.x/w;
+          alpha*=mix(.13,1.,clear)*(1.-smoothstep(1.13,1.36,life));
+          float lateral=.29+.21*style.z+.062*style.w;
+          vec3 gold=vec3(2.32,2.3*lateral,.087+.21*style.z);
+          float gain=mix(.49,.71,smoothstep(.81,1.63,age));
+          tint=vec4(gold,alpha*gain*style.y);
           gl_Position=projectionMatrix*vec4(pos,1.);
         }`}
       fragmentShader={`
@@ -815,9 +764,10 @@ function Cascade({sec}:{sec:number}) {
         varying vec2 coord;
         void main(){
           float u=clamp(coord.y,0.,1.);
-          float line=exp(-5.1*coord.x*coord.x)*(1.-u);
-          float head=exp(-u*41.);
-          gl_FragColor=vec4(tint.rgb+vec3(2.,2.4,1.4)*head,line*tint.a*(1.+head));
+          float thin=exp(-5.6*coord.x*coord.x);
+          float head=exp(-u*39.);
+          float line=thin*(1.-u)*(1.-.35*u);
+          gl_FragColor=vec4(tint.rgb+vec3(2.1,2.1,1.06)*head,line*tint.a*(1.+head));
         }`}/>
   </mesh>;
 }
@@ -853,12 +803,12 @@ function rockCloud() {
     const normal=vec(r*cos(a),r*sin(a),h);
     const origin=normal.clone().multiplyScalar((.54+.091*rand())/Math.max(abs(normal.x),abs(normal.y),abs(normal.z)));
     const radius=slab?.032+.037*rand():.004+.019*rand()**2.9;
-    const release=.21+.33*rand()**1.64+.09*(1-h);
+    const release=.017+.18*rand()**1.87+.047*(1-h)+(slab?.043:0);
     const amount=slab?.94-.42*(radius-.032)/.037:.9+.58*rand();
-    const speed=amount*(1.55+2.7*rand());
+    const speed=amount*(3.15+5.44*rand());
     const v=normal.clone().add(vec(.45*rand()-.225,.45*rand()-.225,.47*rand()-.235)).normalize().multiplyScalar(speed);
     const axis=rand();
-    const angular=(rand()>.5?1:-1)*(slab?1.26+3.94*rand():4.2+rand()*9.42);
+    const angular=(rand()>.5?1:-1)*(slab?2.24+6.62*rand():6.9+rand()*13.11);
     const char=rand();
     const add=(x:number,y:number,z:number)=>{
       birth.push(origin.x,origin.y,origin.z,release);
@@ -902,15 +852,15 @@ function Ejecta({age}:{age:number}) {
         float seed=mineral.x;
         float t=max(0.,age-birth.w);
         float average=mineral.w;
-        float rapid=1.-exp(-t*8.);
-        vec3 pivot=birth.xyz+velocity.xyz*(.85*t+.157*rapid);
+        float rapid=1.-exp(-t*14.);
+        vec3 pivot=birth.xyz+velocity.xyz*(.91*t+.106*rapid);
         vec3 axis=normalize(vec3(sin(seed*47.),cos(seed*29.+.33),sin(seed*76.+2.3)));
         float theta=seed*18.+velocity.w*t;
         float s=sin(theta),c=cos(theta);
         vec3 n=tumble(normal,axis,s,c);
         float depth=-(modelViewMatrix*vec4(pivot,1.)).z;
         float erosion=smoothstep(.972+seed*.48,1.49+seed*.38,t);
-        float show=smoothstep(.0,.047,t)*(1.-erosion)*smoothstep(.52,1.68,depth);
+        float show=smoothstep(.0,.016,t)*(1.-erosion)*smoothstep(.52,1.68,depth);
         vec3 offset=tumble(chip.xyz+position*chip.w,axis,s,c);
         vec3 p=pivot+offset*show;
         float front=max(0.,dot(n,-normalize(pivot)));

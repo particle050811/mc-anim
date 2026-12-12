@@ -1,11 +1,12 @@
 import * as T from 'three';
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
-import { makeCloudMaterials, VanillaBlockCloud, type RGB } from '@engine/light/云/原版方块云.tsx';
+import { cloudBase, cloudDepth } from '../../场/1-天陨/起弓点.ts';
+import { Clouds } from '../../场/1-天陨/体积云.tsx';
 import { locations } from '../../场/1-天陨/地形.ts';
 import { anchor, castPack, castView } from './地形视图.ts';
 import { castProps, flight, moonDir, stageYaw } from './机位.ts';
@@ -31,6 +32,7 @@ void main(){
   c+=mix(vec3(.015,.003,.03),vec3(.43,.037,.027),v)*rim*smoothstep(.24,.76,v);
   c+=vec3(.23,.012,.017)*pow(max(0.,dot(d,normalize(vec3(-.15,.60,-.78)))),18.);
   c=mix(c,vec3(.143,.038,.088),.71*exp(-abs(d.y)*5.1));
+  c=mix(c,vec3(.1746,.03435,.0865),smoothstep(-.04,.178,-d.y));
   gl_FragColor=vec4(mix(vec3(.00091,.00030,.00304),c,smoothstep(8.04,8.84,time)),1.);
 }`;
 
@@ -183,20 +185,7 @@ const lensGrass = [
   [anchor[0]-3.5,-anchor[2]-.5,anchor[0]-2.5,-anchor[2]+1.5],
   [anchor[0]-4.5,-anchor[2]-1.5,anchor[0]-3.5,-anchor[2]-.5],
 ];
-const cloudColor: RGB = [.95,.86,.96];
-const cloudExtent = { west:-252, east:252, south:-252, north:252 };
-const solid = () => 1;
-
-// 取原版云图天窗，保留月亮前方的空隙。最后三帧贴云底接上下一段。
-function Canopy({sec}:{sec:number}) {
-  const materials = useMemo(()=>makeCloudMaterials(m=>m),[]);
-  useEffect(()=>()=>{ materials.depthMaterial.dispose(); materials.颜色.dispose(); },[materials]);
-  materials.颜色.color.setScalar(.19*smoothstep(.09,.73,sec)+.21*smoothstep(6.85,7,sec));
-  return <group rotation={[-Math.PI/2,0,0]} position={[-.38*sec,88,0]}>
-    <VanillaBlockCloud offset={[144,1212]} extent={cloudExtent} remain={solid}
-      drift={0} 色={cloudColor} bottomHeight={0} materials={materials}/>
-  </group>;
-}
+const sunlight=moonRay.clone().applyAxisAngle(new T.Vector3(0,1,0),stageYaw).toArray();
 
 function Clearing({sec,time,children}:{sec:number;time:number;children:ReactNode}) {
   const camera = useThree(s=>s.camera) as T.PerspectiveCamera;
@@ -227,7 +216,7 @@ function Clearing({sec,time,children}:{sec:number;time:number;children:ReactNode
         pixel={view.pixel} heightRange={view.heightRange} clearPlants={lensGrass}/>
     </group>}
     <group position={anchor}>
-      <Canopy sec={sec}/>
+      <Clouds mode="launch" sec={sec} origin={anchor} bottom={cloudBase} thickness={cloudDepth} light={sunlight} day={0} alpha={.92*reveal}/>
       <group rotation={[0,stageYaw,0]}>{children}</group>
     </group>
   </>;
