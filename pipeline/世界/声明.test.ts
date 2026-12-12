@@ -28,6 +28,14 @@ describe('世界声明', () => {
     expect(() => parseDecl(`${baseDecl}["bake"]\n"全高" = 1`, '甲')).toThrow(/全高/);
   });
 
+  it('keepBottom 按需保留维度底层，不改变旧声明', () => {
+    const text = `${baseDecl}["bake"]\n"origin" = [0, 64, 0]\n`;
+    expect(parseDecl(text, '甲').keepBottom).toBeUndefined();
+    expect(parseDecl(text + 'keepBottom = false', '甲')).toEqual(parseDecl(text, '甲'));
+    expect(parseDecl(text + 'keepBottom = true', '甲').keepBottom).toBe(true);
+    expect(() => parseDecl(text + 'keepBottom = 1', '甲')).toThrow(/keepBottom/);
+  });
+
   it('立方存档：saveFormat = mcr3d 要写对齐 cube 的 yRange，区域目录是 cubes；包可以写许可、可见性', () => {
     const tomlText = `${baseDecl}"saveFormat" = "mcr3d"\n"yRange" = [4096, 8959]\n["bake"]\n"origin" = [0, 64, 0]\n[["bake"."pack"]]\n"name" = "a"\n"license" = "LicenseRef-Origin-Unverified"\n"visibility" = "提取"\n`;
     const w = parseDecl(tomlText, '甲');

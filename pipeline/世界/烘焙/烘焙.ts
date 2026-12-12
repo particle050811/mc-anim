@@ -33,6 +33,8 @@ export type BakeParams = {
   /** 有顶的维度（下界）：整个高度都存。地表不取「最高整格方块的顶」（那是基岩顶，底下的洞腔全丢），改取这一列最低的非整格方块的底，
    *  即从维度底往上那一摞实心的顶：熔岩海、洞腔、岩顶都在它上面，照存；它下面全是整格方块，照旧当实心不存。不给 = 照旧（露天维度），烘出来和以前逐字节一样 */
   fullHeight?: boolean;
+  /** 需要从侧面看见基岩时，向下保留到存档底部，包括最低空隙以下的整格。 */
+  keepBottom?: boolean;
   output: string;
   lib: VoxelLib;
   log?: (s: string) => void;
@@ -263,7 +265,9 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
       }
     }
     const runEntries = runBuf.entries.slice(0, runBuf.n), runBottoms = runBuf.bottoms.slice(0, runBuf.n);
-    if (!p.fullHeight) surfaceUnderFloating(width, runStarts, runEntries, runBottoms, surfaces, entryFullCube, zb, zt); // 全高的地表已经在所有空当下面
+    // surface 供各级裁掉最下方连续实心段。设为存档底，区段就不会省掉基岩。
+    if (p.keepBottom) surfaces.fill(zb);
+    else if (!p.fullHeight) surfaceUnderFloating(width, runStarts, runEntries, runBottoms, surfaces, entryFullCube, zb, zt); // 全高的地表已经在所有空当下面
     return { L: 0, W: width, kb: zb, kt: zt, runStarts, entries: runEntries, bottoms: runBottoms, surface: surfaces, tops };
   };
 
