@@ -4,12 +4,15 @@ import { defineSceneTimeline } from '@engine/段/窗口段.ts';
 export const scoreIn = 39.5;
 export const ruptureSec = 58 - scoreIn;
 export const releaseSec = 14.6;
+// 成弓的余光已经在林地里。原先的八秒只用作角色表演的动作计时原点。
+export const poseOrigin = 8;
+export const handoverSec = 5.25;
 
 export default defineSceneTimeline({
   scene: '1-天陨',
   events: {
     forge: { 在: { sec: 0 }, basis: '从工具装配台开始' },
-    witch: { 在: { sec: 8 }, basis: '成弓锁画，接到酒狐手心' },
+    witch: { 在: { sec: handoverSec }, basis: '催化剂收缩，弓在林间成形' },
     loose: { 在: { sec: releaseSec }, basis: '星光脱手，留出云层内的飞行时间' },
     escape: { 在: { sec: 15 }, basis: '跟主箭穿过云层' },
     rupture: { 在: { sec: ruptureSec }, basis: '高音起，母体破裂' },

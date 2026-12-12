@@ -9,12 +9,16 @@ import { cloudBase, cloudDepth } from '../../场/1-天陨/起弓点.ts';
 import { Clouds } from '../../场/1-天陨/体积云.tsx';
 import { locations } from '../../场/1-天陨/地形.ts';
 import { anchor, castPack, castView } from './地形视图.ts';
-import { castProps, flight, moonDir, stageYaw } from './机位.ts';
+import { apertureDistance, castProps, flight, moonDir, stageYaw } from './机位.ts';
 import { Stage, Sky } from '../../场/1-天陨/星幕.tsx';
 import { WineFox, witchAt } from '../../场/1-天陨/酒狐.tsx';
 import { groundScale, orbitRadius } from '../../场/1-天陨/天体.ts';
 import { LivingMoon } from '../../场/1-天陨/血月.tsx';
-import { releaseSec } from '../../场/1-天陨/时间线.ts';
+import { Kindling } from '../../场/1-天陨/成弓.tsx';
+import { Stardust } from './星尘过门.tsx';
+import { ItemLore } from './物品提示.tsx';
+import { AbsoluteFill } from 'remotion';
+import { releaseSec, poseOrigin } from '../../场/1-天陨/时间线.ts';
 import { lerp, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { Arrow, ARROW } from '@库/物品/箭.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
@@ -34,7 +38,7 @@ void main(){
   c+=vec3(.23,.012,.017)*pow(max(0.,dot(d,normalize(vec3(-.15,.60,-.78)))),18.);
   c=mix(c,vec3(.143,.038,.088),.71*exp(-abs(d.y)*5.1));
   c=mix(c,vec3(.1746,.03435,.0865),smoothstep(-.04,.178,-d.y));
-  gl_FragColor=vec4(mix(vec3(.00091,.00030,.00304),c,smoothstep(8.04,8.84,time)),1.);
+  gl_FragColor=vec4(mix(vec3(.00091,.00030,.00304),c,smoothstep(5.32,8.67,time)),1.);
 }`;
 
 const shotOrigin = witchAt(releaseSec,castProps).hand;
@@ -52,16 +56,16 @@ const sparks = Array.from({length:440}, () => ({
 
 function Spell({time, state}:{time:number; state:ReturnType<typeof witchAt>}) {
   const {jewel,hand,power,up,normal,nock,forward} = state;
-  const sec = time-8, age = time-releaseSec, launched = age>=0;
+  const sec = time-poseOrigin, age = time-releaseSec, launched = age>=0;
   const items: GlowItem[] = [];
   const glow = (a:T.Vector3,w:number,color:Rgb,alpha:number,b?:T.Vector3) => {
     if (alpha>.001) items.push({a:a.toArray(), b:b?.toArray(), w, color, alpha});
   };
-  const opening = 1-smoothstep(.12,.68,sec);
-  const glowPos = openingBow.clone().add(new T.Vector3(.0047,-state.artScale/32,0));
+  const opening = smoothstep(5.37,5.82,time)*(1-smoothstep(-.25,.52,sec));
+  const glowPos = state.center.clone().add(new T.Vector3(.0047,-state.artScale/32,0));
   glow(glowPos,.279,[.43,.77,1],.11*opening);
   // 两端的星屑各自追溯同一段旋转和位移，镜头横摇时留光不会贴在屏幕上。
-  const sweepPower = smoothstep(.14,.39,sec)*(1-smoothstep(.88,1.33,sec));
+  const sweepPower = smoothstep(-.16,.31,sec)*(1-smoothstep(.814,1.21,sec));
   for (const side of [-1,1]) {
     const points = state.wake.map(({center,bowRotation}) => new T.Vector3(.344*side,.344*side,.018)
       .multiplyScalar(state.artScale).applyQuaternion(bowRotation).add(center));
@@ -90,6 +94,13 @@ function Spell({time, state}:{time:number; state:ReturnType<typeof witchAt>}) {
   const core = launched ? tip.clone().addScaledVector(moonRay,-.90) : nock;
   const scale = tip.distanceTo(core)/(ARROW.tailBehind+ARROW.tipAhead);
   const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0), axis);
+  const latch=Math.exp(-(((sec-.895)/.063)**2));
+  glow(hand,.224,mint,.9*latch);
+  glow(hand,.062,pearl,2.87*latch);
+  if(latch>.002)for(let i=0;i<63;i++){
+    const p=sparks[i], r=(.14+.65*p.seed)*Math.max(0,sec-.83);
+    glow(orbit(hand,r,p.angle),p.width,i%4?mint:amber,latch,orbit(hand,1.8*r,p.angle));
+  }
   glow(jewel,.74,violet,.067+.13*ignite);
   glow(jewel,.24,mint,.15*ignite);
   // 水晶蓄光后从帽沿上方输送星屑。近处颗粒走得快，远处的先亮后消失。
@@ -194,23 +205,23 @@ function Clearing({sec,time,children}:{sec:number;time:number;children:ReactNode
   const data = useImportedTerrain(castPack,noCuts);
   const view = castView(sec);
   const center = view.place(camera,size.width/size.height);
-  const reveal = smoothstep(.08,.74,sec);
-  const fog = new T.Color('#03010a').lerp(new T.Color('#743453'),reveal);
+  const reveal = smoothstep(5.55,8.69,time);
+  const fog = new T.Color('#03010a').lerp(new T.Color('#742344'),reveal);
   useBlockGlow(.73);
   useSelfLight(.075);
   useHeightFog({start:0,halfLife:1,density:0});
   if (data && data.origin.some((v,i)=>v!==locations.earth.origin[i]))
     throw new Error('主世界原点变化，请重新核对酒狐脚点');
   return <>
-    <fog attach="fog" args={[fog,lerp(2.2,26,reveal**2),lerp(2.39,view.farM*.91,reveal**3)]}/>
+    <fog attach="fog" args={[fog,lerp(6,19,reveal),view.farM*.86]}/>
     <Sky sec={time} fragment={twilight} params={{turn:stageYaw}}/>
     <group rotation={[0,stageYaw,0]}>
       <hemisphereLight args={['#e6efff','#9891ce',1.4*(1-reveal)]}/>
       <directionalLight position={[4,2,-1.4]} color="#fff3e5" intensity={1.68*(1-reveal)}/>
-      <hemisphereLight args={['#c1caff','#976897',.95*reveal]}/>
-      <directionalLight position={[3,4,-4]} intensity={1.55*reveal} color="#ffe7e3"/>
-      <directionalLight position={[-3,3,-2]} intensity={1.89*reveal} color="#fa3554"/>
-      <directionalLight position={[1,3,4]} intensity={1.14*reveal} color="#7d86ff"/>
+      <hemisphereLight args={['#9da2ea','#ab5073',.69*reveal]}/>
+      <directionalLight position={[3,4,-4]} intensity={1.13*reveal} color="#ff9182"/>
+      <directionalLight position={[-3,3,-2]} intensity={2.58*reveal} color="#ff2741"/>
+      <directionalLight position={[1,3,4]} intensity={1.12*reveal} color="#718bff"/>
     </group>
     {data && <group rotation={[-Math.PI/2,0,0]}>
       <VoxelWorld worldKey={data.key} source={data.source} center={center} far={view.farM}
@@ -223,17 +234,25 @@ function Clearing({sec,time,children}:{sec:number;time:number;children:ReactNode
   </>;
 }
 
-export function Cast({sec,time}:{sec:number;time:number}) {
+export function Cast({time}:{time:number}) {
+  const sec=time-poseOrigin;
   const state = witchAt(time,castProps);
   const flash = 1-smoothstep(0,.17,Math.abs(time-releaseSec));
-  const reveal = smoothstep(.08,.74,sec);
-  return <Stage strength={.45-.13*reveal+.094*state.power+.16*flash}>
+  const reveal = smoothstep(5.55,8.69,time);
+  return <AbsoluteFill>
+    <Stage strength={.45-.14*reveal+.14*state.power+.16*flash}>
     <Clearing sec={sec} time={time}>
       {sec>=4.62 && <group position={moonPos} quaternion={moonRotation} scale={groundScale}>
         <LivingMoon sec={time-15}/>
       </group>}
+      {time<8.75&&<group position={openingBow} rotation={[0,Math.PI*.5,0]}>
+        <Kindling time={time} ratio={apertureDistance/9}/>
+      </group>}
+      <Stardust time={time}/>
       <WineFox state={state} time={time}/>
       <Spell time={time} state={state}/>
     </Clearing>
-  </Stage>;
+    </Stage>
+    {time>5.7&&time<7.93&&<ItemLore sec={time}/>}
+  </AbsoluteFill>;
 }

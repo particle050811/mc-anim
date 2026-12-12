@@ -10,12 +10,6 @@ const soundTable: SoundTable = {
       "loudness": -5.9,
       "sha": "d6a18ecbb91c"
     },
-    "音效/block.amethyst_block.hit.3": {
-      "duration": 2.849729,
-      "peakDb": -11.5,
-      "loudness": -36.9,
-      "sha": "bb10dc0b6e5a"
-    },
     "音效/block.anvil.land": {
       "duration": 0.750023,
       "peakDb": 2,
@@ -27,12 +21,6 @@ const soundTable: SoundTable = {
       "peakDb": -3.8,
       "loudness": -36.3,
       "sha": "d7c0af67c932"
-    },
-    "音效/cataclysm.ignis_impact.2": {
-      "duration": 0.996689,
-      "peakDb": -0.8,
-      "loudness": -20.6,
-      "sha": "c67a0f0472d1"
     },
     "音效/create.crafter_click.2": {
       "duration": 0.484375,
@@ -52,12 +40,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "5f6a07395aff"
     },
-    "音效/entity.ender_dragon.flap.3": {
-      "duration": 0.875011,
-      "peakDb": -1.7,
-      "loudness": -19.8,
-      "sha": "caa228114ea1"
-    },
     "音效/ui.button.click": {
       "duration": 0.279637,
       "peakDb": 0.4,
@@ -69,12 +51,6 @@ const soundTable: SoundTable = {
       "peakDb": -3.5,
       "loudness": -17.3,
       "sha": "4a632f5da756"
-    },
-    "音效/天陨/星弦回鸣": {
-      "duration": 2.63,
-      "peakDb": -3.5,
-      "loudness": -14.1,
-      "sha": "c4dcda4973c8"
     }
   },
   "lines": {}

@@ -4,6 +4,6 @@ import soundUrl from './声音地址.生成.ts';
 import { Cast } from './施法.tsx';
 
 export default definePicture(seg, soundUrl, () => {
-  const { sec, sceneSec } = useSeg(seg);
-  return <Cast sec={sec} time={sceneSec}/> ;
+  const { sceneSec } = useSeg(seg);
+  return <Cast time={sceneSec}/> ;
 });

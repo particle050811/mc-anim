@@ -1,4 +1,4 @@
-import { mod, lerp, smoothstep } from '@engine/core/数学.ts';
+import { mod, lerp, smoothstep, rad } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { catalystAt, infinityBlockAt } from '../../场/1-天陨/长弓.tsx';
 import limb from 'asset:贴图/天陨/弓臂底图';
@@ -21,7 +21,7 @@ export const pattern = [
 export const parts=pattern.flatMap((row,y)=>Array.from(row,(id,x)=>({id,x,y}))).filter(p=>p.id!=='.');
 export type Part=typeof parts[number];
 export const armLabelColors=['#ffd4f9','#d3d0e8','#cd9bfe','#fff4cb','#54ffff'];
-export const guiWidth=305,guiHeight=191,guiScale=3.28;
+export const guiWidth=305,guiHeight=191,guiScale=3;
 export const detach=2.87;
 
 // 匠魂 2 独立弓臂的 bow_limb.tmat.json 取 shortbow/limb_bottom，物品偏移 (4,-2)。
@@ -71,14 +71,36 @@ export function partSprite(id:string,sec:number):Png {
   return tex;
 }
 
-// 上半臂沿弧线由横至竖，下半臂按水平轴镜像。2D 和 3D 采用同一组格心与角度。
+// 锻造时的凹槽仍在原格。偏的是零件的重心，掩掉阶梯转弯的尖角，让两侧拼成一条弧。
+export const cell=({x,y}:Part)=>({x:17+18*x,y:31+18*y});
+const bend=[
+  [1.3,-.6,3], [-2.25,-.31,19], [-1.24,-1.77,29], [.95,2.74,43], [.14,-.47,78],
+];
 export function slot(part:Part){
-  const {x,y,id}=part;
-  const angle=id==='C'||id==='S'?0:[0,22,28,49,69][x];
-  return {x:17+18*x,y:31+18*y,angle:angle*Math.PI/180,flip:id!=='S'&&y>4?-1:1};
+  const {x,y}=cell(part);
+  const limb=part.id!=='C' && part.id!=='S';
+  const [dx,dy,degrees]=limb?bend[part.x]:[0,0,0];
+  const flip=limb&&part.y>4?-1:1;
+  return {x:x+dx,y:y+dy*flip,angle:rad(degrees),flip,size:limb?18:16};
+}
+
+// 槽中图标、组件计数与合成成品共享一条入槽时间线。下臂略迟于上臂，弓弦按顺序绷紧。
+export function latch(part: Part) {
+  if(part.id==='C')return 2.17;
+  if(part.id==='S')return 1.57+(part.y-1)*.081;
+  const order=[1,0,2,3,4][Number(part.id)];
+  return .9+order*.134+(part.y>4?.068:0);
 }
 export function placed(part:Part,sec:number){
-  const row=Math.abs(part.y-4);
-  const delay=part.id==='S'?.5+row*.08:part.id==='C'?1.01:(4-row)*.12;
-  return smoothstep(1.02,1.29,sec-delay);
+  return smoothstep(-.068,.087,sec-latch(part));
+}
+export const materials=[...limbTypes.map((n,i)=>({id:String(i),name:n+'弓臂',color:armLabelColors[i]})),
+  {id:'S',name:'闪耀多彩合金弓弦',color:'#84ffe2'},
+  {id:'C',name:'无尽催化剂',color:'#aafcff'}];
+export function installed(sec:number){
+  return materials.map(entry=>{
+    const batch=parts.filter(p=>p.id===entry.id && sec>=latch(p));
+    const times=batch.map(latch);
+    return {...entry,count:batch.length,arrived:Math.min(...times),changed:Math.max(...times)};
+  }).filter(line=>line.count>0).sort((a,b)=>a.arrived-b.arrived);
 }

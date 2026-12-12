@@ -1,8 +1,8 @@
 // 局部 Y 朝上。脚点取主世界原始 3×3 草地正中，弓、肩后和追拍一直用同一条世界方向。
 import { gameToScene, type Origin, type V3 } from '@engine/core/坐标.ts';
-import { fovToLens } from '@engine/core/机位.ts';
-import { deg, lerp, lerpV, rad, smoothstep } from '@engine/core/数学.ts';
-import { releaseSec } from '../../场/1-天陨/时间线.ts';
+import { fovToLens, lensToFov, rigSpline, type SplineKey } from '@engine/core/机位.ts';
+import { deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
+import { releaseSec, poseOrigin } from '../../场/1-天陨/时间线.ts';
 
 import { clearing, stageYaw, skyAngle, bearing, moonDir } from '../../场/1-天陨/起弓点.ts';
 export { clearing, stageYaw, moonDir };
@@ -11,25 +11,37 @@ const c = Math.cos(stageYaw), s = Math.sin(stageYaw);
 export const toWorld = ([x,y,z]: V3): V3 =>
   [clearing[0]+c*x+s*z, clearing[1]+y, clearing[2]-s*x+c*z];
 
-const openingBow: V3 = [.87,1.087,-2.82];
+const openingBow: V3 = [.87,1.755,-2.52];
 const artScale = 1.035;
+export const apertureDistance = 2.56;
 export const castProps = {skyAngle,bearing,openingBow,artScale};
 export const flight = (age:number) => Math.max(0,age)*389;
-const release = releaseSec-8;
+const release = releaseSec-poseOrigin;
 const lens = (eye: V3,target: V3,fov:number,roll=0) => ({eye,target,fov,roll});
 
+const mark=(t:number,pos:V3,tgt:V3,fov:number,roll:number):SplineKey=>
+  [t,{pos,tgt,lens:fovToLens(fov,16/9),roll}];
+// 交到手里之前和之后沿同一条摄影轨。弓转腕时镜头快半步从弦侧绕开，弦不会钉在眼前。
+const receive:SplineKey[]=[
+  mark(-2.75,[openingBow[0]+apertureDistance,openingBow[1],openingBow[2]],openingBow,36,0),
+  mark(-1.48,[3.41,1.74,-2.56],openingBow,36,.004),
+  mark(-.5,[3.12,1.57,-2.77],[.831,1.717,-2.5],36,.028),
+  mark(-.06,[3.,1.42,-2.69],[.752,1.606,-2.07],37,.019),
+  mark(.27,[3.05,1.33,-2.04],[.518,1.411,-1.344],41,-.008),
+  mark(.62,[2.81,1.14,-1.06],[.357,1.204,-.524],39,-.049),
+  mark(.884,[2.54,1.012,-.49],[.178,1.034,-.182],35,-.034),
+  mark(1.31,[2.768,.89,-.32],[.078,.932,.13],39,-.018),
+  mark(1.85,[2.84,.837,-.312],[.059,1.01,.232],39,-.006),
+  mark(2.25,[2.12,1.113,-.278],[.029,1.302,.326],31,-.041),
+  mark(2.92,[1.83,1.147,.052],[.016,1.304,.339],31.2,-.054),
+  mark(3.45,[2.31,1.039,.295],[0,1.219,.132],35.2,-.045),
+  mark(3.74,[2.38,.998,.382],[0,1.228,.072],35.9,-.035),
+];
+
 export function cameraAt(sec: number) {
-  if (sec<2.12) {
-    const open = smoothstep(.11,1.23,sec), turn = smoothstep(.87,2.58,sec);
-    // 原物品第一行透明，用其余 15 行可见像素的投影对齐上一镜。
-    const center: V3 = [openingBow[0],openingBow[1]-artScale/32,openingBow[2]];
-    const distance = artScale*(1/32+15/32/.72/Math.tan(rad(18)));
-    const eye = lerpV([center[0]+distance,center[1],center[2]], [3.05-.41*turn,.91-.05*turn,-1.12-.41*turn],open);
-    return lens(eye,lerpV(center,[0,.936+.08*turn,.19],open),36+5*open-2*turn,-.026*open);
-  }
-  if (sec<3.73) {
-    const slide = smoothstep(2.08,3.46,sec);
-    return lens([2.18+.14*slide,1.15-.09*slide,-.77+1.11*slide],[0,1.36-.12*slide,.49-.29*slide],32+4*slide,-.04);
+  if(sec<3.73){
+    const rig=rigSpline(receive,sec,{头:'停',endMode:'带速'});
+    return lens(rig.pos,rig.tgt,lensToFov(rig.lens,16/9),rig.roll);
   }
   if (sec<4.62) {
     const rise = smoothstep(3.61,4.90,sec);

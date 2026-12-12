@@ -5,6 +5,7 @@ import { placeCamera } from '@engine/core/three换算.ts';
 import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形视图.ts';
 import { locations, terrainIds } from '../../场/1-天陨/地形.ts';
+import { poseOrigin, handoverSec } from '../../场/1-天陨/时间线.ts';
 import { castRig, clearing } from './机位.ts';
 
 const {origin,farM:base,heightRange} = locations.earth;
@@ -22,4 +23,4 @@ export const castView = (sec:number): TerrainCanvasView => {
   };
 };
 
-export default defineTerrainView({width:1280,height:720,at:sec=>[castView(sec)]});
+export default defineTerrainView({width:1280,height:720,at:sec=>[castView(sec+handoverSec-poseOrigin)]});
