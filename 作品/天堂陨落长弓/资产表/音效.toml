@@ -255,3 +255,19 @@ id = "音效/天陨/山林轰塌"
 "license" = "LicenseRef-用户保留"
 "visibility" = "发布"
 "note" = "主世界植被、泥层与基岩合震"
+
+[["asset"]]
+id = "音效/天陨/block.anvil.use"
+"category" = "音效"
+"source" = "提取:天陨锻造声@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/天陨/block.anvil.use.ogg）"
+
+[["asset"]]
+id = "音效/天陨/tconstruct.little_saw"
+"category" = "音效"
+"source" = "提取:天陨锻造声@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/天陨/tconstruct.little_saw.ogg）"

@@ -706,3 +706,55 @@
 "license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "原文" = "All Rights Reserved", "依据" = "Dhanantry，Modrinth 标注 ARR。用户 2026-12-12 提供本地原件，决定用于本非商用动画。仅本机提取，未授予再分发权。" }
 "sourcePage" = "https://modrinth.com/mod/scapeandrunparasites"
 "purpose" = "天堂陨落长弓的邪狱龙与四阶段召唤柱。仅读取 1.12.2 部件树、原皮与发光层。"
+
+[["mods"]]
+"id" = "travelerstitles"
+"displayName" = "旅客头衔 Traveler's Titles"
+"file" = "TravelersTitles-1.20-Forge-4.0.2.jar"
+"version" = "1.20-Forge-4.0.2"
+"dest" = "缓存/mods/TravelersTitles-1.20-Forge-4.0.2.jar"
+"download" = "https://cdn.modrinth.com/data/JtifUr64/versions/oUSK4sOQ/TravelersTitles-1.20-Forge-4.0.2.jar"
+"sha256" = "e72bcce5e31ab2d5f09eff53697969b32e56c35801b3014e03d558b442b9d38b"
+"sha1" = "64a435eaa6e08fff5af2c720c3b6a40fe292f2f7"
+"license" = { "代码" = "LGPL-3.0-only", "资源" = "LGPL-3.0-only", "原文" = "LGPLv3", "依据" = "作者 YUNGNICKYOUNG。包内 META-INF/mods.toml 声明 LGPLv3，Modrinth 项目 JtifUr64 标为 LGPL-3.0-only，版本 oUSK4sOQ 支持 Minecraft 1.20 与 1.20.1 Forge。" }
+"sourcePage" = "https://modrinth.com/mod/travelers-titles/version/oUSK4sOQ"
+"purpose" = "《天堂陨落长弓》维度过场仅核对标题的默认参数及语言键，不执行模组，不提取或分发其程序、字体、贴图或音效。"
+
+[["mods"]]
+"id" = "tconevo"
+"displayName" = "匠魂进化 Tinkers' Evolution"
+"file" = "tconevo-1.12.2-1.2.0.jar"
+"version" = "1.12.2-1.2.0"
+"dest" = "缓存/mods/tconevo-1.12.2-1.2.0.jar"
+"download" = "https://mediafilez.forgecdn.net/files/10136/505/tconevo-1.12.2-1.2.0.jar"
+"sha256" = "46ac4d7b1139e6bacbb49c17816dcf90a26774339973e53a69d376c34040d10f"
+"sha1" = "86f5bde5983a2965dcc2aa33f70b49174bd71a53"
+"license" = { "代码" = "JSON", "资源" = "JSON", "原文" = "Modrinth 标为 JSON，CurseForge 列为 Custom License，含 Good, not Evil 条款，资源暂随包标记", "依据" = "https://www.curseforge.com/minecraft/mc-mods/tinkers-evolution/license" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/tinkers-evolution/files/10136505"
+"purpose" = "核对 1.12.2 材料注册、中文特性与着色参数，仅作静态资料"
+
+[["mods"]]
+"id" = "plustic_legacy"
+"displayName" = "PlusTiC 1.12 原分支"
+"file" = "plustic-9.2.1-original-mc1.12.2.jar"
+"version" = "9.2.1-original-mc1.12.2"
+"dest" = "缓存/mods/plustic-9.2.1-original-mc1.12.2.jar"
+"download" = "https://mediafilez.forgecdn.net/files/5661/244/plustic-9.2.1-original-mc1.12.2.jar"
+"sha256" = "597bce7e22c05153c5102ef5cf361585b89369ce492a5001ab6ba0320008840d"
+"sha1" = "afd20c97a27bedae472cae22391aba242b410847"
+"license" = { "代码" = "Apache-2.0", "资源" = "Apache-2.0", "原文" = "Apache License Version 2.0, January 2004", "依据" = "https://github.com/queengooborg/PlusTiC-Reforged/blob/original/LICENSE.md" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/plustic-reforged/files/5661244"
+"purpose" = "天陨装配试样。仅查材料适用条件、色号、名称和特性，不运行或分发模组。"
+
+[["mods"]]
+"id" = "harkenscythe_legacy"
+"displayName" = "Harken Scythe: Resharpened"
+"file" = "HarkenScytheResharpened-1.12.2-1.5.1.jar"
+"version" = "1.12.2-1.5.1"
+"dest" = "缓存/mods/HarkenScytheResharpened-1.12.2-1.5.1.jar"
+"download" = "https://mediafilez.forgecdn.net/files/6842/654/HarkenScytheResharpened-1.12.2-1.5.1.jar"
+"sha256" = "4cb26c720c9939a5fac84656aaf8c2dbcee43f2c522c36db06456d505a611e5b"
+"sha1" = "d12aad2f2ee24cbf1dca2b40c81ef4e189ae87bd"
+"license" = { "代码" = "GPL-3.0-only", "资源" = "LicenseRef-用户保留", "原文" = "Code: GPLv3 / Assets: All Rights Reserved", "依据" = "https://www.curseforge.com/minecraft/mc-mods/harken-scythe-resharpened/license 及 https://github.com/Elite-Modding-Team/HarkenScytheResharpened/blob/main/LICENSE_ASSETS 。本次只核对材料注册事实，未提取或使用贴图。" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/harken-scythe-resharpened/files/6842654"
+"purpose" = "天陨装配试样。仅查材料适用条件、色号、名称和特性，不运行或分发模组。"

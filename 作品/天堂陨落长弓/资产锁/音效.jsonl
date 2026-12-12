@@ -1,3 +1,5 @@
+{"id":"音效/天陨/block.anvil.use","duration":1.250023,"lib":"store","loudness":-11,"peakDb":2.7,"sha256":"2a36ba49acd34967ecb30baf4aa892317b6bc4128131f61a91a08af11db07ab5","size":13633,"suffix":".ogg"}
+{"id":"音效/天陨/tconstruct.little_saw","duration":1.330499,"lib":"store","loudness":-26.7,"peakDb":-15.7,"sha256":"5010b6b4c855daa8f85bdd92b4d26bc50530b5fc87d212eaecd0211d54ad54d7","size":30496,"suffix":".ogg"}
 {"id":"音效/天陨/外环俯冲","duration":3.25,"lib":"store","loudness":-15.1,"peakDb":-3.5,"sha256":"170b70fd873a66da826664ee543296e50c0e85c2ff6fe057cf97f58af74bebdb","size":624044,"suffix":".wav"}
 {"id":"音效/天陨/天岛风铃","duration":3.87,"lib":"store","loudness":-16.7,"peakDb":-3.5,"sha256":"a88d7b1fb2993bd0ec28088d9130815d59232c29311214dc9caf65d2b46d126f","size":743084,"suffix":".wav"}
 {"id":"音效/天陨/天际金雨","duration":3.6,"lib":"store","loudness":-14.2,"peakDb":-3.5,"sha256":"c85acbda954ef29efc8f9799cce6afd4e981c9124f72c1d4e201b12048a3d4a6","size":691244,"suffix":".wav"}
