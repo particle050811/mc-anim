@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest';
+import { cuts, ejectaSites, scars, waveDelay, waveRadius } from './地壳.ts';
+import { endRainSites } from './末地远雨点.ts';
+import { rainSites } from './雨点.ts';
+import timeline, { scoreIn } from './时间线.ts';
+
+it('血月高音固定在原曲起势，低频和壳片随后到达',()=>{
+  expect(timeline.events.rupture.sec+scoreIn).toBeCloseTo(58,6);
+  expect(timeline.events.loose.sec).toBeLessThan(timeline.events.escape.sec);
+  expect(timeline.events.escape.sec).toBeLessThan(timeline.events.rupture.sec);
+});
+
+it('末地远景落点与近地镜头共用原点，排除重复的地表列',()=>{
+  const sites=[...rainSites('end'),...endRainSites()];
+  expect(new Set(sites.map(([x,,z])=>x+','+z)).size).toBe(sites.length);
+  expect(sites.length).toBeGreaterThan(10000);
+});
+
+it('四界冲击面经过碎块的格心时才抛起该格，末地能贯穿大于十七区块宽的岛群',()=>{
+  const realmList=['nether','end','sky','earth'] as const;
+  for(const realm of realmList){
+    const sites=scars(realm);
+    expect(sites[0].at).toBe(1.4);
+    expect(sites.length).toBeLessThanOrEqual(8);
+    expect(cuts(realm).every(({from,to})=>from.every((v,i)=>v<=to[i]))).toBe(true);
+    for(const hole of sites){
+      const sampled=ejectaSites(realm,hole);
+      expect(sampled.length).toBeGreaterThan(0);
+      const worst=Math.max(...sampled.map(([x,,z])=>{
+        const d=Math.hypot(x-hole.x,z-hole.z);
+        const t=hole.at+waveDelay(realm,hole,d);
+        return Math.abs(waveRadius(realm,hole,t)-d);
+      }));
+      expect(worst).toBeLessThan(1e-6);
+    }
+  }
+  expect(scars('end').every(s=>s.r*2>17*16)).toBe(true);
+});
