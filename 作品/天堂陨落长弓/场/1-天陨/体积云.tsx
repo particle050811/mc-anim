@@ -104,7 +104,13 @@ float fogAt(vec3 p,bool fine,out vec2 edge){
   #ifdef EARTH
     // 日轮周围的天空在冲击过后重新打开。
     float off=length(p.xz-observer.xz-(p.y-observer.y)*sun.xz/sun.y);
-    hold*=mix(1.,smoothstep(.73,2.82,off),smoothstep(3.82,4.75,clockSec));
+    // 长焦时让卷云进入原先留给大日面的空隙。只量光路横截面，沿太阳方向走的阴影采样共用一道缝。
+    float focusSky=smoothstep(4.89,5.87,clockSec)*(1.-smoothstep(6.42,7.46,clockSec));
+    vec3 sight=p-observer;
+    vec3 transverse=sight-sun*dot(sight,sun);
+    float aperture=length(transverse*vec3(.77,1.19,.77));
+    float gap=mix(smoothstep(.73,2.82,off),smoothstep(.155,.492,aperture),focusSky);
+    hold*=mix(1.,gap,smoothstep(3.82,4.75,clockSec));
   #endif
   #ifdef ISLANDS
     for(int j=0;j<5;j++){
@@ -202,6 +208,14 @@ void main(){
     vec3 sky=vec3(.165,.27,.47)*cavity+vec3(.10,.11,.16)*height;
     sky+=vec3(1.12,1.035,.93)*lit*(.79+.68*pow(forward,7.));
     vec3 c=mix(tint,sky,daylight);
+    #ifdef EARTH
+      // 只让透光的薄云偏金，保留云底的紫灰。镜头落回山谷后，金边逐渐转成偏暖的日光。
+      float sunrise=smoothstep(4.2,6.35,clockSec)*(1.-.41*smoothstep(7.43,9.1,clockSec));
+      float sunward=smoothstep(.72,.995,forward)*lit;
+      float skimming=sunward*lit*(1.-smoothstep(.09,.58,mass));
+      c*=mix(vec3(1.),vec3(1.047,.947,.786),sunrise*sunward);
+      c+=vec3(.181,.075,.013)*sunrise*skimming;
+    #endif
     #ifdef SURGE
       // 迎向月冕的表层向光走四格就出云，只有这种斜面留金边。深处由暗紫天光填充。
       float dusk=.11+.89*smoothstep(.1,.82,p.y);

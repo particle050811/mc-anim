@@ -4,6 +4,7 @@ import { png } from '@engine/model/贴图.ts';
 import farField from 'asset:贴图/天陨/末地分布外圈';
 import nearField from 'asset:贴图/天陨/末地分布内圈';
 import { mulberry32 } from '@engine/core/数学.ts';
+import { infectionPattern } from '../../场/1-天陨/菌床.ts';
 import { endCoast, islandCoverage } from './岛影.ts';
 import { Purge } from '../../场/1-天陨/清场.tsx';
 import { endRingRadius, locations } from '../../场/1-天陨/地形.ts';
@@ -33,7 +34,7 @@ uniform vec4 region;
 uniform sampler2D coast, nearMap, farMap;
 uniform vec3 wounds[6];
 uniform vec2 origin;
-`+space+/* glsl */ `
+`+space+infectionPattern+/* glsl */ `
 float islandLength(float b) {
   float cycles=floor(.5*b);
   return cycles+clamp(b-2.*cycles,0.,1.);
@@ -100,12 +101,10 @@ void main() {
   farStone+=vec3(.26,1.21,2.65)*(rim*(.62+.99*grain)+flare*.18)*(.69+ridge);
   // 核心区的寄染估算与大地崩解共用散布坐标和阈值。细于采样足迹的颗粒按面积平均，
   // 在岛群刚可辨认时把该处交给负责真实方块的同一份材质，避免近景再换一次色块。
-  float colony=1.-smoothstep(.45,.96,spread);
-  float lobe=.705+veil(bed+3.7/.041,1./.041,footprint)+.41*veil(bed,1./.18,footprint);
-  float mark=lobe*.71+.085+colony*.46;
-  float red=smoothstep(.63,1.18,mark)*(1.-smoothstep(.82,.99,spread));
+  vec3 growth=mycelium(bed,spread,footprint);
+  float red=growth.x;
   vec3 rock=vec3(.391,.351,.235)*(.93+.13*grain+.21*ridge);
-  vec3 tissue=vec3(.216,.011,.014);
+  vec3 tissue=vec3(.114,.009,.033)*(.21+growth.z*1.32)+vec3(.026,.003,.008)*growth.y;
   // 末地石上的紫颂斑点在同一世界格内保持不动，随纹素逐步可辨。
   float chorus=smoothstep(.54,.75,.56*field(floor(world/6.)*.089)+.44*fleck);
   rock=mix(rock,vec3(.071,.039,.115),blocks*chorus*.59);

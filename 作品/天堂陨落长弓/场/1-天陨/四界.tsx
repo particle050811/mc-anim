@@ -6,13 +6,13 @@ import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
 import { Clouds } from './体积云.tsx';
-import { EclipseRemnants, eclipseDay } from './日蚀残片.tsx';
+import { EclipseRemnants, dawnSlope, eclipseDay } from './日蚀残片.tsx';
 import { BreakableWorld } from './大地崩解.tsx';
 import { useBlockTextureAnimation, type AnimatedBlockTexture } from '@engine/voxel/贴图动画.ts';
 import fire from 'asset:贴图/方块动画/minecraft/block/fire_0';
 import flame from 'asset:贴图/方块动画/minecraft/block/fire_1';
 import { Stage, Sky } from './星幕.tsx';
-import { anchor, domainView, endTerrainVisible, type Realm } from './地形.ts';
+import { anchor, dawnBearing, domainView, endTerrainVisible, type Realm } from './地形.ts';
 
 type Frame = { realm: Realm; sec: number };
 
@@ -37,7 +37,7 @@ const daySky = /* glsl */ `
 uniform float clearSky, heaven, floorAngle;
 void main() {
   vec3 d = normalize(direction);
-  vec3 sun = normalize(mix(vec3(-.68,.34,.66),vec3(.44,.31,-.85),heaven));
+  vec3 sun = normalize(mix(vec3(${dawnBearing.join(',')}),vec3(.44,.31,-.85),heaven));
   float above = smoothstep(-.08,.8,d.y);
   vec3 horizon = mix(vec3(.76,.55,.36),vec3(.55,.74,.94),heaven);
   vec3 zenith = mix(vec3(.011,.147,.435),vec3(.053,.52,.81),heaven);
@@ -52,23 +52,57 @@ void main() {
   float facing = max(dot(d,sun),0.);
   vec3 right = normalize(cross(sun,vec3(0.,1.,0.)));
   vec3 up = cross(right,sun);
-  float edge = max(abs(dot(d,right)),abs(dot(d,up)));
-  float disc = step(.9,facing) * (1. - smoothstep(.047,.047 + max(.001, fwidth(edge)),edge));
-  float veil=exp(-max(edge-.046,0.)*21.)*step(.89,facing);
-  // 日面早已从破口里露出，地表要等余壳瓦解后才由近及远复明。
-  float windowLight=max(clearSky,.72*smoothstep(4.2,4.86,time));
-  vec3 corona=mix(vec3(1.,.29,.067),vec3(1.,.76,.39),clearSky);
-  c += windowLight*corona*(pow(facing,23.)*.26+veil*.39+disc*5.2);
+  vec2 arc=vec2(dot(d,right),dot(d,up));
+  float edge=max(abs(arc.x),abs(arc.y));
+  // 将视线投到垂直日心的平面。方日的半高与半宽沿用实距全食的视直径，边缘以像素足迹过渡。
+  vec2 p=arc/(max(.1,facing)*${dawnSlope});
+  float r=max(abs(p.x),abs(p.y));
+  float aa=max(.0015,.62*fwidth(r));
+  float face=1.-smoothstep(1.-aa,1.+aa,r);
+  float edgeWidth=max(.001,fwidth(edge));
+  if(heaven>.5){
+    float disc=step(.9,facing)*(1.-smoothstep(.047,.047+edgeWidth,edge));
+    float veil=exp(-max(edge-.046,0.)*21.)*step(.89,facing);
+    c+=vec3(1.,.76,.39)*(pow(facing,23.)*.26+veil*.39+disc*5.2);
+  } else if(time>4.2 && facing>.48){
+    // 用方日半边长量距离。高亮从日心往外走，早期的金红日面低于泛光门槛，留出残片的暗部。
+    float radius=length(p);
+    float first=smoothstep(4.2,4.86,time);
+    float amber=smoothstep(4.63,6.49,time);
+    float clear=smoothstep(6.34,7.94,time);
+    float settle=smoothstep(7.61,9.1,time);
+    float distanceToEdge=max(r-1.,0.);
+    float limb=min(1.,.54*r*r+.23*dot(p,p));
+    vec3 source=mix(vec3(1.055,.31,.059),vec3(1.482,.788,.236),amber);
+    source+=vec3(.46,.425,.47)*clear;
+    source-=(vec3(.25,.114,.029)+vec3(.17,.256,.171)*clear)*limb;
+
+    // 左上和右下的壳片遮掉两片日芒。破口张开时薄云先受光，散射在镜头回落时渐退。
+    vec2 bearing=p/max(.9,radius);
+    float left=smoothstep(.64,.92,dot(bearing,vec2(-.966,.259)))*(1.-smoothstep(5.93,7.03,time));
+    float rightShadow=smoothstep(.71,.96,dot(bearing,vec2(.848,-.53)))*(1.-smoothstep(6.18,7.26,time));
+    float channel=(1.-.9*left)*(1.-.93*rightShadow);
+    float haze=smoothstep(.25,.76,wisp);
+    float scatter=field(bearing*(4.3+1.1*amber)+p*.19+vec2(.34*time,.19*haze));
+    float broken=smoothstep(.37,.87,scatter)*(.31+.69*haze);
+    float shafts=channel*broken*exp(-.31*distanceToEdge)*(.65+.35*amber)*(1.-.89*clear);
+    float envelope=first*smoothstep(.48,.92,facing);
+    float glow=exp(-1.31*distanceToEdge)*(.24+.18*clear)+exp(-.33*radius)*(.14+.22*clear);
+    vec3 sunTint=mix(vec3(1.,.25,.06),vec3(1.,.675,.31),clearSky);
+    // 大气散射随视线与日心的夹角变化，保持远景暖色范围和太阳本体的视角各自独立。
+    float air=exp(-6.7*length(arc))*(.54+.46*haze);
+    c+=sunTint*envelope*(glow+shafts*.21+air*(.155+.34*clear));
+    // 云下的长光留在山脊上方，低处由原有地平雾接管。
+    float bank=exp(-8.1*abs(d.y-.161))*(.37+.63*haze);
+    c+=vec3(.317,.142,.035)*bank*envelope*clear*(1.-.23*settle);
+    c=mix(c,source,first*face);
+  }
   // 贯穿世界后能透过基岩的断口看见虚空，天底不受日出增亮。
   vec3 abyss=vec3(.00092,.00131,.0052)+cosmos(d)*mix(.062,.16,heaven);
   // 远山外缘融进同色雾，只在能向下看穿岩层的位置露出星空。
   vec3 mist=mix(vec3(.138,.045,.130),vec3(.751,.578,.432),clearSky);
   float corridor=smoothstep(floorAngle*.67,floorAngle*1.02,-d.y);
   c=mix(mist,c,max(heaven,smoothstep(-.027,.128,d.y)));
-  vec2 arc=vec2(dot(d,right),dot(d,up));
-  float rays=field(arc/max(.0001,length(arc))*16.3+vec2(.03*time,.05));
-  float gap=exp(-3.1*length(arc));
-  c+=vec3(.43,.23,.07)*gap*rays*rays*smoothstep(-.04,.23,d.y)*windowLight*(1.-heaven);
   c=mix(c,abyss,mix(corridor,smoothstep(.026,.19,-d.y),heaven));
   gl_FragColor = vec4(c,1.);
 }`;
@@ -88,7 +122,7 @@ const light: Record<Realm, Atmosphere> = {
   nether: { sky: '#ffc3a5', ground: '#ff5f28', fill: 1.55, key: '#ff9a5a', direct: 2.8, dir: [-6, 5, -3], fog: '#762416', near: 37 },
   end: { sky: '#cab3ff', ground: '#a56ad4', fill: .85, key: '#ffeab9', direct: 1.27, dir: [4, 5, 7], fog: '#602574', near: 58 },
   sky: { sky: '#d1f2ff', ground: '#88b9cb', fill: 1.53, key: '#ffe4a9', direct: 3.6, dir: [.44, .31, -.85], fog: '#6c9fc7', near: 92 },
-  earth: { sky: '#bfb5f6', ground: '#694457', fill: 1.05, key: '#ffa790', direct: 1.9, dir: [-.68, .34, .66], fog: '#683c65', near: 68 },
+  earth: { sky: '#bfb5f6', ground: '#694457', fill: 1.05, key: '#ffa790', direct: 1.9, dir: dawnBearing, fog: '#683c65', near: 68 },
 };
 
 function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {

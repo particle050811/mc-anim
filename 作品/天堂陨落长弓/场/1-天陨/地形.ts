@@ -21,6 +21,10 @@ export const locations: Record<Realm, Location> = {
 };
 
 const aspect = 1280 / 720;
+export const dawnBearing: V3 = [-.68,.34,.66];
+// 地形相机是 Z 朝上的场景坐标。变焦只在天光占满画幅的几秒起作用。
+const dawnAxis=gameToScene(dawnBearing).map(v=>v/Math.hypot(...dawnBearing));
+const dawnZoom=(sec:number)=>Math.exp(Math.log(6.4)*smoothstep(4.79,5.98,sec)*(1-smoothstep(6.29,7.52,sec)));
 const key = (sec: number, eye: V3, target: V3, fov: number, roll: number): SplineKey =>
   [sec, { pos: gameToScene(eye), tgt: gameToScene(target), lens: fovToLens(fov, aspect), roll }];
 
@@ -229,7 +233,15 @@ const followPath = (realm: Realm, sec: number) => {
 const pose=(realm:Realm,sec:number)=>{
   const rig=followPath(realm,sec);
   const t=sec-1.4;
-  if(t<=0||t>.63||realm==='earth')return rig;
+  if(realm==='earth'){
+    const zoom=dawnZoom(sec);
+    if(zoom===1)return rig;
+    // 只收短视线偏离日心的横向分量，焦距按相反比例放大。日心不跟随机位移动。
+    const depth=dawnAxis.reduce((d,v,i)=>d+v*(rig.tgt[i]!-rig.pos[i]!),0);
+    const tgt=rig.tgt.map((v,i)=>lerp(rig.pos[i]!+depth*dawnAxis[i]!,v,1/zoom)) as V3;
+    return {...rig,tgt,lens:rig.lens*zoom,roll:(rig.roll??0)/zoom};
+  }
+  if(t<=0||t>.63)return rig;
   const power=realm==='nether'?1.13:realm==='end'?.81:.94;
   const amplitude=power*smoothstep(0,.022,t)*Math.exp(-t*8.86)*(1-smoothstep(.44,.63,t));
   const dip=amplitude*(Math.sin(59*t)*.81+.31*Math.sin(131*t));
@@ -269,7 +281,7 @@ export const domainView = (realm: Realm, sec: number): TerrainCanvasView => {
     heightRange,
     pixel: LevelParams.视频.pixel,
     place(camera, ratio) {
-      placeCamera(camera, { ...rig, pos, tgt }, ratio, { near: Math.max(.075,rig.pos[2]/2500,realm==='earth'?2*smoothstep(4.05,4.46,sec):0), far: Math.max(realm==='earth'&&sec>4?3400:520,farM*1.3,realm==='end'?rig.pos[2]*3.82*(1-smoothstep(.03,.37,sec)):0) });
+      placeCamera(camera, { ...rig, pos, tgt }, ratio, { near: Math.max(.075,rig.pos[2]/2500,realm==='earth'?2*dawnZoom(sec)*smoothstep(4.05,4.46,sec):0), far: Math.max(realm==='earth'&&sec>4?3400:520,farM*1.3,realm==='end'?rig.pos[2]*3.82*(1-smoothstep(.03,.37,sec)):0) });
       return pos;
     },
   };

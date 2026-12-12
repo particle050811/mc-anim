@@ -13,6 +13,8 @@ import malignant from 'asset:贴图/天陨/malignant_flesh';
 import tendon from 'asset:贴图/天陨/fibrous_flesh';
 import { anchor, locations, terrainIds, type Realm } from './地形.ts';
 import { cuts, frontRadius, scarCapacity, scars, waveRadius } from './地壳.ts';
+import { infectionPattern } from './菌床.ts';
+import { scorchedWallGLSL } from './焚痕.tsx';
 
 const none: LandmarkCutout[]=[];
 type WorldProps={
@@ -24,17 +26,7 @@ uniform vec4 wounds[${scarCapacity}];
 uniform vec3 boundaryColor;
 uniform float groundTime, cave, allClear, cloudIsland, homeland;
 uniform sampler2D infectionTex, tendonTex;
-float colonyHash(vec2 xy){
-  vec3 p=fract(xy.xyx*vec3(.1031,.1030,.0973));
-  p+=dot(p,p.yzx+33.33);
-  return fract((p.x+p.y)*p.z);
-}
-float colonyValue(vec2 p){
-  vec2 i=floor(p),f=fract(p);
-  f=f*f*(3.-2.*f);
-  return mix(mix(colonyHash(i),colonyHash(i+vec2(1.,0.)),f.x),
-    mix(colonyHash(i+vec2(0.,1.)),colonyHash(i+1.),f.x),f.y);
-}
+${infectionPattern}
 `;
 const fracture=/* glsl */ `
   vec2 bed=floor(localHit.xz+.5);
@@ -65,25 +57,33 @@ const pigment=/* glsl */ `
   vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
   #ifndef POST_IMPACT
     vec2 uv=side.y>.5?localHit.xz:(side.z>.5?localHit.xy:localHit.zy);
-    float grain=colonyHash(bed);
-    float lobes=colonyValue(bed*.041+3.7)+.41*colonyValue(bed*.18);
-    float density=1.-smoothstep(.45,.96,spread);
-    float mark=lobes*.71+grain*.17+density*.46;
-    float mask=smoothstep(.83,.95,mark)*falloff*(1.-smoothstep(.82,.99,spread));
+    vec2 wallBed=bed+(1.-side.y)*floor(localHit.y)*vec2(.52,.83);
+    float footprint=max(.1,max(length(dFdx(localHit)),length(dFdy(localHit))));
+    vec3 bloom=mycelium(wallBed,spread,footprint);
+    // 两处草地的低侧留暗红细脉，离开主丘后恢复原有菌床分布；高处悬岛与裸崖仍按原空间分布。
+    float mask=bloom.x*falloff, vein=bloom.y;
+    if(max(cloudIsland,homeland)>.5 && dot(bed,bed)<400. && abs(localHit.y)<8.5){
+      float nerve=colonyBand(bed+vec2(38.,-27.),.088,footprint);
+      float low=1.-smoothstep(2.5,8.5,abs(localHit.y));
+      float apron=1.-smoothstep(10.,18.,length(bed)+(nerve-.5)*4.);
+      mask=max(mask,low*apron*(.62+.28*smoothstep(.19,.70,nerve)));
+    }
+    float tone=bloom.z;
     vec2 tile=fract(uv+vec2(.5,side.y>.5?.5:0.));
-    vec3 skin=mix(texture2D(infectionTex,tile).rgb,texture2D(tendonTex,tile).rgb,step(.68,grain));
-    float distanceMix=smoothstep(39.,110.,-vViewPosition.z);
-    skin=mix(skin,vec3(.182,.013,.021),distanceMix);
-    vec3 diseased=skin*vec3(.84,.28,.44)*(.58+grain*.8);
-    float vein=1.-smoothstep(.025,.088,abs(lobes-.66));
-    float pulse=.65+.35*sin(groundTime*7.38-length(bed)*.17);
-    outgoingLight=mix(outgoingLight,diseased*(.51+side.y*.42),mask*.92);
-    outgoingLight+=vec3(.47,.018,.002)*vein*mask*pulse;
-    outgoingLight+=vec3(.9,.24,.031)*mask*step(.984,grain)*pulse;
+    vec3 skin=mix(texture2D(infectionTex,tile).rgb,texture2D(tendonTex,tile).rgb,
+        smoothstep(.47,.84,vein*.5+.55*tone));
+    float distanceMix=smoothstep(44.,139.,length(vViewPosition));
+    skin=mix(skin*vec3(.76,.52,1.04),vec3(.121,.014,.029),distanceMix);
+    vec3 flesh=skin*mix(vec3(.23,.32,.74),vec3(1.12,.81,.84),smoothstep(.26,.85,tone));
+    vec3 scattered=clamp(outgoingLight/max(diffuseColor.rgb,vec3(.043)),vec3(.14,.096,.24),vec3(1.94));
+    float pulse=.68+.32*sin(groundTime*7.38-length(bed)*.12+tone*2.9);
+    float wet=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),.0,1.),4.);
+    vec3 infected=flesh*mix(vec3(.64,.55,.72),scattered,.72)*(.63+.32*side.y);
+    infected+=vec3(.043,.005,.012)*vein*(.45+.84*pulse)*smoothstep(.31,.68,tone);
+    infected+=vec3(.071,.069,.092)*wet*(.2+.8*vein)*smoothstep(.25,.72,tone);
+    outgoingLight=mix(outgoingLight,infected,.965*mask);
   #else
-    float stone=(1.-smoothstep(.78,1.07,spread))*smoothstep(4.,49.,-localHit.y);
-    outgoingLight*=mix(vec3(1.),vec3(.51,.28,.28),stone*.8);
-    outgoingLight+=.086*boundaryColor*stone;
+    ${scorchedWallGLSL}
     if(homeland>.5&&groundTime>5.2){
       // 远山先接光，林地再变暖。明暗交界在真实世界坐标中推进，视角拉远时不会跟着屏幕走。
       float ground=dot(localHit.xz,vec2(-.715,.699))+.79*localHit.y;
@@ -98,6 +98,10 @@ const pigment=/* glsl */ `
   float branch=colonyValue(.112*bed)+.32*colonyValue(.47*bed);
   float seam=1.-smoothstep(.019,.074,abs(branch-.637));
   float advance=step(0.,front)*(1.-smoothstep(0.,11.+5.*seam,front));
+  #ifdef POST_IMPACT
+    // POST 始终只在波前内可见；全部贯穿后，原波前外的部分也不能残留常亮的圆圈。
+    advance=0.;
+  #endif
   outgoingLight+=boundaryColor*falloff*(waveHot*(.41+1.23*branch*branch)+seam*advance*1.24)
     *mix(1.,.28+.72*side.y,cloudIsland);
 `;

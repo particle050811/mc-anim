@@ -3,17 +3,21 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { clamp01, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { sunArcseconds } from './天体.ts';
+import { dawnBearing } from './地形.ts';
 
 export const eclipseDay = (sec: number) =>
   .085 * smoothstep(4.45, 5.65, sec) + .915 * smoothstep(5.54, 8.15, sec);
 
-const sun = new T.Vector3(-.68, .34, .66).normalize();
+// 与前半片共用方日视直径。代理面距离只影响深度排序，视半角不随镜头推拉改变。
+export const dawnSlope = Math.tan(rad(sunArcseconds/7200));
+const sun = new T.Vector3(...dawnBearing).normalize();
 const right = sun.clone().cross(new T.Vector3(0, 1, 0)).normalize();
 const up = right.clone().cross(sun);
 const skyTurn = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, sun.clone().negate()));
 const distance = 2250;
-const halfSun = distance * .047 / Math.sqrt(1 - .047 ** 2);
+const halfSun = distance * dawnSlope;
 const { sin, cos, abs } = Math;
 type Triplet = T.Vector3Tuple;
 type Plate = [center: Triplet, cells: Triplet, angle: Triplet, drift: Triplet, endSec: number, curl?: number];
@@ -136,18 +140,20 @@ void main(){
   vec3 inward=normalize(vec3(-p.xy,-.47));
   float skin=residue.x, seed=residue.y, pulse=residue.z, ash=residue.w;
   float face=max(0.,dot(n,normalize(vec3(-.53,.61,.48))));
-  float rim=pow(max(0.,dot(n,inward)),1.53);
+  float rim=max(0.,dot(n,inward));
+  float glint=rim*rim*rim*(1.-.62*abs(n.z));
   float slab=1.-smoothstep(.22,.44,skin);
   float vein=.4+.6*seed;
   float bounce=(.19+.59*max(0.,n.y))*(.47+.53*day);
-  vec3 iron=vec3(.019,.004,.008)+vec3(.038,.031,.048)*bounce;
-  iron+=vec3(.31,.007,.014)*skin*skin*(.35+.59*face+.28*seed);
-  iron+=vec3(1.31,.021,.008)*pulse;
-  iron+=vec3(.39,.045,.008)*slab*vein*rim;
-  iron+=vec3(1.63,.49,.079)*rim*vein*(.35+day);
-  iron+=vec3(.18,.081,.032)*day/(.96+dot(p.xy,p.xy));
-  vec3 ember=mix(vec3(.68,.102,.026),vec3(2.39,1.16,.28),seed*seed);
-  light=mix(iron,ember*(.58+.58*rim+.22*face),ash);
+  // 迎日的断口呈铜红，最掠视的一道棱才吃到金光。外皮的亮度主要来自仍在搏动的血脉。
+  vec3 iron=vec3(.016,.0035,.008)+vec3(.031,.028,.052)*bounce;
+  iron+=vec3(.385,.009,.017)*skin*skin*(.29+.68*face+.26*seed);
+  iron+=vec3(1.43,.034,.009)*pulse;
+  iron+=vec3(.38,.041,.008)*slab*vein*rim*rim;
+  iron+=vec3(1.46,.473,.097)*glint*vein*(.42+.83*day);
+  iron+=vec3(.082,.051,.043)*day/(.96+dot(p.xy,p.xy));
+  vec3 ember=mix(vec3(.425,.043,.013),vec3(1.82,.717,.128),seed*seed*seed);
+  light=mix(iron,ember*(.57+.53*rim+.18*face),ash);
   tile=uv;
   grain=seed;
   gl_Position=projectionMatrix*modelViewMatrix*p;
@@ -182,7 +188,7 @@ function shellField() {
 
   function draw(sec:number) {
     const elapsed=sec-4.6;
-    const alive=1-smoothstep(5.26,6.91,sec);
+    const alive=1-smoothstep(5.62,7.03,sec);
     material.uniforms.day.value=eclipseDay(sec);
     let used=0;
     for(const slab of slabs) {
@@ -206,7 +212,7 @@ function shellField() {
         scale.copy(size).multiplyScalar((1-loss)*(1+glow*.05*pulse));
         if(scale.x<.0018) continue;
         mesh.setMatrixAt(used,matrix.compose(pos,rot,scale));
-        const blush=glow*(.31*alive+.73*pulse);
+        const blush=glow*(.41*alive+.63*pulse);
         const ash=dust ? .12+.84*glow : .83*smoothstep(.04,.36,loose);
         state.setXYZW(used++,skin,seed,blush,ash);
       }
@@ -218,35 +224,6 @@ function shellField() {
   return {mesh,draw,dispose:()=>{mesh.dispose();geometry.dispose();material.dispose();}};
 }
 
-// 日芒在壳片后面，先受实体深度遮挡，再由体积云衰减。天空接管日面后只留下原本的天光。
-const shaftDepth = 3.2;
-const shaftVertex = /* glsl */ `
-varying vec2 plane;
-void main(){
-  plane=position.xy;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-}`;
-const shaftPixel = /* glsl */ `
-varying vec2 plane;
-uniform float sec;
-float shaft(vec2 p, float slope, float width){
-  float d=abs(p.y-p.x*slope);
-  return exp(-d/(width+.011*abs(p.x))-.56*abs(p.x));
-}
-void main(){
-  vec2 p=plane;
-  float limb=max(abs(p.x),abs(p.y));
-  float warmth=smoothstep(4.23,4.88,sec)*(1.-smoothstep(5.28,6.75,sec));
-  float leak=smoothstep(4.55,6.41,sec)*(1.-smoothstep(6.52,7.84,sec));
-  float sun=1.-smoothstep(.996,1.008+fwidth(limb),limb);
-  float strands=.61*shaft(p,.164,.019)+.22*shaft(p,.224,.025)+.23*shaft(p,-.397,.043);
-  strands*=1.-smoothstep(3.7,5.6,abs(p.x));
-  strands*=1.-smoothstep(2.1,2.7,abs(p.y));
-  vec3 c=vec3(1.,.325,.052)*warmth*(sun*.39+.18*exp(-2.82*max(0.,limb-.94)));
-  c+=vec3(1.,.64,.235)*strands*(.43*warmth+.93*leak);
-  gl_FragColor=vec4(c,1.);
-}`;
-
 function Debris({sec}:{sec:number}) {
   const camera=useThree(s=>s.camera);
   const field=useMemo(shellField,[]);
@@ -255,11 +232,6 @@ function Debris({sec}:{sec:number}) {
   const center=camera.position.clone().addScaledVector(sun,distance);
   return <group position={center} quaternion={skyTurn} scale={halfSun}>
     <primitive object={field.mesh}/>
-    <mesh position={[0,0,-shaftDepth]} scale={1+shaftDepth*halfSun/distance} renderOrder={1} frustumCulled={false}>
-      <planeGeometry args={[11.2,5.4]}/>
-      <shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending}
-        vertexShader={shaftVertex} fragmentShader={shaftPixel} uniforms={{sec:{value:sec}}}/>
-    </mesh>
   </group>;
 }
 
