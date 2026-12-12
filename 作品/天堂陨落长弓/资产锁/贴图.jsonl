@@ -1,8 +1,16 @@
 {"id":"贴图/天陨/fibrous_flesh","lib":"store","sha256":"2fc082e30dbce96d4fa3a341a244011b4aad11d0d25ed8da7b1464df587e1eff","size":456,"suffix":".png"}
 {"id":"贴图/天陨/malignant_flesh","lib":"store","sha256":"ba130a2947f441755cbe3040d49c58428ee57d3b7b84017b2640513dd48d36a0","size":597,"suffix":".png"}
 {"id":"贴图/天陨/primal_flesh","lib":"store","sha256":"4041d923a2087d6d5902e8ed0f87caf8574579b09804453dfbc5eca03058e47c","size":560,"suffix":".png"}
+{"id":"贴图/天陨/一阶召唤柱","lib":"store","sha256":"bf10b6ace7a7982141747fd39f257e809ecef0502e2f22f6d6eb3d2a1a742992","size":4044,"suffix":".png"}
+{"id":"贴图/天陨/一阶召唤柱发光","lib":"store","sha256":"daad26df2ecd28e3e18bb621f57cafc0ef98282fb1cddb4dcae8e361806dbf2e","size":982,"suffix":".png"}
+{"id":"贴图/天陨/三阶召唤柱","lib":"store","sha256":"6a4b121ec062a5b6f3d6dda1bf63c1cba7e0ebf3724bfcb83e46bb01eb7d24d2","size":34532,"suffix":".png"}
+{"id":"贴图/天陨/三阶召唤柱发光","lib":"store","sha256":"276c7a116f49e2c771a5ed2b945d0e34dd82e366d26c705b805a24812de6eefb","size":9605,"suffix":".png"}
+{"id":"贴图/天陨/二阶召唤柱","lib":"store","sha256":"5cda129d9c2dc1a828462e21b7b483a9d48ddc627e08db165f56db7a5b1678f1","size":6912,"suffix":".png"}
+{"id":"贴图/天陨/二阶召唤柱发光","lib":"store","sha256":"3a9fe6a3668565899dc1dc4c4f9d30830495c9da0142e99f16f008dd69900c39","size":1339,"suffix":".png"}
 {"id":"贴图/天陨/冶炼炉","lib":"store","sha256":"63dead052ead669963a654ee9ea719feddbe65d3003cbd13256938f12d6cb781","size":489,"suffix":".png"}
 {"id":"贴图/天陨/台面","lib":"store","sha256":"1dc7978697016d34cb5b21ac0d799b1b1196b3ed83ca3577942e5c5ee5d16430","size":427,"suffix":".png"}
+{"id":"贴图/天陨/四阶召唤柱","lib":"store","sha256":"1fd9b43c92a563bc46b8069197061ebc77e1bc5374fd62881a60771a638b291a","size":63830,"suffix":".png"}
+{"id":"贴图/天陨/四阶召唤柱发光","lib":"store","sha256":"dfb5e9f77cd3a14ca3381191f970c185d8e3d7f386ff37ea71adfb1574814d7a","size":21814,"suffix":".png"}
 {"id":"贴图/天陨/弓弦","lib":"store","sha256":"5912b6aee57a521d3ccc1400b001b27ed7a8a0a30d36465c998a4b08b5972f9d","size":408,"suffix":".png"}
 {"id":"贴图/天陨/弓臂底图","lib":"store","sha256":"7ff1c20830c7faa4b2f9a5819f48cb13d9c5111a900106e7285dfd7ff58aea3b","size":145,"suffix":".png"}
 {"id":"贴图/天陨/待机","lib":"store","sha256":"866a46a56c20233621f97585fc4ef0abe64618c2803a5170bd62f46df00b5bd2","size":3850,"suffix":".png"}
@@ -25,6 +33,7 @@
 {"id":"贴图/天陨/血肉牛","lib":"store","sha256":"7283991fa703bb7c44b52b9df804f9b05277bd7a73714dade1ac4e04e546174a","size":2900,"suffix":".png"}
 {"id":"贴图/天陨/血肉猪","lib":"store","sha256":"8c220c37f0e57dd10029e82a5f75f80764f6e7ddcf0eff0bd9c200658c7e9ad4","size":2189,"suffix":".png"}
 {"id":"贴图/天陨/装配台","lib":"store","sha256":"4a0720e069e2539614c02fd10ab7bfe2e3032f5eb16c858cdeeafdd862c69cbc","size":3467,"suffix":".png"}
+{"id":"贴图/天陨/邪狱龙","lib":"store","sha256":"d47286e4c140997fe6488bff1076a0c7bf7f3bce4bd892458d9a7128b3c89153","size":92246,"suffix":".png"}
 {"id":"贴图/天陨/闪耀多彩合金","lib":"store","sha256":"c856522e8d7c9d01c73679d32eae3157293a87d94230e50b133316cb67a1346d","size":8620,"suffix":".png"}
 {"id":"贴图/物品/梦云光环","lib":"store","sha256":"67ff2dbd5b8a43bf37e59673a1c1d09317b4f0fb6dcc90b941837d2ed7c05f36","size":659,"suffix":".png"}
 {"id":"贴图/物品/梦云水晶","lib":"store","sha256":"42497546f942ea8412d911ac652e556662957413624d903921a89f08c03ee600","size":720,"suffix":".png"}

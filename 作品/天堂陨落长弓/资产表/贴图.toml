@@ -248,3 +248,75 @@ id = "贴图/天陨/末地分布外圈"
 "license" = "LicenseRef-Minecraft-Derived"
 "visibility" = "发布"
 "note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"
+
+[["asset"]]
+id = "贴图/天陨/一阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.一阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/一阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.一阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/三阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.三阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/三阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.三阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/二阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.二阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/二阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.二阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/四阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.四阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/四阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.四阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/邪狱龙"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/邪狱龙.png）"

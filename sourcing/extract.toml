@@ -3739,3 +3739,34 @@
 "贴图/天陨/malignant_flesh" = "src/malignant_flesh.png"
 "贴图/天陨/fibrous_flesh" = "src/fibrous_flesh.png"
 "贴图/天陨/primal_flesh" = "src/primal_flesh.png"
+
+[["sourcing"]]
+"displayName" = "天陨寄生体"
+"work" = "天堂陨落长弓"
+"requires" = ["srparasites"]
+"publicVersion" = "提取"
+"source" = "Dhanantry，Scape and Run: Parasites 1.10.9，Forge 1.12.2"
+"license" = "LicenseRef-用户保留"
+"licenseParts" = { "model" = ["模型", "代码"] }
+"steps" = [
+  ["导出实体模型", "{jar:srparasites}", "src/邪狱龙.json", "邪狱龙=com.dhanantry.scapeandrunparasites.client.model.entity.derived.ModelHeblu:ModelRenderer", "--贴图", "邪狱龙=assets/srparasites/textures/entity/monster/heblu.png"],
+  ["导出实体模型", "{jar:srparasites}", "src/一阶召唤柱.json", "一阶召唤柱=com.dhanantry.scapeandrunparasites.client.model.entity.deterrent.nexus.ModelVenkrol:ModelRenderer", "--贴图", "一阶召唤柱=assets/srparasites/textures/entity/monster/venkrol.png", "一阶召唤柱发光=assets/srparasites/textures/entity/monster/venkrol_glow.png"],
+  ["导出实体模型", "{jar:srparasites}", "src/二阶召唤柱.json", "二阶召唤柱=com.dhanantry.scapeandrunparasites.client.model.entity.deterrent.nexus.ModelVenkrolSII:ModelRenderer", "--贴图", "二阶召唤柱=assets/srparasites/textures/entity/monster/venkrolsii.png", "二阶召唤柱发光=assets/srparasites/textures/entity/monster/venkrolsii_glow.png"],
+  ["导出实体模型", "{jar:srparasites}", "src/三阶召唤柱.json", "三阶召唤柱=com.dhanantry.scapeandrunparasites.client.model.entity.deterrent.nexus.ModelVenkrolSIII:ModelRenderer", "--贴图", "三阶召唤柱=assets/srparasites/textures/entity/monster/venkrolsiii.png", "三阶召唤柱发光=assets/srparasites/textures/entity/monster/venkrolsiii_glow.png"],
+  ["导出实体模型", "{jar:srparasites}", "src/四阶召唤柱.json", "四阶召唤柱=com.dhanantry.scapeandrunparasites.client.model.entity.deterrent.nexus.ModelVenkrolSIV:ModelRenderer", "--贴图", "四阶召唤柱=assets/srparasites/textures/entity/monster/venkrolsiv.png", "四阶召唤柱发光=assets/srparasites/textures/entity/monster/venkrolsiv_glow.png"],
+]
+["sourcing"."artifacts"]
+"模型/天陨/邪狱龙" = "src/邪狱龙.json"
+"贴图/天陨/邪狱龙" = "src/邪狱龙.png"
+"模型/天陨/一阶召唤柱" = "src/一阶召唤柱.json"
+"贴图/天陨/一阶召唤柱" = "src/一阶召唤柱.一阶召唤柱.png"
+"贴图/天陨/一阶召唤柱发光" = "src/一阶召唤柱.一阶召唤柱发光.png"
+"模型/天陨/二阶召唤柱" = "src/二阶召唤柱.json"
+"贴图/天陨/二阶召唤柱" = "src/二阶召唤柱.二阶召唤柱.png"
+"贴图/天陨/二阶召唤柱发光" = "src/二阶召唤柱.二阶召唤柱发光.png"
+"模型/天陨/三阶召唤柱" = "src/三阶召唤柱.json"
+"贴图/天陨/三阶召唤柱" = "src/三阶召唤柱.三阶召唤柱.png"
+"贴图/天陨/三阶召唤柱发光" = "src/三阶召唤柱.三阶召唤柱发光.png"
+"模型/天陨/四阶召唤柱" = "src/四阶召唤柱.json"
+"贴图/天陨/四阶召唤柱" = "src/四阶召唤柱.四阶召唤柱.png"
+"贴图/天陨/四阶召唤柱发光" = "src/四阶召唤柱.四阶召唤柱发光.png"

@@ -8,6 +8,7 @@
           --贴图 巫妖=assets/twilightforest/textures/model/twilightlich64.png
   方法名默认 create。只有 createMesh 的（原版玩家模型、盔甲层）写成 名字=类全名:方法名(参数,...)@贴图宽x高，参数按方法签名转换
   （CubeDeformation 写一个数，boolean 写 true/false），例：玩家=net.minecraft.client.model.PlayerModel:m_170825_(0,false)@64x64
+  旧版 ModelRenderer 模型的方法名写 ModelRenderer。只读取部件、枢轴、静止姿势和方盒，动态姿势由作品中的动作函数计算。
   贴图存在输出 JSON 旁边：巫妖.模型.json → 巫妖.模型.png（只有一张）或 巫妖.模型.<名字>.png。
   jar 可写几个、逗号隔开，类和贴图按顺序找：原版 SRG 客户端 jar 只有类没有资源，贴图要从普通客户端 jar 取
   （<游戏环境>/缓存/client-1.20.1-srg.jar,<游戏环境>/缓存/client-1.20.1.jar）。
@@ -216,7 +217,172 @@ def const(comment):
 
 
 # ---------- 解释执行 ----------
-def run(meths, name, args):
+
+class RendererPart(Builder):
+    """旧版 ModelRenderer：每次 addBox 取当时的 UV、镜像和膨胀，子件保持局部坐标。"""
+    def __init__(self):
+        super().__init__()
+        self.local = pose()
+        self.children = []
+        self.parent = None
+
+    def attach(self, child):
+        cur = self
+        while cur:
+            if cur is child:
+                raise ValueError("旧模型部件形成环")
+            cur = cur.parent
+        if child.parent:
+            raise ValueError("同一部件挂在多处，无法用单棵骨架表示")
+        child.parent = self
+        self.children.append(child)
+
+    def part(self, names):
+        out = Part(names[self], self.cubes, self.local)
+        for child in self.children:
+            node = child.part(names)
+            out.children[node.name] = node
+        return out
+
+
+class LegacyModel:
+    """只接受声明式方盒和局部旋转。沿用现有导表栈机，不实例化或执行 JAR 里的 Java 类。"""
+    fields_srg = {
+        "field_78090_t": "textureWidth", "field_78089_u": "textureHeight", "field_78809_i": "mirror",
+        "field_78800_c": "rotationPointX", "field_78797_d": "rotationPointY", "field_78798_e": "rotationPointZ",
+        "field_78795_f": "rotateAngleX", "field_78796_g": "rotateAngleY", "field_78808_h": "rotateAngleZ",
+    }
+    methods_srg = {
+        "func_78790_a": "addBox", "func_78789_a": "addBox", "func_78792_a": "addChild",
+        "func_78793_a": "setRotationPoint", "func_78784_a": "setTextureOffset", "func_78787_b": "setTextureSize",
+    }
+    axes = {stem + axis: (prop, i) for stem, prop in [('rotationPoint', 'offset'), ('rotateAngle', 'rot')] for i, axis in enumerate("XYZ")}
+
+    def __init__(self, meths, cls, args, tex):
+        self.meths = meths
+        self.fields = {"textureWidth": 64, "textureHeight": 32}
+        self.parts = []
+        self.steps = 0
+        ctor = cls.rpartition(".")[2]
+        self.run(ctor, [self, *convert(list(args), PARAMS[ctor])])
+        self.texture = tex or [self.fields['textureWidth'], self.fields['textureHeight']]
+        self.names = {}
+        for name, obj in self.fields.items():
+            if isinstance(obj, RendererPart):
+                self.names.setdefault(obj, name)
+        for i, part in enumerate(self.parts):
+            self.names.setdefault(part, f"local_{i}")
+        if len(set(self.names.values())) != len(self.parts):
+            raise ValueError("旧模型的部件名重复")
+        root = Part("root")
+        if 'root' in self.names.values():
+            if 'model_root' in self.names.values():
+                raise ValueError("保留给根节点的部件名重复")
+            root.name = "model_root"
+        for part in self.parts:
+            if not part.parent:
+                node = part.part(self.names)
+                root.children[node.name] = node
+        if not any(p.cubes for p in self.parts):
+            raise ValueError("旧模型没有方盒")
+        self.data = {"texSize": self.texture, "root": root.json()}
+
+    def run(self, method, args):
+        if method not in self.meths or len(args) not in (len(PARAMS[method]), len(PARAMS[method]) + 1):
+            raise ValueError(f"找不到匹配的旧模型方法 {method}")
+        return run(self.meths, method, args, self)
+
+    def field(self, obj, key, write, value):
+        key = self.fields_srg.get(key, key)
+        if obj is self:
+            if write:
+                self.fields[key] = value
+            elif key not in self.fields:
+                raise ValueError(f"未定义的模型字段 {key}")
+            return self.fields[key]
+        if isinstance(obj, RendererPart):
+            if key == 'mirror':
+                if write:
+                    obj.mirror = bool(value)
+                return int(obj.mirror)
+            if key in self.axes:
+                prop, i = self.axes[key]
+                if write:
+                    obj.local[prop][i] = f32(value)
+                return obj.local[prop][i]
+        raise ValueError(f"不支持的部件字段 {key}")
+
+    def call(self, obj, owner, method, desc, args):
+        if not owner and method == "setRotateAngle" and method not in self.meths and len(args) == 4 and isinstance(args[0], RendererPart):
+            # ModelSRP 基类仅顺序写入三个角。基类不在导出子类的反汇编表中。
+            args[0].local["rot"] = list(map(f32,args[1:]))
+            return
+        if not owner:
+            return self.run(method, args if obj is None else [obj, *args])
+        if method == "<init>" and obj is self and not args and owner.rpartition("/")[2] in ("ModelBase", "Object", "ModelSRP"):
+            return
+        if isinstance(obj, RendererPart):
+            method = self.methods_srg.get(method, method)
+            if method == "<init>" and len(args) in (1, 3) and args[0] is self:
+                if len(args) == 3:
+                    obj.uv = args[1:]
+                return
+            if method == "addChild" and len(args) == 1:
+                obj.attach(args[0])
+                return
+            if method == "setRotationPoint" and len(args) == 3:
+                obj.local["offset"] = list(map(f32, args))
+                return
+            if method == "setTextureOffset" and len(args) == 2:
+                obj.uv = list(args)
+                return obj
+            if method == "setTextureSize" and len(args) == 2:
+                if args != [self.fields['textureWidth'], self.fields['textureHeight']]:
+                    raise ValueError("单件使用不同尺寸的贴图，请由作者提供独立图集")
+                return obj
+            if method == "addBox" and len(args) in (6, 7) and all(isinstance(v, (int, float)) for v in args):
+                mirror = desc.partition(")")[0].endswith("Z")
+                grow = f32(args[6]) if len(args) == 7 and not mirror else 0.
+                return add_box(obj, *args[:6], (grow,)*3, bool(args[6]) if mirror else None)
+        raise ValueError(f"不支持的旧模型调用 {owner}.{method}{desc}")
+
+    def instruction(self, name, off, op, cm, st):
+        self.steps += 1
+        if self.steps > 1000000:
+            raise ValueError(f"{name}@{off} 旧模型构造超出指令上限")
+        if op == "new" and cm.split()[-1].rpartition("/")[2] == "ModelRenderer":
+            self.parts.append(RendererPart())
+            st.append(self.parts[-1])
+        elif op in ("getfield", "putfield"):
+            key = cm.split()[-1].partition(":")[0].rpartition(".")[2]
+            write = op == "putfield"
+            value = st.pop() if write else None
+            result = self.field(st.pop(), key, write, value)
+            if not write:
+                st.append(result)
+        elif op == "dup_x1":
+            st[-2:] = [st[-1], st[-2], st[-1]]
+        elif op == "aconst_null":
+            st.append(None)
+        elif op in ("dconst_0", "dconst_1"):
+            st.append(float(op[-1]))
+        elif op.startswith('invoke'):
+            target, desc = cm.split()[-1].split(":", 1)
+            owner, _, method = target.rpartition(".")
+            args = [st.pop() for _ in range(nargs(desc))][::-1]
+            obj = None if op == 'invokestatic' else st.pop()
+            try:
+                result = self.call(obj, owner, method.strip('"'), desc, args)
+            except ValueError as err:
+                raise ValueError(f"{name}@{off}：{err}") from err
+            if not desc.endswith("V"):
+                st.append(result)
+        else:
+            return False
+        return True
+
+
+def run(meths, name, args, legacy=None):
     code = meths[name]
     at = {off: i for i, (off, *_) in enumerate(code)}
     loc = {i: a for i, a in enumerate(args)}
@@ -225,6 +391,8 @@ def run(meths, name, args):
     while True:
         off, op, operand, cm = code[pc]
         pc += 1
+        if legacy and legacy.instruction(name, off, op, cm, st):
+            continue
         if op in ("fconst_0", "fconst_1", "fconst_2"):
             st.append(float(op[-1]))
         elif op.startswith("iconst_"):
@@ -479,6 +647,8 @@ def export(jar, cls, method="create", args=(), tex=None):
     RECIPES.clear()
     RECIPES.update(concat_recipes(text))
     meths = methods(text)
+    if method == "ModelRenderer":
+        return LegacyModel(meths, cls, args, tex).data
     if method not in meths:
         raise ValueError(f"{cls} 里没有方法 {method}，现有：{', '.join(meths)}")
     layer = run(meths, method, convert(list(args), PARAMS[method]))

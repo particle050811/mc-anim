@@ -693,3 +693,16 @@
 "sha1" = "153739ffef5e118532f72bd39bfd35ca6df8fb2e"
 "license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT License", "依据" = "META-INF/mods.toml" }
 "sourcePage" = "https://modrinth.com/mod/tinkersinnovation/version/VmKsccWB"
+
+[["mods"]]
+"id" = "srparasites"
+"displayName" = "逃逸：寄生体 Scape and Run: Parasites"
+"file" = "SRParasites-1.10.9.jar"
+"version" = "1.10.9"
+"dest" = "缓存/mods/SRParasites-1.10.9.jar"
+"download" = "https://cdn.modrinth.com/data/MJX7HTHx/versions/GqXT1zbV/SRParasites-1.10.9.jar"
+"sha256" = "91051446401d0a7f346f53fc5f3f07658d4b8b36d22f19f4dfefae511a52f37b"
+"sha1" = "5d5ce93c51cbd91b048e25d97463583e83709789"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "原文" = "All Rights Reserved", "依据" = "Dhanantry，Modrinth 标注 ARR。用户 2026-12-12 提供本地原件，决定用于本非商用动画。仅本机提取，未授予再分发权。" }
+"sourcePage" = "https://modrinth.com/mod/scapeandrunparasites"
+"purpose" = "天堂陨落长弓的邪狱龙与四阶段召唤柱。仅读取 1.12.2 部件树、原皮与发光层。"
