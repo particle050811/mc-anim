@@ -12,10 +12,11 @@
 ["bake"]
 "origin" = [24576, 64, -4096]
 "全高" = true
+"keepBottom" = true
 
 [["bake"."faithful"]]
 "name" = "箭雨断面"
-"boxes" = [7424, -6100, 8512, -4940]
+"boxes" = [7168, -6144, 8703, -4609]
 "provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
 
 [["bake"."pack"]]

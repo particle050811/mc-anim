@@ -401,22 +401,22 @@
       "manifestSha256": "050614196be71f1a3e36656f2d5affec9f43396c18d90c0b6c3c659222f1a2f9"
     },
     "天陨主世界": {
-      "version": "220e52c4748c",
+      "version": "e4591ab887be",
       "source": "天堂陨落长弓 · 主世界-116 存档局部全高，保留落点以下的地层",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 6,
-      "size": 20229698,
-      "manifestSha256": "d5eaa326103378d871b43add6788082b7c00a75b124d4e8427c8aa586a3ecaea"
+      "size": 26283291,
+      "manifestSha256": "66b2f205786cfebedf623af11287bdde20c0d5af757f92c7b2fba79173d2ed21"
     },
     "天陨下界": {
-      "version": "1e8ef6d4d83f",
+      "version": "92827d812ee7",
       "source": "天堂陨落长弓 · 下界-无结构-1110 存档局部全高，保留落点以下的地层，套编辑 sourcing/worlds/天陨下界.编辑.toml（2 条命令，sha256 f1d375b61f7c）",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 6,
-      "size": 5993990,
-      "manifestSha256": "02bcb5e66f75cb27032817966edee341c05a8838a64c107d489f7e861330e289"
+      "size": 9378649,
+      "manifestSha256": "92529bb85761b7e8343d2716d463438774ecdf05e1c7ad2948af3a083eb4424c"
     }
   }
 }

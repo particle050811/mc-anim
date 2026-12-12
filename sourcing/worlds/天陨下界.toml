@@ -12,12 +12,13 @@
 ["bake"]
 "origin" = [0, 0, 0]
 "全高" = true
+"keepBottom" = true
 "fill" = "minecraft:netherrack"
 "glowFirst" = true
 
 [["bake"."faithful"]]
 "name" = "箭雨断面"
-"boxes" = [570, -615, 1230, 0]
+"boxes" = [512, -1024, 1535, 511]
 "provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
 
 [["bake"."pack"]]
