@@ -3,7 +3,7 @@
 // 冲击点、挖框和碎块来自同一组实地落点。所有击中列整列清空，包括下界的岩顶、熔岩和主世界的基岩。
 import { base64Bytes } from '@engine/core/base64.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeInOutQuad, mulberry32 } from '@engine/core/数学.ts';
+import { clamp01, easeInOutQuad, easeOutQuad, mulberry32 } from '@engine/core/数学.ts';
 import type { LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import type { Realm } from './地形包.ts';
 
@@ -62,13 +62,18 @@ const duration = (realm: Realm, scar: Scar) => {
   return realm === 'end' ? (main ? 1.85 : 1.1) : (main ? 1.12 : .81);
 };
 
-export const waveRadius = (realm: Realm, scar: Scar, sec: number) =>
-  scar.r * easeInOutQuad((sec - scar.at) / duration(realm, scar));
+// 岩板最先离开中心，断面扩张到边缘才逐渐停下。下方对同一条曲线求逆，保证抛射和挖除同拍。
+export const waveRadius=(realm:Realm,scar:Scar,sec:number)=>{
+  const t=(sec-scar.at)/duration(realm,scar);
+  const factor=realm==='earth'?easeInOutQuad(t):.65*easeOutQuad(t)+.35*easeInOutQuad(t);
+  return scar.r*factor;
+};
 
-/** 从命中到冲击波抵达该距离的秒数。 */
-export const waveDelay = (realm: Realm, scar: Scar, distance: number) => {
-  const q = clamp01(distance / scar.r);
-  return duration(realm, scar) * (q < .5 ? Math.sqrt(q / 2) : 1 - Math.sqrt((1 - q) / 2));
+export const waveDelay=(realm:Realm,scar:Scar,distance:number)=>{
+  const q=clamp01(distance/scar.r);
+  const t=realm==='earth'?(q<.5?Math.sqrt(q/2):1-Math.sqrt((1-q)/2)):
+    q<.6625 ? 2*q/(1.3+Math.sqrt(1.69+.2*q)) : 1-Math.sqrt((1-q)/1.35);
+  return duration(realm,scar)*t;
 };
 
 // 天堂使用主世界维度类型。游戏维度高度按整格首尾包含，下界虽有基岩顶仍把顶上方算在内。

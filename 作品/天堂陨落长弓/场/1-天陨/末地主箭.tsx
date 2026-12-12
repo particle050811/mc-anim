@@ -8,7 +8,8 @@ import { islandArrowHeight, shots } from './地形.ts';
 const sea: Rgb=[.056,.73,1.83], amber: Rgb=[1.85,.69,.092], pearl: Rgb=[2.65,2.19,1.42];
 const ice: Rgb=[.22,1.43,2.08];
 
-// 箭尖始终沿同一根垂线，体素模型不伸缩。远到读不出单个方块时，以有色光芯标出它的位置。
+// 同一支箭从全环一直穿到根部，实体长度固定。只有光芯宽度随视距变化。
+// 尾迹沿高速摄影的同一时间映射回采，贴近时在羽片根部让开实体。
 export function EndLead({sec}:{sec:number}){
   if(sec>=1.53)return null;
   const h=islandArrowHeight(sec);
@@ -18,21 +19,26 @@ export function EndLead({sec}:{sec:number}){
   const age=sec-1.4, hold=1-smoothstep(.012,.112,age);
   const width=Math.hypot(.058,distance*.0034);
   const depth=lerp(.0005,.574-.145*focus,smoothstep(-3.25,-1.92,sec));
-  const behind=Math.max(crownLength,Math.min(depth*distance+.52,islandArrowHeight(sec-.205)-h));
+  const span=lerp(.205,.074,focus);
+  const reach=islandArrowHeight(sec-span)-h;
+  const behind=Math.max(crownLength,Math.min(depth*distance+.52,reach));
   const start=focus*(crownLength-.41);
-  const spin=.7+sec*3.86;
+  const spinRate=3.86;
+  const spin=.7+sec*spinRate;
   const halo:GlowItem[]=[];
   const amount=smoothstep(-3.28,-2.42,sec)*hold;
   const spine=(a:number,b:number,w:number,color:Rgb,alpha:number,hot=0)=>{
     halo.push({a:[0,a,0],b:[0,b,0],w,color,alpha:amount*alpha,hot});
   };
-  // 最近的发光线从尾羽根部开始，空出箭杆与刃面；尾端按它稍早实际走过的位置限长。
   for(let i=0;i<10;i++){
     const s=i/10,a=lerp(start,behind,s),b=lerp(start,behind,s+.1);
     const taper=1-s;
     spine(a,b,width*(1.03+.79*taper),sea,.48*taper);
     spine(a,b,width*(.38+.29*taper),pearl,.94*taper,.24);
   }
+  // 近镜尾羽会越过画幅。用第九层两侧的刃角作锚，按前 8 毫秒的展示时间取残光。
+  const close=smoothstep(.79,1.28,sec);
+  const release=smoothstep(1.22,1.372,sec);
   for(const sign of [-1,1]){
     const turn=(s:number):V3=>{
       const angle=spin-6.2*s;
@@ -44,9 +50,20 @@ export function EndLead({sec}:{sec:number}){
       halo.push({a:turn(s),b:turn(s+1/22),color:sign<0?amber:ice,
         w:width*(.33-.14*s),alpha:amount*(1-s)*1.06});
     }
+    if(close>0) {
+      const edge=(lag:number):V3=>{
+        const angle=spin-spinRate*lag;
+        return [sign*.515*Math.cos(angle),1.02+islandArrowHeight(sec-lag)-h,-sign*.515*Math.sin(angle)];
+      };
+      for(let i=0;i<4;i++){
+        const lag=i*.002,fade=1-i/4;
+        halo.push({a:edge(lag),b:edge(lag+.002),color:sign<0?amber:ice,w:.038+.036*fade,
+          alpha:close*hold*(.48+.58*release)*fade,hot:.28});
+      }
+    }
   }
   const burn=hold*(.26+.74*smoothstep(-3.31,-2.4,sec));
-  halo.push({a:[0,0,0],w:width*1.36,color:pearl,alpha:burn*(1.57-.87*focus),hot:.3},
+  halo.push({a:[0,0,0],w:width*1.36,color:pearl,alpha:burn*(1.57-.87*focus+.36*release),hot:.3},
     {a:[0,0,0],w:width*4.65,color:sea,alpha:burn*(.36-.17*focus)});
   return <group position={[0,h,0]}>
     <CrownArrow spin={spin}/>

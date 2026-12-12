@@ -27,12 +27,16 @@ const key = (sec: number, eye: V3, target: V3, fov: number, roll: number): Splin
 // 同在 1.4 秒触地。近地借横移交代柱子与怪物的距离，爆开时短退，碎块飞过前景后再抬升。
 const tracks: Record<Realm, SplineKey[]> = {
   nether: [
-    key(0, [37, 45, 7], [-5, 6, -4], 63, -10),
-    key(0.60, [24, 28, 9], [-2, 5, -1], 56, -6),
-    key(1.06, [13.1, 9, 7.2], [0, 4.7, 0], 51, 1.6),
-    key(1.40, [7.25, 1.74, 5.8], [0, 3.95, 0], 58, 3.1),
-    key(1.54, [7.3, 1.96, 7.2], [0, 3.4, 0], 62, 1.2),
-    key(1.94, [6.7, 2.8, 9.4], [0, 3.9, 0], 57, -2.6),
+    // 开场贴着岩浆海侧掠，朝冠顶仰起。入射前先停在地面等光线扫下来。
+    key(0, [36.6,23,1.32], [-3.6,3.4,-6], 59,-13),
+    key(.48,[23.88,14.9,6.1],[-3,4.9,-2.1],56,-6),
+    key(.91,[16.1,5.2,7.7],[-1.7,5.3,-.7],53,2),
+    key(1.15,[15.3,3.3,7.4],[-1,6.3,-1.7],59,-5),
+    key(1.29,[14.7,2.4,7.9],[-.5,8.7,-.67],68,-9),
+    key(1.348,[14.25,1.94,8.08],[-.17,7.6,-.22],68,-8.8),
+    key(1.4,[13.96,1.76,8.22],[0,4.16,0],60,-5.2),
+    key(1.52,[13.74,1.68,8.41],[0,4.,0],59,-3.2),
+    key(1.92,[11.8,3.3,11.5],[0,3.03,0],61,3.5),
     key(2.29, [11, 14, 20], [-5, 0, -8], 62, -4.5),
     key(2.56, [20, 52, 38], [-13, -11, -18], 65, -6),
     key(2.9, [39, 149, 53], [-18, -10, -23], 67, -3.1),
@@ -48,13 +52,16 @@ const tracks: Record<Realm, SplineKey[]> = {
     key(1.79, [5.2, 9.4, -14.1], [0, 3.3, 0], 58, 7),
   ],
   sky: [
-    // 沿岛侧切入。岛缘爆散时不随地块一同抬升，留出下方的落差和云海。
-    key(0, [-38, 24, 23], [0, 9, -4], 59, -5),
-    key(.55, [-26, 16, 10], [0, 7, -2], 52, 1.3),
-    key(1.03, [-13, 6.5, 8.2], [0, 4.9, 0], 46, 5),
-    key(1.38, [-8, 4.3, 7.1], [0, 3.87, 0], 58, 2),
-    key(1.66, [-9.4, 4.1, 6.2], [0, 3.3, -1], 58, -2),
-    key(1.95, [-15, 9.6, 10.4], [0, 3.6, -2], 56, -7),
+    // 天堂先从漂浮的岛侧切入。绕到伞冠的上方，光线穿透多层浮岛时维持侧俯角。
+    key(0,[-40.2,28.8,21.4],[1,5.2,3],58,-7),
+    key(.5,[-31,16,16],[0,6,1.7],51,3.2),
+    key(.95,[-20.9,12,12.5],[0,5.3,.68],50,7),
+    key(1.18,[-16.42,13.6,10.8],[0,7.7,0],60,9.5),
+    key(1.309,[-15.3,15.8,10],[0,8.7,0],67,9.6),
+    key(1.352,[-14.64,15.85,9.24],[0,7.68,0],66.5,9),
+    key(1.40,[-13.8,15.86,8.9],[0,4.33,0],60,7.7),
+    key(1.55,[-12.18,15.2,8.32],[0,2.5,-1],60,4.9),
+    key(1.94,[-19,14,10.4],[0,2.74,-1],61,-5.9),
     key(2.25, [-33, 26, 18], [3, 1, -5], 60, -9),
     key(2.6, [-76, 81, 31], [6, -8, -16], 61, -5),
     key(2.96, [-108, 242, 48], [-11, -21, -15], 60, 2),
@@ -87,88 +94,150 @@ const tracks: Record<Realm, SplineKey[]> = {
   ],
 };
 
-// 统一使用外岛开头为零的绝对时刻，位置以实测末地石顶面为零。远端先均匀推进，再在追上箭身时逐渐改用格/秒。
+// 外岛开头为零。在真实时间里匀加速走完 127 万格，以一次连续的高速摄影展开到 5 秒。
+// 首末速度是试镜参数。落点高程、首次取景和撞击配乐时标沿用本段。
 export const endRingRadius = 8 * Math.sqrt(2 ** 31);
 export const endTerrainVisible = (sec: number) => sec >= -1.25;
 const firstAltitude = 117.34 * endRingRadius / 10;
-type AltitudeKey = readonly [sec: number, metres: number, logVelocity: number];
-const flightHeight = (keys: readonly AltitudeKey[], sec: number) => {
-  if (sec <= keys[0][0]) return keys[0][1];
-  for (let i = 1; i < keys.length; i++) {
-    const [end, to, endRate] = keys[i];
-    if (sec > end) continue;
-    const [start, from, startRate] = keys[i - 1];
-    const span = end - start;
-    return Math.exp(hermite(Math.log(from), startRate * span, Math.log(to), endRate * span, (sec - start) / span));
+const initialHeight = 1_270_000;
+const initialSpeed = 80_000_000;
+const impactSpeed = 120_000_000;
+const flightSec = 2*initialHeight/(initialSpeed+impactSpeed);
+const acceleration = (impactSpeed-initialSpeed)/flightSec;
+const contactSec = 1.4;
+
+type LogKey = readonly [sec: number, value: number, logRate: number];
+function logTrack(keys: readonly LogKey[], sec: number) {
+  if(sec<=keys[0][0]) return keys[0][1];
+  for(let i=1;i<keys.length;i++) {
+    const [end,to,b]=keys[i];
+    if(sec>end) continue;
+    const [start,from,a]=keys[i-1];
+    const span=end-start;
+    return Math.exp(hermite(Math.log(from),a*span,Math.log(to),b*span,(sec-start)/span));
   }
-  return keys[keys.length - 1][1];
-};
-
-const arrowPath: readonly AltitudeKey[] = [
-  [-3.6, 1270000, -.37], [-2.92, 855000, -1.2], [-2.18, 173000, -3.25],
-  [-1.50, 15900, -3.78], [-.84, 1790, -2.61], [0, 470, -370/470],
-];
-export const islandArrowHeight = (local: number) => local < 0 ? flightHeight(arrowPath,local)
-  : local < 1.15 ? hermite(470,-370*1.15,85,-340*1.15,local/1.15)
-  : (1.4-local)*340;
-
-// 仅在接近目标时追上箭尾。先看整环，再看主岛东侧的断口，最后从箭身侧后方看清末地石的格子。
-const trailingDistance: readonly AltitudeKey[] = [
-  [-3.6, firstAltitude-1270000, .09], [-3.1, 3170000, -.06], [-2.32, 1320000, -2.59],
-  [-1.69, 97000, -5.05], [-1.34, 16800, -5.12], [-.94, 2150, -4.5],
-  [-.49, 433, -2.83], [0, 108, -3.43], [.55, 20.4, -2.05],
-  [.84, 13.8, -.68], [1.12, 12.7, -.05], [1.34, 12.5, -.1],
-];
-
-export function diveRig(sec: number) {
-  const height = islandArrowHeight(sec);
-  const follow = flightHeight(trailingDistance, sec);
-  const lock = smoothstep(-3.27,-2.04,sec);
-  const bend = smoothstep(-2.35,-.75,sec);
-  const orbit = smoothstep(-.84,.85,sec);
-  const sweep = smoothstep(.07,1.31,sec);
-  const pitch = rad(.005 + 35*lock - 25*bend + 9*orbit + 9*sweep);
-  const yaw = rad(175 - 27*lock + 34*bend - 43*orbit + 63*sweep);
-  const horizontal = Math.sin(pitch), vertical = Math.cos(pitch);
-  const east = Math.sin(yaw), south = Math.cos(yaw);
-  const roll = -23*lock + 31*bend - 41*orbit + 24*sweep;
-  const fov = 34 + 18*lock - 7*bend + 10*orbit + 4*sweep;
-  const [cx,,cz] = locations.end.center;
-  const offset = (1-smoothstep(-3.55,-2.01,sec));
-  const across = follow * (-.064*lock + .084*bend + .042*orbit - .082*sweep);
-  const up = follow * (.027*lock - .055*bend + .058*orbit - .069*sweep);
-  const target: V3 = [
-    -cx*offset+south*across-east*vertical*up,
-    height + horizontal*up,
-    -cz*offset-east*across-south*vertical*up,
-  ];
-  const eye: V3 = [target[0]+east*horizontal*follow,target[1]+vertical*follow,target[2]+south*horizontal*follow];
-  const flight = key(sec,eye,target,fov,roll)[1];
-  if (sec <= 1.14) return flight;
-  // 将近地机位沿同一根竖线抬到箭旁边，最后几帧跟回原有爆点。两次插值的端点速度都连续。
-  const near = rigSpline(tracks.end,sec);
-  const clearance = near.tgt[2] - 1.12;
-  const lift = height + clearance * Math.expm1(-height / clearance);
-  const raised = (v: V3): V3 => [v[0], v[1], v[2]+lift];
-  return lerpRig(flight,{...near,pos:raised(near.pos),tgt:raised(near.tgt)},smoothstep(1.14,1.38,sec));
+  return keys[keys.length-1][1];
 }
 
-const pose = (realm: Realm, sec: number) => {
+// 第二列是离撞地还剩的真实微秒，始终递减。末段和旧冠层的闪光、碎片时刻对齐。
+// 在末端按剩余路程反求时间，避免从两个很大的数相减丢掉近地精度。
+function remainingTime(height: number) {
+  return 2*height/(impactSpeed+Math.sqrt(impactSpeed**2-2*acceleration*height));
+}
+// 冠顶到根部保留 8.91 格 / 26.206 毫秒的银幕时序，真实速度由上面的加速度公式决定。
+const closeRate=340;
+const closeSec=contactSec-8.91/closeRate;
+const closeTime=remainingTime((contactSec-closeSec)*closeRate);
+const shutter: readonly LogKey[] = [
+  [-3.6,flightSec*1e6,-.46],[-2.90,8400,-1.22],[-2.18,1610,-3.25],
+  [-1.50,152,-3.72],[-.84,16.1,-2.62],[0,4.16,-1.86],
+  [.55,1.51,-1.89],[.94,.68,-2.30],[1.18,.322,-3.70],
+  [1.31,.177,-7.0],[1.35,.126,-11.6],[closeSec,closeTime*1e6,-closeRate/(closeTime*(impactSpeed-acceleration*closeTime))],
+];
+
+export function islandArrowHeight(sec: number) {
+  const left=sec<closeSec ? logTrack(shutter,sec)*1e-6 : remainingTime((contactSec-sec)*closeRate);
+  return left*(impactSpeed-.5*acceleration*left);
+}
+
+const trailingDistance: readonly LogKey[] = [
+  [-3.6,firstAltitude-initialHeight,.09],[-3.1,3170000,-.06],[-2.32,1320000,-2.59],
+  [-1.69,97000,-5.05],[-1.34,16800,-5.12],[-.94,2150,-4.5],
+  [-.49,433,-2.83],[0,118,-2.78],[.46,34,-2.12],[.86,22,-.19],[1.08,22,.02],
+];
+
+// 落区有固定参照后绕到侧前方。让落点先进入下半幅，再放箭尖贯穿画面。
+// 1.40 秒回到既有爆点机位，最后一段的接合权重在端点速度为零。
+const intercept: SplineKey[] = [
+  key(0.7,[-14,153,-15],[1,130,0.4],58,3),
+  key(0.86,[-16,116,-17],[2,94,1],58,-2),
+  key(1.02,[-16.53,79.1,-19.27],[3.95,58.22,0.2],60.27,-6.73),
+  key(1.135,[-13.82,54.01,-19.38],[2.28,37.84,-1.17],62.28,-9.05),
+  key(1.205,[-10.54,41.77,-17.21],[1.01,27.86,-1.32],63.98,-9.26),
+  key(1.275,[-6.89,31.61,-13.13],[-0.25,19.84,-1.23],66.03,-8.21),
+  key(1.327,[-5.04,24.99,-10.68],[-0.87,14.17,-1.11],63.66,-5.95),
+  key(1.355,[-3.96,21,-9.52],[-0.35,9.67,0.08],63.4,-4.11),
+  key(1.378,[-2.85,15.32,-7.96],[-0.03,5.57,0.54],61.86,-2.72),
+  key(1.4,[-2.4,12.4,-7.46],[0,3.96,0],59,-3),
+];
+
+export function diveRig(sec:number) {
+  if(sec>=contactSec) return rigSpline(tracks.end,sec);
+  const height=islandArrowHeight(sec);
+  const follow=logTrack(trailingDistance,sec);
+  const lock=smoothstep(-3.6,-2.04,sec);
+  const bend=smoothstep(-2.35,-.75,sec);
+  const orbit=smoothstep(-.84,.93,sec);
+  const pitch=rad(.005+34*lock-21*bend+39*orbit);
+  const yaw=rad(175-21*lock+31*bend+37*orbit);
+  const horizontal=Math.sin(pitch),vertical=Math.cos(pitch);
+  const east=Math.sin(yaw),south=Math.cos(yaw);
+  const roll=-19*lock+29*bend-11*orbit;
+  const fov=34+18*lock-7*bend+13*orbit;
+  const [cx,,cz]=locations.end.center;
+  const offset=1-smoothstep(-3.55,-2.01,sec);
+  const across=follow*(-.167*lock+.302*bend-.241*orbit);
+  const up=follow*(.081*lock-.23*bend+.203*orbit);
+  const target:V3=[
+    -cx*offset+south*across-east*vertical*up,
+    height+horizontal*up,
+    -cz*offset-east*across-south*vertical*up,
+  ];
+  const eye:V3=[target[0]+east*horizontal*follow,target[1]+vertical*follow,target[2]+south*horizontal*follow];
+  const flight=key(sec,eye,target,fov,roll)[1];
+  if(sec<=.74) return flight;
+  const meet=lerpRig(flight,rigSpline(intercept,sec),smoothstep(.74,1.02,sec));
+  if(sec<1.375) return meet;
+  return lerpRig(meet,rigSpline(tracks.end,sec),smoothstep(1.375,contactSec,sec));
+}
+
+
+const followPath = (realm: Realm, sec: number) => {
   if (realm==='end' && sec<1.4) return diveRig(sec);
   if (realm==='end' && sec>1.79) {
-    // 先跟飞溅的末地石同行，随后大幅拔升，让同一片岛的边界入画，给爆破范围一个参照。
+    // 先随飞溅的末地石同行，再抬升交代整个外岛的贯穿范围。
     const u=Math.min(1,(sec-1.79)/1.81);
     const opening=smoothstep(0,.88,u);
-    const ramp = Math.min(1,u/.63);
+    // 原始指数推进在 u=.63 到顶。前后各留 0.08 秒收住其速度，远端仍按原曲线升高。
+    const progress=u/.63;
+    const span=.08/(1.81*.63);
+    const ramp=progress<=1-span ? progress : progress>=1+span ? 1
+      : hermite(1-span,2*span,1,0,(progress-1+span)/(2*span));
     const distance=Math.exp(hermite(Math.log(16.22),9.15,Math.log(1080),.38,ramp))*(1+.32*smoothstep(.51,1,u));
     const pitch=lerp(.386,1.387,smoothstep(-.017,.48,u));
     const yaw=.353+.46*Math.sin(u*Math.PI)-.22*u;
     const x=114*opening, y=lerp(3.3,0,opening), z=45*opening;
     const plane=distance*Math.cos(pitch);
-    return key(sec,[x+plane*Math.sin(yaw),y+distance*Math.sin(pitch),z-plane*Math.cos(yaw)],
+    const retreat=key(sec,[x+plane*Math.sin(yaw),y+distance*Math.sin(pitch),z-plane*Math.cos(yaw)],
       [x,y,z],58-11*opening,7*(1-opening)-2*u)[1];
+    // 近景样条末端按最后一段的割线带速退出，焦距在对数域里插值。
+    // 延长这条切线，按零端速权重交给回拉，位置、视线、滚转和视场在两端共用原速度。
+    const end=1.95;
+    if(sec>=end)return retreat;
+    const [a,prior]=tracks.end[tracks.end.length-2];
+    const [b,last]=tracks.end[tracks.end.length-1];
+    const tangent=lerpRig(prior,last,(sec-a)/(b-a),{lensMode:'对数'});
+    // 权重导数为 12t(1−t)²。把速度变化留在前半程，避免收尾时再冲过原曲线。
+    const t=(sec-b)/(end-b);
+    return lerpRig(tangent,retreat,1-(1-t)**3*(1+3*t),{lensMode:'对数'});
   }
   return rigSpline(tracks[realm], sec, { endMode: realm==='earth' ? '停' : '带速' });
+};
+
+// 机身在冲击后的首两个画格横移、沉头，随后沿主冲击的反方向作衰减反弹。
+// 反冲同时作用在地形拾取和最终投影，主箭在着地那一刻的落点不动。
+const pose=(realm:Realm,sec:number)=>{
+  const rig=followPath(realm,sec);
+  const t=sec-1.4;
+  if(t<=0||t>.63||realm==='earth')return rig;
+  const power=realm==='nether'?1.13:realm==='end'?.81:.94;
+  const amplitude=power*smoothstep(0,.022,t)*Math.exp(-t*8.86)*(1-smoothstep(.44,.63,t));
+  const dip=amplitude*(Math.sin(59*t)*.81+.31*Math.sin(131*t));
+  const sideways=amplitude*(.77*Math.sin(47*t+.15)+.23*Math.sin(118*t));
+  const u=realm==='sky'?-1:1;
+  const pos:V3=[rig.pos[0]+u*.18*sideways,rig.pos[1]-.14*sideways,rig.pos[2]-.24*dip];
+  const tgt:V3=[rig.tgt[0]-u*.24*sideways,rig.tgt[1]+.12*sideways,rig.tgt[2]+.38*dip];
+  return {pos,tgt,lens:rig.lens*(1-.083*amplitude),roll:(rig.roll??0)+u*2.32*sideways};
 };
 
 export const shots = (realm: Realm, sec: number) => {
@@ -200,7 +269,7 @@ export const domainView = (realm: Realm, sec: number): TerrainCanvasView => {
     heightRange,
     pixel: LevelParams.视频.pixel,
     place(camera, ratio) {
-      placeCamera(camera, { ...rig, pos, tgt }, ratio, { near: Math.max(.075,rig.pos[2]/2500,realm==='earth'?2*smoothstep(4.05,4.46,sec):0), far: Math.max(realm==='earth'&&sec>4?3400:520,farM*1.3,diving?rig.pos[2]*3.82:0) });
+      placeCamera(camera, { ...rig, pos, tgt }, ratio, { near: Math.max(.075,rig.pos[2]/2500,realm==='earth'?2*smoothstep(4.05,4.46,sec):0), far: Math.max(realm==='earth'&&sec>4?3400:520,farM*1.3,realm==='end'?rig.pos[2]*3.82*(1-smoothstep(.03,.37,sec)):0) });
       return pos;
     },
   };

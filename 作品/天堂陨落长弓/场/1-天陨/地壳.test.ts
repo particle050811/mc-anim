@@ -43,3 +43,14 @@ it('四界冲击面经过碎块的格心时才抛起该格，末地能贯穿大�
   expect(scars('earth').at(-1)!.at).toBeGreaterThanOrEqual(3.5);
   expect(scars('end').every(s=>s.r*2>17*16)).toBe(true);
 });
+
+it('三界主落点在触地后一帧掀开近身地表，余波到达外围前保留原地形',()=>{
+  for(const realm of ['nether','end','sky'] as const){
+    const main=scars(realm)[0];
+    const next=main.at+1/60;
+    expect(waveRadius(realm,main,main.at)).toBe(0);
+    expect(cutTime(realm,2,0)).toBeLessThan(next);
+    expect(cutTime(realm,8,0)).toBeGreaterThan(next);
+    expect(waveDelay(realm,main,waveRadius(realm,main,next))).toBeCloseTo(1/60,6);
+  }
+});

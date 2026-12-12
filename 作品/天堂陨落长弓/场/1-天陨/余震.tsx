@@ -1,159 +1,267 @@
-// 爆心先闪，受压的断层再喷发。所有大、小喷口共用一批三维烟团，只有主箭近景的火核走体积步进。
-// 烟团逐颗沿斜轴舒展，厚度从视线和椭球的交弦估计。远处还能透过柱间的缺口看到岩层落进虚空。
+// 火核只在主箭着地的一瞬做体积步进。沿实测断面撕开的岩粉、火舌和返流共用一批三维烟体。
+// 爆点的惯性、横风剪切和湍流各用自己的时标。烟薄的地方能看见岩层旋转和后方的断口。
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { mulberry32, smoothstep, type Rng } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import type { Realm } from './地形包.ts';
+import { shots, type Realm } from './地形.ts';
 import { HotCloud } from './热云.tsx';
-import { scars } from './地壳.ts';
+import { cutTime, ejectaSites, scars } from './地壳.ts';
 import { vents } from './喷发.ts';
 
 type Palette = [V3,V3,V3];
 const fire:Record<Realm,Palette>={
-  nether:[[.075,.009,.005],[1.94,.118,.009],[4.92,1.96,.14]],
-  earth:[[.076,.028,.017],[1.07,.27,.034],[3.72,2.06,.71]],
+  nether:[[.075,.009,.005],[2.32,.124,.009],[5.12,1.96,.14]],
+  earth:[[.076,.028,.017],[1.36,.22,.024],[4.19,1.96,.52]],
   sky:[[.065,.139,.29],[.14,.67,1.36],[2.16,3.28,3.67]],
-  end:[[.058,.012,.12],[.54,.046,.88],[2.96,1.29,3.94]],
+  end:[[.058,.012,.12],[.68,.055,1.02],[3.11,1.52,4.19]],
 };
 const smoke:Record<Realm,Palette>={
-  nether:[[.023,.006,.009],[.172,.052,.029],[.67,.27,.093]],
-  earth:[[.061,.031,.024],[.212,.125,.083],[.76,.55,.37]],
-  sky:[[.072,.13,.24],[.32,.52,.75],[1.04,1.34,1.42]],
-  end:[[.038,.009,.092],[.184,.097,.28],[.702,.55,.87]],
+  nether:[[.014,.004,.009],[.087,.027,.031],[.61,.19,.052]],
+  earth:[[.031,.015,.022],[.144,.078,.061],[.73,.43,.25]],
+  sky:[[.052,.089,.17],[.246,.415,.67],[.92,1.22,1.38]],
+  end:[[.027,.008,.062],[.148,.074,.193],[.59,.40,.75]],
+};
+const wind:Record<Realm,V3>={
+  nether:[-.72,.12,.48], earth:[-.82,.28,-.57], sky:[.92,.39,-.43], end:[.57,.23,.81],
+};
+const light:Record<Realm,V3>={
+  nether:[-6,5,-3], earth:[-.68,.34,.66], sky:[.44,.31,-.85], end:[4,5,7],
 };
 
+type Grain={base:V3; at:number; velocity:V3; life:number; width:number; drag:number; glow:number};
+type Gas={
+  base:V3; at:number; flow:V3; axis:V3; life:number; size:V3;
+  opacity:number; heat:number; shear:number; flame?:boolean;
+};
+const along=([x,y,z]:V3,k:number):V3=>[x*k,y*k,z*k];
+
+// 增加切向偏转，横向喷口能沿岩壁展开。与正中的近箭、地层抛射共用同一套局部坐标和断裂时刻。
 function plumes(realm:Realm) {
-  const buffers={pBase:[] as number[],pAxis:[] as number[],pShape:[] as number[],pHeat:[] as number[]};
-  const random=mulberry32(84137);
-  const puff=(p:V3,at:number,d:V3,life:number,width:number,height:number,spin:number,cap:boolean,
-    heat:number,weight:number,delay:number)=>{
-    buffers.pBase.push(...p,at);
-    buffers.pAxis.push(...d,life);
-    buffers.pShape.push(width,height,spin,cap?1:0);
-    buffers.pHeat.push(heat,weight,delay,random()*29.1);
+  const buffers={pBase:[] as number[],pFlow:[] as number[],pAxis:[] as number[],
+    pSize:[] as number[],pHeat:[] as number[]};
+  const grains:Grain[]=[];
+  const random=mulberry32({earth:17333,nether:7513,end:91751,sky:4281}[realm]);
+  const sea=realm==='sky', outer=realm==='end', cave=realm==='nether';
+  const puff=({base,at,flow,axis,size,opacity,heat,shear,flame,life}:Gas)=>{
+    buffers.pBase.push(...base,at);
+    buffers.pFlow.push(...flow,life);
+    buffers.pAxis.push(...axis,shear);
+    buffers.pSize.push(...size,opacity);
+    buffers.pHeat.push(heat,random()*24,random()<.5?-1:1,flame?1:0);
   };
-  // 卫星落点从着地点拔起短火舌；地表断裂喷口随后接力。主箭的近景火核由 HotCloud 负责。
-  for(const [i,s] of scars(realm).entries()){
-    if(!i)continue;
-    const r=s.r*(realm==='nether'?.075:.085);
-    const azimuth=random()*Math.PI*2;
-    for(let j=0;j<4;j++){
-      const a=azimuth+j*1.57+random()*.29;
-      const distance=r*(.86+1.42*random());
-      const height=r*(realm==='nether'?2.13:2.9)*(.69+random()*.73);
-      const axis:V3=[Math.cos(a)*distance,height,Math.sin(a)*distance];
-      puff([s.x,s.y,s.z],s.at+.02*random(),axis,.81+.32*random(),r*.83,r*1.89,
-        .42,false,1.23,.83,.03);
-      puff([s.x,s.y,s.z],s.at+.054,axis,1.16,r*1.12,r*.92,-.27,true,.76,.82,.16);
-    }
-  }
-  for(const vent of vents(realm)){
-    const {base,at,axis:[dx,dy,dz],life,width:w,kind,close}=vent;
-    const cloud=kind==='mist',melt=kind==='melt';
-    const reach=Math.hypot(dx,dy,dz);
-    const heat=cloud?0:melt?1.26:realm==='sky'?.48:realm==='earth'?.79:.97;
-    const density=close?.76:cloud?.73:.86;
-    // 柱脚紧，顶部宽。两处中段比冠部先破碎，掀开尘幕即可看见沿惯性继续翻滚的地层。
-    for(let i=0;i<3;i++){
-      const f=.17+.30*i;
-      const size=w*(.4+.25*i);
-      const drift=(random()-.5)*w*.36;
-      puff(base,at+life*.021*i,[dx*f+drift,dy*f,dz*f],life*(.63+.11*i),
-        size,Math.max(size,reach*.233),.27+random()*.54,false,heat*(1.15-f*.36),density,.03+.029*i);
-    }
-    const sign=vent.phase<.5?-1:1;
-    const count=close?3:cloud?4:5;
+  function powder(p:V3,at:number,d:V3,width:number,count:number,rng:Rng){
+    const range=Math.hypot(d[0],d[1],d[2]);
+    const bias=.33+rng()*.36;
     for(let i=0;i<count;i++){
-      const a=vent.phase*6.28+i*2.4;
-      const radius=i===0?0:w*(.56+.72*random());
-      const size=i===0?w*1.19:w*(.54+random()*.43);
-      const axis:V3=[dx+Math.cos(a)*radius,dy+w*(random()-.46),dz+Math.sin(a)*radius];
-      puff(base,at+life*(.064+random()*.054),axis,life*(.79+.23*random()),size,
-        size*(.65+random()*.31),sign*(.52+.9*random()),true,heat*(.49+.38*random()),density,.27);
+      const launch=1.3+rng()*2.15;
+      const spread=(rng()-.5)*range*bias;
+      const speed:V3=[(d[0]-spread)*launch,(d[1]*.73+range*(rng()-.22)*.42)*launch,(d[2]+spread*.73)*launch];
+      grains.push({base:p,at:at+rng()**2*.24,velocity:speed,life:.32+rng()*.69,drag:1.64+rng()*.92,
+        width:width*(.012+.039*rng()**2),glow:.38+rng()*.87});
     }
   }
-  return buffers;
+  // 同一口子只让一边冲得最高，另一边被风剪成斜岔，绝不把每道裂缝都画成一根蘑菇柱。
+  function blow(p:V3,at:number,d:V3,width:number,life:number,heat:number,mass:number,hot:boolean){
+    const [x,y,z]=d;
+    const k=random()<.5?-1:1;
+    const len=Math.hypot(x,y,z);
+    const drift:V3=[x*.58,y*.61,z*.58];
+    const turn:V3=[x*.72-z*.37*k,y*.66,z*.72+x*.37*k];
+    const w=width;
+    puff({base:p,at,flow:drift,axis:d,size:[w*1.02,len*.64,w*.72],life:life*.97,
+      opacity:mass*.8,heat:heat*.88,shear:w*1.6});
+    puff({base:p,at:at+life*.082,flow:along(turn,.81),axis:turn,size:[w*.52,len*.54,w*.49],
+      life:life*(.76+.28*random()),opacity:mass*.67,heat:heat*.82,shear:w*2.84});
+    if(!hot)return;
+    const spear:V3=[x+z*k*.21,y*(.87+.49*random()),z-x*k*.21];
+    puff({base:p,at:at+.017,flow:along(spear,.48),axis:spear,size:[w*.52,len*.47,w*.39],
+      life:life*.72,opacity:mass*.95,heat:heat*1.37,shear:w*.62,flame:true});
+    const crack:V3=[x*.51+z*k*.68,y*.53,z*.51-x*k*.68];
+    puff({base:p,at:at+life*(.13+.12*random()),flow:along(crack,.56),axis:crack,size:[w*.34,len*.33,w*.21],
+      life:life*.59,opacity:mass*.86,heat:heat*1.29,shear:w*.86,flame:true});
+  }
+
+  for(const [i,s] of scars(realm).entries()){
+    const rng=mulberry32(11291+37*i+s.r);
+    const base:V3=[s.x,s.y,s.z];
+    if(i!==0){
+      const w=s.r*(outer?.076:.089);
+      const angle=6.283*rng();
+      const d:V3=[Math.cos(angle)*w*2.1,w*(cave?2.63:3.97),Math.sin(angle)*w*2.1];
+      blow(base,s.at,d,w*1.61,1.31,1.28,.98,true);
+      powder(base,s.at,d,w,24,rng);
+      const side:V3=[-d[2]*1.06,d[1]*.31,d[0]*1.06];
+      blow(base,s.at+.058,side,w*.87,.93,1.07,.78,false);
+    }
+    // 从实际被切开的岩壁取高程。每簇沿断面横向卷走一段，长短、俯仰、疏密均有差异。
+    const samples=ejectaSites(realm,s);
+    const reach=s.r;
+    const bands=i===0?(outer?5:4):2;
+    const phase=rng()*6.283;
+    const marked=new Set<V3>();
+    for(let b=0;b<bands;b++){
+      const direction=phase+b*2.39+rng()*.69;
+      const extent=.35+rng()*.77;
+      const count=i===0?4+Math.floor(4*rng()):3;
+      const radius=reach*(.66+.22*rng());
+      const sign=rng()>.53?1:-1;
+      for(let j=0;j<count;j++){
+        const angle=direction+extent*(j/count-.5);
+        const dx=Math.cos(angle),dz=Math.sin(angle);
+        const r=radius*(.94+rng()*.11);
+        const x=s.x+dx*r,z=s.z+dz*r;
+        let point:V3|undefined,best=(.144*reach)**2;
+        for(const q of samples){
+          const distance=(q[0]-x)**2+(q[2]-z)**2;
+          if(distance>=best||marked.has(q))continue;
+          point=q;
+          best=distance;
+        }
+        if(!point)continue;
+        const at=cutTime(realm,point[0],point[2]);
+        if(!Number.isFinite(at)||at<s.at)continue;
+        marked.add(point);
+        const width=reach*(.052+rng()*.057);
+        const side=sign*(.43+rng()*.67);
+        const axis:V3=[-dz*sign+dx*.21,(rng()-.48)*.52,dx*sign+dz*.21];
+        const flow:V3=[(dx*.73-dz*side)*width,(rng()-.31)*width*1.14,(dz*.73+dx*side)*width];
+        const hot=rng()>.62;
+        const life=(i===0?1.01:.76)+rng()*.63;
+        puff({base:point,at,axis,flow,size:[width*(outer?1.21:.97),reach*(.14+.086*rng()),width*(outer?.85:.73)],
+          life,opacity:sea?.46:.67,heat:hot?.95:.56,shear:width*1.15});
+        if(!hot)continue;
+        const up:V3=[flow[0]*.78,width*(1.36+rng()*2.26),flow[2]*.76];
+        puff({base:point,at:at+.055,axis:up,flow:along(up,.54),size:[width*.45,up[1]*.64,width*.31],
+          life:life*.72,opacity:.86,heat:1.52,shear:width*.92,flame:true});
+        powder(point,at+.058,up,width,8,rng);
+      }
+    }
+  }
+
+  for(const {base,at,axis:d,life,width:w,kind,close,phase} of vents(realm)){
+    const cloud=kind==='mist',melt=kind==='melt';
+    const [x,y,z]=d;
+    // 返云从下往上，碰到热气后贴着岛底横向逸出，留出下方的暗口。
+    if(cloud){
+      const sweep:V3=[x+1.1*w,y*.33,z-w*.61];
+      puff({base,at,axis:sweep,flow:sweep,size:[w*.95,w*2.15,w*.69],life:life*1.04,
+        opacity:.58,heat:0,shear:w*2.42});
+      continue;
+    }
+    const high=phase>.58||melt||close;
+    const heat=sea?.91:melt?1.23:outer?1.02:1.11;
+    const length=Math.hypot(x,y,z);
+    // 岩粉最初与岩板同向。低压区只留一束带惯性的薄尘，离地后骤然拉长，沿上风缘撕碎。
+    if(!high){
+      const bend=(phase-.28)*1.36;
+      const drift:V3=[x-z*bend,y*(.37+phase*.55),z+x*bend];
+      puff({base,at,axis:drift,flow:along(drift,.75),size:[w*(outer?.96:.73),length*.59,w*(outer?.79:.62)],
+        life:life*.84,opacity:.64,heat:heat*.91,shear:w*1.86});
+    }else{
+      const slope=close?.95:.88+random()*.69;
+      const plume:V3=[x*slope,y*(.64+.42*random()),z*slope];
+      blow(base,at,plume,w*(outer&&!close?1.42:1.24),life*(close?1.17:1.09),heat,close?.72:.95,
+        !close||phase>.45);
+    }
+    if(!close||phase>.51)powder(base,at,d,w,close?8:melt?17:12,random);
+  }
+  grains.sort((a,b)=>a.at-b.at);
+  let finish=grains.reduce((end,g)=>Math.max(end,g.at+g.life),0);
+  for(let i=3;i<buffers.pBase.length;i+=4)finish=Math.max(finish,buffers.pBase[i]+buffers.pFlow[i]);
+  return {buffers,grains,finish};
 }
 
 const vertex=/* glsl */ `
-attribute vec4 pBase, pAxis, pShape, pHeat;
+attribute vec4 pBase,pFlow,pAxis,pSize,pHeat;
+uniform vec3 wind,keyDir;
 uniform float blastTime;
-varying vec3 local, eye;
-varying vec4 state;
-varying vec2 drift;
+varying vec3 local,eye,sideLight;
+varying vec4 state,weather;
 void main(){
-  float age=blastTime-pBase.w, life=pAxis.w;
-  if(age<=0. || age>=life) {
+  float age=blastTime-pBase.w;
+  float t=age/pFlow.w;
+  if(t<=0. || t>=1.) {
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
-  float t=age/life;
-  float cap=pShape.w;
-  vec3 travel=pAxis.xyz;
-  float u=1.-exp(-t*4.1);
-  vec3 center=pBase.xyz+travel*(u*(.64+.36*cap));
-  center.y+=t*pShape.x*(.58+cap*.41);
-  float expand=(1.-exp(-t*6.4))*(.79+.64*t);
-  vec3 size=vec3(pShape.x,pShape.y,pShape.x)*expand;
+  float flame=pHeat.w, shear=pAxis.w;
+  float rise=1.-exp(-4.6*t);
+  vec3 drift=wind*shear*t*(.34+.76*t);
+  vec3 center=pBase.xyz+pFlow.xyz*rise+drift;
+  center.y+=pSize.x*t*t*.67;
+  float inflate=(1.-exp(-6.9*t))*(.65+.74*t);
+  vec3 size=pSize.xyz*vec3(inflate,rise*(.97+.24*t),inflate);
   float depth=-(modelViewMatrix*vec4(center,1.)).z;
-  float screen=max(size.x,size.y)/max(.001,depth);
-  float opacity=smoothstep(.0,.105,t)*(1.-smoothstep(.46,1.,t))*pHeat.y;
-  opacity*=smoothstep(.8,3.2,depth-size.y*.48)*(1.-smoothstep(.095,.241,screen));
-  if(opacity<.004) {
+  float cover=max(max(size.x,size.z),size.y*.49)/max(.001,depth);
+  float dissolve=mix(.44,.29,flame);
+  float alpha=pSize.w*smoothstep(.0,.096,t)*(1.-smoothstep(dissolve,1.,t));
+  alpha*=smoothstep(1.2,4.1,depth-size.y*.59)*(1.-smoothstep(.094,.265,cover));
+  if(alpha<.004) {
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
-  vec3 axis=normalize(travel);
-  vec3 side=normalize(vec3(-axis.z,0.,axis.x));
-  vec3 vertical=mix(axis,vec3(0.,1.,0.),cap);
-  mat3 turn=mat3(side,vertical,cross(side,vertical));
-  local=position;
+  vec3 axis=normalize(normalize(pAxis.xyz)+drift/max(.01,pSize.y)*.81);
+  vec3 side=normalize(vec3(-axis.z,0.,axis.x)+vec3(.0001,0.,0.));
+  mat3 turn=mat3(side,axis,cross(side,axis));
   vec3 cameraLocal=transpose(mat3(modelViewMatrix))*(-modelViewMatrix[3].xyz);
+  local=position;
   eye=transpose(turn)*(cameraLocal-center)/size;
-  float fire=pHeat.x*(1.-smoothstep(.02,.59,t));
-  state=vec4(opacity,fire,pHeat.w,pHeat.z);
-  drift=vec2(pShape.z*t*2.14,t);
+  sideLight=transpose(turn)*normalize(keyDir);
+  float heat=pHeat.x*(1.-smoothstep(mix(.07,.36,flame),1.,t));
+  state=vec4(alpha,heat,pHeat.y,flame);
+  weather=vec4(t,pHeat.z,age,clamp(size.y/max(.01,size.x),1.,5.));
   gl_Position=projectionMatrix*modelViewMatrix*vec4(center+turn*(position*size),1.);
 }`;
 const gas=/* glsl */ `
 precision highp sampler3D;
 uniform sampler3D grains;
-uniform vec3 shadow, dust, sunlit, red, hot;
-varying vec3 local, eye;
-varying vec4 state;
-varying vec2 drift;
+uniform vec3 shadow,dust,sunlit,red,hot;
+varying vec3 local,eye,sideLight;
+varying vec4 state,weather;
 void main(){
   vec3 ray=normalize(local-eye);
   float chord=clamp(-dot(normalize(local),ray),0.,1.);
-  vec3 p=local+ray*chord*.64;
-  float roll=drift.x*(.57+.83*length(p.xz));
-  p.xy=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*p.xy;
-  p.y-=drift.y*.74;
-  // 同一团烟的噪声随气体平移、翻卷与膨胀。用采样的绿蓝通道扯散火核和冷壳的边缘。
-  vec3 uv=p*.092+vec3(.36,.13,.22)*state.z;
+  vec3 p=local+ray*chord*.77;
+  float t=weather.x,signRoll=weather.y,age=weather.z,stretch=weather.w;
+  float seed=state.z,flame=state.w;
+  // 逆着位移找回卷起的物质，顶端先被风扯偏。按粒子年龄转动，跳帧和倒放不会换一团噪声。
+  vec3 curl=p;
+  curl.y*=mix(.72,1.13,smoothstep(1.,4.,stretch));
+  float roll=signRoll*(age*1.69+.91*curl.y+.61*length(curl.xz));
+  curl.xz=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*curl.xz;
+  curl.y-=t*(.68+.41*flame);
+  vec3 uv=curl*vec3(.086,.138,.095)+vec3(.39,.19,.21)*seed;
   vec4 coarse=textureLod(grains,uv,0.);
-  vec4 mid=textureLod(grains,uv*2.47+coarse.gba*.068,0.);
-  float detail=textureLod(grains,uv*7.52+mid.gba*.124,0.).b;
-  float density=coarse.r*.49+mid.r*.36+detail*.15;
-  float volume=chord+density*.95-.69;
-  float alpha=smoothstep(.04,.75,volume)*state.x;
+  vec4 mid=textureLod(grains,uv*2.42+coarse.bga*.106,0.);
+  vec4 fine=textureLod(grains,uv*6.91+mid.gba*.087,0.);
+  float n=.45*coarse.r+.35*mid.r+.2*fine.b;
+  p.xz+=(coarse.gb-.5)*.73+(mid.ba-.5)*.25;
+  p.x+=signRoll*(.39*p.y*p.y-.13);
+  float radius=mix(.92,.69-.22*p.y,flame);
+  p.xz/=max(.32,radius);
+  // 密度决定轮廓和破口，椭球只包围活动范围。背光从稀薄褶缝穿过，轮廓不加整圈白边。
+  float density=.80-length(p)+(n-.5)*1.58-.29*t*t;
+  float alpha=state.x*smoothstep(-.085,.36,density)*smoothstep(.025,.46,chord);
   if(alpha<.006)discard;
-  float edge=smoothstep(.06,.57,1.-chord);
-  float shadowing=clamp(.52+.44*local.y+.39*(mid.g-.5)+.14*local.x,.0,1.);
-  vec3 ash=mix(shadow,dust,shadowing);
-  ash=mix(ash,sunlit,edge*(.17+.69*shadowing)+.11*shadowing*shadowing);
-  float flame=state.y*(.17+.68*density+.43*mid.b+.17*chord-.19*local.y-state.w);
-  vec3 lit=mix(ash,red,smoothstep(.07,.67,flame));
-  lit=mix(lit,hot,smoothstep(.62,1.18,flame));
-  lit+=red*state.y*edge*mid.g*mid.g*.42;
-  gl_FragColor=vec4(lit,alpha);
+  vec3 gradient=normalize(local+vec3(mid.b-.5,(coarse.g-.5)*.51,mid.g-.5)*1.54);
+  float incident=dot(gradient,sideLight);
+  float key=clamp(.42+incident*.51+(coarse.a-.5)*.45-.23*max(0.,density),0.,1.);
+  float rim=(1.-smoothstep(.03,.55,density))*max(incident,0.);
+  vec3 ash=mix(shadow,dust,.21+.74*key);
+  ash=mix(ash,sunlit,.56*key*key+.34*rim);
+  float veins=smoothstep(.19,.78,coarse.g*.42+mid.a*.36+fine.g*.22);
+  float heat=state.y*(.39+.75*veins+.39*n-.14*p.y+.18*flame);
+  vec3 color=mix(ash,red,smoothstep(.26,.99,heat));
+  color=mix(color,hot,smoothstep(.91,1.82,heat));
+  color+=red*state.y*(.19+.29*flame)*veins*veins*mid.r;
+  gl_FragColor=vec4(color,alpha);
 }`;
 
 function makeWall(realm:Realm){
-  const buffers=plumes(realm);
+  const {buffers,grains,finish}=plumes(realm);
   const globe=new T.SphereGeometry(1,13,9);
   const geometry=new T.InstancedBufferGeometry();
   geometry.setIndex(globe.getIndex());
@@ -163,7 +271,7 @@ function makeWall(realm:Realm){
   geometry.instanceCount=buffers.pBase.length/4;
   const random=mulberry32(2901);
   const bytes=new Uint8Array(32*32*32*4);
-  for(let i=0;i<bytes.length;i++) bytes[i]=random()*256;
+  for(let i=0;i<bytes.length;i++)bytes[i]=random()*256;
   const noise=new T.Data3DTexture(bytes,32,32,32);
   noise.wrapS=noise.wrapT=noise.wrapR=T.RepeatWrapping;
   noise.minFilter=noise.magFilter=T.LinearFilter;
@@ -173,49 +281,60 @@ function makeWall(realm:Realm){
   const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:gas,
     transparent:true,depthWrite:false,depthTest:true,
     uniforms:{blastTime:clock,grains:{value:noise},shadow:{value:shadow},dust:{value:dust},
+      keyDir:{value:light[realm]},wind:{value:wind[realm]},
       sunlit:{value:sunlit},red:{value:fire[realm][1]},hot:{value:fire[realm][2]}},
   });
   const mesh=new T.Mesh(geometry,material);
   mesh.frustumCulled=false;
   mesh.renderOrder=5;
-  return {mesh,clock,dispose:()=>{noise.dispose();geometry.dispose();globe.dispose();material.dispose();}};
+  return {mesh,clock,grains,finish,dispose:()=>{noise.dispose();geometry.dispose();globe.dispose();material.dispose();}};
 }
 
-// 焰星只在峰值附近出现，细亮芯留不满半秒。尘柱越过峰值后，贯穿口不再有持续的光圈。
-function flashes(realm:Realm,sec:number):GlowItem[]{
+function flashes(realm:Realm,sec:number,grains:Grain[]):GlowItem[]{
   const items:GlowItem[]=[];
   const [,color,peak]=fire[realm];
   for(const [index,s] of scars(realm).entries()){
     const t=sec-s.at;
-    if(t<0||t>.39)continue;
-    const r=index===0?1.33:s.r*.078;
-    const flash=Math.exp(-t*11.3)*(1-smoothstep(index?.28:.14,index?.39:.24,t));
-    if(!index&&t>.24)continue;
+    if(t<0||t>.46)continue;
+    const r=index===0?1.33:s.r*.076;
+    const flash=Math.exp(-t*10.8)*(1-smoothstep(index?.27:.14,index?.46:.24,t));
+    if(flash<.002)continue;
     const p:V3=[s.x,s.y+r*.47,s.z];
-    items.push({a:p,w:r*(1.66+t*3.8),color:peak,alpha:flash*(index?2.06:1.07),hot:.59});
-    if(!index)continue;
-    const random=mulberry32(3671+index*53);
-    for(let j=0;j<22;j++){
-      const a=random()*Math.PI*2;
-      const q=t-random()*.088;
-      const v=r*(12+random()*29),vy=r*(5+random()*22);
-      const w=r*(.024+.067*random());
-      if(q<=0||q>.3)continue;
-      const point=(age:number):V3=>{
-        const reach=(1-Math.exp(-age*3.49))/3.49;
-        return [s.x+Math.cos(a)*v*reach,s.y+vy*reach-age*age*16,s.z+Math.sin(a)*v*reach];
-      };
-      items.push({a:point(q),b:point(Math.max(0,q-.043)),w,color:j%3?color:peak,
-        alpha:1.83*smoothstep(0,.032,q)*(1-smoothstep(.073,.3,q)),hot:.36});
-    }
+    items.push({a:p,w:r*(1.66+t*3.8),color:peak,alpha:flash*(index?1.86:1.07),hot:.59});
   }
-  for(const {at,base:p,axis:d,kind,width:w} of vents(realm)){
-    const age=sec-at;
-    if(age<0||age>.32||kind==='mist')continue;
-    const point=(t:number):V3=>[p[0]+d[0]*t,p[1]+d[1]*t,p[2]+d[2]*t];
-    const t=1-Math.exp(-age*4.6);
-    items.push({a:point(t),b:point(Math.max(0,t-.27)),w:w*.113,color:peak,
-      alpha:.96*smoothstep(0,.035,age)*(1-smoothstep(.09,.32,age)),hot:.31});
+  // 热岩粉头重尾轻，按同一条含阻力的抛物线求短曝光长度。不能给每个烟柱再插一根笔直发光杆。
+  const {eye,target}=shots(realm,sec);
+  const x=target[0]-eye[0],y=target[1]-eye[1],z=target[2]-eye[2];
+  const distance=Math.hypot(x,y,z);
+  // 每粒的寿命小于 1.02 秒，跳到可能仍在发光的第一粒。透视上限只管近景飞向镜头的细粉。
+  let start=0,end=grains.length;
+  while(start<end){
+    const next=(start+end)>>>1;
+    if(grains[next].at<sec-1.02)start=next+1;
+    else end=next;
+  }
+  for(let i=start;i<grains.length;i++){
+    const g=grains[i];
+    if(g.at>=sec)break;
+    const t=sec-g.at;
+    if(t<=0||t>=g.life)continue;
+    const q=t/g.life;
+    const strength=smoothstep(0,.058,t)*(1-smoothstep(.23,1,q))*g.glow;
+    if(strength<.005)continue;
+    const {base,velocity,drag}=g;
+    const point=(age:number):V3=>{
+      const step=(1-Math.exp(-drag*age))/drag;
+      return [base[0]+velocity[0]*step,base[1]+velocity[1]*step-32*(age-step)/drag,base[2]+velocity[2]*step];
+    };
+    const a=point(t);
+    const depth=((a[0]-eye[0])*x+(a[1]-eye[1])*y+(a[2]-eye[2])*z)/distance;
+    if(depth<1.6)continue;
+    const width=g.width*(1-.38*q);
+    const w=width/Math.hypot(1,width/(.0042*depth));
+    const speed=Math.hypot(...velocity)*Math.exp(-drag*t);
+    const span=Math.min(.015+.01*g.glow,.042*depth/Math.max(1,speed));
+    const b=point(Math.max(0,t-span));
+    items.push({a,b,w,color:g.glow>.82?peak:color,alpha:strength*1.27,hot:.19});
   }
   return items;
 }
@@ -225,15 +344,15 @@ export function Tremors({realm,sec}:{realm:Realm;sec:number}){
   useEffect(()=>()=>wall.dispose(),[wall]);
   const [first]=scars(realm);
   const age=sec-first.at;
-  if(age<0)return null;
+  if(age<0||sec>=wall.finish)return null;
   wall.clock.value=sec;
   const scale=.44+3.41*(1-Math.exp(-age*9));
-  const strength=.87*smoothstep(0,.055,age)*(1-smoothstep(.26,.74,age));
+  const strength=.87*smoothstep(0,.055,age)*(1-smoothstep(.29,.81,age));
   return <>
     {strength>.003&&<HotCloud at={[first.x,first.y+scale*.52,first.z]}
       size={[scale*.87,scale*1.32,scale*.93]} opacity={strength} mass={.91}
-      time={age*1.17} colors={fire[realm]} seed={.673} steps={22} up={1}/>}
+      time={age*1.04} colors={fire[realm]} seed={.673} steps={22} up={1}/>}
     <primitive object={wall.mesh}/>
-    <GlowQuads items={flashes(realm,sec)} nearFade={[1.6,3.6]} renderOrder={7}/>
+    <GlowQuads items={flashes(realm,sec,wall.grains)} nearFade={[1.6,3.6]} renderOrder={7}/>
   </>;
 }

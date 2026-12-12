@@ -5,7 +5,7 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { CrownArrow, crownLength } from './星冠箭.tsx';
 import { scars, type Scar } from './地壳.ts';
-import { shots, type Realm } from './地形.ts';
+import { shots, islandArrowHeight, type Realm } from './地形.ts';
 
 const ice:Rgb=[.082,.91,1.9],silver:Rgb=[1.86,2.14,2.45],gold:Rgb=[1.48,.67,.13];
 const axis=new T.Vector3(0,1,0);
@@ -13,9 +13,10 @@ const axis=new T.Vector3(0,1,0);
 // 每个破口只分配一束。远处分流错开，让先抬起的地层后面露出下一道斜光。
 // 前方最后一段逐渐切直，尾流沿之前走过的轨道画，拐弯时不穿过箭尖。
 function trace(scar:Scar,index:number,sec:number){
-  const distance=(scar.at-sec)*(index===0?340:2140+91*index);
+  // 三界主箭采用同一条高速摄影时间线。不同破口的远光另按其入画时刻抽取传播残影。
+  const distance=index===0 ? islandArrowHeight(1.4+sec-scar.at) : (scar.at-sec)*(2140+91*index);
   const angle=index*2.398+.84;
-  const bend=(index===0?.26:.49)*distance*smoothstep(7,index===0?178:640,distance);
+  const bend=(index===0?.22:.49)*distance*smoothstep(7,index===0?51:640,distance);
   return new T.Vector3(scar.x+bend*Math.cos(angle),scar.y+distance,scar.z+bend*Math.sin(angle));
 }
 
@@ -26,7 +27,7 @@ function Shaft({site,index,sec,eye}:{site:Scar;index:number;sec:number;eye:V3}){
   const aim=new T.Quaternion().setFromUnitVectors(axis,prev.sub(tip).normalize());
   const d=tip.distanceTo(new T.Vector3(...eye));
   const small=smoothstep(23,110,d);
-  const halo=Math.hypot(.095,d*.00171);
+  const halo=Math.hypot(index?.105:.159,d*.00188);
   const fade=smoothstep(-.31,-.21,t)*(1-smoothstep(.021,.104,t));
   const ray:GlowItem[]=[];
   const first=tip.clone().addScaledVector(axis.clone().applyQuaternion(aim),crownLength*.88*(1-small));

@@ -1,5 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
+import { png } from '@engine/model/贴图.ts';
+import farField from 'asset:贴图/天陨/末地分布外圈';
+import nearField from 'asset:贴图/天陨/末地分布内圈';
 import { mulberry32 } from '@engine/core/数学.ts';
 import { endCoast, islandCoverage } from './岛影.ts';
 import { Purge } from '../../场/1-天陨/清场.tsx';
@@ -27,7 +30,7 @@ varying vec3 line;
 varying float pixelAngle;
 uniform float time, ring, plane;
 uniform vec4 region;
-uniform sampler2D coast;
+uniform sampler2D coast, nearMap, farMap;
 uniform vec3 wounds[6];
 uniform vec2 origin;
 `+space+/* glsl */ `
@@ -38,12 +41,6 @@ float islandLength(float b) {
 float veil(vec2 world, float scale, float footprint) {
   float mask=1.-smoothstep(.22,.93,footprint/scale);
   return mask*(field(world/scale)-.5);
-}
-float islandShelf(vec2 q){
-  vec2 spanWorld=vec2(1648.,2000.);
-  vec2 fold=1.-abs(fract(q/(2.*spanWorld))*2.-1.);
-  vec2 uv=(vec2(1152.,-1280.)+spanWorld*fold-region.xy)/region.zw;
-  return textureGrad(coast,uv,dFdx(q)/region.zw,dFdy(q)/region.zw).r;
 }
 void main() {
   vec3 ray=normalize(line);
@@ -78,19 +75,16 @@ void main() {
   survey=max(survey,max(1.-smoothstep(135.,240.,metres),1.-smoothstep(.61,1.1,spread)));
   float cover=texture2D(coast,raw/region.zw).r;
 
-  // 包外只延展同一存档的东侧岛弧。世界空间扰动尺度远大于单座岛，不随时间或镜头改变。
-  vec2 bend=vec2(field(world/3600.),field(world/2980.+54.))-.5;
-  vec2 drift=vec2(field(world/751.),field(world/863.+28.))-.5;
-  vec2 q=world+428.*bend+49.*drift;
-  float east=islandShelf(mat2(.935,-.395,.395,.935)*q);
-  float north=islandShelf(mat2(.21,.95,-.95,.21)*q+vec2(918.,2247.));
-  float section=smoothstep(.42,.53,.61*field(world/1382.)+.39*field(world/727.));
-  float outer=mix(east,north,section);
+  // 用 Java 版实际世界生成器在各自原坐标采样。内圈沿 X、Z 正向各 4096 列，每列相隔八格。
+  // 地表网格与噪声预采样的 Z 轴相反，只对上面取自区段的 coast 反号。
+  float areaLimit=max(abs(world.x),abs(world.y));
+  float inner=texture2D(nearMap,world/32768.+.5).r;
+  // 再远的群岛每三十二格取面积平均。超出采样范围时过渡到环带频谱，端点不作平铺。
+  float distant=texture2D(farMap,world/131072.+.5).r;
+  float outer=mix(inner,distant,smoothstep(12800.,16200.,areaLimit));
+  outer=mix(outer,density,smoothstep(49300.,64900.,areaLimit));
   float blocks=1.-smoothstep(4.,15.,nominal);
   float fleck=hash21(floor(world/6.));
-  float coastLine=smoothstep(.19,.64,outer+.18*(fleck-.5));
-  outer=mix(outer,coastLine,blocks);
-  outer*=smoothstep(995.-footprint,1030.+footprint,metres+53.*(field(world/91.)-.5));
   float observed=mix(outer,cover,survey);
   float local=1.-smoothstep(24.,228.,nominal);
   float area=mix(density,observed,local);
@@ -133,21 +127,32 @@ void main() {
 
 function Horizon({sec}:{sec:number}){
   const texture=useMemo(()=>{
+    const sampleMap=(src:string)=>{
+      // PNG 的 RGBA 是四个相邻列的原始数据，不做颜色空间、透明度或翻转变换。
+      const {px,w,h}=png(src);
+      if(w*4!==4096||h!==4096)throw new Error('末地覆盖率采样尺寸不匹配');
+      const result=new T.DataTexture(px,4*w,h,T.RedFormat);
+      result.minFilter=T.LinearMipmapLinearFilter;
+      result.magFilter=T.LinearFilter;
+      result.generateMipmaps=true;
+      result.needsUpdate=true;
+      return result;
+    };
     const map=new T.DataTexture(islandCoverage(),endCoast.width,endCoast.height,T.RedFormat);
     map.minFilter=T.LinearMipmapLinearFilter;
     map.magFilter=T.NearestFilter;
     map.generateMipmaps=true;
     map.needsUpdate=true;
-    return map;
+    return {coast:map,near:sampleMap(nearField),far:sampleMap(farField)};
   },[]);
-  useEffect(()=>()=>texture.dispose(),[texture]);
+  useEffect(()=>()=>Object.values(texture).forEach(m=>m.dispose()),[texture]);
   const {x,y,width,height,step}=endCoast;
   const marks=useMemo(()=>scars('end').map(s=>new T.Vector3(s.x,s.z,s.r)),[]);
   return <mesh frustumCulled={false} renderOrder={-90}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial transparent depthWrite={false} depthTest={false} vertexShader={earthward} fragmentShader={atlas}
       uniforms={{
-        coast:{value:texture},region:{value:new T.Vector4(x,y,width*step,height*step)},origin:{value:new T.Vector2(cx,cz)},
+        coast:{value:texture.coast},nearMap:{value:texture.near},farMap:{value:texture.far},region:{value:new T.Vector4(x,y,width*step,height*step)},origin:{value:new T.Vector2(cx,cz)},
         wounds:{value:marks},time:{value:sec},ring:{value:endRingRadius},plane:{value:cy},
       }}/>
   </mesh>;

@@ -232,3 +232,19 @@ id = "贴图/天陨/血肉猪"
 "license" = "CC-BY-NC-4.0"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/末地分布内圈"
+"category" = "贴图"
+"source" = "派生:Minecraft 1.20.1 末地种子 12122026+sourcing/天堂陨落长弓/生成岛群.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"
+
+[["asset"]]
+id = "贴图/天陨/末地分布外圈"
+"category" = "贴图"
+"source" = "派生:Minecraft 1.20.1 末地种子 12122026+sourcing/天堂陨落长弓/生成岛群.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"

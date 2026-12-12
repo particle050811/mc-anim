@@ -6,7 +6,7 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import type { Shock } from '@库/特效/冲击扭曲状态.ts';
-import { anchor, type Realm } from './地形.ts';
+import { anchor, islandArrowHeight, type Realm } from './地形.ts';
 import { scars } from './地壳.ts';
 
 // 两个短脉冲分别落在冠顶和根部。根部的抛射、岩板和烟柱按实地格子另算。
@@ -34,7 +34,7 @@ function crown(time:number,tone:Rgb){
   const blow=smoothstep(-.014,.01,time)*(1-smoothstep(.044,.26,time));
   items.push({a:[0,top,0],w:3.6,color:blue,alpha:hover*.32},
     {a:[0,top,0],w:1.12,color:white,alpha:crack*2.61,hot:.9},
-    {a:[0,Math.max(0,-340*time),0],b:[0,12.4,0],w:.225,color:blue,alpha:crack*2.89,hot:.64},
+    {a:[0,Math.max(0,islandArrowHeight(time+1.4)),0],b:[0,12.4,0],w:.225,color:blue,alpha:crack*2.89,hot:.64},
     {a:[0,.39,0],w:4.8,color:tone,alpha:blow*2.5},
     {a:[0,1.13,0],w:1.83,color:white,alpha:blow*2.05,hot:.6});
   for(let i=0;i<fragments.length;i++){
@@ -57,7 +57,7 @@ const lightColor={nether:'#ff772b',end:'#cfa2ff',sky:'#8ee2ff',earth:'#ffb77d'};
 function lights(t:number,tint:string):FxLight[]{
   const charging=smoothstep(-.28,-.057,t);
   const lights:FxLight[]=[{
-    at:[0,Math.min(14,Math.max(1.7,-340*t+.27)),0],distance:24,
+    at:[0,Math.min(14,Math.max(1.7,islandArrowHeight(t+1.4)+.27)),0],distance:24,
     color:t<0?'#a8e3ff':'#ffe4b4',intensity:t<0?98*charging:235*Math.exp(-t*9.8),
   }];
   const intensity=72*smoothstep(-.006,.059,t)*(1-smoothstep(.095,.42,t));

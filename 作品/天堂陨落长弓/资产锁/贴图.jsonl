@@ -9,6 +9,8 @@
 {"id":"贴图/天陨/待机遮罩","lib":"store","sha256":"7480878dfabccdaa36deb9ad27bb58561497deb139a4dc356b4aeda9bb0bc6e2","size":3011,"suffix":".png"}
 {"id":"贴图/天陨/无尽催化剂","lib":"store","sha256":"defe19eb5387e430fb5716ca5efac84ff6c3aba46e7a0a3d4da1d4bb4750f906","size":7012,"suffix":".png"}
 {"id":"贴图/天陨/无尽块","lib":"store","sha256":"e7b318a9d04ecd8206f048aee4b428ac1443d2c7f86252c1871b9d0efccb87a6","size":6926,"suffix":".png"}
+{"id":"贴图/天陨/末地分布内圈","lib":"store","sha256":"fda7bddf2b65abca4eb3bcf5e6a6c004e96003130352aaaadf64b8d95ee0c5c3","size":3359607,"suffix":".png"}
+{"id":"贴图/天陨/末地分布外圈","lib":"store","sha256":"89b0111e97aa01a4d6b1b3384144d9ffb9a335d973fe66595dba789b43891a49","size":10240728,"suffix":".png"}
 {"id":"贴图/天陨/本源温床","lib":"store","sha256":"44da785393d8cf7e83280c05c0b7a8c97d4e01d1372bee5080eb4fbd94f575f5","size":2725,"suffix":".png"}
 {"id":"贴图/天陨/材料栏","lib":"store","sha256":"4218374632ce0cbd51fed37844933e99358cb55c98445f47f7f7816ae3854308","size":5762,"suffix":".png"}
 {"id":"贴图/天陨/浇铸台","lib":"store","sha256":"42149526a4644702f690a123b4989ef995655e7e7c54099af0ba88322c10a5b5","size":423,"suffix":".png"}
