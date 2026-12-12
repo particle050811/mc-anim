@@ -1,11 +1,11 @@
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import * as T from 'three';
-import { lerp, smoothstep } from '@engine/core/数学.ts';
+import { smoothstep } from '@engine/core/数学.ts';
 import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
-import { makeCloudMaterials, VanillaBlockCloud, type RGB } from '@engine/light/云/原版方块云.tsx';
+import { Clouds } from './体积云.tsx';
 import { BreakableWorld } from './大地崩解.tsx';
 import { useBlockTextureAnimation, type AnimatedBlockTexture } from '@engine/voxel/贴图动画.ts';
 import fire from 'asset:贴图/方块动画/minecraft/block/fire_0';
@@ -23,14 +23,23 @@ void main() {
   gl_FragColor = vec4(voidColor + haze * vec3(.11,.028,.156), 1.);
 }`;
 
+const netherSky=/* glsl */ `
+void main(){
+  vec3 d=normalize(direction);
+  vec3 below=vec3(.0022,.0009,.0064)+.066*cosmos(d);
+  float fire=exp(-abs(d.y-.017)*6.);
+  vec3 sky=vec3(.126,.011,.004)*smoothstep(-.16,.1,d.y);
+  gl_FragColor=vec4(below+sky+fire*vec3(.21,.033,.01),1.);
+}`;
+
 const daySky = /* glsl */ `
-uniform float clearSky, heaven;
+uniform float clearSky, heaven, floorAngle;
 void main() {
   vec3 d = normalize(direction);
   vec3 sun = normalize(mix(vec3(-.68,.34,.66),vec3(.44,.31,-.85),heaven));
   float above = smoothstep(-.08,.8,d.y);
-  vec3 horizon = mix(vec3(.95,.84,.66),vec3(.55,.74,.94),heaven);
-  vec3 zenith = mix(vec3(.065,.31,.82),vec3(.053,.52,.81),heaven);
+  vec3 horizon = mix(vec3(.76,.55,.36),vec3(.55,.74,.94),heaven);
+  vec3 zenith = mix(vec3(.023,.198,.52),vec3(.053,.52,.81),heaven);
   vec3 day = mix(horizon, zenith, sqrt(above));
   day=mix(day,vec3(.017,.18,.49),smoothstep(.03,.88,-d.y)*heaven);
   float wisp = dust(3.2 * d.xz / (.32 + abs(d.y)) + vec2(time * .018,0.));
@@ -45,31 +54,15 @@ void main() {
   float disc = step(.9,facing) * (1. - smoothstep(.047,.047 + max(.001, fwidth(edge)),edge));
   float veil=exp(-max(edge-.046,0.)*21.)*step(.89,facing);
   c += clearSky * vec3(1.,.73,.31) * (pow(facing,23.) * .28 + veil * .42 + disc * 5.2);
+  // 贯穿世界后能透过基岩的断口看见虚空，天底不受日出增亮。
+  vec3 abyss=vec3(.00092,.00131,.0052)+cosmos(d)*mix(.062,.16,heaven);
+  // 远山外缘融进同色雾，只在能向下看穿岩层的位置露出星空。
+  vec3 mist=mix(vec3(.138,.045,.130),vec3(.751,.578,.432),clearSky);
+  float corridor=smoothstep(floorAngle*.67,floorAngle*1.02,-d.y);
+  c=mix(mist,c,max(heaven,smoothstep(-.033,.166,d.y)));
+  c=mix(c,abyss,mix(corridor,smoothstep(.026,.19,-d.y),heaven));
   gl_FragColor = vec4(c,1.);
 }`;
-
-const cloudExtent = { west: -576, east: 576, south: -576, north: 576 };
-const fullCloud = () => 1;
-const cloudTop: RGB = [.72, .84, .99];
-const cloudBottom: RGB = [.96, .99, 1];
-
-// 方块云只建底面和侧壁。天堂从高处看，把底面翻到上面，留出岛间的云隙。
-function Clouds({ high, sec, daylight }: { high: boolean; sec: number; daylight: number }) {
-  const materials = useMemo(() => makeCloudMaterials((m) => {
-    if (m instanceof T.MeshBasicMaterial) m.fog = true;
-    return m;
-  }), []);
-  useEffect(() => () => {
-    materials.depthMaterial.dispose();
-    materials.颜色.dispose();
-  }, [materials]);
-  materials.颜色.color.setScalar(high ? .37 : lerp(.095, .90, daylight));
-  return <group rotation={[high ? Math.PI / 2 : -Math.PI / 2, 0, 0]} position={[-sec * .64, high ? -69 : 232, 0]}>
-    {/* 原版云图取北侧岛隙有云、主世界日轮前留空的两块。 */}
-    <VanillaBlockCloud offset={high ? [348, 276] : [84, 1116]} extent={cloudExtent}
-      remain={fullCloud} drift={0} 色={high ? cloudTop : cloudBottom} bottomHeight={0} materials={materials} />
-  </group>;
-}
 
 const fires: AnimatedBlockTexture[] = [
   { name: 'minecraft:block/fire_0', strip: fire, frames: Array.from({ length: 32 }, (_, i) => (16 + i) % 32) },
@@ -101,15 +94,17 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
   const day = earth ? smoothstep(3.56, 4.77, sec) : 0;
   const tone = light[realm];
   const tint = (dusk: string, dawn: string) => new T.Color(dusk).lerp(new T.Color(dawn), day);
-  const fog = tint(tone.fog, '#ffdfae');
+  const fog = tint(tone.fog, '#e1c8b0');
   useBlockGlow(nether ? 1.72 : .73);
   useSelfLight(nether ? .034 : .081);
   useHeightFog(heaven ? { start: stage[1] - 111, halfLife: 36, density: .0014 } : { start: 0, halfLife: 1, density: 0 });
 
+  // 仰看日光的最后一镜要把画角外的山脊也留在雾后，不能在光轴距离处截断斜向视线。
+  const fogRange=earth?view.farM-209*smoothstep(1.83,3.37,sec):view.farM;
   return <>
-    <fog attach="fog" args={[fog, Math.max(tone.near,(view.farM-210)*.73), view.farM * .98]} />
-    {nether ? <color attach="background" args={[fog]} /> : realm === 'end' ? <Sky sec={sec} fragment={endSky} />
-      : <Sky sec={sec} fragment={daySky} params={{ clearSky: heaven ? 1 : day, heaven: heaven ? 1 : 0 }} />}
+    <fog attach="fog" args={[fog, Math.max(tone.near,(fogRange-210)*.73), fogRange*.98]} />
+    {nether ? <Sky sec={sec} fragment={netherSky}/> : realm === 'end' ? <Sky sec={sec} fragment={endSky} />
+      : <Sky sec={sec} fragment={daySky} params={{ clearSky: heaven ? 1 : day, heaven: heaven ? 1 : 0, floorAngle:(camera.position.y-stage[1]+174)/view.farM }} />}
     <hemisphereLight args={[tint(tone.sky, '#c2e4ff'), tint(tone.ground, '#8f9467'), tone.fill + .58 * day]} />
     <directionalLight color={tint(tone.key, '#ffedbe')} intensity={tone.direct + day * 4.85} position={tone.dir} />
     <directionalLight color={nether ? '#a3c2ff' : '#dbebff'} position={[3, 2, -4]} intensity={nether ? .66 : .56} />
@@ -117,7 +112,8 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
     <BreakableWorld realm={realm} sec={sec} view={view} center={center}
       clearPlants={earth || heaven ? [[x-5.5,y-5.5,x+5.5,y+5.5]] : undefined}/>
     <group position={stage}>
-      {(heaven || earth) && <Clouds high={heaven} sec={sec} daylight={day} />}
+      {(heaven || earth) && <Clouds mode={heaven?'sky':'earth'} sec={sec} origin={stage}
+        bottom={heaven?-147:549} thickness={heaven?77:154} light={tone.dir} day={heaven?1:day} alpha={heaven?.92:.86} />}
       {children}
     </group>
   </>;
@@ -125,7 +121,7 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
 
 export function Domain({ realm, sec, children }: Frame & { children: ReactNode }) {
   const hot=smoothstep(1.17,1.45,sec)*(1-smoothstep(1.92,2.37,sec));
-  const exposure=(realm==='sky'?.81:.98)*(1-hot*(realm==='earth'?.53:.4));
+  const exposure=(realm==='sky'?.81:.98)*(1-hot*(realm==='earth'?.62:.4));
   return <Stage strength={(realm === 'sky' ? .22 : .29)*(1-hot*.62)} exposure={exposure}>
     <Landscape realm={realm} sec={sec}>{children}</Landscape>
   </Stage>;

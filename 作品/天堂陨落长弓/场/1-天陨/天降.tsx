@@ -15,7 +15,7 @@ import { BlockBreaks, DebrisFaceShade, DebrisScreenCap, planBreaks, type BreakEv
 import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 import { dustJet, dustRing } from '@库/特效/烟尘计划.ts';
 
-import { anchor, footholds, surface, type Realm } from './地形.ts';
+import { anchor, footholds, islandArrowHeight, shots, surface, type Realm } from './地形.ts';
 
 type Theme = { seed: number; light: string; edge: Rgb; fire: Rgb; soot: Rgb; rock: string; sweep: number };
 const themes: Record<Realm, Theme> = {
@@ -63,7 +63,7 @@ type Surface = ReturnType<typeof localTerrain>;
 
 // 镜头下压时箭尖保持在上沿以内，距柱顶最后半格加速穿柱。过了柱顶按 36 格/秒直落。
 function tipHeight(a: Arrow, sec: number) {
-  if (a.main && sec < 0) return 29.1-19*sec-212*sec**3;
+  if (a.main && sec < 0) return islandArrowHeight(sec);
   if (!a.main || sec >= 1.15) return a.y + (a.at - sec) * a.velocity;
   if (sec < 1.1) return hermite(29.1, -20.9, 9.95, -11.55, sec / 1.1);
   return hermite(9.95, -.525, 9, -1.8, (sec - 1.1) / .05);
@@ -242,12 +242,22 @@ function buildArrows(arrows: readonly Arrow[]) {
   });
   instances.frustumCulled = false;
   instances.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  const draw = (sec: number) => {
+  const pose=new T.Matrix4(), width=new T.Vector3();
+  const draw = (sec: number, eye: V3) => {
     let count = 0;
     for (let i = 0; i < arrows.length; i++) {
       const a = arrows[i], y = tipHeight(a, sec), delta = y - a.y;
       if (delta < -8.3 * a.size) continue;
-      instances.setMatrixAt(count++, poses[i].setPosition(a.x + a.slopeX * delta, y, a.z + a.slopeZ * delta));
+      const x=a.x+a.slopeX*delta, z=a.z+a.slopeZ*delta;
+      // 追拍镜头会从两排箭羽间穿过。按相机到整根箭的最短距离收窄近景翼片，保留亮尾。
+      const dx=eye[0]-x,dy=eye[1]-y,dz=eye[2]-z;
+      const span=8.44*a.size;
+      const u=span*clamp01((dx*a.slopeX+dy+dz*a.slopeZ)/(span*(1+a.slopeX**2+a.slopeZ**2)));
+      const clearance=Math.hypot(dx-u*a.slopeX,dy-u,dz-u*a.slopeZ);
+      const k=a.main?1:smoothstep(.94,2.54,clearance);
+      if(k<.015)continue;
+      pose.copy(poses[i]).scale(width.set(k,1,k)).setPosition(x,y,z);
+      instances.setMatrixAt(count++,pose);
     }
     instances.count = count;
     instances.instanceMatrix.needsUpdate = true;
@@ -432,7 +442,7 @@ export function Fallout({ realm, sec }: { realm: Realm; sec: number }) {
   useEffect(() => () => { fx.flight.dispose(); fx.sparks.dispose(); }, [fx]);
   const { arrows, batch, flight, sparks, shocks, debris } = fx;
   batch.count = 0;
-  flight.draw(sec);
+  flight.draw(sec,shots(realm,sec).eye);
   sparks.draw(sec, batch);
   for (const arrow of arrows) drawFlight(batch, arrow, sec, themes[realm]);
   drawPressure(batch, realm, sec, arrows, fx.ground);

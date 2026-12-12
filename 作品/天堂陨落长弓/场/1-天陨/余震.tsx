@@ -79,12 +79,14 @@ function Blast({site,index,realm,sec}:Plunge){
   const delta=sky?-1:1;
   const base=underground?-13*smoothstep(.14,.66,t):sky?-2:-.034*size;
   const scale=size*(main?.63:.48);
-  const burn=sky?.68:main?.56:.52;
+  const burn=sky?.68:main&&realm==='end'?.46:main&&realm==='earth'?.29:main?.56:.52;
   const radius=size*1.16;
   const crown=main?6:2;
+  const distant=realm==='earth'&&!main;
+  const clear=distant?1-smoothstep(.37,1.09,t):1;
   return <>
     <HotCloud at={[x,y+base+delta*rise*.31,z]} size={[scale,rise,scale]}
-      opacity={opacity*burn} time={t*.67} colors={heat} seed={index*.146+.614} steps={main?28:16} up={delta}/>
+      opacity={opacity*burn*clear} time={t*.67} colors={heat} seed={index*.146+.614} steps={main?28:16} up={delta}/>
     <ShockFront at={[x,y+base+size*.055,z]} size={[radius,radius,radius]} turn={[Math.PI*.5+.036,.05,0]}
       color={heat[2]} phase={t} opacity={.94*smoothstep(.051,.23,t)*(1-smoothstep(.6,1,wave/r))}/>
     {Array.from({length:crown},(_,i)=>{
@@ -96,7 +98,7 @@ function Blast({site,index,realm,sec}:Plunge){
       const reach=size*(.54+.13*Math.sin(i*91));
       return <HotCloud key={i} at={[x+reach*Math.cos(a),y+base+q*.56*delta,z+reach*Math.sin(a)]} size={[w,q,w]}
         turn={[.25*Math.sin(a),0,-.25*Math.cos(a)]} colors={hot?heat:ash}
-        time={t*.69} opacity={shade*(main?.62:.5)} seed={index*31+i*.15+7.1} up={delta} steps={16}/>;
+        time={t*.69} opacity={shade*clear*(main&&realm==='earth'?.38:main?.62:.5)} seed={index*31+i*.15+7.1} up={delta} steps={16}/>;
     })}
   </>;
 }

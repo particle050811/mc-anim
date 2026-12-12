@@ -4,7 +4,7 @@ import { AbsoluteFill } from 'remotion';
 import { hermite, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { Stage, Lens, Sky } from '../../场/1-天陨/星幕.tsx';
-import { islandLead, locations, shots } from '../../场/1-天陨/地形.ts';
+import { islandArrowHeight, islandLead, locations, shots } from '../../场/1-天陨/地形.ts';
 import { Purge } from '../../场/1-天陨/清场.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
@@ -134,12 +134,14 @@ function orbitCamera(sec:number, local:number){
 }
 
 // 最后一趟推近以主箭为前景。它的尖端始终投向东侧外岛，余箭沿旁边的视差线掠过去。
-function Lead({sec,eye,target}:{sec:number;eye:V3;target:V3}){
+function Lead({sec,eye,target,landing,near=false}:{sec:number;eye:V3;target:V3;landing:V3;near?:boolean}){
   const progress=smoothstep(1.48,2.61,sec);
   const d=new T.Vector3(...eye).distanceTo(new T.Vector3(...target));
   const tip=new T.Vector3(...eye).lerp(new T.Vector3(...target),.705+.125*progress);
   tip.x+=d*(.135-.18*progress);
-  const full=smoothstep(1.48,1.81,sec)*(1-smoothstep(2.38,2.62,sec));
+  // 跨过切换尺度的交叠区时，近远两套摄影机都瞄准同一个岛上方的同一处箭尖。
+  tip.lerp(new T.Vector3(...landing),smoothstep(2.02,2.53,sec)*(.52+.48*smoothstep(2.7,3.035,sec)));
+  const full=smoothstep(1.48,1.81,sec)*(1-smoothstep(2.59,2.99,sec));
   const length=full*d*.22;
   const v=new T.Vector3(.281,.98,-.21).normalize();
   const spines:GlowItem[]=[];
@@ -168,7 +170,7 @@ function Lead({sec,eye,target}:{sec:number;eye:V3;target:V3}){
     {a:tip.toArray(),w:d*.074,color:[.31,.54,1],alpha:full*.33});
   const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),v.clone().negate());
   return <>
-    <hemisphereLight args={['#fff4dc','#ffe2b3',3]}/>
+    {!near&&<hemisphereLight args={['#fff4dc','#ffe2b3',3]}/>}
     {full>.03&&<group quaternion={rotation} position={tip} scale={length}>
       <Arrow p={[-ARROW.tipAhead,0,0]} dir={[1,0,0]} spin={sec*275}/>
     </group>}
@@ -180,6 +182,9 @@ export function EndOrbit({sec}:{sec:number}){
   const local=toIsland(sec);
   const mix=smoothstep(-islandLead,-islandLead+.18,local);
   const cam=orbitCamera(sec,local);
+  const flight=shots('end',local);
+  const [cx,,cz]=locations.end.center;
+  const height=islandArrowHeight(local);
   const scale=Math.max(1,3/cam.eye[1]);
   const eye=cam.eye.map(v=>v*scale) as V3, target=cam.target.map(v=>v*scale) as V3;
   return <>
@@ -187,10 +192,12 @@ export function EndOrbit({sec}:{sec:number}){
       <Lens {...cam} eye={eye} target={target}/>
       <Sky sec={sec} fragment={atlas} params={{zoomScale:scale}}/>
       {sec>.28&&sec<2.24&&<group scale={scale}><Rains sec={sec}/></group>}
-      {sec>1.48&&sec<2.62&&<Lead sec={sec} eye={eye} target={target}/>}
+      {sec>1.48&&sec<2.62&&<Lead sec={sec} eye={eye} target={target} landing={[cx*scale/unit,height*scale/unit,cz*scale/unit]}/>}
     </Stage></AbsoluteFill>}
     {local>=-islandLead&&<AbsoluteFill style={{opacity:mix}}>
-      <Purge realm="end" sec={local}/>
+      <Purge realm="end" sec={local}>
+        {sec<2.99&&<Lead sec={sec} eye={flight.eye} target={flight.target} landing={[0,height,0]} near/>}
+      </Purge>
     </AbsoluteFill>}
   </>;
 }

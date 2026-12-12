@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Tremors } from './余震.tsx';
 import { Ejecta } from './抛射.tsx';
 import { Domain } from './四界.tsx';
@@ -6,8 +7,9 @@ import { Colony } from './寄染.tsx';
 import { Fallout } from './天降.tsx';
 import type { Realm } from './地形包.ts';
 
-export function Purge({realm,sec}:{realm:Realm;sec:number}){
+export function Purge({realm,sec,children}:{realm:Realm;sec:number;children?:ReactNode}){
   return <Domain realm={realm} sec={sec}>
+    {children}
     <Curtain realm={realm} sec={sec}/>
     <Colony realm={realm} sec={sec}/>
     {sec>1.4&&<Ejecta realm={realm} sec={sec}/>}

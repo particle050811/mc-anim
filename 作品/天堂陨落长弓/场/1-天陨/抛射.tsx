@@ -10,7 +10,7 @@ import { textureNames } from '@engine/voxel/真实方块表.ts';
 import malignant from 'asset:贴图/天陨/malignant_flesh';
 import fibrous from 'asset:贴图/天陨/fibrous_flesh';
 import { surface, type Realm } from './地形.ts';
-import { ejectaSites, scars, waveDelay, waveRadius } from './地壳.ts';
+import { cutTime, ejectaSites, scars, frontRadius, waveRadius } from './地壳.ts';
 
 type Scar = ReturnType<typeof scars>[number];
 type Skin = readonly [side: number, top: number, bottom: number];
@@ -32,10 +32,6 @@ const layers: Record<Realm, { cap: Skin[]; deep: Skin[]; seed: number }> = {
   sky: { cap: [grass,grass,soil], deep: [rock,rock,rock,rock,stone('diorite'),soil], seed: 5513 },
   earth: { cap: [grass,soil,soil,rock], deep: [rock,rock,rock,rock,stone('andesite'),rock,soil,stone('coal_ore')], seed: 379 },
 };
-
-function launchTime(realm: Realm, hole: Scar, [x,,z]: V3) {
-  return hole.at + waveDelay(realm, hole, Math.hypot(x-hole.x,z-hole.z));
-}
 
 type Motion = {
   center: V3; start: number; velocity: V3; drag: number;
@@ -63,12 +59,9 @@ function fragments(realm: Realm) {
     const [x,y,z] = point, key = (x+4096)*8192 + z;
     if (used.has(key)) return;
     used.add(key);
-    let scar = source, start = launchTime(realm, scar, point);
-    for (const other of field) {
-      if (other === source || other.at >= start || Math.hypot(x-other.x,z-other.z) > other.r*.92) continue;
-      const arrival = launchTime(realm, other, point);
-      if (arrival < start) { scar = other; start = arrival; }
-    }
+    const start = cutTime(realm,x,z);
+    if (!Number.isFinite(start)) return;
+    const scar = field.find(s => frontRadius(realm,s,start) >= Math.hypot(x-s.x,z-s.z)-1e-6) ?? source;
     const dx = x-scar.x, dz = z-scar.z, radius = Math.hypot(dx,dz);
     const distance = Math.hypot(x,z);
     if (distance < 3.8 || radius < .25) return;
@@ -82,7 +75,7 @@ function fragments(realm: Realm) {
     const capType = () => pick(rand, contaminated ? infected : cap);
     const deepType = () => pick(rand, contaminated && rand() < .27 ? infected : deep);
     const fragmentsHere = near ? 1 : 2 + Math.floor(rand()*2);
-    const falling = !near && (end || sky) && rand() < (ridge < -.18 ? .64 : .27);
+    const falling = !near && rand() < (end || sky ? (ridge < -.18 ? .64 : .27) : (ridge < -.18 ? .41 : .14));
 
     const launch = (span: number, kind: 'slab'|'block'|'chip', down: boolean): Motion => {
       const slab = kind === 'slab', chip = kind === 'chip';
@@ -102,7 +95,7 @@ function fragments(realm: Realm) {
         drag: slab ? .13+rand()*.26 : chip ? 1.11+rand()*.52 : .37+rand()*.47,
         axis: [ax/len, ay/len, az/len],
         spin: (rand()>.26 ? 1 : -1) * (slab ? .54 + rand()*1.4 : chip ? 10+rand()*14 : 2+rand()*7),
-        span, life: realm === 'earth' ? Math.min(life, Math.max(.32,3.98-start)) : life,
+        span, life,
       };
     };
 
