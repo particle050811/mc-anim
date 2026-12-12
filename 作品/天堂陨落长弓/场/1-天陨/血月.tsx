@@ -9,9 +9,10 @@ import { Arrow, ARROW } from '@库/物品/箭.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { Stage, Sky, Lens, space } from './星幕.tsx';
+import { Eclipse, StarCut } from './全食.tsx';
 import { Ascent } from './穿云.tsx';
 import { escapeAge, groundScale, launchScale, orbitAt } from './轨道.ts';
-import { moonSide, satellite, satelliteTilt, solarDistance, sunHalf, sunX, sunY, sunPerspective,
+import { moonSide, satellite, satelliteTilt,
   spaceCut as cut, rupture, contact, halfSide, spacing, viewTilt, atCore, target,
   shockTurn, coreAxis, strikeLens } from './天体.ts';
 import { StarShower } from './散星.tsx';
@@ -345,43 +346,6 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
-// 日冕和太阳是不同光源。日面藏在立方体前脸的投影内，开裂前不能从边上漏出来。
-const solarVertex = /* glsl */ `
-varying vec2 plane;
-void main(){
-  float depth=length(modelViewMatrix[3].xyz)/max(.001,length(modelViewMatrix[0].xyz));
-  plane=position.xy*max(.63,1.-${sunPerspective}/depth);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-}`;
-const solarPixel = space + /* glsl */ `
-varying vec2 plane;
-uniform float sec, age;
-void main(){
-  vec2 p=plane-vec2(${sunX},${sunY});
-  float r=max(abs(p.x),abs(p.y));
-  vec2 radial=p/max(.001,length(p));
-  float rays=field(radial*38.+r*.9+.065*sec);
-  float wisps=field(radial*106.-r*4.+.18*sec);
-  float flare=pow(max(0.,dot(radial,normalize(vec2(-.83,.46)))),13.);
-  float plasma=field(radial*8.+.21*sec-r*.8);
-  float fuzz=.48+.59*plasma+.32*rays+.38*flare;
-  float sunEdge=1.002+(.021*plasma+.008*wisps);
-  float h=abs(r-sunEdge);
-  float corona=exp(-h*45.)*(1.16+1.64*rays)+exp(-h*9.6)*(.41+1.38*flare);
-  corona+=exp(-h*(2.+4.*(1.-plasma)))*(.11+.7*rays*rays+.3*wisps*wisps)*fuzz;
-  corona*=1.-.52*smoothstep(.11,.96,radial.x);
-  float exposed=smoothstep(.037,.39,age);
-  float limb=max(abs(p.x),abs(p.y));
-  float sun=smoothstep(.021,.26,age)*(1.-smoothstep(.274,${sunHalf},limb));
-  float aureole=exp(-max(0.,limb-.28)*10.);
-  vec3 c=vec3(1.,.245,.039)*corona*fuzz*(1.-.978*exposed);
-  c+=vec3(1.,.58,.26)*pow(max(0.,corona-1.1),1.7)*.21*(1.-exposed);
-  c+=vec3(.96,.28,.028)*(aureole*.31+exp(-r*1.94)*.39);
-  c+=vec3(1.39,.89,.31)*sun*(.71+.36*field(floor(p*25.)));
-  c+=vec3(.47,.18,.015)*exp(-abs(p.y)*90.-r*2.1)*exposed;
-  gl_FragColor=vec4(c,1.-smoothstep(2.2,2.8,r));
-}`;
-
 const moonPlane=/* glsl */ `
 varying vec3 pt,n;
 void main(){
@@ -409,11 +373,7 @@ export function LivingMoon({sec}:{sec:number}) {
       <boxGeometry args={[moonSide,moonSide,moonSide]}/>
       <shaderMaterial vertexShader={moonPlane} fragmentShader={moonRock}/>
     </mesh>
-    <mesh position={[0,0,-solarDistance]} renderOrder={1}>
-      <planeGeometry args={[8.4,8.4]}/>
-      <shaderMaterial uniforms={uniforms} vertexShader={solarVertex} fragmentShader={solarPixel}
-        transparent depthWrite={false} blending={T.AdditiveBlending}/>
-    </mesh>
+    <Eclipse sec={sec} age={age}/>
     <mesh geometry={geometry} quaternion={viewTilt} frustumCulled={false}>
       <shaderMaterial vertexShader={crustVertex} fragmentShader={crustPixel} uniforms={uniforms}/>
     </mesh>
@@ -485,9 +445,9 @@ void main(){
   float v=dust(d.xy*3.7+d.zy*1.27+2.9);
   c+=vec3(.18,.021,.029)*smoothstep(.38,.86,v)*exp(-abs(d.y-.39*d.x-.05)*4.);
   c+=vec3(.008,.022,.066)*exp(-abs(d.y+.27)*5.);
-  float mist=1.-smoothstep(.845,1.55,time);
-  vec3 thinAir=vec3(.043,.004,.022)+vec3(.14,.012,.026)*exp(-abs(d.y+.5)*5.);
-  thinAir+=vec3(.089,.006,.023)*pow(max(0.,-d.z),26.);
+  float mist=1.-smoothstep(.835,.968,time);
+  vec3 thinAir=vec3(.012,.002,.017)+vec3(.091,.004,.017)*exp(-abs(d.y+.5)*5.);
+  thinAir+=vec3(.026,.002,.011)*pow(max(0.,-d.z),26.);
   gl_FragColor=vec4(mix(c,thinAir,mist*.92),1.);
 }`;
 
@@ -519,12 +479,6 @@ function splitGlows(sec:number):GlowItem[] {
   spark(.206+.44*t,3.9*flash+.067*tear,pearl,.89);
   spark(.73+.18*t,.53*flash+.046*tear,gold,.34);
   spark(1.62,.08*flash+.032*tear,gold);
-  for(const side of [-1,1]){
-    list.push({a:source,b:[side*(.98+.38*t),.078*side,1.1],w:.016,color:pearl,
-      alpha:1.44*flash+.016*tear,hot:.92});
-    list.push({a:source,b:[side*1.64,.13*side,1.1],w:.043,color:gold,alpha:.135*flash+.003*tear});
-  }
-
   return list;
 }
 
@@ -558,9 +512,10 @@ export function EclipseSequence({sec}:{sec:number}) {
   const t=sec-rupture;
   const bloom=.36+(t>=0?.22*exp(-t*12)-.216*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
   const pulse=(t:number,w:number)=>Math.exp(-(t*t)/(w*w));
-  const thrust=-.019*pulse(sec-.42,.27)-.024*pulse(sec-contact+.26,.21)-.069*pulse(sec-rupture-.089,.078)
-    -.032*pulse(sec-rupture-.49,.09)-.046*pulse(sec-5.94,.18);
+  const thrust=-.019*pulse(sec-.42,.27)-.024*pulse(sec-contact+.26,.21)-.027*pulse(sec-rupture-.089,.078)
+    -.012*pulse(sec-rupture-.49,.09)-.046*pulse(sec-5.94,.18);
   return <Stage optics={{shutter:thrust,falloff:.47,centre:[.49,.48]}} strength={bloom*(.41+.59*smoothstep(.84,1.25,sec))} exposure={.81+.19*smoothstep(.84,1.27,sec)}>
+    <StarCut delta={sec-cut}/>
     {sec>=cut && <>
     <hemisphereLight args={['#ddf6ff','#fea684',1.63]}/>
     <directionalLight color="#c4f7ff" position={[-2,3,1]} intensity={2.35}/>

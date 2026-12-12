@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import * as T from 'three';
 import { clamp, mulberry32, rad, smoothstep, type Rng } from '@engine/core/数学.ts';
 import { Arrow, ARROW } from '@库/物品/箭.tsx';
-import { halfSide, rupture, solarDistance, strikeLens, sunHalf, sunPerspective, sunX, sunY, viewTilt } from './天体.ts';
+import { halfSide, rupture, solarDistance, strikeLens, sunHalf, viewTilt } from './天体.ts';
 
 const vec = (x:number, y:number, z:number) => new T.Vector3(x,y,z);
 const jitter = (rand:Rng) => vec(2*rand()-1, 2*rand()-1, 2*rand()-1);
@@ -147,11 +147,10 @@ void main() {
   trail=vec2(2.*uv.x-1.,uv.y);
   p.xy+=side*trail.x*w*2.16;
   vec3 sunRay=vec3(0.,0.,-${solarDistance})-cameraPosition;
-  float k=max(.63,1.-${sunPerspective}/length(sunRay));
   vec3 ray=world-cameraPosition;
   vec2 plane=cameraPosition.xy+ray.xy*(sunRay.z/min(-.001,ray.z));
-  vec2 gap=abs(plane*k-vec2(${sunX},${sunY}));
-  float clear=smoothstep(${sunHalf},.84,max(gap.x,gap.y));
+  vec2 gap=abs(plane)/${sunHalf};
+  float clear=smoothstep(1.,3.8,max(gap.x,gap.y));
   // 背向镜头的尾光提前退去，让下一股迎面掠过。
   float power=smoothstep(-.082,.043,f)*(1.-smoothstep(mix(.077,.34,scout),horizon,life));
   power*=1.-.71*smoothstep(11.,23.,depth);

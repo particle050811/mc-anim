@@ -12,7 +12,8 @@ import { anchor, castPack, castView } from './地形视图.ts';
 import { castProps, flight, moonDir, stageYaw } from './机位.ts';
 import { Stage, Sky } from '../../场/1-天陨/星幕.tsx';
 import { WineFox, witchAt, grasp } from '../../场/1-天陨/酒狐.tsx';
-import { escapeAge, groundScale, headOffset, range } from '../../场/1-天陨/轨道.ts';
+import { DistantMoons } from '../../场/1-天陨/穿云.tsx';
+import { escapeAge, headOffset, range } from '../../场/1-天陨/轨道.ts';
 import { LivingMoon } from '../../场/1-天陨/血月.tsx';
 import { Kindling } from '../../场/1-天陨/成弓.tsx';
 import { Stardust } from './星尘过门.tsx';
@@ -30,11 +31,11 @@ uniform float turn;
 void main(){
   vec3 d=normalize(direction);
   d.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*d.xz;
-  vec3 c=cosmos(vec3((d.z-d.x)*.7071,d.y,(-d.x-d.z)*.7071))*.41;
+  vec3 c=cosmos(vec3((d.z-d.x)*.7071,d.y,(-d.x-d.z)*.7071))*.27;
   float v=dust(d.xz*vec2(5.,2.)+d.yy*vec2(.84,4.2)+.022*time);
   float rim=exp(-abs(d.y+.05)*3.8);
   c+=mix(vec3(.015,.003,.03),vec3(.43,.037,.027),v)*rim*smoothstep(.24,.76,v);
-  c+=vec3(.23,.012,.017)*pow(max(0.,dot(d,normalize(vec3(-.15,.60,-.78)))),18.);
+  c+=vec3(.073,.003,.009)*pow(max(0.,dot(d,normalize(vec3(-.15,.60,-.78)))),18.);
   c=mix(c,vec3(.143,.038,.088),.71*exp(-abs(d.y)*5.1));
   c=mix(c,vec3(.1746,.03435,.0865),smoothstep(-.04,.178,-d.y));
   gl_FragColor=vec4(c,1.);
@@ -193,9 +194,9 @@ function Clearing({sec,time,children}:{sec:number;time:number;children:ReactNode
     <fog attach="fog" args={[fog,19,view.farM*.86]}/>
     <Sky sec={time} fragment={twilight} params={{turn:stageYaw}}/>
     <group rotation={[0,stageYaw,0]}>
-      <hemisphereLight args={['#8a9fd9','#783852',.66]}/>
+      <hemisphereLight args={['#788cc4','#692746',.58]}/>
       <directionalLight position={[3,4,-4]} intensity={.89} color="#ffb387"/>
-      <directionalLight position={[-3,3,-2]} intensity={2.91} color="#ff3542"/>
+      <directionalLight position={[-3,3,-2]} intensity={2.64} color="#ff2838"/>
       <directionalLight position={[1,3,4]} intensity={1.18} color="#8795ff"/>
       <directionalLight position={[1,1,-2]} intensity={.58} color="#66d9ff"/>
     </group>
@@ -235,9 +236,9 @@ export function Cast({time}:{time:number}) {
         shutter:-.036*breath,centre:[.57,.59]}}
       strength={.31+.14*state.power+.16*flash+.16*(1-smoothstep(5.36,5.71,time))}>
       <Clearing sec={sec} time={time}>
-        {sec>=4.62 && <group position={moonPos} quaternion={moonRotation} scale={groundScale}>
+        {sec>=4.62 && <DistantMoons center={moonPos} turn={moonRotation}>
           <LivingMoon sec={time-releaseSec-escapeAge}/>
-        </group>}
+        </DistantMoons>}
         <WineFox state={state} time={time}/>
         {time>=grasp&&<Spell time={time} state={state}/>}
       </Clearing>

@@ -198,8 +198,13 @@ void main() {
   float fill = .07+.93*smoothstep(.34,.7,.76*cloud.r+.24*grain.g);
   float charge = fill*(.42+.65*ripple.g);
   float shoulder = exp(-abs(lag-.014)*34.);
-  float fan = smoothstep(-.018,.024,lag)*(1.-smoothstep(.056,.297,lag));
+  // 冷锋经过浓淡不均的岩尘时，余迹沿切向偏移，各处消散的距离不同。波面法线与前缘不变。
+  float clump = smoothstep(.26,.72,.67*cloud.a+.33*grain.a);
+  float reachBack = mix(.297,.137+.16*clump,echo);
+  float fan = smoothstep(-.018,.024,lag)*(1.-smoothstep(.056,reachBack,lag));
   vec2 tail = normal*(77.+lag*9.4)+cloud.rb*2.57+grain.ba*.78;
+  float shear = (cloud.b-.5)*16.+(grain.a-.5)*4.5;
+  tail += vec2(-normal.y,normal.x)*(echo*shear*max(0.,lag-.012));
   vec4 trail = waveNoise(tail,lag*27.+2.37);
   float grit = waveNoise(tail*3.81+trail.rb,lag*62.).r;
   float streaks = smoothstep(.34,.74,.61*trail.g+.26*grit+.13*grain.b);

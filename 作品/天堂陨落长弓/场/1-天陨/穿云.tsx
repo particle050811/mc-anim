@@ -1,19 +1,19 @@
 // 血月未破，太阳始终被挡住。树冠吃离弦时的红光，青白反光只跟着穿云的亮点走。
 // 升空的最后一段与追拍共用双月和天幕，绕过云脊抬头时，远月已经在它的位置上。
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import * as T from 'three';
 import { lerp, mod, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
-import { Sky } from './星幕.tsx';
+import { Lens, Sky } from './星幕.tsx';
 import { cloudDepth, stageYaw } from './起弓点.ts';
-import { cloudTime, groundScale, spaceCut } from './轨道.ts';
-import { cloudView, cloudOrigin, cloudScale, cloudRotation, trajectory, path, vent, point, tipAt, lunarCenter } from './升空机位.ts';
+import { cloudTime, groundScale } from './轨道.ts';
+import { cloudView, cloudOrigin, cloudScale, cloudRotation, trajectory, path, vent, point, tipAt, lunarCenter, overland } from './升空机位.ts';
 import { flightPack } from './地形包.ts';
 import { Clouds } from './体积云.tsx';
 
@@ -42,7 +42,7 @@ void main(){
   air+=vec3(.32,.037,.052)*rim*(.23+.85*haze);
   air+=vec3(.12,.013,.024)*pow(max(.0,-flightDirection.z),19.);
   air=mix(air,vec3(.126,.015,.059),smoothstep(-.042,.13,-d.y));
-  gl_FragColor=vec4(mix(air,gl_FragColor.rgb,smoothstep(.71,.86,time*${(.88/spaceCut).toFixed(12)})),1.);
+  gl_FragColor=vec4(mix(air,gl_FragColor.rgb,smoothstep(.71,.86,time)),1.);
 }`;
 
 // 出云点沿途分布，近侧先卷到镜头下方，背面的雾丝晚半拍。每一缕的起点固定在当时的云里。
@@ -51,7 +51,7 @@ const drops=Array.from({length:97},(_,i)=>{
   const sign=i%3?1:-1;
   const birth=.233+.157*seed()+(sign<0?.034:0);
   const tilt=-.43+1.17*seed();
-  return {birth,base:tipAt(birth*spaceCut/.88),h:sign*Math.cos(tilt),v:Math.sin(tilt),
+  return {birth,base:tipAt(birth),h:sign*Math.cos(tilt),v:Math.sin(tilt),
     speed:.59+.66*seed(),lift:1.7+1.42*seed(),width:.006+.016*seed()**3,life:.193+.16*seed()};
 });
 
@@ -129,11 +129,35 @@ function Overflight({sec}: {sec:number}){
   </>;
 }
 
+// 相机坐标下在同一条视线上等比例缩小整组天体。实际距离只在 CPU 双精度计算，GPU 只接收近景量级。
+// 同组的普通月、血月和日面必须共用比例，不能逐个放到一个固定距离上抹去视差。
+export function distantPose(eye:T.Vector3,center:T.Vector3){
+  const delta=center.clone().sub(eye);
+  const k=445/delta.length();
+  return {position:eye.clone().addScaledVector(delta,k),scale:groundScale*k};
+}
+export function DistantMoons({center,turn,children}:{center:T.Vector3;turn:T.Quaternion;children:ReactNode}){
+  const ref=useRef<T.Group>(null);
+  useFrame(({camera})=>{
+    const node=ref.current;
+    if(!node?.parent)return;
+    const eye=node.parent.worldToLocal(camera.getWorldPosition(new T.Vector3()));
+    const pose=distantPose(eye,center);
+    node.position.copy(pose.position);
+    node.scale.setScalar(pose.scale);
+    node.updateMatrixWorld();
+  },-1.4);
+  return <group ref={ref} quaternion={turn}>{children}</group>;
+}
+
 type Tail={tip:T.Vector3;dir:T.Vector3;scale:number;wakeLimit?:number};
 type Flight={sec:number;comet:(p:Tail)=>ReactNode;moons?:ReactNode;sky?:string};
 export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmos(direction)*.31,1.);}'}:Flight){
   const lens=trajectory(sec);
-  const highTip=lens.tip.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale);
+  const terrain=overland(sec);
+  const shift=terrain?new T.Vector3():lens.eye.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale);
+  const highTip=lens.tip.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale).sub(shift);
+  const skyCenter=lunarCenter.clone().sub(shift);
   const phase=cloudTime(sec);
   const dir=new T.Vector3(0,0,-1);
   // 四片尾羽每 90° 重合。起点沿用离弦末态的滚转相位，利用两镜每秒 100° 的转速差接到追拍。
@@ -141,16 +165,16 @@ export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmo
   const flightTurn=moonRotation.clone().multiply(new T.Quaternion().setFromAxisAngle(dir,spin));
   const localTip=highTip.clone().applyQuaternion(flightTurn.clone().invert());
   return <>
-    <Overflight sec={sec}/>
+    {terrain?<Overflight sec={sec}/>:<Lens eye={[0,0,0]} target={forward.toArray()} fov={lens.fov} roll={lens.roll}/>}
     <Sky sec={sec} fragment={twilight(sky)}/>
-    <Clouds mode="flight" origin={cloudOrigin} bottom={0} thickness={cloudDepth} day={0}
-      tip={highTip.toArray()} direction={forward.toArray()} sec={phase} light={forward.toArray()}/>
-    <group position={cloudOrigin}>
-      {moons&&<group position={lunarCenter} quaternion={moonRotation} scale={groundScale}>{moons}</group>}
+    {terrain&&<Clouds mode="flight" origin={cloudOrigin} bottom={0} thickness={cloudDepth} day={0}
+      tip={highTip.toArray()} direction={forward.toArray()} sec={phase} light={forward.toArray()}/>}
+    <group position={terrain?cloudOrigin:[0,0,0]}>
+      {moons&&<DistantMoons center={skyCenter} turn={moonRotation}>{moons}</DistantMoons>}
       <group quaternion={flightTurn}>
         {comet({tip:localTip,dir,scale:lens.scale*cloudScale,wakeLimit:3.37})}
       </group>
-      <group quaternion={cloudRotation} scale={cloudScale}><Wake sec={phase} {...lens}/></group>
+      {terrain&&<group quaternion={cloudRotation} scale={cloudScale}><Wake sec={phase} {...lens}/></group>}
     </group>
   </>;
 }

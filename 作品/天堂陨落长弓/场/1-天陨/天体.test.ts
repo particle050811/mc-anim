@@ -1,87 +1,120 @@
 import { expect, it } from 'vitest';
 import * as T from 'three';
-import { contact, escapeAge, flight, groundScale, headOffset, hitAge, orbitAt, speedAt, target } from './轨道.ts';
-import { cloudRotation, cloudScale, lunarCenter, path, trajectory } from './升空机位.ts';
-import { forward, halfSide, orbitRadius, rupture, satellite, satelliteTilt, shockTurn, solarDistance,
-  spaceCut, strikeLens, sunHalf, sunPerspective, sunX, sunY, viewTilt } from './天体.ts';
+import { rad } from '@engine/core/数学.ts';
+import { airClock, airLimit, airSeconds, arrivalRadius, arrivalSeconds, arrivalSpeed, cloudEnd, cloudTime,
+  contact, cutAge, escapeAge, exitSpeed, flight, groundScale, headOffset, hitAge, impactSeconds, impactSpeed,
+  moonMeters, omittedSeconds, orbitAt, physicalOrbit, range, speedAt, storyClock, target, worldDistance, worldSpeed } from './轨道.ts';
+import { cloudRotation, cloudScale, lunarCenter, path, tipAt, trajectory } from './升空机位.ts';
+import { eclipseScale, forward, halfSide, moonSide, orbitRadius, rupture, satellite, shockTurn, solarDistance,
+  solarMeters, spaceCut, strikeLens, sunHalf, sunX, sunY, viewTilt } from './天体.ts';
 
-it('出云后两颗月亮离起点等距，同框时主体的画面尺寸接近', () => {
-  const lens = strikeLens(spaceCut);
-  const viewer = new T.PerspectiveCamera(lens.fov,16/9,.025,600);
-  viewer.position.set(...lens.eye);
-  viewer.lookAt(...lens.target);
-  viewer.rotateZ(lens.roll);
-  viewer.updateMatrixWorld();
-  const moon = new T.Vector3(...satellite);
-  const launch=new T.Vector3(0,0,orbitRadius);
-  expect(launch.distanceTo(moon)).toBeCloseTo(orbitRadius,9);
-  expect(viewer.position.length()).toBeLessThan(orbitRadius);
-  expect(viewer.position.distanceTo(moon)).toBeLessThan(orbitRadius);
-  const size = (center:T.Vector3, tilt:T.Quaternion) => {
-    const bounds = new T.Box3();
-    for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) {
-      const p = new T.Vector3(x,y,z).multiplyScalar(halfSide).applyQuaternion(tilt);
-      bounds.expandByPoint(p.add(center).project(viewer));
-    }
-    return bounds.getSize(new T.Vector3());
+const start=new T.Vector3(0,0,orbitRadius);
+const axis=path.clone().applyQuaternion(cloudRotation);
+const right=axis.clone().cross(new T.Vector3(0,1,0)).normalize();
+const up=right.clone().cross(axis);
+const turn=new T.Matrix4().makeBasis(right,up,axis.clone().negate());
+const toOrbit=(v:T.Vector3)=>v.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale)
+  .sub(lunarCenter).applyMatrix4(turn.clone().invert()).divideScalar(groundScale);
+
+it('按边长定义真实月体，双月与地面发射点等距，固定日面按 1919 角秒投影',()=>{
+  expect(moonMeters).toBe(3_474_000);
+  expect(moonSide*groundScale).toBeCloseTo(moonMeters,6);
+  expect(range).toBe(384_400_000);
+  expect(start.length()*groundScale).toBeCloseTo(range,5);
+  expect(start.distanceTo(new T.Vector3(...satellite))*groundScale).toBeCloseTo(range,5);
+  expect((orbitRadius+solarDistance)*groundScale).toBeCloseTo(solarMeters,3);
+  expect(2*Math.atan(sunHalf/(orbitRadius+solarDistance))).toBeCloseTo(rad(1919/3600),12);
+  expect(2*Math.atan(halfSide/orbitRadius)).toBeLessThan(rad(1919/3600));
+});
+
+it('遮日帧的封闭外层完全遮住固定方日的四角，主壳尺寸不随相机改变',()=>{
+  const inverse=viewTilt.clone().invert();
+  const box=new T.Box3().setFromCenterAndSize(new T.Vector3(),new T.Vector3().setScalar(moonSide*eclipseScale));
+  const corners=[-1,1].flatMap(x=>[-1,1].map(y=>
+    new T.Vector3(sunX+x*sunHalf,sunY+y*sunHalf,-solarDistance).applyQuaternion(inverse)));
+  const covered=(eye:T.Vector3)=>{
+    const source=eye.clone().applyQuaternion(inverse);
+    return corners.every(corner=>new T.Ray(source,corner.clone().sub(source).normalize()).intersectsBox(box));
   };
-  const planet = size(new T.Vector3(),viewTilt);
-  const lunar = size(moon,new T.Quaternion().setFromEuler(new T.Euler(...satelliteTilt)));
-  expect(Math.abs(lunar.x/planet.x-1)).toBeLessThan(.08);
-  expect(Math.abs(lunar.y/planet.y-1)).toBeLessThan(.08);
-});
-
-it('从离开大气层到破壳，方形日面的四角始终被母体遮蔽', () => {
-  const inverse = viewTilt.clone().invert();
-  const plane = new T.Vector3(0,0,-solarDistance);
-  let furthest = 0;
-  for(let frame=Math.ceil(60*spaceCut);frame<=60*rupture;frame++){
-    const eye = new T.Vector3(...strikeLens(frame/60).eye);
-    const k = Math.max(.63,1-sunPerspective/eye.distanceTo(plane));
-    for(const x of [-1,1]) for(const y of [-1,1]){
-      const corner = new T.Vector3((sunX+sunHalf*x)/k,(sunY+sunHalf*y)/k,-solarDistance);
-      const p = eye.clone().lerp(corner,eye.z/(eye.z+solarDistance)).applyQuaternion(inverse);
-      furthest = Math.max(furthest,Math.abs(p.x),Math.abs(p.y),Math.abs(p.z));
-    }
+  // 地面横摇范围只占数格，用更大的相机包围盒八角另作校验。
+  for(const x of [-300,300])for(const y of [-300,300])for(const z of [-300,300]){
+    expect(covered(start.clone().addScaledVector(new T.Vector3(x,y,z),1/groundScale))).toBe(true);
   }
-  expect(furthest).toBeLessThan(halfSide);
+  for(let i=0;i<=Math.round(rupture*60);i++){
+    const sec=i/60;
+    const eye=sec<spaceCut?toOrbit(trajectory(sec).eye):new T.Vector3(...strikeLens(sec).eye);
+    expect(covered(eye)).toBe(true);
+  }
+  expect(covered(toOrbit(trajectory(spaceCut).eye))).toBe(true);
 });
 
-it('两圈压缩波的局部法线平行于母体处的入射方向', () => {
-  const normal = new T.Vector3(0,0,1).applyEuler(new T.Euler(...shockTurn));
+it('云口不加速播放，实时时钟持续加速，跨过真实的十万米高度后才省略航程',()=>{
+  expect(cloudTime(.5)).toBe(.5);
+  expect(airClock(escapeAge+cloudEnd)).toBeCloseTo(escapeAge+cloudEnd,12);
+  expect(speedAt(escapeAge)).toBeCloseTo(389,9);
+  expect(airClock(cutAge)).toBeCloseTo(airSeconds,10);
+  expect(worldDistance(airSeconds)).toBeCloseTo(airLimit,5);
+  expect(worldSpeed(airSeconds)).toBeCloseTo(exitSpeed,6);
+  expect(storyClock(cutAge)-airClock(cutAge)).toBeCloseTo(omittedSeconds,9);
+  expect(storyClock(hitAge)).toBeCloseTo(impactSeconds,9);
+  expect(worldSpeed(arrivalSeconds)).toBeCloseTo(arrivalSpeed,6);
+  expect(worldSpeed(impactSeconds)).toBeCloseTo(impactSpeed,6);
+  let speed=389;
+  for(let i=1;i<=2000;i++){
+    const t=impactSeconds*i/2000;
+    expect(worldSpeed(t)).toBeGreaterThanOrEqual(speed);
+    speed=worldSpeed(t);
+  }
+  expect(orbitAt(hitAge).tip.distanceTo(target)).toBeLessThan(1e-9);
+  expect(physicalOrbit(impactSeconds).dir.dot(forward)).toBeCloseTo(1,12);
+});
+
+it('地面与升空共用离弦位置，闪白前后光团方向、投影位置和张角一致，近月以一条边的正视角为 20 度',()=>{
+  const z=orbitRadius-(headOffset+flight(escapeAge))/groundScale;
+  expect(toOrbit(tipAt(0)).distanceTo(new T.Vector3(0,0,z))).toBeLessThan(1e-10);
+  const air=trajectory(spaceCut),lens=strikeLens(spaceCut),space=orbitAt(cutAge);
+  const eye=new T.Vector3(...lens.eye);
+  expect(eye.length()).toBeCloseTo(arrivalRadius,10);
+  expect(2*Math.atan(halfSide/eye.length())).toBeCloseTo(rad(20),12);
+  expect(space.dir.z).toBeCloseTo(-1,12);
+  expect(air.target.clone().sub(air.eye).normalize().dot(path)).toBeCloseTo(1,10);
+  const ray=air.tip.clone().sub(air.eye).applyQuaternion(cloudRotation).applyMatrix4(turn.clone().invert());
+  expect(ray.clone().normalize().dot(space.tip.clone().sub(eye).normalize())).toBeCloseTo(1,11);
+  expect(air.scale/ray.length()).toBeCloseTo(space.scale/eye.distanceTo(space.tip),10);
+  expect(air.fov).toBeCloseTo(lens.fov,10);
+  expect(air.roll).toBeCloseTo(lens.roll,10);
+  expect(contact+escapeAge).toBeCloseTo(hitAge,10);
+});
+
+it('两圈压缩波的局部法线平行于母体处的入射方向',()=>{
+  const normal=new T.Vector3(0,0,1).applyEuler(new T.Euler(...shockTurn));
   expect(normal.dot(forward)).toBeCloseTo(1,12);
 });
 
-it('离弦到接触，世界轨迹持续前进，速度沿弧长连续',()=>{
-  const first=orbitAt(0);
-  expect(first.tip.z).toBeCloseTo(orbitRadius-headOffset/groundScale,10);
-  let previous=first.tip;
-  for(let i=1;i<=Math.round(hitAge*1000);i++){
-    const age=i/1000;
-    const {tip}=orbitAt(age);
-    const measured=tip.distanceTo(previous)*groundScale*1000;
-    expect(Math.abs(measured-speedAt(age-.0005))).toBeLessThan(.01);
-    expect(tip.z).toBeLessThan(previous.z);
-    previous=tip;
+it('闪白过后光点从月壳之外进入，逐帧靠近原命中点，不能再从轮廓上倒退出去',()=>{
+  const box=new T.Box3().setFromCenterAndSize(new T.Vector3(),new T.Vector3().setScalar(moonSide*eclipseScale));
+  const inverse=viewTilt.clone().invert();
+  let previous=Infinity;
+  let overFace=false;
+  for(let frame=Math.round(spaceCut*60);frame<contact*60;frame++){
+    const sec=frame/60;
+    const lens=strikeLens(sec);
+    const camera=new T.PerspectiveCamera(lens.fov,16/9,.025,600);
+    camera.position.set(...lens.eye);
+    camera.lookAt(...lens.target);
+    camera.rotateZ(lens.roll);
+    camera.updateMatrixWorld();
+    const tip=orbitAt(sec+escapeAge).tip;
+    const p=tip.clone().project(camera);
+    const q=target.clone().project(camera);
+    const gap=Math.hypot((p.x-q.x)*1920,(p.y-q.y)*1080);
+    expect(gap).toBeLessThan(previous);
+    previous=gap;
+    const direction=tip.sub(camera.position).normalize().applyQuaternion(inverse);
+    const overlap=new T.Ray(camera.position.clone().applyQuaternion(inverse),direction).intersectsBox(box);
+    if(sec<contact-1)expect(overlap).toBe(false);
+    if(overFace)expect(overlap).toBe(true);
+    overFace=overlap;
   }
-  expect(orbitAt(hitAge).tip.distanceTo(target)).toBeLessThan(1e-9);
-  expect(orbitAt(hitAge).dir.dot(forward)).toBeCloseTo(1,12);
-  expect(contact+escapeAge).toBeCloseTo(hitAge,12);
-});
-
-it('大气与星空的交接共用世界位置、朝向、亮区长度和相机',()=>{
-  const axis=path.clone().applyQuaternion(cloudRotation);
-  const right=axis.clone().cross(new T.Vector3(0,1,0)).normalize();
-  const up=right.clone().cross(axis);
-  const basis=new T.Matrix4().makeBasis(right,up,axis.clone().negate());
-  const world=(v:T.Vector3)=>v.clone().applyMatrix4(basis).multiplyScalar(groundScale).add(lunarCenter);
-  const cloud=(v:T.Vector3)=>v.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale);
-  const air=trajectory(spaceCut),space=orbitAt(spaceCut+escapeAge),lens=strikeLens(spaceCut);
-  expect(world(space.tip).distanceTo(cloud(air.tip))).toBeLessThan(1e-8);
-  expect(world(new T.Vector3(...lens.eye)).distanceTo(cloud(air.eye))).toBeLessThan(1e-8);
-  expect(air.target.clone().sub(air.eye).normalize().dot(path)).toBeCloseTo(1,10);
-  expect(air.scale*cloudScale).toBeCloseTo(space.scale*groundScale,10);
-  expect(air.roll).toBeCloseTo(lens.roll,10);
-  expect(air.fov).toBeCloseTo(lens.fov,10);
-  expect(flight(spaceCut+escapeAge)).toBeGreaterThan(500);
+  expect(overFace).toBe(true);
 });

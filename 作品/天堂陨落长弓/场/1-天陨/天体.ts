@@ -1,15 +1,18 @@
-// 双月在发射点等距。追拍时相机和亮点已经离地，月心始终固定，距离随实际进度缩短。
+// 世界中普通月、血月和太阳都固定。离开大气层后跳过漫长的直线加速，在近月特写里让主体冲出镜头。
 import type { V3 } from '@engine/core/坐标.ts';
 import * as T from 'three';
-import { rad, clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
-import { chase, contact, escapeAge, forward, groundScale, orbitAt, orbitRadius, rupture, spaceCut, target } from './轨道.ts';
+import { rad, clamp01, lerp, smoothstep, hermite } from '@engine/core/数学.ts';
+import { arrivalRadius, chase, contact, entryEye, target, forward, groundScale, orbitRadius, rupture, spaceCut } from './轨道.ts';
 export { atCore, contact, forward, groundScale, halfSide, incoming, moonSide, orbitRadius, rupture, spaceCut, spacing, target, viewTilt } from './轨道.ts';
 
 export const satelliteTilt:V3=[.184,.184,-.029];
-export const solarDistance=1.16;
-export const sunHalf=.289;
-export const sunX=-.048, sunY=.036;
-export const sunPerspective=1.06;
+// NASA Sun Fact Sheet 的平均距离与视直径。太阳与发射点、月心共线，固定正方形日面。
+export const solarMeters=149_600_000_000;
+export const sunArcseconds=1919;
+export const solarDistance=solarMeters/groundScale-orbitRadius;
+export const sunHalf=solarMeters/groundScale*Math.tan(rad(sunArcseconds/7200));
+export const sunX=0,sunY=0,sunPerspective=0;
+export const eclipseScale=1.05;
 const longitude=rad(18.5),latitude=rad(5.25);
 export const satellite:V3=[
   -orbitRadius*Math.sin(longitude)*Math.cos(latitude),
@@ -45,25 +48,28 @@ function impactLens(sec:number){
   return {eye,target:aim,fov,roll};
 }
 
+
+// 近月机位只推进一段，摄影机降速，主体从左下角进入裂口。接触时位置和速度均接回爆裂镜头。
+const end=impactLens(contact);
+const duration=contact-spaceCut;
+const endSlope=end.eye.map((v,i)=>(impactLens(contact+.0001).eye[i]-v)*duration/.0001);
+const endRadius=Math.hypot(...end.eye);
+const radialSlope=end.eye.reduce((sum,value,i)=>sum+value*endSlope[i],0)/endRadius;
 export function strikeLens(sec:number){
+  if(sec>=contact)return impactLens(sec);
+  const u=clamp01((sec-spaceCut)/duration);
+  const drift=Math.sin(Math.PI*u)**2;
+  // 末端接爆裂镜头的前进速度。两端分别收放，中段仍保持正的推进量。
+  const delta=arrivalRadius-endRadius;
+  const begin=.18;
+  const finish=(-radialSlope-delta+begin)/13;
+  const middle=delta-begin-finish;
+  const radius=arrivalRadius-begin*(1-(1-u)**4)-middle*u-finish*u**14;
+  const x=hermite(entryEye.x,0.025,end.eye[0],endSlope[0],u)+0.12*drift;
+  const y=hermite(entryEye.y,0.01,end.eye[1],endSlope[1],u)+0.039*drift;
+  const eye:V3=[x,y,Math.sqrt(radius*radius-x*x-y*y)];
   const base=impactLens(sec);
-  if(sec>=contact)return base;
-  const {tip}=orbitAt(sec+escapeAge);
-  const u=clamp01((sec-spaceCut)/(contact-spaceCut));
-  const approach=smoothstep(contact-.225,contact-.009,sec);
-  // 出云后加速，镜头一度落后。横越到外侧时追上，近月再放开，让主体冲出取景中心。
-  const lag=smoothstep(spaceCut,1.354,sec)*(1-smoothstep(1.354,2.069,sec));
-  const overtake=smoothstep(1.306,1.962,sec)*(1-smoothstep(1.962,2.55,sec));
-  const release=smoothstep(2.039,2.69,sec)*(1-smoothstep(2.69,3.098,sec));
-  const right=tip.x+chase.right/groundScale-.018*lag+.012*overtake-.024*release;
-  const up=tip.y+chase.up/groundScale-.014*lag+.013*overtake+.01*release;
-  const back=chase.back/groundScale+.148*lag-.025*overtake+.11*release;
-  // 镜头跟随亮点接近，最后放它独自冲进月壳。用平滑的最大值接上爆裂前的固定观察距离。
-  const z=tip.z+back-base.eye[2];
-  const stop=1.42;
-  const gap=z>stop?z:z< -stop?0:(z+stop)**2/(4*stop);
-  const eye:V3=[lerp(right,base.eye[0],approach),lerp(up,base.eye[1],approach),base.eye[2]+gap];
-  const focus=smoothstep(0,.88,u);
-  const aim:V3=[lerp(right,base.target[0],focus),lerp(up,base.target[1],focus),.09];
-  return {eye,target:aim,fov:lerp(chase.fov,base.fov,smoothstep(0,.962,u)),roll:lerp(chase.roll,base.roll,focus)-.075*lag+.037*overtake};
+  const ease=smoothstep(0,.945,u);
+  const aim:V3=[lerp(entryEye.x,base.target[0],ease)+.046*drift,lerp(entryEye.y,base.target[1],ease)-.212*drift,.09];
+  return {eye,target:aim,fov:lerp(chase.fov,base.fov,ease),roll:lerp(chase.roll,base.roll,ease)-.103*drift};
 }
