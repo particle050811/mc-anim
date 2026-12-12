@@ -9,13 +9,12 @@ import { Arrow, ARROW } from '@库/物品/箭.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { Stage, Sky, Lens, space } from './星幕.tsx';
-import timeline from './时间线.ts';
-import { Ascent, spaceCut } from './穿云.tsx';
+import { Ascent } from './穿云.tsx';
+import { moonSide, satellite, satelliteTilt, solarDistance, sunHalf, sunX, sunY, sunPerspective,
+  spaceCut as cut, rupture, contact, halfSide, spacing, viewTilt, atCore, incoming, target, forward,
+  shockTurn, coreAxis, strikeLens } from './天体.ts';
 import { Supernova } from './星爆.tsx';
 
-const rupture = timeline.events.rupture.sec - timeline.events.escape.sec;
-const contact = rupture - .37;
-const cut = spaceCut;
 const tau = Math.PI * 2;
 const { sin, cos, abs, pow, exp } = Math;
 const vec = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -23,11 +22,6 @@ const pearl: Rgb = [1, .94, .74];
 const ice: Rgb = [.20, .91, 1];
 const blue: Rgb = [.055, .29, 1];
 const gold: Rgb = [1, .37, .055];
-// 命中点取中线最前一格的表面，包含这一下心跳的收缩量。
-const halfSide=.82;
-const spacing=halfSide/30;
-const viewTilt=new T.Quaternion().setFromEuler(new T.Euler(.238,-.395,-.031,'YXZ'));
-const atCore: V3 = vec(0,0,25.5*spacing*(1+.007*sin(contact*7.38))).applyQuaternion(viewTilt).toArray();
 
 // 用几层尺度不同的组织起伏压出褶皱，表面生长的血管也贴着同一组褶皱走。
 function folds(x: number, y: number, z: number) {
@@ -354,14 +348,14 @@ const solarVertex = /* glsl */ `
 varying vec2 plane;
 void main(){
   float depth=length(modelViewMatrix[3].xyz)/max(.001,length(modelViewMatrix[0].xyz));
-  plane=position.xy*max(.63,1.-1.06/depth);
+  plane=position.xy*max(.63,1.-${sunPerspective}/depth);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`;
 const solarPixel = space + /* glsl */ `
 varying vec2 plane;
 uniform float sec, age;
 void main(){
-  vec2 p=plane-vec2(-.048,.036);
+  vec2 p=plane-vec2(${sunX},${sunY});
   float r=max(abs(p.x),abs(p.y));
   vec2 radial=p/max(.001,length(p));
   float rays=field(radial*38.+r*.9+.065*sec);
@@ -376,7 +370,7 @@ void main(){
   corona*=1.-.52*smoothstep(.11,.96,radial.x);
   float exposed=smoothstep(.037,.39,age);
   float limb=max(abs(p.x),abs(p.y));
-  float sun=1.-smoothstep(.274,.289,limb);
+  float sun=smoothstep(.021,.26,age)*(1.-smoothstep(.274,${sunHalf},limb));
   float aureole=exp(-max(0.,limb-.28)*10.);
   vec3 c=vec3(1.,.245,.039)*corona*fuzz*(1.-.978*exposed);
   c+=vec3(1.,.58,.26)*pow(max(0.,corona-1.1),1.7)*.21*(1.-exposed);
@@ -386,13 +380,34 @@ void main(){
   gl_FragColor=vec4(c,1.-smoothstep(2.2,2.8,r));
 }`;
 
+const moonPlane=/* glsl */ `
+varying vec3 pt,n;
+void main(){
+  pt=position*2.;
+  n=normal;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`;
+const moonRock=space+/* glsl */ `
+varying vec3 pt,n;
+void main(){
+  vec3 p=floor(pt*16.+.5)/16.;
+  float f=field((p.xy+p.z*vec2(.37,-.5))*5.6+3.7);
+  float stone=.357+.077*floor(f*5.)-.169*step(f,.32);
+  float sun=.12+.86*max(n.y,0.)+.87*max(-n.x,0.)+.58*max(0.,n.z);
+  gl_FragColor=vec4(vec3(.69,.79,.91)*stone*sun,1.);
+}`;
+
 export function LivingMoon({sec}:{sec:number}) {
   const age=sec-rupture;
   const geometry=useMemo(shell,[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
   const uniforms={sec:{value:sec},age:{value:age}};
   return <group>
-    <mesh position={[0,0,-1.16]} renderOrder={1}>
+    <mesh position={satellite} rotation={satelliteTilt}>
+      <boxGeometry args={[moonSide,moonSide,moonSide]}/>
+      <shaderMaterial vertexShader={moonPlane} fragmentShader={moonRock}/>
+    </mesh>
+    <mesh position={[0,0,-solarDistance]} renderOrder={1}>
       <planeGeometry args={[8.4,8.4]}/>
       <shaderMaterial uniforms={uniforms} vertexShader={solarVertex} fragmentShader={solarPixel}
         transparent depthWrite={false} blending={T.AdditiveBlending}/>
@@ -456,42 +471,10 @@ void main(){
   float v=dust(d.xy*3.7+d.zy*1.27+2.9);
   c+=vec3(.18,.021,.029)*smoothstep(.38,.86,v)*exp(-abs(d.y-.39*d.x-.05)*4.);
   c+=vec3(.008,.022,.066)*exp(-abs(d.y+.27)*5.);
-  gl_FragColor=vec4(c,1.);
+  float blue=1.-smoothstep(.86,1.42,time);
+  vec3 thinAir=vec3(.008,.047,.162)+vec3(.062,.13,.21)*exp(-abs(d.y+.52)*9.);
+  gl_FragColor=vec4(mix(c,thinAir,blue*.94),1.);
 }`;
-
-const incoming=vec(-1.07,-.68,2.66);
-const target=vec(...atCore);
-const forward=target.clone().sub(incoming).normalize();
-// 环形网格在局部 XY 面。两次压缩波沿同一条入射轴出发，随摄影机绕行自然产生透视缩短。
-const normalTurn=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,0,1),forward));
-const shockTurn:V3=[normalTurn.x,normalTurn.y,normalTurn.z];
-const coreAxis=target.clone().addScaledVector(forward,-target.dot(forward));
-
-// 首波掠过近景才退开，给破壳留出一段快速扩张的行程。转向后贴着中间一束加速跟入箭群。
-function strikeLens(sec:number) {
-  const far=1-clamp01((sec-cut)/(contact-cut));
-  const u=smoothstep(contact-1.41,rupture+.2,sec);
-  const passage=72*far**2.42;
-  const t=sec-rupture;
-  const shock=t<0 ? 0 : sin(t*61)*exp(-t*8);
-  const open=smoothstep(.025,.71,t);
-  const dive=smoothstep(.92,2.53,t);
-  const pull=smoothstep(.039,.82,t)*(1-smoothstep(1.054,2.01,t));
-  const orbit=smoothstep(.03,1.58,t);
-  const eye:V3=[
-    lerp(-.57+.68*u-.24*open,1.12+1.82*orbit,pull),
-    lerp(.25-.29*u-2.19*dive,.26+.14*orbit,pull),
-    lerp(6.39+passage-2.81*u+2.19*open-1.94*dive,13.61+1.05*(orbit-.66),pull),
-  ];
-  const target:V3=[
-    (-.55*(1-u)-.15*u*(1-open)-.47*dive)*(1-pull),
-    (-.31*(1-u)-.08*u*(1-open)-3.77*dive)*(1-pull)+.023*shock,
-    (.09+.29*dive)*(1-pull),
-  ];
-  const fov=lerp(38.2+10*far-1.9*u+4.35*open+2.2*dive,44,pull)+1.53*shock;
-  const roll=.078*(1-u)-.061*open-.134*dive+.065*pull*orbit;
-  return {eye,target,fov,roll};
-}
 
 // 先打到裂口，再从内侧扯开。高音第一帧就亮，外沿和低频分两拍跟上。
 function splitGlows(sec:number):GlowItem[] {
@@ -653,7 +636,7 @@ function Strike({sec}:{sec:number}) {
   const t=sec-rupture;
   const u=clamp01((sec-cut)/(contact-cut));
   const lens=strikeLens(sec);
-  const chase=incoming.clone().setY(-.318).setZ(lens.eye[2]-3.12);
+  const chase=incoming.clone().setY(lens.eye[1]-.605).setZ(lens.eye[2]-3.12);
   const approach=smoothstep(contact-.79,contact-.05,sec);
   const tip=chase.lerp(incoming,approach).lerp(target,pow(u,4.22))
     .addScaledVector(forward,Math.max(0,sec-contact)*2.77);
@@ -687,7 +670,7 @@ export function EclipseSequence({sec}:{sec:number}) {
   return <Stage strength={bloom*(.41+.59*smoothstep(.84,1.25,sec))} exposure={.81+.19*smoothstep(.84,1.27,sec)}>
     <hemisphereLight args={['#ddf6ff','#fea684',1.63]}/>
     <directionalLight color="#c4f7ff" position={[-2,3,1]} intensity={2.35}/>
-    {sec<cut?<Ascent sec={sec} comet={props=><Comet {...props} sec={sec}/>} eclipse={<LivingMoon sec={sec}/>}/>:<Strike sec={sec}/>}
+    {sec<cut?<Ascent sec={sec} comet={props=><Comet {...props} sec={sec}/>}/>:<Strike sec={sec}/>}
   </Stage>;
 }
 
@@ -747,7 +730,7 @@ function Cascade({sec}:{sec:number}) {
           coord=vec2(uv.x*2.-1.,uv.y);
           float taper=1.-.58*uv.y;
           pos.xy+=side*coord.x*w*taper;
-          vec3 sun=(modelViewMatrix*vec4(0.,0.,-1.16,1.)).xyz;
+          vec3 sun=(modelViewMatrix*vec4(0.,0.,-${solarDistance},1.)).xyz;
           vec2 gap=pos.xy*(-sun.z)/max(.1,-pos.z)-sun.xy;
           float clear=smoothstep(.51,1.43,max(abs(gap.x),abs(gap.y)));
           float spread=smoothstep(.015,.17,t);

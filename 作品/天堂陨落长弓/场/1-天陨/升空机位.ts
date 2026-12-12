@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { deg, lerp, smoothstep } from '@engine/core/数学.ts';
+import { deg } from '@engine/core/数学.ts';
 import { gameToScene, sceneToGame, threeToScene, type V3 } from '@engine/core/坐标.ts';
 import { placeCamera } from '@engine/core/three换算.ts';
 import { fovToLens } from '@engine/core/机位.ts';
@@ -9,16 +9,15 @@ import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形�
 import { clearing, stageYaw, moonDir, skyAngle, cloudBase, cloudDepth } from './起弓点.ts';
 import { locations } from './地形.ts';
 import { flightPack } from './地形包.ts';
+import { spaceCut } from './天体.ts';
 
-export const spaceCut=1.4;
-export const overland=(sec:number)=>sec<.88;
+export const overland=(sec:number)=>sec<spaceCut;
 // 延续离弦时的 37° 仰角。破云时换到侧后方，随后回到箭羽旁，整段都朝飞行方向取景。
 const elevation=skyAngle;
 export const path=new T.Vector3(Math.cos(elevation)*Math.cos(.365),Math.sin(elevation),-Math.cos(elevation)*Math.sin(.365)).normalize();
 const side=path.clone().cross(new T.Vector3(0,1,0)).normalize();
 const up=side.clone().cross(path);
-export const view=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(side,up,path.clone().negate()));
-export const thickness=10;
+const thickness=10;
 export const vent=new T.Vector3(0,.82*thickness,0);
 export const point=(p:T.Vector3,f:number,h:number,v:number)=>p.clone().addScaledVector(path,f).addScaledVector(side,h).addScaledVector(up,v);
 
@@ -30,18 +29,11 @@ export function trajectory(sec:number){
     const target=point(tip,.04,-.75,-.39);
     return {tip,eye,target,scale:1.73,fov:45,roll:-.025,wide:false};
   }
-  if(overland(sec)){
-    const u=(sec-.2)/.68;
-    const eye=new T.Vector3(7.37+5.36*u,17.81+20.21*u,26.6-2.98*u);
-    const target=new T.Vector3(1.61+4.61*u,9.16+.38*u,0);
-    return {tip,eye,target,scale:1.83,fov:50.1+6.62*u,roll:-.028+.027*u,wide:true};
-  }
-  const near=smoothstep(.88,spaceCut,sec);
-  const eye=point(tip,-3.12,lerp(1.32,.52,near),lerp(.37,.58,near));
-  const target=point(eye,24,-.35-.17*near,.13+.08*near);
-  return {tip,eye,target,scale:lerp(1.25,.74,near),fov:lerp(57,48.2,near),roll:lerp(-.111,.078,near),wide:false};
+  const u=(sec-.2)/.68;
+  const eye=new T.Vector3(7.37+5.36*u,17.81+20.21*u,26.6-2.98*u);
+  const target=new T.Vector3(1.61+4.61*u,9.16+.38*u,0);
+  return {tip,eye,target,scale:1.83,fov:50.1+6.62*u,roll:-.028+.027*u,wide:true};
 }
-
 
 // 局部穿云坐标只用于摆镜头。转回起弓点所在的地形包，原点落在云层底面，正对箭轨穿出云顶的位置。
 const yAxis=new T.Vector3(0,1,0);

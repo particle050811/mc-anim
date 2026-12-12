@@ -12,6 +12,7 @@ import { anchor, castPack, castView } from './地形视图.ts';
 import { castProps, flight, moonDir, stageYaw } from './机位.ts';
 import { Stage, Sky } from '../../场/1-天陨/星幕.tsx';
 import { WineFox, witchAt } from '../../场/1-天陨/酒狐.tsx';
+import { groundScale, orbitRadius } from '../../场/1-天陨/天体.ts';
 import { LivingMoon } from '../../场/1-天陨/血月.tsx';
 import { releaseSec } from '../../场/1-天陨/时间线.ts';
 import { lerp, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
@@ -39,7 +40,7 @@ void main(){
 const shotOrigin = witchAt(releaseSec,castProps).hand;
 const horizontal = moonRay.clone().cross(new T.Vector3(0,1,0)).normalize();
 const vertical = horizontal.clone().cross(moonRay);
-const moonPos = shotOrigin.clone().addScaledVector(moonRay, 1520);
+const moonPos = shotOrigin.clone().addScaledVector(moonRay, orbitRadius*groundScale);
 const moonRotation = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(horizontal, vertical, moonRay.clone().negate()));
 const mint: Rgb = [.14,1.12,1.68], violet: Rgb = [.36,.12,1.44], pearl: Rgb = [1.52,1.62,1.81];
 const amber: Rgb = [1.12,.44,.086];
@@ -228,7 +229,7 @@ export function Cast({sec,time}:{sec:number;time:number}) {
   const reveal = smoothstep(.08,.74,sec);
   return <Stage strength={.45-.13*reveal+.094*state.power+.16*flash}>
     <Clearing sec={sec} time={time}>
-      {sec>=4.62 && <group position={moonPos} quaternion={moonRotation} scale={43}>
+      {sec>=4.62 && <group position={moonPos} quaternion={moonRotation} scale={groundScale}>
         <LivingMoon sec={time-15}/>
       </group>}
       <WineFox state={state} time={time}/>

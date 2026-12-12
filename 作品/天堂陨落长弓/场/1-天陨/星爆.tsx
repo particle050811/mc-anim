@@ -40,7 +40,7 @@ export function Supernova({age,turn,center}:{age:number;turn:V3;center:V3}){
   const u=Math.max(0,age-.029);
   const plume=.25+4.24*(1-Math.exp(-5.2*u));
   const shell=.08+15.64*(1-Math.exp(-1.72*u));
-  const t=Math.max(0,age-.167);
+  const t=Math.max(0,age-.202);
   const pulse=Math.exp(-(((age-.208)/.102)**2));
   const clearing=smoothstep(.26,.88,age);
   // 最亮的一层被外壳挡住。热核从裂口向内退，再从相邻板块的间隙冲出。
@@ -60,7 +60,7 @@ export function Supernova({age,turn,center}:{age:number;turn:V3;center:V3}){
     })}
     {u>0 && <ShockFront at={center} size={[shell,shell,shell]} turn={turn}
       color={[3.8,1.19,.13]} opacity={1.58*(1-smoothstep(.27,1.14,age))} phase={age}/>}
-    {t>0 && t<.91 && <ShockFront at={center} size={[t*18,t*18,t*18]} turn={turn}
+    {t>0 && t<.91 && <ShockFront at={center} size={[t*12.5,t*12.5,t*12.5]} turn={turn}
       color={[.11,.59,2.86]} opacity={.49*(1-smoothstep(.29,.89,t))} phase={age+1.14}/>}
     <GlowQuads items={[
       {a:[0,0,.48],color:[1,.73,.18],w:1.24,alpha:.37*pulse,hot:1},
