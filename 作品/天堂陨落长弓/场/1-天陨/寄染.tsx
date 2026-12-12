@@ -1,10 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { clamp01, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, deg, mod, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { sampleAnim } from '@engine/anim/基岩动画.ts';
+import type { AnimationLayerSetting } from '@engine/model/基岩实体.tsx';
 import { entityTexture } from '@engine/model/贴图方盒.tsx';
 import { png } from '@engine/model/贴图.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
-import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import { hexRgb, type GlowItem } from '@库/特效/命中火花状态.ts';
 import { defineCreature } from '@库/生物/定义生物.ts';
 import malice from 'asset:贴图/天陨/malignant_flesh';
 import tissue from 'asset:贴图/天陨/fibrous_flesh';
@@ -21,7 +23,7 @@ import cowMove from 'asset:动画/天陨/血肉牛';
 import cradle from 'asset:模型/天陨/本源温床';
 import cradleSkin from 'asset:贴图/天陨/本源温床';
 import cradleMove from 'asset:动画/天陨/本源温床';
-import { cutTime, scars, waveDelay } from './地壳.ts';
+import { cutTime, scars } from './地壳.ts';
 import { footholds, surface, type Realm } from './地形.ts';
 
 type V=T.Vector3Tuple;
@@ -37,7 +39,6 @@ const {sin,cos,hypot}=Math;
 const skin=[png(malice),png(tissue),png(flesh)];
 const realmSeeds={nether:733,end:327,sky:936,earth:891};
 const plumes={nether:'#ff890b',end:'#e8ff52',sky:'#85ffe8',earth:'#adff3a'};
-type Chunk={at:V;size:V;rot:V; tint:T.Color; start:number; motion:number; delay:number; speed:V};
 // 保真包中宽五格、顶面同高的生长点。四周山坡和岛缘还有许多较小的召唤柱。
 const hives:Record<Realm,V[]>={
   nether: [[16,0,1],[-4,-1,-13],[6,3,25],[-23,-1,-10],[20,1,-14],[14,1,13],[3,4,39],[-31,-1,-20],[40,2,2],[50,15,37],[52,8,-46],[63,11,17],[-47,-1,-14]],
@@ -45,223 +46,451 @@ const hives:Record<Realm,V[]>={
   sky: [[14,16,1],[-18,16,18],[7,1,-11],[12,17,15],[29,17,-5],[-7,16,25],[11,16,30],[-31,16,-18],[41,17,-2],[-34,17,-42],[60,9,4],[14,9,-60]],
   earth: [[18,0,0],[-14,1,13],[2,2,-21],[10,0,10],[-18,0,-6],[23,1,-15],[-11,1,-18],[-33,1,20],[13,4,-38],[-40,5,-14],[35,0,-12],[-57,6,3],[41,5,-38],[-34,16,-49],[68,-10,4],[22,4,-51],[-55,5,-16]],
 };
-const hits=(x:number,z:number)=>1.4+hypot(x,z)/14;
 
-// 地面叠一层独立的寄染方块。爆炸时每格只脱落一次，连同下方的土石交给地形网格和抛射碎块处理。
-function colony(realm:Realm) {
-  const batches:Chunk[][]=Array.from({length:5},()=>[]);
-  const rng=mulberry32(realmSeeds[realm]);
-  const color=plumes[realm];
-  const sites=footholds(realm);
-  const place=(layer:number,at:V,size:V,tint:string,start:number,rot:V=[0,0,0],motion=0)=>{
-    const [x,,z]=at;
-    const a=Math.atan2(z,x)+rng()*.79-.395;
-    const v=1.38+rng()*4.76;
-    batches[layer].push({at,size,tint:new T.Color(tint),start,rot,motion,delay:rng()*tau,
-      speed:[v*cos(a),3+rng()*8,v*sin(a)]});
+// 方位角从局部 +X 向 +Z 量。让开正面的两瓣，俯冲时能从冠心一直看到根部。
+const profiles = {
+  nether: { view: .61, fronds: 5, wake: .79, eye: .25, lift: 1.19 },
+  end:    { view: -1.94, fronds: 7, wake: 1.01, eye: -1.04, lift: .84 },
+  sky:    { view: 2.53, fronds: 6, wake: .68, eye: 2.79, lift: 1.05 },
+  earth:  { view: -.55, fronds: 6, wake: .58, eye: -.31, lift: .94 },
+};
+const crownSpeed = 340;
+type Motion = (pose: T.Object3D, sec: number) => number;
+type Cluster = {
+  origin: V; release: number; travel: V; axis: T.Vector3; spin: number; life: number; move?: Motion;
+};
+type Piece = { cluster: number; local: T.Matrix4; tint: T.Color; scatter: V };
+type Pose = { matrix: T.Matrix4; scatter: number; glow: number };
+
+function colony(realm: Realm) {
+  const {view, fronds, wake, eye, lift} = profiles[realm];
+  const groundHit = scars(realm)[0].at;
+  const pierce = (height: number) => groundHit - Math.min(9, height) / crownSpeed;
+  const rng = mulberry32(realmSeeds[realm]);
+  const glow = plumes[realm];
+  const sites = footholds(realm);
+  const fungusIndex = realm === 'sky' ? 1 : 0;
+  const batches: Piece[][] = Array.from({length: 5}, () => []);
+  const clusters: Cluster[] = [];
+  const local = new T.Object3D();
+  const cluster = (origin: V, release: number, angle: number, speed: number,
+    rise: number, move?: Motion, spin = 4 + rng()*5) => {
+    // 单根骨节绕同一个轴翻出去。贴近镜头这一侧顺势分向两边，避开轴心。
+    const front = smoothstep(.45, .98, cos(angle - view));
+    const nearLava = realm==='nether' && origin[1]<.22 && origin[0]>=4 && origin[2]>=2;
+    const aim = nearLava ? (origin[0] < .83*origin[2] ? 2.17 : -.38)
+      : angle + (sin(angle-view) < 0 ? -1 : 1) * front * .79;
+    const travel: V = [cos(aim)*speed, rise*lift, sin(aim)*speed];
+    const axis = new T.Vector3(sin(aim), .19*(rng()-.5), -cos(aim)).normalize();
+    clusters.push({origin, release, travel, axis, spin, life: .49 + .23*rng(), move});
+    return clusters.length - 1;
   };
-  for(const [x,y,z] of surface(realm)){
-    const r=hypot(x,z);
-    if(r>5.7&&rng()<.23*(r-5.6))continue;
-    const t=hits(x,z);
-    const height=.084+.12*rng();
-    place(rng()<.36?1:0,[x,y+height-.45,z],[.999,.9,.999],rng()<.4?'#893947':'#e17a81',t);
-    if(rng()<.37) {
-      const ang=rng()*tau;
-      place(3,[x,y+height+.029,z],[.095,.062,.85],'#380e18',t,[0,ang,0]);
-      place(4,[x,y+height+.068,z],[.031,.015,.62],'#cf1835',t,[0,ang,0]);
+  const box = (id: number, layer: number, at: V, size: V, color: string, rot: V = [0,0,0]) => {
+    local.position.set(...at);
+    local.scale.set(...size);
+    local.rotation.set(...rot);
+    local.updateMatrix();
+    batches[layer].push({cluster: id, local: local.matrix.clone(), tint: new T.Color(color),
+      scatter: [(rng()-.5)*5, (rng()-.5)*6, (rng()-.5)*5]});
+  };
+  // 发光的短纹依附在感染层上。脚点周围保留实心平台，给避让和落脚留出三格。
+  const ground = new Map<number,number>();
+  for (const [x,y,z] of surface(realm)) {
+    ground.set(64*x+z,y);
+    const r = hypot(x,z);
+    const foot = sites.some(([fx,,fz]) => Math.abs(x-fx)<=1 && Math.abs(z-fz)<=1);
+    if (!foot && r>5.7 && rng()<.23*(r-5.6)) continue;
+    const h = foot ? .15 : .084+.12*rng();
+    ground.set(64*x+z,y+h);
+    const id = cluster([x,y+h,z], cutTime(realm,x,z), Math.atan2(z,x)+.6*(rng()-.5),
+      3.6+rng()*7, 5+rng()*6);
+    box(id, rng()<.36 ? 1 : 0, [0,-.45,0], [.999,.9,.999], rng()<.4 ? '#893947' : '#e17a81');
+    if (rng()<.37 && !foot) {
+      const ang = rng()*tau;
+      box(id,3,[0,.029,0],[.095,.062,.85],'#380e18',[0,ang,0]);
+      box(id,4,[0,.068,0],[.031,.015,.62],'#cf1835',[0,ang,0]);
     }
-    if(r>3&&rng()<.22)for(let i=0;i<4;i++){
-      const h=.12+rng()*.64;
-      place(2,[x+rng()*.74-.37,y+height+h/2,z+rng()*.74-.37],[.12,h,.13],'#de7077',t,[.17,0,(rng()-.5)*.67],.15);
-    }
-  }
-  // 本片原创的寄生召唤柱。方形骨节向上逐层开裂，孢囊里的十字眼与活体行星同拍搏动。
-  const sections=realm==='end'?7:realm==='nether'?5:6;
-  const turn=realmSeeds[realm]*.316;
-  for(let i=0;i<31;i++){
-    const y=i*.25+.2;
-    const width=.84+1.39*Math.exp(-i*.23)+.58*smoothstep(18,29,i);
-    const start=1.15+(9-y)/36;
-    place(i%4?0:1,[sin(.5*y)*.076,y,0],[width,.37,width*.96],i%3?'#733241':'#af6053',start,[0,turn+.06*i,0],.19);
-    for(let j=0;j<sections;j++){
-      const a=j*tau/sections+turn+.32*sin(i*.21);
-      const radius=.55*width;
-      place(3,[radius*cos(a),y,radius*sin(a)],[.19,.34,.28],i%4?'#33141d':'#522636',start,[0,-a,.03],.3);
-      if(i%3!==2)place(4,[(radius+.111)*cos(a),y,(radius+.111)*sin(a)],[.061,.135,.13],color,start,[0,-a,0],.33);
-    }
-  }
-  for(let j=0;j<sections;j++){
-    const a=j*tau/sections+turn;
-    for(let i=0;i<17;i++){
-      const u=i/16;
-      const h=5.2+3.5*u+.25*sin(4*a);
-      const r=.48+1.94*sin(u*2.46);
-      const w=.5-.31*u;
-      const t=1.15+(9-h)/36;
-      const yaw=a+.19*u;
-      place(1,[r*cos(yaw),h,r*sin(yaw)],[w,.43,w*1.16],'#b65256',t,[0,-yaw,.11],1);
-      place(3,[(r+.16)*cos(yaw),h,(r+.16)*sin(yaw)],[w*.6,.42,w],'#2b151e',t,[0,-yaw,.11],1);
-      if(i%3===2)place(3,[(r-.24)*cos(yaw),h,(r-.24)*sin(yaw)],[.44,.083,.16],'#f0c492',t,[0,-yaw,.77],1);
-    }
-    for(let i=0;i<17;i++){
-      const f=i/16,r=.7+3*f,ax=a+.33*sin(f*3.8);
-      const h=.25+(1-f)**3*2;
-      place(0,[r*cos(ax),h,r*sin(ax)],[.42,.44-.23*f,.48-.25*f],'#a6564a',hits(r,0),[0,-ax,0],.24);
-    }
-  }
-  for(let layer=0;layer<6;layer++){
-    const w=1.92-.16*Math.abs(layer-2);
-    place(3,[0,6.9+layer*.33,0],[w,.41,w],layer===2?'#fe6542':'#471927',1.18,[0,layer*.32,0],.4);
-  }
-  for(let n=0;n<4;n++){
-    const a=n*Math.PI/2+Math.PI*.25;
-    for(let i=-4;i<=4;i++){
-      const w=1.05-Math.abs(i)*.21;
-      place(4,[1.36*cos(a),7.66+i*.18,1.36*sin(a)],[.115,.182,w],color,1.18,[0,-a,0],.25);
-      place(3,[1.44*cos(a),7.66+i*.18,1.44*sin(a)],[.098,.19,w*.26],'#210a16',1.18,[0,-a,0],.25);
+    if (r>3 && !foot && rng()<.22) for (let i=0;i<4;i++) {
+      const length = .12+rng()*.64;
+      box(id,2,[rng()*.74-.37,length/2,rng()*.74-.37],[.12,length,.13],'#de7077',[.17,0,(rng()-.5)*.67]);
     }
   }
 
-  // 真菌母体以覆有菌盖的巢心、成束触丝和发光单眼区分。体型始终低于主召唤柱。
-  const fungusIndex=realm==='sky'?1:0;
-  const [x,y,z]=sites[fungusIndex];
-  const time=realm==='earth'?cutTime(realm,x,z):hits(x,z);
-  const yaw=realm==='earth'||realm==='end'?-.9:.78;
-  for(let k=0;k<52;k++){
-    const angle=tau*k/13;
-    const h=Math.floor(k/13);
-    const r=[1.31,1.04,1.06,.82][h];
-    place(3,[x+r*cos(angle),y+.58+h*.58,z+r*sin(angle)],[.64,.94,.61],h%2?'#735670':'#655b72',time,[0,-angle,0],.43);
-  }
-  for(let k=0;k<23;k++){
-    const angle=tau*rng(),r=rng()*1.51;
-    const cx=x+r*cos(angle),cz=z+r*sin(angle),cy=y+3.62-r*.94+rng()*.69;
-    place(3,[cx,cy-.59,cz],[.18,1.25,.18],'#efdcb7',time,[0,angle,-.13],1);
-    place(3,[cx,cy+.065,cz],[.56,.28,.59],k%3?'#da6842':'#eba764',time,[0,angle,0],1);
-    place(4,[cx,cy-.092,cz],[.51,.039,.49],'#ffc97c',time,[0,angle,0],1);
-  }
-  for(let i=0;i<5;i++) {
-    const r=1.24+.06*i;
-    place(i===2||i===3?4:3,[x+r*cos(yaw),y+2.07,z+r*sin(yaw)],
-      [.15,1.26-i*.22,1.56-i*.29],['#372131','#edc5a3','#fac063','#ff652a','#2e040e'][i],time,[0,-yaw,0],.33);
-  }
-  for(const side of [-1,1]){
-    for(let k=0;k<14;k++){
-      const a=yaw+side*(.56+.34*sin(k*.42)),r=1+k*.125;
-      place(3,[x+r*cos(a),y+1.79-k*.105+.22*sin(k*.5),z+r*sin(a)],[.21,.31,.23],'#b4958d',time,[0,-a,.32],.58);
+  // 吸气从根部传到十字眼，临到顶端屏住。柱身按真正的贯穿高度相继释放。
+  for (let i=0;i<29;i++) {
+    const y = i*.25+.2;
+    const width = .84+1.39*Math.exp(-i*.23)+.49*smoothstep(18,29,i);
+    const turn = view+.24*sin(y*1.12);
+    const side = Math.floor(i/4)%2 ? 1 : -1;
+    const id = cluster([0,y,0], pierce(y), view+side*(1.3+.48*sin(i*.35)), 6+.74*y,
+      3+2.1*cos(i*.91), (pose,t) => {
+        const wave = Math.exp(-(((t-wake-.047*y)/.112)**2));
+        const stop = smoothstep(1.12,1.29,t);
+        const breath = sin(6*t-y*.85)*(1-stop);
+        const pulse = 1 + .038*breath + .12*wave - .077*stop;
+        pose.scale.set(pulse,1,pulse);
+        pose.position.x += .067*breath;
+        return .52+.22*breath+1.12*wave+.34*stop;
+      });
+    box(id,i%4 ? 0 : 1,[0,0,0],[width,.37,width*.96],i%3 ? '#95404a' : '#c86955',[0,turn+.06*i,0]);
+    for (let j=0;j<fronds;j++) {
+      const a = j*tau/fronds+turn, radius = .55*width;
+      box(id,3,[radius*cos(a),0,radius*sin(a)],[.19,.34,.28],i%4 ? '#33141d' : '#522636',[0,-a,.03]);
+      if (i%3!==2) box(id,4,[(radius+.111)*cos(a),0,(radius+.111)*sin(a)],[.061,.135,.13],glow,[0,-a,0]);
     }
   }
-  // 多足异形只在下方使用窄长骨脚，避免与菌盖和悬空的温床混为一体。
+
+  // 下界钳合，末地旋拢，云上向两边张开，林中分两次试探。尖端与中轴始终留空。
+  for (let j=0;j<fronds;j++) {
+    const a = view+(j+.5)*tau/fronds;
+    const hinge: V = [.49*cos(a),5.12,.49*sin(a)];
+    const far = cos(a-view)<0;
+    const delay = .026*(j%3);
+    const id = cluster(hinge, pierce(8.7)+.009+delay*.31, a, 10+.8*(j%4), 3.8+(far?3:0), (pose,t) => {
+      const feel = smoothstep(wake+delay,1.19+delay,t);
+      const tense = smoothstep(1.18+delay,1.33+delay*.4,t);
+      const pulse = .043*sin(6.2*t+2*a)*(1-feel);
+      const twist = realm==='end' ? .67*feel-.39*tense : .09*feel*sin(a*3);
+      const fold = realm==='nether' ? -.24*feel+.318*tense :
+        realm==='sky' ? -.41*feel+.15*tense :
+        realm==='end' ? -.15*feel+.24*tense : .125*feel-.29*tense;
+      pose.rotation.set(0,-a-twist,pulse+fold*(far?1:.8));
+      return .6+.53*feel;
+    },5.9);
+    const length = (far?3.33:3.17)+.13*sin(a*3.32);
+    for (let k=0;k<=18;k++) {
+      const u=k/18;
+      const r=(realm==='sky'?2.46:2.01)*sin(u*(realm==='end'?2.31:2.51));
+      const h=length*u;
+      const w=(realm==='nether'?.59:.49)-.29*u;
+      const curl=realm==='end' ? .86*u*u : .28*u;
+      box(id,1,[r,h,curl],[w,.415,w*1.16],'#c46361',[0,-.13,.11]);
+      box(id,3,[r+.16,h,curl],[w*.62,.405,w],'#331521',[0,-.13,.11]);
+      if (k%4===2 && k>=6) box(id,3,[r-.23,h,curl],[.44,.083,.16],'#f0c492',[0,0,.77]);
+      if (k%4===0 && k>=8) box(id,4,[r+w*.31+.15,h,curl],[.051,.116,w*.56],glow);
+    }
+    for (let k=0;k<17;k++) {
+      const f=k/16,r=.7+3*f,ax=a+.33*sin(f*3.8);
+      const x=r*cos(ax),z=r*sin(ax);
+      const root=cluster([x,.29+(1-f)**3*2,z],cutTime(realm,x,z),ax,6+2.8*f,6+3*cos(a*2));
+      box(root,0,[0,0,0],[.42,.44-.23*f,.48-.25*f],'#a6564a',[0,-ax,0]);
+    }
+  }
+  for (let k=0;k<6;k++) {
+    const y=6.73+k*.33,w=1.92-.16*Math.abs(k-2);
+    const id=cluster([0,y,0],pierce(y),view+(k%2===0?-1.1:1.79),11+k*.68,1.5+k*.68);
+    box(id,3,[0,0,0],[w,.41,w],k===2?'#fe6542':'#471927',[0,k*.32,0]);
+  }
+  for (let n=0;n<4;n++) {
+    const a=n*Math.PI/2+view;
+    const id=cluster([1.27*cos(a),7.5,1.27*sin(a)],pierce(7.5),a,13,5,(pose,t) => {
+      const blink = smoothstep(wake,wake+.072,t)*(1-smoothstep(wake+.074,wake+.2,t));
+      const alert = smoothstep(1.09,1.31,t);
+      pose.rotation.set(0,-a,.24*alert);
+      pose.position.y += .18*alert;
+      pose.scale.y = 1-.83*blink+.14*alert;
+      return .83-.45*blink+.39*alert;
+    });
+    for (let k=-4;k<=4;k++) {
+      const w=1.05-Math.abs(k)*.21;
+      box(id,3,[-.102,k*.18,0],[.44,.2,w+.29],'#521b2a');
+      box(id,4,[.125,k*.18,0],[.115,.182,w],glow);
+      box(id,3,[.204,k*.18,0],[.098,.19,w*.26],'#210a16');
+    }
+  }
+
+  // 母体先抬眼，再收触须，最后菌盖才被牵动。眼睑在第一次亮光后合一次，第二次没能合上。
+  const [fx,fy,fz] = sites[fungusIndex];
+  const fungusAt = cutTime(realm,fx,fz);
+  const retreat = Math.atan2(fz,fx);
+  const liftEye = (t: number) => smoothstep(wake-.095,wake+.16,t);
+  const recoil = (t: number) => smoothstep(1.19,1.37,t);
+  const lean = (t: number) => .09*sin(t*5)*(1-liftEye(t))+.17*liftEye(t)-.4*recoil(t);
+  const pivot: V = [fx,fy+.15,fz];
+  const spore = (rank: number, offset: number, speed: number, fn?: Motion) =>
+    cluster(pivot,fungusAt,retreat+offset,speed,5+rank*1.15,(pose,t) => {
+      pose.position.x += rank*.24*lean(t)*cos(eye);
+      pose.position.z += rank*.24*lean(t)*sin(eye);
+      pose.position.y += rank*(.044*liftEye(t)-.12*recoil(t));
+      return fn?.(pose,t) ?? 1;
+    });
+  for (let level=0;level<4;level++) {
+    const radius=[1.24,1.04,1.06,.82][level];
+    const id=spore(level,.26*sin(level),7.1+level*.61);
+    for (let j=0;j<13;j++) {
+      const a=tau*j/13;
+      box(id,3,[radius*cos(a),.46+level*.58,radius*sin(a)],[.64,.94,.61],
+        level%2?'#735670':'#655b72',[0,-a,0]);
+    }
+  }
+  for (let k=0;k<23;k++) {
+    const a=tau*rng(),r=rng()*1.51;
+    const h=3.54-r*.94+rng()*.69;
+    const id=spore(4,1.04*cos(a),7+5*rng(),(pose,t) => {
+      const bend=sin(6*t+a)*.052 + (realm==='sky' ? .22 : .10)*liftEye(t)-.15*recoil(t);
+      pose.rotation.z=bend*.52;
+      pose.rotation.x=cos(a)*bend*.39;
+      return .61+.4*liftEye(t);
+    });
+    box(id,3,[r*cos(a),h-.59,r*sin(a)],[.18,1.25,.18],'#efdcb7',[0,a,-.13]);
+    box(id,3,[r*cos(a),h+.065,r*sin(a)],[.56,.28,.59],k%3?'#da6842':'#eba764',[0,a,0]);
+    box(id,4,[r*cos(a),h-.092,r*sin(a)],[.51,.039,.49],'#ffc97c',[0,a,0]);
+  }
+  for (let ring=0;ring<5;ring++) {
+    const id=spore(3,.07,8.92,(pose,t) => {
+      const blink = smoothstep(wake+.13,wake+.193,t)*(1-smoothstep(wake+.21,wake+.32,t));
+      const tilt=(realm==='end'?.85:.37)*liftEye(t);
+      const yaw=eye+.32*(1-liftEye(t))-.18*recoil(t);
+      const stare=ring===4 ? .12*liftEye(t)-.047*recoil(t) : 0;
+      pose.position.x+=1.31*cos(yaw);
+      pose.position.z+=1.31*sin(yaw);
+      pose.position.y+=1.91+stare;
+      pose.rotation.set(0,-yaw,tilt);
+      if (ring>0) pose.scale.y=1-.93*blink-.32*recoil(t);
+      return .65+.27*liftEye(t);
+    });
+    box(id,ring===2||ring===3?4:3,[.074*ring,0,0],[.19,1.26-ring*.22,1.56-ring*.29],
+      ['#372131','#edc5a3','#fac063','#ff652a','#2e040e'][ring]);
+  }
+  for (const side of [-1,1]) {
+    const id=spore(2,side*.64,9.4,(pose,t) => {
+      pose.rotation.y=-eye-side*(.65+.18*liftEye(t)-.4*recoil(t));
+      pose.position.y+=1.73;
+      pose.rotation.z=.24*liftEye(t)-.26*recoil(t);
+      return 1;
+    });
+    for (let k=0;k<14;k++) {
+      const u=k/13;
+      box(id,3,[1+u*1.62,-1.31*u+.22*sin(k*.46),side*.36*sin(k*.31)],
+        [.246,.31,.243],'#b4958d',[0,0,.32]);
+    }
+  }
+
+  // 多足以前足探地，后足蹬离。两组三脚交替换支点，第二拍前身抬起，足尖仍钉在原格。
   const [sx,sy,sz]=sites[4];
-  const clash=realm==='earth'?cutTime(realm,sx,sz):hits(sx,sz);
-  for(let k=-3;k<=3;k++){
-    place(1,[sx+k*.23,sy+1.32+.05*cos(k),sz],[.35,.55,.72-.088*Math.abs(k)],'#ab5268',clash,[0,0,k*.062],.34);
+  const heading = {earth:-2.16,nether:2.5,sky:1.49,end:-2.93}[realm];
+  const crawlAt = cutTime(realm,sx,sz);
+  const forward = (u:number) => smoothstep(wake-.28,wake+.061,u)*.61-.35
+    + .47*smoothstep(wake+.13,wake+.31,u) - .59*smoothstep(1.27,1.49,u);
+  const arch = (t:number) => smoothstep(1.01,1.22,t)-smoothstep(1.27,1.47,t);
+  const spine = (t:number) => 1.31+.041*cos(t*14)+arch(t)*.39-.22*recoil(t);
+  const world = (u:number,h:number,v:number): V =>
+    [sx+u*cos(heading)-v*sin(heading),sy+.15+h,sz+u*sin(heading)+v*cos(heading)];
+  const abdomen=cluster([sx,sy,sz],crawlAt,.28,10.1,7.7,(pose,t) => {
+    pose.position.set(...world(forward(t),spine(t),0));
+    pose.rotation.set(0,-heading,.37*arch(t)-.07*recoil(t));
+    return .85+.48*arch(t);
+  });
+  for (let k=-3;k<=3;k++) {
+    box(abdomen,1,[k*.23,.05*cos(k),0],[.35,.55,.72-.088*Math.abs(k)],'#cc6277',[0,0,k*.062]);
   }
-  for(const s of [-1,1]) for(let i=-1;i<=1;i++){
-    for(let j=0;j<10;j++){
-      const q=j/9;
-      place(3,[sx+i*(.38+q*.61),sy+.32+1.04*(1-q)+.62*sin(q*3.14),sz+s*(.22+1.12*q)],[.145,.356,.19],
-        j===7?'#ffe3a3':'#321722',clash,[s*.32,0,i*.24],.4);
-    }
-    if(i===0)place(4,[sx+.73,sy+1.41,sz+s*.19],[.106,.098,.098],'#ff4218',clash);
-  }
-  // 远柱与近柱共用方形组织和孢囊，沿同一股地面冲击依次倒下。
-  for(const [index,[cx,cy,cz]] of hives[realm].entries()){
-    // 留出跟拍的航线。右边近柱和天际的高柱仍能报出岛的实际尺度。
-    if(realm==='end' && cz<0 && cx>0 && cx<17)continue;
-    if(realm==='earth' && cx===11 && cz===-18)continue;
-    const span=4.3+rng()*8.4;
-    const r=hypot(cx,cz);
-    const t=1.4+waveDelay(realm,scars(realm)[0],r);
-    const twist=rng()*tau;
-    const blooms=index%3===2;
-    for(let k=0;k<12;k++){
-      const u=k/12;
-      const w=(.33+.22*Math.cos(u*6)+.14*rng())*(span/4);
-      const h=span*(u+.04);
-      place(1,[cx,cy+h,cz],[w,span*.105,w],k%3?'#7d383f':'#441f25',t,[0,.42*k,0],.09);
-      if(k%2===0)place(4,[cx,cy+h,cz],[w*1.07,.095,w*1.07],color,t,[0,.42*k,0],.015);
-    }
-    for(let j=0;j<(blooms?8:4);j++){
-      const a=j*tau/(blooms?8:4)+twist;
-      for(let k=0;k<7;k++){
-        const u=k/6;
-        const distance=.07*span+.147*span*sin(2.58*u);
-        const height=span*(.6+u*(blooms?.22:.56));
-        const width=(1.06-.53*u)*span*.069;
-        const at:V=[cx+cos(a)*distance,cy+height,cz+sin(a)*distance];
-        place(0,at,[width,span*.11,width*1.38],blooms?'#bc7858':'#68202c',t,[0,-a,0],.19);
-        if(k===5)place(4,at,[width*1.15,span*.053,width*1.43],color,t,[0,-a,0],.08);
+  const vertical=new T.Vector3(0,1,0);
+  for (const side of [-1,1]) {
+    box(abdomen,4,[.856,.09,side*.153],[.091,.11,.124],'#ff551a');
+    for (let i=-1;i<=1;i++) {
+      const stride = (side*(i===0?-1:1)===1 ? -.061 : .071);
+      // 三格台外可能已经没有感染层。左右两组各自记住上次落脚时的整格顶高。
+      const stops = [-.35,.26,.73,.14].map(offset => {
+        const [tx,,tz] = world(offset+i*.94,0,side*1.32);
+        return ground.get(Math.round(tx)*64+Math.round(tz)) ?? sy;
+      });
+      for (const upper of [true,false]) {
+        const axis = new T.Vector3();
+        const id=cluster([sx,sy,sz],crawlAt,.28+side*.21,10.1,7.7,(pose,t) => {
+          const shift=t+stride;
+          const first=smoothstep(wake-.21,wake+.028,shift);
+          const second=smoothstep(wake+.13,wake+.28,shift);
+          const dodge=smoothstep(1.28,1.48,shift);
+          const hop=sin(Math.PI*first)+sin(Math.PI*second)+sin(Math.PI*dodge);
+          const foot=-.35+.61*first+.47*second-.59*dodge;
+          const floor=stops[0]+(stops[1]-stops[0])*first+(stops[2]-stops[1])*second+(stops[3]-stops[2])*dodge;
+          const high=arch(t);
+          const hip=world(forward(t)+i*.36,spine(t)+.115*i*high,.19*side);
+          const knee=world(foot+i*.79,1.58+.19*hop+.31*high,side*(.85+.17*high));
+          const toe=world(foot+i*.94,floor-sy-.15+.042+.27*hop,side*1.32);
+          const a=upper ? hip : knee, b=upper ? knee : toe;
+          axis.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+          pose.position.set(...a).addScaledVector(axis,.5);
+          pose.scale.y=axis.length();
+          pose.quaternion.setFromUnitVectors(vertical,axis.normalize());
+          return 1;
+        },7);
+        box(id,3,[0,0,0],upper?[.208,1.16,.2]:[.152,1.055,.16],'#321722');
+        if (!upper) box(id,3,[0,-.33,0],[.174,.14,.18],'#ffe3a3');
       }
     }
-    place(4,[cx,cy+span*.92,cz],[span*.094,span*.124,span*.094],color,t,[0,twist,.42],.31);
   }
-  return {batches,sites,fungusIndex};
+
+  // 外圈整柱先失去支撑，折到半途才断开。失光的暗块能衬出下一层喷起的地壳。
+  for (const [index,[cx,cy,cz]] of hives[realm].entries()) {
+    if (realm==='end' && cz<0 && cx>0 && cx<17) continue;
+    const span=4.3+rng()*8.4, twist=rng()*tau;
+    const t=cutTime(realm,cx,cz);
+    const blooms=index%3===2;
+    const id=cluster([cx,cy,cz],t,Math.atan2(cz,cx),6+rng()*4,3+rng()*5,
+      (_,sec) => .48+.18*sin(sec*6.8+index)+.22*smoothstep(wake,1.39,sec),2.95);
+    for (let k=0;k<12;k++) {
+      const u=k/12,w=(.33+.22*cos(u*6)+.14*rng())*(span/4);
+      const h=span*(u+.04);
+      box(id,1,[0,h,0],[w,span*.105,w],k%3?'#7d383f':'#441f25',[0,.42*k,0]);
+      if (k%2===0) box(id,4,[0,h,0],[w*1.07,.095,w*1.07],glow,[0,.42*k,0]);
+    }
+    for (let j=0;j<(blooms?8:4);j++) {
+      const a=j*tau/(blooms?8:4)+twist;
+      for (let k=0;k<7;k++) {
+        const u=k/6, r=.07*span+.147*span*sin(2.58*u);
+        const h=span*(.6+u*(blooms?.22:.56)),w=(1.06-.53*u)*span*.069;
+        const at:V=[cos(a)*r,h,sin(a)*r];
+        box(id,0,at,[w,span*.11,w*1.38],blooms?'#bc7858':'#68202c',[0,-a,0]);
+        if (k===5) box(id,4,at,[w*1.15,span*.053,w*1.43],glow,[0,-a,0]);
+      }
+    }
+    box(id,4,[0,span*.92,0],[span*.094,span*.124,span*.094],glow,[0,twist,.42]);
+  }
+  return {batches,clusters,sites,fungusIndex,groundHit};
 }
 
-function burstPose(piece:Chunk,t:number,model:T.Object3D){
-  const {at:[x,y,z],size,rot,start,delay,motion,speed}=piece;
-  const age=Math.max(0,t-start);
-  const shrink=1-smoothstep(.08,.57+delay*.052,age);
-  if(shrink<=0)return false;
-  const sway=motion*sin(t*3.82+delay*.048+y*.81)*.092;
-  model.position.set(x+sway+age*speed[0],y+age*(speed[1]-age*9.6),z+age*speed[2]);
-  if(model.position.y<y-.25-age*.2)return false;
-  model.rotation.set(rot[0]+age*delay,rot[1]+age*(3+delay),rot[2]-age*5.8);
-  const pulse=shrink*(1+motion*.051*sin(t*6.28+y));
-  model.scale.set(size[0]*pulse,size[1]*shrink,size[2]*pulse);
-  model.updateMatrix();
-  return true;
+// 受击当下冻结局部姿态，整组先翻出，再把组内方块甩开。菌盖和腿不会退回静止姿势。
+function sample(clusters: Cluster[], sec: number) {
+  const root=new T.Object3D(),spin=new T.Quaternion();
+  return clusters.map((part):Pose | null => {
+    const age=Math.max(0,sec-part.release);
+    if (age>=part.life) return null;
+    root.position.set(...part.origin);
+    root.scale.setScalar(1);
+    root.rotation.set(0,0,0);
+    const light=part.move?.(root,Math.min(sec,part.release)) ?? .68;
+    if (age>0) {
+      const [x,y,z]=part.travel;
+      root.position.x+=x*age;
+      root.position.y+=age*(y-12.4*age);
+      root.position.z+=z*age;
+      root.quaternion.premultiply(spin.setFromAxisAngle(part.axis,part.spin*age));
+      root.scale.multiplyScalar(1-smoothstep(.17,part.life,age));
+    }
+    root.updateMatrix();
+    return {matrix:root.matrix.clone(),scatter:Math.max(0,age-.071),
+      glow:light*(1-.92*smoothstep(.008,.14,age))};
+  });
 }
 
-function Tissue({pieces,layer,sec}:{pieces:Chunk[];layer:number;sec:number}){
-  const mesh=useMemo(()=>{
-    const mat=layer===4?new T.MeshBasicMaterial({color:new T.Color(2.21,1.93,1.52)}):
-      new T.MeshStandardMaterial({map:layer<3?entityTexture(skin[layer]):null,roughness:.84});
+function Tissue({pieces,layer,poses}:{pieces:Piece[];layer:number;poses:(Pose|null)[]}) {
+  const mesh=useMemo(() => {
+    const mat=layer===4 ? new T.MeshBasicMaterial({color:new T.Color(1.91,1.69,1.47)})
+      : new T.MeshStandardMaterial({map:layer<3?entityTexture(skin[layer]):null,roughness:.84});
     const instance=new T.InstancedMesh(new T.BoxGeometry(),mat,pieces.length);
     instance.frustumCulled=false;
     return instance;
   },[layer,pieces]);
-  useEffect(()=>()=>{mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();},[mesh]);
-  const dummy=new T.Object3D();
+  useEffect(() => () => {mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();},[mesh]);
+  const matrix=new T.Matrix4(),color=new T.Color();
   let n=0;
-  for(const piece of pieces){
-    if(!burstPose(piece,sec,dummy))continue;
-    mesh.setMatrixAt(n,dummy.matrix);
-    mesh.setColorAt(n++,piece.tint);
+  for (const piece of pieces) {
+    const pose=poses[piece.cluster];
+    if (!pose) continue;
+    matrix.multiplyMatrices(pose.matrix,piece.local);
+    if (pose.scatter) {
+      for (let k=0;k<3;k++) matrix.elements[12+k]+=piece.scatter[k]*pose.scatter;
+    }
+    mesh.setMatrixAt(n,matrix);
+    mesh.setColorAt(n++,layer===4 ? color.copy(piece.tint).multiplyScalar(pose.glow) : piece.tint);
   }
   mesh.count=n;
   mesh.instanceMatrix.needsUpdate=true;
-  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
   return <primitive object={mesh}/>;
 }
 
-export function Colony({realm,sec}:{realm:Realm;sec:number}){
-  const {sites,batches,fungusIndex}=useMemo(()=>colony(realm),[realm]);
-  const rand=mulberry32(376);
+function bodyMotion(realm: Realm, at: V, index: number, sec: number) {
+  const [x,y,z]=at;
+  const release=cutTime(realm,x,z);
+  const age=Math.max(0,sec-release);
+  const t=Math.min(sec,release);
+  const {wake,view,lift}=profiles[realm];
+  const alert=wake+[.064,.021,.162,.135][index];
+  const sense=smoothstep(alert-.06,alert+.17,t);
+  const back=smoothstep(1.14+index*.045,1.44+index*.045,t);
+  const away=Math.atan2(z,x);
+  const side=sin(away-view)>0?1:-1;
+  const step=smoothstep(alert-.49,alert-.081,t);
+  const going=sin(Math.PI*step);
+  const leaving=sin(Math.PI*back);
+  const rooted=index===3, leaping=index===1;
+  const start=alert+.169;
+  const leap=clamp01((t-start)/.368);
+  const move=leaping ? .37-.79*leap : -.44+.70*step-.68*back;
+  const forward=rooted ? 0 : move;
+  const yaw=away+Math.PI+.27*side*(1-sense)-side*.48*back;
+  const scale=(leaping?1.48:rooted?1.76:1.26)*(1-smoothstep(.2,.47,age));
+  const size=leaping?.78:rooted?.91:index===2?.67:1.07;
+  const liftFeet=leaping ? .082+3.03*leap*(1-leap) : 0;
+  const throwAngle=away+side*.34;
+  const speed=rooted ? 8.4 : leaping ? 16.1 : 12.7;
+  const position: V=[
+    x-forward*cos(away)+age*speed*cos(throwAngle),
+    y+.15+liftFeet+size*scale+age*((rooted?6.3:10.6)*lift-13*age),
+    z-forward*sin(away)+age*speed*sin(throwAngle),
+  ];
+  // 走路动画从 Molang 的步幅和相位取姿势，单传秒数不会迈腿。
+  const stride=index===2 ? .91 : 1.48;
+  const phase=deg(tau*(move+.44)/stride)/38.1704;
+  const amount=.49*going+.67*leaving+.45*smoothstep(0,.092,age);
+  const env={'变量':{limb_swing:phase,limb_swing_amount:amount}};
+  const walk=bestiary[index].animationFiles?.walk;
+  if (walk && age<.1) {
+    // 原模型牛腿长 12 像素、前蹄距轴最远 3 像素，猪腿分别为 6、2。按最低蹄角补摆腿时的高度。
+    const angle=rad(sampleAnim(walk,t,{env}).skeleton.leg0.rot![0]);
+    const reach=(index===0?12:6)*(cos(angle)-1)+(index===0?3:2)*Math.abs(sin(angle));
+    position[1]+=reach*scale/16*(1-smoothstep(0,.1,age));
+  }
+  const layers: AnimationLayerSetting[]=rooted ? [
+    {name:'cradle.work',sec:t+.3},
+    {name:'cradle.spike',sec:Math.min(.615,Math.max(0,t-alert))},
+  ] : leaping ? [
+    t<start-.28 ? {name:'ground.loop',sec:t+1.5} :
+    t<start ? {name:'jump.startup',sec:t-start+.28} :
+    leap<1 ? {name:'jump.air.loop',sec:t-start} :
+    t<start+.648 ? {name:'jump.impact',sec:t-start-.368} : {name:'ground.loop',sec:t-start-.648},
+  ] : [{name:'walk'}];
+  return {
+    position,scale,size,layers,yaw:-90-deg(yaw),hurt:age>0 ? 1-smoothstep(.036,.18,age) : 0,
+    rotation:[sin(throwAngle)*age*8,age*side*2.3,-cos(throwAngle)*age*8] as V,
+    head:[7-41*sense+15*back-4*cos(t*6)*(1-sense),-side*(12+19*sense),side*7*back],
+    env,
+  };
+}
+
+export function Colony({realm,sec}:{realm:Realm;sec:number}) {
+  const {sites,batches,clusters,fungusIndex,groundHit}=useMemo(() => colony(realm),[realm]);
+  const poses=sample(clusters,sec);
+  const rand=mulberry32(realmSeeds[realm]+376);
   const sparks:GlowItem[]=[];
-  const pulse=(1-smoothstep(1.16,1.47,sec))*(.76+.24*sin(sec*7.38));
-  for(let i=0;i<178;i++){
-    const a=rand()*tau+sec*.26,r=.91+rand()*4;
-    const h=mod(rand()*9+sec*1.52,9);
-    sparks.push({a:[r*cos(a),h,r*sin(a)],w:.042*rand()+.014,color:[.72,.95,.16],alpha:1.58*pulse});
+  const {wake}=profiles[realm];
+  const gather=smoothstep(wake,1.33,sec);
+  const pulse=(1-smoothstep(groundHit-.02,groundHit+.065,sec))*(.66+.18*sin(sec*7.38)+.43*gather);
+  const tint=hexRgb(plumes[realm]);
+  if (pulse>0) for (let i=0;i<114;i++) {
+    const a=rand()*tau+sec*.26;
+    const r=1.54+rand()*3.42-.61*gather;
+    const h=mod(rand()*7.5+sec*.96+1.61*gather,7.5);
+    const alpha=pulse*smoothstep(0,.71,h)*(1-smoothstep(6.12,7.46,h));
+    sparks.push({a:[r*cos(a),h,r*sin(a)],w:.029*rand()+.016,color:tint,alpha});
   }
   return <>
-    {batches.map((pieces,layer)=><Tissue key={layer} pieces={pieces} layer={layer} sec={sec}/>)}
-    {sites.filter((_,i)=>i!==fungusIndex&&i!==4).map(([x,y,z],i)=>{
+    {batches.map((pieces,layer) => <Tissue key={layer} pieces={pieces} layer={layer} poses={poses}/>)}
+    {sites.filter((_,i) => i!==fungusIndex && i!==4).map((at,i) => {
       const Body=bestiary[i];
-      const dt=Math.max(0,sec-hits(x,z));
-      const size=(i===1?1.48:i===3?1.76:1.26)*(1-smoothstep(.01,.24,dt));
-      if(size<.01)return null;
-      const bump=i===1?.34*Math.abs(sin(4.31*sec)):0;
-      const run=i===3?0:clamp01(sec*.82)*.52;
-      return <group key={i} position={[x+run*cos(i),y+.15+bump+dt*4,z+run*sin(i)]}
-        scale={size} rotation={[-Math.PI/2+dt*3.4,0,0]}>
-        <Body pose={{loc:[0,0,0],yaw:90+i*87}} sec={sec+.17*i} hurt={dt>0?1:0}/>
+      const pose=bodyMotion(realm,at,i,sec);
+      if (pose.scale<.01) return null;
+      return <group key={i} position={pose.position} scale={pose.scale} rotation={pose.rotation}>
+        <group position={[0,-pose.size,0]} rotation={[-Math.PI/2,0,0]}>
+          <Body pose={{loc:[0,0,0],yaw:pose.yaw}} sec={Math.max(0,sec)} layers={pose.layers}
+            bonePose={i===0||i===2 ? {head:{rot:pose.head}} : undefined}
+            env={pose.env} hurt={pose.hurt}/>
+        </group>
       </group>;
     })}
     <pointLight position={[0,6.75,0]} color={plumes[realm]} intensity={pulse*5.6} distance={6}/>
-    <GlowQuads items={sparks}/>
+    <GlowQuads items={sparks} nearFade={[1.1,2.4]}/>
   </>;
 }

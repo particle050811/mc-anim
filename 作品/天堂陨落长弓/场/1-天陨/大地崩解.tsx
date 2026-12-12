@@ -22,7 +22,7 @@ const surfaceGLSL=/* glsl */ `
 varying vec3 localHit;
 uniform vec4 wounds[${scarCapacity}];
 uniform vec3 boundaryColor;
-uniform float groundTime, cave, allClear, cloudIsland;
+uniform float groundTime, cave, allClear, cloudIsland, homeland;
 uniform sampler2D infectionTex, tendonTex;
 float colonyHash(vec2 xy){
   vec3 p=fract(xy.xyx*vec3(.1031,.1030,.0973));
@@ -84,8 +84,22 @@ const pigment=/* glsl */ `
     float stone=(1.-smoothstep(.78,1.07,spread))*smoothstep(4.,49.,-localHit.y);
     outgoingLight*=mix(vec3(1.),vec3(.51,.28,.28),stone*.8);
     outgoingLight+=.086*boundaryColor*stone;
+    if(homeland>.5&&groundTime>5.2){
+      // 远山先接光，林地再变暖。明暗交界在真实世界坐标中推进，视角拉远时不会跟着屏幕走。
+      float ground=dot(localHit.xz,vec2(-.715,.699))+.79*localHit.y;
+      float line=mix(1320.,-720.,smoothstep(5.43,8.64,groundTime));
+      float warming=smoothstep(5.2,6.76,groundTime);
+      float lit=smoothstep(line-268.,line+244.,ground);
+      outgoingLight*=mix(vec3(1.),vec3(.21,.139,.29),warming*(1.-lit));
+      outgoingLight+=vec3(.26,.104,.021)*lit*(1.-lit)*warming*side.y;
+    }
   #endif
-  outgoingLight+=boundaryColor*waveHot*falloff*3.1*mix(1.,.28+.72*side.y,cloudIsland);
+  // 正面开裂先传出一道不规则亮缝。细密的热斑只贴住断口，留下岩层厚度和飞石轮廓。
+  float branch=colonyValue(.112*bed)+.32*colonyValue(.47*bed);
+  float seam=1.-smoothstep(.019,.074,abs(branch-.637));
+  float advance=step(0.,front)*(1.-smoothstep(0.,11.+5.*seam,front));
+  outgoingLight+=boundaryColor*falloff*(waveHot*(.41+1.23*branch*branch)+seam*advance*1.24)
+    *mix(1.,.28+.72*side.y,cloudIsland);
 `;
 
 // 只给本片实例的材质副本加寄染和冲击判定。三维引擎与其他作品继续共用原始图集。
@@ -117,7 +131,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
         Object.assign(sh.uniforms,{
           wounds:{value:wounds},groundTime:clock,allClear:done,blockOrigin:{value:origin},boundaryColor:{value:color},
           infectionTex:{value:entityTexture(png(malignant))},tendonTex:{value:entityTexture(png(tendon))},
-          cave:{value:realm==='nether'?1:0}, cloudIsland:{value:realm==='sky'?1:0},
+          homeland:{value:realm==='earth'?1:0}, cave:{value:realm==='nether'?1:0}, cloudIsland:{value:realm==='sky'?1:0},
         });
         sh.vertexShader='varying vec3 localHit; uniform vec3 blockOrigin;\n'+sh.vertexShader
           .replace('#include <project_vertex>', 'localHit=(modelMatrix*vec4(transformed,1.)).xyz-blockOrigin;\n#include <project_vertex>');

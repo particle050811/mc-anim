@@ -6,12 +6,13 @@ import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
 import { Clouds } from './体积云.tsx';
+import { EclipseRemnants, eclipseDay } from './日蚀残片.tsx';
 import { BreakableWorld } from './大地崩解.tsx';
 import { useBlockTextureAnimation, type AnimatedBlockTexture } from '@engine/voxel/贴图动画.ts';
 import fire from 'asset:贴图/方块动画/minecraft/block/fire_0';
 import flame from 'asset:贴图/方块动画/minecraft/block/fire_1';
 import { Stage, Sky } from './星幕.tsx';
-import { anchor, domainView, type Realm } from './地形.ts';
+import { anchor, domainView, endTerrainVisible, type Realm } from './地形.ts';
 
 type Frame = { realm: Realm; sec: number };
 
@@ -54,7 +55,10 @@ void main() {
   float edge = max(abs(dot(d,right)),abs(dot(d,up)));
   float disc = step(.9,facing) * (1. - smoothstep(.047,.047 + max(.001, fwidth(edge)),edge));
   float veil=exp(-max(edge-.046,0.)*21.)*step(.89,facing);
-  c += clearSky * vec3(1.,.73,.31) * (pow(facing,23.) * .28 + veil * .42 + disc * 5.2);
+  // 日面早已从破口里露出，地表要等余壳瓦解后才由近及远复明。
+  float windowLight=max(clearSky,.72*smoothstep(4.2,4.86,time));
+  vec3 corona=mix(vec3(1.,.29,.067),vec3(1.,.76,.39),clearSky);
+  c += windowLight*corona*(pow(facing,23.)*.26+veil*.39+disc*5.2);
   // 贯穿世界后能透过基岩的断口看见虚空，天底不受日出增亮。
   vec3 abyss=vec3(.00092,.00131,.0052)+cosmos(d)*mix(.062,.16,heaven);
   // 远山外缘融进同色雾，只在能向下看穿岩层的位置露出星空。
@@ -64,7 +68,7 @@ void main() {
   vec2 arc=vec2(dot(d,right),dot(d,up));
   float rays=field(arc/max(.0001,length(arc))*16.3+vec2(.03*time,.05));
   float gap=exp(-3.1*length(arc));
-  c+=vec3(.43,.23,.07)*gap*rays*rays*smoothstep(-.04,.23,d.y)*clearSky*(1.-heaven);
+  c+=vec3(.43,.23,.07)*gap*rays*rays*smoothstep(-.04,.23,d.y)*windowLight*(1.-heaven);
   c=mix(c,abyss,mix(corridor,smoothstep(.026,.19,-d.y),heaven));
   gl_FragColor = vec4(c,1.);
 }`;
@@ -96,7 +100,7 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
   const stage = anchor(realm);
   const [x, y] = gameToScene(stage);
   const earth = realm === 'earth', heaven = realm === 'sky', nether = realm === 'nether';
-  const day = earth ? smoothstep(3.56, 4.77, sec) : 0;
+  const day = earth ? eclipseDay(sec) : 0;
   const tone = light[realm];
   const tint = (dusk: string, dawn: string) => new T.Color(dusk).lerp(new T.Color(dawn), day);
   const fog = tint(tone.fog, '#e1c8b0');
@@ -105,7 +109,8 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
   useHeightFog(heaven ? { start: stage[1] - 111, halfLife: 36, density: .0014 } : { start: 0, halfLife: 1, density: 0 });
 
   // 仰看日光的最后一镜要把画角外的山脊也留在雾后，不能在光轴距离处截断斜向视线。
-  const fogRange=earth?view.farM-209*smoothstep(1.83,3.37,sec)-283*smoothstep(2.48,3.92,sec):view.farM;
+  const fogRange=realm==='end'&&sec<0?Math.max(view.farM,(camera.position.y-stage[1])*1.94)
+    :earth?view.farM-209*smoothstep(1.83,3.37,sec)-283*smoothstep(2.48,3.92,sec):view.farM;
   return <>
     <fog attach="fog" args={[fog, Math.max(tone.near,(fogRange-210)*(earth?.61:.73)), fogRange*.98]} />
     {nether ? <Sky sec={sec} fragment={netherSky}/> : realm === 'end' ? <Sky sec={sec} fragment={endSky} />
@@ -114,8 +119,9 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
     <directionalLight color={tint(tone.key, '#ffedbe')} intensity={tone.direct + day * 4.85} position={tone.dir} />
     <directionalLight color={nether ? '#a3c2ff' : '#dbebff'} position={[3, 2, -4]} intensity={nether ? .66 : .56} />
     {nether && <Lava sec={sec}/>}
-    <BreakableWorld realm={realm} sec={sec} view={view} center={center}
-      clearPlants={earth || heaven ? [[x-5.5,y-5.5,x+5.5,y+5.5]] : undefined}/>
+    {earth&&<EclipseRemnants sec={sec}/>}
+    {(realm!=='end' || endTerrainVisible(sec)) && <BreakableWorld realm={realm} sec={sec} view={view} center={center}
+      clearPlants={earth || heaven ? [[x-5.5,y-5.5,x+5.5,y+5.5]] : undefined}/>}
     <group position={stage}>
       {(heaven || earth) && <Clouds mode={heaven?'sky':'earth'} sec={sec} origin={stage}
         bottom={heaven?-147:549} thickness={heaven?77:154} light={tone.dir} day={heaven?1:day} alpha={heaven?.92:.77} />}
@@ -125,9 +131,14 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
 }
 
 export function Domain({ realm, sec, children }: Frame & { children: ReactNode }) {
-  const hot=smoothstep(1.17,1.45,sec)*(1-smoothstep(1.92,2.37,sec));
-  const exposure=(realm==='sky'?.81:.98)*(1-hot*(realm==='earth'?.62:.4));
-  return <Stage strength={(realm === 'sky' ? .22 : .29)*(1-hot*.62)} exposure={exposure}>
+  const hot=smoothstep(1.398,1.52,sec)*(1-smoothstep(1.82,2.28,sec));
+  const ending=realm==='earth'?smoothstep(4.55,6.46,sec)*(1-smoothstep(6.95,8.38,sec)):0;
+  const exposure=(realm==='sky'?.81:.98)*(1-hot*(realm==='earth'?.42:.29))*(1-ending*.26);
+  const t=sec-1.4;
+  const blast=-.053*Math.exp(-(((t-.072)/.067)**2));
+  const approach=realm==='end'?-.015*smoothstep(-3.1,-1.86,sec)*(1-smoothstep(-1.77,-.81,sec)):0;
+  const retreat=.028*smoothstep(1.79,2.17,sec)*(1-smoothstep(2.24,2.83,sec));
+  return <Stage optics={{shutter:blast+approach+retreat,falloff:.46,centre:[.5,.455]}} strength={(realm === 'sky' ? .22 : .29)*(1-hot*.55)+ending*.21} exposure={exposure}>
     <Landscape realm={realm} sec={sec}>{children}</Landscape>
   </Stage>;
 }
