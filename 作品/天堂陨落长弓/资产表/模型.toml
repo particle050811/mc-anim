@@ -8,3 +8,35 @@ id = "模型/角色/星之魔女"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/星之魔女.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/本源温床"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/肉块"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/血肉牛"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/血肉猪"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.json）"

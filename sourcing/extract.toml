@@ -3686,3 +3686,56 @@
 ]
 ["sourcing"."artifacts"]
 "字体/天堂陨落长弓/像素字" = "像素字.json"
+
+[["sourcing"]]
+"displayName" = "天陨弓弦"
+"work" = "天堂陨落长弓"
+"requires" = ["tconstruct_legacy", "tinkersinnovation"]
+"publicVersion" = "提取"
+"source" = "匠魂 2 弓弦部件与工匠创新 3.0.0 闪耀多彩合金动态色板"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:tconstruct_legacy}", "src/弓弦.png", "弓弦=assets/tconstruct/textures/items/parts/bowstring.png"],
+  ["导出模型", "{jar:tinkersinnovation}", "src/闪耀多彩合金.png", "闪耀多彩合金=assets/tinkersinnovation/textures/item/materials/polychrome_alloy/shined/shined.png"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/弓弦" = "src/弓弦.png"
+"贴图/天陨/闪耀多彩合金" = "src/闪耀多彩合金.png"
+
+# 与雪傀儡泰坦决战血肉共用相同的原始模型、贴图和动作。作品间不互引，入库按内容哈希去重。
+[["sourcing"]]
+"displayName" = "天陨寄染地表"
+"work" = "天堂陨落长弓"
+"requires" = ["biomancy"]
+"publicVersion" = "提取"
+"source" = "血肉重铸 2 Biomancy 2.8.19.0"
+"license" = "CC-BY-NC-4.0"
+"steps" = [
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/肉块.模型.json", "assets/biomancy/geo/entity/mob/flesh_blob.geo.json", "assets/biomancy/textures/entity/mob/flesh_blob/primordial_flesh_blob_hostile.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/血肉牛.模型.json", "assets/biomancy/geo/entity/mob/flesh_cow.geo.json", "assets/biomancy/textures/entity/mob/flesh_cow.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/血肉猪.模型.json", "assets/biomancy/geo/entity/mob/flesh_pig.geo.json", "assets/biomancy/textures/entity/mob/flesh_pig.png"],
+  ["导出模型", "{jar:biomancy}", "src/模型/血肉重铸/本源温床.模型.json", "assets/biomancy/geo/block/primordial_cradle.geo.json", "assets/biomancy/textures/block/primordial_cradle.png"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_blob.animation.json", "src/动画/血肉重铸/肉块.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_cow.animation.json", "src/动画/血肉重铸/血肉牛.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/entity/mob/flesh_pig.animation.json", "src/动画/血肉重铸/血肉猪.animation.json"],
+  ["python3", "{脚本}/拷jar文件.py", "{jar:biomancy}", "assets/biomancy/animations/block/primordial_cradle.animation.json", "src/动画/血肉重铸/本源温床.animation.json"],
+  ["导出模型", "{jar:biomancy}", "src/malignant_flesh.png", "malignant_flesh=assets/biomancy/textures/block/malignant_flesh.png"],
+  ["导出模型", "{jar:biomancy}", "src/fibrous_flesh.png", "fibrous_flesh=assets/biomancy/textures/block/fibrous_flesh.png"],
+  ["导出模型", "{jar:biomancy}", "src/primal_flesh.png", "primal_flesh=assets/biomancy/textures/block/primal_flesh.png"],
+]
+["sourcing"."artifacts"]
+"模型/天陨/肉块" = "src/模型/血肉重铸/肉块.模型.json"
+"贴图/天陨/肉块" = "src/模型/血肉重铸/肉块.模型.png"
+"模型/天陨/血肉牛" = "src/模型/血肉重铸/血肉牛.模型.json"
+"贴图/天陨/血肉牛" = "src/模型/血肉重铸/血肉牛.模型.png"
+"模型/天陨/血肉猪" = "src/模型/血肉重铸/血肉猪.模型.json"
+"贴图/天陨/血肉猪" = "src/模型/血肉重铸/血肉猪.模型.png"
+"模型/天陨/本源温床" = "src/模型/血肉重铸/本源温床.模型.json"
+"贴图/天陨/本源温床" = "src/模型/血肉重铸/本源温床.模型.png"
+"动画/天陨/肉块" = "src/动画/血肉重铸/肉块.animation.json"
+"动画/天陨/血肉牛" = "src/动画/血肉重铸/血肉牛.animation.json"
+"动画/天陨/血肉猪" = "src/动画/血肉重铸/血肉猪.animation.json"
+"动画/天陨/本源温床" = "src/动画/血肉重铸/本源温床.animation.json"
+"贴图/天陨/malignant_flesh" = "src/malignant_flesh.png"
+"贴图/天陨/fibrous_flesh" = "src/fibrous_flesh.png"
+"贴图/天陨/primal_flesh" = "src/primal_flesh.png"

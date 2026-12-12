@@ -16,3 +16,35 @@ id = "动画/角色/星之魔女施法"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/星之魔女施法.animation.json）"
+
+[["asset"]]
+id = "动画/天陨/本源温床"
+"category" = "动画"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/动画/血肉重铸/本源温床.animation.json）"
+
+[["asset"]]
+id = "动画/天陨/肉块"
+"category" = "动画"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/动画/血肉重铸/肉块.animation.json）"
+
+[["asset"]]
+id = "动画/天陨/血肉牛"
+"category" = "动画"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/动画/血肉重铸/血肉牛.animation.json）"
+
+[["asset"]]
+id = "动画/天陨/血肉猪"
+"category" = "动画"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/动画/血肉重铸/血肉猪.animation.json）"

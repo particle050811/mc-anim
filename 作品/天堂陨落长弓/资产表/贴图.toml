@@ -160,3 +160,75 @@ id = "贴图/天陨/装配台"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/装配台.png）"
+
+[["asset"]]
+id = "贴图/天陨/弓弦"
+"category" = "贴图"
+"source" = "提取:天陨弓弦@707107f746ff+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/弓弦.png）"
+
+[["asset"]]
+id = "贴图/天陨/闪耀多彩合金"
+"category" = "贴图"
+"source" = "提取:天陨弓弦@707107f746ff+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/闪耀多彩合金.png）"
+
+[["asset"]]
+id = "贴图/天陨/fibrous_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/fibrous_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/malignant_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/malignant_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/primal_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/primal_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/本源温床"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/肉块"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/血肉牛"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/血肉猪"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.png）"
