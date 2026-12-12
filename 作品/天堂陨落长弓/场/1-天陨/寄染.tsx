@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
+import { reflectedFire } from './受光.ts';
 import { clamp01, deg, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { sampleAnim } from '@engine/anim/基岩动画.ts';
 import { boneMatrixTable } from '@engine/model/连续弯曲.ts';
@@ -185,11 +186,14 @@ function splitOriginal(actor:Actor) {
   return {parts,texture:model.texture};
 }
 
-function Ash({actor,age}:{actor:Actor;age:number}) {
+function Ash({actor,age,realm}:{actor:Actor;age:number;realm:Realm}) {
   const {parts,texture}=useMemo(()=>splitOriginal(actor),[actor]);
+  const fire=useMemo(()=>reflectedFire(realm),[realm]);
+  fire.illuminate(age);
   const mat=useMemo(()=>new T.MeshStandardMaterial({
     map:entityTexture(texture),alphaTest:.5,side:T.DoubleSide,roughness:.88,
   }),[texture]);
+  mat.onBeforeCompile=fire.apply;
   useEffect(()=>()=>{for (const part of parts) part.geo.dispose();mat.dispose();},[mat,parts]);
   const burn=smoothstep(.018,.126,age);
   mat.color.setRGB(1-.914*burn,1-.93*burn,1-.915*burn);
@@ -205,10 +209,10 @@ function Ash({actor,age}:{actor:Actor;age:number}) {
   })}</>;
 }
 
-function Native({actor,sec}:{actor:Actor;sec:number}) {
+function Native({actor,sec,realm}:{actor:Actor;sec:number;realm:Realm}) {
   const age=sec-actor.release;
   if(age>.64)return null;
-  if(age>0)return <Ash actor={actor} age={age}/>;
+  if(age>0)return <Ash actor={actor} age={age} realm={realm}/>;
   const Body=bestiary[actor.index];
   const {position,yaw,layers,env,pose}=livePose(actor,sec);
   return <group position={position} rotation={[-Math.PI/2,0,0]} scale={actor.size}>
@@ -261,9 +265,10 @@ function Tissue({pieces,layer,poses}:{pieces:Piece[];layer:number;poses:(Pose|nu
     }
     mesh.setMatrixAt(n,matrix);
     color.copy(piece.tint);
-    const x=matrix.elements[12],h=matrix.elements[13],z=matrix.elements[14];
+
     // 细缝处留接触阴影。受压焦化后不再把柱脚的遮蔽投到空中。
     if(layer<=2){
+      const x=matrix.elements[12],h=matrix.elements[13],z=matrix.elements[14];
       const contact=Math.exp(-1.76*(x*x+z*z))*smoothstep(1.28,1.74,h);
       const shade=(.74+.134*sin(13*x+.28*z+11*h))*(1-.74*contact);
       color.r*=shade*.91; color.g*=shade*.84; color.b*=shade*1.03;
@@ -294,14 +299,14 @@ export function Colony({realm,sec}:{realm:Realm;sec:number}) {
   const organ:V=[host.at[0]+radius*cos(host.yaw),host.at[1]+base*main[1]*.621,host.at[2]+radius*sin(host.yaw)];
   return <>
     {batches.map((pieces,layer) => pieces.length ? <Tissue key={layer} pieces={pieces} layer={layer} poses={poses}/> : null)}
-    {actors.map(actor=><Native key={actor.index} actor={actor} sec={sec}/>)}
+    {actors.map(actor=><Native key={actor.index} actor={actor} sec={sec} realm={realm}/>)}
     <Parasites realm={realm} sec={sec}/>
     <FxLightPool size={5} lights={[
-      {at:[0,7.82,0],color:'#bcd93b',decay:2,distance:5.45,intensity:8.74*(1-smoothstep(1.398,1.461,sec))},
-      {at:[0,4.12,0],color:'#b1dc35',decay:2,distance:4.42,intensity:5.62*(1-smoothstep(1.398,1.475,sec))},
+      {at:[0,7.82,0],color:'#d5e94b',decay:2,distance:6.22,intensity:13.79*(1-smoothstep(1.398,1.461,sec))},
+      {at:[0,4.12,0],color:'#c6dc69',decay:2,distance:5.1,intensity:7.52*(1-smoothstep(1.398,1.475,sec))},
       {at:chamber,color:'#4df26d',decay:2,distance:3.85,
         intensity:(4.7+1.21*sin(sec*6.61)+1.15*glow)*(1-smoothstep(collapse,collapse+.058,sec))},
-      {at:organ,color:'#ea62d3',decay:2,distance:6.91,intensity:4.23*pulse},
+      {at:organ,color:'#ea62d3',decay:2,distance:8.2,intensity:6.74*pulse},
       {at:[host.at[0],host.at[1]+host.size*.66,host.at[2]],color:'#fa72ae',decay:2,distance:6.33,intensity:4.73*pulse},
     ]}/>
   </>;

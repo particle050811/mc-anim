@@ -34,7 +34,7 @@ const light:Record<Realm,V3>={
 type Grain={base:V3; at:number; velocity:V3; life:number; width:number; drag:number; glow:number};
 type Gas={
   base:V3; at:number; flow:V3; axis:V3; life:number; size:V3;
-  opacity:number; heat:number; shear:number; flame?:boolean;
+  opacity:number; heat:number; shear:number; flame?:boolean; grit?:boolean;
 };
 const along=([x,y,z]:V3,k:number):V3=>[x*k,y*k,z*k];
 
@@ -45,12 +45,12 @@ function plumes(realm:Realm) {
   const grains:Grain[]=[];
   const random=mulberry32({earth:17333,nether:7513,end:91751,sky:4281}[realm]);
   const sea=realm==='sky', outer=realm==='end', cave=realm==='nether';
-  const puff=({base,at,flow,axis,size,opacity,heat,shear,flame,life}:Gas)=>{
+  const puff=({base,at,flow,axis,size,opacity,heat,shear,flame,grit,life}:Gas)=>{
     buffers.pBase.push(...base,at);
     buffers.pFlow.push(...flow,life);
     buffers.pAxis.push(...axis,shear);
     buffers.pSize.push(...size,opacity);
-    buffers.pHeat.push(heat,random()*24,random()<.5?-1:1,flame?1:0);
+    buffers.pHeat.push(heat,random()*24,random()<.5?-1:1,grit?2:flame?1:0);
   };
   function powder(p:V3,at:number,d:V3,width:number,count:number,rng:Rng){
     const range=Math.hypot(d[0],d[1],d[2]);
@@ -168,6 +168,19 @@ function plumes(realm:Realm) {
     }
     if(!close||phase>.51)powder(base,at,d,w,close?8:melt?17:12,random);
   }
+  // 近处岩层裂开时，干粉从板底斜射。沿用喷口的格心和贯穿时间，孔心留空。
+  // 放在主喷发之后取样，保留原有火舌和焰星的随机序列。岛下的返云和熔岩不带这层石粉。
+  for(const {base,at,axis:[x,y,z],life,width:w,kind,close,phase} of vents(realm)){
+    if(kind!=='block'||w>5||Math.hypot(base[0],base[2])>32||base[1]<-10)continue;
+    const k=phase>.5?1:-1;
+    const reach=(close?3.35:5.6)+w*(outer&&!close?1.48:.91);
+    const scale=reach/Math.max(.01,Math.hypot(x,z));
+    const up=Math.min(y*.58,w*2.12);
+    const axis:V3=[(x-z*k*.62)*scale,up,(z+x*k*.62)*scale];
+    const flow:V3=[x*scale*.76,up*.93,z*scale*.76];
+    puff({base,at,axis,flow,size:[w*(outer&&close?1.04:1.34),.68*reach,.69*w],life:life*(close?1.12:outer?1.05:.91),
+      opacity:sea?.23:outer?.38:cave?.37:.44,heat:.86,shear:1.19*w,grit:true});
+  }
   grains.sort((a,b)=>a.at-b.at);
   let finish=grains.reduce((end,g)=>Math.max(end,g.at+g.life),0);
   for(let i=3;i<buffers.pBase.length;i+=4)finish=Math.max(finish,buffers.pBase[i]+buffers.pFlow[i]);
@@ -187,7 +200,7 @@ void main(){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
-  float flame=pHeat.w, shear=pAxis.w;
+  float flame=pHeat.w>1.5?0.:pHeat.w, shear=pAxis.w;
   float rise=1.-exp(-4.6*t);
   vec3 drift=wind*shear*t*(.34+.76*t);
   vec3 center=pBase.xyz+pFlow.xyz*rise+drift;
@@ -199,6 +212,7 @@ void main(){
   float dissolve=mix(.44,.29,flame);
   float alpha=pSize.w*smoothstep(.0,.096,t)*(1.-smoothstep(dissolve,1.,t));
   alpha*=smoothstep(1.2,4.1,depth-size.y*.59)*(1.-smoothstep(.094,.265,cover));
+  if(pHeat.w>1.5)alpha*=smoothstep(.014,.076,alpha);
   if(alpha<.004) {
     gl_Position=vec4(2.,2.,2.,1.);
     return;
@@ -211,7 +225,7 @@ void main(){
   eye=transpose(turn)*(cameraLocal-center)/size;
   sideLight=transpose(turn)*normalize(keyDir);
   float heat=pHeat.x*(1.-smoothstep(mix(.07,.36,flame),1.,t));
-  state=vec4(alpha,heat,pHeat.y,flame);
+  state=vec4(alpha,heat,pHeat.y,pHeat.w);
   weather=vec4(t,pHeat.z,age,clamp(size.y/max(.01,size.x),1.,5.));
   gl_Position=projectionMatrix*modelViewMatrix*vec4(center+turn*(position*size),1.);
 }`;
@@ -226,7 +240,7 @@ void main(){
   float chord=clamp(-dot(normalize(local),ray),0.,1.);
   vec3 p=local+ray*chord*.77;
   float t=weather.x,signRoll=weather.y,age=weather.z,stretch=weather.w;
-  float seed=state.z,flame=state.w;
+  float seed=state.z,flame=state.w>1.5?0.:state.w;
   // 逆着位移找回卷起的物质，顶端先被风扯偏。按粒子年龄转动，跳帧和倒放不会换一团噪声。
   vec3 curl=p;
   curl.y*=mix(.72,1.13,smoothstep(1.,4.,stretch));
@@ -253,6 +267,13 @@ void main(){
   vec3 ash=mix(shadow,dust,.21+.74*key);
   ash=mix(ash,sunlit,.56*key*key+.34*rim);
   float veins=smoothstep(.19,.78,coarse.g*.42+mid.a*.36+fine.g*.22);
+  // 岩粉只有朝向喷口的一侧接到火光，外缘吃环境光。透过破口能看到岩板和后面的断壁。
+  if(state.w>1.5){
+    float bounce=(1.-smoothstep(-.85,.67,p.y))*(.24+.76*veins)*state.y;
+    vec3 stone=ash+(.26*red+.13*hot)*bounce;
+    gl_FragColor=vec4(stone,alpha*(.44+.56*veins));
+    return;
+  }
   float heat=state.y*(.39+.75*veins+.39*n-.14*p.y+.18*flame);
   vec3 color=mix(ash,red,smoothstep(.26,.99,heat));
   color=mix(color,hot,smoothstep(.91,1.82,heat));

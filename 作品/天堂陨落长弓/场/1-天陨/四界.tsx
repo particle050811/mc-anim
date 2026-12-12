@@ -167,7 +167,7 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
 export function Domain({ realm, sec, children }: Frame & { children: ReactNode }) {
   const hot=smoothstep(1.398,1.52,sec)*(1-smoothstep(1.82,2.28,sec));
   const ending=realm==='earth'?smoothstep(4.55,6.46,sec)*(1-smoothstep(6.95,8.38,sec)):0;
-  const exposure=(realm==='sky'?.81:.98)*(1-hot*(realm==='earth'?.42:.29))*(1-ending*.26);
+  const exposure=(realm==='sky'?.85:.98)*(1-hot*(realm==='earth'?.42:.29))*(1-ending*.26);
   const t=sec-1.4;
   const blast=-.053*Math.exp(-(((t-.072)/.067)**2));
   const approach=realm==='end'?-.015*smoothstep(-3.1,-1.86,sec)*(1-smoothstep(-1.77,-.81,sec)):0;

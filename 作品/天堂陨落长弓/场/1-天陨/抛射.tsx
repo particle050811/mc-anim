@@ -208,7 +208,7 @@ attribute vec4 eBox;
 attribute vec4 eFace;
 attribute vec4 eForce;
 varying vec4 eSurface;
-varying vec3 eEmission;
+varying vec4 eEmission;
 vec3 turnRock(vec3 p, vec3 axis, float c, float s) {
   return p*c + cross(axis,p)*s + axis*dot(axis,p)*(1.-c);
 }
@@ -250,7 +250,9 @@ eSurface = vec4(vec2(uv.x,1.-uv.y)*scaleUv,layer,shade*eFace.w);
 vec3 viewRay = normalize(-(modelViewMatrix*vec4(displaced,1.)).xyz);
 float rim = 1.-max(0.,dot(mat3(modelViewMatrix)*objectNormal,viewRay));
 float back = .18+.62*max(0.,dot(objectNormal,normalize(-eSpeed.xyz)))+.31*rim*rim;
-eEmission = vec3(back*eForce.z*exp(-age*2.57), eForce.w, exp(-age*.94));
+// 扬起的整片岩层只有翻出底面后才接住火核反光。沿格边亮，顶面仍能读出原石纹理。
+float litSlab=slab*max(0.,-objectNormal.y)*(.48+.52*rim)*smoothstep(.014,.117,age)*(1.-smoothstep(.25,.69,age));
+eEmission = vec4(back*eForce.z*exp(-age*2.57), eForce.w, exp(-age*.94),litSlab);
 `;
 
 const sharedPixel = /* glsl */ `
@@ -261,7 +263,7 @@ uniform float debrisCell;
 uniform vec3 heatColor;
 uniform float grassTop, grassSide, grassOverlay;
 varying vec4 eSurface;
-varying vec3 eEmission;
+varying vec4 eEmission;
 `;
 
 const surfacePixel = /* glsl */ `
@@ -286,6 +288,9 @@ if (index < -.5) {
 }
 diffuseColor.rgb *= rockColor * eSurface.w;
 totalEmissiveRadiance += (.06+.94*rockColor)*heatColor*eEmission.x;
+vec2 edge=min(sampleUv,1.-sampleUv);
+float edgeGlint=1.-smoothstep(.0,.091,min(edge.x,edge.y));
+totalEmissiveRadiance += heatColor*eEmission.w*(.106+.15*edgeGlint/(1.+19.*footprint)+.155*rockColor);
 if(eEmission.y>.5) {
   float molten=eEmission.y>1.5?1.:smoothstep(.21,.61,rockColor.r);
   totalEmissiveRadiance += molten*rockColor*vec3(3.9,2.8,.93)*eEmission.z;

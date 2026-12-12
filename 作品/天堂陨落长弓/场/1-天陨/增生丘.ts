@@ -22,7 +22,10 @@ export function growMound(realm:Realm, view:number, seed:number, cluster:AddClus
   const random=mulberry32(seed+179);
   const original=footholds(realm).map((p):V3=>[...p]);
   // 两处旧脚点挨着中心承托面，侧移到同一层的实测格顶。
-  if (realm==='earth') original[1]=[3,0,4];
+  if (realm==='earth') {
+    original[1]=[3,0,4];
+    original[5]=[-3,0,6];
+  }
   if (realm==='sky') original[1]=[5,0,3];
   const shelves=ledges[realm];
   const sites=original.map(([x,y,z],i):V3 => [x,y+shelves[i]-.15,z]);

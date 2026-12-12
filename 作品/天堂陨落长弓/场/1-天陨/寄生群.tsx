@@ -1,5 +1,6 @@
 // 地面寄生体使用 SRP 1.10.9 的原始树、UV 和活动关节。每只按部件合为一次绘制，命中时从当前姿势分裂。
 import * as T from 'three';
+import { reflectedFire } from './受光.ts';
 import { useEffect, useMemo } from 'react';
 import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { ownPartGeometry, type EntityModelData, type EntityPart, type PartPose } from '@engine/model/实体模型.tsx';
@@ -39,7 +40,8 @@ type Joint = {
   drift:T.Vector3; axis:T.Vector3; twist:number; delay:number;
 };
 
-function assemble(kind:Kind){
+function assemble(kind:Kind,realm:Realm){
+  const fire=reflectedFire(realm);
   const data=Object.values(raw[kind-1].models)[0];
   const rng=mulberry32(3097+kind*17);
   const joints:Joint[]=[];
@@ -76,11 +78,15 @@ function assemble(kind:Kind){
   });
   // 游戏发光层与表层共用 UV 并以加色叠加。把透明像素剔掉，亮部不在另一套骨架上漂移。
   mat.onBeforeCompile=shader=>{
+    fire.apply(shader);
     // 反射积云和熔岩形成极窄的冷暖轮廓，暗壳的纹理仍由模组贴图决定。
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
       `float grazing=pow(1.-max(.0,dot(normal,normalize(vViewPosition))),3.);
-       outgoingLight+=vec3(.14,.105,.127)*grazing*(.28+.72*max(0.,normal.y));
-       outgoingLight+=diffuseColor.rgb*vec3(.33,.39,.53);
+       float wrap=max(0.,dot(normal,normalize(vec3(-.78,.84,.17))));
+       float litEdge=.25+.75*wrap;
+       outgoingLight+=vec3(.18,.17,.23)*grazing*litEdge;
+       outgoingLight+=vec3(.036,.032,.061)*wrap*wrap*(1.-min(1.,fireLevel));
+       outgoingLight+=diffuseColor.rgb*vec3(.48,.52,.72);
        #include <opaque_fragment>`);
     if(kind>4)return;
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -93,6 +99,7 @@ function assemble(kind:Kind){
   const center=new T.Vector3(),displacement=new T.Vector3(),rot=new T.Quaternion();
   function setPose(pose:Record<string,PartPose>,age:number,size:number,emission:number){
     let index=0;
+    fire.illuminate(age);
     const scorch=smoothstep(.006,.115,age);
     mat.color.setRGB(1-.93*scorch,1-.962*scorch,1-.952*scorch);
     mat.emissiveIntensity=kind<=4?(1-smoothstep(-.003,.051,age))*emission:0;
@@ -132,9 +139,9 @@ function assemble(kind:Kind){
   return {geometry,mat,setPose};
 }
 
-function Host({cast,sec,release}:{cast:Cast;sec:number;release:number}){
+function Host({cast,sec,release,realm}:{cast:Cast;sec:number;release:number;realm:Realm}){
   const {kind,size,view,at,shift}=cast;
-  const {geometry,mat,setPose}=useMemo(()=>assemble(kind),[kind]);
+  const {geometry,mat,setPose}=useMemo(()=>assemble(kind,realm),[kind,realm]);
   useEffect(()=>()=>{geometry.dispose();mat.dispose();},[geometry,mat]);
   const clock=Math.min(release,sec),age=sec-release;
   const alarm=smoothstep(release-.65,release-.051,clock);
@@ -165,13 +172,13 @@ const populations:Record<Realm,Cast[]>={
   earth:[
     {kind:4,at:[0,1.8,0],size:.8,view:-.87,shift:4.21},
     {kind:5,at:[-4,.55,-3],size:.91,view:.17,shift:2.31},
-    {kind:6,at:[-1,1.21,7],size:1.5,view:-.91,shift:2.87},
+    {kind:6,at:[-3.2,1.21,5.8],size:1.5,view:-1.19,shift:2.87},
   ],
 };
 
 export function Parasites({realm,sec}:{realm:Realm;sec:number}){
   return <>{populations[realm].map((cast,i)=>{
     const release=cutTime(realm,cast.at[0],cast.at[2]);
-    return sec<release+.75?<Host key={i} cast={cast} sec={sec} release={release}/>:null;
+    return sec<release+.75?<Host key={i} cast={cast} sec={sec} release={release} realm={realm}/>:null;
   })}</>;
 }
