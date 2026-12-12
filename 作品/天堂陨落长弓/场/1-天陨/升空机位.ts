@@ -38,6 +38,7 @@ const ray=new T.Vector3(...moonDir).applyAxisAngle(yAxis,stageYaw);
 export const cloudRotation=new T.Quaternion().setFromAxisAngle(yAxis,Math.atan2(ray.x,ray.z)-Math.atan2(path.x,path.z));
 export const cloudScale=cloudDepth/thickness;
 const lift=new T.Vector3(...sceneToGame(gameToScene(clearing,locations.earth.origin)));
+export const launchOrigin=lift.toArray();
 const hand=new T.Vector3(...handAtRelease).applyAxisAngle(yAxis,stageYaw);
 const ventDistance=(cloudBase+.82*cloudDepth-hand.y)/ray.y;
 const ground=lift.clone().add(hand).addScaledVector(ray,ventDistance);
@@ -84,9 +85,13 @@ const absolute=(v:T.Vector3)=>threeToScene(v.clone().applyQuaternion(cloudRotati
 export function cloudView(sec:number):TerrainCanvasView{
   const {eye,target,roll,fov}=trajectory(sec);
   const pos=absolute(eye);
+  // 林地追拍末端只取到 660 格，切换到同一存档的大包时让远山沿视深平滑露出。
+  // 用倒数插值保持轮廓在画面里的移动连续。升空转向后即恢复完整视距。
+  const nearRange=locations.earth.farM+388;
+  const farM=sec<1/6?1/lerp(1/nearRange,1/2240,smoothstep(0,1/6,sec)):2240;
   const rig={pos,tgt:absolute(target),lens:fovToLens(fov,16/9),roll:deg(roll)};
   return {canvas:'主',world:importedPlanWorld(flightPack),pixel:LevelParams.视频.pixel,
-    heightRange:locations.earth.heightRange,farM:2240,
+    heightRange:locations.earth.heightRange,farM,
     place(camera,aspect){
       placeCamera(camera,rig,aspect,{near:.055,far:2980});
       return pos;

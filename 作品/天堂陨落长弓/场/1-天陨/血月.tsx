@@ -5,23 +5,23 @@ import * as T from 'three';
 import { lerp, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { threeToScene, type V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
-import { Arrow, ARROW } from './星冠箭.tsx';
+import { Arrow, ARROW, heavenLength } from './星冠箭.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { ShockDistortion } from '@库/特效/冲击扭曲.tsx';
 import { CelestialField } from './天空星图.tsx';
 import { Stage, Lens, space } from './星幕.tsx';
 import { Eclipse, StarCut } from './全食.tsx';
-import { Ascent } from './穿云.tsx';
+import { Ascent, launchShare } from './穿云.tsx';
 import { escapeAge, groundScale, launchScale, orbitAt } from './轨道.ts';
 import { moonSide, satellite, satelliteTilt,
-  spaceCut as cut, rupture, contact, halfSide, spacing, viewTilt, atCore, target,
+  spaceCut as cut, rupture, contact, halfSide, spacing, viewTilt, target,
   shockTurn, coreAxis, strikeLens } from './天体.ts';
 import { StarShower } from './散星.tsx';
 import { png } from '@engine/model/贴图.ts';
 import { entityTexture } from '@engine/model/贴图方盒.tsx';
 import malignant from 'asset:贴图/天陨/malignant_flesh';
 import tendon from 'asset:贴图/天陨/fibrous_flesh';
-import { Supernova } from './星爆.tsx';
+import { Supernova, burstUniforms, burstLight, impactGlows, addEarlyChips, earlyChipCount } from './星爆.tsx';
 
 const tau = Math.PI * 2;
 const { sin, cos, abs, pow, exp } = Math;
@@ -379,6 +379,7 @@ varying vec3 lit, tissuePoint;
 varying vec4 moisture;
 varying vec2 tileUV;
 varying float variant, thermal;
+${burstLight}
 
 vec3 turn(vec4 q,vec3 v) {return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 void main(){
@@ -472,6 +473,13 @@ void main(){
   basalt+=vec3(.64,.071,.004)*warmth*(fire+.16*motion.x*grain);
   float scorch=origin*smoothstep(-.38,-.21,age)*(1.-smoothstep(-.045,.02,age));
   lit=mix(lit,basalt,max(.88*scorch,slab));
+  if(age>0.) {
+    // 裂缝的肩部先焦化，向内的岩壁接住热云和两道压缩面的光。
+    float exposed=smoothstep(.01,.11,age);
+    float hotEdge=smoothstep(.31,.87,tear)*exposed;
+    lit/=1.+.37*hotEdge*max(0.,lit.r-.64);
+    lit+=scatteredLight(p,n,age)*(.12+.88*slab)*(.52+.47*grain);
+  }
   thermal=(fire+.19*inward)*warmth*slab;
   moisture.w=max(slab,scorch);
   tileUV=uv;
@@ -526,7 +534,7 @@ export function LivingMoon({sec}:{sec:number}) {
   const age=sec-rupture;
   const geometry=useMemo(shell,[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
-  const uniforms={sec:{value:sec},age:{value:age},skinTex:{value:entityTexture(png(malignant))},cordTex:{value:entityTexture(png(tendon))}};
+  const uniforms={sec:{value:sec},age:{value:age},...burstUniforms(age),skinTex:{value:entityTexture(png(malignant))},cordTex:{value:entityTexture(png(tendon))}};
   return <group>
     <mesh position={satellite} rotation={satelliteTilt}>
       <boxGeometry args={[moonSide,moonSide,moonSide]}/>
@@ -548,7 +556,8 @@ function Comet({sec,tip,dir,scale,wakeLimit=4}:{sec:number;tip:T.Vector3;dir:T.V
   const far=sec>=cut;
   const wake=far ? 3.37 : Math.min(wakeLimit,3.5);
   const age=sec-contact;
-  const travel=1-smoothstep(0,.34,age);
+  const entry=launchShare(sec);
+  const travel=(1-entry)*(1-smoothstep(0,.34,age));
   const line=(a:V3,b:V3,w:number,color:Rgb,alpha:number,hot=0)=>{
     g.push({a,b,w:scale*w,color,alpha:alpha*travel,hot});
   };
@@ -588,12 +597,19 @@ function Comet({sec,tip,dir,scale,wakeLimit=4}:{sec:number;tip:T.Vector3;dir:T.V
     line([x,y,z],[x-.031-.22*rand()**3,y*1.07,z*1.07],.002+rand()**3*.008,
       i%7?ice:pearl,1.78*sin(Math.PI*t)**.7);
   }
+  // 近镜的轴向光芯保持离弦时的世界宽度。光片半径按世界单位算，只有端点跟着局部缩放换算。
+  if(entry>0){
+    const mint:Rgb=[.14,1.12,1.68],white:Rgb=[1.52,1.62,1.81];
+    const head:V3=[0,0,0],tail:V3=[-launchScale*heavenLength/scale,0,0];
+    g.push({a:head,w:.14,color:mint,alpha:.49*entry},{a:head,w:.039,color:white,alpha:1.8*entry},
+      {a:tail,b:head,w:.026,color:mint,alpha:.95*entry},{a:tail,b:head,w:.008,color:white,alpha:1.47*entry});
+  }
   return <group position={tip} quaternion={roll}>
     {/* 实体保持离弦长度，发光区随离地气流扩展。 */}
     {age<.08 && <group scale={far?launchScale/groundScale:launchScale}>
       <Arrow p={[-ARROW.tipAhead,0,0]} dir={[1,0,0]} spin={146*sec}/>
     </group>}
-    <group scale={scale}><GlowQuads items={g} nearFade={far?[.026,.075]:[.24,.67]}/></group>
+    <group scale={scale}><GlowQuads items={g} nearFade={far?[.026,.075]:[lerp(.24,.26,entry),lerp(.67,.82,entry)]}/></group>
   </group>;
 }
 
@@ -611,50 +627,18 @@ void main(){
   gl_FragColor=vec4(mix(c,thinAir,mist*.92),1.);
 }`;
 
-// 先打到裂口，再从内侧扯开。高音第一帧就亮，外沿和低频分两拍跟上。
-function splitGlows(sec:number):GlowItem[] {
-  const t=sec-rupture;
-  const hit=sec-contact;
-  const list:GlowItem[]=[];
-  if (hit<0) return list;
-  const rand=mulberry32(73103);
-  const source:V3=[atCore[0]*(1-smoothstep(.0,.38,t)),atCore[1]*(1-smoothstep(.0,.38,t)),.93];
-  const spark=(w:number,alpha:number,color:Rgb,hot=0)=>{
-    if (alpha>.001) list.push({a:source,w,alpha,color,hot});
-  };
-  const hitFlash=exp(-hit*9);
-  spark(.12,.46*(1-smoothstep(0,.26,t))+1.87*hitFlash,ice,.49);
-  spark(.39,.76*hitFlash,blue);
-  if(t<0) {
-    for(let i=0;i<94;i++) {
-      const a=rand()*tau;
-      const r=.04+hit*(.36+2.61*rand());
-      const x=cos(a)*r,y=sin(a)*r;
-      list.push({a:[source[0]+x,source[1]+y,.93],b:[source[0]+.89*x,source[1]+.89*y,.93],w:.002+rand()*.004,
-        color:i%3?ice:gold,alpha:2.4*(1-smoothstep(.06,.36,hit))});
-    }
-    return list;
-  }
-  const flash=exp(-t*31.5), tear=exp(-(((t-.183)/.064)**2));
-  spark(.206+.44*t,3.9*flash+.067*tear,pearl,.89);
-  spark(.73+.18*t,.53*flash+.046*tear,gold,.34);
-  spark(1.62,.08*flash+.032*tear,gold);
-  return list;
-}
-
-
 function Strike({sec}:{sec:number}) {
   const t=sec-rupture;
   const lens=strikeLens(sec);
   const {tip,dir,scale}=orbitAt(sec+escapeAge);
-  const glows=splitGlows(sec);
+  const glows=impactGlows(t);
   return <>
     <Lens {...lens}/>
     {sec<contact && <Transit sec={sec} eye={lens.eye}/>}
     <CelestialField sec={sec} gain={.53}/>
     <LivingMoon sec={sec}/>
     {t>0 && t<1.78 && <Supernova age={t} turn={shockTurn} center={target.clone().lerp(coreAxis,smoothstep(.0,.145,t)).toArray()}/>}
-    {t>.015 && <Ejecta age={t}/>}
+    {sec>=contact && <Ejecta age={t}/>}
     {t<0 && <Comet sec={sec} tip={tip} dir={dir} scale={scale}/>}
     <GlowQuads items={glows} nearFade={[.28,.68]}/>
     {t>0&&<StarShower sec={sec}/>}
@@ -674,7 +658,10 @@ export function EclipseSequence({sec}:{sec:number}) {
   const pulse=(t:number,w:number)=>Math.exp(-(t*t)/(w*w));
   const thrust=-.019*pulse(sec-.42,.27)-.024*pulse(sec-contact+.26,.21)-.027*pulse(sec-rupture-.089,.078)
     -.012*pulse(sec-rupture-.49,.09)-.046*pulse(sec-5.94,.18);
-  return <Stage optics={{shutter:thrust,falloff:.47,centre:[.49,.48]}} strength={bloom*(.41+.59*smoothstep(.84,1.25,sec))} exposure={.81+.19*smoothstep(.84,1.27,sec)}>
+  const entry=launchShare(sec);
+  return <Stage optics={{shutter:thrust*(1-entry),falloff:lerp(.47,.51,entry),centre:[.49,.48]}}
+    strength={lerp(bloom*(.41+.59*smoothstep(.84,1.25,sec)),.31,entry)}
+    exposure={lerp(.81+.19*smoothstep(.84,1.27,sec),1,entry)}>
     <StarCut delta={sec-cut}/>
     {sec>=cut && <>
     <hemisphereLight args={['#ddf6ff','#fea684',1.63]}/>
@@ -710,6 +697,7 @@ function Transit({sec,eye}:{sec:number;eye:V3}) {
 function rockCloud() {
   const rand=mulberry32(402239);
   const birth:number[]=[], velocity:number[]=[], chip:number[]=[], mineral:number[]=[];
+  addEarlyChips(birth,velocity,chip,mineral);
   const groups=226;
   for(let i=0;i<groups+4520;i++){
     const slab=i<groups;
@@ -755,12 +743,14 @@ function rockCloud() {
 function Ejecta({age}:{age:number}) {
   const geometry=useMemo(rockCloud,[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
+  geometry.instanceCount=age<=.015 ? earlyChipCount : geometry.getAttribute('birth').count;
   return <mesh geometry={geometry} quaternion={viewTilt} frustumCulled={false}>
-    <shaderMaterial uniforms={{age:{value:age}}} vertexShader={`
+    <shaderMaterial uniforms={{age:{value:age},...burstUniforms(age)}} vertexShader={`
       attribute vec4 birth,velocity,chip,mineral;
       uniform float age;
       varying vec3 colorRock;
       varying vec2 tile;
+      ${burstLight}
       vec3 tumble(vec3 p,vec3 axis,float s,float c){
         return p*c+cross(axis,p)*s+axis*dot(p,axis)*(1.-c);
       }
@@ -777,6 +767,7 @@ function Ejecta({age}:{age:number}) {
         float depth=-(modelViewMatrix*vec4(pivot,1.)).z;
         float erosion=smoothstep(.972+seed*.48,1.49+seed*.38,t);
         float show=smoothstep(.0,.016,t)*(1.-erosion)*smoothstep(.52,1.68,depth);
+        if(birth.w<0.) show*=1.-smoothstep(.16+.08*seed,.31+.11*seed,t);
         vec3 offset=tumble(chip.xyz+position*chip.w,axis,s,c);
         vec3 p=pivot+offset*show;
         float front=max(0.,dot(n,-normalize(pivot)));
@@ -787,6 +778,8 @@ function Ejecta({age}:{age:number}) {
         vec3 ember=mix(vec3(.06,.007,.003),vec3(.48,.039,.006),mineral.y*mineral.y);
         float slag=(1.-average)*.28+average*.045;
         colorRock=carbon+ember*rough*temp*(.14*slag+.29*front+.14*glint);
+        colorRock+=scatteredLight(p,n,age)*rough*(.54+.31*mineral.y);
+        if(birth.w<0.) colorRock+=vec3(.95,.145,.021)*temp*(.19+.87*glint)*exp(-t*11.);
         tile=uv;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`} fragmentShader={`

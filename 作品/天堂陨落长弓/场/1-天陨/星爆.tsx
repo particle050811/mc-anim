@@ -1,12 +1,12 @@
 // 母体局部格点取自血月壳层的主裂缝。喷口留在裂开的地方，压力波沿入射轴穿到月心。
-// 透过厚灰向里看才有炉火，亮度只给受压的薄层。每股分前后两截测深，岩片可以从中穿过。
+// 透过厚灰向里看才有炉火，亮度只给受压的薄层。每股分前中后三段测深，岩片可以从中穿过。
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { spacing, viewTilt } from './天体.ts';
+import { spacing, viewTilt, forward, target, coreAxis, contact, rupture } from './天体.ts';
 import { useTurbulence } from './热云.tsx';
 
 function vent(grid: V3, aim: V3, opens: number, reach: number, width: number, heat: number, bend: number, seed: number) {
@@ -43,13 +43,120 @@ function ejection(v: Vent, elapsed: number) {
   return { at, scale, light };
 }
 
+// 两道波各自的半径和强度还要照到碎片上，不能给受光另定一条时间曲线。
+function frontAt(age: number, echo: boolean) {
+  const elapsed = age - (echo ? .199 : .023);
+  const strength = (echo ? .76 : .94) * smoothstep(0,.048,elapsed)
+    * (1 - smoothstep(echo ? .29 : .17,echo ? .585 : .41,elapsed));
+  const speed = echo ? 14 + 8*smoothstep(0,.4,elapsed) : 17 + 15*smoothstep(0,.41,elapsed);
+  return { elapsed, strength, radius: .11 + Math.max(0,elapsed)*speed };
+}
+
+const toShell = viewTilt.clone().invert();
+const planeNormal = forward.clone().applyQuaternion(toShell);
+const seat = target.clone().applyQuaternion(toShell);
+
+// 岩层和飞屑都在月壳局部系里算照明。两股主喷流中段是暖光源，越过岩片后只照到背面。
+export function burstUniforms(age: number) {
+  const knot = (v: Vent) => {
+    const t = age-v.opens;
+    if(t<=0 || t>=.95) return new T.Vector4(0,0,0,0);
+    const {at,scale} = ejection(v,t);
+    const p = at.addScaledVector(v.axis,-.27*scale.x).applyQuaternion(toShell);
+    const energy = v.heat*smoothstep(0,.071,t)*(1-smoothstep(.16,.95,t));
+    return new T.Vector4(p.x,p.y,p.z,energy);
+  };
+  const warm = frontAt(age,false), cold = frontAt(age,true);
+  const centre = target.clone().lerp(coreAxis,smoothstep(.0,.145,age)).applyQuaternion(toShell);
+  return {
+    ventLeft: { value: knot(vents[0]) }, ventRight: { value: knot(vents[3]) },
+    waveAxis: { value: planeNormal }, waveOrigin: { value: centre },
+    pressure: { value: new T.Vector4(.935*warm.radius,warm.strength,.935*cold.radius,cold.strength) },
+  };
+}
+
+export const burstLight = /* glsl */ `
+uniform vec4 ventLeft, ventRight, pressure;
+uniform vec3 waveAxis, waveOrigin;
+float reflected(vec4 jet, vec3 p, vec3 n) {
+  vec3 d = jet.xyz-p;
+  float inv = 1./(.22+dot(d,d));
+  float direct = max(0.,dot(n,d)*sqrt(inv));
+  return jet.w*(.041+.94*direct*direct)*inv/(1.+.36*inv);
+}
+vec3 scatteredLight(vec3 p, vec3 n, float age) {
+  if(age<=.0 || age>=1.13) return vec3(.0);
+  float bounce = reflected(ventLeft,p,n)+reflected(ventRight,p,n);
+  vec3 light = vec3(.46,.098,.023)*bounce;
+  vec3 offset = p-waveOrigin;
+  float depth = dot(offset,waveAxis);
+  vec3 span = offset-waveAxis*depth;
+  float r = max(length(span),.001);
+  float encounter = exp2(-2.74*abs(depth));
+  float side = .19+.81*max(0.,-dot(n,span)/r);
+  vec2 shine = pressure.yw*exp2(-vec2(4.9,3.38)*abs(pressure.xz-r));
+  light += (vec3(.85,.33,.058)*shine.x+vec3(.08,.35,.72)*shine.y)*encounter*side;
+  // 远侧的焦黑片保留少量天光。反光取决于翻转后的法向。
+  light += vec3(.014,.023,.051)*max(0.,dot(n,vec3(.63,.54,-.54)))
+    * (1.-smoothstep(.51,1.13,age));
+  return light;
+}`;
+
+// 炭化的碎屑从入射面向前喷出，原来的岩屑随后掠过。每块有自己的起点、翻转速度和余热。
+const chips = (() => {
+  const random = mulberry32(73103);
+  return Array.from({length: 94}, () => {
+    const angle = random()*Math.PI*2;
+    const radius = .016+.076*random();
+    const bias = random()-.5;
+    const p = seat.clone().add(new T.Vector3(radius*Math.cos(angle),radius*Math.sin(angle),.018+.074*random()));
+    const speed = 3.5+6.2*random()**1.3;
+    const v = new T.Vector3(Math.cos(angle)*(.56+random())+.46*bias,Math.sin(angle)*(.37+random()),.64+.93*random())
+      .normalize().multiplyScalar(speed);
+    return { p, v, release: contact-rupture+.004+.105*random()**2, spin: (random()-.5)*39,
+      width: .0038+.021*random()**3, seed: random(), heat: random(), grain: random() };
+  });
+})();
+
+export const earlyChipCount = chips.length;
+export function addEarlyChips(birth: number[], velocity: number[], chip: number[], mineral: number[]) {
+  for(const q of chips) {
+    birth.push(q.p.x,q.p.y,q.p.z,q.release);
+    velocity.push(q.v.x,q.v.y,q.v.z,q.spin);
+    chip.push(0,0,0,q.width);
+    mineral.push(q.seed,q.heat,q.grain,0);
+  }
+}
+
+// 冷光沿入射线陷入炭坑。主爆首瞬只亮薄薄的内缘，让碎壳本身承担第二拍的光。
+export function impactGlows(age: number): GlowItem[] {
+  const hit = age+rupture-contact;
+  if(hit<0 || age>.37) return [];
+  const at = target.clone().addScaledVector(forward,-.029+.022*smoothstep(.0,.09,hit));
+  const flash = Math.exp(-hit*24);
+  const core = 1-smoothstep(.058,.26,hit);
+  const items: GlowItem[] = [];
+  if(core>0) {
+    items.push({a:at.toArray(),w:.056,alpha:2.74*flash+.32*core,color:[.28,.81,1],hot:.36},
+      {a:at.toArray(),w:.157,alpha:.51*flash+.041*core,color:[.078,.33,1]});
+  }
+  if(age>=0) {
+    const impulse = Math.exp(-age*34);
+    const under = Math.exp(-(((age-.155)/.056)**2));
+    const source = target.clone().lerp(coreAxis,smoothstep(.0,.145,age)).addScaledVector(forward,-.035).toArray();
+    items.push({a:source,w:.089+.07*age,alpha:3.72*impulse+.12*under,color:[1,.81,.41],hot:.68},
+      {a:source,w:.372,alpha:.49*impulse+.081*under,color:[1,.32,.047]});
+  }
+  return items;
+}
+
 function plumeGeometry() {
   const outer = new T.SphereGeometry(1.018, 28, 18);
   const layers = new T.InstancedBufferGeometry();
   layers.setIndex(outer.index);
   layers.setAttribute('position', outer.getAttribute('position'));
-  layers.setAttribute('sliceStart', new T.InstancedBufferAttribute(new Float32Array([.5, 0]), 1));
-  layers.instanceCount = 2;
+  layers.setAttribute('sliceStart', new T.InstancedBufferAttribute(new Float32Array([2/3, 1/3, 0]), 1));
+  layers.instanceCount = 3;
   return layers;
 }
 
@@ -97,8 +204,12 @@ float body(vec3 p, out vec3 flow, out vec4 coarse) {
 
   vec3 q = vec3(p.x-.21*time*(1.-dot(lane,lane)),lane);
   vec2 swirl = q.xy-vec2(.13+.19*wind.r,.14*bend+.22*q.z);
-  float turn = (.31+.75*time)*max(0.,1.-4.45*dot(swirl,swirl));
-  q.xy += vec2(-swirl.y,swirl.x)*turn;
+  // 相邻两处回卷速度不同，后侧的薄灰受剪切后从热脊滑开。
+  float turn = (.17+1.25*time)*max(0.,1.-4.45*dot(swirl,swirl));
+  q.xy += (vec2(-swirl.y,swirl.x)-.46*turn*swirl)*turn;
+  vec2 wake = q.xz-vec2(-.33+.17*wind.g,.16*bend-.21*q.y);
+  float eddy = (.14+.77*time)*max(0.,1.-6.18*dot(wake,wake));
+  q.xz += vec2(wake.y,-wake.x)*eddy;
   q.yz += .18*(wind.br-.5);
   flow = q*vec3(3.97,4.31,4.31);
   coarse = cell(basis*flow);
@@ -124,13 +235,13 @@ void main() {
   float radius = sqrt(h);
   float first = max(0.,closest-radius), last = closest+radius;
   if(last<=first) discard;
-  float stride = (last-first)/28.;
+  float stride = (last-first)/24.;
   // 抖动固定在像素，避免每帧重抽。让薄的烟丝在相邻步之间连续过渡。
   float jitter = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-  float depth = mix(first,last,start) + (.34+.32*jitter)*stride;
+  float depth = mix(first,last,start) + (.395+.21*jitter)*stride;
   vec3 light = vec3(0.);
   float alpha = 0., moment = 0.;
-  for(int i=0;i<14;i++) {
+  for(int i=0;i<8;i++) {
     float distanceToEye = depth+float(i)*stride;
     vec3 p = origin+distanceToEye*ray;
     vec3 flow;
@@ -138,9 +249,9 @@ void main() {
     float shape = body(p,flow,coarse);
     if(shape<-.36) continue;
     vec3 eddy = (flow+1.4*(coarse.gba-.5))*2.96;
-    vec4 folds = cell(eddy+vec3(-time,.4*time,.0));
-    vec4 grit = cell(basis*eddy*2.65+2.36*(folds.rgb-.5));
-    float filament = cell((flow+.53*(folds.bgr-.5))*vec3(1.84,13.4,13.4)).g;
+    vec4 folds = cell(eddy+vec3(-1.25*time,.64*time*bend,.46*time));
+    vec4 grit = cell(basis*eddy*2.47+2.16*(folds.rgb-.5)+vec3(-time,.0,.33*time));
+    float filament = cell((flow+.53*(folds.bgr-.5))*vec3(2.03,10.7,9.14)).g;
     float fuel = shape+.41*(folds.r-.5)+.214*(grit.g-.5)+.17*(filament-.5)-.032-.119*time;
     float density = smoothstep(-.085,.192,fuel)*(1.-smoothstep(.37,.98,dot(p,p)));
     if(density<.002) continue;
@@ -148,13 +259,16 @@ void main() {
     float direct = transmission(p);
     float lip = exp(-11.5*abs(fuel-.069));
     float compression = smoothstep(.41,.85,folds.g+.29*(grit.r-.5));
-    float fire = heat*max(.0,.52-.19*p.x+.29*(coarse.b-.5)+.31*(folds.b-.5)
-      +.40*direct+.33*compression+.23*lip+.24*(filament-.5)-.28*density);
-    vec3 ash = vec3(.011,.006,.012) + vec3(.038,.028,.039)*(.12+direct)*(.52+grit.r);
-    vec3 colour = mix(ash,vec3(.59,.033,.006),smoothstep(.15,.63,fire));
-    colour = mix(colour,vec3(2.36,.334,.028),smoothstep(.54,.97,fire));
-    colour = mix(colour,vec3(3.84,1.42,.38),smoothstep(.92,1.39,fire));
-    colour += vec3(.76,.24,.04)*heat*lip*compression*filament;
+    // 压缩线上才有短亮斑。前方炭尘接冷边，但不把阴影中的整片烟抬成同一个橙色。
+    float fire = heat*max(.0,.46-.182*p.x+.31*(coarse.b-.5)+.35*(folds.b-.5)
+      +.46*direct+.32*compression+.196*lip+.24*(filament-.5)-.27*density);
+    float rim = smoothstep(.49,.87,grit.b)*lip*direct;
+    vec3 ash = vec3(.013,.009,.014)+vec3(.053,.048,.072)*(.15+direct)*(.52+grit.r);
+    vec3 colour = mix(ash,vec3(.49,.041,.01),smoothstep(.15,.63,fire));
+    colour = mix(colour,vec3(2.12,.345,.047),smoothstep(.54,.97,fire));
+    colour = mix(colour,vec3(3.44,1.15,.27),smoothstep(.985,1.43,fire));
+    colour += vec3(.91,.35,.075)*heat*lip*compression*filament;
+    colour += vec3(.38,.49,.78)*rim*(.058+.43*heat);
     float contribution = (1.-alpha)*(1.-exp(-4.9*opacity*density*stride));
     light += contribution*colour;
     moment += contribution*distanceToEye;
@@ -204,18 +318,20 @@ void main() {
   float fan = smoothstep(-.018,.024,lag)*(1.-smoothstep(.056,reachBack,lag));
   vec2 tail = normal*(77.+lag*9.4)+cloud.rb*2.57+grain.ba*.78;
   float shear = (cloud.b-.5)*16.+(grain.a-.5)*4.5;
-  tail += vec2(-normal.y,normal.x)*(echo*shear*max(0.,lag-.012));
+  tail += vec2(-normal.y,normal.x)*(mix(.36,1.,echo)*shear*max(0.,lag-.012));
   vec4 trail = waveNoise(tail,lag*27.+2.37);
   float grit = waveNoise(tail*3.81+trail.rb,lag*62.).r;
   float streaks = smoothstep(.34,.74,.61*trail.g+.26*grit+.13*grain.b);
   float fringe = smoothstep(.47,.82,.66*ripple.r+.34*trail.b);
-  float compression = crest*(.23+.86*charge)+after*fringe*fill*.65;
+  // 后缘高低随尘幕变化，轮廓保留间断的稀薄段。
+  float broken = smoothstep(.29,.81,.64*grain.a+.36*ripple.b);
+  float compression = crest*(.145+.81*charge+.14*broken)+after*fringe*fill*.62;
   float haze = fan*streaks*(.21+.94*grain.b)*fill;
   float weight = compression+.49*shoulder*charge+.83*haze+.20*fan*fill;
-  vec3 hot = mix(vec3(3.62,1.45,.33),vec3(.29,1.43,3.38),echo);
+  vec3 hot = mix(vec3(3.46,1.44,.32),vec3(.245,1.18,3.15),echo);
   vec3 soot = mix(vec3(.34,.064,.013),vec3(.034,.11,.29),echo);
   float wake = smoothstep(.45,.89,trail.b+.22*(grit-.5))*fan*fill;
-  vec3 glow = hot*(compression*(.34+.77*charge)+.24*shoulder*charge+.23*wake);
+  vec3 glow = hot*(compression*(.34+.77*charge)+.24*shoulder*charge+.19*wake);
   vec3 shade = soot*(1.1+1.78*streaks)*haze;
   gl_FragColor = vec4((glow+shade)/max(weight,.001),min(.92,strength*weight));
 }`;
@@ -223,13 +339,8 @@ void main() {
 function PressureWave({ age, turn, center, vapour, echo }: {
   age: number; turn: V3; center: V3; vapour: T.Data3DTexture; echo: boolean;
 }) {
-  const elapsed = age - (echo ? .199 : .023);
-  const strength = (echo ? .76 : .94) * smoothstep(0,.048,elapsed)
-    * (1 - smoothstep(echo ? .29 : .17,echo ? .585 : .41,elapsed));
+  const {elapsed,strength,radius} = frontAt(age,echo);
   if (strength < .002) return null;
-  // 机位此时急速退开，首波继续加速掠出画外，后续蓝色的压缩层穿过近处的灰。
-  const speed = echo ? 14 + 8*smoothstep(0,.4,elapsed) : 17 + 15*smoothstep(0,.41,elapsed);
-  const radius = .11 + elapsed*speed;
   return <mesh position={center} rotation={turn} scale={radius} renderOrder={2}>
     <ringGeometry args={[.58,1.025,224]}/>
     <shaderMaterial vertexShader={waveVertex} fragmentShader={wavePixel}

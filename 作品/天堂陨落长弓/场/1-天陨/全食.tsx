@@ -115,6 +115,9 @@ void main(){
   float r=length(p);
   float swell=smoothstep(-.102,-.001,delta)*(1.-smoothstep(.001,.106,delta));
   float front=smoothstep(-.062,-.001,delta)*(1.-smoothstep(.001,.067,delta));
+  // 交换时钟的瞬间保留白幕，前后让放射纹透出来。外侧的速度纹和闪光起止时间不变。
+  float veil=1.-smoothstep(.034,.049,abs(delta));
+  front=mix(front,.35*front+.65*smoothstep(.87,1.,front),veil);
   float ray=field(d*52.+.8*r+2.*delta);
   float beam=exp(-abs(p.y-.81*p.x)/(swell*.083+.004));
   float glow=exp(-2.86*r/(.035+swell));

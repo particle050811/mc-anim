@@ -12,7 +12,7 @@ import { anchor, castPack, castView } from './地形视图.ts';
 import { castProps, flight, moonDir, stageYaw } from './机位.ts';
 import { Stage, Sky } from '../../场/1-天陨/星幕.tsx';
 import { WineFox, witchAt, grasp } from '../../场/1-天陨/酒狐.tsx';
-import { DistantMoons } from '../../场/1-天陨/穿云.tsx';
+import { DistantMoons, launchSky as twilight, addLaunchTail, sparks, mint, violet, pearl, tau } from '../../场/1-天陨/穿云.tsx';
 import { escapeAge, headOffset, range } from '../../场/1-天陨/轨道.ts';
 import { LivingMoon } from '../../场/1-天陨/血月.tsx';
 import { Kindling } from '../../场/1-天陨/成弓.tsx';
@@ -20,39 +20,18 @@ import { Stardust } from './星尘过门.tsx';
 import { ItemLore } from './物品提示.tsx';
 import { AbsoluteFill } from 'remotion';
 import { releaseSec, poseOrigin } from '../../场/1-天陨/时间线.ts';
-import { mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { mod, smoothstep } from '@engine/core/数学.ts';
 import { Arrow, ARROW, heavenLength } from '../../场/1-天陨/星冠箭.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 
 const moonRay = new T.Vector3(...moonDir);
-const twilight = `
-uniform float turn;
-void main(){
-  vec3 d=normalize(direction);
-  d.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*d.xz;
-  vec3 c=cosmos(vec3((d.z-d.x)*.7071,d.y,(-d.x-d.z)*.7071))*.27;
-  float v=dust(d.xz*vec2(5.,2.)+d.yy*vec2(.84,4.2)+.022*time);
-  float rim=exp(-abs(d.y+.05)*3.8);
-  c+=mix(vec3(.015,.003,.03),vec3(.43,.037,.027),v)*rim*smoothstep(.24,.76,v);
-  c+=vec3(.073,.003,.009)*pow(max(0.,dot(d,normalize(vec3(-.15,.60,-.78)))),18.);
-  c=mix(c,vec3(.143,.038,.088),.71*exp(-abs(d.y)*5.1));
-  c=mix(c,vec3(.1746,.03435,.0865),smoothstep(-.04,.178,-d.y));
-  gl_FragColor=vec4(c,1.);
-}`;
-
 const shotOrigin = witchAt(releaseSec,castProps).hand;
 const horizontal = moonRay.clone().cross(new T.Vector3(0,1,0)).normalize();
 const vertical = horizontal.clone().cross(moonRay);
 const moonPos = shotOrigin.clone().addScaledVector(moonRay, range);
 const moonRotation = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(horizontal, vertical, moonRay.clone().negate()));
-const mint: Rgb = [.14,1.12,1.68], violet: Rgb = [.36,.12,1.44], pearl: Rgb = [1.52,1.62,1.81];
 const amber: Rgb = [1.12,.44,.086];
-const tau = Math.PI*2;
-const random = mulberry32(54916);
-const sparks = Array.from({length:440}, () => ({
-  angle: tau*random(), seed: random(), speed: .51+random()*.92, width: .003+random()**3*.016,
-}));
 
 function Spell({time, state}:{time:number; state:ReturnType<typeof witchAt>}) {
   const {jewel,hand,power,up,normal,nock,forward} = state;
@@ -141,24 +120,7 @@ function Spell({time, state}:{time:number; state:ReturnType<typeof witchAt>}) {
       glow(orbit(c,r,p.angle),p.width,i%6===0 ? amber : i%2 ? mint : violet,1.58*(1-smoothstep(.12,.45,life)),
         orbit(c.clone().addScaledVector(moonRay,-.08),r*.82,p.angle));
     }
-    for (let i=0;i<112;i++) {
-      const p=sparks[i], back=mod(p.seed+age*5.4,1);
-      const start=orbit(tip, .52+3.5*p.seed,p.angle).addScaledVector(moonRay,4.3-10*back);
-      glow(start,p.width*.61,i%4 ? mint:pearl,.53*Math.sin(Math.PI*back)*smoothstep(.04,.10,age),
-        start.clone().addScaledVector(moonRay,-.17-.74*p.speed));
-    }
-    // 近裁面前整段长线会消失，把彩色尾流分段留在追拍镜头内。
-    for (let i=0;i<32;i++) {
-      const t = i/32, back = Math.min(31,travel+headOffset)/32;
-      const a = tip.clone().addScaledVector(moonRay,-back*i);
-      const b = a.clone().addScaledVector(moonRay,-back);
-      for (let j=0;j<3;j++) {
-        const angle = t*11+age*23+j*tau/3;
-        glow(orbit(a,1.17*t,angle),.046,(j===0 ? mint : violet),.97*(1-t),orbit(b,1.17*(t+1/32),angle+11/32));
-      }
-      glow(a,.088,mint,.88*(1-t),b);
-      glow(a,.026,pearl,2.05*(1-t),b);
-    }
+    addLaunchTail(tip,moonRay,age,travel,orbit,glow);
   }
   return <>
     {arrow>.12 && <group position={tip} quaternion={rotation} scale={scale*smoothstep(.12,.61,arrow)}>

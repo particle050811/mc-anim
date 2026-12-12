@@ -4,18 +4,36 @@ import { useRef, type ReactNode } from 'react';
 import * as T from 'three';
 import { lerp, mod, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
-import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { useFrame, useThree } from '@react-three/fiber';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
 import { Lens, Sky } from './星幕.tsx';
-import { cloudDepth, stageYaw } from './起弓点.ts';
-import { cloudTime, groundScale } from './轨道.ts';
-import { cloudView, cloudOrigin, cloudScale, cloudRotation, trajectory, path, vent, point, tipAt, lunarCenter, overland } from './升空机位.ts';
+import timeline, { poseOrigin } from './时间线.ts';
+import { cloudBase, cloudDepth, stageYaw } from './起弓点.ts';
+import { cloudTime, groundScale, escapeAge, flight, headOffset } from './轨道.ts';
+import { cloudView, launchOrigin, cloudOrigin, cloudScale, cloudRotation, trajectory, path, vent, point, tipAt, lunarCenter, overland } from './升空机位.ts';
 import { flightPack } from './地形包.ts';
 import { Clouds } from './体积云.tsx';
+
+// 过云头八帧继续采样林地的天空和云层。镜头仍在原轨道，气流开始推云之前就完成交接。
+export const launchShare=(sec:number)=>1-smoothstep(0,.125,sec);
+export const launchSky = `
+uniform float turn;
+void main(){
+  vec3 d=normalize(direction);
+  d.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*d.xz;
+  vec3 c=cosmos(vec3((d.z-d.x)*.7071,d.y,(-d.x-d.z)*.7071))*.27;
+  float v=dust(d.xz*vec2(5.,2.)+d.yy*vec2(.84,4.2)+.022*time);
+  float rim=exp(-abs(d.y+.05)*3.8);
+  c+=mix(vec3(.015,.003,.03),vec3(.43,.037,.027),v)*rim*smoothstep(.24,.76,v);
+  c+=vec3(.073,.003,.009)*pow(max(0.,dot(d,normalize(vec3(-.15,.60,-.78)))),18.);
+  c=mix(c,vec3(.143,.038,.088),.71*exp(-abs(d.y)*5.1));
+  c=mix(c,vec3(.1746,.03435,.0865),smoothstep(-.04,.178,-d.y));
+  gl_FragColor=vec4(c,1.);
+}`;
 
 const forward=path.clone().applyQuaternion(cloudRotation);
 const right=forward.clone().cross(new T.Vector3(0,1,0)).normalize();
@@ -26,6 +44,12 @@ const worldToOrbit=new T.Matrix3().setFromMatrix4(basis).transpose();
 const viewToOrbit=worldToOrbit.toArray().map(n=>n.toFixed(12)).join(',');
 // 把世界方向转回太空追拍的坐标，再调用同一个天幕程序。地平线以下的颜色对应地形的远雾。
 const twilight=(orbit:string)=>/* glsl */ `
+uniform float launchTime,launchWeight;
+#define time launchTime
+#define main clearingColor
+${launchSky}
+#undef main
+#undef time
 vec3 flightDirection;
 #define direction flightDirection
 #define main orbitColor
@@ -43,7 +67,57 @@ void main(){
   air+=vec3(.12,.013,.024)*pow(max(.0,-flightDirection.z),19.);
   air=mix(air,vec3(.126,.015,.059),smoothstep(-.042,.13,-d.y));
   gl_FragColor=vec4(mix(air,gl_FragColor.rgb,smoothstep(.71,.86,time)),1.);
+  if(launchWeight>0.){
+    vec3 flight=gl_FragColor.rgb;
+    clearingColor();
+    gl_FragColor.rgb=mix(flight,gl_FragColor.rgb,launchWeight);
+  }
 }`;
+
+export const mint: Rgb = [.14,1.12,1.68], violet: Rgb = [.36,.12,1.44], pearl: Rgb = [1.52,1.62,1.81];
+export const tau = Math.PI*2;
+const random = mulberry32(54916);
+export const sparks = Array.from({length:440}, () => ({
+  angle: tau*random(), seed: random(), speed: .51+random()*.92, width: .003+random()**3*.016,
+}));
+
+type Orbit=(center:T.Vector3,radius:number,angle:number)=>T.Vector3;
+type Glow=(a:T.Vector3,w:number,color:Rgb,alpha:number,b?:T.Vector3)=>void;
+export function addLaunchTail(tip:T.Vector3,moonRay:T.Vector3,age:number,travel:number,orbit:Orbit,glow:Glow){
+  for (let i=0;i<112;i++) {
+    const p=sparks[i], back=mod(p.seed+age*5.4,1);
+    const start=orbit(tip, .52+3.5*p.seed,p.angle).addScaledVector(moonRay,4.3-10*back);
+    glow(start,p.width*.61,i%4 ? mint:pearl,.53*Math.sin(Math.PI*back)*smoothstep(.04,.10,age),
+      start.clone().addScaledVector(moonRay,-.17-.74*p.speed));
+  }
+  // 近裁面前整段长线会消失，把彩色尾流分段留在追拍镜头内。
+  for (let i=0;i<32;i++) {
+    const t = i/32, back = Math.min(31,travel+headOffset)/32;
+    const a = tip.clone().addScaledVector(moonRay,-back*i);
+    const b = a.clone().addScaledVector(moonRay,-back);
+    for (let j=0;j<3;j++) {
+      const angle = t*11+age*23+j*tau/3;
+      glow(orbit(a,1.17*t,angle),.046,(j===0 ? mint : violet),.97*(1-t),orbit(b,1.17*(t+1/32),angle+11/32));
+    }
+    glow(a,.088,mint,.88*(1-t),b);
+    glow(a,.026,pearl,2.05*(1-t),b);
+  }
+}
+
+// 酒狐离弦 0.36 秒后，弓臂方向稳定在 37° 仰角再抬 4° × 0.31，弓身滚转 40°。
+// 只转动三股光丝的截面，沿程距离与主体同轴。位置、线宽都用格，不能再乘云层比例。
+const wrist=forward.clone().applyAxisAngle(right,rad(4*.31));
+const bowUp=vertical.clone().applyAxisAngle(right,rad(4*.31)).applyAxisAngle(wrist,rad(40));
+const bowNormal=bowUp.clone().cross(wrist);
+function LaunchTail({sec,tip}:{sec:number;tip:T.Vector3}){
+  const weight=launchShare(sec),age=sec+escapeAge;
+  const items:GlowItem[]=[];
+  const orbit:Orbit=(o,r,a)=>o.clone().addScaledVector(bowNormal,r*Math.cos(a)).addScaledVector(bowUp,r*Math.sin(a));
+  addLaunchTail(tip,forward,age,flight(age),orbit,(a,w,color,alpha,b)=>{
+    if(alpha>.001)items.push({a:a.toArray(),b:b?.toArray(),w,color,alpha:alpha*weight});
+  });
+  return <GlowQuads items={items} nearFade={[.26,.82]}/>;
+}
 
 // 出云点沿途分布，近侧先卷到镜头下方，背面的雾丝晚半拍。每一缕的起点固定在当时的云里。
 const seed=mulberry32(3928643);
@@ -85,7 +159,7 @@ function Wake({sec,tip,eye,scale}:ReturnType<typeof trajectory>&{sec:number}){
       alpha:fade*wide*(.76-.44*age/life),color:h<0?[.94,.27,.21]:[.23,.83,1.36]});
   }
   // 只在贴近镜头的气流中留下少量水汽拖线。远景靠地形退远和云壁的张开表现速度。
-  const near=1-smoothstep(.061,.167,sec);
+  const near=(1-launchShare(sec))*(1-smoothstep(.061,.167,sec));
   if(near>0){
     const rand=mulberry32(1003);
     for(let i=0;i<115;i++){
@@ -159,6 +233,8 @@ export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmo
   const highTip=lens.tip.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale).sub(shift);
   const skyCenter=lunarCenter.clone().sub(shift);
   const phase=cloudTime(sec);
+  const launchWeight=launchShare(sec);
+  const launchTime=timeline.events.escape.sec+sec;
   const dir=new T.Vector3(0,0,-1);
   // 四片尾羽每 90° 重合。起点沿用离弦末态的滚转相位，利用两镜每秒 100° 的转速差接到追拍。
   const spin=rad((-35.784+100*sec)*(1-smoothstep(0,.495,sec)));
@@ -166,14 +242,17 @@ export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmo
   const localTip=highTip.clone().applyQuaternion(flightTurn.clone().invert());
   return <>
     {terrain?<Overflight sec={sec}/>:<Lens eye={[0,0,0]} target={forward.toArray()} fov={lens.fov} roll={lens.roll}/>}
-    <Sky sec={sec} fragment={twilight(sky)}/>
-    {terrain&&<Clouds mode="flight" origin={cloudOrigin} bottom={0} thickness={cloudDepth} day={0}
+    <Sky sec={sec} fragment={twilight(sky)} params={{turn:stageYaw,launchTime,launchWeight}}/>
+    {launchWeight>0&&<Clouds mode="launch" origin={launchOrigin} bottom={cloudBase} thickness={cloudDepth}
+      sec={launchTime-poseOrigin} light={forward.toArray()} day={0} alpha={.92*launchWeight}/>}
+    {terrain&&<Clouds mode="flight" origin={cloudOrigin} bottom={0} thickness={cloudDepth} day={0} alpha={1-launchWeight}
       tip={highTip.toArray()} direction={forward.toArray()} sec={phase} light={forward.toArray()}/>}
     <group position={terrain?cloudOrigin:[0,0,0]}>
       {moons&&<DistantMoons center={skyCenter} turn={moonRotation}>{moons}</DistantMoons>}
       <group quaternion={flightTurn}>
         {comet({tip:localTip,dir,scale:lens.scale*cloudScale,wakeLimit:3.37})}
       </group>
+      {launchWeight>0&&<LaunchTail sec={sec} tip={highTip}/>}
       {terrain&&<group quaternion={cloudRotation} scale={cloudScale}><Wake sec={phase} {...lens}/></group>}
     </group>
   </>;
