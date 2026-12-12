@@ -1,10 +1,10 @@
-// anim wt done <名>：照 CLAUDE.md 的收尾流程一步步做（用户 12-06 让做成命令：以前全靠手，会话里写过 git worktree remove 的 231 份、清点被忽略文件的只有 40 份）。
+// anim wt done <名>：照 AGENTS.md 的收尾流程一步步做（用户 12-06 让做成命令：以前全靠手，会话里写过 git worktree remove 的 231 份、清点被忽略文件的只有 40 份）。
 // 默认只预演，--apply 才动手；哪一步不过就停，打印做到了哪一步。步骤：
 //   1. 在 worktree 里跑完整的 anim check --all-works  2. 在主检出 git merge --no-ff（主检出要在 main 上、没有没提交的改动；.agents/memory/ 下的放过）
 //   3. git cherry main <分支> 没有 +  4. 清点被忽略的文件，node_modules、缓存以外的挪进数据根 archive/wt/<名>/
 //   5. git worktree remove  6. 删分支
 // --merged-into <分支>：已经并进别的分支的只收尾不合并：跳过 1、2，第 3 步对那个分支核 cherry。
-// 删分支用 -D：能不能删看第 3 步的 cherry（CLAUDE.md 的规矩），git branch -d 只认并进主检出当前分支的，主检出不在 main 上时会在删完 worktree 后才失败。
+// 删分支用 -D：能不能删看第 3 步的 cherry（AGENTS.md 的规矩），git branch -d 只认并进主检出当前分支的，主检出不在 main 上时会在删完 worktree 后才失败。
 import fs from 'node:fs';
 import path from 'node:path';
 import { tryRun } from './子进程.ts';

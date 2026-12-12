@@ -4,7 +4,7 @@ description: mc-anim 流程、代码和调度：还没消化的代码债、调�
 type: project
 ---
 
-总入口 [optimization-map](optimization-map.md)（流程和代码的优化最重要，11-11）；用户偏好见 [出片流程要快](../协作/pipeline-speed-preference.md)、全局记忆 `resource-concurrency-preference`。11-11～11-30 做完的改动（发布锁只在发布时卡、按秒写、改英文、pipeline 分层、对比和望远工具、`reuse` 四档、`film --draft/--delivery`、`cache gc` 扩类、`--all-works`）做法在 [架构.md](../代码/架构.md)、[命名.md](../代码/命名.md)、[调度.md](调度.md)、`.agents/memory/决策/0006`、`0012`、`0013` 和 CLAUDE.md 命令表。
+总入口 [optimization-map](optimization-map.md)（流程和代码的优化最重要，11-11）；用户偏好见 [出片流程要快](../协作/pipeline-speed-preference.md)、全局记忆 `resource-concurrency-preference`。11-11～11-30 做完的改动（发布锁只在发布时卡、按秒写、改英文、pipeline 分层、对比和望远工具、`reuse` 四档、`film --draft/--delivery`、`cache gc` 扩类、`--all-works`）做法在 [架构.md](../代码/架构.md)、[命名.md](../代码/命名.md)、[调度.md](调度.md)、`.agents/memory/决策/0006`、`0012`、`0013` 和 `anim help`。
 
 ## 还没消化（11-30）
 - `engine/` 除 `core/` 外没定层（[架构.md](../代码/架构.md)「pipeline 分层」末），当时有 7 对子目录双向依赖，最重是 `light <-> voxel`。

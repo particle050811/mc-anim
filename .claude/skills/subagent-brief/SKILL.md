@@ -5,7 +5,7 @@ description: 派子 Agent（或交给 Gemini、Codex）时任务书的通用部�
 
 # 派活任务书
 
-子 Agent 只知道任务书里写的。通用的规矩都在 `CLAUDE.md`，但子 Agent 最容易漏的几条要明写；这份把它们收在一处，任务书里只写这次特有的。并行派活的经验见项目记忆 `协作/parallel-subagent-worktrees.md`。
+子 Agent 只知道任务书里写的。通用的规矩都在 `AGENTS.md`，但子 Agent 最容易漏的几条要明写；这份把它们收在一处，任务书里只写这次特有的。并行派活的经验见项目记忆 `协作/parallel-subagent-worktrees.md`。
 
 ## 任务书写这次特有的
 
@@ -20,13 +20,13 @@ description: 派子 Agent（或交给 Gemini、Codex）时任务书的通用部�
 ## 通用部分（照贴，或写「照仓库 `.claude/skills/subagent-brief/SKILL.md` 的通用部分」）
 
 ```
-- 先读仓库 CLAUDE.md、.agents/memory/代码/架构.md、.agents/memory/代码/命名.md；和你自己的全局配置冲突时照仓库的。
+- 先读仓库 AGENTS.md，按任务查相关章节。写代码前读 .agents/memory/代码/命名.md。
 - 只在派给你的 worktree 里改。不手动 git worktree add、不自己装依赖、不软链 node_modules、不 git stash；要加依赖先停下来问。
 - 逐文件 git add，按逻辑拆提交，提交信息用中文写清做了什么、为什么；不合 main、不 push、不删分支。
 - 代码标识符用英文（anim check idents 拦），注释只写用途、为什么、出处、坑，文件头 10 行以内。
 - 只出静帧看效果（anim still；看动作一次给一串帧号连出），不渲整段、不 anim film、不做逐帧校验（用户 11-06 定）。
 - 看远处、小处一律 anim still --tele 原生渲，不把整张静帧裁一块放大，裁图放大的图不能当证据（用户 11-15 定，.agents/memory/代码/望远.md）。
-- 草稿主题以「工作-<组名>-」开头（出到数据根 run/草稿/，只给 Agent 自己看，5 小时没动就删）；给用户看的照 CLAUDE.md 出到预览。
+- 草稿主题以「工作-<组名>-」开头（出到数据根 run/草稿/，只给 Agent 自己看，5 小时没动就删）；给用户看的照 AGENTS.md 出到预览。
 - 用户针对一处说的只改那一处；觉得该全片通用的写进交卷的「提议」，不改全片默认值、共用模块（元规则 2）。用户看过的现状优先，冲突时留现状、列出来（元规则 1）。
 - 不写项目记忆；觉得该记的写进交卷。
 - 重任务过资源闸，排队正常，不用 timeout 包渲染。

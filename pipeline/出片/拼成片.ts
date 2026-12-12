@@ -37,7 +37,7 @@ import { buildFilmTimeline } from './时间轴文件.ts';
 const truePeakLimit = -1;
 const sampleRate = 48000;
 
-/** 试看片的草稿夹：Agent 自己看、也拿来给用户比的中间稿，不进 交付/（CLAUDE.md：工作- 开头写到 run/草稿/） */
+/** 试看片的草稿夹：只给 Agent 自己看，给用户的片子出到交付（AGENTS.md：工作- 开头写到 run/草稿/） */
 const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
 
 /** 普通出片直出到草稿夹（用户 11-30 定：直接指定落到交付或草稿，不写两份不复制；复用切片缓存）。和别的草稿一样 5 小时没动就删（环境/草稿.ts） */
