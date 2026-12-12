@@ -76,8 +76,8 @@ const tracks: Record<Realm, SplineKey[]> = {
     key(2.98, [145, 333, -167], [-36, -47, 19], 61, -1.8),
     key(3.48, [166, 440, -189], [-59, -46, 37], 60, -.4),
     key(3.92, [233, 425, -247], [-88, -28, 68], 57, .6),
-    key(4.38, [266, 298, -295], [-66, 22, 64], 59, .8),
-    key(4.80, [254, 187, -304], [-63, 127, 44], 58, .3),
+    key(4.23, [263, 304, -284], [-76, 17, 63], 59, .72),
+    key(4.60, [258, 184, -302], [-76, 151, 46], 58, .35),
     key(5.10, [248, 158, -301], [-79, 159, 34], 57, 0),
   ],
 };
@@ -128,7 +128,7 @@ export const anchor = (realm: Realm): V3 => {
 export const domainView = (realm: Realm, sec: number): TerrainCanvasView => {
   const { farM: baseFar, heightRange } = locations[realm];
   const rig = pose(realm, sec);
-  const overlook=realm==='earth'?810*smoothstep(1.7,3.23,sec)
+  const overlook=realm==='earth'?810*smoothstep(1.7,3.23,sec)+1096*smoothstep(2.48,3.92,sec)
     : realm==='sky'?628*smoothstep(1.85,3.16,sec)
     : realm==='nether'?424*smoothstep(1.83,3.28,sec):0;
   const farM = Math.max(baseFar+overlook, Math.ceil(rig.pos[2]*1.94));

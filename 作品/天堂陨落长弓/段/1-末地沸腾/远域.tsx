@@ -67,7 +67,9 @@ function Rains({sec}:{sec:number}) {
       const r=Math.sqrt(2*Math.floor(rand()*(inner?1:24))+.972*rand()+.014)*10;
       const a=rand()*Math.PI*2;
       const length=(1.75+rand()**4*10.2)*(inner?.46:1);
-      const at=.46+r/49+rand()*(inner?1.72:1.02);
+      // 换界的第一帧已有少量箭越过岛带。大部分仍按从内到外的时间差抵达，留出辨认环形的时间。
+      const main=.46+r/49+rand()*(inner?1.72:1.02);
+      const at=i%53===0 ? .013+(main-.46)*.236 : main;
       sites.push(Math.cos(a)*r,Math.sin(a)*r,at,length);
       hues.push(rand(),rand(),inner?.45:1);
     }
@@ -191,7 +193,7 @@ export function EndOrbit({sec}:{sec:number}){
     {mix<1&&<AbsoluteFill><Stage strength={.33}>
       <Lens {...cam} eye={eye} target={target}/>
       <Sky sec={sec} fragment={atlas} params={{zoomScale:scale}}/>
-      {sec>.28&&sec<2.24&&<group scale={scale}><Rains sec={sec}/></group>}
+      {sec<2.24&&<group scale={scale}><Rains sec={sec}/></group>}
       {sec>1.48&&sec<2.62&&<Lead sec={sec} eye={eye} target={target} landing={[cx*scale/unit,height*scale/unit,cz*scale/unit]}/>}
     </Stage></AbsoluteFill>}
     {local>=-islandLead&&<AbsoluteFill style={{opacity:mix}}>

@@ -375,5 +375,6 @@ export function Curtain({realm,sec}:{realm:Realm; sec:number}) {
   // 最后一波跟到远处林带，最后十来帧把画面留给日出和断层。
   if(realm==='earth')rain.material.uniforms.gain.value=styles.earth.gain
     *(1-.53*smoothstep(2.15,3.24,sec))*(1-.98*smoothstep(4.25,5.03,sec));
+  if(realm==='end')rain.material.uniforms.gain.value=styles.end.gain*(1-.31*smoothstep(2.73,3.53,sec));
   return <primitive object={rain.mesh}/>;
 }

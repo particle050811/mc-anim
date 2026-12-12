@@ -21,7 +21,7 @@ import cowMove from 'asset:动画/天陨/血肉牛';
 import cradle from 'asset:模型/天陨/本源温床';
 import cradleSkin from 'asset:贴图/天陨/本源温床';
 import cradleMove from 'asset:动画/天陨/本源温床';
-import { scars, waveDelay } from './地壳.ts';
+import { cutTime, scars, waveDelay } from './地壳.ts';
 import { footholds, surface, type Realm } from './地形.ts';
 
 type V=T.Vector3Tuple;
@@ -126,7 +126,7 @@ function colony(realm:Realm) {
   // 真菌母体以覆有菌盖的巢心、成束触丝和发光单眼区分。体型始终低于主召唤柱。
   const fungusIndex=realm==='sky'?1:0;
   const [x,y,z]=sites[fungusIndex];
-  const time=hits(x,z)-(realm==='earth'?.1:0);
+  const time=realm==='earth'?cutTime(realm,x,z):hits(x,z);
   const yaw=realm==='earth'||realm==='end'?-.9:.78;
   for(let k=0;k<52;k++){
     const angle=tau*k/13;
@@ -154,7 +154,7 @@ function colony(realm:Realm) {
   }
   // 多足异形只在下方使用窄长骨脚，避免与菌盖和悬空的温床混为一体。
   const [sx,sy,sz]=sites[4];
-  const clash=hits(sx,sz)-(realm==='earth'?.1:0);
+  const clash=realm==='earth'?cutTime(realm,sx,sz):hits(sx,sz);
   for(let k=-3;k<=3;k++){
     place(1,[sx+k*.23,sy+1.32+.05*cos(k),sz],[.35,.55,.72-.088*Math.abs(k)],'#ab5268',clash,[0,0,k*.062],.34);
   }

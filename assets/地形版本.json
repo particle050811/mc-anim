@@ -401,13 +401,13 @@
       "manifestSha256": "050614196be71f1a3e36656f2d5affec9f43396c18d90c0b6c3c659222f1a2f9"
     },
     "天陨主世界": {
-      "version": "e4591ab887be",
+      "version": "e15d5e2e9a50",
       "source": "天堂陨落长弓 · 主世界-116 存档局部全高，保留落点以下的地层",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
-      "fileCount": 6,
-      "size": 26283291,
-      "manifestSha256": "66b2f205786cfebedf623af11287bdde20c0d5af757f92c7b2fba79173d2ed21"
+      "fileCount": 8,
+      "size": 70635276,
+      "manifestSha256": "cbce931f249c1bdb540798193ae80a74ade905bc99e78a6e9a6c2524cc360af5"
     },
     "天陨下界": {
       "version": "92827d812ee7",

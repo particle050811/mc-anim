@@ -39,13 +39,14 @@ void main() {
   vec3 sun = normalize(mix(vec3(-.68,.34,.66),vec3(.44,.31,-.85),heaven));
   float above = smoothstep(-.08,.8,d.y);
   vec3 horizon = mix(vec3(.76,.55,.36),vec3(.55,.74,.94),heaven);
-  vec3 zenith = mix(vec3(.023,.198,.52),vec3(.053,.52,.81),heaven);
+  vec3 zenith = mix(vec3(.011,.147,.435),vec3(.053,.52,.81),heaven);
   vec3 day = mix(horizon, zenith, sqrt(above));
   day=mix(day,vec3(.017,.18,.49),smoothstep(.03,.88,-d.y)*heaven);
   float wisp = dust(3.2 * d.xz / (.32 + abs(d.y)) + vec2(time * .018,0.));
   vec3 overcast = mix(vec3(.115,.033,.092),vec3(.033,.02,.066),above);
   overcast += vec3(.24,.038,.045) * smoothstep(.39,.81,wisp);
   day += vec3(.21,.18,.13) * smoothstep(.43,.78,wisp);
+  day=mix(day,mix(vec3(.86,.53,.277),vec3(.013,.15,.49),smoothstep(-.05,.41,d.y)),.76*(1.-heaven));
   vec3 c = mix(overcast,day,clearSky);
   float facing = max(dot(d,sun),0.);
   vec3 right = normalize(cross(sun,vec3(0.,1.,0.)));
@@ -59,7 +60,11 @@ void main() {
   // 远山外缘融进同色雾，只在能向下看穿岩层的位置露出星空。
   vec3 mist=mix(vec3(.138,.045,.130),vec3(.751,.578,.432),clearSky);
   float corridor=smoothstep(floorAngle*.67,floorAngle*1.02,-d.y);
-  c=mix(mist,c,max(heaven,smoothstep(-.033,.166,d.y)));
+  c=mix(mist,c,max(heaven,smoothstep(-.027,.128,d.y)));
+  vec2 arc=vec2(dot(d,right),dot(d,up));
+  float rays=field(arc/max(.0001,length(arc))*16.3+vec2(.03*time,.05));
+  float gap=exp(-3.1*length(arc));
+  c+=vec3(.43,.23,.07)*gap*rays*rays*smoothstep(-.04,.23,d.y)*clearSky*(1.-heaven);
   c=mix(c,abyss,mix(corridor,smoothstep(.026,.19,-d.y),heaven));
   gl_FragColor = vec4(c,1.);
 }`;
@@ -100,9 +105,9 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
   useHeightFog(heaven ? { start: stage[1] - 111, halfLife: 36, density: .0014 } : { start: 0, halfLife: 1, density: 0 });
 
   // 仰看日光的最后一镜要把画角外的山脊也留在雾后，不能在光轴距离处截断斜向视线。
-  const fogRange=earth?view.farM-209*smoothstep(1.83,3.37,sec):view.farM;
+  const fogRange=earth?view.farM-209*smoothstep(1.83,3.37,sec)-283*smoothstep(2.48,3.92,sec):view.farM;
   return <>
-    <fog attach="fog" args={[fog, Math.max(tone.near,(fogRange-210)*.73), fogRange*.98]} />
+    <fog attach="fog" args={[fog, Math.max(tone.near,(fogRange-210)*(earth?.61:.73)), fogRange*.98]} />
     {nether ? <Sky sec={sec} fragment={netherSky}/> : realm === 'end' ? <Sky sec={sec} fragment={endSky} />
       : <Sky sec={sec} fragment={daySky} params={{ clearSky: heaven ? 1 : day, heaven: heaven ? 1 : 0, floorAngle:(camera.position.y-stage[1]+174)/view.farM }} />}
     <hemisphereLight args={[tint(tone.sky, '#c2e4ff'), tint(tone.ground, '#8f9467'), tone.fill + .58 * day]} />
@@ -113,7 +118,7 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
       clearPlants={earth || heaven ? [[x-5.5,y-5.5,x+5.5,y+5.5]] : undefined}/>
     <group position={stage}>
       {(heaven || earth) && <Clouds mode={heaven?'sky':'earth'} sec={sec} origin={stage}
-        bottom={heaven?-147:549} thickness={heaven?77:154} light={tone.dir} day={heaven?1:day} alpha={heaven?.92:.86} />}
+        bottom={heaven?-147:549} thickness={heaven?77:154} light={tone.dir} day={heaven?1:day} alpha={heaven?.92:.77} />}
       {children}
     </group>
   </>;
