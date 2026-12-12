@@ -3626,6 +3626,7 @@
 "source" = "Avaritia 1.12.2-3.3.0.37 原始动图与对应的星空遮罩"
 "license" = "MIT"
 "steps" = [
+  ["导出模型", "{jar:avaritia_legacy}", "src/天堂之箭.png", "天堂之箭=assets/avaritia/textures/entity/heavenarrow.png"],
   ["导出模型", "{jar:avaritia_legacy}", "src/待机.png", "待机=assets/avaritia/textures/items/tools/infinity_bow/idle.png"],
   ["导出模型", "{jar:avaritia_legacy}", "src/蓄力初.png", "蓄力初=assets/avaritia/textures/items/tools/infinity_bow/pull_0.png"],
   ["导出模型", "{jar:avaritia_legacy}", "src/蓄力中.png", "蓄力中=assets/avaritia/textures/items/tools/infinity_bow/pull_1.png"],
@@ -3638,6 +3639,7 @@
   ["导出模型", "{jar:avaritia_legacy}", "src/无尽块.png", "无尽块=assets/avaritia/textures/blocks/resource/infinity.png"],
 ]
 ["sourcing"."artifacts"]
+"贴图/天陨/天堂之箭" = "src/天堂之箭.png"
 "贴图/天陨/待机" = "src/待机.png"
 "贴图/天陨/蓄力初" = "src/蓄力初.png"
 "贴图/天陨/蓄力中" = "src/蓄力中.png"
@@ -3749,6 +3751,8 @@
 "license" = "LicenseRef-用户保留"
 "licenseParts" = { "model" = ["模型", "代码"] }
 "steps" = [
+  ["导出实体模型", "{jar:srparasites}", "src/凶裂兽.json", "凶裂兽=com.dhanantry.scapeandrunparasites.client.model.entity.inborn.ModelNuuh:ModelRenderer", "--贴图", "凶裂兽=assets/srparasites/textures/entity/monster/nuuh.png"],
+  ["导出实体模型", "{jar:srparasites}", "src/被同化的牛.json", "被同化的牛=com.dhanantry.scapeandrunparasites.client.model.entity.infected.ModelInfCow:ModelRenderer", "--贴图", "被同化的牛=assets/srparasites/textures/entity/monster/cow.png"],
   ["导出实体模型", "{jar:srparasites}", "src/邪狱龙.json", "邪狱龙=com.dhanantry.scapeandrunparasites.client.model.entity.derived.ModelHeblu:ModelRenderer", "--贴图", "邪狱龙=assets/srparasites/textures/entity/monster/heblu.png"],
   ["导出实体模型", "{jar:srparasites}", "src/一阶召唤柱.json", "一阶召唤柱=com.dhanantry.scapeandrunparasites.client.model.entity.deterrent.nexus.ModelVenkrol:ModelRenderer", "--贴图", "一阶召唤柱=assets/srparasites/textures/entity/monster/venkrol.png", "一阶召唤柱发光=assets/srparasites/textures/entity/monster/venkrol_glow.png"],
   ["导出实体模型", "{jar:srparasites}", "src/二阶召唤柱.json", "二阶召唤柱=com.dhanantry.scapeandrunparasites.client.model.entity.deterrent.nexus.ModelVenkrolSII:ModelRenderer", "--贴图", "二阶召唤柱=assets/srparasites/textures/entity/monster/venkrolsii.png", "二阶召唤柱发光=assets/srparasites/textures/entity/monster/venkrolsii_glow.png"],
@@ -3770,3 +3774,7 @@
 "模型/天陨/四阶召唤柱" = "src/四阶召唤柱.json"
 "贴图/天陨/四阶召唤柱" = "src/四阶召唤柱.四阶召唤柱.png"
 "贴图/天陨/四阶召唤柱发光" = "src/四阶召唤柱.四阶召唤柱发光.png"
+"模型/天陨/凶裂兽" = "src/凶裂兽.json"
+"贴图/天陨/凶裂兽" = "src/凶裂兽.png"
+"模型/天陨/被同化的牛" = "src/被同化的牛.json"
+"贴图/天陨/被同化的牛" = "src/被同化的牛.png"

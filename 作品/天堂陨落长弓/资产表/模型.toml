@@ -80,3 +80,19 @@ id = "模型/天陨/邪狱龙"
 "license" = "LicenseRef-用户保留"
 "visibility" = "提取"
 "note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/邪狱龙.json）"
+
+[["asset"]]
+id = "模型/天陨/凶裂兽"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/凶裂兽.json）"
+
+[["asset"]]
+id = "模型/天陨/被同化的牛"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/被同化的牛.json）"
