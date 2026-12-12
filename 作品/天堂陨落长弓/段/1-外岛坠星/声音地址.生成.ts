@@ -8,9 +8,10 @@ import sound2 from "asset:音效/entity.firework_rocket.large_blast_far";
 import sound3 from "asset:音效/entity.generic.explode.4";
 import sound4 from "asset:音效/entity.lightning_bolt.impact.1";
 import sound5 from "asset:音效/twilightforest.block.twilightforest.portal.whoosh";
-import sound6 from "asset:音效/天陨/天际金雨";
-import sound7 from "asset:音效/天陨/群岛回声";
-import sound8 from "asset:音效/天陨/虚空回震";
+import sound6 from "asset:音效/天陨/天岛风铃";
+import sound7 from "asset:音效/天陨/天际金雨";
+import sound8 from "asset:音效/天陨/群岛回声";
+import sound9 from "asset:音效/天陨/虚空回震";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -20,9 +21,10 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.4": sound3,
     "音效/entity.lightning_bolt.impact.1": sound4,
     "音效/twilightforest.block.twilightforest.portal.whoosh": sound5,
-    "音效/天陨/天际金雨": sound6,
-    "音效/天陨/群岛回声": sound7,
-    "音效/天陨/虚空回震": sound8,
+    "音效/天陨/天岛风铃": sound6,
+    "音效/天陨/天际金雨": sound7,
+    "音效/天陨/群岛回声": sound8,
+    "音效/天陨/虚空回震": sound9,
   },
   表: soundTable,
 };

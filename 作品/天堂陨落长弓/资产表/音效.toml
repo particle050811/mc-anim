@@ -87,3 +87,27 @@ id = "音效/天陨/日出微风"
 "license" = "LicenseRef-用户保留"
 "visibility" = "发布"
 "note" = "尘土落定，立体声风、碎石和水晶余音"
+
+[["asset"]]
+id = "音效/天陨/星弦回鸣"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "提示框显形时的弦音，收起后接到手心"
+
+[["asset"]]
+id = "音效/天陨/末地折跃"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "低八度扫频和从两侧返回的短回声"
+
+[["asset"]]
+id = "音效/天陨/天岛风铃"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "空心晶片、风鸣与岛屿碎裂的余音"

@@ -1,7 +1,10 @@
+{"id":"音效/天陨/天岛风铃","duration":3.87,"lib":"store","loudness":-16.7,"peakDb":-3.5,"sha256":"a88d7b1fb2993bd0ec28088d9130815d59232c29311214dc9caf65d2b46d126f","size":743084,"suffix":".wav"}
 {"id":"音效/天陨/天际金雨","duration":3.6,"lib":"store","loudness":-14.2,"peakDb":-3.5,"sha256":"c85acbda954ef29efc8f9799cce6afd4e981c9124f72c1d4e201b12048a3d4a6","size":691244,"suffix":".wav"}
 {"id":"音效/天陨/日出微风","duration":2.72,"lib":"store","loudness":-14.7,"peakDb":-3.5,"sha256":"3c5e389ae15b0318a3ef3e489533c2dbea39a209b727c8a3c25d23d141f368f3","size":522284,"suffix":".wav"}
 {"id":"音效/天陨/星尘铸成","duration":4.92,"lib":"store","loudness":-17.3,"peakDb":-3.5,"sha256":"4a632f5da7563bf3ac321d22c140a0c823310d2248a5ccb8bb37736fdefe2ce8","size":944684,"suffix":".wav"}
+{"id":"音效/天陨/星弦回鸣","duration":2.63,"lib":"store","loudness":-14.1,"peakDb":-3.5,"sha256":"c4dcda4973c8811248c6209f0b136134fc65f94c884a6bb578d35dd7996c8bb3","size":505004,"suffix":".wav"}
 {"id":"音效/天陨/晨光震地","duration":1.56,"lib":"store","loudness":-16.8,"peakDb":-3.5,"sha256":"78e4b4d30b0397a01ed90e3880727a1bf7c0464d5205bbca3634f2e95ebe3385","size":299564,"suffix":".wav"}
+{"id":"音效/天陨/末地折跃","duration":1.39,"lib":"store","loudness":-15.2,"peakDb":-3.5,"sha256":"e1d5343d9a204576870d229c9ed8078e6e82a3e1b979d5ea855037b0bfc2c0cf","size":266924,"suffix":".wav"}
 {"id":"音效/天陨/水晶蓄势","duration":6.42,"lib":"store","loudness":-15.3,"peakDb":-3.5,"sha256":"db44db3b455b4c064f70fa175d342f19b785ff62b0b89389c5a408d09e040124","size":1232684,"suffix":".wav"}
 {"id":"音效/天陨/浮岛崩散","duration":1.56,"lib":"store","loudness":-16.3,"peakDb":-3.5,"sha256":"824c6be1377ece296aa70dc898a8ddf5c88d0fab3e9d4a3f80149de341d24b9c","size":299564,"suffix":".wav"}
 {"id":"音效/天陨/熔岩迸裂","duration":1.56,"lib":"store","loudness":-17.1,"peakDb":-3.5,"sha256":"69845c78b9d5b7dfcce427406b78e39e6a635123d6544d82d0881de929f6eeda","size":299564,"suffix":".wav"}

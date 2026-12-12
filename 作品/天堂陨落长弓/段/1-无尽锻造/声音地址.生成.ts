@@ -13,6 +13,7 @@ import sound7 from "asset:音效/create.crafter_craft";
 import sound8 from "asset:音效/entity.ender_dragon.flap.3";
 import sound9 from "asset:音效/ui.button.click";
 import sound10 from "asset:音效/天陨/星尘铸成";
+import sound11 from "asset:音效/天陨/星弦回鸣";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -27,6 +28,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.ender_dragon.flap.3": sound8,
     "音效/ui.button.click": sound9,
     "音效/天陨/星尘铸成": sound10,
+    "音效/天陨/星弦回鸣": sound11,
   },
   表: soundTable,
 };

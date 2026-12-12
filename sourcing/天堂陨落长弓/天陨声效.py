@@ -454,6 +454,59 @@ def daybreak():
     return s.finish(.38, .115)
 
 
+def signature():
+    # 物品提示框显形时，弓弦发出三个相继衰减的泛音。最后的反向擦弦接到草地镜头。
+    s = Scene(2.63, 51282)
+    for at, freq, pan in [(.038, 392., -.32), (.168, 587.33, .16), (.35, 783.99, .44)]:
+        t = clock(1.68)
+        phase = angle(freq * (1 + .037 * np.exp(-t/.046) + .002 * np.sin(26*t)))
+        bell = np.sin(phase) + .36*np.sin(phase*2.001) + .26*np.sin(phase*3.008)
+        s.add(at, .24*bell*decay(t, .009, .38), pan)
+        chime(s, at, .066, freq*1.49, pan*.72, .143)
+    s.breeze(1.46, 1.15, [(89, 217, .088), (400, 1230, .054), (2600, 6400, .026)],
+             [0, 0, .23, .18, .54, .62, .84, 1., .96, .37, 1.15, 0], width=.75)
+    s.passby(2.226, .081, .127, 772, -1, .8)
+    s.shock(2.36, .195, 85, .031)
+    s.space(.81, .33)
+    return s.finish(.113, .19)
+
+
+def rift():
+    # 末地的入口先收走高频，两侧随后发出低八度的回响。峰值放在 0.32 秒的切镜上。
+    s = Scene(1.39, 35892)
+    for side in [-1, 1]:
+        t = clock(1.29)
+        x = np.clip((t-.32)/.264, -1, 1)
+        phase = angle((83+286*np.exp(-abs(x)*3.1)) * (1+side*.005))
+        rings = np.sin(phase) + .42*np.sin(phase*1.5) + .18*np.sin(phase*3.012)
+        s.add(.012, .23*rings*curve(t, 0,0, .31,1, .42,.43, .73,.124, 1.29,0), side*x*.82)
+    s.passby(.32, .052, .137, 513, -1)
+    s.shock(.32, .38, 58, .11)
+    s.breeze(.08, .77, [(196, 648, .073), (1680, 3790, .063)],
+             [0,0, .14,.41, .223,1, .286,.24, .55,.052, .77,0], width=.66)
+    s.space(.94, .52)
+    return s.finish(.24, .156)
+
+
+def falling_glass():
+    # 天空岛用空心晶片与稀疏风鸣区分熔岩、末地和岩土，覆盖换界前后的短间隙。
+    s = Scene(3.87, 63817)
+    s.breeze(0., 1.51, [(180, 330, .056), (680, 2510, .096), (6800, 12000, .062)],
+             [0,0, .18,.32, .335,1., .423,.44, 1.51,0], width=.9)
+    s.passby(.289, .089, .19, 390, 1, .63)
+    for at, f, side in [(.31, 659., -.5),(.36, 988., .24),(.53, 1318., .74),(.77, 784., -.37)]:
+        chime(s, at, .147, f, side, .28)
+    for k in range(23):
+        at = 1.708 + s.rng.random()**1.65 * 1.41
+        f = s.rng.choice([392., 493.88, 659., 784., 987.76]) * s.rng.uniform(.993, 1.007)
+        t = clock(1.3)
+        phase = angle(f*(1+.09*np.exp(-t/.048)))
+        tone = np.sin(phase)+.22*np.sin(phase*3.04)+.16*np.sin(phase*5.)
+        s.add(at, tone*decay(t,.0013,.18)*.069, s.rng.uniform(-1.,1.))
+    s.space(1.56, .39)
+    return s.finish(.41, .144)
+
+
 def tracks():
     yield '离弦穿云', flight()
     yield '血月碎裂', planet()
@@ -466,6 +519,9 @@ def tracks():
     yield '水晶蓄势', spell()
     yield '群岛回声', void_wake()
     yield '日出微风', daybreak()
+    yield '星弦回鸣', signature()
+    yield '末地折跃', rift()
+    yield '天岛风铃', falling_glass()
 
 
 if __name__ == '__main__':

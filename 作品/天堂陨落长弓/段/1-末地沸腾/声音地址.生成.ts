@@ -8,6 +8,7 @@ import sound2 from "asset:音效/entity.lightning_bolt.impact.1";
 import sound3 from "asset:音效/entity.lightning_bolt.thunder.2";
 import sound4 from "asset:音效/twilightforest.block.twilightforest.portal.whoosh";
 import sound5 from "asset:音效/天陨/天际金雨";
+import sound6 from "asset:音效/天陨/末地折跃";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -17,6 +18,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.lightning_bolt.thunder.2": sound3,
     "音效/twilightforest.block.twilightforest.portal.whoosh": sound4,
     "音效/天陨/天际金雨": sound5,
+    "音效/天陨/末地折跃": sound6,
   },
   表: soundTable,
 };

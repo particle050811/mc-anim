@@ -118,6 +118,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "f69421ba0522"
     },
+    "音效/天陨/天岛风铃": {
+      "duration": 3.87,
+      "peakDb": -3.5,
+      "loudness": -16.7,
+      "sha": "a88d7b1fb299"
+    },
     "音效/天陨/天际金雨": {
       "duration": 3.6,
       "peakDb": -3.5,
@@ -129,6 +135,18 @@ const soundTable: SoundTable = {
       "peakDb": -3.5,
       "loudness": -17.3,
       "sha": "4a632f5da756"
+    },
+    "音效/天陨/星弦回鸣": {
+      "duration": 2.63,
+      "peakDb": -3.5,
+      "loudness": -14.1,
+      "sha": "c4dcda4973c8"
+    },
+    "音效/天陨/末地折跃": {
+      "duration": 1.39,
+      "peakDb": -3.5,
+      "loudness": -15.2,
+      "sha": "e1d5343d9a20"
     },
     "音效/天陨/水晶蓄势": {
       "duration": 6.42,

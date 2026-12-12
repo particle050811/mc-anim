@@ -69,6 +69,12 @@ const soundTable: SoundTable = {
       "peakDb": -3.5,
       "loudness": -17.3,
       "sha": "4a632f5da756"
+    },
+    "音效/天陨/星弦回鸣": {
+      "duration": 2.63,
+      "peakDb": -3.5,
+      "loudness": -14.1,
+      "sha": "c4dcda4973c8"
     }
   },
   "lines": {}
