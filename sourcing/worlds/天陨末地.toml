@@ -11,16 +11,21 @@
 "datapacks" = ["天陨浮岛"]
 
 [["pregen"."tile"]]
-"name" = "末地外岛"
-"center" = [1408, 256]
-"halfSide" = [384, 384]
-"basis" = "保留岛缘、上方的俯冲机位和悬空的底面"
+"name" = "主岛至东侧外岛"
+"center" = [1280, 256]
+"halfSide" = [1664, 1152]
+"basis" = "覆盖主岛、环形虚空和东侧外岛，接续从维度全景落到单格的镜头"
 
 ["bake"]
 "包维度" = "末地"
 "全高" = true
 "origin" = [0, 0, 0]
 "fill" = "minecraft:end_stone"
+
+[["bake"."faithful"]]
+"name" = "箭雨断面"
+"boxes" = [0, -896, 2959, 1423]
+"provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
 
 [["bake"."pack"]]
 "name" = "天陨末地"

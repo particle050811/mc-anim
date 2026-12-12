@@ -22,6 +22,11 @@
 "origin" = [0, 0, 0]
 "fill" = "minecraft:stone"
 
+[["bake"."faithful"]]
+"name" = "箭雨断面"
+"boxes" = [-128, -128, 655, 655]
+"provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
+
 [["bake"."pack"]]
 "name" = "天陨天堂"
 "source" = "天堂陨落长弓 · 种子 12122026，空屿原始地形"

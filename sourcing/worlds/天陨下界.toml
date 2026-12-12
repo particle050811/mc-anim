@@ -1,0 +1,26 @@
+# 取已有同名存档的局部范围，为露出深层断面的镜头保留地下方块。
+"displayName" = "天陨下界"
+"save" = "下界-无结构-1110"
+"server" = "取材服务端"
+"dimension" = "minecraft:the_nether"
+"seed" = 1110
+"generateStructures" = false
+"Forge" = "1.20.1-47.4.10"
+"mods" = ["twilightforest", "create", "iceandfire", "tconstruct", "mantle", "quark", "zeta", "touhoulittlemaid", "mcai"]
+"extraModFiles" = ["citadel-2.6.3-1.20.1.jar"]
+
+["bake"]
+"origin" = [0, 0, 0]
+"全高" = true
+"fill" = "minecraft:netherrack"
+"glowFirst" = true
+
+[["bake"."faithful"]]
+"name" = "箭雨断面"
+"boxes" = [570, -615, 1230, 0]
+"provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
+
+[["bake"."pack"]]
+"name" = "天陨下界"
+"region" = { "RX" = [1, 2], "RZ" = [-2, 0] }
+"source" = "天堂陨落长弓 · 下界-无结构-1110 存档局部全高，保留落点以下的地层"
