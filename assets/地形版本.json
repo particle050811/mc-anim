@@ -381,6 +381,24 @@
       "fileCount": 5,
       "size": 1367764,
       "manifestSha256": "eafaafbe35e25ffd07ab833cde53a01ca901c9e0d00173ddf7b887e023b1a7f1"
+    },
+    "天陨末地": {
+      "version": "90c123760421",
+      "source": "天堂陨落长弓 · 种子 12122026，末地外岛原始地形",
+      "license": "LicenseRef-Minecraft-Derived",
+      "visibility": "发布",
+      "fileCount": 6,
+      "size": 276715,
+      "manifestSha256": "4cc9175b0ff74ddf29807d006ac8291b862f8339da91d47e913547816326f3d3"
+    },
+    "天陨天堂": {
+      "version": "b3e3aa420703",
+      "source": "天堂陨落长弓 · 种子 12122026，空屿原始地形",
+      "license": "LicenseRef-Minecraft-Derived",
+      "visibility": "发布",
+      "fileCount": 8,
+      "size": 1768076,
+      "manifestSha256": "68409c703f9220e31589e381866c3bcf56e16a82ec303d3e2aa05f5625b927fd"
     }
   }
 }
