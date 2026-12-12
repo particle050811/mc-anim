@@ -1,0 +1,23 @@
+import { gameToScene, sceneToGame } from '@engine/core/坐标.ts';
+import { LevelParams } from '@engine/core/渲染级别.ts';
+import { placeCamera } from '@engine/core/three换算.ts';
+import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
+import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形视图.ts';
+import { locations, terrainIds } from '../../场/1-天陨/地形.ts';
+import { castRig, clearing } from './机位.ts';
+
+const {origin,farM,heightRange} = locations.earth;
+export const castPack = terrainIds('earth')[0];
+export const anchor = sceneToGame(gameToScene(clearing,origin));
+export const castView = (sec:number): TerrainCanvasView => {
+  const rig = castRig(sec,origin);
+  return {
+    canvas:'主', world:importedPlanWorld(castPack), farM, heightRange, pixel:LevelParams.视频.pixel,
+    place(camera,ratio) {
+      placeCamera(camera,rig,ratio,{near:.055,far:2200});
+      return rig.pos;
+    },
+  };
+};
+
+export default defineTerrainView({width:1280,height:720,at:sec=>[castView(sec)]});
