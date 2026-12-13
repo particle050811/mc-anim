@@ -1,6 +1,7 @@
 // 参考本机 Avaritia 1.12.2-3.3.0.37 的 Cosmic 疏密、冷色与分时闪烁。星簇在暗芯内按方格程序生成。
 // 近层的四芒亮星移动稍快，远层留成冷色单点。方格与物品一起弯曲，不受屏幕像素原点影响。
 import { space } from '../星幕.tsx';
+import { inlay } from '../星银弓臂.ts';
 
 export const skyInlay=space+/* glsl */`
 vec3 skyCell(vec2 uv,vec2 eye,float z,float sec){
@@ -25,48 +26,91 @@ vec3 skyCell(vec2 uv,vec2 eye,float z,float sec){
   return hue*(point*twinkle);
 }
 
-// 每侧各有一颗较大的十字方星。近景能看见四个台阶，缩到物品栏后保留中心的一点。
+uniform float elapsed,draw;
+
+// 每颗星只占几枚方格，格面固定。中心从一格移向下一格时交接亮度，避免近景整块跳动。
+float crossLight(vec2 q,float power){
+  vec2 d=abs(q);
+  float r=max(d.x,d.y);
+  if(r<.5)return 1.;
+  if(min(d.x,d.y)>.5)return r<1.5?.069*power:0.;
+  return r<1.5?.27+.28*power:r<2.5?.23*power:0.;
+}
 float glint(vec2 pos,vec2 centre,float power){
-  vec2 stepAt=abs(floor(pos*2.)-floor(centre*2.));
-  float radius=max(stepAt.x,stepAt.y);
-  if(radius<.5)return 1.;
-  if(min(stepAt.x,stepAt.y)>.5)return radius<1.5?.069*power:0.;
-  return radius<1.5?.27+.28*power:radius<2.5?.23*power:0.;
+  vec2 c=centre*2.-.5;
+  vec2 q=floor(pos*2.)-floor(c);
+  vec2 f=smoothstep(vec2(.09),vec2(.91),fract(c));
+  float a=mix(crossLight(q,power),crossLight(q-vec2(1.,0.),power),f.x);
+  float b=mix(crossLight(q-vec2(0.,1.),power),crossLight(q-1.,power),f.x);
+  return mix(a,b,f.y);
 }
 
-vec3 inlay(vec2 xy,vec2 eye,float sec,float charge){
-  vec2 pos=xy*64.;
+vec2 pointAt(float side,float s,float w){
+  return .5*vec2(s*side-w,s*side+w);
+}
+
+// 广阔的暗色保留给星群间的空隙。近层的一颗方星使暗槽在物品栏尺寸下仍能读出来。
+vec3 firmament(vec2 pos,vec2 eye,float sec,float charge,float level){
   vec2 cell=floor(pos*2.)*.5;
   float mist=field(cell*.34+eye*.2+vec2(.12,-.027)*sec);
   float light=.5+.5*sin(sec*.32+cell.x*.28+cell.y*.16+mist*3.);
   vec3 ground=mix(vec3(.0009,.002,.007),vec3(.006,.022,.044),mist*light);
-  vec3 shine=vec3(0.);
-  for(int i=0;i<5;i++)shine+=skyCell(pos,eye,float(i),sec);
   float side=sign(pos.x+pos.y);
+  vec3 shine=vec3(0.);
+  vec2 shift=pointAt(side,level*1.43,-level*.67);
+  for(int i=0;i<5;i++)shine+=skyCell(pos-shift*float(i),eye,float(i),sec);
   float pulse=.5+.5*sin(sec*4.3+side*.97);
   float s=40.+.78*sin(sec*1.26+side);
-  float w=2.69-.65*(s-40.);
-  vec2 anchor=.5*vec2(s*side-w,s*side+w)-eye*.45;
-  float beacon=glint(pos,anchor,pulse)*(.83+.49*pulse+charge);
-  float grain=max(fwidth(xy).x,fwidth(xy).y)*128.;
+  vec2 anchor=pointAt(side,s,2.69-.65*(s-40.))-eye*.45;
+  float beacon=glint(pos,anchor,pulse)*(.91+.63*pulse+charge)*(1.-.73*level);
+  float grain=max(fwidth(pos).x,fwidth(pos).y)*2.;
   float density=1.-smoothstep(.56,1.37,grain);
   return ground+mix(vec3(.017,.031,.043),shine,density)*(1.08+1.83*charge)
     +vec3(.47,.95,1.27)*beacon;
 }
 
-// 连接段共用同一条由握点向外推进的宽光带。边沿只透出深青，不再形成孤立白点。
-vec3 current(vec2 xy,float strength,float sec,float charge){
-  vec2 cells=floor((xy+.5)*64.);
-  float run=abs(cells.x+cells.y-63.);
-  float wave=.5+.5*sin(3.2*sec-run*.212);
-  vec3 deep=vec3(.001,.024,.041);
-  vec3 glow=vec3(.064,.75,.72)*(.59+.39*wave+charge*.89);
-  float side=sign(xy.x+xy.y);
-  float progress=fract(sec*.91+.147*side);
-  float s=12.+progress*17.;
-  float w=19.55-.347*s;
-  float spark=glint(xy*64.,.5*vec2(s*side-w,s*side+w),.79);
-  spark*=smoothstep(.0,.13,progress)*(1.-smoothstep(.77,.99,progress));
-  return deep+glow*strength*strength+vec3(.035,.127,.097)*strength
-    +vec3(.87,1.28,1.12)*spark*(1.48+.6*charge);
+// 星髓的流星分列两侧，沿暗槽逐步抵达外端。蓄力前后都由同一套姿态取值。
+vec3 river(vec2 pos,float level,float charge){
+  float side=sign(pos.x+pos.y);
+  float head=14.+30.*level+side*.72;
+  float intensity=0.;
+  for(int i=0;i<3;i++){
+    float s=head-float(i)*2.94;
+    vec2 at=pointAt(side,s,16.-.0087*s*s);
+    intensity+=glint(pos,at,.95)*pow(.45,float(i));
+  }
+  float tail=abs(abs(pos.x+pos.y)-head);
+  float veil=1.-smoothstep(0.,7.6,tail);
+  return (vec3(.007,.041,.079)*veil+vec3(.63,1.12,1.49)*intensity)*
+         smoothstep(.01,.2,level)*(.97+.69*charge);
+}
+
+// 断星的光脉在握点两侧错开，穿过透明感的细腰和黑色镶面，越过副梢后点亮主梢。
+vec3 enamel(vec3 material,vec3 grain,vec2 eye,float sec,float charge){
+  vec2 p=grain.xy*64.;
+  float side=sign(p.x+p.y);
+  float s=mod(elapsed*17.3+7.+side*1.93,55.)+10.;
+  float kind=floor(grain.z+.5);
+  if(kind==${inlay.tip}.||kind==${inlay.spur}.){
+    float u=kind==${inlay.tip}.?60.3:45.;
+    float flash=1.-smoothstep(.13,3.94,abs(s-u));
+    return material+vec3(.32,1.36,1.65)*flash;
+  }
+  float level=kind==${inlay.river}.?draw*smoothstep(.01,.19,charge):0.;
+  vec3 c;
+  if(grain.z<0.){
+    vec2 cell=floor(p)+.5;
+    float wave=.5+.5*sin(3.2*sec-abs(cell.x+cell.y)*.212);
+    vec3 pulse=vec3(.064,.75,.72)*(.59+.39*wave+charge*.89);
+    float strength=-grain.z;
+    c=vec3(.001,.024,.041)+pulse*strength*strength+vec3(.035,.127,.097)*strength;
+  }else{
+    c=firmament(p,eye,sec,charge,level);
+    if(kind==${inlay.river}.)return c+river(p,level,charge);
+    if(kind==${inlay.sky}.)return c;
+  }
+  float d=s<35.?19.7-.4*s:s<48.?5.7-.79*(s-35.):s<53.?-4.57-.15*(s-48.):-5.32+.55*(s-53.);
+  float spark=glint(p,pointAt(side,s,d),.79);
+  spark*=smoothstep(10.,14.,s)*(1.-smoothstep(54.,60.5,s));
+  return c+vec3(.78,1.25,1.27)*spark*(1.32+.52*charge);
 }`;

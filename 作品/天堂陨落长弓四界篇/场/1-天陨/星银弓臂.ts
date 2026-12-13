@@ -2,7 +2,8 @@
 // 轮廓的三列是离握点的格差、中脊位置、投影半宽。两端的弦挂点都落在 (48,-8) 附近。
 import { lerp } from '@engine/core/数学.ts';
 
-// 暗芯正值表示星空，负值表示青色光脉的亮度。
+// 正值区分几种嵌在格面的光效，负值给青色光脉的亮度。星银本身不带光效标记。
+export const inlay={sky:1,river:2,channel:3,tip:4,spur:5} as const;
 export type LimbCell = {colour:number; depth:number; core?:number};
 const halfDepth=[.63/32,.85/32,1.02/32];
 const silverOutline=[

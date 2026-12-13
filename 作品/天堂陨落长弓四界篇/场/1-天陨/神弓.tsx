@@ -4,7 +4,7 @@ import * as T from 'three';
 import { useMemo, useEffect } from 'react';
 import { lerp } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { releaseSec } from './时间线.ts';
+import { receiveSec,releaseSec } from './时间线.ts';
 import { skyInlay } from './星弓/星野.ts';
 import { silverCells,type LimbCell } from './星银弓臂.ts';
 
@@ -146,8 +146,7 @@ void main(){
   float cyan=smoothstep(.08,.29,paint.g-paint.r);
   vec3 metal=paint*light+vec3(.006,.008,.019)*(.28+.72*light);
   vec3 colour=mix(metal,paint*light*1.58,cyan);
-  if(grain.z>.5)colour=inlay(grain.xy,eye,time,charge);
-  if(grain.z<-.001)colour=current(grain.xy,-grain.z,time,charge);
+  if(abs(grain.z)>.001)colour=enamel(colour,grain,eye,time,charge);
   gl_FragColor=vec4(colour,1.);
 }`;
 
@@ -159,7 +158,8 @@ export function Relic({time,charge,draw,tones,breath,limbs}:{
   useEffect(()=>()=>geo.dispose(),[geo]);
   return <mesh geometry={geo} frustumCulled={false}>
     <shaderMaterial side={T.DoubleSide} vertexShader={vertex} fragmentShader={fragment}
-      uniforms={{time:{value:time},charge:{value:charge},pull:{value:flexAt(time,draw)},
+      uniforms={{time:{value:time},elapsed:{value:time-receiveSec},draw:{value:draw},
+        charge:{value:charge},pull:{value:flexAt(time,draw)},
         breath:{value:breath},prism:{value:tones.map(v=>new T.Vector3(...v))}}}/>
   </mesh>;
 }

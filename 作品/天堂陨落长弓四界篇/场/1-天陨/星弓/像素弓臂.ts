@@ -2,7 +2,7 @@
 // 待机图以纯黑纹素表示无尽暗芯。原图遮罩只覆盖那十格弦，握把的青色保留。
 import { lerp } from '@engine/core/数学.ts';
 import type { Png } from '@engine/model/贴图.ts';
-import { silverCells,silverEdgeAt,type LimbCell } from '../星银弓臂.ts';
+import { inlay,silverCells,silverEdgeAt,type LimbCell } from '../星银弓臂.ts';
 
 export function classicCells(raw:Png,mask:Png){
   const cells:(LimbCell|undefined)[]=new Array(64*64);
@@ -10,20 +10,21 @@ export function classicCells(raw:Png,mask:Png){
     const i=4*((x>>2)+16*(y>>2));
     if(!raw.px[i+3]||mask.px[i])continue;
     const colour=raw.px[i]*65536+raw.px[i+1]*256+raw.px[i+2];
-    cells[y*64+x]={colour,depth:(colour ? 1 : .81)/32,core:colour?0:1};
+    cells[y*64+x]={colour,depth:(colour ? 1 : .81)/32,core:colour?0:inlay.sky};
   }
   return cells;
 }
 
 const steel=[0x0a0c16,0x171b27,0x29323f,0x404958,0x5b6877,0x7e8c9e,0xa3b0c1,0xcedbe6,0xf2fbff];
 const armour=(level:number):LimbCell=>({depth:(level<1 ? .67 : level<4 ? .91 : 1.06)/32,colour:steel[level]});
-const dark:LimbCell={depth:.65/32,colour:0,core:1};
+const channel:LimbCell={depth:.65/32,colour:0,core:inlay.channel};
+const river:LimbCell={depth:.65/32,colour:0,core:inlay.river};
 // 回弹时弦会掠过主梢靠内的第二个拐角，沿该格所在行补齐到弦口。
 const stringSeat=(s:number,d:number)=>s>=42&&s<=49&&d>=-10&&d<=-7&&s+d>=35;
 
 // 从已落格的暗芯向外数一格做银棱。若直接按连续曲线的距离上色，斜边换阶处容易断一格。
 function inlayEdge(cells:(LimbCell|undefined)[]){
-  const hasSky=(x:number,y:number)=>x>=0&&y>=0&&x<64&&y<64&&cells[64*y+x]?.core===1;
+  const hasSky=(x:number,y:number)=>x>=0&&y>=0&&x<64&&y<64&&(cells[64*y+x]?.core??0)>0;
   cells.forEach((cell,i)=>{
     if(!cell||cell.core)return;
     const x=i%64,y=Math.floor(i/64),s=Math.abs(x-y);
@@ -53,8 +54,8 @@ export function marrowCells(){
     const i=y*64+x;
     if(rim<0&&!stringSeat(s,d))continue;
     const inset=Math.abs(offset+.17);
-    const inlay=s<50&&inset<Math.min(3.07,width-2.96);
-    cells[i]=inlay?dark:armour(rim<1.55?0:s<22?1:s<40?2:s<50?3:5);
+    const inside=s<50&&inset<Math.min(3.07,width-2.96);
+    cells[i]=inside?river:armour(rim<1.55?0:s<22?1:s<40?2:s<50?3:5);
   }
   return inlayEdge(cells);
 }
@@ -95,7 +96,7 @@ function splitAt(s:number,d:number){
   }
   if(s<53&&across<Math.min(3.06,edge.half-2.22)){
     if(s<=31&&across<1.52)return {depth:.64/32,colour:0,core:-(32-s)*.153};
-    return dark;
+    return channel;
   }
   if(s>=54)return armour(rim<.67?0:rim<1.4?3:e<0?6:8);
   return armour(rim<1.46?0:s>=47?4:s>=35?3:2);
@@ -124,9 +125,14 @@ export function splitCells(){
   hook.forEach((row,y)=>{
     for(let i=0;i<row.length;i++){
       const x=64-row.length+i;
-      const cell=row[i]==='X'?dark:armour(Number(row[i]));
+      const cell=row[i]==='X'?channel:armour(Number(row[i]));
       cells[y*64+x]=cells[x*64+y]=cell;
     }
   });
+  // 主梢两格、副梢一格。光点掠过时提亮银面，保持原有的方形剪影。
+  for(const [x,y,mark] of [[62,1,inlay.tip],[61,2,inlay.tip],[50,5,inlay.spur]]){
+    const cell=cells[y*64+x]!;
+    cells[y*64+x]=cells[x*64+y]={...cell,core:mark};
+  }
   return cells;
 }
