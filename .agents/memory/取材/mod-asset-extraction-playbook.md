@@ -12,7 +12,7 @@ type: project
 - 2026-12-13《天堂陨落长弓》取材复盘。先查用户给的原包、`sourcing/jars.toml` 和数据根 `game/缓存/mods/`，缺版本再查 Modrinth、CurseForge。确认来源、用途与许可后，提取走 `anim extract`。缺导入器时先核对原件格式。把导出的模型和实机或 Wiki 同视角对照，逐项看比例、朝向、贴图、发光层和动作。别用手搭建筑、相近怪物替换点名的天境地牢、雏型蜂巢思维。
 - 下模组：Modrinth API 的 `game_versions` 要 `curl --get --data-urlencode`；CurseForge 独占的用 `api.cfwidget.com/<项目ID>` 查文件 ID，再从 `mediafilez.forgecdn.net/files/<前4位>/<其余去前导0>/<文件名>` 下。
 - zsh 循环变量别叫 `path`。
-- 镜头改动抽十几帧看（`anim still` 一次给多个帧号）；对照实机画面用取材 mod 截图（屏幕截图那条路会被游戏菜单卡死）。
+- 镜头变动按 [review-round](../../../.claude/skills/review-round/SKILL.md) 看片。只核模型时用 `anim still` 对照相同姿态、角度与光照，细处用 `--tele`。实机参考用取材模组截图，避免被游戏菜单干扰（2026-12-13）。
 
 ## 各类资产
 - Java 方块、物品模型（`BlockModel`）：按方块状态取朝向；`shade:false` 的面用不受光材质，否则假阴影叠光照黑成一团。
