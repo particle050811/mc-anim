@@ -117,7 +117,9 @@ function plan(realm:Realm){
 const header=/* glsl */ `
 uniform float ridgeSec;
 attribute vec4 rBed,rForm,rLight,rRim,rFlight,rSpin;
-varying vec4 fleshUV, climate;
+varying vec4 fleshUV;
+// 增生丘的细侧面有时只覆盖一个子采样。把受光和高度插值留在面内，避免外推的亮度被泛光放大成孤立红点。
+centroid varying vec4 climate;
 varying vec3 damage;
 vec3 twistRidge(vec3 p,vec3 axis,float sn,float cs){
   return p*cs+cross(axis,p)*sn+axis*dot(axis,p)*(1.-cs);
@@ -184,7 +186,8 @@ damage=vec3(coal,heatBurst,max(.0,rLight.w-h));
 
 const pigment=/* glsl */ `
 uniform sampler2D muscle, sinew;
-varying vec4 fleshUV, climate;
+varying vec4 fleshUV;
+centroid varying vec4 climate;
 varying vec3 damage;
 `;
 const surface=/* glsl */ `
