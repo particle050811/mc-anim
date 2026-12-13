@@ -291,7 +291,7 @@ const skinMap = entityTexture(model.texture);
 const glowBone = (name: string) => name.startsWith('ysmGlow') && !name.includes('Tail');
 
 export { grasp };
-export function WineFox({time,state,sceneSec}:{time:number;state:ReturnType<typeof witchAt>;sceneSec:number}) {
+export function WineFox({time,state,sceneSec,floating=false}:{floating?:boolean;time:number;state:ReturnType<typeof witchAt>;sceneSec:number}) {
   const { pose, center, phase, power, bowRotation, jewel, artScale } = state;
   const sec = time-poseOrigin;
   const blade=smoothstep(5.335,5.63,sceneSec-craftExtension);
@@ -302,10 +302,12 @@ export function WineFox({time,state,sceneSec}:{time:number;state:ReturnType<type
   const energy=.77+.23*smoothstep(2.99,3.60,sec)-.57*quiet;
   return <group>
     <group visible={time>=grasp}>
-    <GroundShadow at={leftBoot} yaw={rad(7)} wide={.35} long={.50} shade={.92}/>
-    <GroundShadow at={state.boot} yaw={state.footYaw} wide={.35} long={.50} shade={.92-.49*state.air}/>
-    <GroundShadow at={vec(-.09,0,.13)} yaw={-.4} wide={1.68} long={2.18} shade={.65}/>
-    <GroundShadow at={vec(-.24,0,.45)} yaw={-.65} wide={.94} long={1.9} shade={.39}/>
+    {!floating&&<>
+      <GroundShadow at={leftBoot} yaw={rad(7)} wide={.35} long={.50} shade={.92}/>
+      <GroundShadow at={state.boot} yaw={state.footYaw} wide={.35} long={.50} shade={.92-.49*state.air}/>
+      <GroundShadow at={vec(-.09,0,.13)} yaw={-.4} wide={1.68} long={2.18} shade={.65}/>
+      <GroundShadow at={vec(-.24,0,.45)} yaw={-.65} wide={.94} long={1.9} shade={.39}/>
+    </>}
     <group rotation={[-Math.PI/2, 0, 0]}>
       <BedrockEntity model={model} scale={units} bonePose={pose} bendChains={chains} isGlowSkeleton={glowBone}/>
     </group>
@@ -345,6 +347,12 @@ export function quietWitch(sec:number,props:CastProps){
   pose.FLongHair={rot:[2.8*breeze,2.3*breath,-4*breeze]};
   pose.FLongRightHair={rot:[4+4*breath,4*breeze,-6-3*breath]};
   pose.FLongLeftHair={rot:[8+4*breeze,-3*breath,8+3*breeze]};
+  // 双脚悬空，膝盖与垂足的摆动落后于躯干，不能沿用落地时的跨步和脚底投影。
+  const sway=Math.sin(2.09*sec-1.12);
+  poseLimb(pose,'Left',vec(-.13,.089+.034*sway,-.082),vec(-.34,0,-1),rad(3));
+  poseLimb(pose,'Right',vec(.115,.155+.027*Math.sin(2.09*sec-1.88),.21),vec(.51,0,-1),rad(-8));
+  pose.LeftFoot={rot:[17+3*sway,-3,0]};
+  pose.RightFoot={rot:[25-2*sway,8,0]};
   const bonesAt=boneMatrixTable(model.bones,['LeftArm','RightArm','Head'],pose);
   const shoulder=joint(bonesAt('LeftArm'));
   const other=joint(bonesAt('RightArm'));

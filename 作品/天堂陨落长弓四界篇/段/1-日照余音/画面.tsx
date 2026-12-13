@@ -9,7 +9,13 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { Stage,Sky } from '../../场/1-天陨/星幕.tsx';
 import { EclipseRemnants } from '../../场/1-天陨/日蚀残片.tsx';
 import { novaBearing } from '../../场/1-天陨/耀变.ts';
-import { skyAngle,bearing,stageYaw,cloudBase,cloudDepth } from '../../场/1-天陨/起弓点.ts';
+import { skyAngle,bearing,stageYaw } from '../../场/1-天陨/起弓点.ts';
+import {useBlockGlow,useSelfLight} from '@engine/light/光照配比.ts';
+import {useHeightFog} from '@engine/light/高度雾.ts';
+import {BreakableWorld} from '../../场/1-天陨/大地崩解.tsx';
+import {ScorchedRim} from '../../场/1-天陨/焚痕.tsx';
+import {anchor} from '../../场/1-天陨/地形.ts';
+import {drift,restView} from './地形视图.ts';
 import { daySky } from '../../场/1-天陨/四界.tsx';
 import { Clouds } from '../../场/1-天陨/体积云.tsx';
 import { WineFox,quietWitch } from '../../场/1-天陨/酒狐.tsx';
@@ -23,16 +29,14 @@ const dust=Array.from({length:282},()=>({
 function LastLight({sec}:{sec:number}){
   const t=9.1+sec;
   const camera=useThree(s=>s.camera) as T.PerspectiveCamera;
-  const axis=new T.Vector3(0,1,0);
-  const move=1-(1-Math.min(1,sec/3.75))**2;
-  const yaw=rad(44+5*move),pan=rad(27+2*move);
-  const d=1.98+.39*move;
-  const eye=new T.Vector3(Math.sin(yaw)*d,.64-.025*move,Math.cos(yaw)*d);
-  const sight=new T.Vector3(-Math.sin(pan),.415-.023*move,-Math.cos(pan));
-  camera.near=.035;camera.far=4400;camera.fov=53+move;
-  camera.position.copy(eye).applyAxisAngle(axis,stageYaw);
-  camera.lookAt(sight.applyAxisAngle(axis,stageYaw).add(camera.position));
-  camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  const stage=anchor('earth');
+  const view=restView(sec);
+  const center=view.place(camera,16/9);
+  const [x,y,z]=drift(sec);
+  const lift=.072*Math.sin(2.09*sec-.4)+.106*smoothstep(.25,1.68,sec);
+  useBlockGlow(.73);
+  useSelfLight(.081);
+  useHeightFog({start:0,halfLife:1,density:0});
   const state=quietWitch(sec,{bearing,skyAngle,artScale:1.035});
   const sparks:GlowItem[]=[];
   const air=1-smoothstep(.6,3.63,sec);
@@ -43,17 +47,22 @@ function LastLight({sec}:{sec:number}){
       color:[2.76,1.61,.41]});
   }
   return <>
-    <Sky sec={t} fragment={daySky} params={{superheat:0,chartReveal:1,clearSky:1,heaven:0,floorAngle:1.2}}/>
+    <fog attach="fog" args={['#f2d1ad',68,1260]}/>
+    <Sky sec={t} fragment={daySky} params={{superheat:0,chartReveal:1,clearSky:1,heaven:0,floorAngle:(y+174)/view.farM}}/>
     <EclipseRemnants sec={t}/>
-    <Clouds mode="earth" sec={t} origin={[0,0,0]} bottom={cloudBase} thickness={cloudDepth} light={novaBearing} day={1} alpha={.89}/>
+    <Clouds mode="earth" sec={t} origin={stage} bottom={549} thickness={154} light={novaBearing} day={1} alpha={.89}/>
     <hemisphereLight args={['#b7d3ff','#cc9983',1.16]}/>
     <directionalLight color="#ffe1a3" intensity={3.15} position={novaBearing}/>
-    <group rotation={[0,stageYaw-rad(61),0]}>
-      <directionalLight color="#b1d7ff" position={[3.6,2,2]} intensity={.75}/>
-      <directionalLight color="#ffdc9f" position={[-4,1,-1]} intensity={1.17}/>
-      <directionalLight color="#ffba68" position={[.2,2,-3]} intensity={1.37}/>
-      <WineFox time={14+sec} state={state} sceneSec={50.2+sec}/>
-      <GlowQuads items={sparks} nearFade={[.29,.64]}/>
+    <BreakableWorld realm="earth" sec={t} view={view} center={center}/>
+    <group position={stage}>
+      <ScorchedRim realm="earth" sec={t}/>
+      <group position={[x,y+lift,z]} rotation={[0,stageYaw-rad(61),0]}>
+        <directionalLight color="#b1d7ff" position={[3.6,2,2]} intensity={.75}/>
+        <directionalLight color="#ffdc9f" position={[-4,1,-1]} intensity={1.17}/>
+        <directionalLight color="#ffba68" position={[.2,2,-3]} intensity={1.37}/>
+        <WineFox floating time={14+sec} state={state} sceneSec={50.2+sec}/>
+        <GlowQuads items={sparks} nearFade={[.29,.64]}/>
+      </group>
     </group>
   </>;
 }
@@ -62,7 +71,7 @@ export default definePicture(seg,soundUrl,()=>{
   const {sec}=useSeg(seg);
   const end=smoothstep(2.98,4.44,sec);
   return <AbsoluteFill style={{background:'#000'}}>
-    <Stage optics={{focus:2.35,iris:.002,falloff:.52}} strength={lerp(.32,.44,smoothstep(2.42,2.86,sec))} exposure={.95}>
+    <Stage optics={{focus:2.35,iris:.00034,falloff:.52}} strength={lerp(.32,.44,smoothstep(2.42,2.86,sec))} exposure={.95}>
       <LastLight sec={sec}/>
     </Stage>
     {end>0&&<AbsoluteFill style={{background:'#000',opacity:end}}/>}
