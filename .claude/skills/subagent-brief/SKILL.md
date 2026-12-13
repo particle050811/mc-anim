@@ -56,5 +56,5 @@ description: 派子 Agent（或交给 Gemini、Codex）时任务书的通用部�
 ## 派给谁、几个
 
 - 看画面派 Max 档（effort max，用户 12-03 定）；别的照默认，用户点名档位才设。
-- 并行几个按机器负载定（`.agents/memory/决策/0012-调度.md`）：显卡只有一块，几个都要出图的同时派不会变快。
+- 子 Agent 个数尽量开大（用户 12-12 定）：显卡不一定是瓶颈，Codex 时常卡顿、网络也不稳，多开几路能互相顶上。出图那一步由渲染闸排队，不用靠少派 Agent 来限流；只有机器真的超载（看内存、交换区、温度，见 `.agents/memory/决策/0012-调度.md`）才收。
 - 交给 Gemini、Codex：它们先读 `AGENTS.md`；任务书另附一段能直接贴给它的开场提示词，交接夹放 agent-context 的 `references/<项目>/`（会话临时目录会被清）。审它交回来的照 `intake-check` 技能。
