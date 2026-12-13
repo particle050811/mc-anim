@@ -2,6 +2,7 @@
 // 物品轴 s 沿左下到右上，w 朝弓背。顶点和弦梢的目标位置使用同一个弧度函数。
 import * as T from 'three';
 import { useMemo, useEffect } from 'react';
+import { lerp } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { releaseSec } from './时间线.ts';
 import { skyInlay } from './星弓/星野.ts';
@@ -35,7 +36,7 @@ export function relicGeometry(cells:(LimbCell|undefined)[]=silverCells()){
       positions.push(x,y,z);
       tension.push(...objectPoint(s,w,z));
       normals.push(...normal);
-      cores.push(normal[2]||core<0?core:0);
+      cores.push(normal[2]!==0||core<0 ? core : 0);
       colours.push(colour.r,colour.g,colour.b);
     }
     indices.push(base,base+1,base+2,base,base+2,base+3);
@@ -61,18 +62,25 @@ export function relicGeometry(cells:(LimbCell|undefined)[]=silverCells()){
     wall(x0,y0,x1,y0,[0,-1,0]);wall(x1,y1,x0,y1,[0,1,0]);
   });
 
-  // 沿用星河弓的流彩弦。三个截面的中心正好对应下梢、手指和上梢。
+  // 原纹版的弦头贴着大方格的角。若外棱超出实心格，仅在已进入弓臂的末段收窄，中心仍落在原锚点。
   const radius=.0027, inset=radius*.46;
+  const taper=[-1,1].some(side=>{
+    const [x,y]=objectPoint(side*root,threadAt(0)-radius,0);
+    return !height(Math.floor((x+.5)*64),Math.floor((.5-y)*64));
+  });
   const corners=[
     [-radius+inset,radius],[radius-inset,radius],[radius,radius-inset],[radius,-radius+inset],
     [radius-inset,-radius],[-radius+inset,-radius],[-radius,-radius+inset],[-radius,radius-inset],
   ];
-  for(const side of [-1,0,1]){
+  for(const side of taper?[-1,-.972,0,.972,1]:[-1,0,1]){
     const base=positions.length/3;
-    const [s,w]=side?stringPin(side,1):[0,threadAt(1)];
+    const extent=Math.abs(side);
+    const [pinS,pinW]=stringPin(Math.sign(side),1);
+    const s=pinS*extent,w=extent===1?pinW:lerp(threadAt(1),pinW,extent);
+    const scale=taper&&extent===1 ? .04 : 1;
     for(const [offset,z] of corners){
-      positions.push(...objectPoint(side*root,threadAt(0)+offset,z));
-      tension.push(...objectPoint(s,w+offset,z));
+      positions.push(...objectPoint(side*root,threadAt(0)+offset*scale,z*scale));
+      tension.push(...objectPoint(s,w+offset*scale,z*scale));
       // 零法线标出弦。此时只读第一通道作为光色坐标。
       normals.push(0,0,0);
       cores.push(0);
@@ -82,7 +90,7 @@ export function relicGeometry(cells:(LimbCell|undefined)[]=silverCells()){
       const a=base+j,b=base+(j+1)%8;
       indices.push(a-8,b-8,b,a-8,b,a);
     }
-    if(side!==0)for(let j=1;j<7;j++)indices.push(base,base+j,base+j+1);
+    if(extent===1)for(let j=1;j<7;j++)indices.push(base,base+j,base+j+1);
   }
   const geo=new T.BufferGeometry();
   geo.setIndex(indices);

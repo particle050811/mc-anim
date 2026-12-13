@@ -18,6 +18,27 @@ export function classicCells(raw:Png,mask:Png){
 const steel=[0x0a0c16,0x171b27,0x29323f,0x404958,0x5b6877,0x7e8c9e,0xa3b0c1,0xcedbe6,0xf2fbff];
 const armour=(level:number):LimbCell=>({depth:(level<1 ? .67 : level<4 ? .91 : 1.06)/32,colour:steel[level]});
 const dark:LimbCell={depth:.65/32,colour:0,core:1};
+// 回弹时弦会掠过主梢靠内的第二个拐角，沿该格所在行补齐到弦口。
+const stringSeat=(s:number,d:number)=>s>=42&&s<=49&&d>=-10&&d<=-7&&s+d>=35;
+
+// 从已落格的暗芯向外数一格做银棱。若直接按连续曲线的距离上色，斜边换阶处容易断一格。
+function inlayEdge(cells:(LimbCell|undefined)[]){
+  const hasSky=(x:number,y:number)=>x>=0&&y>=0&&x<64&&y<64&&cells[64*y+x]?.core===1;
+  cells.forEach((cell,i)=>{
+    if(!cell||cell.core)return;
+    const x=i%64,y=Math.floor(i/64),s=Math.abs(x-y);
+    if(s<15)return;
+    const inner=hasSky(x-1,y)||hasSky(x,y-1);
+    const outer=hasSky(x+1,y)||hasSky(x,y+1);
+    const corner=hasSky(x-1,y-1)||hasSky(x+1,y+1)||hasSky(x+1,y-1)||hasSky(x-1,y+1);
+    if(!inner&&!outer&&!corner)return;
+    const level=s<19?3:s<25?4:s<34?5:s<40?6:7;
+    const shine=(s>=27&&s<=30)||(s>=42&&s<=46);
+    const tint=outer?level+1:inner?level:level-2;
+    cells[i]=armour(Math.min(8,tint+(shine?1:0)));
+  });
+  return cells;
+}
 
 // 细阶弓身顺着星银弓的原轮廓。两肩各向外多一格钢边，空出完整的星空暗槽。
 export function marrowCells(){
@@ -26,31 +47,25 @@ export function marrowCells(){
     const s=Math.abs(x-y),d=63-x-y;
     const edge=silverEdgeAt(s);
     if(!edge||s<14)continue;
-    const offset=d-edge.mid,outer=offset>0;
-    const width=edge.half+(s<20?.64:s<40?1.34:s<48?1:.43);
+    const offset=d-edge.mid;
+    const width=edge.half+(s<20 ? .64 : s<40 ? 1.51 : s<48 ? 1.24 : .56);
     const rim=width+.72-Math.abs(offset);
     const i=y*64+x;
-    if(rim<0)continue;
+    if(rim<0&&!stringSeat(s,d))continue;
     const inset=Math.abs(offset+.17);
-    if(s<50&&inset<Math.min(3.33,width-2.46)){
-      cells[i]=dark;
-      continue;
-    }
-    if(s>=50&&cells[i])continue;
-    const glint=(s>=26&&s<30)||(s>=41&&s<46);
-    const level=(s<20?1:s<26?2:s<35?3:s<41?4:5)+(outer?1:0)+(glint?1:0);
-    cells[i]=armour(rim<1.49?0:rim<2.31?Math.max(1,level-2):Math.min(8,level+1));
+    const inlay=s<50&&inset<Math.min(3.07,width-2.96);
+    cells[i]=inlay?dark:armour(rim<1.55?0:s<22?1:s<40?2:s<50?3:5);
   }
-  return cells;
+  return inlayEdge(cells);
 }
 
 type Rib=readonly [s:number,inner:number,outer:number];
 const main:readonly Rib[]=[
   [11,10,20],[14,11,18],[17,11,16],[22,9,14],[25,7,15],[29,4,15],
-  [35,-.8,12],[40,-5,8.5],[44,-8,4.5],[48,-11,.3],
-  [53,-10,-2.9],[56,-7.6,-2.8],[60,-3.3,-1.1],[62,-1,0],
+  [35,-.8,12],[40,-4.6,8.5],[44,-7.65,4.2],[48,-10.54,1.3],
+  [53,-10.1,-.59],[56,-7.4,.25],[59,-4,.05],[61,-2,.15],[62,-1,-.5],
 ];
-const spur:readonly Rib[]=[[33,11,12],[36,7,13],[41,6,13],[45,8,13],[49,12,13]];
+const spur:readonly Rib[]=[[36,9,9.9],[39,5.7,10.9],[43,5.4,10.5],[47,7.1,10.1],[49,8.9,9.6]];
 function section(rows:readonly Rib[],s:number){
   if(s<rows[0][0])return;
   const index=rows.findIndex(row=>row[0]>=s);
@@ -64,27 +79,26 @@ function section(rows:readonly Rib[],s:number){
 function splitAt(s:number,d:number){
   const edge=section(main,s);
   if(!edge)return;
-  const e=d-edge.mid,across=Math.abs(e),rim=edge.half+.73-across;
+  const e=d-edge.mid,across=Math.abs(e);
+  const rim=Math.max(edge.half+.73-across,stringSeat(s,d) ? .57 : -1);
   const side=section(spur,s);
   if(side&&rim<1.5){
     const crest=side.half+.61-Math.abs(d-side.mid);
-    if(crest>0)return armour(crest<1.25?0:d>side.mid?6:3);
+    if(crest>0)return armour(crest<.88?0:d>=side.mid?6:3);
   }
   if(rim<0)return;
   if(s<=26){
     if(s<=14&&rim<1.22)return armour(0);
     if(s>=24&&rim<1.63)return armour(1);
-    const weight=across<.93?1:across<1.94?.53:.15;
+    const weight=across<1.09 ? 1 : across<2.02 ? .58 : .21;
     return {depth:(.36+.38*weight)/32,colour:0x147579,core:-weight};
   }
-  if(s<52&&across<Math.min(3.44,edge.half-2.09)){
-    if(s<=31&&across<1.34)return {depth:.64/32,colour:0,core:-(32-s)*.13};
+  if(s<53&&across<Math.min(3.06,edge.half-2.22)){
+    if(s<=31&&across<1.52)return {depth:.64/32,colour:0,core:-(32-s)*.153};
     return dark;
   }
-  const high=s>=46?6:s>=39?5:s>=34?4:3;
-  if(rim<1.48)return armour(0);
-  if(rim<2.5)return armour(Math.max(1,high-2));
-  return armour(Math.min(8,high+(e>0?1:0)+(s>=43&&s<=49?1:0)));
+  if(s>=54)return armour(rim<.67?0:rim<1.4?3:e<0?6:8);
+  return armour(rim<1.46?0:s>=47?4:s>=35?3:2);
 }
 export function splitCells(){
   const cells:(LimbCell|undefined)[]=silverCells();
@@ -92,5 +106,5 @@ export function splitCells(){
     const s=Math.abs(x-y),d=63-x-y;
     if(s>=11)cells[y*64+x]=splitAt(s,d);
   }
-  return cells;
+  return inlayEdge(cells);
 }
