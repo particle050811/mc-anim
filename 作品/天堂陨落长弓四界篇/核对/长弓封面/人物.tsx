@@ -1,5 +1,5 @@
 // 封面 1280×720。机位由双眼中心、原道具轴线和右上方月缘三个投影约束求得。
-// 正片沿用星河弓。封面按 12 月 13 日的选择使用无尽贪婪原包的蓄力贴图，单独取酒狐睁眼时的表情。
+// 封面的持弓独立于正片。封面按 12 月 13 日的选择使用无尽贪婪原包的蓄力贴图，单独取酒狐睁眼时的表情。
 import * as T from 'three';
 import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { deg, mulberry32, rad } from '@engine/core/数学.ts';
@@ -178,7 +178,7 @@ export function StarHunter({variant}:{variant:number}){
     <pointLight position={rig.at(373,234,1.85)} color="#ffebdc" intensity={.24} distance={2.48}/>
     <pointLight position={state.hand.clone().addScaledVector(state.forward,.225)} color="#6eeaff" intensity={.34} distance={2.21}/>
     <pointLight position={rig.at(796,115,3.42)} color="#ff6354" intensity={2.25} distance={4}/>
-    {/* 取正片交接起点尚未显出星河弓的物品层，人物仍取蓄满的姿势。封面只绘制这一张原物品。 */}
+    {/* 取正片交接起点尚未显出成品弓的物品层，人物仍取蓄满的姿势。封面只绘制这一张原物品。 */}
     <WineFox time={time} sceneSec={handoverSec} state={state}/>
     <group position={center} quaternion={state.bowRotation} scale={size}>
       <mesh geometry={pixelBow.g}>
