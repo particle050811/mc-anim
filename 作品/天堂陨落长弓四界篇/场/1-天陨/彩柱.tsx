@@ -197,11 +197,12 @@ function scintillation(t:number,relief:number,mix:number,amount:number,heightAt:
     const high:V3=[s.x,floor+front,s.z];
     const flare=flash(age);
     const bright=pulse*1.13;
-    glints.push({a:high,w:8.98,color:pearl,alpha:bright*(.73+2.41*flare),hot:.33},
-      {a:high,w:29.7,color:s.tint,alpha:bright*(.43+.82*flare)});
+    // 近地光核只占落点附近几格。扩散的暖光沿树冠、坡面和断口着色，
+    // 不把一张横跨数十格的相机向光片埋进起伏的地面。
+    const close=1-smoothstep(0,35,front);
+    glints.push({a:high,w:lerp(8.98,4.85,close),color:pearl,alpha:bright*(.73+2.41*flare),hot:.33,bias:5.5*close},
+      {a:high,w:lerp(29.7,13.4,close),color:s.tint,alpha:bright*(.43+.82*flare),bias:11.7*close});
     if(age < -1.e-6)continue;
-    const at:V3=[s.x,floor+2.8,s.z];
-    glints.push({a:at,w:88,color:s.tint,alpha:bright*(.13+.43*flare)});
     for(let j=0;j<12;j++){
       const a=s.phase+j*2.4;
       const rise=Math.max(0,age)*(.79+.21*Math.cos(a*14.));

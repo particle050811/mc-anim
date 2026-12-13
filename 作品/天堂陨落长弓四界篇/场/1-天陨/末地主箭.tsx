@@ -4,7 +4,7 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { CrownArrow, crownLength } from './星冠箭.tsx';
 import { crownDetail } from './密雨.tsx';
-import { islandArrowHeight, shots } from './地形.ts';
+import { endRush, islandArrowHeight, shots } from './地形.ts';
 
 const sea: Rgb=[.056,.73,1.83], amber: Rgb=[1.85,.69,.092], pearl: Rgb=[2.65,2.19,1.42];
 const ice: Rgb=[.22,1.43,2.08];
@@ -18,7 +18,8 @@ export function EndLead({sec}:{sec:number}){
   const distance=Math.hypot(x,y-h,z);
   const focus=1-smoothstep(45,247,distance);
   const age=sec-1.4, hold=1-smoothstep(.012,.112,age);
-  const width=Math.hypot(.058,distance*.0034);
+  // 广角拉高时补回主光在底片上的角宽，外圈仍按真实视锥分配。
+  const width=Math.hypot(.058,distance*.0034)*(1+.7*endRush(sec)+.31*(1-smoothstep(-2.14,-1.75,sec)));
   const depth=lerp(.0005,.574-.145*focus,smoothstep(-3.25,-1.92,sec));
   const span=lerp(.205,.074,focus);
   const reach=islandArrowHeight(sec-span)-h;
@@ -29,7 +30,7 @@ export function EndLead({sec}:{sec:number}){
   const spinRate=3.86;
   const spin=.7+sec*spinRate;
   const halo:GlowItem[]=[];
-  const amount=smoothstep(-3.28,-2.42,sec)*hold;
+  const amount=(.27+.73*smoothstep(-3.47,-2.45,sec))*hold;
   const spine=(a:number,b:number,w:number,color:Rgb,alpha:number,hot=0)=>{
     halo.push({a:[0,a,0],b:[0,b,0],w,color,alpha:amount*alpha,hot});
   };
@@ -67,7 +68,7 @@ export function EndLead({sec}:{sec:number}){
       }
     }
   }
-  const burn=hold*(.26+.74*smoothstep(-3.31,-2.4,sec));
+  const burn=hold*(.61+.39*smoothstep(-3.31,-2.4,sec));
   halo.push({a:[0,0,0],w:width*1.36,color:pearl,alpha:burn*(1.57-.87*focus+.36*release),hot:.3},
     {a:[0,0,0],w:width*4.65,color:sea,alpha:burn*(.36-.17*focus)});
   return <group position={[0,h,0]}>

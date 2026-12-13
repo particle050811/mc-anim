@@ -32,7 +32,8 @@ const faults=(()=>{
       else z+=Math.sign(dz);
       const reach=Math.hypot(x,z);
       const w=(branch?.022:.041)+rand()*.014;
-      paths.push({a,b:[x,a[1],z],at:next,off:.114+.012*reach,w,gain:(branch?.34:.65)+.27*rand()});
+      // 裂缝随岩板离开原位而熄灭。内圈先暗下去，外沿仍能看到热量向前传播。
+      paths.push({a,b:[x,a[1],z],at:next,off:Math.max(next+.037,.071+.012*reach),w,gain:(branch?.34:.65)+.27*rand()});
       if(i===4&&!branch)crack(x,z,angle+(rand()<.5?1:-1)*.93,3+Math.floor(4*rand()),true,next+.012);
       next+=.004+.005*rand();
     }
@@ -85,9 +86,10 @@ function light(t:number){
   }
   if(t<.39){
     const hit=Math.exp(-(((t-.012)/.027)**2));
-    const top:V3=[0,roofHeight+.16,0];
-    list.push({a:top,w:2.34,alpha:hit*3.66,color:core,hot:.95},
-      {a:top,w:8.7,alpha:hit*.61,color:gold});
+    const top:V3=[0,roofHeight+.32,0];
+    list.push({a:top,w:1.38,alpha:hit*3.21,color:core,hot:.95,bias:1.19},
+      {a:top,w:3.36,alpha:hit*.41,color:gold,bias:2.65},
+      {a:top,w:6.8,alpha:hit*.37,color:gold,bias:5.2});
     const after=smoothstep(.01,.072,t)*(1-smoothstep(.137,.357,t));
     const reach=Math.min(39,Math.max(0,roofHeight-netherHeight(roofHit+t)));
     if(after>.001)for(let i=0;i<32;i++){
@@ -112,7 +114,12 @@ function SurfaceWind({t}:{t:number}){
     {wisps.map(([x,z,height,length,width],i)=>
       <HotCloud key={i} at={[x+(t+.45)*6,roofHeight+height,z-2*t]} size={[length,height*2.28,width]}
         turn={[.01,-.43,.015]} time={.32+.34*(t+.45)} colors={skySmoke} steps={12} mass={.88}
-        seed={.71+3.131*i} opacity={(i===0?.64:.51)*weight}/>)}
+        seed={.71+3.131*i} opacity={(i===0?.60:.47)*weight}/>)
+    }
+    {wisps.slice(0,3).map(([x,z,h,length,w],i)=>
+      <HotCloud key={10+i} at={[x*2.12-11*(t+.23),roofHeight+11+4.3*i,z*2.64+17*t]}
+        size={[length*(1.02+.18*i),h*3.8,w*1.65]} turn={[.12,.37+.57*i,-.096]} steps={15}
+        time={.62+.47*(t+.44)} colors={skySmoke} mass={.78} opacity={.16*weight} seed={6.1+i*7.5}/>)}
   </>;
 }
 function Breach({sec}:{sec:number}){

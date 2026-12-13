@@ -6,6 +6,7 @@ import { area,center,plateAt } from './天境断面.ts';
 import { faces,islandBoxes,tissueLayer } from './天境方块.ts';
 import { slabMotion } from './天境崩解.ts';
 import { shelfLayer } from './体积云.tsx';
+import { OuterAirBreak } from './云下焰流.tsx';
 import { infectionPattern } from './菌床.ts';
 
 const {width,height}=area;
@@ -103,7 +104,7 @@ const vertex=/* glsl */ `
 ${slabMotion}
 attribute vec4 skin;
 varying vec3 uvTile,face,ray,rest;
-varying vec4 layer;
+varying vec4 layer,breakup;
 void main(){
   vec3 source=site.xyz+position*extent.xyz;
   vec2 uv=abs(normal.y)>.5?source.xz:(abs(normal.z)>.5?vec2(source.x,-source.y):vec2(source.z,-source.y));
@@ -116,6 +117,7 @@ void main(){
   ray=cameraPosition-world.xyz;
   rest=source;
   layer=vec4(skin.zw,extent.w,heat);
+  breakup=vec4(source.xz-slab.xz,skyTime-slab.w,burst.x);
   vec4 view=viewMatrix*world;
   // 延续地平线上的透视。极远景按视线等比收在远裁面内，保持前后顺序与 X/Y 投影。
   float depth=-view.z;
@@ -132,7 +134,7 @@ uniform highp sampler2DArray tiles;
 uniform sampler2D rock;
 uniform float skyTime;
 varying vec3 uvTile,face,ray,rest;
-varying vec4 layer;
+varying vec4 layer,breakup;
 void main(){
   #include <logdepthbuf_fragment>
   vec4 texel=texture(tiles,uvTile);
@@ -168,20 +170,45 @@ void main(){
   float horizon=exp(-abs(ray.y/dist-.015)*6.1);
   vec3 edge=mix(vec3(.27,.43,.69),vec3(.159,.076,.141)+vec3(.128,.054,.021)*horizon,fold);
   mist=mix(mist,edge,smoothstep(1960.,6100.,dist));
-  gl_FragColor=vec4(mix(c,mist,min(.83,air)),1.-smoothstep(5600.,11500.,dist));
+  vec3 viewColor=mix(c,mist,min(.83,air));
+  // 俯拍看不到多数岩板的底面，先让开裂的矿层截面发热。云不发火，亮纹锁在断片原坐标上。
+  if(layer.z==2.&&skyTime>3.49){
+    float seed=breakup.w;
+    float life=min(breakup.z-.06-.21*fract(seed*61.3),skyTime-3.49);
+    float plume=smoothstep(0.,.19,life)*(1.-.38*smoothstep(.71,1.63,life));
+    float charge=smoothstep(.27,.95,fract(seed*31.71));
+    float footprint=length(fwidth(uvTile.xy));
+    vec2 coord=rest.xz+rest.y*vec2(.71,-.36);
+    float knot=colonyBand(coord,.045,footprint);
+    float vein=colonyBand(coord.yx+8.5*knot,.092,footprint);
+    float fissure=1.-smoothstep(.034,.155,abs(.64*vein+.36*knot-.46));
+    float lip=smoothstep(18.,32.,max(abs(breakup.x),abs(breakup.y))+8.*(knot-.5));
+    float exposed=max(lip,.85*(1.-abs(normalW.y)));
+    float hotEdge=plume*charge*fissure*exposed*(.17+.83*smoothstep(.28,.63,knot));
+    // 发射光随距离单独衰减，远端仍有细亮边，厚雾中的石体保持原亮度。
+    float transmittance=exp(-.00028*dist);
+    viewColor+=vec3(2.56,.434,.043)*hotEdge*transmittance;
+    viewColor+=vec3(1.72,.82,.138)*hotEdge*hotEdge*transmittance;
+  }
+  gl_FragColor=vec4(viewColor,1.-smoothstep(5600.,11500.,dist));
 }`;
 
 type Factory=(data:Record<string,Float32Array>)=>T.InstancedBufferGeometry;
 export function DistantIslands({surface,geometryOf}:{surface:T.ShaderMaterial;geometryOf:Factory}){
   const field=useMemo(()=>{
-    const geometry=geometryOf(distantBatch());
+    const source=distantBatch();
+    const geometry=geometryOf(source);
     const material=new T.ShaderMaterial({uniforms:surface.uniforms,vertexShader:vertex,fragmentShader:fragment,transparent:true});
     const mesh=new T.Mesh(geometry,material);
     mesh.frustumCulled=false;
     mesh.layers.enable(shelfLayer);
     mesh.renderOrder=-4;
-    return {mesh,dispose(){geometry.dispose();material.dispose();}};
+    return {mesh,source,dispose(){geometry.dispose();material.dispose();}};
   },[surface,geometryOf]);
   useEffect(()=>()=>field.dispose(),[field]);
-  return <primitive object={field.mesh} dispose={null}/>;
+  const sec=surface.uniforms.skyTime.value as number;
+  return <>
+    <primitive object={field.mesh} dispose={null}/>
+    {sec>3.49&&<OuterAirBreak source={field.source} sec={sec}/>}
+  </>;
 }

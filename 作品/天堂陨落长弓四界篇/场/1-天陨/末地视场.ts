@@ -144,6 +144,14 @@ function collect(cam:Survey,cover:Cover,count:number){
   const mapped=1-smoothstep(1100,9500,count);
   const inner=smoothstep(1.6,2.55,sec+leadIn);
   const distant=smoothstep(36,710,cam.nominal);
+  // 用本机位下的主光尖端及其向上方向测量距离。变焦、横摇和滚转时不在固定屏幕坐标留暗斑。
+  const leadDepth=-view[14]-view[6]*mainHeight;
+  const leadX=(view[12]+view[4]*mainHeight)/(leadDepth*v);
+  const leadY=(view[13]+view[5]*mainHeight)/(leadDepth*v);
+  const upX=view[4]/v+leadX*view[6],upY=view[5]/v+leadY*view[6];
+  const upScale=1/Math.max(.001,Math.hypot(upX,upY));
+  const axisX=upX*upScale,axisY=upY*upScale;
+  const trace=Math.min(.32,Math.hypot(upX,upY)*.31);
   const caption=smoothstep(0,.13,sec+leadIn)*(1-smoothstep(1.08,1.4,sec+leadIn));
   const ceiling=(gap:number,slope:number)=>slope>.000001?gap/slope:Infinity;
   const add=(x:number,z:number,seed:number,key:number,layer:number)=>{
@@ -186,14 +194,30 @@ function collect(cam:Survey,cover:Cover,count:number){
     const radius=Math.hypot(x,z)/ringUnit;
     const wave=(sec+leadIn)-(radius-.15)/6.7-lag;
     const crest=Math.exp(-((wave/.142)**2));
-    const hue=shade<.17?2:shade<.52?1:0;
+    // 低层先越过光潮转为洋红，再让金色波峰追过。上层仍留青蓝。相位跟着世界坐标，无逐帧随机闪动。
+    const sweep=sec+leadIn-.69*lag+.12*Math.sin((x-z)*.000005+lag*4.1)-.09*depth;
+    const warm=smoothstep(.29,1.01,sweep);
+    const amber=smoothstep(.9,1.48,sweep)*.86+.49*crest;
+    // 整数部分沿用入岛配色，小数部分是高空六层的连续色相。共用十栏缓冲。
+    const hue=(shade<.17?2:shade<.52?1:0)+distant*(warm+.91*warm*clamp01(amber))*.25;
     const reach=(.052+.066*reachRoll+.026*gleam)*(.83+.43*lag);
     const length=lerp(reach*(.37+.91*focus+.18*mapped),.012+.032*reachRoll**2+.046*gleam,distant);
-    const tail=head+height*length;
-    const width=(.86+.36*sizeRoll+.28*gleam)*(1+.82*focus+.24*mapped)*(1-.19*distant);
+    // 光潮各层的掠过时间不同。以屏幕投影速度反求尾长上限，远处保留短亮头，少数近层才拖长尾。
+    const nearLayer=smoothstep(.06,.29,head/height);
+    const pass=.5+.5*Math.cos(5.1*wave+.7*depth);
+    const brush=3.3+4.2*depth+4.1*pass+11.5*nearLayer+gleam*(9+13*nearLayer);
+    const velocity=Math.hypot((ax/u+px*az)*640,(ay/v+py*az)*360);
+    const limit=brush*proj/Math.max(.001,velocity+brush*az);
+    const tail=head+lerp(height*length,Math.min(height*length,limit),distant);
+    const width=(.86+.36*sizeRoll+.28*gleam)*(1+.82*focus+.24*mapped)*(1+distant*(.04+.26*nearLayer));
     const shadow=1-.7*caption*(1-smoothstep(.45,1.18,Math.hypot(px/.23,(py-.78)/.19)));
+    const vx=px*ratio-leadX,vy=py-leadY;
+    const along=Math.max(0,Math.min(trace,axisX*vx+axisY*vy));
+    const gap=Math.hypot(vx-along*axisX,vy-along*axisY);
+    const protect=.075+.925*smoothstep(.043,.265,gap);
+    const current=.38+.22*pass+.16*nearLayer+.25*crest+.39*gleam;
     const power=(.51+.42*gainRoll+.94*gleam+.39*crest)*(.87+.24*smoothstep(1,5,radius)+.14*inner)
-      *(1+1.19*focus+.29*mapped)*(.27+.73*smoothstep(0,.027,edge))*shadow;
+      *(1+1.19*focus+.29*mapped)*(.27+.73*smoothstep(0,.027,edge))*shadow*lerp(1,protect*current,distant);
     const tailDepth=d-az*tail;
     const len=Math.hypot((px-(a+ax*tail)/(tailDepth*u))*640,(py-(b+ay*tail)/(tailDepth*v))*360);
     const flux=power*width*Math.min(65,len)/Math.sqrt(1+.018*len);

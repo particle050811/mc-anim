@@ -59,27 +59,33 @@ export function ridgeWakes(sec:number,eye:V3,wakes:Wake[],rays:GlowItem[]){
   all??=debris();
   const [ex,ey,ez]=eye;
   for(const {base,velocity,at,span,radius,seed} of all){
-    const t=sec-at;
-    if(t< -span||t>.23)continue;
+    // 惯性较大的断片穿过低空，入镜时首批已经抵近山脊。分组只依赖原有岩量和固定种子。
+    const descends=radius*(1.25-.5*seed)>8.25;
+    const t=sec-at+(descends?.42*(.45+seed)*(1-smoothstep(4.6,5.38,at)):0);
+    if(t< -span||t>(descends?1.29:.23))continue;
     const [vx,vy,vz]=velocity;
     const x=base[0]+vx*t-ex,y=base[1]+vy*t-16*t*t-ey,z=base[2]+vz*t-ez;
     const distance=Math.hypot(x,y,z);
     const sun=(novaBearing[0]*x+novaBearing[1]*y+novaBearing[2]*z)/distance;
     const shade=1-smoothstep(.93,.988,sun)*smoothstep(5.15,6.87,sec);
     const veil=Math.exp(-.000127*distance);
-    const burn=smoothstep(-span,-span+.32,t)*(1-smoothstep(-.04,.23,t));
+    const fadeOut=descends?smoothstep(.92,1.29,t):smoothstep(-.04,.23,t);
+    const burn=smoothstep(-span,-span+.32,t)*(1-fadeOut);
     const fade=1-smoothstep(7.42+seed*.62,8.91+.17*seed,sec);
     const light=burn*fade*veil*shade;
     if(light<.007)continue;
-    const scale=distance<=2210?1:(2210+1050*(1-Math.exp(-(distance-2210)/1050)))/distance;
+    // 雾中远坡仍写深度。低空末段沿视线等比压至谷后，让实景山脊遮住焰头，保留原角宽。
+    const low=descends?smoothstep(.034,.092,-y/distance):0;
+    const distant=distance<=2210?distance:2210+1050*(1-Math.exp(-(distance-2210)/1050));
+    const scale=(distant-low*Math.max(0,distant-1210-180*seed))/distance;
     const head:V3=[ex+x*scale,ey+y*scale,ez+z*scale];
-    const life=.062+radius*.011+.071*seed;
+    const life=(.062+radius*.011+.071*seed)*(1-.29*low);
     const lag=life*scale;
     const end:V3=[head[0]-vx*lag,head[1]-(vy-32*t+16*life)*lag,head[2]-vz*lag];
     const size=radius*scale;
     const flare=light*(.75+.25*Math.sin(11*sec+seed*71)**2);
-    wakes.push({head,end,width:size*2.7,seed,heat:.69+.31*seed,opacity:light*.87});
-    rays.push({a:head,w:size*3.23,color:[1.26,.14,.036],alpha:flare*.26},
+    wakes.push({head,end,width:size*(2.7-.68*low),seed,heat:.69+.31*seed,opacity:light*(.87-.17*low)});
+    rays.push({a:head,w:size*3.23,color:[1.26,.14,.036],alpha:flare*(.26-.11*low)},
       {a:head,w:size*1.21,color:[3.47,1.01,.25],alpha:flare*1.78,hot:.31});
   }
   return all.length;

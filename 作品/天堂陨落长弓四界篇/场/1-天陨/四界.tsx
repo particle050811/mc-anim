@@ -19,7 +19,7 @@ import { useBlockTextureAnimation, type AnimatedBlockTexture } from '@engine/vox
 import fire from 'asset:贴图/方块动画/minecraft/block/fire_0';
 import flame from 'asset:贴图/方块动画/minecraft/block/fire_1';
 import { Stage, Sky } from './星幕.tsx';
-import { anchor, placeHeaven, dawnBearing, domainView, endTerrainVisible, type Realm } from './地形.ts';
+import { endRush, anchor, placeHeaven, dawnBearing, domainView, endTerrainVisible, type Realm } from './地形.ts';
 
 type Frame = { realm: Realm; sec: number };
 
@@ -207,7 +207,8 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
   const fogRange=realm==='end'&&sec<0?Math.max(farM,(camera.position.y-stage[1])*1.94)
     :earth?farM-209*smoothstep(1.83,3.37,sec)-283*smoothstep(2.48,3.92,sec):farM;
   const fogStart=T.MathUtils.lerp(Math.max(tone.near,(fogRange-210)*(earth?.61:.73)),7.5,crown);
-  const fogEnd=T.MathUtils.lerp(fogRange*.98,62,crown);
+  const rimView=nether?smoothstep(-1.249,-1.035,sec):0;
+  const fogEnd=T.MathUtils.lerp(fogRange*.98,62+49*rimView,crown);
   return <>
     <fog attach="fog" args={[fog,fogStart,fogEnd]} />
     {nether ? <Sky sec={sec} fragment={netherSky}/> : realm === 'end' ? <Sky sec={sec} fragment={endSky} />
@@ -237,7 +238,7 @@ export function Domain({ realm, sec, children }: Frame & { children: ReactNode }
   const exposure=(realm==='sky'?.85:.98)*(1-hot*(realm==='earth'?.42:.29))*(1-ending*.26);
   const t=sec-1.4;
   const blast=-.053*Math.exp(-(((t-.072)/.067)**2));
-  const approach=realm==='end'?-.015*smoothstep(-3.1,-1.86,sec)*(1-smoothstep(-1.77,-.81,sec)):0;
+  const approach=realm==='end'?-.013*smoothstep(-3.1,-1.86,sec)*(1-smoothstep(-1.77,-.81,sec))-.076*endRush(sec):0;
   const retreat=.028*smoothstep(1.79,2.17,sec)*(1-smoothstep(2.24,2.83,sec));
   // 贴镜前锋仍按血月末段快门延续，随星图显影回到实景。其他维度保持各自的参数。
   const age=sec+pillarDuration;

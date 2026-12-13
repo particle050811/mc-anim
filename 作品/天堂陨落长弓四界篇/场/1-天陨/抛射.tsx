@@ -9,7 +9,8 @@ import { blockAtlas, blockAtlasGlsl, buildMips } from '@engine/voxel/真实方�
 import { textureNames } from '@engine/voxel/真实方块表.ts';
 import malignant from 'asset:贴图/天陨/malignant_flesh';
 import fibrous from 'asset:贴图/天陨/fibrous_flesh';
-import { surface, type Realm } from './地形.ts';
+import { forestHeight } from './贯通时序.ts';
+import { shots, surface, type Realm } from './地形.ts';
 import { cutTime, ejectaSites, scars, frontRadius, waveRadius } from './地壳.ts';
 import { vents } from './喷发.ts';
 import { faultRidges } from './岩层剥离.ts';
@@ -40,7 +41,53 @@ type Motion = {
   span: number; life: number; pry: number; gravity: number; heat: number;
 };
 
+// 主世界的长追镜会穿过随后翻起的层岩。只在生成岩板初速度时选一次偏转角，
+// 保留速度大小和重力，不能在某个镜头中把挡光的石块逐帧隐掉。
+function faultLaunch(){
+  const track=[] as {sec:number; eye:V3; lines:[number,number,number,number][]}[];
+  for(let i=106;i<=225;i+=2){
+    const sec=i/60, {eye}=shots('earth',sec);
+    const top=forestHeight(Math.max(1.4,sec-.43)),tip=forestHeight(sec);
+    const lines=[] as [number,number,number,number][];
+    for(let k=0;k<=6;k++){
+      const dx=-eye[0],dy=tip+(top-tip)*k/6-eye[1],dz=-eye[2];
+      lines.push([dx,dy,dz,1/(dx*dx+dy*dy+dz*dz)]);
+    }
+    track.push({eye,sec,lines});
+  }
+  return (m:Motion)=>{
+    if(m.start<1.4||m.span<4)return;
+    const [x,y,z]=m.center;
+    const [vx,vy,vz]=m.velocity;
+    const w=m.span*.74+.76;
+    let best=-1, choice=m.velocity;
+    for(const turn of [0,.19,-.19,.39,-.39,.64,-.64,.84,-.84]){
+      const sx=vx*Math.cos(turn)-vz*Math.sin(turn);
+      const sz=vz*Math.cos(turn)+vx*Math.sin(turn);
+      let clear=Infinity;
+      for(const {sec,eye,lines} of track){
+        const dt=sec-m.start;
+        if(dt<0||dt>m.life-.11)continue;
+        const d=(1-Math.exp(-m.drag*dt))/m.drag;
+        const px=x+sx*d-eye[0],pz=z+sz*d-eye[2];
+        const py=y+vy*d-m.gravity*(dt-d)/m.drag+m.pry*(1-Math.exp(-13*dt))-eye[1];
+        const dd=px*px+py*py+pz*pz;
+        const buffer=w+Math.sqrt(dd)*.009;
+        for(const [rx,ry,rz,inv] of lines){
+          const projection=px*rx+py*ry+pz*rz;
+          if(projection<=0||projection*inv>1.02)continue;
+          clear=Math.min(clear,(dd-projection*projection*inv)/(buffer*buffer));
+        }
+      }
+      if(clear>best){choice=[sx,vy,sz];best=clear;}
+      if(clear>=1)break;
+    }
+    m.velocity=choice;
+  };
+}
+
 function fragments(realm: Realm) {
+  const chooseLaunch=realm==='earth'?faultLaunch():null;
   const {cap,deep,seed}=layers[realm];
   const end=realm==='end', sky=realm==='sky', cave=realm==='nether';
   const buffers={eFrom:[] as number[], eSpeed:[] as number[],eSpin:[] as number[],
@@ -96,12 +143,16 @@ function fragments(realm: Realm) {
     cx/=mass;cy/=mass;cz/=mass;
     const center:V3=[p[0]+cx,p[1]+cy,p[2]+cz];
     const m=motion(random,center,release,angle,step*size*1.12,push,lift,'plate');
+    chooseLaunch?.(m);
     const shaded=(!cave&&random()<(end?.23:.14))||narrow&&random()<.31;
     for(const {x,z,h,top} of sections){
-      const color=shaded&&random()>.27?pick(random,infected):skin;
+      const crest=shaded&&random()>.27?pick(random,infected):skin;
       const under=pick(random,deep);
+      // 让露岩、薄土和仍连在表面的菌皮跨越几根相邻格柱，断齿不会处处顶着相同的红盖。
+      const seam=realm==='earth'?Math.sin((p[0]+x)*.173+(p[2]+z)*.133)+.42*Math.cos((p[0]-p[2])*.39):0;
+      const color=realm==='earth' ? (seam<-.31?under:seam<.11?soil:crest) : crest;
       box(m,[x-cx,top-.5-cy,z-cz],[step,1,step],color,.82+random()*.21);
-      if(h>1)box(m,[x-cx,top-.5-h*.5-cy,z-cz],[step,h-1,step],under,.83);
+      if(h>1)box(m,[x-cx,top-.5-h*.5-cy,z-cz],[step,h-1,step],under,.83+.092*seam);
     }
   };
 
@@ -134,7 +185,11 @@ function fragments(realm: Realm) {
     const step=close?1:Math.max(1,Math.round(w*(.22+random()*.14)));
     const lift=close?14+random()*6:Math.max(19,up*1.36);
     const push=close?6+random()*4:Math.max(12,horizontal*.99);
-    plate(p,at,a,step,push,lift,random);
+    // 这块林地岩板的抛物线顶点恰好跟上了再入机位。只转低它的出射仰角，保留初速大小和周围碎屑。
+    if(realm==='earth'&&x===109&&y===-17&&z===-99){
+      const c=Math.cos(.21),s=Math.sin(.21);
+      plate(p,at,a,step,push*c+lift*s,lift*c-push*s,random);
+    }else plate(p,at,a,step,push,lift,random);
     // 先剥落的碎屑沿同一股力前冲；断层下部的一组土石顺着重力掉进贯穿口。
     for(let i=0;i<(close?4:18);i++){
       const down=!close&&i<5;

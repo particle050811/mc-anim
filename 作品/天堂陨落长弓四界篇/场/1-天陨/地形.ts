@@ -169,7 +169,8 @@ const trailingDistance: readonly LogKey[] = [
 // 1.40 秒回到既有爆点机位，最后一段的接合权重在端点速度为零。
 const intercept: SplineKey[] = [
   key(0.7,[-14,153,-15],[1,130,0.4],58,3),
-  key(0.86,[-16,116,-17],[2,94,1],58,-2),
+  // 只把迎面俯拍稍稍提前，先让静止双翼出全。接触机位、箭尖高度和龙骨都不变。
+  key(0.86,[-16,116,-17],[2,83,1],65,-2),
   key(1.02,[-16.53,79.1,-19.27],[3.95,58.22,0.2],60.27,-6.73),
   key(1.135,[-13.82,54.01,-19.38],[2.28,37.84,-1.17],62.28,-9.05),
   key(1.205,[-10.54,41.77,-17.21],[1.01,27.86,-1.32],63.98,-9.26),
@@ -180,19 +181,27 @@ const intercept: SplineKey[] = [
   key(1.4,[-2.4,12.4,-7.46],[0,3.96,0],59,-3),
 ];
 
+// 穿过最密的外环时向后提机并打开镜头，跟住主光；绕入近岛前回到正常焦段。
+// 两个端点的速度为零。数量积分、预加载和成像都从 diveRig 取这一只镜头。
+export function endRush(sec:number) {
+  const open=smoothstep(-2.08,-1.73,sec), close=smoothstep(-1.68,-1.305,sec);
+  return open*(1-close);
+}
+
 export function diveRig(sec:number) {
   if(sec>=contactSec) return rigSpline(tracks.end,sec);
   const height=islandArrowHeight(sec);
-  const follow=logTrack(trailingDistance,sec);
+  const rush=endRush(sec);
+  const follow=logTrack(trailingDistance,sec)*(1+.135*rush);
   const lock=smoothstep(-3.6,-2.04,sec);
   const bend=smoothstep(-2.35,-.75,sec);
   const orbit=smoothstep(-.84,.93,sec);
-  const pitch=rad(.005+34*lock-21*bend+39*orbit);
+  const pitch=rad(.005+34*lock-21*bend+39*orbit-6.5*rush);
   const yaw=rad(175-21*lock+31*bend+37*orbit);
   const horizontal=Math.sin(pitch),vertical=Math.cos(pitch);
   const east=Math.sin(yaw),south=Math.cos(yaw);
   const roll=-19*lock+29*bend-11*orbit;
-  const fov=34+18*lock-7*bend+13*orbit;
+  const fov=34+18*lock-7*bend+13*orbit+38*rush;
   const [cx,,cz]=locations.end.center;
   const offset=1-smoothstep(-3.55,-2.01,sec);
   const across=follow*(-.167*lock+.302*bend-.241*orbit);
@@ -204,8 +213,8 @@ export function diveRig(sec:number) {
   ];
   const eye:V3=[target[0]+east*horizontal*follow,target[1]+vertical*follow,target[2]+south*horizontal*follow];
   const flight=key(sec,eye,target,fov,roll)[1];
-  if(sec<=.74) return flight;
-  const meet=lerpRig(flight,rigSpline(intercept,sec),smoothstep(.74,1.02,sec));
+  if(sec<=.70) return flight;
+  const meet=lerpRig(flight,rigSpline(intercept,sec),smoothstep(.70,1.02,sec));
   if(sec<1.375) return meet;
   return lerpRig(meet,rigSpline(tracks.end,sec),smoothstep(1.375,contactSec,sec));
 }

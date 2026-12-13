@@ -10,7 +10,8 @@ import fibrous from 'asset:贴图/天陨/fibrous_flesh';
 import { cutTime, firstDrill, frontRadius, scars } from './地壳.ts';
 import { outerSites } from './扩散雨点.ts';
 import { rainSites } from './雨点.ts';
-import { returnLight } from './耀变.ts';
+import { daybreakStart,returnLight } from './耀变.ts';
+import { ashVertex,ashFragment } from './风中余灰.ts';
 import { eclipseDay } from './日蚀残片.tsx';
 import type { Realm } from './地形包.ts';
 
@@ -162,7 +163,7 @@ const charLight=/* glsl */ `
 `;
 
 // 烟柱留在几处聚集的余火上。不同高度的烟团被同一股风带走，贴地的一截始终连着炭堆。
-function plumes(realm:Realm,roots:Root[]){
+function plumes(realm:Realm,roots:Root[],continuous:boolean){
   const bank=atmosphere[realm],rng=mulberry32(bank.seed+739);
   const sources:Root[]=[];
   const anchors:number[]=[],shapes:number[]=[],tones:number[]=[];
@@ -177,9 +178,12 @@ function plumes(realm:Realm,roots:Root[]){
     const phase=6.283*rng();
     for(let i=0;i<8;i++){
       const u=(i+.41)/8;
-      anchors.push(p.x,p.y,p.z,p.at+.08*rng());
-      shapes.push(height,width,u,phase);
-      tones.push(rng(),(.27+.19*rng())*(1-.58*u));
+      const at=p.at+.08*rng(),tone=rng(),alpha=(.27+.19*rng())*(1-.58*u);
+      // 保持每个实测烟源的随机序列，片尾把原先等距的八个球合到一条随风弯曲的烟带上。
+      if(continuous&&i>0)continue;
+      anchors.push(p.x,p.y,p.z,at);
+      shapes.push(height,width,continuous?p.score:u,phase);
+      tones.push(tone,alpha);
     }
   }
   return {smokeAt:anchors,smokeShape:shapes,smokeShade:tones};
@@ -259,7 +263,7 @@ function instances(base:T.BufferGeometry,attrs:Record<string,number[]>){
   return g;
 }
 
-function remnants(realm:Realm){
+function remnants(realm:Realm,continuous:boolean){
   const roots=banks(realm),bank=atmosphere[realm];
   const superheat={value:0},ashTime={value:0},dawn={value:0},ember={value:bank.heat};
   const rock=new T.MeshLambertMaterial();
@@ -277,11 +281,12 @@ function remnants(realm:Realm){
   rolls.magFilter=rolls.minFilter=T.LinearFilter;
   rolls.needsUpdate=true;
   const haze=new T.ShaderMaterial({
-    vertexShader:smokeVertex,fragmentShader:smokePixel,transparent:true,depthWrite:false,fog:true,
+    vertexShader:continuous?ashVertex:smokeVertex,fragmentShader:continuous?ashFragment:smokePixel,transparent:true,depthWrite:false,fog:true,
     uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),rolls:{value:rolls},wind:{value:bank.wind},
       superheat,ashTime,dawn,mainland:{value:realm==='earth'?1:0},ember,shade:{value:bank.dark},lit:{value:bank.pale}},
   });
-  const smoke=new T.Mesh(instances(new T.SphereGeometry(1,12,8),plumes(realm,roots)),haze);
+  const volume=continuous?new T.CylinderGeometry(1,1,1,12,16,true):new T.SphereGeometry(1,12,8);
+  const smoke=new T.Mesh(instances(volume,plumes(realm,roots,continuous)),haze);
   smoke.renderOrder=4;
   smoke.frustumCulled=false;
   return {coal,smoke,superheat,ashTime,dawn,dispose:()=>{
@@ -290,7 +295,8 @@ function remnants(realm:Realm){
 }
 
 function Banks({realm,sec}:{realm:Realm;sec:number}){
-  const field=useMemo(()=>remnants(realm),[realm]);
+  const continuous=realm==='earth'&&sec>=daybreakStart;
+  const field=useMemo(()=>remnants(realm,continuous),[realm,continuous]);
   useEffect(()=>()=>field.dispose(),[field]);
   field.ashTime.value=sec;
   field.superheat.value=realm==='earth'?returnLight(sec):0;

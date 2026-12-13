@@ -1,7 +1,7 @@
 // 样条、地表、星雨和落区都以林地中央格顶为原点，Y 朝上。高空雷达和实景共用一台相机。
 // 中央十一处保留原始菌床，远域按林地破口的实测面积折算，在屏幕上按投影尺寸合束。
 import { useEffect, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as T from 'three';
 import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { fovToLens } from '@engine/core/机位.ts';
@@ -229,6 +229,9 @@ function MainStar({sec,leader}:{sec:number;leader:number}){
 export function ScanFigures({sec,chart=1,trails=1,leader=1,coarse,beat=sec,reveal=0}:SkyProps){
   const belts=useMemo(distantBelts,[]);
   const surface=useMemo(()=>radarSurface(coarse),[coarse]);
+  // 高空段没有体素世界代为补画。旁路粗图异步到达后，先画出地形与星雨，再由父层放行截图。
+  const advance=useThree(s=>s.advance);
+  useEffect(()=>{if(coarse)advance(performance.now());},[advance,coarse]);
   if(sec>=join)return null;
   return <>
     {beat<1.87&&chart>0&&<Chart belts={belts} surface={surface} sec={sec} beat={beat} chart={chart} reveal={reveal}/>}

@@ -23,7 +23,7 @@ attribute vec2 wind;
 uniform float halfView,distant;
 varying vec2 uvRay;
 varying vec3 hue;
-varying float power;
+varying float power,spanPx;
 void main(){
   vec3 direction=vec3(wind.x,1.,wind.y);
   vec3 source=vec3(site.x,0.,site.y);
@@ -37,6 +37,7 @@ void main(){
   float reach=span*360./(halfView*a.z*b.z);
   float width=style.y;
   float lengthPx=max(reach,1.36*width);
+  spanPx=lengthPx;
   float u=position.y*(lengthPx+width)-width;
   vec4 p=mix(a,b,clamp(u/max(.0001,reach),0.,1.));
   float offset=u-clamp(u,0.,reach);
@@ -47,15 +48,20 @@ void main(){
   float energy=sqrt(style.w/(style.w+15.));
   float trail=1./sqrt(1.+.018*lengthPx);
   power=style.z*(.94+.38*energy)*trail;
-  hue=style.x<.5?vec3(.23,1.12,2.24):style.x<1.5?vec3(2.24,1.09,.34):vec3(.79,.55,2.11);
-  hue=mix(hue,style.x<.5?vec3(.105,.94,2.21):style.x<1.5?vec3(2.23,.83,.16):vec3(.64,.33,1.95),distant);
+  float shade=floor(style.x);
+  float sweep=fract(style.x)*4.;
+  hue=shade<.5?vec3(.23,1.12,2.24):shade<1.5?vec3(2.24,1.09,.34):vec3(.79,.55,2.11);
+  vec3 sky=mix(vec3(.072,1.39,1.83),vec3(.24,.62,2.04),smoothstep(.03,.49,sweep));
+  sky=mix(sky,vec3(1.88,.19,1.24),smoothstep(.49,.97,sweep));
+  sky=mix(sky,vec3(2.28,1.06,.23),smoothstep(1.01,1.72,sweep));
+  hue=mix(hue,sky,distant);
 }`;
 
 const fragment=/* glsl */ `
 uniform float distant;
 varying vec2 uvRay;
 varying vec3 hue;
-varying float power;
+varying float power,spanPx;
 void main(){
   float y=uvRay.y;
   float x=uvRay.x;
@@ -64,7 +70,13 @@ void main(){
   float aura=exp(-3.2*x*x);
   float fade=pow(clamp(1.-y,0.,1.),2.25)*smoothstep(-.045,.0,y);
   vec3 light=hue*(.71*filament+.18*aura)*fade+vec3(1.22,1.18,1.28)*head*(1.-.48*distant);
-  gl_FragColor=vec4(light*power,1.);
+  // 高空短迹按绝对像素长保留圆头和渐宽柔光，避免把每束压成同样粗细的白针。
+  float along=y*spanPx;
+  float bead=exp(-4.6*x*x-1.25*along*along);
+  float haze=exp(-2.9*x*x-.42*along*along);
+  vec3 streak=hue*(.43*filament+.19*aura)*fade;
+  streak+=hue*(.53*bead+.19*haze)+vec3(.46,.57,.63)*bead;
+  gl_FragColor=vec4(mix(light,streak,distant)*power,1.);
 }`;
 
 export function Inbound({sec}:{sec:number}){
