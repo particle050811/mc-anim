@@ -1,20 +1,20 @@
-// 留下像素图的弧线和方梢。整条连续的深色切面容纳星野，握点不接独立零件。
-// 局部 s 沿图标左下到右上，w 朝弓背。两端的弦随同一套顶点变形，开合时不离开弓梢。
+// 弓臂每格都有正反面和露出的台阶。正反面一同变形，贴图不从侧壁滑出去。
+// 物品轴 s 沿左下到右上，w 朝弓背。顶点和弦梢的目标位置使用同一个弧度函数。
 import * as T from 'three';
 import { useMemo, useEffect } from 'react';
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp } from '@engine/core/数学.ts';
 import { releaseSec } from './时间线.ts';
-import { space } from './星幕.tsx';
+import { silverCells } from './星银弓臂.ts';
+
 export const gripDepth=Math.SQRT2/8;
 export const threadAt=(tension:number)=>-Math.SQRT2/16*(1+3*tension);
 const root=.53, inv=Math.SQRT1_2;
-const arch=(s:number)=>gripDepth-s*s*(.96-.20*s*s);
 const objectPoint=(s:number,w:number,z:number):V3=>[(s-w)*inv,(s+w)*inv,z];
-const angular=(s:number)=>s*s/.36;
-export const stringPin=(side:number,tension:number):V3=>[
-  root*side*(1-.071*angular(root)*tension), threadAt(0)-.074*angular(root)*tension,0,
-];
+const displaced=(s:number,w:number,pull:number):V3=>{
+  const curve=s*s/.36*pull;
+  return [s*(1-.071*curve), w-.074*curve, 0];
+};
+export const stringPin=(side:number,tension:number):V3=>displaced(root*side,threadAt(0),tension);
 export const flexAt=(time:number,draw:number)=>{
   const age=time-releaseSec;
   if(age<0)return draw;
@@ -22,99 +22,96 @@ export const flexAt=(time:number,draw:number)=>{
   return Math.exp(-22*age)*Math.cos(78*age);
 };
 
-type Rib=readonly [s:number,offset:number,radius:number,depth:number];
-function model(){
-  const positions:number[]=[], release:number[]=[], profile:number[]=[], finish:number[]=[];
-  function vertex(v:V3,id:number,thread=false){
-    const [s,w,z]=v;
-    const t=angular(s);
-    const p=objectPoint(s,w,z);
-    const q=thread?objectPoint(s*stringPin(1,1)[0]/root,lerp(threadAt(1),stringPin(1,1)[1],Math.abs(s/root))+w-threadAt(0),z):
-      objectPoint(s*(1-.071*t),w-.074*t,z);
-    positions.push(...p); release.push(...q);
-    profile.push(s,w-arch(s),z); finish.push(id);
-  }
-  const tri=(a:V3,b:V3,c:V3,m:number,thread=false)=>{
-    vertex(a,m,thread);vertex(b,m,thread);vertex(c,m,thread);
-  };
-  const quad=(a:V3,b:V3,c:V3,d:V3,m:number,thread=false)=>{
-    tri(a,b,c,m,thread);tri(a,c,d,m,thread);
-  };
-  // 始终共用一圈八边截面，弧段对称向两端收细。每条倒角同时构成轮廓光的细边。
-  const strip=(rows:readonly Rib[],thread=false)=>{
-    let prev:V3[]=[];
-    for(const [s,offset,width,depth] of rows){
-      const v=(thread?threadAt(0):arch(s))+offset;
-      const b=Math.min(width*.46,depth*.54,.0095);
-      const corners:V3[]=[
-        [s,v-width+b,depth],[s,v+width-b,depth],
-        [s,v+width,depth-b],[s,v+width,-depth+b],
-        [s,v+width-b,-depth],[s,v-width+b,-depth],
-        [s,v-width,-depth+b],[s,v-width,depth-b],
-      ];
-      if(prev.length)for(let j=0;j<8;j++){
-        const k=(j+1)%8;
-        quad(prev[j],corners[j],corners[k],prev[k],thread?8:j%4===0?0:j%2===1?1:2,thread);
-      }
-      if(!prev.length||s===rows[rows.length-1][0]){
-        for(let j=1;j<7;j++)tri(corners[0],corners[j],corners[j+1],thread?8:2,thread);
-      }
-      prev=corners;
+export function relicGeometry(){
+  const positions:number[]=[],tension:number[]=[],normals:number[]=[],colours:number[]=[],indices:number[]=[];
+  const cells=silverCells();
+  const colour=new T.Color();
+  const face=(points:V3[],normal:V3)=>{
+    const base=positions.length/3;
+    for(const [x,y,z] of points){
+      const [s,w]=displaced((x+y)*inv,(y-x)*inv,1);
+      positions.push(x,y,z);
+      tension.push(...objectPoint(s,w,z));
+      normals.push(...normal);
+      colours.push(colour.r,colour.g,colour.b);
     }
+    indices.push(base,base+1,base+2,base,base+2,base+3);
   };
-  const side:Rib[]=[
-    [.05,0,.056,.033],[.114,0,.057,.033],[.19,0,.058,.032],
-    [.263,0,.061,.031],[.333,.002,.063,.03],[.396,.002,.062,.029],
-    [.447,.001,.057,.028],[.48,0,.052,.027],[.505,-.002,.047,.025],
-    [root,-.004,.041,.023],[.56,.001,.032,.021],[.593,.012,.019,.016],
+  const height=(x:number,y:number)=>x<0||y<0||x>=64||y>=64 ? 0 : cells[64*y+x]?.depth??0;
+  cells.forEach((cell,index)=>{
+    if(!cell)return;
+    const x=index%64,y=Math.floor(index/64),z=cell.depth;
+    const x0=x/64-.5,x1=x0+1/64,y1=.5-y/64,y0=y1-1/64;
+    colour.setHex(cell.colour);
+    face([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]],[0,0,1]);
+    face([[x1,y0,-z],[x0,y0,-z],[x0,y1,-z],[x1,y1,-z]],[0,0,-1]);
+    // 相邻格同高时省掉内壁。高低差只补露出的侧边，避免叠壳重面闪烁。
+    const wall=(ax:number,ay:number,bx:number,by:number,normal:V3)=>{
+      const next=height(x+normal[0],y-normal[1]);
+      if(next>=z)return;
+      const band=(lo:number,hi:number)=>face([[ax,ay,lo],[bx,by,lo],[bx,by,hi],[ax,ay,hi]],normal);
+      if(!next)band(-z,z);
+      else{band(-z,-next);band(next,z)}
+    };
+    wall(x0,y1,x0,y0,[-1,0,0]);wall(x1,y0,x1,y1,[1,0,0]);
+    wall(x0,y0,x1,y0,[0,-1,0]);wall(x1,y1,x0,y1,[0,1,0]);
+  });
+
+  // 沿用星河弓的流彩弦。三个截面的中心正好对应下梢、手指和上梢。
+  const radius=.0027, inset=radius*.46;
+  const corners=[
+    [-radius+inset,radius],[radius-inset,radius],[radius,radius-inset],[radius,-radius+inset],
+    [radius-inset,-radius],[-radius+inset,-radius],[-radius,-radius+inset],[-radius,radius-inset],
   ];
-  strip([...side.slice().reverse().map(([s,q,w,d]):Rib=>[-s,q,w,d]),[0,0,.055,.033],...side]);
-  strip([[-root,0,.0027,.0027],[0,0,.0027,.0027],[root,0,.0027,.0027]],true);
+  for(const side of [-1,0,1]){
+    const base=positions.length/3;
+    const [s,w]=side?stringPin(side,1):[0,threadAt(1)];
+    for(const [offset,z] of corners){
+      positions.push(...objectPoint(side*root,threadAt(0)+offset,z));
+      tension.push(...objectPoint(s,w+offset,z));
+      // 零法线标出弦。此时只读第一通道作为光色坐标。
+      normals.push(0,0,0);
+      colours.push(side*root,0,0);
+    }
+    if(side!==-1)for(let j=0;j<8;j++){
+      const a=base+j,b=base+(j+1)%8;
+      indices.push(a-8,b-8,b,a-8,b,a);
+    }
+    if(side!==0)for(let j=1;j<7;j++)indices.push(base,base+j,base+j+1);
+  }
   const geo=new T.BufferGeometry();
-  for(const [key,values,count] of [
-    ['position',positions,3],['tension',release,3],['profile',profile,3],['finish',finish,1],
-  ] as const)geo.setAttribute(key,new T.Float32BufferAttribute(values,count));
+  geo.setIndex(indices);
+  for(const [key,values] of [
+    ['position',positions],['tension',tension],['normal',normals],['tint',colours],
+  ] as const)geo.setAttribute(key,new T.Float32BufferAttribute(values,3));
   return geo;
 }
 
 const vertex=/* glsl */`
-attribute vec3 tension,profile;
-attribute float finish;
+attribute vec3 tension,tint;
 uniform float pull;
-varying vec3 point,local,eye;
-varying float face;
+varying vec3 paint;
+varying float light;
 void main(){
   vec3 p=mix(position,tension,pull);
-  vec4 view=modelViewMatrix*vec4(p,1.);
-  vec3 look=normalize(-view.xyz)*mat3(modelViewMatrix);
-  eye=vec3(look.x+look.y,look.y-look.x,look.z*1.41421356);
-  point=view.xyz;
-  face=finish;
-  local=profile;
-  gl_Position=projectionMatrix*view;
+  paint=tint;
+  light=-1.;
+  if(dot(normal,normal)>.5){
+    vec3 n=normalize(normalMatrix*normal);
+    float diffuse=max(0.,dot(n,normalize(vec3(.36,.82,.42))));
+    light=mix(.29+.37*diffuse,.81+.08*abs(n.z),abs(normal.z));
+  }
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
 
-// 星团按观察方向产生不同深度的视差。色相取决于看的位置、镜头与时间，没有底色分段。
-const fragment=space+/* glsl */`
-varying vec3 point,local,eye;
-varying float face;
+const fragment=/* glsl */`
+varying vec3 paint;
+varying float light;
 uniform float time,charge,breath;
 uniform vec3 prism[8];
-vec3 spectrum(float h){
-  vec3 v=.5+.5*cos(h+vec3(0.,4.18879,2.094395));
-  return vec3(.011)+v*v;
-}
-float lightStar(vec2 p){
-  vec2 g=floor(p),o=fract(p)-.22-.56*vec2(hash21(g+7.7),hash21(g+46.4));
-  float beam=max(.019,.43*length(fwidth(p)));
-  vec2 w=abs(o);
-  float shine=exp(-min(w.x,w.y)/beam-17.*max(w.x,w.y))*.63;
-  float core=exp(-dot(o,o)/(beam*beam))*.0011/(beam*beam);
-  return pow(hash21(g+11.),3.)*(shine+core+.21*exp(-length(o)*19.));
-}
 void main(){
-  float s=local.x;
-  if(face>7.5){
+  if(light<0.){
+    float s=paint.x;
     float t=fract(.81*s-time*.217+.42)*8.;
     int i=int(t);
     vec3 silk=mix(prism[i],prism[(i+1)%8],smoothstep(.0,1.,fract(t)));
@@ -122,49 +119,15 @@ void main(){
     gl_FragColor=vec4(silk*(1.55+1.31*charge+.42*breath)+vec3(.031+.14*flash),1.);
     return;
   }
-  vec3 v=normalize(eye);
-  vec3 n=normalize(cross(dFdx(point),dFdy(point)));
-  vec3 r=reflect(normalize(point),n);
-  vec2 base=local.xy+vec2(0.,local.z*.26);
-  vec2 at=base+v.xy*.048;
-  float t=time*.32;
-  mat2 spin=mat2(.864,.503,-.503,.864);
-  vec2 p=spin*vec2(6.1*at.x,13.7*at.y)+vec2(-t,.16*t);
-  float eddy=dust(1.74*p+.31*t);
-  float cloud=dust(p*3.5+vec2(eddy*2.,-eddy)+t*.6);
-  float stripe=sin(11.4*at.x+.39*t+eddy*3.)*.31+at.y*7.7+.36*(eddy-.5);
-  float seam=exp(-abs(stripe)*4.6);
-  float flow=cloud*cloud*(.29+1.67*seam);
-  float phase=1.47*time+2.49*at.x+3.3*eddy+2.5*v.x+1.22*cloud+1.14;
-  vec3 milky=spectrum(phase)+.39*spectrum(phase+1.02);
-  vec3 smoke=spectrum(phase+1.67);
-  vec3 c=.0015+.004*smoke+milky*(.002+.62*pow(flow,1.67))+.25*smoke*seam*pow(eddy,3.);
-  float specks=0.;
-  for(int i=0;i<5;i++){
-    float z=float(i);
-    vec2 u=base+v.xy*(.015+.024*z)+vec2(t*.031,-t*.004)*(.4+.55*z);
-    vec2 a=(u*spin+z*2.68)*(18.+z*z*6.);
-    specks+=stars(a,.038+.01*z)*(1.92-.18*z);
-    base=spin*base;
-  }
-  float gleam=lightStar((at+v.xy*.051)*19.+vec2(-.21*t,t*.08));
-  c+=(specks*1.52+gleam*2.3)*(.54+.63*milky);
-  float facing=pow(1.-abs(dot(normalize(point),n)),2.);
-  float light=.5+.5*sin(s*18.1+time*1.8+r.y*4.);
-  float sweep=pow(max(0.,dot(r,normalize(vec3(-.42,.67,.62)))),18.);
-  float bevel=face>.5&&face<1.5?1.:0.;
-  float side=face>1.5?1.:0.;
-  c*=1.-.47*side;
-  c+=(.14+milky)*(.057*facing+.035*sweep+.24*bevel*(.23+light*light)+.036*side*light);
-  c+=vec3(1.,.75,.58)*pow(max(0.,r.y),8.)*(.04+.78*bevel);
-  c*=1.+.89*charge+.20*breath;
-  gl_FragColor=vec4(c,1.);
+  float cyan=smoothstep(.08,.29,paint.g-paint.r);
+  vec3 metal=paint*light+vec3(.006,.008,.019)*(.28+.72*light);
+  gl_FragColor=vec4(mix(metal,paint*light*1.58,cyan),1.);
 }`;
 
 export function Relic({time,charge,draw,tones,breath}:{
   time:number;charge:number;draw:number;tones:V3[];breath:number;
 }){
-  const geo=useMemo(model,[]);
+  const geo=useMemo(relicGeometry,[]);
   useEffect(()=>()=>geo.dispose(),[geo]);
   return <mesh geometry={geo} frustumCulled={false}>
     <shaderMaterial side={T.DoubleSide} vertexShader={vertex} fragmentShader={fragment}
