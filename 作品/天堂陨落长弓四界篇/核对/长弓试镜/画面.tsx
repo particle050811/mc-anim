@@ -39,7 +39,8 @@ function Studio({sec}:{sec:number}){
 export default definePicture(seg,sound,()=>{
   const shot=previewAt(useSeg(seg).sec);
   if(shot.view==='lineup')return <Lineup/>;
-  return <BowLimbs.Provider value={samples[shot.edition]}>
+  // 同页按款跳到完全相同的段内时刻时，ThreeCanvas 的帧号没有变。每次换款重建画布，避免沿用前一款的像素。
+  return <BowLimbs.Provider key={shot.edition} value={samples[shot.edition]}>
     {shot.view==='studio'?<Studio sec={shot.sec}/>:<SecondSequence startSec={shot.startSec}>
       {shot.view==='cast'?<Spell/>:<Closing/>}
     </SecondSequence>}
