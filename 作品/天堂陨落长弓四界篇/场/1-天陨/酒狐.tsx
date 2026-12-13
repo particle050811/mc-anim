@@ -330,3 +330,32 @@ export function WineFox({time,state,sceneSec}:{time:number;state:ReturnType<type
     </group>}
   </group>;
 }
+
+// 余光中肩先松开，手腕随后下沉。握点取自解算后的左手，弓和手不会各走一条轨迹。
+export function quietWitch(sec:number,props:CastProps){
+  const seed=witchAt(grasp+.19,props);
+  const {pose}=seed;
+  const lower=smoothstep(.04,1.95,sec),relax=smoothstep(.37,2.62,sec);
+  const breath=Math.sin(sec*2.44-.3),breeze=Math.sin(sec*1.7-.39);
+  pose.UpBody={rot:[-12+10*relax+.52*breath,0,1.5-1.5*relax]};
+  pose.UpperBody={rot:[0,32-18*relax,-4+3*relax]};
+  pose.Head={rot:[-17-8*relax+1.15*breath,-28+14*relax,-3+2*relax]};
+  pose.MTail={rot:[19+1.6*breath,2.7*breeze,-2+1.7*relax],pos:[0,.72,0]};
+  pose.TailNine={...pose.TailNine,rot:[4*breeze,-5+7*Math.sin(sec*1.22),3*Math.cos(sec*1.62)]};
+  pose.FLongHair={rot:[2.8*breeze,2.3*breath,-4*breeze]};
+  pose.FLongRightHair={rot:[4+4*breath,4*breeze,-6-3*breath]};
+  pose.FLongLeftHair={rot:[8+4*breeze,-3*breath,8+3*breeze]};
+  const bonesAt=boneMatrixTable(model.bones,['LeftArm','RightArm','Head'],pose);
+  const shoulder=joint(bonesAt('LeftArm'));
+  const other=joint(bonesAt('RightArm'));
+  const hand=poseLimb(pose,'Left',shoulder.add(vec(.28+.052*relax,-.075-.385*lower,-.425+.084*lower)),vec(-.26,-.72,.35));
+  poseLimb(pose,'Right',other.add(vec(-.137,-.46,-.053+.012*breath)),vec(.78,-.14,.6));
+  const forward=vec(.44,-.04-.86*lower,-1).normalize();
+  const up=vec(0,1,0).addScaledVector(forward,-forward.y).normalize().applyAxisAngle(forward,rad(8-21*lower+1.5*breeze));
+  const normal=up.clone().cross(forward);
+  const x=up.clone().add(forward).normalize().negate(),y=forward.clone().sub(up).normalize();
+  const bowRotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,normal.clone().negate()));
+  const center=hand.clone().addScaledVector(forward,-gripDepth*props.artScale);
+  return {...seed,pose,hand,center,forward,normal,up,bowRotation,power:0,phase:0 as const,draw:0,
+    jewel:vec(-.15+.055*breeze,2.08+.065*Math.sin(sec*2.1),.72+.035*breath)};
+}

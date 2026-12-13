@@ -15,10 +15,12 @@ import turn from '../../段/1-天河折返/段.ts';
 import sky from '../../段/1-天堂陨落/段.ts';
 import daybreak from '../../段/1-重见天日/段.ts';
 
-const windows=[forge,witch,escape,radar,earth,roof,nether,rings,endIsland,turn,sky,daybreak];
-const cuts=[0,330,669,1029,1218,1494,1569,1785,2121,2337,2427,2742,3012];
+import afterlight from '../../段/1-日照余音/段.ts';
 
-it('全片按四界的十二段窗口取样，首个采样和每段时长都与预混一致',()=>{
+const windows=[forge,witch,escape,radar,earth,roof,nether,rings,endIsland,turn,sky,daybreak,afterlight];
+const cuts=[0,330,669,1029,1218,1494,1569,1785,2121,2337,2427,2742,3012,3282];
+
+it('全片按四界的十三段窗口取样，首个采样和每段时长都与预混一致',()=>{
   let samples=0;
   expect(windows.length).toBe(cuts.length-1);
   for(const [index,segment] of windows.entries()){
@@ -38,7 +40,7 @@ it('全片按四界的十二段窗口取样，首个采样和每段时长都与�
     samples+=Math.round(clip.长秒*48000);
     for(let i=0;i<cuts[index+1]-cuts[index];i++)expect(cueGainAt(clip,i/segFps)).toBe(1);
   }
-  expect(samples).toBe(2409600);
+  expect(samples).toBe(2625600);
 });
 it('高音、岩顶和六次重击保留片内时标',()=>{
   const e=timeline.events;

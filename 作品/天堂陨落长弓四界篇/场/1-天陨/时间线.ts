@@ -59,7 +59,8 @@ export default defineSceneTimeline({
     sky: { 在: { sec: 40.45 }, basis: '沿银殿和含矿岩层俯冲菌丘' },
     gateImpact: { 在: { sec: 41.85 }, basis: '贯穿雏型蜂巢思维，地牢随群岛陨落' },
     daybreak: { 在: { sec: 45.70 }, basis: '银殿随坠岛群砸向林海' },
-    out: { 在: { sec: 50.20 }, basis: '爆后约 35 秒，残骸从日心散开，阳光穿透烟云照向林海' },
+    afterlight: { 在: { sec: 50.20 }, basis: '方日照亮地面后，切回酒狐收弓' },
+    out: { 在: { sec: 54.70 }, basis: '主唱唱完最后一句，留下同一落拍的空间余响' },
   },
   // 各段按同一个文件的绝对采样点连续取声，重击不再触发额外的音乐包络。
   sound: [{asset:'配乐/天陨四界预混', 在:'forge', end:'out'}],

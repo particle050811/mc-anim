@@ -5,7 +5,7 @@ import soundTable from './声音表.生成.ts';
 
 export default windowSeg(timeline, {
   start: 'daybreak',
-  end: 'out',
+  end: 'afterlight',
   terrain: terrainIds('earth'),
   soundTable,
 });

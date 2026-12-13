@@ -27,6 +27,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '1-天河折返', 章: 1 },
   { key: '1-天堂陨落', 章: 1 },
   { key: '1-重见天日', 章: 1 },
+  { key: '1-日照余音', 章: 1 },
 ];
 
 export const { segDir, segmentName, segmentCode } = manifestTools(manifest);

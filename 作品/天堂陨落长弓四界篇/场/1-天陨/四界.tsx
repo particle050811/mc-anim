@@ -77,7 +77,7 @@ const glimpse=/* glsl */ `
   }
 `;
 
-const daySky = /* glsl */ `
+export const daySky = /* glsl */ `
 uniform float clearSky, heaven, floorAngle, chartReveal, superheat;
 void main() {
   vec3 d = normalize(direction);
