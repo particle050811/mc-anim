@@ -1,5 +1,5 @@
-// 封面 1280×720。机位由双眼中心、原道具轴线和右上方月缘三个投影约束求得。
-// 封面的持弓独立于正片。封面按 12 月 13 日的选择使用无尽贪婪原包的蓄力贴图，单独取酒狐睁眼时的表情。
+// 构图按 1280×720 定位，发布图渲染至 1920×1080。机位由双眼中心、原道具轴线和右上方月缘三个投影约束求得。
+// 2026-12-13 用户指定封面同步星银弓。机位和睁眼表情保留，弓臂、流彩弦及变形取自正片。
 import * as T from 'three';
 import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { deg, mulberry32, rad } from '@engine/core/数学.ts';
@@ -10,8 +10,8 @@ import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { Lens } from '../../场/1-天陨/星幕.tsx';
 import { WineFox, witchAt } from '../../场/1-天陨/酒狐.tsx';
 import { Arrow, ARROW, heavenLength } from '../../场/1-天陨/星冠箭.tsx';
-import { itemMesh } from '@engine/model/物品贴图.tsx';
-import { bowAt } from '../../场/1-天陨/长弓.tsx';
+import { gripDepth, stringPin, threadAt } from '../../场/1-天陨/神弓.tsx';
+import { HeavenBow } from '../../场/1-天陨/长弓.tsx';
 import { castingTime, handoverSec } from '../../场/1-天陨/时间线.ts';
 import { castProps } from '../../段/1-星之魔女/机位.ts';
 
@@ -40,7 +40,7 @@ export function hunterRig(variant=0){
   },16/9,{near:.025,far:600});
   const rotation=cam.quaternion.clone();
   const size=(px:number,depth:number)=>px*depth/(360*cam.projectionMatrix.elements[5]);
-  // 像素版弓梢比星河版长，平移机身，在左侧帽檐和下方题字处留出安全距离。
+  // 保留给帽檐和题字的空间，中央 4∶3 裁切仍能看到月缘和弓梢。
   const drift=new T.Vector3(-size(25,2.46),-size(13,2.46),0).applyQuaternion(rotation);
   cam.position.add(drift);
   cam.updateMatrixWorld();
@@ -60,8 +60,8 @@ const phase=(shot:Shot,rig:Rig)=>{
     const bone=state.pose[key], [x,y,z]=bone.rot!;
     state.pose[key]={...bone,rot:[x+pitch,y+yaw,z]};
   }
-  // 原版满弦图从握点到搭弦处相隔六个对角像素。保留举弓手和箭轴，只重新解拉弦的右臂。
-  const reach=shot.itemScale*3*Math.SQRT2/8;
+  // 展示机位保留前手位置，后手跟同一帧的弦心走。
+  const reach=shot.itemScale*(gripDepth-threadAt(state.draw));
   const right=witchAt(time,{...aim,artScale:reach*state.artScale/state.hand.distanceTo(state.nock)});
   for(const key of ['RightArm','RightForeArm','RightHand'])state.pose[key]=right.pose[key];
   state.nock=right.nock;
@@ -71,7 +71,8 @@ const phase=(shot:Shot,rig:Rig)=>{
   state.bowRotation.premultiply(new T.Quaternion().setFromAxisAngle(state.forward,rad(shot.tilt)));
   // 只把箭尖推到月缘，向前的延长线仍穿过月面，保留侵染纹理。
   const tip=state.hand.clone().addScaledVector(state.forward,shot.reach*.602);
-  return {time,state,tip};
+  const center=state.hand.clone().addScaledVector(state.forward,-gripDepth*shot.itemScale);
+  return {time,state,tip,center,size:shot.itemScale};
 };
 
 const ice:Rgb=[.15,1.26,2.25],violet:Rgb=[.61,.17,1.96],pearl:Rgb=[1.6,1.91,2.15];
@@ -103,12 +104,14 @@ function aura(actor:ReturnType<typeof phase>,rig:Rig){
   emit(jewel,undefined,.23,violet,.13);
   spark(tip,.093,ice);
   spark(beam(.19),.055,violet);
-  // 银边上的两枚星芒钉住原图的像素角点。保留弓臂的黑色中线和完整青弦。
-  const unit=state.hand.distanceTo(state.nock)/(6*Math.SQRT2);
-  const rim=(x:number,y:number)=>new T.Vector3(x-6,6-y,0).multiplyScalar(unit)
-    .applyQuaternion(state.bowRotation).add(hand).addScaledVector(view,unit*.78);
-  spark(rim(12.63,2.47),.043,ice);
-  spark(rim(2.52,12.87),.032,gold);
+  // 星芒随正片的两个弦头定位，让弓臂轮廓和手指之间留出暗部。
+  const rim=(side:number)=>{
+    const [s,w]=stringPin(side,state.draw);
+    return new T.Vector3((s-w)*Math.SQRT1_2,(s+w)*Math.SQRT1_2,0)
+      .multiplyScalar(actor.size).applyQuaternion(state.bowRotation).add(actor.center).addScaledVector(view,.043);
+  };
+  spark(rim(1),.042,ice);
+  spark(rim(-1),.032,gold);
   const random=mulberry32(4561);
   const filament=(u:number,k:number)=>{
     const angle=k*2.0944+u*8.1;
@@ -135,40 +138,12 @@ function aura(actor:ReturnType<typeof phase>,rig:Rig){
   return items;
 }
 
-// 前后两面按原贴图最近邻读取。亮面不吃邻近水晶的点光，以免亮度把相邻的灰阶烧成一整片白。
-const pixelBow=itemMesh([{tex:bowAt(0,3)}]);
-const pixelVertex=/* glsl */ `
-varying vec2 st;
-varying float light;
-void main(){
-  st=uv;
-  vec3 n=normalize(normalMatrix*normal);
-  float diffuse=max(0.,dot(n,normalize(vec3(.36,.82,.42))));
-  light=mix(.29+.37*diffuse,.81+.08*abs(n.z),abs(normal.z));
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-}`;
-const pixelFragment=/* glsl */ `
-uniform sampler2D sprite;
-varying vec2 st;
-varying float light;
-void main(){
-  vec4 texel=texture2D(sprite,st);
-  if(texel.a<.5)discard;
-  vec3 color=texel.rgb;
-  float cyan=smoothstep(.08,.29,color.g-color.r);
-  vec3 metal=color*light+vec3(.006,.008,.019)*(.28+.72*light);
-  gl_FragColor=vec4(mix(metal,texel.rgb*light*1.58,cyan),1.);
-}`;
-
 export function StarHunter({variant}:{variant:number}){
   const shot=shotAt(variant),rig=hunterRig(variant);
   const actor=phase(shot,rig);
-  const {state,time,tip}=actor;
+  const {state,time,tip,center,size}=actor;
   const turn=new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),state.forward);
   const length=tip.distanceTo(state.nock)/heavenLength;
-  // pull_2 的握点和弦心在像素坐标 (6,6)、(12,12)。以双掌距离定物品尺度，逐像素挤出原贴图。
-  const size=state.hand.distanceTo(state.nock)*16/(6*Math.SQRT2);
-  const center=state.hand.clone().addScaledVector(state.forward,-size*Math.SQRT2/8);
   return <>
     <Lens eye={rig.eye} target={rig.target} fov={rig.fov} roll={rig.roll}/>
     <hemisphereLight args={['#cddfff','#854b75',.86]}/>
@@ -178,13 +153,10 @@ export function StarHunter({variant}:{variant:number}){
     <pointLight position={rig.at(373,234,1.85)} color="#ffebdc" intensity={.24} distance={2.48}/>
     <pointLight position={state.hand.clone().addScaledVector(state.forward,.225)} color="#6eeaff" intensity={.34} distance={2.21}/>
     <pointLight position={rig.at(796,115,3.42)} color="#ff6354" intensity={2.25} distance={4}/>
-    {/* 取正片交接起点尚未显出成品弓的物品层，人物仍取蓄满的姿势。封面只绘制这一张原物品。 */}
+    {/* 人物自身的物品层在交接前保持隐藏，正片的星银弓只画一次。 */}
     <WineFox time={time} sceneSec={handoverSec} state={state}/>
     <group position={center} quaternion={state.bowRotation} scale={size}>
-      <mesh geometry={pixelBow.g}>
-        <shaderMaterial uniforms={{sprite:{value:pixelBow.tex}}} vertexShader={pixelVertex}
-          fragmentShader={pixelFragment} side={T.DoubleSide}/>
-      </mesh>
+      <HeavenBow sec={time} phase={state.phase} draw={state.draw} charge={state.power*.32}/>
     </group>
     <group position={tip} quaternion={turn} scale={[length,.242,.242]}>
       <Arrow p={[-ARROW.tipAhead,0,0]} dir={[1,0,0]}/>
