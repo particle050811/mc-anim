@@ -1,3 +1,4 @@
+import { summitRain } from './天境光雨.tsx';
 import { DistantIslands } from './天境远岛.tsx';
 // 同一批实地盒体供高空俯冲、岛群翻覆和林海再入使用。几何带局部初始坐标，爆开时岩纹和菌膜随方块运动。
 import { useEffect,useMemo } from 'react';
@@ -157,7 +158,8 @@ function buildField(){
   const mesh=new T.Mesh(geo,material);
   mesh.frustumCulled=false;
   mesh.layers.enable(shelfLayer);
-  return {mesh,source,skyTime,dispose(){geo.dispose();material.dispose();mask.dispose();tile.dispose();}};
+  const rain=summitRain(source,surface.surface,false);
+  return {mesh,source,skyTime,rain,mask:surface.surface,dispose(){geo.dispose();material.dispose();mask.dispose();tile.dispose();}};
 }
 export function AetherField({sec}:{sec:number}){
   const field=useMemo(buildField,[]);
@@ -165,7 +167,7 @@ export function AetherField({sec}:{sec:number}){
   field.skyTime.value=sec;
   return <>
     <primitive object={field.mesh} dispose={null}/>
-    <DistantIslands surface={field.mesh.material} geometryOf={geometryOf}/>
-    {sec>3.49&&<AirBreak source={field.source} sec={sec}/>}
+    <DistantIslands mask={field.mask} surface={field.mesh.material} geometryOf={geometryOf}/>
+    {sec>3.49&&<AirBreak peaks={field.rain.peaks} source={field.source} sec={sec}/>}
   </>;
 }

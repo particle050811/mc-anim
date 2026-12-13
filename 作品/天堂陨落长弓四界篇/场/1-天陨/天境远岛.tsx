@@ -6,6 +6,7 @@ import { area,center,plateAt } from './天境断面.ts';
 import { faces,islandBoxes,tissueLayer } from './天境方块.ts';
 import { slabMotion } from './天境崩解.ts';
 import { shelfLayer } from './体积云.tsx';
+import { AetherRain,summitRain } from './天境光雨.tsx';
 import { OuterAirBreak } from './云下焰流.tsx';
 import { infectionPattern } from './菌床.ts';
 
@@ -194,7 +195,7 @@ void main(){
 }`;
 
 type Factory=(data:Record<string,Float32Array>)=>T.InstancedBufferGeometry;
-export function DistantIslands({surface,geometryOf}:{surface:T.ShaderMaterial;geometryOf:Factory}){
+export function DistantIslands({surface,geometryOf,mask}:{mask:Uint8Array;surface:T.ShaderMaterial;geometryOf:Factory}){
   const field=useMemo(()=>{
     const source=distantBatch();
     const geometry=geometryOf(source);
@@ -203,12 +204,14 @@ export function DistantIslands({surface,geometryOf}:{surface:T.ShaderMaterial;ge
     mesh.frustumCulled=false;
     mesh.layers.enable(shelfLayer);
     mesh.renderOrder=-4;
-    return {mesh,source,dispose(){geometry.dispose();material.dispose();}};
-  },[surface,geometryOf]);
+    const rain=summitRain(source,mask,true);
+    return {mesh,source,rain,dispose(){geometry.dispose();material.dispose();}};
+  },[surface,geometryOf,mask]);
   useEffect(()=>()=>field.dispose(),[field]);
   const sec=surface.uniforms.skyTime.value as number;
   return <>
     <primitive object={field.mesh} dispose={null}/>
-    {sec>3.49&&<OuterAirBreak source={field.source} sec={sec}/>}
+    {sec<4.26&&<AetherRain field={field.rain} sec={sec}/>}
+    {sec>3.49&&<OuterAirBreak peaks={field.rain.peaks} source={field.source} sec={sec}/>}
   </>;
 }

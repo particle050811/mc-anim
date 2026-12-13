@@ -210,14 +210,14 @@ function MainStar({sec,leader}:{sec:number;leader:number}){
   // 沿一条中心线把高空弧迹拉直，光头只取 scanLight。同一点叠两根不同方向的光带会使转折处短暂分叉。
   const down=smootherstep(1.685,1.99,sec);
   const strength=k*(1-smoothstep(2.12,2.31,sec));
-  const span=Math.min(sec,.58);
-  const length=Math.min(307,.42*distance);
+  const span=Math.min(sec,1.66);
+  const length=1.1*distance+280;
   let a=tip;
-  for(let i=1;i<=26&&strength>0;i++){
-    const t=i/26;
+  for(let i=1;i<=54&&strength>0;i++){
+    const t=i/54;
     const arc=scanLight(sec-span*t);
     const b:V3=[lerp(arc[0],tip[0],down),lerp(arc[1],tip[1]+t*length,down),lerp(arc[2],tip[2],down)];
-    const glow=strength*(1-t*t);
+    const glow=strength*(1-t*t)*(1-.72*smoothstep(.13,.85,t));
     dots.push({a,b,color:amber,w:size*lerp(.98-.7*t,1.34,down),alpha:glow*lerp(.49,.59,down)},
       {a,b,color:white,w:size*lerp(.41-.31*t,.38,down),alpha:glow*lerp(1.73,1.24,down),hot:.4});
     if(down>.001)dots.push({a,b,w:size*(2.43+2.42*t),color:[.062,.86,1.81],alpha:.12*glow*down});

@@ -6,20 +6,20 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { CrownArrow, crownLength } from './星冠箭.tsx';
+import { leadAt, longWake } from './主光长尾.ts';
 import { alignGround } from './星图出画.ts';
 import { islandArrowHeight, shots } from './地形.ts';
-import { forestHeight, forestHit, lavaHit, netherHeight, stageDelta } from './贯通时序.ts';
+import { forestHeight, forestHit, lavaHit, netherHeight, planeShift, stageDelta } from './贯通时序.ts';
 
 type Passage = 'earth' | 'nether';
 const white: Rgb = [1.86,2.14,2.45], blue: Rgb = [.082,.81,1.93], amber: Rgb = [1.47,.54,.126];
 const up = new T.Vector3(0,1,0);
+const bearing = .84;
 
 export function passagePoint(realm: Passage, sec: number): V3 {
   if (realm === 'nether') return [0,netherHeight(sec),0];
   if (sec >= forestHit) return [0,forestHeight(sec),0];
-  const y = islandArrowHeight(alignGround(sec));
-  const r = .22*y*smoothstep(7,51,y);
-  return [r*Math.cos(.84),y,r*Math.sin(.84)];
+  return leadAt(islandArrowHeight(alignGround(sec)),bearing);
 }
 
 // 在断面至岩顶之间留下几层平移视差。实景最后一帧的低空雾色接下界首帧的 #76372a。
@@ -79,6 +79,8 @@ export function ThroughLead({realm,sec}:{realm:Passage;sec:number}) {
       {a,b,color:white,w:size*.43,alpha:3.21*weight,hot:.87});
     a=b;
   }
+  longWake(items,{eye,height:tip.y,ground:realm==='earth'?0:planeShift,bearing,
+    start:trail(.52)[1],full:trail(.87)[1],width,fade});
   // 双股光丝以同一自转相位标识主光。半径随离开前锋的距离逐渐放开。
   for(const side of [-1,1]){
     const point=(q:number):V3=>{

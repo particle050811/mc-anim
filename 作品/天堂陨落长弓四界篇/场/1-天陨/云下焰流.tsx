@@ -7,11 +7,12 @@ import { shots } from './地形.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { FireTrails,type Wake } from './气焰.tsx';
+import { slabPoint,type Peaks } from './天境光雨.tsx';
 import type { islandBatch } from './天境断面.ts';
 
 type Sheet={center:T.Vector3;born:number;seed:number;mass:number;weighted:T.Vector3;edge?:number};
 type Source=ReturnType<typeof islandBatch>;
-function sheets({site,extent,slab,burst}:Source,distant=false){
+function sheets({site,extent,slab,burst}:Source,peaks:Peaks,distant=false){
   const chunks=new Map<number,Sheet>();
   for(let n=0;n<site.length;n+=4){
     if(burst[n+3]>.5||extent[n+3]===4||extent[n+3]===5)continue;
@@ -45,23 +46,16 @@ function sheets({site,extent,slab,burst}:Source,distant=false){
   return [...chunks.values()].filter(s=>s.mass>(distant?3500:85)).map(s=>{
     const {seed,center}=s;
     const k=s.edge;
-    const origin=k===undefined?s.weighted.divideScalar(s.mass):new T.Vector3(
+    const peak=peaks.get(distant?center.x*16384+center.z:seed);
+    const origin=peak?new T.Vector3(peak.x,peak.y,peak.z):k===undefined?s.weighted.divideScalar(s.mass):new T.Vector3(
       site[k]+extent[k]*.5,site[k+1]+extent[k+1]*.5,site[k+2]+(seed>.5?.5:-.5)*extent[k+2]);
-    const relative=origin.sub(center);
-    const axis=new T.Vector3(Math.sin(seed*63.11),.1+.37*seed,Math.cos(21.91*seed)).normalize();
-    const speed=new T.Vector3(22*Math.sin(51*seed),-9-seed*19,22*Math.cos(17*seed));
-    function at(sec:number){
-      const age=Math.max(0,sec-s.born);
-      const p=relative.clone().applyAxisAngle(axis,age*(.13+.58*seed)).add(center).addScaledVector(speed,age);
-      p.y-=(32+seed*48)*age*age;
-      return p;
-    }
+    const at=(sec:number)=>slabPoint(origin,center,seed,Math.max(0,sec-s.born));
     return {at,seed,born:s.born,width:Math.min(43,Math.pow(s.mass,1/3)*.95)};
   });
 }
 
-export function AirBreak({source,sec}:{source:Source;sec:number}){
-  const fleet=useMemo(()=>sheets(source),[source]);
+export function AirBreak({source,sec,peaks}:{source:Source;sec:number;peaks:Peaks}){
+  const fleet=useMemo(()=>sheets(source,peaks),[source,peaks]);
   const items:GlowItem[]=[],wakes:Wake[]=[];
   for(const {at,seed,width} of fleet){
     const p=at(sec),heat=smoothstep(3.49,4.96,sec)*smoothstep(32,195,-p.y+seed*71);
@@ -121,8 +115,8 @@ function distantWakes(fleet:ReturnType<typeof sheets>,sec:number){
   return {items,wakes};
 }
 
-export function OuterAirBreak({source,sec}:{source:Source;sec:number}){
-  const fleet=useMemo(()=>sheets(source,true),[source]);
+export function OuterAirBreak({source,sec,peaks}:{source:Source;sec:number;peaks:Peaks}){
+  const fleet=useMemo(()=>sheets(source,peaks,true),[source,peaks]);
   const {items,wakes}=distantWakes(fleet,sec);
   return <>
     <FireTrails sec={sec} wakes={wakes} limit={fleet.length}/>

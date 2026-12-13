@@ -1,4 +1,5 @@
 import { novaBearing, returnLight } from './耀变.ts';
+import { RidgeRain } from './远岭箭雨.tsx';
 import { WorldPrisms } from './实景叠层.tsx';
 import { pillarDuration,worldReveal } from './彩柱.tsx';
 import { useThree } from '@react-three/fiber';
@@ -221,6 +222,7 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
     {realm!=='sky'&&view&&reveal>0 && (realm!=='end' || endTerrainVisible(sec)) && <BreakableWorld realm={realm} sec={sec} view={flight?.view??view} center={center}
       clearPlants={earth ? [[x-5.5,y-5.5,x+5.5,y+5.5]] : undefined}/>}
     <group position={stage}>
+      {(earth||nether)&&<RidgeRain realm={realm} sec={sec}/>}
       {scanning&&<WorldPrisms sec={chartTime}/>}
       {heaven&&<AetherField sec={sec}/>}
       {heaven&&sec>2.39&&<Clouds mode="below" sec={sec} origin={stage}

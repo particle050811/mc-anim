@@ -184,6 +184,7 @@ function strikeAreas(realm:Realm){
 }
 
 export const earthStrikeAreas=()=>strikeAreas('earth');
+export const skyStrikeAreas=()=>strikeAreas('sky');
 export const endStrikeAreas=()=>strikeAreas('end');
 
 /** 先合并不规则边缘内的重叠列，再把每行的连续格合成长条、前后相同的条并成盒。 */
