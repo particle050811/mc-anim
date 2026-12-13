@@ -1,5 +1,5 @@
 // 血月 Boss 的原版式顶栏。离弦后跨两段共用场时钟，碰到月壳才掉血，主裂时留一个空槽再退。
-// 纹饰和补字为原创点阵。与画面同用 1280×720 逻辑坐标，画布按正式片三倍建。
+// 纹饰为原创点阵，字形沿用四界的原版字库。与画面同用 1280×720 逻辑坐标，画布按正式片三倍建。
 import { useLayoutEffect, useRef } from 'react';
 import { smoothstep } from '@engine/core/数学.ts';
 import { makePixelFont, type GlyphTable } from '@库/界面/像素字表.ts';
@@ -7,16 +7,9 @@ import glyphs from 'asset:字体/天陨/四界字';
 import timeline, { ruptureSec } from './时间线.ts';
 import { contact } from './轨道.ts';
 
-const faces = glyphs as unknown as GlyphTable;
-const font = makePixelFont({
-  ...faces,
-  '月': faces['月'] ?? {
-    w: 16, h: 16, scale: .5, adv: 9, shadow: .5, top: 0,
-    rows: [0, 0x1ff8, 0x1008, 0x1008, 0x1008, 0x1ff8, 0x1008, 0x1008,
-      0x1008, 0x1ff8, 0x1008, 0x1008, 0x1008, 0x2008, 0x2038, 0x4010],
-  },
-}, '字体/天陨/四界字');
-const name = '血月 · 吞日者';
+const font = makePixelFont(glyphs as unknown as GlyphTable, '字体/天陨/四界字');
+const title = ['寄巢母星', ' · ', '吞日者'] as const;
+const name = title.join('');
 const start = timeline.events.loose.sec + .2;
 const touch = timeline.events.escape.sec + contact;
 const length = 180;
@@ -128,9 +121,9 @@ function drawBar(c: Context, sceneSec: number) {
     font.draw(c, name, { x: x + dx, y: y + dy }, 0, 0, ink, 10);
   }
   font.draw(c, [
-    { text: '血月', color: dead ? '#c3adb3' : '#ff928c' },
-    { text: ' · ', color: '#ffcf8a' },
-    { text: '吞日者' },
+    { text: title[0], color: dead ? '#c3adb3' : '#ff928c' },
+    { text: title[1], color: '#ffcf8a' },
+    { text: title[2] },
   ], { x, y }, 0, 0, dead ? '#d4c0bc' : '#ffefda', 10, { shadow: true });
 }
 
