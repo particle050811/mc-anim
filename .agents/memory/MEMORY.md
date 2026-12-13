@@ -1,6 +1,6 @@
 # mc-anim 项目记忆
 
-项目的文档和记忆都在这里（12-08 起不另设 `docs/`）：用户定的规矩、偏好、教训、背景，和架构、各管线的做法、决策记录，按类分子目录。规矩写简洁、不堆原话（12-06 定），做法文档写全；同一件事只写一处。新文件放进对应子目录、在这里加一行。规矩、偏好只改文件、不单独提交，跟代码一起改的文档随代码提交；不进公开仓库的放 `私有/`（不进 Git）。旧段号查 `作品/应力转动/旧名.tsv`。
+规矩和文档维护方式见 `AGENTS.md`。旧段号查 `作品/应力转动/旧名.tsv`。
 
 ## 协作
 - [给用户看东西](协作/review-folder-preference.md) — 先给成片再要意见、预览夹规矩；交付预览前读
@@ -15,7 +15,7 @@
 - [代码怎么写不攒债](代码/code-health-lessons.md) — 写代码、迁移前读
 - [验收比法](代码/verify-comparison.md) — 优化用 `anim reuse` 验；认指纹前读
 - [段长不锁定](代码/segment-length-decoupled.md)
-- 文档：[架构](代码/架构.md)、[命名](代码/命名.md)（动手前读）、[新段](代码/新段.md)、[时间轴](代码/时间轴.md)、[望远](代码/望远.md)、[动作体检](代码/动作体检.md)、[外部复用](代码/外部复用.md)、[从零渲染](代码/从零渲染.md)、[二次开发](代码/二次开发.md)、[管线待办](代码/待办.md)
+- 文档：[架构](代码/架构.md)（按主题查）、[命名](代码/命名.md)（写代码前读）、[新段](代码/新段.md)、[时间轴](代码/时间轴.md)、[望远](代码/望远.md)、[动作体检](代码/动作体检.md)、[外部复用](代码/外部复用.md)、[从零渲染](代码/从零渲染.md)、[二次开发](代码/二次开发.md)、[管线待办](代码/待办.md)
 
 ## 优化
 - [总地图](优化/optimization-map.md) — 流程和代码先于渲染时间；分页 [渲染速度](优化/optimization-render-speed.md)、[体积和编码](优化/optimization-storage.md)、[画面一致](优化/optimization-determinism.md)、[流程和调度](优化/optimization-flow-scheduling.md)
@@ -47,12 +47,17 @@
 - [配乐卡点](声音/music-sync-workflow.md)
 
 ## 参考
-- [Linker](参考/linker-blender-plugin.md) — 同定位的开源 Blender 插件；定做法前读；报问题见 [给 Linker 报问题](参考/给Linker报问题.md)
+- [Linker](参考/linker-blender-plugin.md) — 定做法前读，报问题见 [给 Linker 报问题](参考/给Linker报问题.md)
 - [打戏参考片《设身处地10》](参考/fight-reference-shenshechudi.md)
-- [飞行镜头灵感](参考/flight-reference-video.md)
+- [飞行镜头灵感](参考/flight-reference-video.md)；另有飞出大气层参考 BV1PDCYz8E5v、视场角提速参考 BV1KuCWzqEhZ
+- [天堂陨落长弓箭矢参考](参考/heavens-fall-arrow-ref.md) — BV1gasC6qEiY 6:43 的箭雨特效和声音；做离弦、箭雨、命中前读
 - [终端 MV 灵感](参考/terminal-mv-reference.md) — 做字幕、界面前读
-- [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 《设身处地 9.0》与《我参加了我的葬礼》原片、AI 素材和音频口径
-- [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 三渲二手书画风、血肉山体、WinterElegy 体素冰雪魔法与反差变身 6 条参考视频拆解
+- [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 原片、AI 素材和音频口径
+- [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 画风、血肉山体、冰雪魔法与变身
+- [酒狐摇曲柄与 Live2D 评估](参考/live2d-jiuhu-crank-eval.md) — BV1XVrvBREPB（摇曲柄）与 BV1vgCez2Ekv（`langcore-live2d-studio`）拆解及可行性结论
+
+## 天堂陨落长弓
+- [四界篇定稿与复查](天堂陨落长弓/四界篇.md) — 山海余晖的作品入口、星河弓接手、月爆、群岛命中、连续配乐与片尾。改镜头或再发布前读
 
 ## 应力转动
 - [待办](应力转动/pending-work.md) — 问「还剩什么」时读

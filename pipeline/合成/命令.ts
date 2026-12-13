@@ -65,7 +65,7 @@ export const composeCommands: Record<string, Command> = {
       if (frames && segments.length !== 1) throw new UsageError(`--frames 是一段里的帧号，只能选一段：「${p.位置.join(' ')}」对上了 ${segments.length} 段`);
       // 用户 11-06 定：子 Agent 在 worktree 里只出静帧，整段渲染由主 Agent 合并后 --low-priority 排；这里只提醒不拦（改渲染管线本身的活要真渲）
       if (codeRoot().includes(`${path.sep}mc-anim-wt${path.sep}`) && process.env.ANIM_PRIORITY !== 'low')
-        console.error('== 提醒：在 worktree 里出片。子 Agent 看效果用 anim still；整段渲染留给主 Agent 合并后用 anim --low-priority film 排（CLAUDE.md 工作纪律）');
+        console.error('== 提醒：在 worktree 里出片。子 Agent 看效果用 anim still；整段渲染留给主 Agent 合并后用 anim --low-priority film 排（AGENTS.md 工作纪律）');
       // 段缺的当场渲（每段就是成片的一截，出片/渲段.ts）；--rerender 全部重渲
       await assembleFilm(segments, { level: level, name: filmName, bounds: p.位置, rerender: p.toggles.has('--rerender'), shareVersion: p.toggles.has('--share'), target, loadLimit, ...(trial ? { trial: { frames } } : {}), runRecord });
     },

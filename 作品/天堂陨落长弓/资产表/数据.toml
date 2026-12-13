@@ -1,0 +1,15 @@
+[["asset"]]
+id = "数据/天陨/亮星"
+"category" = "数据"
+"source" = "派生:ESA Gaia Archive public.hipparcos, ESA SP-1200+sourcing/天堂陨落长弓/生成亮星.py"
+"license" = "CC-BY-NC-3.0-IGO"
+"visibility" = "发布"
+"note" = "Credit: ESA. ESA, 1997, The Hipparcos and Tycho Catalogues. https://www.cosmos.esa.int/web/hipparcos/catalogues 。https://creativecommons.org/licenses/by-nc/3.0/igo/ 。筛选 V<6.5、去除缺省记录，以自行推算 J2000 方向，含 8782 颗星。"
+
+[["asset"]]
+id = "数据/天陨/历表"
+"category" = "数据"
+"source" = "派生:NASA JPL Horizons 地心 ICRF 2077-12-16T23:46:42Z+sourcing/天堂陨落长弓/生成星历.py"
+"license" = "LicenseRef-JPL-Horizons"
+"visibility" = "发布"
+"note" = "NASA/JPL Solar System Dynamics, Horizons System. https://ssd.jpl.nasa.gov/horizons/ 。地心预报及换算到月心镜头轴的姿态矩阵。"

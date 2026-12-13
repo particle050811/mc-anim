@@ -1,0 +1,215 @@
+[["asset"]]
+id = "数据/天陨/亮星"
+"category" = "数据"
+"source" = "派生:ESA Gaia Archive public.hipparcos, ESA SP-1200+sourcing/天堂陨落长弓/生成亮星.py"
+"license" = "CC-BY-NC-3.0-IGO"
+"visibility" = "发布"
+"note" = "Credit: ESA. ESA, 1997, The Hipparcos and Tycho Catalogues. https://www.cosmos.esa.int/web/hipparcos/catalogues 。https://creativecommons.org/licenses/by-nc/3.0/igo/ 。筛选 V<6.5、去除缺省记录，以自行推算 J2000 方向，含 8782 颗星。"
+
+[["asset"]]
+id = "数据/天陨/历表"
+"category" = "数据"
+"source" = "派生:NASA JPL Horizons 地心 ICRF 2077-12-16T23:46:42Z+sourcing/天堂陨落长弓/生成星历.py"
+"license" = "LicenseRef-JPL-Horizons"
+"visibility" = "发布"
+"note" = "NASA/JPL Solar System Dynamics, Horizons System. https://ssd.jpl.nasa.gov/horizons/ 。地心预报及换算到月心镜头轴的姿态矩阵。"
+
+[["asset"]]
+id = "数据/天境/bronze_dungeon/boss_room"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/bronze_dungeon/boss_room.nbt）"
+
+[["asset"]]
+id = "数据/天境/bronze_dungeon/chest_room"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/bronze_dungeon/chest_room.nbt）"
+
+[["asset"]]
+id = "数据/天境/bronze_dungeon/end_corridor"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/bronze_dungeon/end_corridor.nbt）"
+
+[["asset"]]
+id = "数据/天境/bronze_dungeon/entrance"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/bronze_dungeon/entrance.nbt）"
+
+[["asset"]]
+id = "数据/天境/bronze_dungeon/lobby"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/bronze_dungeon/lobby.nbt）"
+
+[["asset"]]
+id = "数据/天境/bronze_dungeon/square_tunnel"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/bronze_dungeon/square_tunnel.nbt）"
+
+[["asset"]]
+id = "数据/天境/gold_dungeon/boss_room"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/gold_dungeon/boss_room.nbt）"
+
+[["asset"]]
+id = "数据/天境/gold_dungeon/island"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/gold_dungeon/island.nbt）"
+
+[["asset"]]
+id = "数据/天境/gold_dungeon/stub"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/gold_dungeon/stub.nbt）"
+
+[["asset"]]
+id = "数据/天境/gold_dungeon/tunnel"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/gold_dungeon/tunnel.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/boss_door"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/boss_door.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/boss_room"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/boss_room.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/chest_room"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/chest_room.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/door"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/door.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/floor"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/floor.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/rear"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/rear.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/skeleton"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/skeleton.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/staircase"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/staircase.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/tall_staircase"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/tall_staircase.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/test_door"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/test_door.nbt）"
+
+[["asset"]]
+id = "数据/天境/silver_dungeon/wall"
+"category" = "数据"
+"source" = "提取:天陨天境地牢@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/数据/天境/silver_dungeon/wall.nbt）"
+
+[["asset"]]
+id = "数据/天境/浮岛"
+"category" = "数据"
+"source" = "提取:天陨天境浮岛@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。种子 12122026 在 aether:the_aether 的原生方块、地牢和浮岛取景。"
+
+[["asset"]]
+id = "数据/天陨/林冠遮光"
+"category" = "数据"
+"source" = "派生:e15d5e2e9a50+sourcing/天堂陨落长弓/林冠遮光.ts，天陨主世界 11 处整列贯穿"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "从实际林地的区段柱顶采样两格一步，扣掉被贯穿的列。片尾计算入射光和遮挡。"
+
+[["asset"]]
+id = "数据/天陨/女巫界面"
+"category" = "数据"
+"source" = "提取:天陨女巫界面@c95a0c01a55e+65bf2afded9f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Noita 9dbd52ced019a643169a2db02f46c77f8766c6e5，本机原件，界面与字库仅登记本地提取，不随仓库分发。"
+
+[["asset"]]
+id = "数据/天陨/追加工具帧序"
+"category" = "数据"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5+9a46c66e9548+03be08eae81e+4202f18c3799+5164b7bd282a"
+"license" = "MIT AND LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。 等价交换 ProjectE 1.12.2-PE1.4.1，https://www.curseforge.com/minecraft/mc-mods/projecte/files/2702991 ，SHA1 f10e63fc3c4bf4d34acbfe06a180152dd5d29df1，文件页标示 MIT，混合图源仅本地取样。 氪金萝莉 LoliPickaxe 1.2.12-1.12.2，https://github.com/IslenautsGK/LoliPickaxe/releases/tag/1.2.12 ，SHA1 1d61c335fa26a083191d88608dd56305db9d9eac，GPL-3.0，原图未单列。 更好的砧板 Manaita Plus 1.12.2-1.0.1，https://www.curseforge.com/minecraft/mc-mods/manaita-plus/files/2961616 ，SHA1 b7727386239b255f5260efeaef73c068bbafdfed，ARR。 最终之剑 The Last Sword You Will Ever Need Mod 1.7.10-3.5，https://modrinth.com/mod/the-last-sword-you-will-ever-need-mod/version/2NifIlQl ，SHA1 2af516e11b19ecdfd30e11be714ee46e5259ac68，ARR。"

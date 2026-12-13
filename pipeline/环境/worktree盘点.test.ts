@@ -47,7 +47,7 @@ describe('解析 git 输出', () => {
   });
 
   it('被忽略的：依赖、缓存、构建产物随 worktree 删，别的当有用的', () => {
-    for (const p of ['node_modules/', '作品/把回忆拼好给你/node_modules/', '.venv/', 'py/anim_py/__pycache__/', 'a/b.pyc', '.pytest_cache/v/', '.ruff_cache/', '.DS_Store', 'pipeline/.DS_Store', 'x.tsbuildinfo', '.claude/skills/image-flow/', 'sourcing/mod/build/', 'sourcing/mod/.gradle/', 'sourcing/mod/bin/', 'sourcing/mod/.settings/'])
+    for (const p of ['node_modules/', '作品/把回忆拼好给你/node_modules/', '.venv/', 'py/anim_py/__pycache__/', 'a/b.pyc', '.pytest_cache/v/', '.ruff_cache/', '.DS_Store', 'pipeline/.DS_Store', 'x.tsbuildinfo', '.claude/skills/image-flow', '.claude/skills/image-flow/', 'sourcing/mod/build/', 'sourcing/mod/.gradle/', 'sourcing/mod/bin/', 'sourcing/mod/.settings/'])
       expect(isRegenerable(p), p).toBe(true);
     for (const p of ['预览/', 'out/', 'anim.local.toml', '作品/私有作品/', 'sourcing/mod/run/', '.playwright-mcp/', '.claude/worktrees/', 'build/'])
       expect(isRegenerable(p), p).toBe(false);

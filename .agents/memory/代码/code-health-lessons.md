@@ -22,6 +22,6 @@ type: feedback
 
 ## 文档和合并
 - 文档写结论、最终数字、还要守的坑；每次的 A/B 数和试过放弃的细节写进提交信息或预览夹（[渲染性能.md](../优化/渲染性能.md) 曾写成 117 KB 的测速流水，用户嫌太长）。
-- 合并前跑完整的 `anim check --all-works`，它会跑改动相关的 vitest（见 CLAUDE.md）：11-15 远景发白只跑了 check、没跑 vitest，快照坏在 main 上，到下次合并才修好。
+- 合并前跑完整的 `anim check --all-works`，它会跑改动相关的 vitest（见 AGENTS.md）：11-15 远景发白只跑了 check、没跑 vitest，快照坏在 main 上，到下次合并才修好。
 
 相关：[架构只管结构](architecture-scope.md)、[验收比法](verify-comparison.md)、[并行子任务](../协作/parallel-subagent-worktrees.md)、[流程、代码和调度](../优化/optimization-flow-scheduling.md)

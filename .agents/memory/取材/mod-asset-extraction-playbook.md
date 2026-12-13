@@ -9,6 +9,7 @@ type: project
 ## 通用
 - 贴图存 PNG 文件，不把 base64 塞进 JSON（09-30，为长期好维护）；贴图同步加载，别改异步（Remotion 逐帧渲会漏帧）。
 - class 里的常量用 `javap -c -p` 反汇编读；混淆字段名：反汇编注册类，把 `ldc` 字符串和紧随的 `putstatic` 配对；有开源仓库的（Epic Fight）直接读源码。
+- 2026-12-13《天堂陨落长弓》取材复盘。先查用户给的原包、`sourcing/jars.toml` 和数据根 `game/缓存/mods/`，缺版本再查 Modrinth、CurseForge。确认来源、用途与许可后，提取走 `anim extract`。缺导入器时先核对原件格式。把导出的模型和实机或 Wiki 同视角对照，逐项看比例、朝向、贴图、发光层和动作。别用手搭建筑、相近怪物替换点名的天境地牢、雏型蜂巢思维。
 - 下模组：Modrinth API 的 `game_versions` 要 `curl --get --data-urlencode`；CurseForge 独占的用 `api.cfwidget.com/<项目ID>` 查文件 ID，再从 `mediafilez.forgecdn.net/files/<前4位>/<其余去前导0>/<文件名>` 下。
 - zsh 循环变量别叫 `path`。
 - 镜头改动抽十几帧看（`anim still` 一次给多个帧号）；对照实机画面用取材 mod 截图（屏幕截图那条路会被游戏菜单卡死）。

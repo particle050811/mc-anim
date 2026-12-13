@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { carrySkills, diffDirs, skillCopyChecks, syncCommandText } from './技能拷贝.ts';
+import { carrySkills, diffDirs, skillChecks } from './技能拷贝.ts';
 
 const roots: string[] = [];
 afterAll(() => {
@@ -38,15 +38,22 @@ describe('diffDirs', () => {
 });
 
 describe('carrySkills', () => {
-  it('主检出的技能拷过去，有源目录的换成源目录现拷的（主检出那份旧的不带）', () => {
+  it('外部技能链接到源目录，源文件变动在新检出里立即可见', () => {
     const r = tempRoot();
     const main = path.join(r, '主'), wt = path.join(r, 'wt'), source = path.join(r, 'image-flow源');
     writeTree(main, { '.claude/skills/image-flow/SKILL.md': '旧', '.claude/skills/image-flow/只在旧版.mjs': 'o', '.claude/skills/remotion/SKILL.md': 'r' });
     writeTree(source, { 'SKILL.md': '新', 'lib/headless.cjs': 'h' });
     const carried = carrySkills(main, wt, { 'image-flow': source });
-    expect(carried).toEqual([path.join('.claude', 'skills', 'remotion'), `${path.join('.claude', 'skills', 'image-flow')}（从 ${source}）`]);
+    expect(carried).toEqual([path.join('.claude', 'skills', 'remotion'), `${path.join('.claude', 'skills', 'image-flow')}（链接到 ${source}）`]);
     expect(fs.readFileSync(path.join(wt, '.claude/skills/remotion/SKILL.md'), 'utf8')).toBe('r');
-    expect(diffDirs(source, path.join(wt, '.claude/skills/image-flow'))).toEqual({ onlyA: [], onlyB: [], changed: [] });
+    const link = path.join(wt, '.claude/skills/image-flow');
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(fs.realpathSync(link)).toBe(fs.realpathSync(source));
+    writeTree(source, { 'SKILL.md': '更新', 'lib/headless.cjs': '更新后的命令行' });
+    expect(fs.readFileSync(path.join(link, 'lib/headless.cjs'), 'utf8')).toBe('更新后的命令行');
+    expect(skillChecks(wt, { 'image-flow': source })[0]).toMatchObject({ ok: true, note: expect.stringContaining('直接使用源目录') });
+    fs.unlinkSync(link);
+    expect(fs.readFileSync(path.join(source, 'SKILL.md'), 'utf8')).toBe('更新');
   });
 
   it('源目录不在就照旧拷主检出那份；worktree 里已经有的不覆盖', () => {
@@ -59,7 +66,7 @@ describe('carrySkills', () => {
     expect(fs.readFileSync(path.join(wt, '.claude/skills/跟踪的/SKILL.md'), 'utf8')).toBe('分支上的');
   });
 
-  it('主检出没有 .claude/skills 时只拷源目录的', () => {
+  it('主检出没有 .claude/skills 时也能链接外部技能', () => {
     const r = tempRoot();
     const source = path.join(r, '源');
     writeTree(source, { 'SKILL.md': '新' });
@@ -68,34 +75,44 @@ describe('carrySkills', () => {
   });
 });
 
-describe('skillCopyChecks（doctor）', () => {
-  it('一致过；不一致不过，报几处不同并给同步命令；两边都没有的不报', () => {
+describe('skillChecks（doctor）', () => {
+  it('只读核对旧拷贝，保留分支已有内容并提示如何切换到链接', () => {
+    const r = tempRoot();
+    const main = path.join(r, '主'), source = path.join(r, '源 目录');
+    const sources = { 'image-flow': source };
+    writeTree(source, { 'SKILL.md': '新' });
+    writeTree(main, { '.claude/skills/image-flow/SKILL.md': '新' });
+    expect(skillChecks(main, sources)[0]).toMatchObject({ ok: true, note: expect.stringContaining('独立拷贝') });
+    writeTree(source, { 'SKILL.md': '更新了', 'prompting/新.md': 'p' });
+    expect(carrySkills(path.join(r, '空'), main, sources)).toEqual([]);
+    const [check] = skillChecks(main, sources, 'posix');
+    expect(check!.ok).toBe(false);
+    expect(check!.note).toContain('内容不同 1 个、源里多 1 个、拷贝里多 0 个');
+    expect(check!.note).toContain(`ln -s '${source}'`);
+    expect(fs.readFileSync(path.join(main, '.claude/skills/image-flow/SKILL.md'), 'utf8')).toBe('新');
+  });
+
+  it('识别指错和断掉的链接，不把断链当成可建链接的空位', () => {
+    const r = tempRoot();
+    const main = path.join(r, '主'), wt = path.join(r, 'wt'), source = path.join(r, '源'), other = path.join(r, '另一个源');
+    writeTree(source, { 'SKILL.md': '旧' });
+    writeTree(other, { 'SKILL.md': '新' });
+    carrySkills(main, wt, { 'image-flow': source });
+    expect(skillChecks(wt, { 'image-flow': other })[0]).toMatchObject({ ok: false, note: expect.stringContaining('链接指向') });
+    fs.renameSync(source, path.join(r, '挪走'));
+    expect(skillChecks(wt, { 'image-flow': source })[0]).toMatchObject({ ok: false, note: expect.stringContaining('源目录') });
+    expect(carrySkills(wt, main, { 'image-flow': source })).toEqual([]);
+    expect(carrySkills(main, wt, { 'image-flow': other })).toEqual([]);
+  });
+
+  it('只有源目录时给平台对应的建链命令，两边都没有时跳过', () => {
     const r = tempRoot();
     const main = path.join(r, '主'), source = path.join(r, '源');
-    writeTree(source, { 'SKILL.md': '新', 'lib/a.mjs': 'a' });
-    writeTree(main, { '.claude/skills/image-flow/SKILL.md': '新', '.claude/skills/image-flow/lib/a.mjs': 'a' });
-    expect(skillCopyChecks(main, { 'image-flow': source }, 'posix')).toEqual([{ name: 'image-flow', ok: true, note: `主检出那份和源目录 ${source} 一致` }]);
-
-    writeTree(source, { 'SKILL.md': '更新了', 'prompting/新.md': 'p' });
-    const [c] = skillCopyChecks(main, { 'image-flow': source }, 'posix');
-    expect(c!.ok).toBe(false);
-    expect(c!.note).toContain('内容不同 1 个、源里多 1 个、拷贝里多 0 个');
-    expect(c!.note).toContain(syncCommandText(source, path.join(main, '.claude', 'skills', 'image-flow'), 'posix'));
-
-    expect(skillCopyChecks(path.join(r, '空'), { 'image-flow': path.join(r, '没有') })).toEqual([]);
-  });
-
-  it('只有一边在：主检出没有拷贝给同步命令，源不在说比不了', () => {
-    const r = tempRoot();
-    const source = path.join(r, '源');
+    const sources = { 'image-flow': source };
+    expect(skillChecks(main, sources)).toEqual([]);
     writeTree(source, { 'SKILL.md': '新' });
-    writeTree(path.join(r, '有拷贝'), { '.claude/skills/image-flow/SKILL.md': '旧' });
-    expect(skillCopyChecks(path.join(r, '主'), { 'image-flow': source }, 'posix')[0]).toMatchObject({ ok: false, note: expect.stringContaining('rsync -a --delete') });
-    expect(skillCopyChecks(path.join(r, '有拷贝'), { 'image-flow': path.join(r, '没有') })[0]).toMatchObject({ ok: false, note: expect.stringContaining('比不了') });
+    const dest = path.join(main, '.claude', 'skills', 'image-flow');
+    expect(skillChecks(main, sources, 'posix')[0]!.note).toContain('ln -s ');
+    expect(skillChecks(main, sources, 'windows')[0]!.note).toContain(`cmd /c mklink /J ${dest} ${source}`);
   });
-});
-
-it('同步命令：rsync 两边带尾斜杠、--delete；Windows 用 robocopy /MIR', () => {
-  expect(syncCommandText('/a/源 目录', '/b/拷贝', 'posix')).toBe("rsync -a --delete '/a/源 目录/' /b/拷贝/");
-  expect(syncCommandText('C:\\a\\源', 'D:\\b c\\拷贝', 'windows')).toBe('robocopy C:\\a\\源 "D:\\b c\\拷贝" /MIR');
 });
