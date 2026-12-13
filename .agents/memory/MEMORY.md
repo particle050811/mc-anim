@@ -56,6 +56,9 @@
 - [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 画风、血肉山体、冰雪魔法与变身
 - [酒狐摇曲柄与 Live2D 评估](参考/live2d-jiuhu-crank-eval.md) — BV1XVrvBREPB（摇曲柄）与 BV1vgCez2Ekv（`langcore-live2d-studio`）拆解及可行性结论
 
+## 天堂陨落长弓
+- [四界篇定稿与复查](天堂陨落长弓/四界篇.md) — 山海余晖的作品入口、星河弓接手、月爆、群岛命中、连续配乐与片尾。改镜头或再发布前读
+
 ## 应力转动
 - [待办](应力转动/pending-work.md) — 问「还剩什么」时读
 - [角色性别](应力转动/character-gender.md) — 李樱男、九胡女；写台词、注释前读
