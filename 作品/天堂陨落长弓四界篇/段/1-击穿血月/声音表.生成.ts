@@ -6,9 +6,9 @@ const soundTable: SoundTable = {
   "asset": {
     "配乐/天陨四界预混": {
       "duration": 49.6,
-      "peakDb": -4.4,
-      "loudness": -15.9,
-      "sha": "13c3a744222f"
+      "peakDb": -2.7,
+      "loudness": -15.7,
+      "sha": "fc4741b1a9a8"
     }
   },
   "lines": {}

@@ -10,7 +10,7 @@ import station from 'asset:贴图/天陨/装配台';
 import panel from 'asset:贴图/天陨/材料栏';
 import { bowAt } from '../../场/1-天陨/长弓.tsx';
 import { drawToolSelection, toolSelections, type ToolPanel } from './工具选择.ts';
-import { offset,split,scrollAt,cell,installed,parts,placed,slot,partSprite,guiWidth,guiHeight,guiScale,detach } from './装配.ts';
+import { assemblyTime,placementRate,offset,split,scrollAt,cell,installed,parts,placed,slot,partSprite,guiWidth,guiHeight,guiScale,detach } from './装配.ts';
 const font=makePixelFont(fontData,'字体/天陨/四界字');
 const skins=new WeakMap<Png,HTMLCanvasElement>();
 function surface(tex:Png){
@@ -23,7 +23,7 @@ function surface(tex:Png){
 type Canvas=CanvasRenderingContext2D;
 function icon(ctx:Canvas,id:string,x:number,y:number,size:number,sec:number,angle=0,flip=1){
   ctx.save();ctx.translate(x,y);ctx.scale(size/16,size/16*flip);ctx.rotate(angle);
-  ctx.drawImage(surface(id==='bow'?bowAt(sec):partSprite(id,sec)),-8,-8);
+  ctx.drawImage(surface(id==='bow'?bowAt(sec):partSprite(id,assemblyTime(sec))),-8,-8);
   ctx.restore();
 }
 const scale=8;
@@ -95,12 +95,12 @@ function draw(ctx:Canvas,sec:number,kind:ToolPanel){
   rows.forEach(({id,name,ink,traits,arrived,count},i)=>{
     const y=24.5+Math.floor((i-scroll)*rowPitch*scale)/scale;
     if(y<1||y>182)return;
-    const tick=1-smoothstep(0,.12,sec-arrived);
-    ctx.save();ctx.globalAlpha=count===1?smoothstep(-.066,-.004,sec-arrived):1;
+    const tick=1-smoothstep(0,.12,(sec-arrived)*placementRate);
+    ctx.save();
     if(tick>.001){ctx.save();ctx.globalAlpha=tick*.16;rect(pane+6,y,w-15,21,readable(ink));ctx.restore();}
     icon(ctx,id,pane+16,y+10.15,15+tick,sec);
     text(name,pane+27,y+1.3,readable(ink));
-    text('×'+count,pane+w-22,y+2.1,'#e5e5e5',true,6);
+    text('×'+count,pane+w-22,y+2.1,count>1?readable(ink):'#e5e5e5',true,count>1?7:6);
     let x=pane+27;
     if(traits.length){
       const n=font.textWidth(traits.map(t=>t.text).join(' · '));

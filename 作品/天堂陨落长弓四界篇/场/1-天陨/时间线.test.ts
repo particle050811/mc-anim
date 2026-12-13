@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { cueGainAt } from '@engine/段/音量包络.ts';
 import { segFps } from '@engine/段/段定义.ts';
-import timeline, {scoreIn, castingTime} from './时间线.ts';
+import timeline, {scoreIn, castingTime, poseOrigin, handoverSec, loreStart, loreEnd, receiveSec, grasp} from './时间线.ts';
 import forge from '../../段/1-无尽锻造/段.ts';
 import witch from '../../段/1-星之魔女/段.ts';
 import escape from '../../段/1-击穿血月/段.ts';
@@ -16,7 +16,7 @@ import sky from '../../段/1-天堂陨落/段.ts';
 import daybreak from '../../段/1-重见天日/段.ts';
 
 const windows=[forge,witch,escape,radar,earth,roof,nether,rings,endIsland,turn,sky,daybreak];
-const cuts=[0,435,735,1095,1284,1560,1635,1851,2067,2283,2391,2706,2976];
+const cuts=[0,330,735,1095,1284,1560,1635,1851,2067,2283,2391,2706,2976];
 
 it('全片按四界的十二段窗口取样，首个采样和每段时长都与预混一致',()=>{
   let samples=0;
@@ -49,13 +49,17 @@ it('高音、岩顶和六次重击保留片内时标',()=>{
   ] as const)expect(e[n].sec*segFps).toBeCloseTo(f,7);
 });
 
-it('简介保留原来的停留，手持衔接同位，离弦前恢复原速',()=>{
-  expect(castingTime(465/60)).toBeCloseTo(5.75,8);
-  expect(castingTime(9.42)).toBeCloseTo(7.42,8);
-  for(let f=435;f<735;f++){
-    const t=f/60,dt=castingTime(t+1/60)-castingTime(t);
+it('银河读完面板才原位接弓，交接和离弦都对齐原镜头',()=>{
+  expect(handoverSec*segFps).toBe(330);
+  expect(castingTime(handoverSec)).toBe(poseOrigin);
+  expect([loreStart,loreEnd,receiveSec].map(t=>Math.round(t*segFps))).toEqual([350,535,550]);
+  expect(castingTime(receiveSec)).toBe(grasp);
+  for(let f=330;f<735;f++){
+    const t=witch.sceneWindow.startSec+(f-330)/segFps;
+    const dt=castingTime(t+1/segFps)-castingTime(t);
     expect(dt).toBeGreaterThan(0);
-    expect(dt).toBeLessThan(2/60);
+    expect(dt).toBeLessThan(1.65/segFps);
+    expect(castingTime(t)>=grasp).toBe(f>=550);
     if(t>=11.75)expect(castingTime(t)).toBe(t);
   }
 });

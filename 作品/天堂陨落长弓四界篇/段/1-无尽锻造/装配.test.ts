@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalogue } from '../../场/1-天陨/材料.ts';
-import { stringPart, parts, slot, limbTypes, detach, placed, cell, latch, installed } from './装配.ts';
+import { stringPart, parts, slot, limbTypes, detach, placed, cell, latch, installed, scrollAt, assemblyTime, assemblyStart, placementRate } from './装配.ts';
 
 describe('工具装配台的长弓格位',()=>{
   it('弦材保持七格，中心仅一颗催化剂，五对弓臂分别沿弧线旋转并镜像',()=>{
@@ -21,6 +21,29 @@ describe('工具装配台的长弓格位',()=>{
     }
     expect(slot(parts.find(p=>p.id==='1')!).angle).toBeGreaterThan(1);
   });
+  it('十臂以原来的 1.5 倍速入槽，七弦在第 133 帧同批亮起，催化剂压轴',()=>{
+    expect(placementRate).toBe(1.5);
+    const arrivalFrames=new Map<string,number>();
+    for(const p of parts)arrivalFrames.set(p.id,Math.round(latch(p)*60));
+    expect(Array.from('1908273645',id=>arrivalFrames.get(id))).toEqual([53,61,69,77,85,93,101,109,117,125]);
+    expect(Array.from('abcdefg',id=>arrivalFrames.get(id))).toEqual(Array(7).fill(133));
+    expect(arrivalFrames.get('C')).toBe(141);
+    expect(new Set(arrivalFrames.values()).size).toBe(12);
+    const cords=parts.filter(p=>stringPart(p.id));
+    for(let frame=125;frame<=141;frame++){
+      const sec=frame/60, progress=cords.map(p=>placed(p,sec));
+      expect(new Set(progress).size).toBe(1);
+      if(frame<133)expect(progress[0]).toBe(0);
+      else if(frame<136)expect(progress[0]).toBeGreaterThan(0);
+      else expect(progress[0]).toBe(1);
+      const lines=installed(sec).filter(row=>stringPart(row.id));
+      expect(lines.map(row=>row.count)).toEqual(frame<133?[]:[7]);
+      if(frame>=133)expect(lines[0].traits[0].text).toBe('无所不能 I');
+    }
+    for(const [frame,count] of [[52,0],[53,1],[120,9],[125,10],[132,10],[133,17],[140,17],[141,18]] as const){
+      expect(installed(frame/60).reduce((sum,row)=>sum+row.count,0)).toBe(count);
+    }
+  });
   it('按入槽顺序累加组件，空格不占行，部件偏移不改变配方格位',()=>{
     expect(installed(.82)).toHaveLength(0);
     const rows=new Map<string,number>();
@@ -35,17 +58,21 @@ describe('工具装配台的长弓格位',()=>{
         rows.set(line.id,i);
       }
     }
-    for(const [i,p] of [...parts].sort((a,b)=>latch(a)-latch(b)).entries()){
-      expect(latch(p)*60).toBeCloseTo(56+12*i,6);
+    for(const frame of [101,109,117,125,133,141]){
+      expect(scrollAt(frame/60)).toBeCloseTo((frame-101)/8,7);
     }
-    expect(installed(264/60).map(l=>l.count)).toEqual([...Array(10).fill(1),7,1]);
+    expect(installed(141/60).map(l=>l.count)).toEqual([...Array(10).fill(1),7,1]);
     for(const arm of parts.filter(p=>p.id!=='C'&&!stringPart(p.id))){
       const dx=slot(arm).x-cell(arm).x,dy=slot(arm).y-cell(arm).y;
       expect(Math.hypot(dx,dy)).toBeGreaterThan(.1);
       expect(Math.hypot(dx,dy)).toBeLessThan(3);
     }
   });
-  it('在脱离界面之前全部入槽',()=>{
-    expect(parts.every(p=>placed(p,detach)===1)).toBe(true);
+  it('完整配方停留到离台，聚合的贴图时钟接到第 330 帧星空',()=>{
+    expect(Math.ceil(detach*60)).toBe(188);
+    expect(parts.every(p=>placed(p,144/60)===1)).toBe(true);
+    expect(assemblyTime(detach)).toBeCloseTo(assemblyStart,8);
+    expect(assemblyTime(188/60)-assemblyTime(187/60)).toBeCloseTo(1/60,8);
+    expect(assemblyTime(330/60)).toBeCloseTo(5.25,8);
   });
 });

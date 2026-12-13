@@ -12,6 +12,7 @@ import myceliumRoots from 'asset:贴图/天陨/mycelium_roots';
 import { scars } from './地壳.ts';
 import { anchor, locations } from './地形.ts';
 import { infectionPattern } from './菌床.ts';
+import { plantCover } from './寄染植被.ts';
 
 type Variant='flesh'|'spore';
 const regions=scars('earth').map(s=>new T.Vector3(s.x,s.z,s.r));
@@ -25,20 +26,22 @@ uniform sampler2D sporeBlocks, rootOverlay;
 #endif
 ${infectionPattern}
 `;
-const pigment=/* glsl */`
-{
+const siteDistance=/* glsl */`
   vec2 bed=floor(flightHit.xz+.5);
   float spread=1.e6;
   for(int i=0;i<${regions.length};i++){
     spread=min(spread,length(bed-colonies[i].xy)/colonies[i].z);
   }
+`;
+const pigment=/* glsl */`
+{
   vec3 dx=dFdx(flightHit),dy=dFdy(flightHit);
   float footprint=max(.1,max(length(dx),length(dy)));
   if(spread<1.){
     vec3 side=abs(normalize(cross(dx,dy)));
     vec2 wallBed=bed+(1.-side.y)*floor(flightHit.y)*vec2(.52,.83);
     vec3 bloom=mycelium(wallBed,spread,footprint);
-    float mask=bloom.x, vein=bloom.y, tone=bloom.z;
+    float mask=bloom.x*(1.-.88*blightPlant), vein=bloom.y, tone=bloom.z;
     vec2 uv=side.y>.5?flightHit.xz:(side.z>.5?flightHit.xy:flightHit.zy);
     vec2 tile=fract(uv+vec2(.5,side.y>.5?.5:0.));
     float lod=clamp(log2(16.*footprint),0.,4.);
@@ -82,6 +85,7 @@ function tileTexture(uri:string,overlay=false){
 function flightSkin(variant:Variant){
   const spores=variant==='spore';
   const weight={value:0};
+  const plants=plantCover('earth');
   const textures={
     fleshBlocks:tileTexture(malignant),fiberBlocks:tileTexture(fibrous),
     ...(spores?{sporeBlocks:tileTexture(myceliumBlock),rootOverlay:tileTexture(myceliumRoots,true)}:{}),
@@ -89,12 +93,13 @@ function flightSkin(variant:Variant){
   const origin=new T.Vector3(...anchor('earth'));
   const sources=['实心','镂空','实心树叶','花草'] as const;
   const patched=new Map<T.Material,T.Material>();
-  const originals=new Map<T.Mesh,T.Material>();
+  const originals=new Map<T.Mesh,T.Material|T.Material[]>();
   for(const kind of sources){
     const base=voxelMaterial(kind);
     const clone=base.clone();
     clone.onBeforeCompile=(shader,renderer)=>{
       base.onBeforeCompile(shader,renderer);
+      plants.attach(shader,base);
       shader.uniforms.bedWeight=weight;
       shader.uniforms.earthOrigin={value:origin};
       shader.uniforms.colonies={value:regions};
@@ -103,21 +108,36 @@ function flightSkin(variant:Variant){
       shader.vertexShader='varying vec3 flightHit; uniform vec3 earthOrigin;\n'+shader.vertexShader
         .replace('#include <project_vertex>','flightHit=(modelMatrix*vec4(transformed,1.)).xyz-earthOrigin;\n#include <project_vertex>');
       shader.fragmentShader=(spores?'#define SPORE_BED\n':'')+declarations+shader.fragmentShader
+        .replace('#include <clipping_planes_fragment>',siteDistance+'\n#include <clipping_planes_fragment>')
         .replace('#include <opaque_fragment>',pigment+'\n#include <opaque_fragment>');
     };
-    clone.customProgramCacheKey=()=>base.customProgramCacheKey()+'|穿云菌床|'+variant;
+    clone.customProgramCacheKey=()=>base.customProgramCacheKey()+'|穿云菌床植被|'+variant;
     patched.set(base,clone);
   }
   const apply=(node:T.Object3D)=>{
     if(!(node instanceof T.Mesh))return;
-    const clone=patched.get(node.material);
-    if(!clone)return;
-    originals.set(node,node.material);
-    node.material=clone;
+    // 批绘制使用单材质，按区段绘制使用单元素数组。两种出图路径都要消掉健康植被。
+    const current=node.material;
+    if(Array.isArray(current)){
+      if(!current.some(m=>patched.has(m)))return;
+      originals.set(node,current);
+      node.material=current.map(m=>patched.get(m)??m);
+    }else{
+      const clone=patched.get(current);
+      if(!clone)return;
+      originals.set(node,current);
+      node.material=clone;
+    }
   };
   const dispose=()=>{
     // 不在当前视锥里的批次也会被缓存，卸载时逐个还原。
-    originals.forEach((base,node)=>{if(node.material===patched.get(base))node.material=base;});
+    originals.forEach((base,node)=>{
+      const current=node.material;
+      if(Array.isArray(base)){
+        if(Array.isArray(current)&&current.every((m,i)=>m===(patched.get(base[i])??base[i])))node.material=base;
+      }else if(current===patched.get(base))node.material=base;
+    });
+    plants.dispose();
     patched.forEach(material=>material.dispose());
     Object.values(textures).forEach(tex=>tex.dispose());
   };

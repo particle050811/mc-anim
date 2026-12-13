@@ -39,6 +39,12 @@ it('工具栏的 33 格含 10 件新增原模组工具，砧板剑按原包的 3
   expect(toolSelections.forge.buttons.length).toBe(33);
   expect(toolSelections.forge.last.key).toBe('heaven');
   expect(modTools).toHaveLength(10);
+  const lastSword=toolSelections.forge.buttons[27];
+  expect(lastSword).toMatchObject({key:'lastSword',name:'最终之剑',x:44,y:110});
+  expect(lastSword.layers).toHaveLength(1);
+  expect(lastSword.animation).toMatchObject([{size:32,ticks:[0]}]);
+  expect(new Set(toolSelections.forge.buttons.map(v=>v.key)).size).toBe(33);
+  expect(toolSelections.station.buttons.some(v=>v.key==='lastSword')).toBe(false);
   expect(modTools.find(v=>v.key==='manaitaSword')?.animation[0].ticks).toHaveLength(30);
   expect(modTools.find(v=>v.key==='infinitySword')?.animation.map(v=>v.ticks.length)).toEqual([30,56]);
 });

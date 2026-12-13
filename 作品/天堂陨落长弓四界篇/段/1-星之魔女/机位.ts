@@ -3,7 +3,7 @@ import { gameToScene, type Origin, type V3 } from '@engine/core/坐标.ts';
 import { fovToLens, lensToFov, rigSpline, type SplineKey } from '@engine/core/机位.ts';
 import { deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { flight, headOffset } from '../../场/1-天陨/轨道.ts';
-import { releaseSec, poseOrigin } from '../../场/1-天陨/时间线.ts';
+import { releaseSec, poseOrigin, receivePose } from '../../场/1-天陨/时间线.ts';
 
 import { clearing, stageYaw, skyAngle, bearing, moonDir } from '../../场/1-天陨/起弓点.ts';
 export { clearing, stageYaw, moonDir };
@@ -20,27 +20,19 @@ const lens = (eye: V3,target: V3,fov:number,roll=0) => ({eye,target,fov,roll});
 
 const mark=(t:number,pos:V3,tgt:V3,fov:number,roll:number):SplineKey=>
   [t,{pos,tgt,lens:fovToLens(fov,16/9),roll}];
-// 成弓和接弓两帧取同一个样本，之后才由腕部平稳向后摇到脸和身后的水晶。
+// 面板只在银河显示。首次切到人物时先容纳后撤的脚，转肩后推到侧脸。
 const receive:SplineKey[]=[
-  mark(.5,[2.1835,1.1291,-.8931],[.1398,1.0411,-.3018],38.58,-.0578),
-  mark(.79,[2.294,1.0449,-.8931],[.119,.9778,-.2315],38.97,-.0418),
-  mark(1.31,[2.5804,.9036,-.8165],[.0594,.9308,.009],39,-.0162),
-  mark(1.85,[2.7435,.855,-.5798],[.054,1.0091,.1397],39,-.0057),
-  mark(2.25,[2.48,1.019,-.412],[.048,1.102,.175],37.5,-.033),
-  mark(2.92,[1.83,1.147,.052],[.016,1.304,.339],31.2,-.054),
-  mark(3.45,[2.31,1.039,.295],[0,1.219,.132],35.2,-.045),
-  mark(3.74,[2.38,.998,.382],[0,1.228,.072],35.9,-.035),
+  mark(receivePose,[2.78,.985,-.53],[.056,.988,.035],40,-.018),
+  mark(2.70,[2.65,.972,-.36],[.052,1.057,.152],39,-.027),
+  mark(3.10,[2.14,1.131,.07],[.016,1.229,.267],32.7,-.054),
+  mark(3.53,[2.33,1.028,.321],[0,1.213,.106],35.7,-.041),
 ];
 
-export function cameraAt(sec: number) {
-  // 前景的尾尖扫到眼睛前六帧就交给全身机位，保持相同的肩、腕和箭尖时标。
+export function cameraAt(sec:number){
+  // 尾尖扫过近景前切到全身。星空最后一帧与人物第一帧共用投影。
   if(sec<3.54){
-    const rig=rigSpline(receive,sec,{头:'停',endMode:'带速'});
-    // 持弓第一帧仍与成弓逐点重合。随着名牌亮起稍微向右摇出阅读空间，发力前回到手和脸。
-    const margin=smoothstep(.5,.91,sec)*(1-smoothstep(2.08,2.74,sec));
-    const [x,y,z]=rig.tgt;
-    const shift=(.136+.076*smoothstep(1.01,2.03,sec))*margin;
-    return lens(rig.pos,[x-(z-rig.pos[2])*shift,y,z+(x-rig.pos[0])*shift],lensToFov(rig.lens,16/9)+4.6*margin,rig.roll);
+    const rig=rigSpline(receive,Math.max(sec,receivePose),{头:'停',endMode:'带速'});
+    return lens(rig.pos,rig.tgt,lensToFov(rig.lens,16/9),rig.roll);
   }
   if (sec<4.62) {
     const rise = smoothstep(3.61,4.90,sec);
@@ -56,9 +48,10 @@ export function cameraAt(sec: number) {
   const age = sec-release;
   if (age<.05) {
     const push = smoothstep(5.8,6.63,sec);
-    const eye: V3 = [1.83-.39*push,.726-.147*push,1.51-.32*push];
+    // 主体偏左，连同树梢和近侧星门拍入画面。回拉时不跨过角色中轴。
+    const eye: V3 = [2.66+.25*push,.41+.032*push,1.45+.24*push];
     const kick = smoothstep(0,.047,age);
-    return lens(eye,[eye[0]-.514,eye[1]+.409+.06*kick,eye[2]-.836],53-3.2*push+5*kick,-.066);
+    return lens(eye,[eye[0]-.591,eye[1]+.305+.065*push+.034*kick,eye[2]-.812],61.4+1.2*push+3*kick,-.044);
   }
   // 三帧后切到树梢外，保持原速，逐渐追近到下一镜的贴箭景别。
   const chase = smoothstep(.073,.387,age);

@@ -1,5 +1,5 @@
 // 神匠锻铸之砧。18 个物品与格位一一对应，UI 和飞入三维空间的部件使用同一帧纹理。
-import { lerp, smoothstep, rad } from '@engine/core/数学.ts';
+import { lerp, mod, smoothstep, rad } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { catalystAt, infinityBlockAt } from '../../场/1-天陨/长弓.tsx';
 import limb from 'asset:贴图/天陨/弓臂底图';
@@ -16,6 +16,8 @@ export const stringPart=(id:string)=>'abcdefg'.includes(id);
 export const offset=112,guiWidth=442,guiHeight=191,guiScale=8/3;
 export const assemblyStart=2.87;
 export const detach=assemblyStart+craftExtension;
+// 让装配格和三维聚合用同一条局部动画时钟，避免换场时无尽和七根弦的贴图倒退。
+export const assemblyTime=(sceneSec:number)=>sceneSec-craftExtension;
 const base=png(limb),stringBase=png(cord),iridescence=png(shined);
 const bank=new Map<string,Png>();
 export const split=(s:string)=>{
@@ -31,7 +33,7 @@ export function partSprite(id:string,sec:number):Png {
   const strand=stringPart(id);
   const source=strand?stringBase:base;
   const t=catalogue[id],moving=t.material==='infinity_metal'?infinityBlockAt(sec):null;
-  const frame=strand?Math.floor(sec*2)%(iridescence.h/16):0;
+  const frame=strand?mod(Math.floor(sec*2),iridescence.h/16):0;
   const key=id+':'+(moving?.px.byteOffset??frame);
   const cached=bank.get(key);
   if(cached)return cached;
@@ -67,23 +69,31 @@ export function slot(part:Part){
   const flip=limb&&part.y>4?-1:1;
   return {x:x+dx,y:y+dy*flip,angle:rad(degrees),flip,size:limb?18:16};
 }
-const sequence='1908273645abcdefgC';
-// 跨出相邻格的时间足够让金属声与弦音各自成句。滚动在下一件落下前完成。
-const arrival=(index:number)=>(56+12*index)/60;
-export function latch(part:Part){return arrival(sequence.indexOf(part.id));}
-export function placed(part:Part,sec:number){return smoothstep(-.038,.074,sec-latch(part));}
-export const materials=Array.from(sequence,id=>({id,...catalogue[id],traits:mergeTraits(catalogue,[id])}));
-// 配方仍然逐格出现，同一种合金弦只占一行。每件使行内件数跳一下，单件等级与成品累积词条分别显示。
-const rowEvents=materials.flatMap((part,i)=>i===materials.findIndex(v=>v.material===part.material)?[arrival(i)]:[]);
+// 用户 12 月 13 日定，十臂交替入格，七弦共用一次落位，最后放催化剂。
+// 每组占八帧；格内弹动、右栏滚动和高亮与原十二帧间隔一起提速。
+export const placementRate=1.5;
+const batches=[...'1908273645','abcdefg','C'];
+export const materials=batches.flatMap((batch,index)=>{
+  const arrived=(53+index*12/placementRate)/60;
+  return Array.from(batch,id=>({id,...catalogue[id],arrived,traits:mergeTraits(catalogue,[id])}));
+});
+const arrivals=new Map(materials.map(({id,arrived})=>[id,arrived]));
+export function latch(part:Part){return arrivals.get(part.id)!;}
+export function placed(part:Part,sec:number){
+  const elapsed=sec-latch(part);
+  return elapsed<0?0:smoothstep(-.038,.074,elapsed*placementRate);
+}
+
+// 组件栏显示单件词条与件数。每种材料只滚动一行，成品词条另由匠魂逻辑汇总。
+const rowEvents=materials.flatMap((part,i)=>i===materials.findIndex(v=>v.material===part.material)?[part.arrived]:[]);
 export function installed(sec:number){
-  const rows:Array<typeof materials[number]&{count:number;arrived:number}>=[];
-  materials.forEach((entry,i)=>{
-    const arrived=arrival(i);
-    if(arrived>sec+.00001)return;
+  const rows:Array<typeof materials[number]&{count:number}>=[];
+  for(const entry of materials){
+    if(entry.arrived>sec)break;
     const line=rows.find(v=>v.material===entry.material);
-    if(line){line.count++;line.arrived=arrived;}
-    else rows.push({...entry,count:1,arrived});
-  });
+    if(line){line.count++;line.arrived=entry.arrived;}
+    else rows.push({...entry,count:1});
+  }
   return rows;
 }
-export const scrollAt=(sec:number)=>rowEvents.slice(7).reduce((v,t)=>v+smoothstep(t-.118,t,sec),0);
+export const scrollAt=(sec:number)=>rowEvents.slice(7).reduce((v,t)=>v+smoothstep(t-.118/placementRate,t,sec),0);

@@ -16,7 +16,7 @@ import crystal from 'asset:贴图/物品/梦云水晶';
 import halo from 'asset:贴图/物品/梦云光环';
 import { HeavenBow } from './长弓.tsx';
 import { gripDepth,threadAt } from './神弓.tsx';
-import { releaseSec, poseOrigin } from './时间线.ts';
+import { releaseSec, poseOrigin, grasp, receivePose, craftExtension, receiveSec } from './时间线.ts';
 
 // 万法皆通 1.9.3 的 stellar_witch，按 maid_model.json 的 0.7 缩放。
 const model = { ...(raw as unknown as object), texture: png(skin) } as BedrockModel;
@@ -83,11 +83,11 @@ function gestureAt(sec: number, age: number, mode: PoseMode) {
   const step = mode==='step';
   const beat = (start: number, crest: number, end: number) =>
     smoothstep(start,crest,sec)*(1-smoothstep(crest,end,sec));
-  // 用与机位相同的施法时钟。介绍栏消退后进入近景，取景转向肩后时才完全展开。
-  const catchBeat = beat(.51,.70,1.12);
-  const turn = beat(.67,1.17,2.06);
-  const plant = smoothstep(.86,1.32,sec);
-  const rise = beat(1.15,1.97,2.80);
+  // 接弓和后撤同时开始，脚落地时右手已到位，不再单独作展示动作。
+  const catchBeat = .30*beat(receivePose,2.54,2.82);
+  const turn = .40*beat(receivePose,2.71,3.12);
+  const plant = smoothstep(receivePose,3.05,sec);
+  const rise = .42*(1-smoothstep(receivePose,3.04,sec));
   const arc = beat(1.96,2.82,3.80);
   const dip = beat(2.95,3.99,5.25);
   const sweep = beat(3.96,4.97,6.03);
@@ -96,11 +96,11 @@ function gestureAt(sec: number, age: number, mode: PoseMode) {
   const brace = smoothstep(5.19,6.18,sec)*(1-smoothstep(.011,.137,age));
   const impulse = smoothstep(0,.071,age)*(1-.80*smoothstep(.065,.31,age));
   const follow = smoothstep(.007,.112,age)*(1-.85*smoothstep(.13,.36,age));
-  const trail = beat(.96,1.50,2.43);
+  const trail = .50*beat(2.52,2.91,3.58);
   const skirt = beat(3.44,4.36,5.52);
   const billow = beat(4.48,5.53,6.76);
 
-  // 落脚后不再移动脚踝。低头、转肩、抬眼、发尾落定错开，留一拍给水晶。
+  // 脚先落定，尾巴和衣摆依次跟上。
   const stride = step ? plant : 0;
   const air = step ? 4*plant*(1-plant) : 0;
   const boot = rightBoot.clone().add(vec(.070*stride,.079*air,.169*stride));
@@ -160,8 +160,8 @@ export const witchAt = (time: number, props: CastProps, mode: PoseMode = poseMod
   const sec = time-poseOrigin, age = time-releaseSec;
   const motion = gestureAt(sec,age,mode);
   const lock = smoothstep(4.97, 5.86, sec);
-  const summon = smoothstep(1.52, 2.26, sec);
-  const reach = smoothstep(2.05, 3.13, sec);
+  const summon = smoothstep(receivePose-.12, 2.89, sec);
+  const reach = smoothstep(receivePose-.21, 3.10, sec);
   const draw = smoothstep(3.12, 5.81, sec);
   const lift = smoothstep(2.12, 4.98, sec);
   const recoil = smoothstep(0, .095, age)*(1-.69*smoothstep(.1, .36, age));
@@ -180,9 +180,9 @@ export const witchAt = (time: number, props: CastProps, mode: PoseMode = poseMod
     'ysmGlowdamofazhen3','mofazhen_','MfazhenL','MfazhenR']) pose[name] = { scale: 0 };
   for (const name of ['AllHead','Arm','MAllbody','AllBody','DownBody','rightshou']) pose[name] = {};
   // 成形后直接落在手中。手腕承重下沉后抬眼，支撑脚始终贴地。
-  const revealPose=1-smoothstep(1.71,2.72,sec);
-  const catchWeight=1-smoothstep(.63,1.39,sec);
-  const shock=smoothstep(.50,.644,sec)*(1-smoothstep(.644,1.16,sec));
+  const revealPose=.29*(1-smoothstep(receivePose,2.86,sec));
+  const catchWeight=.18*(1-smoothstep(receivePose,2.91,sec));
+  const shock=.14*smoothstep(receivePose,2.55,sec)*(1-smoothstep(2.55,2.86,sec));
   pose.UpBody = { rot: [-3-22*lift-6*recoil+6*catchWeight-6*shock, -6*catchWeight, 3*(1-draw)+3*shock] };
   pose.UpperBody = { rot: [0, 34+21*draw+8*recoil-8*catchWeight+9*shock, -4*draw] };
   pose.Head = { rot: [4+5*catchWeight-4*shock-13*smoothstep(1.36, 2.42, sec)-4*lift+4*recoil, 10-11*catchWeight-34*lift-41*lock-8*recoil+12*revealPose, -3+3*lift] };
@@ -222,7 +222,7 @@ export const witchAt = (time: number, props: CastProps, mode: PoseMode = poseMod
   const right = joint(base('RightArm'));
   const closePose=1-smoothstep(2.50,4.05,sec);
   const pitch=lerp(rad(8),skyAngle,lift)+rad(4)*recoil+
-    rad(2)*revealPose+rad(9)*smoothstep(2.08,2.80,sec)*(1-smoothstep(3.13,3.73,sec));
+    rad(2)*revealPose+rad(9)*smoothstep(receivePose,2.97,sec)*(1-smoothstep(3.13,3.73,sec));
   const yaw=bearing-rad(16)*closePose-rad(21)*revealPose;
   const forward=vec(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
   const up=vec(-Math.sin(yaw)*Math.sin(pitch), Math.cos(pitch), Math.cos(yaw)*Math.sin(pitch));
@@ -282,12 +282,12 @@ const skinMap = entityTexture(model.texture);
 // 九尾本身偏白，保留原来的材质图，让夜景的天光与逆光决定明暗。
 const glowBone = (name: string) => name.startsWith('ysmGlow') && !name.includes('Tail');
 
-export const grasp=poseOrigin+.5;
-export function WineFox({time,state}:{time:number;state:ReturnType<typeof witchAt>}) {
+export { grasp };
+export function WineFox({time,state,sceneSec}:{time:number;state:ReturnType<typeof witchAt>;sceneSec:number}) {
   const { pose, center, phase, power, bowRotation, jewel, artScale } = state;
   const sec = time-poseOrigin;
-  const blade=smoothstep(5.335,grasp-1/60,time);
-  const ignite = smoothstep(1.8, 2.14, sec)*(1-smoothstep(2.14, 2.75, sec));
+  const blade=smoothstep(5.335,5.63,sceneSec-craftExtension);
+  const ignite = smoothstep(receivePose,2.72,sec)*(1-smoothstep(2.72,3.4,sec));
   return <group>
     <group visible={time>=grasp}>
     <GroundShadow at={leftBoot} yaw={rad(7)} wide={.35} long={.50} shade={.92}/>
@@ -314,7 +314,7 @@ export function WineFox({time,state}:{time:number;state:ReturnType<typeof witchA
     </group>
     </group>
     {blade>0 && <group position={center} quaternion={bowRotation} scale={artScale*blade}>
-      <HeavenBow sec={Math.max(grasp,time)} phase={phase} draw={state.draw} charge={power*.32+.43*(1-blade)}/>
+      <HeavenBow sec={sceneSec<receiveSec?Math.min(receiveSec,sceneSec+1/60):sceneSec} phase={phase} draw={state.draw} charge={power*.32+.43*(1-blade)}/>
     </group>}
   </group>;
 }

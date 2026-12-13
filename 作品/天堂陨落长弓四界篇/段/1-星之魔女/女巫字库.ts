@@ -23,9 +23,11 @@ export function noitaTextWidth(text:string,size:number){
 
 export function drawNoitaText(ctx:Ctx,text:string,x:number,y:number,size:number,color:string,shadow=false){
   if(!text||size<=0)return 0;
-  const scale=size/em,advance=noitaTextWidth(text,size);
-  const pad=Math.ceil(size*.35)+1;
-  const w=Math.ceil(advance)+2*pad,h=Math.ceil(size)+2*pad;
+  // 画布按成片分辨率绘制。按实际屏幕步进合字，避免 4K 先降到逻辑像素再拉大三倍。
+  const ratio=Math.max(1,Math.abs(ctx.getTransform().a));
+  const scale=size*ratio/em,advance=noitaTextWidth(text,size);
+  const pad=Math.ceil(size*ratio*.35)+1;
+  const w=Math.ceil(advance*ratio)+2*pad,h=Math.ceil(size*ratio)+2*pad;
   if(!strip)strip=document.createElement('canvas').getContext('2d')!;
   if(strip.canvas.width<w)strip.canvas.width=w;
   if(strip.canvas.height<h)strip.canvas.height=h;
@@ -45,10 +47,11 @@ export function drawNoitaText(ctx:Ctx,text:string,x:number,y:number,size:number,
   ctx.save();
   if(shadow){
     ctx.shadowColor='#09111e';
-    ctx.shadowOffsetX=ctx.shadowOffsetY=Math.max(1,Math.round(size/17));
+    ctx.shadowOffsetX=ctx.shadowOffsetY=Math.max(1,Math.round(size*ratio/17));
     ctx.shadowBlur=0;
   }
-  ctx.drawImage(strip.canvas,0,0,w,h,x-pad,y-pad,w,h);
+  ctx.drawImage(strip.canvas,0,0,w,h,(Math.round(x*ratio)-pad)/ratio,
+    (Math.round(y*ratio)-pad)/ratio,w/ratio,h/ratio);
   ctx.restore();
   return advance;
 }

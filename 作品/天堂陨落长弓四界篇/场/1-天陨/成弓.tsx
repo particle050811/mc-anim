@@ -1,5 +1,7 @@
+import * as T from 'three';
+import { loreStart, loreEnd, receiveSec, handoverSec } from './时间线.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem,Rgb } from '@库/特效/命中火花状态.ts';
@@ -84,4 +86,24 @@ export function Kindling({time,ratio=1,showCore=true}:{time:number;ratio?:number
     </group>}
     <GlowQuads items={trails(time,ratio)} nearFade={[.05,.19]}/>
   </group>;
+}
+
+// 读面板时只让弓身绕竖弦方向转过一小段。弓臂、弦和握点共用同一个模型，
+// 退场时连续插值到角色第一帧的世界姿态，切景前一帧直接使用交接样本。
+type Exhibit={center:T.Vector3; bowRotation:T.Quaternion; artScale:number};
+export function exhibitAt<S extends Exhibit>(sec:number,rest:S,view:T.PerspectiveCamera):S{
+  if(sec>=receiveSec-1/60-1e-8)return rest;
+  const open=smoothstep(handoverSec+.12,loreStart+.025,sec);
+  const read=smoothstep(loreStart,loreEnd,sec);
+  const dock=smoothstep(loreEnd,receiveSec-1/60,sec);
+  const distance=2.46;
+  const halfHeight=distance/view.projectionMatrix.elements[5];
+  const center=new T.Vector3(-.831*open*halfHeight,.015*Math.sin(read*tau)*halfHeight,-distance)
+    .applyMatrix4(view.matrixWorld).lerp(rest.center,dock);
+  const bowRotation=view.quaternion.clone()
+    .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),lerp(-.39,.18,read)))
+    .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-3*Math.PI/4))
+    .slerp(rest.bowRotation,dock);
+  const artScale=lerp(halfHeight*(1.25+.087*read),rest.artScale,dock);
+  return {...rest,center,bowRotation,artScale};
 }

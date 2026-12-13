@@ -10,9 +10,8 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { ForgeSky } from '../../场/1-天陨/天空星图.tsx';
 import { Stage,Lens } from '../../场/1-天陨/星幕.tsx';
 import { infinityBlockAt } from '../../场/1-天陨/长弓.tsx';
-import { craftExtension } from '../../场/1-天陨/时间线.ts';
 import { Assembly } from './聚合.tsx';
-import { detach,partSprite } from './装配.ts';
+import { assemblyTime,detach,partSprite } from './装配.ts';
 import { ForgeScreen } from './工具装配台.tsx';
 import { toolSelections } from './工具选择.ts';
 import { Machine } from './工坊构件.tsx';
@@ -100,11 +99,12 @@ function Studio({sec,view}:{sec:number;view?:number}){
 
 export function Foundry({sec,view}:{sec:number;view?:number}){
   const open=smoothstep(-.14,1.03,sec);
-  const toBlack=smoothstep(2.48,2.84,sec-craftExtension);
+  const local=assemblyTime(sec);
+  const toBlack=smoothstep(2.48,2.84,local);
   const work=view!==undefined||sec<detach;
   return <AbsoluteFill style={{backgroundColor:'#03010a'}}>
     <Stage strength={work?.32:.45} optics={work&&view===undefined?{falloff:.42,focus:4.15-1.45*open,iris:.0012+.0026*open}:undefined}>
-      {work?<Studio sec={sec} view={view}/>:<Assembly sec={sec-craftExtension}/>}
+      {work?<Studio sec={sec} view={view}/>:<Assembly sec={local}/>}
     </Stage>
     {view===undefined&&sec<detach&&<AbsoluteFill style={{background:'#03010a',opacity:Math.max(.64*smoothstep(.6,.93,sec),toBlack)}}/>}
     {view===undefined&&sec>.62&&sec<detach&&<ForgeScreen sec={sec}/>}
