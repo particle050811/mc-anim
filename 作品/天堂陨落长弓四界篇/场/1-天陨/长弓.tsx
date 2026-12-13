@@ -28,6 +28,7 @@ export const infinityBlockAt=animated(block);
 const bows=[idle,early,mid,full].map(animated);
 const masks=[idleMask,earlyMask,midMask,fullMask].map(animated);
 
+export const bowMaskAt = (sec:number,phase=0) => masks[phase](sec);
 export const bowAt = (sec:number, phase=0) => bows[phase](sec);
 
 // 八道彩芒沿弦交替流动。白闪取自催化剂自身的动画，弦亮度沿用原遮罩的明度脉冲。
@@ -61,7 +62,7 @@ export function bowLightAt(sec:number,phase=0){
   const a=colors(catalystAt(sec)),b=colors(catalystAt(sec+.05));
   const f=mod(sec*20,1);
   const tones=a.map((v,i):V3=>[lerp(v[0],b[i][0],f),lerp(v[1],b[i][1],f),lerp(v[2],b[i][2],f)]);
-  return {tones,breath:luminance(masks[phase](sec))};
+  return {tones,breath:luminance(bowMaskAt(sec,phase))};
 }
 export function HeavenBow({sec,phase=0,charge=0,draw=0}:{
   sec:number;phase?:number;charge?:number;draw?:number;

@@ -4,7 +4,8 @@ import * as T from 'three';
 import { useMemo, useEffect } from 'react';
 import type { V3 } from '@engine/core/坐标.ts';
 import { releaseSec } from './时间线.ts';
-import { silverCells } from './星银弓臂.ts';
+import { skyInlay } from './星弓/星野.ts';
+import { silverCells,type LimbCell } from './星银弓臂.ts';
 
 export const gripDepth=Math.SQRT2/8;
 export const threadAt=(tension:number)=>-Math.SQRT2/16*(1+3*tension);
@@ -22,9 +23,10 @@ export const flexAt=(time:number,draw:number)=>{
   return Math.exp(-22*age)*Math.cos(78*age);
 };
 
-export function relicGeometry(){
+export function relicGeometry(cells:(LimbCell|undefined)[]=silverCells()){
+  const cores:number[]=[];
+  let core=0;
   const positions:number[]=[],tension:number[]=[],normals:number[]=[],colours:number[]=[],indices:number[]=[];
-  const cells=silverCells();
   const colour=new T.Color();
   const face=(points:V3[],normal:V3)=>{
     const base=positions.length/3;
@@ -33,6 +35,7 @@ export function relicGeometry(){
       positions.push(x,y,z);
       tension.push(...objectPoint(s,w,z));
       normals.push(...normal);
+      cores.push(normal[2]||core<0?core:0);
       colours.push(colour.r,colour.g,colour.b);
     }
     indices.push(base,base+1,base+2,base,base+2,base+3);
@@ -43,6 +46,7 @@ export function relicGeometry(){
     const x=index%64,y=Math.floor(index/64),z=cell.depth;
     const x0=x/64-.5,x1=x0+1/64,y1=.5-y/64,y0=y1-1/64;
     colour.setHex(cell.colour);
+    core=cell.core??0;
     face([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]],[0,0,1]);
     face([[x1,y0,-z],[x0,y0,-z],[x0,y1,-z],[x1,y1,-z]],[0,0,-1]);
     // 相邻格同高时省掉内壁。高低差只补露出的侧边，避免叠壳重面闪烁。
@@ -71,6 +75,7 @@ export function relicGeometry(){
       tension.push(...objectPoint(s,w+offset,z));
       // 零法线标出弦。此时只读第一通道作为光色坐标。
       normals.push(0,0,0);
+      cores.push(0);
       colours.push(side*root,0,0);
     }
     if(side!==-1)for(let j=0;j<8;j++){
@@ -81,6 +86,7 @@ export function relicGeometry(){
   }
   const geo=new T.BufferGeometry();
   geo.setIndex(indices);
+  geo.setAttribute('core',new T.Float32BufferAttribute(cores,1));
   for(const [key,values] of [
     ['position',positions],['tension',tension],['normal',normals],['tint',colours],
   ] as const)geo.setAttribute(key,new T.Float32BufferAttribute(values,3));
@@ -89,22 +95,30 @@ export function relicGeometry(){
 
 const vertex=/* glsl */`
 attribute vec3 tension,tint;
+attribute float core;
+varying vec3 grain;
+varying vec2 eye;
 uniform float pull;
 varying vec3 paint;
 varying float light;
 void main(){
   vec3 p=mix(position,tension,pull);
   paint=tint;
+  grain=vec3(position.xy,core);
   light=-1.;
   if(dot(normal,normal)>.5){
     vec3 n=normalize(normalMatrix*normal);
     float diffuse=max(0.,dot(n,normalize(vec3(.36,.82,.42))));
     light=mix(.29+.37*diffuse,.81+.08*abs(n.z),abs(normal.z));
   }
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+  vec4 view=modelViewMatrix*vec4(p,1.);
+  eye=normalize((-view.xyz)*mat3(modelViewMatrix)).xy;
+  gl_Position=projectionMatrix*view;
 }`;
 
-const fragment=/* glsl */`
+const fragment=skyInlay+/* glsl */`
+varying vec3 grain;
+varying vec2 eye;
 varying vec3 paint;
 varying float light;
 uniform float time,charge,breath;
@@ -121,13 +135,17 @@ void main(){
   }
   float cyan=smoothstep(.08,.29,paint.g-paint.r);
   vec3 metal=paint*light+vec3(.006,.008,.019)*(.28+.72*light);
-  gl_FragColor=vec4(mix(metal,paint*light*1.58,cyan),1.);
+  vec3 colour=mix(metal,paint*light*1.58,cyan);
+  if(grain.z>.5)colour=inlay(grain.xy,eye,time,charge);
+  if(grain.z<-.001)colour=current(grain.xy,-grain.z,time,charge);
+  gl_FragColor=vec4(colour,1.);
 }`;
 
-export function Relic({time,charge,draw,tones,breath}:{
+export function Relic({time,charge,draw,tones,breath,limbs}:{
   time:number;charge:number;draw:number;tones:V3[];breath:number;
+  limbs?:()=>(LimbCell|undefined)[];
 }){
-  const geo=useMemo(relicGeometry,[]);
+  const geo=useMemo(()=>relicGeometry(limbs?.()),[limbs]);
   useEffect(()=>()=>geo.dispose(),[geo]);
   return <mesh geometry={geo} frustumCulled={false}>
     <shaderMaterial side={T.DoubleSide} vertexShader={vertex} fragmentShader={fragment}
