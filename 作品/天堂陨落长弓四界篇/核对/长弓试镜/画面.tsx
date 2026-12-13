@@ -1,4 +1,4 @@
-// 正片、片尾与封面直接使用原核对机位。横放展示让出两端，绕弦向转过半周，检查背面和实际厚度。
+// 复用正片的机位和人物动作。横放展示让出两端，绕弦向转过半周，检查背面和实际厚度。
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { SecondSequence } from '@engine/段/时间.tsx';
 import { smoothstep } from '@engine/core/数学.ts';
@@ -7,9 +7,8 @@ import { receiveSec } from '../../场/1-天陨/时间线.ts';
 import { BowLimbs,HeavenBow } from '../../场/1-天陨/长弓.tsx';
 import Spell from '../../段/1-星之魔女/画面.tsx';
 import Closing from '../../段/1-日照余音/画面.tsx';
-import Cover from '../长弓封面/画面.tsx';
 import { previewAt } from './机位表.ts';
-import { samples } from './试样.ts';
+import { samples } from '../../场/1-天陨/星弓/试样.ts';
 import { Lineup } from './同系.tsx';
 import seg from './段.ts';
 import sound from './声音地址.生成.ts';
@@ -42,7 +41,7 @@ export default definePicture(seg,sound,()=>{
   if(shot.view==='lineup')return <Lineup/>;
   return <BowLimbs.Provider value={samples[shot.edition]}>
     {shot.view==='studio'?<Studio sec={shot.sec}/>:<SecondSequence startSec={shot.startSec}>
-      {shot.view==='cast'?<Spell/>:shot.view==='closing'?<Closing/>:<Cover/>}
+      {shot.view==='cast'?<Spell/>:<Closing/>}
     </SecondSequence>}
   </BowLimbs.Provider>;
 });

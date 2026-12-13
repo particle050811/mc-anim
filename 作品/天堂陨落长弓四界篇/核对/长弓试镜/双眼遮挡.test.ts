@@ -9,12 +9,13 @@ import { witchAt } from '../../场/1-天陨/酒狐.tsx';
 import { cameraAt,castProps } from '../../段/1-星之魔女/机位.ts';
 import { castingTime,exhibitClock,handoverSec,poseOrigin } from '../../场/1-天陨/时间线.ts';
 import { flexAt,relicGeometry } from '../../场/1-天陨/神弓.tsx';
-import { samples } from './试样.ts';
+import { samples } from '../../场/1-天陨/星弓/试样.ts';
 
 const model=raw as unknown as BedrockModel;
 const eyes=['ysmGlowRightEyePublic','ysmGlowLeftEyePublic'].map(name=>{
   const bone=model.bones.find(b=>b.name===name)!;
   const geo=boneGeometry(bone,model.texW,model.texH);
+  if(!geo)throw new Error('缺少瞳孔网格 '+name);
   geo.computeBoundingBox();
   const center=geo.boundingBox!.getCenter(new T.Vector3());
   center.z=geo.boundingBox!.min.z;

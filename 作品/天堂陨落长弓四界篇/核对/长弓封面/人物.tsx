@@ -138,8 +138,10 @@ function aura(actor:ReturnType<typeof phase>,rig:Rig){
   return items;
 }
 
-export function StarHunter({variant}:{variant:number}){
-  const shot=shotAt(variant),rig=hunterRig(variant);
+export function StarHunter({variant,itemScale}:{variant:number;itemScale?:number}){
+  const source=shotAt(variant),rig=hunterRig(variant);
+  // 长梢试镜缩回掌心内的物品尺度，右手位置和光迹仍由同一套姿势解算。
+  const shot=itemScale===undefined?source:{...source,itemScale};
   const actor=phase(shot,rig);
   const {state,time,tip,center,size}=actor;
   const turn=new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),state.forward);

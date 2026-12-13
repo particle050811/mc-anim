@@ -19,14 +19,10 @@ it('每款试镜完整复用正片两个段，交接、释放和片尾均取同�
   }
 });
 
-it('封面保留原来的三种构图，同系列图标只占末帧',()=>{
+it('同系列图标紧接旋转展示，只占每组末帧',()=>{
   for(let slot=0;slot<editions.length;slot++){
     const origin=durationSec*slot;
-    for(const frame of [716,717,718]){
-      const shot=previewAt(origin+frame/segFps);
-      expect(shot.view).toBe('cover');
-      expect(shot.sec).toBeCloseTo((frame-716)/segFps,8);
-    }
+    expect(previewAt(origin+718/segFps).view).toBe('studio');
     expect(previewAt(origin+719/segFps).view).toBe('lineup');
   }
 });

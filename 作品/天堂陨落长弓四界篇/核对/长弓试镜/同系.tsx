@@ -8,7 +8,7 @@ import { modTools } from '../../段/1-无尽锻造/模组工具.ts';
 import { bowAt,HeavenBow,BowLimbs } from '../../场/1-天陨/长弓.tsx';
 import { Stage,Lens } from '../../场/1-天陨/星幕.tsx';
 import { receiveSec } from '../../场/1-天陨/时间线.ts';
-import { samples } from './试样.ts';
+import { samples } from '../../场/1-天陨/星弓/试样.ts';
 import { editions } from './机位表.ts';
 
 const tools=modTools.filter(tool=>['infinityPickaxe','infinitySword','infinityAxe'].includes(tool.key)).map(tool=>({
