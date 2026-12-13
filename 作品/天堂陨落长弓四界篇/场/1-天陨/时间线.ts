@@ -3,12 +3,13 @@ import { defineSceneTimeline } from '@engine/段/窗口段.ts';
 // BV1mQyCzaES8 的 58.00 秒原曲高音对上主裂，58.48 秒附近的低音回归对上内核第二击。
 // 面板的静读部分留 96 帧。两侧淡出入、接弓、拉弦和飞行继续用各自的动作时钟。
 const trim = 66/60;
-export const scoreIn = 42.25 + trim;
+// 配乐在 58 秒对齐主爆，之后保持原速连续播放。
+export const scoreIn = 43.35;
 export function exhibitClock(sceneSec:number){
   const start=366/60, span=96/60;
   // 用帧单位消除段起点浮点累积，交接帧不得落回上一镜。
   const f=Math.round(sceneSec*60*1e6)/1e6;
-  return (f+66*Math.min(1,Math.max(0,(f-60*start)/(60*span))))/60;
+  return (f+60*trim*Math.min(1,Math.max(0,(f-60*start)/(60*span))))/60;
 }
 export const ruptureSec = 879/60;
 export const releaseSec = 11.85;

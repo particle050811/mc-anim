@@ -147,4 +147,3 @@ export function BloodMoonBar({ sceneSec }: { sceneSec: number }) {
       width: 512, height: 80, left: 384, top: -Math.round(4 * (1 - enter) + 7 * exit),
       opacity: (.3 + .7 * enter) * (1 - exit) }}/>;
 }
-

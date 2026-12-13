@@ -1,4 +1,4 @@
-// 林地场秒。末次起音让云缝里的返照最亮，直射日光留在白天，月壳继续冷却。
+// 林地场秒。云缝里的返照在爆光峰值最亮，直射日光留在白天，月壳继续冷却。
 import { smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { moonDir, stageYaw } from './起弓点.ts';
