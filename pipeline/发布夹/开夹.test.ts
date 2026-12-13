@@ -81,6 +81,9 @@ describe('anim release new', () => {
     expect(log).toContain('\n## 1206-0702-古城激战\n');
     expect(log).toContain('交付 `交付/应力转动/1207-0050-古城发布版/古城发布版.mp4` 原样克隆成 `成片-60帧-3840x2160.mp4`');
     expect(log).toContain('照搬上一版 `1206-0702-古城激战`');
+    expect(log).toContain('- GitHub 留存：本机发布，未上传。');
+    expect(d.lines.join('\n')).toContain('本机发布已完成');
+    expect(d.lines.join('\n') + log).not.toMatch(/release upload|用户点头|--apply/);
     expect(d.lines.join('\n')).toMatch(/投稿前提醒用户[\s\S]*原著作者名[\s\S]*含 AI 生成内容[\s\S]*分 P/);
   });
 

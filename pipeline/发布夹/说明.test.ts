@@ -19,7 +19,6 @@ const log = [
 ].join('\n');
 
 const facts = (o: Partial<EntryFacts> = {}): EntryFacts => ({
-  work: '应力转动',
   folderName: '1207-0100-新一版',
   deliveryFilm: '交付/应力转动/1207-0050-古城发布版/古城发布版.mp4',
   filmFile: '成片-60帧-3840x2160.mp4',
@@ -86,7 +85,10 @@ describe('发布记录 00-说明.md', () => {
     expect(e).toContain('86.35 秒，5181 帧，3840×2160 60 帧，−16.1 LUFS，真峰值 −1.3 dBTP');
     expect(e).toContain('- 代码：main `cccccccc`（合并 古城重排）；交付也是这个提交出的。剪辑表 `作品/应力转动/发布/古城发布版.toml`，和出交付时一字不差。交付里 15 段的画面指纹和这份代码现算的一致（其中 2 段是 anim reuse 认下的沿用）。');
     expect(e).toContain('照搬上一版 `1206-0702-古城激战`');
-    expect(e).toContain('`anim release upload 应力转动/1207-0100-新一版`');
+    expect(e).toContain('- GitHub 留存：本机发布，未上传。');
+    const uploaded = setGithubLine(e, '1207-0100-新一版', 'https://example.org/release');
+    expect(uploaded).toContain('- GitHub 留存：https://example.org/release');
+    expect(uploaded).not.toContain('未上传');
     expect(countPlaceholders(e)).toBe(4);
     expect(entryCommit(e)).toBe('cccccccc');
     const first = buildEntry(facts({ previous: null, blurb: { file: '/x/简介.md' }, deliveryCode: { commit: 'd'.repeat(40), dirty: true }, cutFile: undefined, reusedCount: 0 }));

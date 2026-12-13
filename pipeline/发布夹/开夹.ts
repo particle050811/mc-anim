@@ -113,7 +113,6 @@ export const createReleaseFolder = async (o: NewReleaseInput, deps: NewReleaseDe
   const reusedCount = check.verdicts.filter((v) => v.state === '认指纹沿用').length;
   const segCount = new Set(check.verdicts.map((v) => v.key)).size;
   const entry = buildEntry({
-    work: o.work,
     folderName,
     deliveryFilm: rel(o.dataRoot, film),
     filmFile,
@@ -163,6 +162,6 @@ export const createReleaseFolder = async (o: NewReleaseInput, deps: NewReleaseDe
   deps.log(`00-说明 这一条里的「（待填）」要人填：内容、用户原话、封面画面和做法、比上一版改了什么`);
   deps.log('\n投稿前提醒用户：');
   for (const r of submitReminders) deps.log(`  - ${r}`);
-  deps.log(`\nGitHub 留存：anim release upload ${o.work}/${folderName} 先预演，用户点头再加 --apply`);
+  deps.log('\n本机发布已完成。本命令未执行推送或上传。');
   return { dir, folderName, entry, created: true };
 };
