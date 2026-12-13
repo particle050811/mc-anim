@@ -30,7 +30,7 @@
 
 考虑到不是人人都有代理，能走国内镜像的都走国内镜像：
 
-- **国内镜像（不用代理）**：Git、Node、ffmpeg 的安装包，pnpm 和全部 npm 依赖，渲染用的浏览器。都从 [npmmirror](https://npmmirror.com/) 下。
+- **安装工具**　Git、Node 和常用 npm 依赖可用 [npmmirror](https://npmmirror.com/)。ffmpeg 与 ffprobe 按项目锁定的 9.0.2 核对版本及编码器。渲染浏览器来源随系统和架构而异，详见[从零渲染](.agents/memory/代码/从零渲染.md)。
 - **只在 GitHub 上（国外，最好走代理）**：代码、一个 npm 依赖（`gelatin-game-engine`）、素材（Release 附件）。直连有时也能下，只是慢、容易断，断了重跑会接着下；素材每个附件都核 sha256，换个下载地址也不怕下到被改过的。
 
 怎么设代理、没代理怎么办，见 [从零渲染.md](.agents/memory/代码/从零渲染.md)「6. 代理」。
