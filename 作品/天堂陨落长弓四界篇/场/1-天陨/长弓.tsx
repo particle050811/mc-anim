@@ -30,7 +30,7 @@ const masks=[idleMask,earlyMask,midMask,fullMask].map(animated);
 
 export const bowAt = (sec:number, phase=0) => bows[phase](sec);
 
-// 八道彩芒沿弦交替流动。白闪取自催化剂自身的动画，弓背只借用原遮罩的明度脉冲。
+// 八道彩芒沿弦交替流动。白闪取自催化剂自身的动画，弦亮度沿用原遮罩的明度脉冲。
 const rays=[[8,0],[13,2],[15,8],[13,13],[7,15],[2,13],[0,7],[2,2]];
 const toneMap=new WeakMap<Png,V3[]>();
 function colors(frame:Png){
@@ -57,12 +57,14 @@ function luminance(mask:Png):number{
   pulse.set(mask,value);
   return value;
 }
-export function HeavenBow({sec,phase=0,charge=0,draw=0}:{
-  sec:number;phase?:number;charge?:number;draw?:number;
-}){
+export function bowLightAt(sec:number,phase=0){
   const a=colors(catalystAt(sec)),b=colors(catalystAt(sec+.05));
   const f=mod(sec*20,1);
   const tones=a.map((v,i):V3=>[lerp(v[0],b[i][0],f),lerp(v[1],b[i][1],f),lerp(v[2],b[i][2],f)]);
-  return <Relic time={sec} charge={charge} draw={draw} tones={tones}
-    breath={luminance(masks[phase](sec))}/>;
+  return {tones,breath:luminance(masks[phase](sec))};
+}
+export function HeavenBow({sec,phase=0,charge=0,draw=0}:{
+  sec:number;phase?:number;charge?:number;draw?:number;
+}){
+  return <Relic time={sec} charge={charge} draw={draw} {...bowLightAt(sec,phase)}/>;
 }
