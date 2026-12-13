@@ -1,6 +1,8 @@
+import { createContext,useContext } from 'react';
 import { mod, lerp } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { Relic } from './神弓.tsx';
+import { splitCells } from './星弓/像素弓臂.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import idle from 'asset:贴图/天陨/待机';
 import early from 'asset:贴图/天陨/蓄力初';
@@ -28,6 +30,7 @@ export const infinityBlockAt=animated(block);
 const bows=[idle,early,mid,full].map(animated);
 const masks=[idleMask,earlyMask,midMask,fullMask].map(animated);
 
+export const bowMaskAt = (sec:number,phase=0) => masks[phase](sec);
 export const bowAt = (sec:number, phase=0) => bows[phase](sec);
 
 // 八道彩芒沿弦交替流动。白闪取自催化剂自身的动画，弦亮度沿用原遮罩的明度脉冲。
@@ -61,10 +64,13 @@ export function bowLightAt(sec:number,phase=0){
   const a=colors(catalystAt(sec)),b=colors(catalystAt(sec+.05));
   const f=mod(sec*20,1);
   const tones=a.map((v,i):V3=>[lerp(v[0],b[i][0],f),lerp(v[1],b[i][1],f),lerp(v[2],b[i][2],f)]);
-  return {tones,breath:luminance(masks[phase](sec))};
+  return {tones,breath:luminance(bowMaskAt(sec,phase))};
 }
+// 2026-12-13 用户选定试镜 3 号断星。正片、片尾和封面默认共用该格面，试镜仍可切回星银。
+export const BowLimbs=createContext(splitCells);
 export function HeavenBow({sec,phase=0,charge=0,draw=0}:{
   sec:number;phase?:number;charge?:number;draw?:number;
 }){
-  return <Relic time={sec} charge={charge} draw={draw} {...bowLightAt(sec,phase)}/>;
+  const limbs=useContext(BowLimbs);
+  return <Relic limbs={limbs} time={sec} charge={charge} draw={draw} {...bowLightAt(sec,phase)}/>;
 }

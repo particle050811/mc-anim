@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { silverCells } from './星银弓臂.ts';
+import { splitCells } from './星弓/像素弓臂.ts';
 import { flexAt, gripDepth, relicGeometry, stringPin, threadAt } from './神弓.tsx';
 import { releaseSec } from './时间线.ts';
 
@@ -19,8 +20,8 @@ it('星银弓臂两端对称，弦头和握点落在实心格内',()=>{
   expect(filled.every(i=>cells[i]!.depth===depth(Math.floor(i/64),i%64))).toBe(true);
 });
 
-it('拉弦和离弦余振时，网格两端和弦心仍在角色动作使用的锚点上',()=>{
-  const g=relicGeometry();
+it.each([['断星',splitCells],['星银',silverCells]] as const)('%s 拉弦和离弦余振时，网格两端和弦心仍在角色动作使用的锚点上',(_,build)=>{
+  const g=relicGeometry(build());
   try{
     const norm=g.getAttribute('normal'),start=g.getAttribute('position'),end=g.getAttribute('tension');
     const rings=new Map<number,number[]>();

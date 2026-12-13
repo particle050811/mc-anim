@@ -7,6 +7,7 @@ export type { ManifestEntry };
 export const manifest: readonly ManifestEntry[] = [
   { key: '核对-熔星坊', 章: '核对' },
   { key: '核对-长弓封面', 章: '核对' },
+  { key: '核对-长弓试镜', 章: '核对' },
   { key: '核对-天陨卡点', 章: '核对' },
   { key: '核对-实景星图', 章: '核对' },
   { key: '核对-穿透穹顶', 章: '核对' },

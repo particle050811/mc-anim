@@ -2,14 +2,16 @@
 // 轮廓的三列是离握点的格差、中脊位置、投影半宽。两端的弦挂点都落在 (48,-8) 附近。
 import { lerp } from '@engine/core/数学.ts';
 
-type SilverCell = {colour:number; depth:number};
+// 正值区分几种嵌在格面的光效，负值给青色光脉的亮度。星银本身不带光效标记。
+export const inlay={sky:1,river:2,channel:3,tip:4,spur:5} as const;
+export type LimbCell = {colour:number; depth:number; core?:number};
 const halfDepth=[.63/32,.85/32,1.02/32];
 const silverOutline=[
   [0,16,7.4],[7,15.7,7.2],[11,15,6.4],[15,14.5,5.55],
   [21,12.5,5.35],[27,9.9,5.4],[34,5.9,5.1],[40,1.9,5.25],
   [45,-1.7,5.75],[48,-4.1,5.6],[51,-5.6,4.25],[53,-6.35,2.75],[54,-7,.85],
 ] as const;
-function edgeAt(s:number){
+export function silverEdgeAt(s:number){
   const j=silverOutline.findIndex(row=>row[0]>=s);
   if(j<0)return null;
   const b=silverOutline[j],a=silverOutline[Math.max(0,j-1)];
@@ -19,9 +21,9 @@ function edgeAt(s:number){
 const steel=[0x111321,0x222533,0x313644,0x484d5b,0x646b7b,0x818898,0xa1adbc,0xbac6d5,0xd7e3f0,0xf0f7ff];
 const glass=[0x092231,0x0c3847,0x0e535f,0x177880,0x27a6a6,0x59d5d1,0x93f5ec,0xd2fff9];
 export function silverCells(){
-  const cells:(SilverCell|undefined)[]=new Array(64*64);
+  const cells:(LimbCell|undefined)[]=new Array(64*64);
   for(let y=0;y<64;y++)for(let x=0;x<64;x++){
-    const s=Math.abs(x-y),d=63-x-y,edge=edgeAt(s);
+    const s=Math.abs(x-y),d=63-x-y,edge=silverEdgeAt(s);
     if(!edge)continue;
     // 凹阶内补一格暗色搭接，避免从侧面通过像素角缝看到第二段弦头。
     const pin=s>=46&&s<=50&&d>=-10&&d<=-7;

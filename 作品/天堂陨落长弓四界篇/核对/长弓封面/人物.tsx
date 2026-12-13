@@ -1,5 +1,5 @@
 // 构图按 1280×720 定位，发布图渲染至 1920×1080。机位由双眼中心、原道具轴线和右上方月缘三个投影约束求得。
-// 2026-12-13 用户指定封面同步星银弓。机位和睁眼表情保留，弓臂、流彩弦及变形取自正片。
+// 2026-12-13 用户选定断星造型。机位和睁眼表情保留，弓臂、流彩弦及变形取自正片。
 import * as T from 'three';
 import { gameToScene, type V3 } from '@engine/core/坐标.ts';
 import { deg, mulberry32, rad } from '@engine/core/数学.ts';
@@ -138,8 +138,10 @@ function aura(actor:ReturnType<typeof phase>,rig:Rig){
   return items;
 }
 
-export function StarHunter({variant}:{variant:number}){
-  const shot=shotAt(variant),rig=hunterRig(variant);
+export function StarHunter({variant,itemScale}:{variant:number;itemScale?:number}){
+  const source=shotAt(variant),rig=hunterRig(variant);
+  // 长梢试镜缩回掌心内的物品尺度，右手位置和光迹仍由同一套姿势解算。
+  const shot=itemScale===undefined?source:{...source,itemScale};
   const actor=phase(shot,rig);
   const {state,time,tip,center,size}=actor;
   const turn=new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),state.forward);
@@ -153,7 +155,7 @@ export function StarHunter({variant}:{variant:number}){
     <pointLight position={rig.at(373,234,1.85)} color="#ffebdc" intensity={.24} distance={2.48}/>
     <pointLight position={state.hand.clone().addScaledVector(state.forward,.225)} color="#6eeaff" intensity={.34} distance={2.21}/>
     <pointLight position={rig.at(796,115,3.42)} color="#ff6354" intensity={2.25} distance={4}/>
-    {/* 人物自身的物品层在交接前保持隐藏，正片的星银弓只画一次。 */}
+    {/* 人物自身的物品层在交接前保持隐藏，正片的弓只画一次。 */}
     <WineFox time={time} sceneSec={handoverSec} state={state}/>
     <group position={center} quaternion={state.bowRotation} scale={size}>
       <HeavenBow sec={time} phase={state.phase} draw={state.draw} charge={state.power*.32}/>
