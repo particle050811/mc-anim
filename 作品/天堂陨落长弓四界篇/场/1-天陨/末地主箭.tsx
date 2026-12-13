@@ -4,6 +4,7 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { CrownArrow, crownLength } from './星冠箭.tsx';
 import { crownDetail } from './密雨.tsx';
+import { arrivalHeight, afterglowLength } from './末地时钟.ts';
 import { endRush, islandArrowHeight, shots } from './地形.ts';
 
 const sea: Rgb=[.056,.73,1.83], amber: Rgb=[1.85,.69,.092], pearl: Rgb=[2.65,2.19,1.42];
@@ -13,8 +14,8 @@ const ice: Rgb=[.22,1.43,2.08];
 // 尾迹沿高速摄影的同一时间映射回采，贴近时在羽片根部让开实体。
 export function EndLead({sec}:{sec:number}){
   if(sec>=1.53)return null;
-  const h=islandArrowHeight(sec);
-  const {eye:[x,y,z],fov}=shots('end',sec);
+  const h=arrivalHeight(sec,islandArrowHeight);
+  const {eye:[x,y,z],target:[tx,ty,tz],fov}=shots('end',sec);
   const distance=Math.hypot(x,y-h,z);
   const focus=1-smoothstep(45,247,distance);
   const age=sec-1.4, hold=1-smoothstep(.012,.112,age);
@@ -22,7 +23,7 @@ export function EndLead({sec}:{sec:number}){
   const width=Math.hypot(.058,distance*.0034)*(1+.7*endRush(sec)+.31*(1-smoothstep(-2.14,-1.75,sec)));
   const depth=lerp(.0005,.574-.145*focus,smoothstep(-3.25,-1.92,sec));
   const span=lerp(.205,.074,focus);
-  const reach=islandArrowHeight(sec-span)-h;
+  const reach=arrivalHeight(sec-span,islandArrowHeight)-h;
   const behind=Math.max(crownLength,Math.min(depth*distance+.52,reach));
   // 从末地全环的负秒沿用同一个尖端和时钟。跨入外岛时不重置显隐或自转。
   const length=crownLength*crownDetail(distance,fov)*hold;
@@ -39,6 +40,29 @@ export function EndLead({sec}:{sec:number}){
     const taper=1-s;
     spine(a,b,width*(1.03+.79*taper),sea,.48*taper);
     spine(a,b,width*(.38+.29*taper),pearl,.94*taper,.24);
+  }
+  // 在亮核背后接一根沿同一世界竖轴延伸的衰减细尾。残留长度按真实快门算。
+  // 光片两端必须都在眼前，先按镜头方向裁掉镜头背后的数公里，避免整根突然消失。
+  const forward=Math.hypot(tx-x,ty-y,tz-z);
+  const vertical=(y-ty)/forward;
+  const depthAtHead=((x-tx)*x+(y-ty)*(y-h)+(z-tz)*z)/forward;
+  const from=lerp(start,behind,.32);
+  const stop=Math.min(afterglowLength(h),.945*depthAtHead/Math.max(.001,vertical));
+  const solo=smoothstep(-2.50,-1.29,sec);
+  if(stop>from&&solo>0){
+    const project=(v:number)=>Math.max(.06,1-v*vertical/depthAtHead);
+    for(let i=0;i<26;i++){
+      const u=i/26;
+      const a=lerp(from,stop,u),b=lerp(from,stop,u+1/26);
+      const mid=.5*(a+b);
+      const join=smoothstep(from,behind,mid);
+      const envelope=solo*(.09+.91*join)*(1-smoothstep(.78,1.,u));
+      const w=width*project(mid);
+      const drift=.95+.05*Math.cos(.57*i+8.5*sec);
+      spine(a,b,w*.84,sea,envelope*.23);
+      spine(a,b,w*.295,ice,envelope*.88*drift,.18);
+      spine(a,b,w*.153,pearl,envelope*.64*drift,.24);
+    }
   }
   // 天堂之箭侧面 16×5 像素，前端两侧亮格在第 14、15 列。残光贴合原贴图的斜十字。
   const wing=spin+Math.PI/4;

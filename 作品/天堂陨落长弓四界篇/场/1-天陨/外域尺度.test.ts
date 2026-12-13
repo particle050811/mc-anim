@@ -45,13 +45,13 @@ it('按天境实地取样，近处、四个次击各自有地面，地牢实物�
 });
 it('再入主撞点避让贯穿范围，与四次配声同帧，收尾峰值晚于流星',()=>{
   const hits=reentries.filter(shot=>!!shot.hit);
-  expect(hits.map(t=>2706+Math.round((t.at-4.6)*60))).toEqual([2755,2785,2831,2859]);
+  expect(hits.map(t=>2742+Math.round((t.at-4.6)*60))).toEqual([2791,2821,2867,2895]);
   for(const t of hits){
     const [x,,z]=t.hit!;
     expect(cutAt('earth',x,z,t.at)).toBe(false);
     expect(reentryPose(t,t.at).age).toBe(0);
   }
   expect(returnLight(lightPeak)).toBe(1);
-  expect(Math.round(2706+(lightPeak-4.6)*60)).toBe(2932);
+  expect(Math.round(2742+(lightPeak-4.6)*60)).toBe(2968);
   expect(returnLight(4.6+269/60)).toBe(0);
 });

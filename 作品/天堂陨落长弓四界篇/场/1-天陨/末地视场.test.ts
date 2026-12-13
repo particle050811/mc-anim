@@ -8,8 +8,8 @@ const [cx,,cz]=locations.end.center;
 const footprint=endStrikeAreas().reduce((sum,n)=>sum+n,0)/endStrikeAreas().length;
 
 it('可见染区决定数量，外环、近岛共用一支主光，空环不承接落点',()=>{
-  for(const frame of [1875,1919,2000,2015,2044,2066,2067,2130]){
-    const packet=endRainFrame((frame-2067)/60);
+  for(const frame of [1929,1973,2054,2069,2098,2120,2121,2184]){
+    const packet=endRainFrame((frame-2121)/60);
     const {data,area,count,required,lead}=packet;
     expect(required).toBe(Math.ceil(area.infected/footprint));
     expect(data.length).toBe(rainStride*count);
@@ -23,15 +23,15 @@ it('可见染区决定数量，外环、近岛共用一支主光，空环不承�
     }
     expect(invalid).toBe(0);
     expect(sum+lead).toBe(required);
-    if(frame===1875||frame===1919){
+    if(frame===1929||frame===1973){
       expect(count).toBeGreaterThan(30000);
       expect(outer/required).toBeGreaterThan(.56);
       expect(Math.abs(outer/required-area.outer/area.infected)).toBeLessThan(.035);
-    }else if(frame===2000){
+    }else if(frame===2054){
       expect(required).toBeGreaterThan(30);
       expect(count+lead).toBe(required);
-      expect(endRainFrame((frame-2067)/60,360).required).toBe(required);
-    }else if(frame>=2044){
+      expect(endRainFrame((frame-2121)/60,360).required).toBe(required);
+    }else if(frame>=2098){
       expect(count).toBe(0);
       expect(lead).toBe(1);
     }

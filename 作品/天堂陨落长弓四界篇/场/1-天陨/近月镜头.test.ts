@@ -23,7 +23,7 @@ it('云顶出发后相机沿上升方向出大气层，白闪时对齐天体镜�
   expect(ascentClock(93 / 60)).toBe(93 / 60);
   expect(ascentClock(rupture)).toBe(rupture);
   expect((trajectory(spaceCut).tip.y - trajectory(spaceCut).eye.y) * cloudScale).toBeGreaterThan(30);
-  expect(735 + rupture * 60).toBe(945);
+  expect(669 + rupture * 60).toBe(879);
 });
 
 it('入轨到接触前，尾迹从实际箭尖连续伸到画外，镜头近裁面之前已经消隐', () => {

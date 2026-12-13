@@ -12,10 +12,9 @@ import { colonyMap, ringColonies } from './末地菌落.ts';
 import { endCoast, islandCoverage } from './岛影.ts';
 import { islandArrowHeight, locations, shots } from './地形.ts';
 import { cutAt, scars } from './地壳.ts';
-import timeline from './时间线.ts';
+import { arrivalHeight, hoverSec, orbitLead as leadIn } from './末地时钟.ts';
 
 const [cx,,cz] = locations.end.center;
-const leadIn = timeline.events.endIsland.sec - timeline.events.rings.sec;
 const ratio = 16 / 9;
 function readField(){
   const near = png(nearField).px, far = png(farField).px;
@@ -139,7 +138,7 @@ function collect(cam:Survey,cover:Cover,count:number){
   const rays:Ray[]=[];
   if(count===0)return rays;
   const {left,right,back,front,view,u,v,height,sec}=cam;
-  const mainHeight=islandArrowHeight(sec);
+  const mainHeight=arrivalHeight(sec,islandArrowHeight);
   const focus=1-smoothstep(72,6100,count);
   const mapped=1-smoothstep(1100,9500,count);
   const inner=smoothstep(1.6,2.55,sec+leadIn);
@@ -152,7 +151,8 @@ function collect(cam:Survey,cover:Cover,count:number){
   const upScale=1/Math.max(.001,Math.hypot(upX,upY));
   const axisX=upX*upScale,axisY=upY*upScale;
   const trace=Math.min(.32,Math.hypot(upX,upY)*.31);
-  const caption=smoothstep(0,.13,sec+leadIn)*(1-smoothstep(1.08,1.4,sec+leadIn));
+  const elapsed=sec+leadIn+hoverSec;
+  const caption=smoothstep(0,.13,elapsed)*(1-smoothstep(1.08,1.4,elapsed));
   const ceiling=(gap:number,slope:number)=>slope>.000001?gap/slope:Infinity;
   const add=(x:number,z:number,seed:number,key:number,layer:number)=>{
     const dx=x-cx,dz=z-cz;

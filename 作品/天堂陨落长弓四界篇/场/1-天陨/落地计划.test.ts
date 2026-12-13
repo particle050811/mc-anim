@@ -26,7 +26,7 @@ it('仅月爆、林地、天堂的主击翻黑白，第一帧白底黑影，下�
     }
   }
   expect(ink).toEqual([
-    [945, 'invert'], [946, 'threshold'], [1368, 'invert'], [1369, 'threshold'], [2475, 'invert'], [2476, 'threshold'],
+    [879, 'invert'], [880, 'threshold'], [1302, 'invert'], [1303, 'threshold'], [2511, 'invert'], [2512, 'threshold'],
   ]);
   expect(moonInk(0, 0)).toBeNull();
   expect(moonInk(1 / 60, 1)).toBeNull();

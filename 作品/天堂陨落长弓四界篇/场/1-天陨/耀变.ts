@@ -8,7 +8,7 @@ export const novaBearing:V3=[
 ];
 
 export const daybreakStart=4.6;
-export const lightPeak=daybreakStart+(2932-2706)/60;
+export const lightPeak=daybreakStart+226/60;
 export const returnLight=(time:number)=>{
   const t=time-lightPeak;
   const opening=.19*smoothstep(-1.66,-.58,t)+.81*smoothstep(-.82,0,t);

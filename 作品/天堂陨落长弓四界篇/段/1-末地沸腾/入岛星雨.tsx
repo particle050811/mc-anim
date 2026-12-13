@@ -38,7 +38,9 @@ void main(){
   float width=style.y;
   float lengthPx=max(reach,1.36*width);
   spanPx=lengthPx;
-  float u=position.y*(lengthPx+width)-width;
+  // 原亮头与主光段的像素长度不变。只延长末梢，群箭投影越密，附尾就越短越淡。
+  float extra=mix(.64,.13,distant);
+  float u=position.y*(lengthPx*(1.+extra)+width)-width;
   vec4 p=mix(a,b,clamp(u/max(.0001,reach),0.,1.));
   float offset=u-clamp(u,0.,reach);
   p.xy+=(normal*position.x*width+tangent*offset)*(-p.z)*halfView/360.;
@@ -76,7 +78,10 @@ void main(){
   float haze=exp(-2.9*x*x-.42*along*along);
   vec3 streak=hue*(.43*filament+.19*aura)*fade;
   streak+=hue*(.53*bead+.19*haze)+vec3(.46,.57,.63)*bead;
-  gl_FragColor=vec4(mix(light,streak,distant)*power,1.);
+  float extra=mix(.64,.13,distant);
+  float plume=smoothstep(.22,.65,y)*(1.-smoothstep(.69,1.+extra,y));
+  vec3 tip=hue*exp(-12.*x*x)*mix(.21,.043,distant)*plume;
+  gl_FragColor=vec4((mix(light,streak,distant)+tip)*power,1.);
 }`;
 
 export function Inbound({sec}:{sec:number}){

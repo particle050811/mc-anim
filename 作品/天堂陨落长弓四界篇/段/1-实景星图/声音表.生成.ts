@@ -5,10 +5,10 @@ import type { SoundTable } from '@engine/段/声音助手.ts';
 const soundTable: SoundTable = {
   "asset": {
     "配乐/天陨四界预混": {
-      "duration": 49.6,
+      "duration": 50.2,
       "peakDb": -2.1,
-      "loudness": -15.4,
-      "sha": "e111b42c0c22"
+      "loudness": -15.3,
+      "sha": "64fd93dd092c"
     }
   },
   "lines": {}

@@ -192,20 +192,24 @@ export function diveRig(sec:number) {
   if(sec>=contactSec) return rigSpline(tracks.end,sec);
   const height=islandArrowHeight(sec);
   const rush=endRush(sec);
-  const follow=logTrack(trailingDistance,sec)*(1+.135*rush);
+  // 俯冲前只环绕极高空。远端缓慢横移约一度，沿原镜头的高度切线落回首帧。
+  const before=Math.max(0,shutter[0][0]-sec);
+  const drift=smoothstep(0,2.35,before);
+  const lift=-43700*Math.expm1(-before/.23);
+  const follow=logTrack(trailingDistance,sec)*(1+.135*rush)+lift;
   const lock=smoothstep(-3.6,-2.04,sec);
   const bend=smoothstep(-2.35,-.75,sec);
   const orbit=smoothstep(-.84,.93,sec);
-  const pitch=rad(.005+34*lock-21*bend+39*orbit-6.5*rush);
-  const yaw=rad(175-21*lock+31*bend+37*orbit);
+  const pitch=rad(.005+1.2*drift+34*lock-21*bend+39*orbit-6.5*rush);
+  const yaw=rad(175+4*drift-21*lock+31*bend+37*orbit);
   const horizontal=Math.sin(pitch),vertical=Math.cos(pitch);
   const east=Math.sin(yaw),south=Math.cos(yaw);
-  const roll=-19*lock+29*bend-11*orbit;
-  const fov=34+18*lock-7*bend+13*orbit+38*rush;
+  const roll=6*drift-19*lock+29*bend-11*orbit;
+  const fov=34+.75*drift+18*lock-7*bend+13*orbit+38*rush;
   const [cx,,cz]=locations.end.center;
   const offset=1-smoothstep(-3.55,-2.01,sec);
-  const across=follow*(-.167*lock+.302*bend-.241*orbit);
-  const up=follow*(.081*lock-.23*bend+.203*orbit);
+  const across=follow*(.013*drift-.167*lock+.302*bend-.241*orbit);
+  const up=follow*(-.009*drift+.081*lock-.23*bend+.203*orbit);
   const target:V3=[
     -cx*offset+south*across-east*vertical*up,
     height+horizontal*up,

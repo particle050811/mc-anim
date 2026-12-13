@@ -5,7 +5,7 @@ import { placeCamera } from '@engine/core/three换算.ts';
 import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形视图.ts';
 import { locations, terrainIds } from '../../场/1-天陨/地形.ts';
-import { poseOrigin, handoverSec, receiveSec, castingTime } from '../../场/1-天陨/时间线.ts';
+import { poseOrigin, exhibitClock, handoverSec, receiveSec, castingTime } from '../../场/1-天陨/时间线.ts';
 import { castRig, clearing } from './机位.ts';
 
 const {origin,farM:base,heightRange} = locations.earth;
@@ -25,6 +25,6 @@ export const castView = (sec:number): TerrainCanvasView => {
 
 // 接弓前没有体素画布，实际绘制与选区段只共用林地部分。
 export default defineTerrainView({width:1280,height:720,at:sec=>{
-  const sceneSec=sec+handoverSec;
+  const sceneSec=exhibitClock(sec+handoverSec);
   return sceneSec<receiveSec?[]:[castView(castingTime(sceneSec)-poseOrigin)];
 }});

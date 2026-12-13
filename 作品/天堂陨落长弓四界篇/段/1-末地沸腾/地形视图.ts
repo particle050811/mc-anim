@@ -1,7 +1,7 @@
 import { endFlightPlan } from '../../场/1-天陨/末地航线.ts';
-import timeline from '../../场/1-天陨/时间线.ts';
+import { orbitLead, orbitTime } from '../../场/1-天陨/末地时钟.ts';
 
-const leadIn = timeline.events.endIsland.sec - timeline.events.rings.sec;
-export const toIsland = (sec: number) => sec - leadIn;
+// 远域着色器使用原环带时钟，区段预取从段内零秒进入，两者对齐外岛的同一零点。
+export const toIsland = (sec: number) => sec - orbitLead;
 
-export default endFlightPlan(toIsland);
+export default endFlightPlan(sec=>toIsland(orbitTime(sec)));

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { cueGainAt } from '@engine/段/音量包络.ts';
 import { segFps } from '@engine/段/段定义.ts';
-import timeline, {scoreIn, castingTime, poseOrigin, handoverSec, loreStart, loreEnd, receiveSec, grasp} from './时间线.ts';
+import timeline, {scoreIn, exhibitClock, castingTime, poseOrigin, handoverSec, loreStart, loreEnd, receiveSec, grasp} from './时间线.ts';
 import forge from '../../段/1-无尽锻造/段.ts';
 import witch from '../../段/1-星之魔女/段.ts';
 import escape from '../../段/1-击穿血月/段.ts';
@@ -16,7 +16,7 @@ import sky from '../../段/1-天堂陨落/段.ts';
 import daybreak from '../../段/1-重见天日/段.ts';
 
 const windows=[forge,witch,escape,radar,earth,roof,nether,rings,endIsland,turn,sky,daybreak];
-const cuts=[0,330,735,1095,1284,1560,1635,1851,2067,2283,2391,2706,2976];
+const cuts=[0,330,669,1029,1218,1494,1569,1785,2121,2337,2427,2742,3012];
 
 it('全片按四界的十二段窗口取样，首个采样和每段时长都与预混一致',()=>{
   let samples=0;
@@ -38,14 +38,14 @@ it('全片按四界的十二段窗口取样，首个采样和每段时长都与�
     samples+=Math.round(clip.长秒*48000);
     for(let i=0;i<cuts[index+1]-cuts[index];i++)expect(cueGainAt(clip,i/segFps)).toBe(1);
   }
-  expect(samples).toBe(2380800);
+  expect(samples).toBe(2409600);
 });
 it('高音、岩顶和六次重击保留片内时标',()=>{
   const e=timeline.events;
   expect(e.rupture.sec+scoreIn).toBeCloseTo(58,7);
   for(const [n,f] of [
-    ['loose',711],['rupture',945],['forestImpact',1368],['breach',1587],
-    ['lavaImpact',1719],['wave',1935],['islandImpact',2151],['gateImpact',2475],
+    ['loose',645],['rupture',879],['forestImpact',1302],['breach',1521],
+    ['lavaImpact',1653],['wave',1989],['islandImpact',2205],['gateImpact',2511],
   ] as const)expect(e[n].sec*segFps).toBeCloseTo(f,7);
 });
 
@@ -54,12 +54,15 @@ it('银河读完面板才原位接弓，交接和离弦都对齐原镜头',()=>{
   expect(castingTime(handoverSec)).toBe(poseOrigin);
   expect([loreStart,loreEnd,receiveSec].map(t=>Math.round(t*segFps))).toEqual([350,535,550]);
   expect(castingTime(receiveSec)).toBe(grasp);
-  for(let f=330;f<735;f++){
-    const t=witch.sceneWindow.startSec+(f-330)/segFps;
-    const dt=castingTime(t+1/segFps)-castingTime(t);
+  expect(exhibitClock(462/60)-exhibitClock(366/60)).toBeCloseTo(162/60,7);
+  expect(exhibitClock(484/60)).toBeCloseTo(receiveSec,7);
+  expect(exhibitClock(645/60)).toBeCloseTo(11.85,7);
+  for(let f=330;f<669;f++){
+    const t=exhibitClock(witch.sceneWindow.startSec+(f-330)/segFps);
+    const dt=castingTime(exhibitClock((f+1)/segFps))-castingTime(t);
     expect(dt).toBeGreaterThan(0);
     expect(dt).toBeLessThan(1.65/segFps);
-    expect(castingTime(t)>=grasp).toBe(f>=550);
+    expect(castingTime(t)>=grasp).toBe(f>=484);
     if(t>=11.75)expect(castingTime(t)).toBe(t);
   }
 });
