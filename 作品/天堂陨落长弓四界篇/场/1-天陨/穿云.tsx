@@ -11,7 +11,7 @@ import { useImportedTerrain, type ImportedTerrain, type LandmarkCutout } from '@
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
 import { Lens, Sky } from './星幕.tsx';
-import timeline, { poseOrigin } from './时间线.ts';
+import timeline, { poseOrigin, exhibitClock } from './时间线.ts';
 import { cloudBase, cloudDepth, stageYaw } from './起弓点.ts';
 import { cloudTime, groundScale, escapeAge, flight, headOffset } from './轨道.ts';
 import { cloudView, launchOrigin, cloudOrigin, cloudScale, cloudRotation, trajectory, path, vent, point, tipAt, lunarCenter, overland } from './升空机位.ts';
@@ -92,7 +92,21 @@ export function addLaunchTail(tip:T.Vector3,moonRay:T.Vector3,age:number,travel:
     glow(start,p.width*.61,i%4 ? mint:pearl,.53*Math.sin(Math.PI*back)*smoothstep(.04,.10,age),
       start.clone().addScaledVector(moonRay,-.17-.74*p.speed));
   }
-  // 近裁面前整段长线会消失，把彩色尾流分段留在追拍镜头内。
+  // 从箭尖回溯到松弦点。起步时只走了几十格，尾迹不能越过手掌。
+  // 尖端原有的三股彩丝保持原宽度，后面只留一线蓝白余光。细分近裁面防止贴身追拍时断线。
+  const range=travel+headOffset;
+  if(range>1.8){
+    let a=tip.clone().addScaledVector(moonRay,-1.8);
+    const log=Math.log(range/1.8);
+    for(let i=1;i<=72;i++){
+      const r=1.8*Math.exp(log*i/72);
+      const b=tip.clone().addScaledVector(moonRay,-r);
+      const k=smoothstep(1.8,8,r)*smoothstep(.008,.075,age)*(1-smoothstep(.89,1,r/range));
+      glow(a,.041,mint,k*.75,b);
+      glow(a,.012,pearl,k*1.28,b);
+      a=b;
+    }
+  }
   for (let i=0;i<32;i++) {
     const t = i/32, back = Math.min(31,travel+headOffset)/32;
     const a = tip.clone().addScaledVector(moonRay,-back*i);
@@ -274,7 +288,7 @@ export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmo
   const skyCenter=lunarCenter.clone().sub(shift);
   const phase=cloudTime(sec);
   const launchWeight=launchShare(sec);
-  const launchTime=timeline.events.escape.sec+sec;
+  const launchTime=exhibitClock(timeline.events.escape.sec+sec);
   const dir=new T.Vector3(0,0,-1);
   // 四片尾羽每 90° 重合。起点沿用离弦末态的滚转相位，利用两镜每秒 100° 的转速差接到追拍。
   const spin=rad((-35.784+100*sec)*(1-smoothstep(0,.495,sec)));

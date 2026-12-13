@@ -4,10 +4,14 @@ import { useEffect, useMemo } from 'react';
 import * as T from 'three';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Arrow, ARROW } from './星冠箭.tsx';
-import { centerline, lunarSparks } from './近月航迹.ts';
-import { contact, escapeAge, groundScale, launchScale, orbitAt, rupture, spaceCut } from './轨道.ts';
+import { centerline, lunarSparks, lunarUniforms as incident } from './近月航迹.ts';
+import { approachTrail, boreSparks, boreTrail, piercePose } from './贯月航迹.ts';
+import { contact, escapeAge, groundScale, launchScale, orbitAt, rupture, spaceCut, target } from './轨道.ts';
 
-export { lunarUniforms } from './近月航迹.ts';
+// 月壳按同一箭尖推进开孔，保持原入射照明衰减。
+export function lunarUniforms(sec: number) {
+  return { ...incident(sec), drill: { value: sec > contact ? piercePose(sec).tip.distanceTo(target) : 0 } };
+}
 
 // 光束侧漏为宽而弱的冷光，掠过入射锥的组织接到较窄的冰蓝反射。
 // p、n 与血月的 crustVertex 一样位于月壳的局部空间，几何朝向、褶皱遮蔽和湿度都保留。
@@ -67,7 +71,7 @@ void main(){
   gl_FragColor=vec4(c*energy,0.);
 }`;
 
-function beamGeometry(path: ReturnType<typeof centerline>) {
+function beamGeometry(path: Readonly<ReturnType<typeof boreTrail>>) {
   const xyz: number[] = [], uv: number[] = [], powers: number[] = [], indices: number[] = [];
   for (const q of path) {
     const i = powers.length;
@@ -89,19 +93,22 @@ function beamGeometry(path: ReturnType<typeof centerline>) {
 
 export function LunarTrail({ sec }: { sec: number }) {
   const frame = useMemo(() => {
-    if (sec < spaceCut || sec >= rupture - .046) return null;
-    const path = centerline(sec);
-    const { tip, dir } = orbitAt(sec + escapeAge);
+    if (sec < spaceCut || sec >= contact + 1.13) return null;
+    const crossed = sec >= contact;
+    const path = sec < rupture - .046 ? centerline(sec) : [];
+    const beam = crossed ? boreTrail(sec) : approachTrail(sec, path);
+    const { tip, dir } = crossed ? piercePose(sec) : orbitAt(sec + escapeAge);
     const roll = new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), dir);
-    return { geometry: beamGeometry(path), sparks: lunarSparks(sec, path), tip, roll };
+    const sparks = lunarSparks(sec, path);
+    if (crossed) sparks.push(...boreSparks(sec));
+    return { geometry: beamGeometry(beam), sparks, tip, roll };
   }, [sec]);
   useEffect(() => () => frame?.geometry.dispose(), [frame]);
   if (!frame) return null;
   return <>
-    {sec < contact + .08 &&
-      <group position={frame.tip} quaternion={frame.roll} scale={launchScale / groundScale}>
-        <Arrow p={[-ARROW.tipAhead, 0, 0]} dir={[1, 0, 0]} spin={146 * sec}/>
-      </group>}
+    <group position={frame.tip} quaternion={frame.roll} scale={launchScale / groundScale}>
+      <Arrow p={[-ARROW.tipAhead, 0, 0]} dir={[1, 0, 0]} spin={146 * sec}/>
+    </group>
     <mesh geometry={frame.geometry} renderOrder={27} frustumCulled={false}>
       <shaderMaterial vertexShader={vertex} fragmentShader={fragment} uniforms={{sec: {value: sec}}}
         side={T.DoubleSide} forceSinglePass transparent depthWrite={false} depthTest

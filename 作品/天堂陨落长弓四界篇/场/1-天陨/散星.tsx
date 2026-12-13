@@ -142,10 +142,11 @@ void main() {
   float scout=step(1.,style.w);
   float horizon=mix(.276,.79,scout);
   if(life<-.083 || life>horizon) { gl_Position=vec4(2.,2.,2.,1.); return; }
-  // 普通分流到穿出壳群才拉成长迹。前锋保留完整飞行距离，穿越星图时仍走原来的采样。
+  // 普通分流的采样不动。只有九支过镜前锋多回采一段弧线，主光头和转交星图的基准点不变。
   float reveal=smoothstep(.76,1.4,age);
   float span=mix(.39+.61*reveal,1.,scout);
-  float t=age-uv.y*style.y*span;
+  float afterglow=scout*smoothstep(.16,.92,uv.y);
+  float t=age-uv.y*style.y*span*(1.+1.75*afterglow);
   float f=t-birth.w;
   float bend=coast.w*coast.w;
   float root=sqrt(f*f+bend);
@@ -167,7 +168,7 @@ void main() {
   #ifdef CHART_RELAY
     pixel*=relayScale.z/relayScale.x;
   #endif
-  float radius=style.x*(1.-.78*uv.y);
+  float radius=style.x*(1.-.78*uv.y)*(1.-.44*afterglow);
   float w=clamp(radius,.90*pixel,.012*depth);
   trail=vec2(2.*uv.x-1.,uv.y);
   p.xy+=side*trail.x*w*2.16;
@@ -189,7 +190,7 @@ void main() {
   power*=mix(.016,1.,clear);
   // 破壳前半拍让出岩片的黑边。前锋、后续转交星图的亮度和原节奏保持一致。
   power*=mix((.146+.854*smoothstep(.71,1.42,age))*(1.-.67*smoothstep(1.92,2.42,age)),1.,scout);
-  tint=vec3(power*style.z,style.w-scout,scout);
+  tint=vec3(power*style.z*(1.-.31*afterglow),style.w-scout,scout);
   gl_Position=projectionMatrix*vec4(p,1.);
 }`;
 

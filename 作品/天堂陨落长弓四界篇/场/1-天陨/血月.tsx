@@ -14,7 +14,7 @@ import { CelestialField } from './天空星图.tsx';
 import { Stage, Lens, space } from './星幕.tsx';
 import { Eclipse, StarCut } from './全食.tsx';
 import { Ascent, launchShare } from './穿云.tsx';
-import { escapeAge, launchScale, orbitAt } from './轨道.ts';
+import { escapeAge, flight, launchScale, orbitAt } from './轨道.ts';
 import { moonSide, satellite, satelliteTilt,
   spaceCut as cut, rupture, contact, viewTilt, target,
   shockTurn, coreAxis } from './天体.ts';
@@ -43,7 +43,11 @@ const crustVertex = /* glsl */ `
 ${shellTransform}
 attribute vec4 relief;
 attribute vec3 motion;
-uniform float sec, age, crimson;
+uniform float sec, age, crimson, closeView, splinter, drill;
+uniform vec2 fieldScale;
+uniform vec3 entryPoint;
+uniform highp sampler3D slopeMap, toneMap;
+varying vec3 fault;
 varying vec3 lit, tissuePoint;
 varying vec4 moisture;
 varying vec2 tileUV;
@@ -63,6 +67,59 @@ void main(){
   vec3 tilt=normalize(vec3(.369,.241,.896));
   vec3 n=turn(orientation,normal);
   vec3 local=turn(orientation,position*extent)*(1.+.109*pulse*tissue.w*live);
+
+  // 同一格角只采一处坡度，台阶上缘下沉、下缘抬起。入射轴上的接触柱不能挪动。
+  vec3 base=rest.xyz+local;
+  float seam=motion.x,fork=strata.z,shade=relief.z;
+  vec3 tissueTint=tissue.rgb;
+  float lipHeat=0.;
+  if(closeView>.5&&strata.x>.0){
+    vec3 delta=rest.xyz-entryPoint;
+    float reach=dot(delta,waveAxis);
+    vec3 drop=delta-reach*waveAxis;
+    float radius=length(drop);
+    float seed=rest.w;
+    if(splinter<.5){
+      vec3 mapPoint=.5+base*fieldScale.x;
+      vec4 packSlope=(texture(slopeMap,mapPoint)*255.-128.)/29.;
+      vec4 sharedTone=texture(toneMap,mapPoint);
+      vec3 slope=packSlope.xyz;
+      float size=dot(slope,slope);
+      vec3 average=slope*inversesqrt(max(size,.001));
+      float visible=smoothstep(.04,1.,size);
+      float joined=smoothstep(.026,.082,length(base.xy));
+      vec3 warp=sin(base.zxy*79.+base.yzx*41.+1.36*sin(base*93.));
+      local+=fieldScale.y*joined*(.119*packSlope.w*average+.112*warp);
+      n=normalize(mix(n,average,.84*visible)+.074*warp);
+      float pigment=mix(tissue.r,.5*sharedTone.x,.81);
+      tissueTint+=vec3(1.,.033,.093)*(pigment-tissue.r);
+      shade=mix(shade,sharedTone.w,.82);
+      seam=mix(seam,sharedTone.y,.92);
+      fork=mix(fork,sharedTone.z,.78);
+    }else{
+      // 从同一母块的压力到达时刻起算。薄片先翻，深层炭屑在回压波经过时才被剥离。
+      float deep=smoothstep(.17,.78,strata.x);
+      float delay=.039+.142*seed+deep*(.127+.13*plate.y);
+      float life=max(0.,elapsed-delay);
+      vec3 axis=normalize(vec3(sin(seed*83.),cos(seed*43.),.57+sin(seed*31.+.34)));
+      float spin=life*(3.4+6.6*seed);
+      vec4 roll=vec4(axis*sin(spin),cos(spin));
+      float show=smoothstep(.0,.026,life)*(1.-smoothstep(.72+seed*.33,1.22+seed*.42,life));
+      float peel=life*(1.-exp(-life*12.));
+      vec3 slip=normalize(axis+.77*normalize(rest.xyz));
+      r+=peel*(.11+.43*seed)*slip;
+      local=turn(roll,local*vec3(.52,.21,.37))*show*(.46+.79*seed);
+      n=turn(roll,n);
+    }
+    if(drill>0.&&radius<.144){
+      float reached=smoothstep(.0,.018,drill)*smoothstep(-.022,.015,drill-reach);
+      float edgeRadius=.076+.004*sin(57.*rest.y+42.*rest.x+13.*rest.z);
+      float eject=reached*(1.-smoothstep(edgeRadius-.006,edgeRadius+.016,radius));
+      local*=1.-eject;
+      r+=drop*eject*.35;
+      lipHeat=reached*(1.-smoothstep(.005,.028,abs(radius-edgeRadius)))*(1.-smoothstep(.031,.183,elapsed));
+    }
+  }
   float wave=sec*2.45+motion.z-4.5*motion.y;
   r+=motion.y*live*vec3(.124*cos(wave),.16*sin(wave),.17*sin(wave*.77));
   r.xy+=relief.xy*pulse*(1.-smoothstep(-.06,.10,age));
@@ -82,16 +139,16 @@ void main(){
   vec3 halfVec=normalize(normalMatrix*key+viewDir);
   float spec=pow(max(0.,dot(normalize(normalMatrix*face),halfVec)),15.);
   float wrap=smoothstep(-.36,.92,dot(radial,key));
-  float thickness=1.-relief.z;
+  float thickness=1.-shade;
   float highlight=(.05+.95*wrap)*(.12+.88*thickness);
   float heat=tissue.w*(.29+pulse*1.31);
   float scatterLight=pow(max(0.,dot(radial,normalize(vec3(-.49,.78,-.43)))),2.);
-  lit=tissue.rgb*vec3(.63,1.19,1.16)*(.33+.83*front+.23*wrap+.065*pulse)*(.42+.58*thickness);
+  lit=tissueTint*vec3(.63,1.19,1.16)*(.33+.83*front+.23*wrap+.065*pulse)*(.42+.58*thickness);
   lit+=vec3(.022,.021,.049)*max(0.,n.y*.64-.37*n.x)*thickness;
   // 纤维背光面受银河漫反射，须肢外侧留冷的镜面点，保住边缘的截面。
   float frost=max(0.,dot(n,normalize(vec3(.73,.14,-.95))));
   lit+=vec3(.013,.012,.037)*thickness*frost*frost;
-  lit+=vec3(.186,.018,.013)*motion.x*max(0.,pulse-.36)*relief.z;
+  lit+=vec3(.186,.018,.013)*seam*max(0.,pulse-.36)*shade;
   lit+=vec3(1.32,.033,.006)*heat*(.79+.57*pulse);
   lit+=vec3(.56,.085,.021)*scatterLight*(.25+.72*front)*thickness;
   float damp=relief.w;
@@ -104,10 +161,10 @@ void main(){
   float impact=smoothstep(-.38,-.28,age)*(1.-smoothstep(-.259,-.128,age));
   lit+=vec3(.104,.53,.79)*origin*impact*pre*(.17+.83*thickness)*(.21+.79*max(.0,n.z));
   float coreLava=smoothstep(-.276,-.042,age)*(1.-smoothstep(.04,.142,age));
-  lit+=vec3(1.83,.134,.011)*coreLava*origin*(.039+1.05*motion.x+.37*strata.z+tissue.w);
+  lit+=vec3(1.83,.134,.011)*coreLava*origin*(.039+1.05*seam+.37*fork+tissue.w);
   // 压缩了景深的封面逆光格外强，按表皮起伏补回一盏深红侧光。影片仍使用月壳本身的脉冲。
   if(crimson>0.){
-    float veins=motion.x+.31*strata.z+1.61*tissue.w;
+    float veins=seam+.31*fork+1.61*tissue.w;
     lit*=vec3(1.68,.58,.73);
     lit+=vec3(1.63,.028,.004)*crimson*(.042*front*thickness+.49*veins+.11*damp);
     lit+=vec3(.95,.063,.004)*crimson*(.21*front+.26*grazing)*tissue.r;
@@ -116,12 +173,15 @@ void main(){
   // 碰撞面开裂并向背面传播。朝内的热壁比背向核心的厚壳亮，翻转后可见同一块的冷面。
   float path=acos(clamp(normalize(r).z,-1.,1.));
   float arrival=age-.059*path+.008*sin(r.x*11.+r.y*6.);
-  float crack=motion.x*smoothstep(-.049,.009,arrival);
-  float branch=strata.z*smoothstep(.002,.064,arrival);
+  float crack=seam*smoothstep(-.049,.009,arrival);
+  float branch=fork*smoothstep(.002,.064,arrival);
   float tear=(crack+.55*branch)*(1.-smoothstep(.054,.236,arrival));
   float flash=smoothstep(-.016,.018,age)*(1.-smoothstep(.046,.18,age));
   lit+=vec3(.35,.074,.012)*flash/(.69+4.*coreDistance);
-  lit+=vec3(2.51,.84,.182)*tear*(1.-.51*smoothstep(.034,.157,age));
+  vec3 birthGlow=vec3(2.51,.84,.182)*tear*(1.-.51*smoothstep(.034,.157,age));
+  fault=vec3(0.);
+  if(closeView>.5)fault=birthGlow;
+  else lit+=birthGlow;
   float traveled=elapsed-.052*(length(rest.xyz)-length(initial.xyz));
   float slab=smoothstep(-.004,.15,traveled);
   float inward=max(0.,dot(n,-normalize(p)));
@@ -133,12 +193,14 @@ void main(){
   float hotShare=smoothstep(.17,.82,warmth);
   float edge=pow(max(0.,1.-abs(dot(n,tilt))),5.);
   vec3 basalt=vec3(.014,.005,.009)*(.41+grain)+vec3(.034,.031,.066)*max(0.,dot(n,key));
-  basalt+=vec3(.28,.077,.036)*frost*frost*(.36+.64*grain)+tissue.rgb*.24;
+  basalt+=vec3(.28,.077,.036)*frost*frost*(.36+.64*grain)+tissueTint*.24;
   basalt+=vec3(.71,.139,.021)*warmth*inward*(.36+.55*grain);
   basalt+=vec3(.27,.045,.008)*warmth*edge*(.17+.49*inward);
-  basalt+=mix(vec3(1.14,.17,.013),vec3(2.26,.51,.054),hotShare)*warmth*(fire+.27*motion.x*grain);
+  basalt+=mix(vec3(1.14,.17,.013),vec3(2.26,.51,.054),hotShare)*warmth*(fire+.27*seam*grain);
   float scorch=origin*smoothstep(-.37,-.21,age)*(1.-smoothstep(-.045,.02,age));
   lit=mix(lit,basalt,max(.88*scorch,slab));
+  fault*=1.-max(.88*scorch,slab);
+  lit+=vec3(.86,.185,.041)*lipHeat;
   lit+=arrowReflection(p,n,thickness,relief.w);
   // 右壁吃星空冷色反照，顶面接日冕暖光。棱边转向与方格法向保持一致。
   float flank=smoothstep(.72,.94,radial.x)*(1.-smoothstep(.0,.154,age));
@@ -147,8 +209,13 @@ void main(){
   lit+=vec3(.143,.036,.012)*max(.0,n.y)*smoothstep(.68,.93,radial.y)*live*(.3+.7*grain);
   if(age>0.) {
     float breakout=smoothstep(-.016,.009,traveled)*(1.-smoothstep(.019,.103,traveled));
-    float scar=(motion.x+.34*strata.z)*(.67+.33*grain);
-    lit+=mix(vec3(1.34,.19,.041),vec3(3.1,1.06,.21),hotShare)*breakout*(.017+scar+.23*fire);
+    float scar=(seam+.34*fork)*(.67+.33*grain);
+    vec3 breakoutLight=mix(vec3(1.34,.19,.041),vec3(3.1,1.06,.21),hotShare)*breakout;
+    lit+=breakoutLight*(.017+scar+.23*fire);
+    if(closeView>.5){
+      lit-=breakoutLight*scar;
+      fault+=breakoutLight*scar;
+    }
     lit+=scatteredLight(p,n,age)*(.11+.8*slab)*(.37+.39*grain)*(.54+.46*hotShare);
   }
   // 一整面岩壳不能同时烧成金色。暗面保留紫红肌理，断口最亮处沿热层向外缩窄。
@@ -167,7 +234,9 @@ varying vec4 moisture;
 varying vec2 tileUV;
 varying float variant,thermal;
 uniform sampler2D skinTex,cordTex;
-uniform float exposureAge;
+uniform float exposureAge,closeView;
+uniform sampler2D grainMap;
+varying vec3 fault;
 void main(){
   vec2 d=min(tileUV,1.-tileUV);
   float rim=1.-smoothstep(.0,.095,min(d.x,d.y));
@@ -179,6 +248,33 @@ void main(){
   float grain=clamp(.14+1.73*pore.r+1.01*pore.g,0.,1.);
   float rough=mix(.51,grain,fade);
   vec3 c=lit*(.53+.85*rough+.12*cell-rim*(.19+.18*thermal)*fade);
+
+  if(closeView>.5){
+    // 纹理锚在裂开前的三维组织上。两组斜向采样打断贴图周期，缩小时自动取均值。
+    vec3 p=tissuePoint;
+    vec2 uvA=p.xy+vec2(.43,-.67)*p.z;
+    vec2 uvB=vec2(.73*p.y-.49*p.x+p.z,.56*p.z-.78*p.x-.51*p.y);
+    vec4 ridge=texture2D(grainMap,uvA*.30)-.5;
+    vec4 seams=texture2D(grainMap,uvB*.84+ridge.xy*.009)-.5;
+    vec4 dust=texture2D(grainMap,uvA*3.23+seams.zw*.006)-.5;
+    float dent=.49*ridge.x+.34*seams.r+.17*dust.y;
+    float fine=.38*ridge.z+.42*seams.g+.20*dust.x;
+    // 保留两张原生组织贴图，消掉每格一圈的黑框；高频处让细纹和裂隙接替大格的明暗。
+    float fiber=clamp(.53+1.21*dent+.62*fine,0.,1.);
+    rough=mix(rough,fiber,.77);
+    float cutA=abs(ridge.y+.46*seams.x+.16*dust.x);
+    float cutB=abs(seams.z+.24*dust.w);
+    float line=(1.-smoothstep(.016,.088,cutA))*(.78+.41*seams.w);
+    float branch=(1.-smoothstep(.012,.067,cutB))*smoothstep(.03,.3,abs(ridge.w));
+    float ridges=.86*line+.53*branch;
+    float cloud=.5+.5*cell;
+    c=lit*(.57+.83*rough+.11*cell-.29*ridges);
+    c+=vec3(.052,.012,.017)*fine*moisture.z*(1.-moisture.w)*cloud;
+    // 相同的热量集中在细裂隙，亮线之间留出可读的暗岩。次缝滞后于主缝。
+    float split=.29+.37*rough+2.43*line+1.28*branch;
+    c+=fault*split;
+    c+=vec3(.33,.056,.008)*thermal*(.42*line+.68*branch);
+  }
   c+=vec3(.023,.012,.007)*rough*moisture.z*(1.-moisture.w)*smoothstep(.63,.9,rough);
   c=mix(c,vec3(.017,.003,.011)+c*vec3(.36,.58,1.),
     .38*max(0.,cell)*(1.-moisture.w)*moisture.z);
@@ -210,6 +306,87 @@ void main(){
 export function LivingMoon({sec,crimson=0}:{sec:number;crimson?:number}) {
   const age=sec-rupture;
   const {geometry,poses}=useShell(age);
+  // 只在近月镜头重建共有的格角。两倍宽的内壳参与同一份占据表，缝隙和洞壁也有连续法线。
+  // 保留原三层板块编号与转轴，变形只作用在静止壳的角点，不能在翻转中沿世界坐标滑动。
+  const close=crimson===0&&sec>=cut;
+  const surface=useMemo(()=>{
+    if(!close)return null;
+    const {count,attributes:a}=shellModel();
+    const side=74,plane=side*side,width=plane*side,step=moonSide/60;
+    const occupied=new Uint8Array(width);
+    const slopes=new Int8Array(width*4);
+    const values=new Float32Array(width*4);
+    const splits:number[]=[];
+    const random=mulberry32(517854);
+    for(let i=0;i<count;i++){
+      const layer=a.strata.array[i*3];
+      if(layer===0)continue; // 经脉和卷须保留独立的生长方向。
+      const stride=layer>.2?2:1;
+      const lower=(axis:number)=>Math.round(a.rest.array[4*i+axis]/step-(stride-1)*.5)+side/2-1;
+      const origin=lower(0)+side*lower(1)+plane*lower(2);
+      if(a.motion.array[3*i]>.43&&random()<(stride===2?.39:.117))splits.push(i,i);
+      for(let z=0;z<stride;z++)for(let y=0;y<stride;y++)for(let x=0;x<stride;x++){
+        const slot=origin+x+side*y+plane*z;
+        if(occupied[slot])continue;
+        occupied[slot]=1;
+        for(let dz=0;dz<=1;dz++)for(let dy=0;dy<=1;dy++)for(let dx=0;dx<=1;dx++){
+          const c=(slot+dx+dy*side+dz*plane)*4;
+          slopes[c]+=2*dx-1;
+          slopes[c+1]+=2*dy-1;
+          slopes[c+2]+=2*dz-1;
+          slopes[c+3]++;
+          values[c]+=2*a.tissue.array[4*i];
+          values[c+1]+=a.motion.array[3*i];
+          values[c+2]+=a.strata.array[3*i+2];
+          values[c+3]+=a.relief.array[4*i+2];
+        }
+      }
+    }
+    const normals=new Uint8Array(width*4),tints=new Uint8Array(width*4);
+    for(let i=0;i<values.length;i+=4){
+      const weight=slopes[i+3];
+      for(let j=0;j<4;j++){
+        normals[i+j]=128+29*(slopes[i+j]-(j===3&&weight?4:0));
+        tints[i+j]=Math.min(255,Math.round(255*values[i+j]/Math.max(1,weight)));
+      }
+    }
+    const volume=(array:Uint8Array)=>{
+      const tex=new T.Data3DTexture(array,side,side,side);
+      tex.minFilter=tex.magFilter=T.LinearFilter;
+      tex.needsUpdate=true;
+      return tex;
+    };
+    const slopeMap=volume(normals),toneMap=volume(tints);
+    const grains=new Uint8Array(128*128*4);
+    for(let i=0;i<grains.length;i++)grains[i]=Math.floor(256*random());
+    const grainMap=new T.DataTexture(grains,128,128);
+    grainMap.wrapS=grainMap.wrapT=T.RepeatWrapping;
+    grainMap.magFilter=T.LinearFilter;
+    grainMap.minFilter=T.LinearMipmapLinearFilter;
+    grainMap.generateMipmaps=true;
+    grainMap.needsUpdate=true;
+
+    // 沿既有板块接缝各剥出两片薄层，沿用母片的三维姿态表和深度测试。
+    const base=new T.BoxGeometry();
+    const flakes=new T.InstancedBufferGeometry();
+    flakes.setIndex(base.index);
+    for(const [name,attr] of Object.entries(base.attributes))flakes.setAttribute(name,attr);
+    for(const [name,{array,width}] of Object.entries(a)){
+      const data=new Float32Array(splits.length*width);
+      splits.forEach((parent,index)=>{
+        for(let j=0;j<width;j++)data[index*width+j]=array[parent*width+j];
+        if(name==='rest')data[index*width+3]=random();
+      });
+      flakes.setAttribute(name,new T.InstancedBufferAttribute(data,width));
+    }
+    flakes.instanceCount=splits.length;
+    return {slopeMap,toneMap,grainMap,flakes,side,step,dispose:()=>{
+      flakes.dispose();base.dispose();slopeMap.dispose();toneMap.dispose();grainMap.dispose();
+    }};
+  },[close]);
+  useEffect(()=>()=>surface?.dispose(),[surface]);
+  // drill 随贯穿光芯在 lunarUniforms 中给出，孔深与光头共用一个物理时钟。
+  const bore=target.clone().applyQuaternion(viewTilt.clone().invert());
   const attitude=lunarAttitude(sec);
   const turn=attitude.clone().multiply(viewTilt.clone().invert());
   const light=lunarUniforms(sec);
@@ -222,6 +399,9 @@ export function LivingMoon({sec,crimson=0}:{sec:number;crimson?:number}) {
     light.lunarBeam.value.applyQuaternion(inverse);
   }
   const uniforms={sec:{value:sec},age:{value:age},crimson:{value:crimson},poses:{value:poses},...light,exposureAge:{value:age},...burstUniforms(age),
+    closeView:{value:surface?1:0},splinter:{value:0},entryPoint:{value:bore},
+    fieldScale:{value:surface?new T.Vector2(1/(surface.step*surface.side),surface.step):new T.Vector2()},
+    slopeMap:{value:surface?.slopeMap??null},toneMap:{value:surface?.toneMap??null},grainMap:{value:surface?.grainMap??null},
     skinTex:{value:entityTexture(png(malignant))},cordTex:{value:entityTexture(png(tendon))}};
   return <group>
     <mesh position={satellite} rotation={satelliteTilt}>
@@ -232,6 +412,10 @@ export function LivingMoon({sec,crimson=0}:{sec:number;crimson?:number}) {
     <mesh geometry={geometry} quaternion={attitude} frustumCulled={false}>
       <shaderMaterial vertexShader={crustVertex} fragmentShader={crustPixel} uniforms={uniforms}/>
     </mesh>
+    {surface&&age>.06&&age<2.33&&
+      <mesh geometry={surface.flakes} quaternion={attitude} frustumCulled={false}>
+        <shaderMaterial vertexShader={crustVertex} fragmentShader={crustPixel} uniforms={{...uniforms,splinter:{value:1}}}/>
+      </mesh>}
   </group>;
 }
 
@@ -255,6 +439,17 @@ function Comet({sec,tip,dir,scale,wakeLimit=4}:{sec:number;tip:T.Vector3;dir:T.V
   line([-.65,0,0],tail,.14,blue,.48);
   line([-.67,0,0],tail,.054,ice,1.17,.36);
   line([-.88,0,0],tail,.015,pearl,3.16,.84);
+  // 只延伸离地后主光芯的细尾。沿实际飞过的长度回采，分段避开近裁面，穿云的宽光仍由原镜头接手。
+  const ageSinceLaunch=sec+escapeAge;
+  const reach=(flight(ageSinceLaunch)-flight(Math.max(0,ageSinceLaunch-1.12)))/scale;
+  for(let back=Math.max(wake,.02);back<reach;){
+    const next=Math.min(reach,back*1.13);
+    const u=(back-wake)/Math.max(.001,reach-wake);
+    const fade=(1-smoothstep(.13,1,u))*(1-.75*smoothstep(.56,.75,sec));
+    line([-back,0,0],[-next,0,0],.037-.024*u,ice,.68*fade,.19);
+    line([-back,0,0],[-next,0,0],.011-.006*u,pearl,1.67*fade,.65);
+    back=next;
+  }
   g.push({a:[0,0,0],w:.145*scale,color:ice,alpha:.76*travel},
     {a:[0,0,0],w:.047*scale,color:pearl,alpha:4.6*travel,bias:.025*scale});
   for (let arm=0;arm<3;arm++) {
@@ -317,7 +512,7 @@ function Strike({sec}:{sec:number}) {
     <LivingMoon sec={sec}/>
     {t>0 && t<1.78 && <Supernova age={t} turn={shockTurn} center={target.clone().lerp(coreAxis,smoothstep(.0,.145,t)).toArray()}/>}
     {sec>=contact && <Ejecta age={t}/>}
-    {t<0 && <Comet sec={sec} tip={tip} dir={dir} scale={scale}/>}
+    {sec<contact+1.13 && <Comet sec={sec} tip={tip} dir={dir} scale={scale}/>}
     <GlowQuads items={glows} nearFade={[.28,.68]}/>
     {t>0&&<StarShower sec={sec}/>}
     <ShockDistortion drawsScene={false} sec={sec} shocks={[
