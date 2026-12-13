@@ -25,6 +25,15 @@ vec3 skyCell(vec2 uv,vec2 eye,float z,float sec){
   return hue*(point*twinkle);
 }
 
+// 每侧各有一颗较大的十字方星。近景能看见四个台阶，缩到物品栏后保留中心的一点。
+float glint(vec2 pos,vec2 centre,float power){
+  vec2 stepAt=abs(floor(pos*2.)-floor(centre*2.));
+  float radius=max(stepAt.x,stepAt.y);
+  if(radius<.5)return 1.;
+  if(min(stepAt.x,stepAt.y)>.5)return radius<1.5?.069*power:0.;
+  return radius<1.5?.27+.28*power:radius<2.5?.23*power:0.;
+}
+
 vec3 inlay(vec2 xy,vec2 eye,float sec,float charge){
   vec2 pos=xy*64.;
   vec2 cell=floor(pos*2.)*.5;
@@ -33,9 +42,16 @@ vec3 inlay(vec2 xy,vec2 eye,float sec,float charge){
   vec3 ground=mix(vec3(.0009,.002,.007),vec3(.006,.022,.044),mist*light);
   vec3 shine=vec3(0.);
   for(int i=0;i<5;i++)shine+=skyCell(pos,eye,float(i),sec);
+  float side=sign(pos.x+pos.y);
+  float pulse=.5+.5*sin(sec*4.3+side*.97);
+  float s=40.+.78*sin(sec*1.26+side);
+  float w=2.69-.65*(s-40.);
+  vec2 anchor=.5*vec2(s*side-w,s*side+w)-eye*.45;
+  float beacon=glint(pos,anchor,pulse)*(.83+.49*pulse+charge);
   float grain=max(fwidth(xy).x,fwidth(xy).y)*128.;
   float density=1.-smoothstep(.56,1.37,grain);
-  return ground+mix(vec3(.017,.031,.043),shine,density)*(1.08+1.83*charge);
+  return ground+mix(vec3(.017,.031,.043),shine,density)*(1.08+1.83*charge)
+    +vec3(.47,.95,1.27)*beacon;
 }
 
 // 连接段共用同一条由握点向外推进的宽光带。边沿只透出深青，不再形成孤立白点。
@@ -45,5 +61,12 @@ vec3 current(vec2 xy,float strength,float sec,float charge){
   float wave=.5+.5*sin(3.2*sec-run*.212);
   vec3 deep=vec3(.001,.024,.041);
   vec3 glow=vec3(.064,.75,.72)*(.59+.39*wave+charge*.89);
-  return deep+glow*strength*strength+vec3(.035,.127,.097)*strength;
+  float side=sign(xy.x+xy.y);
+  float progress=fract(sec*.91+.147*side);
+  float s=12.+progress*17.;
+  float w=19.55-.347*s;
+  float spark=glint(xy*64.,.5*vec2(s*side-w,s*side+w),.79);
+  spark*=smoothstep(.0,.13,progress)*(1.-smoothstep(.77,.99,progress));
+  return deep+glow*strength*strength+vec3(.035,.127,.097)*strength
+    +vec3(.87,1.28,1.12)*spark*(1.48+.6*charge);
 }`;

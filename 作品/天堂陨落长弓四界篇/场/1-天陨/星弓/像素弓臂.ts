@@ -65,7 +65,7 @@ const main:readonly Rib[]=[
   [35,-.8,12],[40,-4.6,8.5],[44,-7.65,4.2],[48,-10.54,1.3],
   [53,-10.1,-.59],[56,-7.4,.25],[59,-4,.05],[61,-2,.15],[62,-1,-.5],
 ];
-const spur:readonly Rib[]=[[36,9,9.9],[39,5.7,10.9],[43,5.4,10.5],[47,7.1,10.1],[49,8.9,9.6]];
+const spur:readonly Rib[]=[[36,9,9.9],[39,5.7,10.3],[43,5.4,9.5],[47,7.4,8.3]];
 function section(rows:readonly Rib[],s:number){
   if(s<rows[0][0])return;
   const index=rows.findIndex(row=>row[0]>=s);
@@ -100,11 +100,33 @@ function splitAt(s:number,d:number){
   if(s>=54)return armour(rim<.67?0:rim<1.4?3:e<0?6:8);
   return armour(rim<1.46?0:s>=47?4:s>=35?3:2);
 }
+// 最后的转折逐格收成银钩。表从右边缘对齐，数字为黑银色阶，X 让星野伸入梢内。
+const hook=[
+  '00',
+  '060',
+  '0860',
+  '08640',
+  '086X40',
+  '086XX40',
+  '0467XX530',
+  '02467XXX530',
+  '7777XXXX650',
+  'XXXXXXXXX63',
+  'XXXXXXXXX60',
+];
 export function splitCells(){
   const cells:(LimbCell|undefined)[]=silverCells();
   for(let y=0;y<64;y++)for(let x=0;x<64;x++){
     const s=Math.abs(x-y),d=63-x-y;
     if(s>=11)cells[y*64+x]=splitAt(s,d);
   }
-  return inlayEdge(cells);
+  inlayEdge(cells);
+  hook.forEach((row,y)=>{
+    for(let i=0;i<row.length;i++){
+      const x=64-row.length+i;
+      const cell=row[i]==='X'?dark:armour(Number(row[i]));
+      cells[y*64+x]=cells[x*64+y]=cell;
+    }
+  });
+  return cells;
 }

@@ -63,7 +63,9 @@ export function relicGeometry(cells:(LimbCell|undefined)[]=silverCells()){
   });
 
   // 原纹版的弦头贴着大方格的角。若外棱超出实心格，仅在已进入弓臂的末段收窄，中心仍落在原锚点。
-  const radius=.0027, inset=radius*.46;
+  // 星河试样稍加宽流彩弦，让远景也能读出轮廓。弦的亮度与过渡版保持一致。
+  const radius=cells.some(cell=>cell?.core) ? .00328 : .0027;
+  const inset=radius*.46;
   const taper=[-1,1].some(side=>{
     const [x,y]=objectPoint(side*root,threadAt(0)-radius,0);
     return !height(Math.floor((x+.5)*64),Math.floor((.5-y)*64));
