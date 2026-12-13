@@ -124,10 +124,10 @@ void main(){
   float ray=field(d*52.+.8*r+2.*delta);
   float beam=exp(-abs(p.y-.81*p.x)/(swell*.083+.004));
   float glow=exp(-2.86*r/(.035+swell));
-  float curtain=1.-smoothstep(.03+.34*front,.34+.96*front,r);
+  float curtain=1.-smoothstep(.03+.162*front,.34+.704*front,r);
   vec3 c=vec3(.16,.72,1.24)*(ray*ray+beam+.82)*glow*swell*4.;
-  c+=vec3(.85,.97,1.12)*curtain*swell*(.13+3.03*front*front);
-  c+=vec3(.48,.77,1.)*swell*swell*(.32+pow(ray,3.));
+  c+=vec3(.85,.97,1.12)*curtain*swell*(.13+2.63*front*front);
+  c+=vec3(.48,.77,1.)*swell*swell*(.14+pow(ray,3.));
   gl_FragColor=vec4(c,1.);
 }`;
 // 跳切时箭尖的屏幕速度连续，闪光的可见边缘也要沿同一抛射轨迹走。

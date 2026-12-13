@@ -21,7 +21,7 @@ const distance=2470;
 const scale=distance*5.8/orbitRadius;
 export function twilightShot(sec:number,eye:T.Vector3){
   const elapsed=moonAge(timeline.events.daybreak.sec*60)+(sec-daybreakStart);
-  return {center:eye.clone().addScaledVector(sun,distance),orientation,scale,elapsed};
+  return {center:eye.clone().addScaledVector(sun,distance),orientation,scale,elapsed,groundSec:sec};
 }
 
 export function EclipseRemnants({sec}:{sec:number}){

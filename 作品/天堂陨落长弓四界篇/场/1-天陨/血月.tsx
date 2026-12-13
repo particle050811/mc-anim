@@ -18,7 +18,7 @@ import { escapeAge, launchScale, orbitAt } from './轨道.ts';
 import { moonSide, satellite, satelliteTilt,
   spaceCut as cut, rupture, contact, viewTilt, target,
   shockTurn, coreAxis } from './天体.ts';
-import { novaLens as strikeLens } from './月爆机位.ts';
+import { lunarAttitude, novaLens as strikeLens } from './月爆机位.ts';
 import { ascentClock, jumpSec } from './高空时标.ts';
 import { LunarTrail, lunarReflection, lunarUniforms } from './近月光迹.tsx';
 import { plateCount, shellModel } from './月壳格.ts';
@@ -43,7 +43,7 @@ const crustVertex = /* glsl */ `
 ${shellTransform}
 attribute vec4 relief;
 attribute vec3 motion;
-uniform float sec, age;
+uniform float sec, age, crimson;
 varying vec3 lit, tissuePoint;
 varying vec4 moisture;
 varying vec2 tileUV;
@@ -100,17 +100,28 @@ void main(){
   moisture=vec4(glint,haze,thickness,0.);
   tissuePoint=rest.xyz+local;
   float origin=1.-smoothstep(.072,.34,coreDistance);
-  lit+=vec3(.17,.76,1.05)*origin*smoothstep(-.4,-.27,age)*pre;
+  // 入射冷光随箭尖深入而退出，只在内唇朝向射线的一侧留光。中心收缩时，热量沿组织缝反照。
+  float impact=smoothstep(-.38,-.28,age)*(1.-smoothstep(-.259,-.128,age));
+  lit+=vec3(.104,.53,.79)*origin*impact*pre*(.17+.83*thickness)*(.21+.79*max(.0,n.z));
+  float coreLava=smoothstep(-.276,-.042,age)*(1.-smoothstep(.04,.142,age));
+  lit+=vec3(1.83,.134,.011)*coreLava*origin*(.039+1.05*motion.x+.37*strata.z+tissue.w);
+  // 压缩了景深的封面逆光格外强，按表皮起伏补回一盏深红侧光。影片仍使用月壳本身的脉冲。
+  if(crimson>0.){
+    float veins=motion.x+.31*strata.z+1.61*tissue.w;
+    lit*=vec3(1.68,.58,.73);
+    lit+=vec3(1.63,.028,.004)*crimson*(.042*front*thickness+.49*veins+.11*damp);
+    lit+=vec3(.95,.063,.004)*crimson*(.21*front+.26*grazing)*tissue.r;
+  }
 
   // 碰撞面开裂并向背面传播。朝内的热壁比背向核心的厚壳亮，翻转后可见同一块的冷面。
   float path=acos(clamp(normalize(r).z,-1.,1.));
   float arrival=age-.059*path+.008*sin(r.x*11.+r.y*6.);
   float crack=motion.x*smoothstep(-.049,.009,arrival);
   float branch=strata.z*smoothstep(.002,.064,arrival);
-  float tear=(crack+.55*branch)*(1.-smoothstep(.084,.36,arrival));
+  float tear=(crack+.55*branch)*(1.-smoothstep(.054,.236,arrival));
   float flash=smoothstep(-.016,.018,age)*(1.-smoothstep(.046,.18,age));
   lit+=vec3(.35,.074,.012)*flash/(.69+4.*coreDistance);
-  lit+=vec3(2.56,.91,.228)*tear;
+  lit+=vec3(2.51,.84,.182)*tear*(1.-.51*smoothstep(.034,.157,age));
   float traveled=elapsed-.052*(length(rest.xyz)-length(initial.xyz));
   float slab=smoothstep(-.004,.15,traveled);
   float inward=max(0.,dot(n,-normalize(p)));
@@ -119,21 +130,30 @@ void main(){
   float grain=.47+.21*sin(r.x*31.+2.1*cos(r.y*18.))+.18*cos(r.z*47.+r.y*17.)+.23*rest.w;
   float fire=stone*(.33+.67*wall)*(.36+.64*smoothstep(.27,.92,grain));
   float warmth=moving.w;
+  float hotShare=smoothstep(.17,.82,warmth);
   float edge=pow(max(0.,1.-abs(dot(n,tilt))),5.);
   vec3 basalt=vec3(.014,.005,.009)*(.41+grain)+vec3(.034,.031,.066)*max(0.,dot(n,key));
   basalt+=vec3(.28,.077,.036)*frost*frost*(.36+.64*grain)+tissue.rgb*.24;
-  basalt+=vec3(.85,.143,.012)*warmth*inward*(.36+.55*grain);
+  basalt+=vec3(.71,.139,.021)*warmth*inward*(.36+.55*grain);
   basalt+=vec3(.27,.045,.008)*warmth*edge*(.17+.49*inward);
-  basalt+=vec3(1.85,.379,.024)*warmth*(fire+.38*motion.x*grain);
+  basalt+=mix(vec3(1.14,.17,.013),vec3(2.26,.51,.054),hotShare)*warmth*(fire+.27*motion.x*grain);
   float scorch=origin*smoothstep(-.37,-.21,age)*(1.-smoothstep(-.045,.02,age));
   lit=mix(lit,basalt,max(.88*scorch,slab));
   lit+=arrowReflection(p,n,thickness,relief.w);
+  // 右壁吃星空冷色反照，顶面接日冕暖光。棱边转向与方格法向保持一致。
+  float flank=smoothstep(.72,.94,radial.x)*(1.-smoothstep(.0,.154,age));
+  float sideLight=max(.0,n.x)*(.21+.54*grain+.25*thickness);
+  lit=mix(lit,lit*vec3(.54,.68,.87)+vec3(.025,.033,.086)*sideLight,flank);
+  lit+=vec3(.143,.036,.012)*max(.0,n.y)*smoothstep(.68,.93,radial.y)*live*(.3+.7*grain);
   if(age>0.) {
     float breakout=smoothstep(-.016,.009,traveled)*(1.-smoothstep(.019,.103,traveled));
     float scar=(motion.x+.34*strata.z)*(.67+.33*grain);
-    lit+=vec3(3.5,1.32,.29)*breakout*(.036+scar+.36*fire);
-    lit+=scatteredLight(p,n,age)*(.12+.88*slab)*(.48+.34*grain);
+    lit+=mix(vec3(1.34,.19,.041),vec3(3.1,1.06,.21),hotShare)*breakout*(.017+scar+.23*fire);
+    lit+=scatteredLight(p,n,age)*(.11+.8*slab)*(.37+.39*grain)*(.54+.46*hotShare);
   }
+  // 一整面岩壳不能同时烧成金色。暗面保留紫红肌理，断口最亮处沿热层向外缩窄。
+  float dark=slab*(1.-hotShare)*(.82-.48*fire);
+  lit=lit*(1.-.37*dark)+vec3(.022,.024,.071)*dark*(.29+.71*front);
   thermal=(fire+.19*inward)*warmth*slab;
   moisture.w=max(slab,scorch);
   tileUV=uv;
@@ -187,18 +207,29 @@ void main(){
   gl_FragColor=vec4(vec3(.69,.79,.91)*stone*sun,1.);
 }`;
 
-export function LivingMoon({sec}:{sec:number}) {
+export function LivingMoon({sec,crimson=0}:{sec:number;crimson?:number}) {
   const age=sec-rupture;
   const {geometry,poses}=useShell(age);
-  const uniforms={sec:{value:sec},age:{value:age},poses:{value:poses},...lunarUniforms(sec),exposureAge:{value:age},...burstUniforms(age),
+  const attitude=lunarAttitude(sec);
+  const turn=attitude.clone().multiply(viewTilt.clone().invert());
+  const light=lunarUniforms(sec);
+  // 冷反射使用当前月壳的局部入射向量，不能在转动时随表面滑离实际箭尖。
+  if(light.lunarIncident.value.w>0){
+    const inverse=attitude.clone().invert().multiply(viewTilt);
+    const v=light.lunarIncident.value;
+    const point=vec(v.x,v.y,v.z).applyQuaternion(inverse);
+    v.set(point.x,point.y,point.z,v.w);
+    light.lunarBeam.value.applyQuaternion(inverse);
+  }
+  const uniforms={sec:{value:sec},age:{value:age},crimson:{value:crimson},poses:{value:poses},...light,exposureAge:{value:age},...burstUniforms(age),
     skinTex:{value:entityTexture(png(malignant))},cordTex:{value:entityTexture(png(tendon))}};
   return <group>
     <mesh position={satellite} rotation={satelliteTilt}>
       <boxGeometry args={[moonSide,moonSide,moonSide]}/>
       <shaderMaterial vertexShader={moonPlane} fragmentShader={moonRock}/>
     </mesh>
-    <Eclipse sec={sec} age={age}/>
-    <mesh geometry={geometry} quaternion={viewTilt} frustumCulled={false}>
+    <group quaternion={turn}><Eclipse sec={sec} age={age}/></group>
+    <mesh geometry={geometry} quaternion={attitude} frustumCulled={false}>
       <shaderMaterial vertexShader={crustVertex} fragmentShader={crustPixel} uniforms={uniforms}/>
     </mesh>
   </group>;
@@ -304,7 +335,7 @@ export function EclipseSequence({sec:filmSec}:{sec:number}) {
   const sec=ascentClock(filmSec);
   const jump=filmSec-jumpSec;
   const t=sec-rupture;
-  const bloom=.36+(t>=0?.22*exp(-t*12)-.216*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
+  const bloom=.36+(t>=0?.098*exp(-t*12)-.175*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
   const pulse=(t:number,w:number)=>Math.exp(-(t*t)/(w*w));
   const thrust=-.019*pulse(sec-.42,.27)-.024*pulse(sec-contact+.26,.21)-.009*pulse(sec-rupture-.089,.078)
     -.005*pulse(sec-rupture-.49,.09)-.046*pulse(sec-5.94,.18);

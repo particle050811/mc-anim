@@ -7,9 +7,9 @@ import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { spacing, viewTilt, forward, target, coreAxis, contact, rupture } from './天体.ts';
-import { plateRelease } from './月壳动力.ts';
+import { moonFragments, plateRelease } from './月壳动力.ts';
 import { Plasma } from './炽核.tsx';
-import { useTurbulence } from './热云.tsx';
+import { HotCloud, useTurbulence } from './热云.tsx';
 
 function vent(grid: V3, aim: V3, owner: number, lag:number, reach: number, width: number, heat: number, bend: number, seed: number) {
   const mouth = new T.Vector3(...grid).multiplyScalar(spacing).applyQuaternion(viewTilt);
@@ -39,8 +39,8 @@ function ejection(v: Vent, elapsed: number) {
   const length = .114 + .61*v.reach * rush + .58 * elapsed;
   const span = .054 + v.width * (.42 * rush + .29 * elapsed);
   const slip = Math.max(0, elapsed - .062);
-  const drift = slip * (.93 + .078 * v.reach) + .134 * (1 - Math.exp(-7 * slip));
-  const at = v.mouth.clone().addScaledVector(v.axis, drift + .43 * length);
+  const drift = slip * (.49 + .061 * v.reach) + .081 * (1 - Math.exp(-7 * slip));
+  const at = v.mouth.clone().addScaledVector(v.axis, drift + .346 * length);
   const scale = new T.Vector3(.58 * length, span, .81 * span);
   const light = at.clone().negate().applyQuaternion(v.rotation.clone().invert()).divide(scale);
   return { at, scale, light };
@@ -91,7 +91,7 @@ float reflected(vec4 jet, vec3 p, vec3 n) {
 vec3 scatteredLight(vec3 p, vec3 n, float age) {
   if(age<=.0 || age>=1.13) return vec3(.0);
   float bounce = reflected(ventLeft,p,n)+reflected(ventRight,p,n);
-  vec3 light = vec3(.46,.098,.023)*bounce;
+  vec3 light = vec3(.396,.074,.023)*bounce;
   vec3 offset = p-waveOrigin;
   float depth = dot(offset,waveAxis);
   vec3 span = offset-waveAxis*depth;
@@ -148,8 +148,8 @@ export function impactGlows(age: number): GlowItem[] {
     const impulse = Math.exp(-age*34);
     const under = Math.exp(-(((age-.155)/.056)**2));
     const source = target.clone().lerp(coreAxis,smoothstep(.0,.145,age)).addScaledVector(forward,-.035).toArray();
-    items.push({a:source,w:.089+.07*age,alpha:3.72*impulse+.12*under,color:[1,.81,.41],hot:.68},
-      {a:source,w:.372,alpha:.49*impulse+.081*under,color:[1,.32,.047]});
+    items.push({a:source,w:.066+.07*age,alpha:3.36*impulse+.12*under,color:[1,.81,.41],hot:.68},
+      {a:source,w:.224,alpha:.32*impulse+.071*under,color:[1,.32,.047]});
   }
   return items;
 }
@@ -374,6 +374,36 @@ function embers(age: number): GlowItem[] {
   return items;
 }
 
+// 被回压扫过的内壁拖着稀疏的热气。三处气柱追随各自的内层砖和真实纵深，
+// 较暗的背面一束从亮核后面穿出，避免中心出现一圈等宽的黑色空洞。
+const bridges=[
+  {id:1,width:.132,offset:.064,seed:14.03,energy:1.21},
+  {id:3,width:.181,offset:.12,seed:27.68,energy:.85},
+  {id:41,width:.211,offset:.095,seed:9.87,energy:.68},
+];
+const dawn:readonly [V3,V3,V3]=[[.064,.013,.027],[1.39,.221,.042],[2.73,1.36,.36]];
+const smoke:readonly [V3,V3,V3]=[[.018,.017,.043],[.53,.102,.042],[1.34,.35,.105]];
+function InnerVeil({age}:{age:number}){
+  if(age<.11||age>=1.48)return null;
+  const bodies=moonFragments(age,1);
+  return <>{bridges.map(({id,width,offset,seed,energy})=>{
+    const body=bodies[id];
+    const start=age-body.arrival-offset;
+    const gain=smoothstep(0,.18,start)*(1-smoothstep(.56,1.28,age));
+    if(gain<=.001)return null;
+    const back=body.center.clone().sub(coreAxis);
+    const tangent=new T.Vector3(.14,.16,-.18).applyQuaternion(body.spin);
+    const at=coreAxis.clone().addScaledVector(back,.47).addScaledVector(tangent,.52);
+    const rot=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),back.clone().normalize());
+    const tilt=new T.Euler().setFromQuaternion(rot);
+    const radius=width*(.76+.74*gain);
+    return <HotCloud key={id} at={at.toArray()} turn={[tilt.x,tilt.y,tilt.z]}
+      size={[radius,.76*radius,.62*back.length()]} steps={14} seed={seed} time={.055+.49*start}
+      colors={id===1?dawn:smoke} mass={.76}
+      opacity={gain*energy*(.19+.29*body.heat+.14*body.reverse)}/>;
+  })}</>;
+}
+
 export function Supernova({age,turn,center}: {age: number; turn: V3; center: V3}) {
   const vapour = useTurbulence();
   const geometry = useMemo(plumeGeometry,[]);
@@ -381,11 +411,12 @@ export function Supernova({age,turn,center}: {age: number; turn: V3; center: V3}
   return <>
     <PressureWave age={age} turn={turn} center={center} vapour={vapour}/>
     <Plasma view="moon" center={center} age={age}/>
+    <InnerVeil age={age}/>
     <GlowQuads items={embers(age)} renderOrder={3} nearFade={[.34,1.04]}/>
     {vents.map(v => {
       const t = age-v.opens;
       // 冲击过后保留一层比火焰更慢冷却的悬尘。峰值和第一波波锋不变。
-      const dustTail=.46*smoothstep(.31,.79,t)*(1-smoothstep(.84,1.41,t));
+      const dustTail=.49*smoothstep(.31,.79,t)*(1-smoothstep(.96,1.53,t));
       const opacity = .84*smoothstep(0,.058,t)*(1-smoothstep(.36,1.06,t))+dustTail*.61;
       if (opacity<.002) return null;
       const { at, scale, light } = ejection(v,t);

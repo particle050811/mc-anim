@@ -142,7 +142,10 @@ void main() {
   float scout=step(1.,style.w);
   float horizon=mix(.276,.79,scout);
   if(life<-.083 || life>horizon) { gl_Position=vec4(2.,2.,2.,1.); return; }
-  float t=age-uv.y*style.y;
+  // 普通分流到穿出壳群才拉成长迹。前锋保留完整飞行距离，穿越星图时仍走原来的采样。
+  float reveal=smoothstep(.76,1.4,age);
+  float span=mix(.39+.61*reveal,1.,scout);
+  float t=age-uv.y*style.y*span;
   float f=t-birth.w;
   float bend=coast.w*coast.w;
   float root=sqrt(f*f+bend);
@@ -185,7 +188,7 @@ void main() {
   power*=smoothstep(.22,.93,depth)*min(1.,radius/w);
   power*=mix(.016,1.,clear);
   // 破壳前半拍让出岩片的黑边。前锋、后续转交星图的亮度和原节奏保持一致。
-  power*=mix((.21+.79*smoothstep(.51,1.21,age))*(1.-.67*smoothstep(1.92,2.42,age)),1.,scout);
+  power*=mix((.146+.854*smoothstep(.71,1.42,age))*(1.-.67*smoothstep(1.92,2.42,age)),1.,scout);
   tint=vec3(power*style.z,style.w-scout,scout);
   gl_Position=projectionMatrix*vec4(p,1.);
 }`;
@@ -222,7 +225,7 @@ function makeBodies(stars:readonly Star[]){
     const lens=strikeLens(rupture+age);
     const eye=vec(...lens.eye),forward=vec(...lens.target).sub(eye).normalize();
     const half=Math.tan(rad(lens.fov)*.5);
-    const finish=(.21+.79*smoothstep(.51,1.21,age))*(1-.67*smoothstep(1.92,2.42,age));
+    const finish=(.146+.854*smoothstep(.71,1.42,age))*(1-.67*smoothstep(1.92,2.42,age));
     let count=0;
     for(let i=0;i<stars.length;i++){
       const q=stars[i],life=age-q.at;
