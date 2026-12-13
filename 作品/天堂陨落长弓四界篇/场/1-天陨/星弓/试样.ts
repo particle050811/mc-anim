@@ -1,4 +1,4 @@
-// 核对侧的选择表，星银与当前成片使用同一套格面。
+// 核对侧的选择表，断星与当前正片使用同一套格面。
 import { bowAt,bowMaskAt } from '../长弓.tsx';
 import { silverCells } from '../星银弓臂.ts';
 import { classicCells,marrowCells,splitCells } from './像素弓臂.ts';

@@ -1,5 +1,5 @@
 // 0–2 金色、3–5 冰银、6–8 无字。9–12 为第二机位的原纹、星髓、断星和星银，13–16 只显示中央 4∶3。
-// 前九帧和星银参考沿用原封面。三款候选共用一套展示比例，预留梢部与标题之间的空隙。
+// 断星定稿用第 1 帧，尺寸与选中的第 11 帧一致，留出方梢与题字之间的空隙。星银对照保留原构图。
 import { AbsoluteFill } from 'remotion';
 import { definePicture,useSeg } from '@engine/段/段画面.tsx';
 import { segFps } from '@engine/段/段定义.ts';
@@ -18,7 +18,7 @@ export default definePicture(seg,sound,()=>{
   const review=frame>=9&&frame<=16;
   const variant=review?1:frame%3;
   const limbs=showcase[(frame-9)%showcase.length];
-  const fit=review&&limbs!==samples['星银'] ? .931 : undefined;
+  const fit=review&&limbs===samples['星银'] ? undefined : .931;
   const plate=<AbsoluteFill>
     <Stage strength={.316} exposure={1.015}>
       <Firmament variant={variant}/>

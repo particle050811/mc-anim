@@ -2,7 +2,7 @@ import { createContext,useContext } from 'react';
 import { mod, lerp } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { Relic } from './神弓.tsx';
-import { silverCells } from './星银弓臂.ts';
+import { splitCells } from './星弓/像素弓臂.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import idle from 'asset:贴图/天陨/待机';
 import early from 'asset:贴图/天陨/蓄力初';
@@ -66,8 +66,8 @@ export function bowLightAt(sec:number,phase=0){
   const tones=a.map((v,i):V3=>[lerp(v[0],b[i][0],f),lerp(v[1],b[i][1],f),lerp(v[2],b[i][2],f)]);
   return {tones,breath:luminance(bowMaskAt(sec,phase))};
 }
-// 正片与封面共用星银弓。核对段仅替换格面，不切换镜头、角色动作或光效。
-export const BowLimbs=createContext(silverCells);
+// 2026-12-13 用户选定试镜 3 号断星。正片、片尾和封面默认共用该格面，试镜仍可切回星银。
+export const BowLimbs=createContext(splitCells);
 export function HeavenBow({sec,phase=0,charge=0,draw=0}:{
   sec:number;phase?:number;charge?:number;draw?:number;
 }){

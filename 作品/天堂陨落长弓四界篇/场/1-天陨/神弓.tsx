@@ -6,7 +6,7 @@ import { lerp } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { receiveSec,releaseSec } from './时间线.ts';
 import { skyInlay } from './星弓/星野.ts';
-import { silverCells,type LimbCell } from './星银弓臂.ts';
+import type { LimbCell } from './星银弓臂.ts';
 
 export const gripDepth=Math.SQRT2/8;
 export const threadAt=(tension:number)=>-Math.SQRT2/16*(1+3*tension);
@@ -24,7 +24,7 @@ export const flexAt=(time:number,draw:number)=>{
   return Math.exp(-22*age)*Math.cos(78*age);
 };
 
-export function relicGeometry(cells:(LimbCell|undefined)[]=silverCells()){
+export function relicGeometry(cells:(LimbCell|undefined)[]){
   const cores:number[]=[];
   let core=0;
   const positions:number[]=[],tension:number[]=[],normals:number[]=[],colours:number[]=[],indices:number[]=[];
@@ -152,9 +152,9 @@ void main(){
 
 export function Relic({time,charge,draw,tones,breath,limbs}:{
   time:number;charge:number;draw:number;tones:V3[];breath:number;
-  limbs?:()=>(LimbCell|undefined)[];
+  limbs:()=>(LimbCell|undefined)[];
 }){
-  const geo=useMemo(()=>relicGeometry(limbs?.()),[limbs]);
+  const geo=useMemo(()=>relicGeometry(limbs()),[limbs]);
   useEffect(()=>()=>geo.dispose(),[geo]);
   return <mesh geometry={geo} frustumCulled={false}>
     <shaderMaterial side={T.DoubleSide} vertexShader={vertex} fragmentShader={fragment}
