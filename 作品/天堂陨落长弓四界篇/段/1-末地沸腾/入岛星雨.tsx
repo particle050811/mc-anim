@@ -1,66 +1,78 @@
-// 当环带细成群岛，按原采样图逐束解开中心区。近岛六道主光从同一批贯穿口取位置和时差。
-// 核心箭的高度、机位和每支同行箭都使用同一个摄影时钟；远区只负责穿云高度，不另设实景命中。
-import { useMemo } from 'react';
-import type { V3 } from '@engine/core/坐标.ts';
-import { mulberry32,smoothstep } from '@engine/core/数学.ts';
-import { GlowQuads } from '@库/特效/光片.tsx';
-import type { GlowItem,Rgb } from '@库/特效/命中火花状态.ts';
-import { png } from '@engine/model/贴图.ts';
-import farField from 'asset:贴图/天陨/末地分布外圈';
-import nearField from 'asset:贴图/天陨/末地分布内圈';
-import { locations,islandArrowHeight,shots } from '../../场/1-天陨/地形.ts';
-import { scars } from '../../场/1-天陨/地壳.ts';
-import { endPopulation } from '../../场/1-天陨/末地规模.ts';
-import { ringColonies } from '../../场/1-天陨/末地菌落.ts';
+// 一次提交固定世界落点的光束。计数、视锥与世界轨迹由场提供，颜色只决定远近冷暖。
+import { useEffect, useMemo } from 'react';
+import * as T from 'three';
+import { endRainFrame, rainStride } from '../../场/1-天陨/末地视场.ts';
 
-type Thread={x:number;z:number;lag:number;level:number;dx:number;dz:number;shade:Rgb;calibre:number};
-const tone:Rgb[]=[[.19,.81,2.68],[1.89,.72,.169],[.66,.27,1.79],[.12,1.17,2.31],[2.24,1.55,.72]];
-function subfield(){
-  const initial:Thread[]=[];
-  const [cx,,cz]=locations.end.center;
-  const random=mulberry32(90324);
-  const {bytes,w,portion}=ringColonies(),far=png(farField).px,near=png(nearField).px;
-  const population=endPopulation(far,portion);
-  // 内、外两张生成器实测图分别每 8、32 格一像素。采样按在该像素内的陆地面积接受。
-  const amount=Math.round(131072**2*population.perBelt);
-  const texel=(x:number)=>Math.floor(((x/49600+.716)%1+1)%1*w);
-  const severe=scars('end');
-  for(let i=1;i<severe.length;i++){
-    const s=severe[i];
-    initial.push({x:s.x,z:s.z,lag:(s.at-severe[0].at)*.12,level:.39+.095*i,dx:.028*i,dz:-.025*i,shade:tone[i%5],calibre:.94});
-  }
-  for(let i=0;i<amount*28&&initial.length<amount;i++){
-    const x=Math.floor(random()*131072)-65536,z=Math.floor(random()*131072)-65536;
-    if(Math.hypot(x-cx,z-cz)<1640||bytes[texel(x)+w*texel(z)]<128)continue;
-    const fine=Math.max(Math.abs(x),Math.abs(z))<14336,step=fine?8:32;
-    const at=Math.floor(x/step)+2048+(Math.floor(z/step)+2048)*4096;
-    if((fine?near:far)[at]<=random()*255)continue;
-    const lag=severe[i%6].at-1.4;
-    initial.push({x:x+.5-cx,z:z+.5-cz,lag:lag*.39+.051*random(),level:.141+random()**1.7*.71,
-      dx:(random()-.53)*.49,dz:(random()-.5)*.52,shade:tone[i%5],calibre:.31+.6*random()**3});
-  }
-  return initial;
+function makeRain(sec:number){
+  const frame=endRainFrame(sec);
+  const mesh=new T.InstancedBufferGeometry();
+  mesh.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3));
+  mesh.setIndex([0,1,2,0,2,3]);
+  const stream=new T.InstancedInterleavedBuffer(frame.data,rainStride,1);
+  mesh.setAttribute('site',new T.InterleavedBufferAttribute(stream,4,0));
+  mesh.setAttribute('style',new T.InterleavedBufferAttribute(stream,4,4));
+  mesh.setAttribute('wind',new T.InterleavedBufferAttribute(stream,2,8));
+  mesh.instanceCount=frame.count;
+  mesh.userData={required:frame.required,represented:frame.represented,lead:frame.lead};
+  return {mesh,halfView:frame.halfView,distant:frame.distant};
 }
+
+const vertex=/* glsl */ `
+attribute vec4 site,style;
+attribute vec2 wind;
+uniform float halfView,distant;
+varying vec2 uvRay;
+varying vec3 hue;
+varying float power;
+void main(){
+  vec3 direction=vec3(wind.x,1.,wind.y);
+  vec3 source=vec3(site.x,0.,site.y);
+  vec4 a=modelViewMatrix*vec4(source+direction*site.z,1.);
+  vec4 b=modelViewMatrix*vec4(source+direction*site.w,1.);
+  vec2 delta=b.xy*(-a.z)-a.xy*(-b.z);
+  float span=length(delta);
+  vec2 tangent=span>.001?delta/span:vec2(0.,1.);
+  vec2 normal=vec2(-tangent.y,tangent.x);
+  // 以 720 行为基准，实际宽度跟投影矩阵。轴向接近正俯视时保留一个亮头而非退化为零宽三角形。
+  float reach=span*360./(halfView*a.z*b.z);
+  float width=style.y;
+  float lengthPx=max(reach,1.36*width);
+  float u=position.y*(lengthPx+width)-width;
+  vec4 p=mix(a,b,clamp(u/max(.0001,reach),0.,1.));
+  float offset=u-clamp(u,0.,reach);
+  p.xy+=(normal*position.x*width+tangent*offset)*(-p.z)*halfView/360.;
+  gl_Position=projectionMatrix*p;
+  uvRay=vec2(position.x,u/lengthPx);
+  // 长光束按笔迹长度分摊总光通量。远方长尾保留轮廓，高权重光束不会整片过曝。
+  float energy=sqrt(style.w/(style.w+15.));
+  float trail=1./sqrt(1.+.018*lengthPx);
+  power=style.z*(.94+.38*energy)*trail;
+  hue=style.x<.5?vec3(.23,1.12,2.24):style.x<1.5?vec3(2.24,1.09,.34):vec3(.79,.55,2.11);
+  hue=mix(hue,style.x<.5?vec3(.105,.94,2.21):style.x<1.5?vec3(2.23,.83,.16):vec3(.64,.33,1.95),distant);
+}`;
+
+const fragment=/* glsl */ `
+uniform float distant;
+varying vec2 uvRay;
+varying vec3 hue;
+varying float power;
+void main(){
+  float y=uvRay.y;
+  float x=uvRay.x;
+  float head=exp(-8.*x*x-510.*y*y);
+  float filament=exp(-6.7*x*x);
+  float aura=exp(-3.2*x*x);
+  float fade=pow(clamp(1.-y,0.,1.),2.25)*smoothstep(-.045,.0,y);
+  vec3 light=hue*(.71*filament+.18*aura)*fade+vec3(1.22,1.18,1.28)*head*(1.-.48*distant);
+  gl_FragColor=vec4(light*power,1.);
+}`;
+
 export function Inbound({sec}:{sec:number}){
-  const field=useMemo(subfield,[]);
-  const {eye}=shots('end',sec);
-  const gain=smoothstep(-2.28,-1.64,sec)*(1-smoothstep(-.72,-.19,sec));
-  const rays:GlowItem[]=[];
-  for(const [i,s] of field.entries()){
-    const a=sec-s.lag;
-    const h=islandArrowHeight(a)*s.level;
-    const position=(y:number):V3=>[s.x+s.dx*y,y,s.z+s.dz*y];
-    const tip=position(h);
-    const distance=Math.hypot(eye[0]-tip[0],eye[1]-h,eye[2]-tip[2]);
-    if(h>1.25*eye[1]||distance>3.3*eye[1]||distance<1)continue;
-    const width=distance*(i<5?.00213:.00104)*s.calibre;
-    const growth=smoothstep(-1.63,-1.04,sec);
-    const alpha=gain*(i<5?1.54:.18+.52*growth)*smoothstep(.002,.26,distance/eye[1]);
-    const delta=Math.min(distance*(i<5?.28:.117+.083*growth),(islandArrowHeight(a-.079)-islandArrowHeight(a))*s.level);
-    const tail=position(h+delta),mid=position(h+.37*delta);
-    rays.push({a:tip,b:tail,w:width,color:s.shade,alpha:alpha*.82},
-      {a:tip,b:mid,w:width*.59,color:s.shade,alpha:alpha*1.41,hot:.42},
-      {a:tip,w:width*1.95,color:s.shade,alpha:alpha*1.62,hot:.64});
-  }
-  return <GlowQuads items={rays} renderOrder={9}/>;
+  const {mesh,halfView,distant}=useMemo(()=>makeRain(sec),[sec]);
+  useEffect(()=>()=>mesh.dispose(),[mesh]);
+  if(mesh.instanceCount===0)return null;
+  return <mesh geometry={mesh} frustumCulled={false} renderOrder={8}>
+    <shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending} side={T.DoubleSide} forceSinglePass
+      uniforms={{halfView:{value:halfView},distant:{value:distant}}} vertexShader={vertex} fragmentShader={fragment}/>
+  </mesh>;
 }

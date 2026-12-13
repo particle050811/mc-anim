@@ -1,10 +1,12 @@
-// 远处碎粒在对流层内烧尽，只有量过地表的四片大岛留下触地反应。近处遗迹和岛瓣按实测角点延续原来的冲量。
+// 近中景烧蚀、山脊外的远陨各用自己的视距。只有量过地表的四片大岛留下触地反应。
 import { mulberry32,smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem,Rgb } from '@库/特效/命中火花状态.ts';
 import { FireTrails,type Wake } from './气焰.tsx';
 import { novaBearing,returnLight } from './耀变.ts';
+import { shots } from './地形.ts';
+import { ridgeWakes } from './远山陨火.ts';
 import { LostIsles } from './天境落石.tsx';
 import { HotCloud,ShockFront } from './热云.tsx';
 import { reentries,reentryPose,type Reentry } from './再入航迹.ts';
@@ -15,13 +17,13 @@ const fire:[V3,V3,V3]=[ash,[2.53,.25,.018],[6.85,3.01,.72]];
 const smoke:[V3,V3,V3]=[[.024,.007,.02],[.167,.045,.033],[.82,.28,.077]];
 const streaks=(()=>{
   const rnd=mulberry32(821215),out:{p:V3;v:V3;at:number;width:number;life:number;seed:number}[]=[];
-  for(let i=0;i<1180;i++){
-    const far=i>162,d=far?875+940*rnd():232+820*rnd();
+  for(let i=0;i<530;i++){
+    const far=i>132,d=far?875+940*rnd():232+820*rnd();
     const spread=(rnd()-.5)*d*3.03;
     const y=127+d*(.076+rnd()**1.51*1.51);
     const p:V3=[190-.6*d-.8*spread,y,-280+.8*d-.6*spread];
-    const v:V3=[(rnd()-.38)*243,-(264+494*rnd()),(rnd()-.43)*198];
-    out.push({p,v,at:4.43+3.47*rnd(),width:far?1.08+rnd()**4*4.8:1.31+8.27*rnd()**3,life:.1+.33*rnd(),seed:rnd()});
+    const v:V3=[(rnd()-.43)*364,-(264+411*rnd()),(rnd()-.48)*327];
+    out.push({p,v,at:4.43+3.47*rnd(),width:far?1.08+rnd()**4*4.8:1.31+8.27*rnd()**3,life:.075+.19*rnd(),seed:rnd()});
   }
   return out;
 })();
@@ -116,6 +118,7 @@ function Geyser({at,t,id,sun}:{at:V3;t:number;id:number;sun:number}){
 
 export function Firestorm({sec}:{sec:number}){
   const trails:Wake[]=[],rays:GlowItem[]=[];
+  const horizon=ridgeWakes(sec,shots('earth',sec).eye,trails,rays);
   fragments(sec,trails,rays);
   for(const [i,track] of reentries.entries()){
     exhaust(track,i,sec,trails,rays);
@@ -123,7 +126,7 @@ export function Firestorm({sec}:{sec:number}){
   }
   return <>
     <LostIsles sec={sec}/>
-    <FireTrails sec={sec} wakes={trails} limit={streaks.length+reentries.length*5}/>
+    <FireTrails sec={sec} wakes={trails} limit={horizon+streaks.length+reentries.length*5}/>
     {reentries.map((track,i)=>track.hit?<Geyser at={track.hit} t={sec-track.at} key={i} id={i} sun={returnLight(sec)}/>:null)}
     <GlowQuads items={rays} nearFade={[6,26]} renderOrder={8}/>
   </>;

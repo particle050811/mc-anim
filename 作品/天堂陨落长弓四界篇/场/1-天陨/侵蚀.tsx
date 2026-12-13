@@ -141,8 +141,8 @@ float rise=rForm.z+.5*rForm.y;
 vec3 size=vec3(rForm.x,rForm.y*flesh,rForm.x);
 vec3 bed=rBed.xyz;
 vec3 center=bed+vec3(0.,rise*flesh,0.);
-float coal=smoothstep(-.016,.073,age);
-float heatBurst=smoothstep(-.055,.006,age)*(1.-smoothstep(.036,.275,age));
+float coal=smoothstep(0.,.073,age);
+float heatBurst=smoothstep(0.,.006,age)*(1.-smoothstep(.036,.275,age));
 float roll=0.;
 if(age>0.){
   // 体积在受击面先收缩成焦块，少量抛起，大部分连同支承一起落入贯穿口。

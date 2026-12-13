@@ -18,11 +18,12 @@ import { landings } from './落地计划.ts';
 import malignant from 'asset:贴图/天陨/malignant_flesh';
 import tendon from 'asset:贴图/天陨/fibrous_flesh';
 import { anchor, locations, terrainIds, type Realm } from './地形.ts';
-import { cuts, firstDrill, forestDrills, frontRadius, scarCapacity, scars, waveRadius } from './地壳.ts';
+import { cuts, firstDrill, faultBins, faultScale, frontRadius, scarCapacity, scars, waveRadius } from './地壳.ts';
 import { roofHit } from './穹顶轨道.ts';
 import { roofCuts } from './穹顶岩层.ts';
 import { endMask, coastNormal } from './末地菌落.ts';
 import { infectionPattern } from './菌床.ts';
+import { plantCover } from './寄染植被.ts';
 import { scorchedWallGLSL } from './焚痕.tsx';
 
 const canopy=canopyData as unknown as {width:number;heights:string};
@@ -32,6 +33,7 @@ type WorldProps={
 };
 const surfaceGLSL=/* glsl */ `
 varying vec3 localHit;
+uniform sampler2D faultAtlas;
 uniform vec4 wounds[${scarCapacity}];
 uniform float woundLevels[${scarCapacity}];
 uniform vec3 boundaryColor;
@@ -45,7 +47,7 @@ uniform sampler2D breakTex;
 uniform vec2 breakWindow;
 #endif
 #ifdef FOREST
-uniform sampler2D forestTime, summit;
+uniform sampler2D summit;
 uniform vec3 lightRay;
 uniform float skyFlash;
 uniform vec4 firefalls[4];
@@ -55,45 +57,45 @@ ${infectionPattern}
 const fracture=/* glsl */ `
   vec2 bed=floor(localHit.xz+.5);
   vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
-  float wallReveal=0., movingFront=1.e6;
+  float wallReveal=0., movingFront=1.e6, faultMark=0., surfaceBuckling=0.;
   float front=1.e6, spread=1.e6, waveHot=0., falloff=1.;
   for(int i=0;i<${scarCapacity};i++){
     vec4 point=wounds[i];
     if(point.w<1.)continue;
     float d=length(bed-point.xy);
     spread=min(spread,d/point.w);
-    if(point.z>0.){
-      float k=d-point.z;
-      float band=clamp(.012*point.w,.55,6.);
-      float endPulse=1.-smoothstep(.84,1.,point.z/point.w);
-      // 挖除按整列推进；辐光只沿断面的表层熔脉流动，不跟着同一列一路照到基岩。
+    if(point.z>0. && d<point.w*1.56+11.){
+      // 易碎坡向和残留的岩舌由贯穿网格给定。每块 4×4 顶面、侧壁与开口取同一个方位。
+      vec2 cell=floor(bed*.25)*4.+1.5-point.xy;
+      float heading=atan(cell.y,cell.x)*.15915494309+.5;
+      int slot=int(floor(fract(heading)*${faultBins}.));
+      float shoulder=texelFetch(faultAtlas,ivec2(slot,i),0).r;
+      float k=d-point.z*shoulder;
+      float band=clamp(.014*point.w,.63,7.);
+      float reach=point.z/point.w;
+      float endPulse=1.-smoothstep(.84,1.,reach);
       float veinHeight=7.*(colonyValue(bed*.043)-.5);
       float warmth=exp(-abs(localHit.y-woundLevels[i]-veinHeight)/10.);
       waveHot=max(waveHot,exp(-abs(k)/band)*endPulse*mix(.19*warmth,1.,side.y));
-      if(endPulse>.01) movingFront=min(movingFront,k);
-      if(d>point.w*.76 && d<point.w+9.) wallReveal=max(wallReveal,point.z/point.w);
+      // 切面表层留一圈受压翻折的暗沿和斜向破碎线，放射缝在波前过后才烧亮。
+      if((homeland>.5 || cave>.5)&&k>-9. && k<.51*point.w && d>point.w*.18){
+        float grain=colonyValue(bed*.064);
+        float stone=colonyValue(.024*bed+grain*.07);
+        float radial=heading*12.+stone*.32+grain*.091+1.83*log(1.+.0022*d);
+        float narrow=abs(fract(radial)-.5);
+        float weak=1.-smoothstep(.008,.035+.021*grain,narrow);
+        float cutline=abs(k-.078*point.w-15.*(stone-.5)-3.*(grain-.5));
+        float lateral=1.-smoothstep(.45,1.8,cutline);
+        float strain=(1.-smoothstep(1.,.485*point.w,max(.0,k)))*smoothstep(.045,.64,reach);
+        float nearTop=mix(warmth*warmth,1.,side.y);
+        faultMark=max(faultMark,max(weak,.72*lateral)*strain*nearTop);
+        surfaceBuckling=max(surfaceBuckling,(.23+.77*stone)*exp(-abs(k-6.)*.052)*nearTop*strain);
+      }
+      if(endPulse>.01)movingFront=min(movingFront,k);
+      if(d>point.w*.59 && d<point.w+9.)wallReveal=max(wallReveal,reach);
       front=min(front,k);
     }
   }
-  #ifdef FOREST
-    // 一次纹理读取同时找出单格贯穿、环状热缘和断壁。在负时间进入林地时不重置。
-    vec2 ij=floor(bed/${forestDrills.step.toFixed(1)})-vec2(${forestDrills.left/forestDrills.step}.,${forestDrills.back/forestDrills.step}.);
-    vec2 coord=(ij+.5)/vec2(${forestDrills.width}.,${forestDrills.depth}.);
-    vec4 puncture=texture2D(forestTime,clamp(coord,0.,1.));
-    if(puncture.w>0. && all(greaterThanEqual(coord,vec2(0.))) && all(lessThan(coord,vec2(1.)))){
-      float age=groundTime-puncture.y, lag=groundTime-puncture.x;
-      float gap=puncture.z;
-      if(lag>=-.000001 && gap<=0.)front=min(front,gap-.02);
-      if(age>=-.000001){
-        wallReveal=1.;
-        spread=min(spread,.92+max(0.,gap)*.033);
-        float relief=exp(-.052*abs(localHit.y-puncture.w+128.));
-        waveHot=max(waveHot,exp(-abs(lag)*13.)*relief*(1.-smoothstep(1.,7.,gap)));
-        float core=exp(-age*4.-.22*abs(gap))*relief;
-        waveHot=max(waveHot,core);
-      }
-    }
-  #endif
   // 寄染和热光局限在熔岩海附近。挖除则不受高度限制，连下界岩顶一起贯穿。
   if(cave>.5) falloff=smoothstep(-18.,-16.,localHit.y)*(1.-smoothstep(15.,23.,localHit.y));
   #ifdef POST_IMPACT
@@ -118,6 +120,8 @@ const pigment=/* glsl */ `
       float apron=1.-smoothstep(10.,18.,length(bed)+(nerve-.5)*4.);
       mask=max(mask,low*apron*(.62+.28*smoothstep(.19,.70,nerve)));
     }
+    // 避免整块菌膜盖住模组树皮和菌叶的纹理。
+    mask*=1.-.88*blightPlant;
     float tone=bloom.z;
     vec2 tile=fract(uv+vec2(.5,side.y>.5?.5:0.));
     vec3 skin=mix(texture2D(infectionTex,tile).rgb,texture2D(tendonTex,tile).rgb,
@@ -139,7 +143,7 @@ const pigment=/* glsl */ `
       dermis*=mix(vec3(.73,.63,.71),scattered,.46);
       #ifdef END_GROUND
       float contaminated=landInfection(bed);
-      outgoingLight=mix(outgoingLight,mix(dermis,infected,.89*mask),contaminated);
+      outgoingLight=mix(outgoingLight,mix(dermis,infected,.89*mask),contaminated*(1.-.85*blightPlant));
       #endif
     }else outgoingLight=mix(outgoingLight,infected,.965*mask);
   #else
@@ -147,7 +151,7 @@ const pigment=/* glsl */ `
       float fieldValue=colonyValue(bed*.035);
       vec3 stain=mix(vec3(.074,.002,.016),vec3(.225,.012,.032),fieldValue);
       #ifdef END_GROUND
-      outgoingLight=mix(outgoingLight,stain,.96*landInfection(bed)*side.y*smoothstep(-20.,-3.,localHit.y));
+      outgoingLight=mix(outgoingLight,stain,.96*landInfection(bed)*side.y*smoothstep(-20.,-3.,localHit.y)*(1.-.85*blightPlant));
       #endif
     }
     ${scorchedWallGLSL}
@@ -158,7 +162,7 @@ const pigment=/* glsl */ `
         vec4 crash=firefalls[i];
         float t=groundTime-crash.w;
         float range=length(localHit-crash.xyz);
-        float lead=smoothstep(-.187,.0,t);
+        float lead=step(-.000001,t);
         float flash=lead*exp(-max(.0,t)*3.55);
         float cloud=exp(-range*.013);
         float wave=exp(-abs(range-242.*t)*.086)*lead*(1.-smoothstep(.15,.75,t));
@@ -213,7 +217,7 @@ const pigment=/* glsl */ `
     float haze=exp(-abs(.31*grain.x+grain.y+9.*shadow)*.52);
     vec3 low=vec3(.012,.004,.007)+outgoingLight*vec3(.45,.39,.42);
     low*=.47+.73*bedrock+.41*shadow;
-    low+=vec3(.38,.043,.004)*(.19*haze+.61*ember)*smoothstep(.2,.76,bedrock);
+    low+=vec3(.38,.043,.004)*(.19*haze+.61*ember)*smoothstep(.2,.76,bedrock)*step(${roofHit},groundTime);
     outgoingLight=mix(outgoingLight,low,fade);
   }
   // 正面开裂先传出一道不规则亮缝。细密的热斑只贴住断口，留下岩层厚度和飞石轮廓。
@@ -245,6 +249,9 @@ const pigment=/* glsl */ `
       }
     }
   #endif
+  // 边缘裂隙先暗后熄，避免贯穿后整座地面发光。
+  outgoingLight*=1.-falloff*(.76*faultMark+.19*surfaceBuckling);
+  outgoingLight+=boundaryColor*falloff*min(1.,faultMark)*(.11+.52*branch)*(.19+surfaceBuckling);
   outgoingLight+=boundaryColor*falloff*(waveHot*(.41+1.23*branch*branch)+seam*advance*1.24)
     ;
 `;
@@ -255,6 +262,7 @@ const rawMaterial=new WeakMap<T.Material,T.Material>();
 function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;children:ReactNode}){
   const ref=useRef<T.Group>(null);
   const fx=useMemo(()=>{
+    const plants=plantCover(realm);
     const sources=new Map<T.Material,T.Material>();
     const originals=new Map<T.Material,T.Material>();
     const wounds=Array.from({length:scarCapacity},()=>new T.Vector4());
@@ -262,12 +270,14 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
     const clock={value:0}, done={value:0};
     const crackPlan=landings[realm].cracks;
     const extent=realm==='end'?endMask():null;
-    const drill=realm==='earth'?new T.DataTexture(forestDrills.pixels,forestDrills.width,forestDrills.depth,T.RGBAFormat,T.FloatType):null;
-    const summit=drill?new T.DataTexture(base64Bytes(canopy.heights),canopy.width,canopy.width,T.RedFormat):null;
+    const bins=new Uint8Array(faultBins*scarCapacity).fill(255);
+    scars(realm).forEach((site,i)=>bins.set(faultScale(realm,site),faultBins*i));
+    const atlas=new T.DataTexture(bins,faultBins,scarCapacity,T.RedFormat);
+    atlas.needsUpdate=true;
+    const summit=realm==='earth'?new T.DataTexture(base64Bytes(canopy.heights),canopy.width,canopy.width,T.RedFormat):null;
     const skyFlash={value:0};
     const firefalls={value:reentries.flatMap(t=>t.hit?[new T.Vector4(...t.hit,t.at)]:[])};
     if(summit){summit.needsUpdate=true;summit.magFilter=T.LinearFilter;}
-    if(drill)drill.needsUpdate=true;
     const palette={nether:[1,.19,.021],sky:[.38,.91,1],end:[.86,.32,1],earth:[1,.47,.085]};
     const color=new T.Color().fromArray(palette[realm]);
     const origin=new T.Vector3(...anchor(realm));
@@ -289,25 +299,26 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
       }
       patch.onBeforeCompile=(sh,renderer)=>{
         base.onBeforeCompile(sh,renderer);
+        plants.attach(sh,base);
         if(lava)sh.uniforms.waterReflMax={value:0};
         if(!after){
           sh.uniforms.breakTex={value:entityTexture(png(crack))};
           sh.uniforms.breakWindow={value:new T.Vector2(crackPlan?.sec??0,crackPlan?.durationSec??0)};
         }
         if(extent)sh.uniforms.infectionExtent={value:extent};
-        if(drill)Object.assign(sh.uniforms,{forestTime:{value:drill},summit:{value:summit},lightRay:{value:new T.Vector3(...novaBearing)},skyFlash,firefalls});
+        if(summit)Object.assign(sh.uniforms,{summit:{value:summit},lightRay:{value:new T.Vector3(...novaBearing)},skyFlash,firefalls});
         Object.assign(sh.uniforms,{
-          wounds:{value:wounds},woundLevels:{value:levels},groundTime:clock,allClear:done,blockOrigin:{value:origin},boundaryColor:{value:color},
+          faultAtlas:{value:atlas},wounds:{value:wounds},woundLevels:{value:levels},groundTime:clock,allClear:done,blockOrigin:{value:origin},boundaryColor:{value:color},
           infectionTex:{value:entityTexture(png(malignant))},tendonTex:{value:entityTexture(png(tendon))},
           homeland:{value:realm==='earth'?1:0}, cave:{value:realm==='nether'?1:0},
         });
         sh.vertexShader='varying vec3 localHit; uniform vec3 blockOrigin;\n'+sh.vertexShader
           .replace('#include <project_vertex>', 'localHit=(modelMatrix*vec4(transformed,1.)).xyz-blockOrigin;\n#include <project_vertex>');
-        sh.fragmentShader=(extent?'#define END_GROUND\n':'')+(drill?'#define FOREST\n':'')+(after?'#define POST_IMPACT\n':'')+surfaceGLSL+sh.fragmentShader
+        sh.fragmentShader=(extent?'#define END_GROUND\n':'')+(summit?'#define FOREST\n':'')+(after?'#define POST_IMPACT\n':'')+surfaceGLSL+sh.fragmentShader
           .replace('#include <clipping_planes_fragment>',fracture+'\n#include <clipping_planes_fragment>')
           .replace('#include <opaque_fragment>',pigment+'\n#include <opaque_fragment>');
       };
-      patch.customProgramCacheKey=()=>base.customProgramCacheKey()+'|天陨|'+after+'|'+lava+'|'+Boolean(drill)+'|'+Boolean(extent);
+      patch.customProgramCacheKey=()=>base.customProgramCacheKey()+'|天陨植被|'+after+'|'+lava+'|'+Boolean(summit)+'|'+Boolean(extent);
       sources.set(base,patch);
       originals.set(patch,base);
       rawMaterial.set(patch,base);
@@ -319,7 +330,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
       const swap=reset?(m:T.Material)=>originals.get(m)??m:material;
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(swap):swap(mesh.material);
     };
-    return { wounds,clock,done,update,skyFlash,dispose:()=>{summit?.dispose();extent?.dispose();drill?.dispose();sources.forEach(m=>m.dispose());} };
+    return { wounds,clock,done,update,skyFlash,dispose:()=>{plants.dispose();summit?.dispose();extent?.dispose();atlas.dispose();sources.forEach(m=>m.dispose());} };
   },[realm,after]);
   useEffect(()=>{
     const root=ref.current;
@@ -330,7 +341,7 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
     fx.skyFlash.value=realm==='earth'?returnLight(sec):0;
     fx.done.value=scars(realm).every(s=>waveRadius(realm,s,sec)>=s.r)?1:0;
     scars(realm).forEach((site,i)=>{
-      fx.wounds[i].set(site.x,site.z,frontRadius(realm,site,sec),site.r);
+      fx.wounds[i].set(site.x,site.z,sec<site.at-1e-6?0:Math.max(.01,frontRadius(realm,site,sec)),site.r);
     });
     ref.current?.traverse(node=>fx.update(node));
   },-.1);
@@ -353,7 +364,7 @@ function Ground({realm,sec,center,view,clearPlants,after}:WorldProps&{after:bool
 
 export function BreakableWorld(props:WorldProps){
   const points=scars(props.realm);
-  const showAfter=props.realm==='earth'?props.sec>=firstDrill-1e-6:props.sec>points[0].at;
+  const showAfter=props.realm==='earth'?props.sec>=firstDrill-1e-6:props.sec>=points[0].at-1e-6;
   const showBefore=points.some(site=>waveRadius(props.realm,site,props.sec)<site.r);
   return <>
     {showBefore&&<Ground key={props.realm==='nether'&&props.sec>=roofHit?'穹顶':'原景'} {...props} after={false}/>}

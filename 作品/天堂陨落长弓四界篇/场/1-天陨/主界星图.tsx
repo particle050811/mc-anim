@@ -10,7 +10,8 @@ import { placeCamera } from '@engine/core/three换算.ts';
 import type { CoarseHeightMap } from '@engine/voxel/区段包.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
-import { forestDrills, scars } from './地壳.ts';
+import { scars } from './地壳.ts';
+import { localSpan, localSurvey, localWidth } from './雷达近区.ts';
 import { infectionPattern } from './菌床.ts';
 import { CelestialField } from './天空星图.tsx';
 import { scanLens, scanOpacity, join, terrainScale } from './星图机位.ts';
@@ -33,14 +34,15 @@ function ScanCamera({sec}:{sec:number}){
   return null;
 }
 
-function landscape(belts:Belts,coarse?:CoarseHeightMap){
-  const {position,measured,indices}=radarSurface(coarse);
+type Surface=ReturnType<typeof radarSurface>;
+function landscape(belts:Belts,surface:Surface){
+  const {position,measured,indices}=surface;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.BufferAttribute(position,3));
   geo.setAttribute('measured',new T.BufferAttribute(measured,1));
   geo.setIndex(new T.BufferAttribute(indices,1));
   const layers=new T.DataTexture(belts.samples,beltWidth,beltWidth*4,T.RGBAFormat,T.FloatType);
-  const hits=new T.DataTexture(forestDrills.pixels,forestDrills.width,forestDrills.depth,T.RGBAFormat,T.FloatType);
+  const hits=new T.DataTexture(localSurvey(),localWidth,localWidth,T.RedFormat,T.UnsignedByteType);
   layers.needsUpdate=hits.needsUpdate=true;
   return {geo,layers,hits,dispose:()=>{geo.dispose();layers.dispose();hits.dispose();}};
 }
@@ -62,7 +64,7 @@ const surfacePixel=/* glsl */`
 varying vec3 location;
 varying float known;
 uniform float clock,weight,reveal;
-uniform sampler2D layers,drill;
+uniform sampler2D layers,footprints;
 uniform vec4 regions[${fields.length}];
 ${infectionPattern}
 float ink(float p,float width){
@@ -120,20 +122,15 @@ void main(){
   // 内区与实地共用菌床算法。远区采用相同的脉理，色块的外边界与统计面积共用一组半径。
   vec2 cell=(floor(p/12.)+.5)*12.;
   float metric=2.,kind=0.;
-  float warm=0.;
-  // 林地命中表是矩形，角部的先导孔位于十一片菌床外，仍按原始 4×4 格查询。
-  vec2 ij=floor((floor(p+.5))/${forestDrills.step.toFixed(1)})-vec2(${(forestDrills.left/forestDrills.step).toFixed(1)},${(forestDrills.back/forestDrills.step).toFixed(1)});
-  vec2 uv=(ij+.5)/vec2(${forestDrills.width.toFixed(1)},${forestDrills.depth.toFixed(1)});
-  if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
-    vec4 h=texture2D(drill,uv);
-    warm=step(.5,h.w)*(1.-smoothstep(-4.,1.,h.z));
-  }
-  if(range<976.){
-    for(int i=0;i<${fields.length};i++){
-      float d=length(cell-regions[i].xy)/regions[i].z;
-      if(d<metric){kind=regions[i].w;metric=d;}
-    }
-  }else{
+  // 四格采样与实际切面共用形状函数。格心编号直接还原到对应的光柱，外轮廓之外留出地势。
+  vec2 uv=(p+.5+${localSpan.toFixed(1)})/${(2*localSpan).toFixed(1)};
+  float id=floor(255.*texture2D(footprints,clamp(uv,0.,1.)).r+.5);
+  if(any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))id=0.;
+  if(id>.5){
+    vec4 local=regions[int(id)-1];
+    metric=length(cell-local.xy)/local.z;
+    kind=local.w;
+  }else if(range>=1000.){
     vec2 habitat=p;
     habitat.x-=meander(habitat.y,.18);
     habitat.y-=meander(habitat.x,1.71);
@@ -150,8 +147,7 @@ void main(){
     }
   }
   vec3 bloom=mycelium(cell,metric,max(footprint,5.));
-  float coverage=bloom.x;
-  if(range>=976.)coverage=max(coverage,.45*(1.-smoothstep(.91,1.,metric)));
+  float coverage=id>.5?.39+.61*bloom.x:max(bloom.x,.45*(1.-smoothstep(.91,1.,metric)));
   float haze=smoothstep(2900.,21500.,range);
   float detail=1.-smoothstep(4600.,36000.,range);
   float seed=colonyHash(cell/12.);
@@ -162,7 +158,7 @@ void main(){
   float tint=coverage*(.65+.31*bloom.z);
   base=mix(base,accent*(.28+.20*ridge+.23*bloom.y),tint);
   base+=accent*(.067+.31*bloom.y)*coverage*(.49+.51*seed);
-  base+=vec3(.91,.016,.047)*warm*(.28+.86*coverage);
+  if(id>.5)base+=vec3(.29,.009,.032)*coverage*(.56+.44*seed);
   vec3 line=mix(vec3(.028,.227,.291),accent*.71,coverage);
   float fault=smoothstep(.25,.77,colonyBand(p,.0019,footprint));
   base+=line*(.27*minor+.58*major+.46*survey+.28*sector+.23*continent)*(.63+.41*fault);
@@ -177,13 +173,13 @@ void main(){
 }`;
 
 type SkyProps={sec:number;chart?:number;trails?:number;leader?:number;coarse?:CoarseHeightMap;beat?:number;reveal?:number};
-function Chart({belts,coarse,sec,beat,chart,reveal}:{belts:Belts;coarse?:CoarseHeightMap;sec:number;beat:number;chart:number;reveal:number}){
-  const map=useMemo(()=>landscape(belts,coarse),[belts,coarse]);
+function Chart({belts,surface,sec,beat,chart,reveal}:{belts:Belts;surface:Surface;sec:number;beat:number;chart:number;reveal:number}){
+  const map=useMemo(()=>landscape(belts,surface),[belts,surface]);
   useEffect(()=>map.dispose,[map]);
   return <mesh geometry={map.geo} frustumCulled={false} renderOrder={1}>
     <shaderMaterial vertexShader={surfaceVertex} fragmentShader={surfacePixel} transparent depthTest={false} depthWrite={false}
       uniforms={{clock:{value:beat},weight:{value:chart},relief:{value:terrainScale(sec)},reveal:{value:reveal},
-        regions:{value:zones},layers:{value:map.layers},drill:{value:map.hits}}}/>
+        regions:{value:zones},layers:{value:map.layers},footprints:{value:map.hits}}}/>
   </mesh>;
 }
 
@@ -201,7 +197,10 @@ export function scanLight(sec:number):V3{
 const amber:Rgb=[1.72,.77,.095],white:Rgb=[1.7,1.62,1.58];
 function MainStar({sec,leader}:{sec:number;leader:number}){
   const tip=scanLight(sec),eye=scanLens(sec).eye;
-  const size=Math.hypot(eye[0]-tip[0],eye[1]-tip[1],eye[2]-tip[2])*.0045956;
+  const distance=Math.hypot(eye[0]-tip[0],eye[1]-tip[1],eye[2]-tip[2]);
+  // 同一束主光从星幕中接出。与外围一同进入实景时，保持与落地光头相近的宽度。
+  const joinGround=smootherstep(1.24,1.59,sec)*(1-smootherstep(1.84,2.04,sec));
+  const size=lerp(distance*.0045956,Math.min(8.98,distance*.0087),joinGround);
   const k=scanOpacity(sec)*leader;
   const dots:GlowItem[]=[
     {a:tip,color:amber,w:size*2.8,alpha:k*1.21},
@@ -212,7 +211,7 @@ function MainStar({sec,leader}:{sec:number;leader:number}){
   const down=smootherstep(1.685,1.99,sec);
   const strength=k*(1-smoothstep(2.12,2.31,sec));
   const span=Math.min(sec,.58);
-  const length=Math.min(307,.42*size/.0045956);
+  const length=Math.min(307,.42*distance);
   let a=tip;
   for(let i=1;i<=26&&strength>0;i++){
     const t=i/26;
@@ -229,10 +228,11 @@ function MainStar({sec,leader}:{sec:number;leader:number}){
 
 export function ScanFigures({sec,chart=1,trails=1,leader=1,coarse,beat=sec,reveal=0}:SkyProps){
   const belts=useMemo(distantBelts,[]);
+  const surface=useMemo(()=>radarSurface(coarse),[coarse]);
   if(sec>=join)return null;
   return <>
-    {beat<1.87&&chart>0&&<Chart belts={belts} coarse={coarse} sec={sec} beat={beat} chart={chart} reveal={reveal}/>}
-    {beat<2.5&&trails>0&&<AerialRain belts={belts} sec={sec} beat={beat} gain={trails} focus={scanLight(sec)}/>}
+    {beat<1.87&&chart>0&&<Chart belts={belts} surface={surface} sec={sec} beat={beat} chart={chart} reveal={reveal}/>}
+    {beat<2.5&&trails>0&&<AerialRain belts={belts} heightAt={surface.heightAt} reveal={reveal} sec={sec} beat={beat} gain={trails} focus={scanLight(sec)}/>}
     {leader>0&&<MainStar sec={sec} leader={leader}/>}
   </>;
 }

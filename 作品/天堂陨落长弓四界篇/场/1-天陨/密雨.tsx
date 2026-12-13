@@ -65,8 +65,8 @@ function Shaft({site,index,sec,eye,fov}:{site:Scar;index:number;sec:number;eye:V
 export function Curtain({realm,sec}:{realm:Realm;sec:number}){
   const {eye,fov}=shots(realm,sec);
   return <>{scars(realm).map((site,index)=>{
-    // 末地主箭从全环就已入镜，全程使用独立的同一轨迹。
-    if(index===0&&realm==='end')return null;
+    // 主世界外圈的星图射线已命中。主箭另由林地、穹顶、下界接力，末地主箭从环带一路跟拍至地面。
+    if(realm==='earth'||(index===0&&(realm==='end'||realm==='nether')))return null;
     const age=sec-site.at;
     if((age<-.31&&!(realm==='sky'&&index===0))||age>.106)return null;
     return <Shaft key={index} site={site} index={index} sec={sec} eye={eye} fov={fov}/>;

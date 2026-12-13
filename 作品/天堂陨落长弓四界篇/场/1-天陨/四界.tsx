@@ -1,8 +1,10 @@
 import { novaBearing, returnLight } from './耀变.ts';
-import { Plasma } from './炽核.tsx';
 import { WorldPrisms } from './实景叠层.tsx';
 import { pillarDuration,worldReveal } from './彩柱.tsx';
 import { useThree } from '@react-three/fiber';
+import { useLookahead } from '@engine/voxel/世界.tsx';
+import { endFlight } from './末地航线.ts';
+import { surveyRoute } from './星图航线.ts';
 import type { ReactNode } from 'react';
 import * as T from 'three';
 import { smoothstep } from '@engine/core/数学.ts';
@@ -107,41 +109,31 @@ void main() {
     float veil=exp(-max(edge-.046,0.)*21.)*step(.89,facing);
     c+=vec3(1.,.76,.39)*(pow(facing,23.)*.26+veil*.39+disc*5.2);
   } else if(time>4.2 && facing>.48){
-    // 用方日半边长量距离。高亮从日心往外走，早期的金红日面低于泛光门槛，留出残片的暗部。
+    // 方日的张角始终固定。冷壳自行遮挡光路，余辉和破云散射分开，避免在地面重放爆心。
+    float first=smoothstep(4.2,5.16,time);
+    float open=smoothstep(5.6,8.29,time);
+    float amber=smoothstep(4.66,6.8,time);
     float radius=length(p);
-    float first=smoothstep(4.2,4.86,time);
-    float amber=smoothstep(4.63,6.49,time);
-    float clear=smoothstep(6.34,7.94,time);
-    float settle=smoothstep(7.61,9.1,time);
-    float distanceToEdge=max(r-1.,0.);
-    float limb=min(1.,.54*r*r+.23*dot(p,p));
-    vec3 source=mix(vec3(1.055,.31,.059),vec3(1.482,.788,.236),amber);
-    source+=vec3(.46,.425,.47)*clear;
-    source-=(vec3(.25,.114,.029)+vec3(.17,.256,.171)*clear)*limb;
-
-    // 左上和右下的壳片遮掉两片日芒。破口张开时薄云先受光，散射在镜头回落时渐退。
-    vec2 bearing=p/max(.9,radius);
-    float left=smoothstep(.64,.92,dot(bearing,vec2(-.966,.259)))*(1.-smoothstep(5.93,7.03,time));
-    float rightShadow=smoothstep(.71,.96,dot(bearing,vec2(.848,-.53)))*(1.-smoothstep(6.18,7.26,time));
-    float channel=(1.-.9*left)*(1.-.93*rightShadow);
-    float haze=smoothstep(.25,.76,wisp);
-    float scatter=field(bearing*(4.3+1.1*amber)+p*.19+vec2(.34*time,.19*haze));
-    float broken=smoothstep(.37,.87,scatter)*(.31+.69*haze);
-    float shafts=channel*broken*exp(-.31*distanceToEdge)*(.65+.35*amber)*(1.-.89*clear);
-    float envelope=first*smoothstep(.48,.92,facing);
-    float glow=exp(-1.31*distanceToEdge)*(.24+.18*clear)+exp(-.33*radius)*(.14+.22*clear);
-    vec3 sunTint=mix(vec3(1.,.25,.06),vec3(1.,.675,.31),clearSky);
-    // 大气散射随视线与日心的夹角变化，保持远景暖色范围和太阳本体的视角各自独立。
-    float air=exp(-6.7*length(arc))*(.54+.46*haze);
-    c+=sunTint*envelope*(glow+shafts*.21+air*(.155+.34*clear));
-    // 云下的长光留在山脊上方，低处由原有地平雾接管。
-    float bank=exp(-8.1*abs(d.y-.161))*(.37+.63*haze);
-    c+=vec3(.317,.142,.035)*bank*envelope*clear*(1.-.23*settle);
+    float rim=max(r-1.,0.);
+    float limb=min(1.,.38*r*r+.26*dot(p,p));
+    vec3 source=mix(vec3(.82,.212,.035),vec3(1.89,.978,.234),amber);
+    source+=open*vec3(2.86,2.77,2.34);
+    source*=1.-.20*limb;
+    vec2 bearing=p/max(.91,radius);
+    float haze=smoothstep(.26,.76,wisp);
+    float gap=field(bearing*4.51+p*.06+vec2(.17*time,.13*haze));
+    float veil=smoothstep(.26,.87,gap)*(.35+.65*haze);
+    float gate=first*smoothstep(.48,.92,facing);
+    float glow=exp(-1.6*rim)*(.13+.24*open)+exp(-.23*radius)*(.089+.116*open);
+    vec3 tint=mix(vec3(1.,.257,.064),vec3(1.,.714,.416),open);
+    float air=exp(-7.1*length(arc))*(.63+.37*haze);
+    float shafts=veil*exp(-.09*rim)*(.24+.38*superheat);
+    c+=tint*gate*(glow+shafts*.23+air*(.091+.28*open));
+    // 云底与地平线受光较宽，避开日心的强泛光，保住方日四角和近旁的暗色残块。
+    float bank=exp(-6.8*abs(d.y-.161))*(.39+.61*haze);
+    c+=vec3(.33,.171,.063)*bank*gate*open*(1.-.39*clearSky);
+    c+=vec3(.31,.145,.046)*superheat*(.58+.42*wisp)*(.34+.66*facing*facing);
     c=mix(c,source,first*face);
-  }
-  if(superheat>.0){
-    float diff=exp(-.98*length(arc))*(.73+.34*wisp);
-    c+=vec3(.49,.146,.023)*superheat*diff;
   }
   // 贯穿世界后能透过基岩的断口看见虚空，天底不受日出增亮。
   vec3 abyss=vec3(.00092,.00131,.0052)+cosmos(d)*mix(.062,.16,heaven);
@@ -181,6 +173,9 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
   const size = useThree((s) => s.size);
   const view = realm==='sky'?null:domainView(realm, sec);
   const ratio=size.width/size.height;
+  const flight = realm==='end' && view && endTerrainVisible(sec) ? endFlight(sec,ratio,view) : undefined;
+  const survey = realm==='earth' && view ? surveyRoute(sec,ratio,view.pixel) : undefined;
+  useLookahead(camera,flight?.route ?? survey);
   if(!view)placeHeaven(camera,ratio,sec);
   // VoxelWorld 在 React 渲染时就挑区段。等 useFrame 才摆相机会拿上一帧的视锥。
   const center = view?view.place(camera,ratio):gameToScene(anchor(realm));
@@ -217,13 +212,12 @@ function Landscape({ realm, sec, children }: Frame & { children: ReactNode }) {
     <fog attach="fog" args={[fog,fogStart,fogEnd]} />
     {nether ? <Sky sec={sec} fragment={netherSky}/> : realm === 'end' ? <Sky sec={sec} fragment={endSky} />
       : <Sky sec={sec} fragment={daySky} params={{ superheat:heat,chartReveal:reveal,clearSky: heaven ? 1 : day, heaven: heaven ? 1 : 0, floorAngle:(camera.position.y-stage[1]+174)/farM }} />}
-    {earth&&sec>6.95&&<Plasma view="ground" age={sec}/>}
     <hemisphereLight args={[tint(tone.sky, '#c2e4ff'), tint(tone.ground, '#8f9467'), tone.fill + .58 * day]} />
     <directionalLight color={tint(tone.key, '#ffedbe')} intensity={tone.direct + day * 4.85} position={lighting} />
     <directionalLight color={nether ? '#a3c2ff' : '#dbebff'} position={[3, 2, -4]} intensity={nether ? .66 : .56} />
     {nether && <Lava sec={sec}/>}
     {earth&&<EclipseRemnants sec={sec}/>}
-    {realm!=='sky'&&view&&reveal>0 && (realm!=='end' || endTerrainVisible(sec)) && <BreakableWorld realm={realm} sec={sec} view={view} center={center}
+    {realm!=='sky'&&view&&reveal>0 && (realm!=='end' || endTerrainVisible(sec)) && <BreakableWorld realm={realm} sec={sec} view={flight?.view??view} center={center}
       clearPlants={earth ? [[x-5.5,y-5.5,x+5.5,y+5.5]] : undefined}/>}
     <group position={stage}>
       {scanning&&<WorldPrisms sec={chartTime}/>}

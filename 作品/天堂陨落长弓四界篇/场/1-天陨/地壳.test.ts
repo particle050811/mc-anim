@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cutAt, cuts, cutTime, earthLights, forestDrills, ejectaSites, scarCapacity, scars, waveDelay, waveRadius } from './地壳.ts';
+import { cutAt, cuts, cutTime, earthStrikeAreas, firstDrill, ejectaSites, scarCapacity, scars, waveDelay, waveRadius } from './地壳.ts';
 import { endRainSites } from './末地远雨点.ts';
 import { rainSites } from './雨点.ts';
 import timeline, { scoreIn } from './时间线.ts';
@@ -56,23 +56,19 @@ it('三界主落点在触地后一帧掀开近身地表，余波到达外围前�
   }
 });
 
-it('星图的每一束都是林地的同一个贯穿口，伸到基岩，不能提前或重新命中',()=>{
+it('主世界只有同一量级的十一处全高贯穿，开孔与接触同帧',()=>{
   const boxes=cuts('earth');
-  expect(earthLights.length).toBe(699);
-  expect(new Set(earthLights.map(p=>p.x+','+p.z)).size).toBe(earthLights.length);
-  const forestStart=timeline.events.earth.sec-timeline.events.radar.sec;
-  for(const [i,p] of forestDrills.list.entries()){
-    const hit=earthLights[i];
-    expect(hit.start+hit.fall-forestStart).toBeCloseTo(p.at,6);
-    const frame=Math.ceil(p.at*60-1e-6);
+  const points=scars('earth');
+  const areas=earthStrikeAreas();
+  expect(points).toHaveLength(11);
+  expect(areas.every(a=>a>43000)).toBe(true);
+  expect(firstDrill).toBeCloseTo(-95/60,6);
+  for(const p of points){
     expect(cutTime('earth',p.x,p.z)).toBeCloseTo(p.at,6);
-    expect(cutAt('earth',p.x,p.z,(frame-1)/60)).toBe(false);
-    expect(cutAt('earth',p.x,p.z,frame/60)).toBe(true);
-    expect(cutAt('earth',p.x,p.z,4.6)).toBe(true);
+    expect(cutAt('earth',p.x,p.z,p.at-1/60)).toBe(false);
+    expect(cutAt('earth',p.x,p.z,p.at)).toBe(true);
     const x=7966+p.x,z=-5496+p.z;
-    expect(boxes.filter(box=>x>=box.from[0]&&x<=box.to[0]&&z>=box.from[2]&&z<=box.to[2]&&
-      box.from[1]===-64&&box.to[1]===319)).toHaveLength(1);
+    expect(boxes.filter(b=>x>=b.from[0]&&x<=b.to[0]&&z>=b.from[2]&&z<=b.to[2]&&
+      b.from[1]===-64&&b.to[1]===319)).toHaveLength(1);
   }
-  expect(cutAt('earth',0,0,83/60)).toBe(false);
-  expect(cutAt('earth',0,0,84/60)).toBe(true);
 });

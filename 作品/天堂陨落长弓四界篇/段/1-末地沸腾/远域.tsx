@@ -3,11 +3,9 @@ import * as T from 'three';
 import { png } from '@engine/model/贴图.ts';
 import farField from 'asset:贴图/天陨/末地分布外圈';
 import nearField from 'asset:贴图/天陨/末地分布内圈';
-import { mulberry32 } from '@engine/core/数学.ts';
 import { infectionPattern } from '../../场/1-天陨/菌床.ts';
 import { endCoast, islandCoverage } from '../../场/1-天陨/岛影.ts';
-import { endPopulation } from '../../场/1-天陨/末地规模.ts';
-import { endMask, coastNormal, ringColonies } from '../../场/1-天陨/末地菌落.ts';
+import { endMask, coastNormal } from '../../场/1-天陨/末地菌落.ts';
 import { CrossingDragon } from '../../场/1-天陨/邪狱龙过箭.tsx';
 import { Purge } from '../../场/1-天陨/清场.tsx';
 import { endRingRadius, locations } from '../../场/1-天陨/地形.ts';
@@ -119,12 +117,12 @@ void main() {
   float fieldSmall=texture2D(ringStain,world/632000.+.293).r;
   float scattered=mix(fieldSmall,clouds,smoothstep(220.,1460.,nominal));
   float infected=smoothstep(.408,.592,scattered);
-  // 把每束亚像素的着地余辉落在同一块染区；波前扫过后仍有大片温差，避免整圈同时熄灭。
+  // 高空光潮越过这一圈时才映亮染区，地表的破坏仍由各处实际接触时钟控制。
   float delay=time-(radius-.15)/6.7;
-  float landingGlow=smoothstep(-.11,.28,delay)*(1.-smoothstep(.35,1.56,delay));
+  float waveLight=smoothstep(0.,.28,delay)*(1.-smoothstep(.35,1.56,delay));
   vec3 native=vec3(.114,.112,.073)*(.79+.71*ridge+.37*grain);
   farStone=mix(native,farStone*1.25,infected);
-  farStone+=landingGlow*infected*vec3(.36,.205,.095)*(.18+.72*grain);
+  farStone+=waveLight*infected*vec3(.36,.205,.095)*(.18+.72*grain);
   farStone+=vec3(.37,1.31,2.37)*(rim*(.55+.87*grain)+flare*.125)*(.74+ridge);
   // 核心区的寄染估算与大地崩解共用散布坐标和阈值。细于采样足迹的颗粒按面积平均，
   // 在岛群刚可辨认时把该处交给负责真实方块的同一份材质，避免近景再换一次色块。
@@ -153,8 +151,8 @@ void main() {
   vec3 pigment=mix(abyss,color,area*land);
   vec3 wash=mix(abyss,vec3(.238,.012,.022),min(.52,density));
   pigment=mix(pigment,wash,.22*scatter*land);
-  // 粗级区段尚在视野中央时沿用同种子的八格投影。等实际岛面占满画幅，再从岸线内向外交给体素。
-  float detail=1.-smoothstep(1090.,2480.,height);
+  // 航线预选先让实地落点进 L0。待中心选级稳定，再将同种子八格投影连续交给实地。
+  float detail=1.-smoothstep(1090.,2100.,height);
   float alpha=(1.-detail*survey)*smoothstep(780.,1380.,height);
   gl_FragColor=vec4(pigment,alpha);
 }`;
@@ -192,132 +190,11 @@ function Horizon({sec}:{sec:number}){
   </mesh>;
 }
 
-// 只有宏观尺度画箭群。宽环、内环、深处岛群分配不同的世界长度，在同一台相机下随俯冲自行离开视锥。
-function makeRain(){
-  const rand=mulberry32(51229);
-  const mesh=new T.InstancedBufferGeometry();
-  mesh.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3));
-  mesh.setIndex([0,1,2,0,2,3]);
-  const {bytes,w,h,portion}=ringColonies();
-  const stats=endPopulation(png(farField).px,portion);
-  // 在首镜可见的前 32 道陆带按寄染面积逐格分摊。岛外的世界保留全维度面积统计，不提交视锥外的几千道环。
-  const domain=32*Math.PI*endRingRadius**2, logical=Math.ceil(domain*stats.perBelt);
-  const boxes:number[]=[];
-  for(let k=0;k<bytes.length;k++){
-    if(bytes[k]<128)continue;
-    const east=(k%w+.5)*16/w-8,south=(Math.floor(k/w)+.5)*16/h-8;
-    const b=east*east+south*south;
-    if(b<64&&Math.floor(b)%2===0)boxes.push(k);
-  }
-  // 同一箭簇内的轨迹随空间尺度分裂。主岛带逐支显示，外侧在同一像素的 6 至 14 支共用射线和能量。
-  const echoes=scars('end').map(s=>s.at-scars('end')[0].at);
-  const weight=logical/boxes.length;
-  const group=(k:number)=> {
-    const u=(k%w+.5)*16/w-8,v=(Math.floor(k/w)+.5)*16/h-8;
-    return u*u+v*v<1?1:u*u+v*v<9?6:14;
-  };
-  const amount=(i:number)=>Math.round((i+1)*weight)-Math.round(i*weight);
-  const count=boxes.reduce((n,k,i)=>n+Math.ceil(amount(i)/group(k)),0);
-  const sites=new Float32Array(count*4),styles=new Float32Array(count*4),ranks=new Float32Array(count),fluence=new Float32Array(count);
-  let index=0;
-  for(let i=0;i<boxes.length;i++){
-    const k=boxes[i],x=k%w,z=Math.floor(k/w);
-    for(let left=amount(i);left>0;left-=group(k)){
-      let east=0,south=0,b=0;
-      do{
-        east=(x+rand())*16/w-8;
-        south=(z+rand())*16/h-8;
-        b=east*east+south*south;
-      }while(b>=64||Math.floor(b)%2!==0);
-      const radius=Math.sqrt(b);
-      const cluster=rand()<.47?0:Math.floor(1+rand()*5);
-      const front=(radius-.15)/6.7;
-      const when=front+echoes[cluster]+.067*Math.sin(2*Math.atan2(south,east)+.97*cluster)+rand()*(cluster===0?.37:.28);
-      const inner=radius<.85,near=radius<.28;
-      const local=near?1.12+Math.log(.28/Math.max(.001,radius))*.342+rand()*.52:inner?front+rand()*1.62:when;
-      sites.set([east,south,local,near?radius*1.8:inner?.84:cluster?.34+.47*rand():1],index*4);
-      styles.set([rand(),rand(),rand(),rand()],index*4);
-      ranks[index]=near?0:cluster+1;
-      fluence[index++]=Math.min(group(k),left);
-    }
-  }
-  mesh.setAttribute('site',new T.InstancedBufferAttribute(sites,4));
-  mesh.setAttribute('style',new T.InstancedBufferAttribute(styles,4));
-  mesh.setAttribute('rank',new T.InstancedBufferAttribute(ranks,1));
-  mesh.setAttribute('fluence',new T.InstancedBufferAttribute(fluence,1));
-  mesh.instanceCount=count;
-  mesh.userData={logical,whole:stats.arrows};
-  return mesh;
-}
-
-function Rains({sec}:{sec:number}){
-  const geometry=useMemo(makeRain,[]);
-  useEffect(()=>()=>geometry.dispose(),[geometry]);
-  return <mesh geometry={geometry} frustumCulled={false} renderOrder={8}>
-    <shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending} side={T.DoubleSide} forceSinglePass
-      uniforms={{time:{value:sec},ring:{value:endRingRadius},plane:{value:cy}}}
-      vertexShader={/* glsl */`
-        attribute vec4 site,style;
-        attribute float rank,fluence;
-        uniform float time,ring,plane;
-        varying vec2 local;
-        varying vec3 hue;
-        varying float power;
-        void main(){
-          float t=time-site.z;
-          gl_Position=vec4(2.,2.,2.,1.);
-          if(t<-.163 || t>.046) return;
-          float delayed=step(1.5,rank);
-          float heightBand=step(4.5,rank);
-          float speed=site.w*(16.+12.*style.w)*(1.-delayed*.22+.34*heightBand);
-          float gain=smoothstep(-.163,-.101,t)*(1.-smoothstep(.001,.046,t));
-          float travelled=max(0.,-t)*speed;
-          float lengthWorld=min(.37*cameraPosition.y/ring,speed*(.012+.032*style.x*style.x)*gain);
-          lengthWorld*=1.-.38*delayed+.72*heightBand;
-          vec2 radial=normalize(site.xy);
-          vec2 lateral=vec2(.076,-.17)+radial*(.08+.18*style.z)+vec2(-radial.y,radial.x)*(.23*style.w-.115);
-          lateral+=delayed*(vec2(-.19,.26)+heightBand*vec2(.44,-.27));
-          vec3 axis=vec3(lateral.x,1.,lateral.y);
-          vec3 base=vec3(site.x*ring,plane,site.y*ring);
-          vec3 head=(viewMatrix*vec4(base+travelled*ring*axis,1.)).xyz;
-          vec3 tail=(viewMatrix*vec4(base+(travelled+lengthWorld)*ring*axis,1.)).xyz;
-          float cutoff=.14*cameraPosition.y;
-          if(max(head.z,tail.z)>-cutoff) return;
-          vec2 delta=tail.xy*head.z-head.xy*tail.z;
-          vec2 normal=vec2(-delta.y,delta.x)/max(.001,length(delta));
-          vec3 p=mix(head,tail,position.y);
-          float wide=(.74+.76*style.z)*(1.-.17*delayed+.35*heightBand);
-          float packet=sqrt(fluence/14.);
-          float radiusPx=wide*(.25+.23*packet+.62*pow(style.w,11.));
-          p.xy+=normal*position.x*radiusPx*(-p.z)/(360.*projectionMatrix[1][1]);
-          power=gain*(.33+.30*style.y)*(.48+.53*packet)*(.73+1.54*pow(style.w,7.))*smoothstep(cutoff,cutoff*2.4,-tail.z);
-          power*=1.-smoothstep(2.37,2.84,time);
-          power*=mix(.43,1.,smoothstep(.0,.65,length(site.xy)));
-          power*=mix(1.,.67,smoothstep(2.3,5.3,length(site.xy)));
-          hue=mix(vec3(.24,.72,2.1),vec3(2.06,1.19,.33),step(.29,style.y));
-          hue=mix(hue,mix(vec3(.51,.46,2.63),vec3(.22,1.48,2.55),heightBand),delayed);
-          power*=1.-.17*delayed+.24*heightBand;
-          local=position.xy;
-          gl_Position=projectionMatrix*vec4(p,1.);
-        }`}
-      fragmentShader={/* glsl */`
-        varying vec2 local;
-        varying vec3 hue;
-        varying float power;
-        void main(){
-          float k=clamp(1.-local.y,0.,1.);
-          float edge=exp(-3.*local.x*local.x);
-          gl_FragColor=vec4(hue+vec3(.95,.86,.68)*pow(k,9.),edge*k*k*power);
-        }`}/>
-  </mesh>;
-}
-
 export function EndOrbit({sec}:{sec:number}){
   const local=toIsland(sec);
   return <Purge realm="end" sec={local}>
     <CrossingDragon sec={local}/>
     {local<0&&<Horizon sec={sec}/>}
-    {sec<2.84&&<Rains sec={sec}/>}
-    {local> -2.28&&local< -.19&&<Inbound sec={local}/>}
+    {local<0&&<Inbound sec={local}/>}
   </Purge>;
 }

@@ -2,7 +2,7 @@
 // 地图伸至地平线。只有粗图缺失的部分延续已测起伏，外推区不参与实地命中。
 import { clamp, lerp, smoothstep } from '@engine/core/数学.ts';
 import type { CoarseHeightMap } from '@engine/voxel/区段包.ts';
-import { earthLights, ejectaSites, scars } from './地壳.ts';
+import { ejectaSites, scars } from './地壳.ts';
 import { outerSites } from './扩散雨点.ts';
 import { rainSites } from './雨点.ts';
 import { anchor } from './地形.ts';
@@ -57,7 +57,6 @@ export function radarSurface(coarse?:CoarseHeightMap){
       }
   };
   for(const [x,y,z] of marks)add(x,y,z,1);
-  for(const p of earthLights)add(p.x,p.y,p.z,5);
   for(const p of fields)add(p.x,p.y,p.z,20);
   let offset=0;
   for(let j=0;j<stride;j++)for(let i=0;i<stride;i++){
@@ -75,5 +74,17 @@ export function radarSurface(coarse?:CoarseHeightMap){
       offset+=6;
     }
   }
-  return {position,measured,indices};
+  // 从同一张曲面查询雷达阵列的投影高度。网格内按绘制三角形插值，采样和渲染共用对角线。
+  const cell=(v:number)=>{
+    const a=Math.abs(v)/step;
+    const u=a<=inner?a:inner+Math.log1p((a-inner)*Math.expm1(.073))/.073;
+    return clamp(Math.floor(half+Math.sign(v)*u),0,stride-2);
+  };
+  const heightAt=(x:number,z:number)=>{
+    const i=cell(x),j=cell(z),k=index(i,j);
+    const p=position,u=(x-p[k*3])/(p[(k+1)*3]-p[k*3]),v=(z-p[k*3+2])/(p[(k+stride)*3+2]-p[k*3+2]);
+    const a=p[k*3+1],b=p[(k+1)*3+1],c=p[(k+stride)*3+1],d=p[(k+stride+1)*3+1];
+    return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);
+  };
+  return {position,measured,indices,heightAt};
 }

@@ -6,6 +6,7 @@ import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { blockAtlas, blockAtlasGlsl } from '@engine/voxel/真实方块图集.ts';
 import { textureNames } from '@engine/voxel/真实方块表.ts';
 import { shots } from './地形.ts';
+import { roofDepthTime, undersideDelay } from './贯通时序.ts';
 import { roofCells, roofHeight } from './穹顶岩层.ts';
 
 const stoneTiles=[
@@ -20,12 +21,13 @@ type Rock={
 
 function breakPlan(){
   const chunks:Rock[]=[];
+  const byDepth=Array.from({length:33},(_,depth)=>roofDepthTime(depth));
   const rand=mulberry32(340883);
   const axis=()=>new T.Vector3(rand()-.5,rand()-.5,rand()-.5).normalize();
   roofCells((x,y,z,tile)=>{
     const r=Math.hypot(x,z),depth=roofHeight-y;
     const fissure=Math.sin(2.3*x+1.46*z)+.68*Math.sin(x*.53+z*1.75);
-    const release=Math.max(0,(depth-.5)*.0049+(r/8)**1.66*.124+.0094*fissure+.016*rand());
+    const release=byDepth[depth-.5]+Math.max(0,(r/8)**1.66*.097+.007*fissure+.012*rand());
     const a=(r>.3?Math.atan2(z,x):rand()*Math.PI*2)+.55*(rand()-.5);
     const flank=smoothstep(2,6.8,r);
     const push=(1-flank)*(22+21*rand())-flank*(1.4+3.1*rand());
@@ -42,7 +44,7 @@ function breakPlan(){
   for(let i=0;i<360;i++){
     const a=rand()*Math.PI*2, r=2.8+rand()*3.1, out=4.3+rand()*19.5;
     const size=.039+.177*rand()**3;
-    chunks.push({at:.105+.134*rand(),pos:new T.Vector3(r*Math.cos(a),56.6-1.62*rand(),r*Math.sin(a)),
+    chunks.push({at:undersideDelay+.024+.121*rand(),pos:new T.Vector3(r*Math.cos(a),56.6-1.62*rand(),r*Math.sin(a)),
       vel:new T.Vector3(out*Math.cos(a),-29-38*rand(),out*Math.sin(a)),axis:axis(),tile:rand()<.42?5:6,
       drag:1.3+1.1*rand(),spin:(rand()-.5)*29,turn:Math.floor(4*rand()),
       fraction:size,heat:.72+.64*rand(),life:.22+.25*rand()});
@@ -54,7 +56,8 @@ function breakPlan(){
 function place(q:Rock,t:number,eye:T.Vector3,p:T.Vector3){
   const age=t-q.at,drop=q.tile>=5;
   if(age>=q.life||(drop&&age<0))return 0;
-  const u=Math.max(0,age);
+  if(age<0){p.copy(q.pos);return 1;}
+  const u=age;
   const travel=-Math.expm1(-q.drag*u)/q.drag;
   p.copy(q.pos).addScaledVector(q.vel,travel);
   p.y-=22*u*u;
@@ -115,7 +118,7 @@ function makeRoof(){
       temp.scale.setScalar(size);
       temp.quaternion.setFromAxisAngle(q.axis,q.spin*Math.max(0,dt));
       temp.updateMatrix();
-      const hot=q.heat*smoothstep(-.062,.020,dt)*(1-smoothstep(.045,q.life,dt));
+      const hot=q.heat*smoothstep(0,.020,dt)*(1-smoothstep(.045,q.life,dt));
       tile.setXYZW(count,tiles[q.tile],hot,q.tile>=5?hot:0,q.turn);
       mesh.setMatrixAt(count++,temp.matrix);
     }

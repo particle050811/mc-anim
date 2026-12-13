@@ -53,14 +53,13 @@ void main(){
   if((kind==3.||kind==5.)&&color.a<.3)discard;
   vec3 n=normalize(normalW);
   vec3 eye=normalize(viewRay);
-  float impact=smoothstep(-.035,.05,age)*(1.-smoothstep(.08,.38,age));
+  float impact=smoothstep(0.,.05,age)*(1.-smoothstep(.08,.38,age));
   float leading=max(0.,dot(n,normalize(velocity)));
   float rim=pow(1.-max(0.,dot(eye,n)),3.);
   float glimmer=clamp(.7*rim+.94*leading+.15*info.w-.06,.0,1.);
   float key=max(0.,dot(n,normalize(vec3(-.62,.37,.68))));
   vec3 c=color.rgb;
   if(kind==4.)c=mix(c,vec3(.59,.77,1.),.45);
-  if(kind==3.||kind==5.||kind==1.)c*=vec3(.38,.81,.42);
   vec3 light=vec3(.48,.22,.25)+vec3(.86,.47,.13)*key+vec3(.21,.3,.38)*max(n.y,0.);
   c*=light*(info.y>0.?1.62:1.);
   float heat=glimmer*(.19+.81*preheat);

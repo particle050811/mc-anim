@@ -1,3 +1,4 @@
+import { DistantIslands } from './天境远岛.tsx';
 // 同一批实地盒体供高空俯冲、岛群翻覆和林海再入使用。几何带局部初始坐标，爆开时岩纹和菌膜随方块运动。
 import { useEffect,useMemo } from 'react';
 import * as T from 'three';
@@ -57,12 +58,21 @@ void main(){
   float kind=info.x;
   vec3 color=paint.rgb;
   float crystal=0.;
-  if(kind>2.5&&kind<3.5||kind>4.5&&kind<5.5){
-    if(paint.a<.28)discard;
-    if((info.w==15.||info.w==14.||info.w==16.))color*=vec3(.19,.71,.35);
+  if(kind==3.||kind==5.){
+    // 镂空冠层按覆盖率收细。远处草丛低于一个像素时并回菌床，避免整片发黑或反复闪点。
+    float coarse=smoothstep(.14,.82,f);
+    if(paint.a<mix(.45,kind==3.?.32:.48,coarse))discard;
+    color/=max(.48,paint.a);
+  }
+  if(kind==3.||kind==8.){
+    // 孢子原图菌根附在寄染叶片和原木上，跟随初始格心翻覆。晶叶树的凋败木冠亮于周围的寄染木。
+    float veinPatch=colonyBand(grid+17.,.068,f);
+    vec4 roots=textureLod(tiles,vec3(tileUv.xy,${tissueLayer+1}.),clamp(log2(max(f*16.,1.)),0.,4.));
+    float spot=smoothstep(.34,.79,veinPatch)*(.47+.23*step(7.5,kind));
+    color=mix(color,roots.rgb/max(.32,roots.a),spot*roots.a);
+    color*=mix(vec3(.75,.55,.61),vec3(1.19,.78,.77),veinPatch);
   }
   if(kind>3.5&&kind<4.5)color=mix(color,vec3(.28,.53,.81),.48)*.62;
-  if(kind==1.&&localFace.y>0.)color*=vec3(.49,.93,.66);
   if(kind==6.)crystal=1.6;
   if(kind==7.)color=vec3(.06,.21,.61);
   float age=skyTime-1.4;
@@ -155,6 +165,7 @@ export function AetherField({sec}:{sec:number}){
   field.skyTime.value=sec;
   return <>
     <primitive object={field.mesh} dispose={null}/>
+    <DistantIslands surface={field.mesh.material} geometryOf={geometryOf}/>
     {sec>3.49&&<AirBreak source={field.source} sec={sec}/>}
   </>;
 }

@@ -8,7 +8,7 @@ import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
 import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形视图.ts';
 import { landingCameraTime, landingRig } from './落地计划.ts';
 import { ringUnit } from './末地规模.ts';
-import { roofRig } from './穹顶轨道.ts';
+import { earthPursuit, roofRig } from './穹顶轨道.ts';
 import { pillarLens,pillarDuration } from './星图机位.ts';
 import { terrainIds, type PackedRealm, type Realm } from './地形包.ts';
 
@@ -212,7 +212,8 @@ export function diveRig(sec:number) {
 
 
 const followPath = (realm: Realm, sec: number) => {
-  if (realm==='nether' && sec<0) return roofRig(sec,tracks.nether);
+  if (realm==='earth' && sec>1.4 && sec<4.6) return earthPursuit(sec,tracks.earth);
+  if (realm==='nether' && sec<1.29) return roofRig(sec,tracks.nether);
   if (realm==='end' && sec<1.4) return diveRig(sec);
   if (realm==='end' && sec>1.79) {
     // 先随飞溅的末地石同行，再抬升交代整个外岛的贯穿范围。

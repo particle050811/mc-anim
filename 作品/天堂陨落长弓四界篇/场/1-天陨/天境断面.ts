@@ -45,7 +45,7 @@ export function islandSurface(){
 
 const sites=scars('sky');
 // 以坐标为锚挑选裂面。一片内的树冠、地基、柱廊同转同落，近处冲击则以实测的波前逐列剥离。
-function plateAt(x:number,y:number,z:number,tag:number){
+export function plateAt(x:number,y:number,z:number,tag:number){
   const a=Math.floor((x+center[0])/8)*8+4,b=Math.floor((z+center[2])/8)*8+4;
   const wobble=5*Math.sin(a*.051+b*.038);
   const step=tag===2?24:tag?32:64;

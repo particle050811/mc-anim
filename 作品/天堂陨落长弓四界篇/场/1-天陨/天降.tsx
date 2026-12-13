@@ -26,9 +26,9 @@ const fragments = Array.from({ length: 138 }, () => {
 export function Fallout({ realm, sec }: { realm: Realm; sec: number }) {
   const top=realm==='sky'?protoCrown:8.91, flashAge=top/340;
   const lead = sec - scars(realm)[0].at + flashAge;
-  if (lead < -.18 || lead > .45) return null;
-  const hover = smoothstep(-.18, -.006, lead) * (1 - smoothstep(.012, .05, lead));
-  const crack = smoothstep(-.018, .002, lead) * (1 - smoothstep(.002, .165, lead));
+  if (lead < -1e-6 || lead > .45) return null;
+  const hover = 1 - smoothstep(.012, .05, lead);
+  const crack = 1 - smoothstep(.002, .165, lead);
   const items: GlowItem[] = [
     { a: [0, top, 0], w: 3.6, color: blue, alpha: hover * .32 },
     { a: [0, top, 0], w: 1.12, color: white, alpha: crack * 2.61, hot: .9 },
@@ -52,13 +52,8 @@ export function Fallout({ realm, sec }: { realm: Realm; sec: number }) {
 const lightColor = { nether: '#ff772b', end: '#cfa2ff', sky: '#8ee2ff', earth: '#ffb77d' };
 export function fallingLights(realm: Realm, sec: number): FxLight[] {
   const t = sec - scars(realm)[0].at;
-  if (t < -.28 || t >= .42) return [];
-  if (t < -1e-6) {
-    return [{
-      at: [0, Math.min(14, Math.max(1.7, (realm==='sky'?cloudArrowHeight:islandArrowHeight)(sec) + .27)), 0], distance: 24,
-      color: '#a8e3ff', intensity: 98 * smoothstep(-.28, -.057, t),
-    }];
-  }
+  // 飞行中的主体由光尾标识。禁止把点光钉在落区上空或把未到达的地面提前照亮。
+  if (t < -1e-6 || t >= .42) return [];
   // 着地后白核灯接手，三盏余光从中心稍远处向外追地层。主灯和余光共用五个灯位。
   const lights: FxLight[] = [];
   const intensity = 52 * smoothstep(.014, .084, t) * (1 - smoothstep(.11, .42, t));

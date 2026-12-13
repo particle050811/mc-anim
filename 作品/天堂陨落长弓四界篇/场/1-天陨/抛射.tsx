@@ -12,6 +12,7 @@ import fibrous from 'asset:贴图/天陨/fibrous_flesh';
 import { surface, type Realm } from './地形.ts';
 import { cutTime, ejectaSites, scars, frontRadius, waveRadius } from './地壳.ts';
 import { vents } from './喷发.ts';
+import { faultRidges } from './岩层剥离.ts';
 
 type Scar = ReturnType<typeof scars>[number];
 type Skin = readonly [side: number, top: number, bottom: number];
@@ -22,17 +23,16 @@ const tile = (name: string) => {
   return index;
 };
 const stone = (name: string, top = name): Skin => [tile(name), tile(top), tile(top)];
-const grass: Skin = [tile('grass_block_side'), tile('grass_block_top'), tile('dirt')];
 const infected: Skin[] = [[-1,-1,-1],[-2,-2,-2],stone('nether_wart_block'),stone('blackstone','blackstone_top')];
 const endStone = stone('end_stone'), rock = stone('stone'), soil = stone('dirt');
-const magma = stone('magma'), lava = stone('lava_still'), moss = stone('moss_block');
+const magma = stone('magma'), lava = stone('lava_still');
 const netherrack = stone('netherrack'), blackstone = stone('blackstone','blackstone_top');
 const layers: Record<Realm, { cap: Skin[]; deep: Skin[]; seed: number }> = {
   nether: { cap: [netherrack,netherrack,netherrack,magma,blackstone],
     deep: [stone('basalt_side','basalt_top'),blackstone,netherrack,magma,netherrack,netherrack], seed: 856 },
   end: { cap: [endStone], deep: [endStone], seed: 2461 },
-  sky: { cap: [grass,grass,grass,soil], deep: [rock,rock,rock,rock,stone('diorite'),soil], seed: 5513 },
-  earth: { cap: [grass,moss,grass,soil,grass], deep: [rock,rock,rock,rock,stone('andesite'),rock,soil,stone('coal_ore')], seed: 379 },
+  sky: { cap: [infected[0],infected[1],rock,soil], deep: [rock,rock,rock,rock,stone('diorite'),soil], seed: 5513 },
+  earth: { cap: [infected[0],infected[1],rock,soil,infected[0]], deep: [rock,rock,rock,rock,stone('andesite'),rock,soil,stone('coal_ore')], seed: 379 },
 };
 
 type Motion = {
@@ -147,6 +147,35 @@ function fragments(realm: Realm) {
     }
   }
 
+  // 同一条撕裂带中的大小碎石有共同的初速度。细砾受阻快，在岩板后形成收尖的尾迹。
+  for(const {point,at,yaw,width,lift,sweep,seed:patchSeed} of faultRidges(realm)){
+    const random=mulberry32(patchSeed);
+    const [x,y,z]=point;
+    const arc=random()<.27?-1:1;
+    plate(point,at,yaw,width,sweep*.72,lift,random);
+    const shards=end?24:cave?14:21;
+    const first=pick(random,deep),second=pick(random,cap);
+    for(let k=0;k<shards;k++){
+      const u=k/shards;
+      const yawK=yaw+arc*(.036+.4*u)*(random()-.35);
+      const spread=width*(.16+u*1.42)*(random()-.5);
+      const sx=x-Math.sin(yawK)*spread,sz=z+Math.cos(yawK)*spread;
+      const liftAt=cutTime(realm,sx,sz);
+      if(!Number.isFinite(liftAt)||liftAt>at+.21)continue;
+      const size=width*(.091+(.8*random()+.18)*(1-u)**2*.74);
+      const distance=1.1-.72*u;
+      const kick=sweep*distance*(.72+random()*.84);
+      const up=lift*(.61+random()*.68)*(1.25-.72*u);
+      const start=Math.max(liftAt,at)+random()*.053;
+      const buried=u<.35;
+      const m=motion(random,[sx,y-size*(buried?1.25:.51),sz],start,yawK,size,kick,up,buried?'rock':'grit');
+      m.heat*=buried?1.6:.75;
+      m.gravity*=cave?1.9:1.28;
+      if(buried)m.life+=.33;
+      box(m,[0,0,0],[size*(.73+.62*random()),size*(.51+.36*random()),size],buried?first:second,.86+.17*random());
+    }
+  }
+
   const scatter=(p:V3,site:Scar,random:Rng,at=cutTime(realm,p[0],p[2]))=>{
     const [x,y,z]=p;
     if(used.has(key(x,z)))return;
@@ -155,7 +184,7 @@ function fragments(realm: Realm) {
     const dx=x-site.x,dz=z-site.z,r=Math.hypot(dx,dz);
     const near=Math.hypot(x,z)<10;
     // 近景只剥出几组有间隙的石群，低机位需要留出能看见冲击半径继续扩大的空隙。
-    const density=(cave?.24:.37)+.73*smoothstep(7,38,r);
+    const density=(cave?.31:.57)+.73*smoothstep(7,38,r);
     if(r>1.3&&density<1&&mulberry32(seed+key(x,z))()>density)return;
     const wide=smoothstep(14,end?151:79,r);
     const a=r===0?random()*Math.PI*2:Math.atan2(dz,dx);
@@ -163,11 +192,11 @@ function fragments(realm: Realm) {
     const crest=clamp01(.46+ridge*.66);
     const fall=!near&&random()<(sky?.62:end?.39:.19)*(1.21-crest*.8);
     const speed=(.54+random()*.66)*(1.23-clamp01(r/site.r)*.44);
-    const push=near?8:14+wide*(end?84:sky?34:42);
-    const lift=near?13:cave?24+wide*28:22+wide*(end?105:sky?71:61);
+    const push=near?11:18+wide*(end?96:sky?37:cave?51:88);
+    const lift=near?17:cave?26+wide*32:29+wide*(end?119:sky?71:93);
     const launch=fall?-(sky?74:end?54:26):lift*(.67+crest*.68);
     const capSkin=pick(random,random()<(near?.37:end?.15:.09)?infected:cap);
-    const step=1+Math.round(wide*(.32+random()*.68)*(end?6:sky?3:2.52));
+    const step=1+Math.round(wide*(.32+random()*.68)*(end?6:sky?3:cave?2.75:4.1));
     if(!near&&random()<(end?.073:.056)*(.38+1.34*crest)*smoothstep(10,26,r)){
       plate(p,at,a+ridge*.32,step,push*speed*(fall?.32:.78),launch*speed,random);
     }else if(!near||random()<.21||r<2){
@@ -208,7 +237,7 @@ attribute vec4 eBox;
 attribute vec4 eFace;
 attribute vec4 eForce;
 varying vec4 eSurface;
-varying vec4 eEmission;
+centroid varying vec4 eEmission;
 vec3 turnRock(vec3 p, vec3 axis, float c, float s) {
   return p*c + cross(axis,p)*s + axis*dot(axis,p)*(1.-c);
 }
@@ -261,9 +290,8 @@ uniform sampler2D malignantTissue;
 uniform sampler2D fibrousTissue;
 uniform float debrisCell;
 uniform vec3 heatColor;
-uniform float grassTop, grassSide, grassOverlay;
 varying vec4 eSurface;
-varying vec4 eEmission;
+centroid varying vec4 eEmission;
 `;
 
 const surfacePixel = /* glsl */ `
@@ -279,12 +307,6 @@ if (index < -.5) {
 } else {
   float lod = clamp(log2(max(.001,footprint*debrisCell)),0.,log2(debrisCell));
   rockColor = textureLod(debrisAtlas, atlasUv(index, sampleUv), lod).rgb;
-  vec3 green = vec3(.32,.78,.13);
-  if (abs(index-grassTop)<.5) rockColor *= green;
-  if (abs(index-grassSide)<.5) {
-    vec4 fringe = textureLod(debrisAtlas,atlasUv(grassOverlay,sampleUv),lod);
-    rockColor = mix(rockColor,fringe.rgb*green,fringe.a);
-  }
 }
 diffuseColor.rgb *= rockColor * eSurface.w;
 totalEmissiveRadiance += (.06+.94*rockColor)*heatColor*eEmission.x;
@@ -297,7 +319,7 @@ if(eEmission.y>.5) {
 }
 `;
 
-// 草皮和岩石直接读世界图集；寄染块也降级采样，免得机位升高后暗红纹理逐帧闪烁。
+// 原岩直接读世界图集；寄染块也降级采样，免得机位升高后暗红纹理逐帧闪烁。
 function tissueMap(uri: string) {
   const image = png(uri);
   const tex = new T.DataTexture(image.px,image.w,image.h,T.RGBAFormat);
@@ -327,7 +349,6 @@ function makeDebris(realm: Realm) {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,{
       sceneSec:clock, debrisAtlas:{value:atlas.original}, debrisCell:{value:atlas.cell},
-      grassTop:{value:grass[1]},grassSide:{value:grass[0]},grassOverlay:{value:tile('grass_block_side_overlay')},
       heatColor:{value:new T.Color().fromArray({nether:[3.2,.52,.052],end:[1.6,.58,2.2],sky:[.38,1.42,1.77],earth:[2.1,.88,.29]}[realm])},
       malignantTissue:{value:red}, fibrousTissue:{value:dark},
     });

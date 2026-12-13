@@ -1,4 +1,3 @@
-import { colors, type Glint } from './林地落点.ts';
 // 主世界的魔法星图试镜。外圈从星带中依次垂落，主光点继续飞向原来的实景机位。
 // 支持在星图或主世界局部原点单独叠放。以秒计时，Y 向上；附加图层不挂镜头和天空。
 import { useEffect, useMemo } from 'react';
@@ -7,7 +6,8 @@ import { clamp, lerp, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
-import { earthLights, scars } from '../../场/1-天陨/地壳.ts';
+import { scars } from './地壳.ts';
+import { colors, columnHeight, columnPower, earthLights, type Glint } from './林地落点.ts';
 import { infectionPattern } from '../../场/1-天陨/菌床.ts';
 import { scanLight, WorldScan } from './主界星图.tsx';
 
@@ -36,11 +36,10 @@ const tailEnd=(t:number)=>1-smoothstep(2.34,2.70,t);
 // 光束使用挖除表里的原始采样点，星图镜头的慢放只作用在相机上。
 export const trialPillars=earthLights;
 const lights=earthLights;
-const flash=(time:number)=>smoothstep(-.008,.013,time)*(1-smoothstep(.035,.171,time));
-const lifetime=(s:Glint,t:number)=>smoothstep(s.start,s.start+.028,t)*
-  (1-smoothstep(s.start+s.fall+s.hold*.29,s.start+s.fall+s.hold,t))*tailEnd(t);
+const flash=(time:number)=>time < -1.e-6 ? 0 : 1-smoothstep(.035,.171,time);
+const lifetime=(s:Glint,t:number)=>columnPower(s,t)*tailEnd(t);
 const fraction=(s:Glint,t:number)=>clamp((t-s.start)/s.fall,0,1);
-const edge=(s:Glint,t:number)=>s.height*(1-fraction(s,t)**1.35);
+
 
 // 纵向分片在同一世界竖线上取光。横向按透视宽度投影，远景细线保留最小像素覆盖。
 function columns(heightAt?:Layer['heightAt']){
@@ -56,23 +55,24 @@ function columns(heightAt?:Layer['heightAt']){
   const bed:number[]=[],color:number[]=[],notes:number[]=[],style:number[]=[];
   for(const s of lights){
     bed.push(s.x,s.y,s.z,s.height);
-    color.push(...s.tint,s.weight);
+    color.push(...s.tint);
     notes.push(s.start,s.fall,s.hold,s.phase);
-    style.push(heightAt?.(s.x,s.z)??s.y,s.major?1:0);
+    style.push(heightAt?.(s.x,s.z)??s.y);
   }
-  for(const [name,values,size] of [['bed',bed,4],['tone',color,4],['notes',notes,4],['pattern',style,2]] as const){
+  for(const [name,values,size] of [['bed',bed,4],['tone',color,3],['notes',notes,4],['pattern',style,1]] as const){
     geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(values),size));
   }
   geo.instanceCount=lights.length;
   return geo;
 }
 const beamVertex=/* glsl */`
-attribute vec4 bed,tone,notes;
-attribute vec2 pattern;
+attribute vec4 bed,notes;
+attribute vec3 tone;
+attribute float pattern;
 uniform float time,relief,actual,gain;
 varying vec4 source;
 varying vec3 radial;
-varying vec3 plume;
+varying vec2 plume;
 void main(){
   float since=time-notes.x;
   float age=since-notes.y;
@@ -81,29 +81,28 @@ void main(){
   if(life<.0001){gl_Position=vec4(2.,2.,2.,1.);return;}
   float front=1.-pow(fall,1.35);
   float level=mix(front,1.,position.y);
-  float y=mix(pattern.x*relief,bed.y,max(actual,fall))+level*bed.w;
+  float y=mix(pattern*relief,bed.y,max(actual,fall))+level*bed.w;
   vec3 v=(modelViewMatrix*vec4(bed.x,y,bed.z,1.)).xyz;
   vec3 up=mat3(modelViewMatrix)*vec3(0.,1.,0.);
   vec2 along=up.xy*(-v.z)+up.z*v.xy;
   vec2 normal=vec2(-along.y,along.x)/max(.001,length(along));
   float pixel=max(.003,-v.z/(360.*projectionMatrix[1][1]));
-  float width=clamp((3.6+tone.w*10.)*(.84+.44*level),3.*pixel,24.*pixel);
+  float width=clamp(19.*(.84+.44*level),5.*pixel,24.*pixel);
   v.xy+=position.x*normal*width;
   float fog=smoothstep(49.,204.,-v.z)*(1.-.64*smoothstep(920.,2180.,-v.z));
   radial=vec3(position.x,level,position.y);
   source=vec4(tone.rgb,life*fog);
-  plume=vec3(tone.w,age,notes.w);
+  plume=vec2(age,notes.w);
   gl_Position=projectionMatrix*vec4(v,1.);
 }`;
 const beamPixel=/* glsl */`
 uniform float time,opacity;
 varying vec4 source;
 varying vec3 radial;
-varying vec3 plume;
+varying vec2 plume;
 void main(){
   float r=abs(radial.x),h=radial.y;
-  float major=smoothstep(.84,1.34,plume.x);
-  float rush=sin(h*32.+time*47.+plume.z);
+  float rush=sin(h*32.+time*47.+plume.y);
   float streak=.89+.11*rush;
   float bank=exp(-r*r*4.9);
   float seam=exp(-r*r*46.);
@@ -112,10 +111,10 @@ void main(){
   float beam=smoothstep(.0,.026,1.-h)*(1.-smoothstep(.46,1.,h));
   // 多重采样时像素中心可位于极短的尖端三角形外。限制外插，避免辉光把单个负距离放大到满幅。
   float travel=exp(-clamp(radial.z,0.,1.)*22.);
-  float power=source.a*opacity*(.45+.7*plume.x)*beam;
-  float flare=exp(-abs(plume.y-.014)*26.);
-  vec3 glow=source.rgb*(bank*.129+seam*1.06+edge*.19*major)*streak;
-  glow+=mix(source.rgb,vec3(1.51,1.44,1.32),.61)*core*(.53+major*.65);
+  float power=source.a*opacity*1.48*beam;
+  float flare=plume.x<-.000001?0.:exp(-abs(plume.x-.014)*26.);
+  vec3 glow=source.rgb*(bank*.129+seam*1.06+edge*.19)*streak;
+  glow+=mix(source.rgb,vec3(1.51,1.44,1.32),.61)*core*1.18;
   glow+=source.rgb*(.3*bank+1.5*seam)*travel*(.75+flare);
   gl_FragColor=vec4(glow,clamp(power,0.,1.75));
 }`;
@@ -176,8 +175,7 @@ function Mist({t,sec,gain}:{t:number;sec:number;gain:number}){
   const stamps=useMemo(()=>clusters.slice(1).map(s=>new T.Vector4(s.x,s.z,0,s.r*.91)),[]);
   let k=0;
   for(const s of lights){
-    if(!s.major)continue;
-    const charge=smoothstep(s.start+.018,s.start+s.fall,t)*(1-smoothstep(s.start+s.fall+.029,s.start+s.fall+.41,t));
+    const charge=t<s.at-1e-6?0:1-smoothstep(s.at+.029,s.at+.41,t);
     stamps[k++].z=charge;
   }
   return <>{[0,1].map(layer=><mesh key={layer} renderOrder={14+layer} frustumCulled={false}>
@@ -187,41 +185,23 @@ function Mist({t,sec,gain}:{t:number;sec:number;gain:number}){
   </mesh>)}</>;
 }
 
-// 区域闪亮先于余光，地表浮起少量晶片。核光留在落格上，周围彩光向外分散。
+// 飞行核光落在格顶后，碰撞闪光、火星与地表贯穿在同一帧出现。
 function scintillation(t:number,relief:number,mix:number,amount:number,heightAt:Layer['heightAt']){
   const glints:GlowItem[]=[];
   for(const s of lights){
     const pulse=lifetime(s,t)*amount;
     if(pulse<.0005)continue;
     const floor=heightAt?lerp(heightAt(s.x,s.z)*relief,s.y,Math.max(mix,fraction(s,t))):s.y;
-    const age=t-s.start-s.fall;
-    const front=edge(s,t);
-    const high:V3=[s.x,floor+front+.3,s.z];
-    const w=s.weight;
+    const age=t-s.at;
+    const front=columnHeight(s,t);
+    const high:V3=[s.x,floor+front,s.z];
     const flare=flash(age);
-    const bright=pulse*(.19+.64*w)*smoothstep(.04,.217,w);
-    glints.push({a:high,w:3.4+3.8*w,color:pearl,alpha:bright*(.73+2.41*flare),hot:.33},
-      {a:high,w:9.6+13.7*w,color:s.tint,alpha:bright*(.43+.82*flare)});
-    if(age<-.011)continue;
+    const bright=pulse*1.13;
+    glints.push({a:high,w:8.98,color:pearl,alpha:bright*(.73+2.41*flare),hot:.33},
+      {a:high,w:29.7,color:s.tint,alpha:bright*(.43+.82*flare)});
+    if(age < -1.e-6)continue;
     const at:V3=[s.x,floor+2.8,s.z];
-    glints.push({a:at,w:16+49*w,color:s.tint,alpha:bright*(.13+.43*flare)});
-    if(!s.major){
-      // 次级光束也穿透地层。碰撞泛光收紧到格顶，火星速度和光柱本身的前进速度分开。
-      if(age<0)continue;
-      const dust=1-smoothstep(.024,.205,age);
-      const color:Rgb=[2.85,.79,.205];
-      const burst=amount*(.51+.62*w)*dust;
-      glints.push({a:at,w:8+21*w,color,alpha:burst*1.83,hot:.27});
-      for(let j=0;j<6;j++){
-        const angle=s.phase+j*2.4;
-        const radial=41+w*64+Math.sin(angle*3)*21;
-        const mark=(u:number):V3=>[s.x+Math.cos(angle)*radial*u,
-          floor+1.9+u*(97+63*Math.cos(angle*7)-164*u),s.z+Math.sin(angle)*radial*u];
-        glints.push({a:mark(age),b:mark(Math.max(0,age-.042)),w:1.27+.5*w,
-          color:j&1?color:pearl,alpha:burst*1.91});
-      }
-      continue;
-    }
+    glints.push({a:at,w:88,color:s.tint,alpha:bright*(.13+.43*flare)});
     for(let j=0;j<12;j++){
       const a=s.phase+j*2.4;
       const rise=Math.max(0,age)*(.79+.21*Math.cos(a*14.));

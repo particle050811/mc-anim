@@ -1,7 +1,6 @@
 // 由生成地壳.ts 实查原始地表。画面侧只读挖框和采样结果。
 // 地表在场内一律取方块顶面中心，挖框则是游戏格号，from 和 to 两端都含。
 // 冲击点、挖框和碎块来自同一组实地落点。所有击中列整列清空，包括下界的岩顶、熔岩和主世界的基岩。
-import { createImpacts, drillField } from './林地落点.ts';
 import { base64Bytes } from '@engine/core/base64.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInOutQuad, easeOutQuad, mulberry32 } from '@engine/core/数学.ts';
@@ -67,14 +66,13 @@ const duration = (realm: Realm, scar: Scar) => {
 // 岩板最先离开中心，断面扩张到边缘才逐渐停下。下方对同一条曲线求逆，保证抛射和挖除同拍。
 export const waveRadius=(realm:Realm,scar:Scar,sec:number)=>{
   const t=(sec-scar.at)/duration(realm,scar);
-  const factor=realm==='earth'?easeInOutQuad(t):.65*easeOutQuad(t)+.35*easeInOutQuad(t);
+  const factor=.65*easeOutQuad(t)+.35*easeInOutQuad(t);
   return scar.r*factor;
 };
 
 export const waveDelay=(realm:Realm,scar:Scar,distance:number)=>{
   const q=clamp01(distance/scar.r);
-  const t=realm==='earth'?(q<.5?Math.sqrt(q/2):1-Math.sqrt((1-q)/2)):
-    q<.6625 ? 2*q/(1.3+Math.sqrt(1.69+.2*q)) : 1-Math.sqrt((1-q)/1.35);
+  const t=q<.6625 ? 2*q/(1.3+Math.sqrt(1.69+.2*q)) : 1-Math.sqrt((1-q)/1.35);
   return duration(realm,scar)*t;
 };
 
@@ -86,12 +84,64 @@ const limits: Record<Realm, [number, number]> = {
   earth: [-64, 319],
 };
 const step = 4;
+// 以实测台地的落差控制薄弱方位。低处裂隙先贯通，山脊保留大块岩肩；
+// 同一张角度表用于方块挖除、星图轮廓、投影质心和抛出时刻，避免火焰边缘另画一圈。
+export const faultBins=256;
+const fractureMasks=new Map<Scar,Uint8Array>();
+function bearing(x:number,z:number){
+  return Math.floor((Math.atan2(z,x)/(2*Math.PI)+.5)*faultBins)%faultBins;
+}
+export function faultScale(realm:Realm,s:Scar){
+  const found=fractureMasks.get(s);
+  if(found)return found;
+  const profile=new Uint8Array(faultBins).fill(255);
+  fractureMasks.set(s,profile);
+  // 群岛已经按真实岛岸切断，保留其天然空隙与天境的分块倾覆。
+  if(realm!=='earth'&&realm!=='nether')return profile;
+  const relief=new Float32Array(faultBins);
+  const mass=new Float32Array(faultBins);
+  for(const [x,y,z] of surveyed(realm,s)){
+    const dx=x-s.x,dz=z-s.z;
+    if(dx*dx+dz*dz<.24*s.r*s.r)continue;
+    const k=bearing(dx,dz);
+    for(let i=-10;i<=10;i++){
+      const j=(k+i+faultBins)%faultBins,weight=11-Math.abs(i);
+      relief[j]+=(y-s.y)*weight;
+      mass[j]+=weight;
+    }
+  }
+  const seed=mulberry32(359+Math.round(s.survey*1000)+s.r*53);
+  const planes=Array.from({length:11},(_,i)=>({
+    angle:(i+.15+seed()*.7)*faultBins/11,
+    width:2.2+seed()*4.7,
+    gain:.093+seed()*.163,
+    shear:seed()<.5?-1:1,
+  }));
+  const phase=s.survey*9;
+  for(let k=0;k<faultBins;k++){
+    const a=((k+.5)/faultBins-.5)*2*Math.PI;
+    const strata=.861+.064*Math.sin(3*a+phase)+.06*Math.cos(5*a-phase)+.027*Math.sin(11*a+phase);
+    const shelf=Math.tanh((relief[k]/Math.max(mass[k],1))/18)*.057;
+    let split=0;
+    for(const line of planes){
+      const u=((k-line.angle+faultBins*1.5)%faultBins-faultBins/2)*line.shear;
+      split+=line.gain*(Math.exp(-Math.abs(u)/line.width)-.58*Math.exp(-Math.abs(u-line.width)/2.25));
+    }
+    const ledge=realm==='nether'?Math.round((strata+split-shelf)*16)/16:strata+split-shelf;
+    profile[k]=Math.round(255*Math.max(.66,Math.min(.998,ledge+(seed()-.5)*.034)));
+  }
+  return profile;
+}
+
+function scaleAt(realm:Realm,s:Scar,dx:number,dz:number){
+  return realm==='earth'||realm==='nether'?faultScale(realm,s)[bearing(dx,dz)]/255:1;
+}
+const cell=(v:number)=>Math.floor((v+.5)/step)*step;
 const within = (realm: Realm, scar: Scar, x: number, z: number) => {
   const dx = x + (step - 1) / 2 - scar.x, dz = z + (step - 1) / 2 - scar.z;
-  // 主世界第九坑靠第二坑的一侧留下连续岩梁，避免两个全高切口之间只剩一条直通虚空的窄缝。
-  if (realm === 'earth' && scar === sites.earth[8]) {
-    const neighbor = sites.earth[1]!;
-    if (Math.hypot(dx + scar.x - neighbor.x, dz + scar.z - neighbor.z) < neighbor.r + 8) return false;
+  if(realm==='earth'||realm==='nether'){
+    const extent=scar.r*scaleAt(realm,scar,dx,dz);
+    return dx*dx+dz*dz<=extent*extent;
   }
   const a = Math.atan2(dz, dx), phase = scar.survey * 9;
   const ripple = .5 + .18 * Math.sin(3 * a + phase) + .15 * Math.cos(7 * a - phase)
@@ -99,29 +149,23 @@ const within = (realm: Realm, scar: Scar, x: number, z: number) => {
   const extent = scar.r * (1 - ripple * (realm === 'end' ? .062 : .137));
   return dx * dx + dz * dz <= extent * extent;
 };
-
+export const scarContains=(realm:Realm,site:Scar,x:number,z:number)=>within(realm,site,cell(x),cell(z));
 // 大地崩解的染色器在可见波前外再留五米，盖过边缘整格取整和粗级边界。
 export const frontRadius = (realm: Realm, scar: Scar, sec: number) =>
   waveRadius(realm, scar, sec) * (1 + 5 / scar.r);
 
-/** 该局部坐标第一次贯穿的段内秒数，覆盖范围外为 Infinity。多个冲击相交时先到的一支生效。 */
-function fractureTime(realm: Realm, x: number, z: number): number {
-  const i = Math.floor(x + .5), j = Math.floor(z + .5);
-  const gx = Math.floor(i / step) * step, gz = Math.floor(j / step) * step;
-  let inside = false, first = Infinity;
-  for (const s of sites[realm]) {
-    const d = Math.hypot(i - s.x, j - s.z);
-    if (d > s.r + 5) continue;
-    if (!inside) inside = within(realm, s, gx, gz);
-    first = Math.min(first, s.at + waveDelay(realm, s, d / (1 + 5 / s.r)));
-  }
-  return inside ? first : Infinity;
-}
-
+/** 以场内坐标查询一列第一次失去支撑的时间。相邻冲击只有覆盖这一列时才能提前它。 */
 export function cutTime(realm: Realm, x: number, z: number): number {
-  const wall=fractureTime(realm,x,z);
-  if(realm!=='earth')return wall;
-  return Math.min(wall,forestDrills.arrival(Math.floor((x+.5)/step)*step,Math.floor((z+.5)/step)*step));
+  const i=Math.floor(x+.5),j=Math.floor(z+.5),gx=cell(i),gz=cell(j);
+  let first=Infinity;
+  for(const s of sites[realm]){
+    const dx=i-s.x,dz=j-s.z;
+    if(dx*dx+dz*dz>(s.r+5)**2||!within(realm,s,gx,gz))continue;
+    const fraction=scaleAt(realm,s,gx+1.5-s.x,gz+1.5-s.z);
+    const d=Math.hypot(dx,dz)/(fraction*(1+5/s.r));
+    first=Math.min(first,s.at+waveDelay(realm,s,d));
+  }
+  return first;
 }
 export const cutAt = (realm: Realm, x: number, z: number, sec: number) =>
   sec >= cutTime(realm, x, z);
@@ -129,15 +173,18 @@ export const cutAt = (realm: Realm, x: number, z: number, sec: number) =>
 const cachedCuts = new Map<Realm, LandmarkCutout[]>();
 
 // 按每道外岛贯穿口实际扫到的 4×4 柱求单箭投影。保留缺口与非圆边缘，暂不扣与相邻一击重叠的列。
-export function endStrikeAreas(){
-  return sites.end.map(s=>{
+function strikeAreas(realm:Realm){
+  return sites[realm].map(s=>{
     let area=0;
     for(let z=Math.floor((s.z-s.r)/step)*step;z<=s.z+s.r;z+=step)
       for(let x=Math.floor((s.x-s.r)/step)*step;x<=s.x+s.r;x+=step)
-        if(within('end',s,x,z))area+=step*step;
+        if(within(realm,s,x,z))area+=step*step;
     return area;
   });
 }
+
+export const earthStrikeAreas=()=>strikeAreas('earth');
+export const endStrikeAreas=()=>strikeAreas('end');
 
 /** 先合并不规则边缘内的重叠列，再把每行的连续格合成长条、前后相同的条并成盒。 */
 export function cuts(realm: Realm): LandmarkCutout[] {
@@ -157,11 +204,6 @@ export function cuts(realm: Realm): LandmarkCutout[] {
       if (row.size) rows.set(z, row);
     }
   }
-  if(realm==='earth')forestDrills.eachColumn((x,z)=>{
-    const row=rows.get(z)??new Set<number>();
-    row.add(x);
-    rows.set(z,row);
-  });
   const boxes: LandmarkCutout[] = [];
   const above = new Map<string, LandmarkCutout>();
   for (const z of [...rows.keys()].sort((a, b) => a - b)) {
@@ -479,14 +521,14 @@ const heights: Record<Realm, string[]> = {
   ],
 };
 
-const emitted = new Map<Scar, V3[]>();
+const sampled = new Map<Scar, V3[]>();
 
-/** 只取本次实际挖走的原始实体表面，排除熔岩、树冠、虚空和先前冲击已扫过的地点。 */
-export function ejectaSites(realm: Realm, scar: Scar): V3[] {
+/** 先按旧采样的接受顺序解码全部原始表面。筛选前不能改变取点游标，否则高度与格位会错配。 */
+function surveyed(realm: Realm, scar: Scar): V3[] {
   const index = sites[realm].findIndex((s) => s.x === scar.x && s.z === scar.z);
   const hit = sites[realm][index];
   if (!hit) throw new Error('冲击点不属于当前维度');
-  const prev = emitted.get(hit);
+  const prev = sampled.get(hit);
   if (prev) return prev;
   const points: V3[] = [], next = debrisCandidates(hit);
   for (const h of base64Bytes(heights[realm][index]!)) {
@@ -497,11 +539,17 @@ export function ejectaSites(realm: Realm, scar: Scar): V3[] {
       points.push([x, h - origins[realm][1], z]);
     }
   }
-  emitted.set(hit, points);
+  sampled.set(hit, points);
   return points;
 }
 
-// 只有林地需要在主箭落地之前看见成片预先贯穿的孔洞。主箭、其余三界仍由各自的时钟驱动。
-export const earthLights=createImpacts(sites.earth,s=>ejectaSites('earth',s),(x,z)=>fractureTime('earth',x,z));
-export const forestDrills=drillField(earthLights,step);
-export const firstDrill=Math.min(...forestDrills.list.map(p=>p.at));
+const emitted=new Map<Scar,V3[]>();
+export function ejectaSites(realm:Realm,scar:Scar):V3[]{
+  const prev=emitted.get(scar);
+  if(prev)return prev;
+  const pts=surveyed(realm,scar).filter(([x,,z])=>scarContains(realm,scar,x,z));
+  emitted.set(scar,pts);
+  return pts;
+}
+
+export const firstDrill=Math.min(...sites.earth.map(p=>p.at));

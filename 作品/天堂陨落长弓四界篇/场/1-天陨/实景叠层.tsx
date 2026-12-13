@@ -1,4 +1,4 @@
-// 两个时钟共享一个局部原点。相机沿慢放样条运动，七百处命中按实地挖除时间推进。
+// 两个时钟共享一个局部原点。相机沿慢放样条运动，十一处命中按实地挖除时间推进。
 import { useBypassTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { CrossingStars, groupMix, skyMix, starMix } from './跨星.tsx';
 import { ScanFigures } from './主界星图.tsx';
