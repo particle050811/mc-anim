@@ -9,7 +9,7 @@ import { cloudBase, cloudDepth } from '../../场/1-天陨/起弓点.ts';
 import { Clouds } from '../../场/1-天陨/体积云.tsx';
 import { locations } from '../../场/1-天陨/地形.ts';
 import { anchor, castPack, castView } from './地形视图.ts';
-import { cameraAt, castProps, flight, moonDir, stageYaw } from './机位.ts';
+import { cameraAt, castProps, flight, launchSurge, moonDir, stageYaw } from './机位.ts';
 import { Stage, Sky } from '../../场/1-天陨/星幕.tsx';
 import { WineFox, witchAt, grasp } from '../../场/1-天陨/酒狐.tsx';
 import { DistantMoons, launchSky as twilight, addLaunchTail, sparks, mint, violet, pearl, tau } from '../../场/1-天陨/穿云.tsx';
@@ -59,6 +59,12 @@ function Spell({time,sceneSec,state}:{time:number;sceneSec:number;state:ReturnTy
   // 特效的光芯覆盖到实际弦心。离弦帧与持弓最后一帧等长，之后顺势拉出尾迹。
   const core = launched ? tip.clone().addScaledVector(moonRay,-headOffset-hand.distanceTo(nock)) : nock;
   const scale = tip.distanceTo(core)/heavenLength;
+  // 交接时沿原稿保留光迹。蓄满时收细白芯和横向光翼，露出手背；飞出时回到原尺寸。
+  const heldGlow=power*(1-smoothstep(-.003,.016,age));
+  const length=scale*smoothstep(.12,.61,arrow);
+  // 特写里箭尾斜过下颌，略收横向宽度，让出拉弦的手指和嘴角。
+  const detail=smoothstep(5.85,5.92,sec)*(1-smoothstep(6.38,6.45,sec));
+  const span=length*(1-.47*heldGlow)*(1-.23*detail);
   const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0), axis);
   const latch=Math.exp(-(((sec-receivePose-.068)/.089)**2));
   glow(hand,.224,mint,.37*latch);
@@ -67,8 +73,8 @@ function Spell({time,sceneSec,state}:{time:number;sceneSec:number;state:ReturnTy
     const p=sparks[i], r=(.14+.65*p.seed)*Math.max(0,sec-receivePose);
     glow(orbit(hand,r,p.angle),p.width,i%4?mint:amber,latch,orbit(hand,1.8*r,p.angle));
   }
-  glow(jewel,.74,violet,.067+.13*ignite);
-  glow(jewel,.24,mint,.15*ignite);
+  glow(jewel,.59,violet,(.061+.10*ignite)*(1-.55*power));
+  glow(jewel,.18,mint,.12*ignite);
   // 水晶蓄光后从帽沿上方输送星屑。近处颗粒走得快，远处的先亮后消失。
   if (charge>0 || ignite>0) {
     const arc = new T.CubicBezierCurve3(jewel, jewel.clone().add(new T.Vector3(.44,.91,-.27)),
@@ -78,7 +84,7 @@ function Spell({time,sceneSec,state}:{time:number;sceneSec:number;state:ReturnTy
       const r = (.061+.12*p.seed)*Math.sin(Math.PI*t);
       const a = p.angle+t*6.28+sec*1.8;
       const pos = orbit(arc.getPoint(t),r,a);
-      glow(pos,p.width,i%5 ? mint:amber,charge*Math.sin(Math.PI*t)*.96,orbit(arc.getPoint(Math.min(1,t+.015)),r,a+.07));
+      glow(pos,p.width,i%5 ? mint:amber,charge*Math.sin(Math.PI*t)*(.86-.31*power),orbit(arc.getPoint(Math.min(1,t+.015)),r,a+.07));
     }
     for (let i=0;i<3;i++) {
       const radius = (.29+i*.126)*(1-.28*power);
@@ -93,7 +99,7 @@ function Spell({time,sceneSec,state}:{time:number;sceneSec:number;state:ReturnTy
         if (j%12===0) {
           glow(corner,.012,pearl,intensity*1.23,orbit(depth,radius+.036,t));
           glow(corner,.042,c,intensity*.31);
-          if (i===1) glow(corner,.005,c,intensity*.62,orbit(depth,radius,t+tau*3/8));
+          if (i===1&&j%24===0) glow(corner,.005,c,intensity*.22,orbit(depth,radius,t+tau*3/8));
         }
       }
     }
@@ -104,10 +110,10 @@ function Spell({time,sceneSec,state}:{time:number;sceneSec:number;state:ReturnTy
       glow(orbit(center,r,a),p.width*.68,i%3 ? violet:mint,power*.77*Math.sin(Math.PI*t),orbit(center,r+.034,a-.056));
     }
   }
-  glow(tip,.14,mint,arrow*(.49+power*.64+flash));
+  glow(tip,.14-.037*heldGlow,mint,arrow*(.49+power*.49+flash));
   glow(tip,.039,pearl,arrow*(1.8+flash));
-  glow(core,.026,mint,arrow*.95,tip);
-  glow(core,.008,pearl,arrow*1.47,tip);
+  glow(core,.026,mint,arrow*.95*(1-.37*heldGlow)*(1-.31*detail),tip);
+  glow(core,.008,pearl,arrow*1.47*(1-.34*heldGlow)*(1-.21*detail),tip);
   if (launched) {
     glow(shotOrigin,.67,mint,flash*.58);
     glow(shotOrigin,.24,pearl,flash*2.12);
@@ -129,9 +135,23 @@ function Spell({time,sceneSec,state}:{time:number;sceneSec:number;state:ReturnTy
         orbit(c.clone().addScaledVector(moonRay,-.08),r*.82,p.angle));
     }
     addLaunchTail(tip,moonRay,age,travel,orbit,glow);
+    // 延续人物腰边的两缕紫光，离开镜头前衰减。只在尾迹的外侧绕行，保留白色尖端。
+    const surge=launchSurge(age);
+    if(surge>0)for(const side of [-1,1]){
+      const helix=(u:number)=>{
+        const point=tip.clone().addScaledVector(moonRay,-.56-u*Math.min(travel,11));
+        return orbit(point,.075+u*.88,8.4*u-26*age+side*Math.PI/2);
+      };
+      for(let k=0;k<42;k++){
+        const t=k/42, a=helix(t), b=helix(t+1/42);
+        const alpha=surge*Math.sin(t*Math.PI);
+        glow(a,.028,violet,1.46*alpha,b);
+        glow(a,.101,violet,.11*alpha,b);
+      }
+    }
   }
   return <>
-    {arrow>.12 && <group position={tip} quaternion={rotation} scale={scale*smoothstep(.12,.61,arrow)}>
+    {arrow>.12 && <group position={tip} quaternion={rotation} scale={[length,span,span]}>
       <Arrow p={[-ARROW.tipAhead,0,0]} dir={[1,0,0]} spin={launched ? age*246:0}/>
     </group>}
     <GlowQuads items={gateItems(sceneSec,shotOrigin)} renderOrder={26} nearFade={[.48,1.32]}/>
@@ -218,7 +238,7 @@ export function Cast({sceneSec}:{sceneSec:number}) {
   const breath=smoothstep(0,.06,time-releaseSec)*(1-smoothstep(.054,.29,time-releaseSec));
   return <AbsoluteFill>
     <Stage optics={{focus:2.45,iris:.0057*portrait*smoothstep(grasp,grasp+.24,time),falloff:.51,
-        shutter:-.036*breath,centre:[.57,.59]}}
+        shutter:-.036*breath-.052*launchSurge(sceneSec-releaseSec),centre:[.57,.59]}}
       strength={.31+.14*state.power+.16*flash+.16*(1-smoothstep(5.36,5.71,skyTime))}>
       <Clearing sec={sec} time={time} sceneSec={sceneSec}>
         {sec>=4.62 && <DistantMoons center={moonPos} turn={moonRotation}>

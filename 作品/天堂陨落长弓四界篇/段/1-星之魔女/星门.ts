@@ -84,6 +84,27 @@ export function gateItems(sceneSec:number,origin:T.Vector3){
     }
   }
 
+  // 紫色流光沿腰侧收束，绕到背后再抬升，靠近镜头的半圈压在袖口下方。
+  const winding=ground*smoothstep(606/60,677/60,sceneSec)*(1-smoothstep(-.018,.062,age));
+  if(winding>.002)for(let i=0;i<2;i++){
+    const path=(u:number)=>{
+      const a=i*Math.PI+turn*(u*1.18-age*.81);
+      const r=.75-.20*u+.02*Math.sin(8*a+age);
+      const back=smoothstep(-.03,.58,-Math.cos(a));
+      return earth(r,a,.17+u*(.58+.72*back)).add(new T.Vector3(0,0,.16));
+    };
+    for(let j=0;j<72;j++){
+      const u=j/72;
+      const alpha=winding*Math.sin(Math.PI*u)**2;
+      const a=path(u),b=path((j+1)/72);
+      const glint=mod(u-.88*age+.37*i,1);
+      const hot=Math.exp(-(((glint-.41)/.086)**2));
+      line(a,b,.008,violet,alpha*(.29+.71*hot),.12);
+      line(a,b,.042,violet,.057*alpha);
+      if(j%3===0)line(a,undefined,.016,j%9?ice:gold,1.27*hot*alpha);
+    }
+  }
+
   for(const [index,g] of gates.entries()){
     const awake=smoothstep(g.start,g.start+.51,sceneSec);
     if(awake<=0)continue;
@@ -116,16 +137,16 @@ export function gateItems(sceneSec:number,origin:T.Vector3){
       // 八角各自有一枚方芒。内层连出星图，外层只留刻度与深处的连线。
       const head=point(a,1.032);
       const next=point(a+turn/8,.95);
-      const star=point(a+turn*3/8,.89);
+
       line(head,undefined,width*3.2,white,1.92*main,.56);
       line(head,undefined,width*11,g.ink,.29*main);
       const corners=[point(a,.88),point(a-.056,1.032),point(a,1.20),point(a+.056,1.032)];
       for(let k=0;k<4;k++)line(corners[k],corners[(k+1)%4],width*.74,g.ink,main);
       if(index===0){
-        line(head,next,width*.53,accent,.42*main);
-        line(point(a,.89),star,width*.57,g.ink,.49*main);
+        line(head,next,width*.53,accent,.28*main);
+        if(j%40===0)line(point(a,.89),point(a+turn*3/8,.89),width*.53,g.ink,.18*main);
       }
-      if(index===1)line(point(a,.91),point(a+turn/4,.91),width*.57,ice,.52*main);
+      if(index===1&&j%40===20)line(point(a,.91),point(a+turn/4,.91),width*.5,ice,.12*main);
     }
   }
 

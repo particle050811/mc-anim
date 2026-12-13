@@ -9,7 +9,7 @@ const alloy:Entry={
 };
 export const catalogue:Record<string,Entry>={
   '0':{material:'fading_matter',name:'渐消物质弓臂',ink:'#FFD4F9',tint:['#321039','#C27197','#FFFCFF'],
-    traits:[],note:'本片改编'},
+    traits:[]},
   '1':{material:'ten_thousand_souls',name:'万魂弓臂',ink:'#D3D0E8',tint:['#1A0D0B','#8B6145','#D3D0E8'],
     traits:[trait('miztinker:souleat','噬魂','#9400D3'),trait('miztinker:real_souleat','仍不满足','#4B0082'),trait('miztinker:real_souleat_realform','轻抚','#FFE4E1')]},
   '2':{material:'interdimensional_crystal',name:'苍星弓臂',ink:'#CD9BFE',tint:['#FFFFFF','#CD9BFE','#AF35E9'],

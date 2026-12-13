@@ -99,8 +99,10 @@ function draw(ctx:Canvas,sec:number,kind:ToolPanel){
     ctx.save();
     if(tick>.001){ctx.save();ctx.globalAlpha=tick*.16;rect(pane+6,y,w-15,21,readable(ink));ctx.restore();}
     icon(ctx,id,pane+16,y+10.15,15+tick,sec);
-    text(name,pane+27,y+1.3,readable(ink));
-    text('×'+count,pane+w-22,y+2.1,count>1?readable(ink):'#e5e5e5',true,count>1?7:6);
+    // 渐消物质没有原生特性。没有副行的零件将名字与数量居中，改编说明只放在逐格来源表。
+    const rowY=y+(traits.length||catalogue[id].note?0:4.9);
+    text(name,pane+27,rowY+1.3,readable(ink));
+    text('×'+count,pane+w-22,rowY+2.1,count>1?readable(ink):'#e5e5e5',true,count>1?7:6);
     let x=pane+27;
     if(traits.length){
       const n=font.textWidth(traits.map(t=>t.text).join(' · '));

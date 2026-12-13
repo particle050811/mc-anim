@@ -175,6 +175,11 @@ export const witchAt = (time: number, props: CastProps, mode: PoseMode = poseMod
       { name: 'parallel3', blendMode: '叠加' },
     ],
   }, Math.max(0,sec));
+  // 原待机动作在四秒附近连续眨眼。举弓时把这一小段眼部采样放在张眼处，让持弓层单独完成瞄准。
+  if(sec>3.8&&sec<4.60){
+    pose.RightEyelid={...pose.RightEyelid,scale:[1,1,1]};
+    pose.RightEyebrow={...pose.RightEyebrow,pos:[0,0,0]};
+  }
   // 原包中两层常驻法阵独立于人物根节点，下方复用其网格和 UV 单独压暗。
   for (const name of ['Mweapon','weapon2','weapon3','mofazhang2','ysmGlowdamofazhen','ysmGlowdamofazhen2',
     'ysmGlowdamofazhen3','mofazhen_','MfazhenL','MfazhenR']) pose[name] = { scale: 0 };
@@ -198,6 +203,8 @@ export const witchAt = (time: number, props: CastProps, mode: PoseMode = poseMod
   pose.Root.pos = new T.Vector3().fromArray(pose.Root.pos!).add(waist).toArray();
   addRotation('UpBody',body);
   addRotation('UpperBody',chest);
+  // 满势时收住过度的转头，侧前镜头才能越过鬓发看见两眼。肩膀和手的求解保持原值。
+  if(mode==='step')glance.y+=19*smoothstep(4.81,5.86,sec);
   addRotation('Head',glance);
   pose.DownBody = {rot:[0,motion.hips,0]};
   poseLimb(pose,'Left',leftBoot,vec(-.31-.34*flare,0,-1),rad(7));
@@ -288,6 +295,10 @@ export function WineFox({time,state,sceneSec}:{time:number;state:ReturnType<type
   const sec = time-poseOrigin;
   const blade=smoothstep(5.335,5.63,sceneSec-craftExtension);
   const ignite = smoothstep(receivePose,2.72,sec)*(1-smoothstep(2.72,3.4,sec));
+  // 水晶在接弓时让出帽檐，向星阵送光后回暗，法阵骨骼仍跟随同一中心。
+  const quiet=smoothstep(4.38,5.83,sec);
+  const gemScale=.77+.21*smoothstep(2.99,3.60,sec)-.32*quiet;
+  const energy=.77+.23*smoothstep(2.99,3.60,sec)-.57*quiet;
   return <group>
     <group visible={time>=grasp}>
     <GroundShadow at={leftBoot} yaw={rad(7)} wide={.35} long={.50} shade={.92}/>
@@ -297,19 +308,19 @@ export function WineFox({time,state,sceneSec}:{time:number;state:ReturnType<type
     <group rotation={[-Math.PI/2, 0, 0]}>
       <BedrockEntity model={model} scale={units} bonePose={pose} bendChains={chains} isGlowSkeleton={glowBone}/>
     </group>
-    <group position={jewel} rotation={[0, 1.96+.23*Math.sin(sec*1.12), 0]}>
+    <group position={jewel} scale={gemScale} rotation={[0, 1.96+.23*Math.sin(sec*1.12), 0]}>
       <group scale={.43+.032*ignite} rotation={[0, .27*Math.sin(sec*2), .13*Math.cos(sec*2.3)]}>
-        <ItemSprite layers={[{tex:gem}]} emissive={.22+.17*power}/>
+        <ItemSprite layers={[{tex:gem}]} emissive={(.22+.17*power)*energy}/>
       </group>
       <group scale={.92+.12*power} position={[0,0,-.07]} rotation={[0,0,.19*Math.sin(sec*1.41)]}>
-        <ItemSprite layers={[{tex:aura}]} emissive={.52+.21*power} opacity={.72}/>
+        <ItemSprite layers={[{tex:aura}]} emissive={(.52+.21*power)*energy} opacity={.72*energy}/>
       </group>
       {sigils.map((g,i) => <mesh key={i} geometry={g} position={[0,0,-.11-i*.016]}
         scale={i ? .026 : .019+.003*power} rotation={[0,0,(i ? -.58 : .28)*sec]}>
-        <meshBasicMaterial map={skinMap} transparent opacity={.17+.10*power+.11*ignite}
+        <meshBasicMaterial map={skinMap} transparent opacity={(.17+.10*power+.11*ignite)*energy}
           color={i ? '#9afcff' : '#c1a8ff'} depthWrite={false} side={T.DoubleSide}/>
       </mesh>)}
-      <GlowQuads items={[{a:[0,0,-.08], w:.43, color:[.064,.21,1.36], alpha:.16+.11*power+.18*ignite}]}/>
+      <GlowQuads items={[{a:[0,0,-.08], w:.43*gemScale, color:[.064,.21,1.36], alpha:(.16+.11*power+.18*ignite)*energy}]}/>
       <pointLight color="#68aaff" position={[.1,.075,-.48]} intensity={.13+.24*power+.27*ignite} distance={2.15}/>
     </group>
     </group>
