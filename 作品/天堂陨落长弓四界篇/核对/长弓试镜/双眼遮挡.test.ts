@@ -9,8 +9,7 @@ import { witchAt } from '../../场/1-天陨/酒狐.tsx';
 import { cameraAt,castProps } from '../../段/1-星之魔女/机位.ts';
 import { castingTime,exhibitClock,handoverSec,poseOrigin } from '../../场/1-天陨/时间线.ts';
 import { flexAt,relicGeometry } from '../../场/1-天陨/神弓.tsx';
-import { bowAt,bowMaskAt } from '../../场/1-天陨/长弓.tsx';
-import { classicCells,marrowCells,splitCells } from '../../场/1-天陨/星弓/像素弓臂.ts';
+import { samples } from './试样.ts';
 
 const model=raw as unknown as BedrockModel;
 const eyes=['ysmGlowRightEyePublic','ysmGlowLeftEyePublic'].map(name=>{
@@ -24,8 +23,9 @@ const eyes=['ysmGlowRightEyePublic','ysmGlowLeftEyePublic'].map(name=>{
 
 it('接弓至离弦近景中弓臂不挡双瞳，细弦扫过的时刻与过渡版一致',()=>{
   const material=new T.MeshBasicMaterial({side:T.DoubleSide});
-  const models=[undefined,classicCells(bowAt(0),bowMaskAt(0)),marrowCells(),splitCells()].map(cells=>{
-    const geo=relicGeometry(cells);
+  const control=samples['星银'];
+  const models=[control,...Object.values(samples).filter(item=>item!==control)].map(build=>{
+    const geo=relicGeometry(build());
     geo.morphAttributes.position=[geo.getAttribute('tension')];
     return {mesh:new T.Mesh(geo,material),body:[] as string[],thread:[] as string[]};
   });

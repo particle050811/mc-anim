@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { createContext, useContext } from 'react';
 import { parseAnimationFile, type SkeletonTable } from '@engine/anim/基岩动画.ts';
 import { animationPose, BedrockEntity } from '@engine/model/基岩实体.tsx';
 import { boneGeometry, type BedrockModel } from '@engine/model/基岩模型.tsx';
@@ -292,10 +291,7 @@ const skinMap = entityTexture(model.texture);
 const glowBone = (name: string) => name.startsWith('ysmGlow') && !name.includes('Tail');
 
 export { grasp };
-// 正片直接沿用原弓，试镜段通过上下文替换，和正片共用机位、手势、光效与交接姿态。
-export const HeldBow = createContext(HeavenBow);
 export function WineFox({time,state,sceneSec,floating=false}:{floating?:boolean;time:number;state:ReturnType<typeof witchAt>;sceneSec:number}) {
-  const Bow = useContext(HeldBow);
   const { pose, center, phase, power, bowRotation, jewel, artScale } = state;
   const sec = time-poseOrigin;
   const blade=smoothstep(5.335,5.63,sceneSec-craftExtension);
@@ -332,7 +328,7 @@ export function WineFox({time,state,sceneSec,floating=false}:{floating?:boolean;
     </group>
     </group>
     {blade>0 && <group position={center} quaternion={bowRotation} scale={artScale*blade}>
-      <Bow sec={sceneSec<receiveSec?Math.min(receiveSec,sceneSec+1/60):sceneSec} phase={phase} draw={state.draw} charge={power*.32+.43*(1-blade)}/>
+      <HeavenBow sec={sceneSec<receiveSec?Math.min(receiveSec,sceneSec+1/60):sceneSec} phase={phase} draw={state.draw} charge={power*.32+.43*(1-blade)}/>
     </group>}
   </group>;
 }

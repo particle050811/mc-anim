@@ -5,10 +5,10 @@ import { deg } from '@engine/core/数学.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
 import { png,crop } from '@engine/model/贴图.ts';
 import { modTools } from '../../段/1-无尽锻造/模组工具.ts';
-import { bowAt } from '../../场/1-天陨/长弓.tsx';
+import { bowAt,HeavenBow,BowLimbs } from '../../场/1-天陨/长弓.tsx';
 import { Stage,Lens } from '../../场/1-天陨/星幕.tsx';
 import { receiveSec } from '../../场/1-天陨/时间线.ts';
-import { bows } from '../../场/1-天陨/星弓/造型.tsx';
+import { samples } from './试样.ts';
 import { editions } from './机位表.ts';
 
 const tools=modTools.filter(tool=>['infinityPickaxe','infinitySword','infinityAxe'].includes(tool.key)).map(tool=>({
@@ -29,12 +29,9 @@ export function Lineup(){
       {original.map((item,i)=><group key={item.name} position={[column(i),.856,0]} scale={.84}>
         <ItemSprite layers={item.layers} emissive={.87}/>
       </group>)}
-      {editions.map((edition,i)=>{
-        const Bow=bows[edition];
-        return <group key={edition} position={[column(i),-.56,0]} scale={.84}>
-          <Bow sec={receiveSec}/>
-        </group>;
-      })}
+      {editions.map((edition,i)=><group key={edition} position={[column(i),-.56,0]} scale={.84}>
+        <BowLimbs.Provider value={samples[edition]}><HeavenBow sec={receiveSec}/></BowLimbs.Provider>
+      </group>)}
     </Stage>
     <AbsoluteFill style={{fontFamily:'sans-serif',color:'#f2f6ff'}}>
       {original.map(({name},i)=><div key={name} style={{

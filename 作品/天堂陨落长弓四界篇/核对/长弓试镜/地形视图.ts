@@ -5,6 +5,6 @@ import { previewAt } from './机位表.ts';
 
 export default defineTerrainView({width:1280,height:720,at:(sec,clock)=>{
   const shot=previewAt(sec);
-  if(shot.view==='studio')return [];
+  if(shot.view!=='cast'&&shot.view!=='closing')return [];
   return (shot.view==='cast'?cast:closing).at(shot.sec,clock);
 }});
