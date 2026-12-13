@@ -3943,3 +3943,292 @@
 ]
 ["sourcing"."artifacts"]
 "字体/天堂陨落长弓/试镜字" = "像素字.json"
+
+[["sourcing"]]
+"displayName" = "天陨天境地牢"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["aether"]
+"publicVersion" = "提取"
+"source" = "The Aether Team，The Aether 1.20.1-1.5.2 · https://modrinth.com/mod/aether/version/2411kUqF · SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/bronze_dungeon/boss_room.nbt", "src/数据/天境/bronze_dungeon/boss_room.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/bronze_dungeon/chest_room.nbt", "src/数据/天境/bronze_dungeon/chest_room.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/bronze_dungeon/end_corridor.nbt", "src/数据/天境/bronze_dungeon/end_corridor.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/bronze_dungeon/entrance.nbt", "src/数据/天境/bronze_dungeon/entrance.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/bronze_dungeon/lobby.nbt", "src/数据/天境/bronze_dungeon/lobby.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/bronze_dungeon/square_tunnel.nbt", "src/数据/天境/bronze_dungeon/square_tunnel.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/gold_dungeon/boss_room.nbt", "src/数据/天境/gold_dungeon/boss_room.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/gold_dungeon/island.nbt", "src/数据/天境/gold_dungeon/island.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/gold_dungeon/stub.nbt", "src/数据/天境/gold_dungeon/stub.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/gold_dungeon/tunnel.nbt", "src/数据/天境/gold_dungeon/tunnel.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/boss_door.nbt", "src/数据/天境/silver_dungeon/boss_door.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/boss_room.nbt", "src/数据/天境/silver_dungeon/boss_room.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/chest_room.nbt", "src/数据/天境/silver_dungeon/chest_room.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/door.nbt", "src/数据/天境/silver_dungeon/door.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/floor.nbt", "src/数据/天境/silver_dungeon/floor.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/rear.nbt", "src/数据/天境/silver_dungeon/rear.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/skeleton.nbt", "src/数据/天境/silver_dungeon/skeleton.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/staircase.nbt", "src/数据/天境/silver_dungeon/staircase.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/tall_staircase.nbt", "src/数据/天境/silver_dungeon/tall_staircase.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/test_door.nbt", "src/数据/天境/silver_dungeon/test_door.nbt"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "data/aether/structures/silver_dungeon/wall.nbt", "src/数据/天境/silver_dungeon/wall.nbt"],
+]
+["sourcing"."artifacts"]
+"数据/天境/bronze_dungeon/boss_room" = "src/数据/天境/bronze_dungeon/boss_room.nbt"
+"数据/天境/bronze_dungeon/chest_room" = "src/数据/天境/bronze_dungeon/chest_room.nbt"
+"数据/天境/bronze_dungeon/end_corridor" = "src/数据/天境/bronze_dungeon/end_corridor.nbt"
+"数据/天境/bronze_dungeon/entrance" = "src/数据/天境/bronze_dungeon/entrance.nbt"
+"数据/天境/bronze_dungeon/lobby" = "src/数据/天境/bronze_dungeon/lobby.nbt"
+"数据/天境/bronze_dungeon/square_tunnel" = "src/数据/天境/bronze_dungeon/square_tunnel.nbt"
+"数据/天境/gold_dungeon/boss_room" = "src/数据/天境/gold_dungeon/boss_room.nbt"
+"数据/天境/gold_dungeon/island" = "src/数据/天境/gold_dungeon/island.nbt"
+"数据/天境/gold_dungeon/stub" = "src/数据/天境/gold_dungeon/stub.nbt"
+"数据/天境/gold_dungeon/tunnel" = "src/数据/天境/gold_dungeon/tunnel.nbt"
+"数据/天境/silver_dungeon/boss_door" = "src/数据/天境/silver_dungeon/boss_door.nbt"
+"数据/天境/silver_dungeon/boss_room" = "src/数据/天境/silver_dungeon/boss_room.nbt"
+"数据/天境/silver_dungeon/chest_room" = "src/数据/天境/silver_dungeon/chest_room.nbt"
+"数据/天境/silver_dungeon/door" = "src/数据/天境/silver_dungeon/door.nbt"
+"数据/天境/silver_dungeon/floor" = "src/数据/天境/silver_dungeon/floor.nbt"
+"数据/天境/silver_dungeon/rear" = "src/数据/天境/silver_dungeon/rear.nbt"
+"数据/天境/silver_dungeon/skeleton" = "src/数据/天境/silver_dungeon/skeleton.nbt"
+"数据/天境/silver_dungeon/staircase" = "src/数据/天境/silver_dungeon/staircase.nbt"
+"数据/天境/silver_dungeon/tall_staircase" = "src/数据/天境/silver_dungeon/tall_staircase.nbt"
+"数据/天境/silver_dungeon/test_door" = "src/数据/天境/silver_dungeon/test_door.nbt"
+"数据/天境/silver_dungeon/wall" = "src/数据/天境/silver_dungeon/wall.nbt"
+
+[["sourcing"]]
+"displayName" = "天陨天境方块"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["aether"]
+"publicVersion" = "提取"
+"source" = "The Aether Team，The Aether 1.20.1-1.5.2 · https://modrinth.com/mod/aether/version/2411kUqF · SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/angelic_stone.png", "src/贴图/天境/angelic_stone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/carved_stone.png", "src/贴图/天境/carved_stone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/door.png", "src/贴图/天境/door.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/exclamation.png", "src/贴图/天境/exclamation.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/hellfire_stone.png", "src/贴图/天境/hellfire_stone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/light_angelic_stone.png", "src/贴图/天境/light_angelic_stone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/light_hellfire_stone.png", "src/贴图/天境/light_hellfire_stone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/lock.png", "src/贴图/天境/lock.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/pillar_carved.png", "src/贴图/天境/pillar_carved.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/pillar_side.png", "src/贴图/天境/pillar_side.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/pillar_top.png", "src/贴图/天境/pillar_top.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/sentry_stone.png", "src/贴图/天境/sentry_stone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/dungeon/treasure.png", "src/贴图/天境/treasure.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/aether_dirt.png", "src/贴图/天境/aether_dirt.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/aether_grass_block_side.png", "src/贴图/天境/aether_grass_block_side.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/aether_grass_block_snow.png", "src/贴图/天境/aether_grass_block_snow.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/aether_grass_block_top.png", "src/贴图/天境/aether_grass_block_top.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/ambrosium_ore.png", "src/贴图/天境/ambrosium_ore.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/berry_bush.png", "src/贴图/天境/berry_bush.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/berry_bush_stem.png", "src/贴图/天境/berry_bush_stem.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/blue_aercloud.png", "src/贴图/天境/blue_aercloud.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/cold_aercloud.png", "src/贴图/天境/cold_aercloud.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/crystal_fruit_leaves.png", "src/贴图/天境/crystal_fruit_leaves.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/crystal_leaves.png", "src/贴图/天境/crystal_leaves.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/decorated_holiday_leaves.png", "src/贴图/天境/decorated_holiday_leaves.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/enchanted_aether_grass_block_side.png", "src/贴图/天境/enchanted_aether_grass_block_side.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/enchanted_aether_grass_block_top.png", "src/贴图/天境/enchanted_aether_grass_block_top.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/golden_aercloud.png", "src/贴图/天境/golden_aercloud.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/golden_oak_leaves.png", "src/贴图/天境/golden_oak_leaves.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/golden_oak_log.png", "src/贴图/天境/golden_oak_log.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/golden_oak_sapling.png", "src/贴图/天境/golden_oak_sapling.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/gravitite_ore.png", "src/贴图/天境/gravitite_ore.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/holiday_leaves.png", "src/贴图/天境/holiday_leaves.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/holystone.png", "src/贴图/天境/holystone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/icestone.png", "src/贴图/天境/icestone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/mossy_holystone.png", "src/贴图/天境/mossy_holystone.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/potted_berry_bush.png", "src/贴图/天境/potted_berry_bush.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/potted_berry_bush_stem.png", "src/贴图/天境/potted_berry_bush_stem.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/purple_flower.png", "src/贴图/天境/purple_flower.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/quicksoil.png", "src/贴图/天境/quicksoil.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/skyroot_leaves.png", "src/贴图/天境/skyroot_leaves.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/skyroot_log.png", "src/贴图/天境/skyroot_log.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/skyroot_log_top.png", "src/贴图/天境/skyroot_log_top.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/skyroot_sapling.png", "src/贴图/天境/skyroot_sapling.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/stripped_skyroot_log.png", "src/贴图/天境/stripped_skyroot_log.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/stripped_skyroot_log_top.png", "src/贴图/天境/stripped_skyroot_log_top.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/white_flower.png", "src/贴图/天境/white_flower.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:aether}", "assets/aether/textures/block/natural/zanite_ore.png", "src/贴图/天境/zanite_ore.png"],
+]
+["sourcing"."artifacts"]
+"贴图/天境/angelic_stone" = "src/贴图/天境/angelic_stone.png"
+"贴图/天境/carved_stone" = "src/贴图/天境/carved_stone.png"
+"贴图/天境/door" = "src/贴图/天境/door.png"
+"贴图/天境/exclamation" = "src/贴图/天境/exclamation.png"
+"贴图/天境/hellfire_stone" = "src/贴图/天境/hellfire_stone.png"
+"贴图/天境/light_angelic_stone" = "src/贴图/天境/light_angelic_stone.png"
+"贴图/天境/light_hellfire_stone" = "src/贴图/天境/light_hellfire_stone.png"
+"贴图/天境/lock" = "src/贴图/天境/lock.png"
+"贴图/天境/pillar_carved" = "src/贴图/天境/pillar_carved.png"
+"贴图/天境/pillar_side" = "src/贴图/天境/pillar_side.png"
+"贴图/天境/pillar_top" = "src/贴图/天境/pillar_top.png"
+"贴图/天境/sentry_stone" = "src/贴图/天境/sentry_stone.png"
+"贴图/天境/treasure" = "src/贴图/天境/treasure.png"
+"贴图/天境/aether_dirt" = "src/贴图/天境/aether_dirt.png"
+"贴图/天境/aether_grass_block_side" = "src/贴图/天境/aether_grass_block_side.png"
+"贴图/天境/aether_grass_block_snow" = "src/贴图/天境/aether_grass_block_snow.png"
+"贴图/天境/aether_grass_block_top" = "src/贴图/天境/aether_grass_block_top.png"
+"贴图/天境/ambrosium_ore" = "src/贴图/天境/ambrosium_ore.png"
+"贴图/天境/berry_bush" = "src/贴图/天境/berry_bush.png"
+"贴图/天境/berry_bush_stem" = "src/贴图/天境/berry_bush_stem.png"
+"贴图/天境/blue_aercloud" = "src/贴图/天境/blue_aercloud.png"
+"贴图/天境/cold_aercloud" = "src/贴图/天境/cold_aercloud.png"
+"贴图/天境/crystal_fruit_leaves" = "src/贴图/天境/crystal_fruit_leaves.png"
+"贴图/天境/crystal_leaves" = "src/贴图/天境/crystal_leaves.png"
+"贴图/天境/decorated_holiday_leaves" = "src/贴图/天境/decorated_holiday_leaves.png"
+"贴图/天境/enchanted_aether_grass_block_side" = "src/贴图/天境/enchanted_aether_grass_block_side.png"
+"贴图/天境/enchanted_aether_grass_block_top" = "src/贴图/天境/enchanted_aether_grass_block_top.png"
+"贴图/天境/golden_aercloud" = "src/贴图/天境/golden_aercloud.png"
+"贴图/天境/golden_oak_leaves" = "src/贴图/天境/golden_oak_leaves.png"
+"贴图/天境/golden_oak_log" = "src/贴图/天境/golden_oak_log.png"
+"贴图/天境/golden_oak_sapling" = "src/贴图/天境/golden_oak_sapling.png"
+"贴图/天境/gravitite_ore" = "src/贴图/天境/gravitite_ore.png"
+"贴图/天境/holiday_leaves" = "src/贴图/天境/holiday_leaves.png"
+"贴图/天境/holystone" = "src/贴图/天境/holystone.png"
+"贴图/天境/icestone" = "src/贴图/天境/icestone.png"
+"贴图/天境/mossy_holystone" = "src/贴图/天境/mossy_holystone.png"
+"贴图/天境/potted_berry_bush" = "src/贴图/天境/potted_berry_bush.png"
+"贴图/天境/potted_berry_bush_stem" = "src/贴图/天境/potted_berry_bush_stem.png"
+"贴图/天境/purple_flower" = "src/贴图/天境/purple_flower.png"
+"贴图/天境/quicksoil" = "src/贴图/天境/quicksoil.png"
+"贴图/天境/skyroot_leaves" = "src/贴图/天境/skyroot_leaves.png"
+"贴图/天境/skyroot_log" = "src/贴图/天境/skyroot_log.png"
+"贴图/天境/skyroot_log_top" = "src/贴图/天境/skyroot_log_top.png"
+"贴图/天境/skyroot_sapling" = "src/贴图/天境/skyroot_sapling.png"
+"贴图/天境/stripped_skyroot_log" = "src/贴图/天境/stripped_skyroot_log.png"
+"贴图/天境/stripped_skyroot_log_top" = "src/贴图/天境/stripped_skyroot_log_top.png"
+"贴图/天境/white_flower" = "src/贴图/天境/white_flower.png"
+"贴图/天境/zanite_ore" = "src/贴图/天境/zanite_ore.png"
+
+[["sourcing"]]
+"displayName" = "天陨真菌地表"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["fungal-spore"]
+"publicVersion" = "提取"
+"source" = "Fungal Infection: Spore 2.2.0j，1.20.1 Forge · https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW · SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["python", "{脚本}/拷jar文件.py", "{jar:fungal-spore}", "assets/spore/textures/block/mycelium_block.png", "src/贴图/天陨/mycelium_block.png"],
+  ["python", "{脚本}/拷jar文件.py", "{jar:fungal-spore}", "assets/spore/textures/block/mycelium_roots.png", "src/贴图/天陨/mycelium_roots.png"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/mycelium_block" = "src/贴图/天陨/mycelium_block.png"
+"贴图/天陨/mycelium_roots" = "src/贴图/天陨/mycelium_roots.png"
+
+[["sourcing"]]
+"displayName" = "天陨雏型蜂巢思维"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["fungal-spore"]
+"publicVersion" = "提取"
+"source" = "Harbinger，Fungal Infection: Spore 2.2.0j，Forge 1.20.1。ProtoRenderer 常态使用 ProtoRedesign，ProtoMembraneLayer 叠受光薄膜。https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW · SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37"
+"license" = "LicenseRef-用户保留"
+"licenseParts" = { "model" = ["模型", "代码"] }
+"steps" = [
+  ["导出实体模型", "{jar:fungal-spore}", "src/雏型蜂巢思维.json", "proto=com.Harbinger.Spore.Client.Models.ProtoRedesign:createBodyLayer", "--贴图",
+    "皮肤=assets/spore/textures/entity/proto_remade.png", "膜=assets/spore/textures/entity/eyes/proto_membrane.png"],
+]
+["sourcing"."artifacts"]
+"模型/天陨/雏型蜂巢思维" = "src/雏型蜂巢思维.json"
+"贴图/天陨/雏型蜂巢思维" = "src/雏型蜂巢思维.皮肤.png"
+"贴图/天陨/雏型蜂巢思维膜" = "src/雏型蜂巢思维.膜.png"
+
+[["sourcing"]]
+"displayName" = "天陨天境浮岛"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["aether"]
+"publicVersion" = "提取"
+"source" = "The Aether Team，The Aether 1.20.1-1.5.2 · https://modrinth.com/mod/aether/version/2411kUqF · SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6 · Forge 47.4.10，天陨天境种子 12122026，结构开启"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["uv", "run", "-q", "--with", "numpy==2.4.6", "python", "{脚本}/天境浮岛.py", "{游戏}/取材服务端-天境/天陨天境/dimensions/aether/the_aether/region", "{jar:aether}", "src/数据/天境/浮岛.json"],
+]
+["sourcing"."artifacts"]
+"数据/天境/浮岛" = "src/数据/天境/浮岛.json"
+
+[["sourcing"]]
+"displayName" = "天陨四界字"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1 默认字体；GNU Unifont 15.0.06（资源索引 5 里的 unifont.zip）"
+"license" = "位图字 Mojang EULA；Unifont OFL-1.1 / GPL-2+ 带字体例外"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出像素字.py", "{jar:client-1.20.1}", "像素字.json", "{作品根}/界面/试镜字目.txt"],
+]
+["sourcing"."artifacts"]
+"字体/天陨/四界字" = "像素字.json"
+
+[["sourcing"]]
+"displayName" = "天陨四界工具栏"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["avaritia_legacy", "projecte_legacy", "lolipickaxe_legacy", "manaita_plus_legacy"]
+"publicVersion" = "提取"
+"visibility" = "提取"
+"source" = "神匠锻铸之砧追加工具。Avaritia 3.3.0.37、ProjectE PE1.4.1、LoliPickaxe 1.2.12、Manaita Plus 1.0.1 的 1.12.2 原图、中文名与原生动画。按产物回填各 jar 来源。"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/天陨四界工具栏.py", "{jar:avaritia_legacy}", "{jar:projecte_legacy}", "{jar:lolipickaxe_legacy}", "{jar:manaita_plus_legacy}", "{产物来源}"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/追加工具/世界崩解之镐" = "src/世界崩解之镐.png"
+"贴图/天陨/追加工具/寰宇支配之剑" = "src/寰宇支配之剑.png"
+"贴图/天陨/追加工具/寰宇支配之剑星光" = "src/寰宇支配之剑星光.png"
+"贴图/天陨/追加工具/星球吞噬之铲" = "src/星球吞噬之铲.png"
+"贴图/天陨/追加工具/自然荒芜之斧" = "src/自然荒芜之斧.png"
+"贴图/天陨/追加工具/地蕴复生之锄" = "src/地蕴复生之锄.png"
+"贴图/天陨/追加工具/炽焰之啄颅剑" = "src/炽焰之啄颅剑.png"
+"贴图/天陨/追加工具/红物质拳剑" = "src/红物质拳剑.png"
+"贴图/天陨/追加工具/红物质钉头锤" = "src/红物质钉头锤.png"
+"贴图/天陨/追加工具/氪金萝莉" = "src/氪金萝莉.png"
+"贴图/天陨/追加工具/砧板剑" = "src/砧板剑.png"
+"数据/天陨/追加工具帧序" = "src/追加工具帧序.json"
+
+[["sourcing"]]
+"displayName" = "天陨女巫界面"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["noita-wak", "noita-strings"]
+"publicVersion" = "提取"
+"source" = "Noita 9dbd52ced019，用户本机 data.wak 的库存栏、ARROW 法术与 translations/common.csv 的 zh-cn。仅在本机提取。"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出女巫界面.py", "ui",
+    "{jar:noita-wak}", "{jar:noita-strings}", "src/女巫界面"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/女巫界面" = "src/女巫界面.png"
+"数据/天陨/女巫界面" = "src/女巫界面.json"
+
+[["sourcing"]]
+"displayName" = "天陨女巫字库"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["noita-zhcn", "noita-font-zhcn", "noita-glyphs-zhcn", "noita-strings"]
+"publicVersion" = "提取"
+"source" = "Noita 9dbd52ced019，用户本机简中语言定义和对应 notosans_zhcn_48 字表与覆盖率。只取四界篇文案字。"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出女巫界面.py", "font",
+    "{jar:noita-zhcn}", "{jar:noita-font-zhcn}", "{jar:noita-glyphs-zhcn}", "{jar:noita-strings}",
+    "{作品根}/界面/试镜字目.txt", "src/女巫字库"],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/女巫字库" = "src/女巫字库.png"
+"字体/天陨/女巫字库" = "src/女巫字库.json"
+
+[["sourcing"]]
+"displayName" = "天陨工坊构件"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["tconstruct_legacy", "client-1.20.1", "资源索引-1.20.1"]
+"publicVersion" = "提取"
+"source" = "匠魂 2.13.0.183 机器模型、方块状态、熔融金属纹理和帧序。原版立方体父模型取客户端 1.20.1，橡木、铁块纹理取资源索引 5 的官方经典材质包。"
+"license" = "匠魂 MIT，原版材质和父模型按 Mojang EULA"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/匠魂工坊.py", "{jar:tconstruct_legacy}", "{jar:client-1.20.1}", "{jar:资源索引-1.20.1}", "src", "{产物来源}"],
+]
+["sourcing"."artifacts"]
+"模型/天陨/工坊构件" = "src/工坊构件.json"
+"贴图/天陨/工坊构件" = "src/工坊构件.png"
+"贴图/天陨/熔融金属" = "src/熔融金属.png"
+"贴图/天陨/熔融金属流动" = "src/熔融金属流动.png"

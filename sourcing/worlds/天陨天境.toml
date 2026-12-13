@@ -1,0 +1,31 @@
+# 用户 2026-12-13 指定用模组本身生成的三类地牢，只在这份独立天境存档打开结构。
+"displayName" = "天陨天境"
+"save" = "天陨天境"
+"server" = "取材服务端-天境"
+"dimension" = "aether:the_aether"
+"seed" = 12122026
+"generateStructures" = true
+"Forge" = "1.20.1-47.4.10"
+"mods" = ["aether"]
+"datapacks" = []
+
+[["pregen"."tile"]]
+"name" = "浮岛群"
+"center" = [-192, -208]
+"halfSide" = [512, 560]
+"basis" = "从天境天然生成的银、铜、金地牢和浮岛取材"
+
+["bake"]
+"包维度" = "天堂"
+"全高" = true
+"origin" = [0, 0, 0]
+"fill" = "aether:holystone[double_drops=true]"
+
+[["bake"."faithful"]]
+"name" = "群岛原貌"
+"boxes" = [-704, -768, 335, 367]
+"provenance" = "模组地牢及其天然浮岛"
+
+[["bake"."pack"]]
+"name" = "天陨天境"
+"source" = "The Aether 1.20.1-1.5.2 · 种子 12122026"

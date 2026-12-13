@@ -1,0 +1,114 @@
+# 资产表：模型。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "模型/角色/星之魔女"
+"category" = "模型"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/星之魔女.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/本源温床"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/肉块"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/血肉牛"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/血肉猪"
+"category" = "模型"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.json）"
+
+[["asset"]]
+id = "模型/天陨/一阶召唤柱"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.json）"
+
+[["asset"]]
+id = "模型/天陨/三阶召唤柱"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.json）"
+
+[["asset"]]
+id = "模型/天陨/二阶召唤柱"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.json）"
+
+[["asset"]]
+id = "模型/天陨/四阶召唤柱"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.json）"
+
+[["asset"]]
+id = "模型/天陨/邪狱龙"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/邪狱龙.json）"
+
+[["asset"]]
+id = "模型/天陨/凶裂兽"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/凶裂兽.json）"
+
+[["asset"]]
+id = "模型/天陨/被同化的牛"
+"category" = "模型"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/被同化的牛.json）"
+
+[["asset"]]
+id = "模型/天陨/雏型蜂巢思维"
+"category" = "模型"
+"source" = "提取:天陨雏型蜂巢思维@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Fungal Infection: Spore 2.2.0j，https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW ，SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37，ARR。取材记录（src/雏型蜂巢思维.json）"
+
+[["asset"]]
+id = "模型/天陨/工坊构件"
+"category" = "模型"
+"source" = "提取:天陨工坊构件@707107f746ff+56b71336d2b4+1374dd7c55cd"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "匠魂 2 Tinkers' Construct 1.12.2-2.13.0.183，https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483 ，SHA1 e37e1f05ad0eaf567497ce655bc877dc1778bd0f，MIT。"

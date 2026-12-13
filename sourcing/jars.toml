@@ -784,3 +784,111 @@
 "dest" = "缓存/mods/tinkerbetweenlands-0.6.10.jar"
 "license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "moos2333。https://github.com/moos2333/Betweenlands-Tinker/blob/c4b0af3f97f8daf0fc8c90fc0498ded1abd5ef72/LICENSE" }
 "purpose" = "核对 1.12.2 弦材是否注册、颜色和特性。只查数值，不运行程序或取用其素材。"
+
+[["mods"]]
+"id" = "aether"
+"displayName" = "天境 The Aether"
+"file" = "aether-1.20.1-1.5.2-neoforge.jar"
+"version" = "1.20.1-1.5.2"
+"dest" = "缓存/mods/aether-1.20.1-1.5.2-neoforge.jar"
+"download" = "https://cdn.modrinth.com/data/YhmgMVyu/versions/2411kUqF/aether-1.20.1-1.5.2-neoforge.jar"
+"sha256" = "b6b586eb6fdc9ce4b3645cab43642ba87817c5deadef4d87ab884e4fe20ef282"
+"sha1" = "e2fdd161f35ca1b6db774906e88e266d7f12eab6"
+"license" = { "代码" = "LGPL-3.0-only", "资源" = "LicenseRef-用户保留", "结构" = "LicenseRef-用户保留", "原文" = "Assets: All Rights Reserved; Code: LGPL-3.0", "依据" = "The Aether Team，包内 META-INF/mods.toml 与 https://github.com/The-Aether-Team/The-Aether#scroll-license-information 。用户 2026-12-13 指定本地原件用于本机非商用创作，未授予资源再分发权。" }
+"sourcePage" = "https://modrinth.com/mod/aether/version/2411kUqF"
+"purpose" = "天堂陨落长弓四界篇的真实天境地形、方块和地牢。使用原版的维度和结构生成器。"
+
+[["mods"]]
+"id" = "fungal-spore"
+"displayName" = "真菌感染：孢子 Fungal Infection: Spore"
+"file" = "spore_1.20.1_2.2.0j.jar"
+"version" = "1.20.1-2.2.0j"
+"dest" = "缓存/mods/spore_1.20.1_2.2.0j.jar"
+"download" = "https://cdn.modrinth.com/data/X661i40C/versions/PbOZOahW/spore_1.20.1_2.2.0j.jar"
+"sha256" = "d20c4be6606f9752ecfd964eba625363eb76a28e327d67fe6dda4be748401489"
+"sha1" = "d52e5d362e42e30bbfe05106ca8bf93b46729f37"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "原文" = "All Rights Reserved", "依据" = "Modrinth 项目 X661i40C 标注 ARR。用户 2026-12-13 指定本地原件用于本机非商用创作，未授予再分发权。" }
+"sourcePage" = "https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW"
+"purpose" = "天堂陨落长弓四界篇的雏型蜂巢思维、模型动画和地表菌根。"
+
+# 天陨四界工具栏复用已登记的 avaritia_legacy。其余三个模组来自 12-13 交接二。
+[["mods"]]
+"id" = "projecte_legacy"
+"displayName" = "等价交换 ProjectE"
+"file" = "ProjectE-1.12.2-PE1.4.1.jar"
+"version" = "1.12.2-PE1.4.1"
+"dest" = "缓存/mods/ProjectE-1.12.2-PE1.4.1.jar"
+"sha256" = "9a46c66e95487bcfb7d715650817a9c30df5c759013bb6cb0d3290b261212595"
+"sha1" = "f10e63fc3c4bf4d34acbfe06a180152dd5d29df1"
+"license" = { "代码" = "MIT", "资源" = "LicenseRef-用户保留", "原文" = "文件页标示 MIT，原图授权未单列", "依据" = "ProjectE 1.12.2 文件 2702991 标示 MIT。META-INF/NOTICE.txt 标明 Apache Commons Math，mcmod.info 同时列出 EE2 与 ProjectE 素材来源。仅登记本地提取，不分发字节。" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/projecte/files/2702991"
+"purpose" = "神匠锻铸之砧的红物质拳剑、红物质钉头锤图标"
+
+[["mods"]]
+"id" = "lolipickaxe_legacy"
+"displayName" = "氪金萝莉 LoliPickaxe"
+"file" = "LoliPickaxe-1.2.12-1.12.2.jar"
+"version" = "1.2.12-1.12.2"
+"dest" = "缓存/mods/LoliPickaxe-1.2.12-1.12.2.jar"
+"sha256" = "03be08eae81eeca3d203f72404133ede6f9130356a5406fa43e613a4ff3335c0"
+"sha1" = "1d61c335fa26a083191d88608dd56305db9d9eac"
+"license" = { "代码" = "GPL-3.0-only", "资源" = "LicenseRef-用户保留", "原文" = "GPL-3.0，原图未单列", "依据" = "用户 2026-12-13 交接二记录 IslenautsGK 的 GPL-3.0，jar 内未附授权文本。原图仅登记本地提取，不分发字节。" }
+"sourcePage" = "https://github.com/IslenautsGK/LoliPickaxe/releases/tag/1.2.12"
+"purpose" = "神匠锻铸之砧的氪金萝莉图标"
+
+[["mods"]]
+"id" = "manaita_plus_legacy"
+"displayName" = "更好的砧板 Manaita Plus"
+"file" = "Manaita Plus-1.12.2-1.0.1.jar"
+"version" = "1.12.2-1.0.1"
+"dest" = "缓存/mods/Manaita Plus-1.12.2-1.0.1.jar"
+"sha256" = "4202f18c37994903454495c5cf172835d473238ece2b8ab643544c45fc1ac081"
+"sha1" = "b7727386239b255f5260efeaef73c068bbafdfed"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-用户保留", "原文" = "All Rights Reserved", "依据" = "CurseForge 文件 2961616 的 License 字段。用户本机的 1.0.1 原件仅登记提取，不分发字节。" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/manaita-plus/files/2961616"
+"purpose" = "神匠锻铸之砧的砧板剑原图和原始帧序"
+
+[["mods"]]
+"id" = "noita-wak"
+"displayName" = "Noita 原数据包"
+"file" = "data.wak"
+"version" = "9dbd52ced019a643169a2db02f46c77f8766c6e5"
+"dest" = "缓存/noita/data.wak"
+"sha256" = "c95a0c01a55ec29267afef6bbec8a0cae0ba2b350638e2203674ed4dfb9227c3"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "依据" = "用户 2026-12-13 提供的 Noita 本机游戏原件，仅供四界篇本机界面取样，原件和取样不随仓库发布。" }
+
+[["mods"]]
+"id" = "noita-strings"
+"displayName" = "Noita 本机语言表"
+"file" = "common.csv"
+"version" = "9dbd52ced019a643169a2db02f46c77f8766c6e5"
+"dest" = "缓存/noita/translations/common.csv"
+"sha256" = "65bf2afded9ffaccb402eeae58685378448cf605c00ec0217d6da19869e9bc06"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "依据" = "用户 2026-12-13 提供的 Noita 本机游戏原件，仅供四界篇本机界面取样，原件和取样不随仓库发布。" }
+
+[["mods"]]
+"id" = "noita-zhcn"
+"displayName" = "Noita 简体中文配置"
+"file" = "zh-cn.xml"
+"version" = "9dbd52ced019a643169a2db02f46c77f8766c6e5"
+"dest" = "缓存/noita/translations/zh-cn.xml"
+"sha256" = "e6377050e3945630a644ec173002d8a085fe2425c859933b2c3a49f149ed448d"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "依据" = "用户 2026-12-13 提供的 Noita 本机游戏原件，仅供四界篇本机界面取样，原件和取样不随仓库发布。" }
+
+[["mods"]]
+"id" = "noita-font-zhcn"
+"displayName" = "Noita 简中位图索引"
+"file" = "notosans_zhcn_48.bin"
+"version" = "9dbd52ced019a643169a2db02f46c77f8766c6e5"
+"dest" = "缓存/noita/fonts/generated/notosans_zhcn_48.bin"
+"sha256" = "e446a664fe56e5e7e8dff1515f2032a8219a70e66576129b9050e2be8319ff5f"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "依据" = "用户 2026-12-13 提供的 Noita 本机游戏原件，仅供四界篇本机界面取样，原件和取样不随仓库发布。" }
+
+[["mods"]]
+"id" = "noita-glyphs-zhcn"
+"displayName" = "Noita 简中位图字集"
+"file" = "notosans_zhcn_48.png"
+"version" = "9dbd52ced019a643169a2db02f46c77f8766c6e5"
+"dest" = "缓存/noita/fonts/generated/notosans_zhcn_48.png"
+"sha256" = "31cd6741f5d94683267a96530253deb96424d9b1e08adc8047de996c3fbf01a6"
+"license" = { "代码" = "LicenseRef-用户保留", "资源" = "LicenseRef-用户保留", "依据" = "用户 2026-12-13 提供的 Noita 本机游戏原件，仅供四界篇本机界面取样，原件和取样不随仓库发布。" }

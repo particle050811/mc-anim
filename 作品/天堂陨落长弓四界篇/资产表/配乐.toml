@@ -1,0 +1,15 @@
+[["asset"]]
+id = "配乐/天堂陨落长弓-MI-RESPIRAR"
+"category" = "配乐"
+"source" = "手工:用户指定的 B 站 BV1mQyCzaES8，空心_c《MI RESPIRAR》，cid 43921772292，音频轨 30280。片头音乐从该音轨 42.25 秒开始。"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "第三方音乐，取自用户给的具体剪辑，其他版本的落点不通用。"
+
+[["asset"]]
+id = "配乐/天陨四界预混"
+"category" = "配乐"
+"source" = "手工:天堂陨落长弓四界独立混音。用户指定的 BV1mQyCzaES8 选曲、项目原声与自制的分界尾响。首拍从原曲 42.25 秒入，血月高音落在 15.75 秒。"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "48 kHz 两声道预混，素材权属沿用各轨登记。原曲尾句多留十二拍，林间穿地、末地定龙、岛群再入和天光均随画面配声。"
