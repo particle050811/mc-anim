@@ -16,7 +16,7 @@ type: project
 
 ## GitHub 留存（11-03）
 - 一版一个 Release，整个夹打成一个 tar 挂 mc-anim，不设 Latest（留给 `assets-v1`）。12-06 起开夹、挂 Release 用 `anim release new|upload`（tag 前缀在各作品 `随发布.toml` 的 `filmTag`，顺序见技能 film-release，细节 `anim help release`、`.agents/memory/决策/0020`）。
-- 推送 main、上传 Release 每次都先问用户；一次点头只管那一版。
+- 2026-12-13 起按 [AGENTS.md 的发布授权](../../../AGENTS.md#发布授权) 核对同一版的范围，流程见 film-release。
 - Release 说明只写内容和比上一版改了什么，不放用户原话（仓库公开）。
 - 坑（12-06）：GitHub Release 接口 502 时，`gh release create` 发布草稿那步失败会把草稿连附件删掉，等接口恢复重跑整条即可。
 

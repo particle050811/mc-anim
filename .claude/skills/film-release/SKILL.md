@@ -1,26 +1,24 @@
 ---
 name: film-release
-description: 用户说「发布」「发这一版」「挂 Release 留存」时用：开发布夹（成片、封面、标题简介、00-说明）和 GitHub 留存的先后顺序，哪几步每次先问用户。命令每一步查什么、做什么看 anim help release。
+description: 用户要求发布成片、本机归档、推送或 GitHub Release 时用。按仓库 AGENTS.md「发布授权」判断本版范围，命令参数查 anim help release。
 ---
 
 # 发布一版成片
 
-命令是 `anim release new|upload`，每一步查什么、做什么只写在 `anim help release`（设计和没做的见 `.agents/memory/决策/0020-发布命令.md`）。封面、标题、简介、发布版剪法的规矩在项目记忆 `.agents/memory/协作/release-folder.md`。
+先读仓库 `AGENTS.md` 的「发布授权」。内容要求见 `.agents/memory/协作/release-folder.md`，工具设计见 `.agents/memory/决策/0020-发布命令.md`。
 
-## 顺序
+## 本机发布
 
-1. 出交付：`anim film …` 或发布版剪辑 `anim film --cut <剪辑表>`，不加 `--draft`；用户看过、说发这一版。用户或负责整合的主 Agent 先把代码合进 main，再在主检出跑后面的步骤。
-2. 备封面：1920×1080 一张（画面没变就用上一版那张）。
-3. `anim release new <交付夹> --name <一句话> --cover <图>`，第一次发布加 `--blurb <文件>`。它说交付和代码对不上，就照现在的代码重出交付，不要绕过。
-4. 填 00-说明 那一条的「（待填）」：内容、用户原话、封面画面和做法、比上一版改了什么。标题、简介用户没让改就不动。
-5. 把命令打出来的投稿前提醒转给用户：传 B 站、抖音是用户自己做。
-6. GitHub 留存，每一步都等用户点头：
-   1. `anim check --all-works --release`；发布锁对不上，问用户后 `anim assets pack --upload`。
-   2. 问用户后推送 main。
-   3. `anim release upload <作品>/<夹>` 预演，写几句内容摘要用 `--notes` 给（不放用户原话，仓库公开），把预演给用户看。
-   4. 用户点头再加 `--apply`。
+1. 主检出合入定稿，用 `anim film …` 或 `anim film --cut <剪辑表>` 出交付。完成复查，不加 `--draft`。
+2. 准备 1920×1080 封面和文案。画面没变沿用原封面，未要求改文案时逐字沿用。
+3. `anim release new <交付夹> --name <一句话> --cover <图>`，首发加 `--blurb <文件>`。交付指纹不符就按当前代码重出。填好发布记录中的内容、用户原话、封面做法和本版变化。
+4. 给出发布夹与投稿提醒。仅要求本机发布时到这里完成，不追加 GitHub 授权问题。
 
-## 每次先问用户
+## 用户指定外发时
 
-- `git push`、`anim assets pack --upload`、`anim release upload --apply` 都是对外的，每次都问；上一次点过头不算这一次。
-- 没真发出去的发布夹要删，先问。
+1. 汇总本次已授权范围，核对作品、发布夹、仓库、要推的提交、标签和公开附件。先通过本地检查、远端只读查询和预演找出缺项。确有缺项就按 AGENTS.md 一次合并询问，避免逐命令弹窗。
+2. 推送前评审本次全部变更，跑 `anim check --all-works --release`。新增公开素材必须在授权范围内，按需执行 `anim assets pack --upload` 并复查。仅推送本版授权的提交，已在远端的无需推送。
+3. 挂 Release 前运行 `anim release upload <作品>/<夹> --notes <摘要文件>` 预演。摘要写内容和变化，不放用户原话。核对目标为定稿提交、附件为本版发布内容、保留旧版且不改 Latest。如预演提示将回退到 main，先核实目标，不能把旧提交当定稿。
+4. 给用户看预演摘要。已获本版对应授权且核对一致，直接加 `--apply`。核对 Release 地址、标签指向与附件摘要，确认写回发布记录。
+
+删除未发出的旧发布夹也须有明确授权。
