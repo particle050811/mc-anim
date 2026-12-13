@@ -849,6 +849,18 @@
 "purpose" = "神匠锻铸之砧的砧板剑原图和原始帧序"
 
 [["mods"]]
+"id" = "last_sword_legacy"
+"displayName" = "最终之剑 The Last Sword You Will Ever Need Mod"
+"file" = "The_Last_Sword_You_Will_Ever_Need_Mod-1.7.10-3.5.jar"
+"version" = "1.7.10-3.5"
+"dest" = "缓存/mods/The_Last_Sword_You_Will_Ever_Need_Mod-1.7.10-3.5.jar"
+"sha256" = "5164b7bd282ab610d68a5632e018c3690587e426ce03db3a719986f50b9de1f4"
+"sha1" = "2af516e11b19ecdfd30e11be714ee46e5259ac68"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-用户保留", "原文" = "All Rights Reserved", "依据" = "Modrinth 版本 2NifIlQl 标示 ARR。取自用户本机原包，按 SHA1 核对，仅登记提取，不分发字节。" }
+"sourcePage" = "https://modrinth.com/mod/the-last-sword-you-will-ever-need-mod/version/2NifIlQl"
+"purpose" = "神匠锻铸之砧的最终之剑最高阶原图。原包 DragonSword 注册名 dragonSwordAwesome，纹理 dna948:items/sword1。"
+
+[["mods"]]
 "id" = "noita-wak"
 "displayName" = "Noita 原数据包"
 "file" = "data.wak"

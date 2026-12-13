@@ -1362,12 +1362,12 @@ id = "贴图/天陨/追加工具/氪金萝莉"
 "note" = "氪金萝莉 LoliPickaxe 1.2.12-1.12.2，https://github.com/IslenautsGK/LoliPickaxe/releases/tag/1.2.12 ，SHA1 1d61c335fa26a083191d88608dd56305db9d9eac，GPL-3.0，原图未单列。"
 
 [["asset"]]
-id = "贴图/天陨/追加工具/炽焰之啄颅剑"
+id = "贴图/天陨/追加工具/最终之剑"
 "category" = "贴图"
-"source" = "提取:天陨四界工具栏@e37b89bf89d5"
-"license" = "MIT"
+"source" = "提取:天陨四界工具栏@5164b7bd282a"
+"license" = "LicenseRef-用户保留"
 "visibility" = "提取"
-"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+"note" = "最终之剑 The Last Sword You Will Ever Need Mod 1.7.10-3.5，https://modrinth.com/mod/the-last-sword-you-will-ever-need-mod/version/2NifIlQl ，SHA1 2af516e11b19ecdfd30e11be714ee46e5259ac68，ARR。最高阶 REALLY The Last Sword You Will Ever Need，assets/dna948/textures/items/sword1.png，原图 SHA256 631a34f4c42fb5774167aa9a95fb975e95354eac566f917f3e5cf9a88a0319f3。"
 
 [["asset"]]
 id = "贴图/天陨/追加工具/砧板剑"
@@ -1400,3 +1400,171 @@ id = "贴图/天陨/追加工具/自然荒芜之斧"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_grass_short5"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_grass_short5.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_grass_tall_bottom"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_grass_tall_bottom.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_grass_tall_top"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_grass_tall_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_leaves"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_leaves.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_cactus"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_cactus.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_cactus_bottom"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_cactus_bottom.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_cactus_top"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_cactus_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_leaves"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_leaves.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_leaves_opaque"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_leaves_opaque.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infestedtrunk"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infestedtrunk.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infestedtrunk_side"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infestedtrunk_side.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/parasitetrunk_deadhead"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/parasitetrunk_deadhead.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/parasitetrunk_deadhead_side"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/parasitetrunk_deadhead_side.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/growth_mycelium2"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/growth_mycelium2.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/mycelium_growths_big"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mycelium_growths_big.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rooted_mycelium"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rooted_mycelium.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_bush"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_bush.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_fern"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_fern.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_grass"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_grass.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_wood"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_wood.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_wood_top"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_wood_top.png）"

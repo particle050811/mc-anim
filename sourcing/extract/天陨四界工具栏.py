@@ -54,7 +54,20 @@ def export(jar: ZipFile, texture: str, label: str, sources: dict) -> dict:
     return {"sprite": entry, "sha1": hashlib.sha1(raw).hexdigest(), "size": size, "ticks": ticks}
 
 
-def main(avaritia: str, projecte: str, loli: str, manaita: str, provenance: str):
+def last_sword(file: str, sources: dict) -> dict:
+    # 1.7.10 通过代码选图。DragonSword 把 sword1 交给 Rank: AWESOME，普通十阶共用 sword。
+    # 原包只有英文语言表。中文随用户 12 月 13 日指定名称，原文留在来源记录。
+    with ZipFile(file) as jar:
+        names = jar.read("assets/dna948/lang/en_US.lang").decode("utf-8-sig").splitlines()
+        if "item.dragonSwordAwesome.name=REALLY The Last Sword You Will Ever Need" not in names:
+            raise ValueError("最终之剑的最高阶名称与原包不符")
+        layer = export(jar, "dna948:items/sword1", "最终之剑", sources)
+        if layer["size"] != 32 or layer["ticks"] != [0] or layer["sha1"] != "33a7c6d2f4423fcbcc556647d37773e3b056a76c":
+            raise ValueError("最终之剑没有匹配到原版最高阶图标")
+        return {"name": "最终之剑", "layers": [layer]}
+
+
+def main(avaritia: str, projecte: str, loli: str, manaita: str, sword: str, provenance: str):
     # 选普通镐和铲。无尽剑的模型有两个图层，各自使用自己的 .mcmeta。
     records = [
         (avaritia, "avaritia", "infinityPickaxe", "avaritia:infinity_pickaxe", "infinity_pickaxe", "pickaxe"),
@@ -62,7 +75,6 @@ def main(avaritia: str, projecte: str, loli: str, manaita: str, provenance: str)
         (avaritia, "avaritia", "infinityShovel", "avaritia:infinity_shovel", "infinity_shovel", "shovel"),
         (avaritia, "avaritia", "infinityAxe", "avaritia:infinity_axe", "type", "infinity_axe"),
         (avaritia, "avaritia", "infinityHoe", "avaritia:infinity_hoe", "type", "infinity_hoe"),
-        (avaritia, "avaritia", "skullfireSword", "avaritia:skullfire_sword", "type", "skull_sword"),
         (projecte, "projecte", "redKatar", "pe_rm_katar", "", "item.pe_rm_katar"),
         (projecte, "projecte", "redMorningStar", "pe_rm_morning_star", "", "item.pe_rm_morning_star"),
         (loli, "lolipickaxe", "loliPickaxe", "loliPickaxe", "", "loli_pickaxe"),
@@ -91,9 +103,10 @@ def main(avaritia: str, projecte: str, loli: str, manaita: str, provenance: str)
                     texture = f"{namespace}:{texture}"
                 layers.append(export(jar, texture, name if i == 0 else name + "星光", sources))
             tools[key] = {"name": name, "layers": layers}
+    tools["lastSword"] = last_sword(sword, sources)
     table = Path("src/追加工具帧序.json")
     table.write_text(json.dumps(tools, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    sources[table.as_posix()] = [avaritia, projecte, loli, manaita]
+    sources[table.as_posix()] = [avaritia, projecte, loli, manaita, sword]
     report = Path(provenance)
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

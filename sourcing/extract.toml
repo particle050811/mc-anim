@@ -4165,12 +4165,12 @@
 [["sourcing"]]
 "displayName" = "天陨四界工具栏"
 "work" = "天堂陨落长弓四界篇"
-"requires" = ["avaritia_legacy", "projecte_legacy", "lolipickaxe_legacy", "manaita_plus_legacy"]
+"requires" = ["avaritia_legacy", "projecte_legacy", "lolipickaxe_legacy", "manaita_plus_legacy", "last_sword_legacy"]
 "publicVersion" = "提取"
 "visibility" = "提取"
-"source" = "神匠锻铸之砧追加工具。Avaritia 3.3.0.37、ProjectE PE1.4.1、LoliPickaxe 1.2.12、Manaita Plus 1.0.1 的 1.12.2 原图、中文名与原生动画。按产物回填各 jar 来源。"
+"source" = "神匠锻铸之砧追加工具。Avaritia 3.3.0.37、ProjectE PE1.4.1、LoliPickaxe 1.2.12、Manaita Plus 1.0.1 的 1.12.2 原图和帧序，另取 1.7.10 最终之剑 3.5 的最高阶图标。按产物回填各 jar 来源。"
 "steps" = [
-  ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/天陨四界工具栏.py", "{jar:avaritia_legacy}", "{jar:projecte_legacy}", "{jar:lolipickaxe_legacy}", "{jar:manaita_plus_legacy}", "{产物来源}"],
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/天陨四界工具栏.py", "{jar:avaritia_legacy}", "{jar:projecte_legacy}", "{jar:lolipickaxe_legacy}", "{jar:manaita_plus_legacy}", "{jar:last_sword_legacy}", "{产物来源}"],
 ]
 ["sourcing"."artifacts"]
 "贴图/天陨/追加工具/世界崩解之镐" = "src/世界崩解之镐.png"
@@ -4179,7 +4179,7 @@
 "贴图/天陨/追加工具/星球吞噬之铲" = "src/星球吞噬之铲.png"
 "贴图/天陨/追加工具/自然荒芜之斧" = "src/自然荒芜之斧.png"
 "贴图/天陨/追加工具/地蕴复生之锄" = "src/地蕴复生之锄.png"
-"贴图/天陨/追加工具/炽焰之啄颅剑" = "src/炽焰之啄颅剑.png"
+"贴图/天陨/追加工具/最终之剑" = "src/最终之剑.png"
 "贴图/天陨/追加工具/红物质拳剑" = "src/红物质拳剑.png"
 "贴图/天陨/追加工具/红物质钉头锤" = "src/红物质钉头锤.png"
 "贴图/天陨/追加工具/氪金萝莉" = "src/氪金萝莉.png"
@@ -4232,3 +4232,73 @@
 "贴图/天陨/工坊构件" = "src/工坊构件.png"
 "贴图/天陨/熔融金属" = "src/熔融金属.png"
 "贴图/天陨/熔融金属流动" = "src/熔融金属流动.png"
+
+[["sourcing"]]
+"displayName" = "天陨寄染植被"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["srparasites"]
+"publicVersion" = "提取"
+"visibility" = "提取"
+"source" = "逃逸：寄生体 Scape and Run: Parasites 1.10.9 · https://modrinth.com/mod/scapeandrunparasites · SHA1 5d5ce93c51cbd91b048e25d97463583e83709789"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["导出模型", "{jar:srparasites}", "src",
+    "infested_leaves=assets/srparasites/textures/blocks/infested_leaves.png",
+    "infested_leaves_opaque=assets/srparasites/textures/blocks/infested_leaves_opaque.png",
+    "deadhead_leaves=assets/srparasites/textures/blocks/deadhead_leaves.png",
+    "infestedtrunk=assets/srparasites/textures/blocks/infestedtrunk.png",
+    "infestedtrunk_side=assets/srparasites/textures/blocks/infestedtrunk_side.png",
+    "parasitetrunk_deadhead=assets/srparasites/textures/blocks/parasitetrunk_deadhead.png",
+    "parasitetrunk_deadhead_side=assets/srparasites/textures/blocks/parasitetrunk_deadhead_side.png",
+    "deadhead_grass_tall_bottom=assets/srparasites/textures/blocks/deadhead_grass_tall_bottom.png",
+    "deadhead_grass_tall_top=assets/srparasites/textures/blocks/deadhead_grass_tall_top.png",
+    "deadhead_grass_short5=assets/srparasites/textures/blocks/deadhead_grass_short5.png",
+    "infested_cactus=assets/srparasites/textures/blocks/infested_cactus.png",
+    "infested_cactus_top=assets/srparasites/textures/blocks/infested_cactus_top.png",
+    "infested_cactus_bottom=assets/srparasites/textures/blocks/infested_cactus_bottom.png",
+  ],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/寄染植被/infested_leaves" = "src/infested_leaves.png"
+"贴图/天陨/寄染植被/infested_leaves_opaque" = "src/infested_leaves_opaque.png"
+"贴图/天陨/寄染植被/deadhead_leaves" = "src/deadhead_leaves.png"
+"贴图/天陨/寄染植被/infestedtrunk" = "src/infestedtrunk.png"
+"贴图/天陨/寄染植被/infestedtrunk_side" = "src/infestedtrunk_side.png"
+"贴图/天陨/寄染植被/parasitetrunk_deadhead" = "src/parasitetrunk_deadhead.png"
+"贴图/天陨/寄染植被/parasitetrunk_deadhead_side" = "src/parasitetrunk_deadhead_side.png"
+"贴图/天陨/寄染植被/deadhead_grass_tall_bottom" = "src/deadhead_grass_tall_bottom.png"
+"贴图/天陨/寄染植被/deadhead_grass_tall_top" = "src/deadhead_grass_tall_top.png"
+"贴图/天陨/寄染植被/deadhead_grass_short5" = "src/deadhead_grass_short5.png"
+"贴图/天陨/寄染植被/infested_cactus" = "src/infested_cactus.png"
+"贴图/天陨/寄染植被/infested_cactus_top" = "src/infested_cactus_top.png"
+"贴图/天陨/寄染植被/infested_cactus_bottom" = "src/infested_cactus_bottom.png"
+
+[["sourcing"]]
+"displayName" = "天陨腐朽植被"
+"work" = "天堂陨落长弓四界篇"
+"requires" = ["fungal-spore"]
+"publicVersion" = "提取"
+"visibility" = "提取"
+"source" = "真菌感染：孢子 Fungal Infection: Spore 1.20.1-2.2.0j · https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW · SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37"
+"license" = "LicenseRef-用户保留"
+"steps" = [
+  ["导出模型", "{jar:fungal-spore}", "src",
+    "rotten_grass=assets/spore/textures/block/rotten_grass.png",
+    "rotten_fern=assets/spore/textures/block/rotten_fern.png",
+    "rotten_bush=assets/spore/textures/block/rotten_bush.png",
+    "rotten_wood=assets/spore/textures/block/rotten_wood.png",
+    "rotten_wood_top=assets/spore/textures/block/rotten_wood_top.png",
+    "growth_mycelium2=assets/spore/textures/block/growth_mycelium2.png",
+    "mycelium_growths_big=assets/spore/textures/block/mycelium_growths_big.png",
+    "rooted_mycelium=assets/spore/textures/block/rooted_mycelium.png",
+  ],
+]
+["sourcing"."artifacts"]
+"贴图/天陨/寄染植被/rotten_grass" = "src/rotten_grass.png"
+"贴图/天陨/寄染植被/rotten_fern" = "src/rotten_fern.png"
+"贴图/天陨/寄染植被/rotten_bush" = "src/rotten_bush.png"
+"贴图/天陨/寄染植被/rotten_wood" = "src/rotten_wood.png"
+"贴图/天陨/寄染植被/rotten_wood_top" = "src/rotten_wood_top.png"
+"贴图/天陨/寄染植被/growth_mycelium2" = "src/growth_mycelium2.png"
+"贴图/天陨/寄染植被/mycelium_growths_big" = "src/mycelium_growths_big.png"
+"贴图/天陨/寄染植被/rooted_mycelium" = "src/rooted_mycelium.png"
