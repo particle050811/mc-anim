@@ -10,7 +10,7 @@ import station from 'asset:贴图/天陨/装配台';
 import panel from 'asset:贴图/天陨/材料栏';
 import { bowAt } from '../../场/1-天陨/长弓.tsx';
 import { drawToolSelection, toolSelections, type ToolPanel } from './工具选择.ts';
-import { assemblyTime,placementRate,offset,split,scrollAt,cell,installed,parts,placed,slot,partSprite,guiWidth,guiHeight,guiScale,detach } from './装配.ts';
+import { assemblyTime,slotRate,offset,split,scrollAt,cell,installed,parts,placed,slot,partSprite,guiWidth,guiHeight,guiScale,detach } from './装配.ts';
 const font=makePixelFont(fontData,'字体/天陨/四界字');
 const skins=new WeakMap<Png,HTMLCanvasElement>();
 function surface(tex:Png){
@@ -95,7 +95,7 @@ function draw(ctx:Canvas,sec:number,kind:ToolPanel){
   rows.forEach(({id,name,ink,traits,arrived,count},i)=>{
     const y=24.5+Math.floor((i-scroll)*rowPitch*scale)/scale;
     if(y<1||y>182)return;
-    const tick=1-smoothstep(0,.12,(sec-arrived)*placementRate);
+    const tick=1-smoothstep(0,.12,(sec-arrived)*slotRate(id));
     ctx.save();
     if(tick>.001){ctx.save();ctx.globalAlpha=tick*.16;rect(pane+6,y,w-15,21,readable(ink));ctx.restore();}
     icon(ctx,id,pane+16,y+10.15,15+tick,sec);

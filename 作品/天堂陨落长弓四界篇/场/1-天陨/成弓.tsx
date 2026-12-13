@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { loreStart, loreEnd, receiveSec, handoverSec } from './时间线.ts';
+import { loreStart, loreEnd, receiveSec } from './时间线.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
@@ -93,12 +93,11 @@ export function Kindling({time,ratio=1,showCore=true}:{time:number;ratio?:number
 type Exhibit={center:T.Vector3; bowRotation:T.Quaternion; artScale:number};
 export function exhibitAt<S extends Exhibit>(sec:number,rest:S,view:T.PerspectiveCamera):S{
   if(sec>=receiveSec-1/60-1e-8)return rest;
-  const open=smoothstep(handoverSec+.12,loreStart+.025,sec);
   const read=smoothstep(loreStart,loreEnd,sec);
   const dock=smoothstep(loreEnd,receiveSec-1/60,sec);
   const distance=2.46;
   const halfHeight=distance/view.projectionMatrix.elements[5];
-  const center=new T.Vector3(-.831*open*halfHeight,.015*Math.sin(read*tau)*halfHeight,-distance)
+  const center=new T.Vector3(-.072*halfHeight,.015*Math.sin(read*tau)*halfHeight,-distance)
     .applyMatrix4(view.matrixWorld).lerp(rest.center,dock);
   const bowRotation=view.quaternion.clone()
     .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),lerp(-.39,.18,read)))

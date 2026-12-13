@@ -1,24 +1,42 @@
-// 12 月 13 日。星空中先读法杖，再由始终施放的法术格带出独立提示，酒狐出现前退净。
+// 12 月 13 日按用户画的第 404 帧挪位。左列放宣告和箭，右列上特性下法杖，中央留给实物弓。
 // 布局按用户的 01-Noita法杖面板参考.png。框、图标、法术格和字形都取自本机游戏。
 // 这里接收全片秒，不能再经过酒狐的局部动作时钟。
 import { useLayoutEffect, useRef } from 'react';
 import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { loreEnd, loreStart } from '../../场/1-天陨/时间线.ts';
+import heavenPng from 'asset:贴图/天陨/天堂之箭';
 import { catalogue } from '../../场/1-天陨/材料.ts';
 import { mergeTraits } from '../../场/1-天陨/匠魂词条.ts';
 import { drawNoitaText, noitaTextWidth } from './女巫字库.ts';
 import {
-  drawNoitaArrow, drawNoitaFrame, drawNoitaIcon, drawNoitaSlot,
+  noitaBitmap, drawNoitaFrame, drawNoitaIcon, drawNoitaSlot,
   noitaAlways, noitaArrowRows, noitaWandRows, type NoitaIcon,
 } from './女巫原件.ts';
 
 type Ctx=CanvasRenderingContext2D;
 type Box={x:number; y:number; w:number; h:number};
 type Line=readonly [NoitaIcon,string,string];
-const width=610, height=680, pixel=3;
-const wand={x:7,y:25,w:330,h:320};
-const spell={x:348,y:215,w:241,h:310};
-const traitsBox={x:7,y:355,w:330,h:300};
+// 两个独立画布只占左右两列。按 1280×720 逻辑画幅布置，中间不建透明大画布。
+const width=360, height=720, pixel=3;
+const traitsBox={x:15,y:45,w:330,h:300};
+const wand={x:15,y:355,w:330,h:320};
+const spell={x:0,y:215,w:241,h:310};
+const spellScale=1.2;
+const heavenArrow=noitaBitmap(heavenPng);
+
+// 和星冠箭同取无尽贪婪 heavenarrow.png 的白青侧面。只画原图左上 16×5，避开尾截面和紫箭。
+// 法术格内净宽占八成。按实际画布像素整倍放大，保留一像素的箭杆和透明羽隙。
+function arrowSlot(ctx:Ctx,x:number,y:number){
+  const size=40;
+  drawNoitaSlot(ctx,x,y,size,true);
+  const {a,d,e,f}=ctx.getTransform();
+  const step=Math.round(a*size/20);
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.setTransform(step,0,0,step,Math.round((x+size/2)*a+e-8*step),Math.round((y+size/2)*d+f-2.5*step));
+  ctx.drawImage(heavenArrow(),0,0,16,5,0,0,16,5);
+  ctx.restore();
+}
 const traits=mergeTraits(catalogue);
 const commands=[
   ['让下界燃烧！','#ff8951'],
@@ -150,22 +168,20 @@ function wandCard(ctx:Ctx,t:number,focus:number){
   rows(ctx,noitaWandRows,false);
   drawNoitaIcon(ctx,'always',17,222,49/3,ice);
   drawNoitaText(ctx,noitaAlways,46,220,18.5,ink,true);
-  drawNoitaSlot(ctx,131,212,36,true);
-  drawNoitaArrow(ctx,134.67,215.67,86/3);
+  arrowSlot(ctx,129,210);
   // 容量为无限，底行展示八个空位。固定法术只放在上面的常驻格内。
   for(let i=0;i<8;i++) drawNoitaSlot(ctx,14+i*38,262,36,false);
   ctx.globalAlpha*=focus;
   const link=ctx.createLinearGradient(170,0,wand.w,0);
   link.addColorStop(0,'#9affff');link.addColorStop(.15,'#66bffdcc');link.addColorStop(1,'#bbeaff28');
   ctx.fillStyle=link;ctx.fillRect(171,229.67,wand.w-171,1);
-  star(ctx,172+148*smoothstep(.18,.78,t),230,4.5,ice);
+  star(ctx,320-148*smoothstep(.18,.78,t),230,4.5,ice);
   ctx.restore();
 }
 
 function arrowCard(ctx:Ctx,t:number){
   ctx.save();panel(ctx,spell,2.1*t-1.4);
-  drawNoitaSlot(ctx,12,21,38,true);
-  drawNoitaArrow(ctx,15.67,24.67,92/3);
+  arrowSlot(ctx,11,20);
   shine(ctx,'天堂之箭',59,28,21.5,ice,t*3.2-.88);
   rule(ctx,spell.w,62);
   effect.forEach((s,i)=>drawNoitaText(ctx,s,16,67+i*18,15.6,'#ffe3b3',true));
@@ -192,10 +208,10 @@ function affixCard(ctx:Ctx,t:number){
 }
 
 function invocation(ctx:Ctx,t:number){
-  // 号令悬在两窗旁的星空里。星芒只在末字外延展，不放叙事插图。
+  // 三句号令与天堂之箭共用左列中轴。
   const center=spell.x+spell.w/2;
   ctx.save();ctx.translate(center,122);
-  ctx.scale(1.27,1);
+  ctx.scale(1.22,1);
   const sky=ctx.createRadialGradient(0,0,18,0,0,110);
   sky.addColorStop(0,'#05081beb');sky.addColorStop(.56,'#120e228f');sky.addColorStop(1,'#100f1a00');
   ctx.fillStyle=sky;ctx.fillRect(-110,-110,220,220);
@@ -204,7 +220,7 @@ function invocation(ctx:Ctx,t:number){
     const y=73+i*34,size=22;
     const x=center-(noitaTextWidth(text,size)+(text.length-1)*.67)/2+3.67;
     ctx.save();
-    const a=smoothstep(.04+.08*i,.29+.08*i,t);
+    const a=smoothstep(.02+.05*i,.18+.05*i,t);
     ctx.globalAlpha*=a;
     shine(ctx,text,x,y,size,hue,t*3.2-1.05*i,true);
     ctx.restore();
@@ -220,24 +236,38 @@ function invocation(ctx:Ctx,t:number){
   ctx.restore();
 }
 
-function paint(ctx:Ctx,t:number){
+function paint(ctx:Ctx,t:number,left:boolean){
   ctx.setTransform(pixel,0,0,pixel,0,0);ctx.clearRect(0,0,width,height);
-  const focus=smoothstep(.14,.35,t);
-  wandCard(ctx,t,focus);
-  invocation(ctx,t);
-  ctx.save();ctx.globalAlpha=smoothstep(.07,.30,t);affixCard(ctx,t);ctx.restore();
-  ctx.save();ctx.globalAlpha=focus;arrowCard(ctx,t);ctx.restore();
+  const focus=smoothstep(.08,.24,t);
+  ctx.save();
+  if(left){
+    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 525，整列按这两端居中。
+    ctx.translate((width-spell.w*spellScale)/2,(height-(54+spell.y+spell.h)*spellScale)/2);
+    ctx.scale(spellScale,spellScale);
+    invocation(ctx,t);
+    ctx.globalAlpha=focus;
+    arrowCard(ctx,t);
+  }else{
+    wandCard(ctx,t,focus);
+    ctx.globalAlpha=smoothstep(.04,.21,t);
+    affixCard(ctx,t);
+  }
+  ctx.restore();
 }
 
 export function ItemLore({sec}:{sec:number}){
-  const ref=useRef<HTMLCanvasElement>(null);
+  const left=useRef<HTMLCanvasElement>(null), right=useRef<HTMLCanvasElement>(null);
   const t=sec-loreStart;
-  const opacity=smoothstep(0,.18,t)*(1-smoothstep(loreEnd-13/60,loreEnd,sec));
+  const opacity=smoothstep(0,.14,t)*(1-smoothstep(loreEnd-9/60,loreEnd,sec));
   useLayoutEffect(()=>{
-    if(ref.current && opacity>0) paint(ref.current.getContext('2d')!,t);
+    if(opacity<=0)return;
+    if(left.current) paint(left.current.getContext('2d')!,t,true);
+    if(right.current) paint(right.current.getContext('2d')!,t,false);
   },[t,opacity]);
   if(opacity<=0)return null;
-  return <canvas ref={ref} width={width*pixel} height={height*pixel} style={{
-    position:'absolute',width,height,top:20,left:667,opacity,pointerEvents:'none',
-  }}/>;
+  const style={position:'absolute',width,height,top:0,opacity,pointerEvents:'none'} as const;
+  return <>
+    <canvas ref={left} width={width*pixel} height={height*pixel} style={{...style,left:35}}/>
+    <canvas ref={right} width={width*pixel} height={height*pixel} style={{...style,right:35}}/>
+  </>;
 }

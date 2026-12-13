@@ -12,7 +12,8 @@ export const limbTypes=Array.from('0123456789',i=>catalogue[i].name);
 export const pattern=['...01','..2.a','.3..b','4...c','C...d','5...e','.6..f','..7.g','...89'] as const;
 export const parts=pattern.flatMap((row,y)=>Array.from(row,(id,x)=>({id,x,y}))).filter(p=>p.id!=='.');
 export type Part=typeof parts[number];
-export const stringPart=(id:string)=>'abcdefg'.includes(id);
+const strands='gfedcba';
+export const stringPart=(id:string)=>strands.includes(id);
 export const offset=112,guiWidth=442,guiHeight=191,guiScale=8/3;
 export const assemblyStart=2.87;
 export const detach=assemblyStart+craftExtension;
@@ -69,19 +70,29 @@ export function slot(part:Part){
   const flip=limb&&part.y>4?-1:1;
   return {x:x+dx,y:y+dy*flip,angle:rad(degrees),flip,size:limb?18:16};
 }
-// 用户 12 月 13 日定，十臂交替入格，七弦共用一次落位，最后放催化剂。
-// 每组占八帧；格内弹动、右栏滚动和高亮与原十二帧间隔一起提速。
+// 用户 12 月 13 日定，从右上沿弓臂逆时针走到底，跨过催化剂空位，七弦从下往上依次入格，间隔和弹动时长均为单臂的三分之一。
+// 直接从首弦起算分数帧，避免每次取整后第七根偏离第 149 帧。
 export const placementRate=1.5;
-const batches=[...'1908273645','abcdefg','C'];
-export const materials=batches.flatMap((batch,index)=>{
-  const arrived=(53+index*12/placementRate)/60;
-  return Array.from(batch,id=>({id,...catalogue[id],arrived,traits:mergeTraits(catalogue,[id])}));
+const strandSpeed=3;
+export const slotRate=(id:string)=>stringPart(id)?placementRate*strandSpeed:placementRate;
+const arms='1023456789';
+const armStep=12/placementRate;
+const firstArm=53, firstStrand=firstArm+arms.length*armStep;
+const strandStep=armStep/strandSpeed;
+const lastStrand=firstStrand+(strands.length-1)*strandStep;
+const materialAt=(id:string,frame:number)=>({
+  id,...catalogue[id],arrived:frame/60,traits:mergeTraits(catalogue,[id]),
 });
+export const materials=[
+  ...Array.from(arms,(id,i)=>materialAt(id,firstArm+i*armStep)),
+  ...Array.from(strands,(id,i)=>materialAt(id,firstStrand+i*strandStep)),
+  materialAt('C',lastStrand+armStep),
+];
 const arrivals=new Map(materials.map(({id,arrived})=>[id,arrived]));
 export function latch(part:Part){return arrivals.get(part.id)!;}
 export function placed(part:Part,sec:number){
   const elapsed=sec-latch(part);
-  return elapsed<0?0:smoothstep(-.038,.074,elapsed*placementRate);
+  return elapsed<0?0:smoothstep(-.038,.074,elapsed*slotRate(part.id));
 }
 
 // 组件栏显示单件词条与件数。每种材料只滚动一行，成品词条另由匠魂逻辑汇总。

@@ -21,26 +21,40 @@ describe('工具装配台的长弓格位',()=>{
     }
     expect(slot(parts.find(p=>p.id==='1')!).angle).toBeGreaterThan(1);
   });
-  it('十臂以原来的 1.5 倍速入槽，七弦在第 133 帧同批亮起，催化剂压轴',()=>{
+  it('十臂每八帧一节，七弦用三倍速逐根入槽，末弦八帧后放催化剂',()=>{
     expect(placementRate).toBe(1.5);
-    const arrivalFrames=new Map<string,number>();
-    for(const p of parts)arrivalFrames.set(p.id,Math.round(latch(p)*60));
-    expect(Array.from('1908273645',id=>arrivalFrames.get(id))).toEqual([53,61,69,77,85,93,101,109,117,125]);
-    expect(Array.from('abcdefg',id=>arrivalFrames.get(id))).toEqual(Array(7).fill(133));
-    expect(arrivalFrames.get('C')).toBe(141);
-    expect(new Set(arrivalFrames.values()).size).toBe(12);
-    const cords=parts.filter(p=>stringPart(p.id));
-    for(let frame=125;frame<=141;frame++){
-      const sec=frame/60, progress=cords.map(p=>placed(p,sec));
-      expect(new Set(progress).size).toBe(1);
-      if(frame<133)expect(progress[0]).toBe(0);
-      else if(frame<136)expect(progress[0]).toBeGreaterThan(0);
-      else expect(progress[0]).toBe(1);
-      const lines=installed(sec).filter(row=>stringPart(row.id));
-      expect(lines.map(row=>row.count)).toEqual(frame<133?[]:[7]);
-      if(frame>=133)expect(lines[0].traits[0].text).toBe('无所不能 I');
+    // 用屏幕上的行列验证绕行方向，独立于物品编号和右侧组件表。
+    expect([...parts].sort((a,b)=>latch(a)-latch(b)).map(p=>[p.y+1,p.x+1])).toEqual([
+      [1,5],[1,4],[2,3],[3,2],[4,1],[6,1],[7,2],[8,3],[9,4],[9,5],
+      [8,5],[7,5],[6,5],[5,5],[4,5],[3,5],[2,5],[5,1],
+    ]);
+    const arm=parts.find(p=>p.id==='1')!;
+    const cords=parts.filter(p=>stringPart(p.id)).reverse();
+    const catalyst=parts.find(p=>p.id==='C')!;
+    const arrivals=new Map(parts.map(p=>[p.id,latch(p)*60]));
+    expect(Array.from('1023456789',id=>Math.round(arrivals.get(id)!))).toEqual([53,61,69,77,85,93,101,109,117,125]);
+    expect(cords.map(p=>p.id).join('')).toBe('gfedcba');
+    for(const [i,cord] of cords.entries()){
+      expect(latch(cord)*60).toBeCloseTo(133+i*8/3,10);
+      for(const dt of [0,.5,1]){
+        expect(placed(cord,latch(cord)+dt/60)).toBeCloseTo(placed(arm,latch(arm)+dt*3/60),10);
+      }
     }
-    for(const [frame,count] of [[52,0],[53,1],[120,9],[125,10],[132,10],[133,17],[140,17],[141,18]] as const){
+    expect(latch(catalyst)*60).toBeCloseTo(157,10);
+    expect(new Set(arrivals.values()).size).toBe(18);
+  });
+  it('每根弦随入格同步增加组件数，同材质保持一行，七根弦逐格亮起',()=>{
+    const cords=parts.filter(p=>stringPart(p.id)).reverse();
+    const firstVisible=[133,136,139,141,144,147,149];
+    for(let frame=125;frame<=157;frame++){
+      const sec=frame/60,count=firstVisible.filter(at=>at<=frame).length;
+      expect(cords.map(p=>placed(p,sec)>0)).toEqual(firstVisible.map(at=>at<=frame));
+      const lines=installed(sec).filter(row=>stringPart(row.id));
+      expect(lines.map(row=>row.count)).toEqual(count?[count]:[]);
+      if(count)expect(lines[0].traits[0].text).toBe('无所不能 I');
+      expect(installed(sec).reduce((sum,row)=>sum+row.count,0)).toBe(10+count+Number(frame===157));
+    }
+    for(const [frame,count] of [[52,0],[53,1],[120,9],[125,10]] as const){
       expect(installed(frame/60).reduce((sum,row)=>sum+row.count,0)).toBe(count);
     }
   });
@@ -58,10 +72,12 @@ describe('工具装配台的长弓格位',()=>{
         rows.set(line.id,i);
       }
     }
-    for(const frame of [101,109,117,125,133,141]){
+    for(const frame of [101,109,117,125,133]){
       expect(scrollAt(frame/60)).toBeCloseTo((frame-101)/8,7);
     }
-    expect(installed(141/60).map(l=>l.count)).toEqual([...Array(10).fill(1),7,1]);
+    expect(scrollAt(149/60)).toBeCloseTo(4,7);
+    expect(scrollAt(157/60)).toBeCloseTo(5,7);
+    expect(installed(157/60).map(l=>l.count)).toEqual([...Array(10).fill(1),7,1]);
     for(const arm of parts.filter(p=>p.id!=='C'&&!stringPart(p.id))){
       const dx=slot(arm).x-cell(arm).x,dy=slot(arm).y-cell(arm).y;
       expect(Math.hypot(dx,dy)).toBeGreaterThan(.1);
@@ -70,7 +86,7 @@ describe('工具装配台的长弓格位',()=>{
   });
   it('完整配方停留到离台，聚合的贴图时钟接到第 330 帧星空',()=>{
     expect(Math.ceil(detach*60)).toBe(188);
-    expect(parts.every(p=>placed(p,144/60)===1)).toBe(true);
+    expect(parts.every(p=>placed(p,160/60)===1)).toBe(true);
     expect(assemblyTime(detach)).toBeCloseTo(assemblyStart,8);
     expect(assemblyTime(188/60)-assemblyTime(187/60)).toBeCloseTo(1/60,8);
     expect(assemblyTime(330/60)).toBeCloseTo(5.25,8);
