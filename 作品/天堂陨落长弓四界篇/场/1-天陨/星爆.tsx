@@ -7,37 +7,39 @@ import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { spacing, viewTilt, forward, target, coreAxis, contact, rupture } from './天体.ts';
+import { plateRelease } from './月壳动力.ts';
 import { Plasma } from './炽核.tsx';
 import { useTurbulence } from './热云.tsx';
 
-function vent(grid: V3, aim: V3, opens: number, reach: number, width: number, heat: number, bend: number, seed: number) {
+function vent(grid: V3, aim: V3, owner: number, lag:number, reach: number, width: number, heat: number, bend: number, seed: number) {
   const mouth = new T.Vector3(...grid).multiplyScalar(spacing).applyQuaternion(viewTilt);
   const axis = new T.Vector3(...aim).normalize();
   const side = new T.Vector3(-axis.y, axis.x, 0).normalize();
   const depth = new T.Vector3().crossVectors(axis, side);
   const rotation = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(axis, side, depth));
-  return { mouth, axis, side, depth, rotation, opens, reach, width, heat, bend, seed };
+  return { mouth, axis, side, depth, rotation, owner, get opens(){return plateRelease(owner)+lag;}, reach, width, heat, bend, seed };
 }
 
 // 正面的左下裂口先破。右上厚壳里积住的热流从侧壁分叉，一股向前翻，一股从后面超出去。
 // 上方和右下只有短的冷灰，给暗岩、日面和下一拍的分流留出空隙。
-const vents = [
-  vent([-14,-14,29], [-.86,-.46,.24], .043, 4.32, 1.69, .98, -.86, 7.42),
-  vent([-30,-7,9],   [-.98,-.14,-.39], .105, 5.84, 1.08, .83, .91, 22.8),
-  vent([-8,8,30],    [-.65,.74,.13], .066, 2.06, 1.38, .54, -.72, 37.4),
-  vent([16,11,30],   [.91,.37,.16], .078, 4.71, 1.95, 1.12, .92, 13.7),
-  vent([30,14,8],    [.99,.07,-.36], .121, 5.78, .92, .89, -.63, 50.1),
-  vent([20,24,29],   [.51,.81,-.32], .138, 3.76, 1.27, .81, -.93, 31.5),
-  vent([16,-15,30],  [.72,-.51,.54], .054, 2.68, 1.24, .58, .79, 4.38),
+// 第三列为该月面格在月壳格.ts 中的真实板块号，第四列为局部破口滞后。
+export const vents = [
+  vent([-14,-14,29], [-.86,-.46,.24], 4, .008, 4.32, 1.69, .98, -.86, 7.42),
+  vent([-30,-7,9],   [-.98,-.14,-.39], 17, .012, 5.84, 1.08, .83, .91, 22.8),
+  vent([-8,8,30],    [-.65,.74,.13], 2, .022, 2.06, 1.38, .54, -.72, 37.4),
+  vent([16,11,30],   [.91,.37,.16], 8, .004, 4.71, 1.95, 1.12, .92, 13.7),
+  vent([30,14,8],    [.99,.07,-.36], 21, .038, 5.78, .92, .89, -.63, 50.1),
+  vent([20,24,29],   [.51,.81,-.32], 8, .034, 3.76, 1.27, .81, -.93, 31.5),
+  vent([16,-15,30],  [.72,-.51,.54], 5, .017, 2.68, 1.24, .58, .79, 4.38),
 ];
 type Vent = typeof vents[number];
 
 function ejection(v: Vent, elapsed: number) {
-  const rush = 1 - Math.exp(-4.28 * elapsed);
-  const length = .25 + v.reach * rush + .93 * elapsed;
-  const span = .08 + v.width * (.99 * rush + .39 * elapsed);
+  const rush = 1 - Math.exp(-3.97 * elapsed);
+  const length = .114 + .61*v.reach * rush + .58 * elapsed;
+  const span = .054 + v.width * (.42 * rush + .29 * elapsed);
   const slip = Math.max(0, elapsed - .062);
-  const drift = slip * (1.93 + .17 * v.reach) + .39 * (1 - Math.exp(-7 * slip));
+  const drift = slip * (.93 + .078 * v.reach) + .134 * (1 - Math.exp(-7 * slip));
   const at = v.mouth.clone().addScaledVector(v.axis, drift + .43 * length);
   const scale = new T.Vector3(.58 * length, span, .81 * span);
   const light = at.clone().negate().applyQuaternion(v.rotation.clone().invert()).divide(scale);
@@ -46,11 +48,12 @@ function ejection(v: Vent, elapsed: number) {
 
 // 两道波各自的半径和强度还要照到碎片上，不能给受光另定一条时间曲线。
 function frontAt(age: number, echo: boolean) {
-  const elapsed = age - (echo ? .199 : .023);
+  const elapsed = age - (echo ? .321 : .023);
   const strength = (echo ? .76 : .94) * smoothstep(0,.048,elapsed)
-    * (1 - smoothstep(echo ? .29 : .17,echo ? .585 : .41,elapsed));
-  const speed = echo ? 14 + 8*smoothstep(0,.4,elapsed) : 17 + 15*smoothstep(0,.41,elapsed);
-  return { elapsed, strength, radius: .11 + Math.max(0,elapsed)*speed };
+    * (1 - smoothstep(echo ? .27 : .19,echo ? .615 : .57,elapsed));
+  // 相对快速向外的物质，内激波向内穿行，半径仍可缓慢增长。
+  const radius=echo ? 1.31+.86*Math.max(0,elapsed) : .21+7.26*Math.max(0,elapsed);
+  return { elapsed, strength, radius };
 }
 
 const toShell = viewTilt.clone().invert();
@@ -72,7 +75,7 @@ export function burstUniforms(age: number) {
   return {
     ventLeft: { value: knot(vents[0]) }, ventRight: { value: knot(vents[3]) },
     waveAxis: { value: planeNormal }, waveOrigin: { value: centre },
-    pressure: { value: new T.Vector4(.935*warm.radius,warm.strength,.935*cold.radius,cold.strength) },
+    pressure: { value: new T.Vector4(warm.radius,warm.strength,cold.radius,cold.strength) },
   };
 }
 
@@ -92,11 +95,11 @@ vec3 scatteredLight(vec3 p, vec3 n, float age) {
   vec3 offset = p-waveOrigin;
   float depth = dot(offset,waveAxis);
   vec3 span = offset-waveAxis*depth;
-  float r = max(length(span),.001);
-  float encounter = exp2(-2.74*abs(depth));
-  float side = .19+.81*max(0.,-dot(n,span)/r);
+  float r = max(length(vec2(length(span),depth*1.21)),.001);
+  float encounter = .61+.39*exp2(-1.54*abs(depth));
+  float side = .13+.87*max(0.,-dot(n,offset)/r);
   vec2 shine = pressure.yw*exp2(-vec2(4.9,3.38)*abs(pressure.xz-r));
-  light += (vec3(.85,.33,.058)*shine.x+vec3(.08,.35,.72)*shine.y)*encounter*side;
+  light += (vec3(.85,.33,.058)*shine.x+vec3(.114,.23,.48)*shine.y)*encounter*side;
   // 远侧的焦黑片保留少量天光。反光取决于翻转后的法向。
   light += vec3(.014,.023,.051)*max(0.,dot(n,vec3(.63,.54,-.54)))
     * (1.-smoothstep(.51,1.13,age));
@@ -201,6 +204,15 @@ float body(vec3 p, out vec3 flow, out vec4 coarse) {
                   .203+.116*split-bottom-1.21*max(0.,p.x-.03-.28*wind.b));
   float gap = abs(lane.x-.087*split+.11*(wind.g-.5));
   jet -= .24*smoothstep(.32,.68,u)*(1.-smoothstep(.034,.156,gap));
+  // 受阻界面的凸起伸成指状，宽头两侧回卷；热脊之间保留低密度的通道。
+  float growth=smoothstep(.045,.59,time);
+  vec2 stem=lane-vec2(.28*fork,.13*split);
+  float neck=length(stem);
+  float capX=p.x-(.38+.19*growth+.077*(wind.b-.5));
+  float brim=length(vec2(capX*1.83,neck))-.35*growth;
+  float bulb=.086-brim-.86*max(.0,-capX-.034);
+  float stemHeat=.132-neck-.91*max(0.,p.x-.43);
+  jet=max(jet*.85,max(bulb,stemHeat)*growth-.14*(1.-growth));
   jet -= 1.2*max(0.,-.48-p.x);
 
   vec3 q = vec3(p.x-.21*time*(1.-dot(lane,lane)),lane);
@@ -211,6 +223,9 @@ float body(vec3 p, out vec3 flow, out vec4 coarse) {
   vec2 wake = q.xz-vec2(-.33+.17*wind.g,.16*bend-.21*q.y);
   float eddy = (.14+.77*time)*max(0.,1.-6.18*dot(wake,wake));
   q.xz += vec2(wake.y,-wake.x)*eddy;
+  float capRoll=1.9*growth*exp(-24.*(capX*capX+(neck-.269)*(neck-.269)));
+  q.yz+=capRoll*stem*(.48*capX-.091);
+  q.x-=capRoll*neck*.45;
   q.yz += .18*(wind.br-.5);
   flow = q*vec3(3.97,4.31,4.31);
   coarse = cell(basis*flow);
@@ -253,7 +268,7 @@ void main() {
     vec4 folds = cell(eddy+vec3(-1.25*time,.64*time*bend,.46*time));
     vec4 grit = cell(basis*eddy*2.47+2.16*(folds.rgb-.5)+vec3(-time,.0,.33*time));
     float filament = cell((flow+.53*(folds.bgr-.5))*vec3(2.03,10.7,9.14)).g;
-    float fuel = shape+.41*(folds.r-.5)+.214*(grit.g-.5)+.17*(filament-.5)-.032-.119*time;
+    float fuel = shape+.41*(folds.r-.5)+.214*(grit.g-.5)+.17*(filament-.5)-.017-.077*time;
     float density = smoothstep(-.085,.192,fuel)*(1.-smoothstep(.37,.98,dot(p,p)));
     if(density<.002) continue;
 
@@ -283,71 +298,50 @@ void main() {
   gl_FragColor = vec4(light/alpha,alpha);
 }`;
 
-const waveVertex = /* glsl */ `
-varying vec2 plane;
-void main() {
-  plane = position.xy;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+// 外激波是有深度的闭合薄壳，只在视线擦过受压的弧段时发亮。
+// 内激波不再叠一圈图形，实际板块被追上时，由月壳动力逐层升温。
+const waveVertex=/* glsl */`
+varying vec3 localWave;
+varying float tangent;
+uniform float elapsed;
+void main(){
+  vec3 p=position;
+  float d=sin(5.*p.x+2.*p.y+elapsed)*sin(5.*p.y-3.*p.z);
+  vec3 moved=p*(1.+.031*d+.017*cos(7.*p.z-4.*p.x));
+  vec4 eye=modelViewMatrix*vec4(moved,1.);
+  tangent=abs(dot(normalize(normalMatrix*normal),normalize(-eye.xyz)));
+  localWave=moved;
+  gl_Position=projectionMatrix*eye;
 }`;
-
-const wavePixel = /* glsl */ `
+const wavePixel=/* glsl */`
 precision highp sampler3D;
 uniform sampler3D vapour;
-uniform float elapsed, strength, echo;
-varying vec2 plane;
-vec4 waveNoise(vec2 p, float depth) {
-  return textureLod(vapour,vec3(p,depth+3.14*elapsed+13.5*echo)/64.,0.);
-}
-void main() {
-  float radius = length(plane);
-  vec2 normal = plane/radius;
-  vec4 cloud = waveNoise(normal*4.9,7.8);
-  vec4 grain = waveNoise(normal*23.4,9.3);
-  vec4 ripple = waveNoise(normal*132.3,2.1);
-  float reach = .935+.064*(cloud.g-.5)+.023*(grain.r-.5)+.009*(ripple.a-.5);
-  float lag = reach-radius;
-  float footprint = max(.001,fwidth(lag));
-  float width = max(.0039+.0058*grain.b,footprint);
-  float crest = exp(-abs(lag)/width);
-  float fold = lag-.021-.024*cloud.b-.015*grain.b;
-  float after = exp(-abs(fold)/(.47*width+footprint));
-  float fill = .07+.93*smoothstep(.34,.7,.76*cloud.r+.24*grain.g);
-  float charge = fill*(.42+.65*ripple.g);
-  float shoulder = exp(-abs(lag-.014)*34.);
-  // 冷锋经过浓淡不均的岩尘时，余迹沿切向偏移，各处消散的距离不同。波面法线与前缘不变。
-  float clump = smoothstep(.26,.72,.67*cloud.a+.33*grain.a);
-  float reachBack = mix(.297,.137+.16*clump,echo);
-  float fan = smoothstep(-.018,.024,lag)*(1.-smoothstep(.056,reachBack,lag));
-  vec2 tail = normal*(77.+lag*9.4)+cloud.rb*2.57+grain.ba*.78;
-  float shear = (cloud.b-.5)*16.+(grain.a-.5)*4.5;
-  tail += vec2(-normal.y,normal.x)*(mix(.36,1.,echo)*shear*max(0.,lag-.012));
-  vec4 trail = waveNoise(tail,lag*27.+2.37);
-  float grit = waveNoise(tail*3.81+trail.rb,lag*62.).r;
-  float streaks = smoothstep(.34,.74,.61*trail.g+.26*grit+.13*grain.b);
-  float fringe = smoothstep(.47,.82,.66*ripple.r+.34*trail.b);
-  // 后缘高低随尘幕变化，轮廓保留间断的稀薄段。
-  float broken = smoothstep(.29,.81,.64*grain.a+.36*ripple.b);
-  float compression = crest*(.145+.81*charge+.14*broken)+after*fringe*fill*.62;
-  float haze = fan*streaks*(.21+.94*grain.b)*fill;
-  float weight = compression+.49*shoulder*charge+.83*haze+.20*fan*fill;
-  vec3 hot = mix(vec3(3.46,1.44,.32),vec3(.245,1.18,3.15),echo);
-  vec3 soot = mix(vec3(.34,.064,.013),vec3(.034,.11,.29),echo);
-  float wake = smoothstep(.45,.89,trail.b+.22*(grit-.5))*fan*fill;
-  vec3 glow = hot*(compression*(.34+.77*charge)+.24*shoulder*charge+.19*wake);
-  vec3 shade = soot*(1.1+1.78*streaks)*haze;
-  gl_FragColor = vec4((glow+shade)/max(weight,.001),min(.92,strength*weight));
+uniform float elapsed,strength;
+varying vec3 localWave;
+varying float tangent;
+void main(){
+  if(tangent>.56)discard;
+  vec3 p=localWave+vec3(-.014,.043,.081)*elapsed;
+  vec4 wide=textureLod(vapour,p*.102+.712,0.);
+  vec4 grain=textureLod(vapour,p*.62+wide.rgb*.042,0.);
+  float gap=smoothstep(.33,.76,.74*wide.g+.26*grain.b);
+  float width=tangent+.067*(wide.b-.5)+.071*(grain.a-.5);
+  float ridge=exp(-abs(width-.105)*18.);
+  float dust=exp(-4.5*abs(width))*(.14+.82*grain.g);
+  vec3 colour=mix(vec3(.48,.083,.016),vec3(2.38,1.02,.33),ridge);
+  gl_FragColor=vec4(colour,strength*gap*(.36*ridge+.18*dust));
 }`;
 
-function PressureWave({ age, turn, center, vapour, echo }: {
-  age: number; turn: V3; center: V3; vapour: T.Data3DTexture; echo: boolean;
-}) {
-  const {elapsed,strength,radius} = frontAt(age,echo);
-  if (strength < .002) return null;
-  return <mesh position={center} rotation={turn} scale={radius} renderOrder={2}>
-    <ringGeometry args={[.58,1.025,224]}/>
+function PressureWave({age,turn,center,vapour}:{
+  age:number;turn:V3;center:V3;vapour:T.Data3DTexture;
+}){
+  const {elapsed,strength,radius}=frontAt(age,false);
+  if(strength<.002)return null;
+  return <mesh position={center} rotation={turn} scale={[radius,radius,radius/1.21]} renderOrder={2}>
+    <sphereGeometry args={[1,96,64]}/>
     <shaderMaterial vertexShader={waveVertex} fragmentShader={wavePixel}
-      transparent depthWrite={false} side={T.DoubleSide} forceSinglePass
-      uniforms={{ vapour: {value: vapour}, elapsed: {value: elapsed}, strength: {value: strength*.55}, echo: {value: Number(echo)} }}/>
+      transparent depthTest depthWrite={false} blending={T.AdditiveBlending}
+      uniforms={{vapour:{value:vapour},elapsed:{value:elapsed},strength:{value:strength}}}/>
   </mesh>;
 }
 
@@ -361,7 +355,7 @@ const grains = vents.flatMap(v => {
     const mouth = v.mouth.clone().addScaledVector(v.side,(random()-.5)*.133)
       .addScaledVector(v.depth,(random()-.5)*.072);
     const size = random()**3.6;
-    return { mouth, axis, begins: v.opens+.17*random()**1.8, speed: 6.1+15.9*random()**1.5,
+    return { mouth, axis, source:v, begins: .17*random()**1.8, speed: 6.1+15.9*random()**1.5,
       life: .24+.38*random()+.33*size, width: .0014+.0049*size, shutter: .001+.009*random()**2,
       intensity: (.13+1.32*random()**3)*v.heat };
   });
@@ -370,7 +364,7 @@ const grains = vents.flatMap(v => {
 function embers(age: number): GlowItem[] {
   const items: GlowItem[] = [];
   for (const g of grains) {
-    const t = age - g.begins;
+    const t = age - g.source.opens - g.begins;
     if (t<=0 || t>=g.life) continue;
     const point = (s: number): V3 => g.mouth.clone().addScaledVector(g.axis,g.speed*s/(1+.71*s)).toArray();
     const energy = 1-t/g.life;
@@ -385,17 +379,17 @@ export function Supernova({age,turn,center}: {age: number; turn: V3; center: V3}
   const geometry = useMemo(plumeGeometry,[]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <>
-    <PressureWave age={age} turn={turn} center={center} vapour={vapour} echo={false}/>
+    <PressureWave age={age} turn={turn} center={center} vapour={vapour}/>
     <Plasma view="moon" center={center} age={age}/>
     <GlowQuads items={embers(age)} renderOrder={3} nearFade={[.34,1.04]}/>
     {vents.map(v => {
       const t = age-v.opens;
       // 冲击过后保留一层比火焰更慢冷却的悬尘。峰值和第一波波锋不变。
       const dustTail=.46*smoothstep(.31,.79,t)*(1-smoothstep(.84,1.41,t));
-      const opacity = smoothstep(0,.058,t)*(1-smoothstep(.185,.885,t))+dustTail;
+      const opacity = .84*smoothstep(0,.058,t)*(1-smoothstep(.36,1.06,t))+dustTail*.61;
       if (opacity<.002) return null;
       const { at, scale, light } = ejection(v,t);
-      const heat = v.heat*(1-smoothstep(.115,.784,t));
+      const heat = v.heat*(1-smoothstep(.216,.903,t));
       return <mesh key={v.seed} position={at} scale={scale} quaternion={v.rotation}
         renderOrder={4} geometry={geometry} frustumCulled={false}>
         <shaderMaterial vertexShader={plumeVertex} fragmentShader={plumePixel}

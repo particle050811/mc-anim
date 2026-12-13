@@ -1,24 +1,20 @@
-// 试镜只占从月壳到浮岛的四拍。沿用地心星图、破裂月壳和天堂之箭，过场本身不加载地形。
+// 穿出后的短回望，过场结束直接切天境实地。月壳按全片时钟继续漂移。
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { lerp, smoothstep, mulberry32 } from '@engine/core/数学.ts';
+import { lerp, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { Stage, Lens, space } from './星幕.tsx';
 import { CelestialField } from './天空星图.tsx';
-import { Ejecta, LivingMoon } from './血月.tsx';
-import { forward, rupture } from './轨道.ts';
+import { reverseShot } from './回望机位.ts';
+import { RemnantField } from './余辉.tsx';
 import { catalystAt } from './长弓.tsx';
-import { Plasma } from './炽核.tsx';
-import { HotCloud } from './热云.tsx';
 import { CrownArrow, crownLength, heavenArrowGeometry, heavenArrowMaterial, heavenLength } from './星冠箭.tsx';
 import { branches, branchPoint, leadClearance, trailStyle } from './天折分流.ts';
-import { arcDirection, arcPoint, across, away, breach, distanceAt, lift, turnClock, turnDuration, turnLens } from './天折轨迹.ts';
+import { arcDirection, arcPoint, away, distanceAt, turnClock, turnDuration } from './天折轨迹.ts';
 
 const axis=new T.Vector3(0,1,0);
-const moonTurn=new T.Quaternion().setFromUnitVectors(forward,lift);
-const moonCenter=breach.clone().addScaledVector(lift,-32);
 const gold:Rgb=[2.1,.84,.14], ice:Rgb=[.085,1.19,2.71], pearl:Rgb=[2.59,2.95,3.26];
 
 // 副箭沿用无尽催化剂的八道星芒。这里只取实体周围的光色，主副箭表面都不改。
@@ -152,11 +148,6 @@ function Lead({time,eye}:{time:number;eye:T.Vector3}) {
   rim(tip,size*(2.65+flare),pearl,(.96+1.7*(1-near))*(1-.18*dive),.6);
   rim(tip,size*(10.2-3.4*dive),ice,(.241+.33*(1-near))*(1-.31*dive));
   rim(tip.clone().addScaledVector(backward,crownLength*.94),size*(3.9-.7*dive),ice,.69-.26*dive);
-  if(flare>0){
-    const mouth=breach.clone().addScaledVector(lift,-4.73);
-    rim(mouth,2.92,gold,flare*1.23,.21);
-    rim(mouth,10.5,[1.47,.27,.034],flare*.31);
-  }
   const through=1-smoothstep(1.568,1.616,time);
   if(through<1)for(const ray of rays)ray.alpha*=through;
   return <>
@@ -227,40 +218,14 @@ function Flight({time,eye,look}:{time:number;eye:T.Vector3;look:T.Vector3}) {
   </>;
 }
 
-// 月背喷出的热屑各有世界位置和初速度。相机超越它们，红色体积尘逐渐让出转弯的轮廓。
-const exhaust=(()=>{
-  const rand=mulberry32(416432);
-  return Array.from({length:508},()=>{
-    const a=rand()*Math.PI*2;
-    const radial=across.clone().multiplyScalar(Math.cos(a)).addScaledVector(away,Math.sin(a));
-    return {radius:1.4+rand()**1.47*26,phase:rand(),speed:7+rand()**1.4*89,
-      side:4+rand()*40,radial,span:.011+.096*rand()**3,glow:rand()**1.6};
-  });
-})();
-const carbonMist:[V3,V3,V3]=[[.015,.008,.022],[.32,.042,.015],[1.24,.29,.042]];
-function MoonWake({time}:{time:number}){
-  const opacity=1-smoothstep(.29,.72,time);
-  const rays:GlowItem[]=[];
-  for(const v of exhaust){
-    const color:Rgb=[1.5,.067+.43*v.glow,.021+.061*v.glow];
-    const age=.031+.19*v.phase+time;
-    const pos=(t:number):V3=>breach.clone().addScaledVector(lift,t*v.speed)
-      .addScaledVector(v.radial,v.radius+t*v.side).toArray();
-    const alpha=(.13+2*v.glow)*opacity*Math.exp(-1.9*age);
-    rays.push({a:pos(age),b:pos(age-.005-.007*v.glow),color,w:v.span,alpha,hot:.15});
-    if(v.glow>.64)rays.push({a:pos(age),color,w:v.span*5.1,alpha:alpha*.19});
-  }
-  return <>
-    <GlowQuads items={rays} nearFade={[2.5,8.4]} renderOrder={5}/>
-    {[-1,1].map((sign,i)=><HotCloud key={sign} seed={6.31+sign*4.14} steps={18}
-      at={breach.clone().addScaledVector(lift,3.7+24*time+i*5).addScaledVector(across,sign*(6.7+22*time)).addScaledVector(away,4.6).toArray()}
-      size={[8.7+i*2.92+time*19,15.7-i*4.74+time*32,7.6+14*time]} colors={carbonMist} turn={[.12,.27,sign*(.29+.43*i)]}
-      time={.185+.146*i+time*.96} opacity={(.82-.17*i)*opacity} mass={.89}/>)}
-  </>;
+// 背面只保留冷却中的实体、脱落内层与拖尾。月心没有新的热源。
+function MoonWake({moon}:{moon:ReturnType<typeof reverseShot>['moon']}){
+  return <RemnantField {...moon}/>;
 }
+
 export function HeavenTurn({sec,duration=turnDuration}:{sec:number;duration?:number}){
   const time=turnClock(sec,duration);
-  const lens=turnLens(time),eye=new T.Vector3(...lens.eye);
+  const {lens,moon}=reverseShot(sec,time),eye=new T.Vector3(...lens.eye);
   const look=new T.Vector3(...lens.target).sub(eye).normalize();
   const drop=smoothstep(1.09,1.43,time)*(1-smoothstep(1.58,1.77,time));
   const sweep=Math.exp(-(((time-.41)/.133)**2));
@@ -270,12 +235,7 @@ export function HeavenTurn({sec,duration=turnDuration}:{sec:number;duration?:num
     optics={{shutter:-.012*sweep-.015*drop,falloff:.46,centre:[.49,.455]}}>
     <Lens {...lens}/>
     <Horizon time={time}/>
-    {time<.72&&<MoonWake time={time}/>}
-    {time<.951&&<group position={moonCenter} quaternion={moonTurn} scale={28}>
-      <LivingMoon sec={rupture+.107+.138*time}/>
-      <Plasma view="reverse" age={.107+.138*time} center={[0,0,0]}/>
-      {time<.79&&<Ejecta age={.107+.138*time} passage={time+.001}/>}
-    </group>}
+    <MoonWake moon={moon}/>
     {time<1.682&&<Flight time={time} eye={eye} look={look}/>}
     {time<1.616&&<Lead time={time} eye={eye}/>}
   </Stage>;

@@ -4,7 +4,8 @@ import { useEffect, useMemo } from 'react';
 import * as T from 'three';
 import { clamp, mulberry32, rad, smoothstep, type Rng } from '@engine/core/数学.ts';
 import { Arrow, ARROW, heavenArrowGeometry, heavenArrowMaterial, heavenLength } from './星冠箭.tsx';
-import { halfSide, rupture, solarDistance, strikeLens, sunHalf, viewTilt } from './天体.ts';
+import { halfSide, rupture, solarDistance, sunHalf, viewTilt } from './天体.ts';
+import { novaLens as strikeLens } from './月爆机位.ts';
 
 const vec = (x:number, y:number, z:number) => new T.Vector3(x,y,z);
 const jitter = (rand:Rng) => vec(2*rand()-1, 2*rand()-1, 2*rand()-1);
@@ -183,7 +184,8 @@ void main() {
   power*=1.-.71*smoothstep(11.,23.,depth);
   power*=smoothstep(.22,.93,depth)*min(1.,radius/w);
   power*=mix(.016,1.,clear);
-  power*=mix(1.-.67*smoothstep(1.92,2.42,age),1.,scout);
+  // 破壳前半拍让出岩片的黑边。前锋、后续转交星图的亮度和原节奏保持一致。
+  power*=mix((.21+.79*smoothstep(.51,1.21,age))*(1.-.67*smoothstep(1.92,2.42,age)),1.,scout);
   tint=vec3(power*style.z,style.w-scout,scout);
   gl_Position=projectionMatrix*vec4(p,1.);
 }`;
@@ -220,7 +222,7 @@ function makeBodies(stars:readonly Star[]){
     const lens=strikeLens(rupture+age);
     const eye=vec(...lens.eye),forward=vec(...lens.target).sub(eye).normalize();
     const half=Math.tan(rad(lens.fov)*.5);
-    const finish=1-.67*smoothstep(1.92,2.42,age);
+    const finish=(.21+.79*smoothstep(.51,1.21,age))*(1-.67*smoothstep(1.92,2.42,age));
     let count=0;
     for(let i=0;i<stars.length;i++){
       const q=stars[i],life=age-q.at;

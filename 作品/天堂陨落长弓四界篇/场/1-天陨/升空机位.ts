@@ -9,7 +9,8 @@ import { defineTerrainView, type TerrainCanvasView } from '@engine/voxel/地形�
 import { clearing, stageYaw, moonDir, skyAngle, cloudBase, cloudDepth } from './起弓点.ts';
 import { locations } from './地形.ts';
 import { flightPack } from './地形包.ts';
-import { airClock, airScale, chase, cloudEnd, cloudTime, escapeAge, handAtRelease, headOffset, launchScale, nearGlow, range, worldDistance } from './轨道.ts';
+import { ascentClock } from './高空时标.ts';
+import { airClock, airScale, chase, cloudEnd, spaceCut, cloudTime, escapeAge, handAtRelease, headOffset, launchScale, nearGlow, range, worldDistance } from './轨道.ts';
 
 export const overland=(sec:number)=>sec<cloudEnd;
 // 延续离弦时的 37° 仰角。破云时换到侧后方，随后回到箭羽旁，整段都朝飞行方向取景。
@@ -77,7 +78,38 @@ export function trajectory(sec:number){
   const x=lerp(.6216-.1806*crane+.16*breakOut,endX,pursuit);
   const screenY=lerp(.36495+.20605*crane-.204*breakOut,endY,pursuit);
   const target=frameTip(eye,tip,fov,roll,x,screenY);
-  return {tip,eye,target,scale,fov,roll};
+  if (sec <= .452 || sec >= spaceCut) return {tip,eye,target,scale,fov,roll};
+
+  // 云隙上方改从侧后拍，方块大地的水平线随相机滚转倾斜，抬镜时仍朝出发方向的上空。
+  // 从预定的格心投影反推相机偏移，末端收回原有的追拍角度与光芯张角。
+  const align = smoothstep(.452, .608, sec);
+  const high = (sec - cloudEnd) / (spaceCut - cloudEnd);
+  const lift = smoothstep(.54, 1, high) * lerp(.56, 1, smoothstep(.76, 1, high));
+  const sweep = smoothstep(-.035, .78, high);
+  const pitch = lerp(.052 + .062 * sweep, elevation, lift);
+  const turn = lerp(.395 - .091 * sweep, 0, lift);
+  const flat = path.clone().setY(0).normalize();
+  const aim = flat.multiplyScalar(Math.cos(turn)).addScaledVector(side, -Math.sin(turn))
+    .multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+  const sight = target.clone().sub(eye).normalize();
+  const back = lerp(tip.clone().sub(eye).dot(sight), lerp(104 - 17 * sweep, chase.back, lift) / cloudScale, align);
+  sight.lerp(aim, align).normalize();
+  const horizon = sight.clone().cross(yAxis).normalize();
+  const vertical = horizon.clone().cross(sight);
+  const bankAngle = lerp(roll, lerp(.181 + .084 * sweep, chase.roll, lift), align);
+  const wideFov = lerp(fov, lerp(62.5 - 2.7 * sweep, chase.fov, lift), align);
+  // 原机位第一帧的屏幕速度为 (0.20420, -0.17146) 画宽、画高每秒。
+  // 先将箭尖压向左下，末端提前回到与太空侧拍相同的运动方向，白闪两侧不折返。
+  const glide = smoothstep(.487, .842, high);
+  const approach = (high - 1) * (35 / 60) * smoothstep(.54, .83, high);
+  const sx = lerp(x, lerp(.424 + .046 * sweep, endX, glide) + .20420 * approach, align);
+  const sy = lerp(screenY, lerp(.443 - .092 * sweep, endY, glide) - .17146 * approach, align);
+  const half = Math.tan(rad(wideFov) / 2);
+  const h = (2 * sx - 1) * (16 / 9) * half, v = (1 - 2 * sy) * half;
+  const c = Math.cos(bankAngle), s = Math.sin(bankAngle);
+  const position = tip.clone().addScaledVector(sight, -back)
+    .addScaledVector(horizon, -back * (h * c - v * s)).addScaledVector(vertical, -back * (h * s + v * c));
+  return {tip, eye: position, target: position.clone().add(sight), scale, fov: wideFov, roll: bankAngle};
 }
 
 const absolute=(v:T.Vector3)=>threeToScene(v.clone().applyQuaternion(cloudRotation)
@@ -100,5 +132,8 @@ export function cloudView(sec:number):TerrainCanvasView{
 }
 
 export const ascentView=defineTerrainView({
-  width:1280, height:720, at:sec=>overland(sec)?[cloudView(sec)]:[],
+  width:1280, height:720, at:filmSec=>{
+    const sec=ascentClock(filmSec);
+    return overland(sec)?[cloudView(sec)]:[];
+  },
 });

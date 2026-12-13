@@ -7,7 +7,7 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { useFrame, useThree } from '@react-three/fiber';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
-import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
+import { useImportedTerrain, type ImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { useBlockGlow, useSelfLight } from '@engine/light/光照配比.ts';
 import { useHeightFog } from '@engine/light/高度雾.ts';
 import { Lens, Sky } from './星幕.tsx';
@@ -18,6 +18,7 @@ import { cloudView, launchOrigin, cloudOrigin, cloudScale, cloudRotation, trajec
 import { flightPack } from './地形包.ts';
 import { FlightBed } from './穿云菌床.tsx';
 import { Clouds } from './体积云.tsx';
+import { AtmosphereEdge } from './大气边缘.tsx';
 
 // 过云头八帧继续采样林地的天空和云层。镜头仍在原轨道，气流开始推云之前就完成交接。
 export const launchShare=(sec:number)=>1-smoothstep(0,.125,sec);
@@ -176,11 +177,43 @@ function Wake({sec,tip,eye,scale}:ReturnType<typeof trajectory>&{sec:number}){
   return <GlowQuads items={lines} nearFade={[.22*cloudScale,.77*cloudScale]}/>;
 }
 
+// 进入高空后，实物箭的近光停在 3.37 倍发光半径处。把后段延到镜头视野外，
+// 用相机沿轨道的真实余深做截断，避免一条光片横穿近裁面后整根消失。
+function ClimbTail({tip,sec,depth,cosine,scale}:{
+  tip:T.Vector3;sec:number;depth:number;cosine:number;scale:number;
+}){
+  const gain=smoothstep(.596,.772,sec)*(1-smoothstep(.943,.96,sec));
+  const end=(depth-12)/Math.max(.1,cosine)/scale;
+  if(gain<=0||end<3.4)return null;
+  const items:GlowItem[]=[];
+  const at=(r:number,x=0,y=0):T.Vector3Tuple=>[tip.x+x*scale,tip.y+y*scale,tip.z+r*scale];
+  const span=at(end);
+  items.push({a:at(2.88),b:span,w:.13*scale,color:[.058,.27,1],alpha:.39*gain},
+    {a:at(3.05),b:span,w:.053*scale,color:mint,alpha:.96*gain},
+    {a:at(3.18),b:span,w:.015*scale,color:pearl,alpha:2.64*gain,hot:.82});
+  for(let k=0;k<7;k++){
+    const angle=k*tau/7;
+    const sample=(u:number)=>{
+      const t=lerp(1.63,end,u);
+      const a=angle+3.92*t+sec*23;
+      const r=(.049+.029*t)*(.79+.21*Math.sin(angle+4.9*t));
+      return at(t,r*Math.cos(a),r*Math.sin(a));
+    };
+    let prev=sample(0);
+    for(let i=1;i<=63;++i){
+      const u=i/63,next=sample(u);
+      items.push({a:prev,b:next,w:scale*.0045,color:k%3===0?violet:k%2?mint:pearl,
+        alpha:gain*.58*smoothstep(0,.31,u)*(1-smoothstep(.64,1,u))});
+      prev=next;
+    }
+  }
+  return <GlowQuads items={items} nearFade={[2,9]}/>;
+}
+
 const intact:LandmarkCutout[]=[];
-function Overflight({sec}: {sec:number}){
+function Overflight({sec,data}: {sec:number;data:ImportedTerrain|null}){
   const camera=useThree(s=>s.camera) as T.PerspectiveCamera;
   const size=useThree(s=>s.size);
-  const data=useImportedTerrain(flightPack,intact);
   const view=cloudView(sec);
   const center=view.place(camera,size.width/size.height);
   // 从林地镜头的同色远雾中抬起，云隙打开时露出第二层山脊。
@@ -197,7 +230,7 @@ function Overflight({sec}: {sec:number}){
       <directionalLight position={[-3,3,-2]} color="#fb354d" intensity={2.81}/>
       <directionalLight position={[1,3,4]} color="#7a84ff" intensity={1.14}/>
     </group>
-    {data&&<FlightBed variant="spore" origin={data.origin} weight={1-launchShare(sec)}>
+    {data&&<FlightBed variant="spore" origin={data.origin} weight={1}>
       <VoxelWorld worldKey={data.key+'|穿云菌床'} source={data.source} center={center}
         far={view.farM} pixel={view.pixel} heightRange={view.heightRange}/>
     </FlightBed>}
@@ -229,9 +262,15 @@ type Tail={tip:T.Vector3;dir:T.Vector3;scale:number;wakeLimit?:number};
 type Flight={sec:number;comet:(p:Tail)=>ReactNode;moons?:ReactNode;sky?:string};
 export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmos(direction)*.31,1.);}'}:Flight){
   const lens=trajectory(sec);
+  const data=useImportedTerrain(flightPack,intact);
   const terrain=overland(sec);
-  const shift=terrain?new T.Vector3():lens.eye.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale);
-  const highTip=lens.tip.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale).sub(shift);
+  const eye=lens.eye.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale);
+  const aim=lens.target.clone().sub(lens.eye).applyQuaternion(cloudRotation).normalize();
+  const shift=terrain?new T.Vector3():eye;
+  const actualTip=lens.tip.clone().applyQuaternion(cloudRotation).multiplyScalar(cloudScale);
+  const highTip=actualTip.clone().sub(shift);
+  const worldEye=eye.clone().add(new T.Vector3(...cloudOrigin));
+  const cloudGain=(1-launchShare(sec))*(1-smoothstep(391,1320,eye.y));
   const skyCenter=lunarCenter.clone().sub(shift);
   const phase=cloudTime(sec);
   const launchWeight=launchShare(sec);
@@ -242,16 +281,20 @@ export function Ascent({sec,comet,moons,sky='void main(){gl_FragColor=vec4(cosmo
   const flightTurn=moonRotation.clone().multiply(new T.Quaternion().setFromAxisAngle(dir,spin));
   const localTip=highTip.clone().applyQuaternion(flightTurn.clone().invert());
   return <>
-    {terrain?<Overflight sec={sec}/>:<Lens eye={[0,0,0]} target={forward.toArray()} fov={lens.fov} roll={lens.roll}/>}
+    {terrain?<Overflight sec={sec} data={data}/>:<Lens eye={[0,0,0]} target={aim.toArray()} fov={lens.fov} roll={lens.roll}/>}
     <Sky sec={sec} fragment={twilight(sky)} params={{turn:stageYaw,launchTime,launchWeight}}/>
     {launchWeight>0&&<Clouds mode="launch" origin={launchOrigin} bottom={cloudBase} thickness={cloudDepth}
       sec={launchTime-poseOrigin} light={forward.toArray()} day={0} alpha={.92*launchWeight}/>}
-    {terrain&&<Clouds mode="flight" origin={cloudOrigin} bottom={0} thickness={cloudDepth} day={0} alpha={1-launchWeight}
-      tip={highTip.toArray()} direction={forward.toArray()} sec={phase} light={forward.toArray()}/>}
+    {data && sec>.581 && <AtmosphereEdge sec={sec} eye={worldEye} coarse={data.coarse}/>}
+    {cloudGain>0 && <Clouds mode="flight" origin={terrain?cloudOrigin:eye.clone().negate().toArray()}
+      bottom={0} thickness={cloudDepth} day={0} alpha={cloudGain}
+      tip={actualTip.toArray()} direction={forward.toArray()} sec={phase} light={forward.toArray()}/>}
     <group position={terrain?cloudOrigin:[0,0,0]}>
       {moons&&<DistantMoons center={skyCenter} turn={moonRotation}>{moons}</DistantMoons>}
       <group quaternion={flightTurn}>
         {comet({tip:localTip,dir,scale:lens.scale*cloudScale,wakeLimit:3.37})}
+        <ClimbTail tip={localTip} sec={sec} depth={actualTip.clone().sub(eye).dot(aim)}
+          cosine={forward.dot(aim)} scale={lens.scale*cloudScale}/>
       </group>
       {launchWeight>0&&<LaunchTail sec={sec} tip={highTip}/>}
       {terrain&&<group quaternion={cloudRotation} scale={cloudScale}><Wake sec={phase} {...lens}/></group>}

@@ -2,6 +2,10 @@
 // 指定 3,474 km 为双月本体的边长。母体最外侧另有连成一片的暗色寄生膜，破壳后由裂隙退去。
 import * as T from 'three';
 import { space } from './星幕.tsx';
+import { trajectory } from './升空机位.ts';
+import { escapeAge, orbitAt } from './轨道.ts';
+import { strikeLens } from './天体.ts';
+import { ascentClock, jumpSec } from './高空时标.ts';
 import { eclipseScale,halfSide,solarDistance,sunHalf,viewTilt } from './天体.ts';
 
 const skyVertex=/* glsl */`
@@ -109,8 +113,9 @@ void main(){
 const jumpFragment=space+/* glsl */`
 varying vec2 st;
 uniform float delta;
+uniform vec2 gleam;
 void main(){
-  vec2 p=(st-vec2(.290242,.326166))*vec2(1.777777778,1.);
+  vec2 p=(st-gleam)*vec2(1.777777778,1.);
   vec2 d=normalize(p+vec2(.0001,0.));
   float r=length(p);
   float swell=smoothstep(-.102,-.001,delta)*(1.-smoothstep(.001,.106,delta));
@@ -125,11 +130,30 @@ void main(){
   c+=vec3(.48,.77,1.)*swell*swell*(.32+pow(ray,3.));
   gl_FragColor=vec4(c,1.);
 }`;
+// 跳切时箭尖的屏幕速度连续，闪光的可见边缘也要沿同一抛射轨迹走。
+function flashPoint(delta:number){
+  const sec=ascentClock(jumpSec+delta);
+  const air=delta<0 ? trajectory(sec) : null;
+  const lens=air??strikeLens(sec);
+  const camera=new T.PerspectiveCamera(lens.fov,16/9,.025,600);
+  if(air){
+    camera.position.copy(air.eye);
+    camera.lookAt(air.target);
+  }else{
+    const sky=strikeLens(sec);
+    camera.position.set(...sky.eye);
+    camera.lookAt(...sky.target);
+  }
+  camera.rotateZ(lens.roll);
+  camera.updateMatrixWorld();
+  const p=(air?.tip.clone()??orbitAt(sec+escapeAge).tip).project(camera);
+  return new T.Vector2(.5+.5*p.x,.5+.5*p.y);
+}
 export function StarCut({delta}:{delta:number}){
   if(delta<-.125||delta>.13)return null;
   return <mesh renderOrder={400} frustumCulled={false}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial vertexShader={jumpVertex} fragmentShader={jumpFragment}
-      uniforms={{delta:{value:delta}}} depthTest={false} depthWrite={false} transparent blending={T.AdditiveBlending}/>
+      uniforms={{delta:{value:delta},gleam:{value:flashPoint(delta)}}} depthTest={false} depthWrite={false} transparent blending={T.AdditiveBlending}/>
   </mesh>;
 }
