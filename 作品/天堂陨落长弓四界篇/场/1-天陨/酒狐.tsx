@@ -140,7 +140,8 @@ function gestureAt(sec: number, age: number, mode: PoseMode) {
   wrist.x -= (step ? .034 : .018)*gather;
   wrist.y += (step ? -.030 : .023)*gather;
   wrist.z -= .038*gather;
-  const roll = step ? 15*turn-4*rise+7*arc-20*dip-8*sweep-6*spread-6*impulse
+  // 后撤时手腕消去部分转肩角，弓梢从腰饰外掠过。转轴穿过握点与弦心，交弓帧两端不动。
+  const roll = step ? 15*turn-4*rise+7*arc-20*dip-8*sweep-6*spread-6*impulse-8*beat(receivePose,2.75,3.14)
     : -5*turn+10*rise-12*arc+19*dip-13*sweep-8*spread-9*impulse;
   const tail = step ? -17*trail+13*arc-16*skirt+10*billow : 14*trail-11*arc+10*skirt-9*billow;
   const wind = (step ? 9*trail+5*arc+12*skirt+16*billow : 14*trail+9*arc+18*skirt+11*billow)+13*follow;
