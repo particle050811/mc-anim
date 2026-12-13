@@ -16,7 +16,9 @@ description: 收货核查：子 Agent 或 Gemini、Codex 交回来的活怎么�
 
 列一张表：用户原话 → 交卷说怎么做的 → 代码里在哪（文件:行）→ 自己拿到的证据 → 判定（做到 / 做了一半，差什么 / 没做 / 改坏了）。用户这次定的每一条，都要在代码里查到或出静帧确认（`AGENTS.md`「工作纪律」）。帧号先对到段（`manifest.json`、`00-帧表.tsv`）。
 
-## 2. 照测量和抽帧，不照自评
+## 2. 按改动复核
+
+先按 [review-round](../review-round/SKILL.md) 确定变化范围。成片先在同一时间窗看画面、听原声，以下项目只取和本轮改动有关的证据。未变且已核的沿用上轮结果（2026-12-13）。
 
 - 画面：在它的 worktree 里 `anim still <段> <帧…> --to-preview 工作-收货-… --vs main`（旧｜新｜差；`--vs` 认检出、分支，不认提交，基线不是 main 就给基线所在的检出），细处 `--tele`；动起来才看得出的连出几帧，或从片子 `anim preview frames` 抽。
 - 机器量：`anim verify flicker`、`verify loudness`、`verify collide`、`verify pose`，和基线那一版的报告比；声音的说法拿 `anim probe` 列的声单核。
