@@ -49,7 +49,8 @@
 ## 参考
 - [Linker](参考/linker-blender-plugin.md) — 定做法前读，报问题见 [给 Linker 报问题](参考/给Linker报问题.md)
 - [打戏参考片《设身处地10》](参考/fight-reference-shenshechudi.md)
-- [飞行镜头灵感](参考/flight-reference-video.md)
+- [飞行镜头灵感](参考/flight-reference-video.md)；另有飞出大气层参考 BV1PDCYz8E5v、视场角提速参考 BV1KuCWzqEhZ
+- [天堂陨落长弓箭矢参考](参考/heavens-fall-arrow-ref.md) — BV1gasC6qEiY 6:43 的箭雨特效和声音；做离弦、箭雨、命中前读
 - [终端 MV 灵感](参考/terminal-mv-reference.md) — 做字幕、界面前读
 - [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 原片、AI 素材和音频口径
 - [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 画风、血肉山体、冰雪魔法与变身
