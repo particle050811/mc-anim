@@ -1,0 +1,6 @@
+# 四界篇成片和核对段。保留本机原件的取材配方与哈希，复建时按登记的版本从自己的原件提取。
+repo = "particle050811/mc-anim"
+label = "assets-v1"
+segment = ["全部"]
+filmTag = "film-heavens-fall"
+localOnlyLicenses = ["LicenseRef-用户保留"]
