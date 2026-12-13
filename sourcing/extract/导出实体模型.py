@@ -391,6 +391,9 @@ def run(meths, name, args, legacy=None):
     while True:
         off, op, operand, cm = code[pc]
         pc += 1
+        # 大模型的局部变量槽超过 255 时 javap 带 _w，操作数仍是十进制槽号。
+        if op in ("aload_w", "astore_w", "iload_w", "istore_w", "fload_w", "fstore_w", "dload_w", "dstore_w", "iinc_w"):
+            op = op[:-2]
         if legacy and legacy.instruction(name, off, op, cm, st):
             continue
         if op in ("fconst_0", "fconst_1", "fconst_2"):
