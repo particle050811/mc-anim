@@ -162,7 +162,10 @@ export function fractureField(source: Field) {
       && Math.abs(hypot(gx - s.x, gz - s.z) - frontRadius('sky', s, slab[i + 3])) < .0001);
     if (hit < 0) throw Error(`天境断裂时刻找不到对应的落点，位置为 ${x},${z}`);
     const strike = hits[hit], region = regions[hit];
-    const cell = (u: number, v: number, k: number) => belonging(u - strike.x, v - strike.y, k - strike.z);
+    // 表皮和草根取正下方一格的分区，让菌膜跟着土石翻开。空洞处仍由连通性独立分开。
+    const attached = extent[i + 3] === 1 || extent[i + 3] === 5;
+    const cell = (u: number, v: number, k: number) =>
+      belonging(u - strike.x, v - strike.y - (attached ? 1 : 0), k - strike.z);
     function add(id: number, px: number, py: number, pz: number, cw: number, ch: number, cd: number) {
       let rowsInCell = region.get(id);
       if (!rowsInCell) { rowsInCell = []; region.set(id, rowsInCell); }

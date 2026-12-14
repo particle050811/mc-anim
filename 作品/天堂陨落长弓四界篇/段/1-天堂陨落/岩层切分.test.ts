@@ -47,20 +47,25 @@ it('实地五个贯穿口保留每种方块和地牢的体积，表土横排和�
 it('破口内的实体薄脊没有沿取材方向整排飞出，保留跨材质的厚块', () => {
   const { site, extent, parcel } = debris;
   const bounds = pieces.map(() => new T.Box3());
-  const surfaces = pieces.map(() => new Set<number>());
+  const cap = new Set<number>(), materials = new Set<number>();
   const box = new T.Box3(), p = new T.Vector3(), size = new T.Vector3();
   for (let i = 0; i < site.length; i += 4) {
     if (extent[i + 3] === 5) continue;
     const id = parcel[i];
     bounds[id].union(box.setFromCenterAndSize(p.fromArray(site, i), size.fromArray(extent, i)));
-    surfaces[id].add(debris.skin[i + 3]);
+    // 第 2539 帧右上方原先只有薄薄一层草皮。对应格内的表皮、土和岩层要一起翻开。
+    if (site[i] === 2 && site[i + 2] === -8 && site[i + 1] > -5) {
+      cap.add(id);
+      materials.add(debris.skin[i + 3]);
+    }
   }
   const rods = bounds.filter(b => {
     const [length, width] = b.getSize(size).toArray().sort((a, b) => b - a);
     return length >= 4 && length >= 4 * width;
   });
   expect(rods).toHaveLength(0);
-  expect(surfaces.some(s => s.size > 1)).toBe(true);
+  expect(cap.size).toBe(1);
+  expect(materials.size).toBe(3);
 });
 
 it('岩体从表层向下贯穿，入口贯通后不会重新堵住，跳帧时重心和旋转一致', () => {
