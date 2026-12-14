@@ -7,6 +7,13 @@
   mcai input on|off             默认 off：游戏窗口隐藏、鼠标键盘不生效；on：显示窗口，人自己进去操作
   mcai meta <截图.png>          读截图里存的机位、FOV、时间、天气
 
+  像玩家一样操作（窗口藏着、输入锁着也生效，测模组用；详见 MANUAL.md「像玩家一样操作」）：
+  mcai press key=<按键映射> state=down|up|tap [ticks=N]   按住/松开/点按，attack、use、sneak、hotbar.1 或模组映射的完整名
+  mcai look yaw=<度> pitch=<度> | at=x,y,z [ticks=N]      转视角（不切旁观），ticks 内平滑转过去
+  mcai wait ticks=N                                        等 N 个客户端刻
+  mcai slot [index=<格> button=left|right shift=1]         点容器界面的格子，不给 index 只列格子
+  mcai shoot out=<png> gui=1                               连手、准星、物品栏、开着的界面一起拍
+
   mcai game start [world=<存档>|server=<地址>] [offline=<玩家名>] [timeout=300] [idle=30] [live=1|--live]
                                 空闲 idle 分钟没收到 mcai 请求，游戏自己存档退出（默认 30，0 不自动退出；input on 期间不算）
                                 进存档后默认冻结世界（record 时自己解冻、录完冻回去）；live=1 不冻，世界照常运转

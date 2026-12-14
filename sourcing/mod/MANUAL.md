@@ -100,7 +100,8 @@ anim mcai game stop                                # 正常退出游戏（会存
 - **一人一个实例**：`anim mcai game newinstance name=<实例名>` 复制出一个新实例（同一批模组，约 150MB，端口自动分配，写在实例的 `config/mcai.port`），
   之后所有子命令前加 `MCAI_INSTANCE=<实例名>`。各实例有各自的镜头、世界（各自 `copyworld`）、撤销栈。`anim mcai game instances` 列出所有实例的端口和状态。
   **两个客户端同时开（其中一个带 DH）吃不消**（2026-09-30：10 核的 1 分钟负载到 70，交换区用掉 5G）；`MCAI_ONE_CLIENT=1` 时已有别的实例开着就不再起。无界面服务端轻得多，按资源闸看负载。
-- 现有实例：`取材客户端`（默认，日常取材）；`取材客户端-远景`（多装了 Distant Horizons 3.3.3，只在拍宏大远景时开，远景逐步生成、很吃 CPU）。
+- 现有实例：`取材客户端`（默认，日常取材）；`取材客户端-远景`（多装了 Distant Horizons 3.3.3，只在拍宏大远景时开，远景逐步生成、很吃 CPU）；
+  `无尽升华测试-1.20.1`（12-14 建，测无尽升华模组用，只装 mcai、Re:Avaritia、天境和它要的 Curios、JEI，没有暮色和优化模组，见「像玩家一样操作」）。
   远景实例刚启动的头十几秒，DH 还在把存好的远景一级级读进来，这时拍到的中景是粗色块；等一会儿再拍。
 - 实例都装了夸克和 Zeta（见「取材服务端」一节最后一条），和优化模组 Embeddium 0.3.31、ModernFix 5.27.83、FerriteCore 6.0.1、Canary 0.3.3
   （窗口隐藏空转时 CPU 从约 2 个核降到约 0.3 个；截图、`mesh`、DH 都正常）。`newinstance` 会一起带上，`anim mcai build` 会把 mod 装进所有实例。
@@ -111,6 +112,8 @@ anim mcai game stop                                # 正常退出游戏（会存
   `game/` 是各 worktree 共用的，在哪个 worktree 跑 build，装的就是那里的代码：还没合并某个功能的 worktree 跑一次，就把它从游戏里换掉了
   （比如不含生成时修整的 jar 装进去，主世界服务端会读不进修整包；`anim world new`、`pregen` 起服前按 `核对.ts` 的模组要求表拦）。
 - 编译要用到暮色森林的 jar（mixin 引用它的类），直接用 `game/取材服务端/mods/` 里那份，不另外下载。
+  游戏里暮色是可选依赖（12-14 起）：没装暮色的实例照样能加载 mcai，改暮色的 4 个 mixin 找不到目标类，日志里各记一条 `@Mixin target … was not found` 的警告，不织；装了就必须是 4.3.2508。
+- 只给一个实例换 mcai（比如在还没合并的 worktree 里试新动作）：在 `sourcing/mod/` 下用 JDK 17、设好 `MCAI_GAME` 跑 `./gradlew build`，把 `build/libs/mcai-0.1.0.jar` 拷进那个实例的 `mods/`。`anim mcai build` 会换掉所有实例和服务端的。
   作者机器上 PATH 上和 `JAVA_HOME` 里的 JDK 是 8，编不了（所以 mcai 不读 `JAVA_HOME`，读 `MCAI_JAVA_HOME`）；手动跑 gradle 要先把 `JAVA_HOME` 指到 JDK 17、设好 `MCAI_GAME`。
 - 第一次构建要下载 Gradle、Forge、反混淆 Minecraft，约 8 分钟（缓存在 `~/.gradle`）；之后十几秒。jar 是可复现打包，同一提交哪台机器编出来都一样。
 - 改了 mod 代码要重启游戏才生效（`mcai game stop` 再 `start`）。
@@ -163,7 +166,7 @@ anim mcai game stop                                # 正常退出游戏（会存
 | `ready` | 世界是否加载完、可以接命令；有界面挡着时列出界面和按钮 | 客户端 |
 | `state` | 位置（镜头）、朝向、FOV、维度、时间天气、是否冻结、区块是否到齐且渲染完、挡着的界面、窗口/输入状态、撤销栈深度 | 客户端 |
 | `cam` | 摆机位。`pos`（镜头位置）+ `look`（看向的点）或 `yaw`/`pitch`；可选 `fov`、`roll`、`dim`（跨维度）。会把玩家切成旁观模式，并等客户端到位才返回 | 自行调度 |
-| `shoot` | 截图存 PNG。`out` 必填，`size=宽x高`（默认 1920x1080，和窗口大小无关），`timeout`（默认 60 秒） | 自行调度 |
+| `shoot` | 截图存 PNG。`out` 必填，`size=宽x高`（默认 1920x1080，和窗口大小无关），`timeout`（默认 60 秒）；`gui=1` 拍玩家看到的整个画面（手、准星、物品栏、模组覆盖层、发光描边、开着的界面），见「像玩家一样操作」 | 自行调度 |
 | `cmd` | 以权限 4 执行任意命令并返回输出；执行者是摄像机玩家（`@s`、`~` 相对它）。`mcai cmd time set day` 后面整段都是命令 | 服务端 |
 | `freeze` / `unfreeze` | 冻结/解冻世界（`game start` 进存档默认冻结） | 服务端 |
 | `setblock` / `fill` | 放方块 / 填充长方体（没有 /fill 的 32768 格上限） | 服务端 |
@@ -173,17 +176,21 @@ anim mcai game stop                                # 正常退出游戏（会存
 | `closescreen` | 关掉当前界面（暂停菜单、背包等） | 客户端 |
 | `click` | 按当前界面上的按钮（`text=` 或 `index=`），用于必须选一下才能继续的界面 | 客户端 |
 | `input` | 用户输入与窗口显示开关，见上一节 | 客户端 |
-| `key` | 模拟按一下键（走真实键盘的入口，`input off` 时同样被挡，可用来验证锁定） | 客户端 |
+| `key` | 模拟按一下键（走真实键盘的入口，`input off` 时同样被挡，可用来验证锁定）；窗口藏着时像玩家一样按键用 `press` | 客户端 |
 | `quit` | 正常退出游戏 | 客户端 |
 | `ui` | 游戏界面：`op=size` 设虚拟窗口和界面尺寸、`use` 右键用主手物品（打开物品的界面，要先切出旁观模式）、`click`/`scroll`/`type`/`key` 直接调当前界面的输入、`info` 列控件坐标、`shoot` 只拍界面（黑白两底解出透明度存成透明 PNG，`cursor=on/off` 定输入框光标亮灭）。2026-10-12 为 6-2-3 录结构罗盘界面加的 | 客户端 |
 | `biomes` | 导出群系色表：每个注册群系的草、叶、水、天空、雾色，温度、降水、修饰规则；随位置变的记采样点上的值。`out`（不带扩展名）必填，`samples` 采样点数（默认 64）。结构见 `.agents/memory/取材/游戏导表.md` | 客户端 |
 | `blocks` | 导出方块表：每个方块状态烘焙好的面（贴图、染色索引、剔除）、层、发光、偏移，写 `<out>.json` 和 `<out>.png`。`out` 必填，`only=minecraft:*,create:*` 只导一部分。和手写方块表同结构，见 `.agents/memory/取材/游戏导表.md` | 渲染线程取面，HTTP 线程写文件 |
 | `hold` | 摄像机玩家主手拿一件物品：`item=`（如 `goety:nether_staff`），可选 `inner=` 装进这件物品的物品栏能力（法杖的聚晶）、`slot`（默认 0）。2026-11-10 为录法术加的 | 服务端 |
 | `record` | 录一段：每刻记下半径内新生的粒子（类型、参数、类、构造完的字段、逐刻位置大小颜色透明度转角贴图格；改写了 render 的替它画一遍记顶点）、实体（出没、逐刻位姿、NBT）、声音（事件、位置、音量音高）、诡厄施法事件。`out`、`ticks` 必填；`radius`（默认 32）、`target=x,y,z`、`use=1` 第 `pre` 刻（默认 5）按右键用主手物品（蓄力的按住到 `hold` 刻或不再使用）、`seed` 先定服务端和玩家的随机数、`note`。写原始录制 `mcai-录制-原始/1`，整理和用法见 `sourcing/extract/录法术.py`、`.agents/memory/决策/0016-法术录制.md` | 自行调度 |
+| `press` | 像玩家一样按键：`key=`（`attack`、`use`、`jump`、`sneak`、`inventory`、`hotbar.1` 这类短名，或任意映射的完整名，如 `key.avaritia_ascension.cycle_lock`）`state=down｜up｜tap`，`ticks=N` 按住 N 刻自动松开。直接改按键映射，输入锁定时也生效 | 自行调度 |
+| `look` | 转玩家视角，不切旁观、不传送：`yaw`/`pitch` 或 `at=x,y,z`，`ticks=N` 在 N 刻里匀速转过去。返回转完的朝向和准星对着的方块或实体 | 自行调度 |
+| `wait` | 等 `ticks` 个客户端刻再返回（不排队） | 自行调度 |
+| `slot` | 点当前容器界面的格子：`index=`（`-999` 是界面外）`button=left｜right`、`shift=1`；不给 `index` 只列格子 | 自行调度 |
 | `help` | 列出以上内容 | — |
 
 “服务端”指单人世界的集成服务端线程，所以 `cam`、`cmd`、`freeze`、`setblock`、`fill`、`undo` 只能在单人世界里用；
-连别的服务器时只有 `state`、`shoot`、`ready`、`closescreen`、`click`、`input`、`key`、`quit`、`biomes`、`blocks` 可用。
+连别的服务器时只有 `state`、`shoot`、`ready`、`closescreen`、`click`、`input`、`key`、`quit`、`biomes`、`blocks`、`press`、`look`、`wait`、`slot` 可用（后四个只碰客户端，连服务器没实测过）。
 
 游戏外：`mcai game start [world=<存档>|server=<地址>] [offline=<玩家名>] [timeout=300] [idle=30] [live=1]`、`game stop`、`game status`、`game log [n=40]`、
 `game instances`、`game newinstance name=<实例名> [from=取材客户端]`、`game copyworld name=<存档> from=<世界> [overwrite=1]`、`mcai build`、`mcai meta <png>`、
@@ -193,6 +200,47 @@ anim mcai game stop                                # 正常退出游戏（会存
 
 在 `src/main/java/mcai/action/` 写一个实现 `Action` 的类（名称、说明、参数、跑在哪个线程、是否改世界），在 `Actions.java` 里 `register` 一行。
 HTTP 接口（`POST /动作名`，请求体 `{"args": {...}, "cwd": "调用方目录"}`）和 `help` 都从注册表生成，不用另外登记。
+
+## 像玩家一样操作（press、look、wait、slot、shoot gui=1，12-14 加）
+
+给测模组用：窗口藏着、不抢前台，让一个生存模式的玩家照真人的路子按键、转头、点格子，再连界面一起截图。
+`key` 走真实键盘入口，输入锁定时被挡；`cam` 会把玩家切成旁观。这几个动作都不碰这两样，玩家照样能走、能打、能被打。
+
+```sh
+export MCAI_INSTANCE=无尽升华测试-1.20.1
+anim mcai game start world=<存档> live=1         # 要箭会飞、生物会动就别冻（或进去以后 mcai unfreeze）
+anim mcai hold item=minecraft:bow                # 主手拿弓；生存模式射箭要背包里有箭：cmd give @s minecraft:arrow 64
+anim mcai batch "press key=use state=down" "wait ticks=20" "shoot out=<草稿>/拉满.png gui=1" "press key=use state=up"
+anim mcai press key=attack state=tap             # 左键点一下（准星对着生物就是打一下）
+anim mcai look yaw=90 ticks=20                   # 1 秒里平滑转到朝西；look at=x,y,z 看向一个点
+anim mcai press key=key.avaritia_ascension.cycle_lock state=tap   # 模组的键写完整名
+anim mcai look at=666.5,72.5,3.5 && anim mcai press key=use state=tap   # 对着工作台右键，打开合成界面
+anim mcai slot                                   # 列格子：ranges 里看哪段是结果格、合成格、背包
+anim mcai slot index=40 && anim mcai slot index=5 button=right   # 拿起一组原木，往中间格放一个
+anim mcai slot index=0 shift=1                   # Shift 点结果格：能合多少合多少，进背包
+anim mcai ui op=key key=256                      # ESC 关容器界面（会退回合成格里的东西、通知服务端）
+```
+
+- **press**：直接设按键映射（KeyMapping）的按下状态、点击计数加一，再照真键的顺序补发 Forge 的输入事件（键盘键 `InputEvent.Key`，鼠标键先发可取消的 `MouseButton.Pre`、再发 `Post`；
+  有的模组在这些事件里读按键，天境的饰品栏键就是，12-14 实测靠补发才打得开）。不经过 GLFW 和 `KeyboardHandler`，所以原版写死的键（F3、F5、ESC）按不出来。
+  - `state=down` 按住（不给 `ticks` 就一直按到 `state=up`）；`tap` 点一下（按住 1 刻）；给了 `ticks` 就按住 N 个客户端刻后自动松开，**松开了才返回**，结果里 `held` 是实际按住的刻数。
+  - 按下后游戏下一刻才处理（攻击、使用、开背包都在下一刻的按键处理里），`tap` 返回时客户端已经做完这一下，发给服务端的包在服务端下一刻处理，要读服务端的结果（血量、掉落）先 `wait ticks=1`。
+    按下开了界面的（`inventory`、对着工作台 `use`），结果里有 `screenNow`。
+  - 开着界面时拒绝：游戏只在没界面时处理按键映射，按下去不生效，攒下的点击还会在关掉界面后冒出来。界面里用 `slot`、`ui`。
+  - 鼠标键的 `Pre` 被模组取消时，和真鼠标一样这次不算按下，结果里有 `canceled`。
+  - 坑：原版按住左键连续挖方块要求鼠标被游戏抓住（`Minecraft.continueAttack`），输入锁定时鼠标不会被抓，按住 `attack` 只有按下那一下生效，要挖好几下的方块挖不掉（12-14 实测：按住 40 刻，泥土不掉）。
+    一下下 `tap` 也不行：两次之间游戏会 `stopDestroyBlock`，进度清零。要挖方块用 `cmd setblock <x> <y> <z> air destroy`（照常掉落）。模组自己读 `options.keyAttack.isDown()` 的不受影响。
+  - 世界冻着时结果里有 `note`：射出的箭、生物都不动。
+- **look**：改的是玩家自己的朝向（照鼠标转视角的 `Entity.turn`），不传送、不切旁观、不动 FOV。`ticks=N` 时每刻开头先摆好这一刻的朝向（游戏随后的选中方块、按键处理、发给服务端的朝向都用它），
+  每帧再按刻内进度补一次，画面上是连续转过去的；水平走最短的方向（转 270° 会变成反向转 90°，要转大圈就分几次）。转完才返回，结果里 `hit` 是准星对着的方块（`pos`、`block`、`face`）或实体（`entity`、`name`、`id`）。
+- **wait**：按客户端刻（每秒 20 刻）等。命令行一条条发时，两条之间隔着起 Python 和 anim 的时间（约 0.5～1 秒），刻数对不准；要准就把 `press`、`look`、`wait`、`shoot` 写进同一个 `batch`。
+- **slot**：走 `MultiPlayerGameMode.handleInventoryMouseClick`，和真人点一下发同一个包，本地先预测、服务端核算后同步回来，所以点完等 3 刻再返回格子清单。
+  `button=left` 拿起或放下整组、`right` 拿一半或放一个、`shift=1` 快速移动、`index=-999` 点到界面外（左键扔掉手上整组，右键扔一个）。
+  `ui op=click` 也能点到格子，但要按界面坐标算位置，Shift 读的又是真实键盘，锁定时按不出来，所以另做了这个。只认容器界面（背包、工作台、箱子、模组的机器），创造模式物品栏不支持。
+  格子编号：工作台 0 是结果、1～9 是合成格（一行一行数）、10～36 背包、37～45 快捷栏；背包界面 0 结果、1～4 合成格、5～8 盔甲、9～35 背包、36～44 快捷栏、45 副手。
+- **关容器界面用 `ui op=key key=256`**（按 ESC，走界面自己的 `onClose`）：会把合成格里的东西退回背包、通知服务端关掉容器。
+  `closescreen` 只把界面拿掉、不发关容器的包（12-14 实测：关完 `player.containerMenu` 还是工作台的），合成格里的东西也不退。
+- 这几个动作要在世界里用；`cam` 用过以后玩家是旁观模式，`mcai cmd gamemode survival` 切回来。
 
 ## 坐标和朝向约定
 
@@ -212,6 +260,9 @@ HTTP 接口（`POST /动作名`，请求体 `{"args": {...}, "cwd": "调用方�
   - 只调游戏的“画世界”那一步，HUD、准星、手、菜单都在它之外，天然拍不到；有界面开着也能拍（暂停菜单除外，见下）。
   - 拍之前要求连续 10 轮（每轮隔 30ms）都满足：镜头周围渲染距离内的区块到齐、网格编译队列为空、已加载区块总数不再变化。超时会说明卡在哪一条。
   - 输出尺寸任意，做法是临时把主帧缓冲改成输出尺寸再改回去。
+  - `gui=1`：改调游戏每帧的 `GameRenderer.render`，世界、手、方块描边、发光描边、后处理、HUD 和模组的覆盖层、开着的界面、右上角的提示框都画进去，和玩家看到的一样。
+    尺寸不同时临时把窗口改成输出尺寸（走 `resizeDisplay`，界面缩放、HUD 和开着的界面的布局都按新尺寸算），拍完改回去；界面缩放按 `options.txt` 的 `guiScale`（0 = 自动，1920x1080 时是 4）。
+    就绪的判断和不带 `gui` 时一样，所以从发请求到按快门有十来帧（约 0.3 秒）。
   - 暂停菜单开着时（只有 `input on` 且按了 ESC 才会出现）集成服务端是停的，`shoot` 会直接报错让你先 `closescreen`。
 - **freeze**：停的是服务端世界里的时间、天气循环、计划刻、随机刻、方块事件、方块实体、非玩家实体、自然刷怪和距离消失；
   玩家自己的 tick 和区块加载照常，所以冻结后仍可移动机位、加载新区块。客户端的时间推进也一并停掉。
@@ -478,7 +529,7 @@ anim mcai mesh from=-40,0,195 to=56,95,270 out=<目录>/巫妖怪塔.网格 mark
 - `batch` 不是“同一个 tick 内执行”（`shoot` 要跨很多帧），只是按顺序；需要画面静止就冻着（进存档默认冻结）。
 - `batch` 的每一步会按 shell 规则再拆一次词，步骤里的双引号（NBT 字符串）要写成 `\"`；不想转义就别放进 batch，单独调用。
 - zsh 里带方括号的选择器要加引号：`anim mcai cmd 'kill @e[type=item]'`。
-- 发光描边（发光效果的实体轮廓）不会出现在截图里。
+- 发光描边（发光效果的实体轮廓）只画世界的 `shoot` 拍不到，`shoot gui=1` 拍得到（12-14 实测）。
 - 游戏开着就占内存（实例分配 4～6G）；空等时已经冻结、限帧（见「进存档默认冻结、空闲限帧」），不用时照样 `mcai game stop`（忘了的话空闲 30 分钟后自己退，见「空闲自动退出」）。
 - 进别的服务器（`server=`）时只能看和拍，摆机位要靠那边的权限自己发命令；没有实测过。
 - 玩家死亡时的死亡界面 `closescreen` 关不掉（游戏立刻重新打开它）。要用 `mcai click text=重生`，但按钮在界面出现后约 1 秒内是灰的，得等一下再点。当摄像机用的旁观模式玩家不会死，正常取材碰不到。
