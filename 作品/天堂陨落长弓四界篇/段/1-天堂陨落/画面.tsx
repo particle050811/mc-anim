@@ -8,12 +8,12 @@ import { scars } from '../../场/1-天陨/地壳.ts';
 import { IslandFracture } from './贯穿群岛.tsx';
 
 export default definePicture(seg, soundUrl, () => {
-  const { sec } = useSeg(seg);
+  const { sec, events } = useSeg(seg);
   const time = sec + .1 * smoothstep(3.6, 5.25, sec);
   return <>
     <Purge realm="sky" sec={time}>
       {time > scars('sky')[0].at && <IslandFracture sec={time}/>}
     </Purge>
-    <Arrival field="sky" elapsed={sec + 1.5}/>
+    <Arrival field="sky" elapsed={sec - events.turn}/>
   </>;
 });
