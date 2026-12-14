@@ -36,7 +36,12 @@ export function rockShadow(geometry: T.InstancedBufferGeometry, poses: T.DataTex
   const weight = { value: 0 };
   function update(gl: T.WebGLRenderer, sec: number) {
     weight.value = smoothstep(1.41, 1.51, sec) * (1 - smoothstep(2.04, 2.53, sec));
-    if (!weight.value) return;
+    // 跳帧直接进入远景时也必须绑定有效的深度比较纹理。空纹理不能供 sampler2DShadow 使用，
+    // 即使此时着色器跳过阴影采样，WebGL 也会拒绝整批岩块的绘制。
+    if (!weight.value) {
+      gl.initRenderTarget(target);
+      return;
+    }
     const previous = gl.getRenderTarget();
     try {
       gl.setRenderTarget(target);
