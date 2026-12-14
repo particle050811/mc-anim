@@ -328,7 +328,7 @@ export function WineFox({time,state,sceneSec,floating=false}:{floating?:boolean;
       <pointLight color="#68aaff" position={[.1,.075,-.48]} intensity={.13+.24*power+.27*ignite} distance={2.15}/>
     </group>
     </group>
-    {blade>0 && <group position={center} quaternion={bowRotation} scale={artScale*blade}>
+    {blade>0 && artScale>0 && <group position={center} quaternion={bowRotation} scale={artScale*blade}>
       <HeavenBow sec={sceneSec<receiveSec?Math.min(receiveSec,sceneSec+1/60):sceneSec} phase={phase} draw={state.draw} charge={power*.32+.43*(1-blade)}/>
     </group>}
   </group>;

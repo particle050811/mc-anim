@@ -9,15 +9,30 @@ import { grasp, poseLimb, witchAt, witchRig } from '../../场/1-天陨/酒狐.ts
 const { model, units } = witchRig;
 const props = { bearing, skyAngle, artScale: 1.035 };
 
+// 2026-12-14 用户指定直接收进物品栏。按《趁乱取卷》把手里物品收小，
+// 再沿用《应力转动》暮色森林收扫帚的 0.30 秒吸入节奏，第三人称镜头不弹界面。
+export const stow = { start: .12, item: .30, end: .60 } as const;
+const itemSize = .34;
+
+function inventoryAt(sec: number, origin: T.Vector3, target: T.Vector3) {
+  if (sec < stow.item || sec >= stow.end) return null;
+  const t = (sec - stow.item) / (stow.end - stow.item);
+  const flight = Math.sin(Math.PI * t);
+  const position = origin.lerp(target, t * t);
+  // 先从指尖抬起，再贴近胸口，缩小的同时收进角色轮廓。
+  position.x += .19 * flight;
+  position.y += .138 * flight;
+  position.z -= .15 * flight;
+  return {
+    position,
+    scale: itemSize * (1 - smoothstep(.58, 1, t)),
+    roll: rad(-136 - 29 * smoothstep(0, .85, t)),
+  };
+}
+
 export function quietWitch(sec: number) {
   const seed = witchAt(grasp + .19, props);
   const { pose } = seed;
-  // 2026-12-14 用户希望落幕时手臂放松。先垂臂、再收肘，弓身慢半拍转到胯侧。
-  const lower = smoothstep(0, 1.5, sec);
-  const release = smoothstep(.05, 1.68, sec);
-  const fold = smoothstep(.18, 1.78, sec);
-  const swing = smoothstep(.18, 1.98, sec);
-  const follow = smoothstep(1.18, 1.87, sec) * (1 - smoothstep(1.87, 2.53, sec));
   const relax = smoothstep(.37, 2.62, sec);
   const breath = Math.sin(sec * 2.44 - .3), breeze = Math.sin(sec * 1.7 - .39);
   // 转肩时头部反向补偿，视线仍留在远处的日光上。
@@ -47,31 +62,37 @@ export function quietWitch(sec: number) {
   const shoulders = boneMatrixTable(model.bones, ['LeftArm', 'RightArm'], pose);
   const left = new T.Vector3().setFromMatrixPosition(shoulders('LeftArm')).multiplyScalar(units);
   const right = new T.Vector3().setFromMatrixPosition(shoulders('RightArm')).multiplyScalar(units);
-  const air = Math.sin(2.09 * sec - .35), drift = Math.sin(2.44 * sec - .94);
-  const arc = Math.sin(Math.PI * fold);
+  // 先向胸前回收，物品入栏以后才垂下空手。肘部始终朝身侧，避免收手中途翻肘。
+  const tuck = smoothstep(.22, stow.end, sec);
+  const lower = smoothstep(stow.end, 1.56, sec);
+  const breathe = Math.sin(2.09 * sec - .35);
   const wrist = left.add(new T.Vector3(
-    -.109 - .006 * release - .017 * Math.sin(Math.PI * release),
-    -.284 - .096 * lower - .006 * follow + .003 * air,
-    -.364 + .104 * fold - .006 * arc + .007 * follow + .003 * drift,
+    -.125 - .009 * tuck - .036 * lower,
+    -.076 - .059 * tuck - .275 * lower + .004 * breathe,
+    -.45 + .183 * tuck + .057 * lower,
   ));
-  poseLimb(pose, 'Left', wrist, new T.Vector3(-1.3 + .05 * release, -.5 + .22 * release, .97 - .52 * release));
+  const bend = smoothstep(.2, 1.06, sec);
+  poseLimb(pose, 'Left', wrist, new T.Vector3(-1.3 + .1 * bend, -.5 + .06 * bend, .7 - .21 * bend));
   poseLimb(pose, 'Right', right.add(new T.Vector3(-.137, -.46, -.053 + .012 * breath)), new T.Vector3(.78, -.14, .6));
 
-  // 2026-12-14 用户指出片尾穿模。道具跟随解算后的左手，握点落在手掌内偏指尖一像素处，避开宽袖口。
+  // 握点始终在掌内。只让弓身绕它收小，交给物品贴图时保持同一中心和尺寸。
   const palm = boneMatrixTable(model.bones, ['LeftHand'], pose)('LeftHand');
   const hand = new T.Vector3(0, -1, 0).applyMatrix4(palm).multiplyScalar(units);
-  // 收到胯侧后保留一点惯性，朝向随身体的悬浮轻微起伏。
-  const tilt = rad(30 + 21 * swing + 2.5 * follow + .88 * air);
-  const cant = rad(25 + 15 * fold + 2 * arc + .65 * air);
-  const up = new T.Vector3(Math.sin(cant), Math.cos(cant) * Math.cos(tilt), -Math.cos(cant) * Math.sin(tilt));
-  const forward = new T.Vector3(0, Math.sin(tilt), Math.cos(tilt))
-    .applyAxisAngle(up, rad(58 + 2 * release + 1.35 * drift)).normalize();
+  const shrink = smoothstep(stow.start, stow.item, sec);
+  const size = props.artScale + (itemSize - props.artScale) * shrink;
+  const yaw = rad(48), pitch = rad(6 - 7 * shrink);
+  const forward = new T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  const up = new T.Vector3(0, 1, 0).addScaledVector(forward, -forward.y).normalize()
+    .applyAxisAngle(forward, rad(-4 - 4 * shrink));
   const normal = up.clone().cross(forward);
   const x = up.clone().add(forward).normalize().negate(), y = forward.clone().sub(up).normalize();
   const bowRotation = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, normal.clone().negate()));
-  const center = hand.clone().addScaledVector(forward, -gripDepth * props.artScale);
+  const center = hand.clone().addScaledVector(forward, -gripDepth * size);
+  const chest = new T.Vector3().setFromMatrixPosition(shoulders('UpperBody')).multiplyScalar(units);
+  const item = inventoryAt(sec, center.clone(), chest);
   return {
     ...seed, pose, hand, center, forward, normal, up, bowRotation, power: 0, phase: 0 as const, draw: 0,
+    artScale: sec < stow.item ? size : 0, item,
     jewel: new T.Vector3(-.15 + .055 * breeze, 2.08 + .065 * Math.sin(sec * 2.1), .72 + .035 * breath),
   };
 }
