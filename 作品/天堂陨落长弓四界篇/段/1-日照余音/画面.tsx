@@ -9,7 +9,7 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { Stage,Sky } from '../../场/1-天陨/星幕.tsx';
 import { EclipseRemnants } from '../../场/1-天陨/日蚀残片.tsx';
 import { novaBearing } from '../../场/1-天陨/耀变.ts';
-import { skyAngle,bearing,stageYaw } from '../../场/1-天陨/起弓点.ts';
+import { stageYaw } from '../../场/1-天陨/起弓点.ts';
 import {useBlockGlow,useSelfLight} from '@engine/light/光照配比.ts';
 import {useHeightFog} from '@engine/light/高度雾.ts';
 import {BreakableWorld} from '../../场/1-天陨/大地崩解.tsx';
@@ -18,7 +18,8 @@ import {anchor} from '../../场/1-天陨/地形.ts';
 import {drift,restView} from './地形视图.ts';
 import { daySky } from '../../场/1-天陨/四界.tsx';
 import { Clouds } from '../../场/1-天陨/体积云.tsx';
-import { WineFox,quietWitch } from '../../场/1-天陨/酒狐.tsx';
+import { WineFox } from '../../场/1-天陨/酒狐.tsx';
+import { quietWitch } from './收势.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 
@@ -37,7 +38,7 @@ function LastLight({sec}:{sec:number}){
   useBlockGlow(.73);
   useSelfLight(.081);
   useHeightFog({start:0,halfLife:1,density:0});
-  const state=quietWitch(sec,{bearing,skyAngle,artScale:1.035});
+  const state=quietWitch(sec);
   const sparks:GlowItem[]=[];
   const air=1-smoothstep(.6,3.63,sec);
   for(const a of dust){
