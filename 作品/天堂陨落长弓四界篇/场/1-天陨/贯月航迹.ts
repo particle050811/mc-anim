@@ -1,32 +1,37 @@
 // 用户 12-13 指定主箭贯穿月体。入射前取原轨道，速度和切线连续接入月壳的贯通孔。
-// 月心坐标下 1.64 单位为 3474 千米。光头只在穿出背壳后受侧向推力，沿途余光留在经过的位置。
+// 月心坐标下 1.64 单位为 3474 千米。穿出前后保持同一条入射轴，沿途余光留在经过的位置。
 import * as T from 'three';
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { contact, escapeAge, forward, groundScale, impactSeconds, impactSpeed, lightScale, storyClock,
   physicalOrbit, target, worldDistance } from './轨道.ts';
 import { novaLens } from './月爆机位.ts';
+import { coreAxis } from './天体.ts';
 
 const glow=lightScale(contact+escapeAge)/groundScale;
 const entrySpeed=impactSpeed/groundScale;
-const thrust=7.301;
-const transit=.337;
+// 方月被击穿只占主爆前的九帧，余下时间留给背壳抛射。出射以后按相同切速继续飞行。
+export const transit=.15;
+const distanceAtExit=1.548;
+const thrust=(distanceAtExit/transit-entrySpeed)/transit;
 const coastSpeed=entrySpeed+2*thrust*transit;
-const wakeTurn=new T.Vector3(17,7,-3.2);
-const steer=.020;
-const distanceAtExit=transit*(entrySpeed+thrust*transit);
-const rim=target.clone().addScaledVector(forward,distanceAtExit);
+
+// 最热的熔层从通道中心顺向漂移。可见光核、断面的受光距离和透孔检查使用同一速度。
+export const plasmaDrift=1.91;
+export const plasmaAt=(age:number)=>coreAxis.clone().addScaledVector(forward,plasmaDrift*Math.max(0,age));
+
+// 沿月内弧长反解光头抵达时间。背壳外的薄层继承穿出时的切速。
+export function penetrationTime(depth:number){
+  if(depth<=0)return 0;
+  if(depth>distanceAtExit)return transit+(depth-distanceAtExit)/coastSpeed;
+  return 2*depth/(entrySpeed+Math.sqrt(entrySpeed**2+4*thrust*depth));
+}
 
 export function piercePose(sec:number){
   const t=sec-contact;
   if(t<0)return physicalOrbit(impactSeconds+t);
-  if(t<=transit)return {tip:target.clone().addScaledVector(forward,t*(entrySpeed+thrust*t)),dir:forward.clone()};
-  const u=t-transit;
-  const gain=-Math.expm1(-u/steer);
-  return {
-    tip:rim.clone().addScaledVector(forward,u*coastSpeed).addScaledVector(wakeTurn,u-steer*gain),
-    dir:forward.clone().multiplyScalar(coastSpeed).addScaledVector(wakeTurn,gain).normalize(),
-  };
+  const d=t<=transit?t*(entrySpeed+thrust*t):distanceAtExit+(t-transit)*coastSpeed;
+  return {tip:target.clone().addScaledVector(forward,d),dir:forward.clone()};
 }
 
 type Section={tip:T.Vector3; normal:T.Vector3; d:number; width:number; energy:number};
@@ -57,13 +62,15 @@ export function approachTrail(sec:number,source:ReadonlyArray<Section&{delay:num
   return path;
 }
 
-// 按发光时间回采。月背的小半径转弯加密，主光芯和两侧淡光共用同一条连续的三维带。
+// 按发光时间回采。月背的出射段加密，主光芯和两侧淡光共用同一条连续的三维带。
 export function boreTrail(sec:number){
   const lens=novaLens(sec),eye=new T.Vector3(...lens.eye);
   const aim=new T.Vector3(...lens.target).sub(eye).normalize();
   const path:Section[]=[];
   const t=sec-contact;
   const settle=smoothstep(0,.23,t);
+  // 压缩段先抽细入射光芯，让口壁上的反光和破口露出。穿出后沿用原本的长光迹。
+  const pinch=smoothstep(.014,.139,t)*(1-smoothstep(.284,.432,t));
   const hush=1-smoothstep(.69,1.13,t);
   const old=worldDistance(impactSeconds);
   let d=0;
@@ -81,10 +88,11 @@ export function boreTrail(sec:number){
     const distance=age<0?(old-worldDistance(impactSeconds+age))/groundScale:0;
     const wide=glow*(.94+.16*Math.min(1,distance));
     const start=wide*(.52+.48*smoothstep(0,.14,distance));
-    const width=lerp(start,.083+.025*exit-.032*smoothstep(.16,1.28,delay),settle);
+    const taper=1-.43*exit*(1-smoothstep(.018,.24,d));
+    const width=lerp(start,.083+.025*exit-.032*smoothstep(.16,1.28,delay),settle)*(1-.42*pinch*inlet)*taper;
     const edge=smoothstep(.12,.26,depth)*(1-smoothstep(1.88,2.70,delay));
     const fade=1-smoothstep(.19,.85,t);
-    const energy=lerp(.87+.22*exit,.33+.67*fade,inlet);
+    const energy=lerp(.87+.22*exit,.33+.67*fade,inlet)*(1-.33*pinch*inlet);
     path.push({tip,normal,d,width:Math.min(.115*depth,width),energy:edge*hush*energy});
     delay+=age>transit-.05 ? .0045 : .012;
   }
@@ -101,18 +109,18 @@ export function boreSparks(sec:number):GlowItem[]{
   const up=right.clone().cross(dir);
   const a=tip.toArray();
   const items:GlowItem[]=[
-    {a,w:.228,color:[.05,.47,1.18],alpha:.45*gain},
-    {a,w:.109,color:[.115,1.08,1.97],alpha:1.48*gain},
-    {a,w:.041,color:[1.52,1.71,1.92],alpha:4.25*gain,hot:.69},
+    {a,w:.195,color:[.05,.47,1.18],alpha:.32*gain},
+    {a,w:.081,color:[.115,1.08,1.97],alpha:1.13*gain},
+    {a,w:.031,color:[1.52,1.71,1.92],alpha:3.6*gain,hot:.69},
   ];
   const bloom=smoothstep(transit,transit+.067,t);
   if(bloom>0)for(let i=0;i<4;i++){
     const angle=sec*2.55+i*Math.PI/2;
     const side=right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up,Math.sin(angle));
-    const wing=tip.clone().addScaledVector(dir,-.19*bloom).addScaledVector(side,.071*bloom);
-    const root=tip.clone().addScaledVector(dir,-.122*bloom);
-    items.push({a,b:wing.toArray(),w:.013,color:[.61,1.14,1.86],alpha:gain*bloom*1.7},
-      {a:root.toArray(),b:wing.toArray(),w:.008,color:[.11,.84,1.81],alpha:gain*bloom*.83});
+    const wing=tip.clone().addScaledVector(dir,-.238*bloom).addScaledVector(side,.119*bloom);
+    const root=tip.clone().addScaledVector(dir,-.156*bloom);
+    items.push({a,b:wing.toArray(),w:.016,color:[.72,1.14,1.78],alpha:gain*bloom*2.3},
+      {a:root.toArray(),b:wing.toArray(),w:.008,color:[.11,.84,1.81],alpha:gain*bloom*.92});
   }
   return items;
 }

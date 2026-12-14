@@ -7,6 +7,7 @@ import { airClock, airLimit, airSeconds, arrivalRadius, arrivalSeconds, arrivalS
 import { cloudRotation, cloudScale, lunarCenter, path, tipAt, trajectory } from './升空机位.ts';
 import { eclipseScale, forward, halfSide, moonSide, orbitRadius, rupture, satellite, shockTurn, solarDistance,
   solarMeters, spaceCut, strikeLens, sunHalf, sunX, sunY, viewTilt } from './天体.ts';
+import { lunarAttitude, novaLens } from './月爆机位.ts';
 
 const start=new T.Vector3(0,0,orbitRadius);
 const axis=path.clone().applyQuaternion(cloudRotation);
@@ -27,7 +28,7 @@ it('按边长定义真实月体，双月与地面发射点等距，固定日面�
   expect(2*Math.atan(halfSide/orbitRadius)).toBeLessThan(rad(1919/3600));
 });
 
-it('遮日帧的封闭外层完全遮住固定方日的四角，主壳尺寸不随相机改变',()=>{
+it('沿地面到月心的主轴，封闭外层完全遮住固定方日的四角，主壳尺寸不随相机改变',()=>{
   const inverse=viewTilt.clone().invert();
   const box=new T.Box3().setFromCenterAndSize(new T.Vector3(),new T.Vector3().setScalar(moonSide*eclipseScale));
   const corners=[-1,1].flatMap(x=>[-1,1].map(y=>
@@ -46,6 +47,26 @@ it('遮日帧的封闭外层完全遮住固定方日的四角，主壳尺寸不�
     expect(covered(eye)).toBe(true);
   }
   expect(covered(toOrbit(trajectory(spaceCut).eye))).toBe(true);
+});
+
+it('侧拍移出月影时方日只露出一次，接回星图时相机已经回到主轴镜头',()=>{
+  const box=new T.Box3().setFromCenterAndSize(new T.Vector3(),new T.Vector3().setScalar(moonSide*eclipseScale));
+  const corners=[-1,1].flatMap(x=>[-1,1].map(y=>new T.Vector3(sunX+x*sunHalf,sunY+y*sunHalf,-solarDistance)));
+  let visible=0;
+  for(let i=Math.ceil(spaceCut*60);i<=rupture*60;i++){
+    const sec=i/60;
+    const inverse=lunarAttitude(sec).invert();
+    const eye=new T.Vector3(...novaLens(sec).eye).applyQuaternion(inverse);
+    const count=corners.filter(p=>!new T.Ray(eye,p.clone().applyQuaternion(inverse).sub(eye).normalize()).intersectsBox(box)).length;
+    if(sec<contact-.5) expect(count).toBe(0);
+    if(sec>contact) expect(count).toBe(4);
+    expect(count).toBeGreaterThanOrEqual(visible);
+    visible=count;
+  }
+  for(let i=0;i<=30;i++){
+    const sec=rupture+2.02+i/60;
+    expect(novaLens(sec)).toEqual(strikeLens(sec));
+  }
 });
 
 it('云口不加速播放，实时时钟持续加速，跨过真实的十万米高度后才省略航程',()=>{
@@ -93,12 +114,12 @@ it('两圈压缩波的局部法线平行于母体处的入射方向',()=>{
 
 it('闪白过后光点从月壳之外进入，逐帧靠近原命中点，不能再从轮廓上倒退出去',()=>{
   const box=new T.Box3().setFromCenterAndSize(new T.Vector3(),new T.Vector3().setScalar(moonSide*eclipseScale));
-  const inverse=viewTilt.clone().invert();
   let previous=Infinity;
   let overFace=false;
   for(let frame=Math.round(spaceCut*60);frame<contact*60;frame++){
     const sec=frame/60;
-    const lens=strikeLens(sec);
+    const lens=novaLens(sec);
+    const inverse=lunarAttitude(sec).invert();
     const camera=new T.PerspectiveCamera(lens.fov,16/9,.025,600);
     camera.position.set(...lens.eye);
     camera.lookAt(...lens.target);

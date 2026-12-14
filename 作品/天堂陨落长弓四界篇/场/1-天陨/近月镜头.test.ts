@@ -3,8 +3,9 @@ import * as T from 'three';
 import { ascentClock, jumpSec } from './高空时标.ts';
 import { trajectory, cloudScale } from './升空机位.ts';
 import { contact, escapeAge, orbitAt, rupture, spaceCut, target } from './轨道.ts';
-import { strikeLens } from './天体.ts';
+import { novaLens } from './月爆机位.ts';
 import { centerline, lunarUniforms } from './近月航迹.ts';
+import { piercePose } from './贯月航迹.ts';
 
 it('云顶出发后相机沿上升方向出大气层，白闪时对齐天体镜头，此后回到原节拍', () => {
   let height = -Infinity, previous = -Infinity;
@@ -29,7 +30,7 @@ it('云顶出发后相机沿上升方向出大气层，白闪时对齐天体镜�
 it('入轨到接触前，尾迹从实际箭尖连续伸到画外，镜头近裁面之前已经消隐', () => {
   for (let i = Math.round(jumpSec * 60); i / 60 < contact; ++i) {
     const sec = ascentClock(i / 60);
-    const lens = strikeLens(sec), camera = new T.PerspectiveCamera(lens.fov, 16 / 9, .025, 600);
+    const lens = novaLens(sec), camera = new T.PerspectiveCamera(lens.fov, 16 / 9, .025, 600);
     camera.position.set(...lens.eye);
     camera.lookAt(...lens.target);
     camera.rotateZ(lens.roll);
@@ -47,5 +48,9 @@ it('入轨到接触前，尾迹从实际箭尖连续伸到画外，镜头近裁�
   expect(orbitAt(contact + escapeAge).tip.distanceTo(target)).toBeLessThan(1e-9);
   expect(lunarUniforms(ascentClock(93 / 60)).lunarIncident.value.w).toBe(1);
   expect(lunarUniforms(rupture).lunarIncident.value.w).toBe(0);
+  for(let i=0;i<=6;i++){
+    const sec=contact+i/60;
+    expect(centerline(sec)[0].tip.distanceTo(piercePose(sec).tip)).toBeLessThan(1e-10);
+  }
   expect(centerline(rupture).every(p => p.energy === 0)).toBe(true);
 });
