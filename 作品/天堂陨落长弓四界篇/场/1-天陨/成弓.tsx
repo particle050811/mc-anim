@@ -5,7 +5,7 @@ import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem,Rgb } from '@库/特效/命中火花状态.ts';
-import { catalystAt } from './长弓.tsx';
+import { catalystAt } from './无尽动图.ts';
 
 // 流星的起点、速度和明暗在换场前后都用锻造台的坐标。换到林间后换算成手持物的尺度。
 const tau=Math.PI*2;

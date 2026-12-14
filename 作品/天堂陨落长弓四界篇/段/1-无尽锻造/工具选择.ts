@@ -1,7 +1,7 @@
 // 匠魂 2.13.0.183 的 GuiButtonsToolStation 与 GuiSideButtons。按收获、近战、远程的登记顺序逐行排。
 // 金属台保留匠魂的工具顺序，另接十件原色工具。末行第三格仍是本片的长弓，使用成弓相同的动图帧。
 import { png, type Png } from '@engine/model/贴图.ts';
-import { bowAt } from '../../场/1-天陨/长弓.tsx';
+import { bowAt } from '../../场/1-天陨/无尽动图.ts';
 import { drawModLayers, modTools } from './模组工具.ts';
 import station from 'asset:贴图/天陨/装配台';
 import icons from 'asset:贴图/天陨/工具选样/icons';
