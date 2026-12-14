@@ -1,10 +1,10 @@
 // 固定方日按太阳平面上的真实坐标着色。用穿过月心附近的视线求交，避免把天文单位传给近景深度缓冲。
-// 指定 3,474 km 为双月本体的边长。母体最外侧另有连成一片的暗色寄生膜，破壳后由裂隙退去。
+// 指定 3,474 km 为双月本体的边长。远景用连成一片的暗色寄生膜遮住方日，近景由实体月壳接管。
 import * as T from 'three';
 import { space } from './星幕.tsx';
 import { trajectory } from './升空机位.ts';
-import { escapeAge, orbitAt } from './轨道.ts';
-import { strikeLens } from './天体.ts';
+import { escapeAge, orbitAt, spaceCut } from './轨道.ts';
+import { novaLens as strikeLens } from './月爆机位.ts';
 import { ascentClock, jumpSec } from './高空时标.ts';
 import { eclipseScale,halfSide,solarDistance,sunHalf,viewTilt } from './天体.ts';
 
@@ -29,7 +29,8 @@ void main(){
   if(d.z>-.0001)discard;
   vec3 at=inverseTilt*eye, travel=inverseTilt*d;
   vec3 dist=abs(cross(at,travel))/max(vec3(.0000001),abs(travel.yzx)+abs(travel.zxy));
-  float r=max(dist.x,max(dist.y,dist.z))/${halfSide*eclipseScale};
+  float radius=sec<${spaceCut}?${halfSide*eclipseScale}:${halfSide};
+  float r=max(dist.x,max(dist.y,dist.z))/radius;
   vec2 sun=(eye.xy+d.xy*((-${solarDistance}-eye.z)/d.z))/${sunHalf};
   float limb=max(abs(sun.x),abs(sun.y));
   vec2 p=eye.xy+d.xy*(-eye.z/d.z);
@@ -37,7 +38,8 @@ void main(){
   float taper=smoothstep(.022,.48,age);
   float h=max(0.,r-1.);
   float resolution=clamp(fwidth(r),.001,.28);
-  float rim=(1.-smoothstep(1.8,2.6,r))*smoothstep(.96-resolution,1.,r);
+  float inner=sec<${spaceCut}?.96:.913;
+  float rim=(1.-smoothstep(1.8,2.6,r))*smoothstep(inner-resolution,1.,r);
   float gas=dust(a*6.4+vec2(.18,-.052)*sec+2.1*h);
   float fur=field(a*52.+.92*r+.074*sec)*.65+field(a*97.-r*1.47+.19*sec)*.35;
   float vivid=pow(.5+.5*dot(a,normalize(vec2(-.46,.76))),3.);
@@ -64,7 +66,9 @@ void main(){
   float edge=max(.002,fwidth(limb)*.65);
   float face=1.-smoothstep(1.-edge,1.+edge,limb);
   float diffuse=exp(-max(limb-1.,0.)*.72);
-  c+=vec3(1.,.64,.25)*(face*5.8+.59*diffuse+.07*exp(-.069*limb))*smoothstep(.018,.23,age);
+  // 侧拍会先移出月影。日面由实体月壳遮挡，贯穿前的曝光只留一小点，和箭头分开。
+  float exposed=sec<${spaceCut}?0.:mix(.252,1.,smoothstep(.018,.23,age));
+  c+=vec3(1.,.64,.25)*(face*5.8+.59*diffuse+.07*exp(-.069*limb))*exposed;
   c+=vec3(1.,.14,.031)*exp(-1.33*length(p))*(.012+vivid*.28)*(1.-taper);
   gl_FragColor=vec4(c,1.-smoothstep(5.1,6.2,max(abs(p.x),abs(p.y))));
 }`;
@@ -76,23 +80,21 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`;
 const coatFragment=space+/* glsl */`
-uniform float age;
 varying vec3 shell;
 void main(){
   vec3 sq=floor(shell*60.+.5);
   float v=field(sq.xy+sq.z*.765);
-  if(age>.015+.116*v)discard;
   vec3 c=vec3(.016,.0014,.004)+vec3(.108,.009,.017)*v*v;
-  c+=vec3(.96,.127,.011)*smoothstep(-.02,.124,age)*(.38+v);
   gl_FragColor=vec4(c,1.);
 }`;
 const align=new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(viewTilt.clone().invert()));
 const edge=2*halfSide*eclipseScale;
 export function Eclipse({sec,age}:{sec:number;age:number}){
   return <>
-    {age<.14&&<mesh quaternion={viewTilt} frustumCulled={false}>
+    {/* 远处外膜遮住方日。近景只有日冕继续取膜的投影，薄膜背面不能穿出壳缘或先于实壳碎裂。 */}
+    {sec<spaceCut&&<mesh quaternion={viewTilt} frustumCulled={false}>
       <boxGeometry args={[edge,edge,edge]}/>
-      <shaderMaterial vertexShader={coatVertex} fragmentShader={coatFragment} side={T.BackSide} uniforms={{age:{value:age}}}/>
+      <shaderMaterial vertexShader={coatVertex} fragmentShader={coatFragment} side={T.BackSide}/>
     </mesh>}
     <mesh frustumCulled={false} renderOrder={-15}>
       <planeGeometry args={[12.6,12.6]}/>

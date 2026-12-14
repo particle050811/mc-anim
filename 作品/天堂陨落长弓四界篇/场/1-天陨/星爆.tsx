@@ -1,4 +1,4 @@
-// 母体局部格点取自血月壳层的主裂缝。喷口留在裂开的地方，压力波沿入射轴穿到月心。
+// 入射侧的浅反喷与出射面的深锥共享光头实测路径。外壳开启之前，背面的热尘不能透出。
 // 透过厚灰向里看才有炉火，亮度只给受压的薄层。每股分前中后三段测深，岩片可以从中穿过。
 import { useEffect, useMemo } from 'react';
 import * as T from 'three';
@@ -6,61 +6,69 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { spacing, viewTilt, forward, target, coreAxis, contact, rupture } from './天体.ts';
-import { moonFragments, plateRelease } from './月壳动力.ts';
+import { viewTilt, forward, target, coreAxis, contact, rupture } from './天体.ts';
+import { piercePose, plasmaAt, transit } from './贯月航迹.ts';
 import { Plasma } from './炽核.tsx';
 import { HotCloud, useTurbulence } from './热云.tsx';
 
-function vent(grid: V3, aim: V3, owner: number, lag:number, reach: number, width: number, heat: number, bend: number, seed: number) {
-  const mouth = new T.Vector3(...grid).multiplyScalar(spacing).applyQuaternion(viewTilt);
-  const axis = new T.Vector3(...aim).normalize();
-  const side = new T.Vector3(-axis.y, axis.x, 0).normalize();
-  const depth = new T.Vector3().crossVectors(axis, side);
-  const rotation = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(axis, side, depth));
-  return { mouth, axis, side, depth, rotation, owner, get opens(){return plateRelease(owner)+lag;}, reach, width, heat, bend, seed };
+const first=contact-rupture;
+const back=piercePose(contact+transit).tip;
+const right=forward.clone().cross(new T.Vector3(0,1,0)).normalize();
+const up=right.clone().cross(forward);
+function vent(rear:boolean, across:number,vertical:number,lag:number,speed:number,width:number,heat:number,bend:number,seed:number) {
+  const mouth=rear ? back : target;
+  const axis=forward.clone().multiplyScalar(rear?1:-1).addScaledVector(right,across).addScaledVector(up,vertical).normalize();
+  const side=new T.Vector3(-axis.y,axis.x,0).normalize();
+  const depth=axis.clone().cross(side);
+  const rotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(axis,side,depth));
+  return {mouth,axis,side,depth,rotation,opens:first+(rear?transit:0)+lag,speed,width,heat,bend,seed,rear};
 }
 
-// 正面的左下裂口先破。右上厚壳里积住的热流从侧壁分叉，一股向前翻，一股从后面超出去。
-// 上方和右下只有短的冷灰，给暗岩、日面和下一拍的分流留出空隙。
-// 第三列为该月面格在月壳格.ts 中的真实板块号，第四列为局部破口滞后。
-export const vents = [
-  vent([-14,-14,29], [-.86,-.46,.24], 4, .008, 4.32, 1.69, .98, -.86, 7.42),
-  vent([-30,-7,9],   [-.98,-.14,-.39], 17, .012, 5.84, 1.08, .83, .91, 22.8),
-  vent([-8,8,30],    [-.65,.74,.13], 2, .022, 2.06, 1.38, .54, -.72, 37.4),
-  vent([16,11,30],   [.91,.37,.16], 8, .004, 4.71, 1.95, 1.12, .92, 13.7),
-  vent([30,14,8],    [.99,.07,-.36], 21, .038, 5.78, .92, .89, -.63, 50.1),
-  vent([20,24,29],   [.51,.81,-.32], 8, .034, 3.76, 1.27, .81, -.93, 31.5),
-  vent([16,-15,30],  [.72,-.51,.54], 5, .017, 2.68, 1.24, .58, .79, 4.38),
+// 入射侧只掀起一圈浅层物质。背面先是窄束高温蒸气，随后张开成厚度与开角各异的尘幕。
+const vents=[
+  vent(false,-.21,.32,.031, 3.64,.85,.63,-.72,7.4),
+  vent(false,.04,-.49,.069, 2.86,.77,.49,.91,22.8),
+  vent(false,-.61,.13,.124, 3.12,.62,.32,-.72,37.4),
+  vent(true,.017,-.012,.003, 12.6,1.31,1.22,.58,13.7),
+  vent(true,.21,.19,.021, 8.48,1.62,.91,-.63,50.1),
+  vent(true,-.13,-.271,.052, 9.1,1.38,.73,-.93,31.5),
+  vent(true,-.327,.17,.079, 6.88,1.83,.77,.79,4.38),
+  vent(true,.416,-.151,.089, 5.91,1.06,.55,.57,6.73),
 ];
-type Vent = typeof vents[number];
+type Vent=typeof vents[number];
+function ejection(v:Vent,t:number) {
+  const distance=v.speed*t;
+  const width=.043+v.width*(1.33*t+.078*(1-Math.exp(-12*t)));
+  const drift=.49*distance+.13*v.speed*Math.max(0,t-.24);
+  const at=v.mouth.clone().addScaledVector(v.axis,drift);
+  const scale=new T.Vector3(.037+.603*distance,width,.87*width);
+  const light=at.clone().negate().applyQuaternion(v.rotation.clone().invert()).divide(scale);
+  return {at,scale,light};
+}
 
-function ejection(v: Vent, elapsed: number) {
-  const rush = 1 - Math.exp(-3.97 * elapsed);
-  const length = .114 + .61*v.reach * rush + .58 * elapsed;
-  const span = .054 + v.width * (.42 * rush + .29 * elapsed);
-  const slip = Math.max(0, elapsed - .062);
-  const drift = slip * (.49 + .061 * v.reach) + .081 * (1 - Math.exp(-7 * slip));
-  const at = v.mouth.clone().addScaledVector(v.axis, drift + .346 * length);
-  const scale = new T.Vector3(.58 * length, span, .81 * span);
-  const light = at.clone().negate().applyQuaternion(v.rotation.clone().invert()).divide(scale);
-  return { at, scale, light };
+// 岩屑改变速度和激波照亮它必须在同一时刻。
+const outward={start:.023,radius:.21,speed:7.26};
+const compression=1.21;
+export function waveArrival(offset:T.Vector3,axis:T.Vector3){
+  const depth=offset.dot(axis);
+  const radius=Math.sqrt(offset.lengthSq()+(compression**2-1)*depth**2);
+  return outward.start+(radius-outward.radius)/outward.speed;
 }
 
 // 两道波各自的半径和强度还要照到碎片上，不能给受光另定一条时间曲线。
 function frontAt(age: number, echo: boolean) {
-  const elapsed = age - (echo ? .321 : .023);
+  const elapsed = age - (echo ? .321 : outward.start);
   const strength = (echo ? .76 : .94) * smoothstep(0,.048,elapsed)
     * (1 - smoothstep(echo ? .27 : .19,echo ? .615 : .57,elapsed));
   // 相对快速向外的物质，内激波向内穿行，半径仍可缓慢增长。
-  const radius=echo ? 1.31+.86*Math.max(0,elapsed) : .21+7.26*Math.max(0,elapsed);
+  const radius=echo ? 1.31+.86*Math.max(0,elapsed) : outward.radius+outward.speed*Math.max(0,elapsed);
   return { elapsed, strength, radius };
 }
 
 const toShell = viewTilt.clone().invert();
 const planeNormal = forward.clone().applyQuaternion(toShell);
-const seat = target.clone().applyQuaternion(toShell);
 
-// 岩层和飞屑都在月壳局部系里算照明。两股主喷流中段是暖光源，越过岩片后只照到背面。
+// 环月岩屑与飞砂都在月壳局部系里算照明。两股主喷流中段是暖光源，越过岩片后只照到背面。
 export function burstUniforms(age: number) {
   const knot = (v: Vent) => {
     const t = age-v.opens;
@@ -89,13 +97,13 @@ float reflected(vec4 jet, vec3 p, vec3 n) {
   return jet.w*(.041+.94*direct*direct)*inv/(1.+.36*inv);
 }
 vec3 scatteredLight(vec3 p, vec3 n, float age) {
-  if(age<=.0 || age>=1.13) return vec3(.0);
+  if(age>=1.13) return vec3(.0);
   float bounce = reflected(ventLeft,p,n)+reflected(ventRight,p,n);
   vec3 light = vec3(.396,.074,.023)*bounce;
   vec3 offset = p-waveOrigin;
   float depth = dot(offset,waveAxis);
   vec3 span = offset-waveAxis*depth;
-  float r = max(length(vec2(length(span),depth*1.21)),.001);
+  float r = max(length(vec2(length(span),depth*${compression})),.001);
   float encounter = .61+.39*exp2(-1.54*abs(depth));
   float side = .13+.87*max(0.,-dot(n,offset)/r);
   vec2 shine = pressure.yw*exp2(-vec2(4.9,3.38)*abs(pressure.xz-r));
@@ -105,32 +113,6 @@ vec3 scatteredLight(vec3 p, vec3 n, float age) {
     * (1.-smoothstep(.51,1.13,age));
   return light;
 }`;
-
-// 炭化的碎屑从入射面向前喷出，原来的岩屑随后掠过。每块有自己的起点、翻转速度和余热。
-const chips = (() => {
-  const random = mulberry32(73103);
-  return Array.from({length: 94}, () => {
-    const angle = random()*Math.PI*2;
-    const radius = .016+.076*random();
-    const bias = random()-.5;
-    const p = seat.clone().add(new T.Vector3(radius*Math.cos(angle),radius*Math.sin(angle),.018+.074*random()));
-    const speed = 3.5+6.2*random()**1.3;
-    const v = new T.Vector3(Math.cos(angle)*(.56+random())+.46*bias,Math.sin(angle)*(.37+random()),.64+.93*random())
-      .normalize().multiplyScalar(speed);
-    return { p, v, release: contact-rupture+.004+.105*random()**2, spin: (random()-.5)*39,
-      width: .0038+.021*random()**3, seed: random(), heat: random(), grain: random() };
-  });
-})();
-
-export const earlyChipCount = chips.length;
-export function addEarlyChips(birth: number[], velocity: number[], chip: number[], mineral: number[]) {
-  for(const q of chips) {
-    birth.push(q.p.x,q.p.y,q.p.z,q.release);
-    velocity.push(q.v.x,q.v.y,q.v.z,q.spin);
-    chip.push(0,0,0,q.width);
-    mineral.push(q.seed,q.heat,q.grain,0);
-  }
-}
 
 // 冷光沿入射线陷入炭坑。主爆首瞬只亮薄薄的内缘，让碎壳本身承担第二拍的光。
 export function impactGlows(age: number): GlowItem[] {
@@ -299,7 +281,7 @@ void main() {
 }`;
 
 // 外激波是有深度的闭合薄壳，只在视线擦过受压的弧段时发亮。
-// 内激波不再叠一圈图形，实际板块被追上时，由月壳动力逐层升温。
+// 内激波只在飞屑上给一层回照。
 const waveVertex=/* glsl */`
 varying vec3 localWave;
 varying float tangent;
@@ -329,7 +311,7 @@ void main(){
   float ridge=exp(-abs(width-.105)*18.);
   float dust=exp(-4.5*abs(width))*(.14+.82*grain.g);
   vec3 colour=mix(vec3(.48,.083,.016),vec3(2.38,1.02,.33),ridge);
-  gl_FragColor=vec4(colour,strength*gap*(.36*ridge+.18*dust));
+  gl_FragColor=vec4(colour,strength*gap*(.17*ridge+.093*dust));
 }`;
 
 function PressureWave({age,turn,center,vapour}:{
@@ -337,7 +319,7 @@ function PressureWave({age,turn,center,vapour}:{
 }){
   const {elapsed,strength,radius}=frontAt(age,false);
   if(strength<.002)return null;
-  return <mesh position={center} rotation={turn} scale={[radius,radius,radius/1.21]} renderOrder={2}>
+  return <mesh position={center} rotation={turn} scale={[radius,radius,radius/compression]} renderOrder={2}>
     <sphereGeometry args={[1,96,64]}/>
     <shaderMaterial vertexShader={waveVertex} fragmentShader={wavePixel}
       transparent depthTest depthWrite={false} blending={T.AdditiveBlending}
@@ -374,33 +356,18 @@ function embers(age: number): GlowItem[] {
   return items;
 }
 
-// 被回压扫过的内壁拖着稀疏的热气。三处气柱追随各自的内层砖和真实纵深，
-// 较暗的背面一束从亮核后面穿出，避免中心出现一圈等宽的黑色空洞。
-const bridges=[
-  {id:1,width:.132,offset:.064,seed:14.03,energy:1.21},
-  {id:3,width:.181,offset:.12,seed:27.68,energy:.85},
-  {id:41,width:.211,offset:.095,seed:9.87,energy:.68},
-];
-const dawn:readonly [V3,V3,V3]=[[.064,.013,.027],[1.39,.221,.042],[2.73,1.36,.36]];
-const smoke:readonly [V3,V3,V3]=[[.018,.017,.043],[.53,.102,.042],[1.34,.35,.105]];
-function InnerVeil({age}:{age:number}){
-  if(age<.11||age>=1.48)return null;
-  const bodies=moonFragments(age,1);
-  return <>{bridges.map(({id,width,offset,seed,energy})=>{
-    const body=bodies[id];
-    const start=age-body.arrival-offset;
-    const gain=smoothstep(0,.18,start)*(1-smoothstep(.56,1.28,age));
-    if(gain<=.001)return null;
-    const back=body.center.clone().sub(coreAxis);
-    const tangent=new T.Vector3(.14,.16,-.18).applyQuaternion(body.spin);
-    const at=coreAxis.clone().addScaledVector(back,.47).addScaledVector(tangent,.52);
-    const rot=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),back.clone().normalize());
-    const tilt=new T.Euler().setFromQuaternion(rot);
-    const radius=width*(.76+.74*gain);
-    return <HotCloud key={id} at={at.toArray()} turn={[tilt.x,tilt.y,tilt.z]}
-      size={[radius,.76*radius,.62*back.length()]} steps={14} seed={seed} time={.055+.49*start}
-      colors={id===1?dawn:smoke} mass={.76}
-      opacity={gain*energy*(.19+.29*body.heat+.14*body.reverse)}/>;
+// 受压熔体从贯穿通道的前、中、后三段释出。三截以不同轴向速度拉开，气体不能留在已经空掉的原月心。
+const ejectaColors:readonly [V3,V3,V3]=[[.026,.011,.028],[1.12,.189,.024],[3.17,1.34,.32]];
+const ventsAlongPath=[[-.53,.7,.35,11.8],[.14,1.85,.57,36.24],[.66,3.73,.46,55.7]];
+function Mantle({age,turn}:{age:number;turn:V3}){
+  if(age<=0||age>1.21)return null;
+  const power=smoothstep(.006,.174,age)*(1-smoothstep(.36,1.21,age));
+  return <>{ventsAlongPath.map(([offset,speed,width,seed])=>{
+    const at=coreAxis.clone().addScaledVector(forward,offset+age*speed);
+    const span=width*(.19+2.94*age);
+    return <HotCloud at={at.toArray()} key={seed} turn={turn}
+      size={[span,span*1.37,span*2.16]} seed={seed} opacity={power*.61}
+      steps={19} time={.085+age*.86} mass={.91} colors={ejectaColors}/>;
   })}</>;
 }
 
@@ -410,17 +377,17 @@ export function Supernova({age,turn,center}: {age: number; turn: V3; center: V3}
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <>
     <PressureWave age={age} turn={turn} center={center} vapour={vapour}/>
-    <Plasma view="moon" center={center} age={age}/>
-    <InnerVeil age={age}/>
+    <Plasma view="moon" center={plasmaAt(age).toArray()} age={age}/>
+    <Mantle age={age} turn={turn}/>
     <GlowQuads items={embers(age)} renderOrder={3} nearFade={[.34,1.04]}/>
     {vents.map(v => {
       const t = age-v.opens;
       // 冲击过后保留一层比火焰更慢冷却的悬尘。峰值和第一波波锋不变。
-      const dustTail=.49*smoothstep(.31,.79,t)*(1-smoothstep(.96,1.53,t));
-      const opacity = .84*smoothstep(0,.058,t)*(1-smoothstep(.36,1.06,t))+dustTail*.61;
+      const dustTail=.37*smoothstep(.23,.64,t)*(1-smoothstep(.71,1.41,t));
+      const opacity = (v.rear?.77:.42)*smoothstep(0,.048,t)*(1-smoothstep(.18,.71,t))+dustTail*.61;
       if (opacity<.002) return null;
       const { at, scale, light } = ejection(v,t);
-      const heat = v.heat*(1-smoothstep(.216,.903,t));
+      const heat = v.heat*(1-smoothstep(.143,.649,t));
       return <mesh key={v.seed} position={at} scale={scale} quaternion={v.rotation}
         renderOrder={4} geometry={geometry} frustumCulled={false}>
         <shaderMaterial vertexShader={plumeVertex} fragmentShader={plumePixel}

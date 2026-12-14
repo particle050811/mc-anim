@@ -31,7 +31,7 @@ void main(){
 // 方壳越过眼前时只剩岩块断面。热核的大小由月体尺寸决定，和屏幕分辨率无关。
 export function coreRadius(age:number){
   const rise=smoothstep(.019,.18,age);
-  return (.017+.067*rise+.018*Math.exp(-(((age-.47)/.081)**2)))*(1-smoothstep(.58,1.38,age));
+  return (.017+.123*rise+.042*Math.exp(-(((age-.47)/.081)**2)))*(1-smoothstep(.58,1.38,age));
 }
 
 export function Plasma({view,age,center=[0,0,0]}:{view:'moon'|'reverse'|'ground';age:number;center?:V3}){
