@@ -191,6 +191,17 @@ void main(){
     float backLight=(.14+.86*inner)*(.17+.53*towards+.3*buriedFace);
     float burn=insulated*heat*lava*(.49+furnace)*(.33+.67*backLight);
     light+=mix(vec3(2.24,.22,.014),vec3(3.36,1.52,.42),smoothstep(.08,.87,burn))*burn;
+    // 熔体翻出后从外向内冷却。细砂先暗，厚岩的内壁保留较长的红热带，外壳仍是炭黑。
+    float bulk=state.w;
+    float cooling=smoothstep(.46,.81,age)*(1.-smoothstep(.79+.30*seed,1.26+.72*bulk+.19*seed,local));
+    vec4 reservoir=textureLod(vapour,(cell+.5)/812.+.14,0.);
+    vec4 veinField=textureLod(vapour,(cell+.5)/314.+.019*reservoir.yzw+.51,0.);
+    float rockBand=reservoir.r+.389*(veinField.r-.5)+.062*(fold.r-.5);
+    float lode=1.-smoothstep(.018,.077,abs(rockBand-.454));
+    float pool=smoothstep(.443,.78,reservoir.b+.53*(veinField.g-.5));
+    float ember=cavity*cooling*(.28+.72*bulk)*(.18+.82*core)*(.11+.89*buriedFace)*insulated;
+    float scarHeat=ember*(.24+.76*seed)*(.082*pool+.044*lava+lode*(.13+.49*pool));
+    light+=mix(vec3(1.32,.074,.008),vec3(2.39,.47,.061),lode*pool)*scarHeat;
     float reflected=furnace*(.31+.69*seed)*backLight*(.03+.61*towards)/(1.+.39*dot(ray,ray));
     light+=vec3(2.39,.83,.267)*reflected*rock;
     light+=vec3(.11,.42,.98)*channel*heat*exp(-12.*max(local,0.))*(.15+.64*inward);

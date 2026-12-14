@@ -144,7 +144,7 @@ void main(){
   gl_FragColor=vec4(mix(c,thinAir,mist*.92),1.);
 }`;
 
-function Strike({sec}:{sec:number}) {
+function Strike({sec,ink}:{sec:number;ink:ReturnType<typeof moonInk>}) {
   const t=sec-rupture;
   const lens=strikeLens(sec);
   const {tip,dir,scale}=orbitAt(sec+escapeAge);
@@ -152,7 +152,8 @@ function Strike({sec}:{sec:number}) {
   return <>
     <Lens {...lens}/>
     {sec<contact && <Transit sec={sec} eye={lens.eye}/>}
-    <CelestialField sec={sec} gain={.53}/>
+    {/* 银河尘带在侧拍时正好穿过出口，反色时压低远景亮度，让喷流轮廓保持清楚。 */}
+    <CelestialField sec={sec} gain={ink?.mode==='invert' ? .083 : .53}/>
     <LivingMoon sec={sec}/>
     {sec>=contact && t<1.78 && <Supernova age={t} turn={shockTurn} center={target.clone().lerp(coreAxis,smoothstep(.0,.145,t)).toArray()}/>}
     {sec<contact+1.13 && <Comet sec={sec} tip={tip} dir={dir} scale={scale}/>}
@@ -165,7 +166,7 @@ function Strike({sec}:{sec:number}) {
       {at:[0,0,0],sec:rupture+.175,radius:4.56,strength:.47,ringSec:.36,sphereFrac:.035,ringFrac:.025,
         rim:.026,rimColor:gold,blur:.009},
     ]}/>
-    <InvertFlash state={moonInk(t)} />
+    <InvertFlash state={ink} />
   </>;
 }
 
@@ -173,7 +174,10 @@ export function EclipseSequence({sec:filmSec}:{sec:number}) {
   const sec=ascentClock(filmSec);
   const jump=filmSec-jumpSec;
   const t=sec-rupture;
-  const bloom=.36+(t>=0?.098*exp(-t*12)-.175*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
+  // 反色时只把光芯和喷流的轮廓带进黑白画面，宽泛光会把它们和后面的星云连成整块。
+  const ink=moonInk(t);
+  const bloom=ink ? (ink.mode==='invert' ? .153 : .294) :
+    .36+(t>=0?.098*exp(-t*12)-.175*smoothstep(.01,.129,t)*(1-smoothstep(.47,.83,t)):0);
   const pulse=(t:number,w:number)=>Math.exp(-(t*t)/(w*w));
   const thrust=-.019*pulse(sec-.42,.27)-.024*pulse(sec-contact+.26,.21)-.009*pulse(sec-rupture-.089,.078)
     -.005*pulse(sec-rupture-.49,.09)-.046*pulse(sec-5.94,.18);
@@ -186,7 +190,7 @@ export function EclipseSequence({sec:filmSec}:{sec:number}) {
     <hemisphereLight args={['#ddf6ff','#fea684',1.63]}/>
     <directionalLight color="#c4f7ff" position={[-2,3,1]} intensity={2.35}/>
     </>}
-    {sec<cut?<Ascent sec={sec} moons={<LivingMoon sec={sec}/>} sky={orbitSky} comet={props=><Comet {...props} sec={sec}/>}/>:<Strike sec={sec}/>}
+    {sec<cut?<Ascent sec={sec} moons={<LivingMoon sec={sec}/>} sky={orbitSky} comet={props=><Comet {...props} sec={sec}/>}/>:<Strike sec={sec} ink={ink}/>}
   </Stage>;
 }
 

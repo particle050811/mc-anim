@@ -118,6 +118,7 @@ export function shellRig(pieces: Piece[]) {
     values[at+8]=tracks[i].begins;
     values[at+9]=pieces[i].seed;
     values[at+10]=Number(pieces[i].channel);
+    values[at+11]=tracks[i].bulk;
   }
   function update(age:number){
     for(let i=0;i<pieces.length;i++){
