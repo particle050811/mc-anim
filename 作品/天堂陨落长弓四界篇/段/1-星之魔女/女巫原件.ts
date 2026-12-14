@@ -1,6 +1,6 @@
 // 用户本机 Noita 9dbd52ced019 的 inventory、ARROW 与 zh-cn。原图由本地配方读取。
 // 所有绘图参数按画布实际像素计，坐标取左上角。图标可换色，透明度来自原图。
-// 用户 12-13 指定天堂之箭的切割伤害与爆炸半径，其他法术参数取自本机 ARROW。
+// 用户 12-13 指定天堂之箭的切割伤害与爆炸半径。
 import { png } from '@engine/model/贴图.ts';
 import uiAtlas from 'asset:贴图/天陨/女巫界面';
 import uiData from 'asset:数据/天陨/女巫界面';
@@ -32,16 +32,23 @@ export const noitaWandRows=[
 ] as const;
 export const noitaAlways=labels.inventory_alwayscasts;
 
-// 先列类型和法力，突出本片主属性，再列施放修正。原件中未找到实机提示框的排版函数。
-export const noitaArrowRows=[
-  ['type',labels.inventory_actiontype,labels.inventory_actiontype_projectile],
-  ['drain',labels.inventory_manadrain,String(arrow.mana)],
-  ['damage',labels.inventory_dmg_slice,'2147483647'],
-  ['radius',labels.inventory_explosion_radius,'255'],
-  ['delay',labels.inventory_mod_castdelay,seconds('+'+(arrow.frames/60).toFixed(2))],
-  ['bounces',labels.inventory_mod_bounces,String(arrow.bounces)],
-  ['spread',labels.inventory_mod_spread,degrees(arrow.spread.toFixed(1))],
-  ['knockback',labels.inventory_mod_knockback,String(arrow.knockback)],
+// 12-14 按实机提示分组。无限法力的长弓常驻此箭，离弦即发，直穿目标而不将其推走。
+// 速度用跨界飞行的夸张量级，数值仅供物品介绍，不参与飞行计时。
+export const noitaArrowGroups=[
+  [
+    ['type',labels.inventory_actiontype,labels.inventory_actiontype_projectile],
+    ['drain',labels.inventory_manadrain,'0'],
+  ],
+  [
+    ['damage',labels.inventory_dmg_slice,'2147483647'],
+    ['radius',labels.inventory_explosion_radius,'255'],
+    ['speed',labels.inventory_actiontype_projectile+labels.inventory_speed,'4096'],
+  ],
+  [
+    ['delay',labels.inventory_mod_castdelay,seconds('+0.00')],
+    ['spread',labels.inventory_spread,degrees('0.0')],
+    ['knockback',labels.inventory_mod_knockback,'0'],
+  ],
 ] as const;
 
 // Remotion 也会在无 DOM 的环境分析模块。只在首次绘制时建画布，同步取原像素。
