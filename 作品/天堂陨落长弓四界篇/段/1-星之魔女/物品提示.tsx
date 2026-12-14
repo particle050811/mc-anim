@@ -19,7 +19,7 @@ type Box={x:number; y:number; w:number; h:number};
 const width=360, height=720, pixel=3;
 const traitsBox={x:15,y:45,w:330,h:300};
 const wand={x:15,y:355,w:330,h:320};
-const spell={x:0,y:215,w:289,h:252};
+const spell={x:0,y:215,w:289,h:235};
 const spellScale=1.2;
 const heavenArrow=noitaBitmap(heavenPng);
 
@@ -41,7 +41,7 @@ const commands=[
   ['让天堂陨落！','#ffd45e'],
 ] as const;
 const origin='一砧铸十臂，七弦引星河。';
-const effect=['此箭所至，命数归零。','余生，止于此刻。'];
+const effect='此箭所至，命数归零。余生，止于此刻。';
 const pearl='#fff8ec', ink='#ded9d5', green='#9cf68e', ice='#9fefff', gold='#f4ce89';
 const iconColor:Record<NoitaIcon,string>={
   shuffle:'#c5e5eb',spells:'#e4c6f2',delay:'#c1eaff',recharge:'#f4d693',mana:'#83f3ee',
@@ -177,8 +177,8 @@ function arrowCard(ctx:Ctx){
   ctx.strokeRect(1,1,spell.w-2,spell.h-2);
   const size=15;
   drawNoitaText(ctx,'天堂之箭',14,13,size,pearl,true);
-  effect.forEach((s,i)=>drawNoitaText(ctx,s,14,44+i*17,size,pearl,true));
-  let y=88;
+  drawNoitaText(ctx,effect,14,44,(spell.w-28)/effect.length,pearl,true);
+  let y=71;
   for(const group of noitaArrowGroups){
     for(const [key,label,value] of group){
       drawNoitaIcon(ctx,key,14,y+1,14,pearl);
@@ -188,7 +188,7 @@ function arrowCard(ctx:Ctx){
     }
     y+=14;
   }
-  arrowImage(ctx,215,138,64);
+  arrowImage(ctx,215,121,64);
   ctx.restore();
 }
 
@@ -244,7 +244,7 @@ function paint(ctx:Ctx,t:number,left:boolean){
   const focus=smoothstep(.08,.24,t);
   ctx.save();
   if(left){
-    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 467，整列按这两端居中。
+    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 450，整列按这两端居中。
     ctx.translate((width-spell.w*spellScale)/2,(height-(54+spell.y+spell.h)*spellScale)/2);
     ctx.scale(spellScale,spellScale);
     invocation(ctx,t);
