@@ -1,6 +1,6 @@
 // 用户本机 Noita 9dbd52ced019 的 inventory、ARROW 与 zh-cn。原图由本地配方读取。
 // 所有绘图参数按画布实际像素计，坐标取左上角。图标可换色，透明度来自原图。
-// 用户 12-13 指定天堂之箭的切割伤害与爆炸半径。
+// 用户 12-14 指定天堂之箭显示投射物伤害，沿用原伤害值与爆炸半径。
 import { png } from '@engine/model/贴图.ts';
 import uiAtlas from 'asset:贴图/天陨/女巫界面';
 import uiData from 'asset:数据/天陨/女巫界面';
@@ -32,7 +32,7 @@ export const noitaWandRows=[
 ] as const;
 export const noitaAlways=labels.inventory_alwayscasts;
 
-// 12-14 按实机提示分组。无限法力的长弓常驻此箭，离弦即发，直穿目标而不将其推走。
+// 12-14 按实机提示分组。无限法力的长弓常驻此箭，离弦即发。
 // 速度用跨界飞行的夸张量级，数值仅供物品介绍，不参与飞行计时。
 export const noitaArrowGroups=[
   [
@@ -40,14 +40,13 @@ export const noitaArrowGroups=[
     ['drain',labels.inventory_manadrain,'0'],
   ],
   [
-    ['damage',labels.inventory_dmg_slice,'2147483647'],
+    ['projectileDamage','投射物伤害','2147483647'],
     ['radius',labels.inventory_explosion_radius,'255'],
     ['speed',labels.inventory_actiontype_projectile+labels.inventory_speed,'4096'],
   ],
   [
     ['delay',labels.inventory_mod_castdelay,seconds('+0.00')],
     ['spread',labels.inventory_spread,degrees('0.0')],
-    ['knockback',labels.inventory_mod_knockback,'0'],
   ],
 ] as const;
 
@@ -75,7 +74,20 @@ function tile(ctx:Ctx,key:Tile,x:number,y:number,w:number,h:number){
   ctx.drawImage(atlas(),...rects[key],x,y,w,h);
 }
 
-export function drawNoitaIcon(ctx:Ctx,key:NoitaIcon,x:number,y:number,size:number,color?:string){
+export function drawNoitaIcon(ctx:Ctx,key:NoitaIcon|'projectileDamage',x:number,y:number,size:number,color?:string){
+  // 本机图集只收了切割伤害。按用户实机截图的七格点阵画投射物和两点尾迹。
+  if(key==='projectileDamage'){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(size/7,size/7);
+    ctx.fillStyle=color??'#fff';
+    ctx.fillRect(0,3,1,1);
+    ctx.fillRect(2,3,1,1);
+    ctx.fillRect(4,3,3,1);
+    ctx.fillRect(5,2,1,3);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   if(color){

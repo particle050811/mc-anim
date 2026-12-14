@@ -19,7 +19,7 @@ type Box={x:number; y:number; w:number; h:number};
 const width=360, height=720, pixel=3;
 const traitsBox={x:15,y:45,w:330,h:300};
 const wand={x:15,y:355,w:330,h:320};
-const spell={x:0,y:215,w:289,h:270};
+const spell={x:0,y:215,w:289,h:252};
 const spellScale=1.2;
 const heavenArrow=noitaBitmap(heavenPng);
 
@@ -244,7 +244,7 @@ function paint(ctx:Ctx,t:number,left:boolean){
   const focus=smoothstep(.08,.24,t);
   ctx.save();
   if(left){
-    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 485，整列按这两端居中。
+    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 467，整列按这两端居中。
     ctx.translate((width-spell.w*spellScale)/2,(height-(54+spell.y+spell.h)*spellScale)/2);
     ctx.scale(spellScale,spellScale);
     invocation(ctx,t);
