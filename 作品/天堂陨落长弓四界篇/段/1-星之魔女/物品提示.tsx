@@ -152,7 +152,7 @@ function starlight(ctx:Ctx,t:number){
   ctx.restore();
 }
 
-function wandCard(ctx:Ctx,t:number,focus:number){
+function wandCard(ctx:Ctx,t:number){
   ctx.save();panel(ctx,wand,2.1*t);
   starlight(ctx,t);
   shine(ctx,'天堂陨落长弓',17,8,24,ice,t*3.2);
@@ -164,11 +164,6 @@ function wandCard(ctx:Ctx,t:number,focus:number){
   arrowImage(ctx,129,210,40);
   // 容量为无限，底行展示八个空位。固定法术只放在上面的常驻格内。
   for(let i=0;i<8;i++) drawNoitaSlot(ctx,14+i*38,262,36,false);
-  ctx.globalAlpha*=focus;
-  const link=ctx.createLinearGradient(170,0,wand.w,0);
-  link.addColorStop(0,'#9affff');link.addColorStop(.15,'#66bffdcc');link.addColorStop(1,'#bbeaff28');
-  ctx.fillStyle=link;ctx.fillRect(171,229.67,wand.w-171,1);
-  star(ctx,320-148*smoothstep(.18,.78,t),230,4.5,ice);
   ctx.restore();
 }
 
@@ -256,7 +251,7 @@ function paint(ctx:Ctx,t:number,left:boolean){
     ctx.globalAlpha=focus;
     arrowCard(ctx);
   }else{
-    wandCard(ctx,t,focus);
+    wandCard(ctx,t);
     ctx.globalAlpha=smoothstep(.04,.21,t);
     affixCard(ctx,t);
   }
