@@ -35,7 +35,8 @@
     "TextureSheetParticleAccessor",
     "AbstractSoundInstanceAccessor",
     "MinecraftInvoker",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "KeyMappingAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

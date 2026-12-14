@@ -22,7 +22,7 @@ public class CamAction implements Action {
     }
 
     public String doc() {
-        return "摆机位：把玩家切成旁观模式当摄像机。pos 是镜头（眼睛）的位置；朝向用 look（看向的目标点）或 yaw/pitch 给，都不给就保持原朝向";
+        return "摆机位：把玩家切成旁观模式当摄像机。pos 是镜头（眼睛）的位置；朝向用 look（看向的目标点）或 yaw/pitch 给，都不给就保持原朝向。只转视角、不切旁观用 look 动作";
     }
 
     public List<Param> params() {
