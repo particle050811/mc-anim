@@ -11,10 +11,12 @@
 //   这里：每帧挑区段、交给网格池建网格并缓存（每块每级一次，跨帧复用；建好的区段网格另按世界键跨 WebGL 上下文留着，见 `kept`）、挑画哪几组朝向、交给代理物体画。
 // 投影（给了 `shadowLightDir` 时，暮色主光的地形软投影，见 lib/级联阴影.ts）：方块另有一个只进阴影图的代理物体，只画背光面，
 // 挑区段时视野往背着光的方向多留 300 米：画面外、光源那边的块（树、山）也会把影子投进画面。
+import { pendingWorlds } from '../core/地形等待.ts';
 import { useFrame, useThree } from '@react-three/fiber';
 import React, { useEffect, useRef, useState } from 'react';
 import { cancelRender, continueRender, delayRender, getRemotionEnvironment, Internals, useVideoConfig } from 'remotion';
 import { useFrameRate, useSecLeft, useSecSinceStart } from '../段/时间.tsx';
+import { RetainTerrainContext } from '../段/画布复用.ts';
 import * as THREE from 'three';
 import type { V3 } from '../model/parts.tsx';
 import { pickDirs, faceGroupMesh, releaseVoxelMeshes, voxelMaterial, type VoxelMesh, type MaterialClass } from './材质.ts';
@@ -37,7 +39,7 @@ const frameSlack = { cache: 1.25, kept: 1.5 };
 const materialClasses: MaterialClass[] = ['实心', '镂空', '实心树叶', '水', '花草', '半透明'];
 
 // 区段网格（CPU 这边的数组）按世界键跨渲染器留着：拼段的下一截是新的 Canvas、新的 WebGL 上下文，前一截建过的区段不用再取、再换体素块、再建网格，只重新上传。
-// 显存里那份归各上下文（faceGroupMesh 传完不留 CPU 数组），这里留的就是这批数组。总面数有上限（每面 88 字节），超了丢最久没画的。
+// 显存里那份归各上下文。这里的 CPU 数组按面限量，实心、镂空、实心树叶和挡光面每面 52 字节，其余 88，超了丢最久没画的。
 // 上限要装得下一整帧（飞越边城一帧约 560 万面），装不下的话切截时只有一部分接得上。
 // edges：四条边列，seams[d]：朝 d 的拼缝（网格.ts 文件头；同一个世界里邻段不变，拼缝也不变，跟着本段留）
 type Kept = { mesh: SectionMesh | null; V: Pick<VoxelGrid, 'origin' | 'cell' | 'nz'> | null; edges: EdgeStrip[] | null; seams?: (SectionMesh | undefined)[]; used: number };
@@ -88,9 +90,6 @@ type Entry = Draws & { box: number[]; V: Pick<VoxelGrid, 'origin' | 'cell'> | nu
 type World = { seamJobs: number; route?: RouteState; routeStatsFrame?: number; routeScanned?: boolean; aheadFrom?: number; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
 // 按渲染器分：three 网格的顶点在显存里，属于这个 WebGL 上下文（容器池.ts），换了上下文（拼段的下一截是新的 Canvas）要重建（区段网格还在 `kept` 里就从那里拿）
 const worlds = new WeakMap<THREE.WebGLRenderer, Map<string, World>>();
-// 还在后台建区段、这一帧画不全的体素世界：屏幕AO 看到不空就跳过这一次绘制（反正截图前建齐了还要再画一次），省掉一整遍画半截场景的 GPU 活
-export const voxelsPending = new Set<object>();
-
 // 区段直接用包里解出来的（没有这一块就是空的，见 体素来源.区段）
 const emptyEntry = (rec: Kept): Entry => ({ items: [], casters: [], shadowOnly: null, water: null, translucent: null, plants: null, box: [], V: null, faceCount: 0, used: 0, kept: rec, edges: null, seams: [], seamWait: [] });
 // 树叶：第 0 级照游戏「高品质」镂空，粗级照 Voxy 画成实心（区段出网格 的第二个参数 q.L >= 1）
@@ -258,6 +257,9 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   // 取区段的来源一律照加载计划（导入地形开地形时等过，这里同步拿）；不取区段的（当场生成的）用不着
   // 段键是合成的 id；帧取整条时间轴上的（Sequence 里 useCurrentFrame 是相对的，计划按整段的帧号）
   const { id: segment } = useVideoConfig();
+  // 拼段每一截有自己的 Sequence 和 WebGL 上下文，留下跨画布缓存。段顶层批量渲染无需再备一份，
+  // 即使镜头主动重挂了画布也可重新建网格。Studio 要支持回看和上下文恢复，照旧保留。
+  const keepForNextCanvas = React.useContext(RetainTerrainContext) || !getRemotionEnvironment().isRendering;
   const frame = Internals.Timeline.useTimelinePosition();
   const plan = source.prefetch ? loadedPlan(segment) : undefined;
   if (source.prefetch && (!plan || !source.plan)) cancelRender(new Error(`体素世界（${worldKey}）没有 ${segment} 的加载计划${source.plan ? '' : '（来源没给 plan）'}：开地形时要等 页面计划.ts 的 pagePlan`));
@@ -274,6 +276,11 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     const k = sectionKey(section);
     if (cache.has(k)) return;
     cache.set(k, entry);
+    if (!keepForNextCanvas) {
+      // Entry 保留边列和待上传的数组；只释放这个世界的跨画布副本，不动尚未消费的预取。
+      const id = keptKey(worldKey, section);
+      if (kept.get(id) === entry.kept) dropKept(id, entry.kept);
+    }
     world.faceCount += entry.faceCount;
   };
   // 没建的区段都交给网格池在后台建（见 网格池.ts）：这一帧先不画、用 delayRender 拦住截图，建齐了重画一次再放行。
@@ -300,7 +307,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   if (unbuilt.length) {
     if (delayHandle.current === null) {
       delayHandle.current = delayRender(`体素世界：还有 ${unbuilt.length} 块区段`, { timeoutInMilliseconds: 30 * 60 * 1000 });
-      voxelsPending.add(delayHandle);
+      pendingWorlds.set(delayHandle, gl);
     }
     if (!building.current) {
       building.current = true;
@@ -454,7 +461,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   // 照计划这一帧和往后几帧要的（全部，不只新起头的）先护住：记成要用那一帧的时钟，`trimKept` 最后才挤；上限也放大到装得下它们（挤到上限的 0.8，所以除 0.8）。
   // 切到新画布（拼段的下一截，新的 WebGL 上下文）时这个世界的 `cache` 是空的，整帧的区段都从 `kept` 拿：以前上限只按这一帧画上的面算（新画布上是 0），
   // 往后备的又记成将来的时钟，正要用的网格先被挤掉，穿塔 188 帧 826 块里 139 块要重取、重建，多等 2～3 秒。
-  // 代价是切画布前后几帧 `kept` 多压一截：穿塔 185～187 帧到 2400 万面（每面 88 字节，约 2.1 GB），平时和这一帧画的差不多
+  // 代价是切画布前后几帧 `kept` 多留一截，平时和这一帧画的差不多。
   let neededFaces = 0;
   if (plan && getRemotionEnvironment().isRendering) {
     const counted = new Set<Kept>();
@@ -567,13 +574,13 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   // 异步建完、这一次全都挂上了：手动再画一次，画完才放行截图
   if (seamsMissing && delayHandle.current === null) {
     delayHandle.current = delayRender(`体素世界：还有 ${seamsMissing} 条拼缝`, { timeoutInMilliseconds: 30 * 60 * 1000 });
-    voxelsPending.add(delayHandle);
+    pendingWorlds.set(delayHandle, gl);
   }
   const allBuilt = unbuilt.length === 0 && seamsMissing === 0;
-  useEffect(() => () => void voxelsPending.delete(delayHandle), []);
+  useEffect(() => () => void pendingWorlds.delete(delayHandle), []);
   useEffect(() => {
     if (!allBuilt || delayHandle.current === null) return;
-    voxelsPending.delete(delayHandle);
+    pendingWorlds.delete(delayHandle);
     advance(performance.now());
     continueRender(delayHandle.current);
     delayHandle.current = null;
@@ -598,7 +605,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     world.aheadFrom = frame;
     setTimeout(() => {
       // 有体素世界还在建（同一个来源可能两个世界共用）就先不备：理由同后台建的等预取
-      if (voxelsPending.size) return;
+      if (pendingWorlds.size) return;
       let total = 0;
       let after = frame;
       nextPageFrames(plan, frame, aheadFrames).every((f, k) => {

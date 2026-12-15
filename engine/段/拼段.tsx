@@ -4,6 +4,7 @@
 import React, { useEffect } from 'react';
 import { Sequence } from 'remotion';
 import { useFrameRate, useOutputFrame } from './时间.tsx';
+import { RetainTerrainContext } from './画布复用.ts';
 import { stitchSpans, type Clip, type ClipSpan } from '../core/拼段时序.ts';
 
 export type { Clip } from '../core/拼段时序.ts';
@@ -30,13 +31,13 @@ const PreloadNext: React.FC<{ spans: readonly ClipSpan<PictureCut>[] }> = ({ spa
 export const SegmentStitch: React.FC<{ cuts: readonly PictureCut[]; perSec: number }> = ({ cuts, perSec: perSec }) => {
   const spans = stitchSpans(cuts, perSec, useFrameRate());
   return (
-    <>
+    <RetainTerrainContext.Provider value={spans.length > 1}>
       {spans.some((s) => s.cut.preload) && <PreloadNext spans={spans} />}
       {spans.map(({ cut: { segment: segKey, 从: fromSec, dest: toSec, picture: Part }, from, durationInFrames, trimBefore }) => (
         <Sequence key={`${segKey}:${fromSec}`} name={`${segKey} [${fromSec}, ${toSec})`} from={from} durationInFrames={durationInFrames} trimBefore={trimBefore}>
           <Part />
         </Sequence>
       ))}
-    </>
+    </RetainTerrainContext.Provider>
   );
 };

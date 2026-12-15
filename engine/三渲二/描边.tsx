@@ -4,6 +4,7 @@
 // 所以只描外轮廓，同一个描边对象内部、两个描边对象挨着的地方不描；前面挡着的墙上不出线。宽按成片像素给，预览级（不放大）减半。
 // 遮罩那遍的材质从当前材质派生（平涂过的就从平涂材质派生），镂空的头发、树叶照样按贴图透明度挖掉。
 import { useFrame } from '@react-three/fiber';
+import { terrainPending } from '../core/地形等待.ts';
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { filmScale } from './像素.ts';
@@ -136,6 +137,7 @@ export const OutlineRender: React.FC<{ params?: OutlineParams | false }> = ({ pa
     [resource],
   );
   useFrame(({ gl, scene, camera, viewport }) => {
+    if (terrainPending(gl)) return;
     gl.setRenderTarget(null);
     gl.render(scene, camera);
     if (!params) return;

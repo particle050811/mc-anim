@@ -31,7 +31,7 @@
 // 不做 Voxy 以外的处理：不按距离截断，不模糊。镂空树叶：表层缝里看到内层，被 SSAO 压暗，正是原顶点 AO 干的事（材质里的缝色 `HOLE` 按这个定）。
 // 尺寸用画布实际像素（dpr、超采样跟着变）；半径按世界尺度。
 import { useFrame } from '@react-three/fiber';
-import { voxelsPending } from './世界.tsx';
+import { terrainPending } from '../core/地形等待.ts';
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { DIR_FOG_GLSL, FAR_FOG_ATMO_GLSL, FAR_FOG_GLSL, HEIGHT_FOG_GLSL, SKY_FOG_GLSL, dirFog, farFogUniforms, heightFog, skyFogUniforms } from '../light/高度雾.ts';
@@ -405,7 +405,7 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
   // 优先级 > 0：R3F 不再自己画，这一帧由这里画
   useFrame(({ gl, scene, camera }) => {
     // 体素世界还在后台建区段：这一遍画出来也是半截的，截图前建齐了会再画一次，这一遍不画
-    if (voxelsPending.size) return;
+    if (terrainPending(gl)) return;
     const { rt, mat, bufSize: bufSize, saved: saved } = resources;
     gl.getDrawingBufferSize(bufSize);
     const width = Math.max(1, Math.floor(bufSize.x));

@@ -1,6 +1,7 @@
 // 沿用项目的 Photon 积云密度函数、云底高度和两套三维沃利纹理。以一层云厚为单位做局部光路积分，
 // 在采样之前反推气团的位置。箭穿过后云壁会向外翻起，能从上面、侧面和云内部看同一道缺口。
 import { useEffect, useMemo, useState } from 'react';
+import { terrainPending } from '@engine/core/地形等待.ts';
 import { useFrame, useThree } from '@react-three/fiber';
 import { cancelRender, continueRender, delayRender } from 'remotion';
 import * as T from 'three';
@@ -380,6 +381,7 @@ function Volume({data,mode,sec,origin,bottom,thickness,day=1,light,direction,tip
   },[gl,mode,data]);
   useEffect(()=>()=>pass.dispose(),[pass]);
   useFrame(({camera,gl,scene})=>{
+    if (terrainPending(gl)) return;
     const {wave,mix}=pass;
     const eye=camera as T.PerspectiveCamera;
     wave.projectionInv.value.copy(eye.projectionMatrixInverse);
