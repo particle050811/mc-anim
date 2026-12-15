@@ -40,7 +40,7 @@ const buildSource = async (dir: string): Promise<VersionedTerrain> => {
   let maxTop = -Infinity;
   for (const h of coarse.height) if (h !== -32768) maxTop = Math.max(maxTop, h);
   const ctx: SectionContext = { info, tables: buildPackTables(info), variesByPos: info.biome.map(variesByPos), cutBoxes: [], flattenAreas: [] };
-  const workerCtx = registerSource({ origin: info.origin, state: info.state, biome: info.biome }, [], []);
+  const workerCtx = registerSource(ctx);
   const indexCache = new Map<string, Promise<TileIndex>>();
   const sectionDataByKey = new Map<string, SectionData>();
   const readyVoxels = new Map<string, VoxelGrid>();

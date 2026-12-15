@@ -30,7 +30,7 @@ describe('贴图发光', () => {
       贴图: ['侧面', '正面'],
       面组: structuredClone(testTable.blockTable.面组.slice(0, 2)),
       方块: { [state]: [12, null, 0, 1], 'minecraft:pumpkin': [12, null, 0] },
-      变体: { [state]: [0, [1, 0, 1], [1, 1, 0]] },
+      '变体': { [state]: [0, [1, 0, 1], [1, 1, 0]] },
     };
     data.面组[1]![0]![0] = '斜面';
     const table = buildBlockTable(data, buildBiomeColors(testTable.biomeColor));

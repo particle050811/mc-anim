@@ -20,7 +20,7 @@ export type SectionData = {
 };
 
 
-export type SectionBlocks = Pick<BlockTable, 'voxelFromState' | 'blockTint'> & { blockProps: Pick<BlockTable['blockProps'], 'tint'> };
+export type SectionBlocks = Pick<BlockTable, 'voxelFromState' | 'blockTint'> & { blockProps: { tint: Uint8Array } };
 export type PackColors = {
   value: Uint16Array; tint: Uint8Array; fixed: number[];
   colors: Uint8Array; routes: number; globalBiome: number[];
@@ -40,7 +40,7 @@ export const packTableFromColors = (colors: PackColors, blocks: SectionBlocks) =
 export type PackTable = ReturnType<typeof packTableFromColors>;
 
 // 区段数据 → 体素块（lib/体素/生成.ts 的格式：x、y 两边各带一圈，这圈是空气、网格不读，原点是下标 (1, 1, 0) 那一格的最小角）
-export const sectionToVoxels = (data: SectionData, tables: PackTable, compact = false): VoxelGrid => {
+export const sectionToVoxels = (data: SectionData, tables: Pick<PackTable, 'value' | '色'>, compact = false): VoxelGrid => {
   const cellM = 2 ** data.L;
   const cols = paddedSectionCols;
   const palette: PaletteEntry[] = [];
