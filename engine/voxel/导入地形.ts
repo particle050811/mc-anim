@@ -206,7 +206,7 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
   const sample = importedSampler(pack.coarseHeights, pack.route?.outside);
   const ctx: SectionContext = { info: pack.info, tables: pack.tables, variesByPos: pack.variesByPos, cutBoxes, flattenAreas };
   // 工人那边只要换体素块用的几项，粗高度图不发
-  const workerCtx = registerSource({ origin: pack.info.origin, state: pack.info.state, biome: pack.info.biome }, cutBoxes, flattenAreas);
+  const workerCtx = registerSource(ctx);
   const ready = new Map<string, ReadyVoxels>();
   const contains = importedContains(pack.coarseHeights, pack.route?.keys);
   const resolve = pack.route ? resolveRouteSections(pack.route.keys, pack.info.coarsestLevel) : undefined;

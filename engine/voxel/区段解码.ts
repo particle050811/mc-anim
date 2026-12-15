@@ -1,10 +1,10 @@
 // 格式 7（编码同格式 3，区段只存 64×64 核心）：每包一个模型，在每个线程各有一个 WASM 实例；区段之间只复用内存，不复用概率，Range 顺序不影响结果。
-// 解出来补成 66 列（区段包.ts 的 padRing，四周空气）再交出去。格式 3、5、6 的冻结解码器在 pipeline/世界/烘焙/格式3解码.ts、格式5解码.ts，只给转码用。
+// 解出来补成 66 列（区段数据.ts 的 padRing，四周空气）再交出去。格式 3、5、6 的冻结解码器在 pipeline/世界/烘焙/格式3解码.ts、格式5解码.ts，只给转码用。
 // 海底层（engine/voxel/区段包.ts「海底层」）不进 WASM：先从区段末尾切下来，用这里的 decodeSeabed 解（JS，几千个数）。
 import { wasmBase64 } from './区段解码器.生成.ts';
 import { sectionCells } from './区段.ts';
 import type { SectionModel } from './区段模型.ts';
-import { padRing, type SectionData } from './区段包.ts';
+import { padRing, type SectionData } from './区段数据.ts';
 import { base64Bytes } from '../core/base64.ts';
 
 const columnCount = sectionCells * sectionCells; // 要和 wasm/区段解码.ts 的 sectionSide 一致

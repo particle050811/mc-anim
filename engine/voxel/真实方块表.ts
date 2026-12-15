@@ -23,7 +23,7 @@
 //     染色路 0 不染 1 草 2 树叶 3 林冠树叶 4 红树叶 5 水 6～ 定值（云杉叶 #619961、白桦叶 #80a755、睡莲 #208030……，规则见 关键帧方块.py）
 import raw from 'asset:数据/场景/关键帧/方块表';
 import { faceStride } from './面格式.ts';
-import { defaultBiomeColors, type BiomeColors } from './群系色.ts';
+import { defaultBiomeColors, avgColor, buildBlockTint, type BiomeColors } from './群系色.ts';
 import { blockGlow } from './方块发光.ts';
 import { pickWeighted } from './方块随机.ts';
 
@@ -41,7 +41,7 @@ export type TintTable = { t: Uint8Array; C: number };
 
 // 按一张方块表（和群系色）建全部查表（单测传小表）；模块导出的是数据根里那张表的默认实例，区段包、网格、光体都用它
 export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defaultBiomeColors) => {
-  const { biomeIds, biomeColors, grassColor, foliageColor, waterColor } = biomes;
+  const { biomeIds, biomeColors } = biomes;
 
 
   // ---------- 方块表 ----------
@@ -321,8 +321,6 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const biomeNames = biomeIds;
   const biomeIndex = (name: string) => Math.max(0, biomeNames.indexOf(name));
   const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-  // 暮色森林 ColorHandler：(树叶色 & 0xFEFEFE + k) >> 1
-  const avgColor = (c: number, k: number) => ((c & 0xfefefe) + k) >> 1;
   const fixedColorValues = fixedColors.map((s) => parseInt(s.slice(1), 16));
   // 群系号 × 染色路 → sRGB 字节。水色可以按群系另给，不给就用群系表里的水色
   const buildTintTable = (waterOverrides?: Record<string, string>): TintTable => {
@@ -336,16 +334,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     });
     return { t, C: pathCount };
   };
-  const blockTint = (voxel: number, biome: string, x: number, z: number): number => {
-    const k = TINT[voxel];
-    if (k === 0) return 0xffffff;
-    if (k >= 6) return fixedColorValues[k - 6];
-    if (k === 1) return grassColor(biome, x, z);
-    if (k === 5) return waterColor(biome);
-    const leafColor = foliageColor(biome, x, z);
-    return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
-  };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
+  const blockTint = buildBlockTint(TINT, fixedColorValues, biomes);
+  return { blockNames, voxelFromState, textureGlow, fixedColorValues, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
 };
 
 // 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null

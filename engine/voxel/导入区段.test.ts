@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeColors } from './群系色.ts';
 import { buildBlockTable, type BlockTableData } from './真实方块表.ts';
-import { importedSectionVoxels as importWithTable, globRegex, type SectionContext } from './导入区段.ts';
+import { importedSectionVoxels as importWithTable, globRegex, sectionSourceData, sectionContextFromData, type SectionContext } from './导入区段.ts';
 import { buildPackTables as packTablesWithTable, noBiome, paddedSectionCols, type SectionData } from './区段包.ts';
 
 const solidBlock = 4 + 8 + 16; // 标志：实心 + 满 + 遮 + 光（见 真实方块表.ts）
@@ -87,11 +87,29 @@ describe('导入区段', () => {
     expect(v.carveMask).toBeUndefined();
   });
 
+  it('工人直接填小色板，群系改色跨过 255 时先扩宽，烘焙始终保留 16 位', () => {
+    const ctx = context({ info, cutBoxes: [], flattenAreas: [] });
+    const data = section();
+    const flat = { ...ctx, variesByPos: [false] };
+    const small = importWithTable(data, flat, table, true);
+    expect(small.vox).toBeInstanceOf(Uint8Array);
+    const writable = importWithTable(data, flat);
+    expect(writable.vox).toBeInstanceOf(Uint16Array);
+    expect(new Uint16Array(small.vox)).toEqual(writable.vox);
+    const colored = importWithTable(data, ctx, table, true);
+    expect(colored.palette.length).toBeGreaterThan(256);
+    expect(colored.vox).toBeInstanceOf(Uint16Array);
+    expect(colored).toEqual(importWithTable(data, ctx));
+  });
+
   it('工人那边（来源、区段都是另一份）和主线程逐字节一样，区段数据不被改', () => {
     const data = section();
     const before = structuredClone(data);
     const main = importedSectionVoxels(data, context({ info, cutBoxes, flattenAreas }));
-    const worker = importedSectionVoxels(structuredClone(data), context(structuredClone({ info, cutBoxes, flattenAreas })));
+    const source = structuredClone(sectionSourceData(context({ info, cutBoxes, flattenAreas })));
+    expect(source.info.state).toEqual(info.state);
+    expect(sectionSourceData(context({ info, cutBoxes: [], flattenAreas })).info.state).toEqual([]);
+    const worker = importWithTable(structuredClone(data), sectionContextFromData(source, testBiomes));
     expect(worker.vox).toEqual(main.vox);
     expect(worker.carveMask).toEqual(main.carveMask);
     expect(worker.palette).toEqual(main.palette);

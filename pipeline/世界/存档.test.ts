@@ -129,6 +129,10 @@ const externalImportsOf = async (files: string[]) => {
 };
 
 describe('体素库', () => {
+  it('区段工人不加载模型面表，群系位置染色仍取原数据', async () => {
+    const deps = await externalImportsOf(['engine/voxel/区段工人.ts']);
+    expect(deps.filter((p) => p.startsWith('asset:'))).toEqual(['asset:数据/场景/关键帧/群系色']);
+  });
   it('Node 里执行的 engine/voxel 模块闭包里没有 react、three、remotion', async () => {
     const externalImports = await externalImportsOf(VOXEL_MODULES.map((f) => `engine/voxel/${f}`));
     expect(externalImports.filter((p) => /^(react|three|remotion|@remotion\/)/.test(p))).toEqual([]);
