@@ -2,6 +2,7 @@
 // 打包前把作品随仓库发的字节补进数据根（分发/随仓库.ts）、备好按 cue 现取的私有配乐（资产/私有配乐.ts，缺了换静音并记进运行记录）；
 // 包里别的段 import、数据根又没有的字节（公开仓库）打进占位，渲到才报错（分发/缺字节.ts）；webpack 缓存名不随资产锁变（缓存名.ts）。
 // 编排代码不直接调这里，经 后端.ts 的 RenderBackend（测试换假的）。
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bundle } from '@remotion/bundler';
@@ -14,6 +15,8 @@ import { workName, workRoot } from '../环境/作品.ts';
 import { webpackOverride } from '../资产/webpack.ts';
 import { applyShadingTrial } from './光影试看.ts';
 import { applyTelescope } from './望远.ts';
+import { cloneFile } from '../环境/去重.ts';
+import { lazyPng, selectPictures } from './按需打包.ts';
 import { stableCacheName } from './缓存名.ts';
 import { dataPath, dataRoot } from '../环境/配置.ts';
 import { keepAwake } from '../环境/子进程.ts';
@@ -34,14 +37,16 @@ import type { RenderLevel } from '../../engine/段/设置值.ts';
 import { preloadEnv } from '../../engine/段/预载.ts';
 
 /** 光影：换上光影试看画布（光影试看.ts，只给 still、bench）；望远：入口加上望远（望远.ts，只给 still） */
-export type BundleOpts = { shading?: boolean; telescope?: boolean };
+export type BundleOpts = { shading?: boolean; telescope?: boolean; pictures?: readonly string[] };
 export const bundleProject = async (runRecord?: RunRecord, label = `会话:${workName()}`, o: BundleOpts = {}) => {
   const workDir = workRoot();
   const missingDirs = missingRegistryDirs(workDir);
   if (missingDirs.length) throw new Error(missingDirs.map((d) => missingDirHint(relativeToCodeRoot(workDir), d)).join('\n'));
   const prepStartMs = Date.now();
   fillBytesAndReport(workDir, dataRoot());
-  for (const x of preparePrivateMusic(await loadAllSegments(), readWorkAssetLock(workDir), dataRoot())) {
+  const segments = await loadAllSegments();
+  const lock = readWorkAssetLock(workDir);
+  for (const x of preparePrivateMusic(segments, lock, dataRoot())) {
     if (runRecord) runRecord.log('警告', missingMusicHint(x));
     else console.error(`!! ${missingMusicHint(x)}`);
   }
@@ -50,20 +55,32 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
   const entryFile = path.join(workRoot(), 'index.ts');
   const rewrittenRoot = o.shading ? applyShadingTrial(webpackOverride(workDir)) : webpackOverride(workDir);
   const bundleFor = stableCacheName(fillMissingBytePlaceholders(o.telescope ? applyTelescope(rewrittenRoot, entryFile) : rewrittenRoot, workDir));
-  const serveUrl = await bundle({
-    entryPoint: entryFile,
-    rootDir: codeRoot(),
-    webpackOverride: async (config) => {
-      const baseConfig = await bundleFor(config);
-      const mediaRule = { test: /[\\/]@remotion[\\/]media[\\/]dist[\\/]esm[\\/]index\.mjs$/, loader: path.join(codeRoot(), 'pipeline', '渲', '音频缓存日志.cjs') };
-      return { ...baseConfig, module: { ...baseConfig.module, rules: [...(baseConfig.module?.rules ?? []), mediaRule] } };
-    },
-    enableCaching: true,
-    publicDir: ensurePublicDir(),
-    // public 里只有指向数据根的链接，转发进包是预期的
-    onSymlinkDetected: () => {},
-  });
+  const selected = new Set(o.pictures);
+  const skip = selected.size ? segments.filter((s) => !selected.has(s.key)).map((s) => s.目录) : [];
+  const serveUrl = fs.mkdtempSync(path.join(os.tmpdir(), 'remotion-webpack-bundle-'));
   registerBundle(serveUrl);
+  const images = new Map<string, string>();
+  try {
+    await bundle({
+      outDir: serveUrl,
+      entryPoint: entryFile,
+      rootDir: codeRoot(),
+      webpackOverride: async (config) => {
+        const baseConfig = await bundleFor(config);
+        const mediaRule = { test: /[\\/]@remotion[\\/]media[\\/]dist[\\/]esm[\\/]index\.mjs$/, loader: path.join(codeRoot(), 'pipeline', '渲', '音频缓存日志.cjs') };
+        const plugins = [...(baseConfig.plugins ?? []), selectPictures(skip), lazyPng(images, lock, dataRoot())];
+        return { ...baseConfig, plugins, module: { ...baseConfig.module, rules: [...(baseConfig.module?.rules ?? []), mediaRule] } };
+      },
+      enableCaching: true,
+      // staticFile 按路径寻址。等 HTML 写好才接数据根，避免扫描地形等软链并给每页嵌入一万条目录记录。
+      publicDir: path.join(serveUrl, '空目录'),
+    });
+    ensurePublicDir(path.join(serveUrl, 'public'));
+    for (const [sha, source] of images) cloneFile(source, path.join(serveUrl, sha + '.png'));
+  } catch (error) {
+    removeBundles(serveUrl);
+    throw error;
+  }
   recordPhase(runRecord?.stage, label, 'webpack', t0, (Date.now() - t0) / 1000);
   console.log(`打包 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
   return serveUrl;
@@ -131,7 +148,7 @@ const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promis
       seconds[key] = (Date.now() - t0) / 1000;
     }
   };
-  const serveUrl = await timed('bundle', '打包', () => bundleProject(runRecord, label, bundleOpts));
+  const serveUrl = await timed('bundle', '打包', () => bundleProject(runRecord, label, { pictures: preload, ...bundleOpts }));
   let browser: HeadlessBrowser | undefined;
   try {
     const opened = await timed('browser', '开浏览器', async () => {
