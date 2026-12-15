@@ -187,6 +187,7 @@ anim mcai game stop                                # 正常退出游戏（会存
 | `look` | 转玩家视角，不切旁观、不传送：`yaw`/`pitch` 或 `at=x,y,z`，`ticks=N` 在 N 刻里匀速转过去。返回转完的朝向和准星对着的方块或实体 | 自行调度 |
 | `wait` | 等 `ticks` 个客户端刻再返回（不排队） | 自行调度 |
 | `slot` | 点当前容器界面的格子：`index=`（`-999` 是界面外）`button=left｜right`、`shift=1`；不给 `index` 只列格子 | 自行调度 |
+| `video` | 逐帧录像：`op=start out=<mp4>` 开录后立刻返回，之后照常发动作，`op=stop` 压完返回；`quality=share`（默认，同 mc-anim 分享版 1080p60 AV1）或 `4k60`（同成片档），见「逐帧录像」 | 自行调度 |
 | `help` | 列出以上内容 | — |
 
 “服务端”指单人世界的集成服务端线程，所以 `cam`、`cmd`、`freeze`、`setblock`、`fill`、`undo` 只能在单人世界里用；
@@ -241,6 +242,30 @@ anim mcai ui op=key key=256                      # ESC 关容器界面（会退�
 - **关容器界面用 `ui op=key key=256`**（按 ESC，走界面自己的 `onClose`）：会把合成格里的东西退回背包、通知服务端关掉容器。
   `closescreen` 只把界面拿掉、不发关容器的包（12-14 实测：关完 `player.containerMenu` 还是工作台的），合成格里的东西也不退。
 - 这几个动作要在世界里用；`cam` 用过以后玩家是旁观模式，`mcai cmd gamemode survival` 切回来。
+
+## 逐帧录像（video，12-15 加）
+
+用户 12-14 要求「像 mc-anim 一样给 mod 加录制功能，默认分享版画质，特别要求时导出 4K 60 帧」：测模组、给人看动态效果时录成片子，不拿一堆截图凑。
+
+```sh
+anim mcai batch "video op=start out=<夹>/01-左键连射.mp4" "press key=attack state=down ticks=20" "wait ticks=40" "video op=stop"
+anim mcai video op=start out=<夹>/02-锁定.mp4 quality=4k60     # 只在要 4K 时加
+anim mcai video op=status                                     # 录了几帧、几秒、比实时快慢、等服务端花了多久
+```
+
+- **画质两档**，参数照 mc-anim（`pipeline/合成/成片.ts`、`pipeline/渲/设置.ts`）：`share`（默认）= 分享版，1920×1080 60 帧 SVT-AV1 preset 6、2750 kbps，AAC 128k；
+  `4k60` = 成片档，3840×2160 60 帧 x264 medium CRF 18、码率上限 40M，AAC 192k。都打 BT.709 标签。`fps=` 可改帧率。
+- **逐帧，不按墙上时间**：录着时 `Minecraft.runTick` 里的 `timer.advanceTime` 换成每帧正好走 20/帧率 刻（`MinecraftMixin`），集成服务端改成客户端放行一刻才跑一刻（`MinecraftServerMixin` 改 `haveTime`，见 `mcai.video.ServerGate`）。
+  所以一帧画多久都行（4K 慢、服务端卡一下），片子里 1 秒始终是 20 刻，不快放、不丢帧。只能在单人世界里录。
+  代价：墙上时间跑的东西（模组在线程池里采样地图、加载贴图）在片子里显得比实际快。
+- **录的是玩家看到的整个画面**：`blitToScreen` 之前从主帧缓冲同步 `glReadPixels`（世界、手、HUD、模组覆盖层、提示都画完了），尺寸临时改成录像尺寸（界面缩放照游戏按这个尺寸算），录完改回窗口真实大小。
+  不用 PBO 异步读：12-15 在 M5 上实测，三个 PBO 轮着读，`glMapBuffer` 取出的帧大半整幅横向错位，同步读没有这个问题。
+- **声音**：录着时把声音引擎换到 OpenAL Soft 的回环设备（`LibraryMixin`、`mcai.video.LoopbackAudio`），每帧取 48000/帧率 个样本，和画面同一个钟；不出扬声器，录完换回原设备。
+  主音量按 `volume`（默认 1）临时顶掉设置里的值（测试实例主音量是 0 也能录），背景音乐默认关（`music=1` 打开），不改 options.txt。`audio=0` 只录画面。停录的结果里有 `loudnessLufs`、`peakDbfs`，`-inf` 就是没录到声音。
+- **节奏要准就写进一个 batch**：命令行两次调用之间隔着起 Python 的时间，也会照帧钟录进去（录得比实时慢时更长）。开录前先把东西摆好（`hold`、`cmd`），开录后只发要录的操作。
+- 录着时不限帧、关垂直同步，空闲自动退出不算空闲。录到一半离开单人世界会停止取帧，`op=stop` 照样把已录的部分出片。
+- 速度：12-15 在 M5 MacBook Air 上 1080p60 录 5.5 秒的片子用 4.8 秒（约 1.1 倍实时）；4K 慢得多，长片子先拿 `share` 定好再录。
+- 片子先写到 `out` 旁边的 `.<名>.录像中/`（画面 mkv、声音 pcm、ffmpeg 日志），封好 mp4 后删掉；出错时留着查。ffmpeg 找 `ffmpeg=` 参数、环境变量 `MCAI_FFMPEG`、PATH、`/opt/homebrew/bin`。
 
 ## 坐标和朝向约定
 

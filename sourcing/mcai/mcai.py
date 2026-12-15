@@ -13,6 +13,7 @@
   mcai wait ticks=N                                        等 N 个客户端刻
   mcai slot [index=<格> button=left|right shift=1]         点容器界面的格子，不给 index 只列格子
   mcai shoot out=<png> gui=1                               连手、准星、物品栏、开着的界面一起拍
+  mcai video op=start out=<mp4> [quality=share|4k60]       逐帧录像（默认分享版 1080p60，4k60 同成片档），op=stop 出片；节奏要准写进一个 batch
 
   mcai game start [world=<存档>|server=<地址>] [offline=<玩家名>] [timeout=300] [idle=30] [live=1|--live]
                                 空闲 idle 分钟没收到 mcai 请求，游戏自己存档退出（默认 30，0 不自动退出；input on 期间不算）

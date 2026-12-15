@@ -23,6 +23,7 @@ import mcai.action.RecordAction;
 import mcai.action.SetBlockAction;
 import mcai.action.ShootAction;
 import mcai.action.SlotAction;
+import mcai.action.VideoAction;
 import mcai.action.StateAction;
 import mcai.action.UiAction;
 import mcai.action.UndoAction;
@@ -64,6 +65,7 @@ public final class Actions {
         register(new LookAction());
         register(new WaitAction());
         register(new SlotAction());
+        register(new VideoAction());
     }
 
     private Actions() {
