@@ -350,7 +350,7 @@ if (planSegment)
     })
     .catch(() => undefined);
 
-/** 取到之前返回 null（delayRender 拦着截图）。开地形时一起等这一段的加载计划（体素世界每帧照它），开好就照计划取这一帧要的区段，不等体素世界挂上 */
+/** 取到之前返回 null（delayRender 拦着截图）。开地形时一起等这一段的加载计划，渲染页首帧提前取区段。 */
 export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], flattenAreas: FlattenArea[] = noFlatten, overlayName?: string): ImportedTerrain | null => {
   const [terrain, setTerrain] = useState<ImportedTerrain | null>(null);
   const dir = packDir(packName), overlayDir = overlayName && packDir(overlayName);
@@ -363,8 +363,12 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
     warmMeshPool(); // 和取区段一起开网格工人（体素世界才走这里；旁路读者不建网格，不开）
     Promise.all([openImportedTerrain(packName, cutouts, flattenAreas, overlayName), pagePlan(segment)])
       .then(([t, plan]) => {
-        const first = plannedSections(plan, t.source, frame.current);
-        if (first.length) void t.source.prefetch!(first);
+        // 拼段换画布时，上一截已照计划备好网格。照整帧再取会重复解码，带覆盖层的包还会另留一份体素块。
+        // 切点单独出图仍是本页首帧。Studio 没有帧窗，照旧预取。其余帧交给体素世界只取缺的。
+        if (!plan.frames || plan.frames[0]?.[0] === frame.current) {
+          const first = plannedSections(plan, t.source, frame.current);
+          if (first.length) void t.source.prefetch!(first);
+        }
         setTerrain(t);
       })
       .catch((e) => cancelRender(e));

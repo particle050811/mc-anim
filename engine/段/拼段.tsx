@@ -30,14 +30,18 @@ const PreloadNext: React.FC<{ spans: readonly ClipSpan<PictureCut>[] }> = ({ spa
 
 export const SegmentStitch: React.FC<{ cuts: readonly PictureCut[]; perSec: number }> = ({ cuts, perSec: perSec }) => {
   const spans = stitchSpans(cuts, perSec, useFrameRate());
+  // 末截没有下一张画布，上传后可以释放跨画布的网格。外层拼段还有后续截时仍按外层保留。
+  const retainOutside = React.useContext(RetainTerrainContext);
   return (
-    <RetainTerrainContext.Provider value={spans.length > 1}>
+    <>
       {spans.some((s) => s.cut.preload) && <PreloadNext spans={spans} />}
-      {spans.map(({ cut: { segment: segKey, 从: fromSec, dest: toSec, picture: Part }, from, durationInFrames, trimBefore }) => (
+      {spans.map(({ cut: { segment: segKey, 从: fromSec, dest: toSec, picture: Part }, from, durationInFrames, trimBefore }, index) => (
         <Sequence key={`${segKey}:${fromSec}`} name={`${segKey} [${fromSec}, ${toSec})`} from={from} durationInFrames={durationInFrames} trimBefore={trimBefore}>
-          <Part />
+          <RetainTerrainContext.Provider value={retainOutside || index + 1 < spans.length}>
+            <Part />
+          </RetainTerrainContext.Provider>
         </Sequence>
       ))}
-    </RetainTerrainContext.Provider>
+    </>
   );
 };
