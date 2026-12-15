@@ -147,8 +147,7 @@ const sideStep = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 // 所以放行后照计划（页面计划.ts）把这一页往后 1～`aheadFrames` 帧要新用的区段先取、先建好网格放进 `kept`，跨切也照备（计划是整段逐帧的）。
 // 只动 `kept`（CPU 这边的数组）：不进 `cache`、不传显存、不挂场景。每帧照旧自己挑区段、按挑的先后建，要的在 `kept` 里就直接用，
 // 所以画出来的只取决于这一帧自己，跳着渲、单出静帧也一样。
-// 往后几帧：提前两三帧就够把等的藏进前几帧的出图里，再远只是多压内存。块数按 `prefetchMaxSections` 封顶（同时压在内存里的体素块有个数），超了就只备到前一帧；
-// 最近一批不封顶：那一帧到时候反正要取这么多块，早取不多压内存（穿塔 649 帧一下进来 189 块，封顶时这一帧照旧要等近两秒）
+// 限制放行后仍在展开的体素数量。硬切时超过上限的部分与下一帧建网重叠，避免预取时积压整帧的数组。
 const aheadFrames = 4;
 const prefetchMaxSections = 128;
 const prefetchInFlight = new Map<string, Promise<void>>(); // keptKey → 这一块备好（进了 kept）
@@ -319,12 +318,15 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
         for (;;) {
           const qs = toBuild.current.filter((q) => !cache.has(sectionKey(q)));
           if (!qs.length) break;
-          // 还有照计划备的没结束就等它：要的块多半就在里面，不重复建（建完进 `kept`，下一轮从那里拿）；
-          // 也不让它和这里交错着问来源要区段（来源按「最近谁要过」丢缓存，交错会把这边正要用的丢掉）。
-          // 不只等管着这几块的：下面一块块取体素块中间有 await，别的批在这时问来源要区段会把这边取好没用的挤掉
           if (prefetchInFlight.size) {
-            await Promise.all(new Set(prefetchInFlight.values()));
-            continue;
+            // 导入包的读取器持有本批的结果，只有命中将要取的区段才需等预取。普通来源仍按整批约定读取。
+            const waits = source.openStream
+              ? qs.map((q) => prefetchInFlight.get(keptKey(worldKey, q))).filter((p) => p !== undefined)
+              : [...prefetchInFlight.values()];
+            if (waits.length) {
+              await Promise.all(new Set(waits));
+              continue;
+            }
           }
           // 留着网格的区段不取；这一轮先把网格拿在手上（被挤掉的记录数组会清掉，不能回头从记录上读），建到一半被挤掉也不用回头取
           const keptNow = new Map<string, { rec: Kept; mesh: SectionMesh | null; V: Kept['V']; edges: Kept['edges'] }>();
@@ -333,7 +335,8 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
             if (rec) keptNow.set(sectionKey(q), { rec, mesh: rec.mesh, V: rec.V, edges: rec.edges });
           }
           const toFetch = keptNow.size ? qs.filter((q) => !keptNow.has(sectionKey(q))) : qs;
-          const prefetching = toFetch.length ? source.prefetch?.(toFetch) : undefined;
+          const read = toFetch.length ? source.openStream?.(toFetch) : undefined;
+          const prefetching = !read && toFetch.length ? source.prefetch?.(toFetch) : undefined;
           if (prefetching) {
             await prefetching;
             continue;
@@ -357,9 +360,9 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
               inFlight.push({ q: section, V: had.V, m: had.mesh && Promise.resolve({ mesh: had.mesh, edges: had.edges }), rec: had.rec });
               continue;
             }
-            const voxels = source.sections(section);
+            const voxels = read ? await read() : source.sections(section);
             inFlight.push({ q: section, V: voxels && { origin: voxels.origin, cell: voxels.cell, nz: voxels.nz }, m: voxels ? buildMeshInPool(voxels, section.L >= 1, source.transferOwnership) : null, rec: null });
-            if (performance.now() - t > 1000) break; // 隔一会儿回头看一次要建的变没变
+            if (performance.now() - t > 1000 && (!read || !getRemotionEnvironment().isRendering)) break; // Studio 拖动时重新看一次当前视图
           }
           while (inFlight.length) await collectOne();
           await new Promise((r) => setTimeout(r, 0));
@@ -624,11 +627,12 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
       nextPageFrames(plan, frame, aheadFrames).every((f, k) => {
         const toPrefetch = plannedSections(plan, source, f, after).filter((q) => !cache.has(sectionKey(q)) && !kept.has(keptKey(worldKey, q)) && !prefetchInFlight.has(keptKey(worldKey, q)));
         after = f;
-        if (total && total + toPrefetch.length > prefetchMaxSections) return false;
+        // 跨镜头也按上限预建，剩余区段到该帧时进入有界读取器。
+        if (total + toPrefetch.length > prefetchMaxSections) toPrefetch.length = prefetchMaxSections - total;
         total += toPrefetch.length;
         // 一帧一批：近的先取齐先建好（工人按先后排），下一帧要的不用等后面几帧的
         if (toPrefetch.length) prefetch(worldKey, source, toPrefetch, keptClock + k + 1);
-        return true;
+        return total < prefetchMaxSections;
       });
     }, 0);
   });

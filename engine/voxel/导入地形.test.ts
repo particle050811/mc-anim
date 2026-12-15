@@ -18,6 +18,8 @@ const file = Buffer.concat(sp.encodeTile(0, 0, 6, [{ id: { L: 0, i: 0, j: 0 }, b
 const second = { L: 0, i: 1, j: 0 };
 const parent = { L: 1, i: 0, j: 0 };
 const parentFile = Buffer.concat(sp.encodeTile(0, 0, 6, [{ id: parent, bytes: new Uint8Array(10) }]));
+// 头一个区段已达单次 Range 上限，强制同一个块文件分两批返回。
+const splitFile = Buffer.concat(sp.encodeTile(0, 0, 6, [0, 1].map((i) => ({ id: { L: 0, i, j: 0 }, bytes: new Uint8Array(i ? 8 : 512 * 1024) }))));
 const worldFile = Buffer.concat(sp.encodeTile(0, 0, 6, [0, 1].map((i) => ({ id: { L: 0, i, j: 0 }, bytes: new Uint8Array(10) }))));
 const routeIndex = { keys: ['0|0|0', '0|1|0', '1|0|0'], simulated: [], edges: {}, waterLevel: 0, outside: 0, maxTop: 10, simulateFromLevel: null };
 const maps = sp.encodePackMaps({ coarse: { cell: 64, x0: 0, y0: 0, nx: 2, ny: 1, height: new Int16Array([10, 10]) } });
@@ -27,6 +29,7 @@ const ranges: [number, number][] = [];
 vi.mock('../core/数据源.ts', () => ({
   dataUrl: (rel: string) => `/${rel}`,
   fetchJson: async (rel: string) => {
+    if (rel.includes('/分批/')) return { ...info, tileHeaderMax: sp.tileHeaderLength(splitFile) };
     if (rel.includes('/底包/')) return { ...info, trim: undefined, routeIndex: '航线.json.gz', tileHeaderMax: sp.tileHeaderLength(worldFile) };
     if (rel.includes('/裁级覆盖层/')) return { ...info, tileHeaderMax: sp.tileHeaderLength(parentFile), overlay: { base: '底包', from: '完整版本', keys: ['0|0|0', '1|0|0'] } };
     if (rel.includes('覆盖层/')) return { ...info, trim: undefined, overlay: { base: '底包', from: rel.includes('错版') ? '过期版' : '完整版本', keys: ['0|0|0'] } };
@@ -36,7 +39,7 @@ vi.mock('../core/数据源.ts', () => ({
   // 越过文件尾截到文件尾（同 Remotion 的静态服务）
   fetchRange: async (rel: string, start: number, len: number) => {
     ranges.push([start, len]);
-    return new Uint8Array((rel.includes('/底包/') ? worldFile : rel.includes('/裁级覆盖层/') ? parentFile : file).subarray(start, start + len)).buffer;
+    return new Uint8Array((rel.includes('/分批/') ? splitFile : rel.includes('/底包/') ? worldFile : rel.includes('/裁级覆盖层/') ? parentFile : file).subarray(start, start + len)).buffer;
   },
   loadOnce: <T,>(_k: string, load: () => Promise<T>) => load(),
 }));
@@ -63,6 +66,41 @@ describe('裁过的包缺级', () => {
     expect(String(cancelRender.mock.calls[0]![0])).toMatch(/缺级/);
     expect(await t.sectionData([here])).toEqual([fakeData]);
     expect(ranges).toEqual([[0, info.tileHeaderMax]]); // 块头一次取齐（区段走工人，不经 fetchRange）
+  });
+
+  it('各 Range 独立就绪，按请求顺序消费且保留调用方的裁边逻辑', async () => {
+    const t = await openImportedTerrain('分批', [], []);
+    let resume!: () => void;
+    const gate = new Promise<void>((resolve) => { resume = resolve; });
+    fetchSectionsInPool.mockClear();
+    fetchSectionsInPool.mockImplementationOnce(async () => {
+      await gate;
+      return [{ data: fakeData, voxels: null }];
+    });
+    const ready: number[] = [];
+    const wrapped = { ...t.source, sections: (q: typeof here) => { ready.push(q.i); return null; } };
+    const read = wrapped.openStream!([here, second]);
+    const same = t.sectionData([here, second]);
+    await settle();
+    expect(ready).toEqual([1]);
+    const order: number[] = [];
+    const first = read().then(() => order.push(0));
+    await settle();
+    expect(order).toEqual([]);
+    resume();
+    await first;
+    await read().then(() => order.push(1));
+    expect(ready).toEqual([1, 0]);
+    expect(order).toEqual([0, 1]);
+    expect(await same).toEqual([fakeData, fakeData]);
+    expect(fetchSectionsInPool).toHaveBeenCalledTimes(2);
+  });
+
+  it('同一批重复请求只解码一次，仍按原位置返回', async () => {
+    const t = await openImportedTerrain('测试包', [], []);
+    fetchSectionsInPool.mockClear();
+    expect(await t.sectionData([here, here])).toEqual([fakeData, fakeData]);
+    expect(fetchSectionsInPool.mock.calls[0]![3]).toHaveLength(1);
   });
 
   it('预取不记地形用量；recordUse 只记包里认的区段，计划键是换级之前的', async () => {
