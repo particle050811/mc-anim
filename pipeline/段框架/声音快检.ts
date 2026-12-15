@@ -3,11 +3,31 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildBundles } from '../源码/打包加载.ts';
+import { buildBundles, importBuilt } from '../源码/打包加载.ts';
 import type { AssetLock } from '../资产/资产锁.ts';
-import { soundTableFile, soundUrlFile, type LineRow } from './生成.ts';
+import type { SegmentDef } from '../../engine/段/段定义.ts';
+import type { SoundTable } from '../../engine/段/声音助手.ts';
+import { currentCueAssets, soundTableFile, soundUrlFile, type GenerateEnv, type LineRow } from './生成.ts';
 
 type Entry = { key: string; ids: string[] };
+type Probe = { load: () => Promise<SegmentDef>; table: SoundTable };
+
+// 每段独立启动收集，不能把别段查过的声音混进来。延迟 import 让共享的场、动作和镜头只初始化一次。
+// 单独打临时包，不能先 import 清单里的正式段，否则补表后仍会拿到 Node 缓存的旧值或异常。
+export const prepareCueProbes = async (root: string, dirs: string[], lock: AssetLock) => {
+  if (dirs.length < 2) return;
+  const entries = dirs.map((dir, i) =>
+    `import table${i} from ${JSON.stringify(path.join(dir, soundTableFile))};
+     export const seg${i} = {table: table${i}, load: () => import(${JSON.stringify(path.join(dir, '段.ts'))}).then(m => m.default)};`);
+  const [code] = await buildBundles([{ contents: entries.join('\n'), resolveDir: root }], { codeRoot: root, lock });
+  const probes = await importBuilt(code!) as Record<string, Probe>;
+  const indexed = new Map(dirs.map((dir, i) => [dir, probes['seg' + i]!]));
+  return async (dir: string, env: GenerateEnv) => {
+    const probe = indexed.get(dir)!;
+    return currentCueAssets(dir, probe.load, probe.table, env);
+  };
+};
+
 const digest = (s: string | Buffer) => crypto.createHash('sha256').update(s).digest('hex');
 const fileHash = (file: string) => {
   try {

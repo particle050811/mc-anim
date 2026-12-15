@@ -194,6 +194,23 @@ export const soundUrlText = (assetIds: readonly string[], assetLock: AssetLock) 
 
 export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: string[] };
 
+// 空缓存时同场的多个段共用一次场初始化。这里只确认两份生成文件逐字相同；缺表、变更或依赖有问题
+// 都交回 generateSeg 独立收集、重算和正常执行。收集中的占位时长不能写进正式段。
+export const currentCueAssets = async (dir: string, load: () => Promise<SegmentDef>, table: SoundTable, env: GenerateEnv) => {
+  const collected = startCollect();
+  let segment: SegmentDef;
+  try {
+    segment = await load();
+  } finally {
+    endCollect();
+  }
+  const expected = await computeSoundTable(segment, collected, env, table);
+  if (fs.readFileSync(path.join(dir, soundTableFile), 'utf8') !== soundTableText(expected)) return;
+  const urls = soundUrlText(requiredFiles(segment, expected), env.assetLock);
+  if (fs.readFileSync(path.join(dir, soundUrlFile), 'utf8') !== urls) return;
+  return Object.keys(expected.asset);
+};
+
 const writeIfChanged = (file: string, contentText: string): boolean => {
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === contentText) return false;
   fs.writeFileSync(file, contentText, 'utf8');

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 import type { AssetLock } from '../资产/资产锁.ts';
 import { codeRoot } from '../环境/路径.ts';
+import { prepareCueProbes } from './声音快检.ts';
 import { soundUrlFile, soundTableFile, freshExec, checkSeg, generateSeg, type GenerateEnv } from './生成.ts';
 
 const assetLock: AssetLock = {
@@ -44,6 +45,30 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(segDir, { recursive: true, force: true }));
 
 describe('生成一段', () => {
+  it('同场冷启动只认可逐字匹配的两份生成文件，不混入其他段的声音，改表和改依赖均回到独立生成', async () => {
+    const a = segDir, b = path.join(a, '乙');
+    fs.mkdirSync(b);
+    const entry = (dir: string) => path.join(dir, '段.ts');
+    const common = path.join(a, '共用.ts');
+    fs.writeFileSync(common, "export const sound = '音效/门';");
+    writeSeg('放(sound, 0)');
+    fs.appendFileSync(entry(a), "import { sound } from './共用.ts';");
+    await generateSeg(entry(a), root, makeEnv());
+    const code = fs.readFileSync(entry(a), 'utf8');
+    fs.writeFileSync(entry(b), code.replace('放(sound, 0)', "放('配乐/私', 0)").replace('./共用.ts', '../共用.ts'));
+    await generateSeg(entry(b), root, makeEnv());
+    const probe = await prepareCueProbes(root, [a, b], assetLock);
+    expect(await probe!(a, makeEnv())).toEqual(['音效/门']);
+    expect(await probe!(b, makeEnv())).toEqual(['配乐/私']);
+    fs.appendFileSync(path.join(b, soundUrlFile), '// 本地改动');
+    fs.writeFileSync(common, "export const sound = '配乐/私';");
+    const changed = await prepareCueProbes(root, [a, b], assetLock);
+    expect(await changed!(a, makeEnv())).toBeUndefined();
+    expect(await changed!(b, makeEnv())).toBeUndefined();
+    expect((await generateSeg(entry(a), root, makeEnv())).segment.sound?.[0]).toMatchObject({ asset: '配乐/私' });
+    expect((await generateSeg(entry(b), root, makeEnv())).changed).toEqual([soundUrlFile]);
+  });
+
   it('没有声音表也能起步：收集用到的声音、写两份文件；再跑一次不改', async () => {
     writeSeg(`放('音效/门', 事件.响, -12), 说('甲', 事件.响), 放('配乐/私', 0, { loudness: -20, name: '歌' })`);
     const r = await generateSeg(path.join(segDir, '段.ts'), root, makeEnv());
