@@ -14,6 +14,7 @@ import { fingerprintHistory, fingerprintFile } from '../渲/母版.ts';
 import { readSegStamp, segStampComplete, type SourceProof } from '../验收/段签.ts';
 import { segmentProducts, sameTier, isPictureRecord, type SegArtifact } from '../渲/段产物.ts';
 import { renderLabel } from '../渲/渲.ts';
+import { masterSize } from '../渲/设置.ts';
 import { timingEstimator } from '../运行记录/记录.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
 import { fingerprintDiff, stableJson, type SegFingerprint } from './指纹.ts';
@@ -52,6 +53,10 @@ const FIRST_FRAME_SEC = 15;
 const maxListedDiffFrames = 8;
 // 旧代码出帧用的是 verify frames，它只出视频档
 const level: RenderLevel = '视频';
+// 首次实渲就留一批旧图，避免一两个像素的舍入差让整个旧检出再跑一次。
+// 164 张 4K 样本平均每像素约 1 字节。按此估下一批，已经写出的按实际字节扣减。
+// 2 GiB 是决定是否留图的软预算，明确要求重新取源或已知有微差时仍直接留图。
+const oldPngBudget = 2 * 1024 ** 3;
 
 type SegPlan = { segment: SegInfo; artifacts: SegArtifact; 新: SegFingerprint; oldVersion: OldVersion; source: RenderSource; frame: number[] };
 type OldSide = { png: Map<number, string>; sec: number; hashes: string[]; reused?: boolean };
@@ -259,6 +264,9 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
     try {
       // 旧那边同提交共用检出。支持按段抽样的版本一次准备清单和声音，同材质包共用浏览器，逐段回读核帧序。
       const oldSides = new Map<string, OldSide>();
+      const [width, height] = masterSize(level);
+      let keptBytes = 0;
+      let batchIndex = 0;
       for (const [sourceCommit, group] of groupBy(plans, (x) => x.source.commit)) {
         const t0 = Date.now();
         let checkout: Awaited<ReturnType<typeof openTempCheckout>>;
@@ -288,10 +296,11 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
           const canSample = misses.length > 1 && supportsSegmentSampling(checkout.dir);
           for (const [, batch] of groupBy(misses, (x) => canSample ? '按段抽样' : x.frame.join(','))) {
             const t1 = Date.now();
-            const imageDir = path.join(imageRoot, String(oldSides.size));
+            const imageDir = path.join(imageRoot, String(batchIndex++));
             let result: Awaited<ReturnType<typeof renderOldFrames>>;
             try {
-              const hashesOnly = !o.freshSource && !batch.some(expectDifferentBytes);
+              const estimateBytes = batch.reduce((sum, x) => sum + x.frame.length, 0) * width * height;
+              const hashesOnly = keptBytes + estimateBytes > oldPngBudget && !o.freshSource && !batch.some(expectDifferentBytes);
               const plan = canSample
                 ? { sampleCount: o.sampleCount, expected: new Map(batch.map((x) => [x.segment.key, x.frame])) }
                 : batch[0]!.frame;
@@ -303,6 +312,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             const sec = (Date.now() - t1) / 1000 / batch.length + checkoutSec / group.length;
             for (const x of batch) {
               const r = result.get(x.segment.key)!;
+              for (const file of r.png.values()) keptBytes += fs.statSync(file).size;
               if (r.fingerprint !== x.source.fingerprint) {
                 reject(`${x.segment.key}：${sourceCommit.slice(0, 12)} 今天算出的指纹是 ${r.fingerprint.slice(0, 16)}，不是旧切片那份 ${x.source.fingerprint.slice(0, 16)}（数据、资产或环境变过），旧代码重出的不是切片的画面；不认，照常过期`);
                 continue;
@@ -328,7 +338,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             const queueStartMs = Date.now();
             const frameCompares: FrameCompare[] = [];
             const expected = new Map(x.frame.map((f, i) => [f, oldSide.hashes[i]!]));
-            // 常态下新旧都不落图。只暂存摘要不同的新帧，避免大样本把整段 PNG 留在内存里。
+            // 只暂存摘要不同的新帧，避免大样本把整段 PNG 留在内存里。
             const toDecode: { frame: number; file: string }[] = [];
             let newSec = 0;
             await backend.passRenderGate(

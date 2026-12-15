@@ -399,8 +399,11 @@ describe('runFingerprintAccept 与 reuse 命令完整编排', () => {
     const rec1 = makeRunRecord();
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
+      state.sourceRenders.length = 0;
       const code1 = await runFingerprintAccept(state.segments, { reason: '重构', sampleCount: 2, viewOnly: false, runRecord: rec1, backend: fakeBackend().backend });
       expect(code1).toBe(1);
+      // 初次核对的小批次直接留图。即使三种不同程度的像素差同时出现，也只跑一次旧代码。
+      expect(state.sourceRenders).toEqual([[0, 47]]);
       expect(readSegStamp('段-精确', state.newFingerprintBySeg.get('段-精确')!.fingerprint, work)?.reuse?.tier).toBe('一样');
       expect(readSegStamp('段-微差', state.newFingerprintBySeg.get('段-微差')!.fingerprint, work)?.reuse).toMatchObject({ tier: '微差', diff: { maxDiff: 2, worstFrame: 47 } });
       expect(readSegStamp('段-阈值内', state.newFingerprintBySeg.get('段-阈值内')!.fingerprint, work)).toBeNull();
