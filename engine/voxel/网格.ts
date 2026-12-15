@@ -198,7 +198,7 @@ export type MeshTable = Pick<BlockTable, 'faceTable' | 'meshData'>;
 export const meshFaceUpdates = ({ faceTable, meshData }: MeshTable) => {
   const sent = new Uint8Array(faceTable.length);
   const { stone, random } = meshData;
-  return (palette: readonly PaletteEntry[], other?: readonly PaletteEntry[]): MeshFaceUpdate => {
+  const take = (palette: readonly PaletteEntry[], other?: readonly PaletteEntry[]): MeshFaceUpdate => {
     const update: MeshFaceUpdate = [];
     const add = (v: number) => {
       if (sent[v]) return;
@@ -218,6 +218,11 @@ export const meshFaceUpdates = ({ faceTable, meshData }: MeshTable) => {
     if (other) for (const { v } of other) addFamily(v);
     return update;
   };
+  // 结构化克隆若在发送时抛错，下一件任务仍要补齐这些面。
+  const rollback = (update: MeshFaceUpdate) => {
+    for (const [v] of update) sent[v] = 0;
+  };
+  return { take, rollback };
 };
 
 // 工人只需要属性和这批色板涉及的模型，离线核对也从同一份方块表建相同的函数。

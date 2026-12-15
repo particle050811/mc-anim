@@ -122,7 +122,7 @@ const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGrou
 
 describe('区段网格', () => {
   it('同一工人只传新模型，主网格与跨区段拼缝的面序和完整表一致', () => {
-    const update = meshFaceUpdates(blockTable);
+    const { take: update, rollback } = meshFaceUpdates(blockTable);
     const faces = new Array<Float32Array>(blockTable.faceTable.length);
     const worker = sectionMesher({ faceTable: faces, meshData: structuredClone(blockTable.meshData) }, true);
     const reference = sectionMesher(blockTable, true);
@@ -140,11 +140,15 @@ describe('区段网格', () => {
     expect(faces[b.palette[1]!.v]).toBeUndefined();
     expect(worker.buildSectionMesh(a, false)).toEqual(reference.buildSectionMesh(a, false));
     const left = sectionEdges(a)[0]!, right = sectionEdges(b)[1]!;
-    for (const [v, data] of structuredClone(update(left.palette, right.palette))) faces[v] = data;
+    const interrupted = update(left.palette, right.palette);
+    rollback(interrupted);
+    const retry = update(left.palette, right.palette);
+    expect(retry).toEqual(interrupted);
+    for (const [v, data] of structuredClone(retry)) faces[v] = data;
     expect(worker.buildSeamMesh(left, right, 0, false)).toEqual(reference.buildSeamMesh(left, right, 0, false));
     expect(worker.buildSeamMesh(right, left, 1, false)).toEqual(reference.buildSeamMesh(right, left, 1, false));
     expect(update(b.palette)).toEqual([]);
-    expect(meshFaceUpdates(blockTable)(b.palette).length).toBeGreaterThan(0);
+    expect(meshFaceUpdates(blockTable).take(b.palette).length).toBeGreaterThan(0);
   });
   it('随机模型：第 0 级、给了游戏原点的照游戏按方块坐标挑候选，只差贴图的交给着色器（顶点标套号、区段带游戏原点），别的网格逐块挑；没给原点、粗级的画第一个', () => {
     // 一整层（核心 4×4）放随机方块

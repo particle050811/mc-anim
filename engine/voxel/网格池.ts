@@ -8,7 +8,7 @@ import type { MeshJob, MeshMessage } from './网格工人.ts';
 // 工人数：留两个核给主线程和 GPU 进程。Remotion 开几个并发标签页就有几个池，几个池抢同一批核，并发 1（remotion.config.ts）时正合适
 const workerCount = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
 
-type Reply = { m: SectionMesh; e?: EdgeStrip[] };
+type Reply = { m: SectionMesh; e?: EdgeStrip[]; reverse?: SectionMesh };
 type PendingJob = { resolve: (reply: Reply) => void; reject: (err: unknown) => void };
 let workers: { worker: Worker; update: ReturnType<typeof meshFaceUpdates> }[] | null = null;
 const pendingJobs = new Map<number, PendingJob>();
@@ -41,17 +41,26 @@ const send = (job: MeshJob, transfers: ArrayBuffer[]): Promise<Reply> => {
   const ws = openPool();
   const { worker, update } = ws[nextWorker++ % ws.length];
   return new Promise((resolve, reject) => {
-    const faces = 'V' in job ? update(job.V.palette) : update(job.seam.a.palette, job.seam.b.palette);
-    worker.postMessage({ job, faces } satisfies MeshMessage, transfers);
+    const faces = 'V' in job ? update.take(job.V.palette) : update.take(job.seam.a.palette, job.seam.b.palette);
+    try {
+      worker.postMessage({ job, faces } satisfies MeshMessage, transfers);
+    } catch (err) {
+      update.rollback(faces);
+      reject(err);
+      return;
+    }
     pendingJobs.set(job.id, { resolve, reject });
   });
 };
 // 区段网格和它的四条边列（拼缝用，网格.ts 文件头）
 export const buildMeshInPool = async (voxels: VoxelGrid, solidLeaves: boolean, transfer = false): Promise<{ mesh: SectionMesh; edges: EdgeStrip[] }> => {
-  const transfers = transfer ? [voxels.vox.buffer as ArrayBuffer, ...[voxels.carveMask, voxels.floorRaise].filter((a) => a).map((a) => a!.buffer as ArrayBuffer)] : [];
+  const transfers: ArrayBuffer[] = [];
+  if (transfer) for (const view of [voxels.vox, voxels.carveMask, voxels.floorRaise]) {
+    if (view && !transfers.includes(view.buffer as ArrayBuffer)) transfers.push(view.buffer as ArrayBuffer);
+  }
   const reply = await send({ id: nextId++, V: voxels, 实心树叶: solidLeaves }, transfers);
   return { mesh: reply.m, edges: reply.e! };
 };
 // 拼缝：a 是本段朝 side 的边列，b 是同级邻段朝回来的（边列拷过去，两段的记录里还留着）
-export const buildSeamInPool = async (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean): Promise<SectionMesh> =>
-  (await send({ id: nextId++, seam: { a, b, side }, 实心树叶: solidLeaves }, [])).m;
+export const buildSeamsInPool = (a: EdgeStrip, b: EdgeStrip, side: number, solidLeaves: boolean, both: boolean) =>
+  send({ id: nextId++, seam: { a, b, side, both }, 实心树叶: solidLeaves }, []);

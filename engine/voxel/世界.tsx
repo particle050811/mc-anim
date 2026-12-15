@@ -24,7 +24,7 @@ import { buildBatchItem, releaseBatchItems, clearBatchState, ClassBatch, shadowM
 import { clearBufferPool } from './容器池.ts';
 import { useTerrainDebug, TerrainMarkers } from './调试.tsx';
 import { posScale, crossGroup, visibleDirs, type EdgeStrip, type SectionMesh } from './网格.ts';
-import { buildMeshInPool, buildSeamInPool } from './网格池.ts';
+import { buildMeshInPool, buildSeamsInPool } from './网格池.ts';
 import { outputScale } from '../core/渲染级别.ts';
 import { sectionKey, sectionBounds, type SectionId } from './区段.ts';
 import type { VoxelGrid, VoxelSource } from './生成.ts';
@@ -83,10 +83,10 @@ const trimKept = (limit: number) => {
 // shadowOnly：挡光面那一项（不在 items 里，释放时另放）；water、translucent：水、半透明的网格（逐网格画，和别的半透明物体按远近排）
 // edges：本段的四条边列（记录被挤掉时也还在，拼缝要用）；seams[d]：朝 d 的拼缝（undefined = 还没有，null = 建了是空的），seamWait[d]：在工人那里建着
 type Draws = { items: [number, BatchItem][]; casters: BatchItem[]; shadowOnly: BatchItem | null; water: VoxelMesh | null; translucent: VoxelMesh | null; plants: BatchItem | null };
-type Entry = Draws & { box: number[]; V: Pick<VoxelGrid, 'origin' | 'cell'> | null; faceCount: number; used: number; kept: Kept; edges: EdgeStrip[] | null; seams: (Draws | null | undefined)[]; seamWait: boolean[] };
+type Entry = Draws & { box: number[]; V: Pick<VoxelGrid, 'origin' | 'cell'> | null; faceCount: number; used: number; kept: Kept; edges: EdgeStrip[] | null; seams: (Draws | null | undefined)[]; seamWait: boolean[]; carriedSeams?: Kept['seams'] };
 // batches：各类的代理物体（下标同 materialClasses，水那一格空着）；shadowBatch：只进阴影图的
 // aheadFrom：照计划往后备过的是哪一帧放行以后；routeStatsFrame：航线定级统计打过日志的帧
-// seamJobs：在工人那里建着的拼缝条数（都回来了才重画一次，不一条一次）
+// seamJobs：在工人那里建着的拼缝任务数（都回来了才重画一次，不一条一次）
 type World = { seamJobs: number; route?: RouteState; routeStatsFrame?: number; routeScanned?: boolean; aheadFrom?: number; cache: Map<string, Entry>; group: THREE.Group; clock: number; faceCount: number; batches: (ClassBatch | null)[]; shadowBatch: ClassBatch };
 // 按渲染器分：three 网格的顶点在显存里，属于这个 WebGL 上下文（容器池.ts），换了上下文（拼段的下一截是新的 Canvas）要重建（区段网格还在 `kept` 里就从那里拿）
 const worlds = new WeakMap<THREE.WebGLRenderer, Map<string, World>>();
@@ -279,7 +279,11 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     if (!keepForNextCanvas) {
       // Entry 保留边列和待上传的数组；只释放这个世界的跨画布副本，不动尚未消费的预取。
       const id = keptKey(worldKey, section);
-      if (kept.get(id) === entry.kept) dropKept(id, entry.kept);
+      if (kept.get(id) === entry.kept) {
+        // 末截不再保留跨画布网格，但上一截已算过的拼缝可用到本帧挂接完为止。
+        entry.carriedSeams = entry.kept.seams;
+        dropKept(id, entry.kept);
+      }
     }
     world.faceCount += entry.faceCount;
   };
@@ -381,26 +385,34 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   const drawnKeys = new Set(list.map(sectionKey));
   let seamsMissing = 0;
   // 每一侧：undefined = 画裙边；拼缝（null 是建了、空的）= 藏裙边、画它
+  const storedSeam = (entry: Entry, side: number) => entry.kept.seams?.[side] ?? entry.carriedSeams?.[side];
+  const finishSeam = (entry: Entry, key: string, side: number, mesh: SectionMesh) => {
+    entry.seamWait[side] = false;
+    keepSeam(entry.kept, side, mesh);
+    if (cache.get(key) === entry) attachSeam(ctx, world, entry, side, mesh);
+  };
   const pickSeams = (q: SectionId, entry: Entry): (Draws | null | undefined)[] =>
     sideStep.map(([di, dj], side) => {
       const nbKey = sectionKey({ L: q.L, i: q.i + di, j: q.j + dj });
       const nb = drawnKeys.has(nbKey) ? cache.get(nbKey) : undefined;
       if (!nb?.edges || !entry.edges) return undefined;
       if (entry.seams[side] === undefined) {
-        const kept = entry.kept.seams?.[side];
+        const kept = storedSeam(entry, side);
         if (kept) attachSeam(ctx, world, entry, side, kept);
       }
       if (entry.seams[side] !== undefined) return entry.seams[side];
       seamsMissing++;
       if (!entry.seamWait[side]) {
+        const reverseSide = side ^ 1;
+        const both = nb.seams[reverseSide] === undefined && !nb.seamWait[reverseSide] && !storedSeam(nb, reverseSide);
         entry.seamWait[side] = true;
+        if (both) nb.seamWait[reverseSide] = true;
         world.seamJobs++;
         const k = sectionKey(q);
-        buildSeamInPool(entry.edges[side]!, nb.edges[side ^ 1]!, side, q.L >= 1)
-          .then((mesh) => {
-            entry.seamWait[side] = false;
-            keepSeam(entry.kept, side, mesh);
-            if (cache.get(k) === entry) attachSeam(ctx, world, entry, side, mesh);
+        buildSeamsInPool(entry.edges[side]!, nb.edges[reverseSide]!, side, q.L >= 1, both)
+          .then(({ m, reverse }) => {
+            finishSeam(entry, k, side, m);
+            if (reverse) finishSeam(nb, nbKey, reverseSide, reverse);
             if (--world.seamJobs === 0) forceRedraw((v) => v + 1);
           })
           .catch((err) => cancelRender(err));
@@ -413,6 +425,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
     entry.used = ++world.clock;
     entry.kept.used = keptStamp;
     const seams = pickSeams(section, entry);
+    if (!unbuilt.length) entry.carriedSeams = undefined;
     const skirts = seams.map((x) => x === undefined);
     const facingDirs = debug.allFacing ? [...allDirs, ...skirts] : visibleDirs(entry.box, camPos, skirts);
     const allWithSkirts = [...allDirs, ...skirts]; // 裙边全画时也照邻居挑
