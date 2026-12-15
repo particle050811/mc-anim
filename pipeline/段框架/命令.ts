@@ -8,7 +8,8 @@ import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
-import { dataRoot } from '../环境/配置.ts';
+import { dataRoot, isWindows } from '../环境/配置.ts';
+import { commandLineText } from '../环境/命令文本.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
 import { readLineTable } from '../合成/台词落点.ts';
 import type { ManifestEntry } from '../../engine/段/清单条目.ts';
@@ -119,9 +120,11 @@ export const segFrameCommands: Record<string, Command> = {
         runRecord.artifacts.push(relativeToCodeRoot(f));
         console.log(`+ ${relativeToCodeRoot(f)}`);
       }
-      if (targetKind === 'work') console.log(`\n下一步：anim --work ${name} cues，再 anim --work ${name} still 核对-起步 0 --to-preview 工作-${name}起步`);
-      else if (name!.startsWith('核对-')) console.log(`\n下一步：改 视图.ts 的视图表、画面.tsx，anim still ${name} 0 --to-preview 工作-${name}`);
-      else console.log(`\n下一步：改 段.ts 的窗口和 cue、画面.tsx，跑 anim cues ${name}`);
+      // 模板已有空表，出图会检查更新。显式保留作品名，避免下一条命令读到本机默认的另一部作品。
+      const work = targetKind === 'work' ? name! : workName();
+      const key = targetKind === 'work' ? '核对-起步' : name!;
+      if (targetKind === 'seg') console.log(key.startsWith('核对-') ? '在 视图.ts 调整机位，在 画面.tsx 改画面。' : '在 段.ts 调整窗口和声音，在 画面.tsx 改画面。出图时会自动更新声音表。');
+      console.log(`\n${commandLineText([isWindows ? '.\\anim.cmd' : './anim', '--work', work, 'still', key, '0', '--to-preview', `工作-${work}-${key}`])}`);
     },
   },
 };
