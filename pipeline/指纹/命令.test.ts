@@ -161,7 +161,7 @@ const { runBundledFfmpeg } = await import('../渲/自带ffmpeg.ts');
 const { writeFingerprint } = await import('../渲/母版.ts');
 const { segPicturePath, segSoundPath } = await import('../渲/段产物.ts');
 const { readSegStamp } = await import('../验收/段签.ts');
-const { comparePng, findOldVersion } = await import('../验收/认指纹.ts');
+const { comparePng, findOldVersion, pickFrames } = await import('../验收/认指纹.ts');
 const { UsageError } = await import('../cli/参数.ts');
 const { commandHelp, runCommandLine } = await import('../cli/路由.ts');
 const { fingerprintCommands, runFingerprintAccept, applyReuseVerdict } = await import('./命令.ts');
@@ -375,6 +375,25 @@ describe('applyReuseVerdict 单段四档裁决', () => {
 });
 
 describe('runFingerprintAccept 与 reuse 命令完整编排', () => {
+  it('旧图已就绪时少量差图在渲染票内核完，差图多时单独过放行闸', async () => {
+    for (const n of [1, 2, 3]) {
+      const seg = makeSegInfo(`段-判差${n}`);
+      const old = seedOldSlice(seg.key, '旧');
+      const next = makeSegFp(seg.key, '新');
+      state.segments = [seg];
+      state.oldFingerprintBySeg.set(seg.key, old.fingerprint);
+      state.newFingerprintBySeg.set(seg.key, next);
+      // 先备好段签，免得把派生段签的放行票算进图像对比。
+      await findOldVersion(seg.key, next, { frameCount: 48, waitGate: async () => {}, work });
+      for (const f of pickFrames(48, 4).slice(0, n)) state.newPngBySegFrame.set(`${seg.key}:${f}`, microPng);
+      const { backend, tickets } = fakeBackend();
+      const code = await runFingerprintAccept([seg], { reason: '核对解码', sampleCount: 4, viewOnly: false, runRecord: makeRunRecord(), backend });
+      expect(code).toBe(0);
+      expect(readSegStamp(seg.key, next.fingerprint, work)?.reuse?.tier).toBe('微差');
+      expect(tickets.map((t) => t.gate)).toEqual(n <= 2 ? ['render'] : ['render', 'pass']);
+    }
+  });
+
   it('四段混合跑：默认放行档 1/2、拦下档 3/4；加 --accept-within-threshold 放行档 3 但仍拒认档 4', async () => {
     const segExact = makeSegInfo('段-精确');
     const segMicro = makeSegInfo('段-微差');

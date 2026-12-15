@@ -57,6 +57,9 @@ const level: RenderLevel = '视频';
 // 164 张 4K 样本平均每像素约 1 字节。按此估下一批，已经写出的按实际字节扣减。
 // 2 GiB 是决定是否留图的软预算，明确要求重新取源或已知有微差时仍直接留图。
 const oldPngBudget = 2 * 1024 ** 3;
+// 一段只差一两张是常态。旧图齐时在本段的渲染票内核完，避免为零星差图再排一次队。
+// 多了仍过放行闸，不能为了比一大批图占住渲染锁。
+const inlineDiffLimit = 2;
 
 type SegPlan = { segment: SegInfo; artifacts: SegArtifact; 新: SegFingerprint; oldVersion: OldVersion; source: RenderSource; frame: number[] };
 type OldSide = { png: Map<number, string>; sec: number; hashes: string[]; reused?: boolean };
@@ -203,7 +206,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
   let microAcceptedCount = 0;
   let withinAcceptedCount = 0;
   const withinThresholdPendingSegs: string[] = [];
-  // 旧切片缺段签时 找旧版 要当场派生（解码），比图解码也过放行闸，一条命令只过一次
+  // 补段签和独立批量解码共用一次放行闸。少量差图有现成旧图时在本段渲染闸里处理。
   const waitGate = lazyPassGate(backend.passGate);
   for (const [i, s] of segments.entries()) {
     const artifact = outputs[i]!;
@@ -338,8 +341,17 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             const queueStartMs = Date.now();
             const frameCompares: FrameCompare[] = [];
             const expected = new Map(x.frame.map((f, i) => [f, oldSide.hashes[i]!]));
-            // 只暂存摘要不同的新帧，避免大样本把整段 PNG 留在内存里。
-            const toDecode: { frame: number; file: string }[] = [];
+            // 只暂存摘要不同的新帧。最多保留两张压缩图，其余落盘，解码时始终一次只读一对。
+            const toDecode: { frame: number; image: Buffer | string }[] = [];
+            const comparePending = () => {
+              const start = Date.now();
+              for (const { frame, image } of toDecode) {
+                const png = typeof image === 'string' ? fs.readFileSync(image) : image;
+                frameCompares.push(comparePng(frame, png, fs.readFileSync(oldSide.png.get(frame)!), threshold));
+                if (typeof image === 'string') fs.unlinkSync(image);
+              }
+              recordPhase(runRecord.stage, label, '比图', start, (Date.now() - start) / 1000);
+            };
             let newSec = 0;
             await backend.passRenderGate(
               async () => {
@@ -353,10 +365,11 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
                     onFrame: (png, f) => {
                       if (f !== x.frame[frameCompares.length + toDecode.length]) throw new Error(`${segKey} 认指纹出帧顺序与计划不同`);
                       if (sha(png) === expected.get(f)) frameCompares.push({ frame: f, verdict: '一样' });
+                      else if (oldSide.png.has(f) && toDecode.length < inlineDiffLimit) toDecode.push({ frame: f, image: png });
                       else {
                         const file = path.join(imageRoot, `新-${segKey}-${f}.png`);
                         fs.writeFileSync(file, png);
-                        toDecode.push({ frame: f, file });
+                        toDecode.push({ frame: f, image: file });
                       }
                       detail.frameDone(frameCompares.length + toDecode.length, Date.now(), f);
                     },
@@ -366,6 +379,11 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
                 newSec = (Date.now() - t0) / 1000;
                 recordPhase(runRecord.stage, label, '出帧', t0, newSec);
                 await detail.writeOut(runRecord.stage, { fingerprint: x.新.fingerprint.slice(0, 16) });
+                // 只拿到摘要的批次必须等退出渲染闸后重开旧检出补图，不能持锁再领渲染票。
+                if (toDecode.length && toDecode.every((d) => Buffer.isBuffer(d.image))) {
+                  comparePending();
+                  toDecode.length = 0;
+                }
               },
               undefined,
               {},
@@ -397,10 +415,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             }
             if (toDecode.length) {
               await waitGate();
-              for (const d of toDecode) {
-                frameCompares.push(comparePng(d.frame, fs.readFileSync(d.file), fs.readFileSync(oldSide.png.get(d.frame)!), threshold));
-                fs.unlinkSync(d.file);
-              }
+              comparePending();
             }
             for (const file of oldSide.png.values()) fs.rmSync(file, { force: true });
             const method = oldSide.reused && !toDecode.length ? '旧源帧摘要命中' : '旧代码出帧';
