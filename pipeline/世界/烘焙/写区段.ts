@@ -1,8 +1,8 @@
-// 把一级的列切成区段、换成区段自己的色板、压缩（区段编码.ts），攒齐一块的各级后写成块文件（格式见 engine/voxel/区段包.ts）。照旧项目 工具/导入/烘焙/写区段.ts。
+// 把一级的列切成区段、换成区段自己的色板、暂存行程，攒齐一块的各级后写成块文件（格式见 engine/voxel/区段包.ts）。照旧项目 工具/导入/烘焙/写区段.ts。
 import { closeSync, openSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { defaultModel } from '../../../engine/voxel/区段模型.ts';
-const neutralModel = defaultModel();
+import { storeTrainingSection } from './训练暂存.ts';
 import type { VoxelLib } from '../体素库.ts';
 import { noSurface, noTop, type Level } from './合并.ts';
 import { encodeVerified } from './区段编码.ts';
@@ -13,7 +13,10 @@ export const defaultCoarsestLevel = 6;
 
 export type LevelStats = { count: number; bytes: number; rawBytes: number; runCount: number; cellCount: number };
 
+const neutralModel = defaultModel();
+
 export class SectionWriter {
+  readonly temporaryRuns: boolean;
   levelStats: LevelStats[];
   tileFileCount = 0;
   private paletteIdx = new Int32Array(entryLimit).fill(-1);
@@ -26,7 +29,8 @@ export class SectionWriter {
   private tileCols: number;
   private coarsestLevel: number;
 
-  constructor(voxelLib: VoxelLib, entryTable: EntryTable, output: string, padCols: number, coarsestLevel: number) {
+  constructor(voxelLib: VoxelLib, entryTable: EntryTable, output: string, padCols: number, coarsestLevel: number, temporaryRuns = true) {
+    this.temporaryRuns = temporaryRuns;
     this.lib = voxelLib;
     this.表 = entryTable;
     this.output = output;
@@ -53,7 +57,13 @@ export class SectionWriter {
         if (wanted && !wanted(si, sj)) continue;
         const gx0 = padAtLevel + si * sectionCells - 1;
         const gy0 = padAtLevel + sj * sectionCells - 1;
+        // 列起点单调，每行只比首尾就能跳过整片没有数据的核心。邻圈仍参与非空区段的高度裁剪。
         let hasData = false;
+        for (let row = 1; row <= sectionCells; row++) {
+          const first = (gy0 + row) * level.W + gx0 + 1;
+          if (level.runStarts[first + sectionCells]! > level.runStarts[first]!) { hasData = true; break; }
+        }
+        if (!hasData) continue;
         let minSurface = noSurface;
         let maxTop = noTop;
         for (let localY = 0; localY < paddedSectionCols; localY++)
@@ -61,9 +71,7 @@ export class SectionWriter {
             const levelCol = (gy0 + localY) * level.W + gx0 + localX;
             minSurface = Math.min(minSurface, level.surface[levelCol]!);
             maxTop = Math.max(maxTop, level.tops[levelCol]!);
-            if (localX > 0 && localY > 0 && localX <= sectionCells && localY <= sectionCells && level.runStarts[levelCol + 1]! > level.runStarts[levelCol]!) hasData = true;
           }
-        if (!hasData) continue;
         const kBottom = Math.max(level.kb, Math.floor((minSurface - 4) / cellSize));
         const kTop = Math.max(kBottom, maxTop);
         const nz = kTop - kBottom + 1;
@@ -112,7 +120,8 @@ export class SectionWriter {
           }
         for (const entry of usedEntries) paletteIdx[entry] = -1;
         const id = { L: level.L, i: ti * sectionsPerSide + si, j: tj * sectionsPerSide + sj };
-        const packed = encodeVerified(this.lib, { ...id, kBottom, nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: runPaletteIdx.subarray(0, runCount), runLengths: runLengths.subarray(0, runCount) }, neutralModel);
+        const data = { ...id, kBottom, nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: runPaletteIdx.subarray(0, runCount), runLengths: runLengths.subarray(0, runCount) };
+        const packed = this.temporaryRuns ? storeTrainingSection(data) : encodeVerified(this.lib, data, neutralModel);
         this.tileSections.push({ id, bytes: packed });
         const st = this.levelStats[level.L]!;
         st.count++;

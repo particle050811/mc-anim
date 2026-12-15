@@ -14,7 +14,7 @@ import { blockCoordsFromName, sectionsInBlock, readPackModel } from './读区段
 import { openSectionSource, type SectionSource } from './区段源.ts';
 
 /** name：现行块文件名；fill：拼旧区段时 k底 以下补的方块 */
-export type TranscodeJob = { action: '转' | '比'; oldDir: string; 新: string; name: string; visible?: VisibleSettings | null; fill: string };
+export type TranscodeJob = { action: '转' | '比'; oldDir: string; 新: string; name: string; visible?: VisibleSettings | null; fill: string; temporaryRuns?: boolean };
 export type TranscodeResult = {
   name: string; sections: number; 旧字节: number; 新字节: number; cell: number; 非空气格: number; decodeMs: number;
   /** 可见变换：改了的区段、保真里原样的区段、各项换掉的格、核过网格的区段 */
@@ -26,11 +26,11 @@ const voxelLib = await loadVoxelLib();
 
 // 一个工人从头到尾只转一个包，源（整包索引、开着的文件）和环境（第 1 级区段缓存）留着复用
 let sourceCache: { key: string; source: SectionSource; env: VisibleEnv | null } | null = null;
-const getSource = (oldDir: string, fill: string, visible: VisibleSettings | null | undefined) => {
-  const key = `${oldDir}\n${fill}\n${JSON.stringify(visible ?? null)}`;
+const getSource = (oldDir: string, fill: string, visible: VisibleSettings | null | undefined, temporaryRuns = false) => {
+  const key = `${oldDir}\n${fill}\n${temporaryRuns}\n${JSON.stringify(visible ?? null)}`;
   if (sourceCache?.key !== key) {
     sourceCache?.source.close();
-    const source = openSectionSource(voxelLib, oldDir, fill);
+    const source = openSectionSource(voxelLib, oldDir, fill, temporaryRuns);
     sourceCache = { key, source, env: visible ? new VisibleEnv(voxelLib, source, visible) : null };
   }
   return sourceCache;
@@ -49,9 +49,9 @@ const recordTransform = (result: TranscodeResult, changeRecord: ReturnType<Visib
   result.filledCount += changeRecord.filled.length; result.buriedCount += changeRecord.buriedCount; result.核心边 += changeRecord.核心边.length;
 };
 
-const transcode = ({ oldDir, 新: newDir, name: fileName, visible, fill }: TranscodeJob): TranscodeResult => {
+const transcode = ({ oldDir, 新: newDir, name: fileName, visible, fill, temporaryRuns }: TranscodeJob): TranscodeResult => {
   const segments: { id: SectionId; bytes: Uint8Array }[] = [];
-  const result = emptyResult(fileName), { source, env: visibleEnv } = getSource(oldDir, fill, visible);
+  const result = emptyResult(fileName), { source, env: visibleEnv } = getSource(oldDir, fill, visible, temporaryRuns);
   for (const s of source.inTile(fileName)) {
     let d = visibleEnv ? visibleEnv.readOriginal(s) : s.取();
     if (d.L !== s.id.L || d.i !== s.id.i || d.j !== s.id.j) throw new Error(`${fileName} 里区段 ${s.id.L}/${s.id.i}/${s.id.j} 解出来写的是 ${d.L}/${d.i}/${d.j}`);

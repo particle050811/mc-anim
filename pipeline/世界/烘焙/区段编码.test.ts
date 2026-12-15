@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeSection as decodeReference, decodeSeabed } from '../../../engine/voxel/区段解码.ts';
 import { defaultModel, modelBytes } from '../../../engine/voxel/区段模型.ts';
 import { learnModel } from './模型.ts';
+import { storeTrainingSection, loadTrainingSection } from './训练暂存.ts';
 import { wasmBase64 } from '../../../engine/voxel/区段解码器.生成.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import type { VoxelLib } from '../体素库.ts';
@@ -45,6 +46,21 @@ const makeNoiseSection = (seed: number, L = 2, nz = 20, paletteSize = 4, edge = 
   for (let i = 0; i < paletteSize; i++) palette.set([i, i % 3 ? i : 65535], 2 * i);
   return { L, i: -3, j: 7, kBottom: -5, nz, palette, runCounts, paletteIndex: Uint16Array.from(ids), runLengths: Uint16Array.from(runLengths) };
 };
+
+it('临时行程不受原视图复用影响，补圈后与中性表回读一致，校验尾部损坏', () => {
+  const core = coreOf(makeNoiseSection(901, 0, 13, 10));
+  const formal = encodeSection(core);
+  const stored = storeTrainingSection(core);
+  core.runCounts.fill(0);
+  core.paletteIndex.fill(0);
+  core.runLengths.fill(0);
+  const actual = loadTrainingSection(stored);
+  const decoded = decodeSection(formal, core);
+  expect(actual.palette).toEqual(decoded.palette);
+  expect(toColumnMajor(actual)).toEqual(toColumnMajor(decoded));
+  stored[stored.length - 1] ^= 1;
+  expect(() => loadTrainingSection(stored)).toThrow();
+});
 
 /** 像真地形：一片地表，下面石头，上面空气，高度缓变；整列相同、跳过都走得到 */
 const terrainSectionData = (L: number, nz: number, edge = side): SectionData => {

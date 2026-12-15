@@ -9,7 +9,7 @@ import path from 'node:path';
 import { defaultModel, modelBytes, modelFileName } from '../../../engine/voxel/区段模型.ts';
 import { defaultThreads, transcodeDir } from './转码.ts';
 import type { VisibleSettings } from './可见.ts';
-import { walkSections } from './读区段.ts';
+import { blockFiles, readTileIndex } from './读区段.ts';
 import { writePackDoc, type PackDoc } from './包信息.ts';
 import type { UnpackedColumnSegmentRegion } from '../列段.ts';
 import type { VoxelLib } from '../体素库.ts';
@@ -63,11 +63,11 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
   // 原点仍按 2048 对齐（世界声明的规矩，声明.ts）：块从原点起按 4096 米切，只要区域（512 米）不跨块；不改成 4096，现有声明和地标坐标都不用动
   if (OX % 2048 || OZ % 2048) throw new Error(`原点的 x、z 要是 2048 的整数倍，给的是 ${OX},${OZ}`);
   if (!p.regions.length) throw new Error('没有区域可烘');
-  // 先落中性表的暂存包，等状态号和全部区段固定后再学一次；和转码共用定稿路径。
+  // 状态号和全部区段固定后再训练，一般只暂存行程。修粗级地面要改写块文件，仍给它完整的中性表包。
   const outDir = p.output;
   p = { ...p, output: path.join(outDir, '.训练输入') };
   mkdirSync(p.output, { recursive: true });
-  writeFileSync(path.join(p.output, modelFileName), modelBytes(defaultModel()));
+  if (p.beforeFinish) writeFileSync(path.join(p.output, modelFileName), modelBytes(defaultModel()));
   const padCols = 2 ** coarsestLevel; // 每块四周多带的列数
   const paddedCols = tileCols + 2 * padCols;
   const entryTable = new EntryTable(voxelLib.knowledge);
@@ -86,8 +86,10 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
   const [r0x, r0z] = p.regions[0]!;
   const firstRegion = loadRegion(r0x, r0z);
   if (!firstRegion) throw new Error(`区域 r.${r0x}.${r0z} 没有数据`);
-  const zb = firstRegion.yBottom - OY; // 最低一格（场景 z）
-  const zt = firstRegion.yTop - OY;
+  // 后面的群系循环只保留高度，首个区域仍可随行缓存淘汰。
+  const { yBottom, yTop } = firstRegion;
+  const zb = yBottom - OY; // 最低一格（场景 z）
+  const zt = yTop - OY;
   // 区域 (rx, rz) 在场景里：X ∈ [512rx − ox, 512rx + 512 − ox)，Y ∈ [oz − 512rz − 512, oz − 512rz)
   const regionX0 = (rx: number) => 512 * rx - OX;
   const regionY0 = (rz: number) => OZ - 512 * rz - 512;
@@ -107,8 +109,8 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
   // 只有染色方块要挑；8 个候选都一样就不算抖动。y 超界按边界格取，挑中的格没数据就用自己那格。
   // 候选群系格按列（4 × 4 列一根）记成从上往下的群系段：第 c 根是 cellRunStarts[c]～cellRunStarts[c+1]，cellRunBottom 是这一段最低的群系格（qy − qyBottom），
   // 最后一段到 0。不摊成「格数 × NQ」的整表：几千格高的世界（立方存档）一块要几个 GB，而一根里的群系通常只有一两段。
-  const qyBottom = firstRegion.yBottom >> 2;
-  const NQ = (firstRegion.yTop - firstRegion.yBottom + 1) >> 2;
+  const qyBottom = yBottom >> 2;
+  const NQ = (yTop - yBottom + 1) >> 2;
   const zoomSeed = await voxelLib.knowledge.biomeScaleSeed(firstRegion.seed);
   let cellRunStarts = new Uint32Array(0);
   let cellRunBottom = new Uint16Array(1 << 16);
@@ -132,11 +134,16 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
       cellRunBottom[n] = bottomQ;
       cellRunBiome[n++] = biome;
     };
-    for (let cellRow = 0; cellRow < cellWidth; cellRow++)
+    for (let cellRow = 0; cellRow < cellWidth; cellRow++) {
+      let curRx = NaN, region: UnpackedColumnSegmentRegion | null = null;
       for (let cellCol = 0; cellCol < cellWidth; cellCol++) {
         const x = 4 * (cellX0 + cellCol), z = 4 * (cellZ0 + cellRow);
         const rx = x >> 9, rz = z >> 9;
-        const region = loadRegion(rx, rz);
+        // 一行在同一区域内连续查 128 根群系格列，跨区才更新缓存。
+        if (rx !== curRx) {
+          curRx = rx;
+          region = loadRegion(rx, rz);
+        }
         const col = (z - 512 * rz) * 512 + (x - 512 * rx);
         const cell = cellRow * cellWidth + cellCol;
         cellRunStarts[cell] = n;
@@ -147,11 +154,11 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
         const rc = cacheKeyFor(region);
         // 群系格里的方块群系都一样，取格子最低那一格（y = y底 + 4·格号）所在的段；一段里没有这样的 y 就不占群系格
         const first = n;
-        let top = firstRegion.yTop;
+        let top = yTop;
         for (let runIdx = region.runStarts[col]!, end = region.runStarts[col + 1]!; runIdx < end; runIdx++) {
           const bottom = region.bottom[runIdx]!;
-          const bottomQ = (bottom - firstRegion.yBottom + 3) >> 2;
-          if (bottomQ <= (top - firstRegion.yBottom) >> 2) {
+          const bottomQ = (bottom - yBottom + 3) >> 2;
+          if (bottomQ <= (top - yBottom) >> 2) {
             const lb = region.biome[runIdx]!;
             if (rc.biomeIds[lb]! < 0) rc.biomeIds[lb] = entryTable.internBiome(region.biomeTable[lb]!);
             if (n > first && cellRunBiome[n - 1] === rc.biomeIds[lb]) cellRunBottom[n - 1] = bottomQ;
@@ -160,6 +167,7 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
           top = bottom - 1;
         }
       }
+    }
     cellRunStarts[cellWidth * cellWidth] = n;
   };
   // 第 cell 根群系格列里第 m 格（qy − qyBottom）的群系号
@@ -212,6 +220,13 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
         if (rx !== curRx) {
           region = loadRegion(rx, rz);
           curRx = rx;
+          if (!region) {
+            // 行内直到下个区域都没有数据，保留地表、顶高的初值。
+            const count = Math.min(width - gx, (rx + 1) * 512 - x);
+            runStarts.fill(runBuf.n, levelCol + 1, levelCol + count + 1);
+            gx += count - 1;
+            continue;
+          }
         }
         const col = (z - 512 * rz) * 512 + (x - 512 * rx);
         const runCount = region ? region.段数[col]! : 0;
@@ -272,7 +287,7 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
   };
 
   // ---------- 主流程 ----------
-  const writer = new SectionWriter(voxelLib, entryTable, p.output, padCols, coarsestLevel);
+  const writer = new SectionWriter(voxelLib, entryTable, p.output, padCols, coarsestLevel, !p.beforeFinish);
   const t0 = performance.now();
   p.log?.(`烘焙 → ${p.output}\n  ${p.dimension}，原点 游戏 (${OX}, ${OY}, ${OZ})，${p.regions.length} 个区域、${tiles.size} 块（${tileCols} 米一块），z ${zb}～${zt}`);
   for (const [ti, tj] of [...tiles.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
@@ -317,9 +332,13 @@ export const finishPack = async (o: { staged: string; outDir: string; pack: Stag
   ];
   writeFileSync(path.join(o.staged, '缺失.tsv'), ['类\t名\t第0级格数', ...missingRows].join('\n') + '\n');
   // 各块文件独立转码、结果按固定块序汇总，多线程定稿与单线程逐字节一致
-  const training = await transcodeDir(o.staged, o.outDir, o.threads ?? defaultThreads(), undefined, o.visible);
+  const training = await transcodeDir(o.staged, o.outDir, o.threads ?? defaultThreads(), undefined, o.visible, o.writer.temporaryRuns);
   for (const st of o.writer.levelStats) st.bytes = 0;
-  for (const s of walkSections(o.lib, o.outDir)) o.writer.levelStats[s.id.L]!.bytes += s.bytes.length;
+  // 级别统计只要成品索引里的压缩长度，无需再把全部区段读进来。
+  for (const file of blockFiles(o.outDir)) {
+    const index = readTileIndex(o.lib, path.join(o.outDir, file));
+    for (const { id, len } of o.lib.sectionPack.tileSections(index)) o.writer.levelStats[id.L]!.bytes += len;
+  }
   rmSync(o.staged, { recursive: true });
   if (o.visible) { const v = training.transformCounts; o.log?.(`可见变换：改了 ${v.changedSectionCount} 个区段（保真范围里原样 ${v.保真段} 个）；封腔填 ${v.filledCount}、埋格换 ${v.buriedCount}、核心边换 ${v.核心边} 格，填充 ${o.visible.fillBlock}`); }
   o.log?.(`模型 ${training.modelClassCount} 类、${training.modelBytesCount} 字节，训练 ${training.样本数} 区段；定稿完成`);

@@ -74,10 +74,10 @@ const sideFiles = (dir: string) => {
 };
 
 /** 旧目录（格式 1～7）→ 新目录（现行格式）：块文件、包.json、粗图、缺失.tsv，区段重编码。给了 可见 就过可见变换，训练也拿变换后的格子学，包.json 记下 可见 */
-export const transcodeDir = async (oldDir: string, newDir: string, threads: number = defaultThreads(), onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null) => {
+export const transcodeDir = async (oldDir: string, newDir: string, threads: number = defaultThreads(), onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null, temporaryRuns = false) => {
   const voxelLib = await loadVoxelLib();
   const t0 = performance.now();
-  const source = openSectionSource(voxelLib, oldDir, legacyFill(visible));
+  const source = openSectionSource(voxelLib, oldDir, legacyFill(visible), temporaryRuns);
   let trainingFull: ReturnType<typeof trainPackModel>, tileNames: string[];
   const doc = source.info, coarsestLevel = source.coarsestLevel;
   try {
@@ -91,7 +91,7 @@ export const transcodeDir = async (oldDir: string, newDir: string, threads: numb
   const modelTable = modelBytes(sectionModel);
   fs.writeFileSync(path.join(newDir, modelFileName), modelTable);
   const trainSec = (performance.now() - t0) / 1000, t1 = performance.now();
-  const result = sumResults(await runWorkers(tileNames.map((fileName) => ({ action: '转' as const, oldDir, 新: newDir, name: fileName, visible, fill: legacyFill(visible) })), threads, onProgress));
+  const result = sumResults(await runWorkers(tileNames.map((fileName) => ({ action: '转' as const, oldDir, 新: newDir, name: fileName, visible, fill: legacyFill(visible), temporaryRuns })), threads, onProgress));
   writePackDoc(voxelLib, newDir, { ...doc, coarsestLevel, extra: { ...doc.extra, ...(visible ? { visible: toRecord(visible) } : {}) } });
   for (const f of sideFiles(oldDir)) fs.copyFileSync(path.join(oldDir, f), path.join(newDir, f));
   return { ...training, 训练秒: trainSec, transcodeSec: (performance.now() - t1) / 1000, modelBytesCount: modelTable.length, modelClassCount: sectionModel.classes, transformCounts: result };
