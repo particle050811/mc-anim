@@ -111,10 +111,23 @@ describe('渲染明细', () => {
     const [record] = readDetailList({ contains: '作/甲段', 目录: dir });
     expect(record!.detail.stage.map((r) => r.stage)).toEqual(['出帧']);
     expect(readDetailList({ contains: '乙段', 目录: dir })).toEqual([]);
+    expect(readDetailList({ work: '作', contains: '甲段', 目录: dir })).toHaveLength(1);
+    expect(readDetailList({ work: '续作', contains: '甲段', 目录: dir })).toEqual([]);
     expect(detailReport(record!.detail, record!.file)).toContain('render:作/甲段:视频');
     for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(dir, `0-${n}.json`), '{}');
     clearOldDetails(dir, 2);
     expect(fs.readdirSync(dir).length).toBe(3); // 每种各保留两份，其他种的明细不被挤掉
+  });
+
+  it('保留全局查询，指定作品时在取最近一条前排除同名段和转义碰撞', () => {
+    const other = '20261215-000003-still_长弓四界篇_1-星之魔女_视频-3.json';
+    const collision = '20261215-000002-still_长弓_1-星之魔女_视频-2.json';
+    for (const [name, label] of [[other, 'still:长弓四界篇/1-星之魔女:视频'], [collision, 'still:长弓_1-星之魔女:视频'], ['0-旧格式.json', '逐帧校验:长弓/1-星之魔女']] as const)
+      fs.writeFileSync(path.join(dir, name), JSON.stringify({ label }));
+    const options = { 目录: dir, contains: '星之魔女' };
+    expect(readDetailList(options)).toHaveLength(3);
+    const found = readDetailList({ ...options, work: '长弓', 最多: 1 });
+    expect(found.map((x) => x.detail.label)).toEqual(['逐帧校验:长弓/1-星之魔女']);
   });
 
   it('目录里有半截文件：照样写出、不误报，半截的也按种轮转', async () => {

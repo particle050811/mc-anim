@@ -262,17 +262,20 @@ export const clearOldDetails = (detailDir: string, keepCount = defaultKeepCount)
   for (const files of byKind.values()) for (const f of files.slice(0, Math.max(0, files.length - keepCount))) fs.rmSync(path.join(detailDir, f), { force: true });
 };
 
-/** 最近的明细，新的在前；给了 含 只要标签里含这个字的 */
-export const readDetailList = (o: { contains?: string; 最多?: number; 目录?: string } = {}): { file: string; detail: RenderDetail }[] => {
+/** 最近的明细，新的在前。段名可模糊查，显式指定的作品须完整匹配，避免续作同名段混进来。 */
+export const readDetailList = (o: { work?: string; contains?: string; 最多?: number; 目录?: string } = {}): { file: string; detail: RenderDetail }[] => {
   const dir = o.目录 ?? detailDir();
   const entries: { file: string; detail: RenderDetail }[] = [];
   const search = o.contains && detailFilePart(o.contains);
+  const marker = o.work && `:${o.work}/`;
+  const workTag = marker && detailFilePart(marker);
   for (const f of listDetails(dir).reverse()) {
     const tag = detailFileTag(f);
-    if (search && tag && !tag.includes(search)) continue;
+    if (tag && ((search && !tag.includes(search)) || (workTag && !tag.includes(workTag)))) continue;
     try {
       const file = path.join(dir, f);
       const detail = JSON.parse(fs.readFileSync(file, 'utf8')) as RenderDetail;
+      if (marker && !detail.label.includes(marker)) continue;
       if (o.contains && !detail.label.includes(o.contains)) continue;
       entries.push({ file, detail });
     } catch {

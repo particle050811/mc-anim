@@ -19,7 +19,7 @@ import { detailOverview, detailReport, readDetailList } from '../运行记录/�
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
 import { segFrameCount } from '../../engine/段/段定义.ts';
 import { agentJpegQuality, agentStillScale, filmProfile, fullStillEnv } from './设置.ts';
-import { workName } from '../环境/作品.ts';
+import { getSpecifiedWork, workName } from '../环境/作品.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
 import { readThresholds } from '../验收/比较.ts';
 import { planDiff } from '../验收/对比配对.ts';
@@ -208,13 +208,13 @@ export const renderCommands: Record<string, Command> = {
   },
   timing: {
     usage: 'timing [<段>] [--last <n>] [--verbose]',
-    note: '看渲染耗时：不给段列最近几次；给段（标签里含这几个字）报最近一次的阶段、每帧、等得最多的、最慢的帧、机器负载（.agents/memory/优化/渲染性能.md）',
+    note: '看渲染耗时。默认跨作品查，给 --work 只看指定作品。不给段列最近几次，给段（标签里含这几个字）报最近一次的阶段、每帧、等得最多的、最慢的帧和机器负载（.agents/memory/优化/渲染性能.md）',
     跑: async (args) => {
       const p = parseArgs(args, { value: ['--last'], toggles: ['--verbose'] });
       if (p.位置.length > 1) throw new UsageError('最多给一段');
       const recentCount = Number(p.value['--last'] ?? (p.位置.length ? 1 : 20));
       if (!Number.isInteger(recentCount) || recentCount < 1) throw new UsageError(`--last 要是正整数：${p.value['--last']}`);
-      const details = readDetailList({ contains: p.位置[0], 最多: recentCount });
+      const details = readDetailList({ work: getSpecifiedWork(), contains: p.位置[0], 最多: recentCount });
       if (!details.length) {
         console.log(p.位置[0] ? `还没有含「${p.位置[0]}」的渲染明细` : '还没有渲染明细（渲过一次才有）');
         return;
