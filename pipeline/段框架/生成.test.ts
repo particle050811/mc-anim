@@ -58,15 +58,35 @@ describe('生成一段', () => {
     fs.writeFileSync(entry(b), code.replace('放(sound, 0)', "放('配乐/私', 0)").replace('./共用.ts', '../共用.ts'));
     await generateSeg(entry(b), root, makeEnv());
     const probe = await prepareCueProbes(root, [a, b], assetLock);
-    expect(await probe!(a, makeEnv())).toEqual(['音效/门']);
-    expect(await probe!(b, makeEnv())).toEqual(['配乐/私']);
+    expect(Object.keys((await probe!.unchanged(a, makeEnv()))!.表.asset)).toEqual(['音效/门']);
+    expect(Object.keys((await probe!.unchanged(b, makeEnv()))!.表.asset)).toEqual(['配乐/私']);
     fs.appendFileSync(path.join(b, soundUrlFile), '// 本地改动');
     fs.writeFileSync(common, "export const sound = '配乐/私';");
     const changed = await prepareCueProbes(root, [a, b], assetLock);
-    expect(await changed!(a, makeEnv())).toBeUndefined();
-    expect(await changed!(b, makeEnv())).toBeUndefined();
+    expect(await changed!.unchanged(a, makeEnv())).toBeUndefined();
+    expect(await changed!.unchanged(b, makeEnv())).toBeUndefined();
     expect((await generateSeg(entry(a), root, makeEnv())).segment.sound?.[0]).toMatchObject({ asset: '配乐/私' });
     expect((await generateSeg(entry(b), root, makeEnv())).changed).toEqual([soundUrlFile]);
+  });
+
+  it('批量核对要正常执行，旧段无表也能读，缺少的声音不能用收集占位蒙混', async () => {
+    const legacy = path.join(segDir, '旧段');
+    fs.mkdirSync(legacy);
+    fs.writeFileSync(path.join(legacy, '段.ts'), 'export default {sec:1};');
+    writeSeg("放('音效/门', 0)");
+    const entry = path.join(segDir, '段.ts');
+    await generateSeg(entry, root, makeEnv());
+    const dirs = [legacy, segDir];
+    const before = (await prepareCueProbes(root, dirs, assetLock))!;
+    expect(await before.read(legacy)).toEqual({ sec: 1 });
+    expect(await before.unchanged(legacy, makeEnv())).toBeUndefined();
+    expect((await before.read(segDir))!.sound?.[0]).toMatchObject({ asset: '音效/门' });
+    writeSeg("放('配乐/私', 0)");
+    const stale = (await prepareCueProbes(root, dirs, assetLock))!;
+    await expect(stale.read(segDir)).rejects.toThrow('配乐/私');
+    const generated = await generateSeg(entry, root, makeEnv());
+    const after = (await prepareCueProbes(root, dirs, assetLock))!;
+    expect((await after.read(segDir))!.sound).toEqual(generated.segment.sound);
   });
 
   it('没有声音表也能起步：收集用到的声音、写两份文件；再跑一次不改', async () => {

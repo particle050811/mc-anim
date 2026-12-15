@@ -196,7 +196,7 @@ export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: s
 
 // 空缓存时同场的多个段共用一次场初始化。这里只确认两份生成文件逐字相同；缺表、变更或依赖有问题
 // 都交回 generateSeg 独立收集、重算和正常执行。收集中的占位时长不能写进正式段。
-export const currentCueAssets = async (dir: string, load: () => Promise<SegmentDef>, table: SoundTable, env: GenerateEnv) => {
+export const unchangedCues = async (dir: string, load: () => Promise<SegmentDef>, table: SoundTable, env: GenerateEnv): Promise<SingleSegResult | undefined> => {
   const collected = startCollect();
   let segment: SegmentDef;
   try {
@@ -208,7 +208,7 @@ export const currentCueAssets = async (dir: string, load: () => Promise<SegmentD
   if (fs.readFileSync(path.join(dir, soundTableFile), 'utf8') !== soundTableText(expected)) return;
   const urls = soundUrlText(requiredFiles(segment, expected), env.assetLock);
   if (fs.readFileSync(path.join(dir, soundUrlFile), 'utf8') !== urls) return;
-  return Object.keys(expected.asset);
+  return { segment, 表: expected, changed: [] };
 };
 
 const writeIfChanged = (file: string, contentText: string): boolean => {

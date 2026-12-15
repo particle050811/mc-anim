@@ -42,15 +42,18 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = 
     return { t, dir, previous, hit: checks?.hit(dir, previous) };
   });
   const misses = tasks.filter((task) => !task.hit).map((task) => task.dir);
-  const probe = checks && await prepareCueProbes(root, misses, assetLock).catch(() => undefined);
+  let probe = checks && await prepareCueProbes(root, misses, assetLock).catch(() => undefined);
   for (const { t, dir, previous, hit } of tasks) {
     if (checks && hit) continue;
     const prevSeg = async (): Promise<SegmentDef | undefined> => previous ? (await freshExec(path.join(previous, '段.ts'), root)).default as SegmentDef : undefined;
     const env: GenerateEnv = { assetLock, lineTable, getMeasure: (id) => getAudioMeasure(id, assetLock[id], dataRoot()), prevSeg };
     if (checks && probe) {
-      const ids = await probe(dir, env).catch(() => undefined);
-      if (ids) {
-        checks.remember(dir, previous, ids);
+      const current = await probe.unchanged(dir, env).catch(() => {
+        probe = undefined;
+        return undefined;
+      });
+      if (current) {
+        checks.remember(dir, previous, Object.keys(current.表.asset));
         continue;
       }
     }
@@ -65,6 +68,8 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = 
         log(`✎ anim cues ${t.key}：段.ts 的 cue 和生成的文件对不上，重新生成了 ${r.changed.join('、')}`);
       }
     } catch (e) {
+      // 可能在更新第一份表后才失败，不能把旧快照存进内容缓存。
+      checks = undefined;
       autoResult.failed.set(t.key, (e as Error).message);
     }
   }

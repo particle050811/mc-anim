@@ -7,24 +7,32 @@ import { buildBundles, importBuilt } from '../源码/打包加载.ts';
 import type { AssetLock } from '../资产/资产锁.ts';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 import type { SoundTable } from '../../engine/段/声音助手.ts';
-import { currentCueAssets, soundTableFile, soundUrlFile, type GenerateEnv, type LineRow } from './生成.ts';
+import { unchangedCues, soundTableFile, soundUrlFile, type GenerateEnv, type LineRow } from './生成.ts';
 
 type Entry = { key: string; ids: string[] };
-type Probe = { load: () => Promise<SegmentDef>; table: SoundTable };
+type Probe = { load: () => Promise<SegmentDef>; table?: SoundTable };
 
 // 每段独立启动收集，不能把别段查过的声音混进来。延迟 import 让共享的场、动作和镜头只初始化一次。
 // 单独打临时包，不能先 import 清单里的正式段，否则补表后仍会拿到 Node 缓存的旧值或异常。
 export const prepareCueProbes = async (root: string, dirs: string[], lock: AssetLock) => {
   if (dirs.length < 2) return;
-  const entries = dirs.map((dir, i) =>
-    `import table${i} from ${JSON.stringify(path.join(dir, soundTableFile))};
-     export const seg${i} = {table: table${i}, load: () => import(${JSON.stringify(path.join(dir, '段.ts'))}).then(m => m.default)};`);
+  const entries = dirs.map((dir, i) => {
+    const file = path.join(dir, soundTableFile);
+    // 旧段也能与同场的段共用求值。没有生成表的仍须交给逐段生成，不能在收集模式下冒充已生成。
+    const table = fs.existsSync(file) ? `import table${i} from ${JSON.stringify(file)};` : '';
+    return `${table}
+      export const seg${i} = {table: ${table ? 'table' + i : 'undefined'}, load: () => import(${JSON.stringify(path.join(dir, '段.ts'))}).then(m => m.default)};`;
+  });
   const [code] = await buildBundles([{ contents: entries.join('\n'), resolveDir: root }], { codeRoot: root, lock });
   const probes = await importBuilt(code!) as Record<string, Probe>;
   const indexed = new Map(dirs.map((dir, i) => [dir, probes['seg' + i]!]));
-  return async (dir: string, env: GenerateEnv) => {
-    const probe = indexed.get(dir)!;
-    return currentCueAssets(dir, probe.load, probe.table, env);
+  return {
+    // 核对命令正常执行段定义，仍逐项核对磁盘文件。生成命令只在收集模式下试读，两种入口不交叉使用同一段。
+    read: (dir: string) => indexed.get(dir)?.load(),
+    unchanged: async (dir: string, env: GenerateEnv) => {
+      const probe = indexed.get(dir);
+      if (probe?.table) return unchangedCues(dir, probe.load, probe.table, env);
+    },
   };
 };
 
