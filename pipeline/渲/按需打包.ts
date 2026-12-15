@@ -6,6 +6,20 @@ import { codeRoot } from '../环境/路径.ts';
 import { bytesPath, type AssetLock } from '../资产/资产锁.ts';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 
+// 读组合只是核对尺寸和时长。只有选中的包会用到求解入口时，才需要在这一页提前执行画面模块，
+// 让后面出帧的页面直接读求解缓存。按实际编译的文件判断，包含从持久缓存恢复的模块。
+export const solverUsage = (entries: readonly string[]) => {
+  let needed = entries.length > 0;
+  const plugin = {
+    apply(compiler: webpack.Compiler) {
+      compiler.hooks.afterCompile.tap('SolverUsage', (compilation) => {
+        needed = entries.some((file) => compilation.fileDependencies.has(file));
+      });
+    },
+  };
+  return { plugin, needed: () => needed };
+};
+
 type RegistryInfo = Pick<SegmentDef, 'width' | 'height' | 'sec' | 'scene' | 'sceneWindow' | 'overlay'>;
 export const selectPictures = (skippedSegments: readonly { dir: string; segment: RegistryInfo }[]) => {
   // Node 已校验过所有段的定义。只给未选段的登记入口传注册工厂要的字段，不在每个浏览器页重算无关的动作与机位。
