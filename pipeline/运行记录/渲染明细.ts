@@ -36,6 +36,8 @@ export type RenderDetail = {
   summary: DetailSummary;
   waiting: WaitStat[];
   stage: StageRecord[];
+  // 一条命令可以拍多段，准备只付一次，不能塞进每段的阶段合计。
+  commandStages?: StageRecord[];
   system: SystemSample[];
   temperature?: { startedAt: TempReading; endedAt: TempReading; peak: TempReading };
   frame: FrameRecord[];
@@ -229,6 +231,7 @@ export class DetailCollector {
       summary: computeSummary(this.frameRecords),
       waiting: [...this.waiting.values()].sort((a, b) => b.totalMs - a.totalMs),
       stage: stages.filter((r) => r.label === this.label),
+      commandStages: stages.filter((r) => r.label.startsWith('命令:')),
       system: this.system.sort((a, b) => a.sec - b.sec),
       temperature: this.system.length ? tempSummary(this.system) : undefined,
       frame: this.frameRecords,
@@ -301,6 +304,7 @@ export const detailReport = (d: RenderDetail, file?: string) => {
     ...Object.entries(d.env).map(([k, v]) => `  ${k}：${v}`),
     `总 ${d.totalSec.toFixed(1)} 秒，${d.summary.frameCount} 帧，首帧 ${fmtSec(d.summary.firstFrameMs)}；其后每帧 中位 ${d.summary.medianMs} 毫秒、P90 ${d.summary.p90Ms}、P99 ${d.summary.p99Ms}；出帧合计 ${fmtSec(frameTotalMs)}`,
   ];
+  if (d.commandStages?.length) lines.push('整条命令共享的准备时间（多段只计一次）', ...d.commandStages.map((r) => `  ${r.stage.padEnd(8, '　')} ${r.sec.toFixed(2)} 秒`));
   if (d.stage.length) lines.push('阶段：', ...d.stage.map((r) => `  ${r.stage.padEnd(8, '　')} ${r.sec.toFixed(1)} 秒`));
   if (d.waiting.length) {
     lines.push('等得最多（delayRender，可能重叠，加起来不等于出帧合计）：');

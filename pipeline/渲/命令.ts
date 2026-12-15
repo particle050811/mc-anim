@@ -17,6 +17,7 @@ import { parseTelescope } from './望远.ts';
 import { finishTrialStills, trialStillFlags, trialStillNote, trialStillPlan, trialStillUsage } from './试看静帧.ts';
 import { detailOverview, detailReport, readDetailList } from '../运行记录/渲染明细.ts';
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
+import { measureStage, stageSummary } from '../运行记录/阶段.ts';
 import { segFrameCount } from '../../engine/段/段定义.ts';
 import { agentJpegQuality, agentStillScale, filmProfile, fullStillEnv } from './设置.ts';
 import { getSpecifiedWork, workName } from '../环境/作品.ts';
@@ -123,8 +124,11 @@ export const renderCommands: Record<string, Command> = {
       const [selector, ...frameArgs] = p.位置;
       if (!selector || !frameArgs.length || !p.value['--to-preview']) throw new UsageError('要 anim still <段> <帧…> --to-preview <主题>');
       await casualReclaim();
-      const cues = await runCuesBeforeRender();
-      const requests = stillRequests(await loadAllSegments(), selector, frameArgs, p.multiValue['--also'] ?? [], filmProfile().fps);
+      const prep = `命令:still:${workName()}`, start = runRecord.stage.length;
+      const cues = await measureStage(runRecord.stage, prep, '声音表', runCuesBeforeRender);
+      const requests = await measureStage(runRecord.stage, prep, '选段', async () =>
+        stillRequests(await loadAllSegments(), selector, frameArgs, p.multiValue['--also'] ?? [], filmProfile().fps));
+      console.log(`命令准备 ${stageSummary(runRecord.stage.slice(start))}`);
       checkSelectedSegCues(cues, requests.map((r) => r.segment));
       const { segment: seg, frames } = requests[0]!;
       const trial = trialStillPlan(p);

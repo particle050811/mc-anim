@@ -13,6 +13,8 @@ import { assembleCutFilm, cutFilmName, resolveCutFile } from '../出片/剪成�
 import { backfillTimeline } from '../出片/时间轴文件.ts';
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
 import { codeRoot } from '../环境/路径.ts';
+import { workName } from '../环境/作品.ts';
+import { measureStage, stageSummary } from '../运行记录/阶段.ts';
 import { trialActive } from '../渲/地形注入.ts';
 import path from 'node:path';
 
@@ -55,12 +57,15 @@ export const composeCommands: Record<string, Command> = {
       if (/[<>:"/\\|?*\x00-\x1f]/.test(filmName)) throw new UsageError(`--name「${filmName}」不能当文件夹名`);
       const target: FilmOutputTarget | undefined = p.toggles.has('--draft') ? 'draft' : p.toggles.has('--delivery') ? 'delivery' : undefined;
       // 段框架的段：生成的声音表、地址表先和 cue 对齐（要在 选段 之前：表过期时 段.ts 加载就抛错）
-      const cues = await runCuesBeforeRender();
+      const prep = `命令:film:${workName()}`, start = runRecord.stage.length;
+      const cues = await measureStage(runRecord.stage, prep, '声音表', runCuesBeforeRender);
       if (cutFile) {
+        console.log(`命令准备 ${stageSummary(runRecord.stage.slice(start))}`);
         await assembleCutFilm(cutFile, { level, name: filmName, rerender: p.toggles.has('--rerender'), shareVersion: p.toggles.has('--share'), target, loadLimit, pieceCache: !p.toggles.has('--no-cut-cache'), runRecord, checkSegments: (used) => checkSelectedSegCues(cues, used) });
         return;
       }
-      const segments = await selectSegs(p.位置);
+      const segments = await measureStage(runRecord.stage, prep, '选段', () => selectSegs(p.位置));
+      console.log(`命令准备 ${stageSummary(runRecord.stage.slice(start))}`);
       checkSelectedSegCues(cues, segments);
       if (frames && segments.length !== 1) throw new UsageError(`--frames 是一段里的帧号，只能选一段：「${p.位置.join(' ')}」对上了 ${segments.length} 段`);
       // 用户 11-06 定：子 Agent 在 worktree 里只出静帧，整段渲染由主 Agent 合并后 --low-priority 排；这里只提醒不拦（改渲染管线本身的活要真渲）

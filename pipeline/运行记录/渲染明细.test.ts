@@ -106,10 +106,18 @@ describe('渲染明细', () => {
     const c = new DetailCollector('render:作/甲段:视频');
     c.frameDone(1);
     c.frameDone(2);
-    const { file: file } = await c.writeOut([{ label: 'render:作/甲段:视频', stage: '出帧', startedAt: '2026-10-31T00:00:00Z', sec: 1 }, { label: '别的', stage: '打包', startedAt: '2026-10-31T00:00:00Z', sec: 1 }], { browser: '自带' }, dir);
+    const startedAt = '2026-10-31T00:00:00Z';
+    const { file } = await c.writeOut([
+      { label: '命令:film:作', stage: '声音表', startedAt, sec: 36.59 },
+      { label: '命令:film:作', stage: '选段', startedAt, sec: 2.41 },
+      { label: 'render:作/甲段:视频', stage: '出帧', startedAt, sec: 1 },
+      { label: '别的', stage: '打包', startedAt, sec: 1 },
+    ], { browser: '自带' }, dir);
     expect(fs.existsSync(file!)).toBe(true);
     const [record] = readDetailList({ contains: '作/甲段', 目录: dir });
     expect(record!.detail.stage.map((r) => r.stage)).toEqual(['出帧']);
+    expect(record!.detail.commandStages?.map((r) => r.stage)).toEqual(['声音表', '选段']);
+    expect(detailReport(record!.detail, record!.file)).toContain('36.59 秒');
     expect(readDetailList({ contains: '乙段', 目录: dir })).toEqual([]);
     expect(readDetailList({ work: '作', contains: '甲段', 目录: dir })).toHaveLength(1);
     expect(readDetailList({ work: '续作', contains: '甲段', 目录: dir })).toEqual([]);
