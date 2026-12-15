@@ -88,7 +88,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
             timeoutInMilliseconds: frameTimeoutMs,
             overwrite: true,
             ...hooks,
-          }));
+          }), frameRange[0]);
           const frameCount = videoInfo(piece.画面).frameCount;
           if (frameCount !== piece.outputFrames) throw new Error(`${s.key} 试看渲出来 ${frameCount} 帧，应该是 ${piece.outputFrames} 帧`);
           code = 0;

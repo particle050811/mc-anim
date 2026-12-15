@@ -26,9 +26,9 @@ import { realBackend, type RenderBackend } from './后端.ts';
 export const renderLabel = (segKey: string, level: RenderLevel) => `render:${workName()}/${segKey}:${level}`;
 
 /** 渲一次的共用部分：Remotion 开 verbose（日志级别不进指纹），日志和进度进明细，出帧、编码分开计时 */
-export const measureRender = async (label: string, records: StageRecord[], t0: number, fn: (hooks: { logLevel: 'verbose'; onProgress: (p: { renderedFrames: number; renderedDoneIn: number | null }) => void }) => Promise<unknown>) => {
+export const measureRender = async (label: string, records: StageRecord[], t0: number, fn: (hooks: { logLevel: 'verbose'; onProgress: (p: { renderedFrames: number; renderedDoneIn: number | null }) => void }) => Promise<unknown>, startFrame = 0) => {
   const timer = frameEncodeTiming();
-  const detail = new DetailCollector(label);
+  const detail = new DetailCollector(label, startFrame);
   await detail.pack(() =>
     fn({
       logLevel: 'verbose',
