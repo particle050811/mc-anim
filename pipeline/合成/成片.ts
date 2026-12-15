@@ -25,8 +25,9 @@ export const measureLoudness = (file: string) => {
 export const normalizeFilmSound = (unnormalizedPath: string, workDir: string) => {
   const ffmpeg = config('ffmpeg');
   const loudness = measureLoudness(unnormalizedPath);
-  const silent = !Number.isFinite(loudness.lufs) || loudness.lufs < -70;
-  const gain = silent ? 0 : targetLoudness - loudness.lufs;
+  // ebur128 对静音、低于绝对门限或不足 400 毫秒的输入会报 −70。它不是实测响度，不能据此加 54 dB。
+  const noLoudness = !Number.isFinite(loudness.lufs) || loudness.lufs <= -70;
+  const gain = noLoudness ? 0 : targetLoudness - loudness.lufs;
   const finishedAudioPath = path.join(workDir, '全片声音.m4a');
   let margin = 0.5;
   let finalSound = loudness;
@@ -47,7 +48,7 @@ export const normalizeFilmSound = (unnormalizedPath: string, workDir: string) =>
     if (finalSound.truePeak <= truePeakLimit || i === 3) break;
     margin += finalSound.truePeak - truePeakLimit + 0.2;
   }
-  return { loudness, silent, gain, margin, finalSound, finishedAudioPath, encodeAudio, manifestEntry: { sourceLufs: loudness.lufs, gainDb: Number(gain.toFixed(2)), limitDbfs: Number((truePeakLimit - margin).toFixed(2)), filmLufs: finalSound.lufs, truePeakDbtp: finalSound.truePeak } };
+  return { loudness, noLoudness, gain, margin, finalSound, finishedAudioPath, encodeAudio, manifestEntry: { sourceLufs: loudness.lufs, gainDb: Number(gain.toFixed(2)), limitDbfs: Number((truePeakLimit - margin).toFixed(2)), filmLufs: finalSound.lufs, truePeakDbtp: finalSound.truePeak } };
 };
 
 // 分享版从成片压：段已按 BT.709 压好（渲/设置.ts，用户 11-05 定「成品颜色标签改成规范的」），这里只补标签

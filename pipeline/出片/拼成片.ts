@@ -87,8 +87,8 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   // 每段管到下一段的声音起点为止（wav 是这段的输出窗，短了补静音）
   const sampleCounts = outputs.map((r, k) => Math.round(((outputs[k + 1]?.soundStartSec ?? r.soundEndSec) - r.soundStartSec) * sampleRate));
   await concatUnnormalized(outputs.map((r) => r.sound), sampleCounts, unnormalizedPath);
-  const { loudness, silent, margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
-  if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
+  const { loudness, noLoudness, margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
+  if (noLoudness) opts.runRecord.log('警告', `整片声音过短或太轻，未量出积分响度（${loudness.lufs} LUFS），不加增益`);
   timer('声音');
 
   // 画面：直接拷流接起来，和声音封进一个 mp4

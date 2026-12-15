@@ -11,6 +11,25 @@ import { compressShareAudio, normalizeFilmSound, shareAudioKbps } from './成片
 const ffmpeg = config('ffmpeg');
 const available = spawnSync(ffmpeg, ['-version']).status === 0;
 
+it.skipIf(!available)('无声草稿和不足一个积分窗的有声短片都不按 −70 LUFS 放大', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-短片响度-'));
+  try {
+    const source = path.join(dir, '输入.flac');
+    for (const input of ['anullsrc=r=48000:cl=stereo:d=1', 'sine=frequency=440:sample_rate=48000:duration=0.2']) {
+      runCapture([ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', input, '-ac', '2', '-c:a', 'flac', source]);
+      const { loudness, manifestEntry, finalSound } = normalizeFilmSound(source, dir);
+      expect(loudness.lufs).toBeLessThanOrEqual(-70);
+      expect(manifestEntry.gainDb).toBe(0);
+      if (input.startsWith('sine')) {
+        expect(Number.isFinite(finalSound.truePeak)).toBe(true);
+        expect(finalSound.truePeak).toBeLessThan(-10);
+      }
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 it.skipIf(!available)('正片和分享版不写中间 WAV，成品与两步转码逐字节相同', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-成片声音-'));
   try {

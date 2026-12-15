@@ -133,8 +133,8 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   }
   const unnormalizedPath = path.join(dir, unnormalizedFile);
   runCaptureBytes([ffmpeg, '-v', 'error', '-y', '-f', 'f32le', '-ar', String(cutSampleRate), '-ac', '2', '-i', '-', '-c:a', 'flac', '-sample_fmt', 's16', unnormalizedPath], { input: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength) });
-  const { loudness, silent, margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
-  if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
+  const { loudness, noLoudness, margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
+  if (noLoudness) opts.runRecord.log('警告', `整片声音过短或太轻，未量出积分响度（${loudness.lufs} LUFS），不加增益`);
   timer('声音');
 
   // 画面：一截一个小片，缓存里有的直接链接过来，没有的重压（在渲染闸里排，4K 重压吃满 CPU），再拷流接上、和声音封进一个 mp4
