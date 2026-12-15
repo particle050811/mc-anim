@@ -21,7 +21,7 @@ import { segmentProducts } from '../渲/段产物.ts';
 import { masterSize } from '../渲/设置.ts';
 import { videoInfo } from '../渲/探测.ts';
 import { utcMonthDayTime } from '../运行记录/记录.ts';
-import { probeFps, readFilmManifest, segFrameFromManifest, type SegFrame } from './对比配对.ts';
+import { readFilmManifest, segFrameFromManifest, type SegFrame } from './对比配对.ts';
 import { workOfSeg } from './对比报告.ts';
 import { teleRect } from './对比.ts';
 
@@ -75,10 +75,10 @@ const resolveInputs = async (positional: string[], range: [number, number] | nul
   if (asVideo) {
     if (!fs.existsSync(asVideo)) throw new UsageError(`没有 ${asVideo} 这个视频文件`);
     const probe = videoInfo(asVideo);
-    const manifest = readFilmManifest(asVideo);
+    const manifest = readFilmManifest(asVideo, probe);
     const [start, end] = range ?? [0, probe.frameCount - 1];
     if (end >= probe.frameCount) throw new UsageError(`${path.basename(asVideo)} 只有 ${probe.frameCount} 帧（0～${probe.frameCount - 1}）`);
-    return [{ label: path.basename(asVideo), video: asVideo, start, end, fps: probeFps(asVideo), locate: (f) => (manifest ? segFrameFromManifest(manifest, f) : null), trial: manifest?.trial, cropPrefix: '' }];
+    return [{ label: path.basename(asVideo), video: asVideo, start, end, fps: probe.fps ?? 60, locate: (f) => (manifest ? segFrameFromManifest(manifest, f) : null), trial: manifest?.trial, cropPrefix: '' }];
   }
   if (positional.some((p) => videoExts.has(path.extname(p).toLowerCase()))) throw new UsageError('成片一次只查一条，不和段混着给');
   const segments = await selectSegs(positional);
@@ -90,7 +90,7 @@ const resolveInputs = async (positional: string[], range: [number, number] | nul
     const probe = videoInfo(r.画面);
     const [start, end] = range ?? [0, probe.frameCount - 1];
     if (end >= probe.frameCount) throw new UsageError(`${r.segment.key} 的切片只有 ${probe.frameCount} 帧`);
-    return { label: `${r.segment.key}（切片 ${path.basename(r.画面)}）`, video: r.画面, start, end, fps: probeFps(r.画面), locate: (f) => ({ segKey: r.segment.key, frame: f }), cropPrefix: segments.length > 1 ? `${r.segment.key}-` : '' };
+    return { label: `${r.segment.key}（切片 ${path.basename(r.画面)}）`, video: r.画面, start, end, fps: probe.fps ?? 60, locate: (f) => ({ segKey: r.segment.key, frame: f }), cropPrefix: segments.length > 1 ? `${r.segment.key}-` : '' };
   });
 };
 

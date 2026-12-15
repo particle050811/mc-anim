@@ -4,8 +4,6 @@
 // 帧是哪段第几帧（复查命令要）：静帧看文件名 <段键>-第N帧；视频看旁边 anim film 写的 manifest.json（试看片带 frames 起点），也可以 --seg 指定。
 import fs from 'node:fs';
 import path from 'node:path';
-import { config } from '../环境/配置.ts';
-import { runCapture } from '../环境/子进程.ts';
 import { videoInfo } from '../渲/探测.ts';
 import { yuvToRgb } from './比较.ts';
 import { pngToRgb } from './帧差.ts';
@@ -20,9 +18,8 @@ export type DiffPlan = {
   onlyA: string[];
   onlyB: string[];
   notes: string[];
-  /** 视频：两边文件和要比的帧 */
   /** 视频：两边文件、B 要比的帧、A 对应的帧（--offset 时 A 的帧号 = B 的 + 偏移） */
-  video?: { a: string; b: string; frames: number[]; aFrames: number[]; width: number; height: number };
+  video?: { a: string; b: string; frames: number[]; aFrames: number[]; aCount: number; bCount: number; width: number; height: number };
   /** 视频试看片的试看参数（manifest.json 的 trial），复查时要照设 */
   trialEnv?: { a?: Record<string, string>; b?: Record<string, string> };
 };
@@ -111,20 +108,27 @@ export const pairDirs = (aDir: string, bDir: string): Pick<DiffPlan, 'pairs' | '
   return { pairs, onlyA: [...onlyA], onlyB: [...restB], notes };
 };
 
-/** 视频的帧率（r_frame_rate）；读不出按 60 */
-export const probeFps = (file: string) => {
-  const r = runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', file]).trim();
-  const [n, d] = r.split('/').map(Number);
-  return n && d ? n / d : 60;
+type FilmManifest = {
+  file?: { film?: string; shareVersion?: string };
+  fps?: number;
+  totalFrameCount?: number;
+  loudness?: { filmLufs?: number; truePeakDbtp?: number };
+  trial?: Record<string, string>;
+  frames?: [number, number];
+  segment?: { key: string; frameCount: number; filmStartFrame: number; inFrame?: number; freeze?: boolean }[];
 };
 
-type FilmManifest = { file?: { film?: string }; trial?: Record<string, string>; frames?: [number, number]; segment?: { key: string; frameCount: number; filmStartFrame: number; inFrame?: number; freeze?: boolean }[] };
-
 /** 视频旁边 anim film 写的 manifest.json（要写的就是这个文件）；没有、对不上返回 null */
-export const readFilmManifest = (video: string): FilmManifest | null => {
+export const readFilmManifest = (video: string, probe: { frameCount: number; fps: number | null }): FilmManifest | null => {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(path.dirname(video), 'manifest.json'), 'utf8')) as FilmManifest;
-    return j.file?.film === path.basename(video) && Array.isArray(j.segment) ? j : null;
+    if (!Array.isArray(j.segment)) return null;
+    const name = path.basename(video);
+    if (j.file?.film === name) return j;
+    // 分享版从同一条成片转码。只在文件名和时钟都对得上时借用帧表，声音另压过，响度不能照搬。
+    if (j.file?.shareVersion !== name || !probe.fps || j.fps !== probe.fps || j.totalFrameCount !== probe.frameCount) return null;
+    delete j.loudness;
+    return j;
   } catch {
     return null;
   }
@@ -176,14 +180,14 @@ export const planDiff = (a: string, b: string, o: PlanOptions = {}): DiffPlan =>
   // B 的第 n 帧要 A 也有第 n+偏移 帧
   const frameCount = Math.min(ia.frameCount - offset, ib.frameCount);
   if (ia.frameCount !== ib.frameCount || offset) notes.push(`两边帧数${ia.frameCount === ib.frameCount ? '一样' : '不同'}（A ${ia.frameCount}，B ${ib.frameCount}）${offset ? `，A 的第 n${offset > 0 ? '+' : ''}${offset} 帧对 B 的第 n 帧（--offset）` : ''}，只比 B 的第 ${Math.max(0, -offset)}～${frameCount - 1} 帧`);
-  const frames = pickVideoFrames(frameCount, probeFps(b), { ...o, start: Math.max(0, -offset) });
+  const frames = pickVideoFrames(frameCount, ib.fps ?? 60, { ...o, start: Math.max(0, -offset) });
   if (!frames.length) throw new Error(`要比的帧都不在视频里（B 只能比到第 ${frameCount - 1} 帧）`);
-  const [ma, mb] = [readFilmManifest(a), readFilmManifest(b)];
-  const segOf = (f: number): SegFrame | null => (o.seg ? { segKey: o.seg.segKey, frame: o.seg.frame + f } : mb ? segFrameFromManifest(mb, f) : ma ? segFrameFromManifest(ma, f) : null);
+  const [ma, mb] = [readFilmManifest(a, ia), readFilmManifest(b, ib)];
+  const segOf = (f: number): SegFrame | null => (o.seg ? { segKey: o.seg.segKey, frame: o.seg.frame + f } : mb ? segFrameFromManifest(mb, f) : ma ? segFrameFromManifest(ma, f + offset) : null);
   if (!o.seg && !ma && !mb) notes.push('两个视频旁边都没有 anim film 的 manifest.json，定不出是哪段第几帧：复查命令里的段、帧要自己填（或者 --seg <段键>[@<视频第 0 帧是段内第几帧>]）');
   const pad = String(frames.at(-1)!).length;
   const pairs = frames.map((f) => ({ label: `第${String(f).padStart(pad, '0')}帧`, aFile: a, bFile: b, frame: f, segFrame: segOf(f), variant: '' }));
-  return { kind: '视频', pairs, onlyA: [], onlyB: [], notes, video: { a, b, frames, aFrames: frames.map((f) => f + offset), width: ib.width, height: ib.height }, trialEnv: { a: ma?.trial, b: mb?.trial } };
+  return { kind: '视频', pairs, onlyA: [], onlyB: [], notes, video: { a, b, frames, aFrames: frames.map((f) => f + offset), aCount: ia.frameCount, bCount: ib.frameCount, width: ib.width, height: ib.height }, trialEnv: { a: ma?.trial, b: mb?.trial } };
 };
 
 export type DecodedPair = { pair: PairPlan; width: number; height: number; oldRgb: Buffer; newRgb: Buffer } | { pair: PairPlan; identical: { width: number; height: number } } | { pair: PairPlan; error: string };

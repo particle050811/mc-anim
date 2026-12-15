@@ -62,8 +62,9 @@ const runFrames = async (args: string[], runRecord: { artifacts: string[] }) => 
   } catch (e) {
     throw new UsageError((e as Error).message);
   }
-  const manifest = readFilmManifest(video);
-  const starts = manifest?.segment?.map((s) => s.filmStartFrame) ?? [];
+  const manifest = readFilmManifest(video, probe);
+  // 分享版整片压过，能沿用段内帧号，但段首不一定是关键帧。
+  const starts = manifest?.file?.film === path.basename(video) ? manifest.segment?.map((s) => s.filmStartFrame) ?? [] : [];
   const full = p.toggles.has('--full') || !isDraft(topic);
   const dir = newPreviewDir(topic);
   // 跳着抽几帧一两秒就完，不排放行闸（12-06 负载高时 9 帧排了 13 分钟）；从头解或一次要解一大段（同 anim verify motion 解整片）才排

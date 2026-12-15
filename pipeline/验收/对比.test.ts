@@ -7,8 +7,8 @@ import { encode } from 'fast-png';
 import { describe, expect, it } from 'vitest';
 import { computeBlockDiff } from './比较.ts';
 import { analyzePair, diffPanel, hotspotDirection, identicalAnalysis, teleRect } from './对比.ts';
-import { frameKey, pairDirs, parseStillName, pickVideoFrames, planDiff, planStillBatch, readPairs, segFrameFromManifest } from './对比配对.ts';
-import { recheckCommand, runDiff, workOfSeg } from './对比报告.ts';
+import { frameKey, pairDirs, parseStillName, pickVideoFrames, planDiff, planStillBatch, readFilmManifest, readPairs, segFrameFromManifest } from './对比配对.ts';
+import { probeVideoOffset, recheckCommand, runDiff, workOfSeg } from './对比报告.ts';
 
 const threshold = { block8Threshold: 24, block16Threshold: 10, block64Threshold: 4, glanceThreshold: 6, blockMeanTol: 1, loudnessTolLu: 0.5, onsetTolFrames: 1 };
 
@@ -195,6 +195,31 @@ describe('配对', () => {
     };
     expect((await verdicts()).every(([, same]) => !same)).toBe(true);
     expect(await verdicts(1)).toEqual([[0, true], [5, true], [10, true], [15, true], [18, true]]);
+    // 只有 A 旁边有清单时，段内帧从 A 的偏移帧算。
+    fs.writeFileSync(path.join(d, 'manifest.json'), JSON.stringify({ file: { film: 'a.mkv' }, frames: [50, 69], segment: [{ key: '甲', filmStartFrame: 0, frameCount: 20 }] }));
+    const plan = planDiff(path.join(d, 'a.mkv'), path.join(d, 'b.mkv'), { every: 5, offset: 1 });
+    expect(plan.pairs[0]?.segFrame).toEqual({ segKey: '甲', frame: 51 });
+    expect(await probeVideoOffset(plan, threshold)).toBeNull();
+    const shifted = planDiff(path.join(d, 'a.mkv'), path.join(d, 'b.mkv'), {});
+    expect(await probeVideoOffset(shifted, threshold)).toContain('--offset 1');
+  });
+
+  it('分享版核对清单文件名、帧率和帧数后沿用时间轴，不沿用正片响度', () => {
+    const d = tmp();
+    try {
+      const file = path.join(d, '分享.mp4');
+      const m = { file: { film: '成片.mp4', shareVersion: '分享.mp4' }, fps: 60, totalFrameCount: 15, segment: [{ key: '乙', filmStartFrame: 0, frameCount: 15 }], loudness: { filmLufs: -16 } };
+      fs.writeFileSync(path.join(d, 'manifest.json'), JSON.stringify(m));
+      const probe = { frameCount: 15, fps: 60 };
+      expect(readFilmManifest(file, probe)?.segment).toEqual(m.segment);
+      expect(readFilmManifest(file, probe)).not.toHaveProperty('loudness');
+      expect(readFilmManifest(path.join(d, '成片.mp4'), probe)).toHaveProperty('loudness.filmLufs', -16);
+      expect(readFilmManifest(file, { ...probe, frameCount: 14 })).toBeNull();
+      expect(readFilmManifest(file, { ...probe, fps: 30 })).toBeNull();
+      expect(readFilmManifest(path.join(d, '其他.mp4'), probe)).toBeNull();
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true });
+    }
   });
 
   it('视频帧号对到段内帧号：试看片 --frames 的一截从 frames[0] 起', () => {

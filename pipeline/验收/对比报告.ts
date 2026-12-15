@@ -9,7 +9,6 @@ import { masterSize } from '../渲/设置.ts';
 import { yuvToRgb, type BlockVerdict, type Threshold } from './比较.ts';
 import { ratioText, rgbFrameDiff, worseFirst } from './帧差.ts';
 import { frameStream } from './帧流.ts';
-import { videoInfo } from '../渲/探测.ts';
 import { analyzePair, identicalAnalysis, boxColors, diffPanel, edgeThreshold, encodePng, hotspotDirection, panelScale, type Hotspot, type PairAnalysis } from './对比.ts';
 import { readPairs, type DiffPlan, type PairPlan } from './对比配对.ts';
 
@@ -81,8 +80,11 @@ const hotspotLine = (h: Hotspot, n: number, t: Threshold) =>
 export const probeVideoOffset = async (plan: DiffPlan, threshold: Threshold, maxShift = 2): Promise<string | null> => {
   const v = plan.video!;
   const base = v.aFrames[0]! - v.frames[0]!;
-  const count = Math.min(...[v.a, v.b].map((f) => videoInfo(f).frameCount));
-  const probes = [0.4, 0.6].map((t) => Math.round(count * t)).filter((f) => f - maxShift + base >= 0 && f + maxShift + base < count);
+  // 只探两边都能解出的范围，帧数沿用配对时的实测，避免再扫两遍视频。
+  const start = Math.max(0, -base);
+  const end = Math.min(v.bCount, v.aCount - base);
+  const probes = [...new Set([0.4, 0.6].map((t) => start + Math.round((end - start) * t)))]
+    .filter((f) => f < end && f - maxShift + base >= 0 && f + maxShift + base < v.aCount);
   if (!probes.length) return null;
   const aFrames = [...new Set(probes.flatMap((f) => Array.from({ length: maxShift * 2 + 1 }, (_, i) => f + base + i - maxShift)))].sort((x, y) => x - y);
   const aRgb = new Map<number, Buffer>();

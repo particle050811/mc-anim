@@ -49,7 +49,7 @@ export const reviewClips = async (video: string, ranges: readonly string[] | 'sp
   const { frameCount, fps } = probeVideo(video);
   if (!fps) throw new UsageError('看片按成片帧号定位，需要恒定帧率的视频');
   const clips = ranges === 'split' ? splitReviewWindows(frameCount, fps) : reviewWindows(ranges, frameCount);
-  const manifest = readFilmManifest(video);
+  const manifest = readFilmManifest(video, { frameCount, fps });
   const sound = hasAudioTrack(video);
   const dir = newPreviewDir(topic);
   const table = path.join(dir, '00-帧表.tsv');
@@ -75,7 +75,7 @@ export const reviewClips = async (video: string, ranges: readonly string[] | 'sp
     }
   };
   const frames = clips.reduce((sum, { start, end }) => {
-    const key = manifest?.segment?.findLast((s) => s.filmStartFrame <= start)?.filmStartFrame;
+    const key = manifest?.file?.film === path.basename(video) ? manifest.segment?.findLast((s) => s.filmStartFrame <= start)?.filmStartFrame : undefined;
     return sum + end - (key ?? start) + 1;
   }, 0);
   if (frames > gateAboveFrames) await passGate(run);
