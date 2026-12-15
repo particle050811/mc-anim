@@ -28,8 +28,12 @@ it('声音快检按内容、上段、台词和实际用到的资产失效，生�
     expect(cold.hit(dir, prev)).toBe(false);
     cold.remember(dir, prev, ['a']);
     cold.save();
+    const snapshot = cold.stillSnapshot()!;
+    expect(snapshot.key).toBeTruthy();
     lock.b = locked;
-    expect((await load()).hit(dir, prev)).toBe(true);
+    const warm = await load();
+    expect(warm.hit(dir, prev)).toBe(true);
+    expect(warm.stillSnapshot()).toEqual(snapshot);
     expect((await load()).hit(dir, dirs[2])).toBe(false);
     expect((await load('b')).hit(dir, prev)).toBe(false);
     lock.a = { ...locked, duration: 3 };
@@ -38,7 +42,12 @@ it('声音快检按内容、上段、台词和实际用到的资产失效，生�
     const stamp = fs.statSync(timeline);
     fs.writeFileSync(timeline, 'export default 8;');
     fs.utimesSync(timeline, stamp.atime, stamp.mtime);
-    expect((await load()).hit(dir, prev)).toBe(false);
+    const changed = await load();
+    expect(changed.hit(dir, prev)).toBe(false);
+    changed.remember(dir, prev, ['a']);
+    expect(changed.stillSnapshot()?.key).not.toBe(snapshot.key);
+    fs.writeFileSync(timeline, 'export default Date.now();');
+    expect((await load()).stillSnapshot()).toBeUndefined();
     fs.writeFileSync(timeline, 'export default 7;');
     fs.writeFileSync(path.join(dir, '声音地址.生成.ts'), 'export default 8;');
     expect((await load()).hit(dir, prev)).toBe(false);

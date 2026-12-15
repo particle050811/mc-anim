@@ -6,14 +6,9 @@ import { pathToFileURL } from 'node:url';
 import type { ManifestEntry } from '../../engine/段/清单条目.ts';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 import { splitFullName, workName, workRoot } from '../环境/作品.ts';
+import { readSegFile } from './段快照.ts';
 
 export type SegInfo = ManifestEntry & { serial: string | null; segmentName: string; 目录: string; 画面: string; segmentFile: string; segment: SegmentDef };
-
-const readSegFile = async (file: string): Promise<SegmentDef> => {
-  const m = (await import(pathToFileURL(file).href)) as { default?: SegmentDef };
-  if (!m.default) throw new Error(`${file} 没有 export default defineSeg(...)`);
-  return m.default;
-};
 
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string; segmentName: (t: ManifestEntry) => string; segmentCode: (segKey: string) => string | null };
 

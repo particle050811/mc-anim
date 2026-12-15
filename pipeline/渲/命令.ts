@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
+import { withStillSnapshot } from '../清单/段快照.ts';
 import { loadAllSegments, matchAcceptSelector, type SegInfo } from '../清单/清单.ts';
 import { isDraft, newPreviewDir } from '../预览/预览.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
@@ -125,67 +126,69 @@ export const renderCommands: Record<string, Command> = {
       if (!selector || !frameArgs.length || !p.value['--to-preview']) throw new UsageError('要 anim still <段> <帧…> --to-preview <主题>');
       await casualReclaim();
       const prep = `命令:still:${workName()}`, start = runRecord.stage.length;
-      const cues = await measureStage(runRecord.stage, prep, '声音表', runCuesBeforeRender);
-      const requests = await measureStage(runRecord.stage, prep, '选段', async () =>
-        stillRequests(await loadAllSegments(), selector, frameArgs, p.multiValue['--also'] ?? [], filmProfile().fps));
-      console.log(`命令准备 ${stageSummary(runRecord.stage.slice(start))}`);
-      checkSelectedSegCues(cues, requests.map((r) => r.segment));
-      const { segment: seg, frames } = requests[0]!;
-      const trial = trialStillPlan(p);
-      if (p.multiValue['--also'] && trial) throw new UsageError('--also 不和 --trial 一起用，参数对照请单段出图');
-      if (p.value['--tele'] && requests.some(({ segment }) => segment.segment.width !== seg.segment.width || segment.segment.height !== seg.segment.height))
-        throw new UsageError('各段画布大小不同，请分开指定 --tele');
-      const level = parseLevel(p.value['--level']);
-      for (const flag of ['--finer', '--truth']) if (p.toggles.has(flag) && !p.value['--tele']) throw new UsageError(`${flag} 要和 --tele 一起给（整帧看就写 --tele 0,0,<全宽>）`);
-      if (p.value['--shading'] && p.value['--tele']) throw new UsageError('--shading 和 --tele 不能同时给');
-      const outputScale = level === '预览' ? 1 : filmProfile().renderMultiplier;
-      let telescope;
-      try {
-        telescope = p.value['--tele'] ? parseTelescope(p.value['--tele'], [seg.segment.width * outputScale, seg.segment.height * outputScale], { fineLevel: p.toggles.has('--finer'), 真值: p.toggles.has('--truth') }) : undefined;
-      } catch (e) {
-        throw new UsageError((e as Error).message);
-      }
-      const vs = p.value['--vs'];
-      const full = p.toggles.has('--full') || process.env[fullStillEnv] === '1';
-      const comparing = p.toggles.has('--per-frame') || !!vs || p.toggles.has('--baseline') || p.value['--baseline-name'] !== undefined;
-      const output = stillOutputFor({ topic: p.value['--to-preview'], level, full, comparing, telescope: !!telescope });
-      const note = outputNote(output, seg.segment);
-      if (note) console.error(note);
-      const options = {
-        silent: true,
-        frameByFrame: p.toggles.has('--per-frame'),
-        shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined,
-        telescope,
-        output,
-      };
-      if (vs) {
-        // --trial 多组和 --vs 两边各出一遍没接到一起：要比试看参数用 --trial … --baseline
-        if (trial) throw new UsageError('--vs 和 --trial 不能一起用：比试看参数用 --trial … --baseline，比两份代码用 --vs');
-        // 对方先出：它用自己的代码查参数、过闸；按段键传，避免两版编号错位。旧检出不认步长写法，先展开帧号。
-        const self = selfLabel();
-        const topic = p.value['--to-preview'];
-        const base = topic.replace(/^工作-/, '');
-        // 对方出原样靠 ANIM_STILL_FULL（对方检出.ts），不转 --full：旧代码的检出不认
-        const flags = [...(['--level', '--shading', '--tele'] as const).flatMap((k) => (p.value[k] ? [k, p.value[k]!] : [])), ...(['--per-frame', '--finer', '--truth'] as const).filter((k) => p.toggles.has(k))];
-        const queries = requests.map((r) => ({ key: r.segment.key, frames: r.frames }));
-        const other = await compareStillSource(vs, workName(), queries, flags, base);
-        const selfDir = newPreviewDir(`工作-${base}-${other.label === self ? `${self}-这边` : self}`);
-        console.log(`== --vs：再在这边出（${self} 的代码）`);
-        const files = await renderStillBatch(requests, level, selfDir, runRecord, options);
-        runRecord.artifacts.push(...files);
-        const plan = requests.length > 1 ? planStillBatch(other.dirs, files) : planDiff(other.dirs[0]!, selfDir);
-        const outDir = newPreviewDir(topic);
-        const { code, results } = await runDiff(plan, { outDir, threshold: readThresholds(), aName: other.label, bName: self, work: workName(), vsTarget: vs, recheckTopic: `工作-${base}-复查` });
-        runRecord.artifacts.push(outDir);
-        console.log(`原图：${other.label} 的在 ${other.dirs.join('、')}，${self} 的在 ${selfDir}`);
-        recordVsDiffFailure(runRecord, { vs, outDir, code, results });
-        return code;
-      }
-      const dir = newPreviewDir(p.value['--to-preview']);
-      const products = await renderStillBatch(requests, level, dir, runRecord, { ...options, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)) });
-      runRecord.artifacts.push(...products);
-      if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames, image: output.image })));
-      console.log(`静帧在 ${dir}`);
+      const cues = await measureStage(runRecord.stage, prep, '声音表', () => runCuesBeforeRender({ still: true }));
+      return withStillSnapshot(cues.snapshot, async () => {
+        const requests = await measureStage(runRecord.stage, prep, '选段', async () =>
+          stillRequests(await loadAllSegments(), selector, frameArgs, p.multiValue['--also'] ?? [], filmProfile().fps));
+        console.log(`命令准备 ${stageSummary(runRecord.stage.slice(start))}`);
+        checkSelectedSegCues(cues, requests.map((r) => r.segment));
+        const { segment: seg, frames } = requests[0]!;
+        const trial = trialStillPlan(p);
+        if (p.multiValue['--also'] && trial) throw new UsageError('--also 不和 --trial 一起用，参数对照请单段出图');
+        if (p.value['--tele'] && requests.some(({ segment }) => segment.segment.width !== seg.segment.width || segment.segment.height !== seg.segment.height))
+          throw new UsageError('各段画布大小不同，请分开指定 --tele');
+        const level = parseLevel(p.value['--level']);
+        for (const flag of ['--finer', '--truth']) if (p.toggles.has(flag) && !p.value['--tele']) throw new UsageError(`${flag} 要和 --tele 一起给（整帧看就写 --tele 0,0,<全宽>）`);
+        if (p.value['--shading'] && p.value['--tele']) throw new UsageError('--shading 和 --tele 不能同时给');
+        const outputScale = level === '预览' ? 1 : filmProfile().renderMultiplier;
+        let telescope;
+        try {
+          telescope = p.value['--tele'] ? parseTelescope(p.value['--tele'], [seg.segment.width * outputScale, seg.segment.height * outputScale], { fineLevel: p.toggles.has('--finer'), 真值: p.toggles.has('--truth') }) : undefined;
+        } catch (e) {
+          throw new UsageError((e as Error).message);
+        }
+        const vs = p.value['--vs'];
+        const full = p.toggles.has('--full') || process.env[fullStillEnv] === '1';
+        const comparing = p.toggles.has('--per-frame') || !!vs || p.toggles.has('--baseline') || p.value['--baseline-name'] !== undefined;
+        const output = stillOutputFor({ topic: p.value['--to-preview'], level, full, comparing, telescope: !!telescope });
+        const note = outputNote(output, seg.segment);
+        if (note) console.error(note);
+        const options = {
+          silent: true,
+          frameByFrame: p.toggles.has('--per-frame'),
+          shading: p.value['--shading'] ? parseShading(p.value['--shading']) : undefined,
+          telescope,
+          output,
+        };
+        if (vs) {
+          // --trial 多组和 --vs 两边各出一遍没接到一起：要比试看参数用 --trial … --baseline
+          if (trial) throw new UsageError('--vs 和 --trial 不能一起用：比试看参数用 --trial … --baseline，比两份代码用 --vs');
+          // 对方先出：它用自己的代码查参数、过闸；按段键传，避免两版编号错位。旧检出不认步长写法，先展开帧号。
+          const self = selfLabel();
+          const topic = p.value['--to-preview'];
+          const base = topic.replace(/^工作-/, '');
+          // 对方出原样靠 ANIM_STILL_FULL（对方检出.ts），不转 --full：旧代码的检出不认
+          const flags = [...(['--level', '--shading', '--tele'] as const).flatMap((k) => (p.value[k] ? [k, p.value[k]!] : [])), ...(['--per-frame', '--finer', '--truth'] as const).filter((k) => p.toggles.has(k))];
+          const queries = requests.map((r) => ({ key: r.segment.key, frames: r.frames }));
+          const other = await compareStillSource(vs, workName(), queries, flags, base);
+          const selfDir = newPreviewDir(`工作-${base}-${other.label === self ? `${self}-这边` : self}`);
+          console.log(`== --vs：再在这边出（${self} 的代码）`);
+          const files = await renderStillBatch(requests, level, selfDir, runRecord, options);
+          runRecord.artifacts.push(...files);
+          const plan = requests.length > 1 ? planStillBatch(other.dirs, files) : planDiff(other.dirs[0]!, selfDir);
+          const outDir = newPreviewDir(topic);
+          const { code, results } = await runDiff(plan, { outDir, threshold: readThresholds(), aName: other.label, bName: self, work: workName(), vsTarget: vs, recheckTopic: `工作-${base}-复查` });
+          runRecord.artifacts.push(outDir);
+          console.log(`原图：${other.label} 的在 ${other.dirs.join('、')}，${self} 的在 ${selfDir}`);
+          recordVsDiffFailure(runRecord, { vs, outDir, code, results });
+          return code;
+        }
+        const dir = newPreviewDir(p.value['--to-preview']);
+        const products = await renderStillBatch(requests, level, dir, runRecord, { ...options, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)) });
+        runRecord.artifacts.push(...products);
+        if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames, image: output.image })));
+        console.log(`静帧在 ${dir}`);
+      });
     },
   },
   bench: {

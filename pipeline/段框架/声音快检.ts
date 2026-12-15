@@ -80,6 +80,13 @@ export const cueChecks = async (root: string, workDir: string, dirs: string[], l
       const entry = entryFor(dir, prev, ids);
       if (entry) next.set(dir, entry);
     },
+    stillSnapshot() {
+      // 段定义是纯模块。依赖运行环境、时钟或打包未包含的外部导入时，仍交给 Node 当场执行。
+      if (compiled.slice(1).some((code) => /\bprocess\b|\bDate\b|Math\.random|import\.meta|^import\s|\bimport\s*\(/m.test(code))) return;
+      // 覆盖所有段（包括非框架段）和每个实际查过的音频。段写过、检查失败时上游不发放快照。
+      const key = digest(JSON.stringify([common, [...sources], [...next]]));
+      return { file: file + '.segments.json', key };
+    },
     save() {
       const text = JSON.stringify([...next]);
       if (text === JSON.stringify([...previous])) return;

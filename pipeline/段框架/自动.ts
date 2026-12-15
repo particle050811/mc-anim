@@ -14,14 +14,15 @@ import type { ManifestEntry } from '../../engine/段/清单条目.ts';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 import { freshExec, generateSeg, isFrameworkSegDir, type GenerateEnv } from './生成.ts';
 import { cueChecks, prepareCueProbes } from './声音快检.ts';
+import type { SegmentSnapshot } from '../清单/段快照.ts';
 import { getAudioMeasure } from './音频数.ts';
 
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string };
 
-export type AutoResult = { written: string[]; failed: Map<string, string> };
+export type AutoResult = { written: string[]; failed: Map<string, string>; snapshot?: SegmentSnapshot };
 
 /** 所选作品里段框架的段逐个生成一遍（变了才写）；出错的不抛，记进 失败（段键 → 原因），由调用的命令决定要不要停 */
-export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = {}): Promise<AutoResult> => {
+export const runCuesBeforeRender = async (o: { log?: (line: string) => void; still?: boolean } = {}): Promise<AutoResult> => {
   const log = o.log ?? ((x: string) => console.error(x));
   const root = codeRoot();
   const workDir = workRoot();
@@ -74,6 +75,7 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = 
     }
   }
   checks?.save();
+  if (o.still && checks && !autoResult.failed.size) autoResult.snapshot = checks.stillSnapshot();
   return autoResult;
 };
 
