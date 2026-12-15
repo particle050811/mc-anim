@@ -25,7 +25,7 @@ import raw from 'asset:数据/场景/关键帧/方块表';
 import { faceStride } from './面格式.ts';
 import { defaultBiomeColors, avgColor, buildBlockTint, type BiomeColors } from './群系色.ts';
 import { blockGlow } from './方块发光.ts';
-import { pickWeighted } from './方块随机.ts';
+import { variantPicker } from './方块随机.ts';
 
 type FaceData = (string | number)[];
 // 一条方块：[标志, 染色路, 面组号...]，标志 = 类（0 实心 1 镂空 2 半透明 3 液体）+ 4 满 + 8 遮 + 16 光 + 32 转 + 64 偏（见 关键帧方块.py）
@@ -105,6 +105,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     if (i < 0) i = fixedColors.push(tintSpec) - 1;
     return 6 + i;
   };
+  // 网格只用方块名判断同种半透明相邻面和城堡门。预先换成编号，工人无需接收状态字符串。
+  const blockId = new Uint32Array(totalSize), castleDoor = new Uint8Array(totalSize);
   const FULL = new Uint8Array(totalSize);
   const OCC = new Uint8Array(totalSize);
   const LEAF = new Uint8Array(totalSize);
@@ -198,6 +200,9 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   blockNames.forEach((stateName, i) => {
     const [flags, tintSpec, ...groupIds] = DATA.方块[stateName];
     const voxel = i + 1;
+    const id = stateName.split('[')[0]!;
+    blockId[voxel] = statesById.get(id)![0]! + 1;
+    castleDoor[voxel] = /^twilightforest:(pink|yellow|blue|violet)_castle_door$/.test(id) ? 1 : 0;
     FULL[voxel] = flags & 4 ? 1 : 0;
     OCC[voxel] = flags & 8 ? 1 : 0;
     CLS[voxel] = flags & 3;
@@ -231,19 +236,15 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       weightSum += weight;
       variantWeightEnd[nextVariant++] = weightSum;
       for (const props of [FULL, OCC, LEAF, AO, CLS, TINT, OFFS, PLANT, OPAQ]) props[v] = props[voxel]!;
+      blockId[v] = blockId[voxel]!;
+      castleDoor[v] = castleDoor[voxel]!;
       registerFaces(v, stateName, groupIds);
       variantBase[v] = voxel;
     }
   }
   for (let v = FACES.length; v < totalSize; v++) FACES[v] = new Float32Array(0); // 变体表里有、方块表里没有的状态（不该有），留空
-  /** 游戏坐标 (x, y, z) 那块方块该画哪个候选（体素号）；不是随机模型的原样返回 */
-  // 模式 2（暮色巨型方块，4×4×4 一组）：按坐标除以 4 的余数挑，下标 = (x % 4 × 4 + y % 4) × 4 + z % 4（关键帧方块.py 的 giant_variants）
-  const pickVariant = (voxel: number, x: number, y: number, z: number) => {
-    const count = voxel < tableSize ? variantCount[voxel]! : 0;
-    if (!count) return voxel;
-    const from = variantFrom[voxel]!, mode = variantMode[voxel]!;
-    return tableSize + from + (mode === 2 ? ((x & 3) * 4 + (y & 3)) * 4 + (z & 3) : pickWeighted(x, y, z, mode, variantWeightEnd, from, count));
-  };
+  const random = { count: variantCount, from: variantFrom, mode: variantMode, weightEnd: variantWeightEnd };
+  const pickVariant = variantPicker(random);
   /** 体素号 → 方块状态字符串；随机模型的候选写成「状态#n」（voxelFromState 认得回来） */
   const stateName = (voxel: number) => (voxel < tableSize ? blockNames[voxel - 1]! : `${blockNames[variantBase[voxel]! - 1]!}#${voxel - tableSize - variantFrom[variantBase[voxel]!]!}`);
   /** 照游戏坐标 (x, y, z) 挑好候选、写死成「状态#n」：搬了家的结构（作品覆盖层贴结构）照原处的坐标挑，和在原处看到的一样；不是随机模型的原样返回 */
@@ -316,6 +317,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const isLeaves = (v: number) => LEAF[v] === 1;
   const isFullCube = (v: number) => FULL[v] === 1;
   const variants = { base: variantBase, count: variantCount, shaderSet };
+  const meshData = { blockProps, textureGlow, random, shaderSet, blockId, castleDoor, stone: voxelFromState('minecraft:stone') };
 
   // ---------- 群系染色 ----------
   const biomeNames = biomeIds;
@@ -335,7 +337,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     return { t, C: pathCount };
   };
   const blockTint = buildBlockTint(TINT, fixedColorValues, biomes);
-  return { blockNames, voxelFromState, textureGlow, fixedColorValues, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
+  return { blockNames, voxelFromState, textureGlow, fixedColorValues, meshData, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
 };
 
 // 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null

@@ -40,8 +40,10 @@
 //   · 四个侧面另出一条竖面（台阶）补上 [k + 1, k + 1 + r] 里露出来的那段：邻列那一格（k + 1）是整格的不出，邻列海底在同一格（k）的从它抬到的高度起，
 //     邻列 k 不是整格的（更深）从 k + 1 起（k 那格本身的侧面照常出）；挨着区段边的整段归裙边，露出来的那段由拼缝按邻段的边列出；
 //   · 上面那格的水草（花草）跟着抬 r，不被海底埋掉；水面照旧在海面高度，透水的深度从深度缓冲来，几何对了就对了。
-import { defaultBlockTable, faceStride, type BlockTable } from './真实方块表.ts';
-import { seabedSteps } from './区段包.ts';
+import type { BlockTable } from './真实方块表.ts';
+import { faceStride } from './面格式.ts';
+import { variantPicker } from './方块随机.ts';
+import { seabedSteps } from './区段数据.ts';
 import type { VoxelGrid, PaletteEntry } from './生成.ts';
 
 // 一组面（同一种材质）：每个顶点 位置 xyz（相对体素块原点、以格为单位 × 64，Int16）、uv（× 16，Int16）、
@@ -188,13 +190,44 @@ const packFaceGroup = (bs: FaceBuffer[]): FaceGroup => {
   return out;
 };
 
-// 按一张方块表建出网格函数（单测传小表）；下面这些按体素值记的缓存跟着表走。模块导出的 buildSectionMesh 用默认方块表
-export const sectionMesher = (table: BlockTable, packBatches = false) => {
-  const { voxelFromState, faceTable, textureGlow, blockNames, pickVariant, variants } = table;
+export type MeshFaceUpdate = [number, Float32Array][];
+export type MeshTable = Pick<BlockTable, 'faceTable' | 'meshData'>;
+
+// 每个工人各记一份已收体素号。工人按消息顺序执行，面表只增不改，
+// 因此主网格、边列和后续跨画布的区段能共用已发的面，不用在每个线程解整张方块表。
+export const meshFaceUpdates = ({ faceTable, meshData }: MeshTable) => {
+  const sent = new Uint8Array(faceTable.length);
+  const { stone, random } = meshData;
+  return (palette: readonly PaletteEntry[], other?: readonly PaletteEntry[]): MeshFaceUpdate => {
+    const update: MeshFaceUpdate = [];
+    const add = (v: number) => {
+      if (sent[v]) return;
+      sent[v] = 1;
+      update.push([v, faceTable[v]!]);
+    };
+    // 候选由工人按游戏坐标挑。色板也可能直接存一个写死的候选号。
+    const addFamily = (v: number) => {
+      if (sent[v]) return;
+      add(v);
+      const count = random.count[v] ?? 0;
+      for (let i = 0; i < count; i++) add(random.count.length + random.from[v]! + i);
+    };
+    add(0);
+    addFamily(stone); // 拼缝在较浅邻居的下方补石，源色板不一定包含它
+    for (const { v } of palette) addFamily(v);
+    if (other) for (const { v } of other) addFamily(v);
+    return update;
+  };
+};
+
+// 工人只需要属性和这批色板涉及的模型，离线核对也从同一份方块表建相同的函数。
+export const sectionMesher = ({ faceTable, meshData }: MeshTable, packBatches = false) => {
+  const { textureGlow, random, blockId, castleDoor, stone: STONE, shaderSet } = meshData;
+  const pickVariant = variantPicker(random);
   // 面表里有按需拼接的多部件状态。热循环只对每种方块查一次属性，之后访问普通数组。
   const faceCache = new Array<Float32Array>(faceTable.length);
   const facesOf = (voxel: number) => faceCache[voxel] ??= faceTable[voxel]!;
-  const { full: FULL, leaf: LEAF, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT } = table.blockProps;
+  const { full: FULL, leaf: LEAF, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT } = meshData.blockProps;
 
   // 和 `keyGrid` 一样只作同步调用的暂存区；合组仍复制到独立数组，后续区段不会覆盖已返回的网格。保留各组的容量，省掉每个区段重新分配的开销。
   // 水和半透明仍走 three 逐网格路径。导出、离线分析和旧调用方保持逐顶点布局。
@@ -202,9 +235,6 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
     const packed = packBatches && (group < 3 || group === shadowOnly);
     return Array.from({ length: groupCount }, () => new FaceBuffer(textureGlow, packed));
   });
-  // 半透明的同种剔面（见文件头）：体素值 → 方块（名字去掉属性）的号，0 = 还没算
-  const baseIds = new Map<string, number>();
-  const blockBaseCache = new Int32Array(faceTable.length);
   // 力场（条件面）：0 = 还没看，1 = 不是，2 + 连着的基本方向（6 位）= 是（板的面在 = 那个方向连着）
   const ffCache = new Int16Array(faceTable.length);
   const ffInfo = (voxel: number) => {
@@ -218,20 +248,6 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
       if ((code - 1) >> 1 < 6 && (code - 1) & 1) primary |= 1 << ((code - 1) >> 1);
     }
     return (ffCache[voxel] = conditional ? 2 + (primary << 1) : 1);
-  };
-  const blockBase = (voxel: number) => {
-    if (blockBaseCache[voxel]) return blockBaseCache[voxel];
-    const name = (blockNames[variants.base[voxel]! - 1] ?? '').split('[')[0]!;
-    let id = baseIds.get(name);
-    if (id === undefined) baseIds.set(name, (id = baseIds.size + 1));
-    return (blockBaseCache[voxel] = id);
-  };
-
-  // 城堡门：哪些体素号是（四种颜色都算，ConnectionLogic 认 validConnectors）
-  const doorCache = new Int8Array(faceTable.length).fill(-1);
-  const isDoor = (voxel: number) => {
-    if (doorCache[voxel] < 0) doorCache[voxel] = /^twilightforest:(pink|yellow|blue|violet)_castle_door(\[|$)/.test(blockNames[variants.base[voxel]! - 1] ?? '') ? 1 : 0;
-    return doorCache[voxel] === 1;
   };
   // 台阶并色用的「另一面」（见 面组 的贴图）：朝 d 的面配的贴图号 + 4096 × 乘染色。侧面（d 0～3）配顶面，顶面（d 4）配第一个侧面，别的 65535
   // 体素号连续且方块表不变，用定长表替代每个输出面的 Map 查找；0 留给未计算，实际贴图号加一保存。
@@ -383,7 +399,6 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   };
   let rowStart = new Int32Array(0);
   let rowEnd = new Int32Array(0);
-  const STONE = voxelFromState('minecraft:stone'); // 体素块下面当实心
   const belowMask = FULL[STONE] | (LEAF[STONE] << 1) | (CLS[STONE] === 3 ? 4 : 0);
 
   // 海面：液体的顶面按方块模型画在格子里 h 的高度（水是 14.222/16），第 L 级一格 2^L 米时顶面在 (k + h)·2^L，各级高低不一样，
@@ -411,7 +426,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
       occlusionMask[i] = FULL[voxel] | (LEAF[voxel] << 1) | (CLS[voxel] === 3 ? 4 : 0) | (CLS[voxel] === 2 ? 8 : 0);
     }
     // 半透明只被同种的挡（遮挡掩码第 3 位只说「是半透明」，挡没挡再比方块）
-    const otherTranslucent = (nPi: number, voxel: number) => (occlusionMask[nPi] & 8) !== 0 && (ffInfo(voxel) > 1 || ffInfo(PV[nPi]) > 1 || blockBase(PV[nPi]) !== blockBase(voxel));
+    const otherTranslucent = (nPi: number, voxel: number) => (occlusionMask[nPi] & 8) !== 0 && (ffInfo(voxel) > 1 || ffInfo(PV[nPi]) > 1 || blockId[PV[nPi]] !== blockId[voxel]);
     // 暮色力场（见文件头）：(i, j, k) 那格连着的方向（18 位，同 ExtraDirection）；不是力场或在格子外返回 -1
     const ffAt = (i: number, j: number, k: number) => {
       if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return -1;
@@ -424,7 +439,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
     const doorAt = (i: number, j: number, k: number) => {
       if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return false;
       const p = vox[(k * ny + j) * nx + i]!;
-      return p !== 0 && isDoor(PV[p]!);
+      return p !== 0 && castleDoor[PV[p]!] === 1;
     };
     const doorQuadrantShown = (i: number, j: number, k: number, fcode: number) => {
       const dc = fcode - doorCodeBase, type = dc % 5, aq = (dc - type) / 5, q = aq & 3, plane = doorPlane[aq >> 2]!;
@@ -495,7 +510,6 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
     // 随机模型（见文件头）：第 0 级、知道游戏坐标的才挑；场景格 (X, Y, Z) 是游戏方块 (X + ox, Z + oy, oz − 1 − Y)（区段包.ts 文件头）
     const game = voxels.cell === 1 ? voxels.gameOrigin : undefined;
     const gx0 = game ? game[0] + voxels.origin[0] + si - apron : 0, gy0 = game ? game[1] + voxels.origin[2] : 0, gz0 = game ? game[2] - 1 - voxels.origin[1] - sj + apron : 0;
-    const shaderSet = variants.shaderSet;
     // 着色器挑的那格记进顶点的值（见文件头），只有实心材质认
     const exactTag = (voxel: number, dir: number, mi: number) => (game && mi === 0 && shaderSet[voxel] ? 1 + dir + 8 * (shaderSet[voxel]! - 1) : 0);
     const raiseByCol = voxels.floorRaise;
@@ -529,7 +543,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
             (occlusionMask[vox[idx + sz]] & 1) && ((k === 0 ? belowMask : occlusionMask[vox[idx - sz]]) & 1)) continue;
           // 面从挑到的候选取（属性和方块一样，见 真实方块表.ts）
           const exactSet = game ? shaderSet[voxel]! : 0;
-          const fv = game && variants.count[voxel] && !exactSet ? pickVariant(voxel, gx0 + i, gy0 + k, gz0 - j) : voxel;
+          const fv = game && random.count[voxel] && !exactSet ? pickVariant(voxel, gx0 + i, gy0 + k, gz0 - j) : voxel;
           const faces = facesOf(fv);
           const nf = faces.length / faceStride;
           const twoSided = twoSidedCache[fv] || buildTwoSided(fv);
@@ -791,9 +805,6 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   };
   return { buildSectionMesh, buildSeamMesh };
 };
-const defaultMesher = sectionMesher(defaultBlockTable);
-export const buildSectionMesh = defaultMesher.buildSectionMesh;
-export const buildSeamMesh = defaultMesher.buildSeamMesh;
 
 // 一组面里，从镜头看得到正面的那几组朝向：盒子 [x0, y0, z0, x1, y1, z1] 是这块网格的范围（场景坐标）。
 // 裙边[d]：朝 d（+x -x +y -y）那一侧要不要画裙边（同一级的邻居不在画才要，见文件头）；不给就都画

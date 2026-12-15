@@ -129,6 +129,10 @@ const externalImportsOf = async (files: string[]) => {
 };
 
 describe('体素库', () => {
+  it('网格工人只读传来的状态和面，不打包方块表或群系资产', async () => {
+    const deps = await externalImportsOf(['engine/voxel/网格工人.ts']);
+    expect(deps.filter((p) => p.startsWith('asset:'))).toEqual([]);
+  });
   it('区段工人不加载模型面表，群系位置染色仍取原数据', async () => {
     const deps = await externalImportsOf(['engine/voxel/区段工人.ts']);
     expect(deps.filter((p) => p.startsWith('asset:'))).toEqual(['asset:数据/场景/关键帧/群系色']);
