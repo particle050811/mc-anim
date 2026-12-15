@@ -26,7 +26,7 @@ import { renderSegments } from '../出片/渲段.ts';
 import { lazyPassGate } from '../闸/闸.ts';
 import { newPreviewDir } from '../预览/预览.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
-import { allWorksIfUnspecified, runEachWork } from '../环境/作品.ts';
+import { allWorksIfUnspecified, getSpecifiedWork, runEachWork } from '../环境/作品.ts';
 import { readThresholds, conversion } from './比较.ts';
 import { platformId, findAmbiguous, readApproval, writeApproval, approvalFile, type ApprovalRecord } from './认可.ts';
 import { scanMaster, scanSegStamp, isChanged, NoSignatureError, MissingMasterError, RefMismatchError, type ScanResult } from './验收.ts';
@@ -378,7 +378,7 @@ export const diffNote =
   '改前改后对比：A 是旧、B 是新，差 = B − A。A、B 是两个静帧目录（同名配对，名字不同的按「第N帧」或最后一串数字配）、两张 PNG，或两个视频（按帧号对齐抽帧：--frames a-b|帧,帧，--every n，默认每秒一帧含首尾；两条起点差几帧用 --offset k，A 的第 n+k 帧对 B 的第 n 帧；yuv420p 按 verify 的固定公式换 RGB）。' +
   '每对出 旧｜新｜差 并排图（差图带符号：红亮了、蓝暗了、绿亮度差不多但颜色变了；--gain 放大倍数默认 8，--panel-width 每格宽默认 1920），只出最差的 --images 张（默认 24）；' +
   '算块平均差（和 verify 同一个 computeBlockDiff，门槛和分档读 verify/阈值.toml）、各档超门槛的块数、差像素占比、最大差；挑差得最多的 --windows 个窗口（默认 5）在图上框出，打印能直接复制的 anim still <段> <帧> --tele <x,y,宽> 原生复查（--zoom 望远倍数默认 8；视频旁有 anim film 的 manifest.json 就照它定段和帧，否则 --seg <段键>[@起帧]）。' +
-  '汇总写进 00-说明.md、打到终端；出到 --to-preview <主题>（预览/，「工作-」开头进 run/草稿/）或 --out <新目录>，都不给是 run/草稿/<UTC>-工作-对比/。有一对判「变了」退出码 1。' +
+  '汇总写进 00-说明.md、打到终端；出到 --to-preview <主题>（预览/，「工作-」开头进 run/草稿/）或 --out <新目录>，都不给是 run/草稿/<UTC>-工作-对比/。有一对判「变了」或比对出错，退出码 1。' +
   '和 verify frames --compare 的分工：那边比同一份代码走不同路径（预期逐字节一样），这里比两份代码或两组参数（预期有差，要知道差在哪、差多少）。省事写法：anim still <段> <帧…> --to-preview <主题> --vs <检出|分支|main>';
 
 const diffCmd: Command = {
@@ -399,7 +399,7 @@ const diffCmd: Command = {
     if (!plan.pairs.length) throw new Error(`A、B 里没有配得上的图（只在 A ${plan.onlyA.length} 个，只在 B ${plan.onlyB.length} 个）`);
     const outDir = resolveDiffOut(p.value['--to-preview'], p.value['--out']);
     const { code } = await runDiff(plan, {
-      outDir, threshold: readThresholds(), aName: path.basename(a), bName: path.basename(b),
+      outDir, threshold: readThresholds(), aName: path.basename(a), bName: path.basename(b), work: getSpecifiedWork(),
       hotspots: positiveInt(p.value['--windows'], '--windows', 0), zoom: positiveInt(p.value['--zoom'], '--zoom'), maxImages: positiveInt(p.value['--images'], '--images', 0),
       gain: positiveInt(p.value['--gain'], '--gain'), panelWidth: positiveInt(p.value['--panel-width'], '--panel-width', 16),
       probeOffset: p.value['--offset'] === undefined,

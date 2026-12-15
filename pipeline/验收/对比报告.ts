@@ -26,6 +26,8 @@ export type DiffOptions = {
   maxImages?: number;
   /** 复查命令末尾加 --vs <它>（从 anim still --vs 来的：两边各渲一次望远再比） */
   vsTarget?: string;
+  /** 由调用方已选定的作品。同名段不能靠遍历目录猜出。 */
+  work?: string;
   /** 复查命令出到的预览主题 */
   recheckTopic?: string;
   /** 视频没给 --offset 时先查两条是不是错开了几帧（probeVideoOffset） */
@@ -160,16 +162,17 @@ export const runDiff = async (plan: DiffPlan, o: DiffOptions): Promise<{ code: n
   for (const r of results) {
     if (!r.analysis) continue;
     const segKey = r.pair.segFrame?.segKey;
-    if (segKey && !works.has(segKey)) works.set(segKey, workOfSeg(segKey));
-    const c = recheckCommand(r, { topic, vsTarget: o.vsTarget, trialEnv: plan.trialEnv?.b, work: segKey ? works.get(segKey) : null });
+    if (segKey && !works.has(segKey)) works.set(segKey, o.work ?? workOfSeg(segKey));
+    const c = recheckCommand(r, { topic, vsTarget: o.vsTarget, trialEnv: plan.trialEnv?.b, work: segKey ? works.get(segKey) : o.work });
     r.recheck = c.command;
     r.recheckNote = c.note;
   }
-  const changed = results.filter((r) => r.verdict === '变了').length;
+  const failed = !results.length || results.some((r) => r.error !== undefined || r.verdict === '变了')
+    || (!!o.vsTarget && plan.onlyA.length + plan.onlyB.length > 0);
   writeNote(plan, results, o, scale);
   printSummary(plan, results, o, log);
   log(`\n旧｜新｜差 并排图和 00-说明.md 在 ${o.outDir}`);
-  return { code: changed ? 1 : 0, results };
+  return { code: failed ? 1 : 0, results };
 };
 
 const countText = (r: PairResult) => {

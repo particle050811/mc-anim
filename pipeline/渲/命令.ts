@@ -171,7 +171,7 @@ export const renderCommands: Record<string, Command> = {
         runRecord.artifacts.push(...files);
         const plan = requests.length > 1 ? planStillBatch(other.dirs, files) : planDiff(other.dirs[0]!, selfDir);
         const outDir = newPreviewDir(topic);
-        const { code, results } = await runDiff(plan, { outDir, threshold: readThresholds(), aName: other.label, bName: self, vsTarget: vs, recheckTopic: `工作-${base}-复查` });
+        const { code, results } = await runDiff(plan, { outDir, threshold: readThresholds(), aName: other.label, bName: self, work: workName(), vsTarget: vs, recheckTopic: `工作-${base}-复查` });
         runRecord.artifacts.push(outDir);
         console.log(`原图：${other.label} 的在 ${other.dirs.join('、')}，${self} 的在 ${selfDir}`);
         recordVsDiffFailure(runRecord, { vs, outDir, code, results });

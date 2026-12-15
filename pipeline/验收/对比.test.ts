@@ -86,6 +86,34 @@ describe('配对', () => {
   const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anim-diff-'));
   const png = (w: number, h: number, v: number) => encode({ width: w, height: h, data: new Uint8Array(w * h * 3).fill(v), channels: 3, depth: 8 });
 
+  it('同时有完全相同和尺寸不匹配的图，整次对照报错', async () => {
+    const [a, b, out] = [tmp(), tmp(), tmp()];
+    try {
+      for (const d of [a, b]) {
+        fs.writeFileSync(path.join(d, '甲-第0000帧.png'), png(32, 32, 1));
+        fs.writeFileSync(path.join(d, '乙-第0000帧.png'), png(d === a ? 32 : 64, 32, 1));
+      }
+      const r = await runDiff(planDiff(a, b), { outDir: out, threshold, aName: '旧', bName: '新', log: () => {} });
+      expect(r.results.some((p) => !!p.error)).toBe(true);
+      expect(r.code).toBe(1);
+    } finally {
+      for (const d of [a, b, out]) fs.rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it('同名段的望远复查沿用已选作品', async () => {
+    const [a, b, out] = [tmp(), tmp(), tmp()];
+    try {
+      const name = '1-星之魔女-第0000帧.png';
+      fs.writeFileSync(path.join(a, name), png(1280, 24, 10));
+      fs.writeFileSync(path.join(b, name), png(1280, 24, 80));
+      const r = await runDiff(planDiff(a, b), { outDir: out, threshold, aName: '旧', bName: '新', log: () => {}, work: '天堂陨落长弓四界篇', vsTarget: 'main' });
+      expect(r.results[0]!.recheck).toContain('anim --work 天堂陨落长弓四界篇 still 1-星之魔女 0');
+    } finally {
+      for (const d of [a, b, out]) fs.rmSync(d, { recursive: true, force: true });
+    }
+  });
+
   it('静帧名拆出段键、帧号、后缀；配对帧号认「第N帧」或最后一串数字', () => {
     expect(parseStillName('6-飞越主世界俯冲边城-第0700帧.png')).toEqual({ segKey: '6-飞越主世界俯冲边城', frame: 700, variant: '' });
     expect(parseStillName('6-飞越-第1960帧-望远-x2360-y645-宽480.png')?.variant).toBe('-望远-x2360-y645-宽480');
