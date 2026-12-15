@@ -5,30 +5,22 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bundle } from '@remotion/bundler';
 import { expectedVersion, prepareBrowser } from './浏览器.ts';
 import { withShaderCache } from './着色器缓存.ts';
 import { openBrowserWithWatchdog } from './页面崩溃.ts';
 import { getCompositions, openBrowser, type HeadlessBrowser, type LogLevel } from './渲染器.ts';
 import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
-import { webpackOverride } from '../资产/webpack.ts';
-import { applyShadingTrial } from './光影试看.ts';
-import { applyTelescope } from './望远.ts';
-import { cloneFile } from '../环境/去重.ts';
-import { lazyPng, selectPictures } from './按需打包.ts';
-import { stableCacheName } from './缓存名.ts';
 import { dataPath, dataRoot } from '../环境/配置.ts';
-import { keepAwake } from '../环境/子进程.ts';
+import type { BundleRequest } from './打包进程.ts';
+import { keepAwake, runCmd } from '../环境/子进程.ts';
 import { loadAllSegments } from '../清单/清单.ts';
-import { readWorkAssetLock } from '../资产/资产锁.ts';
+import { currentResourcePackSelection, readWorkAssetLock } from '../资产/资产锁.ts';
 import { fillBytesAndReport } from '../分发/随仓库.ts';
-import { fillMissingBytePlaceholders } from '../分发/缺字节.ts';
 import { preparePrivateMusic, missingMusicHint } from '../资产/私有配乐.ts';
 import { missingRegistryDirs, missingDirHint } from '../段框架/注册目录.ts';
 import type { RunRecord } from '../运行记录/记录.ts';
 import { recordPhase, measureStage, stageSummary } from '../运行记录/阶段.ts';
-import { ensurePublicDir } from './public目录.ts';
 import { removeBundles, registerBundle } from './打包残留.ts';
 import { collectSolveCache } from './求解缓存收集.ts';
 import { collectTerrainUsage, waitTerrainUsageWrites } from './地形用量.ts';
@@ -52,31 +44,20 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
   }
   recordPhase(runRecord?.stage, label, '备素材', prepStartMs, (Date.now() - prepStartMs) / 1000);
   const t0 = Date.now();
-  const entryFile = path.join(workRoot(), 'index.ts');
-  const rewrittenRoot = o.shading ? applyShadingTrial(webpackOverride(workDir)) : webpackOverride(workDir);
-  const bundleFor = stableCacheName(fillMissingBytePlaceholders(o.telescope ? applyTelescope(rewrittenRoot, entryFile) : rewrittenRoot, workDir));
   const selected = new Set(o.pictures);
-  const skip = selected.size ? segments.filter((s) => !selected.has(s.key)).map((s) => ({ dir: s.目录, segment: s.segment })) : [];
+  const skip = selected.size ? segments.filter((s) => !selected.has(s.key)).map((s) => {
+    const { width, height, sec, scene, sceneWindow, overlay } = s.segment;
+    return { dir: s.目录, segment: { width, height, sec, scene, sceneWindow, overlay } };
+  }) : [];
+  const req: BundleRequest = { work: workName(), packs: currentResourcePackSelection(workDir), skip, shading: o.shading, telescope: o.telescope };
   const serveUrl = fs.mkdtempSync(path.join(os.tmpdir(), 'remotion-webpack-bundle-'));
   registerBundle(serveUrl);
-  const images = new Map<string, string>();
   try {
-    await bundle({
-      outDir: serveUrl,
-      entryPoint: entryFile,
-      rootDir: codeRoot(),
-      webpackOverride: async (config) => {
-        const baseConfig = await bundleFor(config);
-        const mediaRule = { test: /[\\/]@remotion[\\/]media[\\/]dist[\\/]esm[\\/]index\.mjs$/, loader: path.join(codeRoot(), 'pipeline', '渲', '音频缓存日志.cjs') };
-        const plugins = [...(baseConfig.plugins ?? []), selectPictures(skip), lazyPng(images, lock, dataRoot())];
-        return { ...baseConfig, plugins, module: { ...baseConfig.module, rules: [...(baseConfig.module?.rules ?? []), mediaRule] } };
-      },
-      enableCaching: true,
-      // staticFile 按路径寻址。等 HTML 写好才接数据根，避免扫描地形等软链并给每页嵌入一万条目录记录。
-      publicDir: path.join(serveUrl, '空目录'),
-    });
-    ensurePublicDir(path.join(serveUrl, 'public'));
-    for (const [sha, source] of images) cloneFile(source, path.join(serveUrl, sha + '.png'));
+    const file = path.join(serveUrl, '.打包请求.json');
+    fs.writeFileSync(file, JSON.stringify(req), { flag: 'wx', mode: 0o600 });
+    await runCmd([process.execPath, path.join(codeRoot(), 'pipeline', '渲', '打包进程.ts'), serveUrl]);
+    fs.rmSync(file, { force: true });
+    if (!fs.existsSync(path.join(serveUrl, 'index.html'))) throw new Error('打包结束但没有生成入口页面');
   } catch (error) {
     removeBundles(serveUrl);
     throw error;

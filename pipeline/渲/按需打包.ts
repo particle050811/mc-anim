@@ -9,10 +9,7 @@ import type { SegmentDef } from '../../engine/段/段定义.ts';
 type RegistryInfo = Pick<SegmentDef, 'width' | 'height' | 'sec' | 'scene' | 'sceneWindow' | 'overlay'>;
 export const selectPictures = (skippedSegments: readonly { dir: string; segment: RegistryInfo }[]) => {
   // Node 已校验过所有段的定义。只给未选段的登记入口传注册工厂要的字段，不在每个浏览器页重算无关的动作与机位。
-  const skipped = new Map(skippedSegments.map(({ dir, segment }) => {
-    const { width, height, sec, scene, sceneWindow, overlay } = segment;
-    return [path.resolve(dir), encodeURIComponent(JSON.stringify({ width, height, sec, scene, sceneWindow, overlay }))];
-  }));
+  const skipped = new Map(skippedSegments.map(({ dir, segment }) => [path.resolve(dir), encodeURIComponent(JSON.stringify(segment))]));
   const placeholder = path.join(codeRoot(), 'pipeline', '渲', '未选画面.cjs');
   const definition = path.join(codeRoot(), 'pipeline', '渲', '注册信息.cjs');
   return new webpack.NormalModuleReplacementPlugin(/^\.\/[^/]+\/(?:段\.ts|(?:画面|叠层[^/]*)\.tsx)$/, (data) => {
