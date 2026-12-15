@@ -13,6 +13,7 @@ import { readLineTable } from '../合成/台词落点.ts';
 import type { ManifestEntry } from '../../engine/段/清单条目.ts';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 import { freshExec, generateSeg, isFrameworkSegDir, type GenerateEnv } from './生成.ts';
+import { cueChecks } from './声音快检.ts';
 import { getAudioMeasure } from './音频数.ts';
 
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string };
@@ -32,13 +33,21 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = 
   const assetLock = readWorkAssetLock(workDir);
   const lineTable = readLineTable(path.join(workDir, '台词.toml'));
   const filmSegments = m.manifest.filter((t) => t.章 !== '核对');
+  // 首次生成时可能缺表，整批打包失败就交回原来逐段报错、补表的路径。
+  let checks = await cueChecks(root, workDir, m.manifest.map((t) => segDirOf(t.key)), assetLock, lineTable).catch(() => undefined);
   for (const t of frameworkSegs) {
     const i = filmSegments.findIndex((x) => x.key === t.key);
+    const dir = segDirOf(t.key);
+    const previous = i > 0 ? segDirOf(filmSegments[i - 1]!.key) : undefined;
+    if (checks?.hit(dir, previous)) continue;
     const prevSeg = async (): Promise<SegmentDef | undefined> => (i > 0 ? ((await freshExec(path.join(segDirOf(filmSegments[i - 1]!.key), '段.ts'), root)).default as SegmentDef) : undefined);
     const env: GenerateEnv = { assetLock, lineTable, getMeasure: (id) => getAudioMeasure(id, assetLock[id], dataRoot()), prevSeg };
     try {
       const r = await generateSeg(path.join(segDirOf(t.key), '段.ts'), root, env);
+      if (!r.changed.length) checks?.remember(dir, previous, Object.keys(r.表.asset));
       if (r.changed.length) {
+        // 快照是在生成之前取的，改写表以后不能拿这批快照给后续段背书。
+        checks = undefined;
         const changedFiles = r.changed.map((f) => relativeToCodeRoot(path.join(segDirOf(t.key), f)));
         autoResult.written.push(...changedFiles);
         log(`✎ anim cues ${t.key}：段.ts 的 cue 和生成的文件对不上，重新生成了 ${r.changed.join('、')}`);
@@ -47,6 +56,7 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = 
       autoResult.failed.set(t.key, (e as Error).message);
     }
   }
+  checks?.save();
   return autoResult;
 };
 
