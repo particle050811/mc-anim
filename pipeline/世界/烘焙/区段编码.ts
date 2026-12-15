@@ -127,12 +127,15 @@ export const fromColumnMajor = (id: { L: number; i: number; j: number }, kBottom
   const runCounts = new Uint16Array(columnCount), runIds: number[] = [], runLengths: number[] = [];
   for (let c = 0; c < columnCount; c++) {
     const r0 = runIds.length;
-    for (let k = nz - 1; k >= 0; k--) {
-      const p = cm[c * nz + k]!;
+    // 全高地层和填实后的长列只在换色时查一次色板。不同旧色号各有独立的新号。
+    const base = c * nz;
+    for (let at = base + nz; at > base;) {
+      const end = at, p = cm[--at]!;
+      while (at > base && cm[at - 1] === p) at--;
       let q = newIds[p]!;
       if (q < 0) { q = newIds[p] = out.length / 2; out.push(palette[2 * p]!, palette[2 * p + 1]!); }
-      if (runIds.length > r0 && runIds[runIds.length - 1] === q) runLengths[runLengths.length - 1]!++;
-      else { runIds.push(q); runLengths.push(1); }
+      runIds.push(q);
+      runLengths.push(end - at);
     }
     runCounts[c] = runIds.length - r0;
   }

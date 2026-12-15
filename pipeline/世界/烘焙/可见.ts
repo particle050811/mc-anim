@@ -52,41 +52,55 @@ export const makeSection = (g: CellGrid): SectionData => fromColumnMajor(g.id, g
 
 /** 埋格换石：整格、六个邻格也都整格的换成填充方块。只动第 2～63 列（第 1、64 列是核心的边，网格给它们出裙边，另由核心边那一项管；第 0、65 列是隔壁的）。邻格都按没换之前判，换完仍是整格，先后无关。返回换了几格 */
 export const replaceBuriedWithStone = (g: CellGrid): number => {
-  const { nz, cm, fullMask, stone } = g, edge = g.width ?? windowEdge, rowStride = edge * nz, changed: number[] = [];
+  const { nz, cm, fullMask, stone } = g, edge = g.width ?? windowEdge, rowStride = edge * nz;
+  let changed = 0;
   for (let y = 2; y <= edge - 3; y++) for (let x = 2; x <= edge - 3; x++) {
     const base = (y * edge + x) * nz;
     for (let k = 0; k < nz - 1; k++) {
       const at = base + k, p = cm[at]!;
       if (p === stone || !fullMask[p] || !fullMask[cm[at + 1]!] || (k > 0 && !fullMask[cm[at - 1]!])) continue;
       if (!fullMask[cm[at - nz]!] || !fullMask[cm[at + nz]!] || !fullMask[cm[at - rowStride]!] || !fullMask[cm[at + rowStride]!]) continue;
-      changed.push(at);
+      // 两种方块都挡光，邻格只查 fullMask，可以当场替换，无需存下整片地下的下标。
+      cm[at] = stone;
+      changed++;
     }
   }
-  for (const at of changed) cm[at] = stone;
-  return changed.length;
+  return changed;
 };
 
 /** 和露天连通的非整格（空气、水、树叶、花草、半砖……）：六邻连通，不设最小口径（1 格的口也算通）。
  *  种子：最上一层的非整格；离窗口边不到 种子圈 列的非整格（窗口外不知道，当连通） */
 export const openAirConnected = (g: CellGrid, seedRing: number): Uint8Array => {
-  const { nz, cm, fullMask } = g, edge = g.width ?? windowEdge, colCount = edge * edge, rowStride = edge * nz, openMask = new Uint8Array(cm.length), stack = new Int32Array(cm.length);
-  let n = 0;
-  const enqueue = (at: number) => { if (!openMask[at] && !fullMask[cm[at]!]) { openMask[at] = 1; stack[n++] = at; } };
-  if (nz) for (let c = 0; c < colCount; c++) {
-    const x = c % edge, y = (c - x) / edge;
-    if (x < seedRing || y < seedRing || x >= edge - seedRing || y >= edge - seedRing) for (let k = 0; k < nz; k++) enqueue(c * nz + k);
-    else enqueue(c * nz + nz - 1);
+  const { nz, cm, fullMask } = g, edge = g.width ?? windowEdge, colCount = edge * edge, rowStride = edge * nz;
+  const open = new Uint8Array(cm.length);
+  if (!nz) return open;
+  // 同一列连续的非整格必然相通。每次从一个入口向上下扩到底，留下 [起, 止) 去找相邻四列同高度的入口。
+  // 没有按高度合并隔着地板的两层，一格宽的竖井、横洞仍按六邻连通。栈按待查的列段增长。
+  const stack: number[] = [];
+  const visit = (start: number, end: number) => {
+    for (let at = start; at < end; at++) {
+      if (open[at] || fullMask[cm[at]!]) continue;
+      const bottom = at - at % nz, top = bottom + nz;
+      let lo = at;
+      while (lo > bottom && !fullMask[cm[lo - 1]!]) lo--;
+      while (at + 1 < top && !fullMask[cm[at + 1]!]) at++;
+      open.fill(1, lo, at + 1);
+      stack.push(lo, at + 1);
+    }
+  };
+  for (let c = 0; c < colCount; c++) {
+    const x = c % edge, y = (c - x) / edge, end = (c + 1) * nz;
+    const side = x < seedRing || y < seedRing || x >= edge - seedRing || y >= edge - seedRing;
+    visit(end - (side ? nz : 1), end);
   }
-  while (n) {
-    const at = stack[--n]!, c = Math.floor(at / nz), k = at - c * nz, x = c % edge, y = (c - x) / edge;
-    if (k > 0) enqueue(at - 1);
-    if (k < nz - 1) enqueue(at + 1);
-    if (x > 0) enqueue(at - nz);
-    if (x < edge - 1) enqueue(at + nz);
-    if (y > 0) enqueue(at - rowStride);
-    if (y < edge - 1) enqueue(at + rowStride);
+  while (stack.length) {
+    const end = stack.pop()!, start = stack.pop()!, col = Math.floor(start / nz), x = col % edge;
+    if (x > 0) visit(start - nz, end - nz);
+    if (x + 1 < edge) visit(start + nz, end + nz);
+    if (col >= edge) visit(start - rowStride, end - rowStride);
+    if (col < colCount - edge) visit(start + rowStride, end + rowStride);
   }
-  return openMask;
+  return open;
 };
 
 /** 封腔填实：不和露天连通的非整格填成填充方块。碰到核心的边（第 1、64 列）或那一圈就当连通（跨区段不判，见 0011），所以填的都在第 2～63 列。返回填掉的格（下标） */
@@ -105,13 +119,17 @@ export const replaceCoreEdgeWithStone = (g: CellGrid, hasNeighbor: readonly bool
   const { nz, cm, fullMask, stone } = g, edge = g.width ?? windowEdge, rowStride = edge * nz, changed: number[] = [];
   for (let y = 1; y < edge - 1; y++) for (let x = 1; x < edge - 1; x++) {
     if (x > 1 && x < edge - 2 && y > 1 && y < edge - 2) continue;
-    const sideFlags = [x === edge - 2, x === 1, y === edge - 2, y === 1];
-    if (sideFlags.some((atSide, d) => atSide && !hasNeighbor[d])) continue;
+    const sides = [];
+    if (x === edge - 2) sides.push(0);
+    if (x === 1) sides.push(1);
+    if (y === edge - 2) sides.push(2);
+    if (y === 1) sides.push(3);
+    if (sides.some((side) => !hasNeighbor[side])) continue;
     const base = (y * edge + x) * nz;
-    for (let k = 0; k < nz - 1; k++) {
+    height: for (let k = 0; k < nz - 1; k++) {
       const at = base + k, p = cm[at]!;
       if (p === stone || !fullMask[p] || !fullMask[cm[at + 1]!] || (k > 0 && !fullMask[cm[at - 1]!]) || !fullMask[cm[at - nz]!] || !fullMask[cm[at + nz]!] || !fullMask[cm[at - rowStride]!] || !fullMask[cm[at + rowStride]!]) continue;
-      if (canBlock && sideFlags.some((atSide, d) => atSide && !canBlock(x, y, k, d))) continue;
+      if (canBlock) for (const side of sides) if (!canBlock(x, y, k, side)) continue height;
       changed.push(at);
     }
   }
@@ -165,7 +183,8 @@ export const fillRing = (g: CellGrid, edgeOf: (side: number, di: number, dj: num
   });
 };
 
-type ParentSection = { kBottom: number; nz: number; occlusion: Uint8Array };
+type ParentSection = { data: SectionData; starts: Uint32Array };
+type ParentColumn = { along: number; kBottom: number; occlusion: Uint8Array };
 
 /** 一个包（变换的源：烘焙的中性表暂存包，或要转的旧包）的变换环境：整包索引（邻段在不在）、保真区段、第 1 级区段（核心边查父格）。
  *  源见 区段源.ts（旧格式拼成现行的 64×64）；读的永远是原样的格子。源由调用方开、关 */
@@ -243,9 +262,10 @@ export class VisibleEnv {
     const d = this.source.取(1, i, j);
     v = null;
     if (d) {
-      const cm = toColumnMajor(d), occlusion = new Uint8Array(cm.length);
-      for (let at = 0; at < cm.length; at++) if (cm[at]) occlusion[at] = this.occlusion[d.palette[2 * cm[at]!]!]!;
-      v = { kBottom: d.kBottom, nz: d.nz, occlusion };
+      // 裙边只查粗级里的少数几条线。留行程原文和每列起点，不展开整座山。
+      const starts = new Uint32Array(d.runCounts.length + 1);
+      for (let c = 0; c < d.runCounts.length; c++) starts[c + 1] = starts[c]! + d.runCounts[c]!;
+      v = { data: d, starts };
     }
     if (this.parentCache.size >= 256) this.parentCache.delete(this.parentCache.keys().next().value!);
     this.parentCache.set(k, v);
@@ -255,14 +275,32 @@ export class VisibleEnv {
   /** 第 0 级区段 (i, j) 的核心边格 (x, y, k) 朝 侧 那一格的裙边：邻段换第 1 级画时，正对着的粗格整格（或树叶，粗级画成实心）就挡住了。
    *  粗格在粗段 k底 以下时粗段不出面，按网格的规矩当实心，要那一列最下面存着的一格是实心才算挡（不然从那个洞看得到，见 0011 的 507 格）；
    *  没有粗段、粗格高过粗段顶都不算挡 */
-  parentBlocks = (i: number, j: number, kBottom: number, x: number, y: number, k: number, side: number) => {
-    const ax = side === 0 ? windowEdge - 1 : side === 1 ? 0 : x, ay = side === 2 ? windowEdge - 1 : side === 3 ? 0 : y;
-    const n = sectionCells, X = Math.floor((n * i + ax - 1) / 2), Y = Math.floor((n * j + ay - 1) / 2), Z = Math.floor((kBottom + k) / 2);
-    const pi = Math.floor(X / n), pj = Math.floor(Y / n), p = this.parent(pi, pj);
-    if (!p) return false;
-    const k1 = Z - p.kBottom, column = ((Y - n * pj + 1) * windowEdge + X - n * pi + 1) * p.nz;
-    if (k1 >= p.nz) return false;
-    return (p.occlusion[column + Math.max(0, k1)]! & 3) !== 0;
+  private parentTest = ({ i, j, kBottom }: SectionData) => {
+    // 核心边逐列、列内从下到上查。各方向留一列，四角同时查两面也不用反复找粗段。
+    const last: ParentColumn[] = [];
+    return (x: number, y: number, k: number, side: number) => {
+      const along = side < 2 ? y : x;
+      let column = last[side];
+      if (column?.along !== along) {
+        const ax = side === 0 ? windowEdge - 1 : side === 1 ? 0 : x, ay = side === 2 ? windowEdge - 1 : side === 3 ? 0 : y;
+        const n = sectionCells, X = Math.floor((n * i + ax - 1) / 2), Y = Math.floor((n * j + ay - 1) / 2);
+        const pi = Math.floor(X / n), pj = Math.floor(Y / n), p = this.parent(pi, pj);
+        const occlusion = new Uint8Array(p?.data.nz ?? 0);
+        if (p) {
+          const { data, starts } = p;
+          const c = (Y - n * pj + 1) * windowEdge + X - n * pi + 1;
+          let top = data.nz;
+          for (let r = starts[c]!; r < starts[c + 1]!; r++) {
+            const slot = data.paletteIndex[r]!, bottom = top - data.runLengths[r]!;
+            if (slot) occlusion.fill(this.occlusion[data.palette[2 * slot]!]!, bottom, top);
+            top = bottom;
+          }
+        }
+        last[side] = column = { along, kBottom: p?.data.kBottom ?? 0, occlusion };
+      }
+      const k1 = Math.max(0, Math.floor((kBottom + k) / 2) - column.kBottom);
+      return k1 < column.occlusion.length && (column.occlusion[k1]! & 3) !== 0;
+    };
   };
 
   /** 一个区段的变换。保真范围里的原样；什么都没改也原样（字节不变）。g0 的第 0、65 列是 fillRing 填的隔壁，改后的区段那一圈不存 */
@@ -274,7 +312,7 @@ export class VisibleEnv {
       return neighbor && neighborEdgeOf(neighbor, side, this.fullMask);
     });
     const hasNeighbor = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => this.hasSection(d.L, d.i + a!, d.j + b!));
-    const { g, changeRecord } = applySafety(g0, hasNeighbor, (x, y, k, side) => this.parentBlocks(d.i, d.j, d.kBottom, x, y, k, side));
+    const { g, changeRecord } = applySafety(g0, hasNeighbor, d.L === 0 ? this.parentTest(d) : undefined);
     if (!changeRecord.filled.length && !changeRecord.buriedCount && !changeRecord.核心边.length) return { d, changeRecord, g0, g };
     // 海底层只记每列最高那块整格的顶：三项都只把埋着的、封死的换成整格，最高的整格不变，原样带上
     return { d: { ...makeSection(g), ...(d.seabed ? { seabed: d.seabed } : {}) }, changeRecord, g0, g };
