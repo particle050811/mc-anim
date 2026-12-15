@@ -40,6 +40,8 @@ const sourceCommitHash = '11223344556677889900aabbccddeeff00112233';
 
 const state = vi.hoisted(() => ({
   segments: [] as SegInfo[],
+  sourceRenders: [] as number[][],
+  currentSources: new Map<string, string>(),
   newFingerprintBySeg: new Map<string, SegFingerprint>(),
   oldFingerprintBySeg: new Map<string, string>(),
   oldPngBySegFrame: new Map<string, Buffer>(),
@@ -68,24 +70,33 @@ vi.mock('../环境/开worktree.ts', () => ({
   openTempCheckout: async (commit: string) => ({ dir: path.join(dataRoot, `假检出-${commit.slice(0, 8)}`), close: () => {} }),
 }));
 
+vi.mock('../验收/旧帧摘要.ts', async (actual) => ({
+  ...(await actual<typeof import('../验收/旧帧摘要.ts')>()),
+  readSourceFingerprints: () => state.currentSources,
+}));
+
 vi.mock('../验收/旧代码出帧.ts', async (actual) => ({
   ...(await actual<typeof import('../验收/旧代码出帧.ts')>()),
   findRenderSource: (segKey: string) => ({
     source: { commit: sourceCommitHash, fingerprint: state.oldFingerprintBySeg.get(segKey)!, via: '指纹记录' },
   }),
   commitExists: () => true,
-  renderOldFrames: async (_checkoutDir: string, _work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string) => {
+  renderOldFrames: async (_checkoutDir: string, _work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string, hashesOnly = false) => {
+    state.sourceRenders.push([...frames]);
     fs.mkdirSync(imageDir, { recursive: true });
-    const out = new Map<string, { fingerprint: string; commitText: string; png: Map<number, string> }>();
+    const out = new Map<string, import('../验收/旧代码出帧.ts').OldFrames>();
     for (const segKey of segKeys) {
       const pngMap = new Map<number, string>();
+      const hashes: string[] = [];
       for (const f of frames) {
         const file = path.join(imageDir, `${segKey}-${f}.png`);
         const buf = state.oldPngBySegFrame.get(`${segKey}:${f}`) ?? basePng;
+        hashes.push(crypto.createHash('sha256').update(buf).digest('hex'));
+        if (hashesOnly) continue;
         fs.writeFileSync(file, buf);
         pngMap.set(f, file);
       }
-      out.set(segKey, { fingerprint: state.oldFingerprintBySeg.get(segKey)!, commitText: sourceCommitHash, png: pngMap });
+      out.set(segKey, { fingerprint: state.oldFingerprintBySeg.get(segKey)!, commitText: sourceCommitHash, png: pngMap, hashes });
     }
     return out;
   },
@@ -426,4 +437,35 @@ describe('runFingerprintAccept 与 reuse 命令完整编排', () => {
       logSpy.mockRestore();
     }
   });
+});
+
+it('连续重构只复用旧源帧，换帧、换指纹、强制复核或新图有差就取整批旧图', async () => {
+  const seg = makeSegInfo('段-连续重构');
+  state.segments = [seg];
+  const original = seedOldSlice(seg.key, 'v1');
+  state.oldFingerprintBySeg.set(seg.key, original.fingerprint);
+  state.currentSources.set(seg.key, original.fingerprint);
+  const run = async (version: string, sampleCount = 2, freshSource = false) => {
+    state.sourceRenders.length = 0;
+    state.newFingerprintBySeg.set(seg.key, makeSegFp(seg.key, version));
+    return runFingerprintAccept([seg], { reason: '重构', sampleCount, freshSource, viewOnly: false, runRecord: makeRunRecord(), backend: fakeBackend().backend });
+  };
+  expect(await run('v2')).toBe(0);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  expect(await run('v3')).toBe(0);
+  expect(readSegStamp(seg.key, makeSegFp(seg.key, 'v3').fingerprint, work)?.reuse?.sourceProofHit).toBe(true);
+  expect(state.sourceRenders).toEqual([]);
+  expect(await run('v4', 2, true)).toBe(0);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  state.currentSources.set(seg.key, '不匹配');
+  expect(await run('v5')).toBe(0);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  state.currentSources.set(seg.key, original.fingerprint);
+  state.newPngBySegFrame.set(seg.key + ':47', rejectedPng);
+  expect(await run('v6')).toBe(1);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  expect(readSegStamp(seg.key, makeSegFp(seg.key, 'v6').fingerprint, work)).toBeNull();
+  state.newPngBySegFrame.delete(seg.key + ':47');
+  expect(await run('v7', 3)).toBe(0);
+  expect(state.sourceRenders[0]).toHaveLength(3);
 });

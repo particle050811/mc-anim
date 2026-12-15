@@ -29,23 +29,30 @@ export const recordTiming = (label: string, startMs: number, elapsedSec: number,
   else fs.appendFileSync(timingFile, line, 'utf8');
 };
 
-/** 同一标签最近 5 次成功的中位数（秒）；没有记录返回 null */
-export const estimateTiming = (label: string, timingFile = timingLogPath()): number | null => {
-  let text: string;
-  try {
-    text = fs.readFileSync(timingFile, 'utf8');
-  } catch {
-    return null;
-  }
-  const secLines = text
-    .split('\n')
-    .slice(1)
-    .map((l) => l.split('\t'))
-    .filter((c) => c[1] === label && c[3] === '0')
-    .map((c) => Number(c[2]))
-    .slice(-5)
-    .sort((a, b) => a - b);
-  return secLines.length ? secLines[Math.floor(secLines.length / 2)]! : null;
+/** 同一批估时只读一次日志，不跨命令保留。倒着取每个标签最近五次成功的秒数，偶数取较大中位数。 */
+export const timingEstimator = (timingFile = timingLogPath()) => {
+  let medians: Map<string, number> | undefined;
+  return (label: string) => {
+    if (!medians) {
+      medians = new Map();
+      let lines: string[];
+      try {
+        lines = fs.readFileSync(timingFile, 'utf8').split('\n');
+      } catch {
+        return null;
+      }
+      const samples = new Map<string, number[]>();
+      for (let i = lines.length - 1; i > 0; i--) {
+        const [, name, seconds, exitCode] = lines[i]!.split('\t', 4);
+        if (!name || exitCode !== '0' || !seconds || !Number.isFinite(Number(seconds))) continue;
+        const recent = samples.get(name) ?? [];
+        if (recent.length < 5) recent.push(Number(seconds));
+        samples.set(name, recent);
+      }
+      for (const [name, recent] of samples) medians.set(name, recent.sort((a, b) => a - b)[Math.floor(recent.length / 2)]!);
+    }
+    return medians.get(label) ?? null;
+  };
 };
 
 export type RunEvent = { time: string; level: '信息' | '警告' | '错误'; text: string; /** 命令抛出的错（cli/路由.ts）：屏幕上不一定打，这里总记 */ stack?: string };

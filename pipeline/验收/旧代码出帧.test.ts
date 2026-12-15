@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-旧代码出帧测试-'));
 process.env.ANIM_DATA = dataRoot;
@@ -49,15 +50,19 @@ describe('旧切片是哪个提交渲的', () => {
 
 describe.skipIf(process.platform === 'win32')('旧检出里的 verify frames', () => {
   /** 假的旧检出：anim verify frames <段> --frames … --save <名> --keep-images <目录>，照真的一样写 tsv 和 PNG、打「✓ 段：n 帧 → tsv」；SKIP 的帧不出 */
-  const fakeCheckout = (fingerprint: string, skipFrame = -1) => {
+  const digest = (s: string) => createHash('sha256').update(s).digest('hex');
+  const fakeCheckout = (fingerprint: string, skipFrame = -1, corrupt = false) => {
     const dir = fs.mkdtempSync(path.join(dataRoot, '旧检出-'));
     const script = `#!/bin/sh
 seg="$5"; frames="$7"; name="$9"; images="\${11}"
-rec="${dataRoot}/run/逐帧校验/${work}/$name"; mkdir -p "$rec" "$images"
+rec="${dataRoot}/run/逐帧校验/${work}/$name"; mkdir -p "$rec"
+[ "\${10}" = '--no-images' ] || mkdir -p "$images"
 { printf '# 段\\t%s\\n# 段帧数\\t48\\n# 指纹\\t%s\\n# 提交\\t旧提交\\n帧\\tsha256\\t字节\\n' "$seg" "${fingerprint}"
   for f in $(echo "$frames" | tr ',' ' '); do
     [ "$f" = "${skipFrame}" ] && continue
-    printf '%s\\t%s\\t1\\n' "$f" "${'0'.repeat(64)}"; printf '%s' "$f" > "$images/$seg-第$(printf '%04d' "$f")帧.png"
+    sum="${digest('0')}"; [ "$f" = 47 ] && sum="${digest(corrupt ? '错图' : '47')}"
+    printf '%s\\t%s\\t1\\n' "$f" "$sum"
+    [ "\${10}" = '--no-images' ] || printf '%s' "$f" > "$images/$seg-第$(printf '%04d' "$f")帧.png"
   done; } > "$rec/$seg.tsv"
 echo "✓ \${seg}：2 帧 → $rec/$seg.tsv"
 `;
@@ -75,5 +80,21 @@ echo "✓ \${seg}：2 帧 → $rec/$seg.tsv"
 
   it('旧代码少出一帧报错', async () => {
     await expect(renderOldFrames(fakeCheckout(fp('e'), 47), work, [segKey], [0, 47], path.join(dataRoot, '图乙'))).rejects.toThrow('1/2 帧');
+  });
+
+  it('原渲提交支持只记摘要时不写 PNG，缺摘要仍拒认', async () => {
+    const dir = fakeCheckout(fp('e'));
+    const cli = path.join(dir, 'pipeline', '验收', '命令.ts');
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.writeFileSync(cli, '// --no-images');
+    const images = path.join(dataRoot, '图丙');
+    const r = (await renderOldFrames(dir, work, [segKey], [0, 47], images, true)).get(segKey)!;
+    expect(r.hashes).toEqual([digest('0'), digest('47')]);
+    expect(r.png.size).toBe(0);
+    expect(fs.existsSync(images)).toBe(false);
+    await expect(renderOldFrames(dir, work, [segKey], [0, 0], images, true)).rejects.toThrow('出帧顺序');
+  });
+  it('留图的旧版记录和图不一致时拒认', async () => {
+    await expect(renderOldFrames(fakeCheckout(fp('e'), -1, true), work, [segKey], [0, 47], path.join(dataRoot, '图丁'))).rejects.toThrow('摘要不一致');
   });
 });

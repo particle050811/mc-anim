@@ -15,7 +15,7 @@ import { frameCheckDir } from '../环境/作品数据.ts';
 import { dataRoot } from '../环境/配置.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import { fillBytesAndReport } from '../分发/随仓库.ts';
-import { estimateTiming, type RunRecord } from '../运行记录/记录.ts';
+import { timingEstimator, type RunRecord } from '../运行记录/记录.ts';
 import { recordPhase } from '../运行记录/阶段.ts';
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
@@ -199,6 +199,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
   }
   for (const x of plans) if (x.writeDir) fs.mkdirSync(x.writeDir, { recursive: true });
   if (plans.length) {
+    const estimateTiming = timingEstimator();
     const estimates = plans.map((x) => {
       const wholeSegSec = estimateTiming(renderLabel(x.segment.key, level));
       if (wholeSegSec === null) return null;
@@ -235,7 +236,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
                   if (target === x.writeDir) kept++;
                   if (checkMode === '存' && !o.keepDir) [savedImages, savedImageBytes] = [savedImages + 1, savedImageBytes + png.length];
                 }
-                detail.frameDone(current.size);
+                detail.frameDone(current.size, Date.now(), f);
                 if (current.size % 100 === 0) console.error(`   ${segKey}：${current.size}/${x.frame.length} 帧`);
               },
             }, backend),

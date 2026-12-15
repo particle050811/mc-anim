@@ -8,6 +8,7 @@ import path from 'node:path';
 import { runLogDir, isWindows } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { runTee } from '../环境/子进程.ts';
+import { fileSha256 } from '../资产/资产锁.ts';
 import { fingerprintFile, type RenderCommit } from '../渲/母版.ts';
 import { stillFile } from '../渲/渲.ts';
 import { masterDir } from '../环境/作品数据.ts';
@@ -83,16 +84,18 @@ export const commitExists = (commit: string) => {
   }
 };
 
-export type OldFrames = { fingerprint: string; commitText: string; png: Map<number, string> };
+export type OldFrames = { fingerprint: string; commitText: string; png: Map<number, string>; hashes: string[] };
 
 /**
- * 在旧检出里跑它的 anim verify frames <段…> --frames <帧> --save <名> --keep-images <目录>，一次打包出这几段的同一批帧。
- * 返回每段旧代码算出的指纹和 PNG 路径；基准记录（run/逐帧校验/<作品>/<名>/）读完就删。旧代码的过闸、低优先、运行记录都照它自己的
+ * 在旧检出里跑它的 anim verify frames，一次打包出这几段的同一批帧。支持 --no-images 时可只取每帧的 SHA-256。
+ * 返回每段旧代码算出的指纹、摘要和需要留的 PNG 路径。基准记录读完就删，过闸、低优先、运行记录都照它自己的。
  */
-export const renderOldFrames = async (checkoutDir: string, work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string): Promise<Map<string, OldFrames>> => {
+export const renderOldFrames = async (checkoutDir: string, work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string, hashesOnly = false): Promise<Map<string, OldFrames>> => {
   const checkName = `认指纹-${process.pid}-${path.basename(imageDir)}`;
   const anim = path.join(checkoutDir, isWindows ? 'anim.cmd' : 'anim');
-  const cmd = [anim, '--work', work, 'verify', 'frames', ...segKeys, '--frames', frames.join(','), '--save', checkName, '--keep-images', imageDir];
+  const cli = path.join(checkoutDir, 'pipeline', '验收', '命令.ts');
+  const noImages = hashesOnly && fs.existsSync(cli) && fs.readFileSync(cli, 'utf8').includes('--no-images');
+  const cmd = [anim, '--work', work, 'verify', 'frames', ...segKeys, '--frames', frames.join(','), '--save', checkName, ...(noImages ? ['--no-images'] : ['--keep-images', imageDir])];
   console.log(`== 旧代码出帧：${cmd.slice(1).join(' ')}`);
   const env: NodeJS.ProcessEnv = { ...process.env, ANIM_PURPOSE: '认指纹' };
   delete env[ancestorLockEnv];
@@ -105,10 +108,14 @@ export const renderOldFrames = async (checkoutDir: string, work: string, segKeys
       const file = records.get(segKey);
       if (!file || !fs.existsSync(file)) throw new Error(`旧代码的 verify frames 没打出 ${segKey} 的基准记录`);
       const rec = readCheckRecord(file);
-      const png = new Map(frames.map((f) => [f, stillFile(imageDir, segKey, f)]));
-      const missing = frames.filter((f) => !rec.frame.has(f) || !fs.existsSync(png.get(f)!));
+      const png = new Map<number, string>(noImages ? [] : frames.map((f) => [f, stillFile(imageDir, segKey, f)]));
+      const missing = frames.filter((f) => !rec.frame.has(f) || (!noImages && !fs.existsSync(png.get(f)!)));
       if (missing.length) throw new Error(`旧代码只出了 ${segKey} 的 ${frames.length - missing.length}/${frames.length} 帧（缺 ${missing.join('、')}）`);
-      out.set(segKey, { fingerprint: rec.fingerprint, commitText: rec.commit, png });
+      if (rec.segment !== segKey || [...rec.frame.keys()].join(',') !== frames.join(',')) throw new Error(`旧代码 ${segKey} 的段或出帧顺序与计划不同`);
+      for (const [f, file] of png) {
+        if (fileSha256(file) !== rec.frame.get(f)!.sha) throw new Error(`旧代码 ${segKey} 第 ${f} 帧 PNG 与基准记录摘要不一致`);
+      }
+      out.set(segKey, { fingerprint: rec.fingerprint, commitText: rec.commit, png, hashes: frames.map((f) => rec.frame.get(f)!.sha) });
     }
     return out;
   } finally {

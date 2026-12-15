@@ -14,8 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { masterDir, segStampDir } from '../环境/作品数据.ts';
 import { workName } from '../环境/作品.ts';
-import { runCapture } from '../环境/子进程.ts';
-import { canClone } from '../环境/去重.ts';
+import { cloneFile } from '../环境/去重.ts';
 import { atomicWrite, fingerprintHistory, writeFingerprint, fingerprintFile, markUsed, type RenderCommit } from '../渲/母版.ts';
 import { segPicturePath, segSoundPath, sameTier, pairedSoundFingerprint } from '../渲/段产物.ts';
 import { videoInfo } from '../渲/探测.ts';
@@ -219,28 +218,10 @@ export const evaluateReuseFrames = (frames: readonly FrameCompare[], o: { accept
 export const recheckCommand = (segKey: string, worstFrame: number, sourceCommit: string) =>
   `anim still ${segKey} ${worstFrame} --vs ${sourceCommit.slice(0, 12)} --to-preview 工作-认指纹复查`;
 
-/** 大文件复制：Mac 上 cp -c（APFS clonefile，不占空间；和 环境/去重.ts 同一种克隆），不行退回硬链接，再不行整份复制。到 已经在就抛 */
-export const cloneFile = (fromPath: string, destPath: string): '克隆' | '硬链接' | '复制' => {
-  if (fs.existsSync(destPath)) throw new Error(`${destPath} 已经在了，不覆盖`);
-  if (canClone()) {
-    try {
-      runCapture(['cp', '-c', fromPath, destPath]);
-      return '克隆';
-    } catch {
-      fs.rmSync(destPath, { force: true });
-    }
-  }
-  try {
-    fs.linkSync(fromPath, destPath);
-    return '硬链接';
-  } catch {
-    fs.copyFileSync(fromPath, destPath, fs.constants.COPYFILE_EXCL);
-    return '复制';
-  }
-};
-
 /** commit：认下时的提交（记进段签的 沿用）；sourceCommit：像素源头那次渲的提交（记进新 .指纹.json 的 renderCommit，下次认指纹在它上面重出旧帧）；tier/acceptedWithinThreshold/diff 记本次分档放行情况 */
 export type RegisterInfo = {
+  sourceProof?: ReuseRecord['sourceProof'];
+  sourceProofHit?: boolean;
   reason: string;
   frame: number[];
   commit: string;
@@ -288,7 +269,9 @@ export const registerReuse = (segKey: string, oldVersion: OldVersion, newFingerp
       origRender: oldVersion.segStamp.reuse?.origRender ?? oldVersion.fingerprint,
       reason: info.reason,
       frame: [...info.frame],
-      compareMethod: compareMethod,
+      compareMethod: info.sourceProofHit ? '旧检出完整指纹重算一致，同批无损 PNG 的 SHA-256 与原渲提交出过的旧帧逐一相同' : compareMethod,
+      ...(info.sourceProofHit ? { sourceProofHit: true } : {}),
+      ...(info.sourceProof ? { sourceProof: info.sourceProof } : {}),
       at: atIso,
       commit: info.commit,
       ...(info.tier ? { tier: info.tier } : {}),
