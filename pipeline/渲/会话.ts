@@ -56,7 +56,7 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
   const rewrittenRoot = o.shading ? applyShadingTrial(webpackOverride(workDir)) : webpackOverride(workDir);
   const bundleFor = stableCacheName(fillMissingBytePlaceholders(o.telescope ? applyTelescope(rewrittenRoot, entryFile) : rewrittenRoot, workDir));
   const selected = new Set(o.pictures);
-  const skip = selected.size ? segments.filter((s) => !selected.has(s.key)).map((s) => s.目录) : [];
+  const skip = selected.size ? segments.filter((s) => !selected.has(s.key)).map((s) => ({ dir: s.目录, segment: s.segment })) : [];
   const serveUrl = fs.mkdtempSync(path.join(os.tmpdir(), 'remotion-webpack-bundle-'));
   registerBundle(serveUrl);
   const images = new Map<string, string>();

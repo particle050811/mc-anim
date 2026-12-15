@@ -32,7 +32,9 @@ it('共用缓存来回换段和大贴图，保留段定义，未选段误用时�
       output: { path: output, publicPath: './', filename: 'main.cjs', library: { type: 'commonjs2' } },
       plugins: [
         new webpack.NormalModuleReplacementPlugin(/^asset:图$/, resource + '?anim资产=.png'),
-        selectPictures([path.join(root, pick === '甲' ? '乙' : '甲')]),
+        selectPictures([{ dir: path.join(root, pick === '甲' ? '乙' : '甲'), segment: {
+          width: 1280, height: 720, sec: index + 1, scene: '湖边?#', sceneWindow: { startSec: 0, endSec: index + 1 },
+        } }]),
         lazyPng(files, { 图: { lib: 'store', sha256: hash, size: 1024 * 1024, suffix: '.png' } }, dir),
       ],
     });
@@ -51,7 +53,7 @@ it('共用缓存来回换段和大贴图，保留段定义，未选段误用时�
     for (const name of ['甲', '乙']) {
       fs.mkdirSync(path.join(root, name), { recursive: true });
       fs.writeFileSync(path.join(root, name, '段.ts'), `export default "${name}"`);
-      fs.writeFileSync(path.join(root, name, '画面.tsx'), `import png from 'asset:图'; export const name = "${name}"; export const load = () => png;`);
+      fs.writeFileSync(path.join(root, name, '画面.tsx'), `import png from 'asset:图'; export const name = "${name}"; export const load = () => png; export {default as other} from '../${name === '甲' ? '乙' : '甲'}/段.ts';`);
     }
     for (const [i, pick] of ['甲', '乙', '甲'].entries()) {
       read.mockClear();
@@ -61,6 +63,12 @@ it('共用缓存来回换段和大贴图，保留段定义，未选段误用时�
       expect(pictures.keys()).toHaveLength(2);
       const picture = await pictures('./' + pick + '/画面.tsx');
       expect(picture.name).toBe(pick);
+      const other = pick === '甲' ? '乙' : '甲';
+      expect(defs('./' + pick + '/段.ts').default).toBe(pick);
+      expect(defs('./' + other + '/段.ts').default).toEqual({
+        width: 1280, height: 720, sec: i + 1, scene: '湖边?#', sceneWindow: { startSec: 0, endSec: i + 1 },
+      });
+      expect(picture.other).toBe(other);
       expect(read).not.toHaveBeenCalled();
       // 锁定的 Chrome 带 toBase64，跑单测的 Node 24 没有。只在这个导出求值时模拟浏览器。
       if (i !== 1) vi.stubGlobal('Uint8Array', class extends Uint8Array {

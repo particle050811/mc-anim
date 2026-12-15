@@ -1,17 +1,25 @@
-// 画面入口由注册工厂的 lazy webpackContext 枚举。只改未选入口的解析路径，保留键、段定义、顺序和场钟。
+// 注册工厂的 webpackContext 枚举全部段。只改未选入口的解析路径，保留键、尺寸、叠层、顺序和场钟。
 // 同一次编译仍允许共用模块及资产正常解析，切换段时 webpack 重新解析依赖，不按选段另建持久缓存。
 import path from 'node:path';
 import webpack from 'webpack';
 import { codeRoot } from '../环境/路径.ts';
 import { bytesPath, type AssetLock } from '../资产/资产锁.ts';
+import type { SegmentDef } from '../../engine/段/段定义.ts';
 
-export const selectPictures = (skippedDirs: readonly string[]) => {
-  const skipped = new Set(skippedDirs.map((dir) => path.resolve(dir)));
+type RegistryInfo = Pick<SegmentDef, 'width' | 'height' | 'sec' | 'scene' | 'sceneWindow' | 'overlay'>;
+export const selectPictures = (skippedSegments: readonly { dir: string; segment: RegistryInfo }[]) => {
+  // Node 已校验过所有段的定义。只给未选段的登记入口传注册工厂要的字段，不在每个浏览器页重算无关的动作与机位。
+  const skipped = new Map(skippedSegments.map(({ dir, segment }) => {
+    const { width, height, sec, scene, sceneWindow, overlay } = segment;
+    return [path.resolve(dir), encodeURIComponent(JSON.stringify({ width, height, sec, scene, sceneWindow, overlay }))];
+  }));
   const placeholder = path.join(codeRoot(), 'pipeline', '渲', '未选画面.cjs');
-  return new webpack.NormalModuleReplacementPlugin(/^\.\/[^/]+\/(?:画面|叠层[^/]*)\.tsx$/, (data) => {
+  const definition = path.join(codeRoot(), 'pipeline', '渲', '注册信息.cjs');
+  return new webpack.NormalModuleReplacementPlugin(/^\.\/[^/]+\/(?:段\.ts|(?:画面|叠层[^/]*)\.tsx)$/, (data) => {
     // 只替换 webpackContext 收进来的直接子目录，不能误伤其他段显式引用的共用模块。
     if (!data.dependencies[0]?.type.endsWith('context element')) return;
-    if (skipped.has(path.dirname(path.resolve(data.context, data.request)))) data.request = placeholder;
+    const info = skipped.get(path.dirname(path.resolve(data.context, data.request)));
+    if (info) data.request = data.request.endsWith('/段.ts') ? definition + '?' + info : placeholder;
   });
 };
 
