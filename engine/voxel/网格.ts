@@ -48,7 +48,8 @@ import type { VoxelGrid, PaletteEntry } from './生成.ts';
 // 贴图（底层号 + 4096 × 乘染色 + 8192 × 随机转；叠加层 + 4096 × 叠加层满亮，65535 = 没有；另一面的贴图号 + 4096 × 乘染色：侧面存这块方块的顶面、顶面存它的侧面，65535 = 没有，远处两面按它混成一样的颜色，见 lib/体素/材质.ts 的 台阶并色；
 // 两面：0 = 单面，1 = 两面画、背面贴图照正面，S + 1 = 两面画、背面 u 换成 S − u（u 以 1/16 张贴图为单位，同 uv），只有花草用，花草再加 32 × 朝面心的方向（`markTowardCenter`）；实心里这格是着色器挑随机模型的标记，见文件头；半透明、镂空里是满亮）、颜色（染色 rgb，sRGB 字节；第 4 个字节 = 255 − 贴图发光，真实方块表.ts 的 贴图发光，不发光的是 255）。
 // 面按朝向排好：段[g]～段[g + 1] 是第 g 组（+x -x +y -y +z -z 不沿轴 两面沿轴，再是 +x -x +y -y 的裙边，见文件头）
-export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[] };
+// 批绘制工人可把四角相同的 tex、col 每面只写一份，传给 GPU 前再展开。花草的四角清除方向不同，不能合并。
+export type FaceGroup = { n: number; pos: Int16Array; uv: Int16Array; tex: Uint16Array; col: Uint8Array; segment: number[]; perFace?: true };
 // game：着色器挑随机模型用的区段游戏原点：顶点位置（格）(x, y, z) 那格是游戏方块 (game[0] + x, game[1] + z, game[2] − y)；不挑的（粗级、不带游戏原点）没有
 export type SectionMesh = { 实心: FaceGroup; 镂空: FaceGroup; 实心树叶: FaceGroup; 水: FaceGroup; 花草: FaceGroup; 半透明: FaceGroup; shadowPlanes: FaceGroup; faceCount: number; game?: [number, number, number] };
 // 区段一侧的边列（拼缝用，见文件头）：vox[k * len + t]，t 沿着边走（朝 ±x 的沿 y，朝 ±y 的沿 x）；at = 这一列在核心里的下标（横着那个轴）。
@@ -67,12 +68,14 @@ export const sectionEdges = (voxels: VoxelGrid): EdgeStrip[] => {
     let raise: Uint8Array | null = null;
     for (let t = 0; t < len; t++) {
       const c = col(t), ci = col(t, at + inward);
-      for (let k = 0; k < nz; k++)
-        for (const [src, dst] of [[c, out], [ci, inner]] as const) {
-          const p = vox[k * sz + src]!;
-          if (remap[p]! < 0) remap[p] = palette.push(voxels.palette[p]!) - 1;
-          dst[k * len + t] = remap[p]!;
-        }
+      // 外列先于内列登记色板；避免为每个格子创建两组下标和目标数组。
+      for (let k = 0; k < nz; k++) {
+        const outerBlock = vox[k * sz + c]!, innerBlock = vox[k * sz + ci]!;
+        if (remap[outerBlock]! < 0) remap[outerBlock] = palette.push(voxels.palette[outerBlock]!) - 1;
+        if (remap[innerBlock]! < 0) remap[innerBlock] = palette.push(voxels.palette[innerBlock]!) - 1;
+        out[k * len + t] = remap[outerBlock]!;
+        inner[k * len + t] = remap[innerBlock]!;
+      }
       if (floorRaise?.[c]) (raise ??= new Uint8Array(len))[t] = floorRaise[c]!;
     }
     return { origin: voxels.origin, cell: voxels.cell, nz, len, at, palette, vox: out, inner, raise, ...(voxels.gameOrigin ? { gameOrigin: voxels.gameOrigin } : {}) };
@@ -107,8 +110,10 @@ const doorPlane = [[1, 2, 0, 3], [2, 5, 3, 4], [1, 5, 0, 4]] as const; // x：�
 class FaceBuffer {
   // 贴图发光（方块表的 textureGlow），写进第 4 个颜色字节
   readonly glow: Uint8Array;
-  constructor(glow: Uint8Array) {
+  readonly stride: number;
+  constructor(glow: Uint8Array, perFace: boolean) {
     this.glow = glow;
+    this.stride = perFace ? 4 : 16;
   }
   n = 0;
   // 组可能一直为空；第一次写入才分配，避免为没有用到的材质、朝向清零大数组。
@@ -119,7 +124,7 @@ class FaceBuffer {
   grow() {
     const capacity = this.pos.length ? this.pos.length / 12 * 2 : 256;
     const pos = new Int16Array(capacity * 12), uv = new Int16Array(capacity * 8);
-    const tex = new Uint16Array(capacity * 16), col = new Uint8Array(capacity * 16);
+    const tex = new Uint16Array(capacity * this.stride), col = new Uint8Array(capacity * this.stride);
     pos.set(this.pos);
     uv.set(this.uv);
     tex.set(this.tex);
@@ -139,15 +144,17 @@ class FaceBuffer {
       this.pos[(vertexBase + k) * 3 + 2] = Math.round(corners[k * 3 + 2] * posScale);
       this.uv[(vertexBase + k) * 2] = Math.round(uv[k * 2] * uvScale);
       this.uv[(vertexBase + k) * 2 + 1] = Math.round(uv[k * 2 + 1] * uvScale);
-      this.tex[(vertexBase + k) * 4] = t0;
-      this.tex[(vertexBase + k) * 4 + 1] = t1;
-      this.tex[(vertexBase + k) * 4 + 2] = otherTex;
-      this.tex[(vertexBase + k) * 4 + 3] = twoSided;
-      const colorAt = (vertexBase + k) * 4;
-      this.col[colorAt] = red;
-      this.col[colorAt + 1] = green;
-      this.col[colorAt + 2] = blue;
-      this.col[colorAt + 3] = 255 - this.glow[t0 & 4095];
+    }
+    const end = (this.n + 1) * this.stride;
+    for (let i = end - this.stride; i < end; i += 4) {
+      this.tex[i] = t0;
+      this.tex[i + 1] = t1;
+      this.tex[i + 2] = otherTex;
+      this.tex[i + 3] = twoSided;
+      this.col[i] = red;
+      this.col[i + 1] = green;
+      this.col[i + 2] = blue;
+      this.col[i + 3] = 255 - this.glow[t0 & 4095];
     }
     this.n++;
   }
@@ -164,14 +171,16 @@ class FaceBuffer {
 }
 const packFaceGroup = (bs: FaceBuffer[]): FaceGroup => {
   const faceCount = bs.reduce((s, b) => s + b.n, 0);
-  const out: FaceGroup = { n: faceCount, pos: new Int16Array(faceCount * 12), uv: new Int16Array(faceCount * 8), tex: new Uint16Array(faceCount * 16), col: new Uint8Array(faceCount * 16), segment: [0] };
+  const stride = bs[0]!.stride;
+  const out: FaceGroup = { n: faceCount, pos: new Int16Array(faceCount * 12), uv: new Int16Array(faceCount * 8), tex: new Uint16Array(faceCount * stride), col: new Uint8Array(faceCount * stride), segment: [0] };
+  if (stride === 4 && faceCount) out.perFace = true;
   let at = 0;
   for (const buffer of bs) {
     if (buffer.n) {
       out.pos.set(buffer.pos.subarray(0, buffer.n * 12), at * 12);
       out.uv.set(buffer.uv.subarray(0, buffer.n * 8), at * 8);
-      out.tex.set(buffer.tex.subarray(0, buffer.n * 16), at * 16);
-      out.col.set(buffer.col.subarray(0, buffer.n * 16), at * 16);
+      out.tex.set(buffer.tex.subarray(0, buffer.n * stride), at * stride);
+      out.col.set(buffer.col.subarray(0, buffer.n * stride), at * stride);
     }
     at += buffer.n;
     out.segment.push(at);
@@ -180,12 +189,16 @@ const packFaceGroup = (bs: FaceBuffer[]): FaceGroup => {
 };
 
 // 按一张方块表建出网格函数（单测传小表）；下面这些按体素值记的缓存跟着表走。模块导出的 buildSectionMesh 用默认方块表
-export const sectionMesher = (table: BlockTable) => {
+export const sectionMesher = (table: BlockTable, packBatches = false) => {
   const { voxelFromState, faceTable: FACES, textureGlow, blockNames, pickVariant, variants } = table;
   const { full: FULL, leaf: LEAF, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT } = table.blockProps;
 
   // 和 `keyGrid` 一样只作同步调用的暂存区；合组仍复制到独立数组，后续区段不会覆盖已返回的网格。保留各组的容量，省掉每个区段重新分配的开销。
-  const bufferSets = Array.from({ length: 7 }, () => Array.from({ length: groupCount }, () => new FaceBuffer(textureGlow)));
+  // 水和半透明仍走 three 逐网格路径。导出、离线分析和旧调用方保持逐顶点布局。
+  const bufferSets = Array.from({ length: 7 }, (_, group) => {
+    const packed = packBatches && (group < 3 || group === shadowOnly);
+    return Array.from({ length: groupCount }, () => new FaceBuffer(textureGlow, packed));
+  });
   // 半透明的同种剔面（见文件头）：体素值 → 方块（名字去掉属性）的号，0 = 还没算
   const baseIds = new Map<string, number>();
   const blockBaseCache = new Int32Array(FACES.length);
@@ -355,6 +368,16 @@ export const sectionMesher = (table: BlockTable) => {
   let keyGrid = new Float64Array(0);
   let faceGrid = new Int32Array(0);
   // 记录各行曾写入的 u 范围，合并时不用把整块体积里的空格再扫六遍；行尾为 0 表示空行，扫描后重置供下个区段复用。
+  // 高区段有大量空行。只有首次写入时才给整行分配连续格，扫描顺序仍按朝向和层。
+  let rowOffset = new Int32Array(0);
+  const reserveCells = (count: number) => {
+    const size = Math.max(count, 65536, Math.ceil(keyGrid.length * 1.5));
+    const keys = new Float64Array(size), faces = new Int32Array(size);
+    keys.set(keyGrid);
+    faces.set(faceGrid);
+    keyGrid = keys;
+    faceGrid = faces;
+  };
   let rowStart = new Int32Array(0);
   let rowEnd = new Int32Array(0);
   const STONE = voxelFromState('minecraft:stone'); // 体素块下面当实心
@@ -453,15 +476,10 @@ export const sectionMesher = (table: BlockTable) => {
     const neighborOffset = [1, -1, nx, -nx, sz, -sz];
     const Ni = nx - 2 * apron, Nj = ny - 2 * apron;
     const dims = [Ni, Nj, nz];
-    const cells = 6 * Ni * Nj * nz;
-    if (keyGrid.length < cells) {
-      keyGrid = new Float64Array(cells);
-      faceGrid = new Int32Array(cells);
-    }
-    const volume = Ni * Nj * nz;
-    const dirBase = [0, volume, volume * 2, volume * 3, volume * 4, volume * 5];
+    let nextCell = 0;
     const rowCount = 2 * Ni * nz + 4 * Nj * nz;
     if (rowEnd.length < rowCount) {
+      rowOffset = new Int32Array(rowCount);
       rowStart = new Int32Array(rowCount);
       rowEnd = new Int32Array(rowCount);
     }
@@ -590,9 +608,14 @@ export const sectionMesher = (table: BlockTable) => {
             if (faces[faceOff + 29] && !dx && !dy && !dz && faces[faceOff + 5] < 2) {
               const uCell = dir < 2 ? j - apron : i - apron;
               const rowInDir = dir < 2 ? (i - apron) * nz + k : dir < 4 ? (j - apron) * nz + k : k * Nj + j - apron;
-              const cell = dirBase[dir] + rowInDir * (dir < 2 ? Nj : Ni) + uCell;
               const row = dirRowBase[dir] + rowInDir;
-              if (!rowEnd[row] || uCell < rowStart[row]) rowStart[row] = uCell;
+              if (!rowEnd[row]) {
+                rowOffset[row] = nextCell;
+                nextCell += dir < 2 ? Nj : Ni;
+                if (nextCell > keyGrid.length) reserveCells(nextCell);
+                rowStart[row] = uCell;
+              } else if (uCell < rowStart[row]) rowStart[row] = uCell;
+              const cell = rowOffset[row] + uCell;
               if (uCell >= rowEnd[row]) rowEnd[row] = uCell + 1;
               // 键：合并签名、贴图、叠加层、染色、类别、是不是裙边都一样才并（数值放得下 53 位：10 + 14 + 12 + 12 + 3 + 1 + 1）
               const tk = faceSet !== shadowOnly && (faces[faceOff + 4] || t1 !== 65535) && ti >= 0 ? ti : 4095;
@@ -662,26 +685,26 @@ export const sectionMesher = (table: BlockTable) => {
         const ua = faceAxes[dir][0], va = faceAxes[dir][1];
         const uSize = dims[ua], Vn = dims[va], sliceCount = dims[dir >> 1];
         for (let slice = 0; slice < sliceCount; slice++) {
-          const base = dirBase[dir] + slice * uSize * Vn;
           const rowBase = dirRowBase[dir] + slice * Vn;
           for (let vv = 0; vv < Vn; vv++) {
             const row = rowBase + vv, rowEndU = rowEnd[row];
             if (!rowEndU) continue;
             rowEnd[row] = 0;
             for (let uu = rowStart[row]; uu < rowEndU; uu++) {
-              const c0 = base + vv * uSize + uu;
+              const c0 = rowOffset[row] + uu;
               const key = keyGrid[c0];
               if (!key) continue;
               let width = 1;
               while (uu + width < uSize && keyGrid[c0 + width] === key) width++;
               let height = 1;
               grow: while (vv + height < Vn) {
-                const rowCell = c0 + height * uSize;
+                if (!rowEnd[row + height]) break;
+                const rowCell = rowOffset[row + height] + uu;
                 for (let t = 0; t < width; t++) if (keyGrid[rowCell + t] !== key) break grow;
                 height++;
               }
               for (let t = 0; t < height; t++) {
-                const rowCell = c0 + t * uSize;
+                const rowCell = rowOffset[row + t] + uu;
                 for (let x = 0; x < width; x++) keyGrid[rowCell + x] = 0;
               }
               // 代表面：左下那格的面，按它的角和 uv 推出整块的角和 uv（贴图每格重复，uv 按格数拉长）

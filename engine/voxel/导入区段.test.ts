@@ -101,3 +101,16 @@ describe('导入区段', () => {
     expect(importedSectionVoxels(data, context({ info, cutBoxes, flattenAreas })).vox).toEqual(main.vox);
   });
 });
+
+it('以格心判粗级邻圈，挖框上界不含；整平新添的高度仍会挖', () => {
+  const coarse = { ...section(), L: 1 };
+  const atEdge = (boxes: number[]) => importedSectionVoxels(coarse, context({ info, cutBoxes: [{ boxes, 留: null }], flattenAreas: [] }));
+  const edge = atEdge([-1, -1, 0, 1, 1, 8]);
+  expect(edge.carveMask?.[0]).toBe(1);
+  expect(edge.vox[at(1, 1, 0)]).toBe(1);
+  expect(atEdge([-9, -9, 0, -1, -1, 8]).carveMask).toBeUndefined();
+  expect(atEdge([129, 129, 0, 131, 131, 8]).carveMask?.[cols * cols - 1]).toBe(1);
+  const high = importedSectionVoxels(section(), context({ info, cutBoxes: [{ boxes: [9, 9, 6, 10, 10, 7], 留: null }], flattenAreas }));
+  expect(high.vox[at(10, 10, 6)]).toBe(0);
+  expect(high.vox[at(10, 10, 5)]).not.toBe(0);
+});

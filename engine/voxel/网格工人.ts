@@ -1,8 +1,10 @@
 // 网格工人：在 Web Worker 里跑 区段出网格（见 网格池.ts）。收体素块，回区段网格和四条边列（拼缝用）；收两条边列，回拼缝（网格.ts 文件头）。类型数组都转交、不拷贝。
-import { buildSectionMesh, buildSeamMesh, sectionEdges, type EdgeStrip, type SectionMesh } from './网格.ts';
+import { sectionMesher, sectionEdges, type EdgeStrip, type SectionMesh } from './网格.ts';
+import { defaultBlockTable } from './真实方块表.ts';
 import type { VoxelGrid } from './生成.ts';
 
 const materialKeys = ['实心', '镂空', '实心树叶', '水', '花草', '半透明', 'shadowPlanes'] as const;
+const { buildSectionMesh, buildSeamMesh } = sectionMesher(defaultBlockTable, true);
 
 export type MeshJob = { id: number; V: VoxelGrid; 实心树叶: boolean } | { id: number; seam: { a: EdgeStrip; b: EdgeStrip; side: number }; 实心树叶: boolean };
 

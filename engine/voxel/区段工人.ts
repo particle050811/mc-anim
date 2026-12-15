@@ -28,6 +28,8 @@ const run = async (msg: Extract<WorkerMessage, { type: '取' }>): Promise<Worker
     const ctx = part.ctx === undefined ? undefined : contexts.get(part.ctx);
     if (ctx) {
       voxels = importedSectionVoxels(data, ctx);
+      // 整平和群系改色会追加色板，必须完成后才能按最终索引宽度转交。烘焙和可写区段仍用 16 位。
+      if (voxels.palette.length <= 256) voxels.vox = new Uint8Array(voxels.vox);
       transfers.push(voxels.vox.buffer as ArrayBuffer);
       if (voxels.carveMask) transfers.push(voxels.carveMask.buffer as ArrayBuffer);
       if (voxels.floorRaise) transfers.push(voxels.floorRaise.buffer as ArrayBuffer);

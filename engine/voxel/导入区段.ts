@@ -32,13 +32,19 @@ const carveOut = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, c
     Math.max(0, Math.ceil((lo - o) / cellM - 0.5 + off)),
     Math.min(n - 1, Math.ceil((hi - o) / cellM - 0.5 + off) - 1),
   ];
+  let filledBefore: Uint8Array | undefined;
   for (const { boxes: [x0, y0, z0, x1, y1, z1], 留: keepRe } of cutBoxes) {
+    // 一处地标可有上千个挖框。按整平后格子中心的范围排除远框，邻圈也在内。
+    if (x1 <= origin[0] - .5 * cellM || x0 > origin[0] + (nx - 1.5) * cellM ||
+        y1 <= origin[1] - .5 * cellM || y0 > origin[1] + (ny - 1.5) * cellM) continue;
     const [a0, a1] = cellRange(x0, x1, origin[0], 1, nx);
     const [b0, b1] = cellRange(y0, y1, origin[1], 1, ny);
     const [k0, k1] = cellRange(z0, z1, origin[2], 0, nz);
-    if (a0 > a1) continue; // 不跳过的话 fill 的终点算出负数，会从数组末尾倒着数、清掉一大片
+    if (a0 > a1 || b0 > b1 || k0 > k1) continue;
+    // 只有真正挖到格子才需前后扫列，第一刀之前记一次即可。
+    filledBefore ??= filledColumns(voxels);
     // 挖过的列最高那块整格方块可能不是海底了，海底层不再算
-    if (voxels.floorRaise && k0 <= k1) for (let j = b0; j <= b1; j++) voxels.floorRaise.fill(0, j * nx + a0, j * nx + a1 + 1);
+    if (voxels.floorRaise) for (let j = b0; j <= b1; j++) voxels.floorRaise.fill(0, j * nx + a0, j * nx + a1 + 1);
     if (!keepRe) {
       for (let k = k0; k <= k1; k++) for (let j = b0; j <= b1; j++) vox.fill(0, (k * ny + j) * nx + a0, (k * ny + j) * nx + a1 + 1);
       continue;
@@ -52,6 +58,7 @@ const carveOut = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, c
           if (!keepByPalette[vox[at]]) vox[at] = 0;
         }
   }
+  return filledBefore;
 };
 
 // 每列有没有方块（1 = 有），下标 y * nx + x
@@ -166,8 +173,7 @@ export const importedSectionVoxels = (data: SectionData, ctx: SectionContext, ta
   const { info, tables, cutBoxes, flattenAreas } = ctx;
   const voxels = flattenAreas.length ? flatten(sectionToVoxels(data, tables), info, flattenAreas, table) : sectionToVoxels(data, tables);
   // 记下整列挖空的列（`体素块` 的 `挖空`）：主世界地形把整列空气当成「区块没生成」拿远景补上，不记的话地标网格里会长出远景的草地和树
-  const filledBefore = cutBoxes.length ? filledColumns(voxels) : null;
-  carveOut(voxels, data, info, cutBoxes);
+  const filledBefore = carveOut(voxels, data, info, cutBoxes);
   if (filledBefore) {
     const filledAfter = filledColumns(voxels);
     const carvedCols = filledBefore.map((v, c) => (v && !filledAfter[c] ? 1 : 0));

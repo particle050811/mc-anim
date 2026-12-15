@@ -39,7 +39,7 @@ export type BatchItem = {
   面: number;
   shortIndex: boolean; // 用 16 位共用索引
   segment: number[]; // 各朝向组的起点（面号），见 网格.ts
-  upload: () => void; // 第一次被哪个视锥碰到才传顶点
+  upload: (index: number) => void; // 第一次用到该属性才传，纯阴影遍通常只需要位置
   origin: number[]; // 体素块原点（世界组里的坐标，米）
   scale: number; // 顶点整数 → 米
   boundingSphere: THREE.Sphere; // 包围球（世界组里的坐标）
@@ -49,25 +49,46 @@ export type BatchItem = {
 
 const _matrix = new THREE.Matrix4();
 const identityQuat = new THREE.Quaternion();
+// 工人按面传来的贴图和颜色分量在四角相同。WebGL 的 bufferData 同步取走数据，下一属性可复用暂存区。
+// 按整字拷贝，不做颜色归一化或重新量化，送到 GPU 的字节跟逐顶点版一致。
+let scratch = new Uint32Array(0);
+const expandFaceData = (data: VertexArray) => {
+  const src = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+  const size = src.length * 4;
+  if (scratch.length < size) scratch = new Uint32Array(Math.max(size, scratch.length * 2));
+  if (data instanceof Uint8Array) {
+    for (let i = 0, j = 0; i < src.length; i++, j += 4) {
+      scratch[j] = scratch[j + 1] = scratch[j + 2] = scratch[j + 3] = src[i]!;
+    }
+    return new Uint8Array(scratch.buffer, 0, data.length * 4);
+  }
+  for (let i = 0, j = 0; i < src.length; i += 2, j += 8) {
+    scratch[j] = scratch[j + 2] = scratch[j + 4] = scratch[j + 6] = src[i]!;
+    scratch[j + 1] = scratch[j + 3] = scratch[j + 5] = scratch[j + 7] = src[i + 1]!;
+  }
+  return new Uint16Array(scratch.buffer, 0, data.length * 4);
+};
 export const buildBatchItem = (ctx: WebGL2RenderingContext, group: FaceGroup, isPlant: boolean, origin: number[], k: number, box: number[], game?: [number, number, number]): BatchItem => {
-  const attributeArrays: VertexArray[] = [group.pos, group.uv, group.tex, group.col];
+  const perFace = group.perFace;
+  const pending: (VertexArray | null)[] = [group.pos, group.uv, group.tex, group.col];
   const attributes = [vertexAttribute(ctx, group.pos, 3), vertexAttribute(ctx, group.uv, 2), vertexAttribute(ctx, group.tex, 4), vertexAttribute(ctx, group.col, 4, true)];
+  if (perFace) attributes[2]!.count = attributes[3]!.count = group.n * 4;
   // 包围球照原来网格的算法算（先按顶点整数单位给，再乘模型矩阵），z 排序、视锥剔除的数和原来逐位一样
   const boundingSphere = new THREE.Sphere(
     new THREE.Vector3(((box[0] + box[3]) / 2 - origin[0]) * k, ((box[1] + box[4]) / 2 - origin[1]) * k, ((box[2] + box[5]) / 2 - origin[2]) * k),
     (Math.hypot(box[3] - box[0], box[4] - box[1], box[5] - box[2]) / 2) * k,
   ).applyMatrix4(_matrix.compose(new THREE.Vector3(origin[0], origin[1], origin[2]), identityQuat, new THREE.Vector3(1 / k, 1 / k, 1 / k)));
   // 传完不留数组的引用：CPU 这边那份归 世界.tsx 的 `kept` 管，被它挤掉就该放
-  let pendingUpload: VertexArray[] | null = attributeArrays;
   return {
     attributes,
     面: group.n,
     shortIndex: isPlant && group.n <= plantShortFaceLimit,
     segment: group.segment,
-    upload: () => {
-      if (!pendingUpload) return;
-      for (let i = 0; i < 4; i++) uploadVertices(ctx, attributes[i]!, pendingUpload[i]!);
-      pendingUpload = null;
+    upload: (index) => {
+      const data = pending[index];
+      if (!data) return;
+      uploadVertices(ctx, attributes[index]!, perFace && index >= 2 ? expandFaceData(data) : data);
+      pending[index] = null;
     },
     origin: origin,
     scale: 1 / k,
@@ -141,6 +162,7 @@ const buildVao = (gl: WebGL2RenderingContext, batchItem: BatchItem, programLocs:
     const glPos = programLocs.位置[a]!;
     if (glPos < 0) continue;
     const attribute = batchItem.attributes[a]!;
+    if (!attribute.buffer) batchItem.upload(a);
     gl.bindBuffer(gl.ARRAY_BUFFER, attribute.buffer);
     gl.enableVertexAttribArray(glPos);
     gl.vertexAttribPointer(glPos, attribute.itemSize, attribute.type, attribute.normalized, 0, 0);
@@ -259,7 +281,6 @@ export class ClassBatch extends THREE.Mesh {
         }
       }
       if (!active) continue;
-      batchItem.upload();
       visible[count++] = i;
     }
     return count;
