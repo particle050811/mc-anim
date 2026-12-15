@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import { expandMeshes } from './方块网格展开.ts';
+import type { ExtraFaces } from './方块网格补面.ts';
 
-const sample = (quads: number, rect: number[], translucent = false) => {
+const sample = (quads: number, rect: number[], translucent = false, extra: ExtraFaces = { pos: [], uv: [], col: [], r: [] }) => {
   const data = new Uint8Array(quads * 4 * 28);
   const view = new DataView(data.buffer);
   for (let i = 0; i < quads * 4; i++) {
@@ -15,7 +16,7 @@ const sample = (quads: number, rect: number[], translucent = false) => {
   }
   const layers = [{ byteOffset: 0, name: translucent ? 'translucent' : 'solid', quads }];
   return expandMeshes({ vertexBytes: 28, rects: [rect], layers }, data, {
-    keep: [null], extra: [{ pos: [], uv: [], col: [], r: [] }], stats: {},
+    keep: [null], extra: [extra], stats: {},
   }, {})[0]!;
 };
 
@@ -30,6 +31,16 @@ it('图集矩形仅在能逐值还原时压窄，半透明顶点不丢透明度'
   const custom = sample(1, [0.12345, 0, 1, 1]);
   expect(custom.rect).toBeInstanceOf(Float32Array);
   expect(custom.rect[0]).toBe(Math.fround(0.12345));
+});
+
+it('混合半透明层保留原有补面通道，不把缺少透明度的补面改成实心', () => {
+  const mesh = sample(1, [0, 0, 1, 1], true, {
+    pos: [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], uv: [0, 0, 1, 0, 1, 1, 0, 1],
+    col: Array(12).fill(255), r: [1],
+  });
+  expect(mesh.cn).toBe(4);
+  expect(mesh.col[3]).toBe(Math.fround(38 / 255));
+  expect([...mesh.col.slice(16, 20)]).toEqual([1, 1, 1, 0]);
 });
 
 it('索引避开 WebGL2 的重启值，包围球与锁版 three 的计算相同', () => {

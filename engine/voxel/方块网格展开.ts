@@ -120,7 +120,6 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
         uv[i * 2] = ex.uv[j * 2];
         uv[i * 2 + 1] = ex.uv[j * 2 + 1];
         for (let k = 0; k < 3; k++) col[i * cn + k] = Math.pow(ex.col[j * 3 + k] / 255, 2.2);
-        if (cn === 4) col[i * cn + 3] = 1;
         const rectIdx = ex.r[j >> 2];
         if (rectIdx > 0) rect.set(atlas.values[rectIdx - 1], i * 4);
       }
