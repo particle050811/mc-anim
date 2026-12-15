@@ -26,7 +26,7 @@ import { registerCleanup } from '../环境/收尾.ts';
 import { openTempCheckout } from '../环境/开worktree.ts';
 import { sourceProof, matchingProof, readSourceFingerprints } from '../验收/旧帧摘要.ts';
 import { sha } from '../验收/帧流.ts';
-import { findRenderSource, commitExists, renderOldFrames, type RenderSource } from '../验收/旧代码出帧.ts';
+import { findRenderSource, commitExists, renderOldFrames, supportsSegmentSampling, type RenderSource } from '../验收/旧代码出帧.ts';
 import { findComposition, renderFramesSamePage, missingLocalTerrain } from '../渲/渲.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { segRenderEnv } from '../渲/地形注入.ts';
@@ -257,7 +257,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
     const imageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-认指纹-旧帧-'));
     const undoImageRoot = registerCleanup(() => fs.rmSync(imageRoot, { recursive: true, force: true }));
     try {
-      // 旧那边：同一个提交的段共用一个临时检出；帧号一样的段一次 verify frames（一次打包），帧号不一样的分开跑（verify frames 只收一份帧号）
+      // 旧那边同提交共用检出。支持按段抽样的版本一次准备清单和声音，同材质包共用浏览器，逐段回读核帧序。
       const oldSides = new Map<string, OldSide>();
       for (const [sourceCommit, group] of groupBy(plans, (x) => x.source.commit)) {
         const t0 = Date.now();
@@ -285,19 +285,23 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             return false;
           });
           if (misses.length < group.length) console.log(`== 旧检出完整指纹已核对，${group.length - misses.length} 段先比旧源帧摘要`);
-          for (const [, sameFrames] of groupBy(misses, (x) => x.frame.join(','))) {
+          const canSample = misses.length > 1 && supportsSegmentSampling(checkout.dir);
+          for (const [, batch] of groupBy(misses, (x) => canSample ? '按段抽样' : x.frame.join(','))) {
             const t1 = Date.now();
             const imageDir = path.join(imageRoot, String(oldSides.size));
             let result: Awaited<ReturnType<typeof renderOldFrames>>;
             try {
-              const hashesOnly = !o.freshSource && !sameFrames.some(expectDifferentBytes);
-              result = await renderOldFrames(checkout.dir, work, sameFrames.map((x) => x.segment.key), sameFrames[0]!.frame, imageDir, hashesOnly);
+              const hashesOnly = !o.freshSource && !batch.some(expectDifferentBytes);
+              const plan = canSample
+                ? { sampleCount: o.sampleCount, expected: new Map(batch.map((x) => [x.segment.key, x.frame])) }
+                : batch[0]!.frame;
+              result = await renderOldFrames(checkout.dir, work, batch.map((x) => x.segment.key), plan, imageDir, hashesOnly);
             } catch (e) {
-              for (const x of sameFrames) reject(`${x.segment.key}：旧代码（${sourceCommit.slice(0, 12)}）出帧失败：${(e as Error).message.split('\n')[0]}；不认，照常过期`);
+              for (const x of batch) reject(`${x.segment.key}：旧代码（${sourceCommit.slice(0, 12)}）出帧失败：${(e as Error).message.split('\n')[0]}；不认，照常过期`);
               continue;
             }
-            const sec = (Date.now() - t1) / 1000 / sameFrames.length + checkoutSec / group.length;
-            for (const x of sameFrames) {
+            const sec = (Date.now() - t1) / 1000 / batch.length + checkoutSec / group.length;
+            for (const x of batch) {
               const r = result.get(x.segment.key)!;
               if (r.fingerprint !== x.source.fingerprint) {
                 reject(`${x.segment.key}：${sourceCommit.slice(0, 12)} 今天算出的指纹是 ${r.fingerprint.slice(0, 16)}，不是旧切片那份 ${x.source.fingerprint.slice(0, 16)}（数据、资产或环境变过），旧代码重出的不是切片的画面；不认，照常过期`);

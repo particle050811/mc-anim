@@ -86,16 +86,24 @@ export const commitExists = (commit: string) => {
 
 export type OldFrames = { fingerprint: string; commitText: string; png: Map<number, string>; hashes: string[] };
 
+// 只使用原渲提交具备的命令。旧版没有 --sample 时仍传实际帧号，不借用当前版本的渲染代码。
+const frameCli = (dir: string) => {
+  const file = path.join(dir, 'pipeline', '验收', '命令.ts');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+};
+export const supportsSegmentSampling = (dir: string) => /verify frames [^\n]*--sample <n>/.test(frameCli(dir));
+type SamplePlan = { sampleCount: number; expected: ReadonlyMap<string, readonly number[]> };
+
 /**
  * 在旧检出里跑它的 anim verify frames，一次打包出这几段的同一批帧。支持 --no-images 时可只取每帧的 SHA-256。
  * 返回每段旧代码算出的指纹、摘要和需要留的 PNG 路径。基准记录读完就删，过闸、低优先、运行记录都照它自己的。
  */
-export const renderOldFrames = async (checkoutDir: string, work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string, hashesOnly = false): Promise<Map<string, OldFrames>> => {
+export const renderOldFrames = async (checkoutDir: string, work: string, segKeys: readonly string[], plan: readonly number[] | SamplePlan, imageDir: string, hashesOnly = false): Promise<Map<string, OldFrames>> => {
   const checkName = `认指纹-${process.pid}-${path.basename(imageDir)}`;
   const anim = path.join(checkoutDir, isWindows ? 'anim.cmd' : 'anim');
-  const cli = path.join(checkoutDir, 'pipeline', '验收', '命令.ts');
-  const noImages = hashesOnly && fs.existsSync(cli) && fs.readFileSync(cli, 'utf8').includes('--no-images');
-  const cmd = [anim, '--work', work, 'verify', 'frames', ...segKeys, '--frames', frames.join(','), '--save', checkName, ...(noImages ? ['--no-images'] : ['--keep-images', imageDir])];
+  const noImages = hashesOnly && frameCli(checkoutDir).includes('--no-images');
+  const pick = 'expected' in plan ? ['--sample', String(plan.sampleCount)] : ['--frames', plan.join(',')];
+  const cmd = [anim, '--work', work, 'verify', 'frames', ...segKeys, ...pick, '--save', checkName, ...(noImages ? ['--no-images'] : ['--keep-images', imageDir])];
   console.log(`== 旧代码出帧：${cmd.slice(1).join(' ')}`);
   const env: NodeJS.ProcessEnv = { ...process.env, ANIM_PURPOSE: '认指纹' };
   delete env[ancestorLockEnv];
@@ -105,6 +113,8 @@ export const renderOldFrames = async (checkoutDir: string, work: string, segKeys
     if (r.exitCode !== 0) throw new Error(`旧代码的 verify frames 失败（退出码 ${r.exitCode}），见上面的输出`);
     const out = new Map<string, OldFrames>();
     for (const segKey of segKeys) {
+      const frames = 'expected' in plan ? plan.expected.get(segKey) : plan;
+      if (!frames?.length) throw new Error(`没有 ${segKey} 的预期帧序`);
       const file = records.get(segKey);
       if (!file || !fs.existsSync(file)) throw new Error(`旧代码的 verify frames 没打出 ${segKey} 的基准记录`);
       const rec = readCheckRecord(file);

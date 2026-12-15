@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-旧代码出帧测试-'));
 process.env.ANIM_DATA = dataRoot;
 
-const { findRunRecordCommit, findRenderSource, renderOldFrames } = await import('./旧代码出帧.ts');
+const { findRunRecordCommit, findRenderSource, renderOldFrames, supportsSegmentSampling } = await import('./旧代码出帧.ts');
 const { writeFingerprint } = await import('../渲/母版.ts');
 const { masterDir } = await import('../环境/作品数据.ts');
 type SegStamp = import('./段签.ts').SegStamp;
@@ -96,5 +96,27 @@ echo "✓ \${seg}：2 帧 → $rec/$seg.tsv"
   });
   it('留图的旧版记录和图不一致时拒认', async () => {
     await expect(renderOldFrames(fakeCheckout(fp('e'), -1, true), work, [segKey], [0, 47], path.join(dataRoot, '图丁'))).rejects.toThrow('摘要不一致');
+  });
+  it('一次调用分开核不同段长的帧序，旧命令没有按段抽样能力时不误认', async () => {
+    const dir = fakeCheckout(fp('e'));
+    expect(supportsSegmentSampling(dir)).toBe(false);
+    const cli = path.join(dir, 'pipeline', '验收', '命令.ts');
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.writeFileSync(cli, '// verify frames <选择器…> [--frames <a-b|帧,帧>|--sample <n>] --save <名> [--no-images]');
+    expect(supportsSegmentSampling(dir)).toBe(true);
+    fs.writeFileSync(path.join(dir, 'anim'), `#!/bin/sh
+[ "$7" = --sample ] && [ "$8" = 2 ] && [ "\${11}" = --no-images ] || exit 2
+rec="${dataRoot}/run/逐帧校验/${work}/\${10}"; mkdir -p "$rec"
+for seg in "$5" "$6"; do
+  last=4; [ "$seg" = 乙 ] && last=10
+  printf '# 段\\t%s\\n# 指纹\\t%s\\n0\\t%s\\t1\\n%s\\t%s\\t1\\n' "$seg" "${fp('e')}" "${fp('a')}" "$last" "${fp('b')}" > "$rec/$seg.tsv"
+  printf '✓ %s：2 帧 → %s/%s.tsv\\n' "$seg" "$rec" "$seg"
+done
+`);
+    const expected = new Map([['甲', [0, 4]], ['乙', [0, 10]]]);
+    const run = () => renderOldFrames(dir, work, ['甲', '乙'], { sampleCount: 2, expected }, path.join(dataRoot, '图戊'), true);
+    expect((await run()).get('乙')!.hashes).toEqual([fp('a'), fp('b')]);
+    expected.set('乙', [0, 4]);
+    await expect(run()).rejects.toThrow('1/2 帧');
   });
 });
