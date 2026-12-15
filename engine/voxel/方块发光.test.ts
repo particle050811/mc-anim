@@ -24,6 +24,23 @@ const testTable = (() => {
 const { textureGlow, blockProps, voxelFromState } = buildBlockTable(testTable.blockTable as unknown as BlockTableData, buildBiomeColors(testTable.biomeColor));
 
 describe('贴图发光', () => {
+  it('按需拼多部件时保留面序，相同组合共用，随机候选也参与十字面和发光判定', () => {
+    const state = 'minecraft:jack_o_lantern';
+    const data: BlockTableData = {
+      贴图: ['侧面', '正面'],
+      面组: structuredClone(testTable.blockTable.面组.slice(0, 2)),
+      方块: { [state]: [12, null, 0, 1], 'minecraft:pumpkin': [12, null, 0] },
+      变体: { [state]: [0, [1, 0, 1], [1, 1, 0]] },
+    };
+    data.面组[1]![0]![0] = '斜面';
+    const table = buildBlockTable(data, buildBiomeColors(testTable.biomeColor));
+    expect(Array.from(table.textureGlow)).toEqual([0, 255]);
+    const first = table.voxelFromState(state + '#0'), second = table.voxelFromState(state + '#1');
+    expect(table.blockProps.cross[second]).toBe(1);
+    expect(table.faceTable[second]![2]).toBe(1);
+    expect(table.faceTable[first]![2]).toBe(0);
+    expect(table.faceTable[table.voxelFromState(state)]).toBe(table.faceTable[first]);
+  });
   it('模组方块借熔岩贴图，熔岩照样亮', () => expect(textureGlow[0]).toBe(255));
   it('南瓜侧面和南瓜灯共用，不亮；刻脸那面亮', () => expect([textureGlow[1], textureGlow[2]]).toEqual([0, 255]));
   it('火亮，方块的发光强度按状态给', () => {

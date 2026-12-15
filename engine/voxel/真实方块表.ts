@@ -118,13 +118,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const OPAQ = new Uint8Array(totalSize);
   const FACES: Float32Array[] = [new Float32Array(0)];
   const dirIndex = (s: string) => Math.max(-1, ['+x', '-x', '+y', '-y', '+z', '-z'].indexOf(s));
-  // 面组号一样的（随机模型的第一个候选和它的方块、各朝向共用部件的）共用一份：面表只读，各处按体素号的缓存不受影响；建表在主线程和每个工人里各跑一遍，省一半时间
-  const facesByGroups = new Map<string, Float32Array>();
-  const buildFaces = (groupIds: number[]) => {
-    const groupKey = groupIds.join(',');
-    const cached = facesByGroups.get(groupKey);
-    if (cached) return cached;
-    const faces = groupIds.flatMap((g) => DATA.面组[g]!); // 多部件的方块一个部件一组，拼起来
+  // 铁栏杆、栅栏等由少量面组拼出很多状态。几何只按原始面组计算一次。
+  const groups = DATA.面组.map((faces) => {
     const faceBuf = new Float32Array(faces.length * faceStride);
     faces.forEach((face, k) => {
       const base = k * faceStride;
@@ -157,12 +152,48 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       }
       faceBuf[base + 29] = full;
     });
-    facesByGroups.set(groupKey, faceBuf);
     return faceBuf;
-  };
-  const hasCrossFace = (faceBuf: Float32Array) => {
-    for (let base = 0; base < faceBuf.length; base += faceStride) if (faceBuf[base] === 6) return 1;
+  });
+  const groupCross = Uint8Array.from(groups, (faces) => {
+    for (let base = 0; base < faces.length; base += faceStride) if (faces[base] === 6) return 1;
     return 0;
+  });
+  const groupGlow = new Uint8Array(groups.length), groupVanillaDark = new Uint8Array(groups.length);
+  const GLOW = new Uint8Array(totalSize);
+  const joined = new Map<string, () => Float32Array>();
+  const registerFaces = (voxel: number, state: string, groupIds: number[]) => {
+    const glow = Math.round(blockGlow(state) * 255);
+    GLOW[voxel] = glow;
+    const dark = !glow && state.startsWith('minecraft:');
+    for (const id of groupIds) {
+      if (groupCross[id]) CROSS[voxel] = 1;
+      if (glow > groupGlow[id]!) groupGlow[id] = glow;
+      if (dark) groupVanillaDark[id] = 1;
+    }
+    if (groupIds.length <= 1) {
+      FACES[voxel] = groupIds.length ? groups[groupIds[0]!]! : FACES[0]!;
+      return;
+    }
+    // 同一组合、同一面序只拼一份。单组仍直接用数组，复合状态等画到它时才拼。
+    const key = groupIds.join(',');
+    let get = joined.get(key);
+    if (!get) {
+      let result: Float32Array | undefined;
+      get = () => {
+        if (result) return result;
+        const parts = groupIds.map((id) => groups[id]!);
+        const faces = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
+        let offset = 0;
+        for (const part of parts) {
+          faces.set(part, offset);
+          offset += part.length;
+        }
+        result = faces;
+        return result;
+      };
+      joined.set(key, get);
+    }
+    Object.defineProperty(FACES, voxel, { get, enumerable: true });
   };
   blockNames.forEach((stateName, i) => {
     const [flags, tintSpec, ...groupIds] = DATA.方块[stateName];
@@ -176,8 +207,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     SPIN[voxel] = flags & 32 ? 1 : 0;
     OFFS[voxel] = flags & 64 ? 1 : 0;
     PLANT[voxel] = !OCC[voxel] && CLS[voxel] !== 3 ? 1 : 0;
-    FACES[voxel] = buildFaces(groupIds as number[]);
-    CROSS[voxel] = hasCrossFace(FACES[voxel]);
+    registerFaces(voxel, stateName, groupIds);
     OPAQ[voxel] = FULL[voxel] || LEAF[voxel] ? 15 : CLS[voxel] >= 2 ? 1 : 0;
   });
   // 随机模型：真方块号 → 候选从第几个起（体素号 = 真方块数 + 它）、几个、模式；累加权重；每个号（含候选）是哪个真方块
@@ -201,8 +231,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       weightSum += weight;
       variantWeightEnd[nextVariant++] = weightSum;
       for (const props of [FULL, OCC, LEAF, AO, CLS, TINT, OFFS, PLANT, OPAQ]) props[v] = props[voxel]!;
-      FACES[v] = buildFaces(groupIds);
-      CROSS[v] = hasCrossFace(FACES[v]);
+      registerFaces(v, stateName, groupIds);
       variantBase[v] = voxel;
     }
   }
@@ -226,19 +255,16 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   // 自发光（方块发光.ts）：每种方块 0～255；按贴图再取一份（贴图发光）：用到这张贴图的发光方块里最亮的，但原版有不发光的方块也用它就算不亮
   // （南瓜灯的侧面和南瓜共用，不亮；只有刻脸那面亮）。模组方块借原版贴图的不算（匠魂的 ichor_slime 借了熔岩贴图，不能因此让熔岩不亮）。
   // 网格把贴图发光写进顶点（网格.ts），合并键里本来就有贴图号，同一张贴图发光一样，合并不用另加键。随机模型的候选照它的方块算
-  const GLOW = new Uint8Array(totalSize);
   const textureGlowMax = new Uint8Array(DATA.贴图.length);
   const textureVanillaDark = new Uint8Array(DATA.贴图.length);
-  for (let voxel = 1; voxel < totalSize; voxel++) {
-    const stateName = blockNames[variantBase[voxel]! - 1]!;
-    GLOW[voxel] = Math.round(blockGlow(stateName) * 255);
-    const vanilla = stateName.startsWith('minecraft:');
-    const faceBuf = FACES[voxel];
+  for (let id = 0; id < groups.length; id++) {
+    if (!groupGlow[id] && !groupVanillaDark[id]) continue;
+    const faceBuf = groups[id]!;
     for (let base = 0; base < faceBuf.length; base += faceStride)
       for (const t of [faceBuf[base + 2], faceBuf[base + 3]]) {
         if (t < 0) continue;
-        if (GLOW[voxel]) textureGlowMax[t] = Math.max(textureGlowMax[t], GLOW[voxel]);
-        else if (vanilla) textureVanillaDark[t] = 1;
+        if (groupGlow[id]) textureGlowMax[t] = Math.max(textureGlowMax[t], groupGlow[id]);
+        if (groupVanillaDark[id]) textureVanillaDark[t] = 1;
       }
   }
   const textureGlow = textureGlowMax.map((g, t) => (textureVanillaDark[t] ? 0 : g));

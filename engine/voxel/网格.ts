@@ -190,7 +190,10 @@ const packFaceGroup = (bs: FaceBuffer[]): FaceGroup => {
 
 // 按一张方块表建出网格函数（单测传小表）；下面这些按体素值记的缓存跟着表走。模块导出的 buildSectionMesh 用默认方块表
 export const sectionMesher = (table: BlockTable, packBatches = false) => {
-  const { voxelFromState, faceTable: FACES, textureGlow, blockNames, pickVariant, variants } = table;
+  const { voxelFromState, faceTable, textureGlow, blockNames, pickVariant, variants } = table;
+  // 面表里有按需拼接的多部件状态。热循环只对每种方块查一次属性，之后访问普通数组。
+  const faceCache = new Array<Float32Array>(faceTable.length);
+  const facesOf = (voxel: number) => faceCache[voxel] ??= faceTable[voxel]!;
   const { full: FULL, leaf: LEAF, layer: CLS, tint: TINT, spin: SPIN, offset: OFFS, plant: PLANT } = table.blockProps;
 
   // 和 `keyGrid` 一样只作同步调用的暂存区；合组仍复制到独立数组，后续区段不会覆盖已返回的网格。保留各组的容量，省掉每个区段重新分配的开销。
@@ -201,12 +204,12 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   });
   // 半透明的同种剔面（见文件头）：体素值 → 方块（名字去掉属性）的号，0 = 还没算
   const baseIds = new Map<string, number>();
-  const blockBaseCache = new Int32Array(FACES.length);
+  const blockBaseCache = new Int32Array(faceTable.length);
   // 力场（条件面）：0 = 还没看，1 = 不是，2 + 连着的基本方向（6 位）= 是（板的面在 = 那个方向连着）
-  const ffCache = new Int16Array(FACES.length);
+  const ffCache = new Int16Array(faceTable.length);
   const ffInfo = (voxel: number) => {
     if (ffCache[voxel]) return ffCache[voxel];
-    const faces = FACES[voxel];
+    const faces = facesOf(voxel);
     let conditional = false, primary = 0;
     for (let faceOff = 0; faceOff < faces.length; faceOff += faceStride) {
       const code = faces[faceOff + 5] >> 2;
@@ -225,20 +228,20 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   };
 
   // 城堡门：哪些体素号是（四种颜色都算，ConnectionLogic 认 validConnectors）
-  const doorCache = new Int8Array(FACES.length).fill(-1);
+  const doorCache = new Int8Array(faceTable.length).fill(-1);
   const isDoor = (voxel: number) => {
     if (doorCache[voxel] < 0) doorCache[voxel] = /^twilightforest:(pink|yellow|blue|violet)_castle_door(\[|$)/.test(blockNames[variants.base[voxel]! - 1] ?? '') ? 1 : 0;
     return doorCache[voxel] === 1;
   };
   // 台阶并色用的「另一面」（见 面组 的贴图）：朝 d 的面配的贴图号 + 4096 × 乘染色。侧面（d 0～3）配顶面，顶面（d 4）配第一个侧面，别的 65535
   // 体素号连续且方块表不变，用定长表替代每个输出面的 Map 查找；0 留给未计算，实际贴图号加一保存。
-  const otherFaceCache = new Uint32Array(FACES.length * 2);
+  const otherFaceCache = new Uint32Array(faceTable.length * 2);
   const otherFaceTex = (voxel: number, dir: number) => {
     if (dir > 4) return 65535;
     const k = voxel * 2 + (dir === 4 ? 1 : 0);
     const cached = otherFaceCache[k];
     if (cached) return cached - 1;
-    const faces = FACES[voxel];
+    const faces = facesOf(voxel);
     let t = 65535;
     for (let faceOff = 0; faceOff < faces.length; faceOff += faceStride)
       if (dir === 4 ? faces[faceOff] < 4 : faces[faceOff] === 4) {
@@ -252,10 +255,10 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   // 配对：都不沿轴或朝向相反，四个角重合、绕向相反，贴图、叠加、染色、远处另一面都一样，都不剔；背面的 v 和正面逐角相同，u 逐角相同或者逐角加起来是同一个数 S。
   // 配不上的（向日葵正反两张贴图、u v 换了轴的）两张照旧各出各的。只配花草：别的材质单面画。
   // 拼缝跳格用：第 s 位 = 有朝 s 或剔面方向朝 s 的面（拼缝可能要出的），第 4 + s 位 = 有朝 s 但剔面方向不朝 s 的面（邻居挡住也可能出的）
-  const seamKindCache = new Int16Array(FACES.length).fill(-1);
+  const seamKindCache = new Int16Array(faceTable.length).fill(-1);
   const seamKind = (voxel: number) => {
     if (seamKindCache[voxel] >= 0) return seamKindCache[voxel];
-    const faces = FACES[voxel];
+    const faces = facesOf(voxel);
     let bits = 0;
     for (let f = 0; f < faces.length / faceStride; f++) {
       const dir = faces[f * faceStride], cullDir = faces[f * faceStride + 1];
@@ -266,7 +269,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   };
   const twoSidedCache: Int32Array[] = [];
   const buildTwoSided = (voxel: number) => {
-    const faces = FACES[voxel];
+    const faces = facesOf(voxel);
     const nf = faces.length / faceStride;
     const table = new Int32Array(nf);
     twoSidedCache[voxel] = table;
@@ -306,7 +309,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   // 用 Float64 保存差值，保持 JS 数值计算的精度和乘加顺序。
   const mergedUvCache: Float64Array[] = [];
   const buildMergedUv = (voxel: number) => {
-    const faces = FACES[voxel];
+    const faces = facesOf(voxel);
     const table = new Float64Array(faces.length / faceStride * 6);
     for (let faceOff = 0; faceOff < faces.length; faceOff += faceStride) {
       if (!faces[faceOff + 29]) continue;
@@ -338,7 +341,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
   // 着色器挑随机模型的（见文件头）另一套签名，带套号
   const mergeSigExactCache: Int32Array[] = [];
   const buildMergeSig = (voxel: number, exactSet = 0) => {
-    const faces = FACES[voxel];
+    const faces = facesOf(voxel);
     const uvTable = mergedUvCache[voxel] || buildMergedUv(voxel);
     const twoSided = twoSidedCache[voxel] || buildTwoSided(voxel);
     const sig = new Int32Array(faces.length / faceStride);
@@ -527,7 +530,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
           // 面从挑到的候选取（属性和方块一样，见 真实方块表.ts）
           const exactSet = game ? shaderSet[voxel]! : 0;
           const fv = game && variants.count[voxel] && !exactSet ? pickVariant(voxel, gx0 + i, gy0 + k, gz0 - j) : voxel;
-          const faces = FACES[fv];
+          const faces = facesOf(fv);
           const nf = faces.length / faceStride;
           const twoSided = twoSidedCache[fv] || buildTwoSided(fv);
           let cellExtra = -1; // 力场这一格连着的方向，用到才算
@@ -709,7 +712,7 @@ export const sectionMesher = (table: BlockTable, packBatches = false) => {
               }
               // 代表面：左下那格的面，按它的角和 uv 推出整块的角和 uv（贴图每格重复，uv 按格数拉长）
               const vf = faceGrid[c0];
-              const faces = FACES[vf >> 6];
+              const faces = facesOf(vf >> 6);
               const faceOff = (vf & 63) * faceStride;
               const normalAxis = dir >> 1;
               const isLiquidTop = dir === 4 && CLS[vf >> 6] === 3;
