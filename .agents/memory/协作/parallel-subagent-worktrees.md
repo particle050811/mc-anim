@@ -1,6 +1,6 @@
 ---
 name: parallel-subagent-worktrees
-description: 派并行子 Agent 时文档没写的经验：整合分支、任务书点名新工具、合并核查、协作浪费实测和没定的事、交给 Gemini 怎么交和审、资源；派子 Agent、交接、合并前读
+description: 派并行子 Agent 时文档没写的经验：只读复核、独立改动、合并核查、跨会话交接与资源；派子 Agent、交接、合并前读
 type: project
 ---
 
