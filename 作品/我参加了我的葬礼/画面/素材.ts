@@ -13,21 +13,20 @@ import s7Bg from 'asset:画面/我参加了我的葬礼/s7-bg';
 import s8Bg from 'asset:画面/我参加了我的葬礼/s8-bg';
 import s8Fg from 'asset:画面/我参加了我的葬礼/s8-fg';
 
-// 分镜按需读取，避免开场就展开其余镜头的整张底图。每张图的同步地址由打包模块缓存。
 export const art = {
-  get s1Bg() { return s1Bg; },
+  s1Bg,
   /** 原版 MC 旁观者模式无头盔无身体半透明天穹星辉眼纯头颅，全片镜 1 / 镜 2 / 镜 4 / 镜 7 完全统一复用 */
-  get spectatorHead() { return s1Fg; },
-  get s2Bg() { return s2Bg; },
-  get s3Bg() { return s3Bg; },
-  get s3Fg() { return s3Fg; },
-  get s4Bg() { return s4Bg; },
+  spectatorHead: s1Fg,
+  s2Bg,
+  s3Bg,
+  s3Fg,
+  s4Bg,
   /** 镜 4 左侧挥剑斩杀天穹的头号通缉犯白昼（附魔下界合金剑 + 雪白碎刘海遮眼 + 黑西装红领带） */
-  get s4Baizhou() { return s4Baizhou; },
-  get s4Fg() { return s4Fg; },
-  get s5Bg() { return s5Bg; },
-  get s6Bg() { return s6Bg; },
-  get s7Bg() { return s7Bg; },
-  get s8Bg() { return s8Bg; },
-  get s8Fg() { return s8Fg; },
+  s4Baizhou,
+  s4Fg,
+  s5Bg,
+  s6Bg,
+  s7Bg,
+  s8Bg,
+  s8Fg,
 } as const;
