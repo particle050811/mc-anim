@@ -61,7 +61,7 @@ export const readMachineSnapshotParallel = async (runCommand = runAsync, readThe
         runCommand('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level']),
         runCommand('ps', ['-A', '-o', 'pid=,ppid=,rss=,command=']),
         runCommand('ioreg', ['-r', '-c', 'AGXAccelerator', '-l']),
-        Promise.resolve().then(readThermal).catch(noTempReading),
+        Promise.resolve().then(() => readThermal()).catch(noTempReading),
     ]);
     const n = Number(pressure.trim());
     return buildSnapshot(vm!, ps!, io!, heat!, vm ? Math.round(parseVmStat(vm, os.totalmem()) / os.totalmem() * 100) : null, sw ? parseSwap(sw).used : null, [1, 2, 4].includes(n) ? n : null);

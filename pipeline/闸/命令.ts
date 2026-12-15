@@ -58,13 +58,15 @@ export const runScheduler = async (args: string[], env?: SchedulerEnv, output: (
     if (cmd === 'estimate') {
         if(!rest.length)throw new UsageError('estimate 要给选择器');
         const {selectSegs}=await import('../清单/清单.ts');
+        const {workName}=await import('../环境/作品.ts');
         // 不经 渲/段产物.ts：它的闭包里有 Remotion（资源闸的闭包不许有）
         const {segFrameCount}=await import('../../engine/段/段定义.ts');
         const {filmProfile}=await import('../渲/设置.ts');
         const segments=await selectSegs(rest),s=readState(e),runDir=path.dirname(e.logDir),level=p.value['--level']??'视频',aheadWait=waitAhead(queueOccupancy(s,'渲染'),s.timestamp);
         // 渲段的明细按切片的输出帧记，预计也按输出帧数算
         const outputFrames=(t:(typeof segments)[number])=>segFrameCount(t.segment,filmProfile().fps);
-        output(JSON.stringify({前方约秒:aheadWait.sec,未知按下界:aheadWait.unresolved,level: level,segment:segments.map(t=>({segment:t.key,render纯跑秒:estimate({kind:'render',segment:t.key,frameCount:outputFrames(t),level: level},runDir),still一帧秒:estimate({kind:'still',segment:t.key,frameCount:1,level: level},runDir)})),note:'未知显示 null；无预计的票按 23 秒下界，不承诺完成时刻'}));
+        const work = workName();
+        output(JSON.stringify({前方约秒:aheadWait.sec,未知按下界:aheadWait.unresolved,level: level,segment:segments.map(t=>({segment:t.key,render纯跑秒:estimate({kind:'render',work,segment:t.key,frameCount:outputFrames(t),level: level},runDir),still一帧秒:estimate({kind:'still',work,segment:t.key,frameCount:1,level: level},runDir)})),note:'未知显示 null；无预计的票按 23 秒下界，不承诺完成时刻'}));
         return 0;
     }
     if (cmd === 'watch') {

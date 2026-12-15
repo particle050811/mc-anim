@@ -134,3 +134,14 @@ describe('渲染明细', () => {
     expect(fs.existsSync(file!)).toBe(true);
   });
 });
+
+it('静帧和认指纹跳帧时，最慢帧用实际出图帧号，重复变体仍对到各自的等待', async () => {
+  const detail = new DetailCollector('still:作/段:视频');
+  const t = Date.now();
+  detail.frameDone(1, t, 94);
+  detail.frameDone(2, t + 15, 125);
+  detail.frameDone(3, t + 60, 107);
+  const result = (await detail.writeOut([], {}, dir)).detail;
+  expect(result.frame.map((x) => x.frame)).toEqual([94, 125, 107]);
+  expect(result.summary.slowestFrames[0]?.frame).toBe(107);
+});
