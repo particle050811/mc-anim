@@ -9,6 +9,7 @@ import { measureEbur128 } from '../资产/音频量.ts';
 const truePeakLimit = -1;
 const targetLoudness = -16;
 const sampleRate = 48000;
+type EncodeAudio = (margin: number, kbps: number, outPath: string) => void;
 
 /** 积分响度（LUFS）和真峰值（dBTP） */
 export const measureLoudness = (file: string) => {
@@ -19,30 +20,34 @@ export const measureLoudness = (file: string) => {
 
 /**
  * 整片声音拉响度（anim film 整段接、剪辑表出片共用）：整片一个固定增益拉到 −16 LUFS + 限幅，压 AAC 192k 量真峰值，超 −1 dBTP 就压低限幅重做（最多 4 次）。
- * 返回压好的 m4a、量的数；progress 给分享版按同样的增益、限幅另压声音（compressShareAudio）
+ * 返回压好的 m4a、量的数；encodeAudio 给分享版按同样的增益、限幅另压声音（compressShareAudio）
  */
 export const normalizeFilmSound = (unnormalizedPath: string, workDir: string) => {
   const ffmpeg = config('ffmpeg');
   const loudness = measureLoudness(unnormalizedPath);
   const silent = !Number.isFinite(loudness.lufs) || loudness.lufs < -70;
   const gain = silent ? 0 : targetLoudness - loudness.lufs;
-  const normalizedPath = path.join(workDir, '全片声音.wav');
   const finishedAudioPath = path.join(workDir, '全片声音.m4a');
   let margin = 0.5;
   let finalSound = loudness;
-  const progress = (levelDb: number, outPath: string) => {
+  const encodeAudio: EncodeAudio = (levelDb, kbps, outPath) => {
     const limit = 10 ** ((truePeakLimit - levelDb) / 20);
-    runCapture([ffmpeg, '-v', 'error', '-y', '-i', unnormalizedPath, '-vn', '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit.toFixed(4)}:attack=1:release=50:level=disabled:asc=0`, '-ar', String(sampleRate), '-c:a', 'pcm_s24le', outPath]);
+    // 直接把滤镜的浮点输出压 AAC 会改变采样。用 FFmpeg 的回环解码器保留原来的 24 位 PCM 量化，
+    // 第一条输出送空封装，第二条取同一进程里解出的采样，不为正片和分享版各写一份全长 WAV。
+    runCapture([ffmpeg, '-v', 'error', '-y', '-i', unnormalizedPath, '-map', '0:a:0',
+      '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit.toFixed(4)}:attack=1:release=50:level=disabled:asc=0`,
+      '-ar', String(sampleRate), '-c:a', 'pcm_s24le', '-f', 'null', '-',
+      '-dec', '0:0', '-filter_complex', '[dec:0]anull[aac]', '-map', '[aac]', '-c:a', 'aac', '-b:a', `${kbps}k`, outPath]);
   };
   for (let i = 0; i < 4; i++) {
-    progress(margin, normalizedPath);
-    runCapture([ffmpeg, '-v', 'error', '-y', '-i', normalizedPath, '-c:a', 'aac', '-b:a', '192k', finishedAudioPath]);
+    encodeAudio(margin, 192, finishedAudioPath);
     finalSound = measureLoudness(finishedAudioPath);
     console.log(`响度：原 ${loudness.lufs.toFixed(1)} LUFS → 加 ${gain.toFixed(1)} dB、限幅 ${(truePeakLimit - margin).toFixed(1)} dBFS → ${finalSound.lufs.toFixed(1)} LUFS、真峰值 ${finalSound.truePeak.toFixed(1)} dBTP`);
-    if (finalSound.truePeak <= truePeakLimit) break;
+    // 最后一次仍超峰时，清单必须记实际用过的限幅值。
+    if (finalSound.truePeak <= truePeakLimit || i === 3) break;
     margin += finalSound.truePeak - truePeakLimit + 0.2;
   }
-  return { loudness, silent, gain, margin, finalSound, finishedAudioPath, progress, manifestEntry: { sourceLufs: loudness.lufs, gainDb: Number(gain.toFixed(2)), limitDbfs: Number((truePeakLimit - margin).toFixed(2)), filmLufs: finalSound.lufs, truePeakDbtp: finalSound.truePeak } };
+  return { loudness, silent, gain, margin, finalSound, finishedAudioPath, encodeAudio, manifestEntry: { sourceLufs: loudness.lufs, gainDb: Number(gain.toFixed(2)), limitDbfs: Number((truePeakLimit - margin).toFixed(2)), filmLufs: finalSound.lufs, truePeakDbtp: finalSound.truePeak } };
 };
 
 // 分享版从成片压：段已按 BT.709 压好（渲/设置.ts，用户 11-05 定「成品颜色标签改成规范的」），这里只补标签
@@ -56,18 +61,15 @@ const shareVideoKbps = 2750;
 // 96k 真峰超规矩，用户 10-31 定 128k
 export const shareAudioKbps = 128;
 // AAC 的过冲不随码率、限幅单调变，声音差几十个样本也会差 0.5 dB（第 6-7 章量过），只能压完量：超 −1 dBTP 就压低限幅重压。只动分享版的声音，成片不变
-export const compressShareAudio = (progress: (margin: number, outPath: string) => void, startMargin: number, workDir: string) => {
-  const ffmpeg = config('ffmpeg');
-  const midPath = path.join(workDir, '分享声音.wav');
+export const compressShareAudio = (encodeAudio: EncodeAudio, startMargin: number, workDir: string) => {
   const outPath = path.join(workDir, '分享声音.m4a');
   let margin = startMargin;
   let truePeak = Infinity;
   for (let i = 0; i < 6; i++) {
-    progress(margin, midPath);
-    runCapture([ffmpeg, '-v', 'error', '-y', '-i', midPath, '-c:a', 'aac', '-b:a', `${shareAudioKbps}k`, outPath]);
+    encodeAudio(margin, shareAudioKbps, outPath);
     truePeak = measureLoudness(outPath).truePeak;
     console.log(`分享版声音：限幅 ${(truePeakLimit - margin).toFixed(1)} dBFS → 真峰值 ${truePeak.toFixed(1)} dBTP`);
-    if (truePeak <= truePeakLimit) break;
+    if (truePeak <= truePeakLimit || i === 5) break;
     margin += truePeak - truePeakLimit + 0.1;
   }
   return { sound: outPath, limitDbfs: truePeakLimit - margin };

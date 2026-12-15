@@ -133,7 +133,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   }
   const unnormalizedPath = path.join(dir, unnormalizedFile);
   runCaptureBytes([ffmpeg, '-v', 'error', '-y', '-f', 'f32le', '-ar', String(cutSampleRate), '-ac', '2', '-i', '-', '-c:a', 'flac', '-sample_fmt', 's16', unnormalizedPath], { input: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength) });
-  const { loudness, silent, margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
+  const { loudness, silent, margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
   if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
   timer('声音');
 
@@ -228,7 +228,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   let shareInfo: { kbps: number; MB: number; truePeak: number; limitDbfs: number } | null = null;
   const shareFile = path.join(dir, `${opts.name}-分享版1080p60.mp4`);
   if (opts.shareVersion) {
-    const shareAudio = compressShareAudio(progress, margin, workDir);
+    const shareAudio = compressShareAudio(encodeAudio, margin, workDir);
     shareInfo = { ...(await encodeShareVersion(filmPath, shareAudio.sound, shareFile)), truePeak: measureLoudness(shareFile).truePeak, limitDbfs: shareAudio.limitDbfs };
     if (shareInfo.truePeak > truePeakLimit) opts.runRecord.log('警告', `分享版真峰值 ${shareInfo.truePeak.toFixed(1)} dBTP，压低限幅 6 次还超过 ${truePeakLimit}`);
     opts.runRecord.artifacts.push(shareFile);
