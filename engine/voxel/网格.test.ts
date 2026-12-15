@@ -7,6 +7,7 @@ import { buildBlockTable, type BlockTableData } from './真实方块表.ts';
 import { pickWeighted } from './方块随机.ts';
 import { crossGroup, groupCount, meshFaceUpdates, sectionEdges, sectionMesher, skirtGroupStart, twoSidedGroup, type FaceGroup } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
+import { faceStride } from './面格式.ts';
 
 const testTable = (() => {
   // 一个整格方块的六个面：[朝向, 剔除方向, 贴图, 叠加, 染, 明暗, 四个角 xyz（1/16 格，从外面看 左上 右上 右下 左下）, 四个角 uv]
@@ -121,6 +122,30 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
+  it('六面直接写入和逐面挑选在树叶、染色、挡光线、裙边和拼缝上逐项一样', () => {
+    // 重复同一张可合并的面，让它走多面模型的逐面逻辑。后写的面会盖住同一格同向的第一张。
+    const faceTable = [...blockTable.faceTable];
+    for (const v of [stone!, dirt!, grassBlock!, leaf!, water!]) {
+      const f = faceTable[v]!;
+      if (f.length !== faceStride * 6 || !f[29]) continue;
+      const withExtra = new Float32Array(f.length + faceStride);
+      withExtra.set(f);
+      withExtra.set(f.subarray(0, faceStride), f.length);
+      faceTable[v] = withExtra;
+    }
+    const normal = sectionMesher(blockTable, true);
+    const general = sectionMesher({ faceTable, meshData: blockTable.meshData }, true);
+    const grid = makeSectionGrid(34, 4, (x, y, z) => z === 0 ? 1 : (x * y + z * 5) % 6);
+    const edges = sectionEdges(grid);
+    for (const solid of [true, false]) {
+      expect(normal.buildSectionMesh(grid, solid)).toEqual(general.buildSectionMesh(grid, solid));
+      for (let side = 0; side < 4; side++) {
+        const a = edges[side]!, b = edges[side ^ 1]!;
+        expect(normal.buildSeamMesh(a, b, side, solid)).toEqual(general.buildSeamMesh(a, b, side, solid));
+      }
+    }
+  });
+
   it('同一工人只传新模型，主网格与跨区段拼缝的面序和完整表一致', () => {
     const { take: update, rollback } = meshFaceUpdates(blockTable);
     const faces = new Array<Float32Array>(blockTable.faceTable.length);
