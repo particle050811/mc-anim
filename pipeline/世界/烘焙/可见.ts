@@ -9,7 +9,7 @@
 import type { SectionData, PackageInfo } from '../../../engine/voxel/区段包.ts';
 import type { VoxelLib } from '../体素库.ts';
 import { toColumnMajor, fromColumnMajor } from './区段编码.ts';
-import type { SectionSource } from './区段源.ts';
+import type { SectionSource, SourceSection } from './区段源.ts';
 
 // 同 engine/voxel/区段.ts 的 paddedSectionCols（pipeline 不静态引 engine 的非纯模块；VisibleEnv 开环境时对一遍）
 export const windowEdge = 66;
@@ -176,7 +176,10 @@ export class VisibleEnv {
   readonly record: VisibleRecord;
   private faithful = new Set<string>();
   private parentCache = new Map<string, ParentSection | null>();
-  private edgeCache = new Map<string, NeighborEdge | null>();
+  // 按块逐行转码时，一条边只会被同一个邻居问一次。同一段会从四边和自身反复访问，
+  // 只共享变换前的原始行程。每个工人限制字节，避免高山、全高下界让缓存随列高膨胀。
+  private originals = new Map<string, { data: SectionData; bytes: number }>();
+  private retainedBytes = 0;
   private source: SectionSource;
 
   constructor(voxelLib: VoxelLib, source: SectionSource, settings: VisibleSettings) {
@@ -204,14 +207,40 @@ export class VisibleEnv {
   inPreserve = (L: number, i: number, j: number) => this.faithful.has(`${L}/${i}/${j}`);
   get preservedSectionCount() { return [...this.faithful].filter((k) => { const [L, i, j] = k.split('/').map(Number); return this.source.has(L!, i!, j!); }).length; }
 
-  /** 从源包取一个区段（原样） */
-  取 = (L: number, i: number, j: number): SectionData | null => this.source.取(L, i, j);
+  private originalAt(i: number, j: number, read?: () => SectionData): SectionData | null {
+    const key = `${i}/${j}`;
+    const hit = this.originals.get(key);
+    if (hit) {
+      this.originals.delete(key);
+      this.originals.set(key, hit);
+      return hit.data;
+    }
+    const data = read ? read() : this.source.取(0, i, j);
+    if (!data) return null;
+    const bytes = data.palette.byteLength + data.runCounts.byteLength + data.paletteIndex.byteLength + data.runLengths.byteLength + (data.seabed?.byteLength ?? 0);
+    const limit = 16 * 1024 * 1024;
+    if (bytes <= limit) {
+      while (this.retainedBytes + bytes > limit) {
+        const first = this.originals.keys().next().value!;
+        this.retainedBytes -= this.originals.get(first)!.bytes;
+        this.originals.delete(first);
+      }
+      this.originals.set(key, { data, bytes });
+      this.retainedBytes += bytes;
+    }
+    return data;
+  }
+
+  readOriginal(section: SourceSection): SectionData {
+    const { L, i, j } = section.id;
+    return L === 0 ? this.originalAt(i, j, section.取)! : section.取();
+  }
 
   private parent = (i: number, j: number): ParentSection | null => {
     const k = `${i}/${j}`;
     let v = this.parentCache.get(k);
     if (v !== undefined) { this.parentCache.delete(k); this.parentCache.set(k, v); return v; }
-    const d = this.取(1, i, j);
+    const d = this.source.取(1, i, j);
     v = null;
     if (d) {
       const cm = toColumnMajor(d), occlusion = new Uint8Array(cm.length);
@@ -236,22 +265,14 @@ export class VisibleEnv {
     return (p.occlusion[column + Math.max(0, k1)]! & 3) !== 0;
   };
 
-  private neighborEdge = (L: number, i: number, j: number, side: number): NeighborEdge | null => {
-    const key = `${L}/${i}/${j}/${side}`;
-    let v = this.edgeCache.get(key);
-    if (v !== undefined) { this.edgeCache.delete(key); this.edgeCache.set(key, v); return v; }
-    const d = this.取(L, i, j);
-    v = d ? neighborEdgeOf(d, side, this.fullMask) : null;
-    if (this.edgeCache.size >= 512) this.edgeCache.delete(this.edgeCache.keys().next().value!);
-    this.edgeCache.set(key, v);
-    return v;
-  };
-
   /** 一个区段的变换。保真范围里的原样；什么都没改也原样（字节不变）。g0 的第 0、65 列是 fillRing 填的隔壁，改后的区段那一圈不存 */
   transform = (d: SectionData): { d: SectionData; changeRecord: TransformRecord | null; g0?: CellGrid; g?: CellGrid } => {
     if (this.inPreserve(d.L, d.i, d.j)) return { d, changeRecord: null };
     const g0 = toGrid(d, this.fullMask, this.fillId);
-    if (d.L === 0) fillRing(g0, (side, a, b) => this.neighborEdge(d.L, d.i + a, d.j + b, side));
+    if (d.L === 0) fillRing(g0, (side, a, b) => {
+      const neighbor = this.originalAt(d.i + a, d.j + b);
+      return neighbor && neighborEdgeOf(neighbor, side, this.fullMask);
+    });
     const hasNeighbor = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => this.hasSection(d.L, d.i + a!, d.j + b!));
     const { g, changeRecord } = applySafety(g0, hasNeighbor, (x, y, k, side) => this.parentBlocks(d.i, d.j, d.kBottom, x, y, k, side));
     if (!changeRecord.filled.length && !changeRecord.buriedCount && !changeRecord.核心边.length) return { d, changeRecord, g0, g };

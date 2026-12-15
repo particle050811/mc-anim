@@ -53,7 +53,7 @@ const transcode = ({ oldDir, 新: newDir, name: fileName, visible, fill }: Trans
   const segments: { id: SectionId; bytes: Uint8Array }[] = [];
   const result = emptyResult(fileName), { source, env: visibleEnv } = getSource(oldDir, fill, visible);
   for (const s of source.inTile(fileName)) {
-    let d = s.取();
+    let d = visibleEnv ? visibleEnv.readOriginal(s) : s.取();
     if (d.L !== s.id.L || d.i !== s.id.i || d.j !== s.id.j) throw new Error(`${fileName} 里区段 ${s.id.L}/${s.id.i}/${s.id.j} 解出来写的是 ${d.L}/${d.i}/${d.j}`);
     if (visibleEnv) {
       const r = visibleEnv.transform(d);
@@ -85,7 +85,7 @@ const compareCells = async ({ oldDir, 新: newDir, name: fileName, visible, fill
     const b = newSections.get(sectionKey(s.id));
     if (!b) throw new Error(`${fileName} 区段 ${sectionKey(s.id)}：新包里没有这个区段`);
     newSections.delete(sectionKey(s.id));
-    const original = s.取();
+    const original = visibleEnv ? visibleEnv.readOriginal(s) : s.取();
     const t0 = performance.now();
     const x = b.取();
     result.decodeMs += performance.now() - t0;

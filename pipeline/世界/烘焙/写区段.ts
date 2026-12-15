@@ -45,7 +45,7 @@ export class SectionWriter {
     const cellSize = 2 ** level.L;
     const padAtLevel = this.padCols >> level.L;
     const sectionsPerSide = this.tileCols / (sectionCells * cellSize); // 一块里一边几个区段
-    const runCounts = new Uint16Array(paddedSectionCols * paddedSectionCols);
+    const runCounts = new Uint16Array(sectionCells * sectionCells);
     let runPaletteIdx = new Uint16Array(1 << 16);
     let runLengths = new Uint16Array(1 << 16);
     for (let sj = 0; sj < sectionsPerSide; sj++)
@@ -71,8 +71,9 @@ export class SectionWriter {
         const usedEntries: number[] = [0];
         paletteIdx[0] = 0;
         let runCount = 0;
-        for (let localY = 0; localY < paddedSectionCols; localY++)
-          for (let localX = 0; localX < paddedSectionCols; localX++) {
+        // 高度范围沿用上面带邻圈的结果。格式 7 只存核心，按核心首次出现的顺序直接编号。
+        for (let localY = 1; localY <= sectionCells; localY++)
+          for (let localX = 1; localX <= sectionCells; localX++) {
             const levelCol = (gy0 + localY) * level.W + gx0 + localX;
             const r0 = runCount;
             const emitRun = (entry: number, len: number) => {
@@ -107,7 +108,7 @@ export class SectionWriter {
                 if (top < kBottom) break;
               }
             }
-            runCounts[localY * paddedSectionCols + localX] = runCount - r0;
+            runCounts[(localY - 1) * sectionCells + localX - 1] = runCount - r0;
           }
         for (const entry of usedEntries) paletteIdx[entry] = -1;
         const id = { L: level.L, i: ti * sectionsPerSide + si, j: tj * sectionsPerSide + sj };
@@ -116,9 +117,9 @@ export class SectionWriter {
         const st = this.levelStats[level.L]!;
         st.count++;
         st.bytes += packed.length;
-        st.rawBytes += 36 + (palette.length + paddedSectionCols * paddedSectionCols + 2 * runCount) * 2; // 不压缩时的大小
+        st.rawBytes += 36 + (palette.length + runCounts.length + 2 * runCount) * 2; // 不压缩时的大小
         st.runCount += runCount;
-        st.cellCount += paddedSectionCols * paddedSectionCols * nz;
+        st.cellCount += runCounts.length * nz;
       }
   }
 
