@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { decodeColumnSegments, encodeColumnSegments, type UnpackedColumnSegmentRegion } from './列段.ts';
+import { decodeColumnSegments, encodeColumnSegments, indexRegion, type ColumnSegmentRegion, type UnpackedColumnSegmentRegion } from './列段.ts';
 import { regionFileName } from './存档.ts';
 import { mcaFormat, type SaveFormat } from './存档格式.ts';
 
@@ -22,6 +22,12 @@ export type RegionTransform = (r: UnpackedColumnSegmentRegion) => UnpackedColumn
 
 // 缓存键（区域文件 sha256 接种子、读法版本）按「路径、大小、修改时间、种子」记在进程里：同一个存档常有两个区域源（套编辑的和编辑读原样的），共用一份
 const keyTable = new Map<string, string>();
+
+// 键仍标识解压后的列段。沿用已经存在的旧缓存，不为换压缩算法再写一份。
+const columnCachePath = (prefix: string) => {
+  const current = `${prefix}.列段.zst`, legacy = `${prefix}.列段`;
+  return fs.existsSync(current) ? current : fs.existsSync(legacy) ? legacy : null;
+};
 
 export class RegionSource {
   private cache = new Map<string, UnpackedColumnSegmentRegion | null>();
@@ -116,7 +122,7 @@ export class RegionSource {
   /** 列段缓存里已经有了（读它不用解存档） */
   isCached(rx: number, rz: number) {
     const c = this.cacheFile(rx, rz);
-    return !!c && (fs.existsSync(`${c}.列段`) || fs.existsSync(`${c}.空`));
+    return !!c && (!!columnCachePath(c) || fs.existsSync(`${c}.空`));
   }
 
   /** 读一个区域（不套编辑）：先看缓存，没有就解存档并写缓存 */
@@ -124,17 +130,18 @@ export class RegionSource {
     const files = this.files(rx, rz);
     if (!files.length) return null;
     const c = this.cacheFile(rx, rz);
-    if (c && fs.existsSync(`${c}.列段`)) {
-      markUsed(`${c}.列段`);
-      return decodeColumnSegments(fs.readFileSync(`${c}.列段`));
+    const cached = c && columnCachePath(c);
+    if (cached) {
+      markUsed(cached);
+      return decodeColumnSegments(fs.readFileSync(cached));
     }
     if (c && fs.existsSync(`${c}.空`)) {
       markUsed(`${c}.空`);
       return null;
     }
     const r = this.format.read(files, rx, rz, this.seed);
-    if (c) writeCache(c, r ? encodeColumnSegments(r.columnSeg) : null);
-    return r ? decodeColumnSegments(encodeColumnSegments(r.columnSeg)) : null;
+    if (c) writeCache(c, r?.columnSeg ?? null);
+    return r ? indexRegion(r.columnSeg) : null;
   }
 
   /** 套过编辑的区域；内存里留最近用的 */
@@ -158,12 +165,12 @@ export class RegionSource {
     const k = `${rx},${rz}`;
     if (this.cache.has(k)) return this.region(rx, rz);
     const c = this.cacheFile(rx, rz);
-    if (c && (fs.existsSync(`${c}.列段`) || fs.existsSync(`${c}.空`))) return this.region(rx, rz);
+    if (c && (columnCachePath(c) || fs.existsSync(`${c}.空`))) return this.region(rx, rz);
     const files = this.files(rx, rz);
     if (!files.length) return null;
     const r = this.format.read(files, rx, rz, this.seed, chunkSet);
     if (!r) return null;
-    const d = decodeColumnSegments(encodeColumnSegments(r.columnSeg));
+    const d = indexRegion(r.columnSeg);
     return this.transform ? this.transform(d) : d;
   }
 
@@ -176,7 +183,7 @@ export class RegionSource {
     for (const [rx, rz] of regions) {
       const c = this.cacheFile(rx, rz);
       if (!c) continue;
-      if (fs.existsSync(`${c}.列段`)) hasData.push([rx, rz]);
+      if (columnCachePath(c)) hasData.push([rx, rz]);
       else if (!fs.existsSync(`${c}.空`)) pending.push({ files: this.files(rx, rz), rx, rz, cachePath: c });
     }
     if (pending.length) {
@@ -209,10 +216,12 @@ export class RegionSource {
   }
 }
 
-export const writeCache = (pathPrefix: string, gz: Buffer | null) => {
+export const writeCache = (pathPrefix: string, region: ColumnSegmentRegion | null) => {
+  const bytes = region && encodeColumnSegments(region, 'zstd');
   fs.mkdirSync(path.dirname(pathPrefix), { recursive: true });
-  const targetPath = gz ? `${pathPrefix}.列段` : `${pathPrefix}.空`;
+  const targetPath = bytes ? `${pathPrefix}.列段.zst` : `${pathPrefix}.空`;
   const tmp = `${targetPath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, gz ?? '');
+  fs.writeFileSync(tmp, bytes ?? '');
   fs.renameSync(tmp, targetPath);
+  return bytes?.length ?? 0;
 };

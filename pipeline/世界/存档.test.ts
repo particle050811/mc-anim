@@ -94,6 +94,39 @@ describe('读存档', () => {
     const x = a.region(0, 0)!, y = b.region(0, 0)!;
     expect(Buffer.compare(encodeColumnSegments(x), encodeColumnSegments(y))).toBe(0);
     expect(fs.readdirSync(cacheDir).length).toBe(1);
+    const base = path.join(cacheDir, fs.readdirSync(cacheDir)[0]!);
+    const [name] = fs.readdirSync(base);
+    expect(name).toMatch(/\.列段\.zst$/);
+    const bytes = fs.readFileSync(path.join(base, name!));
+    expect(bytes.readUInt32LE()).toBe(0xfd2fb528);
+    const corrupted = Buffer.from(bytes);
+    corrupted[corrupted.length - 1] ^= 1;
+    expect(() => decodeColumnSegments(corrupted)).toThrow();
+
+    // 模拟旧工位留下的缓存。新旧后缀分开，读到旧数据时不重复解区块或回写。
+    const legacyDir = path.join(tempDir, '旧缓存');
+    const target = path.join(legacyDir, path.basename(base));
+    const legacy = name!.slice(0, -4);
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, legacy), encodeColumnSegments(x));
+    const old = new RegionSource(path.join(dir, 'region'), '1', legacyDir);
+    expect(old.isCached(0, 0)).toBe(true);
+    expect(await old.preRead([[0, 0]], 1)).toEqual([[0, 0]]);
+    expect(encodeColumnSegments(old.partialRegion(0, 0, new Set([0]))!)).toEqual(encodeColumnSegments(x));
+    expect(fs.readdirSync(target)).toEqual([legacy]);
+  });
+
+  it('现读与重开缓存的列起点相同，局部查询不把残缺区域写入磁盘', () => {
+    const cacheDir = path.join(tempDir, '小范围');
+    const a = new RegionSource(path.join(dir, 'region'), '1', cacheDir);
+    const partial = a.partialRegion(0, 0, new Set([0]))!;
+    expect(blockAt(partial, 20, 60, 3)).toBeNull();
+    expect(a.isCached(0, 0)).toBe(false);
+    const full = a.region(0, 0)!;
+    expect(blockAt(full, 20, 60, 3)?.state).toBe('minecraft:grass_block[snowy=false]');
+    const reloaded = new RegionSource(path.join(dir, 'region'), '1', cacheDir).region(0, 0)!;
+    expect(Buffer.from(full.runStarts.buffer).equals(Buffer.from(reloaded.runStarts.buffer))).toBe(true);
+    expect(encodeColumnSegments(full)).toEqual(encodeColumnSegments(reloaded));
   });
 });
 
