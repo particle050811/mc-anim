@@ -21,7 +21,7 @@ import { renderTrialSegments } from './试看.ts';
 import type { RenderBackend } from '../渲/后端.ts';
 import { trialEnv } from '../渲/地形注入.ts';
 import { filmProfile } from '../渲/设置.ts';
-import { probeDurationSec, videoInfo } from '../渲/探测.ts';
+
 import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import { stageTiming } from '../运行记录/阶段.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
@@ -98,9 +98,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   const writingPath = path.join(workDir, '成片.写入中.mp4');
   await runCmd(lowPriority([ffmpeg, '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concatListPath, '-i', finishedAudioPath, '-map', '0:v', '-map', '1:a', '-c', 'copy', ...packetClockArgs(filmTier.fps), '-movflags', '+faststart', writingPath]));
   const totalFrames = outputs.reduce((a, r) => a + r.outputFrames, 0);
-  const outputFrames = videoInfo(writingPath).frameCount;
-  if (outputFrames !== totalFrames) throw new Error(`成片 ${outputFrames} 帧，各段加起来是 ${totalFrames} 帧`);
-  checkFilmClock(writingPath, filmTier.fps, totalFrames);
+  const durationSec = checkFilmClock(writingPath, filmTier.fps, totalFrames);
   fs.renameSync(writingPath, filmPath);
   timer('接画面');
 
@@ -154,7 +152,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
     filmProfile: filmTier.name,
     fps: filmTier.fps,
     totalFrameCount: totalFrames,
-    durationSec: probeDurationSec(filmPath),
+    durationSec,
     loudness: loudnessEntry,
     segment: outputs.map((r) => ({ serial: r.segment.serial, key: r.segment.key, segmentFile: relativeToCodeRoot(r.segment.segmentFile), pictureFingerprint: r.pictureFingerprint?.fingerprint ?? null, soundFingerprint: r.soundFingerprint?.fingerprint ?? null, frameCount: r.outputFrames, filmStartFrame: r.outputStartFrame - outputs[0]!.outputStartFrame })),
     subtitles: { screenCount: screens.length },

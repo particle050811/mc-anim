@@ -1,0 +1,72 @@
+// 从同版成片取带原声的短段。只生成 Agent 审看用的草稿，不上传、不改交付件。
+import fs from 'node:fs';
+import path from 'node:path';
+import { UsageError } from '../cli/参数.ts';
+import { config } from '../环境/配置.ts';
+import { lowPriority, runCmd } from '../环境/子进程.ts';
+import { hasAudioTrack } from '../渲/探测.ts';
+import { checkFilmClock } from '../出片/视频时钟.ts';
+import { readFilmManifest, segFrameFromManifest } from '../验收/对比配对.ts';
+import { passGate } from '../闸/闸.ts';
+import { isDraft, newPreviewDir } from './预览.ts';
+import { gateAboveFrames, probeVideo } from './抽帧.ts';
+
+type Clip = { start: number; end: number };
+
+export const reviewWindows = (ranges: readonly string[], frameCount: number): Clip[] => ranges.map((range) => {
+  const m = /^(\d+)-(\d+)$/.exec(range);
+  if (!m) throw new UsageError(`看片要给连续的起帧-止帧，两端都算：${range}`);
+  const start = Number(m[1]);
+  const end = Number(m[2]);
+  if (end < start || end >= frameCount) throw new UsageError(`看片范围应在 0～${frameCount - 1} 内且起帧不晚于止帧：${range}`);
+  return { start, end };
+});
+
+export const clipArgs = (video: string, { start, end }: Clip, fps: number, file: string) => {
+  // 起点向下取到微秒，向上舍入可能把目标帧裁掉。不要用 -frames:v 让带 B 帧的编码器提前结束音轨。
+  const seek = start ? ['-ss', (Math.floor(start * 1e6 / fps) / 1e6).toFixed(6)] : [];
+  const scale = "scale='min(960,iw)':'min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear";
+  return ['-v', 'error', '-nostdin', '-n', '-threads', '2', ...seek, '-i', video,
+    '-map', '0:v:0', '-map', '0:a:0?', '-t', ((end - start + 1) / fps).toFixed(6),
+    // 粒子密集的 12 秒片段单用 CRF 曾到 26 MB。限制短时码率，精确细节仍看原片。
+    '-vf', scale, '-fps_mode', 'passthrough', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '3600k', '-bufsize', '3600k',
+    '-threads', '2', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movie_timescale', '48000', '-movflags', '+faststart', file];
+};
+
+export const reviewClips = async (video: string, ranges: readonly string[], topic: string) => {
+  if (!isDraft(topic)) throw new UsageError('看片短段只用于自查，主题以「工作-」开头。给用户看的片子用 anim film');
+  if (!fs.statSync(video, { throwIfNoEntry: false })?.isFile()) throw new UsageError(`没有 ${video} 这个视频文件`);
+  const { frameCount, fps } = probeVideo(video);
+  if (!fps) throw new UsageError('看片按成片帧号定位，需要恒定帧率的视频');
+  const clips = reviewWindows(ranges, frameCount);
+  const manifest = readFilmManifest(video);
+  const sound = hasAudioTrack(video);
+  const dir = newPreviewDir(topic);
+  const rows = ['短片\t短片帧\t成片帧\t段\t段内帧\t片源'];
+  const files: string[] = [];
+  const run = async () => {
+    for (const [i, clip] of clips.entries()) {
+      const { start, end } = clip;
+      const name = `${String(i + 1).padStart(2, '0')}-第${start}-${end}帧.mp4`;
+      const file = path.join(dir, name);
+      await runCmd(lowPriority([config('ffmpeg'), ...clipArgs(video, clip, fps, file)]));
+      checkFilmClock(file, fps, end - start + 1);
+      if (sound && !hasAudioTrack(file)) throw new Error(`${name} 未保留原声`);
+      for (let f = start; f <= end; f++) {
+        const ref = manifest && segFrameFromManifest(manifest, f);
+        rows.push([name, f - start, f, ref?.segKey, ref?.frame, f === start ? video : ''].join('\t'));
+      }
+      files.push(file);
+      console.log(`${file}（第 0 帧对应原片第 ${start} 帧，${fps} fps，${sound ? '原声直拷' : '原片无声轨'}）`);
+    }
+  };
+  const frames = clips.reduce((sum, { start, end }) => {
+    const key = manifest?.segment?.findLast((s) => s.filmStartFrame <= start)?.filmStartFrame;
+    return sum + end - (key ?? start) + 1;
+  }, 0);
+  if (frames > gateAboveFrames) await passGate(run);
+  else await run();
+  const table = path.join(dir, '00-帧表.tsv');
+  fs.writeFileSync(table, rows.join('\n') + '\n');
+  return [...files, table];
+};

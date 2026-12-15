@@ -66,7 +66,22 @@ export async function* readStream(cmd: string[], chunkSize: number | null): Asyn
 const itemsPerLevel = 10;
 /** select 用的表达式：n 是这些帧号之一时非 0 */
 export const frameSelectExpr = (frames: readonly number[]) => {
-  let itemExprs = frames.map((f) => `eq(n,${f})`);
+  // 连续帧和等步长采样不必让每个解码帧都遍历上千个 eq。短串保留 eq，避免多余的取余运算。
+  let itemExprs: string[] = [];
+  for (let i = 0; i < frames.length;) {
+    const start = frames[i]!;
+    const step = frames[i + 1]! - start;
+    let end = i;
+    while (end + 1 < frames.length && frames[end + 1]! - frames[end]! === step) end++;
+    if (end - i >= 3 && step > 0) {
+      const range = `between(n,${start},${frames[end]})`;
+      itemExprs.push(step === 1 ? range : `${range}*not(mod(n-${start},${step}))`);
+      i = end + 1;
+    } else {
+      itemExprs.push(`eq(n,${start})`);
+      i++;
+    }
+  }
   while (itemExprs.length > itemsPerLevel) {
     const upperLevel: string[] = [];
     for (let i = 0; i < itemExprs.length; i += itemsPerLevel) upperLevel.push(`(${itemExprs.slice(i, i + itemsPerLevel).join('+')})`);

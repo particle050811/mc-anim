@@ -20,7 +20,7 @@ import { loadAllSegments, type SegInfo } from '../清单/清单.ts';
 import { atomicWrite } from '../渲/母版.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { filmProfile, renderParams } from '../渲/设置.ts';
-import { probeDurationSec, videoInfo } from '../渲/探测.ts';
+import { videoInfo } from '../渲/探测.ts';
 import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import { stageTiming } from '../运行记录/阶段.ts';
 import { readWorkAssetLock, resolveAsset } from '../资产/资产锁.ts';
@@ -221,9 +221,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   const filmPath = path.join(dir, `${opts.name}.mp4`);
   const writingPath = path.join(workDir, '成片.写入中.mp4');
   await runCmd(lowPriority([ffmpeg, '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concatListPath, '-i', finishedAudioPath, '-map', '0:v', '-map', '1:a', '-c', 'copy', ...packetClockArgs(fps), '-movflags', '+faststart', writingPath]));
-  const outputFrames = videoInfo(writingPath).frameCount;
-  if (outputFrames !== totalFrames) throw new Error(`成片 ${outputFrames} 帧，剪辑表算的是 ${totalFrames} 帧`);
-  checkFilmClock(writingPath, fps, totalFrames);
+  const durationSec = checkFilmClock(writingPath, fps, totalFrames);
   fs.renameSync(writingPath, filmPath);
   timer('压成片');
 
@@ -270,7 +268,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
     filmProfile: filmProfile().name,
     fps,
     totalFrameCount: totalFrames,
-    durationSec: probeDurationSec(filmPath),
+    durationSec,
     loudness: loudnessEntry,
     // 一截一项（黑场不列）：frameCount、filmStartFrame 是这一截在成片里的，inFrame 是段内起帧；定格每一帧都是 inFrame 那帧
     segment: pieces.filter((p) => p.kind !== 'black').map((p) => {

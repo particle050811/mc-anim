@@ -44,3 +44,19 @@ describe('看片抽帧', () => {
     expect(frameFileName('b.mkv', 12345, 5, 'png')).toBe('b-第12345帧.png');
   });
 });
+
+it('长弓多段稀疏抽帧按段首拆，正好落在段首或可变帧率不拆', () => {
+  expect(clusterFrames([2, 50, 121, 460, 800], 600, [0, 120, 460, 510])).toEqual([[2, 50], [121, 460], [800]]);
+  expect(decodedFrames([2, 50, 121], 60, [0, 120])).toBe(53);
+  expect(decodedFrames([127, 457, 796, 1156, 1345], 60, [0, 330, 669, 1029, 1218])).toBe(640);
+  expect(decodedFrames([2, 50, 121], null, [0, 120])).toBe(122);
+  expect(() => parseFrameSpec(['0-999999999999991'], 480)).toThrow(/超出范围/);
+  expect(parseFrameSpec(['0-480:7'], 480).at(-1)).toBe(476);
+});
+
+it('长弓实用帧串压成区间和余数，非等步长的长串不会退回逐项平铺', () => {
+  const steps = parseFrameSpec(['0-479:2', '479']);
+  expect(selectExpr(steps, 0).replaceAll('\\', '')).toBe('between(n,0,478)*not(mod(n-0,2))+eq(n,479)');
+  const mixed = Array.from({ length: 1489 }, (_, i) => 300 + i * 3 + i % 2);
+  expect(selectExpr(mixed, 300)).toContain('((');
+});
