@@ -27,7 +27,7 @@ export const prepareCueProbes = async (root: string, dirs: string[], lock: Asset
   const probes = await importBuilt(code!) as Record<string, Probe>;
   const indexed = new Map(dirs.map((dir, i) => [dir, probes['seg' + i]!]));
   return {
-    // 核对命令正常执行段定义，仍逐项核对磁盘文件。生成命令只在收集模式下试读，两种入口不交叉使用同一段。
+    // 两种入口都正常执行。核对命令逐项核对磁盘文件，生成命令还记录本段求值时查过的声音。
     read: (dir: string) => indexed.get(dir)?.load(),
     unchanged: async (dir: string, env: GenerateEnv) => {
       const probe = indexed.get(dir);

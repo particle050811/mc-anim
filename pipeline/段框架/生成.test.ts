@@ -63,7 +63,7 @@ describe('生成一段', () => {
     fs.appendFileSync(path.join(b, soundUrlFile), '// 本地改动');
     fs.writeFileSync(common, "export const sound = '配乐/私';");
     const changed = await prepareCueProbes(root, [a, b], assetLock);
-    expect(await changed!.unchanged(a, makeEnv())).toBeUndefined();
+    await expect(changed!.unchanged(a, makeEnv())).rejects.toThrow('配乐/私');
     expect(await changed!.unchanged(b, makeEnv())).toBeUndefined();
     expect((await generateSeg(entry(a), root, makeEnv())).segment.sound?.[0]).toMatchObject({ asset: '配乐/私' });
     expect((await generateSeg(entry(b), root, makeEnv())).changed).toEqual([soundUrlFile]);
@@ -87,6 +87,19 @@ describe('生成一段', () => {
     const generated = await generateSeg(entry, root, makeEnv());
     const after = (await prepareCueProbes(root, dirs, assetLock))!;
     expect((await after.read(segDir))!.sound).toEqual(generated.segment.sound);
+  });
+
+  it('段没有把盘上的表接给窗口段，批量快检不能放过占位时长', async () => {
+    const other = path.join(segDir, '旧段');
+    fs.mkdirSync(other);
+    fs.writeFileSync(path.join(other, '段.ts'), 'export default {sec:1};');
+    writeSeg("放('音效/门', 0)");
+    const entry = path.join(segDir, '段.ts');
+    await generateSeg(entry, root, makeEnv());
+    fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace('soundTable, sound:', 'soundTable: {asset:{}, lines:{}}, sound:'));
+    const batch = (await prepareCueProbes(root, [segDir, other], assetLock))!;
+    await expect(batch.unchanged(segDir, makeEnv())).rejects.toThrow('音效/门');
+    await expect(generateSeg(entry, root, makeEnv())).rejects.toThrow('音效/门');
   });
 
   it('没有声音表也能起步：收集用到的声音、写两份文件；再跑一次不改', async () => {
@@ -167,6 +180,17 @@ export default windowSeg(线, { start: '切', end: { 长秒: 1 }, soundTable });
     expect((await generateSeg(path.join(segDir, '段.ts'), root, makeEnv())).changed).toEqual([]);
     const seg = (await freshExec(path.join(segDir, '段.ts'), root)).default as SegmentDef;
     expect(await checkSeg(seg, segDir, root, { ...makeEnv(), getMeasure: () => undefined })).toEqual([]);
+    const other = path.join(segDir, '旧段');
+    fs.mkdirSync(other);
+    fs.writeFileSync(path.join(other, '段.ts'), 'export default {sec:1};');
+    const probe = (await prepareCueProbes(root, [segDir, other], assetLock))!;
+    const same = await probe.unchanged(segDir, makeEnv());
+    expect(same?.表).toEqual(generated.表);
+    // 原来早于窗口结束的声音换成长版后会跨进窗口。即使旧表算出来的最终 cue 为空，换锁也要报。
+    const changed = { ...assetLock, '音效/门': { ...assetLock['音效/门']!, sha256: 'd'.repeat(64), duration: 3, peakDb: -6 } };
+    const updated = makeEnv({ assetLock: changed });
+    expect((await checkSeg(seg, segDir, root, updated)).join(' ')).toContain(soundTableFile);
+    expect((await generateSeg(path.join(segDir, '段.ts'), root, updated)).segment.sound?.[0]).toMatchObject({ asset: '音效/门', 长秒: 1 });
   });
 
   it('不是窗口段做的段：报错，起步时写的空表删掉', async () => {
