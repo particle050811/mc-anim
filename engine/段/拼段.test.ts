@@ -1,16 +1,16 @@
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { SegmentStitch, type PictureCut } from './拼段.tsx';
-import { RetainTerrainContext } from './画布复用.ts';
+import { NextCanvasFrame } from './画布复用.ts';
 
 const server = 'react-dom/server';
 const { renderToStaticMarkup } = (await import(server)) as { renderToStaticMarkup: (el: React.ReactElement) => string };
 
-vi.mock('./时间.tsx', () => ({ useFrameRate: () => 60, useOutputFrame: () => 0 }));
+vi.mock('./时间.tsx', () => ({ useFrameRate: () => 60, useOutputFrame: () => 0, useSequenceOrigin: () => 0 }));
 // 逐截读出画面收到的策略。Sequence 的实际换帧由拼段时序和切点渲染验证。
 vi.mock('remotion', () => ({ Sequence: ({ children }: { children: React.ReactNode }) => children }));
 
-const Probe = () => React.useContext(RetainTerrainContext) ? '留' : '放';
+const Probe = () => React.useContext(NextCanvasFrame) < Infinity ? '留' : '放';
 const stitch = (...parts: React.ComponentType[]) => {
   const cuts: PictureCut[] = parts.map((picture, i) => ({ picture, segment: String(i), 从: 0, dest: 1 }));
   return React.createElement(SegmentStitch, { cuts, perSec: 60 });
@@ -24,4 +24,16 @@ it('单截或最外层末截不再留一份供下一张画布使用的网格', (
 it('嵌套时只要外层还有后续画布，内层末截也要留', () => {
   const Inner = () => stitch(Probe, Probe);
   expect(renderToStaticMarkup(stitch(Inner, Inner))).toBe('留留留放');
+});
+
+it('把截边界换成段帧，外层切得更早时以外层为准', () => {
+  const Read = () => String(React.useContext(NextCanvasFrame)) + ' ';
+  const cuts: PictureCut[] = [
+    { picture: Read, segment: '甲', 从: 10, dest: 15 },
+    { picture: Read, segment: '乙', 从: 4, dest: 9 },
+    { picture: Read, segment: '丙', 从: 0, dest: 10 },
+  ];
+  const movie = React.createElement(SegmentStitch, { cuts, perSec: 24 });
+  expect(renderToStaticMarkup(movie)).toBe('12 25 Infinity ');
+  expect(renderToStaticMarkup(React.createElement(NextCanvasFrame.Provider, { value: 18 }, movie))).toBe('12 18 18 ');
 });

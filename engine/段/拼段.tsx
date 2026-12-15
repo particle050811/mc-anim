@@ -3,8 +3,8 @@
 // 每秒：从、到 以 1/每秒 秒为一格（截表直接写秒的给 1），按 Composition 帧率换算，可以落在两帧之间。
 import React, { useEffect } from 'react';
 import { Sequence } from 'remotion';
-import { useFrameRate, useOutputFrame } from './时间.tsx';
-import { RetainTerrainContext } from './画布复用.ts';
+import { useFrameRate, useOutputFrame, useSequenceOrigin } from './时间.tsx';
+import { NextCanvasFrame } from './画布复用.ts';
 import { stitchSpans, type Clip, type ClipSpan } from '../core/拼段时序.ts';
 
 export type { Clip } from '../core/拼段时序.ts';
@@ -30,16 +30,17 @@ const PreloadNext: React.FC<{ spans: readonly ClipSpan<PictureCut>[] }> = ({ spa
 
 export const SegmentStitch: React.FC<{ cuts: readonly PictureCut[]; perSec: number }> = ({ cuts, perSec: perSec }) => {
   const spans = stitchSpans(cuts, perSec, useFrameRate());
-  // 末截没有下一张画布，上传后可以释放跨画布的网格。外层拼段还有后续截时仍按外层保留。
-  const retainOutside = React.useContext(RetainTerrainContext);
+  // 内外层先切的那个决定何时再用跨画布网格。切点落在两帧间时保守留到前一帧，避免浮点误差漏留。
+  const outside = React.useContext(NextCanvasFrame);
+  const origin = useSequenceOrigin();
   return (
     <>
       {spans.some((s) => s.cut.preload) && <PreloadNext spans={spans} />}
       {spans.map(({ cut: { segment: segKey, 从: fromSec, dest: toSec, picture: Part }, from, durationInFrames, trimBefore }, index) => (
         <Sequence key={`${segKey}:${fromSec}`} name={`${segKey} [${fromSec}, ${toSec})`} from={from} durationInFrames={durationInFrames} trimBefore={trimBefore}>
-          <RetainTerrainContext.Provider value={retainOutside || index + 1 < spans.length}>
+          <NextCanvasFrame.Provider value={Math.min(outside, Math.floor(origin + (spans[index + 1]?.from ?? Infinity)))}>
             <Part />
-          </RetainTerrainContext.Provider>
+          </NextCanvasFrame.Provider>
         </Sequence>
       ))}
     </>

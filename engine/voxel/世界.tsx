@@ -16,7 +16,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import React, { useEffect, useRef, useState } from 'react';
 import { cancelRender, continueRender, delayRender, getRemotionEnvironment, Internals, useVideoConfig } from 'remotion';
 import { useFrameRate, useSecLeft, useSecSinceStart } from '../段/时间.tsx';
-import { RetainTerrainContext } from '../段/画布复用.ts';
+import { NextCanvasFrame } from '../段/画布复用.ts';
 import * as THREE from 'three';
 import type { V3 } from '../model/parts.tsx';
 import { pickDirs, faceGroupMesh, releaseVoxelMeshes, voxelMaterial, type VoxelMesh, type MaterialClass } from './材质.ts';
@@ -256,9 +256,7 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   // 取区段的来源一律照加载计划（导入地形开地形时等过，这里同步拿）；不取区段的（当场生成的）用不着
   // 段键是合成的 id；帧取整条时间轴上的（Sequence 里 useCurrentFrame 是相对的，计划按整段的帧号）
   const { id: segment } = useVideoConfig();
-  // 拼段每一截有自己的 Sequence 和 WebGL 上下文，留下跨画布缓存。段顶层批量渲染无需再备一份，
-  // 即使镜头主动重挂了画布也可重新建网格。Studio 要支持回看和上下文恢复，照旧保留。
-  const keepForNextCanvas = React.useContext(RetainTerrainContext) || !getRemotionEnvironment().isRendering;
+  const nextCanvas = React.useContext(NextCanvasFrame);
   const frame = Internals.Timeline.useTimelinePosition();
   const plan = source.prefetch ? loadedPlan(segment) : undefined;
   if (source.prefetch && (!plan || !source.plan)) cancelRender(new Error(`体素世界（${worldKey}）没有 ${segment} 的加载计划${source.plan ? '' : '（来源没给 plan）'}：开地形时要等 页面计划.ts 的 pagePlan`));
@@ -271,15 +269,18 @@ export const VoxelWorld: React.FC<VoxelWorldProps> = ({ worldKey, source, center
   const { backlit, pixelAngle, featureTop, pickThisFrame, forceAt, routeSpan, statsTrial, scanFrames, splitCssPixels, floorCssPixels, lookSec, hold, gridHz, list } = selection;
   if (plan) checkPlan(plan, source, selection.picked, frame);
   debug.logPick(list);
+  // 批量拍的最后一帧到不了下一截，或这个区段只在本截画，上传后就不必留网格。Studio 回看仍保留。
+  const rendering = getRemotionEnvironment().isRendering;
+  const crossesCut = nextCanvas < Infinity && (!plan?.frames || plan.frames.some(([, end]) => end >= nextCanvas));
   const putEntry = (section: SectionId, entry: Entry) => {
     const k = sectionKey(section);
     if (cache.has(k)) return;
     cache.set(k, entry);
-    if (!keepForNextCanvas) {
+    if (rendering && (!crossesCut || (plan && source.plan && doneOnPage(plan, source.plan.pack, k, nextCanvas - 1)))) {
       // Entry 保留边列和待上传的数组；只释放这个世界的跨画布副本，不动尚未消费的预取。
       const id = keptKey(worldKey, section);
       if (kept.get(id) === entry.kept) {
-        // 末截不再保留跨画布网格，但上一截已算过的拼缝可用到本帧挂接完为止。
+        // 上一截已算过的拼缝可用到本帧挂接完为止。
         entry.carriedSeams = entry.kept.seams;
         dropKept(id, entry.kept);
       }
