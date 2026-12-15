@@ -13,6 +13,16 @@ import { gateAboveFrames, probeVideo } from './抽帧.ts';
 
 type Clip = { start: number; end: number };
 
+// 整片无法直接读取时按约 12 秒均分，避免末段只剩几帧。切点前后各留半秒，两边都能看到动作如何衔接。
+export const splitReviewWindows = (frameCount: number, fps: number): Clip[] => {
+  const count = Math.ceil(frameCount / Math.max(1, Math.floor(12 * fps)));
+  const margin = Math.round(fps / 2);
+  return Array.from({ length: count }, (_, i) => ({
+    start: Math.max(0, Math.floor(i * frameCount / count) - margin),
+    end: Math.min(frameCount, Math.floor((i + 1) * frameCount / count) + margin) - 1,
+  }));
+};
+
 export const reviewWindows = (ranges: readonly string[], frameCount: number): Clip[] => ranges.map((range) => {
   const m = /^(\d+)-(\d+)$/.exec(range);
   if (!m) throw new UsageError(`看片要给连续的起帧-止帧，两端都算：${range}`);
@@ -33,29 +43,33 @@ export const clipArgs = (video: string, { start, end }: Clip, fps: number, file:
     '-threads', '2', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movie_timescale', '48000', '-movflags', '+faststart', file];
 };
 
-export const reviewClips = async (video: string, ranges: readonly string[], topic: string) => {
+export const reviewClips = async (video: string, ranges: readonly string[] | 'split', topic: string) => {
   if (!isDraft(topic)) throw new UsageError('看片短段只用于自查，主题以「工作-」开头。给用户看的片子用 anim film');
   if (!fs.statSync(video, { throwIfNoEntry: false })?.isFile()) throw new UsageError(`没有 ${video} 这个视频文件`);
   const { frameCount, fps } = probeVideo(video);
   if (!fps) throw new UsageError('看片按成片帧号定位，需要恒定帧率的视频');
-  const clips = reviewWindows(ranges, frameCount);
+  const clips = ranges === 'split' ? splitReviewWindows(frameCount, fps) : reviewWindows(ranges, frameCount);
   const manifest = readFilmManifest(video);
   const sound = hasAudioTrack(video);
   const dir = newPreviewDir(topic);
-  const rows = ['短片\t短片帧\t成片帧\t段\t段内帧\t片源'];
+  const table = path.join(dir, '00-帧表.tsv');
+  fs.writeFileSync(table, '短片\t短片帧\t成片帧\t段\t段内帧\t片源\n', { flag: 'wx' });
+  const digits = Math.max(2, String(clips.length).length);
   const files: string[] = [];
   const run = async () => {
     for (const [i, clip] of clips.entries()) {
       const { start, end } = clip;
-      const name = `${String(i + 1).padStart(2, '0')}-第${start}-${end}帧.mp4`;
+      const name = `${String(i + 1).padStart(digits, '0')}-第${start}-${end}帧.mp4`;
       const file = path.join(dir, name);
       await runCmd(lowPriority([config('ffmpeg'), ...clipArgs(video, clip, fps, file)]));
       checkFilmClock(file, fps, end - start + 1);
       if (sound && !hasAudioTrack(file)) throw new Error(`${name} 未保留原声`);
+      const rows: string[] = [];
       for (let f = start; f <= end; f++) {
         const ref = manifest && segFrameFromManifest(manifest, f);
         rows.push([name, f - start, f, ref?.segKey, ref?.frame, f === start ? video : ''].join('\t'));
       }
+      fs.appendFileSync(table, rows.join('\n') + '\n');
       files.push(file);
       console.log(`${file}（第 0 帧对应原片第 ${start} 帧，${fps} fps，${sound ? '原声直拷' : '原片无声轨'}）`);
     }
@@ -66,7 +80,5 @@ export const reviewClips = async (video: string, ranges: readonly string[], topi
   }, 0);
   if (frames > gateAboveFrames) await passGate(run);
   else await run();
-  const table = path.join(dir, '00-帧表.tsv');
-  fs.writeFileSync(table, rows.join('\n') + '\n');
   return [...files, table];
 };
