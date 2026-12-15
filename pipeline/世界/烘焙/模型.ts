@@ -3,7 +3,7 @@
 import { defaultModel, modelBytes, type SectionModel } from '../../../engine/voxel/区段模型.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import { walkSource, type SectionSource } from './区段源.ts';
-import { toColumnMajor, walkModel, encodeSection, sideOf, coreOf } from './区段编码.ts';
+import { walkModel, encodeColumns, coreOf } from './区段编码.ts';
 
 /** 样本给 66 列的也行：照编码只学核心（coreOf） */
 export const learnModel = (sampleSource: () => Iterable<SectionData>): SectionModel => {
@@ -24,7 +24,7 @@ export const learnModel = (sampleSource: () => Iterable<SectionData>): SectionMo
     walkModel({
       literal(u, v) { const s = d.palette[2 * v]!, c = map[d.palette[2 * u]!]!; lits[c * stride + s]!++; global[s]!++; rows[c]!++; },
       bit(p, i, b, s = 0) { if (p === ps) { const c = i < 1344 ? map[s]! : 0; counts[2 * (c * 1371 + i) + b]!++; total[2 * i + b]!++; } return b; },
-    }, toColumnMajor(d), d.nz, d.palette.length / 2, d.L, ps, d.palette, sideOf(d));
+    }, d, ps);
   }
   const init = new Uint16Array(classes * 1371);
   for (let c = 0; c < classes; c++) for (let i = 0; i < 1371; i++) {
@@ -61,9 +61,9 @@ export const trainPackModel = (source: SectionSource, transform: (d: SectionData
     const neutralModel = defaultModel();
     candidateBytes = modelBytes(sectionModel).length; neutralBytes = modelBytes(neutralModel).length;
     for (const s of walkSource(source)) {
-      const d = transform(s.取());
-      candidateBytes += encodeSection(d, sectionModel).length;
-      neutralBytes += encodeSection(d, neutralModel).length;
+      const d = coreOf(transform(s.取()));
+      candidateBytes += encodeColumns(d, sectionModel).length;
+      neutralBytes += encodeColumns(d, neutralModel).length;
     }
     if (neutralBytes <= candidateBytes) sectionModel = neutralModel;
   }
