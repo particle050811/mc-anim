@@ -34,9 +34,9 @@ it('共用缓存来回换段和大贴图，保留段定义，未选段误用时�
       plugins: [
         solver.plugin,
         new webpack.NormalModuleReplacementPlugin(/^asset:图$/, resource + '?anim资产=.png'),
-        selectPictures([{ dir: path.join(root, pick === '甲' ? '乙' : '甲'), segment: {
+        selectPictures(['甲', '乙'].map((name) => ({ dir: path.join(root, name), selected: name === pick, segment: {
           width: 1280, height: 720, sec: index + 1, scene: '湖边?#', sceneWindow: { startSec: 0, endSec: index + 1 },
-        } }]),
+        } }))),
         lazyPng(files, { 图: { lib: 'store', sha256: hash, size: 1024 * 1024, suffix: '.png' } }, dir),
       ],
     });
@@ -58,7 +58,7 @@ it('共用缓存来回换段和大贴图，保留段定义，未选段误用时�
       fs.mkdirSync(path.join(root, name), { recursive: true });
       fs.writeFileSync(path.join(root, name, '段.ts'), `export default "${name}"`);
       const route = name === '甲' ? "export { length } from '../../航线.js';" : '';
-      fs.writeFileSync(path.join(root, name, '画面.tsx'), `${route} import png from 'asset:图'; export const name = "${name}"; export const load = () => png; export {default as other} from '../${name === '甲' ? '乙' : '甲'}/段.ts';`);
+      fs.writeFileSync(path.join(root, name, '画面.tsx'), `${route} import png from 'asset:图'; export {default as name} from './段.ts'; export const load = () => png; export {default as other} from '../${name === '甲' ? '乙' : '甲'}/段.ts';`);
     }
     for (const [i, pick] of ['甲', '乙', '甲'].entries()) {
       read.mockClear();
@@ -69,8 +69,7 @@ it('共用缓存来回换段和大贴图，保留段定义，未选段误用时�
       const picture = await pictures('./' + pick + '/画面.tsx');
       expect(picture.name).toBe(pick);
       const other = pick === '甲' ? '乙' : '甲';
-      expect(defs('./' + pick + '/段.ts').default).toBe(pick);
-      expect(defs('./' + other + '/段.ts').default).toEqual({
+      for (const name of [pick, other]) expect(defs('./' + name + '/段.ts').default).toEqual({
         width: 1280, height: 720, sec: i + 1, scene: '湖边?#', sceneWindow: { startSec: 0, endSec: i + 1 },
       });
       expect(picture.other).toBe(other);

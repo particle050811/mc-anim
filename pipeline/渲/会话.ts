@@ -45,11 +45,11 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
   recordPhase(runRecord?.stage, label, '备素材', prepStartMs, (Date.now() - prepStartMs) / 1000);
   const t0 = Date.now();
   const selected = new Set(o.pictures);
-  const skip = selected.size ? segments.filter((s) => !selected.has(s.key)).map((s) => {
+  const registry = selected.size ? segments.map((s) => {
     const { width, height, sec, scene, sceneWindow, overlay } = s.segment;
-    return { dir: s.目录, segment: { width, height, sec, scene, sceneWindow, overlay } };
+    return { dir: s.目录, selected: selected.has(s.key), segment: { width, height, sec, scene, sceneWindow, overlay } };
   }) : [];
-  const req: BundleRequest = { work: workName(), packs: currentResourcePackSelection(workDir), skip, shading: o.shading, telescope: o.telescope };
+  const req: BundleRequest = { work: workName(), packs: currentResourcePackSelection(workDir), registry, shading: o.shading, telescope: o.telescope };
   const serveUrl = fs.mkdtempSync(path.join(os.tmpdir(), 'remotion-webpack-bundle-'));
   registerBundle(serveUrl);
   let needsPreload: boolean;

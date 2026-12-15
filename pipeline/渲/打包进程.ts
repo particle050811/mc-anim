@@ -21,7 +21,7 @@ import { ensurePublicDir } from './public目录.ts';
 export type BundleRequest = {
   work: string;
   packs: ResourcePackSelection;
-  skip: Parameters<typeof selectPictures>[0];
+  registry: Parameters<typeof selectPictures>[0];
   shading?: boolean;
   telescope?: boolean;
 };
@@ -42,7 +42,7 @@ const compile = async (serveUrl: string, req: BundleRequest) => {
     webpackOverride: async (config) => {
       const baseConfig = await bundleFor(config);
       const mediaRule = { test: /[\\/]@remotion[\\/]media[\\/]dist[\\/]esm[\\/]index\.mjs$/, loader: path.join(codeRoot(), 'pipeline', '渲', '音频缓存日志.cjs') };
-      const plugins = [...(baseConfig.plugins ?? []), selectPictures(req.skip), lazyPng(images, lock, dataRoot()), solver.plugin];
+      const plugins = [...(baseConfig.plugins ?? []), selectPictures(req.registry), lazyPng(images, lock, dataRoot()), solver.plugin];
       return { ...baseConfig, plugins, module: { ...baseConfig.module, rules: [...(baseConfig.module?.rules ?? []), mediaRule] } };
     },
     enableCaching: true,
