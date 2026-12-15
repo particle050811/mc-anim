@@ -1,8 +1,8 @@
 // 把一级的列切成区段、换成区段自己的色板、暂存行程，攒齐一块的各级后写成块文件（格式见 engine/voxel/区段包.ts）。照旧项目 工具/导入/烘焙/写区段.ts。
-import { closeSync, openSync, writeSync } from 'node:fs';
+import { closeSync, openSync, writeSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { defaultModel } from '../../../engine/voxel/区段模型.ts';
-import { storeTrainingSection } from './训练暂存.ts';
+import { defaultModel, modelBytes, modelFileName } from '../../../engine/voxel/区段模型.ts';
+import { TrainingStore } from './训练暂存.ts';
 import type { VoxelLib } from '../体素库.ts';
 import { noSurface, noTop, type Level } from './合并.ts';
 import { encodeVerified } from './区段编码.ts';
@@ -14,9 +14,10 @@ export const defaultCoarsestLevel = 6;
 export type LevelStats = { count: number; bytes: number; rawBytes: number; runCount: number; cellCount: number };
 
 const neutralModel = defaultModel();
+const sharedMarker = new Uint8Array(1);
 
 export class SectionWriter {
-  readonly temporaryRuns: boolean;
+  readonly training?: TrainingStore;
   levelStats: LevelStats[];
   tileFileCount = 0;
   private paletteIdx = new Int32Array(entryLimit).fill(-1);
@@ -29,8 +30,9 @@ export class SectionWriter {
   private tileCols: number;
   private coarsestLevel: number;
 
-  constructor(voxelLib: VoxelLib, entryTable: EntryTable, output: string, padCols: number, coarsestLevel: number, temporaryRuns = true) {
-    this.temporaryRuns = temporaryRuns;
+  constructor(voxelLib: VoxelLib, entryTable: EntryTable, output: string, padCols: number, coarsestLevel: number, share = true) {
+    if (share) this.training = new TrainingStore();
+    writeFileSync(path.join(output, modelFileName), modelBytes(neutralModel));
     this.lib = voxelLib;
     this.表 = entryTable;
     this.output = output;
@@ -121,7 +123,7 @@ export class SectionWriter {
         for (const entry of usedEntries) paletteIdx[entry] = -1;
         const id = { L: level.L, i: ti * sectionsPerSide + si, j: tj * sectionsPerSide + sj };
         const data = { ...id, kBottom, nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: runPaletteIdx.subarray(0, runCount), runLengths: runLengths.subarray(0, runCount) };
-        const packed = this.temporaryRuns ? storeTrainingSection(data) : encodeVerified(this.lib, data, neutralModel);
+        const packed = this.training?.save(data) ? sharedMarker : encodeVerified(this.lib, data, neutralModel);
         this.tileSections.push({ id, bytes: packed });
         const st = this.levelStats[level.L]!;
         st.count++;

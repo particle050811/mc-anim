@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeSection as decodeReference, decodeSeabed } from '../../../engine/voxel/区段解码.ts';
 import { defaultModel, modelBytes } from '../../../engine/voxel/区段模型.ts';
 import { learnModel } from './模型.ts';
-import { storeTrainingSection, loadTrainingSection } from './训练暂存.ts';
+import { TrainingStore, loadTrainingSection } from './训练暂存.ts';
 import { wasmBase64 } from '../../../engine/voxel/区段解码器.生成.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import type { VoxelLib } from '../体素库.ts';
@@ -50,7 +50,13 @@ const makeNoiseSection = (seed: number, L = 2, nz = 20, paletteSize = 4, edge = 
 it('临时行程不受原视图复用影响，补圈后与中性表回读一致，校验尾部损坏', () => {
   const core = coreOf(makeNoiseSection(901, 0, 13, 10));
   const formal = encodeSection(core);
-  const stored = storeTrainingSection(core);
+  const store = new TrainingStore();
+  expect(store.save(core)).toBe(true);
+  const stored = [...store.sections.values()][0]!;
+  expect(stored.buffer).toBeInstanceOf(SharedArrayBuffer);
+  const full = new TrainingStore(stored.length - 1);
+  expect(full.save(core)).toBe(false);
+  expect(full.sections.size).toBe(0);
   core.runCounts.fill(0);
   core.paletteIndex.fill(0);
   core.runLengths.fill(0);

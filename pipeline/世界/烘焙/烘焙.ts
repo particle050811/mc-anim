@@ -6,7 +6,6 @@
 // 只管算和写进给定目录；版本、登记、锁在 版本.ts 和 命令.ts。
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { defaultModel, modelBytes, modelFileName } from '../../../engine/voxel/区段模型.ts';
 import { defaultThreads, transcodeDir } from './转码.ts';
 import type { VisibleSettings } from './可见.ts';
 import { blockFiles, readTileIndex } from './读区段.ts';
@@ -67,7 +66,6 @@ export const bake = async (p: BakeParams): Promise<BakeResult> => {
   const outDir = p.output;
   p = { ...p, output: path.join(outDir, '.训练输入') };
   mkdirSync(p.output, { recursive: true });
-  if (p.beforeFinish) writeFileSync(path.join(p.output, modelFileName), modelBytes(defaultModel()));
   const padCols = 2 ** coarsestLevel; // 每块四周多带的列数
   const paddedCols = tileCols + 2 * padCols;
   const entryTable = new EntryTable(voxelLib.knowledge);
@@ -332,7 +330,15 @@ export const finishPack = async (o: { staged: string; outDir: string; pack: Stag
   ];
   writeFileSync(path.join(o.staged, '缺失.tsv'), ['类\t名\t第0级格数', ...missingRows].join('\n') + '\n');
   // 各块文件独立转码、结果按固定块序汇总，多线程定稿与单线程逐字节一致
-  const training = await transcodeDir(o.staged, o.outDir, o.threads ?? defaultThreads(), undefined, o.visible, o.writer.temporaryRuns);
+  const shared = o.writer.training?.sections;
+  if (shared && o.log) {
+    const count = o.writer.levelStats.reduce((sum, level) => sum + level.count, 0);
+    let bytes = 0;
+    for (const data of shared.values()) bytes += data.byteLength;
+    o.log(`训练暂存：共享 ${shared.size}/${count} 个区段（${(bytes / 1024 ** 2).toFixed(1)} MiB），其余用中性表写盘`);
+  }
+  const training = await transcodeDir(o.staged, o.outDir, o.threads ?? defaultThreads(), undefined, o.visible, shared);
+  shared?.clear();
   for (const st of o.writer.levelStats) st.bytes = 0;
   // 级别统计只要成品索引里的压缩长度，无需再把全部区段读进来。
   for (const file of blockFiles(o.outDir)) {
