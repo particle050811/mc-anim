@@ -4,9 +4,10 @@ description: mc-anim 优化总入口：用户定的优先级（流程、代码�
 type: project
 ---
 
-实验数据和做法在 [渲染性能.md](渲染性能.md)，没做的管线项在 [待办.md](../代码/待办.md)。分页：[流程和代码](optimization-flow-scheduling.md)、[渲染速度](optimization-render-speed.md)、[体积和编码](optimization-storage.md)、[画面一致](optimization-determinism.md)、[验收比法](../代码/verify-comparison.md)。
+先看[创作复盘](创作复盘.md)里近期反复走过的弯路。实验数据和做法在 [渲染性能.md](渲染性能.md)，没做的管线项在 [待办.md](../代码/待办.md)。分页：[流程和代码](optimization-flow-scheduling.md)、[渲染速度](optimization-render-speed.md)、[体积和编码](optimization-storage.md)、[画面一致](optimization-determinism.md)、[验收比法](../代码/verify-comparison.md)。
 
 ## 用户定的
+- 先给未来各部作品节省创作时间。已完成的作品拿来量开销、验证承诺不变的画面。通用机制进引擎和流程，场景特有的收益单列（用户 2026-12-15）。
 - 优化先看流程和代码，渲染时间排后（11-11）。
 - 各角度的优化都记下来留给更强的模型；「否决」要带数字，再试要赢过它并说清不同在哪（11-01）。
 - 验收用 `anim reuse` 四档放行，不要求逐字节不变（11-11、11-30，`.agents/memory/决策/0013`）。
@@ -18,7 +19,7 @@ type: project
 
 ## 现状
 - 11-12～11-30 耗时：`still` 42.8 小时（失败 11.2%，其中 worktree 等锁 9.73 小时）、`bench` 24.5、世界烘焙和预生成链 15 以上、`film` 12.7、`check` 4.35、`reuse` 2.7。
-- 三部作品的 4K60 认可基线 11-30 重建（`2d43729a`）；古城重做的 14 段（6-古城无声～7-撤）还没有认可记录。
+- 旧版本的基线数量不能用来决定重渲。先在改动前存一份 `anim stale`，对照本轮新增过期项，别顺手重建历史上就缺片的段。
 
 ## 量法（每条都造成过错结论）
 - 交替跑、看温度、等待项会重叠、比内存看 `top` 的 MEM 不看 RSS（[渲染性能.md](渲染性能.md)「平时怎么看」「怎么测」）。
