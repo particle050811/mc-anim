@@ -31,7 +31,7 @@ const columnCachePath = (prefix: string) => {
 
 export class RegionSource {
   private cache = new Map<string, UnpackedColumnSegmentRegion | null>();
-  private memoryLimit = 40;
+  private readonly memoryLimit: number;
 
   readonly regionDir: string;
   readonly seed: string;
@@ -39,7 +39,8 @@ export class RegionSource {
   private transform: RegionTransform | null;
   private format: SaveFormat;
 
-  constructor(regionDir: string, seed: string, cacheDir: string | null, transform: RegionTransform | null = null, format: SaveFormat = mcaFormat) {
+  constructor(regionDir: string, seed: string, cacheDir: string | null, transform: RegionTransform | null = null, format: SaveFormat = mcaFormat, memoryLimit = 40) {
+    this.memoryLimit = memoryLimit;
     this.regionDir = regionDir;
     this.seed = seed;
     this.cacheDir = cacheDir;
