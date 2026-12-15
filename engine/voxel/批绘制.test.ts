@@ -23,6 +23,49 @@ describe('花草短索引', () => {
   });
 });
 
+describe('批绘制的首末顶点', () => {
+  const draw = (initial: number | null, fail = false) => {
+    const trace: (number | string)[] = [];
+    const ext = {
+      PROVOKING_VERTEX_WEBGL: 10,
+      FIRST_VERTEX_CONVENTION_WEBGL: 1,
+      LAST_VERTEX_CONVENTION_WEBGL: 2,
+      provokingVertexWEBGL: (mode: number) => trace.push(mode),
+    };
+    const gl = {
+      ...ctx,
+      getExtension: (name: string) => name === 'WEBGL_provoking_vertex' && initial !== null ? ext : null,
+      getUniformLocation: (_program: unknown, name: string) => name === 'uSec' ? {} : null,
+      getParameter: (p: number) => p === ext.PROVOKING_VERTEX_WEBGL ? initial : null,
+      createVertexArray: () => ({}), bindVertexArray: () => {}, createBuffer: () => ({}),
+      bindBuffer: () => {}, bufferData: () => {}, uniform4f: () => {},
+      drawElements: () => {
+        trace.push('画');
+        if (fail) throw new Error('绘制中断');
+      },
+    };
+    const currentProgram = { program: {}, getAttributes: () => ({}) };
+    const renderer = { getContext: () => gl, properties: { get: () => ({ currentProgram }) } } as unknown as THREE.WebGLRenderer;
+    const material = new THREE.MeshBasicMaterial();
+    const batch = new ClassBatch(material, false);
+    batch.加(buildBatchItem(ctx, makeFaceGroup(1), false, [0, 0, 0], 64, [0, 0, 0, 1, 1, 1]), [true]);
+    const render = () => batch.onAfterRender(renderer, new THREE.Scene(), new THREE.Camera(), batch.geometry, material);
+    if (fail) expect(render).toThrow('绘制中断');
+    else render();
+    return trace;
+  };
+
+  it('不支持扩展或已经用首顶点时不切换', () => {
+    expect(draw(null)).toEqual(['画']);
+    expect(draw(1)).toEqual(['画']);
+  });
+
+  it('只在批次内用首顶点，出错也把状态还给后面的普通模型', () => {
+    expect(draw(2)).toEqual([1, '画', 2]);
+    expect(draw(2, true)).toEqual([1, '画', 2]);
+  });
+});
+
 describe('批项', () => {
   it('包围球和逐网格画时 three 算出来的一样', () => {
     const origin = [1024, -2048, 64];

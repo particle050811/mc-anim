@@ -130,7 +130,14 @@ const bindIndex = (gl: WebGL2RenderingContext, batchItem: BatchItem) => {
 
 // ---- 程序：`区段位移` 的位置和四个属性的位置。属性位置的组合编成布局号，VAO 按它分 ----
 type GlProgram = { program: WebGLProgram; getAttributes: () => Record<string, { location: number } | undefined> };
-type ProgramLocation = { displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; plantClear: WebGLUniformLocation | null; plantClearN: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
+// WebGL2 的可选扩展，当前 TypeScript 的 DOM 库还没有它。
+type VertexConvention = {
+  PROVOKING_VERTEX_WEBGL: number;
+  FIRST_VERTEX_CONVENTION_WEBGL: number;
+  LAST_VERTEX_CONVENTION_WEBGL: number;
+  provokingVertexWEBGL(mode: number): void;
+};
+type ProgramLocation = { convention: VertexConvention | null; displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; plantClear: WebGLUniformLocation | null; plantClearN: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
 const programLocations = new WeakMap<object, ProgramLocation>();
 const layoutIndex = new Map<string, number>();
 const attrNames = ['position', 'uv', 'tex', 'col'];
@@ -145,6 +152,7 @@ const getProgramLocation = (gl: WebGL2RenderingContext, program: GlProgram) => {
   programLocations.set(
     program,
     (programLocs = {
+      convention: gl.getExtension('WEBGL_provoking_vertex') as VertexConvention | null,
       displacement: gl.getUniformLocation(program.program, 'uSec'),
       game: gl.getUniformLocation(program.program, 'uGame'),
       plantClear: gl.getUniformLocation(program.program, 'uPlantClear'),
@@ -331,22 +339,31 @@ export class ClassBatch extends THREE.Mesh {
       gl.uniform4fv(programLocs.plantClear, plantClearData);
       gl.uniform1i(programLocs.plantClearN, clear.length);
     }
-    for (let i = 0; i < n; i++) {
-      const k = visible[i]!;
-      const batchItem = items[k]!;
-      gl.bindVertexArray(batchItem.vao[programLocs.layoutId] ?? (batchItem.vao[programLocs.layoutId] = buildVao(gl, batchItem, programLocs)));
-      gl.uniform4f(programLocs.displacement, batchItem.origin[0]! - R.x, batchItem.origin[1]! - R.y, batchItem.origin[2]! - R.z, batchItem.scale);
-      if (programLocs.game) {
-        const g = batchItem.game;
-        gl.uniform3i(programLocs.game, g ? g[0] : 0, g ? g[1] : 0, g ? g[2] : 0);
+    // 体素面的 flat 标记在四角相同（花草的朝心位先取模），首末顶点任选。在 Apple 芯片上实测首顶点能降低大场景的内存峰值。
+    // 只在本批次切换，后面的普通模型可能依赖末顶点。阴影深度不读标记，不支持扩展时也照常画。
+    const ext = !this.shadow && material === this.material ? programLocs.convention : null;
+    const change = ext && gl.getParameter(ext.PROVOKING_VERTEX_WEBGL) === ext.LAST_VERTEX_CONVENTION_WEBGL;
+    if (change) ext.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL);
+    try {
+      for (let i = 0; i < n; i++) {
+        const k = visible[i]!;
+        const batchItem = items[k]!;
+        gl.bindVertexArray(batchItem.vao[programLocs.layoutId] ?? (batchItem.vao[programLocs.layoutId] = buildVao(gl, batchItem, programLocs)));
+        gl.uniform4f(programLocs.displacement, batchItem.origin[0]! - R.x, batchItem.origin[1]! - R.y, batchItem.origin[2]! - R.z, batchItem.scale);
+        if (programLocs.game) {
+          const g = batchItem.game;
+          gl.uniform3i(programLocs.game, g ? g[0] : 0, g ? g[1] : 0, g ? g[2] : 0);
+        }
+        const indexType = batchItem.shortIndex ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+        const indexWidth = batchItem.shortIndex ? 2 : 4;
+        for (let j = drawRangeStarts[k]!, endIndex = drawRangeStarts[k + 1]!; j < endIndex; j += 2) gl.drawElements(gl.TRIANGLES, faceGroupStarts[j + 1]!, indexType, faceGroupStarts[j]! * indexWidth);
       }
-      const indexType = batchItem.shortIndex ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
-      const indexWidth = batchItem.shortIndex ? 2 : 4;
-      for (let j = drawRangeStarts[k]!, endIndex = drawRangeStarts[k + 1]!; j < endIndex; j += 2) gl.drawElements(gl.TRIANGLES, faceGroupStarts[j + 1]!, indexType, faceGroupStarts[j]! * indexWidth);
+    } finally {
+      if (change) ext.provokingVertexWEBGL(ext.LAST_VERTEX_CONVENTION_WEBGL);
+      gl.uniform4f(programLocs.displacement, 0, 0, 0, 1);
+      if (programLocs.game) gl.uniform3i(programLocs.game, 0, 0, 0);
+      if (clear.length) gl.uniform1i(programLocs.plantClearN, 0);
+      gl.bindVertexArray(origVao);
     }
-    gl.uniform4f(programLocs.displacement, 0, 0, 0, 1);
-    if (programLocs.game) gl.uniform3i(programLocs.game, 0, 0, 0);
-    if (clear.length) gl.uniform1i(programLocs.plantClearN, 0);
-    gl.bindVertexArray(origVao);
   }
 }
