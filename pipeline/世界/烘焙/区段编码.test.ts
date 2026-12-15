@@ -79,6 +79,22 @@ describe('逐格预测压缩', () => {
       expect(packed.length).toBeLessThan(600); // 整列相同、跳过确实在起作用
     }
   });
+  it('行程超过 WASM 初始容量时，扩容中途照常复制西列和北列，下一段不读残留', () => {
+    const model = defaultModel(), edge = 64, nz = 91, runs = nz * edge * edge;
+    // 每列内部逐格变色，每两列相同，第二行起交错命中北、西两种整列复制。
+    const dense: SectionData = {
+      L: 1, i: 0, j: 0, kBottom: -3, nz,
+      palette: Uint16Array.of(0, 65535, 1, 65535, 2, 7),
+      runCounts: new Uint16Array(edge * edge).fill(nz),
+      paletteIndex: Uint16Array.from({ length: runs }, (_, r) => (r % nz + ((Math.floor(r / nz) % edge) >> 1)) % 3),
+      runLengths: new Uint16Array(runs).fill(1),
+    };
+    // 色板需按核心首现顺序排列，首列依次出现 0、1、2。
+    const first = decodeReference(encodeColumns(dense, model), dense, model);
+    const next = terrainSectionData(0, 16);
+    sameCells(next, decodeReference(encodeReference(next, model), next, model));
+    sameCells(dense, first);
+  });
   it('只存核心：66 列的和去了邻圈的 64 列编出来字节一样，解出来那圈是空气', () => {
     const d = makeNoiseSection(8), core = coreOf(d);
     expect(core.runCounts.length).toBe(64 * 64);

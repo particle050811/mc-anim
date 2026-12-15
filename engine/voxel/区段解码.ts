@@ -10,7 +10,7 @@ import { base64Bytes } from '../core/base64.ts';
 const columnCount = sectionCells * sectionCells; // 要和 wasm/区段解码.ts 的 sectionSide 一致
 
 export const sectionHeaderLength = 6;
-type DecodeFn = (inPtr: number, inLength: number, tablePtr: number, workPtr: number, treeOff: number, cm: number, runOffset: number, countsOffset: number, idsOffset: number, runLengthsPtr: number, nz: number, paletteSize: number, L: number, pal: number, map: number, weights: number, scratch: number, classes: number, stride: number) => number;
+type DecodeFn = (inPtr: number, inLength: number, tablePtr: number, workPtr: number, treeOff: number, starts: number, countsOffset: number, idsOffset: number, nz: number, paletteSize: number, L: number, pal: number, map: number, weights: number, scratch: number, classes: number, stride: number) => number;
 type SectionDecoder = (raw: Uint8Array, id: { L: number; i: number; j: number }) => SectionData;
 let wasmModule: WebAssembly.Module | undefined;
 const decoderCache = new WeakMap<SectionModel, SectionDecoder>();
@@ -75,16 +75,16 @@ const createDecoder = (m: SectionModel): SectionDecoder => {
     const h = 6 + P * 4, len = raw.length - h;
     if (!P || len < 4) throw unreadableError();
     const n = 1 << Math.max(1, Math.ceil(Math.log2(P))), tree = D, scratch = tree + m.classes * n * 2;
-    const input = align(scratch + 8 * n + P), cm = align(input + raw.length + 16), runs = cm + 2 * nz * columnCount, counts = runs + 2 * nz * columnCount, values = counts + 2 * columnCount, lengths = values + 2 * nz * columnCount;
-    grow(lengths + 2 * nz * columnCount);
+    const input = align(scratch + 8 * n + P), starts = align(input + raw.length);
+    const counts = starts + 4 * columnCount, values = counts + 2 * columnCount;
+    grow(values);
     const mem = new Uint8Array(memory.buffer);
     mem.set(raw, input);
-    mem.fill(0, input + raw.length, input + raw.length + 16);
-    const R = decode(input + h, len, T, W, tree, cm, runs, counts, values, lengths, nz, P, id.L, input + 6, M, F, scratch, m.classes, m.stride);
-    if (R < 0) throw new Error(`区段 ${id.L}/${id.i}/${id.j} 的编码流坏了（${len} 字节没有正好读完）：anim check --deep 核对地形包`);
-    // 色板在 raw 里不一定 2 字节对齐，先拷出来；其余三项直接看 WASM 内存，padRing 拷进新的一块缓冲
-    const palette = new Uint16Array(2 * P);
-    new Uint8Array(palette.buffer).set(raw.subarray(6, h));
+    const R = decode(input + h, len, T, W, tree, starts, counts, values, nz, P, id.L, input + 6, M, F, scratch, m.classes, m.stride);
+    if (R < 0) throw new Error(`区段 ${id.L}/${id.i}/${id.j} 的编码流坏了（${len} 字节，色号越界或没有正好读完）：anim check --deep 核对地形包`);
+    // 解码时可能扩容，取最新的缓冲。末尾按容量平分给两组 u16，padRing 会把结果复制出去。
+    const lengths = values + (memory.buffer.byteLength - values) / 2;
+    const palette = new Uint16Array(memory.buffer, input + 6, 2 * P);
     const core: SectionData = { ...id, kBottom, nz, palette, runCounts: new Uint16Array(memory.buffer, counts, columnCount), paletteIndex: new Uint16Array(memory.buffer, values, R), runLengths: new Uint16Array(memory.buffer, lengths, R), ...(seabed ? { seabed } : {}) };
     return padRing(core);
   };
