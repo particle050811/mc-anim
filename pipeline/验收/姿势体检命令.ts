@@ -9,8 +9,8 @@ import { parseArgs, UsageError } from '../cli/参数.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { draftRoot } from '../环境/配置.ts';
 import { codeRoot, commitStatus } from '../环境/路径.ts';
-import { selectSegs } from '../清单/清单.ts';
-import { renderStillFrames } from '../渲/渲.ts';
+import { matchAcceptSelector, selectSegs } from '../清单/清单.ts';
+import { renderStillBatch } from '../渲/渲.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
 import { importBundled } from '../源码/打包加载.ts';
 import { utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
@@ -110,13 +110,14 @@ export const runPoseAudit = async (args: string[], runRecord?: RunRecord) => {
   const worst = worstFrames(segments, Math.max(stillCount, 12));
   // 渲最差的几帧（同 anim still：每段一个会话，过渲染闸）
   const stills = new Map<string, string>();
-  if (stillCount) {
+  if (stillCount && worst.length) {
     const bySeg = new Map<string, number[]>();
     for (const w of worst.slice(0, stillCount)) bySeg.set(w.seg, [...(bySeg.get(w.seg) ?? []), w.f.worstFrame]);
-    for (const [key, list] of bySeg) {
-      const [seg] = await selectSegs([key]);
-      const files = await renderStillFrames(seg!, list, '视频', outDir, runRecord);
-      list.forEach((fr, i) => stills.set(`${key}|${fr}`, files[i]!));
+    const requests = (await selectSegs([...bySeg.keys()], matchAcceptSelector)).map((segment) => ({ segment, frames: bySeg.get(segment.key)! }));
+    const files = await renderStillBatch(requests, '视频', outDir, runRecord);
+    let index = 0;
+    for (const { segment, frames } of requests) {
+      for (const frame of frames) stills.set(`${segment.key}|${frame}`, files[index++]!);
     }
   }
   const commit = commitStatus();

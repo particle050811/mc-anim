@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isWindows } from '../环境/配置.ts';
 import { codeRoot, currentCheckout } from '../环境/路径.ts';
+import { openTempCheckout } from '../环境/开worktree.ts';
 import { runTee } from '../环境/子进程.ts';
 import { ancestorLockEnv } from '../闸/闸.ts';
 import { fullStillEnv } from '../渲/设置.ts';
@@ -65,4 +66,25 @@ export const runStillThere = async (c: Checkout, work: string, args: string[]): 
   const dir = [...r.stdout.matchAll(/^静帧在 (.+)$/gm)].at(-1)?.[1]?.trim();
   if (!dir || !fs.existsSync(dir)) throw new Error(`${c.label} 那边的 anim still 没打出「静帧在 <目录>」，找不到它出的图`);
   return dir;
+};
+
+/** reuse 提供的是原渲的提交号，临时检出通常已收走。只在需要时重开，出图结束立刻关闭。 */
+export const compareStillSource = async (target: string, work: string, args: string[], topic: string) => {
+  let other: Checkout;
+  let temporary: Awaited<ReturnType<typeof openTempCheckout>> | undefined;
+  try {
+    other = resolveCheckout(target);
+  } catch (error) {
+    if (!/^[0-9a-f]{7,40}$/i.test(target) && target !== 'main') throw error;
+    if (target === 'main' && selfLabel() === 'main') throw error;
+    const commit = execFileSync('git', ['-C', codeRoot(), 'rev-parse', '--verify', '--end-of-options', target + '^{commit}'], { encoding: 'utf8' }).trim();
+    temporary = await openTempCheckout(commit);
+    other = { dir: temporary.dir, label: commit.slice(0, 12) };
+  }
+  try {
+    const dir = await runStillThere(other, work, [...args, '--to-preview', `工作-${topic}-${other.label}`]);
+    return { dir, label: other.label };
+  } finally {
+    temporary?.close();
+  }
 };
