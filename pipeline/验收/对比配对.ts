@@ -54,6 +54,26 @@ const pairOf = (label: string, aFile: string, bFile: string): PairPlan => {
   return { label, aFile, bFile, frame: s?.frame ?? frameKey(path.basename(bFile)), segFrame: s ? { segKey: s.segKey, frame: s.frame } : null, variant: s?.variant ?? '' };
 };
 
+// still --also --vs 的两侧请求完全相同。旧检出可能逐段输出到多个草稿夹，直接按完整文件名匹配，
+// 不复制图，也不能在某一段缺图时把另一段同帧号的图拿来补。
+export const planStillBatch = (oldDirs: readonly string[], files: readonly string[]): DiffPlan => {
+  const old = new Map<string, string>();
+  for (const dir of oldDirs) for (const name of fs.readdirSync(dir)) {
+    if (!imageExts.has(path.extname(name).toLowerCase())) continue;
+    if (old.has(name)) throw new Error(`对方检出出了重名图：${name}`);
+    old.set(name, path.join(dir, name));
+  }
+  const pairs = files.map((file) => {
+    const name = path.basename(file);
+    const source = old.get(name);
+    if (!source) throw new Error(`对方检出没有对应的无损图：${name}`);
+    old.delete(name);
+    return pairOf(name.replace(/\.png$/i, ''), source, file);
+  });
+  if (!pairs.length || old.size) throw new Error(`跨段对比的图未配齐，配上 ${pairs.length} 张，对方多出 ${old.size} 张`);
+  return { kind: '图', pairs, onlyA: [], onlyB: [], notes: [] };
+};
+
 /** 两个目录里的图配对（只看一层） */
 export const pairDirs = (aDir: string, bDir: string): Pick<DiffPlan, 'pairs' | 'onlyA' | 'onlyB' | 'notes'> => {
   const list = (d: string) => fs.readdirSync(d).filter((n) => imageExts.has(path.extname(n).toLowerCase()) && fs.statSync(path.join(d, n)).isFile()).sort();

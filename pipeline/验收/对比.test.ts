@@ -7,7 +7,7 @@ import { encode } from 'fast-png';
 import { describe, expect, it } from 'vitest';
 import { computeBlockDiff } from './比较.ts';
 import { analyzePair, diffPanel, hotspotDirection, identicalAnalysis, teleRect } from './对比.ts';
-import { frameKey, pairDirs, parseStillName, pickVideoFrames, planDiff, readPairs, segFrameFromManifest } from './对比配对.ts';
+import { frameKey, pairDirs, parseStillName, pickVideoFrames, planDiff, planStillBatch, readPairs, segFrameFromManifest } from './对比配对.ts';
 import { recheckCommand, runDiff, workOfSeg } from './对比报告.ts';
 
 const threshold = { block8Threshold: 24, block16Threshold: 10, block64Threshold: 4, glanceThreshold: 6, blockMeanTol: 1, loudnessTolLu: 0.5, onsetTolFrames: 1 };
@@ -91,6 +91,24 @@ describe('配对', () => {
     expect(parseStillName('6-飞越-第1960帧-望远-x2360-y645-宽480.png')?.variant).toBe('-望远-x2360-y645-宽480');
     expect(frameKey('frame-0012.png')).toBe(12);
     expect(frameKey('无数字.png')).toBeNull();
+  });
+
+  it('跨段对照直接读多份旧图目录，缺图、重名和同帧号的别段均不放行', () => {
+    const dir = tmp();
+    const [a, b, c] = ['甲', '乙', '新'].map((name) => path.join(dir, name)) as [string, string, string];
+    try {
+      for (const d of [a, b, c]) fs.mkdirSync(d);
+      const x = '1-甲-第0000帧.png', y = '1-乙-第0000帧.png';
+      const files = [path.join(c, y), path.join(c, x)];
+      for (const file of [...files, path.join(a, x), path.join(b, y)]) fs.writeFileSync(file, png(2, 2, 1));
+      const plan = planStillBatch([a, b], files);
+      expect(plan.pairs.map((p) => p.aFile)).toEqual([path.join(b, y), path.join(a, x)]);
+      expect(() => planStillBatch([a], files)).toThrow(/没有对应/);
+      expect(() => planStillBatch([a, b], files.slice(1))).toThrow(/多出/);
+      expect(() => planStillBatch([b, b], files)).toThrow(/重名图/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('同名先配；剩下按帧号配，两边都只有一张这个帧号才配', () => {
