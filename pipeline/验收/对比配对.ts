@@ -19,7 +19,7 @@ export type DiffPlan = {
   onlyB: string[];
   notes: string[];
   /** 视频：两边文件、B 要比的帧、A 对应的帧（--offset 时 A 的帧号 = B 的 + 偏移） */
-  video?: { a: string; b: string; frames: number[]; aFrames: number[]; aCount: number; bCount: number; width: number; height: number };
+  video?: { a: string; b: string; frames: number[]; aFrames: number[]; aCount: number; bCount: number; width: number; height: number; work?: string; level?: string };
   /** 视频试看片的试看参数（manifest.json 的 trial），复查时要照设 */
   trialEnv?: { a?: Record<string, string>; b?: Record<string, string> };
 };
@@ -109,6 +109,8 @@ export const pairDirs = (aDir: string, bDir: string): Pick<DiffPlan, 'pairs' | '
 };
 
 type FilmManifest = {
+  work?: string;
+  level?: string;
   file?: { film?: string; shareVersion?: string };
   fps?: number;
   totalFrameCount?: number;
@@ -187,7 +189,7 @@ export const planDiff = (a: string, b: string, o: PlanOptions = {}): DiffPlan =>
   if (!o.seg && !ma && !mb) notes.push('两个视频旁边都没有 anim film 的 manifest.json，定不出是哪段第几帧：复查命令里的段、帧要自己填（或者 --seg <段键>[@<视频第 0 帧是段内第几帧>]）');
   const pad = String(frames.at(-1)!).length;
   const pairs = frames.map((f) => ({ label: `第${String(f).padStart(pad, '0')}帧`, aFile: a, bFile: b, frame: f, segFrame: segOf(f), variant: '' }));
-  return { kind: '视频', pairs, onlyA: [], onlyB: [], notes, video: { a, b, frames, aFrames: frames.map((f) => f + offset), aCount: ia.frameCount, bCount: ib.frameCount, width: ib.width, height: ib.height }, trialEnv: { a: ma?.trial, b: mb?.trial } };
+  return { kind: '视频', pairs, onlyA: [], onlyB: [], notes, video: { a, b, frames, aFrames: frames.map((f) => f + offset), aCount: ia.frameCount, bCount: ib.frameCount, width: ib.width, height: ib.height, work: mb?.work, level: mb?.level }, trialEnv: { a: ma?.trial, b: mb?.trial } };
 };
 
 export type DecodedPair = { pair: PairPlan; width: number; height: number; oldRgb: Buffer; newRgb: Buffer } | { pair: PairPlan; identical: { width: number; height: number } } | { pair: PairPlan; error: string };

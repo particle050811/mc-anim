@@ -4,13 +4,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { listWorks } from '../环境/作品.ts';
+import { commandLineText } from '../环境/命令文本.ts';
+import { isWindows } from '../环境/配置.ts';
 import { lazyPassGate } from '../闸/闸.ts';
 import { masterSize } from '../渲/设置.ts';
+import { trialEnvName } from '../渲/地形注入.ts';
 import { yuvToRgb, type BlockVerdict, type Threshold } from './比较.ts';
 import { ratioText, rgbFrameDiff, worseFirst } from './帧差.ts';
 import { frameStream } from './帧流.ts';
 import { analyzePair, identicalAnalysis, boxColors, diffPanel, edgeThreshold, encodePng, hotspotDirection, panelScale, type Hotspot, type PairAnalysis } from './对比.ts';
 import { readPairs, type DiffPlan, type PairPlan } from './对比配对.ts';
+import { stillSourceCalls } from './对方检出.ts';
 
 export type DiffOptions = {
   outDir: string;
@@ -108,6 +112,29 @@ export const probeVideoOffset = async (plan: DiffPlan, threshold: Threshold, max
 
 const verdictOf = (a: PairAnalysis): PairVerdict => (a.frame.over[0] === 0 ? '一样' : a.frame.verdict);
 
+// 编码后的小块差异可能来自压缩。用 B 的清单定位，按段合并并去掉定格重复帧。
+// 复查当前源码不等于复现成片。两边的提交、剪辑点或调试参数未知时不猜 --vs。
+export const videoReviewCommand = (plan: DiffPlan, results: readonly PairResult[], selectedWork?: string) => {
+  const work = selectedWork ?? plan.video?.work;
+  const level = plan.video?.level;
+  if (typeof work !== 'string' || !work || (level !== '视频' && level !== '预览')) return;
+  if (Object.entries(plan.trialEnv?.b ?? {}).some(([k, v]) => k !== trialEnvName || v !== '{}')) return;
+  const bySegment = new Map<string, Set<number>>();
+  for (const r of results) {
+    const seg = r.pair.segFrame;
+    if (!seg || !r.verdict || r.verdict === '一样') continue;
+    if (typeof seg.segKey !== 'string' || !seg.segKey || !Number.isSafeInteger(seg.frame) || seg.frame < 0) return;
+    const frames = bySegment.get(seg.segKey) ?? new Set<number>();
+    frames.add(seg.frame);
+    bySegment.set(seg.segKey, frames);
+  }
+  if (!bySegment.size) return;
+  const queries = [...bySegment].map(([key, frames]) => ({ key, frames: [...frames].sort((a, b) => a - b) }));
+  const flags = [...(level === '预览' ? ['--level', level] : []), '--full', '--to-preview', '工作-原帧复查'];
+  const [args] = stillSourceCalls(queries, flags, true);
+  return commandLineText([isWindows ? '.\\anim.cmd' : './anim', '--work', work, 'still', ...args!]);
+};
+
 const imageName = (r: PairResult, width: number) => `${String(r.index).padStart(width, '0')}-${r.pair.label.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/（.*）$/, '')}-${r.verdict}.png`;
 
 export const runDiff = async (plan: DiffPlan, o: DiffOptions): Promise<{ code: number; results: PairResult[] }> => {
@@ -164,15 +191,17 @@ export const runDiff = async (plan: DiffPlan, o: DiffOptions): Promise<{ code: n
   for (const r of results) {
     if (!r.analysis) continue;
     const segKey = r.pair.segFrame?.segKey;
-    if (segKey && !works.has(segKey)) works.set(segKey, o.work ?? workOfSeg(segKey));
+    if (segKey && !works.has(segKey)) works.set(segKey, o.work ?? plan.video?.work ?? workOfSeg(segKey));
     const c = recheckCommand(r, { topic, vsTarget: o.vsTarget, trialEnv: plan.trialEnv?.b, work: segKey ? works.get(segKey) : o.work });
     r.recheck = c.command;
     r.recheckNote = c.note;
   }
   const failed = !results.length || results.some((r) => r.error !== undefined || r.verdict === '变了')
     || (!!o.vsTarget && plan.onlyA.length + plan.onlyB.length > 0);
-  writeNote(plan, results, o, scale);
+  const command = videoReviewCommand(plan, results, o.work);
+  writeNote(plan, results, o, scale, command);
   printSummary(plan, results, o, log);
+  if (command) log(`\n按新片段内帧号合批复查当前源码，核对版本与切点后可加 --vs\n${command}`);
   log(`\n旧｜新｜差 并排图和 00-说明.md 在 ${o.outDir}`);
   return { code: failed ? 1 : 0, results };
 };
@@ -216,7 +245,7 @@ const printSummary = (plan: DiffPlan, results: PairResult[], o: DiffOptions, log
   for (const n of plan.notes) log(`· ${n}`);
 };
 
-const writeNote = (plan: DiffPlan, results: PairResult[], o: DiffOptions, scale: number) => {
+const writeNote = (plan: DiffPlan, results: PairResult[], o: DiffOptions, scale: number, command?: string) => {
   const t = o.threshold;
   const gain = o.gain ?? 8;
   const first = results.find((r) => r.analysis);
@@ -236,8 +265,9 @@ const writeNote = (plan: DiffPlan, results: PairResult[], o: DiffOptions, scale:
     `- 框是差得最多的几个窗口的望远框（框里的数字是名次，框色 ${boxColors.map((c, i) => `${i + 1} ${c.name}`).join('、')}），每对的复查命令在下面。**看细节照命令原生复查，不要拿并排图裁一块放大当证据。**`,
     `- 判法和 anim verify 同一套（\`verify/阈值.toml\`）：块平均差是 w×w 窗口里各通道「新 − 旧」的平均取绝对值、三通道取最大，取全帧最大的那块（级，0～255）。16×16 > ${t.block16Threshold}、64×64 > ${t.block64Threshold}、8×8 > ${t.block8Threshold} 任一条是「变了」；16×16 在 ${t.glanceThreshold}～${t.block16Threshold} 是「看一眼」；都不到是「容差内」；逐像素一样是「一样」。`,
     '- 「超门槛块」是把整帧按窗口边长铺成不重叠的块，块差超过那档门槛的有几块：看差是一小处还是一大片。',
-    plan.kind === '视频' ? '- 两边都是压缩过的视频时，画面没改 16×16 也能到 8～9 级（压缩噪声，见 `.agents/memory/决策/0013-认指纹.md`），64×64 在 2.4 以下；看一眼、容差内的多半是噪声。' : '',
+    plan.kind === '视频' ? '- 同一版本重复编码也可能超过块差门槛。先核对时钟和切口，再对照同一串无损原帧，避免把压缩差异当成镜头改动。' : '',
     '',
+    ...(command ? ['## 从差异位置回查原帧', '', '下面按新片的段内帧号合批复查当前源码。定格只取一次，跳过没有对应原帧的黑场。先核对两版代码、作品和切点，确认帧序可比再加 `--vs <旧提交>`。', '', '```sh', command, '```', ''] : []),
     '## 汇总',
     '',
     `| 编号 | 对 | 判 | 块差 16×16 | 64×64 | 8×8 | 超门槛块 16/64/8${totals} | 差像素 >0 / >8 / >32 | 最大差 | 图 |`,

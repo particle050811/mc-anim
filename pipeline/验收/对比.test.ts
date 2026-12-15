@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { computeBlockDiff } from './比较.ts';
 import { analyzePair, diffPanel, hotspotDirection, identicalAnalysis, teleRect } from './对比.ts';
 import { frameKey, pairDirs, parseStillName, pickVideoFrames, planDiff, planStillBatch, readFilmManifest, readPairs, segFrameFromManifest } from './对比配对.ts';
-import { probeVideoOffset, recheckCommand, runDiff, workOfSeg } from './对比报告.ts';
+import { probeVideoOffset, recheckCommand, runDiff, videoReviewCommand, workOfSeg } from './对比报告.ts';
 
 const threshold = { block8Threshold: 24, block16Threshold: 10, block64Threshold: 4, glanceThreshold: 6, blockMeanTol: 1, loudnessTolLu: 0.5, onsetTolFrames: 1 };
 
@@ -248,6 +248,18 @@ describe('复查命令', () => {
   const hotspot = { edge: 16 as const, x: 100, y: 100, diff: 12, ratio: 1.2, meanRgb: [12, 12, 12] as [number, number, number], tele: { x: 0, y: 0, width: 480, height: 270 } };
   const analysis = { frame: {} as never, tiles: {} as never, hotspots: [hotspot, { ...hotspot, tele: { x: 480, y: 270, width: 480, height: 270 } }] };
   const pair = { label: 'x', aFile: '', bFile: '', frame: 7, segFrame: { segKey: '6-飞越', frame: 7 }, variant: '' };
+
+  it('新片有清单就按段汇总差异位置，跳过相同帧、定格重复和黑场，不猜测不同的试看参数', () => {
+    const video = { a: '旧.mp4', b: '新.mp4', frames: [], aFrames: [], aCount: 8, bCount: 8, width: 3840, height: 2160, work: '新片', level: '视频' };
+    const plan = { kind: '视频' as const, pairs: [], onlyA: [], onlyB: [], notes: [], video, trialEnv: { b: { REMOTION_ANIM_TRIAL: '{}' } } };
+    const results = [5, 4, 5, 6, -1].map((f, index) => ({ index, pair: { ...pair, segFrame: f < 0 ? null : { segKey: '6-飞越', frame: f } }, verdict: '变了' as const }));
+    const tail = { index: 6, pair: { ...pair, segFrame: { segKey: '6-落地', frame: 0 } }, verdict: '看一眼' as const };
+    expect(videoReviewCommand(plan, [...results, tail, { index: 7, pair, verdict: '一样' }])).toContain('--work 新片 still 6-飞越 4-6 --also 6-落地:0 --full --to-preview 工作-原帧复查');
+    expect(videoReviewCommand({ ...plan, video: { ...video, level: '预览' } }, results, '指定')).toContain('--work 指定 still 6-飞越 4-6 --level 预览 --full');
+    expect(videoReviewCommand({ ...plan, trialEnv: { b: { REMOTION_ANIM_TRIAL: '{"关":true}' } } }, results)).toBeUndefined();
+    expect(videoReviewCommand({ ...plan, video: undefined }, results)).toBeUndefined();
+    expect(videoReviewCommand(plan, [{ ...tail, verdict: '一样' }])).toBeUndefined();
+  });
 
   it('几块望远拼成一条，试看参数照设，--vs 带上', () => {
     const c = recheckCommand({ pair, width: 3840, analysis }, { topic: '工作-复查', vsTarget: 'main', trialEnv: { REMOTION_ANIM_TRIAL: '{"台阶并色":{"off":true}}' } });
