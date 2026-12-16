@@ -6,9 +6,10 @@ import { NextCanvasFrame } from './画布复用.ts';
 const server = 'react-dom/server';
 const { renderToStaticMarkup } = (await import(server)) as { renderToStaticMarkup: (el: React.ReactElement) => string };
 
-vi.mock('./时间.tsx', () => ({ useFrameRate: () => 60, useOutputFrame: () => 0, useSequenceOrigin: () => 0 }));
+const clock = vi.hoisted(() => ({ frame: 0, local: 0 }));
+vi.mock('./时间.tsx', () => ({ useFrameRate: () => 60, useOutputFrame: () => 0, useCurrentSec: () => clock.local / 60 }));
 // 逐截读出画面收到的策略。Sequence 的实际换帧由拼段时序和切点渲染验证。
-vi.mock('remotion', () => ({ Sequence: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('remotion', () => ({ Internals: { useTimelinePosition: () => clock.frame }, Sequence: ({ children }: { children: React.ReactNode }) => children }));
 
 const Probe = () => React.useContext(NextCanvasFrame) < Infinity ? '留' : '放';
 const stitch = (...parts: React.ComponentType[]) => {
@@ -36,4 +37,11 @@ it('把截边界换成段帧，外层切得更早时以外层为准', () => {
   const movie = React.createElement(SegmentStitch, { cuts, perSec: 24 });
   expect(renderToStaticMarkup(movie)).toBe('12 25 Infinity ');
   expect(renderToStaticMarkup(React.createElement(NextCanvasFrame.Provider, { value: 18 }, movie))).toBe('12 18 18 ');
+  clock.frame = 15;
+  clock.local = 7.25;
+  try {
+    expect(renderToStaticMarkup(movie)).toBe('20 32 Infinity ');
+  } finally {
+    clock.frame = clock.local = 0;
+  }
 });

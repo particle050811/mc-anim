@@ -60,9 +60,6 @@ export const useOutputFrameRemainder = (): number => {
   return x < 1e-6 || x > 1 - 1e-6 ? 0 : x;
 };
 
-/** 这一层的第 0 帧在 Composition 的位置，保留 Sequence 起点和 trimBefore 的小数，供拼段把切点换回加载计划的帧号。 */
-export const useSequenceOrigin = (): number => Internals.useTimelinePosition() - useCurrentFrame();
-
 /** 这一层的第几个输出帧（整数）。只给按输出帧排的东西用（注册工厂.tsx 的字幕层：字幕是 pipeline 按输出帧切好的），画面一律按秒写 */
 export const useOutputFrame = (): number => Math.round(useCurrentFrame());
 
