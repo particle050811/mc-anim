@@ -1,4 +1,4 @@
-// 先在原始 HDR 和多重采样深度上做镜头处理，最后才交给泛光压高光。装配台的像素字独立叠在镜头外面。
+// 先在原始 HDR 和多重采样深度上做镜头处理，最后才交给泛光压高光。文字和界面可独立叠在画布外。
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as T from 'three';
 

@@ -13,14 +13,16 @@ import { readLineTable } from '../合成/台词落点.ts';
 import type { ManifestEntry } from '../../engine/段/清单条目.ts';
 import type { SegmentDef } from '../../engine/段/段定义.ts';
 import { freshExec, generateSeg, isFrameworkSegDir, type GenerateEnv } from './生成.ts';
+import { cueChecks, prepareCueProbes } from './声音快检.ts';
+import type { SegmentSnapshot } from '../清单/段快照.ts';
 import { getAudioMeasure } from './音频数.ts';
 
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string };
 
-export type AutoResult = { written: string[]; failed: Map<string, string> };
+export type AutoResult = { written: string[]; failed: Map<string, string>; snapshot?: SegmentSnapshot };
 
 /** 所选作品里段框架的段逐个生成一遍（变了才写）；出错的不抛，记进 失败（段键 → 原因），由调用的命令决定要不要停 */
-export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = {}): Promise<AutoResult> => {
+export const runCuesBeforeRender = async (o: { log?: (line: string) => void; still?: boolean } = {}): Promise<AutoResult> => {
   const log = o.log ?? ((x: string) => console.error(x));
   const root = codeRoot();
   const workDir = workRoot();
@@ -32,21 +34,48 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void } = 
   const assetLock = readWorkAssetLock(workDir);
   const lineTable = readLineTable(path.join(workDir, '台词.toml'));
   const filmSegments = m.manifest.filter((t) => t.章 !== '核对');
-  for (const t of frameworkSegs) {
+  // 首次生成时可能缺表，整批打包失败就交回原来逐段报错、补表的路径。
+  let checks = await cueChecks(root, workDir, m.manifest.map((t) => segDirOf(t.key)), assetLock, lineTable).catch(() => undefined);
+  const tasks = frameworkSegs.map((t) => {
     const i = filmSegments.findIndex((x) => x.key === t.key);
-    const prevSeg = async (): Promise<SegmentDef | undefined> => (i > 0 ? ((await freshExec(path.join(segDirOf(filmSegments[i - 1]!.key), '段.ts'), root)).default as SegmentDef) : undefined);
+    const dir = segDirOf(t.key);
+    const previous = i > 0 ? segDirOf(filmSegments[i - 1]!.key) : undefined;
+    return { t, dir, previous, hit: checks?.hit(dir, previous) };
+  });
+  const misses = tasks.filter((task) => !task.hit).map((task) => task.dir);
+  let probe = checks && await prepareCueProbes(root, misses, assetLock).catch(() => undefined);
+  for (const { t, dir, previous, hit } of tasks) {
+    if (checks && hit) continue;
+    const prevSeg = async (): Promise<SegmentDef | undefined> => previous ? (await freshExec(path.join(previous, '段.ts'), root)).default as SegmentDef : undefined;
     const env: GenerateEnv = { assetLock, lineTable, getMeasure: (id) => getAudioMeasure(id, assetLock[id], dataRoot()), prevSeg };
+    if (checks && probe) {
+      const current = await probe.unchanged(dir, env).catch(() => {
+        probe = undefined;
+        return undefined;
+      });
+      if (current) {
+        checks.remember(dir, previous, Object.keys(current.表.asset));
+        continue;
+      }
+    }
     try {
       const r = await generateSeg(path.join(segDirOf(t.key), '段.ts'), root, env);
+      if (!r.changed.length) checks?.remember(dir, previous, Object.keys(r.表.asset));
       if (r.changed.length) {
+        // 快照是在生成之前取的，改写表以后不能拿这批快照给后续段背书。
+        checks = undefined;
         const changedFiles = r.changed.map((f) => relativeToCodeRoot(path.join(segDirOf(t.key), f)));
         autoResult.written.push(...changedFiles);
         log(`✎ anim cues ${t.key}：段.ts 的 cue 和生成的文件对不上，重新生成了 ${r.changed.join('、')}`);
       }
     } catch (e) {
+      // 可能在更新第一份表后才失败，不能把旧快照存进内容缓存。
+      checks = undefined;
       autoResult.failed.set(t.key, (e as Error).message);
     }
   }
+  checks?.save();
+  if (o.still && checks && !autoResult.failed.size) autoResult.snapshot = checks.stillSnapshot();
   return autoResult;
 };
 

@@ -17,8 +17,8 @@ const stripRing = (d: SectionData): SectionData => {
   const side = sideOf(d), core = side - 2;
   const newIds = new Int32Array(d.palette.length / 2).fill(-1), palette = [d.palette[0]!, d.palette[1]!];
   newIds[0] = 0;
-  const runCounts = new Uint16Array(core * core), ids: number[] = [], lengths: number[] = [];
-  let r = 0;
+  const runCounts = new Uint16Array(core * core), ids = new Uint16Array(d.paletteIndex.length), lengths = new Uint16Array(d.runLengths.length);
+  let r = 0, w = 0;
   for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
     const n = d.runCounts[y * side + x]!;
     if (x >= 1 && x <= core && y >= 1 && y <= core) {
@@ -26,7 +26,7 @@ const stripRing = (d: SectionData): SectionData => {
         const p = d.paletteIndex[r]!;
         let q = newIds[p]!;
         if (q < 0) { q = newIds[p] = palette.length / 2; palette.push(d.palette[2 * p]!, d.palette[2 * p + 1]!); }
-        ids.push(q); lengths.push(d.runLengths[r]!);
+        ids[w] = q; lengths[w++] = d.runLengths[r]!;
       }
       runCounts[(y - 1) * core + x - 1] = n;
     } else r += n;
@@ -37,7 +37,7 @@ const stripRing = (d: SectionData): SectionData => {
     for (let y = 0; y < core; y++) seabed.set(d.seabed.subarray((y + 1) * side + 1, (y + 1) * side + 1 + core), y * core);
     if (!seabed.some((v) => v)) seabed = undefined;
   }
-  return { L: d.L, i: d.i, j: d.j, kBottom: d.kBottom, nz: d.nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: Uint16Array.from(ids), runLengths: Uint16Array.from(lengths), ...(seabed ? { seabed } : {}) };
+  return { L: d.L, i: d.i, j: d.j, kBottom: d.kBottom, nz: d.nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: ids.subarray(0, w), runLengths: lengths.subarray(0, w), ...(seabed ? { seabed } : {}) };
 };
 
 // 模型表的布局（u16 下标）：p1、p2、p3 各 128 × 3 级，跳 64 × 3 级，整列 9 × 3 级
@@ -127,73 +127,100 @@ export const fromColumnMajor = (id: { L: number; i: number; j: number }, kBottom
   const runCounts = new Uint16Array(columnCount), runIds: number[] = [], runLengths: number[] = [];
   for (let c = 0; c < columnCount; c++) {
     const r0 = runIds.length;
-    for (let k = nz - 1; k >= 0; k--) {
-      const p = cm[c * nz + k]!;
+    // 全高地层和填实后的长列只在换色时查一次色板。不同旧色号各有独立的新号。
+    const base = c * nz;
+    for (let at = base + nz; at > base;) {
+      const end = at, p = cm[--at]!;
+      while (at > base && cm[at - 1] === p) at--;
       let q = newIds[p]!;
       if (q < 0) { q = newIds[p] = out.length / 2; out.push(palette[2 * p]!, palette[2 * p + 1]!); }
-      if (runIds.length > r0 && runIds[runIds.length - 1] === q) runLengths[runLengths.length - 1]!++;
-      else { runIds.push(q); runLengths.push(1); }
+      runIds.push(q);
+      runLengths.push(end - at);
     }
     runCounts[c] = runIds.length - r0;
   }
   return { L: id.L, i: id.i, j: id.j, kBottom, nz, palette: Uint16Array.from(out), runCounts, paletteIndex: Uint16Array.from(runIds), runLengths: Uint16Array.from(runLengths) };
 };
 
-let runLengths = new Uint16Array(1 << 20);
+// 同色行程可能分几次给出。先合并相邻同色，把色号和下界放在同一个字里，
+// 跨列比较、找下一个变色高度都不需要把整座山还原成逐格数组。
+const indexColumns = (d: SectionData) => {
+  const starts = new Uint32Array(d.runCounts.length + 1), runs = new Uint32Array(d.paletteIndex.length);
+  let read = 0, count = 0;
+  for (let col = 0; col < d.runCounts.length; col++) {
+    let height = d.nz, previous = -1;
+    for (const end = read + d.runCounts[col]!; read < end; read++) {
+      const value = d.paletteIndex[read]!, length = d.runLengths[read]!;
+      if (!length) continue;
+      height -= length;
+      if (value !== previous) count++;
+      runs[count - 1] = (value << 16) | height;
+      previous = value;
+    }
+    if (height !== 0) throw new Error(`区段 ${d.L}/${d.i}/${d.j} 第 ${col} 列行程和区段高度不符`);
+    starts[col + 1] = count;
+  }
+  return { starts, runs };
+};
 
-/** 边：区段每边几列（解码器 wasm/区段解码.ts 写死 64，66、34 只给测试、学模型对旧格式用） */
-export const walkModel = (rc: BitSink, cm: Uint16Array, nz: number, paletteSize: number, L: number, codeTable: Uint16Array, palette: Uint16Array, sectionSide: number) => {
-  const columnCount = sectionSide * sectionSide;
+/** 码流顺序同 wasm/区段解码.ts。现行只编 64 列，66、34 给旧格式测试。 */
+export const walkModel = (rc: BitSink, d: SectionData, codeTable: Uint16Array) => {
+  const { nz, palette, L } = d, sectionSide = sideOf(d);
+  const { starts, runs } = indexColumns(d);
   let bits = 1;
-  while (1 << bits < paletteSize) bits++;
-  const probTree = new Uint16Array(1 << bits).fill(1024), l = levelOf(L), ctxOffset = l * 128;
+  while (1 << bits < palette.length / 2) bits++;
+  const probTree = new Uint16Array(1 << bits), l = levelOf(L), ctxOffset = l * 128;
   const { p1: o1, p2: o2, p3: o3, 跳: jumpOffset, 列: colOffset } = tableLayout;
-  if (runLengths.length < columnCount * nz) runLengths = new Uint16Array(columnCount * nz);
-  const runBuf = runLengths;
   let lastMiss = 0, prevCol = 2;
   const sameColumn = (a: number, b: number) => {
-    for (let k = 0; k < nz; k++) if (cm[a + k] !== cm[b + k]) return 0;
-    return 1;
+    let from = starts[a]!, other = starts[b]!;
+    const end = starts[a + 1]!;
+    if (end - from !== starts[b + 1]! - other) return false;
+    while (from < end) if (runs[from++] !== runs[other++]) return false;
+    return true;
   };
-  for (let c = 0; c < columnCount; c++) {
-    const base = c * nz, hasWest = c % sectionSide > 0, hasNorth = c >= sectionSide;
-    const bW = hasWest ? base - nz : hasNorth ? base - sectionSide * nz : -1, bN = hasNorth ? base - sectionSide * nz : bW;
-    let isWhole = false, srcBlock = 0;
-    if (bW >= 0) {
+  for (let c = 0; c < d.runCounts.length; c++) {
+    const west = c % sectionSide > 0 ? c - 1 : c - sectionSide;
+    const north = c >= sectionSide ? c - sectionSide : west;
+    if (west >= 0) {
       const ctx = prevCol + 3 * l;
-      if (!rc.bit(codeTable, colOffset + ctx, sameColumn(base, bW) ? 0 : 1)) {
-        srcBlock = bW;
-        isWhole = true;
+      if (!rc.bit(codeTable, colOffset + ctx, sameColumn(c, west) ? 0 : 1)) {
         prevCol = 0;
-      } else if (bN !== bW) {
-        if (!rc.bit(codeTable, colOffset + ctx + 9, sameColumn(base, bN) ? 0 : 1)) {
-          srcBlock = bN;
-          isWhole = true;
-          prevCol = 1;
-        }
+        continue;
       }
-      if (!isWhole) prevCol = 2;
+      if (north !== west && !rc.bit(codeTable, colOffset + ctx + 9, sameColumn(c, north) ? 0 : 1)) {
+        prevCol = 1;
+        continue;
+      }
+      prevCol = 2;
     }
-    if (isWhole) {
-      runBuf.copyWithin(base, srcBlock, srcBlock + nz);
-      continue;
-    }
-    let k = nz - 1, limit = nz;
+    let westRun = west >= 0 ? starts[west]! : 0, northRun = north >= 0 ? starts[north]! : 0, currentRun = starts[c]!;
+    let westBottom = west >= 0 ? nz : 0, northBottom = north >= 0 ? nz : 0;
+    let W = 0, N = 0, v = 0, bottom = nz, k = nz - 1, limit = nz;
     while (k >= 0) {
       const isTop = k === nz - 1;
-      const W = bW >= 0 ? cm[bW + k]! : 0, N = bN >= 0 ? cm[bN + k]! : 0;
-      const U = isTop ? W : cm[base + k + 1]!;
+      const westChanged = !isTop && k < westBottom ? 1 : 0;
+      const northChanged = !isTop && k < northBottom ? 1 : 0;
+      if (k < westBottom) {
+        const run = runs[westRun++]!;
+        W = run >>> 16;
+        westBottom = run & 65535;
+      }
+      if (k < northBottom) {
+        const run = runs[northRun++]!;
+        N = run >>> 16;
+        northBottom = run & 65535;
+      }
+      const U = isTop ? W : v;
+      if (k < bottom) {
+        const run = runs[currentRun++]!;
+        v = run >>> 16;
+        bottom = run & 65535;
+      }
       if (k < limit && U === W && U === N) {
-        const mW = bW >= 0 ? runBuf[bW + k]! : k + 1, mN = bN >= 0 ? runBuf[bN + k]! : k + 1;
-        const m = mW < mN ? mW : mN;
+        const m = k - Math.max(westBottom, northBottom) + 1;
         if (m >= 2) {
-          let allSame = 1;
-          for (let j = 0; j < m; j++) {
-            if (cm[base + k - j] !== U) {
-              allSame = 0;
-              break;
-            }
-          }
+          const allSame = v === U && bottom <= k - m + 1;
           const bucket = 31 - Math.clz32(m), ctx = (bucket > 7 ? 7 : bucket) | (U === 0 ? 8 : 0) | (lastMiss << 4) | (isTop ? 32 : 0);
           if (!rc.bit(codeTable, jumpOffset + ctx + 64 * l, allSame ? 0 : 1, palette[2 * U]!)) {
             k -= m;
@@ -203,10 +230,7 @@ export const walkModel = (rc: BitSink, cm: Uint16Array, nz: number, paletteSize:
           limit = k - m + 1;
         }
       }
-      const westChanged = !isTop && bW >= 0 && cm[bW + k] !== cm[bW + k + 1] ? 1 : 0;
-      const northChanged = !isTop && bN >= 0 && cm[bN + k] !== cm[bN + k + 1] ? 1 : 0;
       const ctx = ctxOffset + (westChanged | (northChanged << 1) | (W === U ? 4 : 0) | (N === U ? 8 : 0) | (W === N ? 16 : 0) | (lastMiss << 5) | (U === 0 ? 64 : 0));
-      const v = cm[base + k]!;
       if (!rc.bit(codeTable, o1 + ctx, v === U ? 0 : 1, palette[2 * U]!)) {
         lastMiss = 0;
         k--;
@@ -226,8 +250,6 @@ export const walkModel = (rc: BitSink, cm: Uint16Array, nz: number, paletteSize:
       for (let i = bits - 1; i >= 0; i--) n = (n << 1) | rc.bit(probTree, n, (v >> i) & 1, U);
       k--;
     }
-    if (nz) runBuf[base] = 1;
-    for (let z = 1; z < nz; z++) runBuf[base + z] = cm[base + z] === cm[base + z - 1] ? runBuf[base + z - 1]! + 1 : 1;
   }
 };
 
@@ -262,7 +284,7 @@ export const encodeSection = (d: SectionData, sectionModel: SectionModel): Uint8
 
 /** 按给的列数原样编（现行只编核心，见 encodeSection；66、34 列只给测试造旧格式）。同一模型和格子生成相同的字节；区段之间不共享自适应状态，支持独立 Range 解码。
  *  带海底层（d.seabed 有不是 0 的）的 nz 置最高位、末尾接海底层 */
-export const encodeColumns = (d: SectionData, sectionModel: SectionModel, cm: Uint16Array = toColumnMajor(d)): Uint8Array => {
+export const encodeColumns = (d: SectionData, sectionModel: SectionModel): Uint8Array => {
   const P = d.palette.length / 2;
   if (d.nz > 0x7fff || P < 1 || P > 0xffff || d.kBottom < -0x8000 || d.kBottom > 0x7fff) throw new Error(`区段放不进格式：nz ${d.nz}、色板 ${P} 项、kBottom ${d.kBottom}`);
   const ps = new Uint16Array(1371), probs = sectionModel.init.slice();
@@ -271,7 +293,7 @@ export const encodeColumns = (d: SectionData, sectionModel: SectionModel, cm: Ui
     const lit = p !== ps;
     const idx = lit ? sectionModel.map[d.palette[2 * s]!]! * n + i : (i < 1344 ? sectionModel.map[s]! * 1371 : 0) + i;
     return rc.bit(lit ? tree : probs, idx, b, lit ? 4 : 5);
-  } }, cm, d.nz, P, d.L, ps, d.palette, sideOf(d));
+  } }, d, ps);
   const encoded = rc.finish(), seabed = d.seabed?.some((v) => v) ? encodeSeabed(d.seabed, sideOf(d)) : undefined;
   const body = 6 + d.palette.byteLength + encoded.length, out = new Uint8Array(body + (seabed ? seabed.length + 4 : 0)), dv = new DataView(out.buffer);
   dv.setUint16(0, d.nz | (seabed ? 0x8000 : 0), true); dv.setInt16(2, d.kBottom, true); dv.setUint16(4, P, true);
@@ -290,10 +312,12 @@ export const coreOf = (d: SectionData) => (sideOf(d) === paddedSide ? stripRing(
 /** 编完马上解回来比：核心格、色板、k底、nz、海底层都要一样（邻圈不存，不比） */
 export const encodeVerified = (voxelLib: VoxelLib, data: SectionData, sectionModel: SectionModel): Uint8Array => {
   if (voxelLib.sectionPack.paddedSectionCols !== paddedSide) throw new Error(`区段编码.ts 的 paddedSide ${paddedSide} 和 engine 的区段 ${voxelLib.sectionPack.paddedSectionCols} 列对不上`);
-  const d = coreOf(data), cm = toColumnMajor(d), packed = encodeColumns(d, sectionModel, cm), decoded = coreOf(voxelLib.sectionDecoder.decodeSection(packed, d, sectionModel));
+  const d = coreOf(data), packed = encodeColumns(d, sectionModel), decoded = coreOf(voxelLib.sectionDecoder.decodeSection(packed, d, sectionModel));
   const arraysEqual = (a: Uint16Array, b: Uint16Array) => a.length === b.length && Buffer.compare(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) === 0;
   const seabedEqual = (a?: Uint8Array, b?: Uint8Array) => (a?.some((v) => v) ? !!b && Buffer.from(a).equals(Buffer.from(b)) : !b);
-  if (decoded.kBottom !== d.kBottom || decoded.nz !== d.nz || !arraysEqual(decoded.palette, d.palette) || !arraysEqual(toColumnMajor(decoded), cm) || !seabedEqual(d.seabed, decoded.seabed)) throw new Error(`区段 ${d.L}/${d.i}/${d.j} 压完解回来不一样`);
+  // 正常输入的行程已合并，三组数组相等就逐格相等。重复同色的非规范输入仍逐格比。
+  const sameRuns = arraysEqual(d.runCounts, decoded.runCounts) && arraysEqual(d.paletteIndex, decoded.paletteIndex) && arraysEqual(d.runLengths, decoded.runLengths);
+  if (decoded.kBottom !== d.kBottom || decoded.nz !== d.nz || !arraysEqual(decoded.palette, d.palette) || (!sameRuns && !arraysEqual(toColumnMajor(decoded), toColumnMajor(d))) || !seabedEqual(d.seabed, decoded.seabed)) throw new Error(`区段 ${d.L}/${d.i}/${d.j} 压完解回来不一样`);
   return packed;
 };
 

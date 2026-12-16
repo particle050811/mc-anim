@@ -1,7 +1,7 @@
 // 加载计划：照段的地形视图（<段目录>/地形视图.ts，engine/voxel/地形视图.ts）在 Node 里逐帧挑区段，记每个区段头一次用到的帧和用到的帧段，不开页面。两种用处：
 // - 裁级（anim world trim）、暮色航线烘焙（bake-far）、check 的缺级：按正式参数、读完整包优先（本机只有裁过的就读裁过的，readVersions 的 完整优先），
 //   存 <数据根>/cache/加载计划/<作品>/<段>.json，按计划指纹（段画面指纹去掉平台）认，旧了当场重算（一段几秒）（.agents/memory/取材/世界.md「裁级」）；
-// - 渲染页照它备区段、放区段（用户 11-22 定，engine/voxel/页面计划.ts）：每个开页的入口照这一页的渲染参数、地形版本、试看、望远算一份（pagePlanEnv），
+// - 渲染页照它备区段、放区段（用户 11-22 定，engine/voxel/页面计划.ts）：每个开页的入口照这一页的渲染参数、地形版本、试看、望远算一份（planForSegment），
 //   存 <段>/<快照>.json，快照名是这几样和计划代码打包出来的字的哈希：内容寻址，各 worktree 共用数据根也不会互相盖掉。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -67,7 +67,7 @@ const planEntry = (segs: readonly SegInfo[]) =>
   ].join('\n');
 const bundleOptions = () => ({ codeRoot: codeRoot(), lock: readWorkAssetLock(workRoot()) });
 /** 每段单独打出来的字：快照名照它算（段的视图、引擎里挑区段的代码、打进去的资产改了都会变） */
-const plannerCodes = (segs: readonly SegInfo[]) => buildBundles(segs.map((s) => ({ contents: planEntry([s]), resolveDir: codeRoot() })), bundleOptions());
+const plannerCodes = (segs: readonly SegInfo[]) => buildBundles(segs.map((s) => ({ contents: planEntry([s]), resolveDir: codeRoot() })), { ...bundleOptions(), keysOnly: true });
 
 /** 试看参数、预设在打包代码求值和逐帧算的整段里都要在（试看.ts 求值时读、挑区段时也读），算完换回 shell 里的 */
 const withVariant = async <T>(variant: PlanVariant, fn: () => Promise<T>): Promise<T> => {
@@ -257,11 +257,11 @@ const pruneSnapshots = (dir: string) => {
 
 /**
  * 这几段这一组设置的快照：有就用（摸一下 mtime 免得被清），没有的一起当场算、写好；返回各段相对 public 目录的路径。
- * 快照名：段单独打包出来的字 + 设置 + 读的地形版本的哈希
+ * 视图可能完全不引用段定义，改段长仍须重排加载区间。资产只按内容键入哈希，未命中才展开求值。
  */
 const pageSnapshots = async (segs: readonly SegInfo[], variant: PlanVariant, dirsOf: (s: SegInfo) => Record<string, string>, onError?: (s: SegInfo, e: Error) => void): Promise<(string | null)[]> => {
   const codes = await plannerCodes(segs);
-  const ids = segs.map((s, i) => crypto.createHash('sha256').update(stableJson({ format: planFormat, work: workName(), segment: s.key, code: codes[i], variant, dirs: dirsOf(s) })).digest('hex').slice(0, 16));
+  const ids = segs.map((s, i) => crypto.createHash('sha256').update(stableJson({ format: planFormat, work: workName(), segment: s.key, frameCount: segFrameCount(s.segment, variant.fps), code: codes[i], variant, dirs: dirsOf(s) })).digest('hex').slice(0, 16));
   const fileOf = (s: SegInfo, id: string) => path.join(snapshotDir(workName(), s.key), `${id}.json`);
   const now = new Date();
   const todo = segs.filter((s, i) => {
@@ -314,19 +314,32 @@ export const frameSpans = (frames: readonly number[]): [number, number][] => {
  * 渲染页要并进 envVariables 的加载计划（页面计划.ts 读）：照这一页的渲染参数和环境（地形版本、试看、望远）算，frames 是这一页要出的帧（按出的先后）。
  * 段没有地形视图（不挂体素世界）的返回 {}；声明了地形包又没视图的报错
  */
-export const pagePlanEnv = async (s: SegInfo, env: Record<string, string>, params: Parameters<typeof planVariantOf>[0], frames: readonly number[]): Promise<Record<string, string>> => {
-  if (!fs.existsSync(viewFile(s))) {
-    if (s.segment.terrain.length) requireView(s);
-    return {};
-  }
-  const dirs = JSON.parse(env[terrainVersionEnv] ?? '{}') as Record<string, string>;
-  const [rel] = await pageSnapshots([s], planVariantOf(params, env), () => dirs);
-  // 页面按帧号从小到大出（renderFrames 排过序，renderMedia 本来就是）
-  const planEnv: PlanEnv = { plans: { [s.key]: rel! }, frames: frameSpans([...frames].sort((a, b) => a - b)) };
-  return { [terrainPlanEnv]: JSON.stringify(planEnv) };
+export const planForSegment = (s: SegInfo, params: Parameters<typeof planVariantOf>[0]) => {
+  // 一次出图内相同设置共用快照。每个页面仍单独设置帧窗，跨命令重新校验视图和资产。
+  const snapshots = new Map<string, string>();
+  return async (env: Record<string, string>, frames: readonly number[]): Promise<Record<string, string>> => {
+    if (!fs.existsSync(viewFile(s))) {
+      if (s.segment.terrain.length) requireView(s);
+      return {};
+    }
+    const dirs = JSON.parse(env[terrainVersionEnv] ?? '{}') as Record<string, string>;
+    const variant = planVariantOf(params, env);
+    const key = stableJson({ variant, dirs });
+    let rel = snapshots.get(key);
+    if (!rel) {
+      const [snapshot] = await pageSnapshots([s], variant, () => dirs);
+      if (!snapshot) throw new Error(`${s.key} 加载计划快照没有写入`);
+      rel = snapshot;
+      snapshots.set(key, rel);
+    }
+    // 页面按帧号从小到大出（renderFrames 排过序，renderMedia 本来就是）
+    const planEnv: PlanEnv = { plans: { [s.key]: rel }, frames: frameSpans([...frames].sort((a, b) => a - b)) };
+    return { [terrainPlanEnv]: JSON.stringify(planEnv) };
+  };
 };
+
 /** 同上，已经有 envVariables 的：并上计划那一项 */
-export const withPagePlan = async (s: SegInfo, env: Record<string, string>, params: Parameters<typeof planVariantOf>[0], frames: readonly number[]) => ({ ...env, ...(await pagePlanEnv(s, env, params, frames)) });
+export const withPagePlan = async (s: SegInfo, env: Record<string, string>, params: Parameters<typeof planVariantOf>[0], frames: readonly number[]) => ({ ...env, ...(await planForSegment(s, params)(env, frames)) });
 
 /**
  * Studio（一个页面看全部段）：开之前照正式参数把当前作品各段的计划都备好（旧了的当场算），不知道看哪几帧（frames 不给，页面不放区段）。

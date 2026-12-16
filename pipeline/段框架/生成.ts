@@ -194,6 +194,30 @@ export const soundUrlText = (assetIds: readonly string[], assetLock: AssetLock) 
 
 export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: string[] };
 
+// 多段共用一次场初始化。快检必须正常执行，不能启用缺数时返回占位时长的收集模式，
+// 否则段忘传 soundTable 时可能同时对上旧的两份文件。只在临时包里记下实际查过的资产。
+export const unchangedCues = async (dir: string, load: () => Promise<SegmentDef>, table: SoundTable, env: GenerateEnv): Promise<SingleSegResult | undefined> => {
+  const assets = table.asset;
+  const collected = new Set<string>();
+  table.asset = new Proxy(assets, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && Object.hasOwn(target, key)) collected.add(key);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  let segment: SegmentDef;
+  try {
+    segment = await load();
+  } finally {
+    table.asset = assets;
+  }
+  const expected = await computeSoundTable(segment, collected, env, table);
+  if (fs.readFileSync(path.join(dir, soundTableFile), 'utf8') !== soundTableText(expected)) return;
+  const urls = soundUrlText(requiredFiles(segment, expected), env.assetLock);
+  if (fs.readFileSync(path.join(dir, soundUrlFile), 'utf8') !== urls) return;
+  return { segment, 表: expected, changed: [] };
+};
+
 const writeIfChanged = (file: string, contentText: string): boolean => {
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === contentText) return false;
   fs.writeFileSync(file, contentText, 'utf8');
@@ -238,7 +262,8 @@ export const checkSeg = async (seg: SegmentDef, segDir: string, root: string, en
   try {
     expected = await computeSoundTable(
       seg,
-      [],
+      // 上一镜头起音、旧时长够不到这一段的声音不在最终 cue 里。换音后可能跨进本段，仍要核锁和时长。
+      Object.keys(onDisk.asset),
       {
         ...env,
         getMeasure: (id) => {
@@ -254,9 +279,7 @@ export const checkSeg = async (seg: SegmentDef, segDir: string, root: string, en
     return [`${(e as Error).message}：跑 anim cues`];
   }
   const issues: string[] = [];
-  // 收集模式下 放() 要过的、最后没进 cue 的 id 允许留在表里：只比 cue 用到的那些
-  const onDiskSubset = { asset: Object.fromEntries(Object.keys(expected.asset).map((k) => [k, onDisk.asset[k]])), lines: onDisk.lines };
-  if (JSON.stringify(onDiskSubset) !== JSON.stringify(expected)) issues.push(`${soundTableFile} 和 段.ts 的 cue 对不上（加减了声音、改了台词表或锁里的数）：跑 anim cues`);
+  if (JSON.stringify(onDisk) !== JSON.stringify(expected)) issues.push(`${soundTableFile} 和 段.ts 的 cue 对不上（加减了声音、改了台词表或锁里的数）：跑 anim cues`);
   if (fs.readFileSync(soundUrlPath, 'utf8') !== soundUrlText(requiredFiles(seg, expected), env.assetLock)) issues.push(`${soundUrlFile} 和 段.ts 的 cue 对不上：跑 anim cues`);
   return issues;
 };

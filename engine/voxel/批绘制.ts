@@ -39,7 +39,7 @@ export type BatchItem = {
   面: number;
   shortIndex: boolean; // 用 16 位共用索引
   segment: number[]; // 各朝向组的起点（面号），见 网格.ts
-  upload: () => void; // 第一次被哪个视锥碰到才传顶点
+  upload: (index: number) => void; // 第一次用到该属性才传，纯阴影遍通常只需要位置
   origin: number[]; // 体素块原点（世界组里的坐标，米）
   scale: number; // 顶点整数 → 米
   boundingSphere: THREE.Sphere; // 包围球（世界组里的坐标）
@@ -49,25 +49,46 @@ export type BatchItem = {
 
 const _matrix = new THREE.Matrix4();
 const identityQuat = new THREE.Quaternion();
+// 工人按面传来的贴图和颜色分量在四角相同。WebGL 的 bufferData 同步取走数据，下一属性可复用暂存区。
+// 按整字拷贝，不做颜色归一化或重新量化，送到 GPU 的字节跟逐顶点版一致。
+let scratch = new Uint32Array(0);
+const expandFaceData = (data: VertexArray) => {
+  const src = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+  const size = src.length * 4;
+  if (scratch.length < size) scratch = new Uint32Array(Math.max(size, scratch.length * 2));
+  if (data instanceof Uint8Array) {
+    for (let i = 0, j = 0; i < src.length; i++, j += 4) {
+      scratch[j] = scratch[j + 1] = scratch[j + 2] = scratch[j + 3] = src[i]!;
+    }
+    return new Uint8Array(scratch.buffer, 0, data.length * 4);
+  }
+  for (let i = 0, j = 0; i < src.length; i += 2, j += 8) {
+    scratch[j] = scratch[j + 2] = scratch[j + 4] = scratch[j + 6] = src[i]!;
+    scratch[j + 1] = scratch[j + 3] = scratch[j + 5] = scratch[j + 7] = src[i + 1]!;
+  }
+  return new Uint16Array(scratch.buffer, 0, data.length * 4);
+};
 export const buildBatchItem = (ctx: WebGL2RenderingContext, group: FaceGroup, isPlant: boolean, origin: number[], k: number, box: number[], game?: [number, number, number]): BatchItem => {
-  const attributeArrays: VertexArray[] = [group.pos, group.uv, group.tex, group.col];
+  const perFace = group.perFace;
+  const pending: (VertexArray | null)[] = [group.pos, group.uv, group.tex, group.col];
   const attributes = [vertexAttribute(ctx, group.pos, 3), vertexAttribute(ctx, group.uv, 2), vertexAttribute(ctx, group.tex, 4), vertexAttribute(ctx, group.col, 4, true)];
+  if (perFace) attributes[2]!.count = attributes[3]!.count = group.n * 4;
   // 包围球照原来网格的算法算（先按顶点整数单位给，再乘模型矩阵），z 排序、视锥剔除的数和原来逐位一样
   const boundingSphere = new THREE.Sphere(
     new THREE.Vector3(((box[0] + box[3]) / 2 - origin[0]) * k, ((box[1] + box[4]) / 2 - origin[1]) * k, ((box[2] + box[5]) / 2 - origin[2]) * k),
     (Math.hypot(box[3] - box[0], box[4] - box[1], box[5] - box[2]) / 2) * k,
   ).applyMatrix4(_matrix.compose(new THREE.Vector3(origin[0], origin[1], origin[2]), identityQuat, new THREE.Vector3(1 / k, 1 / k, 1 / k)));
   // 传完不留数组的引用：CPU 这边那份归 世界.tsx 的 `kept` 管，被它挤掉就该放
-  let pendingUpload: VertexArray[] | null = attributeArrays;
   return {
     attributes,
     面: group.n,
     shortIndex: isPlant && group.n <= plantShortFaceLimit,
     segment: group.segment,
-    upload: () => {
-      if (!pendingUpload) return;
-      for (let i = 0; i < 4; i++) uploadVertices(ctx, attributes[i]!, pendingUpload[i]!);
-      pendingUpload = null;
+    upload: (index) => {
+      const data = pending[index];
+      if (!data) return;
+      uploadVertices(ctx, attributes[index]!, perFace && index >= 2 ? expandFaceData(data) : data);
+      pending[index] = null;
     },
     origin: origin,
     scale: 1 / k,
@@ -109,7 +130,14 @@ const bindIndex = (gl: WebGL2RenderingContext, batchItem: BatchItem) => {
 
 // ---- 程序：`区段位移` 的位置和四个属性的位置。属性位置的组合编成布局号，VAO 按它分 ----
 type GlProgram = { program: WebGLProgram; getAttributes: () => Record<string, { location: number } | undefined> };
-type ProgramLocation = { displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; plantClear: WebGLUniformLocation | null; plantClearN: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
+// WebGL2 的可选扩展，当前 TypeScript 的 DOM 库还没有它。
+type VertexConvention = {
+  PROVOKING_VERTEX_WEBGL: number;
+  FIRST_VERTEX_CONVENTION_WEBGL: number;
+  LAST_VERTEX_CONVENTION_WEBGL: number;
+  provokingVertexWEBGL(mode: number): void;
+};
+type ProgramLocation = { convention: VertexConvention | null; displacement: WebGLUniformLocation | null; game: WebGLUniformLocation | null; plantClear: WebGLUniformLocation | null; plantClearN: WebGLUniformLocation | null; layoutId: number; 位置: number[] };
 const programLocations = new WeakMap<object, ProgramLocation>();
 const layoutIndex = new Map<string, number>();
 const attrNames = ['position', 'uv', 'tex', 'col'];
@@ -124,6 +152,7 @@ const getProgramLocation = (gl: WebGL2RenderingContext, program: GlProgram) => {
   programLocations.set(
     program,
     (programLocs = {
+      convention: gl.getExtension('WEBGL_provoking_vertex') as VertexConvention | null,
       displacement: gl.getUniformLocation(program.program, 'uSec'),
       game: gl.getUniformLocation(program.program, 'uGame'),
       plantClear: gl.getUniformLocation(program.program, 'uPlantClear'),
@@ -141,6 +170,7 @@ const buildVao = (gl: WebGL2RenderingContext, batchItem: BatchItem, programLocs:
     const glPos = programLocs.位置[a]!;
     if (glPos < 0) continue;
     const attribute = batchItem.attributes[a]!;
+    if (!attribute.buffer) batchItem.upload(a);
     gl.bindBuffer(gl.ARRAY_BUFFER, attribute.buffer);
     gl.enableVertexAttribArray(glPos);
     gl.vertexAttribPointer(glPos, attribute.itemSize, attribute.type, attribute.normalized, 0, 0);
@@ -259,7 +289,6 @@ export class ClassBatch extends THREE.Mesh {
         }
       }
       if (!active) continue;
-      batchItem.upload();
       visible[count++] = i;
     }
     return count;
@@ -310,22 +339,31 @@ export class ClassBatch extends THREE.Mesh {
       gl.uniform4fv(programLocs.plantClear, plantClearData);
       gl.uniform1i(programLocs.plantClearN, clear.length);
     }
-    for (let i = 0; i < n; i++) {
-      const k = visible[i]!;
-      const batchItem = items[k]!;
-      gl.bindVertexArray(batchItem.vao[programLocs.layoutId] ?? (batchItem.vao[programLocs.layoutId] = buildVao(gl, batchItem, programLocs)));
-      gl.uniform4f(programLocs.displacement, batchItem.origin[0]! - R.x, batchItem.origin[1]! - R.y, batchItem.origin[2]! - R.z, batchItem.scale);
-      if (programLocs.game) {
-        const g = batchItem.game;
-        gl.uniform3i(programLocs.game, g ? g[0] : 0, g ? g[1] : 0, g ? g[2] : 0);
+    // 体素面的 flat 标记在四角相同（花草的朝心位先取模），首末顶点任选。在 Apple 芯片上实测首顶点能降低大场景的内存峰值。
+    // 只在本批次切换，后面的普通模型可能依赖末顶点。阴影深度不读标记，不支持扩展时也照常画。
+    const ext = !this.shadow && material === this.material ? programLocs.convention : null;
+    const change = ext && gl.getParameter(ext.PROVOKING_VERTEX_WEBGL) === ext.LAST_VERTEX_CONVENTION_WEBGL;
+    if (change) ext.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL);
+    try {
+      for (let i = 0; i < n; i++) {
+        const k = visible[i]!;
+        const batchItem = items[k]!;
+        gl.bindVertexArray(batchItem.vao[programLocs.layoutId] ?? (batchItem.vao[programLocs.layoutId] = buildVao(gl, batchItem, programLocs)));
+        gl.uniform4f(programLocs.displacement, batchItem.origin[0]! - R.x, batchItem.origin[1]! - R.y, batchItem.origin[2]! - R.z, batchItem.scale);
+        if (programLocs.game) {
+          const g = batchItem.game;
+          gl.uniform3i(programLocs.game, g ? g[0] : 0, g ? g[1] : 0, g ? g[2] : 0);
+        }
+        const indexType = batchItem.shortIndex ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+        const indexWidth = batchItem.shortIndex ? 2 : 4;
+        for (let j = drawRangeStarts[k]!, endIndex = drawRangeStarts[k + 1]!; j < endIndex; j += 2) gl.drawElements(gl.TRIANGLES, faceGroupStarts[j + 1]!, indexType, faceGroupStarts[j]! * indexWidth);
       }
-      const indexType = batchItem.shortIndex ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
-      const indexWidth = batchItem.shortIndex ? 2 : 4;
-      for (let j = drawRangeStarts[k]!, endIndex = drawRangeStarts[k + 1]!; j < endIndex; j += 2) gl.drawElements(gl.TRIANGLES, faceGroupStarts[j + 1]!, indexType, faceGroupStarts[j]! * indexWidth);
+    } finally {
+      if (change) ext.provokingVertexWEBGL(ext.LAST_VERTEX_CONVENTION_WEBGL);
+      gl.uniform4f(programLocs.displacement, 0, 0, 0, 1);
+      if (programLocs.game) gl.uniform3i(programLocs.game, 0, 0, 0);
+      if (clear.length) gl.uniform1i(programLocs.plantClearN, 0);
+      gl.bindVertexArray(origVao);
     }
-    gl.uniform4f(programLocs.displacement, 0, 0, 0, 1);
-    if (programLocs.game) gl.uniform3i(programLocs.game, 0, 0, 0);
-    if (clear.length) gl.uniform1i(programLocs.plantClearN, 0);
-    gl.bindVertexArray(origVao);
   }
 }

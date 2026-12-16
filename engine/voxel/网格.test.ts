@@ -2,10 +2,12 @@
 // 不用数据根里的真方块表：按一张几种方块的小表（格式同 关键帧方块.py 导出的）建网格函数（sectionMesher），合并结果不随真实方块表变。一个小区段的网格存在 金样/网格.json。
 import { describe, expect, it } from 'vitest';
 import { buildBiomeColors } from './群系色.ts';
+import { buildBatchItem } from './批绘制.ts';
 import { buildBlockTable, type BlockTableData } from './真实方块表.ts';
 import { pickWeighted } from './方块随机.ts';
-import { crossGroup, groupCount, sectionEdges, sectionMesher, skirtGroupStart, twoSidedGroup, type FaceGroup } from './网格.ts';
+import { crossGroup, groupCount, meshFaceUpdates, sectionEdges, sectionMesher, skirtGroupStart, twoSidedGroup, type FaceGroup } from './网格.ts';
 import type { VoxelGrid } from './生成.ts';
+import { faceStride } from './面格式.ts';
 
 const testTable = (() => {
   // 一个整格方块的六个面：[朝向, 剔除方向, 贴图, 叠加, 染, 明暗, 四个角 xyz（1/16 格，从外面看 左上 右上 右下 左下）, 四个角 uv]
@@ -120,6 +122,59 @@ const makeSectionGrid = (n: number, nz: number, valueAt: (x: number, y: number, 
 const groupFaceCount = (faceGroup: { segment: number[] }, g: number) => faceGroup.segment[g + 1]! - faceGroup.segment[g]!;
 
 describe('区段网格', () => {
+  it('六面直接写入和逐面挑选在树叶、染色、挡光线、裙边和拼缝上逐项一样', () => {
+    // 重复同一张可合并的面，让它走多面模型的逐面逻辑。后写的面会盖住同一格同向的第一张。
+    const faceTable = [...blockTable.faceTable];
+    for (const v of [stone!, dirt!, grassBlock!, leaf!, water!]) {
+      const f = faceTable[v]!;
+      if (f.length !== faceStride * 6 || !f[29]) continue;
+      const withExtra = new Float32Array(f.length + faceStride);
+      withExtra.set(f);
+      withExtra.set(f.subarray(0, faceStride), f.length);
+      faceTable[v] = withExtra;
+    }
+    const normal = sectionMesher(blockTable, true);
+    const general = sectionMesher({ faceTable, meshData: blockTable.meshData }, true);
+    const grid = makeSectionGrid(34, 4, (x, y, z) => z === 0 ? 1 : (x * y + z * 5) % 6);
+    const edges = sectionEdges(grid);
+    for (const solid of [true, false]) {
+      expect(normal.buildSectionMesh(grid, solid)).toEqual(general.buildSectionMesh(grid, solid));
+      for (let side = 0; side < 4; side++) {
+        const a = edges[side]!, b = edges[side ^ 1]!;
+        expect(normal.buildSeamMesh(a, b, side, solid)).toEqual(general.buildSeamMesh(a, b, side, solid));
+      }
+    }
+  });
+
+  it('同一工人只传新模型，主网格与跨区段拼缝的面序和完整表一致', () => {
+    const { take: update, rollback } = meshFaceUpdates(blockTable);
+    const faces = new Array<Float32Array>(blockTable.faceTable.length);
+    const worker = sectionMesher({ faceTable: faces, meshData: structuredClone(blockTable.meshData) }, true);
+    const reference = sectionMesher(blockTable, true);
+    const tile = (v: number, x: number) => {
+      const grid = makeSectionGrid(4, 2, (i, j, k) => i && i <= 4 && j && j <= 4 && !k ? 1 : 0);
+      grid.palette = [grid.palette[0]!, { v, c: [255, 255, 255] }];
+      grid.origin[0] = x;
+      grid.gameOrigin = [0, 0, 0];
+      return grid;
+    };
+    const a = tile(voxelFromState('test:random_slab'), 0);
+    const b = tile(voxelFromState('twilightforest:pink_castle_door'), 4);
+    for (const [v, data] of structuredClone(update(a.palette))) faces[v] = data;
+    expect(update(a.palette)).toEqual([]);
+    expect(faces[b.palette[1]!.v]).toBeUndefined();
+    expect(worker.buildSectionMesh(a, false)).toEqual(reference.buildSectionMesh(a, false));
+    const left = sectionEdges(a)[0]!, right = sectionEdges(b)[1]!;
+    const interrupted = update(left.palette, right.palette);
+    rollback(interrupted);
+    const retry = update(left.palette, right.palette);
+    expect(retry).toEqual(interrupted);
+    for (const [v, data] of structuredClone(retry)) faces[v] = data;
+    expect(worker.buildSeamMesh(left, right, 0, false)).toEqual(reference.buildSeamMesh(left, right, 0, false));
+    expect(worker.buildSeamMesh(right, left, 1, false)).toEqual(reference.buildSeamMesh(right, left, 1, false));
+    expect(update(b.palette)).toEqual([]);
+    expect(meshFaceUpdates(blockTable).take(b.palette).length).toBeGreaterThan(0);
+  });
   it('随机模型：第 0 级、给了游戏原点的照游戏按方块坐标挑候选，只差贴图的交给着色器（顶点标套号、区段带游戏原点），别的网格逐块挑；没给原点、粗级的画第一个', () => {
     // 一整层（核心 4×4）放随机方块
     const layer = (v: number) => {
@@ -503,4 +558,63 @@ describe('区段网格', () => {
     }
     await expect(`[\n${jsonLines.join(',\n')}\n]\n`).toMatchFileSnapshot('./金样/网格.json');
   });
+});
+
+it('密集棋盘扩容后跨空块和不同宽度复用，压窄索引不改拼缝与顶点', () => {
+  const small = makeSectionGrid(5, 6, (x, y, z) => z === 1 || (z === 4 && x === 3 && y === 2) ? 1 : 0);
+  const before = buildSectionMesh(small, false);
+  const dense = makeSectionGrid(64, 7, (x, y, z) => (x + y + z) % 2);
+  const narrow = { ...dense, vox: new Uint8Array(dense.vox) };
+  const mesh = buildSectionMesh(dense, false);
+  expect(mesh.faceCount).toBeGreaterThan(65536);
+  expect(sectionEdges(narrow)).toEqual(sectionEdges(dense));
+  expect(buildSectionMesh(makeSectionGrid(7, 5, () => 0), false).faceCount).toBe(0);
+  expect(buildSectionMesh(small, false)).toEqual(before);
+  const rebuilt = buildSectionMesh(narrow, false);
+  for (const key of ['pos', 'uv', 'col', 'tex'] as const)
+    expect(Buffer.from(rebuilt.实心[key].buffer).equals(Buffer.from(mesh.实心[key].buffer))).toBe(true);
+});
+
+it('工人的逐面布局在区段和拼缝上还原全部顶点，纯深度遍只传位置，切主画面再补其他属性', () => {
+  const grid = makeSectionGrid(36, 3, (x, y, z) => z === 0 ? 1 : (x + y + z) % 6);
+  const edges = sectionEdges(grid);
+  const normal = sectionMesher(blockTable);
+  const packed = sectionMesher(blockTable, true);
+  const uploaded: Buffer[] = [];
+  const ctx = {
+    createBuffer: () => ({}),
+    bindBuffer: () => {},
+    bufferData: (_target: number, data: ArrayBufferView) =>
+      uploaded.push(Buffer.from(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))),
+  } as unknown as WebGL2RenderingContext;
+  let saved = 0;
+  for (const build of [
+    (mesher: typeof normal) => mesher.buildSectionMesh(grid, false),
+    (mesher: typeof normal) => mesher.buildSectionMesh(grid, true),
+    (mesher: typeof normal) => mesher.buildSeamMesh(edges[0]!, edges[1]!, 0, false),
+  ]) {
+    const a = build(normal), b = build(packed);
+    for (const key of ['实心', '镂空', '实心树叶', '花草', '水', '半透明', 'shadowPlanes'] as const) {
+      const old = a[key], next = b[key];
+      if (!next.perFace) {
+        expect(next).toEqual(old);
+        continue;
+      }
+      expect(next.segment).toEqual(old.segment);
+      expect(next.pos.byteLength + next.uv.byteLength + next.tex.byteLength + next.col.byteLength).toBe(52 * old.n);
+      saved += 36 * old.n;
+      uploaded.length = 0;
+      const item = buildBatchItem(ctx, next, false, grid.origin, 64, [0, 0, 0, 36, 36, 3]);
+      item.upload(0);
+      item.upload(0);
+      expect(uploaded).toHaveLength(1);
+      for (const i of [1, 2, 3, 2]) item.upload(i);
+      expect(uploaded).toHaveLength(4);
+      for (const [i, data] of [old.pos, old.uv, old.tex, old.col].entries()) {
+        expect(item.attributes[i]!.count).toBe(old.n * 4);
+        expect(uploaded[i]!.equals(Buffer.from(data.buffer))).toBe(true);
+      }
+    }
+  }
+  expect(saved).toBeGreaterThan(0);
 });

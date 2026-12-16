@@ -8,6 +8,7 @@
 // 描边：开光影时不描（本作品全片不描边，规矩 不描边）。
 // 天、云、光照是三个能单独开关的组件（用户 11-04 定）：天 = engine/light/天/Photon天.ts，云 = engine/light/云/。应力转动用的 engine/light/大气.ts、大气/云.ts 不动。
 import { useFrame, useThree } from '@react-three/fiber';
+import { terrainPending } from '../../core/地形等待.ts';
 import React, { useEffect, useMemo } from 'react';
 import { cancelRender, continueRender, delayRender, useVideoConfig } from 'remotion';
 import * as THREE from 'three';
@@ -639,6 +640,7 @@ export const ShadingRender: React.FC<ShadingRenderProps> = ({ options, tint }) =
     precompileClouds(gl, options.cloud, options.cloud.seaLevel ?? 0).then(() => continueRender(renderHandle), (e) => cancelRender(e));
   }, [gl, cloudKey]);
   useFrame(({ gl, scene, camera }) => {
+    if (terrainPending(gl)) return;
     // 世界矩阵 three 在 gl.render 里才更新，下面摆影子机、摆粒子光先要用：不先更新就拿上一次画的（刚挂上的网格还是单位阵），
     // 同一帧单独渲和接在别的帧后面渲出来不一样（2-截图下线 第 163 帧逐像素对不上查出来的）
     scene.updateMatrixWorld();

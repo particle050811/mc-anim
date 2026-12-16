@@ -1,7 +1,8 @@
 // 导入区段：区段包里解出来的一个区段（SectionData）→ 体素块，连同挖地标、整平、随位置变的群系色（规则见 导入地形.ts 文件头）。
 // 纯函数，主线程和区段工人（区段工人.ts）跑的是同一份，结果逐字节一样；所以这里不碰 remotion、DOM。
-import { defaultBlockTable, type BlockTable } from './真实方块表.ts';
-import { sectionToVoxels, noBiome, type PackageInfo, type PackTable, type SectionData } from './区段包.ts';
+import type { PackageInfo } from './区段包.ts';
+import { sectionToVoxels, noBiome, packTableFromColors, type SectionBlocks, type PackColors, type PackTable, type SectionData } from './区段数据.ts';
+import { buildBlockTint, type BiomeColors } from './群系色.ts';
 import type { VoxelGrid } from './生成.ts';
 
 // 要挖掉的地标网格：from、to 是 *.网格.json 的导出范围（游戏坐标，都含）；
@@ -20,9 +21,34 @@ export const globRegex = (pats: string[]) => new RegExp(`^(${pats.map((p) => p.r
 // 按「有一块实心就是实心」往上取整会让填方顶高出地面（远看街道被泥土埋住、只露房顶）。有盖的往下取整，缝被上面的地面盖住；没盖的（城墙脚外露的圆石）仍往上取整，免得露缝。
 export type FlattenArea = { x0: number; z0: number; nx: number; nz: number; mask: Uint8Array; groundY: number; fillBlocks: string[]; covered?: boolean[] };
 
-// 一个来源换体素块要的全部东西：包信息和表、按包里群系号的「随位置变」、挖哪些框、整平哪些地。都能结构化克隆（RegExp 也能），工人那边照样建一份
+// 一个来源换体素块要用的包信息、染色和地形改动。跨线程只传下面的 SectionSourceData。
 export type SectionPackInfo = Pick<PackageInfo, 'origin' | 'state' | 'biome'>;
 export type SectionContext = { info: SectionPackInfo; tables: PackTable; variesByPos: boolean[]; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] };
+
+export type SectionSourceData = Omit<SectionContext, 'tables'> & { colors: PackColors; fill: Map<string, number> };
+
+export const sectionSourceData = (ctx: SectionContext): SectionSourceData => {
+  const { info: { origin, state, biome }, tables, cutBoxes, flattenAreas, variesByPos } = ctx;
+  const fill = new Map<string, number>();
+  if (flattenAreas.length) {
+    const { voxelFromState } = tables.blocks;
+    fill.set('minecraft:stone', voxelFromState('minecraft:stone'));
+    for (const area of flattenAreas) for (const name of area.fillBlocks) fill.set(name, voxelFromState(name));
+  }
+  // 只有「挖洞保留」按原方块名匹配，其他地方直接查状态号。
+  const info = { origin, biome, state: cutBoxes.some((box) => box.留) ? state : [] };
+  return { info, cutBoxes, flattenAreas, variesByPos, colors: tables.colors, fill };
+};
+
+export const sectionContextFromData = (source: SectionSourceData, biomes?: BiomeColors): SectionContext => {
+  const { colors, fill, ...context } = source;
+  const tables = packTableFromColors(colors, {
+    voxelFromState: (name) => fill.get(name)!,
+    blockProps: { tint: colors.tint },
+    blockTint: buildBlockTint(colors.tint, colors.fixed, biomes),
+  });
+  return { ...context, tables };
+};
 
 // 场景盒子 [x0, y0, z0, x1, y1, z1] 里格子中心落在里面的格子挖空（留 的方块不挖）
 const carveOut = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, cutBoxes: CutBox[]) => {
@@ -32,13 +58,19 @@ const carveOut = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, c
     Math.max(0, Math.ceil((lo - o) / cellM - 0.5 + off)),
     Math.min(n - 1, Math.ceil((hi - o) / cellM - 0.5 + off) - 1),
   ];
+  let filledBefore: Uint8Array | undefined;
   for (const { boxes: [x0, y0, z0, x1, y1, z1], 留: keepRe } of cutBoxes) {
+    // 一处地标可有上千个挖框。按整平后格子中心的范围排除远框，邻圈也在内。
+    if (x1 <= origin[0] - .5 * cellM || x0 > origin[0] + (nx - 1.5) * cellM ||
+        y1 <= origin[1] - .5 * cellM || y0 > origin[1] + (ny - 1.5) * cellM) continue;
     const [a0, a1] = cellRange(x0, x1, origin[0], 1, nx);
     const [b0, b1] = cellRange(y0, y1, origin[1], 1, ny);
     const [k0, k1] = cellRange(z0, z1, origin[2], 0, nz);
-    if (a0 > a1) continue; // 不跳过的话 fill 的终点算出负数，会从数组末尾倒着数、清掉一大片
+    if (a0 > a1 || b0 > b1 || k0 > k1) continue;
+    // 只有真正挖到格子才需前后扫列，第一刀之前记一次即可。
+    filledBefore ??= filledColumns(voxels);
     // 挖过的列最高那块整格方块可能不是海底了，海底层不再算
-    if (voxels.floorRaise && k0 <= k1) for (let j = b0; j <= b1; j++) voxels.floorRaise.fill(0, j * nx + a0, j * nx + a1 + 1);
+    if (voxels.floorRaise) for (let j = b0; j <= b1; j++) voxels.floorRaise.fill(0, j * nx + a0, j * nx + a1 + 1);
     if (!keepRe) {
       for (let k = k0; k <= k1; k++) for (let j = b0; j <= b1; j++) vox.fill(0, (k * ny + j) * nx + a0, (k * ny + j) * nx + a1 + 1);
       continue;
@@ -52,6 +84,7 @@ const carveOut = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, c
           if (!keepByPalette[vox[at]]) vox[at] = 0;
         }
   }
+  return filledBefore;
 };
 
 // 每列有没有方块（1 = 有），下标 y * nx + x
@@ -67,7 +100,7 @@ const filledColumns = (voxels: VoxelGrid) => {
   return filled;
 };
 
-const flatten = (voxels: VoxelGrid, info: SectionPackInfo, areas: FlattenArea[], { voxelFromState }: BlockTable): VoxelGrid => {
+const flatten = (voxels: VoxelGrid, info: SectionPackInfo, areas: FlattenArea[], { voxelFromState }: SectionBlocks): VoxelGrid => {
   const [ox, oy, oz] = info.origin;
   const cellM = voxels.cell;
   const { nx, ny } = voxels;
@@ -121,7 +154,7 @@ const flatten = (voxels: VoxelGrid, info: SectionPackInfo, areas: FlattenArea[],
 };
 
 // 随位置变的群系里染色的格子，按格子最小角那一块（游戏坐标）重算颜色，色板跟着加项
-const tintByPosition = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, variesByPos: boolean[], { blockProps, blockTint }: BlockTable) => {
+const tintByPosition = (voxels: VoxelGrid, data: SectionData, info: SectionPackInfo, variesByPos: boolean[], { blockProps, blockTint }: SectionBlocks) => {
   const { tint: TINT } = blockProps;
   const entryCount = data.palette.length / 2;
   const biomeToRetint: (string | null)[] = []; // 色板号 → 要重算时是群系 id
@@ -134,8 +167,9 @@ const tintByPosition = (voxels: VoxelGrid, data: SectionData, info: SectionPackI
   }
   if (!anyRetint) return;
   const [ox, , oz] = info.origin;
-  const { nx, ny, nz, cell: cellM, origin: origin, vox, palette: palette } = voxels;
-  const paletteIdByKey = new Map<string, number>();
+  const { nx, ny, nz, cell: cellM, origin, palette } = voxels;
+  let { vox } = voxels;
+  const paletteIdByKey = new Map<number, number>();
   for (let column = 0; column < nx * ny; column++) {
     const sceneX = origin[0] + ((column % nx) - 1) * cellM;
     const sceneY = origin[1] + (Math.floor(column / nx) - 1) * cellM;
@@ -148,10 +182,12 @@ const tintByPosition = (voxels: VoxelGrid, data: SectionData, info: SectionPackI
       if (!biomeName) continue;
       const voxel = palette[paletteIdx].v;
       const cc = blockTint(voxel, biomeName, gx, gz);
-      const key = `${voxel},${cc}`;
+      const key = voxel * 0x1000000 + cc;
       let i = paletteIdByKey.get(key);
       if (i === undefined) {
         i = palette.length;
+        // 染色有可能追加第 257 个颜色，必须在首次写入超出字节的索引之前扩宽。
+        if (i === 256 && vox instanceof Uint8Array) vox = voxels.vox = new Uint16Array(vox);
         palette.push({ v: voxel, c: [(cc >> 16) & 255, (cc >> 8) & 255, cc & 255] });
         paletteIdByKey.set(key, i);
       }
@@ -161,19 +197,19 @@ const tintByPosition = (voxels: VoxelGrid, data: SectionData, info: SectionPackI
 };
 
 // 一个区段 → 体素块：先整平、再挖（竖井那一块在城里，整平垫的地基也要一起挖开），最后按位置重算群系色
-// table：方块表，单测传小表；ctx 要能整份传给工人（structuredClone），所以表不放进 ctx
-export const importedSectionVoxels = (data: SectionData, ctx: SectionContext, table: BlockTable = defaultBlockTable): VoxelGrid => {
+export const importedSectionVoxels = (data: SectionData, ctx: SectionContext, table: SectionBlocks = ctx.tables.blocks, compact = false): VoxelGrid => {
   const { info, tables, cutBoxes, flattenAreas } = ctx;
-  const voxels = flattenAreas.length ? flatten(sectionToVoxels(data, tables), info, flattenAreas, table) : sectionToVoxels(data, tables);
+  const voxels = flattenAreas.length ? flatten(sectionToVoxels(data, tables), info, flattenAreas, table) : sectionToVoxels(data, tables, compact);
   // 记下整列挖空的列（`体素块` 的 `挖空`）：主世界地形把整列空气当成「区块没生成」拿远景补上，不记的话地标网格里会长出远景的草地和树
-  const filledBefore = cutBoxes.length ? filledColumns(voxels) : null;
-  carveOut(voxels, data, info, cutBoxes);
+  const filledBefore = carveOut(voxels, data, info, cutBoxes);
   if (filledBefore) {
     const filledAfter = filledColumns(voxels);
     const carvedCols = filledBefore.map((v, c) => (v && !filledAfter[c] ? 1 : 0));
     if (carvedCols.includes(1)) voxels.carveMask = carvedCols;
   }
   tintByPosition(voxels, data, info, ctx.variesByPos, table);
+  // 整平会添加填料，先按 16 位处理。仅渲染工人的只读结果可以按最终色板收窄。
+  if (compact && voxels.palette.length <= 256 && voxels.vox instanceof Uint16Array) voxels.vox = new Uint8Array(voxels.vox);
   voxels.gameOrigin = info.origin;
   return voxels;
 };

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../环境/配置.ts';
 import { lowPriority, runCapture, runCmd } from '../环境/子进程.ts';
+import { frameSelectExpr, pickFrameBatch } from '../验收/帧流.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 /** 给 Agent 看的长边（Claude 看图长边超过约 1568 像素先缩小，再大没用） */
@@ -21,25 +22,32 @@ export const agentMjpegQscale = 3;
 const seekGapFrames = 600;
 
 /** 帧号写法：空格、逗号隔开的 N、a-b、a-b:步长（闭区间）；返回去重排好的帧号 */
-export const parseFrameSpec = (items: readonly string[]): number[] => {
+export const parseFrameSpec = (items: readonly string[], frameCount?: number): number[] => {
   const frames = new Set<number>();
   for (const item of items.flatMap((x) => x.trim().split(/\s*,\s*|\s+/)).filter(Boolean)) {
     const m = /^(\d+)(?:-(\d+)(?::(\d+))?)?$/.exec(item);
     if (!m) throw new Error(`帧号要写成 N、a-b 或 a-b:步长：${item}`);
     const [a, b, step] = [Number(m[1]), Number(m[2] ?? m[1]), Number(m[3] ?? 1)];
+    if (![a, b, step].every(Number.isSafeInteger)) throw new Error(`帧号或步长过大：${item}`);
     if (a > b) throw new Error(`帧范围起点比终点大：${item}`);
     if (step < 1) throw new Error(`步长要是正整数：${item}`);
+    if (frameCount !== undefined && (a >= frameCount || a + Math.floor((b - a) / step) * step >= frameCount))
+      throw new Error(`只有 ${frameCount} 帧（0～${frameCount - 1}），请求超出范围：${item}`);
     for (let f = a; f <= b; f += step) frames.add(f);
   }
+  if (!frames.size) throw new Error('请指定要抽取的帧号');
   return [...frames].sort((x, y) => x - y);
 };
 
 /** 排好的帧号按间隔分组：组内相邻两帧隔不到 gap 帧 */
-export const clusterFrames = (frames: readonly number[], gap = seekGapFrames): number[][] => {
+export const clusterFrames = (frames: readonly number[], gap = seekGapFrames, starts: readonly number[] = []): number[][] => {
   const groups: number[][] = [];
   for (const f of frames) {
     const last = groups.at(-1);
-    if (last && f - last.at(-1)! < gap) last.push(f);
+    // 成片每段从关键帧开始。中间隔过一个段首时，跳到目标前半帧可略掉前段尾巴。
+    // 留 40 帧给另起进程和解码预滚；目标正好是段首时前半帧仍在上一段，不能据此拆开。
+    const previous = last?.at(-1);
+    if (last && previous !== undefined && f - previous < gap && !(f - previous > 40 && starts.some((k) => k > previous + 40 && k < f))) last.push(f);
     else groups.push([f]);
   }
   return groups;
@@ -48,12 +56,20 @@ export const clusterFrames = (frames: readonly number[], gap = seekGapFrames): n
 /** 一次要解的帧超过这么多才排放行闸：4K 成片解 600 帧十来秒（12-06 量的，整片 5052 帧从头解 111 秒） */
 export const gateAboveFrames = 600;
 
-/** 大约要解多少帧（不算跳到的关键帧到第一帧那段） */
-export const decodedFrames = (frames: readonly number[], fps: number | null) =>
-  fps === null ? (frames.at(-1) ?? -1) + 1 : clusterFrames(frames).reduce((n, g) => n + g.at(-1)! - g[0]! + 1, 0);
+/** 组间按段首跳解，组内帧号连续；超长列表再按平台命令行预算切批。 */
+export const extractionGroups = (frames: readonly number[], fps: number | null, starts: readonly number[] = []) =>
+  (fps === null ? [frames] : clusterFrames(frames, seekGapFrames, starts)).flatMap(pickFrameBatch);
+
+export const decodedFrames = (frames: readonly number[], fps: number | null, starts: readonly number[] = []) =>
+  extractionGroups(frames, fps, starts).reduce((n, group) => {
+    // -ss 跳到目标前半帧。新拆的小组也要把段首关键帧到目标的预滚计入放行闸，不能只数选中的帧。
+    const first = group[0]!;
+    const from = fps === null ? 0 : (starts.findLast((k) => k < first) ?? first);
+    return n + group.at(-1)! - from + 1;
+  }, 0);
 
 /** select 表达式：帧序号 n（跳转后从 0 数）是不是要的 */
-export const selectExpr = (frames: readonly number[], offset: number) => frames.map((f) => `eq(n\\,${f - offset})`).join('+');
+export const selectExpr = (frames: readonly number[], offset: number) => frameSelectExpr(frames.map((f) => f - offset)).replaceAll(',', '\\,');
 
 export type VideoProbe = { frameCount: number; fps: number | null; width: number; height: number };
 
@@ -86,10 +102,10 @@ export const extractArgs = (o: { video: string; frames: readonly number[]; fps: 
 export const frameFileName = (video: string, frame: number, digits: number, ext: string) => `${path.parse(video).name}-第${String(frame).padStart(digits, '0')}帧.${ext}`;
 
 /** 抽到 dir 里；返回各帧的文件（按帧号） */
-export const extractFrames = async (video: string, frames: readonly number[], dir: string, o: { full: boolean; probe: VideoProbe }): Promise<string[]> => {
+export const extractFrames = async (video: string, frames: readonly number[], dir: string, o: { full: boolean; probe: VideoProbe; starts?: readonly number[] }): Promise<string[]> => {
   const ext = o.full ? 'png' : 'jpg';
   const digits = Math.max(4, String(frames.at(-1) ?? 0).length);
-  const groups = o.probe.fps === null ? [[...frames]] : clusterFrames(frames);
+  const groups = extractionGroups(frames, o.probe.fps, o.starts);
   const files: string[] = [];
   for (const [i, group] of groups.entries()) {
     const tmpPrefix = `.抽帧-${process.pid}-${i}-`;

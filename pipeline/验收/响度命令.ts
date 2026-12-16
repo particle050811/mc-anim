@@ -14,7 +14,7 @@ import { measureEbur128, type Ebur128Block } from '../资产/音频量.ts';
 import { segmentProducts } from '../渲/段产物.ts';
 import { hasAudioTrack, probeDurationSec, videoInfo } from '../渲/探测.ts';
 import { utcMonthDayTime } from '../运行记录/记录.ts';
-import { probeFps, readFilmManifest, segFrameFromManifest } from './对比配对.ts';
+import { readFilmManifest, segFrameFromManifest } from './对比配对.ts';
 
 export const loudnessUsage = 'verify loudness <成片|段…> [--out <目录>]';
 
@@ -39,7 +39,7 @@ export type PieceLoudness = LoudnessPiece & {
 export type Silence = { startSec: number; endSec: number; minLufs: number };
 
 /** 成片按 manifest 切成截：段一截一行，段之间、片尾空着的帧是黑场 */
-export const piecesFromManifest = (m: NonNullable<ReturnType<typeof readFilmManifest>> & { fps?: number; totalFrameCount?: number }, frameCount: number, fps: number): LoudnessPiece[] => {
+export const piecesFromManifest = (m: NonNullable<ReturnType<typeof readFilmManifest>>, frameCount: number, fps: number): LoudnessPiece[] => {
   const segs = [...(m.segment ?? [])].sort((a, b) => a.filmStartFrame - b.filmStartFrame);
   const pieces: LoudnessPiece[] = [];
   const gap = (from: number, to: number) => to > from && pieces.push({ label: '黑场', kind: '黑场', segKey: null, segFrames: null, segStartSec: null, startSec: from / fps, endSec: to / fps });
@@ -135,10 +135,10 @@ export const runLoudnessAudit = async (args: string[]) => {
     const file = path.resolve(first);
     if (!fs.existsSync(file)) throw new UsageError(`没有 ${file} 这个文件`);
     if (!hasAudioTrack(file)) throw new UsageError(`${path.basename(file)} 没有音轨（切片的声音在旁边同名 .wav，或者给段键）`);
-    const manifest = readFilmManifest(file) as (ReturnType<typeof readFilmManifest> & { fps?: number; totalFrameCount?: number; loudness?: { filmLufs?: number; truePeakDbtp?: number } }) | null;
     const isVideo = ['.mp4', '.mov', '.mkv', '.webm'].includes(path.extname(file).toLowerCase());
     const probe = isVideo ? videoInfo(file) : null;
-    const fps = manifest?.fps ?? (isVideo ? probeFps(file) : 60);
+    const manifest = probe ? readFilmManifest(file, probe) : null;
+    const fps = manifest?.fps ?? probe?.fps ?? 60;
     const duration = probeDurationSec(file);
     const pieces = manifest && probe ? piecesFromManifest(manifest, probe.frameCount, fps) : [{ label: path.basename(file), kind: '整条' as const, segKey: null, segFrames: null, segStartSec: null, startSec: 0, endSec: duration }];
     const note = manifest?.loudness ? `manifest 记的 ${manifest.loudness.filmLufs ?? '?'} LUFS、${manifest.loudness.truePeakDbtp ?? '?'} dBTP` : manifest ? null : '旁边没有 anim film 的 manifest.json，不分段';

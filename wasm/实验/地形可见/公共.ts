@@ -26,7 +26,7 @@ export const load = async () => {
   const voxelLib = await loadVoxelLib();
   const loadModule = <T>(fileName: string) => import(pathToFileURL(path.join(codeRoot(), 'engine', 'voxel', fileName)).href) as Promise<T>;
   const [meshLib, importSectionLoaded] = await Promise.all([loadModule<typeof meshModule>('网格.ts'), loadModule<typeof importSectionModule>('导入区段.ts')]);
-  return { lib: voxelLib, grid: meshLib, importSectionLoaded };
+  return { lib: voxelLib, grid: { ...meshLib, ...meshLib.sectionMesher(voxelLib.blockTable.defaultBlockTable) }, importSectionLoaded };
 };
 export type TerrainVisEnv = Awaited<ReturnType<typeof load>>;
 

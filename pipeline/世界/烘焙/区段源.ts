@@ -15,6 +15,7 @@ import { decodeSectionFormat5 } from './格式5解码.ts';
 import { blockFiles, blockCoordsFromName, blockFormat, readTileIndex, readPackModel, decodeFormat1Section, sparseHeaderFormat } from './读区段.ts';
 import { legacyEntries, legacyHeaderLen, readLegacyIndex } from './旧块头.ts';
 import { readPackDoc, type PackDoc } from './包信息.ts';
+import { loadTrainingSection, type TrainingSections } from './训练暂存.ts';
 
 export type SourceSection = { id: SectionId; byteCount: number; 取: () => SectionData };
 export interface SectionSource {
@@ -39,7 +40,7 @@ const byUtf8 = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.f
 const keyOf = (L: number, i: number, j: number) => `${L}/${i}/${j}`;
 
 /** 打开一个包目录。填充：拼旧区段时补在 k底 以下的整格方块（转码按世界声明给，没有声明的包用石头） */
-export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = 'minecraft:stone'): SectionSource => {
+export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = 'minecraft:stone', training?: TrainingSections): SectionSource => {
   const P = voxelLib.sectionPack, libFormat = P.formatVersion;
   const info = readPackDoc(voxelLib, dir);
   const tiles = new Map<string, TileEntry>();
@@ -67,22 +68,31 @@ export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = '
   for (const t of tiles.values()) for (const { id, off, len } of t.sections) at.set(keyOf(id.L, id.i, id.j), { t, off, len });
 
   if (format >= 4 || format < 0) {
-    const decode = (raw: Uint8Array, id: SectionId) => (format === libFormat || format < 0 ? voxelLib.sectionDecoder.decodeSection(raw, id, readPackModel(dir)) : decodeSectionFormat5(voxelLib, raw, id, readPackModel(dir)));
+    const decode = (t: TileEntry, id: SectionId, off: number, len: number, buf?: Buffer | null) => {
+      // 中性表区段有固定头和色板，不会只有一个字节。共享的占位只在本次烘焙中解释。
+      if (training && len === 1) {
+        const key = voxelLib.sections.sectionKey(id), bytes = training.get(key);
+        if (!bytes) throw new Error(`训练暂存缺区段 ${key}`);
+        return P.padRing(loadTrainingSection(bytes));
+      }
+      const raw = buf ? new Uint8Array(buf.buffer, buf.byteOffset + off, len) : readRaw(t, off, len);
+      return format === libFormat || format < 0 ? voxelLib.sectionDecoder.decodeSection(raw, id, readPackModel(dir)) : decodeSectionFormat5(voxelLib, raw, id, readPackModel(dir));
+    };
     return {
       dir, info, format: format < 0 ? libFormat : format, coarsestLevel: info.coarsestLevel,
       has: (L, i, j) => at.has(keyOf(L, i, j)),
       取(L, i, j) {
         const o = at.get(keyOf(L, i, j));
-        return o ? decode(readRaw(o.t, o.off, o.len), { L, i, j }) : null;
+        return o ? decode(o.t, { L, i, j }, o.off, o.len) : null;
       },
       tiles: () => [...tiles.values()].map((t) => path.basename(t.file)).sort(byUtf8),
       *inTile(fileName) {
         const [ti, tj] = blockCoordsFromName(fileName), t = tiles.get(`${ti}.${tj}`);
         if (!t) return;
-        const buf = fs.readFileSync(t.file);
+        // 烘焙时训练每 40 段才取 1 段，定稿还会命中原始行程缓存，溢出到盘的部分用到才读。
+        const buf = training ? null : fs.readFileSync(t.file);
         for (const { id, off, len } of [...t.sections].sort((a, b) => a.off - b.off)) {
-          const raw = new Uint8Array(buf.buffer, buf.byteOffset + off, len);
-          yield { id, byteCount: len, 取: () => decode(raw, id) };
+          yield { id, byteCount: len, 取: () => decode(t, id, off, len, buf) };
         }
       },
       close,

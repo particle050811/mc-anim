@@ -48,7 +48,7 @@ const makeRunRecord = () => {
   const eventMessages: string[] = [];
   return { log: (_: string, m: string) => eventMessages.push(m), stage: [], artifacts: [] as string[], events: eventMessages } as unknown as RunRecord & { events: string[] };
 };
-const runFrameCheck = async (segments: unknown[], o: { checkMode: '存' | '比'; name: string; frame?: number[]; keepDir?: string; noImages?: boolean; tolerance?: number }, r = makeRunRecord()) => {
+const runFrameCheck = async (segments: unknown[], o: { checkMode: '存' | '比'; name: string; frame?: number[]; sampleCount?: number; keepDir?: string; noImages?: boolean; tolerance?: number }, r = makeRunRecord()) => {
   const f = fakeBackend({ renderFrames: fakeRenderFrames as never });
   try {
     return await runPerFrame(segments as never, { frame: null, keepDir: null, ...o, runRecord: r, backend: f.backend });
@@ -111,6 +111,14 @@ describe('纯函数', () => {
 });
 
 describe('存了再比', () => {
+  it('不同段长按各自的输出帧抽样，复用一次打包，回比时重放各自的原帧序', async () => {
+    const segments = [firstSegment, secondSeg];
+    expect(await runFrameCheck(segments, { checkMode: '存', name: '分段抽样', sampleCount: 3, noImages: true })).toBe(0);
+    expect(fake.打包).toBe(1);
+    expect(fake.gate).toBe(2);
+    expect(await runFrameCheck(segments, { checkMode: '比', name: '分段抽样' })).toBe(0);
+    expect(fake.renderCalls.map(x => x.frame)).toEqual([[0, 2, 4], [0, 1, 2], [0, 2, 4], [0, 1, 2]]);
+  });
   it('写到 run/逐帧校验/<作品>/<名>/<段键>.tsv；只打包一次、每段过一次闸、声音开着', async () => {
     expect(await runFrameCheck([firstSegment, secondSeg], { checkMode: '存', name: '改前' })).toBe(0);
     expect(checkFile('改前', '甲')).toBe(path.join(dataRoot, 'run', '逐帧校验', '假作品', '改前', '甲.tsv'));

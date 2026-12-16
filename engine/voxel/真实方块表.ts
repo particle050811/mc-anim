@@ -23,9 +23,9 @@
 //     染色路 0 不染 1 草 2 树叶 3 林冠树叶 4 红树叶 5 水 6～ 定值（云杉叶 #619961、白桦叶 #80a755、睡莲 #208030……，规则见 关键帧方块.py）
 import raw from 'asset:数据/场景/关键帧/方块表';
 import { faceStride } from './面格式.ts';
-import { defaultBiomeColors, type BiomeColors } from './群系色.ts';
+import { defaultBiomeColors, avgColor, buildBlockTint, type BiomeColors } from './群系色.ts';
 import { blockGlow } from './方块发光.ts';
-import { pickWeighted } from './方块随机.ts';
+import { variantPicker } from './方块随机.ts';
 
 type FaceData = (string | number)[];
 // 一条方块：[标志, 染色路, 面组号...]，标志 = 类（0 实心 1 镂空 2 半透明 3 液体）+ 4 满 + 8 遮 + 16 光 + 32 转 + 64 偏（见 关键帧方块.py）
@@ -41,7 +41,7 @@ export type TintTable = { t: Uint8Array; C: number };
 
 // 按一张方块表（和群系色）建全部查表（单测传小表）；模块导出的是数据根里那张表的默认实例，区段包、网格、光体都用它
 export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defaultBiomeColors) => {
-  const { biomeIds, biomeColors, grassColor, foliageColor, waterColor } = biomes;
+  const { biomeIds, biomeColors } = biomes;
 
 
   // ---------- 方块表 ----------
@@ -105,6 +105,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     if (i < 0) i = fixedColors.push(tintSpec) - 1;
     return 6 + i;
   };
+  // 网格只用方块名判断同种半透明相邻面和城堡门。预先换成编号，工人无需接收状态字符串。
+  const blockId = new Uint32Array(totalSize), castleDoor = new Uint8Array(totalSize);
   const FULL = new Uint8Array(totalSize);
   const OCC = new Uint8Array(totalSize);
   const LEAF = new Uint8Array(totalSize);
@@ -118,13 +120,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const OPAQ = new Uint8Array(totalSize);
   const FACES: Float32Array[] = [new Float32Array(0)];
   const dirIndex = (s: string) => Math.max(-1, ['+x', '-x', '+y', '-y', '+z', '-z'].indexOf(s));
-  // 面组号一样的（随机模型的第一个候选和它的方块、各朝向共用部件的）共用一份：面表只读，各处按体素号的缓存不受影响；建表在主线程和每个工人里各跑一遍，省一半时间
-  const facesByGroups = new Map<string, Float32Array>();
-  const buildFaces = (groupIds: number[]) => {
-    const groupKey = groupIds.join(',');
-    const cached = facesByGroups.get(groupKey);
-    if (cached) return cached;
-    const faces = groupIds.flatMap((g) => DATA.面组[g]!); // 多部件的方块一个部件一组，拼起来
+  // 铁栏杆、栅栏等由少量面组拼出很多状态。几何只按原始面组计算一次。
+  const groups = DATA.面组.map((faces) => {
     const faceBuf = new Float32Array(faces.length * faceStride);
     faces.forEach((face, k) => {
       const base = k * faceStride;
@@ -157,16 +154,55 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       }
       faceBuf[base + 29] = full;
     });
-    facesByGroups.set(groupKey, faceBuf);
     return faceBuf;
-  };
-  const hasCrossFace = (faceBuf: Float32Array) => {
-    for (let base = 0; base < faceBuf.length; base += faceStride) if (faceBuf[base] === 6) return 1;
+  });
+  const groupCross = Uint8Array.from(groups, (faces) => {
+    for (let base = 0; base < faces.length; base += faceStride) if (faces[base] === 6) return 1;
     return 0;
+  });
+  const groupGlow = new Uint8Array(groups.length), groupVanillaDark = new Uint8Array(groups.length);
+  const GLOW = new Uint8Array(totalSize);
+  const joined = new Map<string, () => Float32Array>();
+  const registerFaces = (voxel: number, state: string, groupIds: number[]) => {
+    const glow = Math.round(blockGlow(state) * 255);
+    GLOW[voxel] = glow;
+    const dark = !glow && state.startsWith('minecraft:');
+    for (const id of groupIds) {
+      if (groupCross[id]) CROSS[voxel] = 1;
+      if (glow > groupGlow[id]!) groupGlow[id] = glow;
+      if (dark) groupVanillaDark[id] = 1;
+    }
+    if (groupIds.length <= 1) {
+      FACES[voxel] = groupIds.length ? groups[groupIds[0]!]! : FACES[0]!;
+      return;
+    }
+    // 同一组合、同一面序只拼一份。单组仍直接用数组，复合状态等画到它时才拼。
+    const key = groupIds.join(',');
+    let get = joined.get(key);
+    if (!get) {
+      let result: Float32Array | undefined;
+      get = () => {
+        if (result) return result;
+        const parts = groupIds.map((id) => groups[id]!);
+        const faces = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
+        let offset = 0;
+        for (const part of parts) {
+          faces.set(part, offset);
+          offset += part.length;
+        }
+        result = faces;
+        return result;
+      };
+      joined.set(key, get);
+    }
+    Object.defineProperty(FACES, voxel, { get, enumerable: true });
   };
   blockNames.forEach((stateName, i) => {
     const [flags, tintSpec, ...groupIds] = DATA.方块[stateName];
     const voxel = i + 1;
+    const id = stateName.split('[')[0]!;
+    blockId[voxel] = statesById.get(id)![0]! + 1;
+    castleDoor[voxel] = /^twilightforest:(pink|yellow|blue|violet)_castle_door$/.test(id) ? 1 : 0;
     FULL[voxel] = flags & 4 ? 1 : 0;
     OCC[voxel] = flags & 8 ? 1 : 0;
     CLS[voxel] = flags & 3;
@@ -176,8 +212,7 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     SPIN[voxel] = flags & 32 ? 1 : 0;
     OFFS[voxel] = flags & 64 ? 1 : 0;
     PLANT[voxel] = !OCC[voxel] && CLS[voxel] !== 3 ? 1 : 0;
-    FACES[voxel] = buildFaces(groupIds as number[]);
-    CROSS[voxel] = hasCrossFace(FACES[voxel]);
+    registerFaces(voxel, stateName, groupIds);
     OPAQ[voxel] = FULL[voxel] || LEAF[voxel] ? 15 : CLS[voxel] >= 2 ? 1 : 0;
   });
   // 随机模型：真方块号 → 候选从第几个起（体素号 = 真方块数 + 它）、几个、模式；累加权重；每个号（含候选）是哪个真方块
@@ -201,20 +236,15 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
       weightSum += weight;
       variantWeightEnd[nextVariant++] = weightSum;
       for (const props of [FULL, OCC, LEAF, AO, CLS, TINT, OFFS, PLANT, OPAQ]) props[v] = props[voxel]!;
-      FACES[v] = buildFaces(groupIds);
-      CROSS[v] = hasCrossFace(FACES[v]);
+      blockId[v] = blockId[voxel]!;
+      castleDoor[v] = castleDoor[voxel]!;
+      registerFaces(v, stateName, groupIds);
       variantBase[v] = voxel;
     }
   }
   for (let v = FACES.length; v < totalSize; v++) FACES[v] = new Float32Array(0); // 变体表里有、方块表里没有的状态（不该有），留空
-  /** 游戏坐标 (x, y, z) 那块方块该画哪个候选（体素号）；不是随机模型的原样返回 */
-  // 模式 2（暮色巨型方块，4×4×4 一组）：按坐标除以 4 的余数挑，下标 = (x % 4 × 4 + y % 4) × 4 + z % 4（关键帧方块.py 的 giant_variants）
-  const pickVariant = (voxel: number, x: number, y: number, z: number) => {
-    const count = voxel < tableSize ? variantCount[voxel]! : 0;
-    if (!count) return voxel;
-    const from = variantFrom[voxel]!, mode = variantMode[voxel]!;
-    return tableSize + from + (mode === 2 ? ((x & 3) * 4 + (y & 3)) * 4 + (z & 3) : pickWeighted(x, y, z, mode, variantWeightEnd, from, count));
-  };
+  const random = { count: variantCount, from: variantFrom, mode: variantMode, weightEnd: variantWeightEnd };
+  const pickVariant = variantPicker(random);
   /** 体素号 → 方块状态字符串；随机模型的候选写成「状态#n」（voxelFromState 认得回来） */
   const stateName = (voxel: number) => (voxel < tableSize ? blockNames[voxel - 1]! : `${blockNames[variantBase[voxel]! - 1]!}#${voxel - tableSize - variantFrom[variantBase[voxel]!]!}`);
   /** 照游戏坐标 (x, y, z) 挑好候选、写死成「状态#n」：搬了家的结构（作品覆盖层贴结构）照原处的坐标挑，和在原处看到的一样；不是随机模型的原样返回 */
@@ -226,19 +256,16 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   // 自发光（方块发光.ts）：每种方块 0～255；按贴图再取一份（贴图发光）：用到这张贴图的发光方块里最亮的，但原版有不发光的方块也用它就算不亮
   // （南瓜灯的侧面和南瓜共用，不亮；只有刻脸那面亮）。模组方块借原版贴图的不算（匠魂的 ichor_slime 借了熔岩贴图，不能因此让熔岩不亮）。
   // 网格把贴图发光写进顶点（网格.ts），合并键里本来就有贴图号，同一张贴图发光一样，合并不用另加键。随机模型的候选照它的方块算
-  const GLOW = new Uint8Array(totalSize);
   const textureGlowMax = new Uint8Array(DATA.贴图.length);
   const textureVanillaDark = new Uint8Array(DATA.贴图.length);
-  for (let voxel = 1; voxel < totalSize; voxel++) {
-    const stateName = blockNames[variantBase[voxel]! - 1]!;
-    GLOW[voxel] = Math.round(blockGlow(stateName) * 255);
-    const vanilla = stateName.startsWith('minecraft:');
-    const faceBuf = FACES[voxel];
+  for (let id = 0; id < groups.length; id++) {
+    if (!groupGlow[id] && !groupVanillaDark[id]) continue;
+    const faceBuf = groups[id]!;
     for (let base = 0; base < faceBuf.length; base += faceStride)
       for (const t of [faceBuf[base + 2], faceBuf[base + 3]]) {
         if (t < 0) continue;
-        if (GLOW[voxel]) textureGlowMax[t] = Math.max(textureGlowMax[t], GLOW[voxel]);
-        else if (vanilla) textureVanillaDark[t] = 1;
+        if (groupGlow[id]) textureGlowMax[t] = Math.max(textureGlowMax[t], groupGlow[id]);
+        if (groupVanillaDark[id]) textureVanillaDark[t] = 1;
       }
   }
   const textureGlow = textureGlowMax.map((g, t) => (textureVanillaDark[t] ? 0 : g));
@@ -290,13 +317,12 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
   const isLeaves = (v: number) => LEAF[v] === 1;
   const isFullCube = (v: number) => FULL[v] === 1;
   const variants = { base: variantBase, count: variantCount, shaderSet };
+  const meshData = { blockProps, textureGlow, random, shaderSet, blockId, castleDoor, stone: voxelFromState('minecraft:stone') };
 
   // ---------- 群系染色 ----------
   const biomeNames = biomeIds;
   const biomeIndex = (name: string) => Math.max(0, biomeNames.indexOf(name));
   const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-  // 暮色森林 ColorHandler：(树叶色 & 0xFEFEFE + k) >> 1
-  const avgColor = (c: number, k: number) => ((c & 0xfefefe) + k) >> 1;
   const fixedColorValues = fixedColors.map((s) => parseInt(s.slice(1), 16));
   // 群系号 × 染色路 → sRGB 字节。水色可以按群系另给，不给就用群系表里的水色
   const buildTintTable = (waterOverrides?: Record<string, string>): TintTable => {
@@ -310,16 +336,8 @@ export const buildBlockTable = (DATA: BlockTableData, biomes: BiomeColors = defa
     });
     return { t, C: pathCount };
   };
-  const blockTint = (voxel: number, biome: string, x: number, z: number): number => {
-    const k = TINT[voxel];
-    if (k === 0) return 0xffffff;
-    if (k >= 6) return fixedColorValues[k - 6];
-    if (k === 1) return grassColor(biome, x, z);
-    if (k === 5) return waterColor(biome);
-    const leafColor = foliageColor(biome, x, z);
-    return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
-  };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
+  const blockTint = buildBlockTint(TINT, fixedColorValues, biomes);
+  return { blockNames, voxelFromState, textureGlow, fixedColorValues, meshData, blockProps, voxelCount, faceTable, textureNames, isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, pickVariant, variantShader, stateName, pinState };
 };
 
 // 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null

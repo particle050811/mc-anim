@@ -343,14 +343,15 @@ for (const [label, threads] of [['t1', 1], ['t4', 4], ['tDefault', undefined]]) 
   const dir = path.join(root, label);
   fs.mkdirSync(dir, { recursive: true });
   const src = new RegionSource(regionDir, '42', null);
-  const res = await bake({ regions, getRegion: (rx, rz) => src.region(rx, rz), dimension: '主世界', origin: [0, 64, 0], output: dir, lib, visible, ...(threads === undefined ? {} : { threads }) });
+  // 默认并发走改写粗级地面需要的中性表暂存，和直接暂存行程的两种并发比成品指纹。
+  const res = await bake({ regions, getRegion: (rx, rz) => src.region(rx, rz), dimension: '主世界', origin: [0, 64, 0], output: dir, lib, visible, ...(threads === undefined ? { beforeFinish: () => {} } : { threads }) });
   results[label] = { version: dirFingerprint(dir), blockFileCount: res.blockFileCount };
 }
 console.log(JSON.stringify(results));
 `;
 
 describe.skipIf(!hasBytes)('烘焙 多线程定稿', () => {
-  it('多块包 1 线程、4 线程、默认并发烘出产物逐字节一致', () => {
+  it('多块包直接暂存行程（1、4 线程）与中性表暂存（默认并发）定稿逐字节一致', () => {
     const worldDir = path.join(tempDir, '多块');
     const chunks: [number, number, (x: number, y: number, z: number) => string][] = [];
     // 4 个不同 4096 米块内的区域（每块 8 个区域宽），各放 2 个区块，带地表起伏与地下封腔

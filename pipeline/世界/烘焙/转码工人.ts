@@ -3,7 +3,8 @@
 //   比：从磁盘上两边各解一遍，核心逐格比（状态、群系），海底层逐列比；旧包存的邻圈新包不存，不比。给了 可见 就拿旧包的格子重做一遍变换再比，改了的区段另核格和网格（可见核对.ts）。
 import fs from 'node:fs';
 import path from 'node:path';
-import { parentPort } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
+import type { TrainingSections } from './训练暂存.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import type { SectionId } from '../../../engine/voxel/区段.ts';
 import { loadVoxelLib } from '../体素库.ts';
@@ -30,7 +31,7 @@ const getSource = (oldDir: string, fill: string, visible: VisibleSettings | null
   const key = `${oldDir}\n${fill}\n${JSON.stringify(visible ?? null)}`;
   if (sourceCache?.key !== key) {
     sourceCache?.source.close();
-    const source = openSectionSource(voxelLib, oldDir, fill);
+    const source = openSectionSource(voxelLib, oldDir, fill, workerData as TrainingSections | undefined);
     sourceCache = { key, source, env: visible ? new VisibleEnv(voxelLib, source, visible) : null };
   }
   return sourceCache;
@@ -53,7 +54,7 @@ const transcode = ({ oldDir, 新: newDir, name: fileName, visible, fill }: Trans
   const segments: { id: SectionId; bytes: Uint8Array }[] = [];
   const result = emptyResult(fileName), { source, env: visibleEnv } = getSource(oldDir, fill, visible);
   for (const s of source.inTile(fileName)) {
-    let d = s.取();
+    let d = visibleEnv ? visibleEnv.readOriginal(s) : s.取();
     if (d.L !== s.id.L || d.i !== s.id.i || d.j !== s.id.j) throw new Error(`${fileName} 里区段 ${s.id.L}/${s.id.i}/${s.id.j} 解出来写的是 ${d.L}/${d.i}/${d.j}`);
     if (visibleEnv) {
       const r = visibleEnv.transform(d);
@@ -85,7 +86,7 @@ const compareCells = async ({ oldDir, 新: newDir, name: fileName, visible, fill
     const b = newSections.get(sectionKey(s.id));
     if (!b) throw new Error(`${fileName} 区段 ${sectionKey(s.id)}：新包里没有这个区段`);
     newSections.delete(sectionKey(s.id));
-    const original = s.取();
+    const original = visibleEnv ? visibleEnv.readOriginal(s) : s.取();
     const t0 = performance.now();
     const x = b.取();
     result.decodeMs += performance.now() - t0;

@@ -19,16 +19,31 @@ const colsFor = (cell: number, texCount: number) => {
   return cols;
 };
 
-// sRGB ↔ 线性
-const toLin = (c: number) => Math.pow(c / 255, 2.2);
-const toSrgb = (c: number) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, c)), 1 / 2.2));
+// 从 sRGB 转线性只有 256 种输入。反算时只有整个区间舍入为同一字节才查表，
+// 其余沿用原式。区间数为 2 的幂，乘回下标时不在边界引入额外舍入。
+const linear = Float64Array.from({ length: 256 }, (_, c) => Math.pow(c / 255, 2.2));
+const exactSrgb = (c: number) => Math.round(255 * Math.pow(c, 1 / 2.2));
+const intervals = 4096;
+const srgb = Int16Array.from({ length: intervals }, (_, i) => {
+  const low = exactSrgb(i / intervals);
+  return low === exactSrgb((i + 1) / intervals) ? low : -1;
+});
+const toSrgb = (c: number) => {
+  if (c >= 1) return 255;
+  const byte = srgb[Math.floor(c * intervals)];
+  return byte >= 0 ? byte : exactSrgb(c);
+};
+const hasHoles = (px: Uint8Array) => {
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 128) return true;
+  return false;
+};
 
-// 一张 格×格 贴图的多级纹理：[格×格, …, 2×2, 1×1]（16 时 5 级），每级 RGBA
-export const buildMips = (px: Uint8Array, solidFill: boolean, cell: number): Uint8Array[] => {
+// 一张贴图的多级纹理，每级 RGBA。同步计算期间借用暂存区，不把它交给纹理。
+let from = new Int32Array(0), queue = new Int32Array(0);
+export const buildMips = (px: Uint8Array, solidFill: boolean, cell: number): Uint8Array[] => mipLevels(px, solidFill, cell, hasHoles(px));
+const mipLevels = (px: Uint8Array, solidFill: boolean, cell: number, hasAlpha: boolean): Uint8Array[] => {
   const t = new Uint8Array(px);
   const n = cell * cell;
-  let hasAlpha = false;
-  for (let pixIdx = 0; pixIdx < n; pixIdx++) if (t[pixIdx * 4 + 3] < 128) hasAlpha = true;
   if (hasAlpha && solidFill) {
     let sumR = 0, sumG = 0, sumB = 0, opaqueCount = 0;
     for (let pixIdx = 0; pixIdx < n; pixIdx++) if (t[pixIdx * 4 + 3] >= 128) { sumR += t[pixIdx * 4]; sumG += t[pixIdx * 4 + 1]; sumB += t[pixIdx * 4 + 2]; opaqueCount++; }
@@ -38,23 +53,28 @@ export const buildMips = (px: Uint8Array, solidFill: boolean, cell: number): Uin
     }
   } else if (hasAlpha) {
     // solidify：透明像素的颜色填成最近的不透明像素的颜色（四邻接一圈圈往外扩，同 MipGen.solidify），透明度不变
-    const from = new Int32Array(n).fill(-1);
-    let frontier = [] as number[];
-    for (let pixIdx = 0; pixIdx < n; pixIdx++) if (t[pixIdx * 4 + 3] !== 0) { from[pixIdx] = pixIdx; frontier.push(pixIdx); }
-    while (frontier.length) {
-      const nextFrontier = [] as number[];
-      for (const pixIdx of frontier) {
-        const x = pixIdx % cell, y = Math.floor(pixIdx / cell);
-        for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nbrX = x + ax, nbrY = y + ay;
-          if (nbrX < 0 || nbrY < 0 || nbrX >= cell || nbrY >= cell) continue;
-          const q2 = nbrY * cell + nbrX;
-          if (from[q2] >= 0) continue;
-          from[q2] = from[pixIdx];
-          nextFrontier.push(q2);
-        }
-      }
-      frontier = nextFrontier;
+    if (from.length < n) {
+      from = new Int32Array(n);
+      queue = new Int32Array(n);
+    }
+    from.fill(-1, 0, n);
+    let head = 0, tail = 0;
+    for (let i = 0; i < n; i++) if (t[i * 4 + 3] !== 0) {
+      from[i] = i;
+      queue[tail++] = i;
+    }
+    // 等距时第一个入队的像素获胜，邻居次序沿用右、左、下、上。
+    const visit = (at: number, source: number) => {
+      if (from[at] >= 0) return;
+      from[at] = source;
+      queue[tail++] = at;
+    };
+    while (head < tail) {
+      const i = queue[head++], src = from[i], x = i % cell;
+      if (x + 1 < cell) visit(i + 1, src);
+      if (x > 0) visit(i - 1, src);
+      if (i + cell < n) visit(i + cell, src);
+      if (i >= cell) visit(i - cell, src);
     }
     for (let pixIdx = 0; pixIdx < n; pixIdx++) if (t[pixIdx * 4 + 3] === 0 && from[pixIdx] >= 0) for (let channel = 0; channel < 3; channel++) t[pixIdx * 4 + channel] = t[from[pixIdx] * 4 + channel];
   }
@@ -65,19 +85,13 @@ export const buildMips = (px: Uint8Array, solidFill: boolean, cell: number): Uin
     const level = new Uint8Array(size * size * 4);
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
-        let sumR = 0, sumG = 0, sumB = 0, sumA = 0;
-        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-          const srcIdx = ((y * 2 + dy) * ps + x * 2 + dx) * 4;
-          sumR += toLin(prev[srcIdx]);
-          sumG += toLin(prev[srcIdx + 1]);
-          sumB += toLin(prev[srcIdx + 2]);
-          sumA += prev[srcIdx + 3];
+        const a = (y * 2 * ps + x * 2) * 4, b = a + 4, c = a + ps * 4, d = c + 4;
+        const dst = (y * size + x) * 4;
+        for (let channel = 0; channel < 3; channel++) {
+          const sum = linear[prev[a + channel]] + linear[prev[b + channel]] + linear[prev[c + channel]] + linear[prev[d + channel]];
+          level[dst + channel] = toSrgb(sum / 4);
         }
-        const dstIdx = (y * size + x) * 4;
-        level[dstIdx] = toSrgb(sumR / 4);
-        level[dstIdx + 1] = toSrgb(sumG / 4);
-        level[dstIdx + 2] = toSrgb(sumB / 4);
-        level[dstIdx + 3] = Math.round(sumA / 4);
+        level[dst + 3] = Math.round((prev[a + 3] + prev[b + 3] + prev[c + 3] + prev[d + 3]) / 4);
       }
     out.push(level);
   }
@@ -94,20 +108,26 @@ export const blockAtlas = () => {
   const texCount = src.h / cell;
   const cols = colsFor(cell, texCount);
   const rows = Math.ceil(texCount / cols);
-  const mk = (solidFill: boolean) => {
-    const levels = Array.from({ length: Math.log2(cell) + 1 }, (_, k) => {
-      const cellPx = cell >> k;
-      return { width: cols * cellPx, height: rows * cellPx, data: new Uint8Array(cols * cellPx * rows * cellPx * 4) };
+  const levels = () => Array.from({ length: Math.log2(cell) + 1 }, (_, k) => {
+    const cellPx = cell >> k;
+    return { width: cols * cellPx, height: rows * cellPx, data: new Uint8Array(cols * cellPx * rows * cellPx * 4) };
+  });
+  const original = levels(), solid = levels();
+  const put = (dest: typeof original, idx: number, mips: Uint8Array[]) => {
+    const cx = idx % cols, cy = Math.floor(idx / cols);
+    mips.forEach((mip, k) => {
+      const cellPx = cell >> k, level = dest[k];
+      for (let y = 0; y < cellPx; y++) level.data.set(mip.subarray(y * cellPx * 4, (y + 1) * cellPx * 4), ((cy * cellPx + y) * level.width + cx * cellPx) * 4);
     });
-    for (let texIdx = 0; texIdx < texCount; texIdx++) {
-      const mips = buildMips(src.px.subarray(texIdx * cell * cell * 4, (texIdx + 1) * cell * cell * 4), solidFill, cell);
-      const cx = texIdx % cols, cy = Math.floor(texIdx / cols);
-      mips.forEach((mip, k) => {
-        const cellPx = cell >> k;
-        const level = levels[k];
-        for (let y = 0; y < cellPx; y++) level.data.set(mip.subarray(y * cellPx * 4, (y + 1) * cellPx * 4), ((cy * cellPx + y) * level.width + cx * cellPx) * 4);
-      });
-    }
+  };
+  for (let idx = 0; idx < texCount; idx++) {
+    const px = src.px.subarray(idx * cell * cell * 4, (idx + 1) * cell * cell * 4);
+    const holes = hasHoles(px), mips = mipLevels(px, false, cell, holes);
+    put(original, idx, mips);
+    // 没有镂空的格子两套纹理逐级相同。仍写进各自的缓冲，贴图动画可以分别更新。
+    put(solid, idx, holes ? mipLevels(px, true, cell, true) : mips);
+  }
+  const texture = (levels: typeof original) => {
     const t = new THREE.DataTexture(levels[0].data, levels[0].width, levels[0].height, THREE.RGBAFormat);
     t.mipmaps = levels as unknown as THREE.DataTexture['mipmaps'];
     t.colorSpace = THREE.SRGBColorSpace;
@@ -117,7 +137,7 @@ export const blockAtlas = () => {
     t.needsUpdate = true;
     return t;
   };
-  atlas = { original: mk(false), solid: mk(true), rows: rows, cols, cell };
+  atlas = { original: texture(original), solid: texture(solid), rows, cols, cell };
   return atlas;
 };
 

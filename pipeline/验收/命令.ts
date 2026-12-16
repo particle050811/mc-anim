@@ -26,7 +26,7 @@ import { renderSegments } from '../出片/渲段.ts';
 import { lazyPassGate } from '../闸/闸.ts';
 import { newPreviewDir } from '../预览/预览.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
-import { allWorksIfUnspecified, runEachWork } from '../环境/作品.ts';
+import { allWorksIfUnspecified, getSpecifiedWork, runEachWork } from '../环境/作品.ts';
 import { readThresholds, conversion } from './比较.ts';
 import { platformId, findAmbiguous, readApproval, writeApproval, approvalFile, type ApprovalRecord } from './认可.ts';
 import { scanMaster, scanSegStamp, isChanged, NoSignatureError, MissingMasterError, RefMismatchError, type ScanResult } from './验收.ts';
@@ -87,11 +87,11 @@ const writePreviewNote = (previewDir: string, items: { key: string; comparedWith
   fs.writeFileSync(path.join(previewDir, '00-说明.md'), lines.join('\n'), 'utf8');
 };
 
-const perFrameNote = '只用来查同一份代码走不同路径（单帧、跳帧、连出、重渲）出的图是否一致，预期差是 0；比两份代码、两组参数出的图用 anim diff。--save 每帧 PNG 的 sha 写到 run/逐帧校验/<作品>/<名>/<段键>.tsv（不给 --frames 是整段，不覆盖已有的），PNG 留在旁边的 <段键>/（--no-images 不留，比的时候就报不了差多少）；--compare 再渲一次、列出不同的帧，每帧报差像素占比（任一通道差 >0、>8、>32）、最大差、块平均差（和 anim verify 同一套），结尾列最差的几帧；有不同退出码 1，--tolerance <级> 把最大差不超过它的帧算过（默认不给，逐字节）。照基准存的帧连着渲，给了 --frames 就渲到其中最后一帧为止（前面的帧不省，隔开渲比不了）。--keep-images 给空目录，在 --save 时 PNG 留在那里，在 --compare 时只留不同的帧。不写母版，不碰段签和认可';
+const perFrameNote = '存基准时 --sample <n> 对每段按输出帧独立等距抽样，含首尾，短于 n 的全取。同材质包合批打包，回比时按保存的帧序重放。只用来查同一份代码走不同路径（单帧、跳帧、连出、重渲）出的图是否一致，预期差是 0；比两份代码、两组参数出的图用 anim diff。--save 每帧 PNG 的 sha 写到 run/逐帧校验/<作品>/<名>/<段键>.tsv（不给 --frames 是整段，不覆盖已有的），PNG 留在旁边的 <段键>/（--no-images 不留，比的时候就报不了差多少）；--compare 再渲一次、列出不同的帧，每帧报差像素占比（任一通道差 >0、>8、>32）、最大差、块平均差（和 anim verify 同一套），结尾列最差的几帧；有不同退出码 1，--tolerance <级> 把最大差不超过它的帧算过（默认不给，逐字节）。照基准存的帧连着渲，给了 --frames 就渲到其中最后一帧为止（前面的帧不省，隔开渲比不了）。--keep-images 给空目录，在 --save 时 PNG 留在那里，在 --compare 时只留不同的帧。不写母版，不碰段签和认可';
 
 const verifyCmd: Command = {
-  usage: 'verify [<选择器…>] [--render] [--to-preview <主题>]；verify accept <段…> --reason <…> [--render]；verify backfill [<选择器…>]；verify frames <选择器…> [--frames <a-b|帧,帧>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
-  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。${collideUsage}：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件）逐帧查人怪穿模、站着时悬空陷地、撞了没碎、刀穿身、镜头入墙贴墙、主体被挡、前景挡屏，按刀的每一下查砍中够不着、碎早了、火花离刀，主体太小、出画当提示，出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-碰撞体检/，--splice 给成片的 拼接表.tsv 多一列全片帧）；只读代码、不渲染，有不止一两帧的问题退出码 1。${poseUsage}：按作品里的姿势体检表（作品根下名叫 姿势体检.ts 的文件）逐帧逐人查方块人的姿势：关节超出真人活动度（AAOS）、肘膝反关节、空中坐姿半空跪这些看着怪的组合、四肢穿身、关节突跳一闪而过、脚滑、重心出脚，按看得见的分排（观众看得见的在前），出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-姿势体检/）；--stills n 把看得见的最差 n 帧渲出来附进报告（过渲染闸，不给就不渲染），有看得见的问题退出码 1。${flickerUsage}：闪烁检测（复看用，算法和阈值照搬古城三版的 flicker.py）：前后帧用光流拉到中间帧上比，找一两帧跳变的像素团，并成串按分排；给成片（任何视频）或段（现在指纹的切片，不渲），成片旁边有 anim film 的 manifest.json 就换成段、段内帧，每串带 anim still --tele 复查命令；出 闪烁.md、闪烁.json、局部图（只定位，不当证据）到数据根 run/草稿/<UTC>-工作-闪烁/，过放行闸，4K 约 8.5 帧/秒；粒子、箭、碎块会误报，只是线索，退出码 0。${loudnessUsage}：逐段量响度：成片按 manifest 的段（拼接表、逐截表，中间是黑场）一截一行，段就量切片声音；每截积分响度、真峰值、最响和最静处（瞬时响度）、真峰在哪，另列长静（瞬时 < −50 连着 0.3 秒以上）；出 响度.md、响度.json 到 run/草稿/<UTC>-工作-响度/，只量不判，退出码 0。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
+  usage: 'verify [<选择器…>] [--render] [--to-preview <主题>]；verify accept <段…> --reason <…> [--render]；verify backfill [<选择器…>]；verify frames <选择器…> [--frames <a-b|帧,帧>|--sample <n>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
+  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。${collideUsage}：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件）逐帧查人怪穿模、站着时悬空陷地、撞了没碎、刀穿身、镜头入墙贴墙、主体被挡、前景挡屏，按刀的每一下查砍中够不着、碎早了、火花离刀，主体太小、出画当提示，出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-碰撞体检/，--splice 给成片的 拼接表.tsv 多一列全片帧）；只读代码、不渲染，有不止一两帧的问题退出码 1。${poseUsage}：按作品里的姿势体检表（作品根下名叫 姿势体检.ts 的文件）逐帧逐人查方块人的姿势：关节超出真人活动度（AAOS）、肘膝反关节、空中坐姿半空跪这些看着怪的组合、四肢穿身、关节突跳一闪而过、脚滑、重心出脚，按看得见的分排（观众看得见的在前），出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-姿势体检/）；--stills n 把看得见的最差 n 帧渲出来附进报告（过渲染闸，不给就不渲染），有看得见的问题退出码 1。${flickerUsage}：闪烁检测（复看用，算法和阈值照搬古城三版的 flicker.py）：前后帧用光流拉到中间帧上比，找一两帧跳变的像素团，并成串按分排；给成片（任何视频）或段（现在指纹的切片，不渲），成片旁边有 anim film 的 manifest.json 就换成段、段内帧，每串带 anim still --tele 复查命令；出 闪烁.md、闪烁.json、局部图（只定位，不当证据）到数据根 run/草稿/<UTC>-工作-闪烁/，过放行闸，按连续三帧或四帧的实际亮度复用事件，--no-cache 强制重算，4K 未命中约 15 帧/秒；粒子、箭、碎块会误报，只是线索，退出码 0。${loudnessUsage}：逐段量响度：成片按 manifest 的段（拼接表、逐截表，中间是黑场）一截一行，段就量切片声音；每截积分响度、真峰值、最响和最静处（瞬时响度）、真峰在哪，另列长静（瞬时 < −50 连着 0.3 秒以上）；出 响度.md、响度.json 到 run/草稿/<UTC>-工作-响度/，只量不判，退出码 0。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
   跑: async (args, runRecord) => {
     if (args[0] === 'motion') return runMotionAudit(args.slice(1));
     if (args[0] === 'collide') return runCollisionAudit(args.slice(1));
@@ -330,23 +330,26 @@ const backfillSegs = async (segments: SegInfo[], runRecord: RunRecord): Promise<
 };
 
 const perFrameCmd: Command = {
-  usage: 'verify frames <选择器…> [--frames <a-b|帧,帧>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
+  usage: 'verify frames <选择器…> [--frames <a-b|帧,帧>|--sample <n>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
   note: perFrameNote,
   跑: async (args, runRecord) => {
-    const p = parseArgs(args, { value: ['--frames', '--save', '--compare', '--keep-images', '--tolerance'], toggles: ['--no-images'] });
+    const p = parseArgs(args, { value: ['--frames', '--sample', '--save', '--compare', '--keep-images', '--tolerance'], toggles: ['--no-images'] });
     if (!p.位置.length) throw new UsageError('要给选择器（段键、段名、编号、场键、章）');
     const [saveName, compareName] = [p.value['--save'], p.value['--compare']];
     if ((saveName === undefined) === (compareName === undefined)) throw new UsageError('--save <名> 和 --compare <名> 要给一个，只给一个');
     const checkName = (saveName ?? compareName)!;
     if (!isValidTopic(checkName)) throw new UsageError(`名字「${checkName}」不能当文件夹名（不能有 <>:"/\\|?* 和控制字符，不以点或空格开头结尾）`);
     const frames = p.value['--frames'] ? parseFrames(p.value['--frames']) : null;
+    const sampleCount = p.value['--sample'] === undefined ? undefined : Number(p.value['--sample']);
+    if (sampleCount !== undefined && (saveName === undefined || frames || !Number.isSafeInteger(sampleCount) || sampleCount < 2))
+      throw new UsageError('--sample 只跟 --save，须是不小于 2 的整数，不能同时指定 --frames');
     if (p.toggles.has('--no-images') && saveName === undefined) throw new UsageError('--no-images 只跟 --save：比的时候本来只留不同的帧');
     const toleranceText = p.value['--tolerance'];
     if (toleranceText !== undefined && (compareName === undefined || !/^\d+$/.test(toleranceText) || Number(toleranceText) > 255)) throw new UsageError(`--tolerance 只跟 --compare，写 0～255 的整数级（任一通道的最大差）：${toleranceText}`);
     const cues = await runCuesBeforeRender();
     const segments = await selectSegs(p.位置);
     checkSelectedSegCues(cues, segments);
-    return runPerFrame(segments, { checkMode: saveName !== undefined ? '存' : '比', name: checkName, frame: frames, keepDir: p.value['--keep-images'] ?? null, noImages: p.toggles.has('--no-images'), tolerance: toleranceText === undefined ? null : Number(toleranceText), runRecord });
+    return runPerFrame(segments, { checkMode: saveName !== undefined ? '存' : '比', name: checkName, frame: frames, sampleCount, keepDir: p.value['--keep-images'] ?? null, noImages: p.toggles.has('--no-images'), tolerance: toleranceText === undefined ? null : Number(toleranceText), runRecord });
   },
 };
 
@@ -375,7 +378,7 @@ export const diffNote =
   '改前改后对比：A 是旧、B 是新，差 = B − A。A、B 是两个静帧目录（同名配对，名字不同的按「第N帧」或最后一串数字配）、两张 PNG，或两个视频（按帧号对齐抽帧：--frames a-b|帧,帧，--every n，默认每秒一帧含首尾；两条起点差几帧用 --offset k，A 的第 n+k 帧对 B 的第 n 帧；yuv420p 按 verify 的固定公式换 RGB）。' +
   '每对出 旧｜新｜差 并排图（差图带符号：红亮了、蓝暗了、绿亮度差不多但颜色变了；--gain 放大倍数默认 8，--panel-width 每格宽默认 1920），只出最差的 --images 张（默认 24）；' +
   '算块平均差（和 verify 同一个 computeBlockDiff，门槛和分档读 verify/阈值.toml）、各档超门槛的块数、差像素占比、最大差；挑差得最多的 --windows 个窗口（默认 5）在图上框出，打印能直接复制的 anim still <段> <帧> --tele <x,y,宽> 原生复查（--zoom 望远倍数默认 8；视频旁有 anim film 的 manifest.json 就照它定段和帧，否则 --seg <段键>[@起帧]）。' +
-  '汇总写进 00-说明.md、打到终端；出到 --to-preview <主题>（预览/，「工作-」开头进 run/草稿/）或 --out <新目录>，都不给是 run/草稿/<UTC>-工作-对比/。有一对判「变了」退出码 1。' +
+  '汇总写进 00-说明.md、打到终端；出到 --to-preview <主题>（预览/，「工作-」开头进 run/草稿/）或 --out <新目录>，都不给是 run/草稿/<UTC>-工作-对比/。有一对判「变了」或比对出错，退出码 1。' +
   '和 verify frames --compare 的分工：那边比同一份代码走不同路径（预期逐字节一样），这里比两份代码或两组参数（预期有差，要知道差在哪、差多少）。省事写法：anim still <段> <帧…> --to-preview <主题> --vs <检出|分支|main>';
 
 const diffCmd: Command = {
@@ -396,7 +399,7 @@ const diffCmd: Command = {
     if (!plan.pairs.length) throw new Error(`A、B 里没有配得上的图（只在 A ${plan.onlyA.length} 个，只在 B ${plan.onlyB.length} 个）`);
     const outDir = resolveDiffOut(p.value['--to-preview'], p.value['--out']);
     const { code } = await runDiff(plan, {
-      outDir, threshold: readThresholds(), aName: path.basename(a), bName: path.basename(b),
+      outDir, threshold: readThresholds(), aName: path.basename(a), bName: path.basename(b), work: getSpecifiedWork(),
       hotspots: positiveInt(p.value['--windows'], '--windows', 0), zoom: positiveInt(p.value['--zoom'], '--zoom'), maxImages: positiveInt(p.value['--images'], '--images', 0),
       gain: positiveInt(p.value['--gain'], '--gain'), panelWidth: positiveInt(p.value['--panel-width'], '--panel-width', 16),
       probeOffset: p.value['--offset'] === undefined,

@@ -12,9 +12,15 @@ import { resolveAsset, type AssetLock } from '../资产/资产锁.ts';
 export type BundleEntry = { file: string } | { contents: string; resolveDir: string };
 type BundleOptions = { codeRoot: string; lock: AssetLock };
 
-const bundlePlugins = (o: BundleOptions) => [esbuildAliasPlugin(o.codeRoot), {
+const bundlePlugins = (o: BundleOptions, keysOnly = false) => [esbuildAliasPlugin(o.codeRoot), {
   name: 'bundle-assets', setup(builder: import('esbuild').PluginBuild) {
-    builder.onResolve({ filter: /^asset:/ }, args => ({ path: args.path.slice(6), namespace: 'bundle-asset' }));
+    builder.onResolve({ filter: /^asset:/ }, args => {
+      const id = args.path.slice(6);
+      if (!keysOnly) return { path: id, namespace: 'bundle-asset' };
+      // 只算缓存键时不展开大 JSON 和 PNG。按真实打包路径核对可用性，外部引用保留 id、格式与内容身份。
+      const { entry } = resolveAsset(id, o.lock);
+      return { path: JSON.stringify([args.path, entry.suffix, entry.sha256]), external: true };
+    });
     builder.onLoad({ filter: /.*/, namespace: 'bundle-asset' }, args => {
       const { file, entry: asset } = resolveAsset(args.path, o.lock);
       if (asset.suffix === '.json') return { contents: fs.readFileSync(file), loader: 'json' as const };
@@ -26,14 +32,14 @@ const bundlePlugins = (o: BundleOptions) => [esbuildAliasPlugin(o.codeRoot), {
 const common = { bundle: true, format: 'esm', packages: 'external', platform: 'node', write: false, jsx: 'automatic', logLevel: 'silent' } as const;
 
 /** 几个入口一次打包，各出一份自带全部依赖的代码（顺序同 entries）：同一份代码打出来的字一样，可以拿来认缓存 */
-export const buildBundles = async (entries: { contents: string; resolveDir: string }[], o: BundleOptions): Promise<string[]> => {
+export const buildBundles = async (entries: { contents: string; resolveDir: string }[], o: BundleOptions & { keysOnly?: boolean }): Promise<string[]> => {
   const built = await build({
     ...common, entryPoints: entries.map((_, i) => `入口${i}`), outdir: '/打包', plugins: [{
       name: 'virtual-entries', setup(builder) {
         builder.onResolve({ filter: /^入口\d+$/ }, args => ({ path: args.path, namespace: 'bundle-entry' }));
         builder.onLoad({ filter: /.*/, namespace: 'bundle-entry' }, args => ({ ...entries[Number(args.path.slice(2))]!, loader: 'ts' }));
       },
-    }, ...bundlePlugins(o)],
+    }, ...bundlePlugins(o, o.keysOnly)],
   });
   return entries.map((_, i) => built.outputFiles.find((f) => path.basename(f.path) === `入口${i}.js`)!.text);
 };

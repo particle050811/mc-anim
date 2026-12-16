@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeSection as decodeReference, decodeSeabed } from '../../../engine/voxel/区段解码.ts';
 import { defaultModel, modelBytes } from '../../../engine/voxel/区段模型.ts';
 import { learnModel } from './模型.ts';
+import { TrainingStore, loadTrainingSection } from './训练暂存.ts';
 import { wasmBase64 } from '../../../engine/voxel/区段解码器.生成.ts';
 import type { SectionData } from '../../../engine/voxel/区段包.ts';
 import type { VoxelLib } from '../体素库.ts';
@@ -46,6 +47,27 @@ const makeNoiseSection = (seed: number, L = 2, nz = 20, paletteSize = 4, edge = 
   return { L, i: -3, j: 7, kBottom: -5, nz, palette, runCounts, paletteIndex: Uint16Array.from(ids), runLengths: Uint16Array.from(runLengths) };
 };
 
+it('临时行程不受原视图复用影响，核心与中性表回读一致，校验尾部损坏', () => {
+  const core = coreOf(makeNoiseSection(901, 0, 13, 10));
+  const formal = encodeSection(core);
+  const store = new TrainingStore();
+  expect(store.save('样本', core)).toBe(true);
+  const stored = store.sections.get('样本')!;
+  expect(stored.buffer).toBeInstanceOf(SharedArrayBuffer);
+  const full = new TrainingStore(stored.length - 1);
+  expect(full.save('样本', core)).toBe(false);
+  expect(full.sections.size).toBe(0);
+  core.runCounts.fill(0);
+  core.paletteIndex.fill(0);
+  core.runLengths.fill(0);
+  const actual = loadTrainingSection(stored);
+  const decoded = coreOf(decodeSection(formal, core));
+  expect(actual.palette).toEqual(decoded.palette);
+  expect(toColumnMajor(actual)).toEqual(toColumnMajor(decoded));
+  stored[stored.length - 1] ^= 1;
+  expect(() => loadTrainingSection(stored)).toThrow();
+});
+
 /** 像真地形：一片地表，下面石头，上面空气，高度缓变；整列相同、跳过都走得到 */
 const terrainSectionData = (L: number, nz: number, edge = side): SectionData => {
   const runCounts = new Uint16Array(edge * edge).fill(3);
@@ -78,6 +100,22 @@ describe('逐格预测压缩', () => {
       sameCells(d, decodeSection(packed, d));
       expect(packed.length).toBeLessThan(600); // 整列相同、跳过确实在起作用
     }
+  });
+  it('行程超过 WASM 初始容量时，扩容中途照常复制西列和北列，下一段不读残留', () => {
+    const model = defaultModel(), edge = 64, nz = 91, runs = nz * edge * edge;
+    // 每列内部逐格变色，每两列相同，第二行起交错命中北、西两种整列复制。
+    const dense: SectionData = {
+      L: 1, i: 0, j: 0, kBottom: -3, nz,
+      palette: Uint16Array.of(0, 65535, 1, 65535, 2, 7),
+      runCounts: new Uint16Array(edge * edge).fill(nz),
+      paletteIndex: Uint16Array.from({ length: runs }, (_, r) => (r % nz + ((Math.floor(r / nz) % edge) >> 1)) % 3),
+      runLengths: new Uint16Array(runs).fill(1),
+    };
+    // 色板需按核心首现顺序排列，首列依次出现 0、1、2。
+    const first = decodeReference(encodeColumns(dense, model), dense, model);
+    const next = terrainSectionData(0, 16);
+    sameCells(next, decodeReference(encodeReference(next, model), next, model));
+    sameCells(dense, first);
   });
   it('只存核心：66 列的和去了邻圈的 64 列编出来字节一样，解出来那圈是空气', () => {
     const d = makeNoiseSection(8), core = coreOf(d);

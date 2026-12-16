@@ -1,4 +1,4 @@
-// anim verify flicker <成片|段…> [--frames a-b] [--out <目录>] [--crops <n>] [--list <n>]：闪烁检测（py/anim_py/闪烁.py，算法和阈值照搬古城三版复看用的 flicker.py）。
+// anim verify flicker <成片|段…> [--frames a-b] [--out <目录>] [--crops <n>] [--list <n>] [--no-cache]：闪烁检测（py/anim_py/闪烁.py，算法和阈值照搬古城三版复看用的 flicker.py）。
 // 输入是成片、试看片（任何 ffmpeg 读得了的视频），或段（这段现在指纹的切片，不渲）。视频旁边有 anim film 的 manifest.json 就把成片帧换成段、段内帧：
 // 拼接表、剪辑表的逐截表都记在 manifest 的 segment 里，换法同 anim preview frames 的 00-帧表.tsv（对比配对.ts 的 segFrameFromManifest）。
 // 报告默认出到 <数据根>/run/草稿/<UTC>-工作-闪烁/：闪烁.md（各段汇总、整帧、分最高的几串，每串带 anim still --tele 复查命令）、闪烁.json（全部串和事件）、局部图。
@@ -21,16 +21,16 @@ import { segmentProducts } from '../渲/段产物.ts';
 import { masterSize } from '../渲/设置.ts';
 import { videoInfo } from '../渲/探测.ts';
 import { utcMonthDayTime } from '../运行记录/记录.ts';
-import { probeFps, readFilmManifest, segFrameFromManifest, type SegFrame } from './对比配对.ts';
+import { readFilmManifest, segFrameFromManifest, type SegFrame } from './对比配对.ts';
 import { workOfSeg } from './对比报告.ts';
 import { teleRect } from './对比.ts';
 
-export const flickerUsage = 'verify flicker <成片|段…> [--frames a-b] [--out <目录>] [--crops <n>] [--list <n>]';
+export const flickerUsage = 'verify flicker <成片|段…> [--frames a-b] [--out <目录>] [--crops <n>] [--list <n>] [--no-cache]';
 
 /** 闪烁.py 的依赖，版本照 flicker.py 一到五轮跑的那套（uv 缓存里解析到的）：换版本光流结果可能变 */
 export const flickerPyDeps = ['numpy==2.4.6', 'scipy==1.17.1', 'opencv-python-headless==5.1.0.95'];
-/** 估时用：960 宽分析，12-06 在古城发布版上量的（300 帧 35 秒，含起 uv 环境） */
-const analysedFps = 8.5;
+/** 估时用：960 宽分析，四界篇重见天日 270 帧冷算 17.2 秒，不把缓存命中计入保守估计 */
+const analysedFps = 15;
 const videoExts = new Set(['.mp4', '.mov', '.mkv', '.webm']);
 
 export type FlickerEvent = { frame: number; pulse: number; bbox: number[]; area: number; mean: number; max: number; polarity: string };
@@ -75,10 +75,10 @@ const resolveInputs = async (positional: string[], range: [number, number] | nul
   if (asVideo) {
     if (!fs.existsSync(asVideo)) throw new UsageError(`没有 ${asVideo} 这个视频文件`);
     const probe = videoInfo(asVideo);
-    const manifest = readFilmManifest(asVideo);
+    const manifest = readFilmManifest(asVideo, probe);
     const [start, end] = range ?? [0, probe.frameCount - 1];
     if (end >= probe.frameCount) throw new UsageError(`${path.basename(asVideo)} 只有 ${probe.frameCount} 帧（0～${probe.frameCount - 1}）`);
-    return [{ label: path.basename(asVideo), video: asVideo, start, end, fps: probeFps(asVideo), locate: (f) => (manifest ? segFrameFromManifest(manifest, f) : null), trial: manifest?.trial, cropPrefix: '' }];
+    return [{ label: path.basename(asVideo), video: asVideo, start, end, fps: probe.fps ?? 60, locate: (f) => (manifest ? segFrameFromManifest(manifest, f) : null), trial: manifest?.trial, cropPrefix: '' }];
   }
   if (positional.some((p) => videoExts.has(path.extname(p).toLowerCase()))) throw new UsageError('成片一次只查一条，不和段混着给');
   const segments = await selectSegs(positional);
@@ -90,16 +90,17 @@ const resolveInputs = async (positional: string[], range: [number, number] | nul
     const probe = videoInfo(r.画面);
     const [start, end] = range ?? [0, probe.frameCount - 1];
     if (end >= probe.frameCount) throw new UsageError(`${r.segment.key} 的切片只有 ${probe.frameCount} 帧`);
-    return { label: `${r.segment.key}（切片 ${path.basename(r.画面)}）`, video: r.画面, start, end, fps: probeFps(r.画面), locate: (f) => ({ segKey: r.segment.key, frame: f }), cropPrefix: segments.length > 1 ? `${r.segment.key}-` : '' };
+    return { label: `${r.segment.key}（切片 ${path.basename(r.画面)}）`, video: r.画面, start, end, fps: probe.fps ?? 60, locate: (f) => ({ segKey: r.segment.key, frame: f }), cropPrefix: segments.length > 1 ? `${r.segment.key}-` : '' };
   });
 };
 
 /** 跑 闪烁.py 一路：请求写临时文件，结果 JSON 写到临时文件再读回来；进度（stderr）直接给人看 */
-const runFlickerPy = (input: FlickerInput, cropDir: string | null, cropTop: number): Promise<FlickerResult> =>
+const runFlickerPy = (input: FlickerInput, cropDir: string | null, cropTop: number, useCache: boolean): Promise<FlickerResult> =>
   new Promise((resolve, reject) => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-闪烁-'));
     const requestFile = path.join(tmp, '请求.json'), out = path.join(tmp, '结果.json');
-    const request = { video: input.video, start: input.start, end: input.end, fps: input.fps, ffmpeg: config('ffmpeg'), ffprobe: config('ffprobe'), hwaccel: isMac, out, crops: cropDir && cropTop ? { dir: cropDir, top: cropTop, prefix: input.cropPrefix } : null };
+    const cache = useCache ? path.join(draftRoot(), '闪烁窗口', '事件.json.gz') : null;
+    const request = { cache, video: input.video, start: input.start, end: input.end, fps: input.fps, ffmpeg: config('ffmpeg'), ffprobe: config('ffprobe'), hwaccel: isMac, out, crops: cropDir && cropTop ? { dir: cropDir, top: cropTop, prefix: input.cropPrefix } : null };
     fs.writeFileSync(requestFile, JSON.stringify(request));
     const script = path.join(codeRoot(), 'py', 'anim_py', '闪烁.py');
     const env: NodeJS.ProcessEnv = { ...process.env, PYTHONIOENCODING: 'utf-8' };
@@ -254,7 +255,7 @@ export const flickerSection = (input: FlickerInput, r: FlickerResult, o: { list:
 };
 
 export const runFlickerAudit = async (args: string[]) => {
-  const p = parseArgs(args, { value: ['--frames', '--out', '--crops', '--list'] });
+  const p = parseArgs(args, { value: ['--frames', '--out', '--crops', '--list'], toggles: ['--no-cache'] });
   const inputs = await resolveInputs(p.位置, parseRange(p.value['--frames']));
   const cropTop = intOption(p.value['--crops'], '--crops', 20), list = intOption(p.value['--list'], '--list', 40);
   if (!p.value['--out']) sweepDraftsOnce();
@@ -268,7 +269,7 @@ export const runFlickerAudit = async (args: string[]) => {
       const done: FlickerResult[] = [];
       for (const input of inputs) {
         console.log(`· ${input.label}：帧 ${input.start}–${input.end}`);
-        done.push(await runFlickerPy(input, outDir, cropTop));
+        done.push(await runFlickerPy(input, outDir, cropTop, !p.toggles.has('--no-cache')));
       }
       return done;
     },

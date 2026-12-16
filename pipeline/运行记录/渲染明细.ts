@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { readTempParallel, noTempReading, type TempReading } from '../环境/温度.ts';
 import {readMemory,readPressure} from '../环境/资源.ts';
 import {currentTicket,gateHeartbeat} from '../闸/闸.ts';
-import { writeJson, promptOnly } from '../闸/文件.ts';
+import { detailFilePart, detailFileTag, writeJson, promptOnly } from '../闸/文件.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { timingLogPath, config } from '../环境/配置.ts';
@@ -22,7 +22,7 @@ const frameWaitMinMs = 20;
 export type FrameRecord = { frame: number; ms: number; waits?: Record<string, number> };
 export type WaitStat = { label: string; count: number; totalMs: number; maxMs: number };
 type SamplePoint = '开始' | '采样' | '结束';
-export type SystemSample = Partial<TempReading> & { timePoint?: SamplePoint; gate?:number|null; pressure?:number|null; sec: number; load: number; freeMemoryGb: number; swapOutGb: number | null; childMemoryGb: number | null; childCpu: number | null };
+export type SystemSample = Partial<TempReading> & { timePoint?: SamplePoint; treeFootprintGiB?: number; gate?:number|null; pressure?:number|null; sec: number; load: number; freeMemoryGb: number; swapOutGb: number | null; childMemoryGb: number | null; childCpu: number | null };
 export type DetailSummary = { frameCount: number; firstFrameMs: number; medianMs: number; p90Ms: number; p99Ms: number; slowestFrames: { frame: number; ms: number }[] };
 export type RenderDetail = {
   ticket?: string;
@@ -36,6 +36,8 @@ export type RenderDetail = {
   summary: DetailSummary;
   waiting: WaitStat[];
   stage: StageRecord[];
+  // 一条命令可以拍多段，准备只付一次，不能塞进每段的阶段合计。
+  commandStages?: StageRecord[];
   system: SystemSample[];
   temperature?: { startedAt: TempReading; endedAt: TempReading; peak: TempReading };
   frame: FrameRecord[];
@@ -116,7 +118,7 @@ const takeSample = async (startMs: number, timePoint: SamplePoint): Promise<Syst
   const [ps, swapOut, temperature] = await Promise.all([
     process.platform === 'win32' ? null : runCapture('ps', ['-A', '-o', 'pid=,ppid=,rss=,%cpu=']),
     process.platform === 'darwin' ? runCapture('sysctl', ['-n', 'vm.swapusage']) : null,
-    Promise.resolve().then(readTempParallel).catch(noTempReading),
+    Promise.resolve().then(() => readTempParallel(process.pid)).catch(noTempReading),
   ]);
   const memory=readMemory();
   const descendants = ps ? sumDescendants(ps, process.pid) : null;
@@ -174,14 +176,14 @@ export class DetailCollector {
   }
 
   /** 进度回调的同一帧数可能回调多次（编码进度也走这里），帧数变了才算出了一帧 */
-  frameDone(framesDone: number, now = Date.now()) {
+  frameDone(framesDone: number, now = Date.now(), actualFrame?: number) {
     gateHeartbeat(framesDone);
     if (framesDone === this.lastFrameCount) return;
     const newFrames = framesDone - this.lastFrameCount;
     const frameMs = Math.round((now - (this.lastFrameCount === 0 ? this.start : this.lastTime)) / newFrames);
     for (let k = 0; k < newFrames; k++) {
       const waits = k === 0 && Object.keys(this.currentWaits).length ? { waits: this.currentWaits } : {};
-      this.frameRecords.push({ frame: this.startFrame + this.lastFrameCount + k, ms: frameMs, ...waits });
+      this.frameRecords.push({ frame: actualFrame ?? this.startFrame + this.lastFrameCount + k, ms: frameMs, ...waits });
     }
     this.currentWaits = {};
     this.lastTime = now;
@@ -229,12 +231,13 @@ export class DetailCollector {
       summary: computeSummary(this.frameRecords),
       waiting: [...this.waiting.values()].sort((a, b) => b.totalMs - a.totalMs),
       stage: stages.filter((r) => r.label === this.label),
+      commandStages: stages.filter((r) => r.label.startsWith('命令:')),
       system: this.system.sort((a, b) => a.sec - b.sec),
       temperature: this.system.length ? tempSummary(this.system) : undefined,
       frame: this.frameRecords,
     };
     try {
-      const fileName = `${detail.startedAt.replace(/[-:]/g, '').replace('T', '-').replace('Z', '')}-${this.label.replace(/[\\/:*?"<>|\s]+/g, '_')}-${process.pid}.json`;
+      const fileName = `${detail.startedAt.replace(/[-:]/g, '').replace('T', '-').replace('Z', '')}-${detailFilePart(this.label)}-${process.pid}.json`;
       const file = path.join(dir, fileName);
       writeJson(file, detail);
       promptOnly('清旧明细', () => clearOldDetails(dir));
@@ -253,18 +256,31 @@ const detailKind = (f: string) => /^\d{8}-\d{6}-([^_]+)_/.exec(f)?.[1] ?? '未�
 
 export const clearOldDetails = (detailDir: string, keepCount = defaultKeepCount) => {
   const byKind = new Map<string, string[]>();
-  for (const f of listDetails(detailDir)) byKind.set(detailKind(f), [...(byKind.get(detailKind(f)) ?? []), f]);
+  for (const f of listDetails(detailDir)) {
+    const kind = detailKind(f);
+    const files = byKind.get(kind) ?? [];
+    files.push(f);
+    byKind.set(kind, files);
+  }
   for (const files of byKind.values()) for (const f of files.slice(0, Math.max(0, files.length - keepCount))) fs.rmSync(path.join(detailDir, f), { force: true });
 };
 
-/** 最近的明细，新的在前；给了 含 只要标签里含这个字的 */
-export const readDetailList = (o: { contains?: string; 最多?: number; 目录?: string } = {}): { file: string; detail: RenderDetail }[] => {
+/** 最近的明细，新的在前。段名可模糊查，显式指定的作品须完整匹配，避免续作同名段混进来。 */
+export const readDetailList = (o: { work?: string; contains?: string; 最多?: number; 目录?: string } = {}): { file: string; detail: RenderDetail }[] => {
   const dir = o.目录 ?? detailDir();
   const entries: { file: string; detail: RenderDetail }[] = [];
+  const search = o.contains && detailFilePart(o.contains);
+  const marker = o.work && `:${o.work}/`;
+  const workTag = marker && detailFilePart(marker);
   for (const f of listDetails(dir).reverse()) {
-    if (o.contains && !f.includes(o.contains.replace(/[\\/:*?"<>|\s]+/g, '_'))) continue;
+    const tag = detailFileTag(f);
+    if (tag && ((search && !tag.includes(search)) || (workTag && !tag.includes(workTag)))) continue;
     try {
-      entries.push({ file: path.join(dir, f), detail: JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as RenderDetail });
+      const file = path.join(dir, f);
+      const detail = JSON.parse(fs.readFileSync(file, 'utf8')) as RenderDetail;
+      if (marker && !detail.label.includes(marker)) continue;
+      if (o.contains && !detail.label.includes(o.contains)) continue;
+      entries.push({ file, detail });
     } catch {
       continue;
     }
@@ -288,6 +304,7 @@ export const detailReport = (d: RenderDetail, file?: string) => {
     ...Object.entries(d.env).map(([k, v]) => `  ${k}：${v}`),
     `总 ${d.totalSec.toFixed(1)} 秒，${d.summary.frameCount} 帧，首帧 ${fmtSec(d.summary.firstFrameMs)}；其后每帧 中位 ${d.summary.medianMs} 毫秒、P90 ${d.summary.p90Ms}、P99 ${d.summary.p99Ms}；出帧合计 ${fmtSec(frameTotalMs)}`,
   ];
+  if (d.commandStages?.length) lines.push('整条命令共享的准备时间（多段只计一次）', ...d.commandStages.map((r) => `  ${r.stage.padEnd(8, '　')} ${r.sec.toFixed(2)} 秒`));
   if (d.stage.length) lines.push('阶段：', ...d.stage.map((r) => `  ${r.stage.padEnd(8, '　')} ${r.sec.toFixed(1)} 秒`));
   if (d.waiting.length) {
     lines.push('等得最多（delayRender，可能重叠，加起来不等于出帧合计）：');
@@ -296,13 +313,15 @@ export const detailReport = (d: RenderDetail, file?: string) => {
   if (d.summary.slowestFrames.length) {
     lines.push('最慢的帧：');
     for (const f of d.summary.slowestFrames) {
-      const waits = d.frame.find((x) => x.frame === f.frame)?.waits ?? {};
+      const waits = d.frame.find((x) => x.frame === f.frame && x.ms === f.ms)?.waits ?? {};
       lines.push(`  第 ${f.frame} 帧 ${f.ms} 毫秒  ${Object.entries(waits).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join('、')}`);
     }
   }
   if (d.system.length) {
     const maxOf = (extract: (s: SystemSample) => number | null) => Math.max(...d.system.map((s) => extract(s) ?? 0));
-    lines.push(`机器（${d.system.length} 次采样的最大值）：负载 ${maxOf((s) => s.load)}，子进程内存 ${maxOf((s) => s.childMemoryGb)} GB，子进程 CPU ${maxOf((s) => s.childCpu)}%，换出 ${maxOf((s) => s.swapOutGb)} GB；空闲内存最少 ${Math.min(...d.system.map((s) => s.freeMemoryGb))} GB`);
+    const footprints = d.system.flatMap((s) => s.treeFootprintGiB === undefined ? [] : [s.treeFootprintGiB]);
+    if (footprints.length) lines.push(`进程树物理内存（含主进程，${footprints.length} 次采样峰值）：${Math.max(...footprints)} GiB`);
+    lines.push(`机器（${d.system.length} 次采样的最大值）：负载 ${maxOf((s) => s.load)}，子进程 RSS ${maxOf((s) => s.childMemoryGb)} GiB，子进程 CPU ${maxOf((s) => s.childCpu)}%，换出 ${maxOf((s) => s.swapOutGb)} GB；空闲内存最少 ${Math.min(...d.system.map((s) => s.freeMemoryGb))} GB`);
   }
   if (tempReport(d)) lines.push(`温度（采样峰值）：${tempReport(d)}`);
   if (file) lines.push(`文件：${file}`);

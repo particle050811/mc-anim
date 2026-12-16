@@ -1,15 +1,15 @@
 // 列段：存档（.mca）和区段包之间的中间格式，一个区域文件 r.<rx>.<rz>.mca（512 × 512 列）对应一份。照搬旧项目 工具/导入/列段.ts（格式版本 2），
-// 字节不变：旧缓存、旧工具读得了新写的，反之亦然（所以表 JSON 的键照旧是中文，盘键迁移不动它）。坐标全是游戏坐标（y 朝上、z 朝南），换成场景坐标是烘焙的事。
+// 内容格式不变。旧工具用 .列段（gzip），新缓存另存 .列段.zst，两个版本的工位可以共用同一个数据根。坐标全是游戏坐标（y 朝上、z 朝南），换成场景坐标是烘焙的事。
 // 按列存：每列从最高一格（y顶）往下到最低一格（y底），相邻两格方块状态和群系都一样就并成一段；空气也成段（只存实心的话分不清洞口和地底），
 // 所以一列的各段首尾相接正好盖满 [y底, y顶]，每段只记底。
 //
-// 文件：整个文件 gzip（level 6），解开后小端：
+// 文件解开后小端，表 JSON 的键照旧是中文：
 //   0 "MCLD"  4 u32 版本 2  8 i32 rx、rz  16 i32 y底、y顶  24 u32 N 段总数  28 u32 J 表字节数（补到 4 的倍数）
 //   32 表：J 字节 UTF-8 JSON {"状态": [...], "群系": [...], "种子": "世界种子"}，末尾补空格
 //   接着：段数 u16[262144]（列号 = (z − 512·rz)·512 + (x − 512·rx)，0 = 区块不存在或没生成完）、状态 u16[N]、底 i16[N]、群系 u8[N]
 // 状态写成「命名空间:名字[属性=值,…]」，属性按名字排序；cave_air、void_air 记成 air，树叶去掉 distance、persistent（同一团树叶每格都不一样，会把列切碎）。
 // 群系摊到每一格（游戏里 4×4×4 共用一个），群系变了也切段；方块实际取哪个群系格要按种子抖动，是烘焙的事。
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { constants, gunzipSync, gzipSync, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 
 export const REGION_COLUMN_COUNT = 512 * 512;
 const magic = 0x444c434d; // "MCLD" 按小端读出来的数
@@ -33,9 +33,19 @@ export type ColumnSegmentRegion = {
 /** 解码出来的多一张 runStarts：第 k 列第一段在段数组里的下标（区域列数 + 1 个） */
 export type UnpackedColumnSegmentRegion = ColumnSegmentRegion & { runStarts: Uint32Array };
 
-export const encodeColumnSegments = (region: ColumnSegmentRegion): Buffer => {
+const checkTables = (region: ColumnSegmentRegion) => {
   if (region.biomeTable.length > 256) throw new Error(`r.${region.rx}.${region.rz} 群系超过 256 种，群系号放不进 u8`);
   if (region.stateTable.length > 65536) throw new Error(`r.${region.rx}.${region.rz} 方块状态超过 65536 种，放不进 u16`);
+};
+
+/** 现读的列段已是最终数组，只缺列起点。无需为取它再做一次压缩、解压。 */
+export const indexRegion = (region: ColumnSegmentRegion): UnpackedColumnSegmentRegion => {
+  checkTables(region);
+  return { ...region, runStarts: startTable(region.段数) };
+};
+
+export const encodeColumnSegments = (region: ColumnSegmentRegion, compression: 'gzip' | 'zstd' = 'gzip'): Buffer => {
+  checkTables(region);
   const runCount = region.state.length;
   const tableJson = Buffer.from(JSON.stringify({ 状态: region.stateTable, 群系: region.biomeTable, 种子: region.seed }), 'utf8');
   const tableBytes = (tableJson.length + 3) & ~3;
@@ -55,6 +65,10 @@ export const encodeColumnSegments = (region: ColumnSegmentRegion): Buffer => {
     bytes.copy(buf, offset);
     offset += bytes.length;
   }
+  // 7 级兼顾重复读、首次压缩和盘占用。列段可能跨工位复用，用帧校验和检查缓存损坏。
+  if (compression === 'zstd') return zstdCompressSync(buf, {
+    params: { [constants.ZSTD_c_compressionLevel]: 7, [constants.ZSTD_c_checksumFlag]: 1 },
+  });
   return gzipSync(buf, { level: 6 });
 };
 
@@ -64,10 +78,10 @@ export const startTable = (segRunCounts: Uint16Array) => {
   return runStarts;
 };
 
-export const decodeColumnSegments = (gz: Uint8Array): UnpackedColumnSegmentRegion => {
-  const raw = gunzipSync(gz);
-  // 拷进一块新的 ArrayBuffer，偏移从 0 起，u16 / i16 数组才对得齐
-  const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+export const decodeColumnSegments = (bytes: Uint8Array): UnpackedColumnSegmentRegion => {
+  const raw = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : zstdDecompressSync(bytes);
+  // 解压结果独占缓冲时直接建视图。小块若来自共享池则另存，保证 16 位对齐。
+  const ab = raw.byteLength === raw.buffer.byteLength ? raw.buffer : raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
   const dv = new DataView(ab);
   if (dv.getUint32(0, true) !== magic || dv.getUint32(4, true) !== FORMAT_VERSION) throw new Error('不是版本 2 的列段文件');
   const runCount = dv.getUint32(24, true);

@@ -5,9 +5,8 @@
 //   兄弟里 DH 没有这一级的列，拿上一级的列放大顶上。
 // - 包.json 多一项 splittable（engine/voxel/区段包.ts）：哪些区段能再往下细分。挑区段时不能分的就停在这一级。
 // 竖直方向 DH 始终 1 格一档，这里按 2^L 米一格量化：段的交界取最近的格线，最上面那段非空气（地表的雪、草、水）至少留一格。
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { defaultModel, modelBytes, modelFileName } from '../../../engine/voxel/区段模型.ts';
 import type { SplittableBits } from '../../../engine/voxel/区段包.ts';
 import type { VoxelLib } from '../体素库.ts';
 import { finishPack, type BakeResult, type StagedPack } from '../烘焙/烘焙.ts';
@@ -53,7 +52,6 @@ export const bakeDh = async (p: DhBakeParams): Promise<BakeResult & { sectionCou
   const outDir = p.output;
   const staged = path.join(outDir, '.训练输入');
   mkdirSync(staged, { recursive: true });
-  writeFileSync(path.join(staged, modelFileName), modelBytes(defaultModel()));
   const padCols = 2 ** coarsestLevel;
   const entryTable = new EntryTable(voxelLib.knowledge);
   const { entryFullCube, stateVoxel, missingStates, missingBiomes, biomeKnown } = entryTable;

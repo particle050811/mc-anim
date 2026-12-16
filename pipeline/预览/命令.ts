@@ -9,6 +9,7 @@ import { workName, workRoot } from '../环境/作品.ts';
 import { runForeground } from '../环境/子进程.ts';
 import { isDraft, newPreviewDir } from './预览.ts';
 import { decodedFrames, extractFrames, gateAboveFrames, parseFrameSpec, probeVideo } from './抽帧.ts';
+import { reviewClips } from './看片.ts';
 import { cleanupSummary, planDefaultCleanup, planPreviewOnlyCleanup, executeCleanup, previewKeepDays } from './清理.ts';
 import { referencedDraftHint, sweepDraftsOnce } from '../环境/草稿.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
@@ -33,6 +34,7 @@ const remotionEntry = () => {
 const gridUsage = 'preview grid --out <png|jpg> [--title <标题>] [--cols <每行几张>] [--width <每格宽>] <图> <标签> [<图> <标签>…] | preview grid --from <清单.toml> [--out <png>] [--title …] [--cols …] [--width …]';
 
 const framesUsage = 'preview frames <视频> <帧号|起-止[:步长]…> --to-preview <主题> [--full]';
+const clipUsage = 'preview clip <视频> <起帧-止帧… | --split> --to-preview 工作-<主题>';
 const framesHelp = () =>
   [
     `用法：anim ${framesUsage}`,
@@ -53,22 +55,22 @@ const runFrames = async (args: string[], runRecord: { artifacts: string[] }) => 
   if (!videoArg || !frameArgs.length || !topic) throw new UsageError(`要 anim ${framesUsage}`);
   const video = path.resolve(videoArg);
   if (!fs.existsSync(video) || !fs.statSync(video).isFile()) throw new UsageError(`没有 ${video} 这个视频文件`);
+  const probe = probeVideo(video);
   let frames: number[];
   try {
-    frames = parseFrameSpec(frameArgs);
+    frames = parseFrameSpec(frameArgs, probe.frameCount);
   } catch (e) {
     throw new UsageError((e as Error).message);
   }
-  const probe = probeVideo(video);
-  const over = frames.filter((f) => f >= probe.frameCount);
-  if (over.length) throw new UsageError(`${path.basename(video)} 只有 ${probe.frameCount} 帧（0～${probe.frameCount - 1}），没有第 ${over.join('、')} 帧`);
+  const manifest = readFilmManifest(video, probe);
+  // 分享版整片压过，能沿用段内帧号，但段首不一定是关键帧。
+  const starts = manifest?.file?.film === path.basename(video) ? manifest.segment?.map((s) => s.filmStartFrame) ?? [] : [];
   const full = p.toggles.has('--full') || !isDraft(topic);
   const dir = newPreviewDir(topic);
   // 跳着抽几帧一两秒就完，不排放行闸（12-06 负载高时 9 帧排了 13 分钟）；从头解或一次要解一大段（同 anim verify motion 解整片）才排
-  const run = () => extractFrames(video, frames, dir, { full, probe });
-  const files = await (decodedFrames(frames, probe.fps) > gateAboveFrames ? passGate(run) : run());
+  const run = () => extractFrames(video, frames, dir, { full, probe, starts });
+  const files = await (decodedFrames(frames, probe.fps, starts) > gateAboveFrames ? passGate(run) : run());
   runRecord.artifacts.push(...files);
-  const manifest = readFilmManifest(video);
   if (manifest) {
     const rows = frames.map((f, i) => {
       const s = segFrameFromManifest(manifest, f);
@@ -146,10 +148,11 @@ const gridHelp = () =>
 
 export const previewCommands: Record<string, Command> = {
   preview: {
-    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${framesUsage} | ${gridUsage}`,
+    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${clipUsage} | ${framesUsage} | ${gridUsage}`,
     note:
       'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下（只给 Agent 自己看，只留 5 小时：最新改动超过 5 小时的草稿夹建草稿夹时顺手删；给人看的片子出到交付，预览 .md 引交付的路径）。每次 new 先顺手清理一遍。' +
       'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、5 小时没动、预览 .md 没引用的。默认只打印。' +
+      'clip：从成片切带原声的轻量看片草稿，打印片源帧号，不上传。' +
       'frames：从成片按帧号抽图，Agent 自己看的默认长边 1920 的 JPEG，--full 出原样 PNG，详见 anim help preview。' +
       'grid：把几张图拼成一张，每格写自定标签（名字 + 说明两行）、可加标题；成对给「图 标签」或 --from 清单 toml，详见 anim help preview',
     help: () =>
@@ -160,6 +163,9 @@ export const previewCommands: Record<string, Command> = {
         '草稿只留 5 小时（用户 12-06 定）：按日期起名、夹里最新改动超过 5 小时的草稿夹，每次建草稿夹（new、still、film --draft、verify、diff、frames……）时顺手删；草稿只给 Agent 自己看：给人看的片子出到交付（anim film 不加 --draft），预览 .md 按绝对路径引交付的（用户 12-06 定）。主检出 预览/ 里的 .md 万一引用了草稿，兜底不删，跟着预览夹留到它归档。',
         'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿照上面的规矩删。默认只打印',
         '',
+        `用法：anim ${clipUsage}`,
+        '例：anim preview clip 成片.mp4 0-209 190-420 --to-preview 工作-看片。成片从第 0 帧数，闭区间，可重叠。要切整片，用 --split 代替帧号，每段约 12 秒，切点前后各多留半秒。每个范围出一个 H.264 MP4，长边至多 960，同帧率、原声轨直拷，帧号对照见 00-帧表.tsv。只供审片，原声按音频包边界收尾，查细节和精确采样回原片。',
+        '',
         framesHelp(),
         '',
         gridHelp(),
@@ -167,6 +173,16 @@ export const previewCommands: Record<string, Command> = {
     跑: async (args, runRecord) => {
       if (args[0] === 'grid') return runGrid(args, runRecord);
       if (args[0] === 'frames') return runFrames(args, runRecord);
+      if (args[0] === 'clip') {
+        const p = parseArgs(args, { toggles: ['--split'], value: ['--to-preview'] });
+        const [, video, ...ranges] = p.位置;
+        const topic = p.value['--to-preview'];
+        const split = p.toggles.has('--split');
+        if (!video || !topic || (!split && !ranges.length)) throw new UsageError(`要 anim ${clipUsage}`);
+        if (split && ranges.length) throw new UsageError('--split 会切整片，和指定起止帧只能选一种');
+        runRecord.artifacts.push(...await reviewClips(path.resolve(video), split ? 'split' : ranges, topic));
+        return;
+      }
       const p = parseArgs(args, { toggles: ['--apply'], value: ['--days'] });
       if (p.位置[0] === 'clean' && p.位置.length === 1) {
         const days = p.value['--days'] === undefined ? previewKeepDays : Number(p.value['--days']);

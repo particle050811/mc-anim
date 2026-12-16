@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { retry } from './锁.ts';
+// 明细的写入、查看和排队估计共用。名字可能转义重名，筛选后仍要核 JSON 里的标签。
+export const detailFilePart = (s: string) => s.replace(/[\\/:*?"<>|\s]+/g, '_');
+export const detailFileTag = (name: string) => /^\d{8}-\d{6}-(.+)-\d+\.json$/.exec(name)?.[1];
 export const readJson = <T>(file: string): T | null => { try {
     return JSON.parse(fs.readFileSync(file, 'utf8')) as T;
 }

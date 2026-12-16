@@ -7,6 +7,7 @@
 // <NightfallBloom />（优先级 2）在这之后接着画，也传 drawsScene={false}。
 // 不支持：画布上别的 useFrame 接管渲染、又不经过 gl.getRenderTarget() 的（目前没有）。
 import { useFrame } from '@react-three/fiber';
+import { terrainPending } from '../core/地形等待.ts';
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
@@ -115,6 +116,7 @@ export const PostFx: React.FC<{ drawsScene?: boolean; remap?: boolean }> = ({ dr
   // 优先级 0.5：在 屏幕AO（1）之前，把渲染目标换成离屏图；没有别人接管时这里画场景
   useFrame(({ gl, scene, camera }) => {
     postFxRenderers.add(gl);
+    if (terrainPending(gl)) return;
     gl.getDrawingBufferSize(resources.bufSize);
     const width = Math.max(1, Math.floor(resources.bufSize.x));
     const height = Math.max(1, Math.floor(resources.bufSize.y));
@@ -131,6 +133,7 @@ export const PostFx: React.FC<{ drawsScene?: boolean; remap?: boolean }> = ({ dr
 
   // 优先级 1.5：屏幕 AO（含云这类中间步骤）画完以后，拷到原来的目标（画布）上
   useFrame(({ gl }) => {
+    if (terrainPending(gl)) return;
     const autoClear = gl.autoClear;
     gl.autoClear = false;
     (resources.copyMat.uniforms.uSize.value as THREE.Vector2).set(resources.scene.width, resources.scene.height);

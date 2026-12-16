@@ -3,12 +3,12 @@
 // 来源（挖法、平整不同的同一个包）先 `登记来源` 广播给每个工人，之后的活带上它的号，工人顺手把区段换成体素块。
 import type { SectionId } from './区段.ts';
 import type { SectionData } from './区段包.ts';
-import type { CutBox, FlattenArea, SectionPackInfo } from './导入区段.ts';
+import { sectionSourceData, type SectionContext, type SectionSourceData } from './导入区段.ts';
 import type { VoxelGrid } from './生成.ts';
 
 export type WorkerMessage =
   | { type: '模型'; url: string; bytes: Uint8Array }
-  | { type: '来源'; ctx: number; info: SectionPackInfo; cutBoxes: CutBox[]; flattenAreas: FlattenArea[] }
+  | { type: '来源'; ctx: number; source: SectionSourceData }
   | { type: '取'; id: number; url: string; start: number; len: number; parts: SectionTask[] };
 /** 块文件里的一段：off 相对这次活的 start，id 是它在索引里的位置定的（文件里不存） */
 export type SectionTask = { off: number; len: number; ctx?: number; id: SectionId };
@@ -45,9 +45,10 @@ const openPool = () => {
 };
 
 /** 登记一个来源，返回它的号；每个工人都收到（消息按发送先后到，之后带这个号的活一定在它后面） */
-export const registerSource = (info: SectionPackInfo, cutBoxes: CutBox[], flattenAreas: FlattenArea[]): number => {
+export const registerSource = (context: SectionContext): number => {
   const ctx = nextCtx++;
-  for (const w of openPool()) w.postMessage({ type: '来源', ctx, info, cutBoxes, flattenAreas } satisfies WorkerMessage);
+  const source = sectionSourceData(context);
+  for (const w of openPool()) w.postMessage({ type: '来源', ctx, source } satisfies WorkerMessage);
   return ctx;
 };
 

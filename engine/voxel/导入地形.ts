@@ -108,13 +108,15 @@ const loadTileIndex = (pack: TerrainPack, fileName: string, ti: number, tj: numb
 };
 // 一次活（一次 Range 请求）最多并几个区段、多长：太大了一个工人独占，别的工人闲着
 const maxPartsPerJob = 16;
+// 让多个工人同时有活，且高空镜头不必一次展开整帧的体素。消费一半再开始下一批。
+const sectionBatch = maxPartsPerJob * 6;
 const maxJobBytes = 512 * 1024;
 // 块文件里两个区段之间隔着不超过这么多字节也并进一次请求（中间那段白取）
 const mergeGapBytes = 16 * 1024;
 const absoluteUrl = (rel: string) => new URL(dataUrl(rel), location.href).href;
 
 const storeSection = (pack: TerrainPack, section: SectionId, data: SectionData, requestRound: number) => {
-  const bytes = data.palette.byteLength + data.runCounts.byteLength + data.paletteIndex.byteLength + data.runLengths.byteLength;
+  const bytes = data.palette.byteLength + data.runCounts.byteLength + data.paletteIndex.byteLength + data.runLengths.byteLength + (data.seabed?.byteLength ?? 0);
   pack.data.set(sectionKey(section), { d: data, bytes: bytes, lastRound: requestRound });
   pack.bytes += bytes;
   pack.inflight.delete(sectionKey(section));
@@ -130,11 +132,15 @@ const missingSectionError = (pack: TerrainPack, fileName: string, section: Secti
 // 取这几个区段：按块文件分组，块里按偏移排好、挨着的并成一次活交给工人；给了来源 `ctx` 的工人顺手换好体素块，放进 `ready`。返回每个区段取齐的 Promise。
 // 包里没有的区段单独失败，不连累同一块里别的区段（旁路读者 sectionData 照常取到同一块里在的）
 const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: number, ctx: number | undefined, ready: Map<string, ReadyVoxels>): Map<string, Promise<void>> => {
+  const seen = new Set<string>();
   const byFile = new Map<string, { storage: TerrainPack; fileName: string; ti: number; tj: number; list: SectionId[] }>();
   for (const section of sections) {
+    const key = sectionKey(section);
+    if (seen.has(key)) continue;
+    seen.add(key);
     const { ti, tj } = sectionInTile(section, pack.info.coarsestLevel);
     const fileName = tileFileName(ti, tj);
-    const storage = pack.overlay?.keys.has(sectionKey(section)) ? pack.overlay.pack : pack;
+    const storage = pack.overlay?.keys.has(key) ? pack.overlay.pack : pack;
     const url = `${storage.dir}/${fileName}`;
     let tile = byFile.get(url);
     if (!tile) byFile.set(url, (tile = { storage, fileName, ti, tj, list: [] }));
@@ -155,16 +161,16 @@ const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: nu
         } else jobs.push({ start: part.off, len: part.len, parts: [part] });
       }
       const url = absoluteUrl(`${storage.dir}/${fileName}`);
-      const loaded = Promise.all(
-        jobs.map((job) =>
-          fetchSectionsInPool(url, job.start, job.len, job.parts.map((part) => ({ off: part.off - job.start, len: part.len, ctx, id: part.section }))).then((out: SectionResult[]) =>
-            job.parts.forEach((part, i) => {
-              storeSection(pack, part.section, out[i].data, requestRound);
-              if (out[i].voxels) ready.set(sectionKey(part.section), { voxels: out[i].voxels!, lastRound: requestRound });
-            }),
-          ),
-        ),
-      ).then(() => undefined);
+      const loaded = new Map<string, Promise<void>>();
+      for (const job of jobs) {
+        const work = fetchSectionsInPool(url, job.start, job.len, job.parts.map((part) => ({ off: part.off - job.start, len: part.len, ctx, id: part.section })))
+          .then((out: SectionResult[]) => job.parts.forEach((part, i) => {
+            storeSection(pack, part.section, out[i].data, requestRound);
+            if (out[i].voxels) ready.set(sectionKey(part.section), { voxels: out[i].voxels!, lastRound: requestRound });
+          }));
+        // 同一个块文件可能有许多次 Range。一个区段只等装着它的那次。
+        for (const part of job.parts) loaded.set(sectionKey(part.section), work);
+      }
       return { missing, loaded };
     });
     for (const section of list) {
@@ -173,7 +179,7 @@ const loadSections = (pack: TerrainPack, sections: SectionId[], requestRound: nu
         k,
         done.then((r) => {
           if (r.missing.has(k)) throw missingSectionError(storage, fileName, section);
-          return r.loaded;
+          return r.loaded.get(k)!;
         }),
       );
     }
@@ -206,13 +212,51 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
   const sample = importedSampler(pack.coarseHeights, pack.route?.outside);
   const ctx: SectionContext = { info: pack.info, tables: pack.tables, variesByPos: pack.variesByPos, cutBoxes, flattenAreas };
   // 工人那边只要换体素块用的几项，粗高度图不发
-  const workerCtx = registerSource({ origin: pack.info.origin, state: pack.info.state, biome: pack.info.biome }, cutBoxes, flattenAreas);
+  const workerCtx = registerSource(ctx);
   const ready = new Map<string, ReadyVoxels>();
   const contains = importedContains(pack.coarseHeights, pack.route?.keys);
   const resolve = pack.route ? resolveRouteSections(pack.route.keys, pack.info.coarsestLevel) : undefined;
   const overlayReads = pack.overlay && { pack: pack.overlay.pack.name, keys: pack.overlay.keys };
   const recordReads = (keys: string[]) => {
     for (const [name, ks] of readsByPack(pack.name, keys, overlayReads)) recordSectionRead(name, ks);
+  };
+  const prepare = (qs: SectionId[]) => {
+    const round = ++pack.round;
+    const waits = new Map<string, Promise<void>>();
+    const toLoad: SectionId[] = [];
+    for (const section of qs) {
+      const k = sectionKey(section);
+      const done = ready.get(k);
+      if (done) done.lastRound = round;
+      const cached = pack.data.get(k);
+      if (cached) {
+        pack.data.delete(k); // 挪到最后
+        pack.data.set(k, cached);
+        cached.lastRound = round;
+        continue;
+      }
+      if (!contains(section)) continue;
+      const promise = pack.inflight.get(k);
+      if (promise) waits.set(k, promise);
+      else toLoad.push(section);
+    }
+    if (toLoad.length) {
+      const loading = loadSections(pack, toLoad, round, workerCtx, ready);
+      for (const [k, promise] of loading) {
+        pack.inflight.set(k, promise);
+        // 照计划备的也是计划里要的，取不到（缺级）就是真缺，当场停
+        promise.catch((err) => cancelRender(err));
+        waits.set(k, promise);
+      }
+    }
+    for (const [k, cached] of pack.data) {
+      if (pack.bytes <= maxCachedBytes || cached.lastRound === round) break;
+      pack.data.delete(k);
+      pack.bytes -= cached.bytes;
+    }
+    // 换好的体素块这两次都没人要（镜头走了）就丢掉，再要时在主线程上从区段数据重换
+    for (const [k, done] of ready) if (done.lastRound < round - 1) ready.delete(k);
+    return waits;
   };
   const source: VoxelSource = {
     采样: sample,
@@ -232,42 +276,32 @@ const buildTerrain = (pack: TerrainPack, cutouts: LandmarkCutout[], flattenAreas
     transferOwnership: true,
     ...(pack.canSplit ? { canSplit: pack.canSplit } : {}),
     prefetch: (qs) => {
-      const round = ++pack.round;
-      const waits = new Set<Promise<void>>();
-      const toLoad: SectionId[] = [];
-      for (const section of qs) {
-        const k = sectionKey(section);
-        const done = ready.get(k);
-        if (done) done.lastRound = round;
-        const cached = pack.data.get(k);
-        if (cached) {
-          pack.data.delete(k); // 挪到最后
-          pack.data.set(k, cached);
-          cached.lastRound = round;
-          continue;
+      const waits = prepare(qs);
+      return waits.size ? Promise.all(waits.values()).then(() => undefined) : undefined;
+    },
+    openStream(qs) {
+      // 兼容局部地形在展开来源后另行裁边。始终走调用方最终的 sections，不能绕过它取底包。
+      const consume = (q: SectionId) => this.sections(q);
+      const queue: Promise<VoxelGrid | null>[] = [];
+      let next = 0;
+      const startBatch = () => {
+        const batch = qs.slice(next, next + sectionBatch);
+        next += batch.length;
+        const waits = prepare(batch);
+        for (const section of batch) {
+          const wait = waits.get(sectionKey(section));
+          // 命中立即拿走，未命中在对应 Range 回来时拿走。之后再一次预取淘汰缓存也不影响本批。
+          const pending = wait ? wait.then(() => consume(section)) : Promise.resolve(consume(section));
+          // 排在前面的区段还没消费到，尾部失败也不能成为未处理拒绝。原 Promise 保留错误给读取者。
+          pending.catch(() => {});
+          queue.push(pending);
         }
-        if (!contains(section)) continue;
-        const promise = pack.inflight.get(k);
-        if (promise) waits.add(promise);
-        else toLoad.push(section);
-      }
-      if (toLoad.length) {
-        const loading = loadSections(pack, toLoad, round, workerCtx, ready);
-        for (const [k, promise] of loading) {
-          pack.inflight.set(k, promise);
-          // 照计划备的也是计划里要的，取不到（缺级）就是真缺，当场停
-          promise.catch((err) => cancelRender(err));
-          waits.add(promise);
-        }
-      }
-      for (const [k, cached] of pack.data) {
-        if (pack.bytes <= maxCachedBytes || cached.lastRound === round) break;
-        pack.data.delete(k);
-        pack.bytes -= cached.bytes;
-      }
-      // 换好的体素块这两次都没人要（镜头走了）就丢掉，再要时在主线程上从区段数据重换
-      for (const [k, done] of ready) if (done.lastRound < round - 1) ready.delete(k);
-      return waits.size ? Promise.all(waits).then(() => undefined) : undefined;
+      };
+      startBatch();
+      return () => {
+        if (next < qs.length && queue.length <= sectionBatch / 2) startBatch();
+        return queue.shift()!;
+      };
     },
     recordUse: (qs) => recordReads(qs.filter(contains).map(sectionKey)),
     plan: { pack: pack.name, keysOf: (picked) => (pack.route ? picked : picked.filter(contains)).map(sectionKey) },
@@ -350,7 +384,7 @@ if (planSegment)
     })
     .catch(() => undefined);
 
-/** 取到之前返回 null（delayRender 拦着截图）。开地形时一起等这一段的加载计划（体素世界每帧照它），开好就照计划取这一帧要的区段，不等体素世界挂上 */
+/** 取到之前返回 null（delayRender 拦着截图）。开地形时一起等这一段的加载计划，渲染页首帧提前取区段。 */
 export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], flattenAreas: FlattenArea[] = noFlatten, overlayName?: string): ImportedTerrain | null => {
   const [terrain, setTerrain] = useState<ImportedTerrain | null>(null);
   const dir = packDir(packName), overlayDir = overlayName && packDir(overlayName);
@@ -363,8 +397,12 @@ export const useImportedTerrain = (packName: string, cutouts: LandmarkCutout[], 
     warmMeshPool(); // 和取区段一起开网格工人（体素世界才走这里；旁路读者不建网格，不开）
     Promise.all([openImportedTerrain(packName, cutouts, flattenAreas, overlayName), pagePlan(segment)])
       .then(([t, plan]) => {
-        const first = plannedSections(plan, t.source, frame.current);
-        if (first.length) void t.source.prefetch!(first);
+        // 拼段换画布时，上一截已照计划备好网格。照整帧再取会重复解码，带覆盖层的包还会另留一份体素块。
+        // 切点单独出图仍是本页首帧。Studio 没有帧窗，照旧预取。其余帧交给体素世界只取缺的。
+        if (!plan.frames || plan.frames[0]?.[0] === frame.current) {
+          const first = plannedSections(plan, t.source, frame.current);
+          if (first.length) void t.source.prefetch!(first.slice(0, sectionBatch))?.catch(() => {}); // 缺级由 prepare 逐段报给 cancelRender
+        }
         setTerrain(t);
       })
       .catch((e) => cancelRender(e));

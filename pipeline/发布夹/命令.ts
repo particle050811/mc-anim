@@ -13,7 +13,7 @@ import { runChecks } from '../检查/检查.ts';
 import { probeVideo } from '../预览/抽帧.ts';
 import { utcTime } from '../运行记录/记录.ts';
 import { fileSha } from '../验收/段签.ts';
-import { cloneFile } from '../验收/认指纹.ts';
+import { cloneFile } from '../环境/去重.ts';
 import { checkDeliveryAgainstCode, readDeliveryManifest } from './交付核对.ts';
 import { blurbFileName, coverSize, createReleaseFolder, submitReminders, type CodeState } from './开夹.ts';
 import { applyUpload, formatPlan, planUpload } from './上传.ts';

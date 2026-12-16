@@ -1,6 +1,6 @@
 ---
 name: parallel-subagent-worktrees
-description: 派并行子 Agent 时文档没写的经验：整合分支、任务书点名新工具、合并核查、协作浪费实测和没定的事、交给 Gemini 怎么交和审、资源；派子 Agent、交接、合并前读
+description: 派并行子 Agent 时文档没写的经验：只读复核、独立改动、合并核查、跨会话交接与资源；派子 Agent、交接、合并前读
 type: project
 ---
 
@@ -11,7 +11,7 @@ worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `AG
 - 新做的工具要在任务书里点名，子 Agent 多半想不到用（11-15 手里有望远，还是裁图放大）。
 - 并行修改时写清每人占用的 worktree。执行者在分支上提交交卷，负责整合的主 Agent 在主检出按 `anim wt done` 预演、核对并收尾。只读审查无需另开检出。
 - 冲突多在共用表（段清单和登记文件、mcai help、注释里的段名）：两边都留；有分支改了段名，别的分支在旧段名上改的路径跟着改。
-- 合进 main 后另派只核查不改的 Agent，逐项核对本轮变动。验过且未变的项目沿用结论，声画检查见 [review-round](../../../.claude/skills/review-round/SKILL.md)（2026-12-13）。
+- 合进 main 后逐项核对本轮变动。可独立拆分又确有必要时，按派活技能做只读复核。验过且未变的项目沿用结论，声画检查见 [review-round](../../../.claude/skills/review-round/SKILL.md)（2026-12-13）。
 - `git worktree remove` 会连被忽略的真实文件一起删：删前 `git ls-files --others --ignored --exclude-standard` 清点，没进主检出的挪进数据根 `archive/`。
 
 ## 协作浪费实测（11-01～11-06）

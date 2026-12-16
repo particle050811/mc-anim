@@ -21,7 +21,7 @@ import { renderTrialSegments } from './试看.ts';
 import type { RenderBackend } from '../渲/后端.ts';
 import { trialEnv } from '../渲/地形注入.ts';
 import { filmProfile } from '../渲/设置.ts';
-import { probeDurationSec, videoInfo } from '../渲/探测.ts';
+
 import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import { stageTiming } from '../运行记录/阶段.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
@@ -87,8 +87,8 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   // 每段管到下一段的声音起点为止（wav 是这段的输出窗，短了补静音）
   const sampleCounts = outputs.map((r, k) => Math.round(((outputs[k + 1]?.soundStartSec ?? r.soundEndSec) - r.soundStartSec) * sampleRate));
   await concatUnnormalized(outputs.map((r) => r.sound), sampleCounts, unnormalizedPath);
-  const { loudness, silent, margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
-  if (silent) opts.runRecord.log('警告', `整片几乎没声音（${loudness.lufs} LUFS），不拉响度`);
+  const { loudness, noLoudness, margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmSound(unnormalizedPath, workDir);
+  if (noLoudness) opts.runRecord.log('警告', `整片声音过短或太轻，未量出积分响度（${loudness.lufs} LUFS），不加增益`);
   timer('声音');
 
   // 画面：直接拷流接起来，和声音封进一个 mp4
@@ -98,16 +98,14 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   const writingPath = path.join(workDir, '成片.写入中.mp4');
   await runCmd(lowPriority([ffmpeg, '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concatListPath, '-i', finishedAudioPath, '-map', '0:v', '-map', '1:a', '-c', 'copy', ...packetClockArgs(filmTier.fps), '-movflags', '+faststart', writingPath]));
   const totalFrames = outputs.reduce((a, r) => a + r.outputFrames, 0);
-  const outputFrames = videoInfo(writingPath).frameCount;
-  if (outputFrames !== totalFrames) throw new Error(`成片 ${outputFrames} 帧，各段加起来是 ${totalFrames} 帧`);
-  checkFilmClock(writingPath, filmTier.fps, totalFrames);
+  const durationSec = checkFilmClock(writingPath, filmTier.fps, totalFrames);
   fs.renameSync(writingPath, filmPath);
   timer('接画面');
 
   let shareInfo: { kbps: number; MB: number; truePeak: number; limitDbfs: number } | null = null;
   const shareFile = path.join(dir, `${opts.name}-分享版1080p60.mp4`);
   if (opts.shareVersion) {
-    const shareAudio = compressShareAudio(progress, margin, workDir);
+    const shareAudio = compressShareAudio(encodeAudio, margin, workDir);
     shareInfo = { ...(await encodeShareVersion(filmPath, shareAudio.sound, shareFile)), truePeak: measureLoudness(shareFile).truePeak, limitDbfs: shareAudio.limitDbfs };
     if (shareInfo.truePeak > truePeakLimit) opts.runRecord.log('警告', `分享版真峰值 ${shareInfo.truePeak.toFixed(1)} dBTP，压低限幅 6 次还超过 ${truePeakLimit}`);
     opts.runRecord.artifacts.push(shareFile);
@@ -154,7 +152,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
     filmProfile: filmTier.name,
     fps: filmTier.fps,
     totalFrameCount: totalFrames,
-    durationSec: probeDurationSec(filmPath),
+    durationSec,
     loudness: loudnessEntry,
     segment: outputs.map((r) => ({ serial: r.segment.serial, key: r.segment.key, segmentFile: relativeToCodeRoot(r.segment.segmentFile), pictureFingerprint: r.pictureFingerprint?.fingerprint ?? null, soundFingerprint: r.soundFingerprint?.fingerprint ?? null, frameCount: r.outputFrames, filmStartFrame: r.outputStartFrame - outputs[0]!.outputStartFrame })),
     subtitles: { screenCount: screens.length },

@@ -15,6 +15,7 @@ import { fixSaveSurface } from '../远景/真实地面.ts';
 import { release, newStaging, registerTerrain, registerTerrainEntry, readTerrainTable, type TerrainRecord } from '../版本.ts';
 import { bake, type BeforeFinish } from './烘焙.ts';
 import { defaultThreads } from './转码.ts';
+import { defaultCoarsestLevel } from './写区段.ts';
 import type { CoarseHeightMap } from '../../../engine/voxel/区段包.ts';
 
 export const columnSegmentCacheDir = () => dataPath('cache', '列段');
@@ -46,7 +47,9 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
     // 编辑里 clone、摆结构要读别处的方块：读原样的区域（不套编辑），套用时按步骤先后自己算
     const format = saveFormat(w.saveFormat);
     const editApplier = editSet ? new EditApplier(editSet, new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), null, format)) : null;
-    const regionSource = new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), editApplier ? (r) => editApplier.applyEdits(r) : null, format);
+    // 烘焙逐行扫同一块，缓存一排区域和两侧邻圈即可。编辑读取别处原样方块仍用普通查询缓存。
+    const rowRegions = Math.ceil(voxelLib.sectionPack.tileSizeOf(defaultCoarsestLevel) / 512) + 2;
+    const regionSource = new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), editApplier ? (r) => editApplier.applyEdits(r) : null, format, rowRegions);
     const regionFiles = packRegions(regionSource, b);
     if (!regionFiles.length) throw new Error(`包 ${b.name}：${regionSource.regionDir} 里没有范围内的区域文件`);
     const threads = o.threads ?? defaultThreads();

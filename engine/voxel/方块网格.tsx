@@ -159,16 +159,17 @@ export const fromGame = ([x, y, z]: number[]): V3 => [x, -z, y];
 
 // 工人展开好的顶点数组（方块网格展开.ts）建成 three 网格：材质按层定，unlit 不受光照（自发光的传送门表面、力场），under 垫在自发光表面下面先画
 const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base: tex }: AtlasTextures) =>
-  expanded.map(({ layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx }) => {
+  expanded.map(({ layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx, sphere }) => {
     const layer = info.layers[li];
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geom.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geom.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geom.setAttribute('color', new THREE.BufferAttribute(col, cn));
-    geom.setAttribute('rect', new THREE.BufferAttribute(rect, 4));
+    // 工人给每个属性单独整块转交。传底层缓冲，避免 Float16BufferAttribute 再复制一份。
+    geom.setAttribute('rect', rect instanceof Uint16Array ? new THREE.Float16BufferAttribute(rect.buffer as ArrayBuffer, 4) : new THREE.BufferAttribute(rect, 4));
     geom.setIndex(new THREE.BufferAttribute(idx, 1));
-    geom.computeBoundingSphere();
+    geom.boundingSphere = new THREE.Sphere(new THREE.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3]);
     for (const attr of [...Object.values(geom.attributes), geom.index!]) (attr as THREE.BufferAttribute).onUpload(releaseCpuArray);
     const translucent = layer.name === 'translucent';
     if (unlit) {

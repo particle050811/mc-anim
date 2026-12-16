@@ -15,6 +15,26 @@ export type DedupGroup = { sha: string; size: number; 源: string; toClone: stri
 
 export const canClone = () => process.platform === 'darwin';
 
+/** 大文件复制：Mac 上 cp -c（APFS clonefile，不占空间；和 环境/去重.ts 同一种克隆），不行退回硬链接，再不行整份复制。到 已经在就抛 */
+export const cloneFile = (fromPath: string, destPath: string): '克隆' | '硬链接' | '复制' => {
+  if (fs.existsSync(destPath)) throw new Error(`${destPath} 已经在了，不覆盖`);
+  if (canClone()) {
+    try {
+      runCapture(['cp', '-c', fromPath, destPath]);
+      return '克隆';
+    } catch {
+      fs.rmSync(destPath, { force: true });
+    }
+  }
+  try {
+    fs.linkSync(fromPath, destPath);
+    return '硬链接';
+  } catch {
+    fs.copyFileSync(fromPath, destPath, fs.constants.COPYFILE_EXCL);
+    return '复制';
+  }
+};
+
 export const readLedger = (file: string): DedupLedger => {
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8')) as DedupLedger;

@@ -1,6 +1,6 @@
 // 可见变换的小例子（不读包）：用户 11-14 点名要防的误伤各造一个最小的。整包的格、网格核对在转码时跑（可见核对.ts），端到端在 烘焙.test.ts。
 import { describe, expect, it } from 'vitest';
-import { replaceBuriedWithStone, fillSealedCavity, replaceCoreEdgeWithStone, applySafety, fillRing, neighborEdgeOf, makeSection, toGrid, windowEdge as edge, type CellGrid } from './可见.ts';
+import { openAirConnected, replaceBuriedWithStone, fillSealedCavity, replaceCoreEdgeWithStone, applySafety, fillRing, neighborEdgeOf, makeSection, toGrid, windowEdge as edge, type CellGrid } from './可见.ts';
 import { toColumnMajor } from './区段编码.ts';
 import { countUnsealed } from './可见核对.ts';
 
@@ -14,6 +14,38 @@ const makeGrid = (): CellGrid => {
 const at = (x: number, y: number, k: number) => (y * edge + x) * nz + k;
 const digBox = (g: CellGrid, x0: number, y0: number, k0: number, x1: number, y1: number, k1: number, v = air) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (let k = k0; k <= k1; k++) g.cm[at(x, y, k)] = v; };
 const carveHole = (g: CellGrid, v = air) => digBox(g, 15, 15, 10, 17, 17, 12, v); // 3×3×3 的腔，顶上还有 17 格土
+
+it('分列扩展和逐格六邻搜索一致，含窄竖井、相交空腔和悬空地板', () => {
+  const width = 9;
+  const grid = makeGrid();
+  let seed = 23;
+  for (const height of [1, 3, 21, 64]) for (const ring of [0, 1, 2]) {
+    const cm = Uint16Array.from({ length: width * width * height }, () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed >>> 30;
+    });
+    const mask = new Uint8Array(cm.length);
+    const stack: number[] = [];
+    const mark = (at: number) => {
+      if (!grid.fullMask[cm[at]!] && !mask[at]) { mask[at] = 1; stack.push(at); }
+    };
+    const stride = width * height;
+    for (let at = 0; at < cm.length; at++) {
+      const x = Math.floor(at / height) % width, y = Math.floor(at / stride);
+      if (at % height === height - 1 || Math.min(x, y, width - x - 1, width - y - 1) < ring) mark(at);
+    }
+    while (stack.length) {
+      const at = stack.pop()!, x = Math.floor(at / height) % width, y = Math.floor(at / stride);
+      if (at % height) mark(at - 1);
+      if (at % height < height - 1) mark(at + 1);
+      if (x) mark(at - height);
+      if (x < width - 1) mark(at + height);
+      if (y) mark(at - stride);
+      if (y < width - 1) mark(at + stride);
+    }
+    expect(openAirConnected({ ...grid, cm, width, nz: height }, ring)).toEqual(mask);
+  }
+});
 
 describe('封腔填实', () => {
   it('封死的腔填，水腔一样；填的格经 封闭 复核', () => {

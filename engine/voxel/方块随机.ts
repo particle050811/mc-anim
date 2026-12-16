@@ -46,6 +46,17 @@ const mul64 = (aHi: number, aLo: number, bHi: number, bLo: number) => {
 // 有符号 32 位整数 → 64 位补码的高 32 位
 const signHi = (v: number) => (v < 0 ? 0xffffffff : 0);
 
+export type VariantLookup = { count: Uint8Array; from: Int32Array; mode: Uint8Array; weightEnd: Int32Array };
+
+// 变体号跟在普通方块之后。模式 2 是暮色巨型方块，同一组 4×4×4 里按坐标余数挑模型。
+export const variantPicker = (lookup: VariantLookup) => (voxel: number, x: number, y: number, z: number) => {
+  const count = lookup.count[voxel];
+  if (!count) return voxel;
+  const from = lookup.from[voxel]!, mode = lookup.mode[voxel]!;
+  const index = mode === 2 ? ((x & 3) * 4 + (y & 3)) * 4 + (z & 3) : pickWeighted(x, y, z, mode, lookup.weightEnd, from, count);
+  return lookup.count.length + from + index;
+};
+
 /** Mth.getSeed(x, y, z) 的低 48 位，拆成 [高 24 位, 低 24 位]（随机源只用这么多） */
 export const blockSeed48 = (x: number, y: number, z: number): [number, number] => {
   seedInto(x, y, z);

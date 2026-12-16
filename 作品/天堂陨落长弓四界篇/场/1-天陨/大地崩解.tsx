@@ -12,6 +12,8 @@ import { entityTexture } from '@engine/model/贴图方盒.tsx';
 import { voxelMaterial } from '@engine/voxel/材质.ts';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
+import { terrainInRegions } from '@engine/voxel/局部地形.ts';
+import type { VoxelSource } from '@engine/voxel/生成.ts';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import crack from 'asset:贴图/镜头/6-3-2/方块/裂纹9';
 import { landings } from './落地计划.ts';
@@ -56,6 +58,9 @@ uniform vec4 glintColors[${scarCapacity}];
 #endif
 ${infectionPattern}
 `;
+// CPU 裁去整片必被丢弃的断面和着色器的落点判断共用同一外界。保留原浮点字面量。
+const reachFactor = 1.56;
+const reachMargin = 11;
 const fracture=/* glsl */ `
   vec2 bed=floor(localHit.xz+.5);
   vec3 side=abs(normalize(cross(dFdx(localHit),dFdy(localHit))));
@@ -67,7 +72,7 @@ const fracture=/* glsl */ `
     if(point.w<1.)continue;
     float d=length(bed-point.xy);
     spread=min(spread,d/point.w);
-    if(point.z>0. && d<point.w*1.56+11.){
+    if(point.z>0. && d<point.w*${reachFactor}+${reachMargin}.){
       // 易碎坡向和残留的岩舌由贯穿网格给定。每块 4×4 顶面、侧壁与开口取同一个方位。
       vec2 cell=floor(bed*.25)*4.+1.5-point.xy;
       float heading=atan(cell.y,cell.x)*.15915494309+.5;
@@ -396,15 +401,26 @@ function Skin({realm,sec,after,children}:{realm:Realm;sec:number;after:boolean;c
   return <group ref={ref}>{children}</group>;
 }
 
+// 主世界断面在落点范围以外恒被 POST_IMPACT 丢弃。区段的场景 Y 轴朝北，着色器取世界 Z，符号相反。
+// 包围盒向外多留两格，覆盖边缘的拼缝、植被偏移和 bed 取整；原地表和已经全部贯穿的远景仍照常画。
+function exposedTerrain(source: VoxelSource, sec: number): VoxelSource {
+  const [ox, , oz] = anchor('earth');
+  const active = scars('earth').filter((site) => sec >= site.at - 1e-6);
+  return terrainInRegions(source, active.map((site) => ({
+    x: ox + site.x, y: -oz - site.z, radius: site.r * reachFactor + reachMargin,
+  })));
+}
+
 function Ground({realm,sec,center,view,clearPlants,after}:WorldProps&{after:boolean}){
   const opening=realm==='nether' && sec>=roofHit;
   const data=useImportedTerrain(terrainIds(realm)[0],after?cuts(realm):opening?roofCuts:none);
   if(!data)return null;
   if(data.origin.some((v,i)=>v!==locations[realm].origin[i]))
     throw new Error('地形包原点变化，须重测落点 '+realm);
+  const source = after && realm === 'earth' && !cutSurfaceOnly(realm, sec) ? exposedTerrain(data.source, sec) : data.source;
   return <Skin realm={realm} sec={sec} after={after}>
     <group rotation={[-Math.PI/2,0,0]}>
-      <VoxelWorld worldKey={data.key+(after?'|断面':opening?'|穹顶':'|入侵')} source={data.source} center={center}
+      <VoxelWorld worldKey={data.key+(after?'|断面':opening?'|穹顶':'|入侵')} source={source} center={center}
         far={view.farM} pixel={view.pixel} heightRange={view.heightRange} clearPlants={clearPlants}/>
     </group>
   </Skin>;

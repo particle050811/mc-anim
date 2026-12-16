@@ -11,10 +11,15 @@ export const packetClockArgs = (fps: number): string[] => {
 };
 
 export const checkFilmClock = (file: string, fps: number, frames: number) => {
-  const packets = runCapture(lowPriority([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file])).trim().split(/\r?\n/);
-  const times = packets.map(packet => Number(packet.trim() || NaN)).sort((first, second) => first - second);
+  // 包总数、显示顺序和容器时长同一次读取，避免数包后再扫一遍整片。
+  const packets = runCapture(lowPriority([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time:format=duration', '-of', 'csv=p=1', file])).trim().split(/\r?\n/);
+  const duration = packets.pop();
+  const durationSec = Number(duration?.split(',')[1]);
+  if (!duration?.startsWith('format,') || !Number.isFinite(durationSec) || durationSec <= 0) throw Error(`读不到成片时长：${file}`);
+  const times = packets.map(packet => packet.startsWith('packet,') ? Number(packet.slice(7) || NaN) : NaN).sort((first, second) => first - second);
   if (times.length !== frames) throw Error(`成片有 ${times.length} 个画面包，应有 ${frames} 个`);
   for (const [frame, time] of times.entries()) {
     if (!Number.isFinite(time) || Math.abs(time - frame / fps) > 0.0011 || frame > 0 && time <= times[frame - 1]!) throw Error(`成片显示时钟 F${frame}：${time} 秒，应为 ${frame / fps} 秒`);
   }
+  return durationSec;
 };
