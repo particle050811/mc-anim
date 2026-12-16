@@ -4,21 +4,16 @@ import { useEffect, useMemo } from 'react';
 import * as T from 'three';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Arrow, ARROW } from './星冠箭.tsx';
-import { centerline, lunarSparks, lunarUniforms as incident } from './近月航迹.ts';
+import { centerline, lunarSparks } from './近月航迹.ts';
 import { approachTrail, boreSparks, boreTrail, piercePose } from './贯月航迹.ts';
-import { contact, escapeAge, groundScale, launchScale, orbitAt, rupture, spaceCut, target } from './轨道.ts';
-
-// 月壳按同一箭尖推进开孔，保持原入射照明衰减。
-export function lunarUniforms(sec: number) {
-  return { ...incident(sec), drill: { value: sec > contact ? piercePose(sec).tip.distanceTo(target) : 0 } };
-}
+import { contact, escapeAge, groundScale, launchScale, orbitAt, rupture, spaceCut } from './轨道.ts';
 
 // 光束侧漏为宽而弱的冷光，掠过入射锥的组织接到较窄的冰蓝反射。
-// p、n 与血月的 crustVertex 一样位于月壳的局部空间，几何朝向、褶皱遮蔽和湿度都保留。
+// 法向、视线和光头都位于壳体局部空间，使用翻面后的细节法向计算湿润反光。
 export const lunarReflection = /* glsl */ `
 uniform vec4 lunarIncident;
 uniform vec3 lunarBeam;
-vec3 arrowReflection(vec3 p,vec3 n,float thickness,float damp){
+vec3 arrowReflection(vec3 p,vec3 n,vec3 viewDir,float thickness,float damp){
   if(lunarIncident.w<=0.)return vec3(0.);
   vec3 ray=lunarIncident.xyz-p;
   float d2=max(dot(ray,ray),.00001);
@@ -28,11 +23,12 @@ vec3 arrowReflection(vec3 p,vec3 n,float thickness,float damp){
   float cone=exp2(-2.54*dot(transverse,transverse)/(spread*spread))*smoothstep(-.07,.24,along);
   vec3 lightDir=ray*inversesqrt(d2);
   float direct=max(0.,dot(n,lightDir));
-  vec3 viewDir=normalize(-(modelViewMatrix*vec4(p,1.)).xyz);
-  vec3 halfDir=normalMatrix*lightDir+viewDir;
-  float wet=pow(max(0.,dot(normalize(normalMatrix*n),halfDir*inversesqrt(.0001+dot(halfDir,halfDir)))),17.);
+  vec3 halfDir=lightDir+viewDir;
+  float wet=pow(max(0.,dot(n,halfDir*inversesqrt(.0001+dot(halfDir,halfDir)))),17.);
   float facing=direct*(.37+.63*direct)*(.24+.76*thickness);
-  float power=lunarIncident.w*(.115+.88*cone)/(1.+.41*d2);
+  // 用表面各点到光头的距离衰减蓝光，岩坑和背向月面的寄巢保留自己的红褐色。
+  float nearLight=1.-.78*smoothstep(.185,1.492,sqrt(d2));
+  float power=lunarIncident.w*nearLight*(.115+.88*cone)/(1.+.41*d2);
   return power*facing*(vec3(.136,.46,.67)+vec3(.121,.19,.247)*wet*(.18+.82*damp));
 }`;
 

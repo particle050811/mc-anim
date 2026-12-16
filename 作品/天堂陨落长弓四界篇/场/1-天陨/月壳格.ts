@@ -1,4 +1,4 @@
-// 正面、背面与片尾复用原方壳的组织、板块归属和静止格。只有数字数组常驻，GPU 缓冲随镜头释放。
+// 近月和远景共用板块分区。远景的薄层壳格只在回望镜头需要时生成，GPU 缓冲随镜头释放。
 import * as T from 'three';
 import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
@@ -17,16 +17,9 @@ function folds(x: number, y: number, z: number) {
     + .16 * cos(y*38 + 4*sin(15*x + z*12));
 }
 
-function buildShell() {
+// 生成分区和后续壳格共用的确定性随机序列。近月只需要分区，省去另一整套远景网格。
+export function shellPartition() {
   const rand = mulberry32(74019);
-  const centers=Array.from({length:plateCount},()=>new T.Vector3());
-  const count=Array.from({length:plateCount},()=>0);
-  const rest: number[] = [], size: number[] = [], spin: number[] = [];
-  const group: number[] = [], tissue: number[] = [], motion: number[] = [];
-  const strata: number[] = [], owners: number[] = [], volume: number[] = [];
-  // 前两项为软壁内收向量，后两项为凹处遮蔽和褶脊湿润权重。
-  const relief: number[] = [];
-  const axis = vec(0, 1, 0);
   const cells = Array.from({length: plateCount}, (_, i) => {
     const h = 1 - (2*i + .5 + rand())/plateCount;
     const a = i*2.399963 + (rand()-.5)*.36;
@@ -56,7 +49,19 @@ function buildShell() {
     const fork=(1-smoothstep(.06,.24,fissure))*(1-smoothstep(.011,.057,gap));
     return { ...cells[id], id, seam: crack, fork };
   }
+  return {cells,plate,rand};
+}
 
+function buildShell() {
+  const {cells,plate,rand} = shellPartition();
+  const centers=Array.from({length:plateCount},()=>new T.Vector3());
+  const count=Array.from({length:plateCount},()=>0);
+  const rest: number[] = [], size: number[] = [], spin: number[] = [];
+  const group: number[] = [], tissue: number[] = [], motion: number[] = [];
+  const strata: number[] = [], owners: number[] = [], volume: number[] = [];
+  // 前两项为软壁内收向量，后两项为凹处遮蔽和褶脊湿润权重。
+  const relief: number[] = [];
+  const axis = vec(0, 1, 0);
   const identity = new T.Quaternion();
   function tile(p: T.Vector3, dims: V3, tone: Rgb, pulse: number, part = plate(p),
     rotation = identity, bend = 0, phase = 0, layer = 0, closeX = 0, closeY = 0, shade = 0, wet = 0) {
@@ -158,7 +163,7 @@ function buildShell() {
     profile(side,Math.floor(i/61)-30,i%61-30)));
   const layerAt = (side:number,u:number,v:number) => surfaces[side][index(u,v)];
 
-  // 星爆.tsx 的右侧三处喷口刚好切过次口和表皮孔。抬起这一侧的内唇，保留原来的主裂缝格。
+  // 远景板块的三处次口切过表皮孔。抬起这一侧的内唇，保留主裂缝格。
   for(const [x,y,z] of [[16,11,30],[30,14,8],[16,-15,30]]) {
     const hit = faceCell(x,y,z);
     const s = layerAt(hit.side,hit.u,hit.v);

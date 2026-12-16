@@ -10,25 +10,22 @@ import { mergeTraits } from '../../场/1-天陨/匠魂词条.ts';
 import { drawNoitaText, noitaTextWidth } from './女巫字库.ts';
 import {
   noitaBitmap, drawNoitaFrame, drawNoitaIcon, drawNoitaSlot,
-  noitaAlways, noitaArrowRows, noitaWandRows, type NoitaIcon,
+  noitaAlways, noitaArrowGroups, noitaWandRows, type NoitaIcon,
 } from './女巫原件.ts';
 
 type Ctx=CanvasRenderingContext2D;
 type Box={x:number; y:number; w:number; h:number};
-type Line=readonly [NoitaIcon,string,string];
 // 两个独立画布只占左右两列。按 1280×720 逻辑画幅布置，中间不建透明大画布。
 const width=360, height=720, pixel=3;
 const traitsBox={x:15,y:45,w:330,h:300};
 const wand={x:15,y:355,w:330,h:320};
-const spell={x:0,y:215,w:241,h:310};
+const spell={x:0,y:215,w:289,h:235};
 const spellScale=1.2;
 const heavenArrow=noitaBitmap(heavenPng);
 
 // 和星冠箭同取无尽贪婪 heavenarrow.png 的白青侧面。只画原图左上 16×5，避开尾截面和紫箭。
 // 法术格内净宽占八成。按实际画布像素整倍放大，保留一像素的箭杆和透明羽隙。
-function arrowSlot(ctx:Ctx,x:number,y:number){
-  const size=40;
-  drawNoitaSlot(ctx,x,y,size,true);
+function arrowImage(ctx:Ctx,x:number,y:number,size:number){
   const {a,d,e,f}=ctx.getTransform();
   const step=Math.round(a*size/20);
   ctx.save();
@@ -44,7 +41,7 @@ const commands=[
   ['让天堂陨落！','#ffd45e'],
 ] as const;
 const origin='一砧铸十臂，七弦引星河。';
-const effect=['此箭所至，命数归零。','余生，止于此刻。'];
+const effect='此箭所至，命数归零。余生，止于此刻。';
 const pearl='#fff8ec', ink='#ded9d5', green='#9cf68e', ice='#9fefff', gold='#f4ce89';
 const iconColor:Record<NoitaIcon,string>={
   shuffle:'#c5e5eb',spells:'#e4c6f2',delay:'#c1eaff',recharge:'#f4d693',mana:'#83f3ee',
@@ -119,17 +116,12 @@ function shine(ctx:Ctx,text:string,x:number,y:number,size:number,hue:string,phas
 }
 
 // 参考图的数值从同一列起笔，左边是原件的图标和行名。法术修正不混入法杖自身属性。
-function rows(ctx:Ctx,list:readonly Line[],isSpell:boolean){
-  const x=isSpell?15:17, labelX=isSpell?39:46, valueX=isSpell?123:183;
-  const size=isSpell?16.5:18;
-  list.forEach(([key,label,value],i)=>{
-    const y=isSpell?110+i*23:49+i*20.33;
-    const major=key==='damage'||key==='radius';
-    drawNoitaIcon(ctx,key,x,y+1.67,isSpell?14:49/3,iconColor[key]);
-    drawNoitaText(ctx,label,labelX,y,size,major?pearl:ink,true);
-    const color=major?gold:(!isSpell?green:(key==='type'?pearl:ice));
-    const n=value==='∞'?26:major?18.5:size;
-    drawNoitaText(ctx,value,valueX,y+(size-n)/2,n,color,true);
+function wandRows(ctx:Ctx){
+  noitaWandRows.forEach(([key,label,value],i)=>{
+    const y=49+i*20.33, size=value==='∞'?26:18;
+    drawNoitaIcon(ctx,key,17,y+1.67,49/3,iconColor[key]);
+    drawNoitaText(ctx,label,46,y,18,ink,true);
+    drawNoitaText(ctx,value,183,y+(18-size)/2,size,green,true);
   });
 }
 
@@ -160,32 +152,43 @@ function starlight(ctx:Ctx,t:number){
   ctx.restore();
 }
 
-function wandCard(ctx:Ctx,t:number,focus:number){
+function wandCard(ctx:Ctx,t:number){
   ctx.save();panel(ctx,wand,2.1*t);
   starlight(ctx,t);
   shine(ctx,'天堂陨落长弓',17,8,24,ice,t*3.2);
   rule(ctx,wand.w,37);
-  rows(ctx,noitaWandRows,false);
+  wandRows(ctx);
   drawNoitaIcon(ctx,'always',17,222,49/3,ice);
   drawNoitaText(ctx,noitaAlways,46,220,18.5,ink,true);
-  arrowSlot(ctx,129,210);
+  drawNoitaSlot(ctx,129,210,40,true);
+  arrowImage(ctx,129,210,40);
   // 容量为无限，底行展示八个空位。固定法术只放在上面的常驻格内。
   for(let i=0;i<8;i++) drawNoitaSlot(ctx,14+i*38,262,36,false);
-  ctx.globalAlpha*=focus;
-  const link=ctx.createLinearGradient(170,0,wand.w,0);
-  link.addColorStop(0,'#9affff');link.addColorStop(.15,'#66bffdcc');link.addColorStop(1,'#bbeaff28');
-  ctx.fillStyle=link;ctx.fillRect(171,229.67,wand.w-171,1);
-  star(ctx,320-148*smoothstep(.18,.78,t),230,4.5,ice);
   ctx.restore();
 }
 
-function arrowCard(ctx:Ctx,t:number){
-  ctx.save();panel(ctx,spell,2.1*t-1.4);
-  arrowSlot(ctx,11,20);
-  shine(ctx,'天堂之箭',59,28,21.5,ice,t*3.2-.88);
-  rule(ctx,spell.w,62);
-  effect.forEach((s,i)=>drawNoitaText(ctx,s,16,67+i*18,15.6,'#ffe3b3',true));
-  rows(ctx,noitaArrowRows,true);
+// 实机法术提示用暖色细边和同色字，箭的侧面图独立放在属性右侧。
+function arrowCard(ctx:Ctx){
+  ctx.save();
+  ctx.translate(spell.x,spell.y);
+  ctx.fillStyle='rgba(13,12,15,.96)';
+  ctx.fillRect(0,0,spell.w,spell.h);
+  ctx.strokeStyle='#efbd91';ctx.lineWidth=1.8;
+  ctx.strokeRect(1,1,spell.w-2,spell.h-2);
+  const size=15;
+  drawNoitaText(ctx,'天堂之箭',14,13,size,pearl,true);
+  drawNoitaText(ctx,effect,14,44,(spell.w-28)/effect.length,pearl,true);
+  let y=71;
+  for(const group of noitaArrowGroups){
+    for(const [key,label,value] of group){
+      drawNoitaIcon(ctx,key,14,y+1,14,pearl);
+      drawNoitaText(ctx,label,37,y,size,pearl,true);
+      drawNoitaText(ctx,value,143,y,size,pearl,true);
+      y+=18;
+    }
+    y+=14;
+  }
+  arrowImage(ctx,215,121,64);
   ctx.restore();
 }
 
@@ -241,14 +244,14 @@ function paint(ctx:Ctx,t:number,left:boolean){
   const focus=smoothstep(.08,.24,t);
   ctx.save();
   if(left){
-    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 525，整列按这两端居中。
+    // 两侧中线距画幅外缘各 215。宣告上沿为 54，箭卡下沿为 450，整列按这两端居中。
     ctx.translate((width-spell.w*spellScale)/2,(height-(54+spell.y+spell.h)*spellScale)/2);
     ctx.scale(spellScale,spellScale);
     invocation(ctx,t);
     ctx.globalAlpha=focus;
-    arrowCard(ctx,t);
+    arrowCard(ctx);
   }else{
-    wandCard(ctx,t,focus);
+    wandCard(ctx,t);
     ctx.globalAlpha=smoothstep(.04,.21,t);
     affixCard(ctx,t);
   }

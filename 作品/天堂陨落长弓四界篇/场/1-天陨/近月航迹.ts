@@ -5,7 +5,8 @@ import { lerp, mod, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { contact, escapeAge, groundScale, lightScale, physicalOrbit, rupture, spaceCut,
   storyClock, viewTilt, worldDistance } from './轨道.ts';
-import { strikeLens } from './天体.ts';
+import { novaLens } from './月爆机位.ts';
+import { piercePose } from './贯月航迹.ts';
 
 const up = new T.Vector3(0, 1, 0);
 const inverseTilt = viewTilt.clone().invert();
@@ -24,7 +25,7 @@ export function lunarUniforms(sec: number) {
   const tip = new T.Vector4(0, 0, 0, 0);
   const axis = new T.Vector3(0, 0, -1);
   if (power > 0) {
-    const orbit = physicalOrbit(storyClock(sec + escapeAge));
+    const orbit = piercePose(sec);
     const p = orbit.tip.applyQuaternion(inverseTilt);
     tip.set(p.x, p.y, p.z, power);
     axis.copy(orbit.dir).applyQuaternion(inverseTilt);
@@ -36,7 +37,7 @@ export function centerline(sec: number) {
   const age = sec + escapeAge;
   const now = storyClock(age), travel = worldDistance(now);
   const scale = lightScale(age) / groundScale;
-  const lens = strikeLens(sec), eye = new T.Vector3(...lens.eye);
+  const lens = novaLens(sec), eye = new T.Vector3(...lens.eye);
   const sight = new T.Vector3(...lens.target).sub(eye).normalize();
   const opening = smoothstep(spaceCut, spaceCut + .41, sec);
   const rush = smoothstep(spaceCut + .55, contact, sec);
@@ -44,7 +45,8 @@ export function centerline(sec: number) {
   const path = [];
   for (let i = 0; i <= Math.round(history / step); ++i) {
     const delay = step * i;
-    const { tip, dir } = physicalOrbit(now - delay);
+    // 接触后的几帧，螺旋丝逐渐熄灭。它的根与迎面反光仍跟着孔内的光头。
+    const { tip, dir } = sec-delay>=contact ? piercePose(sec-delay) : physicalOrbit(now-delay);
     const ray = tip.clone().sub(eye);
     const depth = ray.dot(sight);
     if (depth < .115) break;

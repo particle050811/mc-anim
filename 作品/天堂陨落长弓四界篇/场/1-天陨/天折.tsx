@@ -9,7 +9,7 @@ import { Stage, Lens, space } from './星幕.tsx';
 import { CelestialField } from './天空星图.tsx';
 import { reverseShot } from './回望机位.ts';
 import { RemnantField } from './余辉.tsx';
-import { catalystAt } from './长弓.tsx';
+import { catalystAt } from './无尽动图.ts';
 import { CrownArrow, crownLength, heavenArrowGeometry, heavenArrowMaterial, heavenLength } from './星冠箭.tsx';
 import { branches, branchPoint, leadClearance, trailStyle } from './天折分流.ts';
 import { arcDirection, arcPoint, away, distanceAt, turnClock, turnDuration } from './天折轨迹.ts';

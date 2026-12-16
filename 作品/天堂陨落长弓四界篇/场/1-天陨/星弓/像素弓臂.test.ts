@@ -1,6 +1,7 @@
 import { expect,it } from 'vitest';
 import { lerp } from '@engine/core/数学.ts';
-import { bowAt,bowMaskAt } from '../长弓.tsx';
+import { bowAt } from '../无尽动图.ts';
+import { bowMaskAt } from '../长弓.tsx';
 import { flexAt,gripDepth,relicGeometry,stringPin,threadAt } from '../神弓.tsx';
 import { releaseSec } from '../时间线.ts';
 import type { LimbCell } from '../星银弓臂.ts';

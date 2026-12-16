@@ -1,5 +1,5 @@
-// 三个机位共用月心坐标，方壳边长 1.64，正面向 +Z。每次由年龄解析求解，不以渲染顺序积分。
-// 爆发时钟在时间线，正面用段内秒减 rupture，异地机位由全片帧号换算。
+// 远景残骸按全片星爆时间换算，方壳边长 1.64，正面向 +Z。每次由年龄解析求解，不以渲染顺序积分。
+// 近月解体按实心体积细分，沿用远景的板块归属。见吞日者目录。
 import * as T from 'three';
 import { smoothstep, smootherstep } from '@engine/core/数学.ts';
 import { ruptureSec } from './时间线.ts';
@@ -54,7 +54,7 @@ type Plate=ReturnType<typeof bodyPlan>[number];
 // 外层先遇回压，内层稍后被追上而再亮。反向的是相对抛出物的激波，碎块仍向外走。
 function state(body:Plate,age:number,layer:number):MoonFragment{
   const {id,pivot,mass,seed,arrival,outward,axis,rapid,torque,shockBack,tangent,pocket}=body;
-  // 突破时局部压差左右运动，外围气体把冲量摊开后进入共同膨胀段。所有机位都用同一条时间曲线。
+  // 突破时局部压差左右运动，外围气体把冲量摊开后进入共同膨胀段。远景机位都用同一条时间曲线。
   const {lag,push,twist,conduct,slip}=body;
   const settle=smootherstep(2.65,12.8,age);
   const early=1-settle;
@@ -85,10 +85,4 @@ function state(body:Plate,age:number,layer:number):MoonFragment{
 export function moonFragments(age:number,layer:0|1|2=0):MoonFragment[]{
   plan??=bodyPlan();
   return plan.map(body=>state(body,age,layer));
-}
-
-/** 喷口、飞屑和所在的表皮共享同一次破壳。 */
-export function plateRelease(id:number){
-  plan??=bodyPlan();
-  return plan[id].arrival;
 }

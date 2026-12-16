@@ -140,7 +140,12 @@ void main(){
     int i=int(t);
     vec3 silk=mix(prism[i],prism[(i+1)%8],smoothstep(.0,1.,fract(t)));
     float flash=exp(-abs(fract(time*.72+s*.63)-.5)*38.);
-    gl_FragColor=vec4(silk*(1.55+1.31*charge+.42*breath)+vec3(.031+.14*flash),1.);
+    // 12-14 用户要求流彩全程有光晕。按色相等比补亮，给星幕的 1.01 泛光阈值留出余量。
+    // 先补底光再叠移动高光，避免高光在蓝紫段被亮度下限吞掉。
+    vec3 thread=silk*(1.55+1.31*charge+.42*breath)+vec3(.031);
+    float luma=dot(thread,vec3(.2126,.7152,.0722));
+    thread*=max(1.,1.24/luma);
+    gl_FragColor=vec4(thread+vec3(.14*flash),1.);
     return;
   }
   float cyan=smoothstep(.08,.29,paint.g-paint.r);

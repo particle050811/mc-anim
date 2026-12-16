@@ -1,13 +1,15 @@
 // 神匠锻铸之砧。18 个物品与格位一一对应，UI 和飞入三维空间的部件使用同一帧纹理。
 import { lerp, mod, smoothstep, rad } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import { catalystAt, infinityBlockAt } from '../../场/1-天陨/长弓.tsx';
+import { animated, catalystAt } from '../../场/1-天陨/无尽动图.ts';
+import block from 'asset:贴图/天陨/无尽块';
 import limb from 'asset:贴图/天陨/弓臂底图';
 import shined from 'asset:贴图/天陨/闪耀多彩合金';
 import cord from 'asset:贴图/天陨/弓弦';
 import { craftExtension } from '../../场/1-天陨/时间线.ts';
 import { mergeTraits } from '../../场/1-天陨/匠魂词条.ts';
 import { catalogue,greyStops,palettes } from '../../场/1-天陨/材料.ts';
+export const infinityBlockAt = animated(block);
 export const limbTypes=Array.from('0123456789',i=>catalogue[i].name);
 export const pattern=['...01','..2.a','.3..b','4...c','C...d','5...e','.6..f','..7.g','...89'] as const;
 export const parts=pattern.flatMap((row,y)=>Array.from(row,(id,x)=>({id,x,y}))).filter(p=>p.id!=='.');

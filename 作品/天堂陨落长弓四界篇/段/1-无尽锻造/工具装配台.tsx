@@ -8,7 +8,7 @@ import { makePixelFont } from '@库/界面/像素字表.ts';
 import fontData from 'asset:字体/天陨/四界字';
 import station from 'asset:贴图/天陨/装配台';
 import panel from 'asset:贴图/天陨/材料栏';
-import { bowAt } from '../../场/1-天陨/长弓.tsx';
+import { bowAt } from '../../场/1-天陨/无尽动图.ts';
 import { drawToolSelection, toolSelections, type ToolPanel } from './工具选择.ts';
 import { assemblyTime,slotRate,offset,split,scrollAt,cell,installed,parts,placed,slot,partSprite,guiWidth,guiHeight,guiScale,detach } from './装配.ts';
 const font=makePixelFont(fontData,'字体/天陨/四界字');
