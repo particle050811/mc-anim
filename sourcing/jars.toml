@@ -404,6 +404,20 @@
 "sourcePage" = "https://modrinth.com/plugin/chunky"
 "purpose" = "anim world pregen --apply"
 
+# 仅 seedgen 沙盒加载。服务端适配编译时直接引用 0.3.1 的地形接口，换版本要一起验。
+[["mods"]]
+"id" = "voxyseedgen"
+"displayName" = "Voxy SeedGen（主世界地形取材）"
+"file" = "Voxy SeedGen 0.3.1 1.20.1 Forge.jar"
+"version" = "0.3.1"
+"dest" = "取材服务端-主世界/预生成模组/Voxy SeedGen 0.3.1 1.20.1 Forge.jar"
+"download" = "https://cdn.modrinth.com/data/Ey3OuBuM/versions/ZSSNipjj/Voxy%20SeedGen%200.3.1%201.20.1%20Forge.jar"
+"sha256" = "4bf10efda711adb207b50dc7edf98df51725fed626815bfe2670012642e0e822"
+"sha1" = "21df08b7e734ee40d8e68041d8971e345edbe727"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "ARR", "依据" = "Möbius，Forge 1.20.1 版 META-INF/mods.toml。只运行本机校验过的原包，不随仓库分发 JAR 或模板。" }
+"sourcePage" = "https://modrinth.com/mod/voxy-seedgen/version/ZSSNipjj"
+"purpose" = "anim world seedgen --apply"
+
 # 作品 亚波伦不放水 的取材来源（用户 11-09 定用这两个模组和娘化 YSM 版）：不装进取材游戏，只放在 缓存/ 里给 anim extract 读
 [["mods"]]
 "id" = "goety"

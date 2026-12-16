@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="MIT"
+
+[[mods]]
+modId="animseedgen"
+version="1.0.0"
+displayName="mc-anim 地形取材"
+description="专用服离线取样，输出方块列。仅用于 anim world seedgen 的沙盒。"
+
+[[dependencies.animseedgen]]
+modId="voxyseedgen"
+mandatory=true
+versionRange="[0.3.1]"
+ordering="AFTER"
+side="SERVER"
