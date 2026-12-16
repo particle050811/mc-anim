@@ -73,7 +73,7 @@ export const openSectionSource = (voxelLib: VoxelLib, dir: string, fillBlock = '
       if (training && len === 1) {
         const key = voxelLib.sections.sectionKey(id), bytes = training.get(key);
         if (!bytes) throw new Error(`训练暂存缺区段 ${key}`);
-        return loadTrainingSection(bytes);
+        return P.padRing(loadTrainingSection(bytes));
       }
       const raw = buf ? new Uint8Array(buf.buffer, buf.byteOffset + off, len) : readRaw(t, off, len);
       return format === libFormat || format < 0 ? voxelLib.sectionDecoder.decodeSection(raw, id, readPackModel(dir)) : decodeSectionFormat5(voxelLib, raw, id, readPackModel(dir));

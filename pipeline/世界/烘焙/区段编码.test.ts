@@ -47,21 +47,21 @@ const makeNoiseSection = (seed: number, L = 2, nz = 20, paletteSize = 4, edge = 
   return { L, i: -3, j: 7, kBottom: -5, nz, palette, runCounts, paletteIndex: Uint16Array.from(ids), runLengths: Uint16Array.from(runLengths) };
 };
 
-it('临时行程不受原视图复用影响，补圈后与中性表回读一致，校验尾部损坏', () => {
+it('临时行程不受原视图复用影响，核心与中性表回读一致，校验尾部损坏', () => {
   const core = coreOf(makeNoiseSection(901, 0, 13, 10));
   const formal = encodeSection(core);
   const store = new TrainingStore();
-  expect(store.save(core)).toBe(true);
-  const stored = [...store.sections.values()][0]!;
+  expect(store.save('样本', core)).toBe(true);
+  const stored = store.sections.get('样本')!;
   expect(stored.buffer).toBeInstanceOf(SharedArrayBuffer);
   const full = new TrainingStore(stored.length - 1);
-  expect(full.save(core)).toBe(false);
+  expect(full.save('样本', core)).toBe(false);
   expect(full.sections.size).toBe(0);
   core.runCounts.fill(0);
   core.paletteIndex.fill(0);
   core.runLengths.fill(0);
   const actual = loadTrainingSection(stored);
-  const decoded = decodeSection(formal, core);
+  const decoded = coreOf(decodeSection(formal, core));
   expect(actual.palette).toEqual(decoded.palette);
   expect(toColumnMajor(actual)).toEqual(toColumnMajor(decoded));
   stored[stored.length - 1] ^= 1;

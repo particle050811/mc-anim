@@ -2,8 +2,7 @@
 // 块索引里留一个字节的占位，区段顺序不变。装不下的区段仍用原中性表编码，成品始终按正常流程压缩和回读。
 import { serialize, deserialize } from 'node:v8';
 import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
-import { padRing, type SectionData } from '../../../engine/voxel/区段数据.ts';
-import { sectionKey } from '../../../engine/voxel/区段.ts';
+import type { SectionData } from '../../../engine/voxel/区段包.ts';
 
 export type TrainingSections = ReadonlyMap<string, Uint8Array>;
 
@@ -27,7 +26,7 @@ export class TrainingStore {
     this.remaining = limit;
   }
 
-  save(d: SectionData) {
+  save(key: string, d: SectionData) {
     if (!this.remaining || this.sections.size >= 8192) return false;
     // runCounts、paletteIndex、runLengths 是下一段会复用的视图，须在这里写完。
     const bytes = zstdCompressSync(permute(serialize(d), false), {
@@ -39,11 +38,11 @@ export class TrainingStore {
     }
     const shared = new Uint8Array(new SharedArrayBuffer(bytes.length));
     shared.set(bytes);
-    this.sections.set(sectionKey(d), shared);
+    this.sections.set(key, shared);
     this.remaining -= bytes.length;
     return true;
   }
 }
 
 export const loadTrainingSection = (raw: Uint8Array): SectionData =>
-  padRing(deserialize(permute(zstdDecompressSync(raw), true)) as SectionData);
+  deserialize(permute(zstdDecompressSync(raw), true)) as SectionData;

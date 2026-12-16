@@ -123,7 +123,7 @@ export class SectionWriter {
         for (const entry of usedEntries) paletteIdx[entry] = -1;
         const id = { L: level.L, i: ti * sectionsPerSide + si, j: tj * sectionsPerSide + sj };
         const data = { ...id, kBottom, nz, palette: Uint16Array.from(palette), runCounts, paletteIndex: runPaletteIdx.subarray(0, runCount), runLengths: runLengths.subarray(0, runCount) };
-        const packed = this.training?.save(data) ? sharedMarker : encodeVerified(this.lib, data, neutralModel);
+        const packed = this.training?.save(this.lib.sections.sectionKey(id), data) ? sharedMarker : encodeVerified(this.lib, data, neutralModel);
         this.tileSections.push({ id, bytes: packed });
         const st = this.levelStats[level.L]!;
         st.count++;
