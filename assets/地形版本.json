@@ -417,6 +417,15 @@
       "fileCount": 6,
       "size": 9378649,
       "manifestSha256": "92529bb85761b7e8343d2716d463438774ecdf05e1c7ad2948af3a083eb4424c"
+    },
+    "种子-主世界植被": {
+      "version": "d4726d39d953",
+      "source": "Voxy SeedGen 0.3.1，主世界-116 种子 116，anim world seedgen 主世界-116 --pack 种子-主世界植被 --corners 8768,-5568,9151,-5185 --corners 8896,-4096,9279,-3713 --corners 9920,-3840,10303,-3457 --corners 9216,-3008,9599,-2625 --corners 37248,-1152,37631,-769 --corners 7168,-8320,7551,-7937 --corners 6848,-5696,7231,-5313 --corners 10688,-8128,11071,-7745 --apply --register",
+      "license": "LicenseRef-Minecraft-Derived",
+      "visibility": "私有",
+      "fileCount": 9,
+      "size": 1055306,
+      "manifestSha256": "2f53138f8f742145418b4f28eaccf2a7ec52f10d81ddef877ce27e857659ecd2"
     }
   }
 }
