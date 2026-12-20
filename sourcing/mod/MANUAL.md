@@ -18,7 +18,7 @@
 ## 典型用法
 
 ```sh
-anim mcai build                                   # 编译并装进 game/实例/取材客户端/.minecraft/mods/
+anim mcai build instance=取材客户端                 # 编译并只装进 game/实例/取材客户端/.minecraft/mods/
 anim mcai game copyworld name=片场 from=<世界>       # 把 game/取材服务端/<世界> 复制成存档「片场」（from 必须写；已有则加 overwrite=1 重置）
 anim mcai game start world=片场                    # 起游戏、直接进存档、冻结世界，等到可以接命令（约 30 秒）；live=1 不冻
 
@@ -104,19 +104,20 @@ anim mcai game stop                                # 正常退出游戏（会存
   `无尽升华测试-1.20.1`（12-14 建，测无尽升华模组用，只装 mcai、Re:Avaritia、天境和它要的 Curios、JEI，没有暮色和优化模组，见「像玩家一样操作」）。
   远景实例刚启动的头十几秒，DH 还在把存好的远景一级级读进来，这时拍到的中景是粗色块；等一会儿再拍。
 - 实例都装了夸克和 Zeta（见「取材服务端」一节最后一条），和优化模组 Embeddium 0.3.31、ModernFix 5.27.83、FerriteCore 6.0.1、Canary 0.3.3
-  （窗口隐藏空转时 CPU 从约 2 个核降到约 0.3 个；截图、`mesh`、DH 都正常）。`newinstance` 会一起带上，`anim mcai build` 会把 mod 装进所有实例。
+  （窗口隐藏空转时 CPU 从约 2 个核降到约 0.3 个；截图、`mesh`、DH 都正常）。`newinstance` 会一起带上，`anim mcai build` 会把 mod 装进所有可确认的 Forge 1.20.1 实例。
 
 ## 构建和安装
 
-- `anim mcai build` = 用 JDK 17（`MCAI_JAVA_HOME`，anim 从配置 `ANIM_JAVA_HOME` 传；不给就用 PATH 上的 java，不到 17 就拒绝）跑 `./gradlew build`，再把 `build/libs/mcai-*.jar` 拷进所有实例和所有 `game/取材服务端*/` 的 `mods/`。
+- `anim mcai build` = 用 JDK 17（`MCAI_JAVA_HOME`，anim 从配置 `ANIM_JAVA_HOME` 传；不给就用 PATH 上的 java，不到 17 就拒绝）跑 `./gradlew build`，再把 `build/libs/mcai-*.jar` 拷进所有可确认的 Forge 1.20.1 实例和所有 `game/取材服务端*/` 的 `mods/`。
   `game/` 是各 worktree 共用的，在哪个 worktree 跑 build，装的就是那里的代码：还没合并某个功能的 worktree 跑一次，就把它从游戏里换掉了
   （比如不含生成时修整的 jar 装进去，主世界服务端会读不进修整包；`anim world new`、`pregen` 起服前按 `核对.ts` 的模组要求表拦）。
 - 编译要用到暮色森林的 jar（mixin 引用它的类），直接用 `game/取材服务端/mods/` 里那份，不另外下载。
   游戏里暮色是可选依赖（12-14 起）：没装暮色的实例照样能加载 mcai，改暮色的 4 个 mixin 找不到目标类，日志里各记一条 `@Mixin target … was not found` 的警告，不织；装了就必须是 4.3.2508。
-- 只给一个实例换 mcai（比如在还没合并的 worktree 里试新动作）：在 `sourcing/mod/` 下用 JDK 17、设好 `MCAI_GAME` 跑 `./gradlew build`，把 `build/libs/mcai-0.1.0.jar` 拷进那个实例的 `mods/`。`anim mcai build` 会换掉所有实例和服务端的。
+- 试新动作用 `anim mcai build instance=<实例名>`。它只更新一个实例，不写其他客户端和取材服务端。先检查该实例的 `mmc-pack.json`，找不到或版本不对就停止。单设 `MCAI_INSTANCE` 选择游戏并不限制 build 的安装范围。
   作者机器上 PATH 上和 `JAVA_HOME` 里的 JDK 是 8，编不了（所以 mcai 不读 `JAVA_HOME`，读 `MCAI_JAVA_HOME`）；手动跑 gradle 要先把 `JAVA_HOME` 指到 JDK 17、设好 `MCAI_GAME`。
 - 第一次构建要下载 Gradle、Forge、反混淆 Minecraft，约 8 分钟（缓存在 `~/.gradle`）；之后十几秒。jar 是可复现打包，同一提交哪台机器编出来都一样。
 - 改了 mod 代码要重启游戏才生效（`mcai game stop` 再 `start`）。
+- 检查正常关停用 `anim mcai game stop graceful=1`。只向 `ready.pid` 和当前实例唯一进程匹配的游戏发 quit，最多等 60 秒，不强杀游戏或启动器。老包返回不了 PID 时拒绝操作。无参 stop 仍有强制结束的退路。进程消失不能证明存盘成功，另看游戏日志并重进核对。
 - 用的是官方 Mojmap；mixin 的 refmap 由 MixinGradle 生成。
 
 ### 实例要有的两处设置（`取材客户端` 已经设好，重建实例时照做）
@@ -188,13 +189,14 @@ anim mcai game stop                                # 正常退出游戏（会存
 | `wait` | 等 `ticks` 个客户端刻再返回（不排队） | 自行调度 |
 | `slot` | 点当前容器界面的格子：`index=`（`-999` 是界面外）`button=left｜right`、`shift=1`；不给 `index` 只列格子 | 自行调度 |
 | `video` | 逐帧录像：`op=start out=<mp4>` 开录后立刻返回，之后照常发动作，`op=stop` 压完返回；`quality=share`（默认，同 mc-anim 分享版 1080p60 AV1）或 `4k60`（同成片档），见「逐帧录像」 | 自行调度 |
+| `trace` | 单人短时记录帧间隔、相机、输入、服务端刻和选定实体，见「实机追踪」 | 自行调度 |
 | `help` | 列出以上内容 | — |
 
 “服务端”指单人世界的集成服务端线程，所以 `cam`、`cmd`、`freeze`、`setblock`、`fill`、`undo` 只能在单人世界里用；
 连别的服务器时只有 `state`、`shoot`、`ready`、`closescreen`、`click`、`input`、`key`、`quit`、`biomes`、`blocks`、`press`、`look`、`wait`、`slot` 可用（后四个只碰客户端，连服务器没实测过）。
 
-游戏外：`mcai game start [world=<存档>|server=<地址>] [offline=<玩家名>] [timeout=300] [idle=30] [live=1]`、`game stop`、`game status`、`game log [n=40]`、
-`game instances`、`game newinstance name=<实例名> [from=取材客户端]`、`game copyworld name=<存档> from=<世界> [overwrite=1]`、`mcai build`、`mcai meta <png>`、
+游戏外：`mcai game start [world=<存档>|server=<地址>] [offline=<玩家名>] [timeout=300] [idle=30] [live=1]`、`game stop [graceful=1]`、`game status`、`game log [n=40]`、
+`game instances`、`game newinstance name=<实例名> [from=取材客户端]`、`game copyworld name=<存档> from=<世界> [overwrite=1]`、`mcai build [instance=<实例名>]`、`mcai meta <png>`、
 `mcai server stop server=<服务端目录名|路径> [timeout=300]`（走 RCON 发 stop 等存完盘；没开 RCON 时 Mac/Linux 发 SIGTERM）。
 
 ### 加新动作
@@ -242,6 +244,21 @@ anim mcai ui op=key key=256                      # ESC 关容器界面（会退�
 - **关容器界面用 `ui op=key key=256`**（按 ESC，走界面自己的 `onClose`）：会把合成格里的东西退回背包、通知服务端关掉容器。
   `closescreen` 只把界面拿掉、不发关容器的包（12-14 实测：关完 `player.containerMenu` 还是工作台的），合成格里的东西也不退。
 - 这几个动作要在世界里用；`cam` 用过以后玩家是旁观模式，`mcai cmd gamemode survival` 切回来。
+
+## 实机追踪
+
+在单人世界用 `live=1` 启动，或先解冻。先用真实帧间隔定位停顿，再另录一遍观察动作。抓长帧和固定步长录像都会影响时间，测基线时关掉这两项。追踪期间保持游戏原有帧率上限，不进空闲限帧。
+
+```sh
+anim mcai batch "trace op=start entity=minecraft:arrow,minecraft:chicken" "trace op=mark label=draw" "press key=use state=down ticks=24" "wait ticks=40" "trace op=stop out=<新路径>.json"
+anim mcai trace op=status
+```
+
+- `ready` 和 `state` 给出游戏 PID 及 mcai 源码标记。追踪开始前读取 mcai 和指定实体命名空间对应模组的 JAR 文件 SHA-256。开发目录或找不到对应文件时标 `unknown`。期间别换包。资源热覆盖需另记。
+- `frames` 在主帧缓冲交给窗口前采样。`us` 是本次追踪起点以来的微秒数，`tick` 是客户端世界时间，`clientTick` 取自输入通道。按键和物品使用刻取这一刻的状态，不能保证捕获帧间短按。`videoFrame` 为送入录像队列的帧号（从 0 开始，未录为 -1）。建议一次追踪只录一段，最终帧数用成片复核。
+- `serverTicks` 记录集成服务端两次刻事件间的时间和结束时刻。`edges` 是指定类型在当前维度的双端加入和移除事件，按 UUID 配对。`poses` 只记开始后新加入的客户端实体，`frame` 索引到 frames。插值位置不代表屏幕像素，也不能凭移除事件断言命中。
+- 需要定位长帧才在 start 加 `stalls=1`。每 50 毫秒检查一次，超过 100 毫秒没有新帧时抽取渲染线程栈，最多 48 次。这能提供排查方向，无法测量 GPU 时间。未拍到栈不能排除长帧。
+- 记录到 8192 帧、8192 个服务端刻、16384 次进出、65536 个插值点中任一上限，换维度或离开世界时结束采集。用 `trace op=stop out=...` 保存，文件已存在就换名重试。保存前不能开下一次，退出进程前务必保存。统计 p95、最大帧间隔用毫秒。
 
 ## 逐帧录像（video，12-15 加）
 

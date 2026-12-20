@@ -137,15 +137,17 @@ public final class VideoRecorder {
         return ticks;
     }
 
-    /** MinecraftMixin：runTick 里 blitToScreen 之前（这一帧全部画完）读像素、取声音 */
-    public static void captureFrame() {
+    /** blitToScreen 之前读像素、取声音。返回实际送入编码队列的帧号（从 0 起），未取帧时返回 -1。 */
+    public static long captureFrame() {
         Session s = session;
-        if (s == null || !s.running || !s.frameReady) return;
+        if (s == null || !s.running || !s.frameReady) return -1;
         s.frameReady = false;
         try {
             s.capture(Minecraft.getInstance());
+            return s.written - 1;
         } catch (Throwable t) {
             s.fail(t);
+            return -1;
         }
     }
 

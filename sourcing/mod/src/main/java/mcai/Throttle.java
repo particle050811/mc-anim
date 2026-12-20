@@ -21,7 +21,8 @@ public final class Throttle {
     public static int limit(Minecraft mc, int normal) {
         // 录像是逐帧的，画得越快录得越快；返回 ≥260 时 runTick 不调 limitDisplayFPS
         if (VideoRecorder.active()) return 260;
-        if (mc.level == null || mc.getOverlay() != null || Input.enabled || IdleQuit.activeWithin(ACTIVE_MS)) return normal;
+        // 测真实帧间隔时不能因为几秒没有下一条命令就切到后台 10 fps。
+        if (mc.level == null || mc.getOverlay() != null || Input.enabled || mcai.action.TraceAction.active() || IdleQuit.activeWithin(ACTIVE_MS)) return normal;
         return Math.min(normal, IDLE_FPS);
     }
 }

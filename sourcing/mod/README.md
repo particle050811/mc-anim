@@ -43,7 +43,7 @@
 ## 用法
 
 ```sh
-anim mcai build                                     # 编译，装进所有实例和 <游戏环境>/取材服务端*/ 的 mods/
+anim mcai build instance=取材客户端                  # 只更新指定的 Forge 1.20.1 实例
 anim mcai game copyworld name=片场 from=<世界>        # 把取材服务端生成的世界复制成存档「片场」，只改复制品
 anim mcai game start world=片场                      # 起游戏、直接进存档、冻结世界，等到能接命令（live=1 不冻）
 
@@ -54,6 +54,8 @@ anim mcai fill from=250,1,490 to=262,12,500 block=minecraft:gold_block
 anim mcai undo
 anim mcai game stop                                 # 忘了也行，空闲 30 分钟自己存档退出
 ```
+
+完整同步取材环境才用不带参数的 `anim mcai build`。它会更新所有匹配的 Forge 1.20.1 实例和取材服务端。检查游戏进程、用按键复现、记录帧间隔和实体时序、只请求正常退出，见[手册](MANUAL.md#实机追踪)。
 
 第一次构建要下载 Gradle、Forge 并反混淆 Minecraft，要几分钟；编译要用到暮色森林的 jar（从 `$MCAI_GAME/取材服务端/mods/` 读）。
 

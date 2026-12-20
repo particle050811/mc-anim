@@ -1,6 +1,7 @@
 package mcai.mixin;
 
 import mcai.Throttle;
+import mcai.action.TraceAction;
 import mcai.video.VideoRecorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Timer;
@@ -28,6 +29,7 @@ public class MinecraftMixin {
     /** 录像取帧：blitToScreen 之前主帧缓冲里是这一帧的全部（世界、手、HUD、模组覆盖层） */
     @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitToScreen(II)V"))
     private void mcai$captureFrame(boolean renderLevel, CallbackInfo ci) {
-        VideoRecorder.captureFrame();
+        long frame = VideoRecorder.captureFrame();
+        TraceAction.render((Minecraft) (Object) this, frame);
     }
 }

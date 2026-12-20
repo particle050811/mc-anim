@@ -1,5 +1,6 @@
 package mcai;
 
+import mcai.action.TraceAction;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -19,6 +20,7 @@ final class McaiClient {
         MinecraftForge.EVENT_BUS.register(CamState.class);
         MinecraftForge.EVENT_BUS.register(Undo.class);
         MinecraftForge.EVENT_BUS.register(PlayerInput.class);
+        MinecraftForge.EVENT_BUS.register(TraceAction.class);
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {

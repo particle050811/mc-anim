@@ -25,6 +25,7 @@ import mcai.action.ShootAction;
 import mcai.action.SlotAction;
 import mcai.action.VideoAction;
 import mcai.action.StateAction;
+import mcai.action.TraceAction;
 import mcai.action.UiAction;
 import mcai.action.UndoAction;
 import mcai.action.WaitAction;
@@ -41,6 +42,7 @@ public final class Actions {
         register(new HelpAction());
         register(new ReadyAction());
         register(new StateAction());
+        register(new TraceAction());
         register(new CamAction());
         register(new ShootAction());
         register(new CmdAction());
