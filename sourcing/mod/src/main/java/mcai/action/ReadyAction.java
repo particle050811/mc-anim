@@ -5,10 +5,32 @@ import com.google.gson.JsonObject;
 import mcai.Action;
 import mcai.Args;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.fml.ModList;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 public class ReadyAction implements Action {
+    // 同名 JAR 经常对应不同实现。只认这次进程实际载入的源码标记，与网格头共用。
+    static final String SOURCE = mcaiSource();
+
+    private static String mcaiSource() {
+        var self = ModList.get().getModFileById("mcai");
+        if (self == null) return "unknown";
+        try {
+            Path f = self.getFile().findResource("mcai-source.txt");
+            return Files.isRegularFile(f) ? Files.readString(f).trim() : "unknown";
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    static void identify(JsonObject o) {
+        o.addProperty("pid", ProcessHandle.current().pid());
+        o.addProperty("mcaiSource", SOURCE);
+    }
+
     public String name() {
         return "ready";
     }
@@ -32,6 +54,7 @@ public class ReadyAction implements Action {
     public JsonElement run(Args args) {
         Minecraft mc = Minecraft.getInstance();
         JsonObject o = new JsonObject();
+        identify(o);
         boolean inWorld = mc.level != null && mc.player != null;
         String why = null;
         if (mc.getOverlay() != null) why = "游戏资源还在加载";
