@@ -102,23 +102,24 @@ export const materializeVoxelFaces = (store: CompactFaceStore, voxel: number): F
   return out;
 };
 
-/** 创建惰性面表：热循环（网格核心）直读 faceCache + getFaces 零 Proxy 开销，外部读 faceTable[v] 透明按需展开 */
-export const createLazyFaceTable = (
-  store: CompactFaceStore,
-  totalSize: number,
-): {
-  faceTable: readonly Float32Array[];
-  faceCache: (Float32Array | undefined)[];
-  getFaces: (voxel: number) => Float32Array;
-} => {
+// 基础状态和随机候选可能使用相同的有序面组。每种组合只展开一次，保留面序和共享引用。
+export const createLazyFaceTable = (store: CompactFaceStore, totalSize: number): readonly Float32Array[] => {
+  const shared = new Map<number | string, Float32Array>();
   const faceCache: (Float32Array | undefined)[] = new Array(totalSize);
   faceCache[0] = emptyFloat32;
   const getFaces = (voxel: number): Float32Array => {
     const hit = faceCache[voxel];
     if (hit !== undefined) return hit;
-    const built = voxel >= 0 && voxel < totalSize ? materializeVoxelFaces(store, voxel) : emptyFloat32;
-    if (voxel >= 0 && voxel < totalSize) faceCache[voxel] = built;
-    return built;
+    const start = store.voxelGroupOffset[voxel]!, end = store.voxelGroupOffset[voxel + 1]!;
+    if (start === end) return faceCache[voxel] = emptyFloat32;
+    const key = end === start + 1 ? store.voxelGroupIds[start]! : store.voxelGroupIds.subarray(start, end).join(',');
+    let faces = shared.get(key);
+    if (!faces) {
+      faces = materializeVoxelFaces(store, voxel);
+      shared.set(key, faces);
+    }
+    faceCache[voxel] = faces;
+    return faces;
   };
   const faceTable = new Proxy(faceCache as Float32Array[], {
     get(target, prop, receiver) {
@@ -131,7 +132,7 @@ export const createLazyFaceTable = (
       return Reflect.get(target, prop, receiver);
     },
   });
-  return { faceTable, faceCache, getFaces };
+  return faceTable;
 };
 
 // 着色器挑候选的判定（见 shaderSet）：每个朝向一张整格面、uv 是整张贴图 → 各朝向那张面的起点（没有是 −1）；不合要求返回 null

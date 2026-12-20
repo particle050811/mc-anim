@@ -99,7 +99,8 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
     let cn: 3 | 4 = 3;
     if (layer.name === 'translucent')
       for (let i = 0; i < own * 4 && cn === 3; i++) if (data[layer.byteOffset + (keep ? keep[i >> 2] * 4 + (i & 3) : i) * stride + 23]! < 255) cn = 4;
-    const col = new Float32Array(vertCount * cn).fill(1);
+    // 混合半透明层的补面没有 alpha，沿用零值，避免把补面画成实心。
+    const col = new Float32Array(vertCount * cn);
     const rect = new atlas.ArrayType(vertCount * 4);
     // WebGL2 将 65535 视为图元重启标记。
     const idx = quads < 16384 ? new Uint16Array(quads * 6) : new Uint32Array(quads * 6);

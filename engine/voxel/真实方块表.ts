@@ -115,9 +115,7 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
     return voxel;
   };
 
-  // 惰性按需展开单个体素的面表（热循环走 faceCache + getFaces，外部读 faceTable[v] 透明兼容），省去启动时展开 83.9 MB 重复面池
-  const { faceTable, faceCache, getFaces } = createLazyFaceTable(compactFaces, totalSize);
-
+  const faceTable = createLazyFaceTable(compactFaces, totalSize);
   const random = { count: variantCount, from: variantFrom, mode: variantMode, weightEnd: variantWeightEnd };
   const pickVariant = variantPicker(random);
   /** 体素号 → 方块状态字符串；随机模型的候选写成「状态#n」（voxelFromState 认得回来） */
@@ -168,7 +166,7 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
     castleDoor[v] = castleDoor[variantBase[v]!]!;
   }
   const meshData = { blockProps, textureGlow, random, shaderSet, blockId, castleDoor, stone: voxelFromState('minecraft:stone') };
-  return { meshData, blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, faceCache, getFaces, compactFaces, textureNames: textureNames as readonly string[], isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, variantTables, fixedColorValues, pickVariant, variantShader, stateName, pinState };
+  return { meshData, blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, textureNames: textureNames as readonly string[], isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, variantTables, fixedColorValues, pickVariant, variantShader, stateName, pinState };
 };
 
 // 按一张方块表（和群系色）建全部查表（单测传小表）；模块导出的是数据根里那张表的默认实例，区段包、网格、光体都用它
