@@ -23,10 +23,11 @@ displayTest="IGNORE_ALL_VERSION"
     versionRange="[1.20.1,1.21)"
     ordering="NONE"
     side="BOTH"
-# mixin 改的是暮色 4.3.2508 的 LegacyLandmarkPlacements、ChunkGeneratorTwilight，换版本要先核对字节码
+# mixin 改的是暮色 4.3.2508 的 LegacyLandmarkPlacements、ChunkGeneratorTwilight，换版本要先核对字节码。
+# 不强制：只测别的模组的实例（如无尽升华测试）不装暮色；装了就必须是这一版
 [[dependencies.mcai]]
     modId="twilightforest"
-    mandatory=true
+    mandatory=false
     versionRange="[4.3.2508,4.3.2509)"
     ordering="NONE"
     side="BOTH"

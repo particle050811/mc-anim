@@ -18,7 +18,7 @@ public class KeyAction implements Action {
     }
 
     public String doc() {
-        return "模拟按一下键盘（按下再松开）。走的是和真实键盘完全相同的入口，所以 input off 时同样被挡掉——可以用它验证锁定；要让按键生效先 input on";
+        return "模拟按一下键盘（按下再松开）。走的是和真实键盘完全相同的入口，所以 input off 时同样被挡掉——可以用它验证锁定；要让按键生效先 input on。窗口藏着时像玩家一样按键用 press";
     }
 
     public List<Param> params() {

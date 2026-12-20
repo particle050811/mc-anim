@@ -23,7 +23,8 @@
     "StructureManagerMixin",
     "ChunkSerializerMixin",
     "StructureManagerAccessor",
-    "NoiseBasedChunkGeneratorMixin"
+    "NoiseBasedChunkGeneratorMixin",
+    "MinecraftServerMixin"
   ],
   "client": [
     "ClientLevelMixin",
@@ -35,7 +36,10 @@
     "TextureSheetParticleAccessor",
     "AbstractSoundInstanceAccessor",
     "MinecraftInvoker",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "KeyMappingAccessor",
+    "LibraryMixin",
+    "OptionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

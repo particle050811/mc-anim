@@ -6,7 +6,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLConstructModEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
-/** 客户端部分：HTTP 接口、机位、撤销、隐藏窗口。专用服务端上不加载这个类 */
+/** 客户端部分：HTTP 接口、机位、撤销、隐藏窗口、像玩家一样操作的测试通道。专用服务端上不加载这个类 */
 final class McaiClient {
     private McaiClient() {
     }
@@ -18,6 +18,7 @@ final class McaiClient {
         FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLConstructModEvent e) -> e.enqueueWork(() -> Input.set(false)));
         MinecraftForge.EVENT_BUS.register(CamState.class);
         MinecraftForge.EVENT_BUS.register(Undo.class);
+        MinecraftForge.EVENT_BUS.register(PlayerInput.class);
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {
