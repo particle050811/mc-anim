@@ -69,7 +69,8 @@ public final class IdleQuit {
 
     private static boolean idleFor(long limit) {
         // 动作还在执行（mesh、shoot 可能跑很久）不算空闲；input on 时是人自己在游戏里操作，不会有 mcai 请求，也不退
-        if (IN_FLIGHT.get() > 0 || Input.enabled) return false;
+        // 录像开着（两次请求之间可能隔很久）也不退
+        if (IN_FLIGHT.get() > 0 || Input.enabled || mcai.video.VideoRecorder.active()) return false;
         return System.currentTimeMillis() - lastActivity >= limit;
     }
 

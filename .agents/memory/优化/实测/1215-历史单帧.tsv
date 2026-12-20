@@ -1,0 +1,51 @@
+轮次	提交	输出	墙钟秒	声音表秒	选段秒	打包秒	等闸秒	出帧秒	文件数	按文件名排序后的整组散列	命令
+交叉-A1首拍	93d3a2074	jpg	66.704			13.600	0.140	9.180	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-A1首拍
+交叉-A1复拍	93d3a2074	jpg	55.280			3.180	0.100	8.360	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-A1复拍
+交叉-B1首拍	958df53f4	jpg	70.927				0.100	9.800	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-B1首拍
+交叉-B1复拍	958df53f4	jpg	9.030				0.100	7.700	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-B1复拍
+交叉-B1单进程	958df53f4	jpg	17.089			5.180	0.090	9.930	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-B1单进程 --no-daemon
+交叉-C1首拍	50bd1b35c	jpg	66.472			13.540	0.080	8.840	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-C1首拍
+交叉-C1复拍	50bd1b35c	jpg	55.250			3.100	0.080	8.230	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-C1复拍
+交叉-D1首拍	94e1289b5	jpg	23.233			6.290	0.080	8.130	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-D1首拍
+交叉-D1复拍	94e1289b5	jpg	14.206			1.690	0.100	8.110	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-D1复拍
+交叉-D2首拍	94e1289b5	jpg	22.669			6.420	0.080	8.560	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-D2首拍
+交叉-D2复拍	94e1289b5	jpg	15.376			2.100	0.090	8.210	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-D2复拍
+交叉-C2首拍	50bd1b35c	jpg	76.382			15.190	0.090	9.140	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-C2首拍
+交叉-C2复拍	50bd1b35c	jpg	60.327			3.460	0.090	9.290	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-C2复拍
+交叉-B2首拍	958df53f4	jpg	75.095				0.100	9.300	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-B2首拍
+交叉-B2复拍	958df53f4	jpg	9.620				0.100	8.200	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-B2复拍
+交叉-B2单进程	958df53f4	jpg	15.647			5.420	0.090	8.080	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-B2单进程 --no-daemon
+交叉-A2首拍	93d3a2074	jpg	78.745			15.650	0.090	10.620	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-A2首拍
+交叉-A2复拍	93d3a2074	jpg	63.655			3.270	0.090	13.600	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-交叉-A2复拍
+旧档-K1首拍	8f3917078	png	70.020	36.586	2.406	17.620	0.080	9.890	1	3aec4f867f043ff2967304a43649bed844ee8e11ba6d18e02a4fd37dca7c8bb6	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-K1首拍
+旧档-K1复拍	8f3917078	png	64.536	39.072	2.506	9.180	0.090	11.190	1	3aec4f867f043ff2967304a43649bed844ee8e11ba6d18e02a4fd37dca7c8bb6	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-K1复拍
+旧档-L1首拍	d2bead2dd	jpg	84.004	45.945	2.851	20.840	0.090	10.170	1	a6268d1a0125e0c75b79ec852d8e27d3a7d8782c94fcaa8b69015ef68c5ed16f	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-L1首拍
+旧档-L1复拍	d2bead2dd	jpg	69.230	43.805	3.528	10.580	0.070	9.160	1	a6268d1a0125e0c75b79ec852d8e27d3a7d8782c94fcaa8b69015ef68c5ed16f	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-L1复拍
+旧档-L1全帧	d2bead2dd	png	61.792	40.131	2.445	7.330	0.090	9.580	1	3aec4f867f043ff2967304a43649bed844ee8e11ba6d18e02a4fd37dca7c8bb6	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-L1全帧 --full
+旧档-C1首拍	50bd1b35c	jpg	93.457	58.578	4.514	17.340	0.090	9.700	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-C1首拍
+旧档-C1复拍	50bd1b35c	jpg	59.219	41.730	2.622	3.330	0.090	9.650	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-C1复拍
+旧档-C1全帧	50bd1b35c	png	65.392	47.462	3.184	2.850	0.090	9.920	1	298ba639e8eb532acb79fa7a453834613e43420aea8c8c566b54d143c8df66c4	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-C1全帧 --full
+旧档-D1首拍	94e1289b5	jpg	32.124	5.434	5.331	8.220	0.090	9.260	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-D1首拍
+旧档-D1复拍	94e1289b5	jpg	17.445	0.187	2.950	1.860	0.090	10.640	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-D1复拍
+旧档-D1全帧	94e1289b5	png	17.725	0.182	2.981	2.140	0.090	10.600	1	298ba639e8eb532acb79fa7a453834613e43420aea8c8c566b54d143c8df66c4	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-D1全帧 --full
+旧档-I1网格	cae61e1de	png	49.439	0.494	0.035	16.390	0.400	27.310	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-I1网格
+旧档-I1网格热	cae61e1de	png	41.275	0.510	0.029	13.560	0.350	22.220	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-I1网格热
+旧档-J1网格	c53e6c488	png	47.159	0.578	0.041	19.500	0.330	23.500	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-J1网格
+旧档-J1网格热	c53e6c488	png	25.451	0.379	0.025	5.880	0.090	16.470	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-J1网格热
+旧档-J2网格	c53e6c488	png	48.496	0.420	0.030	16.450	0.220	25.940	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-J2网格
+旧档-J2网格热	c53e6c488	png	26.831	0.393	0.025	6.210	0.080	17.380	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-J2网格热
+旧档-I2网格	cae61e1de	png	44.579	0.988	0.049	16.460	0.100	22.620	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-I2网格
+旧档-I2网格热	cae61e1de	png	25.782	0.386	0.024	5.810	0.110	16.410	2	fee8e8cbe3208094a36f6ff5d21a77ff92c761987e3584c907cf434bce3d0c9a	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-I2网格热
+旧档-D2首拍	94e1289b5	jpg	27.930	4.327	2.866	7.250	0.080	9.010	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-D2首拍
+旧档-D2复拍	94e1289b5	jpg	14.610	0.163	2.672	1.670	0.080	8.500	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-D2复拍
+旧档-D2全帧	94e1289b5	png	15.501	0.171	2.728	1.850	0.090	8.980	1	298ba639e8eb532acb79fa7a453834613e43420aea8c8c566b54d143c8df66c4	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-D2全帧 --full
+旧档-C2首拍	50bd1b35c	jpg	81.976	49.192	2.941	16.890	0.090	10.550	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-C2首拍
+旧档-C2复拍	50bd1b35c	jpg	65.159	47.380	2.676	3.430	0.090	9.870	1	09ac42496920d831cf59ae4b7aa450296257b0e359ed602d53badfad9aadd6ce	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-C2复拍
+旧档-C2全帧	50bd1b35c	png	69.085	50.027	3.428	2.980	0.090	10.800	1	298ba639e8eb532acb79fa7a453834613e43420aea8c8c566b54d143c8df66c4	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-C2全帧 --full
+旧档-L2首拍	d2bead2dd	jpg	84.171	43.662	2.739	21.870	0.100	10.820	1	a6268d1a0125e0c75b79ec852d8e27d3a7d8782c94fcaa8b69015ef68c5ed16f	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-L2首拍
+旧档-L2复拍	d2bead2dd	jpg	70.080	45.048	2.670	9.570	0.120	10.160	1	a6268d1a0125e0c75b79ec852d8e27d3a7d8782c94fcaa8b69015ef68c5ed16f	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-L2复拍
+旧档-L2全帧	d2bead2dd	png	67.051	42.485	2.918	9.310	0.090	10.080	1	3aec4f867f043ff2967304a43649bed844ee8e11ba6d18e02a4fd37dca7c8bb6	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-L2全帧 --full
+旧档-K2首拍	8f3917078	png	79.535	43.173	2.756	20.660	0.080	10.400	1	3aec4f867f043ff2967304a43649bed844ee8e11ba6d18e02a4fd37dca7c8bb6	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-K2首拍
+旧档-K2复拍	8f3917078	png	63.957	41.970	2.511	7.880	0.080	9.360	1	3aec4f867f043ff2967304a43649bed844ee8e11ba6d18e02a4fd37dca7c8bb6	./anim --low-priority --work 应力转动 still 6-古城无声 101 --to-preview 工作-同帧-旧档-K2复拍
+旧档-C3网格	50bd1b35c	png	97.282	41.933	2.851	15.950	0.090	32.190	2	e9eba25b0ada1751efdf1e3c8e7a435e9d8697777fe4a34887141be0b30f078c	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-C3网格 --full
+旧档-C3网格热	50bd1b35c	png	77.797	46.637	3.317	3.830	0.090	22.010	2	e9eba25b0ada1751efdf1e3c8e7a435e9d8697777fe4a34887141be0b30f078c	./anim --low-priority --work 应力转动 still 6-斩娜迦 0 60 --to-preview 工作-同帧-旧档-C3网格热 --full

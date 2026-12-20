@@ -3,7 +3,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { UsageError } from '../cli/参数.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import { shadingEnvName, type ShadingConfig } from './光影试看.ts';
 import { telescopeEnvName, type TelescopeConfig } from './望远.ts';
@@ -15,7 +14,7 @@ import { frameEncodeTiming, recordPhase, stageSummary, type StageRecord } from '
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { waitSolveCacheWrites } from './求解缓存收集.ts';
 import { segRenderEnv, segTerrainNow, trialTerrain, trialEnv, trialReadsFullTerrain, shellTrialTable } from './地形注入.ts';
-import { pagePlanEnv } from './加载计划.ts';
+import { planForSegment } from './加载计划.ts';
 import { trialSuffix, type TrialGroup } from './试看组.ts';
 import { recordMeasuredFrames } from './地形用量.ts';
 import { segPictureParams, segOutputWindow } from './段产物.ts';
@@ -27,9 +26,9 @@ import { realBackend, type RenderBackend } from './后端.ts';
 export const renderLabel = (segKey: string, level: RenderLevel) => `render:${workName()}/${segKey}:${level}`;
 
 /** 渲一次的共用部分：Remotion 开 verbose（日志级别不进指纹），日志和进度进明细，出帧、编码分开计时 */
-export const measureRender = async (label: string, records: StageRecord[], t0: number, fn: (hooks: { logLevel: 'verbose'; onProgress: (p: { renderedFrames: number; renderedDoneIn: number | null }) => void }) => Promise<unknown>) => {
+export const measureRender = async (label: string, records: StageRecord[], t0: number, fn: (hooks: { logLevel: 'verbose'; onProgress: (p: { renderedFrames: number; renderedDoneIn: number | null }) => void }) => Promise<unknown>, startFrame = 0) => {
   const timer = frameEncodeTiming();
-  const detail = new DetailCollector(label);
+  const detail = new DetailCollector(label, startFrame);
   await detail.pack(() =>
     fn({
       logLevel: 'verbose',
@@ -136,28 +135,12 @@ export const renderFramesSamePage = (
 /** 静帧文件名：<段键>-第NNNN帧<后缀>.png；Agent 自己看的是 .jpg，和原样的不会互相顶掉 */
 export const stillFile = (outDir: string, segKey: string, frame: number, suffix = '', ext = 'png') => path.join(outDir, `${segKey}-第${String(frame).padStart(4, '0')}帧${suffix}.${ext}`);
 
-/** 解析 anim still 的帧参数（空格、逗号或闭区间起-止）并校验范围 */
-export const stillFrameList = (params: string[], segKey: string, totalFrames: number) => {
-  const frames = new Set<number>();
-  for (const argItem of params) {
-    for (const item of argItem.trim().split(/\s*,\s*|\s+/)) {
-      const frameMatch = /^(\d+)(?:-(\d+))?$/.exec(item);
-      if (!frameMatch) throw new UsageError(`帧号要是非负整数或闭区间：${item}`);
-      const startFrame = Number(frameMatch[1]), endFrame = Number(frameMatch[2] ?? frameMatch[1]);
-      if (startFrame > endFrame) throw new UsageError(`帧范围起点比终点大：${item}`);
-      if (endFrame >= totalFrames) throw new UsageError(`${segKey} 只有 ${totalFrames} 帧，没有第 ${endFrame} 帧`);
-      for (let frame = startFrame; frame <= endFrame; frame++) frames.add(frame);
-    }
-  }
-  return [...frames];
-};
-
 /**
  * 多帧默认同页连出（第一帧之后不用从头读地形）；逐帧 = 每帧一个新页面，等于旧做法。两边文件名一样，已有的文件都不覆盖。
  * 用户 10-31 定做连出。同一帧单出和连出已知的例外见 连出提醒（.agents/memory/优化/渲染性能.md「同一帧的像素取决于之前渲过哪些帧」）。
  */
-// planOf：这一页出这几帧的加载计划（加载计划.ts 的 pagePlanEnv），逐帧时每页一份
-export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; planOf?: (pageFrames: readonly number[]) => Promise<Record<string, string>>; completed: (emitted: number) => void; suffix?: string; image?: StillImage }, backend: RenderBackend = realBackend) => {
+// planOf：这一页出这几帧的加载计划（加载计划.ts 的 planForSegment），逐帧时每页一份
+export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser' | 'params'>, composition: Composition, segKey: string, frames: readonly number[], outDir: string, o: { frameByFrame?: boolean; env: Record<string, string>; planOf?: (pageFrames: readonly number[]) => Promise<Record<string, string>>; completed: (emitted: number, frame: number) => void; suffix?: string; image?: StillImage }, backend: RenderBackend = realBackend) => {
   const pageEnv = async (pageFrames: readonly number[]) => ({ ...o.env, ...(await o.planOf?.(pageFrames)) });
   const ext = stillExt(o.image ?? { format: 'png' });
   if (frames.length > 1 && !o.frameByFrame) {
@@ -168,7 +151,7 @@ export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser'
       image: o.image,
       onFrame: (image, f) => {
         fs.writeFileSync(stillFile(outDir, segKey, f, o.suffix, ext), image, { flag: 'wx' });
-        o.completed(++emitted);
+        o.completed(++emitted, f);
       },
     }, backend);
     return;
@@ -189,7 +172,7 @@ export const renderStills = async (h: Pick<RenderSession, 'serveUrl' | 'browser'
       overwrite: false,
       logLevel: 'verbose',
     });
-    o.completed(i + 1);
+    o.completed(i + 1, f);
   }
 };
 
@@ -202,11 +185,47 @@ export const batchHint = (segKey: string, frames: readonly number[], frameByFram
 /** 一组变体出完：后缀、这组的试看参数（--trial）、这几帧的文件、用了几秒（开页到出完） */
 export type StillVariantDone = { suffix: string; trial?: TrialGroup; channelSuffix: string; files: string[]; seconds: number };
 
-/** 静帧，给预览核对用（output 不给出原样 PNG）。帧号重复的只出一次；返回的文件按给的帧号顺序 */
-/** 不按成片倍数出的（Agent 看的 1080P）不记地形用量：挑的区段和成片不一样（会话.ts 的 terrainUsage） */
-/** 光影：每份配置各出一遍这几帧，文件名带「-光影-<名>」（光影试看.ts）；望远：每块矩形各出一遍，文件名带「-望远-<名>」（望远.ts）。两样不同时给 */
-/** 试看：每组各出一遍（试看组.ts），文件名带「-试看<序号>-<短名>」，和光影、望远叉乘；同一会话，一组一页 */
-export const renderStillFrames = async (s: SegInfo, frames: number[], level: RenderLevel, outDir: string, runRecord?: RunRecord, o: { frameByFrame?: boolean; shading?: ShadingConfig[]; telescope?: TelescopeConfig[]; trial?: TrialGroup[]; onVariantDone?: (v: StillVariantDone) => void; backend?: RenderBackend; output?: StillOutput } = {}) => {
+export type StillRequest = { segment: SegInfo; frames: number[] };
+type StillOptions = { silent?: boolean; frameByFrame?: boolean; shading?: ShadingConfig[]; telescope?: TelescopeConfig[]; trial?: TrialGroup[]; onVariantDone?: (v: StillVariantDone) => void; backend?: RenderBackend; output?: StillOutput };
+
+// Remotion 4.0.537 的页面模板在导航期间把渲染器传入的 muted 覆盖为开声。
+// 仅 still 自己的浏览器在模板执行后、设置组合前恢复静音，避免每个跳帧都提取音频。出片和验收不挂此回调。
+const muteStillPages = (browser: RenderSession['browser']) => {
+  const open = browser.newPage.bind(browser);
+  browser.newPage = async (options) => {
+    const page = await open(options);
+    await page.evaluateOnNewDocument(() => {
+      document.addEventListener('DOMContentLoaded', () => { window.remotion_audioEnabled = false; }, { once: true });
+    });
+    return page;
+  };
+};
+
+/** 同材质包一组只开一次会话；按段开页、各过一次闸，出图范围不影响场钟。 */
+export const renderStillBatch = async (requests: StillRequest[], level: RenderLevel, outDir: string, runRecord?: RunRecord, o: StillOptions = {}) => {
+  const backend = o.backend ?? realBackend;
+  const allSegments = await loadAllSegments();
+  const files = new Map<string, string[]>();
+  await backend.perResourcePackGroup(workRoot(), requests, (r) => r.segment.key, (group) =>
+    backend.openSession(level, async (h) => {
+      if (o.silent) muteStillPages(h.browser);
+      const params = segPictureParams(allSegments, group.map((r) => r.segment), level);
+      for (const [i, { segment, frames }] of group.entries()) {
+        verifySegResourcePacks(workRoot(), segment.key);
+        const composition = expectedComposition(segment, allSegments, h.params.inputProps);
+        const subtitled = { ...h, params: { ...params[i]!, scale: h.params.scale } };
+        files.set(segment.key, await emitSegmentStills(subtitled, composition, segment, frames, level, outDir, runRecord, o));
+        await waitSolveCacheWrites();
+      }
+    }, runRecord, {
+      shading: !!o.shading, telescope: !!o.telescope, skipCompositions: true,
+      pictures: group.map((r) => r.segment.key), scale: o.output?.scale, terrainUsage: o.output?.scale === undefined,
+    }));
+  return requests.flatMap((r) => files.get(r.segment.key)!);
+};
+
+/** 试看与光影、望远叉乘，每组各用一个新页面。 */
+const emitSegmentStills = async (subtitled: RenderSession, composition: Composition, s: SegInfo, frames: number[], level: RenderLevel, outDir: string, runRecord: RunRecord | undefined, o: StillOptions) => {
   const backend = o.backend ?? realBackend;
   const output: StillOutput = o.output ?? { image: { format: 'png' } };
   const ext = stillExt(output.image);
@@ -223,45 +242,38 @@ export const renderStillFrames = async (s: SegInfo, frames: number[], level: Ren
   const variants = trialGroups.flatMap((g) =>
     (channelVariants ?? [{ env: {}, suffix: '' }]).map((c) => ({ trial: g, channelEnv: c.env, channelSuffix: c.suffix, suffix: (g ? trialSuffix(g) : '') + c.suffix, fullTerrain: 'fullTerrain' in c && !!c.fullTerrain })),
   );
-  await backend.withSegResourcePack(workRoot(), s.key, () => backend.openSession(level, async (h) => {
-    const allSegments = await loadAllSegments();
-    verifySegResourcePacks(workRoot(), s.key);
-    const composition = expectedComposition(s, allSegments, h.params.inputProps);
-    for (const f of toEmit) {
-      if (!(f >= 0 && f < composition.durationInFrames)) throw new Error(`${s.key} 只有 ${composition.durationInFrames} 帧，没有第 ${f} 帧`);
-    }
-    // 段里画的字幕（母版 = 成片切片，用户 11-05 定）静帧也画上，和成片这一帧一样；倍数照会话（Agent 看的 1080P 只少像素，字幕卡由浏览器缩小）
-    const subtitled = { ...h, params: { ...segPictureParams(allSegments, [s], level)[0]!, scale: h.params.scale } };
-    const label = `still:${workName()}/${s.key}:${level}`;
-    const queueStartMs = Date.now();
-    await backend.passRenderGate(async () => {
-      const t0 = Date.now();
-      const records = runRecord?.stage;
-      const gateWait = recordPhase(records, label, '等闸', queueStartMs, (t0 - queueStartMs) / 1000);
-      const detail = new DetailCollector(label);
-      // 没给 --trial 时照 shell 里的试看参数；给了每组自己带整张表（已并上 shell 那份）和要多读的包
-      // 读哪一版地形包：试看里会挑到别的区段的项、望远的细一级和真值读完整包，别的照正式出片读裁过的（地形注入.ts）
-      const envOf = (g: TrialGroup | undefined, fullTerrain: boolean) => {
-        const mode = fullTerrain || trialReadsFullTerrain(g ? g.table : shellTrialTable()) ? '完整' : '正式';
-        return { ...segRenderEnv(s.key, segTerrainNow(s, g ? g.terrain : trialTerrain(), g?.table), mode), ...(g ? g.env : trialEnv()) };
-      };
-      await detail.pack(async () => {
-        for (const [i, v] of variants.entries()) {
-          // 上一组的页面新算的求解缓存先写完，这一组开页时读得到（求解缓存收集.ts）
-          if (i) await waitSolveCacheWrites();
-          const variantStartMs = Date.now();
-          const env = { ...(h.meshCacheEnv ?? {}), ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };
-          await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env, planOf: (pageFrames) => pagePlanEnv(s, env, subtitled.params, pageFrames), suffix: v.suffix, image: output.image, completed: (emitted) => detail.frameDone(i * toEmit.length + emitted) }, backend);
-          o.onVariantDone?.({ suffix: v.suffix, trial: v.trial, channelSuffix: v.channelSuffix, files: toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)), seconds: (Date.now() - variantStartMs) / 1000 });
-        }
-      });
-      if (filmScale) await recordMeasuredFrames(s.key, toEmit);
-      const outputTime = recordPhase(records, label, '出帧', t0, (Date.now() - t0) / 1000);
-      await detail.writeOut(records ?? []);
-      console.log(`${stageSummary([gateWait, outputTime])}（${toEmit.length} 帧${variants.length > 1 ? ` × ${variants.length} 组` : ''}）`);
-    }, undefined, {}, {kind:'still',work:workName(),segment:s.key,level: level,frameCount:toEmit.length * variants.length,frame:toEmit.join(',').slice(0,60),purpose:process.env.ANIM_PURPOSE??'核对'});
-    // 没有读列表那一页替它先算，缺的求解是出帧的页面自己算的，关页面时才收走写盘；连出（renderFrames）关页面不等，这里等写完再关浏览器
-    await waitSolveCacheWrites();
-  }, runRecord, { shading: !!o.shading, telescope: !!o.telescope, skipCompositions: true, scale: output.scale, terrainUsage: filmScale }));
+  for (const f of toEmit) {
+    if (!(f >= 0 && f < composition.durationInFrames)) throw new Error(`${s.key} 只有 ${composition.durationInFrames} 帧，没有第 ${f} 帧`);
+  }
+  const label = `still:${workName()}/${s.key}:${level}`;
+  const queueStartMs = Date.now();
+  await backend.passRenderGate(async () => {
+    const t0 = Date.now();
+    const records = runRecord?.stage;
+    const gateWait = recordPhase(records, label, '等闸', queueStartMs, (t0 - queueStartMs) / 1000);
+    const detail = new DetailCollector(label);
+    // 没给 --trial 时照 shell 里的试看参数；给了每组自己带整张表（已并上 shell 那份）和要多读的包
+    // 读哪一版地形包：试看里会挑到别的区段的项、望远的细一级和真值读完整包，别的照正式出片读裁过的（地形注入.ts）
+    const envOf = (g: TrialGroup | undefined, fullTerrain: boolean) => {
+      const mode = fullTerrain || trialReadsFullTerrain(g ? g.table : shellTrialTable()) ? '完整' : '正式';
+      return { ...segRenderEnv(s.key, segTerrainNow(s, g ? g.terrain : trialTerrain(), g?.table), mode), ...(g ? g.env : trialEnv()) };
+    };
+    // 逐帧开页时也只算一次整批需要的视图，每页的实际帧窗仍分别传。
+    const plan = planForSegment(s, subtitled.params, toEmit);
+    await detail.pack(async () => {
+      for (const [i, v] of variants.entries()) {
+        // 上一组的页面新算的求解缓存先写完，这一组开页时读得到（求解缓存收集.ts）
+        if (i) await waitSolveCacheWrites();
+        const variantStartMs = Date.now();
+        const env = { ...subtitled.meshCacheEnv, ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };
+        await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env, planOf: (pageFrames) => plan(env, pageFrames), suffix: v.suffix, image: output.image, completed: (emitted, frame) => detail.frameDone(i * toEmit.length + emitted, Date.now(), frame) }, backend);
+        o.onVariantDone?.({ suffix: v.suffix, trial: v.trial, channelSuffix: v.channelSuffix, files: toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)), seconds: (Date.now() - variantStartMs) / 1000 });
+      }
+    });
+    if (filmScale) await recordMeasuredFrames(s.key, toEmit);
+    const outputTime = recordPhase(records, label, '出帧', t0, (Date.now() - t0) / 1000);
+    await detail.writeOut(records ?? []);
+    console.log(`${stageSummary([gateWait, outputTime])}（${toEmit.length} 帧${variants.length > 1 ? ` × ${variants.length} 组` : ''}）`);
+  }, undefined, {}, {kind:'still',work:workName(),segment:s.key,level: level,frameCount:toEmit.length * variants.length,frame:toEmit.join(',').slice(0,60),purpose:process.env.ANIM_PURPOSE??'核对'});
   return variants.flatMap((v) => toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)));
 };

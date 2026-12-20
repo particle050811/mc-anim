@@ -31,8 +31,8 @@ export const soundUrlFile = '声音地址.生成.ts';
 /** 台词.toml 的一条里生成要用的字段 */
 export type LineRow = { id: string; voice?: string; mouthOpen?: number };
 
-/** 在 Node 里执行一个纯模块，拿默认导出与 esbuild 收集到的精确输入文件列表；每次都是新打的一份 */
-export const freshExecWithMeta = async (file: string, root: string): Promise<{ mod: Record<string, unknown>; inputs: string[] }> => {
+/** 在 Node 里执行一个纯模块，拿默认导出；每次都是新打的一份 */
+export const freshExec = async (file: string, root: string): Promise<Record<string, unknown>> => {
   let out;
   try {
     out = await build({
@@ -40,7 +40,6 @@ export const freshExecWithMeta = async (file: string, root: string): Promise<{ m
       absWorkingDir: root,
       bundle: true,
       write: false,
-      metafile: true,
       platform: 'node',
       format: 'esm',
       jsx: 'automatic',
@@ -52,32 +51,27 @@ export const freshExecWithMeta = async (file: string, root: string): Promise<{ m
     const errs = (e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors;
     throw new Error(errs?.length ? errs.map((x) => (x.location ? `${x.location.file}:${x.location.line}：${x.text}` : x.text)).join('；') : String(e));
   }
-  const inputs = Object.keys(out.metafile?.inputs ?? {}).map((rel) => path.resolve(root, rel));
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-cues-'));
   try {
     const f = path.join(workDir, 'm.mjs');
     fs.writeFileSync(f, out.outputFiles[0]!.text, 'utf8');
-    return { mod: (await import(pathToFileURL(f).href)) as Record<string, unknown>, inputs };
+    return (await import(pathToFileURL(f).href)) as Record<string, unknown>;
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 };
 
-/** 在 Node 里执行一个纯模块，拿默认导出；每次都是新打的一份 */
-export const freshExec = async (file: string, root: string): Promise<Record<string, unknown>> => (await freshExecWithMeta(file, root)).mod;
-
-const execSegWithMeta = async (segFile: string, root: string): Promise<{ segment: SegmentDef; inputs: string[] }> => {
-  const { mod, inputs } = await freshExecWithMeta(segFile, root);
-  if (!mod.default) throw new Error(`${segFile} 没有 export default`);
-  return { segment: mod.default as SegmentDef, inputs };
+const execSeg = async (segFile: string, root: string): Promise<SegmentDef> => {
+  const m = await freshExec(segFile, root);
+  if (!m.default) throw new Error(`${segFile} 没有 export default`);
+  return m.default as SegmentDef;
 };
 
 /** 收集模式执行：要过数的 id 都记下来（表里没有的不报错） */
-export const collectExec = async (segFile: string, root: string): Promise<{ segment: SegmentDef; collected: Set<string>; inputs: string[] }> => {
+export const collectExec = async (segFile: string, root: string): Promise<{ segment: SegmentDef; collected: Set<string> }> => {
   const collected = startCollect();
   try {
-    const { segment, inputs } = await execSegWithMeta(segFile, root);
-    return { segment, collected, inputs };
+    return { segment: await execSeg(segFile, root), collected };
   } finally {
     endCollect();
   }
@@ -198,7 +192,31 @@ export const soundUrlText = (assetIds: readonly string[], assetLock: AssetLock) 
   return lines.join('\n');
 };
 
-export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: string[]; deps: string[] };
+export type SingleSegResult = { segment: SegmentDef; 表: SoundTable; changed: string[] };
+
+// 多段共用一次场初始化。快检必须正常执行，不能启用缺数时返回占位时长的收集模式，
+// 否则段忘传 soundTable 时可能同时对上旧的两份文件。只在临时包里记下实际查过的资产。
+export const unchangedCues = async (dir: string, load: () => Promise<SegmentDef>, table: SoundTable, env: GenerateEnv): Promise<SingleSegResult | undefined> => {
+  const assets = table.asset;
+  const collected = new Set<string>();
+  table.asset = new Proxy(assets, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && Object.hasOwn(target, key)) collected.add(key);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  let segment: SegmentDef;
+  try {
+    segment = await load();
+  } finally {
+    table.asset = assets;
+  }
+  const expected = await computeSoundTable(segment, collected, env, table);
+  if (fs.readFileSync(path.join(dir, soundTableFile), 'utf8') !== soundTableText(expected)) return;
+  const urls = soundUrlText(requiredFiles(segment, expected), env.assetLock);
+  if (fs.readFileSync(path.join(dir, soundUrlFile), 'utf8') !== urls) return;
+  return { segment, 表: expected, changed: [] };
+};
 
 const writeIfChanged = (file: string, contentText: string): boolean => {
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === contentText) return false;
@@ -223,14 +241,12 @@ export const generateSeg = async (segFile: string, root: string, env: GenerateEn
   }
   const soundTable = await computeSoundTable(collected.segment, collected.collected, env, onDisk);
   if (writeIfChanged(soundTablePath, soundTableText(soundTable)) && !changed.includes(soundTableFile)) changed.push(soundTableFile);
-  const { segment: seg, inputs: execInputs } = await execSegWithMeta(segFile, root);
+  const seg = await execSeg(segFile, root);
   // 正常执行的 cue 要放的文件都得在表里；段.ts 要是按声音的数分了支、用到收集时没碰到的声音，这里会缺
   const missing = requiredFiles(seg, soundTable).filter((id) => !(id in soundTable.asset));
   if (missing.length) throw new Error(`${segFile}：正常执行用到了收集时没碰到的声音 ${missing.join('、')}（段.ts 按声音的数分了支？），再跑一次 anim cues`);
-  const soundUrlPath = path.join(segDir, soundUrlFile);
-  if (writeIfChanged(soundUrlPath, soundUrlText(requiredFiles(seg, soundTable), env.assetLock))) changed.push(soundUrlFile);
-  const deps = [...new Set([...collected.inputs, ...execInputs, soundTablePath, soundUrlPath])];
-  return { segment: seg, 表: soundTable, changed, deps };
+  if (writeIfChanged(path.join(segDir, soundUrlFile), soundUrlText(requiredFiles(seg, soundTable), env.assetLock))) changed.push(soundUrlFile);
+  return { segment: seg, 表: soundTable, changed };
 };
 
 /**
@@ -246,7 +262,8 @@ export const checkSeg = async (seg: SegmentDef, segDir: string, root: string, en
   try {
     expected = await computeSoundTable(
       seg,
-      [],
+      // 上一镜头起音、旧时长够不到这一段的声音不在最终 cue 里。换音后可能跨进本段，仍要核锁和时长。
+      Object.keys(onDisk.asset),
       {
         ...env,
         getMeasure: (id) => {
@@ -262,9 +279,7 @@ export const checkSeg = async (seg: SegmentDef, segDir: string, root: string, en
     return [`${(e as Error).message}：跑 anim cues`];
   }
   const issues: string[] = [];
-  // 收集模式下 放() 要过的、最后没进 cue 的 id 允许留在表里：只比 cue 用到的那些
-  const onDiskSubset = { asset: Object.fromEntries(Object.keys(expected.asset).map((k) => [k, onDisk.asset[k]])), lines: onDisk.lines };
-  if (JSON.stringify(onDiskSubset) !== JSON.stringify(expected)) issues.push(`${soundTableFile} 和 段.ts 的 cue 对不上（加减了声音、改了台词表或锁里的数）：跑 anim cues`);
+  if (JSON.stringify(onDisk) !== JSON.stringify(expected)) issues.push(`${soundTableFile} 和 段.ts 的 cue 对不上（加减了声音、改了台词表或锁里的数）：跑 anim cues`);
   if (fs.readFileSync(soundUrlPath, 'utf8') !== soundUrlText(requiredFiles(seg, expected), env.assetLock)) issues.push(`${soundUrlFile} 和 段.ts 的 cue 对不上：跑 anim cues`);
   return issues;
 };

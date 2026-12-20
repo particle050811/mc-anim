@@ -1,0 +1,32 @@
+# 两个维度共用同一存档。先建天陨末地，再分别预生成和烘焙。空屿使用游戏自带的浮岛生成器。
+"displayName" = "天陨末地"
+"save" = "天陨末地"
+"server" = "取材服务端"
+"dimension" = "minecraft:the_end"
+"seed" = 12122026
+"generateStructures" = false
+"Forge" = "1.20.1-47.4.10"
+"mods" = ["twilightforest", "create", "iceandfire", "tconstruct", "mantle", "quark", "zeta", "touhoulittlemaid", "mcai"]
+"extraModFiles" = ["citadel-2.6.3-1.20.1.jar"]
+"datapacks" = ["天陨浮岛"]
+
+[["pregen"."tile"]]
+"name" = "主岛至东侧外岛"
+"center" = [1280, 256]
+"halfSide" = [1664, 1152]
+"basis" = "覆盖主岛、环形虚空和东侧外岛，接续从维度全景落到单格的镜头"
+
+["bake"]
+"包维度" = "末地"
+"全高" = true
+"origin" = [0, 0, 0]
+"fill" = "minecraft:end_stone"
+
+[["bake"."faithful"]]
+"name" = "箭雨断面"
+"boxes" = [0, -896, 2959, 1423]
+"provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
+
+[["bake"."pack"]]
+"name" = "天陨末地"
+"source" = "天堂陨落长弓 · 种子 12122026，末地外岛原始地形"

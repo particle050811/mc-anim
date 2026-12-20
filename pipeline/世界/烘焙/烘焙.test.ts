@@ -198,11 +198,11 @@ import path from 'node:path';
 const lib = await loadVoxelLib();
 const 区目录 = path.join(${JSON.stringify(worldDir)}, 'region');
 const 出 = {};
-for (const [name, 全高] of [['露天', undefined], ['露天2', false], ['全高', true], ['全高2', true]]) {
+for (const [name, 全高, keepBottom] of [['露天', undefined], ['露天2', false], ['全高', true], ['全高2', true, false], ['存到底', true, true]]) {
   const dir = path.join(${JSON.stringify(outDir)}, name);
   fs.mkdirSync(dir, { recursive: true });
   const 源 = new RegionSource(区目录, '1', null);
-  await bake({ regions: [[0, 0]], getRegion: (rx, rz) => 源.region(rx, rz), dimension: '下界', origin: [0, 0, 0], fullHeight: 全高, output: dir, lib });
+  await bake({ regions: [[0, 0]], getRegion: (rx, rz) => 源.region(rx, rz), dimension: '下界', origin: [0, 0, 0], fullHeight: 全高, keepBottom, output: dir, lib });
   const pack = new PackBlockSource(dir, lib, name);
   出[name] = { version: dirFingerprint(dir), 海: pack.列(5, 5), caveColumn: pack.列(20, 5) };
 }
@@ -238,6 +238,9 @@ describe.skipIf(!hasBytes)('烘焙 全高（有顶的维度）', () => {
     // 开：整个区段从最低的空当（熔岩底 y 10）往下 4 格起存；熔岩、空腔、基岩顶都在
     const segTuples = (c: Column) => c!.segment.map((s) => [s.state, s.bottom, s.topY]);
     expect(o.全高!.海!.yBottom).toBe(6);
+    expect(o['存到底']!.海!.yBottom).toBe(0);
+    expect(segTuples(o['存到底']!.海).at(-1)).toEqual(['minecraft:netherrack', 0, 9]);
+    expect(segTuples(o['存到底']!.caveColumn).at(-1)).toEqual(['minecraft:netherrack', 0, 39]);
     expect(segTuples(o.全高!.海)).toEqual([
       ['minecraft:bedrock', 120, 127],
       ['minecraft:air', 32, 119],
@@ -340,14 +343,15 @@ for (const [label, threads] of [['t1', 1], ['t4', 4], ['tDefault', undefined]]) 
   const dir = path.join(root, label);
   fs.mkdirSync(dir, { recursive: true });
   const src = new RegionSource(regionDir, '42', null);
-  const res = await bake({ regions, getRegion: (rx, rz) => src.region(rx, rz), dimension: '主世界', origin: [0, 64, 0], output: dir, lib, visible, ...(threads === undefined ? {} : { threads }) });
+  // 默认并发走改写粗级地面需要的中性表暂存，和直接暂存行程的两种并发比成品指纹。
+  const res = await bake({ regions, getRegion: (rx, rz) => src.region(rx, rz), dimension: '主世界', origin: [0, 64, 0], output: dir, lib, visible, ...(threads === undefined ? { beforeFinish: () => {} } : { threads }) });
   results[label] = { version: dirFingerprint(dir), blockFileCount: res.blockFileCount };
 }
 console.log(JSON.stringify(results));
 `;
 
 describe.skipIf(!hasBytes)('烘焙 多线程定稿', () => {
-  it('多块包 1 线程、4 线程、默认并发烘出产物逐字节一致', () => {
+  it('多块包直接暂存行程（1、4 线程）与中性表暂存（默认并发）定稿逐字节一致', () => {
     const worldDir = path.join(tempDir, '多块');
     const chunks: [number, number, (x: number, y: number, z: number) => string][] = [];
     // 4 个不同 4096 米块内的区域（每块 8 个区域宽），各放 2 个区块，带地表起伏与地下封腔

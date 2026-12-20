@@ -1,0 +1,273 @@
+# 本片程序合成的立体声音效，采样率 48 kHz。
+
+[["asset"]]
+id = "音效/天陨/离弦穿云"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "离弦、掠树、穿云和进入星空，最后留出撞击前的一瞬"
+
+[["asset"]]
+id = "音效/天陨/血月碎裂"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "穿入、主裂、高频撕裂、内核低频返场与飞石"
+
+[["asset"]]
+id = "音效/天陨/天际金雨"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "先远后近的成片箭雨"
+
+[["asset"]]
+id = "音效/天陨/熔岩迸裂"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "下界石层与熔岩"
+
+[["asset"]]
+id = "音效/天陨/虚空回震"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "外岛崩解的低频长尾"
+
+[["asset"]]
+id = "音效/天陨/浮岛崩散"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "浮岛撞碎的高频碎屑"
+
+[["asset"]]
+id = "音效/天陨/晨光震地"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "主世界山坡的土石掉落"
+
+[["asset"]]
+id = "音效/天陨/星尘铸成"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "将弓臂送入装配区、旋转汇合和催化闪光"
+
+[["asset"]]
+id = "音效/天陨/水晶蓄势"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "从掌中转弓至离弦的蓄力音景"
+
+[["asset"]]
+id = "音效/天陨/群岛回声"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "末地群岛被打穿时的低频共振和两侧回声"
+
+[["asset"]]
+id = "音效/天陨/日出微风"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "尘土落定，立体声风、碎石和水晶余音"
+
+[["asset"]]
+id = "音效/天陨/星弦回鸣"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "提示框显形时的弦音，收起后接到手心"
+
+[["asset"]]
+id = "音效/天陨/末地折跃"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "低八度扫频和从两侧返回的短回声"
+
+[["asset"]]
+id = "音效/天陨/天岛风铃"
+"category" = "音效"
+"source" = "派生:确定性振荡器和噪声种子+sourcing/天堂陨落长弓/天陨声效.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "空心晶片、风鸣与岛屿碎裂的余音"
+
+[["asset"]]
+id = "音效/天陨/铸台合扣"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "工具方格依次咬合，材料碰响"
+
+[["asset"]]
+id = "音效/天陨/弦光过林"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "成弓的弦振、金属泛音与林间回声"
+
+[["asset"]]
+id = "音效/天陨/掠树破云"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "树梢风压、破云冲击和骤然抽去的高频"
+
+[["asset"]]
+id = "音效/天陨/母星断层"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "撞入母体、壳层起裂和低频返响"
+
+[["asset"]]
+id = "音效/天陨/血月爆响"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/血月爆响.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "壳层爆开的直达声、反射和内核第二击"
+
+[["asset"]]
+id = "音效/天陨/裂隙分流"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "碎片掠镜和箭光分向四界"
+
+[["asset"]]
+id = "音效/天陨/岩顶泄压"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "下界顶层迸裂和熔岩涌出"
+
+[["asset"]]
+id = "音效/天陨/外环俯冲"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "从末地环飞向外岛的变调风声"
+
+[["asset"]]
+id = "音效/天陨/空岛回震"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "末地石的短振和虚空长尾"
+
+[["asset"]]
+id = "音效/天陨/晶层倾泻"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "浮岛晶层解体和高空回声"
+
+[["asset"]]
+id = "音效/天陨/山林塌陷"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "林间土石与深层岩体相继崩落"
+
+[["asset"]]
+id = "音效/天陨/日照林梢"
+"category" = "音效"
+"source" = "派生:确定性模态振动与压力波+sourcing/天堂陨落长弓/电影声场.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "余烬、晨风与可辨的弦音回响"
+
+[["asset"]]
+id = "音效/天陨/血月轰裂"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "母体破口、壳层震裂及内核回击"
+
+[["asset"]]
+id = "音效/天陨/岩海崩腾"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "下界岩层和高温喷发"
+
+[["asset"]]
+id = "音效/天陨/环带闷雷"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "群岛间远处传来的低沉回响"
+
+[["asset"]]
+id = "音效/天陨/空岛炸裂"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "末地岛体的空腔和大块石层崩落"
+
+[["asset"]]
+id = "音效/天陨/晶岩破空"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "高处晶质断面崩开"
+
+[["asset"]]
+id = "音效/天陨/山林轰塌"
+"category" = "音效"
+"source" = "派生:电影声场和血月爆响原创轨+模态共振与独立压缩+sourcing/天堂陨落长弓/爆响厚度.py"
+"license" = "LicenseRef-用户保留"
+"visibility" = "发布"
+"note" = "主世界植被、泥层与基岩合震"
+
+[["asset"]]
+id = "音效/天陨/block.anvil.use"
+"category" = "音效"
+"source" = "提取:天陨锻造声@1374dd7c55cd"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/天陨/block.anvil.use.ogg）"
+
+[["asset"]]
+id = "音效/天陨/tconstruct.little_saw"
+"category" = "音效"
+"source" = "提取:天陨锻造声@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/天陨/tconstruct.little_saw.ogg）"

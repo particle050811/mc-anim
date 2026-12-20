@@ -82,7 +82,8 @@ describe('方块图集', () => {
     expect(source).toContain(`vec2 tc = uv * ${16 * factor}.0;`);
     expect(source).toContain(`lod = mix(lod, ${4 + Math.log2(factor)}.0, farK);`);
   });
-  it('格边长不是 2 的幂就报错（材质.ts 一引就建图集）', async () => {
-    await expect(load(fakeVerticalStrip(24, 3))).rejects.toThrow(/2 的幂/);
+  it('导入材质时不取图，首次使用图集才检查边长', async () => {
+    const { atlas } = await load(fakeVerticalStrip(24, 3));
+    expect(() => atlas.blockAtlas()).toThrow(/2 的幂/);
   });
 });

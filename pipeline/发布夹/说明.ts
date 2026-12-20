@@ -46,9 +46,11 @@ export const entryCommit = (entry: string): string | null => {
 
 export const countPlaceholders = (entry: string) => entry.split(placeholder).length - 1;
 
+// 2026-12-13 本机发布独立完成，后续有 GitHub 留存时再替换该状态，兼容旧的「还没挂」记录。
+const localStatus = '本机发布，未上传。';
 const githubLine = /^(\s*-\s*)(\*\*GitHub\*\*|GitHub 留存)：(.*)$/;
 
-/** 传完以后把 Release 地址写进这一条：「GitHub 留存」那行删掉「还没挂」那句、接上 sentence；没有这行就在条末加一行 */
+/** 传完以后把 Release 地址写进这一条：「GitHub 留存」那行清除本地状态、接上 sentence；没有这行就在条末加一行 */
 export const setGithubLine = (logText: string, folderName: string, sentence: string): string => {
   const e = findEntry(logText, folderName);
   if (!e) throw new Error(`${releaseLogName} 里没有「## ${folderName}」这一条`);
@@ -56,7 +58,7 @@ export const setGithubLine = (logText: string, folderName: string, sentence: str
   const at = lines.findIndex((l, i) => i > e.start && i < e.end && githubLine.test(l));
   if (at >= 0) {
     const [, prefix, label, rest] = githubLine.exec(lines[at]!)!;
-    const kept = rest!.replace(/[^。]*还没挂[^。]*。?/g, '').trim();
+    const kept = rest!.replace(localStatus, '').replace(/[^。]*还没挂[^。]*。?/g, '').trim();
     lines[at] = `${prefix}${label}：${kept ? `${kept}${/[。）)]$/.test(kept) ? '' : '。'}` : ''}${sentence}`;
   } else {
     let last = e.end;
@@ -67,7 +69,6 @@ export const setGithubLine = (logText: string, folderName: string, sentence: str
 };
 
 export type EntryFacts = {
-  work: string;
   folderName: string;
   /** 相对数据根 */
   deliveryFilm: string;
@@ -122,6 +123,6 @@ export const buildEntry = (f: EntryFacts): string => {
     `- 封面：\`${f.coverFile}\`，拷自 \`${f.coverSource}\`。画面和做法：${placeholder}`,
     blurb,
     `- 比上一版改了什么：${f.previous ? placeholder : '第一次发布，没有上一版。'}`,
-    `- GitHub 留存：还没挂（\`anim release upload ${f.work}/${f.folderName}\` 预演，用户点头后加 --apply）。`,
+    `- GitHub 留存：${localStatus}`,
   ].join('\n');
 };

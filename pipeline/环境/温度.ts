@@ -67,9 +67,14 @@ export const readTemperature = (): TempReading => {
   return combineReadings(file ? execText(file, []) : '', execText('notifyutil', ['-g', thermalKey]));
 };
 /** 出帧时采样用，不同步等探针子进程（探针还没编好的第一次会同步编一次 swiftc）。 */
-export const readTempParallel = async (): Promise<TempReading> => {
+export const readTempParallel = async (rootPid?: number): Promise<TempReading & { treeFootprintGiB?: number }> => {
   if (process.platform !== 'darwin') return noTempReading();
   const file = thermalTool();
-  const [chipTempText, thermalText] = await Promise.all([file ? runAsync(file, []) : '', runAsync('notifyutil', ['-g', thermalKey])]);
-  return combineReadings(chipTempText, thermalText);
+  const [chipTempText, thermalText] = await Promise.all([file ? runAsync(file, rootPid ? [String(rootPid)] : []) : '', runAsync('notifyutil', ['-g', thermalKey])]);
+  const parts = chipTempText.trim().split(/\r?\n/);
+  const bytes = rootPid && parts.length === 2 ? Number(parts.shift()) : NaN;
+  return {
+    ...combineReadings(parts[0]!, thermalText),
+    ...(Number.isFinite(bytes) && bytes > 0 ? { treeFootprintGiB: Number((bytes / 1024 ** 3).toFixed(2)) } : {}),
+  };
 };

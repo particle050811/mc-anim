@@ -75,3 +75,46 @@ def test_group_runs_merges_nearby_overlapping():
 def test_crop_box_stays_inside_frame():
     (x0, y0, x1, y1), (cx0, cy0, cx1, cy1) = crop_box([950, 530, 960, 540], 4, 3840, 2160)
     assert (x1, y1) == (3840, 2160) and (cx1, cy1) == (3840, 2160) and cx0 < x0 and cy0 < y0
+
+
+def test_window_cache_preserves_order_and_rechecks_every_changed_neighbor(tmp_path):
+    from anim_py.闪烁 import WindowCache
+
+    def edit(t, lum):
+        if t == 4:
+            lum[20:32, 40:52] += 80
+        if t == 9:
+            lum += 60
+
+    def analyse(frames, cache):
+        d = DEFAULTS
+        return detect(frames, d['thr'], d['radius'], d['maxPulse'], d['minArea'], d['globalFrac'], cache=cache)
+
+    path = tmp_path / '窗口.gz'
+    cold = WindowCache(path, DEFAULTS)
+    frames = list(panning(14, edit))
+    assert analyse(frames, cold) == run(frames)
+    cold.save()
+    hot = WindowCache(path, DEFAULTS)
+    shifted = [(i + 5, lum) for i, lum in frames]
+    assert analyse(shifted, hot) == run(shifted)
+    assert hot.hits == hot.count == 23
+    partial = WindowCache(path, DEFAULTS)
+    frames[6][1][20, 30] += .01  # 即使不改变光流输入的整数亮度，也必须复算
+    assert analyse(frames, partial) == run(frames)
+    assert partial.count - partial.hits == 7  # 三个三帧窗、四个四帧窗
+    assert not WindowCache(path, {**DEFAULTS, 'radius': 2}).windows
+    path.write_bytes(b'broken')
+    assert not WindowCache(path, DEFAULTS).windows
+
+
+def test_window_cache_keeps_recent_results_when_full(tmp_path, monkeypatch):
+    import gzip
+    from anim_py import 闪烁
+    path = tmp_path / '事件.json.gz'
+    cache = 闪烁.WindowCache(path, DEFAULTS)
+    cache.windows = {str(i) * 64: [[], []] for i in range(6)}
+    monkeypatch.setattr(闪烁, 'CACHE_LIMIT', 256)
+    cache.save()
+    assert len(gzip.decompress(path.read_bytes())) <= 256
+    assert list(闪烁.WindowCache(path, DEFAULTS).windows) == ['4' * 64, '5' * 64]

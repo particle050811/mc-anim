@@ -1,3 +1,4 @@
+/// <reference lib="esnext.float16" />
 // 方块网格展开：把 .bin 里留下的面（arrangeFaces 的结果）展开成每个网格的顶点数组。不依赖 three，在方块网格工人（方块网格工人.ts）里跑，
 // 主线程（方块网格.tsx）只拿这些数组建 BufferGeometry 和材质。算式和先后照原来在主线程上的 build，结果逐位一样。
 import type { ArrangeFacesResult, ExtraFaces } from './方块网格补面.ts';
@@ -16,9 +17,9 @@ export type ExpandedMesh = {
   uv: Float32Array;
   col: Float32Array;
   cn: 3 | 4;
-  rect: Float32Array;
-  idx: Uint32Array;
-  /** 可选：每顶点 1 个整数分组号（0 = 永不藏，>=1 = uHideGroup >= 该号时在顶点着色器里裁掉） */
+  rect: Float32Array | Uint16Array;
+  idx: Uint16Array | Uint32Array;
+  sphere: [number, number, number, number];
   hideGroup?: Float32Array;
 };
 
@@ -42,6 +43,36 @@ const inBox = ([x, y, z]: V3, [x0, y0, z0, x1, y1, z1]: number[]) => x > x0 && x
 
 export type ExpandInfo = Pick<BlockMeshInfo, 'layers' | 'vertexBytes' | 'rects'>;
 
+// 图集通常按二的幂对齐。逐项验证压缩后能精确还原原 Float32，非对齐图集或旧浏览器走原宽度。
+const atlasRects = (rects: ExpandInfo['rects']) => {
+  const full = (rects ?? []).map((r) => new Float32Array(r));
+  if (typeof Float16Array !== 'undefined') {
+    const half = full.map((r) => new Float16Array(r));
+    if (half.every((r, i) => r.every((v, k) => Object.is(v, full[i]![k]))))
+      return { ArrayType: Uint16Array, values: half.map((r) => new Uint16Array(r.buffer)) };
+  }
+  return { ArrayType: Float32Array, values: full };
+};
+
+// 静态方块网格没有形变目标。和 three r186 的 computeBoundingSphere 一样先取包围盒中心，
+// 再求最远顶点距离。在工人里算完，主线程不必为每个刚挂上的网格再遍历两遍顶点。
+const meshSphere = (pos: Float32Array): ExpandedMesh['sphere'] => {
+  if (!pos.length) return [0, 0, 0, 0];
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z);
+    x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z);
+  }
+  const x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (z0 + z1) / 2;
+  let max = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const dx = pos[i] - x, dy = pos[i + 1] - y, dz = pos[i + 2] - z;
+    max = Math.max(max, dx * dx + dy * dy + dz * dz);
+  }
+  return [x, y, z, Math.sqrt(max)];
+};
+
 // 自发光的半透明方块（暮色力场）：模型里 forge_data 亮度 15、shade false，游戏里不受光照、按贴图原色画。受光的话夕阳把紫色照成浅粉、高光一盖更透，
 // 后面露天的地方像墙缺了块（6-1-9b 终焉城堡，用户 10-19 指出）。fullbright 盒子里单面的半透明面走不受光照的材质；双面的是盔甲架这类实体，照常受光
 // faces：arrangeFaces 的结果（clearPlants、hide、hideBlocks、timedHideBlocks、patchEdges 已算进去）。返回的先后就是网格挂进场景的先后
@@ -52,19 +83,9 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
   const f32 = aligned ? new Float32Array(data.buffer, data.byteOffset, data.byteLength >> 2) : null;
   const u32 = aligned ? new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2) : null;
   const strideF = stride >> 2;
-  // 把 info.rects 拍成扁平 Float32Array，避免每个顶点走 TypedArray.set(JSArray)
-  let flatRects: Float32Array | null = null;
-  if (info.rects?.length) {
-    flatRects = new Float32Array(info.rects.length * 4);
-    for (let i = 0; i < info.rects.length; i++) {
-      const r = info.rects[i]!;
-      const o = i * 4;
-      flatRects[o] = r[0]!;
-      flatRects[o + 1] = r[1]!;
-      flatRects[o + 2] = r[2]!;
-      flatRects[o + 3] = r[3]!;
-    }
-  }
+  const atlas = atlasRects(info.rects);
+  const flatRects = atlas.values.length ? new atlas.ArrayType(atlas.values.length * 4) : null;
+  if (flatRects) atlas.values.forEach((r, i) => flatRects.set(r, i * 4));
   // 一层里挑出来的这些面（null = 整层）加上另加的面（extra：按方块藏切开的大面、补边补的面）做成一个网格
   const makeMesh = (li: number, keep: number[] | null, ex: ExtraFaces | null, unlit: boolean, under: boolean, keepGroupArr: Uint16Array | null, groupByQuad: Uint16Array | null): ExpandedMesh => {
     const layer = info.layers[li];
@@ -79,8 +100,9 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
     if (layer.name === 'translucent')
       for (let i = 0; i < own * 4 && cn === 3; i++) if (data[layer.byteOffset + (keep ? keep[i >> 2] * 4 + (i & 3) : i) * stride + 23]! < 255) cn = 4;
     const col = new Float32Array(vertCount * cn).fill(1);
-    const rect = new Float32Array(vertCount * 4);
-    const idx = new Uint32Array(quads * 6);
+    const rect = new atlas.ArrayType(vertCount * 4);
+    // WebGL2 将 65535 视为图元重启标记。
+    const idx = quads < 16384 ? new Uint16Array(quads * 6) : new Uint32Array(quads * 6);
     const needHideGroup = !!(keepGroupArr || groupByQuad || ex?.hideGroup);
     const hideGroup = needHideGroup ? new Float32Array(vertCount) : undefined;
     const fast = f32 !== null && u32 !== null && (layer.byteOffset & 3) === 0;
@@ -107,7 +129,7 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
           col[cc + 1] = LIN[data[atB + 21]!]!;
           col[cc + 2] = LIN[data[atB + 22]!]!;
           if (cn === 4) col[cc + 3] = data[atB + 23]! / 255;
-          if (flatRects) {
+          if (hasRect) {
             const rectIdx = u32[atF + 6]!;
             if (rectIdx > 0) {
               const rOff = (rectIdx - 1) * 4;
@@ -193,7 +215,7 @@ export const expandMeshes = (info: ExpandInfo, data: Uint8Array, { keep: keeps, 
       idx[i6 + 4] = firstVert + 2;
       idx[i6 + 5] = firstVert + 3;
     }
-    return { layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx, ...(hideGroup ? { hideGroup } : {}) };
+    return { layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx, sphere: meshSphere(pos), ...(hideGroup ? { hideGroup } : {}) };
   };
   const meshes: ExpandedMesh[] = [];
   info.layers.forEach((layer, li) => {

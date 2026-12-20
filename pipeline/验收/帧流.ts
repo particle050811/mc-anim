@@ -65,10 +65,24 @@ export async function* readStream(cmd: string[], chunkSize: number | null): Asyn
 
 // ffmpeg 的表达式有嵌套预算：连加超过 100 项就报「Cannot allocate memory」退出 244，括号里连的项也占预算。每 10 项包一层括号，深度只随帧数的对数涨
 const itemsPerLevel = 10;
-/** select 用的表达式：n 是这些帧号之一时非 0；escapeComma 为 true 时转义逗号（供 -vf select='…' 单引号外/嵌套场景） */
-export const frameSelectExpr = (frames: readonly number[], escapeComma = false) => {
-  const sep = escapeComma ? '\\,' : ',';
-  let itemExprs = frames.map((f) => `eq(n${sep}${f})`);
+/** select 用的表达式：n 是这些帧号之一时非 0 */
+export const frameSelectExpr = (frames: readonly number[]) => {
+  // 连续帧和等步长采样不必让每个解码帧都遍历上千个 eq。短串保留 eq，避免多余的取余运算。
+  let itemExprs: string[] = [];
+  for (let i = 0; i < frames.length;) {
+    const start = frames[i]!;
+    const step = frames[i + 1]! - start;
+    let end = i;
+    while (end + 1 < frames.length && frames[end + 1]! - frames[end]! === step) end++;
+    if (end - i >= 3 && step > 0) {
+      const range = `between(n,${start},${frames[end]})`;
+      itemExprs.push(step === 1 ? range : `${range}*not(mod(n-${start},${step}))`);
+      i = end + 1;
+    } else {
+      itemExprs.push(`eq(n,${start})`);
+      i++;
+    }
+  }
   while (itemExprs.length > itemsPerLevel) {
     const upperLevel: string[] = [];
     for (let i = 0; i < itemExprs.length; i += itemsPerLevel) upperLevel.push(`(${itemExprs.slice(i, i + itemsPerLevel).join('+')})`);

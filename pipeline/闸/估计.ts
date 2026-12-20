@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { listFiles, readJson } from './文件.ts';
+import { detailFilePart, detailFileTag, listFiles, readJson } from './文件.ts';
 import type { TaskDecl } from './任务.ts';
 /** 表的最后几条（新的在前）；取 返回 null 的行不算。 */
 const tailTableValue = (file: string, readColumn: (cols: string[]) => number | null) => {
@@ -23,10 +23,16 @@ const tailTableValue = (file: string, readColumn: (cols: string[]) => number | n
  */
 export const estimate = (taskDecl: TaskDecl, logRoot: string): number | null => {
     const taskKind = taskDecl.kind ?? 'render', { segment: segmentKey, level: level } = taskDecl;
-    const matchesTag = (label = '') => label.startsWith(taskKind + ':') && (!segmentKey || label.includes('/' + segmentKey + ':')) && (!level || label.endsWith(':' + level));
+    const labelPrefix = taskKind + ':' + (taskDecl.work ? taskDecl.work + '/' : '');
+    const matchesTag = (label = '') => label.startsWith(labelPrefix) && (!segmentKey || label.includes('/' + segmentKey + ':')) && (!level || label.endsWith(':' + level));
     const dir = path.join(logRoot, '渲染明细');
+    // 只对明细写入器的标准文件名预筛；旧名仍读内容。文件名有转义碰撞，最终以 JSON 的标签为准。
+    const prefix = detailFilePart(labelPrefix);
+    const segmentPart = segmentKey && detailFilePart('/' + segmentKey + ':');
     let samples: number[] = [];
     for (const name of listFiles(dir).sort().reverse()) {
+        const tag = detailFileTag(name);
+        if (tag && (!tag.startsWith(prefix) || (segmentPart && !tag.includes(segmentPart)))) continue;
         const d = readJson<{
             label: string;
             summary: {
@@ -35,7 +41,7 @@ export const estimate = (taskDecl: TaskDecl, logRoot: string): number | null => 
                 medianMs: number;
             };
         }>(path.join(dir, name));
-        if (!d || !matchesTag(d.label))
+        if (!d?.summary || !matchesTag(d.label))
             continue;
         samples.push((d.summary.firstFrameMs + Math.max(0, (taskDecl.frameCount ?? d.summary.frameCount) - 1) * d.summary.medianMs) / 1000);
         if (samples.length === 5)

@@ -1,0 +1,27 @@
+{
+  "repo": "particle050811/mc-anim",
+  "label": "assets-v1",
+  "attachments": [
+    {
+      "name": "bytes-c71a45fcfb66.tar",
+      "sha256": "beba95a500abef59e9a04b4efc7a32648f5fff1323b137ce69ac9ee669f14983",
+      "size": 72432640,
+      "bytes": [
+        "140db58f863812ce9624030acbe7a1ab86fb83817e48a42954ba06a258604518",
+        "2075645ab26a07a6b81c7bfb7f85e4bd8aa867343b734ff7687ecf14ed9294ed",
+        "334ae9383ec5a3bcfefdaa9cb6cc961f44035399ee741311c43e6a8785f48f85",
+        "37a56ddaa88a3934f716197c9fc090cea2bbf628d9641463f0a80f73cb3df3c5",
+        "43ba697a39849573d81f969c79d9b29672343dd52d0effb3bc8899625ab131c2",
+        "480db984fcba29d0e92ca38519bc7b3041a26cadb4f54bfd07d28259d9945d13",
+        "4b4757cef1e0824eaad10076ad729b8af1f14cc2f791ababd25b4fd21f6b8649",
+        "4e75f13c70af153a9c0490b503494910fdb6c160b738ceaf34bc5bfb4c1284a9",
+        "99251a545d095329f085b4c67ee170dfeb92aa5c9f72d2ef6e541323d2e209f9",
+        "9ce4ab3948358d563a294b1bf8be9cf47aa733aa52af401a6c58019ff89935f8",
+        "db2db2a8fe41804df408698e179e4bdcd26d8109bda16b3b21045655397beaab",
+        "e35f27258eec60ab157cf7f3a0c23157b5b61edc08dd9e2c89f2318803301e38",
+        "eafd4d3f100920136ba7dd5a615dce3b61ce74555a5e6eae8dbe8267a3a04cba",
+        "f21bf7eedd2792738536ab1b42deac9b527f1ce67501a723faf4587129e4453e"
+      ]
+    }
+  ]
+}

@@ -28,7 +28,8 @@ export const loadMesh = async (voxelLib: VoxelLib, info: Pick<PackageInfo, 'orig
   const [mesh, importSection] = await Promise.all([load<typeof meshModule>('网格.ts'), load<typeof importSectionModule>('导入区段.ts')]);
   ({ skirtGroupStart, groupCount } = mesh);
   const ctx = { info, tables: voxelLib.sectionPack.buildPackTables(info), variesByPos: info.biome.map(voxelLib.biomeColor.variesByPos), cutBoxes: [], flattenAreas: [] };
-  return (d: SectionData): SectionMesh => mesh.buildSectionMesh(importSection.importedSectionVoxels(d, ctx), d.L >= 1);
+  const { buildSectionMesh } = mesh.sectionMesher(voxelLib.blockTable.defaultBlockTable);
+  return (d: SectionData): SectionMesh => buildSectionMesh(importSection.importedSectionVoxels(d, ctx), d.L >= 1);
 };
 
 const sameFace = (a: FaceGroup, i: number, b: FaceGroup, j: number) => {

@@ -49,7 +49,8 @@ ${displacementDecl}
 attribute vec4 tex;
 attribute vec4 col;
 varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vTint; varying vec3 vW; varying float vTop;`;
-const FRAG_HEAD = `
+// 只有真的编译体素材质才需要图集。导入模块时不取图、不解 PNG。
+const fragmentHead = () => `
 uniform sampler2D blockAtlas;
 uniform float selfLight;
 uniform float blockGlow;
@@ -300,7 +301,7 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUnlit;');
     }
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+      .replace('#include <common>', `#include <common>\n${fragmentHead()}`)
       .replace('#include <lights_fragment_end>', terrainLightGainBody)
       .replace('#include <map_fragment>', fragMap(materialClass === '镂空' || materialClass === '花草', materialClass === '花草', materialClass === '实心', materialClass !== '水'))
       // 水的高光是倒影（粗糙度 0.1），不压

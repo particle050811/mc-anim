@@ -18,20 +18,22 @@ import { packWorld } from '../声明.ts';
 import { VisibleEnv, toRecord, recordCovers, type VisibleRecord, type VisibleSettings } from './可见.ts';
 import { blockFiles } from './读区段.ts';
 import { openSectionSource } from './区段源.ts';
+import type { TrainingSections } from './训练暂存.ts';
 import { packMapsEqual, readPackDoc, writePackDoc, type PackDoc } from './包信息.ts';
 import type { TranscodeJob, TranscodeResult } from './转码工人.ts';
 
 /** 默认工作线程数：留 2 核给系统和交互，最少 1 线程（烘焙预读、定稿转码、anim world transcode 共用） */
 export const defaultThreads = () => Math.max(1, os.availableParallelism() - 2);
 
-const runWorkers = async (jobs: TranscodeJob[], threads: number, onProgress: (done: number, total: number) => void) => {
+const runWorkers = async (jobs: TranscodeJob[], threads: number, onProgress: (done: number, total: number) => void, shared?: TrainingSections) => {
   const remaining = [...jobs], results: TranscodeResult[] = [], workers: Worker[] = [];
   const workerCount = Math.min(Math.max(1, Math.trunc(threads)), jobs.length);
   try {
     await Promise.all(
       Array.from({ length: workerCount }, () =>
         new Promise<void>((resolve, reject) => {
-          const w = new Worker(new URL('./转码工人.ts', import.meta.url));
+          // 每个工人只接收一次索引。行程是只读 SharedArrayBuffer，不随工人数和块数倍增。
+          const w = new Worker(new URL('./转码工人.ts', import.meta.url), { workerData: shared });
           workers.push(w);
           w.on('error', reject);
           w.on('message', (m: { done?: true; 错?: string; result?: TranscodeResult }) => {
@@ -74,10 +76,10 @@ const sideFiles = (dir: string) => {
 };
 
 /** 旧目录（格式 1～7）→ 新目录（现行格式）：块文件、包.json、粗图、缺失.tsv，区段重编码。给了 可见 就过可见变换，训练也拿变换后的格子学，包.json 记下 可见 */
-export const transcodeDir = async (oldDir: string, newDir: string, threads: number = defaultThreads(), onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null) => {
+export const transcodeDir = async (oldDir: string, newDir: string, threads: number = defaultThreads(), onProgress: (done: number, total: number) => void = () => {}, visible: VisibleSettings | null = null, shared?: TrainingSections) => {
   const voxelLib = await loadVoxelLib();
   const t0 = performance.now();
-  const source = openSectionSource(voxelLib, oldDir, legacyFill(visible));
+  const source = openSectionSource(voxelLib, oldDir, legacyFill(visible), shared);
   let trainingFull: ReturnType<typeof trainPackModel>, tileNames: string[];
   const doc = source.info, coarsestLevel = source.coarsestLevel;
   try {
@@ -91,7 +93,7 @@ export const transcodeDir = async (oldDir: string, newDir: string, threads: numb
   const modelTable = modelBytes(sectionModel);
   fs.writeFileSync(path.join(newDir, modelFileName), modelTable);
   const trainSec = (performance.now() - t0) / 1000, t1 = performance.now();
-  const result = sumResults(await runWorkers(tileNames.map((fileName) => ({ action: '转' as const, oldDir, 新: newDir, name: fileName, visible, fill: legacyFill(visible) })), threads, onProgress));
+  const result = sumResults(await runWorkers(tileNames.map((fileName) => ({ action: '转' as const, oldDir, 新: newDir, name: fileName, visible, fill: legacyFill(visible) })), threads, onProgress, shared));
   writePackDoc(voxelLib, newDir, { ...doc, coarsestLevel, extra: { ...doc.extra, ...(visible ? { visible: toRecord(visible) } : {}) } });
   for (const f of sideFiles(oldDir)) fs.copyFileSync(path.join(oldDir, f), path.join(newDir, f));
   return { ...training, 训练秒: trainSec, transcodeSec: (performance.now() - t1) / 1000, modelBytesCount: modelTable.length, modelClassCount: sectionModel.classes, transformCounts: result };

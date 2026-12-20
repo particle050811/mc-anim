@@ -16,12 +16,13 @@ import { packManifest, terrainPolicies } from '../世界/版本.ts';
 import { config } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { runCmd, tryRun } from '../环境/子进程.ts';
-import { computeRepoBundle } from './随仓库.ts';
+import { readAssetRegistryBoth } from '../资产/资产表.ts';
+import { computeRepoBundle, type BundleSet } from './随仓库.ts';
 import { terrainDir, readReleaseLock, missingAttachmentCount, type ReleaseLock, type Attachment } from './发布锁.ts';
 
 export const releaseTableName = '随发布.toml';
 /** filmTag：成片发布夹挂 Release 的 tag 前缀，tag = <filmTag>-<夹名的 UTC 月日-时分>（anim release upload，.agents/memory/决策/0020-发布命令.md）；只有字节要发的作品可以不写 */
-export type ReleaseManifest = { repo: string; label: string; segment: string[]; filmTag?: string };
+export type ReleaseManifest = { repo: string; label: string; segment: string[]; filmTag?: string; localOnlyLicenses?: string[] };
 
 /** GitHub 一个 Release 附件要小于 2 GiB */
 export const attachmentLimitBytes = 2 * 1024 ** 3;
@@ -35,7 +36,9 @@ export const readReleaseManifest = (text: string): ReleaseManifest => {
   if (!Array.isArray(d.segment) || !d.segment.length || d.segment.some((x) => typeof x !== 'string' || !x)) throw new Error(expectedShape);
   // tag 和附件名都从它来：GitHub 会改掉附件名里的非 ASCII，所以只许小写 ASCII
   if (d.filmTag !== undefined && (typeof d.filmTag !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(d.filmTag))) throw new Error(`${releaseTableName} 的 "filmTag" 只用小写 ASCII 字母、数字和 -（成片 Release 的 tag 前缀，如 "film-huiyi"）`);
-  return { repo: d.repo, label: d.label, segment: d.segment as string[], ...(typeof d.filmTag === 'string' ? { filmTag: d.filmTag } : {}) };
+  const localOnly = d.localOnlyLicenses;
+  if (localOnly !== undefined && (!Array.isArray(localOnly) || !localOnly.length || localOnly.some((x) => typeof x !== 'string' || !/^LicenseRef-[^\s()]+$/.test(x)))) throw new Error(`${releaseTableName} 的 "localOnlyLicenses" 要列出仅限本机的 LicenseRef 标识`);
+  return { repo: d.repo, label: d.label, segment: d.segment as string[], ...(typeof d.filmTag === 'string' ? { filmTag: d.filmTag } : {}), ...(localOnly ? { localOnlyLicenses: localOnly } : {}) };
 };
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
@@ -83,9 +86,35 @@ export const terrainToRelease = (packs: string[], terrainTable: Record<string, T
   return { terrain, issues };
 };
 
-/** 按当前代码算这一版该发什么：随仓库同一个集合的 store 字节、私有/ 库里可见性不是私有的字节（可见性私有的不发），加段声明的地形包（terrainToRelease） */
+/** 四界篇有些原件只供本机提取。按作品指定许可，复合许可取交集，同一份字节换了 id 或库也不能带出。 */
+export const separateLocalAssets = (
+  bundle: Pick<BundleSet, 'files' | 'privateLibItems' | 'privateFiles' | 'issues'>,
+  entries: ReadonlyMap<string, { license: string }>,
+  localOnly: string[],
+) => {
+  const blocked = new Set<string>();
+  const licenses = new Set(localOnly);
+  const maps = [bundle.files, bundle.privateLibItems];
+  for (const items of maps) for (const [sha, item] of items) for (const id of item.ids) {
+    const entry = entries.get(id);
+    if (!entry) bundle.issues.push(`无法核对「${id}」的分发许可，资产表没有登记`);
+    else if (entry.license.split(/[\s()]+/).some((term) => licenses.has(term))) blocked.add(sha);
+  }
+  for (const items of maps) for (const sha of blocked) {
+    const item = items.get(sha);
+    if (!item) continue;
+    bundle.privateFiles.push(...item.ids);
+    items.delete(sha);
+  }
+};
+
+/** 用同一份集合生成发布锁并做发布检查，作品登记的本机许可只影响附件，不动渲染所用的资产锁。 */
 export const computeExpectedRelease = async (c: CheckContext, releaseTable: ReleaseManifest): Promise<ExpectedRelease> => {
   const bundleSet = await computeRepoBundle(c, releaseTable.segment);
+  if (releaseTable.localOnlyLicenses) {
+    const entries = readAssetRegistryBoth(c.absPath(c.workDir), c.absPath('assets/registry')).entryMap;
+    separateLocalAssets(bundleSet, entries, releaseTable.localOnlyLicenses);
+  }
   const picked = terrainToRelease(bundleSet.terrain, readTerrainTable());
   const issues = [...bundleSet.issues, ...picked.issues];
   const terrainPacks = picked.terrain;

@@ -7,19 +7,27 @@
   mcai input on|off             默认 off：游戏窗口隐藏、鼠标键盘不生效；on：显示窗口，人自己进去操作
   mcai meta <截图.png>          读截图里存的机位、FOV、时间、天气
 
+  像玩家一样操作（窗口藏着、输入锁着也生效，测模组用；详见 MANUAL.md「像玩家一样操作」）：
+  mcai press key=<按键映射> state=down|up|tap [ticks=N]   按住/松开/点按，attack、use、sneak、hotbar.1 或模组映射的完整名
+  mcai look yaw=<度> pitch=<度> | at=x,y,z [ticks=N]      转视角（不切旁观），ticks 内平滑转过去
+  mcai wait ticks=N                                        等 N 个客户端刻
+  mcai slot [index=<格> button=left|right shift=1]         点容器界面的格子，不给 index 只列格子
+  mcai shoot out=<png> gui=1                               连手、准星、物品栏、开着的界面一起拍
+  mcai video op=start out=<mp4> [quality=share|4k60]       逐帧录像（默认分享版 1080p60，4k60 同成片档），op=stop 出片；节奏要准写进一个 batch
+
   mcai game start [world=<存档>|server=<地址>] [offline=<玩家名>] [timeout=300] [idle=30] [live=1|--live]
                                 空闲 idle 分钟没收到 mcai 请求，游戏自己存档退出（默认 30，0 不自动退出；input on 期间不算）
                                 进存档后默认冻结世界（record 时自己解冻、录完冻回去）；live=1 不冻，世界照常运转
-  mcai game stop | status | log [n=40]
+  mcai game stop [graceful=1] | status | log [n=40]   graceful=1 核对游戏 PID 后只请求正常退出，不补发终止信号
   mcai game instances           列出所有实例：端口、是否在运行、开着哪个存档
   mcai game newinstance name=<实例名> [from=取材客户端]   复制出一个新实例（同一批模组，另一个端口），给另一个 Agent 用
   mcai game copyworld name=<存档名> from=<世界> [overwrite=1]   把世界复制成片场存档；from 写取材服务端下的世界名，或世界目录的路径
-  mcai build                    编译 mod 并装进所有实例和取材服务端的 mods/（游戏开着的话要重启才生效）
+  mcai build [instance=<实例名>]  指定时只装进该 1.20.1 实例，不碰其他实例和服务端；不指定时同步取材环境
   mcai server stop server=<服务端目录名|路径> [timeout=300]
                                 停取材服务端：走 RCON 发 stop、等它存完盘退出；没开 RCON 时 Mac/Linux 发 SIGTERM（Forge 收到也会存盘退出）
 
 多个 Agent 同时取材：一个 Agent 一个实例，互不影响（各有各的镜头、世界、撤销栈）。
-  MCAI_INSTANCE=<实例名> mcai ...   所有子命令都对这个实例生效（默认 取材客户端）
+  MCAI_INSTANCE=<实例名> mcai ...   选择要操作的实例（默认 取材客户端）。build 只装一个实例须显式写 instance=...
 几个 Agent 共用一个实例也行，动作会排队一个个做；要保证“摆机位 + 截图”不被别人插队，写进同一个 batch。
 
 只读环境变量，不推算本机路径（在 mc-anim 仓库里用 anim mcai，按 anim 配置传）：
@@ -27,7 +35,7 @@
   MCAI_MOD_DIR mod 工程（默认本文件旁的 ../mod）；MCAI_TIME_LOG 耗时记录（不给就只打到 stderr）
   MCAI_ONE_CLIENT=1 已有别的实例的游戏开着就不再起（两个客户端同时开会抢内存显存）
 """
-import json, os, re, shlex, shutil, signal, socket, struct, subprocess, sys, time, urllib.error, urllib.request
+import json, os, re, shlex, shutil, signal, socket, struct, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
 
 IS_MAC = sys.platform == "darwin"
@@ -319,7 +327,9 @@ def processes(instance=None):
     instance = instance or INSTANCE
     game, prism = [], []
     for pid, cmd in process_list():
-        if f"实例/{instance}/natives" in cmd:
+        # 排查关停时，核对路径的 shell 命令本身也可能含有 natives。只认启动 Java 的那一行。
+        executable = cmd.partition(" -")[0].strip('" ')
+        if f"实例/{instance}/natives" in cmd and Path(executable).name.lower() in ("java", "java.exe", "javaw.exe"):
             game.append(pid)
         # 实例名按整个参数比：「取材客户端」不能把「取材客户端2」的 Prism 也认成自己的
         elif "prismlauncher" in cmd.lower().replace(" ", "") and f"--launch {instance} " in cmd + " ":
@@ -329,7 +339,7 @@ def processes(instance=None):
 
 def try_ready():
     try:
-        return call("ready", timeout=5)["result"]
+        return call("ready", timeout=5).get("result")
     except (NotRunning, TimeoutError, OSError):
         return None
 
@@ -439,19 +449,32 @@ def game_start_locked(opts):
     sys.exit(f"等了 {opts.get('timeout', 300)} 秒还没就绪（{last}）。mcai game log 看日志；卡在界面上用 mcai click / mcai closescreen")
 
 
-def game_stop():
+def game_stop(graceful=False):
     game, prism = processes()
     if not game and not prism:
         print("游戏没在运行")
         return
+    # 测关停时必须能分辨“游戏自己退”和“外部收掉”。不同副本可能沿用同一端口，先用进程回执认领。
+    if graceful:
+        ready = try_ready()
+        if len(game) != 1 or not ready or ready.get("pid") != game[0]:
+            sys.exit(f"无法确认端口 {PORT} 属于实例「{INSTANCE}」的游戏，未发送退出请求")
     try:
-        call("quit", timeout=5)  # 走游戏自己的退出流程，存档能正常保存
+        reply = call("quit", timeout=5)  # 走游戏自己的退出流程，存档能正常保存
+        if graceful and not reply.get("ok"):
+            sys.exit("退出请求失败，未强制终止：" + reply.get("error", "未知错误"))
     except (NotRunning, TimeoutError, OSError):
-        pass
+        if graceful:
+            sys.exit("未收到退出请求的回执，未强制终止。请用 game status 核对进程")
     deadline = time.time() + 60
     while time.time() < deadline and processes()[0]:
         time.sleep(1)
     game, prism = processes()
+    if graceful:
+        if game:
+            sys.exit(f"游戏尚未正常退出，未强制终止：{game}")
+        print("游戏进程已自行退出" + (f"，启动器仍在运行：{prism}" if prism else ""))
+        return
     # 接口不通（卡在加载、崩溃对话框）或一分钟没退干净，才直接结束进程；游戏退了以后 Prism 的壳也一并收掉
     for pid in game + prism:
         terminate(pid)
@@ -539,7 +562,47 @@ def game_copyworld(opts):
     print(f"已复制 {src} → {dst}\n进游戏：mcai game start world={opts['name']}")
 
 
-def build():
+def build_targets(opts):
+    # 单实例测试常用不同版本或私有夹具。拼错参数时不能意外走全量安装。
+    if opts.keys() - {"instance"}:
+        sys.exit("用法：mcai build [instance=<实例名>]")
+    names = instances()
+    if "instance" in opts:
+        target = opts["instance"]
+        if target not in names:
+            sys.exit(f"没有实例「{target}」，未安装")
+        names = [target]
+    targets = []
+    for name in names:
+        pack = INSTANCES_DIR / name / "mmc-pack.json"
+        try:
+            components = json.loads(pack.read_text(encoding="utf-8"))["components"]
+        except (OSError, ValueError, KeyError) as e:
+            if "instance" in opts:
+                sys.exit(f"无法确认「{name}」的游戏版本，未安装：{e}")
+            print(f"跳过「{name}」，无法确认游戏版本：{e}")
+            continue
+        version = next((c.get("version") for c in components if c.get("uid") == "net.minecraft"), None)
+        if version == "1.20.1" and any(c.get("uid") == "net.minecraftforge" for c in components):
+            targets.append(name)
+        elif "instance" in opts:
+            sys.exit(f"实例「{name}」不是 Forge 1.20.1，未安装")
+    return targets
+
+
+def install_jar(jar, mods):
+    # 临时文件和目标放在同一个文件系统。拷贝中断时，旧包还能照常启动。
+    with tempfile.TemporaryDirectory(dir=mods) as directory:
+        staged = Path(directory) / jar.name
+        shutil.copy2(jar, staged)
+        staged.replace(mods / jar.name)
+    for old in mods.glob("mcai-*.jar"):
+        if old.name != jar.name:
+            old.unlink()
+
+
+def build(opts):
+    targets = build_targets(opts)
     java_home = default_java_home()
     if java_major(java_home) < 17:
         sys.exit(f"编译要 JDK 17，现在的是 {java_home or '（没找到 java）'}：设 MCAI_JAVA_HOME（anim 配置 ANIM_JAVA_HOME）")
@@ -549,21 +612,18 @@ def build():
     if r.returncode != 0:
         sys.exit("编译失败")
     jar = max((MOD_DIR / "build" / "libs").glob("mcai-*.jar"), key=lambda p: p.stat().st_mtime)
-    # 所有实例都装同一版：实例之间只差端口和存档
-    for name in instances():
+    for name in targets:
         mods = INSTANCES_DIR / name / ".minecraft" / "mods"
-        for old in mods.glob("mcai-*.jar"):
-            old.unlink()
-        shutil.copy2(jar, mods / jar.name)
+        install_jar(jar, mods)
         print(f"已安装 {jar.name} → {mods}")
         if processes(name)[0]:
             print(f"实例「{name}」的游戏正开着，要 mcai game stop 再 start 才会用上新版本")
+    if "instance" in opts:
+        return
     # 每个取材服务端（暮色的 取材服务端、主世界的 取材服务端-主世界）也装同一版：暮色放大 4 倍的世界由服务端预生成、客户端的集成服务端补生成，
     # 两边的地标网格必须一致（见 MANUAL.md「暮色森林放大 4 倍」）；读方块碰上调色板扩容就重读的修复对哪个世界的预生成都要有
     for server_mods in sorted(ROOT.glob("取材服务端*/mods")):
-        for old in server_mods.glob("mcai-*.jar"):
-            old.unlink()
-        shutil.copy2(jar, server_mods / jar.name)
+        install_jar(jar, server_mods)
         print(f"已安装 {jar.name} → {server_mods}（服务端开着的话要重启才会用上）")
 
 
@@ -729,7 +789,9 @@ def dispatch(argv):
         if sub == "start":
             game_start(opts)
         elif sub == "stop":
-            game_stop()
+            if opts and opts != {"graceful": "1"}:
+                sys.exit("用法：mcai game stop [graceful=1]")
+            game_stop(graceful=opts.get("graceful") == "1")
         elif sub == "status":
             game_status()
         elif sub == "log":
@@ -743,7 +805,7 @@ def dispatch(argv):
         else:
             sys.exit("用法：mcai game start|stop|status|log|copyworld|instances|newinstance")
     elif argv[0] == "build":
-        build()
+        build(parse_kv(argv[1:]))
     elif argv[0] == "server":
         if argv[1:2] != ["stop"]:
             sys.exit("用法：mcai server stop server=<服务端目录名|路径> [timeout=300]")

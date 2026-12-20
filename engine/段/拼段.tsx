@@ -2,8 +2,9 @@
 // 截里的组件看到的时间和单独渲那一段时一样。帧位和截里的时钟在 拼段时序.ts（加载计划照它换时钟）。
 // 每秒：从、到 以 1/每秒 秒为一格（截表直接写秒的给 1），按 Composition 帧率换算，可以落在两帧之间。
 import React, { useEffect } from 'react';
-import { Sequence } from 'remotion';
-import { useFrameRate, useOutputFrame } from './时间.tsx';
+import { Internals, Sequence } from 'remotion';
+import { useCurrentSec, useFrameRate, useOutputFrame } from './时间.tsx';
+import { NextCanvasFrame } from './画布复用.ts';
 import { stitchSpans, type Clip, type ClipSpan } from '../core/拼段时序.ts';
 
 export type { Clip } from '../core/拼段时序.ts';
@@ -28,13 +29,20 @@ const PreloadNext: React.FC<{ spans: readonly ClipSpan<PictureCut>[] }> = ({ spa
 };
 
 export const SegmentStitch: React.FC<{ cuts: readonly PictureCut[]; perSec: number }> = ({ cuts, perSec: perSec }) => {
-  const spans = stitchSpans(cuts, perSec, useFrameRate());
+  const fps = useFrameRate();
+  const spans = stitchSpans(cuts, perSec, fps);
+  // 内外层先切的那个决定何时再用跨画布网格。切点落在两帧间时保守留到前一帧，避免浮点误差漏留。
+  const outside = React.useContext(NextCanvasFrame);
+  // 加载计划用整段的帧号，内层时钟带着 Sequence 起点和 trimBefore，不能先取整。
+  const origin = Internals.useTimelinePosition() - useCurrentSec() * fps;
   return (
     <>
       {spans.some((s) => s.cut.preload) && <PreloadNext spans={spans} />}
-      {spans.map(({ cut: { segment: segKey, 从: fromSec, dest: toSec, picture: Part }, from, durationInFrames, trimBefore }) => (
+      {spans.map(({ cut: { segment: segKey, 从: fromSec, dest: toSec, picture: Part }, from, durationInFrames, trimBefore }, index) => (
         <Sequence key={`${segKey}:${fromSec}`} name={`${segKey} [${fromSec}, ${toSec})`} from={from} durationInFrames={durationInFrames} trimBefore={trimBefore}>
-          <Part />
+          <NextCanvasFrame.Provider value={Math.min(outside, Math.floor(origin + (spans[index + 1]?.from ?? Infinity)))}>
+            <Part />
+          </NextCanvasFrame.Provider>
         </Sequence>
       ))}
     </>

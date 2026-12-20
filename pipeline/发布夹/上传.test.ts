@@ -94,7 +94,11 @@ describe('anim release upload 预演', () => {
     expect(/^[\x21-\x7e]+$/.test(p.tarName)).toBe(true);
     // 预演只查不做
     expect(calls).toEqual([]);
-    expect(formatPlan(p, false).join('\n')).toMatch(/预演[\s\S]*--latest=false[\s\S]*✓ check assets --release/);
+    const preview = formatPlan(p, false).join('\n');
+    expect(preview).toContain('只读');
+    expect(preview).toContain('本版授权');
+    expect(preview).not.toContain('每次先问用户');
+    expect(preview).toMatch(/预演[\s\S]*--latest=false[\s\S]*✓ check assets --release/);
   });
 
   it('提交 GitHub 上没有就挂 main、说明里写实际的提交；--commit 覆盖 00-说明 的', async () => {

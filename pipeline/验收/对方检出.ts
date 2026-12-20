@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isWindows } from '../环境/配置.ts';
 import { codeRoot, currentCheckout } from '../环境/路径.ts';
+import { openTempCheckout } from '../环境/开worktree.ts';
 import { runTee } from '../环境/子进程.ts';
 import { ancestorLockEnv } from '../闸/闸.ts';
 import { fullStillEnv } from '../渲/设置.ts';
@@ -65,4 +66,49 @@ export const runStillThere = async (c: Checkout, work: string, args: string[]): 
   const dir = [...r.stdout.matchAll(/^静帧在 (.+)$/gm)].at(-1)?.[1]?.trim();
   if (!dir || !fs.existsSync(dir)) throw new Error(`${c.label} 那边的 anim still 没打出「静帧在 <目录>」，找不到它出的图`);
   return dir;
+};
+
+type StillQuery = { key: string; frames: readonly number[] };
+
+// 两边先按本检出解析出的段键和帧序对齐。旧 CLI 不识别步长，连续帧合回闭区间以免参数过长。
+const frameRanges = (frames: readonly number[]) => {
+  const parts: string[] = [];
+  for (let i = 0; i < frames.length; i++) {
+    const start = frames[i]!;
+    while (frames[i + 1] === frames[i]! + 1) i++;
+    parts.push(start === frames[i] ? String(start) : `${start}-${frames[i]}`);
+  }
+  return parts.join(',');
+};
+
+export const stillSourceCalls = (queries: readonly StillQuery[], flags: readonly string[], grouped: boolean) => {
+  const rows = queries.map((q) => [q.key, frameRanges(q.frames)]);
+  if (!grouped || rows.length < 2) return rows.map((r) => [...r, ...flags]);
+  return [[...rows[0]!, ...rows.slice(1).flatMap(([key, frames]) => ['--also', `${key}:${frames}`]), ...flags]];
+};
+
+/** reuse 给的是原渲的提交号。整批共用同一个临时检出，旧版不能合批就逐段调它自己的 still。 */
+export const compareStillSource = async (target: string, work: string, queries: readonly StillQuery[], flags: string[], topic: string) => {
+  let other: Checkout;
+  let temporary: Awaited<ReturnType<typeof openTempCheckout>> | undefined;
+  try {
+    other = resolveCheckout(target);
+  } catch (error) {
+    if (!/^[0-9a-f]{7,40}$/i.test(target) && target !== 'main') throw error;
+    if (target === 'main' && selfLabel() === 'main') throw error;
+    const commit = execFileSync('git', ['-C', codeRoot(), 'rev-parse', '--verify', '--end-of-options', target + '^{commit}'], { encoding: 'utf8' }).trim();
+    temporary = await openTempCheckout(commit);
+    other = { dir: temporary.dir, label: commit.slice(0, 12) };
+  }
+  try {
+    const cli = path.join(other.dir, 'pipeline', '渲', '命令.ts');
+    const grouped = queries.length > 1 && fs.existsSync(cli) && fs.readFileSync(cli, 'utf8').includes('--also 段:帧号');
+    const dirs: string[] = [];
+    for (const args of stillSourceCalls(queries, flags, grouped)) {
+      dirs.push(await runStillThere(other, work, [...args, '--to-preview', `工作-${topic}-${other.label}`]));
+    }
+    return { dirs, label: other.label };
+  } finally {
+    temporary?.close();
+  }
 };

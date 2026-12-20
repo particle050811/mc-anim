@@ -17,11 +17,13 @@ export type VoxelSource = {
   // 预取：要用的区段（这一帧的，或照加载计划替后几帧备的），没取到的开始取，返回取齐的 Promise；都在手上返回 undefined（体素世界据此决定同步建还是先等）。
   // 预取不记地形用量：画面真用到的由体素世界另调 `recordUse`（照计划备的不一定是这个世界画的，同一个包的计划是各画布并起来的）
   sections: (section: SectionId) => VoxelGrid | null;
-  prefetch?: (qs: SectionId[], onReady?: (section: SectionId) => void) => Promise<void> | undefined;
   /** 按页面计划即时释放本页不再使用的解压区段与体素块，降低峰值内存 */
   evictDone?: (isDone: (sectionKey: string) => boolean) => void;
   /** 本机磁盘区段网格缓存键（确定性纯函数：地形包版本 + 挖洞/平整/水位 + 区段键 + 实心树叶），缺省不走盘缓存 */
   meshCacheKey?: (section: SectionId) => string;
+  prefetch?: (qs: SectionId[]) => Promise<void> | undefined;
+  // 导入包可在前一批建网时继续解下一批。返回的读取器按 qs 顺序每次交出一块，空区段返回 null。
+  openStream?: (this: VoxelSource, qs: SectionId[]) => () => Promise<VoxelGrid | null>;
   recordUse?: (qs: SectionId[]) => void;
   // 转交：`区段` 每次返回新建的体素块、自己不留着，体素世界把它转交给网格工人（不拷贝，交完这边就用不了了）
   transferOwnership?: boolean;
@@ -41,7 +43,7 @@ export type PaletteEntry = { v: number; c: RGB };
 // 挖空（可选）：导入地形挖地标时整列挖空的列（下标 y * nx + x，1 = 挖之前有方块、挖完一块不剩），见 lib/体素/导入地形.ts 的 建地形
 // 海底抬高（可选）：区段包的海底层（engine/voxel/区段包.ts「海底层」），下标同 挖空，这列最高那块整格方块的顶面往上抬 值/16 格，网格见 网格.ts
 // 游戏原点（可选）：区段包的 原点 [ox, oy, oz]（区段包.ts 文件头），给了的话第 0 级照游戏按方块坐标挑随机模型（网格.ts、方块随机.ts）；自己生成的地形不给
-export type VoxelGrid = { nx: number; ny: number; nz: number; cell: number; origin: [number, number, number]; vox: Uint16Array; palette: PaletteEntry[]; waterLevel?: number; carveMask?: Uint8Array; floorRaise?: Uint8Array; gameOrigin?: [number, number, number] };
+export type VoxelGrid = { nx: number; ny: number; nz: number; cell: number; origin: [number, number, number]; vox: Uint16Array | Uint8Array; palette: PaletteEntry[]; waterLevel?: number; carveMask?: Uint8Array; floorRaise?: Uint8Array; gameOrigin?: [number, number, number] };
 
 const { opaque: OPAQ, leaf: LEAF } = blockProps;
 // 位序：一个数的各位隔两位摊开（第 b 位放到第 3b 位），三个轴交错成粗格子里的位序

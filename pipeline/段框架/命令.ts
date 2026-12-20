@@ -8,7 +8,8 @@ import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { workName, workRoot } from '../环境/作品.ts';
-import { dataRoot } from '../环境/配置.ts';
+import { dataRoot, isWindows } from '../环境/配置.ts';
+import { commandLineText } from '../环境/命令文本.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
 import { readLineTable } from '../合成/台词落点.ts';
 import type { ManifestEntry } from '../../engine/段/清单条目.ts';
@@ -16,6 +17,7 @@ import type { SegmentDef } from '../../engine/段/段定义.ts';
 import { isFrameworkSegDir, freshExec, collectExec, checkSeg, generateSeg, type GenerateEnv } from './生成.ts';
 import { isFrameworkSeg } from '../../engine/段/窗口段.ts';
 import { getAudioMeasure, knownAudioMeasure } from './音频数.ts';
+import { prepareCueProbes } from './声音快检.ts';
 import { newWork, newSegment, type SceneLegacySeg } from './新作品.ts';
 import { loadAllSegments } from '../清单/清单.ts';
 
@@ -35,14 +37,28 @@ export const segFrameCommands: Record<string, Command> = {
       const filmSegments = m.manifest.filter((t) => t.章 !== '核对');
       const segDirOf = (segKey: string) => path.join(workDir, ...m.segDir(segKey).split('/'));
       const matchesEntry = (t: ManifestEntry) => !p.位置.length || p.位置.some((x) => [t.key, m.segmentName(t), m.segmentCode(t.key), String(t.章), `${workName()}/${t.key}`].includes(x));
-      // 看不出的在收集模式下执行一遍判断（表过期时 放() 也不抛），老段执行完不是框架段就跳过
+      const selected = m.manifest.filter(matchesEntry);
+      const checkOnly = p.toggles.has('--check');
+      // 每条命令独立打一次临时包，不沿用上次检查结果。缺表、加载失败和第一次写表后，回到逐段重新执行。
+      let probes = await prepareCueProbes(root, selected.map((t) => segDirOf(t.key)), assetLock).catch(() => undefined);
+      const readShared = async (dir: string) => {
+        try {
+          return await probes?.read(dir);
+        } catch {
+          // 共用依赖可能只求值了一部分，不能让下一段读到失败后的模块状态。
+          probes = undefined;
+        }
+      };
+      const read = async (dir: string) => await readShared(dir) ?? (await freshExec(path.join(dir, '段.ts'), root)).default as SegmentDef;
+      // 看不出的旧段正常读取即可判断。表过期可能读不出，再用独立的收集模式判断。
       const candidates: ManifestEntry[] = [];
-      for (const t of m.manifest.filter(matchesEntry)) {
+      for (const t of selected) {
         const segDir = segDirOf(t.key);
         if (isFrameworkSegDir(segDir)) candidates.push(t);
         else if (fs.existsSync(path.join(segDir, '段.ts'))) {
           try {
-            if (isFrameworkSeg((await collectExec(path.join(segDir, '段.ts'), root)).segment)) candidates.push(t);
+            const segment = await readShared(segDir) ?? (await collectExec(path.join(segDir, '段.ts'), root)).segment;
+            if (isFrameworkSeg(segment)) candidates.push(t);
           } catch {
             // 执行出错的老段由 anim check 的 加载 规则报，这里不管
           }
@@ -53,21 +69,28 @@ export const segFrameCommands: Record<string, Command> = {
       for (const t of candidates) {
         const segFile = path.join(segDirOf(t.key), '段.ts');
         const i = filmSegments.findIndex((x) => x.key === t.key);
-        const prevSeg = async (): Promise<SegmentDef | undefined> => (i > 0 ? ((await freshExec(path.join(segDirOf(filmSegments[i - 1]!.key), '段.ts'), root)).default as SegmentDef) : undefined);
+        const prevSeg = async () => i > 0 ? read(segDirOf(filmSegments[i - 1]!.key)) : undefined;
         const env: GenerateEnv = { assetLock, lineTable, getMeasure: (id) => getAudioMeasure(id, assetLock[id], dataRoot()), prevSeg };
         try {
-          if (p.toggles.has('--check')) {
-            const seg = (await freshExec(segFile, root)).default as SegmentDef;
+          if (checkOnly) {
+            const seg = await read(path.dirname(segFile));
             const issues = await checkSeg(seg, path.dirname(segFile), root, { ...env, getMeasure: (id) => knownAudioMeasure(assetLock[id], dataRoot()) });
             issueCount += issues.length;
             console.log(`${issues.length ? '✗' : '✓'} ${t.key}${issues.map((x) => `\n    ${x}`).join('')}`);
           } else {
-            const r = await generateSeg(segFile, root, env);
+            const current = await probes?.unchanged(path.dirname(segFile), env).catch(() => {
+              probes = undefined;
+              return undefined;
+            });
+            const r = current ?? await generateSeg(segFile, root, env);
+            if (r.changed.length) probes = undefined;
             for (const f of r.changed) runRecord.artifacts.push(relativeToCodeRoot(path.join(path.dirname(segFile), f)));
             const soundCount = r.segment.sound?.length ?? 0;
             console.log(`${r.changed.length ? '✎' : '✓'} ${t.key}：${soundCount} 条 cue，${Object.keys(r.表.asset).length} 个声音文件${r.changed.length ? `，写了 ${r.changed.join('、')}` : '，没变'}`);
           }
         } catch (e) {
+          // generateSeg 可能已补了一份表才在下一步报错。
+          probes = undefined;
           issueCount++;
           console.log(`✗ ${t.key}：${(e as Error).message}`);
         }
@@ -97,9 +120,11 @@ export const segFrameCommands: Record<string, Command> = {
         runRecord.artifacts.push(relativeToCodeRoot(f));
         console.log(`+ ${relativeToCodeRoot(f)}`);
       }
-      if (targetKind === 'work') console.log(`\n下一步：anim --work ${name} cues，再 anim --work ${name} still 核对-起步 0 --to-preview 工作-${name}起步`);
-      else if (name!.startsWith('核对-')) console.log(`\n下一步：改 视图.ts 的视图表、画面.tsx，anim still ${name} 0 --to-preview 工作-${name}`);
-      else console.log(`\n下一步：改 段.ts 的窗口和 cue、画面.tsx，跑 anim cues ${name}`);
+      // 模板已有空表，出图会检查更新。显式保留作品名，避免下一条命令读到本机默认的另一部作品。
+      const work = targetKind === 'work' ? name! : workName();
+      const key = targetKind === 'work' ? '核对-起步' : name!;
+      if (targetKind === 'seg') console.log(key.startsWith('核对-') ? '在 视图.ts 调整机位，在 画面.tsx 改画面。' : '在 段.ts 调整窗口和声音，在 画面.tsx 改画面。出图时会自动更新声音表。');
+      console.log(`\n${commandLineText([isWindows ? '.\\anim.cmd' : './anim', '--work', work, 'still', key, '0', '--to-preview', `工作-${work}-${key}`])}`);
     },
   },
 };

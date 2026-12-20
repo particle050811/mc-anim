@@ -15,7 +15,7 @@ import { frameCheckDir } from '../环境/作品数据.ts';
 import { dataRoot } from '../环境/配置.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import { fillBytesAndReport } from '../分发/随仓库.ts';
-import { estimateTiming, type RunRecord } from '../运行记录/记录.ts';
+import { timingEstimator, type RunRecord } from '../运行记录/记录.ts';
 import { recordPhase } from '../运行记录/阶段.ts';
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
@@ -28,6 +28,7 @@ import { segmentProducts } from '../渲/段产物.ts';
 import type { RenderParamsTable } from '../渲/设置.ts';
 import { loadAllSegments } from '../清单/清单.ts';
 import { readThresholds } from './比较.ts';
+import { pickFrames } from './认指纹.ts';
 import { frameDiff, frameDiffText, worseFirst, type FrameDiff } from './帧差.ts';
 
 const level = '视频' as const;
@@ -129,7 +130,7 @@ const commitText = () => {
 /** writeDir：这次写 PNG 的目录（存：基准图，全写；比：--keep-images，只写不同的）；baselineImages：比的时候基准图在哪，没留或不在了是 null */
 type SegPlan = { segment: SegInfo; frame: number[]; baseline: CheckRecord | null; baselineImages: string | null; writeDir: string | null; fingerprint: string; terrain: Record<string, string>; frameCount: number; params: RenderParamsTable };
 
-export type PerFrameOptions = { checkMode: '存' | '比'; name: string; frame: readonly number[] | null; keepDir: string | null; noImages?: boolean; tolerance?: number | null; runRecord: RunRecord; backend?: RenderBackend };
+export type PerFrameOptions = { checkMode: '存' | '比'; name: string; frame: readonly number[] | null; sampleCount?: number; keepDir: string | null; noImages?: boolean; tolerance?: number | null; runRecord: RunRecord; backend?: RenderBackend };
 
 export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptions): Promise<number> => {
   const { checkMode, name: checkName, runRecord } = o;
@@ -175,7 +176,8 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
     const baseline = checkMode === '比' ? readCheckRecord(file) : null;
     const artifact = outputs[i]!;
     const frameCount = artifact.outputFrames;
-    const { toRender, outOfRange, missingInBase } = pickRenderFrames(frameCount, o.frame, baseline ? [...baseline.frame.keys()].sort((a, b) => a - b) : null);
+    const requested = o.sampleCount === undefined ? o.frame : pickFrames(frameCount, o.sampleCount);
+    const { toRender, outOfRange, missingInBase } = pickRenderFrames(frameCount, requested, baseline ? [...baseline.frame.keys()].sort((a, b) => a - b) : null);
     const baselineOutOfRange = outOfRange.filter((f) => baseline?.frame.has(f));
     if (baselineOutOfRange.length) addError(`${s.key}：段现在只有 ${frameCount} 帧，基准存的这些帧没了：${frameNumText(baselineOutOfRange)}`);
     else if (outOfRange.length) console.log(`· ${s.key} 只有 ${frameCount} 帧，不渲 ${frameNumText(outOfRange)}`);
@@ -199,6 +201,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
   }
   for (const x of plans) if (x.writeDir) fs.mkdirSync(x.writeDir, { recursive: true });
   if (plans.length) {
+    const estimateTiming = timingEstimator();
     const estimates = plans.map((x) => {
       const wholeSegSec = estimateTiming(renderLabel(x.segment.key, level));
       if (wholeSegSec === null) return null;
@@ -235,7 +238,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
                   if (target === x.writeDir) kept++;
                   if (checkMode === '存' && !o.keepDir) [savedImages, savedImageBytes] = [savedImages + 1, savedImageBytes + png.length];
                 }
-                detail.frameDone(current.size);
+                detail.frameDone(current.size, Date.now(), f);
                 if (current.size % 100 === 0) console.error(`   ${segKey}：${current.size}/${x.frame.length} 帧`);
               },
             }, backend),

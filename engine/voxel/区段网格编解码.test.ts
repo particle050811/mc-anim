@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeCachedSection, encodeCachedSection, type CachedSectionPayload } from './区段网格编解码.ts';
-import { groupCount, type EdgeStrip, type FaceGroup, type SectionMesh } from './网格核心.ts';
+import { groupCount, type EdgeStrip, type FaceGroup, type SectionMesh } from './网格.ts';
 
 const emptyGroup = (): FaceGroup => ({
   n: 0,
@@ -18,13 +18,14 @@ describe('区段网格二进制编解码', () => {
     expect(decodeCachedSection(ab)).toEqual({ V: null, mesh: null, edges: null });
   });
 
-  it('完整非空区段（含 7 组面、game 与 4 条边列）往返逐字节一致', () => {
+  it('混合逐面和逐顶点属性的非空区段（含 7 组面、game 与 4 条边列）往返逐字节一致', () => {
     const solid: FaceGroup = {
       n: 2,
+      perFace: true,
       pos: Int16Array.from({ length: 24 }, (_, i) => i * 3 - 20),
       uv: Int16Array.from({ length: 16 }, (_, i) => i * 2),
-      tex: Uint16Array.from({ length: 32 }, (_, i) => 100 + i),
-      col: Uint8Array.from({ length: 32 }, (_, i) => (i * 17) & 255),
+      tex: Uint16Array.from({ length: 8 }, (_, i) => 100 + i),
+      col: Uint8Array.from({ length: 8 }, (_, i) => (i * 17) & 255),
       segment: [0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
     };
     const water: FaceGroup = {

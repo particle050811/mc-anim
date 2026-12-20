@@ -32,13 +32,14 @@ vi.mock('../环境/温度.ts', () => {
   const noTempReading = () => ({ chipMaxTemp: null, thermalLevel: null });
   return { readTemperature: noTempReading, readTempParallel: async () => noTempReading(), noTempReading };
 });
-vi.mock('../环境/作品.ts', async (actual) => ({ ...(await actual<object>()), workName: () => '测试' }));
+vi.mock('../环境/作品.ts', async (actual) => ({ ...(await actual<object>()), workName: () => '测试', workRoot: () => path.join(dataRoot, '作品', '测试') }));
 
 const { assembleFilm: assemble } = await import('./拼成片.ts');
 const { expectedComposition } = await import('../渲/渲.ts');
 const { fakeBackend } = await import('../渲/假后端.ts');
 const { composeCommands } = await import('../合成/命令.ts');
 const { videoInfo } = await import('../渲/探测.ts');
+const { readDetailList } = await import('../运行记录/渲染明细.ts');
 const { codeRoot } = await import('../环境/路径.ts');
 const { terrainUsageSegEnv } = await import('../../engine/段/地形环境.ts');
 
@@ -58,13 +59,14 @@ const makeSeg = (segKey: string, durSec: number): SegInfo =>
 const makeRunRecord = () => ({ log: vi.fn(), artifacts: [] as string[], stage: [] }) as unknown as RunRecord;
 
 // 不开浏览器：会话里的 Composition 照 still 不开页面算的给；renderMedia 照给的帧范围用 ffmpeg 造画面和声音
-type MediaOpts = { outputLocation: string; separateAudioTo: string; frameRange: [number, number] | null; composition: { durationInFrames: number } };
+type MediaOpts = { outputLocation: string; separateAudioTo: string; frameRange: [number, number] | null; composition: { durationInFrames: number }; onProgress: (p: { renderedFrames: number; renderedDoneIn: null }) => void };
 const backend = () =>
   fakeBackend({
     session: { compositions: (fake.segments as SegInfo[]).map((s) => expectedComposition(s, fake.segments as SegInfo[], {})) },
     renderMedia: (async (o: MediaOpts) => {
       fake.renderCalls.push(o as unknown as Record<string, unknown>);
       const n = o.frameRange ? o.frameRange[1] - o.frameRange[0] + 1 : o.composition.durationInFrames;
+      o.onProgress({ renderedFrames: n, renderedDoneIn: null });
       runFfmpeg(['-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=60', '-frames:v', String(n), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', o.outputLocation]);
       runFfmpeg(['-f', 'lavfi', '-t', String(n / 60), '-i', 'sine=frequency=440:sample_rate=48000', '-ac', '2', '-c:a', 'pcm_s16le', o.separateAudioTo]);
     }) as never,
@@ -95,6 +97,8 @@ describe.skipIf(!hasFfmpeg)('试看出片', () => {
     expect(manifest.segment[0]).toMatchObject({ key: '乙', pictureFingerprint: null, soundFingerprint: null, frameCount: 60 });
     const call = fake.renderCalls.at(-1)!;
     expect(call.frameRange).toEqual([30, 89]);
+    const frames = readDetailList({ work: '测试', contains: '乙' })[0]!.detail.frame;
+    expect([frames.length, frames[0]?.frame, frames.at(-1)?.frame]).toEqual([60, 30, 89]);
     // 试看参数原样给页面；不给地形用量的段名（页面就不记用量）
     expect(call.envVariables).toMatchObject({ REMOTION_ANIM_TRIAL: trialJson });
     expect(call.envVariables).not.toHaveProperty(terrainUsageSegEnv);

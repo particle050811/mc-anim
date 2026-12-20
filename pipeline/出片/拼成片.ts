@@ -20,7 +20,7 @@ import { renderTrialSegments } from './试看.ts';
 import type { RenderBackend } from '../渲/后端.ts';
 import { trialEnv } from '../渲/地形注入.ts';
 import { filmProfile } from '../渲/设置.ts';
-import { probeDurationSec } from '../渲/探测.ts';
+
 import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import { stageTiming } from '../运行记录/阶段.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
@@ -44,7 +44,7 @@ export { draftFilmDir, resolveFilmTarget, type FilmOutputTarget };
 
 const sampleRate = 48000;
 
-/** 试看片的草稿夹：Agent 自己看、也拿来给用户比的中间稿，不进 交付/（CLAUDE.md：工作- 开头写到 run/草稿/） */
+/** 试看片的草稿夹：只给 Agent 自己看，给用户的片子出到交付（AGENTS.md：工作- 开头写到 run/草稿/） */
 const trialFilmDir = (startMs: number, name: string) => path.join(draftRoot(), `${utcMonthDayTime(startMs)}-工作-试看-${name}`);
 
 /** trial：试看出片（出片/试看.ts），frames 是段内输出帧号的闭区间、只配一段；target 指定成片直出到交付或草稿；loadLimit 控制段间负载上限（核数倍数，0 不限）；backend 默认真的（渲/后端.ts），测试传假的 */
@@ -85,12 +85,12 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
   // 每段管到下一段的声音起点为止（wav 是这段的输出窗，短了补静音）
   const sampleCounts = outputs.map((r, k) => Math.round(((outputs[k + 1]?.soundStartSec ?? r.soundEndSec) - r.soundStartSec) * sampleRate));
   await concatUnnormalized(outputs.map((r) => r.sound), sampleCounts, unnormalizedPath);
-  const { margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmTrack(unnormalizedPath, workDir, opts.runRecord);
+  const { margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmTrack(unnormalizedPath, workDir, opts.runRecord);
   timer('声音');
 
   // 画面：直接拷流接起来，和声音封进一个 mp4
   const totalFrames = outputs.reduce((a, r) => a + r.outputFrames, 0);
-  const filmPath = await muxConcatFilm({
+  const { filmPath, durationSec } = await muxConcatFilm({
     dir,
     workDir,
     name: opts.name,
@@ -98,11 +98,10 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
     totalFrames,
     entries: outputs.map((r) => ({ file: r.画面, frames: r.outputFrames })),
     finishedAudioPath,
-    frameMismatchLabel: '各段加起来',
   });
   timer('接画面');
 
-  const share = await maybeEncodeShareVersion({ dir, workDir, name: opts.name, filmPath, enabled: opts.shareVersion, progress, margin, runRecord: opts.runRecord, timer });
+  const share = await maybeEncodeShareVersion({ dir, workDir, name: opts.name, filmPath, enabled: opts.shareVersion, encodeAudio, margin, runRecord: opts.runRecord, timer });
 
   // 表：拼接表、字幕表和 SRT（都是输出帧，换成本片从 0 起）
   atomicWrite(path.join(dir, '拼接表.tsv'), '编号\t段\t画面指纹\t声音指纹\t帧数\t全片起帧\n' + outputs.map((r) => `${r.segment.serial ?? ''}\t${r.segment.key}\t${r.pictureFingerprint?.fingerprint.slice(0, 16) ?? '试看'}\t${r.soundFingerprint?.fingerprint.slice(0, 16) ?? '试看'}\t${r.outputFrames}\t${r.outputStartFrame - outputs[0]!.outputStartFrame}\n`).join(''));
@@ -140,7 +139,7 @@ export const assembleFilm = async (segments: SegInfo[], opts: { level: RenderLev
     filmProfile: filmTier.name,
     fps: filmTier.fps,
     totalFrameCount: totalFrames,
-    durationSec: probeDurationSec(filmPath),
+    durationSec,
     loudness: loudnessEntry,
     segment: outputs.map((r) => ({ serial: r.segment.serial, key: r.segment.key, segmentFile: relativeToCodeRoot(r.segment.segmentFile), pictureFingerprint: r.pictureFingerprint?.fingerprint ?? null, soundFingerprint: r.soundFingerprint?.fingerprint ?? null, frameCount: r.outputFrames, filmStartFrame: r.outputStartFrame - outputs[0]!.outputStartFrame })),
     subtitles: { screenCount: screens.length },

@@ -69,11 +69,12 @@ export const renderSegmentMedia = async <R>(input: SegmentMediaInput<R>): Promis
     overwrite: true,
     ...input.extraOptions,
   };
-  const audioTask = offlineAudio && input.audioLocation ? offlineAudio.renderTo(input.audioLocation) : null;
-  try {
-    const [result] = await Promise.all([input.runRender(mediaOptions), audioTask]);
-    return { result, usedOfflineAudio: !!offlineAudio };
-  } finally {
-    if (audioTask) await audioTask.catch(() => undefined);
-  }
+  // 任一侧失败后，仍需等另一侧释放浏览器、关文件，才能让外层清理临时产物。
+  const [video, audio] = await Promise.allSettled([
+    Promise.resolve().then(() => input.runRender(mediaOptions)),
+    offlineAudio && input.audioLocation ? offlineAudio.renderTo(input.audioLocation) : null,
+  ]);
+  if (video.status === 'rejected') throw video.reason;
+  if (audio.status === 'rejected') throw audio.reason;
+  return { result: video.value, usedOfflineAudio: !!offlineAudio };
 };

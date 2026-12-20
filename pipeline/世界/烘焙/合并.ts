@@ -48,11 +48,15 @@ const exposedGlowRuns = (prev: Level, entryTable: EntryTable): Uint8Array => {
     return pb[r]! > k ? -1 : pe[r]!;
   };
   for (let c = 0; c < W * W; c++) {
-    const x = c % W, y = (c - x) / W;
     const r0 = runStarts[c]!, r1 = runStarts[c + 1]!;
+    // 只为真有发光段的列准备四个邻居的搜索位置。
+    let firstGlow = r0;
+    while (firstGlow < r1 && !entryGlow[pe[firstGlow]!]) firstGlow++;
+    if (firstGlow === r1) continue;
+    const x = c % W, y = (c - x) / W;
     const neighbors = [x + 1 < W ? c + 1 : -1, x > 0 ? c - 1 : -1, y + 1 < W ? c + W : -1, y > 0 ? c - W : -1];
     const hints = neighbors.map((n) => ({ r: n < 0 ? 0 : runStarts[n]! }));
-    for (let r = r0; r < r1; r++) {
+    for (let r = firstGlow; r < r1; r++) {
       if (!entryGlow[pe[r]!]) continue;
       const top = r === r0 ? kt : pb[r - 1]! - 1;
       const bottom = pb[r]!;
@@ -89,7 +93,13 @@ export const mergeLevel = (prev: Level, entryTable: EntryTable, mergeKey: (op: n
   const cur = new Int32Array(4);
   const end = new Int32Array(4);
   // 子列 t = b·2 + a：a 是 x 方向（东），b 是场景 y 方向（北）
-  for (let gy = 0; gy < width; gy++)
+  for (let gy = 0; gy < width; gy++) {
+    const row = 2 * gy * prev.W;
+    // 只烘局部世界时，块里常有整排没有列段的行。
+    if (prev.runStarts[row] === prev.runStarts[row + 2 * prev.W]) {
+      runStarts.fill(runBuf.n, gy * width + 1, (gy + 1) * width + 1);
+      continue;
+    }
     for (let gx = 0; gx < width; gx++) {
       const levelCol = gy * width + gx;
       let hasData = false;
@@ -147,5 +157,6 @@ export const mergeLevel = (prev: Level, entryTable: EntryTable, mergeKey: (op: n
       }
       runStarts[levelCol + 1] = runBuf.n;
     }
+  }
   return { L: levelNo, W: width, kb, kt, runStarts, entries: runBuf.entries.slice(0, runBuf.n), bottoms: runBuf.bottoms.slice(0, runBuf.n), surface: surfaces, tops };
 };

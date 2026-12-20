@@ -8,9 +8,10 @@ const parseFrameRate = (rate?: string): number | null => {
 };
 
 export const videoInfo = (file: string) => {
-  const out = runCapture([config('ffprobe'), '-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets,width,height', '-of', 'json', file]);
-  const s = JSON.parse(out).streams[0] as { nb_read_packets: string; width: number; height: number };
-  return { frameCount: Number(s.nb_read_packets), width: s.width, height: s.height };
+  const out = runCapture([config('ffprobe'), '-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets,width,height,r_frame_rate', '-of', 'json', file]);
+  const s = JSON.parse(out).streams[0] as { nb_read_packets: string; width: number; height: number; r_frame_rate?: string };
+  const [n, d] = (s.r_frame_rate ?? '').split('/').map(Number);
+  return { frameCount: Number(s.nb_read_packets), width: s.width, height: s.height, fps: n && d ? n / d : null };
 };
 
 export type VideoProbe = { frameCount: number; fps: number | null; width: number; height: number };

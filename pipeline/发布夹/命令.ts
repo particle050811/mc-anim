@@ -1,4 +1,4 @@
-// anim release new|upload：开发布夹（开夹.ts）、把发布夹挂 GitHub Release 留存（上传.ts）。步骤的细节只写在下面的帮助里（anim help release），技能 film-release 只讲顺序和哪步先问用户。
+// anim release new|upload：开发布夹（开夹.ts）、把发布夹挂 GitHub Release 留存（上传.ts）。步骤的细节只写在下面的帮助里（anim help release），技能 film-release 只讲顺序和本版范围。
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
@@ -13,7 +13,7 @@ import { runChecks } from '../检查/检查.ts';
 import { probeImage, probeVideo } from '../渲/探测.ts';
 import { utcTime } from '../运行记录/记录.ts';
 import { fileSha } from '../验收/段签.ts';
-import { cloneFile } from '../验收/认指纹.ts';
+import { cloneFile } from '../环境/去重.ts';
 import { checkDeliveryAgainstCode, readDeliveryManifest } from './交付核对.ts';
 import { blurbFileName, coverSize, createReleaseFolder, submitReminders, type CodeState } from './开夹.ts';
 import { applyUpload, formatPlan, planUpload } from './上传.ts';
@@ -25,7 +25,7 @@ const help = () =>
   [
     `用法：anim ${usage}`,
     '',
-    '「发布」= 在数据根 发布/<作品>/ 开一个新夹放成片、封面、标题和简介，记一条发布记录；传 B 站、抖音是用户自己做。顺序和哪几步要先问用户见技能 film-release。',
+    '「发布」= 在数据根 发布/<作品>/ 开一个新夹放成片、封面、标题和简介，记一条发布记录；传 B 站、抖音是用户自己做。本机发布到此完成。完整发布的范围见 AGENTS.md「发布授权」，顺序见技能 film-release。',
     '',
     'new <交付夹>：开 发布/<作品>/<UTC 月日-时分>-<一句话>/（一次一夹、不编 V1 V2、旧的不删；同一分钟撞名就报错）。交付夹给路径或 交付/<作品>/ 下的夹名，作品从交付认。',
     '  先全部查完，有一样不过就报错、什么都不建：',
@@ -46,11 +46,11 @@ const help = () =>
     '  - 检查：夹里有成片、封面、标题和简介，00-说明 有这一条且还没写 Release 地址，「（待填）」填完没有，Release 撞没撞名，提交在不在 GitHub，',
     '    这部作品的 check assets --release（发布锁和代码对得上、assets-v1 上附件齐，.agents/memory/决策/0006「只在发布时卡」），在不在主检出。有 ✗ 的 --apply 会拒绝。',
     '  --apply：打 tar → gh release create（带附件）→ gh release view 核附件 digest 和本地 tar 一致 → Release 地址写进 00-说明 这一条 → 删本地 tar。',
-    '  建 Release 是对外的事，每次先给用户看预演、点头再 --apply。这条命令不推送、不跑 anim assets pack --upload：那两步也是每次先问用户，推送前跑 anim check --all-works --release（三部的发布锁对上、Release 附件齐）。',
+    '  先核对预演与本版授权。已授权的动作不重复询问，范围不明时一次确认缺项。upload 不推送或上传素材包。推送前跑 anim check --all-works --release。',
     '',
     '例：',
     "  anim release new 1206-0654-古城发布版 --name 古城激战 --cover ~/Downloads/封面.png",
-    '  anim release upload 应力转动/1206-0702-古城激战 --notes /tmp/说明.md           先预演，用户点头再加 --apply',
+    '  anim release upload 应力转动/1206-0702-古城激战 --notes /tmp/说明.md           核对预演与本版授权后加 --apply',
   ].join('\n');
 
 const codeState = (): CodeState | null => {

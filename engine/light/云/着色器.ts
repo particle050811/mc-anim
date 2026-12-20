@@ -630,7 +630,7 @@ float bakeOD(vec3 pos, float bottom, float thick) {
   return mix(texture(tSunBake, vlo).r, texture(tSunBake, vhi).r, fract(z));
 }`;
 
-const cloudBodyPrefix = (layers: readonly ExpandedLayer[], S: number, sunBake: SunBakeMode) => /* glsl */ `
+export const cloudField = (layers: readonly ExpandedLayer[], S: number, sunBake: SunBakeMode = 'clamp') => /* glsl */ `
 precision highp float;
 ${ATMO_PARS_GLSL}
 ${ATMO_FN_GLSL}
@@ -641,7 +641,7 @@ ${drawCloudGlsl(layers)}
 /* PC_BAKE_SPLIT */`;
 
 /** 三渲二光影层的云片元着色器（GLSL3）：tPrep 是这一遍分辨率上的 (对数深度, 有效, 重算)；要算的才步进，别的像素 discard、离屏图里留着上一帧的 */
-export const cloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean) => /* glsl */ `${cloudBodyPrefix(layers, S, 'clamp')}
+export const cloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean) => /* glsl */ `${cloudField(layers, S, 'clamp')}
 uniform sampler2D tPrep;
 uniform sampler2D atmoSky;
 ${dither === '蓝噪声' ? 'uniform sampler2D tBlue;' : ''}
@@ -678,7 +678,7 @@ void main() {
 /** 3D 场景（ScreenAo 中间步骤）的云片元着色器（GLSL3）：直读全分辨率对数深度、支持远雾穿透、双目标输出颜色与前沿深度、低于云底壳时早退 */
 export const sceneCloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean, sunBake: SunBakeMode = 'fallback') => {
   const lowestMacro = layers.length ? `${baseMacro[layers[0]!.algorithm]}${layers[0]!.layerIndex}_R` : null;
-  return /* glsl */ `${cloudBodyPrefix(layers, S, sunBake)}
+  return /* glsl */ `${cloudField(layers, S, sunBake)}
 uniform sampler2D tDepth;
 uniform sampler2D atmoSky;
 ${dither === '蓝噪声' ? 'uniform sampler2D tBlue;' : ''}
@@ -734,7 +734,7 @@ void main() {
 };
 
 /** 水面反射用的上半球云全景片元着色器（GLSL3）：按方位角和 √仰角正弦展开，无海面像素时 uGate 跳过步进 */
-export const cloudPanoramaFragment = (layers: readonly ExpandedLayer[], S: number) => /* glsl */ `${cloudBodyPrefix(layers, S, 'none')}
+export const cloudPanoramaFragment = (layers: readonly ExpandedLayer[], S: number) => /* glsl */ `${cloudField(layers, S, 'none')}
 uniform sampler2D atmoSky;
 uniform vec2 uSize;
 uniform float uExposure;

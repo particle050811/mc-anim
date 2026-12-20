@@ -14,7 +14,7 @@ import { readMemory, readingNote } from './资源.ts';
 import { expectedVersion, browserLocation } from '../渲/浏览器.ts';
 import { runForeground, tryRun } from './子进程.ts';
 import { installDeps, openWorktree, worktreeDir } from './开worktree.ts';
-import { skillCopyChecks } from './技能拷贝.ts';
+import { skillChecks } from './技能拷贝.ts';
 import { commandLineText } from './命令文本.ts';
 import { collectInventory, formatInventory, memoryDirPrefix } from './worktree盘点.ts';
 import { finishCheckArgs, finishWorktree } from './worktree收尾.ts';
@@ -148,7 +148,7 @@ const healthCheck = (): CheckResult[] => {
 
   const browser = browserLocation();
   addCheck('渲染浏览器', fs.existsSync(browser.exePath), fs.existsSync(browser.exePath) ? browser.目录 : `数据根还没有 ${expectedVersion()}（第一次渲染时补：从 node_modules/.remotion 克隆，没有就从国内镜像或 Remotion 下载）`, false);
-  for (const s of skillCopyChecks(mainCheckout())) addCheck(`技能·${s.name}`, s.ok, s.note, false);
+  for (const s of skillChecks(codeRoot())) addCheck(`技能·${s.name}`, s.ok, s.note, false);
 
   const m = readMemory();
   addCheck('内存读数', m !== null, m ? readingNote(m) : '读不到（资源闸不等内存，直接放行）', false);
@@ -169,7 +169,7 @@ export const envCommands: Record<string, Command> = {
   },
   doctor: {
     usage: 'doctor',
-    note: '体检：Node、依赖版本、ffmpeg（和版本锁定值比）、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节、主检出 .claude/skills 里从别的仓库拷来的技能（image-flow）和源仓库一不一样（不一样给同步命令）',
+    note: '体检：Node、依赖版本、ffmpeg（和版本锁定值比）、编码器、git 设置、数据根（数据根算错留下的 mc-anim-wt/mc-anim-data 也提示）、资产字节、当前检出的 image-flow 技能是否直连源目录（旧副本列出差异）',
     跑: async (args, runRecord) => {
       parseArgs(args, {});
       const r = healthCheck();
@@ -188,7 +188,7 @@ const wtHelp = () =>
   [
     `用法：anim ${wtUsage}`,
     '',
-    'new：开 worktree（../mc-anim-wt/<名>，新分支 <名>，默认从 main）并备好依赖：pnpm install --frozen-lockfile（从全机共用的 store 克隆或硬链接，几秒）；不进 Git 的 .claude/skills 复制过去，image-flow 从它的源仓库现拷（不拷主检出那份，那份新旧由 anim doctor 比）。并行任务、子 Agent 开 worktree 都用它。',
+    'new：开 worktree（../mc-anim-wt/<名>，新分支 <名>，默认从 main）并备好依赖：pnpm install --frozen-lockfile（从全机共用的 store 克隆或硬链接，几秒）；image-flow 直接链接到 image_flow 指定的技能目录，其他未跟踪的技能从主检出复制。并行任务、子 Agent 开 worktree 都用它。',
     '',
     'list：盘点每个 worktree、分支（主检出排第一行，没有 worktree 的分支也列），只读：',
     '  比 main：领先/落后几个提交；cherry：git cherry main <分支> 里 + 的个数（main 里没有等价改动的提交，「无」就是都在 main 里了）；',
@@ -197,12 +197,12 @@ const wtHelp = () =>
     '  并进了谁：已并进 X（X 用合并提交把它并了进来）、和 X 同一提交、X 接着它做（X 开在它上面，它自己没并进谁）；领先 0 个的写「已并进 main」或「没有自己的提交」（从 main 开出来还没提交过）。',
     '  另列 stash（各 worktree 共用一份，标出分支已经没了的）和 ../mc-anim-wt/ 下的异常：多出来的数据根（比如把数据根算成 worktree 上一级留下的 mc-anim-wt/mc-anim-data）、git 里没登记的目录、进程已经不在的认指纹临时检出。',
     '',
-    'done：照 CLAUDE.md 的收尾流程走，默认只预演（打印每一步会做什么、哪里会挡），加 --apply 才动手；任何一步不过就停，打印做到了哪一步、哪些没做：',
+    'done：由负责整合的主 Agent 按 AGENTS.md 收尾，默认只预演（打印每一步会做什么、哪里会挡），加 --apply 才动手；任何一步不过就停，打印做到了哪一步、哪些没做：',
     '  开始前：分支和 worktree 要在；worktree 里没有没提交的改动（不会跟着合并，git worktree remove 也不删）；不在要删的 worktree 里跑（到主检出跑）；要合并的得有 --message。',
-    '  1. 在 worktree 里跑它自己的完整 anim check --all-works：三部作品都查（改 engine/、库/ 会动到各部作品），完整档会跑和 main 分叉以来改动相关的测试；预演不跑。',
-    `  2. 在主检出 git merge --no-ff -m '合并 <名>：<说明>' <名>（--message 写说明，已经以「合并 <名>」开头的原样用）。主检出要在 main 上、没有没提交的改动，否则停；${memoryDirPrefix} 下的改动放过（项目记忆只改文件、由用户统一整理提交），另列一行「放过：${memoryDirPrefix} 的 N 处改动」；合并要碰到那些文件时 git 自己会拒绝，就停在这步。有冲突就 git merge --abort 退回去，主检出不留半截合并。分支已经在 main 里的跳过 1、2。`,
+    '  1. 在 worktree 里跑它自己的完整 anim check --all-works：所有作品都查（改 engine/、库/ 会动到各部作品），完整档会跑和 main 分叉以来改动相关的测试；预演不跑。',
+    `  2. 在主检出 git merge --no-ff -m '合并 <名>：<说明>' <名>（--message 写说明，已经以「合并 <名>」开头的原样用）。主检出要在 main 上、没有没提交的改动，否则停；${memoryDirPrefix} 下的改动放过（项目记忆可积累后按主题分批提交），另列一行「放过：${memoryDirPrefix} 的 N 处改动」；合并要碰到那些文件时 git 自己会拒绝，就停在这步。有冲突就 git merge --abort 退回去，主检出不留半截合并。分支已经在 main 里的跳过 1、2。`,
     '  3. git cherry main <名> 核对没有 +。',
-    `  4. 清点被忽略的文件（git status --ignored）：node_modules（含 webpack 缓存）、.venv、__pycache__ 这类缓存、Gradle 构建产物、.DS_Store、wt new 拷来的 .claude/skills 随 worktree 删；别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）挪进数据根 archive/wt/<名>/（已经有同名的就加 -<UTC 月日-时分>），旁边写 来源.txt。`,
+    `  4. 清点被忽略的文件（git status --ignored）：node_modules（含 webpack 缓存）、.venv、__pycache__ 这类缓存、Gradle 构建产物、.DS_Store、wt new 创建的技能链接和副本随 worktree 删，源目录保留；别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）挪进数据根 archive/wt/<名>/（已经有同名的就加 -<UTC 月日-时分>），旁边写 来源.txt。`,
     '  5. git worktree remove（不加 --force）。',
     '  6. git branch -D <名>：能不能删看第 3 步的 cherry（git branch -d 只认并进主检出当前分支的，不靠它）。',
     '  --merged-into <分支>：已经并进别的分支的只收尾不合并（比如 前半段-F* 并进了 第一集前半段）：跳过 1、2，第 3 步核 git cherry <分支> <名> 没有 +。不用 --message，也不管主检出干不干净。',

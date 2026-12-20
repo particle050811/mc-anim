@@ -20,6 +20,10 @@ describe('体素区段网格本机磁盘缓存服务端', () => {
     const dir = makeTempDir();
     const server = await startSectionMeshCacheServer(dir, { dir, ver: 'a1b2c3d4e5f6', maxBytes: 10 * 1024 * 1024 });
     try {
+      const denied = await fetch(new URL('/put?ver=' + server.ver + '&key=sec_a', server.url), { method: 'POST', body: 'outside' });
+      expect(denied.status).toBe(404);
+      const otherVersion = await fetch(server.url + '/put?ver=000000000001&key=sec_a', { method: 'POST', body: 'outside' });
+      expect(otherVersion.status).toBe(400);
       const missRes = await fetch(`${server.url}/batch-get`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

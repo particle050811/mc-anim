@@ -191,6 +191,23 @@ export const buildBiomeColors = (data: BiomeColorData) => {
 };
 export type BiomeColors = ReturnType<typeof buildBiomeColors>;
 export const defaultBiomeColors = buildBiomeColors(biomeData as unknown as BiomeColorData);
+
+// 暮色森林 ColorHandler：(树叶色 & 0xFEFEFE + k) >> 1
+export const avgColor = (c: number, k: number) => ((c & 0xfefefe) + k) >> 1;
+
+// 主线程和区段工人共用坐标染色公式。工人只收每种体素的染色路和固定颜色。
+export const buildBlockTint = (tint: Uint8Array, fixedColorValues: number[], biomes: BiomeColors = defaultBiomeColors) => {
+  const { grassColor, foliageColor, waterColor } = biomes;
+  return (voxel: number, biome: string, x: number, z: number): number => {
+    const k = tint[voxel];
+    if (k === 0) return 0xffffff;
+    if (k >= 6) return fixedColorValues[k - 6];
+    if (k === 1) return grassColor(biome, x, z);
+    if (k === 5) return waterColor(biome);
+    const leafColor = foliageColor(biome, x, z);
+    return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
+  };
+};
 export const { biomeIds, grassColor, foliageColor, waterColor, biomeColors, variesByPos } = defaultBiomeColors;
 
 // ---------- 方块在哪个群系格（BiomeManager.getBiome）----------

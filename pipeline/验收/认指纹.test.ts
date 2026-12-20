@@ -18,7 +18,8 @@ const { writeFingerprint, fingerprintHistory } = await import('../渲/母版.ts'
 const { segPicturePath, segSoundPath, pairedSoundFingerprint } = await import('../渲/段产物.ts');
 const { runBundledFfmpeg } = await import('../渲/自带ffmpeg.ts');
 const { scanKey } = await import('../缓存/钉.ts');
-const { MICRO_DIFF_MAX, pickFrames, stillCannotProve, comparePng, evaluateReuseFrames, recheckCommand, findOldVersion, registerReuse, hasNewFingerprint, cloneFile } = await import('./认指纹.ts');
+const { MICRO_DIFF_MAX, pickFrames, stillCannotProve, comparePng, evaluateReuseFrames, recheckCommand, findOldVersion, registerReuse, hasNewFingerprint } = await import('./认指纹.ts');
+const { cloneFile } = await import('../环境/去重.ts');
 type SegFingerprint = import('../指纹/指纹.ts').SegFingerprint;
 type FingerprintItem = import('../指纹/指纹.ts').FingerprintItem;
 

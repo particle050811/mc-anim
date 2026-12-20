@@ -25,7 +25,7 @@
 //        6  色板 u16[2P]    每项 (状态号, 群系号)，下标进 包.json 的 状态、群系；群系号 65535 = 不染色的方块，不记群系
 //        接着区间编码流（逐格预测压缩，见 pipeline/世界/烘焙/区段编码.ts，不包 gzip）
 //        带海底层的区段最后是 [海底层的编码流][u32 海底层的字节数]，解码时先切掉再把前面交给 WASM（engine/voxel/区段解码.ts）
-//   编码流里是核心 64 × 64 列，按 (y, x) 排、x 先变（和 体素块 的 vox 一样）；解出来补成 66 × 66 的 SectionData，四周那圈是空气（下面「邻圈」）。
+//   编码流里是核心 64 × 64 列，按 (y, x) 排、x 先变（和 体素块 的 vox 一样）；解出来补成 66 × 66 的 SectionData，四周那圈是空气（区段数据.ts「邻圈」）。
 //   每列从上往下若干段，每段 号（色板下标）连续 长 格，一列的各段正好盖满 [k底, k底 + nz)；空气也成段，没有数据的列是一整段空气。
 //
 // 区段里只存地表附近：`kBottom` = ⌊(区段连同相邻那圈（烘焙时从相邻区段取，不存）里最低的地表 − 4) / 2^L⌋（照 lib/体素/生成.ts 往地面下多留 4 米），地表 = 一列里最高的整格不透明方块的顶；
@@ -47,9 +47,10 @@
 import { sectionFormatVersion, isReadableFormat } from './区段模型.ts';
 import { defaultBlockTable, type BlockTable } from './真实方块表.ts';
 import { sectionCells, paddedSectionCols, maxCoarsestLevel, type SectionId } from './区段.ts';
-import { seabedSteps, noBiome, sectionToVoxels, padRing, type SectionData, type PackTable } from './区段数据.ts';
+import { packTableFromColors, type PackTable } from './区段数据.ts';
+export { noBiome, seabedSteps, sectionToVoxels, padRing, type SectionData, type PackTable } from './区段数据.ts';
 
-export { paddedSectionCols, seabedSteps, noBiome, sectionToVoxels, padRing, type SectionData, type PackTable };
+export { paddedSectionCols };
 // 1：行程 gzip；2：全局初值逐格预测；3：每包模型（模型.bin）、32 类状态条件概率；4：区段从 32×32 改成 64×64（66 列带邻圈）、块从 2048 米改成 4096 米，编码同 3；
 // 5：块头只记有的区段、每包自己定最粗级、粗高度图从 包.json 挪进 粗图.bin.gz，区段编码同 4。
 // 6：格式 5 + 区段可以带海底层（见上面「海底层」）。只有带海底层的包写 6，别的照旧写 5。
@@ -252,22 +253,14 @@ export type PackageInfo = {
 /** 区段 (i, j)（i0 ≤ i < i0 + ni，j 同）能不能细分：粗图 at 那段是位图，第 (j − j0)·ni + (i − i0) 位，字节里从低位起；范围外的不能 */
 export type SplittableLevel = { i0: number; j0: number; ni: number; nj: number; at: ByteRange };
 export type TrimInfo = { from: string; keepSha256: string; method: string };
-// 包里的状态号、群系号 → 体素值、染色（每个包建一次）；table 是方块表，单测传小表
+// 状态名和整平填料由有完整方块表的线程查好，工人只接收映射结果。
 export const buildPackTables = (info: Pick<PackageInfo, 'state' | 'biome'>, table: BlockTable = defaultBlockTable): PackTable => {
-  const { voxelFromState, blockProps, buildTintTable, biomeIndex } = table;
-  const voxelByState = Uint16Array.from(info.state, (s) => voxelFromState(s));
-  const { t, C: tintRoutes } = buildTintTable();
-  const globalBiome = info.biome.map(biomeIndex);
-  const { tint: TINT } = blockProps;
-  return {
-    value: voxelByState,
-    色: (stateIdx, biomeIdx) => {
-      const tintRoute = TINT[voxelByState[stateIdx]];
-      if (!tintRoute || biomeIdx === noBiome) return [255, 255, 255];
-      const offset = (globalBiome[biomeIdx] * tintRoutes + tintRoute) * 3;
-      return [t[offset], t[offset + 1], t[offset + 2]];
-    },
-  };
+  const { voxelFromState, blockProps, buildTintTable, biomeIndex, fixedColorValues } = table;
+  const { t, C } = buildTintTable();
+  return packTableFromColors({
+    value: Uint16Array.from(info.state, voxelFromState), tint: blockProps.tint, fixed: fixedColorValues,
+    colors: t, routes: C, globalBiome: info.biome.map(biomeIndex),
+  }, table);
 };
 
 // ---------- 粗高度图 ----------

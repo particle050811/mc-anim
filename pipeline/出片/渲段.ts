@@ -15,7 +15,7 @@ import { workName, workRoot } from '../环境/作品.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import { fillBytesAndReport } from '../分发/随仓库.ts';
 import { registerTempFile } from '../闸/闸.ts';
-import { recordTiming, estimateTiming, type RunRecord } from '../运行记录/记录.ts';
+import { recordTiming, timingEstimator, type RunRecord } from '../运行记录/记录.ts';
 import { recordPhase, measureStage } from '../运行记录/阶段.ts';
 import type { DetailCollector } from '../运行记录/渲染明细.ts';
 import { deleteOld, hasOldToDelete } from '../缓存/钉.ts';
@@ -74,7 +74,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
   const cachedOutputs = outputs.filter((r) => !toRender.includes(r));
   for (const r of cachedOutputs) {
     console.log(`✓ ${r.segment.key}：已是最新（画面 ${r.pictureFingerprint.fingerprint.slice(0, 16)}、声音 ${r.soundFingerprint.fingerprint.slice(0, 16)}）`);
-    for (const fp of currentFingerprints(r)) markUsed(masterDir(r.segment.key), fp);
+    for (const fp of new Set(currentFingerprints(r))) markUsed(masterDir(r.segment.key), fp);
   }
   // 命中的也清旧；有要删的才过闸
   const toClean = cachedOutputs.filter((r) => hasOldToDelete('母版', r.segment.key, level, currentFingerprints(r)));
@@ -83,6 +83,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
   }, undefined, {}, { kind: '清命中的旧', noRender: true }));
   if (!toRender.length) return outputs;
 
+  const estimateTiming = timingEstimator();
   const estimates = toRender.map((r) => estimateTiming(renderLabel(r.segment.key, level)));
   const knownEstimates = estimates.filter((x): x is number => x !== null);
   console.log(

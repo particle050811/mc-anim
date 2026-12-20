@@ -80,7 +80,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
             separateAudioFallback: true,
             fastEncode: true,
             audioCache,
-            runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks })),
+            runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks }), frameRange[0]),
           });
           holder.detail = detailResult;
           const frameCount = videoInfo(piece.画面).frameCount;

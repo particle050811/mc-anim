@@ -5,7 +5,6 @@ import path from 'node:path';
 import { config, draftRoot } from '../环境/配置.ts';
 import { lowPriority, runCmd } from '../环境/子进程.ts';
 import { atomicWrite } from '../渲/母版.ts';
-import { videoInfo } from '../渲/探测.ts';
 import { utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import type { stageTiming } from '../运行记录/阶段.ts';
 import { shareAudioKbps, compressShareAudio, encodeShareVersion, measureLoudness, normalizeFilmSound } from '../合成/成片.ts';
@@ -29,7 +28,7 @@ export const resolveFilmTarget = (name: string, target?: FilmOutputTarget): Film
 /** 拉响度并记录静音告警 */
 export const normalizeFilmTrack = (unnormalizedPath: string, workDir: string, runRecord: RunRecord) => {
   const result = normalizeFilmSound(unnormalizedPath, workDir);
-  if (result.silent) runRecord.log('警告', `整片几乎没声音（${result.loudness.lufs} LUFS），不拉响度`);
+  if (result.noLoudness) runRecord.log('警告', `整片声音过短或太轻，未量出积分响度（${result.loudness.lufs} LUFS），不加增益`);
   return result;
 };
 
@@ -42,8 +41,7 @@ export const muxConcatFilm = async (opts: {
   totalFrames: number;
   entries: readonly { file: string; frames: number }[];
   finishedAudioPath: string;
-  frameMismatchLabel: string;
-}): Promise<string> => {
+}) => {
   const ffmpeg = config('ffmpeg');
   const concatListPath = path.join(opts.workDir, '接.txt');
   fs.writeFileSync(
@@ -78,11 +76,9 @@ export const muxConcatFilm = async (opts: {
       writingPath,
     ]),
   );
-  const outputFrames = videoInfo(writingPath).frameCount;
-  if (outputFrames !== opts.totalFrames) throw new Error(`成片 ${outputFrames} 帧，${opts.frameMismatchLabel}是 ${opts.totalFrames} 帧`);
-  checkFilmClock(writingPath, opts.fps, opts.totalFrames);
+  const durationSec = checkFilmClock(writingPath, opts.fps, opts.totalFrames);
   fs.renameSync(writingPath, filmPath);
-  return filmPath;
+  return { filmPath, durationSec };
 };
 
 export type ShareVersionManifest = {
@@ -100,14 +96,14 @@ export const maybeEncodeShareVersion = async (opts: {
   name: string;
   filmPath: string;
   enabled?: boolean;
-  progress: ReturnType<typeof normalizeFilmSound>['progress'];
+  encodeAudio: ReturnType<typeof normalizeFilmSound>['encodeAudio'];
   margin: number;
   runRecord: RunRecord;
   timer: StageTimer;
 }): Promise<{ fileName: string; manifestEntry: ShareVersionManifest } | null> => {
   if (!opts.enabled) return null;
   const shareFile = path.join(opts.dir, `${opts.name}-分享版1080p60.mp4`);
-  const shareAudio = compressShareAudio(opts.progress, opts.margin, opts.workDir);
+  const shareAudio = compressShareAudio(opts.encodeAudio, opts.margin, opts.workDir);
   const encoded = await encodeShareVersion(opts.filmPath, shareAudio.sound, shareFile);
   const truePeak = measureLoudness(shareFile).truePeak;
   if (truePeak > filmTruePeakLimit) opts.runRecord.log('警告', `分享版真峰值 ${truePeak.toFixed(1)} dBTP，压低限幅 6 次还超过 ${filmTruePeakLimit}`);

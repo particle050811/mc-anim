@@ -15,6 +15,7 @@ import { fixSaveSurface } from '../远景/真实地面.ts';
 import { release, newStaging, registerTerrain, registerTerrainEntry, readTerrainTable, type TerrainRecord } from '../版本.ts';
 import { bake, type BeforeFinish } from './烘焙.ts';
 import { defaultThreads } from './转码.ts';
+import { defaultCoarsestLevel } from './写区段.ts';
 import type { CoarseHeightMap } from '../../../engine/voxel/区段包.ts';
 
 export const columnSegmentCacheDir = () => dataPath('cache', '列段');
@@ -46,7 +47,9 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
     // 编辑里 clone、摆结构要读别处的方块：读原样的区域（不套编辑），套用时按步骤先后自己算
     const format = saveFormat(w.saveFormat);
     const editApplier = editSet ? new EditApplier(editSet, new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), null, format)) : null;
-    const regionSource = new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), editApplier ? (r) => editApplier.applyEdits(r) : null, format);
+    // 烘焙逐行扫同一块，缓存一排区域和两侧邻圈即可。编辑读取别处原样方块仍用普通查询缓存。
+    const rowRegions = Math.ceil(voxelLib.sectionPack.tileSizeOf(defaultCoarsestLevel) / 512) + 2;
+    const regionSource = new RegionSource(regionDir(w, o.save), seed, columnSegmentCacheDir(), editApplier ? (r) => editApplier.applyEdits(r) : null, format, rowRegions);
     const regionFiles = packRegions(regionSource, b);
     if (!regionFiles.length) throw new Error(`包 ${b.name}：${regionSource.regionDir} 里没有范围内的区域文件`);
     const threads = o.threads ?? defaultThreads();
@@ -61,7 +64,7 @@ export const bakeWorld = async (w: WorldDecl, o: BakeOptions): Promise<PackResul
       // 可见变换总是做（用户 11-15 定「这个要用」）：保真范围外埋住的格换填充方块，见 烘焙/可见.ts
       const visible = { fillBlock: w.visible.fillBlock, faithful: w.visible.faithful.map((x) => x.boxes) };
       const beforeFinish = await saveSurfaceFix(w, b, o.log);
-      r = await bake({ regions, getRegion: (rx, rz) => regionSource.region(rx, rz), dimension: w.packDimension, origin: b.origin, fullHeight: w.fullHeight, glowFirst: w.glowFirst, output: staging.dir, lib: voxelLib, log: o.log, visible, threads, ...(beforeFinish ? { beforeFinish } : {}) });
+      r = await bake({ regions, getRegion: (rx, rz) => regionSource.region(rx, rz), dimension: w.packDimension, origin: b.origin, fullHeight: w.fullHeight, keepBottom: w.keepBottom, glowFirst: w.glowFirst, output: staging.dir, lib: voxelLib, log: o.log, visible, threads, ...(beforeFinish ? { beforeFinish } : {}) });
       o.log(`烘焙完，${((performance.now() - t0) / 1000).toFixed(1)} 秒；${r.blockFileCount} 个块文件，${r.pack.state.length} 种状态、${r.pack.biome.length} 种群系、${r.entryCount} 种条目；缺状态 ${r.missingStates.size} 种、群系 ${r.missingBiomes.size} 种（见 缺失.tsv）`);
       ({ version: version, 目录: dir } = release(b.name, staging.dir));
     } finally {

@@ -1,6 +1,6 @@
 // anim release upload <发布夹>：把一个发布夹整个打成 tar 挂 GitHub Release 留存（用户 11-03「打包放到 GitHub 上留存」，做法见项目记忆 协作/release-folder.md「GitHub 留存」）。
 // 默认只预演：算 tag、标题、target、说明（每个文件的 sha256），查 Release 撞没撞名、提交推没推、check assets --release；--apply 才打包、建 Release、传附件，
-// 传完核 gh release view 的 digest 和本地 tar 一致，再把地址写进 00-说明 那一条。建 Release、推送这类对外的事每次要用户点头（用户 11-03 定），命令只管照做。
+// 传完核 gh release view 的 digest 和本地 tar 一致，再把地址写进 00-说明 那一条。本版外发范围由 AGENTS.md 和 film-release 约定，命令只执行显式 --apply。
 // gh、git、tar 都从 deps 进来，测试换成假的、不碰真 GitHub。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,7 +161,7 @@ export const planUpload = async (o: UploadInput, deps: UploadDeps): Promise<Uplo
         target = commit;
         passed.push(`提交 ${commit.slice(0, 8)} GitHub 上有，tag 挂在它上面`);
       } else if (/No commit found|HTTP 422|HTTP 404/.test(onGithub.stderr + onGithub.stdout)) {
-        warnings.push(`提交 ${commit.slice(0, 8)} GitHub 上还没有（没推送，或推送前改写过历史）：tag 先挂 main，说明里写实际的提交。要挂在它上面就先推送（推送每次先问用户，推送前 anim check --all-works --release）`);
+        warnings.push(`提交 ${commit.slice(0, 8)} GitHub 上还没有（没推送，或推送前改写过历史）：tag 先挂 main，说明里写实际的提交。如要指向本版，请先核对推送范围，运行 anim check --all-works --release 后推送本版，再重新预演`);
       } else blockers.push(`查不了 GitHub 上有没有提交 ${commit.slice(0, 8)}（gh 装了、登录了吗）：${(onGithub.stderr || onGithub.stdout).trim().split('\n')[0]}`);
     }
   }
@@ -197,7 +197,7 @@ const commandText = (cmd: readonly string[], env: Record<string, string> = {}) =
 
 export const formatPlan = (p: UploadPlan, apply: boolean): string[] => [
   `发布夹：${p.folder}（${p.work}）`,
-  apply ? '照下面做：' : '预演（不打包、不建 Release、不传附件；照做要加 --apply，建 Release 每次先问用户）：',
+  apply ? '照下面做：' : '预演（只读，核对本版授权、目标和附件后用 --apply）：',
   '',
   `  tag      ${p.tag}`,
   `  标题     ${p.title}`,
@@ -222,7 +222,7 @@ export const formatPlan = (p: UploadPlan, apply: boolean): string[] => [
     ? []
     : [
         '--apply 依次做：打 tar、算 sha256 → gh release create（带附件）→ gh release view 核附件 digest 和本地一致 → Release 地址写进 00-说明 这一条 → 删本地 tar',
-        '这条命令不做的（每次先问用户）：anim assets pack --upload、推送 main（推送前 anim check --all-works --release）',
+        '本命令不推送 main 或上传素材包。按本版授权执行，已明确的动作不重复询问。',
         p.blockers.length ? `\n有 ${p.blockers.length} 处 ✗，--apply 会拒绝` : '',
       ]),
 ];

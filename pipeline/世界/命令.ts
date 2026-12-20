@@ -12,6 +12,9 @@ import { overlayName, bakeWorkOverlay } from './远景/作品覆盖层.ts';
 import { workName } from '../环境/作品.ts';
 import { packPlan } from '../渲/加载计划.ts';
 import { bakeDhWorld } from './dh/流程.ts';
+import { bakeSeedWorld, validateSeedPack } from './种子/流程.ts';
+import { seedRegions } from './种子/范围.ts';
+import { tileSide } from './种子/列段.ts';
 import { transcodePack } from './烘焙/转码.ts';
 import { buildDecoder } from './区段解码器.ts';
 import { buildReplay, buildReplayScript } from './编辑/重放.ts';
@@ -89,6 +92,30 @@ const subCommands: Record<string, SubCommand> = {
         runRecord.artifacts.push(r.目录);
         runRecord.log('信息', `${r.pack} 版本 ${r.version}${r.registered ? '' : '（没登记）'}`);
       }
+    },
+  },
+  seedgen: {
+    usage: 'seedgen <世界> --pack <独立包名> --corners x0,z0,x1,z1 [--corners …] [--save-dir <存档>] [--threads <n>] [--apply [--register]]（主世界逐格采样树木花草并烘焙，默认预演）',
+    跑: async (args, runRecord) => {
+      const p = parseArgs(args, { value: ['--pack', '--save-dir', '--threads'], multiValue: ['--corners'], toggles: ['--apply', '--register'] });
+      const pack = p.value['--pack'];
+      if (p.位置.length !== 1 || !pack) throw new UsageError('写 seedgen <世界> --pack <独立包名> --corners x0,z0,x1,z1');
+      const world = readDecl(p.位置[0]!);
+      validateSeedPack(world, pack);
+      const corners = p.multiValue['--corners'] ?? [];
+      const regions = seedRegions(corners);
+      const threads = Number(p.value['--threads'] ?? defaultThreads());
+      if (!Number.isSafeInteger(threads) || threads < 1) throw new UsageError('--threads 要是正整数');
+      const register = p.toggles.has('--register');
+      const count = regions.reduce((n, r) => n + r.tiles.length, 0);
+      console.log(`${world.displayName} → ${pack}：${count} 块（${tileSide} × ${tileSide}，向外取整、去重），${count * tileSide ** 2} 列，${threads} 线程。只取天然地表和植被，关结构，不套编辑。${register ? '写地形版本表' : '不登记'}`);
+      if (!p.toggles.has('--apply')) {
+        console.log('预演，未下载、开服或烘焙。加 --apply 执行，另加 --register 可登记独立包。');
+        return;
+      }
+      const made = await passGate(() => bakeSeedWorld({ world, pack, corners, regions, save: p.value['--save-dir'], threads, register, log: console.log }));
+      runRecord.artifacts.push(made.目录);
+      runRecord.log('信息', `${pack} 版本 ${made.version}${register ? '' : '（未登记）'}`);
     },
   },
   'bake-far': {
@@ -442,7 +469,7 @@ export const worldCommand: Record<string, Command> = {
     usage: `world ${Object.values(subCommands)
       .map((c) => c.usage.split(' ')[0])
       .join('|')} …`,
-    note: '世界：list 列声明；bake 从存档烘区段包（套编辑层，过资源闸）；bake-dh 从存档里 Distant Horizons 的 LOD 库烘各处细度不一的区段包（声明的 [dh]，过资源闸）；transcode 把旧格式的包转成现行格式（格式 4～6 去邻圈、核心逐格核对）、没做可见变换的做上（只写新版本目录，逐格、逐网格或逐区段字节核对）；decoder 重编 WASM、核对；edit check|replay 校验编辑、生成游戏里重放的命令；block、heightmap、map、slice 查方块、出图；install-server 装 Forge 服务端、模组、数据包；new 按声明建新存档；pregen 打印或执行预生成（起专用服务端跑 Chunky）；server 起服务端发命令；freeze 冻结粗高度；trim 按全片的加载计划裁地形包（--import 登记别的机器裁好的）、plan 照段的地形视图算加载计划（--check 和出片记的地形用量比）。anim world help 看各子命令',
+    note: '世界：list 列声明；bake 从存档烘区段包（套编辑层，过资源闸）；seedgen 在 Forge 沙盒用 Voxy SeedGen 取主世界地表和植被；bake-dh 从存档里 Distant Horizons 的 LOD 库烘各处细度不一的区段包（声明的 [dh]，过资源闸）；transcode 把旧格式的包转成现行格式（格式 4～6 去邻圈、核心逐格核对）、没做可见变换的做上（只写新版本目录，逐格、逐网格或逐区段字节核对）；decoder 重编 WASM、核对；edit check|replay 校验编辑、生成游戏里重放的命令；block、heightmap、map、slice 查方块、出图；install-server 装 Forge 服务端、模组、数据包；new 按声明建新存档；pregen 打印或执行预生成（起专用服务端跑 Chunky）；server 起服务端发命令；freeze 冻结粗高度；trim 按全片的加载计划裁地形包（--import 登记别的机器裁好的）、plan 照段的地形视图算加载计划（--check 和出片记的地形用量比）。anim world help 看各子命令',
     跑: async (args, runRecord) => {
       const [subcommand, ...rest] = args;
       if (!subcommand || subcommand === 'help' || subcommand === '--help') {

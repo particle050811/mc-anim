@@ -86,8 +86,12 @@ export type ReuseDiffSummary = {
   blockVerdict: BlockVerdict;
 };
 
+export type SourceProof = { key: string; hashes: string[] };
+
 /** 自：直接沿用的那个指纹；原渲：真渲出这份母版的指纹（连着认过几次也指到头）；帧：比过的帧；比法：哪种比法、哪套门槛；tier/acceptedWithinThreshold/diff 为 2026-11-30 分档放行新增，可选以兼容旧段签 */
 export type ReuseRecord = {
+  sourceProof?: SourceProof;
+  sourceProofHit?: boolean;
   reusedFrom: string;
   origRender: string;
   reason: string;

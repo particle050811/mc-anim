@@ -9,6 +9,37 @@ import IOKit
 @_silgen_name("IOHIDServiceClientCopyEvent") func 事件(_ s: CFTypeRef, _ t: Int64, _ o: Int32, _ ts: Int64) -> Unmanaged<CFTypeRef>?
 @_silgen_name("IOHIDEventGetFloatValue") func 值(_ e: CFTypeRef, _ f: Int32) -> Double
 
+// 统一内存的图形分配和压缩页不会完整出现在 ps 的 RSS 里。只看本次渲染进程树，跳过刚退出的子进程和探针自身。
+func treeFootprint(_ root: pid_t) -> UInt64? {
+    var pending = [root]
+    var seen = Set<pid_t>()
+    var total: UInt64 = 0
+    var children = [pid_t](repeating: 0, count: 256)
+    while let pid = pending.popLast() {
+        guard pid > 0, pid != getpid(), seen.insert(pid).inserted else { continue }
+        var info = rusage_info_v0()
+        let rc = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V0, $0)
+            }
+        }
+        if rc != 0 {
+            if pid == root { return nil }
+            continue
+        }
+        total += info.ri_phys_footprint
+        // proc_listchildpids 的缓冲长度用字节，返回值是进程个数。
+        let count = children.withUnsafeMutableBytes { proc_listchildpids(pid, $0.baseAddress, Int32($0.count)) }
+        if count < 0 || count >= children.count { return nil }
+        if count > 0 { pending.append(contentsOf: children.prefix(Int(count))) }
+    }
+    return total
+}
+
+if CommandLine.arguments.count == 2, let pid = pid_t(CommandLine.arguments[1]) {
+    print(treeFootprint(pid).map { String($0) } ?? "null")
+}
+
 guard let c = 建(kCFAllocatorDefault)?.takeRetainedValue() else { print("null"); exit(0) }
 配(c, ["PrimaryUsagePage": 0xff00, "PrimaryUsage": 5] as CFDictionary)
 let 服务 = 列(c)?.takeRetainedValue() as? [CFTypeRef] ?? []

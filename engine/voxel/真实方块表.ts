@@ -23,8 +23,8 @@
 //     染色路 0 不染 1 草 2 树叶 3 林冠树叶 4 红树叶 5 水 6～ 定值（云杉叶 #619961、白桦叶 #80a755、睡莲 #208030……，规则见 关键帧方块.py）
 import raw from 'asset:数据/场景/关键帧/方块表';
 import { faceStride } from './面格式.ts';
-import { defaultBiomeColors, type BiomeColors } from './群系色.ts';
-import { pickWeighted } from './方块随机.ts';
+import { defaultBiomeColors, avgColor, buildBlockTint, type BiomeColors } from './群系色.ts';
+import { variantPicker } from './方块随机.ts';
 import {
   compileBlockTableData,
   createLazyFaceTable,
@@ -41,7 +41,7 @@ export type TintTable = { t: Uint8Array; C: number };
 
 /** 从预编译好的 CompiledBlockTable 零拷贝还原完整 BlockTable 运行时接口 */
 export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeColors = defaultBiomeColors) => {
-  const { biomeIds, biomeColors, grassColor, foliageColor, waterColor } = biomes;
+  const { biomeIds, biomeColors } = biomes;
   const {
     voxelCount: tableSize,
     totalSize,
@@ -74,20 +74,13 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
   } = compiled;
 
   const indexByState = new Map(blockNames.map((n, i) => [n, i]));
-  // 同一个方块 id 导出的各个状态（按需懒建：只在缺省/部分属性模糊查询时构建一次）
-  let statesById: Map<string, number[]> | null = null;
-  const getStatesById = () => {
-    if (!statesById) {
-      statesById = new Map<string, number[]>();
-      blockNames.forEach((stateName, i) => {
-        const id = stateName.split('[')[0]!;
-        const stateList = statesById!.get(id);
-        if (stateList) stateList.push(i);
-        else statesById!.set(id, [i]);
-      });
-    }
-    return statesById;
-  };
+  const statesById = new Map<string, number[]>();
+  blockNames.forEach((stateName, i) => {
+    const id = stateName.split('[')[0];
+    const stateList = statesById.get(id);
+    if (stateList) stateList.push(i);
+    else statesById.set(id, [i]);
+  });
   // 1.20.3 以后改名的方块（jar 是 1.20.1）
   const legacyIds: Record<string, string> = { 'minecraft:short_grass': 'minecraft:grass' };
   const parseProps = (s: string): [string, string][] => (s.includes('[') ? s.slice(s.indexOf('[') + 1, -1).split(',').filter(Boolean).map((kv) => kv.split('=') as [string, string]) : []);
@@ -107,7 +100,7 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
     }
     let id = state.split('[')[0]!;
     id = legacyIds[id] ?? id;
-    const cand = getStatesById().get(id);
+    const cand = statesById.get(id);
     voxel = 0;
     if (cand) {
       // 属性值按小写对：DH 的 LOD 库把有的枚举写成大写（type=SINGLE、face=WALL、attachment=FLOOR），游戏的键都是小写
@@ -125,14 +118,8 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
   // 惰性按需展开单个体素的面表（热循环走 faceCache + getFaces，外部读 faceTable[v] 透明兼容），省去启动时展开 83.9 MB 重复面池
   const { faceTable, faceCache, getFaces } = createLazyFaceTable(compactFaces, totalSize);
 
-  /** 游戏坐标 (x, y, z) 那块方块该画哪个候选（体素号）；不是随机模型的原样返回 */
-  // 模式 2（暮色巨型方块，4×4×4 一组）：按坐标除以 4 的余数挑，下标 = (x % 4 × 4 + y % 4) × 4 + z % 4（关键帧方块.py 的 giant_variants）
-  const pickVariant = (voxel: number, x: number, y: number, z: number) => {
-    const count = voxel < tableSize ? variantCount[voxel]! : 0;
-    if (!count) return voxel;
-    const from = variantFrom[voxel]!, mode = variantMode[voxel]!;
-    return tableSize + from + (mode === 2 ? ((x & 3) * 4 + (y & 3)) * 4 + (z & 3) : pickWeighted(x, y, z, mode, variantWeightEnd, from, count));
-  };
+  const random = { count: variantCount, from: variantFrom, mode: variantMode, weightEnd: variantWeightEnd };
+  const pickVariant = variantPicker(random);
   /** 体素号 → 方块状态字符串；随机模型的候选写成「状态#n」（voxelFromState 认得回来） */
   const stateName = (voxel: number) => (voxel < tableSize ? blockNames[voxel - 1]! : `${blockNames[variantBase[voxel]! - 1]!}#${voxel - tableSize - variantFrom[variantBase[voxel]!]!}`);
   /** 照游戏坐标 (x, y, z) 挑好候选、写死成「状态#n」：搬了家的结构（作品覆盖层贴结构）照原处的坐标挑，和在原处看到的一样；不是随机模型的原样返回 */
@@ -154,8 +141,6 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
   const biomeNames = biomeIds;
   const biomeIndex = (name: string) => Math.max(0, biomeNames.indexOf(name));
   const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-  // 暮色森林 ColorHandler：(树叶色 & 0xFEFEFE + k) >> 1
-  const avgColor = (c: number, k: number) => ((c & 0xfefefe) + k) >> 1;
   // 群系号 × 染色路 → sRGB 字节。水色可以按群系另给，不给就用群系表里的水色
   const buildTintTable = (waterOverrides?: Record<string, string>): TintTable => {
     const pathCount = 6 + fixedColorValues.length;
@@ -168,16 +153,22 @@ export const hydrateBlockTable = (compiled: CompiledBlockTable, biomes: BiomeCol
     });
     return { t, C: pathCount };
   };
-  const blockTint = (voxel: number, biome: string, x: number, z: number): number => {
-    const k = TINT[voxel]!;
-    if (k === 0) return 0xffffff;
-    if (k >= 6) return fixedColorValues[k - 6]!;
-    if (k === 1) return grassColor(biome, x, z);
-    if (k === 5) return waterColor(biome);
-    const leafColor = foliageColor(biome, x, z);
-    return k === 2 ? leafColor : avgColor(leafColor, k === 3 ? 0x469a66 : 0xc0e694);
-  };
-  return { blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, faceCache, getFaces, compactFaces, textureNames: textureNames as readonly string[], isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, variantTables, fixedColorValues, pickVariant, variantShader, stateName, pinState };
+  const blockTint = buildBlockTint(TINT, fixedColorValues, biomes);
+  // 工人只接收整表共用属性和所用色板的模型面。候选号沿用基础方块的合并键。
+  const blockId = new Uint32Array(totalSize), castleDoor = new Uint8Array(totalSize);
+  for (const [id, indices] of statesById) {
+    const door = /^twilightforest:(pink|yellow|blue|violet)_castle_door$/.test(id);
+    for (const i of indices) {
+      blockId[i + 1] = indices[0]! + 1;
+      castleDoor[i + 1] = door ? 1 : 0;
+    }
+  }
+  for (let v = tableSize; v < totalSize; v++) {
+    blockId[v] = blockId[variantBase[v]!]!;
+    castleDoor[v] = castleDoor[variantBase[v]!]!;
+  }
+  const meshData = { blockProps, textureGlow, random, shaderSet, blockId, castleDoor, stone: voxelFromState('minecraft:stone') };
+  return { meshData, blockNames, voxelFromState, textureGlow, blockProps, voxelCount, faceTable, faceCache, getFaces, compactFaces, textureNames: textureNames as readonly string[], isLeaves, isFullCube, biomeNames, biomeIndex, buildTintTable, blockTint, variants, variantTables, fixedColorValues, pickVariant, variantShader, stateName, pinState };
 };
 
 // 按一张方块表（和群系色）建全部查表（单测传小表）；模块导出的是数据根里那张表的默认实例，区段包、网格、光体都用它
@@ -202,16 +193,8 @@ const loadDefaultCompiled = (): CompiledBlockTable => {
     for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
     return decodeCompiledBlockTable(bytes.buffer);
   }
+  // Node、测试与其他导入方共享 JSON 模块，不改写原始表。
   const compiled = compileBlockTableData(raw as unknown as BlockTableData);
-  // compileBlockTableData 已将面组、方块属性与变体全部展开进紧凑类型数组；释放静态 JSON 模块上的原始嵌套对象，避免 Node 侧长期多留一份约 30～40 MB 死对象图
-  try {
-    const rawTable = raw as unknown as Partial<BlockTableData>;
-    rawTable['面组'] = [];
-    rawTable['方块'] = {};
-    delete rawTable['变体'];
-  } catch {
-    // 模块导出只读时忽略
-  }
   return compiled;
 };
 

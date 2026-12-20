@@ -134,7 +134,7 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
                   const now = Date.now();
                   if (!firstFrameMs) firstFrameMs = now;
                   lastFrameCount = p.renderedFrames;
-                  detail.frameDone(p.renderedFrames, now);
+                  detail.frameDone(p.renderedFrames, now, frameRange[0] + p.renderedFrames - 1);
                   if (p.renderedFrames === frameRange[1] - frameRange[0] + 1) lastFrameAt = now;
                 },
               },

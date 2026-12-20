@@ -1,0 +1,1570 @@
+# 资产表：贴图。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "贴图/物品/梦云光环"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/梦云光环.png）"
+
+[["asset"]]
+id = "贴图/物品/梦云水晶"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/梦云水晶.png）"
+
+[["asset"]]
+id = "贴图/角色/星之魔女"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/星之魔女.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/待机"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/待机.png）"
+
+[["asset"]]
+id = "贴图/天陨/待机遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/待机遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/无尽催化剂"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/无尽催化剂.png）"
+
+[["asset"]]
+id = "贴图/天陨/无尽块"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/无尽块.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力中"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力中.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力中遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力中遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力初"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力初.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力初遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力初遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力满"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力满.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力满遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力满遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/冶炼炉"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/冶炼炉.png）"
+
+[["asset"]]
+id = "贴图/天陨/台面"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/台面.png）"
+
+[["asset"]]
+id = "贴图/天陨/弓臂底图"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/弓臂底图.png）"
+
+[["asset"]]
+id = "贴图/天陨/材料栏"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/材料栏.png）"
+
+[["asset"]]
+id = "贴图/天陨/浇铸台"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/浇铸台.png）"
+
+[["asset"]]
+id = "贴图/天陨/焦黑砖"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/焦黑砖.png）"
+
+[["asset"]]
+id = "贴图/天陨/装配台"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/装配台.png）"
+
+[["asset"]]
+id = "贴图/天陨/弓弦"
+"category" = "贴图"
+"source" = "提取:天陨弓弦@707107f746ff+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/弓弦.png）"
+
+[["asset"]]
+id = "贴图/天陨/闪耀多彩合金"
+"category" = "贴图"
+"source" = "提取:天陨弓弦@707107f746ff+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/闪耀多彩合金.png）"
+
+[["asset"]]
+id = "贴图/天陨/fibrous_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/fibrous_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/malignant_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/malignant_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/primal_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/primal_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/本源温床"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/肉块"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/血肉牛"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/血肉猪"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/末地分布内圈"
+"category" = "贴图"
+"source" = "派生:Minecraft 1.20.1 末地种子 12122026+sourcing/天堂陨落长弓/生成岛群.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"
+
+[["asset"]]
+id = "贴图/天陨/末地分布外圈"
+"category" = "贴图"
+"source" = "派生:Minecraft 1.20.1 末地种子 12122026+sourcing/天堂陨落长弓/生成岛群.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"
+
+[["asset"]]
+id = "贴图/天陨/一阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.一阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/一阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.一阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/三阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.三阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/三阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.三阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/二阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.二阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/二阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.二阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/四阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.四阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/四阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.四阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/邪狱龙"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/邪狱龙.png）"
+
+[["asset"]]
+id = "贴图/天陨/凶裂兽"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/凶裂兽.png）"
+
+[["asset"]]
+id = "贴图/天陨/被同化的牛"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/被同化的牛.png）"
+
+[["asset"]]
+id = "贴图/天陨/天堂之箭"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/天堂之箭.png）"
+
+[["asset"]]
+id = "贴图/星空/银河赤道8K"
+"category" = "贴图"
+"source" = "派生:NASA SVS 4851 milkyway_2020_8k.exr@361d1961647a+sourcing/天堂陨落长弓/银河转码.mjs"
+"license" = "LicenseRef-NASA-SVS"
+"visibility" = "发布"
+"note" = "NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC. https://svs.gsfc.nasa.gov/4851/ 许可见 https://svs.gsfc.nasa.gov/help/ 。赤道暗星底图，去除 Hipparcos 与 Tycho 亮星。RGB8 数值按 (exp2(13*x)-1)/4096 还原线性光。"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/arrow_fletching"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/arrow_fletching.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/arrow_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/arrow_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/arrow_shaft"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/arrow_shaft.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/battlesign_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/battlesign_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/battlesign_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/battlesign_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/bolt_fletching"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/bolt_fletching.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/bolt_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/bolt_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/bolt_shaft"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/bolt_shaft.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/broadsword_blade"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/broadsword_blade.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/broadsword_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/broadsword_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/broadsword_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/broadsword_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/cleaver_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/cleaver_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/cleaver_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/cleaver_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/cleaver_shield"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/cleaver_shield.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_body"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_body.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_bowstring"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_bowstring.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_limb"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_limb.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_grip"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_grip.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/frypan_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/frypan_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_back"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_back.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_front"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_front.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hatchet_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hatchet_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hatchet_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hatchet_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/icons"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/icons.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/kama_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/kama_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/kama_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/kama_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_bowstring"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_bowstring.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_grip"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_grip.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_limb_bottom"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_limb_bottom.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_limb_top"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_limb_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longsword_blade"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longsword_blade.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longsword_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longsword_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_shield"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_shield.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/mattock_back"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mattock_back.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/mattock_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mattock_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/mattock_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mattock_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/pickaxe_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/pickaxe_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/pickaxe_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/pickaxe_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/pickaxe_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/pickaxe_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/rapier_blade"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rapier_blade.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/rapier_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rapier_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_accessory"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_accessory.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shortbow_bowstring"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shortbow_bowstring.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shortbow_limb_top"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shortbow_limb_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shovel_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shovel_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shovel_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shovel_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shovel_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shovel_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken2"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken2.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken3"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken3.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken4"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken4.png）"
+
+[["asset"]]
+id = "贴图/天境/aether_dirt"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/aether_dirt.png）"
+
+[["asset"]]
+id = "贴图/天境/aether_grass_block_side"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/aether_grass_block_side.png）"
+
+[["asset"]]
+id = "贴图/天境/aether_grass_block_snow"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/aether_grass_block_snow.png）"
+
+[["asset"]]
+id = "贴图/天境/aether_grass_block_top"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/aether_grass_block_top.png）"
+
+[["asset"]]
+id = "贴图/天境/ambrosium_ore"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/ambrosium_ore.png）"
+
+[["asset"]]
+id = "贴图/天境/angelic_stone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/angelic_stone.png）"
+
+[["asset"]]
+id = "贴图/天境/berry_bush"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/berry_bush.png）"
+
+[["asset"]]
+id = "贴图/天境/berry_bush_stem"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/berry_bush_stem.png）"
+
+[["asset"]]
+id = "贴图/天境/blue_aercloud"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/blue_aercloud.png）"
+
+[["asset"]]
+id = "贴图/天境/carved_stone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/carved_stone.png）"
+
+[["asset"]]
+id = "贴图/天境/cold_aercloud"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/cold_aercloud.png）"
+
+[["asset"]]
+id = "贴图/天境/crystal_fruit_leaves"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/crystal_fruit_leaves.png）"
+
+[["asset"]]
+id = "贴图/天境/crystal_leaves"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/crystal_leaves.png）"
+
+[["asset"]]
+id = "贴图/天境/decorated_holiday_leaves"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/decorated_holiday_leaves.png）"
+
+[["asset"]]
+id = "贴图/天境/door"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/door.png）"
+
+[["asset"]]
+id = "贴图/天境/enchanted_aether_grass_block_side"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/enchanted_aether_grass_block_side.png）"
+
+[["asset"]]
+id = "贴图/天境/enchanted_aether_grass_block_top"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/enchanted_aether_grass_block_top.png）"
+
+[["asset"]]
+id = "贴图/天境/exclamation"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/exclamation.png）"
+
+[["asset"]]
+id = "贴图/天境/golden_aercloud"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/golden_aercloud.png）"
+
+[["asset"]]
+id = "贴图/天境/golden_oak_leaves"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/golden_oak_leaves.png）"
+
+[["asset"]]
+id = "贴图/天境/golden_oak_log"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/golden_oak_log.png）"
+
+[["asset"]]
+id = "贴图/天境/golden_oak_sapling"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/golden_oak_sapling.png）"
+
+[["asset"]]
+id = "贴图/天境/gravitite_ore"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/gravitite_ore.png）"
+
+[["asset"]]
+id = "贴图/天境/hellfire_stone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/hellfire_stone.png）"
+
+[["asset"]]
+id = "贴图/天境/holiday_leaves"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/holiday_leaves.png）"
+
+[["asset"]]
+id = "贴图/天境/holystone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/holystone.png）"
+
+[["asset"]]
+id = "贴图/天境/icestone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/icestone.png）"
+
+[["asset"]]
+id = "贴图/天境/light_angelic_stone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/light_angelic_stone.png）"
+
+[["asset"]]
+id = "贴图/天境/light_hellfire_stone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/light_hellfire_stone.png）"
+
+[["asset"]]
+id = "贴图/天境/lock"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/lock.png）"
+
+[["asset"]]
+id = "贴图/天境/mossy_holystone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/mossy_holystone.png）"
+
+[["asset"]]
+id = "贴图/天境/pillar_carved"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/pillar_carved.png）"
+
+[["asset"]]
+id = "贴图/天境/pillar_side"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/pillar_side.png）"
+
+[["asset"]]
+id = "贴图/天境/pillar_top"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/pillar_top.png）"
+
+[["asset"]]
+id = "贴图/天境/potted_berry_bush"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/potted_berry_bush.png）"
+
+[["asset"]]
+id = "贴图/天境/potted_berry_bush_stem"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/potted_berry_bush_stem.png）"
+
+[["asset"]]
+id = "贴图/天境/purple_flower"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/purple_flower.png）"
+
+[["asset"]]
+id = "贴图/天境/quicksoil"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/quicksoil.png）"
+
+[["asset"]]
+id = "贴图/天境/sentry_stone"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/sentry_stone.png）"
+
+[["asset"]]
+id = "贴图/天境/skyroot_leaves"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/skyroot_leaves.png）"
+
+[["asset"]]
+id = "贴图/天境/skyroot_log"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/skyroot_log.png）"
+
+[["asset"]]
+id = "贴图/天境/skyroot_log_top"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/skyroot_log_top.png）"
+
+[["asset"]]
+id = "贴图/天境/skyroot_sapling"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/skyroot_sapling.png）"
+
+[["asset"]]
+id = "贴图/天境/stripped_skyroot_log"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/stripped_skyroot_log.png）"
+
+[["asset"]]
+id = "贴图/天境/stripped_skyroot_log_top"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/stripped_skyroot_log_top.png）"
+
+[["asset"]]
+id = "贴图/天境/treasure"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/treasure.png）"
+
+[["asset"]]
+id = "贴图/天境/white_flower"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/white_flower.png）"
+
+[["asset"]]
+id = "贴图/天境/zanite_ore"
+"category" = "贴图"
+"source" = "提取:天陨天境方块@b6b586eb6fdc"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "The Aether 1.20.1-1.5.2，https://modrinth.com/mod/aether/version/2411kUqF ，SHA1 e2fdd161f35ca1b6db774906e88e266d7f12eab6，资源 ARR。取材记录（src/贴图/天境/zanite_ore.png）"
+
+[["asset"]]
+id = "贴图/天陨/mycelium_block"
+"category" = "贴图"
+"source" = "提取:天陨真菌地表@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Fungal Infection: Spore 2.2.0j，https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW ，SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37，ARR。取材记录（src/贴图/天陨/mycelium_block.png）"
+
+[["asset"]]
+id = "贴图/天陨/mycelium_roots"
+"category" = "贴图"
+"source" = "提取:天陨真菌地表@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Fungal Infection: Spore 2.2.0j，https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW ，SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37，ARR。取材记录（src/贴图/天陨/mycelium_roots.png）"
+
+[["asset"]]
+id = "贴图/天陨/雏型蜂巢思维"
+"category" = "贴图"
+"source" = "提取:天陨雏型蜂巢思维@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Fungal Infection: Spore 2.2.0j，https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW ，SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37，ARR。取材记录（src/雏型蜂巢思维.皮肤.png）"
+
+[["asset"]]
+id = "贴图/天陨/雏型蜂巢思维膜"
+"category" = "贴图"
+"source" = "提取:天陨雏型蜂巢思维@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Fungal Infection: Spore 2.2.0j，https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW ，SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37，ARR。取材记录（src/雏型蜂巢思维.膜.png）"
+
+[["asset"]]
+id = "贴图/天陨/女巫界面"
+"category" = "贴图"
+"source" = "提取:天陨女巫界面@c95a0c01a55e+65bf2afded9f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Noita 9dbd52ced019a643169a2db02f46c77f8766c6e5，本机原件，界面与字库仅登记本地提取，不随仓库分发。"
+
+[["asset"]]
+id = "贴图/天陨/女巫字库"
+"category" = "贴图"
+"source" = "提取:天陨女巫字库@e6377050e394+e446a664fe56+31cd6741f5d9+65bf2afded9f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Noita 9dbd52ced019a643169a2db02f46c77f8766c6e5，本机原件，界面与字库仅登记本地提取，不随仓库分发。"
+
+[["asset"]]
+id = "贴图/天陨/工坊构件"
+"category" = "贴图"
+"source" = "提取:天陨工坊构件@707107f746ff+1374dd7c55cd"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "匠魂 2 Tinkers' Construct 1.12.2-2.13.0.183，https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483 ，SHA1 e37e1f05ad0eaf567497ce655bc877dc1778bd0f，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/熔融金属"
+"category" = "贴图"
+"source" = "提取:天陨工坊构件@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "匠魂 2 Tinkers' Construct 1.12.2-2.13.0.183，https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483 ，SHA1 e37e1f05ad0eaf567497ce655bc877dc1778bd0f，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/熔融金属流动"
+"category" = "贴图"
+"source" = "提取:天陨工坊构件@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "匠魂 2 Tinkers' Construct 1.12.2-2.13.0.183，https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483 ，SHA1 e37e1f05ad0eaf567497ce655bc877dc1778bd0f，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/世界崩解之镐"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/地蕴复生之锄"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/寰宇支配之剑"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/寰宇支配之剑星光"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/星球吞噬之铲"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/氪金萝莉"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@03be08eae81e"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "氪金萝莉 LoliPickaxe 1.2.12-1.12.2，https://github.com/IslenautsGK/LoliPickaxe/releases/tag/1.2.12 ，SHA1 1d61c335fa26a083191d88608dd56305db9d9eac，GPL-3.0，原图未单列。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/最终之剑"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@5164b7bd282a"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "最终之剑 The Last Sword You Will Ever Need Mod 1.7.10-3.5，https://modrinth.com/mod/the-last-sword-you-will-ever-need-mod/version/2NifIlQl ，SHA1 2af516e11b19ecdfd30e11be714ee46e5259ac68，ARR。最高阶 REALLY The Last Sword You Will Ever Need，assets/dna948/textures/items/sword1.png，原图 SHA256 631a34f4c42fb5774167aa9a95fb975e95354eac566f917f3e5cf9a88a0319f3。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/砧板剑"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@4202f18c3799"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "更好的砧板 Manaita Plus 1.12.2-1.0.1，https://www.curseforge.com/minecraft/mc-mods/manaita-plus/files/2961616 ，SHA1 b7727386239b255f5260efeaef73c068bbafdfed，ARR。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/红物质拳剑"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@9a46c66e9548"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "等价交换 ProjectE 1.12.2-PE1.4.1，https://www.curseforge.com/minecraft/mc-mods/projecte/files/2702991 ，SHA1 f10e63fc3c4bf4d34acbfe06a180152dd5d29df1，文件页标示 MIT，混合图源仅本地取样。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/红物质钉头锤"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@9a46c66e9548"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "等价交换 ProjectE 1.12.2-PE1.4.1，https://www.curseforge.com/minecraft/mc-mods/projecte/files/2702991 ，SHA1 f10e63fc3c4bf4d34acbfe06a180152dd5d29df1，文件页标示 MIT，混合图源仅本地取样。"
+
+[["asset"]]
+id = "贴图/天陨/追加工具/自然荒芜之斧"
+"category" = "贴图"
+"source" = "提取:天陨四界工具栏@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "无尽贪婪 Avaritia 1.1x 1.12.2-3.3.0.37，https://www.curseforge.com/minecraft/mc-mods/avaritia-1-10/files/3143349 ，SHA1 7b60729ab6e144803160c955fcb1e6d695a1aba6，MIT。"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_grass_short5"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_grass_short5.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_grass_tall_bottom"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_grass_tall_bottom.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_grass_tall_top"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_grass_tall_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/deadhead_leaves"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/deadhead_leaves.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_cactus"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_cactus.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_cactus_bottom"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_cactus_bottom.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_cactus_top"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_cactus_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_leaves"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_leaves.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infested_leaves_opaque"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infested_leaves_opaque.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infestedtrunk"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infestedtrunk.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/infestedtrunk_side"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/infestedtrunk_side.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/parasitetrunk_deadhead"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/parasitetrunk_deadhead.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/parasitetrunk_deadhead_side"
+"category" = "贴图"
+"source" = "提取:天陨寄染植被@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/parasitetrunk_deadhead_side.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/growth_mycelium2"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/growth_mycelium2.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/mycelium_growths_big"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mycelium_growths_big.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rooted_mycelium"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rooted_mycelium.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_bush"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_bush.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_fern"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_fern.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_grass"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_grass.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_wood"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_wood.png）"
+
+[["asset"]]
+id = "贴图/天陨/寄染植被/rotten_wood_top"
+"category" = "贴图"
+"source" = "提取:天陨腐朽植被@d20c4be6606f"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rotten_wood_top.png）"

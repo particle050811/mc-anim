@@ -8,7 +8,7 @@ import path from 'node:path';
 import { runCapture, tryRun } from './子进程.ts';
 
 export const mainBranch = 'main';
-/** 主检出里这下面的改动不挡 wt done 的合并：项目记忆放在这，按规矩只改文件、由用户统一整理提交，所以常有没提交的改动 */
+/** 主检出里这下面的改动不挡 wt done 的合并：项目记忆按主题分批提交，收尾时可能还有零散笔记 */
 export const memoryDirPrefix = '.agents/memory/';
 
 /** 只读的 git：不拿可选锁 */
@@ -100,7 +100,7 @@ const regenerableDirNames = new Set(['node_modules', '.venv', '__pycache__', '.p
 
 /**
  * 被忽略的东西里能重新生成的：依赖（node_modules，webpack 缓存在里面）、Python 环境和缓存、Gradle 构建产物、IDE 自动生成的、.DS_Store、
- * wt new 拷来的 .claude/skills。别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）都当有用的，收尾时挪进 archive
+ * wt new 建的技能链接和副本。别的（预览/、out/、anim.local.toml、私有作品、sourcing/mod/run……）都当有用的，收尾时挪进 archive
  */
 export const isRegenerable = (relPath: string): boolean => {
   const parts = relPath.replace(/\/+$/, '').split('/');

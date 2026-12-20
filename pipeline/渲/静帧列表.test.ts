@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RunRecord } from '../运行记录/记录.ts';
-import { recordVsDiffFailure, stillFrameList, stillOutputFor } from './命令.ts';
+import { recordVsDiffFailure, stillFrameList, stillRequests, stillOutputFor } from './命令.ts';
 
 it('接受独立位置参数、单个参数内的空格、逗号和闭区间，保持首次请求顺序', () => {
   expect(stillFrameList(['5  1', '2, 3-5', '0'], '甲', 6)).toEqual([5, 1, 2, 3, 4, 0]);
@@ -64,4 +64,13 @@ describe('静帧出给谁看', () => {
     expect(stillOutputFor({ ...base, full: true })).toEqual(png);
     expect(stillOutputFor({ ...base, level: '预览' })).toEqual(png);
   });
+});
+
+it('跨段合并别名和帧串，帧号按各自段长校验', () => {
+  const segments = [{ key: '1-甲', segmentName: '甲', segment: { sec: 1 } }, { key: '1-乙', segmentName: '乙', segment: { sec: 2 } }] as unknown as Parameters<typeof stillRequests>[0];
+  const requests = stillRequests(segments, '甲', ['7'], ['乙:0,60-65:2', '1-甲:7,3'], 60);
+  expect(requests.map((r) => [r.segment.key, r.frames])).toEqual([['1-甲', [7, 3]], ['1-乙', [0, 60, 62, 64]]]);
+  expect(() => stillRequests(segments, '甲', ['7'], ['乙:120'], 60)).toThrow('只有 120 帧');
+  expect(() => stillRequests(segments, '甲', ['7'], ['乙:0-3:0'], 60)).toThrow('步长');
+  expect(() => stillRequests(segments, '甲', ['7'], ['乙'], 60)).toThrow('--also');
 });

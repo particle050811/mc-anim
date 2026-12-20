@@ -40,6 +40,8 @@ const sourceCommitHash = '11223344556677889900aabbccddeeff00112233';
 
 const state = vi.hoisted(() => ({
   segments: [] as SegInfo[],
+  sourceRenders: [] as number[][],
+  currentSources: new Map<string, string>(),
   newFingerprintBySeg: new Map<string, SegFingerprint>(),
   oldFingerprintBySeg: new Map<string, string>(),
   oldPngBySegFrame: new Map<string, Buffer>(),
@@ -68,24 +70,33 @@ vi.mock('../环境/开worktree.ts', () => ({
   openTempCheckout: async (commit: string) => ({ dir: path.join(dataRoot, `假检出-${commit.slice(0, 8)}`), close: () => {} }),
 }));
 
+vi.mock('../验收/旧帧摘要.ts', async (actual) => ({
+  ...(await actual<typeof import('../验收/旧帧摘要.ts')>()),
+  readSourceFingerprints: () => state.currentSources,
+}));
+
 vi.mock('../验收/旧代码出帧.ts', async (actual) => ({
   ...(await actual<typeof import('../验收/旧代码出帧.ts')>()),
   findRenderSource: (segKey: string) => ({
     source: { commit: sourceCommitHash, fingerprint: state.oldFingerprintBySeg.get(segKey)!, via: '指纹记录' },
   }),
   commitExists: () => true,
-  renderOldFrames: async (_checkoutDir: string, _work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string) => {
+  renderOldFrames: async (_checkoutDir: string, _work: string, segKeys: readonly string[], frames: readonly number[], imageDir: string, hashesOnly = false) => {
+    state.sourceRenders.push([...frames]);
     fs.mkdirSync(imageDir, { recursive: true });
-    const out = new Map<string, { fingerprint: string; commitText: string; png: Map<number, string> }>();
+    const out = new Map<string, import('../验收/旧代码出帧.ts').OldFrames>();
     for (const segKey of segKeys) {
       const pngMap = new Map<number, string>();
+      const hashes: string[] = [];
       for (const f of frames) {
         const file = path.join(imageDir, `${segKey}-${f}.png`);
         const buf = state.oldPngBySegFrame.get(`${segKey}:${f}`) ?? basePng;
+        hashes.push(crypto.createHash('sha256').update(buf).digest('hex'));
+        if (hashesOnly) continue;
         fs.writeFileSync(file, buf);
         pngMap.set(f, file);
       }
-      out.set(segKey, { fingerprint: state.oldFingerprintBySeg.get(segKey)!, commitText: sourceCommitHash, png: pngMap });
+      out.set(segKey, { fingerprint: state.oldFingerprintBySeg.get(segKey)!, commitText: sourceCommitHash, png: pngMap, hashes });
     }
     return out;
   },
@@ -150,7 +161,7 @@ const { runBundledFfmpeg } = await import('../渲/自带ffmpeg.ts');
 const { writeFingerprint } = await import('../渲/母版.ts');
 const { segPicturePath, segSoundPath } = await import('../渲/段产物.ts');
 const { readSegStamp } = await import('../验收/段签.ts');
-const { comparePng, findOldVersion } = await import('../验收/认指纹.ts');
+const { comparePng, findOldVersion, pickFrames } = await import('../验收/认指纹.ts');
 const { UsageError } = await import('../cli/参数.ts');
 const { commandHelp, runCommandLine } = await import('../cli/路由.ts');
 const { fingerprintCommands, runFingerprintAccept, applyReuseVerdict } = await import('./命令.ts');
@@ -364,6 +375,25 @@ describe('applyReuseVerdict 单段四档裁决', () => {
 });
 
 describe('runFingerprintAccept 与 reuse 命令完整编排', () => {
+  it('旧图已就绪时少量差图在渲染票内核完，差图多时单独过放行闸', async () => {
+    for (const n of [1, 2, 3]) {
+      const seg = makeSegInfo(`段-判差${n}`);
+      const old = seedOldSlice(seg.key, '旧');
+      const next = makeSegFp(seg.key, '新');
+      state.segments = [seg];
+      state.oldFingerprintBySeg.set(seg.key, old.fingerprint);
+      state.newFingerprintBySeg.set(seg.key, next);
+      // 先备好段签，免得把派生段签的放行票算进图像对比。
+      await findOldVersion(seg.key, next, { frameCount: 48, waitGate: async () => {}, work });
+      for (const f of pickFrames(48, 4).slice(0, n)) state.newPngBySegFrame.set(`${seg.key}:${f}`, microPng);
+      const { backend, tickets } = fakeBackend();
+      const code = await runFingerprintAccept([seg], { reason: '核对解码', sampleCount: 4, viewOnly: false, runRecord: makeRunRecord(), backend });
+      expect(code).toBe(0);
+      expect(readSegStamp(seg.key, next.fingerprint, work)?.reuse?.tier).toBe('微差');
+      expect(tickets.map((t) => t.gate)).toEqual(n <= 2 ? ['render'] : ['render', 'pass']);
+    }
+  });
+
   it('四段混合跑：默认放行档 1/2、拦下档 3/4；加 --accept-within-threshold 放行档 3 但仍拒认档 4', async () => {
     const segExact = makeSegInfo('段-精确');
     const segMicro = makeSegInfo('段-微差');
@@ -388,8 +418,11 @@ describe('runFingerprintAccept 与 reuse 命令完整编排', () => {
     const rec1 = makeRunRecord();
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
+      state.sourceRenders.length = 0;
       const code1 = await runFingerprintAccept(state.segments, { reason: '重构', sampleCount: 2, viewOnly: false, runRecord: rec1, backend: fakeBackend().backend });
       expect(code1).toBe(1);
+      // 初次核对的小批次直接留图。即使三种不同程度的像素差同时出现，也只跑一次旧代码。
+      expect(state.sourceRenders).toEqual([[0, 47]]);
       expect(readSegStamp('段-精确', state.newFingerprintBySeg.get('段-精确')!.fingerprint, work)?.reuse?.tier).toBe('一样');
       expect(readSegStamp('段-微差', state.newFingerprintBySeg.get('段-微差')!.fingerprint, work)?.reuse).toMatchObject({ tier: '微差', diff: { maxDiff: 2, worstFrame: 47 } });
       expect(readSegStamp('段-阈值内', state.newFingerprintBySeg.get('段-阈值内')!.fingerprint, work)).toBeNull();
@@ -426,4 +459,35 @@ describe('runFingerprintAccept 与 reuse 命令完整编排', () => {
       logSpy.mockRestore();
     }
   });
+});
+
+it('连续重构只复用旧源帧，换帧、换指纹、强制复核或新图有差就取整批旧图', async () => {
+  const seg = makeSegInfo('段-连续重构');
+  state.segments = [seg];
+  const original = seedOldSlice(seg.key, 'v1');
+  state.oldFingerprintBySeg.set(seg.key, original.fingerprint);
+  state.currentSources.set(seg.key, original.fingerprint);
+  const run = async (version: string, sampleCount = 2, freshSource = false) => {
+    state.sourceRenders.length = 0;
+    state.newFingerprintBySeg.set(seg.key, makeSegFp(seg.key, version));
+    return runFingerprintAccept([seg], { reason: '重构', sampleCount, freshSource, viewOnly: false, runRecord: makeRunRecord(), backend: fakeBackend().backend });
+  };
+  expect(await run('v2')).toBe(0);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  expect(await run('v3')).toBe(0);
+  expect(readSegStamp(seg.key, makeSegFp(seg.key, 'v3').fingerprint, work)?.reuse?.sourceProofHit).toBe(true);
+  expect(state.sourceRenders).toEqual([]);
+  expect(await run('v4', 2, true)).toBe(0);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  state.currentSources.set(seg.key, '不匹配');
+  expect(await run('v5')).toBe(0);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  state.currentSources.set(seg.key, original.fingerprint);
+  state.newPngBySegFrame.set(seg.key + ':47', rejectedPng);
+  expect(await run('v6')).toBe(1);
+  expect(state.sourceRenders).toEqual([[0, 47]]);
+  expect(readSegStamp(seg.key, makeSegFp(seg.key, 'v6').fingerprint, work)).toBeNull();
+  state.newPngBySegFrame.delete(seg.key + ':47');
+  expect(await run('v7', 3)).toBe(0);
+  expect(state.sourceRenders[0]).toHaveLength(3);
 });

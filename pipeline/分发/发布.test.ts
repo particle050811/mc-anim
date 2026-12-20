@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bytesAttachmentName, terrainAttachmentName, terrainToRelease, pullRelease, compareReleaseLock, readReleaseManifest, missingRemoteAttachments, type ExpectedRelease } from './发布.ts';
+import { bytesAttachmentName, terrainAttachmentName, terrainToRelease, pullRelease, compareReleaseLock, readReleaseManifest, missingRemoteAttachments, separateLocalAssets, type ExpectedRelease } from './发布.ts';
 import { missingAttachmentCount, type ReleaseLock } from './发布锁.ts';
 
 const releaseTable = { repo: 'a/b', label: 'assets-v1', segment: ['6'] };
@@ -33,6 +33,27 @@ describe('挂 Release 发字节', () => {
     expect(() => readReleaseManifest('"repo" = "a/b"\n"label" = "v1"\n"segment" = ["6"]\n"filmTag" = "Film"')).toThrow(/filmTag/);
   });
 
+  it('按作品保留本机取材，复合许可及两库同字节别名都不进发布锁', () => {
+    const config = 'repo = "a/b"\nlabel = "assets-v1"\nsegment = ["全部"]\nlocalOnlyLicenses = ';
+    expect(() => readReleaseManifest(config + '"LicenseRef-用户保留"')).toThrow(/localOnlyLicenses/);
+    const manifest = readReleaseManifest(config + '["LicenseRef-用户保留"]');
+    const entries = new Map([
+      ['组件', { license: 'MIT AND (LicenseRef-用户保留)' }],
+      ['别名', { license: 'MIT' }],
+      ['另一个许可', { license: 'LicenseRef-用户保留扩展' }],
+    ]);
+    const item = (sha256: string, id: string, lib: 'store' | '私有') => ({ ids: [id], entry: { sha256, lib, size: 1, suffix: '.png' } });
+    const bundle = {
+      files: new Map([[s1, item(s1, '组件', 'store')], [s2, item(s2, '另一个许可', 'store')]]),
+      privateLibItems: new Map([[s1, item(s1, '别名', '私有')]]),
+      privateFiles: [], issues: [],
+    };
+    separateLocalAssets(bundle, entries, manifest.localOnlyLicenses!);
+    expect([...bundle.files.keys()]).toEqual([s2]);
+    expect(bundle.privateLibItems.size).toBe(0);
+    expect(bundle.privateFiles).toEqual(['组件', '别名']);
+    expect(bundle.issues).toEqual([]);
+  });
   it('附件名只用 ASCII，字节附件名跟着内容变', () => {
     expect(bytesAttachmentName([s1, s2])).toMatch(/^bytes-[0-9a-f]{12}\.tar$/);
     expect(bytesAttachmentName([s1])).not.toBe(bytesAttachmentName([s1, s2]));

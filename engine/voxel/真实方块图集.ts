@@ -21,143 +21,86 @@ const colsFor = (cell: number, texCount: number) => {
   return cols;
 };
 
-// sRGB ↔ 线性查表（与 Math.pow 逐位等价：256 项精确线性表 + 4096 桶区间精确反查表，落到舍入边界桶才回退 Math.pow）
-const toLinLut = Float64Array.from({ length: 256 }, (_, c) => Math.pow(c / 255, 2.2));
-const toSrgbExact = (c: number) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, c)), 1 / 2.2));
-const SRGB_BUCKETS = 4095;
-const toSrgbLut = new Int16Array(SRGB_BUCKETS + 1);
-for (let b = 0; b <= SRGB_BUCKETS; b++) {
-  const lo = toSrgbExact(b / SRGB_BUCKETS);
-  const hi = toSrgbExact(Math.min(1, (b + 1) / SRGB_BUCKETS));
-  toSrgbLut[b] = lo === hi ? lo : -1;
-}
+// 从 sRGB 转线性只有 256 种输入。反算时只有整个区间舍入为同一字节才查表，
+// 其余沿用原式。区间数为 2 的幂，乘回下标时不在边界引入额外舍入。
+const linear = Float64Array.from({ length: 256 }, (_, c) => Math.pow(c / 255, 2.2));
+const exactSrgb = (c: number) => Math.round(255 * Math.pow(c, 1 / 2.2));
+const intervals = 4096;
+const srgb = Int16Array.from({ length: intervals }, (_, i) => {
+  const low = exactSrgb(i / intervals);
+  return low === exactSrgb((i + 1) / intervals) ? low : -1;
+});
 const toSrgb = (c: number) => {
-  if (c <= 0) return 0;
   if (c >= 1) return 255;
-  const hit = toSrgbLut[(c * SRGB_BUCKETS) | 0]!;
-  return hit >= 0 ? hit : toSrgbExact(c);
+  const byte = srgb[Math.floor(c * intervals)];
+  return byte >= 0 ? byte : exactSrgb(c);
 };
-
-// 复用 BFS 暂存缓冲（仅在单线程同步 buildMips 里使用，免去 5876 次小数组分配）
-let bfsFrom = new Int32Array(0);
-let bfsQueue = new Int32Array(0);
-const ensureBfsScratch = (n: number) => {
-  if (bfsFrom.length < n) {
-    bfsFrom = new Int32Array(n);
-    bfsQueue = new Int32Array(n);
-  }
-};
-
-// 检测单张贴图是否含半透明/透明像素（alpha < 128）；不含透明像素时原样版与实心版多级纹理逐字节完全相同
-const tileHasAlpha = (px: Uint8Array, n: number): boolean => {
-  for (let pixIdx = 0; pixIdx < n; pixIdx++) if (px[pixIdx * 4 + 3]! < 128) return true;
+const hasHoles = (px: Uint8Array) => {
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 128) return true;
   return false;
 };
 
-// 一张 格×格 贴图的多级纹理：[格×格, …, 2×2, 1×1]（16 时 5 级），每级 RGBA
-export const buildMips = (px: Uint8Array, solidFill: boolean, cell: number): Uint8Array[] => {
+// 一张贴图的多级纹理，每级 RGBA。同步计算期间借用暂存区，不把它交给纹理。
+let from = new Int32Array(0), queue = new Int32Array(0);
+export const buildMips = (px: Uint8Array, solidFill: boolean, cell: number): Uint8Array[] => mipLevels(px, solidFill, cell, hasHoles(px));
+const mipLevels = (px: Uint8Array, solidFill: boolean, cell: number, hasAlpha: boolean): Uint8Array[] => {
   const t = new Uint8Array(px);
   const n = cell * cell;
-  const hasAlpha = tileHasAlpha(t, n);
   if (hasAlpha && solidFill) {
     let sumR = 0, sumG = 0, sumB = 0, opaqueCount = 0;
+    for (let pixIdx = 0; pixIdx < n; pixIdx++) if (t[pixIdx * 4 + 3] >= 128) { sumR += t[pixIdx * 4]; sumG += t[pixIdx * 4 + 1]; sumB += t[pixIdx * 4 + 2]; opaqueCount++; }
     for (let pixIdx = 0; pixIdx < n; pixIdx++) {
-      const o = pixIdx * 4;
-      if (t[o + 3]! >= 128) {
-        sumR += t[o]!;
-        sumG += t[o + 1]!;
-        sumB += t[o + 2]!;
-        opaqueCount++;
-      }
-    }
-    const fillR = opaqueCount ? (sumR / opaqueCount) * HOLE : 0;
-    const fillG = opaqueCount ? (sumG / opaqueCount) * HOLE : 0;
-    const fillB = opaqueCount ? (sumB / opaqueCount) * HOLE : 0;
-    for (let pixIdx = 0; pixIdx < n; pixIdx++) {
-      const o = pixIdx * 4;
-      if (t[o + 3]! < 128 && opaqueCount) {
-        t[o] = fillR;
-        t[o + 1] = fillG;
-        t[o + 2] = fillB;
-      }
-      t[o + 3] = 255;
+      if (t[pixIdx * 4 + 3] < 128 && opaqueCount) { t[pixIdx * 4] = (sumR / opaqueCount) * HOLE; t[pixIdx * 4 + 1] = (sumG / opaqueCount) * HOLE; t[pixIdx * 4 + 2] = (sumB / opaqueCount) * HOLE; }
+      t[pixIdx * 4 + 3] = 255;
     }
   } else if (hasAlpha) {
     // solidify：透明像素的颜色填成最近的不透明像素的颜色（四邻接一圈圈往外扩，同 MipGen.solidify），透明度不变
-    ensureBfsScratch(n);
-    bfsFrom.fill(-1, 0, n);
+    if (from.length < n) {
+      from = new Int32Array(n);
+      queue = new Int32Array(n);
+    }
+    from.fill(-1, 0, n);
     let head = 0, tail = 0;
-    for (let pixIdx = 0; pixIdx < n; pixIdx++) {
-      if (t[pixIdx * 4 + 3]! !== 0) {
-        bfsFrom[pixIdx] = pixIdx;
-        bfsQueue[tail++] = pixIdx;
-      }
+    for (let i = 0; i < n; i++) if (t[i * 4 + 3] !== 0) {
+      from[i] = i;
+      queue[tail++] = i;
     }
+    // 等距时第一个入队的像素获胜，邻居次序沿用右、左、下、上。
+    const visit = (at: number, source: number) => {
+      if (from[at] >= 0) return;
+      from[at] = source;
+      queue[tail++] = at;
+    };
     while (head < tail) {
-      const pixIdx = bfsQueue[head++]!;
-      const src = bfsFrom[pixIdx]!;
-      const x = pixIdx % cell;
-      const y = (pixIdx - x) / cell;
-      if (x + 1 < cell) {
-        const q2 = pixIdx + 1;
-        if (bfsFrom[q2]! < 0) { bfsFrom[q2] = src; bfsQueue[tail++] = q2; }
-      }
-      if (x > 0) {
-        const q2 = pixIdx - 1;
-        if (bfsFrom[q2]! < 0) { bfsFrom[q2] = src; bfsQueue[tail++] = q2; }
-      }
-      if (y + 1 < cell) {
-        const q2 = pixIdx + cell;
-        if (bfsFrom[q2]! < 0) { bfsFrom[q2] = src; bfsQueue[tail++] = q2; }
-      }
-      if (y > 0) {
-        const q2 = pixIdx - cell;
-        if (bfsFrom[q2]! < 0) { bfsFrom[q2] = src; bfsQueue[tail++] = q2; }
-      }
+      const i = queue[head++], src = from[i], x = i % cell;
+      if (x + 1 < cell) visit(i + 1, src);
+      if (x > 0) visit(i - 1, src);
+      if (i + cell < n) visit(i + cell, src);
+      if (i >= cell) visit(i - cell, src);
     }
-    for (let pixIdx = 0; pixIdx < n; pixIdx++) {
-      const o = pixIdx * 4;
-      const src = bfsFrom[pixIdx]!;
-      if (t[o + 3]! === 0 && src >= 0) {
-        const so = src * 4;
-        t[o] = t[so]!;
-        t[o + 1] = t[so + 1]!;
-        t[o + 2] = t[so + 2]!;
-      }
-    }
+    for (let pixIdx = 0; pixIdx < n; pixIdx++) if (t[pixIdx * 4 + 3] === 0 && from[pixIdx] >= 0) for (let channel = 0; channel < 3; channel++) t[pixIdx * 4 + channel] = t[from[pixIdx] * 4 + channel];
   }
   const out = [t];
   for (let size = cell >> 1; size >= 1; size >>= 1) {
-    const prev = out[out.length - 1]!;
+    const prev = out[out.length - 1];
     const ps = size * 2;
-    const rowStride = ps * 4;
     const level = new Uint8Array(size * size * 4);
-    for (let y = 0; y < size; y++) {
-      const row0 = y * 2 * rowStride;
-      const row1 = row0 + rowStride;
-      let dstIdx = y * size * 4;
+    for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
-        const xOff = x * 8;
-        const i0 = row0 + xOff;
-        const i1 = i0 + 4;
-        const i2 = row1 + xOff;
-        const i3 = i2 + 4;
-        const sumR = toLinLut[prev[i0]!]! + toLinLut[prev[i1]!]! + toLinLut[prev[i2]!]! + toLinLut[prev[i3]!]!;
-        const sumG = toLinLut[prev[i0 + 1]!]! + toLinLut[prev[i1 + 1]!]! + toLinLut[prev[i2 + 1]!]! + toLinLut[prev[i3 + 1]!]!;
-        const sumB = toLinLut[prev[i0 + 2]!]! + toLinLut[prev[i1 + 2]!]! + toLinLut[prev[i2 + 2]!]! + toLinLut[prev[i3 + 2]!]!;
-        const sumA = prev[i0 + 3]! + prev[i1 + 3]! + prev[i2 + 3]! + prev[i3 + 3]!;
-        level[dstIdx] = toSrgb(sumR * 0.25);
-        level[dstIdx + 1] = toSrgb(sumG * 0.25);
-        level[dstIdx + 2] = toSrgb(sumB * 0.25);
-        level[dstIdx + 3] = Math.round(sumA * 0.25);
-        dstIdx += 4;
+        const a = (y * 2 * ps + x * 2) * 4, b = a + 4, c = a + ps * 4, d = c + 4;
+        const dst = (y * size + x) * 4;
+        for (let channel = 0; channel < 3; channel++) {
+          const sum = linear[prev[a + channel]] + linear[prev[b + channel]] + linear[prev[c + channel]] + linear[prev[d + channel]];
+          level[dst + channel] = toSrgb(sum / 4);
+        }
+        level[dst + 3] = Math.round((prev[a + 3] + prev[b + 3] + prev[c + 3] + prev[d + 3]) / 4);
       }
-    }
     out.push(level);
   }
   return out;
 };
 
+// 图集：每张贴图占一格，多级纹理每级都按格排（第 k 级每格 格 >> k 像素），格子之间不混色
 type MipLevel = { width: number; height: number; data: Uint8Array };
 type AtlasBundle = { original: THREE.DataTexture; solid: THREE.DataTexture; rows: number; cols: number; cell: number };
 
@@ -326,10 +269,10 @@ export const blockAtlas = () => {
   for (let texIdx = 0; texIdx < texCount; texIdx++) {
     const tile = src.px.subarray(texIdx * tileBytes, (texIdx + 1) * tileBytes);
     const cx = texIdx % cols, cy = (texIdx - cx) / cols;
-    const origMips = buildMips(tile, false, cell);
+    const holes = hasHoles(tile), origMips = mipLevels(tile, false, cell, holes);
     blitTile(origLevels, origMips, cx, cy);
     // 约 75% 实心贴图不含透明像素，实心版与原样版逐字节一致，直接复用无需重算一遍 mip
-    const solidMips = tileHasAlpha(tile, tilePixels) ? buildMips(tile, true, cell) : origMips;
+    const solidMips = holes ? mipLevels(tile, true, cell, true) : origMips;
     blitTile(solidLevels, solidMips, cx, cy);
   }
   atlas = { original: makeAtlasTexture(origLevels), solid: makeAtlasTexture(solidLevels), rows, cols, cell };

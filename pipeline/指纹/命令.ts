@@ -2,7 +2,7 @@
 // ✗ 过期（这个画面指纹没渲过），和同一档最近一次渲过的指纹比，说明是哪项变了。切片在、段签缺的另标「缺段签」（verify、认指纹 用到时自动补）。
 // 指纹和 anim film 同一套算法（渲/段产物.ts：带这段的字幕、按成片输出帧率）；所有段一次建图算；没给选择器、也没指定作品（--work、当前目录）时各部作品挨个列。默认退出码总是 0；--strict 时有过期段（✗）退出码 1（给脚本、CI 用），◐ 不算过期。
 // ✓ 里 anim reuse 登记的另标「沿用 <旧指纹>」：切片是旧指纹那份的克隆，没真渲过。
-// anim reuse <选择器…> --reason … [--sample <n>] [--accept-within-threshold] [--dry-run]：过期的段抽帧，新代码和渲出旧切片的旧代码各出一遍无损 PNG，
+// anim reuse <选择器…> --reason … [--sample <n>] [--fresh-source] [--accept-within-threshold] [--dry-run]：过期的段抽帧，新代码和渲出旧切片的旧代码比较无损 PNG，
 // 按四档判定（一样/像素同、微差 ≤2 级自动放行并记数，块差阈值内默认待确认、加 --accept-within-threshold 放行，超阈值一律拒认；认指纹.ts、旧代码出帧.ts，决策/0013）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,10 +11,11 @@ import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { loadAllSegments, selectSegs } from '../清单/清单.ts';
 import { fingerprintHistory, fingerprintFile } from '../渲/母版.ts';
-import { readSegStamp, segStampComplete } from '../验收/段签.ts';
+import { readSegStamp, segStampComplete, type SourceProof } from '../验收/段签.ts';
 import { segmentProducts, sameTier, isPictureRecord, type SegArtifact } from '../渲/段产物.ts';
 import { renderLabel } from '../渲/渲.ts';
-import { estimateTiming } from '../运行记录/记录.ts';
+import { masterSize } from '../渲/设置.ts';
+import { timingEstimator } from '../运行记录/记录.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
 import { fingerprintDiff, stableJson, type SegFingerprint } from './指纹.ts';
 import type { SegInfo } from '../清单/清单.ts';
@@ -24,7 +25,9 @@ import { commitStatus } from '../环境/路径.ts';
 import { segStampDir } from '../环境/作品数据.ts';
 import { registerCleanup } from '../环境/收尾.ts';
 import { openTempCheckout } from '../环境/开worktree.ts';
-import { findRenderSource, commitExists, renderOldFrames, type RenderSource } from '../验收/旧代码出帧.ts';
+import { sourceProof, matchingProof, readSourceFingerprints } from '../验收/旧帧摘要.ts';
+import { sha } from '../验收/帧流.ts';
+import { findRenderSource, commitExists, renderOldFrames, supportsSegmentSampling, type RenderSource } from '../验收/旧代码出帧.ts';
 import { findComposition, renderFramesSamePage, missingLocalTerrain } from '../渲/渲.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { segRenderEnv } from '../渲/地形注入.ts';
@@ -50,9 +53,22 @@ const FIRST_FRAME_SEC = 15;
 const maxListedDiffFrames = 8;
 // 旧代码出帧用的是 verify frames，它只出视频档
 const level: RenderLevel = '视频';
+// 首次实渲就留一批旧图，避免一两个像素的舍入差让整个旧检出再跑一次。
+// 164 张 4K 样本平均每像素约 1 字节。按此估下一批，已经写出的按实际字节扣减。
+// 2 GiB 是决定是否留图的软预算，明确要求重新取源或已知有微差时仍直接留图。
+const oldPngBudget = 2 * 1024 ** 3;
+// 一段只差一两张是常态。旧图齐时在本段的渲染票内核完，避免为零星差图再排一次队。
+// 多了仍过放行闸，不能为了比一大批图占住渲染锁。
+const inlineDiffLimit = 2;
 
 type SegPlan = { segment: SegInfo; artifacts: SegArtifact; 新: SegFingerprint; oldVersion: OldVersion; source: RenderSource; frame: number[] };
-type OldSide = { png: Map<number, string>; sec: number };
+type OldSide = { png: Map<number, string>; sec: number; hashes: string[]; reused?: boolean };
+
+// 上次已知 PNG 字节不同的段，多半仍需解码判微差。直接随同提交、同帧序一起出图，别先只取摘要再逐段补图。
+const expectDifferentBytes = (x: SegPlan) => {
+  const tier = x.oldVersion.segStamp.reuse?.tier;
+  return tier !== undefined && tier !== '一样';
+};
 
 export type ReuseVerdictInput = {
   segKey: string;
@@ -61,6 +77,8 @@ export type ReuseVerdictInput = {
   oldVersion: OldVersion;
   artifacts: Pick<SegArtifact, 'pictureFingerprint' | 'soundFingerprint'>;
   sourceCommit: string;
+  sourceProof?: SourceProof;
+  sourceProofHit?: boolean;
   commit: string;
   reason: string;
   level: RenderLevel;
@@ -137,6 +155,8 @@ export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome
       frame: [...frames],
       commit,
       sourceCommit,
+      sourceProof: input.sourceProof,
+      sourceProofHit: input.sourceProofHit,
       level: segLevel,
       tier: evaluation.tier,
       ...(evaluation.tier === '阈值内' ? { acceptedWithinThreshold: true } : {}),
@@ -168,7 +188,7 @@ export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome
 };
 
 /** anim reuse：见 认指纹.ts 文件头。返回退出码：选中的过期段有没认下来的（超阈值不同、阈值内待确认、没有旧切片、找不到旧提交、旧代码出不了帧、静帧证明不了）是 1 */
-export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { reason: string; sampleCount: number; viewOnly: boolean; acceptWithinThreshold?: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<number> => {
+export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { reason: string; sampleCount: number; viewOnly: boolean; freshSource?: boolean; acceptWithinThreshold?: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<number> => {
   const backend = o.backend ?? realBackend;
   const acceptWithinThreshold = Boolean(o.acceptWithinThreshold);
   const { runRecord } = o;
@@ -186,7 +206,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
   let microAcceptedCount = 0;
   let withinAcceptedCount = 0;
   const withinThresholdPendingSegs: string[] = [];
-  // 旧切片缺段签时 找旧版 要当场派生（解码），比图解码也过放行闸，一条命令只过一次
+  // 补段签和独立批量解码共用一次放行闸。少量差图有现成旧图时在本段渲染闸里处理。
   const waitGate = lazyPassGate(backend.passGate);
   for (const [i, s] of segments.entries()) {
     const artifact = outputs[i]!;
@@ -225,17 +245,18 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
     for (const u of unused) console.log(`    跳过更新的旧切片 ${u}`);
     const frames = pickFrames(artifact.outputFrames, o.sampleCount);
     console.log(`== ${s.key}：${newFingerprint.fingerprint.slice(0, 16)} 和 ${oldVersion.fingerprint.slice(0, 16)}（${oldVersion.master.split(/[\\/]/).pop()}）比 ${frames.length} 帧：${frameNumText(frames)}`);
-    console.log(`    旧帧用 ${source.commit.slice(0, 12)} 重出（${source.via}${source.fingerprint === oldVersion.fingerprint ? '' : `；切片沿用自 ${source.fingerprint.slice(0, 16)}，旧代码要算出这个指纹`}）`);
+    console.log(`    旧帧来源 ${source.commit.slice(0, 12)}（${source.via}${source.fingerprint === oldVersion.fingerprint ? '' : `；切片沿用自 ${source.fingerprint.slice(0, 16)}，旧代码要算出这个指纹`}）`);
     for (const d of fingerprintDiff(oldVersion.segFingerprintRecord, newFingerprint).slice(0, 12)) console.log(`    ${d}`);
     plans.push({ segment: s, artifacts: artifact, 新: newFingerprint, oldVersion, source, frame: frames });
   }
   if (plans.length && !o.viewOnly) {
+    const estimateTiming = timingEstimator();
     const estimates = plans.map((x) => {
       const wholeSegSec = estimateTiming(renderLabel(x.segment.key, level));
       return wholeSegSec === null ? null : (wholeSegSec * x.frame.length) / x.artifacts.outputFrames + FIRST_FRAME_SEC;
     });
     const knownEstimates = estimates.filter((x): x is number => x !== null);
-    console.log(`== 认指纹 ${plans.length} 段、${plans.reduce((a, x) => a + x.frame.length, 0)} 帧，新旧代码各出一遍${knownEstimates.length ? `；按耗时表预计出帧约 ${Math.round(2 * knownEstimates.reduce((a, b) => a + b, 0))} 秒，另加开旧检出` : ''}${knownEstimates.length && knownEstimates.length < plans.length ? `（另 ${plans.length - knownEstimates.length} 段没有记录）` : ''}`);
+    console.log(`== 认指纹 ${plans.length} 段、${plans.reduce((a, x) => a + x.frame.length, 0)} 帧，按新旧两侧都实渲估算${knownEstimates.length ? `；按耗时表预计出帧约 ${Math.round(2 * knownEstimates.reduce((a, b) => a + b, 0))} 秒，另加开旧检出` : ''}${knownEstimates.length && knownEstimates.length < plans.length ? `（另 ${plans.length - knownEstimates.length} 段没有记录）` : ''}`);
     const threshold = readThresholds();
     const commit = (() => {
       const x = commitStatus();
@@ -244,8 +265,11 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
     const imageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-认指纹-旧帧-'));
     const undoImageRoot = registerCleanup(() => fs.rmSync(imageRoot, { recursive: true, force: true }));
     try {
-      // 旧那边：同一个提交的段共用一个临时检出；帧号一样的段一次 verify frames（一次打包），帧号不一样的分开跑（verify frames 只收一份帧号）
+      // 旧那边同提交共用检出。支持按段抽样的版本一次准备清单和声音，同材质包共用浏览器，逐段回读核帧序。
       const oldSides = new Map<string, OldSide>();
+      const [width, height] = masterSize(level);
+      let keptBytes = 0;
+      let batchIndex = 0;
       for (const [sourceCommit, group] of groupBy(plans, (x) => x.source.commit)) {
         const t0 = Date.now();
         let checkout: Awaited<ReturnType<typeof openTempCheckout>>;
@@ -258,24 +282,45 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
         const checkoutSec = (Date.now() - t0) / 1000;
         console.log(`== 旧检出 ${sourceCommit.slice(0, 12)}：${checkout.dir}（${checkoutSec.toFixed(1)} 秒）`);
         try {
-          for (const [, sameFrames] of groupBy(group, (x) => x.frame.join(','))) {
+          const candidates = new Map<string, SourceProof>();
+          if (!o.freshSource) for (const x of group) {
+            if (expectDifferentBytes(x)) continue;
+            const proof = matchingProof(x.oldVersion.segStamp.reuse?.sourceProof, work, x.segment.key, x.source, x.frame);
+            if (proof) candidates.set(x.segment.key, proof);
+          }
+          const current = candidates.size ? readSourceFingerprints(checkout.dir, work, [...candidates.keys()]) : null;
+          const misses = group.filter((x) => {
+            const proof = candidates.get(x.segment.key);
+            if (!proof || current?.get(x.segment.key) !== x.source.fingerprint) return true;
+            oldSides.set(x.segment.key, { png: new Map(), hashes: proof.hashes, reused: true, sec: (Date.now() - t0) / 1000 / group.length });
+            return false;
+          });
+          if (misses.length < group.length) console.log(`== 旧检出完整指纹已核对，${group.length - misses.length} 段先比旧源帧摘要`);
+          const canSample = misses.length > 1 && supportsSegmentSampling(checkout.dir);
+          for (const [, batch] of groupBy(misses, (x) => canSample ? '按段抽样' : x.frame.join(','))) {
             const t1 = Date.now();
-            const imageDir = path.join(imageRoot, String(oldSides.size));
+            const imageDir = path.join(imageRoot, String(batchIndex++));
             let result: Awaited<ReturnType<typeof renderOldFrames>>;
             try {
-              result = await renderOldFrames(checkout.dir, work, sameFrames.map((x) => x.segment.key), sameFrames[0]!.frame, imageDir);
+              const estimateBytes = batch.reduce((sum, x) => sum + x.frame.length, 0) * width * height;
+              const hashesOnly = keptBytes + estimateBytes > oldPngBudget && !o.freshSource && !batch.some(expectDifferentBytes);
+              const plan = canSample
+                ? { sampleCount: o.sampleCount, expected: new Map(batch.map((x) => [x.segment.key, x.frame])) }
+                : batch[0]!.frame;
+              result = await renderOldFrames(checkout.dir, work, batch.map((x) => x.segment.key), plan, imageDir, hashesOnly);
             } catch (e) {
-              for (const x of sameFrames) reject(`${x.segment.key}：旧代码（${sourceCommit.slice(0, 12)}）出帧失败：${(e as Error).message.split('\n')[0]}；不认，照常过期`);
+              for (const x of batch) reject(`${x.segment.key}：旧代码（${sourceCommit.slice(0, 12)}）出帧失败：${(e as Error).message.split('\n')[0]}；不认，照常过期`);
               continue;
             }
-            const sec = (Date.now() - t1) / 1000 / sameFrames.length + checkoutSec / group.length;
-            for (const x of sameFrames) {
+            const sec = (Date.now() - t1) / 1000 / batch.length + checkoutSec / group.length;
+            for (const x of batch) {
               const r = result.get(x.segment.key)!;
+              for (const file of r.png.values()) keptBytes += fs.statSync(file).size;
               if (r.fingerprint !== x.source.fingerprint) {
                 reject(`${x.segment.key}：${sourceCommit.slice(0, 12)} 今天算出的指纹是 ${r.fingerprint.slice(0, 16)}，不是旧切片那份 ${x.source.fingerprint.slice(0, 16)}（数据、资产或环境变过），旧代码重出的不是切片的画面；不认，照常过期`);
                 continue;
               }
-              oldSides.set(x.segment.key, { png: r.png, sec });
+              oldSides.set(x.segment.key, { png: r.png, hashes: r.hashes, sec });
             }
           }
         } finally {
@@ -295,8 +340,18 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             const env = await withPagePlan(x.segment, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(segKey, x.新.items.terrain) }, x.artifacts.params, x.frame);
             const queueStartMs = Date.now();
             const frameCompares: FrameCompare[] = [];
-            // 字节不同的先留着，出完帧过放行闸再解码比（解码是重活，不占渲染闸）
-            const toDecode: { frame: number; png: Buffer }[] = [];
+            const expected = new Map(x.frame.map((f, i) => [f, oldSide.hashes[i]!]));
+            // 只暂存摘要不同的新帧。最多保留两张压缩图，其余落盘，解码时始终一次只读一对。
+            const toDecode: { frame: number; image: Buffer | string }[] = [];
+            const comparePending = () => {
+              const start = Date.now();
+              for (const { frame, image } of toDecode) {
+                const png = typeof image === 'string' ? fs.readFileSync(image) : image;
+                frameCompares.push(comparePng(frame, png, fs.readFileSync(oldSide.png.get(frame)!), threshold));
+                if (typeof image === 'string') fs.unlinkSync(image);
+              }
+              recordPhase(runRecord.stage, label, '比图', start, (Date.now() - start) / 1000);
+            };
             let newSec = 0;
             await backend.passRenderGate(
               async () => {
@@ -308,10 +363,15 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
                     withAudio: true,
                     env,
                     onFrame: (png, f) => {
-                      const oldPng = fs.readFileSync(oldSide.png.get(f)!);
-                      if (png.equals(oldPng)) frameCompares.push({ frame: f, verdict: '一样' });
-                      else toDecode.push({ frame: f, png: Buffer.from(png) });
-                      detail.frameDone(frameCompares.length + toDecode.length);
+                      if (f !== x.frame[frameCompares.length + toDecode.length]) throw new Error(`${segKey} 认指纹出帧顺序与计划不同`);
+                      if (sha(png) === expected.get(f)) frameCompares.push({ frame: f, verdict: '一样' });
+                      else if (oldSide.png.has(f) && toDecode.length < inlineDiffLimit) toDecode.push({ frame: f, image: png });
+                      else {
+                        const file = path.join(imageRoot, `新-${segKey}-${f}.png`);
+                        fs.writeFileSync(file, png);
+                        toDecode.push({ frame: f, image: file });
+                      }
+                      detail.frameDone(frameCompares.length + toDecode.length, Date.now(), f);
                     },
                   }, backend),
                 );
@@ -319,20 +379,47 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
                 newSec = (Date.now() - t0) / 1000;
                 recordPhase(runRecord.stage, label, '出帧', t0, newSec);
                 await detail.writeOut(runRecord.stage, { fingerprint: x.新.fingerprint.slice(0, 16) });
+                // 只拿到摘要的批次必须等退出渲染闸后重开旧检出补图，不能持锁再领渲染票。
+                if (toDecode.length && toDecode.every((d) => Buffer.isBuffer(d.image))) {
+                  comparePending();
+                  toDecode.length = 0;
+                }
               },
               undefined,
               {},
               { kind: 'still', work, segment: segKey, level, frameCount: x.frame.length, frame: x.frame.join(',').slice(0, 60), purpose: '认指纹' },
             );
-            if (toDecode.length) {
-              await waitGate();
-              for (const d of toDecode) frameCompares.push(comparePng(d.frame, d.png, fs.readFileSync(oldSide.png.get(d.frame)!), threshold));
-            }
-            const timeNote = `旧代码出帧约 ${oldSide.sec.toFixed(0)} 秒（含开检出摊到这段的），新代码 ${newSec.toFixed(0)} 秒`;
-            if (frameCompares.length !== x.frame.length) {
-              reject(`${segKey}：只出了 ${frameCompares.length}/${x.frame.length} 帧，不认`);
+            if (expected.size !== x.frame.length || frameCompares.length + toDecode.length !== x.frame.length) {
+              reject(`${segKey}：未按计划出齐 ${x.frame.length} 帧，不认`);
               continue;
             }
+            if (toDecode.length && !oldSide.png.size) {
+              // 不能以摘要不等来判像素有差。重新出同一串帧，连前面通过的源帧也核一遍，防旧环境漂移。
+              const retryStart = Date.now();
+              try {
+                const checkout = await openTempCheckout(x.source.commit);
+                try {
+                  const originals = await renderOldFrames(checkout.dir, work, [segKey], x.frame, path.join(imageRoot, '补图-' + segKey));
+                  const old = originals.get(segKey)!;
+                  if (old.fingerprint !== x.source.fingerprint || x.frame.some((f, i) => old.hashes[i] !== expected.get(f)))
+                    throw new Error('旧代码的指纹或源帧已变，请用 --fresh-source 重新实渲比较');
+                  oldSide.png = old.png;
+                  oldSide.sec += (Date.now() - retryStart) / 1000;
+                } finally {
+                  checkout.close();
+                }
+              } catch (e) {
+                reject(`${segKey}：旧源帧复核失败：${(e as Error).message}，不认`);
+                continue;
+              }
+            }
+            if (toDecode.length) {
+              await waitGate();
+              comparePending();
+            }
+            for (const file of oldSide.png.values()) fs.rmSync(file, { force: true });
+            const method = oldSide.reused && !toDecode.length ? '旧源帧摘要命中' : '旧代码出帧';
+            const timeNote = `${method}约 ${oldSide.sec.toFixed(0)} 秒（含开检出摊到这段的），新代码 ${newSec.toFixed(0)} 秒`;
             const outcome = applyReuseVerdict({
               segKey,
               frames: x.frame,
@@ -340,6 +427,8 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
               oldVersion: x.oldVersion,
               artifacts: x.artifacts,
               sourceCommit: x.source.commit,
+              sourceProofHit: !!oldSide.reused && !toDecode.length,
+              sourceProof: sourceProof(work, segKey, x.source, x.frame, oldSide.hashes),
               commit,
               reason: o.reason,
               level,
@@ -384,10 +473,10 @@ const groupBy = <T>(xs: readonly T[], key: (x: T) => string) => {
 
 export const fingerprintCommands: Record<string, Command> = {
   reuse: {
-    usage: 'reuse <选择器…> --reason <…> [--sample <n>] [--accept-within-threshold] [--dry-run]',
-    note: `过期的段抽 n 帧（默认 ${DEFAULT_SAMPLE_COUNT}，含首尾；按输出帧），新代码出一遍、渲出旧切片的那个提交在临时检出里用旧代码出一遍，无损 PNG 按四档判定：档 1（一样/像素同）和档 2（微差：逐像素最大差 ≤${MICRO_DIFF_MAX} 级且块平均差在 verify/阈值.toml「容差内」）自动放行并把差值记进段签；档 3（块差阈值内：超 ${MICRO_DIFF_MAX} 级但块平均差未判「变了」）默认不登记并给出最差帧差值与 anim still --vs 复查命令，确认后加 --accept-within-threshold 批量放行；档 4（块平均差判「变了」或解码出错）任何参数下一律拒认。找不到旧提交、提交不在仓库、旧代码出帧失败或算出的指纹不是旧切片那份，都不认、照常过期。只认视频档。--dry-run 只列要比什么、旧帧用哪个提交出`,
+    usage: 'reuse <选择器…> --reason <…> [--sample <n>] [--fresh-source] [--accept-within-threshold] [--dry-run]',
+    note: `过期的段抽 n 帧（默认 ${DEFAULT_SAMPLE_COUNT}，含首尾；按输出帧），新代码实渲。旧代码在临时检出里重出同批无损 PNG。上次有旧源帧摘要、环境和帧序相同且旧检出复算完整指纹一致时先比摘要，任一不同就重出整批旧帧。--fresh-source 对本次要比的过期段强制重出旧帧。按四档判定：档 1（一样/像素同）和档 2（微差：逐像素最大差 ≤${MICRO_DIFF_MAX} 级且块平均差在 verify/阈值.toml「容差内」）自动放行并把差值记进段签；档 3（块差阈值内：超 ${MICRO_DIFF_MAX} 级但块平均差未判「变了」）默认不登记并给出最差帧差值与 anim still --vs 复查命令，确认后加 --accept-within-threshold 批量放行；档 4（块平均差判「变了」或解码出错）任何参数下一律拒认。找不到旧提交、提交不在仓库、旧代码出帧失败或算出的指纹不是旧切片那份，都不认、照常过期。只认视频档。--dry-run 只列要比什么、旧帧用哪个提交出`,
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--reason', '--sample'], toggles: ['--dry-run', '--accept-within-threshold'] });
+      const p = parseArgs(args, { value: ['--reason', '--sample'], toggles: ['--dry-run', '--fresh-source', '--accept-within-threshold'] });
       if (!p.位置.length) throw new UsageError('要给选择器（段键、段名、编号、场键、章）');
       const reason = p.value['--reason']?.trim();
       if (!reason) throw new UsageError('要写 --reason（为什么认为画面没变，比如「three 0.186.1 → 0.186.2」「搬函数」），记进段签');
@@ -400,6 +489,7 @@ export const fingerprintCommands: Record<string, Command> = {
         reason,
         sampleCount,
         viewOnly: p.toggles.has('--dry-run'),
+        freshSource: p.toggles.has('--fresh-source'),
         acceptWithinThreshold: p.toggles.has('--accept-within-threshold'),
         runRecord,
       });
@@ -414,12 +504,13 @@ export const fingerprintCommands: Record<string, Command> = {
       const verbose = p.toggles.has('--verbose');
       // 没给选择器也没指定作品：各部作品挨个列（0004）
       const works = p.位置.length ? null : allWorksIfUnspecified();
+      const estimateTiming = timingEstimator();
       const totals = works
         ? await runEachWork(works, async (w) => {
             console.log(`\n=== 作品 ${w}`);
-            return listStale(await loadAllSegments(), level, verbose);
+            return listStale(await loadAllSegments(), level, verbose, estimateTiming);
           })
-        : [await listStale(p.位置.length ? await selectSegs(p.位置) : await loadAllSegments(), level, verbose)];
+        : [await listStale(p.位置.length ? await selectSegs(p.位置) : await loadAllSegments(), level, verbose, estimateTiming)];
       if (works) console.log(`\n${works.length} 部作品共 ${totals.reduce((a, t) => a + t.segCount, 0)} 段，过期 ${totals.reduce((a, t) => a + t.staleCount, 0)} 段（${works.map((w, i) => `${w} ${totals[i]!.staleCount}`).join('、')}）`);
       return p.toggles.has('--strict') && totals.some((t) => t.staleCount) ? 1 : 0;
     },
@@ -427,7 +518,7 @@ export const fingerprintCommands: Record<string, Command> = {
 };
 
 /** anim stale 列一部作品的这些段，返回段数和过期（✗）段数 */
-const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boolean) => {
+const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boolean, estimateTiming: ReturnType<typeof timingEstimator>) => {
   let staleCount = 0;
   let masterMissingCount = 0;
   let estimatedSec = 0;

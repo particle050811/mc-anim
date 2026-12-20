@@ -6,21 +6,27 @@
 DIS 光流把 a、b 各自拉到 m 上，分 = min(|m−a′|, |m−b′|)（各在 radius 邻域里取最小，容光流的亚像素误差）− |a′−b′|，m−a′、m−b′ 还要同号（比两边都亮或都暗）。
 分 > thr 的像素膨胀两圈连成团，面积 < minArea 的丢掉；一帧里超过 globalFrac 的算「整帧」（闪白、一两帧的短镜、震屏）另列；前后几帧位置重叠的团并成一串。
 镜头平移、人在跑被光流抵掉；比光流跟得上还快的细东西（粒子、箭、碎块）照样报，只是线索。
-和 flicker.py 不同的只有输入输出：不认 PNG 串（只认视频），局部图用 OpenCV 写、按原像素裁不放大（看细处用 anim still --tele，用户 11-15 定），段内帧由 TS 那边换算。
+输入输出：不认 PNG 串（只认视频），局部图用 OpenCV 写、按原像素裁不放大（看细处用 anim still --tele，用户 11-15 定），段内帧由 TS 那边换算。
 依赖 numpy、scipy、opencv-python-headless：不在项目锁里，由 uv run --with 钉版本临时装（同 材质包覆盖.py 的 Pillow），用 python -I 跑。
 """
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
+import zlib
 from collections import deque
+from contextlib import suppress
+from pathlib import Path
 
 import cv2  # pyright: ignore[reportMissingImports]
 import numpy as np  # pyright: ignore[reportMissingImports]
-from scipy import ndimage  # pyright: ignore[reportMissingImports]
+from scipy import __version__ as scipy_version, ndimage  # pyright: ignore[reportMissingImports]
 
 LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
@@ -104,74 +110,154 @@ def compose(f1, f2):
 
 def nbr_min(x, r):
     """每个像素 r 邻域里的最小值（容光流的亚像素误差）"""
-    return ndimage.minimum_filter(x, size=2 * r + 1, mode='nearest') if r > 0 else x
+    # 矩形灰度腐蚀即邻域最小值。延拓方式与原 minimum_filter(nearest) 保持一致。
+    return cv2.erode(x, np.ones((2 * r + 1, 2 * r + 1), np.uint8), borderType=cv2.BORDER_REPLICATE) if r > 0 else x
 
 
-def detect(frames, thr, r, max_pulse, min_area, global_frac, on_frame=None):
-    """frames：(帧号, 亮度) 的迭代器。按光流把前后帧拉到中间帧上再比，镜头、人物在动也不误报（走得比光流跟得上的还快的细东西照样会报）。给事件和整帧列表"""
-    win = deque(maxlen=max_pulse + 2)  # 每项：[帧号, 亮度 f32, 亮度 u8, 到上一帧的流, 到下一帧的流]
+# 只留每个窗口的事件，不存图和光流。约可容纳 100 秒 60 帧的两种脉冲，内存和草稿都不随改版次数增长。
+WINDOW_LIMIT = 12000
+CACHE_LIMIT = 12 * 1024 * 1024
+
+
+class WindowCache:
+    def __init__(self, path, params):
+        self.path = Path(path)
+        self.hits = self.count = 0
+        self.windows = {}
+        settings = [params, cv2.__version__, np.__version__, scipy_version, sys.platform, platform.machine()]
+        self.key = hashlib.sha256(Path(__file__).read_bytes() + json.dumps(settings, sort_keys=True).encode()).hexdigest()
+        try:
+            with gzip.open(self.path, 'rb') as f:
+                content = f.read(CACHE_LIMIT + 1)
+            if len(content) <= CACHE_LIMIT:
+                old = json.loads(content)
+                if old.get('key') == self.key and isinstance(old.get('windows'), dict) and len(old['windows']) <= WINDOW_LIMIT:
+                    self.windows = old['windows']
+        except (OSError, EOFError, ValueError, AttributeError, zlib.error):
+            pass  # 草稿可能已清理或写到一半，本轮按未命中处理
+
+    def save(self):
+        tmp = self.path.with_suffix(f'.{os.getpid()}.tmp')
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            # 大量粒子会报出成千上万的小团。优先保留最近使用的窗口，避免把整场事件再序列化几份才发现超限。
+            prefix = b'{"key":"' + self.key.encode() + b'","windows":{'
+            size = len(prefix) + 2
+            parts = deque()
+            for key, value in reversed(self.windows.items()):
+                item = json.dumps({key: value}, ensure_ascii=False, separators=(',', ':')).encode()[1:-1]
+                size += len(item) + 1
+                if size > CACHE_LIMIT:
+                    break
+                parts.appendleft(item)
+            tmp.write_bytes(gzip.compress(prefix + b','.join(parts) + b'}}', compresslevel=1))
+            tmp.replace(self.path)
+        except OSError as error:
+            print(f'本次未保存闪烁窗口：{error}', file=sys.stderr)
+        finally:
+            with suppress(OSError):
+                tmp.unlink(missing_ok=True)
+
+    def lookup(self, win, ia, ib):
+        self.count += 1
+        key = hashlib.sha256(b''.join(win[k][5] for k in range(ia, ib + 1))).hexdigest()
+        hit = self.windows.pop(key, None)
+        if hit is None:
+            if len(self.windows) >= WINDOW_LIMIT:
+                self.windows.pop(next(iter(self.windows)))
+            return key, None
+        self.hits += 1
+        self.windows[key] = hit
+        # 片头、段长或取样范围改变后，相同内容可能出现在新时间。只复用局部事件，重新分组、定位和出局部图。
+        frame = win[ia + 1][0]
+        return key, [[{**event, 'frame': frame} for event in rows] for rows in hit]
+
+
+def detect(frames, thr, r, max_pulse, min_area, global_frac, on_frame=None, cache=None):
+    """三帧查单帧脉冲，四帧查双帧。任意一帧改变都会重算所有涉及它的窗口，包括跨段边界。"""
+    win = deque(maxlen=max_pulse + 2)
     events, globals_ = [], []
+    cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    adjacency = np.ones((3, 3), np.uint8)
     for fno, lum in frames:
         if on_frame:
             on_frame(fno)
         if win and fno != win[-1][0] + 1:
-            win.clear()  # 帧号断了：重新起窗
-        u8 = np.clip(lum, 0, 255).astype(np.uint8)
-        item = [fno, lum, u8, None, None]
-        if win:
-            prev = win[-1]
-            prev[4] = flow(prev[2], u8)
-            item[3] = flow(u8, prev[2])
-        win.append(item)
-        n_total = lum.size
-        for L in range(1, max_pulse + 1):
-            if len(win) < L + 2:
-                continue
-            ia, ib = len(win) - L - 2, len(win) - 1
-            a, b = win[ia][1], win[ib][1]
-            score = None
-            sign0 = None
-            for k in range(ia + 1, ib):
-                m = win[k][1]
-                fa = win[k][3]
-                for j in range(k - 1, ia, -1):
-                    fa = compose(fa, win[j][3])
-                fb = win[k][4]
-                for j in range(k + 1, ib):
-                    fb = compose(fb, win[j][4])
-                aw, bw = warp(a, fa), warp(b, fb)
-                da, db = m - aw, m - bw
-                dev = np.minimum(nbr_min(np.abs(da), r), nbr_min(np.abs(db), r))
-                s = dev - np.abs(aw - bw)
-                s[np.sign(da) != np.sign(db)] = 0
-                score = s if score is None else np.minimum(score, s)
-                if sign0 is None:
-                    sign0 = np.sign(da)
-            assert score is not None and sign0 is not None
-            mask = score > thr
-            cnt = int(mask.sum())
-            if cnt == 0:
-                continue
-            t = win[ia + 1][0]
-            if cnt > global_frac * n_total:
-                globals_.append({'frame': t, 'pulse': L, 'frac': round(cnt / n_total, 3), 'mean': round(float(score[mask].mean()), 1), 'polarity': '亮' if sign0[mask].mean() > 0 else '暗'})
-                continue
-            smap = np.where(mask, score, 0).astype(np.float32)
-            lab, n = ndimage.label(ndimage.binary_dilation(mask, iterations=2), structure=np.ones((3, 3)))
-            if n == 0:
-                continue
-            idx = np.arange(1, n + 1)
-            areas = ndimage.sum(mask, lab, idx)
-            means = ndimage.sum(smap, lab, idx) / np.maximum(areas, 1)
-            maxs = ndimage.maximum(smap, lab, idx)
-            sgns = ndimage.sum(np.where(mask, sign0, 0), lab, idx) / np.maximum(areas, 1)
-            slices = ndimage.find_objects(lab)
-            for k in range(n):
-                if areas[k] < min_area:
-                    continue
-                sl = slices[k]
-                events.append({'frame': t, 'pulse': L, 'bbox': [sl[1].start, sl[0].start, sl[1].stop, sl[0].stop], 'area': int(areas[k]),
-                               'mean': round(float(means[k]), 1), 'max': round(float(maxs[k]), 1), 'polarity': '亮' if sgns[k] > 0 else '暗'})
+            win.clear()
+        # 哈希用完整浮点亮度和尺寸，光流用的 u8 有取整，不能用来辨认亮度差。
+        digest = None
+        if cache:
+            digest = hashlib.sha256(str((lum.shape, lum.dtype)).encode())
+            digest.update(np.ascontiguousarray(lum))
+        win.append([fno, lum, None, None, None, digest.digest() if digest else None])
+        for length in range(1, min(max_pulse, len(win) - 2) + 1):
+            ia, ib = len(win) - length - 2, len(win) - 1
+            key, result = cache.lookup(win, ia, ib) if cache else (None, None)
+            if result is None:
+                # 相邻两帧的光流延迟到第一次遇到未命中窗口再算，同一轮内相邻窗口共享。
+                for j in range(ia, ib + 1):
+                    if win[j][2] is None:
+                        win[j][2] = np.clip(win[j][1], 0, 255).astype(np.uint8)
+                    if j > ia and win[j][3] is None:
+                        win[j - 1][4] = flow(win[j - 1][2], win[j][2])
+                        win[j][3] = flow(win[j][2], win[j - 1][2])
+                result = detect_window(win, ia, ib, thr, r, min_area, global_frac, cross, adjacency)
+                if cache:
+                    cache.windows[key] = result
+            events.extend(result[0])
+            globals_.extend(result[1])
+    return events, globals_
+
+
+def detect_window(win, ia, ib, thr, r, min_area, global_frac, cross, adjacency):
+    events, globals_ = [], []
+    t = win[ia + 1][0]
+    L = ib - ia - 1
+    n_total = win[ia][1].size
+    a, b = win[ia][1], win[ib][1]
+    score = None
+    sign0 = None
+    for k in range(ia + 1, ib):
+        m = win[k][1]
+        fa = win[k][3]
+        for j in range(k - 1, ia, -1):
+            fa = compose(fa, win[j][3])
+        fb = win[k][4]
+        for j in range(k + 1, ib):
+            fb = compose(fb, win[j][4])
+        aw, bw = warp(a, fa), warp(b, fb)
+        da, db = m - aw, m - bw
+        dev = np.minimum(nbr_min(np.abs(da), r), nbr_min(np.abs(db), r))
+        s = dev - np.abs(aw - bw)
+        s[np.sign(da) != np.sign(db)] = 0
+        score = s if score is None else np.minimum(score, s)
+        if sign0 is None:
+            sign0 = np.sign(da)
+    assert score is not None and sign0 is not None
+    mask = score > thr
+    cnt = int(mask.sum())
+    if cnt == 0:
+        return [], []
+    if cnt > global_frac * n_total:
+        globals_.append({'frame': t, 'pulse': L, 'frac': round(cnt / n_total, 3), 'mean': round(float(score[mask].mean()), 1), 'polarity': '亮' if sign0[mask].mean() > 0 else '暗'})
+        return [], globals_
+    # 膨胀仍是十字两次，保留 scipy 行优先编号和边界框顺序，分数只统计膨胀前命中的像素。
+    expanded = cv2.dilate(mask.view(np.uint8), cross, iterations=2)
+    lab, n = ndimage.label(expanded, structure=adjacency)
+    labels = lab[mask]
+    values = score[mask]
+    areas = np.bincount(labels, minlength=n + 1)[1:]
+    means = np.bincount(labels, values, minlength=n + 1)[1:] / areas
+    maxs = np.full(n + 1, -np.inf, np.float32)
+    np.maximum.at(maxs, labels, values)
+    sgns = np.bincount(labels, sign0[mask], minlength=n + 1)[1:]
+    slices = ndimage.find_objects(lab)
+    for k in range(n):
+        if areas[k] < min_area:
+            continue
+        sl = slices[k]
+        events.append({'frame': t, 'pulse': L, 'bbox': [sl[1].start, sl[0].start, sl[1].stop, sl[0].stop], 'area': int(areas[k]),
+                       'mean': round(float(means[k]), 1), 'max': round(float(maxs[k + 1]), 1), 'polarity': '亮' if sgns[k] > 0 else '暗'})
     return events, globals_
 
 
@@ -284,7 +370,9 @@ def main():
             print(f"闪烁：已分析 {state['n']}/{total} 帧（{rate:.1f} 帧/秒，还要约 {(total - state['n']) / max(rate, 1e-6) / 60:.1f} 分钟）", file=sys.stderr, flush=True)
             state['next'] = now + 30
 
-    events, globals_ = detect(video_frames(req, meta), req['thr'], req['radius'], req['maxPulse'], req['minArea'], req['globalFrac'], on_frame)
+    params = {k: req[k] for k in DEFAULTS}
+    cache = WindowCache(req['cache'], params) if req.get('cache') else None
+    events, globals_ = detect(video_frames(req, meta), req['thr'], req['radius'], req['maxPulse'], req['minArea'], req['globalFrac'], on_frame, cache)
     if state['n'] < total:
         raise SystemExit(f'只解出 {state["n"]} 帧，要 {total} 帧（视频比报的短，或者帧率不恒定）')
     runs = group_runs(events)
@@ -295,7 +383,9 @@ def main():
     for r in runs:
         if id(r) in crops:
             r['crop'] = crops[id(r)]
-    params = {k: req[k] for k in DEFAULTS}
+    if cache:
+        cache.save()
+        print(f'闪烁：{cache.hits}/{cache.count} 个窗口复用，其他重新计算', file=sys.stderr)
     result = {'meta': meta, 'params': params, 'frames': state['n'], 'elapsedSec': round(time.monotonic() - began, 1),
               'runs': runs, 'globals': globals_, 'events': len(events), 'total': sum(r['weight'] for r in runs)}
     with open(req['out'], 'w', encoding='utf-8') as f:

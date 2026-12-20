@@ -1,0 +1,858 @@
+# 资产表：贴图。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "贴图/物品/梦云光环"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/梦云光环.png）"
+
+[["asset"]]
+id = "贴图/物品/梦云水晶"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/梦云水晶.png）"
+
+[["asset"]]
+id = "贴图/角色/星之魔女"
+"category" = "贴图"
+"source" = "提取:星之魔女与梦云@a8d3f9ab68b8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/星之魔女.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/待机"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/待机.png）"
+
+[["asset"]]
+id = "贴图/天陨/待机遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/待机遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/无尽催化剂"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/无尽催化剂.png）"
+
+[["asset"]]
+id = "贴图/天陨/无尽块"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/无尽块.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力中"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力中.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力中遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力中遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力初"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力初.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力初遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力初遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力满"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力满.png）"
+
+[["asset"]]
+id = "贴图/天陨/蓄力满遮罩"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/蓄力满遮罩.png）"
+
+[["asset"]]
+id = "贴图/天陨/冶炼炉"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/冶炼炉.png）"
+
+[["asset"]]
+id = "贴图/天陨/台面"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/台面.png）"
+
+[["asset"]]
+id = "贴图/天陨/弓臂底图"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/弓臂底图.png）"
+
+[["asset"]]
+id = "贴图/天陨/材料栏"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/材料栏.png）"
+
+[["asset"]]
+id = "贴图/天陨/浇铸台"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/浇铸台.png）"
+
+[["asset"]]
+id = "贴图/天陨/焦黑砖"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/焦黑砖.png）"
+
+[["asset"]]
+id = "贴图/天陨/装配台"
+"category" = "贴图"
+"source" = "提取:天陨匠魂台@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/装配台.png）"
+
+[["asset"]]
+id = "贴图/天陨/弓弦"
+"category" = "贴图"
+"source" = "提取:天陨弓弦@707107f746ff+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/弓弦.png）"
+
+[["asset"]]
+id = "贴图/天陨/闪耀多彩合金"
+"category" = "贴图"
+"source" = "提取:天陨弓弦@707107f746ff+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/闪耀多彩合金.png）"
+
+[["asset"]]
+id = "贴图/天陨/fibrous_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/fibrous_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/malignant_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/malignant_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/primal_flesh"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/primal_flesh.png）"
+
+[["asset"]]
+id = "贴图/天陨/本源温床"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/本源温床.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/肉块"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/肉块.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/血肉牛"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉牛.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/血肉猪"
+"category" = "贴图"
+"source" = "提取:天陨寄染地表@69c5ea80dba2"
+"license" = "CC-BY-NC-4.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/血肉重铸/血肉猪.模型.png）"
+
+[["asset"]]
+id = "贴图/天陨/末地分布内圈"
+"category" = "贴图"
+"source" = "派生:Minecraft 1.20.1 末地种子 12122026+sourcing/天堂陨落长弓/生成岛群.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"
+
+[["asset"]]
+id = "贴图/天陨/末地分布外圈"
+"category" = "贴图"
+"source" = "派生:Minecraft 1.20.1 末地种子 12122026+sourcing/天堂陨落长弓/生成岛群.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "原始世界坐标，行向南列向东。四个水平采样共用一枚 RGBA 数据像素，解包为 4096×4096 单通道覆盖率。"
+
+[["asset"]]
+id = "贴图/天陨/一阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.一阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/一阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/一阶召唤柱.一阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/三阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.三阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/三阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/三阶召唤柱.三阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/二阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.二阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/二阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/二阶召唤柱.二阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/四阶召唤柱"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.四阶召唤柱.png）"
+
+[["asset"]]
+id = "贴图/天陨/四阶召唤柱发光"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/四阶召唤柱.四阶召唤柱发光.png）"
+
+[["asset"]]
+id = "贴图/天陨/邪狱龙"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/邪狱龙.png）"
+
+[["asset"]]
+id = "贴图/天陨/凶裂兽"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/凶裂兽.png）"
+
+[["asset"]]
+id = "贴图/天陨/被同化的牛"
+"category" = "贴图"
+"source" = "提取:天陨寄生体@91051446401d"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "Dhanantry，Scape and Run: Parasites 1.10.9，ARR。用户于 2026-12-12 提供源文件并决定用于本非商用动画。原始取材（src/被同化的牛.png）"
+
+[["asset"]]
+id = "贴图/天陨/天堂之箭"
+"category" = "贴图"
+"source" = "提取:天陨无尽贪婪@e37b89bf89d5"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/天堂之箭.png）"
+
+[["asset"]]
+id = "贴图/星空/银河赤道8K"
+"category" = "贴图"
+"source" = "派生:NASA SVS 4851 milkyway_2020_8k.exr@361d1961647a+sourcing/天堂陨落长弓/银河转码.mjs"
+"license" = "LicenseRef-NASA-SVS"
+"visibility" = "发布"
+"note" = "NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC. https://svs.gsfc.nasa.gov/4851/ 许可见 https://svs.gsfc.nasa.gov/help/ 。赤道暗星底图，去除 Hipparcos 与 Tycho 亮星。RGB8 数值按 (exp2(13*x)-1)/4096 还原线性光。"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/arrow_fletching"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/arrow_fletching.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/arrow_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/arrow_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/arrow_shaft"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/arrow_shaft.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/battlesign_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/battlesign_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/battlesign_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/battlesign_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/bolt_fletching"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/bolt_fletching.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/bolt_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/bolt_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/bolt_shaft"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/bolt_shaft.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/broadsword_blade"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/broadsword_blade.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/broadsword_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/broadsword_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/broadsword_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/broadsword_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/cleaver_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/cleaver_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/cleaver_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/cleaver_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/cleaver_shield"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/cleaver_shield.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_body"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_body.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_bowstring"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_bowstring.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/crossbow_limb"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/crossbow_limb.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_grip"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_grip.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/excavator_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/excavator_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/frypan_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/frypan_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_back"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_back.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_front"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_front.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hammer_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hammer_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hatchet_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hatchet_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/hatchet_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/hatchet_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/icons"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/icons.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/kama_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/kama_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/kama_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/kama_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_bowstring"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_bowstring.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_grip"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_grip.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_limb_bottom"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_limb_bottom.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longbow_limb_top"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longbow_limb_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longsword_blade"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longsword_blade.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/longsword_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/longsword_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/lumberaxe_shield"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/lumberaxe_shield.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/mattock_back"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mattock_back.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/mattock_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mattock_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/mattock_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/mattock_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/pickaxe_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/pickaxe_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/pickaxe_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/pickaxe_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/pickaxe_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/pickaxe_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/rapier_blade"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rapier_blade.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/rapier_guard"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/rapier_guard.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_accessory"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_accessory.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/scythe_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/scythe_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shortbow_bowstring"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shortbow_bowstring.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shortbow_limb_top"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shortbow_limb_top.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shovel_binding"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shovel_binding.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shovel_handle"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shovel_handle.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shovel_head"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shovel_head.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken2"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken2.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken3"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken3.png）"
+
+[["asset"]]
+id = "贴图/天陨/工具选样/shuriken_shuriken4"
+"category" = "贴图"
+"source" = "提取:天陨工具选样@707107f746ff"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/shuriken_shuriken4.png）"

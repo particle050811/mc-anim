@@ -1,1 +1,1 @@
-先读 `AGENTS.md`：本仓库的规矩以 `CLAUDE.md` 为准，worktree 用 `./anim wt new <名>`，不自己合 main、不 push。
+先读仓库根目录的 `AGENTS.md`，按其中的项目规则执行。

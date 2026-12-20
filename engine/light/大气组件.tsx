@@ -4,7 +4,7 @@ import { useThree } from '@react-three/fiber';
 import React, { useEffect, useState } from 'react';
 import { cancelRender, continueRender, delayRender } from 'remotion';
 import { useWriter } from '../core/写入者.ts';
-import { scenePending } from '../core/首帧挂起.ts';
+import { terrainPending } from '../core/地形等待.ts';
 import { applyAtmosphere, applyCloudOnly, atmoSwitchOff, atmosphere, disableAtmosphere } from './大气.ts';
 import { atmoLutNow, atmosphereSlot, cloudTexturesNow, loadAtmoLut, loadCloudTextures } from './天/资源.ts';
 
@@ -13,6 +13,7 @@ export const Atmosphere: React.FC<{ sun: [number, number, number]; far: number; 
   useWriter(atmosphereSlot, disableAtmosphere);
   atmosphere.cloudsOnly = false;
   atmosphere.cloudLight = null;
+  const gl = useThree((s) => s.gl);
   const advance = useThree((s) => s.advance);
   const [data, setData] = useState(cloudTexturesNow() && atmoLutNow());
   const [release] = useState(() => {
@@ -42,9 +43,9 @@ export const Atmosphere: React.FC<{ sun: [number, number, number]; far: number; 
   if (!enabled) atmoSwitchOff();
   useEffect(() => {
     if (!data) return;
-    if (!scenePending.size) advance(performance.now());
+    if (!terrainPending(gl)) advance(performance.now());
     release();
-  }, [data, advance, release]);
+  }, [data, gl, advance, release]);
   return null;
 };
 
@@ -52,6 +53,7 @@ export const Atmosphere: React.FC<{ sun: [number, number, number]; far: number; 
 // 云远处融进的天色图按 skyAt（场景坐标的方向 → 线性颜色）展开，日光 light、天光 ambient 是线性颜色。key：天色、光变了就换一个（同一个 key 只展开一次）
 export const CloudOnlyAtmosphere: React.FC<{ sun: [number, number, number]; skyAt: (d: number[]) => number[]; light: number[]; ambient: number[]; skyKey: string }> = ({ sun, skyAt, light, ambient, skyKey }) => {
   useWriter(atmosphereSlot, disableAtmosphere);
+  const gl = useThree((s) => s.gl);
   const advance = useThree((s) => s.advance);
   const [ready, setReady] = useState(cloudTexturesNow() !== null);
   const [release] = useState(() => {
@@ -77,8 +79,8 @@ export const CloudOnlyAtmosphere: React.FC<{ sun: [number, number, number]; skyA
   applyCloudOnly({ sun, skyAt, light, ambient, skyKey });
   useEffect(() => {
     if (!ready) return;
-    if (!scenePending.size) advance(performance.now());
+    if (!terrainPending(gl)) advance(performance.now());
     release();
-  }, [ready, advance, release]);
+  }, [ready, gl, advance, release]);
   return null;
 };

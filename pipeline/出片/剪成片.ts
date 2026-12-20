@@ -20,7 +20,7 @@ import { loadAllSegments, type SegInfo } from '../清单/清单.ts';
 import { atomicWrite } from '../渲/母版.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { filmProfile, renderParams } from '../渲/设置.ts';
-import { probeDurationSec, videoInfo } from '../渲/探测.ts';
+import { videoInfo } from '../渲/探测.ts';
 import { utcTime, utcMonthDayTime, type RunRecord } from '../运行记录/记录.ts';
 import { stageTiming } from '../运行记录/阶段.ts';
 import { readWorkAssetLock, resolveAsset } from '../资产/资产锁.ts';
@@ -138,7 +138,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   }
   const unnormalizedPath = path.join(dir, unnormalizedFile);
   runCaptureBytes([ffmpeg, '-v', 'error', '-y', '-f', 'f32le', '-ar', String(cutSampleRate), '-ac', '2', '-i', '-', '-c:a', 'flac', '-sample_fmt', 's16', unnormalizedPath], { input: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength) });
-  const { margin, finishedAudioPath, progress, manifestEntry: loudnessEntry, finalSound } = normalizeFilmTrack(unnormalizedPath, workDir, opts.runRecord);
+  const { margin, finishedAudioPath, encodeAudio, manifestEntry: loudnessEntry, finalSound } = normalizeFilmTrack(unnormalizedPath, workDir, opts.runRecord);
   timer('声音');
 
   // 画面：一截一个小片，缓存里有的直接链接过来，没有的重压（在渲染闸里排，4K 重压吃满 CPU），再拷流接上、和声音封进一个 mp4
@@ -220,7 +220,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   const cacheLine = pieceCacheLine(stats, pieces.length);
   console.log(`== ${cacheLine}`);
   opts.runRecord.log('信息', cacheLine);
-  const filmPath = await muxConcatFilm({
+  const { filmPath, durationSec } = await muxConcatFilm({
     dir,
     workDir,
     name: opts.name,
@@ -228,11 +228,10 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
     totalFrames,
     entries: pieces.map((p, k) => ({ file: piecePaths[k]!, frames: p.frameCount })),
     finishedAudioPath,
-    frameMismatchLabel: '剪辑表算的',
   });
   timer('压成片');
 
-  const share = await maybeEncodeShareVersion({ dir, workDir, name: opts.name, filmPath, enabled: opts.shareVersion, progress, margin, runRecord: opts.runRecord, timer });
+  const share = await maybeEncodeShareVersion({ dir, workDir, name: opts.name, filmPath, enabled: opts.shareVersion, encodeAudio, margin, runRecord: opts.runRecord, timer });
 
   // 表：逐截表、字幕表、SRT（成片帧，从 0 起）
   const fingerprints = new Map(outputs.map((r) => [r.segment.key, r.pictureFingerprint.fingerprint]));
@@ -263,7 +262,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
     filmProfile: filmProfile().name,
     fps,
     totalFrameCount: totalFrames,
-    durationSec: probeDurationSec(filmPath),
+    durationSec,
     loudness: loudnessEntry,
     // 一截一项（黑场不列）：frameCount、filmStartFrame 是这一截在成片里的，inFrame 是段内起帧；定格每一帧都是 inFrame 那帧
     segment: pieces.filter((p) => p.kind !== 'black').map((p) => {

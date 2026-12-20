@@ -1,7 +1,7 @@
 // 体素区段网格本机磁盘缓存的紧凑二进制编解码（纯函数，不碰 DOM/Node）：
 // 把单个区段的 V（origin/cell/nz）、SectionMesh（7 组紧凑 Int16/Uint16/Uint8 面数组）与 4 条 EdgeStrip 打包进单个 4 字节对齐 ArrayBuffer。
 // 解码直接用 TypedArray 视图映射原缓冲区，零逐元素拷贝与 JSON 解析；磁盘落盘时由服务端用 gzip level 1 压缩（约 5～6× 压缩比）。
-import { groupCount, type EdgeStrip, type FaceGroup, type SectionMesh } from './网格核心.ts';
+import { groupCount, type EdgeStrip, type FaceGroup, type SectionMesh } from './网格.ts';
 import type { PaletteEntry, VoxelGrid } from './生成.ts';
 
 export type CachedSectionMeta = Pick<VoxelGrid, 'origin' | 'cell' | 'nz'>;
@@ -11,7 +11,7 @@ export type CachedSectionPayload = {
   edges: EdgeStrip[] | null;
 };
 
-const MAGIC = 0x3143534d; // "MSC1"
+const MAGIC = 0x3243534d; // MSC2：面数最高位区分逐面与逐顶点属性。
 const FLAG_EMPTY = 1;
 const FLAG_GAME = 2;
 const FLAG_EDGES = 4;
@@ -44,7 +44,7 @@ export const encodeCachedSection = (payload: CachedSectionPayload): ArrayBuffer 
   for (const key of groupKeys) {
     const g = mesh[key];
     size += 4 + segmentLen * 4;
-    if (g.n > 0) size += g.n * 88; // pos(24) + uv(16) + tex(32) + col(16) = 88（8 字节对齐）
+    if (g.n > 0) size += g.n * (g.perFace ? 52 : 88);
   }
   if (hasEdges) {
     const pal = edges[0]!.palette;
@@ -77,7 +77,7 @@ export const encodeCachedSection = (payload: CachedSectionPayload): ArrayBuffer 
   }
   for (const key of groupKeys) {
     const g = mesh[key];
-    dv.setUint32(off, g.n, true); off += 4;
+    dv.setUint32(off, g.n | (g.perFace ? 0x80000000 : 0), true); off += 4;
     for (let s = 0; s < segmentLen; s++) {
       dv.setUint32(off, g.segment[s] ?? g.n, true);
       off += 4;
@@ -85,8 +85,9 @@ export const encodeCachedSection = (payload: CachedSectionPayload): ArrayBuffer 
     if (g.n > 0) {
       u8.set(new Uint8Array(g.pos.buffer, g.pos.byteOffset, g.n * 24), off); off += g.n * 24;
       u8.set(new Uint8Array(g.uv.buffer, g.uv.byteOffset, g.n * 16), off); off += g.n * 16;
-      u8.set(new Uint8Array(g.tex.buffer, g.tex.byteOffset, g.n * 32), off); off += g.n * 32;
-      u8.set(new Uint8Array(g.col.buffer, g.col.byteOffset, g.n * 16), off); off += g.n * 16;
+      const count = g.n * (g.perFace ? 4 : 16);
+      u8.set(new Uint8Array(g.tex.buffer, g.tex.byteOffset, count * 2), off); off += count * 2;
+      u8.set(new Uint8Array(g.col.buffer, g.col.byteOffset, count), off); off += count;
     }
   }
   if (hasEdges) {
@@ -158,19 +159,22 @@ export const decodeCachedSection = (ab: ArrayBuffer): CachedSectionPayload | nul
   let faceCount = 0;
   for (let g = 0; g < groupKeys.length; g++) {
     if (off + 4 + segmentLen * 4 > ab.byteLength) return null;
-    const n = dv.getUint32(off, true); off += 4;
+    const header = dv.getUint32(off, true); off += 4;
+    const perFace = !!(header & 0x80000000);
+    const n = header & 0x7fffffff;
     const segment: number[] = new Array(segmentLen);
     for (let s = 0; s < segmentLen; s++) {
       segment[s] = dv.getUint32(off, true);
       off += 4;
     }
     if (n > 0) {
-      if (off + n * 88 > ab.byteLength) return null;
+      const count = n * (perFace ? 4 : 16);
+      if (off + n * (perFace ? 52 : 88) > ab.byteLength) return null;
       const pos = new Int16Array(ab, off, n * 12); off += n * 24;
       const uv = new Int16Array(ab, off, n * 8); off += n * 16;
-      const tex = new Uint16Array(ab, off, n * 16); off += n * 32;
-      const col = new Uint8Array(ab, off, n * 16); off += n * 16;
-      groups.push({ n, pos, uv, tex, col, segment });
+      const tex = new Uint16Array(ab, off, count); off += count * 2;
+      const col = new Uint8Array(ab, off, count); off += count;
+      groups.push({ n, pos, uv, tex, col, segment, ...(perFace ? { perFace: true } : {}) });
       faceCount += n;
     } else {
       groups.push({ n: 0, pos: emptyI16, uv: emptyI16, tex: emptyU16, col: emptyU8, segment });

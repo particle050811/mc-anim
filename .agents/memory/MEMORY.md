@@ -1,41 +1,42 @@
 # mc-anim 项目记忆
 
-项目的文档和记忆都在这里（12-08 起不另设 `docs/`）：用户定的规矩、偏好、教训、背景，和架构、各管线的做法、决策记录，按类分子目录。规矩写简洁、不堆原话（12-06 定），做法文档写全；同一件事只写一处。新文件放进对应子目录、在这里加一行。规矩、偏好只改文件、不单独提交，跟代码一起改的文档随代码提交；不进公开仓库的放 `私有/`（不进 Git）。旧段号查 `作品/应力转动/旧名.tsv`。
+规矩和文档维护方式见 `AGENTS.md`。旧段号查 `作品/应力转动/旧名.tsv`。
 
 ## 协作
-- [给用户看东西](协作/review-folder-preference.md) — 先给成片再要意见、预览夹规矩；交付预览前读
-- [发布夹](协作/release-folder.md) — 成片、封面、简介、Release；发布版和封面怎么做；发布前读
-- [出片流程要快](协作/pipeline-speed-preference.md) — 先查重复渲染、在等的先交、诡异画面照修
-- [并行子任务](协作/parallel-subagent-worktrees.md) — 隔离交付、合并核查、交给 Gemini；派子 Agent 前读
+- [给用户看东西](协作/review-folder-preference.md) — 大视频先压 AV1、复用上传、短窗审看与局部直拷
+- [发布夹](协作/release-folder.md) — 本机发布、封面、文案与 GitHub 留存
+- [出片流程要快](协作/pipeline-speed-preference.md) — 查重复渲染，优先交付
+- [并行子任务](协作/parallel-subagent-worktrees.md) — 派活、隔离与合并核查
 - [参考资料当场记](协作/reference-intake.md)
-- [Git 与开源](协作/git-open-source-plan.md) — 素材、记忆公开；内部口径在 [私有/](私有/open-source-internal.md)；写公开文档前读
+- [Git 与开源](协作/git-open-source-plan.md) — 公开边界，内部口径在 [私有/](私有/open-source-internal.md)；写公开文档前读
 
 ## 代码
 - [架构只管结构](代码/architecture-scope.md) — 重构不顺带改画面和规矩
 - [代码怎么写不攒债](代码/code-health-lessons.md) — 写代码、迁移前读
 - [验收比法](代码/verify-comparison.md) — 优化用 `anim reuse` 验；认指纹前读
 - [段长不锁定](代码/segment-length-decoupled.md)
-- 文档：[架构](代码/架构.md)、[命名](代码/命名.md)（动手前读）、[新段](代码/新段.md)、[时间轴](代码/时间轴.md)、[望远](代码/望远.md)、[动作体检](代码/动作体检.md)、[外部复用](代码/外部复用.md)、[从零渲染](代码/从零渲染.md)、[二次开发](代码/二次开发.md)、[管线待办](代码/待办.md)
+- 文档：[架构](代码/架构.md)（按主题查）、[命名](代码/命名.md)（写代码前读）、[新段](代码/新段.md)、[时间轴](代码/时间轴.md)、[望远](代码/望远.md)、[动作体检](代码/动作体检.md)、[外部复用](代码/外部复用.md)、[从零渲染](代码/从零渲染.md)、[二次开发](代码/二次开发.md)、[管线待办](代码/待办.md)
 
 ## 优化
-- [总地图](优化/optimization-map.md) — 流程和代码先于渲染时间；分页 [渲染速度](优化/optimization-render-speed.md)、[体积和编码](优化/optimization-storage.md)、[画面一致](优化/optimization-determinism.md)、[流程和调度](优化/optimization-flow-scheduling.md)
-- 文档：[渲染性能](优化/渲染性能.md)、[第三轮实测](优化/第三轮实测.md)（原始数据在 `优化/实测/`）、[调度](优化/调度.md)
+- [创作复盘](优化/创作复盘.md) — 四界篇等作品的重复劳动与避坑，派活、看动作、重渲前读
+- [总地图](优化/optimization-map.md) — 先查流程与代码。另见 [渲染速度](优化/optimization-render-speed.md)、[体积和编码](优化/optimization-storage.md)、[画面一致](优化/optimization-determinism.md)、[流程和调度](优化/optimization-flow-scheduling.md)
+- 文档：[渲染性能](优化/渲染性能.md)（含[世界加载对照](优化/渲染性能.md#世界加载对照2026-12-16)）、[第三轮实测](优化/第三轮实测.md)（原始数据在 `优化/实测/`）、[调度](优化/调度.md)
 
 ## 取材
 - [世界生成](取材/world-generation-rules.md) — 导入真实游戏世界、不整平；建存档前读
 - [游戏取材管线](取材/game-sourcing-pipeline.md) — mcai、地形导入；导数据前读
-- [模组资产取材](取材/mod-asset-extraction-playbook.md) — 从 jar 抄模型、贴图、动作、声音
+- [模组资产取材](取材/mod-asset-extraction-playbook.md) — JAR 模型、贴图、动作、声音
 - [模组高清材质包](取材/mod-hd-texture-packs.md)
 - [世界地形](取材/world-real-terrain.md) — 暮色 4 倍、主世界史诗地形、边城
 - [主世界地面色差](取材/main-world-forest-edge.md) — 没修好的原因
 - 文档：[世界和地形](取材/世界.md)、[地形调试](取材/地形调试.md)、[游戏导表](取材/游戏导表.md)、[新生物](取材/新生物.md)
 
 ## 画面
-- [打戏怎么做](画面/fight-choreography.md) — 照古城重做来，之前的打戏经验不作参考；做打斗前必读
+- [打戏怎么做](画面/fight-choreography.md) — 打斗以重做的古城为准，动手前必读
 - [方块人肢体](画面/blocky-figure-limbs.md) — 摆姿势前读
 - [渲染风格](画面/render-style-preference.md) — 做模型、灯光、特效前读
-- [三渲二渲染避坑](画面/three-toon-rendering-pitfalls.md) — MSAA 深度、Z-fighting、高斯泛光/景深、实体贴地与细边排查；写自定义画布或叠体素前读
-- [AI 手书生图血缘与防漂移](画面/ai-mv-asset-hierarchy.md) — L0→L3 四层资产血缘、严禁叠改与借构图不垫外部图；做 AI 分层图 MV 前必读
+- [三渲二渲染避坑](画面/three-toon-rendering-pitfalls.md) — 深度、闪烁、泛光、景深、贴地和细边
+- [AI 手书生图血缘与防漂移](画面/ai-mv-asset-hierarchy.md) — 分层图 MV 必读，原始素材与构图限制
 - [李樱 3D 模型](画面/li-ying-3d-model.md)
 - [佩刀弯向](画面/katana-orientation.md) — 动刀、鞘前读
 - 文档：[云和天](画面/云.md)、[方块人姿势](画面/方块人姿势.md)
@@ -47,12 +48,17 @@
 - [配乐卡点](声音/music-sync-workflow.md)
 
 ## 参考
-- [Linker](参考/linker-blender-plugin.md) — 同定位的开源 Blender 插件；定做法前读；报问题见 [给 Linker 报问题](参考/给Linker报问题.md)
+- [Linker](参考/linker-blender-plugin.md) — 定做法前读，报问题见 [给 Linker 报问题](参考/给Linker报问题.md)
 - [打戏参考片《设身处地10》](参考/fight-reference-shenshechudi.md)
-- [飞行镜头灵感](参考/flight-reference-video.md)
+- [飞行镜头灵感](参考/flight-reference-video.md) — 穿云、视场角提速
+- [天堂陨落长弓箭矢参考](参考/heavens-fall-arrow-ref.md) — 离弦、箭雨和命中的视听参考
 - [终端 MV 灵感](参考/terminal-mv-reference.md) — 做字幕、界面前读
-- [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 《设身处地 9.0》与《我参加了我的葬礼》原片、AI 素材和音频口径
-- [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 三渲二手书画风、血肉山体、WinterElegy 体素冰雪魔法与反差变身 6 条参考视频拆解
+- [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 原片、AI 素材和音频口径
+- [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 画风、血肉山体、冰雪魔法与变身
+- [酒狐摇曲柄与 Live2D 评估](参考/live2d-jiuhu-crank-eval.md) — 视频拆解和可行性
+
+## 天堂陨落长弓
+- [四界篇定稿与复查](天堂陨落长弓/四界篇.md) — 断星与旧版、接弓、封面、月爆、群岛和配乐。改片前读
 
 ## 应力转动
 - [待办](应力转动/pending-work.md) — 问「还剩什么」时读
@@ -70,4 +76,4 @@
 - [迁移](旧路线/迁移.md) — 旧项目退役、搬过来改了什么
 
 ## 决策
-- [决策记录 0001～0020](决策/) — 一篇一个定下的做法和为什么，文件名就是题目；改相关系统前读那篇
+- [决策记录 0001～0020](决策/) — 改系统前读对应记录

@@ -14,15 +14,21 @@ import mcai.action.HelpAction;
 import mcai.action.HoldAction;
 import mcai.action.InputAction;
 import mcai.action.KeyAction;
+import mcai.action.LookAction;
 import mcai.action.MeshAction;
+import mcai.action.PressAction;
 import mcai.action.QuitAction;
 import mcai.action.ReadyAction;
 import mcai.action.RecordAction;
 import mcai.action.SetBlockAction;
 import mcai.action.ShootAction;
+import mcai.action.SlotAction;
+import mcai.action.VideoAction;
 import mcai.action.StateAction;
+import mcai.action.TraceAction;
 import mcai.action.UiAction;
 import mcai.action.UndoAction;
+import mcai.action.WaitAction;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -36,6 +42,7 @@ public final class Actions {
         register(new HelpAction());
         register(new ReadyAction());
         register(new StateAction());
+        register(new TraceAction());
         register(new CamAction());
         register(new ShootAction());
         register(new CmdAction());
@@ -56,6 +63,11 @@ public final class Actions {
         register(new BlocksAction());
         register(new HoldAction());
         register(new RecordAction());
+        register(new PressAction());
+        register(new LookAction());
+        register(new WaitAction());
+        register(new SlotAction());
+        register(new VideoAction());
     }
 
     private Actions() {

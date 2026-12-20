@@ -38,6 +38,18 @@ it('still 估计用明细首帧和纯跑，不把排队加进去',()=>{
   fs.mkdirSync(path.join(dir,'渲染明细'));fs.writeFileSync(path.join(dir,'渲染明细','one.json'),JSON.stringify({label:'still:作/段:视频',totalSec:900,summary:{frameCount:2,firstFrameMs:10_000,medianMs:2000}}));
   expect(estimate({kind:'still',segment:'段',frameCount:3},dir)).toBe(14);
 });
+it('同段名按作品估计，旧文件名照读，转义重名再看标签', () => {
+  const log = path.join(dir, '渲染明细');
+  fs.mkdirSync(log);
+  const write = (name: string, label: string, seconds: number) =>
+    fs.writeFileSync(path.join(log, name), JSON.stringify({label, summary:{frameCount:1, firstFrameMs:1000*seconds, medianMs:500}}));
+  write('one.json', 'still:甲 作/段:视频', 6);
+  write('20261214-190000-still_乙_段_视频-1.json', 'still:乙/段:视频', 50);
+  write('20261214-191000-still_甲_作_段_视频-2.json', 'still:甲_作/段:视频', 60);
+  expect(estimate({kind:'still', work:'甲 作', segment:'段'}, dir)).toBe(6);
+  expect(estimate({kind:'still', work:'甲_作', segment:'段'}, dir)).toBe(60);
+  expect(estimate({kind:'still', work:'丙', segment:'段'}, dir)).toBeNull();
+});
 it('复盘 fixture 回答持锁、谁等谁、内存、被杀/决定、实验比例和告警延迟',()=>{
   const base={v:1,host:'host'},rows:SchedulerEvent[]=[];const add=(n:number,eventName:string,x:Record<string,unknown>)=>rows.push({...base,timestamp:new Date(n*1000).toISOString(),event: eventName,...x});
   add(0,'拿锁',{ticket:'a',task:'A'});add(1,'领票',{ticket:'b',task:'B'});add(5,'告警',{subject:'b'});add(10,'决定',{ticket:'b',decision:'取消',why:'实验让产出',who:'主'});add(11,'被杀',{task:'A'});add(12,'放锁',{ticket:'a',task:'A',lockHoldSec:12,decl:{purpose:'实验'}});add(13,'等内存止',{ticket:'b',sec:3});add(14,'拿锁',{ticket:'b',task:'B'});add(18,'放锁',{ticket:'b',task:'B',lockHoldSec:4,decl:{purpose:'产出'}});add(19,'清死票',{ticket:'a'});add(20,'拿锁',{ticket:'c',task:'C'});

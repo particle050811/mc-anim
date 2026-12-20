@@ -3,6 +3,7 @@ package mcai;
 import mcai.terrain.TerrainTypes;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -16,7 +17,8 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 @Mod("mcai")
 public class McaiMod {
     public McaiMod() {
-        MinecraftForge.EVENT_BUS.addListener(TwilightGrid::onServerAboutToStart);
+        // 暮色森林是可选依赖（只测别的模组的实例不装）：没装就不碰引用暮色类的 TwilightGrid，改暮色的几个 mixin 找不到目标类，Mixin 只记警告、不织
+        if (ModList.get().isLoaded("twilightforest")) MinecraftForge.EVENT_BUS.addListener(TwilightGrid::onServerAboutToStart);
         // 超出原版范围的大拼图结构（古城放大4倍 数据包）：读存档时留多远的结构引用，按这个世界的结构注册表算
         MinecraftForge.EVENT_BUS.addListener(BigJigsaw::onServerAboutToStart);
         // 大结构铺满它的群系（放大的古城地下全是深暗之域，长幽匿）：只认数据包里的结构标签 mcai:fill_biome

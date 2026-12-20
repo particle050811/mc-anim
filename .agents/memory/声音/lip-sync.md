@@ -14,8 +14,9 @@ type: project
 ## 各角色和接法
 - 李樱：说话时先用肤色盖掉闭着的嘴再画，1/16 像素一格；闭着的嘴 10-15 改小过，见 [李樱 3D 模型](../画面/li-ying-3d-model.md)。
 - 黄叛（全盔）、刘心忠（村民脸）脸上没嘴，不做口型，说话时头随字轻点（`withTalkNod`，10-20）。
-- 新段用句模块。第 6、7 章老段：把传给 `<LineTrack 句们>` 的同一份 `句们` 传给 `mouthAt`，结果给 `<LiYing 嘴>`、`<Jiuhu 嘴>`；BedrockModelView 画的九胡在 pose 末尾合并 `JIUHU_TALK_BONES`、加 `attach={jiuhuMouthAttach(嘴)}`（例子在 6-飞越主世界俯冲边城 的编排）；骑扫帚的给 `RideBroom` 的 `liYing.嘴`、`jiuhu.嘴`。
-- 台词新加、改了说出口的要照上面接。接了也看不出嘴的：6-战利品古卷出发 俯拍界面那截、6-举锤砸穿（机位在侧后上方，压路机虚影挡着）、7-开到了传送 镜 B（俯拍只露半边嘴）。
+- 新段用句模块，`库/角色/句口型.ts` 的 `sentenceLip`、`sentenceNod` 取嘴和点头。第 6、7 章老段沿用 `作品/应力转动/配音/口型.ts`。只传说出口的句子。开口按秒填 `lines` 的 `{ id, frame }` 时，用 `mouthAt(lines, 角色, t, 1)`。若用旧 `LineTrack`，同步传 `lines={lines} perSec={1}`，段框架已放的声音别再挂一次。
+- `LiYing`、`Jiuhu` 传 `mouth`，`RideBroom` 传 `liYing.mouth`、`jiuhu.mouth`。用 `BedrockModelView` 画九胡时，说话才在 pose 末尾合并 `JIUHU_TALK_BONES`，加 `attach={jiuhuMouthAttach(mouth)}`。见 `场/6-边城/6-3-1/编排.ts`、`段/6-战利品古卷出发/6-2-4/出发.tsx`（2026-12-13 核对）。
+- 新加、改动说出口的台词要接口型。接了也看不出嘴的有 6-战利品古卷出发 俯拍界面那截、6-举锤砸穿（机位在侧后上方，压路机虚影挡着）。旧段 7-开到了传送 镜 B 只露半边嘴，该段已随古城重做删去。
 
 ## 手标对齐的坑
 - 对不准的按音量包络手标每个字的起止，写进 `台词.toml` 的 `口型手修`，分块重对齐救不回来；九胡的撒娇腔、拖长音常对歪，接新句先看「字」。

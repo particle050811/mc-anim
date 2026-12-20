@@ -10,8 +10,7 @@ import { isWindows, publicDir } from '../环境/配置.ts';
 import { publicLinks } from '../资产/public链接.ts';
 
 /** 建好（或校正）public 目录里的链接，返回 public 目录的路径 */
-export const ensurePublicDir = (): string => {
-  const dir = publicDir();
+export const ensurePublicDir = (dir = publicDir()): string => {
   fs.mkdirSync(dir, { recursive: true });
   for (const [linkName, targetDir] of Object.entries(publicLinks())) {
     fs.mkdirSync(targetDir, { recursive: true });

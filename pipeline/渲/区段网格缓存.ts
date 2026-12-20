@@ -28,11 +28,13 @@ export const sectionMeshCacheDir = () => dataPath('cache', '区段网格');
 export const defaultSectionMeshCacheMaxBytes = 8 * 1e9;
 
 const voxelVersionFiles = [
-  'engine/voxel/网格核心.ts',
+  'engine/voxel/网格.ts',
   'engine/voxel/真实方块表.ts',
   'engine/voxel/方块表编译.ts',
-  'engine/voxel/方块表快照.ts',
-  'engine/voxel/导入区段核心.ts',
+  'engine/voxel/导入地形.ts',
+  'engine/voxel/航线区段包.ts',
+  'engine/voxel/世界.tsx',
+  'engine/voxel/导入区段.ts',
   'engine/voxel/区段数据.ts',
   'engine/voxel/区段包.ts',
   'engine/voxel/区段解码.ts',
@@ -47,7 +49,7 @@ const voxelVersionFiles = [
 
 /** 计算区段网格缓存版本（12 位 hex）：体素建网代码或作品方块表资产任一变化即自动换版本，杜绝命中旧网格 */
 export const computeMeshCacheVersion = (workDir: string): string => {
-  const h = crypto.createHash('sha256').update('msc1\0');
+  const h = crypto.createHash('sha256').update('msc2\0');
   const root = codeRoot();
   for (const rel of voxelVersionFiles) {
     const p = path.join(root, rel);
@@ -107,7 +109,7 @@ export const trimSectionMeshCache = (dir: string, maxBytes: number, keepVer?: st
   }
 
   // 先清超过 1 天未动的旧版本文件，再按容量上限淘汰最久未用的文件
-  const targetBytes = Math.floor(maxBytes * 0.85);
+  const targetBytes = totalBytes > maxBytes ? Math.floor(maxBytes * 0.85) : maxBytes;
   files.sort((a, b) => (a.staleVer !== b.staleVer ? (a.staleVer ? -1 : 1) : a.mtimeMs - b.mtimeMs));
   for (const f of files) {
     if (!f.staleVer && totalBytes <= targetBytes) break;
@@ -196,7 +198,14 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
     }
   };
 
+  // 页面和缓存服务端口不同。随机路径只随本次渲染传给页面，避免任意网页向本机写缓存。
+  const prefix = '/' + crypto.randomBytes(24).toString('hex');
   const server = http.createServer((req, res) => {
+    if (!req.url?.startsWith(prefix + '/')) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -205,12 +214,12 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
       res.end();
       return;
     }
-    const parsed = new URL(req.url ?? '/', 'http://127.0.0.1');
+    const parsed = new URL(req.url.slice(prefix.length), 'http://127.0.0.1');
     if (req.method === 'POST' && parsed.pathname === '/batch-get') {
       void (async () => {
         try {
           const body = JSON.parse((await readBody(req)).toString('utf8')) as { ver?: string; keys?: string[] };
-          if (!body.ver || !safeVer(body.ver) || !Array.isArray(body.keys)) {
+          if (body.ver !== ver || !safeVer(ver) || !Array.isArray(body.keys) || body.keys.length > 128) {
             res.writeHead(400);
             res.end();
             return;
@@ -258,7 +267,7 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
     if (req.method === 'POST' && parsed.pathname === '/put') {
       const reqVer = parsed.searchParams.get('ver') ?? '';
       const key = parsed.searchParams.get('key') ?? '';
-      if (!safeVer(reqVer) || !key) {
+      if (reqVer !== ver || !safeVer(reqVer) || !key) {
         res.writeHead(400);
         res.end();
         return;
@@ -295,7 +304,7 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
     if (parsed.pathname === '/atlas') {
       const reqVer = parsed.searchParams.get('ver') ?? '';
       const key = parsed.searchParams.get('key') ?? '';
-      if (!safeVer(reqVer) || !key) {
+      if (reqVer !== ver || !safeVer(reqVer) || !key) {
         res.writeHead(400);
         res.end();
         return;
@@ -352,7 +361,7 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
   });
   const addr = server.address();
   const port = typeof addr === 'object' && addr ? addr.port : 0;
-  const url = `http://127.0.0.1:${port}`;
+  const url = `http://127.0.0.1:${port}${prefix}`;
   const env = { [sectionMeshCacheEnv]: JSON.stringify({ url, ver }) };
 
   const attachBrowser = (browser: HeadlessBrowser) => {
@@ -377,8 +386,11 @@ export const startSectionMeshCacheServer = async (workDir: string, o: { dir?: st
   };
 
   const close = async () => {
-    await flush();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    try {
+      await flush();
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   };
 
   return { url, ver, env, stats, attachBrowser, flush, close };

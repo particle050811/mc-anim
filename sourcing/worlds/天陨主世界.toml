@@ -1,0 +1,25 @@
+# 取已有同名存档的局部范围，为露出深层断面的镜头保留地下方块。
+"displayName" = "天陨主世界"
+"save" = "主世界-116"
+"server" = "取材服务端-主世界"
+"dimension" = "minecraft:overworld"
+"seed" = 116
+"Forge" = "1.20.1-47.4.10"
+"generateStructures" = false
+"mods" = ["twilightforest", "create", "iceandfire", "citadel", "tconstruct", "mantle", "quark", "zeta", "touhoulittlemaid", "mcai"]
+"datapacks" = ["通用/不生成龙巢", "主世界修整", "只给主世界/主世界不生成人造地物", "epicterrain_compatible1.20.zip"]
+
+["bake"]
+"origin" = [24576, 64, -4096]
+"全高" = true
+"keepBottom" = true
+
+[["bake"."faithful"]]
+"name" = "箭雨断面"
+"boxes" = [7168, -6144, 8703, -4609]
+"provenance" = "天堂陨落长弓，落箭掀开寄染层下的原始岩层"
+
+[["bake"."pack"]]
+"name" = "天陨主世界"
+"region" = { "RX" = [12, 17], "RZ" = [-13, -7] }
+"source" = "天堂陨落长弓 · 主世界-116 存档局部全高，保留落点以下的地层"

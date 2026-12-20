@@ -49,6 +49,7 @@ public class StateAction implements Action {
     /** shoot 把同一份内容写进 PNG，所以抽成公共方法。 */
     public static JsonObject describe(Minecraft mc) {
         JsonObject o = new JsonObject();
+        ReadyAction.identify(o);
         Vec3 eye = mc.player.getEyePosition();
         o.add("pos", vec(eye));
         o.addProperty("yaw", round(Mth.wrapDegrees(mc.player.getYRot())));

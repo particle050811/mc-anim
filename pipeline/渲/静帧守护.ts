@@ -1,7 +1,7 @@
 // anim still 短周期常驻热渲染守护（pipeline/渲/静帧守护.ts）：
 // 按 (codeRoot, work, level, scale, resourcePackKey) 复用同一个 webpack 产物（serveUrl）、已打开的 Chrome（含热 GPU 着色器缓存）
 // 与本机区段网格二进制缓存服务端（SectionMeshCacheServer）。
-// - 源码未变（AI 换帧看图、换段看图、跑 --trial 调参）：0 秒跳过 webpack 打包与开浏览器；
+// - 同段换帧、跑 --trial 调参：复用已有打包和浏览器；
 // - 渲染源码有改动（engine/、库/、作品画面）：自动原地重打包并热切 serveUrl，仍复用热浏览器与区段网格缓存；
 // - pipeline/ 或资产锁/地形版本有改动：自动重启守护，杜绝 Node ESM 模块缓存陈旧；
 // - 闲置超过 idleMs（默认 5 分钟，可通过 ANIM_STILL_DAEMON_IDLE_SEC 调整）自动关闭浏览器、删临时包、清锁退出，不长期占后台。
@@ -12,13 +12,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
-import { segFrameCount } from '../../engine/段/段定义.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { dataPath } from '../环境/配置.ts';
 import { workName, workRoot } from '../环境/作品.ts';
-import { loadAllSegments, matchSelector, type SegInfo } from '../清单/清单.ts';
+import { loadAllSegments, type SegInfo } from '../清单/清单.ts';
 import { readResourcePackSelection, resourcePackSelectionKey, verifySegResourcePacks, withSegResourcePack } from '../资产/资产锁.ts';
-import { checkSelectedSegCues } from '../段框架/自动.ts';
 import { passRenderGate } from '../闸/闸.ts';
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { recordPhase, stageSummary, type StageRecord } from '../运行记录/阶段.ts';
@@ -30,11 +28,11 @@ import { removeBundles } from './打包残留.ts';
 import { collectSolveCache, waitSolveCacheWrites } from './求解缓存收集.ts';
 import { collectTerrainUsage, recordMeasuredFrames, waitTerrainUsageWrites } from './地形用量.ts';
 import { startSectionMeshCacheServer, type SectionMeshCacheServer } from './区段网格缓存.ts';
-import { expectedComposition, renderStills, stillExt, stillFile, stillFrameList, type StillImage, type StillOutput, type StillVariantDone } from './渲.ts';
+import { expectedComposition, renderStills, stillExt, stillFile, type StillImage, type StillOutput, type StillVariantDone } from './渲.ts';
 import { segPictureParams } from './段产物.ts';
-import { filmProfile, renderParams, type RenderParamsTable } from './设置.ts';
-import { segRenderEnv, segTerrainNow, shellTrialTable, trialEnv, trialEnvName, trialReadsFullTerrain, trialTerrain } from './地形注入.ts';
-import { pagePlanEnv } from './加载计划.ts';
+import { renderParams, type RenderParamsTable } from './设置.ts';
+import { segRenderEnv, segTerrainNow, shellTrialTable, trialEnv, trialReadsFullTerrain, trialTerrain } from './地形注入.ts';
+import { planForSegment } from './加载计划.ts';
 import { trialSuffix, type TrialGroup } from './试看组.ts';
 import type { HeadlessBrowser } from './渲染器.ts';
 
@@ -115,12 +113,13 @@ export const computeSourceStamps = (codeDir: string, workDir: string): { pipelin
     path.join(codeDir, 'pipeline'),
     path.join(codeDir, 'assets', '资产锁'),
     path.join(codeDir, 'assets', '地形版本.json'),
-    path.join(codeDir, 'engine', 'voxel', '方块表编译.ts'),
-    path.join(codeDir, 'engine', 'voxel', '方块发光.ts'),
-    path.join(codeDir, 'engine', 'voxel', '面格式.ts'),
+    path.join(codeDir, 'engine', 'voxel'),
+    path.join(codeDir, 'pnpm-lock.yaml'),
+    path.join(codeDir, 'tsconfig.json'),
     path.join(workDir, '资产锁'),
   ], pipeHash);
   hashTreeMeta([workDir], pipeHash, isWorkMetadataFile);
+  pipeHash.update(JSON.stringify([process.env.ANIM_MESH_CACHE, process.env.ANIM_MESH_CACHE_MAX_GB, process.env.ANIM_PRIORITY]));
   const pipelineStamp = pipeHash.digest('hex').slice(0, 16);
 
   const renderHash = crypto.createHash('sha256').update(pipelineStamp);
@@ -220,37 +219,18 @@ type DaemonRenderRequest = {
   purpose: string;
 };
 
-type DaemonFastStillRequest = {
-  token: string;
-  renderStamp: string;
-  selector: string;
-  frameArgs: string[];
-  level: RenderLevel;
-  outDir: string;
-  frameByFrame: boolean;
-  filmScale: boolean;
-  image: StillImage;
-  trialGroups?: TrialGroup[];
-  shellTrialRaw?: string;
-  cuesFailed: [string, string][];
-  purpose: string;
-};
-
 type DaemonRenderResponse = {
   ok: boolean;
-  fallback?: boolean;
+  records?: StageRecord[];
   error?: string;
   files?: string[];
-  segKey?: string;
-  segSize?: { width: number; height: number };
-  frames?: number[];
   variantSeconds?: number[];
   summary?: string;
   reusedBundle?: boolean;
   bundleSec?: number;
 };
 
-/** 守护进程主体：由 `anim still --daemon-serve` 在分离后台子进程中启动 */
+/** 守护进程主体：由静帧守护入口 在分离后台子进程中启动 */
 export const runStillDaemonServer = async (o: { key: string; level: RenderLevel; scale?: number; segKey: string; idleMs?: number }) => {
   try {
     os.setPriority(10);
@@ -269,7 +249,8 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
   const filmScale = o.scale === undefined;
 
   let stamps = computeSourceStamps(codeDir, wDir);
-  let serveUrl = await withSegResourcePack(wDir, o.segKey, () => bundleProject(undefined, `静帧守护:${wName}:${o.level}`));
+  let bundledKey = o.segKey;
+  let { serveUrl } = await withSegResourcePack(wDir, o.segKey, () => bundleProject(undefined, `静帧守护:${wName}:${o.level}`, { pictures: [o.segKey] }));
   let browser: HeadlessBrowser | undefined;
   let meshServer: SectionMeshCacheServer | undefined;
   let watchdog: Awaited<ReturnType<typeof openBrowserWithWatchdog>>['watchdog'] | undefined;
@@ -284,7 +265,8 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
     shuttingDown = true;
     if (idleTimer) clearTimeout(idleTimer);
     try {
-      fs.rmSync(infoFile, { force: true });
+      // 旧进程退出时，新进程可能已经接管同一份锁。
+      if (readDaemonInfo(infoFile)?.token === token) fs.rmSync(infoFile, { force: true });
     } catch {
       // 忽略
     }
@@ -332,24 +314,17 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
       meshServer.attachBrowser(browser);
     }
 
-    let cachedAllSegments: Promise<SegInfo[]> | null = null;
-    const getAllSegments = () => (cachedAllSegments ??= loadAllSegments());
-    const pictureParamsCache = new Map<string, RenderParamsTable>();
-    const pagePlanCache = new Map<string, Record<string, string>>();
-    let planCacheStamp = stamps.renderStamp;
-
     const handleRender = async (req: DaemonRenderRequest): Promise<DaemonRenderResponse> => {
       if (!browser || !watchdog) throw new Error('热守护浏览器未就绪');
       let reusedBundle = true;
       let bundleSec = 0;
-      if (req.renderStamp !== stamps.renderStamp) {
+      if (req.renderStamp !== stamps.renderStamp || bundledKey !== req.segKey) {
         const t0 = Date.now();
-        const nextUrl = await withSegResourcePack(wDir, req.segKey, () => bundleProject(undefined, `静帧守护重打:${wName}:${o.level}`));
+        const { serveUrl: nextUrl } = await withSegResourcePack(wDir, req.segKey, () => bundleProject(undefined, `静帧守护重打:${wName}:${o.level}`, { pictures: [req.segKey] }));
         const prevUrl = serveUrl;
         serveUrl = nextUrl;
         stamps = { ...stamps, renderStamp: req.renderStamp };
-        planCacheStamp = req.renderStamp;
-        pagePlanCache.clear();
+        bundledKey = req.segKey;
         reusedBundle = false;
         bundleSec = (Date.now() - t0) / 1000;
         removeBundles(prevUrl);
@@ -382,7 +357,7 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
                   planOf: async (pageFrames) => v.plansByFrameKey[pageFrames.join(',')] ?? {},
                   suffix: v.suffix,
                   image: req.image,
-                  completed: (emitted) => detail.frameDone(i * req.frames.length + emitted),
+                  completed: (emitted, frame) => detail.frameDone(i * req.frames.length + emitted, Date.now(), frame),
                 }),
               );
               variantSeconds.push((Date.now() - vt0) / 1000);
@@ -400,96 +375,32 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
       await waitSolveCacheWrites();
       await meshServer?.flush();
       const files = req.variants.flatMap((v) => req.frames.map((f) => stillFile(req.outDir, req.segKey, f, v.suffix, ext)));
-      return { ok: true, files, variantSeconds, summary, reusedBundle, bundleSec };
-    };
-
-    /** 快路径：复用守护进程内已缓存的全片 49 段元数据与加载计划，让客户端跳过 2.5 秒 loadAllSegments() */
-    const handleFastStill = async (req: DaemonFastStillRequest): Promise<DaemonRenderResponse> => {
-      const prevTrialEnv = process.env[trialEnvName];
-      if (req.shellTrialRaw === undefined) delete process.env[trialEnvName];
-      else process.env[trialEnvName] = req.shellTrialRaw;
-      try {
-        const allSegments = await getAllSegments();
-        const matched = matchSelector(allSegments, req.selector);
-        if (matched.length !== 1) return { ok: false, fallback: true };
-        const seg = matched[0]!;
-        // 段有独立材质包覆盖且与当前守护不一致时回退常规路径
-        const segPackKey = resourcePackSelectionKey(readResourcePackSelection(wDir, undefined, undefined, seg.key));
-        if (segPackKey !== packKey) return { ok: false, fallback: true };
-        checkSelectedSegCues({ written: [], failed: new Map(req.cuesFailed) }, [seg]);
-        verifySegResourcePacks(wDir, seg.key);
-        const frames = stillFrameList(req.frameArgs, seg.key, segFrameCount(seg.segment, filmProfile().fps));
-        const toEmit = [...new Set(frames)];
-        const composition = expectedComposition(seg, allSegments, params.inputProps);
-        for (const f of toEmit) {
-          if (!(f >= 0 && f < composition.durationInFrames)) throw new Error(`${seg.key} 只有 ${composition.durationInFrames} 帧，没有第 ${f} 帧`);
-        }
-        const ppKey = `${seg.key}:${req.level}`;
-        let subtitledParams = pictureParamsCache.get(ppKey);
-        if (!subtitledParams) {
-          subtitledParams = { ...segPictureParams(allSegments, [seg], req.level)[0]!, scale: params.scale };
-          pictureParamsCache.set(ppKey, subtitledParams);
-        }
-        if (req.renderStamp !== planCacheStamp) {
-          pagePlanCache.clear();
-          planCacheStamp = req.renderStamp;
-        }
-        const getPlanEnv = async (env: Record<string, string>, pageFrames: readonly number[]) => {
-          const pk = `${seg.key}|${JSON.stringify(env)}|${subtitledParams!.scale}|${pageFrames.join(',')}`;
-          let cached = pagePlanCache.get(pk);
-          if (!cached) {
-            cached = await pagePlanEnv(seg, env, subtitledParams!, pageFrames);
-            pagePlanCache.set(pk, cached);
-          }
-          return cached;
-        };
-        const trialGroups: (TrialGroup | undefined)[] = req.trialGroups ?? [undefined];
-        const preparedVariants: PreparedVariant[] = [];
-        for (const g of trialGroups) {
-          const mode = trialReadsFullTerrain(g ? g.table : shellTrialTable()) ? '完整' : '正式';
-          const env = { ...segRenderEnv(seg.key, segTerrainNow(seg, g ? g.terrain : trialTerrain(), g?.table), mode), ...(g ? g.env : trialEnv()) };
-          const plansByFrameKey: Record<string, Record<string, string>> = {};
-          if (toEmit.length > 1 && !req.frameByFrame) {
-            plansByFrameKey[toEmit.join(',')] = await getPlanEnv(env, toEmit);
-          } else {
-            for (const f of toEmit) plansByFrameKey[String(f)] = await getPlanEnv(env, [f]);
-          }
-          preparedVariants.push({ suffix: g ? trialSuffix(g) : '', channelSuffix: '', env, plansByFrameKey });
-        }
-        const rendered = await handleRender({
-          token: req.token,
-          renderStamp: req.renderStamp,
-          segKey: seg.key,
-          level: req.level,
-          composition,
-          subtitledParams,
-          frames: toEmit,
-          outDir: req.outDir,
-          frameByFrame: req.frameByFrame,
-          filmScale: req.filmScale,
-          image: req.image,
-          variants: preparedVariants,
-          purpose: req.purpose,
-        });
-        return { ...rendered, segKey: seg.key, segSize: { width: seg.segment.width, height: seg.segment.height }, frames: toEmit };
-      } finally {
-        if (prevTrialEnv === undefined) delete process.env[trialEnvName];
-        else process.env[trialEnvName] = prevTrialEnv;
-      }
+      return { ok: true, records, files, variantSeconds, summary, reusedBundle, bundleSec };
     };
 
     server = http.createServer((req, res) => {
-      const parsed = new URL(req.url ?? '/', 'http://127.0.0.1');
-      if (req.method === 'GET' && parsed.pathname === '/health') {
+      // 只有命令行客户端使用此端口。浏览器页面只需访问独立的网格缓存。
+      if (req.headers.origin || req.headers['sec-fetch-site']) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      const pathname = req.url;
+      if (req.method === 'GET' && pathname === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, pid: process.pid, pipelineStamp: stamps.pipelineStamp, renderStamp: stamps.renderStamp }));
         return;
       }
-      if (req.method === 'POST' && parsed.pathname === '/shutdown') {
+      if (req.method === 'POST' && pathname === '/shutdown') {
         void (async () => {
-          const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string };
-          if (body.token !== token) {
+          const body = await readBody(req).then((b) => JSON.parse(b.toString('utf8')) as { token?: string }).catch(() => null);
+          if (body?.token !== token) {
             res.writeHead(403);
+            res.end('{}');
+            return;
+          }
+          if (activeRequests) {
+            res.writeHead(409);
             res.end('{}');
             return;
           }
@@ -499,25 +410,24 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
         })();
         return;
       }
-      if (req.method === 'POST' && (parsed.pathname === '/render' || parsed.pathname === '/still-fast')) {
-        const isFast = parsed.pathname === '/still-fast';
+      if (req.method === 'POST' && pathname === '/render') {
         void (async () => {
-          let payload: DaemonRenderRequest | DaemonFastStillRequest;
+          let payload: DaemonRenderRequest;
           try {
-            payload = JSON.parse((await readBody(req)).toString('utf8')) as DaemonRenderRequest | DaemonFastStillRequest;
+            payload = JSON.parse((await readBody(req)).toString('utf8')) as DaemonRenderRequest;
           } catch {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: false, error: '请求体 JSON 非法' }));
             return;
           }
-          if (payload.token !== token) {
+          if (payload?.token !== token) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: false, error: '令牌不匹配' }));
             return;
           }
           activeRequests++;
           resetIdleTimer();
-          const run = queue.then(() => (isFast ? handleFastStill(payload as DaemonFastStillRequest) : handleRender(payload as DaemonRenderRequest)));
+          const run = queue.then(() => handleRender(payload));
           queue = run.then(
             () => undefined,
             () => undefined,
@@ -566,7 +476,7 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
     };
     fs.mkdirSync(path.dirname(infoFile), { recursive: true });
     const tmp = `${infoFile}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(info, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify(info, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, infoFile);
 
     process.on('SIGTERM', () => void cleanupAndExit(0));
@@ -590,16 +500,11 @@ export const stopStillDaemons = async (targetCodeDir = codeRoot()): Promise<numb
     if (!info) continue;
     if (path.resolve(info.codeDir) !== resolved) continue;
     try {
-      await httpJson(info.port, 'POST', '/shutdown', { token: info.token }, 3000);
-      stopped++;
+      const reply = await httpJson(info.port, 'POST', '/shutdown', { token: info.token }, 3000);
+      if (reply.status === 200) stopped++;
     } catch {
-      try {
-        process.kill(info.pid, 'SIGTERM');
-        stopped++;
-      } catch {
-        // 进程已退出
-      }
-      fs.rmSync(fp, { force: true });
+      // 锁里的旧 PID 可能已被系统复用，只通过本次守护的令牌停机。
+      if (!isPidAlive(info.pid)) fs.rmSync(fp, { force: true });
     }
   }
   return stopped;
@@ -614,12 +519,13 @@ const ensureDaemonRunning = async (o: { key: string; level: RenderLevel; scale?:
       if (health.status === 200 && health.data.ok) {
         if (health.data.pipelineStamp === o.pipelineStamp) return existing;
         // pipeline/ 或资产锁有变动：优雅停掉旧守护，避免 Node ESM 模块缓存陈旧
-        await httpJson(existing.port, 'POST', '/shutdown', { token: existing.token }, 3000).catch(() => {});
+        const stopped = await httpJson(existing.port, 'POST', '/shutdown', { token: existing.token }, 3000);
+        if (stopped.status !== 200) return null;
         const waitEnd = Date.now() + 4000;
         while (Date.now() < waitEnd && isPidAlive(existing.pid)) await new Promise((r) => setTimeout(r, 80));
       }
     } catch {
-      fs.rmSync(infoFile, { force: true });
+      if (readDaemonInfo(infoFile)?.token === existing.token) fs.rmSync(infoFile, { force: true });
     }
   }
 
@@ -634,13 +540,15 @@ const ensureDaemonRunning = async (o: { key: string; level: RenderLevel; scale?:
     windowsHide: true,
     env: process.env,
   });
+  let failed = false;
+  child.once('error', () => { failed = true; });
   child.unref();
 
   // 等待守护首次打包并就绪（上限 90 秒）
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     const info = readDaemonInfo(infoFile);
-    if (info && isPidAlive(info.pid)) {
+    if (info && info.pipelineStamp === o.pipelineStamp && isPidAlive(info.pid)) {
       try {
         const health = await httpJson<{ ok?: boolean }>(info.port, 'GET', '/health', undefined, 2000);
         if (health.status === 200 && health.data.ok) return info;
@@ -648,83 +556,10 @@ const ensureDaemonRunning = async (o: { key: string; level: RenderLevel; scale?:
         // 尚在启动中
       }
     }
-    if (child.pid && !isPidAlive(child.pid)) return null;
+    if (failed || (child.pid && !isPidAlive(child.pid))) return null;
     await new Promise((r) => setTimeout(r, 150));
   }
   return null;
-};
-
-/**
- * 客户端零加载快路径：在调用 loadAllSegments()（~2.5s）之前，先看本机是否已有匹配的活热守护；
- * 若命中且 pipelineStamp 未变，直接把 selector 与帧号交给热守护（守护内存已缓存全片元数据与加载计划），客户端省掉全部 49 段加载。
- * 返回 null 表示尚未起守护或需回退常规路径（首次起守护、pipeline 变动或段有独立材质包覆盖）。
- */
-export const tryFastDaemonStill = async (o: {
-  selector: string;
-  frameArgs: string[];
-  level: RenderLevel;
-  outDir: string;
-  frameByFrame: boolean;
-  output: StillOutput;
-  trial?: TrialGroup[];
-  onVariantDone?: (v: StillVariantDone) => void;
-  cuesFailed: ReadonlyMap<string, string>;
-}): Promise<{ files: string[]; segKey: string; segSize: { width: number; height: number }; frames: number[] } | null> => {
-  const wDir = workRoot();
-  const defaultPackKey = resourcePackSelectionKey(readResourcePackSelection(wDir));
-  const key = daemonKeyOf({ codeDir: codeRoot(), work: workName(), level: o.level, scale: o.output.scale, packKey: defaultPackKey });
-  const info = readDaemonInfo(daemonInfoPath(key));
-  if (!info) return null;
-  const stamps = computeSourceStamps(codeRoot(), wDir);
-  if (info.pipelineStamp !== stamps.pipelineStamp) return null;
-  try {
-    const health = await httpJson<{ ok?: boolean; pipelineStamp?: string }>(info.port, 'GET', '/health', undefined, 1500);
-    if (health.status !== 200 || !health.data.ok || health.data.pipelineStamp !== stamps.pipelineStamp) return null;
-  } catch {
-    return null;
-  }
-  const reqBody: DaemonFastStillRequest = {
-    token: info.token,
-    renderStamp: stamps.renderStamp,
-    selector: o.selector,
-    frameArgs: o.frameArgs,
-    level: o.level,
-    outDir: o.outDir,
-    frameByFrame: o.frameByFrame,
-    filmScale: o.output.scale === undefined,
-    image: o.output.image,
-    trialGroups: o.trial,
-    shellTrialRaw: process.env[trialEnvName],
-    cuesFailed: [...o.cuesFailed.entries()],
-    purpose: process.env.ANIM_PURPOSE ?? '核对',
-  };
-  let res: { status: number; data: DaemonRenderResponse };
-  try {
-    res = await httpJson<DaemonRenderResponse>(info.port, 'POST', '/still-fast', reqBody, 30 * 60 * 1000);
-  } catch {
-    return null;
-  }
-  if (res.data.fallback) return null;
-  if (res.status !== 200 || !res.data.ok || !res.data.files || !res.data.segKey || !res.data.frames || !res.data.segSize) {
-    throw new Error(res.data.error || `热守护快路径出图失败（HTTP ${res.status}）`);
-  }
-  const bundleNote = res.data.reusedBundle ? '复用热包、热浏览器与元数据' : `热守护增量重打包 ${(res.data.bundleSec ?? 0).toFixed(1)} 秒`;
-  console.log(`== 热守护（${bundleNote}）：${res.data.summary ?? ''}`);
-  if (o.onVariantDone) {
-    const ext = stillExt(o.output.image);
-    const trialGroups: (TrialGroup | undefined)[] = o.trial ?? [undefined];
-    trialGroups.forEach((g, idx) => {
-      const suffix = g ? trialSuffix(g) : '';
-      o.onVariantDone!({
-        suffix,
-        trial: g,
-        channelSuffix: '',
-        files: res.data.frames!.map((f) => stillFile(o.outDir, res.data.segKey!, f, suffix, ext)),
-        seconds: res.data.variantSeconds?.[idx] ?? 0,
-      });
-    });
-  }
-  return { files: res.data.files, segKey: res.data.segKey, segSize: res.data.segSize, frames: res.data.frames };
 };
 
 /**
@@ -737,6 +572,7 @@ export const renderStillViaDaemon = async (
   level: RenderLevel,
   outDir: string,
   o: { frameByFrame?: boolean; trial?: TrialGroup[]; onVariantDone?: (v: StillVariantDone) => void; output?: StillOutput },
+  records: StageRecord[],
 ): Promise<string[] | null> => {
   const output: StillOutput = o.output ?? { image: { format: 'png' } };
   const ext = stillExt(output.image);
@@ -762,15 +598,16 @@ export const renderStillViaDaemon = async (
   const subtitledParams: RenderParamsTable = { ...segPictureParams(allSegments, [s], level)[0]!, scale: baseParams.scale };
 
   const trialGroups: (TrialGroup | undefined)[] = o.trial ?? [undefined];
+  const plan = planForSegment(s, subtitledParams, toEmit);
   const preparedVariants: PreparedVariant[] = [];
   for (const g of trialGroups) {
     const mode = trialReadsFullTerrain(g ? g.table : shellTrialTable()) ? '完整' : '正式';
     const env = { ...segRenderEnv(s.key, segTerrainNow(s, g ? g.terrain : trialTerrain(), g?.table), mode), ...(g ? g.env : trialEnv()) };
     const plansByFrameKey: Record<string, Record<string, string>> = {};
     if (toEmit.length > 1 && !o.frameByFrame) {
-      plansByFrameKey[toEmit.join(',')] = await pagePlanEnv(s, env, subtitledParams, toEmit);
+      plansByFrameKey[toEmit.join(',')] = await plan(env, toEmit);
     } else {
-      for (const f of toEmit) plansByFrameKey[String(f)] = await pagePlanEnv(s, env, subtitledParams, [f]);
+      for (const f of toEmit) plansByFrameKey[String(f)] = await plan(env, [f]);
     }
     preparedVariants.push({ suffix: g ? trialSuffix(g) : '', channelSuffix: '', env, plansByFrameKey });
   }
@@ -791,15 +628,12 @@ export const renderStillViaDaemon = async (
     purpose: process.env.ANIM_PURPOSE ?? '核对',
   };
 
-  let res: { status: number; data: DaemonRenderResponse };
-  try {
-    res = await httpJson<DaemonRenderResponse>(info.port, 'POST', '/render', reqBody, 30 * 60 * 1000);
-  } catch {
-    return null;
-  }
+  // 提交后即使断连也可能已经写出部分帧，不能另开会话写同一批文件。
+  const res = await httpJson<DaemonRenderResponse>(info.port, 'POST', '/render', reqBody, 30 * 60 * 1000);
   if (res.status !== 200 || !res.data.ok || !res.data.files) {
     throw new Error(res.data.error || `热守护出图失败（HTTP ${res.status}）`);
   }
+  records.push(...(res.data.records ?? []));
   const bundleNote = res.data.reusedBundle ? '复用热包与浏览器' : `热守护增量重打包 ${(res.data.bundleSec ?? 0).toFixed(1)} 秒`;
   console.log(`== 热守护（${bundleNote}）：${res.data.summary ?? ''}`);
   if (o.onVariantDone) {

@@ -136,3 +136,13 @@ it.each(['win32', 'linux'])('%s 不读文件、不起子进程', async osPlatfor
   expect(execMock).not.toHaveBeenCalled();
   expect(fs.existsSync(path.join(dir, 'data'))).toBe(false);
 });
+
+it('同一探针独立上报树内存和芯温，子进程读不到不影响温度', async () => {
+  const { readTempParallel } = await import('./温度.ts');
+  const probe = artifactPath();
+  fs.mkdirSync(path.dirname(probe), { recursive: true });
+  fs.writeFileSync(probe, '');
+  execMock.mockImplementation((cmd, args) => cmd === 'notifyutil' ? 'thermal 1' : args?.[0] === '100' ? '3221225472\nnull\n' : 'null\n64.5\n');
+  expect(await readTempParallel(100)).toEqual({ chipMaxTemp: null, thermalLevel: 1, treeFootprintGiB: 3 });
+  expect(await readTempParallel(200)).toEqual({ chipMaxTemp: 64.5, thermalLevel: 1 });
+});
