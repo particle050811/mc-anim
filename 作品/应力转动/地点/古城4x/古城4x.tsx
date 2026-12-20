@@ -21,7 +21,7 @@
 //
 // 坐标：原点和老五块一样 = 游戏 (-720, -50, 240)，和 古城.tsx 的 `G`、`toGame` 同一套：场景 (x, y, z) = (游戏 x + 720, 240 - 游戏 z, 游戏 y + 50)，Z 朝上、北 = +Y；方块边界落在整数上，中心 .5。
 // 夜视光照同老城（古城.tsx 的 `GuchengLight`）；雾照游戏最大视距，见 `FOG_4X`。
-import React, { useRef } from 'react';
+import React from 'react';
 import * as THREE from 'three';
 import { BlockMesh, type BlockMeshInfo, type TimedHideGroup, fromGame } from '@engine/voxel/方块网格.tsx';
 import { dedupeTimedHideGroups } from '@engine/voxel/方块网格补面.ts';
@@ -253,14 +253,13 @@ const filterTileBoxes = (tile: string, boxes: readonly number[][] | undefined): 
 };
 
 const combinedCache = new WeakMap<number[][], WeakMap<object, number[][]>>();
-const noBase = {};
 const mergeTileBoxes = (base: number[][] | undefined, extra: number[][] | undefined): number[][] | undefined => {
   if (!extra) return base;
   if (!base) return extra;
   let byBase = combinedCache.get(extra);
   if (!byBase) combinedCache.set(extra, (byBase = new WeakMap()));
-  let combined = byBase.get(base ?? noBase);
-  if (!combined) byBase.set(base ?? noBase, (combined = [...base, ...extra]));
+  let combined = byBase.get(base);
+  if (!combined) byBase.set(base, (combined = [...base, ...extra]));
   return combined;
 };
 
@@ -287,9 +286,7 @@ const filterTileTimed = (tile: string, groups: readonly TimedHideGroup[] | undef
   return mine ?? undefined;
 };
 
-// 已挂上并建好的块按 LRU 留着只切 visible，镜头晃动/摇镜进出视锥时不卸载重建；上限 28 块兜住显存
-const maxKeptTiles = 28;
-
+// 画布只挂本帧看得到的地形。曾经入镜的块常驻会改变等深面的绘制顺序，跳帧时远处会变色。
 // 块：画哪几块（默认只画「中」）；范围：游戏 [x0, z0, x1, z1]，画碰到这个矩形的块（和 块 一起给就取并集）；
 // hide / hideBlocks / timedHideBlocks 同 BlockMesh（参考模型坐标的盒子），各自按块筛过再传，不碰到的块不重建
 export const Gucheng4x: React.FC<{
@@ -303,32 +300,19 @@ export const Gucheng4x: React.FC<{
 }> = ({ parts: parts, gameRect: gameRect, hide, hideBlocks, extraHideBlocks, timedHideBlocks, timeSec }) => {
   const ks = new Set(parts ?? (gameRect ? [] : ['中']));
   if (gameRect) for (const k of partsAround((gameRect[0] + gameRect[2]) / 2, (gameRect[1] + gameRect[3]) / 2, Math.max(gameRect[2] - gameRect[0], gameRect[3] - gameRect[1]) / 2)) ks.add(k);
-  const keptTilesRef = useRef<Map<string, number>>(new Map());
-  const tickRef = useRef(0);
-  const tick = ++tickRef.current;
-  const keptTiles = keptTilesRef.current;
-  for (const k of ks) if (BLOCKS[k]) keptTiles.set(k, tick);
-  if (keptTiles.size > maxKeptTiles) {
-    const victims = [...keptTiles.entries()].filter(([k]) => !ks.has(k)).sort((a, b) => a[1] - b[1]);
-    for (const [k] of victims) {
-      if (keptTiles.size <= maxKeptTiles) break;
-      keptTiles.delete(k);
-    }
-  }
   return (
     <group>
-      {[...keptTiles.keys()].map((k) => (
-        <group key={k} visible={ks.has(k)}>
-          <BlockMesh
-            info={BLOCKS[k].info}
-            bin={BLOCKS[k].bin}
-            atlas={BLOCKS[k].atlas}
-            hide={filterTileBoxes(k, hide)}
-            hideBlocks={mergeTileBoxes(filterTileBoxes(k, hideBlocks), filterTileBoxes(k, extraHideBlocks))}
-            timedHideBlocks={filterTileTimed(k, timedHideBlocks)}
-            timeSec={timeSec}
-          />
-        </group>
+      {[...ks].filter((k) => BLOCKS[k]).map((k) => (
+        <BlockMesh
+          key={k}
+          info={BLOCKS[k].info}
+          bin={BLOCKS[k].bin}
+          atlas={BLOCKS[k].atlas}
+          hide={filterTileBoxes(k, hide)}
+          hideBlocks={mergeTileBoxes(filterTileBoxes(k, hideBlocks), filterTileBoxes(k, extraHideBlocks))}
+          timedHideBlocks={filterTileTimed(k, timedHideBlocks)}
+          timeSec={timeSec}
+        />
       ))}
     </group>
   );
