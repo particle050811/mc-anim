@@ -282,7 +282,7 @@ anim mcai video op=status                                     # 录了几帧、�
 - **节奏要准就写进一个 batch**：命令行两次调用之间隔着起 Python 的时间，也会照帧钟录进去（录得比实时慢时更长）。开录前先把东西摆好（`hold`、`cmd`），开录后只发要录的操作。
 - 录着时不限帧、关垂直同步，空闲自动退出不算空闲。录到一半离开单人世界会停止取帧，`op=stop` 照样把已录的部分出片。
 - 速度：12-15 在 M5 MacBook Air 上 1080p60 录 5.5 秒的片子用 4.8 秒（约 1.1 倍实时）；4K 慢得多，长片子先拿 `share` 定好再录。
-- 片子先写到 `out` 旁边的 `.<名>.录像中/`（画面 mkv、声音 pcm、ffmpeg 日志），封好 mp4 后删掉；出错时留着查。ffmpeg 找 `ffmpeg=` 参数、环境变量 `MCAI_FFMPEG`、PATH、`/opt/homebrew/bin`。
+- 片子先写到 `out` 旁边的 `.<名>.录像中-<随机后缀>/`（画面 mkv、声音 pcm、ffmpeg 日志），封好 mp4 后只清理本次目录。出错时留着查，同名重录另建目录。ffmpeg 找 `ffmpeg=` 参数、环境变量 `MCAI_FFMPEG`、PATH、`/opt/homebrew/bin`。
 
 ## 坐标和朝向约定
 
