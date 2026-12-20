@@ -7,6 +7,7 @@
 // 屏幕 AO 的第 2 遍“先减雾、乘 AO、再加雾”要按同一公式算雾（lib/体素/屏幕AO.tsx 用 `HEIGHT_FOG_GLSL`）。
 import * as THREE from 'three';
 import { useWriter, newWriteSlot } from '../core/写入者.ts';
+import { neutralDisplayGlsl } from '../core/色调映射.ts';
 import { ATMO_FN_GLSL, ATMO_PARS_GLSL } from './大气.ts';
 import { trialOff, trialParams } from '../core/试看.ts';
 
@@ -115,25 +116,13 @@ export const useSkyFog = (opts: { k: number; bands: [number, string][]; glow: st
 // 视线 o → e（世界坐标，Y 朝上）方向上的天色，再按雾的浓淡 f 和原来的雾色混。穹顶跟着镜头、半径 120 公里，视线方向就是穹顶上那一点的方向。
 // 出色照地平线上实际看到的：贴着地平线那一圈是远处的 Photon 云（暮色光照.tsx 的 TwilightClouds），云往远处褪成天色时走了大气.ts 的 atmoDisp
 // （PBR Neutral 压高光再转 sRGB），比穹顶本身（不压）暗 6% 上下（11-07 量的：穹顶 (255,194,170)、地平线 (240,180,157)）。所以这里也压，
-// 照抄 atmoNeutral：屏幕 AO 那份着色器只在开大气时才带 大气.ts 的函数
+// 共用 engine/core/色调映射.ts 的 NeutralToneMapping + sRGB 片段（独立函数名，避免和 大气.ts 的 atmoDisp 同处一个着色器时重定义）
 export const SKY_FOG_GLSL = /* glsl */ `
 uniform vec4 fogSky;
 uniform vec3 fogSkySun;
 uniform vec3 fogSkyGlow;
 uniform vec4 fogSkyBand[${SKY_FOG_BANDS}];
-vec3 skyFogSrgb( vec3 color ) {
-  color = max( color, vec3( 0.0 ) );
-  float x = min( color.r, min( color.g, color.b ) );
-  color -= x < 0.08 ? x - 6.25 * x * x : 0.04;
-  float peak = max( color.r, max( color.g, color.b ) );
-  if ( peak >= 0.76 ) {
-    float newPeak = 1.0 - 0.0576 / ( peak - 0.52 );
-    color *= newPeak / peak;
-    color = mix( color, vec3( newPeak ), 1.0 - 1.0 / ( 0.15 * ( peak - newPeak ) + 1.0 ) );
-  }
-  vec3 c = clamp( color, 0.0, 1.0 );
-  return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( vec3( 0.0031308 ), c ) );
-}
+${neutralDisplayGlsl('skyFogSrgb', 'skyFogNeutral')}
 vec3 skyFogColor( vec3 o, vec3 e ) {
   vec3 w = normalize( e - o );
   vec3 d = vec3( w.x, - w.z, w.y );

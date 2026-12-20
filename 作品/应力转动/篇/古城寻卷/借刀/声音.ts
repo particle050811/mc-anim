@@ -15,8 +15,7 @@ import { cellMid, spots } from './地点.ts';
 import { allBooms, allChests, allHits, allLines, allPulses, allShrieks, allWarps, allWool, allWoolGone, beats, storyOf, type Placed } from './戏/全场.ts';
 import { actionTime, type Beat, type BowFanSpec, type HitEvent, type HitKind } from './戏/类型.ts';
 import { sceneSpans, segmentAt, segmentPlan, segmentSpans, storyAt, type SceneKey, type SegKey } from './时钟.ts';
-import { envFootsteps, envImpacts, type EnvImpact } from './环境.ts';
-import { allSwordArtEvents, allSwordArts } from './剑技.ts';
+import { getAllSwordArtEvents, getAllSwordArts } from './剑技.ts';
 import { fanShots, times as windArrowTimes } from './戏/03-风矢借道.ts';
 import { times as chaseTimes } from './戏/04-破墙追击.ts';
 import { chaseSounds, times as vexTimes } from './戏/05-拆恼鬼.ts';
@@ -28,7 +27,7 @@ import { times as woolTimes } from './戏/11-趁乱取卷.ts';
 import { LOOK_SHOT, times as strikeTimes } from './戏/12-交手.ts';
 import { times as warpTimes } from './戏/13-传送脱身.ts';
 import { times as retreatTimes } from './戏/14-撤.ts';
-import { allBoomFx } from './音爆.ts';
+import { getAllBoomFx } from './音爆.ts';
 import { halfStateAt } from '@库/特效/追踪弹道.ts';
 import { shaftPebbles, times as fallTimes } from './戏/02-追兵落城.ts';
 
@@ -136,7 +135,7 @@ const replyCues = (): Cue[] =>
 const pitchIn = (lo: number, hi: number, story: number) => round3(lo + (hi - lo) * mulberry32(Math.round(story * 1000) + 17)());
 const numbered = (base: string, n: number, story: number) => `${base}_${pickVariant(n, story)}`;
 const swordArtCues = (): Cue[] =>
-  allSwordArtEvents.flatMap((e): Cue[] => {
+  getAllSwordArtEvents().flatMap((e): Cue[] => {
     const s = e.sec;
     switch (e.what) {
       case '斩击弧扫完':
@@ -166,7 +165,7 @@ const swordArtCues = (): Cue[] =>
 // 次元斩·甲分层音效（7-交手）：亮边暗蓝空间球蓄势（气流低旋 + 5 声先疏后密空间斩线 + 四段收刀血振/入鞘轻磨，合锷前留 60 ms 顿点），
 // 10 帧停顿结束首帧即连斩 4 道「绝」斩击环（四声错峰 50 ms 且换不同资产避开梳状滤波）叠加 3791 震退重低频与碎石，按传送石前收净
 const judgementCutACues = (): Cue[] =>
-  allSwordArts.flatMap((a): Cue[] => {
+  getAllSwordArts().flatMap((a): Cue[] => {
     if (a.kind !== 'jc' || a.jc.variant !== 'A') return [];
     const center = a.jc.center;
     const click = a.jc.sec;
@@ -240,9 +239,26 @@ const lootChaosCues = (): Cue[] => {
   });
 };
 
+// 环境交互给声音用的冲击与脚步事件（直接从 戏/全场.ts 按需提取，不连带 环境.ts 的 3D 烟尘/崩碎规划）
+type EnvImpact = { kind: 'landing' | 'smash' | 'wall'; story: number; at: V3; strength: number };
+let cachedEnvImpacts: readonly EnvImpact[] | undefined;
+const getEnvImpacts = (): readonly EnvImpact[] =>
+  (cachedEnvImpacts ??= segmentPlan
+    .flatMap((s) =>
+      (beats[s.key].env ?? []).flatMap((e): EnvImpact[] =>
+        e.kind === 'steps' || e.kind === 'gust' ? [] : [{ kind: e.kind, story: storyOf(s.key, e.t), at: e.at, strength: e.kind === 'wall' ? Math.hypot(...e.velocity) / 12 : (e.strength ?? 1) }],
+      ),
+    )
+    .sort((x, y) => x.story - y.story));
+let cachedEnvFootsteps: readonly { story: number; at: V3; strong: boolean; warden: boolean }[] | undefined;
+const getEnvFootsteps = () =>
+  (cachedEnvFootsteps ??= segmentPlan
+    .flatMap((s) => (beats[s.key].env ?? []).flatMap((e) => (e.kind === 'steps' ? e.steps.map((st) => ({ story: storyOf(s.key, st.t), at: st.at, strong: e.strong ?? false, warden: e.by === '监守者' })) : [])))
+    .sort((x, y) => x.story - y.story));
+
 // 踩地：人每一步一声原版深板岩砖脚步（古城地面），强者重踩响一些；监守者的配原版 warden.step（同逐刻抽样里 walkCycle 出的那一声）
 const footstepCues = (): Cue[] =>
-  envFootsteps.map((f): Cue =>
+  getEnvFootsteps().map((f): Cue =>
     f.warden
       ? { story: f.story, asset: variant('音效/entity.warden.step', 4, f.story), lufs: -20, at: f.at, label: '监守者脚步', tier: '中' }
       : { story: f.story, asset: variant('音效/block.deepslate_bricks.step', 5, f.story), lufs: f.strong ? -21 : -28, at: f.at, label: f.strong ? '重踩' : '脚步', tier: '脚步' },
@@ -526,14 +542,14 @@ const endCut = (scene: SceneKey, list: Sfx[]): Sfx[] => {
 
 // ---------- 环境：深暗之域原版只有洞穴氛围声（LEGACY_CAVE_SETTINGS），挑几段安静的地方垫一声，不跟镜头远近 ----------
 // 6-古城无声 那一声从切进来那一刻起；7-传送脱身 那一声放在镜 6「远望烟海」起、0.9 秒淡净
-const AMBIENT_SPECS: readonly { story: number; asset?: string; len?: number; fade?: number }[] = [
-  { story: storyAt('6-古城无声', 0), asset: '音效/ambient.cave.2' },
-  { story: storyAt('6-追兵落城', 4.85) },
-  { story: storyAt('6-迫击炮', 7.2) },
-  { story: storyOf('7-传送脱身', warpTimes.farSmoke), len: 0.9, fade: 0.45 },
-];
-const ambientCues = (): Cue[] =>
-  AMBIENT_SPECS.map((sp): Cue => ({
+const ambientCues = (): Cue[] => {
+  const specs: readonly { story: number; asset?: string; len?: number; fade?: number }[] = [
+    { story: storyAt('6-古城无声', 0), asset: '音效/ambient.cave.2' },
+    { story: storyAt('6-追兵落城', 4.85) },
+    { story: storyAt('6-迫击炮', 7.2) },
+    { story: storyOf('7-传送脱身', warpTimes.farSmoke), len: 0.9, fade: 0.45 },
+  ];
+  return specs.map((sp): Cue => ({
     story: sp.story,
     asset: sp.asset ?? variant('音效/ambient.cave', 19, sp.story),
     lufs: -30,
@@ -541,6 +557,7 @@ const ambientCues = (): Cue[] =>
     tier: '脚步',
     ...(sp.len !== undefined ? { len: sp.len, fade: sp.fade } : {}),
   }));
+};
 
 // ---------- 地底心跳（剧本「第三声以后地底开始有心跳」「第四声地面一震，地底一声心跳」） ----------
 // 原版监守者钻出来以后才有心跳，这一路是剧本加的：第三声那声最近的低吼（叫完 90 刻）起、到它钻出来（它自己的心跳接上）为止，
@@ -1139,7 +1156,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
   });
   const lootEndStory = segmentSpans['7-趁乱取卷'].end;
   const lootTailStory = storyAt('7-趁乱取卷', woolTimes.wallCut - 0.15);
-  envImpacts.forEach((e, i) => {
+  getEnvImpacts().forEach((e, i) => {
     const p = place(scene, e.story);
     if (!p || p.inSec > 0 || echoesHit(e)) return;
     const d = dist(camPosAt(e.story), e.at);
@@ -1167,7 +1184,7 @@ export const sceneSounds = (scene: SceneKey): Sfx[] => {
       return;
     }
     // 打到那一声对着画面上打到的那一刻（音爆计划的 hitSec）：原来写死出手后 0.14 秒，7-碎盾 实际 0.157（早 18 毫秒）、7-传送脱身 0.064（晚 76 毫秒，差 4 帧多）
-    const hitDelaySec = round3(allBoomFx[i]!.plan.hitSec - b.fireStory);
+    const hitDelaySec = round3(getAllBoomFx()[i]!.plan.hitSec - b.fireStory);
     if (p && p.inSec === 0) out.push(...sonicAttack(p.at, { prefix: `音爆${i}`, seed: 2000 + i, hitDelaySec, wall: true, gainDb: SFX_TRIM_DB }));
   });
   // 脚步、心跳这类轻档没有 durSec、不往下一场接：踩在场尾的那一步余音收在场尾（场 1 → 场 2 换地方硬切）。

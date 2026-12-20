@@ -4,7 +4,7 @@
 // 帧是哪段第几帧（复查命令要）：静帧看文件名 <段键>-第N帧；视频看旁边 anim film 写的 manifest.json（试看片带 frames 起点），也可以 --seg 指定。
 import fs from 'node:fs';
 import path from 'node:path';
-import { videoInfo } from '../渲/探测.ts';
+import { probeFps, videoInfo } from '../渲/探测.ts';
 import { yuvToRgb } from './比较.ts';
 import { pngToRgb } from './帧差.ts';
 import { frameStream, sampleFrames } from './帧流.ts';
@@ -108,6 +108,7 @@ export const pairDirs = (aDir: string, bDir: string): Pick<DiffPlan, 'pairs' | '
   return { pairs, onlyA: [...onlyA], onlyB: [...restB], notes };
 };
 
+export { probeFps };
 type FilmManifest = {
   work?: string;
   level?: string;

@@ -82,11 +82,57 @@ export const renderParams = (level: RenderLevel, subtitles: readonly SegSubtitle
 export type RenderParamsTable = ReturnType<typeof renderParams>;
 
 /**
+ * 预览级与试看片快速编码开关（默认开启；正式视频级 anim film 切片永远不走此分支，仍严格用 libx264 medium CRF 18）：
+ * - macOS（darwin）：使用苹果硬件编码器 `h264_videotoolbox`（`-profile:v high -q:v 65 -allow_sw 1`），显著降低 CPU 占用并加快预览/试看压制；
+ *   若需强制 CPU x264（例如排查色域/码流差异），可设环境变量 `ANIM_HW_ENCODE=0`。
+ * - 非 macOS 或 `ANIM_HW_ENCODE=0`：把 libx264 的 `-preset medium` 放宽为 `-preset veryfast`（保持 CRF 18 与 BT.709）。
+ * - 显式指定 `ANIM_X264_THREADS` 时一律走 libx264 + `-threads`，确保确定性码流语义不被覆盖。
+ */
+export type EncoderOverrideOptions = {
+  /** 试看片（pipeline/出片/试看.ts）传 true；预览级由 params.inputProps.level === '预览' 自动启用 */
+  fastEncode?: boolean;
+  /** 单测注入平台，生产默认 process.platform */
+  platform?: NodeJS.Platform;
+};
+
+const x264OnlyValueFlags = new Set(['-preset', '-crf', '-bufsize', '-maxrate']);
+
+/**
  * 渲染参数里 Remotion 没有对应选项的编码参数，经 renderMedia 的 ffmpegOverride 接到它起的 ffmpeg 上。出切片、试看片、测速都传这个。
  * 只动压 x264 的那条命令（边出帧边压的 pre-stitcher）；并行编码时最后封装那条是 -c:v copy，原样返回。
  */
-export const encoderArgsOverride = (p: { x264Threads?: number }) => ({ args }: { args: string[] }): string[] => {
-  if (p.x264Threads === undefined) return args;
+export const encoderArgsOverride = (
+  p: { x264Threads?: number; inputProps?: { level?: RenderLevel } },
+  opts: EncoderOverrideOptions = {},
+) => ({ args }: { args: string[] }): string[] => {
   const at = args.findIndex((arg, k) => arg === 'libx264' && args[k - 1] === '-c:v');
-  return at < 0 ? args : [...args.slice(0, at + 1), '-threads', String(p.x264Threads), ...args.slice(at + 1)];
+  if (at < 0) return args;
+  if (p.x264Threads !== undefined) {
+    return [...args.slice(0, at + 1), '-threads', String(p.x264Threads), ...args.slice(at + 1)];
+  }
+  const useFast = Boolean(opts.fastEncode || p.inputProps?.level === '预览');
+  if (!useFast) return args;
+  const platform = opts.platform ?? process.platform;
+  if (platform === 'darwin' && process.env.ANIM_HW_ENCODE !== '0') {
+    const out: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i]!;
+      if (i === at) {
+        out.push('h264_videotoolbox', '-profile:v', 'high', '-q:v', '65', '-allow_sw', '1');
+        continue;
+      }
+      if (x264OnlyValueFlags.has(a) && i + 1 < args.length) {
+        i++;
+        continue;
+      }
+      out.push(a);
+    }
+    return out;
+  }
+  // 非 macOS 或显式 ANIM_HW_ENCODE=0：保留 libx264，将 preset 切为 veryfast 提速
+  const out = [...args];
+  const presetAt = out.indexOf('-preset');
+  if (presetAt >= 0 && presetAt + 1 < out.length) out[presetAt + 1] = 'veryfast';
+  else out.splice(at + 1, 0, '-preset', 'veryfast');
+  return out;
 };

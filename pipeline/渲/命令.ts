@@ -12,6 +12,7 @@ import { isDraft, newPreviewDir } from '../预览/预览.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
 import { renderLevels, type RenderLevel } from '../../engine/段/设置值.ts';
 import { renderStillBatch, type StillRequest, type StillOutput } from './渲.ts';
+import { renderStillViaDaemon, stopStillDaemons } from './静帧守护.ts';
 import { bench } from './测速.ts';
 import { parseShading } from './光影试看.ts';
 import { parseTelescope } from './望远.ts';
@@ -110,10 +111,14 @@ const parseLevel = (v: string | undefined): RenderLevel => {
 
 export const renderCommands: Record<string, Command> = {
   still: {
-    usage: `still <段> <帧…（空格、逗号或起-止[:步长]）> [--also 段:帧号]… --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--full] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main|提交哈希>] ${trialStillUsage}`,
-    note: '渲几帧静帧进预览。跨段如 still 1-无尽锻造 20 --also 1-星之魔女:0,15-60:5 --to-preview 工作-接弓。--also 可重复，同材质包只打包一次，每段单独过闸。跨段可加 --vs，旧检出不认 --also 时按段出图，按完整文件名核对。--trial 只对单段使用，望远要求画布同尺寸。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 .agents/memory/代码/望远.md。--vs <检出|分支|main|提交哈希>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径；指定提交哈希或 main 不在任何检出时，按该提交临时开检出，出完关闭。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
+    usage: `still <段> <帧…（空格、逗号或起-止[:步长]）> [--also 段:帧号]… --to-preview <主题> [--level 视频|预览 或 --props='{"level":"预览"}'] [--per-frame] [--full] [--no-daemon | --stop-daemon] [--shading <配置>[;<配置>…]] [--tele <x,y,宽 | 心x,心y,倍x>[;…] [--finer] [--truth]] [--vs <检出|分支|main|提交哈希>] ${trialStillUsage}`,
+    note: '渲几帧静帧进预览。常规单段静帧复用打包和浏览器，闲置五分钟退出。--no-daemon 禁用，--stop-daemon 停止本检出的守护。跨段如 still 1-无尽锻造 20 --also 1-星之魔女:0,15-60:5 --to-preview 工作-接弓。--also 可重复，同材质包只打包一次，每段单独过闸。跨段可加 --vs，旧检出不认 --also 时按段出图，按完整文件名核对。--trial 只对单段使用，望远要求画布同尺寸。主题以「工作-」开头（出到 run/草稿/，Agent 自己看）的视频级静帧默认出 1080P JPEG（质量 85，文件名 .jpg）：和成片同一级别、同一套渲染参数，只是像素少；细分门槛按输出像素算，远处地形比 4K 成片粗一级，看远处细节用 --tele（照 4K 原帧渲、出 JPEG；坐标照旧按 3840×2160，在 1080P 图上量的乘 2）。--full 出原样（成片档倍数的 PNG，视频级 3840×2160），要当证据、逐像素比时用；环境变量 ANIM_STILL_FULL=1 等于每条都加 --full。给用户看的（主题不以「工作-」开头）、--per-frame、--vs、--baseline、--baseline-name、预览级照旧出原样。多帧默认在同一页面连出，快；--per-frame 每帧开新页面，慢但每帧都和单独出一帧相同，逐像素比或连出崩页时用它。--shading 把三渲二画布换成带光影层的试看画布，每份配置（预设名或 JSON）各出一遍，文件名带 -光影-<名>（pipeline/渲/光影试看.ts）。--tele 照原镜头只把原帧里的一块矩形用整张图原生渲出来（看远处细节，不是渲完再放大）：x,y,宽 是矩形左上角和宽（原帧像素，视频级 3840×2160），或 心x,心y,8x 给中心和倍数；2D 叠层和字幕不画，文件名带 -望远-x…-y…-宽…；默认出来的是原帧那块的放大（分级、阴影、台阶并色、贴图级别都照原帧算）；加 --finer 远处强制用更细的一级，加 --truth 着色器里按像素大小做的远处简化（台阶并色、贴图取粗一级）照望远后的像素算、等于看原帧每个像素里本来有什么（文件名再带 -细一级、-真值，都不再是原帧那块的放大）。做法和偏差见 .agents/memory/代码/望远.md。--vs <检出|分支|main|提交哈希>：同一批帧（连同上面这些参数）先在对方检出用它自己的 anim 出一遍、再在这边出一遍（各过各的资源闸，原图进 run/草稿/工作-<主题>-<分支>/），然后 anim diff 两边，旧｜新｜差 并排图、块差汇总和 --tele 复查命令出到 --to-preview 的主题；对方 = git worktree list 里的分支名、目录名或检出路径；指定提交哈希或 main 不在任何检出时，按该提交临时开检出，出完关闭。比同一份代码走不同路径用 anim verify frames，不用这个。' + trialStillNote,
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--full', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: [...trialStillFlags.multiValue, '--also'] });
+      const p = parseArgs(args, { value: ['--level', '--props', '--to-preview', '--shading', '--tele', '--vs', ...trialStillFlags.value], toggles: ['--per-frame', '--full', '--no-daemon', '--stop-daemon', '--finer', '--truth', ...trialStillFlags.toggles], multiValue: [...trialStillFlags.multiValue, '--also'] });
+      if (p.toggles.has('--stop-daemon')) {
+        console.log('关闭静帧守护', await stopStillDaemons());
+        return;
+      }
       // 只接收静帧已有的级别设置，不能把未登记的任意 inputProps 偷渡进对照页。
       if (p.value['--props'] !== undefined) {
         let props;
@@ -184,7 +189,10 @@ export const renderCommands: Record<string, Command> = {
           return code;
         }
         const dir = newPreviewDir(p.value['--to-preview']);
-        const products = await renderStillBatch(requests, level, dir, runRecord, { ...options, trial: trial?.groups, onVariantDone: trial && ((v) => trial.done.push(v)) });
+        const useDaemon = requests.length === 1 && !options.shading && !telescope && !p.toggles.has('--no-daemon') && process.env.ANIM_STILL_DAEMON !== '0';
+        const renderOptions = { ...options, trial: trial?.groups, onVariantDone: trial && ((v: import('./渲.ts').StillVariantDone) => trial.done.push(v)) };
+        const hot = useDaemon ? await renderStillViaDaemon(seg, frames, level, dir, renderOptions, runRecord.stage) : null;
+        const products = hot ?? await renderStillBatch(requests, level, dir, runRecord, renderOptions);
         runRecord.artifacts.push(...products);
         if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames, image: output.image })));
         console.log(`静帧在 ${dir}`);

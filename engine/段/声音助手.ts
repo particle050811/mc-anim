@@ -22,6 +22,8 @@ type WithCollect = { [collectKey]?: Set<string> };
 export const startCollect = (): Set<string> => ((globalThis as WithCollect)[collectKey] = new Set());
 export const endCollect = () => delete (globalThis as WithCollect)[collectKey];
 const activeCollector = () => (globalThis as WithCollect)[collectKey];
+/** 当前是否处于 anim cues 收集模式（此时需要立即求值惰性场声音以收集全部资产 id） */
+export const isCollectingSounds = (): boolean => activeCollector() !== undefined;
 
 export class MissingSoundError extends Error {}
 

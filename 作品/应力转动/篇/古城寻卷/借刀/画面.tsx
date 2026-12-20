@@ -65,7 +65,7 @@ import { hitFxAt } from './打击.ts';
 import { darknessAt } from './黑暗.ts';
 import { allEnvFx, envImpactsAt, envShocksAt } from './环境.ts';
 import { EnvFxLayer } from '@库/特效/环境交互.tsx';
-import { allSwordArts, swordArtShocksAt } from './剑技.ts';
+import { getAllSwordArts, swordArtShocksAt } from './剑技.ts';
 import { swordArtFrame, type SwordArtFrame } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
 import { SpaceShatter } from '@库/特效/拔刀剑剑技/画面后期.tsx';
@@ -78,7 +78,7 @@ import { sonicBoomLights, sonicBoomShocksAt } from '@库/特效/监守者音爆�
 import type { WardenFrame } from '@库/生物/监守者.tsx';
 import { storyBreakPlan, woolBreakPlans } from './崩碎.ts';
 import { BlockBreaks } from '@库/特效/方块崩碎.tsx';
-import { storyPressedHideAt, storyPressedPlan } from './受压方块.ts';
+import { storyPressedPlan } from './受压方块.ts';
 import { PressedBlocks } from '@库/特效/受压方块.tsx';
 import { segmentAt, segmentSpans, storyAt, type SegKey } from './时钟.ts';
 import { cellFloor, cellMid } from './地点.ts';
@@ -454,7 +454,7 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const shieldBursts = shields.flatMap((s) => s.plan.bursts);
   const bursts = [...fx.flatMap((f) => (f.burst ? [f.burst] : [])), ...shieldBursts];
   const dark = darknessAt(t);
-  const sword = swordArtFrame(allSwordArts, t);
+  const sword = swordArtFrame(getAllSwordArts(), t);
   const own = beat.fx?.(t);
   // 段内手配的起爆推冲环（换故事秒）+ 迫击炮火箭跳自动挂出的推冲环
   const beatBoostRings: BoostShockRingSpec[] = (beat.boostRings ?? []).map(({ t: bt, ...rest }) => ({ ...rest, sec: storyOf(key, bt) }));
@@ -465,11 +465,9 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
   const wool = woolAt(t);
   const chests = chestsAt(t);
   const sensors = useMemo(() => sensorsFor(key), [key]);
-  const pressedHide = storyPressedHideAt(t);
-  const hide = useMemo(() => {
-    const sensorBoxes = sensors.map((s) => hideCell(s.cell));
-    return pressedHide.length ? [...sensorBoxes, ...pressedHide] : sensorBoxes;
-  }, [sensors, pressedHide]);
+  const hide = useMemo(() => sensors.map((s) => hideCell(s.cell)), [sensors]);
+  const segSpan = segmentSpans[key];
+  const hideWindow = useMemo<readonly [number, number]>(() => [segSpan.start, segSpan.end], [segSpan.start, segSpan.end]);
   return (
     <AbsoluteFill>
       <AncientCity4xCanvas
@@ -478,6 +476,8 @@ export const StoryPicture: React.FC<{ t: number; width: number; height: number; 
         height={height}
         segment="6-4-1"
         hideBlocks={hide.length ? hide : undefined}
+        timedHideBlocks={storyPressedPlan.hideGroups}
+        timedHideWindow={hideWindow}
         wool={wool.placed}
         growingWool={wool.growing}
         openedChests={chests.opened}

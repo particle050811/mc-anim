@@ -2,6 +2,7 @@
 // pipeline 只 import 纯模块、渲染器取值只走统一入口、纯模块闭包无 react/three/remotion、getInputProps 只在 engine/段/设置.ts、渲染代码里不许有
 // Math.random、Date.now、相对路径引的资产、写死的路径或主机名；不许 import 地形版本表、不许读时刻的 依据。依赖边取自 esbuild metafile（真实打包用到的），不用文本 grep。
 // engine、库、作品下的测试不许引 pipeline（测试不在打包图里，单独解析源码查）。
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSectionModelReg } from '../区段模型登记.ts';
@@ -273,9 +274,230 @@ export const checkTestPipelineImport = (file: string, sourceText: string, prePar
   return issues;
 };
 
+const staticPictureImportRegex = /(?:^|\/)(?:段|核对)\/[^/]+\/(?:画面|叠层[^/]*)\.tsx$/;
+export const heavySegClosureThreshold = 40;
+export const heavySegBaselinePath = 'pipeline/检查/重闭包段基线.tsv';
+const baselineSegPathRegex = /^作品\/[^/]+\/段\/[^/]+\/段\.ts$/;
+
+/** 读重闭包段基线：# 开头是注释，第一行非注释是表头（文件<TAB>作品文件数），每行记冻结的作品文件数上限（≥阈值） */
+export const readHeavySegBaseline = (text: string): { entries: Map<string, number>; errors: string[] } => {
+  const entries = new Map<string, number>();
+  const errors: string[] = [];
+  let headerSeen = false;
+  text.split(/\r?\n/).forEach((line, idx) => {
+    if (!line.trim() || line.startsWith('#')) return;
+    if (!headerSeen) {
+      headerSeen = true;
+      if (line !== '文件\t作品文件数') errors.push(`第 ${idx + 1} 行：表头应是「文件<TAB>作品文件数」`);
+      return;
+    }
+    const cols = line.split('\t');
+    const file = cols[0];
+    const count = Number(cols[1]);
+    if (cols.length !== 2 || !file || !baselineSegPathRegex.test(file) || !Number.isInteger(count) || count < heavySegClosureThreshold) {
+      errors.push(`第 ${idx + 1} 行：要两列（作品/<作品>/段/<段>/段.ts<TAB>≥${heavySegClosureThreshold} 的整数）`);
+      return;
+    }
+    if (entries.has(file)) {
+      errors.push(`第 ${idx + 1} 行：${file} 重复`);
+      return;
+    }
+    entries.set(file, count);
+  });
+  return { entries, errors };
+};
+
+const heavySegBaselineAtMergeBase = (c: CheckContext): string | null => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', c.root, '-c', 'core.quotepath=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    return git('show', `${git('merge-base', 'HEAD', 'main').trim()}:${heavySegBaselinePath}`);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * 懒加载与跨镜头耦合强制门禁（防开页同步拉起无关重模块）：
+ * 1. 注册.tsx 不许静态 import 画面/叠层组件，且画面/叠层的 import.meta.webpackContext 必须设 mode: 'lazy'；
+ * 2. defineSceneTimeline 的 sound 不许直接写同步函数调用（如 sound: sceneSounds(...)），必须包成惰性工厂 sound: () => ...；
+ * 3. 场内被 ≥2 个段共用的模块不许同时静态 import ≥2 个同场不同子目录的 .tsx 画面组件（跨镜头静态汇总桶文件）；
+ * 4. 开页同步求值的 段.ts 静态闭包不得 ≥40 个作品文件；已登记在 pipeline/检查/重闭包段基线.tsv 的历史段只许减少不许新增或膨胀。
+ */
+export const checkLazyAndCoupling = async (c: CheckContext, report: CheckReport) => {
+  const regPath = c.workPath('注册.tsx');
+  if (c.workFiles().includes(regPath)) {
+    const sf = cachedSourceFile(c, regPath);
+    walk(sf, (n) => {
+      if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteralLike(n.moduleSpecifier)) {
+        const spec = n.moduleSpecifier.text;
+        const isTypeOnly = ts.isImportDeclaration(n) ? Boolean(n.importClause?.isTypeOnly) : n.isTypeOnly;
+        if (!isTypeOnly && staticPictureImportRegex.test(spec)) {
+          report.错(`注册.tsx 不许静态 import 画面或叠层组件（${spec}）：会打进开页主包，请走 import.meta.webpackContext(..., { mode: 'lazy' }) 按段懒加载`, regPath, lineNo(sf, n));
+        }
+      }
+      if (!ts.isCallExpression(n)) return;
+      const callee = n.expression;
+      const isWebpackContext =
+        ts.isPropertyAccessExpression(callee) &&
+        callee.name.text === 'webpackContext' &&
+        ts.isMetaProperty(callee.expression) &&
+        callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword;
+      if (!isWebpackContext) return;
+      const opts = n.arguments[1];
+      if (!opts || !ts.isObjectLiteralExpression(opts)) return;
+      let regText = '';
+      let modeVal: string | null = null;
+      for (const prop of opts.properties) {
+        if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
+        if (prop.name.text === 'regExp') regText = prop.initializer.getText(sf);
+        else if (prop.name.text === 'mode' && ts.isStringLiteralLike(prop.initializer)) modeVal = prop.initializer.text;
+      }
+      if ((regText.includes('画面') || regText.includes('叠层')) && modeVal !== 'lazy') {
+        report.错("注册.tsx 的画面/叠层 webpackContext 必须设 mode: 'lazy'（否则开页同步加载全作品画面组件）", regPath, lineNo(sf, n));
+      }
+    });
+  }
+
+  // 2. defineSceneTimeline({ sound: fn(...) }) 同步重调用门禁
+  for (const p of c.workFiles().filter(isPureModule)) {
+    if (!c.读(p).includes('defineSceneTimeline')) continue;
+    const sf = cachedSourceFile(c, p);
+    walk(sf, (n) => {
+      if (!ts.isCallExpression(n)) return;
+      const callee = n.expression;
+      const isTimelineCall =
+        (ts.isIdentifier(callee) && callee.text === 'defineSceneTimeline') ||
+        (ts.isPropertyAccessExpression(callee) && callee.name.text === 'defineSceneTimeline');
+      if (!isTimelineCall) return;
+      const arg0 = n.arguments[0];
+      if (!arg0 || !ts.isObjectLiteralExpression(arg0)) return;
+      for (const prop of arg0.properties) {
+        if (!ts.isPropertyAssignment(prop)) continue;
+        const propName = ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name) ? prop.name.text : '';
+        if (propName === 'sound' && ts.isCallExpression(prop.initializer)) {
+          report.错('defineSceneTimeline 的 sound 不许写同步函数调用（开页注册全部段时会同步执行卡住首帧），请改为惰性工厂 sound: () => ...', p, lineNo(sf, prop));
+        }
+      }
+    });
+  }
+
+  // 3. 跨镜头静态汇总桶文件 + 重闭包 段.ts 扫描（复用 esbuild 真实值依赖图）
+  const depGraph = await c.depGraph();
+  const workPrefix = c.workPath('');
+  const segEntryRe = new RegExp(`^${workPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}段/([^/]+)/(?:画面|叠层[^/]*)\\.tsx$`);
+  const sceneFileRe = new RegExp(`^${workPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}场/([^/]+)/(.+)$`);
+
+  const segImportersOf = new Map<string, Set<string>>();
+  for (const [fromFile, edges] of depGraph.edges) {
+    const segM = segEntryRe.exec(fromFile);
+    if (!segM) continue;
+    const segKey = segM[1]!;
+    for (const e of edges) {
+      if (e.external) continue;
+      (segImportersOf.get(e.dest) ?? segImportersOf.set(e.dest, new Set()).get(e.dest)!).add(segKey);
+    }
+  }
+
+  for (const [file, segImporters] of segImportersOf) {
+    if (segImporters.size < 2) continue;
+    const sm = sceneFileRe.exec(file);
+    if (!sm) continue;
+    const sceneName = sm[1]!;
+    const relInScene = sm[2]!;
+    const ownSubDir = relInScene.includes('/') ? relInScene.slice(0, relInScene.indexOf('/')) : '';
+    const siblingShotDirs = new Set<string>();
+    for (const e of depGraph.edges.get(file) ?? []) {
+      if (e.external || !e.dest.endsWith('.tsx')) continue;
+      const tm = sceneFileRe.exec(e.dest);
+      if (!tm || tm[1] !== sceneName) continue;
+      const targetRel = tm[2]!;
+      if (!targetRel.includes('/')) continue;
+      const targetSubDir = targetRel.slice(0, targetRel.indexOf('/'));
+      if (targetSubDir !== ownSubDir) siblingShotDirs.add(targetSubDir);
+    }
+    if (siblingShotDirs.size >= 2) {
+      report.错(
+        `跨镜头静态汇总桶文件：${file} 同时静态 import 了 ${siblingShotDirs.size} 个同场子镜头组件（${[...siblingShotDirs].sort().join('、')}）且被 ${segImporters.size} 个段共用（${[...segImporters].sort().join('、')}），会导致开一段拉起无关镜头与指纹连坐；请改为拼装助手由各段 画面.tsx 按需只引自己用到的源组件`,
+        file,
+      );
+    }
+  }
+
+  // 4. 强制门禁：开页同步求值的 段.ts 静态闭包不得 ≥40 个作品文件（历史段冻在 pipeline/检查/重闭包段基线.tsv，只许减少不许新增或膨胀）
+  let baseline = new Map<string, number>();
+  if (c.exists(heavySegBaselinePath)) {
+    const parsed = readHeavySegBaseline(c.读(heavySegBaselinePath));
+    for (const err of parsed.errors) report.错(`重闭包段基线格式错：${err}`, heavySegBaselinePath);
+    baseline = parsed.entries;
+    const oldText = heavySegBaselineAtMergeBase(c);
+    if (oldText !== null) {
+      const prev = readHeavySegBaseline(oldText).entries;
+      const added = [...baseline.keys()].filter((f) => !prev.has(f));
+      if (added.length) report.错(`重闭包段基线比 main 分叉点新增了 ${added.length} 段（${added.join('、')}）：表只许减少，新段闭包必须 <${heavySegClosureThreshold} 个作品文件`, heavySegBaselinePath);
+      const raised = [...baseline].filter(([f, n]) => prev.has(f) && n > prev.get(f)!).map(([f, n]) => `${f}（${prev.get(f)}→${n}）`);
+      if (raised.length) report.错(`重闭包段基线比 main 分叉点调高了上限（${raised.join('、')}）：表只许减少，不许把上限改大`, heavySegBaselinePath);
+    }
+  }
+
+  const segDefRe = new RegExp(`^${workPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}段/([^/]+)/段\\.ts$`);
+  const segCounts = new Map<string, number>();
+  for (const p of c.workFiles()) {
+    if (!segDefRe.test(p) || !depGraph.edges.has(p)) continue;
+    const seen = new Set<string>([p]);
+    const q = [p];
+    let workCount = 1;
+    while (q.length) {
+      const cur = q.shift()!;
+      for (const e of depGraph.edges.get(cur) ?? []) {
+        if (e.external || seen.has(e.dest)) continue;
+        seen.add(e.dest);
+        if (e.dest.startsWith(workPrefix)) workCount++;
+        q.push(e.dest);
+      }
+    }
+    segCounts.set(p, workCount);
+    const allowed = baseline.get(p);
+    if (workCount >= heavySegClosureThreshold) {
+      if (allowed === undefined) {
+        report.错(
+          `重闭包 段.ts（${workCount} 个作品文件 ≥ 上限 ${heavySegClosureThreshold}）：${p} 会在开页登记时同步打进主包，请拆分纯时刻/元数据模块，不要连带引入重型编排、特效或批量资产表`,
+          p,
+        );
+      } else if (workCount > allowed) {
+        report.错(
+          `重闭包 段.ts 膨胀：${p} 现有 ${workCount} 个作品文件，超过 ${heavySegBaselinePath} 冻结上限 ${allowed}（只许减少不许增加）`,
+          p,
+        );
+      } else if (workCount < allowed) {
+        report.错(
+          `重闭包 段.ts 已瘦身：${p} 现有 ${workCount} 个作品文件（基线 ${allowed}），请同步把 ${heavySegBaselinePath} 的上限改小到 ${workCount}`,
+          heavySegBaselinePath,
+        );
+      }
+    }
+  }
+
+  let workBaselineCount = 0;
+  for (const [file] of baseline) {
+    if (!file.startsWith(workPrefix)) continue;
+    workBaselineCount++;
+    const actual = segCounts.get(file);
+    if (actual === undefined || actual < heavySegClosureThreshold) {
+      report.错(
+        `重闭包段基线里 ${file} 已不存在或瘦身至 <${heavySegClosureThreshold} 个作品文件（现有 ${actual ?? 0}），请从 ${heavySegBaselinePath} 删掉该行`,
+        heavySegBaselinePath,
+      );
+    }
+  }
+  if (workBaselineCount > 0) {
+    report.infoLines.push(`重闭包 段.ts 基线：本作品登记 ${workBaselineCount} 段（${heavySegBaselinePath}，只许减少不许新增）`);
+  }
+};
+
 export const checkStructure = async (c: CheckContext, report: CheckReport) => {
   await checkLayers(c, report);
   checkCode(c, report);
+  await checkLazyAndCoupling(c, report);
   for (const p of c.file()) {
     if (renderTestRegex.test(p)) for (const q of checkTestPipelineImport(p, c.读(p), cachedSourceFile(c, p))) report.错(q.text, p, q.行);
     if (!p.startsWith('pipeline/') || !/\.[cm]?[jt]s$/.test(p)) continue;

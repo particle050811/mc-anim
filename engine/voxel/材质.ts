@@ -48,14 +48,14 @@ const VERT_HEAD = `
 ${displacementDecl}
 attribute vec4 tex;
 attribute vec4 col;
-varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vW; varying float vTop;`;
+varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vTint; varying vec3 vW; varying float vTop;`;
 // 只有真的编译体素材质才需要图集。导入模块时不取图、不解 PNG。
 const fragmentHead = () => `
 uniform sampler2D blockAtlas;
 uniform float selfLight;
 uniform float blockGlow;
 ${terrainLightGainHead}
-varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vW; varying float vTop;
+varying vec2 vBUv; varying vec2 vTex; varying vec4 vCol; varying vec3 vTint; varying vec3 vW; varying float vTop;
 float specMask;
 float farK;
 // 标了满亮的叠加层（暮色城堡符文砖的符文，游戏里 block_light 15）这一点盖了多少（fragMap 里设）：照叠画网格时画（用户 12-02 要符文和以前一致），
@@ -68,7 +68,7 @@ ${blockAtlasGlsl()}`;
 // 模板里「第 4 级」的说明是 16 时的：模板里的字会进着色器源码，改了默认画面的着色器就和以前不是同一份
 // 两面（只花草）：背面单面的丢掉（同原来剔背面），两面的按顶点里记的 S 把 u 翻回背面原来的贴图（网格.ts 的 两面）
 // 随机模型（只实心）：顶点里标了的面按这一格的游戏坐标挑候选，换贴图、转 uv（exactVariantGlsl）
-const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, cell = blockAtlas().cell, top = Math.log2(cell)) => `
+const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, useSpecMask: boolean, cell = blockAtlas().cell, top = Math.log2(cell)) => `
   {
     float fl = floor(vTex.x / 4096.0 + 0.001);
     float layer = vTex.x - fl * 4096.0;
@@ -76,7 +76,7 @@ const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, cell = bloc
     vec2 uv = vBUv;${twoSided ? `
     if (!gl_FrontFacing) {
       if (vSide < 0.5) discard;
-      if (vSide > 1.5) uv.x = (vSide - 1.0) / 16.0 - uv.x;
+      if (vSide > 1.5) uv.x = (floor(vSide + 0.5) - 1.0) / 16.0 - uv.x;
     }` : ''}
     vec2 tc = uv * ${cell}.0;
     float lod = clamp(log2(max(max(length(dFdx(tc)), length(dFdy(tc))), 1e-6)), 0.0, ${top}.0);
@@ -92,15 +92,19 @@ const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, cell = bloc
       f = clamp(c + 0.5, 0.0, 0.9999);
     }${exact ? '\n    if (vVar > 0.5) exactVariant(layer, f);' : ''}
     vec2 auv = atlasUv(layer, f);
-    vec4 t = textureLod(blockAtlas, auv, lod);
-    // 高光按贴图花纹压（见 高光随贴图）：这一点的亮度 ÷ 整张贴图的平均亮度（多级纹理第 4 级 1×1 就是平均），平均下来还是 1
-    {
+    ${cutout ? `vec4 t0 = textureLod(blockAtlas, auv, 0.0);
+    if (t0.a < 0.5) discard;
+    vec4 t = lod > 0.0 ? textureLod(blockAtlas, auv, lod) : t0;
+    t.a = 1.0;` : 'vec4 t = textureLod(blockAtlas, auv, lod);'}
+    ${useSpecMask ? `// 高光按贴图花纹压（见 高光随贴图）：这一点的亮度 ÷ 整张贴图的平均亮度（多级纹理最粗级 1×1 就是平均），平均下来还是 1
+    if (lod >= ${top}.0 - 1e-4) {
+      specMask = 1.0;
+    } else {
       const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
       float la = dot(textureLod(blockAtlas, auv, ${top}.0).rgb, Y);
       specMask = la > 1e-4 ? clamp(dot(t.rgb, Y) / la, 0.0, 2.5) : 1.0;
-    }
-    ${cutout ? 'if (textureLod(blockAtlas, auv, 0.0).a < 0.5) discard;\n    t.a = 1.0;' : ''}
-    vec3 tint = pow(vCol.rgb, vec3(2.2));
+    }` : ''}
+    vec3 tint = vTint;
     if (tinted) t.rgb *= tint;
     if (vTex.y < 65000.0) {
       bool glow = vTex.y > 4095.5;
@@ -130,7 +134,8 @@ const fragMap = (cutout: boolean, twoSided: boolean, exact: boolean, cell = bloc
 const exactVariantGlsl = `
 uniform highp ivec3 uGame;
 uniform highp sampler2D uVariants;
-flat varying float vVar;
+// 不用 flat varying：四顶点同值，去掉 flat 可避免 ANGLE Metal 为 LAST 激发顶点每帧重写索引缓冲
+varying float vVar;
 varying vec3 vLoc;
 highp uvec2 vrMulFull(highp uint a, highp uint b) {
   highp uint a0 = a & 0xffffu, a1 = a >> 16u, b0 = b & 0xffffu, b1 = b >> 16u;
@@ -162,9 +167,8 @@ highp uint vrRoll(highp ivec3 g, float mode) {
   return vrNext();
 }
 void exactVariant(inout float layer, inout vec2 f) {
-  float tag = vVar - 1.0;
-  float dirF = mod(tag, 8.0);
-  int row = int((tag - dirF) / 8.0 + 0.5), dir = int(dirF + 0.5);
+  int tag = int(floor(vVar + 0.5)) - 1;
+  int row = tag >> 3, dir = tag & 7;
   vec3 n = dir == 0 ? vec3(1.0, 0.0, 0.0) : dir == 1 ? vec3(-1.0, 0.0, 0.0) : dir == 2 ? vec3(0.0, 1.0, 0.0) : dir == 3 ? vec3(0.0, -1.0, 0.0) : dir == 4 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -1.0);
   highp ivec3 c = ivec3(floor(vLoc / 64.0 - 0.5 * n));
   highp ivec3 g = uGame + ivec3(c.x, c.z, -c.y);
@@ -173,12 +177,18 @@ void exactVariant(inout float layer, inout vec2 f) {
   highp uint roll = vrRoll(g, head.x);
   int pick = 0;
   // Math.abs(Integer.MIN_VALUE) 还是负的，getWeightedItem 落在第一项
+  // head.z = 总权重，head.w = 等权步长（>0 时 O(1) 整除直接算出 pick，省去最多 16 次循环 texelFetch）
   if (roll != 0x80000000u) {
     highp uint mag = (roll & 0x80000000u) != 0u ? ~roll + 1u : roll;
-    float index = float(mag % uint(texelFetch(uVariants, ivec2(2 * count - 1, row), 0).x + 0.5));
-    for (int m = 0; m < 16; m++) { // 一套最多 16 个候选（真实方块表.ts 的 shaderMaxCount）
-      if (m >= count) break;
-      if (index < texelFetch(uVariants, ivec2(1 + 2 * m, row), 0).x) { pick = m; break; }
+    highp uint idx = mag % uint(head.z + 0.5);
+    if (head.w > 0.5) {
+      pick = int(idx / uint(head.w + 0.5));
+    } else {
+      float index = float(idx);
+      for (int m = 0; m < 16; m++) { // 一套最多 16 个候选（真实方块表.ts 的 shaderMaxCount）
+        if (m >= count) break;
+        if (index < texelFetch(uVariants, ivec2(1 + 2 * m, row), 0).x) { pick = m; break; }
+      }
     }
   }
   vec4 a = texelFetch(uVariants, ivec2(1 + 2 * pick, row), 0), b = texelFetch(uVariants, ivec2(2 + 2 * pick, row), 0);
@@ -195,7 +205,22 @@ let variantTexture: THREE.DataTexture | null = null;
 const variantUniform = () => {
   if (!variantTexture) {
     const { data, width, height } = defaultBlockTable.variantShader;
-    variantTexture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
+    // 在上传给 GPU 的副本里把每行总权重写进 head.z、等权步长写进 head.w，不改原始表
+    const packed = new Float32Array(data);
+    for (let row = 0; row < height; row++) {
+      const base = row * width * 4;
+      const count = Math.round(packed[base + 1]!);
+      if (count <= 0) continue;
+      const total = packed[base + (2 * count - 1) * 4]!;
+      packed[base + 2] = total;
+      const firstW = packed[base + 4]!;
+      let uniform = firstW > 0;
+      for (let m = 1; m < count && uniform; m++) {
+        if (packed[base + (1 + 2 * m) * 4]! !== (m + 1) * firstW) uniform = false;
+      }
+      packed[base + 3] = uniform ? firstW : 0;
+    }
+    variantTexture = new THREE.DataTexture(packed, width, height, THREE.RGBAFormat, THREE.FloatType);
     variantTexture.minFilter = variantTexture.magFilter = THREE.NearestFilter;
     variantTexture.needsUpdate = true;
   }
@@ -255,30 +280,30 @@ export const voxelMaterial = (materialClass: MaterialClass) => {
     // vW：世界坐标里的格（随机转按格算）：缩放（一格 格 米）逐网格画时在 modelMatrix 里、批绘制时在 uSec.w 里，除回去
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  ${displaceVertex}\n  vBUv = uv / 16.0; vTex = tex.xy; vTop = tex.z; vCol = col; vW = (modelMatrix * vec4(transformed, 1.0)).xyz / max(length(modelMatrix[0].xyz) * uSec.w * 64.0, 1e-6);`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  ${displaceVertex}\n  vBUv = uv / 16.0; vTex = tex.xy; vTop = tex.z; vCol = col; vTint = pow(col.rgb, vec3(2.2)); vW = (modelMatrix * vec4(transformed, 1.0)).xyz / max(length(modelMatrix[0].xyz) * uSec.w * 64.0, 1e-6);`);
     // 随机模型（见 exactVariantGlsl）：位置取平移缩放之前的（区段里的格 × 64）
     if (materialClass === '实心') {
       sh.uniforms.uGame = sectionGame;
       sh.uniforms.uVariants = variantUniform();
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vVar; varying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVar = tex.w; vLoc = transformed;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vVar; varying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVar = tex.w; vLoc = transformed;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${exactVariantGlsl}`);
     }
     if (materialClass === '花草') {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nflat varying float vSide;\n${plantClearVertexHead}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n  vSide = mod(tex.w, 32.0);\n${plantClearVertex}`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vSide;\n${plantClearVertexHead}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n  vSide = mod(tex.w, 32.0);\n${plantClearVertex}`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nflat varying float vSide; varying float vClear;')
+        .replace('#include <common>', '#include <common>\nvarying float vSide; varying float vClear;')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vClear > 0.5) discard;');
     }
     // 半透明、镂空里标了满亮的面（暮色力场、城堡门的符文层，模型 forge_data block_light 15，网格.ts 记在顶点「两面」那格）：不受光照，贴图 × 染色原样出，同导出网格的 unlit（方块网格.tsx 的 MeshBasicMaterial）
     const unlitFlag = materialClass === '半透明' || materialClass === '镂空';
     if (unlitFlag) {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vUnlit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vUnlit = tex.w;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vUnlit;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUnlit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vUnlit = tex.w;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUnlit;');
     }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${fragmentHead()}`)
       .replace('#include <lights_fragment_end>', terrainLightGainBody)
-      .replace('#include <map_fragment>', fragMap(materialClass === '镂空' || materialClass === '花草', materialClass === '花草', materialClass === '实心'))
+      .replace('#include <map_fragment>', fragMap(materialClass === '镂空' || materialClass === '花草', materialClass === '花草', materialClass === '实心', materialClass !== '水'))
       // 水的高光是倒影（粗糙度 0.1），不压
       .replace('#include <aomap_fragment>', materialClass === '水' ? '#include <aomap_fragment>' : '#include <aomap_fragment>\n  reflectedLight.directSpecular *= specMask;\n  reflectedLight.indirectSpecular *= specMask;')
       // 发光方块：顶点色第 4 个字节是 255 − 贴图发光（网格.ts），乘发光倍数（光照配比.ts 的 blockGlow，默认 0），和全片的自发光取大的

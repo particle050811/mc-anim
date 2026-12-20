@@ -11,6 +11,7 @@
 // 所以这里单写了一份带对数深度的着色器（`BreakParticleQuads`），和 粒子面片.tsx 现在一样，没合回去。
 import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import type { Particle } from './粒子物理.ts';
 import { ParticleNearFade } from './粒子面片.tsx';
 
@@ -64,8 +65,6 @@ void main() {
   #include <fog_fragment>
 }
 `;
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-
 // 受光照的版本（`lit`）：原版粒子按所在位置的光照变亮变暗（`TerrainParticle` 的 getLightColor），这里的对应做法是和方块碎块同一套光照：
 // 同 方块飞溅.tsx 的 debrisMat（场景灯 + 0.35 自发光，都乘颜色），法线朝上（同地面顶面）。不受光照的版本在暗场景里比地面黑一截。
 const litMaterial = (tex: THREE.Texture, nearFade: { value: THREE.Vector2 }) => {

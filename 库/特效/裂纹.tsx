@@ -5,6 +5,7 @@
 // 浅坑是一圈扇形，中心暗、边上透明。吃雾；贴在表面上往外挪 0.006 格再加多边形偏移，不和方块面抢深度。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import { crackPoint, type CrackDecal } from './裂纹计划.ts';
 
 export { crackDecal, crackPoint, type CrackDecal, type CrackInit } from './裂纹计划.ts';
@@ -108,7 +109,6 @@ void main() {
   #include <fog_fragment>
 }`;
 
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const LIFT = 0.006;
 
 const buildGeometry = (decals: readonly CrackDecal[]) => {

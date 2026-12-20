@@ -26,6 +26,8 @@ export type ExpandedLayer = {
   shape: number | null;
   transmittanceThreshold: number;
   hasOffset: boolean;
+  /** 本层带风速（触发 Photon 原版 Worley / 卷云八度多倍风切变） */
+  hasWind: boolean;
   offset: readonly [number, number];
   wind: readonly [number, number];
   step: CloudSteps;
@@ -71,6 +73,7 @@ export const expandLayers = (layers: readonly CloudLayer[], seaLevel: number, q:
       shape: l.shape ?? null,
       transmittanceThreshold: l.transmittanceThreshold ?? 0.075,
       hasOffset: offset[0] !== 0 || offset[1] !== 0 || wind[0] !== 0 || wind[1] !== 0,
+      hasWind: wind[0] !== 0 || wind[1] !== 0,
       offset,
       wind,
       step: steps,
@@ -103,6 +106,7 @@ export const layerValues = (e: ExpandedConfig, sunY: number, sec: number, lightA
     const coverFirst = l.overrides ?? p.l0Cov, coverSecond = l.overrides ?? p.l1Cov;
     const blendFirst = l.shape ?? p.l0Blend, blendSecond = l.shape ?? p.l1Blend;
     const offset = l.hasOffset ? [S * (l.offset[0] + l.wind[0] * sec), -S * (l.offset[1] + l.wind[1] * sec)] : null;
+    const windShift = l.hasWind ? [S * l.wind[0] * sec, -S * l.wind[1] * sec] : null;
     const scaleNum = (x: number, k: number) => (k === 1 ? x : x * k);
     if (l.algorithm === 'Photon积云') {
       const n = `pcCu${l.layerIndex}`;
@@ -110,20 +114,23 @@ export const layerValues = (e: ExpandedConfig, sunY: number, sec: number, lightA
       out[`${n}B`] = [p.l0Edge[0], p.l0Edge[1], p.l0AltScale, blendFirst];
       out[`${n}C`] = [p.l0Ext, p.l0Shadow, 1, p.dayFactor];
       out[`${n}BH`] = l.BH;
-      // 积云那层的日光取云底往上四分之一层厚（大气/云.ts 写的 1200 = 900 + 300）
+      // 积云那层的日光取云底往上四分之一层厚（1200 = 900 + 300）
       out[`${n}L`] = lightAt(l.R + l.T / 4);
       if (offset) out[`${n}Off`] = offset;
+      if (windShift) out[`${n}Wind`] = windShift;
     } else if (l.algorithm === 'Photon高积云') {
       const n = `pcAc${l.layerIndex}`;
-      // 高积云的量减半（用户 10-14，同 大气/云.ts）；正午系数同 Photon 的 time_noon
+      // 高积云的量减半（用户 10-14）；正午系数同 Photon 的 time_noon
       out[`${n}P`] = [scaleNum(0.5 * coverSecond[0], l.coverMult), scaleNum(0.5 * coverSecond[1], l.coverMult), blendSecond, dampen(smoothstep(0.05, 0.3, sunY))];
       out[`${n}L`] = lightAt(l.R);
       if (offset) out[`${n}Off`] = offset;
+      if (windShift) out[`${n}Wind`] = windShift;
     } else if (l.algorithm === 'Photon卷云') {
       const n = `pcCi${l.layerIndex}`;
       out[`${n}P`] = [scaleNum(l.overrides?.[0] ?? p.cirrus, l.coverMult), scaleNum(l.overrides?.[1] ?? p.cirrocumulus, l.coverMult)];
       out[`${n}L`] = lightAt(l.R);
       if (offset) out[`${n}Off`] = offset;
+      if (windShift) out[`${n}Wind`] = windShift;
     } else {
       const n = `pcTx${l.layerIndex}`;
       // 覆盖照高积云（同一套噪声），消光照高积云的式子（Photon 的 altocumulus 消光）

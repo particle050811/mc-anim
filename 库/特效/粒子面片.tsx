@@ -6,6 +6,7 @@
 // 半透明（`translucent`）的在 屏幕AO 里归第 3 遍画，按第 2 遍写回的深度做遮挡。
 import React, { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import { trialOff } from '../../engine/core/试看.ts';
 import type { Particle } from './粒子物理.ts';
 
@@ -55,8 +56,6 @@ void main() {
   #include <fog_fragment>
 }
 `;
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 /** 一片画布里没自己给 nearFade 的粒子统一按它淡（同 nearFade 的 [起, 止]）；画布不给就不淡。放在画布的场景里面（three 那棵树里），外面的 Provider 传不进去 */
 export const ParticleNearFade = React.createContext<readonly [number, number] | undefined>(undefined);

@@ -6,7 +6,7 @@ import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
 import { CascadedShadow } from './级联阴影.ts';
 import { useDirFog, useFarFog, useHeightFog, useSkyFog } from './高度雾.ts';
 import { useSelfLight } from './光照配比.ts';
-import { Clouds } from './天空.tsx';
+import { SceneVanillaClouds } from './云/原版方块云.tsx';
 import type { V3, EnvDescription, Cloud, Fog, LightCoeffs } from './环境.ts';
 
 /** 画法组件拿到的：这一帧的描述、灯光系数（环境.ts 的 灯光系数）、镜头、离地、穹顶中心 */
@@ -49,18 +49,26 @@ export const fogElement = (f: Fog, defaultColor: string) =>
 /** 投影要的远端：线性雾取远端，指数平方取能见度 × 1.5（同 飞行镜头.tsx 的 overworldShadowFar），没雾 3 公里；再照 shadowFarFor 封顶 3 公里、按四分之一八度取整 */
 export const fogFarEnd = (f: Fog) => (f.种类 === '线性' ? f.far : f.种类 === '指数平方' ? f.visibility * 1.5 : 3000);
 
-/** 级联软投影的主光（同 暮色光照.tsx 的 TwilightSunLight、飞行镜头.tsx 的 OverworldSunLight）。归一：主世界那边先把光向归一再设（照原样，差一个末位也会让影子差一点） */
-export const ShadowMainLight: React.FC<{ lightDir: V3; normalize: boolean; 色: string; strength: number; shadowFar: number; splitDist: number }> = ({ lightDir, normalize, 色: color, strength: strength, shadowFar, splitDist }) => {
+/** 级联软投影的主光（TwilightSunLight、OverworldSunLight、<环境> 共用唯一底层实现）。归一：主世界先把光向归一再设（差一个末位也会让影子差一点）；mapSize 默认 4096（暮色传 3072） */
+export const ShadowMainLight: React.FC<{ lightDir: V3; normalize: boolean; 色: string; strength: number; shadowFar: number; splitDist: number; mapSize?: number }> = ({
+  lightDir,
+  normalize,
+  色: color,
+  strength,
+  shadowFar,
+  splitDist,
+  mapSize = 4096,
+}) => {
   const light = useMemo(() => {
     const sunLight = new SunLight(color, strength);
     const sh = new CascadedShadow();
-    sh.mapSize.set(4096, 4096);
+    sh.mapSize.set(mapSize, mapSize);
     sh.bias = 0;
     sh.normalBias = 0.02;
     sunLight.shadow = sh;
     sunLight.castShadow = true;
     return sunLight;
-  }, []);
+  }, [mapSize]);
   useEffect(() => () => light.dispose(), [light]);
   if (normalize) {
     const d = new THREE.Vector3(...lightDir).normalize();
@@ -93,5 +101,5 @@ export const ParallelMainLight: React.FC<{ lightDir: V3; 色: string; strength: 
 };
 
 export const vanillaCloud = (c: Extract<Cloud, { 种类: '原版' }>, defaultColor: string) => (
-  <Clouds height={c.height} radius={c.radius} color={c.色 ?? defaultColor} offset={c.offset ? [c.offset[0], c.offset[1]] : undefined} />
+  <SceneVanillaClouds height={c.height} radius={c.radius} color={c.色 ?? defaultColor} offset={c.offset} />
 );

@@ -56,14 +56,14 @@ const makeSeg = (key: string, sec: number): SegInfo => {
 const segs = [makeSeg('甲', 0.5), makeSeg('乙', 0.25)];
 const makeRunRecord = () => ({ log: vi.fn(), artifacts: [] as string[], stage: [] }) as unknown as RunRecord;
 
-type MediaOpts = { outputLocation: string; separateAudioTo: string; composition: { durationInFrames: number }; envVariables: Record<string, string> };
+type MediaOpts = { outputLocation: string; separateAudioTo?: string; muted?: boolean; composition: { durationInFrames: number }; envVariables: Record<string, string> };
 const setup = () => {
   const calls: MediaOpts[] = [];
   const renderMedia = async (o: MediaOpts) => {
     calls.push(o);
     const n = o.composition.durationInFrames - fake.frameShortfall;
     runFfmpeg(['-f', 'lavfi', '-i', 'testsrc2=size=64x36:rate=60', '-frames:v', String(n), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', o.outputLocation]);
-    runFfmpeg(['-f', 'lavfi', '-t', String(n / 60), '-i', 'sine=frequency=440:sample_rate=48000', '-ac', '2', '-c:a', 'pcm_s16le', o.separateAudioTo]);
+    if (o.separateAudioTo) runFfmpeg(['-f', 'lavfi', '-t', String(n / 60), '-i', 'sine=frequency=440:sample_rate=48000', '-ac', '2', '-c:a', 'pcm_s16le', o.separateAudioTo]);
   };
   const f = fakeBackend({ session: { compositions: segs.map((s) => expectedComposition(s, segs, {})) }, renderMedia: renderMedia as never });
   return { ...f, calls };
@@ -175,6 +175,29 @@ describe.skipIf(!hasFfmpeg)('渲段', () => {
     } finally {
       if (prevPriority === undefined) delete process.env.ANIM_PRIORITY;
       else process.env.ANIM_PRIORITY = prevPriority;
+    }
+  });
+
+  it('段框架纯声明段走离线混音：Remotion 传 muted: true 且不设 separateAudioTo，旁侧落盘有效 WAV', async () => {
+    const dir = segs[1]!.目录;
+    const files = [
+      ['声音表.生成.ts', "import type { SoundTable } from '@engine/段/声音助手.ts';\nconst soundTable: SoundTable = { \"asset\": {}, \"lines\": {} };\nexport default soundTable;\n"],
+      ['声音地址.生成.ts', 'export default { urls: {}, 表: { asset: {}, lines: {} } };\n'],
+      ['画面.tsx', "import soundUrl from './声音地址.生成.ts';\nexport default definePicture(seg, soundUrl, () => null);\n"],
+    ] as const;
+    try {
+      for (const [name, body] of files) fs.writeFileSync(path.join(dir, name), body, 'utf8');
+      const f = setup();
+      const outputs = await renderSegments(segs, [segs[1]!], '视频', { rerender: true, runRecord: makeRunRecord(), backend: f.backend });
+      expect(f.calls).toHaveLength(1);
+      expect(f.calls[0]!.muted).toBe(true);
+      expect(f.calls[0]!.separateAudioTo).toBeUndefined();
+      const wavBytes = fs.readFileSync(outputs[0]!.sound);
+      expect(wavBytes.toString('ascii', 0, 4)).toBe('RIFF');
+      // 0.25 秒 @ 48kHz 双声道 16 位 = 48000 字节 PCM + 44 字节头
+      expect(wavBytes.length).toBe(44 + 48000);
+    } finally {
+      for (const [name] of files) fs.rmSync(path.join(dir, name), { force: true });
     }
   });
 });

@@ -4,9 +4,9 @@
 // 跨段的音效、配乐写在场时间线的 声音 里（场声音.ts），每个窗口段自动带上落在自己窗口里的那一截。
 // 场时间线的 gainAutomation 是跨段的音量走势（配乐淡入淡出、出手前把音效收一下这类），乘到本时间线各窗口段的资产 cue 上（场声音的那截、段自己 放() 的都乘；音量包络.ts）。
 // 时间一律是秒（决策 0015）。窗口的起止对齐到 1/段格 秒，段首尾相接、段长落在格上；事件、cue 的秒不对齐。
-import { defineSeg, segFps, type AssetCue, type SegmentDef, type SoundCue, type OverlayDef } from './段定义.ts';
+import { defineSeg, segFps, validateSoundCues, type AssetCue, type SegmentDef, type SoundCue, type OverlayDef } from './段定义.ts';
 import { definitelyDisjoint, sceneSoundSlice, type SceneSoundOptions, type ResolvedSceneSound } from './场声音.ts';
-import { makeSoundHelper, type SoundHelper, type SoundTable } from './声音助手.ts';
+import { isCollectingSounds, makeSoundHelper, type SoundHelper, type SoundTable } from './声音助手.ts';
 import { resolveEvents, resolveMoment, type EventDef, type Moment, type ResolvedEvent } from './时间线.ts';
 import { applyEnvelopes, checkEnvelope, type GainEnvelope, type GainPoint } from './音量包络.ts';
 
@@ -47,40 +47,45 @@ const targets = (t: GainTarget, c: AssetCue) => ('names' in t ? t.names.includes
 export type SceneSoundDef<K extends string, Ext> = SceneSoundOptions & { 在: Endpoint<K, Ext>; end?: Endpoint<K, Ext> | { 长秒: number } };
 
 const isDurSec = (x: unknown): x is { 长秒: number } => typeof x === 'object' && x !== null && '长秒' in x;
+const lazySoundTimelines = new WeakSet<object>();
 
-/** 一条场时间线：场键、事件表；画幅不给就用 defaultSegFormat。扩展时刻（如 歌网格.ts 的拍、句）给 resolveTime */
+/** 一条场时间线：场键、事件表；画幅不给就用 defaultSegFormat。扩展时刻（如 歌网格.ts 的拍、句）给 resolveTime。
+ *  sound 可传数组（立即求值并校验）或工厂函数 () => [...]（惰性求值：注册段画幅/帧数或渲染其他段时不触发重型逐刻音效计算，首次读 sound 或 anim cues 收集时算一次并缓存）。
+ */
 export const defineSceneTimeline = <const K extends string, Ext = never>(d: {
   scene: string;
   events: Readonly<Record<K, EventDef<Ext>>>;
   aspect?: { width: number; height: number };
   resolveTime?: (t: Ext) => number;
   duration?: number;
-  sound?: readonly SceneSoundDef<NoInfer<K>, Ext>[];
+  sound?: readonly SceneSoundDef<NoInfer<K>, Ext>[] | (() => readonly SceneSoundDef<NoInfer<K>, Ext>[]);
   gainAutomation?: readonly GainAutomationDef<NoInfer<K>, Ext>[];
 }): SceneTimeline<K, Ext> => {
   const axis = axisAt(d.resolveTime);
   const events = resolveEvents(d.events, axis);
   const secAt = (e: Endpoint<K, Ext>): number => (typeof e === 'string' ? eventSecAt({ scene: d.scene, events: events }, e as K) : resolveMoment(e, d.events, axis));
-  const names = new Set<string>();
-  const sounds = (d.sound ?? []).map((x): ResolvedSceneSound => {
-    const { 在: at, end: end, ...options } = x;
-    const soundName = x.name ?? x.asset.slice(x.asset.lastIndexOf('/') + 1);
-    if (names.has(soundName)) throw new Error(`场 ${d.scene} 的场声音重名「${soundName}」：给 名 区分`);
-    names.add(soundName);
-    const startSec = secAt(at);
-    const endSec = end === undefined ? undefined : isDurSec(end) ? startSec + end.长秒 : secAt(end);
-    if (startSec < 0) throw new Error(`场声音「${soundName}」起在第 ${startSec} 秒，场时间线从 0 起`);
-    if (endSec !== undefined && !(endSec > startSec)) throw new Error(`场声音「${soundName}」[${startSec}, ${endSec}) 是空的或反了`);
-    if (x.循环 && endSec === undefined) throw new Error(`场声音「${soundName}」循环，要给 end`);
-    if (x.fadeOutSec !== undefined && !(x.fadeOutSec > 0)) throw new Error(`场声音「${soundName}」：淡出秒要是正数`);
-    return { ...options, name: soundName, startSec, ...(endSec !== undefined ? { endSec } : {}) };
-  });
+  const resolveSounds = (raw: readonly SceneSoundDef<NoInfer<K>, Ext>[]): ResolvedSceneSound[] => {
+    const names = new Set<string>();
+    return raw.map((x): ResolvedSceneSound => {
+      const { 在: at, end: end, ...options } = x;
+      const soundName = x.name ?? x.asset.slice(x.asset.lastIndexOf('/') + 1);
+      if (names.has(soundName)) throw new Error(`场 ${d.scene} 的场声音重名「${soundName}」：给 名 区分`);
+      names.add(soundName);
+      const startSec = secAt(at);
+      const endSec = end === undefined ? undefined : isDurSec(end) ? startSec + end.长秒 : secAt(end);
+      if (startSec < 0) throw new Error(`场声音「${soundName}」起在第 ${startSec} 秒，场时间线从 0 起`);
+      if (endSec !== undefined && !(endSec > startSec)) throw new Error(`场声音「${soundName}」[${startSec}, ${endSec}) 是空的或反了`);
+      if (x.循环 && endSec === undefined) throw new Error(`场声音「${soundName}」循环，要给 end`);
+      if (x.fadeOutSec !== undefined && !(x.fadeOutSec > 0)) throw new Error(`场声音「${soundName}」：淡出秒要是正数`);
+      return { ...options, name: soundName, startSec, ...(endSec !== undefined ? { endSec } : {}) };
+    });
+  };
   const automation = (d.gainAutomation ?? []).map((x, i): ResolvedGainAutomation => {
     const envelope = x.points.map(({ 在: at, ...p }) => ({ ...p, sec: secAt(at) }));
     checkEnvelope(envelope, `场 ${d.scene} 的第 ${i + 1} 条音量走势`);
     return { target: x.target, envelope };
   });
-  return {
+  const base: SceneTimeline<K, Ext> = {
     scene: d.scene,
     width: d.aspect?.width ?? defaultSegFormat.width,
     height: d.aspect?.height ?? defaultSegFormat.height,
@@ -88,9 +93,24 @@ export const defineSceneTimeline = <const K extends string, Ext = never>(d: {
     eventDefs: d.events,
     resolveTime: d.resolveTime,
     duration: d.duration,
-    sound: sounds,
     ...(automation.length ? { gainAutomation: automation } : {}),
   };
+  if (typeof d.sound === 'function') {
+    const factory = d.sound;
+    lazySoundTimelines.add(base);
+    Object.defineProperty(base, 'sound', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const resolved = resolveSounds(factory());
+        Object.defineProperty(base, 'sound', { value: resolved, writable: true, enumerable: true, configurable: true });
+        return resolved;
+      },
+    });
+  } else {
+    base.sound = resolveSounds(d.sound ?? []);
+  }
+  return base;
 };
 
 /** 窗口的端点：事件名，或直接给时刻（接 也能接事件名） */
@@ -137,24 +157,31 @@ export const windowSeg = <K extends string, Ext = never>(
   if (timeline.duration !== undefined && endSec > timeline.duration + 1e-9) throw new Error(`${displayName}的窗口止在第 ${endSec} 秒，超出场时间线（${timeline.duration} 秒）`);
   const durSec = endSec - startSec;
   const eventSec = Object.fromEntries(Object.entries<ResolvedEvent>(timeline.events).map(([k, v]) => [k, v.sec - startSec])) as Record<K, number>;
-  const helper = makeSoundHelper({ sec: durSec, 表: d.soundTable, segmentName: d.name });
-  const ownSounds = d.sound?.({ ...helper, events: eventSec, sec: durSec });
   const span = { startSec, endSec };
   const excludeNames = d.excludeSceneSound;
-  const sceneSlice = (timeline.sound ?? [])
-    .filter((x) => excludeNames !== true && !excludeNames?.includes(x.name) && !definitelyDisjoint(x, span))
-    .flatMap((x) => {
-      const audioFile = helper.数(x.asset);
-      // 收集模式下表里还没有：先不出 cue，量完再执行一遍
-      return audioFile ? sceneSoundSlice(x, span, audioFile) : [];
-    });
   const automation = timeline.gainAutomation ?? [];
   const automate = (c: SoundCue): SoundCue => {
     if (c.lines !== undefined) return c;
     const envs = automation.filter((x) => targets(x.target, c)).map((x) => x.envelope);
     return envs.length ? applyEnvelopes(c, envs, startSec) : c;
   };
-  const sounds = ownSounds || sceneSlice.length ? [...(ownSounds ?? []), ...sceneSlice].map(automate) : undefined;
+  const computeSounds = (): readonly SoundCue[] | undefined => {
+    const helper = makeSoundHelper({ sec: durSec, 表: d.soundTable, segmentName: d.name });
+    const ownSounds = d.sound?.({ ...helper, events: eventSec, sec: durSec });
+    const sceneSlice =
+      excludeNames === true
+        ? []
+        : (timeline.sound ?? [])
+            .filter((x) => !excludeNames?.includes(x.name) && !definitelyDisjoint(x, span))
+            .flatMap((x) => {
+              const audioFile = helper.数(x.asset);
+              // 收集模式下表里还没有：先不出 cue，量完再执行一遍
+              return audioFile ? sceneSoundSlice(x, span, audioFile) : [];
+            });
+    return ownSounds || sceneSlice.length ? [...(ownSounds ?? []), ...sceneSlice].map(automate) : undefined;
+  };
+  const deferSound = lazySoundTimelines.has(timeline) && !isCollectingSounds();
+  const eagerSounds = deferSound ? undefined : computeSounds();
   const seg = defineSeg({
     scene: timeline.scene,
     sec: durSec,
@@ -163,10 +190,23 @@ export const windowSeg = <K extends string, Ext = never>(
     terrain: d.terrain ?? [],
     sceneWindow: span,
     ...(d.continuous ? { continuous: true } : {}),
-    ...(sounds ? { sound: sounds } : {}),
+    ...(eagerSounds ? { sound: eagerSounds } : {}),
     ...(d.overlay ? { overlay: d.overlay } : {}),
   });
-  return { ...seg, sceneWindow: span, eventSec, framework: '窗口段' };
+  const out: WindowSegDef<K> = { ...seg, sceneWindow: span, eventSec, framework: '窗口段' };
+  if (deferSound) {
+    Object.defineProperty(out, 'sound', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const sounds = computeSounds();
+        validateSoundCues(sounds, durSec);
+        Object.defineProperty(out, 'sound', { value: sounds, writable: true, enumerable: true, configurable: true });
+        return sounds;
+      },
+    });
+  }
+  return out;
 };
 
 const eventSecAt = <K extends string>(timeline: { scene: string; events: Readonly<Record<K, ResolvedEvent>> }, eventName: K) => {

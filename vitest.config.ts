@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     include: ['pipeline/**/*.test.ts', 'engine/**/*.test.ts', '库/**/*.test.ts', '作品/**/*.test.ts'],
     environment: 'node',
+    // Vitest 5 持久化模块转译缓存（落在 node_modules/.vitest-cache，装依赖时自动失效），显著缩短 anim check 重复跑单测的冷转译时间
+    fsModuleCache: true,
     // 锁的测试起子进程互抢，放宽超时
     testTimeout: 30_000,
   },

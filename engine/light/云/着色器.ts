@@ -140,14 +140,13 @@ const geometricMarch = (D: string, growth: number): MarchPlan => {
   };
 };
 
-// ---- 积云（同 大气/云.ts 的 pcCuBase、pcCuCoverage、pcCuDensity、pcCuOD、pcCumulus） ----
-const cumulus = (l: ExpandedLayer) => {
+// ---- 积云：密度（画云和地形云影共用） + 体积步进 ----
+const cumulusDensity = (l: ExpandedLayer) => {
   const n = `pcCu${l.layerIndex}`, D = `PC_CU${l.layerIndex}`;
-  const q = l.step;
   const heightMap = l.smooth ? 'pcCuHeightS' : 'pcCuHeight';
   const keepTerm = l.acceptsHoles ? 'keep.x * keep.y' : 'keep.x';
-  const densityExpr = l.density === 1 ? '' : ` * ${f(l.density)}`;
-  const stepper = q.growth === 1 ? uniformMarch(D) : geometricMarch(D, q.growth);
+  const worleyBPos = l.hasWind ? `(wp + 0.2 * vec3(${n}Wind.x, 0.0, ${n}Wind.y))` : 'wp';
+  const worleySPos = l.hasWind ? `(wp + 0.4 * vec3(${n}Wind.x, 0.0, ${n}Wind.y))` : 'wp';
   return /* glsl */ `
 uniform vec4 ${n}A;
 uniform vec4 ${n}B;
@@ -155,16 +154,11 @@ uniform vec4 ${n}C;
 uniform float ${n}BH;
 uniform vec3 ${n}L;
 ${l.hasOffset ? `uniform vec2 ${n}Off;` : ''}
+${l.hasWind ? `uniform vec2 ${n}Wind;` : ''}
 #define ${D}_R (PC_R + ${f(l.R)})
 #define ${D}_BH ${f(l.shellHeight)}
 #define ${D}_T ${f(l.T)}
 #define ${D}_TOP (${D}_R + ${D}_BH + ${D}_T)
-#define ${D}_H ${q.mainHeight}
-#define ${D}_Z ${q.mainDepth}
-#define ${D}_MAX ${q.最多}
-#define ${D}_LIGHT ${q.光}
-#define ${D}_AMB ${q.ambient}
-#define ${D}_MS ${q.scatterSteps}
 float ${n}Base(vec2 xz) { return ${D}_R + ${n}BH * texture(${heightMap}, 0.000027 * xz).r; }
 float ${n}Coverage(vec2 xz) {
   vec2 n = vec2(texture(pcNoise, 0.000002 * xz).x, texture(pcNoise, 0.000027 * xz).w);
@@ -177,24 +171,27 @@ float ${n}Coverage(vec2 xz) {
   }
   return mix(cu, st, ${n}B.w);
 }
-float ${n}Density(vec3 pos, bool detail) {
+float ${n}DensityAt(vec3 pos, bool detail, out float outH, out float outR) {
   float r = length(pos);
+  outR = r;
+  outH = 0.0;
   if (r < ${D}_R || r > ${D}_TOP) return 0.0;
   vec2 xz = pos.xz + pcCamXZ;
   vec2 keep = pcKeep(pos, xz);
-  float d = ${n}Coverage(${coverageArg(l, n, 'xz')}) * ${keepTerm};
+  vec2 sxz = ${coverageArg(l, n, 'xz')};
+  float d = ${n}Coverage(sxz) * ${keepTerm};
   if (d < PC_EPS) return 0.0;
-  float h = r - ${n}Base(${coverageArg(l, n, 'xz')});
+  float h = r - ${n}Base(sxz);
   if (h < 0.0 || h > ${D}_T) return 0.0;
+  outH = h;
   float af = h * ${n}B.z;
   if (${n}B.w > PC_EPS) d = mix(d, clamp(d * pcDampen(clamp(2.0 * af, 0.0, 1.0) * pcLs(0.0, 0.1, af) * pcLs(0.0, 0.6, 1.0 - af)), 0.0, 1.0), ${n}B.w);
   d -= smoothstep(0.2, 1.0, af) * (0.6 - 0.3 * ${n}B.w);
   d *= smoothstep(0.0, 0.2, af);
   if (d < PC_EPS) return 0.0;
-  vec2 sxz = ${coverageArg(l, n, 'xz')};
   vec3 wp = vec3(sxz.x, pos.y, sxz.y);
-  float w0 = detail ? texture(pcWorleyB, wp * 0.0009).x : 0.5;
-  float w1 = detail ? texture(pcWorleyS, wp * 0.005).x : 0.5;
+  float w0 = detail ? texture(pcWorleyB, ${worleyBPos} * 0.0009).x : 0.5;
+  float w1 = detail ? texture(pcWorleyS, ${worleySPos} * 0.005).x : 0.5;
   float fade = 0.20 * smoothstep(0.85, 1.0, 1.0 - af) - 0.35 * smoothstep(0.05, 0.5, af) + 0.6;
   d -= ${n}A.z * pcSqr(w0) * pcDampen(1.0 - d);
   d -= ${n}A.w * pcSqr(w1) * pcDampen(1.0 - d) * fade;
@@ -202,6 +199,31 @@ float ${n}Density(vec3 pos, bool detail) {
   d = pcLift(d, mix(${n}B.x, ${n}B.y, af));
   return d * (0.1 + 0.9 * smoothstep(0.2, 0.7, af));
 }
+float ${n}Density(vec3 pos, bool detail) {
+  float _h, _r;
+  return ${n}DensityAt(pos, detail, _h, _r);
+}`;
+};
+
+type SunBakeMode = 'clamp' | 'fallback' | 'none';
+const cumulus = (l: ExpandedLayer, sunBake: SunBakeMode) => {
+  const n = `pcCu${l.layerIndex}`, D = `PC_CU${l.layerIndex}`;
+  const q = l.step;
+  const densityExpr = l.density === 1 ? '' : ` * ${f(l.density)}`;
+  const stepper = q.growth === 1 ? uniformMarch(D) : geometricMarch(D, q.growth);
+  const lodExpr =
+    l.layerIndex === 0 && sunBake === 'clamp'
+      ? `bakeOD(p, ${D}_R, ${D}_BH + ${D}_T)`
+      : l.layerIndex === 0 && sunBake === 'fallback'
+        ? `(abs(p.x) < 23800.0 && abs(p.z) < 23800.0 ? bakeOD(p, ${D}_R, ${D}_BH + ${D}_T) : ${n}OD(p, L, h.x, ${D}_LIGHT))`
+        : `${n}OD(p, L, h.x, ${D}_LIGHT)`;
+  return /* glsl */ `${cumulusDensity(l)}
+#define ${D}_H ${q.mainHeight}
+#define ${D}_Z ${q.mainDepth}
+#define ${D}_MAX ${q.最多}
+#define ${D}_LIGHT ${q.光}
+#define ${D}_AMB ${q.ambient}
+#define ${D}_MS ${q.scatterSteps}
 float ${n}OD(vec3 p, vec3 d, float dither, int n) {
   vec4 st = vec4(d, 1.0) * (0.1 * ${D}_T / float(n));
   float od = 0.0;
@@ -233,16 +255,17 @@ PcRes ${n}March(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
   for (int i = 0; i < ${D}_MAX; i++) {
     if (i >= steps || T < ${threshold(l)}) break;
     ${stepper.samplePoint}
-    float dens = ${n}Density(p, true);
+    float cuH, cuR;
+    float dens = ${n}DensityAt(p, true, cuH, cuR);
     if (dens < PC_EPS) continue;
     float dist = distance(ro, p);
     dens *= smoothstep(1.0, 0.95, dist / 2e4);
     dens *= smoothstep(1.0, 0.9, length(p.xz) / 7.5e4);
     float sT = exp(-dens * ext * sl);
     vec2 h = pcHash2(fract(p));
-    float lod = ${l.layerIndex === 0 ? `bakeOD(p, ${D}_R, ${D}_BH+${D}_T)` : `${n}OD(p, L, h.x, ${D}_LIGHT)`};
+    float lod = ${lodExpr};
     float sod = ${n}OD(p, vec3(0.0, 1.0, 0.0), h.y, ${D}_AMB);
-    float af = (length(p) - ${n}Base(${coverageArg(l, n, 'p.xz + pcCamXZ')})) / ${D}_T;
+    float af = cuH / ${D}_T;
     float god = mix(dens, 1.0, clamp(af * 2.0 - 1.0, 0.0, 1.0)) * af * ${D}_T;
     vec2 s = vec2(0.0);
     float sa = ext, ea = ext;
@@ -263,7 +286,7 @@ PcRes ${n}March(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
     sc += s * ((1.0 - sT) / ext) * T;
     ${l.receivesLight ? `if (pcGlow.w > 0.0) {
       vec2 gd = p.xz + pcCamXZ - pcGlow.xy;
-      float gh = length(p) - glowBase;
+      float gh = cuR - glowBase;
       glow += (1.0 - sT) * T / (1.0 + (dot(gd, gd) + gh * gh) / (pcGlow.z * pcGlow.z));
     }` : ''}
     T *= sT;
@@ -277,24 +300,19 @@ PcRes ${n}March(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
 }`;
 };
 
-// ---- 高积云（同 大气/云.ts 的 pcAcDensity、pcAcOD、pcAltocumulus） ----
-const altocumulus = (l: ExpandedLayer) => {
+// ---- 高积云：密度（画云和地形云影共用） + 体积步进 ----
+const altocumulusDensity = (l: ExpandedLayer) => {
   const n = `pcAc${l.layerIndex}`, D = `PC_AC${l.layerIndex}`;
-  const q = l.step;
   const keepTerm = l.acceptsHoles ? 'keep.x * max(keep.y, added)' : 'keep.x';
-  const densityExpr = l.density === 1 ? '' : ` * ${f(l.density)}`;
+  const worleyPos = l.hasWind ? `(vec3(sxz.x, pos.y, sxz.y) + 0.2 * vec3(${n}Wind.x, 0.0, ${n}Wind.y))` : 'vec3(sxz.x, pos.y, sxz.y)';
   return /* glsl */ `
 uniform vec4 ${n}P;
 uniform vec3 ${n}L;
 ${l.hasOffset ? `uniform vec2 ${n}Off;` : ''}
+${l.hasWind ? `uniform vec2 ${n}Wind;` : ''}
 #define ${D}_R (PC_R + ${f(l.R)})
 #define ${D}_T ${f(l.T)}
 #define ${D}_TOP (PC_R + ${f(l.R + l.T)})
-#define ${D}_H ${q.mainHeight}
-#define ${D}_Z ${q.mainDepth}
-#define ${D}_LIGHT ${q.光}
-#define ${D}_AMB ${q.ambient}
-#define ${D}_MS ${q.scatterSteps}
 float ${n}Density(vec3 pos, bool detail) {
   float r = length(pos);
   if (r < ${D}_R || r > ${D}_TOP) return 0.0;
@@ -318,13 +336,25 @@ float ${n}Density(vec3 pos, bool detail) {
   vec2 keep = pcKeep(pos, xz);
   float d = mix(ac, as_, ${n}P.z * (1.0 - added)) * ${keepTerm};
   if (d < PC_EPS) return 0.0;
-  float w = detail ? texture(pcWorleyS, vec3(sxz.x, pos.y, sxz.y) * 0.003).x : 0.5;
+  float w = detail ? texture(pcWorleyS, ${worleyPos} * 0.003).x : 0.5;
   d -= ${l.detail === 1 ? '0.3' : f(0.3 * l.detail)} * pcSqr(w) * pcDampen(1.0 - d) * (1.0 - 0.85 * ${n}P.z);
   vec2 e = mix(vec2(3.0, 14.0), vec2(2.0, 7.0), ${n}P.z);
   d = max(d, 0.0);
   d = pcLift(d, mix(e.x, e.y, af));
   return d * (0.1 + 0.9 * smoothstep(0.2, 0.7, af));
-}
+}`;
+};
+
+const altocumulus = (l: ExpandedLayer) => {
+  const n = `pcAc${l.layerIndex}`, D = `PC_AC${l.layerIndex}`;
+  const q = l.step;
+  const densityExpr = l.density === 1 ? '' : ` * ${f(l.density)}`;
+  return /* glsl */ `${altocumulusDensity(l)}
+#define ${D}_H ${q.mainHeight}
+#define ${D}_Z ${q.mainDepth}
+#define ${D}_LIGHT ${q.光}
+#define ${D}_AMB ${q.ambient}
+#define ${D}_MS ${q.scatterSteps}
 float ${n}OD(vec3 p, vec3 d, float dither, int n) {
   vec4 st = vec4(d, 1.0) * (0.25 * ${D}_T / float(n));
   float od = 0.0;
@@ -394,15 +424,15 @@ PcRes ${n}March(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
 }`;
 };
 
-// ---- 卷云、卷积云（平面；同 大气/云.ts 的 pcCiDensity、pcCiOD、pcCirrus） ----
-const cirrus = (l: ExpandedLayer) => {
+// ---- 卷云、卷积云（平面）：密度（画云和地形云影共用） + 步进 ----
+const cirrusDensity = (l: ExpandedLayer) => {
   const n = `pcCi${l.layerIndex}`, D = `PC_CI${l.layerIndex}`;
-  // 厚：大气/云.ts 写死 PC_CI_THICK 1500、PC_CI_T 900（云空间米），按厚等比
   const normTime = l.T / 1500;
   return /* glsl */ `
 uniform vec2 ${n}P;
 uniform vec3 ${n}L;
 ${l.hasOffset ? `uniform vec2 ${n}Off;` : ''}
+${l.hasWind ? `uniform vec2 ${n}Wind;` : ''}
 #define ${D}_R (PC_R + ${f(l.R)})
 #define ${D}_THICK ${f(l.T)}
 #define ${D}_T ${f(900 * normTime)}
@@ -415,11 +445,13 @@ float ${n}Density(vec2 coord, float af) {
   float ci = 0.7 * texture(pcNoise, 0.000001 * coord + 0.0032 * curl).x + 0.3 * texture(pcNoise, 0.000008 * coord + 0.0064 * curl).x;
   ci = pcLs(0.7 - ${n}P.x, 1.0, ci);
   float amp = 0.2, freq = 0.00002, cs = 0.08;
+  ${l.hasWind ? 'vec2 dc = coord;' : ''}
   for (int i = 0; i < 4; i++) {
-    ci -= texture(pcNoise, coord * freq + curl * cs).x * amp;
+    ci -= texture(pcNoise, ${l.hasWind ? 'dc' : 'coord'} * freq + curl * cs).x * amp;
     amp *= 0.6;
     freq *= 2.0;
     cs *= 4.0;
+    ${l.hasWind ? `dc += 0.3 * ${n}Wind;` : ''}
   }
   ci = mix(1.0, 0.75, pcDay) * pow(max(ci, 0.0), 3.0) * pcSqr(hs) * 0.5;
   float cov = 5.0 * pcLs(0.25, 0.9, ${n}P.y * texture(pcNoise, 0.0000026 * coord + 0.25).w);
@@ -432,7 +464,12 @@ float ${n}Density(vec2 coord, float af) {
   cc = max(cc, 0.0);
   cc = 0.25 * pow(cc, 4.0) * hs;
   return ci + cc;
-}
+}`;
+};
+
+const cirrus = (l: ExpandedLayer) => {
+  const n = `pcCi${l.layerIndex}`, D = `PC_CI${l.layerIndex}`;
+  return /* glsl */ `${cirrusDensity(l)}
 float ${n}OD(vec3 o, vec3 d, float dither) {
   vec2 inner = pcSphere(o, d, ${D}_R - 0.5 * ${D}_THICK);
   vec2 outer = pcSphere(o, d, ${D}_R + 0.5 * ${D}_THICK);
@@ -456,8 +493,8 @@ PcRes ${n}March(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
   float r = length(o);
   vec2 ds = pcSphere(o, rd, ${D}_R);
   bool planet = pcSphere(o, rd, min(r - 10.0, PC_R)).y >= 0.0;
-  if (ds.y < 0.0 || planet && r < ${D}_R || dT >= 0.0 && r < ${D}_R && dT < ds.y) return pcNone();
   float dsph = r < ${D}_R ? ds.y : ds.x;
+  if (ds.y < 0.0 || planet && r < ${D}_R || dT >= 0.0 && dT < dsph) return pcNone();
   vec3 sp = o + rd * dsph;
   vec3 L = atmoSun;
   float c = dot(rd, L);
@@ -546,11 +583,12 @@ PcRes ${n}March(vec3 o, vec3 rd, vec3 sky, float dT, float dither) {
 }`;
 };
 
-const layerCode = { Photon积云: cumulus, Photon高积云: altocumulus, Photon卷云: cirrus, 贴图层: textureLayer } as const;
+const buildLayerCode = (l: ExpandedLayer, sunBake: SunBakeMode) =>
+  l.algorithm === 'Photon积云' ? cumulus(l, sunBake) : l.algorithm === 'Photon高积云' ? altocumulus(l) : l.algorithm === 'Photon卷云' ? cirrus(l) : textureLayer(l);
 const shaderPrefix = { Photon积云: 'pcCu', Photon高积云: 'pcAc', Photon卷云: 'pcCi', 贴图层: 'pcTx' } as const;
 const baseMacro = { Photon积云: 'PC_CU', Photon高积云: 'PC_AC', Photon卷云: 'PC_CI', 贴图层: 'PC_TX' } as const;
 
-/** 按高低前后叠（同 大气/云.ts 的 pcDrawClouds：低的一层挡死、镜头又在它下面就不再往上算） */
+/** 按高低前后叠（低的一层挡死、镜头又在它下面就不再往上算） */
 const stackLayers = (layers: readonly ExpandedLayer[]) => {
   const layerCall = (l: ExpandedLayer) => `${shaderPrefix[l.algorithm]}${l.layerIndex}March(o, rd, sky, dTc, dither)`;
   const chainFrom = (i: number): string => {
@@ -583,23 +621,27 @@ const ditherCode: Record<CloudDither, string> = {
   蓝噪声: `float dither = texelFetch(tBlue, ivec2(gl_FragCoord.xy) & ${blueNoiseEdge - 1}, 0).r;`,
 };
 
-/** 可在云中另作光路积分的场景（例如穿云）也从同一套气象、密度和细节函数取样。 */
-export const cloudField = (layers: readonly ExpandedLayer[], S: number) => /* glsl */ `
+const sunBakeGlsl = /* glsl */ `uniform sampler2D tSunBake;
+float bakeOD(vec3 pos, float bottom, float thick) {
+  vec2 uv = clamp(pos.xz / 48000.0 + 0.5, vec2(0.5 / 128.0), vec2(1.0 - 0.5 / 128.0));
+  float z = clamp((pos.y - bottom) / thick * 32.0 - 0.5, 0.0, 31.0);
+  float lo = floor(z), hi = min(lo + 1.0, 31.0);
+  vec2 vlo = vec2(uv.x, (lo + uv.y) / 32.0), vhi = vec2(uv.x, (hi + uv.y) / 32.0);
+  return mix(texture(tSunBake, vlo).r, texture(tSunBake, vhi).r, fract(z));
+}`;
+
+export const cloudField = (layers: readonly ExpandedLayer[], S: number, sunBake: SunBakeMode = 'clamp') => /* glsl */ `
 precision highp float;
 ${ATMO_PARS_GLSL}
 ${ATMO_FN_GLSL}
 ${sharedGlsl(S)}
-${layers[0]?.algorithm === 'Photon积云' ? `uniform sampler2D tSunBake;
-float bakeOD(vec3 pos,float bottom,float thick) {
- vec2 uv=clamp(pos.xz/48000.0+0.5,vec2(0.5/128.0),vec2(1.0-0.5/128.0));
- float z=clamp((pos.y-bottom)/thick*32.0-0.5,0.0,31.0); float lo=floor(z), hi=min(lo+1.0,31.0);
- vec2 vlo=vec2(uv.x,(lo+uv.y)/32.0), vhi=vec2(uv.x,(hi+uv.y)/32.0);
- return mix(texture(tSunBake,vlo).r,texture(tSunBake,vhi).r,fract(z)); }` : ''}
-${layers.map((l) => layerCode[l.algorithm](l)).join('\n')}
-${drawCloudGlsl(layers)}`;
+${layers[0]?.algorithm === 'Photon积云' && sunBake !== 'none' ? sunBakeGlsl : ''}
+${layers.map((l) => buildLayerCode(l, sunBake)).join('\n')}
+${drawCloudGlsl(layers)}
+/* PC_BAKE_SPLIT */`;
 
-/** 片元着色器（GLSL3）：tPrep 是这一遍分辨率上的 (对数深度, 这一帧要不要算)；要算的才步进，别的像素 discard、离屏图里留着上一帧的 */
-export const cloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean) => /* glsl */ `${cloudField(layers,S)}
+/** 三渲二光影层的云片元着色器（GLSL3）：tPrep 是这一遍分辨率上的 (对数深度, 有效, 重算)；要算的才步进，别的像素 discard、离屏图里留着上一帧的 */
+export const cloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean) => /* glsl */ `${cloudField(layers, S, 'clamp')}
 uniform sampler2D tPrep;
 uniform sampler2D atmoSky;
 ${dither === '蓝噪声' ? 'uniform sampler2D tBlue;' : ''}
@@ -632,3 +674,112 @@ void main() {
   float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(17.0, 59.0), vec2(0.06711056, 0.00583715))));
   oCol = vec4(col * A + (jit - 0.5) / 255.0 * A, A);
 }`;
+
+/** 3D 场景（ScreenAo 中间步骤）的云片元着色器（GLSL3）：直读全分辨率对数深度、支持远雾穿透、双目标输出颜色与前沿深度、低于云底壳时早退 */
+export const sceneCloudFragment = (layers: readonly ExpandedLayer[], S: number, dither: CloudDither, halfRes: boolean, sunBake: SunBakeMode = 'fallback') => {
+  const lowestMacro = layers.length ? `${baseMacro[layers[0]!.algorithm]}${layers[0]!.layerIndex}_R` : null;
+  return /* glsl */ `${cloudField(layers, S, sunBake)}
+uniform sampler2D tDepth;
+uniform sampler2D atmoSky;
+${dither === '蓝噪声' ? 'uniform sampler2D tBlue;' : ''}
+uniform vec2 uSize;
+uniform mat4 uInvProj;
+uniform mat4 uCamWorld;
+uniform float uLogFar;
+uniform float uExposure;
+uniform vec4 fogEdge;
+layout(location = 0) out highp vec4 oCol;
+layout(location = 1) out highp vec4 oDep;
+void main() {
+  ivec2 fc = ivec2(gl_FragCoord.xy);
+  ${halfRes ? 'ivec2 hi = textureSize(tDepth, 0) - 1;\n  float d = texelFetch(tDepth, clamp(fc * 2, ivec2(0), hi), 0).r;' : 'float d = texelFetch(tDepth, fc, 0).r;'}
+  vec2 uv = ${halfRes ? '(2.0 * gl_FragCoord.xy - 0.5) / uSize' : 'gl_FragCoord.xy / uSize'};
+  vec4 vp = uInvProj * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
+  vec3 vdir = normalize(vp.xyz / vp.w);
+  float fwdK = -vdir.z;
+  vec3 wdir = mat3(uCamWorld) * vdir;
+  float tScene = d >= 1.0 ? -1.0 : (exp2(d * uLogFar) - 1.0) / fwdK;
+  // 远雾里的地形按浓度当成天空，避免 30/40 km 外地平线把云切出区段形缺口
+  float a = tScene > 0.0 && fogEdge.y > 0.0 ? smoothstep(fogEdge.x, fogEdge.y, tScene * length(wdir.xz)) : 0.0;
+  ${lowestMacro ? `if (pcCamR < ${lowestMacro} && a <= 0.0) {
+    vec3 co = vec3(0.0, pcCamR, 0.0);
+    bool hitPlanet = pcSphere(co, wdir, min(pcCamR - 10.0, PC_R)).y >= 0.0;
+    if (hitPlanet || (tScene >= 0.0 && tScene * PC_S < pcSphere(co, wdir, ${lowestMacro}).y)) {
+      oCol = vec4(0.0);
+      oDep = vec4(1.0);
+      return;
+    }
+  }` : ''}
+  ${ditherCode[dither]}
+  vec3 sky = atmoSkyAt(atmoSky, vec3(wdir.x, -wdir.z, wdir.y));
+  float apparent;
+  vec4 c = pcDrawClouds(wdir, sky, a >= 1.0 ? -1.0 : tScene, dither, apparent);
+  if (a > 0.0 && a < 1.0) {
+    float apparentSky;
+    vec4 cSky = pcDrawClouds(wdir, sky, -1.0, dither, apparentSky);
+    c = mix(c, cSky, a);
+    apparent = min(apparent, apparentSky);
+  }
+  float A = 1.0 - c.a;
+  if (A < 1e-4) {
+    oCol = vec4(0.0);
+    oDep = vec4(1.0);
+    return;
+  }
+  vec3 col = atmoDisp(c.rgb / A * uExposure);
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(17.0, 59.0), vec2(0.06711056, 0.00583715))));
+  oCol = vec4(col * A + (jit - 0.5) / 255.0 * A, A);
+  oDep = vec4(apparent < 1e5 ? log2(1.0 + apparent * fwdK) / uLogFar : 1.0);
+}`;
+};
+
+/** 水面反射用的上半球云全景片元着色器（GLSL3）：按方位角和 √仰角正弦展开，无海面像素时 uGate 跳过步进 */
+export const cloudPanoramaFragment = (layers: readonly ExpandedLayer[], S: number) => /* glsl */ `${cloudField(layers, S, 'none')}
+uniform sampler2D atmoSky;
+uniform vec2 uSize;
+uniform float uExposure;
+uniform sampler2D uGate;
+layout(location = 0) out highp vec4 oCol;
+void main() {
+  if (texelFetch(uGate, ivec2(0), 0).r < 0.5) { oCol = vec4(0.0); return; }
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float az = (uv.x - 0.5) * 6.2831853;
+  float z = uv.y * uv.y;
+  float ch = sqrt(max(1.0 - z * z, 0.0));
+  vec3 sd = vec3(ch * cos(az), ch * sin(az), z);
+  vec3 wdir = vec3(sd.x, sd.z, -sd.y);
+  ${ditherCode.Bayer}
+  float apparent;
+  vec4 c = pcDrawClouds(wdir, atmoSkyAt(atmoSky, sd), -1.0, dither, apparent);
+  oCol = vec4(c.rgb * uExposure, 1.0 - c.a);
+}`;
+
+/** 地形云影 GLSL（ScreenAo 第 2 遍使用）：与画云共用同一套密度函数，零重复实现 */
+export const cloudShadowParts = (layers: readonly ExpandedLayer[], S: number): { commonGlsl: string; shadowGlsl: string } => {
+  const cu = layers.find((l) => l.algorithm === 'Photon积云');
+  const ac = layers.find((l) => l.algorithm === 'Photon高积云');
+  const ci = layers.find((l) => l.algorithm === 'Photon卷云');
+  const densityBlocks = [cu && cumulusDensity(cu), ac && altocumulusDensity(ac), ci && cirrusDensity(ci)].filter((s): s is string => !!s);
+  const commonGlsl = `${sharedGlsl(S)}\nuniform float pcSeaY;\n${densityBlocks.join('\n')}`;
+  const cuN = cu ? `pcCu${cu.layerIndex}` : null, cuD = cu ? `PC_CU${cu.layerIndex}` : null;
+  const acN = ac ? `pcAc${ac.layerIndex}` : null, acD = ac ? `PC_AC${ac.layerIndex}` : null;
+  const ciN = ci ? `pcCi${ci.layerIndex}` : null, ciD = ci ? `PC_CI${ci.layerIndex}` : null;
+  const shadowGlsl = /* glsl */ `
+float pcCloudShadow(vec3 rel, float y, vec3 L) {
+  if (L.y < 0.05${cuN ? ` || ${cuN}C.z < 0.5` : ''}) return 1.0;
+  vec3 o = vec3(PC_S * rel.x, PC_R + PC_S * (y - pcSeaY), PC_S * rel.z);
+  float shadow = 1.0;
+  float t;
+  ${cu && cuN && cuD ? `t = pcSphere(o, L, ${cuD}_R + 0.5 * ${cuD}_BH).y;
+  t = pcSphere(o, L, ${cuN}Base(${coverageArg(cu, cuN, '(o + L * t).xz + pcCamXZ')}) + 0.25 * ${cuD}_T).y;
+  shadow *= exp(-0.25 * ${cuN}C.x * ${cuD}_T / (abs(L.y) + PC_EPS) * ${cuN}Density(o + L * t, false));` : ''}
+  ${ac && acN && acD ? `float ext = mix(0.05, 0.1, pcDay) * 0.1;
+  t = pcSphere(o, L, ${acD}_R + 0.5 * ${acD}_T).y;
+  shadow *= exp(-ext * ${acD}_T / (abs(L.y) + PC_EPS) * ${acN}Density(o + L * t, false));` : ''}
+  ${ci && ciN && ciD ? `t = pcSphere(o, L, ${ciD}_R).y;
+  shadow *= exp(-${ciD}_EXT * ${ciD}_T / (abs(L.y) + PC_EPS) * ${ciN}Density((o + L * t).xz, 0.5)) * 0.5 + 0.5;` : ''}
+  float fade = smoothstep(0.05, 0.15, L.y)${cuD ? ` * (1.0 - pcLs(${cuD}_R, ${cuD}_TOP, length(o)))` : ''};
+  return (shadow * fade + 1.0 - fade) * 0.8 + 0.2;
+}`;
+  return { commonGlsl, shadowGlsl };
+};

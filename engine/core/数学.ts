@@ -97,3 +97,11 @@ export const pick = <T>(r: Rng, items: readonly T[]): T => items[Math.floor(r() 
 
 /** 标准正态分布（Box–Muller，取两个均匀数）。1 − r() 落在 (0, 1]，不会取 log(0)；库/特效/烟花.ts 用 max(1e−12, r()) 防 0，同一对均匀数给的值不同 */
 export const gaussian = (r: Rng) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+
+// ---------- sRGB 与线性色彩空间换算 ----------
+
+/** IEC 61966-2-1 sRGB [0, 1] → 线性光强 */
+export const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+/** 线性光强 [0, 1] → IEC 61966-2-1 sRGB */
+export const linearToSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);

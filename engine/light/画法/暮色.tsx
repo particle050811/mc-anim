@@ -42,6 +42,7 @@ const twilightPaint: React.FC<DrawProps> = ({ e, lighting, cameraPos, eyeHeight,
             strength={mix.direct * lighting.directMult}
             shadowFar={(e.shadow && e.shadow.far) || shadowFarFor(fogFarEnd(e.fog))}
             splitDist={Math.max(300, 2 * eyeHeight)}
+            mapSize={3072}
           />
         ) : (
           <ParallelMainLight lightDir={lighting.lightDir} 色={lightColor} strength={mix.direct * lighting.directMult} cameraPos={cameraPos} />

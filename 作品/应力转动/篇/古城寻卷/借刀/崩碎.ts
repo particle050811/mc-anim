@@ -13,8 +13,8 @@ import { allBreaks, allPulses, allShrieks, allWoolGone, beats, storyOf } from '.
 import type { BlockPos } from './戏/类型.ts';
 import { allEnvFx } from './环境.ts';
 import { allHitFx } from './打击.ts';
-import { allBoomFx } from './音爆.ts';
-import { swordArtBreakEvents } from './剑技.ts';
+import { getAllBoomFx } from './音爆.ts';
+import { getSwordArtBreakEvents } from './剑技.ts';
 import type { PathPoint } from '@库/特效/方块崩碎计划.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 
@@ -138,8 +138,8 @@ const events: readonly BreakEvent[] = [
   ...allBreaks.map(toEvent),
   ...allEnvFx.breaks,
   ...allHitFx.flatMap((f) => (f.explosion?.breakEvent ? [f.explosion.breakEvent] : [])),
-  ...allBoomFx.flatMap((f) => (f.boom.cutStory === undefined ? f.plan.breakEvents : [])),
-  ...swordArtBreakEvents,
+  ...getAllBoomFx().flatMap((f) => (f.boom.cutStory === undefined ? f.plan.breakEvents : [])),
+  ...getSwordArtBreakEvents(),
 ];
 export const storyBreakPlan = planBreaks(world, events);
 

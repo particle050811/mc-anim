@@ -16,7 +16,9 @@ import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segOutputWindow, segPictureParams, type FilmPiece } from '../渲/段产物.ts';
-import { encoderArgsOverride, filmProfile, frameTimeoutMs } from '../渲/设置.ts';
+import { filmProfile } from '../渲/设置.ts';
+import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { renderSegmentMedia } from '../渲/出媒体.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 /** 试看片的耗时另记一个标签，不混进切片的预计耗时（render:…） */
@@ -46,12 +48,14 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
   });
   fs.mkdirSync(opts.workDir, { recursive: true });
   await backend.perResourcePackGroup(workRoot(), pieces, (x) => x.piece.segment.key, (group) => backend.openSession(level, async (h) => {
+    const audioCache = new AudioDecodeCache();
+    try {
     for (const { piece, params: p, frameRange, whole } of group) {
       const s = piece.segment;
       const composition = findComposition(h, s, allSegments);
       const label = trialLabel(s.key, level);
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
-      const env = await withPagePlan(s, { ...terrainOnlyEnv(segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv() }, p, whole ? wholeSegFrames(composition.durationInFrames) : wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
+      const env = await withPagePlan(s, { ...(h.meshCacheEnv ?? {}), ...terrainOnlyEnv(segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv() }, p, whole ? wholeSegFrames(composition.durationInFrames) : wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
       const queueStartMs = Date.now();
       const loadLimit = opts.loadLimit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
       const detail = await backend.passRenderGate(async () => {
@@ -61,34 +65,24 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
         const holder: { detail?: DetailCollector } = {};
         try {
           console.log(`== 试看 ${s.key} 第 ${frameRange[0]}-${frameRange[1]} 帧（${piece.outputFrames} 帧）画面、声音`);
-          holder.detail = await measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({
-            separateAudioTo: piece.sound,
-            audioCodec: p.audioCodec,
+          const { result: detailResult } = await renderSegmentMedia({
+            segment: s,
+            workDir: workRoot(),
             serveUrl: h.serveUrl,
             composition,
-            frameRange: whole ? null : frameRange,
-            outputLocation: piece.画面,
-            inputProps: p.inputProps,
+            browser: h.browser,
+            params: p,
             envVariables: env,
-            puppeteerInstance: h.browser,
-            chromiumOptions: { gl: p.gl },
-            codec: p.codec,
-            crf: p.crf,
-            x264Preset: p.x264Preset,
-            encodingMaxRate: p.encodingMaxRate,
-            encodingBufferSize: p.encodingBufferSize,
-            colorSpace: p.colorSpace,
-            pixelFormat: p.pixelFormat,
-            muted: p.muted,
-            imageFormat: p.imageFormat,
-            jpegQuality: p.jpegQuality,
-            scale: p.scale,
-            concurrency: p.concurrency,
-            ffmpegOverride: encoderArgsOverride(p),
-            timeoutInMilliseconds: frameTimeoutMs,
-            overwrite: true,
-            ...hooks,
-          }), frameRange[0]);
+            outputLocation: piece.画面,
+            audioLocation: piece.sound,
+            audioFrameRange: frameRange,
+            renderFrameRange: whole ? null : frameRange,
+            separateAudioFallback: true,
+            fastEncode: true,
+            audioCache,
+            runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks }), frameRange[0]),
+          });
+          holder.detail = detailResult;
           const frameCount = videoInfo(piece.画面).frameCount;
           if (frameCount !== piece.outputFrames) throw new Error(`${s.key} 试看渲出来 ${frameCount} 帧，应该是 ${piece.outputFrames} 帧`);
           code = 0;
@@ -101,6 +95,9 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
         return holder.detail;
       }, undefined, {}, { kind: 'render', work: workName(), segment: s.key, level, frameCount: piece.outputFrames, frame: `${frameRange[0]}-${frameRange[1]}`, itemCount: pieces.length, canYield: pieces.length > 1, ...(loadLimit > 0 ? { needsLoad: true, loadLimit } : {}), purpose: process.env.ANIM_PURPOSE ?? '试看' });
       await detail?.writeOut(opts.runRecord.stage, trialEnv());
+    }
+    } finally {
+      audioCache.clear();
     }
   }, opts.runRecord, { preload: group.map((x) => x.piece.segment.key) }));
   return pieces.map((x) => x.piece);

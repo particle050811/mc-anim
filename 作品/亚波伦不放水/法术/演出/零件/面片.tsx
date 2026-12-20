@@ -3,6 +3,7 @@
 // 一张贴图一批：序列帧的粒子按帧分批，用 序列帧() 取当前帧。
 import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear as s2l } from '@engine/core/数学.ts';
 import type { Png } from '@engine/model/贴图.ts';
 import type { Vec3 } from '../接口.ts';
 import { blendParams, toTexture, type Blend, type RgbColor } from './材质.ts';
@@ -96,8 +97,6 @@ void main() {
   #include <fog_fragment>
 }
 `;
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 export const QuadGroup: React.FC<{ image: Png; items: readonly QuadItem[]; blend?: Blend; depthWrite?: boolean }> = ({ image: image, items: items, blend: blend = '镂空', depthWrite }) => {
   const count = items.length;

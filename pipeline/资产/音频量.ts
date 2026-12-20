@@ -6,7 +6,7 @@
 // Python 的配音链（py/anim_py/配音/处理.py）自己调 ffmpeg 量，同一个滤镜。
 import path from 'node:path';
 import { config } from '../环境/配置.ts';
-import { lowPriority, tryRun } from '../环境/子进程.ts';
+import { lowPriority, tryRun, tryRunAsync } from '../环境/子进程.ts';
 import type { LockEntry } from './资产锁.ts';
 
 export const audioExtensions = new Set(['.ogg', '.wav', '.mp3', '.m4a', '.flac', '.aac', '.opus']);
@@ -39,17 +39,27 @@ export const parseEbur128Blocks = (stderr: string): Ebur128Block[] =>
     return [{ t: Number(m[1]), momentary: loudnessValue(m[2]!), shortTerm: loudnessValue(m[3]!), ...(peaks?.length ? { framePeak: Math.max(...peaks) } : {}) }];
   });
 
+type Ebur128Opts = { peak?: 'sample' | 'true'; lowPriority?: boolean; range?: { startSec: number; endSec: number }; blocks?: boolean };
+
+const ebur128Cmd = (file: string, o: Ebur128Opts) => {
+  const trim = o.range ? `atrim=start=${o.range.startSec.toFixed(6)}:end=${o.range.endSec.toFixed(6)},` : '';
+  const cmd = [config('ffmpeg'), '-hide_banner', '-nostats', '-nostdin', '-i', file, '-map', '0:a:0', '-af', `${trim}ebur128=peak=${o.peak ?? 'sample'}:framelog=${o.blocks ? 'info' : 'quiet'}`, '-f', 'null', '-'];
+  return o.lowPriority ? lowPriority(cmd) : cmd;
+};
+
+const finishEbur128 = (file: string, r: { exitCode: number | null; stderr: string }, blocks?: boolean) => {
+  if (r.exitCode !== 0) throw new Error(`量不了 ${file}：${r.stderr.slice(-300)}`);
+  return { ...readEbur128Summary(r.stderr), stderr: r.stderr, ...(blocks ? { blocks: parseEbur128Blocks(r.stderr) } : {}) };
+};
+
 /**
  * ffmpeg 的 ebur128 量第一条音轨：积分响度（LUFS）、峰值（dBFS，peak 选采样峰或真峰）；静音是 -Infinity，汇总里没有的不给。ffmpeg 失败就抛。
  * range 只量 [起秒, 止秒) 这一截（atrim 按样本截，逐段响度用）；blocks 另给逐 100 毫秒块（找最响、最静处用）
  */
-export const measureEbur128 = (file: string, o: { peak?: 'sample' | 'true'; lowPriority?: boolean; range?: { startSec: number; endSec: number }; blocks?: boolean } = {}) => {
-  const trim = o.range ? `atrim=start=${o.range.startSec.toFixed(6)}:end=${o.range.endSec.toFixed(6)},` : '';
-  const cmd = [config('ffmpeg'), '-hide_banner', '-nostats', '-nostdin', '-i', file, '-map', '0:a:0', '-af', `${trim}ebur128=peak=${o.peak ?? 'sample'}:framelog=${o.blocks ? 'info' : 'quiet'}`, '-f', 'null', '-'];
-  const r = tryRun(o.lowPriority ? lowPriority(cmd) : cmd); // ebur128 的汇总写在 stderr
-  if (r.exitCode !== 0) throw new Error(`量不了 ${file}：${r.stderr.slice(-300)}`);
-  return { ...readEbur128Summary(r.stderr), stderr: r.stderr, ...(o.blocks ? { blocks: parseEbur128Blocks(r.stderr) } : {}) };
-};
+export const measureEbur128 = (file: string, o: Ebur128Opts = {}) => finishEbur128(file, tryRun(ebur128Cmd(file, o)), o.blocks);
+
+/** 异步版 measureEbur128：与 PCM 流扫描、视频解帧并发跑，不阻塞事件循环 */
+export const measureEbur128Async = async (file: string, o: Ebur128Opts = {}) => finishEbur128(file, await tryRunAsync(ebur128Cmd(file, o)), o.blocks);
 
 /** 解析 ffmpeg -af ebur128=peak=sample 的 stderr 和 ffprobe 的时长；静音的峰值是 -inf，量不出的字段不给 */
 export const parseEbur128 = (stderr: string, durationText?: string): AudioMetadata => {

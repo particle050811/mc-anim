@@ -10,6 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import { terrainPending } from '../core/地形等待.ts';
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { linearToSrgbGlsl, neutralToneMapGlsl, srgbToLinearGlsl } from '../core/色调映射.ts';
 
 // 挂了 <PostFx /> 的画布：屏幕 AO 的离屏图跟着换成半精度（lib/体素/屏幕AO.tsx），亮部不在那一步被量化成 8 位
 export const postFxRenderers = new WeakSet<THREE.WebGLRenderer>();
@@ -18,11 +19,9 @@ const VS = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-// 画面数值（sRGB 编码后的中性映射输出）→ 场景亮度（线性）。中性映射见 three 的 tonemapping_pars_fragment（NeutralToneMapping）
+// 画面数值（sRGB 编码后的中性映射输出）→ 场景亮度（线性）。正向与编解码正本在 engine/core/色调映射.ts
 const inverseToneMapGlsl = /* glsl */ `
-vec3 srgbToLinear(vec3 c) {
-  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-}
+${srgbToLinearGlsl('srgbToLinear')}
 vec3 invNeutral(vec3 o) {
   const float S = 0.8 - 0.04;
   const float DS = 0.15;
@@ -52,23 +51,8 @@ uniform vec2 uSize;
 uniform bool uRemap;
 varying vec2 vUv;
 ${inverseToneMapGlsl}
-vec3 neutral(vec3 color) {
-  const float StartCompression = 0.8 - 0.04;
-  const float Desaturation = 0.15;
-  float x = min(color.r, min(color.g, color.b));
-  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
-  color -= offset;
-  float peak = max(color.r, max(color.g, color.b));
-  if (peak < StartCompression) return color;
-  float d = 1. - StartCompression;
-  float newPeak = 1. - d * d / (peak + d - StartCompression);
-  color *= newPeak / peak;
-  float g = 1. - 1. / (Desaturation * (peak - newPeak) + 1.);
-  return mix(color, vec3(newPeak), g);
-}
-vec3 linearToSrgb(vec3 c) {
-  return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
-}
+${neutralToneMapGlsl('neutral')}
+${linearToSrgbGlsl('linearToSrgb')}
 void main() {
   vec2 uv = (floor(gl_FragCoord.xy) + 0.5) / uSize;
   vec3 c = texture2D(tScene, uv).rgb;

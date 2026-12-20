@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { terrainRoot, dataPath, config } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
-import { fileSha } from '../环境/去重.ts';
+import { canClone, cloneReplace, fileSha } from '../环境/去重.ts';
 import { holderPid, releaseLock, tryAcquire } from '../闸/锁.ts';
 
 /** 地形包整包清单指纹（同 assets/tools/导入旧项目.py 的 包清单：路径按段逐级比较排序，「相对路径\tsha256\n」逐行拼起来再取 sha256） */
@@ -39,8 +39,18 @@ export const packManifest = async (dir: string) => {
   return { manifestSha256: h.digest('hex'), fileCount: files.length, size: byteSize };
 };
 
-/** 目录的内容指纹：目录里每个文件（不进子目录，跳过 . 开头的）按文件名 UTF-8 字节排序，逐个把「名 \0 sha256 \n」喂进 sha256，取前 12 位 */
-export const dirFingerprint = (dir: string) => {
+const hashFileSync = (filePath: string, buf: Buffer) => {
+  const inner = createHash('sha256');
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0; ) inner.update(buf.subarray(0, n));
+  } finally {
+    fs.closeSync(fd);
+  }
+  return inner.digest('hex');
+};
+
+const dirFingerprintWithFiles = (dir: string) => {
   const names = fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isFile() && !e.name.startsWith('.'))
@@ -48,17 +58,50 @@ export const dirFingerprint = (dir: string) => {
     .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   const outer = createHash('sha256');
   const buf = Buffer.alloc(1 << 22);
+  const fileShas = new Map<string, { sha: string; size: number }>();
   for (const name of names) {
-    const inner = createHash('sha256');
-    const fd = fs.openSync(path.join(dir, name), 'r');
-    try {
-      for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0; ) inner.update(buf.subarray(0, n));
-    } finally {
-      fs.closeSync(fd);
-    }
-    outer.update(`${name}\0${inner.digest('hex')}\n`);
+    const filePath = path.join(dir, name);
+    const sha = hashFileSync(filePath, buf);
+    fileShas.set(name, { sha, size: fs.statSync(filePath).size });
+    outer.update(`${name}\0${sha}\n`);
   }
-  return outer.digest('hex').slice(0, 12);
+  return { fingerprint: outer.digest('hex').slice(0, 12), fileShas };
+};
+
+/** 目录的内容指纹：目录里每个文件（不进子目录，跳过 . 开头的）按文件名 UTF-8 字节排序，逐个把「名 \0 sha256 \n」喂进 sha256，取前 12 位 */
+export const dirFingerprint = (dir: string) => dirFingerprintWithFiles(dir).fingerprint;
+
+/** 新版本目录落盘后，在 macOS APFS 上与同包旧版本目录里同名、同大小且 sha256 一致的大文件克隆共享块（省多版本地形包重复磁盘占用） */
+const dedupTerrainAgainstSiblings = (dest: string, packRoot: string, fileShas: ReadonlyMap<string, { sha: string; size: number }>) => {
+  if (!canClone() || !fs.existsSync(packRoot)) return;
+  const selfName = path.basename(dest);
+  const siblings = fs
+    .readdirSync(packRoot, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name !== selfName && !e.name.startsWith('.'))
+    .map((e) => path.join(packRoot, e.name));
+  if (!siblings.length) return;
+  const buf = Buffer.alloc(1 << 22);
+  for (const [name, meta] of fileShas) {
+    if (meta.size < 4096) continue;
+    const targetPath = path.join(dest, name);
+    for (const sib of siblings) {
+      const candidate = path.join(sib, name);
+      let st: fs.Stats;
+      try {
+        st = fs.statSync(candidate);
+      } catch {
+        continue;
+      }
+      if (!st.isFile() || st.size !== meta.size) continue;
+      if (hashFileSync(candidate, buf) !== meta.sha) continue;
+      try {
+        cloneReplace(candidate, targetPath);
+      } catch {
+        // 跨卷或文件系统不支持克隆时保留原文件
+      }
+      break;
+    }
+  }
 };
 
 const stagingDir = (pack: string) => dataPath('run', '暂存', 'terrain', pack);
@@ -75,15 +118,17 @@ export const newStaging = (pack: string) => {
   return { dir, 放: () => releaseLock(lockPath) };
 };
 
-/** 暂存目录写完：算指纹、改名成 <根>/<包>/<版本>/（同样内容的版本已经有了就丢掉暂存）。根默认是数据根 terrain/，试做的包可以放别处（transcode --to）。返回版本和是不是新写的 */
+/** 暂存目录写完：算指纹、改名成 <根>/<包>/<版本>/（同样内容的版本已经有了就丢掉暂存；新版本落盘后顺手与同包兄弟版本 APFS 共享相同块文件）。返回版本和是不是新写的 */
 export const release = (pack: string, dir: string, root = terrainRoot()) => {
-  const fingerprint = dirFingerprint(dir);
-  const dest = path.join(root, pack, fingerprint);
+  const { fingerprint, fileShas } = dirFingerprintWithFiles(dir);
+  const packRoot = path.join(root, pack);
+  const dest = path.join(packRoot, fingerprint);
   const existed = fs.existsSync(dest);
   if (existed) fs.rmSync(dir, { recursive: true, force: true });
   else {
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.mkdirSync(packRoot, { recursive: true });
     fs.renameSync(dir, dest);
+    dedupTerrainAgainstSiblings(dest, packRoot, fileShas);
   }
   return { version: fingerprint, 目录: dest, existed };
 };

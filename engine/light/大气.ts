@@ -7,6 +7,7 @@
 // 接入：<Atmosphere /> 放进画布打开；带雾的材质（lib/高度雾.ts 的 fog_* 着色块）、屏幕AO 第 2 遍、云（大气/云.ts）、穹顶读这里的共用 uniform。
 // 坐标：GLSL 里是 three 的世界坐标（Y 朝上），JS 接口和天色图按场景坐标（Z 朝上）。高度起点 = 海平面 = 世界 y 0。
 import * as THREE from 'three';
+import { neutralDisplayGlsl } from '../core/色调映射.ts';
 import { skyColorMap } from './天/天色图.ts';
 
 // 画面增益：Photon 的天色在它自己的曝光下出色，我们是 three 的 NeutralToneMapping、曝光 1，按天顶、天边的画面值对到参考视频
@@ -69,10 +70,10 @@ const texel = (data: Float32Array, u: number, v: number, w: number, out: number[
     out[2] += data[offset + 2] * weight;
   }
 };
+const cr = Math.cos((2 * Math.PI) / 180);
+const sr = Math.sin((2 * Math.PI) / 180);
 // 太阳附近米氏前向的那一圈：atmosphere.glsl 用的 klein_nishina / cornette-shanks 面光源版本（太阳角半径 2°）
 const miePhase = (nu: number, g: number) => {
-  const cr = Math.cos((2 * Math.PI) / 180);
-  const sr = Math.sin((2 * Math.PI) / 180);
   const mu = nu > cr ? 1 : nu * cr + Math.sqrt(Math.max(0, 1 - nu * nu)) * sr;
   const gg = g * g;
   return ((1 - gg) * (1 + mu * mu)) / (Math.PI * (1 + gg - 2 * g * mu) ** 1.5 * 4 * (1 + (1 + 2 * gg) / 3));
@@ -89,21 +90,25 @@ const R2020_TO_XYZ = [
   [0.2627066, 0.6779996, 0.0592938],
   [0, 0.0280728, 1.0608437],
 ];
-const M2020_709 = mul3(XYZ_TO_709, R2020_TO_XYZ);
-const LUMA_2020 = [0.2627066, 0.6779996, 0.0592938];
+export const ATMO_M2020_709 = mul3(XYZ_TO_709, R2020_TO_XYZ);
+export const ATMO_LUMA_2020 = [0.2627066, 0.6779996, 0.0592938] as const;
 const LUMA_709 = [0.2126, 0.7152, 0.0722];
+// 太阳周围米氏光晕压到 0.3（用户 10-15 嫌眩光太大、看不出方形太阳）：Photon 靠自动曝光压暗太阳附近，我们是固定曝光 + 上面的增益，原样的光晕几度内全冲成白的
+export const ATMO_MIE_HALO = 0.3;
+export const ATMO_GEOM = { R, Ri, Ro, Hh, rho, shellThick, musA, cr, sr } as const;
+const M2020_709 = ATMO_M2020_709;
+const LUMA_2020 = ATMO_LUMA_2020;
+const MIE_HALO = ATMO_MIE_HALO;
 // atmosphere_post_processing：饱和度 × 1.1
-const saturate11 = (c: number[], luma: number[]) => {
+const saturate11 = (c: number[], luma: readonly number[]) => {
   const l = c[0] * luma[0] + c[1] * luma[1] + c[2] * luma[2];
   return c.map((x) => l + (x - l) * 1.1);
 };
 const to709 = (c: number[]) => M2020_709.map((row) => row[0] * c[0] + row[1] * c[1] + row[2] * c[2]);
 
 const scratch = [0, 0, 0];
-// 太阳周围米氏光晕压到 0.3（用户 10-15 嫌眩光太大、看不出方形太阳）：Photon 靠自动曝光压暗太阳附近，我们是固定曝光 + 上面的增益，原样的光晕几度内全冲成白的
-const MIE_HALO = 0.3;
 // 地面看出去的天色（线性 Rec.709，含 Photon 的 ×7 和 ATMO_GAIN）。ν = 视线·太阳，μ = 视线仰角正弦，μs = 太阳仰角正弦
-const skyRadiance = (data: Float32Array, nu: number, mu: number, mus: number) => {
+export const skyRadiance = (data: Float32Array, nu: number, mu: number, mus: number) => {
   const hm = -0.01 + 0.04 * (() => {
     const t = Math.min(Math.max((mus + 0.05) / 0.15, 0), 1);
     return t * t * (3 - 2 * t);
@@ -173,12 +178,12 @@ export const atmoOn = () => atmoPVec.x > 0.5;
 // 打开时的其余状态：天色图（等距柱状，场景坐标：u = 方位 atan2(y, x) / 2π + 0.5，v = 0.5 + 0.5 sign(z) √|z|，地平线附近行密）、
 // 水面反射的 8 档天色、云所在高度的日光
 // cloudLight：只开云时（<CloudOnlyAtmosphere />）云用的日光，不按高度变
-type AtmoState = { sky: THREE.DataTexture | null; sun: number[]; skyKey: string; waterBands: THREE.Color[]; ambient: number[]; clouds: CloudTextures | null; cloudsOnly: boolean; cloudLight: number[] | null };
-export const atmosphere: AtmoState = { sky: null, sun: [0, 0, 1], skyKey: '', waterBands: [], ambient: [0, 0, 0], clouds: null, cloudsOnly: false, cloudLight: null };
+type AtmoState = { sky: THREE.DataTexture | null; skyOwned: boolean; sun: number[]; skyKey: string; waterBands: THREE.Color[]; ambient: number[]; clouds: CloudTextures | null; cloudsOnly: boolean; cloudLight: number[] | null };
+export const atmosphere: AtmoState = { sky: null, skyOwned: true, sun: [0, 0, 1], skyKey: '', waterBands: [], ambient: [0, 0, 0], clouds: null, cloudsOnly: false, cloudLight: null };
 export const atmoLightAt = (h: number) => atmosphere.cloudLight ?? sunlightAt(atmosphere.sun, h);
 // 要不要画 Photon 的云：大气打开，或只开云
 export const photonCloudsOn = () => atmoOn() || atmosphere.cloudsOnly;
-// 关掉大气和只开云（大气组件.tsx 的写入槽卸载时复位用）
+// 关掉大气和只开云（写入槽卸载时复位用）
 export const disableAtmosphere = () => {
   atmoPVec.x = 0;
   atmosphere.cloudsOnly = false;
@@ -187,19 +192,32 @@ export const disableAtmosphere = () => {
 const WATER_ELEV = [0, 0.05, 0.1, 0.15, 0.2, 0.28, 0.4, 1];
 // 天色图 2048×1024（太阳附近光晕的亮度在一两度里变化很快，512×256 时线性插值露出一格一格的纹）：天/天色图.ts，和这里 skyRadiance 逐像素算逐位相同
 const buildSky = (data: Float32Array, sun: number[]) => skyColorMap(data, sun, ATMO_GAIN);
+export type ApplyAtmosphereSky = {
+  keyPrefix?: string;
+  /** 自定义天色图构造（如 GPU 展开离屏目标纹理），external=true 时不由大气状态 dispose */
+  buildSky?: (sun: number[]) => { texture: THREE.DataTexture; external?: boolean };
+};
 // 全开：按太阳方向展开天色图等（同一方向只展开一次）、写共用 uniform，打开开关。data = 散射表
-export const applyAtmosphere = (data: Float32Array, sunIn: [number, number, number], far: number) => {
-  const l = Math.hypot(...sunIn);
-  const sun = sunIn.map((x) => x / l);
-  const key = sun.join(',');
+export const applyAtmosphere = (data: Float32Array, sunIn: readonly number[], far: number, skyOpts?: ApplyAtmosphereSky) => {
+  const l = Math.hypot(sunIn[0]!, sunIn[1]!, sunIn[2]!);
+  const sun = [sunIn[0]! / l, sunIn[1]! / l, sunIn[2]! / l];
+  const key = (skyOpts?.keyPrefix ?? '') + sun.join(',');
   if (atmosphere.skyKey !== key) {
-    atmosphere.sky?.dispose();
-    atmosphere.sky = buildSky(data, sun);
+    if (skyOpts?.buildSky) {
+      const built = skyOpts.buildSky(sun);
+      if (atmosphere.skyOwned && atmosphere.sky !== built.texture) atmosphere.sky?.dispose();
+      atmosphere.sky = built.texture;
+      atmosphere.skyOwned = !built.external;
+    } else {
+      if (atmosphere.skyOwned) atmosphere.sky?.dispose();
+      atmosphere.sky = buildSky(data, sun);
+      atmosphere.skyOwned = true;
+    }
     atmosphere.skyKey = key;
     atmosphere.sun = sun;
     for (let i = 0; i < HOR_N; i++) {
       const az = (i / HOR_N - 0.5) * 2 * Math.PI;
-      const c = skyRadiance(data, Math.cos(az) * sun[0] + Math.sin(az) * sun[1], 0, sun[2]);
+      const c = skyRadiance(data, Math.cos(az) * sun[0]! + Math.sin(az) * sun[1]!, 0, sun[2]!);
       atmoHorArr.set(c, i * 3);
     }
     atmosphere.waterBands = WATER_ELEV.map((mu) => {
@@ -207,7 +225,7 @@ export const applyAtmosphere = (data: Float32Array, sunIn: [number, number, numb
       const acc = [0, 0, 0];
       for (let i = 0; i < HOR_N; i++) {
         const az = (i / HOR_N) * 2 * Math.PI;
-        const c = skyRadiance(data, ch * (Math.cos(az) * sun[0] + Math.sin(az) * sun[1]) + mu * sun[2], mu, sun[2]);
+        const c = skyRadiance(data, ch * (Math.cos(az) * sun[0]! + Math.sin(az) * sun[1]!) + mu * sun[2]!, mu, sun[2]!);
         for (let k = 0; k < 3; k++) acc[k] += c[k] / HOR_N;
       }
       return new THREE.Color(acc[0], acc[1], acc[2]);
@@ -248,8 +266,9 @@ export const applyCloudOnly = ({ sun, skyAt, light, ambient, skyKey }: { sun: [n
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.colorSpace = THREE.NoColorSpace;
     tex.needsUpdate = true;
-    atmosphere.sky?.dispose();
+    if (atmosphere.skyOwned) atmosphere.sky?.dispose();
     atmosphere.sky = tex;
+    atmosphere.skyOwned = true;
     atmosphere.skyKey = key;
     atmosphere.sun = s;
     Object.assign(atmoAmbVec, { x: ambient[0], y: ambient[1], z: ambient[2] });
@@ -320,22 +339,8 @@ vec3 atmoHorizon(vec3 v) {
   i0 = ((i0 % ${HOR_N}) + ${HOR_N}) % ${HOR_N};
   return mix(atmoHor[i0], atmoHor[(i0 + 1) % ${HOR_N}], w);
 }
-// three 的 NeutralToneMapping（曝光 1）+ sRGB 编码：线性 → 画面值
-vec3 atmoNeutral(vec3 color) {
-  float x = min(color.r, min(color.g, color.b));
-  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
-  color -= offset;
-  float peak = max(color.r, max(color.g, color.b));
-  if (peak < 0.76) return color;
-  float newPeak = 1.0 - 0.0576 / (peak - 0.52);
-  color *= newPeak / peak;
-  float g = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
-  return mix(color, vec3(newPeak), g);
-}
-vec3 atmoDisp(vec3 L) {
-  vec3 c = clamp(atmoNeutral(max(L, vec3(0.0))), 0.0, 1.0);
-  return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
-}
+// three 的 NeutralToneMapping（曝光 1）+ sRGB 编码：线性 → 画面值（正本在 engine/core/色调映射.ts）
+${neutralDisplayGlsl('atmoDisp', 'atmoNeutral')}
 // 画面值上的雾（材质的雾在出色之后混）：画面 = 出色 × keep + 返回值。keep = 边界雾留下的 × 透过率
 vec3 atmoFogParts(vec3 o, vec3 e, out vec3 keep) {
   vec3 T;

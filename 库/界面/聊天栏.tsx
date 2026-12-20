@@ -19,13 +19,32 @@ export type ChatSpan = { text: string; color?: string };
 // 系统：系统消息带左边竖条（默认带），玩家发言写 false
 export type ChatLine = { text: string | ChatSpan[]; color?: string; startTick: number; system?: boolean };
 
-export const chatLineAlpha = (age: number): { char: number; bottomAlpha: number } | null => {
+export const chatMaxLines = 10;
+export const chatBottomGap = 40;
+export const chatPanelOpacity = 0.5;
+export const chatSystemBarColor = '#D0D0D0'; // GuiMessageTag.system()、systemSinglePlayer() 都是 13684944
+
+/** 原版聊天行在第 age 刻（整数刻）的文字与底板 0～255 不透明度；≤ 3 整行跳过（聊天栏.tsx 与 像素聊天栏.tsx 共用） */
+export const chatLineOpacity255 = (age: number, textOpacityScale = 1): { char: number; bottomAlpha: number } | null => {
   if (age < 0 || age >= 200) return null;
   const k = Math.min(1, Math.max(0, (1 - age / 200) * 10)) ** 2;
-  const textAlpha = Math.trunc(255 * k);
+  const textAlpha = Math.trunc(255 * k * textOpacityScale);
   if (textAlpha <= 3) return null;
-  return { char: textAlpha / 255, bottomAlpha: Math.trunc(255 * k * 0.5) / 255 };
+  return { char: textAlpha, bottomAlpha: Math.trunc(255 * k * chatPanelOpacity) };
 };
+
+export const chatLineAlpha = (age: number): { char: number; bottomAlpha: number } | null => {
+  const op = chatLineOpacity255(age, 1);
+  return op ? { char: op.char / 255, bottomAlpha: op.bottomAlpha / 255 } : null;
+};
+
+/** 筛选当前时刻已进入聊天栏的最新 chatMaxLines 条（同一刻按数组顺序后进在下） */
+export const visibleChatLines = (lines: readonly ChatLine[], tick: number) =>
+  lines
+    .map((line, i) => ({ line, i }))
+    .filter(({ line }) => line.startTick <= tick)
+    .sort((a, b) => b.line.startTick - a.line.startTick || b.i - a.i)
+    .slice(0, chatMaxLines);
 
 // 成就广播进聊天栏的那一行（`PlayerAdvancements.award`，成就开了 announce_to_chat 时发系统消息 chat.type.advancement.<种类>）。
 // 文字照原版 zh_cn（1.20.1 的 assets 索引 5）；标题套 chat.square_brackets「[%s]」，连方括号一起按 `FrameType` 上色：task、goal 绿，challenge 深紫；玩家名不带颜色。
@@ -37,16 +56,9 @@ export const achievementChatLine = (playerName: string, title: string, templateK
   return { text: spans.filter((sp) => sp.text), startTick };
 };
 
-const maxLines = 10;
-
 // 刻：当前时刻（刻，可带小数）；s：GUI 缩放。放在和画面一样大的绝对定位容器里，自己贴左下角
 export const ChatOverlay: React.FC<{ lines: ChatLine[]; 刻: number; s: number }> = ({ lines, 刻: tick, s }) => {
-  // 同一刻进来的按数组顺序，后进的更新、在下面
-  const enteredLines = lines
-    .map((line, i) => ({ line, i }))
-    .filter(({ line }) => line.startTick <= tick)
-    .sort((a, b) => b.line.startTick - a.line.startTick || b.i - a.i)
-    .slice(0, maxLines);
+  const enteredLines = visibleChatLines(lines, tick);
   const fs = 8.6 * s;
   return (
     <>
@@ -55,7 +67,7 @@ export const ChatOverlay: React.FC<{ lines: ChatLine[]; 刻: number; s: number }
         if (!a) return null;
         const spans = typeof line.text === 'string' ? [{ text: line.text }] : line.text;
         return (
-          <div key={i} style={{ position: 'absolute', left: 0, bottom: (40 + lineIndex * 9) * s, width: 332 * s, height: 9 * s, background: `rgba(0,0,0,${a.bottomAlpha})` }}>
+          <div key={i} style={{ position: 'absolute', left: 0, bottom: (chatBottomGap + lineIndex * 9) * s, width: 332 * s, height: 9 * s, background: `rgba(0,0,0,${a.bottomAlpha})` }}>
             {line.system !== false && <div style={{ position: 'absolute', left: 0, top: 0, width: 2 * s, height: 9 * s, background: `rgba(208,208,208,${a.char})` }} />}
             {/* 原版文字从行顶往下 1 像素起画，字形占下面 8 像素 */}
             <div style={{ position: 'absolute', left: 4 * s, top: s, height: 8 * s, display: 'flex', alignItems: 'center', opacity: a.char }}>

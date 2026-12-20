@@ -29,24 +29,36 @@ const quad = (() => {
 })();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+const copyMaterial = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  vertexShader: vertex,
+  fragmentShader: copyFragment,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: { fieldTex: { value: null as THREE.DataTexture | null } },
+});
+const copyScene = (() => {
+  const s = new THREE.Scene();
+  const m = new THREE.Mesh(quad, copyMaterial);
+  m.frustumCulled = false;
+  s.add(m);
+  return s;
+})();
+
 /** 一层的级场抄进 target */
 export const writeProbes = (gl: THREE.WebGLRenderer, recv: LightWindow, field: Float32Array, target: THREE.WebGLRenderTarget) => {
   const fieldTex = new THREE.DataTexture(field, recv.W, recv.H * recv.D, THREE.RGBAFormat, THREE.FloatType);
   fieldTex.minFilter = fieldTex.magFilter = THREE.NearestFilter;
   fieldTex.generateMipmaps = false;
   fieldTex.needsUpdate = true;
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex, fragmentShader: copyFragment, depthTest: false, depthWrite: false, uniforms: { fieldTex: { value: fieldTex } } });
-  const mesh = new THREE.Mesh(quad, material);
-  mesh.frustumCulled = false;
-  const scene = new THREE.Scene();
-  scene.add(mesh);
+  copyMaterial.uniforms.fieldTex!.value = fieldTex;
   const prevTarget = gl.getRenderTarget();
   try {
     gl.setRenderTarget(target);
-    gl.render(scene, camera);
+    gl.render(copyScene, camera);
   } finally {
     gl.setRenderTarget(prevTarget);
-    material.dispose();
+    copyMaterial.uniforms.fieldTex!.value = null;
     fieldTex.dispose();
   }
 };

@@ -29,7 +29,8 @@ import { writeFingerprint, markUsed } from '../渲/母版.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, renderLabel, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
-import { encoderArgsOverride, frameTimeoutMs } from '../渲/设置.ts';
+import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { renderSegmentMedia } from '../渲/出媒体.ts';
 import { videoInfo } from '../渲/探测.ts';
 
 export { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
@@ -91,12 +92,14 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
   );
   // 材质包按段选的一组一个打包（资产锁.ts）；不按段选的只有一组
   await backend.perResourcePackGroup(workRoot(), toRender, (r) => r.segment.key, (group) => backend.openSession(level, async (h) => {
+    const audioCache = new AudioDecodeCache();
+    try {
     for (const r of group) {
       const segKey = r.segment.key;
       const composition = findComposition(h, r.segment, allSegments);
       const label = renderLabel(segKey, level);
       await measureStage(opts.runRecord.stage, label, '等求解缓存', waitSolveCacheWrites);
-      const env = await withPagePlan(r.segment, segRenderEnv(segKey, r.pictureFingerprint.items.terrain), r.params, wholeSegFrames(composition.durationInFrames));
+      const env = await withPagePlan(r.segment, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(segKey, r.pictureFingerprint.items.terrain) }, r.params, wholeSegFrames(composition.durationInFrames));
       const queueStartMs = Date.now();
       const loadLimit = resolveFilmLoadLimit(opts.loadLimit);
       const detail = await backend.passRenderGate(async () => {
@@ -114,33 +117,22 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
             const cleanupSound = registerTempFile(soundTempFile);
             try {
               await writeTo(r.画面, segKey, r.pictureFingerprint.fingerprint, async (tmp) => {
-                holder.detail = await measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({
-                  separateAudioTo: soundTempFile,
-                  audioCodec: p.audioCodec,
+                const { result: detailResult } = await renderSegmentMedia({
+                  segment: r.segment,
+                  workDir: workRoot(),
                   serveUrl: h.serveUrl,
                   composition,
-                  outputLocation: tmp,
-                  inputProps: p.inputProps,
+                  browser: h.browser,
+                  params: p,
                   envVariables: env,
-                  puppeteerInstance: h.browser,
-                  chromiumOptions: { gl: p.gl },
-                  codec: p.codec,
-                  crf: p.crf,
-                  x264Preset: p.x264Preset,
-                  encodingMaxRate: p.encodingMaxRate,
-                  encodingBufferSize: p.encodingBufferSize,
-                  colorSpace: p.colorSpace,
-                  pixelFormat: p.pixelFormat,
-                  muted: p.muted,
-                  imageFormat: p.imageFormat,
-                  jpegQuality: p.jpegQuality,
-                  scale: p.scale,
-                  concurrency: p.concurrency,
-                  ffmpegOverride: encoderArgsOverride(p),
-                  timeoutInMilliseconds: frameTimeoutMs,
-                  overwrite: true,
-                  ...hooks,
-                }));
+                  outputLocation: tmp,
+                  audioLocation: soundTempFile,
+                  audioFrameRange: [0, r.outputFrames - 1],
+                  separateAudioFallback: true,
+                  audioCache,
+                  runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks })),
+                });
+                holder.detail = detailResult;
                 const frameCountStartMs = Date.now();
                 const frameCount = videoInfo(tmp).frameCount;
                 recordPhase(opts.runRecord.stage, label, '查帧数', frameCountStartMs, (Date.now() - frameCountStartMs) / 1000);
@@ -161,16 +153,19 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
           recordTiming(label, t0, elapsedSec, code, `anim film ${segKey}`);
           if (code === 0) console.log(`   ${segKey}：${elapsedSec.toFixed(0)} 秒 → ${r.画面}、${path.basename(r.sound)}`);
         }
-        // 段签在闸里当场派生（要解一遍切片；不计进耗时表）：之后 verify、认指纹 不用再解
-        const segStampStartMs = Date.now();
-        const segStamp = await deriveSegStamp(r, { derive: '渲染', 计时: { 收: opts.runRecord.stage, label: label } });
-        if (segStamp.自查?.verdict === '漂移') opts.runRecord.log('警告', driftHint(segKey, segStamp.自查));
-        recordPhase(opts.runRecord.stage, label, '段签', segStampStartMs, (Date.now() - segStampStartMs) / 1000);
         deleteOld('母版', segKey, level, currentFingerprints(r), { runRecord: opts.runRecord });
         return holder.detail;
       }, undefined, {}, { kind: 'render', work: workName(), segment: segKey, level: level, frameCount: r.outputFrames, itemCount: toRender.length, canYield: toRender.length > 1, ...(loadLimit > 0 ? { needsLoad: true, loadLimit } : {}), purpose: process.env.ANIM_PURPOSE ?? '产出' });
+      // 段签派生（只读已落盘切片与 wav、只写段签目录）放在渲染闸外跑，尽早释放渲染闸给同机等待的任务
+      const segStampStartMs = Date.now();
+      const segStamp = await deriveSegStamp(r, { derive: '渲染', 计时: { 收: opts.runRecord.stage, label: label } });
+      if (segStamp.自查?.verdict === '漂移') opts.runRecord.log('警告', driftHint(segKey, segStamp.自查));
+      recordPhase(opts.runRecord.stage, label, '段签', segStampStartMs, (Date.now() - segStampStartMs) / 1000);
       await detail?.writeOut(opts.runRecord.stage, { fingerprint: r.pictureFingerprint.fingerprint.slice(0, 16) });
       opts.runRecord.artifacts.push(r.画面, r.sound);
+    }
+    } finally {
+      audioCache.clear();
     }
   }, opts.runRecord, { preload: group.map((r) => r.segment.key) }));
   return outputs;

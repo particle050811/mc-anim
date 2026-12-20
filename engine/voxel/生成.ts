@@ -17,6 +17,10 @@ export type VoxelSource = {
   // 预取：要用的区段（这一帧的，或照加载计划替后几帧备的），没取到的开始取，返回取齐的 Promise；都在手上返回 undefined（体素世界据此决定同步建还是先等）。
   // 预取不记地形用量：画面真用到的由体素世界另调 `recordUse`（照计划备的不一定是这个世界画的，同一个包的计划是各画布并起来的）
   sections: (section: SectionId) => VoxelGrid | null;
+  /** 按页面计划即时释放本页不再使用的解压区段与体素块，降低峰值内存 */
+  evictDone?: (isDone: (sectionKey: string) => boolean) => void;
+  /** 本机磁盘区段网格缓存键（确定性纯函数：地形包版本 + 挖洞/平整/水位 + 区段键 + 实心树叶），缺省不走盘缓存 */
+  meshCacheKey?: (section: SectionId) => string;
   prefetch?: (qs: SectionId[]) => Promise<void> | undefined;
   // 导入包可在前一批建网时继续解下一批。返回的读取器按 qs 顺序每次交出一块，空区段返回 null。
   openStream?: (this: VoxelSource, qs: SectionId[]) => () => Promise<VoxelGrid | null>;

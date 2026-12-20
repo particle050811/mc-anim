@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Ghost } from '../../engine/model/parts.tsx';
 import { KATANA_BLOOM_LAYER, useKatanaBloom } from './拔刀剑泛光.tsx';
 import { lerp } from '../../engine/core/数学.ts';
+import { liftForNeutral } from '../../engine/core/色调映射.ts';
 import { BLADE_ARC, PART_Z, bend, bladeCenterY } from './拔刀剑刀身.ts';
 
 type P2 = [number, number];
@@ -41,12 +42,7 @@ export const sheathCenterY = sayaBend;
 export const SHEATHED_BLADE = new THREE.Matrix4().makeTranslation(0, 0, -PART_Z.tsuba);
 
 // ---------- 颜色 ----------
-// 场景用 NeutralToneMapping，会从暗色里再减一份"镜面反射底色"，深紫的鞘、柄会被压黑；和 李樱.tsx 一样先把这份底色加回去
-const liftForNeutral = (rgb: [number, number, number]): [number, number, number] => {
-  const x = Math.min(...rgb);
-  const lift = (x < 0.04 ? 0.4 * Math.sqrt(x) : x + 0.04) - x;
-  return [rgb[0] + lift, rgb[1] + lift, rgb[2] + lift];
-};
+// 场景用 NeutralToneMapping，会从暗色里再减一份"镜面反射底色"，深紫的鞘、柄会被压黑；共用 engine/core/色调映射.ts 的 liftForNeutral
 const colorCache = new Map<string, [number, number, number]>();
 const lin = (hex: string) => {
   let color = colorCache.get(hex);

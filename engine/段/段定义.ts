@@ -81,14 +81,9 @@ export type SegmentDef = {
   overlay?: readonly OverlayDef[];
 };
 
-export const defineSeg = (d: SegmentDef): SegmentDef => {
-  if (!(d.sec > 0) || Math.abs(d.sec * segFps - Math.round(d.sec * segFps)) > segFps * msTolerance) throw new Error(`段长 ${d.sec} 秒要是正数、落在 1/${segFps} 秒的格上（写到毫秒）`);
-  const segLengthSec = segDurSec(d);
-  if (d.sceneWindow && Math.abs(d.sceneWindow.endSec - d.sceneWindow.startSec - segLengthSec) >= 1 / segFps) {
-    throw new Error(`场窗口 [${d.sceneWindow.startSec}, ${d.sceneWindow.endSec}) 有 ${d.sceneWindow.endSec - d.sceneWindow.startSec} 秒，段长是 ${segLengthSec} 秒`);
-  }
-  if (d.continuous && !d.sceneWindow) throw new Error('标了 连续 的段要写 场窗口，才查得了和上一段接没接上');
-  for (const c of d.sound ?? []) {
+/** 校验一段的声音 cue 合法性（段定义与惰性窗口段共用） */
+export const validateSoundCues = (sound: readonly SoundCue[] | undefined, segLengthSec: number): void => {
+  for (const c of sound ?? []) {
     if ((c.lines === undefined) === (c.asset === undefined)) throw new Error(`声音 cue（第 ${c.sec} 秒）要写 台词 或 资产，二选一`);
     const cueName = `声音 cue（第 ${c.sec} 秒 ${c.lines ?? c.asset}）`;
     // 开口可以早于段尾任意处；从哪一刻起放的（资产、接上段）连同长度都要在段内
@@ -108,6 +103,16 @@ export const defineSeg = (d: SegmentDef): SegmentDef => {
     }
     if (c.fadeOutSec !== undefined && (!(c.fadeOutSec > 0) || c.fadeOutSec > c.长秒 + msTolerance)) throw new Error(`${cueName}：淡出秒 ${c.fadeOutSec} 要是正数、不超过长秒`);
   }
+};
+
+export const defineSeg = (d: SegmentDef): SegmentDef => {
+  if (!(d.sec > 0) || Math.abs(d.sec * segFps - Math.round(d.sec * segFps)) > segFps * msTolerance) throw new Error(`段长 ${d.sec} 秒要是正数、落在 1/${segFps} 秒的格上（写到毫秒）`);
+  const segLengthSec = segDurSec(d);
+  if (d.sceneWindow && Math.abs(d.sceneWindow.endSec - d.sceneWindow.startSec - segLengthSec) >= 1 / segFps) {
+    throw new Error(`场窗口 [${d.sceneWindow.startSec}, ${d.sceneWindow.endSec}) 有 ${d.sceneWindow.endSec - d.sceneWindow.startSec} 秒，段长是 ${segLengthSec} 秒`);
+  }
+  if (d.continuous && !d.sceneWindow) throw new Error('标了 连续 的段要写 场窗口，才查得了和上一段接没接上');
+  validateSoundCues(d.sound, segLengthSec);
   const layerNames = new Set<string>();
   for (const l of d.overlay ?? []) {
     if (!/^叠层[^/]*\.tsx$/.test(l.entry)) throw new Error(`叠层 ${l.name} 的入口 ${l.entry} 要是本段目录下的 叠层*.tsx（作品的 注册.tsx 只收这个名字）`);

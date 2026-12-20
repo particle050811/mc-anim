@@ -2,6 +2,7 @@
 // 做法：镜头四周按级读成几层 3D 格子（`cascades`，粗的在外、细的在里），每层从发光格往外做光照级洪水填充：26 邻按欧氏步长（1、√2、√3 格 × 格宽）每米减一级，
 // 几路取最大，光斑近似圆；墙挡光、会绕过拐角，没有影子（原版光照本来也不投影）。显卡上只把这张级场抄进探针图（光体探针.ts），着色时过原版亮度曲线（光体着色.ts）。
 import { blockNames, blockProps, defaultBlockTable, faceTable, voxelCount, voxelFromState } from '../voxel/真实方块表.ts';
+import { paddedSectionCols, type SectionData } from '../voxel/区段包.ts';
 import { sectionCells } from '../voxel/区段.ts';
 import type { VoxelGrid } from '../voxel/生成.ts';
 
@@ -93,6 +94,59 @@ export const sectionCodes = (g: VoxelGrid, z0: number, D: number): Uint8Array =>
   return out;
 };
 
+/** 无挖框、无整平时直接从游程编码的区段数据解出核心 64 × 64 列格码，省去中间 66×66 体素数组与群系色表，与 sectionCodes(sectionToVoxels(...)) 逐字节相同 */
+export const sectionCodesFromData = (data: SectionData, stateToVoxel: Uint16Array, z0: number, D: number): Uint8Array => {
+  const n = sectionCells;
+  const nn = n * n;
+  const cols = paddedSectionCols;
+  const out = new Uint8Array(nn * D);
+  const palCount = data.palette.length >> 1;
+  const pal = new Uint8Array(palCount);
+  for (let idx = 0; idx < palCount; idx++) pal[idx] = cellCode[stateToVoxel[data.palette[idx * 2]!]!] ?? 0;
+  const cellM = 2 ** data.L;
+  const k0 = Math.round((data.kBottom * cellM - z0) / cellM);
+  const opaqueLayers = Math.min(D, k0);
+  if (opaqueLayers > 0) out.fill(CODE_OPAQUE, 0, opaqueLayers * nn);
+  const airCode = pal[0] ?? 0;
+  if (airCode !== 0) {
+    const startZ = Math.max(0, k0);
+    const endZ = Math.min(D, data.nz + k0);
+    if (startZ < endZ) out.fill(airCode, startZ * nn, endZ * nn);
+  }
+  const { runCounts, paletteIndex, runLengths, nz } = data;
+  let run = 0;
+  // 跳过第 0 行邻圈
+  for (let x = 0; x < cols; x++) run += runCounts[x]!;
+  for (let y = 0; y < n; y++) {
+    const rowCol = (y + 1) * cols;
+    // 跳过左邻圈
+    run += runCounts[rowCol]!;
+    const outRow = y * n;
+    for (let x = 0; x < n; x++) {
+      const count = runCounts[rowCol + x + 1]!;
+      let z = nz;
+      const runEnd = run + count;
+      const colOff = outRow + x;
+      for (; run < runEnd; run++) {
+        const pIdx = paletteIndex[run]!;
+        const zNext = z - runLengths[run]!;
+        if (pIdx) {
+          const code = pal[pIdx]!;
+          if (code !== airCode) {
+            const ka = zNext + k0 > 0 ? zNext + k0 : 0;
+            const kb = z + k0 < D ? z + k0 : D;
+            for (let k = ka; k < kb; k++) out[k * nn + colOff] = code;
+          }
+        }
+        z = zNext;
+      }
+    }
+    // 跳过右邻圈
+    run += runCounts[rowCol + cols - 1]!;
+  }
+  return out;
+};
+
 /** 把各区段的格码拼成窗口的格码；拿不到的区段（包里没有）当空气 */
 export const fillWindow = (w: LightWindow, codesOf: (i: number, j: number) => Uint8Array | null): Uint8Array => {
   const { W, H, D } = w;
@@ -163,61 +217,192 @@ export const levelField = (src: LayerCodes, metersPerLevel = 1): Float32Array =>
   const cell = cellOf(w);
   const val = new Int16Array(N);
   const from = new Uint8Array(N);
-  const steps: { dx: number; dy: number; dz: number; cost: number }[] = [];
-  for (let dz = -1; dz <= 1; dz++)
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const m = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
-        if (m === 0) continue;
-        steps.push({ dx, dy, dz, cost: Math.max(1, Math.round((cell * Math.sqrt(m) * U) / metersPerLevel)) });
-      }
+  const c1 = Math.max(1, Math.round((cell * U) / metersPerLevel));
+  const c2 = Math.max(1, Math.round((cell * Math.SQRT2 * U) / metersPerLevel));
+  const c3 = Math.max(1, Math.round((cell * Math.sqrt(3) * U) / metersPerLevel));
   const maxV = 15 * U;
-  const buckets: number[][] = Array.from({ length: maxV + 1 }, () => []);
+  // 每桶用按需翻倍的 Int32Array 存格下标，顺序读写无装箱；排完一桶立刻释放
+  const bucketBuf: (Int32Array | null)[] = new Array(maxV + 1).fill(null);
+  const bucketLen = new Int32Array(maxV + 1);
+  const pushBucket = (nv: number, idx: number) => {
+    let buf = bucketBuf[nv];
+    const len = bucketLen[nv]!;
+    if (!buf) {
+      buf = new Int32Array(256);
+      bucketBuf[nv] = buf;
+    } else if (len === buf.length) {
+      const next = new Int32Array(len << 1);
+      next.set(buf);
+      bucketBuf[nv] = buf = next;
+    }
+    buf[len] = idx;
+    bucketLen[nv] = len + 1;
+  };
   for (let i = 0; i < N; i++) {
     const c = codes[i]!;
     if (c < 2) continue;
-    const col = colors[(c & (EMIT_OPAQUE - 1)) - 2]!;
-    const v = Math.round(15 * U * Math.max(col[0]!, col[1]!, col[2]!));
+    const base = c & (EMIT_OPAQUE - 1);
+    const col = colors[base - 2]!;
+    const v = Math.round(maxV * Math.max(col[0]!, col[1]!, col[2]!));
     if (v <= val[i]!) continue;
     val[i] = v;
-    from[i] = c & (EMIT_OPAQUE - 1);
-    buckets[v]!.push(i);
+    from[i] = base;
+    pushBucket(v, i);
   }
-  for (let v = maxV; v > 0; v--) {
-    const list = buckets[v]!;
-    for (let n = 0; n < list.length; n++) {
-      const i = list[n]!;
-      if (val[i] !== v) continue;
-      const x = i % W, y = ((i - x) / W) % H, z = (i - x - y * W) / WH;
-      for (const s of steps) {
-        const nv = v - s.cost;
-        if (nv <= 0) continue;
-        const xx = x + s.dx, yy = y + s.dy, zz = z + s.dz;
-        if (xx < 0 || yy < 0 || zz < 0 || xx >= W || yy >= H || zz >= D) continue;
-        const j = (zz * H + yy) * W + xx;
-        if (isBlocking(codes[j]!) || nv <= val[j]!) continue;
-        if (s.dx && (s.dy || s.dz) && isBlocking(codes[i + s.dx]!)) continue;
-        if (s.dy && (s.dx || s.dz) && isBlocking(codes[i + s.dy * W]!)) continue;
-        if (s.dz && (s.dx || s.dy) && isBlocking(codes[i + s.dz * WH]!)) continue;
-        val[j] = nv;
-        from[j] = from[i]!;
-        buckets[nv]!.push(j);
+  const relaxDiag = (j: number, nv: number, srcFrom: number) => {
+    if (nv <= val[j]!) return;
+    const cj = codes[j]!;
+    if (cj === CODE_OPAQUE || cj >= EMIT_OPAQUE) return;
+    val[j] = nv;
+    from[j] = srcFrom;
+    pushBucket(nv, j);
+  };
+  if (c1 < c2 && c2 < c3) {
+    // 6 个直邻、12 个棱邻、8 个角邻步长严格递增，分别落入三个不交桶，在各自桶内保持原 (dz, dy, dx) 顺序与原版逐位一致；
+    // 先算 6 个直邻的越界+不挡光标志，省去重复查格码并整片跳过贴墙斜邻
+    for (let v = maxV; v > c1; v--) {
+      const buf = bucketBuf[v];
+      if (!buf) continue;
+      const len = bucketLen[v]!;
+      const nv1 = v - c1;
+      const nv2 = v - c2;
+      const nv3 = v - c3;
+      for (let n = 0; n < len; n++) {
+        const i = buf[n]!;
+        if (val[i] !== v) continue;
+        const srcFrom = from[i]!;
+        const z = (i / WH) | 0;
+        const rem = i - z * WH;
+        const y = (rem / W) | 0;
+        const x = rem - y * W;
+        const iZM = i - WH;
+        const iYM = i - W;
+        const iXM = i - 1;
+        const iXP = i + 1;
+        const iYP = i + W;
+        const iZP = i + WH;
+        const bZM = z > 0 && codes[iZM]! !== CODE_OPAQUE && codes[iZM]! < EMIT_OPAQUE;
+        const bYM = y > 0 && codes[iYM]! !== CODE_OPAQUE && codes[iYM]! < EMIT_OPAQUE;
+        const bXM = x > 0 && codes[iXM]! !== CODE_OPAQUE && codes[iXM]! < EMIT_OPAQUE;
+        const bXP = x + 1 < W && codes[iXP]! !== CODE_OPAQUE && codes[iXP]! < EMIT_OPAQUE;
+        const bYP = y + 1 < H && codes[iYP]! !== CODE_OPAQUE && codes[iYP]! < EMIT_OPAQUE;
+        const bZP = z + 1 < D && codes[iZP]! !== CODE_OPAQUE && codes[iZP]! < EMIT_OPAQUE;
+        if (bZM && nv1 > val[iZM]!) { val[iZM] = nv1; from[iZM] = srcFrom; pushBucket(nv1, iZM); }
+        if (bYM && nv1 > val[iYM]!) { val[iYM] = nv1; from[iYM] = srcFrom; pushBucket(nv1, iYM); }
+        if (bXM && nv1 > val[iXM]!) { val[iXM] = nv1; from[iXM] = srcFrom; pushBucket(nv1, iXM); }
+        if (bXP && nv1 > val[iXP]!) { val[iXP] = nv1; from[iXP] = srcFrom; pushBucket(nv1, iXP); }
+        if (bYP && nv1 > val[iYP]!) { val[iYP] = nv1; from[iYP] = srcFrom; pushBucket(nv1, iYP); }
+        if (bZP && nv1 > val[iZP]!) { val[iZP] = nv1; from[iZP] = srcFrom; pushBucket(nv1, iZP); }
+        if (nv2 > 0) {
+          if (bZM) {
+            if (bYM) relaxDiag(iZM - W, nv2, srcFrom);
+            if (bXM) relaxDiag(iZM - 1, nv2, srcFrom);
+            if (bXP) relaxDiag(iZM + 1, nv2, srcFrom);
+            if (bYP) relaxDiag(iZM + W, nv2, srcFrom);
+          }
+          if (bYM) {
+            if (bXM) relaxDiag(iYM - 1, nv2, srcFrom);
+            if (bXP) relaxDiag(iYM + 1, nv2, srcFrom);
+          }
+          if (bYP) {
+            if (bXM) relaxDiag(iYP - 1, nv2, srcFrom);
+            if (bXP) relaxDiag(iYP + 1, nv2, srcFrom);
+          }
+          if (bZP) {
+            if (bYM) relaxDiag(iZP - W, nv2, srcFrom);
+            if (bXM) relaxDiag(iZP - 1, nv2, srcFrom);
+            if (bXP) relaxDiag(iZP + 1, nv2, srcFrom);
+            if (bYP) relaxDiag(iZP + W, nv2, srcFrom);
+          }
+          if (nv3 > 0) {
+            if (bZM) {
+              if (bYM) {
+                if (bXM) relaxDiag(iZM - W - 1, nv3, srcFrom);
+                if (bXP) relaxDiag(iZM - W + 1, nv3, srcFrom);
+              }
+              if (bYP) {
+                if (bXM) relaxDiag(iZM + W - 1, nv3, srcFrom);
+                if (bXP) relaxDiag(iZM + W + 1, nv3, srcFrom);
+              }
+            }
+            if (bZP) {
+              if (bYM) {
+                if (bXM) relaxDiag(iZP - W - 1, nv3, srcFrom);
+                if (bXP) relaxDiag(iZP - W + 1, nv3, srcFrom);
+              }
+              if (bYP) {
+                if (bXM) relaxDiag(iZP + W - 1, nv3, srcFrom);
+                if (bXP) relaxDiag(iZP + W + 1, nv3, srcFrom);
+              }
+            }
+          }
+        }
       }
+      bucketBuf[v] = null;
     }
-    buckets[v] = [];
+  } else {
+    const steps: { dx: number; dy: number; dz: number; cost: number }[] = [];
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const m = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+          if (m === 0) continue;
+          steps.push({ dx, dy, dz, cost: m === 1 ? c1 : m === 2 ? c2 : c3 });
+        }
+    for (let v = maxV; v > 0; v--) {
+      const buf = bucketBuf[v];
+      if (!buf) continue;
+      const len = bucketLen[v]!;
+      for (let n = 0; n < len; n++) {
+        const i = buf[n]!;
+        if (val[i] !== v) continue;
+        const z = (i / WH) | 0;
+        const rem = i - z * WH;
+        const y = (rem / W) | 0;
+        const x = rem - y * W;
+        for (const s of steps) {
+          const nv = v - s.cost;
+          if (nv <= 0) continue;
+          const xx = x + s.dx, yy = y + s.dy, zz = z + s.dz;
+          if (xx < 0 || yy < 0 || zz < 0 || xx >= W || yy >= H || zz >= D) continue;
+          const j = (zz * H + yy) * W + xx;
+          if (isBlocking(codes[j]!) || nv <= val[j]!) continue;
+          if (s.dx && (s.dy || s.dz) && isBlocking(codes[i + s.dx]!)) continue;
+          if (s.dy && (s.dx || s.dz) && isBlocking(codes[i + s.dy * W]!)) continue;
+          if (s.dz && (s.dx || s.dy) && isBlocking(codes[i + s.dz * WH]!)) continue;
+          val[j] = nv;
+          from[j] = from[i]!;
+          pushBucket(nv, j);
+        }
+      }
+      bucketBuf[v] = null;
+    }
   }
+  const colorCount = colors.length;
+  const normR = new Float64Array(colorCount);
+  const normG = new Float64Array(colorCount);
+  const normB = new Float64Array(colorCount);
+  for (let c = 0; c < colorCount; c++) {
+    const col = colors[c]!;
+    const l = lum(col[0]!, col[1]!, col[2]!) || 1;
+    normR[c] = col[0]! / l;
+    normG[c] = col[1]! / l;
+    normB[c] = col[2]! / l;
+  }
+  const valScale = new Float64Array(maxV + 1);
+  for (let v = 1; v <= maxV; v++) valScale[v] = v / maxV;
   const out = new Float32Array(N * 4);
-  for (let i = 0; i < N; i++) {
-    if (isBlocking(codes[i]!)) continue;
-    out[i * 4 + 3] = 1;
+  for (let i = 0, o = 0; i < N; i++, o += 4) {
+    const code = codes[i]!;
+    if (code === CODE_OPAQUE || code >= EMIT_OPAQUE) continue;
+    out[o + 3] = 1;
     const v = val[i]!;
     if (!v) continue;
-    const col = colors[from[i]! - 2]!;
-    const l = lum(col[0]!, col[1]!, col[2]!) || 1;
-    const k = v / maxV;
-    out[i * 4] = (col[0]! / l) * k;
-    out[i * 4 + 1] = (col[1]! / l) * k;
-    out[i * 4 + 2] = (col[2]! / l) * k;
+    const c = from[i]! - 2;
+    const k = valScale[v]!;
+    out[o] = normR[c]! * k;
+    out[o + 1] = normG[c]! * k;
+    out[o + 2] = normB[c]! * k;
   }
   return out;
 };

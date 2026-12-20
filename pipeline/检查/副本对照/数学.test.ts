@@ -18,7 +18,6 @@ describe('数学正本和旧副本对得上', () => {
   // 逐字等价的副本已换成 import 正本（11-15 清理），这里只留还在的、和正本有差别的副本
   it('smoothstep01：0～1 里和不夹 t 的副本一样', () => {
     sameOutputs(M.smoothstep01, copyFn('作品/把回忆拼好给你/场/2-门口/归隐她.ts', 'smoothstep'), unitGrid);
-    sameOutputs(M.smoothstep01, copyFn('engine/light/大气/云.ts', 'cubicSmooth'), unitGrid);
   });
   it('hermite：把回忆的 埃尔米特（切线按帧给、另传段长）', () => {
     const hermiteFn = copyFn('作品/把回忆拼好给你/场/2-海上/编排.ts', 'hermite') as (...a: number[]) => number;

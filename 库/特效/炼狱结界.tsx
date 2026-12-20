@@ -14,6 +14,7 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
+import { srgbToLinear as s2l } from '../../engine/core/数学.ts';
 import { revelationCageVanilla, cageSegmentTable } from './炼狱结界线.ts';
 
 const VERT = `
@@ -57,8 +58,6 @@ void main() {
   #include <fog_fragment>
 }
 `;
-
-const s2l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
 export type RevelationCageProps = {
   /** 时间（秒）：原版是 Blaze3D.getTime()，只管转动；0 = 没转 */

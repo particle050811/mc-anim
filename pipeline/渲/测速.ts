@@ -20,7 +20,9 @@ import { findComposition } from './渲.ts';
 import { realBackend, type RenderBackend } from './后端.ts';
 import { segPictureParams, segOutputWindow } from './段产物.ts';
 import { shadingEnvName, type ShadingConfig } from './光影试看.ts';
-import { encoderArgsOverride, frameTimeoutMs } from './设置.ts';
+import { encoderArgsOverride } from './设置.ts';
+import { AudioDecodeCache } from './离线混音.ts';
+import { renderSegmentMedia } from './出媒体.ts';
 import { segRenderEnv, segTerrainNow, trialEnv, trialTerrain, shellTrialMode } from './地形注入.ts';
 import { withPagePlan, wholeSegFrames } from './加载计划.ts';
 import { recordMeasuredFrames, waitTerrainUsageWrites } from './地形用量.ts';
@@ -55,7 +57,7 @@ const browserVersionOf = (exePath: string | undefined) => {
   }
 };
 
-export const bench = async (opts: { segment: string; frame?: [number, number]; level?: RenderLevel; count?: number; verbose?: boolean; logPath?: string; disableSharedMemory?: boolean; browser?: string; noLogCollect?: boolean; keepOutput?: string; shading?: ShadingConfig; backend?: RenderBackend }): Promise<BenchResult> => {
+export const bench = async (opts: { segment: string; frame?: [number, number]; level?: RenderLevel; count?: number; verbose?: boolean; logPath?: string; disableSharedMemory?: boolean; browser?: string; noLogCollect?: boolean; keepOutput?: string; shading?: ShadingConfig; meshCache?: boolean; backend?: RenderBackend }): Promise<BenchResult> => {
   const backend = opts.backend ?? realBackend;
   const level = opts.level ?? '视频';
   const [s] = await selectSegs([opts.segment]);
@@ -88,11 +90,14 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
         await waitTerrainUsageWrites();
       }
       const composition = findComposition({ compositions }, s, allSegments);
-      const env = await withPagePlan(s, { ...segRenderEnv(s.key, segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv(), ...(opts.shading ? { [shadingEnvName]: opts.shading.value } : {}) }, params, wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
+      const env = await withPagePlan(s, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(s.key, segTerrainNow(s, trialTerrain()), shellTrialMode()), ...trialEnv(), ...(opts.shading ? { [shadingEnvName]: opts.shading.value } : {}) }, params, wholeSegFrames(frameRange[1] - frameRange[0] + 1, frameRange[0]));
       const rounds: BenchResult['轮'] = [];
+      const audioCache = new AudioDecodeCache();
+      try {
       for (let i = 0; i < (opts.count ?? 1); i++) {
         if (opts.keepOutput) fs.mkdirSync(opts.keepOutput, { recursive: true });
         const out = path.join(opts.keepOutput ?? os.tmpdir(), `mc-anim-测速-${process.pid}-${i}.mp4`);
+        const outAudio = path.join(os.tmpdir(), `mc-anim-测速-${process.pid}-${i}.wav`);
         const label = `bench:${workName()}/${s.key}:${level}${opts.shading ? `:光影-${opts.shading.name}` : ''}`;
         const queueStartMs=Date.now();
         await backend.passRenderGate(async () => {
@@ -102,32 +107,46 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
           let firstFrameMs = 0, lastFrameAt = 0, lastFrameCount = 0;
           let sharedMemory = false;
           const detail = new DetailCollector(label, frameRange[0]);
-          const run = () => backend.renderMedia({
-              serveUrl: h.serveUrl, composition, outputLocation: out, inputProps: params.inputProps, envVariables: env, puppeteerInstance: h.browser, chromiumOptions: { gl: params.gl },
-              codec: params.codec, muted: params.muted, crf: params.crf, x264Preset: params.x264Preset,
-              encodingMaxRate: params.encodingMaxRate, encodingBufferSize: params.encodingBufferSize, colorSpace: params.colorSpace, pixelFormat: params.pixelFormat,
-              imageFormat: params.imageFormat, jpegQuality: params.jpegQuality, scale: params.scale, concurrency: params.concurrency,
-              timeoutInMilliseconds: frameTimeoutMs, overwrite: true, logLevel: renderLogLevel, frameRange: frameRange,
-              ...(opts.disableSharedMemory ? { disableSharedMemoryCapture: true } : {}),
-              // Remotion 在 FFmpeg 探测和浏览器回退之后才确定输入格式；原样返回参数，只记录实际出帧路径，不靠平台或日志级别猜。
-              ffmpegOverride: ({ type, args }) => {
-                if (type === 'pre-stitcher') sharedMemory = args.some((arg, k) => arg === '-f' && args[k + 1] === 'remotionshm');
-                return encoderArgsOverride(params)({ args });
+          const run = async () => {
+            await renderSegmentMedia({
+              segment: s,
+              workDir: workRoot(),
+              serveUrl: h.serveUrl,
+              composition,
+              browser: h.browser,
+              params,
+              envVariables: env,
+              outputLocation: out,
+              audioLocation: outAudio,
+              audioFrameRange: frameRange,
+              renderFrameRange: frameRange,
+              audioCache,
+              extraOptions: {
+                logLevel: renderLogLevel,
+                ...(opts.disableSharedMemory ? { disableSharedMemoryCapture: true } : {}),
+                // Remotion 在 FFmpeg 探测和浏览器回退之后才确定输入格式；原样返回参数，只记录实际出帧路径，不靠平台或日志级别猜。
+                ffmpegOverride: ({ type, args }) => {
+                  if (type === 'pre-stitcher') sharedMemory = args.some((arg, k) => arg === '-f' && args[k + 1] === 'remotionshm');
+                  return encoderArgsOverride(params)({ args });
+                },
+                onProgress: (p) => {
+                  if (p.renderedFrames === lastFrameCount) return;
+                  const now = Date.now();
+                  if (!firstFrameMs) firstFrameMs = now;
+                  lastFrameCount = p.renderedFrames;
+                  detail.frameDone(p.renderedFrames, now, frameRange[0] + p.renderedFrames - 1);
+                  if (p.renderedFrames === frameRange[1] - frameRange[0] + 1) lastFrameAt = now;
+                },
               },
-              onProgress: (p) => {
-                if (p.renderedFrames === lastFrameCount) return;
-                const now = Date.now();
-                if (!firstFrameMs) firstFrameMs = now;
-                lastFrameCount = p.renderedFrames;
-                detail.frameDone(p.renderedFrames, now);
-                if (p.renderedFrames === frameRange[1] - frameRange[0] + 1) lastFrameAt = now;
-              },
+              runRender: (options) => backend.renderMedia(options),
             });
+          };
           try {
             if (opts.noLogCollect) await run();
             else await detail.pack(run, logStream ? (logText) => void logStream.write(logText + '\n') : undefined);
           } finally {
             if (!opts.keepOutput) fs.rmSync(out, { force: true });
+            fs.rmSync(outAudio, { force: true });
           }
           await recordMeasuredFrames(s.key, Array.from({ length: frameRange[1] - frameRange[0] + 1 }, (_, k) => frameRange[0] + k));
           const end = Date.now();
@@ -150,11 +169,14 @@ export const bench = async (opts: { segment: string; frame?: [number, number]; l
           });
         }, (m) => console.error(`== 资源闸：${m}`),{}, {kind:'bench',lowPriority:true,needsLoad:true,loadLimit:benchLoadLimit,work:workName(),segment:s.key,frameCount:frameRange[1]-frameRange[0]+1,frame:`${frameRange[0]}-${frameRange[1]}`,level: level,purpose:process.env.ANIM_PURPOSE??'实验'});
       }
+      } finally {
+        audioCache.clear();
+      }
       const result: BenchResult = { remotion, browser: browserVersionOf(opts.browser), sharedMemory: rounds.every((r) => r.sharedMemory), logLevel: renderLogLevel, segment: `${workName()}/${s.key}`, frame: frameRange, 打包秒: h.seconds.bundle, 开浏览器秒: h.seconds.browser, 读组合秒: readCompositionsSec, 求解缓存准备: solveCachePrep, 轮: rounds };
       // 会话关浏览器前只等地形用量；最后一轮的页面新算的求解缓存也等写完
       await waitSolveCacheWrites();
       return result;
-    }, undefined, { shading: !!opts.shading, preload: [s.key], logLevel: earlyLogLevel, browserExecutable: opts.browser, shaderCache: false }));
+    }, undefined, { shading: !!opts.shading, preload: [s.key], logLevel: earlyLogLevel, browserExecutable: opts.browser, shaderCache: false, meshCache: !!opts.meshCache }));
   } finally {
     console.log = origLog;
     logStream?.end();

@@ -2,7 +2,7 @@
 // 面是游戏渲染器实际画出的（遮挡、楼梯、异形方块、群系染色、AO 已算好），含展示框、箱子、告示牌等实体。
 // 三个文件：.json（说明）、.bin（gzip 顶点，不内联，免得渲染任何镜头都打包全部场景）、.png（用到贴图的小图集），import 后传给 `BlockMesh`。
 // 坐标：导出时减去 origin，这里再从游戏坐标（Y 朝上、南 = +Z）换成参考模型坐标（Z 朝上、南 = -Y），1 = 一格。
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cancelRender, continueRender, delayRender, Internals } from 'remotion';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import { selfLight } from '../light/光照配比.ts';
 import { placeBehind } from '../core/稳定排序.ts';
 import { type Png, png } from '../model/贴图.ts';
 import type { V3 } from '../model/parts.tsx';
-import type { ArrangeFacesParams } from './方块网格补面.ts';
+import { sortedTimedHideTimes, type ArrangeFacesParams, type TimedHideGroup } from './方块网格补面.ts';
 import type { ExpandedMesh } from './方块网格展开.ts';
 import { buildMeshInPool, prefetchMeshBin, releaseArrangedInPool } from './方块网格工人池.ts';
 import type { BlockMeshInfo } from './方块网格信息.ts';
@@ -19,7 +19,7 @@ import { gunzip } from '../core/数据源.ts';
 import { pageRendersFrame } from './页面计划.ts';
 import { patchLeafShader, tintedLeafExpr } from '../light/树叶透光.ts';
 
-export type { BlockMeshInfo };
+export type { BlockMeshInfo, TimedHideGroup };
 
 // 合并出来的大面：贴图要在自己那块图集里平铺，three 自带材质做不到，改片元着色器：贴图号 > 0 的面按 rect + fract(格数) × 大小取图集坐标。
 // vLocal 按质心插值（centroid）：开多重采样后，面边上只盖一部分的像素普通插值会把 uv 外推到面外，取到旁边的贴图；镂空层取到透明像素被 alphaTest 丢掉，
@@ -47,6 +47,17 @@ const tiled = (shader: THREE.WebGLProgramParametersWithUniforms, emissive: boole
     shader.uniforms.selfLight = selfLight;
     shader.fragmentShader = 'uniform float selfLight;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= atlasSample( emissiveMap, atlasUv ).rgb * vColor.rgb * selfLight;');
   }
+};
+
+// 按定时分组号在顶点着色器里把已隐藏的方块面裁出裁剪空间（避免方块崩碎/受压每次新事件都重建整块网格与重传显存）
+const patchTimedHide = (shader: THREE.WebGLProgramParametersWithUniforms, hideGroupUniform: { value: number }) => {
+  shader.uniforms.uHideGroup = hideGroupUniform;
+  shader.vertexShader =
+    'attribute float aHideGroup;\nuniform float uHideGroup;\n' +
+    shader.vertexShader.replace(
+      '#include <logdepthbuf_vertex>',
+      '#include <logdepthbuf_vertex>\n\tif ( aHideGroup > 0.5 && aHideGroup <= uHideGroup + 0.5 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); }',
+    );
 };
 
 
@@ -80,7 +91,7 @@ export const loadBlockMeshBin = (bin: string): Promise<Uint8Array> => {
 type Arranged = { bin: string; users: number; idleAt: number };
 const arranged = new Map<string, Arranged>();
 let lastFrame = 0; // 最近一次有网格渲染时页面在第几帧
-const arrangedKey = (bin: string, p: ArrangeFacesParams) => `${bin}|${JSON.stringify([p.clearPlants ?? null, p.hide ?? null, p.hideBlocks ?? null, p.patchEdges ?? null])}`;
+const arrangedKey = (bin: string, p: ArrangeFacesParams) => `${bin}|${JSON.stringify([p.clearPlants ?? null, p.hide ?? null, p.hideBlocks ?? null, p.timedHideBlocks ?? null, p.patchEdges ?? null])}`;
 const acquireArranged = (key: string, bin: string) => {
   let entry = arranged.get(key);
   if (!entry) arranged.set(key, (entry = { bin, users: 0, idleAt: 0 }));
@@ -158,9 +169,10 @@ const disposeMeshes = (meshes: THREE.Mesh[]) => {
 export const fromGame = ([x, y, z]: number[]): V3 => [x, -z, y];
 
 // 工人展开好的顶点数组（方块网格展开.ts）建成 three 网格：材质按层定，unlit 不受光照（自发光的传送门表面、力场），under 垫在自发光表面下面先画
-const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base: tex }: AtlasTextures) =>
-  expanded.map(({ layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx, sphere }) => {
+const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base: tex }: AtlasTextures, hideGroupUniform: { value: number }) =>
+  expanded.map(({ layer: li, unlit, under, pos, nor, uv, col, cn, rect, idx, sphere, hideGroup }) => {
     const layer = info.layers[li];
+    const hasTimed = hideGroup !== undefined;
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geom.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -168,6 +180,7 @@ const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base:
     geom.setAttribute('color', new THREE.BufferAttribute(col, cn));
     // 工人给每个属性单独整块转交。传底层缓冲，避免 Float16BufferAttribute 再复制一份。
     geom.setAttribute('rect', rect instanceof Uint16Array ? new THREE.Float16BufferAttribute(rect.buffer as ArrayBuffer, 4) : new THREE.BufferAttribute(rect, 4));
+    if (hideGroup) geom.setAttribute('aHideGroup', new THREE.BufferAttribute(hideGroup, 1));
     geom.setIndex(new THREE.BufferAttribute(idx, 1));
     geom.boundingSphere = new THREE.Sphere(new THREE.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3]);
     for (const attr of [...Object.values(geom.attributes), geom.index!]) (attr as THREE.BufferAttribute).onUpload(releaseCpuArray);
@@ -180,7 +193,11 @@ const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base:
         transparent: true,
         depthWrite: false,
       });
-      mat.onBeforeCompile = (shader) => tiled(shader, false);
+      mat.onBeforeCompile = (shader) => {
+        tiled(shader, false);
+        if (hasTimed) patchTimedHide(shader, hideGroupUniform);
+      };
+      if (hasTimed) mat.customProgramCacheKey = () => 'blockmesh-unlit-timed-hide';
       return new THREE.Mesh(geom, mat);
     }
     const mat = new THREE.MeshStandardMaterial({
@@ -218,26 +235,41 @@ const meshesFromArrays = (info: BlockMeshInfo, expanded: ExpandedMesh[], { base:
           '#include <logdepthbuf_vertex>',
           ['#include <logdepthbuf_vertex>', '#ifdef RASTER_DEPTH', '\tgl_Position.z += projectionMatrix[3][2] * ( 1.0 / 0.9999 - 1.0 );', '#endif'].join('\n'),
         );
+        if (hasTimed) patchTimedHide(shader, hideGroupUniform);
       };
       // three 按 onBeforeCompile 的源码区分着色器程序，这里和实心层的写法不同，单独给一个键，免得共用了实心层的程序
-      mat.customProgramCacheKey = () => 'blockmesh-cutout-bias';
+      mat.customProgramCacheKey = () => (hasTimed ? 'blockmesh-cutout-bias-timed-hide' : 'blockmesh-cutout-bias');
     } else if (translucent) {
       // 水：波纹、菲涅尔、天光反射（lib/水面.ts，同体素世界）。半透明层里还有冰、玻璃：水的顶点色是群系水色（蓝、饱和），冰玻璃不染色，按饱和度认
       mat.onBeforeCompile = (shader) => {
         tiled(shader, true);
         patchWaterShader(shader, '(max(vColor.r, max(vColor.g, vColor.b)) - min(vColor.r, min(vColor.g, vColor.b))) > 0.25 * max(vColor.r, max(vColor.g, vColor.b))');
+        if (hasTimed) patchTimedHide(shader, hideGroupUniform);
       };
-      mat.customProgramCacheKey = () => 'blockmesh-water';
+      mat.customProgramCacheKey = () => (hasTimed ? 'blockmesh-water-timed-hide' : 'blockmesh-water');
       mat.userData.waterLevel = true;
     } else {
-      mat.onBeforeCompile = (shader) => tiled(shader, true);
+      mat.onBeforeCompile = (shader) => {
+        tiled(shader, true);
+        if (hasTimed) patchTimedHide(shader, hideGroupUniform);
+      };
+      if (hasTimed) mat.customProgramCacheKey = () => 'blockmesh-tiled-timed-hide';
     }
     placeBehind(mat);
     const mesh = new THREE.Mesh(geom, mat);
     if (mat.alphaTest > 0) {
       // 镂空的面（树叶）投影时也要按平铺取图集，否则合并出来的大面投下的影子是错的
-      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: mat.alphaTest });
-      depth.onBeforeCompile = (shader) => tiled(shader, false);
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: mat.alphaTest, side: mat.side });
+      depth.onBeforeCompile = (shader) => {
+        tiled(shader, false);
+        if (hasTimed) patchTimedHide(shader, hideGroupUniform);
+      };
+      if (hasTimed) depth.customProgramCacheKey = () => 'blockmesh-depth-tiled-timed-hide';
+      mesh.customDepthMaterial = depth;
+    } else if (hasTimed && !translucent) {
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: mat.side });
+      depth.onBeforeCompile = (shader) => patchTimedHide(shader, hideGroupUniform);
+      depth.customProgramCacheKey = () => 'blockmesh-depth-timed-hide';
       mesh.customDepthMaterial = depth;
     }
     mesh.castShadow = !translucent;
@@ -264,12 +296,22 @@ export const BlockMesh: React.FC<{
   clearPlants?: number[][];
   hide?: number[][];
   hideBlocks?: number[][];
+  timedHideBlocks?: readonly TimedHideGroup[];
+  timeSec?: number;
   patchEdges?: boolean | number;
   glow?: number[][];
   fullbright?: number[][];
-}> = ({ info, bin, atlas, clearPlants, hide, hideBlocks, patchEdges, glow, fullbright }) => {
+}> = ({ info, bin, atlas, clearPlants, hide, hideBlocks, timedHideBlocks, timeSec, patchEdges, glow, fullbright }) => {
+  // 定时藏格通过 uniform 切当前生效分组，换 timeSec 不重建网格
+  const hideGroupUniformRef = useRef({ value: 0 });
+  const sortedHideTimes = useMemo(() => sortedTimedHideTimes(timedHideBlocks), [timedHideBlocks]);
+  let activeHideGroup = 0;
+  if (sortedHideTimes.length && timeSec !== undefined) {
+    for (let i = 0; i < sortedHideTimes.length; i++) if (sortedHideTimes[i]! <= timeSec) activeHideGroup = i + 1;
+  }
+  hideGroupUniformRef.current.value = activeHideGroup;
   // 一组输入一次活：取、解、藏面补边、展开都在工人里，回来前让 Remotion 先别截这一帧（输入换了换一次活，旧活的句柄在下面清理时放）
-  const inputs = [info, bin, atlas, clearPlants, hide, hideBlocks, patchEdges, glow, fullbright];
+  const inputs = [info, bin, atlas, clearPlants, hide, hideBlocks, timedHideBlocks, patchEdges, glow, fullbright];
   const jobRef = useRef<Job | null>(null);
   if (!jobRef.current || inputs.some((v, i) => v !== jobRef.current!.inputs[i])) jobRef.current = { inputs, handle: delayRender(`建方块网格 ${bin}`), done: false };
   const job = jobRef.current;
@@ -278,13 +320,13 @@ export const BlockMesh: React.FC<{
   // 要清掉花草范围里 plants 层的面、hide 盒子里的面（任何层，按面心）、hideBlocks 盒子里方块的面不要；`patchEdges` 补的面另加（都在 方块网格补面.ts 里算）
   const [built, setBuilt] = useState<{ job: Job; meshes: THREE.Mesh[] } | null>(null);
   useEffect(() => {
-    const params: ArrangeFacesParams = { clearPlants, hide, hideBlocks, patchEdges };
+    const params: ArrangeFacesParams = { clearPlants, hide, hideBlocks, timedHideBlocks, patchEdges };
     const key = arrangedKey(bin, params);
     acquireArranged(key, bin);
     let alive = true;
     buildMeshInPool(info, bin, key, params, glow, fullbright)
       .then((expanded) => {
-        if (alive) setBuilt({ job, meshes: meshesFromArrays(info, expanded, acquireAtlas(atlas)) });
+        if (alive) setBuilt({ job, meshes: meshesFromArrays(info, expanded, acquireAtlas(atlas), hideGroupUniformRef.current) });
       })
       .catch((e) => cancelRender(e));
     return () => {

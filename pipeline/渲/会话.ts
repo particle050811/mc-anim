@@ -22,7 +22,9 @@ import { missingRegistryDirs, missingDirHint } from '../段框架/注册目录.t
 import type { RunRecord } from '../运行记录/记录.ts';
 import { recordPhase, measureStage, stageSummary } from '../运行记录/阶段.ts';
 import { removeBundles, registerBundle } from './打包残留.ts';
+import { patchBundleMediaFlags } from './静音页修补.ts';
 import { collectSolveCache } from './求解缓存收集.ts';
+import { startSectionMeshCacheServer, type SectionMeshCacheServer } from './区段网格缓存.ts';
 import { collectTerrainUsage, waitTerrainUsageWrites } from './地形用量.ts';
 import { renderParams, frameTimeoutMs, type RenderParamsTable } from './设置.ts';
 import type { RenderLevel } from '../../engine/段/设置值.ts';
@@ -60,6 +62,7 @@ export const bundleProject = async (runRecord?: RunRecord, label = `会话:${wor
     needsPreload = JSON.parse(fs.readFileSync(file, 'utf8')).needsPreload !== false;
     fs.rmSync(file, { force: true });
     if (!fs.existsSync(path.join(serveUrl, 'index.html'))) throw new Error('打包结束但没有生成入口页面');
+    patchBundleMediaFlags(serveUrl);
   } catch (error) {
     removeBundles(serveUrl);
     throw error;
@@ -91,6 +94,8 @@ export type RenderSession = {
   solveCache: { 新写: number };
   /** 照开会话时的参数再读一遍 Composition 列表（bench 冷缓存时重读计时） */
   readCompositions: () => Promise<Compositions>;
+  /** 体素区段网格本机磁盘缓存的页面环境变量（未开启时为空对象） */
+  meshCacheEnv?: Record<string, string>;
 };
 export type Composition = Compositions[number];
 /**
@@ -100,7 +105,7 @@ export type Composition = Compositions[number];
  * scale 只给 still：Agent 自己看的出 1080P（设置.ts 的 agentStillScale），浏览器按它开；不给照渲染参数（成片档的倍数）。
  * terrainUsage 给 false 不收地形用量：不按成片倍数出的页面挑的区段和成片不一样（细分门槛按输出像素算），记进去 anim world plan --check 会报计划里没有的区段
  */
-export type SessionOpts = BundleOpts & { skipCompositions?: boolean; preload?: readonly string[]; logLevel?: LogLevel; browserExecutable?: string; shaderCache?: boolean; scale?: number; terrainUsage?: boolean };
+export type SessionOpts = BundleOpts & { skipCompositions?: boolean; preload?: readonly string[]; logLevel?: LogLevel; browserExecutable?: string; shaderCache?: boolean; meshCache?: boolean; scale?: number; terrainUsage?: boolean };
 
 /** 打包、开浏览器、读 Composition 列表；fn 结束后关浏览器。渲染和编码降低优先级（nice 10），浏览器子进程跟着继承；会话期间不让电脑闲置睡眠 */
 export const openSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promise<T>, runRecord?: RunRecord, sessionOpts: SessionOpts = {}): Promise<T> => {
@@ -112,7 +117,7 @@ export const openSession = async <T>(level: RenderLevel, fn: (h: RenderSession) 
   }
 };
 
-const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promise<T>, runRecord?: RunRecord, { skipCompositions, preload, logLevel = 'error', browserExecutable, shaderCache = true, scale, terrainUsage = true, ...bundleOpts }: SessionOpts = {}): Promise<T> => {
+const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promise<T>, runRecord?: RunRecord, { skipCompositions, preload, logLevel = 'error', browserExecutable, shaderCache = true, meshCache = true, scale, terrainUsage = true, ...bundleOpts }: SessionOpts = {}): Promise<T> => {
   try {
     os.setPriority(10);
   } catch {
@@ -133,6 +138,7 @@ const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promis
   };
   const { serveUrl, needsPreload } = await timed('bundle', '打包', () => bundleProject(runRecord, label, { pictures: preload, ...bundleOpts }));
   let browser: HeadlessBrowser | undefined;
+  let meshServer: SectionMeshCacheServer | undefined;
   try {
     const opened = await timed('browser', '开浏览器', async () => {
       const exePath = browserExecutable ?? (await prepareBrowser());
@@ -146,6 +152,10 @@ const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promis
     // 没有求解时仍检查组合，画面只在实际出帧页加载。
     const solveCache = collectSolveCache(browser);
     if (terrainUsage) collectTerrainUsage(browser);
+    if (meshCache && process.env.ANIM_MESH_CACHE !== '0' && process.env.ANIM_MESH_CACHE_MAX_GB !== '0') {
+      meshServer = await startSectionMeshCacheServer(workRoot());
+      meshServer.attachBrowser(browser);
+    }
     const b = browser;
     const readCompositions = () =>
       watchdog.pack(() =>
@@ -160,12 +170,13 @@ const inSession = async <T>(level: RenderLevel, fn: (h: RenderSession) => Promis
       );
     const compositions = skipCompositions ? [] : await timed('compositions', '读组合', readCompositions);
     if (records) console.log(`会话就绪：${stageSummary(records.slice(startIndex))}`);
-    return await watchdog.pack(() => fn({ serveUrl, browser: b, params, compositions, seconds, solveCache, readCompositions }));
+    return await watchdog.pack(() => fn({ serveUrl, browser: b, params, compositions, seconds, solveCache, readCompositions, meshCacheEnv: meshServer?.env }));
   } finally {
     try {
       await waitTerrainUsageWrites();
       await browser?.close({ silent: true });
     } finally {
+      await meshServer?.close();
       removeBundles(serveUrl);
     }
   }

@@ -265,7 +265,7 @@ const emitSegmentStills = async (subtitled: RenderSession, composition: Composit
         // 上一组的页面新算的求解缓存先写完，这一组开页时读得到（求解缓存收集.ts）
         if (i) await waitSolveCacheWrites();
         const variantStartMs = Date.now();
-        const env = { ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };
+        const env = { ...subtitled.meshCacheEnv, ...envOf(v.trial, v.fullTerrain), ...v.channelEnv };
         await renderStills(subtitled, composition, s.key, toEmit, outDir, { frameByFrame: o.frameByFrame, env, planOf: (pageFrames) => plan(env, pageFrames), suffix: v.suffix, image: output.image, completed: (emitted, frame) => detail.frameDone(i * toEmit.length + emitted, Date.now(), frame) }, backend);
         o.onVariantDone?.({ suffix: v.suffix, trial: v.trial, channelSuffix: v.channelSuffix, files: toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)), seconds: (Date.now() - variantStartMs) / 1000 });
       }

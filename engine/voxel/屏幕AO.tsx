@@ -74,6 +74,8 @@ uniform sampler2D tDepth; // 对数深度
 uniform vec2 uSize;
 uniform mat4 uProj;
 uniform mat4 uInvProj;
+uniform vec4 uRayUv; // 透视镜头射线系数 (2/P00, 2/P11, (P20-1)/P00, (P21-1)/P11)；x > 0 时替代 mat4 * vec4
+uniform vec2 uRevAB; // 反向深度换算系数 w = uRevAB.x / (d + uRevAB.y)
 uniform float uLogFar; // log2(far + 1)
 uniform int uLogDepth; // 1 = 对数深度（一镜画面），0 = 普通透视深度（6-1-2 的画布没开对数深度）
 uniform vec2 uNearFar;
@@ -108,10 +110,22 @@ float cloudShadowAt(vec3 rel, float y, float ndl) {
 const vec2 SAMPLE_POINTS[STEPS] = vec2[STEPS](${diskSamplesGlsl(n)});
 
 float depthAt(vec2 uv) { return texture2D(tDepth, uv).r; }
-// 对数深度 → 纵深 w → 镜头空间的点（透视：从原点出发过近平面上那一点的射线，走到纵深 w）
+bool isSky(float d) {
+#ifdef REV_DEPTH
+  return d <= 0.0;
+#else
+  return d >= 1.0;
+#endif
+}
+// 深度 → 纵深 w → 镜头空间的点（透视：从原点出发过近平面上那一点的射线，走到纵深 w）
 vec3 viewPos(vec2 uv, float d) {
+#ifdef REV_DEPTH
+  float w = uRevAB.x / (d + uRevAB.y);
+#else
   float n = uNearFar.x, fr = uNearFar.y;
   float w = uLogDepth == 1 ? exp2(d * uLogFar) - 1.0 : n * fr / (fr - d * (fr - n));
+#endif
+  if (uRayUv.x > 0.0) return vec3(uv * uRayUv.xy + uRayUv.zw, -1.0) * w;
   vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
   p.xyz /= p.w;
   return p.xyz * (w / -p.z);
@@ -142,7 +156,7 @@ float computeAO(vec2 uv, float d, vec3 P, vec3 N) {
     vec2 suv = clamp(uv + S * SAMPLE_POINTS[i], vec2(0.0), vec2(1.0));
     suv = (floor(suv * uSize) + 0.5) / uSize;
     float sd = depthAt(suv);
-    if (sd >= 1.0 || sd == d) continue;
+    if (isSky(sd) || sd == d) continue;
     vec3 o = viewPos(suv, sd) - P;
     float rlen = inversesqrt(dot(o, o));
     float cosT = clamp(dot(o, N) * rlen, 0.0, 1.0);
@@ -179,9 +193,9 @@ void main() {
 #endif
 #ifdef ATMO
   // 大气打开时（lib/大气.ts）：材质里的雾是 画面 = 出色 × keep + B，先减 B、乘 AO 和云影、再加回；云影要压所有不透明物，不只体素方块
-  if (d < 1.0) {
+  if (!isSky(d)) {
 #else
-  if (d < 1.0 && cover > 0.002) {
+  if (!isSky(d) && cover > 0.002) {
 #endif
     vec3 P = viewPos(uv, d);
     // 法线：左右、上下各取纵深差得少的那一边（不跨物体边缘），叉乘
@@ -343,6 +357,8 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       uSize: { value: new THREE.Vector2(1, 1) },
       uProj: { value: new THREE.Matrix4() },
       uInvProj: { value: new THREE.Matrix4() },
+      uRayUv: { value: new THREE.Vector4() },
+      uRevAB: { value: new THREE.Vector2() },
       uLogFar: { value: 1 },
       uLogDepth: { value: 1 },
       uNearFar: { value: new THREE.Vector2(0.1, 1000) },
@@ -364,9 +380,9 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
     quad.frustumCulled = false;
     const quadScene = new THREE.Scene();
     quadScene.add(quad);
-    // 三遍离屏的第 2 遍：混到离屏图上（目标 × alpha + 颜色），离屏图的 alpha 这一下不动
+    // 三遍离屏的第 2 遍：混到离屏图上（目标 × alpha + 颜色），直读第 1 遍解析出的反向深度（REV_DEPTH），省去每像素 29 次 exp2，且无云/海时整遍跳过 logRt
     const blendMat = new THREE.ShaderMaterial({
-      uniforms: aoUniforms, vertexShader: VS, fragmentShader: aoFs, defines: { AO_BLEND: '' }, depthTest: false, depthWrite: false, toneMapped: false,
+      uniforms: aoUniforms, vertexShader: VS, fragmentShader: aoFs, defines: { AO_BLEND: '', REV_DEPTH: '' }, depthTest: false, depthWrite: false, toneMapped: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const copyUniforms = { tColor: { value: rt.texture }, tRev: { value: depth }, uAB: { value: new THREE.Vector2() }, uLogFar: { value: 1 } };
@@ -553,10 +569,14 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       material.visible = entry.visible;
     }
 
-    // 反向深度 → 对数深度，第 2 遍和中间步骤都读这张
+    // 反向深度 → 对数深度：非离屏模式（第 2 遍写对数深度）或存在需要读对数深度的中间步骤/海面时才跑 logRt；
+    // 三遍离屏且无云无海时第 2 遍直读 rt.depthTexture（REV_DEPTH），直接省掉整遍 4K logRt
+    const midPasses = [...midPassesOf(gl)].sort((a, b) => a.order - b.order);
     let depthTex: THREE.Texture = rt.depthTexture as THREE.DepthTexture;
     const { a: revA, b: revB } = reverseCoeffs(cam.near, cam.far);
-    if (raster) {
+    const pe = cam.projectionMatrix.elements;
+    const needLogDepth = raster && (!offscreen || midPasses.length > 0 || sea);
+    if (needLogDepth) {
       const { logRt, logMat } = resources;
       if (logRt.width !== width || logRt.height !== height) logRt.setSize(width, height);
       toggleShaderMacro(logMat, 'CENTER', !offscreen);
@@ -564,7 +584,6 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       (logMat.uniforms.uAB.value as THREE.Vector2).set(revA, revB);
       if (resolveOff) (logMat.uniforms.uOff.value as THREE.Vector2).copy(resolveOff);
       // 这时投影已经还原：x、y 两行反向投影没动过
-      const pe = cam.projectionMatrix.elements;
       (logMat.uniforms.uRay.value as THREE.Vector4).set(2 / (width * pe[0]!), 2 / (height * pe[5]!), (pe[8]! - 1) / pe[0]!, (pe[9]! - 1) / pe[5]!);
       (logMat.uniforms.uGrad.value as THREE.Vector2).set((width * pe[0]!) / (2 * revA), (height * pe[5]!) / (2 * revA));
       (logMat.uniforms.uToView.value as THREE.Matrix3).setFromMatrix4(cam.matrixWorldInverse);
@@ -574,12 +593,18 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       depthTex = logRt.texture;
     }
 
-    // 第 2 遍：算 AO、乘上去；上画布时连深度写回画布，三遍离屏时混到离屏图上
+    // 第 2 遍：算 AO、乘上去；上画布时连深度写回画布，三遍离屏时混到离屏图上并直读反向深度
     const uniforms = mat.uniforms;
-    uniforms.tDepth.value = depthTex;
+    uniforms.tDepth.value = offscreen ? (rt.depthTexture as THREE.DepthTexture) : depthTex;
     (uniforms.uSize.value as THREE.Vector2).set(width, height);
     (uniforms.uProj.value as THREE.Matrix4).copy(cam.projectionMatrix);
     (uniforms.uInvProj.value as THREE.Matrix4).copy(cam.projectionMatrixInverse);
+    if (cam.isPerspectiveCamera && pe[0]! > 0 && pe[5]! > 0) {
+      (uniforms.uRayUv.value as THREE.Vector4).set(2 / pe[0]!, 2 / pe[5]!, (pe[8]! - 1) / pe[0]!, (pe[9]! - 1) / pe[5]!);
+    } else {
+      (uniforms.uRayUv.value as THREE.Vector4).set(0, 0, 0, 0);
+    }
+    (uniforms.uRevAB.value as THREE.Vector2).set(revA, revB);
     uniforms.uLogFar.value = Math.log2(cam.far + 1);
     uniforms.uLogDepth.value = gl.capabilities.logarithmicDepthBuffer ? 1 : 0;
     (uniforms.uNearFar.value as THREE.Vector2).set(cam.near, cam.far);
@@ -623,7 +648,6 @@ export const ScreenAo: React.FC<ScreenAoProps> = ({ sampleCount: sampleCount = 2
       }
 
       // 第 2 遍之后的步骤
-      const midPasses = [...midPassesOf(gl)].sort((a, b) => a.order - b.order);
       const latePasses = midPasses.filter((p) => p.afterWater?.());
       let ctx: MidPassContext | null = null;
       if (midPasses.length) {

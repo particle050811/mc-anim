@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'smol-toml';
-import { measureEbur128 } from '../资产/音频量.ts';
+import { measureEbur128, measureEbur128Async } from '../资产/音频量.ts';
 import { codeRoot } from '../环境/路径.ts';
 
 export type Threshold = { block8Threshold: number; block16Threshold: number; block64Threshold: number; glanceThreshold: number; blockMeanTol: number; loudnessTolLu: number; onsetTolFrames: number };
@@ -219,6 +219,13 @@ export const compareBlockMeans = (newMeans: readonly string[], oldBlocks: readon
 /** 整段积分响度（EBU R128，LUFS）；ffmpeg 的 ebur128 滤镜，静音是 -70 */
 export const measureLoudness = (file: string): number => {
   const { lufs, stderr } = measureEbur128(file, { lowPriority: true });
+  if (lufs === undefined) throw new Error(`读不出 ${file} 的响度：\n${stderr.slice(-500)}`);
+  return lufs === -Infinity ? -70 : lufs;
+};
+
+/** 异步版 measureLoudness，供 scanAudio 与 PCM 流并行 */
+export const measureLoudnessAsync = async (file: string): Promise<number> => {
+  const { lufs, stderr } = await measureEbur128Async(file, { lowPriority: true });
   if (lufs === undefined) throw new Error(`读不出 ${file} 的响度：\n${stderr.slice(-500)}`);
   return lufs === -Infinity ? -70 : lufs;
 };

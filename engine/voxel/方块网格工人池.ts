@@ -13,8 +13,8 @@ export type MeshWorkerMessage =
   | { type: '放'; key: string };
 export type MeshWorkerReply = { id: number; meshes?: ExpandedMesh[]; err?: string };
 
-// 四个：穿塔首帧十来份网格，大的一份（城堡）单算就要一秒多，再多也分不开；区段工人、网格工人另有自己的
-const workerCount = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
+// 六个：古城4x 与穿塔首帧十来块网格一起载，多给两个工人摊平首帧峰值
+const workerCount = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
 
 type PendingJob = { worker: Worker; resolve: (meshes: ExpandedMesh[]) => void; reject: (err: unknown) => void };
 let workers: Worker[] | null = null;

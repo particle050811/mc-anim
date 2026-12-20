@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { base, runRule, makeRepo, type FileTable } from './测试夹具.ts';
-import { hardcodedProblem, layerOf, checkRendererEntry, checkTestPipelineImport } from './规则/结构.ts';
+import { hardcodedProblem, layerOf, checkRendererEntry, checkTestPipelineImport, heavySegBaselinePath, heavySegClosureThreshold, readHeavySegBaseline } from './规则/结构.ts';
 
 const twoScenes = {
   '作品/应力转动/清单.ts': [
@@ -336,5 +336,100 @@ describe('pipeline 渲染器统一入口', () => {
       '库/丙.ts': "export const s = 'pipeline/甲.ts';",
     };
     for (const [p, sourceText] of Object.entries(fine)) expect(checkTestPipelineImport(p, String(sourceText)), p).toEqual([]);
+  });
+
+  it('懒加载与跨镜头耦合门禁：拦注册非懒加载、拦 defineSceneTimeline 同步调 sound、拦跨镜头静态汇总桶文件', async () => {
+    const bad: FileTable = {
+      '作品/应力转动/注册.tsx': [
+        "import P from './段/7-甲/画面.tsx';",
+        "export const p = P;",
+        "export const ctx = import.meta.webpackContext('./段', { recursive: true, regExp: /^\\.\\/[^/]+\\/(画面\\.tsx|叠层[^/]*\\.tsx)$/ });",
+      ].join('\n'),
+      '作品/应力转动/场/7-场一/时间线.ts': [
+        'const buildSounds = () => [];',
+        'const defineSceneTimeline = (x: unknown) => x;',
+        "export default defineSceneTimeline({ scene: '7-场一', events: {}, sound: buildSounds() });",
+      ].join('\n'),
+      '作品/应力转动/场/7-场一/镜一/画.tsx': 'export const A = () => null;\n',
+      '作品/应力转动/场/7-场一/镜二/画.tsx': 'export const B = () => null;\n',
+      '作品/应力转动/场/7-场一/总/分段.tsx': [
+        "import { A } from '../镜一/画.tsx';",
+        "import { B } from '../镜二/画.tsx';",
+        'export const pick = (k: string) => (k === "a" ? A : B);',
+      ].join('\n'),
+      '作品/应力转动/段/7-甲/画面.tsx': "import { pick } from '../../场/7-场一/总/分段.tsx';\nexport default pick('a');\n",
+      '作品/应力转动/段/7-乙/画面.tsx': "import { pick } from '../../场/7-场一/总/分段.tsx';\nexport default pick('b');\n",
+    };
+    const v = (await runRule('structure', makeRepo(base(), twoScenes, bad))).violations.join('\n');
+    expect(v).toMatch(/注册\.tsx 不许静态 import 画面或叠层组件/);
+    expect(v).toMatch(/注册\.tsx 的画面\/叠层 webpackContext 必须设 mode: 'lazy'/);
+    expect(v).toMatch(/defineSceneTimeline 的 sound 不许写同步函数调用/);
+    expect(v).toMatch(/跨镜头静态汇总桶文件：作品\/应力转动\/场\/7-场一\/总\/分段\.tsx.*镜一、镜二.*7-乙、7-甲/);
+
+    // 合规写法：mode: 'lazy'、sound: () => buildSounds()、各段直引自己用的子镜头组件
+    const good: FileTable = {
+      '作品/应力转动/注册.tsx': "export const ctx = import.meta.webpackContext('./段', { recursive: true, regExp: /^\\.\\/[^/]+\\/(画面\\.tsx|叠层[^/]*\\.tsx)$/, mode: 'lazy' });\n",
+      '作品/应力转动/场/7-场一/时间线.ts': [
+        'const buildSounds = () => [];',
+        'const defineSceneTimeline = (x: unknown) => x;',
+        "export default defineSceneTimeline({ scene: '7-场一', events: {}, sound: () => buildSounds() });",
+      ].join('\n'),
+      '作品/应力转动/场/7-场一/镜一/画.tsx': 'export const A = () => null;\n',
+      '作品/应力转动/场/7-场一/镜二/画.tsx': 'export const B = () => null;\n',
+      '作品/应力转动/场/7-场一/总/分段.tsx': 'export const stitch = (c: () => null) => c;\n',
+      '作品/应力转动/段/7-甲/画面.tsx': "import { stitch } from '../../场/7-场一/总/分段.tsx';\nimport { A } from '../../场/7-场一/镜一/画.tsx';\nexport default stitch(A);\n",
+      '作品/应力转动/段/7-乙/画面.tsx': "import { stitch } from '../../场/7-场一/总/分段.tsx';\nimport { B } from '../../场/7-场一/镜二/画.tsx';\nexport default stitch(B);\n",
+    };
+    expect((await runRule('structure', makeRepo(base(), twoScenes, good))).violations).toEqual([]);
+  });
+
+  it('重闭包 段.ts 强制门禁：未登记必拦、超冻结上限必拦、已瘦身催缩表、已移出催删行、基线格式错必拦', async () => {
+    const makeHeavySeg = (depCount: number): FileTable => {
+      const files: FileTable = {};
+      const imports: string[] = [];
+      const sumTerms: string[] = [];
+      for (let i = 0; i < depCount; i++) {
+        files[`作品/应力转动/场/7-场一/m${i}.ts`] = `export const v${i} = ${i};\n`;
+        imports.push(`import { v${i} } from '../../场/7-场一/m${i}.ts';`);
+        sumTerms.push(`v${i}`);
+      }
+      files['作品/应力转动/段/7-甲/段.ts'] = [
+        "import { defineSeg } from '@engine/段/段定义.ts';",
+        ...imports,
+        `const extra = ${sumTerms.length ? sumTerms.join(' + ') : '0'};`,
+        "export default defineSeg({ scene: '7-场一', sec: 10 + (extra ? 0 : 0), width: 4, height: 4, terrain: [] });",
+      ].join('\n');
+      return files;
+    };
+
+    const heavyCount = heavySegClosureThreshold; // 1 (段.ts) + (threshold - 1) deps = threshold
+    const heavyFiles = makeHeavySeg(heavyCount - 1);
+
+    // 1. 未登记进基线直接判违规
+    const unbaselined = (await runRule('structure', makeRepo(base(), heavyFiles))).violations.join('\n');
+    expect(unbaselined).toMatch(new RegExp(`重闭包 段\\.ts（${heavyCount} 个作品文件 ≥ 上限 ${heavySegClosureThreshold}）.*作品/应力转动/段/7-甲/段\\.ts`));
+
+    // 2. 精确匹配冻结基线放行
+    const exactBaseline = { [heavySegBaselinePath]: `文件\t作品文件数\n作品/应力转动/段/7-甲/段.ts\t${heavyCount}\n` };
+    expect((await runRule('structure', makeRepo(base(), heavyFiles, exactBaseline))).violations).toEqual([]);
+
+    // 3. 闭包膨胀超过冻结上限判违规
+    const bloatedFiles = makeHeavySeg(heavyCount); // total = heavyCount + 1
+    const bloated = (await runRule('structure', makeRepo(base(), bloatedFiles, exactBaseline))).violations.join('\n');
+    expect(bloated).toMatch(new RegExp(`重闭包 段\\.ts 膨胀.*现有 ${heavyCount + 1} 个作品文件.*冻结上限 ${heavyCount}`));
+
+    // 4. 闭包瘦身但基线未同步改小判违规
+    const higherBaseline = { [heavySegBaselinePath]: `文件\t作品文件数\n作品/应力转动/段/7-甲/段.ts\t${heavyCount + 2}\n` };
+    const shrunk = (await runRule('structure', makeRepo(base(), heavyFiles, higherBaseline))).violations.join('\n');
+    expect(shrunk).toMatch(new RegExp(`重闭包 段\\.ts 已瘦身.*现有 ${heavyCount} 个作品文件（基线 ${heavyCount + 2}）`));
+
+    // 5. 段瘦身到 < 阈值后基线未删行判违规
+    const stale = (await runRule('structure', makeRepo(base(), exactBaseline))).violations.join('\n');
+    expect(stale).toMatch(/已不存在或瘦身至 <40 个作品文件.*删掉该行/);
+
+    // 6. 基线格式解析校验（表头、列数、低于阈值、重复行）
+    expect(readHeavySegBaseline('错表头\n').errors).toHaveLength(1);
+    expect(readHeavySegBaseline(`文件\t作品文件数\n作品/甲/段/1-段/段.ts\t${heavySegClosureThreshold - 1}\n`).errors).toHaveLength(1);
+    expect(readHeavySegBaseline(`文件\t作品文件数\n作品/甲/段/1-段/段.ts\t${heavySegClosureThreshold}\n作品/甲/段/1-段/段.ts\t${heavySegClosureThreshold}\n`).errors).toHaveLength(1);
   });
 });

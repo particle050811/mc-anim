@@ -58,10 +58,10 @@ describe('方块图集', () => {
     expect(hash(...allLevels(a.original))).toMatchInlineSnapshot(`"ff919fc75bd3c4dda2ee65f59b4017ebe6a8ff0c046eeb8c391eebd3804f5abe"`);
     expect(hash(...allLevels(a.solid))).toMatchInlineSnapshot(`"b1ed730fe126b7192cc3237d81e9dadd2d9bd7e500cb0bd3b19fed2ef5856d1a"`);
     expect(hash(atlas.blockAtlasGlsl())).toMatchInlineSnapshot(`"d6dd78968605f7f960fbd919567955526c7be4add9effbd04c08233b6bc82034"`);
-    // 花草 11-16 改成两面画（网格.ts 文件头），着色器另记；水 11-22 编进主世界海面（水面.ts 的 waterSea），同日又加了反射上限放开时的天图反射、碎光（默认上限 0 跳过），也另记；别的三类和以前一样。11-19 五类都加了地形受光倍（光照配比.ts，默认 1 乘出来逐位不变）；12-02 镂空认满亮（城堡门的符文层，材质.ts）、实心加了着色器挑随机模型（exactVariantGlsl），这三类另记；花草 12-02 加了按矩形清草（plantClearVertex），另记；12-02 叠加层能标满亮（暮色城堡符文砖的符文，材质.ts 的 glowK），六类都改了，没有满亮叠加层的面画面不变
-    expect(hash(...(['实心', '镂空', '实心树叶'] as const).map((k) => shaderSource(materialModule, k)))).toMatchInlineSnapshot(`"32e2d20f5b77ffc38e080c4754dfdab17b3e48eb1da18f856ea8b71e2f0fb283"`);
-    expect(hash(shaderSource(materialModule, '水'))).toMatchInlineSnapshot(`"4e07be4dcbf6dfc2b13fcc98d248636b70fc22b50086701029addb56980d8ba7"`);
-    expect(hash(shaderSource(materialModule, '花草'))).toMatchInlineSnapshot(`"02b89aafc4a4925d373a0852dc029c3afd0fda18eb22d35b846b48db69a617f1"`);
+    // 花草 11-16 改成两面画（网格.ts 文件头），着色器另记；水 11-22 编进主世界海面（水面.ts 的 waterSea），同日又加了反射上限放开时的天图反射、碎光（默认上限 0 跳过），也另记；别的三类和以前一样。11-19 五类都加了地形受光倍（光照配比.ts，默认 1 乘出来逐位不变）；12-02 镂空认满亮（城堡门的符文层，材质.ts）、实心加了着色器挑随机模型（exactVariantGlsl），这三类另记；花草 12-02 加了按矩形清草（plantClearVertex），另记；12-02 叠加层能标满亮（暮色城堡符文砖的符文，材质.ts 的 glowK），六类都改了，没有满亮叠加层的面画面不变；着色器优化（顶点做色偏幂运算、镂空提前 discard、等权随机模型 O(1) 索引、水省 specMask、去掉全部 flat varying 避免 Metal 激发顶点改写）更新三组快照
+    expect(hash(...(['实心', '镂空', '实心树叶'] as const).map((k) => shaderSource(materialModule, k)))).toMatchInlineSnapshot(`"f94e36fb0db8efd2435724af1dcbf04d93d2ad7d9bf317c0101a7dd7e9d8b12c"`);
+    expect(hash(shaderSource(materialModule, '水'))).toMatchInlineSnapshot(`"ba61b03fb08cc4d229de9646219402c332eeb08336013960cfc9262e129c21e4"`);
+    expect(hash(shaderSource(materialModule, '花草'))).toMatchInlineSnapshot(`"13e1bb4e5c2ba3e29970adbf7ab540022b09b54299c4a1dcff27a1d62960e3c0"`);
   });
   it.each([2, 4])('格边长 16 × %i：最近邻放大的图集往下缩 log2(倍) 级后和原版图集逐字节一样，着色器按格边长取级别', async (factor) => {
     // 没有全透明像素的贴图（全透明的颜色按最近不透明像素补，放大后先后不同，补出来不一样）

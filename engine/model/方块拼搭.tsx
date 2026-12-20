@@ -7,6 +7,7 @@
 // 正面花草：十字模型（树苗、草、花）换成一张朝南的正面片，正交侧视时贴图像素和方块一样大、不被斜着压窄（侧剖面用；透视镜头别开）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { srgbToLinear } from '../core/数学.ts';
 import type { V3 } from './parts.tsx';
 import { blockAtlas } from '../voxel/真实方块图集.ts';
 import { terrainLightGain, terrainLightGainHead, terrainLightGainBody } from '../light/光照配比.ts';
@@ -23,8 +24,8 @@ export const glowBlocks = new Set(['minecraft:torch', 'minecraft:wall_torch', 'm
 type PassKind = '实心' | '镂空' | '半透明' | '发光';
 /** uvClamp：每个顶点一份这张面所在图集格的取色范围（u0, v0, u1, v1），见下面 clampToCell */
 type MeshBuffer = { pos: number[]; nor: number[]; uv: number[]; uvClamp: number[]; col: number[]; idx: number[] };
-/** sRGB 数值 → 线性（three 0.186 不再导出 SRGBToLinear） */
-export const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** sRGB 数值 → 线性（正本在 engine/core/数学.ts） */
+export { srgbToLinear };
 const toLinear = srgbToLinear;
 const posKey = (i: number, j: number, k: number) => `${i},${j},${k}`;
 const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];

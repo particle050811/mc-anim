@@ -1,7 +1,10 @@
 // 方块网格 .bin 里的面（bin 坐标，见 方块网格补面.ts 文件头）：六个方向和面上的 (tu, tv) 坐标系、按方块列分桶的盒子查询、
 // 读一个面、按格切开、把一块搬到别的格别的方向写成新面。方块网格补面.ts 用。
-// 加出来的面：每个面 4 个顶点，pos 12 个数（bin 坐标）、uv 8 个、col 12 个（顶点色 0～255）、r 1 个（贴图号），同 .bin
-export type ExtraFaces = { pos: number[]; uv: number[]; col: number[]; r: number[] };
+// 加出来的面：每个面 4 个顶点，pos 12 个数（bin 坐标）、uv 8 个、col 12 个（顶点色 0～255）、r 1 个（贴图号），同 .bin；
+// hideGroup（可选）：每个面 1 个整数分组号（0 = 永不藏，>=1 = uHideGroup >= 该号时在顶点着色器里裁掉）
+export type ExtraFaces = { pos: number[]; uv: number[]; col: number[]; r: number[]; hideGroup?: number[] };
+
+export const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 // ---------- 方向和面上的坐标系 ----------
 // 方向 0 +x、1 −x、2 +y（上）、3 −y（下）、4 +z（南）、5 −z（北）（bin / 游戏坐标）
@@ -18,54 +21,142 @@ const faceCorner = (C: number[], d: number) => [0, 1, 2].map((i) => C[i] + (NORM
 // ---------- 盒子查询 ----------
 // 盒子按水平方块列分桶（网格范围内），查一点只试这一列；网格范围外的点试全部。判法：严格在盒子里
 export class BoxBuckets {
-  private boxes: number[][]; // bin 坐标 [x0, y0, z0, x1, y1, z1]
+  private boxes: Float64Array; // bin 坐标，每盒 6 个数 [x0, y0, z0, x1, y1, z1]
+  private count: number;
   private buckets: (number[] | undefined)[];
   private gx0: number;
   private gz0: number;
   private nx: number;
   private nz: number;
-  private o: number[];
-  constructor(modelBoxes: number[][], gx0: number, gz0: number, nx: number, nz: number, o: number[]) {
+  private ox: number;
+  private oz: number;
+  constructor(modelBoxes: readonly number[][], gx0: number, gz0: number, nx: number, nz: number, o: readonly number[]) {
     this.gx0 = gx0;
     this.gz0 = gz0;
     this.nx = nx;
     this.nz = nz;
-    this.o = o;
-    // 参考模型 [x, y, z] = bin [x, −z, y]
-    this.boxes = modelBoxes.map(([x0, y0, z0, x1, y1, z1]) => [x0, z0, -y1, x1, z1, -y0]);
+    this.ox = o[0]!;
+    this.oz = o[2]!;
+    this.count = modelBoxes.length;
+    this.boxes = new Float64Array(this.count * 6);
     this.buckets = new Array(nx * nz);
-    this.boxes.forEach((box, i) => {
-      const cx0 = Math.max(0, Math.floor(box[0] + o[0]) - gx0), cx1 = Math.min(nx - 1, Math.ceil(box[3] + o[0]) - 1 - gx0);
-      const cz0 = Math.max(0, Math.floor(box[2] + o[2]) - gz0), cz1 = Math.min(nz - 1, Math.ceil(box[5] + o[2]) - 1 - gz0);
+    for (let i = 0; i < this.count; i++) {
+      const mb = modelBoxes[i]!;
+      // 参考模型 [x, y, z] = bin [x, −z, y]
+      const x0 = mb[0]!, y0 = mb[2]!, z0 = -mb[4]!, x1 = mb[3]!, y1 = mb[5]!, z1 = -mb[1]!;
+      const off = i * 6;
+      this.boxes[off] = x0;
+      this.boxes[off + 1] = y0;
+      this.boxes[off + 2] = z0;
+      this.boxes[off + 3] = x1;
+      this.boxes[off + 4] = y1;
+      this.boxes[off + 5] = z1;
+      const cx0 = Math.max(0, Math.floor(x0 + this.ox) - gx0), cx1 = Math.min(nx - 1, Math.ceil(x1 + this.ox) - 1 - gx0);
+      const cz0 = Math.max(0, Math.floor(z0 + this.oz) - gz0), cz1 = Math.min(nz - 1, Math.ceil(z1 + this.oz) - 1 - gz0);
       for (let cx = cx0; cx <= cx1; cx++)
         for (let cz = cz0; cz <= cz1; cz++) {
           const k = cx * nz + cz;
-          (this.buckets[k] ??= []).push(i);
+          (this.buckets[k] ??= []).push(off);
         }
-    });
+    }
   }
   get empty() {
-    return this.boxes.length === 0;
+    return this.count === 0;
   }
   // bin 坐标的一点
   // 每个面都要查，不在里面建闭包、数组
   has(x: number, y: number, z: number) {
     const boxes = this.boxes;
-    const cx = Math.floor(x + this.o[0]) - this.gx0, cz = Math.floor(z + this.o[2]) - this.gz0;
+    const cx = Math.floor(x + this.ox) - this.gx0, cz = Math.floor(z + this.oz) - this.gz0;
     if (cx < 0 || cz < 0 || cx >= this.nx || cz >= this.nz) {
-      for (let i = 0; i < boxes.length; i++) {
-        const b = boxes[i];
-        if (x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5]) return true;
+      const end = this.count * 6;
+      for (let o = 0; o < end; o += 6) {
+        if (x > boxes[o]! && x < boxes[o + 3]! && y > boxes[o + 1]! && y < boxes[o + 4]! && z > boxes[o + 2]! && z < boxes[o + 5]!) return true;
       }
       return false;
     }
     const t = this.buckets[cx * this.nz + cz];
     if (!t) return false;
     for (let j = 0; j < t.length; j++) {
-      const b = boxes[t[j]];
-      if (x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5]) return true;
+      const o = t[j]!;
+      if (x > boxes[o]! && x < boxes[o + 3]! && y > boxes[o + 1]! && y < boxes[o + 4]! && z > boxes[o + 2]! && z < boxes[o + 5]!) return true;
     }
     return false;
+  }
+}
+
+/** 带整数时间分组号的盒子查询（同 BoxBuckets，命中多个盒子时取最早那组的编号；未命中返回 0） */
+export class TimedBoxBuckets {
+  private boxes: Float64Array;
+  private groups: Uint16Array;
+  private count: number;
+  private buckets: (number[] | undefined)[];
+  private gx0: number;
+  private gz0: number;
+  private nx: number;
+  private nz: number;
+  private ox: number;
+  private oz: number;
+  constructor(entries: readonly { box: readonly number[]; group: number }[], gx0: number, gz0: number, nx: number, nz: number, o: readonly number[]) {
+    this.gx0 = gx0;
+    this.gz0 = gz0;
+    this.nx = nx;
+    this.nz = nz;
+    this.ox = o[0]!;
+    this.oz = o[2]!;
+    this.count = entries.length;
+    this.boxes = new Float64Array(this.count * 6);
+    this.groups = new Uint16Array(this.count);
+    this.buckets = new Array(nx * nz);
+    for (let i = 0; i < this.count; i++) {
+      const { box: mb, group } = entries[i]!;
+      const x0 = mb[0]!, y0 = mb[2]!, z0 = -mb[4]!, x1 = mb[3]!, y1 = mb[5]!, z1 = -mb[1]!;
+      const off = i * 6;
+      this.boxes[off] = x0;
+      this.boxes[off + 1] = y0;
+      this.boxes[off + 2] = z0;
+      this.boxes[off + 3] = x1;
+      this.boxes[off + 4] = y1;
+      this.boxes[off + 5] = z1;
+      this.groups[i] = group;
+      const cx0 = Math.max(0, Math.floor(x0 + this.ox) - gx0), cx1 = Math.min(nx - 1, Math.ceil(x1 + this.ox) - 1 - gx0);
+      const cz0 = Math.max(0, Math.floor(z0 + this.oz) - gz0), cz1 = Math.min(nz - 1, Math.ceil(z1 + this.oz) - 1 - gz0);
+      for (let cx = cx0; cx <= cx1; cx++)
+        for (let cz = cz0; cz <= cz1; cz++) {
+          const k = cx * nz + cz;
+          (this.buckets[k] ??= []).push(i);
+        }
+    }
+  }
+  get empty() {
+    return this.count === 0;
+  }
+  groupAt(x: number, y: number, z: number): number {
+    const boxes = this.boxes;
+    const groups = this.groups;
+    const cx = Math.floor(x + this.ox) - this.gx0, cz = Math.floor(z + this.oz) - this.gz0;
+    let best = 0;
+    if (cx < 0 || cz < 0 || cx >= this.nx || cz >= this.nz) {
+      for (let i = 0; i < this.count; i++) {
+        const o = i * 6;
+        if (x > boxes[o]! && x < boxes[o + 3]! && y > boxes[o + 1]! && y < boxes[o + 4]! && z > boxes[o + 2]! && z < boxes[o + 5]!) {
+          const g = groups[i]!;
+          if (best === 0 || g < best) best = g;
+        }
+      }
+      return best;
+    }
+    const t = this.buckets[cx * this.nz + cz];
+    if (!t) return 0;
+    for (let j = 0; j < t.length; j++) {
+      const i = t[j]!;
+      const o = i * 6;
+      if (x > boxes[o]! && x < boxes[o + 3]! && y > boxes[o + 1]! && y < boxes[o + 4]! && z > boxes[o + 2]! && z < boxes[o + 5]!) {
+        const g = groups[i]!;
+        if (best === 0 || g < best) best = g;
+      }
+    }
+    return best;
   }
 }
 
@@ -88,12 +179,21 @@ const nearestCorner = (ss: number, tt: number) => {
   return best;
 };
 // out：结果写进这个对象（连它的 c）再返回它，逐面调的地方复用一个；要留着的自己拷一份
-export const readFace = (dv: DataView, at: number, stride: number, out?: Face): Face | null => {
-  const at1 = at + stride, at2 = at + 2 * stride, at3 = at + 3 * stride;
-  const x0 = dv.getFloat32(at, true), y0 = dv.getFloat32(at + 4, true), z0 = dv.getFloat32(at + 8, true);
-  const x1 = dv.getFloat32(at1, true), y1 = dv.getFloat32(at1 + 4, true), z1 = dv.getFloat32(at1 + 8, true);
-  const x2 = dv.getFloat32(at2, true), y2 = dv.getFloat32(at2 + 4, true), z2 = dv.getFloat32(at2 + 8, true);
-  const x3 = dv.getFloat32(at3, true), y3 = dv.getFloat32(at3 + 4, true), z3 = dv.getFloat32(at3 + 8, true);
+export const readFace = (dv: DataView, at: number, stride: number, out?: Face, f32?: Float32Array): Face | null => {
+  let x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number;
+  if (f32) {
+    const s = stride >> 2, o0 = at >> 2, o1 = o0 + s, o2 = o1 + s, o3 = o2 + s;
+    x0 = f32[o0]!; y0 = f32[o0 + 1]!; z0 = f32[o0 + 2]!;
+    x1 = f32[o1]!; y1 = f32[o1 + 1]!; z1 = f32[o1 + 2]!;
+    x2 = f32[o2]!; y2 = f32[o2 + 1]!; z2 = f32[o2 + 2]!;
+    x3 = f32[o3]!; y3 = f32[o3 + 1]!; z3 = f32[o3 + 2]!;
+  } else {
+    const at1 = at + stride, at2 = at + 2 * stride, at3 = at + 3 * stride;
+    x0 = dv.getFloat32(at, true); y0 = dv.getFloat32(at + 4, true); z0 = dv.getFloat32(at + 8, true);
+    x1 = dv.getFloat32(at1, true); y1 = dv.getFloat32(at1 + 4, true); z1 = dv.getFloat32(at1 + 8, true);
+    x2 = dv.getFloat32(at2, true); y2 = dv.getFloat32(at2 + 4, true); z2 = dv.getFloat32(at2 + 8, true);
+    x3 = dv.getFloat32(at3, true); y3 = dv.getFloat32(at3 + 4, true); z3 = dv.getFloat32(at3 + 8, true);
+  }
   const ux = x1 - x0, uy = y1 - y0, uz = z1 - z0;
   const vx = x3 - x0, vy = y3 - y0, vz = z3 - z0;
   const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;

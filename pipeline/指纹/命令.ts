@@ -337,7 +337,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             const composition = findComposition(h, x.segment, allSegments);
             await waitSolveCacheWrites();
             const label = `认指纹:${work}/${segKey}:${level}`;
-            const env = await withPagePlan(x.segment, segRenderEnv(segKey, x.新.items.terrain), x.artifacts.params, x.frame);
+            const env = await withPagePlan(x.segment, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(segKey, x.新.items.terrain) }, x.artifacts.params, x.frame);
             const queueStartMs = Date.now();
             const frameCompares: FrameCompare[] = [];
             const expected = new Map(x.frame.map((f, i) => [f, oldSide.hashes[i]!]));

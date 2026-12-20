@@ -1,10 +1,11 @@
 // 光体的纯函数：方块格码、区段拼窗口、另摆的方块、各层窗口的套法、光照级场、方块网格反推格码。方块格码按数据根里的真方块表。
 import { describe, expect, it } from 'vitest';
 import { sectionCells } from '../voxel/区段.ts';
+import { buildPackTables, noBiome, padRing, sectionToVoxels, type SectionData } from '../voxel/区段包.ts';
 import type { VoxelGrid } from '../voxel/生成.ts';
 import type { BlockMeshInfo } from '../voxel/方块网格信息.ts';
 import { voxelFromState } from '../voxel/真实方块表.ts';
-import { cascades, cellCode, CODE_AIR, CODE_OPAQUE, EMIT_OPAQUE, emitColors, extraCells, fillWindow, levelField, stampExtra, lightWindows, sectionCodes, windowSections, type LightWindow } from './光体.ts';
+import { cascades, cellCode, CODE_AIR, CODE_OPAQUE, EMIT_OPAQUE, emitColors, extraCells, fillWindow, levelField, stampExtra, lightWindows, sectionCodes, sectionCodesFromData, windowSections, type LightWindow } from './光体.ts';
 import { meshLightCodes } from './光体网格.ts';
 
 const fire = cellCode[voxelFromState('minecraft:fire')]!;
@@ -40,6 +41,51 @@ describe('光体', () => {
     expect(filled[at(w, 3, 5, 0)]).toBe(CODE_AIR); // i = 0 那块拿不到，当空气
   });
 
+  it('直接从游程编码区段数据解格码与经 sectionToVoxels 再转逐字节相同', () => {
+    const info = { origin: [0, 0, 0] as [number, number, number], state: ['minecraft:air', 'minecraft:netherrack', 'minecraft:lava', 'minecraft:shroomlight', 'minecraft:oak_leaves'], biome: [] as string[] };
+    const tables = buildPackTables(info);
+    const core = sectionCells;
+    const runCounts = new Uint16Array(core * core);
+    const pIdx: number[] = [];
+    const rLen: number[] = [];
+    const nz = 12;
+    for (let y = 0; y < core; y++) {
+      for (let x = 0; x < core; x++) {
+        const col = y * core + x;
+        if ((x + y) % 5 === 0) {
+          runCounts[col] = 3;
+          pIdx.push(0, 2, 1);
+          rLen.push(4, 3, 5);
+        } else if ((x * 3 + y) % 7 === 0) {
+          runCounts[col] = 2;
+          pIdx.push(3, 4);
+          rLen.push(6, 6);
+        } else {
+          runCounts[col] = 1;
+          pIdx.push(0);
+          rLen.push(nz);
+        }
+      }
+    }
+    const coreData: SectionData = {
+      L: 1,
+      i: 2,
+      j: -1,
+      kBottom: 2,
+      nz,
+      palette: new Uint16Array([0, noBiome, 1, noBiome, 2, noBiome, 3, noBiome, 4, noBiome]),
+      runCounts,
+      paletteIndex: new Uint16Array(pIdx),
+      runLengths: new Uint16Array(rLen),
+    };
+    const padded = padRing(coreData);
+    for (const [z0, D] of [[0, 20], [6, 8], [-4, 16]] as const) {
+      const expected = sectionCodes(sectionToVoxels(padded, tables), z0, D);
+      const actual = sectionCodesFromData(padded, tables.value, z0, D);
+      expect(Buffer.from(actual).equals(Buffer.from(expected))).toBe(true);
+    }
+  });
+
   it('各层窗口：细的套在粗的里面，离边留得出渐变', () => {
     for (const cam of [[0, 0, 60], [31.9, -15.9, 60], [1000.5, -777.7, 10]]) {
       const ws = lightWindows(cam, [0, 128]);
@@ -68,6 +114,97 @@ describe('光体', () => {
     expect([...out.subarray(at(w, 1, 1, 3) * 4, at(w, 1, 1, 3) * 4 + 4)]).toEqual([0, 0, 0, 0]);
     // 米每级 2：走两米才减一级
     expect(levelField({ w, codes, colors: [[1, 1, 1]] }, 2)[at(w, 5, 1, 1) * 4]! * 15).toBeCloseTo(13, 6);
+  });
+
+  it('光照级场优化实现与朴素 26 邻参考逐位相同（含多色抢格、墙角挡斜、边界、不透明光源与退化步长）', () => {
+    const refLevelField = (w: LightWindow, codes: Uint8Array, colors: readonly (readonly number[])[], metersPerLevel = 1): Float32Array => {
+      const { W, H, D } = w;
+      const WH = W * H;
+      const N = codes.length;
+      const U = 32;
+      const cell = 2 ** w.L;
+      const val = new Int16Array(N);
+      const from = new Uint8Array(N);
+      const steps: { dx: number; dy: number; dz: number; cost: number }[] = [];
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const m = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+            if (m === 0) continue;
+            steps.push({ dx, dy, dz, cost: Math.max(1, Math.round((cell * Math.sqrt(m) * U) / metersPerLevel)) });
+          }
+      const maxV = 15 * U;
+      const buckets: number[][] = Array.from({ length: maxV + 1 }, () => []);
+      const blocking = (c: number) => c === CODE_OPAQUE || c >= EMIT_OPAQUE;
+      for (let i = 0; i < N; i++) {
+        const c = codes[i]!;
+        if (c < 2) continue;
+        const col = colors[(c & (EMIT_OPAQUE - 1)) - 2]!;
+        const v = Math.round(maxV * Math.max(col[0]!, col[1]!, col[2]!));
+        if (v <= val[i]!) continue;
+        val[i] = v;
+        from[i] = c & (EMIT_OPAQUE - 1);
+        buckets[v]!.push(i);
+      }
+      for (let v = maxV; v > 0; v--) {
+        const list = buckets[v]!;
+        for (let n = 0; n < list.length; n++) {
+          const i = list[n]!;
+          if (val[i] !== v) continue;
+          const x = i % W, y = ((i - x) / W) % H, z = (i - x - y * W) / WH;
+          for (const s of steps) {
+            const nv = v - s.cost;
+            if (nv <= 0) continue;
+            const xx = x + s.dx, yy = y + s.dy, zz = z + s.dz;
+            if (xx < 0 || yy < 0 || zz < 0 || xx >= W || yy >= H || zz >= D) continue;
+            const j = (zz * H + yy) * W + xx;
+            if (blocking(codes[j]!) || nv <= val[j]!) continue;
+            if (s.dx && (s.dy || s.dz) && blocking(codes[i + s.dx]!)) continue;
+            if (s.dy && (s.dx || s.dz) && blocking(codes[i + s.dy * W]!)) continue;
+            if (s.dz && (s.dx || s.dy) && blocking(codes[i + s.dz * WH]!)) continue;
+            val[j] = nv;
+            from[j] = from[i]!;
+            buckets[nv]!.push(j);
+          }
+        }
+        buckets[v] = [];
+      }
+      const out = new Float32Array(N * 4);
+      for (let i = 0; i < N; i++) {
+        if (blocking(codes[i]!)) continue;
+        out[i * 4 + 3] = 1;
+        const v = val[i]!;
+        if (!v) continue;
+        const col = colors[from[i]! - 2]!;
+        const l = 0.2126 * col[0]! + 0.7152 * col[1]! + 0.0722 * col[2]! || 1;
+        const k = v / maxV;
+        out[i * 4] = (col[0]! / l) * k;
+        out[i * 4 + 1] = (col[1]! / l) * k;
+        out[i * 4 + 2] = (col[2]! / l) * k;
+      }
+      return out;
+    };
+
+    const colors: [number, number, number][] = [
+      [1, 0.42, 0.12],
+      [0.35, 0.8, 1],
+      [0.7, 0.55, 0.3],
+    ];
+    let seed = 20261210;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 0x100000000);
+    for (const [L, metersPerLevel] of [[0, 1], [1, 1], [2, 1], [0, 500]] as const) {
+      const w = win(17, 13, 11, L);
+      const codes = new Uint8Array(w.W * w.H * w.D);
+      for (let i = 0; i < codes.length; i++) {
+        const r = rand();
+        if (r < 0.28) codes[i] = CODE_OPAQUE;
+        else if (r < 0.31) codes[i] = 2 + (i % colors.length);
+        else if (r < 0.33) codes[i] = EMIT_OPAQUE + 2 + ((i + 1) % colors.length);
+      }
+      const got = levelField({ w, codes, colors }, metersPerLevel);
+      const exp = refLevelField(w, codes, colors, metersPerLevel);
+      expect(Buffer.from(got.buffer).equals(Buffer.from(exp.buffer))).toBe(true);
+    }
   });
 
   it('方块网格：贴在格面上的实心面反推出挡光格，marker 处发光', () => {

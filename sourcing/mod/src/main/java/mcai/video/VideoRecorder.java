@@ -193,21 +193,22 @@ public final class VideoRecorder {
         private long audioSamples;
         private boolean vsync;
 
-        Session(Settings st) {
+        Session(Settings st) throws IOException {
             this.st = st;
             this.w = st.quality.width;
             this.h = st.quality.height;
             this.fps = st.fps;
             this.frameBytes = w * h * 4;
             String name = st.out.getFileName().toString().replaceFirst("\\.[^.]+$", "");
-            this.work = st.out.toAbsolutePath().getParent().resolve("." + name + ".录像中");
+            // 失败的录制会留下中间文件。同名重录只能清理本次创建的目录，不能覆盖或删掉上一次的现场。
+            Path parent = Files.createDirectories(st.out.toAbsolutePath().getParent());
+            this.work = Files.createTempDirectory(parent, "." + name + ".录像中-");
             this.videoFile = work.resolve("画面.mkv");
             this.audioFile = work.resolve("声音.pcm");
             this.logFile = work.resolve("ffmpeg.log");
         }
 
         void open(Minecraft mc) throws IOException {
-            Files.createDirectories(work);
             // ffmpeg 先起：参数不对、找不到编码器时直接报错，不用先折腾窗口和声音
             List<String> cmd = new ArrayList<>(List.of(st.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                     "-f", "rawvideo", "-pix_fmt", "bgra", "-s", w + "x" + h, "-framerate", String.valueOf(fps), "-i", "pipe:0",

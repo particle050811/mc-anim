@@ -66,6 +66,18 @@ function meshCutout(name: TwilightLandmarkName, core?: number[]): LandmarkCutout
   const [x0, z0, x1, z1] = columnRange(name, core ?? meshRect(name));
   return { from: [x0, landmarkDefs[name].cutFloorY ?? meshBottomY(name), z0], to: [x1, 400, z1] };
 }
+const intervalsKeyOf = (intervals: number[][]): string => {
+  if (intervals.length === 1) {
+    const p = intervals[0]!;
+    return `${p[0]}:${p[1]}`;
+  }
+  let s = '';
+  for (let i = 0; i < intervals.length; i++) {
+    const p = intervals[i]!;
+    s += i ? `,${p[0]}:${p[1]}` : `${p[0]}:${p[1]}`;
+  }
+  return s;
+};
 // 按格并盒：二维的格子 (a, b)（a 是行里的列、b 是行）各有一组区间（第三个方向，[起, 止)，null = 没有），
 // 一行里区间一样的相邻格连成一段，上下行一样的段并成一个盒子；返回 [a0, b0, a1, b1, 区间们]（a、b 都是 [起, 止)）
 const mergeBoxes = (A0: number, A1: number, B0: number, B1: number, intervalsAt: (col: number, row: number) => number[][] | null) => {
@@ -77,11 +89,11 @@ const mergeBoxes = (A0: number, A1: number, B0: number, B1: number, intervalsAt:
     while (col < A1) {
       const intervals = intervalsAt(col, row);
       if (!intervals || !intervals.length) { col++; continue; }
-      const intervalsKey = JSON.stringify(intervals);
+      const intervalsKey = intervalsKeyOf(intervals);
       let end = col + 1;
       while (end < A1) {
         const nextIntervals = intervalsAt(end, row);
-        if (!nextIntervals || JSON.stringify(nextIntervals) !== intervalsKey) break;
+        if (!nextIntervals || !nextIntervals.length || intervalsKeyOf(nextIntervals) !== intervalsKey) break;
         end++;
       }
       const runKey = `${col},${end},${intervalsKey}`;
@@ -98,6 +110,14 @@ const mergeBoxes = (A0: number, A1: number, B0: number, B1: number, intervalsAt:
 // 整数点们从区间 [起, 止) 里扣掉（每个点占 [p, p + 1)）
 const subtractPoints = (start: number, end: number, points: number[] | undefined): number[][] => {
   if (!points?.length) return [[start, end]];
+  if (points.length === 1) {
+    const p = points[0]!;
+    if (p + 1 <= start || p >= end) return [[start, end]];
+    const out: number[][] = [];
+    if (p > start) out.push([start, p]);
+    if (p + 1 < end) out.push([p + 1, end]);
+    return out;
+  }
   const out: number[][] = [];
   let cursor = start;
   for (const point of [...new Set(points)].sort((x, y) => x - y)) {

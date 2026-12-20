@@ -273,7 +273,7 @@ export const debugSwitches = [
   off('方向雾', '暮色雾色往余晖色混的那一份', ['engine/light/高度雾.ts'], { note: replacedByFarFog }),
   off('天色雾', '暮色雾色往视线方向天色靠的那一份（远雾要的色带照旧登记）', ['engine/light/高度雾.ts'], { note: replacedByFarFog }),
   off('天空', '穹顶（暮色色带、Photon 天空）连星星、太阳；露出场景背景色（主世界是黑的），云照旧', ['engine/light/天空.tsx']),
-  off('云', 'Photon 云那一遍和原版方块云', ['engine/light/大气/云.ts', 'engine/light/天空.tsx'], { note: '云投在地形上的影子还在（体素材质里，等 engine/voxel 那批）' }),
+  off('云', 'Photon 云那一遍和原版方块云', ['engine/light/大气/云.ts', 'engine/light/云/原版方块云.tsx'], { note: '云投在地形上的影子还在（体素材质里，等 engine/voxel 那批）' }),
   off('云风', 'Photon 云（应力转动的 engine/light/大气/云.ts）的风：停住回到 11-23 以前的 world_age = 0，云、云影、水面倒影里的云都不随时间动；着色器和停风时逐字一样', ['engine/light/大气/云.ts']),
   off('航线定级', '登记了航线的飞行镜头不按航线定级，回到每帧按画质门槛现选（用户 11-17 定航线定级之前的做法）', ['engine/voxel/选区段.ts'], { fullTerrain: true }),
   off('粒子', 'ParticleQuads 画的实例化粒子面片（方块碎屑、粉尘、气流这类）', ['库/特效/粒子面片.tsx'], { note: '振动、尖啸声波这类自己建面片的特效不管' }),
@@ -327,7 +327,7 @@ export type OffName = Extract<Row, { kind: 'off' }>['name'];
 export type ChannelName = Extract<Row, { kind: 'channel' }>['name'];
 
 /** REMOTION_ANIM_ 开头、却不是调试开关的页面环境变量（正式渲染要用），check 不要求登记 */
-export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS', 'REMOTION_ANIM_TERRAIN_PLAN'] as const;
+export const nonDebugEnvNames = ['REMOTION_ANIM_TERRAIN_PACKS', 'REMOTION_ANIM_TERRAIN_PLAN', 'REMOTION_ANIM_MESH_CACHE'] as const;
 
 export const findSwitch = (kind: SwitchKind, name: string): DebugSwitch | undefined => (debugSwitches as readonly DebugSwitch[]).find((s) => s.kind === kind && s.name === name);
 

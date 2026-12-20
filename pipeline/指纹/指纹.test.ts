@@ -72,7 +72,7 @@ describe('段指纹', () => {
     expect(Object.keys(videoFingerprint.detail.modules)).not.toContain('作品/应力转动/清单.ts');
     expect(Object.keys(videoFingerprint.detail.asset).sort()).toEqual(['核对/冒烟色块', '核对/冒烟音']);
     expect(videoFingerprint.items.dependencyVersions).toMatchObject({ remotion: '4.0.537', react: '19.3.0', three: '0.186.1' });
-    expect(Object.keys(videoFingerprint.items.bundleRules).sort()).toEqual(['pipeline/资产/ogg解码.cjs', 'pipeline/资产/webpack.ts', 'pipeline/资产/媒体字面量.cjs', 'tsconfig']);
+    expect(Object.keys(videoFingerprint.items.bundleRules).sort()).toEqual(['pipeline/资产/ogg解码.cjs', 'pipeline/资产/webpack.ts', 'pipeline/资产/媒体字面量.cjs', 'pipeline/资产/方块表编译.cjs', 'tsconfig']);
     expect(fingerprintDiff(videoFingerprint, previewRun).sort()).toEqual(['渲染设置 改了 imageFormat', '渲染设置 改了 inputProps', '渲染设置 改了 scale']);
     expect((await computeSegFingerprint(smokeSeg!, renderParams('视频'))).fingerprint).toBe(videoFingerprint.fingerprint);
   });

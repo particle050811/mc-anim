@@ -215,7 +215,7 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
         const segKey = x.segment.key;
         const composition = findComposition(h, x.segment, allSegments);
         const label = `逐帧校验:${workName()}/${segKey}`;
-        const env = await withPagePlan(x.segment, segRenderEnv(segKey, x.terrain), x.params, x.frame);
+        const env = await withPagePlan(x.segment, { ...(h.meshCacheEnv ?? {}), ...segRenderEnv(segKey, x.terrain) }, x.params, x.frame);
         await waitSolveCacheWrites();
         const queueStartMs = Date.now();
         const current = new Map<number, FrameCheck>();
