@@ -73,14 +73,17 @@ const noteSpans = (into: SpanMap, frame: number, reads: [string, string[]][]) =>
 const sortedRecord = <T>(m: Map<string, T>): Record<string, T> => Object.fromEntries([...m].sort(([x], [y]) => (x < y ? -1 : 1)));
 
 /** scale：出图的 --scale（输出像素对页面像素的倍数，同页面的 outputScale） */
-export const planSegment = async (decl: TerrainViewDecl, frameCount: number, fps: number, src: DataSource, dirOf: (pack: string) => string, scale: number): Promise<PlanResult> => {
+export const planSegment = async (decl: TerrainViewDecl, frameCount: number, fps: number, src: DataSource, dirOf: (pack: string) => string, scale: number, selected?: readonly number[]): Promise<PlanResult> => {
   const worlds = new Map<string, Promise<PlanWorld & { pick: ReturnType<typeof debugPick> }>>();
   const holders = new Map<string, { route?: RouteState }>();
   const camera = new THREE.PerspectiveCamera();
   const size = { width: decl.width, height: decl.height };
   const aspect = decl.width / decl.height;
   const spans: SpanMap = new Map(), bypass: SpanMap = new Map();
-  for (let frame = 0; frame < frameCount; frame++) {
+  // 局部出图只给升序、去重后的段内帧号。时钟仍用完整段长，航线按需从截头补算留细格点。
+  const count = selected?.length ?? frameCount;
+  for (let n = 0; n < count; n++) {
+    const frame = selected ? selected[n]! : n;
     const clock = topClock(frame, frameCount, fps);
     for (const view of decl.at(clock.sec, clock)) {
       if (!worlds.has(view.world.key)) worlds.set(view.world.key, view.world.open(src, dirOf).then((w) => ({ ...w, pick: debugPick(w.source) })));

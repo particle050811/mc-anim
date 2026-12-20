@@ -258,7 +258,8 @@ const emitSegmentStills = async (subtitled: RenderSession, composition: Composit
       const mode = fullTerrain || trialReadsFullTerrain(g ? g.table : shellTrialTable()) ? '完整' : '正式';
       return { ...segRenderEnv(s.key, segTerrainNow(s, g ? g.terrain : trialTerrain(), g?.table), mode), ...(g ? g.env : trialEnv()) };
     };
-    const plan = planForSegment(s, subtitled.params);
+    // 逐帧开页时也只算一次整批需要的视图，每页的实际帧窗仍分别传。
+    const plan = planForSegment(s, subtitled.params, toEmit);
     await detail.pack(async () => {
       for (const [i, v] of variants.entries()) {
         // 上一组的页面新算的求解缓存先写完，这一组开页时读得到（求解缓存收集.ts）

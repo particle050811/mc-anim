@@ -90,7 +90,7 @@ type PlannerModule = Record<string, TerrainViewDecl> & { planSegment: (typeof im
  * 同一组设置算这几段（同一部作品）：所有视图打进一个包，引擎模块只求值一次（分开打一段要多 3 秒）。
  * dirs：包名 → 读的版本目录；versionOf：计划里记的版本；planKey：认计划用的键；onError：给了的话哪一段算不了只报给它、接着算别的
  */
-const computePlans = (segs: readonly SegInfo[], variant: PlanVariant, o: { dirs: (s: SegInfo) => Record<string, string>; versionOf: (s: SegInfo, pack: string) => string; planKey: (s: SegInfo) => string; onError?: (s: SegInfo, e: Error) => void }): Promise<SegPlan[]> =>
+const computePlans = (segs: readonly SegInfo[], variant: PlanVariant, o: { dirs: (s: SegInfo) => Record<string, string>; versionOf: (s: SegInfo, pack: string) => string; planKey: (s: SegInfo) => string; selected?: readonly number[]; onError?: (s: SegInfo, e: Error) => void }): Promise<SegPlan[]> =>
   withVariant(variant, async () => {
     const [code] = await buildBundles([{ contents: planEntry(segs), resolveDir: codeRoot() }], bundleOptions());
     const m = (await importBuilt(code!)) as unknown as PlannerModule;
@@ -104,7 +104,7 @@ const computePlans = (segs: readonly SegInfo[], variant: PlanVariant, o: { dirs:
       const frameCount = segFrameCount(s.segment, variant.fps);
       let r: PlanResult;
       try {
-        r = await m.planSegment(m[`v${i}`]!, frameCount, variant.fps, nodeDataSource(), dirOf, variant.scale);
+        r = await m.planSegment(m[`v${i}`]!, frameCount, variant.fps, nodeDataSource(), dirOf, variant.scale, o.selected);
       } catch (e) {
         if (!o.onError) throw e;
         o.onError(s, e as Error);
@@ -255,14 +255,36 @@ const pruneSnapshots = (dir: string) => {
   }
 };
 
+/** 一次出图涉及哪几组帧。每组约一秒，附近机位反复试拍共用快照。覆盖半段以上直接备整段。 */
+export const planFrames = (frames: readonly number[], frameCount: number, fps: number): number[] | undefined => {
+  if (!frames.length) return;
+  const width = Math.max(1, Math.round(fps));
+  const starts = new Set<number>();
+  for (const f of frames) {
+    if (!Number.isInteger(f) || f < 0 || f >= frameCount) throw new Error(`加载计划的帧 ${f} 超出 0～${frameCount - 1}`);
+    starts.add(Math.floor(f / width) * width);
+  }
+  // 整段或长片不再为判定阈值展开一份重复帧表。末组可能不足一秒。
+  const tail = frameCount % width;
+  const size = starts.size * width - (tail && starts.has(frameCount - tail) ? width - tail : 0);
+  if (size * 2 >= frameCount) return;
+  return [...starts].sort((a, b) => a - b).flatMap((from) => wholeSegFrames(Math.min(width, frameCount - from), from));
+};
+
 /**
  * 这几段这一组设置的快照：有就用（摸一下 mtime 免得被清），没有的一起当场算、写好；返回各段相对 public 目录的路径。
  * 视图可能完全不引用段定义，改段长仍须重排加载区间。资产只按内容键入哈希，未命中才展开求值。
  */
-const pageSnapshots = async (segs: readonly SegInfo[], variant: PlanVariant, dirsOf: (s: SegInfo) => Record<string, string>, onError?: (s: SegInfo, e: Error) => void): Promise<(string | null)[]> => {
+const pageSnapshots = async (segs: readonly SegInfo[], variant: PlanVariant, dirsOf: (s: SegInfo) => Record<string, string>, onError?: (s: SegInfo, e: Error) => void, requested?: readonly number[]): Promise<(string | null)[]> => {
   const codes = await plannerCodes(segs);
   const ids = segs.map((s, i) => crypto.createHash('sha256').update(stableJson({ format: planFormat, work: workName(), segment: s.key, frameCount: segFrameCount(s.segment, variant.fps), code: codes[i], variant, dirs: dirsOf(s) })).digest('hex').slice(0, 16));
   const fileOf = (s: SegInfo, id: string) => path.join(snapshotDir(workName(), s.key), `${id}.json`);
+  // 整段快照优先。只在单段渲染页未命中时按需计算，帧窗进键，Studio 和整段永远不会拿到局部计划。
+  let selected: number[] | undefined;
+  if (requested && segs.length === 1 && !fs.existsSync(fileOf(segs[0]!, ids[0]!))) {
+    selected = planFrames(requested, segFrameCount(segs[0]!.segment, variant.fps), variant.fps);
+    if (selected) ids[0] = crypto.createHash('sha256').update(stableJson([ids[0], frameSpans(selected)])).digest('hex').slice(0, 16);
+  }
   const now = new Date();
   const todo = segs.filter((s, i) => {
     const file = fileOf(s, ids[i]!);
@@ -272,7 +294,7 @@ const pageSnapshots = async (segs: readonly SegInfo[], variant: PlanVariant, dir
   });
   if (todo.length) {
     const t0 = Date.now();
-    const made = await computePlans(todo, variant, { dirs: dirsOf, versionOf: (s, p) => dirsOf(s)[p]!, planKey: (s) => ids[segs.indexOf(s)]!, ...(onError ? { onError } : {}) });
+    const made = await computePlans(todo, variant, { dirs: dirsOf, versionOf: (s, p) => dirsOf(s)[p]!, planKey: (s) => ids[segs.indexOf(s)]!, selected, ...(onError ? { onError } : {}) });
     for (const plan of made) {
       const file = fileOf(segs.find((s) => s.key === plan.segment)!, plan.planKey);
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -281,7 +303,7 @@ const pageSnapshots = async (segs: readonly SegInfo[], variant: PlanVariant, dir
       fs.writeFileSync(tmp, JSON.stringify(plan));
       fs.renameSync(tmp, file);
     }
-    if (made.length) console.log(`加载计划：算了 ${made.map((p) => `${p.segment}（${p.frameCount} 帧）`).join('、')}，${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
+    if (made.length) console.log(`加载计划：算了 ${made.map((p) => `${p.segment}（${selected ? selected.length + '/' : ''}${p.frameCount} 帧）`).join('、')}，${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
   }
   return segs.map((s, i) => (fs.existsSync(fileOf(s, ids[i]!)) ? `loadPlan/${workName()}/${s.key}/${ids[i]}.json` : null));
 };
@@ -314,20 +336,23 @@ export const frameSpans = (frames: readonly number[]): [number, number][] => {
  * 渲染页要并进 envVariables 的加载计划（页面计划.ts 读）：照这一页的渲染参数和环境（地形版本、试看、望远）算，frames 是这一页要出的帧（按出的先后）。
  * 段没有地形视图（不挂体素世界）的返回 {}；声明了地形包又没视图的报错
  */
-export const planForSegment = (s: SegInfo, params: Parameters<typeof planVariantOf>[0]) => {
+export const planForSegment = (s: SegInfo, params: Parameters<typeof planVariantOf>[0], requested?: readonly number[]) => {
   // 一次出图内相同设置共用快照。每个页面仍单独设置帧窗，跨命令重新校验视图和资产。
+  // 按页调用的帧必须在这一批里，误传不许复用缺段的局部快照。
+  const allowed = requested?.length ? new Set(requested) : undefined;
   const snapshots = new Map<string, string>();
   return async (env: Record<string, string>, frames: readonly number[]): Promise<Record<string, string>> => {
     if (!fs.existsSync(viewFile(s))) {
       if (s.segment.terrain.length) requireView(s);
       return {};
     }
+    if (allowed && frames.some((f) => !allowed.has(f))) throw new Error(`${s.key} 的页面帧超出本批加载计划`);
     const dirs = JSON.parse(env[terrainVersionEnv] ?? '{}') as Record<string, string>;
     const variant = planVariantOf(params, env);
     const key = stableJson({ variant, dirs });
     let rel = snapshots.get(key);
     if (!rel) {
-      const [snapshot] = await pageSnapshots([s], variant, () => dirs);
+      const [snapshot] = await pageSnapshots([s], variant, () => dirs, undefined, requested);
       if (!snapshot) throw new Error(`${s.key} 加载计划快照没有写入`);
       rel = snapshot;
       snapshots.set(key, rel);
@@ -339,7 +364,7 @@ export const planForSegment = (s: SegInfo, params: Parameters<typeof planVariant
 };
 
 /** 同上，已经有 envVariables 的：并上计划那一项 */
-export const withPagePlan = async (s: SegInfo, env: Record<string, string>, params: Parameters<typeof planVariantOf>[0], frames: readonly number[]) => ({ ...env, ...(await planForSegment(s, params)(env, frames)) });
+export const withPagePlan = async (s: SegInfo, env: Record<string, string>, params: Parameters<typeof planVariantOf>[0], frames: readonly number[]) => ({ ...env, ...(await planForSegment(s, params, frames)(env, frames)) });
 
 /**
  * Studio（一个页面看全部段）：开之前照正式参数把当前作品各段的计划都备好（旧了的当场算），不知道看哪几帧（frames 不给，页面不放区段）。
