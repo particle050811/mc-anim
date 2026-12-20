@@ -59,6 +59,8 @@ const bt709Args = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_
 // 「1080P 高码率」那档（大会员）没量过，用户 11-05 定先用这个数、量到再换。不卡大小（用户同日定去掉 50 MB 上限）。
 // SVT-AV1 单遍 VBR：第 2 章 56 秒实测平均 2.73 Mbps、19.1 MB，任意 1 秒最高 5.7 Mbps，不用两遍。
 const shareVideoKbps = 2750;
+// 用户 2026-12-20 定。60 帧分享片每两秒一个关键帧，局部直拷时减少切口之前必须携带的数据。
+const shareGopFrames = 60 * 2;
 // 96k 真峰超规矩，用户 10-31 定 128k
 export const shareAudioKbps = 128;
 // AAC 的过冲不随码率、限幅单调变，声音差几十个样本也会差 0.5 dB（第 6-7 章量过），只能压完量：超 −1 dBTP 就压低限幅重压。只动分享版的声音，成片不变
@@ -80,7 +82,7 @@ export const encodeShareVersion = async (filmPath: string, soundFile: string, ou
   await runCmd(
     lowPriority([
       ffmpeg, '-v', 'error', '-y', '-i', filmPath, '-i', soundFile, '-map', '0:v', '-map', '1:a',
-      '-vf', 'scale=1920:1080:flags=lanczos,setsar=1', '-c:v', 'libsvtav1', '-preset', '6', '-b:v', `${shareVideoKbps}k`,
+      '-vf', 'scale=1920:1080:flags=lanczos,setsar=1', '-c:v', 'libsvtav1', '-preset', '6', '-g', String(shareGopFrames), '-b:v', `${shareVideoKbps}k`,
       '-pix_fmt', 'yuv420p', ...bt709Args, '-c:a', 'copy', '-movflags', '+faststart', outPath,
     ]),
   );

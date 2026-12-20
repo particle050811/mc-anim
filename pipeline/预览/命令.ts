@@ -34,7 +34,7 @@ const remotionEntry = () => {
 const gridUsage = 'preview grid --out <png|jpg> [--title <标题>] [--cols <每行几张>] [--width <每格宽>] <图> <标签> [<图> <标签>…] | preview grid --from <清单.toml> [--out <png>] [--title …] [--cols …] [--width …]';
 
 const framesUsage = 'preview frames <视频> <帧号|起-止[:步长]…> --to-preview <主题> [--full]';
-const clipUsage = 'preview clip <视频> <起帧-止帧… | --split> --to-preview 工作-<主题>';
+const clipUsage = 'preview clip <视频> <起帧-止帧… | --split> [--h264] --to-preview 工作-<主题>';
 const framesHelp = () =>
   [
     `用法：anim ${framesUsage}`,
@@ -164,7 +164,7 @@ export const previewCommands: Record<string, Command> = {
         'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿照上面的规矩删。默认只打印',
         '',
         `用法：anim ${clipUsage}`,
-        '例：anim preview clip 成片.mp4 0-209 190-420 --to-preview 工作-看片。成片从第 0 帧数，闭区间，可重叠。要切整片，用 --split 代替帧号，每段约 12 秒，切点前后各多留半秒。每个范围出一个 H.264 MP4，长边至多 960，同帧率、原声轨直拷，帧号对照见 00-帧表.tsv。只供审片，原声按音频包边界收尾，查细节和精确采样回原片。',
+        '例：anim preview clip 成片.mp4 0-209 190-420 --to-preview 工作-看片。成片从第 0 帧数，闭区间，可重叠。要切整片，用 --split 代替帧号，每段约 12 秒，切点前后各多留半秒。1080p60 AV1 MP4 默认直接截取，解码失败时加 --h264。其他片源和 --h264 输出长边至多 960 的 H.264 MP4。保留帧率、原声轨直拷，帧号对照见 00-帧表.tsv。只供审片，原声按音频包边界收尾，查细节和精确采样回原片。',
         '',
         framesHelp(),
         '',
@@ -174,13 +174,13 @@ export const previewCommands: Record<string, Command> = {
       if (args[0] === 'grid') return runGrid(args, runRecord);
       if (args[0] === 'frames') return runFrames(args, runRecord);
       if (args[0] === 'clip') {
-        const p = parseArgs(args, { toggles: ['--split'], value: ['--to-preview'] });
+        const p = parseArgs(args, { toggles: ['--split', '--h264'], value: ['--to-preview'] });
         const [, video, ...ranges] = p.位置;
         const topic = p.value['--to-preview'];
         const split = p.toggles.has('--split');
         if (!video || !topic || (!split && !ranges.length)) throw new UsageError(`要 anim ${clipUsage}`);
         if (split && ranges.length) throw new UsageError('--split 会切整片，和指定起止帧只能选一种');
-        runRecord.artifacts.push(...await reviewClips(path.resolve(video), split ? 'split' : ranges, topic));
+        runRecord.artifacts.push(...await reviewClips(path.resolve(video), split ? 'split' : ranges, topic, p.toggles.has('--h264')));
         return;
       }
       const p = parseArgs(args, { toggles: ['--apply'], value: ['--days'] });

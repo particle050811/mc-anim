@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { UsageError } from '../cli/参数.ts';
 import { config } from '../环境/配置.ts';
-import { lowPriority, runCmd } from '../环境/子进程.ts';
+import { lowPriority, runCapture, runCmd } from '../环境/子进程.ts';
 import { hasAudioTrack } from '../渲/探测.ts';
 import { checkFilmClock } from '../出片/视频时钟.ts';
 import { readFilmManifest, segFrameFromManifest } from '../验收/对比配对.ts';
@@ -32,25 +32,30 @@ export const reviewWindows = (ranges: readonly string[], frameCount: number): Cl
   return { start, end };
 });
 
-export const clipArgs = (video: string, { start, end }: Clip, fps: number, file: string) => {
+export const clipArgs = (video: string, { start, end }: Clip, fps: number, file: string, copyVideo = false) => {
   // 起点向下取到微秒，向上舍入可能把目标帧裁掉。不要用 -frames:v 让带 B 帧的编码器提前结束音轨。
   const seek = start ? ['-ss', (Math.floor(start * 1e6 / fps) / 1e6).toFixed(6)] : [];
   const scale = "scale='min(960,iw)':'min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear";
-  return ['-v', 'error', '-nostdin', '-n', '-threads', '2', ...seek, '-i', video,
-    '-map', '0:v:0', '-map', '0:a:0?', '-t', ((end - start + 1) / fps).toFixed(6),
+  const picture = copyVideo ? ['-c:v', 'copy'] : [
     // 粒子密集的 12 秒片段单用 CRF 曾到 26 MB。限制短时码率，精确细节仍看原片。
     '-vf', scale, '-fps_mode', 'passthrough', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '3600k', '-bufsize', '3600k',
-    '-threads', '2', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movie_timescale', '48000', '-movflags', '+faststart', file];
+    '-threads', '2', '-pix_fmt', 'yuv420p'];
+  return ['-v', 'error', '-nostdin', '-n', '-threads', '2', ...seek, '-i', video,
+    '-map', '0:v:0', '-map', '0:a:0?', '-t', ((end - start + 1) / fps).toFixed(6),
+    ...picture, '-c:a', 'copy', '-movie_timescale', '48000', '-movflags', '+faststart', file];
 };
 
-export const reviewClips = async (video: string, ranges: readonly string[] | 'split', topic: string) => {
+export const reviewClips = async (video: string, ranges: readonly string[] | 'split', topic: string, forceH264 = false) => {
   if (!isDraft(topic)) throw new UsageError('看片短段只用于自查，主题以「工作-」开头。给用户看的片子用 anim film');
   if (!fs.statSync(video, { throwIfNoEntry: false })?.isFile()) throw new UsageError(`没有 ${video} 这个视频文件`);
-  const { frameCount, fps } = probeVideo(video);
+  const { frameCount, fps, width, height } = probeVideo(video);
   if (!fps) throw new UsageError('看片按成片帧号定位，需要恒定帧率的视频');
   const clips = ranges === 'split' ? splitReviewWindows(frameCount, fps) : reviewWindows(ranges, frameCount);
   const manifest = readFilmManifest(video, { frameCount, fps });
   const sound = hasAudioTrack(video);
+  // 只对分享规格的 AV1 MP4 直拷。母版和显式兼容模式仍走轻量 H.264。
+  const copyVideo = !forceH264 && width === 1920 && height === 1080 && fps === 60 && /\.mp4$/i.test(video)
+    && runCapture([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', video]).trim() === 'av1';
   const dir = newPreviewDir(topic);
   const table = path.join(dir, '00-帧表.tsv');
   fs.writeFileSync(table, '短片\t短片帧\t成片帧\t段\t段内帧\t片源\n', { flag: 'wx' });
@@ -61,8 +66,8 @@ export const reviewClips = async (video: string, ranges: readonly string[] | 'sp
       const { start, end } = clip;
       const name = `${String(i + 1).padStart(digits, '0')}-第${start}-${end}帧.mp4`;
       const file = path.join(dir, name);
-      await runCmd(lowPriority([config('ffmpeg'), ...clipArgs(video, clip, fps, file)]));
-      checkFilmClock(file, fps, end - start + 1);
+      await runCmd(lowPriority([config('ffmpeg'), ...clipArgs(video, clip, fps, file, copyVideo)]));
+      checkFilmClock(file, fps, end - start + 1, copyVideo ? 'frame' : 'packet');
       if (sound && !hasAudioTrack(file)) throw new Error(`${name} 未保留原声`);
       const rows: string[] = [];
       for (let f = start; f <= end; f++) {

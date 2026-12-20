@@ -92,7 +92,18 @@ describe.skipIf(!hasFfmpeg)('拼成片', () => {
     const { dir, manifest } = await assembleFilm(fake.segments as SegInfo[], { level: '预览', name: '分享', bounds: [], shareVersion: true, runRecord: makeRunRecord() });
     expect(manifest.file.shareVersion).toBe('分享-分享版1080p60.mp4');
     const f = path.join(dir, manifest.file.shareVersion!);
-    expect(videoInfo(f)).toMatchObject({ width: 1920, height: 1080 });
+    expect(videoInfo(f)).toMatchObject({ width: 1920, height: 1080, fps: 60, frameCount: 213 });
+    const keys = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', f], { encoding: 'utf8' });
+    expect(keys.stdout.trim().split(/\r?\n/).filter(row => row.includes('K')).map(row => Number(row.split(',')[0]))).toEqual([0, 2]);
+    // 非关键帧起剪会带隐藏包，按显示帧比较才能抓出偏一帧的错误。
+    const { reviewClips } = await import('../预览/看片.ts');
+    const [clip] = await reviewClips(f, ['101-145'], '工作-分享版直拷');
+    const pixels = (file: string, start: number) => {
+      const result = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(start / 60), '-i', file, '-frames:v', '45', '-an', '-f', 'md5', '-'], { encoding: 'utf8' });
+      expect(result.status).toBe(0);
+      return result.stdout;
+    };
+    expect(pixels(clip!, 0)).toEqual(pixels(f, 101));
     expect(manifest.shareVersion?.videoKbps).toBe(2750);
     expect(manifest.shareVersion?.truePeakDbtp).toBeLessThanOrEqual(-1);
   });

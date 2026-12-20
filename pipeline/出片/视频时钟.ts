@@ -10,14 +10,14 @@ export const packetClockArgs = (fps: number): string[] => {
   return ['-bsf:v', filter, '-video_track_timescale', String(ticks)];
 };
 
-export const checkFilmClock = (file: string, fps: number, frames: number) => {
-  // 包总数、显示顺序和容器时长同一次读取，避免数包后再扫一遍整片。
-  const packets = runCapture(lowPriority([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time:format=duration', '-of', 'csv=p=1', file])).trim().split(/\r?\n/);
-  const duration = packets.pop();
+export const checkFilmClock = (file: string, fps: number, frames: number, unit: 'packet' | 'frame' = 'packet') => {
+  // AV1 直拷短片会携带前一个关键帧到切点之间的隐藏包，只核对实际解出的帧。整片仍按包快速核对。
+  const rows = runCapture(lowPriority([config('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries', `${unit}=pts_time:format=duration`, '-of', 'csv=p=1', file])).trim().split(/\r?\n/);
+  const duration = rows.pop();
   const durationSec = Number(duration?.split(',')[1]);
   if (!duration?.startsWith('format,') || !Number.isFinite(durationSec) || durationSec <= 0) throw Error(`读不到成片时长：${file}`);
-  const times = packets.map(packet => packet.startsWith('packet,') ? Number(packet.slice(7) || NaN) : NaN).sort((first, second) => first - second);
-  if (times.length !== frames) throw Error(`成片有 ${times.length} 个画面包，应有 ${frames} 个`);
+  const times = rows.map(row => row.startsWith(unit + ',') ? Number(row.split(',')[1] || NaN) : NaN).sort((first, second) => first - second);
+  if (times.length !== frames) throw Error(`成片有 ${times.length} 个${unit === 'packet' ? '画面包' : '显示帧'}，应有 ${frames} 个`);
   for (const [frame, time] of times.entries()) {
     if (!Number.isFinite(time) || Math.abs(time - frame / fps) > 0.0011 || frame > 0 && time <= times[frame - 1]!) throw Error(`成片显示时钟 F${frame}：${time} 秒，应为 ${frame / fps} 秒`);
   }
