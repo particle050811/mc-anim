@@ -161,7 +161,7 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
   return (
     <group position={at} rotation={[0, 0, Math.atan2(toward[1], toward[0]) + Math.PI / 2]}>
       <Blocks
-        max={n * rows * 2}
+        max={n * rows * 2 * 7}
         id={id}
         weight={0.85}
         unit={unit}
@@ -171,9 +171,14 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
             for (const side of [1, -1]) {
               const h = hash2(i, row, seed + side), big = noise(x * 0.09 + side * 7, row * 0.3);
               // 越靠镜头的一排缩得越高，看得见一层层往下压；中间比两边晚合一点
-              const edge = half + row * -0.55 + (row === 0 ? 2.2 : 0) + big * 2.6 + (h - 0.5) * 2.4 + 1.6 * Math.exp(-((x / 9) ** 2)) * (1 - squeeze);
-              const z = side * (edge + tall / 2);
-              pen.box([x, y, z], [unit, unit, tall], { tile: h > 0.88 ? tiles.packed : h > 0.76 ? tiles.frost : h > 0.4 ? tiles.snow : tiles.powder, glow: 0.12, tall: tall / unit });
+              let from = half + row * -0.55 + (row === 0 ? 2.2 : 0) + big * 2.6 + (h - 0.5) * 2.4 + 1.6 * Math.exp(-((x / 9) ** 2)) * (1 - squeeze);
+              // 一根雪柱断成几截，各截前后错开、料不一样；一根到底的话合上以后是一面竖条纹的墙
+              for (let part = 0, left = tall; part < 7 && left > 0; part++) {
+                const p = hash2(i * 7 + part, row, seed + side + 3), patch = noise(x * 0.13 + 30, from * 0.11 + side * 9), long = Math.min(left, unit * (2 + Math.floor(p * 4)));
+                pen.box([x, y + (row === 0 ? (p - 0.7) * 1.7 + 0.9 * patch : 0), side * (from + long / 2)], [unit, unit * (row === 0 ? 1.9 : 1), long], { tile: patch > 0.5 ? tiles.packed : patch > 0.36 ? tiles.frost : p > 0.45 ? tiles.snow : tiles.powder, glow: 0.12, tall: long / unit });
+                from += long;
+                left -= long;
+              }
             }
           }
         }}
