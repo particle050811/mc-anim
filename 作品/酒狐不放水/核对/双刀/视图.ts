@@ -13,15 +13,22 @@ export type Subject =
   | { kind: 'sheath'; which: DualBladeKey; roll?: number; /** 插着刀；给数字是拔出来多少像素 */ blade?: boolean | number }
   | { kind: 'pair'; sheathed?: boolean }
   | { kind: 'crossed' }
-  | { kind: 'fox'; pose?: FoxStanceName; /** 刀根、刀尖标上小球，核对锚点算得对不对 */ marks?: boolean };
+  | { kind: 'fox'; pose?: FoxStanceName; /** 刀根、刀尖标上小球，核对锚点算得对不对 */ marks?: boolean }
+  /** 右手横劈一刀，接库里现成的刀光拖尾和残影 */
+  | { kind: 'slash' };
 export type View = { name: string; note?: string; backdrop: Backdrop; glow?: number; eye: Vec3; target: Vec3; fov: number; subject: Subject };
 
 const names: Record<DualBladeKey, string> = { hundredCurses: '泪之华', vergil: '閻魔刀' };
+/** 整把侧面的机位：閻魔刀长一截，中心往刀尖挪一点，两头才都在画里 */
+const whole = (which: DualBladeKey): Pick<View, 'eye' | 'target' | 'fov'> => {
+  const x = which === 'vergil' ? 9.3 : 8.8;
+  return { eye: [x, -40, 0.2], target: [x, 0, 0.2], fov: 23.4 };
+};
 const both = (make: (which: DualBladeKey, name: string) => View): View[] => (['hundredCurses', 'vergil'] as const).map((w) => make(w, names[w]));
 
 export const views: readonly View[] = [
   { name: '并排-侧面', backdrop: 'gray', eye: [9, -40, 0], target: [9, 0, 0], fov: 24, subject: { kind: 'pair' } },
-  ...both((which, n) => ({ name: `${n}-侧面`, backdrop: 'gray', eye: [9, -40, 0.2], target: [9, 0, 0.2], fov: 22, subject: { kind: 'blade', which } })),
+  ...both((which, n) => ({ name: `${n}-侧面`, backdrop: 'gray', ...whole(which), subject: { kind: 'blade', which } })),
   ...both((which, n) => ({ name: `${n}-柄和镡`, backdrop: 'gray', eye: [-0.4, -9.4, 0.5], target: [-0.4, 0, -0.5], fov: 34, subject: { kind: 'blade', which } })),
   ...both((which, n) => ({ name: `${n}-镡斜看`, backdrop: 'gray', eye: [7.5, -5.5, 2.4], target: [2.3, 0, 0], fov: 26, subject: { kind: 'blade', which } })),
   ...both((which, n) => ({ name: `${n}-刀尖`, backdrop: 'gray', eye: [which === 'vergil' ? 21 : 20, -6, 1.2], target: [which === 'vergil' ? 20.6 : 19.6, 0, 1.2], fov: 30, subject: { kind: 'blade', which } })),
@@ -54,8 +61,10 @@ export const views: readonly View[] = [
   { name: '酒狐架刀-斜前', backdrop: 'night', eye: [-3.4, -4.4, 1.5], target: [0, 0, 1.1], fov: 27, subject: { kind: 'fox', pose: 'guard' } },
   { name: '酒狐架刀-近景', backdrop: 'gray', eye: [-0.9, -2.9, 1.1], target: [0, 0, 1.0], fov: 26, subject: { kind: 'fox', pose: 'guard' } },
   // 43：另一面、刀背、刃口朝着镜头
-  ...both((which, n) => ({ name: `${n}-另一面`, backdrop: 'gray', eye: [9, -40, 0.2], target: [9, 0, 0.2], fov: 22, subject: { kind: 'blade', which, roll: 180 } })),
+  ...both((which, n) => ({ name: `${n}-另一面`, backdrop: 'gray', ...whole(which), subject: { kind: 'blade', which, roll: 180 } })),
   ...both((which, n) => ({ name: `${n}-鞘的另一面`, backdrop: 'gray', eye: [8, -42, 0.2], target: [8, 0, 0], fov: 24, subject: { kind: 'sheath', which, blade: true, roll: 180 } })),
   ...both((which, n) => ({ name: `${n}-刀背斜看`, backdrop: 'gray', eye: [-3, -9, 11], target: [5, 0, 0], fov: 34, subject: { kind: 'blade', which } })),
   { name: '并排-微光 8 倍', note: '蓄力、出招时用的强度', backdrop: 'night', glow: 8, eye: [9, -40, 0], target: [9, 0, 0], fov: 24, subject: { kind: 'pair' } },
+  // 50：这一秒里 0～0.3 秒是一刀，看第 3014 帧前后
+  { name: '挥刀-接刀光和残影', note: '刀光是 库/特效/夜幕刀光 的 BladeTrail，两点来自 foxBladePoints；淡影是 库/特效/残影', backdrop: 'night', glow: 2, eye: [0.4, -6.2, 1.5], target: [0, 0, 1.0], fov: 32, subject: { kind: 'slash' } },
 ];

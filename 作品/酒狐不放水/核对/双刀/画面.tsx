@@ -1,12 +1,16 @@
 // 双刀核对的画面。视图表在 视图.ts；底色和灯分中性灰、下界的暗红、夜里的蓝、樱花教堂的粉，看刀在各种背景里认不认得出。
 import React, { useMemo } from 'react';
 import { AbsoluteFill } from 'remotion';
+import { easeInOutSine, lerpV } from '@engine/core/数学.ts';
 import { checkAspect } from '@engine/段/核对段.ts';
 import { CheckCamera, CheckCanvas, CheckGround, CheckLabel, NeutralLights, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
+import { useCurrentSec } from '@engine/段/时间.tsx';
 import { type BedrockModel, BedrockModelView, type BonePose } from '@engine/model/基岩模型.tsx';
 import { png } from '@engine/model/贴图.ts';
 import { JIUHU, jiuhuStandBones } from '@库/角色/九胡.tsx';
 import { standPose } from '@库/角色/骨架姿势.ts';
+import { BladeTrail, NightfallBloom } from '@库/特效/夜幕刀光.tsx';
+import { Afterimage } from '@库/特效/残影.tsx';
 import foxModel from 'asset:模型/角色/九胡';
 import foxSkin from 'asset:贴图/角色/九胡';
 import type { DualBladeKey } from '../../物品/双刀/刀位.ts';
@@ -108,8 +112,49 @@ const Fox: React.FC<{ glow?: number; marks?: boolean; pose?: FoxStanceName }> = 
   );
 };
 
+/** 右手横着一刀：刀尖从左肩外划过身前到右下方，刃口朝着走的方向。sec 从这一刀开始算 */
+const slashSec = 0.3;
+const slashAt = (sec: number) => {
+  const k = easeInOutSine(sec / slashSec);
+  const [from, through, to] = [[-0.8, 0.35, 0.5], [0.2, 1.3, 0.15], [0.9, 0.2, -0.35]] as const;
+  const [p, q] = [lerpV(from, through, k), lerpV(through, to, k)];
+  const bones: Record<string, BonePose> = {
+    ...foxStances.open.bones,
+    RightArm: { rot: lerpV([-84, 0, -30], [-34, 0, 38], k) },
+    RightForeArm: { rot: lerpV([-40, 0, 0], [-8, 0, 0], k) },
+  };
+  const aim: BladeAim = { tip: lerpV(p, q, k), edge: [q[0] - p[0], q[1] - p[1], q[2] - p[2]] };
+  return { bones, mounts: { R: foxBladeMount('R', { aim, bones }), L: foxBladeMount('L', { aim: foxStances.open.aims.L, bones }) } };
+};
+const slashPoints = (sec: number) => {
+  const { bones, mounts } = slashAt(sec);
+  return foxBladePoints(stance, bones, 'R', mounts.R);
+};
+const Slash: React.FC<{ glow?: number }> = ({ glow }) => {
+  const sec = useCurrentSec() % 1;
+  const draw = (t: number) => {
+    const { bones, mounts } = slashAt(t);
+    return (
+      <group rotation={[0, 0, Math.PI]}>
+        <BedrockModelView model={fox} scale={JIUHU.scale} pose={bones} attach={foxAttach(mounts, { glow })} />
+      </group>
+    );
+  };
+  return (
+    <>
+      <CheckGround size={12} color="#5b5d66" />
+      {draw(sec)}
+      {/* 不叠色：身子没动的地方残影正好盖在本体上，叠了色整个人会染紫 */}
+      <Afterimage sec={sec} lags={[0.035, 0.07]} opacity={0.45} tintMix={0} render={draw} />
+      <BladeTrail bladeAt={slashPoints} startSec={0} endSec={slashSec} sec={sec} />
+      <NightfallBloom />
+    </>
+  );
+};
+
 const Subject: React.FC<{ v: View }> = ({ v }) => {
   const { subject, glow } = v;
+  if (subject.kind === 'slash') return <Slash glow={glow} />;
   if (subject.kind === 'fox') return <Fox glow={glow} marks={subject.marks} pose={subject.pose} />;
   if (subject.kind === 'blade')
     return (
