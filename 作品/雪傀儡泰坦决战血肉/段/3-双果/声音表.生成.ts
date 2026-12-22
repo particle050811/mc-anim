@@ -10,6 +10,12 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "b27fd580adb8"
     },
+    "音效/item.elytra.flying": {
+      "duration": 10.220333,
+      "peakDb": -12.3,
+      "loudness": -24.9,
+      "sha": "0f51f0fd6647"
+    },
     "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1": {
       "duration": 0.411905,
       "peakDb": -8.4,
@@ -153,12 +159,6 @@ const soundTable: SoundTable = {
       "peakDb": -1,
       "loudness": -15.3,
       "sha": "4bba573e07f6"
-    },
-    "音效/雪傀儡泰坦/weather.rain.1": {
-      "duration": 2.010667,
-      "peakDb": -9.1,
-      "loudness": -25.2,
-      "sha": "44d72c5a4419"
     }
   },
   "lines": {}

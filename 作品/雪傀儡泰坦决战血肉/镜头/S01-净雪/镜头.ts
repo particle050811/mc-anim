@@ -21,7 +21,7 @@ export default defineShot({
     cam: walkCam(clock, start, 0.27, 0.37),
     look: flashIn(
       mixLook(clearSnow, { focus: { dist: 4.3, depth: 1.8, blur: 9 }, dapple: { amount: 1, scale: 0.4, edge: { at: [shadeEdge, 0, 0], dir: [1, 0, 0], soft: 0.9 } } }),
-      clock.film - start + 0.1,
+      Math.max(0, clock.film - start + 0.1),
       { hold: 0.12 },
     ),
   }),
