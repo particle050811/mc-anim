@@ -7986,3 +7986,35 @@ id = "音效/irons_spellbooks.spell.gust.charge"
 "license" = "LicenseRef-All-Rights-Reserved"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/音效/irons_spellbooks.spell.gust.charge.ogg）"
+
+[["asset"]]
+id = "音效/entity.cow.ambient.1"
+"category" = "音效"
+"source" = "提取:音效@3b5a24693acf"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.cow.ambient.1.ogg）"
+
+[["asset"]]
+id = "音效/entity.cow.ambient.3"
+"category" = "音效"
+"source" = "提取:音效@3b5a24693acf"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.cow.ambient.3.ogg）"
+
+[["asset"]]
+id = "音效/entity.ravager.attack.1"
+"category" = "音效"
+"source" = "提取:音效@3b5a24693acf"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.ravager.attack.1.ogg）"
+
+[["asset"]]
+id = "音效/entity.ravager.roar.1"
+"category" = "音效"
+"source" = "提取:音效@3b5a24693acf"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/entity.ravager.roar.1.ogg）"
