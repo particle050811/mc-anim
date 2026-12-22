@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { loadNoise } from '../体素库.ts';
 import { buryColumns, settleSnow } from './封雪.ts';
-import { sliceAt } from './截面.ts';
+import { sliceAt, slicesDown } from './截面.ts';
 import { kindOf, readColumns, spread, surfaceTops, writeColumns, type Columns } from './瓦片.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), '封雪-'));
@@ -43,6 +43,9 @@ describe('截面', () => {
     expect(s.radius).toBeLessThan(12.5);
     expect(s.x).toBeCloseTo(64.5, 1);
     expect(sliceAt(land(true), 200, { x: 64, z: 64 })).toBeNull();
+  });
+  it('从塔顶那一格往下数', () => {
+    expect(slicesDown(land(true), { x: 64, z: 64 }, 10, 12).map((s) => s.y)).toEqual([159, 149, 139, 129, 119, 109, 99, 89, 79, 69]);
   });
 });
 

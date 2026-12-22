@@ -158,6 +158,8 @@ export type TitanArm = {
   /** 三根手指张多开、弯多少，0～1 */
   spread?: number;
   curl?: number;
+  /** 三根手指各自再多弯多少，要一根根扣下去时给 */
+  dig?: readonly [number, number, number];
 };
 export type TitanPose = {
   /** 下身、上身是斜着错开的（脚底一直贴地、三节之间不露缝），头是整颗转的 */
@@ -217,6 +219,7 @@ const mixTitanArm = (a: TitanArm | undefined, b: TitanArm | undefined, k: number
     palm: addV(palm, nudge),
     spread: clamp01(lerp(a.spread ?? 0.5, b.spread ?? 0.5, k)),
     curl: clamp01(lerp(a.curl ?? 0.3, b.curl ?? 0.3, k)),
+    ...(a.dig || b.dig ? { dig: mix3(a.dig, b.dig, k) } : {}),
   };
 };
 /** 泰坦的两个姿势按比例混：k 0 是 a、1 是 b，负的往反方向收（蓄力）、过 1 冲过头，直接把 slamTo 的值给它。手绕着肩走弧线，不会从身子里穿过去。少一条胳膊的姿势混进来，照另一个的画 */
@@ -250,6 +253,12 @@ export const slamTo = (film: number, hit: number, windup = 0.14, over = 0.16, ba
   if (back <= 0) return u ** 1.8;
   return u < 0.6 ? -back * easeInOutSine(u / 0.6) : lerp(-back, 1, ((u - 0.6) / 0.4) ** 1.7);
 };
+export type TitanStep = { /** 全片第几秒打到位 */ at: number; pose: TitanPose; /** 同 slamTo */ windup?: number; over?: number; back?: number };
+/** 一串姿势，一个接一个打到位：拍前先往反方向收一把，正拍上到，之后收住等下一个 */
+export const titanChain = (film: number, stand: Stand, start: TitanPose, steps: readonly TitanStep[]): TitanPose =>
+  steps.reduce((pose, step) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? 0.26, step.over ?? 0.14, step.back ?? 0.12), stand), start);
+/** 使劲绷着时的抖，−1～1，每秒六到九下；乘零点几度用。再快就一帧一跳，看着是画面在闪 */
+export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 38 + seed * 2.1) + 0.4 * Math.sin(film * 57 + seed * 5.3);
 /** 被拽、被撞一下：rise 秒里窜上去，hit 那一刻最大，之后衰减。和 hitPulse 的差别是不会一帧跳过去 */
 export const joltAt = (film: number, hit: number, decay = 0.14, rise = 0.06) => (film < hit ? clamp01(1 + (film - hit) / rise) ** 2 : Math.exp(-(film - hit) / decay));
 /** 两个姿势点之间 */

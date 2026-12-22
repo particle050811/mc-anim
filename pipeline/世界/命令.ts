@@ -13,7 +13,8 @@ import { workName } from '../环境/作品.ts';
 import { packPlan } from '../渲/加载计划.ts';
 import { bakeDhWorld } from './dh/流程.ts';
 import { bakeSeedWorld, scoutSeedWorld, validateSeedPack } from './种子/流程.ts';
-import { growPlan, growWorld } from './血肉/流程.ts';
+import { growPlan, growWorld, mountainSlices } from './血肉/流程.ts';
+import { moundSpheres } from './血肉/形状.ts';
 import { seedRegions } from './种子/范围.ts';
 import { tileSide } from './种子/列段.ts';
 import { transcodePack } from './烘焙/转码.ts';
@@ -132,15 +133,25 @@ const subCommands: Record<string, SubCommand> = {
     },
   },
   grow: {
-    usage: 'grow <世界> [--threads <n>] [--heap <G>] [--only-grow] [--apply [--register]]（按声明的 [flesh] 在真实地形上种血肉重铸的温床、真长成肉山，封一层雪，烘成两个包；默认预演，各步结果留着，断了重跑只补没做完的）',
+    usage: 'grow <世界> [--slices | [--threads <n>] [--heap <G>] [--only-grow] [--apply [--register]]]（按声明的 [flesh] 在真实地形上种血肉重铸的温床、真长成肉山，封一层雪，烘成两个包；默认预演，各步结果留着，断了重跑只补没做完的；--slices 把长好的肉山从山顶往下每 2 格截一层，打印中心和等效半径）',
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--threads', '--heap'], toggles: ['--apply', '--register', '--only-grow'] });
+      const p = parseArgs(args, { value: ['--threads', '--heap'], toggles: ['--apply', '--register', '--only-grow', '--slices'] });
       if (p.位置.length !== 1) throw new UsageError('要给一个写了 [flesh] 的世界名');
       const threads = Number(p.value['--threads'] ?? Math.min(5, defaultThreads()));
       if (!Number.isSafeInteger(threads) || threads < 1) throw new UsageError('--threads 要是正整数');
       const world = readDecl(p.位置[0]!), plan = growPlan(world), f = plan.flesh;
       const done = (dir: string) => (fs.existsSync(path.join(dir, '完成.json')) ? '做过了' : '要做');
-      for (const { site, dir } of plan.sites) console.log(`「${site.name}」真实区块 ${site.near.join(', ')}：温床 ${site.cradles.length} 座，长 ${site.rounds} 轮（${done(dir)}，${dir}）`);
+      if (p.toggles.has('--slices')) {
+        for (const m of mountainSlices(world, 2, 40)) console.log([`「${m.site}」\ty\t中心 x\t中心 z\t等效半径\t外接框 x0,z0,x1,z1`, ...m.slices.map((s) => `\t${s.y}\t${s.x.toFixed(1)}\t${s.z.toFixed(1)}\t${s.radius.toFixed(1)}\t${s.box.join(',')}`)].join('\n'));
+        return;
+      }
+      for (const { site, dir } of plan.sites) {
+        console.log(`「${site.name}」真实区块 ${site.near.join(', ')}：温床 ${site.cradles.length} 座，长 ${site.rounds} 轮（${done(dir)}，${dir}）`);
+        for (const c of site.cradles) {
+          const spheres = moundSpheres(c, 0), reach = (axis: 'x' | 'z') => Math.max(...spheres.map((s) => s[axis] + s.r)) - Math.min(...spheres.map((s) => s[axis] - s.r));
+          console.log(`  温床 (${c.x}, ${c.z})：照模组的外形公式，山顶比温床高 ${Math.round(Math.max(...spheres.map((s) => s.y + s.r)))} 米，占地 ${Math.round(reach('x'))} × ${Math.round(reach('z'))} 米`);
+        }
+      }
       console.log(`远景 ${f.far.join(', ')}（${done(plan.far)}）；${plan.snow ? `封雪（${done(plan.snow)}）；` : ''}烘 ${[f.pack, f.snow?.pack].filter(Boolean).join('、')}`);
       if (!p.toggles.has('--apply')) {
         console.log('预演，未开服或烘焙。加 --apply 执行，另加 --register 登记两个包；--only-grow 只长不烘。');

@@ -45,8 +45,9 @@ const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: numbe
     const open = rotate(point, palmDir, i * lerp(14, 40, spread));
     const bend = unitV(across(palmDir, open));
     const axis = vec(open).cross(vec(bend)).normalize().toArray() as V3;
-    const base = rotate(open, axis, lerp(4, 46, curl) + (i === 0 ? -6 : 4));
-    const tip = rotate(base, axis, lerp(10, 62, curl));
+    const bent = curl + (pose.dig?.[i + 1] ?? 0);
+    const base = rotate(open, axis, lerp(4, 46, bent) + (i === 0 ? -6 : 4));
+    const tip = rotate(base, axis, lerp(10, 62, bent));
     const root = addV(palmEnd, scaleV(wide, -i * 0.95 * size));
     // 中间那根长一点
     const long = i === 0 ? 1.12 : 1;

@@ -1,5 +1,5 @@
 // 肉山一层一层的截面：主峰那一块（和别的塔分开算）的中心、等效半径、边界。山顶坐头、定挖框都照它。
-import { kindOf, type Columns } from './瓦片.ts';
+import { kindOf, surfaceTops, type Columns } from './瓦片.ts';
 
 const gap = 6;
 export type Slice = { y: number; x: number; z: number; radius: number; box: [number, number, number, number] };
@@ -71,4 +71,14 @@ export const sliceAt = (c: Columns, y: number, axis: { x: number; z: number }): 
     box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z);
   }
   return { y, x: sx / n, z: sz / n, radius: Math.sqrt(n / Math.PI), box };
+};
+
+/** 从 axis 旁边最高的血肉往下，每 step 格截一层，一共 layers 层 */
+export const slicesDown = (c: Columns, axis: { x: number; z: number }, step: number, layers: number): Slice[] => {
+  const tops = surfaceTops(c, [2]);
+  let top = c.minY;
+  tops.forEach((y, i) => {
+    if (y > top && Math.hypot(c.x0 + (i % c.width) - axis.x, c.z0 + Math.floor(i / c.width) - axis.z) <= 40) top = y;
+  });
+  return Array.from({ length: layers }, (_, k) => sliceAt(c, top - 1 - k * step, axis)).filter((s) => s !== null);
 };
