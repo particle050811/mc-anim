@@ -3,5 +3,5 @@
   "minVersion": "0.8",
   "package": "mcanim.seedgen.mixin",
   "compatibilityLevel": "JAVA_17",
-  "server": ["ServerWorld", "TreeOverlap", "TreeGround"]
+  "server": ["ServerWorld", "TreeOverlap", "TreeGround", "SnowCover"]
 }

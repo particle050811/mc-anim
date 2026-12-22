@@ -11,6 +11,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
     --重判类别：旧表里照现在的规则该是半透明的状态也改过来（只改类，号、图集不动；全局表和附加表要一起换，附加表才还是全局表的超集）。
     --重导 <方块 id 通配>：旧表里对上的状态照现在的规则重导，原位换键、换面组（体素号不变），这个方块其余的状态补在表尾（见 redo_blocks）。
     --变体：旧表里的状态补随机模型的候选（变体），用了 uvlock 的状态照现在的规则原位重导（见 fill_variants）。
+    --贴墙抬起 <像素>：这次新算的面里，整片贴着墙、离墙不到这么远的抬到这么远（见 lift_flat）。
   全量（不给 --基）：jar 里每个 blockstates 都导，从头排号。重排后贴图号、方块号全变，现用的表不走这条，只有群系色.json 还由它出。
     variants 不超过 4 个的全导，多的只导第一个；multipart 按 when 里的属性取全部组合（补 none 见 CONNECT_VALUES），
     模组（第 3 个 jar 起）组合数超过 --多部件上限（默认 256）的只导不带属性的；再补存档、结构、状态表里出现过的；双格高的下半格导了上半格也导。
@@ -51,7 +52,9 @@ _COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink",
 TRANSLUCENT = {"minecraft:water", "minecraft:lava", "minecraft:ice", "minecraft:nether_portal", "minecraft:slime_block", "minecraft:honey_block",
                "minecraft:frosted_ice", "minecraft:bubble_column", "minecraft:tinted_glass"} | {f"minecraft:{c}_stained_glass{p}" for c in _COLORS for p in ("", "_pane")}
 # 液体（方块模型里没有元素，游戏用 LiquidBlockRenderer 画）：气泡柱画成水；匠魂史莱姆液用它的流体贴图
-LIQUID = {"minecraft:water": "minecraft:block/water_still", "minecraft:bubble_column": "minecraft:block/water_still", "minecraft:lava": "minecraft:block/lava_still"}
+LIQUID = {"minecraft:water": "minecraft:block/water_still", "minecraft:bubble_column": "minecraft:block/water_still", "minecraft:lava": "minecraft:block/lava_still",
+          # 血肉重铸的酸液：TintedFluidType 用原版水的贴图乘上定色（ModFluids 注册 acid 时写的 0xFF39FF14）
+          "biomancy:acid_fluid_block": "minecraft:block/water_still"}
 SLIME_FLUID_RE = re.compile(r"tconstruct:(earth|sky|ender)_slime_fluid$")
 # OffsetType.XZ 的花草（BlockBehaviour.Properties.offsetType）
 OFFSET_WORDS = ("grass", "fern", "tulip", "orchid", "allium", "bluet", "daisy", "poppy", "dandelion", "cornflower", "lily_of_the_valley", "mayapple", "fiddlehead")
@@ -254,6 +257,7 @@ TINT = {
     **{f"minecraft:{n}": "water" for n in ("water", "bubble_column", "water_cauldron")},
     "minecraft:spruce_leaves": "#619961", "minecraft:birch_leaves": "#80a755", "minecraft:lily_pad": "#208030",
     "minecraft:attached_melon_stem": "#e0c71c", "minecraft:attached_pumpkin_stem": "#e0c71c",
+    "biomancy:acid_fluid_block": "#39ff14",
     # 红石线按电量变色，取没电的颜色
     "minecraft:redstone_wire": "#4c0000",
     # 暮色森林 ColorHandler.registerBlockColors：
@@ -330,6 +334,17 @@ def _face_corners(face):
     return frozenset((face[6 + i], face[7 + i], face[8 + i]) for i in range(0, 12, 3))
 
 
+def lift_flat(pos, gap):
+    """--贴墙抬起：四角 xyz（方块占 0～16）里和墙平行、离墙不到 gap 像素的面抬到 gap。
+    网格的顶点按 1/64 格（0.25 像素）取整（engine/voxel/网格.ts 的 posScale），离墙 0.1 像素的脉络会取整到墙面上，两层抢深度，镜头一动就逐帧闪"""
+    for ax in range(3):
+        c = pos[ax]
+        if any(abs(v - c) > 1e-6 for v in pos[ax::3]): continue
+        if 0 < c < gap: pos[ax::3] = [q(gap)] * 4
+        elif 16 - gap < c < 16: pos[ax::3] = [q(16 - gap)] * 4
+    return pos
+
+
 class BlockTable:
     def __init__(self, base=None):
         """base：(旧方块表 dict, 旧图集 Image)，增量时旧贴图照旧图集里的像素、旧号"""
@@ -339,6 +354,7 @@ class BlockTable:
         self.ff_cache = {}
         self.ber = None
         self.crop_px = None   # 抠出来的实体贴图块：像素 → 贴图号（texture_crop）
+        self.lift = 0   # --贴墙抬起（lift_flat）
         if base:
             table, strip = base
             if strip.width != 16 or strip.height != 16 * len(table["贴图"]): sys.exit(f"旧图集 {strip.size} 和旧表的贴图数 {len(table['贴图'])} 对不上（要 16×16 竖排的原版分辨率图集，不是材质包换过的）")
@@ -579,6 +595,7 @@ class BlockTable:
                     c = turn(c, er)
                     c = rot([c[0] / 16 - 0.5, c[1] / 16 - 0.5, c[2] / 16 - 0.5], rx, ry)
                     pos += [q(16 * (c[0] + 0.5)), q(16 * (0.5 - c[2])), q(16 * (c[1] + 0.5))]   # 场景坐标，方块占 0～16
+                if self.lift: pos = lift_flat(pos, self.lift)
                 nn = white(rot(turn(n, er, vector=True), rx, ry))
                 dirn = DIRS.get(tuple(round(v) for v in nn), "") if not er or abs(er["angle"]) < 1e-6 else ""
                 cull = DIRS[white(rot(VEC[f["cullface"]], rx, ry))] if f.get("cullface") in VEC else ""   # 原版脚手架写了个 "bottom"，游戏当没写
@@ -695,6 +712,9 @@ class BlockTable:
             t = self.texture(fluid)
             # 水面：水源方块上面是空气时，游戏画在 8/9 格高（LiquidBlockRenderer）；运行时只画朝上的水面
             h = q(16 * 8 / 9)
+            if name == "biomancy:acid_fluid_block":   # 往外流越来越浅，往下落的满格；原版的水一律按水源画，表里早定了
+                level = int(props.get("level", 0))
+                h = 16 if level >= 8 else q(16 * (8 - level) / 9)
             face = ["+z", "+z", t, -1, 1 if TINT.get(name) else 0, 1, 0, 16, h, 16, 16, h, 16, 0, h, 0, 0, h, 0, 0, 16, 0, 16, 16, 0, 16]
             return {"类": "liquid", "满": False, "遮": False, "光": True, "转": False, "偏": False, "染": TINT.get(name), "面": [[face]]}
         ber = self.ber_block(name, props)
@@ -1136,6 +1156,7 @@ def incremental(a):
     base_json, base_png = (Path(x) for x in a.基)
     table = json.loads(base_json.read_text(encoding="utf-8"))
     T = BlockTable((table, Image.open(base_png).convert("RGBA")))
+    T.lift = a.贴墙抬起
     groups, blocks, variants = table["面组"], table["方块"], table.get("变体", {})
     gidx = {json.dumps(fs): i for i, fs in enumerate(groups)}
     n_tex, n_groups, n_blocks = len(T.tex), len(groups), len(blocks)
@@ -1235,6 +1256,7 @@ def main():
     ap.add_argument("--重判类别", action="store_true", help="增量时也把旧表里该是半透明的状态改过来（只改类，号不变；全局表、附加表要一起换，见 reclass_translucent）")
     ap.add_argument("--重导", action="append", default=[], help="增量时把旧表里方块 id 对上这个通配的状态照现在的规则重导（原位换键、换面组，体素号不变，见 redo_blocks）")
     ap.add_argument("--变体", action="store_true", help="增量时给旧表里的状态补随机模型的候选，用了 uvlock 的状态原位重导（见 fill_variants）")
+    ap.add_argument("--贴墙抬起", type=float, default=0, help="增量时把新算的、贴着墙的薄面抬到离墙这么多像素（见 lift_flat）")
     ap.add_argument("--多部件上限", type=int, default=256, help="模组的多部件方块组合数超过它就只导不带属性的")
     ap.add_argument("--出", default=str(ROOT / "src/模型/场景/关键帧"))
     ap.add_argument("--来源", help="写产物来源 JSON（anim extract 的 {产物来源}）")
