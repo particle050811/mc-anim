@@ -19,26 +19,27 @@ import sound13 from "asset:音效/entity.cow.ambient.3";
 import sound14 from "asset:音效/entity.evoker_fangs.attack";
 import sound15 from "asset:音效/entity.ravager.attack.1";
 import sound16 from "asset:音效/entity.ravager.roar.1";
-import sound17 from "asset:音效/entity.warden.heartbeat.1";
-import sound18 from "asset:音效/entity.warden.heartbeat.2";
-import sound19 from "asset:音效/entity.warden.heartbeat.3";
-import sound20 from "asset:音效/entity.warden.heartbeat.4";
-import sound21 from "asset:音效/entity.warden.sonic_charge.2";
-import sound22 from "asset:音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl";
-import sound23 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.1";
-import sound24 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.2";
-import sound25 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.3";
-import sound26 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.4";
-import sound27 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.hit.1";
-import sound28 from "asset:音效/雪傀儡泰坦/biomancy.flesh_door.open.1";
-import sound29 from "asset:音效/雪傀儡泰坦/biomancy.flesh_door.open.2";
-import sound30 from "asset:音效/雪傀儡泰坦/block.snow.break.2";
-import sound31 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
-import sound32 from "asset:音效/雪傀儡泰坦/entity.snowball.throw";
-import sound33 from "asset:音效/雪傀儡泰坦/entity.warden.roar.1";
-import sound34 from "asset:音效/雪傀儡泰坦/entity.warden.roar.2";
-import sound35 from "asset:音效/雪傀儡泰坦/entity.warden.roar.4";
-import sound36 from "asset:音效/雪傀儡泰坦/entity.warden.sonic_boom.1";
+import sound17 from "asset:音效/entity.warden.angry.1";
+import sound18 from "asset:音效/entity.warden.heartbeat.1";
+import sound19 from "asset:音效/entity.warden.heartbeat.2";
+import sound20 from "asset:音效/entity.warden.heartbeat.3";
+import sound21 from "asset:音效/entity.warden.heartbeat.4";
+import sound22 from "asset:音效/entity.warden.sonic_charge.2";
+import sound23 from "asset:音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl";
+import sound24 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.1";
+import sound25 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.2";
+import sound26 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.3";
+import sound27 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.break.4";
+import sound28 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.hit.1";
+import sound29 from "asset:音效/雪傀儡泰坦/biomancy.flesh_door.open.1";
+import sound30 from "asset:音效/雪傀儡泰坦/biomancy.flesh_door.open.2";
+import sound31 from "asset:音效/雪傀儡泰坦/block.snow.break.2";
+import sound32 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
+import sound33 from "asset:音效/雪傀儡泰坦/entity.snowball.throw";
+import sound34 from "asset:音效/雪傀儡泰坦/entity.warden.roar.1";
+import sound35 from "asset:音效/雪傀儡泰坦/entity.warden.roar.2";
+import sound36 from "asset:音效/雪傀儡泰坦/entity.warden.roar.4";
+import sound37 from "asset:音效/雪傀儡泰坦/entity.warden.sonic_boom.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -59,26 +60,27 @@ const soundUrl: SoundUrl = {
     "音效/entity.evoker_fangs.attack": sound14,
     "音效/entity.ravager.attack.1": sound15,
     "音效/entity.ravager.roar.1": sound16,
-    "音效/entity.warden.heartbeat.1": sound17,
-    "音效/entity.warden.heartbeat.2": sound18,
-    "音效/entity.warden.heartbeat.3": sound19,
-    "音效/entity.warden.heartbeat.4": sound20,
-    "音效/entity.warden.sonic_charge.2": sound21,
-    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl": sound22,
-    "音效/雪傀儡泰坦/biomancy.flesh_block.break.1": sound23,
-    "音效/雪傀儡泰坦/biomancy.flesh_block.break.2": sound24,
-    "音效/雪傀儡泰坦/biomancy.flesh_block.break.3": sound25,
-    "音效/雪傀儡泰坦/biomancy.flesh_block.break.4": sound26,
-    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.1": sound27,
-    "音效/雪傀儡泰坦/biomancy.flesh_door.open.1": sound28,
-    "音效/雪傀儡泰坦/biomancy.flesh_door.open.2": sound29,
-    "音效/雪傀儡泰坦/block.snow.break.2": sound30,
-    "音效/雪傀儡泰坦/entity.generic.explode.1": sound31,
-    "音效/雪傀儡泰坦/entity.snowball.throw": sound32,
-    "音效/雪傀儡泰坦/entity.warden.roar.1": sound33,
-    "音效/雪傀儡泰坦/entity.warden.roar.2": sound34,
-    "音效/雪傀儡泰坦/entity.warden.roar.4": sound35,
-    "音效/雪傀儡泰坦/entity.warden.sonic_boom.1": sound36,
+    "音效/entity.warden.angry.1": sound17,
+    "音效/entity.warden.heartbeat.1": sound18,
+    "音效/entity.warden.heartbeat.2": sound19,
+    "音效/entity.warden.heartbeat.3": sound20,
+    "音效/entity.warden.heartbeat.4": sound21,
+    "音效/entity.warden.sonic_charge.2": sound22,
+    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl": sound23,
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.1": sound24,
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.2": sound25,
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.3": sound26,
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.4": sound27,
+    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.1": sound28,
+    "音效/雪傀儡泰坦/biomancy.flesh_door.open.1": sound29,
+    "音效/雪傀儡泰坦/biomancy.flesh_door.open.2": sound30,
+    "音效/雪傀儡泰坦/block.snow.break.2": sound31,
+    "音效/雪傀儡泰坦/entity.generic.explode.1": sound32,
+    "音效/雪傀儡泰坦/entity.snowball.throw": sound33,
+    "音效/雪傀儡泰坦/entity.warden.roar.1": sound34,
+    "音效/雪傀儡泰坦/entity.warden.roar.2": sound35,
+    "音效/雪傀儡泰坦/entity.warden.roar.4": sound36,
+    "音效/雪傀儡泰坦/entity.warden.sonic_boom.1": sound37,
   },
   表: soundTable,
 };

@@ -112,6 +112,12 @@ const soundTable: SoundTable = {
       "loudness": -9.6,
       "sha": "494f5b80fc4c"
     },
+    "音效/entity.warden.angry.1": {
+      "duration": 3.883458,
+      "peakDb": -6.5,
+      "loudness": -21.7,
+      "sha": "6fff5dbd6bb8"
+    },
     "音效/entity.warden.heartbeat.1": {
       "duration": 1.26225,
       "peakDb": -1.2,
