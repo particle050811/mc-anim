@@ -1,4 +1,35 @@
-// 舞台脚下多高：生物、脚印按它落在地形顶面上。i、j 是舞台坐标的整格，返回比舞台原点高多少米。
-import type { stages } from './舞台表.ts';
+// 舞台脚下多高、踩着什么：生物、脚印按它落在地形顶面上。i、j 是舞台坐标的整格，高度返回比舞台原点高多少米。
+// 表由 anim world ground 从「雪谷血肉」包里读出来（高度.生成.ts），改了选点或换了包版本要重出。表外的格子取表边上最近的一格。
+import { clamp } from '@engine/core/数学.ts';
+import { onStage } from '../手书/舞台.ts';
+import { groundPalette, groundTables } from './高度.生成.ts';
+import { stages } from './选点.ts';
 
-export const groundUnder = (_stage: keyof typeof stages) => (_i: number, _j: number): number => 0;
+type StageName = keyof typeof stages;
+type Table = { x: number; y: number; z: number; rows: readonly string[]; blocks: readonly string[] };
+const digits = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/** 舞台格 → 表里第几行第几格。先取格子中心再转，朝哪边都落在同一格里 */
+const cellAt = (name: StageName, table: Table, i: number, j: number) => {
+  const [x, y] = onStage(stages[name], [i + 0.5, j + 0.5, 0]);
+  const row = clamp(Math.floor(y) - table.y, 0, table.rows.length - 1);
+  return { row, col: clamp(Math.floor(x) - table.x, 0, table.rows[row]!.length / 2 - 1) };
+};
+
+export const groundUnder = (name: StageName) => {
+  const table: Table = groundTables[name], base = stages[name].at[2];
+  return (i: number, j: number): number => {
+    const { row, col } = cellAt(name, table, Math.floor(i), Math.floor(j));
+    return parseInt(table.rows[row]!.slice(col * 2, col * 2 + 2), 36) + table.z - base;
+  };
+};
+
+/** 那一格踩着的方块和盖在上面的薄层（薄雪、脉络），没有薄层是 minecraft:air */
+export const blockUnder = (name: StageName) => {
+  const table: Table = groundTables[name];
+  return (i: number, j: number) => {
+    const { row, col } = cellAt(name, table, Math.floor(i), Math.floor(j));
+    const [ground, cover] = [0, 1].map((k) => groundPalette[digits.indexOf(table.blocks[row]![col * 2 + k]!)]!);
+    return { ground: ground!, cover: cover! };
+  };
+};
