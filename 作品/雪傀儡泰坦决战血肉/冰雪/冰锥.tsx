@@ -1,99 +1,73 @@
-// 方块冰锥：十几到二十几米长的一束冰柱，截面和收尖都是一格格的台阶，蓝冰做芯、冰和浮冰在外，根部挂霜。
+// 方块冰锥：三十米上下长，从根到尖一格格收细，收到一格；几根细冰棱贴着锥面顺着长，根部挂霜。环在泰坦身边的和扎在山上的是同一批。
 // 一根是一整块体素网格（尖在原点、身子往 −z 伸），几种样子各建一次，悬着、扎着、从地里刺出来都只摆矩阵。
 // 用法：IceRing 绕着一个中心悬一圈、尖朝目标、能后缩蓄力；IceHits 扎在一组「位置加方向」上，根部炸冰花、往外爬霜；IceRows 从地里一排排刺出来。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeOutCubic, lerp, mulberry32, rad, smoothstep, type Rng } from '@engine/core/数学.ts';
+import { clamp01, easeOutCubic, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { sway } from '../手书/摆动.ts';
-import { Ink } from '../手书/画布.tsx';
-import { iceMaterial, ownIceMaterial } from './材质.ts';
-import { makeVoxels, putTile, tileAt, tiles, voxelGeometry, type Voxels } from './体素.ts';
+import { add, Blocks, planeOf, unitOf } from './散块.tsx';
+import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
 
-/** 往格子里插一根收尖的冰柱：from 是根部格坐标，dir 单位向量，long 格长，wide 根部半宽（格）。一根柱子里各条长短不齐，尖上就是台阶 */
-export const plantSpike = (v: Voxels, from: V3, dir: V3, long: number, wide: number, r: Rng, tileOf: (along: number, off: number) => number = () => tiles.packed) => {
-  const seed = Math.floor(r() * 1e6);
-  // 横截面的两根轴
-  const up: V3 = Math.abs(dir[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-  const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const s0 = cross(dir, up), l = Math.hypot(...s0);
-  const side: V3 = [s0[0] / l, s0[1] / l, s0[2] / l], lift = cross(side, dir);
-  const reach = Math.ceil(wide + 1);
-  for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
-    // 八角截面，边上每条随机缩一点
-    const off = Math.max(Math.abs(a), Math.abs(b), (Math.abs(a) + Math.abs(b)) * 0.72);
-    if (off > wide) continue;
-    const uneven = hash2(a + 40, b + 40, seed);
-    const tip = long * (1 - (off / (wide + 0.6)) ** 1.15) - uneven * long * 0.10 * (off > 0 ? 1 : 0);
-    const start = off > wide - 1 ? -uneven * 2 : -2;
-    for (let t = start; t < tip; t += 0.5) {
-      const p = [0, 1, 2].map((i) => Math.floor(from[i]! + dir[i]! * t + side[i]! * a + lift[i]! * b)) as V3;
-      if (!tileAt(v, ...p)) putTile(v, ...p, tileOf(t / long, off / Math.max(wide, 1)));
-    }
-  }
-};
-
+/** 冰锥的料比世界的方块小一号：一格 0.75 米，收细的台阶才够密 */
+export const icicleUnit = 0.75;
+/** long 是几格长，wide 是根部半宽几格：长宽比不低于 6 */
 export type IcicleShape = { long: number; wide: number; seed: number };
-/** 一根冰锥（尖在原点，身子往 −z）。主柱外面贴两三根短的，像一簇晶体；根部断口参差、挂霜 */
+/** 一根冰锥（尖在原点，身子往 −z）。根最粗，一条条冰柱长短不齐地往尖上收，收到一格；几根细冰棱贴着锥面顺着长，根部断口参差、挂霜 */
 export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
   const r = mulberry32(seed);
-  const half = Math.ceil(wide) + 6, n = half * 2 + 1;
-  const v = makeVoxels(n, n, long + 4, [-half - 0.5, -half - 0.5, -long - 3]);
-  const c = half;
-  const rootAt = 3;
-  const tile = (i: number, j: number, k: number) => {
-    const root = 1 - (k - rootAt) / long;
-    const h = hash2(i * 3 + 1, j * 5 + 2, seed), band = hash2(Math.floor((k + h * 9) / 5), i * 7 + j * 13, seed + 1);
-    if (root > 0.80 + 0.14 * h) return h > 0.5 ? tiles.frost : tiles.snow;
-    if (root > 0.70 && band > 0.72) return tiles.frost;
-    const off = Math.max(Math.abs(i - c), Math.abs(j - c)) / Math.max(wide, 1);
-    if (off < 0.35) return band > 0.4 ? tiles.blue : tiles.ice;
-    return band > 0.68 ? tiles.blue : band > 0.34 ? tiles.packed : tiles.ice;
+  const half = Math.ceil(wide) + 4, n = half * 2 + 1, c = half, rootAt = 3;
+  const v = makeVoxels(n, n, long + rootAt + 1, [(-half - 0.5) * icicleUnit, (-half - 0.5) * icicleUnit, (-long - rootAt) * icicleUnit], icicleUnit);
+  // 锥心偏开半格不到，四边的条就不在同一处收，台阶一格一格错开
+  const lean = r() * Math.PI * 2, [ox, oy] = [Math.cos(lean) * 0.32, Math.sin(lean) * 0.32];
+  const offAt = (i: number, j: number) => {
+    const [a, b] = [Math.abs(i - c - ox), Math.abs(j - c - oy)];
+    return Math.max(a, b) * 0.62 + Math.hypot(a, b) * 0.38;
   };
-  // 主柱：根部窄一点，三成处最粗，再收到一格
-  const thick = (z: number, extra: number) => {
-    const t = z / long;
-    return (wide + 0.45) * Math.min(1, lerp(0.62, 1, smoothstep(0, 0.22, t))) * (1 - smoothstep(0.26, 1.02, t) * 0.96) + extra;
+  const near = offAt(c, c), taper = wide + 0.75 - near;
+  /** 离轴 off 的那条伸到离根几格 */
+  const endOf = (off: number) => long * (1 - Math.max(0, (off - near) / taper) ** 1.18);
+  const stripe = (i: number, j: number, k: number) => {
+    const root = k / long, h = hash2(i * 3 + 1, j * 5 + 2, seed), band = hash2(Math.floor((k + h * 17) / 11), i * 7 + j * 13, seed + 1);
+    if (root < 0.05 + 0.10 * h) return h > 0.4 ? tiles.frost : tiles.snow;
+    if (root < 0.20 && band > 0.74) return tiles.frost;
+    return band > 0.70 ? tiles.blue : band > 0.36 ? tiles.packed : tiles.ice;
   };
-  for (let k = 0; k < long; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const [a, b] = [Math.abs(i - c), Math.abs(j - c)];
-    const off = Math.max(a, b, (a + b) * 0.74);
-    const uneven = hash2(i, j, seed + 7) * 0.55 * (off > 0.5 ? 1 : 0);
-    if (k < hash2(i, j, seed + 3) * 3.4 && off > 0.5) continue;
-    if (off <= thick(k + uneven * 5, 0) - uneven * 0.5) putTile(v, i, j, k + rootAt, tile(i, j, k + rootAt));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const off = offAt(i, j);
+    if (off > wide + 0.35) continue;
+    const end = endOf(off) - (off > near ? hash2(i, j, seed + 7) * 1.6 : 0);
+    for (let k = -Math.round(hash2(i, j, seed + 3) * rootAt); k < end; k++) putTile(v, i, j, k + rootAt, stripe(i, j, k));
   }
-  // 贴身的短柱：从根部长出来，和主柱几乎平行，尖稍稍朝外
-  const turn = r() * Math.PI * 2;
-  const buds = wide >= 2 ? 4 : 2;
-  for (let s = 0; s < buds; s++) {
-    const angle = turn + (s / buds) * Math.PI * 2 + (r() - 0.5) * 0.7, lean = 0.10 + 0.16 * r();
-    const dir: V3 = [Math.cos(angle) * lean, Math.sin(angle) * lean, 1];
-    const l = Math.hypot(...dir);
-    const from: V3 = [c + 0.5 + Math.cos(angle) * wide * 0.85, c + 0.5 + Math.sin(angle) * wide * 0.85, rootAt + 1 + r() * long * 0.10];
-    const size = long * (0.26 + 0.26 * r());
-    plantSpike(v, from, [dir[0] / l, dir[1] / l, dir[2] / l], size, Math.max(0.9, wide * 0.42), r, (along) => (along < 0.12 ? tiles.frost : r() > 0.5 ? tiles.packed : tiles.ice));
+  // 冰棱：一格粗，贴着锥面走，走到一半多断掉
+  const ribs = 5 + Math.floor(r() * 2);
+  for (let s = 0; s < ribs; s++) {
+    const angle = lean + ((s + 0.2 + 0.6 * r()) / ribs) * Math.PI * 2, from = Math.floor(r() * 5), to = long * (0.38 + 0.42 * r());
+    for (let k = from; k < to; k++) {
+      const surface = near + taper * Math.max(0, 1 - k / long) ** (1 / 1.18);
+      const reachOut = surface + 0.55 - Math.max(0, k - to + 5) * 0.12;
+      putTile(v, Math.round(c + ox + Math.cos(angle) * reachOut), Math.round(c + oy + Math.sin(angle) * reachOut), k + rootAt, k < from + 4 ? tiles.frost : s % 2 ? tiles.ice : tiles.packed);
+    }
   }
   return voxelGeometry(v, {
     spin: false,
     seed,
     // 尖和芯透光多，根上被霜盖住
-    glow: (i, j, k) => {
-      const t = (k - rootAt) / long;
-      const off = Math.max(Math.abs(i - c), Math.abs(j - c)) / Math.max(wide, 1);
-      return 0.22 + 0.62 * smoothstep(0.35, 1, t) + 0.25 * (1 - clamp01(off));
-    },
+    glow: (i, j, k) => 0.20 + 0.60 * smoothstep(0.35, 1, (k - rootAt) / long) + 0.22 * (1 - clamp01(offAt(i, j) / wide)),
   });
 };
 
-/** 几种长短粗细，挑着用 */
+/** 几种长短粗细（格）：27～36 米长，四五米粗 */
 export const icicleShapes: readonly IcicleShape[] = [
-  { long: 26, wide: 3, seed: 11 },
-  { long: 21, wide: 3, seed: 29 },
-  { long: 18, wide: 2, seed: 43 },
-  { long: 23, wide: 2, seed: 57 },
-  { long: 14, wide: 2, seed: 71 },
+  { long: 48, wide: 3.2, seed: 11 },
+  { long: 42, wide: 3, seed: 29 },
+  { long: 38, wide: 2.6, seed: 43 },
+  { long: 44, wide: 2.6, seed: 57 },
+  { long: 36, wide: 2.2, seed: 71 },
 ];
+/** 第 i 种有多长（米） */
+export const icicleLength = (i: number) => icicleShapes[i]!.long * icicleUnit;
 const built = new Map<number, THREE.BufferGeometry>();
 const shapeGeometry = (i: number) => {
   let g = built.get(i);
@@ -109,84 +83,235 @@ export const icicleMatrix = (tip: V3, dir: V3, scale: number, roll = 0, out = ne
 };
 
 export type IciclePlace = { shape: number; tip: V3; dir: V3; scale: number; roll?: number };
-/** 一批冰锥：同一种样子合进一个 InstancedMesh */
-export const Icicles: React.FC<{ places: readonly IciclePlace[]; glow?: number; id?: number; reach?: number }> = ({ places, glow = 1, id = 20, reach = 6 }) => {
-  const strength = useMemo(() => ({ value: 1 }), []);
-  strength.value = glow;
-  const material = useMemo(() => ownIceMaterial(strength), [strength]);
-  const byShape = new Map<number, IciclePlace[]>();
-  for (const p of places) byShape.set(p.shape, [...(byShape.get(p.shape) ?? []), p]);
-  return (
-    <Ink id={id} weight={1} reach={reach} unit={1.5}>
-      {[...byShape].map(([shape, group]) => (
-        <instancedMesh
-          key={`${shape}-${group.length}`}
-          args={[shapeGeometry(shape), material, group.length]}
-          frustumCulled={false}
-          castShadow
-          receiveShadow
-          ref={(mesh) => {
-            if (!mesh) return;
-            group.forEach((p, i) => mesh.setMatrixAt(i, icicleMatrix(p.tip, p.dir, p.scale, p.roll)));
-            mesh.instanceMatrix.needsUpdate = true;
-          }}
-        />
-      ))}
-    </Ink>
-  );
+/** 一批冰锥：同一种样子合进一个 InstancedMesh。glow 0～1 是额外透出的光 */
+export const Icicles: React.FC<{ places: readonly IciclePlace[]; glow?: number; id?: number; reach?: number; shadow?: boolean }> = ({ places, glow = 0, id = 20, reach = 6, shadow = true }) => {
+  const m = new THREE.Matrix4();
+  // 根数会随时间变：按 32 一档留位子，网格不逐帧重建
+  const max = Math.ceil((places.length + 1) / 32) * 32;
+  return icicleShapes.map((_, shape) => (
+    <Blocks
+      key={shape}
+      max={max}
+      geometry={shapeGeometry(shape)}
+      id={id}
+      weight={1}
+      reach={reach}
+      unit={1.5}
+      shadow={shadow}
+      draw={(pen) => {
+        for (const p of places) if (p.shape === shape && p.scale > 1e-3) pen.placed(icicleMatrix(p.tip, p.dir, p.scale, p.roll, m), { tile: tiles.snow, glow });
+      }}
+    />
+  ));
 };
 
-const unit = (a: V3): V3 => {
-  const l = Math.hypot(...a) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+/**
+ * 环阵的队形（舞台坐标，以泰坦胸口为原点、镜头在 −y 一侧；forward 顺着目标方向，单位是 radius）：
+ * 背后五根一道弧，中间领头、上下依次落后；头顶两根压阵；镜头这边的只放在脚下和左右两头，近大远小，不挡脸和胸口。
+ */
+const formation: readonly { forward: number; side: number; up: number; shape: number; scale: number }[] = [
+  { forward: 0.62, side: 0.62, up: 0.10, shape: 0, scale: 1.1 },
+  { forward: 0.40, side: 0.78, up: 0.50, shape: 3, scale: 1.05 },
+  { forward: 0.44, side: 0.70, up: -0.30, shape: 1, scale: 1.05 },
+  { forward: 0.12, side: 0.74, up: 0.88, shape: 1, scale: 1 },
+  { forward: 0.16, side: 0.84, up: -0.62, shape: 2, scale: 1 },
+  { forward: 0.30, side: 0.05, up: 1.02, shape: 0, scale: 1.05 },
+  { forward: -0.10, side: -0.30, up: 0.84, shape: 3, scale: 0.95 },
+  { forward: -0.42, side: 0.30, up: 0.62, shape: 4, scale: 0.95 },
+  { forward: -0.48, side: 0.42, up: 0.18, shape: 2, scale: 1 },
+  { forward: -0.42, side: 0.30, up: -0.28, shape: 4, scale: 1 },
+  { forward: 0.86, side: -0.30, up: -0.56, shape: 0, scale: 1 },
+  { forward: 0.22, side: -0.86, up: -0.70, shape: 1, scale: 1 },
+  { forward: -1.02, side: -0.62, up: 0.16, shape: 3, scale: 1 },
+  { forward: -0.86, side: -0.78, up: -0.50, shape: 1, scale: 0.95 },
+];
 
 export type IceRingProps = {
-  /** 悬在谁周围 */
+  /** 悬在谁周围（泰坦胸口） */
   center: V3;
   /** 尖朝哪一点 */
   aim: V3;
   /** 全片秒，起伏跟着拍子 */
   film: number;
-  /** 离中心多远（米），圈是横向扁一点的椭圆 */
+  /** 队形多大（米） */
   radius?: number;
-  count?: number;
-  /** 一齐后缩 0～1 */
+  /** 一齐后缩 0～1，越缩越亮 */
   pull?: number;
-  /** 出现 0～1：从中心长出来 */
+  /** 出现 0～1：从中心散出来 */
   grow?: number;
+  id?: number;
+};
+/** 一圈十四根悬着的冰锥，尖都朝 aim；随拍上下起伏 */
+export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34, pull = 0, grow = 1, id }) => {
+  const axis = unitOf(add(aim, center, -1));
+  // 队形只在水平面里跟着目标转，仰角留给每根自己
+  const flat = unitOf([axis[0], axis[1], 0]), side: V3 = [-flat[1], flat[0], 0];
+  const places = formation.map((p, i): IciclePlace => {
+    const bob = sway(film, { delay: hash2(i, 1) * 0.09, flip: i % 2 === 1 }) * 1.0;
+    const out = radius * (0.35 + 0.65 * easeOutCubic(grow));
+    const long = icicleLength(p.shape) * p.scale;
+    const middle = add(add(add(center, flat, p.forward * out), side, p.side * out), [0, 0, 1], p.up * out + bob);
+    const dir = unitOf(add(aim, middle, -1));
+    return { shape: p.shape, tip: add(middle, dir, long * 0.5 - pull * (8 + 5 * hash2(i, 2))), dir, scale: p.scale * smoothstep(0, 0.6, grow), roll: hash2(i, 3) * 360 };
+  });
+  // 不投影：影子落在泰坦身上会把白身子切花
+  return <Icicles places={places} glow={pull * 0.8} shadow={false} {...(id ? { id } : {})} />;
+};
+
+/** 冲过头再弹回来的弹出，0 → 1 */
+const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2);
+
+export type IceHit = {
+  /** 扎进去的那一点（表面上） */
+  at: V3;
+  /** 往哪个方向扎 */
+  dir: V3;
+  /** 那里的表面朝外的方向；不给就当正对着来的方向 */
+  normal?: V3;
+  shape?: number;
+  scale?: number;
+  /** 比整批晚几秒 */
+  delay?: number;
+};
+export type IceHitsProps = {
+  hits: readonly IceHit[];
+  /** 扎上以后几秒；负的是还在飞 */
+  sec: number;
+  /** 再往里进一截 0～1（S19a 第 2 拍） */
+  push?: number;
+  /** 霜从伤口爬开多少 0～1 */
+  frost?: number;
+  /** 霜爬多远（米） */
+  frostReach?: number;
+  /** 把一点挪到表面上（给了霜才严丝合缝地贴着台阶）；不给就贴着切平面 */
+  snap?: (p: V3) => V3;
+  /** 霜的一格多大（米），跟着被扎的东西的方块来 */
+  unit?: number;
+  film: number;
+  id?: number;
+};
+/** 扎满：和环阵同一批冰锥，尖扎进去三成，根部炸开一圈短冰刺，霜从伤口一格格往外爬 */
+export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1, frostReach = 13, snap, unit = 2, film, id = 20 }) => {
+  const blooms = useMemo(
+    () =>
+      hits.map((hit, h) => {
+        const r = mulberry32(h * 97 + 13), n = unitOf(hit.normal ?? [-hit.dir[0], -hit.dir[1], -hit.dir[2]]), [u, w] = planeOf(n);
+        const turn = r() * 6.28, count = 7 + Math.floor(r() * 3);
+        const spikes = Array.from({ length: count }, (_, i) => {
+          const a = turn + ((i + 0.5 * r()) / count) * Math.PI * 2, open = 0.62 + 0.55 * r();
+          const dir = unitOf(add(add([n[0] * Math.cos(open), n[1] * Math.cos(open), n[2] * Math.cos(open)], u, Math.sin(open) * Math.cos(a)), w, Math.sin(open) * Math.sin(a)));
+          return { dir, shape: 2 + (i % 3), scale: (0.20 + 0.22 * r() ** 1.5) * (hit.scale ?? 1), out: 1.2 + r() * 1.4, late: r() * 0.09, roll: r() * 360 };
+        });
+        // 霜：七八条枝子往外爬，枝子上再分叉，中间一团是满的
+        const cells: { p: V3; when: number; tile: number; size: number }[] = [];
+        const seen = new Set<string>();
+        const drop = (a: number, b: number, when: number, thick: number) => {
+          const flat = add(add(hit.at, u, a), w, b), q = snap ? snap(flat) : flat;
+          const p = q.map((x) => (Math.floor(x / unit) + 0.5) * unit) as V3, key = p.join();
+          if (seen.has(key)) return;
+          seen.add(key);
+          const v = hash2(Math.round(p[0] * 3), Math.round(p[1] * 5), Math.round(p[2] * 7));
+          cells.push({ p, when, tile: v > 0.74 ? tiles.packed : v > 0.55 ? tiles.ice : v > 0.30 ? tiles.frost : tiles.snow, size: unit * (1.06 + 0.16 * thick * v) });
+        };
+        const step = unit * 0.7, inner = frostReach * 0.30;
+        for (let b = -inner; b <= inner; b += step) for (let a = -inner; a <= inner; a += step) if (Math.hypot(a, b) < inner * (0.7 + 0.5 * r())) drop(a, b, Math.hypot(a, b) / frostReach * 0.8, 1);
+        const crawl = (a0: number, b0: number, heading: number, from: number, long: number, depth: number) => {
+          let [a, b, t] = [a0, b0, heading];
+          for (let d = 0; d < long; d += step) {
+            a += Math.cos(t) * step;
+            b += Math.sin(t) * step;
+            t += (r() - 0.5) * 0.75;
+            const when = from + d / frostReach * 0.9;
+            drop(a, b, when, 1);
+            if (d < long * 0.55) drop(a - Math.sin(t) * step, b + Math.cos(t) * step, when, 0.5);
+            if (depth < 2 && r() > 0.80) crawl(a, b, t + (r() > 0.5 ? 0.9 : -0.9), when, (long - d) * 0.6, depth + 1);
+          }
+        };
+        const arms = 7;
+        for (let i = 0; i < arms; i++) crawl(0, 0, turn + (i / arms) * 6.28 + r() * 0.5, 0, frostReach * (0.6 + 0.5 * r()), 0);
+        return { spikes, cells };
+      }),
+    [hits, frostReach, unit, snap],
+  );
+  const places: IciclePlace[] = [];
+  hits.forEach((hit, h) => {
+    const t = sec - (hit.delay ?? 0), dir = unitOf(hit.dir), shape = hit.shape ?? h % icicleShapes.length, scale = hit.scale ?? 1;
+    const long = icicleLength(shape) * scale;
+    // 飞着的一秒两百米；扎上以后颤几下
+    const shiver = t < 0 ? 0 : Math.exp(-t * 9) * Math.sin(t * 60) * 0.9;
+    const depth = t < 0 ? t * 200 : long * (0.30 + 0.12 * push) + shiver;
+    places.push({ shape, tip: add(hit.at, dir, depth), dir, scale, roll: h * 77 });
+    for (const s of blooms[h]!.spikes) {
+      const grow = pop((t - 0.03 - s.late) / 0.16) * (1 + 0.10 * push);
+      if (grow <= 0) continue;
+      const size = icicleLength(s.shape) * s.scale;
+      places.push({ shape: s.shape, tip: add(add(hit.at, s.dir, size * grow - size * 0.12), s.dir, s.out * 0.4), dir: s.dir, scale: s.scale, roll: s.roll });
+    }
+  });
+  const total = blooms.reduce((n, b) => n + b.cells.length, 0);
+  return (
+    <>
+      <Icicles places={places} glow={0.4 * Math.exp(-Math.max(0, sec) * 5)} id={id} />
+      <Blocks
+        max={Math.max(1, total)}
+        id={id + 1}
+        weight={0.7}
+        unit={unit}
+        draw={(pen) => {
+          hits.forEach((hit, h) => {
+            const t = sec - (hit.delay ?? 0);
+            if (t < 0) return;
+            const pulse = 0.25 + 0.2 * Math.max(0, sway(film, { flip: h % 2 === 0 }));
+            for (const c of blooms[h]!.cells) {
+              const k = pop((frost - c.when) / 0.10);
+              if (k > 0) pen.box(c.p, c.size * Math.min(1.05, k), { tile: c.tile, glow: pulse });
+            }
+          });
+        }}
+      />
+    </>
+  );
+};
+
+export type IceRowsProps = {
+  /** 从哪里往哪里刺过去（地面上） */
+  from: V3;
+  to: V3;
+  /** 几秒前开始的 */
+  sec: number;
+  /** 刺过去的速度（米每秒） */
+  speed?: number;
+  /** 这一带多宽（米） */
+  width?: number;
+  /** 每排隔多远（米） */
+  gap?: number;
+  /** 头、尾那几排多大 */
+  sizes?: readonly [number, number];
+  ground?: (x: number, y: number) => number;
   seed?: number;
   id?: number;
 };
-/** 一圈悬着的冰锥，尖都朝 aim；随拍上下起伏，pull 往后缩、越缩越亮 */
-export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 30, count = 14, pull = 0, grow = 1, seed = 3, id }) => {
-  const layout = useMemo(() => {
-    const r = mulberry32(seed);
-    return Array.from({ length: count }, (_, i) => ({
-      angle: ((i + 0.5) / count) * Math.PI * 2 + (r() - 0.5) * 0.22,
-      far: 0.82 + 0.42 * r(),
-      along: (r() - 0.5) * 22,
-      shape: Math.floor(r() * icicleShapes.length),
-      scale: 0.9 + 0.4 * r(),
-      roll: r() * 360,
-      delay: r() * 0.09,
-      flip: i % 2 === 1,
-    }));
-  }, [count, seed]);
-  const axis = unit(add(aim, center, -1));
-  const side = unit([-axis[1], axis[0], 0]);
-  const lift: V3 = [side[1] * axis[2] - side[2] * axis[1], side[2] * axis[0] - side[0] * axis[2], side[0] * axis[1] - side[1] * axis[0]].map((x) => -x) as V3;
-  const up = lift[2] < 0 ? (lift.map((x) => -x) as V3) : lift;
-  const places = layout.map((p): IciclePlace => {
-    const bob = sway(film, { delay: p.delay, flip: p.flip }) * 1.1;
-    const out = radius * p.far * (0.35 + 0.65 * easeOutCubic(grow));
-    let at = add(add(center, side, Math.cos(p.angle) * out * 0.92), up, Math.sin(p.angle) * out + bob);
-    const long = icicleShapes[p.shape]!.long * p.scale;
-    const dir = unit(add(aim, at, -1));
-    // 尖在圈前面半根的地方；后缩时整根往回拉
-    at = add(at, dir, p.along + long * 0.5 - pull * (9 + 5 * p.far));
-    return { shape: p.shape, tip: at, dir, scale: p.scale * smoothstep(0, 0.6, grow), roll: p.roll };
+/** 地刺：一排接一排从地里刺出来，越往前越高，都朝前倾 */
+export const IceRows: React.FC<IceRowsProps> = ({ from, to, sec, speed = 160, width = 22, gap = 7, sizes = [0.35, 0.95], ground, seed = 9, id = 21 }) => {
+  const spikes = useMemo(() => {
+    const r = mulberry32(seed), way = add(to, from, -1), long = Math.hypot(...way), ahead = unitOf(way), side: V3 = unitOf([-ahead[1], ahead[0], 0]);
+    const list: { root: V3; dir: V3; shape: number; scale: number; when: number; roll: number }[] = [];
+    for (let d = 0; d <= long; d += gap) {
+      const k = d / long, across = 3 + Math.round((width / 8) * (0.5 + 0.5 * k));
+      for (let i = 0; i < across; i++) {
+        const o = ((i + 0.5) / across - 0.5) * width * (0.45 + 0.55 * k) + (r() - 0.5) * 3, p = add(add(from, ahead, d + (r() - 0.5) * gap * 0.8), side, o);
+        const mid = 1 - Math.abs(i + 0.5 - across / 2) / across;
+        const scale = (sizes[0] + (sizes[1] - sizes[0]) * k) * (0.55 + 0.5 * mid + 0.25 * r());
+        list.push({ root: [p[0], p[1], ground ? ground(p[0], p[1]) : p[2]], dir: unitOf(add(add([0, 0, 1], ahead, 0.42 + 0.3 * r()), side, (o / width) * 0.7)), shape: Math.floor(r() * 5), scale, when: d / speed + r() * 0.03, roll: r() * 360 });
+      }
+    }
+    return list;
+  }, [from[0], from[1], from[2], to[0], to[1], to[2], width, gap, sizes[0], sizes[1], speed, seed, ground]);
+  const places = spikes.flatMap((s): IciclePlace[] => {
+    const up = pop((sec - s.when) / 0.14);
+    if (up <= 0) return [];
+    const long = icicleLength(s.shape) * s.scale;
+    return [{ shape: s.shape, tip: add(s.root, s.dir, long * (up - 0.12)), dir: s.dir, scale: s.scale, roll: s.roll }];
   });
-  return <Icicles places={places} glow={1 + pull * 1.3} {...(id ? { id } : {})} />;
+  return places.length ? <Icicles places={places} id={id} /> : null;
 };

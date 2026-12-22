@@ -77,7 +77,7 @@ const vertexBody = (count: number) => /* glsl */ `#include <uv_vertex>
   }`;
 const fragmentHead = /* glsl */ `
 varying vec4 vCell; flat varying vec4 vEdge; flat varying vec4 vLook; flat varying float vWhiten; flat varying float vTall;
-uniform vec3 iceSunDir; uniform float iceGlow;`;
+uniform vec3 iceSunDir;`;
 const sampleTile = (count: number) => /* glsl */ `
   diffuseColor *= textureGrad( map, clamp( vec2( vMapUv.x, fract( min( vMapUv.y, vTall - 0.0001 ) ) ), vec2( ( vLook.x + 0.03125 ) / ${count}.0, 0.03125 ), vec2( ( vLook.x + 0.96875 ) / ${count}.0, 0.96875 ) ), dFdx( vMapUv ), dFdy( vMapUv ) );`;
 // 块边：宽 1 个贴图像素，远了放宽到 1.5 个输出像素，再远淡掉
@@ -122,8 +122,8 @@ const iceGlsl = /* glsl */ `
     float grain = dot( tex, vec3( 0.30, 0.45, 0.25 ) );
     float inner = ( 1.0 - 0.75 * blit ) * ( 0.35 + 0.65 * grain ) * ( 1.0 - isSnow * 0.75 );
     vec3 through = mix( vec3( 0.015, 0.13, 0.46 ), vec3( 0.10, 0.62, 1.05 ), clamp( vLook.y, 0.0, 1.0 ) );
-    totalEmissiveRadiance += through * inner * ( 0.35 + vLook.y * 1.15 ) * iceGlow * ( 0.6 + 0.4 * bao );
-    totalEmissiveRadiance += vec3( 0.12, 0.46, 0.80 ) * ridge * ( 1.0 - blit ) * ( 0.25 + vLook.y ) * ( 1.0 - isSnow * 0.6 ) * iceGlow;
+    totalEmissiveRadiance += through * inner * ( 0.35 + vLook.y * 1.15 ) * ( 0.6 + 0.4 * bao );
+    totalEmissiveRadiance += vec3( 0.12, 0.46, 0.80 ) * ridge * ( 1.0 - blit ) * ( 0.25 + vLook.y ) * ( 1.0 - isSnow * 0.6 );
   }`;
 const plainGlsl = /* glsl */ `
   {
@@ -133,12 +133,11 @@ const plainGlsl = /* glsl */ `
     totalEmissiveRadiance += c * vLook.y;
   }`;
 
-/** 方块材质。count 是贴图条里有几块；glow 不给就用全片共用的那份（恒为 1） */
-export const makeBlockMaterial = (map: THREE.Texture, count: number, shade: BlockShade = 'ice', glow: { value: number } = { value: 1 }) => {
+/** 方块材质。count 是贴图条里有几块；一块额外发多少光、换什么料由实例属性 iLook 给（散块.tsx） */
+export const makeBlockMaterial = (map: THREE.Texture, count: number, shade: BlockShade = 'ice') => {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 1 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.iceSunDir = lightUniforms.hdSunDir;
-    shader.uniforms.iceGlow = glow;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${vertexHead}`).replace('#include <uv_vertex>', vertexBody(count));
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${fragmentHead}`)
@@ -162,9 +161,4 @@ let shared: THREE.Material | null = null;
 export const iceMaterial = () => {
   const { map, count } = iceStrip();
   return (shared ??= makeBlockMaterial(map, count));
-};
-/** 要单独调透光强弱（蓄力、熄灭）的，自己建一份，glow.value 每帧改 */
-export const ownIceMaterial = (glow: { value: number }) => {
-  const { map, count } = iceStrip();
-  return makeBlockMaterial(map, count, 'ice', glow);
 };
