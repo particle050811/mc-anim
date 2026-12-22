@@ -7,7 +7,7 @@ import { defineShot } from '../../手书/镜头.ts';
 import { lightEating } from '../../生物/补光.ts';
 
 /** 两口之间嚼的那几下，第几拍 */
-export const chews = [1.7, 2, 2.35] as const;
+const chews = [1.7, 2, 2.35] as const;
 /** 南瓜里的光：第一口 0.26，嚼一下亮一下，第二口一下冲过 1 再落到 0.8，第 4 拍涨到 1.1 */
 export const innerGlow = (film: number) => {
   const first = clamp01((film - beatAt(15, 1)) / 0.1), second = clamp01((film - beatAt(15, 3)) / 0.05), last = clamp01((film - beatAt(15, 4)) / beatSec);

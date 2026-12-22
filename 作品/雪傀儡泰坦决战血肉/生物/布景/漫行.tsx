@@ -1,4 +1,4 @@
-// S02～S04 漫行里主角以外的东西：远处的血肉牛、一半变成肉的云杉、爬上台坎的脉络、酸液池、触须草、肉柱和黑暗里的红眼。
+// S02～S04 漫行里主角以外的东西：啃脉络的牛、拱地的猪、眼球肉块、酸液池、触须草、肉柱和黑暗里的红眼。每只生物的戏写成「第几拍到什么姿势」的表（戏.ts）。
 // 舞台坐标：主角沿 y = 0 往 +x 走，镜头在 −y 一侧胸口高，y 小于 3 的平地落在画框下面，看得见的是台坎侧面和 3 米以外的地。
 // ground 是地面高度（真地形上由镜头给），density 之类的疏密写死在这里，照这几镜的构图定。
 import React, { useMemo } from 'react';
@@ -26,32 +26,6 @@ import { flatGround } from './敌阵.tsx';
 export type WalkSceneProps = { film: number; frame: ShotFrame; /** 主角现在的 x */ heroX: number; ground?: Ground };
 const topAt = (ground: Ground, x: number, y: number) => ground(Math.floor(x), Math.floor(y)) ?? 0;
 
-// ---------- 云杉 ----------
-/** 一棵云杉，rot 是从哪一边烂过来（度）、烂到几成。烂掉的树干、叶子换成血肉方块 */
-export const spruceBlocks = ([x, y, z]: V3, height: number, seed: number, rot: { from: number; share: number }): PlacedBlock[] => {
-  const out: PlacedBlock[] = [];
-  const [dx, dy] = [Math.cos(rad(rot.from)), Math.sin(rad(rot.from))];
-  const eaten = (i: number, j: number, k: number) => (i * dx + j * dy) / 3 + 0.5 - k / (height * 2.2) + 0.35 * (hash2(i * 5 + k, j, seed) - 0.5) > 1 - rot.share;
-  for (let k = 0; k < height - 1; k++) out.push({ state: eaten(0, 0, k) ? 'biomancy:fibrous_flesh' : 'minecraft:spruce_log[axis=y]', 位: [x, y, z + k] });
-  for (let k = 2; k <= height; k++) {
-    const step = height - k, r = k === height ? 0 : k === height - 1 ? 1 : 1 + (step % 2) + (step > 5 ? 1 : 0);
-    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
-      if (Math.abs(i) + Math.abs(j) > r + (r > 1 ? 1 : 0) || (!i && !j && k < height - 1)) continue;
-      const bad = eaten(i, j, k);
-      out.push({ state: bad ? (hash2(i + k, j, seed) > 0.4 ? 'biomancy:malignant_flesh' : 'biomancy:smooth_primal_flesh') : 'minecraft:spruce_leaves', 位: [x + i, y + j, z + k] });
-      if (!bad && (step < 2 || Math.abs(i) + Math.abs(j) >= r) && hash2(i, j * 3 + k, seed) > 0.35 && !out.some((b) => b.位[0] === x + i && b.位[1] === y + j && b.位[2] === z + k + 1)) out.push({ state: 'minecraft:snow[layers=1]', 位: [x + i, y + j, z + k + 1] });
-    }
-  }
-  // 上一层的叶子可能落在下一层放过雪的格子里：同一格只留后放的实心方块
-  const seen = new Map<string, PlacedBlock>();
-  for (const block of out) {
-    const key = block.位.join();
-    const old = seen.get(key);
-    if (!old || old.state.startsWith('minecraft:snow[')) seen.set(key, block);
-  }
-  return [...seen.values()];
-};
-
 // ---------- S02 初染 ----------
 const stainArea: Area = [-3, 1, 9, 9];
 /** 右边（它要去的方向）更密 */
@@ -74,13 +48,9 @@ const grazing: readonly Cue<BeastPose>[] = [
 const cowSteps: Steps = [[4, 0.36], [4.55, 0.8]];
 /** 地形里 (1, 8) 那格半砖烘出来是个空心框，像辆车；拿一块实心的包住 */
 const wrapped: PlacedBlock[] = [{ state: 'biomancy:malignant_flesh', 位: [0, 0, 0] }];
-export const StainScene: React.FC<WalkSceneProps & { /** 几棵半边变肉的云杉；真地形上有树就关掉 */ trees?: boolean }> = ({ film, frame, heroX, ground = flatGround, trees = true }) => {
+export const StainScene: React.FC<WalkSceneProps> = ({ film, frame, heroX, ground = flatGround }) => {
   const [cx, cy] = cowSpot;
   const beat = beatIn(film, beatAt(2)), look = smoothstep(2.72, 3.04, beat);
-  const wood = useMemo(
-    () => [[-7, 24, 9, 1, 0, 0.1], [-1, 31, 11, 2, 10, 0.42], [6, 27, 9, 3, 190, 0.6], [13, 25, 11, 4, 180, 0.8], [18, 34, 12, 6, 180, 0.7], [-15, 33, 11, 5, 0, 0.2]].map(([x, y, h, seed, from, share]) => spruceBlocks([x!, y!, topAt(ground, x!, y!)], h!, seed!, { from: from!, share: share! })),
-    [ground],
-  );
   return (
     <>
       <FleshGrowth area={stainArea} ground={ground} density={stainDensity} film={film} seed={3} grass={0.45} sprouts={0.5} height={0.8} acid={0} inkReach={0.9} />
@@ -88,7 +58,6 @@ export const StainScene: React.FC<WalkSceneProps & { /** 几棵半边变肉的�
       <group position={[0.97, 7.97, topAt(ground, 0, 8)]} scale={[1.06, 1.06, 1.03]}>
         <BlockPile blocks={wrapped} />
       </group>
-      {trees && wood.map((blocks, i) => <BlockPile key={i} blocks={blocks} />)}
       <Spores center={[heroX + 0.6, 3, 1.8]} size={[9, 10, 4]} film={film} cam={frame.cam} count={62} snow={0.72} />
     </>
   );

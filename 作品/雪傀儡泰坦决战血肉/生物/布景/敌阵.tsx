@@ -380,12 +380,12 @@ const victims = {
   // 头整个转一圈，一格一格地拧
   spinner: { x: -2.35, y: 7, seed: 2, cues: [...chorus, [2.75, { headRoll: 0 }], [3, { headYaw: 95 }, snap], [3.34, { headYaw: 180 }, snap], [3.67, { headYaw: 265 }, snap], [4, { headYaw: 360, headPitch: -8 }, snap], [4.4, { headRoll: 20 }]] },
   // 抽搐：一阵一阵地乱抖
-  twitcher: { x: 4.3, y: 5, seed: 6, scale: 1.1, cues: [...chorus, [3, { headRoll: 34, raiseL: 40, raiseR: -70, roll: 9, twist: -20 }, snap], [3.5, { headRoll: -8, roll: -9, twist: 24, raiseL: -60, raiseR: 44 }, snap], [4, { headRoll: 30, headPitch: 26, roll: 10, twist: -14, raiseL: 60 }, snap], [4.5, { headRoll: -34, roll: -6, raiseR: -60 }, snap]] },
+  twitcher: { x: 4.05, y: 4.4, seed: 6, scale: 1.1, cues: [...chorus, [3, { headRoll: 34, raiseL: 40, raiseR: -70, roll: 9, twist: -20 }, snap], [3.5, { headRoll: -8, roll: -9, twist: 24, raiseL: -60, raiseR: 44 }, snap], [4, { headRoll: 30, headPitch: 26, roll: 10, twist: -14, raiseL: 60 }, snap], [4.5, { headRoll: -34, roll: -6, raiseR: -60 }, snap]] },
   // 张开两条枝条手，一步一挪地走过来
   walker: { x: 2.3, y: 8.2, seed: 9, scale: 1.1, turn: 0, cues: [[1, { groove: 0.3, headRoll: 24, raiseL: 14, raiseR: 26, swingL: 46, swingR: 46 }], [2, { headRoll: -28, raiseL: 30, raiseR: 8 }], [3, { headRoll: 18, raiseL: 6, raiseR: 32 }], [4, { headRoll: -18, raiseL: 34, raiseR: 10, headPitch: -6 }]] },
   // 后排两只：一只两手举过头顶喊，一只伸着一条胳膊够过来
-  caller: { x: -6.2, y: 9.6, seed: 8, scale: 1.1, cues: [...chorus, [3, { headRoll: 0, headPitch: -24, raiseL: 66, raiseR: 70, pitch: -8 }], [3.5, { raiseL: 44, raiseR: 48 }], [4, { raiseL: 74, raiseR: 78, headPitch: -30 }]] },
-  reacher: { x: 5.5, y: 9.8, seed: 14, scale: 1.1, cues: [...chorus, [3, { headRoll: 10, raiseL: 6, swingL: 92, pitch: 14, twist: -12 }], [4, { raiseL: 12, swingL: 96, pitch: 22, headPitch: -14 }]] },
+  caller: { x: -5.9, y: 9, seed: 8, scale: 1.1, cues: [...chorus, [3, { headRoll: 0, headPitch: -24, raiseL: 66, raiseR: 70, pitch: -8 }], [3.5, { raiseL: 44, raiseR: 48 }], [4, { raiseL: 74, raiseR: 78, headPitch: -30 }]] },
+  reacher: { x: 5.1, y: 9, seed: 14, scale: 1.1, cues: [...chorus, [3, { headRoll: 10, raiseL: 6, swingL: 92, pitch: 14, twist: -12 }], [4, { raiseL: 12, swingL: 96, pitch: 22, headPitch: -14 }]] },
 } satisfies Record<string, Victim>;
 const victimLand: readonly Plateau[] = [[-7, 2, -2, 5, 1], [-9, 5, -1, 13, 1], [3, 3, 11, 13, 1], mound];
 /** 掉下来的那颗头：离开脖子、落地、弹一下、滚到主角脚边，最后一口一口地啃 */

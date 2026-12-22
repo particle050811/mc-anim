@@ -15,7 +15,7 @@ const picture: ShotPicture = {
     return (
       <>
         <Hero at={[x, 0, ground(Math.floor(x), 0)]} yaw={90} pose={walkPose(clock.film)} />
-        <StainScene film={clock.film} frame={frame} heroX={x} ground={ground} trees={false} />
+        <StainScene film={clock.film} frame={frame} heroX={x} ground={ground} />
       </>
     );
   },

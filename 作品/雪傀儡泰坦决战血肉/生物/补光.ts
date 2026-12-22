@@ -43,27 +43,27 @@ const cold: Parameters<typeof mixLook<Look>>[1] = {
   shade: { up: '#3f55a6', down: '#2c1a3c', strength: 0.42 },
   kick: { dir: [-0.62, -0.6, 0.35], color: '#4a6fd6', strength: 0.2 },
 };
-const lightEnemies = (look: Look, strength = 1): Look =>
+const lightEnemies = (look: Look): Look =>
   mixLook(look, {
     ...cold,
     lamps: [
       ...(look.lamps ?? []),
       // 右后方压过来的红，把近处几只的边勾出来
-      { pos: [5.2, 5.5, 2.6], radius: 9, color: '#ff2230', strength: 1.5 * strength, wrap: 0.05 },
-      { pos: [-5.6, 6.5, 2.4], radius: 7, color: '#ff2a3c', strength: 0.75 * strength, wrap: 0.05 },
+      { pos: [5.2, 5.5, 2.6], radius: 9, color: '#ff2230', strength: 1.5, wrap: 0.05 },
+      { pos: [-5.6, 6.5, 2.4], radius: 7, color: '#ff2a3c', strength: 0.75, wrap: 0.05 },
     ],
   });
 /** S05、S07：左前、右前再各补一盏，台子上的、谷底的在干什么才看得清。远处肉壁不描边，黑里不留一格格的细线。加 4 盏 */
-const lightActors = (color: string, left: number, right: number) => (look: Look): Look => {
+const lightActors = (color: string, left: number, right: number, radius: number) => (look: Look): Look => {
   const lit = lightEnemies(look);
   return mixLook(lit, {
     ink: { fadeFrom: 16, fadeTo: 22 },
-    lamps: [...(lit.lamps ?? []), { pos: [-3.6, -1, 2.8], radius: 6.8, color, strength: left, wrap: 0.1 }, { pos: [3.4, -1, 3.2], radius: 7, color, strength: right, wrap: 0.1 }],
+    lamps: [...(lit.lamps ?? []), { pos: [-3.6, -1, 2.8], radius, color, strength: left, wrap: 0.1 }, { pos: [3.4, -1, 3.2], radius, color, strength: right, wrap: 0.1 }],
   });
 };
-export const lightHerd = lightActors('#ff7a68', 0.85, 1);
-/** 冷白，身上没烂掉的雪才看得出是雪 */
-export const lightVictims = lightActors('#d3c9ff', 1.35, 1.25);
+export const lightHerd = lightActors('#ff7a68', 0.85, 1, 7);
+/** 冷白，身上没烂掉的雪才看得出是雪；照得远，后排抽搐、伸手的那几只也看得见 */
+export const lightVictims = lightActors('#d3c9ff', 1.3, 1.3, 10);
 /** 大肉块的嘴：中心高、口子最大半径、唇肉合到最小的半径、口子边、喉咙多深（米）；front 是身子正面的 y */
 export const maw = { z: 4.7, open: 3.3, shut: 1.25, rim: 3.6, depth: 4.6 };
 export const front = -4.6;

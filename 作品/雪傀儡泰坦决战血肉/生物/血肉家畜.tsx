@@ -152,8 +152,6 @@ const rigOf = (kind: LivestockKind) => {
   if (!rig) rigs.set(kind, (rig = sources[kind]()));
   return rig;
 };
-/** 每种多高（米），摆构图、算眼睛高度用 */
-export const livestockHeight: Record<LivestockKind, number> = { cow: 1.6, pig: 1.05, sheep: 1.45, chicken: 1.1 };
 
 /** 一只的姿势。角度都是度，像素是它自己贴图的像素（1 米 = 16 像素 × scale） */
 export type BeastPose = {
@@ -332,13 +330,3 @@ export const Livestock: React.FC<LivestockProps> = ({ kind, at, yaw = 0, scale =
     </Ink>
   );
 };
-
-export type HerdMember = Omit<LivestockProps, 'film' | 'ink'>;
-/** 一群：每只按次序给脾气和描边号。inkFrom 起连着用 8 个号 */
-export const Herd: React.FC<{ members: readonly HerdMember[]; film: number; eyes?: number; inkFrom?: number; lookAt?: V3; look?: number }> = ({ members, film, eyes, inkFrom = 6, lookAt, look }) => (
-  <>
-    {members.map((member, i) => (
-      <Livestock key={i} seed={i * 7 + 3} {...(eyes === undefined ? {} : { eyes })} {...(lookAt ? { lookAt, look } : {})} {...member} film={film} ink={inkFrom + (i % 8)} />
-    ))}
-  </>
-);
