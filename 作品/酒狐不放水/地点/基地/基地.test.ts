@@ -5,6 +5,7 @@ import { buildBase } from './基地.ts';
 import { checkWiring } from './接线检查.ts';
 import { pump } from './机器.ts';
 import { stateList, stateListPath } from './列状态.ts';
+import { deviceOf } from './设备.ts';
 import { type LineCell, lineName } from './线路.ts';
 import { buriedSkull } from './神社.ts';
 import { checkRituals } from './祭坛.ts';
@@ -40,6 +41,21 @@ describe('接线', () => {
     for (const [need, [ok, all]] of Object.entries(report.counts)) expect(ok, need).toBe(all);
     expect(report.counts.power![1]).toBeGreaterThan(200);
     expect(report.counts.feed![1]).toBeGreaterThan(300);
+  });
+
+  // 设备表里没登记的机器，漏接了也不会报。新摆科技模组的方块，要么登记进 设备.ts，要么确认不用接线再写到这里
+  it('科技模组的方块都登记了，没登记的都确认过不用接线', () => {
+    const tech = /^(ae2|expatternprovider|advanced_ae|avaritia|packagedauto|packagedavaritia|bigreactors|enderio|hostilenetworks|industrialforegoing|mekanism|mekanismgenerators|thermal|powah|fluxnetworks):/;
+    const quiet = new RegExp(`^(${[
+      'ae2:(smooth_sky_stone_block|sky_stone_brick|sky_stone_small_brick|cell_workbench|fluix_block|quartz_fixture)',
+      'avaritia:(crystal_matrix|neutron|extreme_crafting_table)',
+      'bigreactors:reinforced_reactor(casing|glass|fuelrod|controller|controlrod)',
+      'enderio:(vacuum_chest|travel_anchor)',
+      'mekanism:(dynamic_tank|steel_casing|structural_glass|induction_casing|ultimate_induction_(provider|cell)|laser_amplifier|security_desk)',
+      'mekanismgenerators:(fusion_reactor_(frame|controller)|reactor_glass|laser_focus_matrix)',
+      'thermal:enderium_glass',
+    ].join('|')})(\\[|$)`);
+    expect([...new Set(grid.palette)].filter((v) => tech.test(v) && !deviceOf(v) && !quiet.test(v))).toEqual([]);
   });
 
   it('每条致密主干不超过 32 个频道', () => {
