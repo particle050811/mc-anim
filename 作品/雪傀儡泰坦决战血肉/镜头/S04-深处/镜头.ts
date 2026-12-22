@@ -4,6 +4,7 @@ import { mixLook, redDark } from '../../手书/布光.ts';
 import { blackOut, flashIn } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
+import { softWalk } from '../../生物/补光.ts';
 import { walkCam, walkX } from '../漫行机位.ts';
 
 const start = beatAt(4);
@@ -24,7 +25,7 @@ export default defineShot({
   frame: (clock) => ({
     cam: walkCam(clock, start, 0.49, 0.6),
     look: blackOut(
-      flashIn(mixLook(deepNight, { lamps: [{ pos: [walkX(clock, start) + 0.4, -1.7, 0.9], radius: 3.2, color: '#f2f0ff', strength: 2.1, wrap: 0.25 }] }), clock.sec),
+      flashIn(mixLook(softWalk(deepNight), { lamps: [{ pos: [walkX(clock, start) + 0.4, -1.7, 0.9], radius: 3.2, color: '#f2f0ff', strength: 2.1, wrap: 0.25 }] }), clock.sec),
       clock.left,
       { hold: 0.17, fade: 1.1 },
     ),

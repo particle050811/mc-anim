@@ -34,6 +34,29 @@ export const lightUniforms = {
   hdSec: { value: 0 },
 };
 
+/** 山跟着拍子摆（布光的 heave）。xyz 是山脚中心、w 是摆满的高度；range 是全摆、不动的半径和往外鼓多少 */
+export const heaveUniforms = { hdHeaveAt: { value: new THREE.Vector4(0, 0, 0, 1) }, hdHeaveShift: v3(), hdHeaveRange: v3() };
+const heavePars = /* glsl */ `
+uniform vec4 hdHeaveAt; uniform vec3 hdHeaveShift; uniform vec3 hdHeaveRange;
+varying vec3 vHdHeave;
+vec3 hdHeave( vec3 p ) {
+  vec2 d = p.xz - hdHeaveAt.xz;
+  float r = length( d ), h = clamp( ( p.y - hdHeaveAt.y ) / hdHeaveAt.w, 0.0, 1.2 );
+  float near = 1.0 - smoothstep( hdHeaveRange.x, max( hdHeaveRange.y, hdHeaveRange.x + 1.0 ), r );
+  vec2 swell = d / max( r, 12.0 ) * hdHeaveRange.z * smoothstep( 0.0, 0.25, h );
+  return near * ( hdHeaveShift * pow( h, 1.5 ) + vec3( swell.x, 0.0, swell.y ) );
+}`;
+const patchHeave = (shader: AnyShader) => {
+  Object.assign(shader.uniforms, heaveUniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\n${heavePars}`)
+    .replace('#include <project_vertex>', `#include <project_vertex>
+  vHdHeave = hdHeave( cameraPosition + transpose( mat3( viewMatrix ) ) * mvPosition.xyz );
+  mvPosition.xyz += mat3( viewMatrix ) * vHdHeave;
+  gl_Position = projectionMatrix * mvPosition;`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHdHeave;');
+};
+
 /** 雾：彩色遍（只给半透明的）、后期合成共用一段。d 是离镜头的距离，h 是世界高度 */
 export const fogGlsl = /* glsl */ `
 uniform vec3 hdFog; uniform vec3 hdFogRange; uniform vec3 hdFogLow;
@@ -144,7 +167,8 @@ const between = (source: string, from: string, to: string, replacement: string) 
 };
 
 const surfaceGlsl = (snap: string) => /* glsl */ `
-  vec3 hdWorld = cameraPosition - ( transpose( mat3( viewMatrix ) ) * vViewPosition );
+  // 没摆动时的位置：影子、像素格都按它算，山摆起来时花纹不滑
+  vec3 hdWorld = cameraPosition - ( transpose( mat3( viewMatrix ) ) * vViewPosition ) - vHdHeave;
   vec3 hdN = normalize( transpose( mat3( viewMatrix ) ) * normal );
   vec3 hdDx = dFdx( hdWorld ), hdDy = dFdy( hdWorld );
   float hdTexelPx = max( length( hdDx ), length( hdDy ) ) * 16.0;
@@ -219,6 +243,8 @@ const cloneWith = (m: THREE.Material, tag: string, patch: (shader: AnyShader) =>
   v.onBeforeCompile = (shader, renderer) => {
     m.onBeforeCompile(shader, renderer);
     patch(shader);
+    // 最后打，插在别的顶点改动前面
+    patchHeave(shader);
   };
   v.customProgramCacheKey = () => `${m.customProgramCacheKey()}|手书${tag}`;
   return v;

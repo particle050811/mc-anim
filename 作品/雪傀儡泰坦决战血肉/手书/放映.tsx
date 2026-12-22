@@ -11,7 +11,7 @@ import { clockIn, shotAt, type Shot, type ShotClock, type ShotFrame } from './�
 
 export type SceneProps = { clock: ShotClock; frame: ShotFrame };
 /** 一个镜头的画面：content 用舞台坐标，world 用场景坐标（血肉巨山、泰坦），overlay 是盖在上面的二维层（红心） */
-export type ShotPicture = { content?: React.FC<SceneProps>; world?: React.FC<SceneProps>; overlay?: React.FC<SceneProps>; clearPlants?: number[][] };
+export type ShotPicture = { content?: React.FC<SceneProps>; world?: React.FC<SceneProps>; overlay?: React.FC<SceneProps & { page: { width: number; height: number } }>; clearPlants?: number[][] };
 
 const noCutouts: LandmarkCutout[] = [];
 
@@ -52,7 +52,7 @@ export const ShotReel: React.FC<{ width: number; height: number; film: number; s
           </group>
         )}
       </HandCanvas>
-      {Overlay && <Overlay clock={clock} frame={frame} />}
+      {Overlay && <Overlay clock={clock} frame={frame} page={{ width, height }} />}
     </AbsoluteFill>
   );
 };

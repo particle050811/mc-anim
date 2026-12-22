@@ -30,5 +30,6 @@ export const stageLook = (stage: Stage, look: Look): Look => ({
   ...(look.sky.moon ? { sky: { ...look.sky, moon: { ...look.sky.moon, dir: turn(stage, look.sky.moon.dir) } } } : {}),
   ...(look.lamps ? { lamps: look.lamps.map((lamp) => ({ ...lamp, pos: onStage(stage, lamp.pos) })) } : {}),
   ...(look.dapple?.edge ? { dapple: { ...look.dapple, edge: { ...look.dapple.edge, at: onStage(stage, look.dapple.edge.at), dir: turn(stage, look.dapple.edge.dir) } } } : {}),
+  ...(look.heave ? { heave: { ...look.heave, at: onStage(stage, look.heave.at), shift: turn(stage, look.heave.shift) } } : {}),
   ...(look.fog.low ? { fog: { ...look.fog, low: { ...look.fog.low, base: look.fog.low.base + stage.at[2] } } } : {}),
 });

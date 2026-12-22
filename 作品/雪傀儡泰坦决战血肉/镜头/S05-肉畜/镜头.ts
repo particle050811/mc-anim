@@ -2,6 +2,7 @@
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { flashIn } from '../../手书/卡点.ts';
 import { defineShot } from '../../手书/镜头.ts';
+import { lightEnemies } from '../../生物/补光.ts';
 import { faceCam, faceLook } from '../对峙机位.ts';
 
 export default defineShot({
@@ -10,5 +11,5 @@ export default defineShot({
   beats: 4,
   terrain: fleshLand,
   stage: stages.standoff,
-  frame: (clock) => ({ cam: faceCam(clock), look: flashIn(faceLook(), clock.sec, { hold: 0.17, fade: 0.4 }) }),
+  frame: (clock) => ({ cam: faceCam(clock), look: flashIn(lightEnemies(faceLook()), clock.sec, { hold: 0.17, fade: 0.4 }) }),
 });

@@ -1,17 +1,18 @@
-// S05 肉畜：先只摆主角，等组件。
-import { beatSquash, sway } from '../../手书/摆动.ts';
+// S05 肉畜：前方黑暗里一排血肉牛、猪、羊、鸡。
+import { facePose } from '../../角色/姿势.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { Ink } from '../../手书/画布.tsx';
-import { SnowGolem } from '../../角色/雪傀儡.tsx';
+import { HerdLine } from '../../生物/布景/敌阵.tsx';
+import { groundUnder } from '../../地点/脚下.ts';
+import { Hero } from '../主角.tsx';
+
+const ground = groundUnder('standoff');
 
 const picture: ShotPicture = {
-  content: ({ clock }) => {
-    const a = sway(clock.film), h = sway(clock.film, { delay: 0.05 });
-    return (
-      <Ink id={5} weight={1} reach={2}>
-        <SnowGolem at={[0, 0, 0]} yaw={180} scale={1} pose={{ roll: [a * 4, a * 3, h * 2], squash: beatSquash(clock.film) }} />
-      </Ink>
-    );
-  },
+  content: ({ clock }) => (
+    <>
+      <Hero at={[0, 0, 0]} yaw={180} pose={facePose(clock.film)} />
+      <HerdLine film={clock.film} ground={ground} />
+    </>
+  ),
 };
 export default picture;

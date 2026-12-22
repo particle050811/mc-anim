@@ -19,8 +19,11 @@ export default defineShot({
     const look = flashIn(
       mixLook(mountainDusk, {
         sun: { dir: [-0.3, -0.7, 0.5], color: '#ff7a68', strength: 0.9 },
-        lamps: [{ pos: [0, -2.4, 0.4], radius: 5, color: '#eef6ff', strength: 3, wrap: 0.25 }],
-        fog: { near: 20, far: 160 },
+        lamps: [
+          { pos: [0, -2.4, 0.4], radius: 5, color: '#eef6ff', strength: 3, wrap: 0.25 },
+          { pos: [0, 38, 14], radius: 46, color: '#ff2f8a', strength: 1.3, wrap: 0.3 },
+        ],
+        fog: { near: 60, far: 320, max: 0.5 },
         ink: { fadeFrom: 60, fadeTo: 220 },
         focus: { dist: 9, depth: 30, blur: 3 },
       }),
