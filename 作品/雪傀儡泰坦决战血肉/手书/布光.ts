@@ -2,8 +2,8 @@
 // 颜色写 sRGB 的十六进制，strength 是线性倍数；方向是场景坐标（Z 朝上）、指向光源；像素数按 1080P 写，画布照输出倍数放大。
 import type { V3 } from '@engine/core/坐标.ts';
 
-/** 点光：像素化的光斑，照亮角色和近处方块。wrap 0 = 只照正对着的面，1 = 背面也照到 */
-export type Lamp = { pos: V3; radius: number; color: string; strength: number; wrap?: number };
+/** 点光：像素化的光斑，照亮角色和近处方块。wrap 0 = 只照正对着的面，1 = 背面也照到；glow 是灯本身在风雪里晕开的亮度，默认 0（补光灯看不见），眼睛、核心这类真在发光的东西给 1 */
+export type Lamp = { pos: V3; radius: number; color: string; strength: number; wrap?: number; glow?: number };
 
 export type Look = {
   sky: {
