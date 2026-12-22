@@ -7,6 +7,7 @@ import { config } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { dimensionRegionDir } from './存档.ts';
 import type { SaveFormatSpec } from './存档格式.ts';
+import { parseFlesh, type FleshDecl } from './血肉/声明.ts';
 
 export type RegionRange = { RX: [number, number]; RZ: [number, number] };
 export type PackDecl = {
@@ -72,6 +73,8 @@ export type WorldDecl = {
   farView?: { pack: string; sectionPack?: string; landmarkPack?: string; seamOf?: string; coarseColor?: boolean; coarseSeabed?: boolean; coarseSurface?: boolean; treeHeight?: number; copyPool?: { save: string; far: string }; outset?: number; midWidth?: number; fineWidth?: number };
   /** 从存档里 Distant Horizons 的 LOD 库烘的包（dh/，anim world bake-dh）：db 是库文件（相对存档目录），extent 是游戏坐标 [x0, z0, x1, z1)，yRange 是高度范围（游戏 y，两端都含） */
   dh?: { db: string; pack: string; origin: [number, number, number]; extent: [number, number, number, number]; yRange: [number, number]; source?: string; license?: string; visibility?: string };
+  /** 在这个种子的地形上种血肉重铸的温床、长成肉山再封雪，烘成包（血肉/，anim world grow） */
+  flesh?: FleshDecl;
   /** 烘焙、转码时的可见变换（烘焙/可见.ts）：埋住的格换成 填充；保真 盒碰到的区段原样保留（作品的挖框、整平要落在里面，anim check 核） */
   visible: { fillBlock: string; faithful: { name: string; boxes: [number, number, number, number]; provenance?: string }[] };
 };
@@ -239,6 +242,7 @@ export const parseDecl = (text: string, worldName: string, fileName = `${worldNa
       pack: packs,
       farView: farTerrain,
       dh,
+      ...(d.flesh === undefined ? {} : { flesh: parseFlesh(d.flesh, packs.map((b) => b.name)) }),
       visible: { fillBlock: typeof bake.fill === 'string' ? bake.fill : 'minecraft:stone', faithful: preserve },
     };
   } catch (e) {

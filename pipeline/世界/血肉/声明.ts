@@ -1,5 +1,6 @@
 // 世界声明的 [flesh]：在一处真实地形上种血肉重铸（Biomancy）的温床，长成肉山，烘成区段包；再给它盖上雪，烘成第二个包。
 // 命令 anim world grow，做法见 .agents/memory/取材/世界.md「血肉生长」。
+import type { Crown } from './封雪.ts';
 import type { Cradle } from './形状.ts';
 
 type Rect = [number, number, number, number];
@@ -16,22 +17,17 @@ export type Spill = {
 };
 /** 酸液：全部长完后在圆里落 count 滴 */
 export type Pool = { x: number; z: number; radius: number; count: number };
-/** 封山（封雪.ts）：crown 是主峰顶那圈雪峰的位置，seed 管雪面起伏 */
-export type SnowDecl = { seed: number; depth: number };
+/** 一处真实区块：在这里真长血肉。几处各开各的服、各存各的结果，改一处不用重长别处，所以范围不能重叠 */
+export type Site = { name: string; near: Rect; rounds: number; randomSeed: number; cradles: Cradle[]; spills: Spill[]; pools: Pool[] };
+/** 封山（封雪.ts）：盖哪一处的肉山、积雪多厚、雪面起伏的种子，和雪里埋着的头 */
+export type SnowDecl = { pack: string; site: string; depth: number; seed: number; crown: Crown };
 export type FleshDecl = {
   pack: string;
-  /** 盖上雪的那个包，不写就不烘 */
-  buriedPack?: string;
-  /** SeedGen 取远处地表的两角（两端都含） */
+  /** SeedGen 取远处地表的两角（两端都含），各处真实区块都在里面 */
   far: Rect;
-  /** 近处用真实区块、真长血肉的两角 */
-  near: Rect;
-  rounds: number;
-  randomSeed: number;
-  cradles: Cradle[];
-  spills: Spill[];
-  pools: Pool[];
-  snow: SnowDecl;
+  sites: Site[];
+  /** 不写就只烘肉山包 */
+  snow?: SnowDecl;
 };
 
 const tile = 64;
@@ -60,63 +56,80 @@ export const parseFlesh = (raw: unknown, packs: readonly string[]): FleshDecl | 
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${where} 的 ${key} 要是${Number.isFinite(lo) || Number.isFinite(hi) ? ` ${lo}～${hi} 的` : ''}整数，给的是 ${v}`);
     return v;
   };
-  const rect = (key: string): Rect => {
-    const v = d[key];
-    if (!Array.isArray(v) || v.length !== 4 || !v.every(Number.isInteger)) throw new Error(`flesh.${key} 要写两角 [x0, z0, x1, z1]，两端都含`);
+  const rect = (o: Raw, key: string, where: string): Rect => {
+    const v = o[key];
+    if (!Array.isArray(v) || v.length !== 4 || !v.every(Number.isInteger)) throw new Error(`${where}.${key} 要写两角 [x0, z0, x1, z1]，两端都含`);
     const r = v as Rect;
-    if (r[0] > r[2] || r[1] > r[3] || r[0] % tile || r[1] % tile || (r[2] + 1) % tile || (r[3] + 1) % tile) throw new Error(`flesh.${key} 要小的在前、对齐 ${tile} 格：${r.join(', ')}`);
+    if (r[0] > r[2] || r[1] > r[3] || r[0] % tile || r[1] % tile || (r[2] + 1) % tile || (r[3] + 1) % tile) throw new Error(`${where}.${key} 要小的在前、对齐 ${tile} 格：${r.join(', ')}`);
     return r;
   };
-  const list = (key: string): Raw[] => {
-    const v = d[key] ?? [];
-    if (!Array.isArray(v)) throw new Error(`flesh.${key} 要是一列表`);
+  const list = (o: Raw, key: string, where: string): Raw[] => {
+    const v = o[key] ?? [];
+    if (!Array.isArray(v)) throw new Error(`${where}.${key} 要是一列表`);
     return v as Raw[];
   };
-  const pack = d.pack, buried = d.buriedPack;
-  if (typeof pack !== 'string' || !packs.includes(pack)) throw new Error('flesh.pack 要写 [[bake.pack]] 里声明过的包名');
-  if (buried !== undefined && (typeof buried !== 'string' || !packs.includes(buried) || buried === pack)) throw new Error('flesh.buriedPack 要写 [[bake.pack]] 里声明过的另一个包名');
-  const far = rect('far'), near = rect('near');
-  if (near[0] < far[0] || near[1] < far[1] || near[2] > far[2] || near[3] > far[3]) throw new Error('flesh.near 要在 flesh.far 里面');
-  const inside = (o: { x: number; z: number }, where: string) => {
-    if (o.x < near[0] || o.x > near[2] || o.z < near[1] || o.z > near[3]) throw new Error(`${where} (${o.x}, ${o.z}) 不在 flesh.near 里`);
+  const packName = (o: Raw, where: string): string => {
+    if (typeof o.pack !== 'string' || !packs.includes(o.pack)) throw new Error(`${where}.pack 要写 [[bake.pack]] 里声明过的包名`);
+    return o.pack;
   };
-  const cradles = list('cradle').map((c, i) => {
-    const where = `flesh.cradle 第 ${i + 1} 座`;
-    const spike = num(c, 'spike', where, 0.1);
-    if (spike < 0.05 || spike > 1) throw new Error(`${where} 的 spike 要在 0.05（矮胖）～1（尖瘦）里`);
-    const cradle = cradleOf({
-      x: int(c, 'x', where), z: int(c, 'z', where), ...(c.y === undefined ? {} : { y: int(c, 'y', where) }), lift: int(c, 'lift', where, 0),
-      seed: int(c, 'seed', where), radius: int(c, 'radius', where, undefined, -50, 127), tall: num(c, 'tall', where), spike, spires: int(c, 'spires', where, 0, 0, 6),
-      temperature: num(c, 'temperature', where, -0.35), humidity: num(c, 'humidity', where, 1), start: int(c, 'start', where, 0, 0),
-    });
-    inside(cradle, where);
-    return cradle;
-  });
-  if (!cradles.length) throw new Error('flesh.cradle 至少要有一座');
-  const spills = list('spill').map((s, i): Spill => {
-    const where = `flesh.spill 第 ${i + 1} 批`;
-    const spill = {
-      x: int(s, 'x', where), z: int(s, 'z', where), inner: int(s, 'inner', where, 0, 0), outer: int(s, 'outer', where, undefined, 1), count: int(s, 'count', where, undefined, 1),
-      falloff: num(s, 'falloff', where, 0), charge: num(s, 'charge', where, 1), canopy: num(s, 'canopy', where, 0),
-      round: int(s, 'round', where, 0, 0), every: int(s, 'every', where, 1, 1), times: int(s, 'times', where, 1, 1),
+  const far = rect(d, 'far', 'flesh');
+  const sites = list(d, 'site', 'flesh').map((raw, n): Site => {
+    if (typeof raw.name !== 'string' || !/^[\p{L}\d_-]+$/u.test(raw.name)) throw new Error(`flesh.site 第 ${n + 1} 处要写 name（文字、数字、下划线、短横线）`);
+    const site = `flesh.site「${raw.name}」`;
+    const near = rect(raw, 'near', site);
+    if (near[0] < far[0] || near[1] < far[1] || near[2] > far[2] || near[3] > far[3]) throw new Error(`${site} 的 near 要在 flesh.far 里面`);
+    const inside = (o: { x: number; z: number }, where: string) => {
+      if (o.x < near[0] || o.x > near[2] || o.z < near[1] || o.z > near[3]) throw new Error(`${where} (${o.x}, ${o.z}) 不在 near 里`);
     };
-    if (spill.inner >= spill.outer) throw new Error(`${where} 的 inner 要小于 outer`);
-    inside(spill, where);
-    return spill;
+    const cradles = list(raw, 'cradle', site).map((c, i) => {
+      const where = `${site} 的 cradle 第 ${i + 1} 座`;
+      const spike = num(c, 'spike', where, 0.12);
+      if (spike < 0.05 || spike > 1) throw new Error(`${where} 的 spike 要在 0.05（矮胖）～1（尖瘦）里`);
+      const cradle = cradleOf({
+        x: int(c, 'x', where), z: int(c, 'z', where), ...(c.y === undefined ? {} : { y: int(c, 'y', where) }), lift: int(c, 'lift', where, 0),
+        seed: int(c, 'seed', where), radius: int(c, 'radius', where, undefined, -50, 127), tall: num(c, 'tall', where), spike, spires: int(c, 'spires', where, 0, 0, 6),
+        temperature: num(c, 'temperature', where, -0.35), humidity: num(c, 'humidity', where, 1), start: int(c, 'start', where, 0, 0),
+      });
+      inside(cradle, where);
+      return cradle;
+    });
+    const spills = list(raw, 'spill', site).map((s, i): Spill => {
+      const where = `${site} 的 spill 第 ${i + 1} 批`;
+      const spill = {
+        x: int(s, 'x', where), z: int(s, 'z', where), inner: int(s, 'inner', where, 0, 0), outer: int(s, 'outer', where, undefined, 1), count: int(s, 'count', where, undefined, 1),
+        falloff: num(s, 'falloff', where, 0), charge: num(s, 'charge', where, 1), canopy: num(s, 'canopy', where, 0),
+        round: int(s, 'round', where, 0, 0), every: int(s, 'every', where, 1, 1), times: int(s, 'times', where, 1, 1),
+      };
+      if (spill.inner >= spill.outer) throw new Error(`${where} 的 inner 要小于 outer`);
+      inside(spill, where);
+      return spill;
+    });
+    const pools = list(raw, 'pool', site).map((p, i): Pool => {
+      const where = `${site} 的 pool 第 ${i + 1} 滩`;
+      const pool = { x: int(p, 'x', where), z: int(p, 'z', where), radius: int(p, 'radius', where, undefined, 0), count: int(p, 'count', where, undefined, 1) };
+      inside(pool, where);
+      return pool;
+    });
+    return { name: raw.name, near, rounds: int(raw, 'rounds', site, undefined, 0), randomSeed: int(raw, 'randomSeed', site, 1), cradles, spills, pools };
   });
-  const pools = list('pool').map((p, i): Pool => {
-    const where = `flesh.pool 第 ${i + 1} 滩`;
-    const pool = { x: int(p, 'x', where), z: int(p, 'z', where), radius: int(p, 'radius', where, undefined, 0), count: int(p, 'count', where, undefined, 1) };
-    inside(pool, where);
-    return pool;
+  if (!sites.length) throw new Error('flesh.site 至少要有一处');
+  sites.forEach((a, i) => {
+    for (const b of sites.slice(i + 1)) {
+      if (a.name === b.name) throw new Error(`flesh.site 重名：${a.name}`);
+      if (a.near[0] <= b.near[2] && b.near[0] <= a.near[2] && a.near[1] <= b.near[3] && b.near[1] <= a.near[3]) throw new Error(`flesh.site「${a.name}」和「${b.name}」的 near 重叠了`);
+    }
   });
-  const snow = (d.snow ?? {}) as Raw;
-  return {
-    pack, ...(buried === undefined ? {} : { buriedPack: buried as string }), far, near,
-    rounds: int(d, 'rounds', 'flesh', undefined, 1), randomSeed: int(d, 'randomSeed', 'flesh', 1), cradles, spills, pools,
-    snow: { seed: int(snow, 'seed', 'flesh.snow', 1), depth: num(snow, 'depth', 'flesh.snow', 8) },
+  const pack = packName(d, 'flesh');
+  if (d.snow === undefined) return { pack, far, sites };
+  const s = d.snow as Raw, w = 'flesh.snow', c = (s.crown ?? {}) as Raw, cw = 'flesh.snow.crown';
+  const snow: SnowDecl = {
+    pack: packName(s, w), site: String(s.site), depth: num(s, 'depth', w, 7), seed: int(s, 'seed', w, 1),
+    crown: { x: int(c, 'x', cw), z: int(c, 'z', cw), y: int(c, 'y', cw), half: num(c, 'half', cw), tall: num(c, 'tall', cw), spikes: int(c, 'spikes', cw, 11, 0), spikeTall: num(c, 'spikeTall', cw, 11) },
   };
+  if (snow.pack === pack) throw new Error('flesh.snow.pack 要是另一个包');
+  if (!sites.some((x) => x.name === snow.site)) throw new Error(`flesh.snow.site 没有这一处：${snow.site}`);
+  return { pack, far, sites, snow };
 };
 
 /** 适配器读的 flesh/job.json（sourcing/flesh/Job.java 照这个字段名） */
-export const fleshJob = (f: FleshDecl, threads: number) => ({ near: f.near, threads, randomSeed: f.randomSeed, rounds: f.rounds, cradles: f.cradles, spills: f.spills, pools: f.pools });
+export const fleshJob = (s: Site, threads: number) => ({ near: s.near, threads, randomSeed: s.randomSeed, rounds: s.rounds, cradles: s.cradles, spills: s.spills, pools: s.pools });

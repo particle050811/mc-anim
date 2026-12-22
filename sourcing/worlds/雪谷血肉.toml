@@ -1,0 +1,78 @@
+# 世界声明：雪谷血肉，作品「雪傀儡泰坦决战血肉」的雪谷：一片积雪洼地，西北是尖峰、东南是冰封山峰，洼地里长着血肉重铸（Biomancy 2）的肉山。
+# 种子是 anim world seedgen --scout 在 600 个种子里挑的；原版生成、关结构、不放大群系。没有存档，anim world grow 每次在沙盒里现建。
+# 远处用 SeedGen 取，各处 site 用真实区块，血肉由模组自己的随机刻长出来；封山包把同一座山埋进雪里。字段说明见 pipeline/世界/血肉/声明.ts。
+displayName = "雪谷血肉"
+server = "取材服务端-血肉"
+dimension = "minecraft:overworld"
+seed = 20261272
+generateStructures = false
+Forge = "1.20.1-47.4.10"
+mods = ["biomancy", "geckolib"]
+
+[bake]
+origin = [0, 64, -4096]
+
+[[bake.pack]]
+name = "雪谷血肉"
+source = "原版主世界种子 20261272 关结构：远处 Voxy SeedGen 0.3.1 取样，近处真实区块里由血肉重铸 2.8.19 的温床长出肉山，anim world grow 雪谷血肉 --apply --register"
+
+[[bake.pack]]
+name = "雪谷封山"
+source = "同「雪谷血肉」的地形和肉山，肉山用 pipeline/世界/血肉/封雪.ts 埋进雪里，anim world grow 雪谷血肉 --apply --register"
+
+[flesh]
+pack = "雪谷血肉"
+far = [-1536, -6144, 1023, -3585]
+
+[[flesh.site]]
+name = "肉山"
+near = [-640, -4992, -193, -4545]
+rounds = 1600
+# 主塔高 164、上段还有三十来米粗，肩上贴一座稍矮的；右后、左前、背面各有副塔，前面两座小的
+cradle = [
+  { x = -416, z = -4758, seed = 3, radius = 127, tall = 164 },
+  { x = -406, z = -4750, seed = 21, radius = 95, tall = 138 },
+  { x = -443, z = -4778, seed = 4, radius = 85, tall = 108 },
+  { x = -383, z = -4748, seed = 5, radius = 60, tall = 80 },
+  { x = -384, z = -4784, seed = 6, radius = 20, tall = 50 },
+  { x = -436, z = -4724, seed = 8, radius = 60, tall = 124 },
+  { x = -416, z = -4804, seed = 9, radius = -10, tall = 32 },
+  { x = -368, z = -4724, seed = 10, radius = -20, tall = 34 },
+]
+# 山脚往外由密到稀，最后一批把东北面那块平地铺满（对峙站在那里）
+spill = [
+  { x = -416, z = -4758, inner = 40, outer = 100, count = 9000, falloff = 0.5, canopy = 0.3, round = 50, every = 60, times = 4 },
+  { x = -416, z = -4758, inner = 80, outer = 170, count = 4500, falloff = 1.2, canopy = 0.3, round = 100, every = 200, times = 2 },
+  { x = -416, z = -4758, inner = 130, outer = 215, count = 900, falloff = 1.4, canopy = 0.3, round = 150 },
+  { x = -342, z = -4792, outer = 26, count = 1100, canopy = 0.3, round = 200, every = 40, times = 10 },
+]
+
+# 漫行 walk1～walk3：西南林子边的雪坡，朝北看得见尖峰，朝东看得见冰封山峰。walk1 不染，walk2 零星，walk3 大半
+[[flesh.site]]
+name = "林边"
+near = [-1152, -4544, -833, -4289]
+rounds = 260
+spill = [
+  { x = -938, z = -4362, outer = 34, count = 90, falloff = 0.4, charge = 0.8, canopy = 0.35 },
+  { x = -1047, z = -4334, outer = 24, count = 900, falloff = 0.2, canopy = 0.4, round = 20, every = 45, times = 4 },
+  { x = -1047, z = -4356, inner = 14, outer = 62, count = 1500, falloff = 1, canopy = 0.4, round = 40, every = 80, times = 2 },
+]
+pool = [
+  { x = -1050, z = -4326, radius = 1, count = 4 },
+  { x = -1043, z = -4327, radius = 2, count = 5 },
+]
+
+# 漫行 walk4：东边坡脚，全是血肉，立着几根肉柱（埋在地下的小温床，只有柱子冒出来）
+[[flesh.site]]
+name = "肉柱"
+near = [-192, -4864, -1, -4673]
+rounds = 420
+cradle = [
+  { x = -127, z = -4793, lift = -9, seed = 31, radius = -50, tall = 34, spike = 0.9, temperature = 2, humidity = 0, start = 60 },
+  { x = -120, z = -4777, lift = -9, seed = 32, radius = -50, tall = 26, spike = 0.9, temperature = 2, humidity = 0, start = 60 },
+  { x = -106, z = -4789, lift = -9, seed = 33, radius = -50, tall = 44, spike = 0.9, temperature = 2, humidity = 0, start = 60 },
+]
+spill = [
+  { x = -136, z = -4784, outer = 34, count = 1900, falloff = 0.1, canopy = 0.35, round = 0, every = 40, times = 9 },
+  { x = -130, z = -4784, inner = 24, outer = 70, count = 2200, falloff = 1, canopy = 0.4, round = 40, every = 120, times = 2 },
+]

@@ -51,26 +51,13 @@ export const scoutSeedWorld = async (o: { world: WorldDecl; seeds: string[]; cor
   return files;
 };
 
-type Job = {
-  world: WorldDecl; pack: string; corners: string[]; regions: SeedRegion[];
-  save?: string; threads: number; register: boolean; log: (s: string) => void;
-};
-
-export const bakeSeedWorld = async (o: Job) => {
-  const { world: w, pack, regions, threads, log } = o;
-  const save = saveDir(w, o.save);
-  const seed = worldSeed(save);
-  if (w.seed !== undefined && seed !== w.seed) throw new Error(`${save} 种子是 ${seed}，声明写的是 ${w.seed}`);
-  const start = performance.now();
+/** 一个目录的方块列（64×64 一个 NBT）→ 新版本的区段包。regions 点名要哪些块，缺的地方当没数据。 */
+export const bakeTiles = async (o: { world: WorldDecl; pack: string; origin: readonly [number, number, number]; dir: string; seed: string; regions: SeedRegion[]; threads: number; surfaceWaterY?: number; log: (s: string) => void }) => {
+  const { world: w, pack, origin, dir, seed, regions, threads, log } = o;
   const staging = newStaging(pack);
   try {
-    const box = makeSeedSandbox(path.join(config('游戏'), w.server), save);
-    log(`取材沙盒 ${box.root}，种子 ${seed}。成功后清理沙盒，失败保留现场`);
-    const { dir, seaLevel } = await sampleTerrain(box, w.Forge!, seed, regions, threads, log);
-    const ready = performance.now();
-    log(`开服、取样、停服共 ${((ready - start) / 1000).toFixed(2)} 秒`);
+    const start = performance.now();
     const lib = await loadFarVoxelLib();
-    const origin = w.pack[0]!.origin;
     const byRegion = new Map(regions.map((r) => [`${r.rx},${r.rz}`, r]));
     // 和存档源一样只留一排区域及相邻圈，按需解压；生成顺序和线程数都不影响烘焙遍历顺序。
     const cache = new Map<string, ReturnType<typeof readSeedRegion>>();
@@ -89,22 +76,40 @@ export const bakeSeedWorld = async (o: Job) => {
       dimension: w.packDimension, origin, output: staging.dir, lib, threads, log,
       visible: { fillBlock: w.visible.fillBlock, faithful: [] },
       glowFirst: w.glowFirst,
-      // 主世界海岸沿用真实底包的粗级地面修正，取当前世界的水位，不依赖预烘的远景包。
-      beforeFinish: w.farView?.coarseSurface ? (out, table, level) => {
-        fixSaveSurface(lib, table, out, level, seaLevel - 1 - origin[1], log);
-      } : undefined,
+      // 粗级地面照真实高度修（远景/真实地面.ts），水位取当前世界的
+      beforeFinish: o.surfaceWaterY === undefined ? undefined : (out, table, level) => {
+        fixSaveSurface(lib, table, out, level, o.surfaceWaterY! - 1 - origin[1], log);
+      },
     });
-    log(`烘焙 ${((performance.now() - ready) / 1000).toFixed(2)} 秒，${result.pack.state.length} 种状态、${result.pack.biome.length} 种群系，缺状态 ${result.missingStates.size}、缺群系 ${result.missingBiomes.size}（见 缺失.tsv）`);
-    const made = release(pack, staging.dir);
-    if (o.register) {
-      validateSeedPack(w, pack);
-      const source = `${sourcePrefix}${w.displayName} 种子 ${seed}，anim world seedgen ${w.displayName} --pack ${pack} ${o.corners.map((c) => '--corners ' + c).join(' ')} --apply --register`;
-      registerTerrain(pack, await registerTerrainEntry(pack, made.version, { source, license: 'LicenseRef-Minecraft-Derived', visibility: '私有' }));
-    }
-    fs.rmSync(box.root, { recursive: true, force: true });
-    log(`${pack} ${made.version}（${made.目录}），${o.register ? '已登记' : '未登记'}`);
-    return made;
+    log(`${pack} 烘焙 ${((performance.now() - start) / 1000).toFixed(2)} 秒，${result.pack.state.length} 种状态、${result.pack.biome.length} 种群系，缺状态 ${result.missingStates.size}、缺群系 ${result.missingBiomes.size}（见 缺失.tsv）`);
+    return release(pack, staging.dir);
   } finally {
     staging.放();
   }
+};
+
+type Job = {
+  world: WorldDecl; pack: string; corners: string[]; regions: SeedRegion[];
+  save?: string; threads: number; register: boolean; log: (s: string) => void;
+};
+
+export const bakeSeedWorld = async (o: Job) => {
+  const { world: w, pack, regions, threads, log } = o;
+  const save = saveDir(w, o.save);
+  const seed = worldSeed(save);
+  if (w.seed !== undefined && seed !== w.seed) throw new Error(`${save} 种子是 ${seed}，声明写的是 ${w.seed}`);
+  const start = performance.now();
+  const box = makeSeedSandbox(path.join(config('游戏'), w.server), save);
+  log(`取材沙盒 ${box.root}，种子 ${seed}。成功后清理沙盒，失败保留现场`);
+  const { dir, seaLevel } = await sampleTerrain(box, w.Forge!, seed, regions, threads, log);
+  log(`开服、取样、停服共 ${((performance.now() - start) / 1000).toFixed(2)} 秒`);
+  const made = await bakeTiles({ world: w, pack, origin: w.pack[0]!.origin, dir, seed, regions, threads, surfaceWaterY: w.farView?.coarseSurface ? seaLevel : undefined, log });
+  if (o.register) {
+    validateSeedPack(w, pack);
+    const source = `${sourcePrefix}${w.displayName} 种子 ${seed}，anim world seedgen ${w.displayName} --pack ${pack} ${o.corners.map((c) => '--corners ' + c).join(' ')} --apply --register`;
+    registerTerrain(pack, await registerTerrainEntry(pack, made.version, { source, license: 'LicenseRef-Minecraft-Derived', visibility: '私有' }));
+  }
+  fs.rmSync(box.root, { recursive: true, force: true });
+  log(`${pack} ${made.version}（${made.目录}），${o.register ? '已登记' : '未登记'}`);
+  return made;
 };

@@ -66,6 +66,9 @@ export const loadVoxelLib = () =>
     return { sectionPack, sections: section, sectionDecoder, generated: generator, biomeColor: biomeColor, blockTable, knowledge };
   })());
 
+/** 确定性噪声的正本（engine/core/噪声.ts） */
+export const loadNoise = () => loadModule<typeof noiseModule>('../core/噪声.ts');
+
 /** 作品覆盖层只改底包的体素，不依赖远景网格和采样器。 */
 export const loadImportedVoxelLib = async () => {
   const lib = await loadVoxelLib();
