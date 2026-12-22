@@ -54,7 +54,7 @@ const fleshOver = (snow: number, flesh: number, cover: number, vein: number, gra
   if (vein > 0.86) return blendHex(veinDark, veinLight, vein > 0.95 ? 0.35 : 0.1);
   if (vein > 0.74) return blendHex(snow, 0xb85a78, 0.6);
   // 没烂到的雪也不干净：发粉发灰
-  return blendHex(snow, 0xd9a9b6, clamp01(0.18 + cover * 0.75));
+  return blendHex(snow, 0xe3b6c4, clamp01(0.08 + cover * 0.6));
 };
 const paintBody = (seed: number): Png => {
   const source = png(snowGolem), flesh = png(malignantFlesh);
@@ -67,9 +67,9 @@ const paintBody = (seed: number): Png => {
       const [px3, py3] = [(at[0] * box.size[0]) / 2, (at[1] * box.size[1]) / 2];
       const z = base + ((at[2] + 1) / 2) * tall;
       // 从脚下往上爬，偏着一边爬得高
-      const climb = 1 - smoothstep(0.05, 1.45, z);
+      const climb = 1 - smoothstep(0.02, 0.95, z);
       const lean = (Math.cos(side) * at[0] + Math.sin(side) * at[1]) * 0.16;
-      const cover = clamp01(rot + climb * 0.5 + lean + 0.4 * mass(px3 * 3.4, py3 * 3.4, z * 3.4));
+      const cover = clamp01(rot + climb * 0.4 + lean + 0.42 * mass(px3 * 3.4, py3 * 3.4, z * 3.4));
       const vein = 1 - Math.abs(line(px3 * 2.7 + 5, py3 * 2.7, z * 1.9)) * 1.6;
       const snow = texelHex(source, x, y);
       if (snow === null) return;
@@ -174,8 +174,8 @@ const makeVictim = (seed: number): Victim => {
   return {
     skin: new THREE.MeshStandardMaterial({ map: pixelTexture(paintBody(seed)), roughness: 1, alphaTest: 0.5 }),
     ...rottenPumpkin(seed),
-    lowerLumps: lumps(4 + (seed % 3), 5.5, 11, 7, 1),
-    upperLumps: lumps(2 + ((seed >> 1) % 2), 4.5, 9, 5, 40),
+    lowerLumps: lumps(2 + (seed % 2), 5.5, 11, 5, 1),
+    upperLumps: lumps(1 + ((seed >> 1) % 2), 4.5, 9, 4, 40),
     strands,
     missing: { left: r(200) < 0.24, right: r(201) < 0.2 },
   };
@@ -244,7 +244,7 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
   const glow = useMemo(() => makeGlowMaterial(), []);
   useEffect(() => () => glow.material.dispose(), [glow]);
   const delay = 0.04 * hash2(seed, 21), own = groove * lerp(0.85, 1.2, hash2(seed, 22));
-  glow.glow.value = eyes * (0.8 + 0.4 * beatPulse(film - delay, 3));
+  glow.glow.value = eyes * (0.62 + 0.4 * beatPulse(film - delay, 3));
   const a = sway(film, { delay, flip }) * own, h = sway(film, { delay: delay + 0.08, flip, overshoot: 0.3 }) * own;
   // 骨头架子塌了似的：站着就歪，头耷拉着，胳膊一高一低
   const slump = (hash2(seed, 23) - 0.5) * 8, droop = 4 + 9 * hash2(seed, 24);

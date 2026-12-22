@@ -7,23 +7,20 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { boneEuler, boneGeometry, type BedrockBone } from '@engine/model/基岩骨骼.ts';
-import { png, type Png } from '@engine/model/贴图.ts';
-import { joinTextures, pixelTexture } from '../角色/像素箱.ts';
-import type { Lamp } from '../手书/布光.ts';
+import { png } from '@engine/model/贴图.ts';
+import { pixelTexture } from '../角色/像素箱.ts';
 import { beatPulse } from '../手书/节拍.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
 import { eyeRed, fleshPalette, makeSkinMaterial, reliefGeometry, type Relief } from './浮雕.ts';
 import { blendHex, makeGlowMaterial, makeVoxels, noise3, plainGlowMaterial, scaleHex, type Voxels } from './像素体.ts';
+import { front, maw } from './补光.ts';
+import { fleshSkin, tileCount, tileOf } from './肉皮.ts';
 
 import blobModel from 'asset:模型/血肉重铸/肉块';
 import primordialTexture from 'asset:贴图/血肉重铸/肉块';
 import hostileTexture from 'asset:贴图/血肉方块/flesh_blob_hostile';
 import watcherTexture from 'asset:贴图/血肉方块/flesh_blob_watcher';
-import primalFlesh from 'asset:贴图/血肉方块/primal_flesh';
-import porousFlesh from 'asset:贴图/血肉方块/porous_primal_flesh';
-import smoothFlesh from 'asset:贴图/血肉方块/smooth_primal_flesh';
-import malignantFlesh from 'asset:贴图/血肉方块/malignant_flesh';
 
 // ---------- 小血肉块 ----------
 export type BlobSkin = 'primordial' | 'hostile' | 'watcher';
@@ -108,27 +105,6 @@ export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, 
 
 // ---------- 十米高的原始血肉块 ----------
 const cell = 0.5;
-/** 嘴：中心高、口子最大半径、唇肉合到最小的半径、喉咙多深（米） */
-const maw = { z: 4.7, open: 3.3, shut: 1.25, rim: 3.6, depth: 4.6 };
-const front = -4.6;
-// 贴图号，顺序同下面的 giantTiles
-const tileOf = { primal: 0, porous: 1, smooth: 2, malignant: 3, throat: 4, deep: 5 };
-
-const tinted = (image: Png, k: number, toward: number, amount: number): Png => {
-  const px = new Uint8Array(image.px);
-  for (let i = 0; i < px.length; i += 4) {
-    const c = blendHex(scaleHex((px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!, k), toward, amount);
-    px[i] = c >> 16;
-    px[i + 1] = (c >> 8) & 255;
-    px[i + 2] = c & 255;
-  }
-  return { ...image, px };
-};
-const giantTiles = () => {
-  const primal = png(primalFlesh), porous = png(porousFlesh), smooth = png(smoothFlesh), malignant = png(malignantFlesh);
-  return joinTextures([primal, porous, smooth, malignant, tinted(primal, 0.62, 0x5a0c1c, 0.35), tinted(primal, 0.34, 0x24040c, 0.4)]);
-};
-
 /** 身子：圆角方块，一层层垂下来的肉褶，几个大瘤子，正面挖出喉咙、口子外面堆两圈唇肉 */
 const giantBody = (): Voxels => {
   const v = makeVoxels();
@@ -184,7 +160,7 @@ const lipPetal = (seed: number) => {
       v.set(-u - 1, -f - 1, s, hash2(u + seed * 31, s + 9) > 0.72 ? tileOf.malignant : u % 3 === 1 ? tileOf.throat : tileOf.smooth);
     }
   }
-  return v.tileGeometry(lipCell, [0, 0, 0], 6);
+  return v.tileGeometry(lipCell, [0, 0, 0], tileCount);
 };
 
 /** 牙：八分之一米一格，往里弯，根上发暗、尖上发白，蹭着血 */
@@ -217,23 +193,22 @@ const gullet = () => {
 };
 
 const rings = [
-  { teeth: 14, depth: -0.15, radius: 0, tilt: [16, 58], size: 0, phase: 0 },
-  { teeth: 12, depth: 1.1, radius: -0.35, tilt: [6, 34], size: 1, phase: 0.5 },
-  { teeth: 10, depth: 2.2, radius: -0.85, tilt: [0, 24], size: 1, phase: 0.2 },
+  { teeth: 14, depth: -0.15, radius: 0, tilt: [14, 30], size: 0, phase: 0 },
+  { teeth: 12, depth: 1.1, radius: -0.35, tilt: [6, 24], size: 1, phase: 0.5 },
+  { teeth: 10, depth: 2.2, radius: -0.85, tilt: [0, 16], size: 1, phase: 0.2 },
   { teeth: 8, depth: 3.2, radius: -1.35, tilt: [-4, 16], size: 2, phase: 0.7 },
 ] as const;
 
 const giantResources = () => {
-  const map = pixelTexture(giantTiles());
   return {
-    skin: new THREE.MeshStandardMaterial({ map, roughness: 1 }),
-    body: giantBody().tileGeometry(cell, [0, 0, 0], 6),
+    skin: fleshSkin(),
+    body: giantBody().tileGeometry(cell, [0, 0, 0], tileCount),
     lips: [lipPetal(1), lipPetal(2), lipPetal(3)],
     teeth: [toothGeometry(12, 5, 1), toothGeometry(9, 4, 2), toothGeometry(7, 3, 3)],
     gum: (() => {
       const v = makeVoxels();
       for (let i = -2; i < 2; i++) for (let j = -2; j < 1; j++) for (let k = -1; k < 2; k++) v.set(i, j, k, hash2(i + 7, j * 5 + k) > 0.5 ? tileOf.throat : tileOf.smooth);
-      return v.tileGeometry(0.25, [0, 0, 0], 6);
+      return v.tileGeometry(0.25, [0, 0, 0], tileCount);
     })(),
     gullet: gullet(),
   };
@@ -307,8 +282,3 @@ export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 
   );
 };
 
-/** 大肉块喉咙里那盏红灯（写进 look.lamps），照亮一圈圈牙的背面 */
-export const giantBlobLamp = (at: V3, yaw: number, scale: number, mouth: number, film: number): Lamp => {
-  const a = rad(yaw), reach = (front + 1.6) * scale;
-  return { pos: [at[0] - reach * Math.sin(a), at[1] + reach * Math.cos(a), at[2] + maw.z * scale], radius: 6.5 * scale, color: '#ff2430', strength: (0.5 + 2.2 * mouth) * (0.8 + 0.4 * beatPulse(film, 3)), wrap: 0.35 };
-};

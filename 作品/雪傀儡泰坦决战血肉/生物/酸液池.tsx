@@ -1,30 +1,19 @@
 // 酸液池：一汪荧光绿的胃酸。形状是半米一格拼的，液面是会流动的像素花纹（按拍的八分之一换一次，不逐帧变），
-// 上面鼓方块泡泡，拍点上破开、溅几滴；边上一圈肉唇，挡在里面的一侧被照绿。亮度大于 1，泛光由画布做；照到别处的绿光用 acidLamps 写进 look.lamps。
+// 上面鼓方块泡泡，拍点上破开、溅几滴；边上一圈肉唇，挡在里面的一侧被照绿。亮度大于 1，泛光由画布做；照到别处的绿光用 补光.ts 的 acidLamps 写进 look.lamps。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import type { Lamp } from '../手书/布光.ts';
 import { beatPulse, beatSec, beatsAt } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
+import type { AcidPoolSpec } from './补光.ts';
 import { Swarm } from './方块群.tsx';
 import { blendHex, makeVoxels, noise3, plainGlowMaterial, scaleHex, texelHex } from './像素体.ts';
 
 import malignantFlesh from 'asset:贴图/血肉方块/malignant_flesh';
 
-export type AcidPoolSpec = {
-  /** 池子中心，z 是周围地面的高度 */
-  at: V3;
-  /** 东西、南北大约多长（米） */
-  size: readonly [number, number];
-  seed?: number;
-  /** 液面比地面高多少（米）。地面平的时候用正的小数，靠一圈肉唇兜住；真挖了坑就给负数，并把 lip 关小 */
-  level?: number;
-  /** 肉唇多高（米） */
-  lip?: number;
-};
 const grid = 0.5;
 type Shape = { cells: Set<string>; w: number; d: number; x0: number; y0: number; distance: (x: number, y: number) => number };
 /** 池子占哪些半米格：椭圆加噪声，边上凹凸 */
@@ -207,11 +196,3 @@ export const AcidPool: React.FC<AcidPoolProps> = ({ at, size, seed = 1, level = 
   );
 };
 
-/** 一汪池子配两盏绿灯：一盏贴着液面照近处，一盏抬高些照到旁边的人和草。strength 1 适合昏暗的场 */
-export const acidLamps = ({ at, size, level = 0.1 }: AcidPoolSpec, film: number, strength = 1): Lamp[] => {
-  const throb = 0.85 + 0.3 * beatPulse(film, 3.5), reach = Math.max(size[0], size[1]);
-  return [
-    { pos: [at[0], at[1], at[2] + level + 0.35], radius: reach * 0.75 + 1, color: '#8dff1e', strength: 1.9 * strength * throb, wrap: 0.3 },
-    { pos: [at[0], at[1], at[2] + level + 1.1], radius: reach * 0.9 + 2.4, color: '#9dff3a', strength: 0.7 * strength * throb, wrap: 0.5 },
-  ];
-};

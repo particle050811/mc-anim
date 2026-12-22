@@ -8,19 +8,17 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, mod, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import type { Lamp } from '../手书/布光.ts';
 import { beatPulse } from '../手书/节拍.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
+import type { FruitKind } from './补光.ts';
 import { Swarm } from './方块群.tsx';
 import { blendHex, makeGlowMaterial, makeVoxels, scaleHex, texelHex, type Voxels } from './像素体.ts';
 
 import malgrumPlant from 'asset:贴图/泰坦/阴郁果植株';
 import pleasantPlant from 'asset:贴图/泰坦/怡人花植株';
 
-export type FruitKind = 'pleasant' | 'malgrum';
 const px = 1 / 16;
-export const fruitLight: Record<FruitKind, string> = { pleasant: '#3dffa0', malgrum: '#e04bff' };
 
 const teal = 0x00ae9c, cyan = 0x00ffe4, mint = 0x8cd270;
 /** 花冠：伞形，一圈八瓣，中间一点黑蕊，伞底下垂着发亮的花粉珠。cx、cy 是中轴（可以是半格），top 是最高一层 */
@@ -276,6 +274,3 @@ export const LightMotes: React.FC<{ kind: FruitKind; at: V3; radius?: number; he
   );
 };
 
-/** 两株（或两颗）各一盏灯，照亮脚下的雪和伸过来的手 */
-export const fruitLamps = (list: readonly { kind: FruitKind; at: V3; height?: number; reach?: number }[], film: number, strength = 1): Lamp[] =>
-  list.map(({ kind, at, height = 0.75, reach = 1.7 }) => ({ pos: [at[0], at[1] - 0.12, at[2] + height], radius: reach, color: fruitLight[kind], strength: 2.1 * strength * (0.88 + 0.28 * beatPulse(film, 3)), wrap: 0.4 }));

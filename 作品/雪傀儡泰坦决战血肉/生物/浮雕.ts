@@ -96,7 +96,7 @@ export const makeSkinMaterial = (map: THREE.Texture): GlowMaterial => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vSkinGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSkinGlow = glow;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vSkinGlow;\nuniform float skinGlow;\nuniform vec4 skinTint;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += mix( diffuseColor.rgb, skinTint.rgb, skinTint.a ) * vSkinGlow * skinGlow;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += mix( diffuseColor.rgb, skinTint.rgb, skinTint.a ) * vSkinGlow * skinGlow;\n  diffuseColor.rgb *= 1.0 - 0.9 * clamp( vSkinGlow * skinGlow, 0.0, 1.0 );');
   };
   material.customProgramCacheKey = () => '生物-贴图皮肤';
   return { material, glow, tint };

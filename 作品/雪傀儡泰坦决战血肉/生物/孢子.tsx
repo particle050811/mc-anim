@@ -33,7 +33,7 @@ export type SporesProps = {
 /** 离镜头 dist 米处，1080P 画面上一个像素是几米 */
 const pixelAt = (cam: Cam, dist: number) => (dist * 36) / (cam.lens * 1920);
 
-export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.025, 0.07], minPixels = 4, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
+export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.014, 0.036], minPixels = 4, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
   const [red, dark, white] = useMemo(() => [new THREE.Color(spore), new THREE.Color(spore).multiplyScalar(0.35), new THREE.Color('#eaf4ff')], [spore]);
   const puff = 0.05 * beatPulse(film, 3);
   const drift = 0.09 * sway(film, { delay: 0.05 });
@@ -54,7 +54,7 @@ export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count =
             center[2] + (u[2]! - 0.5) * size[2] + 0.1 * Math.sin(film * 1.3 + bob * 2) + puff,
           ];
           const dist = Math.hypot(p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]);
-          if (dist < 0.8) continue;
+          if (dist < 1.6) continue;
           // 到盒子边上缩没
           const edge = Math.min(...u.map((v) => Math.min(v, 1 - v)));
           const s = Math.max(lerp(grain[0], grain[1], r(6) ** 2), minPixels * pixelAt(cam, dist)) * clamp01(edge * 9);

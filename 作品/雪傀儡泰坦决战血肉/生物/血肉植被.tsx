@@ -103,8 +103,13 @@ export const FleshCoat: React.FC<FleshCoatProps> = ({ area, ground, density, fil
       const [x, y, z] = [p[0] + bend, p[1] - bend * 0.7, p[2] * 0.8 + bend * 0.4];
       const body = mass(x / 1.5, y / 1.5, z / 1.5) * 0.7 + fine(x / 0.45, y / 0.45, z / 0.45) * 0.3;
       const patch = d * 1.3 - 0.78 + 0.55 * body;
-      // 粗脉、细脉：噪声过零的地方，密度高的地方粗
-      const thick = Math.abs(line(x / 2.3, y / 2.3, z / 2.3)), thin = Math.abs(line(x / 0.95 + 20, y / 0.95, z / 0.95));
+      // 粗脉、细脉：噪声过零的线，除以坡度换成离线几个像素远，线才粗细均匀、不断开
+      const pixelsOff = (scale: number, shift: number) => {
+        const f = (a: number, b: number, c: number) => line(a / scale + shift, b / scale, c / scale);
+        const v = f(x, y, z), e = 0.05;
+        return Math.abs(v) / Math.max(Math.hypot(f(x + e, y, z) - v, f(x, y + e, z) - v, f(x, y, z + e) - v) / e, 0.12) / px;
+      };
+      const thick = pixelsOff(2.3, 0), thin = pixelsOff(1.05, 20);
       const [u, v] = n[2] ? [p[0], p[1]] : [n[0] ? p[1] : p[0], -p[2]];
       const [tx, ty] = [Math.floor(u * 16), Math.floor(v * 16)];
       const grainHash = hash2(tx, ty, seed);
@@ -113,8 +118,8 @@ export const FleshCoat: React.FC<FleshCoatProps> = ({ area, ground, density, fil
         const edge = patch < 0.06;
         return { rise: edge ? 1 : patch > 0.24 ? 2.6 : 1.9, color: edge ? scaleHex(color, 0.6) : color, glow: 0 };
       }
-      if (thick < 0.11 * d + 0.012) return { rise: 1.6, color: grainHash > 0.86 ? 0xd05577 : grainHash > 0.45 ? 0x8a2240 : 0x651530, glow: 1 };
-      if (thin < 0.085 * d - 0.004 && patch > -0.75) return { rise: 0.9, color: grainHash > 0.8 ? 0xa93a5a : 0x6d1a33, glow: 0.8 };
+      if (thick < 0.7 + 1.5 * d && patch > -1.05 + 0.5 * d) return { rise: 1.6, color: grainHash > 0.86 ? 0xd05577 : grainHash > 0.45 ? 0x8a2240 : 0x651530, glow: 1 };
+      if (thin < 0.62 + 0.4 * d && patch > -0.62) return { rise: 0.9, color: grainHash > 0.8 ? 0xa93a5a : 0x6d1a33, glow: 0.8 };
       return null;
     });
   }, [area.join(), ground, density, seed, sides]);
