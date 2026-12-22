@@ -6,7 +6,7 @@ import { lerp, mulberry32 } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { mountainOn } from '../../地点/巨山.ts';
-import { stickTip, type GolemPose } from '../../角色/姿势.ts';
+import { stickTip, throwPose, type GolemPose } from '../../角色/姿势.ts';
 import { Hearts, heartSpot } from '../../角色/红心.tsx';
 import { beatAt } from '../../演出/节拍.ts';
 import { Ink } from '../../演出/画布.tsx';
@@ -17,6 +17,7 @@ import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { Spores } from '../../生物/孢子.tsx';
 import { Hero } from '../../镜头/主角.tsx';
+import { release } from '../../镜头/S11-一颗雪球/镜头.ts';
 import { farEye, hero, plans, shots, type CoverPlan } from './镜头表.ts';
 import seg from './段.ts';
 
@@ -24,14 +25,17 @@ const { seat } = mountainOn('lookup');
 const crownYaw = (Math.atan2(seat[0], seat[1]) * -180) / Math.PI;
 /** 巨山的样子取雪球在空中那一刻 */
 const film = beatAt(11) + 0.35;
-/** 刚甩完：身子跟着扑出去，甩出去的那条胳膊还直直指着雪球，另一条往后摆 */
-const thrown: GolemPose = { pitch: [9, 11, -16], roll: [-3, -4, -7], twist: -6, headYaw: 14, hop: 0.05, left: { raise: 44, swing: 6 }, right: { raise: 6, swing: -46 } };
+/** 和成片 S11 甩雪球同一套姿势（那边 画面.tsx 的 hurl）：用左手甩，身子跟着扭过去，右手甩在身后 */
+const hurl = (at: number): GolemPose => {
+  const p = throwPose(at, release), twist = -(p.twist ?? 0) * 1.35, [hips, chest, head] = p.pitch!.map((x) => x * 1.7) as [number, number, number];
+  return { ...p, pitch: [hips, chest, head - 14], roll: [twist * 0.12, twist * 0.1, 0], twist, headYaw: 14 - twist * 0.6, left: p.right!, right: p.left! };
+};
+/** 球已经出手：左手顺势甩下去，指着地，被身子挡住 */
+const thrown: GolemPose = { ...hurl(release + 0.16), left: { raise: -52, swing: 40 } };
 /** 雪球拖着几粒雪 */
-const tail = 150;
+const tail = 190;
 const snow = [greyTint('#ffffff'), greyTint('#e4f1ff'), greyTint('#bcd8fb')] as const;
 
-/** 雪球离手多远：往画面左上偏，侧着看得见它拖的尾巴。照真的弹道摆，尾巴正好挡在它前面 */
-const ballAt = (hand: V3): V3 => [hand[0] - 0.92, hand[1] + 0.5, hand[2] + 0.98];
 const drawSnowball = (hand: V3, ball: V3) => (put: PutBlock) => {
   const m = new THREE.Matrix4();
   m.makeRotationFromEuler(new THREE.Euler(0.42, 0.5, -0.5)).setPosition(...ball);
@@ -67,7 +71,9 @@ const Rays: React.FC<{ eye: V3; aim: V3; away: number; lens: number }> = ({ eye,
   return <mesh geometry={rayGeometry} material={rayMaterial} position={spot} quaternion={new THREE.Quaternion().setFromRotationMatrix(face)} scale={size} />;
 };
 
-const stand = { at: hero, yaw: 172 }, hand = stickTip(stand, thrown, 'left'), ball = ballAt(hand);
+const stand = { at: hero, yaw: 172 };
+/** 雪球从哪脱手、飞到了哪：往画面左上偏，侧着看得见它拖的尾巴。照真的弹道摆，尾巴正好挡在它前面 */
+const hand = stickTip(stand, hurl(release), 'left'), ball: V3 = [hero[0] - 1.63, hero[1] + 0.73, hero[2] + 2.57];
 const coverPicture = ({ hearts }: CoverPlan): ShotPicture => ({
   content: ({ frame }) => (
     <>
@@ -86,7 +92,7 @@ const coverPicture = ({ hearts }: CoverPlan): ShotPicture => ({
   ...(hearts
     ? {
         overlay: ({ frame, page }) => {
-          const { at, scale } = heartSpot(frame.cam, [hero[0] + 0.13, 0, 2.2], page);
+          const { at, scale } = heartSpot(frame.cam, [hero[0] + 0.12, 0, 2.1], page);
           return <Hearts film={beatAt(11)} left={4} at={at} pixel={(scale * 0.32) / 9} tilt={-6} />;
         },
       }
