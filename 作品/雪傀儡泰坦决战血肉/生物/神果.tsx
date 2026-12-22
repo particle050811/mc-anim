@@ -150,9 +150,13 @@ export type FruitPlantProps = {
   groove?: number;
   flip?: boolean;
   ink?: number;
+  /** 被碰歪、躲开：每高 1 米往画面右边多斜几米 */
+  bend?: number;
+  /** 果子被扯开几米（舞台方向），摘下来以后跟着手走 */
+  pull?: V3;
 };
 /** 长在地上的一株。茎斜着晃，根不动，花头晚一点到 */
-export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale = 1, film, glow = 1, groove = 1, flip = false, ink = 20 }) => {
+export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale = 1, film, glow = 1, groove = 1, flip = false, ink = 20, bend = 0, pull = [0, 0, 0] }) => {
   const parts = useMemo(() => {
     let made: ReturnType<(typeof plantParts)['pleasant']> | null = null;
     const get = () => (made ??= plantParts[kind]());
@@ -161,13 +165,13 @@ export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale
   const material = useGlow(glow * (0.9 + 0.35 * beatPulse(film, 3)));
   const s = sway(film, { flip, overshoot: 0.24 }) * groove, h = sway(film, { delay: 0.08, flip, overshoot: 0.34 }) * groove;
   const q = 1 + beatSquash(film, 0.05 * groove);
-  const lean = 0.13 * s, neck = parts.neck * px;
+  const lean = 0.13 * s + bend, neck = parts.neck * px, [c, d] = [Math.cos(rad(yaw)) / scale, Math.sin(rad(yaw)) / scale];
   const stalk = new THREE.Matrix4().set(1, 0, lean, 0, 0, 1, 0, 0, 0, 0, q, 0, 0, 0, 0, 1);
   return (
     <Ink id={ink} weight={1} reach={2}>
       <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
         <mesh geometry={parts.stalk} material={material} matrixAutoUpdate={false} matrix={stalk} castShadow receiveShadow />
-        <group position={[lean * neck, 0, neck * q]} rotation={[0, rad(h * 11), rad(h * 4)]}>
+        <group position={[lean * neck + pull[0] * c + pull[1] * d, pull[1] * c - pull[0] * d, neck * q + pull[2] / scale]} rotation={[0, rad(h * 11 + 40 * bend), rad(h * 4)]}>
           <mesh geometry={parts.head} material={material} position={[0, 0, -neck]} castShadow receiveShadow />
         </group>
       </group>
