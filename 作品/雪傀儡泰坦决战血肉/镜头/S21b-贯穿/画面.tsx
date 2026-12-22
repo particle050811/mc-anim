@@ -10,7 +10,7 @@ import type { ShotPicture } from '../../手书/放映.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { LightBlades } from '../../血肉/裂光.tsx';
 import { SlamChips, spasmPath, Tentacle } from '../../血肉/触手.tsx';
-import { cleft, driveAt, driven, exitAt, exitHigh, exitTurn, gush, headAt, headFrame, hitAt, lanceDir, pointOn, shaftScale, shaftTip, spearDir, spearTip, wayOn } from './动作.ts';
+import { cleft, driveAt, driven, exitAt, exitHigh, exitTurn, gush, headAt, hitAt, lanceDir, pointOn, shaftScale, shaftTip, spearDir, spearTip, wayOn } from './动作.ts';
 
 const { seat } = battleMountain;
 const snap = snapToMountain('battle');
@@ -27,17 +27,17 @@ const arms = [[146, 143, 56, 4.2, 0.75, 1.3, 0.25, 5], [-34, 144, 54, 4.4, 0.5, 
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const head = headAt(film), m = headFrame(head), light = gush(film), drive = driven(film);
+    const head = headAt(film), light = gush(film), drive = driven(film);
     return (
       <>
         <FangCrown film={film} at={seat} {...head} split={cleft(film)} open={1.12} pupil={0.45} gaze={[-3, 4]} glow={1 + 0.5 * light} flare={(turn) => 16 + 12 * light + 6 * Math.sin(turn * 0.11 + film * 9)} slack={(_, seed) => film - driveAt - 0.06 - 0.62 * seed} />
         <IceLance tip={shaftTip(film)} dir={lanceDir} scale={shaftScale} glow={0.2} />
         {drive > 0 && <IceLance tip={spearTip(film)} dir={spearDir} scale={0.4} glow={0.2} id={16} />}
-        <LightBlades film={film} at={pointOn(m, [0, -8, 15.5])} along={wayOn(m, [0, 0, 1]).map((x) => x * 9) as V3} out={wayOn(m, [0, -1, 0])} power={0.18 + light} length={30} count={24} spread={80} thick={0.8} />
+        <LightBlades film={film} at={pointOn(head, [0, -8, 15.5])} along={wayOn(head, [0, 0, 1]).map((x) => x * 9) as V3} out={wayOn(head, [0, -1, 0])} power={0.18 + light} length={30} count={24} spread={80} thick={0.8} />
         <IceHits hits={wounds} sec={film - driveAt} frost={clamp01((film - driveAt) / 0.3)} frostReach={4.5} unit={1} snap={snap} film={film} id={18} bare />
         <IceCracks place={seamAt} grow={clamp01((film - hitAt - 0.14) / (driveAt - hitAt - 0.16)) ** 1.6} reach={seamLong * 1.02} unit={1} count={3} span={[-0.5, 0.5]} glow={0.7} seed={4} id={15} />
         <IceCracks place={crackAt} grow={easeOutCubic(clamp01((film - driveAt) / 0.5))} reach={46} unit={0.8} count={13} glow={0.5} />
-        <IceBurst at={pointOn(m, [0, 0, 31])} sec={sec - 0.03} dir={[0.2, -0.4, 1]} spread={0.7} count={80} speed={[24, 90]} size={[0.6, 3.2]} from={7} life={0.8} />
+        <IceBurst at={pointOn(head, [0, 0, 31])} sec={sec - 0.03} dir={[0.2, -0.4, 1]} spread={0.7} count={80} speed={[24, 90]} size={[0.6, 3.2]} from={7} life={0.8} />
         <IceBurst at={exitAt} sec={film - driveAt} dir={[outward[0], outward[1], 0.3]} spread={0.6} count={70} speed={[40, 130]} size={[0.6, 2.8]} from={6} life={0.55} seed={8} />
         <SlamChips at={exitAt} sec={film - driveAt} size={4.4} count={44} seed={3} />
         {arms.map(([angle, height, long, thick, up, turns, hold, seed], i) => (
