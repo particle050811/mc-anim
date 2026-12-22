@@ -133,7 +133,7 @@ export default defineSceneTimeline({
     // 暴风雪垫两层：低的一层是整片天的轰鸣，高的一层是贴着耳边刮；雪山一出来只剩一层远远的风
     { asset: wind, name: '暴风低', 在: { sec: beatAt(16, 4) }, end: 'snowMountain', 循环: true, 速率: 0.62, loudness: -21, fadeOutSec: 0.3 },
     { asset: wind, name: '暴风高', 在: 'titanReveal', end: 'snowMountain', 循环: true, 速率: 1.25, loudness: -25, fadeOutSec: 0.3 },
-    { asset: wind, name: '山顶的风', 在: 'snowMountain', end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -26, fadeOutSec: 1.6 },
+    { asset: wind, name: '山顶的风', 在: 'snowMountain', end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -26, fadeOutSec: 1.4 },
     hit(shared('cataclysm.remnant_stomp'), '双拳砸地', beatAt(17, 2), -13),
     hit(shared('efn.whoosh_heavy_2'), '一臂横扫', beatAt(17, 3) - 0.08, -8, { 速率: 0.8 }),
     hit(shared('block.powder_snow.break.6'), '雪浪推出去', beatAt(17, 3), -10, { 速率: 0.6 }),

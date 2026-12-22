@@ -11,10 +11,10 @@ const soundTable: SoundTable = {
       "sha": "b27fd580adb8"
     },
     "配乐/雪傀儡泰坦决战血肉-远去尾声": {
-      "duration": 8.199979,
-      "peakDb": -7.2,
-      "loudness": -16.6,
-      "sha": "4b65d702dd03"
+      "duration": 6.2,
+      "peakDb": -7,
+      "loudness": -16.3,
+      "sha": "c2703a0b1ad4"
     },
     "音效/block.amethyst_block.hit.1": {
       "duration": 2.800979,
