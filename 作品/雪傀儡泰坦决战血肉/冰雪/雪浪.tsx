@@ -20,8 +20,8 @@ export type SnowRingsProps = {
   /** 第一圈从哪一刻起（全片秒），之前的拍子不出 */
   start?: number;
   ground?: (x: number, y: number) => number;
-  /** 哪个方向的浪压低（弧度，舞台坐标），给镜头让路；碎块也不往那边飞 */
-  lowAt?: number;
+  /** 镜头站在哪（舞台坐标）：朝它那一片浪压低，露出中间的人；离它越近浪越矮，十六米以内没有，不会有整块浪从镜头边上蹦过去 */
+  view?: readonly [x: number, y: number];
   /** 从 start 起每一圈多大，默认都是 1 */
   power?: readonly number[];
   /** 有人把一侧的浪推走：at 那一刻起，angle 方向（弧度）的浪猛地往外冲 far 米、拔高 */
@@ -34,7 +34,7 @@ const perRing = 20;
 /** 拍前几拍起浪、一圈活几拍 */
 const rouse = 0.45, alive = 1.9;
 /** 每拍一圈：二十段卷着头的方块浪围成一圈往外冲，浪唇上伸着雪爪，碎块飞在前头 */
-export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, reach = 66, height = 24, start = -Infinity, ground, lowAt, power, shove, seed = 3, id = 26 }) => {
+export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, reach = 66, height = 24, start = -Infinity, ground, view, power, shove, seed = 3, id = 26 }) => {
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 23 + i * 3, ringTall)), [seed]);
   const beats = beatsAt(film), first = Math.floor(beats);
   const rings = [-1, 0, 1].map((i) => ({ index: first - i, age: beats - first + i })).filter((w) => w.age > -rouse && w.age < alive && (w.index - beats) * beatSec + film >= start - 0.04);
@@ -45,8 +45,12 @@ export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, r
     }
     return { r: lerp(from, reach, easeOutCubic(Math.min(1, age / 1.6))), rise: (0.42 + 0.58 * smoothstep(0, 0.16, age)) * (1 - smoothstep(0.95, alive, age)) };
   };
-  // 朝镜头的那一片越推越矮，到跟前就没了，不然整道浪从镜头前面拱过去
-  const calm = (a: number, r: number) => (lowAt === undefined ? 1 : lerp(0.3 * (1 - smoothstep(20, 34, r)), 1, smoothstep(0.35, 1.25, Math.abs(((a - lowAt + Math.PI * 5) % (Math.PI * 2)) - Math.PI))));
+  // 浪只会离镜头越来越近，所以这一项一路往下走，浪头是涨起来再塌下去，不来回蹦
+  const calm = (a: number, r: number) => {
+    if (!view) return 1;
+    const lowAt = Math.atan2(view[1] - center[1], view[0] - center[0]), away = Math.hypot(center[0] + Math.cos(a) * r - view[0], center[1] + Math.sin(a) * r - view[1]);
+    return lerp(0.3 * (1 - smoothstep(20, 34, r)), 1, smoothstep(0.35, 1.25, Math.abs(((a - lowAt + Math.PI * 5) % (Math.PI * 2)) - Math.PI))) * smoothstep(16, 44, away);
+  };
   const lobe = (i: number, index: number, r: number) => {
     const a = ((i + 0.55 * hash2(i, index, seed) + index * 0.37) / perRing) * Math.PI * 2;
     return { a, size: (0.72 + 0.5 * hash2(i, index, seed + 1)) * calm(a, r), ahead: (hash2(i, index, seed + 2) - 0.5) * 9 };
