@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, rad } from '@engine/core/数学.ts';
-import { titanIdle, turnToScene, type Stand, type TitanArm, type TitanPose } from './姿势.ts';
+import { mixV, restElbow, titanIdle, turnToScene, type Stand, type TitanArm, type TitanPose } from './姿势.ts';
 import { across, addV, scaleV, solveArm, unitV } from './手臂反解.ts';
 import { limbLength, titanSize } from './泰坦形体.ts';
 
@@ -32,10 +32,10 @@ const rotate = (v: V3, axis: V3, deg: number): V3 => vec(v).applyAxisAngle(vec(a
 const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: number, size: number): ArmMatrices => {
   const shoulder = new THREE.Vector3(s * shoulderAt[0], shoulderAt[1], shoulderAt[2]).applyMatrix4(upper).toArray() as V3;
   const front = turnToScene(yaw, [0, -1, 0]), outward = turnToScene(yaw, [s, 0, 0]);
-  const { elbow, wrist } = solveArm(shoulder, pose.hand, limbLength.arm * size, limbLength.forearm * size, pose.elbow ?? unitV(addV(addV(outward, scaleV(front, -0.6)), [0, 0, -0.5])));
+  const { elbow, wrist } = solveArm(shoulder, pose.hand, limbLength.arm * size, limbLength.forearm * size, pose.elbow ?? restElbow(yaw, s));
   const upperDir = unitV([elbow[0] - shoulder[0], elbow[1] - shoulder[1], elbow[2] - shoulder[2]]);
   const lowerDir = unitV([wrist[0] - elbow[0], wrist[1] - elbow[1], wrist[2] - elbow[2]]);
-  const point = unitV(pose.point ?? lowerDir);
+  const point = pose.point ? unitV(mixV(unitV(pose.point), lowerDir, pose.loose ?? 0), lowerDir) : lowerDir;
   // 手指往手心那边弯：palmDir 垂直于手指，spreadAxis 是手掌的左右
   const palmDir = unitV(across(pose.palm ?? front, point), unitV(across([0, 0, -1], point), front));
   const wide = vec(point).cross(vec(palmDir)).normalize().toArray() as V3;
@@ -45,8 +45,9 @@ const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: numbe
     const open = rotate(point, palmDir, i * lerp(14, 40, spread));
     const bend = unitV(across(palmDir, open));
     const axis = vec(open).cross(vec(bend)).normalize().toArray() as V3;
-    const base = rotate(open, axis, lerp(4, 46, curl) + (i === 0 ? -6 : 4));
-    const tip = rotate(base, axis, lerp(10, 62, curl));
+    const bent = curl + (pose.dig?.[i + 1] ?? 0);
+    const base = rotate(open, axis, lerp(4, 46, bent) + (i === 0 ? -6 : 4));
+    const tip = rotate(base, axis, lerp(10, 62, bent));
     const root = addV(palmEnd, scaleV(wide, -i * 0.95 * size));
     // 中间那根长一点
     const long = i === 0 ? 1.12 : 1;
