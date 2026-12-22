@@ -55,7 +55,12 @@ export const ShotReel: React.FC<{ width: number; height: number; film: number; s
           </group>
         )}
       </HandCanvas>
-      {Overlay && <Overlay clock={clock} frame={staged} page={{ width, height }} />}
+      {Overlay && (
+        // 切入那一下白闪也要盖住红心
+        <AbsoluteFill style={{ opacity: 1 - (frame.look.flash?.amount ?? 0) }}>
+          <Overlay clock={clock} frame={staged} page={{ width, height }} />
+        </AbsoluteFill>
+      )}
     </AbsoluteFill>
   );
 };
