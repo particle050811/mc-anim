@@ -21,8 +21,10 @@ export const lightUniforms = {
   hdLampN: { value: 0 },
   hdLampPos: { value: Array.from({ length: maxLamps }, () => new THREE.Vector4()) },
   hdLamp: { value: Array.from({ length: maxLamps }, () => new THREE.Vector4()) },
-  // x 量，y 斑块大小（米），z 影子边界在 three x 上的位置，w 边界软硬（米）
-  hdDapple: { value: new THREE.Vector4() },
+  // x 量，y 斑块大小（米），z 影子边的软硬（米，0 = 没有边）；边在 hdDappleAt、往 hdDappleDir 那边是阳光
+  hdDapple: v3(),
+  hdDappleAt: v3(),
+  hdDappleDir: v3(),
   hdFog: v3(),
   // near, far, max
   hdFogRange: v3(),
@@ -45,7 +47,7 @@ float hdFogAmount( float d, float h ) {
 const shadeGlsl = /* glsl */ `
 uniform vec3 hdSunDir; uniform vec3 hdSun; uniform vec3 hdShadeUp; uniform vec3 hdShadeDown; uniform vec3 hdKickDir; uniform vec3 hdKick;
 uniform int hdLampN; uniform vec4 hdLampPos[ ${maxLamps} ]; uniform vec4 hdLamp[ ${maxLamps} ];
-uniform vec4 hdDapple; uniform float hdPenumbra; uniform float hdSec;
+uniform vec3 hdDapple; uniform vec3 hdDappleAt; uniform vec3 hdDappleDir; uniform float hdPenumbra; uniform float hdSec;
 ${fogGlsl}
 float hdHash( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
 float hdNoise( vec2 p ) {
@@ -77,8 +79,8 @@ float hdDapplePattern( vec3 wp ) {
   vec3 u = normalize( cross( vec3( 0.0, 1.0, 0.0 ), hdSunDir ) ), v = cross( hdSunDir, u );
   vec2 q = vec2( dot( wp, u ), dot( wp, v ) ) / max( hdDapple.y, 1e-3 );
   float n = hdNoise( q ) * 0.62 + hdNoise( q * 2.3 + 7.1 ) * 0.38;
-  float cross_ = hdDapple.w > 0.0 ? ( wp.x - hdDapple.z ) / hdDapple.w : 0.0;
-  return mix( 1.0, smoothstep( 0.44, 0.56, n + cross_ ), hdDapple.x );
+  float past = hdDapple.z > 0.0 ? dot( wp - hdDappleAt, hdDappleDir ) / hdDapple.z : 0.0;
+  return mix( 1.0, smoothstep( 0.44, 0.56, n + past ), hdDapple.x );
 }
 // 返回光（乘反照率前）；share 是影子色在总亮度里占的份（遮蔽只压这一份）
 vec3 handLight( vec3 n, vec3 wp, vec3 dpx, vec3 dpy, float viewDepth, out float share ) {

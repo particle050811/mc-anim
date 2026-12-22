@@ -28,8 +28,8 @@ export type Look = {
   /** 不投影的侧光，勾出背光那侧的边 */
   kick?: { dir: V3; color: string; strength: number };
   lamps?: readonly Lamp[];
-  /** 树影：从主光方向投下来的像素化斑驳，amount 0～1；edge 是影子边界在场景 x 上的位置，过了边界就到阳光里 */
-  dapple?: { amount: number; scale: number; edge?: number; soft?: number };
+  /** 树影：从主光方向投下来的像素化斑驳，amount 0～1，scale 是斑块大小（米）；edge 是影子的边：过了 at 往 dir 那边 soft 米就全在阳光里 */
+  dapple?: { amount: number; scale: number; edge?: { at: V3; dir: V3; soft: number } };
   fog: { color: string; strength: number; near: number; far: number; max: number; /** 贴地的雾：离地 height 米衰减到 1/e */ low?: { base: number; height: number; density: number } };
   /** 风雪：density 0～1.5（1 = 三十米外就看不清），wind 每秒几米（正 = 往画面右边吹），color 是雪雾被照成的颜色 */
   storm?: { density: number; wind: number; fall: number; color: string; strength: number; streak: number; /** 离镜头这么近以内风雪淡，主体不被盖住（米） */ clear?: number };
@@ -53,6 +53,8 @@ export type Look = {
   flash?: { amount: number; color?: string };
   /** 冲击帧：整屏压成两色。on 0/1，threshold 是亮暗分界，invert 反过来 */
   impact?: { on: number; light: string; dark: string; threshold: number };
+  /** 漫画速度线：从画面边往里扎的尖线，center 是汇聚点（画面比例，左上角原点），seed 每拍换一次、不逐帧换 */
+  rays?: { amount: number; center: readonly [number, number]; color: string; inner: number; seed: number };
 };
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object | undefined ? (T[K] extends readonly unknown[] | undefined ? T[K] : DeepPartial<NonNullable<T[K]>>) : T[K] };
@@ -72,7 +74,7 @@ export const mixLook = <T extends object>(base: T, change: DeepPartial<T>): T =>
 export const clearSnow: Look = {
   sky: { top: '#2f8fe8', horizon: '#b9f0ff', bottom: '#d8f2ff', spread: 0.42, strength: 1.05, clouds: { cover: 0.25, color: '#ffffff', strength: 1.1, drift: 0.4 } },
   sun: { dir: [-0.72, -0.3, 0.62], color: '#ffeccb', strength: 0.92 },
-  shade: { up: '#6fa6ff', down: '#4d74d8', strength: 0.5 },
+  shade: { up: '#a3c0f2', down: '#7f9be0', strength: 0.56 },
   fog: { color: '#a9d8ff', strength: 1, near: 60, far: 420, max: 0.75 },
   ink: { width: 6.5, color: '#0d0f16', fadeFrom: 9, fadeTo: 26, crease: 0.35, halo: 0.45 },
   occlusion: 0.8,

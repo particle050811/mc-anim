@@ -7,6 +7,8 @@ export const beatSec = 60 / beatsPerMinute;
 export const barSec = beatSec * 4;
 export const firstBeatSec = 0.264;
 export const musicSec = 65.41;
+/** 全片总长：配乐收尾后画面和风声再留约 3 秒 */
+export const filmSec = 68.5;
 
 /** 第 bar 小节第 beat 拍的秒数，都从 1 数，beat 可带小数（2.5 = 第 2 拍后的反拍） */
 export const beatAt = (bar: number, beat = 1) => firstBeatSec + (bar - 1) * barSec + (beat - 1) * beatSec;

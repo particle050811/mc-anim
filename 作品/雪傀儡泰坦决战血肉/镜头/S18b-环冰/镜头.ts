@@ -1,0 +1,20 @@
+// S18b 环冰：泰坦周身悬着十几根方块拼成的巨型冰锥，尖都朝右；背景里巨山的触手举着酸液团也对准了它。第 4 拍冰锥一齐后缩蓄力。
+import { fleshLand, stages } from '../../地点/舞台表.ts';
+import { flashIn, liveCam } from '../../手书/卡点.ts';
+import { defineShot } from '../../手书/镜头.ts';
+import { battleLook } from '../决战布光.ts';
+
+export default defineShot({
+  key: 'S18b-环冰',
+  bar: 18,
+  beat: 3,
+  beats: 2,
+  terrain: { ...fleshLand, far: 700 },
+  stage: stages.battle,
+  frame: (clock) => ({
+    cam: liveCam({ pos: [-34, -84, 14], tgt: [16, 0, 32], lens: 28 }, clock.k, clock.film, { punch: 0.025, push: 0.06 }),
+    look: flashIn(battleLook(clock.film, 96, { lamps: [{ pos: [4, -20, 40], radius: 60, color: '#9fe0ff', strength: 0.7, wrap: 0.35 }] }), clock.sec, { hold: 0.04, fade: 0.18, color: '#dff4ff' }),
+    near: 0.5,
+    far: 1200,
+  }),
+});

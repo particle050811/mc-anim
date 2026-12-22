@@ -5,12 +5,12 @@ import { manifestTools } from '@engine/段/清单工具.ts';
 export type { ManifestEntry };
 
 export const manifest: readonly ManifestEntry[] = [
-  { key: '核对-起步', 章: '核对' },
   { key: '核对-画风', 章: '核对' },
-  { key: '1-污染漫行', 章: 1 },
-  { key: '2-绝境吞果', 章: 2 },
-  { key: '3-暴雪破墙', 章: 3 },
-  { key: '4-永冬封山', 章: 4 },
+  { key: '1-踏入血土', 章: 1 },
+  { key: '2-血潮围猎', 章: 2 },
+  { key: '3-双果', 章: 3 },
+  { key: '4-风暴巨像', 章: 4 },
+  { key: '5-葬雪成山', 章: 5 },
 ];
 
 export const { segDir, segmentName, segmentCode } = manifestTools(manifest);
