@@ -7,7 +7,7 @@ import { lensToFov } from '@engine/core/机位.ts';
 import { sceneToThree } from '@engine/core/three换算.ts';
 import { trialParams } from '@engine/core/试看.ts';
 import type { Look } from './布光.ts';
-import { beatPhase, beatSec } from './节拍.ts';
+import { gustAt, gustSec } from './摆动.ts';
 import { stormReach, type StormGrid } from './镜头.ts';
 import { auxVariant, derivable, heaveUniforms, inkFade, lightUniforms, maxLamps, toneVariant, type InkTag } from './受光.ts';
 import {
@@ -44,12 +44,6 @@ type Uniforms = Record<string, THREE.IUniform>;
 const quadPass = (fragmentShader: string, uniforms: Uniforms) =>
   new THREE.ShaderMaterial({ vertexShader: quadVertex, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
 
-// 风吹过的路程：匀速再加随拍的一阵，拍点上最快、拍末最慢，一拍合起来不多不少，所以切镜、跳着渲都接得上
-const gustDecay = 5;
-const blownSec = (sec: number, surge: number) => {
-  const f = beatPhase(sec);
-  return sec + surge * 1.4 * beatSec * ((1 - Math.exp(-gustDecay * f)) / gustDecay - (f * (1 - Math.exp(-gustDecay))) / gustDecay);
-};
 const noStorm = trialParams<boolean>('手书去雪') === true;
 const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, camera: THREE.PerspectiveCamera, eyeY: number, grid?: StormGrid) => {
   c.uStorm!.value.set(storm?.density ?? 0, storm?.wind ?? 0, storm?.fall ?? 0, storm?.streak ?? 0);
@@ -58,17 +52,17 @@ const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, camera: THRE
   linear(storm.color, storm.strength, c.uStormColor!.value);
   if (storm.deep) linear(storm.deep, 1, c.uStormDeep!.value);
   else c.uStormDeep!.value.copy(c.uStormColor!.value).multiply(new THREE.Vector3(0.035, 0.085, 0.24));
-  c.uStormFog!.value.set(storm.clear ?? 0, stormReach(storm), storm.veil ?? 1 - Math.exp(-2.35 * storm.density), surge * Math.exp(-gustDecay * beatPhase(sec)));
+  c.uStormFog!.value.set(storm.clear ?? 0, stormReach(storm), storm.veil ?? 1 - Math.exp(-2.35 * storm.density), 0.5 * surge * gustAt(sec));
   // 层距：最近一层多远、一层比一层远几倍。长焦镜头把各层整个推远，画面上的雪粒大小、疏密不随焦距变
   const fov = grid ? lensToFov(grid.lens, camera.aspect) : camera.fov;
   const zoom = 0.4 / Math.tan((fov * Math.PI) / 360), near = 3.6 * zoom, far = grid?.far ?? (storm.clear ?? 0) + stormReach(storm) * 2.4;
   c.uStormGrid!.value.set(near, Math.max(far / near, 14) ** (1 / 8), zoom, grid?.high ?? eyeY);
-  c.uStormGust!.value.set((grid?.speed ?? Math.hypot(storm.wind, storm.fall)) * blownSec(sec, surge), storm.low?.base ?? 0, storm.low?.height ?? 1, storm.low?.amount ?? 0);
+  c.uStormGust!.value.set((grid?.speed ?? Math.hypot(storm.wind, storm.fall)) * gustSec(sec, 0.72 * surge), storm.low?.base ?? 0, storm.low?.height ?? 1, storm.low?.amount ?? 0);
   const eye = storm.eye;
   if (eye) {
     const at = sceneToThree(eye.center);
     c.uStormEye!.value.set(at.x, at.y, at.z, eye.radius);
-    c.uStormSpin!.value.set(eye.flare, eye.height, eye.spin * blownSec(sec, surge), eye.amount);
+    c.uStormSpin!.value.set(eye.flare, eye.height, eye.spin * gustSec(sec, 0.72 * surge), eye.amount);
   } else c.uStormSpin!.value.set(0, 0, 0, 0);
 };
 
@@ -156,9 +150,9 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     const restores: (() => void)[] = [];
     const materialFor = (m: THREE.Material, tag: InkTag): THREE.Material => {
       if (!m.visible) return m;
-      if (isOverlay(m)) return mode === 'overlay' ? (derivable(m) ? toneVariant(m) : m) : nothing;
+      if (isOverlay(m)) return mode === 'overlay' ? (derivable(m) ? toneVariant(m, tag.still) : m) : nothing;
       if (mode === 'overlay') return nothing;
-      if (mode === 'tone') return derivable(m) ? toneVariant(m) : m;
+      if (mode === 'tone') return derivable(m) ? toneVariant(m, tag.still) : m;
       return derivable(m) ? auxVariant(m, tag) : ((m.userData.auxMaterial as THREE.Material | undefined) ?? nothing);
     };
     const walk = (object: THREE.Object3D, inherited: InkTag) => {

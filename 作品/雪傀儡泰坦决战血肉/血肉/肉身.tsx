@@ -11,6 +11,7 @@ import { mountainOn, type StageName } from '../地点/巨山.ts';
 import { bellyAt, bodyTall, chest, clearOf, crestAt, eyes, flow, maws, roundOff, skinBase, strandAt, strandCount, strandFill, strandSpan, vents } from '../地点/肌理.ts';
 import { stages } from '../地点/舞台表.ts';
 import { Ink } from '../手书/画布.tsx';
+import { glance } from '../手书/摆动.ts';
 import { beatPulse, beatsAt } from '../手书/节拍.ts';
 import { stageDir } from '../手书/舞台.ts';
 import { BlockCloud, PropCloud, type BlockLook, type PutBlock, type PutProp } from './块云.tsx';
@@ -234,13 +235,13 @@ export type FleshBodyProps = {
   line?: number;
 };
 
-/** 一股劲从根往上蹿：每拍出发一次，一拍多一点到脖子。返回这一处这一刻鼓着几成 */
+/** 一股劲从根往上涌：每拍出发一次，一拍多一点到脖子。返回这一处这一刻鼓着几成 */
 const surgeAt = (film: number, height: number, late: number) => {
   const b = beatsAt(film) - late, at = height / bodyTall;
   let most = 0;
   for (const back of [0, 1]) {
     const gone = b - Math.floor(b) + back, d = gone * 0.92 - 0.12 - at;
-    most = Math.max(most, d > 0 ? Math.exp(-((d / 0.2) ** 2)) : Math.exp(-((d / 0.07) ** 2)));
+    most = Math.max(most, Math.exp(-((d / (d > 0 ? 0.22 : 0.13)) ** 2)));
   }
   return most;
 };
@@ -311,9 +312,9 @@ export const FleshBody: React.FC<FleshBodyProps> = ({ film, stage, pulse = 1, ri
     });
   };
   const eyeLook = (f: Face, i: number) => {
-    // 隔几拍眨一下，每只错开；没盯人时各看各的，一拍半换一处
-    const blink = Math.abs(mod(beatsAt(film) * 0.5 + f.seed * 4, 4) - 2), drift = Math.floor(beatsAt(film) / 1.5 + f.seed * 7), glance: [number, number] = [lerp(-32, 32, hash2(i, drift, 105)), lerp(-26, 16, hash2(i, drift, 106))];
-    if (!watch) return { open: lerp(0.04, 0.72 + 0.3 * f.seed, smoothstep(0.02, 0.16, blink)), gaze: glance };
+    // 隔两三秒眨一下，每只错开；没盯人时各看各的，一秒多换一处
+    const blink = Math.abs(mod(beatsAt(film) * 0.5 + f.seed * 4, 4) - 2), [aside, up] = glance(film, i + f.seed, 1.1), roam: [number, number] = [32 * aside, 21 * up - 5];
+    if (!watch) return { open: lerp(0.04, 0.72 + 0.3 * f.seed, smoothstep(0.02, 0.16, blink)), gaze: roam };
     const [x, y, z] = stageDir({ at: [0, 0, 0], heading }, [watch[0] - base[0], watch[1] - base[1], watch[2] - base[2]]), to = new THREE.Vector3(x, y, z).applyMatrix4(f.inverse);
     return { open: lerp(0.04, 1, smoothstep(0.02, 0.16, blink)), gaze: [clamp(deg(Math.atan2(to.x, -to.y)), -44, 44), clamp(deg(Math.atan2(to.z, Math.hypot(to.x, to.y))), -34, 34)] as [number, number] };
   };

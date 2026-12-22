@@ -1,5 +1,5 @@
 // 生物的「戏」：每只写一张「第几拍到什么姿势」的表，一只一个样，摆动退到底下（用户 12-22「每个生物都有各自的动作，不只是跟随音乐单纯摇摆」）。
-// 拍从这一镜的第 1 拍数起，可带小数（2.5 = 第 2 拍后的反拍）。到位前先往反方向收一下，正拍上打到位，冲过头一点再收住，四拍一段不循环。
+// 拍从这一镜的第 1 拍数起，可带小数（2.5 = 第 2 拍后的反拍）。姿势一个接一个走过去，上一个还没收完下一个就起步，中间不停；甩到位再定住等下一拍，看着是卡顿（用户 12-22）。
 // perform 摆姿势；stride 走路，脚踩在地上不滑，轮到它才抬起来往前迈；waddle 是没腿的一步一挪；leap 蹦跳，起跳前压扁，落地再压扁。
 import { clamp01, deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { beatsAt } from '../手书/节拍.ts';
@@ -8,42 +8,40 @@ import { beatsAt } from '../手书/节拍.ts';
 export const beatIn = (film: number, start: number) => beatsAt(film) - beatsAt(start) + 1;
 
 export type How = {
-  /** 提前几拍起动，默认 0.34 */
+  /** 这一段走几拍。不写就从上一个姿势起一直走过来 */
   lead?: number;
-  /** 到位前往反方向收几成，默认 0.14 */
+  /** 起手压着多少再放出去，默认 0.1 */
   wind?: number;
-  /** 冲过头几成，默认 0.2 */
+  /** 到位后顺势多走几成再回来，默认 0.1 */
   over?: number;
-  /** 慢慢挪到位：不蓄力、不冲过头 */
+  /** 两头一样缓，到位就停 */
   soft?: boolean;
 };
 /** 一行：第几拍、到什么姿势（没写的量不动）、怎么到 */
 export type Cue<P> = readonly [beat: number, pose: Partial<P>, how?: How];
-type Mark = { at: number; value: number; how: How };
+type Mark = { at: number; /** 比上一个姿势多走多少 */ by: number; lead: number; how: How };
 
-/** 一个量从一格走到下一格走了几成：先往回收，再越来越快地打过去 */
-const whip = (u: number, { wind = 0.14, soft = false }: How) => (soft ? smoothstep(0, 1, u) : u < 0.4 ? -wind * Math.sin((Math.PI * u) / 0.4) : ((u - 0.4) / 0.6) ** 2);
-const track = (start: number, marks: readonly Mark[], beat: number) => {
-  let i = 0;
-  while (i < marks.length && marks[i]!.at <= beat) i++;
-  const last = marks[i - 1], next = marks[i], here = last?.value ?? start;
-  let out = here;
-  if (last && !last.how.soft) {
-    const since = beat - last.at;
-    out += (here - (marks[i - 2]?.value ?? start)) * (last.how.over ?? 0.2) * Math.exp(-5.5 * since) * Math.sin(9.5 * since);
-  }
-  if (next) {
-    const lead = Math.min(next.how.lead ?? 0.34, last ? next.at - last.at : Infinity);
-    out += (next.value - here) * whip(clamp01((beat - next.at) / lead + 1), next.how);
-  }
-  return out;
+/** 一个量这一段走了几成：慢慢起步，临到位还带着一点速度，顺着冲过头一点再回来，速度前后接得上 */
+const flow = (since: number, { lead, how: { wind = 0.1, over = 0.1, soft = false } }: Mark) => {
+  if (since >= 0) return soft ? 1 : 1 + over * Math.exp(-3.5 * since) * Math.sin(6 * since);
+  const u = clamp01(since / lead + 1), even = smoothstep(0, 1, u);
+  return soft ? even : 0.7 * even + 0.3 * u * u - 28.9 * wind * u * u * (1 - u) ** 3;
 };
 /** 照表摆姿势。每个量各走各的，只看写了它的那几行 */
 export const perform = <P extends Record<string, number>>(rest: P, cues: readonly Cue<P>[], beat: number): P =>
   Object.fromEntries(
     Object.entries(rest).map(([name, start]) => {
-      const marks = cues.flatMap(([at, pose, how = {}]): Mark[] => (pose[name] === undefined ? [] : [{ at, value: pose[name], how }]));
-      return [name, track(start, marks, beat)];
+      const marks: Mark[] = [];
+      let [here, before] = [start, Number.NaN];
+      for (const [at, pose, how = {}] of cues) {
+        const value = pose[name];
+        if (value === undefined) continue;
+        // 比两个姿势隔的时间多走两成，和上一段叠在一起；隔得远的最多走一拍出头，前面垫着的摆动还在动
+        const room = Number.isNaN(before) ? Infinity : 1.2 * (at - before);
+        marks.push({ at, by: value - here, lead: Math.min(how.lead ?? 1.1, room), how });
+        [here, before] = [value, at];
+      }
+      return [name, marks.reduce((sum, mark) => sum + mark.by * flow(beat - mark.at, mark), start)];
     }),
   ) as P;
 
@@ -55,6 +53,11 @@ export type Gait = { /** 身子离起点几米 */ ahead: number; feet: readonly 
 export const stride = (steps: Steps, beat: number, swing = 0.42): Gait => {
   const reach = (k: number) => (k < 0 ? 0 : (steps[Math.min(k, steps.length - 1)]?.[1] ?? 0));
   const done = (k: number) => clamp01((beat - steps[k]![0]) / Math.min(swing, k ? steps[k]![0] - steps[k - 1]![0] : swing) + 1);
+  // 脚一步一步抬，身子一直在往前走，落脚时只慢一点
+  const body = (k: number) => {
+    const u = clamp01((beat - steps[k]![0]) / (k ? steps[k]![0] - steps[k - 1]![0] : swing * 2) + 1);
+    return 0.55 * u + 0.45 * smoothstep(0, 1, u);
+  };
   const foot = (pair: 0 | 1): Foot => {
     let at = 0;
     for (let k = pair; k < steps.length; k += 2) {
@@ -66,7 +69,7 @@ export const stride = (steps: Steps, beat: number, swing = 0.42): Gait => {
     }
     return { at, lift: 0 };
   };
-  return { ahead: steps.reduce((sum, _, k) => sum + (reach(k) - reach(k - 1)) * smoothstep(0, 1, done(k)), 0), feet: [foot(0), foot(1)] };
+  return { ahead: steps.reduce((sum, _, k) => sum + (reach(k) - reach(k - 1)) * body(k), 0), feet: [foot(0), foot(1)] };
 };
 
 /** 没有腿的走法：像挪衣柜，一次踮着一边的底角转过去。steps 是每一下转到位的拍子，half 是底座半宽（米），turn 是左右各转几度 */
@@ -74,7 +77,7 @@ export const waddle = (steps: readonly number[], beat: number, half: number, tur
   const lean = (k: number) => (k % 2 ? turn : -turn);
   let [x, y, yaw, rock] = [0, 0, lean(0), 0];
   steps.forEach((at, k) => {
-    const u = clamp01((beat - at) / 0.5 + 1);
+    const u = clamp01((beat - at) / Math.min(1, k ? at - steps[k - 1]! : 0.8) + 1);
     if (u <= 0) return;
     // 踩着的那个角不动，身子绕它转
     const side = k % 2 ? -1 : 1, from = rad(lean(k)), to = lerp(from, rad(lean(k + 1)), smoothstep(0, 1, u));
@@ -94,7 +97,7 @@ export const leap = (leaps: Leaps, beat: number): Flight => {
   for (const [up, down, ahead, height] of leaps) {
     if (beat < up) {
       // 起跳前蹲下去，越蹲越低
-      out.squash -= 0.34 * smoothstep(up - 0.36, up - 0.04, beat) * (1 - smoothstep(up - 0.04, up, beat));
+      out.squash -= 0.3 * smoothstep(up - 0.5, up - 0.1, beat) * (1 - smoothstep(up - 0.1, up, beat));
       break;
     }
     const u = clamp01((beat - up) / (down - up));
@@ -102,11 +105,11 @@ export const leap = (leaps: Leaps, beat: number): Flight => {
     if (u < 1) {
       out.air = u;
       out.height = 4 * height * u * (1 - u);
-      out.squash += 0.26 * Math.abs(Math.cos(Math.PI * u)) * smoothstep(0, 0.12, u);
+      out.squash += 0.22 * Math.abs(Math.cos(Math.PI * u)) * smoothstep(0, 0.2, u) * (1 - smoothstep(0.8, 1, u));
       break;
     }
     const since = beat - down;
-    out.squash -= 0.4 * Math.exp(-6 * since) * Math.cos(9 * since);
+    out.squash -= 0.55 * Math.exp(-6 * since) * Math.sin(11 * since);
   }
   return out;
 };

@@ -43,7 +43,7 @@ export type Look = {
     veil?: number;
     /** 雪幕之间暗处的颜色，默认是 color 压到很暗的蓝 */
     deep?: string;
-    /** 随拍涌动 0～1，默认 0.5：拍点上风快一截、雪幕浓一截 */
+    /** 阵风 0～1，默认 0.5：风快一截、雪幕浓一截，几秒一阵，不跟拍子 */
     surge?: number;
     /** 贴地吹的雪沫：底高、多高散完（米）、浓度。low.base 和 eye.center 是场景坐标，镜头里用 舞台.ts 的 onStage 换过来 */
     low?: { base: number; height: number; amount: number };

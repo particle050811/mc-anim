@@ -1,5 +1,5 @@
 // S10 仰视：右下角主角仰着头的背影，头边两颗红心，左上是山顶那只眼睛低头盯着它（BV1rZgw6qEBn 的构图）。
-// 第 1 拍它才仰起头，山顶的眼睛还望着别处；第 2 拍眼珠一跳，两边对上眼；第 3 拍那颗头猛地往下一探，它退半步、攥紧两条枝条手；第 4 拍它又往前顶回来。
+// 第 1 拍它才仰起头，山顶的眼睛还望着别处；第 2 拍眼珠转过来，两边对上眼；第 3 拍那颗头往下探，它退半步、攥紧两条枝条手；第 4 拍它又往前顶回来。
 import type { V3 } from '@engine/core/坐标.ts';
 import { mountainHeave, mountainOn } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
@@ -22,9 +22,9 @@ export default defineShot({
   terrain: { ...fleshLand, far: 900 },
   stage: stages.lookup,
   frame: (clock) => {
-    const loom = hitPulse(clock.film, loomBeat, 0.25), [hx] = heroAt;
+    const loom = hitPulse(clock.film, loomBeat, 0.5, 0.24), [hx] = heroAt;
     return {
-      cam: liveCam({ pos: [hx - 1.1, -3.6, 0.5], tgt: [hx - 1.08, 0, 2.16], lens: 26.5 }, clock.k, clock.film, { punch: 0.034, weak: 0.9, push: 0.05, hits: [meetBeat, loomBeat], shake: 0.045 }),
+      cam: liveCam({ pos: [hx - 1.1, -3.6, 0.5], tgt: [hx - 1.08, 0, 2.16], lens: 26.5 }, clock.k, clock.film, { push: 0.05, hits: [loomBeat], shake: 0.035 }),
       look: flashIn(
         mixLook(mountainDusk, {
           // 主光太强南瓜会从橙冲成黄

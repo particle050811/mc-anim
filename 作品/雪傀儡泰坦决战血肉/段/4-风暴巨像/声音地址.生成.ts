@@ -13,20 +13,19 @@ import sound7 from "asset:音效/efn.whoosh_heavy_3";
 import sound8 from "asset:音效/efn.whoosh_heavy_4";
 import sound9 from "asset:音效/item.elytra.flying";
 import sound10 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.hit.2";
-import sound11 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.hit.4";
-import sound12 from "asset:音效/雪傀儡泰坦/block.glass.break.1";
-import sound13 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
-import sound14 from "asset:音效/雪傀儡泰坦/block.glass.break.3";
-import sound15 from "asset:音效/雪傀儡泰坦/block.snow.break.3";
-import sound16 from "asset:音效/雪傀儡泰坦/entity.generic.explode.2";
-import sound17 from "asset:音效/雪傀儡泰坦/entity.generic.explode.3";
-import sound18 from "asset:音效/雪傀儡泰坦/entity.generic.explode.4";
-import sound19 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1";
-import sound20 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2";
-import sound21 from "asset:音效/雪傀儡泰坦/entity.warden.roar.3";
-import sound22 from "asset:音效/雪傀儡泰坦/entity.warden.sonic_boom.2";
-import sound23 from "asset:音效/雪傀儡泰坦/entity.wither.spawn";
-import sound24 from "asset:音效/雪傀儡泰坦/item.totem.use";
+import sound11 from "asset:音效/雪傀儡泰坦/block.glass.break.1";
+import sound12 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
+import sound13 from "asset:音效/雪傀儡泰坦/block.glass.break.3";
+import sound14 from "asset:音效/雪傀儡泰坦/block.snow.break.3";
+import sound15 from "asset:音效/雪傀儡泰坦/entity.generic.explode.2";
+import sound16 from "asset:音效/雪傀儡泰坦/entity.generic.explode.3";
+import sound17 from "asset:音效/雪傀儡泰坦/entity.generic.explode.4";
+import sound18 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1";
+import sound19 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2";
+import sound20 from "asset:音效/雪傀儡泰坦/entity.warden.roar.3";
+import sound21 from "asset:音效/雪傀儡泰坦/entity.warden.sonic_boom.2";
+import sound22 from "asset:音效/雪傀儡泰坦/entity.wither.spawn";
+import sound23 from "asset:音效/雪傀儡泰坦/item.totem.use";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -41,20 +40,19 @@ const soundUrl: SoundUrl = {
     "音效/efn.whoosh_heavy_4": sound8,
     "音效/item.elytra.flying": sound9,
     "音效/雪傀儡泰坦/biomancy.flesh_block.hit.2": sound10,
-    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.4": sound11,
-    "音效/雪傀儡泰坦/block.glass.break.1": sound12,
-    "音效/雪傀儡泰坦/block.glass.break.2": sound13,
-    "音效/雪傀儡泰坦/block.glass.break.3": sound14,
-    "音效/雪傀儡泰坦/block.snow.break.3": sound15,
-    "音效/雪傀儡泰坦/entity.generic.explode.2": sound16,
-    "音效/雪傀儡泰坦/entity.generic.explode.3": sound17,
-    "音效/雪傀儡泰坦/entity.generic.explode.4": sound18,
-    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1": sound19,
-    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2": sound20,
-    "音效/雪傀儡泰坦/entity.warden.roar.3": sound21,
-    "音效/雪傀儡泰坦/entity.warden.sonic_boom.2": sound22,
-    "音效/雪傀儡泰坦/entity.wither.spawn": sound23,
-    "音效/雪傀儡泰坦/item.totem.use": sound24,
+    "音效/雪傀儡泰坦/block.glass.break.1": sound11,
+    "音效/雪傀儡泰坦/block.glass.break.2": sound12,
+    "音效/雪傀儡泰坦/block.glass.break.3": sound13,
+    "音效/雪傀儡泰坦/block.snow.break.3": sound14,
+    "音效/雪傀儡泰坦/entity.generic.explode.2": sound15,
+    "音效/雪傀儡泰坦/entity.generic.explode.3": sound16,
+    "音效/雪傀儡泰坦/entity.generic.explode.4": sound17,
+    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.1": sound18,
+    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2": sound19,
+    "音效/雪傀儡泰坦/entity.warden.roar.3": sound20,
+    "音效/雪傀儡泰坦/entity.warden.sonic_boom.2": sound21,
+    "音效/雪傀儡泰坦/entity.wither.spawn": sound22,
+    "音效/雪傀儡泰坦/item.totem.use": sound23,
   },
   表: soundTable,
 };

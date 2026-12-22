@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, deg, lerp, mod, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { sway } from '../手书/摆动.ts';
+import { glance, sway } from '../手书/摆动.ts';
 import { beatsAt } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
@@ -219,7 +219,7 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
     const frame = m.clone().multiply(local.makeRotationY(Math.PI + (e.g - 0.5) * 0.6)).scale(new THREE.Vector3(size, size, size));
     const blink = Math.abs(mod(beatsAt(film) * 0.5 + e.g * 4, 4) - 2), k = stare(e.i);
     // 没盯上时各看各的，隔一阵换个方向；盯上了就准准地对着 watch
-    const drift = Math.floor(film * 1.3 + e.g * 7), idle: [number, number] = [lerp(-34, 34, hash2(e.i, drift, 160)), lerp(-26, 18, hash2(e.i, drift, 161))];
+    const [aside, up] = glance(film, e.i + e.g, 0.8), idle: [number, number] = [34 * aside, 22 * up - 4];
     const to = watch ? new THREE.Vector3(...watch).applyMatrix4(frame.clone().invert()) : new THREE.Vector3(e.x * 0.5, -40, -18);
     const aim: [number, number] = [clamp(deg(Math.atan2(to.x, -to.y)), -46, 46), clamp(deg(Math.atan2(to.z, Math.hypot(to.x, to.y))), -36, 36)];
     return { frame, open: lerp(lerp(0.05, 0.62 + 0.2 * e.g, smoothstep(0.02, 0.16, blink)), 1.12, k), gaze: [lerp(idle[0], aim[0], k), lerp(idle[1], aim[1], k)] as const, pupil: lerp(1.1 + 0.4 * e.g, 0.4, k) };

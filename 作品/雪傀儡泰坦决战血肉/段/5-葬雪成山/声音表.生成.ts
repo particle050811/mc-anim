@@ -10,6 +10,12 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "b27fd580adb8"
     },
+    "配乐/雪傀儡泰坦决战血肉-远去尾声": {
+      "duration": 8.199979,
+      "peakDb": -7.2,
+      "loudness": -16.6,
+      "sha": "4b65d702dd03"
+    },
     "音效/block.amethyst_block.hit.1": {
       "duration": 2.800979,
       "peakDb": -11.3,
@@ -286,12 +292,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "2e70ccc4b134"
     },
-    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.4": {
-      "duration": 0.346145,
-      "peakDb": -4.9,
-      "loudness": -70,
-      "sha": "765133006e34"
-    },
     "音效/雪傀儡泰坦/biomancy.flesh_block.step.1": {
       "duration": 0.230771,
       "peakDb": -9.6,
@@ -405,12 +405,6 @@ const soundTable: SoundTable = {
       "peakDb": -10,
       "loudness": -70,
       "sha": "71a4b8035a72"
-    },
-    "音效/雪傀儡泰坦/entity.generic.eat.3": {
-      "duration": 0.278027,
-      "peakDb": -0.6,
-      "loudness": -70,
-      "sha": "3c6f012d2ceb"
     },
     "音效/雪傀儡泰坦/entity.generic.explode.2": {
       "duration": 3.25,

@@ -2,7 +2,7 @@
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clamp01 } from '@engine/core/数学.ts';
-import { betweenCuts, flashIn, liveCam } from '../../手书/卡点.ts';
+import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { mixLook } from '../../手书/布光.ts';
 import { defineShot } from '../../手书/镜头.ts';
@@ -10,8 +10,11 @@ import { battleLook } from '../决战布光.ts';
 import { ramAt } from './动作.ts';
 
 const [cx, , cz] = battleMountain.crown;
-/** 核心涨大的进度：每拍一跳 */
-export const surge = (film: number) => 0.45 * clamp01((film - beatAt(22, 1)) / 0.14) + 0.55 * clamp01((film - beatAt(22, 2)) / 0.14);
+/** 核心涨大的进度：一路往外撑，越撑越快 */
+export const surge = (film: number) => {
+  const u = clamp01((film - beatAt(22) + 0.1) / (beatAt(22, 3) - beatAt(22)));
+  return 0.45 * u + 0.55 * u * u;
+};
 
 export default defineShot({
   key: 'S22a-过载',
@@ -30,11 +33,11 @@ export default defineShot({
         grade: { exposure: 1.05 + 0.15 * s },
       }, 0.55),
       clock.sec,
-      { hold: 0.03, fade: 0.11, color: '#ffd0ee' },
+      { hold: 0.03, fade: 0.16, color: '#ffd0ee' },
     );
-    const full = clamp01((clock.film - beatAt(22, 3) + 0.2) / 0.2) ** 2;
+    const full = clamp01((clock.film - beatAt(22, 3) + 0.3) / 0.3) ** 2;
     return {
-      cam: liveCam({ pos: [cx - 20, -58, cz - 6], tgt: [cx - 17, 0, cz + 1], lens: 32 }, clock.k, clock.film, { punch: 0.035, weak: betweenCuts, push: 0.12, hits: [beatAt(22, 1), ramAt], shake: 1.4 }),
+      cam: liveCam({ pos: [cx - 20, -58, cz - 6], tgt: [cx - 17, 0, cz + 1], lens: 32 }, clock.k, clock.film, { push: 0.12, hits: [ramAt], shake: 1 }),
       look: full > (look.flash?.amount ?? 0) ? mixLook(look, { flash: { amount: full, color: '#ffe6f6' } }) : look,
       near: 0.4,
       far: 1200,

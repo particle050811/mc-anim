@@ -15,8 +15,7 @@ import sound9 from "asset:音效/雪傀儡泰坦/block.glass.break.3";
 import sound10 from "asset:音效/雪傀儡泰坦/block.snow.break.1";
 import sound11 from "asset:音效/雪傀儡泰坦/entity.generic.eat.1";
 import sound12 from "asset:音效/雪傀儡泰坦/entity.generic.eat.2";
-import sound13 from "asset:音效/雪傀儡泰坦/entity.generic.eat.3";
-import sound14 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
+import sound13 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -33,8 +32,7 @@ const soundUrl: SoundUrl = {
     "音效/雪傀儡泰坦/block.snow.break.1": sound10,
     "音效/雪傀儡泰坦/entity.generic.eat.1": sound11,
     "音效/雪傀儡泰坦/entity.generic.eat.2": sound12,
-    "音效/雪傀儡泰坦/entity.generic.eat.3": sound13,
-    "音效/雪傀儡泰坦/entity.generic.explode.1": sound14,
+    "音效/雪傀儡泰坦/entity.generic.explode.1": sound13,
   },
   表: soundTable,
 };

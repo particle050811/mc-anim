@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { fbm, hash2, simplex2 } from '@engine/core/噪声.ts';
-import { stickTip } from '../../角色/姿势.ts';
+import { stickTip, strain } from '../../角色/姿势.ts';
 import { beatPulse, beatSec } from '../../手书/节拍.ts';
 import { Ink } from '../../手书/画布.tsx';
 import type { PlacedBlock } from '@engine/model/方块拼搭.tsx';
@@ -57,7 +57,7 @@ const chunks = ['#e8384c', '#a81f38', '#ff8a62', '#741528'].map((c) => new THREE
 
 // ---------- S05 肉畜 ----------
 type Beast = Pick<LivestockProps, 'kind'> & { x: number; y: number; scale?: number; /** 身子朝主角转过去几成，默认 0.7 */ turn?: number; yaw?: number; seed: number; cues: readonly Cue<BeastPose>[]; steps?: Steps; swing?: number; leaps?: Leaps };
-const snap = { lead: 0.1, wind: 0, over: 0.08 }, strike = { lead: 0.16, wind: 0, over: 0.1 }, slow = { lead: 0.32, soft: true };
+const snap = { lead: 0.45, wind: 0, over: 0.05 }, strike = { lead: 0.45, wind: 0, over: 0.06 }, slow = { lead: 0.77, soft: true };
 
 /** 主戏：右边那头大牛，照原片劫掠兽那段演。前蹄高抬、低头蓄着 → 仰头张嘴吼 → 前蹄砸地 → 压着身子往前逼一步 */
 const bull: Beast = {
@@ -66,10 +66,10 @@ const bull: Beast = {
     [1, { groove: 0.35, stare: 0.55, rear: 26, neck: -50, pawL: 1, pawR: 1, swingL: 76, swingR: 38 }],
     [2, { rear: 38, neck: 42, jaw: 52, swingL: 50, swingR: 92, swell: 0.4, tremble: 2.4 }],
     [2.6, { jaw: 40, neck: 30, tremble: 1.2 }, slow],
-    [3, { rear: -5, neck: -34, jaw: 0, pawL: 0, pawR: 0, swingL: 25, swingR: 25, crouch: 3.6, swell: 0, tremble: 0 }, { lead: 0.28, wind: 0.2, over: 0.1 }],
+    [3, { rear: -5, neck: -34, jaw: 0, pawL: 0, pawR: 0, swingL: 25, swingR: 25, crouch: 3.6, swell: 0, tremble: 0 }, { lead: 0.67, wind: 0.14, over: 0.06 }],
     [3.5, { crouch: 1, rear: 0, neck: -22 }, slow],
     [3.7, { neck: -30, jaw: 0 }, slow],
-    [4, { neck: 6, jaw: 46, lunge: 4, crouch: 2 }, { lead: 0.26 }],
+    [4, { neck: 6, jaw: 46, lunge: 4, crouch: 2 }, { lead: 0.62 }],
     [4.6, { jaw: 26, tilt: 13 }],
   ],
   steps: [[4, 0.75], [4.55, 1.1]],
@@ -83,11 +83,11 @@ const herd: readonly Beast[] = [
       [1, { groove: 0.4, stare: 0.4, neck: -40, pawL: 1, swingL: 50, crouch: 1 }],
       [1.2, { pawL: 0, slideL: 8 }, strike],
       [1.6, { slideL: -6 }, slow],
-      [1.86, { pawL: 1, swingL: 58 }, { lead: 0.22, over: 0 }],
+      [1.86, { pawL: 1, swingL: 58 }, { lead: 0.53, over: 0 }],
       [2, { pawL: 0, slideL: 8, neck: -48 }, strike],
       [2.4, { slideL: -6 }, slow],
       [2.74, { crouch: 3, lunge: -4, neck: -58, slideL: 0 }, slow],
-      [3, { lunge: 6, crouch: 0, neck: 24, jaw: 22, rear: 7 }, { lead: 0.2, wind: 0 }],
+      [3, { lunge: 6, crouch: 0, neck: 24, jaw: 22, rear: 7 }, { lead: 0.48, wind: 0 }],
       [3.5, { lunge: 1, neck: -16, jaw: 0, rear: 0 }, slow],
       [4, { tilt: 28, neck: -4 }],
       [4.5, { tilt: -28 }],
@@ -137,7 +137,7 @@ const herd: readonly Beast[] = [
   },
   // 扑翅跳的鸡，每次落在拍上，一次比一次高
   { kind: 'chicken', x: -1.15, y: 3.6, scale: 1.15, turn: 0.4, seed: 31, cues: [[1, { groove: 0.3, neck: 12 }], [3, { neck: 26, jaw: 34 }], [4, { neck: -8, jaw: 0 }]], leaps: [[1.25, 2, 0.1, 0.62], [2.3, 3, 0.1, 0.85], [3.2, 4, 0.15, 1.15], [4.35, 5, 0.05, 0.7]] },
-  // 站在左边台子沿上东张西望的鸡：头一顿一顿，最后转过来盯住主角
+  // 站在左边台子沿上东张西望的鸡：头左一下右一下，最后转过来盯住主角
   {
     kind: 'chicken', x: -3.85, y: 3.4, yaw: 40, scale: 1.2, seed: 35,
     cues: [
@@ -176,7 +176,7 @@ const joltClear = herd.map(({ x, y }) => [x, y] as const);
 const farEyes = scatterEyes([-9, 9.5, 15, 22, 2.6, 6.2], 13, 5);
 /** 最远处的红眼：一双双往前挪，各眨各的 */
 const creepingEyes = (beat: number) => (i: number) => {
-  const pace = 0.35 + 0.5 * hash2(i, 81), blink = 1.4 + 3.4 * hash2(i, 82), step = Math.floor(beat + hash2(i, 83)) + smoothstep(0.55, 1, (beat + hash2(i, 83)) % 1);
+  const pace = 0.35 + 0.5 * hash2(i, 81), blink = 1.4 + 3.4 * hash2(i, 82), b = beat + hash2(i, 83), step = b - (0.75 * Math.sin(2 * Math.PI * b)) / (2 * Math.PI);
   return { move: [(hash2(i, 84) - 0.5) * 0.5 * step, -pace * step, 0.06 * Math.sin(step * Math.PI)] as V3, lid: smoothstep(0.05, 0.16, Math.abs(beat - blink)) };
 };
 /** 蹄子砸下去，周围一圈圈地面方块跳起来：在原来的地面上叠一层一样的，抬起来才露出来。离得越远起得越晚、跳得越矮 */
@@ -367,25 +367,25 @@ export const BlobLine: React.FC<FaceOffProps & { openAt: number }> = ({ film, st
 
 // ---------- S07 同类 ----------
 type Victim = { x: number; y: number; seed: number; scale?: number; turn?: number; cues: readonly Cue<VictimPose>[] };
-/** 前两拍的合唱：一起往一边歪头，再歪到另一边 */
-const chorus: readonly Cue<VictimPose>[] = [[1, { groove: 0.35, headRoll: 26, headPitch: 4 }], [2, { headRoll: -30 }]];
+/** 开头歪着头打量它：先往一边、再往另一边。late 晚几拍，lean 先往哪边、歪多少；每只都不一样，一起歪像在做操 */
+const peer = (late: number, lean: number): readonly Cue<VictimPose>[] => [[1 + late, { groove: 0.35, headRoll: 26 * lean, headPitch: 4 }], [2 + late, { headRoll: -30 * lean }]];
 const both = { left: false, right: false };
 const victims = {
   // 甩出一颗血肉球：和主角后来甩雪球同一个动作
-  thrower: { x: -2.95, y: 3.1, seed: 12, scale: 1.15, cues: [...chorus, [3, { headRoll: 0, twist: -26, pitch: -8, raiseR: 66, swingR: -34, raiseL: -18, swingL: 40 }], [3.7, { twist: -36, pitch: -13, raiseR: 74, swingR: -48 }, slow], [4, { twist: 34, pitch: 18, raiseR: 26, swingR: 70, raiseL: -46, swingL: -20, headPitch: -4 }, strike], [4.6, { twist: 12, pitch: 8, raiseR: -40 }, slow]] },
+  thrower: { x: -2.95, y: 3.1, seed: 12, scale: 1.15, cues: [...peer(0, 1), [3, { headRoll: 0, twist: -26, pitch: -8, raiseR: 66, swingR: -34, raiseL: -18, swingL: 40 }], [3.7, { twist: -36, pitch: -13, raiseR: 74, swingR: -48 }, slow], [4, { twist: 34, pitch: 18, raiseR: 26, swingR: 70, raiseL: -46, swingL: -20, headPitch: -4 }, strike], [4.6, { twist: 12, pitch: 8, raiseR: -40 }, slow]] },
   // 主戏：第 3 拍南瓜掉下来滚到主角脚边，身子还伸手去摸脖子上面
-  headless: { x: 2.35, y: 2.2, seed: 5, scale: 1.15, cues: [...chorus, [2.8, { headRoll: -44, roll: -8 }, slow], [3, { roll: 7, pitch: 8 }], [3.6, { raiseL: 30, raiseR: 24, swingL: 40, swingR: 40, roll: 0 }], [4, { raiseL: 72, raiseR: 66, swingL: 20, swingR: 24, pitch: -6 }], [4.5, { raiseL: 58, raiseR: 78, twist: 12 }]] },
+  headless: { x: 2.35, y: 2.2, seed: 5, scale: 1.15, cues: [...peer(0.3, -0.9), [2.8, { headRoll: -44, roll: -8 }, slow], [3, { roll: 7, pitch: 8 }], [3.6, { raiseL: 30, raiseR: 24, swingL: 40, swingR: 40, roll: 0 }], [4, { raiseL: 72, raiseR: 66, swingL: 20, swingR: 24, pitch: -6 }], [4.5, { raiseL: 58, raiseR: 78, twist: 12 }]] },
   // 趴在地上，一条胳膊够一把、拖一截
   crawler: { x: -1.68, y: 4.4, seed: 3, turn: 0.35, cues: [[1, { groove: 0.15, fall: 84, headPitch: -72, headRoll: 22, raiseL: 78, swingL: 10, raiseR: 20, swingR: 30 }], [2, { headRoll: -26, raiseL: 14, raiseR: 80, swingR: 10 }], [3, { headRoll: 8, headPitch: -80, raiseL: 82, raiseR: 12 }], [4, { headPitch: -66, raiseL: 10, raiseR: 86, headRoll: -10 }]] },
-  // 头整个转一圈，一格一格地拧
-  spinner: { x: -2.35, y: 7, seed: 2, cues: [...chorus, [2.75, { headRoll: 0 }], [3, { headYaw: 95 }, snap], [3.34, { headYaw: 180 }, snap], [3.67, { headYaw: 265 }, snap], [4, { headYaw: 360, headPitch: -8 }, snap], [4.4, { headRoll: 20 }]] },
+  // 头慢慢地拧，连着转一整圈
+  spinner: { x: -2.35, y: 7, seed: 2, cues: [...peer(0.15, 0.7), [2.9, { headRoll: 0 }], [4.5, { headYaw: 360, headPitch: -8 }, { lead: 1.9, soft: true }], [4.7, { headRoll: 20 }]] },
   // 抽搐：一阵一阵地乱抖
-  twitcher: { x: 4.05, y: 4.4, seed: 6, scale: 1.1, cues: [...chorus, [3, { headRoll: 34, raiseL: 40, raiseR: -70, roll: 9, twist: -20 }, snap], [3.5, { headRoll: -8, roll: -9, twist: 24, raiseL: -60, raiseR: 44 }, snap], [4, { headRoll: 30, headPitch: 26, roll: 10, twist: -14, raiseL: 60 }, snap], [4.5, { headRoll: -34, roll: -6, raiseR: -60 }, snap]] },
+  twitcher: { x: 4.05, y: 4.4, seed: 6, scale: 1.1, cues: [...peer(0.45, -1), [3, { headRoll: 34, raiseL: 40, raiseR: -70, roll: 9, twist: -20 }, snap], [3.5, { headRoll: -8, roll: -9, twist: 24, raiseL: -60, raiseR: 44 }, snap], [4, { headRoll: 30, headPitch: 26, roll: 10, twist: -14, raiseL: 60 }, snap], [4.5, { headRoll: -34, roll: -6, raiseR: -60 }, snap]] },
   // 张开两条枝条手，一步一挪地走过来
   walker: { x: 2.3, y: 8.2, seed: 9, scale: 1.1, turn: 0, cues: [[1, { groove: 0.3, headRoll: 24, raiseL: 14, raiseR: 26, swingL: 46, swingR: 46 }], [2, { headRoll: -28, raiseL: 30, raiseR: 8 }], [3, { headRoll: 18, raiseL: 6, raiseR: 32 }], [4, { headRoll: -18, raiseL: 34, raiseR: 10, headPitch: -6 }]] },
   // 后排两只：一只两手举过头顶喊，一只伸着一条胳膊够过来
-  caller: { x: -5.9, y: 9, seed: 8, scale: 1.1, cues: [...chorus, [3, { headRoll: 0, headPitch: -24, raiseL: 66, raiseR: 70, pitch: -8 }], [3.5, { raiseL: 44, raiseR: 48 }], [4, { raiseL: 74, raiseR: 78, headPitch: -30 }]] },
-  reacher: { x: 5.1, y: 9, seed: 14, scale: 1.1, cues: [...chorus, [3, { headRoll: 10, raiseL: 6, swingL: 92, pitch: 14, twist: -12 }], [4, { raiseL: 12, swingL: 96, pitch: 22, headPitch: -14 }]] },
+  caller: { x: -5.9, y: 9, seed: 8, scale: 1.1, cues: [...peer(0.25, 0.8), [3, { headRoll: 0, headPitch: -24, raiseL: 66, raiseR: 70, pitch: -8 }], [3.5, { raiseL: 44, raiseR: 48 }], [4, { raiseL: 74, raiseR: 78, headPitch: -30 }]] },
+  reacher: { x: 5.1, y: 9, seed: 14, scale: 1.1, cues: [...peer(0.5, -0.7), [3, { headRoll: 10, raiseL: 6, swingL: 92, pitch: 14, twist: -12 }], [4, { raiseL: 12, swingL: 96, pitch: 22, headPitch: -14 }]] },
 } satisfies Record<string, Victim>;
 const victimLand: readonly Plateau[] = [[-7, 2, -2, 5, 1], [-9, 5, -1, 13, 1], [3, 3, 11, 13, 1], mound];
 /** 掉下来的那颗头：离开脖子、落地、弹一下、滚到主角脚边，最后一口一口地啃 */
@@ -425,14 +425,15 @@ export const VictimLine: React.FC<FaceOffProps> = ({ film, start, ground = flatG
           [at, yaw] = [[x + step.x, y + step.y, at[2]], step.yaw];
           pose.topple += 5 * step.rock;
         }
-        // 一拍拖一截，手往回扒的时候身子才动
-        if (victim === crawler) at = [x + 0.06 * beat, y - 0.42 * (Math.floor(beat) - 1 + smoothstep(0.05, 0.55, beat % 1)), at[2]];
-        if (victim === victims.twitcher && beat > 3) {
-          const jolt = Math.max(0, 1 - ((beat * 2) % 1) * 1.6), k = Math.floor(film * 24);
-          pose.headRoll += 26 * jolt * (hash2(k, 1) - 0.5) * 2;
-          pose.headYaw += 22 * jolt * (hash2(k, 2) - 0.5) * 2;
-          pose.raiseL += 34 * jolt * (hash2(k, 3) - 0.5) * 2;
-          pose.roll += 7 * jolt * (hash2(k, 4) - 0.5) * 2;
+        // 一路往前拖，手往回扒的时候快一点，中间不停
+        if (victim === crawler) at = [x + 0.06 * beat, y - 0.42 * (beat - 1 - (0.6 * Math.sin(2 * Math.PI * beat)) / (2 * Math.PI)), at[2]];
+        if (victim === victims.twitcher) {
+          // 一阵一阵地抽：几个快慢不一的抖叠着，头、手、身子各抽各的
+          const fit = smoothstep(2.8, 3.3, beat) * (0.6 + 0.4 * Math.sin(film * 6.3));
+          pose.headRoll += 15 * fit * strain(film, 1);
+          pose.headYaw += 13 * fit * strain(film, 2);
+          pose.raiseL += 20 * fit * strain(film, 3);
+          pose.roll += 4 * fit * strain(film, 4);
         }
         return <CorruptedGolem key={i} at={at} yaw={yaw} film={film} seed={seed} scale={scale} eyes={1.15} pose={pose} missing={both} headless={victim === headless && beat >= 3} ink={6 + i} />;
       })}

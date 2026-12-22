@@ -1,7 +1,7 @@
 // 生物和小景带来的光：建议加进各镜头布光里的灯和改动。全是纯函数，镜头文件（镜头.ts）能直接引，套在 frame 的 look 外面，坐标是舞台坐标。
 // 点光一镜最多 8 盏，下面每个函数写明加几盏。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, rad, smoothstep } from '@engine/core/数学.ts';
 import { mixLook, type Lamp, type Look } from '../手书/布光.ts';
 import { beatPulse, beatSec, hitPulse } from '../手书/节拍.ts';
 import { beatIn, perform, type Cue } from './戏.ts';
@@ -81,14 +81,14 @@ const giantCues: readonly Cue<GiantPose>[] = [
   [1.5, { mouth: 0.24, swell: 0.22 }, { soft: true }],
   [2, { mouth: 0.4, lean: -0.08, swell: 0.75 }],
   [2.45, { mouth: 0.2, swell: 0.68 }, { soft: true }],
-  [2.86, { mouth: 0.13, lean: -0.13, swell: 1.05 }, { soft: true, lead: 0.36 }],
+  [2.86, { mouth: 0.13, lean: -0.13, swell: 1.05 }, { soft: true, lead: 0.86 }],
   // 第 3 拍整个扑出来吼
-  [3, { mouth: 1, lean: 0.19, swell: -0.12 }, { lead: 0.13, wind: 0, over: 0.12 }],
+  [3, { mouth: 1, lean: 0.19, swell: -0.12 }, { lead: 0.45, wind: 0, over: 0.07 }],
   [3.6, { mouth: 0.86, lean: 0.15 }, { soft: true }],
   // 第 4 拍一口咬上，牙咬在一起；松一点，反拍上再咬一口。再往里收牙就叠成一个圆饼，看不出是牙
-  [4, { mouth: 0.17, lean: 0.12, swell: 0.12 }, { lead: 0.2, wind: 0.2, over: 0 }],
-  [4.3, { mouth: 0.36, lean: 0.08 }, { lead: 0.2, soft: true }],
-  [4.5, { mouth: 0.16, lean: 0.14 }, { lead: 0.14, wind: 0, over: 0 }],
+  [4, { mouth: 0.17, lean: 0.12, swell: 0.12 }, { lead: 0.48, wind: 0.14, over: 0 }],
+  [4.3, { mouth: 0.36, lean: 0.08 }, { lead: 0.48, soft: true }],
+  [4.5, { mouth: 0.16, lean: 0.14 }, { lead: 0.45, wind: 0, over: 0 }],
 ];
 /** S06 大肉块这一刻的样子，openAt 是张嘴那一拍（这一镜的第 3 拍） */
 export const giantAct = (film: number, openAt: number) => perform<GiantPose>({ mouth: 0.42, lean: 0, swell: 0 }, giantCues, beatIn(film, openAt) + 2);

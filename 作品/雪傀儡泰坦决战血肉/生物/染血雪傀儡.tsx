@@ -333,7 +333,7 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
   useEffect(() => () => glow.material.dispose(), [glow]);
   const delay = 0.04 * hash2(seed, 21), own = groove * pose.groove * lerp(0.85, 1.2, hash2(seed, 22));
   glow.glow.value = eyes * (0.62 + 0.4 * beatPulse(film - delay, 3));
-  const a = sway(film, { delay, flip }) * own, h = sway(film, { delay: delay + 0.08, flip, overshoot: 0.3 }) * own;
+  const a = sway(film, { delay, flip }) * own, h = sway(film, { delay: delay + 0.08, flip }) * own;
   const now: VictimPose = {
     ...pose,
     roll: pose.roll + a * 8,

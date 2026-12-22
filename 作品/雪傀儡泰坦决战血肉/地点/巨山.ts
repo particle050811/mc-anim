@@ -18,7 +18,7 @@ export const mountainOn = (stage: StageName): MountainSpot => ({
 export const battleMountain = mountainOn('battle');
 
 /** 山顶摆到哪边了 −1～1：比人慢半步、冲得更过，和主角反着来 */
-export const mountainSway = (film: number) => sway(film, { flip: true, lead: 0.34, overshoot: 0.24 });
+export const mountainSway = (film: number) => sway(film, { flip: true });
 /** 山跟着拍子横着摆：amount 是山顶摆几米，近景给小些；swell 是拍点上往外鼓几米 */
 export const mountainHeave = (stage: StageName, film: number, amount = 4, swell = 0.8): NonNullable<Look['heave']> => ({
   at: mountain.base,

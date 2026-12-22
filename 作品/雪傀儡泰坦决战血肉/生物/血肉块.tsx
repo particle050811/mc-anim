@@ -112,7 +112,7 @@ export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, 
 
   const own = Math.max(1e-3, groove * p.groove * lerp(0.85, 1.2, hash2(seed, 1)));
   const delay = 0.04 * hash2(seed, 2);
-  const s = sway(film, { delay, lead: lerp(0.38, 0.5, hash2(seed, 3)), flip, overshoot: 0.24 }) * own;
+  const s = sway(film, { delay, flip }) * own;
   // 甩过中线时拉长，拍上落定时拍扁
   const q = Math.max(0.35, 1 + beatSquash(film, 0.24 * own, delay) + 0.1 * own * (1 - Math.min(1, Math.abs(s / own))) + p.squash);
   const w = 1 / Math.sqrt(q);
@@ -127,7 +127,7 @@ export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, 
     local.set(gazeAt[0] - place[0], gazeAt[1] - place[1], gazeAt[2] - place[2] - 0.5 * scale).normalize().transformDirection(model.invert());
   }
   const pupils = rig.eyes.map((eye, i) => {
-    const t = beatsAt(film) * lerp(1.1, 1.9, hash2(i, seed, 61)) + hash2(i, seed, 62), k = Math.floor(t), ease = smoothstep(0, 0.16, t - k);
+    const t = beatsAt(film) * lerp(1.1, 1.9, hash2(i, seed, 61)) + hash2(i, seed, 62), k = Math.floor(t), ease = smoothstep(0, 0.36, t - k);
     const roam = (axis: number) => lerp(hash2(k - 1, i * 7 + axis, seed + 63), hash2(k, i * 7 + axis, seed + 63), ease) * 2 - 1;
     const locked = clamp01(p.stare * (1 + 0.45 * rig.eyes.length) - 0.45 * i);
     const [rx, ry] = [Math.max(0, eye.w / 2 - 1), Math.max(0, eye.h / 2 - 1)];
@@ -291,7 +291,7 @@ export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 
   const glow = useMemo(() => makeGlowMaterial(), []);
   useEffect(() => () => glow.material.dispose(), [glow]);
   glow.glow.value = throat * (0.85 + 0.35 * beatPulse(film, 3));
-  const s = sway(film, { flip, lead: 0.5, overshoot: 0.14 }) * groove;
+  const s = sway(film, { flip }) * groove;
   const q = 1 + beatSquash(film, 0.055 * groove) + 0.02 * (1 - Math.min(1, Math.abs(s)));
   const w = (1 + 0.17 * swell) / Math.sqrt(q);
   // 顶上比底下多走出去的距离：十米高晃 ±0.7 米

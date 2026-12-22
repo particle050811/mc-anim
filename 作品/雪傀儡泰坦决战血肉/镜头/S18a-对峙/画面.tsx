@@ -1,7 +1,7 @@
-// S18a 对峙：左边泰坦的背影，右边整座血肉巨山，中间暴雪和飞起的碎块。泰坦第 1 拍沉肩、第 2 拍猛地举手；地上的大冰块跟着掀起来。
+// S18a 对峙：左边泰坦的背影，右边整座血肉巨山，中间暴雪和飞起的碎块。泰坦沉着肩，一路把右手举过头顶；地上的大冰块跟着掀起来。
 // 巨山五根触手五件事：最大那根抡下来抽向泰坦（第 2 拍到），右边一根连根拔起云杉举着晃，一根卷着松开指住它，一根贴着山面往下爬，一根被掀起来的冰砸中、绷直再蜷起来。
 import type { V3 } from '@engine/core/坐标.ts';
-import { slamTo, titanIdle, titanRaise, type Stand, type TitanPose } from '../../角色/姿势.ts';
+import { fromTitan, slamTo, titanChain, titanIdle, titanRaise, type Stand, type TitanPose } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
@@ -12,7 +12,7 @@ import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { UprootedSpruce } from '../../血肉/拔树.tsx';
 import { crawlPath, grabHold, grabPath, pointPath, slamPath, spasmPath, Tentacle, type GrabOptions } from '../../血肉/触手.tsx';
-import { armAt, playKeys } from '../S17-泰坦/四拍.ts';
+import { armAt } from '../S17-泰坦/四拍.ts';
 import { allLit, eyeBeat } from '../主角.tsx';
 
 const stand: Stand = { at: [0, 0, 0], yaw: 72 };
@@ -20,7 +20,7 @@ const [start, beat] = [beatAt(18), beatAt(18, 2)];
 const { base: [bx], seat } = battleMountain;
 const on = (angle: number, height: number, out = 0) => onMountain('battle', angle, height, out);
 
-/** 泰坦：第 1 拍沉肩、两手压到地面，第 2 拍右手猛地往天上一举，整只往后一挣 */
+/** 泰坦：切进来就沉着肩、两手压在地面，右手一路举上天，到顶以后身子还在往后仰、手指慢慢攥起来 */
 const act = (film: number): TitanPose => {
   const idle = titanIdle(film, stand, { amount: 0.4 }), up = titanRaise(film, stand, 'right');
   const sink: TitanPose = {
@@ -31,9 +31,10 @@ const act = (film: number): TitanPose => {
     right: armAt({ stand, hand: [-19, -6, 7], elbow: [-1, 0.5, 0.3], point: [-0.3, -0.4, -0.9], palm: [0.6, -0.7, 0], spread: 0.6, curl: 0.6 }),
   };
   const rise: TitanPose = { ...up, squash: 0.06, tilt: [-6, 0], pitch: [-2, -4, -13], left: armAt({ stand, hand: [22, 3, 13], elbow: [1, 0.6, 0.1], point: [0.5, 0.1, -0.85], palm: [-0.5, -0.7, 0], spread: 1, curl: 0.3 }) };
-  return playKeys(film, stand, idle, [
-    { at: start + 0.16, pose: sink, windup: 0.22, over: 0.1 },
-    { at: beat, pose: rise, windup: 0.24, over: 0.2, back: 0.12 },
+  const reared: TitanPose = { ...rise, tilt: [-10, -2], pitch: [-3, -6, -17], right: { ...rise.right!, hand: fromTitan(stand, [-11, -1, 51.5]), curl: 0.55 } };
+  return titanChain(film, stand, sink, [
+    { at: beat + 0.08, pose: rise, windup: 0.74 },
+    { at: beatAt(18, 3) + 0.1, pose: reared, windup: 0.62, back: 0, over: 0 },
   ]);
 };
 
@@ -46,7 +47,7 @@ const crawl = { length: 60, cell: 1.8, route: [on(-138, 64, -9), on(-138, 57, 3)
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const lash = slamTo(film, beat, 0.26, 0.24, 0.3), erupt = film - beat + 0.03;
+    const lash = slamTo(film, beat, 0.6), erupt = film - beat + 0.03;
     return (
       <>
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={act(film)} glow={allLit(eyeBeat(film))} />

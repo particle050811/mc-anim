@@ -1,5 +1,4 @@
 // 核对-画风：三个视图里都是同一只雪傀儡，看着色在白天、红光、暴雪里各成什么样。
-import React from 'react';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { SnowGolem } from '../../角色/雪傀儡.tsx';
 import { Ink } from '../../手书/画布.tsx';

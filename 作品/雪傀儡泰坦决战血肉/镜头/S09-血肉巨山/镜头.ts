@@ -13,7 +13,7 @@ import { defineShot, type ShotClock } from '../../手书/镜头.ts';
 import { heartLamp, ventLamp } from '../../血肉/灯.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */
-export const wideCam = (clock: ShotClock, push = 0.05, motion: CamMotion = {}) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 92], lens: 21 }, clock.k, clock.film, { punch: 0.012, push, ...motion });
+export const wideCam = (clock: ShotClock, push = 0.05, motion: CamMotion = {}) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 92], lens: 21 }, clock.k, clock.film, { push, ...motion });
 
 /** 血色黄昏：主光从左前方低低地打过来，山的左半边亮，右半边落进自己的影子里，沟是黑的，山才有体积，不是一片匀的红。
  * 朝镜头的面全山都有，侧光（kick）一开整片都亮，压得很低；右坡那道冷边各镜用一盏大灯单独打 */
@@ -38,10 +38,10 @@ const { crown } = mountainOn('wide');
 /** 右坡外面、偏后的一盏大灯 */
 const rimLight = onMountain('wide', -8, 86, 34);
 const ground = groundUnder('wide'), caught = beatAt(9, 2);
-/** 眼睛的光这一刻照在哪：从画面左边的雪原扫过来，第 2 拍钉在主角身上，之后跟着心跳微微抖 */
+/** 眼睛的光这一刻照在哪：从画面左边的雪原扫过来，第 2 拍停在主角身上 */
 export const gazeSpot = (film: number): V3 => {
   const t = easeInOutCubic((film - beatAt(9, 1) - 0.12) / (caught - beatAt(9, 1) - 0.12)), [hx, hy, hz] = wideKnoll;
-  const x = lerp(-74, hx, t) + 3.4 * hitPulse(film, caught, 0.09) * Math.sin((film - caught) * 46), y = lerp(64, hy, t);
+  const x = lerp(-74, hx, t), y = lerp(64, hy, t);
   return [x, y, lerp(ground(x, y), hz, t)];
 };
 
@@ -52,9 +52,9 @@ export default defineShot({
   terrain: { ...fleshLand, far: 900 },
   stage: stages.wide,
   frame: (clock) => {
-    const [x, y, z] = gazeSpot(clock.film), held = hitPulse(clock.film, caught, 0.2);
+    const [x, y, z] = gazeSpot(clock.film), held = hitPulse(clock.film, caught, 0.4, 0.2);
     return {
-      cam: wideCam(clock, 0.05, { punch: 0.024, weak: 0.9 }),
+      cam: wideCam(clock, 0.05),
       look: flashIn(
         mixLook(mountainDusk, {
           heave: mountainHeave('wide', clock.film, 10, 1.4),

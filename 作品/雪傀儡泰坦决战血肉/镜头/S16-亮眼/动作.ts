@@ -11,8 +11,8 @@ export const titanAt = (film: number): TitanPose => {
   const awake: TitanPose = { ...asleep, pitch: [1, 1, -1], roll: [0, 0, 0] };
   const loomed: TitanPose = { ...base, pitch: [2, 4, 8], roll: [0, 0, 0], squash: -0.05, left: { ...hand(1, 20, -7, 14, 1, 0.12), elbow: turnToScene(0, [1, 0.4, 0.2]) }, right: { ...hand(-1, 20, -7, 14, 1, 0.12), elbow: turnToScene(0, [-1, 0.4, 0.2]) } };
   return titanChain(film, stand, asleep, [
-    { at: beatAt(16, 2) + 0.03, pose: stirred, windup: 0.18, back: 0.1, over: 0.2 },
-    { at: beatAt(16, 3) + 0.03, pose: awake, windup: 0.2, back: 0.1, over: 0.2 },
-    { at: beatAt(16, 4) + 0.03, pose: loomed, windup: 0.3, back: 0.16, over: 0.14 },
+    { at: beatAt(16, 2) + 0.03, pose: stirred },
+    { at: beatAt(16, 3) + 0.03, pose: awake },
+    { at: beatAt(16, 4) + 0.03, pose: loomed },
   ]);
 };

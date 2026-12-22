@@ -7,7 +7,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import type { PlacedBlock } from '@engine/model/方块拼搭.tsx';
-import { beatSquash, sway } from '../../手书/摆动.ts';
+import { ownSway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
 import type { ShotFrame } from '../../手书/镜头.ts';
 import { beatAt, beatSec } from '../../手书/节拍.ts';
@@ -31,8 +31,8 @@ const stainArea: Area = [-3, 1, 9, 9];
 /** 右边（它要去的方向）更密 */
 const stainDensity = (x: number, y: number) => 0.3 + 0.26 * smoothstep(-1, 6, x) - 0.05 * smoothstep(3, 8, y);
 const cowSpot: readonly [number, number] = [3.7, 6.6];
-const chew = { lead: 0.2, soft: true };
-/** 牛：前两拍埋头啃地上的脉络，半拍一嚼；第 3 拍猛地抬头转过来盯住主角，第 4 拍朝他迈步，张嘴 */
+const chew = { lead: 0.48, soft: true };
+/** 牛：前两拍埋头啃地上的脉络，半拍一嚼；第 3 拍抬头转过来盯住主角，第 4 拍朝他迈步，张嘴 */
 const grazing: readonly Cue<BeastPose>[] = [
   [1, { groove: 0.35, stare: 0, neck: -62, rear: -9, crouch: 2, reach: 3 }],
   [1.25, { jaw: 26 }, chew],
@@ -41,7 +41,7 @@ const grazing: readonly Cue<BeastPose>[] = [
   [2, { jaw: 0, neck: -50, turn: -10 }, chew],
   [2.25, { jaw: 24, neck: -62 }, chew],
   [2.5, { jaw: 0 }, chew],
-  [3, { neck: 16, rear: 0, crouch: 0, reach: 0, stare: 1, turn: 0 }, { lead: 0.3, wind: 0.12, over: 0.24 }],
+  [3, { neck: 16, rear: 0, crouch: 0, reach: 0, stare: 1, turn: 0 }, { lead: 0.72, wind: 0.12, over: 0.12 }],
   [4, { neck: -2, lunge: 2, twist: 13 }],
   [4.5, { jaw: 36, tilt: 14, neck: 8 }],
 ];
@@ -71,7 +71,7 @@ const creepDensity = (x: number, y: number) => (y > 1.6 && Math.abs(x - rotPool.
 /** 主角背后稀，两边和远处略密；池子和它前面、猪拱地的那一块空出来 */
 const rotDensity = (x: number, y: number) => ((Math.abs(x - rotPool.at[0]) < 2.5 && y > 1 && y < rotPool.at[1] + 1.6) || (x > -2.6 && x < 0.4 && y < 4.4) ? 0 : 0.26 + 0.12 * smoothstep(5, 9, y));
 const pigSpot: readonly [number, number] = [-2.05, 4.4], watcherSpot: readonly [number, number] = [4.7, 6.2];
-const shove = { lead: 0.24, wind: 0.3, over: 0.1 };
+const shove = { lead: 0.58, wind: 0.14, over: 0.06 };
 /** 猪：反拍上拿鼻子往前一拱，拱三下换三个方向，第 4 拍整个头往上一掀，掀出一把碎肉 */
 const rooting: readonly Cue<BeastPose>[] = [
   [1, { groove: 0.35, stare: 0, neck: -46, rear: -7, crouch: 1.5, turn: 16, reach: 1 }],
@@ -80,12 +80,12 @@ const rooting: readonly Cue<BeastPose>[] = [
   [2.5, { reach: 6, neck: -30, lunge: 4 }, shove],
   [3, { reach: 0, neck: -48, lunge: -1, turn: 6 }],
   [3.5, { reach: 6.5, neck: -32, lunge: 5 }, shove],
-  [4, { neck: 46, reach: 2, rear: 9, lunge: 0, crouch: 0, jaw: 38, turn: 0 }, { lead: 0.26, wind: 0.2 }],
+  [4, { neck: 46, reach: 2, rear: 9, lunge: 0, crouch: 0, jaw: 38, turn: 0 }, { lead: 0.62, wind: 0.14 }],
   [4.5, { neck: 10, jaw: 6, stare: 0.8 }],
 ];
 /** 拱一下往前挪一步 */
 const pigSteps: Steps = [[1.5, 0.28], [2.5, 0.6], [3.5, 0.95]];
-/** 眼球肉块：先背着，一拍一拧地转过来，第 3 拍所有眼珠都盯上主角，第 4 拍隔着池子探过来 */
+/** 眼球肉块：先背着，慢慢转过来，第 3 拍所有眼珠都盯上主角，第 4 拍隔着池子探过来 */
 const watching: readonly Cue<BlobPose>[] = [
   [1, { groove: 0.3, twist: -86 }],
   [2, { twist: -34, squash: -0.12 }],
@@ -144,13 +144,13 @@ const pillarGeometry = (radius: number, height: number, seed: number) => {
   return v.tileGeometry(pillarCell, [0, 0, 0], tileCount);
 };
 const pillarCache = new Map<string, THREE.BufferGeometry>();
-/** 一根肉柱：随拍跟着歪，脚不动 */
+/** 一根肉柱：脚不动，自己慢慢歪、慢慢喘 */
 export const FleshPillar: React.FC<{ at: V3; radius?: number; height?: number; seed?: number; film: number; ink?: number; inkReach?: number }> = ({ at, radius = 0.6, height = 6, seed = 1, film, ink = 17, inkReach = 0.2 }) => {
   const key = `${radius}|${height}|${seed}`;
   let geometry = pillarCache.get(key);
   if (!geometry) pillarCache.set(key, (geometry = pillarGeometry(radius, height, seed)));
-  const s = sway(film, { delay: 0.05 * hash2(seed, 3), overshoot: 0.2 }) * 0.035, puff = 1 - beatSquash(film, 0.05);
-  const matrix = new THREE.Matrix4().set(puff, 0, s, at[0], 0, puff, 0, at[1], 0, 0, 1, at[2], 0, 0, 0, 1);
+  const [s, t] = [0.035 * ownSway(film, seed, 4.2), 0.02 * ownSway(film, seed + 0.5, 5.1)], puff = 1 + 0.03 * ownSway(film, seed + 0.25, 3.1);
+  const matrix = new THREE.Matrix4().set(puff, 0, s, at[0], 0, puff, t, at[1], 0, 0, 1, at[2], 0, 0, 0, 1);
   return (
     <Ink id={ink} weight={1} reach={inkReach}>
       <mesh geometry={geometry} material={fleshSkin()} matrixAutoUpdate={false} matrix={matrix} castShadow receiveShadow />
@@ -183,10 +183,13 @@ const deepEyes = (ground: Ground): EyePair[] =>
     const x = 0.6 + (u - 0.5) * 0.783 * dist, y = dist - 4.3, z = 1.18 + 0.056 * dist + (0.5 - v) * 0.44 * dist;
     return { at: [x, y, Math.max(z, topAt(ground, x, y) + 0.6)], size: wide * 0.783 * dist, gap: lerp(2, 2.9, hash2(i, 5)), slant: lerp(2, 22, hash2(i, 6)), open: lerp(0.55, 0.95, hash2(i, 7)), yaw: 0 };
   });
-/** 眼睛各干各的：两三双在黑里一拍一窜地横着挪，右上那双从矮处慢慢站起来，别的各眨各的。order 同上表 */
+/** 眼睛各干各的：两三双在黑里横着溜过去，右上那双从矮处慢慢站起来，别的各眨各的。order 同上表 */
 const deepAct = (beat: number) => (i: number): { move: V3; lid: number } => {
-  // 一拍窜一截：拍前动身，拍上停住
-  const dart = (from: number, step: number) => step * [0, 1, 2, 3].reduce((sum, k) => sum + smoothstep(from + k - 0.34, from + k, beat), 0);
+  // 一路溜过去，时快时慢，中间不停；step 是一拍挪几米
+  const dart = (from: number, step: number) => {
+    const t = Math.max(0, beat - from + 0.5);
+    return step * smoothstep(0, 0.8, t) * (t - (0.55 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI));
+  };
   const blink = 1.45 + 0.37 * i + (i % 3) * 0.6, lid = smoothstep(0.05, 0.17, Math.abs(beat - blink));
   if (i === 0) return { move: [dart(1.5, 0.52), 0, 0.12 * Math.sin(beat * Math.PI) ** 2], lid };
   if (i === 1) return { move: [0, 0, lerp(-1.25, 0.25, smoothstep(1.2, 3.6, beat))], lid: 1 };

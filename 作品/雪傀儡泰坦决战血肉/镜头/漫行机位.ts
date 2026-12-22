@@ -12,14 +12,14 @@ export const walkWidth = (away * 36) / lens;
 /** 一拍一步，一步多远（米） */
 const strideM = 0.42;
 
-/** 主角在舞台 x 上的位置：一拍一步，落脚时停一下 */
+/** 主角在舞台 x 上的位置：一拍一步，落脚时慢一点，中间不停 */
 export const walkX = (clock: ShotClock, startFilm: number) => (stepAt(clock.film).travelled - stepAt(startFilm).travelled) * strideM;
 
 /** from、to：镜头开头和结尾，主角在画面的几分之几处 */
 /** low：抬高往下看，露出脚边和身后两米地（S03 的脚印） */
 export const walkCam = (clock: ShotClock, startFilm: number, from: number, to: number, low = false): Cam => {
-  // 镜头匀速平移，主角一顿一顿地走
+  // 镜头匀速平移，主角一步一步地走
   const steady = (clock.sec / 0.6491) * strideM;
   const x = steady - (lerp(from, to, clock.k) - 0.5) * walkWidth;
-  return liveCam(low ? { pos: [x, -away, 1.75], tgt: [x, 0, 0.98], lens: 38 } : { pos: [x, -away, 1.18], tgt: [x, 0, 1.42], lens }, clock.k, clock.film, { punch: 0.012, push: 0.02 });
+  return liveCam(low ? { pos: [x, -away, 1.75], tgt: [x, 0, 0.98], lens: 38 } : { pos: [x, -away, 1.18], tgt: [x, 0, 1.42], lens }, clock.k, clock.film, { push: 0.02 });
 };

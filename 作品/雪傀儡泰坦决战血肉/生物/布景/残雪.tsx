@@ -8,7 +8,8 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
 import { pixelBoxes, pixelTexture } from '../../角色/像素箱.ts';
 import { beatSec, hitPulse } from '../../手书/节拍.ts';
-import { sway } from '../../手书/摆动.ts';
+import { strain } from '../../角色/姿势.ts';
+import { ownSway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
 import { FruitPlant, JuiceBurst, LightMotes } from '../神果.tsx';
 import { beatIn, perform, type Cue } from '../戏.ts';
@@ -81,31 +82,30 @@ const around: readonly Sprout[] = [
 ];
 /** x、z 是手尖在哪（舞台坐标）；bend 是紫的那株被碰歪多少，shy 是绿的那株往旁边躲多少 */
 type PickPose = { x: number; z: number; bend: number; shy: number };
-const grab = { lead: 0.22, wind: 0.1, over: 0.12 };
-/** 手一拍一拍地探过来：第 2 拍伸进来停住，缩一下，第 3 拍碰到阴郁果，把它顶歪，第 4 拍一扯，果子跟着手离了枝 */
+/** 手一路探过来，第 3 拍碰到阴郁果，把它顶歪，再顺势一扯，果子跟着手离了枝 */
 const picking: readonly Cue<PickPose>[] = [
-  [1, { x: 0.86, z: 0.34 }],
-  [2, { x: 0.53, z: 0.38 }, grab],
-  [2.55, { x: 0.62, z: 0.36 }, { lead: 0.36, soft: true }],
-  [3, { x: 0.375, z: 0.425, bend: -0.3 }, grab],
-  [3.6, { x: 0.395, bend: -0.2, shy: -0.16 }, { lead: 0.4, soft: true }],
-  [4, { x: 0.5, z: 0.49, bend: 0.34 }, { lead: 0.16, wind: 0, over: 0.3 }],
-  [4.22, { bend: -0.22 }, { lead: 0.2, soft: true }],
-  [4.5, { x: 0.54, z: 0.52, bend: 0.06 }, { lead: 0.28, soft: true }],
+  [1, { x: 0.92, z: 0.34 }],
+  [3.05, { x: 0.375, z: 0.425 }, { lead: 2.2, wind: 0.02, over: 0.03 }],
+  [3.15, { bend: -0.3 }, { lead: 0.5, wind: 0 }],
+  [3.5, { shy: -0.16 }, { lead: 0.9, soft: true }],
+  [3.65, { x: 0.36, z: 0.415, bend: -0.24 }, { soft: true }],
+  [4.15, { x: 0.5, z: 0.49, bend: 0.3 }, { lead: 0.62, wind: 0.04 }],
+  [4.55, { bend: -0.1 }, { lead: 0.55, soft: true }],
+  [4.95, { x: 0.56, z: 0.53, bend: 0.03 }, { soft: true }],
 ];
-const gripped = 0.375, plucked = 3.86;
+const gripped = 0.375, plucked = 3.84;
 /** start 是这一镜第 1 拍（全片秒）：两株在那一下亮起来，手从那以后往里伸 */
 export const FruitPatch: React.FC<{ film: number; start: number }> = ({ film, start }) => {
   const geometry = useMemo(() => (ground ??= patchGround()), []);
   const t = film - start, beat = beatIn(film, start), at = (b: number) => start + (b - 1) * beatSec;
-  const lit = clamp01(t / 0.09) * (1 + 0.8 * Math.exp(-t / 0.35));
+  const lit = smoothstep(-0.04, 0.24, t) * (1 + 0.6 * Math.exp(-Math.max(0, t) / 0.4));
   const hand = perform<PickPose>({ x: 1.2, z: 0.36, bend: 0, shy: 0 }, picking, beat);
   // 够的时候手一直在抖
-  const shake = 0.007 * Math.sin(film * 31) * smoothstep(1.2, 1.8, beat) + 0.008 * sway(film, { delay: 0.05 });
+  const shake = 0.004 * strain(film, 1) * smoothstep(1.2, 2.4, beat) + 0.008 * ownSway(film, 5, 1.9);
   const tip: V3 = [hand.x - shake, -0.1, hand.z + shake];
-  const off = beat > plucked, pull: V3 = off ? [hand.x - gripped - hand.bend * 0.26, -0.03, hand.z - 0.425] : [0, 0, 0];
+  const off = smoothstep(plucked, plucked + 0.16, beat), pull: V3 = [off * (hand.x - gripped - hand.bend * 0.26), -0.03 * off, off * (hand.z - 0.425)];
   const berry: V3 = [plantSpots.malgrum[0] + 0.02, plantSpots.malgrum[1], plantSpots.malgrum[2] + 0.36];
-  const touch = 0.9 * hitPulse(film, at(3), 0.2) + 1.1 * hitPulse(film, at(4), 0.25);
+  const touch = 0.9 * hitPulse(film, at(3.05), 0.45, 0.2) + 1.1 * hitPulse(film, at(4), 0.5, 0.2);
   return (
     <>
       <mesh geometry={geometry} material={plainGlowMaterial()} receiveShadow castShadow />
@@ -113,7 +113,7 @@ export const FruitPatch: React.FC<{ film: number; start: number }> = ({ film, st
         <Sprouts list={around} film={film} groove={0.7} />
       </Ink>
       <FruitPlant kind="pleasant" at={plantSpots.pleasant} yaw={24} scale={0.46} film={film} glow={0.5 * lit} groove={0.7} bend={hand.shy} />
-      <FruitPlant kind="malgrum" at={plantSpots.malgrum} yaw={-18} scale={0.46} film={film} glow={0.5 * lit * (1 + 0.5 * touch)} groove={0.55} flip ink={21} bend={hand.bend} pull={pull} />
+      <FruitPlant kind="malgrum" at={plantSpots.malgrum} yaw={-18} scale={0.46} film={film} glow={0.5 * lit * (1 + 0.5 * touch)} groove={0.55} ink={21} bend={hand.bend} pull={pull} />
       <JuiceBurst kind="malgrum" at={[berry[0] + 0.12, berry[1] - 0.08, berry[2]]} dir={[0.5, -0.7, 0.7]} wide={0.9} hit={at(3)} film={film} scale={0.24} count={22} seed={5} />
       <JuiceBurst kind="malgrum" at={[berry[0], berry[1] - 0.05, berry[2] - 0.12]} dir={[0.2, -0.5, 1]} wide={1} hit={at(4)} film={film} scale={0.36} count={44} seed={6} />
       <LightMotes kind="pleasant" at={plantSpots.pleasant} radius={0.24} height={0.75} film={film} count={30} grain={[0.006, 0.016]} strength={clamp01(t / 0.3)} />

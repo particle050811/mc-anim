@@ -6,7 +6,7 @@ import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
-import { beatPulse, beatsAt, beatSec } from '../手书/节拍.ts';
+import { gustAt, gustSec } from '../手书/摆动.ts';
 
 /** 带种子的一批方片，顶点着色器自己摆位置 */
 const flecks = (count: number, seed: number) => {
@@ -32,12 +32,6 @@ void main() {
 }`;
 const overlay = (vertexShader: string, uniforms: Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({ vertexShader, fragmentShader: fleckFragment, uniforms: { uColor: { value: new THREE.Color() }, ...uniforms }, transparent: true, depthWrite: false, toneMapped: false });
-
-/** 风吹过几秒，拍点上快一截：和 手书/后期.ts 的 blownSec 同一条曲线的近似，只求拍点一起涌 */
-const gustSec = (film: number) => {
-  const b = beatsAt(film), f = b - Math.floor(b);
-  return film + 0.7 * beatSec * ((1 - Math.exp(-5 * f)) / 5 - f * 0.1987);
-};
 
 // 位置、大小、快慢都按画幅算（画宽 = 1），不按米：真按每秒三十几米横着刮，贴镜头的一片一帧就跨掉小半个画面，只露一两帧，看着是一闪一闪的白条（用户两次说过「疯狂闪烁」）。
 // 最快一帧走画宽的 3%，一片从进画到出画半秒往上；身长比一帧的位移长，前后两帧叠得上一截，眼睛才跟得住。
@@ -94,7 +88,7 @@ export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, 
 };
 
 const driftVertex = /* glsl */ `
-attribute vec4 aSeed; uniform float uSec; uniform vec3 uSpan; uniform float uWind; uniform float uSize; uniform float uSwirl; uniform float uBeat;
+attribute vec4 aSeed; uniform float uSec; uniform vec3 uSpan; uniform float uWind; uniform float uSize; uniform float uSwirl; uniform float uGust;
 varying vec2 vAt; varying vec4 vTone; varying vec2 vShape;
 void main() {
   // 每粒沿一股风从上风头走到下风头，股里再打旋；股比粒少得多，看着才是一缕缕的
@@ -112,7 +106,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vAt = position.xy;
   vShape = vec2( step( 0.4, aSeed.z ), 0.08 );
-  vTone = vec4( vec3( 0.75 + 0.35 * aSeed.z ), smoothstep( 0.0, 0.12, t ) * ( 1.0 - smoothstep( 0.6, 1.0, t ) ) * ( 0.7 + 0.3 * uBeat ) );
+  vTone = vec4( vec3( 0.75 + 0.35 * aSeed.z ), smoothstep( 0.0, 0.12, t ) * ( 1.0 - smoothstep( 0.6, 1.0, t ) ) * ( 0.7 + 0.3 * uGust ) );
 }`;
 export type SpindriftProps = {
   at: V3;
@@ -135,7 +129,7 @@ export type SpindriftProps = {
 };
 export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, span = 40, height = 14, deep = span * 0.7, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector3() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uBeat: { value: 0 } }));
+    const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector3() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uGust: { value: 0 } }));
     m.frustumCulled = false;
     m.renderOrder = 30;
     return m;
@@ -150,7 +144,7 @@ export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, spa
   u.uWind!.value = wind;
   u.uSize!.value = size;
   u.uSwirl!.value = swirl;
-  u.uBeat!.value = beatPulse(film, 5);
+  u.uGust!.value = gustAt(film);
   u.uColor!.value.set(color).multiplyScalar(strength);
   return (
     <group position={at} rotation={[0, 0, (heading * Math.PI) / 180]}>

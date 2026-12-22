@@ -92,21 +92,15 @@ const out = ([x, y, z]: V3): V3 => {
 };
 /** near 是果子离嘴多近（负的是举远），nod 低头几度，tilt 往左歪几度 */
 type EatPose = { near: number; nod: number; tilt: number; squash: number; spread: number };
-const chomp = { lead: 0.14, wind: 0, over: 0.12 }, loose = { lead: 0.14, soft: true };
-/** 第 1 拍咬一口，扯开，一下一下地嚼（和 镜头.ts 的 chews 对着），往后一仰蓄足了，第 3 拍整个头砸上去咬第二口，第 4 拍光从里头冲出来，头往后仰、手撒开 */
+/** 第 1 拍咬一口，扯开，嚼一下（和 镜头.ts 的 chewAt 对着），往后仰，第 3 拍整个头压上去咬第二口，第 4 拍光从里头冲出来，头往后仰、手撒开。一个接一个连着，中间不停 */
 const eating: readonly Cue<EatPose>[] = [
-  [1, { near: 0.8, nod: 7 }, { lead: 0.3, wind: 0.3, over: 0 }],
-  [1.45, { near: -0.1, nod: -7, tilt: -4 }, { lead: 0.32, soft: true }],
-  [1.7, { nod: 6, tilt: 5, squash: -0.05 }, chomp],
-  [1.84, { nod: -1, squash: 0.015 }, loose],
-  [2, { nod: 7, tilt: -5, squash: -0.06 }, chomp],
-  [2.18, { nod: -1, squash: 0.015 }, loose],
-  [2.35, { nod: 6, tilt: 4, squash: -0.05 }, chomp],
-  [2.74, { near: -0.55, nod: -16, tilt: 0, squash: 0.03 }, { lead: 0.32, soft: true }],
-  [3, { near: 1.2, nod: 12, squash: -0.04 }, { lead: 0.16, wind: 0, over: 0 }],
-  [3.4, { near: 0.35, nod: -2, squash: 0 }, { lead: 0.28, soft: true }],
-  [3.6, { nod: 6, tilt: -5, squash: -0.05 }, chomp],
-  [4, { near: -0.5, nod: -17, tilt: 3, squash: 0.04, spread: 1 }, { lead: 0.3, wind: 0.2, over: 0.1 }],
+  [1.1, { near: 0.8, nod: 7 }, { lead: 0.85, wind: 0.05, over: 0.03 }],
+  [1.7, { near: -0.1, nod: -6, tilt: -4 }, { soft: true }],
+  [2.08, { nod: 5, tilt: 4, squash: -0.035 }, { wind: 0, over: 0.04 }],
+  [2.62, { near: -0.5, nod: -10, tilt: 0, squash: 0.03 }, { soft: true }],
+  [3.06, { near: 1.15, nod: 9, squash: -0.04 }, { wind: 0, over: 0.03 }],
+  [3.55, { near: 0.35, nod: 0, tilt: -4, squash: 0 }, { soft: true }],
+  [4.3, { near: -0.5, nod: -14, tilt: 3, squash: 0.04, spread: 1 }, { wind: 0.05, over: 0.05 }],
 ];
 /** start 是第 1 拍；first、second 是两口落下的全片秒；glow 是南瓜里的光 0～1 */
 export const EatingSet: React.FC<{ film: number; start: number; first: number; second: number; glow: number }> = ({ film, start, first, second, glow }) => {
@@ -116,7 +110,7 @@ export const EatingSet: React.FC<{ film: number; start: number; first: number; s
   r.lit.color.setScalar(0.03 + 1.9 * flicker);
   const { near, nod, tilt, squash, spread } = perform<EatPose>({ near: 0.2, nod: 0, tilt: 0, squash: 0, spread: 0 }, eating, beatIn(film, start));
   // 第二口比第一口猛一倍多：头砸下去更深，汁溅得更多更远
-  const hits = 0.7 * hitPulse(film, first, 0.13) + 1.8 * hitPulse(film, second, 0.15);
+  const hits = 0.6 * hitPulse(film, first + 0.04, 0.3, 0.14) + 1.3 * hitPulse(film, second + 0.04, 0.35, 0.16);
   const bites = film >= second ? 2 : film >= first ? 1 : 0;
   const a = sway(film), gap = lerp(0.36, 0.17, near), up = lerp(1.41, 1.45, near);
   const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [a * 0.6, a * 0.6 + tilt * 0.3, a + tilt], pitch: [2, 2 + 0.2 * nod, 3 + nod - 3 * hits], left: { raise: 13 + 9 * near, swing: 103 + 6 * near - 16 * spread }, right: { raise: 13 + 9 * near, swing: 103 + 6 * near - 16 * spread }, squash: squash - 0.015 * hits };

@@ -36,6 +36,8 @@ export const lightUniforms = {
 
 /** 山跟着拍子摆（布光的 heave）。xyz 是山脚中心、w 是摆满的高度；range 是全摆、不动的半径和往外鼓多少 */
 export const heaveUniforms = { hdHeaveAt: { value: new THREE.Vector4(0, 0, 0, 1) }, hdHeaveShift: v3(), hdHeaveRange: v3() };
+/** 不跟着山动的东西用这份，摆幅恒为零 */
+const stillUniforms: typeof heaveUniforms = { hdHeaveAt: { value: new THREE.Vector4(0, 0, 0, 1) }, hdHeaveShift: v3(), hdHeaveRange: { value: new THREE.Vector3(0, 1, 0) } };
 const heavePars = /* glsl */ `
 uniform vec4 hdHeaveAt; uniform vec3 hdHeaveShift; uniform vec3 hdHeaveRange;
 varying vec3 vHdHeave;
@@ -46,8 +48,8 @@ vec3 hdHeave( vec3 p ) {
   vec2 swell = d / max( r, 12.0 ) * hdHeaveRange.z * smoothstep( 0.0, 0.25, h );
   return near * ( hdHeaveShift * pow( h, 1.5 ) + vec3( swell.x, 0.0, swell.y ) );
 }`;
-const patchHeave = (shader: AnyShader) => {
-  Object.assign(shader.uniforms, heaveUniforms);
+const patchHeave = (shader: AnyShader, still: boolean) => {
+  Object.assign(shader.uniforms, still ? stillUniforms : heaveUniforms);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${heavePars}`)
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -203,16 +205,16 @@ const patchTone = (source: THREE.Material, shader: AnyShader, seeThrough: boolea
   shader.fragmentShader = f;
 };
 
-type Variants = { tone?: THREE.Material; aux: Map<string, THREE.Material> };
+type Variants = { tone: Map<boolean, THREE.Material>; aux: Map<string, THREE.Material> };
 const table = new WeakMap<THREE.Material, Variants>();
 const variantsOf = (m: THREE.Material) => {
   let entry = table.get(m);
   if (!entry) {
-    const fresh: Variants = { aux: new Map() };
+    const fresh: Variants = { tone: new Map(), aux: new Map() };
     entry = fresh;
     table.set(m, fresh);
     m.addEventListener('dispose', () => {
-      fresh.tone?.dispose();
+      for (const v of fresh.tone.values()) v.dispose();
       for (const v of fresh.aux.values()) v.dispose();
     });
   }
@@ -236,7 +238,7 @@ const syncVariant = (from: THREE.Material, to: THREE.Material) => {
   return to;
 };
 
-const cloneWith = (m: THREE.Material, tag: string, patch: (shader: AnyShader) => void) => {
+const cloneWith = (m: THREE.Material, tag: string, still: boolean, patch: (shader: AnyShader) => void) => {
   const v = m.clone();
   v.toneMapped = false;
   (v as THREE.MeshBasicMaterial).fog = false;
@@ -244,23 +246,24 @@ const cloneWith = (m: THREE.Material, tag: string, patch: (shader: AnyShader) =>
     m.onBeforeCompile(shader, renderer);
     patch(shader);
     // 最后打，插在别的顶点改动前面
-    patchHeave(shader);
+    patchHeave(shader, still);
   };
   v.customProgramCacheKey = () => `${m.customProgramCacheKey()}|手书${tag}`;
   return v;
 };
 
-export const toneVariant = (m: THREE.Material) => {
-  const entry = variantsOf(m);
-  entry.tone ??= cloneWith(m, m.transparent ? '彩透' : '彩', (shader) => patchTone(m, shader, m.transparent));
-  return syncVariant(m, entry.tone);
+export const toneVariant = (m: THREE.Material, still = false) => {
+  const { tone } = variantsOf(m);
+  if (!tone.has(still)) tone.set(still, cloneWith(m, m.transparent ? '彩透' : '彩', still, (shader) => patchTone(m, shader, m.transparent)));
+  return syncVariant(m, tone.get(still)!);
 };
 
 /**
  * 描边标记：号不同（1～30 的整数）的物体之间描外轮廓；weight 是粗细 0～1；reach 是布光里描边远近的倍数，大块头（血肉巨山、泰坦）给大些，远了也有线；
- * unit 是它一块料有多大（米）：地形、小雪傀儡是 1，放大 24 倍的泰坦是 24。线宽不超过一块料在画面上的八分之一，远处台阶才不会糊成一片黑
+ * unit 是它一块料有多大（米）：地形、小雪傀儡是 1，放大 24 倍的泰坦是 24。线宽不超过一块料在画面上的八分之一，远处台阶才不会糊成一片黑；
+ * still = 不跟着山摆（布光的 heave）。山摆是按离山轴多近来挪的，天上的雪阵横跨那条边界，里圈动、外圈不动，圆会被拽歪
  */
-export type InkTag = { id: number; weight: number; reach: number; unit: number };
+export type InkTag = { id: number; weight: number; reach: number; unit: number; still?: boolean };
 /** 布光里的描边远近：多远开始变细、多远没有（米）；z 是离镜头 1 米处 1 米占几个描边宽 */
 export const inkFade = { value: new THREE.Vector3(10, 30, 1) };
 
@@ -268,11 +271,11 @@ export const inkFade = { value: new THREE.Vector3(10, 30, 1) };
 const plantWeight = (m: THREE.Material) => (m.customProgramCacheKey().startsWith('体素-花草') ? 0.35 : 1);
 export const auxVariant = (m: THREE.Material, tag: InkTag) => {
   const entry = variantsOf(m);
-  const key = `${tag.id}|${tag.weight}|${tag.reach}|${tag.unit}`;
+  const key = `${tag.id}|${tag.weight}|${tag.reach}|${tag.unit}|${tag.still ? '定' : ''}`;
   let v = entry.aux.get(key);
   if (!v) {
     const uniform = { value: new THREE.Vector4(tag.id, tag.weight * plantWeight(m), tag.reach, tag.unit) };
-    v = cloneWith(m, '辅', (shader) => {
+    v = cloneWith(m, '辅', !!tag.still, (shader) => {
       shader.uniforms.hdInk = uniform;
       shader.uniforms.hdInkFade = inkFade;
       let f = shader.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform vec4 hdInk; uniform vec3 hdInkFade;');

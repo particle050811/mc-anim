@@ -1,5 +1,5 @@
 // S12 血浪：几十米高的血肉巨浪像一张嘴，从它头顶合下来。
-// 第 1 拍浪头悬着，牙一颗颗龇出来，浪里的眼睛一只接一只转过来；第 2 拍上颚往下猛地一沉，触手从浪头上探下来；第 3 拍前先往后一吸，正拍咬死，黑红冲击帧；第 4 拍全黑里那颗红心碎成半颗。
+// 浪头一路往下压，牙一颗颗龇出来，浪里的眼睛一只接一只转过来，触手从浪头上探下来；第 3 拍咬死，黑红冲击帧；第 4 拍全黑里那两颗红心碎得只剩半颗。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
@@ -13,9 +13,9 @@ import { mountainDusk } from '../S09-血肉巨山/镜头.ts';
 export const stand: V3 = [2, -7, 0];
 const from = ([x, y, z]: V3): V3 => [stand[0] + x, stand[1] + y, stand[2] + z];
 export const waveLunge = beatAt(12, 2), waveHit = beatAt(12, 3), heartBreak = beatAt(12, 4);
-/** 浪脚离主角多远、压到哪一步：开场慢慢压过来，第 2 拍沉一截，咬之前先往回一吸，第 3 拍咬死 */
+/** 浪脚离主角多远、压到哪一步：一路压过来，第 2 拍前后沉得最快，咬之前往回吸一点，第 3 拍咬死 */
 export const waveMotion = (film: number) => {
-  const creep = smoothstep(beatAt(12) - 0.1, waveLunge, film), lunge = smoothstep(waveLunge - 0.13, waveLunge, film), inhale = smoothstep(waveHit - 0.3, waveHit - 0.14, film), snap = clamp01((film - waveHit + 0.14) / 0.14) ** 2.2;
+  const creep = smoothstep(beatAt(12) - 0.1, waveLunge, film), lunge = smoothstep(waveLunge - 0.32, waveLunge + 0.14, film), inhale = smoothstep(waveHit - 0.56, waveHit - 0.28, film), snap = clamp01((film - waveHit + 0.36) / 0.36) ** 2.2;
   return {
     y: 66 - 3 * creep - 7 * lunge + 2.5 * inhale * (1 - snap) - 9.5 * snap,
     progress: 0.6 + 0.08 * creep + 0.26 * lunge - 0.08 * inhale * (1 - snap) + 0.14 * snap,
@@ -30,7 +30,7 @@ export default defineShot({
   terrain: fleshLand,
   stage: stages.wave,
   frame: (clock) => {
-    const hit = clock.film - waveHit, lunge = hitPulse(clock.film, waveLunge, 0.2), over = smoothstep(waveLunge - 0.1, waveHit, clock.film);
+    const hit = clock.film - waveHit, lunge = hitPulse(clock.film, waveLunge, 0.45, 0.3), over = smoothstep(waveLunge - 0.1, waveHit, clock.film);
     const look = flashIn(
       mixLook(mountainDusk, {
         sun: { dir: [-0.3, -0.7, 0.5], color: '#ffb8a4', strength: 0.95 },
@@ -50,7 +50,7 @@ export default defineShot({
     );
     const struck = impactIn(look, hit, redImpact);
     return {
-      cam: liveCam({ pos: from([0, -9, 0.7]), tgt: from([0, 6, lerp(6.6, 5.4, over)]), lens: 22 }, clock.k, clock.film, { punch: 0.035, weak: 0.9, push: 0.1, hits: [waveLunge, waveHit], shake: 0.4 }),
+      cam: liveCam({ pos: from([0, -9, 0.7]), tgt: from([0, 6, lerp(6.6, 5.4, over)]), lens: 22 }, clock.k, clock.film, { push: 0.1, hits: [waveHit], shake: 0.4 }),
       look: hit > 7 / 60 ? mixLook(struck, { grade: { black: Math.min(1, (hit - 7 / 60) / 0.035) } }) : struck,
     };
   },

@@ -11,7 +11,7 @@ export default defineShot({
   terrain: null,
   frame: (clock) => {
     return {
-      cam: liveCam({ pos: [0.15, -1.75, 0.5], tgt: [0.02, 0, 0.36], lens: 48 }, clock.k, clock.film, { punch: 0.012, push: 0.1 }),
+      cam: liveCam({ pos: [0.15, -1.75, 0.5], tgt: [0.02, 0, 0.36], lens: 48 }, clock.k, clock.film, { push: 0.1 }),
       look: flashIn(
         lightFruits(mixLook(redDark, {
           sky: { top: '#0a0a18', horizon: '#1c1030', bottom: '#080410', stars: 0 },

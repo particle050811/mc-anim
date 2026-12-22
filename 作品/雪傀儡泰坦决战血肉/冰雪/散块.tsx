@@ -61,14 +61,19 @@ export type BlocksProps = {
   /** 一块料有多大（米），管描边粗细 */
   unit?: number;
   shadow?: boolean;
+  /** 真 = 不跟着山摆 */
+  still?: boolean;
+  /** 从第几个顶点序号画起，前面的不画（冰枪从阵心往外长时，还没出来的那截） */
+  from?: number;
 };
-export const Blocks: React.FC<BlocksProps> = ({ max, draw, geometry, material, id = 22, weight = 0.8, reach = 4, unit = 1, shadow = true }) => {
+export const Blocks: React.FC<BlocksProps> = ({ max, draw, geometry, material, id = 22, weight = 0.8, reach = 4, unit = 1, shadow = true, still = false, from = 0 }) => {
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(shell(geometry ?? cube(), max), material ?? iceMaterial(), max);
     m.frustumCulled = false;
     return m;
   }, [geometry, material, max]);
   useEffect(() => () => mesh.dispose(), [mesh]);
+  mesh.geometry.setDrawRange(from, Infinity);
   mesh.castShadow = shadow;
   mesh.receiveShadow = true;
   const matrices = mesh.instanceMatrix.array as Float32Array;
@@ -104,7 +109,7 @@ export const Blocks: React.FC<BlocksProps> = ({ max, draw, geometry, material, i
   mesh.instanceMatrix.needsUpdate = true;
   mesh.geometry.attributes.iLook!.needsUpdate = true;
   return (
-    <Ink id={id} weight={weight} reach={reach} unit={unit}>
+    <Ink id={id} weight={weight} reach={reach} unit={unit} still={still}>
       <primitive object={mesh} />
     </Ink>
   );

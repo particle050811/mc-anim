@@ -1,4 +1,4 @@
-// 钉住三件用户会骂的事：正拍上到位、踩着的脚不滑、蹦跳落地正好在地上。
+// 钉住几件用户会骂的事：动作连着走不急停、踩着的脚不滑、蹦跳落地正好在地上。
 import { describe, expect, it } from 'vitest';
 import { leap, perform, stride, waddle, type Leaps, type Steps } from './戏.ts';
 
@@ -7,17 +7,18 @@ const beats = Array.from({ length: 401 }, (_, i) => 1 + i * 0.01);
 describe('perform', () => {
   const rest = { neck: 0, jaw: 0 };
   const cues = [[2, { neck: 40 }], [3, { neck: -20, jaw: 30 }]] as const;
-  it('正拍上正好到位，没写的量不动', () => {
-    expect(perform(rest, cues, 2).neck).toBeCloseTo(40);
-    expect(perform(rest, cues, 3)).toEqual({ neck: expect.closeTo(-20), jaw: expect.closeTo(30) });
-    expect(perform(rest, cues, 2.2).jaw).toBe(0);
+  it('写的那一拍上到位，没写的量不动', () => {
+    expect(Math.abs(perform(rest, cues, 2).neck - 40)).toBeLessThan(0.4);
+    expect(perform(rest, cues, 3)).toEqual({ neck: expect.closeTo(-20, 0), jaw: expect.closeTo(30) });
+    expect(perform(rest, cues, 1.8).jaw).toBe(0);
   });
-  it('到位前先往反方向收，到位后冲过头', () => {
-    expect(perform(rest, cues, 1.73).neck).toBeLessThan(0);
-    expect(perform(rest, cues, 2.1).neck).toBeGreaterThan(40);
+  it('两个姿势之间一直在动，没有定住的一截', () => {
+    const still = beats.filter((b) => b > 1.3 && b < 2.9 && Math.abs(perform(rest, cues, b + 0.02).neck - perform(rest, cues, b).neck) < 0.05);
+    // 只有折返那一下会慢到接近零
+    expect(still.length).toBeLessThan(8);
   });
   it('相邻百分之一拍之间不跳', () => {
-    for (const b of beats) expect(Math.abs(perform(rest, cues, b + 0.01).neck - perform(rest, cues, b).neck)).toBeLessThan(8);
+    for (const b of beats) expect(Math.abs(perform(rest, cues, b + 0.01).neck - perform(rest, cues, b).neck)).toBeLessThan(2);
   });
 });
 

@@ -1,4 +1,4 @@
-// S11 一颗雪球：它抡圆了胳膊把雪球甩向山顶那只眼睛；切成巨眼特写，雪球在眼边「啪」地溅开一小摊白，眼皮猛地一眨，再睁开时雪还挂在眼珠上往下淌；眼珠慢慢瞟了一眼，第 3 拍转过来盯住镜头。
+// S11 一颗雪球：它抡圆了胳膊把雪球甩向山顶那只眼睛；切成巨眼特写，雪球在眼边「啪」地溅开一小摊白，眼皮一眨，再睁开时雪还挂在眼珠上往下淌；眼珠慢慢瞟了一眼，第 3 拍转过来盯住镜头。
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
@@ -25,7 +25,7 @@ const stand = { at: throwerAt, yaw: 172 };
 const hurl = (film: number): GolemPose => {
   const p = throwPose(film, release), more = 1.35;
   const pitch = p.pitch!.map((x) => x * 1.7) as [number, number, number], twist = -(p.twist ?? 0) * more;
-  return { ...p, pitch: [pitch[0], pitch[1], pitch[2] - 14], roll: [twist * 0.12, twist * 0.1, 0], twist, headYaw: 14 - twist * 0.6, left: p.right!, right: p.left!, hop: 0.16 * hitPulse(film, release, 0.12) };
+  return { ...p, pitch: [pitch[0], pitch[1], pitch[2] - 14], roll: [twist * 0.12, twist * 0.1, 0], twist, headYaw: 14 - twist * 0.6, left: p.right!, right: p.left!, hop: 0.14 * hitPulse(film, release, 0.25, 0.14) };
 };
 const hand = stickTip(stand, hurl(release), 'left');
 const snow = [greyTint('#ffffff'), greyTint('#e4f1ff'), greyTint('#bcd8fb')] as const;
@@ -99,13 +99,13 @@ const picture: ShotPicture = {
         </>
       );
     }
-    const t = film - snowballHit, turn = smoothstep(stareBeat - 0.08, stareBeat, film);
-    // 眨：打中就猛地合死，停三帧，再一点点睁开；第 3 拍盯过来时瞪得最圆
-    const shut = smoothstep(0, 0.05, t) * (1 - smoothstep(0.12, 0.34, t)), sting = hitPulse(film, stareBeat, 0.18);
+    const t = film - snowballHit, turn = smoothstep(stareBeat - 0.34, stareBeat + 0.06, film);
+    // 眨：打中就合上，再一点点睁开；第 3 拍盯过来时瞪得最圆
+    const shut = smoothstep(-0.03, 0.09, t) * (1 - smoothstep(0.12, 0.46, t)), sting = hitPulse(film, stareBeat, 0.4, 0.22);
     // 睁开后先往被打的那边瞟一眼
-    const glance = smoothstep(0.2, 0.3, t) * (1 - turn);
+    const glance = smoothstep(0.16, 0.5, t) * (1 - turn);
     const eyeball: V3 = [closeEye[0], closeEye[1] - 4, closeEye[2]], struck: V3 = [eyeball[0] + splatAt[0], eyeball[1] - 5.5, eyeball[2] + splatAt[1]];
-    const early = clamp01(-t / 0.05), late = smoothstep(rageBeat - 0.08, rageBeat, film), rage = hitPulse(film, rageBeat, 0.2);
+    const early = clamp01(-t / 0.05), late = smoothstep(rageBeat - 0.32, rageBeat + 0.1, film), rage = hitPulse(film, rageBeat, 0.45, 0.26);
     return (
       <>
         <FangCrown

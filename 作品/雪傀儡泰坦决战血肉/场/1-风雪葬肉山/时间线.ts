@@ -1,5 +1,5 @@
 // 1-风雪葬肉山 场时间线：全片一条，切点全落在配乐 BAIXO XEQUE 的拍上（手书/节拍.ts），事件名对着分镜的镜头。
-// 幕：漫行（1–4 小节）｜对峙（5–12，高潮一）｜双果（13–16，间奏）｜决战（17–22，高潮二，两拍一切）｜埋葬（23–24）｜雪山尾声（25 小节起，留到配乐之后约 3 秒风声）。
+// 幕：漫行（1–4 小节）｜对峙（5–12，高潮一）｜双果（13–16，间奏）｜决战（17–22，高潮二，两拍一切）｜埋葬（23–24）｜雪山尾声（25 小节起，配乐一路远去，最后只剩风声）。
 import { defineSceneTimeline } from '@engine/段/窗口段.ts';
 import { beatAt, filmSec } from '../../手书/节拍.ts';
 
@@ -66,6 +66,8 @@ export default defineSceneTimeline({
   // 配乐是主角，音效只压在切点和重击上，比配乐低一截；风声从泰坦现身响到片尾，配乐收了它还在
   sound: [
     { asset: '配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE', name: '主配乐', 在: 'filmStart', end: 'filmEnd', loudness: -15 },
+    // 原曲在雪山出来那一拍一收就没声：接上它自己的间奏，越来越闷、越来越远，淡到只剩风（用户 12-22）。增益和主配乐一样
+    { asset: '配乐/雪傀儡泰坦决战血肉-远去尾声', name: '配乐远去', 在: 'snowMountain', end: 'filmEnd', 增益: 0.7079 },
     ...walk.map(([bar, beat, step], i) => hit(`${step}`, `脚步${i + 1}`, beatAt(bar, beat), i < 4 ? -19 : -16)),
     hit(shared('entity.cow.ambient.1'), '远处的牛转头看它', beatAt(2, 3), -17, { 速率: 0.68 }),
     hit('biomancy.entity.flesh_blob.ambient.1', '酸液池', beatAt(3, 2), -17),
@@ -112,7 +114,7 @@ export default defineSceneTimeline({
     hit(shared('efn.whoosh_heavy_1'), '浪头扑下来', beatAt(12, 2) - 0.1, -9, { 速率: 0.75 }),
     hit('entity.generic.explode.1', '血浪砸中', beatAt(12, 3), -5, { stop: beatAt(13) }),
     hit(shared('entity.evoker_fangs.attack'), '满嘴牙合上', beatAt(12, 3) - 0.02, -8, { 速率: 0.65 }),
-    hit(shared('block.glass.hit.6'), '心碎成半颗', beatAt(12, 4), -14),
+    hit(shared('block.glass.hit.6'), '两颗心碎剩半颗', beatAt(12, 4), -14),
     hit(shared('block.powder_snow.break.1'), '抽了一下', beatAt(13, 2), -20),
     hit(shared('block.powder_snow.break.2'), '撑起来，雪往下掉', beatAt(13, 3), -17),
     hit('block.snow.break.1', '手一滑摔回去', beatAt(13, 4), -13),
@@ -120,7 +122,7 @@ export default defineSceneTimeline({
     hit(shared('block.amethyst_block.hit.3'), '枝条手碰到果子', beatAt(14, 3), -17),
     hit(shared('block.growing_plant.crop'), '摘下阴郁果', beatAt(14, 4), -12),
     hit('entity.generic.eat.1', '第一口', beatAt(15), -9),
-    ...[1.7, 2, 2.35].map((beat, i) => hit(`entity.generic.eat.${i + 1}`, `嚼${i + 1}`, beatAt(15, beat), -15)),
+    ...[1.55, 2.08].map((beat, i) => hit(`entity.generic.eat.${i + 1}`, `嚼${i + 1}`, beatAt(15, beat), -15)),
     hit('entity.generic.eat.2', '第二口', beatAt(15, 3), -7),
     hit('block.glass.break.1', '左眼亮', beatAt(16) + 0.12, -16),
     hit('block.glass.break.2', '右眼亮', beatAt(16, 2), -14),
@@ -144,7 +146,6 @@ export default defineSceneTimeline({
     hit('entity.generic.explode.2', '冰锥扎进巨山', beatAt(19), -5),
     hit('block.glass.break.1', '冰锥再进一截', beatAt(19, 2), -7),
     hit('biomancy.flesh_block.hit.2', '触手缠住', beatAt(19, 3), -7),
-    hit('biomancy.flesh_block.hit.4', '又勒紧一圈', beatAt(19, 3.5), -11),
     hit('block.glass.break.2', '触手冻碎', beatAt(19, 4), -6),
     hit(shared('efn.whoosh_heavy_4'), '挣开的手臂甩过头顶', beatAt(19, 4), -11),
     hit('entity.generic.explode.3', '两浪对撞', beatAt(20), -4),
@@ -161,14 +162,14 @@ export default defineSceneTimeline({
     hit('entity.generic.explode.4', '炸断右臂', beatAt(22, 3), -3),
     hit(shared('cataclysm.remnant_stomp'), '膝盖一软，单手撑住', beatAt(22, 4) + 0.02, -10),
     hit('entity.warden.roar.5', '巨山又睁眼', beatAt(23), -10, { stop: beatAt(23, 3) }),
-    hit(shared('efn.whoosh_heavy_2'), '扑向巨山', beatAt(23, 2) + 0.1, -10, { 速率: 0.75 }),
+    hit(shared('efn.whoosh_heavy_2'), '扑向巨山', beatAt(23, 2) - 0.02, -10, { 速率: 0.75 }),
     hit(shared('block.powder_snow.break.5'), '砸在獠牙冠上', beatAt(23, 2) + 0.5, -9, { 速率: 0.6 }),
-    hit(shared('block.wood.hit.5'), '枝条手箍紧', beatAt(23, 3) + 0.14, -11, { 速率: 0.7 }),
+    hit(shared('block.wood.hit.5'), '枝条手箍紧', beatAt(23, 3) + 0.3, -11, { 速率: 0.7 }),
     hit('block.glass.break.2', '霜爬上眼珠', beatAt(23, 4), -8),
     hit('entity.lightning_bolt.thunder.3', '天塌', beatAt(24), -4),
     hit(shared('cataclysm.remnant_tail_slam_3'), '左边的雪浪扣下来', beatAt(24, 2), -8),
     hit(shared('cataclysm.remnant_shockwave'), '右边的雪浪扣上去', beatAt(24, 2) + 0.24, -9, { 速率: 0.7 }),
-    hit('block.snow.break.4', '最后一条缝合上', beatAt(24, 4), -6),
-    hit(shared('block.powder_snow.break.3'), '雪压实', beatAt(24, 4) + 0.05, -9, { 速率: 0.55 }),
+    hit('block.snow.break.4', '最后一条缝合上', beatAt(24, 4.6), -6),
+    hit(shared('block.powder_snow.break.3'), '雪压实', beatAt(24, 4.6) + 0.05, -9, { 速率: 0.55 }),
   ],
 });

@@ -1,12 +1,11 @@
-// S22b 炸断：爆炸已经发生。泰坦右臂和半边肩膀没了，上身被掀得拧过去；第 4 拍膝盖一软、单手按进雪里撑住。南瓜裂成三瓣还勉强拼着，碎冰往镜头飞；巨山塌了半个头，还活着。
+// S22b 炸断：爆炸已经发生。泰坦右臂和半边肩膀没了，上身被掀得拧过去，接着一软、单手按进雪里撑住。南瓜裂成三瓣还勉强拼着，碎冰往镜头飞；巨山塌了半个头，还活着。
 import { lerp, linearstep } from '@engine/core/数学.ts';
-import { joltAt } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow } from '../../冰雪/暴风雪.tsx';
 import { FrostRays, IceBurst } from '../../冰雪/碎冰.tsx';
 import type { V3 } from '@engine/core/坐标.ts';
 import { battleMountain } from '../../地点/巨山.ts';
-import { beatAt } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../手书/节拍.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
@@ -20,8 +19,8 @@ const shoulder: V3 = [first.at[0] - 9, first.at[1] - 4, first.at[2] + 31];
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const t = sec + 0.22, stand = standAt(film), pose = titanAt(film), wake = joltAt(film, beatAt(22, 4.5), 0.3, 0.12);
-    const lit = 0.9 - 0.35 * joltAt(film, buckleAt + 0.06, 0.25, 0.08) + 0.25 * wake;
+    const t = sec + 0.22, stand = standAt(film), pose = titanAt(film), wake = hitPulse(film, beatAt(22, 4.5), 0.42, 0.24);
+    const lit = 0.9 - 0.35 * hitPulse(film, buckleAt + 0.06, 0.35, 0.16) + 0.25 * wake;
     return (
       <>
         <SnowRamp />

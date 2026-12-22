@@ -2,11 +2,11 @@
 // 上面鼓方块泡泡，拍点上破开、溅几滴；边上一圈肉唇，挡在里面的一侧被照绿。亮度大于 1，泛光由画布做；照到别处的绿光用 补光.ts 的 acidLamps 写进 look.lamps。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import { beatPulse, beatSec, beatsAt } from '../手书/节拍.ts';
+import { ownSway } from '../手书/摆动.ts';
+import { beatSec, beatsAt } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
 import type { AcidPoolSpec } from './补光.ts';
 import { Swarm } from './方块群.tsx';
@@ -152,8 +152,8 @@ export const AcidPool: React.FC<AcidPoolProps> = ({ at, size, seed = 1, level = 
   );
   const acid = useMemo(() => makeAcidMaterial(), []);
   useEffect(() => () => acid.material.dispose(), [acid]);
-  acid.step.value = Math.floor(beatsAt(film) * 8);
-  acid.beat.value = beatPulse(film, 4);
+  acid.step.value = film * 12.3;
+  acid.beat.value = 0.4 + 0.3 * ownSway(film, seed, 3);
   acid.bright.value = bright;
   const z = at[2] + level;
   const live = Math.round(sites.length * bubbles);

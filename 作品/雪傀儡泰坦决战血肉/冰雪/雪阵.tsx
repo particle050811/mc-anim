@@ -1,11 +1,11 @@
-// 雪阵：天上展开的六角雪花大阵，全是方块；四圈一圈套一圈反着转，每拍转一格、转完定住。冰枪从阵心落下来，比山还粗。
-// 图样按六角对称在格子上算一次，每圈一批实例，展开时从阵心往外一块块翻上来。S21a 看展开和落下，S21b 冰枪已经插在山里，IceCracks 沿表面爬开。
+// 雪阵：天上展开的六角雪花大阵，全是方块。整张在一个平面上、当一整块匀速慢转，从阵心往外一格格亮出来。冰枪从阵心落下来，比山还粗。
+// 阵面要和画面平行（normal 给镜头的反方向），投影出来才是正圆。分圈错开深浅、各转各的、一拍甩一格，看着是整张在扭（用户 12-22「魔法阵居然也扭曲变形，感觉有点诡异」）。
+// S21a 看展开和落下，S21b 冰枪已经插在山里，IceCracks 沿表面爬开。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeOutCubic, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { beatPulse, beatsAt } from '../手书/节拍.ts';
 import { add, Blocks, planeOf, unitOf } from './散块.tsx';
 import { icicleMatrix } from './冰锥.tsx';
 import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
@@ -24,11 +24,11 @@ const segment = (px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - ax - vx * t, py - ay - vy * t);
 };
 
-/** 四圈各自的图样（半径按 1 写）：返回 [在不在, 高几格, 料, 亮]。阵心留着让冰枪出来的六角洞 */
-const rings: readonly { from: number; to: number; turn: number; lift: number; pick: (a: number, o: number, d: number) => { tall: number; tile: number; glow: number } | null }[] = [
+/** 四圈各自的图样（半径按 1 写）：高几格、料、亮。两圈叠着的地方算里面那圈的。阵心留着让冰枪出来的六角洞 */
+const rings: readonly { from: number; to: number; pick: (a: number, o: number, d: number) => { tall: number; tile: number; glow: number } | null }[] = [
   {
     // 阵心：六角框加六根短芒
-    from: 0.13, to: 0.34, turn: 1, lift: 0,
+    from: 0.13, to: 0.34,
     pick: (a, o) => {
       if (Math.abs(a - 0.165) < 0.022) return { tall: 3, tile: tiles.blue, glow: 0.9 };
       if (o < 0.022 && a < 0.33) return { tall: 3, tile: tiles.snow, glow: 0.7 };
@@ -39,7 +39,7 @@ const rings: readonly { from: number; to: number; turn: number; lift: number; pi
   },
   {
     // 主枝：六根粗芒，两侧成对的斜枝，越往外越短
-    from: 0.34, to: 0.80, turn: -1, lift: -3,
+    from: 0.34, to: 0.80,
     pick: (a, o) => {
       if (o < 0.026 - a * 0.012) return { tall: 3, tile: tiles.snow, glow: 0.75 };
       for (const [at, long] of [[0.40, 0.20], [0.52, 0.17], [0.64, 0.11]] as const) if (segment(a, o, at, 0, at + long * 0.55, long) < 0.017) return { tall: 2, tile: tiles.packed, glow: 0.65 };
@@ -49,17 +49,17 @@ const rings: readonly { from: number; to: number; turn: number; lift: number; pi
   },
   {
     // 暗纹框：两道六角线夹着一圈符
-    from: 0.60, to: 0.93, turn: 1, lift: -6,
-    pick: (a, o, d) => {
+    from: 0.60, to: 0.93,
+    pick: (a, o) => {
       if (Math.abs(a - 0.785) < 0.013) return { tall: 2, tile: tiles.deep, glow: 0.85 };
       if (Math.abs(a - 0.86) < 0.013) return { tall: 2, tile: tiles.deep, glow: 0.85 };
       if (a > 0.785 && a < 0.86 && Math.floor(o * 34) % 3 === 0 && hash2(Math.floor(o * 34), 2) > 0.2) return { tall: 1, tile: tiles.blue, glow: 0.8 };
-      return d > 0.9 ? null : null;
+      return null;
     },
   },
   {
     // 外圈：正圆的框、十二颗尖
-    from: 0.86, to: 1.14, turn: -1, lift: -2,
+    from: 0.86, to: 1.14,
     pick: (a, o, d) => {
       const t = Math.atan2(o, a);
       if (Math.abs(d - 0.945) < 0.020) return { tall: 2, tile: tiles.packed, glow: 0.6 };
@@ -85,63 +85,51 @@ export type SnowSigilProps = {
   unit?: number;
   /** 亮多少：1 是平时，光被冰枪收走时往下掉 */
   power?: number;
+  /** 整张每秒转几度 */
+  spin?: number;
   id?: number;
 };
-export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [0, 0, 1], radius = 60, unit = 1.25, power = 1, id = 10 }) => {
-  const layers = useMemo(
-    () =>
-      rings.map((ring) => {
-        const n = Math.ceil((radius * ring.to) / unit), cells: SigilCell[] = [];
-        for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-          const x = (i + 0.5) * unit, y = (j + 0.5) * unit, d = Math.hypot(x, y) / radius;
-          if (d < ring.from || d > ring.to) continue;
-          const [a, o] = fold(x / radius, y / radius), hit = ring.pick(a, o, d);
-          if (!hit) continue;
-          const h = hash2(i, j, 4);
-          cells.push({ x, y, d, tile: h > 0.88 ? tiles.frost : hit.tile, tall: hit.tall * (h > 0.7 ? 1.35 : 1), glow: hit.glow });
-        }
-        return cells;
-      }),
-    [radius, unit],
-  );
-  const [u, w] = planeOf(unitOf(normal)), beats = beatsAt(film), whole = Math.floor(beats);
-  // 每拍转三十度，拍点上甩过去就定住
-  const turned = whole + easeOutCubic(clamp01((beats - whole) / 0.45));
-  const flash = beatPulse(film, 4);
+export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [0, 0, 1], radius = 60, unit = 1.25, power = 1, spin = 9, id = 10 }) => {
+  const cells = useMemo(() => {
+    const n = Math.ceil((radius * 1.14) / unit), list: SigilCell[] = [];
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = (i + 0.5) * unit, y = (j + 0.5) * unit, d = Math.hypot(x, y) / radius, [a, o] = fold(x / radius, y / radius);
+      const hit = rings.reduce<ReturnType<(typeof rings)[number]['pick']>>((found, ring) => found ?? (d < ring.from || d > ring.to ? null : ring.pick(a, o, d)), null);
+      if (!hit) continue;
+      const h = hash2(i, j, 4);
+      list.push({ x, y, d, tile: h > 0.88 ? tiles.frost : hit.tile, tall: hit.tall * (h > 0.7 ? 1.35 : 1), glow: hit.glow });
+    }
+    return list;
+  }, [radius, unit]);
+  const facing = unitOf(normal), [u, w] = planeOf(facing), breathe = 1.75 + 0.25 * Math.sin(film * 3.1);
   return (
-    <group position={at} rotation={new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...u), new THREE.Vector3(...w), new THREE.Vector3(...unitOf(normal))))}>
-      {layers.map((cells, i) => {
-        const ring = rings[i]!;
-        return (
-          <group key={i} position={[0, 0, ring.lift * unit]} rotation={[0, 0, ring.turn * rad(30) * turned + (1 - easeOutCubic(open)) * ring.turn * 2.4]}>
-            <Blocks
-              max={cells.length}
-              id={id + (i % 2)}
-              weight={0.8}
-              reach={6}
-              unit={unit}
-              shadow={false}
-              draw={(pen) => {
-                for (const c of cells) {
-                  const k = clamp01((open * 1.25 - c.d * 0.95) / 0.22);
-                  if (k <= 0) continue;
-                  const up = easeOutCubic(k);
-                  // 从阵面外翻上来，落进自己的格
-                  pen.box([c.x, c.y, (1 - up) * -14 * unit], [unit * up, unit * up, unit * c.tall * up], { tile: c.tile, glow: c.glow * (1.45 + 1.0 * flash) * power + (1 - up) * 0.8, tall: Math.max(1, c.tall) });
-                }
-              }}
-            />
-          </group>
-        );
-      })}
+    <group position={at} rotation={new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...u), new THREE.Vector3(...w), new THREE.Vector3(...facing)))}>
+      <group rotation={[0, 0, rad(spin * film)]}>
+        <Blocks
+          max={cells.length}
+          id={id}
+          weight={0.8}
+          reach={6}
+          unit={unit}
+          shadow={false}
+          still
+          draw={(pen) => {
+            for (const c of cells) {
+              // 从阵心往外一圈圈长出来，格子就在自己的位置上长大，不从别处飞过来
+              const up = smoothstep(0, 1, (open * 1.42 - c.d) / 0.28);
+              if (up > 0.02) pen.box([c.x, c.y, 0], [unit * up, unit * up, unit * c.tall * up], { tile: c.tile, glow: c.glow * breathe * power + 1.2 * up * (1 - up), tall: Math.max(1, c.tall) });
+            }
+          }}
+        />
+      </group>
     </group>
   );
 };
 
-const lanceUnit = 2;
+const lanceUnit = 2, lanceLong = 108;
 /** 冰枪：六棱柱身，棱上起脊、面上有斜着绕的槽，枪尖一格格收；尖在原点、身子往 −z。两米一格 */
 const makeLance = () => {
-  const long = 108, wide = 9, head = 46, n = wide * 2 + 7, c = (n - 1) / 2;
+  const long = lanceLong, wide = 9, head = 46, n = wide * 2 + 7, c = (n - 1) / 2;
   const v = makeVoxels(n, n, long, [(-n / 2) * lanceUnit, (-n / 2) * lanceUnit, -long * lanceUnit], lanceUnit);
   for (let k = 0; k < long; k++) {
     const fromTip = long - 1 - k, w = fromTip < head ? wide * (fromTip / head) ** 0.94 + 0.4 : wide * (1 - 0.10 * smoothstep(head, long, fromTip));
@@ -158,7 +146,13 @@ const makeLance = () => {
   }
   return voxelGeometry(v, { spin: false, seed: 6, glow: (i, j, k) => 0.35 + 0.45 * smoothstep(0.55, 1, k / long) + 0.3 * (1 - clamp01(Math.hypot(i - c, j - c) / wide)) });
 };
-let lance: THREE.BufferGeometry | null = null;
+let lance: { shape: THREE.BufferGeometry; /** 从尾数起第几排从第几个顶点序号画起 */ rows: number[] } | null = null;
+const lanceParts = () => {
+  if (lance) return lance;
+  const shape = makeLance(), at = shape.getAttribute('position'), rows: number[] = [];
+  for (let q = 0; q < at.count / 4; q++) rows[Math.round(Math.min(at.getZ(q * 4), at.getZ(q * 4 + 1), at.getZ(q * 4 + 2)) / lanceUnit) + lanceLong] ??= q * 6;
+  return (lance = { shape, rows });
+};
 
 export type IceLanceProps = {
   /** 枪尖在哪 */
@@ -169,11 +163,16 @@ export type IceLanceProps = {
   scale?: number;
   glow?: number;
   roll?: number;
+  /** 从枪尖往回露出来几米，后面的不画；不给就是整根 */
+  shown?: number;
+  /** 真 = 不跟着山摆（还在半空的） */
+  still?: boolean;
   id?: number;
 };
-export const IceLance: React.FC<IceLanceProps> = ({ tip, dir = [0, 0, -1], scale = 1, glow = 0.1, roll = 12, id = 12 }) => (
-  <Blocks max={1} geometry={(lance ??= makeLance())} id={id} weight={1} reach={8} unit={lanceUnit * scale} draw={(pen) => pen.placed(icicleMatrix(tip, dir, scale, roll), { tile: tiles.snow, glow })} />
-);
+export const IceLance: React.FC<IceLanceProps> = ({ tip, dir = [0, 0, -1], scale = 1, glow = 0.1, roll = 12, shown = Infinity, still = false, id = 12 }) => {
+  const { shape, rows } = lanceParts(), hidden = Math.max(0, lanceLong - Math.ceil(shown / (lanceUnit * scale)));
+  return <Blocks max={1} geometry={shape} from={rows[Math.min(hidden, lanceLong - 1)] ?? 0} id={id} weight={1} reach={8} unit={lanceUnit * scale} still={still} draw={(pen) => pen.placed(icicleMatrix(tip, dir, scale, roll), { tile: tiles.snow, glow })} />;
+};
 
 export type IceCracksProps = {
   /** 表面上的点：a 绕一圈的角度（弧度），d 离伤口多远（米）。表面长什么样只有调用方知道 */

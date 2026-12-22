@@ -4,7 +4,6 @@
 import { clamp } from '@engine/core/数学.ts';
 import { mountainHeave } from '../地点/巨山.ts';
 import { mixLook, stormNight, type DeepPartial, type Look } from '../手书/布光.ts';
-import { accent } from '../手书/卡点.ts';
 
 /** clear：主体离镜头多远，风雪在它前面让开；density 1 左右三十米外只剩轮廓 */
 export const battleLook = (film: number, clear: number, change: DeepPartial<Look> = {}, density = 0.95): Look =>
@@ -15,8 +14,7 @@ export const battleLook = (film: number, clear: number, change: DeepPartial<Look
       kick: { dir: [0.75, 0.6, 0.1], color: '#ff2a58', strength: 0.3 },
       sky: { top: '#060c22', horizon: '#22407c', bottom: '#101a3a', strength: 0.8 },
       fog: { color: '#1c356c', near: 40, far: 460 },
-      // 逐拍一阵风：重音上雪更密
-      storm: { density: density * (1 + 0.16 * accent(film)), clear, wind: 34, fall: 12, strength: 0.38, color: '#6f9df4' },
+      storm: { density: density * 1.05, clear, wind: 34, fall: 12, strength: 0.38, color: '#6f9df4' },
       // 不开景深：风雪在合成里跟着背景一起虚，雪粒会糊
       focus: { dist: clear, depth: clear * 0.8, blur: 0 },
       // 越远的镜头摆得越大：大全景里 4 米只有画宽的 1%，看不出在动

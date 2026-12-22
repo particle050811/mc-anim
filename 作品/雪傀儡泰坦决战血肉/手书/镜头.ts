@@ -59,7 +59,7 @@ export const stormReach = (storm: NonNullable<Look['storm']>) => storm.reach ?? 
 const grids = new WeakMap<Shot, StormGrid | null>();
 /**
  * 这一镜的风雪层距，整镜用同一组。花纹走了几十秒的风，已经在几千米外，层距跟着浓度、焦距一动，整层就错开大半个画面，满屏乱闪；
- * 逐拍的顿和推近都在动焦距，阵风在动浓度，所以只取镜尾那一刻的数，之后不变。镜头高度也只取这一次：重音上镜头一震一两米，最近那层才几米远，跟着震就是上下乱跳
+ * 推近在动焦距，阵风在动浓度，所以只取镜尾那一刻的数，之后不变。镜头高度也只取这一次：重音上镜头一震一两米，最近那层才几米远，跟着震就是上下乱跳
  */
 export const stormGridOf = (shot: Shot): StormGrid | undefined => {
   let grid = grids.get(shot);

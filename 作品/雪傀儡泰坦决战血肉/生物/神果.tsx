@@ -8,8 +8,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, mod, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import { beatPulse } from '../手书/节拍.ts';
-import { beatSquash, sway } from '../手书/摆动.ts';
+import { ownSway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
 import type { FruitKind } from './补光.ts';
 import { Swarm } from './方块群.tsx';
@@ -147,31 +146,32 @@ export type FruitPlantProps = {
   film: number;
   /** 发光 0～1.5：0 = 只受光，1 = 平常 */
   glow?: number;
+  /** 动得多大 */
   groove?: number;
-  flip?: boolean;
   ink?: number;
   /** 被碰歪、躲开：每高 1 米往画面右边多斜几米 */
   bend?: number;
   /** 果子被扯开几米（舞台方向），摘下来以后跟着手走 */
   pull?: V3;
 };
-/** 长在地上的一株。茎斜着晃，根不动，花头晚一点到 */
-export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale = 1, film, glow = 1, groove = 1, flip = false, ink = 20, bend = 0, pull = [0, 0, 0] }) => {
+/** 长在地上的一株，根不动，自己动自己的，不跟拍子：怡人花轻，茎晃得快，花头左顾右盼；阴郁果沉，坠着慢慢荡，隔一阵往下一沉 */
+export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale = 1, film, glow = 1, groove = 1, ink = 20, bend = 0, pull = [0, 0, 0] }) => {
   const parts = useMemo(() => {
     let made: ReturnType<(typeof plantParts)['pleasant']> | null = null;
     const get = () => (made ??= plantParts[kind]());
     return { stalk: once(`${kind}-茎`, () => get().stalk.geometry(px, [-px, -px, 0])), head: once(`${kind}-头`, () => get().head.geometry(px, [-px, -px, 0])), neck: kind === 'pleasant' ? 12 : 9 };
   }, [kind]);
-  const material = useGlow(glow * (0.9 + 0.35 * beatPulse(film, 3)));
-  const s = sway(film, { flip, overshoot: 0.24 }) * groove, h = sway(film, { delay: 0.08, flip, overshoot: 0.34 }) * groove;
-  const q = 1 + beatSquash(film, 0.05 * groove);
-  const lean = 0.13 * s + bend, neck = parts.neck * px, [c, d] = [Math.cos(rad(yaw)) / scale, Math.sin(rad(yaw)) / scale];
+  const light = kind === 'pleasant', own = light ? 3 : 8, period = light ? 2.1 : 3.3;
+  const material = useGlow(glow * (1.02 + 0.13 * ownSway(film, own + 0.7, light ? 2.7 : 4.1)));
+  const s = ownSway(film, own, period) * groove, h = ownSway(film - 0.22, own, period) * groove, about = ownSway(film, own + 0.3, light ? 2.9 : 5) * groove;
+  const q = 1 + (light ? 0.02 : 0.035) * ownSway(film, own + 0.5, light ? 1.7 : 2.6) * groove;
+  const lean = (light ? 0.13 : 0.09) * s + bend, neck = parts.neck * px, [c, d] = [Math.cos(rad(yaw)) / scale, Math.sin(rad(yaw)) / scale];
   const stalk = new THREE.Matrix4().set(1, 0, lean, 0, 0, 1, 0, 0, 0, 0, q, 0, 0, 0, 0, 1);
   return (
     <Ink id={ink} weight={1} reach={2}>
       <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
         <mesh geometry={parts.stalk} material={material} matrixAutoUpdate={false} matrix={stalk} castShadow receiveShadow />
-        <group position={[lean * neck + pull[0] * c + pull[1] * d, pull[1] * c - pull[0] * d, neck * q + pull[2] / scale]} rotation={[0, rad(h * 11 + 40 * bend), rad(h * 4)]}>
+        <group position={[lean * neck + pull[0] * c + pull[1] * d, pull[1] * c - pull[0] * d, neck * q + pull[2] / scale]} rotation={[rad((light ? 5 : 2) * about), rad((light ? 11 : 14) * h + 40 * bend), rad((light ? 16 : 5) * about)]}>
           <mesh geometry={parts.head} material={material} position={[0, 0, -neck]} castShadow receiveShadow />
         </group>
       </group>
@@ -276,7 +276,7 @@ export const LightMotes: React.FC<{ kind: FruitKind; at: V3; radius?: number; he
           const r = (k: number) => hash2(i, seed * 47, k);
           const life = lerp(2.2, 4.4, r(1)), k = mod(film / life + r(2), 1);
           const a = r(3) * Math.PI * 2 + film * 0.5 * (r(4) - 0.5), d = radius * Math.sqrt(r(5)) * (1 - 0.35 * k);
-          const p = [at[0] + Math.cos(a) * d + 0.04 * Math.sin(film * 2.1 + r(6) * 6), at[1] + Math.sin(a) * d, at[2] + height * k + 0.03 * beatPulse(film, 4)];
+          const p = [at[0] + Math.cos(a) * d + 0.04 * Math.sin(film * 2.1 + r(6) * 6), at[1] + Math.sin(a) * d, at[2] + height * k];
           const s = lerp(grain[0], grain[1], r(7) ** 1.6) * clamp01(k * 8) * clamp01((1 - k) * 2.2) * Math.min(1, strength * 1.4);
           put(p, s, colors[Math.floor(r(8) * 4)]!.clone().multiplyScalar(1.1 + 1.2 * strength));
         }

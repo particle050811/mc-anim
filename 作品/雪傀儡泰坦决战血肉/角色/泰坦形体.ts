@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32, randInt } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import type { V3 } from '@engine/core/坐标.ts';
 import { buildPile, type BlockPile, type FaceDir, type FaceLook, type PileGeometry, type Rgb } from './方块堆.ts';
 import { glowSlots, tileIndex } from './方块材质.ts';
 import { linearHex, shadeRgb } from './南瓜.ts';

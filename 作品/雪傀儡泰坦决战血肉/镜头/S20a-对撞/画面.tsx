@@ -24,8 +24,8 @@ const claws: readonly { x: number; long: number; thick: number; hit: number; to:
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const shift = seamShift(film), into = lerp(0.88, 1, easeOutCubic(clamp01(sec / 0.07))), pushed = smoothstep(shoveBeat - 0.05, shoveBeat + 0.12, film), kick = hitPulse(film, shoveBeat, 0.2);
-    const bite = 0.2 * smoothstep(crash - 0.02, crash + 0.08, film) * (1 - pushed) + 0.12 * smoothstep(crash + 0.2, crash + 0.42, film) * (1 - pushed);
+    const shift = seamShift(film), into = lerp(0.9, 1, easeOutCubic(clamp01(sec / 0.3))), pushed = smoothstep(shoveBeat - 0.2, shoveBeat + 0.18, film), kick = hitPulse(film, shoveBeat + 0.05, 0.35, 0.2);
+    const bite = 0.32 * smoothstep(crash - 0.02, crash + 0.42, film) * (1 - pushed);
     return (
       <>
         <group position={[clashX - 4 + shift, 0, floor - 1]} scale={[1, 1, 1 + 0.12 * pushed + 0.05 * kick]}>
@@ -33,14 +33,14 @@ const picture: ShotPicture = {
         </group>
         <FleshWave
           film={film} at={[clashX + 52 - 4 * into + shift, 2, floor - 4]} yaw={-68} width={128} height={70} progress={0.76 - 0.14 * pushed} bite={bite} crowd={1.25} seed={3} arms={4}
-          watch={[0, -80, 34]} stare={(i) => smoothstep(-0.05, 0.02, film - crash - 0.05 - 0.07 * i)}
+          watch={[0, -80, 34]} stare={(i) => smoothstep(-0.12, 0.08, film - crash - 0.08 - 0.07 * i)}
           limbs={(on) => claws.map(({ x, long, thick, hit, to, act }, i) => {
             const root = on(x, 0.02, 0.5), freeze = 1.15 * smoothstep(hit + 0.03, hit + 0.3, film);
             // 碎到六成以后放慢：再往后碎块缩得只剩描边，像一地噪点
             const broken = clamp01((film - shoveBeat - 0.03 * i) / 0.56), shatter = Math.min(broken, 0.6 + 0.3 * (broken - 0.6));
             const path = act === '砸'
-              ? slamPath(film, root, { length: long, cell: 1.4, onto: [[to[0], to[1] + 16, to[2] + 6], to], lift: hit - 0.16, hit, phase: i * 0.3 })
-              : pointPath(film, root, { length: long, cell: 1.4, target: to, open: hit - 0.4, aimed: hit, out: [0.1, -0.85, 0.5], turns: 1.1, phase: i * 0.3 });
+              ? slamPath(film, root, { length: long, cell: 1.4, onto: [[to[0], to[1] + 16, to[2] + 6], to], lift: hit - 0.36, hit, phase: i * 0.3 })
+              : pointPath(film, root, { length: long, cell: 1.4, target: to, open: hit - 0.55, aimed: hit, out: [0.1, -0.85, 0.5], turns: 1.1, phase: i * 0.3 });
             return <Tentacle key={i} film={film} ink={20 + i} seed={i * 4 + 3} radius={[thick, thick * 0.32]} cell={1.4} freeze={freeze} shatter={shatter} path={path} belly={[0, -0.3, -1]} />;
           })}
         />

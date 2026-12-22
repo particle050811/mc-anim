@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { hash2, simplex2 } from '@engine/core/噪声.ts';
-import { beatPulse } from '../手书/节拍.ts';
 import { sway } from '../手书/摆动.ts';
 import { Blocks, chunkGeometry } from './散块.tsx';
 import { tiles } from './体素.ts';
@@ -65,8 +64,8 @@ export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, h
               if (p.shape !== shape) continue;
               // 喇叭口：下面一截细而直，到上头才张开
               const flare = p.t ** 2.7, r = (lerp(neck, mouth, flare) + (p.tone - 0.4) * lerp(5, 30, p.t) + p.off * lerp(1.5, 8, p.t)) * pulled;
-              // 里圈转得快；整个漏斗随拍一顿一顿地拧
-              const a = p.a - film * lerp(1.5, 0.2, p.t ** 0.7) * (1 + 0.9 * close) - 0.06 * sway(film, { delay: p.t * 0.12 });
+              // 里圈转得快，匀着转
+              const a = p.a - film * lerp(1.5, 0.2, p.t ** 0.7) * (1 + 0.9 * close);
               const z = height * p.t ** 0.85 * (1 - 0.12 * close) + p.off * 5;
               // 片子贴着喇叭壁，长边斜着往上盘
               const slope = Math.atan2(height * 0.85, (mouth - neck) * 2.7 * p.t ** 1.85 + 1);
@@ -195,7 +194,7 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
             const x = (h1 - 0.5) * width, z = lerp(half + 4, -half - 5, t * t);
             // 大块往两边掉，缝中间对着脸，只飘碎渣
             const size = (0.35 + 1.5 * h3 * h3) * lerp(0.36, 1, smoothstep(9, 17, Math.abs(x)));
-            pen.spun([x, (h2 * rows - 2) * unit, z], size * (1 - smoothstep(0.85, 1, close)), [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + film * 4, { tile: h2 > 0.75 ? tiles.packed : tiles.snow, glow: 0.2 * beatPulse(film) });
+            pen.spun([x, (h2 * rows - 2) * unit, z], size * (1 - smoothstep(0.85, 1, close)), [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + film * 4, { tile: h2 > 0.75 ? tiles.packed : tiles.snow, glow: 0.1 });
           }
         }}
       />

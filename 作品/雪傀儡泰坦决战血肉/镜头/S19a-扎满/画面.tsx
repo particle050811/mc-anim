@@ -1,14 +1,13 @@
 // S19a 扎满：巨山迎面扎满冰锥，冰从伤口往外爬，第 2 拍再往里进一截；山腰刺出一排骨刺，正朝泰坦那边捅。
-import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
+import { clamp01, easeOutCubic, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { NearSnow } from '../../冰雪/暴风雪.tsx';
 import { IceHits, type IceHit } from '../../冰雪/冰锥.tsx';
 import { GreenSplash, GreenTrickle } from '../../冰雪/绿血.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.ts';
-import { joltAt } from '../../角色/姿势.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../手书/节拍.ts';
 import { BoneSpikes } from '../../血肉/骨刺.tsx';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
@@ -36,7 +35,7 @@ const [cx, , cz] = battleMountain.crown;
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const push = easeOutCubic(clamp01((film - beatAt(19, 2) + 0.02) / 0.08)), reel = joltAt(film, beatAt(19, 2) + 0.03, 0.24, 0.05);
+    const push = smoothstep(beatAt(19, 2) - 0.12, beatAt(19, 2) + 0.14, film), reel = hitPulse(film, beatAt(19, 2) + 0.1, 0.5, 0.24);
     return (
       <>
         <FleshBody film={film} stage="battle" bristle={16 * push} />
@@ -48,7 +47,7 @@ const picture: ShotPicture = {
         <GreenSplash from={cuts} sec={film - beatAt(19, 2) + 0.05} speed={[26, 125]} size={[0.45, 1.8]} gravity={100} life={0.8} />
         <GreenTrickle paths={trickles} grow={easeOutCubic(clamp01((film - beatAt(19, 2) - 0.05) / 0.75))} />
         {hits.map((h, i) => i % 3 === 0 && <IceBurst key={`再${i}`} at={h.at} sec={film - beatAt(19, 2) + 0.04} dir={h.normal!} spread={0.6} count={22} speed={[14, 52]} size={[0.5, 2.8]} from={2} seed={i + 40} gravity={20} life={0.8} />)}
-        <BoneSpikes from={[cx + 6, -54, cz - 98]} to={[cx - 28, -46, cz - 97]} progress={clamp01(sec / 0.42)} size={34} lean={56} count={4} spread={8} />
+        <BoneSpikes from={[cx + 6, -54, cz - 98]} to={[cx - 28, -46, cz - 97]} progress={easeOutCubic(clamp01(sec / 0.8))} size={34} lean={56} count={4} spread={8} />
         <NearSnow film={film} />
       </>
     );

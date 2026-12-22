@@ -34,7 +34,7 @@ export const heroAct = (film: number, start: number, cues: readonly Cue<HeroAct>
     right: { raise: right.raise + act.armR, swing: right.swing + act.swing },
   };
 };
-const jolt = { lead: 0.08, wind: 0, over: 0 }, fall = { lead: 0.2, soft: true };
+const jolt = { lead: 0.45, wind: 0, over: 0 }, fall = { lead: 0.48, soft: true };
 
 /** S05：牛吼的时候往后一仰；蹄子砸地，它被震得蹦起来，手甩开；牛逼上来，它往另一边歪着躲，头还朝着牛 */
 export const heroVsHerd: readonly Cue<HeroAct>[] = [
@@ -48,9 +48,9 @@ export const heroVsHerd: readonly Cue<HeroAct>[] = [
 /** S06：跟着大肉块吸气的风往前栽，手也被吸过去；吼出来那一下整个往后掀；咬上以后直起来 */
 export const heroVsGiant: readonly Cue<HeroAct>[] = [
   [1, { groove: 0.6, lean: 3 }],
-  [2, { lean: 8, nod: 3, swing: 26, armL: 10, armR: 10 }, { lead: 0.6, soft: true }],
-  [2.86, { lean: 13, nod: 5, swing: 52, armL: 18, armR: 18 }, { lead: 0.7, soft: true }],
-  [3.05, { lean: -15, nod: -9, swing: -46, armL: 56, armR: 50, squash: -0.07 }, { lead: 0.16, wind: 0, over: 0.12 }],
+  [2, { lean: 8, nod: 3, swing: 26, armL: 10, armR: 10 }, { lead: 1.1, soft: true }],
+  [2.86, { lean: 13, nod: 5, swing: 52, armL: 18, armR: 18 }, { lead: 1.1, soft: true }],
+  [3.05, { lean: -15, nod: -9, swing: -46, armL: 56, armR: 50, squash: -0.07 }, { lead: 0.45, wind: 0, over: 0.07 }],
   [3.6, { lean: -11, armL: 42, armR: 38, squash: 0 }, fall],
   [4.05, { lean: -3, nod: -3, swing: 0, armL: 10, armR: 12 }],
 ];

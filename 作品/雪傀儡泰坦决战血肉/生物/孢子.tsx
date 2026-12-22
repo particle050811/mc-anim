@@ -7,8 +7,8 @@ import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, mod, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { beatPulse, beatsAt } from '../手书/节拍.ts';
-import { sway } from '../手书/摆动.ts';
+import { beatsAt } from '../手书/节拍.ts';
+import { ownSway } from '../手书/摆动.ts';
 import { Swarm } from './方块群.tsx';
 
 export type SporesProps = {
@@ -35,8 +35,6 @@ const pixelAt = (cam: Cam, dist: number) => (dist * 36) / (cam.lens * 1920);
 
 export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.014, 0.036], minPixels = 3, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
   const [red, dark, white] = useMemo(() => [new THREE.Color(spore), new THREE.Color(spore).multiplyScalar(0.35), new THREE.Color('#eaf4ff')], [spore]);
-  const puff = 0.05 * beatPulse(film, 3);
-  const drift = 0.09 * sway(film, { delay: 0.05 });
   return (
     <Swarm
       max={count}
@@ -49,9 +47,9 @@ export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count =
           const speed = flake ? 1 : 0.55, bob = r(2) * 6.28;
           const u = [mod(r(3) + (film * wind[0] * speed) / size[0], 1), mod(r(4) + (film * wind[1] * speed) / size[1], 1), mod(r(5) + (film * (wind[2] - (flake ? 0.45 : -0.1)) * speed) / size[2], 1)];
           const p: V3 = [
-            center[0] + (u[0]! - 0.5) * size[0] + 0.16 * Math.sin(film * 0.9 + bob) + drift,
+            center[0] + (u[0]! - 0.5) * size[0] + 0.16 * Math.sin(film * (0.7 + 0.5 * r(7)) + bob),
             center[1] + (u[1]! - 0.5) * size[1],
-            center[2] + (u[2]! - 0.5) * size[2] + 0.1 * Math.sin(film * 1.3 + bob * 2) + puff,
+            center[2] + (u[2]! - 0.5) * size[2] + 0.1 * Math.sin(film * (1 + 0.7 * r(8)) + bob * 2),
           ];
           const dist = Math.hypot(p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]);
           if (dist < 1.6) continue;
@@ -90,7 +88,7 @@ export const scatterEyes = (box: readonly [number, number, number, number, numbe
   }
   return out;
 };
-/** 眨眼：第几拍眨（小节内 0～3），眼皮 0 = 全闭、1 = 全睁。合得快、睁得慢一点，和重音一起 */
+/** 眨眼：第几拍眨（小节内 0～3），眼皮 0 = 全闭、1 = 全睁。合得快、睁得慢一点 */
 export const blinkAt = (film: number, onBeat = 1, everyBeats = 4) => {
   const f = mod(beatsAt(film) - onBeat, everyBeats);
   const before = everyBeats - f;
@@ -99,9 +97,8 @@ export const blinkAt = (film: number, onBeat = 1, everyBeats = 4) => {
   return clamp01((f - 0.12) / 0.2);
 };
 
-export type DarkEyesProps = { pairs: readonly EyePair[]; film: number; /** 亮度，1 = 平常；泛光靠它 */ glow?: number; /** 眼皮 0～1，默认按拍一起眨 */ lid?: number; groove?: number; flip?: boolean; /** 第 i 双自己的戏：挪开几米、眼皮 0～1（不给就跟大家一起眨） */ act?: (i: number) => { move?: V3; lid?: number } };
-export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, groove = 1, flip = false, act }) => {
-  const together = lid ?? blinkAt(film);
+export type DarkEyesProps = { pairs: readonly EyePair[]; film: number; /** 亮度，1 = 平常；泛光靠它 */ glow?: number; /** 眼皮 0～1，默认一双一双各眨各的 */ lid?: number; groove?: number; /** 第 i 双自己的戏：挪开几米、眼皮 0～1 */ act?: (i: number) => { move?: V3; lid?: number } };
+export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, groove = 1, act }) => {
   const colors = useMemo(() => ({ rim: new THREE.Color(1.5, 0.04, 0.03), core: new THREE.Color(3.4, 0.55, 0.28), slit: new THREE.Color(0.05, 0, 0) }), []);
   const turn = new THREE.Quaternion(), euler = new THREE.Euler();
   return (
@@ -110,9 +107,9 @@ export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, 
       kind="light"
       write={(put) => {
         pairs.forEach((pair, i) => {
-          const own = act?.(i), shut = own?.lid ?? together, move = own?.move ?? [0, 0, 0];
+          const own = act?.(i), shut = own?.lid ?? lid ?? blinkAt(film + 3 * hash2(i, 9)), move = own?.move ?? [0, 0, 0];
           const late = 0.05 * hash2(i, 3);
-          const s = sway(film, { delay: late, flip }) * groove, a = rad((pair.yaw ?? 0) + s * 3);
+          const s = ownSway(film, i + 0.5, 2.4) * groove, a = rad((pair.yaw ?? 0) + s * 3);
           const w = pair.size, h = Math.max(0.12, (pair.open ?? 0.8) * clamp01(shut * 1.2 - late * 2)) * w;
           if (shut < 0.04) return;
           const roll = rad(s * 9), gap = ((pair.gap ?? 2.2) * w) / 2;
@@ -120,7 +117,7 @@ export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, 
             const [ox, oz] = [side * gap * Math.cos(roll), -side * gap * Math.sin(roll)];
             const p = [pair.at[0] + move[0] + ox * Math.cos(a) + s * 0.12, pair.at[1] + move[1] + ox * Math.sin(a), pair.at[2] + move[2] + oz];
             turn.setFromEuler(euler.set(0, rad(-side * (pair.slant ?? 8)) + roll, a, 'ZYX'));
-            const lit = glow * (0.85 + 0.35 * beatPulse(film - late, 3.5));
+            const lit = glow * (0.98 + 0.16 * ownSway(film, i + 40, 1.8));
             put(p, [w, 0.05, h], colors.rim.clone().multiplyScalar(lit), turn);
             if (h > w * 0.3) {
               const [fx, fy] = [0.03 * Math.sin(a), -0.03 * Math.cos(a)];

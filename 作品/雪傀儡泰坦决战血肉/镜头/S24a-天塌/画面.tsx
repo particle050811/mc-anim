@@ -1,9 +1,9 @@
-// S24a 天塌：山顶上还是 S23b 那个抱姿，獠牙冠在挣（反拍上猛甩头），泰坦在箍（正拍上把它勒回来）。两道百米高的雪浪从左后、右后立起来，第 2 拍左边先扣到他们头上、右边晚小半拍；漏斗跟着往下压。
+// S24a 天塌：山顶上还是 S23b 那个抱姿，獠牙冠在挣，泰坦一点点把它勒回来。两道百米高的雪浪从左后、右后立起来，左边先扣到他们头上、右边晚一点；漏斗跟着往下压。
 import { useMemo } from 'react';
-import { rad, smoothstep } from '@engine/core/数学.ts';
+import { lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { hash2, simplex2 } from '@engine/core/噪声.ts';
-import { joltAt, slamTo, type TitanPose } from '../../角色/姿势.ts';
+import type { TitanPose } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow } from '../../冰雪/暴风雪.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
@@ -14,7 +14,7 @@ import { Avalanche } from '../../冰雪/雪崩.tsx';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import { stages } from '../../地点/舞台表.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../手书/节拍.ts';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { allLit, spot } from '../主角.tsx';
@@ -59,11 +59,11 @@ const [first, second] = [beatAt(24), beatAt(24, 2)];
 
 const picture: ShotPicture = {
   content: ({ clock: { film } }) => {
-    // 挣：两次，都在反拍上；箍：两拍，一拍比一拍紧
-    const jerk = joltAt(film, beatAt(24, 1.5), 0.12, 0.07) - 0.9 * joltAt(film, beatAt(24, 2.5), 0.14, 0.07), pull = Math.abs(jerk);
-    const grip = 0.5 * slamTo(film, first + 0.08, 0.16, 0.2) + 0.5 * slamTo(film, second, 0.2, 0.25, 0.1);
-    // 左边的浪在第 2 拍上卷到头顶，右边的晚小半拍；高低、快慢都不一样。两道浪尖之间留一道暗天，衬着白的獠牙冠；镜尾两道一起往中间、往前倒，把人吞掉
-    const left = 0.4 + 0.24 * slamTo(film, first + 0.24, 0.3, 0.05) + 0.36 * slamTo(film, second, 0.34, 0.04), right = 0.28 + 0.26 * slamTo(film, first + 0.34, 0.34, 0.05) + 0.46 * slamTo(film, second + 0.24, 0.42, 0.04);
+    // 挣：左右各甩一下，一下接着一下；箍：一路勒紧
+    const jerk = hitPulse(film, beatAt(24, 1.5), 0.34, 0.3) - 0.9 * hitPulse(film, beatAt(24, 2.5), 0.34, 0.3), pull = Math.abs(jerk);
+    const grip = smoothstep(first - 0.3, second + 0.35, film);
+    // 左边的浪先卷到头顶，右边的晚一点；高低、快慢都不一样，一直在往上涨。两道浪尖之间留一道暗天，衬着白的獠牙冠；镜尾两道一起往中间、往前倒，把人吞掉
+    const left = lerp(0.46, 1, smoothstep(first - 0.35, second + 0.12, film)), right = lerp(0.36, 1, smoothstep(first - 0.25, second + 0.36, film));
     const fall = fallAt(film);
     // 漏斗压得匀：一口气砸下来的话，一片片叠来叠去，看着是在闪
     const press = 0.45 * smoothstep(first - 0.1, first + 0.35, film) + 0.55 * smoothstep(second - 0.3, second + 0.5, film);

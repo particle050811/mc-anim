@@ -328,12 +328,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "71a4b8035a72"
     },
-    "音效/雪傀儡泰坦/entity.generic.eat.3": {
-      "duration": 0.278027,
-      "peakDb": -0.6,
-      "loudness": -70,
-      "sha": "3c6f012d2ceb"
-    },
     "音效/雪傀儡泰坦/entity.generic.explode.1": {
       "duration": 2.5,
       "peakDb": -0.3,

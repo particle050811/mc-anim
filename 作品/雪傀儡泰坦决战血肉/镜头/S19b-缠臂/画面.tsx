@@ -1,4 +1,4 @@
-// S19b 缠臂：两根触手勒着泰坦的腰，一根缠着左臂往右下拽；冰从梢头倒着往根上爬，远处那截还是红的。第 4 拍缠手臂那根碎成冰渣，手臂猛地甩上去。
+// S19b 缠臂：两根触手勒着泰坦的腰，一根缠着左臂往右下拽；冰从梢头倒着往根上爬，远处那截还是红的。第 4 拍缠手臂那根碎成冰渣，手臂顺势甩过头顶。
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, linearstep, smoothstep } from '@engine/core/数学.ts';
@@ -10,7 +10,7 @@ import type { ShotPicture } from '../../手书/放映.tsx';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { coilPath, Tentacle } from '../../血肉/触手.tsx';
 import { allLit, eyeBeat, spot } from '../主角.tsx';
-import { boundAt, breakAt, squeezeAt, stand, titanAt } from './动作.ts';
+import { breakAt, squeezeAt, stand, titanAt } from './动作.ts';
 
 const on = (m: THREE.Matrix4, p: V3) => new THREE.Vector3(...p).applyMatrix4(m).toArray() as V3;
 
@@ -18,9 +18,9 @@ const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
     const burst = film - breakAt, held = Math.min(film, breakAt);
     // 缠腰的跟着身子走，缠手臂的停在挣开那一刻
-    const body = titanMatrices(stand, titanAt(film)), arm = titanMatrices(stand, boundAt(held)).left!.forearm;
+    const body = titanMatrices(stand, titanAt(film)), arm = titanMatrices(stand, titanAt(held)).left!.forearm;
     const elbow = on(arm, [1, 1, 1]), wrist = on(arm, [1, 1, 11.5]);
-    const freed = smoothstep(0, 0.1, burst), lit = eyeBeat(film) + 0.4 * freed, squeeze = squeezeAt(film);
+    const freed = smoothstep(0, 0.2, burst), lit = eyeBeat(film) + 0.4 * freed, squeeze = squeezeAt(film);
     // 挣开前先崩出裂缝，拍上炸散
     const shatter = 0.17 * clamp01((burst + 0.22) / 0.2) + 0.83 * linearstep(0.02, 0.68, burst);
     return (

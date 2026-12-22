@@ -7,9 +7,10 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
+import { strain } from '../../角色/姿势.ts';
 import { SnowGolem } from '../../角色/雪傀儡.tsx';
 import { beatPulse, beatSec, beatsAt } from '../../手书/节拍.ts';
-import { sway } from '../../手书/摆动.ts';
+import { ownSway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
 import type { ShotFrame } from '../../手书/镜头.ts';
 import { Splash, Swarm } from '../方块群.tsx';
@@ -141,7 +142,7 @@ export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film,
             for (const [n, [x, y, z, joints]] of cords.entries()) {
               const p = [x, y, z];
               for (let k = 0; k < joints; k++) {
-                const a = 0.035 * sway(film, { delay: 0.06 * k + 0.05 * n }) * (k + 1);
+                const a = 0.04 * ownSway(film - 0.08 * k, n + 1, 1.3 + 0.17 * joints) * (k + 1);
                 const long = 0.2, dx = Math.sin(a) * long, dz = -Math.cos(a) * long;
                 put([p[0]! + dx / 2, p[1]!, p[2]! + dz / 2], [0.085 - 0.006 * k, 0.085 - 0.006 * k, long * 1.1], cordColors[(k + n) % 3]!, turn.setFromEuler(euler.set(0, -a, 0)));
                 p[0]! += dx;
@@ -160,23 +161,20 @@ export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film,
 /** tip 是整只往画面右边倒下去几度，lie 是躺着的样子；头和两条手的意思同角色姿势；shake 是使劲时的抖 */
 type FallPose = { tip: number; roll: number; headRoll: number; headPitch: number; headYaw: number; raiseL: number; swingL: number; raiseR: number; swingR: number; shake: number; squash: number };
 const lie: FallPose = { tip: 56, roll: 6, headRoll: 14, headPitch: 14, headYaw: -8, raiseL: 6, swingL: 62, raiseR: -48, swingR: 30, shake: 0, squash: 0 };
-/** 抽一下，撑一下，没撑起来：第 2 拍整个一抽；第 3 拍左手杵着地把身子撑起来、抬头看光，越撑越抖；第 4 拍手一滑，摔回去 */
+/** 抽一下，撑一下，没撑起来：第 2 拍前后整个一抽；接着左手杵着地一路把身子撑起来、抬头看光，越撑越抖；第 4 拍手一滑，摔回去。一个接一个连着，中间不停 */
 const struggle: readonly Cue<FallPose>[] = [
-  [2, { tip: 51, roll: 0, headRoll: -4, headPitch: 2, raiseR: 4, swingR: 58 }, { lead: 0.12, wind: 0, over: 0.3 }],
-  [2.34, { tip: 56, roll: 6, headRoll: 14, headPitch: 15, raiseR: -46, swingR: 34 }, { lead: 0.24, soft: true }],
-  [2.6, { raiseL: -30, swingL: 24 }, { lead: 0.24, soft: true }],
-  [3, { tip: 32, roll: -3, headRoll: -20, headPitch: -16, headYaw: 10, raiseL: -60, swingL: 4, raiseR: -12, swingR: 52 }, { lead: 0.4, wind: 0.1, over: 0.12 }],
-  [3.62, { tip: 28, shake: 1, headRoll: -24, headPitch: -20 }, { lead: 0.5, soft: true }],
-  [3.8, { raiseL: -20, swingL: 46 }, { lead: 0.1, wind: 0 }],
-  [4, { tip: 60, roll: 9, headRoll: 24, headPitch: 22, headYaw: -10, raiseL: 8, swingL: 66, raiseR: 26, swingR: 40, shake: 0, squash: -0.07 }, { lead: 0.24, wind: 0, over: 0.14 }],
-  [4.5, { tip: 57, headRoll: 16, headPitch: 18, raiseR: -46, swingR: 32, squash: 0 }, { lead: 0.44, soft: true }],
+  [1.95, { tip: 50, roll: 0, headRoll: -4, headPitch: 2, raiseR: 4, swingR: 58 }, { lead: 0.9 }],
+  [2.55, { tip: 55, roll: 5, headRoll: 10, headPitch: 12, raiseR: -40, swingR: 36, raiseL: -30, swingL: 24 }, { soft: true }],
+  [3.45, { tip: 28, roll: -3, headRoll: -24, headPitch: -20, headYaw: 10, raiseL: -58, swingL: 4, raiseR: -12, swingR: 52, shake: 1 }],
+  [4.12, { tip: 60, roll: 9, headRoll: 24, headPitch: 22, headYaw: -10, raiseL: 8, swingL: 66, raiseR: 26, swingR: 40, shake: 0, squash: -0.05 }, { lead: 0.92, wind: 0, over: 0.05 }],
+  [4.75, { tip: 57, headRoll: 16, headPitch: 18, raiseR: -46, swingR: 32, squash: 0 }, { soft: true }],
 ];
 const fallAt = (film: number, start: number) => perform(lie, struggle, beatIn(film, start));
 /** 撑起来几成，心跟着它往上让 */
 export const headLift = (film: number, start: number) => clamp01((lie.tip - fallAt(film, start).tip) / 26);
 /** 歪倒在雪堆里，枕着右边那堆雪，下半身埋住。角色组件的 roll 是脚不动、逐节歪，倒不下去，所以在外面整只转。start 是第 1 拍 */
 export const FallenHero: React.FC<{ film: number; start: number }> = ({ film, start }) => {
-  const p = fallAt(film, start), breath = 0.8 * Math.sin((beatsAt(film) / 4) * Math.PI), quiver = p.shake * Math.sin(film * 62);
+  const p = fallAt(film, start), breath = 0.8 * Math.sin((beatsAt(film) / 4) * Math.PI), quiver = p.shake * strain(film, 4);
   const pose: React.ComponentProps<typeof SnowGolem>['pose'] = {
     roll: [2, p.roll + breath + 1.2 * quiver, p.headRoll - 2 * quiver],
     pitch: [-3, 3, p.headPitch + 1.4 * quiver],
@@ -218,5 +216,5 @@ export const ShakenSnow: React.FC<{ film: number; start: number }> = ({ film, st
     </Ink>
   );
 };
-/** 半颗心一闪一闪用的节奏：0～1 */
-export const faintHeart = (film: number) => 0.25 + 0.75 * beatPulse(film, 2.4, 0) * (Math.floor(beatsAt(film)) % 2 ? 0.55 : 1);
+/** 剩下那半颗心微弱地一亮一暗：0～1，一下重一下轻 */
+export const faintHeart = (film: number) => 0.25 + 0.75 * beatPulse(film, 2.4) * (0.78 + 0.22 * Math.cos(Math.PI * beatsAt(film)));

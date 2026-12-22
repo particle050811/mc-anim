@@ -1,12 +1,12 @@
 // S16 亮眼：全黑。第 1 拍左眼亮，第 2 拍右眼亮，第 3 拍嘴里透光，镜头往后退才看出是一座楼那么高的南瓜头。最后 0.17 秒全黑，接下一镜的白。
-import { easeInOutCubic, lerp } from '@engine/core/数学.ts';
+import { easeInOutSine, lerp, smoothstep } from '@engine/core/数学.ts';
 import { mixLook, redDark } from '../../手书/布光.ts';
 import { blackOut, liveCam } from '../../手书/卡点.ts';
 import { beatAt, beatSec } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 
-/** 眼睛亮起来：拍点上一下点亮，冲过头再落稳。不能忽明忽暗，整张脸跟着闪 */
-const ignite = (sec: number) => (sec < 0 ? 0 : 1 + 0.7 * Math.exp(-sec / 0.09));
+/** 眼睛亮起来：落在拍上，十分之一秒亮满，亮过一点再落稳。不能忽明忽暗，整张脸跟着闪 */
+const ignite = (sec: number) => smoothstep(-0.07, 0.05, sec) * (1 + 0.55 * Math.exp(-Math.max(0, sec) / 0.22));
 export const eyeGlow = (film: number) => ({ left: ignite(film - beatAt(16, 1) - 0.12), right: ignite(film - beatAt(16, 2)), mouth: ignite(film - beatAt(16, 3)) });
 
 export default defineShot({
@@ -16,10 +16,10 @@ export default defineShot({
   terrain: null,
   frame: (clock) => {
     // 泰坦的头在舞台上空 33～49 米；镜头从两眼之间退到看得见整颗头，再退出肩膀
-    const back = easeInOutCubic(clock.k);
+    const back = easeInOutSine(clock.k);
     const g = eyeGlow(clock.film);
     return {
-      cam: liveCam({ pos: [lerp(0, 5, back), lerp(-26, -96, back), lerp(43, 15, back)], tgt: [0, 0, lerp(43, 32, back)], lens: 34 }, 0, clock.film, { punch: 0.02, push: 0 }),
+      cam: liveCam({ pos: [lerp(0, 5, back), lerp(-26, -96, back), lerp(43, 15, back)], tgt: [0, 0, lerp(43, 32, back)], lens: 34 }, 0, clock.film, { push: 0 }),
       look: blackOut(
         mixLook(redDark, {
           sky: { top: '#010103', horizon: '#02030a', bottom: '#010102', stars: 0 },

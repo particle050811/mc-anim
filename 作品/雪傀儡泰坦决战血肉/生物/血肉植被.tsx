@@ -1,14 +1,13 @@
 // 地上长出来的血肉：贴着方块表面爬的脉络和肉皮（一像素一格，凸出一两个像素，会翻过台坎往下淌）、成丛的触须草、肉芽和骨刺，还有踩出来的雪脚印。
 // 都落在 ground(i, j) 给的整数地面上：那一格 [i, i+1]×[j, j+1] 顶面的高度，给 null 就不长。density 是 0～1 的疏密，可以是常数，也可以按位置给。
-// 触须、肉芽逐拍一起倒向同一边（各差几十毫秒），脉络在拍上亮一下。
+// 触须、肉芽每一株自己动自己的，快慢、方向、动法都不一样，不跟拍子（用户 12-22「每朵花、每棵草都有自己的动画动作」）。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import { beatPulse } from '../手书/节拍.ts';
-import { sway } from '../手书/摆动.ts';
+import { ownSway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
 import { Swarm, type Area } from './方块群.tsx';
 import { blendHex, makeGlowMaterial, makeVoxels, noise3, plainGlowMaterial, pushQuad, scaleHex, solidBuffer, solidGeometry, texelHex } from './像素体.ts';
@@ -83,12 +82,12 @@ export type FleshCoatProps = {
   area: Area;
   ground: Ground;
   density: Density;
-  /** 全片秒，拍上发亮用 */
+  /** 全片秒，发亮用 */
   film: number;
   seed?: number;
   /** 台坎的侧面也爬 */
   sides?: boolean;
-  /** 拍上亮多少，0 = 不亮 */
+  /** 慢慢一明一暗，最亮多少，0 = 不亮 */
   throb?: number;
 };
 /** 脉络和肉皮。密度低时是细细的分叉脉络，高了连成片。一格 256 个像素，area 控制在 20×20 格以内，远处用血肉方块 */
@@ -126,12 +125,14 @@ export const FleshCoat: React.FC<FleshCoatProps> = ({ area, ground, density, fil
   useEffect(() => () => geometry.dispose(), [geometry]);
   const glow = useMemo(() => makeGlowMaterial(), []);
   useEffect(() => () => glow.material.dispose(), [glow]);
-  glow.glow.value = throb * beatPulse(film, 4);
+  glow.glow.value = throb * (0.5 + 0.35 * ownSway(film, seed, 4.6));
   return <mesh geometry={geometry} material={glow.material} castShadow receiveShadow />;
 };
 
 // ---------- 触须草 ----------
-type Tendril = { base: V3; around: number; lean: number; curl: number; joints: number; long: number; thick: number; late: number; swing: number; tone: number; tip: 'pink' | 'bone' | 'acid' };
+/** 晃：随风来回；卷：慢慢卷起来又松开；探：梢头画着圈往四周探；抽：平时不动，隔几秒抽一下 */
+type Habit = '晃' | '卷' | '探' | '抽';
+type Tendril = { base: V3; around: number; lean: number; curl: number; joints: number; long: number; thick: number; swing: number; tone: number; tip: 'pink' | 'bone' | 'acid'; habit: Habit; /** 自己的编号：快慢、先后都从它来 */ own: number; /** 往哪个方位晃（弧度） */ toward: number };
 export type TendrilGrassProps = {
   area: Area;
   ground: Ground;
@@ -140,9 +141,8 @@ export type TendrilGrassProps = {
   seed?: number;
   /** 高矮倍数，1 时 0.45～0.9 米 */
   height?: number;
-  /** 摆动幅度倍数 */
+  /** 动得多大 */
   groove?: number;
-  flip?: boolean;
   /** 多少根的尖上挂着发绿光的酸珠 0～1 */
   acid?: number;
 };
@@ -153,8 +153,21 @@ const tendrilTones = [
 ].map((tones) => tones.map((c) => new THREE.Color(c)));
 const boneTip = new THREE.Color('#f3dfc0'), acidTip = new THREE.Color('#b8f53a');
 const upward = new THREE.Vector3(0, 0, 1);
+/** 四种动法：往自己那个方位倒多少、往旁边偏多少、每一节多卷多少（弧度） */
+const habits: Record<Habit, (sec: number, own: number) => { push: number; side: number; curl: number }> = {
+  晃: (sec, own) => ({ push: 0.42 * ownSway(sec, own, 2.4), side: 0.12 * ownSway(sec, own + 0.5, 3.1), curl: 0 }),
+  卷: (sec, own) => ({ push: 0.14 * ownSway(sec, own, 3.4), side: 0, curl: 0.2 + 0.24 * ownSway(sec, own + 0.5, 4.4) }),
+  探: (sec, own) => {
+    const a = 6.28 * (sec / lerp(2.2, 4.2, hash2(own, 1, 43)) + hash2(own, 2, 43)) * (hash2(own, 3, 43) > 0.5 ? 1 : -1), far = 0.26 + 0.1 * ownSway(sec, own, 3);
+    return { push: far * Math.cos(a), side: far * Math.sin(a), curl: 0 };
+  },
+  抽: (sec, own) => {
+    const every = lerp(1.9, 4.3, hash2(own, 1, 43)), t = (((sec / every + hash2(own, 2, 43)) % 1) + 1) % 1 * every;
+    return { push: 0.05 * ownSway(sec, own, 3) + 0.5 * clamp01(t / 0.12) * Math.exp(-t / 0.28) * Math.cos(t * 9), side: 0, curl: 0.16 * Math.exp(-t / 0.5) };
+  },
+};
 
-export const TendrilGrass: React.FC<TendrilGrassProps> = ({ area, ground, density, film, seed = 1, height = 1, groove = 1, flip = false, acid = 0.08 }) => {
+export const TendrilGrass: React.FC<TendrilGrassProps> = ({ area, ground, density, film, seed = 1, height = 1, groove = 1, acid = 0.08 }) => {
   const tendrils = useMemo(() => {
     const out: Tendril[] = [];
     for (let i = area[0]; i < area[2]; i++) for (let j = area[1]; j < area[3]; j++) {
@@ -180,8 +193,11 @@ export const TendrilGrass: React.FC<TendrilGrassProps> = ({ area, ground, densit
             joints,
             long: ((0.62 + 0.3 * q(6)) * tall) / joints,
             thick: lerp(1.5, 2.6, q(7)) * px * Math.min(1.4, height),
-            late: 0.05 * q(8),
-            swing: lerp(0.8, 1.35, q(9)),
+            swing: lerp(0.6, 1.35, q(9)),
+            habit: q(8) < 0.42 ? '晃' : q(8) < 0.66 ? '卷' : q(8) < 0.86 ? '探' : '抽',
+            own: out.length + seed * 1000,
+            // 一丛里大致朝一个方位，丛和丛之间不一样
+            toward: r(7) * Math.PI * 2 + (q(12) - 0.5) * 1.4,
             tone,
             tip: q(10) < acid ? 'acid' : q(11) < 0.25 ? 'bone' : 'pink',
           });
@@ -198,12 +214,13 @@ export const TendrilGrass: React.FC<TendrilGrassProps> = ({ area, ground, densit
       write={(put) => {
         for (const t of tendrils) {
           p.set(...t.base);
+          const move = habits[t.habit], [tx, ty] = [Math.cos(t.toward), Math.sin(t.toward)];
           for (let k = 0; k < t.joints; k++) {
             const f = (k + 1) / t.joints;
-            // 根不动，越往上倒得越多、到得越晚
-            const push = sway(film, { delay: t.late + 0.035 * k, flip, lead: 0.5, overshoot: 0.32 }) * groove * t.swing * 0.62 * f;
-            const angle = t.lean + t.curl * k;
-            along.set(Math.sin(angle) * Math.cos(t.around) + push, Math.sin(angle) * Math.sin(t.around), Math.max(0.25, Math.cos(angle))).normalize();
+            // 根不动，越往上动得越多、到得越晚
+            const { push, side, curl } = move(film - 0.07 * k, t.own), much = groove * t.swing * f;
+            const angle = t.lean + (t.curl + groove * curl) * k;
+            along.set(Math.sin(angle) * Math.cos(t.around) + much * (push * tx - side * ty), Math.sin(angle) * Math.sin(t.around) + much * (push * ty + side * tx), Math.max(0.25, Math.cos(angle))).normalize();
             const thick = t.thick * lerp(1, 0.42, k / Math.max(1, t.joints - 1));
             turn.setFromUnitVectors(upward, along);
             const last = k === t.joints - 1;
@@ -268,15 +285,15 @@ const sproutOf = (kind: SproutKind, seed: number) => {
 };
 export type Sprout = { at: V3; kind: SproutKind; shape?: number; scale?: number; yaw?: number };
 /** 摆好位置的一批肉芽。只斜、只涨，根不离地 */
-export const Sprouts: React.FC<{ list: readonly Sprout[]; film: number; groove?: number; flip?: boolean }> = ({ list, film, groove = 1, flip = false }) => (
+export const Sprouts: React.FC<{ list: readonly Sprout[]; film: number; groove?: number }> = ({ list, film, groove = 1 }) => (
   <>
     {list.map((one, i) => {
-      const stiff = one.kind === 'spikes' ? 0.25 : 1;
-      const late = 0.04 * hash2(i, 5);
-      const lean = sway(film, { delay: 0.03 + late, flip }) * 0.3 * groove * stiff, puff = 1 + 0.2 * stiff * beatPulse(film - late, 4.5);
+      // 肉苞一鼓一瘪地喘，珊瑚似的那种左右晃，骨刺几乎不动
+      const own = i + 7 * Math.round(one.at[0] * 16) + 3 * Math.round(one.at[1] * 16), stiff = one.kind === 'spikes' ? 0.2 : one.kind === 'bud' ? 0.55 : 1;
+      const lean = [ownSway(film, own, 2.9), ownSway(film, own + 0.5, 3.6)].map((a) => a * 0.17 * groove * stiff), puff = 1 + (one.kind === 'bud' ? 0.13 : 0.05 * stiff) * ownSway(film, own + 0.25, one.kind === 'bud' ? 2.2 : 3.4);
       const s = one.scale ?? 1, a = ((one.yaw ?? hash2(i, 9) * 360) * Math.PI) / 180;
       const [c, d] = [Math.cos(a) * s * puff, Math.sin(a) * s * puff];
-      const matrix = new THREE.Matrix4().set(c, -d, lean * s, one.at[0], d, c, 0, one.at[1], 0, 0, s * (2 - puff) * (one.kind === 'spikes' ? 1 : puff * puff), one.at[2], 0, 0, 0, 1);
+      const matrix = new THREE.Matrix4().set(c, -d, lean[0]! * s, one.at[0], d, c, lean[1]! * s, one.at[1], 0, 0, s * (2 - puff) * (one.kind === 'spikes' ? 1 : puff * puff), one.at[2], 0, 0, 0, 1);
       return <mesh key={i} geometry={sproutOf(one.kind, one.shape ?? i % 3)} material={plainGlowMaterial()} matrixAutoUpdate={false} matrix={matrix} castShadow receiveShadow />;
     })}
   </>
@@ -293,7 +310,7 @@ export type FleshGrowthProps = Omit<TendrilGrassProps, 'acid'> & {
   inkReach?: number;
 };
 /** 一片地上的全套：脉络、触须草、肉芽。脉络算在地面里（描边号 1），草和芽是 ink 号 */
-export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density, film, seed = 1, veins = 1, grass = 1, sprouts = 1, height, groove, flip, acid, ink = 3, inkReach = 1 }) => {
+export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density, film, seed = 1, veins = 1, grass = 1, sprouts = 1, height, groove, acid, ink = 3, inkReach = 1 }) => {
   const [coat, blades] = useMemo(() => {
     const times = (k: number) => (x: number, y: number) => densityAt(density, x, y) * k;
     return [times(veins), times(grass * 0.55)];
@@ -317,8 +334,8 @@ export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density,
         </Ink>
       )}
       <Ink id={ink} weight={0.8} reach={inkReach}>
-        {grass > 0 && <TendrilGrass area={area} ground={ground} density={blades} film={film} seed={seed} {...(height === undefined ? {} : { height })} {...(groove === undefined ? {} : { groove })} {...(flip === undefined ? {} : { flip })} {...(acid === undefined ? {} : { acid })} />}
-        <Sprouts list={list} film={film} {...(groove === undefined ? {} : { groove })} {...(flip === undefined ? {} : { flip })} />
+        {grass > 0 && <TendrilGrass area={area} ground={ground} density={blades} film={film} seed={seed} {...(height === undefined ? {} : { height })} {...(groove === undefined ? {} : { groove })} {...(acid === undefined ? {} : { acid })} />}
+        <Sprouts list={list} film={film} {...(groove === undefined ? {} : { groove })} />
       </Ink>
     </>
   );

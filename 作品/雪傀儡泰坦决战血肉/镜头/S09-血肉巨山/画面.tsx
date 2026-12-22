@@ -3,7 +3,7 @@
 // 右边一根把一棵云杉连根拔起来举着晃；正面一根从洞里钻出来贴着山往上爬；右前山脚一根在空中卷着慢慢张开，第 4 拍尖对准主角，獠牙冠跟着吼。
 import type { V3 } from '@engine/core/坐标.ts';
 import { deg, smoothstep } from '@engine/core/数学.ts';
-import { facePose } from '../../角色/姿势.ts';
+import { facePose, slamTo } from '../../角色/姿势.ts';
 import { mountainOn, onMountain } from '../../地点/巨山.ts';
 import { wideKnoll } from '../../地点/舞台表.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
@@ -32,16 +32,13 @@ const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
     const spot = gazeSpot(film), flat = Math.hypot(spot[0] - eye[0], spot[1] - eye[1]);
     const gaze: [number, number] = [deg(Math.atan2(spot[0] - eye[0], eye[1] - spot[1])), 6 - deg(Math.atan2(eye[2] - spot[2], flat))];
-    // 第 1 拍獠牙从左下角起一颗接一颗张开；第 4 拍一齐往外炸开再合住
-    const bloom = (turn: number) => {
-      const t = film - cut - 0.16 - (((240 - turn + 360) % 360) / 360) * beatSec * 0.9;
-      return 17 * smoothstep(0, 0.07, t) + 12 * hitPulse(film, cut + 0.16 + (((240 - turn + 360) % 360) / 360) * beatSec * 0.9, 0.08);
-    };
-    const bite = smoothstep(roar - 0.2, roar - 0.07, film) * (1 - smoothstep(roar - 0.05, roar, film)), wide = smoothstep(roar - 0.05, roar + 0.02, film);
+    // 獠牙从左下角起一颗接一颗张开，像花瓣一样绕一圈；第 4 拍先收拢，再一齐往外张
+    const bloom = (turn: number) => 17 * slamTo(film, cut + 0.36 + (((240 - turn + 360) % 360) / 360) * beatSec * 1.6, 0.34, 0.2, 0);
+    const bite = smoothstep(roar - 0.5, roar - 0.18, film) * (1 - smoothstep(roar - 0.18, roar + 0.1, film)), wide = smoothstep(roar - 0.16, roar + 0.16, film);
     const held = grabHold(film, grab);
     return (
       <>
-        <FangCrown film={film} at={seat} bow={6 + 8 * wide} gaze={gaze} glow={1.7} pupil={1.3 - 0.85 * smoothstep(caught - 0.03, caught + 0.05, film)} open={1.02 + 0.13 * wide} flare={(turn) => bloom(turn) - 26 * bite + 20 * wide * (0.5 + 0.5 * Math.exp(-Math.max(0, film - roar) / 0.3))} />
+        <FangCrown film={film} at={seat} bow={6 + 8 * wide} gaze={gaze} glow={1.7} pupil={1.3 - 0.85 * smoothstep(caught - 0.16, caught + 0.16, film)} open={1.02 + 0.13 * wide} flare={(turn) => bloom(turn) - 26 * bite + 20 * wide * (0.5 + 0.5 * Math.exp(-Math.max(0, film - roar) / 0.3))} />
         <Tentacle film={film} ink={20} seed={1} radius={[7.4, 1.7]} cell={1.6} path={slamPath(film, on(-149, 98, -6), slam)} belly={[-0.6, 0, -1]} />
         <SlamChips at={slam.onto[1]!} sec={film - slammed} size={4.2} count={70} />
         <Tentacle film={film} ink={21} seed={4} radius={[5.2, 1.2]} cell={1.5} path={grabPath(film, on(-24, 44, -5), grab)} belly={[0.3, 0, -1]} />
@@ -50,7 +47,7 @@ const picture: ShotPicture = {
         <Tentacle film={film} ink={23} seed={10} radius={[4.4, 0.9]} cell={1.4} path={pointPath(film, on(-50, 20, -4), { length: 96, cell: 1.4, target: pointed, open: cut + 0.2, aimed: roar, out: [0.42, -0.3, 0.88] })} belly={[-1, -0.3, 0]} />
         <Tentacle film={film} ink={24} seed={13} radius={[3, 0.6]} cell={1.3} path={whipPath(film, on(-172, 26, -4), { length: 46, cell: 1.3, lean: [-0.5, -0.1, 0], swing: [0.12, 0, 0], phase: 0.3, curl: 0.8 })} belly={[1, 0, 0]} />
         <FleshBody film={film} stage="wide" bursts={ventBursts} />
-        <GazeBeam film={film} from={eye} to={spot} width={13} motes={26} power={smoothstep(0.1, 0.25, sec) * (0.85 * (1 - smoothstep(caught + 0.1, caught + 0.5, film)) + 0.6 * hitPulse(film, caught, 0.16))} />
+        <GazeBeam film={film} from={eye} to={spot} width={13} motes={26} power={smoothstep(0.1, 0.25, sec) * (0.85 * (1 - smoothstep(caught + 0.1, caught + 0.5, film)) + 0.6 * hitPulse(film, caught, 0.4, 0.2))} />
         <Hero at={wideKnoll} yaw={180} pose={facePose(film)} />
       </>
     );

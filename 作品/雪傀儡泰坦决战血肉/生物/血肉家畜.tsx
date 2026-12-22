@@ -247,16 +247,15 @@ export const Livestock: React.FC<LivestockProps> = ({ kind, at, yaw = 0, scale =
   // 一群里各差一点：幅度 ±18%，到位先后差不超过 45 毫秒，重音还是一起落
   const own = groove * p.groove * lerp(0.86, 1.2, hash2(seed, 1));
   const delay = 0.045 * hash2(seed, 2);
-  const lead = lerp(0.36, 0.5, hash2(seed, 3));
   const small = kind === 'chicken' ? 1.5 : kind === 'pig' ? 1.15 : 1;
-  const s = sway(film, { delay, lead, flip, overshoot: 0.2 }) * own * small;
-  const h = sway(film, { delay: delay + 0.075, lead: lead + 0.04, flip, overshoot: 0.3 }) * own * small;
+  const s = sway(film, { delay, flip }) * own * small;
+  const h = sway(film, { delay: delay + 0.075, flip }) * own * small;
   const squash = beatSquash(film, 0.1 * own, delay) + p.squash;
   const pulse = beatPulse(film - delay, 4.2);
   // 甩水：一秒六个半来回，头先走，身子跟着反过来拧
   const spin = (lag: number) => p.shake * Math.sin(film * 41 - lag);
 
-  // 身子：整个往一边送，再绕髋部歪，拍上往下一顿；要立起来再绕后胯抬
+  // 身子：整个往一边送，再绕髋部歪，拍上往下沉一点；要立起来再绕后胯抬
   const body = 1 + squash * 0.7, wide = 1 / Math.sqrt(body);
   const height = rig.hip * (1 + squash) - p.crouch, back = Math.max(...rig.legs.map((part) => part.pivot[2]));
   const trunk = new THREE.Matrix4()

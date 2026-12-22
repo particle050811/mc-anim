@@ -1,21 +1,16 @@
-// S25 雪山：和 S09 同一个机位。巨山没了，是一座干净的雪山，清晨的斜光；山顶半埋着一颗裂了的南瓜头，后半段镜头慢慢推上去，眼里最后一点光逐拍弱下去、灭掉。配乐收尾后风声接着，留到片尾。
+// S25 雪山：和 S09 同一个机位。巨山没了，是一座干净的雪山，清晨的斜光；山顶半埋着一颗裂了的南瓜头，镜头一路慢慢推上去，眼里最后一点光跟着配乐一起弱下去、灭掉，最后只剩风声。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeInOutSine, lerp, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, easeInOutSine, lerp } from '@engine/core/数学.ts';
 import { snowLand, stages } from '../../地点/舞台表.ts';
 import { clearSnow, mixLook } from '../../手书/布光.ts';
 import { blackOut, flashIn } from '../../手书/卡点.ts';
-import { beatAt, beatsAt, filmSec } from '../../手书/节拍.ts';
+import { beatAt, beatPulse, filmSec } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { wideCam } from '../S09-血肉巨山/镜头.ts';
 import { headAt, peakCuts } from './山顶台阶.ts';
 
-/** 每一拍开头还剩多亮。最后一拍灭掉，灭在压黑之前，是全片最后一个动作 */
-const embers = [1, 0.94, 0.84, 0.7, 0.54, 0.38, 0.2, 0] as const;
-/** 眼里那点光：每拍微微一跳，再暗下去一截 */
-export const emberAt = (film: number) => {
-  const b = Math.max(0, beatsAt(film) - beatsAt(beatAt(25))), i = Math.min(Math.floor(b), embers.length - 1), from = embers[i]!, to = embers[Math.min(i + 1, embers.length - 1)]!;
-  return lerp(from, to, smoothstep(0.3, 0.95, b - i)) + 0.22 * from * Math.exp(-6 * (b - i));
-};
+/** 眼里那点光：一路弱下去，每拍微微亮一下。灭在压黑之前，是全片最后一个动作 */
+export const emberAt = (film: number) => (1 - clamp01((film - beatAt(25) - 0.6) / (filmSec - 2.3 - beatAt(25)))) ** 0.75 * (0.88 + 0.26 * beatPulse(film, 3));
 
 export const dawn = mixLook(clearSnow, {
   // 云改用画面里那几缕远的：天空着色器的云格子固定 14 米，正头顶上太大太硬
@@ -38,13 +33,13 @@ export default defineShot({
   terrain: { ...snowLand, far: 900, cutouts: peakCuts },
   stage: stages.wide,
   frame: (clock) => {
-    // 头一秒和 S09 一模一样，之后镜头原地抬头、慢慢往山顶推，停在那张脸上。抬头要比推近快，不然头会先跑出画
-    const wide = wideCam(clock, 0.1), tilt = easeInOutSine(clamp01((clock.sec - 0.9) / 1.6)), closer = easeInOutSine(clamp01((clock.sec - 1.1) / 2.5));
+    // 开头和 S09 一模一样，镜头原地抬头、一路往山顶推，推到那张脸上还在很慢地往前。抬头要比推近快，不然头会先跑出画
+    const wide = wideCam(clock, 0.1), tilt = easeInOutSine(clamp01((clock.sec - 0.4) / 2.9)), closer = easeInOutSine(clamp01((clock.sec - 0.5) / 5.2));
     const face: V3 = [headAt[0], headAt[1], headAt[2] + 14];
     const tgt: V3 = [lerp(wide.tgt[0], face[0], tilt), lerp(wide.tgt[1], face[1], tilt), lerp(wide.tgt[2], face[2], tilt)];
     return {
-      cam: { ...wide, tgt, lens: wide.lens * (1 + 4.3 * closer) },
-      look: blackOut(flashIn(dawn, clock.sec, { hold: 0, fade: 0.36 }), clock.left, { hold: 0.25, fade: 0.9 }),
+      cam: { ...wide, tgt, lens: wide.lens * 5 ** closer * (1 + 0.012 * clock.sec) },
+      look: blackOut(flashIn(dawn, clock.sec, { hold: 0, fade: 0.36 }), clock.left, { hold: 0.3, fade: 1.2 }),
       near: 0.3,
       far: 1200,
     };

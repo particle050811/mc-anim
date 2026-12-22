@@ -1,10 +1,11 @@
-// 卡点：切镜的白闪、压黑、冲击帧，镜头跟着重音顿一下。都是「在一份布光或机位上改」的纯函数，镜头文件里按顺序套。
+// 切镜的白闪、压黑、冲击帧，镜头的慢推和重击。都是「在一份布光或机位上改」的纯函数，镜头文件里按顺序套。
+// 镜头不跟着拍子顿：参考片的镜头只有很慢的推，逐拍跳一下，整个画面看着是卡的（用户 12-22）。
 // 参考片 BV1TkhX6VEvz 的切法：整屏纯白保持 5 帧（0.17 秒），再过曝着落回低调；漫行段最后一镜压到全黑，下一镜从白里出来。
 import type { Cam } from '@engine/core/机位.ts';
 import { clamp01, lerp } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { mixLook, type Look } from './布光.ts';
-import { beatPhase, beatsAt, hitPulse } from './节拍.ts';
+import { beatPulse, beatsAt, hitPulse } from './节拍.ts';
 
 /** 白闪切入：sec 是镜内秒，减去冲击帧占掉的那点就在冲击帧之后才闪。hold 秒纯白，之后约 fade 秒落回 */
 export const flashIn = (look: Look, sec: number, { hold = 0.16, fade = 0.34, color = '#ffffff', peak = 1 }: { hold?: number; fade?: number; color?: string; peak?: number } = {}): Look => {
@@ -54,39 +55,36 @@ export const redImpact: readonly ImpactStep[] = [
   { frames: 3, light: '#ffffff', dark: '#d4001c', threshold: -0.4 },
 ];
 
-/** 逐拍的顿：重拍 1，轻拍 weak；拍上最大，约三分之一拍收掉 */
-export const accent = (film: number, weak = 0.55) => {
-  const i = Math.floor(beatsAt(film));
-  const strong = (((i % 2) + 2) % 2) === 0 ? 1 : weak;
-  return strong * Math.exp(-6.5 * beatPhase(film));
+/** 速度线：打中那一刻最浓、伸得最靠里，随后一边淡一边往外退。花样从头到尾是一套，中途换一套整屏跳一下 */
+export const speedLines = (film: number, hits: readonly number[], { amount = 0.6, rest = 0.18, inner, ...line }: { amount?: number; rest?: number; center: readonly [number, number]; color: string; inner: number; seed: number }): NonNullable<Look['rays']> => {
+  const burst = Math.max(...hits.map((hit) => hitPulse(film, hit, 0.55, 0.12)));
+  return { ...line, amount: lerp(rest, amount, burst), inner: inner + 0.16 * (1 - burst) };
 };
 
-/** 两拍一切的镜头，第 1、3 拍有切镜撑着，第 2、4 拍只能靠镜头自己顿：给得比切点还重 */
-export const betweenCuts = 1.5;
+/** 灯光、眼里的光跟着拍子一明一暗：重拍 1，轻拍 weak */
+export const accent = (film: number, weak = 0.55) => beatPulse(film) * ((1 + weak) / 2 + ((1 - weak) / 2) * Math.cos(Math.PI * beatsAt(film)));
+
 export type CamMotion = {
-  /** 每拍往里顿多少（焦距倍数，0.03 = 3%） */
-  punch?: number;
-  /** 第 2、4 拍顿几成，默认 0.55。那两拍有动作要踩就给到 0.9 以上 */
-  weak?: number;
   /** 整个镜头慢慢推多少（焦距倍数，正 = 推近） */
   push?: number;
-  /** 震：hits 里每个时刻震一下，幅度（米）、衰减（秒） */
+  /** 真有重东西砸下来的时刻：镜头被推开一下、再弹回来。幅度（米）、约几秒收住 */
   hits?: readonly number[];
   shake?: number;
   shakeSec?: number;
 };
 
-/** 镜头动势：慢推、逐拍顿、重击震。k 是镜内进度，film 是全片秒 */
-export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.02, weak = 0.55, push = 0.04, hits = [], shake = 0, shakeSec = 0.16 }: CamMotion = {}): Cam => {
+/** 镜头动势：慢推、重击。k 是镜内进度，film 是全片秒 */
+export const liveCam = (cam: Cam, k: number, film: number, { push = 0.04, hits = [], shake = 0, shakeSec = 0.3 }: CamMotion = {}): Cam => {
   let ox = 0, oz = 0, roll = 0;
   if (shake > 0) {
     for (const [i, hit] of hits.entries()) {
-      const a = shake * hitPulse(film, hit, shakeSec);
-      if (a < 1e-4) continue;
       const t = film - hit;
-      ox += a * Math.sin(t * 71 + hash2(i, 1) * 6.28);
-      oz += a * Math.cos(t * 83 + hash2(i, 2) * 6.28);
-      roll += (a / Math.max(shake, 1e-3)) * 1.1 * Math.sin(t * 57 + hash2(i, 3) * 6.28);
+      if (t <= 0) continue;
+      // 从零起一下推开，来回一次半就收住
+      const a = shake * Math.exp((-2.2 * t) / shakeSec), side = hash2(i, 1) > 0.5 ? 1 : -1;
+      ox += a * side * 0.7 * Math.sin(t * 19);
+      oz -= a * Math.sin(t * 23);
+      roll += (a / shake) * side * 0.5 * Math.sin(t * 17);
     }
   }
   const dx = cam.tgt[0] - cam.pos[0], dy = cam.tgt[1] - cam.pos[1];
@@ -94,5 +92,5 @@ export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.02, weak 
   // 画面右方在水平面上的方向
   const right = [dy / flat, -dx / flat];
   const move = (p: Cam['pos']): Cam['pos'] => [p[0] + right[0]! * ox, p[1] + right[1]! * ox, p[2] + oz];
-  return { pos: move(cam.pos), tgt: move(cam.tgt), lens: cam.lens * (1 + push * k) * (1 + punch * accent(film, weak)), roll: (cam.roll ?? 0) + roll };
+  return { pos: move(cam.pos), tgt: move(cam.tgt), lens: cam.lens * (1 + push * k), roll: (cam.roll ?? 0) + roll };
 };

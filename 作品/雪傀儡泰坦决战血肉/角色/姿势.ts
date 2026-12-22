@@ -1,4 +1,4 @@
-// 小雪傀儡和泰坦的姿势库：全片秒 → 姿势，纯函数。摆动全建在 手书/摆动.ts 上，拍点上到位（用户 12-07「始终跟随音乐摆动」）。
+// 小雪傀儡和泰坦的姿势库：全片秒 → 姿势，纯函数。摆动全建在 手书/摆动.ts 上，拍点上荡到头（用户 12-07「始终跟随音乐摆动」）。
 // 走路照参考片 BV1TkhX6VEvz 开头：每拍往前一倾、落脚一压，枝条手两拍一个来回；对峙照它 10.5 秒起：背对镜头左右歪，头比身子晚一点。
 // 角度都是度。正面朝 −y：pitch 正 = 往前倾，roll 正 = 往自己左手边歪。泰坦的手给场景坐标，肩肘由 泰坦骨架.ts 反解。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -77,7 +77,7 @@ export const facePose = (film: number, { flip = false, amount = 1 }: { flip?: bo
   };
 };
 
-/** 张开双臂挡着：k 0～1 从垂着到张开。身子后仰、头抬起来，逐拍抖一下 */
+/** 张开双臂挡着：k 0～1 从垂着到张开。身子后仰、头抬起来，跟着拍子轻轻起伏 */
 export const openArmsPose = (film: number, k = 1): GolemPose => {
   const a = sway(film), jolt = beatSquash(film, 1, 0.02);
   return mixPose(facePose(film), { roll: [1.6 * a, 1.2 * a, 1.6 * a], pitch: [-3, -4, -9 + 2 * jolt], squash: beatSquash(film, 0.05), left: { raise: 24 - 5 * jolt, swing: 14 }, right: { raise: 24 + 5 * jolt, swing: 14 } }, k);
@@ -119,15 +119,14 @@ export const bitePose = (film: number, bites: readonly number[]): GolemPose => {
   };
 };
 
-/** 甩雪球：release 是脱手那一刻（全片秒）。前 0.4 秒往后蓄，0.12 秒甩出去，手在外面停 0.24 秒再收回来。用它的右手 */
+/** 甩雪球：release 是脱手那一刻（全片秒）。往后抡、甩出去、顺势落下来，一口气走完。用它的右手 */
 export const throwPose = (film: number, release: number): GolemPose => {
   const t = film - release;
-  const wind = easeInOutSine(smoothstep(-0.5, -0.12, t)), swing = easeInCubic(clamp01((t + 0.12) / 0.12)), settle = easeOutCubic(clamp01((t - 0.24) / 0.6));
+  const wind = smoothstep(-0.75, -0.24, t), swing = easeInCubic(clamp01((t + 0.26) / 0.26)), settle = smoothstep(-0.02, 0.75, t);
   const back: StickArm = { raise: 48, swing: -72 }, out: StickArm = { raise: 36, swing: 50 }, down: StickArm = { raise: -46, swing: 30 };
-  const right = t < -0.12 ? mixArm({ raise: hang, swing: 0 }, back, wind) : t < 0.24 ? mixArm(back, out, swing) : mixArm(out, down, settle);
-  const lean = t < -0.12 ? -7 * wind : lerp(-7, 15, swing) * (1 - 0.7 * settle);
-  const twist = t < -0.12 ? -24 * wind : lerp(-24, 26, swing) * (1 - 0.75 * settle);
-  return { pitch: [lean * 0.35, lean * 0.45, lean * 0.4], twist, headYaw: -twist * 0.7, squash: -0.05 * hitPulse(film, release, 0.12), left: { raise: -30 - 12 * wind, swing: 24 * wind - 30 * swing }, right };
+  const right = mixArm(mixArm(mixArm({ raise: hang, swing: 0 }, back, wind), out, swing), down, settle);
+  const lean = lerp(-7 * wind, 15, swing) * (1 - 0.7 * settle), twist = lerp(-24 * wind, 26, swing) * (1 - 0.75 * settle);
+  return { pitch: [lean * 0.35, lean * 0.45, lean * 0.4], twist, headYaw: -twist * 0.7, squash: -0.04 * hitPulse(film, release, 0.25, 0.14), left: { raise: -30 - 12 * wind, swing: 24 * wind - 30 * swing }, right };
 };
 
 /** 枝条手的尖在场景哪（雪球从这里脱手、果子拿在这里）。身子前后左右歪的那几度不算，差几厘米 */
@@ -237,30 +236,27 @@ export const mixTitan = (a: TitanPose, b: TitanPose, k: number, stand: Stand): T
   };
 };
 
-/** 大块头的摆动：起得晚、甩得快、撞到位，再慢慢晃回来 */
-export const heavySway = (film: number, delay = 0, flip = false) => sway(film, { delay, flip, lead: 0.3, overshoot: 0.3 });
+/** 大块头的摆动：比小的慢半步荡到头 */
+export const heavySway = (film: number, delay = 0, flip = false) => sway(film, { delay: delay + 0.05, flip });
 /** 踏在拍上的一沉 */
 const heavySquash = (film: number) => beatSquash(film, 0.022);
 
 /**
- * 大块头的一下，0 → 1：hit 那一刻到位，之前 windup 秒里越来越快，到位后冲过头 over 再晃两下收住。
- * back 给了就先往反方向收一把（拍前蓄力，值是负的），占 windup 的前六成；配 mixTitan、mixV 用，k 是负的会往反方向走
+ * 大块头的一下，0 → 1：hit 那一刻到位，之前花 windup 秒走过来，起步慢、越走越快，到位后顺着多走 over 再回来。
+ * back 是起步时压着多少，大了像蓄足了再放出去；配 mixTitan、mixV 用
  */
-export const slamTo = (film: number, hit: number, windup = 0.14, over = 0.16, back = 0) => {
+export const slamTo = (film: number, hit: number, windup = 0.34, over = 0.08, back = 0.05) => {
   const t = film - hit;
-  if (t >= 0) return 1 + over * Math.exp(-7 * t) * Math.sin(t * 19);
+  if (t >= 0) return 1 + over * Math.exp(-5 * t) * Math.sin(t * 11);
   const u = clamp01(1 + t / windup);
-  if (back <= 0) return u ** 1.8;
-  return u < 0.6 ? -back * easeInOutSine(u / 0.6) : lerp(-back, 1, ((u - 0.6) / 0.4) ** 1.7);
+  return 0.6 * smoothstep(0, 1, u) + 0.4 * u ** 2.2 - 28.9 * back * u * u * (1 - u) ** 3;
 };
-export type TitanStep = { /** 全片第几秒打到位 */ at: number; pose: TitanPose; /** 同 slamTo */ windup?: number; over?: number; back?: number };
-/** 一串姿势，一个接一个打到位：拍前先往反方向收一把，正拍上到，之后收住等下一个 */
+export type TitanStep = { /** 全片第几秒到位 */ at: number; pose: TitanPose; /** 同 slamTo；windup 不写就从上一个姿势起一直走过来 */ windup?: number; over?: number; back?: number };
+/** 一串姿势，一个接一个走过去：上一个还没收完，下一个就起步，中间不停。甩到位再定住等下一拍，看着是卡顿（用户 12-22） */
 export const titanChain = (film: number, stand: Stand, start: TitanPose, steps: readonly TitanStep[]): TitanPose =>
-  steps.reduce((pose, step) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? 0.26, step.over ?? 0.14, step.back ?? 0.12), stand), start);
-/** 使劲绷着时的抖，−1～1，每秒六到九下；乘零点几度用。再快就一帧一跳，看着是画面在闪 */
-export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 38 + seed * 2.1) + 0.4 * Math.sin(film * 57 + seed * 5.3);
-/** 被拽、被撞一下：rise 秒里窜上去，hit 那一刻最大，之后衰减。和 hitPulse 的差别是不会一帧跳过去 */
-export const joltAt = (film: number, hit: number, decay = 0.14, rise = 0.06) => (film < hit ? clamp01(1 + (film - hit) / rise) ** 2 : Math.exp(-(film - hit) / decay));
+  steps.reduce((pose, step, i) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? (i ? Math.min(0.85, 1.2 * (step.at - steps[i - 1]!.at)) : 0.6), step.over, step.back), stand), start);
+/** 使劲绷着时的抖，−1～1，每秒四到六下；乘零点几度用。再快就一帧一跳，看着是画面在闪 */
+export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 24 + seed * 2.1) + 0.4 * Math.sin(film * 35 + seed * 5.3);
 /** 两个姿势点之间 */
 export const mixV = (a: readonly number[], b: readonly number[], k: number): V3 => addV(a, scaleV(subV(b, a), k));
 

@@ -132,7 +132,7 @@ uniform float uOcc; uniform vec3 uInk; uniform float uCrease; uniform float uHal
 uniform mat3 uToWorld; uniform vec3 uEye; uniform vec3 uShade;
 uniform vec4 uFocus; // 焦距、清楚的半深、远处虚焦系数、近处虚焦系数
 uniform vec4 uStorm; // 浓度、横风、下落、条纹
-uniform vec4 uStormFog; // 主体那么远以内不起雾（米）、再走多远雾满、最多盖多少、这一拍的涌动
+uniform vec4 uStormFog; // 主体那么远以内不起雾（米）、再走多远雾满、最多盖多少、这一阵风的涌动
 uniform vec4 uStormGust; // 风吹过几米（含涌动）、贴地雪沫的底高、高度、浓度
 uniform vec4 uStormGrid; // 最近一层多远（米）、一层比一层远几倍、长焦推远几倍、花纹按镜头多高取；整镜不变，变了整层的花纹会跳
 uniform vec4 uStormEye; // 风眼的轴（世界坐标）、底下最里一圈的半径
@@ -249,7 +249,7 @@ vec4 stormAt( vec3 ray, float depth ) {
     float a = clamp( ( thick * 0.52 * sheet + ground * ( 0.12 + 0.6 * sheet ) ) * mix( 0.30, 1.0, smoothstep( 0.0, 3.0, fi ) ) * mix( 0.10, 1.0, keep ) * seen, 0.0, 0.92 );
     col += T * a * mix( blue * 0.50, mix( uStormColor, white, 0.35 ) * 0.78, smoothstep( 0.57, 0.72, m ) ) * lift;
     T *= 1.0 - a;
-    // 贴镜头的三层照实速度走，一帧能跨掉画宽的四分之一，看着是一闪一闪的白片：放慢到一帧 2%～5%，拍点上那阵风里不过 9%。只能按层号给定数，跟着焦距变的话整层会跳
+    // 贴镜头的三层照实速度走，一帧能跨掉画宽的四分之一，看着是一闪一闪的白片：放慢到一帧 2%～5%。只能按层号给定数，跟着焦距变的话整层会跳
     float slow = i == 0 ? 0.34 : i == 1 ? 0.50 : i == 2 ? 0.74 : 1.0, longest = 0.058 * d * uTan.x;
     // 风线
     float l = i < 7 ? gale( q + 13.0, fi, s * vec2( 6.0, 0.42 ), 0.15 * min( thick, 1.4 ), d * pixel * ( i < 2 ? 2.0 : 1.0 ), slow ) * 0.66 * keep * seen : 0.0;

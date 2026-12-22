@@ -219,7 +219,7 @@ export const whipPath = (film: number, root: V3, { length, cell = 1, lean = [0.2
   const at = V(root), n = 9;
   const points = Array.from({ length: n }, (_, i) => {
     const u = i / (n - 1);
-    const push = sway(film, { delay: 0.02 + 0.2 * u, flip: phase >= 0.5, overshoot: 0.22 }) * u ** 1.35, breathe = 0.05 * Math.sin(film * 2.3 + phase * 6.28 + u * 4) * u;
+    const push = sway(film, { delay: 0.02 + 0.2 * u, flip: phase >= 0.5 }) * u ** 1.35, breathe = 0.05 * Math.sin(film * 2.3 + phase * 6.28 + u * 4) * u;
     const p = V(lean).multiplyScalar(u ** 1.5).addScaledVector(V(swing), push + breathe);
     p.z += u * (1 - 0.16 * u) - curl * 0.42 * Math.max(0, u - 0.62) ** 1.3 * 2.6;
     p.addScaledVector(V(lean).setZ(0).normalize(), curl * 0.5 * Math.max(0, u - 0.6));
@@ -332,12 +332,12 @@ export const actPath = (film: number, keys: readonly TentacleKey[], { length, ce
     for (let i = 1; i < keys.length; i++) {
       const { at, take, over = 0, move = 'ease' } = keys[i]!, p = (t - at) / take + 1;
       if (p <= 0) break;
-      const late = t - at, k = p < 1 ? (move === 'strike' ? 0.18 * p + 0.82 * p ** 3.4 : smoothstep01(p)) : over >= 0 ? 1 + over * Math.exp(-6.5 * late) * Math.sin(late * 15) : 1 + over * Math.exp(-6.5 * late) * Math.abs(Math.sin(late * 11));
+      const late = t - at, k = p < 1 ? (move === 'strike' ? 0.5 * smoothstep01(p) + 0.5 * p ** 2.6 : smoothstep01(p)) : 1 + over * Math.exp(-5 * late) * Math.sin(late * 10);
       turnTo(dir, shapes[i]!.dirs[j]!, k, across);
       long = lerp(long, shapes[i]!.long, Math.min(k, 1));
     }
     steps[j] = long / joints;
-    const a = swing * sway(film, { delay: 0.16 * u, flip: phase >= 0.5 }) * u + tremble * Math.sin(film * 41 + u * 11 + phase * 9) * u;
+    const a = swing * sway(film, { delay: 0.16 * u, flip: phase >= 0.5 }) * u + tremble * Math.sin(film * 24 + u * 7 + phase * 9) * u;
     return dir.addScaledVector(across, a).normalize();
   }, (j) => steps[j]!);
   return { points, links: linksFor(length, cell) };
@@ -357,7 +357,7 @@ export type SlamOptions = Limb & {
   /** 砸完再抬起前半截补一下的时刻 */
   again?: readonly number[];
 };
-/** 砸：高高扬起、往后仰着绷住，到点猛地抡下来拍在 onto 上，弹一下，之后趴着。碎块用 SlamChips */
+/** 砸：高高扬起、往后仰着绷住，到点抡下来拍在 onto 上，弹一下，之后趴着。碎块用 SlamChips */
 export const slamPath = (film: number, root: V3, { length, cell = 1, phase = 0, onto, lift, hit, again = [] }: SlamOptions): TentaclePath => {
   const at = V(root), end = V(onto.at(-1)!), flat = flatten(end.clone().sub(at)), lying = onto.map(V);
   const used = lying.reduce((sum, p, i) => sum + p.distanceTo(i ? lying[i - 1]! : at), 0), hump = Math.min(0.3, Math.max(0.07, ((length - used) / length) * 0.7)) * length;
@@ -370,12 +370,12 @@ export const slamPath = (film: number, root: V3, { length, cell = 1, phase = 0, 
   const half = list([at, middle, ...lying.map((p, i) => p.clone().addScaledVector(upward, 0.2 * length * ((i + 1) / lying.length) ** 1.5))]);
   const keys: TentacleKey[] = [
     { at: 0, take: 1, shape: rest },
-    { at: lift, take: 0.5, shape: high, over: 0.1 },
-    { at: hit - 0.15, take: 0.22, shape: cocked },
-    { at: hit, take: 0.15, shape: down, move: 'strike', over: -0.12 },
+    { at: lift, take: 0.6, shape: high, over: 0.05 },
+    { at: hit - 0.24, take: 0.4, shape: cocked },
+    { at: hit, take: 0.32, shape: down, move: 'strike', over: -0.06 },
   ];
-  for (const t of again) keys.push({ at: t - 0.12, take: 0.24, shape: half }, { at: t, take: 0.12, shape: down, move: 'strike', over: -0.08 });
-  return actPath(film, keys, { length, cell, phase, lag: 0.09, sway: 0.03, tremble: 0.05 * smoothstep(lift, lift + 0.1, film) * (1 - smoothstep(hit - 0.1, hit, film)) });
+  for (const t of again) keys.push({ at: t - 0.22, take: 0.4, shape: half }, { at: t, take: 0.28, shape: down, move: 'strike', over: -0.05 });
+  return actPath(film, keys, { length, cell, phase, lag: 0.09, sway: 0.03, tremble: 0.02 * smoothstep(lift, lift + 0.1, film) * (1 - smoothstep(hit - 0.1, hit, film)) });
 };
 
 /** 砸中那一下崩起来的碎肉：sec 是砸到后几秒，size 是触手梢头那一截有多粗（米） */
@@ -417,9 +417,13 @@ export type GrabOptions = Limb & {
 /** 被 grabPath 攥着的东西这一刻在哪、头朝哪：画树、画冰锥照它摆（at 是攥住的那一点） */
 export const grabHold = (film: number, { from, to, grip, lift, shake = [], tilt = 28, phase = 0 }: GrabOptions): { at: V3; up: V3 } => {
   // 先往下一沉再连根拔起来，过了头再落回手里
-  const p = clamp01((film - grip) / (lift - grip)), k = film <= grip ? 0 : p < 1 ? p ** 2.2 * (1.25 - 0.25 * p) - 0.05 * Math.sin(Math.min(p * 2.4, 1) * Math.PI) : 1 + 0.07 * Math.exp(-6 * (film - lift)) * Math.sin((film - lift) * 16);
+  const p = clamp01((film - grip) / (lift - grip)), k = film <= grip ? 0 : p < 1 ? p ** 2.2 * (1.25 - 0.25 * p) - 0.05 * Math.sin(Math.min(p * 2.4, 1) * Math.PI) : 1 + 0.05 * Math.exp(-5 * (film - lift)) * Math.sin((film - lift) * 11);
+  // 先往后收一把，再往前抡过去，荡两下收住
   let jerk = 0;
-  for (const t of shake) if (film > t - 0.12) jerk += film < t ? -0.5 * smoothstep(t - 0.12, t, film) : 1.5 * Math.exp(-7 * (film - t)) * Math.cos((film - t) * 20);
+  for (const t of shake) {
+    const late = film - t;
+    jerk += late > 0 ? 1.4 * Math.exp(-5 * late) * Math.sin(late * 12) : late > -0.3 ? -0.45 * Math.sin((late / 0.3) * Math.PI) ** 2 : 0;
+  }
   const a = V(from), b = V(to), at = a.lerp(b, k), flat = flatten(V(to).sub(V(from))), side = leftOf(flat);
   const lean = ((tilt * smoothstep01(p) + 26 * jerk + 4 * sway(film, { flip: phase >= 0.5 }) * p) * Math.PI) / 180;
   const up = upward.clone().applyAxisAngle(side, lean);
@@ -450,7 +454,7 @@ export type CrawlOptions = Limb & {
   route: readonly V3[];
   /** 这一片表面朝外的方向：身子一拱一拱往这边鼓 */
   out: V3;
-  /** 起爬的时刻、爬几拍；每一拍往前蹿一截，拍点上抓牢 */
+  /** 起爬的时刻、爬几拍 */
   start: number;
   beats?: number;
   /** 梢头从 route 的几成爬到几成 */
@@ -459,12 +463,10 @@ export type CrawlOptions = Limb & {
   /** 拱起来多高（米） */
   arch?: number;
 };
-/** 爬：从洞里钻出来贴着面往前蹿，一拍一蹿，身子跟着一拱，梢头抬起来探一探 */
+/** 爬：从洞里钻出来贴着面往前拱，一拍一拱，中间不停，梢头抬起来探一探 */
 export const crawlPath = (film: number, { length, cell = 1, route, out, start, beats = 4, from = 0.35, to = 1, arch = 3 }: CrawlOptions): TentaclePath => {
   const curve = new THREE.CatmullRomCurve3(route.map(V), false, 'centripetal'), whole = curve.getLength(), o = V(out).normalize();
-  const b = Math.max(0, beatsAt(film) - beatsAt(start)), i = Math.floor(b), f = b - i;
-  // 蹿之前先往回缩一点，临到拍点猛地到位
-  const lunge = f < 0.45 ? 0 : f < 0.62 ? -0.12 * Math.sin(((f - 0.45) / 0.17) * Math.PI) : ((f - 0.62) / 0.38) ** 2.2, gone = Math.min(1, (i + lunge) / beats);
+  const b = Math.max(0, beatsAt(film) - beatsAt(start)), gone = Math.min(1, (b - (0.45 * Math.sin(2 * Math.PI * b)) / (2 * Math.PI)) / beats);
   const head = lerp(from, to, gone) * whole, back = curve.getPointAt(0), inside = back.clone().sub(curve.getPointAt(Math.min(1, 2 / whole))).normalize();
   const n = 30;
   const points = Array.from({ length: n + 1 }, (_, k) => {
@@ -482,7 +484,7 @@ export const crawlPath = (film: number, { length, cell = 1, route, out, start, b
 export type PointOptions = Limb & {
   /** 指着谁。目标离镜头近、几乎迎着镜头时，换成画面上同一个位置、和触手差不多远的点，才看得出在指 */
   target: V3;
-  /** 开始张开、猛地指到位的时刻 */
+  /** 开始张开、指到位的时刻 */
   open: number;
   aimed: number;
   /** 没张开时卷几圈，再多就挤成一个疙瘩 */
@@ -490,11 +492,11 @@ export type PointOptions = Limb & {
   /** 先往哪边长出去，默认朝上偏目标那边。和指的方向差九十度上下最好看；差得太多，后半截会折回来叠在前半截上 */
   out?: V3;
 };
-/** 指：在空中卷成一盘，从根往梢慢慢松开，aimed 那一刻最后一截猛地绷直、尖对准 target，之后绷着发抖 */
+/** 指：在空中卷成一盘，从根往梢慢慢松开，aimed 那一刻最后一截绷直、尖对准 target，之后绷着轻轻发抖 */
 export const pointPath = (film: number, root: V3, { length, cell = 1, phase = 0, target, open, aimed, turns = 1.3, out }: PointOptions): TentaclePath => {
   const at = V(root), flat = flatten(V(target).sub(at)), start = out ? V(out).normalize() : upward.clone().multiplyScalar(0.86).addScaledVector(flat, 0.5).normalize();
-  // 先慢慢松到七成，到点把剩下的一下绷直，冲过头一点
-  const slow = 0.7 * smoothstep(open, aimed - 0.14, film), late = film - aimed, snap = clamp01((late + 0.12) / 0.12) ** 2.4, k = slow + 0.3 * snap + (late > 0 ? 0.05 * Math.exp(-7 * late) * Math.sin(late * 22) : 0);
+  // 一路松开，越到后面越快，绷直了往前多探一点再回来
+  const late = film - aimed, u0 = clamp01(1 + late / (aimed - open)), snap = smoothstep(0.6, 1, u0), k = late < 0 ? 0.55 * smoothstep(0, 1, u0) + 0.45 * u0 ** 2.4 : 1 + 0.05 * Math.exp(-5 * late) * Math.sin(late * 12);
   const elbow = at.clone().addScaledVector(start, length * 0.46), aim = V(target).sub(elbow).normalize(), bend = new THREE.Vector3().crossVectors(start, aim);
   // 卷和松开都在「长出去的方向」和「指的方向」张成的那个面里；out 往画面两边给，镜头才看得清这一盘
   const across = bend.lengthSq() > 1e-4 ? bend.normalize() : leftOf(flat);
@@ -503,7 +505,7 @@ export const pointPath = (film: number, root: V3, { length, cell = 1, phase = 0,
     turnTo(dir, aim, smoothstep(0.3, 0.72, u) * lerp(0.35, 1, k), across);
     const loose = clamp01(k * 1.5 - 0.5 * u), curl = Math.max(0, (u - 0.26) / 0.74) ** 1.15 * (1 - loose);
     dir.applyAxisAngle(across, turns * Math.PI * 2 * curl);
-    const a = 0.04 * sway(film, { delay: 0.16 * u, flip: phase >= 0.5 }) * u + 0.035 * snap * Math.sin(film * 43 + u * 10) * u;
+    const a = 0.04 * sway(film, { delay: 0.16 * u, flip: phase >= 0.5 }) * u + 0.014 * snap * Math.sin(film * 24 + u * 7) * u;
     return dir.addScaledVector(across, a).normalize();
   }, () => length / joints);
   return { points, links: linksFor(length, cell) };
@@ -525,12 +527,12 @@ export type SpasmOptions = Limb & {
 /** 抽搐：挨打那一刻整根绷得笔直，接着一下一下抽，每抽一下就蜷进去一截，最后缩成一团还在抖。seed 不同，抽的时刻、折的地方都不一样 */
 export const spasmPath = (film: number, root: V3, { length, cell = 1, out, hit, curl = 0.9, turns = 1.5, hold = 0, seed = 0 }: SpasmOptions): TentaclePath => {
   const start = V(out).normalize(), across = leftOf(flatten(start)), side = new THREE.Vector3().crossVectors(across, start).normalize(), since = film - hit, sign = hash2(seed, 1, 250) > 0.5 ? 1 : -1;
-  const stiff = since < 0 ? 0 : clamp01(since / 0.05) * Math.exp(-Math.max(0, since - 0.05) / 0.12);
+  const stiff = smoothstep(-0.04, 0.1, since) * Math.exp(-Math.max(0, since - 0.1) / 0.22);
   const jerks: { t: number; at: number; bend: number; yaw: number; share: number }[] = [];
   for (let t = hit + 0.07, i = 0; i < 16; i++) {
     const [h, g, k] = [hash2(i, seed, 251), hash2(i, seed, 252), hash2(i, seed, 253)];
     jerks.push({ t, at: 0.25 + 0.7 * g, bend: (h - 0.35) * 1.5, yaw: (k - 0.5) * 2.2, share: 0.6 + 0.8 * h });
-    t += 0.06 + 0.2 * h * (1 + i * 0.08);
+    t += 0.14 + 0.24 * h * (1 + i * 0.08);
   }
   const total = jerks.filter(({ t }) => t < hit + curl).reduce((sum, { share }) => sum + share, 0) || 1;
   const points = chain(root, (u) => {
@@ -538,15 +540,15 @@ export const spasmPath = (film: number, root: V3, { length, cell = 1, out, hit, 
     for (const j of jerks) {
       const dt = since - (j.t - hit) - 0.03 * u;
       if (dt <= 0) continue;
-      if (j.t < hit + curl) rolled += (j.share / total) * smoothstep01(dt / 0.07);
-      const kick = Math.exp(-dt / 0.09) * clamp01(dt / 0.02), near = Math.exp(-(((u - j.at) / 0.16) ** 2));
+      if (j.t < hit + curl) rolled += (j.share / total) * smoothstep01(dt / 0.24);
+      const kick = Math.exp(-dt / 0.17) * smoothstep(0, 0.1, dt), near = Math.exp(-(((u - j.at) / 0.16) ** 2));
       bend += j.bend * kick * near;
       yaw += j.yaw * kick * near;
     }
     const idle = 0.55 * Math.sin(u * 3.4 + seed) * u, wave = 0.12 * sway(film, { delay: 0.16 * u, flip: seed % 2 === 1 }) * u;
     const roll = sign * turns * Math.PI * 2 * (Math.max(0, u - hold) / (1 - hold)) ** 1.5 * Math.min(1, rolled);
     const dir = start.clone().applyAxisAngle(across, (1 - stiff) * (sign * idle * (1 - Math.min(1, rolled)) + roll) + bend + wave);
-    return dir.applyAxisAngle(side, yaw + 0.03 * smoothstep(0, 0.1, since) * Math.sin(film * 47 + seed * 3 + u * 12)).normalize();
+    return dir.applyAxisAngle(side, yaw + 0.014 * smoothstep(0, 0.1, since) * Math.sin(film * 26 + seed * 3 + u * 8)).normalize();
   }, () => length / joints);
   return { points, links: linksFor(length, cell) };
 };
