@@ -6,14 +6,10 @@ import { HalfBuriedHead } from '../../角色/半埋南瓜.tsx';
 import { Spindrift } from '../../冰雪/暴风雪.tsx';
 import { Blocks } from '../../冰雪/散块.tsx';
 import { tiles } from '../../冰雪/体素.ts';
-import { stages } from '../../地点/舞台表.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { onStage } from '../../手书/舞台.ts';
-import { emberAt, headAt } from './镜头.ts';
+import { headAt, headScene, headSize, headYaw } from './山顶台阶.ts';
+import { emberAt } from './镜头.ts';
 import { HeadDrift } from './雪堆.tsx';
-
-const size = 1.5, yaw = -8;
-const headScene = onStage(stages.wide, headAt), sceneYaw = yaw + stages.wide.heading;
 
 const cloudMaterials = [new THREE.MeshBasicMaterial({ color: '#ffe3cc' }), new THREE.MeshBasicMaterial({ color: '#e3cfe0' })];
 /** 远处低低的几缕方块云，离镜头七百米开外：上半截被晨光照暖，底下一层灰粉。layer 0 是上半截 */
@@ -36,13 +32,14 @@ const picture: ShotPicture = {
   // 南瓜和身边的雪用场景坐标：雪堆的格子要和地形对齐
   world: ({ clock }) => (
     <>
-      <HalfBuriedHead at={headScene} yaw={sceneYaw} size={size} glow={2 * emberAt(clock.film)} color="#ffb45e" sunk={3} />
-      <HeadDrift at={headScene} yaw={sceneYaw} half={8 * size} />
+      <HalfBuriedHead at={headScene} yaw={headYaw} size={headSize} glow={2 * emberAt(clock.film)} color="#ffb45e" sunk={1} snowy />
+      <HeadDrift />
     </>
   ),
   content: ({ clock }) => (
     <>
-      <Spindrift at={[headAt[0] + 12, headAt[1] - 4, headAt[2] - 2]} film={clock.film} span={46} height={12} wind={16} size={0.4} count={360} color="#fff1e2" strength={0.7} />
+      {/* 推近以后一粒有好几个像素，粒子要细，不然像一把爆米花 */}
+      <Spindrift at={[headAt[0] + 14, headAt[1] + 2, headAt[2] + 4]} film={clock.film} span={40} height={9} deep={7} wind={16} size={0.055} swirl={1.6} count={3600} color="#fff1e2" strength={0.75} />
       <FarClouds sec={clock.sec} layer={1} />
       <FarClouds sec={clock.sec} layer={0} />
     </>

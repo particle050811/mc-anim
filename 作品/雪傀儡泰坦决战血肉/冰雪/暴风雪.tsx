@@ -94,7 +94,7 @@ export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, 
 };
 
 const driftVertex = /* glsl */ `
-attribute vec4 aSeed; uniform float uSec; uniform vec2 uSpan; uniform float uWind; uniform float uSize; uniform float uSwirl; uniform float uBeat;
+attribute vec4 aSeed; uniform float uSec; uniform vec3 uSpan; uniform float uWind; uniform float uSize; uniform float uSwirl; uniform float uBeat;
 varying vec2 vAt; varying vec4 vTone; varying vec2 vShape;
 void main() {
   // 每粒沿一股风从上风头走到下风头，股里再打旋；股比粒少得多，看着才是一缕缕的
@@ -102,7 +102,7 @@ void main() {
   float t = fract( aSeed.x + uSec * uWind / ( uSpan.x * 2.0 ) * ( 0.6 + 0.8 * k ) );
   float along = ( t * 2.0 - 1.0 ) * uSpan.x, turn = along / uSpan.x * ( 5.0 + 5.0 * k2 ) + k * 40.0 - uSec * 1.7;
   float curl = uSwirl * ( 0.3 + 0.7 * aSeed.z ) * ( 0.4 + 0.9 * t );
-  vec3 p = vec3( along, ( k2 * 2.0 - 1.0 ) * uSpan.x * 0.7 + cos( turn ) * curl, uSpan.y * ( 0.08 + 0.9 * k * t ) + sin( turn ) * curl * 0.8 );
+  vec3 p = vec3( along, ( k2 * 2.0 - 1.0 ) * uSpan.z + cos( turn ) * curl, uSpan.y * ( 0.08 + 0.9 * k * t ) + sin( turn ) * curl * 0.8 );
   p.z = abs( p.z ) + aSeed.w * uSize;
   vec4 mv = modelViewMatrix * vec4( p, 1.0 ), ahead = modelViewMatrix * vec4( p + vec3( 1.0, 0.0, 0.25 * cos( turn ) ), 1.0 );
   vec2 ax = normalize( ahead.xy - mv.xy + 1e-5 );
@@ -121,6 +121,8 @@ export type SpindriftProps = {
   /** 半长（米）、扬多高（米） */
   span?: number;
   height?: number;
+  /** 风股在前后方向上散多开（半边，米），默认是 span 的七成；山尖上吹下来的一缕给小些 */
+  deep?: number;
   wind?: number;
   count?: number;
   /** 粒子半边长（米）：小雪傀儡脚边 0.02，泰坦脚边 0.4 */
@@ -130,9 +132,9 @@ export type SpindriftProps = {
   color?: string;
   strength?: number;
 };
-export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, span = 40, height = 14, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
+export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, span = 40, height = 14, deep = span * 0.7, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector2() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uBeat: { value: 0 } }));
+    const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector3() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uBeat: { value: 0 } }));
     m.frustumCulled = false;
     m.renderOrder = 30;
     return m;
@@ -143,7 +145,7 @@ export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, spa
   }, [mesh]);
   const u = mesh.material.uniforms;
   u.uSec!.value = gustSec(film);
-  u.uSpan!.value.set(span, height);
+  u.uSpan!.value.set(span, height, deep);
   u.uWind!.value = wind;
   u.uSize!.value = size;
   u.uSwirl!.value = swirl;
