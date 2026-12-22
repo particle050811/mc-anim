@@ -3,6 +3,7 @@
 // 彩色遍的多重采样目标不带深度贴图：Metal 上解析多重采样深度会出错（画面/three-toon-rendering-pitfalls.md），深度另走不带多重采样的辅助遍。
 // 叠加遍在景深之后画，粒子自己带软边；辅助遍的深度贴图同时挂在叠加目标上，只当附件不采样。
 import * as THREE from 'three';
+import { lensToFov } from '@engine/core/机位.ts';
 import { sceneToThree } from '@engine/core/three换算.ts';
 import { trialParams } from '@engine/core/试看.ts';
 import type { Look } from './布光.ts';
@@ -50,7 +51,7 @@ const blownSec = (sec: number, surge: number) => {
   return sec + surge * 1.4 * beatSec * ((1 - Math.exp(-gustDecay * f)) / gustDecay - (f * (1 - Math.exp(-gustDecay))) / gustDecay);
 };
 const noStorm = trialParams<boolean>('手书去雪') === true;
-const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, tanY: number, eyeY: number, grid?: StormGrid) => {
+const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, camera: THREE.PerspectiveCamera, eyeY: number, grid?: StormGrid) => {
   c.uStorm!.value.set(storm?.density ?? 0, storm?.wind ?? 0, storm?.fall ?? 0, storm?.streak ?? 0);
   if (!storm) return;
   const surge = storm.surge ?? 0.5;
@@ -59,7 +60,8 @@ const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, tanY: number
   else c.uStormDeep!.value.copy(c.uStormColor!.value).multiply(new THREE.Vector3(0.035, 0.085, 0.24));
   c.uStormFog!.value.set(storm.clear ?? 0, stormReach(storm), storm.veil ?? 1 - Math.exp(-2.35 * storm.density), surge * Math.exp(-gustDecay * beatPhase(sec)));
   // 层距：最近一层多远、一层比一层远几倍。长焦镜头把各层整个推远，画面上的雪粒大小、疏密不随焦距变
-  const zoom = 0.4 / (grid ? Math.tan((grid.lens * Math.PI) / 360) : tanY), near = 3.6 * zoom, far = grid?.far ?? (storm.clear ?? 0) + stormReach(storm) * 2.4;
+  const fov = grid ? lensToFov(grid.lens, camera.aspect) : camera.fov;
+  const zoom = 0.4 / Math.tan((fov * Math.PI) / 360), near = 3.6 * zoom, far = grid?.far ?? (storm.clear ?? 0) + stormReach(storm) * 2.4;
   c.uStormGrid!.value.set(near, Math.max(far / near, 14) ** (1 / 8), zoom, grid?.high ?? eyeY);
   c.uStormGust!.value.set((grid?.speed ?? Math.hypot(storm.wind, storm.fall)) * blownSec(sec, surge), storm.low?.base ?? 0, storm.low?.height ?? 1, storm.low?.amount ?? 0);
   const eye = storm.eye;
@@ -246,7 +248,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     const shade = linear(look.shade.down, 1);
     c.uShade!.value.copy(shade.multiplyScalar(1 / Math.max(shade.x, shade.y, shade.z, 1e-3)));
     c.uFocus!.value.set(look.focus.dist, look.focus.depth, look.focus.blur > 0 ? 1 : 0, (look.focus.nearBlur ?? 0) > 0 ? 1 : 0);
-    applyStorm(noStorm ? undefined : look.storm, c, sec, tan.value.y, eye.value.y, stormGrid);
+    applyStorm(noStorm ? undefined : look.storm, c, sec, camera, eye.value.y, stormGrid);
     lampList.forEach((lamp, i) => ((c.uLampGlow!.value as number[])[i] = lamp.glow ?? 0));
     // 横风沿画面右方吹，压平到水平面；镜头俯仰不影响
     c.uStormRight!.value.set(1, 0, 0).applyMatrix3(toWorld.value).setY(0).normalize();

@@ -52,7 +52,7 @@ export const clockIn = (shot: Shot, film: number): ShotClock => {
   return { sec, left: shot.end - film, k: Math.min(1, Math.max(0, sec / (shot.end - shot.start))), film };
 };
 
-/** 风雪分九层，每层离镜头多远照这组数定：焦距、主体后面多远雾满、风速；high 是花纹按镜头多高取 */
+/** 风雪分九层，每层离镜头多远照这组数定：lens 焦距（毫米，同机位的 lens）、far 主体后面多远雾满、speed 风速；high 是花纹按镜头多高取 */
 export type StormGrid = { lens: number; far: number; speed: number; high: number };
 /** 出了主体再走多少米雾就满 */
 export const stormReach = (storm: NonNullable<Look['storm']>) => storm.reach ?? 30 / Math.max(storm.density, 0.3);
