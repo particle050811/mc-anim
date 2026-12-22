@@ -1,0 +1,29 @@
+// S19a 扎满：巨山正面已经扎满冰锥，冰从伤口往外爬；近处从地里刺出一排骨刺，正朝泰坦那边捅。黑白冲击帧切入。
+import { battleMountain, fleshLand, stages } from '../../地点/舞台表.ts';
+import { flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
+import { beatAt } from '../../手书/节拍.ts';
+import { defineShot } from '../../手书/镜头.ts';
+import { battleLook } from '../决战布光.ts';
+
+const [cx, , cz] = battleMountain.crown;
+
+export default defineShot({
+  key: 'S19a-扎满',
+  bar: 19,
+  beats: 2,
+  terrain: { ...fleshLand, far: 700 },
+  stage: stages.battle,
+  frame: (clock) => {
+    const look = battleLook(clock.film, 130, {
+      lamps: [{ pos: [cx - 26, -30, cz - 4], radius: 60, color: '#ff4fa6', strength: 1, wrap: 0.3, glow: 0.6 }],
+      rays: { amount: 0.5, center: [0.6, 0.4], color: '#ffffff', inner: 0.66, seed: Math.floor(clock.sec / 0.3245) + 20 },
+      ink: { fadeFrom: 160, fadeTo: 520 },
+    }, 0.75);
+    return {
+      cam: liveCam({ pos: [cx - 96, -74, cz * 0.42], tgt: [cx - 8, 0, cz * 0.72], lens: 30 }, clock.k, clock.film, { punch: 0.03, push: 0.05, hits: [clock.film - clock.sec, beatAt(19, 2)], shake: 1.4 }),
+      look: impactIn(flashIn(look, clock.sec - 0.1, { hold: 0.02, fade: 0.2 }), clock.sec, inkImpact),
+      near: 0.5,
+      far: 1200,
+    };
+  },
+});
