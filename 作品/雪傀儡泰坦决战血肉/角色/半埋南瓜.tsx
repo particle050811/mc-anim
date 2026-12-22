@@ -8,7 +8,7 @@ import { cachedPile } from './泰坦形体.ts';
 import { Pile, TitanHead, useTitanMaterials, type TitanInk } from './雪傀儡泰坦.tsx';
 
 /** 雪堆多大（格）：中间高、四周化进山里，南瓜前脸那边扒开一点露出嘴 */
-const span = 40, tall = 8;
+const span = 32, tall = 8;
 const drift = () =>
   cachedPile('半埋南瓜雪堆', () => {
     const level = (x: number, y: number) => {
@@ -17,7 +17,7 @@ const drift = () =>
       const lump = hash2(Math.floor(x / 4), Math.floor(y / 4), 211) * 1.6;
       // 背风面（后、右）堆得高，迎着镜头的前脸矮一截
       const lee = clamp((dx * 0.35 + dy * 0.6) / 10, -0.6, 1);
-      return Math.max(0, Math.round((6.4 + 2.2 * lee + lump - Math.max(0, r - 8) * 0.55) * 4) / 4);
+      return Math.max(0, Math.round((6.4 + 2.2 * lee + lump - Math.max(0, r - 7) * 0.85) * 4) / 4);
     };
     return {
       size: [span, span, tall + 3],
@@ -47,7 +47,7 @@ export type HalfBuriedHeadProps = {
   ink?: TitanInk;
 };
 
-export const HalfBuriedHead: React.FC<HalfBuriedHeadProps> = ({ at, yaw = 0, size = 1, glow = 0, color = '#ffd08a', cracked = 0.45, sunk = 5, snow = true, ink = {} }) => {
+export const HalfBuriedHead: React.FC<HalfBuriedHeadProps> = ({ at, yaw = 0, size = 1, glow = 0, color = '#ffd08a', cracked = 0.45, sunk = 4, snow = true, ink = {} }) => {
   const spot = { k: glow, color };
   const materials = useTitanMaterials({ left: spot, right: spot, mouth: { k: glow * 0.5, color }, crack: { k: glow * 0.45, color } }, undefined);
   const inner = ink.inner ?? 0.34;

@@ -130,7 +130,7 @@ export const pumpkinPile = ({ ridges, depth, wound = false, shard }: PumpkinOpti
     if (wound && ax >= 0 && ay >= 0 && az >= 0 && ax < n && ay < n && az < n && isWound(ax, ay, az)) {
       const inner = hash2(ax * 5 + ay, az * 3 + ay, 9);
       // 缝底多数是焦黑的，隔几格露一点果肉；缝壁一侧亮一侧暗，看得出厚度
-      if (outer(ax, ay, az).some((d) => d === (dir as number))) return { tile: tileIndex.rind, color: inner < 0.34 ? linearHex(pulp) : linearHex(inner < 0.7 ? char : soot), glow: [glowSlots.crack, inner < 0.34 ? 1 : 0.45] };
+      if (outer(ax, ay, az).some((d) => d === (dir as number))) return { tile: tileIndex.rind, color: inner < 0.42 ? linearHex('#ffd27a') : linearHex(char), glow: [glowSlots.crack, inner < 0.42 ? 1 : 0.45] };
       return { tile: tileIndex.rind, color: linearHex(dir === 5 || dir === 0 ? '#ffc264' : '#6b2c04'), glow: [glowSlots.crack, 0.12] };
     }
     if (openOutward(solid, [n, n, n], x, y, z, dir)) {

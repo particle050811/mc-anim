@@ -47,6 +47,8 @@ export type GolemProps = {
   lift?: number;
   /** 南瓜本色乘几倍：阳光下推到黄、推到白，同参考片 */
   gain?: number;
+  /** 有色灯照上来时南瓜守住橙色几成 0～1 */
+  hold?: number;
   /** 跟着头走的东西（坐标原点在南瓜底面中心，米） */
   children?: React.ReactNode;
 };
@@ -54,8 +56,6 @@ export type GolemProps = {
 const geometries = () => ({
   lower: pixelBoxes([lowerBox], sheet),
   upper: pixelBoxes([upperBox], sheet),
-  // 枝条：从肩往外长 11 像素，转轴在肩上；左右共用一根，展开图沿长边走
-  arm: pixelBoxes([{ at: [5 * m, 0, 0], size: [11 * m, 1 * m, 1 * m], px: [12, 2, 2], uv: [32, 0] }], sheet),
 });
 let shared: ReturnType<typeof geometries> | null = null;
 
@@ -84,6 +84,9 @@ const bitten = () =>
       gone: (x, y, z) => Math.hypot(x + 0.8, (y - 1.5) * 0.8, (z - 2.4) * 1.05) < 4 + (((x * 5 + y * 3 + z * 7) % 4) - 1.5) * 0.5,
     }),
   );
+/** 枝条：从肩往外长 11 像素、一像素粗，转轴在肩上；左右共用一根 */
+const stick = () => cachedPile('小雪傀儡枝条', () => pixelPile({ image: cleanSkin(), px: [12, 2, 2], uv: [32, 0], gone: () => false, inside: snowInside }));
+const stickAt: V3 = [5 * m, 0, -0.5 * m], stickSize: V3 = [(11 * m) / 12, m / 2, m / 2];
 const head = (crack: boolean) => cachedPile(`小雪傀儡南瓜${crack}`, () => pumpkinPile({ ridges: false, depth: 2, wound: crack }));
 
 const Solid: React.FC<{ pile: PileGeometry; material: THREE.Material }> = ({ pile, material }) => (
@@ -93,16 +96,16 @@ const Solid: React.FC<{ pile: PileGeometry; material: THREE.Material }> = ({ pil
   </>
 );
 
-export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, gain = 1.3, children }) => {
+export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, gain = 1.3, hold = 0.35, children }) => {
   const g = (shared ??= geometries());
   const materials = useMemo(
     () => ({
       body: new THREE.MeshStandardMaterial({ map: pixelTexture(cleanSkin()), roughness: 1, alphaTest: 0.5 }),
-      stick: new THREE.MeshStandardMaterial({ map: pixelTexture(cleanSkin()), roughness: 1, alphaTest: 0.5, color: new THREE.Color(1.9, 1.75, 1.3) }),
-      rind: createBlockMaterial({ snap: 1, detail: 0, seam: 0, lift, gain }),
+      stick: createBlockMaterial({ snap: 1, detail: 0, seam: 0, lift, gain: 1.75, hold: Math.max(hold, 0.6) }),
+      rind: createBlockMaterial({ snap: 1, detail: 0, seam: 0, lift, gain, hold }),
       snow: createBlockMaterial({ snap: 1, detail: 0, seam: 0 }),
     }),
-    [lift, gain],
+    [lift, gain, hold],
   );
   useEffect(() => () => Object.values(materials).forEach((x) => x.dispose()), [materials]);
   const spare = glow.mouth ?? glow.left ?? glow.right;
@@ -132,10 +135,18 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
                 <mesh geometry={g.upper} material={materials.body} castShadow receiveShadow />
               )}
               <group position={[4.4 * m, 0, 7.8 * m]} rotation={[rad(-(left.fore ?? 0)), 0, rad(-left.swing)]}>
-                <mesh geometry={g.arm} material={materials.stick} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
+                <group rotation={[0, rad(-left.raise), 0]}>
+                  <group position={stickAt} scale={stickSize}>
+                    <Solid pile={stick()} material={materials.stick} />
+                  </group>
+                </group>
               </group>
               <group position={[-4.4 * m, 0, 7.8 * m]} rotation={[rad(-(right.fore ?? 0)), 0, Math.PI + rad(right.swing)]}>
-                <mesh geometry={g.arm} material={materials.stick} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
+                <group rotation={[0, rad(-right.raise), 0]}>
+                  <group position={stickAt} scale={stickSize}>
+                    <Solid pile={stick()} material={materials.stick} />
+                  </group>
+                </group>
               </group>
               <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
                 <group position={[0, 0, 0.1 * m]} scale={headSize}>

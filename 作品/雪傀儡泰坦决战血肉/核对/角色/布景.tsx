@@ -18,7 +18,9 @@ import { innerGlow } from '../../镜头/S15-吃下/镜头.ts';
 import { s23Ball, s25Head } from './演员.tsx';
 
 import malgrum from 'asset:贴图/泰坦/阴郁果';
+import malgrumPlant from 'asset:贴图/泰坦/阴郁果植株';
 import pleasant from 'asset:贴图/泰坦/怡人花';
+import pleasantPlant from 'asset:贴图/泰坦/怡人花植株';
 
 const Blocks: React.FC<{ blocks: () => PlacedBlock[]; at?: V3; scale?: number }> = ({ blocks, at = [0, 0, 0], scale = 1 }) => {
   const meshes = useMemo(() => assemblyMeshes(blocks()), []);
@@ -198,8 +200,8 @@ export const sets: Record<string, React.FC<SceneProps>> = {
   'S01-净雪': () => <Blocks blocks={snowHill} />,
   'S05-肉畜': ({ clock }) => <><Blocks blocks={fleshFloor(-16, 16, -8, 22)} at={[0, 0, 0]} /><Beasts film={clock.film} /></>,
   'S11-一颗雪球': ({ clock }) => {
-    const t = Math.max(0, clock.sec - 0.2);
-    return <><Blocks blocks={fleshFloor(-24, 16, -6, 26)} /><Heap name="远眼" make={ball(9)} at={[-46, 120, 74]} id={14} scale={1.4} />{t > 0 && <Heap name="雪球" make={() => ({ ...ball(2.6)(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} at={[0.1 - 4 * t, 0.7 + 11 * t, 1.95 + 5 * t]} scale={0.045} id={20} unit={1} />}</>;
+    const t = Math.max(0, clock.sec - 0.3);
+    return <><Blocks blocks={fleshFloor(-24, 16, -6, 26)} /><Heap name="远眼" make={ball(9)} at={[-24, 120, 74]} id={14} scale={1.4} />{t > 0 && <Heap name="雪球" make={() => ({ ...ball(2.6)(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} at={[0.02 - 1.5 * t, 1.15 + 11 * t, 1.75 + 5.5 * t]} scale={0.045} id={20} unit={1} />}</>;
   },
   'S12-血浪': () => (
     <><Blocks blocks={fleshFloor(-22, 22, -10, 16)} />
@@ -207,7 +209,11 @@ export const sets: Record<string, React.FC<SceneProps>> = {
     </>
   ),
   'S13-裂缝': () => (
-    <Blocks scale={0.5} at={[0, 0, 0]} blocks={() => field(-14, 14, -7, 9, (x, y) => { const wall = Math.max(0, Math.abs(x + 0.5 + 1.5 * noise(y * 0.2, 1)) - 4.5) * 4 + Math.max(0, y - 2) * 3.2; const heap = x > 0 && x < 4 && y > -2 && y < 3 ? 1 : 0; return Math.min(16, Math.floor(wall + 0.9 * noise(x * 0.4, y * 0.4) + heap)); }, (x, y, z) => (z < 2 && Math.hypot(x, y + 1) < 5 && hash2(x, y, 3) > 0.35 ? 'minecraft:snow_block' : hash2(x * 3, y + z * 5, 2) > 0.7 ? 'biomancy:primal_flesh' : 'biomancy:malignant_flesh'))} />
+    <Blocks scale={0.5} at={[0, 0, 0]} blocks={() => field(-14, 14, -7, 9, (x, y) => { const wall = Math.max(0, Math.abs(x + 0.5 + 1.5 * noise(y * 0.2, 1)) - 4.5) * 4 + Math.max(0, y - 2) * 3.2; const heap = x > 0 && x < 4 && y > -1 && y < 3 ? (x > 1 ? 2 : 1) : 0; return Math.min(16, Math.floor(wall + 0.9 * noise(x * 0.4, y * 0.4) + heap)); }, (x, y, z) => (z < 2 && Math.hypot(x, y + 1) < 5 && hash2(x, y, 3) > 0.35 ? 'minecraft:snow_block' : hash2(x * 3, y + z * 5, 2) > 0.7 ? 'biomancy:primal_flesh' : 'biomancy:malignant_flesh'))} />
+  ),
+  'S14-双果': () => (
+    <><Blocks scale={1} blocks={() => field(-6, 7, 0, 7, (x, y) => (y < 1 ? 0 : 1 + Math.floor(noise(x * 0.4, y) + y * 0.4)), () => 'biomancy:malignant_flesh')} at={[0, 0.9, 0]} /><Blocks blocks={() => field(-3, 3, -2, 1, () => 0, () => 'minecraft:snow_block')} at={[0, 0.2, -0.02]} />
+      <Fruit tex={pleasantPlant} at={[-0.24, 0.05, 0.28]} size={0.56} turn={0.1} /><Fruit tex={malgrumPlant} at={[0.36, 0.08, 0.28]} size={0.56} turn={-0.1} /></>
   ),
   'S15-吃下': ({ clock }) => {
     const g = innerGlow(clock.film);
@@ -215,6 +221,8 @@ export const sets: Record<string, React.FC<SceneProps>> = {
   },
   'S16-亮眼': () => null,
   'S17-泰坦': () => <><Blocks blocks={battleGround(4, 0, 0, 62, 44)} /><Mountain /></>,
+  'S18a-对峙': () => <><Blocks blocks={battleGround(4, 0, 0, 62, 44)} /><Mountain /><Crown /></>,
+  'S18b-环冰': () => <><Blocks blocks={battleGround(4, 0, 0, 50, 24)} /><Mountain /><Crown /></>,
   'S19b-缠臂': ({ clock }) => (
     <><Blocks blocks={battleGround(4, 0, 0, 50, 24)} /><Mountain />
       <Tentacle points={coil([70, -4, 22], [19, -13, 32], 3.4, 2.2, 9, 44)} thick={3.4} frozen={0.95 - 0.5 * clock.k} id={14} />
@@ -223,8 +231,16 @@ export const sets: Record<string, React.FC<SceneProps>> = {
   ),
   'S20b-光束': () => <><Blocks blocks={battleGround(battleMountain.crown[0] - 44, -6, battleMountain.crown[2] - 40, 34, 8)} /><Mountain /><Crown /></>,
   'S22b-炸断': () => <><Blocks blocks={battleGround(battleMountain.crown[0] - 44, -6, battleMountain.crown[2] - 40, 34, 8)} /><Mountain /><Crown k={0.6} /></>,
+  'S23a-独臂': () => <><Blocks blocks={battleGround(battleMountain.crown[0] - 44, -6, battleMountain.crown[2] - 40, 34, 8)} /><Mountain /><Crown k={0.6} /></>,
   'S23b-抱住': ({ clock }) => <><Mountain /><Crown k={0.9 - 0.5 * clock.k} /></>,
   'S25-雪山': () => (
-    <Heap name="替身雪山" id={13} unit={12} scale={4} at={[s25Head[0], s25Head[1] + 6, s25Head[2] - 158]} make={() => ({ ...mountain(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} />
+    <Heap name="替身雪山" id={13} unit={12} scale={4} at={[s25Head[0], s25Head[1] + 6, s25Head[2] - 113]} make={() => {
+      const n = 100, tall = 32;
+      const h = (x: number, y: number) => {
+        const [dx, dy] = [x - n / 2, y - n / 2], r = Math.hypot(dx, dy * 1.2), ridge = Math.abs(Math.sin(Math.atan2(dy, dx) * 2.5 + 0.6));
+        return Math.floor(28 * (1 - smoothstep(4, 46, r * (1 + 0.35 * ridge))) ** 1.5 + (r > 5 ? 1.8 * noise(x * 0.11, y * 0.11) : 0));
+      };
+      return { size: [n, n, tall], origin: [-n / 2, -n / 2, 0], solid: (x, y, z) => x >= 0 && y >= 0 && x < n && y < n && z < h(x, y), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }), rim: () => false };
+    }} />
   ),
 };

@@ -56,8 +56,9 @@ const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: numbe
   return {
     shoulder: place(addV(shoulder, scaleV(upperDir, -1.4 * size)), upperDir, bendSide, size),
     arm: place(shoulder, upperDir, bendSide, size),
-    elbow: place(addV(elbow, scaleV(lowerDir, -2 * size * 0.8)), lowerDir, bendSide, size * 0.8),
-    forearm: place(elbow, lowerDir, scaleV(bendSide, -1), size),
+    elbow: place(addV(elbow, scaleV(lowerDir, -2 * size * 0.8)), lowerDir, upperDir, size * 0.8),
+    // 不能拿 bendSide 定前臂的朝向：肘弯到直角时它和前臂平行，岔枝会忽然翻到另一边
+    forearm: place(elbow, lowerDir, upperDir, size),
     palm: place(wrist, point, wide, size),
     fingers,
     hand: wrist,

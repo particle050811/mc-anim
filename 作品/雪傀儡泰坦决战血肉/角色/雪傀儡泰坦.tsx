@@ -21,7 +21,7 @@ export type TitanInk = { id?: number; reach?: number; inner?: number };
 export type TitanMaterials = { snow: BlockMaterial; rind: BlockMaterial; wood: BlockMaterial; core: THREE.MeshBasicMaterial };
 export const createTitanMaterials = (): TitanMaterials => ({
   snow: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#c3d6f0', seam: 0.6, grain: false }),
-  rind: createBlockMaterial({ snap: 1, detail: 1, seamColor: '#b0601a', seam: 0.4, rimLight: 0.12, lift: 0.08, gain: 1.4 }),
+  rind: createBlockMaterial({ snap: 1, detail: 1, seamColor: '#b0601a', seam: 0.4, rimLight: 0.12, lift: 0.08, gain: 1.35, hold: 0.45 }),
   wood: createBlockMaterial({ snap: 4, detail: 1, grain: false, seamColor: '#7a4a20', seam: 0.5, rimLight: 0.2, lift: 0.07, gain: 1.15 }),
   core: new THREE.MeshBasicMaterial({ color: '#000000' }),
 });
@@ -131,7 +131,7 @@ export const SnowTitan: React.FC<TitanProps> = ({ at, yaw = 0, size = 1, pose, g
       {m.right && !damage.broken && <Arm arm={m.right} material={materials.wood} inner={inner} />}
       {crumbs && (
         <group position={at} rotation={[0, 0, rad(yaw)]} scale={size} userData={{ ink: { weight: 0.5, unit: 4 } }}>
-          <SnowCrumbs {...crumbs} />
+          <SnowCrumbs {...crumbs} {...(pose.tilt ? { tilt: pose.tilt } : {})} />
         </group>
       )}
     </group>

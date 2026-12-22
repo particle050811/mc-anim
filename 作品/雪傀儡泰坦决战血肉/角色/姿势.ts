@@ -83,24 +83,25 @@ export const openArmsPose = (film: number, k = 1): GolemPose => {
   return mixPose(facePose(film), { roll: [1.6 * a, 1.2 * a, 1.6 * a], pitch: [-3, -4, -9 + 2 * jolt], squash: beatSquash(film, 0.05), left: { raise: 24 - 5 * jolt, swing: 14 }, right: { raise: 24 + 5 * jolt, swing: 14 } }, k);
 };
 
-/** 歪倒在地：wake 0～1 是头慢慢抬起来一点 */
+/** 跌坐：靠着左手边的碎块半坐半歪，头垂在胸前，手摊着。wake 0～1 是头慢慢抬起来一点 */
 export const fallenPose = (film: number, wake = 0): GolemPose => ({
-  tilt: [0, 62],
-  roll: [0, 8, 13 - 9 * wake],
-  pitch: [4, 6, 9 - 12 * wake],
-  headYaw: -14 + 8 * wake,
-  squash: beatSquash(film, 0.006),
-  left: { raise: 30, swing: 34 },
-  right: { raise: -58, swing: 26 },
+  tilt: [-5, 24],
+  roll: [0, 9, 15 - 8 * wake],
+  pitch: [3, 9, 17 - 15 * wake],
+  headYaw: 6 - 14 * wake,
+  squash: -0.03 + beatSquash(film, 0.006),
+  left: { raise: -16, swing: 26 },
+  right: { raise: -66, swing: 0, fore: 22 },
 });
 
-/** 探手：右手从垂着伸到身前，k 0～1，手稍稍发抖（拍子上） */
+/** 探手：整只往前俯下去，右手从垂着伸到身前够地上的东西，k 0～1，手稍稍发抖（拍子上） */
 export const reachPose = (film: number, k = 1): GolemPose => ({
-  pitch: [3 * k, 7 * k, 6 * k],
+  tilt: [40 * k, 0],
+  pitch: [2 * k, 8 * k, -4 * k],
   headYaw: -6 * k,
   squash: beatSquash(film, 0.012),
   left: { raise: hang, swing: 6 },
-  right: mixArm({ raise: hang, swing: 0 }, { raise: -20 + 1.5 * beatSquash(film, 1), swing: 78 }, easeInOutSine(k)),
+  right: mixArm({ raise: hang, swing: 0 }, { raise: 6 + 1.5 * beatSquash(film, 1), swing: 80 }, easeInOutSine(k)),
 });
 
 /** 咬：bites 是每一口落在全片第几秒。先仰头，落点上猛一低头再弹回来 */
@@ -118,15 +119,24 @@ export const bitePose = (film: number, bites: readonly number[]): GolemPose => {
   };
 };
 
-/** 甩雪球：release 是脱手那一刻（全片秒）。前 0.45 秒往后蓄，0.1 秒甩出去，再收回来。用它的右手 */
+/** 甩雪球：release 是脱手那一刻（全片秒）。前 0.4 秒往后蓄，0.12 秒甩出去，手在外面停 0.24 秒再收回来。用它的右手 */
 export const throwPose = (film: number, release: number): GolemPose => {
   const t = film - release;
-  const wind = easeInOutSine(smoothstep(-0.5, -0.12, t)), swing = easeInCubic(clamp01((t + 0.12) / 0.12)), settle = easeOutCubic(clamp01((t - 0.1) / 0.55));
-  const back: StickArm = { raise: 48, swing: -72 }, out: StickArm = { raise: 26, swing: 82 }, down: StickArm = { raise: -46, swing: 30 };
-  const right = t < -0.12 ? mixArm({ raise: hang, swing: 0 }, back, wind) : t < 0.1 ? mixArm(back, out, swing) : mixArm(out, down, settle);
+  const wind = easeInOutSine(smoothstep(-0.5, -0.12, t)), swing = easeInCubic(clamp01((t + 0.12) / 0.12)), settle = easeOutCubic(clamp01((t - 0.24) / 0.6));
+  const back: StickArm = { raise: 48, swing: -72 }, out: StickArm = { raise: 36, swing: 50 }, down: StickArm = { raise: -46, swing: 30 };
+  const right = t < -0.12 ? mixArm({ raise: hang, swing: 0 }, back, wind) : t < 0.24 ? mixArm(back, out, swing) : mixArm(out, down, settle);
   const lean = t < -0.12 ? -7 * wind : lerp(-7, 15, swing) * (1 - 0.7 * settle);
   const twist = t < -0.12 ? -24 * wind : lerp(-24, 26, swing) * (1 - 0.75 * settle);
   return { pitch: [lean * 0.35, lean * 0.45, lean * 0.4], twist, headYaw: -twist * 0.7, squash: -0.05 * hitPulse(film, release, 0.12), left: { raise: -30 - 12 * wind, swing: 24 * wind - 30 * swing }, right };
+};
+
+/** 枝条手的尖在场景哪（雪球从这里脱手、果子拿在这里）。身子前后左右歪的那几度不算，差几厘米 */
+export const stickTip = ({ at, yaw }: Stand, pose: GolemPose, side: 'left' | 'right', scale = 1): V3 => {
+  const s = side === 'left' ? 1 : -1, { raise, swing, fore = 0 } = pose[side] ?? { raise: hang, swing: 0 };
+  const px = scale / 16, long = 10.5 * px, r = rad(raise), w = rad(swing), f = rad(fore);
+  const flat = long * Math.cos(r), x = s * flat * Math.cos(w), y0 = -flat * Math.sin(w), z0 = long * Math.sin(r);
+  const y = y0 * Math.cos(f) + z0 * Math.sin(f), z = z0 * Math.cos(f) - y0 * Math.sin(f);
+  return addV(at, turnToScene(yaw + (pose.twist ?? 0), [s * 4.4 * px + x, y, 19.2 * px + z + (pose.hop ?? 0) * scale]));
 };
 
 // ———————— 泰坦 ————————
@@ -253,11 +263,24 @@ export const titanHold = (film: number, stand: Stand, center: V3, radius: number
   return {
     roll: [a * 2, a * 2, a * 2],
     tilt: [17, 0],
-    pitch: [1, 2, 7],
+    // 身子往前压，脸仰回来正贴着球
+    pitch: [1, 2, -11],
     squash: heavySquash(film) * 0.6,
     ...(only === 'right' ? {} : { left: arm(1) }),
     ...(only === 'left' ? {} : { right: arm(-1) }),
   };
+};
+
+/** 往前栽倒：k 0～1，越倒越快。only 只剩哪条胳膊，手往前伸着 */
+export const titanFall = (film: number, stand: Stand, k: number, only?: 'left' | 'right'): TitanPose => {
+  const base = titanIdle(film, stand, { amount: 1 - k }), e = easeInCubic(k);
+  const lean = 40 * e, up = Math.cos(rad(lean)), ahead = Math.sin(rad(lean));
+  const arm = (s: 1 | -1): TitanArm => {
+    const from = base[s === 1 ? 'left' : 'right']!;
+    const out = fromTitan(stand, [s * 9, -(ahead * 30 + 21 * e + 5), up * 30 + 1 - 4 * e]);
+    return { ...from, hand: addV(from.hand, scaleV(subV(out, from.hand), smoothstep(0, 0.6, k))), spread: lerp(0.45, 1, k) };
+  };
+  return { ...base, tilt: [lean, 0], pitch: [1.5, 2, 3 - 14 * e], left: only === 'right' ? undefined : arm(1), right: only === 'left' ? undefined : arm(-1) } as TitanPose;
 };
 
 /** 跪撑：一条胳膊撑在地上，身子往那边斜着压。ground 是手掌按的地面点 */

@@ -17,8 +17,8 @@ const pictures: Record<string, ShotPicture> = Object.fromEntries(
 );
 // S13 旁边那半颗心
 pictures['S13-裂缝']!.overlay = ({ clock, frame }) => {
-  const spot = heartSpot(frame.cam, [1.35, -0.1, 1.5], seg);
-  return <Hearts film={clock.film} hearts={[{ fill: 'half' }]} at={spot.at} pixel={(spot.scale * 0.42) / 9} blink={0.8} tilt={8} />;
+  const spot = heartSpot(frame.cam, [-0.75, -0.1, 1.72], seg);
+  return <Hearts film={clock.film} hearts={[{ fill: 'half' }]} at={spot.at} pixel={(spot.scale * 0.42) / 9} blink={0.8} tilt={-8} />;
 };
 
 export default definePicture(seg, soundUrl, () => {

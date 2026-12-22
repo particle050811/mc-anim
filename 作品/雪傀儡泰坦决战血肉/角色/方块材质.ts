@@ -105,6 +105,8 @@ export type BlockMaterialOptions = {
   lift?: number;
   /** 本色乘几倍：大于 1 时受光面推到过曝，橙先变黄再变白，同参考片 */
   gain?: number;
+  /** 有色灯照上来时守住本色几成 0～1：南瓜被绿灯、蓝月光照着仍是橙的，只变亮变暗 */
+  hold?: number;
   /** 灯光渐变段里逐像素的深浅斑驳（受光.ts 的 hdGrain）。大白身子不要，像蒙了一层沙 */
   grain?: boolean;
 };
@@ -114,7 +116,7 @@ const vertexHead = /* glsl */ `
 attribute vec2 hbFace; attribute vec4 hbEdge; attribute vec4 hbSeam; attribute float hbTile; attribute vec2 hbGlow;
 varying vec2 vHbFace; varying vec4 vHbEdge; varying vec4 vHbSeam; varying float vHbTile; varying vec2 vHbGlow;`;
 const fragmentHead = /* glsl */ `
-uniform sampler2D hbDetail; uniform vec4 hbSeamLook; uniform vec3 hbAmount; uniform vec3 hbGlowColor[ 6 ];
+uniform sampler2D hbDetail; uniform vec4 hbSeamLook; uniform vec4 hbAmount; uniform vec3 hbGlowColor[ 6 ];
 varying vec2 vHbFace; varying vec4 vHbEdge; varying vec4 vHbSeam; varying float vHbTile; varying vec2 vHbGlow;
 float hbMax( vec4 v ) { return max( max( v.x, v.y ), max( v.z, v.w ) ); }`;
 const surface = /* glsl */ `
@@ -133,15 +135,25 @@ const surface = /* glsl */ `
   }`;
 
 // 受光.ts 在这之后用 hdHash 取这颗像素的斑驳，这里换成常数 0.5（减半正好是 0）；它前面的函数定义不受影响
+// 画布的彩色遍留着 opaque_fragment 到 dithering_fragment 这一段，辅助遍把它整段换掉：在里头立个记号，后面这段就只在彩色遍里跑
+const holdHue = /* glsl */ `
+  #ifdef HB_TONE
+  {
+    vec3 own = max( diffuseColor.rgb, vec3( 0.004 ) );
+    vec3 lit = max( gl_FragColor.rgb - totalEmissiveRadiance, vec3( 0.0 ) );
+    float even = dot( lit / own, vec3( 0.45, 0.4, 0.15 ) );
+    gl_FragColor.rgb = totalEmissiveRadiance + mix( lit, own * even, hbAmount.w );
+  }
+  #endif`;
 const noGrain = '#define hdHash( p ) 0.5';
 
-export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8', seam = 0.6, rimLight = 0, lift = 0, gain = 1, grain = true }: BlockMaterialOptions = {}): BlockMaterial => {
+export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8', seam = 0.6, rimLight = 0, lift = 0, gain = 1, hold = 0, grain = true }: BlockMaterialOptions = {}): BlockMaterial => {
   const glow = Array.from({ length: 6 }, () => new THREE.Vector3());
   const c = new THREE.Color(seamColor);
   const uniforms = {
     hbDetail: { value: (detailTexture ??= buildDetail()) },
     hbSeamLook: { value: new THREE.Vector4(c.r, c.g, c.b, seam) },
-    hbAmount: { value: new THREE.Vector3(detail, rimLight, lift) },
+    hbAmount: { value: new THREE.Vector4(detail, rimLight, lift, hold) },
     hbGlowColor: { value: glow },
   };
   const material = new THREE.MeshStandardMaterial({ map: whiteTexture(cell * snap), vertexColors: true, roughness: 1 });
@@ -154,7 +166,9 @@ export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${fragmentHead}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${surface}\n${grain ? '' : noGrain}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += hbGlowColor[ int( vHbGlow.x + 0.5 ) ] * vHbGlow.y + diffuseColor.rgb * hbAmount.z;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += hbGlowColor[ int( vHbGlow.x + 0.5 ) ] * vHbGlow.y + diffuseColor.rgb * hbAmount.z;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#define HB_TONE')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>${holdHue}`);
   };
   material.customProgramCacheKey = () => `雪傀儡方块堆|${grain ? 1 : 0}`;
   return Object.assign(material, { glow });
