@@ -29,7 +29,7 @@ export const views: readonly View[] = [
   { name: '机房全景', eye: [0.5, 17.6, 5.2], at: [0.5, 8, -14], fov: 72, mood: 'indoor' },
   { name: '聚变堆正面', eye: [0.5, 10.6, 5.4], at: [0.5, 9.2, -2], fov: 70, mood: 'indoor' },
   { name: '聚变堆和控制台', eye: [7.4, 10.5, 4.2], at: [0, 8.8, -3], fov: 64, mood: 'indoor' },
-  { name: '控制台近看', eye: [4.6, 8.9, -3.6], at: [4.4, 8, -9], fov: 62, mood: 'indoor' },
+  { name: '控制台近看', eye: [4.3, 8.8, -6.3], at: [1.9, 8.1, -9], fov: 72, mood: 'indoor' },
   { name: '控制器、装配矩阵和合成处理单元', eye: [7.6, 14.4, -5.4], at: [-4.5, 8, -16.5], fov: 72, mood: 'indoor' },
   { name: '有机灌注器架', eye: [-8.4, 8.2, -0.5], at: [-20, 8.1, -0.9], fov: 70, mood: 'indoor' },
   { name: '收集器墙和终焉工作台', eye: [3.4, 11.8, -14.4], at: [-0.6, 8.6, -20], fov: 70, mood: 'indoor' },
