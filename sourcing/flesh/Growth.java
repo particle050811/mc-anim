@@ -91,6 +91,7 @@ final class Growth {
     private void collect() {
         active.clear();
         top = Integer.MIN_VALUE;
+        Job.Focus f = job.focus() != null && round >= job.focus().round() ? job.focus() : null;
         for (LevelChunk chunk : chunks) {
             LevelChunkSection[] sections = chunk.m_7103_(); // getSections
             int bx = chunk.m_7697_().m_45604_(), bz = chunk.m_7697_().m_45605_(); // getPos / getMinBlockX / Z
@@ -98,10 +99,11 @@ final class Growth {
                 LevelChunkSection section = sections[i];
                 if (section.m_188008_() || !section.m_63002_(this::grows)) continue; // hasOnlyAir / maybeHas
                 int by = SectionPos.m_123223_(level.m_151568_(i)); // sectionToBlockCoord / getSectionYFromSectionIndex
+                if (f != null && by + 15 < f.y()) continue;
                 for (int y = 0; y < 16; y++)
                     for (int z = 0; z < 16; z++)
                         for (int x = 0; x < 16; x++)
-                            if (grows(section.m_62982_(x, y, z))) {
+                            if (grows(section.m_62982_(x, y, z)) && (f == null || by + y >= f.y() && Math.hypot(bx + x - f.x(), bz + z - f.z()) <= f.radius())) {
                                 active.add(BlockPos.m_121882_(bx + x, by + y, bz + z)); // asLong
                                 top = Math.max(top, by + y);
                             }

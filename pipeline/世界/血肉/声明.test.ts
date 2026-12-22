@@ -28,6 +28,6 @@ describe('世界声明的 [flesh]', () => {
     expect(() => parseFlesh(raw, ['甲', '乙'])).toThrow(message);
   });
   it('雪谷血肉的声明读得懂', () => {
-    expect(readDecl('雪谷血肉').flesh?.sites.map((s) => s.name)).toEqual(['肉山', '林边', '肉柱']);
+    expect(readDecl('雪谷血肉').flesh?.sites.map((s) => s.name)).toEqual(['林边', '肉柱', '肉山']);
   });
 });

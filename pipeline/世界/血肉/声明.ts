@@ -18,7 +18,9 @@ export type Spill = {
 /** 酸液：全部长完后在圆里落 count 滴 */
 export type Pool = { x: number; z: number; radius: number; count: number };
 /** 一处真实区块：在这里真长血肉。几处各开各的服、各存各的结果，改一处不用重长别处，所以范围不能重叠 */
-export type Site = { name: string; near: Rect; rounds: number; randomSeed: number; cradles: Cradle[]; spills: Spill[]; pools: Pool[] };
+export type Site = { name: string; near: Rect; rounds: number; randomSeed: number; cradles: Cradle[]; spills: Spill[]; pools: Pool[]; focus?: Focus };
+/** 从第 round 轮起只有以 (x, z) 为心、radius 以内、y 以上的脉络还长，别处停住：高塔封顶要几千轮，不用陪着把整片地也跑几千轮 */
+export type Focus = { x: number; z: number; radius: number; y: number; round: number };
 /** 封山（封雪.ts）：盖哪一处的肉山、积雪多厚、雪面起伏的种子，和雪里埋着的头 */
 export type SnowDecl = { pack: string; site: string; depth: number; seed: number; crown: Crown };
 export type FleshDecl = {
@@ -110,7 +112,13 @@ export const parseFlesh = (raw: unknown, packs: readonly string[]): FleshDecl | 
       inside(pool, where);
       return pool;
     });
-    return { name: raw.name, near, rounds: int(raw, 'rounds', site, undefined, 0), randomSeed: int(raw, 'randomSeed', site, 1), cradles, spills, pools };
+    let focus: Focus | undefined;
+    if (raw.focus !== undefined) {
+      const f = raw.focus as Raw, where = `${site} 的 focus`;
+      focus = { x: int(f, 'x', where), z: int(f, 'z', where), radius: int(f, 'radius', where, undefined, 1), y: int(f, 'y', where), round: int(f, 'round', where, undefined, 1) };
+      inside(focus, where);
+    }
+    return { name: raw.name, near, rounds: int(raw, 'rounds', site, undefined, 0), randomSeed: int(raw, 'randomSeed', site, 1), cradles, spills, pools, ...(focus ? { focus } : {}) };
   });
   if (!sites.length) throw new Error('flesh.site 至少要有一处');
   sites.forEach((a, i) => {
@@ -132,4 +140,4 @@ export const parseFlesh = (raw: unknown, packs: readonly string[]): FleshDecl | 
 };
 
 /** 适配器读的 flesh/job.json（sourcing/flesh/Job.java 照这个字段名） */
-export const fleshJob = (s: Site, threads: number) => ({ near: s.near, threads, randomSeed: s.randomSeed, rounds: s.rounds, cradles: s.cradles, spills: s.spills, pools: s.pools });
+export const fleshJob = (s: Site, threads: number) => ({ near: s.near, threads, randomSeed: s.randomSeed, rounds: s.rounds, cradles: s.cradles, spills: s.spills, pools: s.pools, ...(s.focus ? { focus: s.focus } : {}) });

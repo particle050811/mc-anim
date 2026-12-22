@@ -1,6 +1,7 @@
 // 肉山一层一层的截面：主峰那一块（和别的塔分开算）的中心、等效半径、边界。山顶坐头、定挖框都照它。
 import { kindOf, type Columns } from './瓦片.ts';
 
+const gap = 4;
 export type Slice = { y: number; x: number; z: number; radius: number; box: [number, number, number, number] };
 
 /** y 这一层里离 axis 最近的那一片血肉；内腔算在里面（山是空心的，等效半径按外轮廓） */
@@ -29,7 +30,25 @@ export const sliceAt = (c: Columns, y: number, axis: { x: number; z: number }): 
   const edge: number[] = [];
   for (let x = 0; x < width; x++) edge.push(x, (depth - 1) * width + x);
   for (let z = 0; z < depth; z++) edge.push(z * width, z * width + width - 1);
-  const outside = flood(edge, (i) => !solid[i]);
+  // 壁上有不少开口，直接从外面灌会灌进内腔：先把血肉加粗 gap 格堵上口子再灌，灌完外面再往里收 gap 格
+  const grow = (from: Uint8Array) => {
+    let now = from;
+    for (let k = 0; k < gap; k++) {
+      const next = Uint8Array.from(now);
+      for (let i = 0; i < now.length; i++) {
+        if (!now[i]) continue;
+        const x = i % width;
+        if (x > 0) next[i - 1] = 1;
+        if (x < width - 1) next[i + 1] = 1;
+        if (i >= width) next[i - width] = 1;
+        if (i + width < now.length) next[i + width] = 1;
+      }
+      now = next;
+    }
+    return now;
+  };
+  const plugged = grow(solid), outer = grow(flood(edge, (i) => !plugged[i]));
+  const outside = outer.map((v, i) => (v && !solid[i] ? 1 : 0));
   let near = -1, best = Infinity;
   for (let i = 0; i < solid.length; i++) {
     if (outside[i]) continue;
