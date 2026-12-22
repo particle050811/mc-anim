@@ -31,7 +31,7 @@ const picture: ShotPicture = {
       <SnowRings center={[0, 0, 0]} film={film} reach={50} start={beatAt(17)} ground={ground} view={viewFrom} power={[1, 1.25, 0.95, 0.8]} shove={swept} />
       <IceBurst at={[0, 0, 4]} sec={sec} dir={[0, 0, 1]} spread={0.8} count={150} speed={[40, 120]} size={[0.6, 4]} from={12} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} />
       <IceBurst at={[0, 0, 2]} sec={film - actBeats.press} dir={[0, 0, 1]} spread={0.95} count={170} speed={[40, 130]} size={[0.6, 4.2]} from={15} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} seed={7} />
-      <IceBurst at={[27, -4, 15]} sec={film - actBeats.sweep} dir={[1, 0.05, 0.42]} spread={0.4} count={170} speed={[50, 190]} size={[0.6, 4.6]} from={7} gravity={46} drag={1.5} life={0.95} shadow={false} seed={11} />
+      <IceBurst at={[27, -4, 15]} sec={film - actBeats.sweep} dir={[0.8, 0.75, 0.5]} spread={0.4} count={260} speed={[50, 180]} size={[0.5, 2.5]} from={7} gravity={46} drag={1.5} life={0.95} shadow={false} seed={11} />
       <Spindrift at={[0, -14, 0]} film={film} span={52} height={20} size={0.17} swirl={6} count={1300} />
       <NearSnow film={film} />
     </>
