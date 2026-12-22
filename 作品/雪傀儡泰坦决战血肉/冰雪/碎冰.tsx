@@ -29,29 +29,40 @@ export type IceBurstProps = {
   life?: number;
   /** 起点散在多大一团里（米） */
   from?: number;
+  /** 不许往哪边飞：方位（弧度）和左右各让开多少。中间站着人时朝镜头那一片让出来，碎冰不糊在身上 */
+  aside?: { angle: number; half: number };
+  /** 默认投影；挨着白身子的关掉 */
+  shadow?: boolean;
   seed?: number;
   palette?: readonly number[];
   id?: number;
   reach?: number;
 };
-export const IceBurst: React.FC<IceBurstProps> = ({ at, sec, dir = [0, 0, 1], spread = 0.6, count = 160, speed = [18, 70], size = [0.5, 3], gravity = 14, drag = 2.6, life = 0, from = 3, seed = 1, palette = icy, id = 23, reach }) => {
+export const IceBurst: React.FC<IceBurstProps> = ({ at, sec, dir = [0, 0, 1], spread = 0.6, count = 160, speed = [18, 70], size = [0.5, 3], gravity = 14, drag = 2.6, life = 0, from = 3, aside, shadow = true, seed = 1, palette = icy, id = 23, reach }) => {
   const pieces = useMemo(() => {
     const r = mulberry32(seed), main = unitOf(dir), [u, w] = planeOf(main);
+    /** 落在让开的那一片里的，按比例匀到两边去 */
+    const clear = (v: V3, least = 0): V3 => {
+      if (!aside) return v;
+      const flat = Math.max(least, Math.hypot(v[0], v[1])), turn = (((Math.atan2(v[1], v[0]) - aside.angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const a = aside.angle + aside.half + (turn / (Math.PI * 2)) * (Math.PI * 2 - 2 * aside.half);
+      return [Math.cos(a) * flat, Math.sin(a) * flat, v[2]];
+    };
     return Array.from({ length: count }, (_, i) => {
       const angle = r() * Math.PI * 2, open = spread * Math.PI * Math.sqrt(r()) * (spread > 0.95 ? 1 : 0.62);
       const v = add(add([main[0] * Math.cos(open), main[1] * Math.cos(open), main[2] * Math.cos(open)], u, Math.sin(open) * Math.cos(angle)), w, Math.sin(open) * Math.sin(angle));
       const big = r() ** 2.6;
       return {
-        v, shape: i % 4,
+        v: clear(v, 0.3), shape: i % 4,
         fast: lerp(speed[0], speed[1], r() ** 0.8) * lerp(1, 0.55, big),
         size: lerp(size[0], size[1], big),
-        start: [(r() - 0.5) * 2 * from, (r() - 0.5) * 2 * from, (r() - 0.5) * 2 * from] as V3,
+        start: clear([(r() - 0.5) * 2 * from, (r() - 0.5) * 2 * from, (r() - 0.5) * 2 * from], from * 0.8),
         axis: [r() - 0.5, r() - 0.5, r() - 0.5] as V3, turn: r() * 6.28, rate: (r() - 0.5) * 9,
         tile: palette[Math.floor(r() * palette.length)]!, glow: r() * 0.5,
       };
     });
-  }, [count, seed, spread, from, dir[0], dir[1], dir[2], speed[0], speed[1], size[0], size[1], palette]);
-  if (sec < 0) return null;
+  }, [count, seed, spread, from, dir[0], dir[1], dir[2], speed[0], speed[1], size[0], size[1], palette, aside?.angle, aside?.half]);
+  if (sec < 0 || (life > 0 && sec > life)) return null;
   const out = (1 - Math.exp(-drag * sec)) / drag;
   return (
     <>
@@ -60,6 +71,7 @@ export const IceBurst: React.FC<IceBurstProps> = ({ at, sec, dir = [0, 0, 1], sp
           key={shape}
           max={count}
           id={id}
+          shadow={shadow}
           {...(reach ? { reach } : {})}
           {...(shape > 0 ? { geometry: chunkGeometry(shape) } : {})}
           unit={Math.max(0.4, size[0])}
@@ -134,13 +146,13 @@ export type FrostFloorProps = {
   unit?: number;
   /** 冰脊最高几格 */
   ridge?: number;
-  /** 从里到外几圈冰棱 */
-  bands?: number;
+  /** 哪几圈立起一排冰棱（占 radius 的几成），由里到外 */
+  crests?: readonly number[];
   seed?: number;
   id?: number;
 };
 /** 一地结霜：从中心一圈圈往外铺，每隔一段隆起一圈冰棱，十来道尖角冲在前面；刚结上的那一圈发亮、拱起来 */
-export const FrostFloor: React.FC<FrostFloorProps> = ({ center, radius = 40, grow, ground, unit = 1, ridge = 4, bands = 6, seed = 7, id = 25 }) => {
+export const FrostFloor: React.FC<FrostFloorProps> = ({ center, radius = 40, grow, ground, unit = 1, ridge = 4, crests = [0.3, 0.55, 0.8], seed = 7, id = 25 }) => {
   const cells = useMemo(() => {
     const r = mulberry32(seed);
     const arms = Array.from({ length: 13 }, (_, i) => ({ a: ((i + (r() - 0.5) * 0.7) / 13) * Math.PI * 2, wide: 0.05 + 0.07 * r(), long: 0.62 + 0.38 * r(), bend: (r() - 0.5) * 0.35 }));
@@ -160,14 +172,14 @@ export const FrostFloor: React.FC<FrostFloorProps> = ({ center, radius = 40, gro
       const h = hash2(i, j, seed);
       const rim = front - d + (h - 0.5) * 0.16;
       if (rim < 0) continue;
-      // 圈和圈之间平整，圈上立一排冰棱
-      const ring = Math.abs(((d * bands + 0.06 * (h - 0.5)) % 1) - 0.5) < 0.5 - 0.42 && d > 0.12;
-      const tall = spine > 0.25 ? 1 + Math.floor(spine * ridge * (0.35 + 0.9 * h) * (1 - 0.6 * d)) : ring ? 1 + Math.floor(h * 1.7) : h > 0.985 ? 1 : 0.28;
+      // 圈和圈之间平整，圈上立一排高低不齐的冰棱
+      const ring = crests.some((c) => Math.abs(d - c + 0.012 * Math.sin(a * 9)) * radius < unit * 0.95);
+      const tall = spine > 0.25 ? 1 + Math.floor(spine * ridge * (0.35 + 0.9 * h) * (1 - 0.6 * d)) : ring ? 1 + Math.floor(h * h * (ridge + 1.5)) : h > 0.985 ? 1 : 0.28;
       const tile = spine > 0.25 || ring ? (h > 0.6 ? tiles.blue : h > 0.25 ? tiles.packed : tiles.ice) : rim < 0.07 ? tiles.frost : h > 0.93 ? tiles.packed : h > 0.70 ? tiles.frost : tiles.snow;
       list.push({ x: center[0] + x, y: center[1] + y, z: ground ? ground(center[0] + x, center[1] + y) : center[2], when: d * 0.90 + h * 0.04, tile, tall, pop: h });
     }
     return list.sort((a, b) => a.when - b.when);
-  }, [center[0], center[1], center[2], radius, unit, ridge, bands, seed, ground]);
+  }, [center[0], center[1], center[2], radius, unit, ridge, crests.join(), seed, ground]);
   return (
     <Blocks
       max={cells.length}

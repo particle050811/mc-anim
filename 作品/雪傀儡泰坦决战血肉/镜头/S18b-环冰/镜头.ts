@@ -15,7 +15,7 @@ export default defineShot({
   stage: stages.battle,
   frame: (clock) => ({
     cam: liveCam({ pos: [-34, -84, 14], tgt: [16, 0, 32], lens: 28 }, clock.k, clock.film, { punch: 0.025, push: 0.06, hits: [beatAt(18, 4)], shake: 0.7 }),
-    look: flashIn(battleLook(clock.film, 150, { lamps: [{ pos: [4, -20, 40], radius: 64, color: '#9fe0ff', strength: 0.7 + 1.1 * Math.max(0, slam(clock.film, beatAt(18, 4))), wrap: 0.35 }, { pos: [64, -40, 26], radius: 62, color: '#ff3a6a', strength: 2.4, wrap: 0.35 }] }), clock.sec, { hold: 0.04, fade: 0.18, color: '#dff4ff' }),
+    look: flashIn(battleLook(clock.film, 150, { lamps: [{ pos: [4, -20, 40], radius: 64, color: '#9fe0ff', strength: 0.7 + 1.1 * Math.max(0, slam(clock.film, beatAt(18, 4))), wrap: 0.35 }, { pos: [64, -40, 26], radius: 62, color: '#ff3a6a', strength: 2.4, wrap: 0.35 }] }), clock.sec, { hold: 0.03, fade: 0.11, color: '#dff4ff' }),
     near: 0.5,
     far: 1200,
   }),

@@ -1,6 +1,5 @@
 // S18a 对峙：左边泰坦的背影，右边整座血肉巨山，中间暴雪和飞起的碎块。第 2 拍巨山从两侧甩出触手、泰坦猛地举手，地上的大冰块跟着掀起来。
-import { clamp01 } from '@engine/core/数学.ts';
-import { titanRaise, type Stand, type TitanPose } from '../../角色/姿势.ts';
+import { titanIdle, titanRaise, type Stand, type TitanPose } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
@@ -10,6 +9,7 @@ import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { Tentacle, whipPath } from '../../血肉/触手.tsx';
+import { armAt, playKeys } from '../S17-泰坦/四拍.ts';
 import { allLit, eyeBeat } from '../主角.tsx';
 
 const stand: Stand = { at: [0, 0, 0], yaw: 72 };
@@ -23,10 +23,21 @@ const arms = [
   [-48, 56, 96, [0.75, -0.65], 0.3],
 ] as const;
 
-/** 举手：拍前沉下去、手往后收，拍点上整只往上一挣 */
-const raise = (film: number): TitanPose => {
-  const up = slam(film, beat, { wind: 0.3, over: 0.2 }), pose = titanRaise(film, stand, 'right', clamp01(up));
-  return { ...pose, squash: (pose.squash ?? 0) + 0.05 * up, tilt: [-7 * up, 0], pitch: [pose.pitch![0], pose.pitch![1] - 2 * up, pose.pitch![2] - 5 * up] };
+/** 泰坦：第 1 拍沉肩、两手压到地面，第 2 拍右手猛地往天上一举，整只往后一挣 */
+const act = (film: number): TitanPose => {
+  const idle = titanIdle(film, stand, { amount: 0.4 }), up = titanRaise(film, stand, 'right');
+  const sink: TitanPose = {
+    ...idle,
+    pitch: [8, 11, 10],
+    squash: -0.09,
+    left: armAt({ stand, hand: [17, -14, 9], elbow: [1, 0.4, 0.3], point: [0.2, -0.7, -0.7], palm: [-0.5, 0.2, -0.8], spread: 0.8, curl: 0.5 }),
+    right: armAt({ stand, hand: [-19, -6, 7], elbow: [-1, 0.5, 0.3], point: [-0.3, -0.4, -0.9], palm: [0.6, -0.7, 0], spread: 0.6, curl: 0.6 }),
+  };
+  const rise: TitanPose = { ...up, squash: 0.06, tilt: [-6, 0], pitch: [-2, -4, -13], left: armAt({ stand, hand: [22, 3, 13], elbow: [1, 0.6, 0.1], point: [0.5, 0.1, -0.85], palm: [-0.5, -0.7, 0], spread: 1, curl: 0.3 }) };
+  return playKeys(film, idle, [
+    { at: beatAt(18) + 0.16, pose: sink, strike: 0.2, wind: 0, over: 0.1 },
+    { at: beat, pose: rise, strike: 0.1, wind: 0.12, over: 0.16 },
+  ]);
 };
 
 const picture: ShotPicture = {
@@ -35,7 +46,7 @@ const picture: ShotPicture = {
     const erupt = film - beat + 0.03;
     return (
       <>
-        <SnowTitan at={stand.at} yaw={stand.yaw} pose={raise(film)} glow={allLit(eyeBeat(film))} />
+        <SnowTitan at={stand.at} yaw={stand.yaw} pose={act(film)} glow={allLit(eyeBeat(film))} />
         <FangCrown film={film} at={battleMountain.seat} yaw={-52} bow={14 + 8 * lash} gaze={[-10, -20]} glow={1.4} flare={16 * lash} />
         {arms.map(([angle, height, long, [x, y], phase], i) => (
           <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6.4, 1.5]} cell={1.8} path={whipPath(film, onMountain('battle', angle, height, -7), { length: long * (0.74 + 0.26 * lash), cell: 1.8, lean: [x * (0.12 + 0.62 * lash), y * (0.12 + 0.62 * lash), 0], swing: [0.16 * x, 0.16 * y, 0], phase, curl: 0.9 - 0.5 * lash })} belly={[-x, -y, 0]} />

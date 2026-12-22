@@ -1,6 +1,6 @@
-// S17 泰坦：英雄定格，雪浪以它为中心一拍一圈往外炸，脚下的血肉成片结霜。
-import { easeOutCubic, clamp01 } from '@engine/core/数学.ts';
-import { titanUnleash, type Stand } from '../../角色/姿势.ts';
+// S17 泰坦：英雄定格，四拍四个动作（四拍.ts）。雪浪以它为中心一拍一圈往外炸，第 2 拍按下去那圈最高，第 3 拍右边的被它一手扫走；脚下的血肉一圈圈结霜。
+import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
+import type { Stand } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { FrostFloor, IceBurst } from '../../冰雪/碎冰.tsx';
@@ -9,23 +9,29 @@ import { groundUnder } from '../../地点/脚下.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt, beatSec } from '../../手书/节拍.ts';
 import { allLit, eyeBeat } from '../主角.tsx';
+import { actBeats, stareGlow, titanAct } from './四拍.ts';
 
 // 主光从镜头左后方来，品红只在右后方，正脸朝镜头一侧，正面才是干净的白
 const stand: Stand = { at: [0, 0, 0], yaw: 12 };
 const cell = groundUnder('battle');
 const ground = (x: number, y: number) => cell(Math.floor(x), Math.floor(y));
-
+/** 镜头在它的哪个方位 */
+const viewAt = Math.atan2(-57, 19);
+/** 碎冰只往两侧和身后飞，正前方让开：不挂在它身上，也不往它身上投影（用户 12-22） */
+const aside = { angle: viewAt, half: 1.25 };
+const swept = { at: actBeats.sweep, angle: 0.12, far: 26 };
 /** 霜一拍往外冲一截，拍与拍之间停住 */
-const frostAt = (film: number) => [0.34, 0.24, 0.22, 0.24].reduce((sum, step, i) => sum + step * easeOutCubic(clamp01((film - beatAt(17, i + 1)) / (beatSec * 0.55))), 0);
+const frostAt = (film: number) => [0.36, 0.24, 0.22, 0.22].reduce((sum, step, i) => sum + step * easeOutCubic(clamp01((film - beatAt(17, i + 1)) / (beatSec * 0.5))), 0);
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => (
     <>
-      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanUnleash(film, stand)} glow={allLit(eyeBeat(film))} crumbs={{ film, wind: [6, 0] }} />
-      <FrostFloor center={[0, 0, 0]} radius={50} grow={frostAt(film)} ground={ground} />
-      <SnowRings center={[0, 0, 0]} film={film} reach={50} start={beatAt(17)} ground={ground} lowAt={Math.atan2(-56, 19)} />
-      <IceBurst at={[0, 0, 3]} sec={sec} spread={0.8} count={220} speed={[30, 95]} size={[0.5, 3.2]} from={9} life={1.1} />
-      {[2, 3, 4].map((beat) => <IceBurst key={beat} at={[0, 0, 3]} sec={film - beatAt(17, beat)} spread={0.85} count={90} speed={[26, 80]} size={[0.5, 2.8]} from={10} life={0.75} seed={beat * 7} />)}
+      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAct(film, stand)} glow={allLit(stareGlow(film, eyeBeat(film)))} crumbs={{ film, wind: [6, 0] }} />
+      <FrostFloor center={[0, 0, 0]} radius={50} grow={frostAt(film)} ground={ground} crests={[0.36, 0.62, 0.86]} />
+      <SnowRings center={[0, 0, 0]} film={film} reach={50} start={beatAt(17)} ground={ground} lowAt={viewAt} power={[1, 1.25, 0.95, 0.8]} shove={swept} />
+      <IceBurst at={[0, 0, 4]} sec={sec} dir={[0, 0, 1]} spread={0.8} count={150} speed={[40, 120]} size={[0.6, 4]} from={12} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} />
+      <IceBurst at={[0, 0, 2]} sec={film - actBeats.press} dir={[0, 0, 1]} spread={0.95} count={170} speed={[40, 130]} size={[0.6, 4.2]} from={15} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} seed={7} />
+      <IceBurst at={[27, -4, 15]} sec={film - actBeats.sweep} dir={[1, 0.05, 0.42]} spread={0.4} count={170} speed={[50, 190]} size={[0.6, 4.6]} from={7} gravity={46} drag={1.5} life={0.95} shadow={false} seed={11} />
       <Spindrift at={[0, -14, 0]} film={film} span={52} height={20} size={0.17} swirl={6} count={1300} />
       <NearSnow film={film} />
     </>

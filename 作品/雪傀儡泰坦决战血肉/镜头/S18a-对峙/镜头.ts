@@ -14,7 +14,7 @@ export default defineShot({
   stage: stages.battle,
   frame: (clock) => ({
     cam: liveCam({ pos: [-96, -98, 34], tgt: [battleMountain.base[0] * 0.5, 0, 84], lens: 21 }, clock.k, clock.film, { punch: 0.02, push: 0.05, hits: [beatAt(18, 2)], shake: 1.8 }),
-    look: flashIn(battleLook(clock.film, 250, { fog: { far: 620 }, storm: { reach: 160, veil: 0.6 }, ink: { fadeFrom: 200, fadeTo: 620 } }, 0.85), clock.sec, { hold: 0.05, fade: 0.2 }),
+    look: flashIn(battleLook(clock.film, 250, { fog: { far: 620 }, storm: { reach: 160, veil: 0.6 }, ink: { fadeFrom: 200, fadeTo: 620 } }, 0.85), clock.sec, { hold: 0.03, fade: 0.11 }),
     near: 0.5,
     far: 1200,
   }),

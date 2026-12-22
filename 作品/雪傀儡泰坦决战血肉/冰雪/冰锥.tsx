@@ -4,7 +4,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeOutCubic, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { sway } from '../手书/摆动.ts';
 import { add, Blocks, planeOf, unitOf } from './散块.tsx';
@@ -85,7 +85,7 @@ export const icicleMatrix = (tip: V3, dir: V3, scale: number, roll = 0, out = ne
   return out.compose(new THREE.Vector3(...tip), q, new THREE.Vector3(scale, scale, scale));
 };
 
-export type IciclePlace = { shape: number; tip: V3; dir: V3; scale: number; roll?: number };
+export type IciclePlace = { shape: number; tip: V3; dir: V3; scale: number; roll?: number; /** 这一根自己再多亮多少 */ glow?: number };
 /** 一批冰锥：同一种样子合进一个 InstancedMesh。glow 0～1 是额外透出的光 */
 export const Icicles: React.FC<{ places: readonly IciclePlace[]; glow?: number; id?: number; reach?: number; shadow?: boolean }> = ({ places, glow = 0, id = 20, reach = 6, shadow = true }) => {
   const m = new THREE.Matrix4();
@@ -102,7 +102,7 @@ export const Icicles: React.FC<{ places: readonly IciclePlace[]; glow?: number; 
       unit={1.5}
       shadow={shadow}
       draw={(pen) => {
-        for (const p of places) if (p.shape === shape && p.scale > 1e-3) pen.placed(icicleMatrix(p.tip, p.dir, p.scale, p.roll, m), { tile: tiles.snow, glow });
+        for (const p of places) if (p.shape === shape && p.scale > 1e-3) pen.placed(icicleMatrix(p.tip, p.dir, p.scale, p.roll, m), { tile: tiles.snow, glow: glow + (p.glow ?? 0) });
       }}
     />
   ));
@@ -129,6 +129,9 @@ const formation: readonly { forward: number; side: number; up: number; shape: nu
   { forward: -0.98, side: -0.78, up: -0.42, shape: 1, scale: 1 },
 ];
 
+/** 冲过头再弹回来的弹出，0 → 1 */
+const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2);
+
 export type IceRingProps = {
   /** 悬在谁周围（泰坦胸口） */
   center: V3;
@@ -140,30 +143,31 @@ export type IceRingProps = {
   radius?: number;
   /** 一齐后缩 0～1（冲过头可以略超），越缩越亮 */
   pull?: number;
-  /** 出现 0～1：从中心散出来 */
-  grow?: number;
+  /** 开始凝冰以后几秒：一根接一根从根往尖长出来，长成那一下闪一闪。不给就是早就都在 */
+  sec?: number;
+  /** 每根隔几秒 */
+  gap?: number;
   id?: number;
 };
-/** 一圈十四根悬着的冰锥，尖都朝 aim；随拍上下起伏 */
-export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34, pull = 0, grow = 1, id }) => {
+/** 凝成的先后：背后领头那根先，头顶、脚下、两头跟上，不按左右顺序走 */
+const order = [0, 5, 2, 7, 4, 9, 1, 11, 6, 3, 8, 10, 13, 12] as const;
+/** 一圈十四根悬着的冰锥，尖都朝 aim。各长各的、各晃各的，只有 pull 那一下是一齐的 */
+export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34, pull = 0, sec = 9, gap = 0.032, id }) => {
   const axis = unitOf(add(aim, center, -1));
   // 队形只在水平面里跟着目标转，仰角留给每根自己
   const flat = unitOf([axis[0], axis[1], 0]), side: V3 = [-flat[1], flat[0], 0];
   const places = formation.map((p, i): IciclePlace => {
-    const bob = sway(film, { delay: hash2(i, 1) * 0.09, flip: i % 2 === 1 }) * 1.0;
-    const out = radius * (0.35 + 0.65 * easeOutCubic(grow));
+    const bob = 0.7 * Math.sin(film * (1.7 + 1.5 * hash2(i, 1)) + hash2(i, 5) * 6.28), born = sec - order[i]! * gap, k = pop(born / 0.15), out = radius;
     const long = icicleLength(p.shape) * p.scale;
     const middle = add(add(add(center, flat, p.forward * out), side, p.side * out), [0, 0, 1], p.up * out + bob);
     // 大家基本平行，只朝目标略微收拢
     const dir = unitOf(add(axis, unitOf(add(aim, middle, -1)), 0.35));
-    return { shape: p.shape, tip: add(middle, dir, long * 0.5 - pull * (15 + 7 * hash2(i, 2))), dir, scale: p.scale * smoothstep(0, 0.6, grow), roll: hash2(i, 3) * 360 };
+    // 从根上长出来：根不动，尖往前伸
+    return { shape: p.shape, tip: add(middle, dir, long * (k - 0.5) - pull * (15 + 7 * hash2(i, 2))), dir, scale: p.scale * k, roll: hash2(i, 3) * 360, glow: born > 0 ? 1.9 * Math.exp(-born * 9) : 0 };
   });
   // 不投影：影子落在泰坦身上会把白身子切花
   return <Icicles places={places} glow={Math.max(0, pull) * 1.5} shadow={false} reach={1.2} {...(id ? { id } : {})} />;
 };
-
-/** 冲过头再弹回来的弹出，0 → 1 */
-const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2);
 
 export type IceHit = {
   /** 扎进去的那一点（表面上） */

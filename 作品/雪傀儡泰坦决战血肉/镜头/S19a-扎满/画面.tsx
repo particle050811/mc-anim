@@ -37,7 +37,7 @@ const picture: ShotPicture = {
         {hits.map((h, i) => i % 2 === 0 && <IceBurst key={i} at={h.at} sec={sec + 0.04 - h.delay!} dir={h.normal!} spread={0.7} count={34} speed={[14, 60]} size={[0.4, 2.4]} from={2} seed={i + 3} gravity={10} />)}
         <GreenSplash from={cuts} sec={film - beatAt(19, 2) + 0.02} />
         {hits.map((h, i) => i % 3 === 0 && <IceBurst key={`再${i}`} at={h.at} sec={film - beatAt(19, 2) + 0.02} dir={h.normal!} spread={0.6} count={22} speed={[14, 52]} size={[0.5, 2.8]} from={2} seed={i + 40} gravity={20} life={0.8} />)}
-        <BoneSpikes from={[cx + 4, -46, cz - 108]} to={[cx - 34, -30, cz - 106]} progress={clamp01(sec / 0.5)} size={36} lean={54} count={4} spread={10} />
+        <BoneSpikes from={[cx + 6, -54, cz - 98]} to={[cx - 28, -46, cz - 97]} progress={clamp01(sec / 0.42)} size={34} lean={56} count={4} spread={8} />
         <NearSnow film={film} />
       </>
     );

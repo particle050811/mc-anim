@@ -21,8 +21,8 @@ export default defineShot({
       ink: { fadeFrom: 160, fadeTo: 520 },
     }, 0.75);
     return {
-      cam: liveCam({ pos: [cx - 104, -84, cz * 0.45], tgt: [cx - 14, 0, cz * 0.8], lens: 28 }, clock.k, clock.film, { punch: 0.03, push: 0.05, hits: [clock.film - clock.sec, beatAt(19, 2)], shake: 1.4 }),
-      look: impactIn(flashIn(look, clock.sec - 0.1, { hold: 0.02, fade: 0.2 }), clock.sec, inkImpact),
+      cam: liveCam({ pos: [cx - 104, -84, cz * 0.45], tgt: [cx - 13, 0, cz * 0.79], lens: 25.5 }, clock.k, clock.film, { punch: 0.03, push: 0.05, hits: [clock.film - clock.sec, beatAt(19, 2)], shake: 1.4 }),
+      look: impactIn(flashIn(look, clock.sec - 0.1, { hold: 0, fade: 0.08, peak: 0.7 }), clock.sec, inkImpact),
       near: 0.5,
       far: 1200,
     };

@@ -25,7 +25,7 @@ export type SplashProps = {
   seed?: number;
   id?: number;
 };
-export const GreenSplash: React.FC<SplashProps> = ({ from, sec, count = 26, speed = [16, 58], size = [0.7, 2.6], gravity = 46, life = 1, seed = 1, id = 19 }) => {
+export const GreenSplash: React.FC<SplashProps> = ({ from, sec, count = 40, speed = [34, 150], size = [0.5, 1.9], gravity = 70, life = 1, seed = 1, id = 19 }) => {
   const drops = useMemo(() => {
     const r = mulberry32(seed);
     return from.flatMap(({ at, dir }) => {
@@ -47,12 +47,12 @@ export const GreenSplash: React.FC<SplashProps> = ({ from, sec, count = 26, spee
           for (const d of drops) {
             const t = sec - d.late;
             if (t < 0 || t > life) continue;
-            const out = (1 - Math.exp(-1.7 * t)) / 1.7, p = add(add(d.at, d.v, d.fast * out), [0, 0, 1], -0.5 * gravity * t * t);
+            const out = (1 - Math.exp(-3 * t)) / 3, p = add(add(d.at, d.v, d.fast * out), [0, 0, 1], -0.5 * gravity * t * t);
             way.set(d.v[0] * d.fast, d.v[1] * d.fast, d.v[2] * d.fast - gravity * t);
             const big = d.size * smoothstep(0, 0.05, t) * (1 - smoothstep(life * 0.62, life, t));
             if (big < 0.12) continue;
             m.compose(new THREE.Vector3(...p), q.setFromUnitVectors(z, way.clone().normalize()), one);
-            put(m, [big, big, big * (1 + Math.min(1.8, way.length() / 26))], { tile: 'acid', tint: d.tone, glow: 1.1, seed: d.seed, tileM: d.size });
+            put(m, [big, big, big * (1 + Math.min(3.2, way.length() / 26))], { tile: 'acid', tint: d.tone, glow: 1.1, seed: d.seed, tileM: d.size });
           }
         }}
       />
