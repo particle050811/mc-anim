@@ -13,6 +13,7 @@ import { sceneToThree } from '@engine/core/three换算.ts';
 import { createHandPipeline } from './后期.ts';
 import type { InkTag } from './受光.ts';
 import type { Look } from './布光.ts';
+import type { StormGrid } from './镜头.ts';
 
 export type Clip = { near?: number; far?: number };
 
@@ -24,7 +25,7 @@ const Rig: React.FC<{ cam: Cam; clip: Clip }> = ({ cam, clip }) => {
   return null;
 };
 
-const Takeover: React.FC<{ look: Look; sec: number }> = ({ look, sec }) => {
+const Takeover: React.FC<{ look: Look; sec: number; stormGrid: StormGrid | undefined }> = ({ look, sec, stormGrid }) => {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -34,7 +35,7 @@ const Takeover: React.FC<{ look: Look; sec: number }> = ({ look, sec }) => {
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   useFrame(() => {
     if (terrainPending(gl)) return;
-    pipeline.render(scene, camera, look, sec);
+    pipeline.render(scene, camera, look, sec, stormGrid);
   }, 1);
   return null;
 };
@@ -49,6 +50,8 @@ export type HandCanvasProps = {
   look: Look;
   /** 全片秒：风雪、云、星星按它走，切镜不跳 */
   sec: number;
+  /** 风雪的层距，整镜一组（镜头.ts 的 stormGridOf）；不给就按这一帧的浓度、焦距现算，只出静帧时用 */
+  stormGrid?: StormGrid | undefined;
   clip?: Clip;
   /** 影子最远投到多少米 */
   shadowFar?: number;
@@ -57,14 +60,14 @@ export type HandCanvasProps = {
   children?: React.ReactNode;
 };
 
-export const HandCanvas: React.FC<HandCanvasProps> = ({ width, height, cam, look, sec, clip = {}, shadowFar = 260, shadowSplit = 90, children }) => {
+export const HandCanvas: React.FC<HandCanvasProps> = ({ width, height, cam, look, sec, stormGrid, clip = {}, shadowFar = 260, shadowSplit = 90, children }) => {
   const dir = sceneToThree(look.sun.dir).normalize();
   return (
     <ThreeCanvas width={width} height={height} dpr={canvasDpr(1)} gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }} shadows={{ type: THREE.PCFShadowMap }}>
       <Rig cam={cam} clip={clip} />
       <ShadowMainLight lightDir={[dir.x, dir.y, dir.z]} normalize={false} 色="#ffffff" strength={1} shadowFar={shadowFar} splitDist={shadowSplit} mapSize={3072} />
       <group rotation={[-Math.PI / 2, 0, 0]}>{children}</group>
-      <Takeover look={look} sec={sec} />
+      <Takeover look={look} sec={sec} stormGrid={stormGrid} />
     </ThreeCanvas>
   );
 };

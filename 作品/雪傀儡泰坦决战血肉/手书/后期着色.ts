@@ -130,7 +130,8 @@ uniform mat3 uToWorld; uniform vec3 uEye; uniform vec3 uShade;
 uniform vec4 uFocus; // 焦距、清楚的半深、远处虚焦系数、近处虚焦系数
 uniform vec4 uStorm; // 浓度、横风、下落、条纹
 uniform vec4 uStormFog; // 主体那么远以内不起雾（米）、再走多远雾满、最多盖多少、这一拍的涌动
-uniform vec4 uStormGust; // 风吹过几秒（含涌动）、贴地雪沫的底高、高度、浓度
+uniform vec4 uStormGust; // 风吹过几米（含涌动）、贴地雪沫的底高、高度、浓度
+uniform vec4 uStormGrid; // 最近一层多远（米）、一层比一层远几倍、长焦推远几倍、花纹按镜头多高取；整镜不变，变了整层的花纹会跳
 uniform vec4 uStormEye; // 风眼的轴（世界坐标）、底下最里一圈的半径
 uniform vec4 uStormSpin; // 每升高一米半径加几米、多高、转过几米、浓度
 uniform vec3 uStormColor; uniform vec3 uStormDeep; uniform vec3 uStormRight; uniform float uSec;
@@ -148,10 +149,11 @@ float torn( vec2 q ) {
 // 一层雪粒：q 顺风、横风（米），cell 一格多大，half_ 半粗（米），px 一个像素多宽（米），slow 这一层放慢几成，longest 半长封顶（米）。返回盖住多少、多亮
 vec2 grains( vec2 q, float layer, vec2 cell, float half_, float often, float px, float slow, float longest ) {
   float lane = floor( q.y / cell.y ), k = h21( vec2( lane, layer * 7.0 + 1.0 ) );
-  float x = q.x - uStormGust.x * length( uStorm.yz ) * slow * ( 0.62 + 0.70 * k ) + k * cell.x * 37.0;
+  float x = q.x - uStormGust.x * slow * ( 0.62 + 0.70 * k ) + k * cell.x * 37.0;
   vec2 id = vec2( floor( x / cell.x ), lane + layer * 131.0 );
-  float a = h21( id );
-  if ( a > often ) return vec2( 0.0 );
+  // 阵风一起雪粒变多：多出来的那些淡入淡出，不是一帧里蹦出来
+  float a = h21( id ), ease = clamp( ( often * 1.08 - a ) / ( often * 0.16 + 1e-5 ), 0.0, 1.0 );
+  if ( ease <= 0.0 ) return vec2( 0.0 );
   float b = h21( id + 17.3 ), c = h21( id + 31.7 );
   vec2 h = vec2( 1.0, half_ * ( 0.45 + 1.15 * b * b ) );
   h.y = max( h.y, px * 0.9 );
@@ -161,21 +163,21 @@ vec2 grains( vec2 q, float layer, vec2 cell, float half_, float often, float px,
   vec2 d = vec2( x - floor( x / cell.x ) * cell.x, q.y - lane * cell.y ) - at;
   vec2 on = clamp( ( h - abs( d ) ) / px + 0.5, 0.0, 1.0 );
   // 头亮尾淡
-  return vec2( on.x * on.y * mix( 0.4, 1.0, smoothstep( - h.x, h.x * 0.4, d.x ) ), 0.55 + 0.45 * fract( a * 91.7 / often ) );
+  return vec2( ease * on.x * on.y * mix( 0.4, 1.0, smoothstep( - h.x, h.x * 0.4, d.x ) ), 0.55 + 0.45 * fract( a * 291.7 ) );
 }
 // 风线：顺着弯道的短白道子，一根断成几截，中间粗两头尖，截与截之间粗细不同
 float gale( vec2 q, float layer, vec2 cell, float often, float px, float slow ) {
   float lane = floor( q.y / cell.y ), k = h21( vec2( lane, layer * 11.0 + 5.0 ) );
-  float x = q.x - uStormGust.x * length( uStorm.yz ) * slow * ( 1.05 + 0.5 * k ) + k * cell.x * 53.0;
+  float x = q.x - uStormGust.x * slow * ( 1.05 + 0.5 * k ) + k * cell.x * 53.0;
   vec2 id = vec2( floor( x / cell.x ), lane + layer * 71.0 );
-  float a = h21( id );
-  if ( a > often ) return 0.0;
+  float a = h21( id ), ease = clamp( ( often * 1.08 - a ) / ( often * 0.16 + 1e-5 ), 0.0, 1.0 );
+  if ( ease <= 0.0 ) return 0.0;
   float b = h21( id + 23.1 ), long_ = cell.x * mix( 0.14, 0.44, b * b );
   float u = ( x - id.x * cell.x - cell.x * 0.5 ) / long_;
   float bits = vnoise( vec2( u * ( 2.0 + 3.0 * b ) + a * 300.0, 3.0 ) );
   float wide = cell.y * ( 0.02 + 0.07 * h21( id + 3.3 ) ) * max( 1.0 - u * u, 0.0 ) * smoothstep( 0.36, 0.72, bits ) * 1.5;
   float y = q.y - ( lane + 0.3 + 0.4 * fract( b * 9.7 ) ) * cell.y;
-  return clamp( ( wide - abs( y ) ) / px + 0.5, 0.0, 1.0 ) * smoothstep( px * 0.4, px * 1.4, wide ) * mix( 0.35, 1.0, smoothstep( - 1.0, 0.6, u ) );
+  return ease * clamp( ( wide - abs( y ) ) / px + 0.5, 0.0, 1.0 ) * smoothstep( px * 0.4, px * 1.4, wide ) * mix( 0.35, 1.0, smoothstep( - 1.0, 0.6, u ) );
 }
 ${hazeGlsl}
 // 风眼：绕竖轴的五层锥面，视线和每层进出各交一次；花纹沿着圈接得上，绕一圈往上爬
@@ -209,13 +211,11 @@ void eddy( vec3 ray, float depth, float keep, inout vec3 col, inout float T ) {
 }
 vec4 stormAt( vec3 ray, float depth ) {
   vec3 col = vec3( 0.0 ); float T = 1.0;
-  float speed = max( length( uStorm.yz ), 1e-3 ), blown = speed * uStormGust.x, clear = uStormFog.x;
+  float speed = max( length( uStorm.yz ), 1e-3 ), blown = uStormGust.x, clear = uStormFog.x;
   vec2 wind = vec2( uStorm.y, - uStorm.z ) / speed, look = vec2( dot( ray, uStormRight ), ray.y );
   float keep = clear > 0.0 ? smoothstep( clear, clear * 1.3, depth ) : 1.0;
   float thick = uStorm.x * ( 1.0 + 0.55 * uStormFog.w );
-  // 长焦镜头把各层整个推远，画面上的雪粒大小、疏密不随焦距变
-  float zoom = 0.4 / uTan.y, pixel = uTan.y * 2.0 / float( textureSize( tAux, 0 ).y );
-  float near = 3.6 * zoom, ratio = pow( max( ( clear + uStormFog.y * 2.4 ) / near, 14.0 ), 1.0 / 8.0 );
+  float near = uStormGrid.x, ratio = uStormGrid.y, zoom = uStormGrid.z, pixel = uTan.y * 2.0 / float( textureSize( tAux, 0 ).y );
   // 雾被照得多亮：越密越白，越往天上越暗
   float pale = 0.34 + 0.40 * smoothstep( 0.9, 1.5, uStorm.x ), lift = 1.0 - 0.55 * smoothstep( 0.0, 0.75, ray.y );
   // 雪粒永远比雪雾白，落在白雪身上也不成暗点
@@ -229,7 +229,7 @@ vec4 stormAt( vec3 ray, float depth ) {
     float seen = smoothstep( d * 0.92, d * 1.08, depth );
     float bend = 0.34 * ( h21( vec2( fi, 3.0 ) ) - 0.5 );
     vec2 ax = normalize( wind + vec2( - wind.y, wind.x ) * bend );
-    vec2 p = vec2( look.x * d, uEye.y + look.y * d ), q = vec2( dot( p, ax ), dot( p, vec2( - ax.y, ax.x ) ) );
+    vec2 p = vec2( look.x * d, uStormGrid.w + look.y * d ), q = vec2( dot( p, ax ), dot( p, vec2( - ax.y, ax.x ) ) );
     float s = 1.0 + d * 0.20;
     q.y += s * ( 0.50 * sin( q.x / ( s * 2.7 ) + fi * 2.1 + uSec * 0.6 ) + 0.17 * sin( q.x / ( s * 1.1 ) + q.y / ( s * 1.9 ) + fi * 4.7 - uSec * 0.9 ) );
     vec2 g = vec2( q.x - blown * ( 0.85 + 0.25 * h21( vec2( fi, 9.0 ) ) ), q.y ) / s + fi * vec2( 37.0, 19.0 );
@@ -241,7 +241,7 @@ vec4 stormAt( vec3 ray, float depth ) {
     col += T * add * tone;
     T *= 1.0 - add;
     // 雪幕：两档明暗，边上是一缕缕的
-    float ground = uStormGust.w > 0.0 ? uStormGust.w * exp( - max( p.y - uStormGust.y, 0.0 ) / uStormGust.z ) : 0.0;
+    float ground = uStormGust.w > 0.0 ? uStormGust.w * exp( - max( uEye.y + look.y * d - uStormGust.y, 0.0 ) / uStormGust.z ) : 0.0;
     float sheet = 0.42 * smoothstep( 0.50, 0.57, m ) + 0.58 * smoothstep( 0.60, 0.68, m );
     float a = clamp( ( thick * 0.52 * sheet + ground * ( 0.12 + 0.6 * sheet ) ) * mix( 0.30, 1.0, smoothstep( 0.0, 3.0, fi ) ) * mix( 0.10, 1.0, keep ) * seen, 0.0, 0.92 );
     col += T * a * mix( blue * 0.50, mix( uStormColor, white, 0.35 ) * 0.78, smoothstep( 0.57, 0.72, m ) ) * lift;

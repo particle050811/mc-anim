@@ -5,9 +5,9 @@ import { blackOut, liveCam } from '../../手书/卡点.ts';
 import { beatAt, beatSec } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 
-/** 眼睛亮起来：先闪两下再稳住 */
-const flicker = (sec: number) => (sec < 0 ? 0 : sec < 0.05 ? 1 : sec < 0.09 ? 0.15 : sec < 0.13 ? 0.8 : sec < 0.17 ? 0.3 : 1);
-export const eyeGlow = (film: number) => ({ left: flicker(film - beatAt(16, 1) - 0.12), right: flicker(film - beatAt(16, 2)), mouth: flicker(film - beatAt(16, 3)) });
+/** 眼睛亮起来：拍点上一下点亮，冲过头再落稳。不能忽明忽暗，整张脸跟着闪 */
+const ignite = (sec: number) => (sec < 0 ? 0 : 1 + 0.7 * Math.exp(-sec / 0.09));
+export const eyeGlow = (film: number) => ({ left: ignite(film - beatAt(16, 1) - 0.12), right: ignite(film - beatAt(16, 2)), mouth: ignite(film - beatAt(16, 3)) });
 
 export default defineShot({
   key: 'S16-亮眼',

@@ -8,7 +8,7 @@ import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
 import { HandCanvas } from './画布.tsx';
 import { offStage } from './舞台.ts';
-import { clockIn, shotAt, type Shot, type ShotClock, type ShotFrame } from './镜头.ts';
+import { clockIn, shotAt, stormGridOf, type Shot, type ShotClock, type ShotFrame } from './镜头.ts';
 
 /** frame.cam 和画面用同一套坐标：content、overlay 拿到的是舞台坐标，world 是场景坐标 */
 export type SceneProps = { clock: ShotClock; frame: ShotFrame };
@@ -46,7 +46,7 @@ export const ShotReel: React.FC<{ width: number; height: number; film: number; s
   const { content: Content, world: World, overlay: Overlay } = picture;
   return (
     <AbsoluteFill style={{ background: '#000000' }}>
-      <HandCanvas width={width} height={height} cam={frame.cam} look={frame.look} sec={film} clip={{ ...(frame.near ? { near: frame.near } : {}), ...(frame.far ? { far: frame.far } : {}) }}>
+      <HandCanvas width={width} height={height} cam={frame.cam} look={frame.look} sec={film} stormGrid={stormGridOf(shot)} clip={{ ...(frame.near ? { near: frame.near } : {}), ...(frame.far ? { far: frame.far } : {}) }}>
         {shot.terrain && <Terrain key={shot.terrain.pack} shot={shot} frame={frame} {...(picture.clearPlants ? { clearPlants: picture.clearPlants } : {})} />}
         {World && <World key={`${shot.key}-world`} clock={clock} frame={frame} />}
         {Content && (

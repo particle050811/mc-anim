@@ -7,6 +7,7 @@ import { sceneToThree } from '@engine/core/three换算.ts';
 import { trialParams } from '@engine/core/试看.ts';
 import type { Look } from './布光.ts';
 import { beatPhase, beatSec } from './节拍.ts';
+import { stormReach, type StormGrid } from './镜头.ts';
 import { auxVariant, derivable, heaveUniforms, inkFade, lightUniforms, maxLamps, toneVariant, type InkTag } from './受光.ts';
 import {
   bloomDownShader,
@@ -49,15 +50,18 @@ const blownSec = (sec: number, surge: number) => {
   return sec + surge * 1.4 * beatSec * ((1 - Math.exp(-gustDecay * f)) / gustDecay - (f * (1 - Math.exp(-gustDecay))) / gustDecay);
 };
 const noStorm = trialParams<boolean>('手书去雪') === true;
-const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number) => {
+const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, tanY: number, eyeY: number, grid?: StormGrid) => {
   c.uStorm!.value.set(storm?.density ?? 0, storm?.wind ?? 0, storm?.fall ?? 0, storm?.streak ?? 0);
   if (!storm) return;
   const surge = storm.surge ?? 0.5;
   linear(storm.color, storm.strength, c.uStormColor!.value);
   if (storm.deep) linear(storm.deep, 1, c.uStormDeep!.value);
   else c.uStormDeep!.value.copy(c.uStormColor!.value).multiply(new THREE.Vector3(0.035, 0.085, 0.24));
-  c.uStormFog!.value.set(storm.clear ?? 0, storm.reach ?? 30 / Math.max(storm.density, 0.3), storm.veil ?? 1 - Math.exp(-2.35 * storm.density), surge * Math.exp(-gustDecay * beatPhase(sec)));
-  c.uStormGust!.value.set(blownSec(sec, surge), storm.low?.base ?? 0, storm.low?.height ?? 1, storm.low?.amount ?? 0);
+  c.uStormFog!.value.set(storm.clear ?? 0, stormReach(storm), storm.veil ?? 1 - Math.exp(-2.35 * storm.density), surge * Math.exp(-gustDecay * beatPhase(sec)));
+  // 层距：最近一层多远、一层比一层远几倍。长焦镜头把各层整个推远，画面上的雪粒大小、疏密不随焦距变
+  const zoom = 0.4 / (grid ? Math.tan((grid.lens * Math.PI) / 360) : tanY), near = 3.6 * zoom, far = grid?.far ?? (storm.clear ?? 0) + stormReach(storm) * 2.4;
+  c.uStormGrid!.value.set(near, Math.max(far / near, 14) ** (1 / 8), zoom, grid?.high ?? eyeY);
+  c.uStormGust!.value.set((grid?.speed ?? Math.hypot(storm.wind, storm.fall)) * blownSec(sec, surge), storm.low?.base ?? 0, storm.low?.height ?? 1, storm.low?.amount ?? 0);
   const eye = storm.eye;
   if (eye) {
     const at = sceneToThree(eye.center);
@@ -112,7 +116,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     occBlur: quadPass(occlusionBlurShader, { tAux, uTan: tan, tOcc: tex(occ[0]!) }),
     compose: quadPass(composeShader, {
       tAux, uTan: tan, tColor: tex(color), tOcc: tex(occ[1]!), tInk: tex(ink), tHalo: tex(halo[0]!), ...fog, ...lamps,
-      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: storm, uStormColor: v3(), uStormRight: v3(), uStormFog: stormFog, uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uLampGlow: { value: new Array<number>(maxLamps).fill(0) }, uSec: num(),
+      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: storm, uStormColor: v3(), uStormRight: v3(), uStormFog: stormFog, uStormGust: v4(), uStormGrid: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uLampGlow: { value: new Array<number>(maxLamps).fill(0) }, uSec: num(),
     }),
     focusDown: quadPass(focusDownShader, { tSrc: tex(composed), uNear: { value: false } }),
     gauss: quadPass(gaussShader, { tSrc: tex(null), uStep: v2(), uSigma: num(1), uTarget: v2() }),
@@ -174,7 +178,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     return () => restores.forEach((f) => f());
   };
 
-  const applyLook = (look: Look, camera: THREE.PerspectiveCamera, sec: number, px: number) => {
+  const applyLook = (look: Look, camera: THREE.PerspectiveCamera, sec: number, px: number, stormGrid?: StormGrid) => {
     const u = lightUniforms;
     tan.value.set(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect, Math.tan((camera.fov * Math.PI) / 360));
     toWorld.value.setFromMatrix4(camera.matrixWorld);
@@ -242,7 +246,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     const shade = linear(look.shade.down, 1);
     c.uShade!.value.copy(shade.multiplyScalar(1 / Math.max(shade.x, shade.y, shade.z, 1e-3)));
     c.uFocus!.value.set(look.focus.dist, look.focus.depth, look.focus.blur > 0 ? 1 : 0, (look.focus.nearBlur ?? 0) > 0 ? 1 : 0);
-    applyStorm(noStorm ? undefined : look.storm, c, sec);
+    applyStorm(noStorm ? undefined : look.storm, c, sec, tan.value.y, eye.value.y, stormGrid);
     lampList.forEach((lamp, i) => ((c.uLampGlow!.value as number[])[i] = lamp.glow ?? 0));
     // 横风沿画面右方吹，压平到水平面；镜头俯仰不影响
     c.uStormRight!.value.set(1, 0, 0).applyMatrix3(toWorld.value).setY(0).normalize();
@@ -288,10 +292,10 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     gauss(pair[1]!, pair[0]!, 0, 1, sigma);
   };
 
-  const render = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, look: Look, sec: number) => {
+  const render = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, look: Look, sec: number, stormGrid?: StormGrid) => {
     // 像素数按 1080P 写
     const px = H / 1080;
-    applyLook(look, camera, sec, px);
+    applyLook(look, camera, sec, px, stormGrid);
     const savedAutoClear = gl.autoClear, savedShadow = gl.shadowMap.autoUpdate, savedAlpha = gl.getClearAlpha();
     const savedClear = gl.getClearColor(new THREE.Color());
     const savedBackground = scene.background;

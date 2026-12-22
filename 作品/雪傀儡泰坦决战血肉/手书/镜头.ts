@@ -52,6 +52,30 @@ export const clockIn = (shot: Shot, film: number): ShotClock => {
   return { sec, left: shot.end - film, k: Math.min(1, Math.max(0, sec / (shot.end - shot.start))), film };
 };
 
+/** 风雪分九层，每层离镜头多远照这组数定：焦距、主体后面多远雾满、风速；high 是花纹按镜头多高取 */
+export type StormGrid = { lens: number; far: number; speed: number; high: number };
+/** 出了主体再走多少米雾就满 */
+export const stormReach = (storm: NonNullable<Look['storm']>) => storm.reach ?? 30 / Math.max(storm.density, 0.3);
+const grids = new WeakMap<Shot, StormGrid | null>();
+/**
+ * 这一镜的风雪层距，整镜用同一组。花纹走了几十秒的风，已经在几千米外，层距跟着浓度、焦距一动，整层就错开大半个画面，满屏乱闪；
+ * 逐拍的顿和推近都在动焦距，阵风在动浓度，所以只取镜尾那一刻的数，之后不变。镜头高度也只取这一次：重音上镜头一震一两米，最近那层才几米远，跟着震就是上下乱跳
+ */
+export const stormGridOf = (shot: Shot): StormGrid | undefined => {
+  let grid = grids.get(shot);
+  if (grid === undefined) {
+    grid = null;
+    for (const k of [0.999, 0.7, 0.4, 0]) {
+      const { cam, look } = shot.frame(clockIn(shot, shot.start + (shot.end - shot.start) * k)), storm = look.storm;
+      if (!storm || storm.density <= 0) continue;
+      grid = { lens: cam.lens, far: (storm.clear ?? 0) + stormReach(storm) * 2.4, speed: Math.hypot(storm.wind, storm.fall), high: cam.pos[2] };
+      break;
+    }
+    grids.set(shot, grid);
+  }
+  return grid ?? undefined;
+};
+
 /** 全片第 film 秒在哪个镜头里。切点取离它最近的那一帧（差不到半帧就算到了） */
 export const shotAt = (shots: readonly Shot[], film: number): Shot => {
   for (let i = shots.length - 1; i >= 0; i--) if (film >= shots[i]!.start - 1 / 120) return shots[i]!;
