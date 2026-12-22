@@ -20,6 +20,7 @@ import { allLit, spot } from '../主角.tsx';
 import { SnowRamp } from '../雪坡.tsx';
 import { rampBounds, rampHeight } from '../雪坡形.ts';
 import { crownYaw, stand, titanAt } from '../S23b-抱住/动作.ts';
+import { fallAt } from './镜头.ts';
 
 const { seat, crown: [cx, cy, cz] } = battleMountain;
 /** 从它身上漫下来的霜：盖住整个山顶，下沿一条条往下淌，它的脚就冻在这层霜里 */
@@ -62,7 +63,7 @@ const picture: ShotPicture = {
     const grip = 0.5 * slamTo(film, first + 0.08, 0.16, 0.2) + 0.5 * slamTo(film, second, 0.2, 0.25, 0.1);
     // 左边的浪在第 2 拍上卷到头顶，右边的晚小半拍；高低、快慢都不一样。两道浪尖之间留一道暗天，衬着白的獠牙冠；镜尾两道一起往中间、往前倒，把人吞掉
     const left = 0.4 + 0.24 * slamTo(film, first + 0.24, 0.3, 0.05) + 0.36 * slamTo(film, second, 0.34, 0.04), right = 0.28 + 0.26 * slamTo(film, first + 0.34, 0.34, 0.05) + 0.46 * slamTo(film, second + 0.24, 0.42, 0.04);
-    const fall = Math.max(0, 1 - (beatAt(24, 3) - film) / 0.2) ** 1.6;
+    const fall = fallAt(film);
     // 漏斗压得匀：一口气砸下来的话，一片片叠来叠去，看着是在闪
     const press = 0.45 * smoothstep(first - 0.1, first + 0.35, film) + 0.55 * smoothstep(second - 0.3, second + 0.5, film);
     // 姿势接 S23b：整个身子倒在冠上，胳膊从前面兜过去。箍一下压得更低，它一挣就被带得一仰
