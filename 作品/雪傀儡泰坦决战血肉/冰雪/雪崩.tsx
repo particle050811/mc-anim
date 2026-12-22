@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { sway } from '../手书/摆动.ts';
+import { sway } from '../演出/摆动.ts';
 import { Blocks, chunkGeometry } from './散块.tsx';
 import { tiles } from './体素.ts';
 import { claw, lip, slab, waveGeometry, type WavePalette } from './浪形.ts';

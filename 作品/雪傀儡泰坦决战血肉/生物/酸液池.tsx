@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import { ownSway } from '../手书/摆动.ts';
-import { beatSec, beatsAt, realSec } from '../手书/节拍.ts';
-import { Ink } from '../手书/画布.tsx';
+import { ownSway } from '../演出/摆动.ts';
+import { beatSec, beatsAt, realSec } from '../演出/节拍.ts';
+import { Ink } from '../演出/画布.tsx';
 import type { AcidPoolSpec } from './补光.ts';
 import { Swarm } from './方块群.tsx';
 import { blendHex, makeVoxels, noise3, plainGlowMaterial, scaleHex, texelHex } from './像素体.ts';
@@ -85,7 +85,7 @@ export type AcidPoolProps = AcidPoolSpec & {
   /** 泡泡多少，1 = 平常 */
   bubbles?: number;
   ink?: number;
-  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  /** 描边远近的倍数（见 演出/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
   inkReach?: number;
 };
 export const AcidPool: React.FC<AcidPoolProps> = ({ at, size, seed = 1, level = 0.1, lip = 0.3, film: act, bright = 1, bubbles = 1, ink = 4, inkReach = 1.5 }) => {

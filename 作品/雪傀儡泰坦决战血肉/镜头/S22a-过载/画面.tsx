@@ -6,7 +6,7 @@ import { NearSnow } from '../../冰雪/暴风雪.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { IceLance } from '../../冰雪/雪阵.tsx';
 import { battleMountain } from '../../地点/巨山.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
+import type { ShotPicture } from '../../演出/放映.tsx';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { allLit, spot } from '../主角.tsx';
@@ -14,7 +14,7 @@ import { lanceDir, shaftScale, shaftTip } from '../S21b-贯穿/动作.ts';
 import { SnowRamp } from '../雪坡.tsx';
 import { crownYaw, fangsAt, pushBack, ramAt, standAt, titanAt } from './动作.ts';
 import { surge } from './镜头.ts';
-import { hitPulse } from '../../手书/节拍.ts';
+import { hitPulse } from '../../演出/节拍.ts';
 
 const [cx, , cz] = battleMountain.crown;
 

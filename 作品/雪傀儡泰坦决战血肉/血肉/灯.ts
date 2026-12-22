@@ -5,8 +5,8 @@ import { lerp } from '@engine/core/数学.ts';
 import { onMountain, type StageName } from '../地点/巨山.ts';
 import { chest } from '../地点/肌理.ts';
 import { stages } from '../地点/舞台表.ts';
-import type { Lamp } from '../手书/布光.ts';
-import { beatPulse } from '../手书/节拍.ts';
+import type { Lamp } from '../演出/布光.ts';
+import { beatPulse } from '../演出/节拍.ts';
 
 /** 酸液团、酸液池：size 是团的直径或池子宽（米） */
 export const acidLamp = (at: V3, size: number, strength = 1): Lamp => ({ pos: at, radius: 3 + size * 2.2, color: '#a6ff3a', strength: 1.5 * strength, wrap: 0.45, glow: 0.6 });

@@ -2,10 +2,10 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInOutSine, lerp } from '@engine/core/数学.ts';
 import { snowLand, stages } from '../../地点/舞台表.ts';
-import { clearSnow, mixLook } from '../../手书/布光.ts';
-import { blackOut, flashIn } from '../../手书/卡点.ts';
-import { beatAt, beatPulse, filmSec } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { clearSnow, mixLook } from '../../演出/布光.ts';
+import { blackOut, flashIn } from '../../演出/卡点.ts';
+import { beatAt, beatPulse, filmSec } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { wideCam } from '../S09-血肉巨山/镜头.ts';
 import { headAt, peakCuts } from './山顶台阶.ts';
 

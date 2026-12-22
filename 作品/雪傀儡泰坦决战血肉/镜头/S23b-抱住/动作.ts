@@ -2,7 +2,7 @@
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { slamTo, strain, titanChain, type Stand, type TitanPose } from '../../角色/姿势.ts';
 import { battleMountain } from '../../地点/巨山.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
 
 const [cx, , cz] = battleMountain.crown;
 export const crownYaw = -56;

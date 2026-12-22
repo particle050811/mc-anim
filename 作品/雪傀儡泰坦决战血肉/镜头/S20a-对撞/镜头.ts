@@ -4,9 +4,9 @@ import { smoothstep } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { slamTo } from '../../角色/姿势.ts';
-import { flashIn, liveCam, speedLines } from '../../手书/卡点.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn, liveCam, speedLines } from '../../演出/卡点.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 
 /** 两浪相撞的地方：泰坦脚前。山脚有六十米宽，再往右，红浪一退就陷进山里看不见了 */

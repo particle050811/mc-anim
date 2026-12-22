@@ -1,9 +1,9 @@
 // S18b 环冰：泰坦周身悬着十几根方块拼成的巨型冰锥，尖都朝右；背景里巨山的触手举着酸液团也对准了它。冰锥一齐后缩蓄力，切走前射出去。接 S18a 直接切，不闪白。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { slamTo } from '../../角色/姿势.ts';
-import { liveCam } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { liveCam } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 
 export default defineShot({

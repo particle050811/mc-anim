@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { beatAt, beatSec, beatsAt } from '../手书/节拍.ts';
+import { beatAt, beatSec, beatsAt } from '../演出/节拍.ts';
 import { titanSize } from './泰坦形体.ts';
 
 /** 碎雪从哪几道棱上掉：离地高、半边长、占几成 */

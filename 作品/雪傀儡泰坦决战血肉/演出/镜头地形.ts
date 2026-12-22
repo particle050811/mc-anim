@@ -1,5 +1,5 @@
 // 镜头表 → 段的地形视图：加载计划在 Node 里照它逐帧挑区段。和放映（放映.tsx）读同一个 Shot.frame，机位、视距、光向两边一致。
-// 单独一个文件：它要引体素地形，段.ts 引的镜头表得保持轻（手书/镜头.ts）。
+// 单独一个文件：它要引体素地形，段.ts 引的镜头表得保持轻（演出/镜头.ts）。
 import type * as THREE from 'three';
 import { LevelParams } from '@engine/core/渲染级别.ts';
 import { placeCamera, sceneToThree } from '@engine/core/three换算.ts';

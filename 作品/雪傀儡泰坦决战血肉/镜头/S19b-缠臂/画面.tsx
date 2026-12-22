@@ -6,7 +6,7 @@ import { titanMatrices } from '../../角色/泰坦骨架.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { FrostRays, IceBurst } from '../../冰雪/碎冰.tsx';
-import type { ShotPicture } from '../../手书/放映.tsx';
+import type { ShotPicture } from '../../演出/放映.tsx';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { coilPath, Tentacle } from '../../血肉/触手.tsx';
 import { allLit, eyeBeat, spot } from '../主角.tsx';

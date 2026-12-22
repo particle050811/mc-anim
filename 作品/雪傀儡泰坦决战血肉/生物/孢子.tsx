@@ -7,8 +7,8 @@ import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, mod, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { beatsAt, realSec } from '../手书/节拍.ts';
-import { ownSway } from '../手书/摆动.ts';
+import { beatsAt, realSec } from '../演出/节拍.ts';
+import { ownSway } from '../演出/摆动.ts';
 import { Swarm } from './方块群.tsx';
 
 export type SporesProps = {

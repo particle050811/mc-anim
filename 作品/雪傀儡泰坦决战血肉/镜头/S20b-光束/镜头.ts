@@ -1,9 +1,9 @@
 // S20b 光束：巨眼射出品红光束打在泰坦胸口，胸口的雪被削掉；泰坦踩着雪崩堆起的雪坡顶着光束往前压，一只手已经按到獠牙冠上。接 S20a 直接切，不闪白。
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { liveCam } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { liveCam } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 
 const [cx, , cz] = battleMountain.crown;

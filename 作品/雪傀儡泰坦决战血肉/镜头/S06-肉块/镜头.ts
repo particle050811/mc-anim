@@ -1,9 +1,9 @@
 // S06 肉块：同一个站位，敌人换成十几只血肉块，正中一只房子大小的原始血肉块，第 3 拍张嘴。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { flashIn } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { flashIn } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightGiant } from '../../生物/补光.ts';
 import { faceCam, faceLook } from '../对峙机位.ts';
 

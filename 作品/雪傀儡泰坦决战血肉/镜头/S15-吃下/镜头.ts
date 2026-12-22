@@ -1,9 +1,9 @@
 // S15 吃下：侧面大特写。第 1、3 拍各咬一口，每咬一口绿紫的光从南瓜刻孔里漏得更亮，第 4 拍光把画面吃白。搭的布景。
 import { clamp01, smoothstep } from '@engine/core/数学.ts';
-import { mixLook, redDark } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook, redDark } from '../../演出/布光.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { beatAt, beatSec, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightEating } from '../../生物/补光.ts';
 
 /** 两口之间嚼那一下，第几拍 */

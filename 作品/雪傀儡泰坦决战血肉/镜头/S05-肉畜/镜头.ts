@@ -1,8 +1,8 @@
 // S05 肉畜：高潮一第一下。主角背影居中，前方黑暗里一排血肉牛、猪、羊、鸡，只露红眼和一侧红光。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightHerd } from '../../生物/补光.ts';
 import { faceCam, faceLook } from '../对峙机位.ts';
 

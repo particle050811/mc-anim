@@ -2,9 +2,9 @@
 // 机位和山顶一样高：从山脚往上看，S23b 那道雪坡会挡在前面。山腰以下泡在雪雾里，只剩这座山顶露在外面。
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 
 const { crown: [cx, , cz] } = battleMountain;

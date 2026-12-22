@@ -3,10 +3,10 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { flashIn, impactIn, liveCam, redImpact } from '../../手书/卡点.ts';
-import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { flashIn, impactIn, liveCam, redImpact } from '../../演出/卡点.ts';
+import { beatAt, beatSec, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { mountainDusk } from '../S09-血肉巨山/镜头.ts';
 
 /** 主角站的地方：舞台原点左前方的雪坎上爬着脉络，凑近了花，往后让七米 */

@@ -6,10 +6,10 @@ import { groundUnder } from '../../地点/脚下.ts';
 import { mountainHeave, mountainOn, onMountain } from '../../地点/巨山.ts';
 import { vents } from '../../地点/肌理.ts';
 import { fleshLand, stages, wideKnoll } from '../../地点/舞台表.ts';
-import { mixLook, redDark, type DeepPartial, type Look } from '../../手书/布光.ts';
-import { accent, flashIn, liveCam, type CamMotion } from '../../手书/卡点.ts';
-import { beatAt, beatPulse, hitPulse } from '../../手书/节拍.ts';
-import { defineShot, type ShotClock } from '../../手书/镜头.ts';
+import { mixLook, redDark, type DeepPartial, type Look } from '../../演出/布光.ts';
+import { accent, flashIn, liveCam, type CamMotion } from '../../演出/卡点.ts';
+import { beatAt, beatPulse, hitPulse } from '../../演出/节拍.ts';
+import { defineShot, type ShotClock } from '../../演出/镜头.ts';
 import { heartLamp, ventLamp } from '../../血肉/灯.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */

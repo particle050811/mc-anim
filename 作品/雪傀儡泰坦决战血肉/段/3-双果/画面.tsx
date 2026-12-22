@@ -1,6 +1,6 @@
 // 间奏（S13～S16）：残雪上的两颗果子，吃下去，黑暗里亮起一双大眼。
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
+import { ShotReel, type ShotPicture } from '../../演出/放映.tsx';
 import s13 from '../../镜头/S13-裂缝/画面.tsx';
 import s14 from '../../镜头/S14-双果/画面.tsx';
 import s15 from '../../镜头/S15-吃下/画面.tsx';

@@ -1,10 +1,10 @@
 // S03 侵蚀：大半是血肉，近处酸液池发绿光，天浑浊橙红。它走过的地方留下一道白雪脚印。
 import type { V3 } from '@engine/core/坐标.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { clearSnow, mixLook } from '../../手书/布光.ts';
-import { flashIn } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { clearSnow, mixLook } from '../../演出/布光.ts';
+import { flashIn } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { creepTop, rotLamps, softWalk } from '../../生物/补光.ts';
 import { walkCam, walkX } from '../漫行机位.ts';
 

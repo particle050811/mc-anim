@@ -1,7 +1,7 @@
 // 舞台脚下多高、踩着什么：生物、脚印按它落在地形顶面上。i、j 是舞台坐标的整格，高度返回比舞台原点高多少米。
 // 表由 anim world ground 从「雪谷血肉」包里读出来（高度.生成.ts），改了选点或换了包版本要重出。表外的格子取表边上最近的一格。
 import { clamp } from '@engine/core/数学.ts';
-import { onStage } from '../手书/舞台.ts';
+import { onStage } from '../演出/舞台.ts';
 import { groundPalette, groundTables } from './高度.生成.ts';
 import { stages } from './选点.ts';
 

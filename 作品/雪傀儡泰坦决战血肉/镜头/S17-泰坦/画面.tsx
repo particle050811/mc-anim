@@ -6,8 +6,8 @@ import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { FrostFloor, IceBurst } from '../../冰雪/碎冰.tsx';
 import { SnowRings } from '../../冰雪/雪浪.tsx';
 import { groundUnder, softGround } from '../../地点/脚下.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt, beatSec, realSec } from '../../手书/节拍.ts';
+import type { ShotPicture } from '../../演出/放映.tsx';
+import { beatAt, beatSec, realSec } from '../../演出/节拍.ts';
 import { allLit, eyeBeat } from '../主角.tsx';
 import { actBeats, stareGlow, titanAct } from './四拍.ts';
 

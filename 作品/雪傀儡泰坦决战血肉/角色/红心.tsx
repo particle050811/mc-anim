@@ -8,8 +8,8 @@ import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { makeCamera, projectToPicture } from '@engine/core/three换算.ts';
 import { png } from '@engine/model/贴图.ts';
-import { beatPulse } from '../手书/节拍.ts';
-import { sway } from '../手书/摆动.ts';
+import { beatPulse } from '../演出/节拍.ts';
+import { sway } from '../演出/摆动.ts';
 
 import icons from 'asset:贴图/雪原方块/icons';
 

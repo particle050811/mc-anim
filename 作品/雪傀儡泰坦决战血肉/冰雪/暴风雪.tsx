@@ -1,13 +1,13 @@
 // 暴风雪里靠近镜头的两层，画在叠加遍（景深之后、按深度遮挡、不描边）：
 //   NearSnow：贴着镜头飞过的雪片，顺风拉长，越近越虚；跟着镜头走，机位怎么摆都有。
 //   Spindrift：被风卷起的雪沫，一股股贴着地打旋往上扬，放在脚边、浪头、山脊上。
-// 漫天的雪雾、雪幕、细雪粒在 手书/后期着色.ts 的 stormAt，参数是布光里的 storm；这里的风向风速和它给一样的数。
+// 漫天的雪雾、雪幕、细雪粒在 演出/后期着色.ts 的 stormAt，参数是布光里的 storm；这里的风向风速和它给一样的数。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
-import { gustAt, gustSec } from '../手书/摆动.ts';
-import { realSec } from '../手书/节拍.ts';
+import { gustAt, gustSec } from '../演出/摆动.ts';
+import { realSec } from '../演出/节拍.ts';
 
 /** 带种子的一批方片，顶点着色器自己摆位置 */
 const flecks = (count: number, seed: number) => {

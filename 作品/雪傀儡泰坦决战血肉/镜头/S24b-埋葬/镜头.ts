@@ -4,10 +4,10 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { smoothstep } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { stages } from '../../地点/舞台表.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { liveCam } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { liveCam } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 
 const [cx, , cz] = battleMountain.crown;

@@ -6,7 +6,7 @@ import { HalfBuriedHead } from '../../角色/半埋南瓜.tsx';
 import { Spindrift } from '../../冰雪/暴风雪.tsx';
 import { Blocks } from '../../冰雪/散块.tsx';
 import { tiles } from '../../冰雪/体素.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
+import type { ShotPicture } from '../../演出/放映.tsx';
 import { headAt, headScene, headSize, headYaw } from './山顶台阶.ts';
 import { emberAt } from './镜头.ts';
 import { HeadDrift } from './雪堆.tsx';

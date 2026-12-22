@@ -1,9 +1,9 @@
 // S16 亮眼：全黑。第 1 拍左眼亮，第 2 拍右眼亮，第 3 拍嘴里透光，镜头往后退才看出是一座楼那么高的南瓜头。最后 0.17 秒全黑，接下一镜的白。
 import { easeInOutSine, lerp, smoothstep } from '@engine/core/数学.ts';
-import { mixLook, redDark } from '../../手书/布光.ts';
-import { blackOut, liveCam } from '../../手书/卡点.ts';
-import { beatAt, beatSec } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook, redDark } from '../../演出/布光.ts';
+import { blackOut, liveCam } from '../../演出/卡点.ts';
+import { beatAt, beatSec } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 
 /** 眼睛亮起来：落在拍上，十分之一秒亮满，亮过一点再落稳。不能忽明忽暗，整张脸跟着闪 */
 const ignite = (sec: number) => smoothstep(-0.07, 0.05, sec) * (1 + 0.55 * Math.exp(-Math.max(0, sec) / 0.22));

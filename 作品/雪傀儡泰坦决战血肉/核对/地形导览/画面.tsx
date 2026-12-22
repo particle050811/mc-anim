@@ -4,8 +4,8 @@ import { AbsoluteFill } from 'remotion';
 import { CheckLabel, useCheckView } from '@engine/段/核对画面.tsx';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { SnowGolem } from '../../角色/雪傀儡.tsx';
-import { Ink } from '../../手书/画布.tsx';
-import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
+import { Ink } from '../../演出/画布.tsx';
+import { ShotReel, type ShotPicture } from '../../演出/放映.tsx';
 import { shots, spots } from './镜头表.ts';
 import seg from './段.ts';
 

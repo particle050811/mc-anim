@@ -1,9 +1,9 @@
 // S19b 缠臂：泰坦中景，三根粗触手缠住它左臂和腰，骨刺扎进雪身；冰正沿着触手倒爬回去，第 4 拍最近那根碎成冰渣。接 S19a 直接切，不闪白。
 import { mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { liveCam } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { liveCam } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 
 export default defineShot({

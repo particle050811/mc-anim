@@ -1,6 +1,6 @@
 // S16 的动作：黑里站着不动，头垂着；右眼亮的时候头一抬，嘴亮的时候正过来；退远以后第 4 拍肩膀往下一沉，两只手的手指张开。
 import { fromTitan, titanChain, titanIdle, turnToScene, type Stand, type TitanPose } from '../../角色/姿势.ts';
-import { beatAt } from '../../手书/节拍.ts';
+import { beatAt } from '../../演出/节拍.ts';
 
 export const stand: Stand = { at: [0, 0, 0], yaw: 0 };
 export const titanAt = (film: number): TitanPose => {

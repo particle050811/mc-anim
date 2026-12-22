@@ -3,7 +3,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInOutSine, easeOutCubic } from '@engine/core/数学.ts';
 import { fromTitan, mixTitan, slamTo, titanIdle, turnToScene, type Stand, type TitanPose } from '../../角色/姿势.ts';
 import { battleMountain } from '../../地点/巨山.ts';
-import { beatAt } from '../../手书/节拍.ts';
+import { beatAt } from '../../演出/节拍.ts';
 import { pressAt } from '../S20b-光束/镜头.ts';
 
 const [cx, , cz] = battleMountain.crown;

@@ -3,7 +3,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { smoothstep } from '@engine/core/数学.ts';
 import { strain, titanChain, titanIdle, turnToScene, type Stand, type TitanPose } from '../../角色/姿势.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
 
 export const stand: Stand = { at: [0, 0, 0], yaw: 24 };
 export const breakAt = beatAt(19, 4);

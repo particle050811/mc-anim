@@ -2,9 +2,9 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { mountainOn } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { mixLook } from '../../手书/布光.ts';
-import type { Shot } from '../../手书/镜头.ts';
-import { stageCam, stageLook } from '../../手书/舞台.ts';
+import { mixLook } from '../../演出/布光.ts';
+import type { Shot } from '../../演出/镜头.ts';
+import { stageCam, stageLook } from '../../演出/舞台.ts';
 import { bodyDusk, mountainDusk } from '../../镜头/S09-血肉巨山/镜头.ts';
 
 /** 山顶那只眼睛 */

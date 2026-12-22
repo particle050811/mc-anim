@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { realSec } from '../手书/节拍.ts';
+import { realSec } from '../演出/节拍.ts';
 import { add, Blocks, planeOf, unitOf } from './散块.tsx';
 import { icicleMatrix } from './冰锥.tsx';
 import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';

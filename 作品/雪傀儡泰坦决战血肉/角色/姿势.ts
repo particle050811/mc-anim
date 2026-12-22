@@ -1,10 +1,10 @@
-// 小雪傀儡和泰坦的姿势库：全片秒 → 姿势，纯函数。摆动全建在 手书/摆动.ts 上，拍点上荡到头（用户 12-07「始终跟随音乐摆动」）。
+// 小雪傀儡和泰坦的姿势库：全片秒 → 姿势，纯函数。摆动全建在 演出/摆动.ts 上，拍点上荡到头（用户 12-07「始终跟随音乐摆动」）。
 // 走路照参考片 BV1TkhX6VEvz 开头：每拍往前一倾、落脚一压，枝条手两拍一个来回；对峙照它 10.5 秒起：背对镜头左右歪，头比身子晚一点。
 // 角度都是度。正面朝 −y：pitch 正 = 往前倾，roll 正 = 往自己左手边歪。泰坦的手给场景坐标，肩肘由 泰坦骨架.ts 反解。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, easeInCubic, easeInOutSine, easeOutCubic, lerp, rad, smoothstep } from '@engine/core/数学.ts';
-import { beatPulse, hitPulse } from '../手书/节拍.ts';
-import { beatSquash, stepAt, sway } from '../手书/摆动.ts';
+import { beatPulse, hitPulse } from '../演出/节拍.ts';
+import { beatSquash, stepAt, sway } from '../演出/摆动.ts';
 import { across, addV, crossV, dotV, lengthV, scaleV, solveArm, spinV, subV, turnBetween, unitV } from './手臂反解.ts';
 
 /** 一条枝条手：raise 从水平往上抬几度（原版垂着是 −57），swing 绕竖轴往前摆几度（伸手用），fore 绕左右轴往前甩几度（垂着的手走路用） */

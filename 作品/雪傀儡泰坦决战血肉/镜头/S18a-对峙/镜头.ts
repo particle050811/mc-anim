@@ -2,10 +2,10 @@
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import { vents } from '../../地点/肌理.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import type { Lamp, Look } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt, beatPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import type { Lamp, Look } from '../../演出/布光.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { beatAt, beatPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { heartLamp, ventLamp } from '../../血肉/灯.ts';
 import { battleLook } from '../决战布光.ts';
 

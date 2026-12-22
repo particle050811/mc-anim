@@ -1,4 +1,4 @@
-// 手书画布的渲染流程：一帧里场景画三遍（彩色、辅助、叠加），其余是全屏遍。
+// 三渲二画布的渲染流程：一帧里场景画三遍（彩色、辅助、叠加），其余是全屏遍。
 //   彩色遍 4 倍多重采样 HDR → 辅助遍（深度、物体号、法线）→ 遮蔽、描边 → 合成（雾、风雪、描边）→ 景深 → 叠加遍（半透明的粒子、光效，按辅助遍的深度遮挡）→ 泛光 → 调色出片。
 // 彩色遍的多重采样目标不带深度贴图：Metal 上解析多重采样深度会出错（画面/three-toon-rendering-pitfalls.md），深度另走不带多重采样的辅助遍。
 // 叠加遍在景深之后画，粒子自己带软边；辅助遍的深度贴图同时挂在叠加目标上，只当附件不采样。
@@ -44,7 +44,7 @@ type Uniforms = Record<string, THREE.IUniform>;
 const quadPass = (fragmentShader: string, uniforms: Uniforms) =>
   new THREE.ShaderMaterial({ vertexShader: quadVertex, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
 
-const noStorm = trialParams<boolean>('手书去雪') === true;
+const noStorm = trialParams<boolean>('去风雪') === true;
 const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, camera: THREE.PerspectiveCamera, eyeY: number, grid?: StormGrid) => {
   c.uStorm!.value.set(storm?.density ?? 0, storm?.wind ?? 0, storm?.fall ?? 0, storm?.streak ?? 0);
   if (!storm) return;
@@ -189,7 +189,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
       linear(look.kick.color, look.kick.strength, u.hdKick.value);
     } else u.hdKick.value.set(0, 0, 0);
     const lampList = look.lamps ?? [];
-    if (lampList.length > maxLamps) throw new Error(`手书布光：点光最多 ${maxLamps} 盏，给了 ${lampList.length} 盏`);
+    if (lampList.length > maxLamps) throw new Error(`布光：点光最多 ${maxLamps} 盏，给了 ${lampList.length} 盏`);
     u.hdLampN.value = lampList.length;
     lampList.forEach((lamp, i) => {
       const at = sceneToThree(lamp.pos), c = linear(lamp.color, lamp.strength);

@@ -4,7 +4,7 @@ import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { Ink } from '../手书/画布.tsx';
+import { Ink } from '../演出/画布.tsx';
 import { iceMaterial } from './材质.ts';
 import { cubeGeometry, makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
 

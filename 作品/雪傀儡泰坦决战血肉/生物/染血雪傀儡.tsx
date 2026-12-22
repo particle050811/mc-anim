@@ -9,9 +9,9 @@ import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { pixelBoxes, pixelTexture, type PixelBox } from '../角色/像素箱.ts';
-import { beatPulse } from '../手书/节拍.ts';
-import { beatSquash, sway } from '../手书/摆动.ts';
-import { Ink } from '../手书/画布.tsx';
+import { beatPulse } from '../演出/节拍.ts';
+import { beatSquash, sway } from '../演出/摆动.ts';
+import { Ink } from '../演出/画布.tsx';
 import { blendHex, faceXn, faceXp, faceYn, faceYp, faceZn, faceZp, makeGlowMaterial, makeVoxels, noise3, plainGlowMaterial, scaleHex, texelHex } from './像素体.ts';
 
 import carvedPumpkin from 'asset:贴图/雪原方块/carved_pumpkin';

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { Ink } from '../手书/画布.tsx';
+import { Ink } from '../演出/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
 import { bakeBoxes, fangBoxes, standFrame } from './盒子.ts';
 import { greyTint } from './料.ts';

@@ -1,6 +1,6 @@
 // 对峙（S05～S12）：主角居中背影，敌人一拨比一拨大，最后被血浪吞掉。
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
+import { ShotReel, type ShotPicture } from '../../演出/放映.tsx';
 import s05 from '../../镜头/S05-肉畜/画面.tsx';
 import s06 from '../../镜头/S06-肉块/画面.tsx';
 import s07 from '../../镜头/S07-同类/画面.tsx';

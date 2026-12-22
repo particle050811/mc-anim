@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { sway } from '../手书/摆动.ts';
+import { sway } from '../演出/摆动.ts';
 import { add, Blocks, planeOf, unitOf } from './散块.tsx';
 import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
 

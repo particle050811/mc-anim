@@ -2,7 +2,7 @@
 // 拍从这一镜的第 1 拍数起，可带小数（2.5 = 第 2 拍后的反拍）。姿势一个接一个走过去，上一个还没收完下一个就起步，中间不停；甩到位再定住等下一拍，看着是卡顿（用户 12-22）。
 // perform 摆姿势；stride 走路，脚踩在地上不滑，轮到它才抬起来往前迈；waddle 是没腿的一步一挪；leap 蹦跳，起跳前压扁，落地再压扁。
 import { clamp01, deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
-import { beatsAt } from '../手书/节拍.ts';
+import { beatsAt } from '../演出/节拍.ts';
 
 /** 全片秒 → 这一镜的第几拍，start 是这一镜第 1 拍的全片秒 */
 export const beatIn = (film: number, start: number) => beatsAt(film) - beatsAt(start) + 1;

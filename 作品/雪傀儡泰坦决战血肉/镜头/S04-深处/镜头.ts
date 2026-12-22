@@ -1,9 +1,9 @@
 // S04 深处：全是血肉，近处肉柱剪影，远处一双双红眼。只有主角身上是白的。第 3 拍起压暗，最后 0.17 秒全黑。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { mixLook, redDark } from '../../手书/布光.ts';
-import { blackOut, flashIn } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook, redDark } from '../../演出/布光.ts';
+import { blackOut, flashIn } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { softWalk } from '../../生物/补光.ts';
 import { walkCam, walkX } from '../漫行机位.ts';
 

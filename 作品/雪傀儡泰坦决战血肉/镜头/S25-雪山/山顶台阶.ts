@@ -5,7 +5,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { simplex2 } from '@engine/core/噪声.ts';
 import { mountain, stages } from '../../地点/舞台表.ts';
-import { offStage } from '../../手书/舞台.ts';
+import { offStage } from '../../演出/舞台.ts';
 import { summitTop } from './山顶雪面.ts';
 
 /** 游戏 y 到哪一层还留着；上面全削掉。原来的山尖太窄，南瓜一放四个角都悬在外面 */

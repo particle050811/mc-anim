@@ -1,7 +1,7 @@
 // S14 双果：微距。巴掌大一片残雪上长着怡人花（翠绿）和阴郁果（紫），它的枝条手从画面边伸进来。搭的布景。
-import { mixLook, redDark } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook, redDark } from '../../演出/布光.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightFruits } from '../../生物/补光.ts';
 
 export default defineShot({

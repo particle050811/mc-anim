@@ -1,4 +1,4 @@
-// 手书画风的受光：把场景里任何 three 自带材质（体素地形、方块拼搭、角色）换成同一套着色的变体，布光参数全片共用一份 uniform。
+// 三渲二的受光：把场景里任何 three 自带材质（体素地形、方块拼搭、角色）换成同一套着色的变体，布光参数全片共用一份 uniform。
 // 画法对着参考片 BV1TkhX6VEvz 定：每个面一档明暗，受光面推到近白，影子是一整块纯色；光斑和影子边吸附到贴图像素上，像画上去的像素阴影。
 // 做法和 engine/三渲二/描边.tsx 的遮罩一样：克隆原材质，onBeforeCompile 先跑原来的再改，镂空、体素批绘制的 uSec、角色自己加的形变都照样有效。
 //   toneVariant：彩色遍。原来的物理受光整段换成 handShade；自带基础材质（不受光的眼睛、光效）只过雾。
@@ -157,14 +157,14 @@ type AnyShader = THREE.WebGLProgramParametersWithUniforms;
 type Marked = THREE.Material & { isMeshStandardMaterial?: boolean; isMeshBasicMaterial?: boolean; isMeshLambertMaterial?: boolean };
 const isLit = (m: Marked) => !!m.isMeshStandardMaterial;
 const isBasic = (m: Marked) => !!m.isMeshBasicMaterial;
-/** 能换成手书变体的材质。ShaderMaterial、精灵、点、线自己管自己，原样画在叠加遍 */
+/** 能换成三渲二变体的材质。ShaderMaterial、精灵、点、线自己管自己，原样画在叠加遍 */
 export const derivable = (m: THREE.Material) => isLit(m as Marked) || isBasic(m as Marked);
 /** 体素地形的材质（材质.ts 的 voxelMaterial，cache key 以「体素-」开头） */
 const isVoxel = (m: THREE.Material) => m.customProgramCacheKey().startsWith('体素-');
 
 const between = (source: string, from: string, to: string, replacement: string) => {
   const a = source.indexOf(from), b = source.indexOf(to);
-  if (a < 0 || b < a) throw new Error(`手书受光：three 的 meshphysical 着色器变了，找不到「${from}」到「${to}」`);
+  if (a < 0 || b < a) throw new Error(`三渲二受光：three 的 meshphysical 着色器变了，找不到「${from}」到「${to}」`);
   return source.slice(0, a) + replacement + source.slice(b + to.length);
 };
 
@@ -248,7 +248,7 @@ const cloneWith = (m: THREE.Material, tag: string, still: boolean, patch: (shade
     // 最后打，插在别的顶点改动前面
     patchHeave(shader, still);
   };
-  v.customProgramCacheKey = () => `${m.customProgramCacheKey()}|手书${tag}`;
+  v.customProgramCacheKey = () => `${m.customProgramCacheKey()}|三渲二${tag}`;
   return v;
 };
 

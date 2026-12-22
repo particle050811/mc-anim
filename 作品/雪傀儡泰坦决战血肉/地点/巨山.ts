@@ -1,9 +1,9 @@
-// 血肉巨山在各个舞台上的位置，和它跟着拍子的摆动。山是地形包里真长出来的，摆动在着色器里做（手书/受光.ts 的 heave），插在山上的东西跟着一起动。
+// 血肉巨山在各个舞台上的位置，和它跟着拍子的摆动。山是地形包里真长出来的，摆动在着色器里做（演出/受光.ts 的 heave），插在山上的东西跟着一起动。
 import type { V3 } from '@engine/core/坐标.ts';
 import { deg, rad } from '@engine/core/数学.ts';
-import type { Look } from '../手书/布光.ts';
-import { beatSquash, sway } from '../手书/摆动.ts';
-import { offStage, stageDir } from '../手书/舞台.ts';
+import type { Look } from '../演出/布光.ts';
+import { beatSquash, sway } from '../演出/摆动.ts';
+import { offStage, stageDir } from '../演出/舞台.ts';
 import { mountainRadius } from './肌理.ts';
 import { mountain, stages } from './舞台表.ts';
 

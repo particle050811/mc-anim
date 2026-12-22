@@ -1,7 +1,7 @@
 // S13 裂缝：间奏。黑暗的地缝底，头顶一线天光飘雪，它歪倒在碎肉和残雪里，南瓜裂了一道，旁边两格心只剩半颗红的，一亮一暗。整个是搭的布景，不用地形。
-import { mixLook, redDark } from '../../手书/布光.ts';
-import { fromBlack, liveCam } from '../../手书/卡点.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook, redDark } from '../../演出/布光.ts';
+import { fromBlack, liveCam } from '../../演出/卡点.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightCrevice } from '../../生物/补光.ts';
 
 export default defineShot({

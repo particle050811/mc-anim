@@ -1,11 +1,11 @@
 // 冰雪方块的材质：不透明，带原版冰、浮冰、蓝冰、雪的像素花纹；朝着主光的面推到近白，背光面是饱和的青蓝，凸棱提亮、凹缝压深，每一块都看得见边。
-// 写在 MeshStandardMaterial 上，手书画布（手书/受光.ts）接着换受光、描边、影子；光照本身不在这里算，这里只按面的朝向给颜色和自发光。
+// 写在 MeshStandardMaterial 上，三渲二画布（演出/受光.ts）接着换受光、描边、影子；光照本身不在这里算，这里只按面的朝向给颜色和自发光。
 // 贴图自带多级（每级每块各自缩，不混邻块），远处的花纹不闪；块边线宽照屏幕像素放宽，太远的淡掉。
 import * as THREE from 'three';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { buildMips } from '@engine/voxel/真实方块图集.ts';
-import { lightUniforms } from '../手书/受光.ts';
+import { lightUniforms } from '../演出/受光.ts';
 
 import blueIce from 'asset:贴图/雪原方块/blue_ice';
 import ice from 'asset:贴图/雪原方块/ice';

@@ -2,8 +2,8 @@
 import type React from 'react';
 import type { GlowSpot } from '../角色/方块材质.ts';
 import { SnowGolem, type PumpkinGlow } from '../角色/雪傀儡.tsx';
-import { accent } from '../手书/卡点.ts';
-import { Ink } from '../手书/画布.tsx';
+import { accent } from '../演出/卡点.ts';
+import { Ink } from '../演出/画布.tsx';
 
 export const Hero: React.FC<React.ComponentProps<typeof SnowGolem>> = (props) => (
   <Ink id={5} weight={1} reach={2}>

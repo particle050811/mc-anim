@@ -1,8 +1,8 @@
 // S17 泰坦：高潮二第一下。黑白冲击帧、白闪，然后低机位仰拍泰坦占满画面，暴风雪以它为中心一拍一圈往外炸，脚下的血肉成片结霜。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, impactIn, inkImpact, liveCam, speedLines } from '../../手书/卡点.ts';
-import { beatAt, beatsAt, realSec } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn, impactIn, inkImpact, liveCam, speedLines } from '../../演出/卡点.ts';
+import { beatAt, beatsAt, realSec } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 import { actBeats, strike } from './四拍.ts';
 

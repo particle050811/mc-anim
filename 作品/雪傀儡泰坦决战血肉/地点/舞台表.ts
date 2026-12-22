@@ -1,8 +1,8 @@
 // 各镜头用哪个地形包、站在哪里。舞台取自 选点.ts。决战的舞台把泰坦放在原点、巨山放在画面右边（+x），镜头都在 −y 那一侧，全片左右不越轴。
 // 两个包是同一片雪谷：雪谷血肉里长着血肉重铸自己长出来的肉山，雪谷封山里同一座山埋进了雪（sourcing/worlds/雪谷血肉.toml）。
 import type { V3 } from '@engine/core/坐标.ts';
-import type { TerrainUse } from '../手书/镜头.ts';
-import type { Stage } from '../手书/舞台.ts';
+import type { TerrainUse } from '../演出/镜头.ts';
+import type { Stage } from '../演出/舞台.ts';
 import { mountain as spots, stages as spotStages } from './选点.ts';
 
 /** 从地形里挖掉的（游戏坐标，两端都含）。全片共用一份：放映只在开头取一次地形，按镜头换会晚一帧 */

@@ -3,10 +3,10 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { mountainHeave, mountainOn } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { smoothstep } from '@engine/core/数学.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { bodyDusk, mountainDusk } from '../S09-血肉巨山/镜头.ts';
 
 /** 镜内切到巨眼的时刻 */

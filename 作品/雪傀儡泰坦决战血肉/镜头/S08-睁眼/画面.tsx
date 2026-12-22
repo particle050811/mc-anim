@@ -1,8 +1,8 @@
 // S08 睁眼：背后一整面肉墙，第 2 拍裂一道缝往外喷光，第 3 拍睁开一只十几米高的眼睛，左右找了一圈，第 4 拍缩成一条线盯住主角，上下牙一合。
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { facePose, mixPose } from '../../角色/姿势.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatSec, hitPulse } from '../../手书/节拍.ts';
+import type { ShotPicture } from '../../演出/放映.tsx';
+import { beatSec, hitPulse } from '../../演出/节拍.ts';
 import { FleshWall } from '../../血肉/肉墙.tsx';
 import { LightBlades } from '../../血肉/裂光.tsx';
 import { Hero } from '../主角.tsx';

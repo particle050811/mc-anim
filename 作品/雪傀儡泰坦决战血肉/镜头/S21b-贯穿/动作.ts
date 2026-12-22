@@ -3,7 +3,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutCubic, rad, smoothstep } from '@engine/core/数学.ts';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
 import { addV, scaleV } from '../../角色/手臂反解.ts';
 import { slamTo, strain, turnToScene } from '../../角色/姿势.ts';
 

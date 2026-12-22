@@ -3,10 +3,10 @@
 import { smoothstep } from '@engine/core/数学.ts';
 import { slamTo } from '../../角色/姿势.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { blackOut, flashIn } from '../../手书/卡点.ts';
-import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { blackOut, flashIn } from '../../演出/卡点.ts';
+import { beatAt, beatSec, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { faceCam, faceLook } from '../对峙机位.ts';
 
 export const crackBeat = beatAt(8, 2), wakeBeat = beatAt(8, 3), stareBeat = beatAt(8, 4);

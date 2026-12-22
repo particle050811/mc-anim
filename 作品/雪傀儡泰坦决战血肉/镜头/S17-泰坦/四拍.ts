@@ -4,7 +4,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInOutSine, lerp, smoothstep } from '@engine/core/数学.ts';
 import { fromTitan, mixTitan, titanIdle, turnToScene, type Stand, type TitanArm, type TitanPose } from '../../角色/姿势.ts';
-import { beatAt, realSec } from '../../手书/节拍.ts';
+import { beatAt, realSec } from '../../演出/节拍.ts';
 
 /** 砸一下，0 → 1（真实时间）：先往反方向收 back，再在最后几帧里猛地砸到位，冲过头 over 晃两下收住 */
 export const strike = (sec: number, hit: number, windup: number, over: number, back = 0) => {
