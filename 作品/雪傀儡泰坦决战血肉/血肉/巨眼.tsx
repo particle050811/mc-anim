@@ -9,7 +9,7 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
 import { bakeBoxes, fangBoxes } from './盒子.ts';
-import { greyTint, type Rgb } from './料.ts';
+import { greyTint, mixRgb, type Rgb } from './料.ts';
 
 /** 眼球半径、球心在开口平面后面多深、一格多大（米） */
 export const eyeball = { radius: 9, depth: 5, cell: 0.5 };
@@ -151,13 +151,13 @@ vec3 eyeAlbedo() {
   }
   // 过载：一颗往外炸的光。白芯只占中间三分之一，外面依次粉、品红、紫黑，一瓣长一瓣短，瓣缝是裂纹的黑
   if ( uSurge > 0.0 ) {
-    float petal = turnOf( c ) * 4.6, id2 = floor( petal ), side = abs( fract( petal ) - 0.5 );
+    float petal = turnOf( c ) * 2.0690 + 0.35, id2 = mod( floor( petal ), 13.0 ), side = abs( fract( petal ) - 0.5 );
     float reach = R * mix( 0.42, 1.12, uSurge ) * ( 0.74 + 0.46 * eyeHash( vec2( id2, 5.0 ) ) + 0.05 * sin( uEye.y * 19.36 + id2 ) );
     float t = length( c ) / reach;
     if ( t < 1.0 ) {
       color = vec3( 0.0 );
-      eyeGlow = t < 0.34 ? vec3( 1.25, 1.1, 1.2 ) : t < 0.52 ? vec3( 1.05, 0.42, 0.9 ) : t < 0.78 ? vec3( 0.85, 0.05, 0.66 ) : vec3( 0.26, 0.0, 0.30 );
-      if ( t > 0.38 && side > 0.40 - 0.10 * t ) eyeGlow = vec3( 0.012, 0.0, 0.016 );
+      eyeGlow = t < 0.24 ? vec3( 1.2, 1.0, 1.15 ) : t < 0.46 ? vec3( 1.0, 0.34, 0.84 ) : t < 0.78 ? vec3( 0.8, 0.04, 0.6 ) : vec3( 0.24, 0.0, 0.28 );
+      if ( t > 0.30 && side > 0.42 - 0.12 * t ) eyeGlow = vec3( 0.012, 0.0, 0.016 );
     } else { color *= 0.35; eyeGlow *= 0.3; }
   }
   if ( uFrost.w > 0.0 ) {
@@ -165,7 +165,9 @@ vec3 eyeAlbedo() {
     float front = uFrost.w * 1.5 - 0.25;
     float m = step( 1.0 - d, front - 0.28 * ( eyeNoise( c * 0.55 ) * 0.7 + grain * 0.3 ) );
     vec3 ice = grain > 0.8 ? eyeHex( 126.0, 184.0, 250.0 ) : grain > 0.45 ? eyeHex( 188.0, 222.0, 255.0 ) : eyeHex( 236.0, 247.0, 255.0 );
-    color = mix( color, ice, m ); eyeGlow = mix( eyeGlow, eyeGlow * 0.12, m );
+    // 冰是半透的：眼珠压在下面，还认得出虹膜和竖瞳
+    vec3 under = r < 0.6 ? color + eyeGlow * 0.55 : color * 0.6;
+    color = mix( color, mix( under * vec3( 0.62, 0.72, 1.0 ), ice, r < 0.6 ? 0.22 : 0.62 ), m ); eyeGlow = mix( eyeGlow, eyeGlow * 0.16, m );
   }
   return color;
 }`;
@@ -213,13 +215,16 @@ export const lidToothCount = lidTeeth.length;
 const toothShape = { width: 0.36, bend: 46 };
 const tooth = bakeBoxes(fangBoxes({ length: 1, ...toothShape, steps: 9, tip: 0.12 }));
 
-const lidTints = { edge: greyTint('#cf7391'), fold: greyTint('#7d1531'), deep: greyTint('#430f33') };
+const lidTints = { edge: greyTint('#cf7391'), fold: greyTint('#7d1531'), deep: greyTint('#430f33'), lit: greyTint('#ff4fd0') };
+/** 刚裂开一道缝时，里面的光照在眼皮边上；睁开以后光往外走，边上反而暗下来 */
+const leakAt = (open: number) => smoothstep01(open / 0.1) * (1 - smoothstep01((open - 0.25) / 0.4));
 type LidWriter = { blocks: (put: PutBlock) => void; teeth: (put: PutProp) => void };
 const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'frostFrom' | 'lostAt' | 'toothGone' | 'toothTint'>>): LidWriter => {
   const halves = { [-1]: splitFrame(-1, s.split), 1: splitFrame(1, s.split) } as Record<number, THREE.Matrix4>;
   const from = new THREE.Vector3(...s.frostFrom).normalize();
   const frostAt = (x: number, z: number, seed: number) => (s.frost <= 0 ? 0 : clamp01((s.frost * 1.5 - 0.25 - (0.5 - 0.5 * new THREE.Vector3(x, -3, z).normalize().dot(from)) - 0.2 * seed) * 4));
   const frame = new THREE.Matrix4(), local = new THREE.Matrix4();
+  const leak = leakAt(s.open);
   const edge = (x: number, upper: boolean) => lerp(seamAt(x), upper ? topAt(x) : bottomAt(x), s.open);
   return {
     blocks: (put) => {
@@ -235,11 +240,12 @@ const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'fros
           onLid(x, z, (r === 0 ? 0.28 : 0) + (r % 2 ? 0.12 : -0.05) + 0.22 * seed, frame);
           const side = x > crackAt(z) ? 1 : -1;
           local.multiplyMatrices(halves[side]!, frame);
-          const high = rowHigh * (1.06 + 0.12 * seed);
+          const high = rowHigh * (1.06 + 0.12 * seed), spill = leak * [1, 0.32, 0.08, 0, 0, 0, 0, 0][r]! * (1 - Math.abs(x) / 9);
           put(local, [columnWide * (1 + 0.12 * hash2(i, r, 9)), 1.15, high], {
             tile: r === 0 ? 'fibreGrey' : 'grainGrey',
-            tint: r === 0 ? lidTints.edge : r % 2 ? lidTints.fold : lidTints.deep,
+            tint: mixRgb(r === 0 ? lidTints.edge : r % 2 ? lidTints.fold : lidTints.deep, lidTints.lit, spill),
             seed,
+            glow: 1.2 * spill,
             frost: frostAt(x, z, seed),
           });
         }
@@ -281,12 +287,12 @@ const coreWriter = (split: number, glow: number) => (put: PutBlock) => {
     const z = lerp(-8.2, 8.2, (i + 0.5) / coreCount), [a, b, c] = [hash2(i, 1, 17), hash2(i, 2, 17), hash2(i, 3, 17)];
     const size = (0.8 + 0.9 * c) * (0.7 + 0.5 * split);
     frame.makeRotationZ(a * 1.4).setPosition(crackAt(z) + (a - 0.5) * 0.5, eyeball.depth - Math.sqrt(Math.max(0, 62 - z * z)) * (0.62 + 0.3 * b) + 0.9, z);
-    const far = Math.abs(z) / 8.2 + 0.25 * (b - 0.5);
-    put(frame, [size, size, size], { tile: 'plainGrey', tint: greyTint(far < 0.3 ? '#fff0fc' : far < 0.62 ? '#ff8ee6' : '#e01fc4'), glow: (far < 0.3 ? 1.15 : 0.95) * glow, seed: a });
+    const far = Math.abs(z) / 8.2 + 0.25 * (b - 0.5), hot = 0.3 * clamp01(glow * 1.6 - 0.6);
+    put(frame, [size, size, size], { tile: 'plainGrey', tint: greyTint(far < hot ? '#fff0fc' : far < hot * 2 ? '#ff8ee6' : '#e01fc4'), glow: (far < hot ? 1.15 : 0.95) * glow, seed: a });
   }
 };
 /** 过载时从核里炸出来的光刺：根粉、尖品红，一根根带黑边 */
-const shardRamp = [[0, '#ffd2f4'], [0.35, '#ff5fdc'], [0.75, '#c313b4'], [1, '#6a0a86']] as const;
+const shardRamp = [[0, '#ff7ede'], [0.3, '#f03cc8'], [0.7, '#a80f9c'], [1, '#540770']] as const;
 const shard = bakeBoxes(fangBoxes({ length: 1, width: 0.17, bend: 0, steps: 7, tip: 0.2, ramp: shardRamp }).map((box) => ({ ...box, tile: 'plainGrey' as const, glow: 0.75 })));
 const shardCount = 26;
 const shardWriter = (surge: number, film: number) => (put: PutProp) => {

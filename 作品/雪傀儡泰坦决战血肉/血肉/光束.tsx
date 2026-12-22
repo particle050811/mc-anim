@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, mod, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import type { Lamp } from '../手书/布光.ts';
 import { beatPulse } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
@@ -15,12 +14,6 @@ import { greyTint, type Rgb } from './料.ts';
 const tones = { white: greyTint('#fff0fb'), pink: greyTint('#ff9be8'), magenta: greyTint('#f322cf'), deep: greyTint('#8a0c94'), dark: greyTint('#34063e') };
 const flareRamp = [[0, '#fff0fb'], [0.3, '#ff9be8'], [0.65, '#f322cf'], [1, '#7a0a90']] as const;
 const flare = bakeBoxes(fangBoxes({ length: 1, width: 0.16, bend: 0, steps: 7, tip: 0.18, ramp: flareRamp }).map((box) => ({ ...box, tile: 'plainGrey' as const, glow: 0.9 })));
-
-/** 打中处、沿途照亮周围的灯 */
-export const beamLamps = (from: V3, to: V3, width: number, power = 1): Lamp[] => [
-  { pos: to, radius: width * 9, color: '#ff62cf', strength: 2.2 * power, wrap: 0.35, glow: 0.5 },
-  { pos: [lerp(from[0], to[0], 0.4), lerp(from[1], to[1], 0.4), lerp(from[2], to[2], 0.4)], radius: width * 7, color: '#ff4fc4', strength: 1.1 * power, wrap: 0.35 },
-];
 
 export type BeamProps = {
   film: number;

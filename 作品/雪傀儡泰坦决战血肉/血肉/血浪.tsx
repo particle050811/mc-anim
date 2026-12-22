@@ -122,12 +122,13 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
       }
     }
   };
-  // 里子：一层紧贴着的黑，方块缝里透出来的是黑，不是天
+  // 里子：一层紧贴着的暗肉，方块缝里透出来的是它，不是天。浪尖太薄，里子会从另一面戳出来，那一段不铺
   const lining = (put: PutBlock) => {
     for (let i = 0; i < cols; i += 2) for (let j = 0; j < 46; j++) {
-      const x = (i + 1 - cols / 2) * cell;
-      frameAt(x, (j + 0.5) / 46, -cell * 1.5, m);
-      put(m, [cell * 2.6, cell, (columns[i]!.total / 46) * 1.3], { tile: 'plainGrey', tint: tones.night });
+      const x = (i + 1 - cols / 2) * cell, v = (j + 0.5) / 46;
+      if (Math.abs(v - columns[i]!.tip) * columns[i]!.total < cell * 5) continue;
+      frameAt(x, v, -cell * 1.5, m);
+      put(m, [cell * 2.6, cell, (columns[i]!.total / 46) * 1.3], { tile: 'grainGrey', tint: tones.plum, seed: hash2(i, j, 13), tileM: cell });
     }
   };
   const fixed = useMemo(() => {

@@ -9,7 +9,8 @@ import type { ShotClock } from '../../手书/镜头.ts';
 import { closeEye, eyeCut } from '../../镜头/S11-一颗雪球/镜头.ts';
 import { surge } from '../../镜头/S22a-过载/镜头.ts';
 import { crownEye, FangCrown } from '../../血肉/獠牙冠.tsx';
-import { aimPath, coilPath, Tentacle, whipPath } from '../../血肉/触手.tsx';
+import { AcidPool } from '../../血肉/酸液.tsx';
+import { aimPath, coilPath, reachPath, Tentacle, whipPath } from '../../血肉/触手.tsx';
 import { Beam } from '../../血肉/光束.tsx';
 import { BoneSpikes } from '../../血肉/骨刺.tsx';
 import { FleshWall } from '../../血肉/肉墙.tsx';
@@ -46,6 +47,19 @@ const crownAt: [number, number, number] = [battleMountain.crown[0], 0, battleMou
 
 const pictures: Record<string, ShotPicture> = {
   ...view('转台', ({ film }) => <FangCrown film={film} />),
+  ...view('技能台', ({ film }) => (
+    <>
+      <mesh position={[0, 20, -0.05]} receiveShadow>
+        <planeGeometry args={[140, 90]} />
+        <meshStandardMaterial color="#3a0f22" roughness={1} />
+      </mesh>
+      <AcidPool film={film} at={[-9, 0, 0]} radius={6.5} seed={2} />
+      <AcidPool film={film} at={[3, -7, 0]} radius={2.6} seed={5} />
+      {([[12, 14, 34, 0], [22, 24, 46, 0.5], [2, 30, 40, 0.25]] as const).map(([x, y, height, phase], i) => (
+        <Tentacle key={i} film={film} ink={20 + i} seed={i + 5} radius={[2.4, 0.6]} cell={0.9} path={reachPath(film, [x, y, -2], { height, out: [-9, -3, 0], cell: 0.9, phase })} belly={[-1, -0.3, 0]} />
+      ))}
+    </>
+  )),
   ...view('S08-睁眼', ({ film }) => (
     <>
       <Hero film={film} />
@@ -76,7 +90,7 @@ const pictures: Record<string, ShotPicture> = {
     <>
       <StandInMountain at={foot} />
       <Titan />
-      {([[72, 2, -8, 58, 0], [104, -16, -8, 88, 0.6], [92, 50, -4, 62, 0.3], [128, 20, 0, 112, 0.8]] as const).map(([x, y, z, high, phase], i) => (
+      {([[72, 2, -8, 58, 0], [100, -18, -8, 70, 0.6], [92, 50, -4, 62, 0.3], [128, 24, 0, 84, 0.8]] as const).map(([x, y, z, high, phase], i) => (
         <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6.4, 2]} cell={1.6} tip="acid" acid={10} path={aimPath(film, [x, y, z], [4, 0, 34], { height: high, cell: 1.6, phase, strike: 0.25 * linearstep(0.6, 1.2, sec) })} belly={[-1, 0, 0]} />
       ))}
     </>
@@ -85,7 +99,7 @@ const pictures: Record<string, ShotPicture> = {
     <>
       <StandInMountain at={foot} />
       <FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -12]} flare={8} />
-      <BoneSpikes from={[battleMountain.crown[0] - 22, -30, 62]} to={[battleMountain.crown[0] - 74, -12, 66]} progress={clamp01(sec / 0.5)} size={52} lean={44} count={6} spread={12} />
+      <BoneSpikes from={[battleMountain.crown[0] - 16, -38, 70]} to={[battleMountain.crown[0] - 50, -14, 76]} progress={clamp01(sec / 0.5)} size={54} lean={50} count={5} spread={12} />
     </>
   )),
   ...view('S19b-缠臂', ({ film, sec }) => {
@@ -102,8 +116,8 @@ const pictures: Record<string, ShotPicture> = {
   ...view('S20a-对撞', ({ film, sec }) => <FleshWave film={film} at={[clashX + 40 - 3 * smoothstep(0, 0.1, sec) + 6 * smoothstep(beatAt(20, 2) - 0.05, beatAt(20, 2) + 0.08, film), 10, -4]} yaw={-90} width={120} height={62} progress={0.74} seed={3} />),
   ...view('S20b-光束', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -8]} open={1.1} flare={10} /><Titan at={pressAt} yaw={70} raise={34} /><Beam film={film} from={[crownAt[0] - 11, -9, crownAt[2] + 15]} to={[pressAt[0] + 8, pressAt[1], pressAt[2] + 26]} width={6} power={clamp01(0.3 + sec / 0.3)} /></>),
   ...view('S22a-过载', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-34} split={0.35 + 0.4 * surge(film)} surge={surge(film)} open={1.12} pupil={0.5} fangsLost={linearstep(0.1, 1.3, sec) * 12} flare={6 + 14 * surge(film)} gaze={[-12, -4]} /></>),
-  ...view('S22b-炸断', ({ film }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} split={0.6} ruin={1} ruinSide={1} open={0.85} fangsLost={14} gaze={[-8, -10]} glow={0.8} /></>),
-  ...view('S23b-抱住', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-34} split={0.6} ruin={1} ruinSide={1} open={0.8} fangsLost={14} frost={linearstep(0.1, 1.2, sec)} frostFrom={[-0.8, -0.5, 0.3]} gaze={[-14, 0]} glow={0.7} /></>),
+  ...view('S22b-炸断', ({ film }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} split={0.6} ruin={1} ruinSide={1} open={0.85} fangsLost={14} gaze={[-8, -10]} glow={0.55} /></>),
+  ...view('S23b-抱住', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-34} split={0.45} ruin={1} ruinSide={1} open={0.8} fangsLost={14} frost={linearstep(0.1, 1.2, sec)} frostFrom={[-0.8, -0.5, 0.3]} gaze={[-14, 0]} glow={0.45} /></>),
 };
 
 export default definePicture(seg, soundUrl, () => {

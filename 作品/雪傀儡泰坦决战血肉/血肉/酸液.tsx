@@ -1,19 +1,15 @@
 // 酸液：血肉重铸的胃酸，亮绿、自己发光，全用小方块堆。酸液团（触手举着的弹药）和地上的酸液池，冒泡、往下滴。
-// 画布里不放灯：照亮周围用 acidLamp 给的灯，写进镜头的 look.lamps。
+// 画布里不放灯：照亮周围用 灯.ts 的 acidLamp，写进镜头的 look.lamps。
 import React from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, mod } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import type { Lamp } from '../手书/布光.ts';
 import { beatPulse } from '../手书/节拍.ts';
 import { BlockCloud, type PutBlock } from './块云.tsx';
 import { greyTint, shadeTint } from './料.ts';
 
 const tones = { hot: shadeTint(1.05, 1.1, 0.95), mid: shadeTint(0.72, 0.86, 0.6), deep: shadeTint(0.34, 0.5, 0.3), scum: greyTint('#4a5a12'), rim: greyTint('#2c0f26'), rimPink: greyTint('#7d1531') };
-
-/** 酸液照亮周围用的灯。size 是酸液团直径或池子宽（米） */
-export const acidLamp = (at: V3, size: number, strength = 1): Lamp => ({ pos: at, radius: 3 + size * 2.2, color: '#a6ff3a', strength: 1.5 * strength, wrap: 0.45, glow: 0.6 });
 
 export type AcidBall = { at: V3; size: number; seed?: number; /** 结冰 0～1 */ frost?: number };
 /** 一团酸液的方块写进块云：直径约 5 格，外面一层一鼓一鼓，底下拉出几滴 */
@@ -63,7 +59,7 @@ export const AcidPool: React.FC<{ at: V3; radius: number; film: number; seed?: n
       }
       const level = 0.1 + 0.05 * Math.sin(film * 3.1 + i * 0.9 + j * 0.6);
       const shallow = d > -cell * 1.5;
-      put(m.makeTranslation(x, y, at[2] + level - cell / 2), [cell, cell, cell], { tile: 'acid', tint: shallow ? tones.deep : h > 0.8 ? tones.hot : tones.mid, glow: shallow ? 0.5 : 0.85, seed: Math.floor(h * 5) / 5, tileM: cell });
+      put(m.makeTranslation(x, y, at[2] + level - cell / 2), [cell, cell, cell], { tile: 'acid', tint: shallow || h < 0.26 ? tones.deep : h > 0.86 ? tones.hot : tones.mid, glow: shallow ? 0.3 : h > 0.86 ? 0.8 : 0.42, seed: Math.floor(h * 5) / 5, tileM: cell });
     }
     const bubbles = Math.round(radius * 3);
     for (let b = 0; b < bubbles; b++) {

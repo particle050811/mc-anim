@@ -5,6 +5,7 @@ import { clockIn } from '../../手书/镜头.ts';
 import { onStage, sceneStage, stageCam } from '../../手书/舞台.ts';
 import { battleMountain, stages } from '../../地点/舞台表.ts';
 import { mixLook, redDark } from '../../手书/布光.ts';
+import { acidLamp } from '../../血肉/灯.ts';
 import s08 from '../../镜头/S08-睁眼/镜头.ts';
 import s09 from '../../镜头/S09-血肉巨山/镜头.ts';
 import s11 from '../../镜头/S11-一颗雪球/镜头.ts';
@@ -14,7 +15,7 @@ import s19a from '../../镜头/S19a-扎满/镜头.ts';
 import s19b from '../../镜头/S19b-缠臂/镜头.ts';
 import s20a from '../../镜头/S20a-对撞/镜头.ts';
 import s20b from '../../镜头/S20b-光束/镜头.ts';
-import s22a from '../../镜头/S22a-过载/镜头.ts';
+import s22a, { surge } from '../../镜头/S22a-过载/镜头.ts';
 import s22b from '../../镜头/S22b-炸断/镜头.ts';
 import s23b from '../../镜头/S23b-抱住/镜头.ts';
 
@@ -40,19 +41,36 @@ const turntable: Shot = {
   }),
 };
 
+/** 酸液池、往天上伸的触手：素光下看，成片里还没有哪一镜单独拍它们 */
+const bench: Shot = {
+  ...turntable,
+  key: '技能台',
+  end: 1.3,
+  frame: (clock) => {
+    const base = turntable.frame(clock);
+    return { ...base, cam: { pos: [-6, -27, 13], tgt: [1, 4, 9], lens: 24 }, look: mixLook(base.look, { lamps: [acidLamp([-9, 0, 3], 5, 0.7)], focus: { dist: 34, depth: 60, blur: 0 } }) };
+  },
+};
+
 /** 交卷里建议的改动：先在核对里照着改，好看效果。镜头文件归主线，这里不动它 */
-const advice: Record<string, (frame: ShotFrame) => ShotFrame> = {
+const advice: Record<string, (frame: ShotFrame, film: number) => ShotFrame> = {
   'S08-睁眼': (f) => ({ ...f, look: mixLook(f.look, { focus: { dist: 22, depth: 24, blur: 3 } }) }),
+  'S09-血肉巨山': (f) => ({
+    ...f,
+    cam: { ...f.cam, tgt: onStage(stages.wide, [0, 200, 84]), lens: f.cam.lens * 0.94 },
+    look: mixLook(f.look, { sky: { top: '#1c0716', horizon: '#cc3f5e', bottom: '#5a1028', spread: 0.42, strength: 1 }, sun: { color: '#ffc4b4', strength: 0.75 }, fog: { color: '#6a1838', max: 0.42 } }),
+  }),
   'S12-血浪': (f) => ({ ...f, look: mixLook(f.look, { fog: { near: 60, far: 320, max: 0.5 }, lamps: [...(f.look.lamps ?? []), { pos: onStage(stages.standoff, [0, 38, 14]), radius: 46, color: '#ff2f8a', strength: 1.3, wrap: 0.3 }] }) }),
-  'S18b-环冰': (f) => ({ ...f, look: mixLook(f.look, { storm: { clear: 200 } }) }),
+  'S18b-环冰': (f) => ({ ...f, look: mixLook(f.look, { storm: { clear: 200 }, lamps: [...(f.look.lamps ?? []), { pos: onStage(stages.battle, [64, -40, 26]), radius: 62, color: '#ff3a6a', strength: 2.4, wrap: 0.35 }] }) }),
   'S19a-扎满': (f) => {
     const [cx, , cz] = battleMountain.crown;
     return { ...f, cam: { ...f.cam, ...stageCam(stages.battle, { pos: [cx - 104, -84, cz * 0.45], tgt: [cx - 14, 0, cz * 0.8], lens: 28 }) }, look: mixLook(f.look, { storm: { clear: 210 } }) };
   },
   'S20a-对撞': (f) => ({ ...f, look: mixLook(f.look, { storm: { clear: 220 } }) }),
+  'S22a-过载': (f, film) => ({ ...f, look: mixLook(f.look, { bloom: { strength: 0.7 + 0.35 * surge(film) }, grade: { exposure: 1.05 + 0.15 * surge(film) }, lamps: (f.look.lamps ?? []).map((lamp) => (lamp.color === '#ff8ad4' ? { ...lamp, strength: 0.8 + 0.7 * surge(film) } : lamp)) }) }),
   'S20b-光束': (f) => ({ ...f, look: mixLook(f.look, { storm: { clear: 150 } }) }),
 };
-const originals: readonly Shot[] = [turntable, s08, s09, s11, s12, s18b, s19a, s19b, s20a, s20b, s22a, s22b, s23b];
+const originals: readonly Shot[] = [turntable, s08, s09, s11, s12, s18b, s19a, s19b, s20a, s20b, s22a, s22b, s23b, bench];
 const original = new Map(originals.map((shot) => [shot.key, shot]));
 /** 核对段的镜内时钟 → 那一镜在全片里的时钟 */
 export const realClock = (key: string, clock: ShotClock): ShotClock => {
@@ -66,7 +84,10 @@ export const checkShots: readonly Shot[] = (() => {
     const start = at;
     // 每镜从整帧起，帧号好算
     at = Math.ceil((at + shot.end - shot.start) * 60 - 1e-6) / 60;
-    return { ...shot, start, end: at, frame: (clock) => (advice[shot.key] ?? ((f) => f))(shot.frame(realClock(shot.key, clock))) };
+    return { ...shot, start, end: at, frame: (clock) => {
+      const real = realClock(shot.key, clock), base = shot.frame(real);
+      return advice[shot.key]?.(base, real.film) ?? base;
+    } };
   });
 })();
 export const checkEnd = checkShots.at(-1)!.end;
