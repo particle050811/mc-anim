@@ -35,7 +35,9 @@ const picture: ShotPicture = {
           film={film} at={[clashX + 52 - 4 * into + shift, 2, floor - 4]} yaw={-68} width={128} height={70} progress={0.76 - 0.14 * pushed} bite={bite} crowd={1.25} seed={3} arms={4}
           watch={[0, -80, 34]} stare={(i) => smoothstep(-0.05, 0.02, film - crash - 0.05 - 0.07 * i)}
           limbs={(on) => claws.map(({ x, long, thick, hit, to, act }, i) => {
-            const root = on(x, 0.02, 0.5), freeze = 1.15 * smoothstep(hit + 0.03, hit + 0.3, film), shatter = clamp01((film - shoveBeat - 0.03 * i) / 0.56);
+            const root = on(x, 0.02, 0.5), freeze = 1.15 * smoothstep(hit + 0.03, hit + 0.3, film);
+            // 碎到六成以后放慢：再往后碎块缩得只剩描边，像一地噪点
+            const broken = clamp01((film - shoveBeat - 0.03 * i) / 0.56), shatter = Math.min(broken, 0.6 + 0.3 * (broken - 0.6));
             const path = act === '砸'
               ? slamPath(film, root, { length: long, cell: 1.4, onto: [[to[0], to[1] + 16, to[2] + 6], to], lift: hit - 0.16, hit, phase: i * 0.3 })
               : pointPath(film, root, { length: long, cell: 1.4, target: to, open: hit - 0.4, aimed: hit, out: [0.1, -0.85, 0.5], turns: 1.1, phase: i * 0.3 });
