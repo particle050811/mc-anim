@@ -8,6 +8,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '核对-画风', 章: '核对' },
   { key: '核对-角色', 章: '核对' },
   { key: '核对-血肉', 章: '核对' },
+  { key: '核对-生物', 章: '核对' },
   { key: '1-踏入血土', 章: 1 },
   { key: '2-血潮围猎', 章: 2 },
   { key: '3-双果', 章: 3 },
