@@ -5,14 +5,14 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeInQuad, lerp, mulberry32, rad, smoothstep, srgbToLinear } from '@engine/core/数学.ts';
+import { clamp01, deg, easeInQuad, lerp, mulberry32, rad, smoothstep, srgbToLinear } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type BlockLook, type PutBlock, type PutProp } from './块云.tsx';
 import { bakeBoxes, fangBoxes } from './盒子.ts';
-import { crackAt, eyeball, flingFang, GiantEye, lidToothCount, splitFrame, type EyeState } from './巨眼.tsx';
+import { crackAt, eyeball, flingFang, GiantEye, lidToothCount, splitFrame, wideSplit, type EyeState } from './巨眼.tsx';
 import { greyTint, type Rgb } from './料.ts';
 import { lump, surfaceCells } from './体块.ts';
 
@@ -105,7 +105,7 @@ const cellPieces = (solid: (x: number, y: number, z: number) => boolean, look: (
   });
 const rawLook = (x: number, y: number, z: number, seed: number): BlockLook =>
   hash2(Math.floor(x / 2) * 7 + Math.floor(y / 3), Math.floor(z / 2), 53) > 0.88 ? { tile: 'plainGrey', tint: palette.glow, glow: 0.9 } : { tile: 'fibreGrey', tint: seed > 0.4 ? palette.raw : palette.gumDark };
-let cached: { whole: Piece[]; cut: Partial<Record<1 | -1, Piece[]>> } | null = null;
+let cached: { whole: Piece[]; cut: Partial<Record<1 | -1, Piece[]>>; torn?: Piece[] } | null = null;
 const wholePieces = () => (cached ??= { whole: cellPieces(fleshAt, lookOf), cut: {} });
 /** 切口上露出来的生肉：完整时埋在里面的那些 */
 const cutPieces = (side: 1 | -1) => {
@@ -113,6 +113,14 @@ const cutPieces = (side: 1 | -1) => {
   return (store.cut[side] ??= (() => {
     const shown = new Set(store.whole.map((p) => p.at.join()));
     return cellPieces((x, y, z) => fleshAt(x, y, z) && !beyondCut(x, z, side), rawLook).filter((p) => !shown.has(p.at.join()));
+  })());
+};
+/** 劈成两半时断面上露出来的生肉，两半各一片 */
+const tornPieces = () => {
+  const store = wholePieces();
+  return (store.torn ??= (() => {
+    const shown = new Set(store.whole.map((p) => p.at.join()));
+    return ([-1, 1] as const).flatMap((side) => cellPieces((x, y, z) => sideOf(x, z) === side && fleshAt(x, y, z), rawLook)).filter((p) => !shown.has(p.at.join()));
   })());
 };
 
@@ -125,6 +133,17 @@ const fangFrame = (f: Fang, flare: number) => {
   const a = rad(flare);
   // 绕「前 × 外」那根轴再往外倒
   return new THREE.Matrix4().makeTranslation(...f.root).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, -1, 0).cross(f.out).normalize(), a)).multiply(f.frame);
+};
+/** 牙根松了 since 秒：绕着牙根歪下去、晃两下挂住，过一会儿整颗掉下去 */
+const droopFang = (m: THREE.Matrix4, since: number, seed: number) => {
+  if (since <= 0) return;
+  const root = new THREE.Vector3().setFromMatrixPosition(m), point = new THREE.Vector3().setFromMatrixColumn(m, 2).normalize();
+  const axis = new THREE.Vector3(-point.y, point.x, 0);
+  // 牙正好朝上或朝下时没有「往哪边歪」，随手挑一边
+  if (axis.lengthSq() < 0.02) axis.set(1, 0, 0);
+  const drop = Math.max(0, since - 0.17 - 0.2 * seed), hang = rad(34 + 46 * seed) * (1 - Math.exp(-since / 0.07) * Math.cos(since * 24));
+  m.setPosition(0, 0, 0).premultiply(new THREE.Matrix4().makeRotationAxis(axis.normalize(), hang + drop * (3 + 4 * seed)));
+  m.setPosition(root.x + point.x * 6 * drop, root.y + point.y * 6 * drop, root.z - 60 * drop * drop - Math.min(1, since / 0.1) * 0.7);
 };
 const fangs: readonly Fang[] = (() => {
   const out: Fang[] = [];
@@ -179,17 +198,19 @@ export type FangCrownProps = Omit<EyeState, 'lostAt' | 'toothGone' | 'toothTint'
   /** 往自己左右歪（度） */
   roll?: number;
   scale?: number;
-  /** 獠牙张开多少（度）：0 平常，正 = 往外张（吼、受击），负 = 往里收 */
-  flare?: number;
+  /** 獠牙张开多少（度）：0 平常，正 = 往外张（吼、受击），负 = 往里收。给函数就一颗颗各张各的：turn 是这颗牙在圈上的方位（度，0 = 自己的 +x 那边，90 = 头顶） */
+  flare?: number | ((turn: number) => number);
   /** 掉了几颗獠牙（可带小数，小数是正在飞出去的那颗），最多 fangCount */
   fangsLost?: number;
+  /** 一颗颗松掉：这颗松了几秒，负的 = 还牢着。松了先歪下去挂着晃，再掉。turn 同 flare，seed 是这颗牙固定的 0～1 */
+  slack?: (turn: number, seed: number) => number;
   /** 塌掉半边头 0～1，塌自己的哪边（1 = 本地 +x） */
   ruin?: number;
   ruinSide?: 1 | -1;
 };
 
 export const FangCrown: React.FC<FangCrownProps> = ({
-  film, at = [0, 0, 0], yaw = 0, bow = 0, roll = 0, scale = 1, flare = 0, fangsLost = 0, ruin = 0, ruinSide = 1,
+  film, at = [0, 0, 0], yaw = 0, bow = 0, roll = 0, scale = 1, flare = 0, fangsLost = 0, slack, ruin = 0, ruinSide = 1,
   open = 1, gaze = [0, 0], pupil = 1, glow = 1, split = 0, surge = 0, frost = 0, frostFrom = [-1, 0, 0],
 }) => {
   const all = useMemo(wholePieces, []);
@@ -220,6 +241,7 @@ export const FangCrown: React.FC<FangCrownProps> = ({
       if (lost < 1) writePiece(put, p, lost);
     }
     if (ruin > 0) for (const p of cutPieces(ruinSide)) writePiece(put, p, 0);
+    if (split > wideSplit) for (const p of tornPieces()) writePiece(put, p, 0);
   };
   const beat = sway(film, { delay: 0.04 });
   const gone = (index: number) => clamp01(fangsLost - fallOrder[index]!);
@@ -231,7 +253,9 @@ export const FangCrown: React.FC<FangCrownProps> = ({
       if (f.shape !== shape) return;
       const away = gone(i), [x, y, z] = f.root;
       if (away >= 1 || (ruin > 0 && beyondCut(x, z, ruinSide))) return;
-      m.multiplyMatrices(halves[sideOf(x, z)]!, fangFrame(f, flare + beat * 2.5 * (0.5 + f.seed)));
+      const turn = (deg(Math.atan2(z - middle, x)) + 360) % 360, wide = typeof flare === 'number' ? flare : flare(turn);
+      m.multiplyMatrices(halves[sideOf(x, z)]!, fangFrame(f, wide + beat * 2.5 * (0.5 + f.seed)));
+      if (slack) droopFang(m, slack(turn, f.seed), f.seed);
       if (away > 0) flingFang(m, new THREE.Vector3(x, -9, z - middle + 6), away, f.seed);
       const thick = f.wide / fangShapes[shape].width;
       put(m.scale(new THREE.Vector3(thick, thick, f.long)), { frost: frostOf(x, y - 4, z, f.seed), seed: f.seed, tint: fangTint });
