@@ -66,7 +66,7 @@ const bitsFor = (n: number) => Math.ceil(Math.log2(n)); // 调色板 n 项要几
 // ---------- 方块状态的写法 ----------
 // 并掉不影响外观、却会把一列切碎的（见 列段.ts 文件头）。编辑层写进世界的状态也走这里，和存档里读出的同一种写法
 const AIR_LIKE_BLOCKS = new Set(['minecraft:cave_air', 'minecraft:void_air']);
-const dropProp = (blockId: string, k: string) => blockId.endsWith('leaves') && (k === 'distance' || k === 'persistent');
+const dropProp = (blockId: string, k: string) => (blockId.endsWith('leaves') && (k === 'distance' || k === 'persistent')) || (blockId === 'biomancy:malignant_flesh_veins' && k === 'charge');
 export const stateString = (blockId: string, properties?: Record<string, string>) => {
   if (AIR_LIKE_BLOCKS.has(blockId)) return 'minecraft:air';
   if (!properties) return blockId;

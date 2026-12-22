@@ -9,6 +9,7 @@ import { regionFileName } from '../存档.ts';
 import { dataPath, isMac } from '../../环境/配置.ts';
 import { runCapture } from '../../环境/子进程.ts';
 import { utcMonthDayTime } from '../../运行记录/记录.ts';
+import { rewriteProps } from './建世界.ts';
 
 const NO_COPY = new Set(['logs', 'crash-reports', 'debug', '.anim-服务端.pid', '.anim-临时模组.json']);
 
@@ -61,7 +62,17 @@ export const makeSeedSandbox = (serverDir: string, saveDir: string, root?: strin
       const src = path.join(saveDir, 'region', name);
       if (fs.existsSync(src)) cloneTree(src, path.join(box.save, 'region', name));
     }
-  fs.writeFileSync(path.join(box.server, 'server.properties'), 'server-ip=127.0.0.1\nview-distance=3\nsimulation-distance=3\n');
+  fs.writeFileSync(path.join(box.server, 'server.properties'), samplerProps);
+  return box;
+};
+
+// 只监听本机。适配器一个刻里干的活多，默认 60 秒的看门狗会把服务端杀了，关掉。
+const samplerProps = 'server-ip=127.0.0.1\nview-distance=3\nsimulation-distance=3\nmax-tick-time=-1\nspawn-monsters=false\n';
+
+/** 声明了种子、还没有存档的世界：沙盒里只克隆服务端，世界由第一次开服现建（出生点一圈区块照常生成） */
+export const makeFreshSeedSandbox = (serverDir: string, w: { seed: string; worldType: string }, root?: string): Sandbox => {
+  const box = makeNewWorldSandbox(serverDir, 'world', 'SeedGen', root);
+  fs.writeFileSync(path.join(box.server, 'server.properties'), rewriteProps(samplerProps, { seed: w.seed, worldType: w.worldType, generateStructures: false }));
   return box;
 };
 

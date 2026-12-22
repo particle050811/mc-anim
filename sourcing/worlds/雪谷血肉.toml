@@ -1,0 +1,75 @@
+# 世界声明：雪谷血肉，作品「雪傀儡泰坦决战血肉」的雪谷：一片积雪洼地，西北是尖峰、东南是冰封山峰，洼地里长着血肉重铸（Biomancy 2）的肉山。
+# 种子是 anim world seedgen --scout 在 600 个种子里挑的；原版生成、关结构、不放大群系。没有存档，anim world grow 每次在沙盒里现建。
+# 远处用 SeedGen 取，各处 site 用真实区块，血肉由模组自己的随机刻长出来；封山包把同一座山埋进雪里。字段说明见 pipeline/世界/血肉/声明.ts。
+displayName = "雪谷血肉"
+server = "取材服务端-血肉"
+dimension = "minecraft:overworld"
+seed = 20261272
+generateStructures = false
+Forge = "1.20.1-47.4.10"
+mods = ["biomancy", "geckolib"]
+
+[bake]
+origin = [0, 64, -4096]
+# 血肉重铸的方块只在这部作品的附加方块表里
+tableOf = "雪傀儡泰坦决战血肉"
+
+[[bake.pack]]
+name = "雪谷血肉"
+source = "原版主世界种子 20261272 关结构：远处 Voxy SeedGen 0.3.1 取样，近处真实区块里由血肉重铸 2.8.19 的温床长出肉山，anim world grow 雪谷血肉 --apply --register"
+
+[[bake.pack]]
+name = "雪谷封山"
+source = "同「雪谷血肉」的地形和肉山，肉山用 pipeline/世界/血肉/封雪.ts 埋进雪里，anim world grow 雪谷血肉 --apply --register"
+
+[flesh]
+pack = "雪谷血肉"
+far = [-1536, -6144, 1023, -3585]
+
+# 埋在雪里的头坐在主峰等效半径 16 米那一层（y 252），头高 24、獠牙再高 11
+[flesh.snow]
+pack = "雪谷封山"
+site = "肉山"
+crown = { x = -416, z = -4759, y = 252, half = 15, tall = 24 }
+
+# 漫行 walk1～walk3：西南林子边的雪坡，朝北看得见尖峰，朝东看得见冰封山峰。walk1 不染，walk2 零星，walk3 大半加酸液
+[[flesh.site]]
+name = "林边"
+near = [-1152, -4544, -833, -4289]
+rounds = 220
+spill = [
+  { x = -938, z = -4360, outer = 36, count = 110, falloff = 0.4, charge = 0.8, canopy = 0.35 },
+  { x = -938, z = -4343, outer = 6, count = 7, charge = 0.8 },
+  { x = -1008, z = -4330, outer = 22, count = 520, canopy = 0.4, round = 20, every = 45, times = 2 },
+  { x = -1008, z = -4348, inner = 10, outer = 66, count = 1500, falloff = 1, canopy = 0.45, round = 40, every = 80, times = 2 },
+]
+pool = [
+  { x = -1010, z = -4322, radius = 1, count = 4 },
+  { x = -1005, z = -4323, radius = 1, count = 4 },
+  { x = -1000, z = -4327, radius = 2, count = 6 },
+]
+
+[[flesh.site]]
+name = "肉山"
+near = [-640, -4992, -193, -4545]
+rounds = 3400
+# 副塔 1500 轮左右都到顶了，后面只长主塔上段
+focus = { x = -413, z = -4756, radius = 46, y = 150, round = 1500 }
+# 主塔高 164、上段还有三十来米粗，肩上贴一座稍矮的；右后、左前、背面各有副塔，前面两座小的
+cradle = [
+  { x = -416, z = -4758, seed = 3, radius = 127, tall = 164 },
+  { x = -406, z = -4750, seed = 21, radius = 95, tall = 138 },
+  { x = -443, z = -4778, seed = 4, radius = 85, tall = 108 },
+  { x = -383, z = -4748, seed = 5, radius = 60, tall = 80 },
+  { x = -384, z = -4784, seed = 6, radius = 20, tall = 50 },
+  { x = -436, z = -4724, seed = 8, radius = 60, tall = 124 },
+  { x = -416, z = -4804, seed = 9, radius = -10, tall = 32 },
+  { x = -368, z = -4724, seed = 10, radius = -20, tall = 34 },
+]
+# 山脚往外由密到稀，最后一批把东北面那块平地铺满（对峙站在那里）
+spill = [
+  { x = -416, z = -4758, inner = 40, outer = 90, count = 7600, falloff = 0.6, canopy = 0.3, round = 50, every = 60, times = 4 },
+  { x = -416, z = -4758, inner = 70, outer = 145, count = 3400, falloff = 1.4, canopy = 0.3, round = 100, every = 200, times = 2 },
+  { x = -416, z = -4758, inner = 110, outer = 215, count = 650, falloff = 1.6, canopy = 0.3, round = 150 },
+  { x = -342, z = -4792, outer = 26, count = 1100, canopy = 0.3, round = 200, every = 40, times = 10 },
+]
