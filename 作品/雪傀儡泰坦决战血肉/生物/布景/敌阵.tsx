@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, deg, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { fbm, hash2, simplex2 } from '@engine/core/噪声.ts';
+import { stickTip } from '../../角色/姿势.ts';
 import { beatPulse, beatSec } from '../../手书/节拍.ts';
 import { Ink } from '../../手书/画布.tsx';
 import type { PlacedBlock } from '@engine/model/方块拼搭.tsx';
@@ -15,7 +16,7 @@ import { beatIn, leap, perform, stride, waddle, type Cue, type Leaps, type Steps
 import type { Ground } from '../血肉植被.tsx';
 import { beastRest, Livestock, type BeastPose, type LivestockProps } from '../血肉家畜.tsx';
 import { blobRest, FleshBlob, GiantFleshBlob, type BlobPose, type BlobSkin } from '../血肉块.tsx';
-import { CorruptedGolem, RottenHead, victimRest, type VictimPose } from '../染血雪傀儡.tsx';
+import { CorruptedGolem, FleshLump, RottenHead, victimRest, type VictimPose } from '../染血雪傀儡.tsx';
 import { DarkEyes, scatterEyes } from '../孢子.tsx';
 
 /** start 是这一镜第 1 拍的全片秒 */
@@ -77,7 +78,7 @@ const herd: readonly Beast[] = [
   bull,
   // 左前台子上的牛：低头刨两下蹄子，第 3 拍往前一顶，第 4 拍甩角
   {
-    kind: 'cow', x: -2.9, y: 3.3, scale: 1.15, turn: 0.62, seed: 2,
+    kind: 'cow', x: -2.78, y: 3.3, scale: 1.15, turn: 0.62, seed: 2,
     cues: [
       [1, { groove: 0.4, stare: 0.4, neck: -40, pawL: 1, swingL: 50, crouch: 1 }],
       [1.2, { pawL: 0, slideL: 8 }, strike],
@@ -138,7 +139,7 @@ const herd: readonly Beast[] = [
   { kind: 'chicken', x: -1.15, y: 3.6, scale: 1.15, turn: 0.4, seed: 31, cues: [[1, { groove: 0.3, neck: 12 }], [3, { neck: 26, jaw: 34 }], [4, { neck: -8, jaw: 0 }]], leaps: [[1.25, 2, 0.1, 0.62], [2.3, 3, 0.1, 0.85], [3.2, 4, 0.15, 1.15], [4.35, 5, 0.05, 0.7]] },
   // 站在左边台子沿上东张西望的鸡：头一顿一顿，最后转过来盯住主角
   {
-    kind: 'chicken', x: -4.1, y: 3.5, yaw: 40, scale: 1.2, seed: 35,
+    kind: 'chicken', x: -3.85, y: 3.4, yaw: 40, scale: 1.2, seed: 35,
     cues: [
       [1, { groove: 0.25, stare: 0, turn: -58, neck: 8 }],
       [1.5, { turn: 18, tilt: 24 }, snap],
@@ -371,7 +372,7 @@ const chorus: readonly Cue<VictimPose>[] = [[1, { groove: 0.35, headRoll: 26, he
 const both = { left: false, right: false };
 const victims = {
   // 甩出一颗血肉球：和主角后来甩雪球同一个动作
-  thrower: { x: -2.95, y: 3.1, seed: 12, scale: 1.15, cues: [...chorus, [3, { headRoll: 0, twist: -30, pitch: -8, raiseR: 52, swingR: -74, raiseL: -18, swingL: 40 }], [3.7, { twist: -38, pitch: -12 }, slow], [4, { twist: 34, pitch: 18, raiseR: 30, swingR: 66, raiseL: -46, swingL: -20, headPitch: -4 }, strike], [4.6, { twist: 12, pitch: 8, raiseR: -40 }, slow]] },
+  thrower: { x: -2.95, y: 3.1, seed: 12, scale: 1.15, cues: [...chorus, [3, { headRoll: 0, twist: -26, pitch: -8, raiseR: 66, swingR: -34, raiseL: -18, swingL: 40 }], [3.7, { twist: -36, pitch: -13, raiseR: 74, swingR: -48 }, slow], [4, { twist: 34, pitch: 18, raiseR: 26, swingR: 70, raiseL: -46, swingL: -20, headPitch: -4 }, strike], [4.6, { twist: 12, pitch: 8, raiseR: -40 }, slow]] },
   // 主戏：第 3 拍南瓜掉下来滚到主角脚边，身子还伸手去摸脖子上面
   headless: { x: 2.35, y: 2.2, seed: 5, scale: 1.15, cues: [...chorus, [2.8, { headRoll: -44, roll: -8 }, slow], [3, { roll: 7, pitch: 8 }], [3.6, { raiseL: 30, raiseR: 24, swingL: 40, swingR: 40, roll: 0 }], [4, { raiseL: 72, raiseR: 66, swingL: 20, swingR: 24, pitch: -6 }], [4.5, { raiseL: 58, raiseR: 78, twist: 12 }]] },
   // 趴在地上，一条胳膊够一把、拖一截
@@ -405,7 +406,14 @@ export const VictimLine: React.FC<FaceOffProps> = ({ film, start, ground = flatG
   const { thrower, headless, crawler, walker } = victims;
   const step = waddle([1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5], beat, 0.36 * walker.scale, 30);
   const release = (beat - 4) * beatSec, neck: V3 = [headless.x - 0.1, headless.y - 0.1, top(raised, headless.x, headless.y) + 1.28 * headless.scale];
-  const hand: V3 = [thrower.x + 0.15, thrower.y - 0.75, top(raised, thrower.x, thrower.y) + 1.75], splat: V3 = [-0.78, -0.35, 0.02], fly = 0.3;
+  const splat: V3 = [-0.78, -0.35, 0.02], fly = 0.3;
+  /** 甩球那只右手的尖：第 3 拍前血肉球从手里长出来，脱手以前一直攥着 */
+  const handAt = (b: number): V3 => {
+    const p = perform(victimRest(thrower.seed), thrower.cues, b);
+    return stickTip({ at: [thrower.x, thrower.y, top(raised, thrower.x, thrower.y)], yaw: towardHero(thrower.x, thrower.y, 0.75) }, { twist: p.twist, right: { raise: p.raiseR, swing: p.swingR } }, 'right', thrower.scale);
+  };
+  const hand = handAt(Math.min(beat, 4)), flown = clamp01(release / fly);
+  const ball: V3 = [lerp(hand[0], splat[0], flown), lerp(hand[1], splat[1], flown), lerp(hand[2], splat[2], flown) + 1.1 * flown * (1 - flown)];
   return (
     <>
       <BlockPile blocks={blocks} />
@@ -431,12 +439,13 @@ export const VictimLine: React.FC<FaceOffProps> = ({ film, start, ground = flatG
       {beat >= 3 && <RollingHead from={neck} to={[0.98, 0.1, 0]} beat={beat} seed={headless.seed} scale={headless.scale} />}
       <Ink id={18} weight={0.8} reach={2}>
         <Splash at={neck} sec={(beat - 3) * beatSec} count={40} dir={[0, -0.3, 1]} wide={0.6} speed={[1.2, 4]} size={[0.035, 0.13]} floor={0} life={0.8} colors={chunks} seed={7} />
+        {beat > 2.7 && release < fly && <FleshLump at={ball} turn={new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.6, 0.8, 0), Math.max(0, release) * 14)} scale={1.05 * smoothstep(2.7, 3, beat)} />}
         {release > 0 && release < fly && (
           <Swarm
-            max={7}
+            max={6}
             write={(put) => {
-              for (let i = 0; i < 7; i++) {
-                const u = clamp01(release / fly - i * 0.05), s = i ? 0.2 - 0.02 * i : 0.42;
+              for (let i = 1; i < 7; i++) {
+                const u = clamp01(release / fly - i * 0.05), s = 0.2 - 0.02 * i;
                 put([lerp(hand[0], splat[0], u), lerp(hand[1], splat[1], u), lerp(hand[2], splat[2], u) + 1.1 * u * (1 - u)], s, chunks[i % 3]!, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.6, 0.8, 0), release * 14 + i));
               }
             }}

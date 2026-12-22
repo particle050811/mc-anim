@@ -140,8 +140,8 @@ const rottenPumpkin = (seed: number) => {
   return { rind: rind.geometry(pumpkinCell, origin, paint), core: core.geometry(pumpkinCell, origin) };
 };
 
-/** 一块瘤子：圆角的肉疙瘩，有的上面裂着一道缝，里头发红 */
-const tumor = (size: number, seed: number) => {
+/** 一块瘤子：圆角的肉疙瘩，有的上面裂着一道缝，里头发红。fresh 是颜色提亮几倍 */
+const tumor = (size: number, seed: number, fresh = 1) => {
   const flesh = png(malignantFlesh);
   const v = makeVoxels(), lumpy = noise3(seed * 7 + 2);
   const r = size / 2;
@@ -149,9 +149,18 @@ const tumor = (size: number, seed: number) => {
     const [dx, dy, dz] = [(x + 0.5 - r) / r, (y + 0.5 - r) / r, (z + 0.5 - r) / r];
     if (dx ** 4 + dy ** 4 + dz ** 4 > 0.95 + 0.5 * lumpy(x / 3, y / 3, z / 3)) continue;
     const slit = seed % 3 === 0 && Math.abs(x + 0.5 - r) < 0.9 && Math.abs(dz) < 0.55 && dy < -0.5;
-    v.set(x, y, z, slit ? 0xff3326 : scaleHex(texelHex(flesh, x + seed * 5, z + y * 2)!, dz > 0.4 ? 1.1 : dz < -0.4 ? 0.7 : 0.95), slit ? 0.9 : 0);
+    v.set(x, y, z, slit ? 0xff3326 : scaleHex(texelHex(flesh, x + seed * 5, z + y * 2)!, fresh * (dz > 0.4 ? 1.1 : dz < -0.4 ? 0.7 : 0.95)), slit ? 0.9 : 0);
   }
   return v.geometry(m, [-r * m, -r * m, -r * m]);
+};
+
+const lumpCache = new Map<string, THREE.BufferGeometry>();
+/** 单独一团鲜肉：甩出去的血肉球，黑地里要看得见，比身上的瘤子亮。at 是中心，size 是直径几像素 */
+export const FleshLump: React.FC<{ at: V3; turn: THREE.Quaternion; size?: number; seed?: number; scale?: number }> = ({ at, turn, size = 9, seed = 6, scale = 1 }) => {
+  const key = `${size}|${seed}`;
+  let geometry = lumpCache.get(key);
+  if (!geometry) lumpCache.set(key, (geometry = tumor(size, seed, 1.9)));
+  return <mesh geometry={geometry} material={plainGlowMaterial()} position={at} quaternion={turn} scale={scale} castShadow receiveShadow />;
 };
 
 type Hung = { at: V3; size: number; turn: number; seed: number };
