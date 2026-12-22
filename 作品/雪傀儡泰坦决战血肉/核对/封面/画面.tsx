@@ -86,7 +86,7 @@ const coverPicture = ({ hearts }: CoverPlan): ShotPicture => ({
   ...(hearts
     ? {
         overlay: ({ frame, page }) => {
-          const { at, scale } = heartSpot(frame.cam, [hero[0] + 0.05, 0, 2.2], page);
+          const { at, scale } = heartSpot(frame.cam, [hero[0] + 0.13, 0, 2.2], page);
           return <Hearts film={beatAt(11)} left={4} at={at} pixel={(scale * 0.32) / 9} tilt={-6} />;
         },
       }

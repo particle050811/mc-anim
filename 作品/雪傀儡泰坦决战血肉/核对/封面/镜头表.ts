@@ -14,7 +14,7 @@ const [sx, sy, sz] = stages.lookup.at;
 const clearing = [{ from: [sx - 18, sz + 64, -4096 - sy - 18], to: [sx + 18, sz + 64 + 70, -4096 - sy + 18] }];
 /** 主角站哪、机位、瞄点（后两个相对主角）。比 S11 退远一点、镜头长一点，巨山显得更大 */
 export const hero: V3 = [-0.5, 0, 0];
-const [pos, tgt]: V3[] = [[-0.9, -3.5, 0.5], [-0.84, 0, 2.1]], lens = 27.4;
+const [pos, tgt]: V3[] = [[-0.7, -3.5, 0.5], [-0.54, 0, 2.1]], lens = 27.4;
 export type CoverPlan = { note: string; hearts: boolean };
 export const plans: readonly CoverPlan[] = [
   { note: '带两颗红心', hearts: true },
