@@ -13,6 +13,9 @@ vec3 rayAt( vec2 p ) { vec2 s = p / vec2( textureSize( tAux, 0 ) ) * 2.0 - 1.0; 
 float groupOf( float y ) { return floor( y + 0.02 ); }
 float weightOf( float y ) { return clamp( ( y - groupOf( y ) ) / 0.9, 0.0, 1.0 ); }`;
 
+/** 风雪在 d 米处积了多厚的雾；合成里画雾、描边随雾变淡共用 */
+const hazeGlsl = 'float hazeTo( float d ) { float k = max( d - uStormFog.x, 0.0 ) / max( uStormFog.y, 1e-3 ); return uStormFog.z * ( 1.0 - exp( - 3.0 * pow( k, 1.25 ) ) ); }';
+
 /** 描边种子：近的一侧、挨着断崖的那一圈像素（纵深，物体号 + 粗细）。同一物体按自己的平面外推比，斜着的地面不会误判 */
 export const seedShader = /* glsl */ `${auxGlsl}
 void main() {
@@ -40,7 +43,8 @@ void main() {
 
 /** 种子往四周撑开（先横后竖），近的压远的；竖的那遍顺便和本点比远近，出描边（r 粗线，g 面与面交界的细线） */
 export const spreadShader = /* glsl */ `${auxGlsl}
-uniform sampler2D tSeed; uniform float uRadius; uniform bool uFinal; uniform float uCrease;
+uniform sampler2D tSeed; uniform float uRadius; uniform bool uFinal; uniform float uCrease; uniform vec4 uStorm; uniform vec4 uStormFog;
+${hazeGlsl}
 void main() {
   ivec2 p = ivec2( gl_FragCoord.xy ), size = textureSize( tSeed, 0 );
   vec2 best = vec2( 0.0 );
@@ -70,6 +74,8 @@ void main() {
     }
     line *= w;
   }
+  // 泡在雪雾里的东西线也跟着淡，不浮在雾上
+  if ( uStorm.x > 0.0 ) { ink *= 1.0 - hazeTo( best.x ); line *= 1.0 - hazeTo( c.x ); }
   gl_FragColor = vec4( ink, line, 0.0, 1.0 );
 }`;
 
@@ -171,7 +177,7 @@ float gale( vec2 q, float layer, vec2 cell, float often, float px ) {
   float y = q.y - ( lane + 0.3 + 0.4 * fract( b * 9.7 ) ) * cell.y;
   return clamp( ( wide - abs( y ) ) / px + 0.5, 0.0, 1.0 ) * smoothstep( px * 0.4, px * 1.4, wide ) * mix( 0.35, 1.0, smoothstep( - 1.0, 0.6, u ) );
 }
-float hazeTo( float d ) { float k = max( d - uStormFog.x, 0.0 ) / uStormFog.y; return uStormFog.z * ( 1.0 - exp( - 3.0 * pow( k, 1.25 ) ) ); }
+${hazeGlsl}
 // 风眼：绕竖轴的五层锥面，视线和每层进出各交一次；花纹沿着圈接得上，绕一圈往上爬
 float ringHash( vec2 i, vec2 n ) { return h21( i - floor( i.x / n.x ) * n ); }
 float ringNoise( vec2 p, vec2 n ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( ringHash( i, n ), ringHash( i + vec2( 1, 0 ), n ), f.x ), mix( ringHash( i + vec2( 0, 1 ), n ), ringHash( i + vec2( 1, 1 ), n ), f.x ), f.y ); }
@@ -238,7 +244,7 @@ vec4 stormAt( vec3 ray, float depth ) {
     float ground = uStormGust.w > 0.0 ? uStormGust.w * exp( - max( p.y - uStormGust.y, 0.0 ) / uStormGust.z ) : 0.0;
     float sheet = 0.42 * smoothstep( 0.50, 0.57, m ) + 0.58 * smoothstep( 0.60, 0.68, m );
     float a = clamp( ( thick * 0.52 * sheet + ground * ( 0.12 + 0.6 * sheet ) ) * mix( 0.30, 1.0, smoothstep( 0.0, 3.0, fi ) ) * mix( 0.10, 1.0, keep ) * seen, 0.0, 0.92 );
-    col += T * a * mix( blue * 0.50, mix( uStormColor, white, 0.5 ), smoothstep( 0.57, 0.72, m ) ) * lift;
+    col += T * a * mix( blue * 0.50, mix( uStormColor, white, 0.35 ) * 0.78, smoothstep( 0.57, 0.72, m ) ) * lift;
     T *= 1.0 - a;
     // 风线
     float l = i < 7 ? gale( q + 13.0, fi, s * vec2( 6.0, 0.42 ), 0.15 * min( thick, 1.4 ), d * pixel * ( i < 2 ? 2.0 : 1.0 ) ) * 0.66 * keep * seen : 0.0;

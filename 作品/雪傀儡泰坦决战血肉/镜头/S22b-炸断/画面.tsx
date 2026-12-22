@@ -16,14 +16,14 @@ const shoulder: V3 = [pressAt[0] - 9, pressAt[1] - 4, pressAt[2] + 32];
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const base = titanIdle(film, stand, { amount: 1.4 }), t = sec + 0.09;
+    const base = titanIdle(film, stand, { amount: 1.4 }), t = sec + 0.22;
     return (
       <>
         <SnowRamp />
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={{ ...base, pitch: [-1, -1, 9], headYaw: 10 }} damage={{ broken: true }} cracked={1.9} ember={spot(1, '#ff7ac8')} glow={{ ...allLit(0.9, '#bff3ff'), crack: spot(1.2, '#c9f5ff') }} crumbs={{ film, count: 16, kick: 1.6 }} />
         <FangCrown film={film} at={battleMountain.seat} yaw={-52} split={0.6} ruin={1} ruinSide={1} open={0.85} fangsLost={14} gaze={[-8, -10]} glow={0.55} />
-        <IceBurst at={shoulder} sec={t} dir={[0.35, -1, -0.15]} spread={0.62} count={130} speed={[90, 230]} size={[0.6, 5]} from={5} gravity={9} seed={31} />
-        <IceBurst at={shoulder} sec={t} dir={[-0.8, 0.1, 0.5]} spread={0.9} count={150} speed={[50, 170]} size={[0.5, 3.4]} from={6} gravity={12} seed={32} />
+        <IceBurst at={shoulder} sec={t} dir={[0.35, -1, -0.15]} spread={0.62} count={70} speed={[110, 260]} size={[0.5, 3]} from={5} gravity={9} seed={31} />
+        <IceBurst at={shoulder} sec={t} dir={[-0.8, 0.1, 0.5]} spread={0.9} count={110} speed={[60, 180]} size={[0.4, 2.4]} from={6} gravity={12} seed={32} />
         <FrostRays at={shoulder} sec={t} radius={46} size={2.2} life={1.1} />
         <NearSnow film={film} />
       </>

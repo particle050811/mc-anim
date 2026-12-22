@@ -15,7 +15,7 @@ export const battleLook = (film: number, clear: number, change: DeepPartial<Look
       sky: { top: '#060c22', horizon: '#22407c', bottom: '#101a3a', strength: 0.8 },
       fog: { color: '#1c356c', near: 40, far: 460 },
       // 逐拍一阵风：重音上雪更密
-      storm: { density: density * (1 + 0.16 * accent(film)), clear, wind: 34, fall: 12, strength: 0.42, color: '#7fa8f2' },
+      storm: { density: density * (1 + 0.16 * accent(film)), clear, wind: 34, fall: 12, strength: 0.38, color: '#6f9df4' },
       // 不开景深：风雪在合成里跟着背景一起虚，雪粒会糊
       focus: { dist: clear, depth: clear * 0.8, blur: 0 },
       heave: mountainHeave('battle', film),
