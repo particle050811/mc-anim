@@ -86,6 +86,45 @@ export const reliefGeometry = (source: THREE.BufferGeometry, image: Png, unit: n
   return g;
 };
 
+/** 贴图上连成一片的几种颜色在几何的哪里（找眼珠）：中心、横竖两个方向（一个像素长）、朝外的方向、几个像素宽高 */
+export type Spot = { center: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; normal: THREE.Vector3; w: number; h: number };
+export const findSpots = (source: THREE.BufferGeometry, image: Png, colors: (color: number) => boolean): Spot[] => {
+  const pos = source.getAttribute('position'), nor = source.getAttribute('normal'), uv = source.getAttribute('uv');
+  const spots: Spot[] = [];
+  const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i);
+  for (let q = 0; q + 3 < pos.count; q += 4) {
+    const [u0, v0, u1, v1] = [uv.getX(q) * image.w, uv.getY(q) * image.h, uv.getX(q + 2) * image.w, uv.getY(q + 2) * image.h];
+    const [w, h] = [Math.round(Math.abs(u1 - u0)), Math.round(Math.abs(v1 - v0))];
+    if (!w || !h) continue;
+    const p0 = vertex(q), eu = vertex(q + 1).sub(p0).divideScalar(w), ev = vertex(q + 3).sub(p0).divideScalar(h);
+    const left = new Set<number>();
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const color = texelHex(image, Math.floor(u0 + Math.sign(u1 - u0) * (i + 0.5)), Math.floor(v0 + Math.sign(v1 - v0) * (j + 0.5)));
+      if (color !== null && colors(color)) left.add(j * w + i);
+    }
+    while (left.size) {
+      const queue = [left.values().next().value!], cells: number[] = [];
+      left.delete(queue[0]!);
+      for (let k = queue.pop(); k !== undefined; k = queue.pop()) {
+        cells.push(k);
+        for (const next of [k % w ? k - 1 : -1, k % w < w - 1 ? k + 1 : -1, k - w, k + w]) if (left.delete(next)) queue.push(next);
+      }
+      const [is, js] = [cells.map((k) => k % w), cells.map((k) => Math.floor(k / w))];
+      const [i0, i1, j0, j1] = [Math.min(...is), Math.max(...is) + 1, Math.min(...js), Math.max(...js) + 1];
+      // 两三个像素的碎点不是眼睛
+      if (cells.length < 5) continue;
+      spots.push({ center: p0.clone().addScaledVector(eu, (i0 + i1) / 2).addScaledVector(ev, (j0 + j1) / 2), u: eu.clone(), v: ev.clone(), normal: new THREE.Vector3().fromBufferAttribute(nor, q), w: i1 - i0, h: j1 - j0 });
+    }
+  }
+  return spots;
+};
+/** 把几种颜色换成一种（眼珠子挪走，留下眼白） */
+export const repaint = (image: Png, from: ReadonlySet<number>, to: number): Png => {
+  const px = new Uint8Array(image.px);
+  for (let i = 0; i < px.length; i += 4) if (from.has((px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!)) px.set([to >> 16, (to >> 8) & 255, to & 255], i);
+  return { ...image, px };
+};
+
 /** 贴图皮肤：贴图受光，几何里带 glow 的像素再自己发光（眼睛、喉咙）；没有 glow 的几何也能用，当 0 */
 export const makeSkinMaterial = (map: THREE.Texture): GlowMaterial => {
   const glow = { value: 0 }, tint = { value: new THREE.Vector4(1, 1, 1, 0) };

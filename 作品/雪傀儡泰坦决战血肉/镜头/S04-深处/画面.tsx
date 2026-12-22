@@ -14,7 +14,8 @@ const picture: ShotPicture = {
     const x = walkX(clock, beatAt(4));
     return (
       <>
-        <Hero at={[x, 0, ground(Math.floor(x), 0)]} yaw={90} pose={walkPose(clock.film)} gain={1.15} />
+        {/* 路上有半坑，照着落脚第 4 拍整只掉出画外；脚本来就拍不到，一直走平 */}
+        <Hero at={[x, 0, 0]} yaw={90} pose={walkPose(clock.film)} gain={1.15} />
         <DeepScene film={clock.film} frame={frame} heroX={x} ground={ground} />
       </>
     );

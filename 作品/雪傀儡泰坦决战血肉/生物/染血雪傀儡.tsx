@@ -82,12 +82,12 @@ const paintBody = (seed: number): Png => {
     });
   paint(lower, 0, 0.73, 0.16 + 0.1 * hash2(seed, 4));
   paint(upper, 0.7, 0.6, 0.12 + 0.16 * hash2(seed, 5));
-  // 枝条：烂成暗褐色，隔几节缠一圈肉
+  // 枝条：渗着血的木头，隔几节缠一圈肉。黑地里全靠它看出手在干什么，别压暗
   for (let y = 0; y < 4; y++) for (let x = 32; x < 60; x++) {
     const i = (y * source.w + x) * 4;
     if (px[i + 3]! < 128) continue;
     const wrapped = hash2(x >> 1, seed, 7) > 0.62;
-    const c = wrapped ? texelHex(flesh, x, y)! : scaleHex((px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!, 0.55);
+    const c = wrapped ? texelHex(flesh, x, y)! : blendHex((px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!, 0xd98a6a, 0.45);
     px.set([c >> 16, (c >> 8) & 255, c & 255], i);
   }
   return { ...source, px };
@@ -140,8 +140,8 @@ const rottenPumpkin = (seed: number) => {
   return { rind: rind.geometry(pumpkinCell, origin, paint), core: core.geometry(pumpkinCell, origin) };
 };
 
-/** 一块瘤子：圆角的肉疙瘩，有的上面裂着一道缝，里头发红 */
-const tumor = (size: number, seed: number) => {
+/** 一块瘤子：圆角的肉疙瘩，有的上面裂着一道缝，里头发红。fresh 是颜色提亮几倍 */
+const tumor = (size: number, seed: number, fresh = 1) => {
   const flesh = png(malignantFlesh);
   const v = makeVoxels(), lumpy = noise3(seed * 7 + 2);
   const r = size / 2;
@@ -149,9 +149,18 @@ const tumor = (size: number, seed: number) => {
     const [dx, dy, dz] = [(x + 0.5 - r) / r, (y + 0.5 - r) / r, (z + 0.5 - r) / r];
     if (dx ** 4 + dy ** 4 + dz ** 4 > 0.95 + 0.5 * lumpy(x / 3, y / 3, z / 3)) continue;
     const slit = seed % 3 === 0 && Math.abs(x + 0.5 - r) < 0.9 && Math.abs(dz) < 0.55 && dy < -0.5;
-    v.set(x, y, z, slit ? 0xff3326 : scaleHex(texelHex(flesh, x + seed * 5, z + y * 2)!, dz > 0.4 ? 1.1 : dz < -0.4 ? 0.7 : 0.95), slit ? 0.9 : 0);
+    v.set(x, y, z, slit ? 0xff3326 : scaleHex(texelHex(flesh, x + seed * 5, z + y * 2)!, fresh * (dz > 0.4 ? 1.1 : dz < -0.4 ? 0.7 : 0.95)), slit ? 0.9 : 0);
   }
   return v.geometry(m, [-r * m, -r * m, -r * m]);
+};
+
+const lumpCache = new Map<string, THREE.BufferGeometry>();
+/** 单独一团鲜肉：甩出去的血肉球，黑地里要看得见，比身上的瘤子亮。at 是中心，size 是直径几像素 */
+export const FleshLump: React.FC<{ at: V3; turn: THREE.Quaternion; size?: number; seed?: number; scale?: number }> = ({ at, turn, size = 9, seed = 6, scale = 1 }) => {
+  const key = `${size}|${seed}`;
+  let geometry = lumpCache.get(key);
+  if (!geometry) lumpCache.set(key, (geometry = tumor(size, seed, 1.9)));
+  return <mesh geometry={geometry} material={plainGlowMaterial()} position={at} quaternion={turn} scale={scale} castShadow receiveShadow />;
 };
 
 type Hung = { at: V3; size: number; turn: number; seed: number };
@@ -208,53 +217,91 @@ const FleshStrand: React.FC<{ strand: Strand; film: number; flip: boolean }> = (
   return <group position={strand.at}>{draw(0)}</group>;
 };
 
-type Limb = { raise: number; swing: number };
-type BodyProps = {
-  at: V3;
-  yaw: number;
-  scale: number;
-  skin: THREE.Material;
-  /** 度，意思同主角的姿势：下身、上身、头各自再歪多少 */
-  roll: V3;
-  pitch: V3;
+/** 一只的姿势，角度都是度，意思同主角的姿势（角色/姿势.ts）。胳膊：raise 从水平往上抬、swing 往前摆 */
+export type VictimPose = {
+  /** 摆动剩几成 */
+  groove: number;
+  /** 整只绕底边倒下去：往前、往自己左边 */
+  fall: number;
+  topple: number;
+  /** 下身和上身各往左歪、往前弯，上身拧 */
+  roll: number;
+  pitch: number;
+  twist: number;
+  /** 头：往左歪、低头、往自己左边转 */
+  headRoll: number;
+  headPitch: number;
   headYaw: number;
+  raiseL: number;
+  swingL: number;
+  raiseR: number;
+  swingR: number;
   squash: number;
-  left: Limb | null;
-  right: Limb | null;
-  onLower: React.ReactNode;
-  onUpper: React.ReactNode;
-  children: React.ReactNode;
 };
-const Body: React.FC<BodyProps> = ({ at, yaw, scale, skin, roll, pitch, headYaw, squash, left, right, onLower, onUpper, children }) => {
+const victimRests = new Map<number, VictimPose>();
+/** 没轮到演的时候：骨头架子塌了似的，站着就歪，头耷拉着，胳膊一高一低，每只不同 */
+export const victimRest = (seed: number): VictimPose => {
+  let rest = victimRests.get(seed);
+  if (!rest) {
+    const slump = (hash2(seed, 23) - 0.5) * 8;
+    rest = { groove: 1, fall: 0, topple: 0, roll: slump * 0.5, pitch: 3, twist: 0, headRoll: slump, headPitch: 4 + 9 * hash2(seed, 24), headYaw: 0, raiseL: -52 + 26 * hash2(seed, 25), swingL: 18 + 26 * hash2(seed, 26), raiseR: -52 + 26 * hash2(seed, 27), swingR: 18 + 26 * hash2(seed, 28), squash: 0 };
+    victimRests.set(seed, rest);
+  }
+  return rest;
+};
+/** 下身半宽：倒的时候绕这条底边翻 */
+const foot = 5.5 * m;
+type BodyProps = { at: V3; yaw: number; scale: number; skin: THREE.Material; pose: VictimPose; missing: { left: boolean; right: boolean }; onLower: React.ReactNode; onUpper: React.ReactNode; children: React.ReactNode };
+const Body: React.FC<BodyProps> = ({ at, yaw, scale, skin, pose: p, missing, onLower, onUpper, children }) => {
   const g = bodyBoxes();
-  const tall = 1 + squash, wide = 1 / Math.sqrt(tall);
-  const side = Math.tan(rad(roll[0])), ahead = Math.tan(rad(pitch[0])), top = 11.4 * m;
+  const tall = 1 + p.squash, wide = 1 / Math.sqrt(tall);
+  // 下身斜着错开，上身再接着歪
+  const side = Math.tan(rad(p.roll * 0.5)), ahead = Math.tan(rad(p.pitch * 0.4)), top = 11.4 * m;
+  const pivot: V3 = [Math.sign(p.topple) * foot, -Math.sign(p.fall) * foot, 0];
+  const limb = (sign: 1 | -1, raise: number, swing: number) => (
+    <group position={[sign * 4.2 * m, 0, 7.4 * m]} rotation={[0, 0, sign > 0 ? rad(-swing) : Math.PI + rad(swing)]}>
+      <mesh geometry={g.arm} material={skin} rotation={[0, rad(-raise), 0]} castShadow receiveShadow />
+    </group>
+  );
   return (
     <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
-      <group scale={[wide, wide, tall]}>
-        <group matrixAutoUpdate={false} matrix={new THREE.Matrix4().set(1, 0, side, 0, 0, 1, -ahead, 0, 0, 0, 1, 0, 0, 0, 0, 1)}>
-          <mesh geometry={g.lower} material={skin} castShadow receiveShadow />
-          {onLower}
-        </group>
-        <group position={[side * top, -ahead * top, top]} rotation={[rad(pitch[0] + pitch[1]), rad(roll[0] + roll[1]), 0]}>
-          <mesh geometry={g.upper} material={skin} castShadow receiveShadow />
-          {onUpper}
-          {left && (
-            <group position={[4.2 * m, 0, 7.4 * m]} rotation={[0, 0, rad(-left.swing)]}>
-              <mesh geometry={g.arm} material={skin} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
+      <group position={pivot} rotation={[rad(p.fall), rad(p.topple), 0]}>
+        <group position={[-pivot[0], -pivot[1], 0]} scale={[wide, wide, tall]}>
+          <group matrixAutoUpdate={false} matrix={new THREE.Matrix4().set(1, 0, side, 0, 0, 1, -ahead, 0, 0, 0, 1, 0, 0, 0, 0, 1)}>
+            <mesh geometry={g.lower} material={skin} castShadow receiveShadow />
+            {onLower}
+          </group>
+          <group position={[side * top, -ahead * top, top]} rotation={[rad(p.pitch), rad(p.roll), rad(p.twist), 'ZXY']}>
+            <mesh geometry={g.upper} material={skin} castShadow receiveShadow />
+            {onUpper}
+            {!missing.left && limb(1, p.raiseL, p.swingL)}
+            {!missing.right && limb(-1, p.raiseR, p.swingR)}
+            <group position={[0, 0, 9 * m]} rotation={[rad(p.headPitch), rad(p.headRoll), rad(p.headYaw), 'ZXY']}>
+              {children}
             </group>
-          )}
-          {right && (
-            <group position={[-4.2 * m, 0, 7.4 * m]} rotation={[0, 0, Math.PI + rad(right.swing)]}>
-              <mesh geometry={g.arm} material={skin} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
-            </group>
-          )}
-          <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(headYaw), 'ZXY']}>
-            {children}
           </group>
         </group>
       </group>
     </group>
+  );
+};
+
+/** 单独一颗烂南瓜头（掉下来滚到脚边的那颗）：at 是底面中心，turn 是绕自己中心转成什么样 */
+export const RottenHead: React.FC<{ seed: number; at: V3; turn: THREE.Quaternion; scale?: number; glow?: number; ink?: number }> = ({ seed, at, turn, scale = 1, glow = 1, ink = 6 }) => {
+  const victim = useMemo(() => victimOf(seed), [seed]);
+  const light = useMemo(() => makeGlowMaterial(), []);
+  useEffect(() => () => light.material.dispose(), [light]);
+  light.glow.value = glow;
+  const half = 5 * m * scale;
+  return (
+    <Ink id={ink} weight={1} reach={2}>
+      <group position={[at[0], at[1], at[2] + half]} quaternion={turn}>
+        <group position={[0, 0, -half]} scale={scale}>
+          <mesh geometry={victim.rind} material={plainGlowMaterial()} castShadow receiveShadow />
+          <mesh geometry={victim.core} material={light.material} />
+        </group>
+      </group>
+    </Ink>
   );
 };
 
@@ -269,23 +316,33 @@ export type VictimProps = {
   seed?: number;
   groove?: number;
   flip?: boolean;
-  /** 头往一边歪几度（S07 前两拍一起歪头），加在摆动上面 */
-  tilt?: number;
-  headYaw?: number;
+  /** 演到哪个姿势（戏.ts 的 perform，底子用 victimRest）；不给就站着晃 */
+  pose?: VictimPose;
+  /** 哪条胳膊没了，默认照 seed */
+  missing?: { left: boolean; right: boolean };
+  /** 头还在不在脖子上 */
+  headless?: boolean;
   /** 刻孔里的红光，1 = 平常，2 = 很亮 */
   eyes?: number;
   ink?: number;
 };
 
-export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, tilt = 0, headYaw = 0, eyes = 1, ink = 6 }) => {
+export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, pose = victimRest(seed), missing, headless = false, eyes = 1, ink = 6 }) => {
   const victim = useMemo(() => victimOf(seed), [seed]);
   const glow = useMemo(() => makeGlowMaterial(), []);
   useEffect(() => () => glow.material.dispose(), [glow]);
-  const delay = 0.04 * hash2(seed, 21), own = groove * lerp(0.85, 1.2, hash2(seed, 22));
+  const delay = 0.04 * hash2(seed, 21), own = groove * pose.groove * lerp(0.85, 1.2, hash2(seed, 22));
   glow.glow.value = eyes * (0.62 + 0.4 * beatPulse(film - delay, 3));
   const a = sway(film, { delay, flip }) * own, h = sway(film, { delay: delay + 0.08, flip, overshoot: 0.3 }) * own;
-  // 骨头架子塌了似的：站着就歪，头耷拉着，胳膊一高一低
-  const slump = (hash2(seed, 23) - 0.5) * 8, droop = 4 + 9 * hash2(seed, 24);
+  const now: VictimPose = {
+    ...pose,
+    roll: pose.roll + a * 8,
+    headRoll: pose.headRoll + h * 6,
+    headPitch: pose.headPitch + 7 * own * beatPulse(film - delay, 4),
+    raiseL: pose.raiseL + a * 8,
+    raiseR: pose.raiseR - a * 8,
+    squash: pose.squash + beatSquash(film, 0.06 * own, delay),
+  };
   const lump = (part: Hung & { geometry: THREE.BufferGeometry }, i: number) => (
     <mesh key={part.seed} geometry={part.geometry} material={plainGlowMaterial()} position={part.at} rotation={[0, 0, rad(part.turn)]} scale={1 + 0.16 * own * beatPulse(film - delay - 0.025 * (i % 4), 5)} castShadow receiveShadow />
   );
@@ -296,12 +353,8 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
         yaw={yaw}
         scale={scale}
         skin={victim.skin}
-        roll={[a * 4.5, a * 4 + slump * 0.5, h * 6 + slump + tilt]}
-        pitch={[2, 3, droop + 7 * beatPulse(film - delay, 4)]}
-        headYaw={headYaw}
-        squash={beatSquash(film, 0.06 * own, delay)}
-        left={victim.missing.left ? null : { raise: -52 + 26 * hash2(seed, 25) + a * 8, swing: 18 + 26 * hash2(seed, 26) }}
-        right={victim.missing.right ? null : { raise: -52 + 26 * hash2(seed, 27) - a * 8, swing: -18 - 26 * hash2(seed, 28) }}
+        pose={now}
+        missing={missing ?? victim.missing}
         onLower={victim.lowerLumps.map(lump)}
         onUpper={
           <>
@@ -312,8 +365,12 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
           </>
         }
       >
-        <mesh geometry={victim.rind} material={plainGlowMaterial()} castShadow receiveShadow />
-        <mesh geometry={victim.core} material={glow.material} />
+        {!headless && (
+          <>
+            <mesh geometry={victim.rind} material={plainGlowMaterial()} castShadow receiveShadow />
+            <mesh geometry={victim.core} material={glow.material} />
+          </>
+        )}
       </Body>
     </Ink>
   );

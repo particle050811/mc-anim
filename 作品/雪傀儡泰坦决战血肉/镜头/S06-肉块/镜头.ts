@@ -12,9 +12,9 @@ export default defineShot({
   bar: 6,
   beats: 4,
   terrain: fleshLand,
-  stage: stages.standoff,
+  stage: stages.faceoff,
   frame: (clock) => ({
     cam: faceCam(clock, { hits: [beatAt(6, 3)], shake: 0.05 }),
-    look: flashIn(lightGiant(mixLook(faceLook(), { sun: { dir: [-0.8, 0.5, 0.35], strength: 0.62 } }), clock.film, beatAt(6, 3)), clock.sec, { hold: 0.17, fade: 0.4 }),
+    look: flashIn(lightGiant(mixLook(faceLook(0.8), { sun: { dir: [-0.8, 0.5, 0.35], strength: 0.62 } }), clock.film, beatAt(6, 3)), clock.sec, { hold: 0.17, fade: 0.22 }),
   }),
 });

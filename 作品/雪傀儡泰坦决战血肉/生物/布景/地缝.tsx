@@ -8,11 +8,12 @@ import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
 import { SnowGolem } from '../../角色/雪傀儡.tsx';
-import { beatPulse, beatsAt } from '../../手书/节拍.ts';
+import { beatPulse, beatSec, beatsAt } from '../../手书/节拍.ts';
 import { sway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
 import type { ShotFrame } from '../../手书/镜头.ts';
-import { Swarm } from '../方块群.tsx';
+import { Splash, Swarm } from '../方块群.tsx';
+import { beatIn, perform, type Cue } from '../戏.ts';
 import { Sprouts, type Sprout } from '../血肉植被.tsx';
 import { fleshSkin, frostSkin, frostTile, frostTileCount, tileCount, tileOf } from '../肉皮.ts';
 import { Spores } from '../孢子.tsx';
@@ -119,6 +120,7 @@ const sprouts: readonly Sprout[] = [
 ];
 /** 从肉壁上垂下来的筋：起点、几节 */
 const cords: readonly (readonly [number, number, number, number])[] = [[-2.1, 1.2, 2.6, 7], [-2.5, 2.8, 3.2, 9], [-1.9, 4.2, 3.4, 8], [0.7, 3.6, 3.5, 6], [-2.2, -0.9, 2.5, 5], [1.4, 5.4, 3.3, 7]];
+const powder = new THREE.Color('#f4f9ff');
 const cordColors = ['#3d0b1a', '#5d162b', '#8a2a44'].map((c) => new THREE.Color(c));
 
 export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film, frame }) => {
@@ -154,19 +156,66 @@ export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film,
   );
 };
 
-/**
- * 主角歪倒在雪堆里：整只往画面右边翻过去，枕着右边那堆雪，下半身埋住。twitch 那一拍头动一下（分镜第 3 拍）。
- * 角色组件的 roll 是脚不动、逐节歪，倒不下去，所以在外面整只转。
- */
-export const FallenHero: React.FC<{ film: number; twitch: number }> = ({ film, twitch }) => {
-  const t = film - twitch;
-  const jerk = smoothstep(0, 0.14, t) * (0.4 + 0.6 * Math.exp(-3.2 * t) * Math.cos(t * 11));
-  const breath = 0.6 * Math.sin((beatsAt(film) / 4) * Math.PI);
-  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [2, 6 + breath, 12 - 14 * jerk], pitch: [-3, 3, 12 - 12 * jerk], headYaw: -8 + 8 * jerk, left: { raise: 6, swing: 62 }, right: { raise: -48 + 3 * jerk, swing: 30 } };
+// ---------- 主角 ----------
+/** tip 是整只往画面右边倒下去几度，lie 是躺着的样子；头和两条手的意思同角色姿势；shake 是使劲时的抖 */
+type FallPose = { tip: number; roll: number; headRoll: number; headPitch: number; headYaw: number; raiseL: number; swingL: number; raiseR: number; swingR: number; shake: number; squash: number };
+const lie: FallPose = { tip: 56, roll: 6, headRoll: 14, headPitch: 14, headYaw: -8, raiseL: 6, swingL: 62, raiseR: -48, swingR: 30, shake: 0, squash: 0 };
+/** 抽一下，撑一下，没撑起来：第 2 拍整个一抽；第 3 拍左手杵着地把身子撑起来、抬头看光，越撑越抖；第 4 拍手一滑，摔回去 */
+const struggle: readonly Cue<FallPose>[] = [
+  [2, { tip: 51, roll: 0, headRoll: -4, headPitch: 2, raiseR: 4, swingR: 58 }, { lead: 0.12, wind: 0, over: 0.3 }],
+  [2.34, { tip: 56, roll: 6, headRoll: 14, headPitch: 15, raiseR: -46, swingR: 34 }, { lead: 0.24, soft: true }],
+  [2.6, { raiseL: -30, swingL: 24 }, { lead: 0.24, soft: true }],
+  [3, { tip: 32, roll: -3, headRoll: -20, headPitch: -16, headYaw: 10, raiseL: -60, swingL: 4, raiseR: -12, swingR: 52 }, { lead: 0.4, wind: 0.1, over: 0.12 }],
+  [3.62, { tip: 28, shake: 1, headRoll: -24, headPitch: -20 }, { lead: 0.5, soft: true }],
+  [3.8, { raiseL: -20, swingL: 46 }, { lead: 0.1, wind: 0 }],
+  [4, { tip: 60, roll: 9, headRoll: 24, headPitch: 22, headYaw: -10, raiseL: 8, swingL: 66, raiseR: 26, swingR: 40, shake: 0, squash: -0.07 }, { lead: 0.24, wind: 0, over: 0.14 }],
+  [4.5, { tip: 57, headRoll: 16, headPitch: 18, raiseR: -46, swingR: 32, squash: 0 }, { lead: 0.44, soft: true }],
+];
+const fallAt = (film: number, start: number) => perform(lie, struggle, beatIn(film, start));
+/** 撑起来几成，心跟着它往上让 */
+export const headLift = (film: number, start: number) => clamp01((lie.tip - fallAt(film, start).tip) / 26);
+/** 歪倒在雪堆里，枕着右边那堆雪，下半身埋住。角色组件的 roll 是脚不动、逐节歪，倒不下去，所以在外面整只转。start 是第 1 拍 */
+export const FallenHero: React.FC<{ film: number; start: number }> = ({ film, start }) => {
+  const p = fallAt(film, start), breath = 0.8 * Math.sin((beatsAt(film) / 4) * Math.PI), quiver = p.shake * Math.sin(film * 62);
+  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = {
+    roll: [2, p.roll + breath + 1.2 * quiver, p.headRoll - 2 * quiver],
+    pitch: [-3, 3, p.headPitch + 1.4 * quiver],
+    headYaw: p.headYaw,
+    squash: p.squash,
+    left: { raise: p.raiseL + 2.5 * quiver, swing: p.swingL },
+    right: { raise: p.raiseR, swing: p.swingR },
+  };
   return (
-    <group position={[-0.3, 0.02, 0.04]} rotation={[0, rad(56), 0]}>
+    <group position={[-0.3, 0.02, 0.04]} rotation={[0, rad(p.tip + quiver), 0]}>
       <SnowGolem at={[-0.34, 0, 0]} yaw={16} pose={pose} hurt={{ crack: true, bite: true }} />
     </group>
+  );
+};
+/** 身子一动，积在南瓜和肩上的雪扑簌簌掉下来：抽的时候一点，撑起来的时候一大把 */
+export const ShakenSnow: React.FC<{ film: number; start: number }> = ({ film, start }) => {
+  const turn = new THREE.Quaternion(), axis = new THREE.Vector3(), beat = beatIn(film, start);
+  return (
+    <Ink id={6} weight={0.5} reach={1.5}>
+      <Swarm
+        max={80}
+        write={(put) => {
+          for (const [at, count, x, z] of [[2, 18, 0.72, 1.2], [3, 46, 0.45, 1.5]] as const) {
+            const t = (beat - at) * beatSec + 0.05;
+            if (t < 0 || t > 1) continue;
+            for (let i = 0; i < count; i++) {
+              const r = (k: number) => hash2(i, 733 + at, k), late = 0.14 * r(1), s = t - late;
+              if (s < 0) continue;
+              const p = [x + (r(2) - 0.5) * 0.75 + (r(3) - 0.35) * 0.9 * s, -0.12 + (r(4) - 0.5) * 0.6 - 0.7 * r(5) * s, z - 0.25 * r(6) + (0.5 + 1.1 * r(7)) * s - 4.6 * s * s];
+              if (p[2]! < 0.35) continue;
+              axis.set(r(8) - 0.5, r(9) - 0.5, r(10) - 0.5).normalize();
+              put(p, lerp(0.025, 0.075, r(11) ** 2), powder, turn.setFromAxisAngle(axis, 6 * r(12) + 7 * s));
+            }
+          }
+        }}
+      />
+      {/* 摔回雪堆里，溅起来一圈 */}
+      <Splash at={[0.78, -0.1, 0.45]} sec={(beat - 4) * beatSec} count={56} dir={[0.1, -0.3, 1]} wide={1.1} speed={[0.9, 3]} size={[0.025, 0.085]} gravity={7} floor={0.32} life={0.8} colors={[powder]} from={0.35} seed={4} />
+    </Ink>
   );
 };
 /** 半颗心一闪一闪用的节奏：0～1 */

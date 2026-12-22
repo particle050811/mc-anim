@@ -1,18 +1,19 @@
 // 血肉块：小的用 Biomancy 原模型（嘴凹进去、牙凸出来、眼珠鼓出来），随拍压扁再弹起；大的是一只十米高的原始血肉块，
 // 按半米的格子重新搭（原模型只有 16 像素宽，放到十米一个像素有六十厘米，糊成一片），嘴是一圈会收放的唇肉，里头四圈牙。
-// 都只压扁、拉长、斜着晃，底面一直贴着地，不跳不飘。朝向同角色/雪傀儡.tsx：yaw 0 = 朝 −y。
+// 站着的时候只压扁、拉长、斜着晃，底面贴着地；只有自己的戏里写了蹦（戏.ts 的 leap）才离地。朝向同角色/雪傀儡.tsx：yaw 0 = 朝 −y。
+// 长眼的那种眼珠子会转：贴图上的瞳孔抹成眼白，另放一颗能挪的。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, rad } from '@engine/core/数学.ts';
+import { clamp, clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { boneEuler, boneGeometry, type BedrockBone } from '@engine/model/基岩骨骼.ts';
 import { png } from '@engine/model/贴图.ts';
 import { pixelTexture } from '../角色/像素箱.ts';
-import { beatPulse } from '../手书/节拍.ts';
+import { beatPulse, beatsAt } from '../手书/节拍.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
-import { eyeRed, fleshPalette, makeSkinMaterial, reliefGeometry, type Relief } from './浮雕.ts';
+import { eyeRed, findSpots, fleshPalette, makeSkinMaterial, reliefGeometry, repaint, type Relief, type Spot } from './浮雕.ts';
 import { blendHex, makeGlowMaterial, makeVoxels, noise3, plainGlowMaterial, scaleHex, type Voxels } from './像素体.ts';
 import { front, maw } from './补光.ts';
 import { fleshSkin, tileCount, tileOf } from './肉皮.ts';
@@ -25,7 +26,7 @@ import watcherTexture from 'asset:贴图/血肉方块/flesh_blob_watcher';
 // ---------- 小血肉块 ----------
 export type BlobSkin = 'primordial' | 'hostile' | 'watcher';
 type BlobPart = { name: string; geometry: THREE.BufferGeometry; pivot: V3 };
-type BlobRig = { map: THREE.Texture; body: BlobPart; turn: THREE.Euler; lumps: BlobPart[] };
+type BlobRig = { map: THREE.Texture; body: BlobPart; turn: THREE.Euler; lumps: BlobPart[]; eyes: (Spot & { pivot: V3 })[] };
 
 const blobRelief = (color: number, x: number, y: number): Relief | null => {
   if (fleshPalette.bone.has(color)) return { rise: 1.1 };
@@ -40,18 +41,42 @@ const blobRigs = new Map<BlobSkin, BlobRig>();
 const blobRigOf = (skin: BlobSkin) => {
   let rig = blobRigs.get(skin);
   if (rig) return rig;
-  const image = png(skin === 'hostile' ? hostileTexture : skin === 'watcher' ? watcherTexture : primordialTexture);
+  const painted = png(skin === 'hostile' ? hostileTexture : skin === 'watcher' ? watcherTexture : primordialTexture);
+  const image = repaint(painted, fleshPalette.pupil, 0xebe7e7), eyes: BlobRig['eyes'] = [];
   const model = blobModel as unknown as { texW: number; texH: number; bones: BedrockBone[] };
   const parts = model.bones.flatMap((bone): BlobPart[] => {
     const flat = boneGeometry(bone, model.texW, model.texH);
-    return flat ? [{ name: bone.name, geometry: reliefGeometry(flat, image, 1, blobRelief), pivot: [-bone.pivot[0], bone.pivot[1], bone.pivot[2]] }] : [];
+    if (!flat) return [];
+    const pivot: V3 = [-bone.pivot[0], bone.pivot[1], bone.pivot[2]];
+    if (skin === 'watcher') eyes.push(...findSpots(flat, painted, (color) => fleshPalette.eyeWhite.has(color) || fleshPalette.pupil.has(color)).map((spot) => ({ ...spot, pivot })));
+    return [{ name: bone.name, geometry: reliefGeometry(flat, image, 1, blobRelief), pivot }];
   });
   const body = parts.find((part) => part.name === 'body')!;
   const turn = boneEuler(model.bones.find((bone) => bone.name === 'body')!.rotation ?? [0, 0, 0]);
-  rig = { map: pixelTexture(image), body, turn, lumps: parts.filter((part) => part !== body) };
+  rig = { map: pixelTexture(image), body, turn, lumps: parts.filter((part) => part !== body), eyes };
   blobRigs.set(skin, rig);
   return rig;
 };
+
+export type BlobPose = {
+  /** 摆动剩几成 */
+  groove: number;
+  /** 竖向压扁（负）或拉长 */
+  squash: number;
+  /** 每高 1 米往正面、往左探出去几米 */
+  lean: number;
+  side: number;
+  /** 拧几度 */
+  twist: number;
+  /** 离地几米、往前走了几米 */
+  hop: number;
+  ahead: number;
+  /** 眼珠盯住 gazeAt 几成：0 = 各看各的乱转，1 = 全盯着 */
+  stare: number;
+  /** 喉咙多亮几倍 */
+  flare: number;
+};
+export const blobRest: BlobPose = { groove: 1, squash: 0, lean: 0, side: 0, twist: 0, hop: 0, ahead: 0, stare: 0, flare: 0 };
 
 export type BlobProps = {
   skin?: BlobSkin;
@@ -70,26 +95,49 @@ export type BlobProps = {
   ink?: number;
   /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
   inkReach?: number;
+  /** 演到哪个姿势：戏.ts 的 perform、leap */
+  pose?: Partial<BlobPose>;
+  /** 盯着场景里哪一点 */
+  gazeAt?: V3;
 };
 
-export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, eyes = 0, ink = 6, inkReach = 2 }) => {
+const iris = new THREE.MeshBasicMaterial({ color: '#0b0204' }), irisBox = new THREE.BoxGeometry(1, 1, 1);
+export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, eyes = 0, ink = 6, inkReach = 2, pose, gazeAt }) => {
   const rig = useMemo(() => blobRigOf(skin), [skin]);
   const paint = useMemo(() => makeSkinMaterial(rig.map), [rig]);
   useEffect(() => () => paint.material.dispose(), [paint]);
-  paint.glow.value = eyes;
+  const p: BlobPose = { ...blobRest, ...pose };
+  paint.glow.value = eyes * (1 + p.flare);
   paint.tint.value.copy(eyeRed);
 
-  const own = groove * lerp(0.85, 1.2, hash2(seed, 1));
+  const own = Math.max(1e-3, groove * p.groove * lerp(0.85, 1.2, hash2(seed, 1)));
   const delay = 0.04 * hash2(seed, 2);
   const s = sway(film, { delay, lead: lerp(0.38, 0.5, hash2(seed, 3)), flip, overshoot: 0.24 }) * own;
   // 甩过中线时拉长，拍上落定时拍扁
-  const q = 1 + beatSquash(film, 0.24 * own, delay) + 0.1 * own * (1 - Math.min(1, Math.abs(s / own)));
+  const q = Math.max(0.35, 1 + beatSquash(film, 0.24 * own, delay) + 0.1 * own * (1 - Math.min(1, Math.abs(s / own))) + p.squash);
   const w = 1 / Math.sqrt(q);
-  const lean = 0.26 * s;
-  const jelly = new THREE.Matrix4().set(w, -lean, 0, 0, 0, q, 0, 0, 0, 0.05 * (q - 1), w, 0, 0, 0, 0, 1);
+  const jelly = new THREE.Matrix4().set(w, -0.26 * s - p.side, 0, 0, 0, q, 0, 0, 0, 0.05 * (q - 1) - p.lean, w, 0, 0, 0, 0, 1);
+  const facing = rad(yaw), face = rad(yaw + p.twist);
+  const place: V3 = [at[0] + Math.sin(facing) * p.ahead, at[1] - Math.cos(facing) * p.ahead, at[2] + p.hop];
+
+  // 眼珠：乱看的时候每只各隔半拍多换一个方向，盯人的时候一只接一只转过来
+  const local = new THREE.Vector3();
+  if (gazeAt) {
+    const model = new THREE.Matrix4().makeRotationZ(face).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, 0, Math.PI, 'ZYX'))).multiply(new THREE.Matrix4().makeRotationFromEuler(rig.turn));
+    local.set(gazeAt[0] - place[0], gazeAt[1] - place[1], gazeAt[2] - place[2] - 0.5 * scale).normalize().transformDirection(model.invert());
+  }
+  const pupils = rig.eyes.map((eye, i) => {
+    const t = beatsAt(film) * lerp(1.1, 1.9, hash2(i, seed, 61)) + hash2(i, seed, 62), k = Math.floor(t), ease = smoothstep(0, 0.16, t - k);
+    const roam = (axis: number) => lerp(hash2(k - 1, i * 7 + axis, seed + 63), hash2(k, i * 7 + axis, seed + 63), ease) * 2 - 1;
+    const locked = clamp01(p.stare * (1 + 0.45 * rig.eyes.length) - 0.45 * i);
+    const [rx, ry] = [Math.max(0, eye.w / 2 - 1), Math.max(0, eye.h / 2 - 1)];
+    const [x, y] = [lerp(roam(1), clamp(local.dot(eye.u) * 2, -1, 1), locked) * rx, lerp(roam(2), clamp(local.dot(eye.v) * 2, -1, 1), locked) * ry];
+    const at3 = eye.center.clone().addScaledVector(eye.u, x).addScaledVector(eye.v, y).addScaledVector(eye.normal, 0.95).add(new THREE.Vector3(...eye.pivot));
+    return <mesh key={i} geometry={irisBox} material={iris} position={at3} scale={[0, 1, 2].map((c) => 0.35 + 1.75 * (1 - Math.abs(eye.normal.getComponent(c)))) as V3} />;
+  });
   return (
     <Ink id={ink} weight={1} reach={inkReach}>
-      <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
+      <group position={place} rotation={[0, 0, face]} scale={scale}>
         <group rotation={[Math.PI / 2, 0, Math.PI, 'ZYX']} scale={1 / 16}>
           <group matrixAutoUpdate={false} matrix={jelly}>
             <group rotation={rig.turn}>
@@ -97,6 +145,7 @@ export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, 
               {rig.lumps.map((part, i) => (
                 <mesh key={part.name} geometry={part.geometry} material={paint.material} position={part.pivot} scale={1 + 0.2 * own * beatPulse(film - delay - 0.025 * (i % 4), 5)} castShadow receiveShadow />
               ))}
+              {pupils}
             </group>
           </group>
         </group>
@@ -189,7 +238,7 @@ const gullet = () => {
     const r = Math.hypot(i + 0.5, k + 0.5);
     if (r > 9) continue;
     const n = hash2(i, k, 5), hot = clamp01(1.1 - r / 9 + 0.3 * (n - 0.5));
-    v.set(i, Math.round(hot * -2), k, blendHex(0x3a0510, 0xff3a3a, hot), 0.15 + 1.5 * hot ** 2);
+    v.set(i, Math.round(hot * -2), k, blendHex(blendHex(0x3a0510, 0xff3a2a, Math.min(1, hot * 1.25)), 0xffd2a0, clamp01((hot - 0.62) / 0.4)), 0.15 + 1.5 * hot ** 2);
   }
   return v.geometry(0.25);
 };
@@ -228,21 +277,25 @@ export type GiantBlobProps = {
   mouth?: number;
   groove?: number;
   flip?: boolean;
+  /** 往前扑：每高 1 米往正面多探出几米，负的是往后仰 */
+  lean?: number;
+  /** 吸气鼓起来几成 */
+  swell?: number;
   /** 喉咙里透出来的红光，1 = 平常 */
   throat?: number;
   ink?: number;
 };
 
-export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 1, film, mouth = 0, groove = 1, flip = false, throat = 1, ink = 14 }) => {
+export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 1, film, mouth = 0, groove = 1, flip = false, lean = 0, swell = 0, throat = 1, ink = 14 }) => {
   const r = useMemo(() => (giant ??= giantResources()), []);
   const glow = useMemo(() => makeGlowMaterial(), []);
   useEffect(() => () => glow.material.dispose(), [glow]);
   glow.glow.value = throat * (0.85 + 0.35 * beatPulse(film, 3));
   const s = sway(film, { flip, lead: 0.5, overshoot: 0.14 }) * groove;
   const q = 1 + beatSquash(film, 0.055 * groove) + 0.02 * (1 - Math.min(1, Math.abs(s)));
-  const w = 1 / Math.sqrt(q);
+  const w = (1 + 0.17 * swell) / Math.sqrt(q);
   // 顶上比底下多走出去的距离：十米高晃 ±0.7 米
-  const jelly = new THREE.Matrix4().set(w, 0, 0.07 * s, 0, 0, w, 0, 0, 0, 0, q, 0, 0, 0, 0, 1);
+  const jelly = new THREE.Matrix4().set(w, 0, 0.07 * s, 0, 0, w, -lean, 0, 0, 0, q * (1 + 0.07 * swell), 0, 0, 0, 0, 1);
   const inner = lerp(maw.shut, maw.open, mouth);
   const stretch = (maw.rim - inner) / (lipLength * lipCell);
   const chew = sway(film, { delay: 0.05, flip: !flip }) * groove;

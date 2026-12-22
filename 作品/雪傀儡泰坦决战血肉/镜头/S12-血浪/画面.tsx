@@ -1,22 +1,53 @@
-// S12 血浪：几十米高的血肉巨浪悬在它头顶合拢，它张开两条枝条手；第 3 拍砸下，全黑里红心碎成半颗。
-import { linearstep, smoothstep } from '@engine/core/数学.ts';
+// S12 血浪：血肉巨浪像一张嘴从它头顶合下来，浪上的眼睛、小嘴、牙、触手各干各的；它张开两条枝条手挡在前面。第 3 拍咬死，全黑里浮出一颗红心，第 4 拍碎成半颗。
+import { smoothstep } from '@engine/core/数学.ts';
+import type { V3 } from '@engine/core/坐标.ts';
 import { openArmsPose } from '../../角色/姿势.ts';
 import { Hearts } from '../../角色/红心.tsx';
 import type { ShotPicture } from '../../手书/放映.tsx';
+import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
+import { pointPath, Tentacle } from '../../血肉/触手.tsx';
 import { FleshWave } from '../../血肉/血浪.tsx';
 import { Hero } from '../主角.tsx';
-import { waveHit } from './镜头.ts';
+import { heartBreak, heartFrom, stand, waveHit, waveLunge, waveMotion } from './镜头.ts';
+
+const cut = beatAt(12);
+/** 从浪头上探下来的触手：沿浪宽的位置、多长、多粗、哪一刻探到、冲着主角的哪一边 */
+const feelers = [
+  { x: -11, long: 38, thick: 1.9, aimed: waveLunge + 0.02, to: [-3.2, 0.6, 1.6] },
+  { x: 9, long: 34, thick: 1.6, aimed: waveLunge + beatSec * 0.36, to: [3, 1.6, 3.4] },
+  { x: -25, long: 44, thick: 2.4, aimed: waveLunge + beatSec * 0.6, to: [-8, 3, 4] },
+  { x: 24, long: 42, thick: 2.1, aimed: waveLunge + beatSec * 0.18, to: [8, 2, 2.6] },
+] as const;
 
 const picture: ShotPicture = {
-  content: ({ clock: { film, sec } }) => (
-    <>
-      <Hero at={[0, 0, 0]} yaw={180} pose={openArmsPose(film, smoothstep(0, 0.3, sec))} />
-      <FleshWave film={film} at={[0, 58, -2]} width={150} height={44} progress={0.5 + 0.4 * linearstep(0, waveHit - (film - sec), sec) + 0.1 * smoothstep(waveHit - 0.12, waveHit, film)} />
-    </>
-  ),
+  content: ({ clock: { film, sec } }) => {
+    const { y, progress, bite } = waveMotion(film), pose = openArmsPose(film, smoothstep(0.02, 0.24, sec)), cringe = hitPulse(film, waveLunge, 0.2), brace = smoothstep(waveHit - 0.3, waveHit - 0.1, film);
+    const at: V3 = [stand[0], stand[1] + y, -2];
+    return (
+      <>
+        <Hero at={[stand[0], stand[1] - 0.25 * smoothstep(waveLunge - 0.1, waveLunge, film), 0]} yaw={180} pose={{ ...pose, pitch: [pose.pitch![0] - 5 * cringe + 5 * brace, pose.pitch![1] - 4 * cringe + 5 * brace, pose.pitch![2] - 8 * cringe], hop: 0.1 * Math.sin(Math.PI * smoothstep(waveLunge - 0.12, waveLunge, film)) }} />
+        <FleshWave
+          film={film} at={at} width={150} height={46} progress={progress} bite={bite} arms={5} crowd={1.5}
+          bare={(t) => smoothstep(0, 0.12, film - cut - 0.18 - 0.5 * t)}
+          watch={[0, -y, 3]} stare={(i) => smoothstep(-0.07, 0, film - cut - beatSec * [0.42, 1.18, 0.7, 1.42, 0.3, 0.95, 1.6, 0.55, 1.3][i % 9]!)}
+          limbs={(on) => feelers.map(({ x, long, thick, aimed, to }, i) => {
+            const root = on(x, -0.03, 1), target: V3 = [to[0], to[1] - y, to[2] + 2];
+            return <Tentacle key={i} film={film} ink={20 + i} seed={i * 5 + 2} radius={[thick, thick * 0.26]} cell={0.9} path={pointPath(film, root, { length: long, cell: 0.9, target, open: aimed - beatSec * 0.9, aimed, out: [i % 2 ? 0.3 : -0.3, -0.62, -0.66], turns: 1.1, phase: i * 0.27 })} belly={[0, -1, 0.2]} />;
+          })}
+        />
+      </>
+    );
+  },
   overlay: ({ clock: { film }, page }) => {
-    const t = film - waveHit - 0.2;
-    return t < 0 ? null : <Hearts film={film} hearts={[{ fill: 'half', shatter: Math.min(1, t / 0.75) }]} at={[page.width / 2, page.height / 2]} pixel={9} opacity={Math.min(1, t / 0.08)} />;
+    if (film < heartFrom) return null;
+    // 先是完整的一颗，一抽一抽地跳；第 4 拍碎掉半边，剩下半颗一闪一闪
+    const broken = film - heartBreak, fear = 2.5 * smoothstep(heartBreak - 0.25, heartBreak, film) * (broken < 0 ? 1 : 0), kick = hitPulse(film, heartBreak, 0.1);
+    return (
+      <Hearts
+        film={film} hearts={[{ fill: 'half', shatter: broken < 0 ? 0 : Math.min(1, broken / 0.62) }]} blink={broken > 0.3 ? 0.6 : 0} hop={broken < 0 ? 1.2 : 0.4}
+        at={[page.width / 2 + fear * Math.sin(film * 95) + 9 * kick * Math.sin(film * 120), page.height / 2 + 7 * kick]} pixel={13 * (1 + 0.18 * kick)} opacity={smoothstep(heartFrom, heartFrom + 0.07, film)}
+      />
+    );
   },
 };
 export default picture;

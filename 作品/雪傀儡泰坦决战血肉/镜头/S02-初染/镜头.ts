@@ -1,4 +1,5 @@
 // S02 初染：雪地爬出零星血肉脉络，天变粉紫。远处的血肉牛第 3 拍转过头来。
+import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clearSnow, mixLook } from '../../手书/布光.ts';
 import { flashIn } from '../../手书/卡点.ts';
@@ -23,5 +24,9 @@ export default defineShot({
   beats: 4,
   terrain: fleshLand,
   stage: stages.walk2,
-  frame: (clock) => ({ cam: walkCam(clock, start, 0.37, 0.43), look: flashIn(softWalk(pinkDusk), clock.sec) }),
+  frame: (clock) => {
+    // 牛抬头那一拍焦点往后拉，把它拉清楚
+    const pull = smoothstep(beatAt(2, 3) - 0.2, beatAt(2, 3) + 0.06, clock.film);
+    return { cam: walkCam(clock, start, 0.37, 0.43), look: flashIn(mixLook(softWalk(pinkDusk), { focus: { depth: lerp(3.4, 7.4, pull), blur: lerp(6, 7, pull) } }), clock.sec) };
+  },
 });

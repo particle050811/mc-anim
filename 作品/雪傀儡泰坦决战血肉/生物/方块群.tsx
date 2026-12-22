@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
+import { clamp01, lerp } from '@engine/core/数学.ts';
+import { hash2 } from '@engine/core/噪声.ts';
 import { assemblyMeshes, type PlacedBlock } from '@engine/model/方块拼搭.tsx';
 import { plainGlowMaterial } from './像素体.ts';
 
@@ -65,6 +67,57 @@ export const Swarm: React.FC<SwarmProps> = ({ max, kind = 'solid', opacity = 1, 
   mesh.instanceColor!.needsUpdate = true;
   glow.needsUpdate = true;
   return <primitive object={mesh} />;
+};
+
+export type SplashProps = {
+  at: V3;
+  /** 溅起来以后几秒 */
+  sec: number;
+  count?: number;
+  /** 往哪边溅（不用是单位向量），wide 是散得多开 */
+  dir?: V3;
+  wide?: number;
+  /** 米每秒、米 */
+  speed?: readonly [number, number];
+  size?: readonly [number, number];
+  gravity?: number;
+  /** 落到多高的地上：碎块掉到这里停住，再缩没 */
+  floor?: number;
+  life?: number;
+  colors: readonly THREE.Color[];
+  /** 从多大一圈里出来（米） */
+  from?: number;
+  seed?: number;
+  kind?: 'solid' | 'light';
+};
+const spinAxis = new THREE.Vector3(), spin = new THREE.Quaternion();
+/** 一把碎块：先快后慢地飞出去，掉到地上停一下 */
+export const Splash: React.FC<SplashProps> = ({ at: origin, sec, count = 40, dir = [0, 0, 1], wide = 0.8, speed = [1.5, 5], size = [0.03, 0.12], gravity = 11, floor = -Infinity, life = 0.8, colors, from = 0.1, seed = 1, kind = 'solid' }) => {
+  if (sec < 0 || sec > life) return null;
+  const long = Math.hypot(...dir) || 1;
+  return (
+    <Swarm
+      max={count}
+      kind={kind}
+      write={(put) => {
+        for (let i = 0; i < count; i++) {
+          const r = (k: number) => hash2(i, seed * 61, k);
+          const own = life * (0.55 + 0.45 * r(1));
+          if (sec > own) continue;
+          const v = [0, 1, 2].map((c) => (dir[c]! / long + (r(2 + c) * 2 - 1) * wide) * lerp(speed[0], speed[1], r(5)));
+          const gone = (1 - Math.exp(-2.4 * sec)) / 2.4, s = lerp(size[0], size[1], r(6) ** 2);
+          const z = origin[2] + v[2]! * gone - 0.5 * gravity * sec * sec;
+          spinAxis.set(r(7) - 0.5, r(8) - 0.5, r(9) - 0.5).normalize();
+          put(
+            [origin[0] + (r(10) - 0.5) * 2 * from + v[0]! * gone, origin[1] + (r(11) - 0.5) * 2 * from + v[1]! * gone, Math.max(z, floor + s / 2)],
+            s * clamp01((own - sec) / (0.3 * life)),
+            colors[Math.floor(r(12) * colors.length)]!,
+            spin.setFromAxisAngle(spinAxis, 6 * r(13) + (z > floor + s / 2 ? 9 * sec : 0)),
+          );
+        }
+      }}
+    />
+  );
 };
 
 /** 真方块堆：blocks 要各次渲染同一个数组（useMemo 或模块常量） */
