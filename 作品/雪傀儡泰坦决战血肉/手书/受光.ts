@@ -74,16 +74,18 @@ float hdSunShadow( vec3 wp, vec3 n, float viewDepth, vec3 dpx, vec3 dpy ) {
     return 1.0;
   #endif
 }
+// 树影三档：影子里、阳光里、叶缝漏下来的最亮的几块（大于 1，南瓜上那片发白的光斑）
 float hdDapplePattern( vec3 wp ) {
   if ( hdDapple.x <= 0.0 ) return 1.0;
   vec3 u = normalize( cross( vec3( 0.0, 1.0, 0.0 ), hdSunDir ) ), v = cross( hdSunDir, u );
   vec2 q = vec2( dot( wp, u ), dot( wp, v ) ) / max( hdDapple.y, 1e-3 );
   float n = hdNoise( q ) * 0.62 + hdNoise( q * 2.3 + 7.1 ) * 0.38;
   float past = hdDapple.z > 0.0 ? dot( wp - hdDappleAt, hdDappleDir ) / hdDapple.z : 0.0;
-  return mix( 1.0, smoothstep( 0.44, 0.56, n + past ), hdDapple.x );
+  float hot = smoothstep( 0.60, 0.70, hdNoise( q * 1.7 + 23.0 ) );
+  return mix( 1.0, smoothstep( 0.44, 0.56, n + past ) * ( 1.0 + 0.9 * hot ), hdDapple.x );
 }
 // 返回光（乘反照率前）；share 是影子色在总亮度里占的份（遮蔽只压这一份）
-vec3 handLight( vec3 n, vec3 wp, vec3 dpx, vec3 dpy, float viewDepth, out float share ) {
+vec3 handLight( vec3 n, vec3 wp, vec3 dpx, vec3 dpy, float viewDepth, float grain, out float share ) {
   float ndl = dot( n, hdSunDir );
   float lit = smoothstep( 0.02, 0.10, ndl );
   if ( lit > 0.0 ) lit *= hdSunShadow( wp, n, viewDepth, dpx, dpy ) * hdDapplePattern( wp );
@@ -96,6 +98,7 @@ vec3 handLight( vec3 n, vec3 wp, vec3 dpx, vec3 dpy, float viewDepth, out float 
     float r = length( d );
     float k = clamp( 1.0 - r / hdLampPos[ i ].w, 0.0, 1.0 );
     float wrap = hdLamp[ i ].w;
+    k = clamp( k + grain * 0.34 * k * ( 1.0 - k ) * 2.0, 0.0, 1.0 );
     key += hdLamp[ i ].rgb * k * k * clamp( dot( n, d / max( r, 1e-3 ) ) * ( 1.0 - wrap ) + wrap, 0.0, 1.0 );
   }
   float a = dot( shade, vec3( 0.333 ) ), b = dot( key, vec3( 0.333 ) );
@@ -109,6 +112,7 @@ const snapVoxel = /* glsl */ `
   if ( hdTexelPx < 0.65 ) {
     vec3 q = ( floor( hdWorld * 16.0 + 0.002 ) + 0.5 ) / 16.0;
     hdP = mix( q, hdWorld, step( vec3( 0.5 ), abs( hdN ) ) );
+    hdGrain = hdHash( floor( hdP * 16.0 ) + 0.5 ) - 0.5;
   }`;
 const snapMapped = /* glsl */ `
   vec3 hdP = hdWorld;
@@ -120,6 +124,7 @@ const snapMapped = /* glsl */ `
       vec2 d = floor( t ) + 0.5 - t;
       vec2 s = vec2( d.x * ty.y - d.y * ty.x, tx.x * d.y - tx.y * d.x ) / det;
       hdP = hdWorld + hdDx * s.x + hdDy * s.y;
+      hdGrain = hdHash( vec3( floor( t ) + 0.5, 3.0 ) ) - 0.5;
     }
   }`;
 
@@ -143,6 +148,7 @@ const surfaceGlsl = (snap: string) => /* glsl */ `
   vec3 hdN = normalize( transpose( mat3( viewMatrix ) ) * normal );
   vec3 hdDx = dFdx( hdWorld ), hdDy = dFdy( hdWorld );
   float hdTexelPx = max( length( hdDx ), length( hdDy ) ) * 16.0;
+  float hdGrain = 0.0; // 这颗贴图像素的随机深浅 −0.5～0.5，灯光渐变段里用
 ${snap}`;
 
 const patchTone = (source: THREE.Material, shader: AnyShader, seeThrough: boolean) => {
@@ -157,7 +163,7 @@ const patchTone = (source: THREE.Material, shader: AnyShader, seeThrough: boolea
       'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;',
       `${surfaceGlsl(isVoxel(source) ? snapVoxel : mapped ? snapMapped : 'vec3 hdP = hdWorld;')}
   float hdShare = 0.0;
-  vec3 outgoingLight = diffuseColor.rgb * handLight( hdN, hdP, hdDx, hdDy, vViewPosition.z, hdShare ) + totalEmissiveRadiance;
+  vec3 outgoingLight = diffuseColor.rgb * handLight( hdN, hdP, hdDx, hdDy, vViewPosition.z, hdGrain, hdShare ) + totalEmissiveRadiance;
   hdShare *= 1.0 - clamp( dot( totalEmissiveRadiance, vec3( 1.0 ) ), 0.0, 1.0 );`,
     );
     // 半透明的在叠加遍画，后期不再给它上雾，自己上；不透明的把影子色的份额写进 alpha，后期算遮蔽用
