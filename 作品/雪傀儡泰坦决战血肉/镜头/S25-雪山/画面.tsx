@@ -12,7 +12,7 @@ import { onStage } from '../../手书/舞台.ts';
 import { emberAt, headAt } from './镜头.ts';
 import { HeadDrift } from './雪堆.tsx';
 
-const size = 1.45, yaw = -8;
+const size = 1.5, yaw = -8;
 const headScene = onStage(stages.wide, headAt), sceneYaw = yaw + stages.wide.heading;
 
 const cloudMaterials = [new THREE.MeshBasicMaterial({ color: '#ffe3cc' }), new THREE.MeshBasicMaterial({ color: '#e3cfe0' })];

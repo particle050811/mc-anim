@@ -1,4 +1,4 @@
-// S25 南瓜身边补的雪：一格一米的方块柱，下巴那里最高，往外照山势削下去，碰到真雪面就停，所以和山顶接得上，不会悬出一道檐。
+// S25 南瓜身边补的雪：一级一级的台阶，同一高度连成一片，每级只高一两格，往外退到真雪面就停；山顶以外是悬崖，不补，免得成一堵墙。
 // 用场景坐标，格子和地形对齐，放在画面的 world 里。
 import { useMemo } from 'react';
 import type { V3 } from '@engine/core/坐标.ts';
@@ -24,15 +24,13 @@ export const HeadDrift: React.FC<HeadDriftProps> = ({ at, yaw, half }) => {
       // 换到南瓜自己的方向：u 往它左手边，v 往它身后
       const u = dx * c - dy * s, v = dx * s + dy * c, out = Math.max(Math.abs(u), Math.abs(v)) - half;
       if (out < -3) continue;
-      if (out > 6) continue;
-      // 两米一档，坡面才是一块块的，不成一根根竖条
-      const [cx, cy] = [Math.floor(x / 2), Math.floor(y / 2)], h = hash2(Math.floor(x), Math.floor(y), 5), lump = 1.8 * noise(cx * 0.34, cy * 0.34);
-      // 背后、右边背风，堆得高；脸前矮一截，露出嘴
-      const lee = 3 * smoothstep(-half, half, v) + 1.6 * smoothstep(0, half, -u);
-      const level = Math.round(at[2] + 1.4 + lee + lump - 0.8 * Math.min(Math.max(out, 0), 3) - 3 * Math.max(0, out - 3));
-      const ground = Math.min(summitTop(x, y), at[2]);
-      // 离真雪面太高的不补：那里已经是悬崖，补了就成一堵墙
-      if (level > ground && level - ground < 12) list.push({ x, y, low: ground - 1, top: level, h });
+      if (out > 9) continue;
+      // 台阶的边用大块噪声推来推去，同一级才连得成片，又不是一圈圈的同心方框
+      const h = hash2(Math.floor(x), Math.floor(y), 5), wander = 1.9 * noise(x * 0.12, y * 0.12) + 0.7 * noise(x * 0.31 + 20, y * 0.31);
+      // 背后、右边背风，堆得高；脸前只两三级，露出嘴
+      const lee = 3.4 * smoothstep(-half * 0.6, half, v) + 1.6 * smoothstep(0, half, -u);
+      const level = at[2] + Math.floor(2.7 + lee + wander - 0.72 * Math.max(out, 0)), ground = Math.min(summitTop(x, y), at[2]);
+      if (level > ground && level - ground <= 4 + Math.ceil(lee)) list.push({ x, y, low: ground - 1, top: level, h });
     }
     return list;
   }, [at[0], at[1], at[2], yaw, half]);

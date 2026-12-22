@@ -10,10 +10,12 @@ import { defineShot } from '../../手书/镜头.ts';
 import { wideCam } from '../S09-血肉巨山/镜头.ts';
 
 const { seat } = mountainOn('wide');
-/** 南瓜埋在哪（舞台坐标，正下方的雪面）：山顶平台离坐面 23 米；脸探到平台前沿，从山下才看得见，又不悬出去 */
-export const headAt: V3 = [seat[0] + 0.5, seat[1] - 2.5, seat[2] + 23];
-/** 平台上一圈八九米高的雪疙瘩削掉（游戏坐标），不然正好挡住下半张脸 */
-const flatTop = [{ from: [-446, 276, -4790], to: [-386, 318, -4728] }];
+/** 山尖削掉、剩下的平台离坐面几米。原来的山尖太窄，南瓜一放两个角就悬在外面，边上还有一圈八九米高的雪疙瘩挡脸；削到这一层，平台半径十六米，四周留得下一圈雪 */
+const flat = 16;
+/** 削掉的那一块（游戏坐标，y = 场景 z + 63） */
+const peak = [{ from: [-446, 189 + flat + 63, -4790], to: [-386, 318, -4728] }];
+/** 南瓜埋在哪（舞台坐标，正下方的雪面）：脸探到平台前沿，从山下才看得见 */
+export const headAt: V3 = [seat[0] - 0.5, seat[1] - 2.5, seat[2] + flat];
 
 /** 每一拍开头还剩多亮。最后一拍灭掉，灭在压黑之前，是全片最后一个动作 */
 const embers = [1, 0.94, 0.84, 0.7, 0.54, 0.38, 0.2, 0] as const;
@@ -41,7 +43,7 @@ export default defineShot({
   bar: 25,
   beats: 0,
   end: filmSec,
-  terrain: { ...snowLand, far: 900, cutouts: flatTop },
+  terrain: { ...snowLand, far: 900, cutouts: peak },
   stage: stages.wide,
   frame: (clock) => {
     // 头一秒和 S09 一模一样，之后镜头原地抬头、慢慢往山顶推，停在那张脸上。抬头要比推近快，不然头会先跑出画
