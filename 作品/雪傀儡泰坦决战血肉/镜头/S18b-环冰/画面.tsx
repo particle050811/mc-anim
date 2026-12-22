@@ -23,7 +23,7 @@ const picture: ShotPicture = {
     const pull = pullAt(film);
     return (
     <>
-      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAct(film, stand)} glow={allLit(eyeBeat(film))} crumbs={{ film, wind: [6, 0] }} />
+      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAct(film, stand)} glow={allLit(eyeBeat(film) + 0.5 * Math.max(0, pull))} crumbs={{ film, wind: [6, 0] }} />
       <IceRing center={[-2, 0, 31]} aim={[battleMountain.base[0] - 20, 0, 74]} film={film} pull={pull} sec={sec - 0.06} loose={film - looseAt} />
       {throwers.map(([angle, height, high, phase], i) => (
         <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6, 2]} cell={1.6} tip="acid" acid={10} path={aimPath(film, on(angle, height, -6), [4, 0, 34], { height: high, cell: 1.6, phase, strike: 0.24 * (1 - pull) })} belly={[0.2, 1, 0]} />
