@@ -50,7 +50,7 @@ export default defineShot({
     );
     const struck = impactIn(look, hit, redImpact);
     return {
-      cam: liveCam({ pos: from([0, -9, 0.7]), tgt: from([0, 6, lerp(6.6, 5.4, over)]), lens: 22 }, clock.k, clock.film, { punch: 0.02, push: 0.1, hits: [waveLunge, waveHit], shake: 0.4 }),
+      cam: liveCam({ pos: from([0, -9, 0.7]), tgt: from([0, 6, lerp(6.6, 5.4, over)]), lens: 22 }, clock.k, clock.film, { punch: 0.035, weak: 0.9, push: 0.1, hits: [waveLunge, waveHit], shake: 0.4 }),
       look: hit > 7 / 60 ? mixLook(struck, { grade: { black: Math.min(1, (hit - 7 / 60) / 0.035) } }) : struck,
     };
   },

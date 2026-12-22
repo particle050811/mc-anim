@@ -2,7 +2,7 @@
 // 机位和山顶一样高：从山脚往上看，S23b 那道雪坡会挡在前面。山腰以下泡在雪雾里，只剩这座山顶露在外面。
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -23,7 +23,7 @@ export default defineShot({
     // 浪倒到灯跟前会白成一片，灯和太阳跟着收
     const dim = 1 - fallAt(clock.film);
     return {
-      cam: liveCam({ pos: [cx - 34, -150, cz - 24], tgt: [cx - 14, 0, cz + 8], lens: 18 }, clock.k, clock.film, { punch: 0.02, push: 0.18, hits: [beatAt(24), beatAt(24, 2), beatAt(24, 2) + 0.24], shake: 1.6 }),
+      cam: liveCam({ pos: [cx - 34, -150, cz - 24], tgt: [cx - 14, 0, cz + 8], lens: 18 }, clock.k, clock.film, { punch: 0.03, weak: betweenCuts, push: 0.18, hits: [beatAt(24), beatAt(24, 2), beatAt(24, 2) + 0.24], shake: 1.6 }),
       look: flashIn(battleLook(clock.film, 210, {
         heave: mountainHeave('battle', clock.film, 3, 0.5),
         // 太阳抬高：浪檐的影子落进凹面里，凹面沉成深蓝，白的人和冠才跳得出来

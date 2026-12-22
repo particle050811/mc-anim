@@ -7,13 +7,13 @@ import { mountainHeave, mountainOn, onMountain } from '../../地点/巨山.ts';
 import { vents } from '../../地点/肌理.ts';
 import { fleshLand, stages, wideKnoll } from '../../地点/舞台表.ts';
 import { mixLook, redDark, type DeepPartial, type Look } from '../../手书/布光.ts';
-import { accent, flashIn, liveCam } from '../../手书/卡点.ts';
+import { accent, flashIn, liveCam, type CamMotion } from '../../手书/卡点.ts';
 import { beatAt, beatPulse, hitPulse } from '../../手书/节拍.ts';
 import { defineShot, type ShotClock } from '../../手书/镜头.ts';
 import { heartLamp, ventLamp } from '../../血肉/灯.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */
-export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 92], lens: 21 }, clock.k, clock.film, { punch: 0.012, push });
+export const wideCam = (clock: ShotClock, push = 0.05, motion: CamMotion = {}) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 92], lens: 21 }, clock.k, clock.film, { punch: 0.012, push, ...motion });
 
 /** 血色黄昏：主光从左前方低低地打过来，山的左半边亮，右半边落进自己的影子里，沟是黑的，山才有体积，不是一片匀的红。
  * 朝镜头的面全山都有，侧光（kick）一开整片都亮，压得很低；右坡那道冷边各镜用一盏大灯单独打 */
@@ -54,7 +54,7 @@ export default defineShot({
   frame: (clock) => {
     const [x, y, z] = gazeSpot(clock.film), held = hitPulse(clock.film, caught, 0.2);
     return {
-      cam: wideCam(clock),
+      cam: wideCam(clock, 0.05, { punch: 0.024, weak: 0.9 }),
       look: flashIn(
         mixLook(mountainDusk, {
           heave: mountainHeave('wide', clock.film, 10, 1.4),

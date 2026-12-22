@@ -3,7 +3,7 @@ import { slamTo } from '../../角色/姿势.ts';
 import { addV, scaleV, unitV } from '../../角色/手臂反解.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -28,7 +28,7 @@ export default defineShot({
   frame: (clock) => {
     const { film } = clock, out = slamTo(film, lanceBeats.out, 0.1, 0.3), fall = Math.max(0, 1 - (lanceBeats.land - film) / (beatSec * 0.36));
     return {
-      cam: liveCam({ pos: [cx - 72, -100, 56], tgt: [cx + 5, 0, 212], lens: 16 }, clock.k, film, { punch: 0.025, push: 0.05, hits: [beatAt(21), lanceBeats.out], shake: 2.2 }),
+      cam: liveCam({ pos: [cx - 72, -100, 56], tgt: [cx + 5, 0, 212], lens: 16 }, clock.k, film, { punch: 0.03, weak: betweenCuts, push: 0.05, hits: [beatAt(21), lanceBeats.out], shake: 2.2 }),
       look: flashIn(
         battleLook(film, 260, {
           sun: mountainSun,

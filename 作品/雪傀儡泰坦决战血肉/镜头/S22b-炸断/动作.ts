@@ -8,8 +8,8 @@ import { rampHeight } from '../雪坡形.ts';
 
 const yaw = 38;
 const way = (x: number, y: number, z: number): V3 => turnToScene(yaw, [x, y, z]);
-/** 膝盖一软的那一刻、手按进雪里的那一刻 */
-export const buckleAt = beatAt(22, 4) + 0.02, plantAt = buckleAt + 0.1;
+/** 膝盖一软的那一刻、手按进雪里的那一刻：听得见的是手撑住那一下，落在拍上，膝盖提前软 */
+export const plantAt = beatAt(22, 4) + 0.02, buckleAt = plantAt - 0.1;
 
 export const standAt = (film: number): Stand => {
   const blown = easeOutCubic(clamp01((film - beatAt(22, 3) + 0.04) / 0.5)), down = slamTo(film, buckleAt + 0.04, 0.12, 0.25);

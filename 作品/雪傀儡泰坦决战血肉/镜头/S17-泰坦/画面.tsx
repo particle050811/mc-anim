@@ -28,9 +28,9 @@ const picture: ShotPicture = {
     <>
       <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAct(film, stand)} glow={allLit(stareGlow(film, eyeBeat(film)))} crumbs={{ film, wind: [6, 0] }} />
       <FrostFloor center={[0, 0, 0]} radius={50} grow={frostAt(film)} ground={ground} crests={[0.36, 0.62, 0.86]} />
-      <SnowRings center={[0, 0, 0]} film={film} reach={50} start={beatAt(17)} ground={ground} view={viewFrom} power={[1, 1.25, 0.95, 0.8]} shove={swept} />
+      <SnowRings center={[0, 0, 0]} film={film} reach={50} start={beatAt(17)} early={0.045} ground={ground} view={viewFrom} power={[1, 1.25, 0.95, 0.8]} shove={swept} />
       <IceBurst at={[0, 0, 4]} sec={sec} dir={[0, 0, 1]} spread={0.8} count={150} speed={[40, 120]} size={[0.6, 4]} from={12} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} />
-      <IceBurst at={[0, 0, 2]} sec={film - actBeats.press} dir={[0, 0, 1]} spread={0.95} count={170} speed={[40, 130]} size={[0.6, 4.2]} from={15} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} seed={7} />
+      <IceBurst at={[0, 0, 2]} sec={film - actBeats.press + 0.03} dir={[0, 0, 1]} spread={0.95} count={170} speed={[40, 130]} size={[0.6, 4.2]} from={15} gravity={60} drag={1.6} life={0.9} aside={aside} shadow={false} seed={7} />
       <IceBurst at={[27, -4, 15]} sec={film - actBeats.sweep} dir={[0.8, 0.75, 0.5]} spread={0.4} count={260} speed={[50, 180]} size={[0.5, 2.5]} from={7} gravity={46} drag={1.5} life={0.95} shadow={false} seed={11} />
       <Spindrift at={[0, -14, 0]} film={film} span={52} height={20} size={0.17} swirl={6} count={1300} />
       <NearSnow film={film} />

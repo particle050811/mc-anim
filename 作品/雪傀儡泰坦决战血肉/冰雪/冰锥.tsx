@@ -252,7 +252,7 @@ export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1
     const long = icicleLength(shape) * scale;
     // 飞着的一秒两百米；扎上以后颤几下
     const shiver = t < 0 ? 0 : Math.exp(-t * 9) * Math.sin(t * 60) * 0.9;
-    const depth = t < 0 ? t * 200 : long * (0.05 + 0.08 * push) + shiver;
+    const depth = t < 0 ? t * 200 : long * (0.05 + 0.15 * push) + shiver;
     if (!bare) places.push({ shape, tip: add(hit.at, dir, depth), dir, scale, roll: h * 77 });
     for (const s of blooms[h]!.spikes) {
       const grow = pop((t - 0.03 - s.late) / 0.16) * (1 + 0.10 * push);

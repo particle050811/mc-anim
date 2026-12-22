@@ -6,6 +6,7 @@ import { IceHits, type IceHit } from '../../冰雪/冰锥.tsx';
 import { GreenSplash, GreenTrickle } from '../../冰雪/绿血.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.ts';
+import { joltAt } from '../../角色/姿势.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
 import { BoneSpikes } from '../../血肉/骨刺.tsx';
@@ -35,18 +36,18 @@ const [cx, , cz] = battleMountain.crown;
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const push = easeOutCubic(clamp01((film - beatAt(19, 2)) / 0.1));
+    const push = easeOutCubic(clamp01((film - beatAt(19, 2) + 0.02) / 0.08)), reel = joltAt(film, beatAt(19, 2) + 0.03, 0.24, 0.05);
     return (
       <>
         <FleshBody film={film} stage="battle" bristle={16 * push} />
-        <FangCrown film={film} at={battleMountain.seat} yaw={-52} gaze={[-10, -12]} flare={8 + 6 * push} />
+        <FangCrown film={film} at={battleMountain.seat} yaw={-52 + 7 * reel} bow={-15 * reel} roll={5 * reel} gaze={[-10, -12 + 14 * reel]} flare={8 + 6 * push + 10 * reel} />
         <IceHits hits={hits} sec={sec + 0.05} push={push} frost={0.45 + 0.35 * easeOutCubic(sec / 0.5) + 0.2 * push} snap={snap} film={film} />
         {hits.map((h, i) => i % 2 === 0 && <IceBurst key={i} at={h.at} sec={sec + 0.04 - h.delay!} dir={h.normal!} spread={0.7} count={34} speed={[14, 60]} size={[0.4, 2.4]} from={2} seed={i + 3} gravity={10} />)}
         <Tentacle film={film} ink={20} seed={13} radius={[4.4, 1.1]} cell={1.4} path={spasmPath(film, onMountain('battle', 128, 122, -6), { length: 58, cell: 1.4, out: [-0.55, 0.5, 0.8], hit: beatAt(19) + 0.12, curl: 0.55, seed: 2 })} belly={[0.5, -0.4, -0.7]} />
         <Tentacle film={film} ink={21} seed={14} radius={[5, 1.2]} cell={1.4} path={slamPath(film, onMountain('battle', -72, 112, -6), { length: 72, cell: 1.4, onto: [onMountain('battle', -96, 104, 6), onMountain('battle', -118, 92, 7), onMountain('battle', -134, 80, 8)], lift: beatAt(19) + 0.3, hit: beatAt(19, 2) })} belly={[-0.3, 0.9, -0.3]} />
-        <GreenSplash from={cuts} sec={film - beatAt(19, 2) + 0.02} speed={[26, 125]} size={[0.45, 1.8]} gravity={100} life={0.8} />
+        <GreenSplash from={cuts} sec={film - beatAt(19, 2) + 0.05} speed={[26, 125]} size={[0.45, 1.8]} gravity={100} life={0.8} />
         <GreenTrickle paths={trickles} grow={easeOutCubic(clamp01((film - beatAt(19, 2) - 0.05) / 0.75))} />
-        {hits.map((h, i) => i % 3 === 0 && <IceBurst key={`再${i}`} at={h.at} sec={film - beatAt(19, 2) + 0.02} dir={h.normal!} spread={0.6} count={22} speed={[14, 52]} size={[0.5, 2.8]} from={2} seed={i + 40} gravity={20} life={0.8} />)}
+        {hits.map((h, i) => i % 3 === 0 && <IceBurst key={`再${i}`} at={h.at} sec={film - beatAt(19, 2) + 0.04} dir={h.normal!} spread={0.6} count={22} speed={[14, 52]} size={[0.5, 2.8]} from={2} seed={i + 40} gravity={20} life={0.8} />)}
         <BoneSpikes from={[cx + 6, -54, cz - 98]} to={[cx - 28, -46, cz - 97]} progress={clamp01(sec / 0.42)} size={34} lean={56} count={4} spread={8} />
         <NearSnow film={film} />
       </>

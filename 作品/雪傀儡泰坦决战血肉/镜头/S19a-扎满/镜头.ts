@@ -1,7 +1,7 @@
 // S19a 扎满：巨山正面已经扎满冰锥，冰从伤口往外爬；近处从地里刺出一排骨刺，正朝泰坦那边捅。黑白冲击帧切入。
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -23,7 +23,7 @@ export default defineShot({
       ink: { fadeFrom: 160, fadeTo: 520 },
     }, 0.75);
     return {
-      cam: liveCam({ pos: [cx - 104, -84, cz * 0.45], tgt: [cx - 13, 0, cz * 0.81], lens: 25 }, clock.k, clock.film, { punch: 0.03, push: 0.05, hits: [clock.film - clock.sec, beatAt(19, 2)], shake: 1.4 }),
+      cam: liveCam({ pos: [cx - 104, -84, cz * 0.45], tgt: [cx - 13, 0, cz * 0.81], lens: 25 }, clock.k, clock.film, { punch: 0.034, weak: betweenCuts, push: 0.05, hits: [clock.film - clock.sec, beatAt(19, 2)], shake: 1.4 }),
       look: impactIn(flashIn(look, clock.sec - 0.1, { hold: 0, fade: 0.08, peak: 0.42 }), clock.sec, inkImpact),
       near: 0.5,
       far: 1200,

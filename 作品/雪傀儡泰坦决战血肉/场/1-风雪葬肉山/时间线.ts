@@ -159,7 +159,7 @@ export default defineSceneTimeline({
     hit('entity.wither.spawn', '核心过载', beatAt(22), -9, { stop: beatAt(22, 3) }),
     hit(shared('cataclysm.heavy_smash'), '南瓜头撞上眼睛', beatAt(22, 2) + 0.02, -11),
     hit('entity.generic.explode.4', '炸断右臂', beatAt(22, 3), -3),
-    hit(shared('cataclysm.remnant_stomp'), '膝盖一软，单手撑住', beatAt(22, 4) + 0.1, -10),
+    hit(shared('cataclysm.remnant_stomp'), '膝盖一软，单手撑住', beatAt(22, 4) + 0.02, -10),
     hit('entity.warden.roar.5', '巨山又睁眼', beatAt(23), -10, { stop: beatAt(23, 3) }),
     hit(shared('efn.whoosh_heavy_2'), '扑向巨山', beatAt(23, 2) + 0.1, -10, { 速率: 0.75 }),
     hit(shared('block.powder_snow.break.5'), '砸在獠牙冠上', beatAt(23, 2) + 0.5, -9, { 速率: 0.6 }),

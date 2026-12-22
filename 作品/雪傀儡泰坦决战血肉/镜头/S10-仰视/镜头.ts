@@ -24,7 +24,7 @@ export default defineShot({
   frame: (clock) => {
     const loom = hitPulse(clock.film, loomBeat, 0.25), [hx] = heroAt;
     return {
-      cam: liveCam({ pos: [hx - 1.1, -3.6, 0.5], tgt: [hx - 1.08, 0, 2.16], lens: 26.5 }, clock.k, clock.film, { punch: 0.02, push: 0.05, hits: [meetBeat, loomBeat], shake: 0.045 }),
+      cam: liveCam({ pos: [hx - 1.1, -3.6, 0.5], tgt: [hx - 1.08, 0, 2.16], lens: 26.5 }, clock.k, clock.film, { punch: 0.034, weak: 0.9, push: 0.05, hits: [meetBeat, loomBeat], shake: 0.045 }),
       look: flashIn(
         mixLook(mountainDusk, {
           // 主光太强南瓜会从橙冲成黄

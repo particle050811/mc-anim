@@ -3,7 +3,7 @@
 import { clamp01, easeOutCubic, smoothstep } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, hitPulse } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -26,7 +26,7 @@ export default defineShot({
   frame: (clock) => {
     const shoved = hitPulse(clock.film, shoveBeat, 0.16);
     return {
-      cam: liveCam({ pos: [clashX, -132, 15], tgt: [clashX + 5, 0, 39], lens: 23.5 }, clock.k, clock.film, { punch: 0.03, push: 0.07, hits: [crash, shoveBeat], shake: 2 }),
+      cam: liveCam({ pos: [clashX, -132, 15], tgt: [clashX + 5, 0, 39], lens: 23.5 }, clock.k, clock.film, { punch: 0.03, weak: betweenCuts, push: 0.07, hits: [crash, shoveBeat], shake: 2 }),
       look: flashIn(
         battleLook(clock.film, 150, {
           rays: { amount: 0.35 + 0.5 * shoved, center: [0.5, 0.52], color: '#ffffff', inner: 0.7, seed: Math.floor(clock.sec / 0.3245) + 40 },

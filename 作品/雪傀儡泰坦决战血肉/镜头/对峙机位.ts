@@ -4,7 +4,7 @@ import { mixLook, redDark, type Look } from '../手书/布光.ts';
 import { liveCam, type CamMotion } from '../手书/卡点.ts';
 import type { ShotClock } from '../手书/镜头.ts';
 
-export const faceCam = (clock: ShotClock, motion: CamMotion = {}): Cam => liveCam({ pos: [0, -7.1, 1.15], tgt: [0, 0, 1.56], lens: 42 }, clock.k, clock.film, { punch: 0.02, push: 0.05, ...motion });
+export const faceCam = (clock: ShotClock, motion: CamMotion = {}): Cam => liveCam({ pos: [0, -7.1, 1.15], tgt: [0, 0, 1.56], lens: 42 }, clock.k, clock.film, { punch: 0.035, weak: 0.9, push: 0.05, ...motion });
 
 /** 主角身上的光：一盏贴着背后下方的白光，把雪身推到近白，顺带照亮脚边一圈地；南瓜底下亮、顶上暗 */
 export const faceLook = (glow = 1): Look =>

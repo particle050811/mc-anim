@@ -62,7 +62,7 @@ export default defineShot({
     }
     const sec = clock.film - eyeCut, stare = hitPulse(clock.film, stareBeat, 0.22), rage = hitPulse(clock.film, rageBeat, 0.16), lunge = smoothstep(rageBeat - 0.05, rageBeat + 0.02, clock.film);
     return {
-      cam: liveCam({ pos: [closeEye[0] - 4, closeEye[1] - 46 + 7 * lunge, closeEye[2] - 6 - 1.5 * lunge], tgt: closeEye, lens: 36 }, sec / 1.95, clock.film, { punch: 0.03, push: 0.14, hits: [snowballHit, stareBeat, rageBeat], shake: 0.8 }),
+      cam: liveCam({ pos: [closeEye[0] - 4, closeEye[1] - 46 + 7 * lunge, closeEye[2] - 6 - 1.5 * lunge], tgt: closeEye, lens: 36 }, sec / 1.95, clock.film, { punch: 0.04, weak: 0.9, push: 0.14, hits: [snowballHit, stareBeat, rageBeat], shake: 0.8 }),
       look: flashIn(
         mixLook(mountainDusk, {
           sun: { dir: [-0.6, -0.5, 0.42], strength: 0.8 },

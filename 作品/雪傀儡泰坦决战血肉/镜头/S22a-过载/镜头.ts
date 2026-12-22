@@ -2,7 +2,7 @@
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clamp01 } from '@engine/core/数学.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { mixLook } from '../../手书/布光.ts';
 import { defineShot } from '../../手书/镜头.ts';
@@ -34,7 +34,7 @@ export default defineShot({
     );
     const full = clamp01((clock.film - beatAt(22, 3) + 0.2) / 0.2) ** 2;
     return {
-      cam: liveCam({ pos: [cx - 20, -58, cz - 6], tgt: [cx - 17, 0, cz + 1], lens: 32 }, clock.k, clock.film, { punch: 0.04, push: 0.12, hits: [beatAt(22, 1), ramAt], shake: 1.4 }),
+      cam: liveCam({ pos: [cx - 20, -58, cz - 6], tgt: [cx - 17, 0, cz + 1], lens: 32 }, clock.k, clock.film, { punch: 0.035, weak: betweenCuts, push: 0.12, hits: [beatAt(22, 1), ramAt], shake: 1.4 }),
       look: full > (look.flash?.amount ?? 0) ? mixLook(look, { flash: { amount: full, color: '#ffe6f6' } }) : look,
       near: 0.4,
       far: 1200,

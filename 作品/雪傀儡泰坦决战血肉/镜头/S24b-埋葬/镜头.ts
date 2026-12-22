@@ -5,7 +5,7 @@ import { clamp01 } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { stages } from '../../地点/舞台表.ts';
 import { mixLook } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -38,7 +38,7 @@ export default defineShot({
       grade: { exposure: 1 },
     }, 1), clock.sec, { hold: 0.02, fade: 0.1, peak: 0.8 });
     return {
-      cam: liveCam({ pos: eye, tgt: [face[0] + 2, face[1], face[2] + 1], lens: 33 }, clock.k, clock.film, { punch: 0.02, push: 0.16 }),
+      cam: liveCam({ pos: eye, tgt: [face[0] + 2, face[1], face[2] + 1], lens: 33 }, clock.k, clock.film, { punch: 0.025, weak: betweenCuts, push: 0.16 }),
       // 切入的闪和最后合死的白取大的那个
       look: mixLook(look, { flash: { amount: Math.max(look.flash?.amount ?? 0, white) }, grade: { exposure: look.grade.exposure + 0.8 * white } }),
       near: 0.3,

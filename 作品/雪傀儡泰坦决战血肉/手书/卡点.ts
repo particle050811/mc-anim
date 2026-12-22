@@ -61,9 +61,13 @@ export const accent = (film: number, weak = 0.55) => {
   return strong * Math.exp(-6.5 * beatPhase(film));
 };
 
+/** 两拍一切的镜头，第 1、3 拍有切镜撑着，第 2、4 拍只能靠镜头自己顿：给得比切点还重 */
+export const betweenCuts = 1.5;
 export type CamMotion = {
   /** 每拍往里顿多少（焦距倍数，0.03 = 3%） */
   punch?: number;
+  /** 第 2、4 拍顿几成，默认 0.55。那两拍有动作要踩就给到 0.9 以上 */
+  weak?: number;
   /** 整个镜头慢慢推多少（焦距倍数，正 = 推近） */
   push?: number;
   /** 震：hits 里每个时刻震一下，幅度（米）、衰减（秒） */
@@ -73,7 +77,7 @@ export type CamMotion = {
 };
 
 /** 镜头动势：慢推、逐拍顿、重击震。k 是镜内进度，film 是全片秒 */
-export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.02, push = 0.04, hits = [], shake = 0, shakeSec = 0.16 }: CamMotion = {}): Cam => {
+export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.02, weak = 0.55, push = 0.04, hits = [], shake = 0, shakeSec = 0.16 }: CamMotion = {}): Cam => {
   let ox = 0, oz = 0, roll = 0;
   if (shake > 0) {
     for (const [i, hit] of hits.entries()) {
@@ -90,5 +94,5 @@ export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.02, push 
   // 画面右方在水平面上的方向
   const right = [dy / flat, -dx / flat];
   const move = (p: Cam['pos']): Cam['pos'] => [p[0] + right[0]! * ox, p[1] + right[1]! * ox, p[2] + oz];
-  return { pos: move(cam.pos), tgt: move(cam.tgt), lens: cam.lens * (1 + push * k) * (1 + punch * accent(film)), roll: (cam.roll ?? 0) + roll };
+  return { pos: move(cam.pos), tgt: move(cam.tgt), lens: cam.lens * (1 + push * k) * (1 + punch * accent(film, weak)), roll: (cam.roll ?? 0) + roll };
 };

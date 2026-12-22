@@ -2,7 +2,7 @@
 import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
+import { betweenCuts, flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 import { driveAt, exitAt, gush, hitAt } from './动作.ts';
@@ -21,7 +21,7 @@ export default defineShot({
     // 枪往下捅，镜头跟着往下一沉
     const dip = 5 * easeOutCubic(clamp01((clock.film - driveAt + 0.02) / 0.2));
     return {
-      cam: liveCam({ pos: [cx - 74, -106, cz + 4], tgt: [cx - 5, 0, cz - 9 - dip], lens: 23.5 }, clock.k, clock.film, { punch: 0.035, push: 0.08, hits: [hitAt, driveAt], shake: 1.8 }),
+      cam: liveCam({ pos: [cx - 74, -106, cz + 4], tgt: [cx - 5, 0, cz - 9 - dip], lens: 23.5 }, clock.k, clock.film, { punch: 0.035, weak: betweenCuts, push: 0.08, hits: [hitAt, driveAt], shake: 1.8 }),
       look: impactIn(
         flashIn(
           battleLook(clock.film, 140, {

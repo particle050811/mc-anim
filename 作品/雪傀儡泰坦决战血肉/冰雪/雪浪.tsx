@@ -19,6 +19,8 @@ export type SnowRingsProps = {
   height?: number;
   /** 第一圈从哪一刻起（全片秒），之前的拍子不出 */
   start?: number;
+  /** 整串提前几秒：浪从地里拱起来要两三帧，提前这么多，看着才跟拍子一起炸开 */
+  early?: number;
   ground?: (x: number, y: number) => number;
   /** 镜头站在哪（舞台坐标）：朝它那一片浪压低，露出中间的人；离它越近浪越矮，十六米以内没有，不会有整块浪从镜头边上蹦过去 */
   view?: readonly [x: number, y: number];
@@ -34,10 +36,10 @@ const perRing = 20;
 /** 拍前几拍起浪、一圈活几拍 */
 const rouse = 0.45, alive = 1.9;
 /** 每拍一圈：二十段卷着头的方块浪围成一圈往外冲，浪唇上伸着雪爪，碎块飞在前头 */
-export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, reach = 66, height = 24, start = -Infinity, ground, view, power, shove, seed = 3, id = 26 }) => {
+export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, reach = 66, height = 24, start = -Infinity, early = 0, ground, view, power, shove, seed = 3, id = 26 }) => {
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 23 + i * 3, ringTall)), [seed]);
-  const beats = beatsAt(film), first = Math.floor(beats);
-  const rings = [-1, 0, 1].map((i) => ({ index: first - i, age: beats - first + i })).filter((w) => w.age > -rouse && w.age < alive && (w.index - beats) * beatSec + film >= start - 0.04);
+  const now = film + early, beats = beatsAt(now), first = Math.floor(beats);
+  const rings = [-1, 0, 1].map((i) => ({ index: first - i, age: beats - first + i })).filter((w) => w.age > -rouse && w.age < alive && (w.index - beats) * beatSec + now >= start - 0.04);
   const wave = (age: number) => {
     if (age < 0) {
       const u = 1 + age / rouse;
