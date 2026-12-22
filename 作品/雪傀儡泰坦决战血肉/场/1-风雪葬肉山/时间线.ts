@@ -6,6 +6,8 @@ import { beatAt, filmSec } from '../../手书/节拍.ts';
 const cut = (bar: number, beat: number, basis: string) => ({ 在: { sec: beatAt(bar, beat) }, basis });
 
 const bank = '音效/雪傀儡泰坦/';
+/** 原版鞘翅飞行的风声，十秒一圈 */
+const wind = '音效/item.elytra.flying';
 const hit = (asset: string, name: string, sec: number, peakDb: number) => ({ asset: `${bank}${asset}`, name, 在: { sec }, peakDb });
 /** 漫行每拍一步：雪地到第 2 小节，之后踩在血肉上 */
 const walk: readonly (readonly [number, number, string])[] = [1, 2, 3, 4].flatMap((bar) => [1, 2, 3, 4].map((beat) => [bar, beat, `${bar < 3 ? 'block.snow.step' : 'biomancy.flesh_block.step'}.${beat}`] as const));
@@ -71,7 +73,10 @@ export default defineSceneTimeline({
     hit('block.glass.break.1', '左眼亮', beatAt(16) + 0.12, -16),
     hit('block.glass.break.2', '右眼亮', beatAt(16, 2), -14),
     hit('entity.lightning_bolt.thunder.1', '泰坦现身', beatAt(17), -4),
-    { asset: `${bank}weather.rain.1`, name: '暴风', 在: { sec: beatAt(16, 4) }, end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -27, fadeOutSec: 1.4 },
+    // 暴风雪垫两层：低的一层是整片天的轰鸣，高的一层是贴着耳边刮；雪山一出来只剩一层远远的风
+    { asset: wind, name: '暴风低', 在: { sec: beatAt(16, 4) }, end: 'snowMountain', 循环: true, 速率: 0.62, loudness: -21, fadeOutSec: 0.3 },
+    { asset: wind, name: '暴风高', 在: 'titanReveal', end: 'snowMountain', 循环: true, 速率: 1.25, loudness: -25, fadeOutSec: 0.3 },
+    { asset: wind, name: '山顶的风', 在: 'snowMountain', end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -26, fadeOutSec: 1.6 },
     hit('entity.warden.roar.3', '两边对峙', beatAt(18, 2), -9),
     hit('block.glass.break.3', '冰锥凝成', beatAt(18, 3), -9),
     hit('entity.generic.explode.2', '冰锥扎进巨山', beatAt(19), -5),
