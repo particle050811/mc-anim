@@ -93,11 +93,13 @@ export type SnowWallsProps = {
   height?: number;
   /** 镜头在中心的哪个方向（弧度，舞台坐标）：那一面压低，不挡住中间 */
   viewFrom?: number;
+  /** 离镜头那个方向多少弧度起有墙、到多少弧度长到满高；只要背后那一圈就给大些 */
+  gap?: readonly [number, number];
   seed?: number;
   id?: number;
 };
 const wallTall = 34;
-export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radius = [230, 96], height = 104, viewFrom = -Math.PI / 2, seed = 6, id = 17 }) => {
+export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radius = [230, 96], height = 104, viewFrom = -Math.PI / 2, gap = [0.62, 1.45], seed = 6, id = 17 }) => {
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 11 + i * 5, wallTall)), [seed]);
   // 前后两圈错开，外圈更高，合拢时一层压一层
   const lobes = useMemo(
@@ -106,10 +108,10 @@ export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radiu
         Array.from({ length: row ? 14 : 18 }, (_, i, all = row ? 14 : 18) => {
           const a = ((i + 0.5 * row + (hash2(i, row, seed) - 0.5) * 0.4) / all) * Math.PI * 2;
           const away = Math.abs(((a - viewFrom + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
-          return { a, row, shape: (i + row) % 3, size: (0.78 + 0.4 * hash2(i, row, seed + 1)) * (row ? 1.35 : 1) * smoothstep(0.62, 1.45, away), late: hash2(i, row, seed + 2) * 0.18 };
+          return { a, row, shape: (i + row) % 3, size: (0.78 + 0.4 * hash2(i, row, seed + 1)) * (row ? 1.35 : 1) * smoothstep(gap[0], gap[1], away), late: hash2(i, row, seed + 2) * 0.18 };
         }),
       ),
-    [seed, viewFrom],
+    [seed, viewFrom, gap[0], gap[1]],
   );
   return (
     <>

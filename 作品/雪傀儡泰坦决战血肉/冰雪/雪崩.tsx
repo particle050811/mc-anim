@@ -29,25 +29,27 @@ export type AvalancheProps = {
   /** 换料：同一套浪形给别的浪当替身用 */
   palette?: WavePalette;
   material?: THREE.Material;
+  /** 浪头往前扣下去多少 0～1：整道浪绕脚下再往前倒二十来度，前檐盖到前面那东西的头上 */
+  fold?: number;
   /** 不要雪烟、雪爪 */
   bare?: boolean;
 };
-// 浪的一格 1.3 米：比地上的方块略大，远看台阶还读得出，面数也省四成
-const cell = 1.3;
-export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 120, height = 46, progress, film, travel = 90, seed = 1, id = 27, palette, material, bare = false }) => {
-  const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 40 + i * 7 + 1, Math.round(height / cell), palette)), [seed, height, palette]);
+export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 120, height = 46, progress, film, travel = 90, fold = 0, seed = 1, id = 27, palette, material, bare = false }) => {
+  // 一格 1.3 米：比地上的方块略大，远看台阶还读得出，面数也省四成。上百米的浪格子跟着放大，格数不变
+  const cell = Math.max(1.3, height / 38);
+  const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 40 + i * 7 + 1, Math.round(height / cell), palette)), [seed, height, cell, palette]);
   const lobes = useMemo(() => {
-    const r = mulberry32(seed + 90), step = 17, n = Math.max(1, Math.round(width / step));
+    const r = mulberry32(seed + 90), step = 13 * cell, n = Math.max(1, Math.round(width / step));
     return Array.from({ length: n }, (_, i) => {
       // 两头一段比一段矮、比一段靠后，侧面看过去是一层层的浪头，不是一刀切平的断面
       const y = (i + 0.5 - n / 2) * step, end = smoothstep(0.42, 1, Math.abs(y) / (width / 2));
       return { y: y + (r() - 0.5) * 2, shape: i % 3, size: (0.88 + 0.22 * r()) * (1 - 0.24 * end), late: r() * 0.12, ahead: (r() - 0.5) * 8 - 9 * end, flip: r() > 0.5 };
     });
-  }, [width, seed]);
+  }, [width, cell, seed]);
   const poseOf = (l: (typeof lobes)[number]) => {
     const k = clamp01((progress - l.late * (1 - progress)) / 1), bob = sway(film, { delay: l.late * 0.6, flip: l.flip });
     // 越到跟前卷得越厉害：整段绕脚下往前倾
-    return { x: -travel * (1 - k) + l.ahead - lip[0] * height * l.size, tilt: rad(-7 + 11 * smoothstep(0.3, 1, k) + bob * 0.9), size: l.size * (1 + 0.012 * bob) };
+    return { x: -travel * (1 - k) + l.ahead - lip[0] * height * l.size, tilt: rad(-7 + 11 * smoothstep(0.3, 1, k) + 24 * fold + bob * 0.9), size: l.size * (1 + 0.012 * bob) };
   };
   const place = (l: (typeof lobes)[number], x: number, y: number, z: number, size: number) => {
     const p = poseOf(l), m = new THREE.Matrix4().makeRotationY(p.tilt), local = new THREE.Matrix4().makeScale(size, size, size).setPosition(x * height * p.size, y, z * height * p.size);
