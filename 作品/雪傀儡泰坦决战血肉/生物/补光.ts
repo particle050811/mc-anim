@@ -30,10 +30,12 @@ export const acidLamps = ({ at, size, level = 0.1 }: AcidPoolSpec, film: number,
     { pos: [at[0], at[1], at[2] + level + 1.1], radius: reach * 0.9 + 2.4, color: '#9dff3a', strength: 0.7 * strength * throb, wrap: 0.5 },
   ];
 };
-/** 酸液池：在主角身后 3 米外的平地上，胸口高的机位刚好看得到液面 */
-export const rotPool: AcidPoolSpec = { at: [2.5, 4.3, 0], size: [3.6, 2.4], seed: 2, level: 0.12, lip: 0.24 };
+/** 酸液池：在主角身后 2 米外的平地上，胸口高的机位刚好看得到液面 */
+export const rotPool: AcidPoolSpec = { at: [2.9, 3.4, 0], size: [3.8, 2.8], seed: 2, level: 0.18, lip: 0.32 };
+/** S03 脚边的肉皮垫高多少：地形上盖着八分之一格的薄雪，垫高了才压得住。主角、脚印、镜头都跟着抬到 creepTop */
+export const creepLift = 0.1, creepTop = 0.23;
 /** S03 用的两盏绿灯，换掉原来那盏 */
-export const rotLamps = (film: number) => acidLamps(rotPool, film, 1.25);
+export const rotLamps = (film: number) => acidLamps(rotPool, film, 0.8);
 
 // ---------- 对峙 ----------
 // 原来的光只有主角一团白和一侧红，敌人正面全黑，只剩眼睛；这里给阴影加一档冷蓝、左前一道冷的侧光，红蓝各占一边，轮廓和皮肉才看得出来。

@@ -2,6 +2,7 @@
 import { walkPose } from '../../角色/姿势.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt, beatPhase, beatSec } from '../../手书/节拍.ts';
+import { creepTop } from '../../生物/补光.ts';
 import { RotScene } from '../../生物/布景/漫行.tsx';
 import { groundUnder } from '../../地点/脚下.ts';
 import { StepPuff } from '../../冰雪/踏雪.tsx';
@@ -17,8 +18,8 @@ const picture: ShotPicture = {
     const x = walkX(clock, beatAt(3));
     return (
       <>
-        <Hero at={[x, 0, ground(Math.floor(x), 0)]} yaw={90} pose={walkPose(clock.film)} />
-        <StepPuff at={[x, 0, ground(Math.floor(x), 0)]} sec={beatPhase(clock.film) * beatSec} />
+        <Hero at={[x, 0, ground(Math.floor(x), 0) + creepTop]} yaw={90} pose={walkPose(clock.film)} />
+        <StepPuff at={[x, 0, ground(Math.floor(x), 0) + creepTop]} sec={beatPhase(clock.film) * beatSec} />
         <RotScene film={clock.film} frame={frame} heroX={x} ground={ground} prints={prints} />
       </>
     );
