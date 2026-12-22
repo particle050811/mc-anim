@@ -45,9 +45,9 @@ const tints: Record<'back' | 'backLight' | 'flank' | 'flankDark' | 'belly' | 'be
   ring: greyTint('#3a0d24'),
 };
 
-const spike = bakeBoxes(fangBoxes({ length: 1, width: 0.34, bend: 34, steps: 5, tip: 0.12, ramp: boneRamp }));
-const tipSpike = bakeBoxes(fangBoxes({ length: 1, width: 0.3, bend: 40, steps: 8, tip: 0.08, ramp: boneRamp }));
-const icicle = bakeBoxes(fangBoxes({ length: 1, width: 0.36, bend: 0, steps: 4, tip: 0.2 }).map((box, i): BakedBox => ({ ...box, tile: i % 2 ? 'packedIce' : 'blueIce', tint: shadeTint(1.25), glow: 0.12 })));
+const spike = bakeBoxes(fangBoxes({ length: 1, width: 0.34, bend: 34, steps: 7, tip: 0.14, ramp: boneRamp }));
+const tipSpike = bakeBoxes(fangBoxes({ length: 1, width: 0.3, bend: 40, steps: 9, tip: 0.1, ramp: boneRamp }));
+const icicle = bakeBoxes(fangBoxes({ length: 1, width: 0.36, bend: 0, steps: 5, tip: 0.2 }).map((box, i): BakedBox => ({ ...box, tile: i % 2 ? 'packedIce' : 'blueIce', tint: shadeTint(1.25), glow: 0.12 })));
 /** 吸盘：一圈粉肉框，中间一个黑洞，洞口几颗小牙 */
 const sucker = (() => {
   const boxes: BakedBox[] = [];
@@ -168,8 +168,8 @@ export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1
       // 五根爪子托着酸液团
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2, spread = end.n.clone().multiplyScalar(Math.cos(a)).addScaledVector(end.b, Math.sin(a));
-        const mat = stand(end.at.clone().addScaledVector(spread, r * 0.7), end.t.clone().multiplyScalar(0.6).addScaledVector(spread, 1), spread), long = acid * 0.95, keep = burst(mat, spread, 0.4, i);
-        put(mat.scale(new THREE.Vector3(long * 0.62 * keep, long * 0.62 * keep, long * keep)), { frost: frostAt(1, 0.2), seed: i / 5 });
+        const mat = stand(end.at.clone().addScaledVector(spread, r * 0.7), end.t.clone().multiplyScalar(0.6).addScaledVector(spread, 1), spread), long = acid * 1.05, keep = burst(mat, spread, 0.4, i);
+        put(mat.scale(new THREE.Vector3(long * 0.95 * keep, long * 0.95 * keep, long * keep)), { frost: frostAt(1, 0.2), seed: i / 5 });
       }
     }
   };

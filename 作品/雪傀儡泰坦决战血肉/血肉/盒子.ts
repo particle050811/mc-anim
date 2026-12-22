@@ -97,19 +97,18 @@ export type FangShape = {
   gleam?: number;
 };
 
-/** 一颗獠牙的盒子：根在原点，往 +z 长、往 −y 弯，一节比一节细，相邻两节错开一点角度 */
-export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0.1, seed = 0, gleam = 0.2 }: FangShape): BakedBox[] => {
+/** 一颗獠牙的盒子：根在原点，往 +z 长、往 −y 弯。粗细分五档，一颗牙身上只有四道台阶：档多了每节都描一圈边，近看全是横纹 */
+export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0.12, seed = 0, gleam = 0.2 }: FangShape): BakedBox[] => {
   const out: BakedBox[] = [];
   const at = new THREE.Vector3();
   const step = length / steps;
   for (let i = 0; i < steps; i++) {
     const t = (i + 0.5) / steps, a = rad(bend) * ((i + 0.5) / steps) ** 1.15;
     const dir = new THREE.Vector3(0, -Math.sin(a), Math.cos(a));
-    const w = width * lerp(1, tip, (i / (steps - 1)) ** 0.85);
+    const w = width * lerp(tip, 1, t < 0.3 ? 1 : t < 0.55 ? 0.76 : t < 0.77 ? 0.5 : t < 0.91 ? 0.24 : 0);
     const center = at.clone().addScaledVector(dir, step / 2);
     at.addScaledVector(dir, step);
-    const frame = new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeRotationZ(rad((i % 2 ? 1 : -1) * 5)));
-    frame.setPosition(center);
+    const frame = new THREE.Matrix4().makeRotationX(a).setPosition(center);
     out.push({ frame, size: [w, w * 0.88, step * 1.16], tile: 'boneGrey', tint: rampTint(ramp, t), glow: gleam * t, tileM: Math.max(width * 0.62, 0.05), seed: (seed + i * 0.37) % 1 });
   }
   return out;

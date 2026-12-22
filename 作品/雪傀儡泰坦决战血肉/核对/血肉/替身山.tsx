@@ -9,8 +9,8 @@ import { lump, surfaceCells } from '../../血肉/体块.ts';
 import { Ink } from '../../手书/画布.tsx';
 
 const step = 2;
-const peaks = [[0, 0, 158, 15, 66], [-42, -10, 92, 7, 44], [38, 6, 74, 6, 40], [10, -34, 58, 5, 34]] as const;
-const tones = { deep: greyTint('#3f0d2c'), wine: greyTint('#6a1029'), crimson: greyTint('#8c1c3a'), pink: greyTint('#b8506e'), night: greyTint('#1e0719') };
+const peaks = [[0, 0, 146, 15, 66], [-42, -10, 92, 7, 44], [38, 6, 74, 6, 40], [10, -34, 58, 5, 34]] as const;
+const tones = { deep: greyTint('#2a0a22'), wine: greyTint('#420a22'), crimson: greyTint('#64102c'), pink: greyTint('#a04762'), night: greyTint('#130411') };
 
 const cells = () =>
   surfaceCells((i, j, k) => {
@@ -18,7 +18,7 @@ const cells = () =>
     return peaks.some(([px, py, high, top, foot]) => {
       if (z > high) return false;
       const a = Math.atan2(y - py, x - px), u = z / high;
-      const r = top + (foot - top) * (1 - u) ** 1.35 + lump(a * 4 + px, z / 26, 3, 5) * 5 * (1 - u * 0.6) + lump(x / 7, y / 7, z / 7, 9) * 2.4;
+      const r = top + (foot - top) * (1 - u) ** 1.7 + lump(a * 4 + px, z / 26, 3, 5) * 5 * (1 - u * 0.6) + lump(x / 7, y / 7, z / 7, 9) * 2.4;
       return Math.hypot(x - px, y - py) < r;
     });
   }, [-50, -40, 0, 48, 36, 80]).map(({ i, j, k }) => {

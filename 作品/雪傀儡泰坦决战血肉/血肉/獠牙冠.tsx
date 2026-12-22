@@ -64,16 +64,16 @@ const cradleSide = (() => {
     const x = 17 + Math.min(13, Math.max(0, Math.floor(u * 14))), y = 2 + Math.min(15, Math.max(0, Math.floor(v * 16)));
     const o = (y * image.w + x) * 4;
     const rgb = [0, 1, 2].map((c) => srgbToLinear(image.px[o + c]! / 255)) as [number, number, number];
-    return { tint: [rgb[0] * 2.3, rgb[1] * 2.1, rgb[2] * 2.1], pale: smoothstep(0.1, 0.3, rgb[1]) };
+    return { tint: [rgb[0] * 1.5, rgb[1] * 1.35, rgb[2] * 1.4], pale: smoothstep(0.1, 0.3, rgb[1]) };
   };
 })();
 const palette = {
-  gum: greyTint('#d07c95'),
-  gumDark: greyTint('#a13d5c'),
-  crimson: greyTint('#7d1230'),
-  wine: greyTint('#5a0e2a'),
-  plum: greyTint('#3a0f33'),
-  night: greyTint('#1c0618'),
+  gum: greyTint('#b8607c'),
+  gumDark: greyTint('#6e1c38'),
+  crimson: greyTint('#5e0c25'),
+  wine: greyTint('#3c0920'),
+  plum: greyTint('#260a23'),
+  night: greyTint('#120410'),
   raw: greyTint('#c94a6c'),
   glow: greyTint('#ff3be6'),
 } satisfies Record<string, Rgb>;
@@ -87,8 +87,8 @@ const lookOf = (x: number, y: number, z: number, seed: number): BlockLook => {
   // 开口里面：越深越黑，衬着眼睛
   if (depth < 13 && ring < 12.2 && z > 2) return { tile: 'fibreGrey', tint: shade(depth < 2.5 ? palette.gumDark : depth < 5 ? palette.wine : palette.night) };
   // 牙龈：前沿靠里一圈是粉的，獠牙从这里长出来
-  if (depth < 1.6 && ring < 14.2) return { tile: 'fibreGrey', tint: shade(seed > 0.22 ? palette.gum : palette.gumDark) };
-  if (depth < 2.4) return { tile: 'grainGrey', tint: shade(seed > 0.8 ? palette.gumDark : seed > 0.35 ? palette.crimson : palette.wine) };
+  if (depth < 1.6 && ring < 13.4) return { tile: 'fibreGrey', tint: shade(lump(x / 2.2, z / 2.2, 1, 27) > 0.1 ? palette.gum : palette.gumDark) };
+  if (depth < 2.4) return { tile: 'grainGrey', tint: shade(lump(x / 3, z / 3, y / 3, 29) > 0.25 ? palette.crimson : seed > 0.5 ? palette.wine : palette.plum) };
   if (z < 2) return { tile: 'grainGrey', tint: shade(lump(x / 4, y / 4, z / 9, 23) > 0.05 ? palette.wine : palette.plum) };
   const [u, v] = Math.abs(x) > Math.abs(dz) ? [(y + 15) / 30, (31 - z) / 31] : [(x + 15) / 30, dz > 0 ? (y + 15) / 60 : 0.95];
   const skin = cradleSide(u, v);
@@ -119,7 +119,7 @@ const cutPieces = (side: 1 | -1) => {
 // ---------- 獠牙 ----------
 type Fang = { root: V3; frame: THREE.Matrix4; out: THREE.Vector3; long: number; wide: number; shape: 0 | 1; seed: number };
 const fangShapes = [{ width: 0.32, bend: 96 }, { width: 0.3, bend: 104 }] as const;
-const fangGeometry = fangShapes.map((shape, i) => bakeBoxes(fangBoxes({ length: 1, ...shape, steps: 9, tip: 0.09, seed: i * 0.3 })));
+const fangGeometry = fangShapes.map((shape, i) => bakeBoxes(fangBoxes({ length: 1, ...shape, steps: 11, tip: 0.13, seed: i * 0.3 })));
 /** 前沿一圈獠牙。lean 是牙根从正前方往外倒几度，之后往里弯；flare 是这一刻再往外张几度 */
 const fangFrame = (f: Fang, flare: number) => {
   const a = rad(flare);

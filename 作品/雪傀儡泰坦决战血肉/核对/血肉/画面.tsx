@@ -1,7 +1,7 @@
 // 核对-血肉：每个视图摆一镜里的反派，看它和技能在成片光线里的样子。
 import React from 'react';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { linearstep, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, linearstep, smoothstep } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/舞台表.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
@@ -10,6 +10,15 @@ import { closeEye, eyeCut } from '../../镜头/S11-一颗雪球/镜头.ts';
 import { surge } from '../../镜头/S22a-过载/镜头.ts';
 import { crownEye, FangCrown } from '../../血肉/獠牙冠.tsx';
 import { aimPath, coilPath, Tentacle, whipPath } from '../../血肉/触手.tsx';
+import { Beam } from '../../血肉/光束.tsx';
+import { BoneSpikes } from '../../血肉/骨刺.tsx';
+import { FleshWall } from '../../血肉/肉墙.tsx';
+import { FleshWave } from '../../血肉/血浪.tsx';
+import { beatSquash, sway } from '../../手书/摆动.ts';
+import { eyeOpen } from '../../镜头/S08-睁眼/镜头.ts';
+import { waveHit } from '../../镜头/S12-血浪/镜头.ts';
+import { clashX } from '../../镜头/S20a-对撞/镜头.ts';
+import { pressAt } from '../../镜头/S20b-光束/镜头.ts';
 import { SnowGolem } from '../../角色/雪傀儡.tsx';
 import { Ink } from '../../手书/画布.tsx';
 import { checkShots, realClock } from './镜头表.ts';
@@ -26,12 +35,23 @@ const Titan: React.FC<{ at?: [number, number, number]; yaw?: number; raise?: num
     <SnowGolem at={at} yaw={yaw} scale={25.6} pose={{ left: { raise, swing: 30 }, right: { raise: -20, swing: 10 } }} />
   </Ink>
 );
+/** 小主角的背影 */
+const Hero: React.FC<{ film: number; arms?: number }> = ({ film, arms = -32 }) => (
+  <Ink id={5} weight={1} reach={2}>
+    <SnowGolem at={[0, 0, 0]} yaw={180} pose={{ roll: [sway(film) * 4, sway(film) * 3, sway(film, { delay: 0.05 }) * 2], squash: beatSquash(film), left: { raise: arms, swing: 0 }, right: { raise: arms, swing: 0 } }} />
+  </Ink>
+);
 /** 山顶的獠牙冠：底面在山顶下 15 米，脸朝画面左前方（泰坦那边） */
 const crownAt: [number, number, number] = [battleMountain.crown[0], 0, battleMountain.crown[2] - 15];
 
 const pictures: Record<string, ShotPicture> = {
   ...view('转台', ({ film }) => <FangCrown film={film} />),
-  ...view('S08-睁眼', () => null),
+  ...view('S08-睁眼', ({ film }) => (
+    <>
+      <Hero film={film} />
+      <FleshWall film={film} at={[0, 30, 5]} eye={0.92} open={eyeOpen(film)} gaze={[0, -6]} pupil={1.5 - 0.8 * smoothstep(beatAt(8, 3), beatAt(8, 3) + 0.3, film)} />
+    </>
+  )),
   ...view('S09-血肉巨山', ({ film }) => (
     <>
       <StandInMountain at={[0, 200, 0]} />
@@ -46,7 +66,12 @@ const pictures: Record<string, ShotPicture> = {
     const turn = smoothstep(beatAt(11, 3) - 0.09, beatAt(11, 3) + 0.03, film);
     return <FangCrown film={film} at={[closeEye[0], closeEye[1] - crownEye[1] - 4, closeEye[2] - crownEye[2]]} gaze={[-36 + 32 * turn, -14 + 4 * turn]} pupil={1.35 - 0.8 * turn} open={0.96 + 0.16 * turn} flare={8 * turn} />;
   }),
-  ...view('S12-血浪', () => null),
+  ...view('S12-血浪', ({ film, sec }) => (
+    <>
+      <Hero film={film} arms={34} />
+      <FleshWave film={film} at={[0, 34, -1]} width={130} height={40} progress={0.5 + 0.4 * linearstep(0, waveHit - (film - sec), sec) + 0.1 * smoothstep(waveHit - 0.12, waveHit, film)} />
+    </>
+  )),
   ...view('S18b-环冰', ({ film, sec }) => (
     <>
       <StandInMountain at={foot} />
@@ -56,7 +81,13 @@ const pictures: Record<string, ShotPicture> = {
       ))}
     </>
   )),
-  ...view('S19a-扎满', () => null),
+  ...view('S19a-扎满', ({ film, sec }) => (
+    <>
+      <StandInMountain at={foot} />
+      <FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -12]} flare={8} />
+      <BoneSpikes from={[battleMountain.crown[0] - 40, -34, 62]} to={[battleMountain.crown[0] - 78, -44, 62]} progress={clamp01(sec / 0.5)} size={34} count={6} />
+    </>
+  )),
   ...view('S19b-缠臂', ({ film, sec }) => {
     const ice = linearstep(0.05, 0.7, sec), crack = linearstep(0.66, 1.5, sec);
     return (
@@ -68,8 +99,8 @@ const pictures: Record<string, ShotPicture> = {
       </>
     );
   }),
-  ...view('S20a-对撞', () => null),
-  ...view('S20b-光束', ({ film }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -8]} open={1.1} flare={10} /></>),
+  ...view('S20a-对撞', ({ film, sec }) => <FleshWave film={film} at={[clashX + 34 - 3 * smoothstep(0, 0.1, sec) + 6 * smoothstep(beatAt(20, 2) - 0.05, beatAt(20, 2) + 0.08, film), 10, -4]} yaw={-90} width={110} height={56} progress={0.72} seed={3} />),
+  ...view('S20b-光束', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -8]} open={1.1} flare={10} /><Titan at={pressAt} yaw={70} raise={34} /><Beam film={film} from={[crownAt[0] - 11, -9, crownAt[2] + 15]} to={[pressAt[0] + 8, pressAt[1], pressAt[2] + 26]} width={6} power={clamp01(0.3 + sec / 0.3)} /></>),
   ...view('S22a-过载', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-34} split={0.35 + 0.4 * surge(film)} surge={surge(film)} open={1.12} pupil={0.5} fangsLost={linearstep(0.1, 1.3, sec) * 12} flare={6 + 14 * surge(film)} gaze={[-12, -4]} /></>),
   ...view('S22b-炸断', ({ film }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} split={0.6} ruin={1} ruinSide={1} open={0.85} fangsLost={14} gaze={[-8, -10]} glow={0.8} /></>),
   ...view('S23b-抱住', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-34} split={0.6} ruin={1} ruinSide={1} open={0.8} fangsLost={14} frost={linearstep(0.1, 1.2, sec)} frostFrom={[-0.8, -0.5, 0.3]} gaze={[-14, 0]} glow={0.7} /></>),

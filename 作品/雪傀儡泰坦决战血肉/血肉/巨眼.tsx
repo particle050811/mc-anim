@@ -211,7 +211,7 @@ const lidTeeth: readonly { upper: boolean; x: number; long: number; wide: number
 ];
 export const lidToothCount = lidTeeth.length;
 const toothShape = { width: 0.36, bend: 46 };
-const tooth = bakeBoxes(fangBoxes({ length: 1, ...toothShape, steps: 6, tip: 0.12 }));
+const tooth = bakeBoxes(fangBoxes({ length: 1, ...toothShape, steps: 9, tip: 0.12 }));
 
 const lidTints = { edge: greyTint('#cf7391'), fold: greyTint('#7d1531'), deep: greyTint('#430f33') };
 type LidWriter = { blocks: (put: PutBlock) => void; teeth: (put: PutProp) => void };
@@ -287,7 +287,7 @@ const coreWriter = (split: number, glow: number) => (put: PutBlock) => {
 };
 /** 过载时从核里炸出来的光刺：根粉、尖品红，一根根带黑边 */
 const shardRamp = [[0, '#ffd2f4'], [0.35, '#ff5fdc'], [0.75, '#c313b4'], [1, '#6a0a86']] as const;
-const shard = bakeBoxes(fangBoxes({ length: 1, width: 0.17, bend: 0, steps: 5, tip: 0.25, ramp: shardRamp }).map((box) => ({ ...box, tile: 'plainGrey' as const, glow: 0.75 })));
+const shard = bakeBoxes(fangBoxes({ length: 1, width: 0.17, bend: 0, steps: 7, tip: 0.2, ramp: shardRamp }).map((box) => ({ ...box, tile: 'plainGrey' as const, glow: 0.75 })));
 const shardCount = 26;
 const shardWriter = (surge: number, film: number) => (put: PutProp) => {
   if (surge <= 0) return;

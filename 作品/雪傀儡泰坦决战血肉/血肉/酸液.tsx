@@ -13,21 +13,21 @@ import { greyTint, shadeTint } from './料.ts';
 const tones = { hot: shadeTint(1.05, 1.1, 0.95), mid: shadeTint(0.72, 0.86, 0.6), deep: shadeTint(0.34, 0.5, 0.3), scum: greyTint('#4a5a12'), rim: greyTint('#2c0f26'), rimPink: greyTint('#7d1531') };
 
 /** 酸液照亮周围用的灯。size 是酸液团直径或池子宽（米） */
-export const acidLamp = (at: V3, size: number, strength = 1): Lamp => ({ pos: at, radius: 3 + size * 2.2, color: '#a6ff3a', strength: 1.5 * strength, wrap: 0.45 });
+export const acidLamp = (at: V3, size: number, strength = 1): Lamp => ({ pos: at, radius: 3 + size * 2.2, color: '#a6ff3a', strength: 1.5 * strength, wrap: 0.45, glow: 0.6 });
 
 export type AcidBall = { at: V3; size: number; seed?: number; /** 结冰 0～1 */ frost?: number };
-/** 一团酸液的方块写进块云：直径约 7 格，外面一层一鼓一鼓，底下拉出几滴 */
+/** 一团酸液的方块写进块云：直径约 5 格，外面一层一鼓一鼓，底下拉出几滴 */
 export const writeAcid = (put: PutBlock, { at, size, seed = 0, frost = 0 }: AcidBall, film: number) => {
   if (size <= 0) return;
-  const n = 3, cell = size / (n * 2 + 1), m = new THREE.Matrix4();
+  const n = 2, cell = size / (n * 2 + 0.6), m = new THREE.Matrix4();
   const pulse = 1 + 0.07 * beatPulse(film, 4) * (1 - frost);
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) {
     const r = Math.hypot(i, j, k), h = hash2(i * 31 + j * 7, k, 91 + seed);
-    if (r > n + 0.35 * h || r < n - 1.35) continue;
+    if (r > n + 0.35 * h || r < n - 1.3) continue;
     const swell = pulse * (1 + (1 - frost) * 0.09 * Math.sin(film * 6.2 + h * 6.28 + k)), big = cell * (0.96 + 0.34 * h);
     m.makeTranslation(at[0] + i * cell * swell, at[1] + j * cell * swell, at[2] + k * cell * swell * 0.94);
-    const tone = k > 1 || h > 0.86 ? tones.hot : k < -1 && h < 0.7 ? tones.deep : tones.mid;
-    put(m, [big, big, big], { tile: 'acid', tint: tone, glow: tone === tones.hot ? 1.1 : 0.75, seed: h, frost, tileM: cell });
+    const tone = k > 0 || h > 0.86 ? tones.hot : k < 0 && h < 0.75 ? tones.deep : tones.mid;
+    put(m, [big, big, big], { tile: 'acid', tint: tone, glow: tone === tones.hot ? 1.5 : 1, seed: h, frost, tileM: cell });
   }
   if (frost > 0.4) return;
   for (let i = 0; i < 5; i++) {
@@ -39,7 +39,7 @@ export const writeAcid = (put: PutBlock, { at, size, seed = 0, frost = 0 }: Acid
     put(m, [w, w, long], { tile: 'acid', tint: tones.mid, glow: 0.9, seed: h, tileM: cell });
   }
 };
-export const acidCells = 260;
+export const acidCells = 140;
 
 export const AcidBlob: React.FC<AcidBall & { film: number }> = ({ film, ...ball }) => <BlockCloud capacity={acidCells} write={(put) => writeAcid(put, ball, film)} castShadow={false} />;
 
