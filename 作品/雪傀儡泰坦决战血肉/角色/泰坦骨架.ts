@@ -2,7 +2,7 @@
 // 下身、上身往哪歪就往哪斜着错开（切变），底面一直是平的：脚不离地，三节之间不露缝；头整颗转，脖子里垫一块雪补缝。胳膊不挂在身子下面：肩跟着上身走，手到场景坐标，中间反解，所以身子怎么晃手都按得住东西。
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { rad } from '@engine/core/数学.ts';
+import { lerp, rad } from '@engine/core/数学.ts';
 import { titanIdle, turnToScene, type Stand, type TitanArm, type TitanPose } from './姿势.ts';
 import { across, addV, scaleV, solveArm, unitV } from './手臂反解.ts';
 import { limbLength, titanSize } from './泰坦形体.ts';
@@ -42,11 +42,11 @@ const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: numbe
   const spread = pose.spread ?? 0.5, curl = pose.curl ?? 0.3;
   const palmEnd = addV(wrist, scaleV(point, limbLength.palm * size * 0.7));
   const fingers = [-1, 0, 1].map((i) => {
-    const open = rotate(point, palmDir, i * lerpDeg(14, 40, spread));
+    const open = rotate(point, palmDir, i * lerp(14, 40, spread));
     const bend = unitV(across(palmDir, open));
     const axis = vec(open).cross(vec(bend)).normalize().toArray() as V3;
-    const base = rotate(open, axis, lerpDeg(4, 46, curl) + (i === 0 ? -6 : 4));
-    const tip = rotate(base, axis, lerpDeg(10, 62, curl));
+    const base = rotate(open, axis, lerp(4, 46, curl) + (i === 0 ? -6 : 4));
+    const tip = rotate(base, axis, lerp(10, 62, curl));
     const root = addV(palmEnd, scaleV(wide, -i * 0.95 * size));
     // 中间那根长一点
     const long = i === 0 ? 1.12 : 1;
@@ -64,7 +64,6 @@ const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: numbe
     hand: wrist,
   };
 };
-const lerpDeg = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** size：整只再乘几倍，1 = 49 米高 */
 export const titanMatrices = (stand: Stand, pose: TitanPose, size = 1): TitanMatrices => {

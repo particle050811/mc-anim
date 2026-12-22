@@ -15,7 +15,7 @@ import icons from 'asset:贴图/雪原方块/icons';
 /** 一颗心是 9×9 像素 */
 export const heartCells = 9;
 type Dot = { x: number; y: number; w: number; color: string };
-const sprite = { shell: 16, flash: 25, full: 52, half: 61 } as const;
+const sprite = { outline: 16, flash: 25, full: 52, half: 61 } as const;
 type SpriteName = keyof typeof sprite;
 const cache = new Map<SpriteName, Dot[]>();
 /** 图标上一颗心的像素，横着相邻同色的并成一条 */
@@ -111,7 +111,7 @@ export const Hearts: React.FC<HeartsProps> = ({ film, hearts, at, pixel, tilt = 
         const dim = 1 - 0.7 * blink * (1 - pulse);
         return (
           <g key={i} transform={`translate(${i * step + heartCells / 2} ${heartCells - up}) scale(${flat} ${1 / flat}) translate(${-heartCells / 2} ${-heartCells})`}>
-            <Sprite name={blink > 0 && pulse > 0.6 ? 'flash' : 'shell'} />
+            <Sprite name={blink > 0 && pulse > 0.6 ? 'flash' : 'outline'} />
             {h.shatter !== undefined && k <= 0 ? <Sprite name="full" /> : h.fill === 'empty' ? null : <Sprite name={h.fill} opacity={dim} />}
             {k > 0 && k < 1 && <Shards keepHalf={h.fill === 'half'} k={k} seed={i * 97 + 5} />}
           </g>
