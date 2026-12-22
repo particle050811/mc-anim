@@ -17,7 +17,7 @@ const poses = (film: number) => {
   const dragged: TitanPose = { ...base, tilt: [4, 8], roll: [2, 4, 7], pitch: [2, 4, 12], twist: 8, headYaw: 6, left: { ...bound, hand: [27, -7, 21], point: [0.85, -0.2, -0.35], curl: 0.2 }, right: claw(-3, 21) };
   const hauling: TitanPose = { ...base, tilt: [-11 + 0.4 * shake, -9], roll: [-2, -3, -5], pitch: [-1, -4, -12], twist: -14, headYaw: 20, left: { ...bound, hand: [21 + 0.3 * shake, -9, 28.5], point: [0.7, -0.45, 0.45], curl: 0.75 }, right: claw(-1, 21.5) };
   const freed: TitanPose = { ...base, tilt: [-4, -13], roll: [-3, -5, -8], pitch: [-2, -4, -14], twist: -26, headYaw: 14, left: { hand: way(16, -7, 45), elbow: way(1, 0.3, -0.1), point: way(-0.1, -0.1, 1), palm: way(0, -1, 0), spread: 0.35, curl: 0.05 }, right: claw(1, 22) };
-  const glare: TitanPose = { ...base, tilt: [5, 2], roll: [1, 1, 3], pitch: [2, 4, 5], twist: 4, headYaw: -4, left: { hand: way(23, -9, 40), elbow: way(0.7, 0.4, -0.7), point: way(0.5, -0.5, 0.75), palm: way(-0.3, -1, -0.1), spread: 1, curl: 0.25 }, right: claw(-1, 22) };
+  const glare: TitanPose = { ...base, tilt: [5, 2], roll: [1, 1, 3], pitch: [2, 4, 5], twist: 4, headYaw: -4, left: { hand: way(16, -21, 37), elbow: way(1, 0.2, -0.4), point: way(0.35, -0.4, 0.85), palm: way(-0.3, -1, -0.1), spread: 1, curl: 0.3 }, right: claw(-1, 22) };
   return { dragged, hauling, freed, glare };
 };
 /** 没挣开时的姿势 */

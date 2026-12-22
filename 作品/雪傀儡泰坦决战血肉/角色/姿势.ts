@@ -257,8 +257,8 @@ export type TitanStep = { /** 全片第几秒打到位 */ at: number; pose: Tita
 /** 一串姿势，一个接一个打到位：拍前先往反方向收一把，正拍上到，之后收住等下一个 */
 export const titanChain = (film: number, stand: Stand, start: TitanPose, steps: readonly TitanStep[]): TitanPose =>
   steps.reduce((pose, step) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? 0.26, step.over ?? 0.14, step.back ?? 0.12), stand), start);
-/** 使劲绷着时的细抖，−1～1；乘零点几度用 */
-export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 71 + seed * 2.1) + 0.4 * Math.sin(film * 113 + seed * 5.3);
+/** 使劲绷着时的抖，−1～1，每秒六到九下；乘零点几度用。再快就一帧一跳，看着是画面在闪 */
+export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 38 + seed * 2.1) + 0.4 * Math.sin(film * 57 + seed * 5.3);
 /** 被拽、被撞一下：rise 秒里窜上去，hit 那一刻最大，之后衰减。和 hitPulse 的差别是不会一帧跳过去 */
 export const joltAt = (film: number, hit: number, decay = 0.14, rise = 0.06) => (film < hit ? clamp01(1 + (film - hit) / rise) ** 2 : Math.exp(-(film - hit) / decay));
 /** 两个姿势点之间 */

@@ -21,14 +21,14 @@ const picture: ShotPicture = {
     const elbow = on(arm, [1, 1, 1]), wrist = on(arm, [1, 1, 11.5]);
     const freed = smoothstep(0, 0.1, burst), lit = eyeBeat(film) + 0.4 * freed, squeeze = squeezeAt(film);
     // 挣开前先崩出裂缝，拍上炸散
-    const shatter = 0.17 * clamp01((burst + 0.22) / 0.2) + 0.83 * linearstep(0.02, 0.55, burst);
+    const shatter = 0.17 * clamp01((burst + 0.22) / 0.2) + 0.83 * linearstep(0.02, 0.68, burst);
     return (
       <>
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAt(film)} glow={{ ...allLit(lit), mouth: spot(lit * lerp(0.7, 1.15, freed)) }} crumbs={{ film, wind: [6, 0], count: burst > 0 ? 14 : 8 }} />
         <Tentacle film={film} ink={20} seed={11} radius={[2.9, 1]} cell={1.1} spikes={0.7} freeze={linearstep(0.1, 1.3, sec) * 0.62} path={coilPath(film, [70, 10, 2], { from: on(body.lower, [0, 0, 8.5]), to: on(body.lower, [0, 0, 16.5]), radius: 12.4 - 0.5 * squeeze }, { thick: 2, turns: 1.35, start: 20, cell: 1.1, grip: 0.03 })} belly={[-1, 0, 0]} />
         <Tentacle film={film} ink={21} seed={12} radius={[2.4, 0.8]} cell={1} spikes={0.7} freeze={linearstep(0, 1.1, sec) * 0.7} path={coilPath(film, [66, 30, 22], { from: on(body.upper, [0, 0, 1.6]), to: on(body.upper, [0, 0, 6.4]), radius: 9.9 - 0.4 * squeeze }, { thick: 1.6, turns: 1.15, start: 60, cell: 1, grip: 0.03 })} belly={[-1, 0, 0]} />
         <Tentacle film={held} ink={22} seed={13} radius={[2.5, 0.8]} cell={0.9} spikes={0.6} freeze={linearstep(0.02, 0.6, sec)} shatter={shatter} path={coilPath(held, [62, -20, 0], { from: wrist, to: elbow, radius: 1.5 }, { thick: 1.3, turns: 2.1, start: 250, cell: 0.9, grip: 0.03 })} belly={[-1, 0, 0]} />
-        <IceBurst at={wrist} sec={burst} dir={[0.6, -0.8, 0.1]} spread={0.8} count={130} speed={[18, 80]} size={[0.3, 2.2]} from={4} gravity={16} seed={41} />
+        <IceBurst at={wrist} sec={burst} dir={[0.95, -0.35, 0]} spread={0.6} count={120} speed={[18, 80]} size={[0.3, 2.2]} from={4} gravity={16} seed={41} />
         <FrostRays at={wrist} sec={burst} radius={22} size={1.4} life={0.45} rays={24} />
         <Spindrift at={[0, -20, 2]} film={film} span={46} height={16} size={0.16} swirl={5} count={700} />
         <NearSnow film={film} />

@@ -42,6 +42,6 @@ export const rampHeight = (x: number, y: number): number => {
   const flat = cut * smoothstep(footX - 26, footX - 20, x) * trench;
   h = lerp(h, treadZ, flat);
   // 靠山那边往山面上糊几米雪，边不是一刀切齐的
-  const flank = flankHeight(x, y), creep = 5 + 9 * lumps + 3 * small;
-  return flank > h && flank - h < creep ? flank + 1.2 : h;
+  const flank = flankHeight(x, y), creep = 5 + 9 * lumps;
+  return flank > h && flank - h < creep ? flank + 0.6 : h;
 };

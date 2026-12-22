@@ -22,6 +22,11 @@ const rampGeometry = () => {
   for (let j = 0; j < v.ny; j++) for (let i = 0; i < v.nx; i++) {
     const h = rampHeight(...toStage(x0 + i + 0.5, y0 + j + 0.5));
     heights[j * v.nx + i] = h;
+  }
+  // 孤零零戳出来的一柱削平：一格最多比四邻里第二高的高两格
+  const around = (i: number, j: number) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => heights[Math.min(v.ny - 1, Math.max(0, j + b!)) * v.nx + Math.min(v.nx - 1, Math.max(0, i + a!))]!).sort((a, b) => b - a)[1]!;
+  for (let j = 0; j < v.ny; j++) for (let i = 0; i < v.nx; i++) {
+    const h = Math.min(heights[j * v.nx + i]!, around(i, j) + 2);
     for (let k = 0; k < v.nz && floor + k + 0.5 < h; k++) putTile(v, i, j, k, tiles.snow);
   }
   // 雪崩里夹的大块：半埋着，靠坡脚多、沟里没有
