@@ -3,7 +3,7 @@
 // 镜头文件在 镜头/<名>/镜头.ts（纯模块，段.ts 也读）和 镜头/<名>/画面.tsx（摆角色、特效）。换成地形视图在 镜头地形.ts。
 import type { Cam } from '@engine/core/机位.ts';
 import type { Look } from './布光.ts';
-import { beatAt } from './节拍.ts';
+import { actSec, beatAt } from './节拍.ts';
 import { sceneStage, stageCam, stageLook, type Stage } from './舞台.ts';
 
 export type ShotClock = {
@@ -13,7 +13,7 @@ export type ShotClock = {
   left: number;
   /** 0～1 */
   k: number;
-  /** 全片秒，摆动、风雪、拍点按它算 */
+  /** 演戏的钟（全片秒，节拍.ts 的 actSec）：临近拍点走得快、两拍中间慢，动作、拍点按它算。不跟拍子的东西用 realSec 换回去 */
   film: number;
 };
 export type ShotFrame = { cam: Cam; look: Look; near?: number; far?: number };
@@ -49,7 +49,7 @@ export const defineShot = (d: { key: string; bar: number; beat?: number; beats: 
 export const clockIn = (shot: Shot, film: number): ShotClock => {
   // 切点那一帧可能早到不足半帧（shotAt），镜内时间从 0 起
   const sec = Math.max(0, film - shot.start);
-  return { sec, left: shot.end - film, k: Math.min(1, Math.max(0, sec / (shot.end - shot.start))), film };
+  return { sec, left: shot.end - film, k: Math.min(1, Math.max(0, sec / (shot.end - shot.start))), film: actSec(film) };
 };
 
 /** 风雪分九层，每层离镜头多远照这组数定：lens 焦距（毫米，同机位的 lens）、far 主体后面多远雾满、speed 风速；high 是花纹按镜头多高取 */

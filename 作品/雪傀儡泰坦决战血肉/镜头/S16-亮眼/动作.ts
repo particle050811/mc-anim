@@ -7,12 +7,12 @@ export const titanAt = (film: number): TitanPose => {
   const base = titanIdle(film, stand, { amount: 0.25 }), at = (x: number, y: number, z: number) => fromTitan(stand, [x, y, z]);
   const hand = (s: 1 | -1, x: number, y: number, z: number, spread: number, curl: number) => ({ hand: at(s * x, y, z), palm: turnToScene(stand.yaw, [-s * 0.6, -0.8, 0]), spread, curl });
   const asleep: TitanPose = { ...base, pitch: [1, 2, 9], roll: [0, 0, 5], left: hand(1, 14, -5, 13, 0.1, 0.75), right: hand(-1, 14, -5, 13, 0.1, 0.75) };
-  const stirred: TitanPose = { ...asleep, pitch: [1, 2, 4], roll: [0, 0, -4] };
-  const awake: TitanPose = { ...asleep, pitch: [1, 1, -1], roll: [0, 0, 0] };
+  const stirred: TitanPose = { ...asleep, pitch: [1, 2, 2], roll: [0, 0, -6] };
+  const awake: TitanPose = { ...asleep, pitch: [1, 1, -4], roll: [0, 0, 1] };
   const loomed: TitanPose = { ...base, pitch: [2, 4, 8], roll: [0, 0, 0], squash: -0.05, left: { ...hand(1, 20, -7, 14, 1, 0.12), elbow: turnToScene(0, [1, 0.4, 0.2]) }, right: { ...hand(-1, 20, -7, 14, 1, 0.12), elbow: turnToScene(0, [-1, 0.4, 0.2]) } };
   return titanChain(film, stand, asleep, [
-    { at: beatAt(16, 2) + 0.03, pose: stirred },
-    { at: beatAt(16, 3) + 0.03, pose: awake },
-    { at: beatAt(16, 4) + 0.03, pose: loomed },
+    { at: beatAt(16, 2) + 0.03, pose: stirred, windup: 0.26 },
+    { at: beatAt(16, 3) + 0.03, pose: awake, windup: 0.26 },
+    { at: beatAt(16, 4) + 0.03, pose: loomed, windup: 0.4 },
   ]);
 };

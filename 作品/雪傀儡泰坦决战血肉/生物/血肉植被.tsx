@@ -8,6 +8,7 @@ import { clamp01, lerp } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
 import { ownSway } from '../手书/摆动.ts';
+import { realSec } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
 import { Swarm, type Area } from './方块群.tsx';
 import { blendHex, makeGlowMaterial, makeVoxels, noise3, plainGlowMaterial, pushQuad, scaleHex, solidBuffer, solidGeometry, texelHex } from './像素体.ts';
@@ -158,11 +159,11 @@ const habits: Record<Habit, (sec: number, own: number) => { push: number; side: 
   sway: (sec, own) => ({ push: 0.42 * ownSway(sec, own, 2.4), side: 0.12 * ownSway(sec, own + 0.5, 3.1), curl: 0 }),
   curl: (sec, own) => ({ push: 0.14 * ownSway(sec, own, 3.4), side: 0, curl: 0.2 + 0.24 * ownSway(sec, own + 0.5, 4.4) }),
   probe: (sec, own) => {
-    const a = 6.28 * (sec / lerp(2.2, 4.2, hash2(own, 1, 43)) + hash2(own, 2, 43)) * (hash2(own, 3, 43) > 0.5 ? 1 : -1), far = 0.26 + 0.1 * ownSway(sec, own, 3);
+    const a = 6.28 * (realSec(sec) / lerp(2.2, 4.2, hash2(own, 1, 43)) + hash2(own, 2, 43)) * (hash2(own, 3, 43) > 0.5 ? 1 : -1), far = 0.26 + 0.1 * ownSway(sec, own, 3);
     return { push: far * Math.cos(a), side: far * Math.sin(a), curl: 0 };
   },
   twitch: (sec, own) => {
-    const every = lerp(1.9, 4.3, hash2(own, 1, 43)), t = (((sec / every + hash2(own, 2, 43)) % 1) + 1) % 1 * every;
+    const every = lerp(1.9, 4.3, hash2(own, 1, 43)), t = (((realSec(sec) / every + hash2(own, 2, 43)) % 1) + 1) % 1 * every;
     return { push: 0.05 * ownSway(sec, own, 3) + 0.5 * clamp01(t / 0.12) * Math.exp(-t / 0.28) * Math.cos(t * 9), side: 0, curl: 0.16 * Math.exp(-t / 0.5) };
   },
 };

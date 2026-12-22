@@ -29,7 +29,7 @@ export default defineShot({
   terrain: { ...fleshLand, far: 900 },
   stage: stages.battle,
   frame: (clock) => ({
-    cam: liveCam({ pos: [-96, -98, 34], tgt: [battleMountain.base[0] * 0.5, 0, 84], lens: 21 }, clock.k, clock.film, { push: 0.05, hits: [beatAt(18, 2)], shake: 1.4 }),
+    cam: liveCam({ pos: [-96, -98, 34], tgt: [battleMountain.base[0] * 0.5, 0, 84], lens: 21 }, clock.k, clock.film, { push: 0.05, hits: [beatAt(18, 2)], shake: 2.4 }),
     look: flashIn(battleLook(clock.film, 290, { sun: mountainSun, lamps: [{ pos: [-26, -46, 44], radius: 74, color: '#eaf2ff', strength: 1.7, wrap: 0.25 }, ...mountainLamps(clock.film)], fog: { far: 620 }, storm: { reach: 160, veil: 0.6 }, ink: { fadeFrom: 200, fadeTo: 620, crease: 0.6 } }, 0.8), clock.sec, { hold: 0.03, fade: 0.16 }),
     near: 0.5,
     far: 1200,

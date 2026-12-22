@@ -251,10 +251,10 @@ export const slamTo = (film: number, hit: number, windup = 0.34, over = 0.08, ba
   const u = clamp01(1 + t / windup);
   return 0.6 * smoothstep(0, 1, u) + 0.4 * u ** 2.2 - 28.9 * back * u * u * (1 - u) ** 3;
 };
-export type TitanStep = { /** 全片第几秒到位 */ at: number; pose: TitanPose; /** 同 slamTo；windup 不写就从上一个姿势起一直走过来 */ windup?: number; over?: number; back?: number };
-/** 一串姿势，一个接一个走过去：上一个还没收完，下一个就起步，中间不停。甩到位再定住等下一拍，看着是卡顿（用户 12-22） */
+export type TitanStep = { /** 全片第几秒到位 */ at: number; pose: TitanPose; /** 同 slamTo；windup 不写就花上一个姿势到这个的八成五时间走过来 */ windup?: number; over?: number; back?: number };
+/** 一串姿势，一个接一个走过去：到位以后略停一下，下一个就起步。定住一整拍看着是卡顿，一点不停又没劲（用户 12-22 两版都看过，要中间的） */
 export const titanChain = (film: number, stand: Stand, start: TitanPose, steps: readonly TitanStep[]): TitanPose =>
-  steps.reduce((pose, step, i) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? (i ? Math.min(0.85, 1.2 * (step.at - steps[i - 1]!.at)) : 0.6), step.over, step.back), stand), start);
+  steps.reduce((pose, step, i) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? (i ? Math.min(0.6, 0.85 * (step.at - steps[i - 1]!.at)) : 0.5), step.over, step.back), stand), start);
 /** 使劲绷着时的抖，−1～1，每秒四到六下；乘零点几度用。再快就一帧一跳，看着是画面在闪 */
 export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 24 + seed * 2.1) + 0.4 * Math.sin(film * 35 + seed * 5.3);
 /** 两个姿势点之间 */

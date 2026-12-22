@@ -9,6 +9,7 @@ import { clamp01, lerp, mod, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
 import { ownSway } from '../手书/摆动.ts';
+import { realSec } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
 import type { FruitKind } from './补光.ts';
 import { Swarm } from './方块群.tsx';
@@ -264,8 +265,8 @@ export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（
 };
 
 /** 往上飘的光点：从 at 周围 radius 米里升起来，升到 height 米时缩没 */
-export const LightMotes: React.FC<{ kind: FruitKind; at: V3; radius?: number; height?: number; film: number; count?: number; grain?: readonly [number, number]; strength?: number; seed?: number }> = ({ kind, at, radius = 0.4, height = 1.3, film, count = 26, grain = [0.012, 0.034], strength = 1, seed = 1 }) => {
-  const colors = burstColors[kind];
+export const LightMotes: React.FC<{ kind: FruitKind; at: V3; radius?: number; height?: number; film: number; count?: number; grain?: readonly [number, number]; strength?: number; seed?: number }> = ({ kind, at, radius = 0.4, height = 1.3, film: act, count = 26, grain = [0.012, 0.034], strength = 1, seed = 1 }) => {
+  const colors = burstColors[kind], film = realSec(act);
   return (
     <Swarm
       max={count}

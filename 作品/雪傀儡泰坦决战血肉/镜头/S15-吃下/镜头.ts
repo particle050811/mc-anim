@@ -22,7 +22,7 @@ export default defineShot({
   frame: (clock) => {
     const g = innerGlow(clock.film);
     const rise = clamp01((clock.film - beatAt(15, 4)) / beatSec), crunch = hitPulse(clock.film, beatAt(15, 3) + 0.04, 0.35, 0.16);
-    const cam = liveCam({ pos: [0.55, -1.9, 1.52], tgt: [0.32, 0, 1.55], lens: 46 }, clock.k, clock.film, { push: 0.14, });
+    const cam = liveCam({ pos: [0.55, -1.9, 1.52], tgt: [0.32, 0, 1.55], lens: 46 }, clock.k, clock.film, { punch: 0.016, push: 0.14, });
     const look = flashIn(
       lightEating(mixLook(redDark, {
         sky: { top: '#0a0a18', horizon: '#20123a', bottom: '#080410', stars: 0 },
@@ -37,7 +37,7 @@ export default defineShot({
     );
     return {
       // 第二口镜头跟着震一下、往里推一点
-      cam: { ...liveCam(cam, 0, clock.film, { push: 0, hits: [beatAt(15, 3)], shake: 0.016 }), lens: cam.lens * (1 + 0.05 * crunch) },
+      cam: { ...liveCam(cam, 0, clock.film, { punch: 0.016, push: 0, hits: [beatAt(15, 3)], shake: 0.016 }), lens: cam.lens * (1 + 0.05 * crunch) },
       // 切入的白闪、第二口的闪、最后吃白，谁亮听谁的
       look: mixLook(look, { flash: { amount: Math.max(look.flash?.amount ?? 0, rise ** 2.4, 0.75 * crunch ** 3), color: '#f2fff6' }, grade: { exposure: look.grade.exposure + 1.2 * rise + 0.35 * crunch } }),
       near: 0.05,
