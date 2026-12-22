@@ -1,7 +1,8 @@
 // S14 双果：微距。巴掌大一片残雪上长着怡人花（翠绿）和阴郁果（紫），它的枝条手从画面边伸进来。搭的布景。
 import { mixLook, redDark } from '../../演出/布光.ts';
-import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { glowIn, liveCam } from '../../演出/卡点.ts';
 import { defineShot } from '../../演出/镜头.ts';
+import { fruitGlow } from '../S13-裂缝/镜头.ts';
 import { lightFruits } from '../../生物/补光.ts';
 
 export default defineShot({
@@ -12,7 +13,7 @@ export default defineShot({
   frame: (clock) => {
     return {
       cam: liveCam({ pos: [0.15, -1.75, 0.5], tgt: [0.02, 0, 0.36], lens: 48 }, clock.k, clock.film, { punch: 0.006, push: 0.1 }),
-      look: flashIn(
+      look: glowIn(
         lightFruits(mixLook(redDark, {
           sky: { top: '#0a0a18', horizon: '#1c1030', bottom: '#080410', stars: 0 },
           sun: { dir: [-0.4, -0.35, 0.85], color: '#cfe2ff' },
@@ -22,7 +23,7 @@ export default defineShot({
           bloom: { strength: 0.9, threshold: 0.75 },
         }), clock.film, clock.film - clock.sec),
         clock.sec,
-        { hold: 0.05, fade: 0.25, color: '#eafff0', peak: 0.85 },
+        { fade: 0.26, color: fruitGlow, peak: 0.38, at: [0.32, 0.45], reach: 0.8 },
       ),
       near: 0.05,
     };

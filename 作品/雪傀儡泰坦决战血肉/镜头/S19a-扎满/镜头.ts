@@ -1,7 +1,7 @@
-// S19a 扎满：巨山正面已经扎满冰锥，冰从伤口往外爬；近处从地里刺出一排骨刺，正朝泰坦那边捅。黑白冲击帧切入。
+// S19a 扎满：巨山正面已经扎满冰锥，冰从伤口往外爬；近处从地里刺出一排骨刺，正朝泰坦那边捅。镜头跟着上一镜的冰锥甩过来（转场.ts）。
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, impactIn, inkImpact, liveCam, speedLines } from '../../演出/卡点.ts';
+import { liveCam, speedLines } from '../../演出/卡点.ts';
 import { beatAt } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -24,7 +24,7 @@ export default defineShot({
     }, 0.75);
     return {
       cam: liveCam({ pos: [cx - 104, -84, cz * 0.45], tgt: [cx - 13, 0, cz * 0.81], lens: 25 }, clock.k, clock.film, { push: 0.05, hits: [beatAt(19), beatAt(19, 2)], shake: 1.1 }),
-      look: impactIn(flashIn(look, clock.sec - 0.1, { hold: 0, fade: 0.08, peak: 0.42 }), clock.sec, inkImpact),
+      look,
       near: 0.5,
       far: 1200,
     };

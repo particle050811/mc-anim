@@ -25,7 +25,7 @@ const both = (stand: Stand, a: { hand: V3; elbow: V3; point: V3; palm: V3; sprea
   return { left: armAt({ stand, ...a }), right: armAt({ stand, ...a, hand: flip(a.hand), elbow: flip(a.elbow), point: flip(a.point), palm: flip(a.palm) }) };
 };
 
-/** 四拍各落在哪一刻。第 1 拍等黑白冲击帧过半才撑到头，剪影里正在炸开 */
+/** 四拍各落在哪一刻。第 1 拍等雪团炸开一点才撑到头，露出来时正在炸开 */
 export const actBeats = { burst: beatAt(17) + 0.1, press: beatAt(17, 2), sweep: beatAt(17, 3), stare: beatAt(17, 4) };
 
 export const titanAct = (film: number, stand: Stand): TitanPose => {

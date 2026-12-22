@@ -4,7 +4,7 @@ import { smoothstep } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { slamTo } from '../../角色/姿势.ts';
-import { flashIn, liveCam, speedLines } from '../../演出/卡点.ts';
+import { liveCam, speedLines } from '../../演出/卡点.ts';
 import { beatAt, hitPulse } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -28,20 +28,16 @@ export default defineShot({
     const shoved = hitPulse(clock.film, shoveBeat + 0.05, 0.3, 0.16);
     return {
       cam: liveCam({ pos: [clashX, -132, 15], tgt: [clashX + 5, 0, 39], lens: 23.5 }, clock.k, clock.film, { push: 0.07, hits: [crash, shoveBeat], shake: 1.5 }),
-      look: flashIn(
-        battleLook(clock.film, 150, {
-          rays: speedLines(clock.film, [crash, shoveBeat], { amount: 0.75, center: [0.5, 0.52], color: '#ffffff', inner: 0.62, seed: 40 }),
-          ink: { fadeFrom: 160, fadeTo: 500 },
-          lamps: [
-            // 红浪自己的光：浪面从下往上打亮，浪头的牙才跳得出来
-            { pos: [clashX + 34, -62, 30], radius: 88, color: '#ff4468', strength: 2.3, wrap: 0.35 },
-            { pos: [clashX + 30, -14, 26], radius: 44, color: '#ff3fc0', strength: 1.5, wrap: 0.3 },
-            { pos: [clashX + 2, -30, 52], radius: 46, color: '#eaf4ff', strength: 1.2 + 2 * shoved, wrap: 0.3 },
-          ],
-        }, 0.8),
-        clock.sec,
-        { hold: 0.03, fade: 0.16 },
-      ),
+      look: battleLook(clock.film, 150, {
+        rays: speedLines(clock.film, [crash, shoveBeat], { amount: 0.75, center: [0.5, 0.52], color: '#ffffff', inner: 0.62, seed: 40 }),
+        ink: { fadeFrom: 160, fadeTo: 500 },
+        lamps: [
+          // 红浪自己的光：浪面从下往上打亮，浪头的牙才跳得出来
+          { pos: [clashX + 34, -62, 30], radius: 88, color: '#ff4468', strength: 2.3, wrap: 0.35 },
+          { pos: [clashX + 30, -14, 26], radius: 44, color: '#ff3fc0', strength: 1.5, wrap: 0.3 },
+          { pos: [clashX + 2, -30, 52], radius: 46, color: '#eaf4ff', strength: 1.2 + 2 * shoved, wrap: 0.3 },
+        ],
+      }, 0.8),
       near: 0.5,
       far: 1200,
     };

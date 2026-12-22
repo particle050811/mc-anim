@@ -3,7 +3,7 @@ import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import { vents } from '../../地点/肌理.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import type { Lamp, Look } from '../../演出/布光.ts';
-import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { liveCam } from '../../演出/卡点.ts';
 import { beatAt, beatPulse } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { heartLamp, ventLamp } from '../../血肉/灯.ts';
@@ -30,7 +30,7 @@ export default defineShot({
   stage: stages.battle,
   frame: (clock) => ({
     cam: liveCam({ pos: [-96, -98, 34], tgt: [battleMountain.base[0] * 0.5, 0, 84], lens: 21 }, clock.k, clock.film, { push: 0.05, hits: [beatAt(18, 2)], shake: 2.4 }),
-    look: flashIn(battleLook(clock.film, 290, { sun: mountainSun, lamps: [{ pos: [-26, -46, 44], radius: 74, color: '#eaf2ff', strength: 1.7, wrap: 0.25 }, ...mountainLamps(clock.film)], fog: { far: 620 }, storm: { reach: 160, veil: 0.6 }, ink: { fadeFrom: 200, fadeTo: 620, crease: 0.6 } }, 0.8), clock.sec, { hold: 0.03, fade: 0.16 }),
+    look: battleLook(clock.film, 290, { sun: mountainSun, lamps: [{ pos: [-26, -46, 44], radius: 74, color: '#eaf2ff', strength: 1.7, wrap: 0.25 }, ...mountainLamps(clock.film)], fog: { far: 620 }, storm: { reach: 160, veil: 0.6 }, ink: { fadeFrom: 200, fadeTo: 620, crease: 0.6 } }, 0.8),
     near: 0.5,
     far: 1200,
   }),

@@ -2,7 +2,6 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clearSnow, mixLook } from '../../演出/布光.ts';
-import { flashIn } from '../../演出/卡点.ts';
 import { beatAt } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { creepTop, rotLamps, softWalk } from '../../生物/补光.ts';
@@ -35,7 +34,7 @@ export default defineShot({
     const cam = walkCam(clock, start, 0.43, 0.49, true), up = ([x, y, z]: V3): V3 => [x, y, z + creepTop];
     return {
       cam: { ...cam, pos: up(cam.pos), tgt: up(cam.tgt) },
-      look: flashIn(mixLook(softWalk(foulDusk), { lamps: [heroLamp(walkX(clock, start)), watcherLamp, ...rotLamps(clock.film)], focus: { depth: 4.2, blur: 5 } }), clock.sec),
+      look: mixLook(softWalk(foulDusk), { lamps: [heroLamp(walkX(clock, start)), watcherLamp, ...rotLamps(clock.film)], focus: { depth: 4.2, blur: 5 } }),
     };
   },
 });

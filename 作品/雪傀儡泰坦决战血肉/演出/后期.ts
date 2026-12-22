@@ -67,6 +67,8 @@ const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number, camera: THRE
 };
 
 const bloomLevels = 6;
+/** 出片着色器里按这个次序编号，从 1 起 */
+const wipeKinds = ['slab', 'chunks', 'burst', 'gale', 'haze', 'jaws'] as const satisfies readonly NonNullable<Look['wipe']>['kind'][];
 
 type SwapMode = 'tone' | 'aux' | 'overlay';
 const isOverlay = (m: THREE.Material) => m.transparent;
@@ -122,7 +124,8 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     bloomUp: quadPass(bloomUpShader, { tSrc: tex(null), tSmall: tex(null), uMix: num(0.6) }),
     grade: quadPass(gradeShader, {
       tSrc: tex(final), tBloom: tex(up[0]!), uBloom: v3(), uExposure: num(1), uContrast: num(1), uSaturation: num(1), uShadowTint: v3(), uLightTint: v3(), uVignette: num(), uAberration: num(), uBlack: num(),
-      uRays: v4(), uRaysColor: v4(), uFlash: v4(), uImpact: v4(), uImpactLight: v3(), uImpactDark: v3(), uAspect: num(W / H),
+      uRays: v4(), uRaysColor: v4(), uFlash: v4(), uFlashAt: v3(), uAspect: num(W / H),
+      uWhip: v4(), uWipe: v4(), uWipeWay: v4(), uWipeEdge: num(), uWipeTone: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
     }),
   };
   const skyMaterial = quadPass(skyShader, {
@@ -263,16 +266,22 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     g.uBlack!.value = look.grade.black;
     const flash = plain(look.flash?.color ?? '#ffffff', new THREE.Vector3());
     g.uFlash!.value.set(flash.x, flash.y, flash.z, look.flash?.amount ?? 0);
+    const [fx, fy] = look.flash?.at ?? [0.5, 0.5];
+    g.uFlashAt!.value.set(fx, 1 - fy, look.flash?.reach ?? 0);
     const rays = look.rays;
     if (rays) {
       const c = plain(rays.color, new THREE.Vector3());
       g.uRays!.value.set(rays.center[0], 1 - rays.center[1], rays.inner, rays.seed);
       g.uRaysColor!.value.set(c.x, c.y, c.z, rays.amount);
     } else g.uRaysColor!.value.set(0, 0, 0, 0);
-    const impact = look.impact;
-    g.uImpact!.value.set(impact?.on ?? 0, Math.abs(impact?.threshold ?? 0.5), (impact?.threshold ?? 0) < 0 ? 1 : 0, 0);
-    plain(impact?.light ?? '#ffffff', g.uImpactLight!.value);
-    plain(impact?.dark ?? '#000000', g.uImpactDark!.value);
+    const { whip, wipe } = look;
+    g.uWhip!.value.set(...(whip?.shift ?? [0, 0]), ...(whip?.smear ?? [0, 0]));
+    g.uWipe!.value.set(wipe ? wipeKinds.indexOf(wipe.kind) + 1 : 0, wipe?.front ?? 0, wipe?.back ?? 0, wipe?.seed ?? 0);
+    if (wipe) {
+      g.uWipeWay!.value.set(...wipe.way, wipe.grid, wipe.rag);
+      g.uWipeEdge!.value = Math.max(wipe.soft, 1e-3);
+      wipe.tones.forEach((tone, i) => plain(tone, (g.uWipeTone!.value as THREE.Vector3[])[i]!));
+    }
     set(mats.bloomDown, 'uThreshold').value = look.bloom.threshold;
   };
 
@@ -341,13 +350,10 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     blur(blurNear, ((look.focus.nearBlur ?? 0) * px) / 4);
     run(mats.focus, final);
 
-    // 冲击帧只留剪影：半透明的雪片、光效压成两色会变成一块块白药丸，这几帧不画
-    if (!look.impact?.on) {
-      restore = swap(scene, 'overlay');
-      gl.setRenderTarget(final);
-      gl.render(scene, camera);
-      restore();
-    }
+    restore = swap(scene, 'overlay');
+    gl.setRenderTarget(final);
+    gl.render(scene, camera);
+    restore();
 
     let source: THREE.WebGLRenderTarget = final;
     down.forEach((to, i) => {
