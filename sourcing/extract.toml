@@ -1055,6 +1055,20 @@
 "数据/方块附加/方块表" = "附加/方块表.json"
 "贴图/方块附加/方块表" = "附加/方块表.png"
 
+# 聚变堆里那团等离子体用的贴图（通用机械的能量核：十六见方的电路纹，三层立方体六面都贴它）
+[["sourcing"]]
+"displayName" = "聚变堆芯"
+"work" = "酒狐不放水"
+"requires" = ["mekanism"]
+"publicVersion" = "提取"
+"source" = "通用机械 Mekanism 10.4.15.75"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:mekanism}", "聚变堆芯.png", "core=assets/mekanism/render/energy_core.png"],
+]
+["sourcing"."artifacts"]
+"贴图/特效/聚变堆芯" = "聚变堆芯.png"
+
 # 粉色教堂地上结构 → 体素方块列表（坐标、状态串），核对-体素教堂 用 方块拼搭 照附加方块表一格一格拼。输入是结构模板（配方「粉色教堂结构」在分支 亚波伦-教堂）
 [["sourcing"]]
 "displayName" = "粉色教堂体素方块"

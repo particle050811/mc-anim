@@ -8,3 +8,11 @@ id = "贴图/方块附加/方块表"
 "license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-SA-3.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-All-Rights-Reserved AND CC0-1.0 AND GPL-3.0-only AND LicenseRef-Botania-License AND CC-BY-NC-SA-4.0 AND LicenseRef-Terrarium-Licence AND LicenseRef-Supplementaries-Team-License-1.1"
 "visibility" = "发布"
 "note" = "本作品的体素方块表：全局表原样 + 基地用到的各模组方块；线缆、驱动器、神社件这类由代码画的，先由 sourcing/extract/酒狐基地方块包.py 拼成模型再导。换用.toml 让本作品用它顶替全局表"
+
+[["asset"]]
+id = "贴图/特效/聚变堆芯"
+"category" = "贴图"
+"source" = "提取:聚变堆芯@5ad0efe29f32"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（聚变堆芯.png）"
