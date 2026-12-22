@@ -105,8 +105,8 @@ export const buryColumns = (before: Columns, grown: Columns, o: BuryOptions): Co
   const base = o.crown.y - 150;
   const S = settleSnow(width, depth, start, ground, (i, h) => {
     const x = before.x0 + (i % width), z = before.z0 + Math.floor(i / width), up = h - base;
-    const k = 0.75 + 1.5 * smooth(6, 45, up) + 3.6 * smooth(40, 105, up);
-    return k * Math.exp(0.5 * ridge(x / 26, z / 26) + 0.38 * gully(x / 9, z / 9));
+    const k = 1 + 1.7 * smooth(6, 50, up) + 3.4 * smooth(45, 105, up);
+    return k * Math.exp(0.68 * ridge(x / 27, z / 27) + 0.42 * gully(x / 9, z / 9));
   });
 
   const out: Columns = { ...before, states: [...grown.states], biomes: [...before.biomes], runs: new Array(size) };
@@ -141,7 +141,7 @@ export const buryColumns = (before: Columns, grown: Columns, o: BuryOptions): Co
       else if (kept[state[k]!] === 1 && down < 5) continue; // 山脚雪浅，树干树叶还露着
       else {
         state[k] = snow;
-        if (y >= low && drop >= 4 && down >= 1) {
+        if (y >= low && drop >= 3 && down >= 1) {
           // 陡壁上露出来的那几格：成片的石头和冰，夹着雪
           const u = x / 13 + y / 19, v = z / 13 - y / 23;
           if (rock(u, v) > 0.28) state[k] = stone;
