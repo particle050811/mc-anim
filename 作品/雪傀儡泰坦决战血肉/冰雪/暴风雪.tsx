@@ -1,5 +1,5 @@
 // 暴风雪里靠近镜头的两层，画在叠加遍（景深之后、按深度遮挡、不描边）：
-//   NearSnow：贴着镜头飞过的大雪片，近大远小、顺风拉长，越近越虚；跟着镜头走，机位怎么摆都有。
+//   NearSnow：贴着镜头飞过的雪片，顺风拉长，越近越虚；跟着镜头走，机位怎么摆都有。
 //   Spindrift：被风卷起的雪沫，一股股贴着地打旋往上扬，放在脚边、浪头、山脊上。
 // 漫天的雪雾、雪幕、细雪粒在 手书/后期着色.ts 的 stormAt，参数是布光里的 storm；这里的风向风速和它给一样的数。
 import React, { useEffect, useMemo } from 'react';
@@ -39,42 +39,43 @@ const gustSec = (film: number) => {
   return film + 0.7 * beatSec * ((1 - Math.exp(-5 * f)) / 5 - f * 0.1987);
 };
 
+// 位置、大小、快慢都按画幅算（画宽 = 1），不按米：真按每秒三十几米横着刮，贴镜头的一片一帧就跨掉小半个画面，只露一两帧，看着是一闪一闪的白条（用户两次说过「疯狂闪烁」）。
+// 最快一帧走不到画宽的 8%，一片从进画到出画十几帧；长度约是一帧位移的一半，前后两帧接得上。
 const nearVertex = /* glsl */ `
-attribute vec4 aSeed; uniform float uSec; uniform vec2 uWind; uniform float uSize; uniform float uShutter; uniform vec2 uReach;
+attribute vec4 aSeed; uniform float uSec; uniform vec2 uWind; uniform float uSize; uniform vec2 uReach;
 varying vec2 vAt; varying vec4 vTone; varying vec2 vShape;
 void main() {
-  // 视野里越近越少；每片在自己那一层横着飞出画面再从另一边进来
-  float z = mix( uReach.x, uReach.y, pow( aSeed.z, 0.7 ) );
-  vec2 half_ = vec2( 1.0 / projectionMatrix[ 0 ][ 0 ], 1.0 / projectionMatrix[ 1 ][ 1 ] ) * z * 1.35;
-  float pace = 0.65 + 0.7 * aSeed.w;
-  vec2 go = uWind * pace, p = mod( aSeed.xy * 2.0 * half_ + go * uSec, 2.0 * half_ ) - half_;
-  p.y += 0.22 * z * sin( uSec * ( 1.6 + 2.0 * aSeed.x ) + aSeed.y * 40.0 );
-  vec2 ax = normalize( go );
-  float s = uSize * ( 0.35 + 1.3 * aSeed.x * aSeed.x ), long_ = s + min( length( go ) * uShutter * ( 0.3 + aSeed.w ), s * ( 0.8 + 2.6 * aSeed.w ) );
-  vec2 off = ax * position.x * long_ + vec2( - ax.y, ax.x ) * position.y * s;
-  gl_Position = projectionMatrix * vec4( p + off, - z, 1.0 );
-  float near = 1.0 - smoothstep( uReach.x, uReach.x * 3.0, z );
+  // near 1 = 贴着镜头：快、大、虚、淡。这样的少
+  float near = pow( 1.0 - aSeed.z, 1.8 ), z = mix( uReach.y, uReach.x, near );
+  float wide = 2.0 * z / projectionMatrix[ 0 ][ 0 ];
+  vec2 span = vec2( 1.0, projectionMatrix[ 0 ][ 0 ] / projectionMatrix[ 1 ][ 1 ] ) * 1.16;
+  vec2 ax = normalize( uWind ), go = ax * mix( 1.2, 2.8, near ) * ( 0.8 + 0.2 * aSeed.w ) * min( 1.0, length( uWind ) / 36.0 );
+  vec2 p = mod( aSeed.xy * span + go * uSec, span ) - 0.5 * span;
+  p.y += 0.016 * sin( uSec * ( 1.6 + 2.0 * aSeed.x ) + aSeed.y * 40.0 );
+  float s = uSize * ( 0.45 + 0.9 * aSeed.x * aSeed.x ) * mix( 0.75, 1.8, near ), long_ = s + 0.25 * length( go ) / 60.0;
+  p += ax * position.x * long_ + vec2( - ax.y, ax.x ) * position.y * s;
+  gl_Position = projectionMatrix * vec4( p * wide, - z, 1.0 );
   vAt = position.xy;
   vShape = vec2( 0.0, mix( 0.35, 0.95, near ) );
-  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.75, 0.34, near ) );
+  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.55, 0.26, near ) );
 }`;
 export type NearSnowProps = {
   film: number;
-  /** 和布光的 storm 一致：横风、下落（米每秒） */
+  /** 往哪边刮：横风、下落（米每秒，和布光的 storm 一致）。只取方向和强弱，快慢封了顶 */
   wind?: number;
   fall?: number;
   count?: number;
-  /** 雪片半边长（米） */
+  /** 雪片半边多宽（占画宽几成） */
   size?: number;
-  /** 离镜头多近到多远（米） */
+  /** 离镜头多近到多远（米）：只管前后遮挡 */
   reach?: readonly [number, number];
   color?: string;
   /** 线性倍数 */
   strength?: number;
 };
-export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 34, size = 0.03, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
+export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 78, size = 0.0038, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(flecks(count, 811), overlay(nearVertex, { uSec: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSize: { value: 0 }, uShutter: { value: 1 / 90 }, uReach: { value: new THREE.Vector2() } }));
+    const m = new THREE.Mesh(flecks(count, 811), overlay(nearVertex, { uSec: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSize: { value: 0 }, uReach: { value: new THREE.Vector2() } }));
     m.frustumCulled = false;
     m.renderOrder = 40;
     return m;
