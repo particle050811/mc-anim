@@ -1,5 +1,5 @@
-// S12 血浪：血肉巨浪像一张嘴从它头顶合下来，浪上的眼睛、小嘴、牙、触手各干各的；它张开两条枝条手挡在前面。第 3 拍咬死，全黑里浮出一颗红心，第 4 拍碎成半颗。
-import { smoothstep } from '@engine/core/数学.ts';
+// S12 血浪：血肉巨浪像一张嘴从它头顶合下来，浪上的眼睛、小嘴、牙、触手各干各的；它张开两条枝条手挡在前面。第 3 拍咬死，全黑里浮出两颗红心，第 4 拍碎得只剩半颗。
+import { clamp01, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { openArmsPose } from '../../角色/姿势.ts';
 import { Hearts } from '../../角色/红心.tsx';
@@ -44,7 +44,7 @@ const picture: ShotPicture = {
     const broken = film - heartBreak, fear = 2.5 * smoothstep(heartBreak - 0.25, heartBreak, film) * (broken < 0 ? 1 : 0), kick = hitPulse(film, heartBreak, 0.1);
     return (
       <Hearts
-        film={film} hearts={[{ fill: 'half', shatter: broken < 0 ? 0 : Math.min(1, broken / 0.62) }]} blink={broken > 0.3 ? 0.6 : 0} hop={broken < 0 ? 1.2 : 0.4}
+        film={film} left={1} shatter={[clamp01((broken - 0.16) / 0.62), clamp01(broken / 0.62)]} blink={broken > 0.3 ? 0.6 : 0} hop={broken < 0 ? 1.2 : 0.4}
         at={[page.width / 2 + fear * Math.sin(film * 95) + 9 * kick * Math.sin(film * 120), page.height / 2 + 7 * kick]} pixel={13 * (1 + 0.18 * kick)} opacity={smoothstep(heartFrom, heartFrom + 0.07, film)}
       />
     );

@@ -19,7 +19,7 @@ const picture: ShotPicture = {
     // 头抬起来时心跟着往上让，不压在南瓜上
     const lift = headLift(clock.film, beatAt(13));
     const { at, scale } = heartSpot(frame.cam, [1 + 0.16 * lift, 0, 1.64 + 0.1 * lift], page);
-    return <Hearts film={clock.film} hearts={[{ fill: 'half' }]} at={at} pixel={(scale * 0.36) / 9} tilt={-8} opacity={0.35 + 0.65 * faintHeart(clock.film)} />;
+    return <Hearts film={clock.film} left={1} at={at} pixel={(scale * 0.36) / 9} tilt={-8} opacity={0.35 + 0.65 * faintHeart(clock.film)} />;
   },
 };
 export default picture;

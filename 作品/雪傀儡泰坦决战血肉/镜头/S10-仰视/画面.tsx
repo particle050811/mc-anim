@@ -45,7 +45,7 @@ const picture: ShotPicture = {
   },
   overlay: ({ clock: { film }, frame, page }) => {
     const { at, scale } = heartSpot(frame.cam, [heroAt[0] - 0.42, 0, 2.28], page), scared = hitPulse(film, loomBeat, 0.3);
-    return <Hearts film={film} hearts={[{ fill: 'full' }, { fill: 'full' }]} at={[at[0] + 5 * scared * Math.sin(film * 70), at[1] - 12 * scared]} pixel={(scale * 0.25) / 9} tilt={-8} hop={2.6} />;
+    return <Hearts film={film} left={4} at={[at[0] + 5 * scared * Math.sin(film * 70), at[1] - 12 * scared]} pixel={(scale * 0.25) / 9} tilt={-8} hop={2.6} />;
   },
 };
 export default picture;
