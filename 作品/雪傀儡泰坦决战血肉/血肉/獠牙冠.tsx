@@ -12,7 +12,7 @@ import { beatSquash, sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type BlockLook, type PutBlock, type PutProp } from './块云.tsx';
 import { bakeBoxes, fangBoxes } from './盒子.ts';
-import { crackAt, eyeball, flingFang, GiantEye, lidToothCount, splitFrame, wideSplit, type EyeState } from './巨眼.tsx';
+import { crackAt, eyeball, fangFlySec, flingFang, flungTint, GiantEye, lidToothCount, splitFrame, wideSplit, type EyeState } from './巨眼.tsx';
 import { greyTint, type Rgb } from './料.ts';
 import { lump, surfaceCells } from './体块.ts';
 
@@ -200,8 +200,8 @@ export type FangCrownProps = Omit<EyeState, 'lostAt' | 'toothGone' | 'toothTint'
   scale?: number;
   /** 獠牙张开多少（度）：0 平常，正 = 往外张（吼、受击），负 = 往里收。给函数就一颗颗各张各的：turn 是这颗牙在圈上的方位（度，0 = 自己的 +x 那边，90 = 头顶） */
   flare?: number | ((turn: number) => number);
-  /** 掉了几颗獠牙（可带小数，小数是正在飞出去的那颗），最多 fangCount */
-  fangsLost?: number;
+  /** 掉了几颗獠牙，最多 fangCount。要看着它们一颗颗飞出去就给函数：order 是第几颗掉（从 0 数），返回这颗崩飞了几秒，负的 = 还长着 */
+  fangsLost?: number | ((order: number) => number);
   /** 一颗颗松掉：这颗松了几秒，负的 = 还牢着。松了先歪下去挂着晃，再掉。turn 同 flare，seed 是这颗牙固定的 0～1 */
   slack?: (turn: number, seed: number) => number;
   /** 塌掉半边头 0～1，塌自己的哪边（1 = 本地 +x） */
@@ -244,7 +244,7 @@ export const FangCrown: React.FC<FangCrownProps> = ({
     if (split > wideSplit) for (const p of tornPieces()) writePiece(put, p, 0);
   };
   const beat = sway(film, { delay: 0.04 });
-  const gone = (index: number) => clamp01(fangsLost - fallOrder[index]!);
+  const gone = (index: number) => clamp01(typeof fangsLost === 'number' ? fangsLost - fallOrder[index]! : fangsLost(fallOrder[index]!) / fangFlySec);
   // 过载时獠牙挡在光前面，压成剪影
   const dim = 1 - 0.9 * smoothstep(0.05, 0.5, surge);
   const fangTint: Rgb = [dim, dim * lerp(0.55, 1, dim), dim * lerp(0.9, 1, dim)];
@@ -258,7 +258,7 @@ export const FangCrown: React.FC<FangCrownProps> = ({
       if (slack) droopFang(m, slack(turn, f.seed), f.seed);
       if (away > 0) flingFang(m, new THREE.Vector3(x, -9, z - middle + 6), away, f.seed);
       const thick = f.wide / fangShapes[shape].width;
-      put(m.scale(new THREE.Vector3(thick, thick, f.long)), { frost: frostOf(x, y - 4, z, f.seed), seed: f.seed, tint: fangTint });
+      put(m.scale(new THREE.Vector3(thick, thick, f.long)), { frost: frostOf(x, y - 4, z, f.seed), seed: f.seed, tint: flungTint(fangTint, away) });
     });
   };
   const strandBlocks = (put: PutBlock) => {

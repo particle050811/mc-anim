@@ -35,6 +35,8 @@ export type TentacleProps = {
   shatter?: number;
   /** 描边分组号，几根触手挨着时各给一个才分得开 */
   ink?: number;
+  /** 投不投影子，默认投。抡得快的那根关掉：影子一帧扫过山身，像闪了一下 */
+  shadow?: boolean;
 };
 
 const tints: Record<'back' | 'backLight' | 'flank' | 'flankDark' | 'belly' | 'bellyLight' | 'ring', Rgb> = {
@@ -88,7 +90,7 @@ const layersOf = ({ points, links }: TentaclePath, belly: V3): Layer[] => {
   return out;
 };
 
-export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1, seed = 0, belly = [0, 0, -1], tip = 'spike', acid = 0, spikes = 1, freeze = 0, shatter = 0, ink = 20 }) => {
+export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1, seed = 0, belly = [0, 0, -1], tip = 'spike', acid = 0, spikes = 1, freeze = 0, shatter = 0, ink = 20, shadow = true }) => {
   const layers = layersOf(path, belly);
   const thickAt = (i: number, u: number) => {
     const base = lerp(radius[0], radius[1], u ** 0.85) * (1 + 0.35 * smoothstep(0.12, 0, u));
@@ -186,10 +188,10 @@ export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1
   const most = Math.max(3, Math.ceil((2.6 * radius[0]) / cell)) * 4 * path.links;
   return (
     <Ink id={ink} weight={1} reach={8} unit={cell * 1.6}>
-      <BlockCloud capacity={most + (tip === 'acid' ? acidCells : 0)} write={flesh} />
-      <PropCloud geometry={spike} capacity={Math.ceil(path.links / 3) + 2} write={thorns} />
-      <PropCloud geometry={sucker} capacity={path.links + 4} write={cups} />
-      <PropCloud geometry={tipSpike} capacity={6} write={ends} />
+      <BlockCloud capacity={most + (tip === 'acid' ? acidCells : 0)} write={flesh} castShadow={shadow} />
+      <PropCloud geometry={spike} capacity={Math.ceil(path.links / 3) + 2} write={thorns} castShadow={shadow} />
+      <PropCloud geometry={sucker} capacity={path.links + 4} write={cups} castShadow={shadow} />
+      <PropCloud geometry={tipSpike} capacity={6} write={ends} castShadow={shadow} />
       {freeze > 0 && <PropCloud geometry={icicle} capacity={path.links * 2} write={ice} />}
     </Ink>
   );

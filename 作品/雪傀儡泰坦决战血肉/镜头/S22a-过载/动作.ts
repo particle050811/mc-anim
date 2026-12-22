@@ -11,6 +11,9 @@ const yaw = 58;
 const way = (x: number, y: number, z: number): V3 => turnToScene(yaw, [x, y, z]);
 /** 撞上的那一刻 */
 export const ramAt = beatAt(22, 2) + 0.02;
+/** 这一镜崩飞几颗牙：核心一路涨，崩掉九颗，撞上那一下再震掉三颗。S22b 接着往下数 */
+export const flown = 12;
+export const fangsAt = (film: number) => (order: number) => (order >= flown ? -1 : film - (order < 9 ? beatAt(22) + 0.1 + 0.13 * order : ramAt + 0.05 * (order - 9)));
 
 /** 对顶：谁占上风，正 = 冠把泰坦往后推。切入先被推开，反拍前压回去 */
 export const pushBack = (film: number) => joltAt(film, beatAt(22, 1) + 0.16, 0.22, 0.12) - 0.5 * joltAt(film, beatAt(22, 1.6), 0.2, 0.14);

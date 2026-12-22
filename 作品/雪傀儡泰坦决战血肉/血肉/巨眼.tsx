@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp, clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp, clamp01, lerp, rad, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
@@ -264,19 +264,27 @@ const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'fros
         local.multiply(new THREE.Matrix4().makeRotationX(rad(upper ? 112 - 74 * s.snarl : 66 + 70 * s.snarl)));
         if (!upper) local.multiply(new THREE.Matrix4().makeRotationZ(Math.PI));
         if (gone > 0) flingFang(local, new THREE.Vector3(x * 0.5, -9, z * 0.5 + 4), gone, hash2(i, 8, 1));
-        put(local.scale(new THREE.Vector3(wide / toothShape.width, wide / toothShape.width, long)), { frost: frostAt(x, z, 0.3), seed: hash2(i, 8, 1), tint: s.toothTint });
+        put(local.scale(new THREE.Vector3(wide / toothShape.width, wide / toothShape.width, long)), { frost: frostAt(x, z, 0.3), seed: hash2(i, 8, 1), tint: flungTint(s.toothTint, gone) });
       });
     },
   };
 };
 
-/** 一颗牙崩飞：先朝 out 弹出去，边翻边往下掉。gone 0～1 */
+/** 一颗牙崩飞要多少秒。再短就一帧挪出去好几米，看着是一团黑影在闪 */
+export const fangFlySec = 0.5;
+/** 一颗牙崩飞：先朝 out 弹出去，越飞越慢，边翻边往下掉，末了缩没。gone 0～1 */
 export const flingFang = (m: THREE.Matrix4, out: THREE.Vector3, gone: number, seed: number) => {
-  const far = out.normalize().multiplyScalar(36 * gone);
+  const far = out.normalize().multiplyScalar(36 * (1 - (1 - gone) ** 1.7));
   m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(gone * 5 * (seed + 0.4), gone * 4, gone * 3)));
   m.elements[12] = m.elements[12]! + far.x;
   m.elements[13] = m.elements[13]! + far.y;
   m.elements[14] = m.elements[14]! + far.z - 20 * gone * gone;
+  m.scale(new THREE.Vector3().setScalar(1 - smoothstep(0.7, 1, gone)));
+};
+/** 离了裂口的光就不再是剪影，慢慢现出骨头色 */
+export const flungTint = (tint: Rgb, gone: number): Rgb => {
+  const k = smoothstep(0, 0.2, gone);
+  return [lerp(tint[0], 1, k), lerp(tint[1], 1, k), lerp(tint[2], 1, k)];
 };
 
 // ---------- 裂缝里的核 ----------

@@ -52,7 +52,7 @@ const picture: ShotPicture = {
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={act(film)} glow={allLit(eyeBeat(film))} />
         <FleshBody film={film} stage="battle" watch={[0, 0, 40]} />
         <FangCrown film={film} at={seat} yaw={-52} bow={14 + 8 * lash} gaze={[-10, -20]} glow={1.4} flare={16 * lash} />
-        <Tentacle film={film} ink={20} seed={3} radius={[7.6, 1.6]} cell={1.8} path={slamPath(film, on(168, 86, -7), strike)} belly={[-0.6, 0, -1]} />
+        <Tentacle film={film} ink={20} seed={3} radius={[7.6, 1.6]} cell={1.8} path={slamPath(film, on(168, 86, -7), strike)} belly={[-0.6, 0, -1]} shadow={false} />
         <Tentacle film={film} ink={21} seed={4} radius={[6, 1.7]} cell={1.8} path={grabPath(film, on(-52, 62, -7), tree)} belly={[0.4, -0.6, -1]} />
         <UprootedSpruce {...grabHold(film, tree)} film={film} grip={4} high={18} scale={2.3} drops={[tree.lift, ...tree.shake!]} />
         <Tentacle film={film} ink={22} seed={5} radius={[5, 1.2]} cell={1.8} path={pointPath(film, on(112, 124, -6), { length: 84, cell: 1.8, target: [0, 0, 44], open: start, aimed: beat + 0.05, turns: 1.2, out: [-0.45, 0.5, 0.9] })} belly={[-1, 0, -0.4]} />
