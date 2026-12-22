@@ -1,5 +1,6 @@
 // S18a 对峙：大全景，左边泰坦的背影，右边整座血肉巨山，中间是暴雪和飞起的碎块。两边反着摆。
-import { battleMountain, fleshLand, stages } from '../../地点/舞台表.ts';
+import { battleMountain } from '../../地点/巨山.ts';
+import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';

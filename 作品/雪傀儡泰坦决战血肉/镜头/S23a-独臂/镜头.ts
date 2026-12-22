@@ -1,5 +1,6 @@
 // S23a 独臂：背影。只剩左臂的泰坦站在大雪里，对面残破的巨山又睁开眼；第 2 拍它往前倒下去。颜色抽到近乎单色。
-import { battleMountain, fleshLand, stages } from '../../地点/舞台表.ts';
+import { battleMountain } from '../../地点/巨山.ts';
+import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';

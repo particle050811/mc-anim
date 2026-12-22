@@ -1,4 +1,5 @@
 // S09 血肉巨山：大全景。整座肉山就是原始血肉泰坦，山顶一圈獠牙、一只独眼。主角在画面下方只有米粒大。和 S25 同一个机位。
+import { mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { mixLook, redDark, type Look } from '../../手书/布光.ts';
 import { accent, flashIn, liveCam } from '../../手书/卡点.ts';
@@ -6,6 +7,9 @@ import { defineShot, type ShotClock } from '../../手书/镜头.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */
 export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 84], lens: 23.5 }, clock.k, clock.film, { punch: 0.012, push });
+
+/** 主角站的地方（舞台坐标），机位前面不远，只有米粒大 */
+export const heroAt: readonly [number, number] = [0, 6];
 
 export const mountainDusk: Look = mixLook(redDark, {
   sky: { top: '#1c0716', horizon: '#cc3f5e', bottom: '#5a1028', spread: 0.42, strength: 1, stars: 0 },
@@ -26,7 +30,7 @@ export default defineShot({
   stage: stages.wide,
   frame: (clock) => ({
     cam: wideCam(clock),
-    look: flashIn(mixLook(mountainDusk, { grade: { exposure: 1 + 0.12 * accent(clock.film) } }), clock.sec, { hold: 0.17, fade: 0.4 }),
+    look: flashIn(mixLook(mountainDusk, { heave: mountainHeave('wide', clock.film, 5), grade: { exposure: 1 + 0.12 * accent(clock.film) } }), clock.sec, { hold: 0.17, fade: 0.4 }),
     near: 0.3,
     far: 1200,
   }),
