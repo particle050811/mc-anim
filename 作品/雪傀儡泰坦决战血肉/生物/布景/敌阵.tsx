@@ -451,7 +451,7 @@ export const VictimLine: React.FC<FaceOffProps> = ({ film, start, ground = flatG
             }}
           />
         )}
-        <Splash at={splat} sec={release - fly} count={70} dir={[0.2, -0.2, 1]} wide={0.9} speed={[1.6, 5.4]} size={[0.04, 0.17]} floor={0} life={0.9} colors={chunks} seed={9} />
+        <Splash at={splat} sec={release - fly} count={70} dir={[-0.45, -0.15, 1]} wide={0.75} speed={[1.6, 5.4]} size={[0.04, 0.17]} floor={0} life={0.9} colors={chunks} seed={9} />
       </Ink>
     </>
   );

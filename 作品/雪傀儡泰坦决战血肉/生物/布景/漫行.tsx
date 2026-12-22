@@ -68,10 +68,9 @@ const grazing: readonly Cue<BeastPose>[] = [
   [2.25, { jaw: 24, neck: -62 }, chew],
   [2.5, { jaw: 0 }, chew],
   [3, { neck: 16, rear: 0, crouch: 0, reach: 0, stare: 1, turn: 0 }, { lead: 0.3, wind: 0.12, over: 0.24 }],
-  [4, { neck: -2, lunge: 2 }],
+  [4, { neck: -2, lunge: 2, twist: 13 }],
   [4.5, { jaw: 36, tilt: 14, neck: 8 }],
 ];
-/** 迈步的时候身子也朝主角转过去 */
 const cowSteps: Steps = [[4, 0.36], [4.55, 0.8]];
 /** 地形里 (1, 8) 那格半砖烘出来是个空心框，像辆车；拿一块实心的包住 */
 const wrapped: PlacedBlock[] = [{ state: 'biomancy:malignant_flesh', 位: [0, 0, 0] }];
@@ -85,7 +84,7 @@ export const StainScene: React.FC<WalkSceneProps & { /** 几棵半边变肉的�
   return (
     <>
       <FleshGrowth area={stainArea} ground={ground} density={stainDensity} film={film} seed={3} grass={0.45} sprouts={0.5} height={0.8} acid={0} inkReach={0.9} />
-      <Livestock kind="cow" at={[cx, cy, topAt(ground, cx, cy)]} yaw={lerp(-58, -30, smoothstep(3.6, 4.6, beat))} scale={1.1} film={film} seed={4} lookAt={[heroX, 0, 1.5]} eyes={0.15 + 2.2 * look} pose={perform(beastRest, grazing, beat)} gait={stride(cowSteps, beat)} ink={7} inkReach={lerp(0.3, 2.6, look)} />
+      <Livestock kind="cow" at={[cx, cy, topAt(ground, cx, cy)]} yaw={lerp(-58, -44, smoothstep(3.6, 4.6, beat))} scale={1.1} film={film} seed={4} lookAt={[heroX, 0, 1.5]} eyes={0.15 + 2.2 * look} pose={perform(beastRest, grazing, beat)} gait={stride(cowSteps, beat)} ink={7} inkReach={lerp(0.3, 2.6, look)} />
       <group position={[0.97, 7.97, topAt(ground, 0, 8)]} scale={[1.06, 1.06, 1.03]}>
         <BlockPile blocks={wrapped} />
       </group>
