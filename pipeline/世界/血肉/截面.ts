@@ -1,10 +1,10 @@
 // 肉山一层一层的截面：主峰那一块（和别的塔分开算）的中心、等效半径、边界。山顶坐头、定挖框都照它。
 import { kindOf, type Columns } from './瓦片.ts';
 
-const gap = 4;
+const gap = 6;
 export type Slice = { y: number; x: number; z: number; radius: number; box: [number, number, number, number] };
 
-/** y 这一层里离 axis 最近的那一片血肉；内腔算在里面（山是空心的，等效半径按外轮廓） */
+/** y 这一层里 axis 旁边最大的那一片血肉；内腔算在里面（山是空心的，等效半径按外轮廓） */
 export const sliceAt = (c: Columns, y: number, axis: { x: number; z: number }): Slice | null => {
   const { width, depth } = c, flesh = c.states.map((s) => kindOf(s) === 2);
   const solid = new Uint8Array(width * depth);
@@ -49,14 +49,17 @@ export const sliceAt = (c: Columns, y: number, axis: { x: number; z: number }): 
   };
   const plugged = grow(solid), outer = grow(flood(edge, (i) => !plugged[i]));
   const outside = outer.map((v, i) => (v && !solid[i] ? 1 : 0));
-  let near = -1, best = Infinity;
+  // 离轴 24 格以内碰得到的几片里取最大的
+  const claimed = new Uint8Array(width * depth);
+  let mine: Uint8Array | null = null, most = 0;
   for (let i = 0; i < solid.length; i++) {
-    if (outside[i]) continue;
-    const d = Math.hypot(c.x0 + (i % width) - axis.x, c.z0 + Math.floor(i / width) - axis.z);
-    if (d < best) [near, best] = [i, d];
+    if (outside[i] || claimed[i] || Math.hypot(c.x0 + (i % width) - axis.x, c.z0 + Math.floor(i / width) - axis.z) > 24) continue;
+    const piece = flood([i], (j) => !outside[j]);
+    let size = 0;
+    for (let j = 0; j < piece.length; j++) if (piece[j]) (claimed[j] = 1, size++);
+    if (size > most) [mine, most] = [piece, size];
   }
-  if (near < 0 || best > 24) return null;
-  const mine = flood([near], (i) => !outside[i]);
+  if (!mine) return null;
   let n = 0, sx = 0, sz = 0;
   const box: Slice['box'] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < mine.length; i++) {
