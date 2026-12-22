@@ -27,7 +27,7 @@ export default defineSceneTimeline({
   scene: '1-风雪葬肉山',
   duration: filmSec,
   events: {
-    filmStart: { 在: { sec: 0 }, basis: '开头 0.26 秒纯白，第 1 拍落进雪原' },
+    filmStart: { 在: { sec: 0 }, basis: '开头 0.26 秒从黑里亮起来，第 1 拍落进雪原' },
     cleanSnow: cut(1, 1, 'S01 净雪'),
     firstVeins: cut(2, 1, 'S02 初染'),
     corroded: cut(3, 1, 'S03 侵蚀'),
@@ -60,7 +60,8 @@ export default defineSceneTimeline({
     embrace: cut(23, 3, 'S23b 抱住'),
     skyFalls: cut(24, 1, 'S24a 天塌'),
     buried: cut(24, 3, 'S24b 埋葬'),
-    snowMountain: cut(25, 1, 'S25 雪山'),
+    snowMountain: cut(25, 1, 'S25a 雪山'),
+    lastEmber: cut(25, 3, 'S25b 余光'),
     filmEnd: { 在: { sec: filmSec }, basis: '风声收尾' },
   },
   // 配乐是主角，音效只压在切点和重击上，比配乐低一截；风声从泰坦现身响到片尾，配乐收了它还在
@@ -133,7 +134,7 @@ export default defineSceneTimeline({
     // 暴风雪垫两层：低的一层是整片天的轰鸣，高的一层是贴着耳边刮；雪山一出来只剩一层远远的风
     { asset: wind, name: '暴风低', 在: { sec: beatAt(16, 4) }, end: 'snowMountain', 循环: true, 速率: 0.62, loudness: -21, fadeOutSec: 0.3 },
     { asset: wind, name: '暴风高', 在: 'titanReveal', end: 'snowMountain', 循环: true, 速率: 1.25, loudness: -25, fadeOutSec: 0.3 },
-    { asset: wind, name: '山顶的风', 在: 'snowMountain', end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -26, fadeOutSec: 1.4 },
+    { asset: wind, name: '山顶的风', 在: 'snowMountain', end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -26, fadeOutSec: 1.2 },
     hit(shared('cataclysm.remnant_stomp'), '双拳砸地', beatAt(17, 2), -13),
     hit(shared('efn.whoosh_heavy_2'), '一臂横扫', beatAt(17, 3) - 0.08, -8, { 速率: 0.8 }),
     hit(shared('block.powder_snow.break.6'), '雪浪推出去', beatAt(17, 3), -10, { 速率: 0.6 }),
