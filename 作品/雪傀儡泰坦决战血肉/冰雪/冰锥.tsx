@@ -138,7 +138,7 @@ export type IceRingProps = {
   film: number;
   /** 队形多大（米） */
   radius?: number;
-  /** 一齐后缩 0～1，越缩越亮 */
+  /** 一齐后缩 0～1（冲过头可以略超），越缩越亮 */
   pull?: number;
   /** 出现 0～1：从中心散出来 */
   grow?: number;
@@ -156,10 +156,10 @@ export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34
     const middle = add(add(add(center, flat, p.forward * out), side, p.side * out), [0, 0, 1], p.up * out + bob);
     // 大家基本平行，只朝目标略微收拢
     const dir = unitOf(add(axis, unitOf(add(aim, middle, -1)), 0.35));
-    return { shape: p.shape, tip: add(middle, dir, long * 0.5 - pull * (8 + 5 * hash2(i, 2))), dir, scale: p.scale * smoothstep(0, 0.6, grow), roll: hash2(i, 3) * 360 };
+    return { shape: p.shape, tip: add(middle, dir, long * 0.5 - pull * (15 + 7 * hash2(i, 2))), dir, scale: p.scale * smoothstep(0, 0.6, grow), roll: hash2(i, 3) * 360 };
   });
   // 不投影：影子落在泰坦身上会把白身子切花
-  return <Icicles places={places} glow={pull * 0.8} shadow={false} reach={1.2} {...(id ? { id } : {})} />;
+  return <Icicles places={places} glow={Math.max(0, pull) * 1.5} shadow={false} reach={1.2} {...(id ? { id } : {})} />;
 };
 
 /** 冲过头再弹回来的弹出，0 → 1 */

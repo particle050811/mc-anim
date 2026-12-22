@@ -3,6 +3,7 @@ import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { NearSnow } from '../../冰雪/暴风雪.tsx';
 import { IceHits, type IceHit } from '../../冰雪/冰锥.tsx';
+import { GreenSplash } from '../../冰雪/绿血.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
@@ -21,6 +22,8 @@ const hits: IceHit[] = wounds.map(([angle, height, shape], i) => {
   const bite = 0.1 + 0.8 * Math.max(0, (angle - 205) / 50);
   return { at, dir: [way[0] / long - out[0] * bite, way[1] / long - out[1] * bite, way[2] / long - 0.08 * (i % 2)], normal: out, shape, scale: 1, delay: (i % 5) * 0.012 };
 });
+/** 第 2 拍喷绿血的伤口：朝镜头这半边的，往外、往来路那边溅 */
+const cuts = hits.filter((_, i) => wounds[i]![0] > 184 && wounds[i]![0] < 250).map((h) => ({ at: h.at, dir: [h.normal![0] - 0.35 * h.dir[0], h.normal![1] - 0.35 * h.dir[1], 0.55] as V3 }));
 const snap = snapToMountain('battle');
 const [cx, , cz] = battleMountain.crown;
 
@@ -32,7 +35,9 @@ const picture: ShotPicture = {
         <FangCrown film={film} at={battleMountain.seat} yaw={-52} gaze={[-10, -12]} flare={8 + 6 * push} />
         <IceHits hits={hits} sec={sec + 0.05} push={push} frost={0.45 + 0.35 * easeOutCubic(sec / 0.5) + 0.2 * push} snap={snap} film={film} />
         {hits.map((h, i) => i % 2 === 0 && <IceBurst key={i} at={h.at} sec={sec + 0.04 - h.delay!} dir={h.normal!} spread={0.7} count={34} speed={[14, 60]} size={[0.4, 2.4]} from={2} seed={i + 3} gravity={10} />)}
-        <BoneSpikes from={[cx - 16, -38, cz - 90]} to={[cx - 50, -14, cz - 84]} progress={clamp01(sec / 0.5)} size={54} lean={50} count={5} spread={12} />
+        <GreenSplash from={cuts} sec={film - beatAt(19, 2) + 0.02} />
+        {hits.map((h, i) => i % 3 === 0 && <IceBurst key={`再${i}`} at={h.at} sec={film - beatAt(19, 2) + 0.02} dir={h.normal!} spread={0.6} count={22} speed={[14, 52]} size={[0.5, 2.8]} from={2} seed={i + 40} gravity={20} life={0.8} />)}
+        <BoneSpikes from={[cx + 4, -46, cz - 108]} to={[cx - 34, -30, cz - 106]} progress={clamp01(sec / 0.5)} size={36} lean={54} count={4} spread={10} />
         <NearSnow film={film} />
       </>
     );

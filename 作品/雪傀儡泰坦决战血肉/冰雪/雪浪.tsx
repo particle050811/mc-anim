@@ -1,4 +1,4 @@
-// 风眼炸开的雪浪：以一点为中心，每拍一圈方块雪墙往外推。墙是雪崩那种卷着头的浪围成的，一圈推完正好下一圈从脚下起来，什么时候切进来都接得上。
+// 风眼炸开的雪浪：以一点为中心，每拍一圈方块雪墙往外推，墙是雪崩那种卷着头的浪围成的。拍前小半拍下一圈先在脚边往里收、拱起来，拍点上炸开，两圈之间不空。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
@@ -25,15 +25,22 @@ export type SnowRingsProps = {
   seed?: number;
   id?: number;
 };
-const ringTall = 22;
+const ringTall = 17;
 const perRing = 20;
+/** 拍前几拍起浪、一圈活几拍 */
+const rouse = 0.45, alive = 1.9;
 /** 每拍一圈：二十段卷着头的方块浪围成一圈往外冲，浪唇上伸着雪爪，碎块飞在前头 */
 export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, reach = 66, height = 24, start = -Infinity, ground, lowAt, seed = 3, id = 26 }) => {
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 23 + i * 3, ringTall)), [seed]);
   const beats = beatsAt(film), first = Math.floor(beats);
-  // 一圈活一拍半，所以同时最多两圈
-  const rings = [0, 1].map((i) => ({ index: first - i, age: beats - first + i })).filter((w) => w.age < 1.5 && (w.index - beats) * beatSec + film >= start - 0.04);
-  const wave = (age: number) => ({ r: lerp(from, reach, easeOutCubic(age / 1.35)), rise: (0.35 + 0.65 * smoothstep(0, 0.22, age)) * (1 - smoothstep(0.7, 1.45, age)) });
+  const rings = [-1, 0, 1].map((i) => ({ index: first - i, age: beats - first + i })).filter((w) => w.age > -rouse && w.age < alive && (w.index - beats) * beatSec + film >= start - 0.04);
+  const wave = (age: number) => {
+    if (age < 0) {
+      const u = 1 + age / rouse;
+      return { r: lerp(from + 7, from, u ** 2), rise: 0.42 * u ** 1.6 };
+    }
+    return { r: lerp(from, reach, easeOutCubic(Math.min(1, age / 1.6))), rise: (0.42 + 0.58 * smoothstep(0, 0.16, age)) * (1 - smoothstep(0.95, alive, age)) };
+  };
   const calm = (a: number) => (lowAt === undefined ? 1 : lerp(0.3, 1, smoothstep(0.35, 1.25, Math.abs(((a - lowAt + Math.PI * 5) % (Math.PI * 2)) - Math.PI))));
   const lobe = (i: number, index: number) => {
     const a = ((i + 0.55 * hash2(i, index, seed) + index * 0.37) / perRing) * Math.PI * 2;
@@ -45,7 +52,7 @@ export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, r
       {shapes.map((g, shape) => (
         <Blocks
           key={`浪${shape}`}
-          max={perRing}
+          max={perRing * 2}
           geometry={g}
           id={id}
           weight={0.85}
@@ -58,7 +65,7 @@ export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, r
                 const far = r + l.ahead * clamp01(age * 2), x = center[0] + Math.cos(l.a) * far, y = center[1] + Math.sin(l.a) * far;
                 // 前后压扁一半：浪背短，不至于一路坡到脚下
                 const wide = Math.max(tall, (far * Math.PI * 2) / perRing / 17);
-                const m = new THREE.Matrix4().makeRotationZ(l.a).multiply(new THREE.Matrix4().makeRotationY(0.10 + 0.16 * age)).multiply(new THREE.Matrix4().makeScale(tall * 0.62, wide, tall)).setPosition(x, y, base(x, y) - 1);
+                const m = new THREE.Matrix4().makeRotationZ(l.a).multiply(new THREE.Matrix4().makeRotationY(age < 0 ? 0.10 + 0.5 * age : 0.10 + 0.14 * age)).multiply(new THREE.Matrix4().makeScale(tall * 0.62, wide, tall)).setPosition(x, y, base(x, y) - 1);
                 pen.placed(m, { tile: tiles.snow });
               }
             }
@@ -68,7 +75,7 @@ export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, r
       {[0, 1, 2].map((shape) => (
         <Blocks
           key={`爪${shape}`}
-          max={perRing * 2}
+          max={perRing * 3}
           geometry={claw(shape)}
           id={id}
           weight={0.85}
@@ -96,11 +103,12 @@ export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, r
           unit={0.8}
           draw={(pen) => {
             for (const { index, age } of rings) {
+              if (age < 0) continue;
               const { r, rise } = wave(age), t = age * beatSec;
               for (let i = shape - 1; i < 190; i += 2) {
                 const [h1, h2, h3] = [hash2(i, index, 21), hash2(i, index, 22), hash2(i, index, 23)], a = h1 * Math.PI * 2, low = calm(a);
                 const out = r + (1 - Math.exp(-3 * t)) * (4 + 24 * h2), up = 2 + height * rise * (0.35 + 0.9 * h3) + (24 * h3 + 6) * t - 26 * t * t;
-                const size = (0.5 + 2.1 * h2 * h2) * clamp01(age * 8) * (1 - smoothstep(0.9, 1.5, age)) * low;
+                const size = (0.5 + 2.1 * h2 * h2) * clamp01(age * 8) * (1 - smoothstep(1, alive, age)) * low;
                 if (up < 0 || size < 0.15) continue;
                 pen.spun([center[0] + Math.cos(a) * out, center[1] + Math.sin(a) * out, center[2] + up], size, [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + t * 5, { tile: h2 > 0.7 ? tiles.packed : tiles.snow });
               }
