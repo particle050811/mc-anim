@@ -20,7 +20,7 @@ export default defineShot({
     cam: liveCam({ pos: [pressAt[0] - 6, -84, cz - 27], tgt: [pressAt[0] + 13, 0, cz - 10.5], lens: 26.5 }, clock.k, clock.film, { punch: 0.025, push: 0.05, hits: [clock.film - clock.sec, beatAt(22, 4)], shake: 1.8 }),
     look: flashIn(
       battleLook(clock.film, 120, {
-        heave: mountainHeave('battle', clock.film, 1.6, 0.4),
+        heave: mountainHeave('battle', clock.film, 2.2, 0.5),
         sky: { top: '#1a0a28', horizon: '#8a2a68' },
         lamps: [{ pos: [cx - 12, -20, cz - 2], radius: 34, color: '#ff62b8', strength: 1.1, wrap: 0.15, glow: 1 }],
         rays: { amount: 0.55, center: [0.56, 0.44], color: '#fff0f8', inner: 0.6, seed: 80 },
