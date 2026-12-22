@@ -9,13 +9,13 @@ import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { mountainOn } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { Ink } from '../../手书/画布.tsx';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import { hitPulse } from '../../手书/节拍.ts';
 import { BlockCloud, type PutBlock } from '../../血肉/块云.tsx';
 import { greyTint } from '../../血肉/料.ts';
 import { crownEye, FangCrown } from '../../血肉/獠牙冠.tsx';
 import { Spores } from '../../生物/孢子.tsx';
 import { Hero } from '../主角.tsx';
-import { closeEye, eyeCut, farEye, release, snowballHit, stareBeat, throwerAt } from './镜头.ts';
+import { closeEye, eyeCut, farEye, rageBeat, release, snowballHit, stareBeat, throwerAt } from './镜头.ts';
 
 const { seat } = mountainOn('lookup');
 const crownYaw = (Math.atan2(seat[0], seat[1]) * -180) / Math.PI;
@@ -103,13 +103,13 @@ const picture: ShotPicture = {
     // 睁开后先往被打的那边瞟一眼
     const glance = smoothstep(0.2, 0.3, t) * (1 - turn);
     const eyeball: V3 = [closeEye[0], closeEye[1] - 4, closeEye[2]], struck: V3 = [eyeball[0] + splatAt[0], eyeball[1] - 5.5, eyeball[2] + splatAt[1]];
-    const early = clamp01(-t / 0.05), late = smoothstep(beatAt(11, 4) - 0.08, beatAt(11, 4), film);
+    const early = clamp01(-t / 0.05), late = smoothstep(rageBeat - 0.08, rageBeat, film), rage = hitPulse(film, rageBeat, 0.2);
     return (
       <>
         <FangCrown
           film={film} at={[closeEye[0], closeEye[1] - crownEye[1] - 4, closeEye[2] - crownEye[2]]}
-          gaze={[lerp(-30 - 12 * glance, -4, turn), lerp(-14 + 20 * glance, -10, turn)]} pupil={lerp(1.35, 0.5, turn) - 0.22 * late}
-          open={Math.max(0.04, 0.96 * (1 - shut) + 0.14 * turn + 0.05 * late)} flare={-6 * shut + 9 * turn + 14 * sting + 8 * late} glow={1 + 0.7 * sting + 0.4 * hitPulse(film, beatAt(11, 4), 0.2)}
+          gaze={[lerp(-30 - 12 * glance, -4, turn), lerp(-14 + 20 * glance, -10, turn)]} pupil={lerp(1.35, 0.5, turn) - 0.32 * late}
+          open={Math.max(0.04, 0.96 * (1 - shut) + 0.14 * turn + 0.1 * late + 0.08 * rage)} flare={-6 * shut + 9 * turn + 14 * sting + 15 * late + 16 * rage} glow={1 + 0.7 * sting + 0.9 * rage}
         />
         <Ink id={20} weight={1} reach={6} unit={1}>
           <group position={eyeball}>

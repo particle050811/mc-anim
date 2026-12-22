@@ -1,7 +1,8 @@
-// S11 一颗雪球：切进来它已经把胳膊抡到身后，一甩，雪球拖着一串雪粒奔山顶那只眼睛飞；第 2 拍切成巨眼特写，雪球在眼边溅出一小点白，眼皮猛地一眨；第 3 拍眼珠转过来盯住镜头。镜内自己切一刀。
+// S11 一颗雪球：切进来它已经把胳膊抡到身后，一甩，雪球拖着一串雪粒奔山顶那只眼睛飞；第 2 拍切成巨眼特写，雪球在眼边溅出一小点白，眼皮猛地一眨；第 3 拍眼珠转过来盯住镜头，第 4 拍瞳孔缩成一条线、獠牙全张开往前一顶。镜内自己切一刀。
 import type { V3 } from '@engine/core/坐标.ts';
 import { mountainHeave, mountainOn } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
+import { smoothstep } from '@engine/core/数学.ts';
 import { mixLook } from '../../手书/布光.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, hitPulse } from '../../手书/节拍.ts';
@@ -15,6 +16,8 @@ export const release = beatAt(11) + 0.24;
 export const snowballHit = eyeCut + 0.05;
 /** 眼珠转过来盯住镜头 */
 export const stareBeat = beatAt(11, 3);
+/** 怒了：瞳孔缩成一条线，獠牙全张开，整只眼睛往镜头前一顶 */
+export const rageBeat = beatAt(11, 4);
 /** 巨眼特写时眼睛放在舞台上的位置（画面里单摆一只，不靠山顶那只） */
 export const closeEye: V3 = [0, 60, 30];
 /** 山顶那只眼睛 */
@@ -56,14 +59,14 @@ export default defineShot({
         far: 1200,
       };
     }
-    const sec = clock.film - eyeCut, stare = hitPulse(clock.film, stareBeat, 0.22);
+    const sec = clock.film - eyeCut, stare = hitPulse(clock.film, stareBeat, 0.22), rage = hitPulse(clock.film, rageBeat, 0.16), lunge = smoothstep(rageBeat - 0.05, rageBeat + 0.02, clock.film);
     return {
-      cam: liveCam({ pos: [closeEye[0] - 4, closeEye[1] - 46, closeEye[2] - 6], tgt: closeEye, lens: 36 }, sec / 1.95, clock.film, { punch: 0.03, push: 0.14, hits: [snowballHit, stareBeat], shake: 0.7 }),
+      cam: liveCam({ pos: [closeEye[0] - 4, closeEye[1] - 46 + 7 * lunge, closeEye[2] - 6 - 1.5 * lunge], tgt: closeEye, lens: 36 }, sec / 1.95, clock.film, { punch: 0.03, push: 0.14, hits: [snowballHit, stareBeat, rageBeat], shake: 0.8 }),
       look: flashIn(
         mixLook(mountainDusk, {
           sun: { dir: [-0.6, -0.5, 0.42], strength: 0.8 },
           lamps: [
-            { pos: [closeEye[0], closeEye[1] - 14, closeEye[2] + 2], radius: 46, color: '#ff56b4', strength: 1.4 + 1.2 * stare, wrap: 0.3 },
+            { pos: [closeEye[0], closeEye[1] - 14, closeEye[2] + 2], radius: 46, color: '#ff56b4', strength: 1.4 + 1.2 * stare + 1.6 * rage, wrap: 0.3 },
             // 雪溅开那一下的白光
             { pos: [closeEye[0] - 8, closeEye[1] - 14, closeEye[2] + 3], radius: 17, color: '#eaf6ff', strength: 3.6 * hitPulse(clock.film, snowballHit, 0.12), wrap: 0.3 },
           ],
