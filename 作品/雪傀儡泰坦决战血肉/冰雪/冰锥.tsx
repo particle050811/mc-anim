@@ -10,8 +10,8 @@ import { sway } from '../手书/摆动.ts';
 import { add, Blocks, planeOf, unitOf } from './散块.tsx';
 import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
 
-/** 冰锥的料比世界的方块小一号：一格 0.75 米，收细的台阶才够密 */
-export const icicleUnit = 0.75;
+/** 冰锥的料比世界的方块小一号：一格 0.65 米，收细的台阶才够密 */
+export const icicleUnit = 0.65;
 /** long 是几格长，wide 是根部半宽几格：长宽比不低于 6 */
 export type IcicleShape = { long: number; wide: number; seed: number };
 /** 一根冰锥（尖在原点，身子往 −z）。根最粗，一条条冰柱长短不齐地往尖上收，收到一格；几根细冰棱贴着锥面顺着长，根部断口参差、挂霜 */
@@ -27,7 +27,7 @@ export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
   };
   const near = offAt(c, c), taper = wide + 0.75 - near;
   /** 离轴 off 的那条伸到离根几格 */
-  const endOf = (off: number) => long * (1 - Math.max(0, (off - near) / taper) ** 1.18);
+  const endOf = (off: number) => long * (1 - Math.max(0, (off - near) / taper) ** 1.06);
   const stripe = (i: number, j: number, k: number) => {
     const rooty = k / long, h = hash2(i * 3 + 1, j * 5 + 2, seed), band = hash2(Math.floor((k + h * 17) / 11), i * 7 + j * 13, seed + 1);
     if (rooty < 0.05 + 0.10 * h) return h > 0.4 ? tiles.frost : tiles.snow;
@@ -47,7 +47,7 @@ export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
   for (let s = 0; s < ribs; s++) {
     const angle = lean + ((s + 0.2 + 0.6 * r()) / ribs) * Math.PI * 2, from = Math.floor(long * (0.10 + 0.16 * r())), to = from + long * (0.26 + 0.30 * r());
     for (let k = from; k < to; k++) {
-      const surface = near + taper * Math.max(0, 1 - k / long) ** (1 / 1.18);
+      const surface = near + taper * Math.max(0, 1 - k / long) ** (1 / 1.06);
       const reachOut = surface + 0.55 - Math.max(0, k - to + 5) * 0.12;
       putTile(v, Math.round(c + ox + Math.cos(angle) * reachOut), Math.round(c + oy + Math.sin(angle) * reachOut), k + rootAt, s % 2 ? tiles.ice : tiles.packed);
     }
@@ -60,13 +60,13 @@ export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
   });
 };
 
-/** 几种长短粗细（格）：27～36 米长，四五米粗 */
+/** 几种长短粗细（格）：27～36 米长，四到六米粗 */
 export const icicleShapes: readonly IcicleShape[] = [
-  { long: 48, wide: 3.2, seed: 11 },
-  { long: 42, wide: 3, seed: 29 },
-  { long: 38, wide: 2.6, seed: 43 },
-  { long: 44, wide: 2.6, seed: 57 },
-  { long: 36, wide: 2.2, seed: 71 },
+  { long: 56, wide: 4.1, seed: 11 },
+  { long: 50, wide: 3.8, seed: 29 },
+  { long: 45, wide: 3.4, seed: 43 },
+  { long: 52, wide: 3.4, seed: 57 },
+  { long: 42, wide: 3, seed: 71 },
 ];
 /** 第 i 种有多长（米） */
 export const icicleLength = (i: number) => icicleShapes[i]!.long * icicleUnit;
@@ -191,10 +191,12 @@ export type IceHitsProps = {
   /** 霜的一格多大（米），跟着被扎的东西的方块来 */
   unit?: number;
   film: number;
+  /** 不画扎进去的那根，只要伤口边的冰刺和霜（冰枪的豁口用） */
+  bare?: boolean;
   id?: number;
 };
-/** 扎满：和环阵同一批冰锥，尖扎进去三成，根部炸开一圈短冰刺，霜从伤口一格格往外爬 */
-export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1, frostReach = 13, snap, unit = 2, film, id = 20 }) => {
+/** 扎满：和环阵同一批冰锥，尖扎进去一成多，根部炸开一圈短冰刺，霜从伤口一格格往外爬 */
+export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1, frostReach = 13, snap, unit = 2, film, bare = false, id = 20 }) => {
   const blooms = useMemo(
     () =>
       hits.map((hit, h) => {
@@ -242,8 +244,8 @@ export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1
     const long = icicleLength(shape) * scale;
     // 飞着的一秒两百米；扎上以后颤几下
     const shiver = t < 0 ? 0 : Math.exp(-t * 9) * Math.sin(t * 60) * 0.9;
-    const depth = t < 0 ? t * 200 : long * (0.30 + 0.12 * push) + shiver;
-    places.push({ shape, tip: add(hit.at, dir, depth), dir, scale, roll: h * 77 });
+    const depth = t < 0 ? t * 200 : long * (0.12 + 0.12 * push) + shiver;
+    if (!bare) places.push({ shape, tip: add(hit.at, dir, depth), dir, scale, roll: h * 77 });
     for (const s of blooms[h]!.spikes) {
       const grow = pop((t - 0.03 - s.late) / 0.16) * (1 + 0.10 * push);
       if (grow <= 0) continue;

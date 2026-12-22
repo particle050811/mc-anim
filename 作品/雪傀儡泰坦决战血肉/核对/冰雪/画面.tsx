@@ -26,7 +26,7 @@ import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 import { fleshBits, fleshMaterial, fleshWave, Ground, groundHeight, Mountain, onMountain, snapToMountain, Spruces, Titan } from './替身.tsx';
 
-const grove: [number, number][] = [[-52, 6], [-58, -14], [-44, 22], [22, -22], [30, 4], [48, 30], [14, 46], [62, -6], [-70, 40], [70, 62], [36, 74], [-20, 70]];
+const grove: [number, number][] = [[-52, 6], [-58, -14], [-44, 22], [44, -12], [30, 14], [48, 30], [14, 46], [62, -6], [-70, 40], [70, 62], [36, 74], [-20, 70]];
 const [mx, my] = battleMountain.base;
 const [cx, , cz] = battleMountain.crown;
 const foot: V3 = [mx, my, -8];
@@ -47,11 +47,17 @@ const wounds: readonly (readonly [deg: number, z: number, shape: number])[] = [
 ];
 const hits: IceHit[] = wounds.map(([degrees, z, shape], i) => {
   const a = (degrees / 180) * Math.PI, at = onMountain(a, z + 8), out: V3 = [Math.cos(a), Math.sin(a), 0.35];
-  // 都是泰坦那边射来的：顺着来的方向，再往山里拐一点
+  // 都是泰坦那边射来的，方向和 S18b 环阵里一样朝右；越靠侧面的越往山里拐，不然擦着面进去看不见尖
   const from: V3 = [-mx, -10 + (i % 3) * 8, 40], way: V3 = [at[0] - from[0], at[1] - from[1], at[2] - from[2]], l = Math.hypot(...way);
-  return { at, dir: [way[0] / l - out[0] * 0.45, way[1] / l - out[1] * 0.45, way[2] / l - 0.12], normal: out, shape, scale: 1, delay: (i % 5) * 0.012 };
+  const bite = 0.2 + 0.55 * Math.max(0, (degrees - 200) / 50);
+  return { at, dir: [way[0] / l - out[0] * bite, way[1] / l - out[1] * bite, way[2] / l - 0.08 * (i % 2)], normal: out, shape, scale: 1, delay: (i % 5) * 0.012 };
 });
 
+// S21b：冰枪豁口边上翻出来的一圈冰刺
+const crownWounds: IceHit[] = [150, 185, 215, 245, 275, 310].map((degrees, i) => {
+  const a = (degrees / 180) * Math.PI;
+  return { at: onMountain(a, 150 - (i % 2) * 6), dir: [-Math.cos(a), -Math.sin(a), -1], normal: [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 1], shape: 0, scale: 1.35 };
+});
 const lanceRoot = (a: number, d: number): V3 => onMountain(a, Math.max(4, 158 - d), 0.4);
 const small: [number, number][] = [[-9, 15], [-4, 22], [3, 17], [8, 24], [12, 15], [-14, 24], [0, 31], [17, 28], [-19, 33], [22, 20], [-24, 20]];
 const flat = () => 0;
@@ -107,7 +113,7 @@ const views: Record<string, React.FC<SceneProps>> = {
       <FrostFloor center={[0, 0, 0]} radius={46} grow={0.35 + 0.65 * easeOutCubic(clock.sec / 1.6)} ground={groundHeight} />
       <SnowRings center={[0, 0, 0]} film={clock.film} start={beatAt(17)} ground={groundHeight} lowAt={Math.atan2(-47, 17)} />
       <IceBurst at={[0, 0, 3]} sec={clock.sec} spread={0.8} count={220} speed={[30, 95]} size={[0.5, 3.2]} from={9} life={2.2} />
-      <Spindrift at={[0, -14, 0]} film={clock.film} span={52} height={22} size={0.3} swirl={6} />
+      <Spindrift at={[0, -14, 0]} film={clock.film} span={52} height={20} size={0.17} swirl={6} count={1300} />
       <NearSnow film={clock.film} />
     </>
   ),
@@ -116,7 +122,7 @@ const views: Record<string, React.FC<SceneProps>> = {
       <Field film={clock.film} />
       <Titan yaw={90} film={clock.film} />
       <IceBurst at={[52, 8, 14]} sec={0.35 + clock.sec * 0.5} dir={[-0.3, 0, 1]} spread={0.7} count={120} speed={[18, 95]} size={[0.6, 4.2]} from={14} gravity={5} seed={21} />
-      <Spindrift at={[40, -6, 0]} film={clock.film} span={75} height={34} size={0.5} swirl={9} count={900} />
+      <Spindrift at={[40, -6, 0]} film={clock.film} span={75} height={34} size={0.3} swirl={9} count={1300} />
       <NearSnow film={clock.film} />
     </>
   ),
@@ -125,7 +131,7 @@ const views: Record<string, React.FC<SceneProps>> = {
       <Field film={clock.film} />
       <Titan yaw={70} film={clock.film} />
       <IceRing center={[-2, 0, 31]} aim={[mx - 20, 0, 74]} film={clock.film} pull={easeOutCubic(after(clock.sec, 1, 0.16))} />
-      <Spindrift at={[-6, -16, 0]} film={clock.film} span={60} height={18} size={0.32} swirl={6} />
+      <Spindrift at={[-6, -16, 0]} film={clock.film} span={60} height={18} size={0.18} swirl={6} count={1000} />
       <NearSnow film={clock.film} />
     </>
   ),
@@ -162,9 +168,9 @@ const views: Record<string, React.FC<SceneProps>> = {
     return (
       <>
         <Field film={clock.film} trees={false} />
-        <SkyFunnel center={[cx, 0, sigilAt[2] + 26]} film={clock.film} height={70} mouth={330} neck={84} />
-        <SnowSigil at={sigilAt} film={clock.film} open={0.45 + 0.55 * easeOutCubic(clock.sec / 0.45)} />
-        <IceLance tip={[cx, 0, lerp(sigilAt[2] + 60, cz + 16, fall)]} glow={0.25} />
+        <SkyFunnel center={[cx, 0, sigilAt[2] + 6]} film={clock.film} height={60} mouth={330} neck={110} />
+        <SnowSigil at={[sigilAt[0], sigilAt[1], sigilAt[2] - 25]} radius={78} unit={1.5} film={clock.film} open={0.45 + 0.55 * easeOutCubic(clock.sec / 0.45)} />
+        <IceLance tip={[cx, 0, lerp(sigilAt[2] + 90, cz + 8, fall)]} scale={0.8} glow={0.25} />
         <NearSnow film={clock.film} />
       </>
     );
@@ -172,7 +178,8 @@ const views: Record<string, React.FC<SceneProps>> = {
   'S21b-贯穿': ({ clock }) => (
     <>
       <Field film={clock.film} trees={false}>
-        <IceLance tip={[8, -6, 62 - 5 * easeOutCubic(after(clock.sec, 1, 0.12))]} dir={[0.10, -0.05, -1]} glow={0.2} />
+        <IceLance tip={[12, -4, 66 - 6 * easeOutCubic(after(clock.sec, 1, 0.12))]} dir={[0.20, 0.04, -1]} scale={0.62} glow={0.2} />
+        <IceHits hits={crownWounds} sec={clock.sec + 0.05} frost={1} frostReach={9} snap={snapToMountain} film={clock.film} id={12} bare />
         <IceCracks place={lanceRoot} grow={0.22 + 0.2 * easeOutCubic(clock.sec / 0.3) + 0.58 * easeOutCubic(after(clock.sec, 1, 0.5))} />
         <FrostRays at={[0, 0, 160]} sec={clock.sec} radius={58} dir={[-0.2, -0.4, 0.7]} size={2.4} />
         <IceBurst at={[0, -6, 158]} sec={clock.sec} dir={[-0.2, -0.5, 1]} spread={0.75} count={260} speed={[24, 120]} size={[0.7, 5]} from={12} />
@@ -186,8 +193,8 @@ const views: Record<string, React.FC<SceneProps>> = {
       <>
         <Field film={clock.film} trees={false} />
         <Titan at={pressAt} yaw={60} film={clock.film} hide={{ right: true }} pose={{ roll: [-6, -5, -9], left: { raise: 30, swing: -20 } }} />
-        <IceBurst at={shoulder} sec={t} dir={[-0.10, -1, 0.10]} spread={0.62} count={300} speed={[40, 190]} size={[0.5, 5.5]} from={5} gravity={9} seed={31} />
-        <IceBurst at={shoulder} sec={t} spread={1} count={200} speed={[20, 110]} size={[0.5, 4]} from={7} gravity={12} seed={32} />
+        <IceBurst at={shoulder} sec={t} dir={[0.35, -1, -0.15]} spread={0.62} count={130} speed={[90, 230]} size={[0.6, 5]} from={5} gravity={9} seed={31} />
+        <IceBurst at={shoulder} sec={t} dir={[0.8, 0.1, 0.5]} spread={0.9} count={150} speed={[50, 170]} size={[0.5, 3.4]} from={6} gravity={12} seed={32} />
         <FrostRays at={shoulder} sec={t} radius={46} size={2.2} life={1.1} />
         <NearSnow film={clock.film} />
       </>
@@ -198,7 +205,7 @@ const views: Record<string, React.FC<SceneProps>> = {
       <Field film={clock.film} trees={false} />
       <SkyFunnel center={[cx, 0, cz + 14]} film={clock.film} close={easeInCubic(clock.k)} />
       <SnowWalls center={foot} film={clock.film} close={0.25 + 0.75 * easeInCubic(clock.k)} viewFrom={Math.atan2(-235, -60)} />
-      <NearSnow film={clock.film} count={130} />
+      <NearSnow film={clock.film} />
     </>
   ),
   'S24b-埋葬': ({ clock }) => {
@@ -206,10 +213,17 @@ const views: Record<string, React.FC<SceneProps>> = {
     return (
       <>
         <Ink id={5} weight={1} reach={8} unit={24}>
-          <SnowGolem at={[cx - 13, 6, cz + 10 - 41]} yaw={-26} scale={25.6} pose={{ roll: [a, a, a], pitch: [2, 2, 8] }} />
+          <SnowGolem at={[cx - 13, 6, cz + 10 - 41]} yaw={-26} scale={25.6} pose={{ roll: [a, a, a], pitch: [2, 2, 8] }}>
+            {[-0.13, 0.13].map((x) => (
+              <mesh key={x} position={[x, -0.30, 0.37]}>
+                <boxGeometry args={[0.09, 0.05, 0.09]} />
+                <meshBasicMaterial color={[2.6, 1.25, 0.35]} />
+              </mesh>
+            ))}
+          </SnowGolem>
         </Ink>
         <SnowSeal at={[cx - 25.5, -20, cz + 9]} toward={[-18, -38, 0]} close={clock.sec / (beatSec * 1.15)} film={clock.film} />
-        <NearSnow film={clock.film} count={130} />
+        <NearSnow film={clock.film} />
       </>
     );
   },

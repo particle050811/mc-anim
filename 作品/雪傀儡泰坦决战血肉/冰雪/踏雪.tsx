@@ -68,9 +68,9 @@ export const StepPuff: React.FC<StepPuffProps> = ({ at, sec, scale = 1, seed = 3
       draw={(pen) => {
         for (let i = 0; i < 46; i++) {
           const [h1, h2, h3] = [hash2(i, 1, seed), hash2(i, 2, seed), hash2(i, 3, seed)], a = ((i + h1 * 0.8) / 46) * Math.PI * 2, low = i % 3 === 0;
-          const far = 0.26 + (1 - Math.exp(-7 * t)) * (0.20 + 0.42 * h2), z = low ? 0.03 : 0.04 + (0.9 + 1.5 * h3) * t - 5.6 * t * t;
+          const far = 0.30 + (1 - Math.exp(-7 * t)) * (0.12 + 0.46 * h2), z = low ? 0.03 : 0.04 + (0.9 + 1.5 * h3) * t - 5.6 * t * t;
           if (z < 0) continue;
-          const size = (low ? 0.10 : 0.045 + 0.06 * h3) * smoothstep(0, 0.03, t) * (1 - smoothstep(0.32, 0.5, t));
+          const size = (low ? 0.055 : 0.03 + 0.045 * h3) * smoothstep(0, 0.03, t) * (1 - smoothstep(0.32, 0.5, t));
           pen.spun([at[0] + Math.cos(a) * far * scale, at[1] + Math.sin(a) * far * scale, at[2] + z * scale], size * scale, [h1 - 0.5, h2 - 0.5, 1], low ? a : h1 * 6 + t * 9, { tile: tiles.snow, whiten: 0.2 });
         }
       }}

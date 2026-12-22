@@ -245,7 +245,7 @@ vec4 stormAt( vec3 ray, float depth ) {
     col += T * l * white * 1.1;
     T *= 1.0 - l;
     // 雪粒：主的一层，再错开撒一层更细的。远的暗下去，不在远山上撒盐
-    float grow = max( 1.0, d / ( 22.0 * zoom ) ), few = min( thick, 1.4 ), front = i < 3 ? mix( 0.55, 1.0, keep ) : mix( 0.10, 1.0, keep );
+    float grow = max( 1.0, d / ( 22.0 * zoom ) ), few = min( thick, 1.4 ), front = i < 3 ? mix( 0.40, 1.0, keep ) : mix( 0.05, 1.0, keep );
     vec2 one = grains( q, fi, vec2( 0.50, 0.17 ) * grow, 0.026 * grow, ( i < 2 ? 0.09 : 0.40 ) * few * front, d * pixel * ( i == 0 ? 3.0 : 1.0 ) );
     vec2 two = grains( q + 71.0, fi + 40.0, vec2( 0.20, 0.078 ) * grow, 0.012 * grow, ( i < 2 ? 0.04 : 0.46 ) * few * front, d * pixel );
     float f = max( one.x, two.x * 0.75 ) * seen * 0.92;

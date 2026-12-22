@@ -104,7 +104,7 @@ export const FrostRays: React.FC<FrostRaysProps> = ({ at, sec, radius = 30, dir,
             const t = (k + 0.6) / l.many, far = radius * l.far * (0.12 + 0.88 * t) * open;
             // 一格一格错开，不排成一根光滑的棍
             const off = (hash2(i, k, seed) - 0.5) * size * 0.9, off2 = (hash2(i, k, seed + 1) - 0.5) * size * 0.9;
-            pen.box(add(add(add(at, l.d, far), u, off), w, off2), size * l.size * (1.15 - 0.75 * t) * fade, { tile: hash2(i, k) > 0.7 ? tiles.snow : l.tile, glow: 0.7 * fade });
+            pen.box(add(add(add(at, l.d, far), u, off), w, off2), size * l.size * (1.25 - 0.95 * t) * (0.65 + 0.7 * hash2(i, k, seed + 2)) * fade, { tile: hash2(i, k) > 0.7 ? tiles.snow : l.tile, glow: 0.7 * fade });
           }
         });
       }}

@@ -125,7 +125,7 @@ export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [
                   if (k <= 0) continue;
                   const up = easeOutCubic(k);
                   // 从阵面外翻上来，落进自己的格
-                  pen.box([c.x, c.y, (1 - up) * -14 * unit], [unit * up, unit * up, unit * c.tall * up], { tile: c.tile, glow: c.glow * (0.75 + 0.7 * flash) + (1 - up) * 0.6, tall: Math.max(1, c.tall) });
+                  pen.box([c.x, c.y, (1 - up) * -14 * unit], [unit * up, unit * up, unit * c.tall * up], { tile: c.tile, glow: c.glow * (1.45 + 1.0 * flash) + (1 - up) * 0.8, tall: Math.max(1, c.tall) });
                 }
               }}
             />
@@ -139,10 +139,10 @@ export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [
 const lanceUnit = 2;
 /** 冰枪：六棱柱身，棱上起脊、面上有斜着绕的槽，枪尖一格格收；尖在原点、身子往 −z。两米一格 */
 const makeLance = () => {
-  const long = 108, wide = 10, head = 34, n = wide * 2 + 7, c = (n - 1) / 2;
+  const long = 108, wide = 9, head = 46, n = wide * 2 + 7, c = (n - 1) / 2;
   const v = makeVoxels(n, n, long, [(-n / 2) * lanceUnit, (-n / 2) * lanceUnit, -long * lanceUnit], lanceUnit);
   for (let k = 0; k < long; k++) {
-    const fromTip = long - 1 - k, w = fromTip < head ? wide * (fromTip / head) ** 0.86 + 0.4 : wide * (1 - 0.10 * smoothstep(head, long, fromTip));
+    const fromTip = long - 1 - k, w = fromTip < head ? wide * (fromTip / head) ** 0.94 + 0.4 : wide * (1 - 0.10 * smoothstep(head, long, fromTip));
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const [x, y] = [i - c, j - c], [along, off] = fold(x, y), d = Math.hypot(x, y);
       // 六个面平、六条棱往外突一格半
@@ -163,7 +163,7 @@ export type IceLanceProps = {
   tip: V3;
   /** 往哪个方向扎，默认朝下 */
   dir?: V3;
-  /** 1 = 二百一十六米长、四十四米粗 */
+  /** 1 = 二百一十六米长、四十米粗，枪尖九十米 */
   scale?: number;
   glow?: number;
   roll?: number;

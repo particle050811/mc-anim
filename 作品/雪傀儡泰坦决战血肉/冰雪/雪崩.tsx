@@ -4,86 +4,12 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
-import { hash2, simplex2 } from '@engine/core/噪声.ts';
+import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { hash2 } from '@engine/core/噪声.ts';
 import { sway } from '../手书/摆动.ts';
 import { Blocks, chunkGeometry } from './散块.tsx';
-import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
-import { claw } from './雪浪.tsx';
-
-// 浪的剖面（x 往前、z 往上，都按浪高 1 写），从背后的脚下绕过浪尖到迎面的脚下
-const profile: readonly [number, number][] = [
-  [-1.45, 0], [-1.15, 0.13], [-0.88, 0.31], [-0.62, 0.55], [-0.38, 0.78], [-0.14, 0.94], [0.08, 1.0], [0.27, 0.96], [0.41, 0.84], [0.48, 0.68], [0.47, 0.60],
-  [0.39, 0.66], [0.27, 0.755], [0.10, 0.765], [-0.06, 0.68], [-0.16, 0.52], [-0.18, 0.35], [-0.11, 0.20], [0.02, 0.09], [0.20, 0.03], [0.30, 0],
-];
-/** 浪唇、浪尖在剖面上的位置，挂雪爪、掉块用 */
-const lip: [number, number] = [0.47, 0.64];
-
-export type WavePalette = { back: (h: number) => number; face: (stripe: number, h: number) => number; toe: (h: number) => number };
-const snowPalette: WavePalette = {
-  back: (h) => (h > 0.90 ? tiles.packed : h > 0.80 ? tiles.frost : h > 0.38 ? tiles.snow : tiles.powder),
-  face: (stripe, h) => (stripe > 0.42 ? tiles.deep : stripe > 0.08 ? tiles.blue : stripe > -0.28 ? tiles.packed : h > 0.4 ? tiles.frost : tiles.ice),
-  toe: (h) => (h > 0.66 ? tiles.packed : h > 0.44 ? tiles.blue : tiles.snow),
-};
-
-const lobeWide = 21;
-/** 一段浪：tall 米高、lobeWide 米宽。两侧收低，拼起来是一道道浪头 */
-export const waveGeometry = (seed: number, tall: number, palette: WavePalette = snowPalette) => {
-  const noise = simplex2(seed), r = mulberry32(seed);
-  const x0 = Math.ceil(tall * 1.62), nx = x0 + Math.ceil(tall * 0.75), nz = Math.ceil(tall * 1.12) + 2;
-  const v = makeVoxels(nx, lobeWide, nz, [-x0, -lobeWide / 2, -1]);
-  const phase = r() * 10;
-  for (let j = 0; j < lobeWide; j++) {
-    const s = (j + 0.5) / lobeWide - 0.5;
-    const high = tall * (0.80 + 0.22 * Math.cos(s * Math.PI) + 0.07 * noise(j * 0.35, 1)), push = tall * 0.05 * noise(j * 0.22, 9) + tall * 0.07 * Math.cos(s * Math.PI);
-    const pts = profile.map(([x, z], i): [number, number] => {
-      const rough = i < 9 ? 1 + 0.045 * noise(i * 0.9 + phase, j * 0.28) : 1 + 0.02 * noise(i * 1.3, j * 0.4);
-      return [x * high + push * z, z * high * rough];
-    });
-    for (let k = 0; k < nz; k++) {
-      const z = k - 0.5;
-      const cuts: number[] = [];
-      for (let i = 0; i < pts.length; i++) {
-        const [xa, za] = pts[i]!, [xb, zb] = pts[(i + 1) % pts.length]!;
-        if (za <= z !== zb <= z) cuts.push(xa + ((z - za) / (zb - za)) * (xb - xa));
-      }
-      cuts.sort((a, b) => a - b);
-      for (let c = 0; c + 1 < cuts.length; c += 2) {
-        const [from, to] = [cuts[c]!, cuts[c + 1]!];
-        for (let i = Math.max(0, Math.round(from + x0)); i < Math.min(nx, Math.round(to + x0)); i++) {
-          const h = hash2(i, j * 3 + k * 57, seed), ahead = to - (i - x0);
-          // 迎面那层：纹路顺着浪面往上走，一道深一道浅；背上和浪尖是雪
-          const hollow = z < high * 0.84 && ahead < 5;
-          const stripe = noise(j * 0.34 + z * 0.045 + 3, z * 0.018 + phase);
-          const base = z < high * 0.10 && ahead < 12;
-          putTile(v, i, j, k, base ? palette.toe(h) : hollow ? palette.face(stripe, h) : palette.back(h));
-        }
-      }
-    }
-    // 脚下翻起来的乱块
-    for (let i = 0; i < 5; i++) {
-      const x = tall * (0.22 + 0.34 * r()), high2 = 1 + Math.floor(r() * tall * 0.10);
-      for (let k = 0; k < high2; k++) putTile(v, Math.round(x + x0), j, k, palette.toe(r()));
-    }
-  }
-  return voxelGeometry(v, { seed, skip: [5], glow: (i, _j, k) => (i > x0 - tall * 0.3 ? 0.28 + 0.3 * (k / nz) : 0.1) });
-};
-
-/** 一团方块雪烟：几个球摞在一起切成格 */
-export const puffGeometry = (seed: number) => {
-  const r = mulberry32(seed), n = 16, v = makeVoxels(n, n, n, [-0.5, -0.5, -0.5], 1 / n);
-  const balls = Array.from({ length: 6 }, (_, i) => ({ p: [8 + (r() - 0.5) * 8, 8 + (r() - 0.5) * 8, 6 + (r() - 0.35) * 7], s: i === 0 ? 5.4 : 2.6 + r() * 2.4 }));
-  for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    if (balls.some((b) => Math.hypot(i + 0.5 - b.p[0]!, j + 0.5 - b.p[1]!, k + 0.5 - b.p[2]!) < b.s)) putTile(v, i, j, k, hash2(i, j + k * 17, seed) > 0.85 ? tiles.powder : tiles.snow);
-  }
-  return voxelGeometry(v, { seed });
-};
-const puffs = new Map<number, THREE.BufferGeometry>();
-export const puff = (i: number) => {
-  let g = puffs.get(i);
-  if (!g) puffs.set(i, (g = puffGeometry(i * 17 + 3)));
-  return g;
-};
+import { tiles } from './体素.ts';
+import { claw, lip, slab, waveGeometry, type WavePalette } from './浪形.ts';
 
 export type AvalancheProps = {
   /** 浪唇压到哪里（那条线的中点，地面高度） */
@@ -110,7 +36,11 @@ export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 1
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 40 + i * 7 + 1, height, palette)), [seed, height, palette]);
   const lobes = useMemo(() => {
     const r = mulberry32(seed + 90), step = 13.5, n = Math.max(1, Math.round(width / step));
-    return Array.from({ length: n }, (_, i) => ({ y: (i + 0.5 - n / 2) * step + (r() - 0.5) * 2, shape: i % 3, size: 0.86 + 0.22 * r(), late: r() * 0.12, ahead: (r() - 0.5) * 9, flip: r() > 0.5 }));
+    return Array.from({ length: n }, (_, i) => {
+      // 两头一段比一段矮、比一段靠后，侧面看过去是一层层的浪头，不是一刀切平的断面
+      const y = (i + 0.5 - n / 2) * step, end = smoothstep(0.42, 1, Math.abs(y) / (width / 2));
+      return { y: y + (r() - 0.5) * 2, shape: i % 3, size: (0.88 + 0.22 * r()) * (1 - 0.24 * end), late: r() * 0.12, ahead: (r() - 0.5) * 8 - 9 * end, flip: r() > 0.5 };
+    });
   }, [width, seed]);
   const poseOf = (l: (typeof lobes)[number]) => {
     const k = clamp01((progress - l.late * (1 - progress)) / 1), bob = sway(film, { delay: l.late * 0.6, flip: l.flip });
@@ -187,21 +117,25 @@ export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 1
         [0, 1, 2].map((shape) => (
           <Blocks
             key={`烟${shape}`}
-            max={90}
-            geometry={puff(shape)}
+            max={70}
+            geometry={slab(shape)}
             id={id + 1}
-            weight={0.55}
-            unit={1.5}
+            weight={0.45}
+            unit={1}
             shadow={false}
             draw={(pen) => {
-              for (let i = shape; i < 200; i += 3) {
+              const m = new THREE.Matrix4(), turn = new THREE.Matrix4(), grow = new THREE.Matrix4();
+              for (let i = shape; i < 210; i += 3) {
                 const [h1, h2, h3, h4] = [hash2(i, 5, seed), hash2(i, 6, seed), hash2(i, 7, seed), hash2(i, 8, seed)];
-                const l = lobes[Math.floor(h1 * lobes.length)]!, p = poseOf(l), t = (film / (2.2 + h2 * 1.6) + h3) % 1;
-                // 从背坡上冒出来，边胀边往后、往上飘
-                const from = -0.12 - 1.15 * h4, rise = from > -0.5 ? 0.86 + from * 0.55 : Math.max(0.05, 0.58 + (from + 0.5) * 0.8);
-                const x = p.x + (from - 0.35 * t) * height, z = (rise + 0.10 + 0.34 * t * (0.4 + h2)) * height;
-                const size = height * (0.16 + 0.22 * h2) * (0.45 + 0.75 * t) * smoothstep(0, 0.12, t) * (1 - smoothstep(0.72, 1, t));
-                pen.spun([x, l.y + (h3 - 0.5) * 22, z], size, [0, 0, 1], h1 * 6.28, { tile: tiles.snow, whiten: 0.25 });
+                const l = lobes[Math.floor(h1 * lobes.length)]!, p = poseOf(l), t = (film / (1.8 + h2 * 1.4) + h3) % 1;
+                // 贴着背坡被风往后扯，越往后越长越淡越薄；浪尖那里不放，免得糊住轮廓
+                const from = -0.42 - 0.85 * h4, slope = Math.max(0.02, 0.92 + from * 0.78);
+                const x = p.x + (from - 0.55 * t) * height * l.size, z = (slope + 0.03 + 0.26 * t * h2) * height * l.size;
+                const size = (height / 46) * (0.45 + 0.75 * h2) * smoothstep(0, 0.1, t) * (1 - smoothstep(0.7, 1, t));
+                if (size < 0.05) continue;
+                m.makeRotationZ(Math.PI / 2 + (h3 - 0.5) * 0.35).multiply(turn.makeRotationX(0.30 + 0.2 * h1)).multiply(grow.makeScale(size, size * (0.8 + 1.5 * t), size * 0.8));
+                m.setPosition(x, l.y + (h3 - 0.5) * 20, z);
+                pen.placed(m, { tile: tiles.snow, glow: 0.3 + 0.3 * h1, whiten: 2.55 + 0.4 * h4 });
               }
             }}
           />
@@ -231,7 +165,7 @@ export const ClashPlume: React.FC<ClashPlumeProps> = ({ at, sec, width = 90, hei
     return Array.from({ length: 620 }, (_, i) => {
       const jet = Math.floor(r() * 13), y = ((jet + 0.5) / 13 - 0.5) * width + (r() - 0.5) * 5, up = r() ** 0.8;
       const power = 0.45 + 0.55 * hash2(jet, 3, seed);
-      return { i, y, up: up * power, side: (r() - 0.5) * (0.25 + 0.75 * up), drift: (r() - 0.5) * up, size: (1 - up * 0.72) * (1.4 + 4.6 * r() ** 2), late: up * 0.05 + r() * 0.04, axis: [r() - 0.5, r() - 0.5, r() - 0.5] as V3, turn: r() * 6, tile: palette[Math.floor(r() * palette.length)]! };
+      return { i, y, up: up * power, side: (r() - 0.5) * (0.25 + 0.75 * up), drift: (r() - 0.5) * up, size: (1 - up * 0.62) * (1.8 + 6.2 * r() ** 2), late: up * 0.05 + r() * 0.04, axis: [r() - 0.5, r() - 0.5, r() - 0.5] as V3, turn: r() * 6, tile: palette[Math.floor(r() * palette.length)]! };
     });
   }, [width, seed, palette]);
   if (sec < 0) return null;

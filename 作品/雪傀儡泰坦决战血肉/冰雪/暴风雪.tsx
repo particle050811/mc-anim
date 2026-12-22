@@ -50,13 +50,13 @@ void main() {
   vec2 go = uWind * pace, p = mod( aSeed.xy * 2.0 * half_ + go * uSec, 2.0 * half_ ) - half_;
   p.y += 0.22 * z * sin( uSec * ( 1.6 + 2.0 * aSeed.x ) + aSeed.y * 40.0 );
   vec2 ax = normalize( go );
-  float s = uSize * ( 0.35 + 1.3 * aSeed.x * aSeed.x ), long_ = s + min( length( go ) * uShutter * ( 0.3 + aSeed.w ), s * 7.0 );
+  float s = uSize * ( 0.35 + 1.3 * aSeed.x * aSeed.x ), long_ = s + min( length( go ) * uShutter * ( 0.3 + aSeed.w ), s * ( 0.8 + 2.6 * aSeed.w ) );
   vec2 off = ax * position.x * long_ + vec2( - ax.y, ax.x ) * position.y * s;
   gl_Position = projectionMatrix * vec4( p + off, - z, 1.0 );
   float near = 1.0 - smoothstep( uReach.x, uReach.x * 3.0, z );
   vAt = position.xy;
-  vShape = vec2( step( 0.5, aSeed.y ), mix( 0.10, 0.95, near ) );
-  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.95, 0.42, near ) );
+  vShape = vec2( 0.0, mix( 0.35, 0.95, near ) );
+  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.75, 0.34, near ) );
 }`;
 export type NearSnowProps = {
   film: number;
@@ -72,7 +72,7 @@ export type NearSnowProps = {
   /** 线性倍数 */
   strength?: number;
 };
-export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 90, size = 0.022, reach = [0.8, 6], color = '#eaf4ff', strength = 1.05 }) => {
+export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 34, size = 0.03, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
   const mesh = useMemo(() => {
     const m = new THREE.Mesh(flecks(count, 811), overlay(nearVertex, { uSec: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSize: { value: 0 }, uShutter: { value: 1 / 90 }, uReach: { value: new THREE.Vector2() } }));
     m.frustumCulled = false;

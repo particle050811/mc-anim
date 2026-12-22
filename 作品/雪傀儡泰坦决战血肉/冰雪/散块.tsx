@@ -8,6 +8,7 @@ import { Ink } from '../手书/画布.tsx';
 import { iceMaterial } from './材质.ts';
 import { cubeGeometry, makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
 
+/** glow 0～1 透光，过 1 是真发光；whiten 0～1 往白里推，2 以上换成云料：不吃灯，小数部分是亮度；tall 是当几块高的一摞 */
 export type BlockLook = { tile: number; glow?: number; whiten?: number; tall?: number };
 export type BlockPen = {
   /** 摆正的块：中心、三边长（米） */

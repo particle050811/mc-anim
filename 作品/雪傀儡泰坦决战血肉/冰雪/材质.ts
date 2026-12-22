@@ -106,24 +106,33 @@ const iceGlsl = /* glsl */ `
     float isSnow = step( vLook.x, 1.5 ), isDeep = step( 5.5, vLook.x );
     // 冰：原版贴图偏紫，往青里拉一点
     vec3 body = tex * vec3( 0.74, 1.10, 1.02 );
-    vec3 bright = mix( body, vec3( 0.90, 0.985, 1.0 ), 0.50 + 0.30 * bopen );
+    // 三档：朝天的受光面近白，受光的侧面淡蓝，背光面饱和的青蓝；全推到白就看不出体积了
+    float crown = smoothstep( 0.25, 0.8, bn.y );
+    vec3 bright = mix( body, vec3( 0.90, 0.985, 1.0 ), mix( 0.20 + 0.16 * bopen, 0.62 + 0.22 * bopen, crown ) );
     vec3 dark = body * vec3( 0.42, 0.78, 1.0 );
     vec3 iceColor = mix( dark, bright, blit * mix( 0.55, 1.0, bopen ) );
     iceColor = mix( iceColor, mix( vec3( 0.42, 0.74, 1.0 ), vec3( 0.97, 1.0, 1.0 ), blit ), ridge * 0.85 );
-    vec3 snowColor = mix( tex * vec3( 0.90, 0.97, 1.0 ), vec3( 1.0 ), max( ridge * 0.6, blit * 0.4 ) );
+    vec3 snowColor = tex * mix( vec3( 0.66, 0.80, 0.98 ), vec3( 1.0 ), max( ridge * 0.7, crown ) );
     vec3 deepColor = mix( tex, vec3( 0.20, 0.52, 1.0 ), ridge * 0.7 );
     vec3 c = mix( mix( iceColor, snowColor, isSnow ), deepColor, isDeep );
     c *= mix( vec3( 0.40, 0.55, 0.80 ), vec3( 1.0 ), mix( bao, 1.0, 0.25 ) );
     c *= 1.0 + bjit * mix( 0.20, 0.07, isSnow );
     c *= 1.0 - crease * 0.38;
     c *= 1.0 - seam * mix( 0.24, 0.10, isSnow );
-    diffuseColor.rgb = mix( c, vec3( 1.0 ), vWhiten );
+    diffuseColor.rgb = mix( c, vec3( 1.0 ), clamp( vWhiten, 0.0, 1.0 ) );
     // 透出来的光：背光面、冰芯、棱上，沿贴图花纹有深浅
     float grain = dot( tex, vec3( 0.30, 0.45, 0.25 ) );
     float inner = ( 1.0 - 0.75 * blit ) * ( 0.35 + 0.65 * grain ) * ( 1.0 - isSnow * 0.75 );
-    vec3 through = mix( vec3( 0.015, 0.13, 0.46 ), vec3( 0.10, 0.62, 1.05 ), clamp( vLook.y, 0.0, 1.0 ) );
+    // 透光量过 1 就是真在发光（雪阵、蓄满的冰锥），颜色往白里走
+    vec3 through = mix( mix( vec3( 0.015, 0.13, 0.46 ), vec3( 0.10, 0.62, 1.05 ), clamp( vLook.y, 0.0, 1.0 ) ), vec3( 0.50, 0.92, 1.05 ), clamp( vLook.y - 1.0, 0.0, 1.0 ) );
     totalEmissiveRadiance += through * inner * ( 0.35 + vLook.y * 1.15 ) * ( 0.6 + 0.4 * bao );
     totalEmissiveRadiance += vec3( 0.12, 0.46, 0.80 ) * ridge * ( 1.0 - blit ) * ( 0.25 + vLook.y ) * ( 1.0 - isSnow * 0.6 );
+    // 云和雪烟（iLook.z ≥ 2）：不吃灯，自己分三档明暗，旁边的红光、影子不会把它染花。iLook.y 抬亮侧面和底面，小数部分是多亮
+    if ( vWhiten >= 2.0 ) {
+      float lightness = bn.y > 0.5 ? 1.0 : mix( bn.y < - 0.5 ? 0.16 : 0.42 + 0.22 * step( 0.0, bsun ), 0.85, clamp( vLook.y, 0.0, 1.0 ) );
+      diffuseColor.rgb = vec3( 0.0 );
+      totalEmissiveRadiance = mix( vec3( 0.030, 0.085, 0.26 ), vec3( 0.56, 0.74, 0.98 ), lightness ) * ( vWhiten - 2.0 ) * ( 0.94 + 0.12 * tex.r ) * ( 1.0 - 0.25 * seam ) * mix( 0.7, 1.0, bao );
+    }
   }`;
 const plainGlsl = /* glsl */ `
   {

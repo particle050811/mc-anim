@@ -1,9 +1,12 @@
 // 核对-冰雪 的视图：机位、布光直接取成片各镜的 frame，按分镜先后接起来，每镜从整拍起，摆动左右、拍点和成片一样。
 // 地形包还没定，都用替身地面（terrain 给 null）；成片时间换算在 filmClock，组件拿到的 film 就是全片秒。
 import { beatAt, beatSec } from '../../手书/节拍.ts';
+import type { Cam } from '@engine/core/机位.ts';
+import { battleMountain } from '../../地点/舞台表.ts';
 import { mixLook, type Look } from '../../手书/布光.ts';
+import { liveCam } from '../../手书/卡点.ts';
 import type { Shot, ShotClock } from '../../手书/镜头.ts';
-import type { Stage } from '../../手书/舞台.ts';
+import { onStage, stageCam, type Stage } from '../../手书/舞台.ts';
 import s01 from '../../镜头/S01-净雪/镜头.ts';
 import s03 from '../../镜头/S03-侵蚀/镜头.ts';
 import s17 from '../../镜头/S17-泰坦/镜头.ts';
@@ -39,7 +42,8 @@ export const filmClock = (key: string, clock: ShotClock): ShotClock => {
  * clear 要盖过主体最远的那一面，不然后半身泡在雾里。
  */
 const advice: Record<string, (look: Look, clock: ShotClock, stage: Stage) => Look> = {
-  'S17-泰坦': (look) => mixLook(look, { storm: { clear: 80 }, focus: { blur: 0 } }),
+  // 这一镜没有巨山，品红侧光照在雪浪上只会发脏
+  'S17-泰坦': (look) => mixLook(look, { storm: { clear: 84 }, focus: { blur: 0 }, kick: { strength: 0.05 } }),
   'S18a-对峙': (look) => mixLook(look, { focus: { blur: 0 } }),
   'S18b-环冰': (look) => mixLook(look, { storm: { clear: 132 }, focus: { blur: 0 } }),
   'S19a-扎满': (look) => mixLook(look, { storm: { clear: 150 }, focus: { blur: 0 } }),
@@ -47,8 +51,19 @@ const advice: Record<string, (look: Look, clock: ShotClock, stage: Stage) => Loo
   'S21a-雪阵': (look) => mixLook(look, { storm: { clear: 260 }, focus: { blur: 0 } }),
   'S21b-贯穿': (look) => mixLook(look, { storm: { clear: 140 }, focus: { blur: 0 } }),
   'S22b-炸断': (look) => mixLook(look, { storm: { clear: 120 }, focus: { blur: 0 } }),
-  'S24a-天塌': (look) => mixLook(look, { storm: { clear: 330, reach: 160 }, focus: { blur: 0 } }),
-  'S24b-埋葬': (look) => mixLook(look, { focus: { blur: 0 } }),
+  'S24a-天塌': (look, _clock, stage) => mixLook(look, { storm: { density: 0.75, strength: 0.5, clear: 460, reach: 420, veil: 0.55, eye: { center: onStage(stage, [battleMountain.base[0], 0, 60]), radius: 46, height: 330, flare: 0.8, spin: 110, amount: 1.1 } }, sky: { top: '#050b20', horizon: '#20407c' }, fog: { max: 0.35 }, focus: { blur: 0 } }),
+  'S24b-埋葬': (look) => mixLook(look, { storm: { clear: 60 }, focus: { blur: 0 } }),
+};
+/** 建议改的机位（舞台坐标）：没写的照镜头文件 */
+const camAdvice: Record<string, Pick<Cam, 'pos' | 'tgt' | 'lens'>> = {
+  // 原来的画面下沿在主角胸口，脚印整个在画外：抬高一点往下看，露出脚边和身后两米地
+  'S03-侵蚀': { pos: [0, -4.3, 1.75], tgt: [0, 0, 0.98], lens: 38 },
+  // 原来看不到地面，雪浪和结霜都在画外：往后退九米、放宽一点，脚下露出一条地
+  'S17-泰坦': { pos: [19, -56, 7], tgt: [1, 0, 25.5], lens: 21 },
+  // 雪阵被画面上沿裁掉一半：抬头、放宽
+  'S21a-雪阵': { pos: [battleMountain.crown[0] - 96, -128, 45], tgt: [battleMountain.crown[0] - 2, 0, 202], lens: 19 },
+  // 漏斗大半在画外：退远、抬头、放宽
+  'S24a-天塌': { pos: [battleMountain.base[0] - 70, -285, 26], tgt: [battleMountain.base[0], 0, 128], lens: 19 },
 };
 export const checkShots: readonly Shot[] = pieces.map(({ shot, start, end }) => ({
   ...shot,
@@ -56,7 +71,10 @@ export const checkShots: readonly Shot[] = pieces.map(({ shot, start, end }) => 
   end,
   terrain: null,
   frame: (clock) => {
-    const film = filmClock(shot.key, clock), f = shot.frame(film);
-    return { ...f, look: advice[shot.key]?.(f.look, film, shot.stage) ?? f.look };
+    const film = filmClock(shot.key, clock), f = shot.frame(film), tried = camAdvice[shot.key];
+    // 走路的镜头跟着主角平移
+    const drift = shot.key.startsWith('S03') ? f.cam.tgt[0] - shot.stage.at[0] : 0;
+    const cam = tried ? stageCam(shot.stage, liveCam({ ...tried, pos: [tried.pos[0] + drift, tried.pos[1], tried.pos[2]], tgt: [tried.tgt[0] + drift, tried.tgt[1], tried.tgt[2]] }, film.k, film.film, { punch: 0.025, push: 0.05 })) : f.cam;
+    return { ...f, cam, look: advice[shot.key]?.(f.look, film, shot.stage) ?? f.look };
   },
 }));
