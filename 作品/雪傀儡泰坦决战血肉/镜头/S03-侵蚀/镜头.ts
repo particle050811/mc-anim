@@ -4,11 +4,10 @@ import { clearSnow, mixLook } from '../../手书/布光.ts';
 import { flashIn } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
+import { rotLamps, softWalk } from '../../生物/补光.ts';
 import { walkCam } from '../漫行机位.ts';
 
 const start = beatAt(3);
-/** 酸液池在舞台上的位置（画面右前） */
-export const acidAt: [number, number, number] = [2.4, 1.3, 0];
 export const foulDusk = mixLook(clearSnow, {
   sky: { top: '#7a2a34', horizon: '#ff9c4c', bottom: '#b4512e', spread: 0.34, strength: 0.95, clouds: { cover: 0.42, color: '#d8643c', strength: 0.9, drift: 0.7 } },
   sun: { dir: [-0.66, -0.34, 0.42], color: '#ffb37c', strength: 0.95 },
@@ -26,7 +25,7 @@ export default defineShot({
   terrain: fleshLand,
   stage: stages.walk3,
   frame: (clock) => ({
-    cam: walkCam(clock, start, 0.43, 0.49),
-    look: flashIn(mixLook(foulDusk, { lamps: [{ pos: [acidAt[0], acidAt[1], acidAt[2] + 0.5], radius: 3.6, color: '#8dff3a', strength: 2.4, wrap: 0.5 }] }), clock.sec),
+    cam: walkCam(clock, start, 0.43, 0.49, true),
+    look: flashIn(mixLook(softWalk(foulDusk), { lamps: rotLamps(clock.film) }), clock.sec),
   }),
 });

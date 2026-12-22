@@ -1,16 +1,20 @@
-// S08 睁眼：先只摆主角，等组件。
-import { beatSquash, sway } from '../../手书/摆动.ts';
+// S08 睁眼：背后一整面肉墙，第 3 拍睁开一只十几米高的眼睛。
+import { smoothstep } from '@engine/core/数学.ts';
+import { facePose } from '../../角色/姿势.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { Ink } from '../../手书/画布.tsx';
-import { SnowGolem } from '../../角色/雪傀儡.tsx';
+import { beatAt } from '../../手书/节拍.ts';
+import { FleshWall } from '../../血肉/肉墙.tsx';
+import { Hero } from '../主角.tsx';
+import { eyeOpen, wallEye } from './镜头.ts';
 
 const picture: ShotPicture = {
-  content: ({ clock }) => {
-    const a = sway(clock.film), h = sway(clock.film, { delay: 0.05 });
+  content: ({ clock: { film } }) => {
+    const open = eyeOpen(film);
     return (
-      <Ink id={5} weight={1} reach={2}>
-        <SnowGolem at={[0, 0, 0]} yaw={180} scale={1} pose={{ roll: [a * 4, a * 3, h * 2], squash: beatSquash(clock.film) }} />
-      </Ink>
+      <>
+        <Hero at={[0, 0, 0]} yaw={180} pose={facePose(film)} />
+        <FleshWall film={film} at={wallEye} eye={0.92} open={open} glow={2.4 - 1.4 * open} gaze={[0, -6]} pupil={1.5 - 0.8 * smoothstep(beatAt(8, 3), beatAt(8, 3) + 0.3, film)} />
+      </>
     );
   },
 };

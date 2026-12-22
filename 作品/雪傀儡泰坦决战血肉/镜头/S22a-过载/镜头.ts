@@ -1,5 +1,6 @@
 // S22a 过载：裂开的巨眼里品红核心一拍涨一圈，獠牙一颗颗崩飞；泰坦的南瓜脸被光照得惨白，贴得很近。
-import { battleMountain, fleshLand, stages } from '../../地点/舞台表.ts';
+import { battleMountain } from '../../地点/巨山.ts';
+import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clamp01 } from '@engine/core/数学.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, beatSec } from '../../手书/节拍.ts';
@@ -25,13 +26,13 @@ export default defineShot({
       look: mixLook(
         flashIn(
           battleLook(clock.film, 60, {
-            lamps: [{ pos: [cx - 14, -14, cz], radius: 30 + 16 * s, color: '#ff8ad4', strength: 1 + 2 * s, wrap: 0.2, glow: 1 }],
-            bloom: { strength: 0.7 + 0.9 * s },
+            lamps: [{ pos: [cx - 14, -14, cz], radius: 30 + 16 * s, color: '#ff8ad4', strength: 0.8 + 0.7 * s, wrap: 0.2, glow: 1 }],
+            bloom: { strength: 0.7 + 0.35 * s },
           }, 0.55),
           clock.sec,
           { hold: 0.04, fade: 0.18, color: '#ffd0ee' },
         ),
-        { grade: { exposure: 1.05 + 0.5 * s }, flash: { amount: end ** 2, color: '#ffe6f6' } },
+        { grade: { exposure: 1.05 + 0.15 * s }, flash: { amount: end ** 2, color: '#ffe6f6' } },
       ),
       near: 0.4,
       far: 1200,

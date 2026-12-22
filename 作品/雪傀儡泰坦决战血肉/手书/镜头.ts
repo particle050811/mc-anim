@@ -18,7 +18,7 @@ export type ShotClock = {
 };
 export type ShotFrame = { cam: Cam; look: Look; near?: number; far?: number };
 /** 用哪个地形包：far 是画到多远（米） */
-export type TerrainUse = { pack: string; far: number; heightRange: [number, number] };
+export type TerrainUse = { pack: string; far: number; heightRange: [number, number]; /** 挖掉的盒子（游戏坐标，两端都含）；数组要写成常量，换一个就重取地形 */ cutouts?: { from: number[]; to: number[] }[] };
 export type Shot = {
   /** 编号加短名，如 S05-血肉家畜；同时是 镜头/ 下的目录名 */
   key: string;
