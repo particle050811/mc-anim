@@ -33,9 +33,17 @@ export const flankTable = (isBody: (state: string) => boolean, source: Pick<Bloc
       return hits[hits.length >> 1]!;
     }),
   );
-  return radii.map((row, k) =>
+  // 山面上的洞口（几格到十来格宽）里头还是会量到山肚子里：比四周浅太多的，换成四周的中位数，当洞口上蒙着一层皮
+  const skin = radii.map((row, k) =>
     row.map((r, a) => {
-      for (let off = 0; !r && off < layers; off++) r = radii[k - off]?.[a] || radii[k + off]?.[a] || 0;
+      const around = [-2, -1, 0, 1, 2].flatMap((up) => [-3, -2, -1, 0, 1, 2, 3].map((side) => radii[k + up]?.[(a + side + angles) % angles] ?? 0)).filter(Boolean).sort((p, q) => p - q);
+      const usual = around[around.length >> 1] ?? 0;
+      return r && r < usual * 0.62 ? usual : r;
+    }),
+  );
+  return skin.map((row, k) =>
+    row.map((r, a) => {
+      for (let off = 0; !r && off < layers; off++) r = skin[k - off]?.[a] || skin[k + off]?.[a] || 0;
       return r;
     }),
   );
