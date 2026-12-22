@@ -31,5 +31,7 @@ export const toriiStairs = { x: 35, bottomZ: 21, topZ: -3 } as const;
 export const altarCourt = { x: 0, z: -71, r: 24 } as const;
 export const cabin: Plot & { readonly y: number } = { x0: 48, x1: 56, z0: 15, z1: 21, y: 2 };
 export const mill: Plot & { readonly y: number } = { x0: -40, x1: -33, z0: 15, z1: 22, y: 2 };
+/** 夹层上太阳能中子活化器的头顶：从机房顶到庭院开一方天窗 */
+export const skylight = { x: -10, z: 1 } as const;
 /** 湖里的大鸟居 */
 export const lakeTorii = { x: 0, z: 50 } as const;

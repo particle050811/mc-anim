@@ -2,12 +2,13 @@
 // 同色 AE 线缆、同家管道互相接，碰到能收这种东西的机器自动插上，抽取头、总线、终端装在点名的那一面。算完换成 jiuhu_base 的线缆方块（酒狐基地方块包.py 有画法）。
 // 规则照模组：AE 线缆不同色不通、fluix 通所有色，普通线缆 8 个频道、致密 32 个；通用机械的线缆、管子各接各的；pipez 要装抽取头才会从电池、储罐里往外抽。
 import { type Builder, type Dir, directions, opposite, state, step } from './搭建.ts';
-import { aeSide, deviceOf, type Resource } from './设备.ts';
+import { aeSide, deviceOf, portSide, type Resource } from './设备.ts';
 
 export type AeColor = 'white' | 'orange' | 'magenta' | 'light_blue' | 'yellow' | 'lime' | 'pink' | 'gray' | 'light_gray' | 'cyan' | 'purple' | 'blue' | 'brown' | 'green' | 'red' | 'black' | 'fluix';
 /** 存量监控器盯着哪样东西 */
 export type Watched = 'catalyst' | 'infinity' | 'neutron' | 'crystal' | 'singularity' | 'star';
-export type AePart = 'import' | 'export' | 'storage' | 'iface' | 'provider' | 'power' | `mon_${Watched}` | 'term' | 'craft' | 'pattern' | 'access' | 'anchor';
+/** io 是高级 AE 的进出合一总线（一个频道，按过滤器往机器里送、别的往回收） */
+export type AePart = 'import' | 'export' | 'io' | 'storage' | 'iface' | 'provider' | 'power' | `mon_${Watched}` | 'term' | 'craft' | 'pattern' | 'access' | 'anchor';
 export type LineKind =
   | { family: 'ae'; color: AeColor; dense: boolean }
   | { family: 'mek'; tier: 'basic' | 'advanced' | 'elite' | 'ultimate'; type: 'universal_cable' | 'mechanical_pipe' | 'pressurized_tube' | 'logistical_transporter' }
@@ -118,7 +119,7 @@ export class Lines {
         if (!dev) continue;
         if (c.kind.family === 'ae') {
           if (aeSide(there, opposite[d])) c.links[d] = 'device';
-        } else if (carries(c.kind).some((r) => dev.ports?.[r])) c.links[d] = c.extract.has(d) ? 'extract' : 'device';
+        } else if (carries(c.kind).some((r) => portSide(there, r, opposite[d]))) c.links[d] = c.extract.has(d) ? 'extract' : 'device';
       }
     for (const c of this.cells.values()) this.b.put(c.x, c.y, c.z, this.stateOf(c), 'solid', true);
   }

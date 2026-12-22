@@ -16,9 +16,9 @@ export type WiringReport = {
   channels: number;
   machines: Record<string, number>;
 };
-const say: Record<Need, string> = { power: '没通电', water: '没通水', gas: '没通气', feed: '背后没有接上 AE 的进出料口', ae: '没接进 ME 网络（或没分到频道）' };
+const say: Record<Need, string> = { power: '没通电', water: '没通水', gas: '没通气', feed: '背后没有接上 AE 的进出料口', ae: '没接进 ME 网络（或没分到频道）', intake: '正下方不是水', sun: '头顶见不到天' };
 const feeders = /^(ae2:interface|expatternprovider:ex_interface|ae2:pattern_provider|expatternprovider:ex_pattern_provider|advanced_ae:adv_pattern_provider|packagedauto:unpackager)$/;
-const busParts = new Set(['import', 'export', 'storage', 'iface', 'provider']);
+const busParts = new Set(['import', 'export', 'io', 'storage', 'iface', 'provider']);
 
 export const checkWiring = (b: Builder, lines: Lines): WiringReport => {
   const problems: string[] = [];
@@ -31,7 +31,6 @@ export const checkWiring = (b: Builder, lines: Lines): WiringReport => {
     const x = (o % sx) + mx, z = Math.floor((o % (sx * sz)) / sx) + mz, y = Math.floor(o / (sx * sz)) + my, key = Lines.key(x, y, z);
     spots.set(key, { key, x, y, z, state: b.palette[c]!, dev });
   }
-  void sy;
   const next = (p: { x: number; y: number; z: number }, d: Dir) => Lines.key(p.x + step[d][0], p.y + step[d][1], p.z + step[d][2]);
 
   // ---------- AE ----------
@@ -198,14 +197,20 @@ export const checkWiring = (b: Builder, lines: Lines): WiringReport => {
     return live;
   };
   const powered = spread('power', () => true);
-  const watered = spread('fluid', (s) => powered.has(s.key));
-  const gassed = spread('gas', (s) => !s.dev.needs?.includes('power') || powered.has(s.key));
+  const watered = spread('fluid', (s) => powered.has(s.key) && (!s.dev.needs?.includes('intake') || idOf(b.get(s.x, s.y - 1, s.z)) === 'minecraft:water'));
+  const gassed = spread('gas', (s) => (!s.dev.needs?.includes('power') || powered.has(s.key)) && (!s.dev.beside || directions.some((d) => { const t = spots.get(next(s, d)); return t !== undefined && s.dev.beside!.test(idOf(t.state)) && powered.has(t.key); })));
   // 控制器有一格通电，整座就有电
   if (sources.some((s) => powered.has(s.key))) for (const s of sources) powered.add(s.key);
 
   // ---------- 进出料 ----------
-  const fed = (s: Spot) =>
-    directions.some((d) => {
+  /** 贴着这台机器、分到了频道的总线部件 */
+  const partsAt = (s: Spot) => directions.flatMap((d) => { const k = next(s, d), p = lines.cells.get(k)?.parts[opposite[d]]; return p && online(`${k}|${opposite[d]}`) ? [p] : []; });
+  const fed = (s: Spot) => {
+    if (s.dev.passive) {
+      const parts = partsAt(s);
+      return parts.includes('io') || (parts.includes('import') && parts.includes('export'));
+    }
+    return directions.some((d) => {
       const k = next(s, d), t = spots.get(k);
       if (t && feeders.test(idOf(t.state)) && online(k)) return true;
       const c = lines.cells.get(k);
@@ -213,9 +218,17 @@ export const checkWiring = (b: Builder, lines: Lines): WiringReport => {
       if (c.kind.family === 'ae') return busParts.has(c.parts[opposite[d]] ?? '') && online(`${k}|${opposite[d]}`);
       return carries(c.kind).includes('item') && netOf.get(k)!.ends.some((e) => feeders.test(idOf(e.dev.state)) && online(e.dev.key));
     });
+  };
+  const seesSky = (s: Spot) => {
+    for (let y = s.y + 1; y < my + sy; y++) {
+      const over = b.get(s.x, y, s.z);
+      if (over && !/glass|window/.test(idOf(over))) return false;
+    }
+    return true;
+  };
 
   const counts: WiringReport['counts'] = {}, machines: Record<string, number> = {}, missing = new Map<string, string[]>();
-  const test: Record<Need, (s: Spot) => boolean> = { power: (s) => powered.has(s.key), water: (s) => watered.has(s.key), gas: (s) => gassed.has(s.key), feed: fed, ae: (s) => bodyMates(s).some((t) => online(t.key)) };
+  const test: Record<Need, (s: Spot) => boolean> = { power: (s) => powered.has(s.key), water: (s) => watered.has(s.key), gas: (s) => gassed.has(s.key), feed: fed, ae: (s) => bodyMates(s).some((t) => online(t.key)), intake: (s) => idOf(b.get(s.x, s.y - 1, s.z)) === 'minecraft:water', sun: seesSky };
   for (const s of spots.values()) {
     machines[s.dev.name] = (machines[s.dev.name] ?? 0) + 1;
     for (const n of s.dev.needs ?? []) {

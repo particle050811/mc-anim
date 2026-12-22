@@ -2,18 +2,25 @@
 // 频道规则照 AE2 15.3.4 反编译的节点标志：接口、样板供应器、驱动器、终端、总线、无线访问点各占 1 个频道；合成 CPU、装配矩阵（ExtendedAE）、量子计算机（AdvancedAE）
 // 整座占 1 个；分子装配室、能源元件不占；量子环能过 32 个。封包机、解包机、封包供应器各占 1 个，终焉封包合成器只连网不占（PackagedAvaritia）。
 // 用电用水：无尽贪婪 1.4.5 的收集器和压缩机不用电、能按面主动往外吐；热力的有机灌注器要电也要水；HNN 两种机器、封包合成那几样要电。
+// HNN 5.3.3 两种机器自己不进不出，背后贴接口没用，得装总线。通用机械 10.4 的激光发射器、电动泵只从背面收电，泵从正下方抽、往正上方吐，中子活化器头顶要见天（都反编译核过）。
 import { type Dir, idOf, opposite, propsOf } from './搭建.ts';
 
 export type Resource = 'power' | 'fluid' | 'gas' | 'item';
 /** in 只收、out 只出（发电机、泵）、store 收了还能让别的管子抽（电池、储罐、箱子） */
 export type Port = 'in' | 'out' | 'store';
-export type Need = 'power' | 'water' | 'gas' | 'feed' | 'ae';
+export type Need = 'power' | 'water' | 'gas' | 'feed' | 'ae' | 'intake' | 'sun';
 export type Device = {
   name: string;
   /** AE 节点：channel 占一个频道，cluster 整座占一个，pass 不占，bridge 能过 32 个，source 是控制器 */
   ae?: 'channel' | 'cluster' | 'pass' | 'bridge' | 'source';
   ports?: Partial<Record<Resource, Port>>;
-  /** 非接上不可的。feed = 有在线的接口、样板供应器、总线或解包机贴着，或者有物品管通到接口 */
+  /** 只有一面收得了或吐得出的 */
+  only?: Partial<Record<Resource, 'back' | 'top'>>;
+  /** 自己不会从旁边抽、也不会往旁边吐：背后得是进出总线，被动的接口不算 */
+  passive?: boolean;
+  /** 要挨着一台这样的机器给它送料 */
+  beside?: RegExp;
+  /** 非接上不可的。feed = 有在线的接口、样板供应器、总线或解包机贴着，或者有物品管通到接口；intake = 正下方是水；sun = 头顶一路见天 */
   needs?: readonly Need[];
   /** 同名的一整座算一个（感应矩阵、动态储罐、聚变堆、量子环）：一个口有了，别的口也有 */
   body?: RegExp;
@@ -43,19 +50,19 @@ const exact: Record<string, Device> = {
   'packagedauto:packaging_provider': machine('封包供应器', ['power', 'ae'], { ae: 'channel' }),
   'packagedavaritia:extreme_crafter': machine('终焉封包合成器', ['power', 'ae', 'feed'], { ae: 'pass' }),
   'thermal:machine_insolator': machine('有机灌注器', ['power', 'water', 'feed']),
-  'hostilenetworks:sim_chamber': machine('模拟室'),
-  'hostilenetworks:loot_fabricator': machine('战利品制造器'),
+  'hostilenetworks:sim_chamber': machine('模拟室', ['power', 'feed'], { passive: true }),
+  'hostilenetworks:loot_fabricator': machine('战利品制造器', ['power', 'feed'], { passive: true }),
   'mekanism:ultimate_fluid_tank': { name: '终极流体储罐', ports: { fluid: 'store' }, needs: ['water'] },
   'mekanism:ultimate_chemical_tank': { name: '终极化学品储罐', ports: { gas: 'store' }, needs: ['gas'] },
   'mekanism:dynamic_valve': { name: '动态储罐阀', ports: { fluid: 'store' }, needs: ['water'], body: /^mekanism:(dynamic_|structural_glass)/ },
-  'mekanism:electric_pump': { name: '电动泵', ports: { power: 'in', fluid: 'out' }, needs: ['power'] },
-  'mekanism:laser': { name: '激光发射器', ports: { power: 'in' }, needs: ['power'] },
+  'mekanism:electric_pump': { name: '电动泵', ports: { power: 'in', fluid: 'out' }, only: { power: 'back', fluid: 'top' }, needs: ['power', 'intake'] },
+  'mekanism:laser': { name: '激光发射器', ports: { power: 'in' }, only: { power: 'back' }, needs: ['power'] },
   'mekanism:induction_port': { name: '感应矩阵端口', ports: { power: 'store' }, needs: ['power'], body: /^mekanism:(induction_|structural_glass)/ },
   'mekanism:electrolytic_separator': { name: '通用机械 电解分离器', ports: { power: 'in', fluid: 'in', gas: 'out' }, needs: ['power', 'water'] },
   'mekanism:chemical_oxidizer': { name: '通用机械 化学氧化机', ports: { power: 'in', item: 'in', gas: 'out' }, needs: ['power', 'feed'] },
   'mekanism:chemical_infuser': { name: '通用机械 化学灌注器', ports: { power: 'in', gas: 'out' }, needs: ['power'] },
   'mekanism:rotary_condensentrator': { name: '通用机械 回旋式气液转换器', ports: { power: 'in', fluid: 'in', gas: 'out' }, needs: ['power', 'water'] },
-  'mekanism:solar_neutron_activator': { name: '通用机械 太阳能中子活化器', ports: { gas: 'out' } },
+  'mekanism:solar_neutron_activator': { name: '通用机械 太阳能中子活化器', ports: { gas: 'out' }, beside: /^mekanism:chemical_oxidizer$/, needs: ['sun'] },
   'mekanismgenerators:fusion_reactor_port': { name: '聚变堆端口', ports: { power: 'out', gas: 'in' }, body: /^mekanismgenerators:(fusion_reactor_|reactor_glass|laser_focus_matrix)/ },
   'functionalstorage:storage_controller': { name: '抽屉控制器', ports: { item: 'store' }, needs: ['feed'] },
   'industrialforegoing:black_hole_controller': { name: '黑洞控制器', ports: { item: 'store' }, needs: ['feed'] },
@@ -90,6 +97,13 @@ export const deviceOf = (s: string): Device | null => {
 export const facingOf = (s: string) => {
   const p = propsOf(s);
   return (p.facing ?? p.subfacing ?? null) as Dir | null;
+};
+/** 这个方块的 side 面收不收（吐不吐）这种东西 */
+export const portSide = (s: string, r: Resource, side: Dir): boolean => {
+  const d = deviceOf(s);
+  if (!d?.ports?.[r]) return false;
+  const only = d.only?.[r];
+  return !only || side === (only === 'top' ? 'up' : opposite[facingOf(s)!]);
 };
 /** 这个方块的 side 面能不能接 AE 线：驱动器正面不行，无线访问点只有背面行，量子环四角不行 */
 export const aeSide = (s: string, side: Dir): boolean => {

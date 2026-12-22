@@ -2,7 +2,8 @@
 // 中轴从南往北：聚变堆 → 激光头 → 控制台（驱动器、终端）→ ME 控制器（左样板供应器和分子装配室、右合成 CPU）→ 终焉合成的坛（左装配矩阵、右量子计算机）→ 收集器墙。
 // 西边地面：两架有机灌注器、抽屉、大水罐；东边地面：压缩机、感应矩阵、模拟室、老反应堆。夹层西是通用机械五倍矿和制气，东是热力、末影接口、工业先锋。
 // 主线：每条致密主干一种颜色，从控制器各面出去；电是 聚变堆 → 感应矩阵 → 各处，走 y = 2；水从湖边电动泵来，走 y = 3；AE 走 y = 4。
-import { hallBox, level, residence } from './布局.ts';
+import { hallBox, level, residence, skylight } from './布局.ts';
+import { groundAt } from './地形.ts';
 import { type Builder, state } from './搭建.ts';
 import { columnType, doubleRack, feeder, running, shellBox, wallRack } from './机器架.ts';
 import { covered, dense, energyPipe, gasTube, type Lines, powerCable, universalPipe, waterPipe } from './线路.ts';
@@ -50,19 +51,25 @@ const buildReactor = (b: Builder, lines: Lines) => {
   // 激光头：三台发射器打放大器，放大器对着堆北面的聚焦矩阵
   b.part = '激光头';
   const lz = cz - 5;
-  for (let y = f + 1; y < cy; y++) b.put(0, y, lz, iron);
   b.put(0, cy, lz, state('mekanism:laser_amplifier', { facing: 'south' }));
   b.put(-1, cy, lz, state('mekanism:laser', { facing: 'east' }));
   b.put(1, cy, lz, state('mekanism:laser', { facing: 'west' }));
-  b.put(0, cy, lz - 1, state('mekanism:laser', { facing: 'south' }));
-  for (const x of [-1, 1]) lines.run(powerCable, [x, 2, lz - 1], [x, 2, lz], [x, cy - 1, lz]);
-  lines.run(powerCable, [0, 2, lz - 1], [0, cy - 1, lz - 1]);
+  b.put(0, cy - 1, lz, state('mekanism:laser', { facing: 'up' }));
+  // 发射器只从背面收电：左右两台的线绕到外侧，底下那台从正下方上来
+  for (const s of [-1, 1]) lines.run(powerCable, [s * 2, 2, lz - 1], [s * 2, 2, lz], [s * 2, cy, lz]);
+  lines.run(powerCable, [0, 2, lz - 1], [0, 2, lz], [0, cy - 2, lz]);
   // 燃料：西面两个端口接氘、氚两根管，从夹层边上的储罐下来
-  for (const [z, maker] of [[cz - 1, 'mekanism:electrolytic_separator'], [cz + 1, 'mekanism:solar_neutron_activator']] as const) {
+  for (const z of [cz - 1, cz + 1]) {
     lines.run(gasTube, [-3, cy, z], [-6, cy, z], [-6, m + 1, z], [-9, m + 1, z]);
     b.put(-10, m + 1, z, state('mekanism:ultimate_chemical_tank', { facing: 'east' }));
-    b.put(-11, m + 1, z, running(maker, 'west'));
   }
+  b.put(-11, m + 1, cz - 1, running('mekanism:electrolytic_separator', 'west'));
+  // 氚：化学氧化机把锂粉化成气，活化器在天窗底下照成氚，正面吐进罐里。锂粉由绿色主干分一根线从楼板里送上来
+  const { x: sx, z: sz } = skylight;
+  b.put(sx, m + 1, sz, running('mekanism:solar_neutron_activator', 'north'));
+  b.put(sx - 1, m + 1, sz, running('mekanism:chemical_oxidizer', 'south'));
+  lines.run(covered('green'), [-8, m, sz], [sx - 1, m, sz]);
+  lines.part(sx - 1, m, sz, 'up', 'export');
 };
 
 /** 感应矩阵：聚变堆的电先存进来，再从这里分到各处 */
@@ -263,12 +270,28 @@ const buildInsolators = (b: Builder, lines: Lines) => {
 
 const buildSimulators = (b: Builder, lines: Lines) => {
   b.part = '模拟室架';
-  doubleRack(b, lines, { x0: 12, x1: 21, y: f + 1, z: -10, machine: (x) => (x >= 20 ? 'hostilenetworks:loot_fabricator' : 'hostilenetworks:sim_chamber'), back: feeder.exIface, trunk: 'yellow', pipe: energyPipe, base: iron, top: plate });
+  // 这两种机器自己不进不出，对背的两台中间一截线缆，两头各装一个进出总线。一台一个频道，四十台要两条主干：下层走底下的黄色，上层走顶上的粉色
+  const z = -10, x0 = 12, x1 = 21, low = f + 1;
+  for (let x = x0; x <= x1; x++) {
+    for (const [y, color] of [[low + 1, 'yellow'], [low + 3, 'pink']] as const) {
+      const id = x >= 20 ? 'hostilenetworks:loot_fabricator' : 'hostilenetworks:sim_chamber';
+      b.put(x, y, z + 1, running(id, 'south'));
+      b.put(x, y, z - 1, running(id, 'north'));
+      lines.run(covered(color), [x, y, z]);
+      lines.part(x, y, z, 'south', 'io').part(x, y, z, 'north', 'io');
+    }
+    for (const dz of [-1, 1]) {
+      b.put(x, low, z + dz, iron);
+      b.put(x, low + 4, z + dz, plate);
+    }
+  }
+  for (const dz of [-1, 1]) lines.run(energyPipe, [x0, low + 2, z + dz], [x1, low + 2, z + dz]);
+  lines.run(dense('pink'), [10, f + 4, -13], [10, low + 4, -13], [10, low + 4, z], [x1, low + 4, z]);
   lines.run(energyPipe, [22, f + 3, -11], [22, f + 3, -9]);
   b.put(23, f + 3, -11, own('energy_cube_ultimate'));
   lines.extract(22, f + 3, -11, 'east');
   lines.run(powerCable, [22, 2, -11], [23, 2, -11], [23, f + 2, -11]);
-  lines.run(dense('yellow'), [1, 8, -13], [1, 4, -13], [11, 4, -13], [11, 4, -10], [11, f + 3, -10], [12, f + 3, -10]);
+  lines.run(dense('yellow'), [1, 8, -13], [1, 4, -13], [11, 4, -13], [11, 4, z], [11, low, z], [x1, low, z]);
 };
 
 /** 抽屉岛和大水罐 */
@@ -365,13 +388,18 @@ const buildKitchenTerminal = (b: Builder, lines: Lines) => {
 };
 
 /** 分出去的电、水主线。湖边电动泵的水沿 x = −20 北上，电从感应矩阵出来沿东墙、横地沟、西墙走 */
-export const pump = { x: -20, y: 1, z: 31 } as const;
+export const pump = { x: -20, y: 1, z: 35 } as const;
 const buildMains = (b: Builder, lines: Lines) => {
   b.part = '水电主线';
-  lines.run(powerCable, [16, f, 2], [16, 2, 2], [22, 2, 2], [22, 2, -7], [-22, 2, -7], [-22, 2, pump.z], [pump.x - 1, 2, pump.z], [pump.x - 1, pump.y, pump.z]);
+  lines.run(powerCable, [16, f, 2], [16, 2, 2], [22, 2, 2], [22, 2, -7], [-22, 2, -7], [-22, 2, pump.z - 1], [pump.x, 2, pump.z - 1], [pump.x, pump.y, pump.z - 1]);
   lines.run(powerCable, [0, 2, -7], [0, 2, -13], [0, f + 4, -13]);
   b.put(pump.x, pump.y, pump.z, state('mekanism:electric_pump', { facing: 'south' }));
   lines.run(waterPipe, [pump.x, pump.y + 1, pump.z], [pump.x, pump.y + 2, pump.z], [pump.x, 3, -16]);
+  // 泵台：四根木桩撑着一小片木板，泵架在水面上；上岸那段管子底下垫几根短桩
+  b.part = '泵台';
+  for (const dx of [-1, 1]) for (const z of [pump.z - 4, pump.z - 1, pump.z + 1]) for (let y = groundAt(pump.x + dx, z) + 1; y <= 0; y++) b.put(pump.x + dx, y, z, state('spruce_log', { axis: 'y' }), 'solid', true);
+  for (let z = pump.z - 5; z <= pump.z + 1; z++) for (const dx of [-1, 0, 1]) if (b.isEmpty(pump.x + dx, pump.y, z)) b.put(pump.x + dx, pump.y, z, state('spruce_slab', { type: 'bottom' }));
+  for (let z = pump.z - 8; z >= 20; z -= 4) for (let y = groundAt(pump.x, z) + 1; y < 3; y++) if (b.isEmpty(pump.x, y, z)) b.put(pump.x, y, z, 'minecraft:spruce_fence');
 };
 
 export const buildMachines = (b: Builder, lines: Lines) => {

@@ -1,6 +1,6 @@
 // 山崖里的机房：挖空、地板和玻璃盖的地沟、两侧夹层和南边的天桥、楼梯、收集器墙两边的隔墙、朝湖的玻璃幕墙、灯。机器和线路在 机器.ts。
 // 先放机器再搭壳：线从地板、夹层板里穿过去的那几格由线占着，壳只填空着的格。
-import { facadeZ, hallBox } from './布局.ts';
+import { facadeZ, hallBox, skylight } from './布局.ts';
 import { type Box, type Builder, hash, type Horizontal, state } from './搭建.ts';
 import { hall, wall, wood } from './材料.ts';
 import { buildMachines, craftAltar, reactor } from './机器.ts';
@@ -43,6 +43,7 @@ export const buildHall = (b: Builder, lines: Lines) => {
   }
   fillFree([x0, c, z0, x1, c, facadeZ], (x, _y, z) => ((x + 100) % 4 === 0 && (z + 100) % 4 === 0 ? state('ochre_froglight', { axis: 'y' }) : hall.wall));
   for (let z = z0 + 3; z <= z1; z += 6) fillFree([x0, c - 1, z, x1, c - 1, z], () => wood.darkBeamX);
+  for (const y of [c, c + 1]) b.put(skylight.x, y, skylight.z, glass, 'solid', true);
 
   // 收集器墙两边的隔墙：到顶，正中开着收集器那一块
   const { x0: cx0, x1: cx1 } = { x0: -4, x1: 4 };

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBase } from './基地.ts';
 import { checkWiring } from './接线检查.ts';
+import { pump } from './机器.ts';
 import { stateList, stateListPath } from './列状态.ts';
 import { type LineCell, lineName } from './线路.ts';
 import { buriedSkull } from './神社.ts';
@@ -62,6 +63,23 @@ describe('接线', () => {
     ['气管', '通用机械加压管道', /没通气/],
   ])('剪断%s就报', (_what, name, expected) => {
     expect(cutAt((c) => lineName(c.kind) === name).join('\n')).toMatch(expected);
+  });
+
+  it('模拟室自己不进不出：总线拆掉、只剩线缆挨着就报', () => {
+    const cell = [...lines.cells.values()].find((c) => c.parts.south === 'io')!;
+    delete cell.parts.south;
+    const { problems } = checkWiring(grid, lines);
+    cell.parts.south = 'io';
+    expect(problems.join('\n')).toMatch(/(模拟室|战利品制造器) 背后没有接上 AE 的进出料口/);
+  });
+
+  it('电动泵脚下不是水就报，后面用水的也都断', () => {
+    const { x, y, z } = pump, under = grid.get(x, y - 1, z);
+    grid.put(x, y - 1, z, 'minecraft:gravel', 'solid', true);
+    const { problems } = checkWiring(grid, lines);
+    grid.put(x, y - 1, z, under, 'solid', true);
+    expect(problems.join('\n')).toMatch(/电动泵 正下方不是水/);
+    expect(problems.join('\n')).toMatch(/有机灌注器 没通水/);
   });
 
   it('剪完接回去又都通', () => {

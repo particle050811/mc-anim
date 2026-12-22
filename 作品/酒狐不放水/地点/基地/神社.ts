@@ -1,5 +1,5 @@
 // 崖顶的神社：湖里的大鸟居、清水舞台、庭院和尖啸方尖碑、本殿、三重塔、千本鸟居的石阶。住处、锻冶场这些在 屋舍.ts。
-import { facadeZ, lakeTorii, level, mainHall, obelisk, pagoda, stage, toriiStairs } from './布局.ts';
+import { facadeZ, lakeTorii, level, mainHall, obelisk, pagoda, skylight, stage, toriiStairs } from './布局.ts';
 import { type Builder, hash, type Horizontal, horizontals, opposite, state, step } from './搭建.ts';
 import { copperRoof, masonry, paving, wall, wood } from './材料.ts';
 import { groundAt } from './地形.ts';
@@ -148,7 +148,10 @@ const buildCourt = (b: Builder) => {
     for (let z = cz - 2; z <= cz + 5; z++)
       for (let x = cx - 6; x <= cx + 6; x++) {
         if (z > 5) continue;
-        const edge = x === cx - 6 || x === cx + 6 || z === cz - 2 || z === 5;
+        // 机房的天窗开在西边这块里，围一圈石框
+        const frame = Math.max(Math.abs(x - skylight.x), Math.abs(z - skylight.z));
+        if (frame === 0) continue;
+        const edge = x === cx - 6 || x === cx + 6 || z === cz - 2 || z === 5 || frame === 1;
         b.put(x, y, z, edge ? state('polished_andesite') : state('supplementaries:raked_gravel', { shape: 'east_west' }), 'solid', true);
       }
     for (const [rx, rz, h] of rocks) {

@@ -131,6 +131,7 @@ PARTS = {
     "storage": ("ae2:part/storage_bus_base", "ae2:part/storage_bus_has_channel"),
     "iface": ("ae2:part/interface_base", "ae2:part/interface_has_channel"),
     "provider": ("ae2:part/pattern_provider_base", "ae2:part/interface_has_channel"),
+    "io": ("advanced_ae:part/import_export_bus_part", "ae2:part/export_bus_has_channel"),
     "power": ("ae2:part/energy_acceptor",),
     "fiber": ("ae2:part/quartz_fiber",),
     "anchor": ("ae2:part/cable_anchor",),
