@@ -12,9 +12,15 @@ export const deepNight = mixLook(redDark, {
   sky: { top: '#0c0618', horizon: '#561338', bottom: '#1c0716', spread: 0.3, strength: 0.9, stars: 0 },
   sun: { dir: [0.7, 0.55, 0.35], color: '#ff4a62', strength: 0.6 },
   shade: { up: '#4b3a92', down: '#241236', strength: 0.36 },
-  fog: { color: '#3a0f2c', near: 5, far: 70, max: 0.94 },
+  fog: { color: '#2a0a22', near: 5, far: 42, max: 0.95 },
   focus: { dist: 4.3, depth: 1.8, blur: 7 },
 });
+
+/** 主角身上的光：正面一盏白的把雪身推到近白，头顶后面一盏勾边 */
+const heroLamps = (x: number) => [
+  { pos: [x + 0.25, -1.55, 0.75] as [number, number, number], radius: 3, color: '#fffaf4', strength: 4.2, wrap: 0.3 },
+  { pos: [x + 0.5, 1.1, 2.5] as [number, number, number], radius: 2.2, color: '#ff5a6e', strength: 1.6, wrap: 0.1 },
+];
 
 export default defineShot({
   key: 'S04-深处',
@@ -25,7 +31,7 @@ export default defineShot({
   frame: (clock) => ({
     cam: walkCam(clock, start, 0.49, 0.6),
     look: blackOut(
-      flashIn(mixLook(softWalk(deepNight), { lamps: [{ pos: [walkX(clock, start) + 0.4, -1.7, 0.9], radius: 3.2, color: '#f2f0ff', strength: 2.1, wrap: 0.25 }] }), clock.sec),
+      flashIn(mixLook(softWalk(deepNight), { lamps: heroLamps(walkX(clock, start)) }), clock.sec),
       clock.left,
       { hold: 0.17, fade: 1.1 },
     ),

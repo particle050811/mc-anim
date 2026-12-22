@@ -150,9 +150,13 @@ export type FruitPlantProps = {
   groove?: number;
   flip?: boolean;
   ink?: number;
+  /** 被碰歪、躲开：每高 1 米往画面右边多斜几米 */
+  bend?: number;
+  /** 果子被扯开几米（舞台方向），摘下来以后跟着手走 */
+  pull?: V3;
 };
 /** 长在地上的一株。茎斜着晃，根不动，花头晚一点到 */
-export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale = 1, film, glow = 1, groove = 1, flip = false, ink = 20 }) => {
+export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale = 1, film, glow = 1, groove = 1, flip = false, ink = 20, bend = 0, pull = [0, 0, 0] }) => {
   const parts = useMemo(() => {
     let made: ReturnType<(typeof plantParts)['pleasant']> | null = null;
     const get = () => (made ??= plantParts[kind]());
@@ -161,13 +165,13 @@ export const FruitPlant: React.FC<FruitPlantProps> = ({ kind, at, yaw = 0, scale
   const material = useGlow(glow * (0.9 + 0.35 * beatPulse(film, 3)));
   const s = sway(film, { flip, overshoot: 0.24 }) * groove, h = sway(film, { delay: 0.08, flip, overshoot: 0.34 }) * groove;
   const q = 1 + beatSquash(film, 0.05 * groove);
-  const lean = 0.13 * s, neck = parts.neck * px;
+  const lean = 0.13 * s + bend, neck = parts.neck * px, [c, d] = [Math.cos(rad(yaw)) / scale, Math.sin(rad(yaw)) / scale];
   const stalk = new THREE.Matrix4().set(1, 0, lean, 0, 0, 1, 0, 0, 0, 0, q, 0, 0, 0, 0, 1);
   return (
     <Ink id={ink} weight={1} reach={2}>
       <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
         <mesh geometry={parts.stalk} material={material} matrixAutoUpdate={false} matrix={stalk} castShadow receiveShadow />
-        <group position={[lean * neck, 0, neck * q]} rotation={[0, rad(h * 11), rad(h * 4)]}>
+        <group position={[lean * neck + pull[0] * c + pull[1] * d, pull[1] * c - pull[0] * d, neck * q + pull[2] / scale]} rotation={[0, rad(h * 11 + 40 * bend), rad(h * 4)]}>
           <mesh geometry={parts.head} material={material} position={[0, 0, -neck]} castShadow receiveShadow />
         </group>
       </group>
@@ -229,7 +233,7 @@ const burstColors: Record<FruitKind, readonly THREE.Color[]> = {
   malgrum: ['#fff0ff', '#ff86f0', '#ee3fe8', '#b12bff'].map((c) => new THREE.Color(c)),
 };
 /** 咬下去那一下溅出来的汁：hit 是全片秒。小方块沿抛物线飞，边飞边缩；头几帧再有一颗四角星闪一下 */
-export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（不用是单位向量） */ dir?: V3; hit: number; film: number; scale?: number; count?: number; seed?: number }> = ({ kind, at, dir = [0, -1, 0.6], hit, film, scale = 1, count = 34, seed = 1 }) => {
+export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（不用是单位向量） */ dir?: V3; hit: number; film: number; scale?: number; count?: number; seed?: number; /** 散得多开，1 = 半个球 */ wide?: number }> = ({ kind, at, dir = [0, -1, 0.6], hit, film, scale = 1, count = 34, seed = 1, wide = 0.95 }) => {
   const t = film - hit;
   if (t < 0 || t > 0.9) return null;
   const colors = burstColors[kind], n = Math.hypot(...dir) || 1;
@@ -244,7 +248,7 @@ export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（
             const r = (k: number) => hash2(i, seed * 37, k);
             const life = 0.35 + 0.5 * r(1);
             if (t > life) continue;
-            const speed = lerp(0.7, 2.7, r(2) ** 1.4) * scale, wide = 0.95;
+            const speed = lerp(0.7, 2.7, r(2) ** 1.4) * scale;
             const v = [(dir[0] / n + (r(3) - 0.5) * 2 * wide) * speed, (dir[1] / n + (r(4) - 0.5) * 2 * wide) * speed, (dir[2] / n + (r(5) - 0.3) * 1.6 * wide) * speed];
             // 一出口很快，马上被空气拖住
             const drag = (1 - Math.exp(-5 * t)) / 5;

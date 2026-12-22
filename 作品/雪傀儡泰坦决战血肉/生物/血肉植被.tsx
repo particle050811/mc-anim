@@ -326,7 +326,7 @@ export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density,
 
 // ---------- 雪脚印 ----------
 export type Footprint = { x: number; y: number; /** 落脚的全片秒，之前不出现 */ at: number };
-/** 走过的地方留下的一块块干净的雪：贴地两个像素高，边上不齐。刚落脚时比别的高一点，再塌下去 */
+/** 走过的地方留下的一块块干净的雪：贴地两个像素高，边上不齐，自己带一点亮，天光再橙也还是白的。刚落脚时比别的高一点，再塌下去 */
 export const SnowPrints: React.FC<{ prints: readonly Footprint[]; z: number; film: number; /** 直径（像素） */ size?: number }> = ({ prints, z, film, size = 13 }) => {
   const shapes = useMemo(
     () =>
@@ -337,7 +337,7 @@ export const SnowPrints: React.FC<{ prints: readonly Footprint[]; z: number; fil
           const d = Math.hypot((x + 0.5) / r, (y + 0.5) / (r * 0.86)) + 0.34 * edge(x / 4, y / 4, seed);
           if (d > 1) continue;
           const layers = d < 0.55 ? 2 : 1;
-          for (let k = 0; k < layers; k++) v.set(x, y, k, hash2(x, y, seed) > 0.8 ? 0xdff3f7 : 0xffffff);
+          for (let k = 0; k < layers; k++) v.set(x, y, k, hash2(x, y, seed) > 0.8 ? 0xdff3f7 : 0xffffff, 0.4);
         }
         return v.geometry(px);
       }),
