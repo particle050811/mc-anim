@@ -4,13 +4,15 @@ import path from 'node:path';
 import { config } from '../../环境/配置.ts';
 import { loadFarVoxelLib } from '../体素库.ts';
 import { worldSeed } from '../存档.ts';
-import { makeSeedSandbox } from '../服务端/沙盒.ts';
+import { makeFreshSeedSandbox, makeSeedSandbox } from '../服务端/沙盒.ts';
+import { fetchJar } from '../../取材/取jar.ts';
 import { bake } from '../烘焙/烘焙.ts';
 import { newStaging, readTerrainTable, registerTerrain, registerTerrainEntry, release } from '../版本.ts';
 import { saveDir, type WorldDecl } from '../声明.ts';
 import { fixSaveSurface } from '../远景/真实地面.ts';
 import { readSeedRegion, type SeedRegion } from './列段.ts';
-import { sampleTerrain } from './取样.ts';
+import { buildAdapter, runAdapters, sampleTerrain } from './取样.ts';
+import { biomeShares, drawScout, readScoutGrid, scoutBox, scoutTable, scoutTiles, valleySites } from './勘察.ts';
 
 const sourcePrefix = 'Voxy SeedGen 0.3.1，';
 export const validateSeedPack = (w: WorldDecl, pack: string) => {
@@ -20,6 +22,33 @@ export const validateSeedPack = (w: WorldDecl, pack: string) => {
   const old = readTerrainTable().pack[pack];
   if (w.pack.some((p) => p.name === pack) || (old && !old.source.startsWith(sourcePrefix)))
     throw new Error(`${pack} 已用于其他地形，请给种子样区另起包名`);
+};
+
+/** 勘察：每个种子、每组两角出一张俯视图、一份表和雪山谷候选，写进 outDir。不要存档，声明的世界没建过也行。 */
+export const scoutSeedWorld = async (o: { world: WorldDecl; seeds: string[]; corners: string[]; stride: number; threads: number; outDir: string; log: (s: string) => void }) => {
+  const { world: w, stride, log } = o;
+  if (w.dimension !== 'minecraft:overworld' || !w.Forge?.startsWith('1.20.1-47.')) throw new Error('勘察要 Forge 1.20.1 的主世界声明');
+  const boxes = o.corners.map((c) => scoutBox(c, stride));
+  const box = makeFreshSeedSandbox(path.join(config('游戏'), w.server), { seed: o.seeds[0]!, worldType: w.worldType });
+  const seedgen = await fetchJar('voxyseedgen', { 说: log });
+  const dir = path.join(box.server, 'seedgen');
+  fs.mkdirSync(dir);
+  const rows = o.seeds.flatMap((seed) => [...new Set(boxes.flatMap((b) => scoutTiles(b, stride)).map(([x, z]) => `${seed}\t${x}\t${z}`))]);
+  fs.writeFileSync(path.join(dir, 'scout.tsv'), [`${o.threads}\t${stride}`, ...rows].join('\n') + '\n');
+  await runAdapters(box, { loaderVersion: w.Forge, jars: [seedgen, buildAdapter(box, 'seedgen', [seedgen])], tags: ['SEEDGEN'], log });
+  const files: string[] = [];
+  for (const seed of o.seeds)
+    for (const b of boxes) {
+      const grid = readScoutGrid(dir, seed, b, stride), sites = valleySites(grid);
+      const base = path.join(o.outDir, `勘察-${seed}-${b.x0}_${b.z0}-步长${stride}`);
+      fs.writeFileSync(`${base}.png`, drawScout(grid, sites));
+      fs.writeFileSync(`${base}.tsv`, scoutTable(grid));
+      files.push(`${base}.png`, `${base}.tsv`);
+      log(`种子 ${seed}，${grid.nx}×${grid.nz} 点，y ${grid.height.reduce((a, v) => Math.min(a, v), 999)}～${grid.height.reduce((a, v) => Math.max(a, v), -999)}，${biomeShares(grid).slice(0, 6).map(([n, s]) => `${n.replace('minecraft:', '')} ${(s * 100).toFixed(0)}%`).join('、')}`);
+      for (const s of sites) log(`  谷底 (${s.x}, ${s.z}) y ${s.y} ${s.biome}：${s.walls} 个方向有墙，${s.opening} 个方向开口，最高峰 y ${s.peak}，分 ${s.score}`);
+    }
+  fs.rmSync(box.root, { recursive: true, force: true });
+  return files;
 };
 
 type Job = {

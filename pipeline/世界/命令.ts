@@ -12,7 +12,7 @@ import { overlayName, bakeWorkOverlay } from './远景/作品覆盖层.ts';
 import { workName } from '../环境/作品.ts';
 import { packPlan } from '../渲/加载计划.ts';
 import { bakeDhWorld } from './dh/流程.ts';
-import { bakeSeedWorld, validateSeedPack } from './种子/流程.ts';
+import { bakeSeedWorld, scoutSeedWorld, validateSeedPack } from './种子/流程.ts';
 import { seedRegions } from './种子/范围.ts';
 import { tileSide } from './种子/列段.ts';
 import { transcodePack } from './烘焙/转码.ts';
@@ -95,17 +95,29 @@ const subCommands: Record<string, SubCommand> = {
     },
   },
   seedgen: {
-    usage: 'seedgen <世界> --pack <独立包名> --corners x0,z0,x1,z1 [--corners …] [--save-dir <存档>] [--threads <n>] [--apply [--register]]（主世界逐格采样树木花草并烘焙，默认预演）',
+    usage: 'seedgen <世界> --pack <独立包名> --corners x0,z0,x1,z1 [--corners …] [--save-dir <存档>] [--threads <n>] [--apply [--register]]（主世界逐格采样树木花草并烘焙，默认预演）| seedgen <世界> --scout <步长> --corners x0,z0,x1,z1 [--corners …] [--seeds <种子,…>] [--to <目录>] [--threads <n>]（选址：隔格取地面，出俯视图、高度群系表、雪山谷候选，不烘包）',
     跑: async (args, runRecord) => {
-      const p = parseArgs(args, { value: ['--pack', '--save-dir', '--threads'], multiValue: ['--corners'], toggles: ['--apply', '--register'] });
+      const p = parseArgs(args, { value: ['--pack', '--save-dir', '--threads', '--scout', '--seeds', '--to'], multiValue: ['--corners'], toggles: ['--apply', '--register'] });
+      const corners = p.multiValue['--corners'] ?? [];
+      const threads = Number(p.value['--threads'] ?? defaultThreads());
+      if (!Number.isSafeInteger(threads) || threads < 1) throw new UsageError('--threads 要是正整数');
+      if (p.value['--scout']) {
+        if (p.位置.length !== 1 || !corners.length || p.value['--pack']) throw new UsageError('写 seedgen <世界> --scout <步长> --corners x0,z0,x1,z1，不带 --pack');
+        const world = readDecl(p.位置[0]!);
+        const seeds = (p.value['--seeds'] ?? world.seed ?? '').split(',').filter(Boolean);
+        if (!seeds.length || seeds.some((s) => !/^-?\d+$/.test(s))) throw new UsageError('--seeds 写逗号隔开的整数种子（世界声明没写 seed 时必给）');
+        const outDir = p.value['--to'] ? path.resolve(p.value['--to']) : worldDraftDir();
+        fs.mkdirSync(outDir, { recursive: true });
+        const files = await passGate(() => scoutSeedWorld({ world, seeds, corners, stride: Number(p.value['--scout']), threads, outDir, log: console.log }));
+        console.log(`写到 ${outDir}`);
+        runRecord.artifacts.push(...files);
+        return;
+      }
       const pack = p.value['--pack'];
       if (p.位置.length !== 1 || !pack) throw new UsageError('写 seedgen <世界> --pack <独立包名> --corners x0,z0,x1,z1');
       const world = readDecl(p.位置[0]!);
       validateSeedPack(world, pack);
-      const corners = p.multiValue['--corners'] ?? [];
       const regions = seedRegions(corners);
-      const threads = Number(p.value['--threads'] ?? defaultThreads());
-      if (!Number.isSafeInteger(threads) || threads < 1) throw new UsageError('--threads 要是正整数');
       const register = p.toggles.has('--register');
       const count = regions.reduce((n, r) => n + r.tiles.length, 0);
       console.log(`${world.displayName} → ${pack}：${count} 块（${tileSide} × ${tileSide}，向外取整、去重），${count * tileSide ** 2} 列，${threads} 线程。只取天然地表和植被，关结构，不套编辑。${register ? '写地形版本表' : '不登记'}`);
