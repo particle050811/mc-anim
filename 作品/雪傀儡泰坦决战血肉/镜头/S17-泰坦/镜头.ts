@@ -15,10 +15,8 @@ export default defineShot({
     const look = battleLook(clock.film, 58, {
       lamps: [
         { pos: [-10, -26, 10], radius: 62, color: '#e9f1ff', strength: 0.55, wrap: 0.3 },
-        { pos: [24, -10, 4], radius: 40, color: '#ff4a78', strength: 0.8, wrap: 0.25 },
+        { pos: [30, 6, 2], radius: 34, color: '#ff4a78', strength: 0.35, wrap: 0.1 },
       ],
-      storm: { strength: 0.5 },
-      sky: { horizon: '#2c4a86' },
       rays: { amount: 0.55, center: [0.5, 0.42], color: '#eaf4ff', inner: 0.62, seed: Math.floor(clock.sec / 0.3245) },
     });
     return {

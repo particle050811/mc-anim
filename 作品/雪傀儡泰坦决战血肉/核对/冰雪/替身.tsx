@@ -42,7 +42,7 @@ export const mountainRadius = (angle: number, z: number) => {
   return mountain.base * taper * (1 + gully * (1 - 0.5 * k));
 };
 
-export const Mountain: React.FC<{ at?: V3; film: number; eye?: boolean; reach?: number }> = ({ at = [0, 0, 0], film, eye = true, reach = 1 }) => {
+export const Mountain: React.FC<{ at?: V3; film: number; eye?: boolean; reach?: number; children?: React.ReactNode }> = ({ at = [0, 0, 0], film, eye = true, reach = 1, children }) => {
   const geometry = useMemo(() => {
     const unit = 2, n = 112, tall = mountain.height / unit;
     const v = makeVoxels(n, n, tall + 1, [-n, -n, 0], unit);
@@ -74,9 +74,25 @@ export const Mountain: React.FC<{ at?: V3; film: number; eye?: boolean; reach?: 
           </mesh>
         </Ink>
       )}
+      {children}
     </group>
   );
 };
+/** 山面上的点（山脚中心为原点）：绕一圈的角度、离地多高，out 是往外多少米 */
+export const onMountain = (angle: number, z: number, out = 0): V3 => {
+  const r = mountainRadius(angle, z) + out;
+  return [Math.cos(angle) * r, Math.sin(angle) * r, z];
+};
+/** 挪到山面上：照离轴的方向推到面上 */
+export const snapToMountain = ([x, y, z]: V3): V3 => onMountain(Math.atan2(y, x), clamp01(z / mountain.height) * mountain.height, -1.2);
+/** 血肉浪替身用的料 */
+export const fleshMaterial = standMaterial;
+export const fleshWave = {
+  back: (h: number) => (h > 0.8 ? stand.porous : h > 0.35 ? stand.malignant : stand.primal),
+  face: (stripe: number, h: number) => (stripe > 0.2 ? stand.primal : h > 0.7 ? stand.porous : stand.malignant),
+  toe: (h: number) => (h > 0.5 ? stand.malignant : stand.primal),
+};
+export const fleshBits = [stand.malignant, stand.primal, stand.porous];
 
 const bumps = simplex2(7);
 /** 地面高：近处起伏两三米，两百米外抬成远丘 */

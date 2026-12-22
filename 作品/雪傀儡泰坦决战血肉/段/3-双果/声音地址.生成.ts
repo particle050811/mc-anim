@@ -3,10 +3,22 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE";
+import sound1 from "asset:音效/雪傀儡泰坦/block.glass.break.1";
+import sound2 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
+import sound3 from "asset:音效/雪傀儡泰坦/entity.generic.eat.1";
+import sound4 from "asset:音效/雪傀儡泰坦/entity.generic.eat.2";
+import sound5 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
+import sound6 from "asset:音效/雪傀儡泰坦/weather.rain.1";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE": sound0,
+    "音效/雪傀儡泰坦/block.glass.break.1": sound1,
+    "音效/雪傀儡泰坦/block.glass.break.2": sound2,
+    "音效/雪傀儡泰坦/entity.generic.eat.1": sound3,
+    "音效/雪傀儡泰坦/entity.generic.eat.2": sound4,
+    "音效/雪傀儡泰坦/entity.generic.explode.1": sound5,
+    "音效/雪傀儡泰坦/weather.rain.1": sound6,
   },
   表: soundTable,
 };

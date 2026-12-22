@@ -29,25 +29,27 @@ export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
   /** 离轴 off 的那条伸到离根几格 */
   const endOf = (off: number) => long * (1 - Math.max(0, (off - near) / taper) ** 1.18);
   const stripe = (i: number, j: number, k: number) => {
-    const root = k / long, h = hash2(i * 3 + 1, j * 5 + 2, seed), band = hash2(Math.floor((k + h * 17) / 11), i * 7 + j * 13, seed + 1);
-    if (root < 0.05 + 0.10 * h) return h > 0.4 ? tiles.frost : tiles.snow;
-    if (root < 0.20 && band > 0.74) return tiles.frost;
+    const rooty = k / long, h = hash2(i * 3 + 1, j * 5 + 2, seed), band = hash2(Math.floor((k + h * 17) / 11), i * 7 + j * 13, seed + 1);
+    if (rooty < 0.05 + 0.10 * h) return h > 0.4 ? tiles.frost : tiles.snow;
+    if (rooty < 0.20 && band > 0.74) return tiles.frost;
     return band > 0.70 ? tiles.blue : band > 0.36 ? tiles.packed : tiles.ice;
   };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const off = offAt(i, j);
     if (off > wide + 0.35) continue;
-    const end = endOf(off) - (off > near ? hash2(i, j, seed + 7) * 1.6 : 0);
-    for (let k = -Math.round(hash2(i, j, seed + 3) * rootAt); k < end; k++) putTile(v, i, j, k + rootAt, stripe(i, j, k));
+    const end = endOf(off) - (off > near ? hash2(i, j, seed + 7) * 1.2 : 0);
+    // 根端收成钝圆的断口，不留一把长短不齐的条
+    const root = Math.round(((off - near) / taper) ** 2 * 3.4 - rootAt + hash2(i, j, seed + 3));
+    for (let k = root; k < end; k++) putTile(v, i, j, k + rootAt, stripe(i, j, k));
   }
   // 冰棱：一格粗，贴着锥面走，走到一半多断掉
-  const ribs = 5 + Math.floor(r() * 2);
+  const ribs = 4;
   for (let s = 0; s < ribs; s++) {
-    const angle = lean + ((s + 0.2 + 0.6 * r()) / ribs) * Math.PI * 2, from = Math.floor(r() * 5), to = long * (0.38 + 0.42 * r());
+    const angle = lean + ((s + 0.2 + 0.6 * r()) / ribs) * Math.PI * 2, from = Math.floor(long * (0.10 + 0.16 * r())), to = from + long * (0.26 + 0.30 * r());
     for (let k = from; k < to; k++) {
       const surface = near + taper * Math.max(0, 1 - k / long) ** (1 / 1.18);
       const reachOut = surface + 0.55 - Math.max(0, k - to + 5) * 0.12;
-      putTile(v, Math.round(c + ox + Math.cos(angle) * reachOut), Math.round(c + oy + Math.sin(angle) * reachOut), k + rootAt, k < from + 4 ? tiles.frost : s % 2 ? tiles.ice : tiles.packed);
+      putTile(v, Math.round(c + ox + Math.cos(angle) * reachOut), Math.round(c + oy + Math.sin(angle) * reachOut), k + rootAt, s % 2 ? tiles.ice : tiles.packed);
     }
   }
   return voxelGeometry(v, {
@@ -110,20 +112,20 @@ export const Icicles: React.FC<{ places: readonly IciclePlace[]; glow?: number; 
  * 背后五根一道弧，中间领头、上下依次落后；头顶两根压阵；镜头这边的只放在脚下和左右两头，近大远小，不挡脸和胸口。
  */
 const formation: readonly { forward: number; side: number; up: number; shape: number; scale: number }[] = [
-  { forward: 0.62, side: 0.62, up: 0.10, shape: 0, scale: 1.1 },
-  { forward: 0.40, side: 0.78, up: 0.50, shape: 3, scale: 1.05 },
-  { forward: 0.44, side: 0.70, up: -0.30, shape: 1, scale: 1.05 },
-  { forward: 0.12, side: 0.74, up: 0.88, shape: 1, scale: 1 },
-  { forward: 0.16, side: 0.84, up: -0.62, shape: 2, scale: 1 },
-  { forward: 0.30, side: 0.05, up: 1.02, shape: 0, scale: 1.05 },
-  { forward: -0.10, side: -0.30, up: 0.84, shape: 3, scale: 0.95 },
-  { forward: -0.42, side: 0.30, up: 0.62, shape: 4, scale: 0.95 },
-  { forward: -0.48, side: 0.42, up: 0.18, shape: 2, scale: 1 },
-  { forward: -0.42, side: 0.30, up: -0.28, shape: 4, scale: 1 },
-  { forward: 0.86, side: -0.30, up: -0.56, shape: 0, scale: 1 },
-  { forward: 0.22, side: -0.86, up: -0.70, shape: 1, scale: 1 },
-  { forward: -1.02, side: -0.62, up: 0.16, shape: 3, scale: 1 },
-  { forward: -0.86, side: -0.78, up: -0.50, shape: 1, scale: 0.95 },
+  { forward: 0.66, side: 0.60, up: 0.06, shape: 0, scale: 1.1 },
+  { forward: 0.46, side: 0.76, up: 0.42, shape: 3, scale: 1.05 },
+  { forward: 0.48, side: 0.70, up: -0.32, shape: 1, scale: 1.05 },
+  { forward: 0.14, side: 0.70, up: 0.76, shape: 1, scale: 1 },
+  { forward: 0.16, side: 0.82, up: -0.60, shape: 2, scale: 1 },
+  { forward: 0.34, side: 0.05, up: 0.88, shape: 0, scale: 1 },
+  { forward: -0.22, side: -0.30, up: 0.80, shape: 3, scale: 0.95 },
+  { forward: -0.62, side: 0.42, up: 0.50, shape: 4, scale: 1 },
+  { forward: -0.70, side: 0.50, up: 0.12, shape: 2, scale: 1 },
+  { forward: -0.62, side: 0.42, up: -0.26, shape: 4, scale: 1 },
+  { forward: 0.92, side: -0.26, up: -0.52, shape: 0, scale: 1 },
+  { forward: 0.30, side: -0.84, up: -0.72, shape: 1, scale: 1 },
+  { forward: -1.00, side: -0.60, up: 0.26, shape: 3, scale: 1 },
+  { forward: -0.98, side: -0.78, up: -0.42, shape: 1, scale: 1 },
 ];
 
 export type IceRingProps = {
@@ -151,11 +153,12 @@ export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34
     const out = radius * (0.35 + 0.65 * easeOutCubic(grow));
     const long = icicleLength(p.shape) * p.scale;
     const middle = add(add(add(center, flat, p.forward * out), side, p.side * out), [0, 0, 1], p.up * out + bob);
-    const dir = unitOf(add(aim, middle, -1));
+    // 大家基本平行，只朝目标略微收拢
+    const dir = unitOf(add(axis, unitOf(add(aim, middle, -1)), 0.35));
     return { shape: p.shape, tip: add(middle, dir, long * 0.5 - pull * (8 + 5 * hash2(i, 2))), dir, scale: p.scale * smoothstep(0, 0.6, grow), roll: hash2(i, 3) * 360 };
   });
   // 不投影：影子落在泰坦身上会把白身子切花
-  return <Icicles places={places} glow={pull * 0.8} shadow={false} {...(id ? { id } : {})} />;
+  return <Icicles places={places} glow={pull * 0.8} shadow={false} reach={1.2} {...(id ? { id } : {})} />;
 };
 
 /** 冲过头再弹回来的弹出，0 → 1 */

@@ -109,7 +109,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     occBlur: quadPass(occlusionBlurShader, { tAux, uTan: tan, tOcc: tex(occ[0]!) }),
     compose: quadPass(composeShader, {
       tAux, uTan: tan, tColor: tex(color), tOcc: tex(occ[1]!), tInk: tex(ink), tHalo: tex(halo[0]!), ...fog, ...lamps,
-      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: v4(), uStormColor: v3(), uStormRight: v3(), uStormFog: v4(), uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uSec: num(),
+      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: v4(), uStormColor: v3(), uStormRight: v3(), uStormFog: v4(), uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uLampGlow: { value: new Array<number>(maxLamps).fill(0) }, uSec: num(),
     }),
     focusDown: quadPass(focusDownShader, { tSrc: tex(composed), uNear: { value: false } }),
     gauss: quadPass(gaussShader, { tSrc: tex(null), uStep: v2(), uSigma: num(1), uTarget: v2() }),
@@ -231,6 +231,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     c.uShade!.value.copy(shade.multiplyScalar(1 / Math.max(shade.x, shade.y, shade.z, 1e-3)));
     c.uFocus!.value.set(look.focus.dist, look.focus.depth, look.focus.blur > 0 ? 1 : 0, (look.focus.nearBlur ?? 0) > 0 ? 1 : 0);
     applyStorm(look.storm, c, sec);
+    lampList.forEach((lamp, i) => ((c.uLampGlow!.value as number[])[i] = lamp.glow ?? 0));
     // 横风沿画面右方吹，压平到水平面；镜头俯仰不影响
     c.uStormRight!.value.set(1, 0, 0).applyMatrix3(toWorld.value).setY(0).normalize();
     c.uSec!.value = sec;
@@ -342,7 +343,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     for (let i = bloomLevels - 2; i >= 0; i--) {
       set(mats.bloomUp, 'tSrc').value = down[i]!.texture;
       set(mats.bloomUp, 'tSmall').value = source.texture;
-      set(mats.bloomUp, 'uMix').value = 0.62;
+      set(mats.bloomUp, 'uMix').value = 0.7;
       run(mats.bloomUp, up[i]!);
       source = up[i]!;
     }
