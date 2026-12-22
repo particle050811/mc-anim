@@ -1,6 +1,6 @@
 ---
 name: three-toon-rendering-pitfalls
-description: mc-anim 三渲二手书与体素叠加层的 7 个实测渲染坑（Metal MSAA 深度虚线、BlockAssembly 共面 Z-fighting、稀疏环形泛光/景深发糊、STEP=2 地面插值浮空、flicker 细边盲区、同一画布切开光影丢影子、全屏飞雪层距跟着镜头动就满屏闪）；写自定义后处理画布、叠体素或排闪烁前读
+description: mc-anim 三渲二画面与体素叠加层的 7 个实测渲染坑（Metal MSAA 深度虚线、BlockAssembly 共面 Z-fighting、稀疏环形泛光/景深发糊、STEP=2 地面插值浮空、flicker 细边盲区、同一画布切开光影丢影子、全屏飞雪层距跟着镜头动就满屏闪）；写自定义后处理画布、叠体素或排闪烁前读
 type: project
 ---
 
