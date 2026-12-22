@@ -9,6 +9,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { buildPile, type BlockPile, type FaceDir, type FaceLook, type PileGeometry, type Rgb } from './方块堆.ts';
 import { glowSlots, tileIndex } from './方块材质.ts';
 import { linearHex, shadeRgb } from './南瓜.ts';
+import { titanReach } from './姿势.ts';
 
 export const titanSize = { lower: 18, lowerTall: 18, upper: 14, upperTall: 15, head: 16 } as const;
 
@@ -162,10 +163,10 @@ const limbPile = ({ length, reach, even, keep, seed }: LimbShape): BlockPile => 
 const square = (x: number, y: number) => (x === 0 || x === 1) && (y === 0 || y === 1);
 const limbs = {
   /** 上臂 12 米：两格粗，隔一段鼓一个疤，近肘处一截断枝 */
-  arm: { length: 12, reach: 3, even: true, seed: 101, keep: (x, y, z) => square(x, y) || (z < 2 && Math.max(Math.abs(x), Math.abs(y)) <= 1 && Math.abs(x) + Math.abs(y) < 2) || (z >= 5 && z < 7 && x === -1 && y === 0) || (y === 1 && ((x === 2 && z === 9) || (x === 3 && (z === 9 || z === 10)))) },
+  arm: { length: titanReach.arm, reach: 3, even: true, seed: 101, keep: (x, y, z) => square(x, y) || (z < 2 && Math.max(Math.abs(x), Math.abs(y)) <= 1 && Math.abs(x) + Math.abs(y) < 2) || (z >= 5 && z < 7 && x === -1 && y === 0) || (y === 1 && ((x === 2 && z === 9) || (x === 3 && (z === 9 || z === 10)))) },
   /** 前臂 13 米：两格粗，后半截只剩一格半，半路岔出一根小枝 */
   forearm: {
-    length: 13,
+    length: titanReach.forearm,
     reach: 4,
     even: true,
     seed: 111,

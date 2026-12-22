@@ -2,10 +2,10 @@
 // 走路照参考片 BV1TkhX6VEvz 开头：每拍往前一倾、落脚一压，枝条手两拍一个来回；对峙照它 10.5 秒起：背对镜头左右歪，头比身子晚一点。
 // 角度都是度。正面朝 −y：pitch 正 = 往前倾，roll 正 = 往自己左手边歪。泰坦的手给场景坐标，肩肘由 泰坦骨架.ts 反解。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeInCubic, easeInOutSine, easeOutCubic, lerp, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp, clamp01, easeInCubic, easeInOutSine, easeOutCubic, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { beatPulse, hitPulse } from '../手书/节拍.ts';
 import { beatSquash, stepAt, sway } from '../手书/摆动.ts';
-import { addV, scaleV, subV, unitV } from './手臂反解.ts';
+import { across, addV, crossV, dotV, lengthV, scaleV, solveArm, spinV, subV, turnBetween, unitV } from './手臂反解.ts';
 
 /** 一条枝条手：raise 从水平往上抬几度（原版垂着是 −57），swing 绕竖轴往前摆几度（伸手用），fore 绕左右轴往前甩几度（垂着的手走路用） */
 export type StickArm = { raise: number; swing: number; fore?: number };
@@ -141,6 +141,8 @@ export const stickTip = ({ at, yaw }: Stand, pose: GolemPose, side: 'left' | 'ri
 
 // ———————— 泰坦 ————————
 
+/** 泰坦上臂、前臂多长（米，1 倍大小） */
+export const titanReach = { arm: 12, forearm: 13 } as const;
 /** 泰坦的一条胳膊。手的位置、各方向都是场景坐标 */
 export type TitanArm = {
   /** 手掌根要到哪 */
@@ -149,6 +151,8 @@ export type TitanArm = {
   elbow?: V3;
   /** 手指朝哪，不给就顺着前臂 */
   point?: V3;
+  /** 给了 point 时，手指仍顺着前臂几成 0～1。mixTitan 用，平时不写 */
+  loose?: number;
   /** 手心朝哪（手指往这边弯），不给朝身子正前方 */
   palm?: V3;
   /** 三根手指张多开、弯多少，0～1 */
@@ -178,10 +182,78 @@ export const turnToScene = (yaw: number, local: readonly number[]): V3 => {
   return [local[0]! * c - local[1]! * s, local[0]! * s + local[1]! * c, local[2]!];
 };
 
+/** 不给 elbow 时肘往哪拐：往外、往后、往下。s 是 1 左 −1 右 */
+export const restElbow = (yaw: number, s: 1 | -1): V3 => unitV(turnToScene(yaw, [s, 0.6, -0.5]));
+/** 肩大概在哪（站直时），混姿势时手绕着它走弧线 */
+const shoulderOf = (stand: Stand, s: 1 | -1) => fromTitan(stand, [s * 7.6, -0.5, 29.2]);
+/** 单位向量从 a 转到 b；k 可以超出 0～1，spare 是两头正好相反时从哪边绕 */
+const swingDir = (a: V3, b: V3, k: number, spare: V3): V3 => {
+  const { axis, angle } = turnBetween(a, b, crossV(a, spare));
+  return spinV(a, axis, angle * k);
+};
+/** 手指和手心朝哪（两个垂直的单位向量）。没给 point 的顺着前臂，这里拿站直时的肩估一下 */
+const handFrame = (arm: TitanArm, stand: Stand, s: 1 | -1) => {
+  const front = turnToScene(stand.yaw, [0, -1, 0]), shoulder = shoulderOf(stand, s);
+  const { elbow, wrist } = solveArm(shoulder, arm.hand, titanReach.arm, titanReach.forearm, arm.elbow ?? restElbow(stand.yaw, s));
+  const point = unitV(arm.point ?? subV(wrist, elbow)), palm = arm.palm ?? front;
+  return { point, palm: unitV(across(palm, point), unitV(across([0, 0, -1], point), front)), told: palm };
+};
+const mixTitanArm = (a: TitanArm | undefined, b: TitanArm | undefined, k: number, stand: Stand, s: 1 | -1): TitanArm | undefined => {
+  if (!a || !b) return a ?? b;
+  const one = clamp01(k), shoulder = shoulderOf(stand, s), outward = turnToScene(stand.yaw, [s, -0.4, 0]);
+  const from = subV(a.hand, shoulder), to = subV(b.hand, shoulder);
+  const reach = swingDir(unitV(from), unitV(to), k, outward);
+  // 手掌：手指转过去的同时手心跟着转，剩下的拧转匀着给，中途不会翻面
+  const f = handFrame(a, stand, s), g = handFrame(b, stand, s), swing = turnBetween(f.point, g.point, f.palm);
+  const carried = spinV(f.palm, swing.axis, swing.angle), twist = Math.atan2(dotV(crossV(carried, g.palm), g.point), dotV(carried, g.palm));
+  // 冲过头、往回收时手腕只跟一点，拧多了手心会和手指并到一条线上
+  const q = clamp(k, -0.1, 1.1), point = spinV(f.point, swing.axis, swing.angle * q), palm = spinV(spinV(f.palm, swing.axis, swing.angle * q), point, twist * q);
+  const nudge = addV(scaleV(subV(f.told, f.palm), 1 - one), scaleV(subV(g.told, g.palm), one));
+  return {
+    hand: addV(shoulder, scaleV(reach, lerp(lengthV(from), lengthV(to), k))),
+    elbow: swingDir(unitV(a.elbow ?? restElbow(stand.yaw, s)), unitV(b.elbow ?? restElbow(stand.yaw, s)), one, outward),
+    point,
+    loose: lerp(a.point ? a.loose ?? 0 : 1, b.point ? b.loose ?? 0 : 1, one),
+    palm: addV(palm, nudge),
+    spread: clamp01(lerp(a.spread ?? 0.5, b.spread ?? 0.5, k)),
+    curl: clamp01(lerp(a.curl ?? 0.3, b.curl ?? 0.3, k)),
+  };
+};
+/** 泰坦的两个姿势按比例混：k 0 是 a、1 是 b，负的往反方向收（蓄力）、过 1 冲过头，直接把 slamTo 的值给它。手绕着肩走弧线，不会从身子里穿过去。少一条胳膊的姿势混进来，照另一个的画 */
+export const mixTitan = (a: TitanPose, b: TitanPose, k: number, stand: Stand): TitanPose => {
+  const left = mixTitanArm(a.left, b.left, k, stand, 1), right = mixTitanArm(a.right, b.right, k, stand, -1);
+  return {
+    roll: mix3(a.roll, b.roll, k),
+    pitch: mix3(a.pitch, b.pitch, k),
+    tilt: [lerp(a.tilt?.[0] ?? 0, b.tilt?.[0] ?? 0, k), lerp(a.tilt?.[1] ?? 0, b.tilt?.[1] ?? 0, k)],
+    twist: lerp(a.twist ?? 0, b.twist ?? 0, k),
+    headYaw: lerp(a.headYaw ?? 0, b.headYaw ?? 0, k),
+    squash: lerp(a.squash ?? 0, b.squash ?? 0, k),
+    ...(left ? { left } : {}),
+    ...(right ? { right } : {}),
+  };
+};
+
 /** 大块头的摆动：起得晚、甩得快、撞到位，再慢慢晃回来 */
 export const heavySway = (film: number, delay = 0, flip = false) => sway(film, { delay, flip, lead: 0.3, overshoot: 0.3 });
 /** 踏在拍上的一沉 */
 const heavySquash = (film: number) => beatSquash(film, 0.022);
+
+/**
+ * 大块头的一下，0 → 1：hit 那一刻到位，之前 windup 秒里越来越快，到位后冲过头 over 再晃两下收住。
+ * back 给了就先往反方向收一把（拍前蓄力，值是负的），占 windup 的前六成；配 mixTitan、mixV 用，k 是负的会往反方向走
+ */
+export const slamTo = (film: number, hit: number, windup = 0.14, over = 0.16, back = 0) => {
+  const t = film - hit;
+  if (t >= 0) return 1 + over * Math.exp(-7 * t) * Math.sin(t * 19);
+  const u = clamp01(1 + t / windup);
+  if (back <= 0) return u ** 1.8;
+  return u < 0.6 ? -back * easeInOutSine(u / 0.6) : lerp(-back, 1, ((u - 0.6) / 0.4) ** 1.7);
+};
+/** 被拽、被撞一下：rise 秒里窜上去，hit 那一刻最大，之后衰减。和 hitPulse 的差别是不会一帧跳过去 */
+export const joltAt = (film: number, hit: number, decay = 0.14, rise = 0.06) => (film < hit ? clamp01(1 + (film - hit) / rise) ** 2 : Math.exp(-(film - hit) / decay));
+/** 两个姿势点之间 */
+export const mixV = (a: readonly number[], b: readonly number[], k: number): V3 => addV(a, scaleV(subV(b, a), k));
 
 /** 站着，胳膊垂着，逐拍左右摆。别的姿势都从它改 */
 export const titanIdle = (film: number, stand: Stand, { flip = false, amount = 1 }: { flip?: boolean; amount?: number } = {}): TitanPose => {
