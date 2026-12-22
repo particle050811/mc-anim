@@ -7,19 +7,19 @@ import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
-import { bakeBoxes, fangBoxes } from './盒子.ts';
+import { bakeBoxes, fangBoxes, standFrame } from './盒子.ts';
 import { greyTint } from './料.ts';
 
 /** 骨头泡过血：根上暗红，往上骨黄，尖是白的 */
 const spikeRamp = [[0, '#4a0a18'], [0.18, '#8e3a3c'], [0.34, '#cfae8c'], [0.66, '#eee0c4'], [1, '#fffaf0']] as const;
-const shape = { width: 0.2, bend: 16 };
+const shape = { width: 0.135, bend: 30 };
 const spike = bakeBoxes([
-  ...fangBoxes({ length: 1, ...shape, steps: 10, tip: 0.1, ramp: spikeRamp }),
+  ...fangBoxes({ length: 1, ...shape, steps: 15, tip: 0.06, ramp: spikeRamp, taper: 'even' }),
   // 背上几个倒钩，剪影才像骨头不像冰锥
-  ...[0.3, 0.46, 0.6].flatMap((t, i) =>
-    fangBoxes({ length: 0.13 - i * 0.022, width: 0.062, bend: 30, steps: 4, tip: 0.2, ramp: spikeRamp }).map((box) => {
+  ...[0.26, 0.42, 0.57].flatMap((t, i) =>
+    fangBoxes({ length: 0.17 - i * 0.03, width: 0.055, bend: 34, steps: 5, tip: 0.15, ramp: spikeRamp }).map((box) => {
       const a = rad(shape.bend) * t;
-      return { ...box, frame: new THREE.Matrix4().makeTranslation(0, (0.095 - 0.05 * t) - Math.sin(a) * t * 0.5, t).multiply(new THREE.Matrix4().makeRotationX(rad(-58))).multiply(box.frame) };
+      return { ...box, frame: new THREE.Matrix4().makeTranslation(0, 0.035 - Math.sin(a) * t * 0.55, t * 0.98).multiply(new THREE.Matrix4().makeRotationX(rad(-58))).multiply(box.frame) };
     }),
   ),
 ]);
@@ -74,8 +74,7 @@ export const BoneSpikes: React.FC<BoneSpikesProps> = ({ from, to, progress, coun
     for (const one of all) {
       const p = punch(local(one));
       if (p <= 0) continue;
-      const z = one.dir, y = new THREE.Vector3(0, 0, 1).addScaledVector(z, -z.z).normalize(), x = new THREE.Vector3().crossVectors(y, z);
-      m.makeBasis(x, y, z).setPosition(one.root.clone().addScaledVector(z, -one.long * (1.02 - p) - one.long * 0.06));
+      standFrame(one.root.clone().addScaledVector(one.dir, one.long * (p - 1.08)), one.dir, new THREE.Vector3(0, 0, -1), m);
       put(m.scale(new THREE.Vector3(one.long, one.long, one.long)), { seed: one.seed, frost: clamp01(frost * 1.4 - 0.4 * one.seed) });
     }
   };
@@ -84,7 +83,7 @@ export const BoneSpikes: React.FC<BoneSpikesProps> = ({ from, to, progress, coun
     all.forEach((one, i) => {
       const t = local(one), p = punch(t);
       if (p <= 0) return;
-      const wide = one.long * shape.width, n = Math.ceil((wide * 1.5) / cell);
+      const wide = one.long * 0.17, n = Math.ceil((wide * 1.5) / cell);
       for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
         const h = hash2(a * 17 + i, b, seed + 5), r = Math.hypot(a, b) * cell / wide;
         const high = wide * (1.15 - r * 0.85 + 0.5 * (h - 0.5)) * p;
@@ -101,7 +100,7 @@ export const BoneSpikes: React.FC<BoneSpikesProps> = ({ from, to, progress, coun
       }
     });
   };
-  const room = all.reduce((sum, one) => sum + (2 * Math.ceil((one.long * shape.width * 1.5) / cell) + 1) ** 2 + 9, 0);
+  const room = all.reduce((sum, one) => sum + (2 * Math.ceil((one.long * 0.17 * 1.5) / cell) + 1) ** 2 + 9, 0);
   return (
     <>
       <Ink id={24} weight={1} reach={8} unit={size * 0.12}>

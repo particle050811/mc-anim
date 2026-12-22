@@ -93,23 +93,37 @@ export type FangShape = {
   /** 尖头粗是牙根的几成 */
   tip?: number;
   seed?: number;
+  /** 粗细怎么收：stair 分五档（獠牙），even 一节节匀着收、左右错着（骨刺：直的分档会像高楼） */
+  taper?: 'stair' | 'even';
   /** 牙尖自己带的一点亮：红光、夜里牙也还是白的，轮廓认得出来 */
   gleam?: number;
 };
 
 /** 一颗獠牙的盒子：根在原点，往 +z 长、往 −y 弯。粗细分五档，一颗牙身上只有四道台阶：档多了每节都描一圈边，近看全是横纹 */
-export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0.12, seed = 0, gleam = 0.2 }: FangShape): BakedBox[] => {
+export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0.12, seed = 0, gleam = 0.2, taper = 'stair' }: FangShape): BakedBox[] => {
   const out: BakedBox[] = [];
   const at = new THREE.Vector3();
   const step = length / steps;
   for (let i = 0; i < steps; i++) {
     const t = (i + 0.5) / steps, a = rad(bend) * ((i + 0.5) / steps) ** 1.15;
     const dir = new THREE.Vector3(0, -Math.sin(a), Math.cos(a));
-    const w = width * lerp(tip, 1, t < 0.3 ? 1 : t < 0.55 ? 0.76 : t < 0.77 ? 0.5 : t < 0.91 ? 0.24 : 0);
+    const w = width * (taper === 'even' ? lerp(1, tip, t ** 0.9) : lerp(tip, 1, t < 0.3 ? 1 : t < 0.55 ? 0.76 : t < 0.77 ? 0.5 : t < 0.91 ? 0.24 : 0));
     const center = at.clone().addScaledVector(dir, step / 2);
     at.addScaledVector(dir, step);
-    const frame = new THREE.Matrix4().makeRotationX(a).setPosition(center);
-    out.push({ frame, size: [w, w * 0.88, step * 1.16], tile: 'boneGrey', tint: rampTint(ramp, t), glow: gleam * t, tileM: Math.max(width * 0.62, 0.05), seed: (seed + i * 0.37) % 1 });
+    const frame = new THREE.Matrix4().makeRotationX(a);
+    if (taper === 'even') {
+      frame.multiply(new THREE.Matrix4().makeRotationZ(rad((i % 2 ? 1 : -1) * 7)));
+      center.x += (i % 2 ? 1 : -1) * w * 0.05;
+    }
+    frame.setPosition(center);
+    // 弯的牙相邻两节侧面正好共面，会花：一节比一节窄一丝
+    out.push({ frame, size: [w * (1 - i * 0.012), w * 0.88, step * 1.16], tile: 'boneGrey', tint: rampTint(ramp, t), glow: gleam * t, tileM: Math.max(width * 0.62, 0.05), seed: (seed + i * 0.37) % 1 });
   }
   return out;
+};
+
+/** 摆一颗牙、一根刺用的架子：根在 at、往 dir 长、往 bendTo 那边弯 */
+export const standFrame = (at: THREE.Vector3, dir: THREE.Vector3, bendTo: THREE.Vector3, out = new THREE.Matrix4()) => {
+  const z = dir.clone().normalize(), y = bendTo.clone().negate().addScaledVector(z, bendTo.dot(z)).normalize();
+  return out.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z).setPosition(at);
 };

@@ -9,7 +9,7 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
-import { bakeBoxes, boneRamp, fangBoxes, type BakedBox } from './盒子.ts';
+import { bakeBoxes, boneRamp, fangBoxes, standFrame, type BakedBox } from './盒子.ts';
 import { greyTint, shadeTint, type Rgb } from './料.ts';
 import { acidCells, writeAcid } from './酸液.tsx';
 
@@ -132,17 +132,12 @@ export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1
       writeAcid(put, { at: [out.x, out.y, out.z], size: acid * (1 - smoothstep(0.1, 0.4, shatter)), seed, frost: frostAt(1, 0) }, film);
     }
   };
-  /** 局部 +z 朝 dir、弯向 toward 的反面 */
-  const stand = (at: THREE.Vector3, dir: THREE.Vector3, toward: THREE.Vector3) => {
-    const z = dir.clone().normalize(), y = toward.clone().addScaledVector(z, -toward.dot(z)).normalize();
-    return new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z).setPosition(at);
-  };
   const thorns = (put: PutProp) => {
     if (spikes <= 0) return;
     for (let i = 2; i < layers.length - 1; i += 3) {
       const layer = layers[i]!, r = thickAt(i, layer.u), h = hash2(i, 5, seed), long = spikes * (0.9 + 0.9 * h) * lerp(r * 1.15, r * 1.7, layer.u);
       const lean = (h - 0.5) * 0.9, dir = layer.n.clone().addScaledVector(layer.b, lean).addScaledVector(layer.t, 0.55);
-      const mat = stand(layer.at.clone().addScaledVector(layer.n, r * 0.82).addScaledVector(layer.b, lean * r), dir, layer.t.clone().negate());
+      const mat = standFrame(layer.at.clone().addScaledVector(layer.n, r * 0.82).addScaledVector(layer.b, lean * r), dir, layer.t);
       const keep = burst(mat, layer.n, h, i), wide = long * 0.95 * keep;
       put(mat.scale(new THREE.Vector3(wide, wide, long * keep)), { frost: frostAt(layer.u, h), seed: h });
     }
@@ -153,7 +148,7 @@ export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1
       if (r < cell * 0.6) break;
       for (const s of two ? [-1, 1] : [0]) {
         const h = hash2(i, 7 + s, seed), wide = r * (two ? 0.66 : 1.05) * (0.85 + 0.3 * h);
-        const mat = stand(layer.at.clone().addScaledVector(layer.n, -r * 1.02).addScaledVector(layer.b, s * r * 0.48), layer.n.clone().negate().addScaledVector(layer.b, s * 0.3), layer.t);
+        const mat = standFrame(layer.at.clone().addScaledVector(layer.n, -r * 1.02).addScaledVector(layer.b, s * r * 0.48), layer.n.clone().negate().addScaledVector(layer.b, s * 0.3), layer.t);
         const keep = burst(mat, layer.n.clone().negate(), h, i * 3 + s);
         put(mat.scale(new THREE.Vector3(wide * keep, wide * keep, wide * keep)), { frost: frostAt(layer.u, h), seed: h });
       }
@@ -162,13 +157,13 @@ export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1
   const ends = (put: PutProp) => {
     const end = layers.at(-1)!, r = thickAt(1, 1);
     if (tip === 'spike') {
-      const mat = stand(end.at.clone().addScaledVector(end.t, end.step * 0.2), end.t, end.n), long = r * 7.5, keep = burst(mat, end.t, 0.5, 9);
+      const mat = standFrame(end.at.clone().addScaledVector(end.t, end.step * 0.2), end.t, end.n.clone().negate()), long = r * 7.5, keep = burst(mat, end.t, 0.5, 9);
       put(mat.scale(new THREE.Vector3(r * 7.4 * keep, r * 7.4 * keep, long * keep)), { frost: frostAt(1, 0), seed: 0.3 });
     } else if (tip === 'acid') {
       // 五根爪子托着酸液团
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2, spread = end.n.clone().multiplyScalar(Math.cos(a)).addScaledVector(end.b, Math.sin(a));
-        const mat = stand(end.at.clone().addScaledVector(spread, r * 0.7), end.t.clone().multiplyScalar(0.6).addScaledVector(spread, 1), spread), long = acid * 1.05, keep = burst(mat, spread, 0.4, i);
+        const mat = standFrame(end.at.clone().addScaledVector(spread, r * 0.7), end.t.clone().multiplyScalar(0.6).addScaledVector(spread, 1), spread.clone().negate()), long = acid * 1.05, keep = burst(mat, spread, 0.4, i);
         put(mat.scale(new THREE.Vector3(long * 0.95 * keep, long * 0.95 * keep, long * keep)), { frost: frostAt(1, 0.2), seed: i / 5 });
       }
     }
@@ -180,7 +175,7 @@ export const Tentacle: React.FC<TentacleProps> = ({ film, path, radius, cell = 1
         const h = hash2(i, 11 + q, seed), grow = smoothstep01(frostAt(layer.u, h) * 1.4 - 0.4);
         if (grow <= 0.02 || h > 0.75) continue;
         const a = h * 41, r = thickAt(i, layer.u), dir = layer.n.clone().multiplyScalar(Math.cos(a)).addScaledVector(layer.b, Math.sin(a)).addScaledVector(layer.t, 0.5 * (h - 0.3)), long = r * (0.7 + 1.1 * h) * grow;
-        const mat = stand(layer.at.clone().addScaledVector(dir, r * 0.7), dir, layer.t);
+        const mat = standFrame(layer.at.clone().addScaledVector(dir, r * 0.7), dir, layer.t);
         const keep = burst(mat, dir, h, i + q * 50);
         put(mat.scale(new THREE.Vector3(long * 0.9 * keep, long * 0.9 * keep, long * keep)), { seed: h });
       }

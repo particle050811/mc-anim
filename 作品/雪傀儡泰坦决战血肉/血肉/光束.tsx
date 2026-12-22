@@ -62,7 +62,7 @@ export const Beam: React.FC<BeamProps> = ({ film, from, to, width = 7, power = 1
   const rings = (put: PutBlock) => {
     if (long < width) return;
     // 方环：四根条子拼成一个框，隔一段一只，打得比白芯快
-    const gap = width * 2.3, shift = mod(film * width * 17, gap), count = Math.ceil(long / gap) + 1;
+    const gap = width * 2.9, shift = mod(film * width * 17, gap), count = Math.ceil(long / gap) + 1;
     for (let i = 0; i < count; i++) {
       const s = i * gap + shift;
       if (s > long) break;
@@ -98,7 +98,7 @@ export const Beam: React.FC<BeamProps> = ({ film, from, to, width = 7, power = 1
   const flares = (put: PutProp) => {
     if (power <= 0) return;
     burst(put, a, z, 11, [0.7, 1.35], thick * 1.5, 21);
-    if (struck > 0) burst(put, new THREE.Vector3(...to), z.clone().negate(), 22, [0.6, 1.62], thick * 2.6 * struck, 31);
+    if (struck > 0) burst(put, new THREE.Vector3(...to), z.clone().negate(), 20, [0.5, 1.3], thick * 2.6 * struck, 31);
   };
   const chunks = (put: PutBlock) => {
     if (struck <= 0) return;
@@ -119,7 +119,7 @@ export const Beam: React.FC<BeamProps> = ({ film, from, to, width = 7, power = 1
         <BlockCloud capacity={Math.ceil(full / (width * 1.5) + 4) * 5} write={core} castShadow={false} />
       </Ink>
       <Ink id={27} weight={0.7} reach={10} unit={width * 0.35}>
-        <BlockCloud capacity={Math.ceil(full / (width * 2.3) + 3) * 4 + Math.round(full / width) * 5} write={rings} castShadow={false} />
+        <BlockCloud capacity={Math.ceil(full / (width * 2.9) + 3) * 4 + Math.round(full / width) * 5} write={rings} castShadow={false} />
         <PropCloud geometry={flare} capacity={33} write={flares} castShadow={false} />
       </Ink>
       <Ink id={28} weight={1} reach={8} unit={width * 0.3}>

@@ -49,7 +49,7 @@ const pictures: Record<string, ShotPicture> = {
   ...view('S08-睁眼', ({ film }) => (
     <>
       <Hero film={film} />
-      <FleshWall film={film} at={[0, 30, 5]} eye={0.92} open={eyeOpen(film)} gaze={[0, -6]} pupil={1.5 - 0.8 * smoothstep(beatAt(8, 3), beatAt(8, 3) + 0.3, film)} />
+      <FleshWall film={film} at={[0, 30, 5]} eye={0.92} open={eyeOpen(film)} glow={2.4 - 1.4 * eyeOpen(film)} gaze={[0, -6]} pupil={1.5 - 0.8 * smoothstep(beatAt(8, 3), beatAt(8, 3) + 0.3, film)} />
     </>
   )),
   ...view('S09-血肉巨山', ({ film }) => (
@@ -69,15 +69,15 @@ const pictures: Record<string, ShotPicture> = {
   ...view('S12-血浪', ({ film, sec }) => (
     <>
       <Hero film={film} arms={34} />
-      <FleshWave film={film} at={[0, 34, -1]} width={130} height={40} progress={0.5 + 0.4 * linearstep(0, waveHit - (film - sec), sec) + 0.1 * smoothstep(waveHit - 0.12, waveHit, film)} />
+      <FleshWave film={film} at={[0, 58, -2]} width={150} height={44} progress={0.5 + 0.4 * linearstep(0, waveHit - (film - sec), sec) + 0.1 * smoothstep(waveHit - 0.12, waveHit, film)} />
     </>
   )),
   ...view('S18b-环冰', ({ film, sec }) => (
     <>
       <StandInMountain at={foot} />
       <Titan />
-      {([[88, 26, -6, 60, 0], [112, 2, -6, 72, 0.6], [74, 60, -4, 58, 0.3], [120, 44, 0, 84, 0.8]] as const).map(([x, y, z, high, phase], i) => (
-        <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[5.4, 1.7]} cell={1.5} tip="acid" acid={8.5} path={aimPath(film, [x, y, z], [4, 0, 34], { height: high, cell: 1.5, phase, strike: 0.25 * linearstep(0.6, 1.2, sec) })} belly={[-1, 0, 0]} />
+      {([[72, 2, -8, 58, 0], [104, -16, -8, 88, 0.6], [92, 50, -4, 62, 0.3], [128, 20, 0, 112, 0.8]] as const).map(([x, y, z, high, phase], i) => (
+        <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6.4, 2]} cell={1.6} tip="acid" acid={10} path={aimPath(film, [x, y, z], [4, 0, 34], { height: high, cell: 1.6, phase, strike: 0.25 * linearstep(0.6, 1.2, sec) })} belly={[-1, 0, 0]} />
       ))}
     </>
   )),
@@ -85,7 +85,7 @@ const pictures: Record<string, ShotPicture> = {
     <>
       <StandInMountain at={foot} />
       <FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -12]} flare={8} />
-      <BoneSpikes from={[battleMountain.crown[0] - 40, -34, 62]} to={[battleMountain.crown[0] - 78, -44, 62]} progress={clamp01(sec / 0.5)} size={34} count={6} />
+      <BoneSpikes from={[battleMountain.crown[0] - 22, -30, 62]} to={[battleMountain.crown[0] - 74, -12, 66]} progress={clamp01(sec / 0.5)} size={52} lean={44} count={6} spread={12} />
     </>
   )),
   ...view('S19b-缠臂', ({ film, sec }) => {
@@ -99,7 +99,7 @@ const pictures: Record<string, ShotPicture> = {
       </>
     );
   }),
-  ...view('S20a-对撞', ({ film, sec }) => <FleshWave film={film} at={[clashX + 34 - 3 * smoothstep(0, 0.1, sec) + 6 * smoothstep(beatAt(20, 2) - 0.05, beatAt(20, 2) + 0.08, film), 10, -4]} yaw={-90} width={110} height={56} progress={0.72} seed={3} />),
+  ...view('S20a-对撞', ({ film, sec }) => <FleshWave film={film} at={[clashX + 40 - 3 * smoothstep(0, 0.1, sec) + 6 * smoothstep(beatAt(20, 2) - 0.05, beatAt(20, 2) + 0.08, film), 10, -4]} yaw={-90} width={120} height={62} progress={0.74} seed={3} />),
   ...view('S20b-光束', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} gaze={[-10, -8]} open={1.1} flare={10} /><Titan at={pressAt} yaw={70} raise={34} /><Beam film={film} from={[crownAt[0] - 11, -9, crownAt[2] + 15]} to={[pressAt[0] + 8, pressAt[1], pressAt[2] + 26]} width={6} power={clamp01(0.3 + sec / 0.3)} /></>),
   ...view('S22a-过载', ({ film, sec }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-34} split={0.35 + 0.4 * surge(film)} surge={surge(film)} open={1.12} pupil={0.5} fangsLost={linearstep(0.1, 1.3, sec) * 12} flare={6 + 14 * surge(film)} gaze={[-12, -4]} /></>),
   ...view('S22b-炸断', ({ film }) => <><StandInMountain at={foot} /><FangCrown film={film} at={crownAt} yaw={-52} split={0.6} ruin={1} ruinSide={1} open={0.85} fangsLost={14} gaze={[-8, -10]} glow={0.8} /></>),

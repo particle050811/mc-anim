@@ -5,14 +5,15 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, mod, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp, clamp01, lerp, mod, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { sway } from '../手书/摆动.ts';
 import { beatsAt } from '../手书/节拍.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
-import { bakeBoxes, boneRamp, fangBoxes } from './盒子.ts';
-import { greyTint, shadeTint, type Rgb } from './料.ts';
+import { bakeBoxes, boneRamp, fangBoxes, standFrame } from './盒子.ts';
+import { GiantEye } from './巨眼.tsx';
+import { greyTint, type Rgb } from './料.ts';
 import { lump } from './体块.ts';
 import { Tentacle, type TentaclePath } from './触手.tsx';
 
@@ -73,15 +74,6 @@ const bone = bakeBoxes([
   { frame: new THREE.Matrix4().makeTranslation(0.05, 0, 0.02), size: [0.13, 0.15, 0.14], tile: 'boneGrey', tint: tones.bone, tileM: 0.2 },
   { frame: new THREE.Matrix4().makeTranslation(-0.05, 0, 0.0), size: [0.12, 0.14, 0.12], tile: 'boneGrey', tint: tones.bone, tileM: 0.2 },
 ]);
-/** 翻在肉里的小眼睛：正面是眼珠贴图，上下各一条眼皮 */
-const eye = bakeBoxes([
-  { frame: new THREE.Matrix4(), size: [1, 0.8, 1], tile: 'eyeball', tint: shadeTint(1), tileM: 1, glow: 0.55, seed: 0 },
-  { frame: new THREE.Matrix4().makeTranslation(0, 0.02, 0.52), size: [1.24, 1, 0.3], tile: 'fibreGrey', tint: tones.gum, tileM: 0.6 },
-  { frame: new THREE.Matrix4().makeTranslation(0, 0.02, -0.52), size: [1.16, 1, 0.24], tile: 'grainGrey', tint: tones.crimson, tileM: 0.6 },
-  { frame: new THREE.Matrix4().makeTranslation(0.56, 0.04, 0), size: [0.22, 0.9, 1], tile: 'grainGrey', tint: tones.wine, tileM: 0.6 },
-  { frame: new THREE.Matrix4().makeTranslation(-0.56, 0.04, 0), size: [0.22, 0.9, 1], tile: 'grainGrey', tint: tones.wine, tileM: 0.6 },
-]);
-
 export type FleshWaveProps = {
   film: number;
   at?: V3;
@@ -119,14 +111,14 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
         const v = 1 - (j + mod(travel + shift, 1)) / rows;
         const h = hash2(i, mod(j - Math.floor(travel + shift), 4096), 11 + seed), face = v > column.tip;
         const knot = lump(i / 2.1, (j - travel) / 2.6, 0, 60 + seed);
-        const lift = cell * (0.62 * knot + 0.3 * (h - 0.5));
+        const lift = cell * (0.55 * knot + 0.5 * (h - 0.5) + 0.7 * Math.max(0, stream - 0.1));
         frameAt(x, v, lift, m);
         const step = (column.total / rows) * 1.3, wide = cell * (1.12 + 0.22 * h), far = Math.abs(v - column.tip) * column.total;
         const tint = far < cell * 1.6 ? (h > 0.42 ? tones.gum : tones.pale)
           : far < cell * 3.4 ? (h > 0.5 ? tones.blood : tones.crimson)
-          : face ? (stream > 0.5 ? (h > 0.5 ? tones.gum : tones.blood) : stream > 0.2 ? (h > 0.4 ? tones.crimson : tones.wine) : stream < -0.35 ? tones.night : h > 0.62 ? tones.deep : tones.plum)
+          : face ? (stream > 0.42 ? (h > 0.6 ? tones.gum : tones.blood) : stream > 0.12 ? (h > 0.4 ? tones.crimson : tones.wine) : stream < -0.35 ? tones.night : h > 0.62 ? tones.deep : tones.plum)
           : stream > 0.35 ? (h > 0.6 ? tones.blood : tones.crimson) : h > 0.55 ? tones.wine : tones.deep;
-        put(m, [wide, cell * 1.5, step], { tile: stream > 0.5 || far < cell * 1.6 ? 'fibreGrey' : 'grainGrey', tint, seed: h, tileM: cell });
+        put(m, [wide, cell * 1.5, step], { tile: stream > 0.42 || far < cell * 1.6 ? 'fibreGrey' : 'grainGrey', tint, seed: h, tileM: cell });
       }
     }
   };
@@ -141,7 +133,7 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
   const fixed = useMemo(() => {
     const spread = (count: number, salt: number, v0: number, v1: number) =>
       Array.from({ length: count }, (_, i) => ({ x: ((i + 0.5 + 0.7 * (hash2(i, salt, seed) - 0.5)) / count - 0.5) * width * 0.9, v: lerp(v0, v1, hash2(i, salt + 1, seed)), h: hash2(i, salt + 2, seed), g: hash2(i, salt + 3, seed), i }));
-    return { eyes: spread(15, 100, 0.08, 0.72), bones: spread(22, 110, 0, 1), arms: spread(arms, 120, 0.1, 0.62), mouths: spread(5, 130, 0.2, 0.62) };
+    return { eyes: spread(9, 100, 0.1, 0.7), bones: spread(22, 110, 0, 1), arms: spread(arms, 120, 0.1, 0.62), mouths: spread(5, 130, 0.2, 0.62) };
   }, [width, seed, arms]);
   /** face 0～1 → 剖面上浪面那一段的 v */
   const onFace = (x: number, face: number) => {
@@ -149,23 +141,21 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
     return lerp(tip, 1, face);
   };
   const local = new THREE.Matrix4();
+  const root = new THREE.Vector3(), dir = new THREE.Vector3(), inward = new THREE.Vector3(0, 1, 0);
   const jaws = (put: PutProp) => {
     // 上颚：浪尖一排往下扣；下颚：浪脚一排往上翘
-    for (const [gap, row] of [[4.6, 0], [5.4, 1], [6.2, 2]] as const) {
+    for (const [gap, row] of [[4.2, 0], [5.4, 1], [3.7, 2]] as const) {
       const count = Math.floor((width * 0.94) / gap);
       for (let i = 0; i < count; i++) {
         const h = hash2(i, row, 140 + seed), g = hash2(i, row, 141 + seed), x = ((i + 0.5 + 0.5 * (h - 0.5)) / count - 0.5) * width * 0.94, column = columnNear(x);
         const grow = column.at[segments * 3 + 2]! / (height * 3.2);
-        const long = (row === 0 ? 7 + 6.5 * g : row === 1 ? 4 + 3 * g : 5 + 5 * g) * clamp01(grow) * (height / 46), wide = long * (0.92 + 0.3 * h);
-        if (row < 2) {
-          frameAt(x, column.tip + (row === 0 ? 0.004 : 0.055), row === 0 ? cell * 0.2 : cell * 0.5, m);
-          // 顺着浪走的方向接着往前长，再往里扣
-          local.makeRotationX(rad(row === 0 ? -18 : -52)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI + (h - 0.5) * 0.7));
-        } else {
-          frameAt(x, 0.945, cell * 0.2, m);
-          local.makeRotationX(rad(74)).multiply(new THREE.Matrix4().makeRotationZ((h - 0.5) * 0.7));
-        }
-        put(m.multiply(local).scale(new THREE.Vector3(wide, wide, long)), { seed: h });
+        const long = (row === 0 ? 7 + 7.5 * g * g : row === 1 ? 4 + 3.4 * g : 2.6 + 9 * g * g) * clamp01(grow) * (height / 46), wide = long * (0.92 + 0.3 * h);
+        const s = along(column, row === 0 ? column.tip : row === 1 ? column.tip + 0.05 : 0.93 + 0.035 * h);
+        root.set(x, -(s.d + s.nd * cell * 0.3), s.z + s.nz * cell * 0.3);
+        // 上颚往下扣、牙尖往浪面里勾；下颚往外撇着长，歪歪扭扭，不排成一排蜡烛
+        if (row < 2) dir.set((h - 0.5) * 0.7, -0.34 + 0.3 * g, -1);
+        else dir.set((h - 0.5) * 1.1, -0.75 + 0.7 * hash2(i, 9, seed), 1);
+        put(standFrame(root, dir, inward, m).scale(new THREE.Vector3(wide, wide, long)), { seed: h });
       }
     }
     // 浪面上的小嘴：一圈牙朝里
@@ -199,14 +189,14 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
       put(m, [big, big, big], { tile: 'grainGrey', tint: i % 5 === 0 ? tones.bone : i % 3 === 0 ? tones.gum : tones.blood, seed: h });
     }
   };
-  const eyes = (put: PutProp) => {
-    for (const e of fixed.eyes) {
-      const size = 2.6 + 4.4 * e.h * e.h, blink = Math.abs(mod(beatsAt(film) * 0.5 + e.g * 4, 4) - 2) < 0.12 ? 0.25 : 1;
-      frameAt(e.x, onFace(e.x, e.v) + 0.012 * Math.sin(film * 1.7 + e.g * 6), cell * 0.75 + size * 0.24, m);
-      // 局部 −y 朝外正好是眼珠那面；上沿朝天，低头看猎物
-      local.makeRotationY(Math.PI + (e.g - 0.5) * 0.5).multiply(new THREE.Matrix4().makeRotationX(rad(6)));
-      put(m.multiply(local).scale(new THREE.Vector3(size, size, size * blink)), { seed: 0 });
-    }
+  /** 浪面上的眼睛：和山顶那只同一种，大小不一，都低头盯着浪脚前面，隔几拍眨一下 */
+  const eyeAt = (e: (typeof fixed.eyes)[number]) => {
+    const size = lerp(0.24, 0.62, e.h * e.h), v = onFace(e.x, e.v) + 0.01 * Math.sin(film * 1.7 + e.g * 6);
+    frameAt(e.x, v, cell * 0.5, m);
+    // 局部 +z 在凹面上朝下，翻过来让上眼皮在上
+    const frame = m.clone().multiply(local.makeRotationY(Math.PI + (e.g - 0.5) * 0.6)).scale(new THREE.Vector3(size, size, size));
+    const blink = Math.abs(mod(beatsAt(film) * 0.5 + e.g * 4, 4) - 2);
+    return { frame, open: lerp(0.05, 0.8 + 0.3 * e.g, smoothstep(0.02, 0.16, blink)), gaze: [clamp(e.x * 0.5, -30, 30), -24] as const, pupil: 0.6 + 0.7 * e.g };
   };
   const bones = (put: PutProp) => {
     for (const b of fixed.bones) {
@@ -234,10 +224,17 @@ export const FleshWave: React.FC<FleshWaveProps> = ({ film, at = [0, 0, 0], yaw 
         <BlockCloud capacity={5 * 13 + 70} write={maws} />
       </Ink>
       <Ink id={17} weight={1} reach={8} unit={cell * 2}>
-        <PropCloud geometry={jawFang} capacity={Math.ceil(width * 0.62) + 60} write={jaws} />
+        <PropCloud geometry={jawFang} capacity={Math.ceil(width * 0.72) + 60} write={jaws} />
         <PropCloud geometry={bone} capacity={22} write={bones} />
-        <PropCloud geometry={eye} capacity={15} write={eyes} />
       </Ink>
+      {fixed.eyes.map((e) => {
+        const { frame, ...look } = eyeAt(e);
+        return (
+          <group key={e.i} matrixAutoUpdate={false} matrix={frame}>
+            <GiantEye film={film + e.g * 3} glow={0.8} {...look} />
+          </group>
+        );
+      })}
       {progress > 0.12 && fixed.arms.map((a) => <Tentacle key={a.i} film={film} ink={18 + (a.i % 2)} seed={a.i + 40} radius={[2 + 1.1 * a.h, 0.55]} cell={cell * 0.6} path={armPath(a)} belly={[0, 0, -1]} />)}
     </group>
   );
