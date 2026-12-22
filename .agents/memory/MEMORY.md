@@ -35,7 +35,7 @@
 - [打戏怎么做](画面/fight-choreography.md) — 打斗以重做的古城为准，动手前必读
 - [方块人肢体](画面/blocky-figure-limbs.md) — 摆姿势前读
 - [渲染风格](画面/render-style-preference.md) — 做模型、灯光、特效前读
-- [三渲二渲染避坑](画面/three-toon-rendering-pitfalls.md) — 深度、闪烁、泛光、景深、贴地和细边
+- [三渲二渲染避坑](画面/three-toon-rendering-pitfalls.md) — 深度、闪烁、泛光、景深、贴地和细边，切光影丢影子
 - [AI 手书生图血缘与防漂移](画面/ai-mv-asset-hierarchy.md) — 分层图 MV 必读，原始素材与构图限制
 - [李樱 3D 模型](画面/li-ying-3d-model.md)
 - [佩刀弯向](画面/katana-orientation.md) — 动刀、鞘前读
@@ -56,6 +56,7 @@
 - [天穹葬礼 MV 参考](参考/shenshechudi-tianqiong-mv.md) — 原片、AI 素材和音频口径
 - [雪傀儡泰坦 vs 血肉重铸参考](参考/snow-golem-titan-biomancy-ref.md) — 画风、血肉山体、冰雪魔法与变身
 - [酒狐摇曲柄与 Live2D 评估](参考/live2d-jiuhu-crank-eval.md) — 视频拆解和可行性
+- [每天增加 1% 和 EMC 数值](参考/emc-daily-one-percent-trend.md) — 爆款拆解、用户口径、力量盆栽和无尽贪婪定价
 
 ## 天堂陨落长弓
 - [四界篇定稿与复查](天堂陨落长弓/四界篇.md) — 断星与旧版、接弓、封面、月爆、群岛和配乐。改片前读

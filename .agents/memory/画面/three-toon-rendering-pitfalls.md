@@ -1,6 +1,6 @@
 ---
 name: three-toon-rendering-pitfalls
-description: mc-anim 三渲二手书与体素叠加层的 5 个实测渲染坑（Metal MSAA 深度虚线、BlockAssembly 共面 Z-fighting、稀疏环形泛光/景深发糊、STEP=2 地面插值浮空、flicker 细边盲区）；写自定义后处理画布、叠体素或排闪烁前读
+description: mc-anim 三渲二手书与体素叠加层的 6 个实测渲染坑（Metal MSAA 深度虚线、BlockAssembly 共面 Z-fighting、稀疏环形泛光/景深发糊、STEP=2 地面插值浮空、flicker 细边盲区、同一画布切开光影丢影子）；写自定义后处理画布、叠体素或排闪烁前读
 type: project
 ---
 
@@ -11,3 +11,4 @@ type: project
 3. **稀疏环形 DoF / Bloom 重影发糊**：8/12 点稀疏环形采样会在高亮主体周围印出离散重影方块，且在角色胸口叠半透明外扩虚盒或白雾片会糊掉轮廓。**正解**：DoF 与 Bloom 统一改半/四分之一分辨率可分离 9-tap 高斯；无采样深度描边做 5-tap 交叉抗锯齿，远景关掉 `lap` 折痕描边。
 4. **生物贴地禁靠 `STEP=2` 双线性 `onGround()`**：2 格抽样插值高度与整数方块顶面存在 `0.5–1.2m` 偏差，且 1 格薄阶会导致四足生物悬蹄浮空。**正解**：建整数顶面查询表（`exactGroundPos`），舞台阶台做 ≥2 格宽实心平顶，生物立于台心且双腿铰链置髋部。
 5. **细边闪跳排查补盲**。`anim verify flicker` 缩至 960px、`radius=1` 的邻域容错会漏掉 1–2px 描边爬行与窄条 Z-fighting。慢推镜可用 `ffmpeg tblend=all_mode=difference` 定位疑帧。按 [review-round](../../../.claude/skills/review-round/SKILL.md) 连看变化段原声视频，远处、小处用 `anim still --tele … --full` 原生渲证据。裁图放大只作定位（2026-12-13 依 `AGENTS.md` 核对）。
+6. **同一块 `ToonCanvas` 从不开光影切到开光影，第一帧没有影子**（2026-12-22 正侧机位对比图实测，单帧出有、连出没有）。**正解**：给每种光影配置的画布单独的 `key`。对比图里光影那张没影子时先查这个。
