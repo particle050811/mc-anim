@@ -340,10 +340,13 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     blur(blurNear, ((look.focus.nearBlur ?? 0) * px) / 4);
     run(mats.focus, final);
 
-    restore = swap(scene, 'overlay');
-    gl.setRenderTarget(final);
-    gl.render(scene, camera);
-    restore();
+    // 冲击帧只留剪影：半透明的雪片、光效压成两色会变成一块块白药丸，这几帧不画
+    if (!look.impact?.on) {
+      restore = swap(scene, 'overlay');
+      gl.setRenderTarget(final);
+      gl.render(scene, camera);
+      restore();
+    }
 
     let source: THREE.WebGLRenderTarget = final;
     down.forEach((to, i) => {
