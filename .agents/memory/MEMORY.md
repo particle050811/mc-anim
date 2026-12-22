@@ -64,6 +64,7 @@
 
 ## 应力转动
 - [待办](应力转动/pending-work.md) — 问「还剩什么」时读
+- [第一集重置](应力转动/episode-1-remake.md) — 用户口径、剧情顺序、浮木和幻翼苦力怕，写第一集前读
 - [角色性别](应力转动/character-gender.md) — 李樱男、九胡女；写台词、注释前读
 - [漫剧改编](应力转动/manju-adaptation.md) — 写脚本、台词前读
 - [古城一场](应力转动/ancient-city-arrow.md) — 改古城任何一段前读
