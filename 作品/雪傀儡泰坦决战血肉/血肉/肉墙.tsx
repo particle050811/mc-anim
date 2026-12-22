@@ -58,7 +58,7 @@ export const FleshWall: React.FC<FleshWallProps> = ({ film, at = [0, 0, 0], eye 
       const [x, y, z] = c.at, r = Math.hypot(x, z);
       // 整面墙跟着拍子一鼓一缩，离眼睛近的先动
       m.makeTranslation(x, y - heave * smoothstep(half, 4, r), z);
-put(m, [1, 1, 1], { tile: c.tile, tint: c.tint, seed: c.seed });
+      put(m, [1, 1, 1], { tile: c.tile, tint: c.tint, seed: c.seed });
     }
   };
   /** 眼皮刚裂开时还粘在一起的肉丝：越睁越细，睁到六成崩断 */

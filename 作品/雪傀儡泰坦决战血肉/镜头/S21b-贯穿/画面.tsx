@@ -8,6 +8,7 @@ import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
+import { spasmPath, Tentacle } from '../../血肉/触手.tsx';
 
 const [cx, cy, cz] = battleMountain.crown;
 /** 冰枪豁口边上翻出来的一圈冰刺 */
@@ -17,6 +18,9 @@ const wounds: IceHit[] = [150, 185, 215, 245, 275, 310].map((angle, i) => {
 });
 const snap = snapToMountain('battle');
 const crackAt = (a: number, d: number) => onMountain('battle', (a * 180) / Math.PI, Math.max(4, 156 - d), 0.4);
+
+/** 触手：绕山的方位、离山脚多高、多长、多粗。挨那一枪以后各抽各的，蜷起来 */
+const arms = [[-172, 116, 64, 4.4], [-128, 98, 52, 3.6], [-62, 112, 58, 4], [-24, 92, 70, 4.8]] as const;
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
@@ -29,6 +33,10 @@ const picture: ShotPicture = {
         <IceCracks place={crackAt} grow={0.22 + 0.2 * easeOutCubic(sec / 0.3) + 0.58 * easeOutCubic(clamp01((film - beatAt(21, 4)) / 0.5))} />
         <FrostRays at={[cx, cy, cz]} sec={sec} radius={58} dir={[-0.2, -0.4, 0.7]} size={2.4} />
         <IceBurst at={[cx, cy - 6, cz - 2]} sec={sec} dir={[-0.2, -0.5, 1]} spread={0.75} count={260} speed={[24, 120]} size={[0.7, 5]} from={12} />
+        {arms.map(([angle, height, long, thick], i) => {
+          const a = (angle / 180) * Math.PI;
+          return <Tentacle key={i} film={film} ink={20 + i} seed={i + 5} radius={[thick, thick * 0.22]} cell={1.5} path={spasmPath(film, onMountain('battle', angle, height, -4), { length: long, cell: 1.5, out: [Math.cos(a), Math.sin(a), 1.1], hit: film - sec + 0.04, curl: 0.9 + 0.15 * i, turns: 1.2 + 0.25 * (i % 3), seed: i + 1 })} belly={[Math.cos(a), Math.sin(a), 0]} />;
+        })}
         <NearSnow film={film} />
       </>
     );
