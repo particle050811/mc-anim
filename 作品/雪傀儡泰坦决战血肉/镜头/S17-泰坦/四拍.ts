@@ -68,6 +68,6 @@ export const titanAct = (film: number, stand: Stand): TitanPose => {
 };
 /** 眼里的光：第 4 拍前先暗下去，拍点上猛一亮，之后比平常亮一截 */
 export const stareGlow = (film: number, calm: number) => {
-  const dim = smoothstep(actBeats.stare - 0.3, actBeats.stare - 0.08, film);
-  return film < actBeats.stare ? calm * (1 - 0.8 * dim) : calm + 0.6 + 1.3 * hitPulse(film, actBeats.stare, 0.16);
+  const lit = actBeats.stare - 0.03, dim = smoothstep(lit - 0.26, lit - 0.05, film);
+  return film < lit ? calm * (1 - 0.8 * dim) : calm + 0.6 + 1.3 * hitPulse(film, lit, 0.18);
 };

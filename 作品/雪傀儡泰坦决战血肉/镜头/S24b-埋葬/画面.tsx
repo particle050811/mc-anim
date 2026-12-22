@@ -7,7 +7,7 @@ import { battleMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { smoothstep } from '@engine/core/数学.ts';
 import { beatAt } from '../../手书/节拍.ts';
-import { allLit, spot } from '../主角.tsx';
+import { spot } from '../主角.tsx';
 
 const [cx, , cz] = battleMountain.crown;
 const stand: Stand = { at: [cx - 13, 6, cz - 31], yaw: -26 };
@@ -18,8 +18,8 @@ const picture: ShotPicture = {
     const shut = 0.14 + 0.2 * smoothstep(0.05, 0.3, sec) + 0.72 * smoothstep(beatAt(24, 4) - 0.36, beatAt(24, 4) + 0.02, film) ** 1.5;
     return (
     <>
-      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanHold(film, stand, [cx, 0, cz], 6, 'left')} damage={{ broken: true }} cracked={0.9} glow={{ ...allLit(1 - 0.35 * k, '#ffb45e'), crack: spot(0.25, '#ffb45e') }} />
-      <SnowSeal at={[cx - 25.5, -20, cz + 9]} toward={[-18, -38, 0]} close={shut} film={film} />
+      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanHold(film, stand, [cx, 0, cz], 6, 'left')} damage={{ broken: true }} cracked={0.55} glow={{ left: spot(1.15 - 0.3 * k, '#ffb057'), right: spot(1.15 - 0.3 * k, '#ffb057'), mouth: spot(0.25, '#ff9a48'), crack: spot(0) }} />
+      <SnowSeal at={[cx - 25.5, -20, cz + 9]} toward={[-18, -38, 0]} close={shut} film={film} gap={23} />
       <NearSnow film={film} />
     </>
     );

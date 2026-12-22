@@ -19,18 +19,17 @@ export default defineShot({
   stage: stages.battle,
   frame: (clock) => {
     const white = clamp01((clock.film - beatAt(24, 4)) / (beatSec * 0.3)) ** 1.4;
-    // 脸上是冷光，暖的只有眼睛里那一点
+    // 整张脸沉在冷光的暗部里，暖的、亮的只有眼睛里那一点
     const look = flashIn(battleLook(clock.film, 60, {
-      storm: { color: '#dcebff', strength: 0.8 },
-      lamps: [
-        { pos: [cx - 34, -30, cz + 24], radius: 60, color: '#cfe4ff', strength: 0.5, wrap: 0.3 },
-        { pos: [cx - 21, -9, cz + 9], radius: 11, color: '#ffb45e', strength: 0.5 * (1 - clock.k), wrap: 0.5 },
-      ],
-      bloom: { strength: 0.5 },
+      storm: { color: '#a9c6f6', strength: 0.55 },
+      sun: { strength: 0.42 },
+      shade: { strength: 0.5 },
+      lamps: [{ pos: [cx - 44, -26, cz + 26], radius: 60, color: '#bcd6ff', strength: 0.4, wrap: 0.1 }],
+      bloom: { strength: 0.7 },
       grade: { exposure: 1 },
     }, 1), clock.sec, { hold: 0.02, fade: 0.1, peak: 0.8 });
     return {
-      cam: liveCam({ pos: [cx - 34, -38, cz + 8], tgt: [cx - 16, 0, cz + 10], lens: 34 }, clock.k, clock.film, { punch: 0.02, push: 0.16 }),
+      cam: liveCam({ pos: [cx - 34, -38, cz + 8], tgt: [cx - 16, 0, cz + 10], lens: 31 }, clock.k, clock.film, { punch: 0.02, push: 0.16 }),
       // 切入的闪和最后合死的白取大的那个
       look: mixLook(look, { flash: { amount: Math.max(look.flash?.amount ?? 0, white) }, grade: { exposure: look.grade.exposure + 0.8 * white } }),
       near: 0.3,

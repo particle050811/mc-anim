@@ -1,18 +1,19 @@
-// S25 雪山：巨山没了，是一座干净的雪山，清晨的斜光。山顶半埋着一颗裂了的南瓜头，眼里最后一点光慢慢灭掉，风从山尖上吹下一缕雪。
+// S25 雪山：巨山没了，是一座干净的雪山，清晨的斜光。山顶半埋着一颗裂了的南瓜头，眼里最后一点光一拍弱过一拍，最后灭掉；风从山尖上吹下一缕雪。
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { clamp01, mulberry32 } from '@engine/core/数学.ts';
+import { mulberry32 } from '@engine/core/数学.ts';
 import { HalfBuriedHead } from '../../角色/半埋南瓜.tsx';
 import { Spindrift } from '../../冰雪/暴风雪.tsx';
 import { Blocks } from '../../冰雪/散块.tsx';
 import { tiles } from '../../冰雪/体素.ts';
-import { mountainOn } from '../../地点/巨山.ts';
+import { stages } from '../../地点/舞台表.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { emberAt } from './镜头.ts';
+import { onStage } from '../../手书/舞台.ts';
+import { emberAt, headAt } from './镜头.ts';
+import { HeadDrift } from './雪堆.tsx';
 
-const { seat } = mountainOn('wide');
-/** 封山包的山顶平台离坐面多高（读地形包量的），南瓜的前脸要探到平台前沿，从山下才看得见 */
-const summit = 23;
+const size = 1.45, yaw = -8;
+const headScene = onStage(stages.wide, headAt), sceneYaw = yaw + stages.wide.heading;
 
 const cloudMaterials = [new THREE.MeshBasicMaterial({ color: '#ffe3cc' }), new THREE.MeshBasicMaterial({ color: '#e3cfe0' })];
 /** 远处低低的几缕方块云，离镜头七百米开外：上半截被晨光照暖，底下一层灰粉。layer 0 是上半截 */
@@ -32,10 +33,16 @@ const FarClouds: React.FC<{ sec: number; layer: 0 | 1 }> = ({ sec, layer }) => {
 };
 
 const picture: ShotPicture = {
+  // 南瓜和身边的雪用场景坐标：雪堆的格子要和地形对齐
+  world: ({ clock }) => (
+    <>
+      <HalfBuriedHead at={headScene} yaw={sceneYaw} size={size} glow={2 * emberAt(clock.film)} color="#ffb45e" sunk={3} />
+      <HeadDrift at={headScene} yaw={sceneYaw} half={8 * size} />
+    </>
+  ),
   content: ({ clock }) => (
     <>
-      <HalfBuriedHead at={[seat[0], seat[1] - 4, seat[2] + summit]} yaw={-9} size={1.7} glow={clamp01(emberAt(clock.sec))} />
-      <Spindrift at={[seat[0] + 10, seat[1] - 6, seat[2] + summit - 2]} film={clock.film} span={46} height={12} wind={16} size={0.5} count={420} color="#fff1e2" strength={0.8} />
+      <Spindrift at={[headAt[0] + 12, headAt[1] - 4, headAt[2] - 2]} film={clock.film} span={46} height={12} wind={16} size={0.4} count={360} color="#fff1e2" strength={0.7} />
       <FarClouds sec={clock.sec} layer={1} />
       <FarClouds sec={clock.sec} layer={0} />
     </>
