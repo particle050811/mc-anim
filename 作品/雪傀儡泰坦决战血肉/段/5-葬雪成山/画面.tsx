@@ -1,6 +1,6 @@
 // 埋葬（S23～S25）：独臂抱住核心，整片天塌下来，成了雪山。
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
+import { ShotReel, type ShotPicture } from '../../演出/放映.tsx';
 import s23a from '../../镜头/S23a-独臂/画面.tsx';
 import s23b from '../../镜头/S23b-抱住/画面.tsx';
 import s24a from '../../镜头/S24a-天塌/画面.tsx';

@@ -2,7 +2,7 @@
 // 手的位置写泰坦自己的坐标（+x 左手边、−y 正前方）。它侧着身，镜头在它右前方：右手要么往后、要么往前伸出身子，停在正中就和白身子糊成一团。头比身子多朝镜头转一点，看得见眼窝里的光。
 import { smoothstep } from '@engine/core/数学.ts';
 import { titanChain, titanIdle, slamTo, strain, type Stand, type TitanPose } from '../../角色/姿势.ts';
-import { beatAt } from '../../手书/节拍.ts';
+import { beatAt } from '../../演出/节拍.ts';
 import { armAt } from '../S17-泰坦/四拍.ts';
 
 const start = beatAt(18, 3), lift = start + 0.35, draw = beatAt(18, 4) + 0.05;

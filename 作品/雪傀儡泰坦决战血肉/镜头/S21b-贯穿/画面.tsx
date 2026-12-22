@@ -6,7 +6,7 @@ import { IceHits, type IceHit } from '../../冰雪/冰锥.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { IceCracks, IceLance } from '../../冰雪/雪阵.tsx';
 import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
+import type { ShotPicture } from '../../演出/放映.tsx';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { LightBlades } from '../../血肉/裂光.tsx';

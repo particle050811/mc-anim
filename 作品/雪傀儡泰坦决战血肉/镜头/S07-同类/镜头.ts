@@ -1,8 +1,8 @@
 // S07 同类：同一个站位，敌人换成七八只被血肉吞掉的雪傀儡。主角是画面里唯一干净的东西，身上的光更亮一档。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { flashIn } from '../../手书/卡点.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { flashIn } from '../../演出/卡点.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightVictims } from '../../生物/补光.ts';
 import { faceCam, faceLook } from '../对峙机位.ts';
 

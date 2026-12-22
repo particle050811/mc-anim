@@ -1,9 +1,9 @@
 // 地形导览：选点里每个舞台一秒，用正片同类镜头的机位、白天的光，只看地形。纯数据，段.ts、地形视图.ts 也读。
 import type { Cam } from '@engine/core/机位.ts';
 import { fleshLand, mountain, snowLand, stages, wideKnoll } from '../../地点/舞台表.ts';
-import { clearSnow, mixLook } from '../../手书/布光.ts';
-import type { Shot, TerrainUse } from '../../手书/镜头.ts';
-import { offStage, stageCam, stageLook } from '../../手书/舞台.ts';
+import { clearSnow, mixLook } from '../../演出/布光.ts';
+import type { Shot, TerrainUse } from '../../演出/镜头.ts';
+import { offStage, stageCam, stageLook } from '../../演出/舞台.ts';
 
 const walkCam: Cam = { pos: [0, -4.3, 1.18], tgt: [0, 0, 1.42], lens: 46 };
 const faceCam: Cam = { pos: [0, -7.1, 1.15], tgt: [0, 0, 1.56], lens: 42 };

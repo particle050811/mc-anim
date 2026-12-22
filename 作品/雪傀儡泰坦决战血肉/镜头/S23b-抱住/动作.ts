@@ -2,16 +2,16 @@
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { slamTo, strain, titanChain, type Stand, type TitanPose } from '../../角色/姿势.ts';
 import { battleMountain } from '../../地点/巨山.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
 
 const [cx, , cz] = battleMountain.crown;
 export const crownYaw = -56;
 export const stand: Stand = { at: [cx - 43, 2, cz - 40], yaw: 58 };
-const firstGrip = beatAt(23, 3) + 0.34, secondGrip = beatAt(23, 4) + 0.3;
+const firstGrip = beatAt(23, 3) + 0.24, secondGrip = beatAt(23, 4) + 0.04;
 /** 手指扣进去的那三下 */
-export const digAt = [secondGrip - 0.2, secondGrip - 0.02, secondGrip + 0.16] as const;
+export const digAt = [secondGrip + 0.04, secondGrip + 0.18, secondGrip + 0.32] as const;
 /** 箍紧的劲：冠被勒得一缩 */
-export const squeezeAt = (film: number) => 0.7 * hitPulse(film, firstGrip, 0.5, 0.3) + hitPulse(film, secondGrip, 0.6, 0.4);
+export const squeezeAt = (film: number) => 0.7 * hitPulse(film, firstGrip, 0.45, 0.18) + hitPulse(film, secondGrip, 0.5, 0.2);
 
 export const titanAt = (film: number): TitanPose => {
   const shake = strain(film);
@@ -19,10 +19,10 @@ export const titanAt = (film: number): TitanPose => {
   const clasped: TitanPose = { ...lying, tilt: [30 + 0.25 * shake, 0], pitch: [1, 3, -30], roll: [0, 0, 4], twist: -24, headYaw: 10, left: { ...lying.left!, hand: [cx - 11.5, -19.5, cz - 10], elbow: [0.1, -0.5, -0.9], point: [0.5, 0.1, 0.85], spread: 0.95, curl: 0.36 } };
   const crushed: TitanPose = { ...clasped, tilt: [33 + 0.35 * shake, 0], pitch: [1, 4, -33], roll: [0, 0, 8], twist: -30, headYaw: 13, left: { ...clasped.left!, hand: [cx - 9, -20, cz - 7.5], point: [0.35, 0.15, 0.95], curl: 0.3 } };
   const pose = titanChain(film, stand, lying, [
-    { at: firstGrip, pose: clasped },
-    { at: secondGrip, pose: crushed },
+    { at: firstGrip, pose: clasped, windup: 0.3 },
+    { at: secondGrip, pose: crushed, windup: 0.4, over: 0.1 },
   ]);
-  const dig = digAt.map((at) => 0.42 * slamTo(film, at, 0.42, 0.08, 0)) as unknown as readonly [number, number, number];
+  const dig = digAt.map((at) => 0.42 * slamTo(film, at, 0.22, 0.1, 0)) as unknown as readonly [number, number, number];
   return { ...pose, left: { ...pose.left!, dig } };
 };
 /** 南瓜里剩多少光：一路暗下去，像快灭的火一样微微地抖 */

@@ -1,10 +1,10 @@
-// 小雪傀儡和泰坦的姿势库：全片秒 → 姿势，纯函数。摆动全建在 手书/摆动.ts 上，拍点上荡到头（用户 12-07「始终跟随音乐摆动」）。
+// 小雪傀儡和泰坦的姿势库：全片秒 → 姿势，纯函数。摆动全建在 演出/摆动.ts 上，拍点上荡到头（用户 12-07「始终跟随音乐摆动」）。
 // 走路照参考片 BV1TkhX6VEvz 开头：每拍往前一倾、落脚一压，枝条手两拍一个来回；对峙照它 10.5 秒起：背对镜头左右歪，头比身子晚一点。
 // 角度都是度。正面朝 −y：pitch 正 = 往前倾，roll 正 = 往自己左手边歪。泰坦的手给场景坐标，肩肘由 泰坦骨架.ts 反解。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, easeInCubic, easeInOutSine, easeOutCubic, lerp, rad, smoothstep } from '@engine/core/数学.ts';
-import { beatPulse, hitPulse } from '../手书/节拍.ts';
-import { beatSquash, stepAt, sway } from '../手书/摆动.ts';
+import { beatPulse, hitPulse } from '../演出/节拍.ts';
+import { beatSquash, stepAt, sway } from '../演出/摆动.ts';
 import { across, addV, crossV, dotV, lengthV, scaleV, solveArm, spinV, subV, turnBetween, unitV } from './手臂反解.ts';
 
 /** 一条枝条手：raise 从水平往上抬几度（原版垂着是 −57），swing 绕竖轴往前摆几度（伸手用），fore 绕左右轴往前甩几度（垂着的手走路用） */
@@ -251,10 +251,10 @@ export const slamTo = (film: number, hit: number, windup = 0.34, over = 0.08, ba
   const u = clamp01(1 + t / windup);
   return 0.6 * smoothstep(0, 1, u) + 0.4 * u ** 2.2 - 28.9 * back * u * u * (1 - u) ** 3;
 };
-export type TitanStep = { /** 全片第几秒到位 */ at: number; pose: TitanPose; /** 同 slamTo；windup 不写就从上一个姿势起一直走过来 */ windup?: number; over?: number; back?: number };
-/** 一串姿势，一个接一个走过去：上一个还没收完，下一个就起步，中间不停。甩到位再定住等下一拍，看着是卡顿（用户 12-22） */
+export type TitanStep = { /** 全片第几秒到位 */ at: number; pose: TitanPose; /** 同 slamTo；windup 不写就花上一个姿势到这个的八成五时间走过来 */ windup?: number; over?: number; back?: number };
+/** 一串姿势，一个接一个走过去：到位以后略停一下，下一个就起步。定住一整拍看着是卡顿，一点不停又没劲（用户 12-22 两版都看过，要中间的） */
 export const titanChain = (film: number, stand: Stand, start: TitanPose, steps: readonly TitanStep[]): TitanPose =>
-  steps.reduce((pose, step, i) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? (i ? Math.min(0.85, 1.2 * (step.at - steps[i - 1]!.at)) : 0.6), step.over, step.back), stand), start);
+  steps.reduce((pose, step, i) => mixTitan(pose, step.pose, slamTo(film, step.at, step.windup ?? (i ? Math.min(0.6, 0.85 * (step.at - steps[i - 1]!.at)) : 0.5), step.over, step.back), stand), start);
 /** 使劲绷着时的抖，−1～1，每秒四到六下；乘零点几度用。再快就一帧一跳，看着是画面在闪 */
 export const strain = (film: number, seed = 0) => 0.6 * Math.sin(film * 24 + seed * 2.1) + 0.4 * Math.sin(film * 35 + seed * 5.3);
 /** 两个姿势点之间 */

@@ -1,6 +1,6 @@
 // 决战（S17～S22）：两拍一切，每一格双方都在出手。
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
+import { ShotReel, type ShotPicture } from '../../演出/放映.tsx';
 import s17 from '../../镜头/S17-泰坦/画面.tsx';
 import s18a from '../../镜头/S18a-对峙/画面.tsx';
 import s18b from '../../镜头/S18b-环冰/画面.tsx';

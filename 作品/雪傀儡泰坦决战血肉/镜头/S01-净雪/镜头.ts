@@ -1,9 +1,9 @@
 // S01 净雪：干净雪原侧拍。头两拍走在树影里，第 3 拍起走进阳光，南瓜由暗变亮。开头 0.26 秒是配乐前的纯白。
 import { snowLand, stages } from '../../地点/舞台表.ts';
-import { clearSnow, mixLook } from '../../手书/布光.ts';
-import { flashIn } from '../../手书/卡点.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { clearSnow, mixLook } from '../../演出/布光.ts';
+import { flashIn } from '../../演出/卡点.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { walkCam } from '../漫行机位.ts';
 
 const start = beatAt(1);

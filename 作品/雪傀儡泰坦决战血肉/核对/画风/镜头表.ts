@@ -1,9 +1,9 @@
-// 核对-画风 的三个视图：雪原漫行、红光对峙、夜暴雪。用旧地形包试手书画布的着色、描边、影子、雾和风雪。
-import { barSec, beatAt } from '../../手书/节拍.ts';
-import { clearSnow, mixLook, redDark, stormNight } from '../../手书/布光.ts';
-import { liveCam } from '../../手书/卡点.ts';
-import type { Shot } from '../../手书/镜头.ts';
-import { sceneStage } from '../../手书/舞台.ts';
+// 核对-画风 的三个视图：雪原漫行、红光对峙、夜暴雪。用旧地形包试三渲二画布的着色、描边、影子、雾和风雪。
+import { barSec, beatAt } from '../../演出/节拍.ts';
+import { clearSnow, mixLook, redDark, stormNight } from '../../演出/布光.ts';
+import { liveCam } from '../../演出/卡点.ts';
+import type { Shot } from '../../演出/镜头.ts';
+import { sceneStage } from '../../演出/舞台.ts';
 
 const terrain = { pack: '雪原血肉-1207', far: 460, heightRange: [0, 160] as [number, number] };
 export const spot: [number, number, number] = [864, -574, 88];

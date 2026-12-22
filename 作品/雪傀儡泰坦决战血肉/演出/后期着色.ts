@@ -1,4 +1,4 @@
-// 手书画布的全屏着色器（后期.ts 按顺序跑）。辅助图 tAux：x 纵深（0 = 天空），y 物体号 + 描边粗细 × 0.9，zw 视图空间法线。
+// 三渲二画布的全屏着色器（后期.ts 按顺序跑）。辅助图 tAux：x 纵深（0 = 天空），y 物体号 + 描边粗细 × 0.9，zw 视图空间法线。
 import { fogGlsl, maxLamps } from './受光.ts';
 
 export const quadVertex = 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }';

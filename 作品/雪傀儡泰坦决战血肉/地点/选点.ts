@@ -1,7 +1,7 @@
 // 舞台选点：各镜头站在「雪谷血肉」「雪谷封山」（同一片地、同一原点）的哪里、画面里侧朝哪边。找法和每处的样子见 导览.md。
 // 纯模块，只引类型：anim world ground 在 Node 里直接读 stages、groundAreas 生成 高度.生成.ts，改了选点要重跑那条命令。
 import type { V3 } from '@engine/core/坐标.ts';
-import type { Stage } from '../手书/舞台.ts';
+import type { Stage } from '../演出/舞台.ts';
 
 /** 山脚中心，和头坐着的那一层截面（游戏 y 252 的顶面）的中心，场景坐标 */
 export const mountain = { base: [-415.4, 662.6, 30] as V3, crown: [-415.4, 662.6, 189] as V3 };

@@ -5,8 +5,8 @@ import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow } from '../../冰雪/暴风雪.tsx';
 import { SnowSeal } from '../../冰雪/天塌.tsx';
 import { battleMountain } from '../../地点/巨山.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import type { ShotPicture } from '../../演出/放映.tsx';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { spot } from '../主角.tsx';
 import { crownYaw, stand, titanAt } from '../S23b-抱住/动作.ts';
@@ -15,8 +15,8 @@ import { sealAt, sealedAt, sealToward } from './镜头.ts';
 const { seat } = battleMountain;
 const picture: ShotPicture = {
   content: ({ clock: { film, k } }) => {
-    // 雪一直在往下压：先慢，脸看得清；越压越快，到 sealedAt 合死
-    const down = clamp01((film - beatAt(24, 3)) / (sealedAt - beatAt(24, 3))), shut = 0.14 + 0.3 * down + 0.62 * down ** 2.6;
+    // 雪一直在往下压：先慢，脸看得清；第 4 拍沉下来一截，剩一条缝看得见眼里的光，最后几帧才合死，跟着就全白
+    const down = clamp01((film - beatAt(24, 3)) / (sealedAt - beatAt(24, 3))), shut = 0.14 + 0.2 * down + 0.16 * smoothstep(-0.12, 0.02, film - beatAt(24, 4)) + 0.56 * down ** 4.5;
     // 冠最后抽一下；泰坦跟着把头靠过去，不再使劲
     const twitch = hitPulse(film, beatAt(24, 3.5), 0.3, 0.22), rest = smoothstep(beatAt(24, 3.3), beatAt(24, 4.3), film);
     const pose = titanAt(film), [hips, chest, head] = pose.pitch ?? [0, 0, 0];

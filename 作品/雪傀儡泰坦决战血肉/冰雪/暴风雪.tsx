@@ -1,12 +1,13 @@
 // 暴风雪里靠近镜头的两层，画在叠加遍（景深之后、按深度遮挡、不描边）：
 //   NearSnow：贴着镜头飞过的雪片，顺风拉长，越近越虚；跟着镜头走，机位怎么摆都有。
 //   Spindrift：被风卷起的雪沫，一股股贴着地打旋往上扬，放在脚边、浪头、山脊上。
-// 漫天的雪雾、雪幕、细雪粒在 手书/后期着色.ts 的 stormAt，参数是布光里的 storm；这里的风向风速和它给一样的数。
+// 漫天的雪雾、雪幕、细雪粒在 演出/后期着色.ts 的 stormAt，参数是布光里的 storm；这里的风向风速和它给一样的数。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
-import { gustAt, gustSec } from '../手书/摆动.ts';
+import { gustAt, gustSec } from '../演出/摆动.ts';
+import { realSec } from '../演出/节拍.ts';
 
 /** 带种子的一批方片，顶点着色器自己摆位置 */
 const flecks = (count: number, seed: number) => {
@@ -67,7 +68,7 @@ export type NearSnowProps = {
   /** 线性倍数 */
   strength?: number;
 };
-export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 78, size = 0.0038, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
+export const NearSnow: React.FC<NearSnowProps> = ({ film: act, wind = 34, fall = 12, count = 78, size = 0.0038, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
   const mesh = useMemo(() => {
     const m = new THREE.Mesh(flecks(count, 811), overlay(nearVertex, { uSec: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSize: { value: 0 }, uReach: { value: new THREE.Vector2() } }));
     m.frustumCulled = false;
@@ -79,7 +80,7 @@ export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, 
     mesh.material.dispose();
   }, [mesh]);
   const u = mesh.material.uniforms;
-  u.uSec!.value = gustSec(film);
+  u.uSec!.value = gustSec(realSec(act));
   u.uWind!.value.set(wind, -fall);
   u.uSize!.value = size;
   u.uReach!.value.set(...reach);
@@ -127,7 +128,7 @@ export type SpindriftProps = {
   color?: string;
   strength?: number;
 };
-export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, span = 40, height = 14, deep = span * 0.7, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
+export const Spindrift: React.FC<SpindriftProps> = ({ at, film: act, heading = 0, span = 40, height = 14, deep = span * 0.7, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
   const mesh = useMemo(() => {
     const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector3() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uGust: { value: 0 } }));
     m.frustumCulled = false;
@@ -139,12 +140,12 @@ export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, spa
     mesh.material.dispose();
   }, [mesh]);
   const u = mesh.material.uniforms;
-  u.uSec!.value = gustSec(film);
+  u.uSec!.value = gustSec(realSec(act));
   u.uSpan!.value.set(span, height, deep);
   u.uWind!.value = wind;
   u.uSize!.value = size;
   u.uSwirl!.value = swirl;
-  u.uGust!.value = gustAt(film);
+  u.uGust!.value = gustAt(realSec(act));
   u.uColor!.value.set(color).multiplyScalar(strength);
   return (
     <group position={at} rotation={[0, 0, (heading * Math.PI) / 180]}>

@@ -6,8 +6,8 @@ import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt } from '../../手书/节拍.ts';
+import type { ShotPicture } from '../../演出/放映.tsx';
+import { beatAt } from '../../演出/节拍.ts';
 import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { UprootedSpruce } from '../../血肉/拔树.tsx';
@@ -33,7 +33,7 @@ const act = (film: number): TitanPose => {
   const rise: TitanPose = { ...up, squash: 0.06, tilt: [-6, 0], pitch: [-2, -4, -13], left: armAt({ stand, hand: [22, 3, 13], elbow: [1, 0.6, 0.1], point: [0.5, 0.1, -0.85], palm: [-0.5, -0.7, 0], spread: 1, curl: 0.3 }) };
   const reared: TitanPose = { ...rise, tilt: [-10, -2], pitch: [-3, -6, -17], right: { ...rise.right!, hand: fromTitan(stand, [-11, -1, 51.5]), curl: 0.55 } };
   return titanChain(film, stand, sink, [
-    { at: beat + 0.08, pose: rise, windup: 0.74 },
+    { at: beat + 0.03, pose: rise, windup: 0.5, over: 0.12 },
     { at: beatAt(18, 3) + 0.1, pose: reared, windup: 0.62, back: 0, over: 0 },
   ]);
 };
@@ -47,7 +47,7 @@ const crawl = { length: 60, cell: 1.8, route: [on(-138, 64, -9), on(-138, 57, 3)
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const lash = slamTo(film, beat, 0.6), erupt = film - beat + 0.03;
+    const lash = slamTo(film, beat, 0.4, 0.14), erupt = film - beat + 0.03;
     return (
       <>
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={act(film)} glow={allLit(eyeBeat(film))} />

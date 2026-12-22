@@ -3,7 +3,7 @@
 // 风一直往画面右边（巨山那边）刮，是泰坦带来的风。
 import { clamp } from '@engine/core/数学.ts';
 import { mountainHeave } from '../地点/巨山.ts';
-import { mixLook, stormNight, type DeepPartial, type Look } from '../手书/布光.ts';
+import { mixLook, stormNight, type DeepPartial, type Look } from '../演出/布光.ts';
 
 /** clear：主体离镜头多远，风雪在它前面让开；density 1 左右三十米外只剩轮廓 */
 export const battleLook = (film: number, clear: number, change: DeepPartial<Look> = {}, density = 0.95): Look =>

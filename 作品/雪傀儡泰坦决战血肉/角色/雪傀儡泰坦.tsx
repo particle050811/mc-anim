@@ -15,7 +15,7 @@ import { SnowCrumbs, type CrumbProps } from './碎雪.tsx';
 
 /** 南瓜三处刻孔的光，左右是它自己的左右；不给就是灭的 */
 export type PumpkinGlow = { left?: GlowSpot; right?: GlowSpot; mouth?: GlowSpot; crack?: GlowSpot };
-/** 描边：id 是分组号，reach 是远近倍数（手书/受光.ts InkTag） */
+/** 描边：id 是分组号，reach 是远近倍数（演出/受光.ts InkTag） */
 export type TitanInk = { id?: number; reach?: number; inner?: number };
 
 export type TitanMaterials = { snow: BlockMaterial; rind: BlockMaterial; wood: BlockMaterial; core: THREE.MeshBasicMaterial };

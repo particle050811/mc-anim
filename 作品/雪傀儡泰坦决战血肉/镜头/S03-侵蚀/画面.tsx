@@ -1,7 +1,7 @@
 // S03 侵蚀：大半是血肉，右边一汪酸液，它身后留着白雪脚印。
 import { walkPose } from '../../角色/姿势.ts';
-import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt, beatPhase, beatSec } from '../../手书/节拍.ts';
+import type { ShotPicture } from '../../演出/放映.tsx';
+import { beatAt, beatPhase, beatSec } from '../../演出/节拍.ts';
 import { creepTop } from '../../生物/补光.ts';
 import { RotScene } from '../../生物/布景/漫行.tsx';
 import { groundUnder } from '../../地点/脚下.ts';

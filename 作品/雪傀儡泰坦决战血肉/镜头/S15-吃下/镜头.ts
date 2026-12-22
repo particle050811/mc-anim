@@ -1,9 +1,9 @@
 // S15 吃下：侧面大特写。第 1、3 拍各咬一口，每咬一口绿紫的光从南瓜刻孔里漏得更亮，第 4 拍光把画面吃白。搭的布景。
 import { clamp01, smoothstep } from '@engine/core/数学.ts';
-import { mixLook, redDark } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook, redDark } from '../../演出/布光.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { beatAt, beatSec, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { lightEating } from '../../生物/补光.ts';
 
 /** 两口之间嚼那一下，第几拍 */
@@ -22,7 +22,7 @@ export default defineShot({
   frame: (clock) => {
     const g = innerGlow(clock.film);
     const rise = clamp01((clock.film - beatAt(15, 4)) / beatSec), crunch = hitPulse(clock.film, beatAt(15, 3) + 0.04, 0.35, 0.16);
-    const cam = liveCam({ pos: [0.55, -1.9, 1.52], tgt: [0.32, 0, 1.55], lens: 46 }, clock.k, clock.film, { push: 0.14, });
+    const cam = liveCam({ pos: [0.55, -1.9, 1.52], tgt: [0.32, 0, 1.55], lens: 46 }, clock.k, clock.film, { punch: 0.016, push: 0.14, });
     const look = flashIn(
       lightEating(mixLook(redDark, {
         sky: { top: '#0a0a18', horizon: '#20123a', bottom: '#080410', stars: 0 },
@@ -37,7 +37,7 @@ export default defineShot({
     );
     return {
       // 第二口镜头跟着震一下、往里推一点
-      cam: { ...liveCam(cam, 0, clock.film, { push: 0, hits: [beatAt(15, 3)], shake: 0.016 }), lens: cam.lens * (1 + 0.05 * crunch) },
+      cam: { ...liveCam(cam, 0, clock.film, { punch: 0.016, push: 0, hits: [beatAt(15, 3)], shake: 0.016 }), lens: cam.lens * (1 + 0.05 * crunch) },
       // 切入的白闪、第二口的闪、最后吃白，谁亮听谁的
       look: mixLook(look, { flash: { amount: Math.max(look.flash?.amount ?? 0, rise ** 2.4, 0.75 * crunch ** 3), color: '#f2fff6' }, grade: { exposure: look.grade.exposure + 1.2 * rise + 0.35 * crunch } }),
       near: 0.05,

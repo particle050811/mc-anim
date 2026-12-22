@@ -2,7 +2,7 @@
 import { hash2 } from '@engine/core/噪声.ts';
 import { Blocks } from '../../冰雪/散块.tsx';
 import { tiles } from '../../冰雪/体素.ts';
-import { terrainInk } from '../../手书/后期.ts';
+import { terrainInk } from '../../演出/后期.ts';
 import { snowColumns } from './山顶台阶.ts';
 
 export const HeadDrift: React.FC = () => (

@@ -1,9 +1,9 @@
 // 漫行四镜（S01～S04）的共用机位：侧拍，胸口高，下半身切出画外；主角走得比镜头快一点，一镜里在画面上往右挪一截，四镜接起来从左走到右（参考片 0～10.5 秒）。
 import type { Cam } from '@engine/core/机位.ts';
 import { lerp } from '@engine/core/数学.ts';
-import { stepAt } from '../手书/摆动.ts';
-import { liveCam } from '../手书/卡点.ts';
-import type { ShotClock } from '../手书/镜头.ts';
+import { stepAt } from '../演出/摆动.ts';
+import { liveCam } from '../演出/卡点.ts';
+import type { ShotClock } from '../演出/镜头.ts';
 
 const lens = 46;
 const away = 4.3;
@@ -21,5 +21,5 @@ export const walkCam = (clock: ShotClock, startFilm: number, from: number, to: n
   // 镜头匀速平移，主角一步一步地走
   const steady = (clock.sec / 0.6491) * strideM;
   const x = steady - (lerp(from, to, clock.k) - 0.5) * walkWidth;
-  return liveCam(low ? { pos: [x, -away, 1.75], tgt: [x, 0, 0.98], lens: 38 } : { pos: [x, -away, 1.18], tgt: [x, 0, 1.42], lens }, clock.k, clock.film, { push: 0.02 });
+  return liveCam(low ? { pos: [x, -away, 1.75], tgt: [x, 0, 0.98], lens: 38 } : { pos: [x, -away, 1.18], tgt: [x, 0, 1.42], lens }, clock.k, clock.film, { punch: 0.016, push: 0.02 });
 };

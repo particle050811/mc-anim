@@ -1,8 +1,8 @@
 // 对峙四镜（S05～S08）的共用机位：主角背影居中，画面下半，敌人在它前方黑暗里排开（参考片 10.5 秒以后每一镜都是这个站位，敌人越换越大）。
 import type { Cam } from '@engine/core/机位.ts';
-import { mixLook, redDark, type Look } from '../手书/布光.ts';
-import { liveCam, type CamMotion } from '../手书/卡点.ts';
-import type { ShotClock } from '../手书/镜头.ts';
+import { mixLook, redDark, type Look } from '../演出/布光.ts';
+import { liveCam, type CamMotion } from '../演出/卡点.ts';
+import type { ShotClock } from '../演出/镜头.ts';
 
 export const faceCam = (clock: ShotClock, motion: CamMotion = {}): Cam => liveCam({ pos: [0, -7.1, 1.15], tgt: [0, 0, 1.56], lens: 42 }, clock.k, clock.film, { push: 0.05, ...motion });
 

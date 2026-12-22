@@ -9,9 +9,9 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { boneGeometry, type BedrockBone, type BedrockCube } from '@engine/model/基岩骨骼.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { pixelTexture } from '../角色/像素箱.ts';
-import { beatPulse } from '../手书/节拍.ts';
-import { beatSquash, sway } from '../手书/摆动.ts';
-import { Ink } from '../手书/画布.tsx';
+import { beatPulse } from '../演出/节拍.ts';
+import { beatSquash, sway } from '../演出/摆动.ts';
+import { Ink } from '../演出/画布.tsx';
 import { eyeRed, fleshPalette, makeSkinMaterial, reliefGeometry, type Relief } from './浮雕.ts';
 import { makeGlowMaterial, plainGlowMaterial, pushColorBox, solidBuffer, solidGeometry } from './像素体.ts';
 import { stride, type Gait } from './戏.ts';
@@ -213,7 +213,7 @@ export type LivestockProps = {
   eyes?: number;
   /** 描边分组号，一群里挨着的给不同的号 */
   ink?: number;
-  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  /** 描边远近的倍数（见 演出/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
   inkReach?: number;
   /** 演到哪个姿势、走到哪一步：见 戏.ts 的 perform、stride */
   pose?: Partial<BeastPose>;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { Ink } from '../手书/画布.tsx';
+import { Ink } from '../演出/画布.tsx';
 import { BlockCloud } from '../血肉/块云.tsx';
 import { shadeTint } from '../血肉/料.ts';
 import { add, planeOf, unitOf } from './散块.tsx';

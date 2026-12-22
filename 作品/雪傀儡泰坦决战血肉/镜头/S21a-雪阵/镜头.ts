@@ -4,9 +4,9 @@ import { clamp01, smoothstep } from '@engine/core/数学.ts';
 import { addV, scaleV, subV, unitV } from '../../角色/手臂反解.ts';
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam, speedLines } from '../../手书/卡点.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn, liveCam, speedLines } from '../../演出/卡点.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 import { mountainLamps, mountainSun } from '../S18a-对峙/镜头.ts';
 

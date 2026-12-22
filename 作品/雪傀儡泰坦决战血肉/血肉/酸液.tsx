@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, mod } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { beatPulse } from '../手书/节拍.ts';
+import { beatPulse } from '../演出/节拍.ts';
 import { BlockCloud, type PutBlock } from './块云.tsx';
 import { greyTint, shadeTint } from './料.ts';
 

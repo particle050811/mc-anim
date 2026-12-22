@@ -1,9 +1,9 @@
 // S22b 炸断：爆炸已经发生。泰坦右臂和半边肩膀没了，南瓜裂成三瓣还勉强拼着，碎雪碎冰往镜头飞；巨山塌了半个头，还活着。它晃了一下没倒。
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam, speedLines } from '../../手书/卡点.ts';
-import { beatAt } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn, liveCam, speedLines } from '../../演出/卡点.ts';
+import { beatAt } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 import { pressAt } from '../S20b-光束/镜头.ts';
 

@@ -1,5 +1,5 @@
 // S16 亮眼：黑里两只眼、一张嘴先后亮起来，退远才看出是一座楼那么高的泰坦。
-import type { ShotPicture } from '../../手书/放映.tsx';
+import type { ShotPicture } from '../../演出/放映.tsx';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { spot } from '../主角.tsx';
 import { stand, titanAt } from './动作.ts';

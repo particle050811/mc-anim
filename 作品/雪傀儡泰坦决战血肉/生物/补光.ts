@@ -2,8 +2,8 @@
 // 点光一镜最多 8 盏，下面每个函数写明加几盏。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, rad, smoothstep } from '@engine/core/数学.ts';
-import { mixLook, type Lamp, type Look } from '../手书/布光.ts';
-import { beatPulse, beatSec, hitPulse } from '../手书/节拍.ts';
+import { mixLook, type Lamp, type Look } from '../演出/布光.ts';
+import { beatPulse, beatSec, hitPulse } from '../演出/节拍.ts';
 import { beatIn, perform, type Cue } from './戏.ts';
 
 // ---------- 漫行 ----------

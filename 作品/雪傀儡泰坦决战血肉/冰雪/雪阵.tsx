@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
+import { realSec } from '../演出/节拍.ts';
 import { add, Blocks, planeOf, unitOf } from './散块.tsx';
 import { icicleMatrix } from './冰锥.tsx';
 import { makeVoxels, putTile, tiles, voxelGeometry } from './体素.ts';
@@ -104,7 +105,7 @@ export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [
   const facing = unitOf(normal), [u, w] = planeOf(facing), breathe = 1.75 + 0.25 * Math.sin(film * 3.1);
   return (
     <group position={at} rotation={new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...u), new THREE.Vector3(...w), new THREE.Vector3(...facing)))}>
-      <group rotation={[0, 0, rad(spin * film)]}>
+      <group rotation={[0, 0, rad(spin * realSec(film))]}>
         <Blocks
           max={cells.length}
           id={id}

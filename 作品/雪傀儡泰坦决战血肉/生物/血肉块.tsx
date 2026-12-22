@@ -10,9 +10,9 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { boneEuler, boneGeometry, type BedrockBone } from '@engine/model/基岩骨骼.ts';
 import { png } from '@engine/model/贴图.ts';
 import { pixelTexture } from '../角色/像素箱.ts';
-import { beatPulse, beatsAt } from '../手书/节拍.ts';
-import { beatSquash, sway } from '../手书/摆动.ts';
-import { Ink } from '../手书/画布.tsx';
+import { beatPulse, beatsAt } from '../演出/节拍.ts';
+import { beatSquash, sway } from '../演出/摆动.ts';
+import { Ink } from '../演出/画布.tsx';
 import { eyeRed, findSpots, fleshPalette, makeSkinMaterial, reliefGeometry, repaint, type Relief, type Spot } from './浮雕.ts';
 import { blendHex, makeGlowMaterial, makeVoxels, noise3, plainGlowMaterial, scaleHex, type Voxels } from './像素体.ts';
 import { front, maw } from './补光.ts';
@@ -93,7 +93,7 @@ export type BlobProps = {
   /** 眼睛和喉咙的红光，刻度同血肉家畜 */
   eyes?: number;
   ink?: number;
-  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  /** 描边远近的倍数（见 演出/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
   inkReach?: number;
   /** 演到哪个姿势：戏.ts 的 perform、leap */
   pose?: Partial<BlobPose>;

@@ -2,8 +2,8 @@
 import { smoothstep } from '@engine/core/数学.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, impactIn, inkImpact, liveCam, speedLines } from '../../手书/卡点.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { flashIn, impactIn, inkImpact, liveCam, speedLines } from '../../演出/卡点.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
 import { driveAt, exitAt, gush, hitAt } from './动作.ts';
 

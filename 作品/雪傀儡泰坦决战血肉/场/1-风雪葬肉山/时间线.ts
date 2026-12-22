@@ -1,7 +1,7 @@
-// 1-风雪葬肉山 场时间线：全片一条，切点全落在配乐 BAIXO XEQUE 的拍上（手书/节拍.ts），事件名对着分镜的镜头。
+// 1-风雪葬肉山 场时间线：全片一条，切点全落在配乐 BAIXO XEQUE 的拍上（演出/节拍.ts），事件名对着分镜的镜头。
 // 幕：漫行（1–4 小节）｜对峙（5–12，高潮一）｜双果（13–16，间奏）｜决战（17–22，高潮二，两拍一切）｜埋葬（23–24）｜雪山尾声（25 小节起，配乐一路远去，最后只剩风声）。
 import { defineSceneTimeline } from '@engine/段/窗口段.ts';
-import { beatAt, filmSec } from '../../手书/节拍.ts';
+import { beatAt, filmSec } from '../../演出/节拍.ts';
 
 const cut = (bar: number, beat: number, basis: string) => ({ 在: { sec: beatAt(bar, beat) }, basis });
 

@@ -1,6 +1,6 @@
 // 漫行（S01～S04）：一小节一镜，雪原越走越脏。
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
+import { ShotReel, type ShotPicture } from '../../演出/放映.tsx';
 import s01 from '../../镜头/S01-净雪/画面.tsx';
 import s02 from '../../镜头/S02-初染/画面.tsx';
 import s03 from '../../镜头/S03-侵蚀/画面.tsx';

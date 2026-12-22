@@ -3,10 +3,10 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { mountainHeave, mountainOn } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { smoothstep } from '@engine/core/数学.ts';
-import { mixLook } from '../../手书/布光.ts';
-import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt, hitPulse } from '../../手书/节拍.ts';
-import { defineShot } from '../../手书/镜头.ts';
+import { mixLook } from '../../演出/布光.ts';
+import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { beatAt, hitPulse } from '../../演出/节拍.ts';
+import { defineShot } from '../../演出/镜头.ts';
 import { bodyDusk, mountainDusk } from '../S09-血肉巨山/镜头.ts';
 
 /** 镜内切到巨眼的时刻 */
@@ -35,7 +35,7 @@ export default defineShot({
     if (clock.film < eyeCut) {
       const thrown = hitPulse(clock.film, release, 0.3, 0.14), [hx] = throwerAt;
       return {
-        cam: liveCam({ pos: [hx - 0.75, -2.75, 0.55], tgt: [hx - 0.95, 0, 1.95], lens: 23 }, clock.k, clock.film, { push: 0.35, hits: [release], shake: 0.05 }),
+        cam: liveCam({ pos: [hx - 0.75, -2.75, 0.55], tgt: [hx - 0.95, 0, 1.95], lens: 23 }, clock.k, clock.film, { punch: 0.016, push: 0.35, hits: [release], shake: 0.05 }),
         look: flashIn(
           mixLook(mountainDusk, {
             ...bodyDusk,

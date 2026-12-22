@@ -1,7 +1,7 @@
 // S13 裂缝：地缝底，它歪倒在残雪里，南瓜裂了一道，旁边两格心只剩半颗红的，一亮一暗。抽一下，撑一下，没撑起来。
-import type { ShotPicture } from '../../手书/放映.tsx';
-import { beatAt } from '../../手书/节拍.ts';
-import { Ink } from '../../手书/画布.tsx';
+import type { ShotPicture } from '../../演出/放映.tsx';
+import { beatAt } from '../../演出/节拍.ts';
+import { Ink } from '../../演出/画布.tsx';
 import { Hearts, heartSpot } from '../../角色/红心.tsx';
 import { CreviceSet, faintHeart, FallenHero, headLift, ShakenSnow } from '../../生物/布景/地缝.tsx';
 

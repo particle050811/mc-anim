@@ -7,8 +7,8 @@ import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, mod, rad } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
-import { beatsAt } from '../手书/节拍.ts';
-import { ownSway } from '../手书/摆动.ts';
+import { beatsAt, realSec } from '../演出/节拍.ts';
+import { ownSway } from '../演出/摆动.ts';
 import { Swarm } from './方块群.tsx';
 
 export type SporesProps = {
@@ -33,8 +33,9 @@ export type SporesProps = {
 /** 离镜头 dist 米处，1080P 画面上一个像素是几米 */
 const pixelAt = (cam: Cam, dist: number) => (dist * 36) / (cam.lens * 1920);
 
-export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.014, 0.036], minPixels = 3, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
+export const Spores: React.FC<SporesProps> = ({ center, size, film: act, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.014, 0.036], minPixels = 3, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
   const [red, dark, white] = useMemo(() => [new THREE.Color(spore), new THREE.Color(spore).multiplyScalar(0.35), new THREE.Color('#eaf4ff')], [spore]);
+  const film = realSec(act);
   return (
     <Swarm
       max={count}
@@ -88,7 +89,7 @@ export const scatterEyes = (box: readonly [number, number, number, number, numbe
   }
   return out;
 };
-/** 眨眼：第几拍眨（小节内 0～3），眼皮 0 = 全闭、1 = 全睁。合得快、睁得慢一点 */
+/** 眨眼：第几拍眨（小节内 0～3），眼皮 0 = 全闭、1 = 全睁。合得快、睁得慢一点。收真实时间 */
 export const blinkAt = (film: number, onBeat = 1, everyBeats = 4) => {
   const f = mod(beatsAt(film) - onBeat, everyBeats);
   const before = everyBeats - f;
@@ -107,7 +108,7 @@ export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, 
       kind="light"
       write={(put) => {
         pairs.forEach((pair, i) => {
-          const own = act?.(i), shut = own?.lid ?? lid ?? blinkAt(film + 3 * hash2(i, 9)), move = own?.move ?? [0, 0, 0];
+          const own = act?.(i), shut = own?.lid ?? lid ?? blinkAt(realSec(film) + 3 * hash2(i, 9)), move = own?.move ?? [0, 0, 0];
           const late = 0.05 * hash2(i, 3);
           const s = ownSway(film, i + 0.5, 2.4) * groove, a = rad((pair.yaw ?? 0) + s * 3);
           const w = pair.size, h = Math.max(0.12, (pair.open ?? 0.8) * clamp01(shut * 1.2 - late * 2)) * w;

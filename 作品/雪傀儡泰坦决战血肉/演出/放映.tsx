@@ -1,4 +1,4 @@
-// 放映：按全片时间挑出当前镜头，把它的机位、布光交给手书画布，再挂地形和这一镜的画面。一个段一块画布，切镜不换画布，地形缓存接着用。
+// 放映：按全片时间挑出当前镜头，把它的机位、布光交给三渲二画布，再挂地形和这一镜的画面。一个段一块画布，切镜不换画布，地形缓存接着用。
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { LevelParams } from '@engine/core/渲染级别.ts';
