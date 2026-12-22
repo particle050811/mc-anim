@@ -1,8 +1,9 @@
-// 绿血：冰锥扎进血肉溅出来的，一股股亮绿的方块沿抛物线甩出去，越飞越碎，顺着飞的方向拉长。贴图用酸液那一格，自己发光。
+// 绿血：冰锥扎进血肉溅出来的。GreenSplash 一股股亮绿的方块沿抛物线甩出去，越飞越碎，顺着飞的方向拉长；GreenTrickle 从伤口贴着面往下淌。贴图用酸液那一格，自己发光。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { hash2 } from '@engine/core/噪声.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud } from '../血肉/块云.tsx';
 import { shadeTint } from '../血肉/料.ts';
@@ -59,3 +60,35 @@ export const GreenSplash: React.FC<SplashProps> = ({ from, sec, count = 40, spee
     </Ink>
   );
 };
+
+export type TrickleProps = {
+  /** 一道道往下淌的路：从伤口起贴着面往下的一串点，隔一米多一个 */
+  paths: readonly (readonly V3[])[];
+  /** 淌了几成 0～1；各道长短不一 */
+  grow: number;
+  /** 多粗（米） */
+  wide?: number;
+  seed?: number;
+  id?: number;
+};
+export const GreenTrickle: React.FC<TrickleProps> = ({ paths, grow, wide = 1.9, seed = 1, id = 19 }) => (
+  <Ink id={id} weight={0.8} reach={4} unit={wide}>
+    <BlockCloud
+      capacity={paths.reduce((n, path) => n + path.length, 0)}
+      castShadow={false}
+      write={(put) => {
+        const m = new THREE.Matrix4();
+        paths.forEach((path, p) => {
+          const long = path.length * grow * (0.55 + 0.45 * hash2(p, 1, seed));
+          path.forEach((at, i) => {
+            const past = long - i;
+            if (past <= 0) return;
+            // 最前头鼓着一滴，后面拖得细
+            const h = hash2(i, p, seed + 1), big = wide * (past < 1.3 ? 1.1 : 0.5 + 0.35 * h) * (1 - 0.3 * (i / path.length)) * Math.min(1, past * 2);
+            put(m.makeTranslation(...at), [big, big, 1.6], { tile: 'acid', tint: tones[h > 0.6 ? 1 : 0], glow: 1, seed: h, tileM: 1.6 });
+          });
+        });
+      }}
+    />
+  </Ink>
+);
