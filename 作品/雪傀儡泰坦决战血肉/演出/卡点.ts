@@ -1,22 +1,23 @@
-// 切镜的白闪、压黑、冲击帧，镜头的慢推、逐拍轻顿和重击。都是「在一份布光或机位上改」的纯函数，镜头文件里按顺序套。
+// 亮一下、压黑，镜头的慢推、逐拍轻顿和重击。都是「在一份布光或机位上改」的纯函数，镜头文件里按顺序套。切镜怎么过在 转场.ts。
 // 镜头每拍只顿一点点：一下顿掉 3% 整个画面看着是卡的，2.4% 用户还嫌大，完全不顿又没了踩拍的劲（12-22）。慢推的镜头（S25）一点都不能顿。
-// 参考片 BV1TkhX6VEvz 的切法：整屏纯白保持 5 帧（0.17 秒），再过曝着落回低调；漫行段最后一镜压到全黑，下一镜从白里出来。
+// 不用整屏纯白、不用黑白两色的冲击帧：用户 12-22「黑白冲击用多了对眼睛不太好」。重击靠镜头一震、速度线和那东西自己的光。
 import type { Cam } from '@engine/core/机位.ts';
 import { clamp01, lerp } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { mixLook, type Look } from './布光.ts';
 import { beatPulse, beatsAt, hitPulse, realSec } from './节拍.ts';
 
-/** 白闪切入：sec 是镜内秒，减去冲击帧占掉的那点就在冲击帧之后才闪。hold 秒纯白，之后约 fade 秒落回 */
-export const flashIn = (look: Look, sec: number, { hold = 0.16, fade = 0.34, color = '#ffffff', peak = 1 }: { hold?: number; fade?: number; color?: string; peak?: number } = {}): Look => {
-  // 还没轮到闪（前面垫着冲击帧）、已经落完，都不动
+/**
+ * 亮一下再落回：爆炸、裂口喷光、果子发光这类真有光源的切口用。at 是光在画面上哪儿（左上角原点），reach 照多远（画面高的几倍），颜色用那东西自己的；
+ * 不给 at 是整屏蒙一层，只有「被雪埋住、满眼是白」用。sec 是镜内秒，hold 秒最亮，之后约 fade 秒落回
+ */
+export const glowIn = (look: Look, sec: number, { hold = 0, fade = 0.2, color, peak = 0.6, at, reach = 0.8 }: { hold?: number; fade?: number; color: string; peak?: number; at?: readonly [number, number]; reach?: number }): Look => {
   if (sec < 0 || sec > hold + fade * 2.2) return look;
-  const u = clamp01((sec - hold) / (fade * 2.2));
-  const amount = peak * (sec < hold ? 1 : (1 - u) ** 2.6);
+  const amount = peak * (sec < hold ? 1 : (1 - clamp01((sec - hold) / (fade * 2.2))) ** 2.6);
   return mixLook(look, {
-    flash: { amount, color },
-    grade: { exposure: look.grade.exposure * (1 + 1.6 * amount), saturation: lerp(look.grade.saturation, 0.8, amount) },
-    bloom: { strength: look.bloom.strength + 0.8 * amount },
+    flash: { amount, color, ...(at ? { at, reach } : {}) },
+    grade: { exposure: look.grade.exposure * (1 + (at ? 0.35 : 1.6) * amount) },
+    bloom: { strength: look.bloom.strength + 0.5 * amount },
   });
 };
 
@@ -28,32 +29,6 @@ export const blackOut = (look: Look, left: number, { hold = 0.16, fade = 0.5 }: 
 
 /** 从黑里出来 */
 export const fromBlack = (look: Look, sec: number, dur = 0.4): Look => (sec >= dur ? look : mixLook(look, { grade: { black: (1 - sec / dur) ** 1.5 } }));
-
-export type ImpactStep = { frames: number; light: string; dark: string; threshold: number };
-/** 冲击帧：切入后头几帧整屏压成两色，一步一步换（黑白反相、黑红）。frames 按 60 帧数；threshold 负数是反相 */
-export const impactIn = (look: Look, sec: number, steps: readonly ImpactStep[]): Look => {
-  if (sec < 0) return look;
-  let at = 0;
-  for (const step of steps) {
-    const end = at + step.frames / 60;
-    if (sec < end - 1e-6)
-      return mixLook(look, {
-        impact: { on: 1, light: step.light, dark: step.dark, threshold: step.threshold },
-        // 雪粒压成两色会碎成一片麻点，这几帧把风雪抽薄，只留剪影和几道大雪片
-        ...(look.storm ? { storm: { density: look.storm.density * 0.16, veil: 0.25 } } : {}),
-      });
-    at = end;
-  }
-  return look;
-};
-export const inkImpact: readonly ImpactStep[] = [
-  { frames: 3, light: '#ffffff', dark: '#000000', threshold: 0.42 },
-  { frames: 3, light: '#ffffff', dark: '#000000', threshold: -0.36 },
-];
-export const redImpact: readonly ImpactStep[] = [
-  { frames: 4, light: '#ff1a2e', dark: '#050001', threshold: 0.32 },
-  { frames: 3, light: '#ffffff', dark: '#d4001c', threshold: -0.4 },
-];
 
 /** 速度线：打中那一刻最浓、伸得最靠里，随后一边淡一边往外退。花样从头到尾是一套，中途换一套整屏跳一下 */
 export const speedLines = (film: number, hits: readonly number[], { amount = 0.6, rest = 0.18, inner, ...line }: { amount?: number; rest?: number; center: readonly [number, number]; color: string; inner: number; seed: number }): NonNullable<Look['rays']> => {

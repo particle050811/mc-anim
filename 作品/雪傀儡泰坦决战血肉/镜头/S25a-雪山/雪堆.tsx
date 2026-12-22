@@ -1,4 +1,4 @@
-// S25 南瓜身边补的雪，高低在 山顶台阶.ts。用场景坐标，格子和地形对齐，放在画面的 world 里；描边号跟地形一样，接缝上才没有线。
+// S25a、S25b 南瓜身边补的雪，高低在 山顶台阶.ts。用场景坐标，格子和地形对齐，放在画面的 world 里；描边号跟地形一样，接缝上才没有线。
 import { hash2 } from '@engine/core/噪声.ts';
 import { Blocks } from '../../冰雪/散块.tsx';
 import { tiles } from '../../冰雪/体素.ts';

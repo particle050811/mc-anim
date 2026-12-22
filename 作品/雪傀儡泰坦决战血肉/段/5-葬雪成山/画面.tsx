@@ -5,7 +5,7 @@ import s23a from '../../镜头/S23a-独臂/画面.tsx';
 import s23b from '../../镜头/S23b-抱住/画面.tsx';
 import s24a from '../../镜头/S24a-天塌/画面.tsx';
 import s24b from '../../镜头/S24b-埋葬/画面.tsx';
-import s25 from '../../镜头/S25-雪山/画面.tsx';
+import s25a from '../../镜头/S25a-雪山/画面.tsx';
 import { shots } from './镜头表.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
@@ -15,7 +15,8 @@ const pictures: Record<string, ShotPicture> = {
   'S23b-抱住': s23b,
   'S24a-天塌': s24a,
   'S24b-埋葬': s24b,
-  'S25-雪山': s25,
+  'S25a-雪山': s25a,
+  'S25b-余光': s25a,
 };
 
 export default definePicture(seg, soundUrl, () => {

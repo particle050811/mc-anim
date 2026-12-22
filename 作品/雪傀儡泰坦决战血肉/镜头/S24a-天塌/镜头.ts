@@ -2,7 +2,7 @@
 // 机位和山顶一样高：从山脚往上看，S23b 那道雪坡会挡在前面。山腰以下泡在雪雾里，只剩这座山顶露在外面。
 import { battleMountain, mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { flashIn, liveCam } from '../../演出/卡点.ts';
+import { liveCam } from '../../演出/卡点.ts';
 import { beatAt } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { battleLook } from '../决战布光.ts';
@@ -24,7 +24,7 @@ export default defineShot({
     const dim = 1 - fallAt(clock.film);
     return {
       cam: liveCam({ pos: [cx - 34, -150, cz - 24], tgt: [cx - 14, 0, cz + 8], lens: 18 }, clock.k, clock.film, { push: 0.18, hits: [beatAt(24, 2)], shake: 1.2 }),
-      look: flashIn(battleLook(clock.film, 210, {
+      look: battleLook(clock.film, 210, {
         heave: mountainHeave('battle', clock.film, 3, 0.5),
         // 太阳抬高：浪檐的影子落进凹面里，凹面沉成深蓝，白的人和冠才跳得出来
         sun: { dir: [-0.36, -0.44, 0.82], strength: 0.8 + 0.35 * dim },
@@ -34,7 +34,7 @@ export default defineShot({
         storm: { density: 0.42, color: '#a9c6ff', strength: 0.55, reach: 420, veil: 0.3, deep: '#0a1a4c' },
         lamps: [{ pos: [cx - 34, -46, cz + 16], radius: 84, color: '#e4f1ff', strength: 0.3 + 1.1 * dim, wrap: 0.35 }, { pos: [cx + 40, -50, cz + 70], radius: 150, color: '#bcd8ff', strength: 0.6, wrap: 0.25 }, { pos: [cx - 6, -16, cz], radius: 30, color: '#ff62bc', strength: 0.7, wrap: 0.15, glow: 1 }],
         ink: { fadeFrom: 200, fadeTo: 600 },
-      }), clock.sec, { hold: 0.03, fade: 0.16 }),
+      }),
       near: 0.5,
       far: 1300,
     };

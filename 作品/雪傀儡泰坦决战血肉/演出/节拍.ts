@@ -10,8 +10,8 @@ export const beatsPerMinute = 92.436;
 export const beatSec = 60 / beatsPerMinute;
 export const barSec = beatSec * 4;
 export const firstBeatSec = 0.264;
-/** 全片总长：第 25 小节起接「远去尾声」，配乐用 6 秒淡到没有，最后只剩风声。雪山这一镜 6.4 秒，8.4 秒时用户嫌「略微有点漫长」（12-22） */
-export const filmSec = 69;
+/** 全片总长：第 25 小节起接「远去尾声」，配乐用 4 秒淡到没有，最后只剩风声。结尾两镜共 4.4 秒：8.4 秒、6.4 秒用户都嫌慢（12-22） */
+export const filmSec = 67;
 
 /** 第 bar 小节第 beat 拍的秒数，都从 1 数，beat 可带小数（2.5 = 第 2 拍后的反拍） */
 export const beatAt = (bar: number, beat = 1) => firstBeatSec + (bar - 1) * barSec + (beat - 1) * beatSec;

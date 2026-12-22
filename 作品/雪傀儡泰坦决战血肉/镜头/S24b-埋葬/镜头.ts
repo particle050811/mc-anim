@@ -1,4 +1,4 @@
-// S24b 埋葬：先看清那张裂了的脸和眼里一点暖光，雪从头顶慢慢压下来，剩一条缝，合死、全白，接 S25。接 S24a 直接切，不闪白。
+// S24b 埋葬：先看清那张裂了的脸和眼里一点暖光，雪从头顶慢慢压下来，剩一条缝，合死，满眼是雪，接 S25a。
 // 接 S23b 的抱姿：机位绕到右前方，脸才转得过来，扣在眼皮上的手在前景右边。
 import type { V3 } from '@engine/core/坐标.ts';
 import { smoothstep } from '@engine/core/数学.ts';
@@ -18,8 +18,11 @@ export const sealToward: V3 = [eye[0] - face[0], eye[1] - face[1], 0];
 const far = Math.hypot(sealToward[0], sealToward[1]);
 export const sealAt: V3 = [face[0] + (sealToward[0] / far) * 18.5, face[1] + (sealToward[1] / far) * 18.5, face[2] + 4.6];
 
-/** 最后一条缝合死的那一刻，之后全白，留小半拍接 S25 */
+/** 最后一条缝合死的那一刻，之后满眼是雪，留小半拍接 S25a */
 export const sealedAt = beatAt(24, 4.6);
+
+/** 被雪埋住以后眼前的颜色，下一镜从它里面透出来。不用纯白，刺眼 */
+export const buried = { color: '#cfdef6', peak: 0.86 };
 
 export default defineShot({
   key: 'S24b-埋葬',
@@ -42,7 +45,7 @@ export default defineShot({
     }, 1);
     return {
       cam: liveCam({ pos: eye, tgt: [face[0] + 2, face[1], face[2] + 1], lens: 33 }, clock.k, clock.film, { push: 0.16 }),
-      look: mixLook(look, { flash: { amount: white }, grade: { exposure: look.grade.exposure + 0.8 * white } }),
+      look: mixLook(look, { flash: { amount: buried.peak * white, color: buried.color }, grade: { exposure: look.grade.exposure + 0.35 * white } }),
       near: 0.3,
     };
   },

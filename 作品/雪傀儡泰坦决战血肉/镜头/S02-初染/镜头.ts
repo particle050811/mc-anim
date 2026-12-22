@@ -2,7 +2,6 @@
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clearSnow, mixLook } from '../../演出/布光.ts';
-import { flashIn } from '../../演出/卡点.ts';
 import { beatAt } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { softWalk } from '../../生物/补光.ts';
@@ -27,6 +26,6 @@ export default defineShot({
   frame: (clock) => {
     // 牛抬头那一拍焦点往后拉，把它拉清楚
     const pull = smoothstep(beatAt(2, 3) - 0.2, beatAt(2, 3) + 0.06, clock.film);
-    return { cam: walkCam(clock, start, 0.37, 0.43), look: flashIn(mixLook(softWalk(pinkDusk), { focus: { depth: lerp(3.4, 7.4, pull), blur: lerp(6, 7, pull) } }), clock.sec) };
+    return { cam: walkCam(clock, start, 0.37, 0.43), look: mixLook(softWalk(pinkDusk), { focus: { depth: lerp(3.4, 7.4, pull), blur: lerp(6, 7, pull) } }) };
   },
 });
