@@ -31,8 +31,25 @@ export type Look = {
   /** 树影：从主光方向投下来的像素化斑驳，amount 0～1；edge 是影子边界在场景 x 上的位置，过了边界就到阳光里 */
   dapple?: { amount: number; scale: number; edge?: number; soft?: number };
   fog: { color: string; strength: number; near: number; far: number; max: number; /** 贴地的雾：离地 height 米衰减到 1/e */ low?: { base: number; height: number; density: number } };
-  /** 风雪：density 0～1.5（1 = 三十米外就看不清），wind 每秒几米（正 = 往画面右边吹），color 是雪雾被照成的颜色 */
-  storm?: { density: number; wind: number; fall: number; color: string; strength: number; streak: number; /** 离镜头这么近以内风雪淡，主体不被盖住（米） */ clear?: number };
+  /**
+   * 风雪。density 0～1.5：1 = clear 之外再走三十米就只剩轮廓，1.5 接近白茫茫；wind 每秒几米（正 = 往画面右边吹），fall 每秒落几米，
+   * color × strength 是被照亮的雪的颜色，streak 是雪粒顺风拉多长。镜头到 clear 米以内是主体，雪雾不盖、雪粒和雪幕只留一点
+   */
+  storm?: {
+    density: number; wind: number; fall: number; color: string; strength: number; streak: number; clear?: number;
+    /** 出了 clear 再走多少米雾就满，默认 30。大全景放长，远处的山才留得住影子 */
+    reach?: number;
+    /** 最远处最多盖住多少 0～1，默认照 density 算（1 → 0.9） */
+    veil?: number;
+    /** 雪幕之间暗处的颜色，默认是 color 压到很暗的蓝 */
+    deep?: string;
+    /** 随拍涌动 0～1，默认 0.5：拍点上风快一截、雪幕浓一截 */
+    surge?: number;
+    /** 贴地吹的雪沫：底高、多高散完（米）、浓度 */
+    low?: { base: number; height: number; amount: number };
+    /** 风眼：雪绕着一根竖轴转。radius 是 base 高度上最里一圈的半径，flare 是每升高 1 米半径加几米（漏斗），spin 是外缘每秒几米，amount 是浓度 */
+    eye?: { center: V3; radius: number; height: number; flare: number; spin: number; amount: number };
+  };
   ink: { width: number; color: string; /** 从几米开始变细、到几米没有 */ fadeFrom: number; fadeTo: number; /** 面与面交界的细线 0～1 */ crease: number; /** 描边外的暗晕 0～1 */ halo: number };
   occlusion: number;
   focus: { dist: number; /** 焦点前后多少米内是清楚的 */ depth: number; blur: number; nearBlur?: number };

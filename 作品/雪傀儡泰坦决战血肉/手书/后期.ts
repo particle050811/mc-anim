@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { sceneToThree } from '@engine/core/three换算.ts';
 import type { Look } from './布光.ts';
+import { beatPhase, beatSec } from './节拍.ts';
 import { auxVariant, derivable, inkFade, lightUniforms, maxLamps, toneVariant, type InkTag } from './受光.ts';
 import {
   bloomDownShader,
@@ -39,6 +40,29 @@ const plain = (hex: string, out: THREE.Vector3) => {
 type Uniforms = Record<string, THREE.IUniform>;
 const quadPass = (fragmentShader: string, uniforms: Uniforms) =>
   new THREE.ShaderMaterial({ vertexShader: quadVertex, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
+
+// 风吹过的路程：匀速再加随拍的一阵，拍点上最快、拍末最慢，一拍合起来不多不少，所以切镜、跳着渲都接得上
+const gustDecay = 5;
+const blownSec = (sec: number, surge: number) => {
+  const f = beatPhase(sec);
+  return sec + surge * 1.4 * beatSec * ((1 - Math.exp(-gustDecay * f)) / gustDecay - (f * (1 - Math.exp(-gustDecay))) / gustDecay);
+};
+const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number) => {
+  c.uStorm!.value.set(storm?.density ?? 0, storm?.wind ?? 0, storm?.fall ?? 0, storm?.streak ?? 0);
+  if (!storm) return;
+  const surge = storm.surge ?? 0.5;
+  linear(storm.color, storm.strength, c.uStormColor!.value);
+  if (storm.deep) linear(storm.deep, 1, c.uStormDeep!.value);
+  else c.uStormDeep!.value.copy(c.uStormColor!.value).multiply(new THREE.Vector3(0.035, 0.085, 0.24));
+  c.uStormFog!.value.set(storm.clear ?? 0, storm.reach ?? 30 / Math.max(storm.density, 0.3), storm.veil ?? 1 - Math.exp(-2.35 * storm.density), surge * Math.exp(-gustDecay * beatPhase(sec)));
+  c.uStormGust!.value.set(blownSec(sec, surge), storm.low?.base ?? 0, storm.low?.height ?? 1, storm.low?.amount ?? 0);
+  const eye = storm.eye;
+  if (eye) {
+    const at = sceneToThree(eye.center);
+    c.uStormEye!.value.set(at.x, at.y, at.z, eye.radius);
+    c.uStormSpin!.value.set(eye.flare, eye.height, eye.spin * blownSec(sec, surge), eye.amount);
+  } else c.uStormSpin!.value.set(0, 0, 0, 0);
+};
 
 const bloomLevels = 6;
 
@@ -85,7 +109,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     occBlur: quadPass(occlusionBlurShader, { tAux, uTan: tan, tOcc: tex(occ[0]!) }),
     compose: quadPass(composeShader, {
       tAux, uTan: tan, tColor: tex(color), tOcc: tex(occ[1]!), tInk: tex(ink), tHalo: tex(halo[0]!), ...fog, ...lamps,
-      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: v4(), uStormColor: v3(), uStormRight: v3(), uStormClear: num(), uSec: num(),
+      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: v4(), uStormColor: v3(), uStormRight: v3(), uStormFog: v4(), uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uSec: num(),
     }),
     focusDown: quadPass(focusDownShader, { tSrc: tex(composed), uNear: { value: false } }),
     gauss: quadPass(gaussShader, { tSrc: tex(null), uStep: v2(), uSigma: num(1) }),
@@ -202,9 +226,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     const shade = linear(look.shade.down, 1);
     c.uShade!.value.copy(shade.multiplyScalar(1 / Math.max(shade.x, shade.y, shade.z, 1e-3)));
     c.uFocus!.value.set(look.focus.dist, look.focus.depth, look.focus.blur > 0 ? 1 : 0, (look.focus.nearBlur ?? 0) > 0 ? 1 : 0);
-    c.uStorm!.value.set(look.storm?.density ?? 0, look.storm?.wind ?? 0, look.storm?.fall ?? 0, look.storm?.streak ?? 0);
-    c.uStormClear!.value = look.storm?.clear ?? 0;
-    if (look.storm) linear(look.storm.color, look.storm.strength, c.uStormColor!.value);
+    applyStorm(look.storm, c, sec);
     // 横风沿画面右方吹，压平到水平面；镜头俯仰不影响
     c.uStormRight!.value.set(1, 0, 0).applyMatrix3(toWorld.value).setY(0).normalize();
     c.uSec!.value = sec;
