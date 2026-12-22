@@ -28,6 +28,30 @@ const soundTable: SoundTable = {
       "loudness": -23.5,
       "sha": "e4c92e592f35"
     },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.2": {
+      "duration": 0.346145,
+      "peakDb": -7.2,
+      "loudness": -70,
+      "sha": "28884a7910ce"
+    },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.1": {
+      "duration": 0.346145,
+      "peakDb": -4.4,
+      "loudness": -70,
+      "sha": "236383a2cef9"
+    },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.2": {
+      "duration": 0.346145,
+      "peakDb": -4.4,
+      "loudness": -70,
+      "sha": "64409eedf931"
+    },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.3": {
+      "duration": 0.346145,
+      "peakDb": -4.3,
+      "loudness": -70,
+      "sha": "2e70ccc4b134"
+    },
     "音效/雪傀儡泰坦/biomancy.flesh_block.step.1": {
       "duration": 0.230771,
       "peakDb": -9.6,
