@@ -40,7 +40,7 @@ const gustSec = (film: number) => {
 };
 
 // 位置、大小、快慢都按画幅算（画宽 = 1），不按米：真按每秒三十几米横着刮，贴镜头的一片一帧就跨掉小半个画面，只露一两帧，看着是一闪一闪的白条（用户两次说过「疯狂闪烁」）。
-// 最快一帧走不到画宽的 8%，一片从进画到出画十几帧；长度约是一帧位移的一半，前后两帧接得上。
+// 最快一帧走画宽的 3%，一片从进画到出画半秒往上；身长比一帧的位移长，前后两帧叠得上一截，眼睛才跟得住。
 const nearVertex = /* glsl */ `
 attribute vec4 aSeed; uniform float uSec; uniform vec2 uWind; uniform float uSize; uniform vec2 uReach;
 varying vec2 vAt; varying vec4 vTone; varying vec2 vShape;
@@ -49,15 +49,15 @@ void main() {
   float near = pow( 1.0 - aSeed.z, 1.8 ), z = mix( uReach.y, uReach.x, near );
   float wide = 2.0 * z / projectionMatrix[ 0 ][ 0 ];
   vec2 span = vec2( 1.0, projectionMatrix[ 0 ][ 0 ] / projectionMatrix[ 1 ][ 1 ] ) * 1.16;
-  vec2 ax = normalize( uWind ), go = ax * mix( 1.2, 2.8, near ) * ( 0.8 + 0.2 * aSeed.w ) * min( 1.0, length( uWind ) / 36.0 );
+  vec2 ax = normalize( uWind ), go = ax * mix( 0.9, 1.75, near ) * ( 0.8 + 0.2 * aSeed.w ) * min( 1.0, length( uWind ) / 36.0 );
   vec2 p = mod( aSeed.xy * span + go * uSec, span ) - 0.5 * span;
   p.y += 0.016 * sin( uSec * ( 1.6 + 2.0 * aSeed.x ) + aSeed.y * 40.0 );
-  float s = uSize * ( 0.45 + 0.9 * aSeed.x * aSeed.x ) * mix( 0.75, 1.8, near ), long_ = s + 0.25 * length( go ) / 60.0;
+  float s = uSize * ( 0.45 + 0.9 * aSeed.x * aSeed.x ) * mix( 0.75, 1.5, near ), long_ = s * 1.3 + 0.4 * length( go ) / 60.0;
   p += ax * position.x * long_ + vec2( - ax.y, ax.x ) * position.y * s;
   gl_Position = projectionMatrix * vec4( p * wide, - z, 1.0 );
   vAt = position.xy;
   vShape = vec2( 0.0, mix( 0.35, 0.95, near ) );
-  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.55, 0.26, near ) );
+  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.5, 0.2, near ) );
 }`;
 export type NearSnowProps = {
   film: number;
