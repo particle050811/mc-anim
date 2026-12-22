@@ -1,4 +1,4 @@
-// anim world block | heightmap | ground | map | slice：查方块、出图；structure：导出一块方块成 .schem（导出结构.ts）。来源默认是存档（套编辑层），--raw 不套编辑，--pack <名> 读地形包（数据根 terrain/）。
+// anim world block | heightmap | ground | flank | map | slice：查方块、出图；structure：导出一块方块成 .schem（导出结构.ts）。来源默认是存档（套编辑层），--raw 不套编辑，--pack <名> 读地形包（数据根 terrain/）。
 // 范围里要从存档解的区域超过 2 个就过资源闸，并行读进列段缓存再画。出图默认写到 <数据根>/run/草稿/<UTC>-工作-世界/。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +22,7 @@ import { versionDir, readTerrainTable } from '../版本.ts';
 import { drawTopView, drawCrossSection, drawHeight } from './出图.ts';
 import { segmentAt, PackBlockSource, SaveBlockSource, normalizeRange, type BlockSource, type QueryRect } from './源.ts';
 import { BlockPalette } from './颜色.ts';
+import { flankModule, flankTable } from './外轮廓.ts';
 import { groundModule, groundTable, type StageArea, type StageSpot } from './脚下.ts';
 
 const sourceOptions = { value: ['--pack', '--version', '--save-dir', '--to', '--pixels', '--y', '--table'], toggles: ['--raw', '--column'] } as const;
@@ -148,6 +149,24 @@ export const QUERY_COMMANDS: Record<string, SubCommand> = {
       const tables = Object.fromEntries(Object.entries(stages).map(([name, stage]) => [name, groundTable(source, source.packageInfo.origin as [number, number, number], stage, palette, groundAreas[name])]));
       fs.writeFileSync(path.resolve(dest), groundModule(`anim world ground ${p.位置[0]} --pack ${packName} --stages ${stagesFile} --to ${dest}`, tables, palette));
       console.log(`${packName} ${version}：${Object.keys(tables).length} 个舞台 → ${dest}`);
+      runRecord.artifacts.push(path.resolve(dest));
+    },
+  },
+  flank: {
+    usage: "flank <世界> --pack <名> [--version <v>] --axis <场景 x,y> --base <场景 z> --tall <米> --blocks '<方块，可写 *，逗号隔开>' --to <山面.生成.ts>（绕着轴每 5 度、每 4 米高量一次山的外表面离轴多远）",
+    跑: async (args, runRecord) => {
+      const p = parseArgs(args, { value: ['--pack', '--version', '--axis', '--base', '--tall', '--blocks', '--to'], toggles: [] });
+      const [packName, dest, blocks] = [p.value['--pack'], p.value['--to'], p.value['--blocks']];
+      const axis = (p.value['--axis'] ?? '').split(',').map(Number);
+      if (p.位置.length !== 1 || !packName || !dest || !blocks || axis.length !== 2 || !axis.every(Number.isFinite)) throw new UsageError(`写 ${QUERY_COMMANDS.flank!.usage}`);
+      const spot = { axis: [axis[0]!, axis[1]!] as const, base: toInt(p.value['--base'], '--base'), tall: toInt(p.value['--tall'], '--tall') };
+      const version = p.value['--version'] ?? readTerrainTable().pack[packName]?.version;
+      if (!version) throw new UsageError(`${packName} 没登记，要给 --version`);
+      const wanted = (await loadImportedVoxelLib()).imported.globRegex(blocks.split(','));
+      const source = new PackBlockSource(versionDir(packName, version), await loadVoxelLib(), packName);
+      const radii = flankTable((state) => wanted.test(state.replace(/\[.*/, '')), source, source.packageInfo.origin as [number, number, number], spot);
+      fs.writeFileSync(path.resolve(dest), flankModule(`anim world flank ${p.位置[0]} --pack ${packName} --axis ${axis.join(',')} --base ${spot.base} --tall ${spot.tall} --blocks '${blocks}' --to ${dest}`, spot, radii));
+      console.log(`${packName} ${version}：${radii.length} 层 → ${dest}`);
       runRecord.artifacts.push(path.resolve(dest));
     },
   },
