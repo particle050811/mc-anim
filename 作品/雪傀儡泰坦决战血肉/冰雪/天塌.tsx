@@ -28,7 +28,7 @@ export type SkyFunnelProps = {
   seed?: number;
   id?: number;
 };
-const funnelPieces = 780;
+const funnelPieces = 600;
 export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, height = 235, mouth = 220, neck = 11, arms = 4, bright = 0.95, seed = 4, id = 15 }) => {
   const pieces = useMemo(() => {
     const r = mulberry32(seed);
@@ -39,7 +39,7 @@ export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, h
         t,
         a: (((i % arms) + across) / arms) * Math.PI * 2 + (1 - t) ** 1.15 * 7.5,
         off: r() - 0.5,
-        size: lerp(0.55, 2.5, t ** 1.2) * (0.7 + 0.6 * r()),
+        size: lerp(0.62, 2.8, t ** 1.2) * (0.7 + 0.6 * r()),
         shape: i % 2 ? 2 : (i >> 1) % 2,
         tone: 0.05 + 0.95 * tone,
         tip: (r() - 0.5) * 0.2,
