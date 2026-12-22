@@ -125,7 +125,7 @@ uniform vec4 uFocus; // 焦距、清楚的半深、远处虚焦系数、近处�
 uniform vec4 uStorm; // 浓度、横风、下落、条纹
 uniform float uStormClear; // 这么近以内风雪淡，留出主体（米）
 uniform vec3 uStormColor; uniform vec3 uStormRight; uniform float uSec;
-uniform int hdLampN; uniform vec4 hdLampPos[ ${maxLamps} ]; uniform vec4 hdLamp[ ${maxLamps} ];
+uniform int hdLampN; uniform vec4 hdLampPos[ ${maxLamps} ]; uniform vec4 hdLamp[ ${maxLamps} ]; uniform float uLampGlow[ ${maxLamps} ];
 float h21( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float vnoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h21( i ), h21( i + vec2( 1, 0 ) ), f.x ), mix( h21( i + vec2( 0, 1 ) ), h21( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 // 风雪：离镜头由近到远十张帘子，每张是世界里的一片噪声顺着风斜着跑；挡在后面的东西照纵深被盖住。
@@ -185,10 +185,11 @@ void main() {
     color = color * ( 1.0 - s.a ) + s.rgb;
     // 灯把周围的雪雾照亮：点光沿视线的单次散射（解析式）
     for ( int i = 0; i < hdLampN; i ++ ) {
+      if ( uLampGlow[ i ] <= 0.0 ) continue;
       vec3 q = uEye - hdLampPos[ i ].xyz;
       float b = dot( ray, q ), c = sqrt( max( dot( q, q ) - b * b, 0.05 ) );
       float t = min( dist, 400.0 );
-      color += hdLamp[ i ].rgb * uStorm.x * 0.05 * ( atan( ( t + b ) / c ) - atan( b / c ) ) / c * min( hdLampPos[ i ].w * 0.25, 6.0 );
+      color += hdLamp[ i ].rgb * uLampGlow[ i ] * uStorm.x * 0.05 * ( atan( ( t + b ) / c ) - atan( b / c ) ) / c * min( hdLampPos[ i ].w * 0.25, 6.0 );
     }
   }
   // 描边：先压一圈柔的暗晕，再上线
