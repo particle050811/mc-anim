@@ -44,7 +44,7 @@ export default defineShot({
     const tgt: V3 = [lerp(wide.tgt[0], face[0], tilt), lerp(wide.tgt[1], face[1], tilt), lerp(wide.tgt[2], face[2], tilt)];
     return {
       cam: { ...wide, tgt, lens: wide.lens * (1 + 4.3 * closer) },
-      look: blackOut(flashIn(dawn, clock.sec, { hold: 0.12, fade: 0.5 }), clock.left, { hold: 0.25, fade: 0.9 }),
+      look: blackOut(flashIn(dawn, clock.sec, { hold: 0, fade: 0.36 }), clock.left, { hold: 0.25, fade: 0.9 }),
       near: 0.3,
       far: 1200,
     };
