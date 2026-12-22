@@ -160,6 +160,7 @@ const battleGround = (cx: number, cy: number, z: number, r: number, trees: numbe
   const out: PlacedBlock[] = [];
   for (let i = 0; i < trees; i++) {
     const a = rnd() * 6.28, d = 17 + rnd() * (r - 20);
+    if (Math.sin(a) < -0.35 && d > 22) continue;
     const x = Math.round(cx + d * Math.cos(a)), y = Math.round(cy + d * Math.sin(a));
     out.push(...spruce(x, y, level(x, y), 7 + Math.floor(rnd() * 5), seen));
   }
@@ -198,7 +199,7 @@ export const sets: Record<string, React.FC<SceneProps>> = {
   'S05-肉畜': ({ clock }) => <><Blocks blocks={fleshFloor(-16, 16, -8, 22)} at={[0, 0, 0]} /><Beasts film={clock.film} /></>,
   'S11-一颗雪球': ({ clock }) => {
     const t = Math.max(0, clock.sec - 0.2);
-    return <><Blocks blocks={fleshFloor(-24, 16, -6, 26)} /><Heap name="远眼" make={ball(9)} at={[-46, 120, 74]} id={14} scale={1.4} />{t > 0 && <Heap name="雪球" make={() => ({ ...ball(2.6)(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} at={[0.15 - 5 * t, 1.5 + 15 * t, 1.75 + 5.5 * t]} scale={0.045} id={20} unit={1} />}</>;
+    return <><Blocks blocks={fleshFloor(-24, 16, -6, 26)} /><Heap name="远眼" make={ball(9)} at={[-46, 120, 74]} id={14} scale={1.4} />{t > 0 && <Heap name="雪球" make={() => ({ ...ball(2.6)(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} at={[0.1 - 4 * t, 0.7 + 11 * t, 1.95 + 5 * t]} scale={0.045} id={20} unit={1} />}</>;
   },
   'S12-血浪': () => (
     <><Blocks blocks={fleshFloor(-22, 22, -10, 16)} />
@@ -224,6 +225,6 @@ export const sets: Record<string, React.FC<SceneProps>> = {
   'S22b-炸断': () => <><Blocks blocks={battleGround(battleMountain.crown[0] - 44, -6, battleMountain.crown[2] - 40, 34, 8)} /><Mountain /><Crown k={0.6} /></>,
   'S23b-抱住': ({ clock }) => <><Mountain /><Crown k={0.9 - 0.5 * clock.k} /></>,
   'S25-雪山': () => (
-    <Heap name="替身雪山" id={13} unit={12} scale={4} at={[s25Head[0], s25Head[1], s25Head[2] - 153]} make={() => ({ ...mountain(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} />
+    <Heap name="替身雪山" id={13} unit={12} scale={4} at={[s25Head[0], s25Head[1] + 6, s25Head[2] - 158]} make={() => ({ ...mountain(), look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) })} />
   ),
 };

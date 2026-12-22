@@ -105,6 +105,8 @@ export type BlockMaterialOptions = {
   lift?: number;
   /** 本色乘几倍：大于 1 时受光面推到过曝，橙先变黄再变白，同参考片 */
   gain?: number;
+  /** 灯光渐变段里逐像素的深浅斑驳（受光.ts 的 hdGrain）。大白身子不要，像蒙了一层沙 */
+  grain?: boolean;
 };
 export type BlockMaterial = THREE.MeshStandardMaterial & { glow: THREE.Vector3[] };
 
@@ -130,7 +132,10 @@ const surface = /* glsl */ `
     diffuseColor.rgb *= 1.0 + hbAmount.y * hbMax( line * max( - vHbSeam, vec4( 0.0 ) ) ) * seen;
   }`;
 
-export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8', seam = 0.6, rimLight = 0, lift = 0, gain = 1 }: BlockMaterialOptions = {}): BlockMaterial => {
+// 受光.ts 在这之后用 hdHash 取这颗像素的斑驳，这里换成常数 0.5（减半正好是 0）；它前面的函数定义不受影响
+const noGrain = '#define hdHash( p ) 0.5';
+
+export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8', seam = 0.6, rimLight = 0, lift = 0, gain = 1, grain = true }: BlockMaterialOptions = {}): BlockMaterial => {
   const glow = Array.from({ length: 6 }, () => new THREE.Vector3());
   const c = new THREE.Color(seamColor);
   const uniforms = {
@@ -148,10 +153,10 @@ export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHbFace = hbFace; vHbEdge = hbEdge; vHbSeam = hbSeam; vHbTile = hbTile; vHbGlow = hbGlow;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${fragmentHead}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface}\n${grain ? '' : noGrain}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += hbGlowColor[ int( vHbGlow.x + 0.5 ) ] * vHbGlow.y + diffuseColor.rgb * hbAmount.z;');
   };
-  material.customProgramCacheKey = () => '雪傀儡方块堆';
+  material.customProgramCacheKey = () => `雪傀儡方块堆|${grain ? 1 : 0}`;
   return Object.assign(material, { glow });
 };
 

@@ -30,7 +30,7 @@ export type PumpkinGlow = { left?: GlowSpot; right?: GlowSpot; mouth?: GlowSpot;
 export type GolemHurt = {
   /** 南瓜上那道裂纹 */
   crack?: boolean;
-  /** 上身右肩前角缺一块 */
+  /** 上身右边腰上缺一块 */
   bite?: boolean;
 };
 
@@ -72,8 +72,8 @@ const cleanSkin = (): Png => {
   return (cleaned = { ...image, px });
 };
 
-const snowInside = ['#d7e6f8', '#c2d6f0', '#e6effb'].map(linearHex);
-/** 上身右肩前角缺的那一口：一个坑，边上犬牙交错 */
+const snowInside = ['#dfe9f8', '#cfdef4', '#edf3fc'].map(linearHex);
+/** 上身右边腰上缺的那一口：从正面和侧面都看得出轮廓少了一块，胳膊根还在 */
 const bitten = () =>
   cachedPile('小雪傀儡缺口', () =>
     pixelPile({
@@ -81,7 +81,7 @@ const bitten = () =>
       px: upperBox.px,
       uv: upperBox.uv,
       inside: snowInside,
-      gone: (x, y, z) => Math.hypot(x + 0.6, y + 0.8, (z - 7.2) * 0.9) < 4.1 + (((x * 5 + y * 3 + z * 7) % 4) - 1.5) * 0.45,
+      gone: (x, y, z) => Math.hypot(x + 0.8, (y - 1.5) * 0.8, (z - 2.4) * 1.05) < 4 + (((x * 5 + y * 3 + z * 7) % 4) - 1.5) * 0.5,
     }),
   );
 const head = (crack: boolean) => cachedPile(`小雪傀儡南瓜${crack}`, () => pumpkinPile({ ridges: false, depth: 2, wound: crack }));
@@ -93,7 +93,7 @@ const Solid: React.FC<{ pile: PileGeometry; material: THREE.Material }> = ({ pil
   </>
 );
 
-export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, gain = 1.5, children }) => {
+export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, gain = 1.3, children }) => {
   const g = (shared ??= geometries());
   const materials = useMemo(
     () => ({

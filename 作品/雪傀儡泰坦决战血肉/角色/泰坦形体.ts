@@ -1,5 +1,5 @@
 // 雪傀儡泰坦的雪身和木头胳膊怎么堆（一格 1 米）。比例就是原版放大 25.6 倍：下身 18 见方、高 18，上身 14 见方、高 15，南瓜 16 见方（南瓜.ts），合计 49 米。
-// 要纯白、干净、大（用户 12-22）：四面都是平的，一个颜色，只有很浅的方块缝；缺口、凸块只在竖棱和底座，一条棱一两处。面上撒凸块会投下一道道斜影，看着像一堆烂方块。
+// 要纯白、干净、大（用户 12-22）：四面都是平的，一个颜色，只有很浅的方块缝；缺口只在竖棱，一条棱一两处，外凸的只有底座铺开的雪。面上撒凸块会投下一道道斜影，看着像一堆烂方块。
 // 身上只有雪、煤扣子和木头胳膊，不挂冰、不长角、不戴东西（用户 12-07）。扣子是原版贴图上就有的，平着嵌在雪里。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -12,24 +12,22 @@ import { linearHex, shadeRgb } from './南瓜.ts';
 
 export const titanSize = { lower: 18, lowerTall: 18, upper: 14, upperTall: 15, head: 16 } as const;
 
-/** 棱上的缺口、贴着棱的凸块：角（0/1 = 小头/大头）、从哪层起、几层高、沿哪面多宽 */
+/** 棱上的缺口：哪条竖棱（0/1 = 小头/大头）、从哪层起、几层高、往两边各吃进几格 */
 type Chip = { x: 0 | 1; y: 0 | 1; z: number; h: number; w: number; d: number };
-type Trunk = { wide: number; tall: number; margin: number; chips: readonly Chip[]; lumps: readonly Chip[]; buttons: readonly number[] };
+type Trunk = { wide: number; tall: number; margin: number; chips: readonly Chip[]; buttons: readonly number[] };
 const trunks: Record<'lower' | 'upper', Trunk> = {
   lower: {
     wide: titanSize.lower,
     tall: titanSize.lowerTall,
     margin: 2,
     chips: [{ x: 0, y: 0, z: 17, h: 1, w: 2, d: 1 }, { x: 0, y: 0, z: 9, h: 2, w: 1, d: 1 }, { x: 1, y: 0, z: 16, h: 2, w: 1, d: 1 }, { x: 1, y: 0, z: 17, h: 1, w: 1, d: 3 }, { x: 0, y: 1, z: 16, h: 2, w: 1, d: 2 }, { x: 1, y: 1, z: 17, h: 1, w: 3, d: 1 }, { x: 1, y: 1, z: 7, h: 3, w: 1, d: 1 }],
-    lumps: [{ x: 1, y: 0, z: 6, h: 2, w: 2, d: 1 }, { x: 0, y: 1, z: 5, h: 2, w: 1, d: 2 }],
-    buttons: [14, 9, 4],
+    buttons: [13, 8, 3],
   },
   upper: {
     wide: titanSize.upper,
     tall: titanSize.upperTall,
     margin: 2,
     chips: [{ x: 1, y: 0, z: 4, h: 2, w: 1, d: 1 }, { x: 0, y: 0, z: 0, h: 1, w: 1, d: 2 }, { x: 0, y: 1, z: 6, h: 2, w: 1, d: 1 }, { x: 1, y: 1, z: 0, h: 1, w: 2, d: 1 }],
-    lumps: [{ x: 0, y: 0, z: 9, h: 1, w: 2, d: 1 }],
     buttons: [11, 6, 1],
   },
 };
@@ -63,21 +61,18 @@ const packed = ['#cfdef5', '#b4cbee', '#9fbce8', '#e4edfb'].map(linearHex);
 /** 扣子从左上到右下由灰到黑，照原版那四个像素 */
 const buttonTone = (i: number, j: number) => linearHex(['#8c8c8c', '#666666', '#444444', '#333333', '#262626', '#141414', '#0a0a0a'][i + j]!);
 
-const inChip = (c: Chip, wide: number, x: number, y: number, z: number, out = 0) => {
-  const dx = c.x ? wide - 1 + out - x : x + out, dy = c.y ? wide - 1 + out - y : y + out;
-  return z >= c.z && z < c.z + c.h && dx >= 0 && dy >= 0 && dx < c.w + out && dy < c.d + out;
-};
+const inChip = (c: Chip, wide: number, x: number, y: number, z: number) => z >= c.z && z < c.z + c.h && (c.x ? wide - 1 - x : x) < c.w && (c.y ? wide - 1 - y : y) < c.d;
 
 const trunkPile = (name: 'lower' | 'upper', damage: TitanDamage): BlockPile => {
-  const { wide, tall, margin: m, chips, lumps, buttons } = trunks[name];
+  const { wide, tall, margin: m, chips, buttons } = trunks[name];
   const lower = name === 'lower';
-  // 扣子：四格见方去掉四角，是个圆的
+  // 扣子：四格宽、三格高（身子是双数宽，三格摆不正中），上下隔两格
   const mid = wide / 2 - 2;
   const buttonAt = (x: number, z: number): [number, number] | null => {
     const i = x - mid;
     for (const b of buttons) {
-      const j = b + 3 - z;
-      if (i >= 0 && i < 4 && j >= 0 && j < 4 && !((i === 0 || i === 3) && (j === 0 || j === 3))) return [i, j];
+      const j = b + 2 - z;
+      if (i >= 0 && i < 4 && j >= 0 && j < 3) return [i, j];
     }
     return null;
   };
@@ -86,7 +81,6 @@ const trunkPile = (name: 'lower' | 'upper', damage: TitanDamage): BlockPile => {
   const base = (x: number, y: number, z: number): boolean => {
     if (z < 0 || z >= tall) return false;
     if (x >= 0 && y >= 0 && x < wide && y < wide) return !chips.some((c) => inChip(c, wide, x, y, z));
-    if (lumps.some((c) => inChip(c, wide, x, y, z, 1))) return true;
     if (!lower) return false;
     // 底座：最底下两层往外铺，像自己压出来的雪台
     const offX = x < 0 ? -x : x >= wide ? x - wide + 1 : 0, offY = y < 0 ? -y : y >= wide ? y - wide + 1 : 0;

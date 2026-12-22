@@ -122,7 +122,7 @@ export const bitePose = (film: number, bites: readonly number[]): GolemPose => {
 export const throwPose = (film: number, release: number): GolemPose => {
   const t = film - release;
   const wind = easeInOutSine(smoothstep(-0.5, -0.12, t)), swing = easeInCubic(clamp01((t + 0.12) / 0.12)), settle = easeOutCubic(clamp01((t - 0.1) / 0.55));
-  const back: StickArm = { raise: 48, swing: -72 }, out: StickArm = { raise: 8, swing: 92 }, down: StickArm = { raise: -46, swing: 30 };
+  const back: StickArm = { raise: 48, swing: -72 }, out: StickArm = { raise: 26, swing: 82 }, down: StickArm = { raise: -46, swing: 30 };
   const right = t < -0.12 ? mixArm({ raise: hang, swing: 0 }, back, wind) : t < 0.1 ? mixArm(back, out, swing) : mixArm(out, down, settle);
   const lean = t < -0.12 ? -7 * wind : lerp(-7, 15, swing) * (1 - 0.7 * settle);
   const twist = t < -0.12 ? -24 * wind : lerp(-24, 26, swing) * (1 - 0.75 * settle);
@@ -185,6 +185,18 @@ export const titanIdle = (film: number, stand: Stand, { flip = false, amount = 1
   return { roll: [2.1 * a, 1.8 * a, 2.6 * h], pitch: [1.5, 2, 3], squash: heavySquash(film), left: hand(1), right: hand(-1) };
 };
 
+/** 亮相：两条胳膊往两边撑开、手指全张，头低下来瞪着脚下的镜头。k 0～1；每拍往外一挣 */
+export const titanUnleash = (film: number, stand: Stand, k = 1): TitanPose => {
+  const base = titanIdle(film, stand), a = heavySway(film), g = heavySway(film, 0.12), burst = beatPulse(film, 4);
+  const arm = (s: 1 | -1): TitanArm => {
+    const from = base[s === 1 ? 'left' : 'right']!;
+    // 一高一低，跟着身子倒向那边换；高的那只在自己左手边
+    const out = fromTitan(stand, [s * (23.5 + 1.2 * burst) + 1.5 * g, -9 - burst, (s === 1 ? 37 : 29) + 1.8 * g * s]);
+    return { hand: addV(from.hand, scaleV(subV(out, from.hand), k)), elbow: turnToScene(stand.yaw, [s * 0.35, 0.5, -1]), point: turnToScene(stand.yaw, [s * 0.75, -0.45, 0.75]), palm: turnToScene(stand.yaw, [-s * 0.25, -1, -0.1]), spread: lerp(0.45, 1, k), curl: lerp(0.35, 0.34, k) };
+  };
+  return { ...base, roll: [2 * a, 1.6 * a, 3 * a], pitch: [2, 3, lerp(3, 13, k)], left: arm(1), right: arm(-1) };
+};
+
 /** 一只手举向天，手指朝上张开。k 0～1 */
 export const titanRaise = (film: number, stand: Stand, side: 'left' | 'right', k = 1): TitanPose => {
   const base = titanIdle(film, stand), s = side === 'left' ? 1 : -1, g = heavySway(film, 0.12);
@@ -234,9 +246,9 @@ export const titanHold = (film: number, stand: Stand, center: V3, radius: number
   const toBall = unitV([center[0] - stand.at[0], center[1] - stand.at[1], 0]);
   const arm = (s: 1 | -1): TitanArm => {
     const outward = turnToScene(stand.yaw, [s, 0, 0]);
-    // 手扣在球的外侧偏后：外侧七分、背面七分
-    const grip = unitV(addV(addV(scaleV(outward, 0.72), scaleV(toBall, 0.68)), [0, 0, s * 0.12 - 0.05]));
-    return { hand: addV(center, scaleV(grip, radius + 1.4)), elbow: unitV(addV(outward, [0, 0, -0.35])), point: unitV(addV(scaleV(outward, -0.55), scaleV(toBall, 0.75))), palm: scaleV(grip, -1), spread: 0.8, curl: 0.62 };
+    // 胳膊从自己那侧绕过去，手扣在球的背面，手指再往回弯；两条一高一低
+    const grip = unitV(addV(addV(scaleV(outward, 0.62), scaleV(toBall, 0.7)), [0, 0, s * 0.28]));
+    return { hand: addV(center, scaleV(grip, radius + 1.2)), elbow: unitV(addV(scaleV(outward, 1), [0, 0, s * 0.5])), point: unitV(addV(addV(scaleV(outward, -0.7), scaleV(toBall, 0.35)), [0, 0, -s * 0.45])), palm: scaleV(grip, -1), spread: 0.9, curl: 0.5 };
   };
   return {
     roll: [a * 2, a * 2, a * 2],

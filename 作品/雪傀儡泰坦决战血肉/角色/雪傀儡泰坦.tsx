@@ -20,9 +20,9 @@ export type TitanInk = { id?: number; reach?: number; inner?: number };
 
 export type TitanMaterials = { snow: BlockMaterial; rind: BlockMaterial; wood: BlockMaterial; core: THREE.MeshBasicMaterial };
 export const createTitanMaterials = (): TitanMaterials => ({
-  snow: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#c3d6f0', seam: 0.6 }),
-  rind: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#b0601a', seam: 0.4, rimLight: 0.12, lift: 0.08, gain: 1.4 }),
-  wood: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#7a4a20', seam: 0.5, rimLight: 0.2, lift: 0.07, gain: 1.15 }),
+  snow: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#c3d6f0', seam: 0.6, grain: false }),
+  rind: createBlockMaterial({ snap: 1, detail: 1, seamColor: '#b0601a', seam: 0.4, rimLight: 0.12, lift: 0.08, gain: 1.4 }),
+  wood: createBlockMaterial({ snap: 4, detail: 1, grain: false, seamColor: '#7a4a20', seam: 0.5, rimLight: 0.2, lift: 0.07, gain: 1.15 }),
   core: new THREE.MeshBasicMaterial({ color: '#000000' }),
 });
 export const useTitanMaterials = (glow: PumpkinGlow, ember: GlowSpot | undefined) => {
@@ -43,8 +43,8 @@ export const Pile: React.FC<{ pile: PileGeometry; material: THREE.Material; matr
   </group>
 );
 
-const wholeHead = () => cachedPile('泰坦南瓜', () => pumpkinPile({ ridges: true, depth: 4 }));
-const shardPile = (i: 0 | 1 | 2) => cachedPile(`泰坦南瓜瓣${i}`, () => pumpkinPile({ ridges: true, depth: 4, shard: i }));
+const wholeHead = () => cachedPile('泰坦南瓜', () => pumpkinPile({ ridges: true, depth: 3 }));
+const shardPile = (i: 0 | 1 | 2) => cachedPile(`泰坦南瓜瓣${i}`, () => pumpkinPile({ ridges: true, depth: 3, shard: i }));
 /** 三瓣各往哪边错开、歪几度（open = 1 时） */
 const shardDrift: readonly { shift: V3; turn: V3; pivot: V3 }[] = [
   { shift: [-0.55, 0, -0.1], turn: [0.6, -2.6, 0.6], pivot: [-4, 0, 0] },
@@ -102,7 +102,7 @@ export type TitanProps = {
   yaw?: number;
   /** 1 = 49 米高 */
   size?: number;
-  /** 姿势.ts 的 titanIdle、titanRaise、titanPush、titanPress、titanHold、titanBrace */
+  /** 姿势.ts 的 titanIdle、titanUnleash、titanRaise、titanPush、titanPress、titanHold、titanBrace */
   pose: TitanPose;
   glow?: PumpkinGlow;
   /** 断面、胸口伤口里的余烬 */
@@ -124,7 +124,7 @@ export const SnowTitan: React.FC<TitanProps> = ({ at, yaw = 0, size = 1, pose, g
       <Pile pile={trunkGeometry('upper', damage)} material={materials.snow} matrix={m.upper} inner={inner} />
       {damage.broken && <Pile pile={rubbleGeometry()} material={materials.snow} matrix={m.upper} inner={inner} />}
       <group matrix={m.head} matrixAutoUpdate={false}>
-        <Pile pile={neck()} material={materials.snow} inner={inner} />
+        {!damage.broken && <Pile pile={neck()} material={materials.snow} inner={inner} />}
         <TitanHead materials={materials} cracked={cracked} inner={inner} />
       </group>
       {m.left && <Arm arm={m.left} material={materials.wood} inner={inner} />}
