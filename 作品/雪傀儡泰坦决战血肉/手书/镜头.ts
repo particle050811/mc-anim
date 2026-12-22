@@ -47,7 +47,8 @@ export const defineShot = (d: { key: string; bar: number; beat?: number; beats: 
 };
 
 export const clockIn = (shot: Shot, film: number): ShotClock => {
-  const sec = film - shot.start;
+  // 切点那一帧可能早到不足半帧（shotAt），镜内时间从 0 起
+  const sec = Math.max(0, film - shot.start);
   return { sec, left: shot.end - film, k: Math.min(1, Math.max(0, sec / (shot.end - shot.start))), film };
 };
 
