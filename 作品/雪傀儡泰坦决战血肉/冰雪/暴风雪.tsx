@@ -106,7 +106,8 @@ void main() {
   p.z = abs( p.z ) + aSeed.w * uSize;
   vec4 mv = modelViewMatrix * vec4( p, 1.0 ), ahead = modelViewMatrix * vec4( p + vec3( 1.0, 0.0, 0.25 * cos( turn ) ), 1.0 );
   vec2 ax = normalize( ahead.xy - mv.xy + 1e-5 );
-  float s = uSize * ( 0.35 + 1.4 * aSeed.w * aSeed.w );
+  // 飘到镜头跟前的缩没：近了一粒就是一大片，一帧跳一大步，看着是闪
+  float s = uSize * ( 0.35 + 1.4 * aSeed.w * aSeed.w ) * smoothstep( 0.3 * uSpan.x, 0.75 * uSpan.x, - mv.z );
   mv.xy += ax * position.x * s * ( 1.3 + 2.2 * aSeed.z ) + vec2( - ax.y, ax.x ) * position.y * s;
   gl_Position = projectionMatrix * mv;
   vAt = position.xy;
