@@ -39,7 +39,7 @@ export default defineShot({
           ],
         }, 0.8),
         clock.sec,
-        { hold: 0.03, fade: 0.09 },
+        { hold: 0.03, fade: 0.11 },
       ),
       near: 0.5,
       far: 1200,

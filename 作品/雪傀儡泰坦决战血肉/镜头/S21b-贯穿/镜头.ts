@@ -40,7 +40,8 @@ export default defineShot({
             rays: { amount: 0.6, center: [0.54, 0.42], color: '#ffffff', inner: 0.58, seed: Math.floor(clock.sec / 0.3245) + 60 },
           }, 0.7),
           clock.sec - 0.1,
-          { hold: 0.01, fade: 0.09, peak: 0.9 },
+          // 前面已经有冲击帧，闪只留个尾巴，不盖住往后仰的那一下
+          { hold: 0, fade: 0.06, peak: 0.5 },
         ),
         clock.sec,
         inkImpact,
