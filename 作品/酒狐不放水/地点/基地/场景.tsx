@@ -9,14 +9,18 @@ import { buildHills, hillMaterial } from './远山.ts';
 import { baseLight, baseMaterial, cutoutDepth } from './材质.ts';
 import { buildMeshes, type BaseMeshes } from './网格.ts';
 
-let once: BaseMeshes | null = null;
-export const baseMeshes = () => (once ??= buildMeshes(buildBase()));
+const built = new Map<number, BaseMeshes>();
+export const baseMeshes = (cut = Infinity) => {
+  let m = built.get(cut);
+  if (!m) built.set(cut, (m = buildMeshes(buildBase(), cut)));
+  return m;
+};
 let hills: THREE.Mesh | null = null;
 const farHills = () => (hills ??= new THREE.Mesh(buildHills(), hillMaterial()));
 
 export type BaseLight = { /** 方块光 */ block?: number; /** 灯笼、屏幕这类满亮的面 */ glow?: number; /** 照不到天的地方最少留多少环境光 */ floor?: number };
-export const BaseScene: React.FC<{ sec?: number; light?: BaseLight; /** 湖面照倒影，看不见湖的镜头关掉 */ mirror?: boolean; /** 画网格外的远山 */ far?: boolean }> = ({ sec = 0, light = {}, mirror = true, far = true }) => {
-  const meshes = useMemo(baseMeshes, []);
+export const BaseScene: React.FC<{ sec?: number; light?: BaseLight; /** 湖面照倒影，看不见湖的镜头关掉 */ mirror?: boolean; /** 画网格外的远山 */ far?: boolean; /** 高过这一层的方块不画：掀开屋顶看里面 */ cut?: number }> = ({ sec = 0, light = {}, mirror = true, far = true, cut = Infinity }) => {
+  const meshes = useMemo(() => baseMeshes(cut), [cut]);
   const solids = useMemo(
     () =>
       meshes.parts.map(({ 种类: kind, geometry }) => {

@@ -76,8 +76,10 @@ const leafHue = (s: string, x: number, y: number, z: number): readonly [number, 
   return null;
 };
 
-export const buildMeshes = ({ grid: b }: Base) => {
+/** cut：高过这一层的方块不要（掀开屋顶看里面） */
+export const buildMeshes = ({ grid: b }: Base, cut = Infinity) => {
   const [mx, my, mz] = b.min, [sx, sy, sz] = b.size, layer = sx * sz;
+  const cells = cut === Infinity ? b.cells : b.cells.slice().fill(0, (cut + 1 - my) * layer);
   const water = b.palette.map((s) => idOf(s) === 'minecraft:water');
   const voxel = b.palette.map((s, i) => (!s || water[i] ? 0 : voxelFromState(s)));
   const missing = b.usedStates().filter((s) => idOf(s) !== 'minecraft:water' && !voxelFromState(s));
@@ -88,7 +90,7 @@ export const buildMeshes = ({ grid: b }: Base) => {
   const glowing = b.palette.map((s) => (/^minecraft:(fire|soul_fire|lava|magma_block|sea_lantern|ochre_froglight|glowstone|shroomlight|lantern|soul_lantern|campfire)|lava_cauldron|twigs:lamp|paper_lantern|red_paper_lamp|quartz_fixture|soul_brazier\[.*lit=true/.test(s) ? 1 : 0));
   // 等离子体由 聚变芯.tsx 画，这里只借它的光
   const animated = b.palette.map((s) => idOf(s) === 'jiuhu_base:plasma');
-  const light = bakeLight({ min: b.min, size: b.size, cells: b.cells }, b.palette, full, Uint8Array.from(b.palette, (_s, i) => (water[i] || leaf[i] ? 1 : 0)));
+  const light = bakeLight({ min: b.min, size: b.size, cells }, b.palette, full, Uint8Array.from(b.palette, (_s, i) => (water[i] || leaf[i] ? 1 : 0)));
   const lut = Array.from({ length: 16 }, (_, l) => levelToLight(l)), rgb = lightGroups.map((g) => lightColors[g]), fields = lightGroups.map((g) => light.block[g]);
 
   // 点上的光和遮蔽：取周围八格的平均，挡光的格不算光、算遮蔽
@@ -108,7 +110,7 @@ export const buildMeshes = ({ grid: b }: Base) => {
       }
       if (Y < 0) continue;
       const o = (Y * sz + Z) * sx + X;
-      if (full[b.cells[o]!]) continue;
+      if (full[cells[o]!]) continue;
       open += w;
       at[0]! += w * lut[light.sky[o]!]!;
       for (let g = 0; g < fields.length; g++) {
@@ -127,10 +129,10 @@ export const buildMeshes = ({ grid: b }: Base) => {
 
   const bags: Record<MeshClass, Bag> = { 实心: new Bag(1 << 20), 镂空: new Bag(1 << 21), 半透明: new Bag(1 << 12) };
   const waterCells: WaterCell[] = [], falls: WaterFall[] = [];
-  const cellAt = (x: number, y: number, z: number) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? -1 : b.cells[(y * sz + z) * sx + x]!);
+  const cellAt = (x: number, y: number, z: number) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? -1 : cells[(y * sz + z) * sx + x]!);
   const encode = (v: number) => Math.min(255, Math.round(Math.sqrt(Math.max(0, v) / 2) * 255));
-  for (let o = 0; o < b.cells.length; o++) {
-    const c = b.cells[o]!;
+  for (let o = 0; o < cells.length; o++) {
+    const c = cells[o]!;
     if (!c) continue;
     const X = o % sx, Z = Math.floor((o % layer) / sx), Y = Math.floor(o / layer), x = X + mx, y = Y + my, z = Z + mz;
     if (water[c]) {
