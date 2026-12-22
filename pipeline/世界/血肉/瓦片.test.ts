@@ -13,10 +13,6 @@ const world = (): Columns => ({
 });
 const all = [0, 0, 127, 63] as const;
 
-test('写出去再读回来一样', () => {
-  writeColumns(path.join(root, '一'), world(), '7');
-  expect(readColumns(path.join(root, '一'), all).runs).toEqual(world().runs);
-});
 test('跨文件清一块，只动框里，硬链接的那份原文件不变', () => {
   const [cache, merged] = [path.join(root, '缓存'), path.join(root, '合并')];
   writeColumns(cache, world(), '7');

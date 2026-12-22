@@ -10,6 +10,120 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "b27fd580adb8"
     },
+    "音效/block.amethyst_block.hit.1": {
+      "duration": 2.800979,
+      "peakDb": -11.3,
+      "loudness": -36.1,
+      "sha": "68ef949f8218"
+    },
+    "音效/block.amethyst_block.hit.3": {
+      "duration": 2.849729,
+      "peakDb": -11.5,
+      "loudness": -36.9,
+      "sha": "bb10dc0b6e5a"
+    },
+    "音效/block.glass.hit.6": {
+      "duration": 0.609388,
+      "peakDb": -5.5,
+      "loudness": -29.7,
+      "sha": "2b65e1bdb942"
+    },
+    "音效/block.powder_snow.break.2": {
+      "duration": 0.587271,
+      "peakDb": -27.2,
+      "loudness": -43.9,
+      "sha": "920395de91cc"
+    },
+    "音效/block.powder_snow.break.4": {
+      "duration": 0.59125,
+      "peakDb": -20.7,
+      "loudness": -43.3,
+      "sha": "12a5dab48ec7"
+    },
+    "音效/block.wood.break.1": {
+      "duration": 0.5,
+      "peakDb": -1.9,
+      "loudness": -26.3,
+      "sha": "cb6071c83a7f"
+    },
+    "音效/cataclysm.heavy_smash": {
+      "duration": 2.142857,
+      "peakDb": 0.2,
+      "loudness": -10.5,
+      "sha": "1c5319f2ace4"
+    },
+    "音效/cataclysm.remnant_stomp": {
+      "duration": 2.225918,
+      "peakDb": 0.1,
+      "loudness": -12.9,
+      "sha": "91b39392f53b"
+    },
+    "音效/efn.whoosh_heavy_1": {
+      "duration": 1.22,
+      "peakDb": -8.8,
+      "loudness": -23.3,
+      "sha": "95a84facdccc"
+    },
+    "音效/efn.whoosh_light_2": {
+      "duration": 0.97,
+      "peakDb": -9,
+      "loudness": -24.9,
+      "sha": "04d7931e3efd"
+    },
+    "音效/entity.cow.ambient.1": {
+      "duration": 0.88644,
+      "peakDb": -0.2,
+      "loudness": -12.9,
+      "sha": "24acaae2e89c"
+    },
+    "音效/entity.cow.ambient.3": {
+      "duration": 1.375011,
+      "peakDb": -4.4,
+      "loudness": -17.5,
+      "sha": "4c693c4cf382"
+    },
+    "音效/entity.evoker_fangs.attack": {
+      "duration": 0.836417,
+      "peakDb": -1.9,
+      "loudness": -16.1,
+      "sha": "eab1ff10c785"
+    },
+    "音效/entity.ravager.attack.1": {
+      "duration": 0.832604,
+      "peakDb": -0.1,
+      "loudness": -16.1,
+      "sha": "c8664a79f71d"
+    },
+    "音效/entity.ravager.roar.1": {
+      "duration": 2.79975,
+      "peakDb": 0.1,
+      "loudness": -9.6,
+      "sha": "494f5b80fc4c"
+    },
+    "音效/entity.warden.heartbeat.1": {
+      "duration": 1.26225,
+      "peakDb": -1.2,
+      "loudness": -20.9,
+      "sha": "f920fe98e871"
+    },
+    "音效/entity.warden.heartbeat.2": {
+      "duration": 1.381146,
+      "peakDb": -2.1,
+      "loudness": -20.1,
+      "sha": "90d28738336c"
+    },
+    "音效/entity.warden.heartbeat.3": {
+      "duration": 1.271417,
+      "peakDb": -1.1,
+      "loudness": -19.9,
+      "sha": "ef4f0afb84ae"
+    },
+    "音效/entity.warden.heartbeat.4": {
+      "duration": 1.099167,
+      "peakDb": -1.2,
+      "loudness": -19.8,
+      "sha": "0b4e5b512905"
+    },
     "音效/item.elytra.flying": {
       "duration": 10.220333,
       "peakDb": -12.3,
@@ -21,12 +135,6 @@ const soundTable: SoundTable = {
       "peakDb": -8.4,
       "loudness": -26.6,
       "sha": "b28254916701"
-    },
-    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.2": {
-      "duration": 0.411905,
-      "peakDb": -8.1,
-      "loudness": -25.8,
-      "sha": "92e9dcc1f578"
     },
     "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl": {
       "duration": 1.018889,
@@ -40,11 +148,29 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "46a8ca9fb1d7"
     },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.2": {
+      "duration": 0.346145,
+      "peakDb": -7.2,
+      "loudness": -70,
+      "sha": "28884a7910ce"
+    },
     "音效/雪傀儡泰坦/biomancy.flesh_block.break.3": {
       "duration": 0.346145,
       "peakDb": -7.4,
       "loudness": -70,
       "sha": "1de90f9d085e"
+    },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.break.4": {
+      "duration": 0.346145,
+      "peakDb": -7.3,
+      "loudness": -70,
+      "sha": "bb46f0ad1260"
+    },
+    "音效/雪傀儡泰坦/biomancy.flesh_block.hit.1": {
+      "duration": 0.346145,
+      "peakDb": -4.4,
+      "loudness": -70,
+      "sha": "236383a2cef9"
     },
     "音效/雪傀儡泰坦/biomancy.flesh_block.step.1": {
       "duration": 0.230771,
@@ -93,6 +219,12 @@ const soundTable: SoundTable = {
       "peakDb": -1,
       "loudness": -22.8,
       "sha": "7288bb874add"
+    },
+    "音效/雪傀儡泰坦/block.glass.break.3": {
+      "duration": 0.691497,
+      "peakDb": -0.4,
+      "loudness": -19.5,
+      "sha": "062c3175b3ab"
     },
     "音效/雪傀儡泰坦/block.snow.break.2": {
       "duration": 0.437506,
@@ -154,11 +286,11 @@ const soundTable: SoundTable = {
       "loudness": -15.5,
       "sha": "91c99a664d85"
     },
-    "音效/雪傀儡泰坦/entity.warden.sonic_boom.1": {
-      "duration": 4,
-      "peakDb": -1,
-      "loudness": -15.3,
-      "sha": "4bba573e07f6"
+    "音效/雪傀儡泰坦/entity.warden.roar.2": {
+      "duration": 3.274729,
+      "peakDb": -0.3,
+      "loudness": -16.9,
+      "sha": "93cdf2bb795d"
     }
   },
   "lines": {}

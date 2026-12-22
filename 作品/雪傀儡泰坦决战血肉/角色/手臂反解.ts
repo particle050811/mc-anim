@@ -11,6 +11,17 @@ export const unitV = (a: readonly number[], fallback: V3 = [0, 0, 1]): V3 => {
   const l = lengthV(a);
   return l < 1e-6 ? fallback : scaleV(a, 1 / l);
 };
+export const crossV = (a: readonly number[], b: readonly number[]): V3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+/** v 绕 axis（单位向量）转 angle 弧度 */
+export const spinV = (v: readonly number[], axis: readonly number[], angle: number): V3 => {
+  const c = Math.cos(angle), k = dotV(v, axis) * (1 - c);
+  return addV(addV(scaleV(v, c), scaleV(crossV(axis, v), Math.sin(angle))), scaleV(axis, k));
+};
+/** 从单位向量 u 转到 v 的最短转法：转轴和弧度。两头正好相反时绕 spare 转 */
+export const turnBetween = (u: readonly number[], v: readonly number[], spare: V3): { axis: V3; angle: number } => {
+  const n = crossV(u, v), sin = lengthV(n), cos = dotV(u, v);
+  return sin < 0.05 && cos < 0 ? { axis: unitV(across(spare, u), [0, 0, 1]), angle: Math.PI } : { axis: unitV(n), angle: Math.atan2(sin, cos) };
+};
 /** v 里去掉沿 axis（单位向量）的那份 */
 export const across = (v: readonly number[], axis: readonly number[]): V3 => subV(v, scaleV(axis, dotV(v, axis)));
 
