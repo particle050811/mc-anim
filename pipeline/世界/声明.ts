@@ -55,6 +55,8 @@ export type WorldDecl = {
   keepBottom?: boolean;
   /** 烘焙时粗级合并发光优先（烘焙/合并.ts）：露在外面的熔岩、火、萤石……远处不被合成岩石。[bake] glowFirst，不写 false（照 Voxy 原样） */
   glowFirst: boolean;
+  /** 方块表用这部作品换用过的附加表（体素库.ts 的 useBlockTableOf）：世界里有全局表没有的模组方块时写。[bake] tableOf，不写用全局表 */
+  tableOf?: string;
   seed?: string;
   /** 建新世界时写进 server.properties 的 level-type；不写 minecraft:normal（地形模组改的是普通世界，large_biomes 和 Tectonic 互斥） */
   worldType: string;
@@ -231,6 +233,7 @@ export const parseDecl = (text: string, worldName: string, fileName = `${worldNa
       fullHeight,
       ...(bake.keepBottom === true ? { keepBottom: true } : {}),
       glowFirst: bake.glowFirst === true,
+      ...(typeof bake.tableOf === 'string' ? { tableOf: bake.tableOf } : {}),
       seed: d.seed === undefined ? undefined : String(d.seed),
       worldType: typeof d.世界类型 === 'string' ? d.世界类型 : 'minecraft:normal',
       generateStructures: d.generateStructures !== false,

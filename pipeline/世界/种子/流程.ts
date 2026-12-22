@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../../环境/配置.ts';
-import { loadFarVoxelLib } from '../体素库.ts';
+import { loadFarVoxelLib, useBlockTableOf } from '../体素库.ts';
 import { worldSeed } from '../存档.ts';
 import { makeFreshSeedSandbox, makeSeedSandbox } from '../服务端/沙盒.ts';
 import { fetchJar } from '../../取材/取jar.ts';
@@ -57,6 +57,7 @@ export const bakeTiles = async (o: { world: WorldDecl; pack: string; origin: rea
   const staging = newStaging(pack);
   try {
     const start = performance.now();
+    useBlockTableOf(w.tableOf);
     const lib = await loadFarVoxelLib();
     const byRegion = new Map(regions.map((r) => [`${r.rx},${r.rz}`, r]));
     // 和存档源一样只留一排区域及相邻圈，按需解压；生成顺序和线程数都不影响烘焙遍历顺序。

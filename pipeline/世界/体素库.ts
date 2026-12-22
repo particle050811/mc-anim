@@ -5,7 +5,9 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { codeRoot } from '../环境/路径.ts';
-import { registerAssetHook } from '../资产/node资产.ts';
+import { assetJsonTable, registerAssetHook } from '../资产/node资产.ts';
+import { readWorkAssetLock } from '../资产/资产锁.ts';
+import { pickWork } from '../环境/作品.ts';
 import type * as sectionPackModule from '../../engine/voxel/区段包.ts';
 import type * as sectionModule from '../../engine/voxel/区段.ts';
 import type * as sectionDecodeModule from '../../engine/voxel/区段解码.ts';
@@ -46,10 +48,23 @@ export type VoxelLib = { sectionPack: typeof sectionPackModule; sections: typeof
 
 const loadModule = <T>(moduleName: (typeof VOXEL_MODULES | typeof FAR_MODULES)[number]) => import(pathToFileURL(path.join(codeRoot(), 'engine', 'voxel', moduleName)).href) as Promise<T>;
 
+// 写进环境变量：烘焙定稿的工人线程（烘焙/转码工人.ts）各自装一份方块表，照父进程的环境认
+const tableWorkKey = 'ANIM_BLOCK_TABLE_WORK';
+/** 方块表用哪部作品换用过的那张（世界声明 [bake] tableOf；作品的 换用.toml）。模组方块只在附加表里有，用全局表烘会当成空气，粗级里整座肉山都没了。要在头一次装体素库之前调。 */
+export const useBlockTableOf = (work: string | undefined) => {
+  if (!work || process.env[tableWorkKey] === work) return;
+  if (voxelLibCache) throw new Error(`体素库已经装好了，换不成「${work}」的方块表`);
+  process.env[tableWorkKey] = work;
+};
+const chosenTable = () => {
+  const work = process.env[tableWorkKey];
+  return work ? () => assetJsonTable(undefined, readWorkAssetLock(pickWork({ params: work }).root)) : undefined;
+};
+
 let voxelLibCache: Promise<VoxelLib> | undefined;
 export const loadVoxelLib = () =>
   (voxelLibCache ??= (async () => {
-    registerAssetHook();
+    registerAssetHook(chosenTable());
     const [sectionPack, section, sectionDecoder, generator, biomeColor, blockTable] = await Promise.all([loadModule<typeof sectionPackModule>('区段包.ts'), loadModule<typeof sectionModule>('区段.ts'), loadModule<typeof sectionDecodeModule>('区段解码.ts'), loadModule<typeof generateModule>('生成.ts'), loadModule<typeof biomeColorModule>('群系色.ts'), loadModule<typeof blockTableModule>('真实方块表.ts')]);
     const knowledge: BlockKnowledge = {
       voxelValue: blockTable.voxelFromState,
