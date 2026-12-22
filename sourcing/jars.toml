@@ -1040,17 +1040,6 @@
 "purpose" = "基地：万能管道、能量管道"
 
 [["mods"]]
-"id" = "fluxnetworks"
-"displayName" = "通量网络 Flux Networks"
-"file" = "FluxNetworks-1.20.1-7.2.1.15.jar"
-"version" = "FluxNetworks-1.20.1-7.2.1.15"
-"dest" = "缓存/mods/FluxNetworks-1.20.1-7.2.1.15.jar"
-"sha256" = "8d24f39b6e1b2d83426a28a62ae0b65294b7e6e925e39a26b62f8ae077f54a89"
-"sha1" = "65cea2d3da2a6d6fd274ef1dad37a516466be22c"
-"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
-"purpose" = "基地：通量控制器、储存器"
-
-[["mods"]]
 "id" = "enderio"
 "displayName" = "末影接口 Ender IO"
 "file" = "EnderIO-1.20.1-6.2.7-beta-all.jar"

@@ -382,8 +382,10 @@ export const furnishHall = (b: Builder) => {
   lay(15, -2, state('handcrafted:terracotta_cup', { facing: 'south', pieces: 1, waterlogged: false }), 1);
   // 工作台一排：设计桌、神化的宝石台、钟
   for (const [x, z, s] of [[12, -8, 'apotheosis:reforging_table'], [13, -8, 'apotheosis:salvaging_table'], [14, -8, state('apotheosis:gem_cutting_table', { facing: 'south' })], [15, -8, 'mysticalagriculture:tinkering_table'], [16, -8, 'thermal:tinker_bench'], [17, -8, state('supplementaries:clock_block', { facing: 'south', two_faced: false })]] as const) put(x, 0, z, s);
-  // 储电：通量网络、致密的末影电池，摆成一小堆
-  for (const [x, dy, z, s] of [[13, 0, -13, 'fluxnetworks:flux_controller'], [14, 0, -13, 'fluxnetworks:gargantuan_flux_storage'], [15, 0, -13, 'fluxnetworks:gargantuan_flux_storage'], [14, 1, -13, 'fluxnetworks:gargantuan_flux_storage'], [16, 0, -13, 'enderio:travel_anchor']] as const) put(x, dy, z, s);
+  // 储电：三台能量立方，电缆在楼板里（机器.ts）；旁边一块旅行锚
+  for (const [x, s] of [[14, own('energy_cube_ultimate')], [15, own('energy_cube_ultimate')], [16, own('energy_cube_ultimate')], [12, 'enderio:travel_anchor']] as const) put(x, 0, -13, s);
+  // 翻过黑色主干的那两格电缆露在地板上，铺地毯盖住
+  for (const z of [-7, -6]) put(16, 0, z, 'minecraft:brown_carpet');
   // 西夹层：熔炉一排、工具柜、通用机械的零散件
   const furnaces = ['iron', 'gold', 'diamond', 'emerald', 'obsidian', 'netherite', 'allthemodium', 'vibranium', 'unobtainium'];
   furnaces.forEach((n, i) => put(-19 + i, 0, -9, state(`ironfurnaces:${n}_furnace`, { facing: 'south', jovial: 0, lit: true, type: 0 })));

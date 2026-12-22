@@ -353,6 +353,8 @@ const buildMekanism = (b: Builder, lines: Lines) => {
   lines.run(waterPipe, [-20, 3, 5], [x, 3, 5], [x, y - 1, 5]);
   lines.run(dense('gray'), [-1, 12, -14], [-8, 12, -14], [-8, 11, -14], [x - 2, 11, -14], [x - 2, y + 1, -14], [x - 1, y + 1, -14]);
   lines.run(dense('light_gray'), [-2, 11, -12], [-6, 11, -12], [-6, 11, -7], [x - 2, 11, -7], [x - 2, y + 1, -7], [x - 1, y + 1, -7]);
+  // 改装站的电：贴着二楼楼板底下过去，从地板里钻上来接它的背面
+  lines.run(powerCable, [x, m - 1, 4], [-18, m - 1, 4], [-18, m - 1, -5], [-18, y, -5]);
   // 制气：电解分离器出氧，两台化学灌注器出氯化氢和硫酸，各走一根加压管道回罐
   b.part = '制气（夹层西）';
   const row: [number, string][] = [[-20, 'electrolytic_separator'], [-18, 'chemical_infuser'], [-17, 'electrolytic_separator'], [-15, 'chemical_infuser'], [-14, 'chemical_infuser'], [-13, 'rotary_condensentrator']];
@@ -374,6 +376,8 @@ const buildMixedLine = (b: Builder, lines: Lines) => {
   const x = 22, y = m + 1, z0 = -18, z1 = 3;
   wallRack(b, lines, { x, y, z0, z1, facing: 'west', machine: (i, level) => (i < 11 ? (level === 0 ? thermalLine[i]! : upperLine[i]!) : foregoing[(i - 11) * 2 + level]!), back: feeder.provider, trunk: (z) => (z <= -8 ? 'white' : 'black'), pipe: powerCable });
   lines.run(powerCable, [x, 2, 2], [x, 2, 4], [x, y + 1, 4], [x, y + 1, z1]);
+  // 工具台、储电的电：楼板底下往北，碰到黑色主干从地板里翻过去，再从正下方接上
+  lines.run(powerCable, [x, m - 1, 4], [16, m - 1, 4], [16, m - 1, -6], [16, m, -6], [16, m, -8], [16, m - 1, -8], [16, m - 1, -13], [16, m, -13], [14, m, -13]);
   lines.run(dense('white'), [1, 12, -14], [8, 12, -14], [8, 11, -14], [x + 2, 11, -14], [x + 2, y + 1, -14], [x + 1, y + 1, -14]);
   lines.run(dense('black'), [2, 11, -12], [6, 11, -12], [6, 11, -7], [x + 2, 11, -7], [x + 2, y + 1, -7], [x + 1, y + 1, -7]);
 };

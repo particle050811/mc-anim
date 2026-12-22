@@ -2,7 +2,7 @@
 // 频道规则照 AE2 15.3.4 反编译的节点标志：接口、样板供应器、驱动器、终端、总线、无线访问点各占 1 个频道；合成 CPU、装配矩阵（ExtendedAE）、量子计算机（AdvancedAE）
 // 整座占 1 个；分子装配室、能源元件不占；量子环能过 32 个。封包机、解包机、封包供应器各占 1 个，终焉封包合成器只连网不占（PackagedAvaritia）。
 // 用电用水：无尽贪婪 1.4.5 的收集器和压缩机不用电、能按面主动往外吐；热力的有机灌注器要电也要水；HNN 两种机器、封包合成那几样要电。
-// HNN 5.3.3 两种机器自己不进不出，背后贴接口没用，得装总线。通用机械 10.4 的激光发射器、电动泵只从背面收电，泵从正下方抽、往正上方吐，中子活化器头顶要见天（都反编译核过）。
+// HNN 5.3.3 两种机器自己不进不出，背后贴接口没用，得装总线。通用机械 10.4 的激光发射器、电动泵、改装站只从背面收电，泵从正下方抽、往正上方吐，中子活化器头顶要见天（都反编译核过）。
 import { type Dir, idOf, opposite, propsOf } from './搭建.ts';
 
 export type Resource = 'power' | 'fluid' | 'gas' | 'item';
@@ -57,6 +57,8 @@ const exact: Record<string, Device> = {
   'mekanism:dynamic_valve': { name: '动态储罐阀', ports: { fluid: 'store' }, needs: ['water'], body: /^mekanism:(dynamic_|structural_glass)/ },
   'mekanism:electric_pump': { name: '电动泵', ports: { power: 'in', fluid: 'out' }, only: { power: 'back', fluid: 'top' }, needs: ['power', 'intake'] },
   'mekanism:laser': { name: '激光发射器', ports: { power: 'in' }, only: { power: 'back' }, needs: ['power'] },
+  'mekanism:modification_station': { name: '通用机械 改装站', ports: { power: 'in' }, only: { power: 'back' }, needs: ['power'] },
+  'thermal:tinker_bench': { name: '热力 工具台', ports: { power: 'in' }, needs: ['power'] },
   'mekanism:induction_port': { name: '感应矩阵端口', ports: { power: 'store' }, needs: ['power'], body: /^mekanism:(induction_|structural_glass)/ },
   'mekanism:electrolytic_separator': { name: '通用机械 电解分离器', ports: { power: 'in', fluid: 'in', gas: 'out' }, needs: ['power', 'water'] },
   'mekanism:chemical_oxidizer': { name: '通用机械 化学氧化机', ports: { power: 'in', item: 'in', gas: 'out' }, needs: ['power', 'feed'] },

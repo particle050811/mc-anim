@@ -1030,16 +1030,16 @@
 [["sourcing"]]
 "displayName" = "方块附加-酒狐不放水"
 "work" = "酒狐不放水"
-"requires" = ["client-1.20.1", "ae2", "expatternprovider", "advanced_ae", "avaritia", "packagedauto", "packagedavaritia", "mekanism", "mekanismgenerators", "thermal_expansion", "thermal_core", "thermal_foundation", "hostilenetworks", "pipez", "fluxnetworks", "enderio", "industrialforegoing", "ironfurnaces", "bigreactors", "functionalstorage", "mysticalagriculture", "goety", "ars_nouveau", "botania", "apotheosis", "touhoulittlemaid", "youkaishomecoming", "farmersdelight", "mcwlights", "handcrafted", "twigs", "cookingforblockheads", "supplementaries", "quark", "create", "tconstruct"]
+"requires" = ["client-1.20.1", "ae2", "expatternprovider", "advanced_ae", "avaritia", "packagedauto", "packagedavaritia", "mekanism", "mekanismgenerators", "thermal_expansion", "thermal_core", "thermal_foundation", "hostilenetworks", "pipez", "enderio", "industrialforegoing", "ironfurnaces", "bigreactors", "functionalstorage", "mysticalagriculture", "goety", "ars_nouveau", "botania", "apotheosis", "touhoulittlemaid", "youkaishomecoming", "farmersdelight", "mcwlights", "handcrafted", "twigs", "cookingforblockheads", "supplementaries", "quark", "create", "tconstruct"]
 "publicVersion" = "不提取"
 "visibility" = "发布"
 "steps" = [
   ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/酒狐基地方块包.py",
     "--状态表", "{脚本}/../方块状态/酒狐不放水-基地.txt",
-    "--jar", "{jar:client-1.20.1,ae2,expatternprovider,advanced_ae,avaritia,packagedauto,packagedavaritia,mekanism,mekanismgenerators,thermal_expansion,thermal_core,thermal_foundation,hostilenetworks,pipez,fluxnetworks,enderio,industrialforegoing,ironfurnaces,bigreactors,functionalstorage,mysticalagriculture,goety,ars_nouveau,botania,apotheosis,touhoulittlemaid,youkaishomecoming,farmersdelight,mcwlights,handcrafted,twigs,cookingforblockheads,supplementaries,quark,create,tconstruct}",
+    "--jar", "{jar:client-1.20.1,ae2,expatternprovider,advanced_ae,avaritia,packagedauto,packagedavaritia,mekanism,mekanismgenerators,thermal_expansion,thermal_core,thermal_foundation,hostilenetworks,pipez,enderio,industrialforegoing,ironfurnaces,bigreactors,functionalstorage,mysticalagriculture,goety,ars_nouveau,botania,apotheosis,touhoulittlemaid,youkaishomecoming,farmersdelight,mcwlights,handcrafted,twigs,cookingforblockheads,supplementaries,quark,create,tconstruct}",
     "--出", "包/酒狐基地.jar", "--取自", "包/取自.json"],
   ["uv", "run", "-q", "--with", "pillow==13.0.0", "python", "{脚本}/关键帧方块.py",
-    "--jar", "{jar:client-1.20.1},包/酒狐基地.jar,{jar:ae2,expatternprovider,advanced_ae,avaritia,packagedauto,packagedavaritia,mekanism,mekanismgenerators,thermal_expansion,thermal_core,thermal_foundation,hostilenetworks,pipez,fluxnetworks,enderio,industrialforegoing,ironfurnaces,bigreactors,functionalstorage,mysticalagriculture,goety,ars_nouveau,botania,apotheosis,touhoulittlemaid,youkaishomecoming,farmersdelight,mcwlights,handcrafted,twigs,cookingforblockheads,supplementaries,quark,create,tconstruct}",
+    "--jar", "{jar:client-1.20.1},包/酒狐基地.jar,{jar:ae2,expatternprovider,advanced_ae,avaritia,packagedauto,packagedavaritia,mekanism,mekanismgenerators,thermal_expansion,thermal_core,thermal_foundation,hostilenetworks,pipez,enderio,industrialforegoing,ironfurnaces,bigreactors,functionalstorage,mysticalagriculture,goety,ars_nouveau,botania,apotheosis,touhoulittlemaid,youkaishomecoming,farmersdelight,mcwlights,handcrafted,twigs,cookingforblockheads,supplementaries,quark,create,tconstruct}",
     "--基", "基/方块表.json", "基/方块表.png",
     "--自制包", "包/酒狐基地.jar", "包/取自.json",
     "--状态表", "{脚本}/../方块状态/酒狐不放水-基地.txt",
