@@ -5,7 +5,7 @@ import { SnowGolem } from '../../角色/雪傀儡.tsx';
 import { Ink } from '../../手书/画布.tsx';
 import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
 import { beatSquash, sway } from '../../手书/摆动.ts';
-import { checkShots, spot } from './镜头表.ts';
+import { checkShots, spot, titanAt } from './镜头表.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 
@@ -34,8 +34,8 @@ const pictures: Record<string, ShotPicture> = {
     content: ({ clock }) => {
       const a = sway(clock.film);
       return (
-        <Ink id={5} weight={1} reach={8} unit={24}>
-          <SnowGolem at={[spot[0] + 30, spot[1] + 20, spot[2] - 2]} yaw={200} scale={24} pose={{ roll: [a * 4, a * 3, a * 2] }} />
+        <Ink id={5} weight={1} reach={8} unit={16}>
+          <SnowGolem at={titanAt} yaw={-14} scale={25.6} pose={{ roll: [a * 3, a * 2, a * 2], pitch: [-3, -2, 6], left: { raise: 30, swing: 10 }, right: { raise: -20, swing: 10 } }} />
         </Ink>
       );
     },
