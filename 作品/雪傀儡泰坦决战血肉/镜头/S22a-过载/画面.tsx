@@ -8,6 +8,7 @@ import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { IceLance } from '../../冰雪/雪阵.tsx';
 import { battleMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { allLit, spot } from '../主角.tsx';
 import { lanceDir, shaftScale, shaftTip } from '../S21b-贯穿/动作.ts';
@@ -24,6 +25,7 @@ const picture: ShotPicture = {
     return (
       <>
         <SnowRamp />
+        <FleshBody film={film} stage="battle" pulse={0.55 + 0.8 * s} ribs={0.4 * s} />
         <FangCrown film={film} at={battleMountain.seat} yaw={crownYaw + 5 * ram} bow={lerp(-4, 0, settle) + 6 * push - 8 * ram} roll={lerp(10, 0, settle) - 3 * ram} split={lerp(1.1, 0.35 + 0.4 * s, settle)} surge={s} open={1.12 - 0.2 * ram} pupil={0.5} fangsLost={linearstep(0.1, 1.3, sec) * 9 + 4 * linearstep(0, 0.35, film - ramAt)} flare={6 + 10 * s + 10 * ram} gaze={[-12, -4]} />
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAt(film)} damage={{ chest: 1 }} cracked={0.5 + 0.4 * s + 0.4 * linearstep(0, 0.1, film - ramAt)} ember={spot(1.2, '#ff5ac0')} glow={allLit(0.9 + 0.3 * ram)} crumbs={{ film, count: 12, wind: [-9, 0] }} />
         {shatter < 0 && <IceLance tip={shaftTip(film)} dir={lanceDir} scale={shaftScale} glow={0.2} />}

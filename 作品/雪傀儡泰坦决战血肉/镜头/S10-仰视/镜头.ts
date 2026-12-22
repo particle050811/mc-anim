@@ -7,7 +7,7 @@ import { mixLook } from '../../手书/布光.ts';
 import { accent, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, hitPulse } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
-import { mountainDusk } from '../S09-血肉巨山/镜头.ts';
+import { bodyDusk, mountainDusk } from '../S09-血肉巨山/镜头.ts';
 
 /** 对上眼、往下探头、顶回来的那几拍 */
 export const [meetBeat, loomBeat, standBeat] = [beatAt(10, 2), beatAt(10, 3), beatAt(10, 4)];
@@ -30,6 +30,7 @@ export default defineShot({
           // 主光太强南瓜会从橙冲成黄
           sun: { strength: 0.8 },
           grade: { vignette: 0.5 },
+          ...bodyDusk,
           lamps: [
             // 主角身上的光和对峙几镜一样：贴着背后下方的白光把雪身推到近白，南瓜底下亮、顶上暗
             { pos: [hx + 0.1, -1.6, 0.35], radius: 3.4, color: '#fff4e4', strength: 3.2, wrap: 0.2 },

@@ -18,7 +18,7 @@ export default defineShot({
   frame: (clock) => {
     const look = battleLook(clock.film, 170, {
       sun: mountainSun,
-      lamps: [{ pos: [cx - 26, -30, cz - 4], radius: 60, color: '#ff4fa6', strength: 1, wrap: 0.3, glow: 0.6 }, { pos: [cx - 92, -66, cz - 40], radius: 124, color: '#cfe4ff', strength: 1.5, wrap: 0.1 }, ...mountainLamps(0.7)],
+      lamps: [{ pos: [cx - 26, -30, cz - 4], radius: 60, color: '#ff4fa6', strength: 1, wrap: 0.3, glow: 0.6 }, { pos: [cx - 92, -66, cz - 40], radius: 124, color: '#cfe4ff', strength: 1.5, wrap: 0.1 }, ...mountainLamps(clock.film, 0.7)],
       rays: { amount: 0.5, center: [0.6, 0.4], color: '#ffffff', inner: 0.66, seed: Math.floor(clock.sec / 0.3245) + 20 },
       ink: { fadeFrom: 160, fadeTo: 520 },
     }, 0.75);

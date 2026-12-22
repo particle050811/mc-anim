@@ -7,6 +7,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { aimPath, crawlPath, pointPath, Tentacle } from '../../血肉/触手.tsx';
 import { allLit, eyeBeat } from '../主角.tsx';
 import { looseAt, pullAt, titanAct } from './动作.ts';
@@ -25,6 +26,7 @@ const picture: ShotPicture = {
     <>
       <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAct(film, stand)} glow={allLit(eyeBeat(film) + 0.5 * Math.max(0, pull))} crumbs={{ film, wind: [6, 0] }} />
       <IceRing center={[-2, 0, 31]} aim={[battleMountain.base[0] - 20, 0, 74]} film={film} pull={pull} sec={sec - 0.06} loose={film - looseAt} />
+      <FleshBody film={film} stage="battle" watch={[0, 0, 40]} />
       {throwers.map(([angle, height, high, phase], i) => (
         <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6, 2]} cell={1.6} tip="acid" acid={10} path={aimPath(film, on(angle, height, -6), [4, 0, 34], { height: high, cell: 1.6, phase, strike: 0.24 * (1 - pull) })} belly={[0.2, 1, 0]} />
       ))}

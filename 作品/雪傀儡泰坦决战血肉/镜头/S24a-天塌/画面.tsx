@@ -15,6 +15,7 @@ import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import { stages } from '../../地点/舞台表.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { allLit, spot } from '../主角.tsx';
 import { SnowRamp } from '../雪坡.tsx';
@@ -74,6 +75,7 @@ const picture: ShotPicture = {
         <SnowRamp />
         <RampTail />
         <FrostCap />
+        <FleshBody film={film} stage="battle" pulse={0.12} frost={0.8} line={0.4} />
         <FangCrown film={film} at={seat} yaw={crownYaw + 16 * jerk} bow={4 * grip - 16 * pull} roll={13 * jerk} split={0.45} ruin={1} ruinSide={1} open={0.7} fangsLost={14} frost={1} frostFrom={[-0.8, -0.5, 0.3]} gaze={[-14, 0]} glow={0.9} flare={10 * pull} />
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={held} damage={{ broken: true, chest: 0.5 }} cracked={1.5} glow={{ ...allLit(0.8), crack: spot(0.6) }} />
         <SkyFunnel center={[cx, cy + 14, cz + 66 - 36 * press]} film={film} height={130} mouth={240} neck={12} close={0.2 + 0.4 * press} />

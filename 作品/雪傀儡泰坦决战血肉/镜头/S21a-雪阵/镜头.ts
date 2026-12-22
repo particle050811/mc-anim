@@ -34,7 +34,7 @@ export default defineShot({
           sun: mountainSun,
           lamps: [
             { pos: sigilAt, radius: 150, color: '#8fdcff', strength: 1 + 0.9 * hitPulse(film, lanceBeats.out, 0.2) + 1.2 * fall, wrap: 0.3, glow: 0.4 },
-            ...mountainLamps(0.8),
+            ...mountainLamps(film, 0.8),
           ],
           rays: { amount: 0.55 * Math.max(hitPulse(film, lanceBeats.out, 0.16), fall), center: [0.53, 0.38], color: '#e2f6ff', inner: 0.62, seed: Math.floor(clock.sec / 0.3245) + 50 },
           // 远山不描边，角上那座描出来像一顶帐篷

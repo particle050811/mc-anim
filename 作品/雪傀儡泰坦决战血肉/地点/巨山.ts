@@ -4,7 +4,7 @@ import { deg, rad } from '@engine/core/数学.ts';
 import type { Look } from '../手书/布光.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
 import { offStage, stageDir } from '../手书/舞台.ts';
-import { mountainRadius } from './山面.ts';
+import { mountainRadius } from './肌理.ts';
 import { mountain, stages } from './舞台表.ts';
 
 export type StageName = keyof typeof stages;

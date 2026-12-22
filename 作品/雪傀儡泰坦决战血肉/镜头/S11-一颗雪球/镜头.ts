@@ -7,7 +7,7 @@ import { mixLook } from '../../手书/布光.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, hitPulse } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
-import { mountainDusk } from '../S09-血肉巨山/镜头.ts';
+import { bodyDusk, mountainDusk } from '../S09-血肉巨山/镜头.ts';
 
 /** 镜内切到巨眼的时刻 */
 export const eyeCut = beatAt(11, 2);
@@ -38,6 +38,7 @@ export default defineShot({
         cam: liveCam({ pos: [hx - 0.75, -2.75, 0.55], tgt: [hx - 0.95, 0, 1.95], lens: 23 }, clock.k, clock.film, { punch: 0, push: 0.35, hits: [release], shake: 0.09, shakeSec: 0.12 }),
         look: flashIn(
           mixLook(mountainDusk, {
+            ...bodyDusk,
             sun: { strength: 0.8 },
             grade: { vignette: 0.5 },
             lamps: [

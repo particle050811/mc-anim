@@ -8,6 +8,7 @@ import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { battleMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { Beam } from '../../血肉/光束.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { allLit, eyeBeat, spot } from '../主角.tsx';
 import { SnowRamp } from '../雪坡.tsx';
@@ -23,6 +24,7 @@ const picture: ShotPicture = {
     return (
       <>
         <SnowRamp />
+        <FleshBody film={film} stage="battle" bristle={14 * hit} />
         <FangCrown film={film} at={battleMountain.seat} yaw={-52 + 6 * hit} bow={8 * fire - 9 * hit} roll={4 * hit} gaze={[-10, -8]} open={1.05 + 0.12 * fire - 0.25 * hit} flare={4 + 10 * fire + 16 * hit} />
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={pose} damage={{ chest: lerp(0.15, 1, k) }} ember={spot(1, '#ff5ac0')} glow={allLit(eyeBeat(film) + 0.35 * hit)} crumbs={{ film, count: 14, wind: [-6, 0] }} />
         <Beam film={film} from={[cx - 11, -9, cz]} to={chest} width={lerp(4.8, 3.3, clamp01((film - stepHit) / 0.12)) + 1.6 * fire} power={clamp01(0.15 + sec / 0.2)} />

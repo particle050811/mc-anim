@@ -8,6 +8,7 @@ import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { UprootedSpruce } from '../../血肉/拔树.tsx';
 import { crawlPath, grabHold, grabPath, pointPath, slamPath, spasmPath, Tentacle, type GrabOptions } from '../../血肉/触手.tsx';
@@ -40,7 +41,8 @@ const act = (film: number): TitanPose => {
 const strike = { length: 118, cell: 1.8, onto: [[70, 16, 74], [44, 6, 58], [22, -2, 46]] as V3[], lift: start + 0.26, hit: beat };
 /** 右边山脚的一棵云杉 */
 const tree: GrabOptions = { length: 104, cell: 1.8, thick: 3.4, from: on(-70, 6, 12), to: [bx + 74, -66, 104], girth: 2.6, grip: start + 0.2, lift: beat, shake: [beatAt(18, 2.6)], tilt: 34 };
-const crawl = { length: 92, cell: 1.8, route: [on(-140, 128, -8), on(-141, 116, 3), on(-146, 92, 3), on(-152, 66, 3), on(-158, 42, 3), on(-163, 20, 3)], out: [-0.86, -0.5, 0.1] as V3, start, beats: 2, from: 0.42, to: 1, arch: 6 };
+/** 从肋骨底下钻出来往泰坦那边爬，不挡胸口 */
+const crawl = { length: 60, cell: 1.8, route: [on(-138, 64, -9), on(-138, 57, 3), on(-141, 44, 3.4), on(-147, 30, 3.4), on(-154, 16, 3.4), on(-160, 5, 3.4)], out: [-0.86, -0.5, 0.1] as V3, start, beats: 2, from: 0.34, to: 1, arch: 5 };
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
@@ -48,6 +50,7 @@ const picture: ShotPicture = {
     return (
       <>
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={act(film)} glow={allLit(eyeBeat(film))} />
+        <FleshBody film={film} stage="battle" watch={[0, 0, 40]} />
         <FangCrown film={film} at={seat} yaw={-52} bow={14 + 8 * lash} gaze={[-10, -20]} glow={1.4} flare={16 * lash} />
         <Tentacle film={film} ink={20} seed={3} radius={[7.6, 1.6]} cell={1.8} path={slamPath(film, on(168, 86, -7), strike)} belly={[-0.6, 0, -1]} />
         <Tentacle film={film} ink={21} seed={4} radius={[6, 1.7]} cell={1.8} path={grabPath(film, on(-52, 62, -7), tree)} belly={[0.4, -0.6, -1]} />

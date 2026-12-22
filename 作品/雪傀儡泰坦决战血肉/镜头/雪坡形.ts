@@ -3,7 +3,7 @@
 import { clamp01, deg, lerp, smoothstep } from '@engine/core/数学.ts';
 import { fbm, simplex2 } from '@engine/core/噪声.ts';
 import { battleMountain } from '../地点/巨山.ts';
-import { mountainRadius } from '../地点/山面.ts';
+import { mountainRadius } from '../地点/肌理.ts';
 import { stages } from '../地点/舞台表.ts';
 import { pressAt } from './S20b-光束/镜头.ts';
 

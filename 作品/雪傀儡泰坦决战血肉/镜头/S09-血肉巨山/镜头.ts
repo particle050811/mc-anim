@@ -1,15 +1,16 @@
 // S09 血肉巨山：大全景。整座肉山就是原始血肉泰坦，山顶一圈獠牙、一只独眼。主角在画面下方只有米粒大。和 S25 同一个机位。
 // 第 1 拍眼睛的光从左扫过全场，第 2 拍钉在主角身上；第 3 拍山腰的孔洞喷孢子，第 4 拍獠牙一齐张开。
 import type { V3 } from '@engine/core/坐标.ts';
-import { easeInOutCubic, lerp, rad } from '@engine/core/数学.ts';
+import { easeInOutCubic, lerp } from '@engine/core/数学.ts';
 import { groundUnder } from '../../地点/脚下.ts';
 import { mountainHeave, mountainOn, onMountain } from '../../地点/巨山.ts';
+import { vents } from '../../地点/肌理.ts';
 import { fleshLand, stages, wideKnoll } from '../../地点/舞台表.ts';
-import { mixLook, redDark, type Look } from '../../手书/布光.ts';
+import { mixLook, redDark, type DeepPartial, type Look } from '../../手书/布光.ts';
 import { accent, flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, beatPulse, hitPulse } from '../../手书/节拍.ts';
 import { defineShot, type ShotClock } from '../../手书/镜头.ts';
-import { ventLamp } from '../../血肉/灯.ts';
+import { heartLamp, ventLamp } from '../../血肉/灯.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */
 export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 92], lens: 21 }, clock.k, clock.film, { punch: 0.012, push });
@@ -27,17 +28,11 @@ export const mountainDusk: Look = mixLook(redDark, {
   bloom: { strength: 0.8, threshold: 0.85 },
 });
 
-/** 山腰的孔洞：方位、离山脚多高、多大、哪一刻喷。左肩第 3 拍，右肩反拍，左脚第 4 拍；最后一个只亮不喷 */
-export const ventSpots = [
-  { angle: -124, height: 112, size: 6, burst: beatAt(9, 3) },
-  { angle: -54, height: 98, size: 6.6, burst: beatAt(9, 3.5) },
-  { angle: -134, height: 46, size: 5.4, burst: beatAt(9, 4) },
-  { angle: -78, height: 66, size: 6, burst: undefined },
-] as const;
-/** 从山面往外 out 米的那一点 */
-export const ventPoint = (v: (typeof ventSpots)[number], out: number): V3 => onMountain('wide', v.angle, v.height, out);
-/** 洞口朝外、微微朝上 */
-export const ventOut = (v: (typeof ventSpots)[number]): V3 => [Math.cos(rad(v.angle)), Math.sin(rad(v.angle)), 0.4];
+/** 看得见整个身子的镜头再叠这一层：背光那半边留着紫，看得见一束束肌肉，右后的冷光给每束勾一道边 */
+export const bodyDusk = { shade: { strength: 0.38 }, kick: { strength: 0.42 } } satisfies DeepPartial<Look>;
+
+/** 山身上四个孔洞（肌理.ts 的 vents）哪一刻喷孢子：左肩第 3 拍，右肩反拍，左脚第 4 拍；最后一个只亮不喷 */
+export const ventBursts = [beatAt(9, 3), beatAt(9, 3.5), beatAt(9, 4), undefined] as const;
 
 const { crown } = mountainOn('wide');
 /** 右坡外面、偏后的一盏大灯 */
@@ -63,8 +58,7 @@ export default defineShot({
       look: flashIn(
         mixLook(mountainDusk, {
           heave: mountainHeave('wide', clock.film, 10, 1.4),
-          // 山在两百米外，雾和环境光再抬一点，背光那半边就又成一片匀的红
-          shade: { strength: 0.15 },
+          ...bodyDusk,
           fog: { max: 0.2 },
           lamps: [
             { pos: [x, y - 2, z + 5], radius: 17, color: '#ff4fc8', strength: 2.6 + 1.6 * held, wrap: 0.4 },
@@ -72,7 +66,9 @@ export default defineShot({
             // 右坡的冷边、獠牙冠自己那只眼睛照亮的牙
             { pos: rimLight, radius: 72, color: '#b4a0ff', strength: 1.9, wrap: 0.45 },
             { pos: [crown[0], crown[1] - 30, crown[2] - 4], radius: 40, color: '#ff62c8', strength: 1.5, wrap: 0.3 },
-            ...ventSpots.map((v) => ventLamp(ventPoint(v, v.size), v.size, 0.45 + 0.85 * beatPulse(clock.film, 4) + (v.burst === undefined ? 0 : 1.6 * hitPulse(clock.film, v.burst, 0.3)))),
+            heartLamp('wide', clock.film),
+            // 最多八盏，只亮不喷的那个孔洞不给灯
+            ...vents.slice(0, 3).map((v, i) => ventLamp(onMountain('wide', v.turn - stages.wide.heading, v.height, v.size), v.size, 0.45 + 0.85 * beatPulse(clock.film, 4) + (ventBursts[i] === undefined ? 0 : 1.6 * hitPulse(clock.film, ventBursts[i], 0.3)))),
           ],
           grade: { exposure: 1 + 0.12 * accent(clock.film) },
         }),

@@ -7,6 +7,7 @@ import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { FrostRays, IceBurst } from '../../冰雪/碎冰.tsx';
 import type { ShotPicture } from '../../手书/放映.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { coilPath, Tentacle } from '../../血肉/触手.tsx';
 import { allLit, eyeBeat, spot } from '../主角.tsx';
 import { boundAt, breakAt, squeezeAt, stand, titanAt } from './动作.ts';
@@ -25,6 +26,7 @@ const picture: ShotPicture = {
     return (
       <>
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAt(film)} glow={{ ...allLit(lit), mouth: spot(lit * lerp(0.7, 1.15, freed)) }} crumbs={{ film, wind: [6, 0], count: burst > 0 ? 14 : 8 }} />
+        <FleshBody film={film} stage="battle" watch={[0, 0, 40]} />
         <Tentacle film={film} ink={20} seed={11} radius={[2.9, 1]} cell={1.1} spikes={0.7} freeze={linearstep(0.1, 1.3, sec) * 0.62} path={coilPath(film, [70, 10, 2], { from: on(body.lower, [0, 0, 8.5]), to: on(body.lower, [0, 0, 16.5]), radius: 12.4 - 0.5 * squeeze }, { thick: 2, turns: 1.35, start: 20, cell: 1.1, grip: 0.03 })} belly={[-1, 0, 0]} />
         <Tentacle film={film} ink={21} seed={12} radius={[2.4, 0.8]} cell={1} spikes={0.7} freeze={linearstep(0, 1.1, sec) * 0.7} path={coilPath(film, [66, 30, 22], { from: on(body.upper, [0, 0, 1.6]), to: on(body.upper, [0, 0, 6.4]), radius: 9.9 - 0.4 * squeeze }, { thick: 1.6, turns: 1.15, start: 60, cell: 1, grip: 0.03 })} belly={[-1, 0, 0]} />
         <Tentacle film={held} ink={22} seed={13} radius={[2.5, 0.8]} cell={0.9} spikes={0.6} freeze={linearstep(0.02, 0.6, sec)} shatter={shatter} path={coilPath(held, [62, -20, 0], { from: wrist, to: elbow, radius: 1.5 }, { thick: 1.3, turns: 2.1, start: 250, cell: 0.9, grip: 0.03 })} belly={[-1, 0, 0]} />

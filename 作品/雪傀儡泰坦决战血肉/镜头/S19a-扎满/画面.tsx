@@ -9,6 +9,7 @@ import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
 import { BoneSpikes } from '../../血肉/骨刺.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { slamPath, spasmPath, Tentacle } from '../../血肉/触手.tsx';
 
@@ -37,6 +38,7 @@ const picture: ShotPicture = {
     const push = easeOutCubic(clamp01((film - beatAt(19, 2)) / 0.1));
     return (
       <>
+        <FleshBody film={film} stage="battle" bristle={16 * push} />
         <FangCrown film={film} at={battleMountain.seat} yaw={-52} gaze={[-10, -12]} flare={8 + 6 * push} />
         <IceHits hits={hits} sec={sec + 0.05} push={push} frost={0.45 + 0.35 * easeOutCubic(sec / 0.5) + 0.2 * push} snap={snap} film={film} />
         {hits.map((h, i) => i % 2 === 0 && <IceBurst key={i} at={h.at} sec={sec + 0.04 - h.delay!} dir={h.normal!} spread={0.7} count={34} speed={[14, 60]} size={[0.4, 2.4]} from={2} seed={i + 3} gravity={10} />)}

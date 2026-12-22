@@ -8,6 +8,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { battleMountain } from '../../地点/巨山.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { allLit, spot } from '../主角.tsx';
 import { SnowRamp } from '../雪坡.tsx';
@@ -24,6 +25,7 @@ const picture: ShotPicture = {
       <>
         <SnowRamp />
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={pose} damage={{ broken: true }} cracked={1.9} ember={spot(1, '#ff7ac8')} glow={{ ...allLit(lit, '#bff3ff'), crack: spot(1.2, '#c9f5ff') }} crumbs={{ film, count: 16, kick: 1.6 }} />
+        <FleshBody film={film} stage="battle" pulse={0.3 + 0.2 * wake} />
         <FangCrown film={film} at={battleMountain.seat} yaw={-52} bow={-10 * (1 - linearstep(0, 0.5, sec)) + 5 * wake} roll={6 * linearstep(0.05, 0.6, sec)} split={0.6} ruin={lerp(0.72, 1, linearstep(0, 0.6, sec))} ruinSide={1} open={0.35 + 0.35 * linearstep(0.35, 0.6, sec) + 0.3 * wake} fangsLost={lerp(11, 15, linearstep(0, 0.9, sec))} gaze={[-8, -10]} flare={9 * wake} glow={0.45 + 0.4 * wake} />
         <IceBurst at={shoulder} sec={t} dir={[0.55, -1, -0.45]} spread={0.55} count={44} speed={[110, 260]} size={[0.5, 3]} from={5} gravity={9} seed={31} />
         <IceBurst at={shoulder} sec={t} dir={[-0.75, 0.5, -0.1]} spread={0.7} count={80} speed={[70, 190]} size={[0.4, 2.4]} from={6} gravity={12} seed={32} />

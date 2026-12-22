@@ -11,14 +11,13 @@ import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
 import { GazeBeam } from '../../血肉/目光.tsx';
 import { UprootedSpruce } from '../../血肉/拔树.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
-import { SporeVents, type Vent } from '../../血肉/喷孢.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { crawlPath, grabHold, grabPath, pointPath, SlamChips, slamPath, Tentacle, whipPath, type GrabOptions } from '../../血肉/触手.tsx';
 import { Hero } from '../主角.tsx';
-import { gazeSpot, ventOut, ventPoint, ventSpots } from './镜头.ts';
+import { gazeSpot, ventBursts } from './镜头.ts';
 
 const { seat, crown } = mountainOn('wide');
 const on = (angle: number, height: number, out = 0): V3 => onMountain('wide', angle, height, out);
-const vents: readonly Vent[] = ventSpots.map((v) => ({ at: ventPoint(v, -0.22 * v.size), out: ventOut(v), size: v.size, ...(v.burst === undefined ? {} : { burst: v.burst }) }));
 /** 眼珠的位置：冠前沿 */
 const eye: V3 = [crown[0], crown[1] - 14, crown[2]];
 const [cut, caught, slammed, roar] = [beatAt(9, 1), beatAt(9, 2), beatAt(9, 3), beatAt(9, 4)];
@@ -26,7 +25,8 @@ const slam = { length: 96, cell: 1.6, onto: [on(-153, 74, 3), on(-156, 52, 3), o
 const grab: GrabOptions = { length: 124, cell: 1.5, phase: 0.6, thick: 2, from: [80, 172, 18], to: [74, 162, 112], girth: 1.9, grip: cut + 0.3, lift: caught, shake: [slammed, roar], tilt: 24 };
 /** 主角离镜头太近，触手真指着他就正对镜头、看不出在指：换成画面上同一个位置、山那么远的点 */
 const pointed: V3 = [-26, 150, 6];
-const crawlRoute: readonly V3[] = [on(-104, 26, -8), on(-101, 34, 2.4), on(-94, 46, 2.4), on(-84, 56, 2.4), on(-74, 68, 2.4), on(-68, 82, 2.4), on(-72, 97, 2.4), on(-82, 110, 2.4)];
+/** 从左前山脚钻出来，擦着小嘴、绕开肋骨往左肩的孔洞爬 */
+const crawlRoute: readonly V3[] = [on(-116, 6, -8), on(-117, 16, 3.4), on(-119, 32, 3.4), on(-122, 48, 3.4), on(-123, 64, 3.4), on(-122, 80, 3.4), on(-124, 95, 3.4), on(-127, 106, 3.4)];
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
@@ -49,8 +49,8 @@ const picture: ShotPicture = {
         <Tentacle film={film} ink={22} seed={7} radius={[3.8, 1.1]} cell={1.4} path={crawlPath(film, { length: 74, cell: 1.4, route: crawlRoute, out: [0.05, -1, 0.3], start: cut, beats: 4, from: 0.4, to: 1, arch: 3.4 })} belly={[0, 1, -0.3]} />
         <Tentacle film={film} ink={23} seed={10} radius={[4.4, 0.9]} cell={1.4} path={pointPath(film, on(-50, 20, -4), { length: 96, cell: 1.4, target: pointed, open: cut + 0.2, aimed: roar, out: [0.42, -0.3, 0.88] })} belly={[-1, -0.3, 0]} />
         <Tentacle film={film} ink={24} seed={13} radius={[3, 0.6]} cell={1.3} path={whipPath(film, on(-172, 26, -4), { length: 46, cell: 1.3, lean: [-0.5, -0.1, 0], swing: [0.12, 0, 0], phase: 0.3, curl: 0.8 })} belly={[1, 0, 0]} />
-        <SporeVents film={film} vents={vents} />
-        <GazeBeam film={film} from={eye} to={spot} width={13} motes={26} power={smoothstep(0.1, 0.25, sec) * (0.3 + 0.6 * (1 - smoothstep(caught + 0.1, caught + 0.45, film)) + 0.6 * hitPulse(film, caught, 0.16))} />
+        <FleshBody film={film} stage="wide" bursts={ventBursts} />
+        <GazeBeam film={film} from={eye} to={spot} width={13} motes={26} power={smoothstep(0.1, 0.25, sec) * (0.85 * (1 - smoothstep(caught + 0.1, caught + 0.5, film)) + 0.6 * hitPulse(film, caught, 0.16))} />
         <Hero at={wideKnoll} yaw={180} pose={facePose(film)} />
       </>
     );

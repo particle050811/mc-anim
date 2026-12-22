@@ -7,6 +7,7 @@ import { IceBurst } from '../../冰雪/碎冰.tsx';
 import { IceCracks, IceLance } from '../../冰雪/雪阵.tsx';
 import { battleMountain, onMountain, snapToMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { LightBlades } from '../../血肉/裂光.tsx';
 import { SlamChips, spasmPath, Tentacle } from '../../血肉/触手.tsx';
@@ -20,7 +21,11 @@ const seamLong = 22;
 const wounds = ([[-158, 134, 1.7, 0], [-160, 145, 1.4, 0.03], [178, 141, 1.5, 0.02]] as const).map(([turn, high, scale, delay]): IceHit => ({ at: onMountain('battle', turn, high), dir: spearDir, normal: [Math.cos(rad(turn)), Math.sin(rad(turn)), 0.25], shape: 0, scale, delay }));
 /** 枪在里头往下走，外面的皮先裂开：从脖子底下一路裂到洞口 */
 const seamAt = (a: number, d: number) => onMountain('battle', lerp(-136, exitTurn + 4, d / seamLong) + a * 14, lerp(154, exitHigh, d / seamLong), 0.3);
-const crackAt = (a: number, d: number) => onMountain('battle', exitTurn + Math.cos(a) * d * 2.4, Math.max(4, Math.min(154, exitHigh + Math.sin(a) * d)), 0.3);
+/** 从洞口往四面爬；爬到脖子上沿就折下来，不然全挤在同一个高度，成了一条横线 */
+const crackAt = (a: number, d: number) => {
+  const high = exitHigh + Math.sin(a) * d;
+  return onMountain('battle', exitTurn + Math.cos(a) * d * 2.4, Math.max(4, high > 149 ? 149 - 0.6 * (high - 149) : high), 0.3);
+};
 
 /** 触手：绕山的方位、离山脚多高、多长、多粗、往外抬多少、卷几圈、根上几成不卷、抽法的种子（2、5、8 往下卷，3、4、7 往上卷） */
 const arms = [[146, 143, 56, 4.2, 0.75, 1.3, 0.25, 5], [-34, 144, 54, 4.4, 0.5, 1.3, 0.25, 4], [-58, 122, 46, 3.8, 0.35, 1.3, 0.1, 2], [104, 150, 76, 4, 2.4, 1.2, 0.45, 7]] as const;
@@ -30,6 +35,7 @@ const picture: ShotPicture = {
     const head = headAt(film), light = gush(film), drive = driven(film);
     return (
       <>
+        <FleshBody film={film} stage="battle" pulse={1 - 0.45 * drive} ribs={0.7 * light} bristle={18 * light} />
         <FangCrown film={film} at={seat} {...head} split={cleft(film)} open={1.12} pupil={0.45} gaze={[-3, 4]} glow={1 + 0.5 * light} flare={(turn) => 16 + 12 * light + 6 * Math.sin(turn * 0.11 + film * 9)} slack={(_, seed) => film - driveAt - 0.06 - 0.62 * seed} />
         <IceLance tip={shaftTip(film)} dir={lanceDir} scale={shaftScale} glow={0.2} />
         {drive > 0 && <IceLance tip={spearTip(film)} dir={spearDir} scale={0.4} glow={0.2} id={16} />}

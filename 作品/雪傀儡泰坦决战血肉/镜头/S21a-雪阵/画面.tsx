@@ -9,6 +9,7 @@ import { IceLance, SnowSigil } from '../../冰雪/雪阵.tsx';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { pointPath, reachPath, spasmPath, Tentacle } from '../../血肉/触手.tsx';
 import { headAt, hitAt } from '../S21b-贯穿/动作.ts';
@@ -33,6 +34,7 @@ const picture: ShotPicture = {
         {film > out - 0.1 && <IceLance tip={alongWay(tip)} dir={way} scale={0.62 * clamp01(born)} glow={0.08 + 0.5 * recoil + 0.3 * fall} />}
         <FrostRays at={alongWay(76)} sec={film - out} radius={78} dir={scaleV(way, 0.35)} rays={22} size={2.6} life={0.45} />
         <IceBurst at={sigilAt} sec={film - out} dir={way} spread={0.7} count={90} speed={[60, 190]} size={[0.8, 4.4]} from={12} gravity={60} seed={61} life={0.5} />
+        <FleshBody film={film} stage="battle" bristle={12 * born} />
         <FangCrown film={film} at={battleMountain.seat} yaw={struck.yaw} bow={lerp(-24, struck.bow, fall)} roll={struck.roll * fall} gaze={[8, 24]} open={1.1} pupil={1 - 0.4 * born} flare={10 + 10 * born} />
         {reachers.map(([angle, height, high, wide, when], i) => {
           const grab = clamp01(slamTo(film, beatAt(21) + when, 0.3, 0.12)), spread = wide * (1 + 0.35 * fall);

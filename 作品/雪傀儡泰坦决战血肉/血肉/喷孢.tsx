@@ -10,7 +10,7 @@ import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, type PutBlock } from './块云.tsx';
 import { greyTint, mixRgb } from './料.ts';
 
-const tones = { wine: greyTint('#6e1434'), crimson: greyTint('#94203e'), gum: greyTint('#d07a94'), pale: greyTint('#f3cfd2'), hot: greyTint('#ff4fd8'), core: greyTint('#ff2fc4') };
+const tones = { wine: greyTint('#6e1434'), crimson: greyTint('#94203e'), gum: greyTint('#d07a94'), pale: greyTint('#f3cfd2'), hot: greyTint('#ff4fd8'), core: greyTint('#ff2fc4'), pink: greyTint('#ff9ae6') };
 
 export type Vent = {
   at: V3;
@@ -23,7 +23,7 @@ export type Vent = {
   /** 喷多远：洞口半径的几倍 */
   reach?: number;
 };
-const rim = 12, rings = 3, puffs = 130;
+const rim = 12, rings = 3, puffs = 130, throat = 6;
 export const SporeVents: React.FC<{ film: number; vents: readonly Vent[]; /** 往哪边飘（米每秒） */ wind?: V3 }> = ({ film, vents, wind = [4, 0, 3] }) => {
   const frames = vents.map((v) => {
     const z = new THREE.Vector3(...v.out).normalize(), x = new THREE.Vector3(0, 0, 1).cross(z).normalize();
@@ -37,8 +37,14 @@ export const SporeVents: React.FC<{ film: number; vents: readonly Vent[]; /** �
       const { x, y, z } = frames[i]!, t = film - (v.burst ?? 1e6), s = v.size;
       const swell = t < 0 ? smoothstep(-0.34, -0.03, t) * (1 + 0.08 * Math.sin(film * 40)) : 0.25 * Math.exp(-t / 0.25), gape = t >= 0 ? Math.exp(-t / 0.45) : 0, beat = beatPulse(film, 4);
       const hole = s * (0.74 + 0.1 * beat - 0.42 * swell * (t < 0 ? 1 : 0) + 0.62 * gape), light = 0.55 + 0.9 * beat + 1.4 * gape + 0.8 * (t < 0 ? swell : 0);
-      m.makeBasis(x, y, z).setPosition(spot(i, 0, 0, -s * 0.1));
-      put(m, [hole * 1.5, hole * 1.5, s * 0.5], { tile: 'plainGrey', tint: tones.core, glow: light });
+      // 喉咙：越往里越深越亮，边上是暗肉，不是一整块平的光
+      for (let a = 0; a < throat; a++) for (let b = 0; b < throat; b++) {
+        const [u, w] = [((a + 0.5) / throat) * 2 - 1, ((b + 0.5) / throat) * 2 - 1], r = Math.hypot(u, w), g = hash2(a * 7 + b, i, 224), cell = (hole * 1.7) / throat;
+        if (r > 1.12) continue;
+        const near = clamp01(1.15 - r + 0.3 * (g - 0.5));
+        m.makeBasis(x, y, z).setPosition(p.copy(spot(i, 0, 0, -s * (0.34 - 0.3 * r * r) + 0.12 * s * (g - 0.5))).addScaledVector(x, u * hole * 0.85).addScaledVector(y, w * hole * 0.85));
+        put(m, [cell * 1.05, cell * 1.05, s * 0.4], { tile: near > 0.3 ? 'plainGrey' : 'fibreGrey', tint: near > 0.72 ? tones.pink : near > 0.3 ? tones.core : tones.wine, glow: near > 0.3 ? light * (0.35 + 0.8 * near) : 0, seed: g });
+      }
       // 一圈圈往外的肉：里圈是粉的唇，外圈颜色并进山身；鼓的时候里圈顶得最高
       for (let q = 0; q < rings; q++) for (let k = 0; k < rim + q * 3; k++) {
         const h = hash2(k, i * 7 + q, 220), a = ((k + 0.5 * (q % 2)) / (rim + q * 3)) * Math.PI * 2, r = hole + s * (0.22 + 0.5 * q), high = s * ((0.3 - 0.26 * q + 0.24 * (h - 0.5)) + swell * (1.15 - 0.36 * q) + 0.25 * gape * (q === 0 ? 1 : 0)), big = s * (0.56 - 0.04 * q);
@@ -69,7 +75,7 @@ export const SporeVents: React.FC<{ film: number; vents: readonly Vent[]; /** �
   return (
     <>
       <Ink id={18} weight={0.9} reach={6} unit={2.4}>
-        <BlockCloud capacity={vents.length * (rim * rings + 9 + 1)} write={mouths} />
+        <BlockCloud capacity={vents.length * (rim * rings + 9 + throat * throat)} write={mouths} />
       </Ink>
       <Ink id={19} weight={0.8} reach={6} unit={1.6}>
         <BlockCloud capacity={vents.length * puffs} write={jets} castShadow={false} />

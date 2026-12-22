@@ -12,6 +12,7 @@ import { Ink } from '../../手书/画布.tsx';
 import { hitPulse } from '../../手书/节拍.ts';
 import { BlockCloud, type PutBlock } from '../../血肉/块云.tsx';
 import { greyTint } from '../../血肉/料.ts';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { crownEye, FangCrown } from '../../血肉/獠牙冠.tsx';
 import { Spores } from '../../生物/孢子.tsx';
 import { Hero } from '../主角.tsx';
@@ -88,6 +89,7 @@ const picture: ShotPicture = {
       return (
         <>
           <Hero {...stand} pose={hurl(film)} />
+          <FleshBody film={film} stage="lookup" watch={[...stand.at]} />
           <FangCrown film={film} at={seat} yaw={crownYaw} bow={30} gaze={[13, -14]} glow={1.5} pupil={0.45} open={1.12} flare={16} />
           <Ink id={20} weight={1} reach={3} unit={0.3}>
             <BlockCloud capacity={61} write={throwSnow(film)} />

@@ -7,6 +7,7 @@ import { mountainOn } from '../../地点/巨山.ts';
 import { sway } from '../../手书/摆动.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt, hitPulse } from '../../手书/节拍.ts';
+import { FleshBody } from '../../血肉/肉身.tsx';
 import { FangCrown } from '../../血肉/獠牙冠.tsx';
 import { Spores } from '../../生物/孢子.tsx';
 import { Hero } from '../主角.tsx';
@@ -32,6 +33,7 @@ const picture: ShotPicture = {
     return (
       <>
         <Hero at={[heroAt[0], heroAt[1] - back, 0]} yaw={172} pose={{ ...pose, roll: [pose.roll![0], pose.roll![1], pose.roll![2] + shiver], hop: 0.13 * step, squash: (pose.squash ?? 0) - 0.07 * hit - 0.05 * hitPulse(film, standBeat, 0.12) }} />
+        <FleshBody film={film} stage="lookup" watch={[heroAt[0], heroAt[1], 1.8]} />
         <FangCrown
           film={film} at={seat} yaw={yaw} bow={14 + 7 * met + 12 * loom + 2 * beat} roll={lerp(-6, 0, met) + 2.4 * beat}
           gaze={[lerp(-34, 15, met), lerp(8, -20, met) + 4 * loom]} glow={1.5 + 0.6 * hit} pupil={lerp(1.5, 1.05, met) - 0.7 * loom} open={lerp(0.78, 1, met) + 0.15 * loom}
