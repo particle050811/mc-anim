@@ -12,3 +12,6 @@ export const beamLamps = (from: V3, to: V3, width: number, power = 1): Lamp[] =>
   { pos: to, radius: width * 9, color: '#ff62cf', strength: 2.2 * power, wrap: 0.35, glow: 0.5 },
   { pos: [lerp(from[0], to[0], 0.4), lerp(from[1], to[1], 0.4), lerp(from[2], to[2], 0.4)], radius: width * 7, color: '#ff4fc4', strength: 1.1 * power, wrap: 0.35 },
 ];
+
+/** 山腰孔洞透出来的光（喷孢.tsx 的 Vent）：at 是洞口往外一点的地方，level 平常 1、喷的那一下 2～3 */
+export const ventLamp = (at: V3, size: number, level = 1): Lamp => ({ pos: at, radius: size * 4.6, color: '#ff36b8', strength: 1.5 * level, wrap: 0.35 });
