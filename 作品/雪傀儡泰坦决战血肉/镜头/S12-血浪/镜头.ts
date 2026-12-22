@@ -13,7 +13,7 @@ export default defineShot({
   bar: 12,
   beats: 4,
   terrain: fleshLand,
-  stage: stages.standoff,
+  stage: stages.wave,
   frame: (clock) => {
     const hit = clock.film - waveHit;
     const look = flashIn(
