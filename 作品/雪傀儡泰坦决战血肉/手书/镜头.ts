@@ -1,13 +1,10 @@
 // 分镜的骨架：全片是一串镜头，每个镜头在全片时间上占一段 [start, end)，用纯函数给出那一刻的机位和布光。
 // 画面（画布.tsx 摆相机）和地形加载计划（段的 地形视图.ts）读同一个函数，算出来的区段才对得上。
-// 镜头文件在 镜头/<名>/镜头.ts（纯模块）和 镜头/<名>/画面.tsx（摆角色、特效）。
-import type * as THREE from 'three';
+// 镜头文件在 镜头/<名>/镜头.ts（纯模块，段.ts 也读）和 镜头/<名>/画面.tsx（摆角色、特效）。换成地形视图在 镜头地形.ts。
 import type { Cam } from '@engine/core/机位.ts';
-import { LevelParams } from '@engine/core/渲染级别.ts';
-import { placeCamera, sceneToThree } from '@engine/core/three换算.ts';
-import { importedPlanWorld } from '@engine/voxel/加载计划.ts';
-import { defineTerrainView, type TerrainWorld } from '@engine/voxel/地形视图.ts';
 import type { Look } from './布光.ts';
+import { beatAt } from './节拍.ts';
+import { sceneStage, stageCam, stageLook, type Stage } from './舞台.ts';
 
 export type ShotClock = {
   /** 镜内秒 */
@@ -28,7 +25,25 @@ export type Shot = {
   start: number;
   end: number;
   terrain: TerrainUse | null;
+  stage: Stage;
+  /** 场景坐标的机位、布光（已从舞台换过来） */
   frame: (clock: ShotClock) => ShotFrame;
+};
+
+/** 镜头按拍子写：从第 bar 小节第 beat 拍起，长 beats 拍；全片头尾两镜用 start、end 直接给秒。frame 里的机位、灯位按舞台坐标写 */
+export const defineShot = (d: { key: string; bar: number; beat?: number; beats: number; start?: number; end?: number; terrain: TerrainUse | null; stage?: Stage; frame: (clock: ShotClock) => ShotFrame }): Shot => {
+  const stage = d.stage ?? sceneStage;
+  return {
+    key: d.key,
+    start: d.start ?? beatAt(d.bar, d.beat ?? 1),
+    end: d.end ?? beatAt(d.bar, (d.beat ?? 1) + d.beats),
+    terrain: d.terrain,
+    stage,
+    frame: (clock) => {
+      const f = d.frame(clock);
+      return { ...f, cam: stageCam(stage, f.cam), look: stageLook(stage, f.look) };
+    },
+  };
 };
 
 export const clockIn = (shot: Shot, film: number): ShotClock => {
@@ -36,43 +51,11 @@ export const clockIn = (shot: Shot, film: number): ShotClock => {
   return { sec, left: shot.end - film, k: Math.min(1, Math.max(0, sec / (shot.end - shot.start))), film };
 };
 
-/** 全片第 film 秒在哪个镜头里；切点上算后一个。都不在就报错，免得悄悄出黑帧 */
+/** 全片第 film 秒在哪个镜头里。切点取离它最近的那一帧（差不到半帧就算到了） */
 export const shotAt = (shots: readonly Shot[], film: number): Shot => {
-  for (let i = shots.length - 1; i >= 0; i--) if (film >= shots[i]!.start - 1e-6) return shots[i]!;
+  for (let i = shots.length - 1; i >= 0; i--) if (film >= shots[i]!.start - 1 / 120) return shots[i]!;
   return shots[0]!;
 };
 
-const worlds = new Map<string, TerrainWorld>();
-const worldOf = (pack: string) => {
-  let world = worlds.get(pack);
-  if (!world) worlds.set(pack, (world = importedPlanWorld(pack)));
-  return world;
-};
-
-/** 镜头表 → 段的地形视图。startSec 是这一段在全片时间上的起点 */
-export const shotTerrainView = (page: { width: number; height: number }, shots: readonly Shot[], startSec: number) =>
-  defineTerrainView({
-    width: page.width,
-    height: page.height,
-    at: (sec) => {
-      const film = startSec + sec;
-      const shot = shotAt(shots, film);
-      if (!shot.terrain) return [];
-      const frame = shot.frame(clockIn(shot, film));
-      const dir = sceneToThree(frame.look.sun.dir).normalize();
-      return [
-        {
-          canvas: '主',
-          world: worldOf(shot.terrain.pack),
-          place: (camera: THREE.PerspectiveCamera, aspect: number) => {
-            placeCamera(camera, frame.cam, aspect, { near: frame.near ?? 0.1, far: frame.far ?? 900 });
-            return [...frame.cam.pos];
-          },
-          farM: shot.terrain.far,
-          pixel: LevelParams.视频.pixel,
-          heightRange: shot.terrain.heightRange,
-          shadowLightDir: [dir.x, -dir.z, dir.y],
-        },
-      ];
-    },
-  });
+/** 这些镜头用到的地形包，给 段.ts 的 terrain */
+export const packsOf = (shots: readonly Shot[]): string[] => [...new Set(shots.flatMap((shot) => (shot.terrain ? [shot.terrain.pack] : [])))];
