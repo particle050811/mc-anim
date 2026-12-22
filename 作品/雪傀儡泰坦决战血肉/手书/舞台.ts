@@ -18,6 +18,11 @@ export const onStage = (stage: Stage, p: V3): V3 => {
   const [x, y, z] = turn(stage, p);
   return [x + stage.at[0], y + stage.at[1], z + stage.at[2]];
 };
+/** 场景坐标 → 舞台上的点 */
+export const offStage = (stage: Stage, p: V3): V3 => {
+  const [x, y] = turn({ at: stage.at, heading: -stage.heading }, [p[0] - stage.at[0], p[1] - stage.at[1], 0]);
+  return [x, y, p[2] - stage.at[2]];
+};
 /** 舞台上的方向 → 场景里的方向 */
 export const stageDir = turn;
 
@@ -30,6 +35,5 @@ export const stageLook = (stage: Stage, look: Look): Look => ({
   ...(look.sky.moon ? { sky: { ...look.sky, moon: { ...look.sky.moon, dir: turn(stage, look.sky.moon.dir) } } } : {}),
   ...(look.lamps ? { lamps: look.lamps.map((lamp) => ({ ...lamp, pos: onStage(stage, lamp.pos) })) } : {}),
   ...(look.dapple?.edge ? { dapple: { ...look.dapple, edge: { ...look.dapple.edge, at: onStage(stage, look.dapple.edge.at), dir: turn(stage, look.dapple.edge.dir) } } } : {}),
-  ...(look.heave ? { heave: { ...look.heave, at: onStage(stage, look.heave.at), shift: turn(stage, look.heave.shift) } } : {}),
   ...(look.fog.low ? { fog: { ...look.fog, low: { ...look.fog.low, base: look.fog.low.base + stage.at[2] } } } : {}),
 });

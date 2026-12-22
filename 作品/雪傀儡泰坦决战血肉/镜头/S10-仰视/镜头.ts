@@ -1,4 +1,5 @@
 // S10 仰视：右下角主角的背影仰着头，头边两颗红心，左上是山顶那只眼睛往下看（BV1rZgw6qEBn 的构图）。
+import { mountainHeave } from '../../地点/巨山.ts';
 import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { mixLook } from '../../手书/布光.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
@@ -20,6 +21,7 @@ export default defineShot({
           { pos: [-3, 5, 5], radius: 12, color: '#ff4aa8', strength: 1.1, wrap: 0.3 },
         ],
         ink: { fadeFrom: 160, fadeTo: 500 },
+        heave: mountainHeave('lookup', clock.film, 4),
         focus: { dist: 100, depth: 110, blur: 2 },
       }),
       clock.sec,

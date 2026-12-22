@@ -1,5 +1,6 @@
 // S19a 扎满：巨山正面已经扎满冰锥，冰从伤口往外爬；近处从地里刺出一排骨刺，正朝泰坦那边捅。黑白冲击帧切入。
-import { battleMountain, fleshLand, stages } from '../../地点/舞台表.ts';
+import { battleMountain } from '../../地点/巨山.ts';
+import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
@@ -14,8 +15,7 @@ export default defineShot({
   terrain: { ...fleshLand, far: 700 },
   stage: stages.battle,
   frame: (clock) => {
-    const look = battleLook(clock.film, 210, {
-      focus: { dist: 130, depth: 110 },
+    const look = battleLook(clock.film, 170, {
       lamps: [{ pos: [cx - 26, -30, cz - 4], radius: 60, color: '#ff4fa6', strength: 1, wrap: 0.3, glow: 0.6 }],
       rays: { amount: 0.5, center: [0.6, 0.4], color: '#ffffff', inner: 0.66, seed: Math.floor(clock.sec / 0.3245) + 20 },
       ink: { fadeFrom: 160, fadeTo: 520 },

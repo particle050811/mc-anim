@@ -25,7 +25,7 @@ export default defineShot({
   terrain: fleshLand,
   stage: stages.walk3,
   frame: (clock) => ({
-    cam: walkCam(clock, start, 0.43, 0.49),
+    cam: walkCam(clock, start, 0.43, 0.49, true),
     look: flashIn(mixLook(softWalk(foulDusk), { lamps: rotLamps(clock.film) }), clock.sec),
   }),
 });

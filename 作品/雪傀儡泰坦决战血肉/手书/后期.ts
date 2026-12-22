@@ -102,14 +102,15 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
   const v4 = () => ({ value: new THREE.Vector4() });
   const num = (value = 0) => ({ value });
   const tex = (t: THREE.WebGLRenderTarget | null) => ({ value: t?.texture ?? null });
+  const storm = v4(), stormFog = v4();
   const mats = {
     seed: quadPass(seedShader, { tAux, uTan: tan }),
-    spread: quadPass(spreadShader, { tAux, uTan: tan, tSeed: tex(null), uRadius: num(1), uFinal: { value: false }, uCrease: num() }),
+    spread: quadPass(spreadShader, { tAux, uTan: tan, tSeed: tex(null), uRadius: num(1), uFinal: { value: false }, uCrease: num(), uStorm: storm, uStormFog: stormFog }),
     occ: quadPass(occlusionShader, { tAux, uTan: tan, uReach: num(0.8) }),
     occBlur: quadPass(occlusionBlurShader, { tAux, uTan: tan, tOcc: tex(occ[0]!) }),
     compose: quadPass(composeShader, {
       tAux, uTan: tan, tColor: tex(color), tOcc: tex(occ[1]!), tInk: tex(ink), tHalo: tex(halo[0]!), ...fog, ...lamps,
-      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: v4(), uStormColor: v3(), uStormRight: v3(), uStormFog: v4(), uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uLampGlow: { value: new Array<number>(maxLamps).fill(0) }, uSec: num(),
+      uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: storm, uStormColor: v3(), uStormRight: v3(), uStormFog: stormFog, uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uLampGlow: { value: new Array<number>(maxLamps).fill(0) }, uSec: num(),
     }),
     focusDown: quadPass(focusDownShader, { tSrc: tex(composed), uNear: { value: false } }),
     gauss: quadPass(gaussShader, { tSrc: tex(null), uStep: v2(), uSigma: num(1), uTarget: v2() }),

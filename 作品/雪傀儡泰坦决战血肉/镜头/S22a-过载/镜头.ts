@@ -1,5 +1,6 @@
 // S22a 过载：裂开的巨眼里品红核心一拍涨一圈，獠牙一颗颗崩飞；泰坦的南瓜脸被光照得惨白，贴得很近。
-import { battleMountain, fleshLand, stages } from '../../地点/舞台表.ts';
+import { battleMountain } from '../../地点/巨山.ts';
+import { fleshLand, stages } from '../../地点/舞台表.ts';
 import { clamp01 } from '@engine/core/数学.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
 import { beatAt, beatSec } from '../../手书/节拍.ts';
