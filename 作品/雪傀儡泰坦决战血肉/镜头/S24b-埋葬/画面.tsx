@@ -16,7 +16,7 @@ const { seat } = battleMountain;
 const picture: ShotPicture = {
   content: ({ clock: { film, k } }) => {
     // 雪一直在往下压：先慢，脸看得清；第 4 拍沉下来一截，剩一条缝看得见眼里的光，最后几帧才合死，跟着就全白
-    const down = clamp01((film - beatAt(24, 3)) / (sealedAt - beatAt(24, 3))), shut = 0.14 + 0.2 * down + 0.16 * smoothstep(-0.12, 0.02, film - beatAt(24, 4)) + 0.56 * down ** 4.5;
+    const down = clamp01((film - beatAt(24, 3)) / (sealedAt - beatAt(24, 3))), shut = 0.14 + 0.24 * down + 0.09 * smoothstep(-0.16, 0.04, film - beatAt(24, 4)) + 0.59 * down ** 4.2;
     // 冠最后抽一下；泰坦跟着把头靠过去，不再使劲
     const twitch = hitPulse(film, beatAt(24, 3.5), 0.3, 0.22), rest = smoothstep(beatAt(24, 3.3), beatAt(24, 4.3), film);
     const pose = titanAt(film), [hips, chest, head] = pose.pitch ?? [0, 0, 0];

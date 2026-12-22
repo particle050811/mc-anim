@@ -10,7 +10,7 @@ export default defineShot({
   beats: 4,
   terrain: null,
   frame: (clock) => ({
-    cam: liveCam({ pos: [0.4, -5.4, 1.5], tgt: [0, 0, 0.85], lens: 38 }, clock.k, clock.film, { punch: 0.016, push: 0.12 }),
+    cam: liveCam({ pos: [0.4, -5.4, 1.5], tgt: [0, 0, 0.85], lens: 38 }, clock.k, clock.film, { punch: 0.006, push: 0.12 }),
     look: fromBlack(
       lightCrevice(mixLook(redDark, {
         sky: { top: '#9fc4ff', horizon: '#6f95d8', bottom: '#04060d', strength: 0.5, stars: 0 },

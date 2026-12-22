@@ -35,7 +35,7 @@ export default defineShot({
     if (clock.film < eyeCut) {
       const thrown = hitPulse(clock.film, release, 0.3, 0.14), [hx] = throwerAt;
       return {
-        cam: liveCam({ pos: [hx - 0.75, -2.75, 0.55], tgt: [hx - 0.95, 0, 1.95], lens: 23 }, clock.k, clock.film, { punch: 0.016, push: 0.35, hits: [release], shake: 0.05 }),
+        cam: liveCam({ pos: [hx - 0.75, -2.75, 0.55], tgt: [hx - 0.95, 0, 1.95], lens: 23 }, clock.k, clock.film, { punch: 0.006, push: 0.35, hits: [release], shake: 0.05 }),
         look: flashIn(
           mixLook(mountainDusk, {
             ...bodyDusk,

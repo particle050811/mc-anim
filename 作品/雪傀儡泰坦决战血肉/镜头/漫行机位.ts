@@ -21,5 +21,5 @@ export const walkCam = (clock: ShotClock, startFilm: number, from: number, to: n
   // 镜头匀速平移，主角一步一步地走
   const steady = (clock.sec / 0.6491) * strideM;
   const x = steady - (lerp(from, to, clock.k) - 0.5) * walkWidth;
-  return liveCam(low ? { pos: [x, -away, 1.75], tgt: [x, 0, 0.98], lens: 38 } : { pos: [x, -away, 1.18], tgt: [x, 0, 1.42], lens }, clock.k, clock.film, { punch: 0.016, push: 0.02 });
+  return liveCam(low ? { pos: [x, -away, 1.75], tgt: [x, 0, 0.98], lens: 38 } : { pos: [x, -away, 1.18], tgt: [x, 0, 1.42], lens }, clock.k, clock.film, { punch: 0.006, push: 0.02 });
 };
