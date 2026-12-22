@@ -25,7 +25,7 @@ export type EyeState = {
   pupil?: number;
   /** 亮度倍数，1 平常，过载给 3～5 */
   glow?: number;
-  /** 被劈开 0～1：两半错开，缝里是烧白的核 */
+  /** 被劈开 0～1：两半错开，缝里是烧白的核；再往上（到 1.8 左右）两半往外倒，中间插得下一根冰枪 */
   split?: number;
   /** 核往外涨 0～1（S22a 过载） */
   surge?: number;
@@ -280,15 +280,19 @@ export const flingFang = (m: THREE.Matrix4, out: THREE.Vector3, gone: number, se
 };
 
 // ---------- 裂缝里的核 ----------
+/** split 过了这个数，两半就算彻底分开：核撕成两片，獠牙冠露出断面 */
+export const wideSplit = 0.8;
 const coreCount = 54;
 /** 缝里塞着一摞发光的方块：中段白，往上下转粉、转品红 */
 const coreWriter = (split: number, glow: number) => (put: PutBlock) => {
   if (split <= 0) return;
-  const frame = new THREE.Matrix4();
+  const frame = new THREE.Matrix4(), half = new THREE.Matrix4();
   for (let i = 0; i < coreCount; i++) {
     const z = lerp(-8.2, 8.2, (i + 0.5) / coreCount), [a, b, c] = [hash2(i, 1, 17), hash2(i, 2, 17), hash2(i, 3, 17)];
-    const size = (0.8 + 0.9 * c) * (0.7 + 0.5 * split);
+    const size = (0.8 + 0.9 * c) * (0.7 + 0.5 * Math.min(split, 1)), side = i % 2 ? 1 : -1;
     frame.makeRotationZ(a * 1.4).setPosition(crackAt(z) + (a - 0.5) * 0.5, eyeball.depth - Math.sqrt(Math.max(0, 62 - z * z)) * (0.62 + 0.3 * b) + 0.9, z);
+    // 两半离得远了，核也撕成两片，各贴在自己那半的断面上，中间空出来
+    if (split > wideSplit) frame.premultiply(half.makeTranslation(side * size * 0.3, 0, 0)).premultiply(splitFrame(side, split));
     const far = Math.abs(z) / 8.2 + 0.25 * (b - 0.5), hot = 0.3 * clamp01(glow * 1.6 - 0.6);
     put(frame, [size, size, size], { tile: 'plainGrey', tint: greyTint(far < hot ? '#fff0fc' : far < hot * 2 ? '#ff8ee6' : '#e01fc4'), glow: (far < hot ? 1.15 : 0.95) * glow, seed: a });
   }
@@ -317,7 +321,8 @@ export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = (
   useEffect(() => () => eye.material.dispose(), [eye]);
   const yaw = rad(clamp(gaze[0], -50, 50)), pitch = rad(clamp(gaze[1], -40, 40));
   eye.uniforms.uGaze.value.set(Math.sin(yaw) * Math.cos(pitch), -Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), pupil);
-  eye.uniforms.uEye.value.set(glow, film, split, open);
+  // 裂口边那圈焦黑跟着 split 变宽，分得再开也只焦到这么宽，不然整只眼都黑了
+  eye.uniforms.uEye.value.set(glow, film, Math.min(split, 0.75), open);
   const from = new THREE.Vector3(...frostFrom).normalize();
   eye.uniforms.uFrost.value.set(from.x, from.y, from.z, frost);
   eye.uniforms.uSurge.value = smoothstep01(surge);

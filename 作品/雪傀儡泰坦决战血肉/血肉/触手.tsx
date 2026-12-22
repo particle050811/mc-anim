@@ -515,10 +515,13 @@ export type SpasmOptions = Limb & {
   /** 几秒蜷成一团 */
   curl?: number;
   turns?: number;
+  /** 根上这几成不卷，团就挂在半空，不缩回根上 */
+  hold?: number;
+  /** 抽的时刻、折的地方、往上卷还是往下卷都看它 */
   seed?: number;
 };
 /** 抽搐：挨打那一刻整根绷得笔直，接着一下一下抽，每抽一下就蜷进去一截，最后缩成一团还在抖。seed 不同，抽的时刻、折的地方都不一样 */
-export const spasmPath = (film: number, root: V3, { length, cell = 1, out, hit, curl = 0.9, turns = 1.5, seed = 0 }: SpasmOptions): TentaclePath => {
+export const spasmPath = (film: number, root: V3, { length, cell = 1, out, hit, curl = 0.9, turns = 1.5, hold = 0, seed = 0 }: SpasmOptions): TentaclePath => {
   const start = V(out).normalize(), across = leftOf(flatten(start)), side = new THREE.Vector3().crossVectors(across, start).normalize(), since = film - hit, sign = hash2(seed, 1, 250) > 0.5 ? 1 : -1;
   const stiff = since < 0 ? 0 : clamp01(since / 0.05) * Math.exp(-Math.max(0, since - 0.05) / 0.12);
   const jerks: { t: number; at: number; bend: number; yaw: number; share: number }[] = [];
@@ -539,7 +542,7 @@ export const spasmPath = (film: number, root: V3, { length, cell = 1, out, hit, 
       yaw += j.yaw * kick * near;
     }
     const idle = 0.55 * Math.sin(u * 3.4 + seed) * u, wave = 0.12 * sway(film, { delay: 0.16 * u, flip: seed % 2 === 1 }) * u;
-    const roll = sign * turns * Math.PI * 2 * u ** 1.5 * Math.min(1, rolled);
+    const roll = sign * turns * Math.PI * 2 * (Math.max(0, u - hold) / (1 - hold)) ** 1.5 * Math.min(1, rolled);
     const dir = start.clone().applyAxisAngle(across, (1 - stiff) * (sign * idle * (1 - Math.min(1, rolled)) + roll) + bend + wave);
     return dir.applyAxisAngle(side, yaw + 0.03 * smoothstep(0, 0.1, since) * Math.sin(film * 47 + seed * 3 + u * 12)).normalize();
   }, () => length / joints);
