@@ -10,8 +10,9 @@ export const faceCam = (clock: ShotClock, motion: CamMotion = {}): Cam => liveCa
 export const faceLook = (glow = 1): Look =>
   mixLook(redDark, {
     lamps: [
-      { pos: [0, -2.1, 0.35], radius: 4.4, color: '#fff6ea', strength: 3.4 * glow, wrap: 0.18 },
-      { pos: [0, -1.2, 0.1], radius: 2.2, color: '#d9ffe0', strength: 1.1 * glow, wrap: 0.6 },
+      { pos: [0, -1.5, 0.25], radius: 3.3, color: '#fff4e4', strength: 3.6 * glow, wrap: 0.2 },
+      { pos: [0, -0.9, 1.05], radius: 1.7, color: '#ffc46a', strength: 2.2 * glow, wrap: 0.3 },
     ],
+    bloom: { strength: 1.15, threshold: 0.75 },
     focus: { dist: 7.6, depth: 5, blur: 5 },
   });

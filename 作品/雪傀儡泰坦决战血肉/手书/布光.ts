@@ -73,7 +73,7 @@ export const mixLook = <T extends object>(base: T, change: DeepPartial<T>): T =>
 /** 晴天雪原：受光面推到近白，影子是饱和的蓝 */
 export const clearSnow: Look = {
   sky: { top: '#2f8fe8', horizon: '#b9f0ff', bottom: '#d8f2ff', spread: 0.42, strength: 1.05, clouds: { cover: 0.25, color: '#ffffff', strength: 1.1, drift: 0.4 } },
-  sun: { dir: [-0.72, -0.3, 0.62], color: '#ffeccb', strength: 0.92 },
+  sun: { dir: [-0.6, -0.62, 0.5], color: '#fff0c8', strength: 1.2 },
   shade: { up: '#a3c0f2', down: '#7f9be0', strength: 0.56 },
   fog: { color: '#a9d8ff', strength: 1, near: 60, far: 420, max: 0.75 },
   ink: { width: 6.5, color: '#0d0f16', fadeFrom: 9, fadeTo: 26, crease: 0.35, halo: 0.45 },
