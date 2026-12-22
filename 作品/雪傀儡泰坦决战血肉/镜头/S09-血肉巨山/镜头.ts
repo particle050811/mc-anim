@@ -5,14 +5,14 @@ import { accent, flashIn, liveCam } from '../../手书/卡点.ts';
 import { defineShot, type ShotClock } from '../../手书/镜头.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */
-export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 78], lens: 25 }, clock.k, clock.film, { punch: 0.012, push });
+export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 84], lens: 23.5 }, clock.k, clock.film, { punch: 0.012, push });
 
 export const mountainDusk: Look = mixLook(redDark, {
-  sky: { top: '#12060f', horizon: '#b0243a', bottom: '#3a0a18', spread: 0.34, strength: 0.85, stars: 0 },
-  sun: { dir: [-0.6, -0.5, 0.42], color: '#ff8a72', strength: 0.8 },
+  sky: { top: '#1c0716', horizon: '#cc3f5e', bottom: '#5a1028', spread: 0.42, strength: 1, stars: 0 },
+  sun: { dir: [-0.6, -0.5, 0.42], color: '#ffc4b4', strength: 0.75 },
   shade: { up: '#5a3070', down: '#2a1030', strength: 0.5 },
   kick: { dir: [0.8, 0.5, 0.2], color: '#ff2f8a', strength: 0.5 },
-  fog: { color: '#7a1f36', near: 60, far: 700, max: 0.72 },
+  fog: { color: '#6a1838', near: 60, far: 700, max: 0.42 },
   ink: { width: 6, color: '#0a0206', fadeFrom: 220, fadeTo: 700, crease: 0.4 },
   focus: { dist: 260, depth: 260, blur: 3 },
   bloom: { strength: 0.8, threshold: 0.85 },

@@ -25,13 +25,13 @@ export default defineShot({
       look: mixLook(
         flashIn(
           battleLook(clock.film, 60, {
-            lamps: [{ pos: [cx - 14, -14, cz], radius: 30 + 16 * s, color: '#ff8ad4', strength: 1 + 2 * s, wrap: 0.2, glow: 1 }],
-            bloom: { strength: 0.7 + 0.9 * s },
+            lamps: [{ pos: [cx - 14, -14, cz], radius: 30 + 16 * s, color: '#ff8ad4', strength: 0.8 + 0.7 * s, wrap: 0.2, glow: 1 }],
+            bloom: { strength: 0.7 + 0.35 * s },
           }, 0.55),
           clock.sec,
           { hold: 0.04, fade: 0.18, color: '#ffd0ee' },
         ),
-        { grade: { exposure: 1.05 + 0.5 * s }, flash: { amount: end ** 2, color: '#ffe6f6' } },
+        { grade: { exposure: 1.05 + 0.15 * s }, flash: { amount: end ** 2, color: '#ffe6f6' } },
       ),
       near: 0.4,
       far: 1200,

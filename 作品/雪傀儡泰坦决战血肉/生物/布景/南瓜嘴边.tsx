@@ -1,5 +1,5 @@
 // S15 侧面大特写：两条枝条手把怡人花和阴郁果举到南瓜嘴边，第 1、3 拍各咬一口，绿光紫光从刻孔里漏出来，一口比一口亮。
-// 主角用 角色/雪傀儡.tsx，南瓜换一张刻孔会发光的材质；漏出来的光柱照刻孔的像素轮廓往外拉，边是硬的台阶，挂在头上跟着动。
+// 主角用 角色/雪傀儡.tsx，刻孔的光走它的 glow；漏出来的光柱照刻孔的像素轮廓往外拉，边是硬的台阶，挂在头上跟着动。
 // 机位见 镜头/S15-吃下/镜头.ts；glow 用那里的 innerGlow。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
@@ -7,18 +7,15 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import { joinTextures, pixelTexture } from '../../角色/像素箱.ts';
-import { SnowGolem } from '../../角色/雪傀儡.tsx';
+import { SnowGolem, type PumpkinGlow } from '../../角色/雪傀儡.tsx';
 import { beatPulse, hitPulse } from '../../手书/节拍.ts';
 import { sway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
 import { Fruit, JuiceBurst, LightMotes } from '../神果.tsx';
 import { fleshSkin, tileCount, tileOf } from '../肉皮.ts';
-import { blendHex, makeVoxels, noise3, texelHex } from '../像素体.ts';
+import { makeVoxels, noise3, texelHex } from '../像素体.ts';
 
 import carvedPumpkin from 'asset:贴图/雪原方块/carved_pumpkin';
-import pumpkinSide from 'asset:贴图/雪原方块/pumpkin_side';
-import pumpkinTop from 'asset:贴图/雪原方块/pumpkin_top';
 
 const m = 1 / 16, n = 16, px = (10 * m) / n;
 const green: readonly [number, number, number] = [0.12, 1, 0.42], violet: readonly [number, number, number] = [0.72, 0.16, 1];
@@ -27,19 +24,7 @@ const carved = (image: Png, x: number, y: number) => x >= 0 && y >= 0 && x < n &
 const mixAt = (x: number, y: number) => clamp01((x - 7.5 + (hash2(x, y, 3) - 0.5) * 3) / 5 + 0.5);
 
 const resources = () => {
-  const face = png(carvedPumpkin), side = png(pumpkinSide), top = png(pumpkinTop);
-  const light = new Uint8Array(48 * n * 4).fill(0);
-  for (let y = 0; y < n; y++) for (let x = 0; x < 48; x++) {
-    const i = (y * 48 + x) * 4;
-    light[i + 3] = 255;
-    if (x >= n || !carved(face, x, y)) continue;
-    // 孔的边一格暗，当中近白
-    const rim = !carved(face, x - 1, y) || !carved(face, x + 1, y) || !carved(face, x, y - 1) || !carved(face, x, y + 1);
-    const c = blendHex(blendHex(0x2cff7a, 0xc040ff, mixAt(x, y)), 0xffffff, rim ? 0.08 : 0.55);
-    light.set([c >> 16, (c >> 8) & 255, c & 255], i);
-  }
-  const pumpkin = new THREE.MeshStandardMaterial({ map: pixelTexture(joinTextures([face, side, top])), roughness: 1, emissive: '#ffffff', emissiveMap: pixelTexture({ w: 48, h: n, px: light }), emissiveIntensity: 0 });
-
+  const face = png(carvedPumpkin);
   // 光柱：刻孔每条边往外拉成一片，离开脸越远越散越淡，分四截台阶
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const spread = (x: number, z: number, t: number): V3 => [(x - n / 2) * px * (1 + 0.5 * t), -5 * m - 0.004 - t * 1.25, 0.5 * m + (n / 2 + (z - n / 2) * (1 + 0.5 * t)) * px];
@@ -75,7 +60,6 @@ const resources = () => {
     for (let j = Math.floor(deep / 0.25); j < Math.floor(deep / 0.25) + 3; j++) wall.set(i, j, k, rough(x, z * 2, 7) > 0.2 ? tileOf.malignant : rough(x * 2, z, 3) > 0.25 ? tileOf.smooth : tileOf.primal);
   }
   return {
-    pumpkin,
     beams,
     beam: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }),
     wall: wall.tileGeometry(0.25, [0, 0, 0], tileCount),
@@ -93,7 +77,6 @@ const out = ([x, y, z]: V3): V3 => {
 export const EatingSet: React.FC<{ film: number; first: number; second: number; glow: number }> = ({ film, first, second, glow }) => {
   const r = useMemo(() => (shared ??= resources()), []);
   const flicker = glow * (0.85 + 0.3 * beatPulse(film, 3));
-  r.pumpkin.emissiveIntensity = 2.6 * flicker;
   r.beam.color.setScalar(1.15 * flicker);
   // 咬：拍前送到嘴边、头往前一探，拍上合住，咬完退开一点
   const bite = (hit: number) => smoothstep(hit - 0.2, hit, film) * (film < hit ? 1 : Math.exp(-(film - hit) / 0.22));
@@ -103,11 +86,14 @@ export const EatingSet: React.FC<{ film: number; first: number; second: number; 
   const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [a * 1.5, a * 1.5, a * 2], pitch: [2, 2, 3 + 9 * near - 5 * hits], left: { raise: 13 + 9 * near, swing: 103 + 6 * near }, right: { raise: 13 + 9 * near, swing: 103 + 6 * near }, squash: -0.015 * hits };
   const berry = out([-0.14, -0.3125 - gap, up + 0.012 * a]), flower = out([0.15, -0.3125 - gap - 0.01, up + 0.02 - 0.012 * a]);
   const mouthward = out([0, 1, 0.15]);
+  // 画面左边那只眼绿、右边紫：迎面看，画面左边是它的右眼
+  const lit = 0.08 + 0.95 * flicker;
+  const light: PumpkinGlow = { right: { k: lit, color: '#4dff8e' }, left: { k: lit, color: '#b45cff' }, mouth: { k: lit * 0.9, color: '#e6ffd8' }, crack: { k: 0.7 * flicker, color: '#c98bff' } };
   return (
     <>
       <mesh geometry={r.wall} material={fleshSkin()} position={[0.4, 0, -0.6]} receiveShadow />
       <Ink id={5} weight={1} reach={2}>
-        <SnowGolem at={[0, 0, 0]} yaw={yaw} pose={pose} materials={{ pumpkin: r.pumpkin }}>
+        <SnowGolem at={[0, 0, 0]} yaw={yaw} pose={pose} hurt={{ crack: true, bite: true }} gain={0.95} hold={0.85} glow={light}>
           <mesh geometry={r.beams} material={r.beam} />
         </SnowGolem>
       </Ink>

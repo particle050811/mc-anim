@@ -17,7 +17,7 @@ export default defineShot({
   frame: (clock) => ({
     cam: liveCam({ pos: [clashX, -128, 16], tgt: [clashX, 0, 40], lens: 24 }, clock.k, clock.film, { punch: 0.03, push: 0.07, hits: [clock.film - clock.sec, beatAt(20, 2)], shake: 1.6 }),
     look: flashIn(
-      battleLook(clock.film, 140, { rays: { amount: 0.45, center: [0.5, 0.5], color: '#ffffff', inner: 0.7, seed: Math.floor(clock.sec / 0.3245) + 40 }, ink: { fadeFrom: 160, fadeTo: 500 } }, 0.7),
+      battleLook(clock.film, 220, { focus: { dist: 130, depth: 110 }, rays: { amount: 0.45, center: [0.5, 0.5], color: '#ffffff', inner: 0.7, seed: Math.floor(clock.sec / 0.3245) + 40 }, ink: { fadeFrom: 160, fadeTo: 500 } }, 0.7),
       clock.sec,
       { hold: 0.05, fade: 0.22 },
     ),
