@@ -24,6 +24,17 @@ export const groundUnder = (name: StageName) => {
   };
 };
 
+/** 抹平的地面：周围 reach 米按远近加权平均，随位置连续变。雪浪这种十几米的大块贴地走时用它，只看脚下一格的话，路过一条窄缝整道浪就沉下去几帧 */
+export const softGround = (ground: (i: number, j: number) => number, reach = 8) => (x: number, y: number): number => {
+  let sum = 0, weight = 0;
+  for (let j = Math.ceil((y - reach) / 2) * 2; j <= y + reach; j += 2) for (let i = Math.ceil((x - reach) / 2) * 2; i <= x + reach; i += 2) {
+    const w = Math.max(0, 1 - ((i - x) ** 2 + (j - y) ** 2) / reach ** 2) ** 2;
+    sum += w * ground(i, j);
+    weight += w;
+  }
+  return sum / weight;
+};
+
 /** 那一格踩着的方块和盖在上面的薄层（薄雪、脉络），没有薄层是 minecraft:air */
 export const blockUnder = (name: StageName) => {
   const table: Table = groundTables[name];

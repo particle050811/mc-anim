@@ -21,6 +21,7 @@ export type SnowRingsProps = {
   start?: number;
   /** 整串提前几秒：浪从地里拱起来要两三帧，提前这么多，看着才跟拍子一起炸开 */
   early?: number;
+  /** 地面多高，要随位置连续变（地点/脚下.ts 的 softGround），不然浪一路走一路蹦 */
   ground?: (x: number, y: number) => number;
   /** 镜头站在哪（舞台坐标）：朝它那一片浪压低，露出中间的人；离它越近浪越矮，十六米以内没有，不会有整块浪从镜头边上蹦过去 */
   view?: readonly [x: number, y: number];
