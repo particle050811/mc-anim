@@ -1,9 +1,8 @@
 // S18a 对峙：左边泰坦的背影，右边整座血肉巨山，中间暴雪和飞起的碎块。第 2 拍巨山从两侧甩出触手、泰坦猛地举手，地上的大冰块跟着掀起来。
-import { titanIdle, titanRaise, type Stand, type TitanPose } from '../../角色/姿势.ts';
+import { slamTo, titanIdle, titanRaise, type Stand, type TitanPose } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { IceBurst } from '../../冰雪/碎冰.tsx';
-import { slam } from '../../冰雪/力度.ts';
 import { battleMountain, onMountain } from '../../地点/巨山.ts';
 import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
@@ -34,15 +33,15 @@ const act = (film: number): TitanPose => {
     right: armAt({ stand, hand: [-19, -6, 7], elbow: [-1, 0.5, 0.3], point: [-0.3, -0.4, -0.9], palm: [0.6, -0.7, 0], spread: 0.6, curl: 0.6 }),
   };
   const rise: TitanPose = { ...up, squash: 0.06, tilt: [-6, 0], pitch: [-2, -4, -13], left: armAt({ stand, hand: [22, 3, 13], elbow: [1, 0.6, 0.1], point: [0.5, 0.1, -0.85], palm: [-0.5, -0.7, 0], spread: 1, curl: 0.3 }) };
-  return playKeys(film, idle, [
-    { at: beatAt(18) + 0.16, pose: sink, strike: 0.2, wind: 0, over: 0.1 },
-    { at: beat, pose: rise, strike: 0.1, wind: 0.12, over: 0.16 },
+  return playKeys(film, stand, idle, [
+    { at: beatAt(18) + 0.16, pose: sink, windup: 0.22, over: 0.1 },
+    { at: beat, pose: rise, windup: 0.24, over: 0.2, back: 0.12 },
   ]);
 };
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const lash = slam(film, beat, { wind: 0.3, over: 0.22 });
+    const lash = slamTo(film, beat, 0.26, 0.24, 0.3);
     const erupt = film - beat + 0.03;
     return (
       <>
@@ -52,8 +51,8 @@ const picture: ShotPicture = {
           <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6.4, 1.5]} cell={1.8} path={whipPath(film, onMountain('battle', angle, height, -7), { length: long * (0.74 + 0.26 * lash), cell: 1.8, lean: [x * (0.12 + 0.62 * lash), y * (0.12 + 0.62 * lash), 0], swing: [0.16 * x, 0.16 * y, 0], phase, curl: 0.9 - 0.5 * lash })} belly={[-x, -y, 0]} />
         ))}
         <IceBurst at={[battleMountain.base[0] * 0.36, 4, 6]} sec={0.3 + sec * 0.45} dir={[-0.2, 0, 1]} spread={0.7} count={90} speed={[22, 95]} size={[0.9, 7]} from={16} gravity={5} seed={21} />
-        <IceBurst at={[34, -12, 0]} sec={erupt} dir={[0.25, 0, 1]} spread={0.55} count={16} speed={[70, 130]} size={[4.5, 13]} from={16} gravity={24} drag={1.9} seed={33} reach={8} />
-        <IceBurst at={[34, -10, 0]} sec={erupt} dir={[0.2, 0, 1]} spread={0.75} count={90} speed={[36, 140]} size={[1, 4.5]} from={18} gravity={24} drag={1.9} seed={34} />
+        <IceBurst at={[34, -12, 0]} sec={erupt} dir={[0.3, 0, 1]} spread={0.5} count={26} speed={[90, 260]} size={[4.5, 14]} from={18} gravity={40} drag={2.4} seed={33} reach={8} />
+        <IceBurst at={[34, -10, 0]} sec={erupt} dir={[0.25, 0, 1]} spread={0.65} count={110} speed={[50, 290]} size={[1, 5]} from={18} gravity={40} drag={2.4} seed={34} />
         <Spindrift at={[40, -6, 0]} film={film} span={75} height={34} size={0.3} swirl={9} count={1300} />
         <NearSnow film={film} />
       </>

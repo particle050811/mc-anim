@@ -11,14 +11,16 @@ import { wideCam } from '../S09-血肉巨山/镜头.ts';
 export const emberAt = (sec: number) => (1 - clamp01((sec - 1.2) / 2.2)) ** 1.5;
 
 export const dawn = mixLook(clearSnow, {
-  sky: { top: '#5f8fd8', horizon: '#ffdcb8', bottom: '#dfe8f6', spread: 0.3, strength: 1, clouds: { cover: 0.16, color: '#fff2e4', strength: 1, drift: 0.25 } },
-  sun: { dir: [-0.86, 0.12, 0.3], color: '#ffd9ae', strength: 1.05 },
-  shade: { up: '#9fb8ee', down: '#7f92d2', strength: 0.52 },
-  fog: { color: '#cfdcf4', near: 80, far: 800, max: 0.7 },
+  // 云改用画面里那几缕远的：天空着色器的云格子固定 14 米，正头顶上太大太硬
+  sky: { top: '#4f7fd0', horizon: '#ffd2a6', bottom: '#dfe8f6', spread: 0.3, strength: 1, clouds: { cover: 0 } },
+  // 太阳压得很低、偏暖，山脊一道一道拉出长影子
+  sun: { dir: [-0.88, -0.1, 0.24], color: '#ffc07e', strength: 1.45 },
+  shade: { up: '#8ea9ea', down: '#6f83cc', strength: 0.46 },
+  fog: { color: '#d9d6ea', near: 80, far: 800, max: 0.62 },
   ink: { fadeFrom: 220, fadeTo: 700, crease: 0.3 },
   focus: { dist: 260, depth: 260, blur: 3 },
   bloom: { strength: 0.45 },
-  grade: { saturation: 1.1, vignette: 0.55 },
+  grade: { saturation: 1.12, vignette: 0.55 },
 });
 
 export default defineShot({

@@ -1,6 +1,6 @@
 // S17 泰坦：高潮二第一下。黑白冲击帧、白闪，然后低机位仰拍泰坦占满画面，暴风雪以它为中心一拍一圈往外炸，脚下的血肉成片结霜。
 import { fleshLand, stages } from '../../地点/舞台表.ts';
-import { slam } from '../../冰雪/力度.ts';
+import { slamTo } from '../../角色/姿势.ts';
 import { flashIn, impactIn, inkImpact, liveCam } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
@@ -14,7 +14,7 @@ export default defineShot({
   stage: stages.battle,
   frame: (clock) => {
     // 第 4 拍它盯过来，镜头跟着往脸上一顶
-    const closer = Math.max(0, slam(clock.film, beatAt(17, 4), { strike: 0.08, wind: 0, over: 0.25 }));
+    const closer = slamTo(clock.film, beatAt(17, 4), 0.08, 0.25);
     const look = battleLook(clock.film, 84, {
       kick: { strength: 0.05 },
       lamps: [

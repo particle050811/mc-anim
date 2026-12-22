@@ -1,37 +1,14 @@
 // S17 泰坦的四拍戏：炸开双臂 → 举高往下一按 → 一只手把画面右边的雪浪扫走 → 低头盯住镜头。一拍一个姿势，拍前往反方向收，正拍打到位（用户 12-22「每个生物都有各自的动作，不只是跟随音乐单纯摇摆」）。
-// mixTitan、playKeys 是泰坦按拍换姿势的通用写法，别的镜头也用。手的位置写泰坦自己的坐标：+x 左手边、−y 正前方、+z 上。
+// playKeys、armAt 是泰坦按拍换姿势的写法，决战别的镜头也用。手的位置写泰坦自己的坐标：+x 左手边、−y 正前方、+z 上。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp } from '@engine/core/数学.ts';
-import { slam, type SlamOptions } from '../../冰雪/力度.ts';
-import { fromTitan, titanIdle, turnToScene, type Stand, type TitanArm, type TitanPose } from '../../角色/姿势.ts';
-import { unitV } from '../../角色/手臂反解.ts';
-import { beatAt } from '../../手书/节拍.ts';
+import { smoothstep } from '@engine/core/数学.ts';
+import { fromTitan, mixTitan, slamTo, titanIdle, turnToScene, type Stand, type TitanArm, type TitanPose } from '../../角色/姿势.ts';
+import { beatAt, hitPulse } from '../../手书/节拍.ts';
 
-const zero = [0, 0, 0] as const;
-const mixV = (a: readonly number[], b: readonly number[], k: number): V3 => [lerp(a[0]!, b[0]!, k), lerp(a[1]!, b[1]!, k), lerp(a[2]!, b[2]!, k)];
-const mixWay = (a: V3 | undefined, b: V3 | undefined, k: number): V3 | undefined => (a && b ? unitV(mixV(a, b, k), b) : k < 0.5 ? a : b);
-const mixTitanArm = (a: TitanArm | undefined, b: TitanArm | undefined, k: number): TitanArm | undefined => {
-  if (!a || !b) return a ?? b;
-  const h = clamp01(k), elbow = mixWay(a.elbow, b.elbow, h), point = mixWay(a.point, b.point, h), palm = mixWay(a.palm, b.palm, h);
-  return { hand: mixV(a.hand, b.hand, k), ...(elbow ? { elbow } : {}), ...(point ? { point } : {}), ...(palm ? { palm } : {}), spread: lerp(a.spread ?? 0.5, b.spread ?? 0.5, h), curl: lerp(a.curl ?? 0.3, b.curl ?? 0.3, h) };
-};
-/** 泰坦两个姿势之间过渡。k 可以略小于 0（往反方向收）、略大于 1（冲过头） */
-export const mixTitan = (a: TitanPose, b: TitanPose, k: number): TitanPose => {
-  const left = mixTitanArm(a.left, b.left, k), right = mixTitanArm(a.right, b.right, k), [at, bt] = [a.tilt ?? [0, 0], b.tilt ?? [0, 0]];
-  return {
-    roll: mixV(a.roll ?? zero, b.roll ?? zero, k),
-    pitch: mixV(a.pitch ?? zero, b.pitch ?? zero, k),
-    tilt: [lerp(at[0]!, bt[0]!, k), lerp(at[1]!, bt[1]!, k)],
-    twist: lerp(a.twist ?? 0, b.twist ?? 0, k),
-    headYaw: lerp(a.headYaw ?? 0, b.headYaw ?? 0, k),
-    squash: lerp(a.squash ?? 0, b.squash ?? 0, k),
-    ...(left ? { left } : {}),
-    ...(right ? { right } : {}),
-  };
-};
-export type TitanKey = SlamOptions & { /** 哪一刻到位（全片秒） */ at: number; pose: TitanPose };
+export type TitanKey = { /** 哪一刻到位（全片秒） */ at: number; pose: TitanPose; /** 提前几秒起手、冲过头多少、拍前往反方向收多少，照 slamTo */ windup?: number; over?: number; back?: number };
 /** 从 first 起，一个接一个换到 keys 里的姿势 */
-export const playKeys = (film: number, first: TitanPose, keys: readonly TitanKey[]): TitanPose => keys.reduce((pose, { at, pose: next, ...how }) => mixTitan(pose, next, slam(film, at, how)), first);
+export const playKeys = (film: number, stand: Stand, first: TitanPose, keys: readonly TitanKey[]): TitanPose =>
+  keys.reduce((pose, { at, pose: next, windup, over, back }) => mixTitan(pose, next, slamTo(film, at, windup, over, back), stand), first);
 
 /** 泰坦自己坐标里的一条胳膊 */
 export const armAt = ({ stand, hand, elbow, point, palm, spread = 0.9, curl = 0.2 }: { stand: Stand; hand: V3; elbow: V3; point: V3; palm: V3; spread?: number; curl?: number }): TitanArm => ({
@@ -79,18 +56,18 @@ export const titanAct = (film: number, stand: Stand): TitanPose => {
   };
   const breathe: TitanPose = { ...base, pitch: [-3, -4, -7], squash: base.squash + 0.04, ...both(stand, { hand: [19, -4, 25], elbow: [1, 0.5, 0], point: [0.35, -0.5, -0.7], palm: [-0.6, -0.6, 0], spread: 0.6, curl: 0.45 }) };
   const stare: TitanPose = { ...base, pitch: [7, 9, 18], headYaw: 6, squash: base.squash - 0.04, ...both(stand, { hand: [21, -13, 16], elbow: [1, 0.5, 0.35], point: [0.25, -0.85, -0.3], palm: [-0.55, -0.35, -0.6], spread: 1, curl: 0.42 }) };
-  return playKeys(film, gather, [
-    { at: actBeats.burst, pose: burst, strike: 0.18, wind: 0, over: 0.14 },
-    { at: beatAt(17, 1.62), pose: hoist, strike: 0.2, wind: 0, over: 0 },
-    { at: actBeats.press, pose: press, before: 0.2, strike: 0.11, wind: 0.06, over: 0.12 },
-    { at: beatAt(17, 2.62), pose: cross, strike: 0.2, wind: 0, over: 0 },
-    { at: actBeats.sweep, pose: sweep, before: 0.2, strike: 0.13, wind: 0.08, over: 0.14, settle: 0.26 },
-    { at: beatAt(17, 3.6), pose: breathe, strike: 0.2, wind: 0, over: 0 },
-    { at: actBeats.stare, pose: stare, before: 0.2, strike: 0.1, wind: 0.08, over: 0.1 },
+  return playKeys(film, stand, gather, [
+    { at: actBeats.burst, pose: burst, windup: 0.2, over: 0.18 },
+    { at: beatAt(17, 1.62), pose: hoist, windup: 0.24, over: 0 },
+    { at: actBeats.press, pose: press, windup: 0.2, over: 0.14, back: 0.06 },
+    { at: beatAt(17, 2.62), pose: cross, windup: 0.24, over: 0 },
+    { at: actBeats.sweep, pose: sweep, windup: 0.22, over: 0.18, back: 0.08 },
+    { at: beatAt(17, 3.6), pose: breathe, windup: 0.24, over: 0 },
+    { at: actBeats.stare, pose: stare, windup: 0.2, over: 0.12, back: 0.08 },
   ]);
 };
-/** 眼里的光：第 4 拍前先暗下去，拍点上猛一亮 */
+/** 眼里的光：第 4 拍前先暗下去，拍点上猛一亮，之后比平常亮一截 */
 export const stareGlow = (film: number, calm: number) => {
-  const k = slam(film, actBeats.stare, { before: 0.34, strike: 0.05, wind: 0.75, over: 1.4, settle: 0.4 });
-  return calm * (1 + Math.min(k, 0)) + 0.75 * Math.max(k, 0);
+  const dim = smoothstep(actBeats.stare - 0.3, actBeats.stare - 0.08, film);
+  return film < actBeats.stare ? calm * (1 - 0.8 * dim) : calm + 0.6 + 1.3 * hitPulse(film, actBeats.stare, 0.16);
 };
