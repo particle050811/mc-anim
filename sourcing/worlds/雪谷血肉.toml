@@ -11,6 +11,8 @@ mods = ["biomancy", "geckolib"]
 
 [bake]
 origin = [0, 64, -4096]
+# 血肉重铸的方块只在这部作品的附加方块表里
+tableOf = "雪傀儡泰坦决战血肉"
 
 [[bake.pack]]
 name = "雪谷血肉"
