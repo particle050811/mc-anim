@@ -19,7 +19,7 @@ export default defineShot({
     const back = easeInOutCubic(clock.k);
     const g = eyeGlow(clock.film);
     return {
-      cam: liveCam({ pos: [lerp(0, 5, back), lerp(-26, -88, back), lerp(43, 24, back)], tgt: [0, 0, lerp(43, 38, back)], lens: 34 }, 0, clock.film, { punch: 0.02, push: 0 }),
+      cam: liveCam({ pos: [lerp(0, 5, back), lerp(-26, -96, back), lerp(43, 15, back)], tgt: [0, 0, lerp(43, 32, back)], lens: 34 }, 0, clock.film, { punch: 0.02, push: 0 }),
       look: blackOut(
         mixLook(redDark, {
           sky: { top: '#010103', horizon: '#02030a', bottom: '#010102', stars: 0 },
