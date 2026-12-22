@@ -874,6 +874,356 @@
 "sourcePage" = "https://modrinth.com/mod/the-last-sword-you-will-ever-need-mod/version/2NifIlQl"
 "purpose" = "神匠锻铸之砧的最终之剑最高阶原图。原包 DragonSword 注册名 dragonSwordAwesome，纹理 dna948:items/sword1。"
 
+# 《酒狐不放水》基地用的机器、线缆和家具（配方「方块附加-酒狐不放水」）。文件来自用户的 All the Mods 9 实例；能在 Modrinth 按 sha1 对上的写了下载地址，别的只有版本和校验值。
+
+[["mods"]]
+"id" = "ae2"
+"displayName" = "应用能源 2 Applied Energistics 2"
+"file" = "appliedenergistics2-forge-15.3.4.jar"
+"version" = "15.3.4"
+"dest" = "缓存/mods/appliedenergistics2-forge-15.3.4.jar"
+"download" = "https://cdn.modrinth.com/data/XxWD5pD3/versions/Ap6Grcvz/appliedenergistics2-forge-15.3.4.jar"
+"sha256" = "906bfc38d6c90840c552c61da88d6592ecbd264e837b091f25ddeb7b08916b84"
+"sha1" = "fa899580dddd44500586a43874c504c7e4620d7a"
+"license" = { "代码" = "LGPL-3.0-only", "资源" = "CC-BY-NC-SA-3.0", "原文" = "See GitHub repository for details", "依据" = "jar 的 mods.toml 写 See GitHub repository；仓库 README：代码 LGPLv3、API MIT、贴图和模型 CC BY-NC-SA 3.0、文字 CC0（12-23 核）" }
+"sourcePage" = "https://modrinth.com/mod/ae2"
+"purpose" = "基地：线缆、控制器、接口、驱动器、合成 CPU、陨石砖"
+
+[["mods"]]
+"id" = "expatternprovider"
+"displayName" = "扩展 AE ExtendedAE"
+"file" = "ExtendedAE-1.20-1.3.5-forge.jar"
+"version" = "1.20-1.3.5-forge"
+"dest" = "缓存/mods/ExtendedAE-1.20-1.3.5-forge.jar"
+"sha256" = "44ec7daf62a6c0c31092b0df7b44a6c5c286c39b56586186cd2a6b77d4ba1280"
+"sha1" = "135265703fe0ba937f70fde9dd16bd33a1b84541"
+"license" = { "代码" = "LGPL-3.0-only", "资源" = "LGPL-3.0-only", "原文" = "LGPL-3.0", "依据" = "mods.toml license = LGPL-3.0；仓库 GlodBlock/ExtendedAE 的 LICENSE.txt 是 LGPL-3.0，README 没给资源另写许可（12-22 核）" }
+"purpose" = "基地：装配矩阵、扩展接口、扩展样板供应器"
+
+[["mods"]]
+"id" = "advanced_ae"
+"displayName" = "高级 AE Advanced AE"
+"file" = "AdvancedAE-1.1.2-1.20.1.jar"
+"version" = "1.1.2-1.20.1"
+"dest" = "缓存/mods/AdvancedAE-1.1.2-1.20.1.jar"
+"download" = "https://cdn.modrinth.com/data/rxYaglEe/versions/EcqpQguM/AdvancedAE-1.1.2-1.20.1.jar"
+"sha256" = "c63c0c03e16c2ff1f1ccd4c5bd56a4616bd4c1dc699b1744080bcaa01bf14daa"
+"sha1" = "d4f8e4c7d01d795cbaeceb4df9c3b88feb775ab7"
+"license" = { "代码" = "LGPL-3.0-or-later", "资源" = "LGPL-3.0-or-later", "原文" = "LGPL-3.0", "依据" = "mods.toml license = LGPL-3.0，Modrinth 标 LGPL-3.0-or-later；仓库 pedroksl/AdvancedAE 的 LICENSE.md 是 LGPL-3.0，README 没给资源另写许可（12-22 核）" }
+"sourcePage" = "https://modrinth.com/mod/advancedae"
+"purpose" = "基地：量子计算机的贴图"
+
+[["mods"]]
+"id" = "avaritia"
+"displayName" = "无尽贪婪 Re:Avaritia"
+"file" = "Re-Avaritia-forge-1.20.1-1.4.5.jar"
+"version" = "1.4.5+forge-1.20.1"
+"dest" = "缓存/mods/Re-Avaritia-forge-1.20.1-1.4.5.jar"
+"download" = "https://cdn.modrinth.com/data/QeB3NRC5/versions/vHvsPKHe/Re-Avaritia-forge-1.20.1-1.4.5.jar"
+"sha256" = "cef03b769f9b1f40f7b4e3bfc127e1be9438077b3237ff07caaaa61ecd2133cc"
+"sha1" = "3a9c736c50499ae9d0e1f68508d8f923b02fd4b6"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT，jar 里带 LICENSE" }
+"sourcePage" = "https://modrinth.com/mod/re-avaritia"
+"purpose" = "基地：中子态素收集器、压缩机、终焉工作台、水晶矩阵"
+
+[["mods"]]
+"id" = "packagedauto"
+"displayName" = "封包合成 PackagedAuto"
+"file" = "PackagedAuto-1.20.1-3.4.15.47.jar"
+"version" = "1.20.1-3.4.15.47"
+"dest" = "缓存/mods/PackagedAuto-1.20.1-3.4.15.47.jar"
+"download" = "https://cdn.modrinth.com/data/ugIdhQx4/versions/9DzYDhI3/PackagedAuto-1.20.1-3.4.15.47.jar"
+"sha256" = "c4b2c164e78e883495bd0a7f29cb1dd37d8c9e1f2bff49751e947e4c68716838"
+"sha1" = "765f9dcbe0ca22d86b55e86da274753fdcd6a70d"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/packagedauto"
+"purpose" = "基地：解包机、封包供应器"
+
+[["mods"]]
+"id" = "packagedavaritia"
+"displayName" = "终焉封包合成 PackagedAvaritia"
+"file" = "PackagedAvaritia-Re-1.20.1-2.2.2.14.jar"
+"version" = "1.20.1-2.2.2.14"
+"dest" = "缓存/mods/PackagedAvaritia-Re-1.20.1-2.2.2.14.jar"
+"download" = "https://cdn.modrinth.com/data/WaWr3nBc/versions/kzBK84ci/PackagedAvaritia-Re-1.20.1-2.2.2.14.jar"
+"sha256" = "3d9c8e57aec7503b41e64d9bb787e9d7784cf7dde16e5f31fa8f0ce13d3a0489"
+"sha1" = "c43d55f379240a972dc6d7e6b47fd21b9a5aa26f"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/packagedavaritia-re"
+"purpose" = "基地：终焉封包合成器"
+
+[["mods"]]
+"id" = "mekanism"
+"displayName" = "通用机械 Mekanism"
+"file" = "Mekanism-1.20.1-10.4.15.75.jar"
+"version" = "10.4.15.75"
+"dest" = "缓存/mods/Mekanism-1.20.1-10.4.15.75.jar"
+"download" = "https://cdn.modrinth.com/data/Ce6I4WUE/versions/9iboPfea/Mekanism-1.20.1-10.4.15.75.jar"
+"sha256" = "5ad0efe29f32524be436e0843f930b03702678703b82a6bf66d3cb987369671e"
+"sha1" = "a969ed0007ddee5bd9c93c66eb735849cf8e5224"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/mekanism"
+"purpose" = "基地：五倍矿一线、感应矩阵、储罐、泵、管线贴图"
+
+[["mods"]]
+"id" = "mekanismgenerators"
+"displayName" = "通用机械：发电机 Mekanism Generators"
+"file" = "MekanismGenerators-1.20.1-10.4.15.75.jar"
+"version" = "10.4.15.75"
+"dest" = "缓存/mods/MekanismGenerators-1.20.1-10.4.15.75.jar"
+"download" = "https://cdn.modrinth.com/data/OFVYKsAk/versions/x9re7wt4/MekanismGenerators-1.20.1-10.4.15.75.jar"
+"sha256" = "ad0b69d932922b55d4f76e8be8ff41e04a0ff8988d60ebedd0ffba591a155d78"
+"sha1" = "df617fca36358b26b2dd3531ceac365b0311d3a8"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/mekanism-generators"
+"purpose" = "基地：聚变堆"
+
+[["mods"]]
+"id" = "thermal_expansion"
+"displayName" = "热力膨胀 Thermal Expansion"
+"file" = "thermal_expansion-1.20.1-11.0.1.29.jar"
+"version" = "11.0.1"
+"dest" = "缓存/mods/thermal_expansion-1.20.1-11.0.1.29.jar"
+"download" = "https://cdn.modrinth.com/data/hmD6rrUJ/versions/Ux2Z0ow1/thermal_expansion-1.20.1-11.0.1.29.jar"
+"sha256" = "f44d9e2476deb0ce2700c3837aa6e99c6a6bc95bc2d89d69ebe34b6c3a612633"
+"sha1" = "c79fe5b922653d109cdcee45f4bca24c86daf6c0"
+"license" = { "代码" = "LicenseRef-CoFH-Dont-Be-A-Jerk", "资源" = "LicenseRef-CoFH-Dont-Be-A-Jerk", "原文" = "CoFH - Don't Be A Jerk (Learn, Don't Steal)", "依据" = "mods.toml license = CoFH - Don't Be A Jerk (Learn, Don't Steal)；Modrinth 标保留所有权益" }
+"sourcePage" = "https://modrinth.com/mod/thermal-expansion"
+"purpose" = "基地：有机灌注器和十几种机器"
+
+[["mods"]]
+"id" = "thermal_core"
+"displayName" = "热力核心 Thermal Core"
+"file" = "thermal_core-1.20.1-11.0.6.jar"
+"version" = "11.0.6"
+"dest" = "缓存/mods/thermal_core-1.20.1-11.0.6.jar"
+"sha256" = "c10f1ad221cb0719a6627c9ceb1d104f03631ba41bb401e10ec86fd21d7d96f7"
+"sha1" = "dc2a1fadad114b45bc43a807ae2a3d508482c390"
+"license" = { "代码" = "LicenseRef-CoFH-Dont-Be-A-Jerk", "资源" = "LicenseRef-CoFH-Dont-Be-A-Jerk", "原文" = "CoFH - Don't Be A Jerk (Learn, Don't Steal)", "依据" = "同 thermal_expansion；从 thermal_foundation 的 jar 里 META-INF/jarjar 解出来的一层" }
+"purpose" = "基地：热力机器的公用模型、末影玻璃"
+
+[["mods"]]
+"id" = "thermal_foundation"
+"displayName" = "热力基本 Thermal Foundation"
+"file" = "thermal_foundation-1.20.1-11.0.6.70.jar"
+"version" = "11.0.6"
+"dest" = "缓存/mods/thermal_foundation-1.20.1-11.0.6.70.jar"
+"download" = "https://cdn.modrinth.com/data/Xvg6q5Wp/versions/44ilyZbi/thermal_foundation-1.20.1-11.0.6.70.jar"
+"sha256" = "8cb610abb3c835b47f9b4ec19be6a54104d1f61230b67a9d5bfd097c5ac45823"
+"sha1" = "7c1fbd79c9bda7478560faa886eaadf0dd8d181f"
+"license" = { "代码" = "LicenseRef-CoFH-Dont-Be-A-Jerk", "资源" = "LicenseRef-CoFH-Dont-Be-A-Jerk", "原文" = "CoFH - Don't Be A Jerk (Learn, Don't Steal)", "依据" = "同 thermal_expansion" }
+"sourcePage" = "https://modrinth.com/mod/thermal-foundation"
+"purpose" = "基地：匠作台"
+
+[["mods"]]
+"id" = "hostilenetworks"
+"displayName" = "敌对神经网络 Hostile Neural Networks"
+"file" = "HostileNeuralNetworks-1.20.1-5.3.3.jar"
+"version" = "5.3.3"
+"dest" = "缓存/mods/HostileNeuralNetworks-1.20.1-5.3.3.jar"
+"download" = "https://cdn.modrinth.com/data/6bLUlbZn/versions/6ByGTKSc/HostileNeuralNetworks-1.20.1-5.3.3.jar"
+"sha256" = "dcddfb263a0eaf3d69c160d3532802b7f821cb4cc8f6a62aa8c35adde4eaa592"
+"sha1" = "ec0c77124e7e29c6d642410e3b7b3652a866aff5"
+"license" = { "代码" = "MIT", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "MIT License", "依据" = "mods.toml license = MIT License；Modrinth 标保留所有权益，资源按严的记" }
+"sourcePage" = "https://modrinth.com/mod/hostile-neural-networks"
+"purpose" = "基地：模拟室、战利品制造器"
+
+[["mods"]]
+"id" = "pipez"
+"displayName" = "Pipez"
+"file" = "pipez-forge-1.20.1-1.2.21.jar"
+"version" = "1.20.1-1.2.21"
+"dest" = "缓存/mods/pipez-forge-1.20.1-1.2.21.jar"
+"sha256" = "4ace663c812e3af58106f6956443a0d5d1504c9afb262db49a633571d54bf1ee"
+"sha1" = "b9a24189cf1dbc0597a98ecd46920fbc476a7a48"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "All rights reserved", "依据" = "mods.toml license = All rights reserved" }
+"purpose" = "基地：万能管道、能量管道"
+
+[["mods"]]
+"id" = "fluxnetworks"
+"displayName" = "通量网络 Flux Networks"
+"file" = "FluxNetworks-1.20.1-7.2.1.15.jar"
+"version" = "FluxNetworks-1.20.1-7.2.1.15"
+"dest" = "缓存/mods/FluxNetworks-1.20.1-7.2.1.15.jar"
+"sha256" = "8d24f39b6e1b2d83426a28a62ae0b65294b7e6e925e39a26b62f8ae077f54a89"
+"sha1" = "65cea2d3da2a6d6fd274ef1dad37a516466be22c"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"purpose" = "基地：通量控制器、储存器"
+
+[["mods"]]
+"id" = "enderio"
+"displayName" = "末影接口 Ender IO"
+"file" = "EnderIO-1.20.1-6.2.7-beta-all.jar"
+"version" = "6.2.7-beta"
+"dest" = "缓存/mods/EnderIO-1.20.1-6.2.7-beta-all.jar"
+"download" = "https://cdn.modrinth.com/data/49ZofO4f/versions/qSNVlsE5/EnderIO-1.20.1-6.2.7-beta-all.jar"
+"sha256" = "79232fa573d3bf38f3e5e06a246655d71b1d799fd3af8ee9d9eef0cc12952f8e"
+"sha1" = "8f2743fab6f73b14176eb8fe62072ac4273901e3"
+"license" = { "代码" = "Unlicense", "资源" = "CC0-1.0", "原文" = "CC0", "依据" = "mods.toml license = CC0；Modrinth 标 Unlicense" }
+"sourcePage" = "https://modrinth.com/mod/enderio"
+"purpose" = "基地：合金炉、磨粉机等"
+
+[["mods"]]
+"id" = "industrialforegoing"
+"displayName" = "工业先锋 Industrial Foregoing"
+"file" = "industrial-foregoing-1.20.1-3.5.19.jar"
+"version" = "1.20.1-3.5.19"
+"dest" = "缓存/mods/industrial-foregoing-1.20.1-3.5.19.jar"
+"download" = "https://cdn.modrinth.com/data/lWxpUd04/versions/O8YO7ORj/industrial-foregoing-1.20.1-3.5.19.jar"
+"sha256" = "f2860cb5fb96ef73b780d3bb53834a235e2bbdeb6b312b644d430e2772d64c28"
+"sha1" = "49c88f0d3723499b97472c5275ed1fe0dbc83282"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/industrial-foregoing"
+"purpose" = "基地：二十来种机器、黑洞控制器"
+
+[["mods"]]
+"id" = "ironfurnaces"
+"displayName" = "更多熔炉 Iron Furnaces"
+"file" = "ironfurnaces-1.20.1-4.1.6.jar"
+"version" = "4.1.6"
+"dest" = "缓存/mods/ironfurnaces-1.20.1-4.1.6.jar"
+"download" = "https://cdn.modrinth.com/data/yPlaLxD1/versions/fGEswUMR/ironfurnaces-1.20.1-4.1.6.jar"
+"sha256" = "be9bac471c10998fda1f999d1a2143a72059e70b20d8ecf17dd9d0eac76b07e5"
+"sha1" = "ce28ca1679c9c353b8e4391b45499f16b19b6648"
+"license" = { "代码" = "GPL-3.0-only", "资源" = "GPL-3.0-only", "原文" = "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007", "依据" = "mods.toml license = GNU GPL 3；Modrinth 标 Apache-2.0，按 jar 里的记" }
+"sourcePage" = "https://modrinth.com/mod/iron-furnaces"
+"purpose" = "基地：九种熔炉"
+
+[["mods"]]
+"id" = "bigreactors"
+"displayName" = "极限反应堆 2 Extreme Reactors 2"
+"file" = "ExtremeReactors2-1.20.1-2.0.92.jar"
+"version" = "ExtremeReactors2-1.20.1-2.0.92"
+"dest" = "缓存/mods/ExtremeReactors2-1.20.1-2.0.92.jar"
+"sha256" = "77e3cfef060e178771887387deafdf1d5902f415afb76d35419601d1a366d922"
+"sha1" = "ced26ec75cb220fbb5f67090ea563b7e46fff647"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"purpose" = "基地：老反应堆"
+
+[["mods"]]
+"id" = "functionalstorage"
+"displayName" = "功能性存储 Functional Storage"
+"file" = "functionalstorage-1.20.1-1.2.12.jar"
+"version" = "1.20.1-1.2.12"
+"dest" = "缓存/mods/functionalstorage-1.20.1-1.2.12.jar"
+"download" = "https://cdn.modrinth.com/data/cO40ZIg3/versions/HpvTQCZn/functionalstorage-1.20.1-1.2.12.jar"
+"sha256" = "1dfc84914454170f0d474a831babcd5a566fa792921a053a3330023ad6a7c546"
+"sha1" = "5e1c98a440f93eac4269a2ab3ac86912eab825bb"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/functional-storage"
+"purpose" = "基地：抽屉、抽屉控制器"
+
+[["mods"]]
+"id" = "mysticalagriculture"
+"displayName" = "神秘农业 Mystical Agriculture"
+"file" = "MysticalAgriculture-1.20.1-7.0.18.jar"
+"version" = "7.0.18"
+"dest" = "缓存/mods/MysticalAgriculture-1.20.1-7.0.18.jar"
+"download" = "https://cdn.modrinth.com/data/C95ReXie/versions/CtGoKNk8/MysticalAgriculture-1.20.1-7.0.18.jar"
+"sha256" = "72a80be67ac486e1c98cef8ca4ed06e8e75ccb85f5facfc5d8d95ccc45cf3c6f"
+"sha1" = "a3b081dcbc544a387a48a38b029110f74f3a3138"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "mods.toml license = MIT" }
+"sourcePage" = "https://modrinth.com/mod/mystical-agriculture"
+"purpose" = "基地：注魔祭坛、作物、耕地"
+
+[["mods"]]
+"id" = "ars_nouveau"
+"displayName" = "新生魔艺 Ars Nouveau"
+"file" = "ars_nouveau-1.20.1-4.12.6-all.jar"
+"version" = "4.12.6"
+"dest" = "缓存/mods/ars_nouveau-1.20.1-4.12.6-all.jar"
+"download" = "https://cdn.modrinth.com/data/TKB6INcv/versions/5FicuxZm/ars_nouveau-1.20.1-4.12.6-all.jar"
+"sha256" = "232a433dde4977b21d118557025cbb3fafb97cdcb812ee627e652d0d8ba94a24"
+"sha1" = "7b67a645814dc4c9673f29bcb6f25cbe9544c826"
+"license" = { "代码" = "LicenseRef-LGPL-Unversioned", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "GNU GENERAL PUBLIC LICENSE", "依据" = "mods.toml license = GNU GENERAL PUBLIC LICENSE，没写版本；Modrinth 标保留所有权益，资源按严的记" }
+"sourcePage" = "https://modrinth.com/mod/ars-nouveau"
+"purpose" = "基地：红大法木叶（枫叶）"
+
+[["mods"]]
+"id" = "botania"
+"displayName" = "植物魔法 Botania"
+"file" = "Botania-1.20.1-448-FORGE.jar"
+"version" = "1.20.1-448-forge"
+"dest" = "缓存/mods/Botania-1.20.1-448-FORGE.jar"
+"download" = "https://cdn.modrinth.com/data/pfjLUfGv/versions/19mwqT4M/Botania-1.20.1-448-FORGE.jar"
+"sha256" = "ce41e103686a59288398e0745d4ac9181a5203029f308916a264acc38981b6da"
+"sha1" = "57f76fd701cfcc6da5e281dd0c221b06ab42e316"
+"license" = { "代码" = "LicenseRef-Botania-License", "资源" = "LicenseRef-Botania-License", "原文" = "Botania License", "依据" = "mods.toml license = Botania License；botaniamod.net/license.html（12-23 核）：代码和资源同一份自订条款，可以用、分享、改，要署名、不许收费" }
+"sourcePage" = "https://modrinth.com/mod/botania"
+"purpose" = "基地：符文祭坛、泰拉凝聚板、两种花"
+
+[["mods"]]
+"id" = "apotheosis"
+"displayName" = "神化 Apotheosis"
+"file" = "Apotheosis-1.20.1-7.4.7.jar"
+"version" = "7.4.7"
+"dest" = "缓存/mods/Apotheosis-1.20.1-7.4.7.jar"
+"sha256" = "4b13cd92e7be85bcee456e523690f1811ecca9732afecd7936d07391c1c8b13d"
+"sha1" = "84f7151980fde2a3df74e1d121cc254bae8e6065"
+"license" = { "代码" = "MIT", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "MIT License", "依据" = "mods.toml license = MIT License；仓库 Shadows-of-Fire/Apotheosis 的 LICENSE_ASSETS：资源保留所有权利（12-22 核）" }
+"purpose" = "基地：附魔书架、重铸台"
+
+[["mods"]]
+"id" = "mcwlights"
+"displayName" = "Macaw 的灯 Macaw's Lights and Lamps"
+"file" = "mcw-lights-1.1.0-mc1.20.1forge.jar"
+"version" = "1.1.0"
+"dest" = "缓存/mods/mcw-lights-1.1.0-mc1.20.1forge.jar"
+"download" = "https://cdn.modrinth.com/data/w4an97C2/versions/zedTvpc3/mcw-lights-1.1.0-mc1.20.1forge.jar"
+"sha256" = "167e0430433b9ba1c8657316648219965cb144c9f972a3e542aa36d4febee2e1"
+"sha1" = "54325ec072a23df892bfbf1c03e917e372eb2ca0"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "All Rights Reserved", "依据" = "mods.toml license = All Rights Reserved" }
+"sourcePage" = "https://modrinth.com/mod/macaws-lights-and-lamps"
+"purpose" = "基地：红纸灯"
+
+[["mods"]]
+"id" = "handcrafted"
+"displayName" = "手工家具 Handcrafted"
+"file" = "handcrafted-forge-1.20.1-3.0.6.jar"
+"version" = "3.0.6"
+"dest" = "缓存/mods/handcrafted-forge-1.20.1-3.0.6.jar"
+"download" = "https://cdn.modrinth.com/data/pJmCFF0p/versions/N7wZwOFy/handcrafted-forge-1.20.1-3.0.6.jar"
+"sha256" = "1da3c7c524bfb656bb370757af55f08f1678e8e1cb934e1c4c04aa773ed64a79"
+"sha1" = "f1b9a009529134c736c59d6d192d53a4a25e5e5f"
+"license" = { "代码" = "LicenseRef-Terrarium-Licence", "资源" = "LicenseRef-Terrarium-Licence", "原文" = "Terrarium Licence", "依据" = "mods.toml license = Terrarium Licence" }
+"sourcePage" = "https://modrinth.com/mod/handcrafted"
+"purpose" = "基地：沙发、橱柜、狐狸挂饰"
+
+[["mods"]]
+"id" = "twigs"
+"displayName" = "细枝 Twigs"
+"file" = "Twigs-1.20.1-3.1.0.jar"
+"version" = "1.20.1-3.1.1"
+"dest" = "缓存/mods/Twigs-1.20.1-3.1.0.jar"
+"download" = "https://cdn.modrinth.com/data/RG50cUrX/versions/lDSfygeN/Twigs-1.20.1-3.1.1.jar"
+"sha256" = "5adc1265827dcc0534940523a57366e9d58ba72800021b667469e02d48cf6640"
+"sha1" = "704711f8abebf051945dca2ae2a1eba9c3405c57"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "All rights reserved", "依据" = "mods.toml license = All rights reserved" }
+"sourcePage" = "https://modrinth.com/mod/twigs"
+"purpose" = "基地：黑瓦、纸灯、矮桌"
+
+[["mods"]]
+"id" = "cookingforblockheads"
+"displayName" = "懒人厨房 Cooking for Blockheads"
+"file" = "cookingforblockheads-forge-1.20.1-16.0.13.jar"
+"version" = "16.0.13"
+"dest" = "缓存/mods/cookingforblockheads-forge-1.20.1-16.0.13.jar"
+"sha256" = "983d6f1253b51b2b0485b4a4202384160986aa5b502657d9e0ef87706cb5293b"
+"sha1" = "365230d3ea82d700eb6cc16e622ea1d6da0a268b"
+"license" = { "代码" = "LicenseRef-All-Rights-Reserved", "资源" = "LicenseRef-All-Rights-Reserved", "原文" = "All rights reserved", "依据" = "mods.toml license = All rights reserved；jar 里带 LICENSE_cookingforblockheads" }
+"purpose" = "基地：水槽、烤箱"
+
+[["mods"]]
+"id" = "supplementaries"
+"displayName" = "锦致装饰 Supplementaries"
+"file" = "supplementaries-1.20-3.1.13.jar"
+"version" = "supplementaries-1.20-3.1.13"
+"dest" = "缓存/mods/supplementaries-1.20-3.1.13.jar"
+"sha256" = "ede4322a000de45efa2e5b3c56086ca9e1280125f994630da370a49c26f21092"
+"sha1" = "5b2487420aebe6b868aaefd3c4e3fd51accfa1b1"
+"license" = { "代码" = "LicenseRef-Supplementaries-Team-License-1.1", "资源" = "LicenseRef-Supplementaries-Team-License-1.1", "原文" = "Supplementaries Team License v.1.1", "依据" = "mods.toml license = Supplementaries Team License v.1.1" }
+"purpose" = "基地：耙纹碎石、物品架"
+
 [["mods"]]
 "id" = "noita-wak"
 "displayName" = "Noita 原数据包"

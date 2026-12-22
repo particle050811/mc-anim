@@ -1,0 +1,10 @@
+# 资产表：贴图。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "贴图/方块附加/方块表"
+"category" = "贴图"
+"source" = "提取:方块附加-酒狐不放水@56b71336d2b4+906bfc38d6c9+44ec7daf62a6+c63c0c03e16c+cef03b769f9b+c4b2c164e78e+3d9c8e57aec7+5ad0efe29f32+ad0b69d93292+f44d9e2476de+c10f1ad221cb+dcddfb263a0e+4ace663c812e+8d24f39b6e1b+79232fa573d3+f2860cb5fb96+be9bac471c10+77e3cfef060e+1dfc84914454+72a80be67ac4+154ae1f767f8+232a433dde49+ce41e103686a+4b13cd92e7be+8c341567e57a+1395903ba21c+c60d0161a5e3+167e0430433b+1da3c7c524bf+5adc1265827d+983d6f1253b5+ede4322a000d+c90b96f049d9+6fbb910c367d+474bb3e14646"
+"license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-SA-3.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-All-Rights-Reserved AND CC0-1.0 AND GPL-3.0-only AND LicenseRef-Botania-License AND CC-BY-NC-SA-4.0 AND LicenseRef-Terrarium-Licence AND LicenseRef-Supplementaries-Team-License-1.1"
+"visibility" = "发布"
+"note" = "本作品的体素方块表：全局表原样 + 基地用到的各模组方块；线缆、驱动器、神社件这类由代码画的，先由 sourcing/extract/酒狐基地方块包.py 拼成模型再导。换用.toml 让本作品用它顶替全局表"
