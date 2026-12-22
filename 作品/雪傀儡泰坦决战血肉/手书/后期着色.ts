@@ -416,6 +416,7 @@ void main() {
     s = mix( s, mix( uImpactDark, uImpactLight, uImpact.z > 0.5 ? 1.0 - e : e ), uImpact.x );
   } else s *= vig;
   if ( uRaysColor.a > 0.0 ) s = mix( s, uRaysColor.rgb, uRaysColor.a * raysAt( uv ) );
+  // 白闪边上带暗角，参考片就是这样
   s = mix( s, uFlash.rgb * mix( vig, 1.0, 0.35 ), uFlash.a );
   gl_FragColor = vec4( clamp( s * ( 1.0 - uBlack ), 0.0, 1.0 ), 1.0 );
 }`;

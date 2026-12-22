@@ -3,28 +3,28 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE";
-import sound1 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
-import sound2 from "asset:音效/雪傀儡泰坦/block.snow.break.4";
-import sound3 from "asset:音效/雪傀儡泰坦/block.snow.step.3";
-import sound4 from "asset:音效/雪傀儡泰坦/entity.generic.explode.4";
-import sound5 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2";
-import sound6 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.3";
-import sound7 from "asset:音效/雪傀儡泰坦/entity.warden.roar.5";
-import sound8 from "asset:音效/雪傀儡泰坦/entity.wither.spawn";
-import sound9 from "asset:音效/雪傀儡泰坦/weather.rain.1";
+import sound1 from "asset:音效/item.elytra.flying";
+import sound2 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
+import sound3 from "asset:音效/雪傀儡泰坦/block.snow.break.4";
+import sound4 from "asset:音效/雪傀儡泰坦/block.snow.step.3";
+import sound5 from "asset:音效/雪傀儡泰坦/entity.generic.explode.4";
+import sound6 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2";
+import sound7 from "asset:音效/雪傀儡泰坦/entity.lightning_bolt.thunder.3";
+import sound8 from "asset:音效/雪傀儡泰坦/entity.warden.roar.5";
+import sound9 from "asset:音效/雪傀儡泰坦/entity.wither.spawn";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE": sound0,
-    "音效/雪傀儡泰坦/block.glass.break.2": sound1,
-    "音效/雪傀儡泰坦/block.snow.break.4": sound2,
-    "音效/雪傀儡泰坦/block.snow.step.3": sound3,
-    "音效/雪傀儡泰坦/entity.generic.explode.4": sound4,
-    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2": sound5,
-    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.3": sound6,
-    "音效/雪傀儡泰坦/entity.warden.roar.5": sound7,
-    "音效/雪傀儡泰坦/entity.wither.spawn": sound8,
-    "音效/雪傀儡泰坦/weather.rain.1": sound9,
+    "音效/item.elytra.flying": sound1,
+    "音效/雪傀儡泰坦/block.glass.break.2": sound2,
+    "音效/雪傀儡泰坦/block.snow.break.4": sound3,
+    "音效/雪傀儡泰坦/block.snow.step.3": sound4,
+    "音效/雪傀儡泰坦/entity.generic.explode.4": sound5,
+    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.2": sound6,
+    "音效/雪傀儡泰坦/entity.lightning_bolt.thunder.3": sound7,
+    "音效/雪傀儡泰坦/entity.warden.roar.5": sound8,
+    "音效/雪傀儡泰坦/entity.wither.spawn": sound9,
   },
   表: soundTable,
 };
