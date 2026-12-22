@@ -1,4 +1,4 @@
-// 一个镜头的画面参数：天空、灯、雾、描边、景深、泛光、调色、闪白。纯数据和纯函数，不碰 three，镜头文件（镜头/<名>/镜头.ts）里写，画布照它画。
+// 一个镜头的画面参数：天空、灯、雾、描边、景深、泛光、调色、亮光、转场。纯数据和纯函数，不碰 three，镜头文件（镜头/<名>/镜头.ts）里写，画布照它画。
 // 颜色写 sRGB 的十六进制，strength 是线性倍数；方向是场景坐标（Z 朝上）、指向光源；像素数按 1080P 写，画布照输出倍数放大。
 import type { V3 } from '@engine/core/坐标.ts';
 
@@ -71,10 +71,29 @@ export type Look = {
     /** 压到黑 0～1 */
     black: number;
   };
-  /** 闪白 0～1，色默认白 */
-  flash?: { amount: number; color?: string };
-  /** 冲击帧：整屏压成两色。on 0/1，threshold 是亮暗分界，invert 反过来 */
-  impact?: { on: number; light: string; dark: string; threshold: number };
+  /** 亮一下 0～1。at 是光在画面上哪儿（画面比例，左上角原点），reach 照多远（画面高的几倍）；两样都不给就是整屏蒙一层色 */
+  flash?: { amount: number; color?: string; at?: readonly [number, number]; reach?: number };
+  /**
+   * 切镜时挡在镜头前的东西，转场.ts 的切口表给，镜头文件不写。长度都以画面高为 1、画面中心为原点。
+   * slab 整根的东西掠过（树干、肉柱），chunks 成团的方块掠过，burst 方块从中间往外炸开，gale 横风卷着雪扫过，haze 雪雾漫上来，jaws 上下合拢（眼皮、两排牙）
+   */
+  wipe?: {
+    kind: 'slab' | 'chunks' | 'burst' | 'gale' | 'haze' | 'jaws';
+    /** 暗、中、亮三档色 */
+    tones: readonly [string, string, string];
+    /** 往哪边走（单位向量，y 朝上）；jaws 是合在哪条高度、一颗牙多宽 */
+    way: readonly [number, number];
+    /** 前沿、后沿走到哪。burst 的 back 是炸开的半径；haze 是盖住几成、飘了多远；jaws 是离合拢还差多少、两头弯多少 */
+    front: number;
+    back: number;
+    /** 方块多大、边上碎进去多深（jaws 是牙多长）、边糊多宽 */
+    grid: number;
+    rag: number;
+    soft: number;
+    seed: number;
+  };
+  /** 甩镜：整幅画面挪多少、顺着糊多长，都是画面宽高的几成（x 朝右、y 朝上） */
+  whip?: { shift: readonly [number, number]; smear: readonly [number, number] };
   /** 漫画速度线：从画面边往里扎的尖线，center 是汇聚点（画面比例，左上角原点），seed 每拍换一次、不逐帧换 */
   rays?: { amount: number; center: readonly [number, number]; color: string; inner: number; seed: number };
 };

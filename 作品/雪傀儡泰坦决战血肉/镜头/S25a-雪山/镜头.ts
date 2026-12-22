@@ -4,10 +4,11 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { snowLand, stages } from '../../地点/舞台表.ts';
 import { clearSnow, mixLook } from '../../演出/布光.ts';
-import { flashIn } from '../../演出/卡点.ts';
+import { glowIn } from '../../演出/卡点.ts';
 import { beatAt, hitPulse } from '../../演出/节拍.ts';
 import { defineShot } from '../../演出/镜头.ts';
 import { wideCam } from '../S09-血肉巨山/镜头.ts';
+import { buried } from '../S24b-埋葬/镜头.ts';
 import { headAt, peakCuts } from './山顶台阶.ts';
 
 /** 眼里那点光：切到脸上还亮着，往下暗；第 4 拍最后亮一下，下一小节第 1 拍灭掉，是全片最后一个动作。收真实的全片秒 */
@@ -44,7 +45,7 @@ export default defineShot({
     const wide = wideCam(clock, 0, { punch: 0 }), run = clock.k ** 1.4, tilt = 0.62 * run;
     return {
       cam: { ...wide, tgt: [lerp(wide.tgt[0], face[0], tilt), lerp(wide.tgt[1], face[1], tilt), lerp(wide.tgt[2], face[2], tilt)], lens: wide.lens * (1 + 0.6 * run) },
-      look: flashIn(dawn, clock.sec, { hold: 0, fade: 0.36 }),
+      look: glowIn(dawn, clock.sec, { fade: 0.34, ...buried }),
       near: 0.3,
       far: 1200,
     };

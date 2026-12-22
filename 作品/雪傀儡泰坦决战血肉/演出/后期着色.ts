@@ -376,14 +376,17 @@ void main() {
   gl_FragColor = vec4( mix( texelFetch( tSrc, ivec2( gl_FragCoord.xy ), 0 ).rgb, s, uMix ), 1.0 );
 }`;
 
-/** 出片：泛光 → 曝光 → 软切顶（各通道分开切，橙色过曝先变黄再变白，同参考片）→ 反差、饱和、偏色、暗角 → 闪白、压黑、冲击帧 */
+/** 出片：泛光 → 曝光 → 软切顶（各通道分开切，橙色过曝先变黄再变白，同参考片）→ 反差、饱和、偏色、暗角 → 速度线、亮光 → 切镜时挡在镜头前的东西 → 压黑 */
 export const gradeShader = /* glsl */ `
 precision highp float;
 uniform sampler2D tSrc; uniform sampler2D tBloom;
 uniform vec3 uBloom; uniform float uExposure; uniform float uContrast; uniform float uSaturation;
 uniform vec3 uShadowTint; uniform vec3 uLightTint; uniform float uVignette; uniform float uAberration; uniform float uBlack;
 uniform vec4 uRays; uniform vec4 uRaysColor; // 汇聚点 xy、里圈半径、种子；颜色、量
-uniform vec4 uFlash; uniform vec4 uImpact; uniform vec3 uImpactLight; uniform vec3 uImpactDark; uniform float uAspect;
+uniform vec4 uFlash; uniform vec3 uFlashAt; uniform float uAspect; // uFlashAt：光的中心 xy、照多远（0 = 整屏）
+uniform vec4 uWhip; // 甩镜：挪多少 xy、糊多长 xy
+// 转场（布光.ts 的 wipe）：哪种、前沿、后沿、种子；方向 xy、格子、边多碎；边糊多宽；三档色
+uniform vec4 uWipe; uniform vec4 uWipeWay; uniform float uWipeEdge; uniform vec3 uWipeTone[ 3 ];
 vec3 toSrgb( vec3 c ) { return mix( c * 12.92, 1.055 * pow( max( c, vec3( 0.0 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( vec3( 0.0031308 ), c ) ); }
 float rh( float x ) { return fract( sin( x * 127.1 + uRays.w * 17.3 ) * 43758.5453 ); }
 // 速度线：绕汇聚点分 150 份，每份一根从边上往里收尖的线
@@ -402,13 +405,99 @@ float raysAt( vec2 uv ) {
   }
   return line;
 }
+float wh( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 + uWipe.w * 0.0713 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float wn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( wh( i ), wh( i + vec2( 1, 0 ) ), f.x ), mix( wh( i + vec2( 0, 1 ) ), wh( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+vec3 tone( float t ) { return t < 0.5 ? mix( uWipeTone[ 0 ], uWipeTone[ 1 ], max( t, 0.0 ) * 2.0 ) : mix( uWipeTone[ 1 ], uWipeTone[ 2 ], min( t, 1.0 ) * 2.0 - 1.0 ); }
+// 一面高低不平的方块：比上面那格高就露一道亮的顶边，比旁边矮就落一道影子，高低不同的地方描线
+float rise( vec2 id ) { return floor( wn( id * 0.19 ) * 5.0 + wh( id + 5.0 ) * 1.6 ); }
+vec3 relief( vec2 id, vec2 f ) {
+  float h = rise( id ), up = rise( id + vec2( 0, 1 ) ), low = rise( id - vec2( 0, 1 ) ), left = rise( id - vec2( 1, 0 ) ), right = rise( id + vec2( 1, 0 ) );
+  float t = 0.1 + 0.135 * h;
+  if ( up < h && f.y > 0.74 ) t += 0.34;
+  if ( up > h && f.y > 0.62 ) t -= 0.26;
+  if ( left > h && f.x < 0.3 ) t -= 0.22;
+  float line = min( min( up == h ? 1.0 : 1.0 - f.y, low == h ? 1.0 : f.y ), min( left == h ? 1.0 : f.x, right == h ? 1.0 : 1.0 - f.x ) );
+  vec3 c = tone( clamp( t, 0.0, 1.0 ) );
+  return mix( c * 0.5, c, smoothstep( 0.03, 0.075, line ) );
+}
+// 风卷着的雪：一缕缕雪雾，外加三层顺风拉长的雪粒。run 是风吹过多远，n 带回雾的浓淡
+vec3 gale( vec2 p, vec2 wind, float run, out float n ) {
+  vec2 q = vec2( dot( p, wind ), dot( p, vec2( - wind.y, wind.x ) ) );
+  n = wn( vec2( q.x * 1.5 - run * 2.0, q.y * 4.5 + 3.0 ) ) * 0.6 + wn( vec2( q.x * 3.5 - run * 6.0, q.y * 13.0 ) ) * 0.4;
+  vec3 c = tone( 0.08 + 0.72 * n );
+  for ( int i = 0; i < 3; i ++ ) {
+    float s = 0.013 + 0.011 * float( i * i ), far = float( i );
+    vec2 g = vec2( q.x - run * ( 3.0 + 2.2 * far ), q.y ) / vec2( s * 5.0, s * 2.2 ), id = floor( g ), f = fract( g );
+    float k = wh( id + far * 17.0 );
+    vec2 off = abs( f - 0.5 - 0.22 * ( vec2( wh( id + 31.0 ), wh( id + 47.0 ) ) - 0.5 ) );
+    if ( k > 0.5 && off.x < 0.14 + 0.24 * wh( id + 61.0 ) && off.y < 0.2 ) c = mix( c, uWipeTone[ 2 ], 0.5 + 0.22 * far );
+  }
+  return c;
+}
+// 挡在镜头前的东西：颜色、盖住多少
+vec4 wipeAt( vec2 uv ) {
+  vec2 p = ( uv - 0.5 ) * vec2( uAspect, 1.0 );
+  int kind = int( uWipe.x + 0.5 );
+  float grid = uWipeWay.z, rag = uWipeWay.w, soft = uWipeEdge, mid = 0.5 * ( uWipe.y + uWipe.z ), n;
+  if ( kind == 4 ) {
+    vec3 c = gale( p, uWipeWay.xy, mid, n );
+    float along = dot( p, uWipeWay.xy ), chip = rag * n;
+    return vec4( c, smoothstep( 0.0, soft, uWipe.y - chip - along ) * smoothstep( 0.0, soft, along - uWipe.z - chip ) );
+  }
+  if ( kind == 5 ) {
+    vec3 c = gale( p, uWipeWay.xy, uWipe.z, n );
+    return vec4( c, smoothstep( 0.0, 1.0, uWipe.y * 1.8 - 0.8 * n ) );
+  }
+  if ( kind == 6 ) {
+    vec2 q = grid > 0.0 ? ( floor( p / grid ) + 0.5 ) * grid : p;
+    float y = q.y - uWipeWay.x, x = 2.0 * q.x / uAspect, gap = uWipe.y * ( 1.0 - uWipe.z * x * x ), at = fract( q.x / uWipeWay.y );
+    // 上排的牙往下、下排往上，错开半颗，合死正好咬满
+    float saw = rag * ( 0.5 - abs( 2.0 * at - 1.0 ) ), upper = y - gap + saw, lower = - y - gap - saw, deep = max( upper, lower );
+    if ( rag <= 0.0 ) return vec4( uWipeTone[ 0 ], smoothstep( 0.0, soft, deep ) );
+    bool top = upper > lower;
+    // 离牙根多远，正的是牙床
+    float root = ( top ? y : - y ) - gap - rag * 0.5, side = top ? at : fract( at + 0.5 );
+    if ( root > 0.0 ) { vec2 g = p / ( grid * 3.0 ); return vec4( root < grid * 1.1 ? uWipeTone[ 0 ] : mix( uWipeTone[ 0 ], relief( floor( g ), fract( g ) ), 0.8 ), step( 0.0, deep ) ); }
+    // 一颗牙：左边受光、右边背光，牙根沾着肉色，轮廓描线
+    vec3 c = vec3( 0.93, 0.84, 0.77 ) * ( side < 0.36 ? 1.0 : side < 0.62 ? 0.84 : 0.6 );
+    c = mix( c, uWipeTone[ 2 ] * 0.8, 0.6 * smoothstep( - 0.35, 0.0, root / rag ) );
+    return vec4( deep < grid * 1.2 ? uWipeTone[ 0 ] : c, step( 0.0, deep ) );
+  }
+  bool slab = kind == 1, round_ = kind == 3;
+  // 格子跟着这团东西一起走；炸开的那种越往外越大
+  float grow = 1.0 + 1.5 * max( uWipe.z, 0.0 );
+  vec2 q = round_ ? p / grow : vec2( dot( p, uWipeWay.xy ) - mid, dot( p, vec2( - uWipeWay.y, uWipeWay.x ) ) );
+  vec2 id = floor( q / grid ), at = ( id + 0.5 ) * grid;
+  float along = round_ ? length( at ) * grow : slab ? q.x + mid : at.x + mid;
+  float chip = slab ? wh( vec2( 0.5, id.y ) ) : wn( id * 0.23 ) * 0.75 + wh( id ) * 0.25;
+  float ahead = uWipe.y - rag * chip - along, behind = along - uWipe.z - rag * ( slab ? wh( vec2( 7.5, id.y ) ) : 1.0 - chip );
+  float cover = smoothstep( 0.0, soft, ahead ) * smoothstep( 0.0, soft, behind );
+  // 整根的：竖着一道道纹，后面那条边受光
+  if ( slab ) return vec4( tone( 0.12 + 0.5 * wn( vec2( q.x * 10.0, id.y * 0.35 ) ) + 0.6 * exp( - max( behind, 0.0 ) / 0.13 ) ), cover );
+  // 团外面甩出来的大块：顶上亮、侧面暗一档，描边
+  float size = grid * 2.2;
+  vec2 big = floor( q / size ), f = fract( q / size ) - 0.5;
+  float far = round_ ? length( big + 0.5 ) * size * grow : ( big.x + 0.5 ) * size + mid;
+  float loose = max( max( far - uWipe.y, uWipe.z - far ) + rag * 0.4, 0.0 ), r = 0.16 + 0.26 * wh( big + 3.1 ), e = max( abs( f.x ), abs( f.y ) );
+  if ( e < r && wh( big + 9.7 ) < 0.5 * exp( - loose / 0.22 ) ) return vec4( ( f.y > r * 0.35 ? uWipeTone[ 2 ] : uWipeTone[ 1 ] ) * ( e > r - 0.045 ? 0.5 : 1.0 ), 1.0 );
+  return vec4( relief( id, fract( q / grid ) ), cover );
+}
+// 甩镜时画面顺着糊开，出了边就照镜子接着取
+vec2 fold( vec2 v ) { return 1.0 - abs( 1.0 - mod( v, 2.0 ) ); }
+vec3 smeared( vec2 uv ) {
+  vec3 sum = vec3( 0.0 );
+  float jitter = wh( gl_FragCoord.xy );
+  for ( int i = 0; i < 40; i ++ ) sum += min( texture2D( tSrc, fold( uv + uWhip.xy + uWhip.zw * ( ( float( i ) + jitter ) / 40.0 - 0.5 ) ) ).rgb, vec3( 6.0 ) );
+  return sum / 40.0;
+}
 vec3 shoulder( vec3 x ) { vec3 k = max( x - 0.72, vec3( 0.0 ) ); return min( x, vec3( 0.72 ) ) + 0.28 * ( 1.0 - exp( - k / 0.36 ) ); }
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2( textureSize( tSrc, 0 ) ), c = uv - 0.5;
   float r2 = dot( c * vec2( min( uAspect / 1.35, 1.35 ), 1.0 ), c * vec2( min( uAspect / 1.35, 1.35 ), 1.0 ) );
   vec2 ab = c * r2 * uAberration * 0.012;
-  vec3 col = uAberration > 0.0 ? vec3( texture2D( tSrc, uv + ab ).r, texture2D( tSrc, uv ).g, texture2D( tSrc, uv - ab ).b ) : texture2D( tSrc, uv ).rgb;
-  col += texture2D( tBloom, uv ).rgb * uBloom;
+  bool whipped = uWhip != vec4( 0.0 );
+  vec3 col = whipped ? smeared( uv ) : uAberration > 0.0 ? vec3( texture2D( tSrc, uv + ab ).r, texture2D( tSrc, uv ).g, texture2D( tSrc, uv - ab ).b ) : texture2D( tSrc, uv ).rgb;
+  col += texture2D( tBloom, whipped ? fold( uv + uWhip.xy ) : uv ).rgb * uBloom;
   col = shoulder( col * uExposure );
   vec3 s = toSrgb( clamp( col, 0.0, 1.0 ) );
   float l = dot( s, vec3( 0.299, 0.587, 0.114 ) );
@@ -416,13 +505,14 @@ void main() {
   s *= mix( uShadowTint, uLightTint, smoothstep( 0.1, 0.8, l ) );
   s = mix( s, s * s * ( 3.0 - 2.0 * s ), clamp( ( uContrast - 1.0 ) * 2.0, 0.0, 1.0 ) );
   float vig = 1.0 - uVignette * smoothstep( 0.10, 0.62, r2 );
-  if ( uImpact.x > 0.0 ) {
-    float e = smoothstep( uImpact.y - 0.015, uImpact.y + 0.015, l );
-    s = mix( s, mix( uImpactDark, uImpactLight, uImpact.z > 0.5 ? 1.0 - e : e ), uImpact.x );
-  } else s *= vig;
+  s *= vig;
   if ( uRaysColor.a > 0.0 ) s = mix( s, uRaysColor.rgb, uRaysColor.a * raysAt( uv ) );
-  // 白闪边上带暗角，参考片就是这样
-  s = mix( s, uFlash.rgb * mix( vig, 1.0, 0.35 ), uFlash.a );
+  if ( uFlash.a > 0.0 ) {
+    // 有光源的从那一点往外散，叠上去；整屏的蒙一层，边上带点暗角
+    vec2 d = ( uv - uFlashAt.xy ) * vec2( uAspect, 1.0 ) / max( uFlashAt.z, 1e-3 );
+    s = uFlashAt.z > 0.0 ? 1.0 - ( 1.0 - clamp( s, 0.0, 1.0 ) ) * ( 1.0 - uFlash.rgb * uFlash.a * exp( - dot( d, d ) ) ) : mix( s, uFlash.rgb * mix( vig, 1.0, 0.35 ), uFlash.a );
+  }
+  if ( uWipe.x > 0.0 ) { vec4 w = wipeAt( uv ); s = mix( s, w.rgb * mix( vig, 1.0, 0.45 ), w.a ); }
   gl_FragColor = vec4( clamp( s * ( 1.0 - uBlack ), 0.0, 1.0 ), 1.0 );
 }`;
 
