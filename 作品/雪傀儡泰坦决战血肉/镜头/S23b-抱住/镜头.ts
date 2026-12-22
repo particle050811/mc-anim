@@ -18,7 +18,7 @@ export default defineShot({
     look: flashIn(
       battleLook(clock.film, 56, {
         lamps: [
-          { pos: [cx - 6, -16, cz], radius: 40, color: '#ff62bc', strength: 1.9 * (1 - 0.7 * clock.k), wrap: 0.35 },
+          { pos: [cx - 6, -16, cz], radius: 26, color: '#ff62bc', strength: 1.5 * (1 - 0.7 * clock.k), wrap: 0.15, glow: 1 },
           { pos: [cx - 26, -18, cz + 12], radius: 46, color: '#aee6ff', strength: 0.6 + 0.7 * clock.k, wrap: 0.35 },
         ],
       }, 0.85),

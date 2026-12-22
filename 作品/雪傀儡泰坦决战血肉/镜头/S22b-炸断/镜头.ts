@@ -20,7 +20,7 @@ export default defineShot({
     look: flashIn(
       battleLook(clock.film, 86, {
         sky: { top: '#1a0a28', horizon: '#8a2a68' },
-        lamps: [{ pos: [cx - 12, -20, cz - 2], radius: 60, color: '#ff62b8', strength: 1.5, wrap: 0.35 }],
+        lamps: [{ pos: [cx - 12, -20, cz - 2], radius: 34, color: '#ff62b8', strength: 1.1, wrap: 0.15, glow: 1 }],
         rays: { amount: 0.55, center: [0.56, 0.44], color: '#fff0f8', inner: 0.6, seed: 80 },
       }, 0.6),
       clock.sec,

@@ -19,7 +19,7 @@ export default defineShot({
     look: impactIn(
       flashIn(
         battleLook(clock.film, 100, {
-          lamps: [{ pos: [cx - 6, -22, cz], radius: 56, color: '#ff56bc', strength: 2, wrap: 0.35 }],
+          lamps: [{ pos: [cx - 6, -22, cz], radius: 56, color: '#ff56bc', strength: 1.8, wrap: 0.3, glow: 1 }],
           rays: { amount: 0.6, center: [0.54, 0.42], color: '#ffffff', inner: 0.58, seed: Math.floor(clock.sec / 0.3245) + 60 },
         }, 0.7),
         clock.sec - 0.1,

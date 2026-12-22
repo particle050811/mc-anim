@@ -15,7 +15,7 @@ export default defineShot({
   stage: stages.battle,
   frame: (clock) => {
     const look = battleLook(clock.film, 130, {
-      lamps: [{ pos: [cx - 26, -30, cz - 4], radius: 60, color: '#ff4fa6', strength: 1.1, wrap: 0.35 }],
+      lamps: [{ pos: [cx - 26, -30, cz - 4], radius: 60, color: '#ff4fa6', strength: 1, wrap: 0.3, glow: 0.6 }],
       rays: { amount: 0.5, center: [0.6, 0.4], color: '#ffffff', inner: 0.66, seed: Math.floor(clock.sec / 0.3245) + 20 },
       ink: { fadeFrom: 160, fadeTo: 520 },
     }, 0.75);
