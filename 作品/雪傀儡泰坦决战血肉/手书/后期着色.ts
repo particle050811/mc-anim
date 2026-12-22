@@ -16,7 +16,10 @@ float weightOf( float y ) { return clamp( ( y - groupOf( y ) ) / 0.9, 0.0, 1.0 )
 /** 风雪在 d 米处积了多厚的雾；合成里画雾、描边随雾变淡共用 */
 const hazeGlsl = 'float hazeTo( float d ) { float k = max( d - uStormFog.x, 0.0 ) / max( uStormFog.y, 1e-3 ); return uStormFog.z * ( 1.0 - exp( - 3.0 * pow( k, 1.25 ) ) ); }';
 
-/** 描边种子：近的一侧、挨着断崖的那一圈像素（纵深，物体号 + 粗细）。同一物体按自己的平面外推比，斜着的地面不会误判 */
+/**
+ * 描边种子：近的一侧、挨着断崖的那一圈像素（纵深，物体号 + 粗细）。同一物体按自己的平面外推比，斜着的地面不会误判；
+ * 同一物体上的台阶按落差大小给粗细，刚够得上的画细。一刀切的话，镜头退到落差卡线的距离，一条棱就断成一截一截、逐帧乱爬
+ */
 export const seedShader = /* glsl */ `${auxGlsl}
 void main() {
   ivec2 p = ivec2( gl_FragCoord.xy );
@@ -26,19 +29,19 @@ void main() {
   vec3 n = octDecode( c.zw );
   vec3 pos = rayAt( vec2( p ) + 0.5 ) * c.x;
   float plane = dot( n, pos );
-  float g = groupOf( c.y );
-  bool edge = false;
+  float g = groupOf( c.y ), edge = 0.0;
   for ( int i = 0; i < 4; i ++ ) {
     ivec2 o = i == 0 ? ivec2( 1, 0 ) : i == 1 ? ivec2( - 1, 0 ) : i == 2 ? ivec2( 0, 1 ) : ivec2( 0, - 1 );
     vec4 q = auxAt( p + o );
-    if ( q.x <= 0.0 ) { edge = true; continue; }
-    if ( groupOf( q.y ) != g ) { if ( q.x > c.x ) edge = true; continue; }
+    if ( q.x <= 0.0 ) { edge = 1.0; continue; }
+    if ( groupOf( q.y ) != g ) { if ( q.x > c.x ) edge = 1.0; continue; }
     float along = dot( n, rayAt( vec2( p + o ) + 0.5 ) );
     float expect = abs( along ) > 0.02 ? plane / along : q.x;
     if ( expect <= 0.0 || expect > c.x * 1.6 ) expect = c.x;
-    if ( q.x - expect > max( 0.22, c.x * 0.012 ) ) edge = true;
+    edge = max( edge, smoothstep( 0.88, 1.18, ( q.x - expect ) / max( 0.22, c.x * 0.012 ) ) );
   }
-  if ( edge ) gl_FragColor = vec4( c.x, c.y, 0.0, 0.0 );
+  float w = weightOf( c.y ) * edge;
+  if ( w >= 0.01 ) gl_FragColor = vec4( c.x, g + 0.9 * w, 0.0, 0.0 );
 }`;
 
 /** 种子往四周撑开（先横后竖），近的压远的；竖的那遍顺便和本点比远近，出描边（r 粗线，g 面与面交界的细线） */
@@ -61,7 +64,7 @@ void main() {
   float z = c.x > 0.0 ? c.x : 1e6;
   float g = groupOf( c.y );
   float ink = 0.0;
-  if ( best.x > 0.0 ) ink = c.x > 0.0 && g == groupOf( best.y ) ? step( best.x + max( 0.2, best.x * 0.01 ), z ) : step( best.x * 1.0005, z );
+  if ( best.x > 0.0 ) ink = c.x > 0.0 && g == groupOf( best.y ) ? smoothstep( 0.85, 1.15, ( z - best.x ) / max( 0.2, best.x * 0.01 ) ) : step( best.x * 1.0005, z );
   float line = 0.0;
   float w = weightOf( c.y );
   if ( uCrease > 0.0 && w > 0.01 && c.x > 0.0 ) {

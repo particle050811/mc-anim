@@ -85,9 +85,10 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
   const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
   const depth = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
   const color = target(W, H, { samples: 4, depthBuffer: true, resolveDepthBuffer: false, ...nearest });
-  const aux = target(W, H, { depthBuffer: true, depthTexture: depth, ...nearest });
-  const seed = target(W, H, { format: THREE.RGFormat, ...nearest });
-  const spread = target(W, H, { format: THREE.RGFormat, ...nearest });
+  // 存纵深的三张用 32 位：16 位的在 80 米外一档 6 厘米，台阶的落差跟着抖，描边时有时无
+  const aux = target(W, H, { type: THREE.FloatType, depthBuffer: true, depthTexture: depth, ...nearest });
+  const seed = target(W, H, { type: THREE.FloatType, format: THREE.RGFormat, ...nearest });
+  const spread = target(W, H, { type: THREE.FloatType, format: THREE.RGFormat, ...nearest });
   const ink = target(W, H, { format: THREE.RGFormat, type: THREE.UnsignedByteType });
   const halo = [0, 1].map(() => target(W / 4, H / 4, { format: THREE.RedFormat, type: THREE.UnsignedByteType }));
   const occ = [0, 1].map(() => target(W / 2, H / 2, { format: THREE.RedFormat, type: THREE.UnsignedByteType }));
