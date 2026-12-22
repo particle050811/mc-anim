@@ -19,7 +19,7 @@ import { buildAdapter, runAdapters, sampleTerrain } from '../种子/取样.ts';
 import { seedRegions } from '../种子/范围.ts';
 import { fleshJob, type FleshDecl, type Site } from './声明.ts';
 import { buryColumns } from './封雪.ts';
-import { readColumns, writeColumns } from './瓦片.ts';
+import { clearBox, readColumns, writeColumns } from './瓦片.ts';
 
 export type GrowOptions = { world: WorldDecl; threads: number; heap: string; steps: 'grow' | 'all'; register: boolean; log: (s: string) => void };
 
@@ -113,6 +113,7 @@ export const growWorld = async (o: GrowOptions) => {
   for (const p of packs) {
     const decl = w.pack.find((b) => b.name === p.name)!;
     const tiles = layered(path.join(plan.root, `合并-${p.name}`), p.layers);
+    for (const box of f.clear) log(`清掉 ${box.from.join(',')}～${box.to.join(',')}：${clearBox(tiles, box, plan.seed)} 格`);
     const r = await bakeTiles({ world: w, pack: p.name, origin: decl.origin, dir: tiles, seed: plan.seed, regions: seedRegions([f.far.join(',')]), threads: o.threads, surfaceWaterY: seaLevel, log });
     fs.rmSync(tiles, { recursive: true, force: true });
     if (o.register) registerTerrain(p.name, await registerTerrainEntry(p.name, r.version, { source: decl.source ?? `anim world grow ${w.displayName}`, license: decl.license ?? 'LicenseRef-Minecraft-Derived', visibility: decl.visibility ?? '发布' }));

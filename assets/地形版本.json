@@ -428,22 +428,22 @@
       "manifestSha256": "2f53138f8f742145418b4f28eaccf2a7ec52f10d81ddef877ce27e857659ecd2"
     },
     "雪谷血肉": {
-      "version": "e0af67f43e2e",
+      "version": "65aef330ff5d",
       "source": "原版主世界种子 20261272 关结构：远处 Voxy SeedGen 0.3.1 取样，近处真实区块里由血肉重铸 2.8.19 的温床长出肉山，anim world grow 雪谷血肉 --apply --register",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 8,
-      "size": 6297361,
-      "manifestSha256": "d134467d730e8f178670c5c2feb50d971d5ff355e1c1bfcfb62e8f7a0c6396c9"
+      "size": 6300870,
+      "manifestSha256": "fe6fc0c28ef0ddd4d9fe37a425b4aee15f0b6505ae65f2c949796d493f2fdd8d"
     },
     "雪谷封山": {
-      "version": "4cbf624448d1",
+      "version": "32d421105ca2",
       "source": "同「雪谷血肉」的地形和肉山，肉山用 pipeline/世界/血肉/封雪.ts 埋进雪里，anim world grow 雪谷血肉 --apply --register",
       "license": "LicenseRef-Minecraft-Derived",
       "visibility": "发布",
       "fileCount": 8,
-      "size": 6028852,
-      "manifestSha256": "3d20de1a9c4a5fc435b2c1352dad22e737fd1a45d92a7b1051974087b1384413"
+      "size": 6028137,
+      "manifestSha256": "4dfe2b3cd75aae64a1bb01240d442fc69150607bdd62e5499998db0b57cc8d85"
     }
   }
 }

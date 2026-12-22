@@ -26,27 +26,29 @@ source = "同「雪谷血肉」的地形和肉山，肉山用 pipeline/世界/�
 pack = "雪谷血肉"
 far = [-1536, -6144, 1023, -3585]
 
+# 山谷东南天上一块悬空的石头，原版地形自己生成的，全景里像一棵树浮在天上
+[[flesh.clear]]
+from = [-309, 204, -4604]
+to = [-302, 220, -4600]
+
 # 埋在雪里的头坐在主峰等效半径 16 米那一层（y 252），头高 24、獠牙再高 11
 [flesh.snow]
 pack = "雪谷封山"
 site = "肉山"
 crown = { x = -416, z = -4759, y = 252, half = 15, tall = 24 }
 
-# 漫行 walk1～walk3：西南林子边的雪坡，朝北看得见尖峰，朝东看得见冰封山峰。walk1 不染，walk2 零星，walk3 大半加酸液
+# 漫行 walk1～walk3：西南林子边的雪坡，朝北看得见尖峰，朝东看得见冰封山峰。walk1 不染，walk2 零星，walk3 大半
 [[flesh.site]]
 name = "林边"
 near = [-1152, -4544, -833, -4289]
 rounds = 220
+# 前两批是初染（云杉林边零星几片），后三批是侵蚀：对面坡上和谷底大半盖满、往外渐稀，走路那块平地上只薄薄铺一层脉络，不堆肉块
 spill = [
-  { x = -938, z = -4360, outer = 36, count = 110, falloff = 0.4, charge = 0.8, canopy = 0.35 },
-  { x = -938, z = -4343, outer = 6, count = 7, charge = 0.8 },
-  { x = -1008, z = -4330, outer = 22, count = 520, canopy = 0.4, round = 20, every = 45, times = 2 },
-  { x = -1008, z = -4348, inner = 10, outer = 66, count = 1500, falloff = 1, canopy = 0.45, round = 40, every = 80, times = 2 },
-]
-pool = [
-  { x = -1010, z = -4322, radius = 1, count = 4 },
-  { x = -1005, z = -4323, radius = 1, count = 4 },
-  { x = -1000, z = -4327, radius = 2, count = 6 },
+  { x = -948, z = -4446, outer = 36, count = 330, falloff = 0.3, charge = 0.8, canopy = 0.4 },
+  { x = -947, z = -4430, outer = 8, count = 12, charge = 0.8 },
+  { x = -1066, z = -4432, outer = 36, count = 1700, falloff = 0.2, canopy = 0.5, round = 20, every = 25, times = 8 },
+  { x = -1066, z = -4432, inner = 30, outer = 66, count = 700, falloff = 1.2, canopy = 0.5, round = 40, every = 80, times = 2 },
+  { x = -1071, z = -4392, outer = 9, count = 26, charge = 0.8, round = 60 },
 ]
 
 [[flesh.site]]
