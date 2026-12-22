@@ -130,8 +130,8 @@ export const FleshCoat: React.FC<FleshCoatProps> = ({ area, ground, density, fil
 };
 
 // ---------- 触须草 ----------
-/** 晃：随风来回；卷：慢慢卷起来又松开；探：梢头画着圈往四周探；抽：平时不动，隔几秒抽一下 */
-type Habit = '晃' | '卷' | '探' | '抽';
+/** sway 随风来回；curl 慢慢卷起来又松开；probe 梢头画着圈往四周探；twitch 平时不动，隔几秒抽一下 */
+type Habit = 'sway' | 'curl' | 'probe' | 'twitch';
 type Tendril = { base: V3; around: number; lean: number; curl: number; joints: number; long: number; thick: number; swing: number; tone: number; tip: 'pink' | 'bone' | 'acid'; habit: Habit; /** 自己的编号：快慢、先后都从它来 */ own: number; /** 往哪个方位晃（弧度） */ toward: number };
 export type TendrilGrassProps = {
   area: Area;
@@ -155,13 +155,13 @@ const boneTip = new THREE.Color('#f3dfc0'), acidTip = new THREE.Color('#b8f53a')
 const upward = new THREE.Vector3(0, 0, 1);
 /** 四种动法：往自己那个方位倒多少、往旁边偏多少、每一节多卷多少（弧度） */
 const habits: Record<Habit, (sec: number, own: number) => { push: number; side: number; curl: number }> = {
-  晃: (sec, own) => ({ push: 0.42 * ownSway(sec, own, 2.4), side: 0.12 * ownSway(sec, own + 0.5, 3.1), curl: 0 }),
-  卷: (sec, own) => ({ push: 0.14 * ownSway(sec, own, 3.4), side: 0, curl: 0.2 + 0.24 * ownSway(sec, own + 0.5, 4.4) }),
-  探: (sec, own) => {
+  sway: (sec, own) => ({ push: 0.42 * ownSway(sec, own, 2.4), side: 0.12 * ownSway(sec, own + 0.5, 3.1), curl: 0 }),
+  curl: (sec, own) => ({ push: 0.14 * ownSway(sec, own, 3.4), side: 0, curl: 0.2 + 0.24 * ownSway(sec, own + 0.5, 4.4) }),
+  probe: (sec, own) => {
     const a = 6.28 * (sec / lerp(2.2, 4.2, hash2(own, 1, 43)) + hash2(own, 2, 43)) * (hash2(own, 3, 43) > 0.5 ? 1 : -1), far = 0.26 + 0.1 * ownSway(sec, own, 3);
     return { push: far * Math.cos(a), side: far * Math.sin(a), curl: 0 };
   },
-  抽: (sec, own) => {
+  twitch: (sec, own) => {
     const every = lerp(1.9, 4.3, hash2(own, 1, 43)), t = (((sec / every + hash2(own, 2, 43)) % 1) + 1) % 1 * every;
     return { push: 0.05 * ownSway(sec, own, 3) + 0.5 * clamp01(t / 0.12) * Math.exp(-t / 0.28) * Math.cos(t * 9), side: 0, curl: 0.16 * Math.exp(-t / 0.5) };
   },
@@ -194,7 +194,7 @@ export const TendrilGrass: React.FC<TendrilGrassProps> = ({ area, ground, densit
             long: ((0.62 + 0.3 * q(6)) * tall) / joints,
             thick: lerp(1.5, 2.6, q(7)) * px * Math.min(1.4, height),
             swing: lerp(0.6, 1.35, q(9)),
-            habit: q(8) < 0.42 ? '晃' : q(8) < 0.66 ? '卷' : q(8) < 0.86 ? '探' : '抽',
+            habit: q(8) < 0.42 ? 'sway' : q(8) < 0.66 ? 'curl' : q(8) < 0.86 ? 'probe' : 'twitch',
             own: out.length + seed * 1000,
             // 一丛里大致朝一个方位，丛和丛之间不一样
             toward: r(7) * Math.PI * 2 + (q(12) - 0.5) * 1.4,
