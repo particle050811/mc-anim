@@ -6,10 +6,7 @@ import { accent, flashIn, liveCam } from '../../手书/卡点.ts';
 import { defineShot, type ShotClock } from '../../手书/镜头.ts';
 
 /** S25 也用这个机位，只差慢推的快慢 */
-export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 84], lens: 23.5 }, clock.k, clock.film, { punch: 0.012, push });
-
-/** 主角站的地方（舞台坐标），机位前面不远，只有米粒大 */
-export const heroAt: readonly [number, number] = [0, 6];
+export const wideCam = (clock: ShotClock, push = 0.05) => liveCam({ pos: [0, -22, 6], tgt: [0, 200, 92], lens: 21 }, clock.k, clock.film, { punch: 0.012, push });
 
 export const mountainDusk: Look = mixLook(redDark, {
   sky: { top: '#1c0716', horizon: '#cc3f5e', bottom: '#5a1028', spread: 0.42, strength: 1, stars: 0 },
