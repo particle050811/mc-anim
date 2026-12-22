@@ -20,8 +20,8 @@ export default defineShot({
   frame: (clock) => {
     if (clock.film < eyeCut)
       return {
-        cam: liveCam({ pos: [1.9, -2.3, 1.1], tgt: [-0.7, 1.4, 2.1], lens: 32 }, clock.k, clock.film, { punch: 0.02, push: 0.06 }),
-        look: flashIn(mixLook(mountainDusk, { lamps: [{ pos: [1.5, -1.6, 0.6], radius: 4, color: '#dcebff', strength: 2.6, wrap: 0.25 }], focus: { dist: 3, depth: 3, blur: 4 } }), clock.sec, { hold: 0.12, fade: 0.3 }),
+        cam: liveCam({ pos: [1.9, -2.3, 1.1], tgt: [0.2, 1.6, 2.2], lens: 32 }, clock.k, clock.film, { punch: 0.02, push: 0.06 }),
+        look: flashIn(mixLook(mountainDusk, { lamps: [{ pos: [1.5, -1.6, 0.6], radius: 4, color: '#dcebff', strength: 2.6, wrap: 0.25 }], focus: { dist: 3, depth: 3, blur: 4 } }), clock.sec, { hold: 0.05, fade: 0.16 }),
         near: 0.1,
         far: 1200,
       };

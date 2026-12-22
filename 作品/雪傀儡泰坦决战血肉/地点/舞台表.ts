@@ -1,33 +1,19 @@
-// 各镜头用哪个地形包、站在哪里。舞台取自 选点.ts；没有选点以前先用旧包 雪原血肉-1207 的雪坡顶着，好让镜头先能出图。
-// 决战的舞台把泰坦放在原点、巨山放在画面右边（+x），镜头都在 −y 那一侧，全片左右不越轴。
-import { deg } from '@engine/core/数学.ts';
+// 各镜头用哪个地形包、站在哪里。舞台取自 选点.ts。决战的舞台把泰坦放在原点、巨山放在画面右边（+x），镜头都在 −y 那一侧，全片左右不越轴。
+// 两个包是同一片雪谷：雪谷血肉里长着血肉重铸自己长出来的肉山，雪谷封山里同一座山埋进了雪（sourcing/worlds/雪谷血肉.toml）。
 import type { V3 } from '@engine/core/坐标.ts';
 import type { TerrainUse } from '../手书/镜头.ts';
 import type { Stage } from '../手书/舞台.ts';
+import { mountain as spots, stages as spotStages } from './选点.ts';
 
-export const fleshLand: TerrainUse = { pack: '雪原血肉-1207', far: 460, heightRange: [0, 160] };
+/** 山顶收尖的 14 格切掉，平出獠牙冠的坐面（游戏坐标，两端都含） */
+const crownSeat = [{ from: [-446, 252, -4790], to: [-386, 318, -4728] }];
+export const fleshLand: TerrainUse = { pack: '雪谷血肉', far: 460, heightRange: [-16, 208], cutouts: crownSeat };
 /** 封山以后的雪山 */
-export const snowLand: TerrainUse = fleshLand;
+export const snowLand: TerrainUse = { pack: '雪谷封山', far: 460, heightRange: [-16, 240] };
 
-/** 血肉巨山：山脚中心、獠牙冠的中心（没摆动时） */
-export const mountain = { base: [1010, -560, 80] as V3, crown: [1010, -560, 240] as V3 };
-
-const slope: Stage = { at: [864, -574, 88], heading: 0 };
-const facing = (at: V3, to: V3): Stage => ({ at, heading: deg(Math.atan2(to[1] - at[1], to[0] - at[0])) });
-
-export const stages = {
-  walk1: slope,
-  walk2: slope,
-  walk3: slope,
-  walk4: slope,
-  standoff: slope,
-  wall: slope,
-  wide: slope,
-  lookup: slope,
-  /** 决战：原点是泰坦脚下，+x 指着巨山 */
-  battle: facing(slope.at, mountain.base),
-} satisfies Record<string, Stage>;
-
-/** 巨山山脚、獠牙冠在决战舞台上的位置 */
-const reach = Math.hypot(mountain.base[0] - stages.battle.at[0], mountain.base[1] - stages.battle.at[1]);
-export const battleMountain = { base: [reach, 0, mountain.base[2] - stages.battle.at[2]] as V3, crown: [reach, 0, mountain.crown[2] - stages.battle.at[2]] as V3 };
+/** 血肉巨山（场景坐标，没摆动时）：山脚中心；seat 是獠牙冠坐的那一层；crown 是巨眼中心 */
+export const mountain = { base: spots.base, seat: spots.crown, crown: [spots.crown[0], spots.crown[1], spots.crown[2] + 15.5] as V3 };
+export { wideKnoll } from './选点.ts';
+/** 血浪（S12）：站在决战那片平地上，面朝巨山，前面七十米开阔，浪从山那边压过来 */
+const wave: Stage = { at: spotStages.battle.at, heading: spotStages.battle.heading - 90 };
+export const stages = { ...spotStages, wave };

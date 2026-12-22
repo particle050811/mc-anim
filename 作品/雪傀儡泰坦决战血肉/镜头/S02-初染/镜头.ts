@@ -4,6 +4,7 @@ import { clearSnow, mixLook } from '../../手书/布光.ts';
 import { flashIn } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
+import { softWalk } from '../../生物/补光.ts';
 import { walkCam } from '../漫行机位.ts';
 
 const start = beatAt(2);
@@ -22,5 +23,5 @@ export default defineShot({
   beats: 4,
   terrain: fleshLand,
   stage: stages.walk2,
-  frame: (clock) => ({ cam: walkCam(clock, start, 0.37, 0.43), look: flashIn(pinkDusk, clock.sec) }),
+  frame: (clock) => ({ cam: walkCam(clock, start, 0.37, 0.43), look: flashIn(softWalk(pinkDusk), clock.sec) }),
 });

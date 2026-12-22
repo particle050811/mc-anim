@@ -1,0 +1,113 @@
+// 风眼炸开的雪浪：以一点为中心，每拍一圈方块雪墙往外推。墙是雪崩那种卷着头的浪围成的，一圈推完正好下一圈从脚下起来，什么时候切进来都接得上。
+import React, { useMemo } from 'react';
+import * as THREE from 'three';
+import type { V3 } from '@engine/core/坐标.ts';
+import { clamp01, easeOutCubic, lerp, smoothstep } from '@engine/core/数学.ts';
+import { hash2 } from '@engine/core/噪声.ts';
+import { beatSec, beatsAt } from '../手书/节拍.ts';
+import { Blocks, chunkGeometry } from './散块.tsx';
+import { tiles } from './体素.ts';
+import { claw, waveGeometry } from './浪形.ts';
+
+export type SnowRingsProps = {
+  center: V3;
+  film: number;
+  /** 从多远起、推到多远（米） */
+  from?: number;
+  reach?: number;
+  /** 浪头最高多高（米） */
+  height?: number;
+  /** 第一圈从哪一刻起（全片秒），之前的拍子不出 */
+  start?: number;
+  ground?: (x: number, y: number) => number;
+  /** 哪个方向的浪压低（弧度，舞台坐标），给镜头让路 */
+  lowAt?: number;
+  seed?: number;
+  id?: number;
+};
+const ringTall = 22;
+const perRing = 20;
+/** 每拍一圈：二十段卷着头的方块浪围成一圈往外冲，浪唇上伸着雪爪，碎块飞在前头 */
+export const SnowRings: React.FC<SnowRingsProps> = ({ center, film, from = 15, reach = 66, height = 24, start = -Infinity, ground, lowAt, seed = 3, id = 26 }) => {
+  const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 23 + i * 3, ringTall)), [seed]);
+  const beats = beatsAt(film), first = Math.floor(beats);
+  // 一圈活一拍半，所以同时最多两圈
+  const rings = [0, 1].map((i) => ({ index: first - i, age: beats - first + i })).filter((w) => w.age < 1.5 && (w.index - beats) * beatSec + film >= start - 0.04);
+  const wave = (age: number) => ({ r: lerp(from, reach, easeOutCubic(age / 1.35)), rise: (0.35 + 0.65 * smoothstep(0, 0.22, age)) * (1 - smoothstep(0.7, 1.45, age)) });
+  const calm = (a: number) => (lowAt === undefined ? 1 : lerp(0.3, 1, smoothstep(0.35, 1.25, Math.abs(((a - lowAt + Math.PI * 5) % (Math.PI * 2)) - Math.PI))));
+  const lobe = (i: number, index: number) => {
+    const a = ((i + 0.55 * hash2(i, index, seed) + index * 0.37) / perRing) * Math.PI * 2;
+    return { a, size: (0.72 + 0.5 * hash2(i, index, seed + 1)) * calm(a), ahead: (hash2(i, index, seed + 2) - 0.5) * 9 };
+  };
+  const base = (x: number, y: number) => (ground ? ground(x, y) : center[2]);
+  return (
+    <>
+      {shapes.map((g, shape) => (
+        <Blocks
+          key={`浪${shape}`}
+          max={perRing}
+          geometry={g}
+          id={id}
+          weight={0.85}
+          draw={(pen) => {
+            for (const { index, age } of rings) {
+              const { r, rise } = wave(age);
+              for (let i = shape; i < perRing; i += 3) {
+                const l = lobe(i, index), tall = (height / ringTall) * l.size * rise;
+                if (tall < 0.06) continue;
+                const far = r + l.ahead * clamp01(age * 2), x = center[0] + Math.cos(l.a) * far, y = center[1] + Math.sin(l.a) * far;
+                // 前后压扁一半：浪背短，不至于一路坡到脚下
+                const wide = Math.max(tall, (far * Math.PI * 2) / perRing / 17);
+                const m = new THREE.Matrix4().makeRotationZ(l.a).multiply(new THREE.Matrix4().makeRotationY(0.10 + 0.16 * age)).multiply(new THREE.Matrix4().makeScale(tall * 0.62, wide, tall)).setPosition(x, y, base(x, y) - 1);
+                pen.placed(m, { tile: tiles.snow });
+              }
+            }
+          }}
+        />
+      ))}
+      {[0, 1, 2].map((shape) => (
+        <Blocks
+          key={`爪${shape}`}
+          max={perRing * 2}
+          geometry={claw(shape)}
+          id={id}
+          weight={0.85}
+          draw={(pen) => {
+            for (const { index, age } of rings) {
+              const { r, rise } = wave(age);
+              for (let i = shape; i < perRing * 2; i += 3) {
+                const l = lobe(i >> 1, index), h = hash2(i, index, seed + 9), size = (height / 24) * l.size * rise * (0.55 + 0.7 * h);
+                if (size < 0.1) continue;
+                const a = l.a + (h - 0.5) * 0.3, far = r + l.ahead * clamp01(age * 2) - 4 * l.size, x = center[0] + Math.cos(a) * far, y = center[1] + Math.sin(a) * far;
+                const m = new THREE.Matrix4().makeRotationZ(a + (h - 0.5) * 0.5).multiply(new THREE.Matrix4().makeRotationY(0.5)).multiply(new THREE.Matrix4().makeScale(size, size, size)).setPosition(x, y, base(x, y) + height * l.size * rise * 0.66);
+                pen.placed(m, { tile: tiles.snow });
+              }
+            }
+          }}
+        />
+      ))}
+      {[1, 2].map((shape) => (
+        <Blocks
+          key={`块${shape}`}
+          max={200}
+          geometry={chunkGeometry(shape)}
+          id={id}
+          weight={0.7}
+          unit={0.8}
+          draw={(pen) => {
+            for (const { index, age } of rings) {
+              const { r, rise } = wave(age), t = age * beatSec;
+              for (let i = shape - 1; i < 190; i += 2) {
+                const [h1, h2, h3] = [hash2(i, index, 21), hash2(i, index, 22), hash2(i, index, 23)], a = h1 * Math.PI * 2, low = calm(a);
+                const out = r + (1 - Math.exp(-3 * t)) * (4 + 24 * h2), up = 2 + height * rise * (0.35 + 0.9 * h3) + (24 * h3 + 6) * t - 26 * t * t;
+                const size = (0.5 + 2.1 * h2 * h2) * clamp01(age * 8) * (1 - smoothstep(0.9, 1.5, age)) * low;
+                if (up < 0 || size < 0.15) continue;
+                pen.spun([center[0] + Math.cos(a) * out, center[1] + Math.sin(a) * out, center[2] + up], size, [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + t * 5, { tile: h2 > 0.7 ? tiles.packed : tiles.snow });
+              }
+            }
+          }}
+        />
+      ))}
+    </>
+  );
+};

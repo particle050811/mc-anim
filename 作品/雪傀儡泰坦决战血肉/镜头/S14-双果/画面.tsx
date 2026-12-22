@@ -1,17 +1,7 @@
-// S14 双果：先只摆主角，等组件。
-import { beatSquash, sway } from '../../手书/摆动.ts';
+// S14 双果：残雪上的怡人花和阴郁果，枝条手从右边伸进来。
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { Ink } from '../../手书/画布.tsx';
-import { SnowGolem } from '../../角色/雪傀儡.tsx';
+import { beatAt } from '../../手书/节拍.ts';
+import { FruitPatch } from '../../生物/布景/残雪.tsx';
 
-const picture: ShotPicture = {
-  content: ({ clock }) => {
-    const a = sway(clock.film), h = sway(clock.film, { delay: 0.05 });
-    return (
-      <Ink id={5} weight={1} reach={2}>
-        <SnowGolem at={[1.2, 0, 0]} yaw={-90} scale={1} pose={{ roll: [a * 4, a * 3, h * 2], squash: beatSquash(clock.film) }} />
-      </Ink>
-    );
-  },
-};
+const picture: ShotPicture = { content: ({ clock }) => <FruitPatch film={clock.film} start={beatAt(14)} /> };
 export default picture;

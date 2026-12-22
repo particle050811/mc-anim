@@ -13,6 +13,9 @@ vec3 rayAt( vec2 p ) { vec2 s = p / vec2( textureSize( tAux, 0 ) ) * 2.0 - 1.0; 
 float groupOf( float y ) { return floor( y + 0.02 ); }
 float weightOf( float y ) { return clamp( ( y - groupOf( y ) ) / 0.9, 0.0, 1.0 ); }`;
 
+/** 风雪在 d 米处积了多厚的雾；合成里画雾、描边随雾变淡共用 */
+const hazeGlsl = 'float hazeTo( float d ) { float k = max( d - uStormFog.x, 0.0 ) / max( uStormFog.y, 1e-3 ); return uStormFog.z * ( 1.0 - exp( - 3.0 * pow( k, 1.25 ) ) ); }';
+
 /** 描边种子：近的一侧、挨着断崖的那一圈像素（纵深，物体号 + 粗细）。同一物体按自己的平面外推比，斜着的地面不会误判 */
 export const seedShader = /* glsl */ `${auxGlsl}
 void main() {
@@ -40,7 +43,8 @@ void main() {
 
 /** 种子往四周撑开（先横后竖），近的压远的；竖的那遍顺便和本点比远近，出描边（r 粗线，g 面与面交界的细线） */
 export const spreadShader = /* glsl */ `${auxGlsl}
-uniform sampler2D tSeed; uniform float uRadius; uniform bool uFinal; uniform float uCrease;
+uniform sampler2D tSeed; uniform float uRadius; uniform bool uFinal; uniform float uCrease; uniform vec4 uStorm; uniform vec4 uStormFog;
+${hazeGlsl}
 void main() {
   ivec2 p = ivec2( gl_FragCoord.xy ), size = textureSize( tSeed, 0 );
   vec2 best = vec2( 0.0 );
@@ -70,6 +74,8 @@ void main() {
     }
     line *= w;
   }
+  // 泡在雪雾里的东西线也跟着淡，不浮在雾上
+  if ( uStorm.x > 0.0 ) { ink *= 1.0 - hazeTo( best.x ); line *= 1.0 - hazeTo( c.x ); }
   gl_FragColor = vec4( ink, line, 0.0, 1.0 );
 }`;
 
@@ -123,45 +129,139 @@ uniform float uOcc; uniform vec3 uInk; uniform float uCrease; uniform float uHal
 uniform mat3 uToWorld; uniform vec3 uEye; uniform vec3 uShade;
 uniform vec4 uFocus; // 焦距、清楚的半深、远处虚焦系数、近处虚焦系数
 uniform vec4 uStorm; // 浓度、横风、下落、条纹
-uniform float uStormClear; // 这么近以内风雪淡，留出主体（米）
-uniform vec3 uStormColor; uniform vec3 uStormRight; uniform float uSec;
+uniform vec4 uStormFog; // 主体那么远以内不起雾（米）、再走多远雾满、最多盖多少、这一拍的涌动
+uniform vec4 uStormGust; // 风吹过几秒（含涌动）、贴地雪沫的底高、高度、浓度
+uniform vec4 uStormEye; // 风眼的轴（世界坐标）、底下最里一圈的半径
+uniform vec4 uStormSpin; // 每升高一米半径加几米、多高、转过几米、浓度
+uniform vec3 uStormColor; uniform vec3 uStormDeep; uniform vec3 uStormRight; uniform float uSec;
 uniform int hdLampN; uniform vec4 hdLampPos[ ${maxLamps} ]; uniform vec4 hdLamp[ ${maxLamps} ]; uniform float uLampGlow[ ${maxLamps} ];
 float h21( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float vnoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h21( i ), h21( i + vec2( 1, 0 ) ), f.x ), mix( h21( i + vec2( 0, 1 ) ), h21( i + vec2( 1, 1 ) ), f.x ), f.y ); }
-// 风雪：离镜头由近到远十张帘子，每张是世界里的一片噪声顺着风斜着跑；挡在后面的东西照纵深被盖住。
-// 一张帘子三层料：大团雪雾（阵风）、被风扯长的雪丝、方块雪粒。粒子在帘子的格子里错落着飞，不逐帧随机，连着看才不闪
+// 风雪：视线由近到远穿过九层，每层先积一段雪雾，再压一张被风撕开的雪幕、几道风线，再撒雪粒；近处的雪粒自然就大，远处的细到两个像素为止。
+// 雪走固定在空中的弯道：同一条道里一样快，各道快慢不同，所以方向和疏密不死板，又是时间的函数，连着看不闪。
+// 主体（uStormFog.x 米以内的像素）前面只留几片大的，背后照样浓，密度再大也认得出是谁
+float torn( vec2 q ) {
+  float big = vnoise( q * vec2( 0.085, 0.36 ) ) * 0.60 + vnoise( q * vec2( 0.24, 1.05 ) + 17.0 ) * 0.40;
+  float thread = vnoise( q * vec2( 0.13, 4.6 ) + 5.0 ) * 0.55 + vnoise( q * vec2( 0.40, 12.0 ) + 9.0 ) * 0.45;
+  return big + ( thread - 0.5 ) * 0.5;
+}
+// 一层雪粒：q 顺风、横风（米），cell 一格多大，half_ 半粗（米），px 一个像素多宽（米）。返回盖住多少、多亮
+vec2 grains( vec2 q, float layer, vec2 cell, float half_, float often, float px ) {
+  float lane = floor( q.y / cell.y ), k = h21( vec2( lane, layer * 7.0 + 1.0 ) );
+  float x = q.x - uStormGust.x * length( uStorm.yz ) * ( 0.62 + 0.70 * k ) + k * cell.x * 37.0;
+  vec2 id = vec2( floor( x / cell.x ), lane + layer * 131.0 );
+  float a = h21( id );
+  if ( a > often ) return vec2( 0.0 );
+  float b = h21( id + 17.3 ), c = h21( id + 31.7 );
+  vec2 h = vec2( 1.0, half_ * ( 0.45 + 1.15 * b * b ) );
+  h.y = max( h.y, px * 0.9 );
+  h.x = min( h.y * ( 1.0 + uStorm.w * ( 0.3 + 3.2 * c * c ) ), cell.x * 0.42 );
+  vec2 room = max( cell - 2.0 * h, vec2( 0.0 ) );
+  vec2 at = h + room * vec2( h21( id + 5.9 ), fract( b * 7.31 ) );
+  vec2 d = vec2( x - floor( x / cell.x ) * cell.x, q.y - lane * cell.y ) - at;
+  vec2 on = clamp( ( h - abs( d ) ) / px + 0.5, 0.0, 1.0 );
+  // 头亮尾淡
+  return vec2( on.x * on.y * mix( 0.4, 1.0, smoothstep( - h.x, h.x * 0.4, d.x ) ), 0.55 + 0.45 * fract( a * 91.7 / often ) );
+}
+// 风线：顺着弯道的短白道子，一根断成几截，中间粗两头尖，截与截之间粗细不同
+float gale( vec2 q, float layer, vec2 cell, float often, float px ) {
+  float lane = floor( q.y / cell.y ), k = h21( vec2( lane, layer * 11.0 + 5.0 ) );
+  float x = q.x - uStormGust.x * length( uStorm.yz ) * ( 1.05 + 0.5 * k ) + k * cell.x * 53.0;
+  vec2 id = vec2( floor( x / cell.x ), lane + layer * 71.0 );
+  float a = h21( id );
+  if ( a > often ) return 0.0;
+  float b = h21( id + 23.1 ), long_ = cell.x * mix( 0.14, 0.44, b * b );
+  float u = ( x - id.x * cell.x - cell.x * 0.5 ) / long_;
+  float bits = vnoise( vec2( u * ( 2.0 + 3.0 * b ) + a * 300.0, 3.0 ) );
+  float wide = cell.y * ( 0.02 + 0.07 * h21( id + 3.3 ) ) * max( 1.0 - u * u, 0.0 ) * smoothstep( 0.36, 0.72, bits ) * 1.5;
+  float y = q.y - ( lane + 0.3 + 0.4 * fract( b * 9.7 ) ) * cell.y;
+  return clamp( ( wide - abs( y ) ) / px + 0.5, 0.0, 1.0 ) * smoothstep( px * 0.4, px * 1.4, wide ) * mix( 0.35, 1.0, smoothstep( - 1.0, 0.6, u ) );
+}
+${hazeGlsl}
+// 风眼：绕竖轴的五层锥面，视线和每层进出各交一次；花纹沿着圈接得上，绕一圈往上爬
+float ringHash( vec2 i, vec2 n ) { return h21( i - floor( i.x / n.x ) * n ); }
+float ringNoise( vec2 p, vec2 n ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( ringHash( i, n ), ringHash( i + vec2( 1, 0 ), n ), f.x ), mix( ringHash( i + vec2( 0, 1 ), n ), ringHash( i + vec2( 1, 1 ), n ), f.x ), f.y ); }
+void eddy( vec3 ray, float depth, float keep, inout vec3 col, inout float T ) {
+  vec2 o = uEye.xz - uStormEye.xz;
+  float y0 = uEye.y - uStormEye.y, rim = dot( ray.xz, ray.xz );
+  for ( int i = 0; i < 10; i ++ ) {
+    bool enter = i < 5;
+    float fi = enter ? float( 4 - i ) : float( i - 5 ), wide = 1.0 + 0.36 * fi;
+    float a = ( uStormEye.w + uStormSpin.x * y0 ) * wide, b = uStormSpin.x * ray.y * wide;
+    float A = rim - b * b, B = dot( o, ray.xz ) - a * b, disc = B * B - A * ( dot( o, o ) - a * a );
+    if ( disc <= 0.0 || abs( A ) < 1e-5 ) continue;
+    float s = sqrt( disc ), t0 = ( - B - s ) / A, t1 = ( - B + s ) / A, t = enter ? min( t0, t1 ) : max( t0, t1 );
+    float h = y0 + ray.y * t, R = a + b * t;
+    if ( t <= 1.0 || t >= depth || h <= 0.0 || h >= uStormSpin.y || R <= 0.0 ) continue;
+    float base = ( uStormEye.w + uStormSpin.x * uStormSpin.y * 0.35 ) * wide, turn = 6.2831853 * base;
+    vec2 at = o + ray.xz * t;
+    float u = atan( at.y, at.x ) / 6.2831853 + fi * 0.137 - uStormSpin.z / turn * ( 1.35 - 0.12 * fi );
+    vec2 n0 = floor( vec2( turn / ( base * 0.62 ), 3.0 ) ), n1 = floor( vec2( turn / ( base * 0.30 ), 7.0 ) ), n2 = floor( vec2( turn / ( base * 0.42 ), 26.0 ) );
+    float y = h / ( base * 0.42 );
+    float m = ringNoise( vec2( u * n0.x, y * 1.0 + u * n0.y ) + fi * 13.0, n0 ) * 0.6 + ringNoise( vec2( u * n1.x, y * 2.4 + u * n1.y ) + fi * 29.0, n1 ) * 0.4;
+    m += ( ringNoise( vec2( u * n2.x, y * 9.0 + u * n2.y ) + fi * 7.0, n2 ) - 0.5 ) * 0.42;
+    float top = smoothstep( uStormSpin.y, uStormSpin.y * 0.7, h ) * smoothstep( 0.0, uStormSpin.y * 0.04, h );
+    float sheet = smoothstep( 0.44, 0.66, m ), white = smoothstep( 0.56, 0.74, m );
+    float k = clamp( uStormSpin.w * ( 1.0 + 0.4 * uStormFog.w ) * ( 0.10 + 0.55 * sheet ) * top * ( enter ? mix( 0.12, 1.0, keep ) : 1.0 ), 0.0, 0.92 );
+    col += T * k * mix( uStormDeep * 2.2, uStormColor, 0.22 + 0.78 * white );
+    T *= 1.0 - k;
+  }
+}
 vec4 stormAt( vec3 ray, float depth ) {
   vec3 col = vec3( 0.0 ); float T = 1.0;
-  float slope = uStorm.z / max( abs( uStorm.y ), 1.0 );
-  float dirX = uStorm.y < 0.0 ? - 1.0 : 1.0, len = sqrt( uStorm.y * uStorm.y + uStorm.z * uStorm.z );
-  vec2 along = vec2( uStorm.y, - uStorm.z ) / max( len, 1e-3 ), across = vec2( - along.y, along.x );
-  for ( int i = 0; i < 10; i ++ ) {
-    float fi = float( i ), d = 3.2 * pow( 1.55, fi );
-    float seen = smoothstep( d * 0.9, d * 1.1, depth );
-    if ( seen <= 0.0 ) break;
-    float thin = mix( 0.22, 1.0, smoothstep( uStormClear * 0.6, uStormClear * 1.1 + 0.01, d ) );
-    vec3 p = uEye + ray * d;
-    float speed = 0.8 + 0.45 * h21( vec2( fi, 3.0 ) );
-    vec2 w = vec2( dot( p, uStormRight ), p.y );
-    vec2 q = vec2( dot( w, along ) - len * speed * uSec, dot( w, across ) ) + fi * vec2( 37.0, 19.0 );
-    float size = 1.0 + d * 0.045;
-    q.y += 0.35 * size * sin( q.x / ( size * 4.0 ) + fi );
-    float gust = vnoise( q / ( size * vec2( 11.0, 5.0 ) ) ) * 0.65 + vnoise( q / ( size * vec2( 4.2, 2.0 ) ) ) * 0.35;
-    float silk = vnoise( q / ( size * vec2( 3.2, 0.13 ) ) ) * 0.6 + vnoise( q / ( size * vec2( 1.3, 0.07 ) ) + 31.0 ) * 0.4;
-    float fog = smoothstep( 0.30, 0.80, gust );
-    float a = uStorm.x * ( 0.05 + 0.26 * fog + uStorm.w * 0.30 * smoothstep( 0.55, 0.85, silk ) * ( 0.25 + fog ) );
-    // 雪粒：帘子上每格一颗小方块，按风向拉长
-    vec2 cell = q / ( size * vec2( 1.1, 0.42 ) ), id = floor( cell ), f = fract( cell );
-    float k = h21( id );
-    vec2 at = vec2( h21( id + 3.7 ), h21( id + 8.1 ) ) * vec2( 0.62, 0.7 ), box = vec2( 0.10 + 0.26 * k, 0.05 + 0.09 * k );
-    float flake = step( 1.0 - 0.55 * min( uStorm.x, 1.2 ) * mix( 0.45, 1.0, thin ), h21( id + 5.5 ) ) * step( at.x, f.x ) * step( f.x, at.x + box.x ) * step( at.y, f.y ) * step( f.y, at.y + box.y );
-    a = clamp( a * thin, 0.0, 0.9 ) * seen;
-    col += T * a * uStormColor * ( 0.62 + 0.75 * fog );
+  float speed = max( length( uStorm.yz ), 1e-3 ), blown = speed * uStormGust.x, clear = uStormFog.x;
+  vec2 wind = vec2( uStorm.y, - uStorm.z ) / speed, look = vec2( dot( ray, uStormRight ), ray.y );
+  float keep = clear > 0.0 ? smoothstep( clear, clear * 1.3, depth ) : 1.0;
+  float thick = uStorm.x * ( 1.0 + 0.55 * uStormFog.w );
+  // 长焦镜头把各层整个推远，画面上的雪粒大小、疏密不随焦距变
+  float zoom = 0.4 / uTan.y, pixel = uTan.y * 2.0 / float( textureSize( tAux, 0 ).y );
+  float near = 3.6 * zoom, ratio = pow( max( ( clear + uStormFog.y * 2.4 ) / near, 14.0 ), 1.0 / 8.0 );
+  // 雾被照得多亮：越密越白，越往天上越暗
+  float pale = 0.34 + 0.40 * smoothstep( 0.9, 1.5, uStorm.x ), lift = 1.0 - 0.55 * smoothstep( 0.0, 0.75, ray.y );
+  // 雪粒永远比雪雾白，落在白雪身上也不成暗点
+  vec3 blue = uStormColor * vec3( 0.42, 0.74, 1.20 ), white = mix( uStormColor, vec3( max( uStormColor.b, 0.62 ) ), 0.62 ) * vec3( 0.94, 1.0, 1.06 );
+  bool eyeLeft = uStormSpin.w > 0.0;
+  float eyeAt = length( uEye.xz - uStormEye.xz ) - uStormEye.w * 2.0, hazed = 0.0;
+  for ( int i = 0; i < 9; i ++ ) {
+    float fi = float( i ), d = near * pow( ratio, fi );
+    if ( eyeLeft && d > eyeAt ) { eddy( ray, depth, keep, col, T ); eyeLeft = false; }
+    if ( d * 0.92 > depth ) break;
+    float seen = smoothstep( d * 0.92, d * 1.08, depth );
+    float bend = 0.34 * ( h21( vec2( fi, 3.0 ) ) - 0.5 );
+    vec2 ax = normalize( wind + vec2( - wind.y, wind.x ) * bend );
+    vec2 p = vec2( look.x * d, uEye.y + look.y * d ), q = vec2( dot( p, ax ), dot( p, vec2( - ax.y, ax.x ) ) );
+    float s = 1.0 + d * 0.20;
+    q.y += s * ( 0.50 * sin( q.x / ( s * 2.7 ) + fi * 2.1 + uSec * 0.6 ) + 0.17 * sin( q.x / ( s * 1.1 ) + q.y / ( s * 1.9 ) + fi * 4.7 - uSec * 0.9 ) );
+    vec2 g = vec2( q.x - blown * ( 0.85 + 0.25 * h21( vec2( fi, 9.0 ) ) ), q.y ) / s + fi * vec2( 37.0, 19.0 );
+    float m = torn( g );
+    // 雪雾：缝里是深蓝，被照到的才泛白
+    float fog = hazeTo( min( d, depth ) ), add = clamp( ( fog - hazed ) / max( 1.0 - hazed, 1e-3 ) * ( 0.75 + 0.6 * m ), 0.0, 1.0 );
+    hazed = max( fog, hazed );
+    vec3 tone = mix( uStormDeep, blue * pale, smoothstep( 0.34, 0.74, m ) * lift );
+    col += T * add * tone;
+    T *= 1.0 - add;
+    // 雪幕：两档明暗，边上是一缕缕的
+    float ground = uStormGust.w > 0.0 ? uStormGust.w * exp( - max( p.y - uStormGust.y, 0.0 ) / uStormGust.z ) : 0.0;
+    float sheet = 0.42 * smoothstep( 0.50, 0.57, m ) + 0.58 * smoothstep( 0.60, 0.68, m );
+    float a = clamp( ( thick * 0.52 * sheet + ground * ( 0.12 + 0.6 * sheet ) ) * mix( 0.30, 1.0, smoothstep( 0.0, 3.0, fi ) ) * mix( 0.10, 1.0, keep ) * seen, 0.0, 0.92 );
+    col += T * a * mix( blue * 0.50, mix( uStormColor, white, 0.35 ) * 0.78, smoothstep( 0.57, 0.72, m ) ) * lift;
     T *= 1.0 - a;
-    float fk = flake * seen * 0.85;
-    col += T * fk * uStormColor * 1.7;
-    T *= 1.0 - fk;
+    // 风线
+    float l = i < 7 ? gale( q + 13.0, fi, s * vec2( 6.0, 0.42 ), 0.15 * min( thick, 1.4 ), d * pixel * ( i < 2 ? 2.0 : 1.0 ) ) * 0.66 * keep * seen : 0.0;
+    col += T * l * white * 1.1;
+    T *= 1.0 - l;
+    // 雪粒：主的一层，再错开撒一层更细的。远的暗下去，不在远山上撒盐
+    float grow = max( 1.0, d / ( 22.0 * zoom ) ), few = min( thick, 1.4 ), front = i < 3 ? mix( 0.40, 1.0, keep ) : mix( 0.05, 1.0, keep );
+    vec2 one = grains( q, fi, vec2( 0.50, 0.17 ) * grow, 0.026 * grow, ( i < 2 ? 0.09 : 0.40 ) * few * front, d * pixel * ( i == 0 ? 3.0 : 1.0 ) );
+    vec2 two = grains( q + 71.0, fi + 40.0, vec2( 0.20, 0.078 ) * grow, 0.012 * grow, ( i < 2 ? 0.04 : 0.46 ) * few * front, d * pixel );
+    float f = max( one.x, two.x * 0.75 ) * seen * 0.92;
+    col += T * f * white * mix( 1.75, 0.80, clamp( fi / 7.0, 0.0, 1.0 ) ) * ( one.x > two.x ? one.y : two.y );
+    T *= 1.0 - f;
   }
+  if ( eyeLeft ) eddy( ray, depth, keep, col, T );
+  float rest = clamp( ( hazeTo( depth ) - hazed ) / max( 1.0 - hazed, 1e-3 ), 0.0, 1.0 );
+  col += T * rest * mix( uStormDeep, blue * pale, 0.4 * lift );
+  T *= 1.0 - rest;
   return vec4( col, 1.0 - T );
 }
 void main() {

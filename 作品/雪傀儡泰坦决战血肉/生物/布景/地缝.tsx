@@ -165,7 +165,7 @@ export const FallenHero: React.FC<{ film: number; twitch: number }> = ({ film, t
   const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [2, 6 + breath, 12 - 14 * jerk], pitch: [-3, 3, 12 - 12 * jerk], headYaw: -8 + 8 * jerk, left: { raise: 6, swing: 62 }, right: { raise: -48 + 3 * jerk, swing: 30 } };
   return (
     <group position={[-0.3, 0.02, 0.04]} rotation={[0, rad(56), 0]}>
-      <SnowGolem at={[-0.34, 0, 0]} yaw={16} pose={pose} />
+      <SnowGolem at={[-0.34, 0, 0]} yaw={16} pose={pose} hurt={{ crack: true, bite: true }} />
     </group>
   );
 };

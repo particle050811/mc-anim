@@ -4,6 +4,7 @@ import { mixLook } from '../../手书/布光.ts';
 import { flashIn } from '../../手书/卡点.ts';
 import { beatAt } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
+import { lightGiant } from '../../生物/补光.ts';
 import { faceCam, faceLook } from '../对峙机位.ts';
 
 export default defineShot({
@@ -14,6 +15,6 @@ export default defineShot({
   stage: stages.standoff,
   frame: (clock) => ({
     cam: faceCam(clock, { hits: [beatAt(6, 3)], shake: 0.05 }),
-    look: flashIn(mixLook(faceLook(), { sun: { dir: [-0.8, 0.5, 0.35], strength: 0.62 } }), clock.sec, { hold: 0.17, fade: 0.4 }),
+    look: flashIn(lightGiant(mixLook(faceLook(), { sun: { dir: [-0.8, 0.5, 0.35], strength: 0.62 } }), clock.film, beatAt(6, 3)), clock.sec, { hold: 0.17, fade: 0.4 }),
   }),
 });

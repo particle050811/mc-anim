@@ -14,5 +14,7 @@ export const faceLook = (glow = 1): Look =>
       { pos: [0, -0.9, 1.05], radius: 1.7, color: '#ffc46a', strength: 2.2 * glow, wrap: 0.3 },
     ],
     bloom: { strength: 1.15, threshold: 0.75 },
+    // 背后的肉壁压进黑里，敌人才跳得出来
+    fog: { color: '#0c0409', near: 9, far: 34, max: 0.93 },
     focus: { dist: 7.6, depth: 5, blur: 5 },
   });

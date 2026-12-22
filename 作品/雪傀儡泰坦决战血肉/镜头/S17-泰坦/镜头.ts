@@ -12,7 +12,8 @@ export default defineShot({
   terrain: { ...fleshLand, far: 600 },
   stage: stages.battle,
   frame: (clock) => {
-    const look = battleLook(clock.film, 58, {
+    const look = battleLook(clock.film, 84, {
+      kick: { strength: 0.05 },
       lamps: [
         { pos: [-10, -26, 10], radius: 62, color: '#e9f1ff', strength: 0.55, wrap: 0.3 },
         { pos: [30, 6, 2], radius: 34, color: '#ff4a78', strength: 0.35, wrap: 0.1 },
@@ -20,7 +21,7 @@ export default defineShot({
       rays: { amount: 0.55, center: [0.5, 0.42], color: '#eaf4ff', inner: 0.62, seed: Math.floor(clock.sec / 0.3245) },
     });
     return {
-      cam: liveCam({ pos: [17, -47, 2.4], tgt: [1, 0, 29], lens: 23 }, clock.k, clock.film, { punch: 0.03, push: 0.05, hits: [clock.film - clock.sec, beatAt(17, 2), beatAt(17, 3), beatAt(17, 4)], shake: 0.55 }),
+      cam: liveCam({ pos: [19, -56, 7], tgt: [1, 0, 25.5], lens: 21 }, clock.k, clock.film, { punch: 0.03, push: 0.05, hits: [clock.film - clock.sec, beatAt(17, 2), beatAt(17, 3), beatAt(17, 4)], shake: 0.55 }),
       look: impactIn(flashIn(look, clock.sec - 0.1, { hold: 0.08, fade: 0.34 }), clock.sec, inkImpact),
       near: 0.4,
       far: 1200,

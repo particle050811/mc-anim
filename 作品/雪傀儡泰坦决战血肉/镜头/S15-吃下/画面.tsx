@@ -1,17 +1,8 @@
-// S15 吃下：先只摆主角，等组件。
-import { beatSquash, sway } from '../../手书/摆动.ts';
+// S15 吃下：第 1、3 拍各咬一口，绿光紫光从刻孔里漏出来。
 import type { ShotPicture } from '../../手书/放映.tsx';
-import { Ink } from '../../手书/画布.tsx';
-import { SnowGolem } from '../../角色/雪傀儡.tsx';
+import { beatAt } from '../../手书/节拍.ts';
+import { EatingSet } from '../../生物/布景/南瓜嘴边.tsx';
+import { innerGlow } from './镜头.ts';
 
-const picture: ShotPicture = {
-  content: ({ clock }) => {
-    const a = sway(clock.film), h = sway(clock.film, { delay: 0.05 });
-    return (
-      <Ink id={5} weight={1} reach={2}>
-        <SnowGolem at={[0, 0, 0]} yaw={90} scale={1} pose={{ roll: [a * 4, a * 3, h * 2], squash: beatSquash(clock.film) }} />
-      </Ink>
-    );
-  },
-};
+const picture: ShotPicture = { content: ({ clock }) => <EatingSet film={clock.film} first={beatAt(15, 1)} second={beatAt(15, 3)} glow={innerGlow(clock.film)} /> };
 export default picture;

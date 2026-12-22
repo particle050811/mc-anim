@@ -51,7 +51,9 @@ _COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink",
 TRANSLUCENT = {"minecraft:water", "minecraft:lava", "minecraft:ice", "minecraft:nether_portal", "minecraft:slime_block", "minecraft:honey_block",
                "minecraft:frosted_ice", "minecraft:bubble_column", "minecraft:tinted_glass"} | {f"minecraft:{c}_stained_glass{p}" for c in _COLORS for p in ("", "_pane")}
 # 液体（方块模型里没有元素，游戏用 LiquidBlockRenderer 画）：气泡柱画成水；匠魂史莱姆液用它的流体贴图
-LIQUID = {"minecraft:water": "minecraft:block/water_still", "minecraft:bubble_column": "minecraft:block/water_still", "minecraft:lava": "minecraft:block/lava_still"}
+LIQUID = {"minecraft:water": "minecraft:block/water_still", "minecraft:bubble_column": "minecraft:block/water_still", "minecraft:lava": "minecraft:block/lava_still",
+          # 血肉重铸的酸液：TintedFluidType 用原版水的贴图乘上定色（ModFluids 注册 acid 时写的 0xFF39FF14）
+          "biomancy:acid_fluid_block": "minecraft:block/water_still"}
 SLIME_FLUID_RE = re.compile(r"tconstruct:(earth|sky|ender)_slime_fluid$")
 # OffsetType.XZ 的花草（BlockBehaviour.Properties.offsetType）
 OFFSET_WORDS = ("grass", "fern", "tulip", "orchid", "allium", "bluet", "daisy", "poppy", "dandelion", "cornflower", "lily_of_the_valley", "mayapple", "fiddlehead")
@@ -254,6 +256,7 @@ TINT = {
     **{f"minecraft:{n}": "water" for n in ("water", "bubble_column", "water_cauldron")},
     "minecraft:spruce_leaves": "#619961", "minecraft:birch_leaves": "#80a755", "minecraft:lily_pad": "#208030",
     "minecraft:attached_melon_stem": "#e0c71c", "minecraft:attached_pumpkin_stem": "#e0c71c",
+    "biomancy:acid_fluid_block": "#39ff14",
     # 红石线按电量变色，取没电的颜色
     "minecraft:redstone_wire": "#4c0000",
     # 暮色森林 ColorHandler.registerBlockColors：
@@ -695,6 +698,9 @@ class BlockTable:
             t = self.texture(fluid)
             # 水面：水源方块上面是空气时，游戏画在 8/9 格高（LiquidBlockRenderer）；运行时只画朝上的水面
             h = q(16 * 8 / 9)
+            if name == "biomancy:acid_fluid_block":   # 往外流越来越浅，往下落的满格；原版的水一律按水源画，表里早定了
+                level = int(props.get("level", 0))
+                h = 16 if level >= 8 else q(16 * (8 - level) / 9)
             face = ["+z", "+z", t, -1, 1 if TINT.get(name) else 0, 1, 0, 16, h, 16, 16, h, 16, 0, h, 0, 0, h, 0, 0, 16, 0, 16, 16, 0, 16]
             return {"类": "liquid", "满": False, "遮": False, "光": True, "转": False, "偏": False, "染": TINT.get(name), "面": [[face]]}
         ber = self.ber_block(name, props)
