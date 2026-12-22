@@ -6,6 +6,7 @@ export type { ManifestEntry };
 
 export const manifest: readonly ManifestEntry[] = [
   { key: '核对-起步', 章: '核对' },
+  { key: '核对-双刀', 章: '核对' },
 ];
 
 export const { segDir, segmentName, segmentCode } = manifestTools(manifest);
