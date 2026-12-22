@@ -1,90 +1,130 @@
-// 雪傀儡：原版模型和贴图（SnowGolemModel、SnowGolemHeadLayer，1.20.1），南瓜头不外贴任何东西（用户 12-07）。小雪傀儡和泰坦是同一只，只差倍数。
-// 三节身子像不倒翁一样逐节跟着歪：下身带上身，上身带头，头最后到。枝条手比身子再晚一点。
-import React, { useMemo } from 'react';
+// 小雪傀儡：原版模型和贴图（SnowGolemModel、SnowGolemHeadLayer，1.20.1），南瓜头外面不贴任何东西（用户 12-07）。
+// 三节身子像不倒翁一样逐节跟着歪：下身带上身，上身带头，头最后到。姿势用 姿势.ts 的 walkPose、facePose 等。
+// 南瓜头按贴图像素堆（南瓜.ts），刻孔真的凹进去两像素、能发光；受伤是南瓜上一道裂纹、上身缺一块。外面照旧包 <Ink id>。
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
-import { blockBox, joinTextures, pixelBoxes, pixelTexture } from './像素箱.ts';
+import { pixelBoxes, pixelTexture } from './像素箱.ts';
+import { linearHex, pumpkinCells, pumpkinPile } from './南瓜.ts';
+import { pixelPile } from './像素堆.ts';
+import { createBlockMaterial, glowSlots, setGlow, type GlowSpot } from './方块材质.ts';
+import type { PileGeometry } from './方块堆.ts';
+import type { GolemPose } from './姿势.ts';
+import { cachedPile } from './泰坦形体.ts';
 
-import carvedPumpkin from 'asset:贴图/雪原方块/carved_pumpkin';
-import pumpkinSide from 'asset:贴图/雪原方块/pumpkin_side';
-import pumpkinTop from 'asset:贴图/雪原方块/pumpkin_top';
 import snowGolem from 'asset:贴图/雪原方块/snow_golem';
 
 const sheet: [number, number] = [64, 64];
 const m = 1 / 16;
 // 原版三个雪块都缩半像素（CubeDeformation −0.5）。高度从地面量：下身 0～12，上身 11～21，头的转轴在 20
-const parts = {
-  lower: () => pixelBoxes([{ at: [0, 0, 6 * m], size: [11 * m, 11 * m, 11.6 * m], px: [12, 12, 12], uv: [0, 36] }], sheet),
-  upper: () => pixelBoxes([{ at: [0, 0, 4.4 * m], size: [9 * m, 9 * m, 9.6 * m], px: [10, 10, 10], uv: [0, 16] }], sheet),
-  // 枝条：从肩往外长 11 像素，转轴在肩上；左右各建一根，展开图沿长边走
-  arm: () => pixelBoxes([{ at: [5 * m, 0, 0], size: [11 * m, 1 * m, 1 * m], px: [12, 2, 2], uv: [32, 0] }], sheet),
-  pumpkin: () => blockBox([0, 0, 5.5 * m], [10 * m, 10 * m, 10 * m], [1, 0, 1, 1, 2, 2], 3),
-};
+const lowerBox = { at: [0, 0, 6 * m] as V3, size: [11 * m, 11 * m, 11.6 * m] as V3, px: [12, 12, 12] as V3, uv: [0, 36] as [number, number] };
+const upperBox = { at: [0, 0, 4.4 * m] as V3, size: [9 * m, 9 * m, 9.6 * m] as V3, px: [10, 10, 10] as V3, uv: [0, 16] as [number, number] };
+/** 下身半宽，整只歪倒时绕这条底边翻 */
+const foot = 5.5 * m;
+const headSize = (10 * m) / pumpkinCells;
 
-export type GolemPose = {
-  /** 往自己左右歪（度，正 = 往自己左手边 +x），下身、上身、头各自再歪多少 */
-  roll?: readonly [number, number, number];
-  /** 前后俯仰（度，正 = 往前倾） */
-  pitch?: readonly [number, number, number];
-  /** 转头（度，正 = 往自己左边看） */
-  headYaw?: number;
-  /** 竖向压扁（负）或拉长 */
-  squash?: number;
-  /** 离地（米，未乘倍数） */
-  hop?: number;
-  /** 两条枝条：raise 从水平往上抬几度，swing 往前摆几度 */
-  left?: { raise: number; swing: number };
-  right?: { raise: number; swing: number };
+/** 南瓜刻孔的光：左右是它自己的左右手边（迎面看时它的左眼在画面右边）；crack 是裂纹里漏的光，不给就照嘴或眼的一半 */
+export type PumpkinGlow = { left?: GlowSpot; right?: GlowSpot; mouth?: GlowSpot; crack?: GlowSpot };
+export type GolemHurt = {
+  /** 南瓜上那道裂纹 */
+  crack?: boolean;
+  /** 上身右肩前角缺一块 */
+  bite?: boolean;
 };
 
 export type GolemProps = {
+  /** 脚下中心 */
   at: V3;
   /** 面朝哪（度）：0 = 朝 −y（迎着镜头），90 = 朝 +x（往画面右走），180 = 背对镜头 */
   yaw?: number;
   scale?: number;
   pose?: GolemPose;
-  /** 不要哪条胳膊（泰坦断臂） */
-  hide?: { left?: boolean; right?: boolean; pumpkin?: boolean };
-  materials?: { body?: THREE.Material; pumpkin?: THREE.Material };
+  glow?: PumpkinGlow;
+  hurt?: GolemHurt;
+  /** 影子里南瓜自己透的暖色 0～0.2，暗场给高一点 */
+  lift?: number;
+  /** 跟着头走的东西（坐标原点在南瓜底面中心，米） */
   children?: React.ReactNode;
 };
 
-const resources = () => {
-  const body = new THREE.MeshStandardMaterial({ map: pixelTexture(png(snowGolem)), roughness: 1, alphaTest: 0.5 });
-  const pumpkin = new THREE.MeshStandardMaterial({ map: pixelTexture(joinTextures([png(carvedPumpkin), png(pumpkinSide), png(pumpkinTop)])), roughness: 1 });
-  return { body, pumpkin, lower: parts.lower(), upper: parts.upper(), arm: parts.arm(), head: parts.pumpkin() };
-};
-let shared: ReturnType<typeof resources> | null = null;
+const geometries = () => ({
+  lower: pixelBoxes([lowerBox], sheet),
+  upper: pixelBoxes([upperBox], sheet),
+  // 枝条：从肩往外长 11 像素，转轴在肩上；左右共用一根，展开图沿长边走
+  arm: pixelBoxes([{ at: [5 * m, 0, 0], size: [11 * m, 1 * m, 1 * m], px: [12, 2, 2], uv: [32, 0] }], sheet),
+});
+let shared: ReturnType<typeof geometries> | null = null;
 
-export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, hide = {}, materials = {}, children }) => {
-  const r = useMemo(() => (shared ??= resources()), []);
+const snowInside = ['#d7e6f8', '#c2d6f0', '#e6effb'].map(linearHex);
+/** 上身右肩前角缺的那一口：一个坑，边上犬牙交错 */
+const bitten = () =>
+  cachedPile('小雪傀儡缺口', () =>
+    pixelPile({
+      image: png(snowGolem),
+      px: upperBox.px,
+      uv: upperBox.uv,
+      inside: snowInside,
+      gone: (x, y, z) => Math.hypot(x + 0.6, y + 0.8, (z - 7.2) * 0.9) < 4.1 + (((x * 5 + y * 3 + z * 7) % 4) - 1.5) * 0.45,
+    }),
+  );
+const head = (crack: boolean) => cachedPile(`小雪傀儡南瓜${crack}`, () => pumpkinPile({ ridges: false, depth: 2, wound: crack }));
+
+const Solid: React.FC<{ pile: PileGeometry; material: THREE.Material }> = ({ pile, material }) => (
+  <>
+    <mesh geometry={pile.rim} material={material} castShadow receiveShadow />
+    <mesh geometry={pile.inner} material={material} castShadow receiveShadow />
+  </>
+);
+
+export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, children }) => {
+  const g = (shared ??= geometries());
+  const materials = useMemo(
+    () => ({
+      body: new THREE.MeshStandardMaterial({ map: pixelTexture(png(snowGolem)), roughness: 1, alphaTest: 0.5 }),
+      rind: createBlockMaterial({ snap: 1, detail: 0, seam: 0, lift }),
+      snow: createBlockMaterial({ snap: 1, detail: 0, seam: 0 }),
+    }),
+    [lift],
+  );
+  useEffect(() => () => Object.values(materials).forEach((x) => x.dispose()), [materials]);
+  const spare = glow.mouth ?? glow.left ?? glow.right;
+  const crack = glow.crack ?? (hurt.crack && spare ? { ...spare, k: spare.k * 0.5 } : undefined);
+  for (const [slot, spot] of [['left', glow.left], ['right', glow.right], ['mouth', glow.mouth], ['crack', crack]] as const) setGlow(materials.rind, glowSlots[slot], spot);
+
   const roll = pose.roll ?? [0, 0, 0], pitch = pose.pitch ?? [0, 0, 0];
+  const [tiltFront, tiltLeft] = pose.tilt ?? [0, 0];
+  const pivot: V3 = [Math.sign(tiltLeft) * foot, -Math.sign(tiltFront) * foot, 0];
   const squash = 1 + (pose.squash ?? 0);
   const wide = 1 / Math.sqrt(squash);
-  const left = pose.left ?? { raise: -32, swing: 0 }, right = pose.right ?? { raise: -32, swing: 0 };
-  const body = materials.body ?? r.body, pumpkin = materials.pumpkin ?? r.pumpkin;
+  const left = pose.left ?? { raise: -57, swing: 0 }, right = pose.right ?? { raise: -57, swing: 0 };
   return (
     <group position={[at[0], at[1], at[2] + (pose.hop ?? 0) * scale]} rotation={[0, 0, rad(yaw)]} scale={scale}>
-      <group scale={[wide, wide, squash]}>
-        <group rotation={[rad(pitch[0]), rad(roll[0]), 0]}>
-          <mesh geometry={r.lower} material={body} castShadow receiveShadow />
-          <group position={[0, 0, 11.4 * m]} rotation={[rad(pitch[1]), rad(roll[1]), 0]}>
-            <mesh geometry={r.upper} material={body} castShadow receiveShadow />
-            {!hide.left && (
+      <group position={pivot} rotation={[rad(tiltFront), rad(tiltLeft), 0]}>
+        <group position={[-pivot[0], -pivot[1], 0]} scale={[wide, wide, squash]}>
+          <group rotation={[rad(pitch[0]), rad(roll[0]), 0]}>
+            <mesh geometry={g.lower} material={materials.body} castShadow receiveShadow />
+            <group position={[0, 0, 11.4 * m]} rotation={[rad(pitch[1]), rad(roll[1]), rad(pose.twist ?? 0), 'ZXY']}>
+              {hurt.bite ? (
+                <group position={[0, 0, upperBox.at[2] - upperBox.size[2] / 2]} scale={[upperBox.size[0] / upperBox.px[0], upperBox.size[1] / upperBox.px[2], upperBox.size[2] / upperBox.px[1]]}>
+                  <Solid pile={bitten()} material={materials.snow} />
+                </group>
+              ) : (
+                <mesh geometry={g.upper} material={materials.body} castShadow receiveShadow />
+              )}
               <group position={[4.2 * m, 0, 7.4 * m]} rotation={[0, 0, rad(-left.swing)]}>
-                <mesh geometry={r.arm} material={body} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
+                <mesh geometry={g.arm} material={materials.body} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
               </group>
-            )}
-            {!hide.right && (
               <group position={[-4.2 * m, 0, 7.4 * m]} rotation={[0, 0, Math.PI + rad(right.swing)]}>
-                <mesh geometry={r.arm} material={body} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
+                <mesh geometry={g.arm} material={materials.body} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
               </group>
-            )}
-            <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
-              {!hide.pumpkin && <mesh geometry={r.head} material={pumpkin} castShadow receiveShadow />}
-              {children}
+              <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
+                <group position={[0, 0, 0.5 * m]} scale={headSize}>
+                  <Solid pile={head(!!hurt.crack)} material={materials.rind} />
+                </group>
+                {children}
+              </group>
             </group>
           </group>
         </group>
