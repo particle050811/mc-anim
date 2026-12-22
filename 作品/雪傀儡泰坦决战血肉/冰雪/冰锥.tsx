@@ -147,12 +147,14 @@ export type IceRingProps = {
   sec?: number;
   /** 每根隔几秒 */
   gap?: number;
+  /** 松手以后几秒，负的是还没松：一根跟一根朝目标射出去，第一根和最后一根差三帧 */
+  loose?: number;
   id?: number;
 };
 /** 凝成的先后：背后领头那根先，头顶、脚下、两头跟上，不按左右顺序走 */
 const order = [0, 5, 2, 7, 4, 9, 1, 11, 6, 3, 8, 10, 13, 12] as const;
 /** 一圈十四根悬着的冰锥，尖都朝 aim。各长各的、各晃各的，只有 pull 那一下是一齐的 */
-export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34, pull = 0, sec = 9, gap = 0.032, id }) => {
+export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34, pull = 0, sec = 9, gap = 0.032, loose = -1, id }) => {
   const axis = unitOf(add(aim, center, -1));
   // 队形只在水平面里跟着目标转，仰角留给每根自己
   const flat = unitOf([axis[0], axis[1], 0]), side: V3 = [-flat[1], flat[0], 0];
@@ -162,8 +164,9 @@ export const IceRing: React.FC<IceRingProps> = ({ center, aim, film, radius = 34
     const middle = add(add(add(center, flat, p.forward * out), side, p.side * out), [0, 0, 1], p.up * out + bob);
     // 大家基本平行，只朝目标略微收拢
     const dir = unitOf(add(axis, unitOf(add(aim, middle, -1)), 0.35));
+    const flown = Math.max(0, loose - order[i]! * 0.0038), shot = 340 * flown + 2400 * flown * flown;
     // 从根上长出来：根不动，尖往前伸
-    return { shape: p.shape, tip: add(middle, dir, long * (k - 0.5) - pull * (15 + 7 * hash2(i, 2))), dir, scale: p.scale * k, roll: hash2(i, 3) * 360, glow: born > 0 ? 1.9 * Math.exp(-born * 9) : 0 };
+    return { shape: p.shape, tip: add(middle, dir, long * (k - 0.5) - pull * (15 + 7 * hash2(i, 2)) + shot), dir, scale: p.scale * k, roll: hash2(i, 3) * 360, glow: born > 0 ? 1.9 * Math.exp(-born * 9) : 0 };
   });
   // 不投影：影子落在泰坦身上会把白身子切花
   return <Icicles places={places} glow={Math.max(0, pull) * 1.5} shadow={false} reach={1.2} {...(id ? { id } : {})} />;

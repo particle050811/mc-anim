@@ -1,5 +1,5 @@
-// S18b 环冰：泰坦周身悬着十几根巨型冰锥，尖都朝右；背景里巨山的触手举着酸液团也对准了它。冰锥一根接一根凝出来，第 4 拍才一齐后缩，巨山那边两根举着酸液团往后仰，一根绷直了指着它，一根贴着山面往下爬。
-import { slamTo, titanPush, type Stand } from '../../角色/姿势.ts';
+// S18b 环冰：泰坦双臂往上一托，周身十几根巨型冰锥一根接一根凝出来，尖都朝右；第 4 拍它拉弓，冰锥一齐后缩，切走前松手射出去（动作.ts）。背景里巨山两根触手举着酸液团对准它往后仰，一根绷直了指着它，一根贴着山面往下爬。
+import type { Stand } from '../../角色/姿势.ts';
 import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
 import { NearSnow, Spindrift } from '../../冰雪/暴风雪.tsx';
 import { IceRing } from '../../冰雪/冰锥.tsx';
@@ -9,6 +9,7 @@ import type { ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
 import { aimPath, crawlPath, pointPath, Tentacle } from '../../血肉/触手.tsx';
 import { allLit, eyeBeat } from '../主角.tsx';
+import { looseAt, pullAt, titanAct } from './动作.ts';
 
 const stand: Stand = { at: [0, 0, 0], yaw: 40 };
 const on = (angle: number, height: number, out = 0) => onMountain('battle', angle, height, out);
@@ -19,11 +20,11 @@ const beat = beatAt(18, 4);
 
 const picture: ShotPicture = {
   content: ({ clock: { film, sec } }) => {
-    const pull = slamTo(film, beat, 0.26, 0.2, 0.12);
+    const pull = pullAt(film);
     return (
     <>
-      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanPush(film, stand, 'left', battleMountain.crown, 1)} glow={allLit(eyeBeat(film))} crumbs={{ film, wind: [6, 0] }} />
-      <IceRing center={[-2, 0, 31]} aim={[battleMountain.base[0] - 20, 0, 74]} film={film} pull={pull} sec={sec - 0.06} />
+      <SnowTitan at={stand.at} yaw={stand.yaw} pose={titanAct(film, stand)} glow={allLit(eyeBeat(film))} crumbs={{ film, wind: [6, 0] }} />
+      <IceRing center={[-2, 0, 31]} aim={[battleMountain.base[0] - 20, 0, 74]} film={film} pull={pull} sec={sec - 0.06} loose={film - looseAt} />
       {throwers.map(([angle, height, high, phase], i) => (
         <Tentacle key={i} film={film} ink={20 + i} seed={i + 3} radius={[6, 2]} cell={1.6} tip="acid" acid={10} path={aimPath(film, on(angle, height, -6), [4, 0, 34], { height: high, cell: 1.6, phase, strike: 0.24 * (1 - pull) })} belly={[0.2, 1, 0]} />
       ))}
