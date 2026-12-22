@@ -83,9 +83,11 @@ export type SnowSigilProps = {
   radius?: number;
   /** 一格多大（米） */
   unit?: number;
+  /** 亮多少：1 是平时，光被冰枪收走时往下掉 */
+  power?: number;
   id?: number;
 };
-export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [0, 0, 1], radius = 60, unit = 1.25, id = 10 }) => {
+export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [0, 0, 1], radius = 60, unit = 1.25, power = 1, id = 10 }) => {
   const layers = useMemo(
     () =>
       rings.map((ring) => {
@@ -125,7 +127,7 @@ export const SnowSigil: React.FC<SnowSigilProps> = ({ at, film, open, normal = [
                   if (k <= 0) continue;
                   const up = easeOutCubic(k);
                   // 从阵面外翻上来，落进自己的格
-                  pen.box([c.x, c.y, (1 - up) * -14 * unit], [unit * up, unit * up, unit * c.tall * up], { tile: c.tile, glow: c.glow * (1.45 + 1.0 * flash) + (1 - up) * 0.8, tall: Math.max(1, c.tall) });
+                  pen.box([c.x, c.y, (1 - up) * -14 * unit], [unit * up, unit * up, unit * c.tall * up], { tile: c.tile, glow: c.glow * (1.45 + 1.0 * flash) * power + (1 - up) * 0.8, tall: Math.max(1, c.tall) });
                 }
               }}
             />

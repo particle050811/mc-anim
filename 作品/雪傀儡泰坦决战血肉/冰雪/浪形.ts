@@ -12,11 +12,25 @@ const profile: readonly [number, number][] = [
 /** 浪唇、浪尖在剖面上的位置，挂雪爪、掉块用 */
 export const lip: [number, number] = [0.47, 0.64];
 
-export type WavePalette = { back: (h: number) => number; face: (stripe: number, h: number) => number; toe: (h: number) => number };
+/** back 背上（patch 是顺着坡拉长的大块噪声，−1～1），face 凹进去那面和檐底，side 两头的断面（s 从凹面 0 到背上 1），toe 脚下的乱块 */
+export type WavePalette = { back: (h: number, patch: number) => number; face: (stripe: number, h: number) => number; side: (s: number, h: number) => number; toe: (h: number) => number };
 const snowPalette: WavePalette = {
-  back: (h) => (h > 0.90 ? tiles.packed : h > 0.80 ? tiles.frost : h > 0.38 ? tiles.snow : tiles.powder),
+  // 冰一道一道成片地露出来，剩下全是雪。一格一格随机撒的话，百米高的浪背像铺了瓷砖
+  back: (h, patch) => (patch > 0.56 ? (h > 0.3 ? tiles.packed : tiles.frost) : patch > 0.42 ? (h > 0.4 ? tiles.frost : tiles.snow) : patch < -0.25 && h > 0.25 ? tiles.powder : tiles.snow),
   face: (stripe, h) => (stripe > 0.42 ? tiles.deep : stripe > 0.08 ? tiles.blue : stripe > -0.28 ? tiles.packed : h > 0.4 ? tiles.frost : tiles.ice),
+  // 几道顺着卷势走的水纹，越靠外越白
+  side: (s, h) => (s > 0.66 ? tiles.snow : s > 0.56 ? tiles.packed : s > 0.47 ? tiles.frost : s > 0.34 ? tiles.blue : s > 0.25 ? tiles.ice : s > 0.1 ? tiles.deep : h > 0.5 ? tiles.packed : tiles.ice),
   toe: (h) => (h > 0.66 ? tiles.packed : h > 0.44 ? tiles.blue : tiles.snow),
+};
+/** 点到折线的距离 */
+const awayFrom = (line: readonly (readonly [number, number])[], x: number, z: number) => {
+  let best = Infinity;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i]!, dx = line[i + 1]![0] - ax, dz = line[i + 1]![1] - az;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
 };
 
 const lobeWide = 21;
@@ -33,6 +47,8 @@ export const waveGeometry = (seed: number, tall: number, palette: WavePalette = 
       const rough = i < 9 ? 1 + 0.045 * noise(i * 0.9 + phase, j * 0.28) : 1 + 0.02 * noise(i * 1.3, j * 0.4);
       return [x * high + push * z, z * high * rough];
     });
+    // 两头几列从侧面看得见断面：背上那条线、凹面那条线，断面的水纹按离哪条近来分
+    const rim = j < 4 || j >= lobeWide - 4, outer = pts.slice(0, 10), inner = pts.slice(10);
     for (let k = 0; k < nz; k++) {
       const z = k - 0.5;
       const cuts: number[] = [];
@@ -45,13 +61,25 @@ export const waveGeometry = (seed: number, tall: number, palette: WavePalette = 
         const [from, to] = [cuts[c]!, cuts[c + 1]!];
         for (let i = Math.max(0, Math.round(from + x0)); i < Math.min(nx, Math.round(to + x0)); i++) {
           const h = hash2(i, j * 3 + k * 57, seed), ahead = to - (i - x0);
-          // 迎面那层：纹路顺着浪面往上走，一道深一道浅；背上和浪尖是雪
-          const hollow = z < high * 0.84 && ahead < 5;
+          // 迎面那层：纹路顺着浪面往上走，一道深一道浅；背上、浪唇的外皮是雪。浪唇那一截（同一高度的第二段）只有里侧是凹面
+          const hollow = c > 0 ? i - x0 - from < 2 : (cuts.length > 2 || z < high * 0.7) && ahead < 5;
           const stripe = noise(j * 0.34 + z * 0.045 + 3, z * 0.018 + phase);
           const base = z < high * 0.10 && ahead < 12;
-          putTile(v, i, j, k, base ? palette.toe(h) : hollow ? palette.face(stripe, h) : palette.back(h));
+          let tile = base ? palette.toe(h) : hollow ? palette.face(stripe, h) : palette.back(h, noise(j * 0.2 + 11, (i + k) * 0.045));
+          if (rim && !base) {
+            const a = awayFrom(inner, i - x0, z), b = awayFrom(outer, i - x0, z);
+            // 浪檐那头薄，分不下几道，只留凹面边上一道蓝，不然细成一串散点
+            const share = a / (a + b) + 0.05 * noise(i * 0.06, k * 0.06 + 40);
+            if (b > 2) tile = palette.side(a + b > 15 ? share : Math.max(0.4, share * 1.5), h);
+          }
+          putTile(v, i, j, k, tile);
         }
       }
+    }
+    // 檐底也是冰：脚下空着的两层换成凹面的料
+    for (let i = x0 - Math.ceil(tall * 0.2); i < nx; i++) for (let k = 3; k < nz; k++) {
+      const solid = (q: number) => v.cells[(q * v.ny + j) * v.nx + i]! !== 0;
+      if (solid(k) && (!solid(k - 1) || !solid(k - 2))) putTile(v, i, j, k, palette.face(noise(j * 0.34 + k * 0.045 + 3, k * 0.018 + phase), hash2(i, j * 3 + k * 57, seed)));
     }
     // 脚下翻起来的乱块
     for (let i = 0; i < 5; i++) {

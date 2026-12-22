@@ -41,7 +41,7 @@ export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, h
         off: r() - 0.5,
         size: lerp(0.62, 2.8, t ** 1.2) * (0.7 + 0.6 * r()),
         shape: i % 2 ? 2 : (i >> 1) % 2,
-        tone: 0.05 + 0.95 * tone,
+        tone: 0.2 + 0.8 * tone,
         tip: (r() - 0.5) * 0.2,
       };
     });
@@ -93,11 +93,13 @@ export type SnowWallsProps = {
   height?: number;
   /** 镜头在中心的哪个方向（弧度，舞台坐标）：那一面压低，不挡住中间 */
   viewFrom?: number;
+  /** 离镜头那个方向多少弧度起有墙、到多少弧度长到满高；只要背后那一圈就给大些 */
+  gap?: readonly [number, number];
   seed?: number;
   id?: number;
 };
 const wallTall = 34;
-export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radius = [230, 96], height = 104, viewFrom = -Math.PI / 2, seed = 6, id = 17 }) => {
+export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radius = [230, 96], height = 104, viewFrom = -Math.PI / 2, gap = [0.62, 1.45], seed = 6, id = 17 }) => {
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 11 + i * 5, wallTall)), [seed]);
   // 前后两圈错开，外圈更高，合拢时一层压一层
   const lobes = useMemo(
@@ -106,10 +108,10 @@ export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radiu
         Array.from({ length: row ? 14 : 18 }, (_, i, all = row ? 14 : 18) => {
           const a = ((i + 0.5 * row + (hash2(i, row, seed) - 0.5) * 0.4) / all) * Math.PI * 2;
           const away = Math.abs(((a - viewFrom + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
-          return { a, row, shape: (i + row) % 3, size: (0.78 + 0.4 * hash2(i, row, seed + 1)) * (row ? 1.35 : 1) * smoothstep(0.62, 1.45, away), late: hash2(i, row, seed + 2) * 0.18 };
+          return { a, row, shape: (i + row) % 3, size: (0.78 + 0.4 * hash2(i, row, seed + 1)) * (row ? 1.35 : 1) * smoothstep(gap[0], gap[1], away), late: hash2(i, row, seed + 2) * 0.18 };
         }),
       ),
-    [seed, viewFrom],
+    [seed, viewFrom, gap[0], gap[1]],
   );
   return (
     <>
@@ -159,7 +161,7 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
   return (
     <group position={at} rotation={[0, 0, Math.atan2(toward[1], toward[0]) + Math.PI / 2]}>
       <Blocks
-        max={n * rows * 2}
+        max={n * rows * 2 * 7}
         id={id}
         weight={0.85}
         unit={unit}
@@ -169,9 +171,14 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
             for (const side of [1, -1]) {
               const h = hash2(i, row, seed + side), big = noise(x * 0.09 + side * 7, row * 0.3);
               // 越靠镜头的一排缩得越高，看得见一层层往下压；中间比两边晚合一点
-              const edge = half + row * -0.55 + (row === 0 ? 2.2 : 0) + big * 2.6 + (h - 0.5) * 2.4 + 1.6 * Math.exp(-((x / 9) ** 2)) * (1 - squeeze);
-              const z = side * (edge + tall / 2);
-              pen.box([x, y, z], [unit, unit, tall], { tile: h > 0.88 ? tiles.packed : h > 0.76 ? tiles.frost : h > 0.4 ? tiles.snow : tiles.powder, glow: 0.12, tall: tall / unit });
+              let from = half + row * -0.55 + (row === 0 ? 2.2 : 0) + big * 2.6 + (h - 0.5) * 2.4 + 1.6 * Math.exp(-((x / 9) ** 2)) * (1 - squeeze);
+              // 一根雪柱断成几截，各截前后错开、料不一样；一根到底的话合上以后是一面竖条纹的墙
+              for (let part = 0, left = tall; part < 7 && left > 0; part++) {
+                const p = hash2(i * 7 + part, row, seed + side + 3), patch = noise(x * 0.13 + 30, from * 0.11 + side * 9), long = Math.min(left, unit * (2 + Math.floor(p * 4)));
+                pen.box([x, y + (row === 0 ? (p - 0.7) * 1.7 + 0.9 * patch : 0), side * (from + long / 2)], [unit, unit * (row === 0 ? 1.9 : 1), long], { tile: patch > 0.5 ? tiles.packed : patch > 0.36 ? tiles.frost : p > 0.45 ? tiles.snow : tiles.powder, glow: 0.12, tall: long / unit });
+                from += long;
+                left -= long;
+              }
             }
           }
         }}
@@ -185,8 +192,10 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
         draw={(pen) => {
           for (let i = 0; i < 90; i++) {
             const [h1, h2, h3] = [hash2(i, 1, seed), hash2(i, 2, seed), hash2(i, 3, seed)], t = (film * (0.9 + 0.6 * h2) + h3) % 1;
-            const z = lerp(half + 4, -half - 5, t * t);
-            pen.spun([(h1 - 0.5) * width, (h2 * rows - 2) * unit, z], (0.35 + 1.5 * h3 * h3) * (1 - smoothstep(0.85, 1, close)), [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + film * 4, { tile: h2 > 0.75 ? tiles.packed : tiles.snow, glow: 0.2 * beatPulse(film) });
+            const x = (h1 - 0.5) * width, z = lerp(half + 4, -half - 5, t * t);
+            // 大块往两边掉，缝中间对着脸，只飘碎渣
+            const size = (0.35 + 1.5 * h3 * h3) * lerp(0.36, 1, smoothstep(9, 17, Math.abs(x)));
+            pen.spun([x, (h2 * rows - 2) * unit, z], size * (1 - smoothstep(0.85, 1, close)), [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + film * 4, { tile: h2 > 0.75 ? tiles.packed : tiles.snow, glow: 0.2 * beatPulse(film) });
           }
         }}
       />

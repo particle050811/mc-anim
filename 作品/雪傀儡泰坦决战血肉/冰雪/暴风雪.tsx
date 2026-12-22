@@ -1,5 +1,5 @@
 // 暴风雪里靠近镜头的两层，画在叠加遍（景深之后、按深度遮挡、不描边）：
-//   NearSnow：贴着镜头飞过的大雪片，近大远小、顺风拉长，越近越虚；跟着镜头走，机位怎么摆都有。
+//   NearSnow：贴着镜头飞过的雪片，顺风拉长，越近越虚；跟着镜头走，机位怎么摆都有。
 //   Spindrift：被风卷起的雪沫，一股股贴着地打旋往上扬，放在脚边、浪头、山脊上。
 // 漫天的雪雾、雪幕、细雪粒在 手书/后期着色.ts 的 stormAt，参数是布光里的 storm；这里的风向风速和它给一样的数。
 import React, { useEffect, useMemo } from 'react';
@@ -39,42 +39,43 @@ const gustSec = (film: number) => {
   return film + 0.7 * beatSec * ((1 - Math.exp(-5 * f)) / 5 - f * 0.1987);
 };
 
+// 位置、大小、快慢都按画幅算（画宽 = 1），不按米：真按每秒三十几米横着刮，贴镜头的一片一帧就跨掉小半个画面，只露一两帧，看着是一闪一闪的白条（用户两次说过「疯狂闪烁」）。
+// 最快一帧走画宽的 3%，一片从进画到出画半秒往上；身长比一帧的位移长，前后两帧叠得上一截，眼睛才跟得住。
 const nearVertex = /* glsl */ `
-attribute vec4 aSeed; uniform float uSec; uniform vec2 uWind; uniform float uSize; uniform float uShutter; uniform vec2 uReach;
+attribute vec4 aSeed; uniform float uSec; uniform vec2 uWind; uniform float uSize; uniform vec2 uReach;
 varying vec2 vAt; varying vec4 vTone; varying vec2 vShape;
 void main() {
-  // 视野里越近越少；每片在自己那一层横着飞出画面再从另一边进来
-  float z = mix( uReach.x, uReach.y, pow( aSeed.z, 0.7 ) );
-  vec2 half_ = vec2( 1.0 / projectionMatrix[ 0 ][ 0 ], 1.0 / projectionMatrix[ 1 ][ 1 ] ) * z * 1.35;
-  float pace = 0.65 + 0.7 * aSeed.w;
-  vec2 go = uWind * pace, p = mod( aSeed.xy * 2.0 * half_ + go * uSec, 2.0 * half_ ) - half_;
-  p.y += 0.22 * z * sin( uSec * ( 1.6 + 2.0 * aSeed.x ) + aSeed.y * 40.0 );
-  vec2 ax = normalize( go );
-  float s = uSize * ( 0.35 + 1.3 * aSeed.x * aSeed.x ), long_ = s + min( length( go ) * uShutter * ( 0.3 + aSeed.w ), s * ( 0.8 + 2.6 * aSeed.w ) );
-  vec2 off = ax * position.x * long_ + vec2( - ax.y, ax.x ) * position.y * s;
-  gl_Position = projectionMatrix * vec4( p + off, - z, 1.0 );
-  float near = 1.0 - smoothstep( uReach.x, uReach.x * 3.0, z );
+  // near 1 = 贴着镜头：快、大、虚、淡。这样的少
+  float near = pow( 1.0 - aSeed.z, 1.8 ), z = mix( uReach.y, uReach.x, near );
+  float wide = 2.0 * z / projectionMatrix[ 0 ][ 0 ];
+  vec2 span = vec2( 1.0, projectionMatrix[ 0 ][ 0 ] / projectionMatrix[ 1 ][ 1 ] ) * 1.16;
+  vec2 ax = normalize( uWind ), go = ax * mix( 0.9, 1.75, near ) * ( 0.8 + 0.2 * aSeed.w ) * min( 1.0, length( uWind ) / 36.0 );
+  vec2 p = mod( aSeed.xy * span + go * uSec, span ) - 0.5 * span;
+  p.y += 0.016 * sin( uSec * ( 1.6 + 2.0 * aSeed.x ) + aSeed.y * 40.0 );
+  float s = uSize * ( 0.45 + 0.9 * aSeed.x * aSeed.x ) * mix( 0.75, 1.5, near ), long_ = s * 1.3 + 0.4 * length( go ) / 60.0;
+  p += ax * position.x * long_ + vec2( - ax.y, ax.x ) * position.y * s;
+  gl_Position = projectionMatrix * vec4( p * wide, - z, 1.0 );
   vAt = position.xy;
   vShape = vec2( 0.0, mix( 0.35, 0.95, near ) );
-  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.75, 0.34, near ) );
+  vTone = vec4( vec3( 0.8 + 0.4 * aSeed.y ), mix( 0.5, 0.2, near ) );
 }`;
 export type NearSnowProps = {
   film: number;
-  /** 和布光的 storm 一致：横风、下落（米每秒） */
+  /** 往哪边刮：横风、下落（米每秒，和布光的 storm 一致）。只取方向和强弱，快慢封了顶 */
   wind?: number;
   fall?: number;
   count?: number;
-  /** 雪片半边长（米） */
+  /** 雪片半边多宽（占画宽几成） */
   size?: number;
-  /** 离镜头多近到多远（米） */
+  /** 离镜头多近到多远（米）：只管前后遮挡 */
   reach?: readonly [number, number];
   color?: string;
   /** 线性倍数 */
   strength?: number;
 };
-export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 34, size = 0.03, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
+export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, count = 78, size = 0.0038, reach = [0.9, 5], color = '#eaf4ff', strength = 1.05 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(flecks(count, 811), overlay(nearVertex, { uSec: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSize: { value: 0 }, uShutter: { value: 1 / 90 }, uReach: { value: new THREE.Vector2() } }));
+    const m = new THREE.Mesh(flecks(count, 811), overlay(nearVertex, { uSec: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSize: { value: 0 }, uReach: { value: new THREE.Vector2() } }));
     m.frustumCulled = false;
     m.renderOrder = 40;
     return m;
@@ -93,7 +94,7 @@ export const NearSnow: React.FC<NearSnowProps> = ({ film, wind = 34, fall = 12, 
 };
 
 const driftVertex = /* glsl */ `
-attribute vec4 aSeed; uniform float uSec; uniform vec2 uSpan; uniform float uWind; uniform float uSize; uniform float uSwirl; uniform float uBeat;
+attribute vec4 aSeed; uniform float uSec; uniform vec3 uSpan; uniform float uWind; uniform float uSize; uniform float uSwirl; uniform float uBeat;
 varying vec2 vAt; varying vec4 vTone; varying vec2 vShape;
 void main() {
   // 每粒沿一股风从上风头走到下风头，股里再打旋；股比粒少得多，看着才是一缕缕的
@@ -101,11 +102,12 @@ void main() {
   float t = fract( aSeed.x + uSec * uWind / ( uSpan.x * 2.0 ) * ( 0.6 + 0.8 * k ) );
   float along = ( t * 2.0 - 1.0 ) * uSpan.x, turn = along / uSpan.x * ( 5.0 + 5.0 * k2 ) + k * 40.0 - uSec * 1.7;
   float curl = uSwirl * ( 0.3 + 0.7 * aSeed.z ) * ( 0.4 + 0.9 * t );
-  vec3 p = vec3( along, ( k2 * 2.0 - 1.0 ) * uSpan.x * 0.7 + cos( turn ) * curl, uSpan.y * ( 0.08 + 0.9 * k * t ) + sin( turn ) * curl * 0.8 );
+  vec3 p = vec3( along, ( k2 * 2.0 - 1.0 ) * uSpan.z + cos( turn ) * curl, uSpan.y * ( 0.08 + 0.9 * k * t ) + sin( turn ) * curl * 0.8 );
   p.z = abs( p.z ) + aSeed.w * uSize;
   vec4 mv = modelViewMatrix * vec4( p, 1.0 ), ahead = modelViewMatrix * vec4( p + vec3( 1.0, 0.0, 0.25 * cos( turn ) ), 1.0 );
   vec2 ax = normalize( ahead.xy - mv.xy + 1e-5 );
-  float s = uSize * ( 0.35 + 1.4 * aSeed.w * aSeed.w );
+  // 飘到镜头跟前的缩没：近了一粒就是一大片，一帧跳一大步，看着是闪
+  float s = uSize * ( 0.35 + 1.4 * aSeed.w * aSeed.w ) * smoothstep( 0.3 * uSpan.x, 0.75 * uSpan.x, - mv.z );
   mv.xy += ax * position.x * s * ( 1.3 + 2.2 * aSeed.z ) + vec2( - ax.y, ax.x ) * position.y * s;
   gl_Position = projectionMatrix * mv;
   vAt = position.xy;
@@ -120,6 +122,8 @@ export type SpindriftProps = {
   /** 半长（米）、扬多高（米） */
   span?: number;
   height?: number;
+  /** 风股在前后方向上散多开（半边，米），默认是 span 的七成；山尖上吹下来的一缕给小些 */
+  deep?: number;
   wind?: number;
   count?: number;
   /** 粒子半边长（米）：小雪傀儡脚边 0.02，泰坦脚边 0.4 */
@@ -129,9 +133,9 @@ export type SpindriftProps = {
   color?: string;
   strength?: number;
 };
-export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, span = 40, height = 14, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
+export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, span = 40, height = 14, deep = span * 0.7, wind = 34, count = 700, size = 0.34, swirl = 4, color = '#e6f1ff', strength = 1 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector2() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uBeat: { value: 0 } }));
+    const m = new THREE.Mesh(flecks(count, 517), overlay(driftVertex, { uSec: { value: 0 }, uSpan: { value: new THREE.Vector3() }, uWind: { value: 0 }, uSize: { value: 0 }, uSwirl: { value: 0 }, uBeat: { value: 0 } }));
     m.frustumCulled = false;
     m.renderOrder = 30;
     return m;
@@ -142,7 +146,7 @@ export const Spindrift: React.FC<SpindriftProps> = ({ at, film, heading = 0, spa
   }, [mesh]);
   const u = mesh.material.uniforms;
   u.uSec!.value = gustSec(film);
-  u.uSpan!.value.set(span, height);
+  u.uSpan!.value.set(span, height, deep);
   u.uWind!.value = wind;
   u.uSize!.value = size;
   u.uSwirl!.value = swirl;

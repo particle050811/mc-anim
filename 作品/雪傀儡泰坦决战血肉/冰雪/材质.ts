@@ -131,7 +131,9 @@ const iceGlsl = /* glsl */ `
     if ( vWhiten >= 2.0 ) {
       float lightness = bn.y > 0.5 ? 1.0 : mix( bn.y < - 0.5 ? 0.16 : 0.42 + 0.22 * step( 0.0, bsun ), 0.85, clamp( vLook.y, 0.0, 1.0 ) );
       diffuseColor.rgb = vec3( 0.0 );
-      totalEmissiveRadiance = mix( vec3( 0.030, 0.085, 0.26 ), vec3( 0.66, 0.88, 1.20 ), lightness ) * ( vWhiten - 2.0 ) * ( 0.94 + 0.12 * tex.r ) * ( 1.0 - 0.25 * seam ) * mix( 0.7, 1.0, bao );
+      // 暗的往蓝里沉：只把白按比例压暗会发灰，像石头
+      vec3 cold = mix( vec3( 0.30, 0.62, 1.35 ), vec3( 1.0 ), smoothstep( 0.15, 0.95, vWhiten - 2.0 ) );
+      totalEmissiveRadiance = mix( vec3( 0.030, 0.085, 0.26 ), vec3( 0.66, 0.88, 1.20 ), lightness ) * cold * ( vWhiten - 2.0 ) * ( 0.94 + 0.12 * tex.r ) * ( 1.0 - 0.25 * seam ) * mix( 0.7, 1.0, bao );
     }
   }`;
 const plainGlsl = /* glsl */ `
