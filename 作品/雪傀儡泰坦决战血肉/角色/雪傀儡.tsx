@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { rad } from '@engine/core/数学.ts';
+import { clamp01, rad } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { pixelBoxes, pixelTexture } from './像素箱.ts';
 import { linearHex, pumpkinCells, pumpkinPile } from './南瓜.ts';
@@ -116,6 +116,8 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
   const [tiltFront, tiltLeft] = pose.tilt ?? [0, 0];
   const pivot: V3 = [Math.sign(tiltLeft) * foot, -Math.sign(tiltFront) * foot, 0];
   const side = Math.tan(rad(roll[0])), ahead = Math.tan(rad(pitch[0]));
+  // 垂头时南瓜往前探一个像素，不然雪身的前沿会从嘴洞里顶出来
+  const nod = clamp01(pitch[2] / 14);
   const squash = 1 + (pose.squash ?? 0);
   const wide = 1 / Math.sqrt(squash);
   const left = pose.left ?? { raise: -57, swing: 0, fore: 0 }, right = pose.right ?? { raise: -57, swing: 0, fore: 0 };
@@ -148,7 +150,7 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
                   </group>
                 </group>
               </group>
-              <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
+              <group position={[0, -nod * m, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
                 <group position={[0, 0, 0.1 * m]} scale={headSize}>
                   <Solid pile={head(!!hurt.crack)} material={materials.rind} />
                 </group>
