@@ -145,17 +145,17 @@ float torn( vec2 q ) {
   float thread = vnoise( q * vec2( 0.13, 4.6 ) + 5.0 ) * 0.55 + vnoise( q * vec2( 0.40, 12.0 ) + 9.0 ) * 0.45;
   return big + ( thread - 0.5 ) * 0.5;
 }
-// 一层雪粒：q 顺风、横风（米），cell 一格多大，half_ 半粗（米），px 一个像素多宽（米）。返回盖住多少、多亮
-vec2 grains( vec2 q, float layer, vec2 cell, float half_, float often, float px ) {
+// 一层雪粒：q 顺风、横风（米），cell 一格多大，half_ 半粗（米），px 一个像素多宽（米），slow 这一层放慢几成，longest 半长封顶（米）。返回盖住多少、多亮
+vec2 grains( vec2 q, float layer, vec2 cell, float half_, float often, float px, float slow, float longest ) {
   float lane = floor( q.y / cell.y ), k = h21( vec2( lane, layer * 7.0 + 1.0 ) );
-  float x = q.x - uStormGust.x * length( uStorm.yz ) * ( 0.62 + 0.70 * k ) + k * cell.x * 37.0;
+  float x = q.x - uStormGust.x * length( uStorm.yz ) * slow * ( 0.62 + 0.70 * k ) + k * cell.x * 37.0;
   vec2 id = vec2( floor( x / cell.x ), lane + layer * 131.0 );
   float a = h21( id );
   if ( a > often ) return vec2( 0.0 );
   float b = h21( id + 17.3 ), c = h21( id + 31.7 );
   vec2 h = vec2( 1.0, half_ * ( 0.45 + 1.15 * b * b ) );
   h.y = max( h.y, px * 0.9 );
-  h.x = min( h.y * ( 1.0 + uStorm.w * ( 0.3 + 3.2 * c * c ) ), cell.x * 0.42 );
+  h.x = min( h.y * ( 1.0 + uStorm.w * ( 0.3 + 3.2 * c * c ) ), min( cell.x * 0.42, max( longest, h.y ) ) );
   vec2 room = max( cell - 2.0 * h, vec2( 0.0 ) );
   vec2 at = h + room * vec2( h21( id + 5.9 ), fract( b * 7.31 ) );
   vec2 d = vec2( x - floor( x / cell.x ) * cell.x, q.y - lane * cell.y ) - at;
@@ -164,9 +164,9 @@ vec2 grains( vec2 q, float layer, vec2 cell, float half_, float often, float px 
   return vec2( on.x * on.y * mix( 0.4, 1.0, smoothstep( - h.x, h.x * 0.4, d.x ) ), 0.55 + 0.45 * fract( a * 91.7 / often ) );
 }
 // 风线：顺着弯道的短白道子，一根断成几截，中间粗两头尖，截与截之间粗细不同
-float gale( vec2 q, float layer, vec2 cell, float often, float px ) {
+float gale( vec2 q, float layer, vec2 cell, float often, float px, float slow ) {
   float lane = floor( q.y / cell.y ), k = h21( vec2( lane, layer * 11.0 + 5.0 ) );
-  float x = q.x - uStormGust.x * length( uStorm.yz ) * ( 1.05 + 0.5 * k ) + k * cell.x * 53.0;
+  float x = q.x - uStormGust.x * length( uStorm.yz ) * slow * ( 1.05 + 0.5 * k ) + k * cell.x * 53.0;
   vec2 id = vec2( floor( x / cell.x ), lane + layer * 71.0 );
   float a = h21( id );
   if ( a > often ) return 0.0;
@@ -246,14 +246,16 @@ vec4 stormAt( vec3 ray, float depth ) {
     float a = clamp( ( thick * 0.52 * sheet + ground * ( 0.12 + 0.6 * sheet ) ) * mix( 0.30, 1.0, smoothstep( 0.0, 3.0, fi ) ) * mix( 0.10, 1.0, keep ) * seen, 0.0, 0.92 );
     col += T * a * mix( blue * 0.50, mix( uStormColor, white, 0.35 ) * 0.78, smoothstep( 0.57, 0.72, m ) ) * lift;
     T *= 1.0 - a;
+    // 贴镜头的三层照实速度走，一帧能跨掉画宽的四分之一，看着是一闪一闪的白片：放慢到一帧 2%～5%，拍点上那阵风里不过 9%。只能按层号给定数，跟着焦距变的话整层会跳
+    float slow = i == 0 ? 0.34 : i == 1 ? 0.50 : i == 2 ? 0.74 : 1.0, longest = 0.058 * d * uTan.x;
     // 风线
-    float l = i < 7 ? gale( q + 13.0, fi, s * vec2( 6.0, 0.42 ), 0.15 * min( thick, 1.4 ), d * pixel * ( i < 2 ? 2.0 : 1.0 ) ) * 0.66 * keep * seen : 0.0;
+    float l = i < 7 ? gale( q + 13.0, fi, s * vec2( 6.0, 0.42 ), 0.15 * min( thick, 1.4 ), d * pixel * ( i < 2 ? 2.0 : 1.0 ), slow ) * 0.66 * keep * seen : 0.0;
     col += T * l * white * 1.1;
     T *= 1.0 - l;
     // 雪粒：主的一层，再错开撒一层更细的。远的暗下去，不在远山上撒盐
     float grow = max( 1.0, d / ( 22.0 * zoom ) ), few = min( thick, 1.4 ), front = i < 3 ? mix( 0.40, 1.0, keep ) : mix( 0.05, 1.0, keep );
-    vec2 one = grains( q, fi, vec2( 0.50, 0.17 ) * grow, 0.026 * grow, ( i < 2 ? 0.09 : 0.40 ) * few * front, d * pixel * ( i == 0 ? 3.0 : 1.0 ) );
-    vec2 two = grains( q + 71.0, fi + 40.0, vec2( 0.20, 0.078 ) * grow, 0.012 * grow, ( i < 2 ? 0.04 : 0.46 ) * few * front, d * pixel );
+    vec2 one = grains( q, fi, vec2( 0.50, 0.17 ) * grow, 0.026 * grow, ( i < 2 ? 0.09 : 0.40 ) * few * front, d * pixel * ( i == 0 ? 3.0 : 1.0 ), slow, longest );
+    vec2 two = grains( q + 71.0, fi + 40.0, vec2( 0.20, 0.078 ) * grow, 0.012 * grow, ( i < 2 ? 0.04 : 0.46 ) * few * front, d * pixel, slow, longest );
     float f = max( one.x, two.x * 0.75 ) * seen * 0.92;
     col += T * f * white * mix( 1.75, 0.80, clamp( fi / 7.0, 0.0, 1.0 ) ) * ( one.x > two.x ? one.y : two.y );
     T *= 1.0 - f;
