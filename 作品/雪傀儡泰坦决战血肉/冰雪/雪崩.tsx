@@ -33,10 +33,12 @@ export type AvalancheProps = {
   fold?: number;
   /** 不要雪烟、雪爪 */
   bare?: boolean;
+  /** 从脚到顶分几格。上百米的浪格子跟着放大，嫌粗就多给 */
+  steps?: number;
 };
-export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 120, height = 46, progress, film, travel = 90, fold = 0, seed = 1, id = 27, palette, material, bare = false }) => {
-  // 一格 1.3 米：比地上的方块略大，远看台阶还读得出，面数也省四成。上百米的浪格子跟着放大，格数不变
-  const cell = Math.max(1.3, height / 38);
+export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 120, height = 46, progress, film, travel = 90, fold = 0, seed = 1, id = 27, palette, material, bare = false, steps = 38 }) => {
+  // 一格 1.3 米：比地上的方块略大，远看台阶还读得出，面数也省四成
+  const cell = Math.max(1.3, height / steps);
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 40 + i * 7 + 1, Math.round(height / cell), palette)), [seed, height, cell, palette]);
   const lobes = useMemo(() => {
     const r = mulberry32(seed + 90), step = 13 * cell, n = Math.max(1, Math.round(width / step));
@@ -86,7 +88,7 @@ export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 1
                   const h = hash2(i, c, seed + 3), back = hash2(i, c, seed + 4);
                   // 一半挂在浪唇上往下抓，一半在浪顶往上扬
                   const top = c % 2 === 0;
-                  const m = place(l, top ? 0.05 + 0.2 * back : lip[0] - 0.09, (c - 2) * 4 + (h - 0.5) * 3, top ? 0.93 : 0.72, (height / 46) * (0.55 + 0.5 * h));
+                  const m = place(l, top ? 0.05 + 0.2 * back : lip[0] - 0.09, (c - 2) * 4 + (h - 0.5) * 3, top ? 0.93 : 0.72, (cell / 1.21) * (0.55 + 0.5 * h));
                   pen.placed(m.multiply(new THREE.Matrix4().makeRotationY(rad(top ? 34 : 78))), look);
                 }
               });
