@@ -22,7 +22,7 @@ import { versionDir, readTerrainTable } from '../版本.ts';
 import { drawTopView, drawCrossSection, drawHeight } from './出图.ts';
 import { segmentAt, PackBlockSource, SaveBlockSource, normalizeRange, type BlockSource, type QueryRect } from './源.ts';
 import { BlockPalette } from './颜色.ts';
-import { groundModule, groundTable, type StageSpot } from './脚下.ts';
+import { groundModule, groundTable, type StageArea, type StageSpot } from './脚下.ts';
 
 const sourceOptions = { value: ['--pack', '--version', '--save-dir', '--to', '--pixels', '--y', '--table'], toggles: ['--raw', '--column'] } as const;
 const sourceUsage = '[--raw | --pack <名> [--version <v>]] [--save-dir <世界目录>]';
@@ -135,17 +135,17 @@ export const QUERY_COMMANDS: Record<string, SubCommand> = {
     },
   },
   ground: {
-    usage: 'ground <世界> --pack <名> [--version <v>] --stages <选点.ts> --to <高度.生成.ts>（选点模块导出的 stages 里每个舞台周围 48×48 格的脚下高度和方块，写成纯模块）',
+    usage: 'ground <世界> --pack <名> [--version <v>] --stages <选点.ts> --to <高度.生成.ts>（选点模块导出的 stages 里每个舞台周围的脚下高度和方块，写成纯模块；默认 48×48 格，可选导出 groundAreas 单独定范围）',
     跑: async (args, runRecord) => {
       const p = parseArgs(args, { value: ['--pack', '--version', '--stages', '--to'], toggles: [] });
       const [packName, stagesFile, dest] = [p.value['--pack'], p.value['--stages'], p.value['--to']];
       if (p.位置.length !== 1 || !packName || !stagesFile || !dest) throw new UsageError('写 ground <世界> --pack <名> --stages <选点.ts> --to <高度.生成.ts>');
       const version = p.value['--version'] ?? readTerrainTable().pack[packName]?.version;
       if (!version) throw new UsageError(`${packName} 没登记，要给 --version`);
-      const { stages } = (await import(pathToFileURL(path.resolve(stagesFile)).href)) as { stages: Record<string, StageSpot> };
+      const { stages, groundAreas = {} } = (await import(pathToFileURL(path.resolve(stagesFile)).href)) as { stages: Record<string, StageSpot>; groundAreas?: Record<string, StageArea> };
       const source = new PackBlockSource(versionDir(packName, version), await loadVoxelLib(), packName);
       const palette: string[] = ['minecraft:air'];
-      const tables = Object.fromEntries(Object.entries(stages).map(([name, stage]) => [name, groundTable(source, source.packageInfo.origin as [number, number, number], stage, palette)]));
+      const tables = Object.fromEntries(Object.entries(stages).map(([name, stage]) => [name, groundTable(source, source.packageInfo.origin as [number, number, number], stage, palette, groundAreas[name])]));
       fs.writeFileSync(path.resolve(dest), groundModule(`anim world ground ${p.位置[0]} --pack ${packName} --stages ${stagesFile} --to ${dest}`, tables, palette));
       console.log(`${packName} ${version}：${Object.keys(tables).length} 个舞台 → ${dest}`);
       runRecord.artifacts.push(path.resolve(dest));
