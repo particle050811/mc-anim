@@ -19,6 +19,7 @@ import { buildAdapter, runAdapters, sampleTerrain } from '../种子/取样.ts';
 import { seedRegions } from '../种子/范围.ts';
 import { fleshJob, type FleshDecl, type Site } from './声明.ts';
 import { buryColumns } from './封雪.ts';
+import { slicesDown } from './截面.ts';
 import { clearBox, readColumns, writeColumns } from './瓦片.ts';
 
 export type GrowOptions = { world: WorldDecl; threads: number; heap: string; steps: 'grow' | 'all'; register: boolean; log: (s: string) => void };
@@ -46,6 +47,10 @@ const commit = (from: string, dir: string, note: object) => {
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   fs.renameSync(from, dir);
 };
+
+/** 长好的各座肉山从山顶往下一层层截开：头坐哪层、山有多粗照它定 */
+export const mountainSlices = (w: WorldDecl, step: number, layers: number) =>
+  growPlan(w).sites.filter(({ site, dir }) => site.cradles.length && finished(dir)).map(({ site, dir }) => ({ site: site.name, slices: slicesDown(readColumns(path.join(dir, 'grown'), site.near), site.cradles[0]!, step, layers) }));
 
 const freshBox = (w: WorldDecl) => makeFreshSeedSandbox(path.join(config('游戏'), w.server), { seed: w.seed!, worldType: w.worldType });
 
