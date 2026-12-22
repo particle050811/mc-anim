@@ -192,8 +192,10 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
         draw={(pen) => {
           for (let i = 0; i < 90; i++) {
             const [h1, h2, h3] = [hash2(i, 1, seed), hash2(i, 2, seed), hash2(i, 3, seed)], t = (film * (0.9 + 0.6 * h2) + h3) % 1;
-            const z = lerp(half + 4, -half - 5, t * t);
-            pen.spun([(h1 - 0.5) * width, (h2 * rows - 2) * unit, z], (0.35 + 1.5 * h3 * h3) * (1 - smoothstep(0.85, 1, close)), [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + film * 4, { tile: h2 > 0.75 ? tiles.packed : tiles.snow, glow: 0.2 * beatPulse(film) });
+            const x = (h1 - 0.5) * width, z = lerp(half + 4, -half - 5, t * t);
+            // 大块往两边掉，缝中间对着脸，只飘碎渣
+            const size = (0.35 + 1.5 * h3 * h3) * lerp(0.36, 1, smoothstep(9, 17, Math.abs(x)));
+            pen.spun([x, (h2 * rows - 2) * unit, z], size * (1 - smoothstep(0.85, 1, close)), [h1 - 0.5, h2 - 0.5, h3], h1 * 6 + film * 4, { tile: h2 > 0.75 ? tiles.packed : tiles.snow, glow: 0.2 * beatPulse(film) });
           }
         }}
       />
