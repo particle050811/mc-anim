@@ -33,6 +33,11 @@ export type Look = {
   fog: { color: string; strength: number; near: number; far: number; max: number; /** 贴地的雾：离地 height 米衰减到 1/e */ low?: { base: number; height: number; density: number } };
   /** 风雪：density 0～1.5（1 = 三十米外就看不清），wind 每秒几米（正 = 往画面右边吹），color 是雪雾被照成的颜色 */
   storm?: { density: number; wind: number; fall: number; color: string; strength: number; streak: number; /** 离镜头这么近以内风雪淡，主体不被盖住（米） */ clear?: number };
+  /**
+   * 整座山跟着摆：at 是山脚中心，往上 tall 米摆满 shift（米），离山轴 inner 米以内全摆、outer 米以外不动；swell 是往外鼓多少米。
+   * 在着色器里挪顶点，地形和插在山上的东西一起动；影子和光斑仍按没动时算，不会跟着闪
+   */
+  heave?: { at: V3; tall: number; inner: number; outer: number; shift: V3; swell: number };
   ink: { width: number; color: string; /** 从几米开始变细、到几米没有 */ fadeFrom: number; fadeTo: number; /** 面与面交界的细线 0～1 */ crease: number; /** 描边外的暗晕 0～1 */ halo: number };
   occlusion: number;
   focus: { dist: number; /** 焦点前后多少米内是清楚的 */ depth: number; blur: number; nearBlur?: number };

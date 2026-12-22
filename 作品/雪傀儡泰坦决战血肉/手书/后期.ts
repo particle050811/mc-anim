@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { sceneToThree } from '@engine/core/three换算.ts';
 import type { Look } from './布光.ts';
-import { auxVariant, derivable, inkFade, lightUniforms, maxLamps, toneVariant, type InkTag } from './受光.ts';
+import { auxVariant, derivable, heaveUniforms, inkFade, lightUniforms, maxLamps, toneVariant, type InkTag } from './受光.ts';
 import {
   bloomDownShader,
   bloomUpShader,
@@ -169,6 +169,15 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
       u.hdLamp.value[i]!.set(c.x, c.y, c.z, lamp.wrap ?? 0.25);
     });
     const d = look.dapple;
+    const heave = look.heave, hu = heaveUniforms;
+    hu.hdHeaveShift.value.set(0, 0, 0);
+    hu.hdHeaveRange.value.set(0, 1, 0);
+    if (heave) {
+      const at = sceneToThree(heave.at);
+      hu.hdHeaveAt.value.set(at.x, at.y, at.z, heave.tall);
+      hu.hdHeaveShift.value.copy(sceneToThree(heave.shift));
+      hu.hdHeaveRange.value.set(heave.inner, heave.outer, heave.swell);
+    }
     u.hdDapple.value.set(d?.amount ?? 0, d?.scale ?? 1, d?.edge?.soft ?? 0);
     if (d?.edge) {
       u.hdDappleAt.value.copy(sceneToThree(d.edge.at));
