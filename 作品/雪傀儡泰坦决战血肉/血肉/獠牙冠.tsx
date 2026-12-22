@@ -5,7 +5,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeInQuad, lerp, mulberry32, rad, smoothstep, srgbToLinear } from '@engine/core/数学.ts';
+import { clamp01, deg, easeInQuad, lerp, mulberry32, rad, smoothstep, srgbToLinear } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
@@ -179,8 +179,8 @@ export type FangCrownProps = Omit<EyeState, 'lostAt' | 'toothGone' | 'toothTint'
   /** 往自己左右歪（度） */
   roll?: number;
   scale?: number;
-  /** 獠牙张开多少（度）：0 平常，正 = 往外张（吼、受击），负 = 往里收 */
-  flare?: number;
+  /** 獠牙张开多少（度）：0 平常，正 = 往外张（吼、受击），负 = 往里收。给函数就一颗颗各张各的：turn 是这颗牙在圈上的方位（度，0 = 自己的 +x 那边，90 = 头顶） */
+  flare?: number | ((turn: number) => number);
   /** 掉了几颗獠牙（可带小数，小数是正在飞出去的那颗），最多 fangCount */
   fangsLost?: number;
   /** 塌掉半边头 0～1，塌自己的哪边（1 = 本地 +x） */
@@ -231,7 +231,8 @@ export const FangCrown: React.FC<FangCrownProps> = ({
       if (f.shape !== shape) return;
       const away = gone(i), [x, y, z] = f.root;
       if (away >= 1 || (ruin > 0 && beyondCut(x, z, ruinSide))) return;
-      m.multiplyMatrices(halves[sideOf(x, z)]!, fangFrame(f, flare + beat * 2.5 * (0.5 + f.seed)));
+      const wide = typeof flare === 'number' ? flare : flare((deg(Math.atan2(z - middle, x)) + 360) % 360);
+      m.multiplyMatrices(halves[sideOf(x, z)]!, fangFrame(f, wide + beat * 2.5 * (0.5 + f.seed)));
       if (away > 0) flingFang(m, new THREE.Vector3(x, -9, z - middle + 6), away, f.seed);
       const thick = f.wide / fangShapes[shape].width;
       put(m.scale(new THREE.Vector3(thick, thick, f.long)), { frost: frostOf(x, y - 4, z, f.seed), seed: f.seed, tint: fangTint });

@@ -18,6 +18,8 @@ import orificeLeaking from 'asset:贴图/血肉方块/primal_orifice_leaking';
 import smoothPrimalFlesh from 'asset:贴图/血肉方块/smooth_primal_flesh';
 import blueIce from 'asset:贴图/雪原方块/blue_ice';
 import packedIce from 'asset:贴图/雪原方块/packed_ice';
+import spruceLeaves from 'asset:贴图/雪原方块/spruce_leaves';
+import spruceLog from 'asset:贴图/雪原方块/spruce_log';
 
 const cell = 16;
 export type Rgb = readonly [number, number, number];
@@ -70,6 +72,12 @@ const acid: Paint = (x, y) => {
   return [84, 158, 22];
 };
 
+/** 云杉叶：原图是灰的、有镂空，染成它的墨绿，镂空的地方填成暗处 */
+const needles: Paint = (x, y) => {
+  const image = png(spruceLeaves), o = ((y % image.h) * image.w + (x % image.w)) * 4, v = image.px[o + 3]! < 128 ? 0.22 : image.px[o]! / 255;
+  return [118 * v, 186 * v, 118 * v];
+};
+
 /** 贴图号。名字带 Grey 的是灰版（染色要乘 2），别的是原样贴图（染色 1 = 模组里的颜色） */
 const paints = {
   primal: fromPng(primalFlesh),
@@ -89,6 +97,8 @@ const paints = {
   packedIce: fromPng(packedIce),
   blueIce: fromPng(blueIce),
   plainGrey: () => grey(linearToSrgb(0.5)),
+  needles,
+  trunk: fromPng(spruceLog),
 } satisfies Record<string, Paint>;
 export type TileName = keyof typeof paints;
 const tileNames = Object.keys(paints) as TileName[];
