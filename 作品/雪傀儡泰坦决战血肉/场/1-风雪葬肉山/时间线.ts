@@ -8,15 +8,15 @@ const cut = (bar: number, beat: number, basis: string) => ({ 在: { sec: beatAt(
 const bank = '音效/雪傀儡泰坦/';
 /** 原版鞘翅飞行的风声，十秒一圈 */
 const wind = '音效/item.elytra.flying';
-/** 单放一声：peakDb 是峰值压到多少；速率小于 1 声音又低又长，像大个头；stop 是响到全片第几秒收掉 */
-type HitOptions = { readonly 速率?: number; readonly stop?: number };
-const hit = (asset: string, name: string, sec: number, peakDb: number, { 速率, stop }: HitOptions = {}) => ({
+/** 单放一声：peakDb 是峰值压到多少；速率小于 1 声音又低又长，像大个头；stop 是响到全片第几秒收掉，fade 是收的时候淡几秒 */
+type HitOptions = { readonly 速率?: number; readonly stop?: number; readonly fade?: number };
+const hit = (asset: string, name: string, sec: number, peakDb: number, { 速率, stop, fade = 0.25 }: HitOptions = {}) => ({
   asset: asset.startsWith('音效/') ? asset : `${bank}${asset}`,
   name,
   在: { sec },
   peakDb,
   ...(速率 ? { 速率 } : {}),
-  ...(stop ? { end: { sec: stop }, fadeOutSec: 0.25 } : {}),
+  ...(stop ? { end: { sec: stop }, fadeOutSec: fade } : {}),
 });
 /** 共用音效库里的 */
 const shared = (asset: string) => `音效/${asset}`;
@@ -167,7 +167,8 @@ export default defineSceneTimeline({
     hit(shared('block.powder_snow.break.5'), '砸在獠牙冠上', beatAt(23, 2) + 0.5, -9, { 速率: 0.6 }),
     hit(shared('block.wood.hit.5'), '枝条手箍紧', beatAt(23, 3) + 0.3, -11, { 速率: 0.7 }),
     hit('block.glass.break.2', '霜爬上眼珠', beatAt(23, 4), -8),
-    hit('entity.lightning_bolt.thunder.3', '天塌', beatAt(24), -4),
+    // 雷的余音 8 秒，比片尾还长，跟眼里的光一起收完
+    hit('entity.lightning_bolt.thunder.3', '天塌', beatAt(24), -4, { stop: beatAt(26), fade: 1.6 }),
     hit(shared('cataclysm.remnant_tail_slam_3'), '左边的雪浪扣下来', beatAt(24, 2), -8),
     hit(shared('cataclysm.remnant_shockwave'), '右边的雪浪扣上去', beatAt(24, 2) + 0.24, -9, { 速率: 0.7 }),
     hit('block.snow.break.4', '最后一条缝合上', beatAt(24, 4.6), -6),
