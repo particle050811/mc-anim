@@ -29,6 +29,7 @@ id 在 sourcing/jars.toml 登记；用户 11-09 定方块表兼容任意模组�
     blockstates 写了 uvlock 的照原版重算 uv（uvlock_uv）。
   群系色.json（只全量）：{群系: {草, 叶, 水, 草修饰?, 叶修饰?}}（#rrggbb），规则见 biome_colors()。
   --来源 <json>：写 {输出文件: [新追加的内容取自哪些 jar]}（anim extract 的 {产物来源}，--register 照它记来源）。
+  --自制包 <包.jar> <取自.json>：--jar 里有自己打的资源包时，来源记包里东西取自的那几个 jar（例子是「方块附加-酒狐不放水」）。
 
 用法：anim extract 关键帧方块（全局表，增量）、anim extract 关键帧方块-全量；按作品的附加表见 .agents/memory/取材/世界.md「给方块表加模组方块」。
   关键帧方块.py --列状态 <结构.nbt>…：只把结构里用到的方块状态按字典序打出来（做 --状态表 用），不读 jar。
@@ -1107,7 +1108,11 @@ def write_table(outd, T, groups, blocks, variants):
 
 
 def write_origin(a, T, files):
-    if a.来源: json.dump({str(f): [T.rp.paths[i] for i in sorted(T.rp.used)] for f in files}, open(a.来源, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if a.来源:
+        used = [T.rp.paths[i] for i in sorted(T.rp.used)]
+        for pack, note in a.自制包 or []:   # 自己打的包不是来源，换成包里东西取自的那几个 jar
+            if pack in used: used = [p for p in used if p != pack] + [p for p in json.load(open(note, encoding="utf-8")) if p not in used]
+        json.dump({str(f): used for f in files}, open(a.来源, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 def reclass_translucent(T, blocks):
@@ -1260,6 +1265,7 @@ def main():
     ap.add_argument("--多部件上限", type=int, default=256, help="模组的多部件方块组合数超过它就只导不带属性的")
     ap.add_argument("--出", default=str(ROOT / "src/模型/场景/关键帧"))
     ap.add_argument("--来源", help="写产物来源 JSON（anim extract 的 {产物来源}）")
+    ap.add_argument("--自制包", action="append", nargs=2, metavar=("包.jar", "取自.json"), help="--jar 里自己打的资源包，和它取自哪些 jar 的清单（JSON 数组）；写产物来源时换成那几个 jar")
     ap.add_argument("--列状态", nargs="+", metavar="结构.nbt", help="只列结构里用到的方块状态")
     a = ap.parse_args()
     if a.列状态:
