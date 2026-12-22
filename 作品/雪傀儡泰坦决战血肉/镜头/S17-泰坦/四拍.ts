@@ -61,7 +61,7 @@ export const titanAct = (film: number, stand: Stand): TitanPose => {
     { at: beatAt(17, 1.62), pose: hoist, windup: 0.24, over: 0 },
     { at: actBeats.press, pose: press, windup: 0.2, over: 0.14, back: 0.06 },
     { at: beatAt(17, 2.62), pose: cross, windup: 0.24, over: 0 },
-    { at: actBeats.sweep, pose: sweep, windup: 0.22, over: 0.18, back: 0.08 },
+    { at: actBeats.sweep, pose: sweep, windup: 0.32, over: 0.18, back: 0.08 },
     { at: beatAt(17, 3.6), pose: breathe, windup: 0.24, over: 0 },
     { at: actBeats.stare, pose: stare, windup: 0.2, over: 0.12, back: 0.08 },
   ]);
