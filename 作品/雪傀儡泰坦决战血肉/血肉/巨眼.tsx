@@ -38,6 +38,8 @@ export type EyeState = {
   toothGone?: (index: number) => number;
   /** 乘在牙的颜色上：过载时压黑成剪影 */
   toothTint?: Rgb;
+  /** 眼皮上的牙往外翻开多少 0～1：1 时朝着人支棱起来，不挡缝 */
+  snarl?: number;
 };
 
 // ---------- 裂缝：一条折来折去的竖线，眼球、眼皮、獠牙冠按它分左右两半 ----------
@@ -219,7 +221,7 @@ const lidTints = { edge: greyTint('#cf7391'), fold: greyTint('#7d1531'), deep: g
 /** 刚裂开一道缝时，里面的光照在眼皮边上；睁开以后光往外走，边上反而暗下来 */
 const leakAt = (open: number) => smoothstep01(open / 0.1) * (1 - smoothstep01((open - 0.25) / 0.4));
 type LidWriter = { blocks: (put: PutBlock) => void; teeth: (put: PutProp) => void };
-const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'frostFrom' | 'lostAt' | 'toothGone' | 'toothTint'>>): LidWriter => {
+const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'frostFrom' | 'lostAt' | 'toothGone' | 'toothTint' | 'snarl'>>): LidWriter => {
   const halves = { [-1]: splitFrame(-1, s.split), 1: splitFrame(1, s.split) } as Record<number, THREE.Matrix4>;
   const from = new THREE.Vector3(...s.frostFrom).normalize();
   const frostAt = (x: number, z: number, seed: number) => (s.frost <= 0 ? 0 : clamp01((s.frost * 1.5 - 0.25 - (0.5 - 0.5 * new THREE.Vector3(x, -3, z).normalize().dot(from)) - 0.2 * seed) * 4));
@@ -259,7 +261,7 @@ const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'fros
         onLid(x, z, 0.2, frame);
         local.multiplyMatrices(halves[x > crackAt(z) ? 1 : -1]!, frame);
         // 局部 −y 朝外：牙先朝外伸，再往开口中间扣；下排转半圈，扣的方向才朝上
-        local.multiply(new THREE.Matrix4().makeRotationX(rad(upper ? 112 : 66)));
+        local.multiply(new THREE.Matrix4().makeRotationX(rad(upper ? 112 - 74 * s.snarl : 66 + 70 * s.snarl)));
         if (!upper) local.multiply(new THREE.Matrix4().makeRotationZ(Math.PI));
         if (gone > 0) flingFang(local, new THREE.Vector3(x * 0.5, -9, z * 0.5 + 4), gone, hash2(i, 8, 1));
         put(local.scale(new THREE.Vector3(wide / toothShape.width, wide / toothShape.width, long)), { frost: frostAt(x, z, 0.3), seed: hash2(i, 8, 1), tint: s.toothTint });
@@ -310,7 +312,7 @@ const shardWriter = (surge: number, film: number) => (put: PutProp) => {
 
 const nothingLost = () => 0;
 const plainTint: Rgb = [1, 1, 1];
-export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = ({ open = 1, gaze = [0, 0], pupil = 1, glow = 1, split = 0, surge = 0, frost = 0, frostFrom = [-1, 0, 0], lostAt = nothingLost, toothGone = nothingLost, toothTint = plainTint, film, lids = true }) => {
+export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = ({ open = 1, gaze = [0, 0], pupil = 1, glow = 1, split = 0, surge = 0, frost = 0, frostFrom = [-1, 0, 0], lostAt = nothingLost, toothGone = nothingLost, toothTint = plainTint, snarl = 0, film, lids = true }) => {
   const eye = useMemo(makeEyeMaterial, []);
   useEffect(() => () => eye.material.dispose(), [eye]);
   const yaw = rad(clamp(gaze[0], -50, 50)), pitch = rad(clamp(gaze[1], -40, 40));
@@ -319,7 +321,7 @@ export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = (
   const from = new THREE.Vector3(...frostFrom).normalize();
   eye.uniforms.uFrost.value.set(from.x, from.y, from.z, frost);
   eye.uniforms.uSurge.value = smoothstep01(surge);
-  const lid = lidWriter({ open, split, frost, frostFrom, lostAt, toothGone, toothTint });
+  const lid = lidWriter({ open, split, frost, frostFrom, lostAt, toothGone, toothTint, snarl });
   return (
     <group>
       <Ink id={15} weight={0}>
