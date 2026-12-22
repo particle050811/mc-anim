@@ -5,9 +5,14 @@ import type { TerrainUse } from '../手书/镜头.ts';
 import type { Stage } from '../手书/舞台.ts';
 import { mountain as spots, stages as spotStages } from './选点.ts';
 
-/** 山顶收尖的 14 格切掉，平出獠牙冠的坐面（游戏坐标，两端都含） */
-const crownSeat = [{ from: [-446, 252, -4790], to: [-386, 318, -4728] }];
-export const fleshLand: TerrainUse = { pack: '雪谷血肉', far: 460, heightRange: [-16, 208], cutouts: crownSeat };
+/** 从地形里挖掉的（游戏坐标，两端都含）。全片共用一份：放映只在开头取一次地形，按镜头换会晚一帧 */
+const carved = [
+  // 山顶收尖的 14 格，平出獠牙冠的坐面
+  { from: [-446, 252, -4790], to: [-386, 318, -4728] },
+  // S08 主角左前那块孤零零的血肉块，挡住画面左下角
+  { from: [-324, 94, -4728], to: [-324, 94, -4728] },
+];
+export const fleshLand: TerrainUse = { pack: '雪谷血肉', far: 460, heightRange: [-16, 208], cutouts: carved };
 /** 封山以后的雪山 */
 export const snowLand: TerrainUse = { pack: '雪谷封山', far: 460, heightRange: [-16, 240] };
 
