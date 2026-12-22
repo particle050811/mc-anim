@@ -1,6 +1,6 @@
 // 山、湖、崖、溪：先算每列的地面高，再填方块。平整过的地块（庭院、石坪、祭坛庭……）写在 pads，四周按 blend 过渡回自然地形。
 import { lerp, smoothstep } from '@engine/core/数学.ts';
-import { altarCourt, bounds, cabin, level, mill, toriiStairs } from './布局.ts';
+import { altarCourt, bounds, cabin, level, mill, storehouse, toriiStairs } from './布局.ts';
 import { type Builder, fractal, hash, noise, pick } from './搭建.ts';
 import { masonry, rock } from './材料.ts';
 
@@ -10,6 +10,7 @@ const circle = (cx: number, cz: number, r: number) => (x: number, z: number) => 
 
 const pads: Pad[] = [
   { inside: rect(-37, -39, 38, 5), y: level.court, blend: 5 },
+  { inside: rect(38, storehouse.z0 - 5, storehouse.x1 + 4, storehouse.z1 + 4), y: level.court, blend: 4 },
   { inside: rect(-27, 6, 31, 17), y: level.plaza, blend: 6 },
   { inside: circle(altarCourt.x, altarCourt.z, altarCourt.r + 1), y: level.altar, blend: 8 },
   { inside: rect(cabin.x0 - 5, cabin.z0 - 3, cabin.x1 + 7, cabin.z1 + 5), y: cabin.y, blend: 7 },

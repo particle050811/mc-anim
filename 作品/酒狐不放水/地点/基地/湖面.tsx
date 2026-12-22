@@ -9,9 +9,21 @@ import type { BaseMeshes, WaterCell, WaterFall } from './网格.ts';
 const drop = 1 / 9;
 const uniforms = { mirror: { value: null as THREE.Texture | null }, mirrorMatrix: { value: new THREE.Matrix4() }, mirrorOn: { value: 0 }, waterTime: { value: 0 }, waterGain: { value: 1 } };
 
-const flat = (cells: readonly WaterCell[]) => {
-  const pos = new Float32Array(cells.length * 12), depth = new Float32Array(cells.length * 4), index = new Uint32Array(cells.length * 6);
-  const deep = new Map(cells.map((c) => [`${c.x},${c.z}`, c.depth]));
+/** 每格起多少白沫：跌水的水舌、落点最白，再往下游一格还剩一半 */
+const foamAround = (falls: readonly WaterFall[]) => {
+  const foam = new Map<string, number>();
+  for (const f of falls) {
+    const [dx, dz] = ([[1, 0], [-1, 0], [0, -1], [0, 1]] as const)[f.dir];
+    [0.7, 1, 0.5].forEach((v, i) => {
+      const key = `${f.x + dx * i},${f.z + dz * i}`;
+      foam.set(key, Math.max(foam.get(key) ?? 0, v));
+    });
+  }
+  return foam;
+};
+const flat = (cells: readonly WaterCell[], falls: readonly WaterFall[] = []) => {
+  const pos = new Float32Array(cells.length * 12), depth = new Float32Array(cells.length * 4), foam = new Float32Array(cells.length * 4), index = new Uint32Array(cells.length * 6);
+  const deep = new Map(cells.map((c) => [`${c.x},${c.z}`, c.depth])), white = foamAround(falls);
   cells.forEach((c, i) => {
     const h = c.top + 1 - drop, y0 = -c.z - 1;
     pos.set([c.x, y0, h, c.x + 1, y0, h, c.x + 1, y0 + 1, h, c.x, y0 + 1, h], i * 12);
@@ -19,6 +31,7 @@ const flat = (cells: readonly WaterCell[]) => {
     [[-1, 1], [1, 1], [1, -1], [-1, -1]].forEach(([dx, dz], k) => {
       const near = [[0, 0], [dx!, 0], [0, dz!], [dx!, dz!]].map(([a, b]) => deep.get(`${c.x + a!},${c.z + b!}`) ?? 0);
       depth[i * 4 + k] = near.reduce((s, v) => s + v, 0) / 4;
+      foam[i * 4 + k] = [[0, 0], [dx!, 0], [0, dz!], [dx!, dz!]].reduce((s, [a, b]) => s + (white.get(`${c.x + a!},${c.z + b!}`) ?? 0), 0) / 4;
     });
     index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
   });
@@ -26,6 +39,7 @@ const flat = (cells: readonly WaterCell[]) => {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from({ length: cells.length * 12 }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
   g.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
+  g.setAttribute('foam', new THREE.BufferAttribute(foam, 1));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   return g;
@@ -60,6 +74,14 @@ vec2 wSlope( vec2 p, float t ) {
   return s;
 }
 `;
+/** 白沫顺着水往南漂；亮度用这一点真正照到的光，背阴处跟着暗 */
+const foamGlsl = /* glsl */ `
+  vec2 drift = vAt.xz - vec2( 0.0, waterTime * 1.5 );
+  float churn = wNoise( drift * vec2( 5.0, 2.2 ) ) * 0.6 + wNoise( drift * vec2( 12.0, 6.0 ) ) * 0.4;
+  float froth = smoothstep( 0.0, 0.25, vFoam ) * smoothstep( 0.72 - 0.72 * vFoam, 1.0 - 0.5 * vFoam, churn );
+  vec3 lit = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 1e-3 ) );
+  outgoingLight = mix( outgoingLight, lit * vec3( 0.72, 0.84, 0.88 ), froth );
+  diffuseColor.a = mix( diffuseColor.a, 0.94, froth );`;
 const waterMaterial = (mirrored: boolean) => {
   const m = new THREE.MeshStandardMaterial({ color: '#0b2f38', roughness: 0.12, metalness: 0, transparent: true, depthWrite: false });
   // 湖和溪的改法源码一样，不分开标的话 three 会拿同一个着色器程序给两边用
@@ -67,10 +89,10 @@ const waterMaterial = (mirrored: boolean) => {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader =
-      'attribute float depth;\nuniform mat4 mirrorMatrix;\nvarying vec4 vMirror;\nvarying vec3 vAt;\nvarying float vDeep;\n' +
-      s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vec4 at = modelMatrix * vec4( transformed, 1.0 );\n  vAt = at.xyz; vMirror = mirrorMatrix * at; vDeep = depth;');
+      `attribute float depth;\n${mirrored ? '' : 'attribute float foam;\nvarying float vFoam;\n'}uniform mat4 mirrorMatrix;\nvarying vec4 vMirror;\nvarying vec3 vAt;\nvarying float vDeep;\n` +
+      s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vec4 at = modelMatrix * vec4( transformed, 1.0 );\n  vAt = at.xyz; vMirror = mirrorMatrix * at; vDeep = depth;' + (mirrored ? '' : ' vFoam = foam;'));
     s.fragmentShader =
-      `uniform sampler2D mirror;\nuniform float mirrorOn;\nuniform float waterTime;\nvarying vec4 vMirror;\nvarying vec3 vAt;\nvarying float vDeep;\n${noiseGlsl}` +
+      `uniform sampler2D mirror;\nuniform float mirrorOn;\nuniform float waterTime;\nvarying vec4 vMirror;\nvarying vec3 vAt;\nvarying float vDeep;\n${mirrored ? '' : 'varying float vFoam;\n'}${noiseGlsl}` +
       s.fragmentShader
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  vec2 slope = wSlope( vAt.xz, waterTime );\n  normal = normalize( ( viewMatrix * vec4( normalize( vec3( - slope.x, 1.0, - slope.y ) ), 0.0 ) ).xyz );')
         .replace(
@@ -87,6 +109,7 @@ const waterMaterial = (mirrored: boolean) => {
   float solid = 1.0 - ( 1.0 - body ) * ( 1.0 - fresnel );
   outgoingLight = ( deepColor * body * ( 1.0 - fresnel ) + reflected * fresnel ) / max( solid, 1e-3 );
   diffuseColor.a = solid;
+  ${mirrored ? '' : foamGlsl}
 #include <opaque_fragment>`,
         );
   };
@@ -108,7 +131,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 export const BaseWater: React.FC<{ meshes: BaseMeshes; sec: number; mirror: boolean; scale?: number }> = ({ meshes, sec, mirror, scale = 0.75 }) => {
   const parts = useMemo(() => {
     const lake = new THREE.Mesh(flat(meshes.waterCells.filter((c) => c.lake)), waterMaterial(true));
-    const stream = new THREE.Mesh(flat(meshes.waterCells.filter((c) => !c.lake)), waterMaterial(false));
+    const stream = new THREE.Mesh(flat(meshes.waterCells.filter((c) => !c.lake), meshes.falls), waterMaterial(false));
     const falls = new THREE.Mesh(curtain(meshes.falls), fallMaterial());
     // 网格外接着铺出去的湖面，远处一直到天边
     const [x0, x1, z1, far] = [-96, 96, 100, 1400];

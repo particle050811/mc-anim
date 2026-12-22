@@ -41,13 +41,14 @@ export const hipGable =
     return eave + rise(slope, d) + cornerLift(corner, dx, dz);
   };
 
-/** 悬山顶：前后两坡直通到头 */
+/** 悬山顶：前后两坡直通到头。verge 是最外一列瓦垫高多少（给半格的整数倍，垫出来才是一条直线） */
 export const gable =
-  ({ cx, cz, halfX, halfZ, eave, slope, corner, ridge }: Plan & { ridge: 'x' | 'z' }): Surface =>
+  ({ cx, cz, halfX, halfZ, eave, slope, corner, ridge, verge = 0 }: Plan & { ridge: 'x' | 'z'; verge?: number }): Surface =>
   (x, z) => {
     const dx = halfX - Math.abs(x - cx), dz = halfZ - Math.abs(z - cz);
     if (dx < 0 || dz < 0) return null;
-    return eave + rise(slope, ridge === 'x' ? dz : dx) + corner.lift * Math.max(0, 1 - (ridge === 'x' ? dx : dz) / corner.reach) ** 2;
+    const out = ridge === 'x' ? dx : dz;
+    return eave + rise(slope, ridge === 'x' ? dz : dx) + corner.lift * Math.max(0, 1 - out / corner.reach) ** 2 + (out < 1 ? verge : 0);
   };
 
 /** 屋面在格 (x, z) 的最高顶面（格的上沿 y），外面返回 null */

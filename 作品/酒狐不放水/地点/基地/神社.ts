@@ -139,7 +139,7 @@ const buildCourt = (b: Builder) => {
     if (z < -11 && z >= -17) return ax <= 4;
     return false;
   };
-  const cross = (x: number, z: number) => (z >= -19 && z <= -17 && x >= -36 && x <= 37) || (z >= -5 && z <= -3 && Math.abs(x) >= 9 && x >= -22 && x <= 33);
+  const cross = (x: number, z: number) => (z >= -19 && z <= -17 && x >= -36 && x <= 37) || (z >= -5 && z <= -3 && Math.abs(x) >= 9 && x >= -22 && x <= 37) || (z >= -7 && z < -5 && Math.abs(x - toriiStairs.x) <= 1);
   b.fill([-37, y, -39, 38, y, 5], (x, _y, z) => (path(x, z) || cross(x, z) ? paving(x, z) : ''), 'ground');
   // 枯山水：方尖碑左右两块耙纹碎石，绕着石组打圈
   for (const s of [-1, 1] as const) {

@@ -136,9 +136,9 @@ const buildForge = (b: Builder) => {
   for (let x = x0 + 1; x < x1; x++) for (let y = f; y < f + high; y++) if (b.isEmpty(x, y, z0)) b.put(x, y, z0, y < f + 2 ? masonry(x, y, z0) : y === f + 4 ? wood.dark : (x - x0) % 3 === 0 ? wood.darkFence : wall.framed);
   for (let z = z0 + 1; z < z1; z++) for (let y = f; y < f + high; y++) b.put(x1, y, z, y < f + 2 ? masonry(x1, y, z) : wall.plaster);
   const cx = (x0 + x1 + 1) / 2, cz = (z0 + z1 + 1) / 2;
-  const roof = gable({ cx, cz, halfX: 7.8, halfZ: 6.6, eave: f + high + 0.5, slope: { start: 0.45, curve: 0.05 }, corner: { lift: 0.8, reach: 4 }, ridge: 'x' });
+  const roof = gable({ cx, cz, halfX: 7.2, halfZ: 6.6, eave: f + high + 0.5, slope: { start: 0.45, curve: 0.05 }, corner: { lift: 0, reach: 1 }, ridge: 'x', verge: 0.5 });
   layRoof(b, [x0 - 2, z0 - 3, x1 + 2, z1 + 3], roof, blackRoof, { soffit: (x, z) => x < x0 || x > x1 || z < z0 || z > z1 });
-  ridgeLine(b, roof, cx, cz, 7);
+  ridgeLine(b, roof, cx, cz, 6.5);
   // 匠魂冶炼炉：五乘五、内腔三乘三，正面朝南；浇铸台和盆摆在龙头底下
   b.part = '冶炼炉';
   const sx = x1 - 6, sz = z0 + 1;
@@ -229,7 +229,7 @@ const buildStorehouse = (b: Builder) => {
   }
   b.fill([x0 + 1, f + 3, z0 + 1, x1 - 1, f + 3, z1 - 1], (x, _y, z) => (z < z0 + 4 ? wood.floor : x === x0 + 1 ? wood.floor : ''));
   const cx = (x0 + x1 + 1) / 2, cz = (z0 + z1 + 1) / 2;
-  const roof = gable({ cx, cz, halfX: 5, halfZ: 5.2, eave: f + high + 1, slope: { start: 0.6, curve: 0.05 }, corner: { lift: 0.5, reach: 3 }, ridge: 'z' });
+  const roof = gable({ cx, cz, halfX: 5, halfZ: 5.2, eave: f + high + 1, slope: { start: 0.6, curve: 0.05 }, corner: { lift: 0, reach: 1 }, ridge: 'z', verge: 0.5 });
   for (const z of [z0, z1]) for (let x = x0; x <= x1; x++) for (let y = f + high + 1; y < topOf(roof, x, z)! - 1; y++) b.put(x, y, z, wall.plaster);
   layRoof(b, [x0 - 2, z0 - 2, x1 + 2, z1 + 2], roof, blackRoof, { soffit: (x, z) => x < x0 || x > x1 || z < z0 || z > z1 });
   // 门口：厚门扇、米袋、酒桶；里头码满木箱

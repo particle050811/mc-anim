@@ -24,7 +24,8 @@ export const pagoda = { x: 28, z: -28 } as const;
 export const residence: Plot = { x0: -34, x1: -18, z0: -35, z1: -23 };
 export const forge: Plot = { x0: 16, x1: 27, z0: -15, z1: -7 };
 export const greenhouse: Plot = { x0: -34, x1: -24, z0: -15, z1: -4 };
-export const storehouse: Plot = { x0: 30, x1: 36, z0: -15, z1: -8 };
+/** 土藏：门对着千本鸟居的石阶，西边和锻冶场的檐隔开两格 */
+export const storehouse: Plot = { x0: 32, x1: 38, z0: -15, z1: -8 };
 /** 千本鸟居的石阶：从石坪东头上到崖顶 */
 export const toriiStairs = { x: 35, bottomZ: 21, topZ: -3 } as const;
 /** 祭坛庭：圆坛中心和半径 */
