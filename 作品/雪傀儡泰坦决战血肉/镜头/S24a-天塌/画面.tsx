@@ -63,7 +63,8 @@ const picture: ShotPicture = {
     // 左边的浪在第 2 拍上卷到头顶，右边的晚小半拍；高低、快慢都不一样。两道浪尖之间留一道暗天，衬着白的獠牙冠；镜尾两道一起往中间、往前倒，把人吞掉
     const left = 0.4 + 0.24 * slamTo(film, first + 0.24, 0.3, 0.05) + 0.36 * slamTo(film, second, 0.34, 0.04), right = 0.28 + 0.26 * slamTo(film, first + 0.34, 0.34, 0.05) + 0.46 * slamTo(film, second + 0.24, 0.42, 0.04);
     const fall = Math.max(0, 1 - (beatAt(24, 3) - film) / 0.2) ** 1.6;
-    const press = 0.45 * slamTo(film, first + 0.2, 0.3, 0.08) + 0.55 * slamTo(film, second + 0.24, 0.42, 0.06);
+    // 漏斗压得匀：一口气砸下来的话，一片片叠来叠去，看着是在闪
+    const press = 0.45 * smoothstep(first - 0.1, first + 0.35, film) + 0.55 * smoothstep(second - 0.3, second + 0.5, film);
     // 姿势接 S23b：整个身子倒在冠上，胳膊从前面兜过去。箍一下压得更低，它一挣就被带得一仰
     const pose = titanAt(film), hand = pose.left!.hand;
     const held: TitanPose = { ...pose, tilt: [pose.tilt![0] + 6 * grip - 13 * pull, pose.tilt![1]], headYaw: (pose.headYaw ?? 0) - 10 * jerk, left: { ...pose.left!, hand: [hand[0] + 5 * jerk, hand[1], hand[2] + 4 * pull - 2 * grip] } };
@@ -74,7 +75,7 @@ const picture: ShotPicture = {
         <FrostCap />
         <FangCrown film={film} at={seat} yaw={crownYaw + 16 * jerk} bow={4 * grip - 16 * pull} roll={13 * jerk} split={0.45} ruin={1} ruinSide={1} open={0.7} fangsLost={14} frost={1} frostFrom={[-0.8, -0.5, 0.3]} gaze={[-14, 0]} glow={0.9} flare={10 * pull} />
         <SnowTitan at={stand.at} yaw={stand.yaw} pose={held} damage={{ broken: true, chest: 0.5 }} cracked={1.5} glow={{ ...allLit(0.8), crack: spot(0.6) }} />
-        <SkyFunnel center={[cx, cy + 14, cz + 70 - 44 * press]} film={film} height={130} mouth={240} neck={12} close={0.15 + 0.6 * press} />
+        <SkyFunnel center={[cx, cy + 14, cz + 66 - 36 * press]} film={film} height={130} mouth={240} neck={12} close={0.2 + 0.4 * press} />
         <Avalanche at={[cx - 16 + 24 * fall, 78 - 62 * fall, 90]} heading={-14} width={130} height={206} steps={60} travel={165} progress={left} fold={0.08 * smoothstep(0.8, 1, left) + 0.7 * fall} film={film} seed={3} />
         <Avalanche at={[cx + 40 - 24 * fall, 84 - 60 * fall, 86]} heading={194} width={130} height={180} steps={54} travel={185} progress={right} fold={0.08 * smoothstep(0.8, 1, right) + 0.6 * fall} film={film} seed={8} id={31} />
         <IceBurst at={[cx - 34, 30, cz + 62]} sec={film - second} dir={[0.5, -0.4, 0.2]} spread={0.6} count={150} speed={[40, 160]} size={[1.2, 6]} from={30} gravity={70} drag={1.7} seed={71} reach={8} />

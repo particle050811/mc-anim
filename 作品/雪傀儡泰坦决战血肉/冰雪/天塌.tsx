@@ -41,7 +41,7 @@ export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, h
         off: r() - 0.5,
         size: lerp(0.62, 2.8, t ** 1.2) * (0.7 + 0.6 * r()),
         shape: i % 2 ? 2 : (i >> 1) % 2,
-        tone: 0.05 + 0.95 * tone,
+        tone: 0.2 + 0.8 * tone,
         tip: (r() - 0.5) * 0.2,
       };
     });
