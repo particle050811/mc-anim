@@ -1,13 +1,13 @@
-// S13 地缝底：左边是肉、右边是冻土和冰的断面，往左上斜着裂开，天光正好顺着缝斜照到底，落在主角身上；尽头一线天，光里飘雪。
-// 光带不是贴上去的：缝就是按 镜头/S13-裂缝 的主光方向歪的，影子自己照出那一条；光柱是几片半透明的硬边薄片。
+// S13 地缝底：左边是肉、右边是冻土和冰的断面，往左上斜着合拢，只在主角头顶破开一个口，天光从那里斜照到底；尽头一线天，光里飘雪。
+// 光斑不是贴上去的：口子就是按 镜头/S13-裂缝 的主光方向挖的，影子自己照出那一块；光柱是几条半透明的台阶边薄片。
 // 舞台坐标：主角在原点。镜头在 y = −5.4、胸口高，往里看。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import type { GolemPose } from '../../角色/雪傀儡.tsx';
+import { SnowGolem } from '../../角色/雪傀儡.tsx';
 import { beatPulse, beatsAt } from '../../手书/节拍.ts';
 import { sway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
@@ -22,23 +22,30 @@ import malignantFlesh from 'asset:贴图/血肉方块/malignant_flesh';
 
 /** 缝往哪边歪：和镜头里主光的方向一致（x、y、z），改了主光要一起改 */
 const light: V3 = [-0.35, -0.25, 0.9];
+const [leanX, leanY] = [light[0] / light[2], light[1] / light[2]];
+/** 天光照到地上的那一块：中心和半径（米） */
+const pool = { x: 0.3, y: 0.05, rx: 1.2, ry: 1 };
 const cell = 0.5;
 const tall = 10;
 
 const build = () => {
   const flesh = makeVoxels(), frost = makeVoxels();
   const rough = noise3(61), layer = noise3(67), vein = noise3(71);
-  const center = (y: number, z: number) => (light[0] / light[2]) * z + 0.45 * rough(y / 5, 3, 0);
+  const center = (y: number, z: number) => leanX * z + 0.35 * rough(y / 5, 3, 0);
+  // 顺着光往回看都是空的，光才到得了地
+  const open = (x: number, y: number, z: number) => Math.hypot((x - leanX * z - pool.x) / (pool.rx + 0.2), (y - leanY * z - pool.y) / (pool.ry + 0.2)) < 1 + 0.16 * rough(x / 1.2, y / 1.2, z / 2.5);
+  // 镜头（见 镜头/S13-裂缝）到主角之间不留墙，只让两边画框里各露一条
+  const sight = (x: number, y: number, z: number) => y < 0.8 && z < 3 && Math.abs(x - 0.4 + 0.074 * (y + 5.4)) < 0.41 * (y + 5.9);
   for (let k = -1; k < tall / cell; k++) for (let j = -8; j < 22; j++) for (let i = -20; i < 16; i++) {
     const [x, y, z] = [(i + 0.5) * cell, (j + 0.5) * cell, (k + 0.5) * cell];
     const off = x - center(y, z);
-    const gap = lerp(2.35, 0.5, clamp01(z / 8)) + 0.55 * rough(y / 2.2, z / 1.6, off > 0 ? 9 : -9) + (z < 1 ? 0.35 : 0);
+    const gap = lerp(2.05, 0.2, clamp01(z / 5.5)) + 0.45 * rough(y / 2.2, z / 1.6, off > 0 ? 9 : -9) + (z < 1 ? 0.3 : 0) + 2.2 * smoothstep(-2, -3.6, y);
     // 尽头封住，只留一道越往上越宽的缝
     const back = y > 7.4 + 0.8 * rough(x / 2, z / 2, 5);
-    const crack = Math.abs(x - 0.35 - 0.12 * z + 0.4 * rough(1, z / 1.3, 2)) < 0.16 + 0.11 * z;
-    if (k >= 0 && (back ? crack : Math.abs(off) < gap)) continue;
+    const crack = Math.abs(x + 0.75 + 0.28 * z + 0.35 * rough(1, z / 1.3, 2)) < 0.12 + 0.13 * z;
+    if (k >= 0 && (back ? crack : Math.abs(off) < gap || open(x, y, z) || sight(x, y, z))) continue;
     // 只留表面附近两格，里头看不见
-    if (k >= 0 && !back && Math.abs(off) > gap + 1.6 && z < tall - 1) continue;
+    if (k >= 0 && !back && Math.abs(off) > gap + 1.6 && z < tall - 1 && !open(x - 1, y, z) && !open(x + 1, y, z) && !open(x, y - 1, z) && !open(x, y + 1, z)) continue;
     const eaten = vein(x / 2.2, y / 2.2, z / 2.2) + (off < 0 ? 0.55 : -0.42) - (z - 2) * 0.03;
     if (eaten > 0) {
       const n = rough(x / 1.4 + 20, y / 1.4, z / 1.4);
@@ -60,8 +67,9 @@ const rubble = () => {
     const [x, y] = [(i + 0.5) * c, (j + 0.5) * c];
     const lumps = Math.max(0, 0.28 * bump(x / 0.7, y / 0.7, 0) + 0.3 * clump(x / 1.7, y / 1.7, 1)) + 0.05;
     const side = 0.55 * smoothstep(1.2, 2.6, Math.abs(x)) + 0.35 * smoothstep(-2.4, -3.8, y) * smoothstep(0.4, 1.5, Math.abs(x - 0.3));
-    const pile = 0.36 * Math.exp(-((x - 0.5) ** 2) / 0.42 - ((y - 0.2) ** 2) / 0.35);
-    const snowy = 1 - Math.hypot((x - 0.1) / 1.25, (y + 0.05) / 1.05) + 0.5 * drift(x / 0.8, y / 0.8, 2);
+    // 它枕着的雪堆，和埋住下半身的那一堆
+    const pile = 0.5 * Math.exp(-((x - 0.95) ** 2) / 0.22 - ((y - 0.25) ** 2) / 0.3) + 0.36 * Math.exp(-((x + 0.42) ** 2) / 0.12 - ((y + 0.02) ** 2) / 0.16);
+    const snowy = 1 - Math.hypot((x - pool.x) / 1.6, (y - pool.y) / 1.3) + 0.45 * drift(x / 0.8, y / 0.8, 2);
     return { snow: snowy > 0.12, h: Math.max(1, Math.round((lumps * (snowy > 0.12 ? 0.35 : 1) + side + pile + (snowy > 0.12 ? 0.12 : 0)) / c)) };
   };
   for (let i = -26; i < 26; i++) for (let j = -34; j < 60; j++) {
@@ -76,19 +84,19 @@ const rubble = () => {
   return v.geometry(c);
 };
 
-/** 光柱：顺着主光的几片薄片，前后错开、宽窄不一，叠起来中间亮两边淡，边是硬的 */
+/** 光柱：顺着主光一条条，每条三层套着、边是台阶，两头淡出去 */
 const shafts = () => {
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
-  const steps = 5;
-  for (let n = 0; n < 9; n++) {
-    const y = -1.5 + n * 0.42, x = -0.45 + 0.9 * hash2(n, 3), wide = 0.16 + 0.42 * hash2(n, 5);
-    for (let s = 0; s < steps; s++) {
+  const steps = 10, long = 4.2;
+  const strength = (t: number) => smoothstep(0, 0.3, t) * (1 - 0.45 * t);
+  for (let n = 0; n < 8; n++) {
+    const x = pool.x + (hash2(n, 3) * 2 - 1) * pool.rx * 0.8, y = pool.y + (n / 7 - 0.5) * 1.6 * pool.ry, wide = 0.05 + 0.2 * hash2(n, 5) ** 1.6;
+    for (const layer of [1, 0.66, 0.33]) for (let s = 0; s < steps; s++) {
       const base = pos.length / 3;
       for (const [t, side] of [[s, -1], [s, 1], [s + 1, 1], [s + 1, -1]] as const) {
-        const z = 0.15 + (t / steps) * 6.5;
-        pos.push(x + side * wide + (light[0] / light[2]) * z, y + (light[1] / light[2]) * z, z);
-        const k = 0.035 + 0.02 * s;
-        col.push(0.62 * k, 0.8 * k, 1.1 * k);
+        const z = 0.1 + (t / steps) * long, k = 0.024 * strength(t / steps);
+        pos.push(x + side * wide * layer + leanX * z, y + leanY * z, z);
+        col.push(0.6 * k, 0.82 * k, 1.15 * k);
       }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -103,11 +111,11 @@ const resources = () => ({ ...build(), rubble: rubble(), shafts: shafts(), beam:
 let shared: ReturnType<typeof resources> | null = null;
 
 const sprouts: readonly Sprout[] = [
-  { at: [-1.5, 0.7, 0.35], kind: 'bud', scale: 1.1 },
-  { at: [-1.95, -0.6, 0.45], kind: 'polyp', shape: 1, scale: 1.3 },
-  { at: [1.75, 1.4, 0.4], kind: 'spikes', shape: 2, scale: 1.5 },
-  { at: [-0.95, 2.6, 0.2], kind: 'spikes', shape: 0, scale: 1.3 },
-  { at: [1.35, -1.5, 0.25], kind: 'polyp', shape: 2, scale: 1 },
+  { at: [-1.35, 0.9, 0.3], kind: 'polyp', shape: 2, scale: 1.1 },
+  { at: [-1.7, -0.7, 0.4], kind: 'polyp', shape: 1, scale: 1.3 },
+  { at: [1.65, 1.5, 0.4], kind: 'spikes', shape: 2, scale: 1.4 },
+  { at: [-0.85, 2.6, 0.2], kind: 'spikes', shape: 0, scale: 1.3 },
+  { at: [1.5, -1.6, 0.25], kind: 'spikes', shape: 1, scale: 0.9 },
 ];
 /** 从肉壁上垂下来的筋：起点、几节 */
 const cords: readonly (readonly [number, number, number, number])[] = [[-2.1, 1.2, 2.6, 7], [-2.5, 2.8, 3.2, 9], [-1.9, 4.2, 3.4, 8], [0.7, 3.6, 3.5, 6], [-2.2, -0.9, 2.5, 5], [1.4, 5.4, 3.3, 7]];
@@ -141,21 +149,25 @@ export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film,
           }}
         />
       </Ink>
-      <Spores center={[-0.7, 0.6, 1.9]} size={[2.6, 5, 4.4]} film={film} cam={frame.cam} count={110} snow={0.94} wind={[0.12, 0.02, -0.2]} minPixels={3.5} />
+      <Spores center={[-0.35, 0.2, 1.6]} size={[2.6, 3.4, 3.4]} film={film} cam={frame.cam} count={90} snow={0.96} wind={[0.12, 0.02, -0.15]} />
     </>
   );
 };
 
-/** 主角歪倒的样子：半身埋在残雪里，靠着右边的雪堆。twitch 那一拍头动一下（分镜第 3 拍） */
-export const crevicePose = (film: number, twitch: number): { at: V3; yaw: number; pose: GolemPose } => {
+/**
+ * 主角歪倒在雪堆里：整只往画面右边翻过去，枕着右边那堆雪，下半身埋住。twitch 那一拍头动一下（分镜第 3 拍）。
+ * 角色组件的 roll 是脚不动、逐节歪，倒不下去，所以在外面整只转。
+ */
+export const FallenHero: React.FC<{ film: number; twitch: number }> = ({ film, twitch }) => {
   const t = film - twitch;
-  const jerk = t < 0 ? 0 : Math.exp(-3.2 * t) * Math.cos(t * 13) + 0.35 * clamp01(t * 6);
+  const jerk = smoothstep(0, 0.14, t) * (0.4 + 0.6 * Math.exp(-3.2 * t) * Math.cos(t * 11));
   const breath = 0.6 * Math.sin((beatsAt(film) / 4) * Math.PI);
-  return {
-    at: [-0.18, 0, 0.06],
-    yaw: 24,
-    pose: { roll: [44 + breath, 9, 10 - 13 * jerk], pitch: [-6, 4, 14 - 10 * jerk], headYaw: -10 + 7 * jerk, left: { raise: -8, swing: 24 }, right: { raise: 12 + 4 * jerk, swing: 38 } },
-  };
+  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [2, 6 + breath, 12 - 14 * jerk], pitch: [-3, 3, 12 - 12 * jerk], headYaw: -8 + 8 * jerk, left: { raise: 6, swing: 62 }, right: { raise: -48 + 3 * jerk, swing: 30 } };
+  return (
+    <group position={[-0.3, 0.02, 0.04]} rotation={[0, rad(56), 0]}>
+      <SnowGolem at={[-0.34, 0, 0]} yaw={16} pose={pose} />
+    </group>
+  );
 };
 /** 半颗心一闪一闪用的节奏：0～1 */
 export const faintHeart = (film: number) => 0.25 + 0.75 * beatPulse(film, 2.4, 0) * (Math.floor(beatsAt(film)) % 2 ? 0.55 : 1);

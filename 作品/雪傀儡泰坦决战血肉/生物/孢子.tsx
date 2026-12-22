@@ -33,7 +33,7 @@ export type SporesProps = {
 /** 离镜头 dist 米处，1080P 画面上一个像素是几米 */
 const pixelAt = (cam: Cam, dist: number) => (dist * 36) / (cam.lens * 1920);
 
-export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.014, 0.036], minPixels = 4, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
+export const Spores: React.FC<SporesProps> = ({ center, size, film, cam, count = 160, snow = 0.4, wind = [0.35, 0, -0.25], grain = [0.014, 0.036], minPixels = 3, seed = 1, spore = '#d01f38', opacity = 0.9 }) => {
   const [red, dark, white] = useMemo(() => [new THREE.Color(spore), new THREE.Color(spore).multiplyScalar(0.35), new THREE.Color('#eaf4ff')], [spore]);
   const puff = 0.05 * beatPulse(film, 3);
   const drift = 0.09 * sway(film, { delay: 0.05 });

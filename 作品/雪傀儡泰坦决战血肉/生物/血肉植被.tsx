@@ -289,9 +289,11 @@ export type FleshGrowthProps = Omit<TendrilGrassProps, 'acid'> & {
   grass?: number;
   sprouts?: number;
   ink?: number;
+  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  inkReach?: number;
 };
 /** 一片地上的全套：脉络、触须草、肉芽。脉络算在地面里（描边号 1），草和芽是 ink 号 */
-export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density, film, seed = 1, veins = 1, grass = 1, sprouts = 1, height, groove, flip, acid, ink = 3 }) => {
+export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density, film, seed = 1, veins = 1, grass = 1, sprouts = 1, height, groove, flip, acid, ink = 3, inkReach = 1 }) => {
   const [coat, blades] = useMemo(() => {
     const times = (k: number) => (x: number, y: number) => densityAt(density, x, y) * k;
     return [times(veins), times(grass * 0.55)];
@@ -308,8 +310,13 @@ export const FleshGrowth: React.FC<FleshGrowthProps> = ({ area, ground, density,
   }, [area.join(), ground, density, seed, sprouts]);
   return (
     <>
-      {veins > 0 && <FleshCoat area={area} ground={ground} density={coat} film={film} seed={seed} />}
-      <Ink id={ink} weight={0.8} reach={1}>
+      {/* 脉络只高出地面一两个像素，斜着看全是小断崖，描边要收得早 */}
+      {veins > 0 && (
+        <Ink id={1} weight={0.6} reach={inkReach * 0.6}>
+          <FleshCoat area={area} ground={ground} density={coat} film={film} seed={seed} />
+        </Ink>
+      )}
+      <Ink id={ink} weight={0.8} reach={inkReach}>
         {grass > 0 && <TendrilGrass area={area} ground={ground} density={blades} film={film} seed={seed} {...(height === undefined ? {} : { height })} {...(groove === undefined ? {} : { groove })} {...(flip === undefined ? {} : { flip })} {...(acid === undefined ? {} : { acid })} />}
         <Sprouts list={list} film={film} {...(groove === undefined ? {} : { groove })} {...(flip === undefined ? {} : { flip })} />
       </Ink>

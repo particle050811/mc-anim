@@ -8,7 +8,7 @@ import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { joinTextures, pixelTexture } from '../../角色/像素箱.ts';
-import { SnowGolem, type GolemPose } from '../../角色/雪傀儡.tsx';
+import { SnowGolem } from '../../角色/雪傀儡.tsx';
 import { beatPulse, hitPulse } from '../../手书/节拍.ts';
 import { sway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
@@ -99,9 +99,9 @@ export const EatingSet: React.FC<{ film: number; first: number; second: number; 
   const bite = (hit: number) => smoothstep(hit - 0.2, hit, film) * (film < hit ? 1 : Math.exp(-(film - hit) / 0.22));
   const near = Math.max(bite(first), bite(second)), hits = hitPulse(film, first, 0.13) + hitPulse(film, second, 0.13);
   const bites = film >= second ? 2 : film >= first ? 1 : 0;
-  const a = sway(film), gap = lerp(0.29, 0.2, near);
-  const pose: GolemPose = { roll: [a * 1.5, a * 1.5, a * 2], pitch: [2, 2, 3 + 9 * near - 5 * hits], left: { raise: 27, swing: 103 - 4 * near }, right: { raise: 27, swing: 103 - 4 * near }, squash: -0.015 * hits };
-  const berry = out([-0.15, -0.3125 - gap, 1.475 + 0.012 * a]), flower = out([0.16, -0.3125 - gap - 0.01, 1.5 - 0.012 * a]);
+  const a = sway(film), gap = lerp(0.36, 0.17, near), up = lerp(1.41, 1.45, near);
+  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [a * 1.5, a * 1.5, a * 2], pitch: [2, 2, 3 + 9 * near - 5 * hits], left: { raise: 13 + 9 * near, swing: 103 + 6 * near }, right: { raise: 13 + 9 * near, swing: 103 + 6 * near }, squash: -0.015 * hits };
+  const berry = out([-0.14, -0.3125 - gap, up + 0.012 * a]), flower = out([0.15, -0.3125 - gap - 0.01, up + 0.02 - 0.012 * a]);
   const mouthward = out([0, 1, 0.15]);
   return (
     <>
@@ -111,13 +111,12 @@ export const EatingSet: React.FC<{ film: number; first: number; second: number; 
           <mesh geometry={r.beams} material={r.beam} />
         </SnowGolem>
       </Ink>
-      {/* 果子的咬口开在自己的 +x，转过去对着嘴：嘴在 +y 方向，再加主角的转角 */}
-      <Fruit kind="malgrum" at={berry} turn={[0, 0, yaw + 90]} scale={0.36} bites={bites} glow={0.9 + 0.7 * hits} />
-      <Fruit kind="pleasant" at={flower} turn={[14, 0, yaw + 90]} scale={0.4} bites={bites} glow={0.9 + 0.7 * hits} ink={23} />
+      <Fruit kind="malgrum" at={berry} turn={[0, 6 * a, 0]} scale={0.29} bites={bites} glow={0.5 + 0.5 * hits} />
+      <Fruit kind="pleasant" at={flower} turn={[14, -6 * a, 0]} scale={0.32} bites={bites} glow={0.5 + 0.5 * hits} ink={23} />
       {[first, second].map((hit, i) => (
         <React.Fragment key={i}>
-          <JuiceBurst kind="malgrum" at={berry} dir={[-mouthward[0], -mouthward[1], 0.55]} hit={hit} film={film} scale={0.62} count={40 + i * 14} seed={i * 2 + 1} />
-          <JuiceBurst kind="pleasant" at={flower} dir={[-mouthward[0] + 0.3, -mouthward[1], 0.8]} hit={hit} film={film} scale={0.62} count={34 + i * 14} seed={i * 2 + 2} />
+          <JuiceBurst kind="malgrum" at={berry} dir={[-mouthward[0], -mouthward[1], 0.55]} hit={hit} film={film} scale={0.45} count={40 + i * 14} seed={i * 2 + 1} />
+          <JuiceBurst kind="pleasant" at={flower} dir={[-mouthward[0] + 0.3, -mouthward[1], 0.8]} hit={hit} film={film} scale={0.45} count={34 + i * 14} seed={i * 2 + 2} />
         </React.Fragment>
       ))}
       <LightMotes kind="malgrum" at={[berry[0], berry[1], berry[2] - 0.12]} radius={0.2} height={0.6} film={film} count={18} grain={[0.006, 0.015]} strength={0.4 + glow} />

@@ -85,8 +85,10 @@ export type AcidPoolProps = AcidPoolSpec & {
   /** 泡泡多少，1 = 平常 */
   bubbles?: number;
   ink?: number;
+  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  inkReach?: number;
 };
-export const AcidPool: React.FC<AcidPoolProps> = ({ at, size, seed = 1, level = 0.1, lip = 0.3, film, bright = 1, bubbles = 1, ink = 4 }) => {
+export const AcidPool: React.FC<AcidPoolProps> = ({ at, size, seed = 1, level = 0.1, lip = 0.3, film, bright = 1, bubbles = 1, ink = 4, inkReach = 1.5 }) => {
   const spec = useMemo((): AcidPoolSpec => ({ at, size, seed, level, lip }), [at.join(), size.join(), seed, level, lip]);
   const { surface, rim, sites } = useMemo(() => {
     const shape = poolShape(spec);
@@ -156,7 +158,7 @@ export const AcidPool: React.FC<AcidPoolProps> = ({ at, size, seed = 1, level = 
   const z = at[2] + level;
   const live = Math.round(sites.length * bubbles);
   return (
-    <Ink id={ink} weight={0.9} reach={1.5}>
+    <Ink id={ink} weight={0.9} reach={inkReach}>
       <mesh geometry={surface} material={acid.material} position={[0, 0, z]} />
       {rim && <mesh geometry={rim} material={plainGlowMaterial()} position={[0, 0, at[2]]} castShadow receiveShadow />}
       <Swarm

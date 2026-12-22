@@ -5,6 +5,10 @@ import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { mixLook, type Lamp, type Look } from '../手书/布光.ts';
 import { beatPulse, hitPulse } from '../手书/节拍.ts';
 
+// ---------- 漫行 ----------
+/** S02～S04：焦点在 4.3 米、前后 1.8 米清楚，描边到 5 米起就收、8 米收没，虚掉的地形、树、牛才不带黑线 */
+export const softWalk = (look: Look): Look => mixLook(look, { ink: { fadeFrom: 5, fadeTo: 8 } });
+
 // ---------- 酸液池 ----------
 export type AcidPoolSpec = {
   /** 池子中心，z 是周围地面的高度 */
@@ -57,9 +61,9 @@ export const giantBlobLamp = (at: V3, yaw: number, scale: number, mouth: number,
 };
 /** 大肉块站的地方 */
 export const giantAt: V3 = [0.35, 25, 0];
-/** S06 大肉块的嘴：前两拍半合着跟着喘，openAt 那一拍张开，冲过头一点再回来 */
+/** S06 大肉块的嘴：前两拍半张着跟着喘、看得见牙，openAt 那一拍张开，冲过头一点再回来 */
 export const giantMouth = (film: number, openAt: number) => {
-  const wait = 0.1 + 0.05 * Math.sin((film - openAt) * 4.8);
+  const wait = 0.27 + 0.06 * Math.sin((film - openAt) * 4.8);
   const k = smoothstep(openAt - 0.16, openAt + 0.03, film);
   return clamp01(lerp(wait, 0.94, k) + 0.06 * hitPulse(film, openAt, 0.25));
 };
@@ -70,7 +74,42 @@ export const lightGiant = (look: Look, film: number, openAt: number): Look =>
     lamps: [...(look.lamps ?? []), giantBlobLamp(giantAt, 0, 1, giantMouth(film, openAt), film), { pos: [-3, 11.5, 9.5], radius: 21, color: '#ff8a7a', strength: 1.35 * (0.9 + 0.2 * beatPulse(film, 3)), wrap: 0.1 }, { pos: [7.5, 6, 3], radius: 9, color: '#ff2230', strength: 1.2, wrap: 0.05 }],
   });
 
+// ---------- 地缝 ----------
+/** S13：天光落地弹起来的一团冷光照出两边的墙，尽头的一线天在后面勾边。加 3 盏 */
+export const lightCrevice = (look: Look): Look =>
+  mixLook(look, {
+    sun: { strength: 1.5 },
+    shade: { up: '#31488c', down: '#231a3a', strength: 0.5 },
+    lamps: [
+      { pos: [0.1, -0.5, 0.9], radius: 4.2, color: '#a9c8ff', strength: 0.75, wrap: 0.6 },
+      { pos: [-1, 5.6, 2.4], radius: 6, color: '#7fb0ff', strength: 1.7, wrap: 0.3 },
+      { pos: [-1.5, 1.4, 1.5], radius: 2.6, color: '#ff5468', strength: 0.7, wrap: 0.4 },
+    ],
+  });
+
 // ---------- 双果 ----------
+/** S14：原来两盏灯太亮，雪和果子都吃白了；换成浓一点、暗一点的，雪地左边映绿、右边映紫。再加背后一盏把肉丘勾出来，描边只留两株和手 */
+export const lightFruits = (look: Look, film: number, start: number): Look => {
+  const t = film - start, lit = clamp01(t / 0.09) * (1 + 0.5 * Math.exp(-t / 0.3)) * (0.88 + 0.28 * beatPulse(film, 3));
+  return mixLook(look, {
+    sun: { strength: 0.34 },
+    ink: { fadeFrom: 2, fadeTo: 2.7 },
+    lamps: [
+      { pos: [-0.3, -0.16, 0.42], radius: 1.15, color: '#1dff7c', strength: 1.5 * lit, wrap: 0.35 },
+      { pos: [0.27, -0.18, 0.4], radius: 1.15, color: '#a02bff', strength: 1.7 * lit, wrap: 0.35 },
+      { pos: [0, 1.5, 0.95], radius: 1.8, color: '#ff4a78', strength: 0.8, wrap: 0.3 },
+    ],
+  });
+};
+/** S15：灯淡一点、别贴着脸，南瓜才还是橙的。glow 是南瓜里的光 0～1 */
+export const lightEating = (look: Look, glow: number): Look =>
+  mixLook(look, {
+    sun: { strength: 0.8 },
+    lamps: [
+      { pos: [0.95, -0.75, 1.35], radius: 1.7, color: '#a8ffca', strength: 0.45 + 1.1 * glow, wrap: 0.35 },
+      { pos: [0.95, 0.15, 1.35], radius: 1.7, color: '#c48bff', strength: 0.6 + 1.6 * glow, wrap: 0.4 },
+    ],
+  });
 export type FruitKind = 'pleasant' | 'malgrum';
 export const fruitLight: Record<FruitKind, string> = { pleasant: '#3dffa0', malgrum: '#e04bff' };
 /** 两株（或两颗）各一盏灯，照亮脚下的雪和伸过来的手 */

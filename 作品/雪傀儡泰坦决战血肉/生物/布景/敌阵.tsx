@@ -3,8 +3,9 @@
 // 敌人和主角用同一个摆动信号，因为面对面，画面上正好反着摆。ground 给地面高度，每只都落在自己那一格的顶面上。
 import React from 'react';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, deg, lerp } from '@engine/core/数学.ts';
+import { clamp01, deg, lerp, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
+import { beatSec } from '../../手书/节拍.ts';
 import { giantAt, giantMouth } from '../补光.ts';
 import type { Ground } from '../血肉植被.tsx';
 import { Livestock, type LivestockKind } from '../血肉家畜.tsx';
@@ -90,7 +91,12 @@ const victims: readonly (readonly [number, number, number])[] = [
   [-1.15, 6.6, 7],
   [4.6, 4.2, 8],
 ];
-/** S07 同类：tilt 是一起歪头的度数（头两拍歪过去） */
+/** 一起歪头：第 1 拍往一边歪过去，第 2 拍歪到另一边，第 3 拍起回正。start 是这一镜第 1 拍（全片秒） */
+export const headTilt = (film: number, start: number) => {
+  const at = (beat: number) => smoothstep(-0.1, 0.1, film - start - beat * beatSec);
+  return 20 * at(0) - 38 * at(1) + 18 * at(2);
+};
+/** S07 同类：tilt 是一起歪头的度数，用 headTilt */
 export const VictimLine: React.FC<FaceOffProps & { tilt?: number }> = ({ film, ground = flatGround, tilt = 0 }) => (
   <>
     {victims.map(([x, y, seed], i) => (

@@ -7,9 +7,9 @@ import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
 import { beatAt } from '../../手书/节拍.ts';
 import { beatSquash, sway } from '../../手书/摆动.ts';
 import { Ink } from '../../手书/画布.tsx';
-import { BlobLine, HerdLine, VictimLine } from '../../生物/布景/敌阵.tsx';
+import { BlobLine, headTilt, HerdLine, VictimLine } from '../../生物/布景/敌阵.tsx';
 import { DeepScene, RotScene, StainScene } from '../../生物/布景/漫行.tsx';
-import { crevicePose, CreviceSet } from '../../生物/布景/地缝.tsx';
+import { CreviceSet, FallenHero } from '../../生物/布景/地缝.tsx';
 import { EatingSet } from '../../生物/布景/南瓜嘴边.tsx';
 import { FruitPatch } from '../../生物/布景/残雪.tsx';
 import type { Footprint } from '../../生物/血肉植被.tsx';
@@ -63,12 +63,9 @@ const pictures: Record<string, ShotPicture> = {
   },
   'S05-肉畜': { content: ({ clock }) => <><StandoffGround /><HeroBack film={clock.film} /><HerdLine film={clock.film} ground={standoffGround} /></> },
   'S06-肉块': { content: ({ clock }) => <><StandoffGround /><HeroBack film={clock.film} /><BlobLine film={clock.film} ground={standoffGround} openAt={beatAt(6, 3)} /></> },
-  'S07-同类': { content: ({ clock }) => <><StandoffGround /><HeroBack film={clock.film} /><VictimLine film={clock.film} ground={standoffGround} /></> },
+  'S07-同类': { content: ({ clock }) => <><StandoffGround /><HeroBack film={clock.film} /><VictimLine film={clock.film} ground={standoffGround} tilt={headTilt(clock.film, beatAt(7))} /></> },
   'S13-裂缝': {
-    content: ({ clock, frame }) => {
-      const fallen = crevicePose(clock.film, beatAt(13, 3));
-      return <><CreviceSet film={clock.film} frame={frame} /><Ink id={5} weight={1} reach={2}><SnowGolem {...fallen} /></Ink></>;
-    },
+    content: ({ clock, frame }) => <><CreviceSet film={clock.film} frame={frame} /><Ink id={5} weight={1} reach={2}><FallenHero film={clock.film} twitch={beatAt(13, 3)} /></Ink></>,
   },
   'S14-双果': { content: ({ clock }) => <FruitPatch film={clock.film} start={beatAt(14)} /> },
   'S15-吃下': { content: ({ clock }) => <EatingSet film={clock.film} first={beatAt(15, 1)} second={beatAt(15, 3)} glow={innerGlow(clock.film)} /> },

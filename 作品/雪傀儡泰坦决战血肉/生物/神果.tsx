@@ -20,7 +20,8 @@ import pleasantPlant from 'asset:贴图/泰坦/怡人花植株';
 
 const px = 1 / 16;
 
-const teal = 0x00ae9c, cyan = 0x00ffe4, mint = 0x8cd270;
+// 原贴图的青 0x00ae9c、0x00ffe4 往翠绿偏一点，和紫的那株拉开
+const teal = 0x06ab82, cyan = 0x2ff2b4, mint = 0x8cd270;
 /** 花冠：伞形，一圈八瓣，中间一点黑蕊，伞底下垂着发亮的花粉珠。cx、cy 是中轴（可以是半格），top 是最高一层 */
 const flowerCap = (v: Voxels, cx: number, cy: number, top: number, wide: number) => {
   const reach = Math.ceil(wide) + 2;
@@ -83,8 +84,8 @@ const plantParts = {
   },
 };
 
-/** 果子：体素球，左上一块白高光，往右下变深；bites 口咬掉，断面是一圈皮、亮果肉和籽 */
-const berry = (v: Voxels, cx: number, cy: number, cz: number, radius: number, bites: number) => {
+/** 果子：体素球，左上（lit = 1 时右上）一块白高光，另一边往下变深；bites 口咬掉，断面是一圈皮、亮果肉和籽 */
+const berry = (v: Voxels, cx: number, cy: number, cz: number, radius: number, bites: number, lit = -1) => {
   const reach = Math.ceil(radius) + 1;
   for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) for (let k = -reach; k <= reach; k++) {
     const [x, y, z] = [Math.round(cx + i - 0.001), Math.round(cy + j - 0.001), Math.round(cz + k - 0.001)];
@@ -92,29 +93,35 @@ const berry = (v: Voxels, cx: number, cy: number, cz: number, radius: number, bi
     const r = Math.hypot(dx, dy, dz);
     if (r > radius) continue;
     if (bitten(dx / radius, dy / radius, dz / radius, bites)) continue;
-    const light = (-0.45 * dx - 0.55 * dy + 0.7 * dz) / Math.max(r, 0.5);
+    const light = (lit * 0.45 * dx - 0.55 * dy + 0.7 * dz) / Math.max(r, 0.5);
     const skin = r > radius - 1.05;
     const exposed = bites > 0 && [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => bitten((dx + a!) / radius, (dy + b!) / radius, (dz + c!) / radius, bites));
-    if (skin && !(exposed && r < radius - 0.55)) {
-      const shine = Math.hypot(dx + 0.42 * radius, dy + 0.62 * radius, dz - 0.52 * radius) < 0.3 * radius;
+    // 咬口边上一圈皮发黑，缺掉的那块才看得清
+    if (exposed && r >= radius - 0.75) v.set(x, y, z, 0x5c0a6e, 0.16);
+    else if (skin && !exposed) {
+      const shine = Math.hypot(dx - lit * 0.42 * radius, dy + 0.62 * radius, dz - 0.52 * radius) < (lit > 0 ? 0.22 : 0.3) * radius;
       v.set(x, y, z, shine ? 0xffffff : light > 0.25 ? 0xee57e2 : light > -0.35 ? 0xdb13cf : 0x8f0a92, shine ? 1.3 : light > 0.25 ? 0.62 : 0.5);
     } else {
       const seed = Math.abs(r - radius * 0.5) < 0.6 && hash2(x + 40, y * 9 + z, 3) > 0.62;
       const heart = clamp01(1 - r / (radius * 0.8));
-      v.set(x, y, z, seed ? 0x5a0060 : blendHex(0xff86f0, 0xfff2ff, heart), seed ? 0.2 : 0.95 + 0.7 * heart);
+      v.set(x, y, z, seed ? 0x5a0060 : blendHex(0xffb4ec, 0xffffff, heart), seed ? 0.1 : 0.6 + 0.6 * heart);
     }
   }
 };
-/** 咬口：从 +x 那边咬，每口两三个牙印叠起来。坐标按果子半径归一 */
+/** 咬口：每口两三个牙印叠起来，坐标按果子半径归一，x 是咬进去的方向；整套再转 biteYaw 度，开在画面左前方，迎着镜头 */
+const biteYaw = rad(218);
 const biteMarks: readonly (readonly [number, number, number, number, number])[] = [
   // 第几口、中心 x、y、z、半径
-  [1, 1.02, -0.05, 0.42, 0.52],
-  [1, 1.1, -0.05, -0.12, 0.5],
+  [1, 0.94, -0.05, 0.5, 0.68],
+  [1, 0.98, 0.02, -0.1, 0.56],
   [2, 0.62, -0.3, 0.1, 0.5],
   [2, 0.55, 0.25, -0.42, 0.52],
   [2, 0.42, 0.1, 0.62, 0.46],
 ];
-const bitten = (x: number, y: number, z: number, bites: number) => biteMarks.some(([at, bx, by, bz, r]) => bites >= at && Math.hypot(x - bx, y - by, z - bz) < r);
+const bitten = (x: number, y: number, z: number, bites: number) => {
+  const a = x * Math.cos(biteYaw) + y * Math.sin(biteYaw), b = y * Math.cos(biteYaw) - x * Math.sin(biteYaw);
+  return biteMarks.some(([at, bx, by, bz, r]) => bites >= at && Math.hypot(a - bx, b - by, z - bz) < r);
+};
 
 // ---------- 组件 ----------
 const cached = new Map<string, THREE.BufferGeometry>();
@@ -172,7 +179,7 @@ export type FruitProps = {
   kind: FruitKind;
   /** 果子中心 */
   at: V3;
-  /** 转角（度，绕 x、y、z）。咬口开在自己的 +x 一侧，转到对着嘴 */
+  /** 转角（度，绕 x、y、z）。不转时咬口开在左前方：嘴在画面左边，镜头正好看得见 */
   turn?: V3;
   /** 1 = 果子 0.75 米宽；拿在手里约 0.45 */
   scale?: number;
@@ -189,21 +196,21 @@ export const Fruit: React.FC<FruitProps> = ({ kind, at, turn = [0, 0, 0], scale 
       once(`${kind}-果-${n}`, () => {
         const v = makeVoxels();
         if (kind === 'malgrum') {
-          berry(v, 0, 0, 0, 6.2, n);
+          berry(v, 0, 0, 0, 6.2, n, 1);
           for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) for (let z = 5; z < 8; z++) v.set(x - 1, y, z, x ? 0x604600 : 0x795800, 0.1);
           return v.geometry(px, [-px / 2, -px / 2, -px / 2]);
         }
         flowerCap(v, 0, 0, 4, 5.4);
         // 花托、卷着的茎
         for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) v.set(x, y, 1, 0x72b301, 0.4);
-        const curl: readonly (readonly [number, number])[] = [[0, 0], [0, -1], [0, -2], [-1, -3], [-2, -4], [-3, -4], [-4, -4], [-5, -3], [-5, -2]];
+        const curl: readonly (readonly [number, number])[] = [[0, 0], [0, -1], [0, -2], [1, -3], [2, -4], [3, -4], [4, -4], [5, -3], [5, -2]];
         for (const [x, z] of curl) for (const y of [0, 1]) v.set(x, y, z, y ? 0x4f9a18 : 0x65bb24, 0.35);
         const whole = makeVoxels();
         v.each((x, y, z, color, shine) => {
           const [a, b, c] = [x / 5.4, y / 5.4, (z - 2.5) / 5.4];
           if (bitten(a, b, c, n) && z > 0) return;
-          const edge = n > 0 && z > 0 && (bitten(a + 0.19, b, c, n) || bitten(a, b, c + 0.19, n));
-          whole.set(x, y, z, edge ? 0xeafff4 : color, edge ? 1.4 : shine);
+          const edge = n > 0 && z > 0 && (bitten(a - 0.19, b, c, n) || bitten(a, b - 0.19, c, n) || bitten(a, b, c + 0.19, n));
+          whole.set(x, y, z, edge ? 0xd6ffe9 : color, edge ? 0.8 : shine);
         });
         return whole.geometry(px, [-px / 2, -px / 2, -px * 2]);
       }),
@@ -242,7 +249,7 @@ export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（
             // 一出口很快，马上被空气拖住
             const drag = (1 - Math.exp(-5 * t)) / 5;
             const p = [at[0] + v[0]! * drag * 2.2, at[1] + v[1]! * drag * 2.2, at[2] + v[2]! * drag * 2.2 - 2.6 * t * t * scale];
-            const s = lerp(0.018, 0.062, r(6) ** 1.8) * scale * (1 - (t / life) ** 2);
+            const s = lerp(0.014, 0.05, r(6) ** 2.2) * scale * (1 - (t / life) ** 2);
             axis.set(r(7) - 0.5, r(8) - 0.5, r(9) - 0.5).normalize();
             put(p, s, colors[Math.floor(r(10) * 4)]!.clone().multiplyScalar(1.7), spin.setFromAxisAngle(axis, 6 * r(11) + 5 * t));
           }

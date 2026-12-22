@@ -16,7 +16,7 @@ import { AcidPool } from '../酸液池.tsx';
 import { BlockPile, type Area } from '../方块群.tsx';
 import { Livestock } from '../血肉家畜.tsx';
 import { FleshBlob } from '../血肉块.tsx';
-import { DarkEyes, scatterEyes, Spores } from '../孢子.tsx';
+import { DarkEyes, Spores, type EyePair } from '../孢子.tsx';
 import { FleshGrowth, SnowPrints, type Footprint, type Ground } from '../血肉植被.tsx';
 import { fleshSkin, tileCount, tileOf } from '../肉皮.ts';
 import { makeVoxels, noise3 } from '../像素体.ts';
@@ -65,26 +65,27 @@ export const StainScene: React.FC<WalkSceneProps & { /** 几棵半边变肉的�
   );
   return (
     <>
-      <FleshGrowth area={stainArea} ground={ground} density={stainDensity} film={film} seed={3} grass={0.5} sprouts={0.6} height={0.8} acid={0} />
+      <FleshGrowth area={stainArea} ground={ground} density={stainDensity} film={film} seed={3} grass={0.45} sprouts={0.5} height={0.8} acid={0} inkReach={0.9} />
       {/* 牛本来朝画面右边啃着，第 3 拍转过头来盯住它，眼睛跟着红起来 */}
-      <Livestock kind="cow" at={[cx, cy, topAt(ground, cx, cy)]} yaw={-52} film={film} seed={4} lookAt={[heroX, 0, 1.5]} look={turn} eyes={2.2 * turn} ink={7} />
+      <Livestock kind="cow" at={[cx, cy, topAt(ground, cx, cy)]} yaw={-52} film={film} seed={4} lookAt={[heroX, 0, 1.5]} look={turn} eyes={2.2 * turn} ink={7} inkReach={0.3} />
       {trees && wood.map((blocks, i) => <BlockPile key={i} blocks={blocks} />)}
-      <Spores center={[heroX + 0.6, 3, 1.8]} size={[9, 10, 4]} film={film} cam={frame.cam} count={90} snow={0.72} />
+      <Spores center={[heroX + 0.6, 3, 1.8]} size={[9, 10, 4]} film={film} cam={frame.cam} count={62} snow={0.72} />
     </>
   );
 };
 
 // ---------- S03 侵蚀 ----------
 const rotArea: Area = [-3, 1, 10, 11];
-const rotDensity = (x: number, y: number) => (Math.hypot((x - rotPool.at[0]) / 2.1, (y - rotPool.at[1]) / 1.5) < 1 ? 0 : 0.72);
+/** 主角背后稀，两边和远处略密；池子和它前面空出来，看得见一整汪液面 */
+const rotDensity = (x: number, y: number) => (Math.abs(x - rotPool.at[0]) < 2.3 && y > 1 && y < rotPool.at[1] + 1.5 ? 0 : 0.26 + 0.12 * smoothstep(5, 9, y));
 export const RotScene: React.FC<WalkSceneProps & { prints: readonly Footprint[] }> = ({ film, frame, heroX, ground = flatGround, prints }) => (
   <>
-    <AcidPool {...rotPool} at={[rotPool.at[0], rotPool.at[1], topAt(ground, rotPool.at[0], rotPool.at[1])]} film={film} bubbles={1.4} />
-    <FleshGrowth area={rotArea} ground={ground} density={rotDensity} film={film} seed={9} veins={0.75} sprouts={1.2} height={1.25} acid={0.14} />
+    <AcidPool {...rotPool} at={[rotPool.at[0], rotPool.at[1], topAt(ground, rotPool.at[0], rotPool.at[1])]} film={film} bubbles={0.6} inkReach={0.9} />
+    <FleshGrowth area={rotArea} ground={ground} density={rotDensity} film={film} seed={9} veins={2} sprouts={0.8} height={1.05} acid={0} inkReach={0.9} />
     <SnowPrints prints={prints} z={topAt(ground, 0, 0)} film={film} />
-    <Livestock kind="pig" at={[-1.6, 8.2, topAt(ground, -1.6, 8.2)]} yaw={60} film={film} seed={8} lookAt={[heroX, 0, 1.4]} eyes={1.6} ink={8} />
-    <FleshBlob skin="watcher" at={[6.4, 8.8, topAt(ground, 6.4, 8.8)]} yaw={-25} film={film} scale={1.5} seed={3} eyes={1.3} ink={9} />
-    <Spores center={[heroX + 0.6, 2, 1.8]} size={[9, 9, 4]} film={film} cam={frame.cam} count={150} snow={0.35} />
+    <Livestock kind="pig" at={[-1.6, 8.2, topAt(ground, -1.6, 8.2)]} yaw={60} film={film} seed={8} lookAt={[heroX, 0, 1.4]} eyes={1.6} ink={8} inkReach={0.3} />
+    <FleshBlob skin="watcher" at={[6.4, 8.8, topAt(ground, 6.4, 8.8)]} yaw={-25} film={film} scale={1.5} seed={3} eyes={1.3} ink={9} inkReach={0.3} />
+    <Spores center={[heroX + 0.6, 2, 1.8]} size={[9, 9, 4]} film={film} cam={frame.cam} count={104} snow={0.35} />
   </>
 );
 
@@ -109,37 +110,56 @@ const pillarGeometry = (radius: number, height: number, seed: number) => {
 };
 const pillarCache = new Map<string, THREE.BufferGeometry>();
 /** 一根肉柱：随拍跟着歪，脚不动 */
-export const FleshPillar: React.FC<{ at: V3; radius?: number; height?: number; seed?: number; film: number; ink?: number }> = ({ at, radius = 0.6, height = 6, seed = 1, film, ink = 17 }) => {
+export const FleshPillar: React.FC<{ at: V3; radius?: number; height?: number; seed?: number; film: number; ink?: number; inkReach?: number }> = ({ at, radius = 0.6, height = 6, seed = 1, film, ink = 17, inkReach = 0.2 }) => {
   const key = `${radius}|${height}|${seed}`;
   let geometry = pillarCache.get(key);
   if (!geometry) pillarCache.set(key, (geometry = pillarGeometry(radius, height, seed)));
   const s = sway(film, { delay: 0.05 * hash2(seed, 3), overshoot: 0.2 }) * 0.035, puff = 1 - beatSquash(film, 0.05);
   const matrix = new THREE.Matrix4().set(puff, 0, s, at[0], 0, puff, 0, at[1], 0, 0, 1, at[2], 0, 0, 0, 1);
   return (
-    <Ink id={ink} weight={1} reach={2}>
+    <Ink id={ink} weight={1} reach={inkReach}>
       <mesh geometry={geometry} material={fleshSkin()} matrixAutoUpdate={false} matrix={matrix} castShadow receiveShadow />
     </Ink>
   );
 };
 const pillars: readonly (readonly [number, number, number, number])[] = [
   // x、y、半径、种子。头两根在镜头和主角之间，贴着画框两边滑过去
-  [-0.62, -1.7, 0.3, 1],
+  [-0.42, -1.7, 0.3, 1],
   [2.35, -1.9, 0.3, 2],
   [-2.5, 5.2, 0.6, 3],
   [5.2, 6.4, 0.75, 4],
   [-6.4, 13, 1.3, 6],
   [9.5, 14, 1.3, 7],
 ];
-const deepEyes = scatterEyes([-2.6, 5.6, 5, 11, 1.1, 3.2], 18, 8);
+/** 黑暗里的眼睛一双双按画面摆：镜头中段（机位 x 约 0.6）在画面横几分之几、竖几分之几、离镜头几米、一只眼占画面宽的几分之几。远近、大小、开合都错开 */
+const deepLook: readonly (readonly [number, number, number, number])[] = [
+  [0.2, 0.31, 9, 0.021],
+  [0.81, 0.21, 8.6, 0.025],
+  [0.915, 0.39, 10, 0.014],
+  [0.32, 0.12, 13, 0.011],
+  [0.7, 0.4, 13, 0.011],
+  [0.075, 0.15, 8.2, 0.015],
+  [0.31, 0.42, 15, 0.008],
+  [0.94, 0.12, 14, 0.009],
+  [0.6, 0.07, 16, 0.008],
+];
+const deepEyes = (ground: Ground): EyePair[] =>
+  deepLook.map(([u, v, dist, wide], i) => {
+    const x = 0.6 + (u - 0.5) * 0.783 * dist, y = dist - 4.3, z = 1.18 + 0.056 * dist + (0.5 - v) * 0.44 * dist;
+    return { at: [x, y, Math.max(z, topAt(ground, x, y) + 0.6)], size: wide * 0.783 * dist, gap: lerp(2, 2.9, hash2(i, 5)), slant: lerp(2, 22, hash2(i, 6)), open: lerp(0.55, 0.95, hash2(i, 7)), yaw: 0 };
+  });
 const deepArea: Area = [-4, 1, 9, 9];
-const deepDensity = () => 0.6;
-export const DeepScene: React.FC<WalkSceneProps> = ({ film, frame, heroX, ground = flatGround }) => (
+const deepDensity = () => 0.4;
+export const DeepScene: React.FC<WalkSceneProps> = ({ film, frame, heroX, ground = flatGround }) => {
+  const eyes = useMemo(() => deepEyes(ground), [ground]);
+  return (
   <>
     {pillars.map(([x, y, radius, seed], i) => (
       <FleshPillar key={seed} at={[x, y, topAt(ground, x, y)]} radius={radius} height={lerp(5.5, 7.5, hash2(seed, 8))} seed={seed} film={film} ink={17 + (i % 5)} />
     ))}
-    <FleshGrowth area={deepArea} ground={ground} density={deepDensity} film={film} seed={14} veins={0} height={1.35} sprouts={1.4} acid={0.05} />
-    <DarkEyes pairs={deepEyes} film={film} />
-    <Spores center={[heroX + 0.4, 1, 1.7]} size={[8, 8, 4]} film={film} cam={frame.cam} count={120} snow={0.15} />
+    <FleshGrowth area={deepArea} ground={ground} density={deepDensity} film={film} seed={14} veins={0} height={1.2} sprouts={0.9} acid={0} inkReach={0.7} />
+    <DarkEyes pairs={eyes} film={film} glow={1.6} />
+    <Spores center={[heroX + 0.4, 1, 1.7]} size={[8, 8, 4]} film={film} cam={frame.cam} count={84} snow={0.15} />
   </>
-);
+  );
+};

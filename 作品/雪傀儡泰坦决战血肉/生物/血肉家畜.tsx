@@ -97,12 +97,14 @@ export type LivestockProps = {
   eyes?: number;
   /** 描边分组号，一群里挨着的给不同的号 */
   ink?: number;
+  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  inkReach?: number;
 };
 
 const euler = new THREE.Euler(), quaternion = new THREE.Quaternion();
 const eyeTint = eyeRed;
 
-export const Livestock: React.FC<LivestockProps> = ({ kind, at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, lookAt, look = 1, eyes = 0, ink = 6 }) => {
+export const Livestock: React.FC<LivestockProps> = ({ kind, at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, lookAt, look = 1, eyes = 0, ink = 6, inkReach = 2 }) => {
   const rig = useMemo(() => rigOf(kind), [kind]);
   const skin = useMemo(() => makeSkinMaterial(rig.map), [rig]);
   useEffect(() => () => skin.material.dispose(), [skin]);
@@ -145,7 +147,7 @@ export const Livestock: React.FC<LivestockProps> = ({ kind, at, yaw = 0, scale =
   const drawLump = (part: Part, i: number) => <mesh key={part.name} geometry={part.geometry} material={skin.material} position={part.pivot} scale={lumpScale(i)} castShadow receiveShadow />;
   const flare = 9 + 40 * pulse * own;
   return (
-    <Ink id={ink} weight={1} reach={2}>
+    <Ink id={ink} weight={1} reach={inkReach}>
       <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
         <group rotation={[Math.PI / 2, 0, Math.PI, 'ZYX']} scale={1 / 16}>
           <group matrixAutoUpdate={false} matrix={trunk}>

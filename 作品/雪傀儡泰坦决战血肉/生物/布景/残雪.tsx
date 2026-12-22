@@ -19,19 +19,21 @@ import snowGolem from 'asset:贴图/雪原方块/snow_golem';
 
 const cell = 1 / 32;
 /** 两株的根，画面左绿右紫 */
-export const plantSpots: Record<'pleasant' | 'malgrum', V3> = { pleasant: [-0.23, 0.02, 0.07], malgrum: [0.2, 0.05, 0.07] };
+export const plantSpots: Record<'pleasant' | 'malgrum', V3> = { pleasant: [-0.25, 0.03, 0.08], malgrum: [0.2, 0, 0.08] };
 const patchGround = () => {
   const v = makeVoxels(), image = png(malignantFlesh);
   const edge = noise3(31), bump = noise3(37), big = noise3(43);
   const at = (i: number, j: number) => {
     const [x, y] = [(i + 0.5) * cell, (j + 0.5) * cell];
-    const inside = 1 - Math.hypot((x + 0.01) / 0.5, (y - 0.02) / 0.3) + 0.3 * edge(x / 0.16, y / 0.16, 0);
-    if (inside > 0.06) return { snow: true, h: inside > 0.55 ? 3 : inside > 0.25 ? 2 : 1 };
+    const inside = 1 - Math.hypot((x + 0.02) / 0.66, (y - 0.02) / 0.46) + 0.26 * edge(x / 0.16, y / 0.16, 0);
+    if (inside > 0.06) return { snow: true, h: inside > 0.5 + 0.2 * bump(x / 0.1, y / 0.1, 5) ? 3 : inside > 0.22 ? 2 : 1 };
     // 雪边上的肉矮，往外一圈圈鼓起来；镜头两角、远处的更高，把残雪围在当中
     const away = Math.max(0, -inside);
     const ring = 0.1 * smoothstep(0, 0.5, away) + 0.55 * smoothstep(0.75, 2.2, y) + 0.2 * smoothstep(0.55, 1.1, Math.abs(x)) * smoothstep(0.1, -0.7, y);
     const lump = Math.max(0, 0.1 * bump(x / 0.14, y / 0.14, 1) + 0.16 * big(x / 0.42, y / 0.42, 2)) * (0.5 + smoothstep(0, 0.6, away));
-    return { snow: false, h: Math.max(0, Math.round((ring + lump) / cell)) };
+    // 镜头和残雪之间压低，别挡着雪
+    const low = 1 - 0.85 * smoothstep(-0.12, -0.34, y) * smoothstep(0.75, 0.5, Math.abs(x));
+    return { snow: false, h: Math.max(0, Math.round(((ring + lump) * low) / cell)) };
   };
   for (let i = -58; i < 58; i++) for (let j = -26; j < 78; j++) {
     const { h, snow } = at(i, j);
@@ -55,14 +57,14 @@ export const BranchHand: React.FC<{ from: V3; to: V3; scale?: number; ink?: numb
   const parts = (armParts ??= { geometry: pixelBoxes([{ at: [-5.5 * m, 0, 0], size: [11 * m, m, m], px: [12, 2, 2], uv: [32, 0] }], [64, 64]), material: new THREE.MeshStandardMaterial({ map: pixelTexture(png(snowGolem)), roughness: 1, alphaTest: 0.5 }) });
   const dir = new THREE.Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize();
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
-  // 指尖分两根短杈，微距里才像手
+  // 手尖分两根短杈，微距里才像手
   return (
     <Ink id={ink} weight={1} reach={2}>
       <group position={to} quaternion={turn} scale={scale}>
         <mesh geometry={parts.geometry} material={parts.material} castShadow receiveShadow />
-        {[[0.5, 24], [-0.5, -30]].map(([side, bend]) => (
+        {[[0.4, 26], [-0.4, -34]].map(([side, bend]) => (
           <group key={side} position={[-1.6 * m, 0, side! * m * 0.5]} rotation={[0, (-bend! * Math.PI) / 180, 0]}>
-            <mesh geometry={parts.geometry} material={parts.material} position={[2.6 * m, 0, 0]} scale={[0.26, 0.62, 0.62]} castShadow receiveShadow />
+            <mesh geometry={parts.geometry} material={parts.material} position={[4.4 * m, 0, 0]} scale={[0.42, 0.6, 0.6]} castShadow receiveShadow />
           </group>
         ))}
       </group>
@@ -71,11 +73,10 @@ export const BranchHand: React.FC<{ from: V3; to: V3; scale?: number; ink?: numb
 };
 
 const around: readonly Sprout[] = [
-  { at: [-0.66, 0.42, 0.12], kind: 'bud', scale: 0.42 },
-  { at: [0.62, 0.55, 0.14], kind: 'polyp', shape: 1, scale: 0.5 },
-  { at: [0.05, 0.85, 0.2], kind: 'spikes', shape: 1, scale: 0.55 },
-  { at: [-0.98, 0.95, 0.25], kind: 'spikes', shape: 0, scale: 0.7 },
-  { at: [1.05, 0.95, 0.25], kind: 'bud', shape: 2, scale: 0.6 },
+  { at: [-0.86, 0.6, 0.12], kind: 'polyp', shape: 2, scale: 0.42 },
+  { at: [0.72, 0.62, 0.14], kind: 'polyp', shape: 1, scale: 0.45 },
+  { at: [-0.75, 1.3, 0.25], kind: 'spikes', shape: 0, scale: 0.6 },
+  { at: [1.05, 1.1, 0.25], kind: 'spikes', shape: 2, scale: 0.6 },
 ];
 /** start 是这一镜第 1 拍（全片秒）：两株在那一下亮起来，手从那以后往里伸，四拍伸到 */
 export const FruitPatch: React.FC<{ film: number; start: number }> = ({ film, start }) => {
@@ -85,18 +86,18 @@ export const FruitPatch: React.FC<{ film: number; start: number }> = ({ film, st
   const reach = easeOutCubic(t / (beatSec * 3.4));
   // 伸一下、抖一下：每拍往前送一点
   const shake = 0.008 * sway(film, { delay: 0.05 }) + 0.006 * beatPulse(film, 4);
-  const tip: V3 = [lerp(0.86, 0.47, reach) - shake, -0.1, lerp(0.44, 0.37, reach) + shake];
+  const tip: V3 = [lerp(0.88, 0.47, reach) - shake, -0.1, lerp(0.34, 0.27, reach) + shake];
   return (
     <>
       <mesh geometry={geometry} material={plainGlowMaterial()} receiveShadow castShadow />
       <Ink id={4} weight={0.8} reach={2}>
         <Sprouts list={around} film={film} groove={0.7} />
       </Ink>
-      <FruitPlant kind="pleasant" at={plantSpots.pleasant} yaw={24} scale={0.56} film={film} glow={0.95 * lit} groove={0.8} />
-      <FruitPlant kind="malgrum" at={plantSpots.malgrum} yaw={-18} scale={0.56} film={film} glow={0.95 * lit} groove={0.8} flip ink={21} />
+      <FruitPlant kind="pleasant" at={plantSpots.pleasant} yaw={24} scale={0.46} film={film} glow={0.5 * lit} groove={0.8} />
+      <FruitPlant kind="malgrum" at={plantSpots.malgrum} yaw={-18} scale={0.46} film={film} glow={0.5 * lit} groove={0.8} flip ink={21} />
       <LightMotes kind="pleasant" at={plantSpots.pleasant} radius={0.24} height={0.75} film={film} count={30} grain={[0.006, 0.016]} strength={clamp01(t / 0.3)} />
       <LightMotes kind="malgrum" at={plantSpots.malgrum} radius={0.22} height={0.75} film={film} count={30} grain={[0.006, 0.016]} strength={clamp01(t / 0.3)} seed={2} />
-      <BranchHand from={[1.6, -0.42, 0.72]} to={tip} />
+      <BranchHand from={[1.6, -0.36, 0.5]} to={tip} />
     </>
   );
 };

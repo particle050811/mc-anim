@@ -1,4 +1,5 @@
-// 被血肉吞掉的雪傀儡：身子用 角色/雪傀儡.tsx 的那只，换一张按像素画过血肉的贴图，再挂上几块立体的瘤子和垂下来的肉须；
+// 被血肉吞掉的雪傀儡：身子的盒子、贴图和 角色/雪傀儡.tsx 的主角一样，贴图按像素画过血肉，再挂上几块立体的瘤子和垂下来的肉须；
+// 身子在这里自己拼（瘤子要跟着下身、上身走，主角组件只有头上能挂东西）。下身斜着错开，脚底一直贴地。
 // 南瓜换成一只空心的体素南瓜：发黑、长霉、塌了一角，刻孔是真的洞，里头透暗红。seed 不同，烂的地方、塌的角、缺的胳膊都不同。
 // 画花纹用三维噪声，按像素在身上的位置取色，盒子转角处的脉络连得上。
 import React, { useEffect, useMemo } from 'react';
@@ -7,8 +8,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import { pixelTexture, type PixelBox } from '../角色/像素箱.ts';
-import { SnowGolem, type GolemPose } from '../角色/雪傀儡.tsx';
+import { pixelBoxes, pixelTexture, type PixelBox } from '../角色/像素箱.ts';
 import { beatPulse } from '../手书/节拍.ts';
 import { beatSquash, sway } from '../手书/摆动.ts';
 import { Ink } from '../手书/画布.tsx';
@@ -24,6 +24,10 @@ const m = 1 / 16;
 // 和 角色/雪傀儡.tsx 的下身、上身同一组盒子（展开图位置、大小），照它们把像素换算到身上
 const lower: PixelBox = { at: [0, 0, 6 * m], size: [11 * m, 11 * m, 11.6 * m], px: [12, 12, 12], uv: [0, 36] };
 const upper: PixelBox = { at: [0, 0, 4.4 * m], size: [9 * m, 9 * m, 9.6 * m], px: [10, 10, 10], uv: [0, 16] };
+/** 枝条：从肩往外长 11 像素，转轴在肩上 */
+const arm: PixelBox = { at: [5 * m, 0, 0], size: [11 * m, m, m], px: [12, 2, 2], uv: [32, 0] };
+let boxes: Record<'lower' | 'upper' | 'arm', THREE.BufferGeometry> | null = null;
+const bodyBoxes = () => (boxes ??= { lower: pixelBoxes([lower], [64, 64]), upper: pixelBoxes([upper], [64, 64]), arm: pixelBoxes([arm], [64, 64]) });
 
 /** 盒子展开图上每个像素在盒子上的位置（−1～1），六个面各走一遍；顺序同 像素箱.ts */
 const eachTexel = (box: PixelBox, visit: (x: number, y: number, at: V3) => void) => {
@@ -204,16 +208,50 @@ const FleshStrand: React.FC<{ strand: Strand; film: number; flip: boolean }> = (
   return <group position={strand.at}>{draw(0)}</group>;
 };
 
-/** 把东西挂到雪傀儡的下身、上身坐标里：变换照抄 角色/雪傀儡.tsx 的分组，那边的组件只给了头上的插槽 */
-const BodyMounts: React.FC<{ at: V3; yaw: number; scale: number; pose: GolemPose; lower: React.ReactNode; upper: React.ReactNode }> = ({ at, yaw, scale, pose, lower: onLower, upper: onUpper }) => {
-  const roll = pose.roll ?? [0, 0, 0], pitch = pose.pitch ?? [0, 0, 0];
-  const tall = 1 + (pose.squash ?? 0), wide = 1 / Math.sqrt(tall);
+type Limb = { raise: number; swing: number };
+type BodyProps = {
+  at: V3;
+  yaw: number;
+  scale: number;
+  skin: THREE.Material;
+  /** 度，意思同主角的姿势：下身、上身、头各自再歪多少 */
+  roll: V3;
+  pitch: V3;
+  headYaw: number;
+  squash: number;
+  left: Limb | null;
+  right: Limb | null;
+  onLower: React.ReactNode;
+  onUpper: React.ReactNode;
+  children: React.ReactNode;
+};
+const Body: React.FC<BodyProps> = ({ at, yaw, scale, skin, roll, pitch, headYaw, squash, left, right, onLower, onUpper, children }) => {
+  const g = bodyBoxes();
+  const tall = 1 + squash, wide = 1 / Math.sqrt(tall);
+  const side = Math.tan(rad(roll[0])), ahead = Math.tan(rad(pitch[0])), top = 11.4 * m;
   return (
-    <group position={[at[0], at[1], at[2] + (pose.hop ?? 0) * scale]} rotation={[0, 0, rad(yaw)]} scale={scale}>
+    <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
       <group scale={[wide, wide, tall]}>
-        <group rotation={[rad(pitch[0]), rad(roll[0]), 0]}>
+        <group matrixAutoUpdate={false} matrix={new THREE.Matrix4().set(1, 0, side, 0, 0, 1, -ahead, 0, 0, 0, 1, 0, 0, 0, 0, 1)}>
+          <mesh geometry={g.lower} material={skin} castShadow receiveShadow />
           {onLower}
-          <group position={[0, 0, 11.4 * m]} rotation={[rad(pitch[1]), rad(roll[1]), 0]}>{onUpper}</group>
+        </group>
+        <group position={[side * top, -ahead * top, top]} rotation={[rad(pitch[0] + pitch[1]), rad(roll[0] + roll[1]), 0]}>
+          <mesh geometry={g.upper} material={skin} castShadow receiveShadow />
+          {onUpper}
+          {left && (
+            <group position={[4.2 * m, 0, 7.4 * m]} rotation={[0, 0, rad(-left.swing)]}>
+              <mesh geometry={g.arm} material={skin} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
+            </group>
+          )}
+          {right && (
+            <group position={[-4.2 * m, 0, 7.4 * m]} rotation={[0, 0, Math.PI + rad(right.swing)]}>
+              <mesh geometry={g.arm} material={skin} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
+            </group>
+          )}
+          <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(headYaw), 'ZXY']}>
+            {children}
+          </group>
         </group>
       </group>
     </group>
@@ -248,30 +286,24 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
   const a = sway(film, { delay, flip }) * own, h = sway(film, { delay: delay + 0.08, flip, overshoot: 0.3 }) * own;
   // 骨头架子塌了似的：站着就歪，头耷拉着，胳膊一高一低
   const slump = (hash2(seed, 23) - 0.5) * 8, droop = 4 + 9 * hash2(seed, 24);
-  const pose: GolemPose = {
-    roll: [a * 4.5, a * 4 + slump * 0.5, h * 6 + slump + tilt],
-    pitch: [2, 3, droop + 7 * beatPulse(film - delay, 4)],
-    headYaw,
-    squash: beatSquash(film, 0.06 * own, delay),
-    left: { raise: -52 + 26 * hash2(seed, 25) + a * 8, swing: 18 + 26 * hash2(seed, 26) },
-    right: { raise: -52 + 26 * hash2(seed, 27) - a * 8, swing: -18 - 26 * hash2(seed, 28) },
-  };
   const lump = (part: Hung & { geometry: THREE.BufferGeometry }, i: number) => (
     <mesh key={part.seed} geometry={part.geometry} material={plainGlowMaterial()} position={part.at} rotation={[0, 0, rad(part.turn)]} scale={1 + 0.16 * own * beatPulse(film - delay - 0.025 * (i % 4), 5)} castShadow receiveShadow />
   );
   return (
     <Ink id={ink} weight={1} reach={2}>
-      <SnowGolem at={at} yaw={yaw} scale={scale} pose={pose} hide={{ pumpkin: true, left: victim.missing.left, right: victim.missing.right }} materials={{ body: victim.skin }}>
-        <mesh geometry={victim.shell} material={plainGlowMaterial()} castShadow receiveShadow />
-        <mesh geometry={victim.core} material={glow.material} />
-      </SnowGolem>
-      <BodyMounts
+      <Body
         at={at}
         yaw={yaw}
         scale={scale}
-        pose={pose}
-        lower={victim.lowerLumps.map(lump)}
-        upper={
+        skin={victim.skin}
+        roll={[a * 4.5, a * 4 + slump * 0.5, h * 6 + slump + tilt]}
+        pitch={[2, 3, droop + 7 * beatPulse(film - delay, 4)]}
+        headYaw={headYaw}
+        squash={beatSquash(film, 0.06 * own, delay)}
+        left={victim.missing.left ? null : { raise: -52 + 26 * hash2(seed, 25) + a * 8, swing: 18 + 26 * hash2(seed, 26) }}
+        right={victim.missing.right ? null : { raise: -52 + 26 * hash2(seed, 27) - a * 8, swing: -18 - 26 * hash2(seed, 28) }}
+        onLower={victim.lowerLumps.map(lump)}
+        onUpper={
           <>
             {victim.upperLumps.map(lump)}
             {victim.strands.map((strand) => (
@@ -279,7 +311,10 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
             ))}
           </>
         }
-      />
+      >
+        <mesh geometry={victim.shell} material={plainGlowMaterial()} castShadow receiveShadow />
+        <mesh geometry={victim.core} material={glow.material} />
+      </Body>
     </Ink>
   );
 };

@@ -68,9 +68,11 @@ export type BlobProps = {
   /** 眼睛和喉咙的红光，刻度同血肉家畜 */
   eyes?: number;
   ink?: number;
+  /** 描边远近的倍数（见 手书/受光.ts）。站在虚焦里的给 0.3～0.4，就不描边 */
+  inkReach?: number;
 };
 
-export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, eyes = 0, ink = 6 }) => {
+export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, scale = 1, film, seed = 0, groove = 1, flip = false, eyes = 0, ink = 6, inkReach = 2 }) => {
   const rig = useMemo(() => blobRigOf(skin), [skin]);
   const paint = useMemo(() => makeSkinMaterial(rig.map), [rig]);
   useEffect(() => () => paint.material.dispose(), [paint]);
@@ -86,7 +88,7 @@ export const FleshBlob: React.FC<BlobProps> = ({ skin = 'hostile', at, yaw = 0, 
   const lean = 0.26 * s;
   const jelly = new THREE.Matrix4().set(w, -lean, 0, 0, 0, q, 0, 0, 0, 0.05 * (q - 1), w, 0, 0, 0, 0, 1);
   return (
-    <Ink id={ink} weight={1} reach={2}>
+    <Ink id={ink} weight={1} reach={inkReach}>
       <group position={at} rotation={[0, 0, rad(yaw)]} scale={scale}>
         <group rotation={[Math.PI / 2, 0, Math.PI, 'ZYX']} scale={1 / 16}>
           <group matrixAutoUpdate={false} matrix={jelly}>
@@ -252,11 +254,14 @@ export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 
           <group position={[0, front, maw.z]}>
             <mesh geometry={r.gullet} material={glow.material} position={[0, maw.depth - 0.4, 0]} />
             {/* 唇肉和牙都按「绕嘴一圈」摆：组里 +x 是从嘴心往外，−y 是往外吐，z 是沿圆周 */}
+            {/* 唇肉互相叠着，交界处深浅差一点点，描边会碎成黑点，所以不描；牙自己有线 */}
+            <Ink id={ink} weight={0} reach={3}>
             {Array.from({ length: petals }, (_, i) => (
               <group key={i} rotation={[0, (-i / petals) * Math.PI * 2, 0]}>
                 <mesh geometry={r.lips[i % 3]} material={r.skin} position={[maw.rim, i % 2 ? 0.12 : 0.36, 0]} scale={[stretch, lerp(1, 1.5, mouth), 1]} castShadow receiveShadow />
               </group>
             ))}
+            </Ink>
             {rings.map((ring, k) => {
               const radius = inner + ring.radius * lerp(0.35, 1, mouth);
               const tilt = lerp(ring.tilt[0], ring.tilt[1], mouth) + 5 * beatPulse(film, 5) * (k ? 1 : 0.4);
