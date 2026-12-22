@@ -10,9 +10,9 @@ import { textureNames } from '@engine/voxel/真实方块表.ts';
 
 /** 细节贴图：块号就是下标。contrast 把原贴图的起伏放大或压小 */
 const tiles = [
-  { name: 'snow', contrast: 2.2 },
+  { name: 'snow', contrast: 0.7 },
   { name: 'powder_snow', contrast: 3.2 },
-  { name: 'orange_concrete_powder', contrast: 1.1 },
+  { name: 'orange_concrete_powder', contrast: 0.45 },
   { name: 'spruce_log', contrast: 0.85 },
   { name: 'spruce_log_top', contrast: 0.9 },
   { name: 'coal_block', contrast: 0.7 },
@@ -103,6 +103,8 @@ export type BlockMaterialOptions = {
   rimLight?: number;
   /** 影子里自己透的暖色（按本色的几成）：南瓜、木头在蓝影子里才不发绿发黑 */
   lift?: number;
+  /** 本色乘几倍：大于 1 时受光面推到过曝，橙先变黄再变白，同参考片 */
+  gain?: number;
 };
 export type BlockMaterial = THREE.MeshStandardMaterial & { glow: THREE.Vector3[] };
 
@@ -128,7 +130,7 @@ const surface = /* glsl */ `
     diffuseColor.rgb *= 1.0 + hbAmount.y * hbMax( line * max( - vHbSeam, vec4( 0.0 ) ) ) * seen;
   }`;
 
-export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8', seam = 0.6, rimLight = 0, lift = 0 }: BlockMaterialOptions = {}): BlockMaterial => {
+export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8', seam = 0.6, rimLight = 0, lift = 0, gain = 1 }: BlockMaterialOptions = {}): BlockMaterial => {
   const glow = Array.from({ length: 6 }, () => new THREE.Vector3());
   const c = new THREE.Color(seamColor);
   const uniforms = {
@@ -138,6 +140,7 @@ export const createBlockMaterial = ({ snap = 1, detail = 1, seamColor = '#7fa6d8
     hbGlowColor: { value: glow },
   };
   const material = new THREE.MeshStandardMaterial({ map: whiteTexture(cell * snap), vertexColors: true, roughness: 1 });
+  material.color.setScalar(gain);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

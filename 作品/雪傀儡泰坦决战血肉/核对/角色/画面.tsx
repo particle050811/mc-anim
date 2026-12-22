@@ -1,30 +1,27 @@
-// 核对-角色：每个视图的摆放。
+// 核对-角色：演员（演员.tsx，能原样搬进成片）加替身布景（布景.tsx）。
 import React from 'react';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
+import { Hearts, heartSpot } from '../../角色/红心.tsx';
 import { ShotReel, type ShotPicture } from '../../手书/放映.tsx';
-import { SnowTitan } from '../../角色/雪傀儡泰坦.tsx';
-import { titanIdle, titanRaise } from '../../角色/姿势.ts';
-import { checkShots } from './镜头表.ts';
+import { actors } from './演员.tsx';
+import { sets } from './布景.tsx';
+import { checkShots, filmAt } from './镜头表.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 
-const ice = '#7fe6ff';
-const Floor: React.FC = () => (
-  <mesh position={[0, 0, -0.5]} receiveShadow>
-    <boxGeometry args={[400, 400, 1]} />
-    <meshStandardMaterial color="#ffffff" />
-  </mesh>
+const pictures: Record<string, ShotPicture> = Object.fromEntries(
+  Object.entries(actors).map(([key, Actor]) => {
+    const Stage = sets[key]!;
+    return [key, { content: (props) => <><Stage {...props} /><Actor {...props} /></> } satisfies ShotPicture];
+  }),
 );
-const lit = { left: { k: 1, color: ice }, right: { k: 1, color: ice }, mouth: { k: 0.7, color: ice } };
-const stand = { at: [0, 0, 0] as [number, number, number], yaw: 0 };
-const pictures: Record<string, ShotPicture> = {
-  '试-正面': { content: ({ clock }) => (<><Floor /><SnowTitan at={stand.at} pose={titanIdle(clock.film, stand)} glow={lit} crumbs={{ film: clock.film }} /></>) },
-  '试-夜': { content: ({ clock }) => (<><Floor /><SnowTitan at={stand.at} pose={titanRaise(clock.film, stand, 'left', 1)} glow={lit} crumbs={{ film: clock.film }} /></>) },
-  '试-背': { content: ({ clock }) => (<><Floor /><SnowTitan at={stand.at} pose={titanRaise(clock.film, stand, 'left', 1)} glow={lit} /></>) },
-  '试-头': { content: ({ clock }) => (<><Floor /><SnowTitan at={stand.at} pose={titanIdle(clock.film, stand)} glow={lit} /></>) },
+// S13 旁边那半颗心
+pictures['S13-裂缝']!.overlay = ({ clock, frame }) => {
+  const spot = heartSpot(frame.cam, [0.95, -0.2, 1.62], seg);
+  return <Hearts film={clock.film} hearts={[{ fill: 'half' }]} at={spot.at} pixel={(spot.scale * 0.42) / 9} blink={0.8} tilt={8} />;
 };
 
 export default definePicture(seg, soundUrl, () => {
   const { sec } = useSeg(seg);
-  return <ShotReel width={seg.width} height={seg.height} film={sec} shots={checkShots} pictures={pictures} />;
+  return <ShotReel width={seg.width} height={seg.height} film={filmAt(sec)} shots={checkShots} pictures={pictures} />;
 });

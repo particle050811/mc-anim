@@ -5,7 +5,7 @@ import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
-import { png } from '@engine/model/贴图.ts';
+import { png, type Png } from '@engine/model/贴图.ts';
 import { pixelBoxes, pixelTexture } from './像素箱.ts';
 import { linearHex, pumpkinCells, pumpkinPile } from './南瓜.ts';
 import { pixelPile } from './像素堆.ts';
@@ -45,6 +45,8 @@ export type GolemProps = {
   hurt?: GolemHurt;
   /** 影子里南瓜自己透的暖色 0～0.2，暗场给高一点 */
   lift?: number;
+  /** 南瓜本色乘几倍：阳光下推到黄、推到白，同参考片 */
+  gain?: number;
   /** 跟着头走的东西（坐标原点在南瓜底面中心，米） */
   children?: React.ReactNode;
 };
@@ -57,12 +59,25 @@ const geometries = () => ({
 });
 let shared: ReturnType<typeof geometries> | null = null;
 
+/** 雪身贴图上的青、粉杂色并到近白，留着黑扣子和枝条（用户 12-22：放大了像迷彩，参考片是干净的白） */
+let cleaned: Png | null = null;
+const cleanSkin = (): Png => {
+  if (cleaned) return cleaned;
+  const image = png(snowGolem);
+  const px = new Uint8Array(image.px);
+  for (let i = 0; i < px.length; i += 4) {
+    const low = Math.min(px[i]!, px[i + 1]!, px[i + 2]!);
+    if (px[i + 3]! > 0 && low > 200) for (let c = 0; c < 3; c++) px[i + c] = Math.round(255 - (255 - px[i + c]!) * 0.18);
+  }
+  return (cleaned = { ...image, px });
+};
+
 const snowInside = ['#d7e6f8', '#c2d6f0', '#e6effb'].map(linearHex);
 /** 上身右肩前角缺的那一口：一个坑，边上犬牙交错 */
 const bitten = () =>
   cachedPile('小雪傀儡缺口', () =>
     pixelPile({
-      image: png(snowGolem),
+      image: cleanSkin(),
       px: upperBox.px,
       uv: upperBox.uv,
       inside: snowInside,
@@ -78,15 +93,16 @@ const Solid: React.FC<{ pile: PileGeometry; material: THREE.Material }> = ({ pil
   </>
 );
 
-export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, children }) => {
+export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, gain = 1.5, children }) => {
   const g = (shared ??= geometries());
   const materials = useMemo(
     () => ({
-      body: new THREE.MeshStandardMaterial({ map: pixelTexture(png(snowGolem)), roughness: 1, alphaTest: 0.5 }),
-      rind: createBlockMaterial({ snap: 1, detail: 0, seam: 0, lift }),
+      body: new THREE.MeshStandardMaterial({ map: pixelTexture(cleanSkin()), roughness: 1, alphaTest: 0.5 }),
+      stick: new THREE.MeshStandardMaterial({ map: pixelTexture(cleanSkin()), roughness: 1, alphaTest: 0.5, color: new THREE.Color(1.9, 1.75, 1.3) }),
+      rind: createBlockMaterial({ snap: 1, detail: 0, seam: 0, lift, gain }),
       snow: createBlockMaterial({ snap: 1, detail: 0, seam: 0 }),
     }),
-    [lift],
+    [lift, gain],
   );
   useEffect(() => () => Object.values(materials).forEach((x) => x.dispose()), [materials]);
   const spare = glow.mouth ?? glow.left ?? glow.right;
@@ -96,16 +112,18 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
   const roll = pose.roll ?? [0, 0, 0], pitch = pose.pitch ?? [0, 0, 0];
   const [tiltFront, tiltLeft] = pose.tilt ?? [0, 0];
   const pivot: V3 = [Math.sign(tiltLeft) * foot, -Math.sign(tiltFront) * foot, 0];
+  const side = Math.tan(rad(roll[0])), ahead = Math.tan(rad(pitch[0]));
   const squash = 1 + (pose.squash ?? 0);
   const wide = 1 / Math.sqrt(squash);
-  const left = pose.left ?? { raise: -57, swing: 0 }, right = pose.right ?? { raise: -57, swing: 0 };
+  const left = pose.left ?? { raise: -57, swing: 0, fore: 0 }, right = pose.right ?? { raise: -57, swing: 0, fore: 0 };
   return (
     <group position={[at[0], at[1], at[2] + (pose.hop ?? 0) * scale]} rotation={[0, 0, rad(yaw)]} scale={scale}>
       <group position={pivot} rotation={[rad(tiltFront), rad(tiltLeft), 0]}>
         <group position={[-pivot[0], -pivot[1], 0]} scale={[wide, wide, squash]}>
-          <group rotation={[rad(pitch[0]), rad(roll[0]), 0]}>
-            <mesh geometry={g.lower} material={materials.body} castShadow receiveShadow />
-            <group position={[0, 0, 11.4 * m]} rotation={[rad(pitch[1]), rad(roll[1]), rad(pose.twist ?? 0), 'ZXY']}>
+          {/* 下身往哪歪就往哪斜着错开，脚底一直贴地 */}
+          <mesh geometry={g.lower} material={materials.body} matrixAutoUpdate={false} matrix={new THREE.Matrix4().set(1, 0, side, 0, 0, 1, -ahead, 0, 0, 0, 1, 0, 0, 0, 0, 1)} castShadow receiveShadow />
+          <group position={[side * 11.4 * m, -ahead * 11.4 * m, 11.4 * m]} rotation={[rad(pitch[0]), rad(roll[0]), 0]}>
+            <group rotation={[rad(pitch[1]), rad(roll[1]), rad(pose.twist ?? 0), 'ZXY']}>
               {hurt.bite ? (
                 <group position={[0, 0, upperBox.at[2] - upperBox.size[2] / 2]} scale={[upperBox.size[0] / upperBox.px[0], upperBox.size[1] / upperBox.px[2], upperBox.size[2] / upperBox.px[1]]}>
                   <Solid pile={bitten()} material={materials.snow} />
@@ -113,14 +131,14 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
               ) : (
                 <mesh geometry={g.upper} material={materials.body} castShadow receiveShadow />
               )}
-              <group position={[4.2 * m, 0, 7.4 * m]} rotation={[0, 0, rad(-left.swing)]}>
-                <mesh geometry={g.arm} material={materials.body} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
+              <group position={[4.4 * m, 0, 7.8 * m]} rotation={[rad(-(left.fore ?? 0)), 0, rad(-left.swing)]}>
+                <mesh geometry={g.arm} material={materials.stick} rotation={[0, rad(-left.raise), 0]} castShadow receiveShadow />
               </group>
-              <group position={[-4.2 * m, 0, 7.4 * m]} rotation={[0, 0, Math.PI + rad(right.swing)]}>
-                <mesh geometry={g.arm} material={materials.body} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
+              <group position={[-4.4 * m, 0, 7.8 * m]} rotation={[rad(-(right.fore ?? 0)), 0, Math.PI + rad(right.swing)]}>
+                <mesh geometry={g.arm} material={materials.stick} rotation={[0, rad(-right.raise), 0]} castShadow receiveShadow />
               </group>
               <group position={[0, 0, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
-                <group position={[0, 0, 0.5 * m]} scale={headSize}>
+                <group position={[0, 0, 0.1 * m]} scale={headSize}>
                   <Solid pile={head(!!hurt.crack)} material={materials.rind} />
                 </group>
                 {children}

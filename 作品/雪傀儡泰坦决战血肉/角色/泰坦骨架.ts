@@ -1,5 +1,5 @@
 // 泰坦的骨架：姿势 → 每一节在场景里的矩阵，组件照它摆，特效照 titanAnchors 找胸口、眼睛、手在哪。
-// 身子三节逐节跟着歪（同小雪傀儡），转轴在每节底面中心。胳膊不挂在身子下面：肩跟着上身走，手到场景坐标，中间反解，所以身子怎么晃手都按得住东西。
+// 下身、上身往哪歪就往哪斜着错开（切变），底面一直是平的：脚不离地，三节之间不露缝；头整颗转，脖子里垫一块雪补缝。胳膊不挂在身子下面：肩跟着上身走，手到场景坐标，中间反解，所以身子怎么晃手都按得住东西。
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
@@ -8,15 +8,17 @@ import { across, addV, scaleV, solveArm, unitV } from './手臂反解.ts';
 import { limbLength, titanSize } from './泰坦形体.ts';
 
 /** 肩在上身里的位置（自己左手边），右边取反 */
-const shoulderAt: V3 = [titanSize.upper / 2 + 1, -0.4, 11.4];
-/** 上身、头往下嵌多少，歪的时候不露缝 */
-const sink = 0.5;
+const shoulderAt: V3 = [titanSize.upper / 2 + 0.6, -0.5, 11.2];
+/** 头往上身里嵌多少 */
+const sink = 0.4;
 
 export type ArmMatrices = { shoulder: THREE.Matrix4; arm: THREE.Matrix4; elbow: THREE.Matrix4; forearm: THREE.Matrix4; palm: THREE.Matrix4; fingers: { base: THREE.Matrix4; tip: THREE.Matrix4 }[]; hand: V3 };
 export type TitanMatrices = { lower: THREE.Matrix4; upper: THREE.Matrix4; head: THREE.Matrix4; left?: ArmMatrices; right?: ArmMatrices };
 
 const vec = (v: V3) => new THREE.Vector3(...v);
 const turn = (pitch: number, roll: number, yaw = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(pitch), rad(roll), rad(yaw), 'ZXY'));
+/** 斜着错开：每往上 1 米往前、往左挪多少 */
+const skew = (pitch: number, roll: number, yaw = 0) => new THREE.Matrix4().makeRotationZ(rad(yaw)).multiply(new THREE.Matrix4().set(1, 0, Math.tan(rad(roll)), 0, 0, 1, -Math.tan(rad(pitch)), 0, 0, 0, 1, 0, 0, 0, 0, 1));
 const shift = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 
 /** 一节木头：根在 at，+z 顺着 dir，+x 尽量朝 side */
@@ -38,23 +40,23 @@ const armMatrices = (upper: THREE.Matrix4, s: 1 | -1, pose: TitanArm, yaw: numbe
   const palmDir = unitV(across(pose.palm ?? front, point), unitV(across([0, 0, -1], point), front));
   const wide = vec(point).cross(vec(palmDir)).normalize().toArray() as V3;
   const spread = pose.spread ?? 0.5, curl = pose.curl ?? 0.3;
-  const palmEnd = addV(wrist, scaleV(point, limbLength.palm * size * 0.8));
+  const palmEnd = addV(wrist, scaleV(point, limbLength.palm * size * 0.7));
   const fingers = [-1, 0, 1].map((i) => {
     const open = rotate(point, palmDir, i * lerpDeg(14, 40, spread));
     const bend = unitV(across(palmDir, open));
     const axis = vec(open).cross(vec(bend)).normalize().toArray() as V3;
     const base = rotate(open, axis, lerpDeg(4, 46, curl) + (i === 0 ? -6 : 4));
     const tip = rotate(base, axis, lerpDeg(10, 62, curl));
-    const root = addV(palmEnd, scaleV(wide, -i * 1.15 * size));
+    const root = addV(palmEnd, scaleV(wide, -i * 0.95 * size));
     // 中间那根长一点
     const long = i === 0 ? 1.12 : 1;
     return { base: place(root, base, wide, size * long), tip: place(addV(root, scaleV(base, (limbLength.finger - 0.4) * size * long)), tip, wide, size * long) };
   });
   const bendSide = unitV(across(lowerDir, upperDir), outward);
   return {
-    shoulder: place(addV(shoulder, scaleV(upperDir, -1.6 * size)), upperDir, bendSide, size),
+    shoulder: place(addV(shoulder, scaleV(upperDir, -1.4 * size)), upperDir, bendSide, size),
     arm: place(shoulder, upperDir, bendSide, size),
-    elbow: place(addV(elbow, scaleV(lowerDir, -2.5 * size * 0.86)), lowerDir, bendSide, size * 0.86),
+    elbow: place(addV(elbow, scaleV(lowerDir, -2 * size * 0.8)), lowerDir, bendSide, size * 0.8),
     forearm: place(elbow, lowerDir, scaleV(bendSide, -1), size),
     palm: place(wrist, point, wide, size),
     fingers,
@@ -69,10 +71,14 @@ export const titanMatrices = (stand: Stand, pose: TitanPose, size = 1): TitanMat
   const tall = 1 + (pose.squash ?? 0), wide = 1 / Math.sqrt(tall);
   const root = shift(...stand.at)
     .multiply(new THREE.Matrix4().makeRotationZ(rad(stand.yaw)))
-    .multiply(new THREE.Matrix4().makeScale(size * wide, size * wide, size * tall));
-  const lower = root.clone().multiply(turn(pitch[0], roll[0]));
-  const upper = lower.clone().multiply(shift(0, 0, titanSize.lowerTall - sink)).multiply(turn(pitch[1], roll[1], pose.twist ?? 0));
-  const head = upper.clone().multiply(shift(0, 0, titanSize.upperTall - sink)).multiply(turn(pitch[2], roll[2], pose.headYaw ?? 0));
+    .multiply(new THREE.Matrix4().makeScale(size * wide, size * wide, size * tall))
+    .multiply(turn(pose.tilt?.[0] ?? 0, pose.tilt?.[1] ?? 0));
+  const lower = root.clone().multiply(skew(pitch[0], roll[0]));
+  const upper = lower.clone().multiply(shift(0, 0, titanSize.lowerTall)).multiply(skew(pitch[1], roll[1], pose.twist ?? 0));
+  // 头不跟着身子变形：只取上身顶面中心的位置，角度吃身子的一半
+  const lift = Math.tan(rad(pitch[0])) * titanSize.lowerTall, side = Math.tan(rad(roll[0])) * titanSize.lowerTall;
+  const top = new THREE.Vector3(0, 0, titanSize.upperTall - sink).applyMatrix4(shift(side, -lift, titanSize.lowerTall).multiply(skew(pitch[0] + pitch[1], roll[0] + roll[1], pose.twist ?? 0)));
+  const head = root.clone().multiply(shift(top.x, top.y, top.z)).multiply(new THREE.Matrix4().makeRotationZ(rad(pose.twist ?? 0))).multiply(turn((pitch[0] + pitch[1]) * 0.5 + pitch[2], (roll[0] + roll[1]) * 0.5 + roll[2], pose.headYaw ?? 0));
   return {
     lower,
     upper,

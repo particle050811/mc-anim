@@ -7,8 +7,8 @@ import { beatPulse, hitPulse } from '../手书/节拍.ts';
 import { beatSquash, stepAt, sway } from '../手书/摆动.ts';
 import { addV, scaleV, subV, unitV } from './手臂反解.ts';
 
-/** 一条枝条手：raise 从水平往上抬几度（原版垂着是 −57），swing 往前摆几度 */
-export type StickArm = { raise: number; swing: number };
+/** 一条枝条手：raise 从水平往上抬几度（原版垂着是 −57），swing 绕竖轴往前摆几度（伸手用），fore 绕左右轴往前甩几度（垂着的手走路用） */
+export type StickArm = { raise: number; swing: number; fore?: number };
 export type GolemPose = {
   /** 往左右歪：下身、上身、头，各自比下面那节再歪多少 */
   roll?: readonly [number, number, number];
@@ -30,7 +30,7 @@ export type GolemPose = {
 
 /** 垂着的枝条手 */
 const hang = -57;
-const mixArm = (a: StickArm, b: StickArm, k: number): StickArm => ({ raise: lerp(a.raise, b.raise, k), swing: lerp(a.swing, b.swing, k) });
+const mixArm = (a: StickArm, b: StickArm, k: number): StickArm => ({ raise: lerp(a.raise, b.raise, k), swing: lerp(a.swing, b.swing, k), fore: lerp(a.fore ?? 0, b.fore ?? 0, k) });
 const mix3 = (a: readonly [number, number, number] | undefined, b: readonly [number, number, number] | undefined, k: number): [number, number, number] =>
   [0, 1, 2].map((i) => lerp(a?.[i] ?? 0, b?.[i] ?? 0, k)) as [number, number, number];
 /** 两个姿势之间过渡，k 0～1 */
@@ -57,8 +57,9 @@ export const walkPose = (film: number): GolemPose => {
     pitch: [0.5 + 4 * lean, 0.5 + 2.5 * lean, 0.5 + 3 * nod],
     squash: beatSquash(film, 0.055),
     hop: 0.05 * stepAt(film).lift,
-    left: { raise: hang, swing: 46 * arm },
-    right: { raise: hang, swing: -46 * arm },
+    // 手垂着贴在身侧前后甩（参考片 3.6 秒），不往外平举
+    left: { raise: -78, swing: 0, fore: 25 * arm },
+    right: { raise: -78, swing: 0, fore: -25 * arm },
   };
 };
 /** 走路走了多远（米）：每拍一步，落脚停一下。和 walkPose 的压扁对得上 */
@@ -145,8 +146,11 @@ export type TitanArm = {
   curl?: number;
 };
 export type TitanPose = {
+  /** 下身、上身是斜着错开的（脚底一直贴地、三节之间不露缝），头是整颗转的 */
   roll?: readonly [number, number, number];
   pitch?: readonly [number, number, number];
+  /** 整只绕脚下中心倒：[往前, 往左] 几度。脚会离地，只在脚埋着或出画时用 */
+  tilt?: readonly [number, number];
   twist?: number;
   headYaw?: number;
   squash?: number;
@@ -216,7 +220,8 @@ export const titanPress = (film: number, stand: Stand, side: 'left' | 'right', t
   const at = addV(target, scaleV(unitV(normal), 1.6));
   return {
     ...base,
-    pitch: [7 * k, 8 * k, 4],
+    tilt: [11 * k, 0],
+    pitch: [2 * k, 2 * k, 4],
     twist: -s * 16 * k,
     headYaw: s * 10 * k,
     [side]: { hand: addV(from.hand, scaleV(subV(at, from.hand), k)), elbow: turnToScene(stand.yaw, [s * 0.8, 0.2, -0.5]), point: [0, 0, 1], palm: scaleV(unitV(normal), -1), spread: 0.9, curl: 0.3 },
@@ -235,7 +240,8 @@ export const titanHold = (film: number, stand: Stand, center: V3, radius: number
   };
   return {
     roll: [a * 2, a * 2, a * 2],
-    pitch: [9, 11, 12],
+    tilt: [17, 0],
+    pitch: [1, 2, 7],
     squash: heavySquash(film) * 0.6,
     ...(only === 'right' ? {} : { left: arm(1) }),
     ...(only === 'left' ? {} : { right: arm(-1) }),
@@ -246,8 +252,9 @@ export const titanHold = (film: number, stand: Stand, center: V3, radius: number
 export const titanBrace = (film: number, stand: Stand, side: 'left' | 'right', ground: V3): TitanPose => {
   const s = side === 'left' ? 1 : -1, a = heavySway(film) * 0.3;
   return {
-    roll: [s * 7 + a, s * 9 + a, s * 4 + a * 2],
-    pitch: [10, 12, 10],
+    tilt: [16, s * 11],
+    roll: [a, a, s * 4 + a * 2],
+    pitch: [1, 2, 6],
     squash: heavySquash(film),
     [side]: { hand: addV(ground, [0, 0, 1.6]), elbow: turnToScene(stand.yaw, [s, 0.5, 0.35]), point: turnToScene(stand.yaw, [s * 0.35, -1, -0.12]), palm: [0, 0, -1], spread: 1, curl: 0.25 },
   };

@@ -1,7 +1,7 @@
 // 南瓜头照原版贴图一个像素一格堆出来，外面不贴任何东西（用户 12-07）。小雪傀儡和泰坦同一份：
 //   小的一格是一个贴图像素，外皮是平的，刻孔挖浅一点；泰坦一格 1 米，棱线凹下去一格，刻孔挖四格深。
 // 从正外面看，每一格的颜色就是贴图那个像素，所以远看还是原版那张脸。
-// 刻孔像素 = carved_pumpkin 和 jack_o_lantern 不一样、且刻过的那张是黑的；洞底多亮照 jack_o_lantern 的三档黄。
+// 刻孔像素 = carved_pumpkin 和 jack_o_lantern 不一样、且刻过的那张是黑的。光在洞底中间，洞口一圈和洞壁留黑，那张凶脸的黑眼眶才在（用户 12-22）。
 // 裂法只有一份：从头顶斜穿它的左眼、嘴角到下巴，再从左眼往旁边岔一道。小雪傀儡受伤只裂这条线，泰坦照它碎成三瓣，前后看得出是同一道伤。
 import * as THREE from 'three';
 import { srgbToLinear } from '@engine/core/数学.ts';
@@ -28,19 +28,22 @@ const byte = (image: Png, x: number, y: number, c: number) => image.px[(y * imag
 const pixel = (image: Png, x: number, y: number): Rgb => [0, 1, 2].map((c) => srgbToLinear(byte(image, x, y, c) / 255)) as unknown as Rgb;
 const luma = (image: Png, x: number, y: number) => 0.299 * byte(image, x, y, 0) + 0.587 * byte(image, x, y, 1) + 0.114 * byte(image, x, y, 2);
 
-type Carving = { slot: number; power: number };
+type Carving = { slot: number; /** 洞底多亮：靠边一圈是 0，留着黑眼眶 */ power: number };
 let carvings: (Carving | null)[] | null = null;
 /** 正面第 (x, row) 个像素是不是刻孔（row 从上往下数）：哪一处、多亮。画面左边那只是它的右眼 */
 export const carvingAt = (x: number, row: number): Carving | null => {
   if (!carvings) {
     const carved = png(carvedPumpkin), lit = png(jackOLantern);
+    const isHole = (px: number, y: number) => px >= 0 && y >= 0 && px < n && y < n && luma(carved, px, y) < 40 && [0, 1, 2].some((c) => byte(carved, px, y, c) !== byte(lit, px, y, c));
     carvings = [];
     for (let y = 0; y < n; y++)
       for (let px = 0; px < n; px++) {
-        const differs = [0, 1, 2].some((c) => byte(carved, px, y, c) !== byte(lit, px, y, c));
-        const hole = differs && luma(carved, px, y) < 40;
         const bright = luma(lit, px, y);
-        carvings.push(hole ? { slot: y > 8 ? glowSlots.mouth : px < 8 ? glowSlots.right : glowSlots.left, power: bright > 235 ? 1 : bright > 212 ? 0.66 : 0.4 } : null);
+        const step = bright > 235 ? 1 : bright > 212 ? 0.62 : 0.2;
+        const shut = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([i, j]) => !isHole(px + i!, y + j!)).length;
+        // 眼睛：贴着边的洞底是黑的，光缩在中间；嘴只有两行高，中间那行亮，牙缝是黑的
+        const power = y > 8 ? (y === 11 ? step : y === 10 ? 0.25 * step : 0) : shut === 0 ? step : shut === 1 ? 0.22 * step : 0;
+        carvings.push(isHole(px, y) ? { slot: y > 8 ? glowSlots.mouth : px < 8 ? glowSlots.right : glowSlots.left, power } : null);
       }
   }
   return x < 0 || row < 0 || x >= n || row >= n ? null : carvings[row * n + x]!;
@@ -110,12 +113,11 @@ export const pumpkinPile = ({ ridges, depth, wound = false, shard }: PumpkinOpti
     const row = n - 1 - z;
     const [dx, dy, dz] = steps[dir]!;
     const [ax, ay, az] = [x + dx, y + dy, z + dz];
-    // 刻孔的底和四壁：越往里越亮，没点灯时是贴图上的黑
+    // 刻孔的底和四壁：贴图上的黑，只有最里头一格壁沾一点光
     const own = carvingAt(x, row), next = carvingAt(ax, n - 1 - az);
-    if (dir === 2 && y === depth && own) return { tile: tileIndex.rind, color: linearHex(own.power < 0.5 ? char : soot), glow: [own.slot, own.power] };
+    if (dir === 2 && y === depth && own) return { tile: tileIndex.rind, color: linearHex(own.power < 0.3 ? char : soot), glow: [own.slot, own.power] };
     if (dir !== 2 && dir !== 3 && ay < depth && next && !own) {
-      const k = (y + 1) / depth;
-      return { tile: tileIndex.rind, color: linearHex(y === 0 ? '#7a3606' : '#4a1a02'), glow: [next.slot, 0.1 + 0.42 * k * k] };
+      return { tile: tileIndex.rind, color: linearHex(y === 0 ? '#5a2404' : y === 1 ? soot : char), glow: [next.slot, y === depth - 1 ? 0.1 * Math.min(1, next.power * 2) + 0.03 : 0.012] };
     }
     // 裂开的断面、空壳里面：外皮一格是焦的，往里是果肉，照里面的光
     if (shard !== undefined) {
@@ -133,7 +135,9 @@ export const pumpkinPile = ({ ridges, depth, wound = false, shard }: PumpkinOpti
     }
     if (openOutward(solid, [n, n, n], x, y, z, dir)) {
       const [px, py] = skinPixel(x, y, z, dir);
-      return { tile: tileIndex.rind, color: pixel(skinImage(dir), px, py) };
+      const c = pixel(skinImage(dir), px, py);
+      // 泰坦的瓜棱已经凹下去有影子，贴图上的褐色往深橙提，不然整张脸发脏
+      return { tile: tileIndex.rind, color: ridges && c[0] < 0.42 ? (linearHex('#b85c0a').map((v, i) => v * 0.7 + c[i]! * 0.3) as unknown as Rgb) : c };
     }
     // 棱线沟的两壁：用这一格自己外皮的颜色压暗
     const own2 = outer(x, y, z)[0] ?? dir;

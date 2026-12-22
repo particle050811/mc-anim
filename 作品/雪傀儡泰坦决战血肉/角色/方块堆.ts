@@ -59,10 +59,10 @@ const toGeometry = (b: Buffers) => {
   return g;
 };
 
-/** 缝的深浅：条条都在，深浅三档，像手画的，不像瓷砖。两边的面算出来一样 */
+/** 缝的深浅：条条都在，两档，差得不多。两边的面算出来一样 */
 const seamStrength = (x: number, y: number, z: number, dir: number, along: number, seed: number) => {
   const k = hash2(x * 31 + z * 7, y * 17 + dir * 101 + along * 53, seed);
-  return k < 0.4 ? 0.34 : k < 0.75 ? 0.56 : 0.9;
+  return k < 0.6 ? 0.6 : 1;
 };
 
 export const buildPile = (pile: BlockPile): PileGeometry => {

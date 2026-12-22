@@ -1,25 +1,30 @@
-// 核对-角色 的视图：每个一小节（2.596 秒，第 1 拍起），键是分镜编号加短名。
-import { barSec, beatAt } from '../../手书/节拍.ts';
-import { clearSnow, mixLook, stormNight, type Look } from '../../手书/布光.ts';
-import type { Cam } from '@engine/core/机位.ts';
-import type { Shot, ShotClock } from '../../手书/镜头.ts';
+// 核对-角色 的视图：直接用全片镜头的机位、布光和时刻，只把地形换成 布景.tsx 里搭的替身。段内时间依次放各镜的一截，换算回全片秒，摆动和拍点跟成片一样。
+import s01 from '../../镜头/S01-净雪/镜头.ts';
+import s05 from '../../镜头/S05-肉畜/镜头.ts';
+import s11, { eyeCut } from '../../镜头/S11-一颗雪球/镜头.ts';
+import s12, { waveHit } from '../../镜头/S12-血浪/镜头.ts';
+import s13 from '../../镜头/S13-裂缝/镜头.ts';
+import s15 from '../../镜头/S15-吃下/镜头.ts';
+import s16 from '../../镜头/S16-亮眼/镜头.ts';
+import s17 from '../../镜头/S17-泰坦/镜头.ts';
+import s19b from '../../镜头/S19b-缠臂/镜头.ts';
+import s20b from '../../镜头/S20b-光束/镜头.ts';
+import s22b from '../../镜头/S22b-炸断/镜头.ts';
+import s23b from '../../镜头/S23b-抱住/镜头.ts';
+import s25 from '../../镜头/S25-雪山/镜头.ts';
+import type { Shot } from '../../手书/镜头.ts';
 
-type View = { key: string; cam: (c: ShotClock) => Cam; look: (c: ShotClock) => Look; near?: number; far?: number };
+type Cut = { shot: Shot; /** 只放到全片第几秒，不给放完 */ until?: number };
+const cuts: readonly Cut[] = [{ shot: s01 }, { shot: s05 }, { shot: s11, until: eyeCut }, { shot: s12, until: waveHit }, { shot: s13 }, { shot: s15 }, { shot: s16 }, { shot: s17 }, { shot: s19b }, { shot: s20b }, { shot: s22b }, { shot: s23b }, { shot: s25, until: s25.start + 3.4 }];
 
-const day = mixLook(clearSnow, { focus: { dist: 80, depth: 200, blur: 4 }, fog: { near: 300, far: 1200 }, ink: { fadeFrom: 60, fadeTo: 260 } });
-const night = mixLook(stormNight, { storm: { clear: 120, density: 0.5 } });
-const views: readonly View[] = [
-  { key: '试-正面', cam: () => ({ pos: [18, -96, 22], tgt: [0, 0, 26], lens: 40 }), look: () => day },
-  { key: '试-夜', cam: () => ({ pos: [-20, -48, 4], tgt: [0, 0, 29], lens: 24 }), look: () => night },
-  { key: '试-背', cam: () => ({ pos: [-40, 78, 14], tgt: [0, 0, 26], lens: 36 }), look: () => day },
-  { key: '试-头', cam: () => ({ pos: [16, -40, 38], tgt: [0, 0, 39], lens: 40 }), look: () => night },
-];
+export const checkShots: readonly Shot[] = cuts.map(({ shot }) => ({ ...shot, terrain: null }));
+/** 每一截在段里从第几秒开始 */
+export const cutStarts = cuts.reduce<number[]>((list, { shot, until }) => [...list, list[list.length - 1]! + (until ?? shot.end) - shot.start], [0]);
+export const reelEnd = cutStarts[cuts.length]!;
 
-export const checkShots: readonly Shot[] = views.map((v, i) => ({
-  key: v.key,
-  start: i === 0 ? 0 : beatAt(1 + i),
-  end: beatAt(2 + i),
-  terrain: null,
-  frame: (clock) => ({ cam: v.cam(clock), look: v.look(clock), ...(v.near ? { near: v.near } : {}), ...(v.far ? { far: v.far } : {}) }),
-}));
-export const reelEnd = beatAt(views.length) + barSec;
+/** 段内秒 → 全片秒 */
+export const filmAt = (sec: number) => {
+  let i = cuts.length - 1;
+  while (i > 0 && sec < cutStarts[i]! - 1 / 120) i--;
+  return cuts[i]!.shot.start + sec - cutStarts[i]!;
+};

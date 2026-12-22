@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
 import { pumpkinPile } from './南瓜.ts';
-import { createBlockMaterial, glowSlots, setGlow, type BlockMaterial, type GlowSpot } from './方块材质.ts';
+import { createBlockMaterial, glowSlots, setGlow, tileIndex, type BlockMaterial, type GlowSpot } from './方块材质.ts';
 import type { PileGeometry } from './方块堆.ts';
 import type { TitanPose } from './姿势.ts';
 import { cachedPile, limbGeometry, rubbleGeometry, trunkGeometry, type LimbName, type TitanDamage } from './泰坦形体.ts';
@@ -20,9 +20,9 @@ export type TitanInk = { id?: number; reach?: number; inner?: number };
 
 export type TitanMaterials = { snow: BlockMaterial; rind: BlockMaterial; wood: BlockMaterial; core: THREE.MeshBasicMaterial };
 export const createTitanMaterials = (): TitanMaterials => ({
-  snow: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#8db4e6', seam: 0.75 }),
-  rind: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#8a4a10', seam: 0.6, rimLight: 0.25, lift: 0.07 }),
-  wood: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#5a3414', seam: 0.6, rimLight: 0.3, lift: 0.06 }),
+  snow: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#c3d6f0', seam: 0.6 }),
+  rind: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#b0601a', seam: 0.4, rimLight: 0.12, lift: 0.08, gain: 1.4 }),
+  wood: createBlockMaterial({ snap: 4, detail: 1, seamColor: '#7a4a20', seam: 0.5, rimLight: 0.2, lift: 0.07, gain: 1.15 }),
   core: new THREE.MeshBasicMaterial({ color: '#000000' }),
 });
 export const useTitanMaterials = (glow: PumpkinGlow, ember: GlowSpot | undefined) => {
@@ -58,6 +58,10 @@ export const shardMatrix = (i: 0 | 1 | 2, open: number) => {
     .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(turn[0] * open), rad(turn[1] * open), rad(turn[2] * open))))
     .multiply(new THREE.Matrix4().makeTranslation(-pivot[0], -pivot[1], -pivot[2]));
 };
+
+/** 垫在头底下的一块雪：头歪的时候补上翘起来那边的缝。比南瓜小一圈，平时看不见 */
+const neck = () =>
+  cachedPile('泰坦脖子', () => ({ size: [12, 12, 4], origin: [-6, -6, -3.4], solid: (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < 12 && y < 12 && z < 4, look: () => ({ tile: tileIndex.snow, color: [1, 1, 1] }) }));
 
 /** 南瓜头（底面中心在原点）。cracked 0 是整颗，大于 0 裂成三瓣 */
 export const TitanHead: React.FC<{ materials: TitanMaterials; cracked?: number; inner: number; unit?: number }> = ({ materials, cracked = 0, inner, unit }) =>
@@ -120,6 +124,7 @@ export const SnowTitan: React.FC<TitanProps> = ({ at, yaw = 0, size = 1, pose, g
       <Pile pile={trunkGeometry('upper', damage)} material={materials.snow} matrix={m.upper} inner={inner} />
       {damage.broken && <Pile pile={rubbleGeometry()} material={materials.snow} matrix={m.upper} inner={inner} />}
       <group matrix={m.head} matrixAutoUpdate={false}>
+        <Pile pile={neck()} material={materials.snow} inner={inner} />
         <TitanHead materials={materials} cracked={cracked} inner={inner} />
       </group>
       {m.left && <Arm arm={m.left} material={materials.wood} inner={inner} />}
