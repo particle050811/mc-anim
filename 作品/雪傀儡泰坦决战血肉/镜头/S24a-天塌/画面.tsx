@@ -78,8 +78,8 @@ const picture: ShotPicture = {
         <SkyFunnel center={[cx, cy + 14, cz + 66 - 36 * press]} film={film} height={130} mouth={240} neck={12} close={0.2 + 0.4 * press} />
         <Avalanche at={[cx - 16 + 24 * fall, 78 - 62 * fall, 90]} heading={-14} width={130} height={206} steps={60} travel={165} progress={left} fold={0.08 * smoothstep(0.8, 1, left) + 0.7 * fall} film={film} seed={3} />
         <Avalanche at={[cx + 40 - 24 * fall, 84 - 60 * fall, 86]} heading={194} width={130} height={180} steps={54} travel={185} progress={right} fold={0.08 * smoothstep(0.8, 1, right) + 0.6 * fall} film={film} seed={8} id={31} />
-        <IceBurst at={[cx - 34, 30, cz + 62]} sec={film - second} dir={[0.5, -0.4, 0.2]} spread={0.6} count={150} speed={[40, 160]} size={[1.2, 6]} from={30} gravity={70} drag={1.7} seed={71} reach={8} />
-        <IceBurst at={[cx + 48, 34, cz + 50]} sec={film - second - 0.24} dir={[-0.5, -0.4, 0.2]} spread={0.6} count={130} speed={[40, 150]} size={[1.2, 6]} from={28} gravity={70} drag={1.7} seed={73} reach={8} />
+        <IceBurst at={[cx - 34, 30, cz + 62]} sec={film - second} dir={[0.5, -0.4, 0.2]} spread={0.6} count={150} speed={[40, 160]} size={[1.2, 6]} from={30} gravity={70} drag={1.7} seed={71} reach={8} shadow={false} />
+        <IceBurst at={[cx + 48, 34, cz + 50]} sec={film - second - 0.24} dir={[-0.5, -0.4, 0.2]} spread={0.6} count={130} speed={[40, 150]} size={[1.2, 6]} from={28} gravity={70} drag={1.7} seed={73} reach={8} shadow={false} />
         <NearSnow film={film} />
       </>
     );
