@@ -29,7 +29,7 @@ export const mountainDusk: Look = mixLook(redDark, {
 });
 
 /** 看得见整个身子的镜头再叠这一层：背光那半边留着紫，看得见一束束肌肉，右后的冷光给每束勾一道边 */
-export const bodyDusk = { shade: { strength: 0.38 }, kick: { strength: 0.42 } } satisfies DeepPartial<Look>;
+export const bodyDusk = { shade: { up: '#5e3672', down: '#2c1038', strength: 0.62 }, kick: { strength: 0.5 } } satisfies DeepPartial<Look>;
 
 /** 山身上四个孔洞（肌理.ts 的 vents）哪一刻喷孢子：左肩第 3 拍，右肩反拍，左脚第 4 拍；最后一个只亮不喷 */
 export const ventBursts = [beatAt(9, 3), beatAt(9, 3.5), beatAt(9, 4), undefined] as const;
