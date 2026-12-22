@@ -26,8 +26,9 @@ export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
     return Math.max(a, b) * 0.62 + Math.hypot(a, b) * 0.38;
   };
   const near = offAt(c, c), taper = wide + 0.75 - near;
-  /** 离轴 off 的那条伸到离根几格 */
-  const endOf = (off: number) => long * (1 - Math.max(0, (off - near) / taper) ** 1.06);
+  /** 离轴 off 的那条伸到离根几格。收得比直线略快：半截就细了一半多，斜着看、扎进去一截也还读得成锥 */
+  const curve = 0.82;
+  const endOf = (off: number) => long * (1 - Math.max(0, (off - near) / taper) ** curve);
   const stripe = (i: number, j: number, k: number) => {
     const rooty = k / long, h = hash2(i * 3 + 1, j * 5 + 2, seed), band = hash2(Math.floor((k + h * 17) / 11), i * 7 + j * 13, seed + 1);
     if (rooty < 0.05 + 0.10 * h) return h > 0.4 ? tiles.frost : tiles.snow;
@@ -47,7 +48,7 @@ export const icicleGeometry = ({ long, wide, seed }: IcicleShape) => {
   for (let s = 0; s < ribs; s++) {
     const angle = lean + ((s + 0.2 + 0.6 * r()) / ribs) * Math.PI * 2, from = Math.floor(long * (0.10 + 0.16 * r())), to = from + long * (0.26 + 0.30 * r());
     for (let k = from; k < to; k++) {
-      const surface = near + taper * Math.max(0, 1 - k / long) ** (1 / 1.06);
+      const surface = near + taper * Math.max(0, 1 - k / long) ** (1 / curve);
       const reachOut = surface + 0.55 - Math.max(0, k - to + 5) * 0.12;
       putTile(v, Math.round(c + ox + Math.cos(angle) * reachOut), Math.round(c + oy + Math.sin(angle) * reachOut), k + rootAt, s % 2 ? tiles.ice : tiles.packed);
     }
@@ -195,7 +196,7 @@ export type IceHitsProps = {
   bare?: boolean;
   id?: number;
 };
-/** 扎满：和环阵同一批冰锥，尖扎进去一成多，根部炸开一圈短冰刺，霜从伤口一格格往外爬 */
+/** 扎满：和环阵同一批冰锥，尖扎进去一截，根部炸开一圈短冰刺，霜从伤口一格格往外爬 */
 export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1, frostReach = 13, snap, unit = 2, film, bare = false, id = 20 }) => {
   const blooms = useMemo(
     () =>
@@ -244,7 +245,7 @@ export const IceHits: React.FC<IceHitsProps> = ({ hits, sec, push = 0, frost = 1
     const long = icicleLength(shape) * scale;
     // 飞着的一秒两百米；扎上以后颤几下
     const shiver = t < 0 ? 0 : Math.exp(-t * 9) * Math.sin(t * 60) * 0.9;
-    const depth = t < 0 ? t * 200 : long * (0.12 + 0.12 * push) + shiver;
+    const depth = t < 0 ? t * 200 : long * (0.05 + 0.08 * push) + shiver;
     if (!bare) places.push({ shape, tip: add(hit.at, dir, depth), dir, scale, roll: h * 77 });
     for (const s of blooms[h]!.spikes) {
       const grow = pop((t - 0.03 - s.late) / 0.16) * (1 + 0.10 * push);

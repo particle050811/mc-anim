@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, deg, easeInCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, easeInCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { hash2, simplex2 } from '@engine/core/噪声.ts';
 import { beatPulse } from '../手书/节拍.ts';
 import { sway } from '../手书/摆动.ts';
@@ -28,22 +28,31 @@ export type SkyFunnelProps = {
   seed?: number;
   id?: number;
 };
-export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, height = 190, mouth = 300, neck = 26, arms = 5, bright = 0.9, seed = 4, id = 15 }) => {
+const funnelPieces = 780;
+export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, height = 235, mouth = 220, neck = 11, arms = 4, bright = 0.95, seed = 4, id = 15 }) => {
   const pieces = useMemo(() => {
     const r = mulberry32(seed);
-    return Array.from({ length: 460 }, (_, i) => {
-      // 口上多、颈上少；每条臂从颈到口绕大半圈
-      const t = Math.sqrt((i + r()) / 460), arm = i % arms;
-      return { t, a: (arm / arms) * Math.PI * 2 + (1 - t) ** 1.3 * 4.4 + (r() - 0.5) * lerp(0.7, 0.55, t), off: (r() - 0.5) * 2, size: lerp(0.8, 3.1, t) * (0.65 + 0.7 * r()), shape: i % 3, tone: r(), tip: (r() - 0.5) * 0.35 };
+    return Array.from({ length: funnelPieces }, (_, i) => {
+      // t 从颈（0）到口（1）。across 是在一条旋臂里从前沿到后沿的位置：前沿鼓出来、最亮，往后陷进去、沉进蓝里，盘起来就是一道道螺旋
+      const t = ((i + r()) / funnelPieces) ** 0.62, across = r(), tone = (1 - across) ** 1.4;
+      return {
+        t,
+        a: (((i % arms) + across) / arms) * Math.PI * 2 + (1 - t) ** 1.15 * 7.5,
+        off: r() - 0.5,
+        size: lerp(0.55, 2.5, t ** 1.2) * (0.7 + 0.6 * r()),
+        shape: i % 2 ? 2 : (i >> 1) % 2,
+        tone: 0.05 + 0.95 * tone,
+        tip: (r() - 0.5) * 0.2,
+      };
     });
   }, [arms, seed]);
-  const drawn = 1 - 0.42 * close;
+  const pulled = 1 - 0.4 * close;
   return (
     <>
       {[0, 1, 2].map((shape) => (
         <Blocks
           key={shape}
-          max={160}
+          max={funnelPieces / 2 + 2}
           geometry={slab(shape)}
           id={id}
           weight={0.7}
@@ -51,17 +60,20 @@ export const SkyFunnel: React.FC<SkyFunnelProps> = ({ center, film, close = 0, h
           unit={3}
           shadow={false}
           draw={(pen) => {
-            const m = new THREE.Matrix4(), lean = new THREE.Matrix4(), size = new THREE.Matrix4();
+            const m = new THREE.Matrix4(), lean = new THREE.Matrix4(), climb = new THREE.Matrix4(), size = new THREE.Matrix4();
             for (const p of pieces) {
               if (p.shape !== shape) continue;
-              const r = lerp(neck, mouth, p.t ** 1.55) * drawn + p.off * lerp(3, 22, p.t);
+              // 喇叭口：下面一截细而直，到上头才张开
+              const flare = p.t ** 2.7, r = (lerp(neck, mouth, flare) + (p.tone - 0.4) * lerp(5, 30, p.t) + p.off * lerp(1.5, 8, p.t)) * pulled;
               // 里圈转得快；整个漏斗随拍一顿一顿地拧
-              const a = p.a - film * lerp(1.1, 0.16, p.t ** 0.6) * (1 + 0.9 * close) - 0.05 * sway(film, { delay: p.t * 0.12 });
-              const z = height * p.t ** 0.62 * (1 - 0.18 * close) + p.off * 5;
-              m.makeRotationZ(a).multiply(lean.makeRotationY(-lerp(0.95, 0.12, p.t) + p.tip)).multiply(size.makeScale(p.size, p.size, p.size));
+              const a = p.a - film * lerp(1.5, 0.2, p.t ** 0.7) * (1 + 0.9 * close) - 0.06 * sway(film, { delay: p.t * 0.12 });
+              const z = height * p.t ** 0.85 * (1 - 0.12 * close) + p.off * 5;
+              // 片子贴着喇叭壁，长边斜着往上盘
+              const slope = Math.atan2(height * 0.85, (mouth - neck) * 2.7 * p.t ** 1.85 + 1);
+              m.makeRotationZ(a).multiply(lean.makeRotationY(-slope + p.tip)).multiply(climb.makeRotationZ(-lerp(0.42, 0.2, p.t))).multiply(size.makeScale(p.size, p.size, p.size));
               m.setPosition(center[0] + Math.cos(a) * r, center[1] + Math.sin(a) * r, center[2] + z);
               // 颈上最亮，口上沉到夜色里，看得出是往里收的
-              pen.placed(m, { tile: tiles.snow, glow: 0.25 + 0.6 * p.tone, whiten: 2 + Math.min(0.999, bright * lerp(1, 0.42, p.t ** 0.8) * (0.7 + 0.45 * p.tone)) });
+              pen.placed(m, { tile: tiles.snow, glow: 0.9 * p.tone, whiten: 2 + Math.min(0.999, bright * p.tone * lerp(1.2, 0.85, p.t)) });
             }
           }}
         />
@@ -84,14 +96,14 @@ export type SnowWallsProps = {
   seed?: number;
   id?: number;
 };
-const wallTall = 44;
+const wallTall = 34;
 export const SnowWalls: React.FC<SnowWallsProps> = ({ center, film, close, radius = [230, 96], height = 104, viewFrom = -Math.PI / 2, seed = 6, id = 17 }) => {
   const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 11 + i * 5, wallTall)), [seed]);
   // 前后两圈错开，外圈更高，合拢时一层压一层
   const lobes = useMemo(
     () =>
       [0, 1].flatMap((row) =>
-        Array.from({ length: row ? 17 : 22 }, (_, i, all = row ? 17 : 22) => {
+        Array.from({ length: row ? 14 : 18 }, (_, i, all = row ? 14 : 18) => {
           const a = ((i + 0.5 * row + (hash2(i, row, seed) - 0.5) * 0.4) / all) * Math.PI * 2;
           const away = Math.abs(((a - viewFrom + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
           return { a, row, shape: (i + row) % 3, size: (0.78 + 0.4 * hash2(i, row, seed + 1)) * (row ? 1.35 : 1) * smoothstep(0.62, 1.45, away), late: hash2(i, row, seed + 2) * 0.18 };
@@ -181,6 +193,3 @@ export const SnowSeal: React.FC<SnowSealProps> = ({ at, toward, close, film, wid
     </group>
   );
 };
-
-/** 方便调用方：舞台上从 a 看向 b 的方位角（度） */
-export const headingTo = (a: V3, b: V3) => deg(Math.atan2(b[1] - a[1], b[0] - a[0]));

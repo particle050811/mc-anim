@@ -47,9 +47,9 @@ const wounds: readonly (readonly [deg: number, z: number, shape: number])[] = [
 ];
 const hits: IceHit[] = wounds.map(([degrees, z, shape], i) => {
   const a = (degrees / 180) * Math.PI, at = onMountain(a, z + 8), out: V3 = [Math.cos(a), Math.sin(a), 0.35];
-  // 都是泰坦那边射来的，方向和 S18b 环阵里一样朝右；越靠侧面的越往山里拐，不然擦着面进去看不见尖
-  const from: V3 = [-mx, -10 + (i % 3) * 8, 40], way: V3 = [at[0] - from[0], at[1] - from[1], at[2] - from[2]], l = Math.hypot(...way);
-  const bite = 0.2 + 0.55 * Math.max(0, (degrees - 200) / 50);
+  // 都是泰坦那边射来的，方向和 S18b 环阵里一样朝右。从环阵靠里那半边（+y）来，在画面里才是横着的、看得出收尖；越靠侧面的越往山里拐，不然擦着面进去
+  const from: V3 = [-mx, 34 + (i % 3) * 10, 40], way: V3 = [at[0] - from[0], at[1] - from[1], at[2] - from[2]], l = Math.hypot(...way);
+  const bite = 0.1 + 0.8 * Math.max(0, (degrees - 205) / 50);
   return { at, dir: [way[0] / l - out[0] * bite, way[1] / l - out[1] * bite, way[2] / l - 0.08 * (i % 2)], normal: out, shape, scale: 1, delay: (i % 5) * 0.012 };
 });
 
@@ -168,7 +168,6 @@ const views: Record<string, React.FC<SceneProps>> = {
     return (
       <>
         <Field film={clock.film} trees={false} />
-        <SkyFunnel center={[cx, 0, sigilAt[2] + 6]} film={clock.film} height={60} mouth={330} neck={110} />
         <SnowSigil at={[sigilAt[0], sigilAt[1], sigilAt[2] - 25]} radius={78} unit={1.5} film={clock.film} open={0.45 + 0.55 * easeOutCubic(clock.sec / 0.45)} />
         <IceLance tip={[cx, 0, lerp(sigilAt[2] + 90, cz + 8, fall)]} scale={0.8} glow={0.25} />
         <NearSnow film={clock.film} />

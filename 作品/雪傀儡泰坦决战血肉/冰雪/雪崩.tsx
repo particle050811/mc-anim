@@ -32,10 +32,12 @@ export type AvalancheProps = {
   /** 不要雪烟、雪爪 */
   bare?: boolean;
 };
+// 浪的一格 1.3 米：比地上的方块略大，远看台阶还读得出，面数也省四成
+const cell = 1.3;
 export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 120, height = 46, progress, film, travel = 90, seed = 1, id = 27, palette, material, bare = false }) => {
-  const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 40 + i * 7 + 1, height, palette)), [seed, height, palette]);
+  const shapes = useMemo(() => [0, 1, 2].map((i) => waveGeometry(seed * 40 + i * 7 + 1, Math.round(height / cell), palette)), [seed, height, palette]);
   const lobes = useMemo(() => {
-    const r = mulberry32(seed + 90), step = 13.5, n = Math.max(1, Math.round(width / step));
+    const r = mulberry32(seed + 90), step = 17, n = Math.max(1, Math.round(width / step));
     return Array.from({ length: n }, (_, i) => {
       // 两头一段比一段矮、比一段靠后，侧面看过去是一层层的浪头，不是一刀切平的断面
       const y = (i + 0.5 - n / 2) * step, end = smoothstep(0.42, 1, Math.abs(y) / (width / 2));
@@ -63,7 +65,7 @@ export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 1
           id={id}
           weight={0.85}
           draw={(pen) => {
-            for (const l of lobes) if (l.shape === shape) pen.placed(place(l, 0, 0, 0, poseOf(l).size), look);
+            for (const l of lobes) if (l.shape === shape) pen.placed(place(l, 0, 0, 0, poseOf(l).size * cell), look);
           }}
         />
       ))}
@@ -129,13 +131,13 @@ export const Avalanche: React.FC<AvalancheProps> = ({ at, heading = 0, width = 1
                 const [h1, h2, h3, h4] = [hash2(i, 5, seed), hash2(i, 6, seed), hash2(i, 7, seed), hash2(i, 8, seed)];
                 const l = lobes[Math.floor(h1 * lobes.length)]!, p = poseOf(l), t = (film / (1.8 + h2 * 1.4) + h3) % 1;
                 // 贴着背坡被风往后扯，越往后越长越淡越薄；浪尖那里不放，免得糊住轮廓
-                const from = -0.42 - 0.85 * h4, slope = Math.max(0.02, 0.92 + from * 0.78);
+                const from = -0.36 - 0.5 * h4, slope = Math.max(0.02, 0.92 + from * 0.78);
                 const x = p.x + (from - 0.55 * t) * height * l.size, z = (slope + 0.03 + 0.26 * t * h2) * height * l.size;
-                const size = (height / 46) * (0.45 + 0.75 * h2) * smoothstep(0, 0.1, t) * (1 - smoothstep(0.7, 1, t));
+                const size = (height / 46) * (0.35 + 0.55 * h2) * smoothstep(0, 0.1, t) * (1 - smoothstep(0.7, 1, t));
                 if (size < 0.05) continue;
                 m.makeRotationZ(Math.PI / 2 + (h3 - 0.5) * 0.35).multiply(turn.makeRotationX(0.30 + 0.2 * h1)).multiply(grow.makeScale(size, size * (0.8 + 1.5 * t), size * 0.8));
                 m.setPosition(x, l.y + (h3 - 0.5) * 20, z);
-                pen.placed(m, { tile: tiles.snow, glow: 0.3 + 0.3 * h1, whiten: 2.55 + 0.4 * h4 });
+                pen.placed(m, { tile: tiles.snow, glow: 0.55 + 0.3 * h1, whiten: 3.35 + 0.4 * h4 });
               }
             }}
           />

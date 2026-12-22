@@ -51,7 +51,7 @@ const advice: Record<string, (look: Look, clock: ShotClock, stage: Stage) => Loo
   'S21a-雪阵': (look) => mixLook(look, { storm: { clear: 260 }, focus: { blur: 0 } }),
   'S21b-贯穿': (look) => mixLook(look, { storm: { clear: 140 }, focus: { blur: 0 } }),
   'S22b-炸断': (look) => mixLook(look, { storm: { clear: 120 }, focus: { blur: 0 } }),
-  'S24a-天塌': (look, _clock, stage) => mixLook(look, { storm: { density: 0.75, strength: 0.5, clear: 460, reach: 420, veil: 0.55, eye: { center: onStage(stage, [battleMountain.base[0], 0, 60]), radius: 46, height: 330, flare: 0.8, spin: 110, amount: 1.1 } }, sky: { top: '#050b20', horizon: '#20407c' }, fog: { max: 0.35 }, focus: { blur: 0 } }),
+  'S24a-天塌': (look, _clock, stage) => mixLook(look, { storm: { density: 0.42, strength: 0.6, clear: 620, reach: 620, veil: 0.22, deep: '#0a1a4c', eye: { center: onStage(stage, [battleMountain.base[0], 0, 60]), radius: 46, height: 330, flare: 0.8, spin: 110, amount: 0.15 } }, sky: { top: '#050b20', horizon: '#20407c' }, fog: { max: 0.35 }, focus: { blur: 0 } }),
   'S24b-埋葬': (look) => mixLook(look, { storm: { clear: 60 }, focus: { blur: 0 } }),
 };
 /** 建议改的机位（舞台坐标）：没写的照镜头文件 */

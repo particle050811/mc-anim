@@ -127,11 +127,11 @@ const iceGlsl = /* glsl */ `
     vec3 through = mix( mix( vec3( 0.015, 0.13, 0.46 ), vec3( 0.10, 0.62, 1.05 ), clamp( vLook.y, 0.0, 1.0 ) ), vec3( 0.50, 0.92, 1.05 ), clamp( vLook.y - 1.0, 0.0, 1.0 ) );
     totalEmissiveRadiance += through * inner * ( 0.35 + vLook.y * 1.15 ) * ( 0.6 + 0.4 * bao );
     totalEmissiveRadiance += vec3( 0.12, 0.46, 0.80 ) * ridge * ( 1.0 - blit ) * ( 0.25 + vLook.y ) * ( 1.0 - isSnow * 0.6 );
-    // 云和雪烟（iLook.z ≥ 2）：不吃灯，自己分三档明暗，旁边的红光、影子不会把它染花。iLook.y 抬亮侧面和底面，小数部分是多亮
+    // 云和雪烟（iLook.z ≥ 2）：不吃灯，自己分三档明暗，旁边的红光、影子不会把它染花。iLook.y 抬亮侧面和底面，减 2 是多亮
     if ( vWhiten >= 2.0 ) {
       float lightness = bn.y > 0.5 ? 1.0 : mix( bn.y < - 0.5 ? 0.16 : 0.42 + 0.22 * step( 0.0, bsun ), 0.85, clamp( vLook.y, 0.0, 1.0 ) );
       diffuseColor.rgb = vec3( 0.0 );
-      totalEmissiveRadiance = mix( vec3( 0.030, 0.085, 0.26 ), vec3( 0.56, 0.74, 0.98 ), lightness ) * ( vWhiten - 2.0 ) * ( 0.94 + 0.12 * tex.r ) * ( 1.0 - 0.25 * seam ) * mix( 0.7, 1.0, bao );
+      totalEmissiveRadiance = mix( vec3( 0.030, 0.085, 0.26 ), vec3( 0.66, 0.88, 1.20 ), lightness ) * ( vWhiten - 2.0 ) * ( 0.94 + 0.12 * tex.r ) * ( 1.0 - 0.25 * seam ) * mix( 0.7, 1.0, bao );
     }
   }`;
 const plainGlsl = /* glsl */ `

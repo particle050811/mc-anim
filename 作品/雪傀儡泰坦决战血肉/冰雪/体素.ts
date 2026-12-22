@@ -17,7 +17,6 @@ export const putTile = (v: Voxels, i: number, j: number, k: number, tile: Tile) 
   if (i < 0 || j < 0 || k < 0 || i >= v.nx || j >= v.ny || k >= v.nz) return;
   v.cells[(k * v.ny + j) * v.nx + i] = tile;
 };
-export const tileAt = (v: Voxels, i: number, j: number, k: number) => (i < 0 || j < 0 || k < 0 || i >= v.nx || j >= v.ny || k >= v.nz ? 0 : v.cells[(k * v.ny + j) * v.nx + i]!);
 
 // 六个面：法线、面内的横（从外面看往右）和竖（往上；顶面底面竖向取 y）
 const faceAxes: readonly { n: V3; u: V3; v: V3 }[] = [
@@ -118,5 +117,3 @@ export const cubeGeometry = () => {
   putTile(v, 0, 0, 0, tiles.snow);
   return voxelGeometry(v, { spin: false });
 };
-
-export const triangles = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position!.count) / 3;

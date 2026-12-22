@@ -63,7 +63,7 @@ export const StepPuff: React.FC<StepPuffProps> = ({ at, sec, scale = 1, seed = 3
     <Blocks
       max={46}
       id={id}
-      weight={0.7}
+      weight={0.45}
       unit={0.1 * scale}
       draw={(pen) => {
         for (let i = 0; i < 46; i++) {
@@ -71,6 +71,8 @@ export const StepPuff: React.FC<StepPuffProps> = ({ at, sec, scale = 1, seed = 3
           const far = 0.30 + (1 - Math.exp(-7 * t)) * (0.12 + 0.46 * h2), z = low ? 0.03 : 0.04 + (0.9 + 1.5 * h3) * t - 5.6 * t * t;
           if (z < 0) continue;
           const size = (low ? 0.055 : 0.03 + 0.045 * h3) * smoothstep(0, 0.03, t) * (1 - smoothstep(0.32, 0.5, t));
+          // 再小就只剩描边的黑点了
+          if (size < 0.02) continue;
           pen.spun([at[0] + Math.cos(a) * far * scale, at[1] + Math.sin(a) * far * scale, at[2] + z * scale], size * scale, [h1 - 0.5, h2 - 0.5, 1], low ? a : h1 * 6 + t * 9, { tile: tiles.snow, whiten: 0.2 });
         }
       }}

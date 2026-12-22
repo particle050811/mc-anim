@@ -92,23 +92,33 @@ export const FrostRays: React.FC<FrostRaysProps> = ({ at, sec, radius = 30, dir,
   if (sec < 0 || sec > life) return null;
   const open = 1 - Math.exp(-7 * sec), fade = 1 - smoothstep(life * 0.45, life, sec);
   return (
-    <Blocks
-      max={rays * 11}
-      id={id}
-      unit={size}
-      {...(reach ? { reach } : {})}
-      draw={(pen) => {
-        lines.forEach((l, i) => {
-          const [u, w] = planeOf(l.d);
-          for (let k = 0; k < l.many; k++) {
-            const t = (k + 0.6) / l.many, far = radius * l.far * (0.12 + 0.88 * t) * open;
-            // 一格一格错开，不排成一根光滑的棍
-            const off = (hash2(i, k, seed) - 0.5) * size * 0.9, off2 = (hash2(i, k, seed + 1) - 0.5) * size * 0.9;
-            pen.box(add(add(add(at, l.d, far), u, off), w, off2), size * l.size * (1.25 - 0.95 * t) * (0.65 + 0.7 * hash2(i, k, seed + 2)) * fade, { tile: hash2(i, k) > 0.7 ? tiles.snow : l.tile, glow: 0.7 * fade });
-          }
-        });
-      }}
-    />
+    <>
+      {[0, 1, 2].map((shape) => (
+        <Blocks
+          key={shape}
+          max={rays * 4}
+          geometry={chunkGeometry(shape)}
+          id={id}
+          weight={0.45}
+          unit={size}
+          {...(reach ? { reach } : {})}
+          draw={(pen) => {
+            lines.forEach((l, i) => {
+              const [u, w] = planeOf(l.d);
+              for (let k = 0; k < l.many; k++) {
+                if ((i + k) % 3 !== shape) continue;
+                const h = hash2(i, k, seed + 2), t = (k + 0.2 + 0.9 * h) / l.many, far = radius * l.far * (0.12 + 0.88 * t) * open;
+                // 大小悬殊、左右错开、各转各的，不排成一串珠子；越往外越碎
+                const wide = size * (0.5 + 1.6 * t), off = (hash2(i, k, seed) - 0.5) * wide, off2 = (hash2(i, k, seed + 1) - 0.5) * wide;
+                const big = size * l.size * (1.5 - 1.15 * t) * (0.35 + 1.1 * h * h) * fade;
+                if (big < size * 0.12) continue;
+                pen.spun(add(add(add(at, l.d, far), u, off), w, off2), big, [h - 0.5, l.wobble - 0.5, 0.4], h * 6.28 + sec * (h - 0.5) * 7, { tile: h > 0.66 ? tiles.snow : l.tile, glow: 0.5 * fade });
+              }
+            });
+          }}
+        />
+      ))}
+    </>
   );
 };
 

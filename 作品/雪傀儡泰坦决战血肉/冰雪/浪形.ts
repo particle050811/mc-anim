@@ -64,12 +64,13 @@ export const waveGeometry = (seed: number, tall: number, palette: WavePalette = 
 
 /** 一片方块雪烟、方块云：扁长一条，长边沿 y，两头碎开。雪崩拖的烟、漏斗的旋臂都用它 */
 const slabGeometry = (seed: number) => {
-  const r = mulberry32(seed), nx = 8, ny = 22, nz = 5, v = makeVoxels(nx, ny, nz, [-nx / 2, -ny / 2, -nz / 2]);
+  // 一片十米宽二十米长，一格 1.5 米：漏斗一次要几百片，格子不能再密
+  const cell = 1.5, r = mulberry32(seed), nx = 6, ny = 15, nz = 3, v = makeVoxels(nx, ny, nz, [(-nx / 2) * cell, (-ny / 2) * cell, (-nz / 2) * cell], cell);
   const noise = simplex2(seed);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const s = Math.abs((j + 0.5) / ny - 0.5) * 2, high = Math.abs((k + 0.5) / nz - 0.5) * 2;
-    const w = (1 - s ** 2.2) * (nx / 2) * (1 - 0.45 * high ** 2) + noise(j * 0.45, k * 0.8) * 1.5;
-    if (Math.abs(i + 0.5 - nx / 2) < w) putTile(v, i, j, k, r() > 0.9 ? tiles.frost : k > 1 ? tiles.snow : tiles.powder);
+    const w = (1 - s ** 2.2) * (nx / 2) * (1 - 0.45 * high ** 2) + noise(j * 0.65, k * 1.2);
+    if (Math.abs(i + 0.5 - nx / 2) < w) putTile(v, i, j, k, r() > 0.9 ? tiles.frost : k > 0 ? tiles.snow : tiles.powder);
   }
   return voxelGeometry(v, { seed });
 };
