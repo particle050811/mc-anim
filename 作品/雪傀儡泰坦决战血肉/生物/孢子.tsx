@@ -99,9 +99,9 @@ export const blinkAt = (film: number, onBeat = 1, everyBeats = 4) => {
   return clamp01((f - 0.12) / 0.2);
 };
 
-export type DarkEyesProps = { pairs: readonly EyePair[]; film: number; /** 亮度，1 = 平常；泛光靠它 */ glow?: number; /** 眼皮 0～1，默认按拍一起眨 */ lid?: number; groove?: number; flip?: boolean };
-export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, groove = 1, flip = false }) => {
-  const shut = lid ?? blinkAt(film);
+export type DarkEyesProps = { pairs: readonly EyePair[]; film: number; /** 亮度，1 = 平常；泛光靠它 */ glow?: number; /** 眼皮 0～1，默认按拍一起眨 */ lid?: number; groove?: number; flip?: boolean; /** 第 i 双自己的戏：挪开几米、眼皮 0～1（不给就跟大家一起眨） */ act?: (i: number) => { move?: V3; lid?: number } };
+export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, groove = 1, flip = false, act }) => {
+  const together = lid ?? blinkAt(film);
   const colors = useMemo(() => ({ rim: new THREE.Color(1.5, 0.04, 0.03), core: new THREE.Color(3.4, 0.55, 0.28), slit: new THREE.Color(0.05, 0, 0) }), []);
   const turn = new THREE.Quaternion(), euler = new THREE.Euler();
   return (
@@ -110,6 +110,7 @@ export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, 
       kind="light"
       write={(put) => {
         pairs.forEach((pair, i) => {
+          const own = act?.(i), shut = own?.lid ?? together, move = own?.move ?? [0, 0, 0];
           const late = 0.05 * hash2(i, 3);
           const s = sway(film, { delay: late, flip }) * groove, a = rad((pair.yaw ?? 0) + s * 3);
           const w = pair.size, h = Math.max(0.12, (pair.open ?? 0.8) * clamp01(shut * 1.2 - late * 2)) * w;
@@ -117,7 +118,7 @@ export const DarkEyes: React.FC<DarkEyesProps> = ({ pairs, film, glow = 1, lid, 
           const roll = rad(s * 9), gap = ((pair.gap ?? 2.2) * w) / 2;
           for (const side of [-1, 1]) {
             const [ox, oz] = [side * gap * Math.cos(roll), -side * gap * Math.sin(roll)];
-            const p = [pair.at[0] + ox * Math.cos(a) + s * 0.12, pair.at[1] + ox * Math.sin(a), pair.at[2] + oz];
+            const p = [pair.at[0] + move[0] + ox * Math.cos(a) + s * 0.12, pair.at[1] + move[1] + ox * Math.sin(a), pair.at[2] + move[2] + oz];
             turn.setFromEuler(euler.set(0, rad(-side * (pair.slant ?? 8)) + roll, a, 'ZYX'));
             const lit = glow * (0.85 + 0.35 * beatPulse(film - late, 3.5));
             put(p, [w, 0.05, h], colors.rim.clone().multiplyScalar(lit), turn);
