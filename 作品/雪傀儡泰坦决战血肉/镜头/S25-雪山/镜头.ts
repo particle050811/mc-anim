@@ -33,8 +33,9 @@ export default defineShot({
   terrain: { ...snowLand, far: 900, cutouts: peakCuts },
   stage: stages.wide,
   frame: (clock) => {
-    // 开头和 S09 一模一样，镜头原地抬头、一路往山顶推，推到那张脸上还在很慢地往前。抬头要比推近快，不然头会先跑出画
-    const wide = wideCam(clock, 0.1), tilt = easeInOutSine(clamp01((clock.sec - 0.3) / 2.4)), closer = easeInOutSine(clamp01((clock.sec - 0.4) / 4.2));
+    // 开头和 S09 一模一样，镜头原地抬头、一路往山顶推，推到那张脸上还在很慢地往前。抬头要比推近快，不然头会先跑出画。
+    // 这时配乐已经淡了，每拍再顿一下看着就是卡，punch 要关掉
+    const wide = wideCam(clock, 0.1, { punch: 0 }), tilt = easeInOutSine(clamp01((clock.sec - 0.3) / 2.4)), closer = easeInOutSine(clamp01((clock.sec - 0.4) / 4.2));
     const face: V3 = [headAt[0], headAt[1], headAt[2] + 14];
     const tgt: V3 = [lerp(wide.tgt[0], face[0], tilt), lerp(wide.tgt[1], face[1], tilt), lerp(wide.tgt[2], face[2], tilt)];
     return {

@@ -12,12 +12,12 @@ const way = (x: number, y: number, z: number): V3 => turnToScene(yaw, [x, y, z])
 /** 蹬出去、砸到冠上 */
 export const leapAt = beatAt(23, 2), crashAt = leapAt + 0.5;
 
-/** 扑出去的进度：先往后坐一点，正拍上蹬出去一截，接着越来越快砸上去，砸上以后弹一下 */
+/** 扑出去的进度：先往后坐一点，正拍上轻轻一蹬，接着越来越快砸上去，砸上以后弹一下 */
 export const flightAt = (film: number) => {
   const t = film - leapAt;
-  if (t < 0) return -0.13 * easeInOutSine(clamp01(1 + t / 0.28));
+  if (t < 0) return -0.13 * easeInOutSine(clamp01(1 + t / 0.32));
   if (film >= crashAt) return slamTo(film, crashAt, 0.3, -0.07);
-  return -0.13 + 1.13 * (0.3 * easeOutCubic(clamp01(t / 0.22)) + 0.7 * (t / (crashAt - leapAt)) ** 2.4);
+  return -0.13 + 1.13 * (0.13 * easeOutCubic(clamp01(t / 0.3)) + 0.87 * (t / (crashAt - leapAt)) ** 2.2);
 };
 export const standAt = (film: number): Stand => {
   const k = flightAt(film), air = clamp01((film - leapAt) / (crashAt - leapAt)), ahead = way(0, -1, 0);

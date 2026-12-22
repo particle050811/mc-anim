@@ -1,5 +1,5 @@
 // 切镜的白闪、压黑、冲击帧，镜头的慢推、逐拍轻顿和重击。都是「在一份布光或机位上改」的纯函数，镜头文件里按顺序套。
-// 镜头每拍顿一点点：一下顿掉 3% 整个画面看着是卡的，完全不顿又没了踩拍的劲（用户 12-22 两版都看过，要中间的）。
+// 镜头每拍只顿一点点：一下顿掉 3% 整个画面看着是卡的，2.4% 用户还嫌大，完全不顿又没了踩拍的劲（12-22）。慢推的镜头（S25）一点都不能顿。
 // 参考片 BV1TkhX6VEvz 的切法：整屏纯白保持 5 帧（0.17 秒），再过曝着落回低调；漫行段最后一镜压到全黑，下一镜从白里出来。
 import type { Cam } from '@engine/core/机位.ts';
 import { clamp01, lerp } from '@engine/core/数学.ts';
@@ -65,7 +65,7 @@ export const speedLines = (film: number, hits: readonly number[], { amount = 0.6
 export const accent = (film: number, weak = 0.55, rise?: number) => beatPulse(film, 5, 0, rise) * ((1 + weak) / 2 + ((1 - weak) / 2) * Math.cos(Math.PI * beatsAt(film)));
 
 export type CamMotion = {
-  /** 每拍往里顿多少（焦距倍数，0.01 = 1%），拍前两三帧推到底，随后松回来。对峙和决战用默认的，漫行、近景给 0.016 */
+  /** 每拍往里顿多少（焦距倍数，0.01 = 1%），拍前三帧推到底，随后松回来。对峙和决战用默认的，漫行、近景给 0.006 */
   punch?: number;
   /** 第 2、4 拍顿几成 */
   weak?: number;
@@ -80,7 +80,7 @@ export type CamMotion = {
 };
 
 /** 镜头动势：慢推、逐拍轻顿、重击。k 是镜内进度，film 是演戏的钟 */
-export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.024, weak = 0.9, push = 0.04, hits = [], shake = 0, shakeSec = 0.3, judder = false }: CamMotion = {}): Cam => {
+export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.01, weak = 0.9, push = 0.04, hits = [], shake = 0, shakeSec = 0.3, judder = false }: CamMotion = {}): Cam => {
   let ox = 0, oz = 0, roll = 0;
   if (shake > 0) {
     for (const [i, hit] of hits.entries()) {
@@ -105,5 +105,5 @@ export const liveCam = (cam: Cam, k: number, film: number, { punch = 0.024, weak
   // 画面右方在水平面上的方向
   const right = [dy / flat, -dx / flat];
   const move = (p: Cam['pos']): Cam['pos'] => [p[0] + right[0]! * ox, p[1] + right[1]! * ox, p[2] + oz];
-  return { pos: move(cam.pos), tgt: move(cam.tgt), lens: cam.lens * (1 + push * k) * (1 + punch * accent(film, weak, judder ? 0 : 0.06)), roll: (cam.roll ?? 0) + roll };
+  return { pos: move(cam.pos), tgt: move(cam.tgt), lens: cam.lens * (1 + push * k) * (1 + punch * accent(film, weak, judder ? 0 : 0.08)), roll: (cam.roll ?? 0) + roll };
 };

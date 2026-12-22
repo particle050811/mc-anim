@@ -6,7 +6,7 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { beatSec, beatsAt, realSec } from './节拍.ts';
 
 /** 「临近拍点才甩过去、到位停一下」占几成，摇摆、一沉一弹、走步都用它 */
-const landing = 0.55;
+const landing = 0.28;
 
 export type SwayOptions = {
   /** 比拍点晚多少秒荡到头（头、手跟着身子走） */
