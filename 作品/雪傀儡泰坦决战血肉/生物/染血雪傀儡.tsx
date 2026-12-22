@@ -103,14 +103,14 @@ const rottenPumpkin = (seed: number) => {
   const cornerX = hash2(seed, 11) > 0.5 ? n - 1 : 0, cornerY = hash2(seed, 12) > 0.35 ? 0 : n - 1;
   const bite = 9.5 + 4.5 * hash2(seed, 13);
   const gone = (x: number, y: number, z: number) => Math.abs(x - cornerX) * 0.95 + Math.abs(y - cornerY) * 1.05 + (n - 1 - z) * 1.1 + 2.4 * rot(x / 4, y / 4, z / 4) < bite;
-  const shell = makeVoxels(), core = makeVoxels();
+  const rind = makeVoxels(), core = makeVoxels();
   for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) for (let z = 0; z < n; z++) {
     const depth = Math.min(x, y, z, n - 1 - x, n - 1 - y, n - 1 - z);
     if (gone(x, y, z)) continue;
     if (depth < 2) {
       // 刻孔打穿整层壳
       if (y < 2 && depth >= 0 && isCarved(texelHex(faceImage, x, n - 1 - z)!) && x > 1 && x < n - 2 && z > 1) continue;
-      shell.set(x, y, z, 0x7a3d0e);
+      rind.set(x, y, z, 0x7a3d0e);
     } else if (depth === 3 || (depth > 3 && gone(x + (cornerX ? 1 : -1), y + (cornerY ? 1 : -1), z + 1))) {
       const k = hash2(x * 7 + y, z, seed);
       const near = clamp01(1 - Math.hypot(x - 7.5, z - 6) / 9);
@@ -137,7 +137,7 @@ const rottenPumpkin = (seed: number) => {
     return c;
   };
   const origin: V3 = [-5 * m, -5 * m, 0.5 * m];
-  return { shell: shell.geometry(pumpkinCell, origin, paint), core: core.geometry(pumpkinCell, origin) };
+  return { rind: rind.geometry(pumpkinCell, origin, paint), core: core.geometry(pumpkinCell, origin) };
 };
 
 /** 一块瘤子：圆角的肉疙瘩，有的上面裂着一道缝，里头发红 */
@@ -156,7 +156,7 @@ const tumor = (size: number, seed: number) => {
 
 type Hung = { at: V3; size: number; turn: number; seed: number };
 type Strand = { at: V3; length: number; seed: number };
-type Victim = { skin: THREE.MeshStandardMaterial; shell: THREE.BufferGeometry; core: THREE.BufferGeometry; lowerLumps: (Hung & { geometry: THREE.BufferGeometry })[]; upperLumps: (Hung & { geometry: THREE.BufferGeometry })[]; strands: Strand[]; missing: { left: boolean; right: boolean } };
+type Victim = { skin: THREE.MeshStandardMaterial; rind: THREE.BufferGeometry; core: THREE.BufferGeometry; lowerLumps: (Hung & { geometry: THREE.BufferGeometry })[]; upperLumps: (Hung & { geometry: THREE.BufferGeometry })[]; strands: Strand[]; missing: { left: boolean; right: boolean } };
 
 const victims = new Map<number, Victim>();
 const makeVictim = (seed: number): Victim => {
@@ -312,7 +312,7 @@ export const CorruptedGolem: React.FC<VictimProps> = ({ at, yaw = 0, scale = 1, 
           </>
         }
       >
-        <mesh geometry={victim.shell} material={plainGlowMaterial()} castShadow receiveShadow />
+        <mesh geometry={victim.rind} material={plainGlowMaterial()} castShadow receiveShadow />
         <mesh geometry={victim.core} material={glow.material} />
       </Body>
     </Ink>

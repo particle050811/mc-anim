@@ -153,13 +153,13 @@ const deepDensity = () => 0.4;
 export const DeepScene: React.FC<WalkSceneProps> = ({ film, frame, heroX, ground = flatGround }) => {
   const eyes = useMemo(() => deepEyes(ground), [ground]);
   return (
-  <>
-    {pillars.map(([x, y, radius, seed], i) => (
-      <FleshPillar key={seed} at={[x, y, topAt(ground, x, y)]} radius={radius} height={lerp(5.5, 7.5, hash2(seed, 8))} seed={seed} film={film} ink={17 + (i % 5)} />
-    ))}
-    <FleshGrowth area={deepArea} ground={ground} density={deepDensity} film={film} seed={14} veins={0} height={1.2} sprouts={0.9} acid={0} inkReach={0.7} />
-    <DarkEyes pairs={eyes} film={film} glow={1.6} />
-    <Spores center={[heroX + 0.4, 1, 1.7]} size={[8, 8, 4]} film={film} cam={frame.cam} count={84} snow={0.15} />
-  </>
+    <>
+      {pillars.map(([x, y, radius, seed], i) => (
+        <FleshPillar key={seed} at={[x, y, topAt(ground, x, y)]} radius={radius} height={lerp(5.5, 7.5, hash2(seed, 8))} seed={seed} film={film} ink={17 + (i % 5)} />
+      ))}
+      <FleshGrowth area={deepArea} ground={ground} density={deepDensity} film={film} seed={14} veins={0} height={1.2} sprouts={0.9} acid={0} inkReach={0.7} />
+      <DarkEyes pairs={eyes} film={film} glow={1.6} />
+      <Spores center={[heroX + 0.4, 1, 1.7]} size={[8, 8, 4]} film={film} cam={frame.cam} count={84} snow={0.15} />
+    </>
   );
 };

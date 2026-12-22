@@ -256,11 +256,11 @@ export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 
             {/* 唇肉和牙都按「绕嘴一圈」摆：组里 +x 是从嘴心往外，−y 是往外吐，z 是沿圆周 */}
             {/* 唇肉互相叠着，交界处深浅差一点点，描边会碎成黑点，所以不描；牙自己有线 */}
             <Ink id={ink} weight={0} reach={3}>
-            {Array.from({ length: petals }, (_, i) => (
-              <group key={i} rotation={[0, (-i / petals) * Math.PI * 2, 0]}>
-                <mesh geometry={r.lips[i % 3]} material={r.skin} position={[maw.rim, i % 2 ? 0.12 : 0.36, 0]} scale={[stretch, lerp(1, 1.5, mouth), 1]} castShadow receiveShadow />
-              </group>
-            ))}
+              {Array.from({ length: petals }, (_, i) => (
+                <group key={i} rotation={[0, (-i / petals) * Math.PI * 2, 0]}>
+                  <mesh geometry={r.lips[i % 3]} material={r.skin} position={[maw.rim, i % 2 ? 0.12 : 0.36, 0]} scale={[stretch, lerp(1, 1.5, mouth), 1]} castShadow receiveShadow />
+                </group>
+              ))}
             </Ink>
             {rings.map((ring, k) => {
               const radius = inner + ring.radius * lerp(0.35, 1, mouth);
