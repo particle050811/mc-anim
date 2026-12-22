@@ -5,6 +5,11 @@ import { beatAt, filmSec } from '../../手书/节拍.ts';
 
 const cut = (bar: number, beat: number, basis: string) => ({ 在: { sec: beatAt(bar, beat) }, basis });
 
+const bank = '音效/雪傀儡泰坦/';
+const hit = (asset: string, name: string, sec: number, peakDb: number) => ({ asset: `${bank}${asset}`, name, 在: { sec }, peakDb });
+/** 漫行每拍一步：雪地到第 2 小节，之后踩在血肉上 */
+const walk: readonly (readonly [number, number, string])[] = [1, 2, 3, 4].flatMap((bar) => [1, 2, 3, 4].map((beat) => [bar, beat, `${bar < 3 ? 'block.snow.step' : 'biomancy.flesh_block.step'}.${beat}`] as const));
+
 export default defineSceneTimeline({
   scene: '1-风雪葬肉山',
   duration: filmSec,
@@ -45,5 +50,48 @@ export default defineSceneTimeline({
     snowMountain: cut(25, 1, 'S25 雪山'),
     filmEnd: { 在: { sec: filmSec }, basis: '风声收尾' },
   },
-  sound: [{ asset: '配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE', name: '主配乐', 在: 'filmStart', end: 'filmEnd', loudness: -15 }],
+  // 配乐是主角，音效只压在切点和重击上，比配乐低一截；风声从泰坦现身响到片尾，配乐收了它还在
+  sound: [
+    { asset: '配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE', name: '主配乐', 在: 'filmStart', end: 'filmEnd', loudness: -15 },
+    ...walk.map(([bar, beat, step], i) => hit(`${step}`, `脚步${i + 1}`, beatAt(bar, beat), i < 4 ? -19 : -16)),
+    hit('biomancy.entity.flesh_blob.ambient.2', '远处牛叫', beatAt(2, 3), -17),
+    hit('biomancy.entity.flesh_blob.ambient.1', '酸液池', beatAt(3, 2), -17),
+    hit('biomancy.entity.flesh_blob.growl', '肉畜低吼', beatAt(5), -9),
+    hit('biomancy.flesh_block.break.3', '大肉块张嘴', beatAt(6, 3), -9),
+    hit('biomancy.flesh_door.open.1', '同类歪头', beatAt(7), -12),
+    hit('biomancy.flesh_door.open.2', '肉墙裂缝', beatAt(8, 2), -9),
+    hit('entity.warden.sonic_boom.1', '巨眼睁开', beatAt(8, 3), -8),
+    hit('entity.warden.roar.1', '巨山现身', beatAt(9), -7),
+    hit('entity.snowball.throw', '甩出雪球', beatAt(11), -9),
+    hit('block.snow.break.2', '雪球打中', beatAt(11, 2), -10),
+    hit('biomancy.flesh_block.break.1', '血浪压下', beatAt(12), -9),
+    hit('entity.generic.explode.1', '血浪砸中', beatAt(12, 3), -5),
+    hit('entity.generic.eat.1', '第一口', beatAt(15), -9),
+    hit('entity.generic.eat.2', '第二口', beatAt(15, 3), -7),
+    hit('block.glass.break.1', '左眼亮', beatAt(16) + 0.12, -16),
+    hit('block.glass.break.2', '右眼亮', beatAt(16, 2), -14),
+    hit('entity.lightning_bolt.thunder.1', '泰坦现身', beatAt(17), -4),
+    { asset: `${bank}weather.rain.1`, name: '暴风', 在: { sec: beatAt(16, 4) }, end: 'filmEnd', 循环: true, 速率: 0.8, loudness: -27, fadeOutSec: 1.4 },
+    hit('entity.warden.roar.3', '两边对峙', beatAt(18, 2), -9),
+    hit('block.glass.break.3', '冰锥凝成', beatAt(18, 3), -9),
+    hit('entity.generic.explode.2', '冰锥扎进巨山', beatAt(19), -5),
+    hit('block.glass.break.1', '冰锥再进一截', beatAt(19, 2), -7),
+    hit('biomancy.flesh_block.hit.2', '触手缠住', beatAt(19, 3), -7),
+    hit('block.glass.break.2', '触手冻碎', beatAt(19, 4), -6),
+    hit('entity.generic.explode.3', '两浪对撞', beatAt(20), -4),
+    hit('block.snow.break.3', '雪浪压过去', beatAt(20, 2), -8),
+    hit('entity.warden.sonic_boom.2', '品红光束', beatAt(20, 3), -6),
+    hit('block.snow.break.4', '顶着往前', beatAt(20, 4), -8),
+    hit('item.totem.use', '雪阵展开', beatAt(21), -9),
+    hit('entity.lightning_bolt.thunder.2', '冰枪贯穿', beatAt(21, 3), -4),
+    hit('block.glass.break.3', '裂纹爬开', beatAt(21, 4), -8),
+    hit('entity.wither.spawn', '核心过载', beatAt(22), -9),
+    hit('entity.generic.explode.4', '炸断右臂', beatAt(22, 3), -3),
+    hit('block.snow.break.1', '晃了一下', beatAt(22, 4), -9),
+    hit('entity.warden.roar.5', '巨山又睁眼', beatAt(23), -10),
+    hit('block.snow.step.3', '倒向巨山', beatAt(23, 2), -9),
+    hit('block.glass.break.2', '霜爬上眼珠', beatAt(23, 4), -8),
+    hit('entity.lightning_bolt.thunder.3', '天塌', beatAt(24), -4),
+    hit('block.snow.break.4', '最后一条缝合上', beatAt(24, 4), -6),
+  ],
 });

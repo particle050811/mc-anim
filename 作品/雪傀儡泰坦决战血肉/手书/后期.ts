@@ -320,7 +320,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     for (let i = bloomLevels - 2; i >= 0; i--) {
       set(mats.bloomUp, 'tSrc').value = down[i]!.texture;
       set(mats.bloomUp, 'tSmall').value = source.texture;
-      set(mats.bloomUp, 'uMix').value = 0.62;
+      set(mats.bloomUp, 'uMix').value = 0.7;
       run(mats.bloomUp, up[i]!);
       source = up[i]!;
     }
