@@ -238,6 +238,7 @@ export const debugSwitches = [
   terrainDebug('按级着色', '每个区段按级别叠一种颜色', 'true 或 0～1 的不透明度'),
   terrainDebug('世界网格', '地形上按游戏坐标每隔这么多米画线', '间距（米）'),
   { name: '封面机位', kind: 'trial', purpose: '古城借刀各段整个换掉镜头（不晃），出封面、挑角度用', changesPicture: true, inFingerprint: false, readers: all, format: '{"位": [x,y,z], "看": [x,y,z], "镜"?: 毫米}（场景坐标）', keys: ['位', '看', '镜'], files: ['作品/应力转动/篇/古城寻卷/借刀/画面.tsx'] },
+  { name: '手书去雪', kind: 'trial', purpose: '雪傀儡泰坦的手书画布不画风雪：闪烁检测会把雪粒当成闪，去掉以后剩下的才是描边、远景真的在闪', changesPicture: true, inFingerprint: false, readers: all, format: 'true', files: ['作品/雪傀儡泰坦决战血肉/手书/后期.ts'] },
   terrainDebug('调试镜头', '只挪画面用的镜头，挑区段、定级别照原镜头', '{"位": [x,y,z], "看": [x,y,z]}', ['位', '看']),
   terrainDebug('加载视点', '挑区段、定级别改按这一点算，镜头不动', '{"位": [x,y,z], "远"?: 米}', ['位', '远'], true),
   { ...terrainDebug('切级日志', '每帧一行进终端：镜头离地、各级交界离镜头多远和俯角、和上一帧比换了级的区段（按游戏坐标）', 'true'), changesPicture: false },

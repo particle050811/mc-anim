@@ -4,6 +4,7 @@
 // 叠加遍在景深之后画，粒子自己带软边；辅助遍的深度贴图同时挂在叠加目标上，只当附件不采样。
 import * as THREE from 'three';
 import { sceneToThree } from '@engine/core/three换算.ts';
+import { trialParams } from '@engine/core/试看.ts';
 import type { Look } from './布光.ts';
 import { beatPhase, beatSec } from './节拍.ts';
 import { auxVariant, derivable, heaveUniforms, inkFade, lightUniforms, maxLamps, toneVariant, type InkTag } from './受光.ts';
@@ -47,6 +48,7 @@ const blownSec = (sec: number, surge: number) => {
   const f = beatPhase(sec);
   return sec + surge * 1.4 * beatSec * ((1 - Math.exp(-gustDecay * f)) / gustDecay - (f * (1 - Math.exp(-gustDecay))) / gustDecay);
 };
+const noStorm = trialParams<boolean>('手书去雪') === true;
 const applyStorm = (storm: Look['storm'], c: Uniforms, sec: number) => {
   c.uStorm!.value.set(storm?.density ?? 0, storm?.wind ?? 0, storm?.fall ?? 0, storm?.streak ?? 0);
   if (!storm) return;
@@ -240,7 +242,7 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     const shade = linear(look.shade.down, 1);
     c.uShade!.value.copy(shade.multiplyScalar(1 / Math.max(shade.x, shade.y, shade.z, 1e-3)));
     c.uFocus!.value.set(look.focus.dist, look.focus.depth, look.focus.blur > 0 ? 1 : 0, (look.focus.nearBlur ?? 0) > 0 ? 1 : 0);
-    applyStorm(look.storm, c, sec);
+    applyStorm(noStorm ? undefined : look.storm, c, sec);
     lampList.forEach((lamp, i) => ((c.uLampGlow!.value as number[])[i] = lamp.glow ?? 0));
     // 横风沿画面右方吹，压平到水平面；镜头俯仰不影响
     c.uStormRight!.value.set(1, 0, 0).applyMatrix3(toWorld.value).setY(0).normalize();
@@ -338,10 +340,13 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     blur(blurNear, ((look.focus.nearBlur ?? 0) * px) / 4);
     run(mats.focus, final);
 
-    restore = swap(scene, 'overlay');
-    gl.setRenderTarget(final);
-    gl.render(scene, camera);
-    restore();
+    // 冲击帧只留剪影：半透明的雪片、光效压成两色会变成一块块白药丸，这几帧不画
+    if (!look.impact?.on) {
+      restore = swap(scene, 'overlay');
+      gl.setRenderTarget(final);
+      gl.render(scene, camera);
+      restore();
+    }
 
     let source: THREE.WebGLRenderTarget = final;
     down.forEach((to, i) => {

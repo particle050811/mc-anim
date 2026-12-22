@@ -37,5 +37,5 @@ export const onMountain = (stage: StageName, angle: number, height: number, out 
 /** 把舞台上的点沿离轴的方向推到山面上，埋进去一点 */
 export const snapToMountain = (stage: StageName) => ([x, y, z]: V3): V3 => {
   const { base } = mountainOn(stage);
-  return onMountain(stage, deg(Math.atan2(y - base[1], x - base[0])), z - base[2], -1.2);
+  return onMountain(stage, deg(Math.atan2(y - base[1], x - base[0])), z - base[2], -2);
 };

@@ -4,6 +4,7 @@ import type { Crown } from './封雪.ts';
 import type { Cradle } from './形状.ts';
 
 type Rect = [number, number, number, number];
+type V3 = [number, number, number];
 /** 一批零星脉络（同模组里血肉生物死掉、浆果落地留下的脉络）：以 (x, z) 为心，在 inner～outer 的圆环里撒 count 处，越靠外越稀（按 (1 − t)^falloff 留） */
 export type Spill = {
   x: number; z: number; inner: number; outer: number; count: number;
@@ -23,11 +24,14 @@ export type Site = { name: string; near: Rect; rounds: number; randomSeed: numbe
 export type Focus = { x: number; z: number; radius: number; y: number; round: number };
 /** 封山（封雪.ts）：盖哪一处的肉山、积雪多厚、雪面起伏的种子，和雪里埋着的头 */
 export type SnowDecl = { pack: string; site: string; depth: number; seed: number; crown: Crown };
+/** 烘之前清成空气的一小块（两端都含）：地形生成器留下的悬空石头、取样块边上切断的半棵树 */
+export type ClearBox = { from: V3; to: V3 };
 export type FleshDecl = {
   pack: string;
   /** SeedGen 取远处地表的两角（两端都含），各处真实区块都在里面 */
   far: Rect;
   sites: Site[];
+  clear: ClearBox[];
   /** 不写就只烘肉山包 */
   snow?: SnowDecl;
 };
@@ -127,8 +131,14 @@ export const parseFlesh = (raw: unknown, packs: readonly string[]): FleshDecl | 
       if (a.near[0] <= b.near[2] && b.near[0] <= a.near[2] && a.near[1] <= b.near[3] && b.near[1] <= a.near[3]) throw new Error(`flesh.site「${a.name}」和「${b.name}」的 near 重叠了`);
     }
   });
+  const clear = list(d, 'clear', 'flesh').map((raw, i): ClearBox => {
+    const { from, to } = raw as ClearBox;
+    if (![from, to].every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isInteger)) || from.some((v, k) => v > to[k]!)) throw new Error(`flesh.clear 第 ${i + 1} 块要写 from、to 两角 [x, y, z]，小的在前`);
+    if (from[0] < far[0] || from[2] < far[1] || to[0] > far[2] || to[2] > far[3]) throw new Error(`flesh.clear 第 ${i + 1} 块不在 flesh.far 里面`);
+    return { from, to };
+  });
   const pack = packName(d, 'flesh');
-  if (d.snow === undefined) return { pack, far, sites };
+  if (d.snow === undefined) return { pack, far, sites, clear };
   const s = d.snow as Raw, w = 'flesh.snow', c = (s.crown ?? {}) as Raw, cw = 'flesh.snow.crown';
   const snow: SnowDecl = {
     pack: packName(s, w), site: String(s.site), depth: num(s, 'depth', w, 7), seed: int(s, 'seed', w, 1),
@@ -136,7 +146,7 @@ export const parseFlesh = (raw: unknown, packs: readonly string[]): FleshDecl | 
   };
   if (snow.pack === pack) throw new Error('flesh.snow.pack 要是另一个包');
   if (!sites.some((x) => x.name === snow.site)) throw new Error(`flesh.snow.site 没有这一处：${snow.site}`);
-  return { pack, far, sites, snow };
+  return { pack, far, sites, clear, snow };
 };
 
 /** 适配器读的 flesh/job.json（sourcing/flesh/Job.java 照这个字段名） */

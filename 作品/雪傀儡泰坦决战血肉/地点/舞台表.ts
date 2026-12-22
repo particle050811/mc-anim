@@ -11,8 +11,8 @@ export const fleshLand: TerrainUse = { pack: '雪谷血肉', far: 460, heightRan
 /** 封山以后的雪山 */
 export const snowLand: TerrainUse = { pack: '雪谷封山', far: 460, heightRange: [-16, 240] };
 
-/** 血肉巨山（场景坐标，没摆动时）：山脚中心；seat 是獠牙冠坐的那一层；crown 是巨眼中心 */
-export const mountain = { base: spots.base, seat: spots.crown, crown: [spots.crown[0], spots.crown[1], spots.crown[2] + 15.5] as V3 };
+/** 血肉巨山（场景坐标，没摆动时）：山脚中心；seat 是獠牙冠的底（埋进坐面一米半）；crown 是巨眼中心 */
+export const mountain = { base: spots.base, seat: [spots.crown[0], spots.crown[1], spots.crown[2] - 2.5] as V3, crown: [spots.crown[0], spots.crown[1], spots.crown[2] + 13] as V3 };
 export { wideKnoll } from './选点.ts';
 /** 血浪（S12）：站在决战那片平地上，面朝巨山，前面七十米开阔，浪从山那边压过来 */
 const wave: Stage = { at: spotStages.battle.at, heading: spotStages.battle.heading - 90 };
