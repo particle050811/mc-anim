@@ -318,9 +318,9 @@ void main() {
 /** 可分离高斯（九次双线性取样），通用：景深、描边暗晕 */
 export const gaussShader = /* glsl */ `
 precision highp float;
-uniform sampler2D tSrc; uniform vec2 uStep; uniform float uSigma;
+uniform sampler2D tSrc; uniform vec2 uStep; uniform float uSigma; uniform vec2 uTarget; // uTarget：目标图的像素数，可以比源图小；步长按源图像素
 void main() {
-  vec2 size = vec2( textureSize( tSrc, 0 ) ), uv = gl_FragCoord.xy / size, s = uStep / size;
+  vec2 uv = gl_FragCoord.xy / uTarget, s = uStep / vec2( textureSize( tSrc, 0 ) );
   vec4 sum = texture2D( tSrc, uv ); float w = 1.0;
   for ( int i = 1; i <= 8; i ++ ) {
     float x = float( i ) * 2.0 - 0.5, r = uSigma / 6.0;
@@ -368,8 +368,26 @@ precision highp float;
 uniform sampler2D tSrc; uniform sampler2D tBloom;
 uniform vec3 uBloom; uniform float uExposure; uniform float uContrast; uniform float uSaturation;
 uniform vec3 uShadowTint; uniform vec3 uLightTint; uniform float uVignette; uniform float uAberration; uniform float uBlack;
+uniform vec4 uRays; uniform vec4 uRaysColor; // 汇聚点 xy、里圈半径、种子；颜色、量
 uniform vec4 uFlash; uniform vec4 uImpact; uniform vec3 uImpactLight; uniform vec3 uImpactDark; uniform float uAspect;
 vec3 toSrgb( vec3 c ) { return mix( c * 12.92, 1.055 * pow( max( c, vec3( 0.0 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( vec3( 0.0031308 ), c ) ); }
+float rh( float x ) { return fract( sin( x * 127.1 + uRays.w * 17.3 ) * 43758.5453 ); }
+// 速度线：绕汇聚点分 150 份，每份一根从边上往里收尖的线
+float raysAt( vec2 uv ) {
+  vec2 d = ( uv - uRays.xy ) * vec2( uAspect, 1.0 );
+  float r = length( d ), a = atan( d.y, d.x ) / 6.2831853 * 150.0;
+  float line = 0.0;
+  for ( int i = - 1; i <= 1; i ++ ) {
+    float id = mod( floor( a ) + float( i ), 150.0 );
+    if ( rh( id ) < 0.42 ) continue;
+    float start = uRays.z * ( 0.75 + 0.9 * rh( id + 0.37 ) );
+    float width = ( 0.10 + 0.42 * rh( id + 0.71 ) ) * smoothstep( start, start + 0.75, r );
+    float off = abs( a - floor( a ) - float( i ) - 0.5 - 0.6 * ( rh( id + 0.13 ) - 0.5 ) );
+    float soft = 150.0 / 6.2831853 / max( r, 0.05 ) / float( textureSize( tSrc, 0 ).y ) * 1.2;
+    line = max( line, smoothstep( width + soft, width - soft, off ) * step( start, r ) );
+  }
+  return line;
+}
 vec3 shoulder( vec3 x ) { vec3 k = max( x - 0.72, vec3( 0.0 ) ); return min( x, vec3( 0.72 ) ) + 0.28 * ( 1.0 - exp( - k / 0.36 ) ); }
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2( textureSize( tSrc, 0 ) ), c = uv - 0.5;
@@ -388,6 +406,7 @@ void main() {
     float e = smoothstep( uImpact.y - 0.015, uImpact.y + 0.015, l );
     s = mix( s, mix( uImpactDark, uImpactLight, uImpact.z > 0.5 ? 1.0 - e : e ), uImpact.x );
   } else s *= vig;
+  if ( uRaysColor.a > 0.0 ) s = mix( s, uRaysColor.rgb, uRaysColor.a * raysAt( uv ) );
   s = mix( s, uFlash.rgb * mix( vig, 1.0, 0.35 ), uFlash.a );
   gl_FragColor = vec4( clamp( s * ( 1.0 - uBlack ), 0.0, 1.0 ), 1.0 );
 }`;

@@ -1,0 +1,8 @@
+// 漫行（S01～S04）：一小节一镜，雪原越走越脏。
+import { windowSeg } from '@engine/段/窗口段.ts';
+import timeline from '../../场/1-风雪葬肉山/时间线.ts';
+import { packsOf } from '../../手书/镜头.ts';
+import soundTable from './声音表.生成.ts';
+import { shots } from './镜头表.ts';
+
+export default windowSeg(timeline, { start: 'filmStart', end: 'fleshHerd', terrain: packsOf(shots), soundTable, sound: () => [] });

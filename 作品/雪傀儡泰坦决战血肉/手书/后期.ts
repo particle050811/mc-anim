@@ -112,13 +112,13 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
       uOcc: num(), uInk: v3(), uCrease: num(), uHalo: num(), uToWorld: toWorld, uEye: eye, uShade: v3(), uFocus: v4(), uStorm: v4(), uStormColor: v3(), uStormRight: v3(), uStormFog: v4(), uStormGust: v4(), uStormDeep: v3(), uStormEye: v4(), uStormSpin: v4(), uSec: num(),
     }),
     focusDown: quadPass(focusDownShader, { tSrc: tex(composed), uNear: { value: false } }),
-    gauss: quadPass(gaussShader, { tSrc: tex(null), uStep: v2(), uSigma: num(1) }),
+    gauss: quadPass(gaussShader, { tSrc: tex(null), uStep: v2(), uSigma: num(1), uTarget: v2() }),
     focus: quadPass(focusShader, { tSrc: tex(composed), tFar: tex(blurFar[0]!), tNear: tex(blurNear[0]!) }),
     bloomDown: quadPass(bloomDownShader, { tSrc: tex(null), uFirst: { value: false }, uThreshold: num(1) }),
     bloomUp: quadPass(bloomUpShader, { tSrc: tex(null), tSmall: tex(null), uMix: num(0.6) }),
     grade: quadPass(gradeShader, {
       tSrc: tex(final), tBloom: tex(up[0]!), uBloom: v3(), uExposure: num(1), uContrast: num(1), uSaturation: num(1), uShadowTint: v3(), uLightTint: v3(), uVignette: num(), uAberration: num(), uBlack: num(),
-      uFlash: v4(), uImpact: v4(), uImpactLight: v3(), uImpactDark: v3(), uAspect: num(W / H),
+      uRays: v4(), uRaysColor: v4(), uFlash: v4(), uImpact: v4(), uImpactLight: v3(), uImpactDark: v3(), uAspect: num(W / H),
     }),
   };
   const skyMaterial = quadPass(skyShader, {
@@ -193,7 +193,11 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
       u.hdLamp.value[i]!.set(c.x, c.y, c.z, lamp.wrap ?? 0.25);
     });
     const d = look.dapple;
-    u.hdDapple.value.set(d?.amount ?? 0, d?.scale ?? 1, d?.edge ?? 0, d?.edge === undefined ? 0 : (d.soft ?? 1));
+    u.hdDapple.value.set(d?.amount ?? 0, d?.scale ?? 1, d?.edge?.soft ?? 0);
+    if (d?.edge) {
+      u.hdDappleAt.value.copy(sceneToThree(d.edge.at));
+      u.hdDappleDir.value.copy(sceneToThree(d.edge.dir)).normalize();
+    }
     linear(look.fog.color, look.fog.strength, u.hdFog.value);
     u.hdFogRange.value.set(look.fog.near, look.fog.far, look.fog.max);
     u.hdFogLow.value.set(look.fog.low?.base ?? 0, look.fog.low?.height ?? 1, look.fog.low?.density ?? 0);
@@ -245,6 +249,12 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     g.uBlack!.value = look.grade.black;
     const flash = plain(look.flash?.color ?? '#ffffff', new THREE.Vector3());
     g.uFlash!.value.set(flash.x, flash.y, flash.z, look.flash?.amount ?? 0);
+    const rays = look.rays;
+    if (rays) {
+      const c = plain(rays.color, new THREE.Vector3());
+      g.uRays!.value.set(rays.center[0], 1 - rays.center[1], rays.inner, rays.seed);
+      g.uRaysColor!.value.set(c.x, c.y, c.z, rays.amount);
+    } else g.uRaysColor!.value.set(0, 0, 0, 0);
     const impact = look.impact;
     g.uImpact!.value.set(impact?.on ?? 0, Math.abs(impact?.threshold ?? 0.5), (impact?.threshold ?? 0) < 0 ? 1 : 0, 0);
     plain(impact?.light ?? '#ffffff', g.uImpactLight!.value);
@@ -252,14 +262,17 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     set(mats.bloomDown, 'uThreshold').value = look.bloom.threshold;
   };
 
+  // σ 按源图像素
+  const gauss = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, stepX: number, stepY: number, sigma: number) => {
+    set(mats.gauss, 'tSrc').value = from.texture;
+    set(mats.gauss, 'uStep').value.set(stepX, stepY);
+    set(mats.gauss, 'uSigma').value = Math.max(0.01, sigma);
+    set(mats.gauss, 'uTarget').value.set(to.width, to.height);
+    run(mats.gauss, to);
+  };
   const blur = (pair: THREE.WebGLRenderTarget[], sigma: number) => {
-    set(mats.gauss, 'uSigma').value = sigma;
-    set(mats.gauss, 'tSrc').value = pair[0]!.texture;
-    set(mats.gauss, 'uStep').value.set(1, 0);
-    run(mats.gauss, pair[1]!);
-    set(mats.gauss, 'tSrc').value = pair[1]!.texture;
-    set(mats.gauss, 'uStep').value.set(0, 1);
-    run(mats.gauss, pair[0]!);
+    gauss(pair[0]!, pair[1]!, 1, 0, sigma);
+    gauss(pair[1]!, pair[0]!, 0, 1, sigma);
   };
 
   const render = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, look: Look, sec: number) => {
@@ -300,24 +313,18 @@ export const createHandPipeline = (gl: THREE.WebGLRenderer) => {
     set(mats.spread, 'tSeed').value = spread.texture;
     set(mats.spread, 'uFinal').value = true;
     run(mats.spread, ink);
-    // 暗晕：描边缩小后糊开
-    set(mats.gauss, 'uSigma').value = 1.5 * px;
-    set(mats.gauss, 'tSrc').value = ink.texture;
-    set(mats.gauss, 'uStep').value.set(4, 0);
-    run(mats.gauss, halo[1]!);
-    set(mats.gauss, 'uSigma').value = 2.2 * px;
-    set(mats.gauss, 'tSrc').value = halo[1]!.texture;
-    set(mats.gauss, 'uStep').value.set(0, 1);
-    run(mats.gauss, halo[0]!);
+    // 暗晕：描边缩到四分之一再糊开，约 9 个 1080P 像素宽
+    gauss(ink, halo[1]!, 1, 0, 9 * px);
+    gauss(halo[1]!, halo[0]!, 0, 1, (9 * px) / 4);
 
     run(mats.compose, composed);
     // 虚焦在四分之一分辨率上做，σ 按 1080P 像素给
     set(mats.focusDown, 'uNear').value = false;
     run(mats.focusDown, blurFar[0]!);
-    blur(blurFar, Math.max(0.01, (look.focus.blur * px) / 4));
+    blur(blurFar, (look.focus.blur * px) / 4);
     set(mats.focusDown, 'uNear').value = true;
     run(mats.focusDown, blurNear[0]!);
-    blur(blurNear, Math.max(0.01, ((look.focus.nearBlur ?? 0) * px) / 4));
+    blur(blurNear, ((look.focus.nearBlur ?? 0) * px) / 4);
     run(mats.focus, final);
 
     restore = swap(scene, 'overlay');

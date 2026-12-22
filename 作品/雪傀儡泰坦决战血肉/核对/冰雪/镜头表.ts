@@ -1,48 +1,34 @@
-// 核对-冰雪 的视图：机位、布光照分镜定。每个视图从整拍起，摆动的左右、拍点和成片里一样；成片拿去用时把 frame 里的机位搬走，坐标原点换成泰坦或巨山的位置。
+// 核对-冰雪 的视图：机位、布光直接取成片各镜的 frame，按分镜先后接起来，每镜从整拍起，摆动左右、拍点和成片一样。
+// 地形包还没定，都用替身地面（terrain 给 null）；成片时间换算在 filmClock，组件拿到的 film 就是全片秒。
 import { beatAt, beatSec } from '../../手书/节拍.ts';
-import { mixLook, stormNight, type Look } from '../../手书/布光.ts';
-import type { Shot, ShotFrame, ShotClock } from '../../手书/镜头.ts';
+import type { Shot, ShotClock } from '../../手书/镜头.ts';
+import s01 from '../../镜头/S01-净雪/镜头.ts';
+import s03 from '../../镜头/S03-侵蚀/镜头.ts';
+import s17 from '../../镜头/S17-泰坦/镜头.ts';
+import s18a from '../../镜头/S18a-对峙/镜头.ts';
+import s18b from '../../镜头/S18b-环冰/镜头.ts';
+import s19a from '../../镜头/S19a-扎满/镜头.ts';
+import s20a from '../../镜头/S20a-对撞/镜头.ts';
+import s21a from '../../镜头/S21a-雪阵/镜头.ts';
+import s21b from '../../镜头/S21b-贯穿/镜头.ts';
+import s22b from '../../镜头/S22b-炸断/镜头.ts';
+import s24a from '../../镜头/S24a-天塌/镜头.ts';
+import s24b from '../../镜头/S24b-埋葬/镜头.ts';
 
-type View = { key: string; beats: number; frame: (clock: ShotClock) => ShotFrame };
+const source: readonly Shot[] = [s01, s03, s17, s18a, s18b, s19a, s20a, s21a, s21b, s22b, s24a, s24b];
 
-/** 决战底色：深蓝夜，主光从左后上方来，雪面近白；血肉一侧的红光压低 */
-const night: Look = mixLook(stormNight, {
-  sky: { top: '#071026', horizon: '#2b4f94', bottom: '#142143', spread: 0.6 },
-  sun: { dir: [-0.62, -0.42, 0.66], color: '#e2f1ff', strength: 1.0 },
-  shade: { up: '#3b66c8', down: '#232c6a', strength: 0.4 },
-  kick: { dir: [0.9, 0.1, 0.1], color: '#ff2f57', strength: 0.12 },
-  fog: { color: '#28467f', strength: 0.8, near: 60, far: 520, max: 0.7 },
-  storm: { density: 1, wind: 26, fall: 9, color: '#cfe4ff', strength: 0.85, streak: 1 },
-  // 风雪在合成里画，跟着背景一起虚，雪粒就糊了：暴雪的镜头不开景深
-  focus: { blur: 0 },
-});
-
-const views: readonly View[] = [
-  {
-    key: 'S18a',
-    beats: 2,
-    frame: () => ({
-      cam: { pos: [0, -88, 9], tgt: [0, 0, 24.5], lens: 24 },
-      look: mixLook(night, { storm: { clear: 100, reach: 420, veil: 0.8 }, lamps: [{ pos: [75, 172, 138], radius: 150, color: '#ff3fd0', strength: 5, wrap: 0.3 }] }),
-      far: 1400,
-    }),
-  },
-  {
-    key: 'S18b',
-    beats: 2,
-    frame: () => ({
-      cam: { pos: [12, -92, 13], tgt: [14, 0, 30], lens: 28 },
-      look: mixLook(night, { storm: { clear: 125 } }),
-      far: 1400,
-    }),
-  },
-];
-
-let at = beatAt(1);
-const starts = views.map((v) => {
+let at = 0;
+const pieces = source.map((shot) => {
   const start = at;
-  at += v.beats * beatSec;
-  return start;
+  // 第一镜带着配乐前的 0.264 秒，之后每镜都是整拍
+  at += Math.round((shot.end - beatAt(1) - Math.max(0, shot.start - beatAt(1))) / beatSec) * beatSec + (start === 0 ? beatAt(1) : 0);
+  return { shot, start, end: at };
 });
 export const checkEnd = at;
-export const checkShots: readonly Shot[] = views.map((v, i) => ({ key: v.key, start: i === 0 ? 0 : starts[i]!, end: starts[i]! + v.beats * beatSec, terrain: null, frame: v.frame }));
+
+/** 核对段里的时钟 → 那一镜在成片里的时钟 */
+export const filmClock = (key: string, clock: ShotClock): ShotClock => {
+  const { shot } = pieces.find((p) => p.shot.key === key)!;
+  return { ...clock, film: shot.start + clock.sec };
+};
+export const checkShots: readonly Shot[] = pieces.map(({ shot, start, end }) => ({ ...shot, start, end, terrain: null, frame: (clock) => shot.frame(filmClock(shot.key, clock)) }));
