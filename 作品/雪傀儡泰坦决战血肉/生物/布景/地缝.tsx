@@ -119,6 +119,7 @@ const sprouts: readonly Sprout[] = [
 ];
 /** 从肉壁上垂下来的筋：起点、几节 */
 const cords: readonly (readonly [number, number, number, number])[] = [[-2.1, 1.2, 2.6, 7], [-2.5, 2.8, 3.2, 9], [-1.9, 4.2, 3.4, 8], [0.7, 3.6, 3.5, 6], [-2.2, -0.9, 2.5, 5], [1.4, 5.4, 3.3, 7]];
+const powder = new THREE.Color('#f4f9ff');
 const cordColors = ['#3d0b1a', '#5d162b', '#8a2a44'].map((c) => new THREE.Color(c));
 
 export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film, frame }) => {
@@ -158,15 +159,42 @@ export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film,
  * 主角歪倒在雪堆里：整只往画面右边翻过去，枕着右边那堆雪，下半身埋住。twitch 那一拍头动一下（分镜第 3 拍）。
  * 角色组件的 roll 是脚不动、逐节歪，倒不下去，所以在外面整只转。
  */
+/** 头抬起来多少 0～1：拍上猛地一抬，撑住抖几下，又塌回去一半 */
+export const headLift = (film: number, twitch: number) => {
+  const t = Math.max(0, film - twitch);
+  return smoothstep(0, 0.09, t) * (1 - 0.5 * smoothstep(0.5, 0.85, t)) + 0.14 * Math.exp(-5 * t) * Math.sin(t * 38);
+};
 export const FallenHero: React.FC<{ film: number; twitch: number }> = ({ film, twitch }) => {
-  const t = film - twitch;
-  const jerk = smoothstep(0, 0.14, t) * (0.4 + 0.6 * Math.exp(-3.2 * t) * Math.cos(t * 11));
+  const jerk = headLift(film, twitch);
   const breath = 0.6 * Math.sin((beatsAt(film) / 4) * Math.PI);
-  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [2, 6 + breath, 12 - 14 * jerk], pitch: [-3, 3, 12 - 12 * jerk], headYaw: -8 + 8 * jerk, left: { raise: 6, swing: 62 }, right: { raise: -48 + 3 * jerk, swing: 30 } };
+  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = { roll: [2, 6 + breath - 5 * jerk, 14 - 34 * jerk], pitch: [-3, 3 - 3 * jerk, 14 - 26 * jerk], headYaw: -8 + 16 * jerk, left: { raise: 6, swing: 62 - 14 * jerk }, right: { raise: -48 + 40 * jerk, swing: 30 } };
   return (
     <group position={[-0.3, 0.02, 0.04]} rotation={[0, rad(56), 0]}>
       <SnowGolem at={[-0.34, 0, 0]} yaw={16} pose={pose} hurt={{ crack: true, bite: true }} />
     </group>
+  );
+};
+/** 头一抬，积在南瓜和肩上的雪扑簌簌掉下来 */
+export const ShakenSnow: React.FC<{ film: number; twitch: number }> = ({ film, twitch }) => {
+  const t = film - twitch;
+  if (t < 0 || t > 0.9) return null;
+  const turn = new THREE.Quaternion(), axis = new THREE.Vector3();
+  return (
+    <Ink id={6} weight={0.5} reach={1.5}>
+      <Swarm
+        max={46}
+        write={(put) => {
+          for (let i = 0; i < 46; i++) {
+            const r = (k: number) => hash2(i, 733, k), late = 0.12 * r(1), s = t - late;
+            if (s < 0) continue;
+            const p = [0.72 + (r(2) - 0.5) * 0.75 + (r(3) - 0.35) * 0.9 * s, -0.12 + (r(4) - 0.5) * 0.6 - 0.7 * r(5) * s, 1.32 - 0.25 * r(6) + (0.5 + 1.1 * r(7)) * s - 4.6 * s * s];
+            if (p[2]! < 0.35) continue;
+            axis.set(r(8) - 0.5, r(9) - 0.5, r(10) - 0.5).normalize();
+            put(p, lerp(0.025, 0.075, r(11) ** 2), powder, turn.setFromAxisAngle(axis, 6 * r(12) + 7 * s));
+          }
+        }}
+      />
+    </Ink>
   );
 };
 /** 半颗心一闪一闪用的节奏：0～1 */

@@ -3,7 +3,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
 import { mixLook, type Lamp, type Look } from '../手书/布光.ts';
-import { beatPulse, hitPulse } from '../手书/节拍.ts';
+import { beatPulse, beatSec, hitPulse } from '../手书/节拍.ts';
 
 // ---------- 漫行 ----------
 /** S02～S04：焦点在 4.3 米、前后 1.8 米清楚，描边到 5 米起就收、8 米收没，虚掉的地形、树、牛才不带黑线 */
@@ -60,19 +60,36 @@ export const giantBlobLamp = (at: V3, yaw: number, scale: number, mouth: number,
   return { pos: [at[0] - reach * Math.sin(a), at[1] + reach * Math.cos(a), at[2] + maw.z * scale], radius: 6.5 * scale, color: '#ff2430', strength: (0.5 + 2.2 * mouth) * (0.8 + 0.4 * beatPulse(film, 3)), wrap: 0.35 };
 };
 /** 大肉块站的地方 */
-export const giantAt: V3 = [0.35, 25, 0];
-/** S06 大肉块的嘴：前两拍半张着跟着喘、看得见牙，openAt 那一拍张开，冲过头一点再回来 */
+export const giantAt: V3 = [0.25, 19.5, 0];
+/** S06 大肉块的嘴：前两拍半张着跟着喘、看得见牙；openAt 前先抿一下，那一拍猛地张开，冲过头再回来，第 4 拍又撑一下 */
 export const giantMouth = (film: number, openAt: number) => {
-  const wait = 0.27 + 0.06 * Math.sin((film - openAt) * 4.8);
-  const k = smoothstep(openAt - 0.16, openAt + 0.03, film);
-  return clamp01(lerp(wait, 0.94, k) + 0.06 * hitPulse(film, openAt, 0.25));
+  const wait = (0.27 + 0.06 * Math.sin((film - openAt) * 4.8)) * (1 - 0.75 * smoothstep(openAt - 0.34, openAt - 0.12, film));
+  const k = smoothstep(openAt - 0.07, openAt + 0.04, film);
+  return clamp01(lerp(wait, 0.88, k) + 0.12 * hitPulse(film, openAt, 0.22) + 0.1 * hitPulse(film, openAt + beatSec, 0.2));
 };
-/** S06：正面一盏暗红把大肉块的牙和唇肉照出来，喉咙里那盏也在里头 */
-export const lightGiant = (look: Look, film: number, openAt: number): Look =>
-  mixLook(look, {
+/** 张嘴时整块往前扑：先往后缩，再扑过头 */
+export const giantLean = (film: number, openAt: number) => {
+  const t = film - openAt;
+  return -0.05 * smoothstep(-0.34, -0.12, t) + 0.17 * smoothstep(-0.1, 0.05, t) + 0.07 * hitPulse(film, openAt, 0.16) + 0.05 * hitPulse(film, openAt + beatSec, 0.16);
+};
+/** S06：正面一盏暗红把大肉块的牙和唇肉照出来，喉咙里那盏也在里头。张嘴以后主角身上的白光收一截，全画面最亮的是那张嘴 */
+export const lightGiant = (look: Look, film: number, openAt: number): Look => {
+  const mouth = giantMouth(film, openAt), roar = smoothstep(openAt - 0.05, openAt + 0.05, film), hit = hitPulse(film, openAt, 0.2);
+  return mixLook(look, {
     ...cold,
-    lamps: [...(look.lamps ?? []), giantBlobLamp(giantAt, 0, 1, giantMouth(film, openAt), film), { pos: [-3, 11.5, 9.5], radius: 21, color: '#ff8a7a', strength: 1.35 * (0.9 + 0.2 * beatPulse(film, 3)), wrap: 0.1 }, { pos: [7.5, 6, 3], radius: 9, color: '#ff2230', strength: 1.2, wrap: 0.05 }],
+    // 二十米外的大肉块不能被压黑，远处的墙还是黑的
+    fog: { color: '#10040a', near: 17, far: 62, max: 0.93 },
+    focus: { dist: 13, depth: 11, blur: 5 },
+    lamps: [
+      ...(look.lamps ?? []).map((lamp) => ({ ...lamp, strength: lamp.strength * (1 - 0.3 * roar) })),
+      { ...giantBlobLamp(giantAt, 0, 1, mouth, film), strength: 0.6 + 4.2 * mouth ** 2 + 2.5 * hit, color: '#ff4a34' },
+      { pos: [giantAt[0] - 3, giantAt[1] - 12.5, 9.5], radius: 21, color: '#ff8a7a', strength: 1.5 * (0.9 + 0.2 * beatPulse(film, 3)), wrap: 0.1 },
+      // 嘴里的光泼到谷底，照亮两边肉块朝里的面
+      { pos: [0.2, 9, 3.4], radius: 11, color: '#ff3a26', strength: 0.5 + 2.4 * roar + 1.8 * hit, wrap: 0.1 },
+      { pos: [7.5, 6, 4], radius: 9, color: '#ff2230', strength: 1.2, wrap: 0.05 },
+    ],
   });
+};
 
 // ---------- 地缝 ----------
 /** S13：天光落地弹起来的一团冷光照出两边的墙，尽头的一线天在后面勾边。加 3 盏 */

@@ -2,14 +2,14 @@
 import { clamp01 } from '@engine/core/数学.ts';
 import { mixLook, redDark } from '../../手书/布光.ts';
 import { flashIn, liveCam } from '../../手书/卡点.ts';
-import { beatAt, beatSec } from '../../手书/节拍.ts';
+import { beatAt, beatSec, hitPulse } from '../../手书/节拍.ts';
 import { defineShot } from '../../手书/镜头.ts';
 import { lightEating } from '../../生物/补光.ts';
 
-/** 南瓜里的光：第一口 0.35，第二口 0.75，第 4 拍冲到 1 */
+/** 南瓜里的光：第一口 0.26，第二口一下冲过 1 再落到 0.8，第 4 拍涨到 1.1 */
 export const innerGlow = (film: number) => {
-  const first = clamp01((film - beatAt(15, 1)) / 0.12), second = clamp01((film - beatAt(15, 3)) / 0.12), last = clamp01((film - beatAt(15, 4)) / beatSec);
-  return 0.35 * first + 0.4 * second + 0.25 * last;
+  const first = clamp01((film - beatAt(15, 1)) / 0.1), second = clamp01((film - beatAt(15, 3)) / 0.05), last = clamp01((film - beatAt(15, 4)) / beatSec);
+  return 0.26 * first + 0.54 * second + 0.5 * hitPulse(film, beatAt(15, 3), 0.16) + 0.3 * last;
 };
 
 export default defineShot({
@@ -19,9 +19,11 @@ export default defineShot({
   terrain: null,
   frame: (clock) => {
     const g = innerGlow(clock.film);
-    const rise = clamp01((clock.film - beatAt(15, 4)) / beatSec);
+    const rise = clamp01((clock.film - beatAt(15, 4)) / beatSec), crunch = hitPulse(clock.film, beatAt(15, 3), 0.14);
+    const cam = liveCam({ pos: [0.55, -1.9, 1.52], tgt: [0.32, 0, 1.55], lens: 46 }, clock.k, clock.film, { punch: 0.02, push: 0.14, hits: [beatAt(15, 1)], shake: 0.008 });
     return {
-      cam: liveCam({ pos: [0.55, -1.9, 1.52], tgt: [0.32, 0, 1.55], lens: 46 }, clock.k, clock.film, { punch: 0.02, push: 0.14, hits: [beatAt(15, 1), beatAt(15, 3)], shake: 0.012 }),
+      // 第二口镜头跟着猛一震、往里一冲
+      cam: { ...liveCam(cam, 0, clock.film, { punch: 0, push: 0, hits: [beatAt(15, 3)], shake: 0.034, shakeSec: 0.2 }), lens: cam.lens * (1 + 0.1 * crunch) },
       look: mixLook(
         flashIn(
           lightEating(mixLook(redDark, {
@@ -35,7 +37,7 @@ export default defineShot({
           clock.sec,
           { hold: 0.03, fade: 0.2, peak: 0.7 },
         ),
-        { flash: { amount: rise ** 2.4, color: '#f2fff6' }, grade: { exposure: 1 + 1.2 * rise } },
+        { flash: { amount: Math.max(rise ** 2.4, clock.film >= beatAt(15, 3) ? 0.75 * crunch ** 3 : 0, clock.sec < 0.6 ? 0.7 * Math.max(0, 1 - clock.sec / 0.25) ** 2 : 0), color: '#f2fff6' }, grade: { exposure: 1 + 1.2 * rise + 0.35 * crunch } },
       ),
       near: 0.05,
     };

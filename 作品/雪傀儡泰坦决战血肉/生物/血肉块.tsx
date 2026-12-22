@@ -189,7 +189,7 @@ const gullet = () => {
     const r = Math.hypot(i + 0.5, k + 0.5);
     if (r > 9) continue;
     const n = hash2(i, k, 5), hot = clamp01(1.1 - r / 9 + 0.3 * (n - 0.5));
-    v.set(i, Math.round(hot * -2), k, blendHex(0x3a0510, 0xff3a3a, hot), 0.15 + 1.5 * hot ** 2);
+    v.set(i, Math.round(hot * -2), k, blendHex(blendHex(0x3a0510, 0xff3a2a, Math.min(1, hot * 1.25)), 0xffd2a0, clamp01((hot - 0.62) / 0.4)), 0.15 + 1.5 * hot ** 2);
   }
   return v.geometry(0.25);
 };
@@ -228,12 +228,14 @@ export type GiantBlobProps = {
   mouth?: number;
   groove?: number;
   flip?: boolean;
+  /** 往前扑：每高 1 米往正面多探出几米 */
+  lean?: number;
   /** 喉咙里透出来的红光，1 = 平常 */
   throat?: number;
   ink?: number;
 };
 
-export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 1, film, mouth = 0, groove = 1, flip = false, throat = 1, ink = 14 }) => {
+export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 1, film, mouth = 0, groove = 1, flip = false, lean = 0, throat = 1, ink = 14 }) => {
   const r = useMemo(() => (giant ??= giantResources()), []);
   const glow = useMemo(() => makeGlowMaterial(), []);
   useEffect(() => () => glow.material.dispose(), [glow]);
@@ -242,7 +244,7 @@ export const GiantFleshBlob: React.FC<GiantBlobProps> = ({ at, yaw = 0, scale = 
   const q = 1 + beatSquash(film, 0.055 * groove) + 0.02 * (1 - Math.min(1, Math.abs(s)));
   const w = 1 / Math.sqrt(q);
   // 顶上比底下多走出去的距离：十米高晃 ±0.7 米
-  const jelly = new THREE.Matrix4().set(w, 0, 0.07 * s, 0, 0, w, 0, 0, 0, 0, q, 0, 0, 0, 0, 1);
+  const jelly = new THREE.Matrix4().set(w, 0, 0.07 * s, 0, 0, w, -lean, 0, 0, 0, q, 0, 0, 0, 0, 1);
   const inner = lerp(maw.shut, maw.open, mouth);
   const stretch = (maw.rim - inner) / (lipLength * lipCell);
   const chew = sway(film, { delay: 0.05, flip: !flip }) * groove;

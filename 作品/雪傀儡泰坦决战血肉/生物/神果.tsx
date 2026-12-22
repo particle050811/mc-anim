@@ -229,7 +229,7 @@ const burstColors: Record<FruitKind, readonly THREE.Color[]> = {
   malgrum: ['#fff0ff', '#ff86f0', '#ee3fe8', '#b12bff'].map((c) => new THREE.Color(c)),
 };
 /** 咬下去那一下溅出来的汁：hit 是全片秒。小方块沿抛物线飞，边飞边缩；头几帧再有一颗四角星闪一下 */
-export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（不用是单位向量） */ dir?: V3; hit: number; film: number; scale?: number; count?: number; seed?: number }> = ({ kind, at, dir = [0, -1, 0.6], hit, film, scale = 1, count = 34, seed = 1 }) => {
+export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（不用是单位向量） */ dir?: V3; hit: number; film: number; scale?: number; count?: number; seed?: number; /** 散得多开，1 = 半个球 */ wide?: number }> = ({ kind, at, dir = [0, -1, 0.6], hit, film, scale = 1, count = 34, seed = 1, wide = 0.95 }) => {
   const t = film - hit;
   if (t < 0 || t > 0.9) return null;
   const colors = burstColors[kind], n = Math.hypot(...dir) || 1;
@@ -244,7 +244,7 @@ export const JuiceBurst: React.FC<{ kind: FruitKind; at: V3; /** 往哪边溅（
             const r = (k: number) => hash2(i, seed * 37, k);
             const life = 0.35 + 0.5 * r(1);
             if (t > life) continue;
-            const speed = lerp(0.7, 2.7, r(2) ** 1.4) * scale, wide = 0.95;
+            const speed = lerp(0.7, 2.7, r(2) ** 1.4) * scale;
             const v = [(dir[0] / n + (r(3) - 0.5) * 2 * wide) * speed, (dir[1] / n + (r(4) - 0.5) * 2 * wide) * speed, (dir[2] / n + (r(5) - 0.3) * 1.6 * wide) * speed];
             // 一出口很快，马上被空气拖住
             const drag = (1 - Math.exp(-5 * t)) / 5;
