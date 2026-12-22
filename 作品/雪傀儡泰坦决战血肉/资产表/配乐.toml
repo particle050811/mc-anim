@@ -7,3 +7,11 @@ id = "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE"
 "license" = "LicenseRef-All-Rights-Reserved"
 "visibility" = "发布"
 "note" = "用户 2026-12-07 拍板主配乐：0–10.0s 前奏、10.0s Drop 1、31.5–41.0s 二段蓄力、41.0s Drop 2、62.2–65.4s 自然淡出"
+
+[["asset"]]
+id = "配乐/雪傀儡泰坦决战血肉-远去尾声"
+"category" = "配乐"
+"source" = "手工:作品/雪傀儡泰坦决战血肉/资产源/配乐/远去尾声.py 从同一首 BAIXO XEQUE 的间奏（31.417 秒起 8.2 秒）做的：低通从 9 kHz 压到 380 Hz、混响渐多、音量渐弱"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "接在主配乐第 25 小节第 1 拍。原曲那里一收就没声，用户 2026-12-22 说「最后音乐戛然而止 感觉不是很好」"
