@@ -10,17 +10,17 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "b27fd580adb8"
     },
+    "音效/entity.cow.ambient.1": {
+      "duration": 0.88644,
+      "peakDb": -0.2,
+      "loudness": -12.9,
+      "sha": "24acaae2e89c"
+    },
     "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1": {
       "duration": 0.411905,
       "peakDb": -8.4,
       "loudness": -26.6,
       "sha": "b28254916701"
-    },
-    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.2": {
-      "duration": 0.411905,
-      "peakDb": -8.1,
-      "loudness": -25.8,
-      "sha": "92e9dcc1f578"
     },
     "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl": {
       "duration": 1.018889,

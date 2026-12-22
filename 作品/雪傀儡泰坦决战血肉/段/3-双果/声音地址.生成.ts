@@ -3,22 +3,30 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE";
-import sound1 from "asset:音效/item.elytra.flying";
-import sound2 from "asset:音效/雪傀儡泰坦/block.glass.break.1";
-import sound3 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
-import sound4 from "asset:音效/雪傀儡泰坦/entity.generic.eat.1";
-import sound5 from "asset:音效/雪傀儡泰坦/entity.generic.eat.2";
-import sound6 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
+import sound1 from "asset:音效/block.amethyst_block.hit.1";
+import sound2 from "asset:音效/block.amethyst_block.hit.3";
+import sound3 from "asset:音效/block.powder_snow.break.2";
+import sound4 from "asset:音效/item.elytra.flying";
+import sound5 from "asset:音效/雪傀儡泰坦/block.glass.break.1";
+import sound6 from "asset:音效/雪傀儡泰坦/block.glass.break.2";
+import sound7 from "asset:音效/雪傀儡泰坦/block.glass.break.3";
+import sound8 from "asset:音效/雪傀儡泰坦/entity.generic.eat.1";
+import sound9 from "asset:音效/雪傀儡泰坦/entity.generic.eat.2";
+import sound10 from "asset:音效/雪傀儡泰坦/entity.generic.explode.1";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE": sound0,
-    "音效/item.elytra.flying": sound1,
-    "音效/雪傀儡泰坦/block.glass.break.1": sound2,
-    "音效/雪傀儡泰坦/block.glass.break.2": sound3,
-    "音效/雪傀儡泰坦/entity.generic.eat.1": sound4,
-    "音效/雪傀儡泰坦/entity.generic.eat.2": sound5,
-    "音效/雪傀儡泰坦/entity.generic.explode.1": sound6,
+    "音效/block.amethyst_block.hit.1": sound1,
+    "音效/block.amethyst_block.hit.3": sound2,
+    "音效/block.powder_snow.break.2": sound3,
+    "音效/item.elytra.flying": sound4,
+    "音效/雪傀儡泰坦/block.glass.break.1": sound5,
+    "音效/雪傀儡泰坦/block.glass.break.2": sound6,
+    "音效/雪傀儡泰坦/block.glass.break.3": sound7,
+    "音效/雪傀儡泰坦/entity.generic.eat.1": sound8,
+    "音效/雪傀儡泰坦/entity.generic.eat.2": sound9,
+    "音效/雪傀儡泰坦/entity.generic.explode.1": sound10,
   },
   表: soundTable,
 };

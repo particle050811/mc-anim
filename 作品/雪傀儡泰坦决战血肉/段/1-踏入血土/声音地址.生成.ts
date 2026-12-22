@@ -3,8 +3,8 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE";
-import sound1 from "asset:音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1";
-import sound2 from "asset:音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.2";
+import sound1 from "asset:音效/entity.cow.ambient.1";
+import sound2 from "asset:音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1";
 import sound3 from "asset:音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl";
 import sound4 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.step.1";
 import sound5 from "asset:音效/雪傀儡泰坦/biomancy.flesh_block.step.2";
@@ -18,8 +18,8 @@ import sound11 from "asset:音效/雪傀儡泰坦/block.snow.step.4";
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE": sound0,
-    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1": sound1,
-    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.2": sound2,
+    "音效/entity.cow.ambient.1": sound1,
+    "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.ambient.1": sound2,
     "音效/雪傀儡泰坦/biomancy.entity.flesh_blob.growl": sound3,
     "音效/雪傀儡泰坦/biomancy.flesh_block.step.1": sound4,
     "音效/雪傀儡泰坦/biomancy.flesh_block.step.2": sound5,
