@@ -52,6 +52,12 @@ const soundTable: SoundTable = {
       "loudness": -43.9,
       "sha": "920395de91cc"
     },
+    "音效/block.powder_snow.break.3": {
+      "duration": 0.631688,
+      "peakDb": -23.3,
+      "loudness": -43.8,
+      "sha": "c61eb2dcd4b2"
+    },
     "音效/block.powder_snow.break.4": {
       "duration": 0.59125,
       "peakDb": -20.7,
@@ -105,6 +111,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.2,
       "loudness": -10.5,
       "sha": "1c5319f2ace4"
+    },
+    "音效/cataclysm.remnant_shockwave": {
+      "duration": 0.576916,
+      "peakDb": -4,
+      "loudness": -20.4,
+      "sha": "57cfaa929963"
     },
     "音效/cataclysm.remnant_stomp": {
       "duration": 2.225918,

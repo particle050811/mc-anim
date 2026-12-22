@@ -138,6 +138,7 @@ export default defineSceneTimeline({
     hit(shared('block.wood.break.2'), '山上的云杉连根拔起', beatAt(18, 2), -12, { 速率: 0.65 }),
     hit('block.glass.break.3', '冰锥凝成', beatAt(18, 3), -9),
     hit(shared('efn.whoosh_heavy_3'), '冰锥一齐后缩', beatAt(18, 4) - 0.05, -9, { 速率: 0.8 }),
+    hit(shared('efn.whoosh_heavy_2'), '松手，冰锥射出去', beatAt(19) - 0.115, -8, { 速率: 1.15 }),
     hit('entity.generic.explode.2', '冰锥扎进巨山', beatAt(19), -5),
     hit('block.glass.break.1', '冰锥再进一截', beatAt(19, 2), -7),
     hit('biomancy.flesh_block.hit.2', '触手缠住', beatAt(19, 3), -7),
@@ -163,7 +164,9 @@ export default defineSceneTimeline({
     hit(shared('block.wood.hit.5'), '枝条手箍紧', beatAt(23, 3) + 0.14, -11, { 速率: 0.7 }),
     hit('block.glass.break.2', '霜爬上眼珠', beatAt(23, 4), -8),
     hit('entity.lightning_bolt.thunder.3', '天塌', beatAt(24), -4),
-    hit(shared('cataclysm.remnant_tail_slam_3'), '雪墙扣上来', beatAt(24, 2), -8),
+    hit(shared('cataclysm.remnant_tail_slam_3'), '左边的雪浪扣下来', beatAt(24, 2), -8),
+    hit(shared('cataclysm.remnant_shockwave'), '右边的雪浪扣上去', beatAt(24, 2) + 0.24, -9, { 速率: 0.7 }),
     hit('block.snow.break.4', '最后一条缝合上', beatAt(24, 4), -6),
+    hit(shared('block.powder_snow.break.3'), '雪压实', beatAt(24, 4) + 0.05, -9, { 速率: 0.55 }),
   ],
 });
