@@ -36,7 +36,8 @@ export const titanAct = (film: number, stand: Stand): TitanPose => {
     right: armAt({ stand, hand: [-25.5, -8, 31], elbow: [-0.35, 0.5, -1], point: [-0.85, -0.4, 0.55], palm: [0.25, -1, -0.1], spread: 1, curl: 0.12 }),
   };
   const hoist: TitanPose = { ...base, pitch: [-3, -4, -9], squash: base.squash + 0.05, ...both(stand, { hand: [21, -7, 41], elbow: [0.6, 0.6, -0.7], point: [0.35, -0.8, 0.25], palm: [0.1, -0.35, -1], spread: 0.9, curl: 0.3 }) };
-  const press: TitanPose = { ...base, pitch: [6, 9, 10], squash: base.squash - 0.07, ...both(stand, { hand: [18, -15, 13], elbow: [1, 0.35, 0.4], point: [0.45, -0.9, -0.05], palm: [0, -0.1, -1], spread: 1, curl: 0.05 }) };
+  // 手停在浪背上面：再往下按就埋进雪里，只剩几截指头戳在外面
+  const press: TitanPose = { ...base, pitch: [6, 9, 10], squash: base.squash - 0.07, ...both(stand, { hand: [21, -11, 22.5], elbow: [0.9, 0.4, 0.5], point: [0.75, -0.75, -0.1], palm: [0, -0.15, -1], spread: 1, curl: 0.05 }) };
   const cross: TitanPose = {
     ...base,
     pitch: [2, 3, 5],
