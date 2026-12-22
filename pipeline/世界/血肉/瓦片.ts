@@ -92,6 +92,25 @@ export const pack = (c: Columns, state: Uint16Array, biome: Uint16Array): Int32A
   return Int32Array.from(out);
 };
 
+/** 把一块长方体清成空气（两端都含），直接改 dir 里的文件。文件可能是缓存的硬链接，先删再写，不动缓存那一份 */
+export const clearBox = (dir: string, { from, to }: { from: readonly [number, number, number]; to: readonly [number, number, number] }, seed: string) => {
+  const down = (v: number) => Math.floor(v / side) * side;
+  const c = readColumns(dir, [down(from[0]), down(from[2]), down(to[0]) + side - 1, down(to[2]) + side - 1]);
+  const state = new Uint16Array(c.maxY - c.minY), biome = new Uint16Array(c.maxY - c.minY);
+  let cleared = 0;
+  for (let z = from[2]; z <= to[2]; z++)
+    for (let x = from[0]; x <= to[0]; x++) {
+      const i = (z - c.z0) * c.width + x - c.x0;
+      spread(c, i, state, biome);
+      for (let y = from[1]; y <= to[1]; y++) if (state[y - c.minY]) cleared++;
+      state.fill(0, from[1] - c.minY, to[1] + 1 - c.minY);
+      c.runs[i] = pack(c, state, biome);
+    }
+  for (let x = c.x0; x < c.x0 + c.width; x += side) for (let z = c.z0; z < c.z0 + c.depth; z += side) fs.rmSync(path.join(dir, `${x}.${z}.nbt`));
+  writeColumns(dir, c, seed);
+  return cleared;
+};
+
 const loose = /^minecraft:(air|snow|(short_|tall_)?grass|(large_)?fern|dead_bush|dandelion|poppy|cornflower|.*_tulip|.*mushroom|sweet_berry_bush|vine|glow_lichen|sculk_vein|pointed_dripstone)$|^biomancy:(malignant_flesh_veins|primal_bloom)$/;
 const tree = /(_leaves|_log|_wood)$/;
 const bare = (state: string) => state.replace(/\[.*/, '');

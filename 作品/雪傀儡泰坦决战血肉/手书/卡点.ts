@@ -6,9 +6,10 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { mixLook, type Look } from './布光.ts';
 import { beatPhase, beatsAt, hitPulse } from './节拍.ts';
 
-/** 白闪切入：sec 是镜内秒。hold 秒纯白，之后约 fade 秒落回 */
+/** 白闪切入：sec 是镜内秒，减去冲击帧占掉的那点就在冲击帧之后才闪。hold 秒纯白，之后约 fade 秒落回 */
 export const flashIn = (look: Look, sec: number, { hold = 0.16, fade = 0.34, color = '#ffffff', peak = 1 }: { hold?: number; fade?: number; color?: string; peak?: number } = {}): Look => {
-  if (sec > hold + fade * 2.2) return look;
+  // 还没轮到闪（前面垫着冲击帧）、已经落完，都不动
+  if (sec < 0 || sec > hold + fade * 2.2) return look;
   const u = clamp01((sec - hold) / (fade * 2.2));
   const amount = peak * (sec < hold ? 1 : (1 - u) ** 2.6);
   return mixLook(look, {
@@ -34,7 +35,12 @@ export const impactIn = (look: Look, sec: number, steps: readonly ImpactStep[]):
   let at = 0;
   for (const step of steps) {
     const end = at + step.frames / 60;
-    if (sec < end - 1e-6) return mixLook(look, { impact: { on: 1, light: step.light, dark: step.dark, threshold: step.threshold } });
+    if (sec < end - 1e-6)
+      return mixLook(look, {
+        impact: { on: 1, light: step.light, dark: step.dark, threshold: step.threshold },
+        // 雪粒压成两色会碎成一片麻点，这几帧把风雪抽薄，只留剪影和几道大雪片
+        ...(look.storm ? { storm: { density: look.storm.density * 0.16, veil: 0.25 } } : {}),
+      });
     at = end;
   }
   return look;

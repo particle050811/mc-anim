@@ -22,6 +22,8 @@ describe('世界声明的 [flesh]', () => {
     [{ ...good, site: [{ ...site, near: [0, 0, 191, 63] }] }, /flesh.far 里面/],
     [{ ...good, site: [{ ...site, cradle: [{ x: 99, z: 5, seed: 1, radius: 1, tall: 9 }] }] }, /不在 near/],
     [{ ...good, site: [site, { ...site, name: '另一处' }] }, /重叠/],
+    [{ ...good, clear: [{ from: [0, 9, 0], to: [0, 5, 0] }] }, /小的在前/],
+    [{ ...good, clear: [{ from: [0, 5, 0], to: [500, 9, 0] }] }, /flesh.far 里面/],
     [{ ...good, snow: { ...snow, site: '没有' } }, /没有这一处/],
     [{ ...good, snow: { ...snow, pack: '甲' } }, /另一个包/],
   ])('写错了就报错 %#', (raw, message) => {
