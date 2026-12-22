@@ -2,6 +2,7 @@
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { LevelParams } from '@engine/core/渲染级别.ts';
+import { rad } from '@engine/core/数学.ts';
 import { sceneToThree } from '@engine/core/three换算.ts';
 import { VoxelWorld } from '@engine/voxel/世界.tsx';
 import { useImportedTerrain, type LandmarkCutout } from '@engine/voxel/导入地形.ts';
@@ -9,8 +10,8 @@ import { HandCanvas } from './画布.tsx';
 import { clockIn, shotAt, type Shot, type ShotClock, type ShotFrame } from './镜头.ts';
 
 export type SceneProps = { clock: ShotClock; frame: ShotFrame };
-/** 一个镜头的画面：content 画在三维场景里，overlay 是盖在上面的二维层（红心） */
-export type ShotPicture = { content: React.FC<SceneProps>; overlay?: React.FC<SceneProps>; clearPlants?: number[][] };
+/** 一个镜头的画面：content 用舞台坐标，world 用场景坐标（血肉巨山、泰坦），overlay 是盖在上面的二维层（红心） */
+export type ShotPicture = { content?: React.FC<SceneProps>; world?: React.FC<SceneProps>; overlay?: React.FC<SceneProps>; clearPlants?: number[][] };
 
 const noCutouts: LandmarkCutout[] = [];
 
@@ -39,13 +40,17 @@ export const ShotReel: React.FC<{ width: number; height: number; film: number; s
   const frame = shot.frame(clock);
   const picture = pictures[shot.key];
   if (!picture) throw new Error(`放映：镜头 ${shot.key} 没有画面`);
-  const Content = picture.content;
-  const Overlay = picture.overlay;
+  const { content: Content, world: World, overlay: Overlay } = picture;
   return (
     <AbsoluteFill style={{ background: '#000000' }}>
       <HandCanvas width={width} height={height} cam={frame.cam} look={frame.look} sec={film} clip={{ ...(frame.near ? { near: frame.near } : {}), ...(frame.far ? { far: frame.far } : {}) }}>
         {shot.terrain && <Terrain key={shot.terrain.pack} shot={shot} frame={frame} cutouts={cutouts} {...(picture.clearPlants ? { clearPlants: picture.clearPlants } : {})} />}
-        <Content key={shot.key} clock={clock} frame={frame} />
+        {World && <World key={`${shot.key}-world`} clock={clock} frame={frame} />}
+        {Content && (
+          <group key={shot.key} position={shot.stage.at} rotation={[0, 0, rad(shot.stage.heading)]}>
+            <Content clock={clock} frame={frame} />
+          </group>
+        )}
       </HandCanvas>
       {Overlay && <Overlay clock={clock} frame={frame} />}
     </AbsoluteFill>

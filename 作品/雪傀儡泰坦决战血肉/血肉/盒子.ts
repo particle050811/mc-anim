@@ -93,10 +93,12 @@ export type FangShape = {
   /** 尖头粗是牙根的几成 */
   tip?: number;
   seed?: number;
+  /** 牙尖自己带的一点亮：红光、夜里牙也还是白的，轮廓认得出来 */
+  gleam?: number;
 };
 
 /** 一颗獠牙的盒子：根在原点，往 +z 长、往 −y 弯，一节比一节细，相邻两节错开一点角度 */
-export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0.1, seed = 0 }: FangShape): BakedBox[] => {
+export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0.1, seed = 0, gleam = 0.2 }: FangShape): BakedBox[] => {
   const out: BakedBox[] = [];
   const at = new THREE.Vector3();
   const step = length / steps;
@@ -108,7 +110,7 @@ export const fangBoxes = ({ length, width, bend, steps, ramp = fangRamp, tip = 0
     at.addScaledVector(dir, step);
     const frame = new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeRotationZ(rad((i % 2 ? 1 : -1) * 5)));
     frame.setPosition(center);
-    out.push({ frame, size: [w, w * 0.88, step * 1.16], tile: 'boneGrey', tint: rampTint(ramp, t), tileM: Math.max(width * 0.62, 0.05), seed: (seed + i * 0.37) % 1 });
+    out.push({ frame, size: [w, w * 0.88, step * 1.16], tile: 'boneGrey', tint: rampTint(ramp, t), glow: gleam * t, tileM: Math.max(width * 0.62, 0.05), seed: (seed + i * 0.37) % 1 });
   }
   return out;
 };

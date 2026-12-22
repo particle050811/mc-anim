@@ -9,7 +9,7 @@ import { hash2 } from '@engine/core/噪声.ts';
 import { Ink } from '../手书/画布.tsx';
 import { BlockCloud, PropCloud, type PutBlock, type PutProp } from './块云.tsx';
 import { bakeBoxes, fangBoxes } from './盒子.ts';
-import { greyTint, shadeTint } from './料.ts';
+import { greyTint, type Rgb } from './料.ts';
 
 /** 眼球半径、球心在开口平面后面多深、一格多大（米） */
 export const eyeball = { radius: 9, depth: 5, cell: 0.5 };
@@ -36,6 +36,8 @@ export type EyeState = {
   lostAt?: (x: number, z: number) => number;
   /** 眼皮上第 i 颗牙掉了没：0 还在，0～1 正飞出去，1 没了 */
   toothGone?: (index: number) => number;
+  /** 乘在牙的颜色上：过载时压黑成剪影 */
+  toothTint?: Rgb;
 };
 
 // ---------- 裂缝：一条折来折去的竖线，眼球、眼皮、獠牙冠按它分左右两半 ----------
@@ -45,10 +47,10 @@ export const crackAt = (z: number) => {
   const at = (j: number) => (hash2(j, 41, 7) - 0.5) * 2.6 + (j % 2 === 0 ? 0.7 : -0.7);
   return lerp(at(i), at(i + 1), f);
 };
-/** 劈开时一半的错位（眼睛本地坐标）：绕下面的一点往外倒。side −1 左半、1 右半 */
-export const splitFrame = (side: number, split: number, pivotZ = -20, out = new THREE.Matrix4()) => {
+/** 劈开时一半的错位：绕下面 pivotZ 处往外倒。side −1 左半、1 右半；默认是眼睛本地坐标，套在放大了的眼睛外面时给 scale */
+export const splitFrame = (side: number, split: number, pivotZ = -20, scale = 1, out = new THREE.Matrix4()) => {
   const a = rad(6.5) * split * side;
-  return out.makeTranslation(0.35 * split * side, 0, pivotZ).multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -pivotZ));
+  return out.makeTranslation(0.35 * scale * split * side, 0, pivotZ).multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -pivotZ));
 };
 
 // ---------- 眼球 ----------
@@ -103,6 +105,7 @@ vec3 eyeGlow;
 float eyeHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float eyeNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( eyeHash( i ), eyeHash( i + vec2( 1, 0 ) ), f.x ), mix( eyeHash( i + vec2( 0, 1 ) ), eyeHash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 vec3 eyeHex( float r, float g, float b ) { return pow( vec3( r, g, b ) / 255.0, vec3( 2.2 ) ); }
+float turnOf( vec2 c ) { return atan( c.y, c.x ); }
 vec3 eyeAlbedo() {
   const float R = ${eyeball.radius.toFixed(1)};
   vec2 c = vCell.xy;
@@ -143,13 +146,19 @@ vec3 eyeAlbedo() {
   // 裂缝：边上烧白，再往外一圈焦黑
   if ( uEye.z > 0.0 ) {
     float d = vCell.z - 0.25;
-    if ( d < 0.5 ) { color = vec3( 1.0, 0.7, 0.95 ); eyeGlow = vec3( 5.0, 1.6, 4.6 ) * min( uEye.z * 3.0, 1.0 ); }
-    else if ( d < 0.5 + 1.4 * uEye.z * eyeHash( id + 3.0 ) ) { color *= 0.12; eyeGlow *= 0.15; }
+    if ( d < 0.5 ) { color = vec3( 1.0, 0.7, 0.95 ); eyeGlow = vec3( 1.5, 0.75, 1.35 ) * min( uEye.z * 3.0, 1.0 ); }
+    else if ( d < 0.75 + 2.0 * uEye.z * eyeNoise( vec2( id.y * 0.45, 3.0 ) ) ) { color *= 0.10; eyeGlow *= 0.08; }
   }
-  // 过载：一圈圈白光从瞳孔往外推
+  // 过载：一颗往外炸的光。白芯只占中间三分之一，外面依次粉、品红、紫黑，一瓣长一瓣短，瓣缝是裂纹的黑
   if ( uSurge > 0.0 ) {
-    float ring = fract( k * 0.9 - uEye.y * 3.1 );
-    eyeGlow = mix( eyeGlow, vec3( 2.2, 1.0, 2.1 ), uSurge * step( k, 0.35 + 1.1 * uSurge ) * step( 0.62, ring + 0.3 * grain ) );
+    float petal = turnOf( c ) * 4.6, id2 = floor( petal ), side = abs( fract( petal ) - 0.5 );
+    float reach = R * mix( 0.42, 1.12, uSurge ) * ( 0.74 + 0.46 * eyeHash( vec2( id2, 5.0 ) ) + 0.05 * sin( uEye.y * 19.36 + id2 ) );
+    float t = length( c ) / reach;
+    if ( t < 1.0 ) {
+      color = vec3( 0.0 );
+      eyeGlow = t < 0.34 ? vec3( 1.25, 1.1, 1.2 ) : t < 0.52 ? vec3( 1.05, 0.42, 0.9 ) : t < 0.78 ? vec3( 0.85, 0.05, 0.66 ) : vec3( 0.26, 0.0, 0.30 );
+      if ( t > 0.38 && side > 0.40 - 0.10 * t ) eyeGlow = vec3( 0.012, 0.0, 0.016 );
+    } else { color *= 0.35; eyeGlow *= 0.3; }
   }
   if ( uFrost.w > 0.0 ) {
     float d = dot( normalize( vec3( c.x, - 2.0, c.y ) ), uFrost.xyz ) * 0.5 + 0.5;
@@ -204,8 +213,9 @@ export const lidToothCount = lidTeeth.length;
 const toothShape = { width: 0.36, bend: 46 };
 const tooth = bakeBoxes(fangBoxes({ length: 1, ...toothShape, steps: 6, tip: 0.12 }));
 
+const lidTints = { edge: greyTint('#cf7391'), fold: greyTint('#7d1531'), deep: greyTint('#430f33') };
 type LidWriter = { blocks: (put: PutBlock) => void; teeth: (put: PutProp) => void };
-const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'frostFrom' | 'lostAt' | 'toothGone'>>): LidWriter => {
+const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'frostFrom' | 'lostAt' | 'toothGone' | 'toothTint'>>): LidWriter => {
   const halves = { [-1]: splitFrame(-1, s.split), 1: splitFrame(1, s.split) } as Record<number, THREE.Matrix4>;
   const from = new THREE.Vector3(...s.frostFrom).normalize();
   const frostAt = (x: number, z: number, seed: number) => (s.frost <= 0 ? 0 : clamp01((s.frost * 1.5 - 0.25 - (0.5 - 0.5 * new THREE.Vector3(x, -3, z).normalize().dot(from)) - 0.2 * seed) * 4));
@@ -227,8 +237,8 @@ const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'fros
           local.multiplyMatrices(halves[side]!, frame);
           const high = rowHigh * (1.06 + 0.12 * seed);
           put(local, [columnWide * (1 + 0.12 * hash2(i, r, 9)), 1.15, high], {
-            tile: r === 0 ? 'flesh' : r % 2 ? 'smooth' : 'primal',
-            tint: r === 0 ? shadeTint(1.5, 1.05, 1.15) : r % 2 ? shadeTint(0.82, 0.62, 0.8) : shadeTint(0.62, 0.42, 0.62),
+            tile: r === 0 ? 'fibreGrey' : 'grainGrey',
+            tint: r === 0 ? lidTints.edge : r % 2 ? lidTints.fold : lidTints.deep,
             seed,
             frost: frostAt(x, z, seed),
           });
@@ -246,7 +256,7 @@ const lidWriter = (s: Required<Pick<EyeState, 'open' | 'split' | 'frost' | 'fros
         local.multiply(new THREE.Matrix4().makeRotationX(rad(upper ? 112 : 66)));
         if (!upper) local.multiply(new THREE.Matrix4().makeRotationZ(Math.PI));
         if (gone > 0) flingFang(local, new THREE.Vector3(x * 0.5, -9, z * 0.5 + 4), gone, hash2(i, 8, 1));
-        put(local.scale(new THREE.Vector3(wide / toothShape.width, wide / toothShape.width, long)), { frost: frostAt(x, z, 0.3), seed: hash2(i, 8, 1) });
+        put(local.scale(new THREE.Vector3(wide / toothShape.width, wide / toothShape.width, long)), { frost: frostAt(x, z, 0.3), seed: hash2(i, 8, 1), tint: s.toothTint });
       });
     },
   };
@@ -262,26 +272,39 @@ export const flingFang = (m: THREE.Matrix4, out: THREE.Vector3, gone: number, se
 };
 
 // ---------- 裂缝里的核 ----------
-const coreCount = 46;
-const coreWriter = (split: number, surge: number, glow: number, film: number) => (put: PutBlock) => {
-  if (split <= 0 && surge <= 0) return;
-  const frame = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+const coreCount = 54;
+/** 缝里塞着一摞发光的方块：中段白，往上下转粉、转品红 */
+const coreWriter = (split: number, glow: number) => (put: PutBlock) => {
+  if (split <= 0) return;
+  const frame = new THREE.Matrix4();
   for (let i = 0; i < coreCount; i++) {
-    const z = lerp(-8.4, 8.4, (i + 0.5) / coreCount);
-    const [a, b, c] = [hash2(i, 1, 17), hash2(i, 2, 17), hash2(i, 3, 17)];
-    const grow = (0.5 + 0.5 * Math.sin(film * 9.67 + a * 6)) * 0.18 * surge;
-    // 核只塞在眼球肚子里，劈开多少露多少；过载时顶出来
-    const out = -Math.sqrt(Math.max(0, 62 - z * z)) + 1.2 - surge * (2.2 + 3.4 * b);
-    const size = (0.9 + 1.3 * c) * (0.6 + 0.4 * split + 1.1 * surge + grow);
-    e.set(a * 3, b * 3, c * 3);
-    frame.makeRotationFromQuaternion(q.setFromEuler(e)).setPosition(crackAt(z) + (a - 0.5) * (0.4 + 2.6 * surge), eyeball.depth + out * (0.55 + 0.45 * b), z * (1 + 0.1 * surge));
-    const hot = c > 0.45;
-    put(frame, [size, size, size], { tile: 'plainGrey', tint: hot ? greyTint('#ffc4f6') : greyTint('#f02fd6'), glow: (hot ? 1.9 : 1.15) * glow, seed: a });
+    const z = lerp(-8.2, 8.2, (i + 0.5) / coreCount), [a, b, c] = [hash2(i, 1, 17), hash2(i, 2, 17), hash2(i, 3, 17)];
+    const size = (0.8 + 0.9 * c) * (0.7 + 0.5 * split);
+    frame.makeRotationZ(a * 1.4).setPosition(crackAt(z) + (a - 0.5) * 0.5, eyeball.depth - Math.sqrt(Math.max(0, 62 - z * z)) * (0.62 + 0.3 * b) + 0.9, z);
+    const far = Math.abs(z) / 8.2 + 0.25 * (b - 0.5);
+    put(frame, [size, size, size], { tile: 'plainGrey', tint: greyTint(far < 0.3 ? '#fff0fc' : far < 0.62 ? '#ff8ee6' : '#e01fc4'), glow: (far < 0.3 ? 1.15 : 0.95) * glow, seed: a });
+  }
+};
+/** 过载时从核里炸出来的光刺：根粉、尖品红，一根根带黑边 */
+const shardRamp = [[0, '#ffd2f4'], [0.35, '#ff5fdc'], [0.75, '#c313b4'], [1, '#6a0a86']] as const;
+const shard = bakeBoxes(fangBoxes({ length: 1, width: 0.17, bend: 0, steps: 5, tip: 0.25, ramp: shardRamp }).map((box) => ({ ...box, tile: 'plainGrey' as const, glow: 0.75 })));
+const shardCount = 26;
+const shardWriter = (surge: number, film: number) => (put: PutProp) => {
+  if (surge <= 0) return;
+  const m = new THREE.Matrix4(), up = new THREE.Vector3(0, 0, 1);
+  for (let i = 0; i < shardCount; i++) {
+    const [a, b, c] = [hash2(i, 1, 19), hash2(i, 2, 19), hash2(i, 3, 19)];
+    const turn = ((i + 0.6 * (a - 0.5)) / shardCount) * Math.PI * 2, open = lerp(0.75, 1.32, b);
+    const dir = new THREE.Vector3(Math.cos(turn) * Math.sin(open), -Math.cos(open), Math.sin(turn) * Math.sin(open));
+    const long = (3.4 + 5.2 * c) * surge * (1 + 0.06 * Math.sin(film * 19.36 + i)), wide = (0.9 + 0.8 * a) / 0.17;
+    m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir)).setPosition(dir.x * 3.4, eyeball.depth - eyeball.radius * 0.94, dir.z * 3.4);
+    put(m.scale(new THREE.Vector3(wide, wide, long)), { seed: a });
   }
 };
 
 const nothingLost = () => 0;
-export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = ({ open = 1, gaze = [0, 0], pupil = 1, glow = 1, split = 0, surge = 0, frost = 0, frostFrom = [-1, 0, 0], lostAt = nothingLost, toothGone = nothingLost, film, lids = true }) => {
+const plainTint: Rgb = [1, 1, 1];
+export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = ({ open = 1, gaze = [0, 0], pupil = 1, glow = 1, split = 0, surge = 0, frost = 0, frostFrom = [-1, 0, 0], lostAt = nothingLost, toothGone = nothingLost, toothTint = plainTint, film, lids = true }) => {
   const eye = useMemo(makeEyeMaterial, []);
   useEffect(() => () => eye.material.dispose(), [eye]);
   const yaw = rad(clamp(gaze[0], -50, 50)), pitch = rad(clamp(gaze[1], -40, 40));
@@ -290,7 +313,7 @@ export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = (
   const from = new THREE.Vector3(...frostFrom).normalize();
   eye.uniforms.uFrost.value.set(from.x, from.y, from.z, frost);
   eye.uniforms.uSurge.value = smoothstep01(surge);
-  const lid = lidWriter({ open, split, frost, frostFrom, lostAt, toothGone });
+  const lid = lidWriter({ open, split, frost, frostFrom, lostAt, toothGone, toothTint });
   return (
     <group>
       <Ink id={15} weight={0}>
@@ -300,7 +323,8 @@ export const GiantEye: React.FC<EyeState & { film: number; lids?: boolean }> = (
           </group>
         ))}
       </Ink>
-      <BlockCloud capacity={coreCount} write={coreWriter(split, surge, glow, film)} castShadow={false} />
+      <BlockCloud capacity={coreCount} write={coreWriter(split, glow)} castShadow={false} />
+      <PropCloud geometry={shard} capacity={shardCount} write={shardWriter(smoothstep01(surge), film)} castShadow={false} />
       {lids && <BlockCloud capacity={columns * rows * 2} write={lid.blocks} />}
       {lids && (
         <Ink id={14} weight={1} reach={10} unit={4}>
