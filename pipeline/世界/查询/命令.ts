@@ -1,7 +1,8 @@
-// anim world block | heightmap | map | slice：查方块、出图；structure：导出一块方块成 .schem（导出结构.ts）。来源默认是存档（套编辑层），--raw 不套编辑，--pack <名> 读地形包（数据根 terrain/）。
+// anim world block | heightmap | ground | map | slice：查方块、出图；structure：导出一块方块成 .schem（导出结构.ts）。来源默认是存档（套编辑层），--raw 不套编辑，--pack <名> 读地形包（数据根 terrain/）。
 // 范围里要从存档解的区域超过 2 个就过资源闸，并行读进列段缓存再画。出图默认写到 <数据根>/run/草稿/<UTC>-工作-世界/。
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { UsageError, parseArgs, type ParsedArgs } from '../../cli/参数.ts';
 import type { Command } from '../../cli/命令.ts';
 import { draftRoot } from '../../环境/配置.ts';
@@ -21,6 +22,7 @@ import { versionDir, readTerrainTable } from '../版本.ts';
 import { drawTopView, drawCrossSection, drawHeight } from './出图.ts';
 import { segmentAt, PackBlockSource, SaveBlockSource, normalizeRange, type BlockSource, type QueryRect } from './源.ts';
 import { BlockPalette } from './颜色.ts';
+import { groundModule, groundTable, type StageSpot } from './脚下.ts';
 
 const sourceOptions = { value: ['--pack', '--version', '--save-dir', '--to', '--pixels', '--y', '--table'], toggles: ['--raw', '--column'] } as const;
 const sourceUsage = '[--raw | --pack <名> [--version <v>]] [--save-dir <世界目录>]';
@@ -130,6 +132,23 @@ export const QUERY_COMMANDS: Record<string, SubCommand> = {
       if (p.value['--table']) fs.writeFileSync(path.resolve(p.value['--table']), g.表.map((row) => row.map((h) => h ?? '').join('\t')).join('\n') + '\n');
       console.log(`来源：${s.源.description}\n${f}（${g.width}×${g.height}，${g.step > 1 ? `每 ${g.step} 格取一格` : `一格 ${g.pixel} 像素`}）；最高的非空气方块 y ${g.minY ?? '-'}～${g.maxY ?? '-'}，有数据 ${g.withData}/${g.total}`);
       runRecord.artifacts.push(f);
+    },
+  },
+  ground: {
+    usage: 'ground <世界> --pack <名> [--version <v>] --stages <选点.ts> --to <高度.生成.ts>（选点模块导出的 stages 里每个舞台周围 48×48 格的脚下高度和方块，写成纯模块）',
+    跑: async (args, runRecord) => {
+      const p = parseArgs(args, { value: ['--pack', '--version', '--stages', '--to'], toggles: [] });
+      const [packName, stagesFile, dest] = [p.value['--pack'], p.value['--stages'], p.value['--to']];
+      if (p.位置.length !== 1 || !packName || !stagesFile || !dest) throw new UsageError('写 ground <世界> --pack <名> --stages <选点.ts> --to <高度.生成.ts>');
+      const version = p.value['--version'] ?? readTerrainTable().pack[packName]?.version;
+      if (!version) throw new UsageError(`${packName} 没登记，要给 --version`);
+      const { stages } = (await import(pathToFileURL(path.resolve(stagesFile)).href)) as { stages: Record<string, StageSpot> };
+      const source = new PackBlockSource(versionDir(packName, version), await loadVoxelLib(), packName);
+      const palette: string[] = ['minecraft:air'];
+      const tables = Object.fromEntries(Object.entries(stages).map(([name, stage]) => [name, groundTable(source, source.packageInfo.origin as [number, number, number], stage, palette)]));
+      fs.writeFileSync(path.resolve(dest), groundModule(`anim world ground ${p.位置[0]} --pack ${packName} --stages ${stagesFile} --to ${dest}`, tables, palette));
+      console.log(`${packName} ${version}：${Object.keys(tables).length} 个舞台 → ${dest}`);
+      runRecord.artifacts.push(path.resolve(dest));
     },
   },
   map: {
