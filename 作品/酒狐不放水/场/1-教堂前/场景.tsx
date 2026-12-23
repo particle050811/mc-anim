@@ -47,7 +47,7 @@ import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
 import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
 import { Cage } from './结界.tsx';
@@ -80,15 +80,17 @@ const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) =
 
 // ── 人 ──
 const heldTerminal = { LeftHandLocator: <HandTerminal /> };
+/** 头发、尾巴、飘带那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住 */
+const flowAt = (t: number) => foxFlow((x) => foxStateAt(actionSec(x)), t < slashAt ? spellSec(t) : t, windAt);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (
     <>
       {ghost && gear.hold !== 'none' && (
         <Afterimage sec={t} position={(x) => foxAt(actionSec(x))} minSpeed={24} fullSpeed={46} opacity={0.34} tint={ghost.tint} tintMix={0.6}
-          render={(x) => { const g = foxStateAt(actionSec(x)); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={gear.hold} sheaths={false} />; }} />
+          render={(x) => { const g = foxStateAt(actionSec(x)); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={gear.hold} sheaths={false} flow={flowAt(x)} />; }} />
       )}
-      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={foxFlow((x) => foxStateAt(actionSec(x)), t < slashAt ? spellSec(t) : t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
+      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={flowAt(t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
       {trails.map((tr, i) => (t < tr.from - 0.02 || t > tr.to + 0.3 ? null : (
         <ColorTrail key={i} sec={t} from={tr.from} to={tr.to} color={tr.color} visibleSec={0.12} bladeAt={(x) => { const g = foxStateAt(actionSec(x)); return foxBladeAt(g.loc, g.yaw, g.pose, tr.hand, tr.weapon ?? 'dual') as { root: V3; tip: V3 }; }} />
       )))}
