@@ -14,7 +14,7 @@ import { pageHeight, pageWidth } from './版式.ts';
 /** 界面上一个像素合几格 */
 const pixel = 0.0054;
 /** 左手手心在哪（场景坐标） */
-export const handAt = (t: number): V3 => {
+const handAt = (t: number): V3 => {
   const s = foxStateAt(actionSec(t));
   return new THREE.Vector3().setFromMatrixPosition(foxBladeMatrix(foxStance(s.loc, s.yaw, s.pose), foxBones(s.pose), 'L', new THREE.Matrix4())).toArray();
 };
@@ -24,7 +24,7 @@ const smoothHand = (t: number): V3 => {
   return [x / n, y / n, z / n];
 };
 export type Point = readonly [number, number];
-export type Board = { /** 终端本身落在页面哪里：光从这里打出来 */ hand: Point; /** 面板坐标（界面像素，左边沿中点是原点）→ 页面 */ at: (x: number, y: number) => Point };
+type Board = { /** 终端本身落在页面哪里：光从这里打出来 */ hand: Point; /** 面板坐标（界面像素，左边沿中点是原点）→ 页面 */ at: (x: number, y: number) => Point };
 /** t 是歌里的秒，world 是三维世界走到的秒；turn 翻页时以左边沿为轴往后折几弧度；push 被点得往后让几格 */
 export const boardAt = (t: number, world: number, turn: number, push: number): Board => {
   const rig = shakeCam(shotAt(world).cam(world), world, impacts), camera = makeCamera(rig, pageWidth, pageHeight, { near: 0.05, far: 4000 });

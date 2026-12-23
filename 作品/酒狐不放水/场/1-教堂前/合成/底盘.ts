@@ -9,7 +9,7 @@ import { center, coreSize, dishes, slotSize } from './版式.ts';
 export const firstDish = 6;
 const [cx, cy] = center;
 /** 最后一拍，墙、圆、格子全被吸进正中：0 还没开始，1 吸完 */
-export const drain = (u: number) => rush(span(u, 13.62, 13.98), 2);
+const drain = (u: number) => rush(span(u, 13.62, 13.98), 2);
 /** 每样料砸下来震多狠：基岩那下最狠 */
 const weight = [1.5, 1, 1, 0.9, 3.4, 1.1, 1.1, 1.2];
 /** 镜头推拉摇：拍、放大几倍、转多少、往右往下挪多少。推进去看一样小东西，再退出来看见它是一大片里的一粒 */
@@ -51,7 +51,7 @@ export const paintWall = (g: Brush, u: number) => {
 };
 
 /** 正中那个圆：上一样的底色还在，下一样的颜色从中心一圈推出去 */
-export const badge = (u: number) => 206 * pop(span(u, 6, 6.35), 1.6) * (1 + 0.07 * thud((u - firstDish) % 1, 3, 6)) * (1 - drain(u));
+const badge = (u: number) => 206 * pop(span(u, 6, 6.35), 1.6) * (1 + 0.07 * thud((u - firstDish) % 1, 3, 6)) * (1 - drain(u));
 export const paintBadge = (g: Brush, u: number) => {
   const k = Math.min(7, Math.floor(u - firstDish)), x = u - firstDish - k, d = dishes[k]!, old = dishes[k - 1], r = badge(u), push = settle(span(x, 0, 0.16), 2), fill = settle(span(x, 0.05, 0.26), 2);
   if (r <= 0) return;
@@ -63,7 +63,8 @@ export const paintBadge = (g: Brush, u: number) => {
   g.disc(cx, cy, r + 26, mixRgb(d.deep, [0, 0, 0], 0.55), 10);
   g.disc(cx, cy, r + 13, old && x < 0.1 ? old.color : d.color, 10, { gain: 1.15 + 0.8 * flash(x, 6) });
   g.disc(cx, cy, r, old?.deep ?? hex('#02030c'), 10);
-  g.disc(cx, cy, r * push, mixRgb(d.color, white, 0.35), 10, { gain: 1.2 });
+  // 推出去的这一圈不能亮过 1，不然泛光糊住正中那样东西的轮廓
+  g.disc(cx, cy, r * push, mixRgb(d.color, d.deep, 0.18), 10);
   g.disc(cx, cy, r * fill, d.deep, 10);
   g.glow(cx, cy, r * 1.05, d.color, 0.42);
 };
@@ -75,7 +76,7 @@ const iconFrame = (k: number, u: number) => (dishes[k]!.icon === 'stew' ? soupFr
 const slotDark: Rgb = [0.02, 0.02, 0.04];
 /** 第 i 个格子此刻在哪：先从正中弹出去站成一圈，最后一拍转起来，一样接一样撞回正中 */
 export const hitAt = (i: number) => 13.46 + 0.0625 * i;
-export const slotAt = (i: number, u: number) => {
+const slotAt = (i: number, u: number) => {
   const [x, y] = dishes[i]!.slot, out = pop(span(u, 6.04 + i * 0.035, 6.36 + i * 0.035), 1.3), dx = x - cx, dy = y - cy, t0 = hitAt(i);
   const spin = 0.9 * rush(span(u, 13.12, 13.6), 2) + 4.2 * rush(span(u, 13.3, 14), 2), pull = rush(span(u, t0 - 0.34, t0), 2.4), near = out * (1 - pull) * (1 + 0.05 * Math.sin(Math.PI * span(u, 13, 13.35)));
   // 站着的时候是横长的一圈，转起来以后收成正圆
@@ -111,8 +112,8 @@ export const paintSlots = (g: Brush, u: number) => {
 
 const rand = mulberry32(9072);
 const bits = Array.from({ length: 34 }, (_, i) => ({ a: (i / 34) * Math.PI * 2 + rand() * 0.2, far: 0.55 + rand() * 0.8, size: 10 + rand() * 16, pick: rand(), spin: (rand() - 0.5) * 16 }));
-/** 一样料做好的那一下：图标从大砸到位、白一闪，一圈像素环推出去，碎粒四散 */
-export const paintSlam = (g: Brush, u: number, k: number, x: number, shown = 1) => {
+/** 一样料做好的那一下：图标从大砸到位、白一闪，一圈像素环推出去，碎粒四散。standing：这一样还站在正中，没开始变 */
+export const paintSlam = (g: Brush, u: number, k: number, x: number, standing: boolean) => {
   const d = dishes[k]!, w = weight[k]!, list = pixelsOf(g.atlas, d.icon);
   const out = settle(span(x, 0, 0.5), 2.4);
   if (x < 0.5) {
@@ -125,5 +126,5 @@ export const paintSlam = (g: Brush, u: number, k: number, x: number, shown = 1) 
   }
   // 头一样是从那个点里张开的，后面几样都是砸到位
   const size = k === 0 ? lerp(0.08, 1.12, pop(span(x, 0, 0.24), 2.6)) : 1.12 + 0.42 * flash(x, 12) + 0.05 * thud(x - 0.1, 3.4, 9);
-  if (shown > 0) g.icon(d.icon, cx, cy, coreSize * size * shown, { frame: iconFrame(k, u), rot: k === 0 ? -2.4 * (1 - settle(span(x, 0, 0.4), 2)) : 0, flat: k === 0 ? 0 : 0.72 * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.3 * flash(x, 14) });
+  if (standing) g.icon(d.icon, cx, cy, coreSize * size, { frame: iconFrame(k, u), rot: k === 0 ? -2.4 * (1 - settle(span(x, 0, 0.4), 2)) : 0, flat: k === 0 ? 0 : 0.5 * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.3 * flash(x, 14) });
 };

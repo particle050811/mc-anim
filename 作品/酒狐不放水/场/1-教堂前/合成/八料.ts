@@ -6,13 +6,15 @@ import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { flowSets, type Part } from './像素流.ts';
 import { pixelsOf, type Pixel } from './图集.ts';
 import { center, coreSize, dishes } from './版式.ts';
-import { firstDish, hitAt, soupFrame, paintBadge, paintCamera, paintSlam, paintSlots, paintWall, wallSpot, wallTurn } from './底盘.ts';
+import { firstDish, hitAt, paintBadge, paintCamera, paintSlam, paintSlots, paintWall, soupFrame, wallSpot, wallTurn } from './底盘.ts';
 
 const [cx, cy] = center;
 const icon = (g: Brush, name: string, x: number, y: number, size: number, frame = 0): Part => ({ list: pixelsOf(g.atlas, name, frame), x, y, size });
 const core = (g: Brush, k: number): Part => icon(g, dishes[k]!.icon, cx, cy, coreSize);
 const rand = mulberry32(145);
 const jitter = Array.from({ length: 256 }, () => [rand(), rand(), rand(), rand()] as const);
+/** 第 k 样怎么变成下一样：u 是那一镜的拍，x 是这一拍走到几成 */
+type Step = (g: Brush, u: number, x: number) => void;
 /** 从外面飞进来：from 出发、to 落脚，k 走到几成，后面拖几个影子 */
 const fly = (g: Brush, name: string, from: readonly [number, number], to: readonly [number, number], size: readonly [number, number], k: number, spin = 0, glow?: Rgb) => {
   const e = settle(k, 2.2), at = (q: number) => [lerp(from[0], to[0], q), lerp(from[1], to[1], q)] as const;
@@ -23,12 +25,13 @@ const fly = (g: Brush, name: string, from: readonly [number, number], to: readon
 
 // ── 永恒奇点 → 水晶矩阵锭：四格钻石晶格夹两颗下界之星 ──
 const latticeCell = 116;
-const toCrystal = (g: Brush, x: number) => {
+const toCrystal: Step = (g, _u, x) => {
   const stars = [-0.5, 0.5].map((r) => icon(g, 'nether_star', cx, cy + r * latticeCell, 104));
   const merge = span(x, 0.85, 1), spots = [[-1, -0.5], [1, -0.5], [1, 0.5], [-1, 0.5]] as const;
   if (merge > 0) { flowSets(g, [...stars, ...spots.map(([c, r]) => icon(g, 'diamond_lattice', cx + c * latticeCell, cy + r * latticeCell, 104))], [core(g, 1)], merge, { burst: 0.12, late: 0.15, gain: 1 + merge }); return; }
-  if (x < 0.42) { /* 奇点还在正中，钻石先飞着 */ } else if (x < 0.62) flowSets(g, [core(g, 0)], stars, span(x, 0.42, 0.6), { swirl: 2.6, burst: 0.35, late: 0.4 });
-  else stars.forEach((s) => g.icon('nether_star', s.x, s.y, s.size * (1 + 0.2 * thud(x - 0.62, 3, 7)), { gain: 1.25 }));
+  // 前面小半拍奇点还在正中，钻石先飞着
+  if (x >= 0.42 && x < 0.62) flowSets(g, [core(g, 0)], stars, span(x, 0.42, 0.6), { swirl: 2.6, burst: 0.35, late: 0.4 });
+  if (x >= 0.62) stars.forEach((s) => g.icon('nether_star', s.x, s.y, s.size * (1 + 0.2 * thud(x - 0.62, 3, 7)), { gain: 1.25 }));
   spots.forEach(([c, r], n) => {
     const x0 = cx + c * latticeCell, y0 = cy + r * latticeCell, land = 0.54 + n * 0.035, shut = land + 0.14;
     if (x < shut) for (let i = 0; i < 5; i++) {
@@ -45,7 +48,7 @@ const toCrystal = (g: Brush, x: number) => {
 const pearlRows = ['   EEE   ', ' EEPPPEE ', ' EPPPPPE ', 'EPPPNPPPE', 'EPPNSNPPE', 'EPPPNPPPE', ' EPPPPPE ', ' EEPPPEE ', '   EEE   '];
 const pearlCells = pearlRows.flatMap((row, r) => [...row].map((ch, c) => ({ ch, c: c - 4, r: r - 4 }))).filter((q) => q.ch !== ' ' && q.ch !== 'S').sort((a, b) => Math.hypot(a.c, a.r) - Math.hypot(b.c, b.r));
 const cellNames: Record<string, string> = { E: 'end_stone_cube', P: 'ender_pearl', N: 'neutron_ingot' };
-const toPearl = (g: Brush, x: number) => {
+const toPearl: Step = (g, _u, x) => {
   // 镜头一路往后退：一格从 150 像素缩到 32，九格正好是一颗珍珠的大小
   const cell = 190 * (32 / 190) ** smoothstep01(span(x, 0.48, 0.97)), heat = rush(span(x, 0.88, 1), 2), turn = 0.5 * rush(span(x, 0.76, 1), 2);
   g.push(1, turn);
@@ -66,7 +69,7 @@ const mouth = [cx, cy - 0.19 * coreSize] as const;
 /** 第 i 样吃的几时掉进锅里（这一拍走到几成） */
 export const fallOf = (i: number) => 0.58 + (0.35 * i) / foods.length;
 const paintSoup = (g: Brush, u: number, x: number, full: number, look: { gain?: number } = {}) => g.icon('stew_overlay', cx, cy + (1 - full) * -0.19 * coreSize, coreSize, { frame: soupFrame(u), sx: full, sy: full, gain: look.gain ?? 1.2, a: full > 0 ? 1 : 0, rot: 0.02 * thud(x, 3, 5) });
-const toStew = (g: Brush, u: number, x: number) => {
+const toStew: Step = (g, u, x) => {
   const swap = span(x, 0.42, 0.57);
   if (swap > 0 && swap < 1) flowSets(g, [core(g, 2)], [icon(g, 'ultimate_stew', cx, cy, coreSize)], swap, { swirl: 0.7, burst: 0.12, late: 0.25 });
   let bump = 0, eaten = 0;
@@ -89,7 +92,7 @@ const toStew = (g: Brush, u: number, x: number) => {
 };
 
 // ── 超级煲 → 基岩：锅正滚着，一块基岩从镜头这边砸进去 ──
-const toBedrock = (g: Brush, u: number, x: number) => {
+const toBedrock: Step = (g, u, x) => {
   const boil = span(x, 0.1, 0.7), shiver = 5 * boil * Math.sin(u * 150), k = rush(span(x, 0.8, 1), 1.9);
   if (x > 0.12) {
     g.icon('ultimate_stew', cx + shiver, cy, coreSize * (1 + 0.02 * boil * Math.sin(u * 60)));
@@ -114,7 +117,7 @@ const toBedrock = (g: Brush, u: number, x: number) => {
 // ── 基岩 → 寰宇肉丸：这一砸把十二样肉都震了起来，基岩缩成一粒中子，肉一块块裹上去 ──
 const meats = ['porkchop', 'beef', 'mutton', 'cod', 'salmon', 'tropical_fish', 'pufferfish', 'rabbit', 'chicken', 'rotten_flesh', 'spider_eye', 'egg'];
 const meatSpot = (i: number) => { const a = (i / 12) * Math.PI * 2 + 0.3, r = i % 2 ? 92 : 58; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.94] as const; };
-const toMeatballs = (g: Brush, x: number) => {
+const toMeatballs: Step = (g, _u, x) => {
   // 上一拍那口锅被砸得四散
   const pot = pixelsOf(g.atlas, 'stew');
   if (x < 0.55) for (const [n, p] of pot.entries()) {
@@ -142,7 +145,7 @@ const noteShape = ['...##', '...#.#', '...#.#', '...#', '.###', '####', '.##'];
 const paintNote = (g: Brush, x: number, y: number, s: number, c: Rgb, a: number) => noteShape.forEach((row, r) => [...row].forEach((ch, i) => { if (ch === '#') g.box(x + i * s, y + r * s, x + (i + 1) * s + 0.4, y + (r + 1) * s + 0.4, c, { a, gain: 1.2 }); }));
 const discSize = 330;
 const quarters = (g: Brush, open: number): Part[] => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([sx, sy]) => ({ list: pixelsOf(g.atlas, 'music_disc_mellohi').filter((p: Pixel) => p.x < 0 === sx < 0 && p.y < 0 === sy < 0), x: cx + sx * 66 * open, y: cy + sy * 44 * open, size: discSize }));
-const toFragment = (g: Brush, u: number, x: number) => {
+const toFragment: Step = (g, u, x) => {
   const press = span(x, 0.42, 0.55), strike = 0.77, open = settle(span(x, strike, strike + 0.09), 2), join = span(x, 0.87, 1);
   // 音符盒跟着歌一跳一跳
   for (let i = 0; i < 7; i++) { const [a, b, c] = jitter[i + 180]!, t = span(x, 0.42 + 0.26 * a, 0.98); if (t > 0) paintNote(g, cx + (b - 0.5) * 560 + 24 * Math.sin(t * 6 + i), cy - 40 - 330 * t - 60 * c, 9, dishes[i % 8]!.color, 1 - t * t); }
@@ -156,17 +159,24 @@ const toFragment = (g: Brush, u: number, x: number) => {
   if (x > strike) g.ring(cx, cy, 60 + 420 * settle(span(x, strike, strike + 0.22), 2), 0.88, white, 12, { a: 1 - span(x, strike, strike + 0.22), add: 0.8 });
 };
 
-// ── 唱片残片 → 中子锭：墙上每一台中子收集器吐一撮，八十一撮并成九粒，九粒并成一锭 ──
-const toNeutron = (g: Brush, u: number, x: number) => {
+// ── 唱片残片 → 中子锭：残片染成中子的颜色碎成九撮，墙上的中子收集器再吐七十二撮，八十一撮并成九粒，九粒并成一锭 ──
+const neutronGrey = hex('#9a93b8');
+let dyed: readonly Pixel[] | undefined;
+const dyedFragment = (g: Brush) => (dyed ??= pixelsOf(g.atlas, 'record_fragment').map((p) => { const [r, gr, b] = mixRgb([p.r, p.g, p.b], neutronGrey, 0.78); return { ...p, r, g: gr, b }; }));
+const toNeutron: Step = (g, u, x) => {
   const { zoom, roll } = wallTurn(u), cell = 42, wide = 118, join = span(x, 0.86, 1), c = Math.cos(roll) * zoom, s = Math.sin(roll) * zoom;
   const nuggetSpot = (n: number) => [cx + ((n % 3) - 1) * wide, cy + (Math.floor(n / 3) - 1) * wide] as const;
   if (join > 0) { flowSets(g, Array.from({ length: 9 }, (_, n) => icon(g, 'neutron_nugget', ...nuggetSpot(n), 128)), [core(g, 7)], join, { late: 0.15, burst: 0.06, gain: 1 + 0.8 * join }); return; }
-  if (x >= 0.38 && x < 0.52) flowSets(g, [core(g, 6)], [icon(g, 'neutron_pile', cx, cy, cell * 1.4)], span(x, 0.38, 0.52), { burst: 0.1 });
+  // 残片先染成中子的灰紫，再碎成正中那九撮
+  const dye = span(x, 0.27, 0.38), middle = Array.from({ length: 9 }, (_, n) => icon(g, 'neutron_pile', cx + ((n % 3) - 1) * cell, cy + (Math.floor(n / 3) - 1) * cell, 50));
+  if (x < 0.38 && dye > 0) g.icon('record_fragment', cx, cy, coreSize * 1.12, { flat: 0.78 * dye, tint: mixRgb(white, neutronGrey, dye) });
+  else if (x >= 0.38 && x < 0.52) flowSets(g, [{ list: dyedFragment(g), x: cx, y: cy, size: coreSize * 1.12 }], middle, span(x, 0.38, 0.52), { burst: 0.14, late: 0.25 });
   let id = 0;
   for (let j = -4; j < 4; j++) for (let i = -6; i < 6; i++, id++) {
     if (id % 12 === 11 || id >= 88) continue;
     const n = id - Math.floor(id / 12), slot = (n * 37) % 81, col = slot % 9, row = Math.floor(slot / 9), block = Math.floor(row / 3) * 3 + Math.floor(col / 3);
-    const [wx, wy] = wallSpot(i, j), x0 = cx + (wx - cx) * c - (wy + 26 - cy) * s, y0 = cy + (wx - cx) * s + (wy + 26 - cy) * c, t0 = 0.18 + 0.12 * jitter[n]![0], k = span(x, t0, t0 + 0.28), shut = 0.62 + 0.01 * block, close = rush(span(x, shut, shut + 0.09), 2), [bx, by] = nuggetSpot(block);
+    // 正中那九撮是残片碎出来的，其余从墙上飞来
+    const own = block === 4, [wx, wy] = wallSpot(i, j), x0 = cx + (wx - cx) * c - (wy + 26 - cy) * s, y0 = cy + (wx - cx) * s + (wy + 26 - cy) * c, t0 = 0.18 + 0.12 * jitter[n]![0], k = own ? (x < 0.52 ? 0 : 1) : span(x, t0, t0 + 0.28), shut = 0.62 + 0.01 * block, close = rush(span(x, shut, shut + 0.09), 2), [bx, by] = nuggetSpot(block);
     if (k <= 0 || close >= 1) continue;
     const tx = lerp(cx + (col - 4) * cell, bx, close), ty = lerp(cy + (row - 4) * cell, by, close);
     if (k < 0.3) g.glow(x0, y0, 70, hex('#d8c4ff'), 0.7 * (1 - k / 0.3));
@@ -176,7 +186,7 @@ const toNeutron = (g: Brush, u: number, x: number) => {
 };
 
 // ── 八样一起撞回正中 ──
-const toOne = (g: Brush, u: number, x: number) => {
+const toOne: Step = (g, u, x) => {
   const melt = span(x, 0.36, 0.54), seed = pixelsOf(g.atlas, 'infinity_catalyst').filter((p) => Math.hypot(p.x, p.y) < 0.2);
   let got = 0, last = 9;
   for (let i = 0; i < 8; i++) { const age = u - hitAt(i); if (age >= 0) { got++; last = Math.min(last, age); } }
@@ -187,6 +197,19 @@ const toOne = (g: Brush, u: number, x: number) => {
   else g.pixels(seed, cx, cy, size, { gain: 1.3 + 0.1 * got });
 };
 
+/** 八步，各自站稳多久才开始变（这一拍的几成）；early 是站着的时候配料已经在往里飞的那几步 */
+const steps: readonly { run: Step; hold: number; early?: true }[] = [
+  { run: toCrystal, hold: 0.42, early: true }, { run: toPearl, hold: 0.42 }, { run: toStew, hold: 0.42, early: true }, { run: toBedrock, hold: 0.12 },
+  { run: toMeatballs, hold: 0.42, early: true }, { run: toFragment, hold: 0.42 }, { run: toNeutron, hold: 0.27, early: true }, { run: toOne, hold: 0.36 },
+];
+/** 音符盒搭的音柱，上下两排，只在做唱片那一拍冒出来 */
+const paintBars = (g: Brush, u: number, x: number) => {
+  const tint = mixRgb(hex('#ff6fc0'), white, 0.2), cell = 64;
+  for (let i = -10; i < 10; i++) {
+    const late = 0.012 * Math.abs(i), up = pop(span(x, 0.26 + late, 0.46 + late), 2) * (1 - rush(span(x, 0.9, 1), 2)), tall = (90 + 110 * Math.abs(Math.sin(i * 1.7 + u * 9)) + 60 * flash((x * 4) % 1, 3)) * up;
+    for (let y = 0; y < tall; y += cell) for (const at of [752 - tall + y, -32 + tall - y]) g.icon('note_block', cx + (i + 0.5) * cell, at, 63, { tint });
+  }
+};
 export const paintDishes = (g: Brush, u: number) => {
   const k = Math.min(7, Math.floor(u - firstDish)), x = u - firstDish - k;
   g.box(0, 0, 1280, 720, hex('#04040c'));
@@ -195,16 +218,15 @@ export const paintDishes = (g: Brush, u: number) => {
   g.pop();
   g.shade([0, 0, 0], 0.62, 0.4);
   paintCamera(g, u, 0.85);
-  // 音符盒搭的音柱：只在做唱片那一拍冒出来
-  if (k === 5) for (let i = -10; i < 10; i++) { const up = pop(span(x, 0.26 + 0.012 * Math.abs(i), 0.46 + 0.012 * Math.abs(i)), 2), h = (90 + 110 * Math.abs(Math.sin(i * 1.7 + u * 9)) + 60 * flash((x * 4) % 1, 3)) * up * (1 - rush(span(x, 0.9, 1), 2)); for (let y = 0; y < h; y += 64) { g.icon('note_block', cx + (i + 0.5) * 64, 752 - h + y, 63, { tint: mixRgb(hex('#ff6fc0'), white, 0.25) }); g.icon('note_block', cx + (i + 0.5) * 64, -32 + h - y, 63, { tint: mixRgb(hex('#ff6fc0'), white, 0.1) }); } }
+  if (k === 5) paintBars(g, u, x);
   paintBadge(g, u);
   paintSlots(g, u);
   g.pop();
   paintCamera(g, u, 1);
   // 正中：上一样落定以后站小半拍，让人看清，再变成下一样；配料这时候已经在往里飞
-  const hold = [0.42, 0.42, 0.42, 0.12, 0.42, 0.42, 0.38, 0.36][k]!;
-  paintSlam(g, u, k, x, x < hold ? 1 : 0);
-  if (x >= hold || k === 0 || k === 2 || k === 4 || k === 6) [toCrystal, toPearl, (b: Brush, y: number) => toStew(b, u, y), (b: Brush, y: number) => toBedrock(b, u, y), toMeatballs, (b: Brush, y: number) => toFragment(b, u, y), (b: Brush, y: number) => toNeutron(b, u, y), (b: Brush, y: number) => toOne(b, u, y)][k]!(g, x);
+  const { run, hold, early } = steps[k]!;
+  paintSlam(g, u, k, x, x < hold);
+  if (x >= hold || early) run(g, u, x);
   g.pop();
   // 砸下来那一下，整个画面被那样料的颜色照亮
   g.box(0, 0, 1280, 720, mixRgb(dishes[k]!.color, white, 0.35), { a: (k === 4 || k === 0 ? 0.5 : 0.28) * flash(x, 16), add: 1 });

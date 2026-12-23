@@ -15,7 +15,7 @@ export const pressed = (u: number) => {
   return { top: lerp(118 * slow, horizon, slam) + shake, bottom: lerp(720 - 46 * slow, horizon, slam) + shake };
 };
 /** 正中那个圆（太阳、黑洞）的高度：先在地平线上，种完地升到画面正中 */
-export const heartY = (u: number) => lerp(horizon, center[1], smoothstep01(span(u, 3.35, 4)));
+const heartY = (u: number) => lerp(horizon, center[1], smoothstep01(span(u, 3.35, 4)));
 
 const block = 160, cropSize = 192;
 const columnX = (i: number) => 80 + block * i;
@@ -94,7 +94,7 @@ const paintTerraces = (g: Brush, u: number, base: number, sink: number) => {
 };
 
 // ── 太阳 ──
-export const sunRadius = (u: number) => 146 * pop(span(u, 1, 1.75), 2.2) * (1 + 0.05 * thud(u - 2) + 0.05 * thud(u - 3) + 0.06 * thud(u - 4) + 0.06 * thud(u - 5));
+const sunRadius = (u: number) => 146 * pop(span(u, 1, 1.75), 2.2) * (1 + 0.05 * thud(u - 2) + 0.05 * thud(u - 3) + 0.06 * thud(u - 4) + 0.06 * thud(u - 5));
 const paintSun = (g: Brush, u: number, y: number) => {
   const r = sunRadius(u);
   if (r <= 0) return;
@@ -109,7 +109,8 @@ const paintSun = (g: Brush, u: number, y: number) => {
 
 // ── 彩虹 → 一圈圈材料 ──
 /** 彩虹一条色带多宽；一圈分几格，每格翻过来是一件材料 */
-const bandWidth = 34, perRing = 52;
+const bandWidth = 34;
+export const perRing = 52;
 /** 从正右边起、逆时针为正的角度：精华从哪儿碰上自己那条色带 */
 const touchAngle = (ore: number) => Math.PI * (0.86 - (0.72 * ore) / 7);
 const touchAt = (ore: number) => 3.56 + 0.028 * Math.abs(ore - 3.5);
@@ -119,7 +120,6 @@ export const ringFlow = (u: number) => 3.4 * rush(span(u, 3.95, 5.35), 1.7);
 /** 每一圈转到哪了：一圈往左一圈往右，越转越快 */
 export const ringTurn = (k: number, u: number) => { const x = Math.max(0, u - 3.8); return (k % 2 ? -1 : 1) * (0.14 * x + 0.2 * x * x + 0.02 * x ** 4); };
 export const ringSize = (r: number) => r * 0.142;
-export { perRing };
 const paintRings = (g: Brush, u: number, y: number) => {
   for (let k = 0; k < 8; k++) {
     const ore = 7 - k, o = ores[ore]!, r = ringRadius(k, u) * (1 + 0.035 * thud(u - 4 - k * 0.02)), color = hex(o.glow), a0 = touchAngle(ore), turn = ringTurn(k, u), long = ((2 * Math.PI * (r + bandWidth / 2)) / perRing) * 1.02;
@@ -209,7 +209,7 @@ const paintRain = (g: Brush, u: number, base: number) => {
 // ── 催化剂图标：从界面里跳出来，砸进土里 ──
 /** 图标的八道光芒各归哪样种子：红、橙、黄、绿、青、蓝、紫、粉（粉的那道给铁） */
 const rayOf = (p: Pixel) => (Math.hypot(p.x, p.y) < 0.17 ? -1 : [5, 4, 3, 2, 1, 0, 7, 6][((Math.round(Math.atan2(p.y, p.x) / (Math.PI / 4)) % 8) + 8) % 8]!);
-export const starFrame = (u: number) => { const f = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1]; return f[((Math.floor(u * 8.5) % 30) + 30) % 30]!; };
+const starFrame = (u: number) => { const f = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1]; return f[((Math.floor(u * 8.5) % 30) + 30) % 30]!; };
 const seedIcon = (u: number, from: IconSpot): IconSpot & { rot: number; sy: number } => {
   const out = smoothstep01(span(u, -0.86, -0.2)), lift = smoothstep01(span(u, 0.12, 0.58)), dive = rush(span(u, 0.6, 1), 2.6);
   const size = lerp(lerp(from.size * (1 + 1.1 * pop(span(u, -1, -0.86), 3)), 150, out) * (1 + 0.32 * thud(u, 2.5, 5)), 176, lift);

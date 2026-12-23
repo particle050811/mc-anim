@@ -6,7 +6,7 @@ import type { Pixel } from './图集.ts';
 /** 两把像素一一配对：各自照角度排队，粒数不一样时少的那边几粒叠在一起出发 */
 const paired = new WeakMap<readonly Pixel[], WeakMap<readonly Pixel[], readonly (readonly [Pixel, Pixel])[]>>();
 const byAngle = (list: readonly Pixel[]) => [...list].sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x) || Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
-export const pairPixels = (a: readonly Pixel[], b: readonly Pixel[]) => {
+const pairPixels = (a: readonly Pixel[], b: readonly Pixel[]) => {
   let inner = paired.get(a);
   if (!inner) paired.set(a, (inner = new WeakMap()));
   let list = inner.get(b);
@@ -16,7 +16,7 @@ export const pairPixels = (a: readonly Pixel[], b: readonly Pixel[]) => {
   }
   return list;
 };
-export type Spot = { x: number; y: number; size: number; sx?: number; sy?: number };
+type Spot = { x: number; y: number; size: number; sx?: number; sy?: number };
 /** 走到 k 成：从 a 摆在 from 变成 b 摆在 to。swirl 路上转几弧度，burst 路上往外散开多少（边长的几成），late 各粒先后差多少 */
 export const flowPixels = (g: Brush, a: readonly Pixel[], b: readonly Pixel[], from: Spot, to: Spot, k: number, o: Look & { swirl?: number; burst?: number; late?: number } = {}) => {
   const { swirl = 0, burst = 0, late = 0.3 } = o, list = pairPixels(a, b), n = list.length;

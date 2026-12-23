@@ -15,7 +15,7 @@ const lag = Array.from({ length: 2200 }, () => rand());
 const sideAngle = (ore: number) => (Math.PI / 180) * [225, 180, 135, 90, 45, 0, 315, 270][ore]!;
 const orbitSpeed = (u: number) => 2.4 * rush(span(u, 5.45, 6), 2.2) * Math.PI;
 /** 第几样的奇点在哪：先悬在自己那个方向，再转着圈往中间落 */
-export const singularityAt = (ore: number, u: number) => {
+const singularityAt = (ore: number, u: number) => {
   const a = sideAngle(ore) + orbitSpeed(u) + 0.12 * (u - 5), r = 238 * (1 - rush(span(u, 5.5, 5.98), 2.1)) * (1 + 0.06 * thud(u - 5.5, 3, 6));
   return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, r, a };
 };

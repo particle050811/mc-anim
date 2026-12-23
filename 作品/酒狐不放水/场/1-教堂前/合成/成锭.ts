@@ -55,7 +55,7 @@ const hue = (i: number): Rgb => dishes[((i % 8) + 8) % 8]!.color;
 const rayAngle = (i: number) => (i * Math.PI) / 4;
 /** 催化剂那九帧是八色一路变白：每到一下就白一闪，马上退回八种颜色 */
 const beats = [last.burst, last.rows, last.all, last.lock, last.neutron];
-const starFrame = (u: number) => Math.min(8, Math.floor(9 * flash(u - beats.filter((t) => t <= u).at(-1)!, 9)));
+const glintFrame = (u: number) => Math.min(8, Math.floor(9 * flash(u - beats.filter((t) => t <= u).at(-1)!, 9)));
 
 const paintSpace = (g: Brush, u: number) => {
   const env = 1 - rush(span(u, last.press, last.ingots + 0.05), 1.6), age = u - last.burst, slow = 0.35 * age;
@@ -81,11 +81,11 @@ const paintBurst = (g: Brush, u: number) => {
   }
   if (age < 0.8) for (const s of sparks) { const t = age / 0.8, r = 100 + 760 * s.far * settle(t, 2.4); g.px(cx + Math.cos(s.a) * r, cy + Math.sin(s.a) * r, s.size * (1 - t), mixRgb(hue(s.hue), white, 0.3), { rot: s.spin * t, gain: 1.4 }); }
   g.glow(cx, cy, 380, white, 0.55 * flash(age, 5) * (1 - smoothstep01(span(age, 0.3, 0.6))));
-  if (u < last.rows) g.icon('infinity_catalyst', cx, cy, lerp(1500, 340, settle(age / 0.24, 3)) * (1 + 0.05 * thud(age - 0.22, 3, 7)) * lerp(1, 0.92, rush(span(age, 0.42, 0.5), 2)), { frame: starFrame(u), gain: 1.1 });
+  if (u < last.rows) g.icon('infinity_catalyst', cx, cy, lerp(1500, 340, settle(age / 0.24, 3)) * (1 + 0.05 * thud(age - 0.22, 3, 7)) * lerp(1, 0.92, rush(span(age, 0.42, 0.5), 2)), { frame: glintFrame(u), gain: 1.1 });
 };
 
 const paintStars = (g: Brush, u: number) => {
-  const running = u >= last.run, frame = starFrame(u), held = u < last.press;
+  const running = u >= last.run, frame = glintFrame(u), held = u < last.press;
   if (!held) return;
   for (let r = 0; r < 4; r++) for (let c = 0; c < 11; c++) {
     const s = running ? runner(r, c, u) : rowSpot(r, c, u);
@@ -99,7 +99,7 @@ const paintStars = (g: Brush, u: number) => {
 
 const paintGrids = (g: Brush, u: number) => {
   if (u < last.lock - 0.06 || u >= last.ingots) return;
-  const k = squeeze(u), heat = rush(span(u, last.press + 0.04, last.ingots), 2), frame = starFrame(u);
+  const k = squeeze(u), heat = rush(span(u, last.press + 0.04, last.ingots), 2), frame = glintFrame(u);
   grids.forEach(([gx, gy], n) => {
     const turn = (n % 2 ? 1 : -1) * 0.1 * rush(span(u, last.press, last.ingots), 2), cos = Math.cos(turn) * k, sin = Math.sin(turn) * k, at = (c: number, r: number) => [gx + (c * cos - r * sin) * cell, gy + (c * sin + r * cos) * cell] as const;
     g.glow(gx, gy, 380 * k, mixRgb(hue(n * 2), white, 0.3), 0.42 + 0.5 * flash(u - last.lock, 4) + 0.5 * heat);
@@ -122,7 +122,7 @@ const paintGrids = (g: Brush, u: number) => {
 
 /** 四个锭：先在各自那张配方的正中砸出来，再排成一排，停在锻刀那边接手的位置上 */
 const lineOf = [0, 2, 1, 3] as const;
-export const ingotSpot = (n: number, u: number) => {
+const ingotSpot = (n: number, u: number) => {
   const [gx, gy] = grids[n]!, i = lineOf[n]!, t = span(u, last.line + 0.03 * i, last.line + 0.34 + 0.03 * i), e = smoothstep01(t), x1 = ingotRow.x[i]!, side = n < 2 ? -1 : 1;
   return { x: lerp(gx, x1, e), y: lerp(gy, ingotRow.y, e) + side * 26 * Math.sin(Math.PI * e), size: lerp(206, ingotRow.size, e), landed: u - (last.line + 0.34 + 0.03 * i) };
 };
@@ -143,7 +143,7 @@ const paintIngots = (g: Brush, u: number) => {
     const moving = span(u, last.line, last.line + 0.05) * (1 - clamp01(s.landed / 0.12));
     if (moving > 0) for (let i = 1; i < 6; i++) { const p = ingotSpot(n, u - i * 0.02); g.icon('infinity_ingot', p.x, p.y, p.size, { flat: 0.6, tint: hue(i + n * 2), a: 0.3 * (1 - i / 6) * moving, add: 0.8 }); }
     const bump = quiet * (0.55 * flash(age, 10) + 0.1 * thud(s.landed, 3.4, 11) * (s.landed > 0 ? 1 : 0));
-    g.icon('infinity_ingot', s.x, s.y, s.size * (1 + bump), { flat: (1 - span(age, 0.03, 0.12)) * 1, gain: 1 + 0.9 * flash(age, 8) * quiet });
+    g.icon('infinity_ingot', s.x, s.y, s.size * (1 + bump), { flat: 1 - span(age, 0.03, 0.12), gain: 1 + 0.9 * flash(age, 8) * quiet });
   });
 };
 
@@ -151,8 +151,8 @@ const counts = ['4', '12', '20', '28', '36', '44'];
 const paintCount = (g: Brush, u: number) => {
   if (u >= last.press + 0.1) return;
   const m = u < last.columns ? 0 : Math.min(5, Math.floor((u - last.columns) / 0.0625) + 1);
-  const big = u < last.rows ? 250 : lerp(170, 176, 1), big44: Part = { list: digits('44'), x: cx + 5 * gapX + 96, y: cy + 1.5 * gapY + 92, size: 176 };
-  if (u < last.rows) { const age = u - last.burst - 0.25; if (age > 0) shadowed(g, { list: digits('1'), x: cx + 190, y: cy + 170, size: big * (1 + 0.5 * flash(age, 12)) }); return; }
+  const all: Part = { list: digits('44'), x: cx + 5 * gapX + 96, y: cy + 1.5 * gapY + 92, size: 176 };
+  if (u < last.rows) { const age = u - last.burst - 0.25; if (age > 0) shadowed(g, { list: digits('1'), x: cx + 190, y: cy + 170, size: 250 * (1 + 0.5 * flash(age, 12)) }); return; }
   if (u < last.run) {
     const born = u - stepAt(m), right = lerp(Math.max(0, m - 1), m, settle(born / 0.06)) * gapX;
     shadowed(g, { list: digits(counts[m]!), x: cx + right + 96, y: cy + 1.5 * gapY + 92, size: 176 * (1 + (m === 5 ? 0.7 : 0.35) * flash(born, 11)) });
@@ -160,7 +160,7 @@ const paintCount = (g: Brush, u: number) => {
   }
   // 四十四拆成四个十一，各跟着自己那一排
   const fours = grids.map(([gx, gy]) => ({ list: digits('11'), x: gx + 4.5 * cell + 6, y: gy + 2.5 * cell + 20, size: 92 })), k = span(u, last.run, last.run + 0.42), gone = rush(span(u, last.press, last.press + 0.1), 2);
-  if (k < 1) flowSets(g, [big44], fours, k, { burst: 0.1, late: 0.4, gain: 1.1 });
+  if (k < 1) flowSets(g, [all], fours, k, { burst: 0.1, late: 0.4, gain: 1.1 });
   else for (const f of fours) shadowed(g, { ...f, size: f.size * (1 - gone) });
 };
 

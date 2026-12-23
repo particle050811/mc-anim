@@ -3,13 +3,13 @@
 import type { Png } from '@engine/model/贴图.ts';
 
 /** 一张图在图集里的位置：左上角、一帧的边长、几帧（竖着排） */
-export type Sprite = { x: number; y: number; size: number; frames: number };
+type Sprite = { x: number; y: number; size: number; frames: number };
 export type Atlas = { w: number; h: number; px: Uint8Array; sprites: Record<string, Sprite>; sources: Record<string, Png> };
 /** 图标上的一粒像素：位置以图标中心为原点、边长为 1；s 一粒占边长几成 */
 export type Pixel = { x: number; y: number; s: number; r: number; g: number; b: number };
 
 const sizeOf = (p: Png) => p.w;
-export const packAtlas = (sources: Record<string, Png>, width = 512): Atlas => {
+const packAtlas = (sources: Record<string, Png>, width = 512): Atlas => {
   const names = Object.keys(sources).sort((a, b) => sources[b]!.h - sources[a]!.h || (a < b ? -1 : 1));
   const sprites: Record<string, Sprite> = {};
   let x = 0, y = 0, rowHeight = 0;
@@ -50,7 +50,7 @@ export const pixelsOf = (atlas: Atlas, name: string, frame = 0): readonly Pixel[
 };
 
 /** 几层贴图叠成一张（奇点两层各染一色）。会动的按最长那层的帧数循环补齐 */
-export const stackTinted = (layers: readonly { png: Png; tint?: readonly [number, number, number] }[]): Png => {
+const stackTinted = (layers: readonly { png: Png; tint?: readonly [number, number, number] }[]): Png => {
   const w = layers[0]!.png.w, frames = Math.max(...layers.map((l) => l.png.h / w)), px = new Uint8Array(w * w * frames * 4);
   for (const { png, tint = [1, 1, 1] } of layers)
     for (let f = 0; f < frames; f++)
@@ -64,7 +64,7 @@ export const stackTinted = (layers: readonly { png: Png; tint?: readonly [number
 };
 
 /** 方块物品在物品栏里的样子：照模型 json 的 display.gui（转 [30, 225, 0]、缩 0.625）正交投影，三个面分明暗 */
-export const cubeIcon = (top: Png, side: Png, n = 32): Png => {
+const cubeIcon = (top: Png, side: Png, n = 32): Png => {
   const px = new Uint8Array(n * n * 4), rad = Math.PI / 180, [cy, sy, cx, sx] = [Math.cos(225 * rad), Math.sin(225 * rad), Math.cos(30 * rad), Math.sin(30 * rad)];
   // 方块坐标（以中心为原点，x 东、y 上、z 南）→ 图标坐标
   const put = (x: number, y: number, z: number) => {
