@@ -10,14 +10,14 @@ import type { Shot } from '../../演出/镜头.ts';
 import { stageCam, stageLook } from '../../演出/舞台.ts';
 import { bodyDusk, mountainDusk } from '../../镜头/S09-血肉巨山/镜头.ts';
 
-/** 山顶正中，那只眼睛原来的位置 */
-export const farEye = mountainOn('lookup').crown;
+/** 山顶正中，照巨山的灯围着它摆 */
+const farEye = mountainOn('lookup').crown;
 const [sx, sy, sz] = stages.lookup.at;
 /** 主角周围高出脚面的地形全挖掉：雪坡和它的白身子叠在一起，缩成小图分不清人。包的原点是 [0, 64, −4096]，方块 z 和场景 y 反着 */
 const clearing = [{ from: [sx - 18, sz + 64, -4096 - sy - 18], to: [sx + 18, sz + 64 + 70, -4096 - sy + 18] }];
 /** 主角站在舞台哪里 */
 export const spot = [-0.5, 0] as const;
-/** 除了 head 都相对主角的脚底 */
+/** 位置都相对主角的脚底 */
 export type CoverPlan = {
   note: string;
   /** 主角垫高几米。镜头拉长、机位退远以后要压到脚面以下才仰得起来，脚在画面外，看不出垫过 */
@@ -26,33 +26,22 @@ export type CoverPlan = {
   yaw: number;
   cam: Cam;
   ball: V3;
-  ballSize: number;
   heart: V3;
-  /** 山顶那颗头：往镜头探出几米、低头几度、眼睛睁多大、看哪边、瞳孔多宽。从山脚仰着看，不探出来眼睛下半截会被脖子挡住；探过 9 米脖子的接口就露出来了 */
-  head: { reach: number; bow: number; open: number; gaze: readonly [number, number]; pupil: number };
-  /** 速度线离眼睛多远起头（半个画面高是 1），别压在獠牙冠上 */
-  raysFrom: number;
+  /** 巨山的眼珠转几度，往主角那边看 */
+  gaze: readonly [number, number];
   /** 照主角的灯加亮几倍。竖版机位绕得多，太阳照不到朝着镜头的这几面 */
   fill?: number;
 };
 export const plans: readonly CoverPlan[] = [
-  // 用户 12-22 定稿的那张，红心、姿势、灯都照它
-  {
-    note: '定稿', lift: 0, yaw: 172, cam: { pos: [-0.7, -3.4, 0.36], tgt: [-0.54, 0.1, 1.96], lens: 27.4 },
-    ball: [-1.63, 0.73, 2.57], ballSize: 0.4, heart: [0.12, 0, 2.1], raysFrom: 0.5,
-    head: { reach: 0, bow: 40, open: 1.25, gaze: [12, -11], pupil: 0.42 },
-  },
-  // 12-23 先按 4:3 重摆：镜头拉长，巨山放大四成；眼睛整个露出来盯着主角；雪球让开眼睛
+  // 用户 12-23 选定：镜头拉长，巨山压下来；眼睛整个露出来盯着主角，雪球让开它
   {
     note: '4比3', lift: 1.28, yaw: 181.3, cam: { pos: [-0.21, -5.3, -0.98], tgt: [-0.7, -1.9, 1.05], lens: 39 },
-    ball: [-1.14, 0.17, 1.65], ballSize: 0.34, heart: [0.27, -0.22, 1.96], raysFrom: 0.7,
-    head: { reach: 7, bow: 25, open: 1.2, gaze: [16, -15], pupil: 0.45 },
+    ball: [-1.14, 0.17, 1.65], heart: [0.27, -0.22, 1.96], gaze: [16, -15],
   },
   // 抖音竖版：巨山在上、主角在下
   {
     note: '竖版', lift: 0.66, yaw: 193.5, cam: { pos: [1.26, -5.33, -0.36], tgt: [0.42, -1.85, 1.43], lens: 30 },
-    ball: [-0.57, 0, 2.04], ballSize: 0.34, heart: [0.28, -0.15, 1.95], raysFrom: 0.7, fill: 1.5,
-    head: { reach: 7, bow: 25, open: 1.2, gaze: [10, -20], pupil: 0.45 },
+    ball: [-0.57, 0, 2.04], heart: [0.28, -0.15, 1.95], gaze: [10, -20], fill: 1.5,
   },
 ];
 
