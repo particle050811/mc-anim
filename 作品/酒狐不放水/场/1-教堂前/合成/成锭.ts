@@ -1,8 +1,8 @@
 // 2D 那一镜的收尾（纯函数）：八样并成的白点炸成一颗无尽催化剂，一颗分成四排，四排各铺成十一颗，右下角的个数跟着往上跳；每排十一颗沿着横躺的 8 字跑进自己的配方格，
 // 补上水晶矩阵锭和中子锭，整张配方收成一个无尽锭。配方照 Re:Avaritia 1.4.5 的 infinity_ingot。最后一帧和锻刀那边的第一帧是同一张（交料.ts），除了四个锭和底色什么都不剩。
-import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import { handoverColor, ingotRow } from '../交料.ts';
-import { hex, mixRgb, white, type Brush, type Rgb } from './笔.ts';
+import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { flowSets, type Part } from './像素流.ts';
 import type { Pixel } from './图集.ts';
@@ -67,7 +67,7 @@ const paintSpace = (g: Brush, u: number) => {
   const pull = rush(span(u, last.press - 0.06, last.ingots), 2);
   for (const d of dust) {
     const t = (d.at + d.v * (0.9 * age + 0.5 * (1 - flash(age, 3)))) % 1, r = 60 + 900 * t * t, x0 = cx + Math.cos(d.a + slow * 0.3) * r, y0 = cy + Math.sin(d.a + slow * 0.3) * r * 0.8, [gx, gy] = grids[(x0 < cx ? 0 : 1) + (y0 < cy ? 0 : 2)]!;
-    g.px(lerp(x0, gx, pull), lerp(y0, gy, pull), d.size * (0.5 + 1.3 * t) * (1 - 0.6 * pull), mixRgb(hue(d.hue), white, 0.45), { a: Math.min(1, t * 5) * (1 - pull ** 3), gain: 1.2 });
+    g.px(lerp(x0, gx, pull), lerp(y0, gy, pull), d.size * (0.5 + 1.3 * t) * (1 - 0.6 * pull), lerpV(hue(d.hue), white, 0.45), { a: Math.min(1, t * 5) * (1 - pull ** 3), gain: 1.2 });
   }
 };
 
@@ -79,7 +79,7 @@ const paintBurst = (g: Brush, u: number) => {
     if (t < 1) g.ring(cx, cy, 90 + 940 * settle(t, 2.2), 0.9, hue(i), 16, { a: 1 - t, add: 0.35, gain: 1.2 });
     if (long > 1) g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, 130 + 160 * flash(age, 6), hue(i), 1, 1, 0.1, 1.25);
   }
-  if (age < 0.8) for (const s of sparks) { const t = age / 0.8, r = 100 + 760 * s.far * settle(t, 2.4); g.px(cx + Math.cos(s.a) * r, cy + Math.sin(s.a) * r, s.size * (1 - t), mixRgb(hue(s.hue), white, 0.3), { rot: s.spin * t, gain: 1.4 }); }
+  if (age < 0.8) for (const s of sparks) { const t = age / 0.8, r = 100 + 760 * s.far * settle(t, 2.4); g.px(cx + Math.cos(s.a) * r, cy + Math.sin(s.a) * r, s.size * (1 - t), lerpV(hue(s.hue), white, 0.3), { rot: s.spin * t, gain: 1.4 }); }
   g.glow(cx, cy, 380, white, 0.55 * flash(age, 5) * (1 - smoothstep01(span(age, 0.3, 0.6))));
   if (u < last.rows) g.icon('infinity_catalyst', cx, cy, lerp(1500, 340, settle(age / 0.24, 3)) * (1 + 0.05 * thud(age - 0.22, 3, 7)) * lerp(1, 0.92, rush(span(age, 0.42, 0.5), 2)), { frame: glintFrame(u), gain: 1.1 });
 };
@@ -102,11 +102,11 @@ const paintGrids = (g: Brush, u: number) => {
   const k = squeeze(u), heat = rush(span(u, last.press + 0.04, last.ingots), 2), frame = glintFrame(u);
   grids.forEach(([gx, gy], n) => {
     const turn = (n % 2 ? 1 : -1) * 0.1 * rush(span(u, last.press, last.ingots), 2), cos = Math.cos(turn) * k, sin = Math.sin(turn) * k, at = (c: number, r: number) => [gx + (c * cos - r * sin) * cell, gy + (c * sin + r * cos) * cell] as const;
-    g.glow(gx, gy, 380 * k, mixRgb(hue(n * 2), white, 0.3), 0.42 + 0.5 * flash(u - last.lock, 4) + 0.5 * heat);
+    g.glow(gx, gy, 380 * k, lerpV(hue(n * 2), white, 0.3), 0.42 + 0.5 * flash(u - last.lock, 4) + 0.5 * heat);
     for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) {
       const t0 = last.lock - 0.04 + 0.03 * Math.hypot(c, r * 1.4), e = pop(span(u, t0, t0 + 0.12), 1.6), [x, y] = at(c, r), h = (cell / 2) * 0.96 * e * k, b = 3 * k;
       if (e <= 0) continue;
-      g.box(x - h, y - h, x + h, y + h, mixRgb(hue(n * 2), white, 0.35), { a: 0.7 * (1 - heat) });
+      g.box(x - h, y - h, x + h, y + h, lerpV(hue(n * 2), white, 0.35), { a: 0.7 * (1 - heat) });
       g.box(x - h, y - h, x + h - b, y + h - b, [0.02, 0.02, 0.04], { a: 0.85 * (1 - heat) });
       g.box(x - h + b, y - h + b, x + h - b, y + h - b, [0.13, 0.12, 0.19], { a: 0.9 * (1 - heat) });
     }
@@ -132,13 +132,13 @@ const paintIngots = (g: Brush, u: number) => {
   grids.forEach(([gx, gy], n) => {
     const s = ingotSpot(n, u), lit = flash(age, 3.2) * quiet;
     if (lit > 0.004) {
-      g.glow(s.x, s.y, 330, mixRgb(hue(n * 2 + 1), white, 0.35), 0.9 * lit);
+      g.glow(s.x, s.y, 330, lerpV(hue(n * 2 + 1), white, 0.35), 0.9 * lit);
       for (let i = 0; i < 8; i++) { const a = rayAngle(i) + 0.25 * age, long = 120 + 420 * settle(age / 0.3); g.beam(s.x, s.y, s.x + Math.cos(a) * long, s.y + Math.sin(a) * long, 46, hue(i), 0.8 * lit, 1, 0, 1.3); }
     }
     const t = span(age, 0, 0.55);
     if (t < 1) {
       for (let i = 0; i < 3; i++) g.ring(gx, gy, 80 + (330 - 70 * i) * settle(t, 2.4), 0.88, hue(n * 2 + i * 2), 9, { a: (1 - t) * 0.9, add: 0.6 });
-      sparks.slice(n * 18, n * 18 + 18).forEach((p) => g.px(gx + Math.cos(p.a) * (90 + 290 * p.far * settle(t, 2.4)), gy + Math.sin(p.a) * (60 + 230 * p.far * settle(t, 2.4)) + 120 * t * t, p.size * (1 - t), mixRgb(hue(p.hue), white, 0.3), { rot: p.spin * t, gain: 1.3 }));
+      sparks.slice(n * 18, n * 18 + 18).forEach((p) => g.px(gx + Math.cos(p.a) * (90 + 290 * p.far * settle(t, 2.4)), gy + Math.sin(p.a) * (60 + 230 * p.far * settle(t, 2.4)) + 120 * t * t, p.size * (1 - t), lerpV(hue(p.hue), white, 0.3), { rot: p.spin * t, gain: 1.3 }));
     }
     const moving = span(u, last.line, last.line + 0.05) * (1 - clamp01(s.landed / 0.12));
     if (moving > 0) for (let i = 1; i < 6; i++) { const p = ingotSpot(n, u - i * 0.02); g.icon('infinity_ingot', p.x, p.y, p.size, { flat: 0.6, tint: hue(i + n * 2), a: 0.3 * (1 - i / 6) * moving, add: 0.8 }); }

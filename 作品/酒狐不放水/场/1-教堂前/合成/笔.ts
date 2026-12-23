@@ -5,7 +5,6 @@ import type { Atlas, Pixel } from './图集.ts';
 
 export type Rgb = readonly [number, number, number];
 export const hex = (s: string): Rgb => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255];
-export const mixRgb = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 export const white: Rgb = [1, 1, 1];
 
 /** 四边形画成什么：贴图、纯色、圆光晕、像素圆、像素环、光束、四角压暗。各自怎么画在 画布.tsx 的着色器里 */

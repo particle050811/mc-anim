@@ -1,7 +1,7 @@
 // 2D 那一镜的压缩（纯函数）：一圈圈材料绕着太阳越转越快，每一样各被吸成一颗奇点，八颗再并进太阳里，太阳塌成一个黑点。
 // 游戏里一颗奇点要一千个同种材料，永恒奇点要把所有奇点并在一起，这里照这个层数压：上千个 → 八颗 → 一点。u 是拍，压扁世界那一下是 0，黑点是 6。
-import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
-import { hex, mixRgb, white, type Brush } from './笔.ts';
+import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { hex, white, type Brush } from './笔.ts';
 import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { center, ores } from './版式.ts';
 import { perRing, ringFlow, ringRadius, ringSize, ringTurn } from './种田.ts';
@@ -55,7 +55,7 @@ export const paintCrush = (g: Brush, u: number) => {
       g.glow(p.x, p.y, size * 1.25, hex(o.glow), 0.6);
       g.disc(p.x, p.y, size * 0.36, [0.02, 0.02, 0.05], size / 14, { a: 0.55 });
       g.icon(`singularity_${o.id}`, p.x, p.y, size, { frame: u * 9, rot: -u * 1.5, gain: 1.15 });
-      if (u > 5.5 && u < 5.8) g.ring(p.x, p.y, 40 + 110 * settle(span(u, 5.5, 5.8)), 0.86, mixRgb(hex(o.glow), white, 0.4), 6, { a: 1 - span(u, 5.5, 5.8), add: 0.6 });
+      if (u > 5.5 && u < 5.8) g.ring(p.x, p.y, 40 + 110 * settle(span(u, 5.5, 5.8)), 0.86, lerpV(hex(o.glow), white, 0.4), 6, { a: 1 - span(u, 5.5, 5.8), add: 0.6 });
     }
   });
   g.glow(cx, cy, 260 * clamp01((u - 5.7) / 0.25), white, 0.9 * rush(span(u, 5.7, 5.98), 2));

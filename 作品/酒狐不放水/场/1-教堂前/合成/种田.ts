@@ -1,7 +1,7 @@
 // 2D 那一镜的前半（纯函数）：三维世界被上下两块板压成一条线，线就是 2D 世界的地平线；催化剂图标砸进土里，八道光芒散成八样种子，白心升起来成太阳；
 // 下雨、发芽、开花、出彩虹，花变成精华飞上彩虹，彩虹的色带一格格翻成材料，成了绕着太阳转的一圈圈。u 是拍，压扁那一下是 0。
-import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
-import { hex, mixRgb, white, type Brush, type Rgb } from './笔.ts';
+import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { flowPixels } from './像素流.ts';
 import { pixelsOf, type Pixel } from './图集.ts';
@@ -20,7 +20,7 @@ const heartY = (u: number) => lerp(horizon, center[1], smoothstep01(span(u, 3.35
 const block = 160, cropSize = 192;
 const columnX = (i: number) => 80 + block * i;
 const skyStops: readonly Rgb[] = [hex('#1f8fb3'), hex('#4fc0cf'), hex('#96e3cd'), hex('#dcf6c4'), hex('#fff4bf')];
-const along = (stops: readonly Rgb[], k: number) => { const x = clamp01(k) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)); return mixRgb(stops[i]!, stops[i + 1]!, x - i); };
+const along = (stops: readonly Rgb[], k: number) => { const x = clamp01(k) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)); return lerpV(stops[i]!, stops[i + 1]!, x - i); };
 
 const rand = mulberry32(20261223);
 const clouds = Array.from({ length: 7 }, (_, i) => ({ x: i * 210 - 60 + rand() * 80, y: 46 + rand() * 170, w: 5 + Math.floor(rand() * 6), v: 10 + rand() * 16 }));
@@ -82,12 +82,12 @@ const paintTerraces = (g: Brush, u: number, base: number, sink: number) => {
     const y = base - t.y + sink, up = pop(span(u, 0.4 + r * 0.1, 0.75 + r * 0.1), 1.6);
     if (up <= 0) return;
     for (const side of [-1, 1]) {
-      const near = 640 + side * t.gap, far = side < 0 ? 0 : 1280, dim = mixRgb(hex('#7a5a3a'), hex('#4a3020'), r / 2);
+      const near = 640 + side * t.gap, far = side < 0 ? 0 : 1280, dim = lerpV(hex('#7a5a3a'), hex('#4a3020'), r / 2);
       g.box(Math.min(near, far), y - 6 * up, Math.max(near, far), y + 40, dim);
-      g.box(Math.min(near, far), y - 12 * up, Math.max(near, far), y - 4 * up, mixRgb(hex('#5fae5a'), hex('#3b8a45'), r / 2));
+      g.box(Math.min(near, far), y - 12 * up, Math.max(near, far), y - 4 * up, lerpV(hex('#5fae5a'), hex('#3b8a45'), r / 2));
       for (let x = near + side * t.size * 0.5, i = 0; x > -t.size && x < 1280 + t.size; x += side * t.size, i++) {
         const grow = pop(span(u, 1.95 + r * 0.06 + i * 0.03, 2.4 + r * 0.06 + i * 0.03), 2.2), h = t.size * grow;
-        if (grow > 0) g.icon(t.crop[i % 5 < 3 ? 0 : 1]!, x, y - 5 - h / 2, t.size, { sy: grow, rot: 0.05 * Math.sin(u * 5 + i), tint: mixRgb([0.72, 0.86, 0.8], white, r / 2) });
+        if (grow > 0) g.icon(t.crop[i % 5 < 3 ? 0 : 1]!, x, y - 5 - h / 2, t.size, { sy: grow, rot: 0.05 * Math.sin(u * 5 + i), tint: lerpV([0.72, 0.86, 0.8], white, r / 2) });
       }
     }
   });
@@ -145,7 +145,7 @@ const paintGround = (g: Brush, u: number, base: number) => {
     if (y > 760) continue;
     const wide = Math.abs(1 - 2 * flip), thump = 7 * thud(u - 1 - Math.abs(i - 3.5) * 0.03, 3, 6);
     if (flip > 0 && flip < 1) g.box(x - 80, y + 2, x + 80, y + 200, hex('#1b1410'));
-    if (flip < 0.5) for (let c = 0; c < 2; c++) for (let r = 0; r < 3; r++) g.icon('dirt', x + (c - 0.5) * 80 * wide, y + 40 + r * 80 + thump, 81, { sx: wide, tint: mixRgb(white, [0.5, 0.45, 0.45], r / 2) });
+    if (flip < 0.5) for (let c = 0; c < 2; c++) for (let r = 0; r < 3; r++) g.icon('dirt', x + (c - 0.5) * 80 * wide, y + 40 + r * 80 + thump, 81, { sx: wide, tint: lerpV(white, [0.5, 0.45, 0.45], r / 2) });
     else {
       g.icon('farmland_moist', x, y + 15, 160.5, { sx: wide, sy: 30 / 160, rot: tilt });
       g.icon('insolator', x, y + 30 + 80, 160.5, { sx: wide, frame: u * 9 + i * 3, rot: tilt });
@@ -235,7 +235,7 @@ const paintSeedIcon = (g: Brush, u: number, from: IconSpot, base: number) => {
     const t1 = landAt(ray), k = span(u, 1, t1);
     if (k >= 1) continue;
     const x0 = 640 - p.y * 176, y0 = base - 12 + p.x * 176, x1 = columnX(ray) + p.x * 60, y1 = base - 26 + p.y * 60, high = 150 + 50 * Math.abs(ray - 3.5);
-    for (let n = 0; n < 4; n++) { const e = clamp01(k - n * 0.05); g.px(lerp(x0, x1, e), lerp(y0, y1, e) - 4 * high * e * (1 - e), 11 - n * 2, mixRgb([p.r, p.g, p.b], hex(ores[ray]!.glow), e), { a: 1 - n * 0.26, gain: 1.2 }); }
+    for (let n = 0; n < 4; n++) { const e = clamp01(k - n * 0.05); g.px(lerp(x0, x1, e), lerp(y0, y1, e) - 4 * high * e * (1 - e), 11 - n * 2, lerpV([p.r, p.g, p.b], hex(ores[ray]!.glow), e), { a: 1 - n * 0.26, gain: 1.2 }); }
   }
 };
 
@@ -268,7 +268,7 @@ export const paintFarm = (g: Brush, u: number, from: IconSpot) => {
   const age = u;
   if (age < 0.9) for (const c of crumbs) {
     const k = clamp01(age / 0.7), x = c.x + c.drift * k, y = base - 5 - 4 * c.jump * k * (1 - k);
-    g.px(x, y, 11 - 4 * k, mixRgb(hex(c.c), hex('#7a5232'), k), { gain: 1 + 1.5 * flash(age, 7) });
+    g.px(x, y, 11 - 4 * k, lerpV(hex(c.c), hex('#7a5232'), k), { gain: 1 + 1.5 * flash(age, 7) });
   }
   if (age < 0.7) { g.box(0, base - 9 * flash(age, 5), 1280, base + 7 * flash(age, 5), white, { gain: 2, a: flash(age, 4) }); g.beam(-200, base, 1480, base, 260, hex('#fff3d0'), 0.9 * flash(age, 5), 1, 1); }
   paintEssence(g, u, base, heart);

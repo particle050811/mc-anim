@@ -1,7 +1,7 @@
 // 2D 那一镜里的八样料（纯函数）：黑点 → 永恒奇点 → 水晶矩阵锭 → 终望珍珠 → 超级煲 → 基岩 → 寰宇肉丸 → 唱片残片 → 中子锭，一拍一样，最后八样一起撞回正中。
 // 配方照 Re:Avaritia 1.4.5（data/avaritia/recipes）。每一步都是正中那样东西自己变过去：像素重新排队，或者圆的压扁成圆的，配料从外面进来凑齐。u 是拍，第 k 样在 u = 6 + k 做好。
-import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
-import { hex, mixRgb, white, type Brush, type Rgb } from './笔.ts';
+import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { flowSets, type Part } from './像素流.ts';
 import { pixelsOf, type Pixel } from './图集.ts';
@@ -85,7 +85,7 @@ const toStew: Step = (g, u, x) => {
       g.icon(name, px, py, size, { rot: (a - 0.5) * 9 * k });
     }
     const age = x - t1;
-    if (age > 0 && age < 0.16) for (let n = 0; n < 4; n++) { const s = (n - 1.5) * 0.7 + (b - 0.5); g.px(mouth[0] + s * 900 * age, mouth[1] - 700 * age * (0.6 + c * 0.6) + 3600 * age * age, 13 * (1 - age / 0.16), mixRgb(hex('#ffe14f'), hex('#ff7a3c'), a), { gain: 1.2 }); }
+    if (age > 0 && age < 0.16) for (let n = 0; n < 4; n++) { const s = (n - 1.5) * 0.7 + (b - 0.5); g.px(mouth[0] + s * 900 * age, mouth[1] - 700 * age * (0.6 + c * 0.6) + 3600 * age * age, 13 * (1 - age / 0.16), lerpV(hex('#ffe14f'), hex('#ff7a3c'), a), { gain: 1.2 }); }
   });
   // 离镜头最近的几样，又大又快地从眼前掉过去
   for (let i = 0; i < 7; i++) { const [a, b, c] = jitter[i + 60]!, k = span(x, 0.2 + 0.5 * b, 0.52 + 0.5 * b), side = i % 2 ? 1 : -1; if (k > 0 && k < 1) g.icon(foods[(i * 5) % foods.length]!, cx + side * (400 + 230 * a), lerp(-220, 960, k), 230 + 90 * c, { rot: (a - 0.5) * 5 * (k + 0.4), tint: [0.8, 0.74, 0.6] }); }
@@ -101,7 +101,7 @@ const toBedrock: Step = (g, u, x) => {
   for (let i = 0; i < 22; i++) {
     const [a, b, c, d] = jitter[i + 80]!, t = (x * 1.9 + a) % 1, r = (10 + 20 * b) * Math.sin(Math.PI * Math.min(1, t * 1.15));
     if (x * 1.9 + a < 0.4 || t > 0.86) continue;
-    g.disc(mouth[0] + (c - 0.5) * 150 + 26 * Math.sin(t * 7 + d * 6), mouth[1] - 250 * t - 6, r, mixRgb(hex('#fff2b0'), hex('#ff9a3c'), d), 6, { a: 0.9 * (1 - t), gain: 1.1 });
+    g.disc(mouth[0] + (c - 0.5) * 150 + 26 * Math.sin(t * 7 + d * 6), mouth[1] - 250 * t - 6, r, lerpV(hex('#fff2b0'), hex('#ff9a3c'), d), 6, { a: 0.9 * (1 - t), gain: 1.1 });
   }
   // 落下来的影子先到
   g.disc(cx, cy, 230 * smoothstep01(span(x, 0.35, 0.95)), [0, 0, 0], 12, { a: 0.55 * span(x, 0.35, 0.9) });
@@ -125,7 +125,7 @@ const toMeatballs: Step = (g, _u, x) => {
     const [a, b] = jitter[n % 256]!, t = x / 0.55, out = 1 + (2.6 + 3.4 * a) * settle(t, 2);
     g.px(cx + p.x * coreSize * out, cy + p.y * coreSize * out * 0.8 - 300 * t * b + 760 * t * t, 18 * (1 - 0.6 * t), [p.r, p.g, p.b], { rot: (a - 0.5) * 12 * t });
   }
-  for (let i = 0; i < 18; i++) { const [a, b, c] = jitter[i + 130]!, t = span(x, 0.02 + 0.1 * c, 0.6 + 0.1 * c); if (t > 0 && t < 1) g.px(1280 * a + 80 * (b - 0.5) * t, 740 - (560 + 500 * b) * 4 * t * (1 - t) * 0.5, 26 * (1 - t * 0.6), mixRgb(hex('#ffcf4a'), hex('#ff5a14'), t), { gain: 1.4 }); }
+  for (let i = 0; i < 18; i++) { const [a, b, c] = jitter[i + 130]!, t = span(x, 0.02 + 0.1 * c, 0.6 + 0.1 * c); if (t > 0 && t < 1) g.px(1280 * a + 80 * (b - 0.5) * t, 740 - (560 + 500 * b) * 4 * t * (1 - t) * 0.5, 26 * (1 - t * 0.6), lerpV(hex('#ffcf4a'), hex('#ff5a14'), t), { gain: 1.4 }); }
   const shrink = span(x, 0.42, 0.58), wrap = span(x, 0.86, 1);
   const nugget = icon(g, 'neutron_nugget', cx, cy, 150);
   if (shrink > 0 && shrink < 1) flowSets(g, [core(g, 4)], [nugget], shrink, { burst: -0.2, late: 0.2 });
@@ -162,14 +162,14 @@ const toFragment: Step = (g, u, x) => {
 // ── 唱片残片 → 中子锭：残片染成中子的颜色碎成九撮，墙上的中子收集器再吐七十二撮，八十一撮并成九粒，九粒并成一锭 ──
 const neutronGrey = hex('#9a93b8');
 let dyed: readonly Pixel[] | undefined;
-const dyedFragment = (g: Brush) => (dyed ??= pixelsOf(g.atlas, 'record_fragment').map((p) => { const [r, gr, b] = mixRgb([p.r, p.g, p.b], neutronGrey, 0.78); return { ...p, r, g: gr, b }; }));
+const dyedFragment = (g: Brush) => (dyed ??= pixelsOf(g.atlas, 'record_fragment').map((p) => { const [r, gr, b] = lerpV([p.r, p.g, p.b], neutronGrey, 0.78); return { ...p, r, g: gr, b }; }));
 const toNeutron: Step = (g, u, x) => {
   const { zoom, roll } = wallTurn(u), cell = 42, wide = 118, join = span(x, 0.86, 1), c = Math.cos(roll) * zoom, s = Math.sin(roll) * zoom;
   const nuggetSpot = (n: number) => [cx + ((n % 3) - 1) * wide, cy + (Math.floor(n / 3) - 1) * wide] as const;
   if (join > 0) { flowSets(g, Array.from({ length: 9 }, (_, n) => icon(g, 'neutron_nugget', ...nuggetSpot(n), 128)), [core(g, 7)], join, { late: 0.15, burst: 0.06, gain: 1 + 0.8 * join }); return; }
   // 残片先染成中子的灰紫，再碎成正中那九撮
   const dye = span(x, 0.27, 0.38), middle = Array.from({ length: 9 }, (_, n) => icon(g, 'neutron_pile', cx + ((n % 3) - 1) * cell, cy + (Math.floor(n / 3) - 1) * cell, 50));
-  if (x < 0.38 && dye > 0) g.icon('record_fragment', cx, cy, coreSize * 1.12, { flat: 0.78 * dye, tint: mixRgb(white, neutronGrey, dye) });
+  if (x < 0.38 && dye > 0) g.icon('record_fragment', cx, cy, coreSize * 1.12, { flat: 0.78 * dye, tint: lerpV(white, neutronGrey, dye) });
   else if (x >= 0.38 && x < 0.52) flowSets(g, [{ list: dyedFragment(g), x: cx, y: cy, size: coreSize * 1.12 }], middle, span(x, 0.38, 0.52), { burst: 0.14, late: 0.25 });
   let id = 0;
   for (let j = -4; j < 4; j++) for (let i = -6; i < 6; i++, id++) {
@@ -204,7 +204,7 @@ const steps: readonly { run: Step; hold: number; early?: true }[] = [
 ];
 /** 音符盒搭的音柱，上下两排，只在做唱片那一拍冒出来 */
 const paintBars = (g: Brush, u: number, x: number) => {
-  const tint = mixRgb(hex('#ff6fc0'), white, 0.2), cell = 64;
+  const tint = lerpV(hex('#ff6fc0'), white, 0.2), cell = 64;
   for (let i = -10; i < 10; i++) {
     const late = 0.012 * Math.abs(i), up = pop(span(x, 0.26 + late, 0.46 + late), 2) * (1 - rush(span(x, 0.9, 1), 2)), tall = (90 + 110 * Math.abs(Math.sin(i * 1.7 + u * 9)) + 60 * flash((x * 4) % 1, 3)) * up;
     for (let y = 0; y < tall; y += cell) for (const at of [752 - tall + y, -32 + tall - y]) g.icon('note_block', cx + (i + 0.5) * cell, at, 63, { tint });
@@ -229,5 +229,5 @@ export const paintDishes = (g: Brush, u: number) => {
   if (x >= hold || early) run(g, u, x);
   g.pop();
   // 砸下来那一下，整个画面被那样料的颜色照亮
-  g.box(0, 0, 1280, 720, mixRgb(dishes[k]!.color, white, 0.35), { a: (k === 4 || k === 0 ? 0.5 : 0.28) * flash(x, 16), add: 1 });
+  g.box(0, 0, 1280, 720, lerpV(dishes[k]!.color, white, 0.35), { a: (k === 4 || k === 0 ? 0.5 : 0.28) * flash(x, 16), add: 1 });
 };
