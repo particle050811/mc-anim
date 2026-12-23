@@ -18,7 +18,7 @@ export const toBody = ([x, y, z]: V3): V3 => [x * pixel, -z * pixel, y * pixel];
 
 // ── 转角和矩阵 ──
 const zero: V3 = [0, 0, 0];
-const transpose = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+export const transpose = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 export const boneMatrix = (rot: readonly number[] = zero, rest: V3 = zero): Mat3 =>
   mulMat3(axisRotation('Z', rest[2] + rot[2]!), mulMat3(axisRotation('Y', -rest[1] - rot[1]!), axisRotation('X', -rest[0] - rot[0]!)));
 export const boneRot = (m: Mat3, rest: V3 = zero): V3 => [-deg(Math.atan2(m[7], m[8])) - rest[0], -deg(Math.asin(clamp(-m[6], -1, 1))) - rest[1], deg(Math.atan2(m[3], m[0])) - rest[2]];
@@ -50,7 +50,7 @@ export const torsoOf = (bones: Bones): Mat3 => boneMatrix(bones.UpBody?.rot);
 /** 身体坐标里的一点、一个方向 → 上身自己的像素坐标（上身不转时两边重合） */
 const intoTorso = (p: V3, torso: Mat3): V3 => vAdd(waist, mulMat3Vec(transpose(torso), vSub(toPixel(p), waist)));
 const outOfTorso = (p: V3, torso: Mat3): V3 => toBody(vAdd(waist, mulMat3Vec(torso, vSub(p, waist))));
-const dirIntoTorso = (d: V3, torso: Mat3): V3 => mulMat3Vec(transpose(torso), toPixel(d));
+export const dirIntoTorso = (d: V3, torso: Mat3): V3 => mulMat3Vec(transpose(torso), toPixel(d));
 
 /** 照脸自己的方向往右、往前、往上 → 身体坐标的方向；face 是脸的朝向（身体坐标） */
 export const alongFace = (face: Mat3, d: V3): V3 => toBody(mulMat3Vec(face, toPixel(d)));
@@ -97,7 +97,7 @@ export const poleFor = (side: Side, torso: Mat3, at: V3, fore: V3): V3 => vSub(v
 /** 右手握着杖，杖尖朝 axis */
 export const wristTo = (bones: Bones, axis: V3): Record<string, BonePose> => ({ RightHand: { rot: wristFor(handIn('R', bones).fore, dirIntoTorso(axis, torsoOf(bones))) } });
 
-/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少；carry 杖交给蛛腿拿着：[握点 x、y、z, 杖尖朝哪 x、y、z, 交出去几成]（上身像素坐标）；bare 手染成脸的肤色几成 */
+/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少；carry 杖交给蛛腿拿着：[握点 x、y、z, 杖尖朝哪 x、y、z, 交出去几成]（上身像素坐标）；bare 手染成脸的肤色几成；held、string、arrow、bow 拿弓的（亚波伦拉弓.ts） */
 export const slideOf = (bones: Bones) => bones.slide?.pos?.[0] ?? 0;
 /** 左手也攥着杖的，两个姿势之间过渡时手不能离开杖：按这一刻杖在哪重新够一次 */
 export const keepHold = (bones: Bones): Bones => {
@@ -142,7 +142,8 @@ export const toScene = (p: V3, bones: Bones, { loc, yaw }: Place): V3 => {
   const { turn, shift } = leanOf(bones), leaned = toBody(vAdd(vAdd(waist, shift), mulMat3Vec(turn, vSub(toPixel(p), waist))));
   return vAdd([loc[0]!, loc[1]!, loc[2]!], turnAround(leaned, yaw));
 };
-const fromScene = (p: V3, bones: Bones, { loc, yaw }: Place): V3 => {
+/** 反过来：场景坐标 → 身体坐标 */
+export const fromScene = (p: V3, bones: Bones, { loc, yaw }: Place): V3 => {
   const { turn, shift } = leanOf(bones), upright = toPixel(turnAround(vSub(p, [loc[0]!, loc[1]!, loc[2]!]), -yaw));
   return toBody(vAdd(waist, mulMat3Vec(transpose(turn), vSub(vSub(upright, waist), shift))));
 };

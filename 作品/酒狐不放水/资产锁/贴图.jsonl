@@ -37,6 +37,7 @@
 {"id":"贴图/方块/催化剂产线/transporter_vertical","lib":"store","sha256":"203e8dfdda7a3f5f8173df2ff05bc1edeb774405db27c147be497b527706127c","size":231,"suffix":".png"}
 {"id":"贴图/方块/催化剂产线/wheat_stage7","lib":"store","sha256":"f447d2e0c6d4719d53da5c8176276a0aa5e084ebd770aa6d68b122f46ed3fe18","size":432,"suffix":".png"}
 {"id":"贴图/方块附加/方块表","lib":"store","sha256":"b655ce3a727a8c1f7804c91861c2548eaacf9b7677a4da114242c35945bede6e","size":982093,"suffix":".png"}
+{"id":"贴图/法术/死亡之箭","lib":"store","sha256":"bf7b4e3d89189e348430fe9552e73f011ffc3008a79f630429b290269840ae5f","size":232,"suffix":".png"}
 {"id":"贴图/法术/闹鬼骷髅头/skull","lib":"store","sha256":"9238c87cd72426f7d7fb27dfe49fcaf8b396a5d66c74aad43f4ae301392429c3","size":586,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith","lib":"store","sha256":"d7d738e435678b8aadf9f351a01349744cc1d72c7c9514c61195be9514838836","size":2287,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_chain","lib":"store","sha256":"d483ae4bdef5f95be782d6b0a5431a3cb04cae96f75f64c48930a36fcdc7720e","size":123,"suffix":".png"}
@@ -45,6 +46,9 @@
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3","lib":"store","sha256":"9abf3fb5b60f653e9caa22d6c898e27ff3d3d69e0d3a2a0b33bc4c0af962aba7","size":3042,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_glow","lib":"store","sha256":"18b1b8a5f73881dce6fb4c65131e3dbd771d02f220cd47c074dcff6926a01271","size":612,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_shield","lib":"store","sha256":"904bd88596881a9c458d9191dc024a23eb314c4ad7b6e786da29f9b4047add61","size":3712,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/full","lib":"store","sha256":"f97329ad309f82e81c494e24c613b59d529433e53520640f90da6c4cf6aa0a5f","size":840,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_1","lib":"store","sha256":"ee3675fd88566724fde88253aa92c55bfd810ed872abce87bca1d07ea9142164","size":741,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_2","lib":"store","sha256":"384928674889115f235dfbf9b7f69093061308bfa19a162dc7a8e757b81db16c","size":890,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_essence","lib":"store","sha256":"cb9bd3573cf49d207cf976131f5ee23cbf9b4cdbefa98378a93ab26125082579","size":327,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_seeds","lib":"store","sha256":"8be8df6c189ccf18816a9c32786fea0f55b7b143fa8f9b1119972a5a4db2dbeb","size":230,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_shard","lib":"store","sha256":"7ad3ce535fa6b55e30a81a9607664f3ceb17b13c0d01e8efc34df3be4794316e","size":293,"suffix":".png"}
