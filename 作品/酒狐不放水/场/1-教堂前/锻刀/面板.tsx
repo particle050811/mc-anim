@@ -87,7 +87,7 @@ const drawTraits = (ctx: Ctx, t: number) => {
   title('特性', top + 9, '#f0f0f0');
   const rows = Math.ceil(mergedTraits.length / 2);
   mergedTraits.forEach(({ text, color, key }, i) => {
-    const x = 11 + (i >= rows ? 70 : 0), y = top + 24 + (i % rows) * 10.4;
+    const x = 11 + (i >= rows ? 70 : 0), y = top + 23 + (i % rows) * 10;
     // 后面她就是拿它劈开基岩的，这一条闪一下
     if (key) { ctx.globalAlpha = 0.22 + 0.16 * Math.sin(t * 16); ctx.fillStyle = color; ctx.fillRect(x - 3, y - 1.5, forgeFont.textWidth(text) + 5, 11); ctx.globalAlpha = 1; }
     write(ctx, plain(text, color), x, y);

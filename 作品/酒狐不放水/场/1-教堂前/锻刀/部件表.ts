@@ -22,7 +22,7 @@ export type Part = {
   readonly size?: number;
 };
 
-const infinity: readonly Trait[] = [['全能', '#453ec7'], ['幸运X', '#34d170'], ['基岩破坏者', '#ced134']];
+const infinity: readonly Trait[] = [['全能', '#453ec7'], ['幸运X', '#34d170'], ['不朽', '#349ad1'], ['基岩破坏者', '#ced134']];
 export const parts: readonly Part[] = [
   { x: 0, y: 8, sheetRow: 0, name: '无尽坚韧手柄', ink: '#FF5555', traits: infinity, of: 'blade', ingot: 0 },
   { x: 1, y: 7, sheetRow: 1, name: '炽蓝铁握柄', ink: '#98D2D7', traits: [['蓝焰', '#98D2D7'], ['融毁', '#98D2D7']], of: 'blade' },
@@ -38,7 +38,7 @@ export const parts: readonly Part[] = [
   { x: 6, y: 6, sheetRow: 10, name: '恶意钢鞘', ink: '#233069', traits: [['恶意 II', '#FF0000'], ['傲慢 I', '#233069'], ['桀骜', '#FFFFFF']], of: 'sheath', flip: true },
   { x: 5, y: 5, sheetRow: 11, name: '星界鞘', ink: '#890821', traits: [['望远镜 I', '#894ab3'], ['天文馆 I', '#ff5474']], of: 'sheath', flip: true },
   { x: 3, y: 3, sheetRow: 12, name: '混沌鞘', ink: '#555555', traits: [['灵魂撕裂 III', '#9A5CC6'], ['龙之力 IV', '#96700e'], ['割裂 III', '#601cc4']], of: 'sheath', flip: true },
-  { x: 2, y: 2, sheetRow: 13, name: '潜影鞘', ink: '#8D5992', traits: [['长臂 I', '#d37cff']], of: 'sheath', flip: true },
+  { x: 2, y: 2, sheetRow: 13, name: '潜影鞘', ink: '#8D5992', traits: [['硬化', '#8D5992'], ['遁隐', '#8D5992'], ['长臂 I', '#d37cff']], of: 'sheath', flip: true },
   { x: 1, y: 1, sheetRow: 14, name: '灼炎鞘', ink: '#FC2818', traits: [['热斩刃 I', '#FC2818'], ['精神抖擞 I', '#FC2818'], ['过热', '#3A2424']], of: 'sheath', flip: true },
   { x: 0, y: 0, sheetRow: 15, name: '神龙鞘', ink: '#ffff55', traits: [['灵魂撕裂 II', '#9A5CC6'], ['龙之力 III', '#96700e'], ['割裂 II', '#601cc4']], of: 'sheath', flip: true },
   { x: 8, y: 6, sheetRow: 16, name: '以太坚韧套环', ink: '#2deb59', traits: [['犀利', '#eb7a34'], ['偏转', '#398f4d']], of: 'sheath', size: 16 },
