@@ -1,8 +1,8 @@
 // 特效核对的视图表（纯数据，段.ts 也读）：一秒一个视图，一秒里那一种特效从头放两三遍，酒狐站在旁边当比例尺。坐标照场景约定（Z 朝上，单位格），原点在地面上。
 import type { CheckShot } from '@engine/段/核对段.ts';
 
-export type EffectName = 'arcs' | 'lines' | 'looks' | 'stream' | 'burst' | 'hit' | 'whirl' | 'whirlRun' | 'trail' | 'rock' | 'rockCut' | 'spark' | 'sparkRun' | 'cage' | 'cageNear';
-export type View = CheckShot & { name: string; note: string; effect: EffectName; /** 酒狐站在哪，不给就不画 */ fox?: readonly [number, number] };
+export type EffectName = 'arcs' | 'lines' | 'looks' | 'stream' | 'burst' | 'hit' | 'whirl' | 'whirlRun' | 'trail' | 'rock' | 'rockCut' | 'spark' | 'sparkRun' | 'cage' | 'throw' | 'snap';
+export type View = CheckShot & { name: string; note: string; effect: EffectName; /** 酒狐站在哪，不给就不画 */ fox?: readonly [number, number]; /** 连着演的一场，这一格从那场的第几秒放起 */ start?: number };
 
 export const views: readonly View[] = [
   { name: '大圆弧刀光', note: 'cutArc：每 0.5 秒一刀，半径 3 格', effect: 'arcs', eye: [0, -13, 3.6], target: [0, 0, 3.5], fov: 40, fox: [0, 0] },
@@ -19,5 +19,8 @@ export const views: readonly View[] = [
   { name: '刀上的电', note: 'bladeSpark：右手紫、左手蓝，strength 1，外加旋风', effect: 'spark', eye: [0, -6.4, 1.9], target: [0, 0, 1.75], fov: 42 },
   { name: '刀上的电：近看', note: '右手那把，不加旋风', effect: 'sparkRun', eye: [-1.7, -2.6, 1.9], target: [-1.15, 0, 1.75], fov: 42 },
   { name: '结界烧人', note: 'CageFire：0.1 秒冲进去，0.6 秒被弹飞，火再追 0.35 秒', effect: 'cage', eye: [9.5, 8.5, 3.6], target: [0, 1.4, 1.4], fov: 52 },
-  { name: '结界烧人：近景', note: '同一回，镜头在结界里，照双刀第 8 小节的机位', effect: 'cageNear', eye: [-1.83, 3.44, 1.35], target: [-0.65, 0, 1.2], fov: 50 },
+  { name: '结界烧人：近景', note: '同一回，镜头在结界里，照双刀第 8 小节的机位', effect: 'cage', eye: [-1.83, 3.44, 1.35], target: [-0.65, 0, 1.2], fov: 50 },
+  ...[0, 1, 2, 3].map((start): View => ({ name: '结界的轨：侧面', note: `第 ${start} 秒起：0.3 收到杖尖，0.72 甩出去，1.06 罩严，1.75 人没了，2.9 灭`, effect: 'throw', start, eye: [15.5, 3.4, 3.6], target: [0, 6.4, 2.2], fov: 60 })),
+  { name: '结界的轨：迎面罩下来', note: '同一场第 0.6 秒起，镜头在被罩的人背后', effect: 'throw', start: 0.6, eye: [1.3, 15.4, 1.55], target: [-0.35, 0, 1.75], fov: 56 },
+  ...[0, 1].map((start): View => ({ name: '套回来收紧、一刀切开', note: `第 ${start} 秒起：0.2 啪地收到 3 格，1.15 切开`, effect: 'snap', start, eye: [2.6, 8.4, 2], target: [0, 0, 1.5], fov: 50 })),
 ];
