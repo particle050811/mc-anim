@@ -71,17 +71,19 @@ export const ageAt = (t: number) => clamp01((t - b(37, 0.8)) / (b(39) - 0.1 - b(
 export const foxLeft = b(37, 0.9);
 /** 从裂口里往上看酒狐那一镜从几时起 */
 export const lookSpan = [b(36, 2), b(37)] as const;
-/** 每一镜银河怎么摆，从几时起。数是照各镜的机位搜出来的：断面从上到下都有云和尘带，裂口正中对着金色的银心。铺多远和取哪一块是一对，只改一个就跑到别处去 */
+/** 裂口外头的天调成什么样（GalaxyAim 的 sky）：大场面留一点银河本来的暖；裂口窄窄地夹在下界和断面中间时更冷更暗，不然像一堵发黄的岩壁 */
+const wideSky = [0.6, 0.1, 0.85, 0.8] as const, gapSky = [0.85, 0.15, 0.7, 1] as const;
+/** 每一镜银河怎么摆，从几时起。数是照各镜的机位搜出来的：断面从上到下都有云和尘带，裂口正中对着银心。铺多远和取哪一块是一对，只改一个就跑到别处去 */
 const galaxies: readonly (readonly [number, Omit<GalaxyAim, 'flow'>])[] = [
-  [openAt, { depth: 40, at: [13.9, -1.6], near: 1, core: [-6, 8, 0] }],
-  [outsideSpan[0], { depth: 40, at: [9.7, 2.32], near: 1, core: [0, -30, 0] }],
+  [openAt, { depth: 40, at: [13.9, -1.6], near: 1, core: [-6, 8, 0], sky: wideSky }],
+  [outsideSpan[0], { depth: 40, at: [9.7, 2.32], near: 1, core: [0, -30, 0], sky: wideSky }],
   // 两面断面夹着看，离墙只有一到三格
-  [pillarSpan[0], { depth: 150, at: [14.7, 2.2], near: 0, core: [-1, -4, 0] }],
-  [b(36), { depth: 100, at: [-36.3, -2.5], near: 1, core: [-1, -4, 0] }],
+  [pillarSpan[0], { depth: 150, at: [14.7, 2.2], near: 0, core: [-1, -4, 0], sky: gapSky }],
+  [b(36), { depth: 100, at: [-36.3, -2.5], near: 1, core: [-1, -4, 0], sky: gapSky }],
   // 从裂口里仰看，离断面六格：铺得最远，不然图上一个点摊成一大块
-  [lookSpan[0], { depth: 400, at: [-19.5, -27.4], near: 0, core: [-1, -4, 0] }],
-  [b(37), { depth: 100, at: [20.1, 5], near: 1, core: [-6, 2, 4] }],
-  [b(39), { depth: 100, at: [-28.7, 3.5], near: 1, core: [175, -45, -6] }],
+  [lookSpan[0], { depth: 400, at: [-19.5, -27.4], near: 0, core: [-1, -4, 0], sky: gapSky }],
+  [b(37), { depth: 100, at: [20.1, 5], near: 1, core: [-6, 2, 4], sky: gapSky }],
+  [b(39), { depth: 100, at: [-28.7, 3.5], near: 1, core: [175, -45, -6], sky: gapSky }],
 ];
 /** 云跟着断面近处那几层星一起慢慢流，外头的银河慢慢转：两半世界在漂。都从这一镜开头摆好的样子流起 */
 export const galaxyAt = (t: number): GalaxyAim => {
