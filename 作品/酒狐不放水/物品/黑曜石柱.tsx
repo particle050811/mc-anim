@@ -48,7 +48,8 @@ const boxGeometry = (side: -1 | 0 | 1) => {
   return g;
 };
 
-export const Monolith: React.FC<{ sec: number; split?: number; glow?: number }> = ({ sec, split = 0, glow = 1 }) => {
+/** half：只画南（−1）、北（1）那半根，站在原处不动，由外面的组带着走 */
+export const Monolith: React.FC<{ sec: number; split?: number; glow?: number; half?: -1 | 1 }> = ({ sec, split = 0, glow = 1, half }) => {
   const m = useMemo(() => {
     const stone = load(stoneTexture), shine = load(glowTexture), crack = load(crackTexture);
     return {
@@ -63,9 +64,10 @@ export const Monolith: React.FC<{ sec: number; split?: number; glow?: number }> 
     <>
       <mesh geometry={g} material={m.stone} />
       <mesh geometry={g} material={m.shine} renderOrder={12} scale={1.002} />
-      {split > 0 && <mesh geometry={g} material={m.crack} renderOrder={13} scale={1.003} />}
+      {(split > 0 || half) && <mesh geometry={g} material={m.crack} renderOrder={13} scale={1.003} />}
     </>
   );
+  if (half) return body(m.halves[half < 0 ? 0 : 1]);
   if (split <= 0) return body(m.whole);
   return (
     <>
