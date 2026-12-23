@@ -23,6 +23,7 @@ import { cutArc, cutLine, dashStream, hues } from '../../特效/斩光.ts';
 import { bladeSpark } from '../../场/1-教堂前/刀上电.ts';
 import { headingOf } from '../../场/1-教堂前/轨.ts';
 import { Raid, Snap, Throw } from './结界格.tsx';
+import { Flurry, Real, Single } from './没伤格.tsx';
 import { views, type EffectName } from './视图.ts';
 
 const Exposure: React.FC = () => {
@@ -102,6 +103,9 @@ const picture: React.FC = () => {
           {v.effect === 'cage' && <Raid t={t} />}
           {v.effect === 'throw' && <Throw t={(v.start ?? 0) + t} />}
           {v.effect === 'snap' && <Snap t={(v.start ?? 0) + t} />}
+          {v.effect === 'unhurt' && <Single t={t} />}
+          {v.effect === 'hurt' && <Real t={t} />}
+          {v.effect === 'flurry' && <Flurry t={(v.start ?? 0) + t} />}
           <FireRocks items={rocks[v.effect] ?? []} sec={t} />
           <StreamRibbons items={ribbonsOf[v.effect]?.(t) ?? []} sec={sec} />
           <Starbursts items={burstsOf[v.effect] ?? []} sec={t} />
