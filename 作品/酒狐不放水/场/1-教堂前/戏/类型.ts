@@ -72,6 +72,8 @@ export type HerPart = {
   cuts?: readonly number[];
   /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
   lazy?: (t: number) => number;
+  /** 懒得看她时脸朝哪（度，0 朝北、正 = 往左转）；不给就朝西南慢慢晃 */
+  idle?: (t: number) => number;
   /** 不画她的几段（瞬移走了） */
   gone?: readonly Span[];
 };
