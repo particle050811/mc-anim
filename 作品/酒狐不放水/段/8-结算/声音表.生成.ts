@@ -15,6 +15,12 @@ const soundTable: SoundTable = {
       "peakDb": -1.7,
       "loudness": -17.9,
       "sha": "c37d06dbd69b"
+    },
+    "音效/entity.experience_orb.pickup": {
+      "duration": 0.75,
+      "peakDb": -0.6,
+      "loudness": -20.3,
+      "sha": "5998bf8ee2ee"
     }
   },
   "lines": {}

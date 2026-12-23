@@ -6,6 +6,7 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { withCastingLegs } from './施法飞行腿姿.ts';
+import { floatOffsetAt } from './悬停起伏.ts';
 import { defineMomentum, lowerBodyBones, type MomentumSettings } from './动势.ts';
 import { animSkeletonTable, defineAct, holdWandPose, raisedPose, aimStaff, type YaBoLunAct, type WandPose } from '../娘化亚波伦.tsx';
 
@@ -231,11 +232,7 @@ export const staffShakeAngle = (sec: number, swingTimes: readonly number[]): num
   return sum;
 };
 
-/**
- * 悬在空中时的起伏：竖直 ±0.1 格、3.4 秒一个来回，水平再带一点不同周期的漂（±0.04 格）。原创（游戏里的亚波伦不会飞）；
- * 位置一动不动地钉在空中看着像贴上去的（用户 11-10 要人物动作流畅）。叠在 位 上，杖、盘、出手点都跟着走；编排里算距离、站点用的还是不带起伏的 位。
- */
-export const floatOffsetAt = (sec: number): V3 => [0.04 * Math.sin((2 * Math.PI * sec) / 5.3 + 1.1), 0.04 * Math.sin((2 * Math.PI * sec) / 4.1), 0.1 * Math.sin((2 * Math.PI * sec) / 3.4)];
+export { floatOffsetAt } from './悬停起伏.ts';
 
 /** 这一刻在轴上的位置：前一个姿势、后一个姿势、走了多少 */
 export const transitionAt = (axis: readonly PerformanceBar[], sec: number): PerformanceSnapshot['transition'] => {

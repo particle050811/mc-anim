@@ -1,7 +1,7 @@
 // 亚波伦招式核对：总表一页六招，每招正面、四分之三侧各一个；表情一页六张脸；连帧一页一招，从左到右、从上到下是时间。格子下面写键和一句说明，别的路照着挑。纯数据，段.ts 也读。
 import type { V3 } from '@engine/core/坐标.ts';
 import { herFaceAt, type HerFace, type HerFaceKey, type HerFacePose } from '../../角色/亚波伦表情.ts';
-import type { HerKey, HerPoseName } from '../../角色/亚波伦招式.ts';
+import { cheekHolds, cheekPose, plantAt, type HerKey, type HerPoseName } from '../../角色/亚波伦招式.ts';
 import { gestureSec, herGesture, herPin, spinStrike, twirl, type HerGestureName } from '../../角色/亚波伦小动作.ts';
 
 /** 一格：站在哪一列哪一排、朝哪、哪一刻、招式怎么排；dummy 是对面站着的假人离多远 */
@@ -23,11 +23,11 @@ const notes: Record<HerPoseName, string> = {
   thrustWind: '杖当枪刺·预备', thrustEnd: '杖当枪刺·送出', backhandWind: '反抡·预备', backhandEnd: '反抡·收势', riseWind: '上挑·预备', riseEnd: '上挑·收势',
   callHigh: '双手举杖引雷', castWind: '叉腰挥法术·扬', castEnd: '叉腰挥法术·挥', dropWind: '半空踩下·收腿', dropEnd: '半空踩下·跺', skid: '被震退往后滑',
   stagger: '打空了趔趄', catch: '左手接住', crush: '攥住捏碎', startle: '惊住，蛛腿炸开', pinBlade: '杖尖点住刀', brim: '捏帽檐', nails: '看指甲', yawn: '打哈欠', hairFlip: '撩头发',
-  handOver: '把杖递给蛛腿', handedOver: '蛛腿捏住了，手还没松', cheeks: '两手指着腮（杖在蛛腿上）',
+  handOver: '把杖递给蛛腿', handedOver: '蛛腿捏住了，手还没松', cheeks: '呲牙：两手顶着腮（杖在蛛腿上）',
 };
 const faceNotes: Record<HerFace, string> = {
   calm: '平时', closed: '闭眼', down: '往下瞥', side: '斜眼看（往她左边）', sideR: '斜眼看（往她右边）', bored: '半睁着，懒得理',
-  smirk: '笑一下', glare: '眯眼盯着', yawn: '打哈欠', hurt: '挨了一下', strain: '咬牙硬顶', grin: '呲牙', shock: '惊讶（第一次变脸）',
+  smirk: '笑一下', glare: '眯眼盯着', yawn: '打哈欠', hurt: '挨了一下', strain: '咬牙硬顶', grin: '呲牙（Q 版的眼）', shock: '惊讶（第一次变脸）',
 };
 const pages = <T,>(items: readonly T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, p) => items.slice(p * size, (p + 1) * size));
 const moves = pages(Object.keys(notes) as HerPoseName[], 6).map((names, p): View => ({
@@ -41,6 +41,14 @@ const sheet = (name: string, grid: Grid, from: number, to: number, cell: (t: num
   name: `连帧 ${name}`, grid,
   cells: Array.from({ length: 12 }, (_, i): Cell => { const t = from + ((to - from) * i) / 11, at = { col: i % 6, row: Math.floor(i / 6) }; return { label: `${Math.round(t * 60)} 帧`, note: '', ...at, t, ...cell(t, footOf(at, grid)) }; }),
 });
+/** 呲牙近看：片里硬切到脸上那个景别；再是方块手的几种拿法 */
+const portrait: Grid = { cols: 1, across: 0.93, down: 0, middle: 1.53 }, trio: Grid = { cols: 3, across: 0.78, down: 0, middle: 1.53 };
+const holdNotes: Record<keyof typeof cheekHolds, string> = { edge: '一条棱冲着嘴角', corner: '一个角冲着嘴角', flat: '平面贴着腮' };
+const grinning = (pose: HerKey['pose']): Pick<Cell, 'yaw' | 't' | 'keys' | 'face' | 'row'> => ({ row: 0, yaw: 180, t: 0.4, keys: [{ t: 0, pose }], face: 'grin' });
+const grins: readonly View[] = [
+  { name: '呲牙近景', grid: portrait, cells: [{ label: 'grin', note: '', col: 0, ...grinning('cheeks') }] },
+  { name: '呲牙 手的三种拿法', grid: trio, cells: (Object.keys(cheekHolds) as (keyof typeof cheekHolds)[]).map((hold, i) => ({ label: hold, note: holdNotes[hold], col: i, ...grinning(cheekPose([0, 0, -5], cheekHolds[hold])) })) },
+];
 /** 一串连帧：从 from 到 to 摊成 2 × 6 格 */
 const strip = (name: string, keys: readonly HerKey[], from: number, to: number, o: { yaw?: number; dummy?: number } = {}) => sheet(name, bodies, from, to, () => ({ keys, yaw: o.yaw ?? 128, dummy: o.dummy }));
 /** 小动作带着表情，近一点看 */
@@ -53,8 +61,11 @@ export const views: readonly View[] = [
   strip('横抡', seq([0, 'free'], [0.22, 'sweepWind', 'out'], [0.3, 'sweepWind'], [0.42, 'sweepEnd', 'snap'], [0.6, 'sweepEnd'], [0.95, 'free']), 0.04, 0.7, { yaw: 200 }),
   strip('砸地', seq([0, 'free'], [0.25, 'slamWind', 'out'], [0.34, 'slamWind'], [0.46, 'slamEnd', 'snap'], [0.7, 'slamEnd'], [1.1, 'free']), 0.04, 0.74),
   strip('蛛腿刺', seq([0, 'free'], [0.22, 'legCoil', 'out'], [0.3, 'legCoil'], [0.4, 'legStab', 'snap'], [0.52, 'legStab'], [0.9, 'free']), 0.04, 0.7, { dummy: 2.4 }),
+  // 边滑边往下沉，爪尖一直贴着地
+  sheet('被震退，蛛腿扎地', bodies, 0.02, 0.8, (t, foot) => { const planted = plantAt(foot[2]); return { keys: seq([0, 'free'], [0.08, planted, 'snap'], [0.5, planted], [0.85, 'free']), yaw: 215 }; }),
   strip('抡杖回身', spinStrike(0.55), 0.1, 0.78, { yaw: 200 }), strip('杖转圈 side', spinning('side'), 0.05, 1.1, { yaw: 215 }), strip('杖转圈 front', spinning('front'), 0.05, 1.1, { yaw: 180 }),
   ...(Object.keys(gestures) as HerGestureName[]).map((name) => acted(gestures[name], herGesture(name, 0), 0.04, gestureSec(name))),
+  ...grins,
   // 那一点慢慢往她左边挪，看杖尖跟不跟得上
   sheet('杖尖点住刀', near, 0.02, 1.4, (t, foot) => { const pin = herPin((x): V3 => [foot[0] - 1.05 + 0.3 * x, foot[1] - 0.75, foot[2] + 0.75], 0.3, 0.95); return { keys: pin.moves, yaw: 135, face: herFaceAt(pin.faces)(t) }; }),
 ];
