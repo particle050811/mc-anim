@@ -15,6 +15,6 @@ export type Mood = {
 const blackout = 0.94;
 const step = (t: number, from: number, sec: number) => smoothstep01(clamp01((t - from) / sec));
 export const moodAt = (t: number): Mood => {
-  const caged = step(t, b(8, 1), 0.7), silence = step(t, b(31, 3.4), 0.5), slash = t - slashAt;
+  const caged = step(t, b(8, 1), 0.7), silence = step(t, b(32), 0.2), slash = t - slashAt;
   return { dim: slash >= 0 ? blackout * Math.exp(-slash * 5) : Math.max(0.2 * caged, blackout * silence), ember: lerp(0.3, 1, caged) * (slash >= 0 ? Math.exp(-slash * 1.5) : 1), star: slash >= 0 ? clamp01(slash / 0.5) * lerp(1, 0.35, step(t, b(39), 2.4)) : 0 };
 };
