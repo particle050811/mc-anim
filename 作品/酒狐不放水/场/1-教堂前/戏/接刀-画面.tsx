@@ -171,7 +171,8 @@ const Ring: React.FC<{ t: number }> = ({ t }) => {
 };
 
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
-  if (t < backAt || t > swingAt + 0.75) return null;
+  // 余下的彩光、亮丝拖进下一段，画到自己灭掉为止
+  if (t < backAt || t > swingAt + 1.2) return null;
   const age = t - swingAt;
   return (
     <>

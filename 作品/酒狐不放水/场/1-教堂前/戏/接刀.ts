@@ -48,12 +48,12 @@ const catching = spline([
   [swingAt, seat(4.9, 0.7, 0.85, [0.45, 1.25], 46, -3)],
   [b(30, 2.8), seat(5.6, 0.9, 0.6, [0.5, 1.05], 52, -4)],
 ]);
-/** 从她身前俯着看彩光铺出去，追着它冲到亚波伦跟前，再跟着她往后退 */
+/** 从她身前俯着看彩光铺出去，追着它冲到亚波伦跟前，再跟着她往后退；末尾停在蓄势那段头一镜（6-01）起的那个机位上 */
 const chaseFrom = b(30, 2.68);
 const chase = (t: number) => {
-  const her = herAt(t), k = progress(t, chaseFrom, b(30, 3.2)), rush = k * k * (3 - 2 * k), rise = smoothstep(b(30, 2.85), b(30, 3.2), t), settle = easeOutCubic((t - b(30, 3.2)) / 0.4);
-  const road: V3 = [lerp(sx + 0.6, px - 3, rush), py - 2.1 + 0.9 * rush, groundY + 2.7 - 0.9 * Math.sin(Math.PI * rush)], near: V3 = [her[0] - 1.75 + 0.35 * settle, her[1] - 0.8 + 0.12 * settle, her[2] + 1.3];
-  return cam([...lerpV(road, near, rise)], lerpV([px - 3.5, py + 0.3, groundY + 1.3] as V3, add(her, 0, 0, 1.44), rise), lerp(64, 34 - 4 * settle, rise), lerp(5, -2, rise));
+  const her = herAt(t), k = progress(t, chaseFrom, b(30, 3.2)), rush = k * k * (3 - 2 * k), rise = smoothstep(b(30, 2.85), b(30, 3.2), t), settle = smoothstep(b(30, 3.3), toBrace.t, t);
+  const road: V3 = [lerp(sx + 0.6, px - 3, rush), py - 2.1 + 0.9 * rush, groundY + 2.7 - 0.9 * Math.sin(Math.PI * rush)], near: V3 = [her[0] - 1.75, her[1] - 0.8 + 0.25 * settle, her[2] + 1.3 - 0.15 * settle];
+  return cam([...lerpV(road, near, rise)], lerpV([px - 3.5, py + 0.3, groundY + 1.3] as V3, add(her, 0, 0, 1.44 - 0.02 * settle), rise), lerp(64, 34 + 6 * settle, rise), lerp(5, -2 - settle, rise));
 };
 
 // ── 彩光 ──
