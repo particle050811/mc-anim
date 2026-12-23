@@ -1,7 +1,7 @@
 // 写戏用的小工具（纯函数）：机位、出刀的关键姿态、跑步、倒推法术出手的时刻、月牙。各段共用，不带任何一段自己的数。
 import { fovToLens, rigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, lerpV } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { spellDuration, type SpellOptions } from '@库/法术/演出/接口.ts';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
@@ -11,7 +11,7 @@ import { groundY } from '../../../地点/教堂外/战场.ts';
 import { foxPoses, foxRun, type Ease, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
 import { velocity, type MoveKey, type PosAt } from '../轨.ts';
 import { onGround } from './交接.ts';
-import type { Cast, Trail } from './类型.ts';
+import type { Cast, Stop, Trail } from './类型.ts';
 
 export const aspect = 16 / 9;
 export const purple: Rgb = [0.7, 0.36, 1], blue: Rgb = [0.24, 0.68, 1], white: Rgb = [0.92, 0.95, 1];
@@ -52,6 +52,16 @@ export const axes = (p: V3, q: V3): [V3, V3] => {
 export const behind = (p: V3, q: V3, back: number, side: number, up: number): V3 => {
   const [f, r] = axes(p, q);
   return [p[0] - f[0] * back + r[0] * side, p[1] - f[1] * back + r[1] * side, p[2] + up];
+};
+
+// ── 停顿 ──
+/** 打击停顿的钟：到 sec 那一刻动作定住 hold 秒，再用 1.5 倍的时间追回来，歌的拍子不受影响。动作、跟拍的镜头走同一只钟 */
+export const stopClock = (stops: readonly Stop[]) => (t: number): number => {
+  for (const [s, hold] of stops) {
+    const u = t - s, total = hold * 2.5;
+    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
+  }
+  return t;
 };
 
 // ── 姿势 ──

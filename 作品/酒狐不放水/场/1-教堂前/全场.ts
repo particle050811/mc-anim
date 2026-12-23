@@ -1,6 +1,5 @@
 // 把 戏/ 里一段段的安排拼成一整场（纯数据、纯函数）：问哪一刻，就由管那一刻的那段回答。画面、声音都从这里取，不直接去引某一段。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { faceTrack } from '../../角色/酒狐表情.ts';
 import type { FoxMoment } from '../../角色/酒狐飘动.ts';
@@ -15,7 +14,7 @@ import { order } from './戏/下单.ts';
 import { catchBlade } from './戏/接刀.ts';
 import { brace } from './戏/蓄势.ts';
 import { slashAt, worldCut } from './戏/世界斩.ts';
-import { chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
+import { chest, mix, norm, stopClock, wandNear as wandNearOf } from './戏/小工具.ts';
 import type { Act, Shot, Span } from './戏/类型.ts';
 
 export const acts: readonly Act[] = [clash, dual, reveal, order, catchBlade, brace, worldCut];
@@ -47,15 +46,8 @@ export const apollyonYaw = (t: number) => {
 export const apollyonGone = all((a) => a.her.gone);
 
 // ── 酒狐的动作 ──
-const stops = all((a) => a.stops);
 /** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
-export const actionSec = (t: number): number => {
-  for (const [s, hold] of stops) {
-    const u = t - s, total = hold * 2.5;
-    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
-  }
-  return t;
-};
+export const actionSec = stopClock(all((a) => a.stops));
 const poseTrack = foxTrack(all((a) => a.fox.poses));
 /** 这一刻的酒狐：a 是动作的钟（actionSec 换过的） */
 export const foxStateAt = (a: number): FoxMoment => {
@@ -91,7 +83,7 @@ export const healthAt = (t: number) => {
 export const bursts = [
   ...all((a) => a.bursts),
   ...blows.map((x, i) => {
-    const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
+    const her = apollyonAt(x.t), fox = foxAt(x.t), at = x.at ?? chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
     const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
     return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
   }),
