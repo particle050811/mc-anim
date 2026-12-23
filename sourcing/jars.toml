@@ -1226,6 +1226,45 @@
 "purpose" = "《酒狐不放水》：无尽拔刀剑的模型（用户 12-22 指定 BV1Sf4y1u7aF 里那把，模型照原样）"
 
 [["mods"]]
+"id" = "slashbladetic"
+"displayName" = "匠魂拔刀剑附属 Tinker's SlashBlade"
+"file" = "SlashBladeTic-1.5.0-MC1.12.2.jar"
+"version" = "1.5.0-MC1.12.2"
+"dest" = "缓存/mods/SlashBladeTic-1.5.0-MC1.12.2.jar"
+"download" = "https://mediafilez.forgecdn.net/files/3116/657/SlashBladeTic-1.5.0-MC1.12.2.jar"
+"sha256" = "442c49caa4d906e926ed0a586cc84565a54d0af4ca867ebde728af44a6a0fc8c"
+"sha1" = "2c4d5c593efb4b8a8aa676761e3a8417c77455dd"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT License", "依据" = "https://github.com/0999312/TinkerSlashBlade 的 LICENSE" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/tinkers-slashblade/files/3116657"
+"purpose" = "《酒狐不放水》锻刀：拔刀剑锻造台，刀条、握柄、鞘三种匠魂部件"
+
+[["mods"]]
+"id" = "ticex"
+"displayName" = "TiCEX（Tinkers' Construct EX）"
+"file" = "ticex-mc1.20.1-0.7.2-all.jar"
+"version" = "1.20.1-0.7.2"
+"dest" = "缓存/mods/ticex-mc1.20.1-0.7.2-all.jar"
+"download" = "https://cdn.modrinth.com/data/ZDgJ7ogS/versions/zJNsFtDG/ticex-mc1.20.1-0.7.2-all.jar"
+"sha256" = "01de52325abf3e9a41b1585bff2780cfe964b2f37092a3a3f2b0ee63c17b909c"
+"sha1" = "81ce9b1f7883e8a3eb78cafeb90afe7937ffdbcc"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "Multiple Licenses(see github)", "依据" = "https://github.com/mofumofumoffy/ticex/blob/1.20.1/LICENSE.md：Tacz、Ars 两个联动模块另有许可，其余没写许可头的文件按 MIT。这里只取材料的数据和贴图" }
+"sourcePage" = "https://modrinth.com/mod/ticex/version/zJNsFtDG"
+"purpose" = "《酒狐不放水》锻刀：无尽、水晶矩阵、以太、星界、混沌、神龙这几种匠魂材料的词条和色板"
+
+[["mods"]]
+"id" = "cloudertinker"
+"displayName" = "浮云工坊 Cloudertinker"
+"file" = "cloudertinker-1.20.1-forge-1.2.11.jar"
+"version" = "1.20.1-forge-1.2.11"
+"dest" = "缓存/mods/cloudertinker-1.20.1-forge-1.2.11.jar"
+"download" = "https://mediafilez.forgecdn.net/files/9037/884/cloudertinker-1.20.1-forge-1.2.11.jar"
+"sha256" = "82386667da05a3fdbb6887c9d2f4ff71d631c805ef2b646f56f7552009b05976"
+"sha1" = "d35554aed35dc5f42d90aacc6440a0425e06a848"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "META-INF/mods.toml" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/cloudertinker/files/9037884"
+"purpose" = "《酒狐不放水》锻刀：炽蓝铁、寒霜结晶、黑蚀、奇美拉α、灼炎这几种匠魂材料的词条和色板"
+
+[["mods"]]
 "id" = "noita-wak"
 "displayName" = "Noita 原数据包"
 "file" = "data.wak"

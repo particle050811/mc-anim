@@ -224,3 +224,59 @@ id = "贴图/特效/无尽星空/cosmic_9"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（星空.贴图/cosmic_9.png）"
+
+[["asset"]]
+id = "贴图/锻刀/台腿"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（台腿.png）"
+
+[["asset"]]
+id = "贴图/锻刀/台面"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（台面.png）"
+
+[["asset"]]
+id = "贴图/锻刀/界面/icons"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（界面.贴图/icons.png）"
+
+[["asset"]]
+id = "贴图/锻刀/界面/panel"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（界面.贴图/panel.png）"
+
+[["asset"]]
+id = "贴图/锻刀/界面/toolstation"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（界面.贴图/toolstation.png）"
+
+[["asset"]]
+id = "贴图/锻刀/刀图标"
+"category" = "贴图"
+"source" = "提取:锻刀部件和刀图标@2a6eb8d2ead2+29ae9c1dc670"
+"license" = "LicenseRef-All-Rights-Reserved AND MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/刀图标.png）"
+
+[["asset"]]
+id = "贴图/锻刀/部件"
+"category" = "贴图"
+"source" = "提取:锻刀部件和刀图标@442c49caa4d9+707107f746ff+474bb3e14646+01de52325abf+82386667da05+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/部件.png）"

@@ -26,3 +26,10 @@
 {"id":"贴图/界面/AE终端/states","lib":"store","sha256":"b210da5d0d6da644b42dcb0f36e4c7d8ecd30e188ea74ea927ca0145ffef3c30","size":17222,"suffix":".png"}
 {"id":"贴图/界面/AE终端/terminal","lib":"store","sha256":"bb8395d038df5419395b980efd1af33a78895d765c7024097c7f80b9871d4dbf","size":1834,"suffix":".png"}
 {"id":"贴图/界面/AE终端/wireless_crafting_terminal","lib":"store","sha256":"4b02015a9cb83a7b288cc63b6d206bef857266ec2aefec1d187cb02f8efa68d9","size":297,"suffix":".png"}
+{"id":"贴图/锻刀/刀图标","lib":"store","sha256":"1a7e1988a043d330f7e458cd362c1e8f7dcb4ee29730319a638f102e291fe139","size":385572,"suffix":".png"}
+{"id":"贴图/锻刀/台腿","lib":"store","sha256":"e2e6893d8db7c5cef104aa60e59b1178965bb9c8419a8f9438c2d8575028f9a6","size":3495,"suffix":".png"}
+{"id":"贴图/锻刀/台面","lib":"store","sha256":"c0d0b7aff1dd60b0efdc6ee30f84b5158177398aa5e1d36df77caf4ced1157bc","size":531,"suffix":".png"}
+{"id":"贴图/锻刀/界面/icons","lib":"store","sha256":"ba97efd7a79305ef125aecca36c57a585dbc8e23c8c5701c4740597e55646ca3","size":5374,"suffix":".png"}
+{"id":"贴图/锻刀/界面/panel","lib":"store","sha256":"4218374632ce0cbd51fed37844933e99358cb55c98445f47f7f7816ae3854308","size":5762,"suffix":".png"}
+{"id":"贴图/锻刀/界面/toolstation","lib":"store","sha256":"4a0720e069e2539614c02fd10ab7bfe2e3032f5eb16c858cdeeafdd862c69cbc","size":3467,"suffix":".png"}
+{"id":"贴图/锻刀/部件","lib":"store","sha256":"0e1cd85b22d7645c3d7aec71f61b4f1a7271ad179222cdfb461704b1efef37bf","size":15416,"suffix":".png"}
