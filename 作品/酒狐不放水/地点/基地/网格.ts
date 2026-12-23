@@ -77,7 +77,7 @@ const leafHue = (s: string, x: number, y: number, z: number): readonly [number, 
 };
 
 /** cut：高过这一层的方块不要（掀开屋顶看里面） */
-export const buildMeshes = ({ grid: b }: Base, cut = Infinity) => {
+export const buildMeshes = ({ grid: b }: Pick<Base, 'grid'>, cut = Infinity) => {
   const [mx, my, mz] = b.min, [sx, sy, sz] = b.size, layer = sx * sz;
   const cells = cut === Infinity ? b.cells : b.cells.slice().fill(0, (cut + 1 - my) * layer);
   const water = b.palette.map((s) => idOf(s) === 'minecraft:water');
