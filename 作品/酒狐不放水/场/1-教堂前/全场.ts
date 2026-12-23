@@ -39,7 +39,7 @@ export const apollyonYaw = (t: number) => {
   for (let i = -8; i <= 8; i++) {
     const s = Math.min(t + i * 0.045, slashAt);
     if (apollyonCuts.some((c) => (s < c) !== (t < c))) continue;
-    const p = apollyonAt(s), q = foxAt(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = act.her.idle ? rad(act.her.idle(s) - 90) : 0.75 + 0.3 * Math.sin(s * 1.3);
+    const p = apollyonAt(s), q = (actAt(s).her.lookAt ?? foxAt)(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = act.her.idle ? rad(act.her.idle(s) - 90) : 0.75 + 0.3 * Math.sin(s * 1.3);
     x += (1 - lazy) * ((q[0] - p[0]) / (d + 1.5)) - lazy * Math.cos(idle);
     y += (1 - lazy) * ((q[1] - p[1]) / (d + 1.5)) - lazy * Math.sin(idle);
   }
@@ -88,7 +88,7 @@ export const healthAt = (t: number) => {
 export const bursts = [
   ...all((a) => a.bursts),
   ...blows.filter((x) => !x.plain).map((x, i) => {
-    const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
+    const her = apollyonAt(x.t), fox = foxAt(x.t), at = x.at ?? chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
     const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
     return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
   }),

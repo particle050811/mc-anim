@@ -41,6 +41,7 @@ import { HandTerminal } from '../../物品/手持终端.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { ColorTrail } from '../../特效/刀迹.tsx';
 import { GroundMarks } from '../../特效/地痕.tsx';
+import { Armor } from '../../特效/护甲.tsx';
 import { FireRocks, rockLights } from '../../特效/火陨石.tsx';
 import { burnLights } from '../../特效/炼狱火.tsx';
 import { PetalField, type PetalFieldProps } from '../../特效/花瓣.tsx';
@@ -50,6 +51,7 @@ import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
 import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, hairWindAt, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
+import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
 import { Cage, CageFlames } from './结界.tsx';
 import { b } from './戏/交接.ts';
@@ -178,10 +180,11 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           {inChurch && <LyingSteve />}
           <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
-          {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height]} to={[her[0], her[1], her[2] + 0.4]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
+          {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           {t < foxLeft && <Fox t={t} />}
           <Apollyon t={t} />
+          <Armor look={armorAt(t)} body={girlAt(t)} rig={rig} />
           <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
           <Cage t={t} />
           <CageFlames t={t} burns={cageBurns} />
