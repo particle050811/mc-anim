@@ -3,18 +3,34 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/战斗/雨爱DJ";
-import sound1 from "asset:音效/entity.blaze.burn";
-import sound2 from "asset:音效/entity.blaze.shoot";
-import sound3 from "asset:音效/entity.ghast.shoot";
-import sound4 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
+import sound1 from "asset:音效/block.chain.hit.2";
+import sound2 from "asset:音效/block.chain.hit.5";
+import sound3 from "asset:音效/block.portal.trigger";
+import sound4 from "asset:音效/entity.blaze.burn";
+import sound5 from "asset:音效/entity.blaze.shoot";
+import sound6 from "asset:音效/entity.ghast.shoot";
+import sound7 from "asset:音效/entity.player.attack.nodamage.2";
+import sound8 from "asset:音效/entity.warden.heartbeat.1";
+import sound9 from "asset:音效/entity.warden.heartbeat.2";
+import sound10 from "asset:音效/entity.warden.heartbeat.3";
+import sound11 from "asset:音效/entity.warden.heartbeat.4";
+import sound12 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/战斗/雨爱DJ": sound0,
-    "音效/entity.blaze.burn": sound1,
-    "音效/entity.blaze.shoot": sound2,
-    "音效/entity.ghast.shoot": sound3,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound4,
+    "音效/block.chain.hit.2": sound1,
+    "音效/block.chain.hit.5": sound2,
+    "音效/block.portal.trigger": sound3,
+    "音效/entity.blaze.burn": sound4,
+    "音效/entity.blaze.shoot": sound5,
+    "音效/entity.ghast.shoot": sound6,
+    "音效/entity.player.attack.nodamage.2": sound7,
+    "音效/entity.warden.heartbeat.1": sound8,
+    "音效/entity.warden.heartbeat.2": sound9,
+    "音效/entity.warden.heartbeat.3": sound10,
+    "音效/entity.warden.heartbeat.4": sound11,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound12,
   },
   表: soundTable,
 };
