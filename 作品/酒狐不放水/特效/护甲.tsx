@@ -77,9 +77,9 @@ if (uPeel.x >= 0.0) {
   m = left < 0.0 ? 0.0 : m + 1.2 * smoothstep(0.12, 0.0, left);
   fill += left < 0.0 ? vec3(0.0) : vec3(1.0, 0.86, 1.0) * exp(-uPeel.x / 0.05) * bump(d / 0.05);
 }
-// 压暗时往紫里收：照比例乘的话，浅的那种线会发灰，像贴了胶带
+// 压暗时往蓝紫里收：三色照同一个比例乘，浅的那种线会发灰、像贴了胶带；场子里到处是红光橙光，蓝留多一点纹才跳得出来
 vec3 lines = pow(mix(weaveAt(rest, uLevel.x), weaveAt(rest, uLevel.y), uLevel.z), vec3(1.35)), haze = uHaze * textureLod(map, rest / uLevel.x + uScroll, 2.6).rgb;
-diffuseColor.rgb = min(max((lines + haze) * pow(max(m, 0.0), 2.2), fill), vec3(1.0));`;
+diffuseColor.rgb = min(max((lines + haze) * pow(vec3(max(m, 0.0)), vec3(2.2, 2.2, 1.4)), fill), vec3(1.0));`;
 
 /** 不过色调映射、不吃雾，叠在同一处的各层只留最亮的，画面的 alpha 不动 */
 const glowing = {
