@@ -14,6 +14,8 @@ import { MaidBed } from '@库/物品/女仆床.tsx';
 import { maidBedSurfaceHeight } from '@库/物品/床尺寸.ts';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
 import { foxModelData } from '../../角色/酒狐.tsx';
+import { faceBones, faceTrack, foxFaces, type FoxFace } from '../../角色/酒狐表情.ts';
+import { FoxFaceMesh } from '../../角色/酒狐脸.tsx';
 import { foxDance } from '../../角色/酒狐舞.ts';
 import { level, obelisk } from '../../地点/基地/布局.ts';
 import { buriedSkull } from '../../地点/基地/神社.ts';
@@ -63,18 +65,29 @@ const steveAt = (t: number) => {
   return { ...standPose([0, 0, 0]), ground: 0, armR: 6, armRRoll: -14, armL: 6, armLRoll: -14, legR: 0, legRRoll: -4, legL: 0, legLRoll: -4, headPitch: lerp(-8, -26, look), headYaw: 46 * look };
 };
 
-export const Settlement: React.FC<{ t: number }> = ({ t }) => (
-  <BaseCanvas rig={camAt(t)} mood="day" sec={t}>
-    <ShriekRings p={top} sec={t - 0.12} scale={2.4} rise={1.6} glow={1.6} />
-    <pointLight position={[top[0], top[1] - 0.8, top[2] + 1.4]} color="#5ff2e4" intensity={26 * Math.exp(-((t - 0.12) % 1) * 1.4) * (t < 4 ? 1 : 0.25)} distance={14} decay={1.6} />
-    <pointLight position={[buried[0] + 0.5, buried[1] - 1.6, ground + 1]} color="#ffd9b0" intensity={3.2} distance={4} decay={1.4} />
-    <GirlYaBoLun pose={{ loc: [buried[0], buried[1], ground - buriedDepth], yaw: 180 }} sec={t} bonePose={{ Head: { rot: [...headTurn(t)] } }} />
-    <group position={foxSpot} rotation={[0, 0, rad(180)]}>
-      <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={foxDance(t - danceAt)} />
-    </group>
-    <MaidBed 位={bedHead} facing="west" />
-    <group position={[bedHead[0] + 1.36, bedHead[1], ground + maidBedSurfaceHeight + 0.13]} rotation={[0, 0, -Math.PI / 2]}>
-      <group rotation={[Math.PI / 2, 0, 0]}><Steve pose={steveAt(t)} /></group>
-    </group>
-  </BaseCanvas>
-);
+/** 跳舞时的脸：笑、眯眼、冲镜头挤一只眼；t 是舞的第几秒 */
+const wink: FoxFace = { ...foxFaces.happy, lidR: 0 };
+const danceFace = faceTrack([
+  { t: -9, face: 'calm' }, { t: 0.2, face: 'happy' }, { t: 1.7, face: 'calm' }, { t: 2.5, face: wink },
+  { t: 5.1, face: 'happy' }, { t: 5.9, face: 'smug', sec: 0.16 }, { t: 6.8, face: wink }, { t: 7.8, face: 'calm' }, { t: 8.7, face: 'happy' },
+  { t: 9.7, face: 'calm' }, { t: 10.8, face: 'happy' }, { t: 12.1, face: 'calm' }, { t: 13, face: wink },
+]);
+
+export const Settlement: React.FC<{ t: number }> = ({ t }) => {
+  const face = danceFace(t - danceAt);
+  return (
+    <BaseCanvas rig={camAt(t)} mood="day" sec={t}>
+      <ShriekRings p={top} sec={t - 0.12} scale={2.4} rise={1.6} glow={1.6} />
+      <pointLight position={[top[0], top[1] - 0.8, top[2] + 1.4]} color="#5ff2e4" intensity={26 * Math.exp(-((t - 0.12) % 1) * 1.4) * (t < 4 ? 1 : 0.25)} distance={14} decay={1.6} />
+      <pointLight position={[buried[0] + 0.5, buried[1] - 1.6, ground + 1]} color="#ffd9b0" intensity={3.2} distance={4} decay={1.4} />
+      <GirlYaBoLun pose={{ loc: [buried[0], buried[1], ground - buriedDepth], yaw: 180 }} sec={t} bonePose={{ Head: { rot: [...headTurn(t)] } }} />
+      <group position={foxSpot} rotation={[0, 0, rad(180)]}>
+        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={{ ...foxDance(t - danceAt), ...faceBones(face) }} attach={{ Head: <FoxFaceMesh face={face} /> }} />
+      </group>
+      <MaidBed 位={bedHead} facing="west" />
+      <group position={[bedHead[0] + 1.36, bedHead[1], ground + maidBedSurfaceHeight + 0.13]} rotation={[0, 0, -Math.PI / 2]}>
+        <group rotation={[Math.PI / 2, 0, 0]}><Steve pose={steveAt(t)} /></group>
+      </group>
+    </BaseCanvas>
+  );
+};

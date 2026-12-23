@@ -20,7 +20,7 @@ export const foxHandBlade: Record<FoxHand, DualBladeKey> = { R: 'hundredCurses',
 /** 刀的 1 像素画成几个模型像素：刀长（镡到刀尖）约是她身高（不算耳朵）的 0.63 倍 */
 export const foxBladeScale = 1.25;
 
-/** 刀往哪指：tip 刀尖的方向，edge 刃口的方向，都是她身体的坐标（右手 +X、正面 +Y、上 +Z）。edge 会自动扳到和刀垂直 */
+/** 刀往哪指：tip 刀尖的方向，edge 刃口的方向，都是她身体的坐标（右手 +X、正面 +Y、上 +Z），她前后倾、侧翻、自转时跟着一起转。edge 会自动扳到和刀垂直 */
 export type BladeAim = { tip: Vec3; edge: Vec3 };
 
 const grip = new THREE.Matrix4().makeRotationY(Math.PI);
@@ -35,7 +35,8 @@ export const foxBladeMount = (hand: FoxHand, o: { aim?: BladeAim; bones?: Readon
     const y = new THREE.Vector3(...o.aim.edge).negate();
     y.addScaledVector(z, -y.dot(z)).normalize();
     const body = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z);
-    m.extractRotation(skeletonMatrix(foxModel as unknown as { bones: BedrockBone[] }, foxHandBone[hand], o.bones, JIUHU.scale)).invert().multiply(body);
+    // 整个身子的侧翻、自转挂在 AllBody 上：反算手腕时不算它，刀才跟着身子翻
+    m.extractRotation(skeletonMatrix(foxModel as unknown as { bones: BedrockBone[] }, foxHandBone[hand], { ...o.bones, AllBody: {} }, JIUHU.scale)).invert().multiply(body);
   } else m.makeRotationX(rad(o.tilt ?? 0)).multiply(grip);
   return m.scale(new THREE.Vector3(foxBladeScale, foxBladeScale, foxBladeScale));
 };

@@ -14,5 +14,7 @@ export type Whirl = {
   color: string;
   /** 这一刻多猛（0～1），不给就一直是 1 */
   power?: (sec: number) => number;
+  /** 地面高：人浮在空中时风从地上卷起来，不从脚底起；不给是战场的基岩顶面 */
+  ground?: number;
   seed: number;
 };

@@ -7,7 +7,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, lerpV, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { unitOnSphere } from '@库/特效/拔刀剑剑技/共用.ts';
-import { vAdd, vCross, vLen, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
+import { vAdd, vCross, vDot, vLen, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
 import { groundY } from '../地点/教堂外/战场.ts';
 import type { FireRock } from './火陨石项.ts';
 import type { Ribbon } from './流光项.ts';
@@ -50,27 +50,33 @@ const turnAt = (r: FireRock, sec: number, side = 0): THREE.Quaternion => {
   return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ahead), side * 1.5 * age).multiply(whole);
 };
 
-/** 一颗（或一半）拖着的火：at 是它的球心，火尾最远回到 since 那一刻的位置 */
-const flamesOf = (r: FireRock, at: (sec: number) => V3, sec: number, key: number, fuel: number, since: number): Ribbon[] => {
+/** 一颗（或一半）拖着的火：at 是它的球心，火尾最远回到 since 那一刻的位置；半颗的只在 outward 那侧冒火，断面和当中的人露出来 */
+const flamesOf = (r: FireRock, at: (sec: number) => V3, sec: number, key: number, fuel: number, since: number, outward?: V3): Ribbon[] => {
   if (fuel <= 0.02) return [];
   const v = velocityOf(at, sec), speed = vLen(v), ahead = vNorm(v, [0, 0, -1]), [e1, e2] = ((): [V3, V3] => { const a = vNorm(vCross(ahead, Math.abs(ahead[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1])); return [a, vCross(a, ahead)]; })(), R = r.size / 2, lift = 1.5 * (1 - smoothstep(4, 14, speed)), out: Ribbon[] = [];
   const rand = mulberry32(r.seed * 911 + key * 53);
-  /** 从尾到头一串点：贴着腰先往外鼓一圈（迎面看过来也有一圈火裹着），再往中间收、越抖越厉害；慢的时候火往上窜 */
-  const tongue = (angle: number, waist: number, reach: number, shake: number): V3[] => Array.from({ length: 11 }, (_, k): V3 => {
-    const s = 1 - k / 10, fast = Math.max(speed, 7), long = Math.min(reach, (sec - since) * fast), c = at(sec - (s * long) / fast), wide = R * Math.sin(waist) * (1 + 1.2 * s ** 0.6 - 1.8 * s ** 1.1), sway = R * shake * s * Math.sin(angle * 3 + sec * 13 - s * 5);
-    const p = vMad(vMad(vMad(c, ahead, R * Math.cos(waist) * (1 - s)), e1, wide * Math.cos(angle) + sway * Math.sin(angle)), e2, wide * Math.sin(angle) - sway * Math.cos(angle));
-    return [p[0], p[1], p[2] + (lift * long * 0.5 + R * 0.35) * s ** 1.3];
-  });
-  const widths = (w: number) => Array.from({ length: 11 }, (_, k) => w * (0.12 + 0.88 * (k / 10) ** 0.7));
+  /** 从尾到头一串点：先贴着石头的皮从 waist（离正前方几弧度）往后爬过腰，再离开石头顺着飞过的路往后拖，越往中间收、越抖；慢的时候火往上窜 */
+  const steps = 15, tongue = (toward: number, waist: number, reach: number, shake: number): V3[] => {
+    const lean = outward ? Math.atan2(vDot(outward, e2), vDot(outward, e1)) : 0, angle = outward ? lean + (((toward - lean + 9 * Math.PI) % (2 * Math.PI)) - Math.PI) * 0.42 : toward;
+    const fast = Math.max(speed, 7), long = Math.min(reach, (sec - since) * fast), leave = Math.max(waist, 1.85), hug = Math.min(0.5, (R * (leave - waist)) / (long + R));
+    return Array.from({ length: steps + 1 }, (_, k): V3 => {
+      const s = 1 - k / steps, on = hug > 0 ? Math.min(1, s / hug) : 1, off = (s - hug * on) / (1 - hug), a = waist + (leave - waist) * on, c = at(sec - (off * long) / fast);
+      const wide = R * 1.05 * Math.sin(a) * (1 + 0.9 * off ** 0.7 - 1.55 * off ** 1.1), sway = R * shake * off * Math.sin(angle * 3 + sec * 13 - off * 5);
+      const p = vMad(vMad(vMad(c, ahead, R * 1.05 * Math.cos(a) * (1 - off)), e1, wide * Math.cos(angle) + sway * Math.sin(angle)), e2, wide * Math.sin(angle) - sway * Math.cos(angle));
+      return [p[0], p[1], p[2] + (lift * long * 0.5 + R * 0.35) * off ** 1.3];
+    });
+  };
+  const widths = (w: number, thin = 1) => Array.from({ length: steps + 1 }, (_, k) => w * (0.12 + 0.88 * (k / steps) ** 0.7) * (k > steps * 0.75 ? 1 - (1 - thin) * ((k / steps - 0.75) / 0.25) : 1));
   // 石头正面留着看得见：火挡在它和镜头之间的那一截淡掉
   const veil = { at: at(sec), radius: R * 1.05, keep: 0.06 };
-  out.push({ path: tongue(0, Math.PI - 0.7, r.size * 3.8 * fuel, 0.4), width: widths(R * 0.95), look: 'fire', ...flame, alpha: 0.95 * fuel, seed: r.seed + key, flow: 10, veil, glow: 0.6 });
-  for (let i = 0; i < 15; i++) {
-    const angle = ((i + 0.7 * rand()) / 15) * Math.PI * 2, long = r.size * lerp(1.5, 4.4, rand() ** 1.5) * fuel, waist = lerp(1.25, 1.95, rand());
-    out.push({ path: tongue(angle, waist, long, 0.3), width: widths(R * lerp(0.2, 0.42, rand())), look: 'fire', ...flame, alpha: fuel, seed: r.seed * 3 + key * 17 + i, flow: lerp(7, 12, rand()), veil, glow: 0.6 });
+  out.push({ path: tongue(0, outward ? 1.9 : Math.PI - 0.7, r.size * 3.8 * fuel, 0.4), width: widths(R * 0.95), look: 'fire', ...flame, alpha: 0.95 * fuel, seed: r.seed + key, flow: 10, veil, glow: 0.6 });
+  // 一半从石头前脸爬过来：正面的一段看不见，露出来的就是沿着轮廓的一圈火边
+  for (let i = 0; i < 20; i++) {
+    const front = i % 2, angle = ((i + 0.7 * rand()) / 20) * Math.PI * 2, long = r.size * lerp(1.4, front ? 3 : 4.4, rand() ** 1.5) * fuel, waist = front ? lerp(0.5, 0.95, rand()) : lerp(1.35, 1.95, rand());
+    out.push({ path: tongue(angle, waist, long, 0.3), width: widths(R * lerp(0.2, 0.42, rand()), front ? 0.3 : 1), look: 'fire', ...flame, alpha: fuel, seed: r.seed * 3 + key * 17 + i, flow: lerp(7, 12, rand()), veil, glow: 0.6 });
   }
   for (let i = 0; i < 5; i++) {
-    const path = tongue(rand() * 6.3, 1.1, r.size * lerp(3.4, 5.6, rand()) * fuel, 0.6).slice(0, 8);
+    const path = tongue(rand() * 6.3, 1.1, r.size * lerp(3.4, 5.6, rand()) * fuel, 0.6).slice(0, 11);
     out.push({ path, width: R * lerp(0.14, 0.26, rand()), look: 'wind', ...soot, alpha: 0.5 * fuel, seed: r.seed * 5 + key + i, glow: 0 });
   }
   return out;
@@ -95,7 +101,7 @@ const bodiesOf = (r: FireRock, sec: number) => {
   const cut = r.cutAt !== undefined && sec >= r.cutAt ? halves(r) : null;
   if (!cut) return [{ at: r.at, side: 0 as const, normal: null, fuel: smoothstep(0, 0.12, sec - r.from), key: 0 }];
   const age = sec - r.cutAt!;
-  return cut.list.map((h, i) => ({ at: h.at, side: h.side, normal: cut.normal, fuel: 1 - 0.75 * smoothstep(0.35, 1.6, age), key: i + 1 }));
+  return cut.list.map((h, i) => ({ at: h.at, side: h.side, normal: cut.normal, fuel: 0.8 - 0.55 * smoothstep(0.3, 1.5, age), key: i + 1 }));
 };
 const crumbs = 14;
 /** 劈开时崩出去的碎块 */
@@ -119,7 +125,7 @@ export const FireRocks: React.FC<{ items: readonly FireRock[]; sec: number }> = 
       const p = b.at(sec), turn = turnAt(r, sec, b.side), back = vScale(vNorm(velocityOf(b.at, sec), [0, 0, -1]), -1);
       const normal = b.normal && (new THREE.Vector3(...b.normal).applyQuaternion(turnAt(r, r.cutAt!).invert()).toArray() as V3);
       bodies.push(<Rock key={`${n}-${b.key}`} at={p} size={r.size} turn={turn} seed={r.seed} sec={sec} back={back} cut={normal && b.side ? { normal, side: b.side, hot: 1 - smoothstep(0.3, 1.6, sec - r.cutAt!) } : undefined} />);
-      ribbons.push(...flamesOf(r, b.at, sec, b.key, b.fuel, b.side ? r.cutAt! : r.from));
+      ribbons.push(...flamesOf(r, b.at, sec, b.key, b.fuel, b.side ? r.cutAt! : r.from, b.normal && b.side ? vScale(b.normal, b.side) : undefined));
       sparks.push(...sparksOf(r, b.at, sec, b.key, b.fuel));
     }
     for (const c of crumbsOf(r, sec)) bodies.push(<Rock key={`${n}-c${c.key}`} at={c.at} size={c.size} turn={c.turn} seed={c.seed} sec={sec} back={[0, 0, 1]} />);
