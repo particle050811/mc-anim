@@ -2,7 +2,7 @@
 // 角度照九胡模型（基岩动画约定）：手臂、腿 x 负 = 往前抬；右臂 z 正 = 往外张，左臂 z 负 = 往外张；y 是绕大臂往身前拐，右臂正、左臂负；肘、膝都写弯多少（正）。身子的 pitch 负 = 往前倾，绕髋转。
 // 刀往哪指直接写身体坐标里的方向（右手 +X、正面 +Y、上 +Z），手腕该转多少由 物品/双刀/握刀.tsx 反算，所以摆姿势不用管手腕。
 // 踩着地的姿势用 foxStand 摆：写髋多高、脚放哪，腿自己解；脚踝不用管（酒狐腿.ts）。起步、落地、急停那些身子的反应由 酒狐惯性.ts 自动加，不用排进来。
-// 裙底不能露（九胡.tsx 文件头）：腿抬多高，裙片照 jiuhuStandBones 跟多少，这里不另给裙子的角度。
+// 裙子不用管：另算成一圈布搭在腿上（酒狐裙子.ts），裙底不会露。
 import { clamp01, easeOutQuad, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { Aim, Arm, FoxPose, Leg } from './酒狐关节.ts';
 import { foxGait } from './酒狐步态.ts';

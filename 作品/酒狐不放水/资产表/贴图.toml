@@ -234,6 +234,30 @@ id = "贴图/特效/无尽星空/cosmic_9"
 "note" = "anim extract --register 自动登记（星空.贴图/cosmic_9.png）"
 
 [["asset"]]
+id = "贴图/生物/下界过客/僵尸猪灵"
+"category" = "贴图"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.僵尸猪灵.png）"
+
+[["asset"]]
+id = "贴图/生物/下界过客/岩浆怪"
+"category" = "贴图"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.岩浆怪.png）"
+
+[["asset"]]
+id = "贴图/生物/下界过客/炽足兽"
+"category" = "贴图"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.炽足兽.png）"
+
+[["asset"]]
 id = "贴图/锻刀/台腿"
 "category" = "贴图"
 "source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
@@ -1320,3 +1344,11 @@ id = "贴图/粒子/樱花/cherry_9"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_9.png）"
+
+[["asset"]]
+id = "贴图/粒子/落叶/leaf_0"
+"category" = "贴图"
+"source" = "提取:落叶-酒狐不放水@1473c9489ac5"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（落叶.贴图/leaf_0.png）"
